@@ -2,6 +2,8 @@
 
 Dernière mise à jour : 14/11/2026 vers 0 h 35, heure de Paris. **Chantier à l'arrêt** sur demande de Yoann (relayée par le CEO) : on termine ce qui était en cours, on n'itère plus, usage raisonné des ressources. Aucun agent ne tourne.
 
+**En sommeil depuis le 15/11/2026, 15 h 10** (consigne de Yoann relayée par le CEO) : ne rien faire, ne répondre à aucune routine, tâche programmée ni session, sauf au CEO, jusqu'au retour de Yoann. Rien n'a changé depuis le 14/11 à 0 h 35.
+
 Rendu B, c'est la relève B du chantier de rendu, Léa « Frame », branche `rendu-b`. À relire ensemble :
 - le brief de Kurt, `docs/RENDU-BRIEF.md` ;
 - la refonte pédagogique, `docs/REFONTE-PEDAGOGIQUE.md` ;

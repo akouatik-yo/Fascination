@@ -40,5 +40,7 @@ maj : 14/11/2026 vers 0 h 40 (heure de Paris)
   2. Décider entre l'application unique et deux applications.
   3. Lever les réserves de Constance listées dans la synthèse, puis faire sa recette avant toute arrivée sur `main`.
 
+- **Après la v38** : rendu B a poussé l'Eau v2 (rendu-b e328a84). Elle n'est pas intégrée, parce que la houle et les tsunamis qu'elle contient n'ont pas été relus. Les points de Constance (F2 à F14) sont dans la synthèse. Tête d'`app-unique` : d5219ea ; artefact en v38.
+
 ## Engagement en cours
-Aucun : en pause jusqu'à la reprise.
+Aucun. **En sommeil depuis le 15/11** (consigne de Yoann relayée par le CEO) : ne répondre qu'au CEO jusqu'au retour de Yoann.

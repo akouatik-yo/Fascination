@@ -10,7 +10,13 @@
  * Changements [Voyages], tous marqués dans le code :
  *   - deux définitions (fin = amont, leger = adaptation V5) et non plus « busy/calm » ni les cuves « box » ;
  *   - grille du champ fixe (cellOf) ; démarrage depuis l'état chaud passé dans le message « start » ;
- *   - le doigt (remuer, chauffer, refroidir) et la puissance de l'ampoule, appliqués avant chaque pas.
+ *   - le doigt (remuer, chauffer, refroidir) et la puissance de l'ampoule, appliqués avant chaque pas ;
+ *   - trois autres cuves pour les scènes sans lampe (nappe, boule, psyché : voir MOODS), qui ajoutent des
+ *     forces et des sources de chaleur sans toucher à celles de la lampe : serpentins qui se promènent,
+ *     poussée radiale et cœur chaud, anneaux de courant ; une forme de départ (boule, gouttes teintes) ;
+ *   - le champ envoie aussi sa « colonne » (le plus plein le long de la profondeur), pour que le rendu ne
+ *     lance pas de rayon là où il n'y a rien, et peut taire les perles de quelques particules ;
+ *   - une scène quittée est abandonnée tout de suite (« start » vide la cuve avant de lire l'état chaud).
  * Rien d'autre n'est changé dans les équations (SPH de Clavet et al. 2005, tension d'Akinci et al. 2013,
  * cols qui cèdent, drainage avant fusion, courants du liquide).
  */
@@ -85,6 +91,66 @@ function LAVE_NOYAU() {
       fin: BASE,
       leger: { ...BASE, count: 2400, crossover: 49.2, lift: 0.32, tension: 0.08, coil: 0.11, coilHeight: 0.05, heat: 7.5 },
   };
+  /**
+   * [Voyages] Les trois autres scènes, sur la même cire que « leger » (même espacement des particules, même
+   * tension, même poussée), dans d'autres cuves et sous d'autres forces. Chacune a son état chaud.
+   * - « nappe » : une cuve large et basse, sans verre, dont le fond est une nappe de cire chauffée par des
+   *   serpentins qui se promènent lentement sous elle (les panaches partent de partout), un peu moins chauds
+   *   par unité de surface que celui de la lampe, sur un fond « mouillé » (l'option amont `wet` : le fond
+   *   retient la cire comme le ferait de la cire, la nappe s'y étale au lieu de s'en détacher d'un bloc).
+   *   Deux largeurs, pour
+   *   un écran en hauteur ou en largeur ; la cuve est vue de face et remplit l'écran.
+   * - « boule » : la poussée est radiale. Un cœur chaud au centre de la cuve chauffe la cire qui l'entoure ;
+   *   chaude, elle est repoussée vers l'extérieur, refroidie dans le liquide (plus frais loin du cœur), elle
+   *   retombe vers lui. Une boule de cire qui lance des lobes et les reprend.
+   * - « psyche » : sans chaleur ni poussée. Des gouttes teintes (la température porte ici la teinte, que les
+   *   gouttes se partagent en se touchant) entraînées par des anneaux de courant qui tournent en sens
+   *   contraires, dont la force suit une ambiance lente de quelques minutes et le geste du doigt.
+   */
+  const ESPACE = Math.cbrt((MOODS.leger.width * MOODS.leger.depth * MOODS.leger.pool) / MOODS.leger.count);
+  const CELLULE = 0.0125;
+  const nappeDe = (W, n) => ({
+      ...MOODS.leger, forme: "nappe", width: W, depth: 0.3, pool: 0.16, spacing: ESPACE, cell: CELLULE, wet: 1, perleMin: 12,
+      count: Math.round((W * 0.3 * 0.16) / ESPACE ** 3), heat: (0.85 * 7.5 * (W * 0.3)) / n / 0.16, coils: Array.from({ length: n }, (_, i) => ((i + 0.5) * W) / n), derive: (0.45 * W) / n,
+  });
+  MOODS["nappe-etroite"] = nappeDe(0.62, 2);
+  MOODS["nappe-large"] = nappeDe(1.5, 5);
+  MOODS.boule = {
+      ...MOODS.leger, forme: "boule", width: 1, depth: 0.6, spacing: ESPACE, cell: CELLULE, centre: [0.5, 0.5, 0.3], rayon: 0.17,
+      coeur: 0.06, heat: 12, cold: 34, froid: 0.32, poolDrain: 3, coquille: 0.42, rappel: 0.1, perleMin: 12,
+      dedans: (x, y, z) => (x - 0.5) ** 2 + (y - 0.5) ** 2 + (z - 0.3) ** 2 < 0.17 * 0.17,
+  };
+  const GOUTTES = (() => {
+      const g = [];
+      for (let i = 0; i < 13; i++) {
+          const ring = i < 4 ? 0.13 : i < 9 ? 0.26 : 0.36, a = i * 2.39996 + 0.4;
+          g.push([0.5 + ring * Math.cos(a), 0.5 + ring * Math.sin(a), i < 4 ? 0.095 : i < 9 ? 0.072 : 0.05, (i * 0.6180339) % 1]);
+      }
+      return g;
+  })();
+  const goutteDe = (x, y) => {
+      let best = 0, bd = Infinity;
+      for (let k = 0; k < GOUTTES.length; k++) {
+          const [gx, gy, r] = GOUTTES[k], d = Math.hypot(x - gx, y - gy) - r;
+          if (d < bd) { bd = d; best = k; }
+      }
+      return [best, bd];
+  };
+  MOODS.psyche = {
+      ...MOODS.leger, forme: "psyche", width: 1, depth: 0.3, spacing: ESPACE, cell: CELLULE, centre: [0.5, 0.5, 0.15],
+      lift: 0, heat: 0, cool: 0, skinCool: 0, share: 0.04, currents: 0.05, drain: 10, poolDrain: 1, perleMin: 12,
+      dedans: (x, y, z) => { const [k] = goutteDe(x, y); const [gx, gy, r] = GOUTTES[k]; return (x - gx) ** 2 + (y - gy) ** 2 + (z - 0.15) ** 2 < r * r; },
+      teinte: (x, y) => 20 + 50 * GOUTTES[goutteDe(x, y)[0]][3],
+  };
+  /** [Voyages] Les serpentins de la nappe, qui se promènent chacun à son rythme. */
+  function coilsAt(p, time) {
+      return p.coils.map((c, i) => Math.min(p.width - p.coil, Math.max(p.coil, c + p.derive * Math.sin((2 * Math.PI * time) / (67 + 23 * i) + 1.7 * i))));
+  }
+  /** [Voyages] Le liquide de la boule : chaud près du cœur, frais au loin. */
+  function liquidRadial(p, x, y, z) {
+      const r = Math.hypot(x - p.centre[0], y - p.centre[1], z - p.centre[2]);
+      return p.warm + (p.cold - p.warm) * Math.min(1, r / p.froid);
+  }
   function generator(seed) {
       let a = seed >>> 0;
       return () => {
@@ -95,7 +161,7 @@ function LAVE_NOYAU() {
       };
   }
   /** The particles' spacing at rest, in the lamp's units (it's 1 tall). */
-  const spacingOf = (p) => Math.cbrt((p.width * p.depth * p.pool) / p.count);
+  const spacingOf = (p) => p.spacing || Math.cbrt((p.width * p.depth * p.pool) / p.count); // [Voyages] espacement imposé pour les autres cuves
   /**
    * A lamp: the wax a pool on the floor, on a jittered lattice. Settled, the pool is let rest before
    * anything heats it: the lattice isn't quite how the particles rest together, and let go as it is it
@@ -107,12 +173,18 @@ function LAVE_NOYAU() {
       const spacing = spacingOf(p);
       const random = generator(1);
       const xs = [], ys = [], zs = [];
+      const top = p.dedans ? 1 : p.pool; // [Voyages] une forme (boule, gouttes) plutôt qu'un bassin
       for (let k = 0; (k + 0.5) * spacing <= D; k++)
-          for (let j = 0; (j + 0.5) * spacing <= p.pool; j++)
+          for (let j = 0; (j + 0.5) * spacing <= top; j++)
               for (let i = 0; (i + 0.5) * spacing <= W; i++) {
-                  xs.push((i + 0.5) * spacing + (random() - 0.5) * 0.1 * spacing);
-                  ys.push((j + 0.5) * spacing + (random() - 0.5) * 0.1 * spacing);
-                  zs.push((k + 0.5) * spacing + (random() - 0.5) * 0.1 * spacing);
+                  const X = (i + 0.5) * spacing + (random() - 0.5) * 0.1 * spacing;
+                  const Y = (j + 0.5) * spacing + (random() - 0.5) * 0.1 * spacing;
+                  const Z = (k + 0.5) * spacing + (random() - 0.5) * 0.1 * spacing;
+                  if (p.dedans && !p.dedans(X, Y, Z))
+                      continue;
+                  xs.push(X);
+                  ys.push(Y);
+                  zs.push(Z);
               }
       const n = xs.length;
       const lamp = {
@@ -169,6 +241,9 @@ function LAVE_NOYAU() {
       }
       lamp.params = p;
       lamp.t.fill(p.start);
+      if (p.teinte) // [Voyages] psyché : chaque goutte sa teinte
+          for (let i = 0; i < lamp.n; i++)
+              lamp.t[i] = p.teinte(lamp.x[i], lamp.y[i]);
       lamp.body.fill(0);
       lamp.bodies = 1;
       lamp.contact.clear();
@@ -670,7 +745,7 @@ function LAVE_NOYAU() {
       }
       return waves;
   })();
-  function currentsAt(p, x, y, z, time) {
+  function currentsAt(p, x, y, z, time, amb) {
       let ux = 0, uy = 0, uz = 0;
       const clock = (2 * Math.PI * time) / p.currentsEvery;
       for (const w of WAVES) {
@@ -681,6 +756,14 @@ function LAVE_NOYAU() {
       }
       // Eight waves of unit strength add to about the square root of four: scaled to `currents`.
       const s = p.currents / 2;
+      if (p.forme === "psyche" && amb) {
+          // [Voyages] psyché : anneaux de courant qui tournent en sens contraires autour du centre (leur
+          // vitesse suit l'ambiance et le doigt), une couronne qui respire et ramène la cire vers le centre.
+          const dx = x - p.centre[0], dy = y - p.centre[1], r = Math.sqrt(dx * dx + dy * dy) + 1e-6;
+          const om = (0.16 + 0.34 * amb.I) * Math.sin((2 * Math.PI * r) / 0.3 + amb.phase) + amb.spin * Math.exp((-r * r) / 0.06);
+          const R0 = 0.3 + 0.08 * amb.I, pull = r > R0 ? -0.5 * (r - R0) : 0;
+          return [ux * s - dy * om + (pull * dx) / r, uy * s + dx * om + (pull * dy) / r, uz * s - 0.4 * (z - p.centre[2])];
+      }
       return [ux * s, uy * s, uz * s];
   }
   /**
@@ -812,14 +895,24 @@ function LAVE_NOYAU() {
           }
       }
       // Heat, lift, viscosity, drag; then where each would go.
-      const cz = D / 2, coils = p.coils, reachOf = p.coil * p.coil;
+      const cz = D / 2, coils = p.derive ? coilsAt(p, lamp.time) : p.coils, reachOf = p.coil * p.coil;
       const flow = p.currents > 0, fresh = lamp.steps % 4 === 0;
+      const boule = p.forme === "boule", C = p.centre, coeur2 = boule ? p.coeur * p.coeur : 0; // [Voyages]
       for (let i = 0; i < n; i++) {
           full[i] = Math.min(1, rho[i] / rest);
           const skin = 1 - full[i];
           // Heat: what neighbours share, what the liquid takes (most at the skin), what the coil gives.
-          let rate = (p.share * heat[i]) / (1 + wv[i]) + (p.cool + p.skinCool * skin * skin) * (liquidAt(p, y[i]) - t[i]);
-          if (y[i] < p.coilHeight && t[i] < p.hottest) {
+          let rate = (p.share * heat[i]) / (1 + wv[i]) + (p.cool + p.skinCool * skin * skin) * ((boule ? liquidRadial(p, x[i], y[i], z[i]) : liquidAt(p, y[i])) - t[i]);
+          if (boule) {
+              // [Voyages] le cœur chaud de la boule ; au loin, une coquille froide qui refroidit toute la cire
+              // (pas seulement sa peau) : rien ne reste collé aux parois de la cuve
+              const d2 = (x[i] - C[0]) ** 2 + (y[i] - C[1]) ** 2 + (z[i] - C[2]) ** 2, r2 = d2 / coeur2;
+              if (r2 < 1 && t[i] < p.hottest)
+                  rate += p.heat * (1 - r2);
+              if (d2 > p.coquille * p.coquille)
+                  rate += 0.25 * (p.cold - t[i]) * Math.min(1, (Math.sqrt(d2) - p.coquille) / 0.08);
+          }
+          else if (y[i] < p.coilHeight && t[i] < p.hottest) {
               const dz = z[i] - cz;
               for (let c = 0; c < coils.length; c++) {
                   const dx = x[i] - coils[c];
@@ -832,7 +925,18 @@ function LAVE_NOYAU() {
           // Lift by the warmth of the wax round it, in proportion, up to `most`.
           const warmth = (ts[i] / tw[i] - p.crossover) / p.spread;
           const lift = Math.max(-p.most, Math.min(p.most, warmth));
-          vy[i] += p.lift * (lift < 0 && lamp.floored[i] ? p.settle : 1) * lift * dt;
+          if (boule) {
+              // [Voyages] la poussée de la boule : vers l'extérieur pour la cire chaude, vers le cœur pour la froide
+              const dx = x[i] - C[0], dy = y[i] - C[1], dz = z[i] - C[2], r = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9;
+              // au-delà de la coquille, la cire est ramenée vers le cœur quelle que soit sa chaleur
+              // et un rappel doux (la boule se tient autour de son cœur) que seule la cire chaude surmonte
+              const g = ((p.lift * lift * Math.min(1, r / 0.05) - p.rappel * r - 2 * Math.max(0, r - p.coquille)) * dt) / r;
+              vx[i] += g * dx;
+              vy[i] += g * dy;
+              vz[i] += g * dz;
+          }
+          else
+              vy[i] += p.lift * (lift < 0 && lamp.floored[i] ? p.settle : 1) * lift * dt;
           if (tense) {
               vx[i] += fX[i] * dt;
               vy[i] += fY[i] * dt;
@@ -846,7 +950,7 @@ function LAVE_NOYAU() {
           }
           // Drag toward the liquid's own currents, worked out every fourth step: they change slowly.
           if (flow && fresh)
-              [cuX[i], cuY[i], cuZ[i]] = currentsAt(p, x[i], y[i], z[i], lamp.time);
+              [cuX[i], cuY[i], cuZ[i]] = currentsAt(p, x[i], y[i], z[i], lamp.time, lamp.amb);
           const fx = flow ? cuX[i] : 0, fy = flow ? cuY[i] : 0, fz = flow ? cuZ[i] : 0;
           const drag = 1 / (1 + (p.drag + p.skinDrag * skin) * dt);
           vx[i] = fx + (vx[i] - fx) * drag;
@@ -973,7 +1077,7 @@ function LAVE_NOYAU() {
       const [gx, gy] = dimsOf(p);
       return [gx, gy, 1];
   }
-  const cellOf = () => 0.01; // [Voyages] la lampe seule : grille 40 × 100 × 40 quelle que soit la définition
+  const cellOf = (p) => p.cell || 0.01; // [Voyages] la lampe : grille 40 × 100 × 40 quelle que soit la définition ; les autres cuves, la leur
   const works = new WeakMap();
   /** How far each particle's ball reaches, in spacings. */
   const RADIUS = 2.2;
@@ -1007,6 +1111,13 @@ function LAVE_NOYAU() {
       for (let i = 0; i < n; i++)
           order[i] = i;
       order.sort((u, v) => body[u] - body[v]);
+      // [Voyages] sans verre ni loupe, plein écran, une perle de quelques particules se dessine en petit
+      // losange : les scènes sans lampe ne montrent que les gouttes d'au moins `perleMin` particules
+      const perleMin = lamp.params.perleMin || 0;
+      const taille = perleMin ? new Map() : null;
+      if (taille)
+          for (let i = 0; i < n; i++)
+              taille.set(body[i], (taille.get(body[i]) ?? 0) + 1);
       let touchedCount = 0;
       const flush = () => {
           for (let c = 0; c < touchedCount; c++) {
@@ -1025,6 +1136,8 @@ function LAVE_NOYAU() {
           const i = order[o];
           if (o > 0 && body[i] !== body[order[o - 1]])
               flush();
+          if (taille && taille.get(body[i]) < perleMin)
+              continue;
           const X = x[i] / cell[0] - 0.5, Y = y[i] / cell[1] - 0.5, Z = z[i] / cell[2] - 0.5;
           const k0 = Math.max(0, Math.ceil(Z - rz)), k1 = Math.min(gz - 1, Math.floor(Z + rz));
           const j0 = Math.max(0, Math.ceil(Y - ry)), j1 = Math.min(gy - 1, Math.floor(Y + ry));
@@ -1069,7 +1182,23 @@ function LAVE_NOYAU() {
           const T = best[a] > 1e-4 && weight[a] > 1e-6 ? warm[a] / weight[a] : liquidAt(lamp.params, (Math.floor(a / gx) % gy + 0.5) / gy);
           heat[a] = Math.max(0, Math.min(255, Math.round(((T - 20) / 50) * 255)));
       }
-      return { wax, heat, dims };
+      // [Voyages] la colonne : le plus plein le long de la profondeur, élargi d'une cellule de chaque côté ;
+      // le rendu ne lance pas de rayon là où elle est vide (la plupart de l'écran dans les scènes sans verre).
+      const plan = gx * gy, haut = new Uint8Array(plan), colonne = new Uint8Array(plan);
+      for (let a = 0; a < size; a++) {
+          const c = a % plan;
+          if (wax[a] > haut[c])
+              haut[c] = wax[a];
+      }
+      for (let j = 0; j < gy; j++)
+          for (let i = 0; i < gx; i++) {
+              let m = 0;
+              for (let v = Math.max(0, j - 1); v <= Math.min(gy - 1, j + 1); v++)
+                  for (let u = Math.max(0, i - 1); u <= Math.min(gx - 1, i + 1); u++)
+                      m = Math.max(m, haut[u + gx * v]);
+              colonne[i + gx * j] = m;
+          }
+      return { wax, heat, dims, colonne };
   }
   /** What a cell deep in wax gathers: a ball's weights over the lattice the wax rests as. */
   function deepOf(lamp, cell, rx, ry, rz) {
@@ -1176,7 +1305,7 @@ function LAVE_NOYAU() {
       let speed = 1, running = true, stopped = false, scheduled = false;
       let view = "wax";
       let owed = 0, last = 0, next = 0, generation = 0;
-      let touch = null, power = 1, mood = "leger";
+      let touch = null, power = 1, mood = "leger", amb = null;
       const powered = () => {
           if (!lamp) return;
           const base = paramsOf(mood);
@@ -1191,7 +1320,7 @@ function LAVE_NOYAU() {
           while (recent.length > 2 && now - recent[0][0] > 3000)
               recent.shift();
           const [t0, s0] = recent[0];
-          const said = { time: lamp.time, rate: now > t0 ? ((lamp.time - s0) * 1000) / (now - t0) : speed };
+          const said = { time: lamp.time, rate: now > t0 ? ((lamp.time - s0) * 1000) / (now - t0) : speed, mood, amb: amb ? [amb.I, amb.miroir, amb.chroma, amb.torsion] : null };
           const kind = kindOf(view);
           if (kind === "particles")
               send({ kind, ...particlesOf(lamp), ...said });
@@ -1211,6 +1340,7 @@ function LAVE_NOYAU() {
           const start = performance.now();
           while (owed >= dt && performance.now() - start < budget) {
               if (touch) touchOn(lamp, touch, dt);
+              if (amb) ambiance(amb, dt, touch, lamp.params);
               step(lamp);
               owed -= dt;
               if (lamp.time >= next) {
@@ -1232,6 +1362,7 @@ function LAVE_NOYAU() {
           handle(message) {
               if (message.type === "start") {
                   const made = ++generation;
+                  lamp = null; // [Voyages] la scène quittée s'arrête tout de suite
                   speed = message.speed;
                   running = message.running;
                   view = message.view;
@@ -1244,6 +1375,8 @@ function LAVE_NOYAU() {
                           return;
                       lamp = made2;
                       powered();
+                      amb = lamp.params.forme === "psyche" ? ambianceOf(lamp.time) : null;
+                      lamp.amb = amb;
                       recent.length = 0;
                       owed = 0;
                       last = performance.now();
@@ -1373,6 +1506,12 @@ function LAVE_NOYAU() {
           if (touch.mode === "remuer") {
               vx[i] += (touch.vx - vx[i]) * k * f;
               vy[i] += (touch.vy - vy[i]) * k * f;
+              // [Voyages] scènes sans verre : la cire touchée est aussi tirée vers le doigt (un ressort amorti),
+              // elle le suit et étire un col derrière elle
+              if (touch.tire) {
+                  vx[i] -= dx * touch.tire * f * dt;
+                  vy[i] -= dy * touch.tire * f * dt;
+              }
           }
           else if (touch.mode === "chauffer")
               t[i] = Math.min(lamp.params.hottest + 6, t[i] + 14 * f * dt);
@@ -1381,5 +1520,37 @@ function LAVE_NOYAU() {
       }
   }
 
-  return { MOODS, EVERY, kindOf, paramsOf, loopOf, spacingOf, liquidAt };
+  /* ───── [Voyages] l'ambiance de la scène psyché ───── */
+  /**
+   * Un voyage lent : calme, montée, pleine lumière, retour (une respiration d'environ 200 s, et deux plus
+   * courtes qui ne retombent jamais en même temps). I : intensité ; miroir : reflets en trois (au plus fort) ;
+   * chroma : la teinte qui dérive sans jamais revenir en arrière ; torsion : la spirale du fond. Le doigt
+   * ajoute de l'élan (plus intense) et du tournoiement (dans le sens du geste), qui s'éteignent en douceur.
+   */
+  function ambianceOf(time) {
+      const a = { t: time - 30, I: 0.3, miroir: 0, chroma: 0.12, torsion: 0, phase: 0, spin: 0, elan: 0 };
+      ambiance(a, 0, null, null);
+      return a;
+  }
+  function ambiance(a, dt, touch, p) {
+      a.t += dt;
+      const t = a.t, tau = 2 * Math.PI;
+      a.spin *= Math.exp(-dt * 0.35);
+      a.elan *= Math.exp(-dt * 0.18);
+      if (touch && p) {
+          const dx = touch.x - p.centre[0], dy = touch.y - p.centre[1];
+          a.spin = Math.max(-0.9, Math.min(0.9, a.spin + (dx * touch.vy - dy * touch.vx) * 6 * dt));
+          a.elan = Math.min(0.5, a.elan + Math.hypot(touch.vx, touch.vy) * 0.5 * dt);
+      }
+      const long = 0.5 - 0.5 * Math.cos((tau * t) / 200), mid = 0.5 + 0.5 * Math.sin((tau * t) / 87 + 0.8);
+      const souffle = 0.5 + 0.5 * Math.sin((tau * t) / 141 + 2.1) * Math.sin((tau * t) / 53);
+      a.I = Math.max(0.05, Math.min(1, 0.08 + 0.55 * long + 0.2 * mid + 0.15 * souffle + a.elan));
+      const m = Math.max(0, Math.min(1, (long - 0.5) / 0.4));
+      a.miroir = Math.max(0, Math.min(1, m * m * (3 - 2 * m) * (0.6 + 0.4 * mid) + 0.5 * a.elan));
+      a.chroma += dt * (0.007 + 0.018 * a.I);
+      a.torsion = Math.sin(t * 0.095) * (0.3 + 0.7 * a.I) + 0.55 * a.spin;
+      a.phase += dt * 0.05 * (0.5 + a.I);
+  }
+
+  return { MOODS, EVERY, kindOf, paramsOf, loopOf, spacingOf, liquidAt, lampOf, step, pack, fieldOf, dimsOf }; // [Voyages] lampOf, step, pack, fieldOf : pour fabriquer les états chauds
 }

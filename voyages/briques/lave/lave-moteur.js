@@ -1,7 +1,11 @@
 /* Voyages — briques/lave · le moteur : simulation en worker, rendu, cadrage, doigt, repli 2D
  *
- *   const m = LAVE.creer(hote, { palette: 'astro', cadrage: 'entiere' });
- *   m.regler({ vue: 'chaleur' }); m.pause(true); m.detruire();
+ *   const m = LAVE.creer(hote, { scene: 'lampe', palette: 'astro', cadrage: 'entiere' });
+ *   m.regler({ vue: 'chaleur' }); m.regler({ scene: 'boule' }); m.regler({ pause: true }); m.detruire();
+ *
+ * Scènes : 'lampe' (la lampe dans sa pièce, la cire vue à travers le verre), 'nappe' (la cire plein écran
+ * posée en bas), 'boule' (une boule de cire autour d'un cœur chaud), 'psyche' (gouttes teintes en lumière
+ * liquide). Une seule simulation à la fois : changer de scène abandonne la précédente dans le worker.
  *
  * Le moteur pose un canevas dans `hote` (qui doit avoir une taille) et tourne seul (requestAnimationFrame),
  * ou image par image si on lui passe { externe: true } et qu'on appelle m.image(maintenant, dtSimulé) :
@@ -10,7 +14,8 @@
  * Origines : le pilotage du worker, le mélange des deux derniers champs et la baisse de résolution
  * « tôt et au plus deux fois » viennent de @cesarvenzac/lava (lava.js, runner.js ; MIT) ; le filtre
  * One Euro du doigt et l'idée d'agir sur la cire à travers le verre viennent de la version V4 ; le
- * repli 2D par ellipses à rythmes premiers entre eux vient de la version V5. Le reste est écrit ici.
+ * repli 2D par ellipses à rythmes premiers entre eux vient de la version V5. Le reste est écrit ici, dont
+ * les trois scènes sans lampe (idée et noms repris de la version V4, technique différente : voir NOTES.md).
  */
 (function () {
   'use strict';
@@ -52,7 +57,22 @@
   const ALLURE = {
     entiere: { glow: 1.1, gloss: 1, haze: 0.7, heat: 1, aperture: 0.45, focus: 0, bloom: 0.4, exposure: 1.0, grain: 0.55, room: 1 },
     gros: { glow: 1.2, gloss: 1, haze: 1, heat: 1, aperture: 1, focus: 0, bloom: 1, exposure: 1.05, grain: 0.8, room: 1 },
+    // [Voyages] les scènes sans lampe : pas de profondeur de champ pour la nappe (cuve mince, vue de près),
+    // un peu pour la boule et la psyché ; plus de halo, rien autour
+    nappe: { glow: 1.15, gloss: 1, haze: 0.6, heat: 1, aperture: 0, focus: 0, bloom: 0.75, exposure: 1.0, grain: 0.5, room: 1 },
+    boule: { glow: 1.2, gloss: 1, haze: 0.9, heat: 1, aperture: 0.35, focus: 0, bloom: 0.9, exposure: 1.0, grain: 0.5, room: 1 },
+    psyche: { glow: 0.95, gloss: 1.2, haze: 0.5, heat: 0, aperture: 0.2, focus: 0, bloom: 0.85, exposure: 1.0, grain: 0.6, room: 1 },
   };
+  /* [Voyages] les scènes : la lampe (à travers son verre) et trois cuves vues de face, sans verre ni pièce.
+     Une seule simulation tourne à la fois : changer de scène la remplace (la précédente est abandonnée). */
+  const SCENES = {
+    lampe: { mode: 0 },
+    nappe: { mode: 1, outils: ['remuer', 'chauffer', 'refroidir', 'observer'], r: 0.08, tire: 40 },
+    boule: { mode: 2, outils: ['remuer', 'chauffer', 'refroidir', 'observer'], r: 0.08, tire: 40 },
+    psyche: { mode: 3, outils: ['remuer'], r: 0.1, tire: 30 },
+  };
+  let CUVES = null; // les cuves du noyau (largeur, profondeur, centre), lues une fois
+  const cuves = () => CUVES || (CUVES = window.LAVE_NOYAU().MOODS);
 
   /* ───────── filtre One Euro (Casiez, Roussel et Vogel, CHI 2012), tel que la version V4 l'emploie ───────── */
   function unEuro(minCutoff, beta, dCutoff) {
@@ -84,7 +104,7 @@
     };
     try {
       const src = '"use strict";\n' + window.LAVE_NOYAU.toString() +
-        '\nconst N = LAVE_NOYAU();\nconst loop = N.loopOf((s) => postMessage(s, s.kind === "particles" ? [s.positions.buffer, s.colour.buffer, s.warmth.buffer] : [s.wax.buffer, s.heat.buffer]));\nonmessage = (e) => loop.handle(e.data);\n';
+        '\nconst N = LAVE_NOYAU();\nconst loop = N.loopOf((s) => postMessage(s, s.kind === "particles" ? [s.positions.buffer, s.colour.buffer, s.warmth.buffer] : [s.wax.buffer, s.heat.buffer, s.colonne.buffer]));\nonmessage = (e) => loop.handle(e.data);\n';
       url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       worker = new Worker(url);
       worker.onmessage = (e) => { entendu = true; recevoir(e.data); };
@@ -100,7 +120,7 @@
   }
 
   /* ───────── le moteur ───────── */
-  const DEFAUT = { palette: 'astro', cadrage: 'entiere', vue: 'cire', definition: 'fin', allumee: true, puissance: 1, vitesse: 1, decor: true, pause: false, outil: 'remuer', fond: [0.004, 0.0035, 0.005] };
+  const DEFAUT = { scene: 'lampe', palette: 'astro', cadrage: 'entiere', vue: 'cire', definition: 'fin', allumee: true, puissance: 1, vitesse: 1, decor: true, pause: false, outil: 'remuer', fond: [0.004, 0.0035, 0.005] };
   const JUGE = 90, LENT = 45, BAISSE = 0.8, BAISSES = 2;
   const CIRE_MAX = 800000, COMP_MAX = 2400000;
 
@@ -121,16 +141,28 @@
     let allume = cfg.allumee ? 1 : 0; // lumière de l'ampoule, qui monte et descend en douceur
     let taille = { w: 1, h: 1, dpr: 1 };
     let cam = null;
+    // [Voyages] la scène : sa cuve (mood du noyau) est choisie à chaque démarrage ; la nappe prend la cuve
+    // étroite sur un écran en hauteur, la large sur un écran en largeur
+    let mood = 'fin', amb = null, onde = null;
+    const scene = () => SCENES[cfg.scene] || SCENES.lampe;
+    const chaleur = () => cfg.vue === 'chaleur' && !scene().mode;
+    function moodOf() {
+      if (cfg.scene === 'nappe') return taille.w < taille.h ? 'nappe-etroite' : 'nappe-large';
+      if (cfg.scene === 'boule' || cfg.scene === 'psyche') return cfg.scene;
+      return cfg.definition;
+    }
+    const cuve = () => cuves()[mood] || cuves().leger;
 
     try { rendu = R.rendererFor(canvas, () => demander()); } catch (e) { rendu = null; }
 
     const run = coureur((s) => {
       if (detruit) return;
-      const genre = cfg.vue === 'chaleur' ? 'particles' : 'field';
-      if (s.kind !== genre) return;
+      const genre = chaleur() ? 'particles' : 'field';
+      if (s.kind !== genre || (s.mood && s.mood !== mood)) return;
+      amb = s.amb || null;
       const slot = recent === 0 ? 1 : 0;
       if (s.kind === 'field') {
-        if (rendu) { rendu.upload(slot, s.wax, s.heat, s.dims); if (!champs) rendu.upload(recent, s.wax, s.heat, s.dims); }
+        if (rendu) { rendu.upload(slot, s.wax, s.heat, s.dims, s.colonne); if (!champs) rendu.upload(recent, s.wax, s.heat, s.dims, s.colonne); }
       } else {
         derniersParticules = s;
         if (rendu) { if (!champs) rendu.uploadDots(recent, s); rendu.uploadDots(slot, s); }
@@ -144,14 +176,12 @@
     const vivante = () => !detruit && !repli && !document.hidden && !cfg.pause;
     let enMarche = vivante();
     function demarrer() {
-      champs = 0;
+      champs = 0; amb = null; onde = null;
       enMarche = vivante();
-      const chaud = window.LAVE_CHAUD && window.LAVE_CHAUD[cfg.definition];
-      run.demarrer({ type: 'start', mood: cfg.definition, warm: chaud || null, speed: cfg.vitesse, running: enMarche, view: cfg.vue === 'chaleur' ? 'warmth' : 'wax', power: cfg.allumee ? cfg.puissance : 0 });
+      mood = moodOf();
+      const chaud = window.LAVE_CHAUD && window.LAVE_CHAUD[mood];
+      run.demarrer({ type: 'start', mood, warm: chaud || null, speed: cfg.vitesse, running: enMarche, view: chaleur() ? 'warmth' : 'wax', power: cfg.allumee ? cfg.puissance : 0 });
     }
-    demarrer();
-    if (!rendu || !rendu.gl) passerAuRepli('WebGL2 indisponible');
-
     /* cadrage : la lampe entière posée sur la table, ou le verre plein cadre */
     function cadrer() {
       const { w, h, dpr } = taille;
@@ -160,7 +190,29 @@
       const v = cfg.vue_cadre || { x0: 0, x1: w, y0: 0, y1: h };
       const vw = (v.x1 - v.x0) * k, vh = (v.y1 - v.y0) * k, vx = v.x0 * k, vyBas = (h - v.y1) * k;
       let scale, ox, oy;
-      if (cfg.cadrage === 'gros') {
+      const md = scene().mode;
+      if (md) {
+        // [Voyages] la cuve vue de face. La nappe remplit l'écran, posée sur son bord bas (un peu des côtés
+        // et, au besoin, du haut tombent hors champ, ce qui cache les parois) ; la boule et la psyché sont
+        // centrées et tiennent dans l'écran.
+        const C = cuve(), W = C.width;
+        if (md === 1) {
+          const m = 0.025 * W;
+          scale = Math.max(vh / 1, vw / (W - 2 * m));
+          ox = vx + vw / 2 - (W / 2) * scale;
+          oy = vyBas;
+        } else {
+          scale = Math.min(vw, vh) / (md === 2 ? 0.86 : 0.82);
+          ox = vx + vw / 2 - C.centre[0] * scale;
+          oy = vyBas + vh / 2 - C.centre[1] * scale;
+        }
+        cam = { ox, oy, scale, k, cw, ch };
+        const x0 = Math.max(0, -ox / scale), x1 = Math.min(W, (cw - ox) / scale);
+        const y0 = Math.max(0, -oy / scale), y1 = Math.min(1, (ch - oy) / scale);
+        cam.box = [x0, y0, Math.max(x1, x0 + 1e-3), Math.max(y1, y0 + 1e-3)];
+        // psyché : toute la cuve, même hors champ, pour que les reflets tournés aient une source
+        if (md === 3) cam.box = [0, 0, W, 1];
+      } else if (cfg.cadrage === 'gros') {
         scale = Math.min(vh / ((G.fluid1 - G.fluid0) * 1.04), vw / (G.irMax * 2 * 0.9));
         ox = vx + vw / 2;
         oy = vyBas + vh / 2 - ((G.fluid0 + G.fluid1) / 2) * scale;
@@ -169,12 +221,14 @@
         ox = vx + vw / 2;
         oy = vyBas + vh * 0.12;
       }
-      cam = { ox, oy, scale, k, cw, ch };
-      // l'image de cire couvre l'intérieur du verre, coupé à l'écran
-      const x0 = Math.max(-G.irMax, (0 - ox) / scale), x1 = Math.min(G.irMax, (cw - ox) / scale);
-      const y0 = Math.max(G.fluid0, (0 - oy) / scale), y1 = Math.min(G.fluid1, (ch - oy) / scale);
-      cam.box = [x0, y0, Math.max(x1, x0 + 1e-3), Math.max(y1, y0 + 1e-3)];
-      let ww = Math.max(2, (cam.box[2] - x0) * scale), wh = Math.max(2, (cam.box[3] - y0) * scale);
+      if (!md) {
+        cam = { ox, oy, scale, k, cw, ch };
+        // l'image de cire couvre l'intérieur du verre, coupé à l'écran
+        const x0 = Math.max(-G.irMax, (0 - ox) / scale), x1 = Math.min(G.irMax, (cw - ox) / scale);
+        const y0 = Math.max(G.fluid0, (0 - oy) / scale), y1 = Math.min(G.fluid1, (ch - oy) / scale);
+        cam.box = [x0, y0, Math.max(x1, x0 + 1e-3), Math.max(y1, y0 + 1e-3)];
+      }
+      let ww = Math.max(2, (cam.box[2] - cam.box[0]) * scale), wh = Math.max(2, (cam.box[3] - cam.box[1]) * scale);
       const f = Math.min(1, Math.sqrt(CIRE_MAX / (ww * wh)));
       cam.ww = Math.max(2, Math.round(ww * f)); cam.wh = Math.max(2, Math.round(wh * f));
       if (rendu) rendu.size(cw, ch, cam.ww, cam.wh);
@@ -185,13 +239,19 @@
       let dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
       if (w * h * dpr * dpr > COMP_MAX) dpr = Math.sqrt(COMP_MAX / (w * h));
+      const avant = taille;
       taille = { w, h, dpr };
+      // [Voyages] la nappe change de cuve quand l'écran passe de la hauteur à la largeur
+      if (cfg.scene === 'nappe' && (avant.w < avant.h) !== (w < h) && moodOf() !== mood) demarrer();
       cadrer();
       demander();
     }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(mesurer) : null;
     if (ro) ro.observe(hote); else window.addEventListener('resize', mesurer);
+    { const r0 = hote.getBoundingClientRect(); taille = { w: Math.max(1, Math.round(r0.width)), h: Math.max(1, Math.round(r0.height)), dpr: 1 }; }
+    demarrer();
     mesurer();
+    if (!rendu || !rendu.gl) passerAuRepli('WebGL2 indisponible');
 
     function suivre() {
       const v = vivante();
@@ -208,12 +268,16 @@
       if (etatRendu !== 'ready' || !champs) return;
       const vers = Math.min(1, (now - arrive) / 1000 / ecart);
       const P = PALETTES[cfg.palette] || PALETTES.astro;
-      const A = ALLURE[cfg.cadrage] || ALLURE.entiere;
+      const md = scene().mode;
+      const A = md ? ALLURE[cfg.scene] : ALLURE[cfg.cadrage] || ALLURE.entiere;
       const look = Object.assign({}, A, P, { plain: cfg.fond });
+      const C = cuve();
       rendu.draw({
-        cam, waxBox: cam.box, look, view: cfg.vue, decor: cfg.decor, on: 0.04 + 0.96 * allume,
+        cam, waxBox: cam.box, look, view: chaleur() ? 'chaleur' : 'cire', decor: md ? false : cfg.decor, on: 0.04 + 0.96 * allume,
         blend: recent === 1 ? vers : 1 - vers, time: now / 1000, index,
-        dotSize: Math.max(1.5, 0.006 * cam.scale * 0.55), crossover: cfg.definition === 'leger' ? 49.2 : 50,
+        dotSize: Math.max(1.5, 0.006 * cam.scale * 0.55), crossover: C.crossover,
+        mode: md, centre: C.centre, trip: amb,
+        onde: onde ? [onde.x, onde.y, (now - onde.t0) / 1000, onde.e] : null,
       });
       if (!pret) { pret = true; if (cfg.quandPret) cfg.quandPret(); }
     }
@@ -261,8 +325,14 @@
     }
     function versCuve(x, y) {
       const m = versMonde(x, y);
+      if (scene().mode) {
+        // [Voyages] sans verre : le monde est la cuve
+        const W = cuve().width;
+        return m.X >= 0 && m.X <= W && m.Y >= 0 && m.Y <= 1 ? { x: m.X, y: m.Y } : null;
+      }
       return G.versCuve(m.X, m.Y);
     }
+    const outilDe = () => { const o = scene().outils; return o && !o.includes(cfg.outil) ? o[0] : cfg.outil; };
     function envoyerDoigt(now) {
       const t = now / 1000;
       const X = fx.filtre(doigt.x, t), Y = fy.filtre(doigt.y, t);
@@ -272,11 +342,35 @@
       if (doigt.px !== null && t > doigt.t) { const d = Math.max(1 / 120, t - doigt.t); vx = (c.x - doigt.px) / d; vy = (c.y - doigt.py) / d; }
       doigt.px = c.x; doigt.py = c.y; doigt.t = t;
       const vmax = 0.6;
-      const outil = cfg.outil === 'observer' ? null : cfg.outil;
+      const outil = outilDe() === 'observer' ? null : outilDe();
       if (!outil) return;
-      run.regler({ touch: { x: c.x, y: c.y, r: 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8)), mode: outil, k: 5 } });
+      if (onde && scene().mode === 3) { onde.x = c.x; onde.y = c.y; }
+      run.regler({ touch: { x: c.x, y: c.y, r: scene().r || 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8)), mode: outil, k: 5, tire: scene().tire || 0 } });
+    }
+    // [Voyages] lire dans une cuve sans verre : la cire sous le doigt, la plus proche du regard
+    function lireCuve(x, y) {
+      const c = versCuve(x, y), md = scene().mode;
+      if (!c) return null;
+      const h = rendu && rendu.held(recent), C = cuve();
+      const tLiq = md === 2 ? null : 46 + (38 - 46) * Math.min(1, Math.max(0, c.y));
+      const liq = { nom: 'Liquide', role: md === 2 ? 'chaud près du cœur, frais au loin' : Math.round(tLiq) + ' °C · plus chaud en bas' };
+      if (!h) return liq;
+      const [gx, gy, gz] = h.dims;
+      const i = Math.min(gx - 1, Math.max(0, Math.floor((c.x / C.width) * gx))), j = Math.min(gy - 1, Math.max(0, Math.floor(c.y * gy)));
+      for (let k = gz - 1; k >= 0; k--) {
+        const a = i + gx * (j + gy * k);
+        if (h.wax[a] > 127) {
+          const T = 20 + (50 * h.heat[a]) / 255, cross = C.crossover;
+          const sens = md === 2
+            ? (T > cross ? 'plus légère que le liquide : s’éloigne du cœur' : 'plus lourde : retombe vers le cœur')
+            : c.y < 0.12 && T < cross ? 'repose au fond' : T > cross ? 'plus légère que le liquide : monte' : 'plus lourde que le liquide : descend';
+          return { nom: 'Cire', role: Math.round(T) + ' °C · ' + sens, T };
+        }
+      }
+      return liq;
     }
     function lire(x, y) {
+      if (scene().mode) return lireCuve(x, y);
       const m = versMonde(x, y);
       const yt = (m.Y - G.fluid0) / (G.fluid1 - G.fluid0);
       if (m.Y > G.cap0 && m.Y < G.cap1 + 0.05 && Math.abs(m.X) < G.capR(Math.min(m.Y, G.cap1)) + 0.02) return { nom: 'Chapeau', role: 'métal tourné' };
@@ -300,11 +394,15 @@
     }
     function pointeur(type, x, y) {
       if (!cam) return null;
+      const o = outilDe();
       if (type === 'bas') {
-        doigt.actif = cfg.outil !== 'observer'; doigt.x = x; doigt.y = y; doigt.px = null; fx.reset(); fy.reset();
-        return cfg.outil === 'observer' ? lire(x, y) : null;
+        doigt.actif = o !== 'observer'; doigt.x = x; doigt.y = y; doigt.px = null; fx.reset(); fy.reset();
+        // psyché : le doigt posé lance une onde de couleur
+        if (scene().mode === 3) { const c = versCuve(x, y); if (c) onde = { x: c.x, y: c.y, t0: performance.now(), e: 1 }; }
+        return o === 'observer' ? lire(x, y) : null;
       }
       if (type === 'bouge') { doigt.x = x; doigt.y = y; return null; }
+      if (doigt.actif && scene().mode === 3 && onde) onde = { x: onde.x, y: onde.y, t0: performance.now(), e: 0.85 };
       doigt.actif = false; run.regler({ touch: null });
       return null;
     }
@@ -327,13 +425,13 @@
     function regler(o) {
       const av = Object.assign({}, cfg);
       Object.assign(cfg, o);
-      if (cfg.definition !== av.definition) demarrer();
+      if (cfg.scene !== av.scene || moodOf() !== mood) demarrer();
       else {
         if (cfg.vitesse !== av.vitesse) run.regler({ speed: cfg.vitesse });
-        if (cfg.vue !== av.vue) { champs = 0; run.regler({ view: cfg.vue === 'chaleur' ? 'warmth' : 'wax' }); }
+        if (cfg.vue !== av.vue) { champs = 0; run.regler({ view: chaleur() ? 'warmth' : 'wax' }); }
         if (cfg.allumee !== av.allumee || cfg.puissance !== av.puissance) run.regler({ power: cfg.allumee ? cfg.puissance : 0 });
       }
-      if (cfg.cadrage !== av.cadrage || cfg.vue_cadre !== av.vue_cadre) cadrer();
+      if (cfg.cadrage !== av.cadrage || cfg.vue_cadre !== av.vue_cadre || cfg.scene !== av.scene) cadrer();
       suivre();
       demander();
     }
@@ -346,7 +444,9 @@
       lire,
       recommencer() { demarrer(); demander(); },
       get reglages() { return Object.assign({}, cfg); },
-      get etat() { return { temps, cadence, ips: Math.round(ips), qualite, repli: !!repli, pret, dansLaPage: run.dansLaPage, cire: cam ? [cam.ww, cam.wh] : null, image: cam ? [cam.cw, cam.ch] : null }; },
+      // pour les essais : le cadrage (pixels de rendu) et le dernier champ reçu
+      get sonde() { return { cam: cam && { ox: cam.ox, oy: cam.oy, scale: cam.scale, k: cam.k }, h: taille.h, champ: rendu && rendu.held(recent), boite: rendu && rendu.boite }; },
+      get etat() { return { scene: cfg.scene, mood, ambiance: amb, temps, cadence, ips: Math.round(ips), qualite, repli: !!repli, pret, dansLaPage: run.dansLaPage, cire: cam ? [cam.ww, cam.wh] : null, image: cam ? [cam.cw, cam.ch] : null }; },
       detruire() {
         if (detruit) return;
         detruit = true;
@@ -420,5 +520,5 @@
     };
   }
 
-  window.LAVE = { creer, PALETTES, ALLURE, unEuro };
+  window.LAVE = { creer, PALETTES, ALLURE, SCENES, unEuro };
 })();

@@ -17,3 +17,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 07/12/2026 17:23 CET | Lampe à lave testée sur la tablette de Yoann : « magnifique, bien plus que la lampe actuelle de Fascination » | Yoann, dans ce fil |
 | 07/12/2026 17:23 CET | Plus de note systématique à Kurt : Yoann voit lui-même avec Kurt ce qui passe dans Fascinations. Quand un lot porte sur une machine déjà dans Fascinations, j'en reprends les briques utiles dans notre version | Yoann, dans ce fil |
 | 07/12/2026 17:23 CET | Lot 1 bis : scènes de V4 (cire plein écran, boule chaude, psychédélique, tactile) à remettre dans la version optimisée, par un sous-agent Opus effort moyen | Yoann, dans ce fil |
+| 07/12/2026 18:12 CET | Lot 1 bis livré : scènes Nappe, Boule et Psyché sur le moteur SPH de la lampe (pas les sphères pilotées de V4, réécrites et non copiées), geste au doigt, sélecteur à 4 boutons ; simulé seulement | sous-agent, relu par Kaléi |

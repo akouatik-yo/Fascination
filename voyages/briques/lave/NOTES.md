@@ -6,6 +6,7 @@ Ouvrir `index.html` directement (file://) : aucune étape de construction, aucun
 |---|---|---|
 | `lave-noyau.js` | la simulation : cire en particules 3D (SPH), chaleur, cols, fusions, champ 3D pour le rendu ; une seule fonction `LAVE_NOYAU`, lancée dans un worker (sa source) ou dans la page (repli) | 58 Ko |
 | `lave-chaud.js` | deux états chauds (lampe déjà en marche) : `fin` 8 000 particules, `leger` 2 527 | 124 Ko |
+| `lave-chaud-scenes.js` | états chauds des trois scènes sans lampe (nappe étroite et large, boule, psyché), calculés pour Voyages | 170 Ko |
 | `lave-rendu.js` | rendu WebGL2 : cire par lancer de rayons dans le volume, profondeur de champ, lampe et pièce procédurales, halo, film ; géométrie `LAVE_GEO` | ~40 Ko |
 | `lave-moteur.js` | pilotage : worker, mélange des champs, cadrage, doigt (filtre One Euro), palettes, baisse de résolution, repli 2D ; API `LAVE.creer(hote, réglages)` | ~25 Ko |
 | `lave-page.js` | la page : commandes, immersion, son, mémoire des réglages | ~7 Ko |
@@ -26,7 +27,7 @@ Ouvrir `index.html` directement (file://) : aucune étape de construction, aucun
 - le profil de la lampe Astro (socle en sablier, verre effilé avec un léger ventre, chapeau conique) et ses cotes ;
 - le filtre One Euro sur le doigt (réécrit ici en quelques lignes) et l'idée d'agir sur la cire « à travers le verre » ;
 - les noms et l'esprit de deux palettes (Braise, Fougère) et le choix d'un métal par palette (laiton, cuivre).
-Non repris de V4 : sa « physique » (22 sphères pilotées par du bruit et des minuteries : moins juste et moins vivante que le SPH), ses scènes « nappe », « boule » et « psyché », son lancer de rayons de toute la pièce (beaucoup plus coûteux pour un résultat moins riche).
+Non repris de V4 : sa « physique » (22 sphères pilotées par du bruit et des minuteries : moins juste et moins vivante que le SPH), son lancer de rayons de toute la pièce (beaucoup plus coûteux pour un résultat moins riche). Ses scènes « nappe », « boule » et « psyché » sont reprises dans un second temps (voir plus bas), mais pas sa technique.
 
 **De Fascinations (`app/js/machines/s-lave.js`, branche `app-unique` 7baeae4)** :
 - l'idée du reflet de la lampe dans une table vernie par symétrie, et d'un environnement réduit (pièce sombre, fenêtre à gauche, lampe) pour le métal, que `FS_LAMP_HDR` fait déjà bien ;
@@ -63,3 +64,38 @@ Par défaut : **8 000 particules** (réglage amont, le plus détaillé) et une i
 
 ## Pour l'adapter plus tard à Fascinations (non fait dans ce lot)
 `LAVE.creer(hote, { externe: true })` puis `m.image(performance.now(), dt)` à chaque `frame(t, dt)` : le moteur règle alors lui-même la vitesse du worker sur le temps donné et l'arrête quand `dt = 0`. Une machine `s-lave3d.js` ferait : `make(env)` → un `<div>` hors écran de la taille de `env.w × env.h` comme hôte, `frame()` → `m.image()` puis `env.ctx.drawImage(m.canvas, …)` dans la même tâche ; `down/move/up` → `m.pointeur('bas'|'bouge'|'haut', x, y)` avec `env.tool` comme outil ; `ui()` → `m.regler(...)` ; `dispose()` → `m.detruire()` ; respecter `env.view` via `regler({ vue_cadre: {x0, x1, y0, y1} })`. Mieux encore : remplacer les passes halo et film par `FKR.cabine` (chaîne commune), brancher `FKR.veille` pour le repli, et charger les cinq scripts dans `app/index.html` avant la machine.
+
+## Les scènes de la V4 (ajout du 07/12, second passage)
+
+Un sélecteur en haut à droite (quatre boutons de 42–44 px, touches 1 à 4, flèches) choisit la scène : **Lampe**, **Nappe**, **Boule**, **Psyché**. Une seule simulation tourne : changer de scène envoie un nouveau « start » au worker, qui abandonne aussitôt la cuve précédente (`lamp = null` avant même de lire l'état chaud) ; les champs en retard de l'ancienne scène sont ignorés (chaque message porte sa cuve). Rien ne tourne en arrière-plan ; onglet caché, tout s'arrête comme avant. Les réglages propres à la lampe (cadrage, décor, particules, vue chaleur) se cachent ailleurs ; la palette vaut pour Nappe et Boule.
+
+**Technique retenue : la même cire SPH et le même rendu volumique que la lampe, pour les trois.** La V4 dessinait ces scènes avec 16 à 18 sphères déformées (positions pilotées par du bruit, des minuteries et des ressorts) rendues par champ de distance ; ici la cire est un vrai fluide (cols qui s'amincissent et cèdent, gouttes qui se pressent avant de fusionner), à la même finesse que « 2 500 particules » (même espacement, même tension, même poussée), dans d'autres cuves et sous d'autres forces (`lave-noyau.js`, `MOODS`). Le rendu est la passe CIRE de la lampe, lisant la cuve de face sans verre (`uMode`), suivie d'une passe VIDE à la place de la lampe et de la pièce.
+- **Nappe** (cuve 0,62 × 1 × 0,3 en hauteur d'écran, 2 842 particules ; 1,5 × 1 × 0,3 en largeur, 6 860) : deux ou cinq serpentins qui se promènent lentement sous un fond « mouillé » (l'option `wet` de l'amont, qui retient la cire au fond comme de la cire : sans elle, la tension rassemblait le bassin en une masse qui quittait le fond d'un bloc). La cuve est posée sur le bas de l'écran et le remplit (côtés et, au besoin, haut un peu hors champ : les parois ne se voient pas). Fond noir, lueur du lit chaud en bas, pas de profondeur de champ.
+- **Boule** (cuve 1 × 1 × 0,6, 2 072 particules) : poussée radiale (la cire chaude s'éloigne du centre, la froide y retombe), un cœur chaud de rayon 0,06 au centre, un liquide frais loin du cœur, une coquille froide à 0,42 qui ramène tout, et un léger rappel. Réglée sous Node pour que la boule reste autour du cœur (décalage moyen 0,11) tout en lançant des lobes et des gouttes (≈ 12 gouttes séparées en moyenne). Rendu : la lumière vient du cœur et traverse toute la cire qui l'en sépare (épaisseur mesurée sur le trajet entier), d'où le côté incandescent.
+- **Psyché** (cuve 1 × 1 × 0,3, 2 322 particules) : sans chaleur ni pesanteur, treize gouttes teintes (la température porte la teinte ; les gouttes qui se touchent se la partagent lentement) entraînées par des anneaux de courant qui tournent en sens contraires, d'autant plus vite que l'« ambiance » est intense. L'ambiance (calcul dans le worker, envoyée avec chaque champ) monte et redescend sur environ 200 s : intensité, palette calme (ambre, magenta, violet) puis vive, reflets en trois (kaléidoscope, dans la passe VIDE, par lecture de l'image de cire tournée de ±120°), torsion du fond. Le fond est un projecteur à huile (bandes qui tournent). Le doigt fait tourner les anneaux dans le sens du geste et lance une onde de couleur.
+- **Le doigt** dans ces scènes : remuer (en plus de l'entraînement, la cire touchée est tirée vers le doigt par un ressort amorti, elle le suit et étire un col : c'est la « prise » de la V4, faite avec le fluide), chauffer, refroidir, lire (Nappe, Boule) ; remuer seul en Psyché.
+- **États chauds** : calculés sous Node avec le noyau lui-même (`lampOf`, `step`, `pack`, exposés pour cela), chauffe doublée les 30–40 premières secondes puis 60 à 240 s normales. À recalculer si les paramètres de ces cuves changent.
+- **Optimisation commune** : le noyau envoie avec chaque champ sa « colonne » (le plus plein le long de la profondeur, élargi d'une cellule) ; la passe CIRE ne lance pas de rayon au-dessus d'une colonne vide. Le test est prudent (le rayon n'aurait rien trouvé) : l'image ne change pas, la lampe y gagne aussi. Le champ des nouvelles cuves tait les perles de moins de 12 particules (plein écran, elles se dessinaient en petits losanges).
+
+### Mesures (Chromium sans tête, SwiftShader, `lampe-a-lave-autonome.html` en file://, densité de pixels 1)
+Mesuré : aucune erreur console ni requête réseau, aux deux tailles, pour les quatre scènes (le seul message est l'avertissement « GPU stall due to ReadPixels » du pilote, déjà présent avant). Images par seconde (3–4 s de requestAnimationFrame) :
+
+| | 390 × 844 | 1280 × 800 |
+|---|---|---|
+| Lampe | 11,7–12,7 (avant ce passage : 8,3, même harnais) | 8,2 |
+| Nappe | 7,3–10 | 3,1–4,1 |
+| Boule | 10,0–12,6 | 2,7 |
+| Psyché | 8,7–10,8 | 2,4–2,8 |
+
+Simulation : ×1,0 du temps réel pour Boule, Psyché et la nappe étroite ; ×0,7–0,8 pour la nappe large (6 860 particules) et la lampe `fin`. Geste simulé (doigt par événements tactiles à 390 × 844, souris à 1280 × 800), mesuré dans le dernier champ reçu : tirer la cire de 110 px vers un point vide y amène de la cire (390 × 844 : Nappe −380 → +1 448, Boule 0 → +9 439, Psyché −406 → +2 187 sans/avec geste) ; chauffer 3 s sous le doigt : Nappe 48 → 58 °C, Boule 47 → 62 °C ; Lampe : brassage ×2,2 à ×3,4 du changement naturel. À 1280 × 800, la Boule ne donne pas de différence nette (2,7 i/s : le doigt n'est relu qu'une dizaine de fois pendant le geste). Captures regardées : `captures-bis/` (scratchpad du lot 1).
+
+Supposé, non mesuré : la tenue sur une vraie tablette. Le coût GPU de ces scènes est celui du « gros plan » de la lampe (image de cire plein écran, jusqu'à 800 000 pixels), allégé par le saut des colonnes vides.
+
+### Ce qui reste fragile (scènes)
+- **Plein écran = coût plein écran.** Nappe, Boule et Psyché calculent la cire sur tout l'écran ; sur SwiftShader à 1280 × 800 elles tombent à 2,4–4 i/s (la lampe entière n'en calcule que 50 000 pixels). Sur GPU modeste, la baisse de résolution « tôt, au plus deux fois » est le seul garde-fou.
+- La boule est vue de face seulement (pas de caméra qui tourne autour comme dans la V4) ; sa profondeur ne se lit que par la lumière et la brume.
+- Le kaléidoscope est un effet d'image (reflets tournés de l'image de cire), pas une symétrie de la simulation.
+- La nappe change de cuve (et repart de son état chaud) quand l'écran passe de la hauteur à la largeur.
+- Les réglages de ces cuves ont été choisis à l'œil et par quelques mesures sous Node (part de cire au fond, décalage de la boule, nombre de gouttes) sur quelques minutes de simulation, pas sur des heures.
+- Sans WebGL2, le repli 2D dessine la lampe quelle que soit la scène.
+- `lave-chaud-scenes.js` ajoute 170 Ko au fichier autonome (463 Ko au total).

@@ -19,6 +19,8 @@
   .titre { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 18px; pointer-events: none; transition: opacity .8s; }
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; }
   .titre span { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--doux); margin-top: 3px; }
+  .titre { max-width: calc(100vw - 224px); }
+  .titre span { line-height: 1.35; }
   .barre { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
     padding: 6px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .8s, transform .8s; max-width: calc(100vw - 20px); }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -45,44 +47,62 @@
   .bulle { position: fixed; pointer-events: none; padding: 7px 10px; border-radius: 10px; background: rgba(10, 7, 9, .8); border: 1px solid var(--bord); font-size: 13px; transform: translate(-50%, calc(-100% - 18px)); white-space: nowrap; transition: opacity .4s; }
   .bulle b { font: italic 400 15px var(--serif); display: block; }
   .attente { position: fixed; inset: 0; display: grid; place-items: center; font: italic 16px var(--serif); color: var(--doux); pointer-events: none; transition: opacity 1.2s; }
-  body.calme .titre, body.calme .barre { opacity: 0; }
-  body.calme .barre { pointer-events: none; }
-  @media (max-width: 420px) { .titre b { font-size: 19px; } .teinte { width: 20px; height: 20px; } .rond { width: 36px; height: 36px; } .barre { gap: 3px; } }
+  .scenes { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+    background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .8s; }
+  .scenes button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+  .scenes button[aria-checked="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
+  .scenes button:focus-visible { outline: 1px solid var(--doux); outline-offset: -3px; }
+  .scenes svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none !important; }
+  body.calme .titre, body.calme .barre, body.calme .scenes { opacity: 0; }
+  body.calme .barre, body.calme .scenes { pointer-events: none; }
+  body.vide #scene { background: #000; }
+  @media (max-width: 420px) { .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; } .teinte { width: 20px; height: 20px; } .rond { width: 36px; height: 36px; } .barre { gap: 3px; } .scenes button { width: 42px; height: 42px; } .seg button { padding: 6px 7px; font-size: 12px; } .ligne { gap: 8px; } }
 </style>
 </head>
 <body>
 <div id="scene" aria-label="Lampe à lave des années 1970, sa cire qui monte et redescend dans un liquide éclairé par l’ampoule" role="img"></div>
 <div class="attente" id="attente">la lampe s’allume…</div>
-<div class="titre"><b>Lampe à lave</b><span>cire simulée en trois dimensions</span></div>
+<div class="titre"><b id="tTitre">Lampe à lave</b><span id="tSous">cire simulée en trois dimensions</span></div>
+<div class="scenes" id="scenes" role="radiogroup" aria-label="Scène">
+  <button role="radio" data-v="lampe" title="La lampe (1)" aria-label="La lampe"><svg viewBox="0 0 24 24"><path d="M10 2.5h4l1.6 5.5-1 8.5h-5.2l-1-8.5z"/><path d="M9.4 16.5 7.5 21.5h9l-1.9-5"/></svg></button>
+  <button role="radio" data-v="nappe" title="La nappe : la cire en plein écran (2)" aria-label="La nappe"><svg viewBox="0 0 24 24"><path d="M2.5 18c3-2.2 5.5 1.6 9.5-.4s6.5 2 9.5-.2"/><path d="M2.5 21.5h19"/><circle cx="14" cy="9" r="2.6"/><circle cx="8" cy="5" r="1.3"/></svg></button>
+  <button role="radio" data-v="boule" title="La boule : un cœur chaud (3)" aria-label="La boule"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><circle cx="19" cy="5.5" r="1.7"/><circle cx="5" cy="18" r="1.3"/><circle cx="4.5" cy="6.5" r="0.9"/></svg></button>
+  <button role="radio" data-v="psyche" title="Psyché : lumière liquide (4)" aria-label="Psyché"><svg viewBox="0 0 24 24"><path d="M12 12a1 1 0 1 1 2 0 3 3 0 1 1-6 0 5 5 0 1 1 10 0 7 7 0 1 1-14 0"/></svg></button>
+</div>
 
 <div class="barre" id="barre">
   <button class="rond" id="bPause" title="Pause (espace)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   <div class="sep"></div>
   <div class="teintes" id="teintes" role="group" aria-label="Couleurs de la lampe"></div>
-  <div class="sep"></div>
+  <div class="sep" id="sepCadre"></div>
   <button class="rond" id="bCadre" title="Lampe entière ou gros plan (C)" aria-label="Changer de cadrage"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button class="rond" id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
 </div>
 
 <div class="panneau" id="panneau" hidden>
   <h2>La lampe</h2>
-  <div class="ligne"><label>Le doigt</label>
+  <div class="ligne" id="lOutil"><label>Le doigt</label>
     <div class="seg" id="segOutil"><button data-v="remuer">remuer</button><button data-v="chauffer">chauffer</button><button data-v="refroidir">refroidir</button><button data-v="observer">lire</button></div></div>
-  <div class="ligne"><label for="iOn">Allumée</label><input type="checkbox" id="iOn" checked></div>
-  <div class="ligne"><label for="iPuis">Ampoule</label><input type="range" id="iPuis" min="0.4" max="1.6" step="0.01" value="1"><output id="oPuis">35 W</output></div>
+  <div class="ligne" data-sauf="psyche"><label for="iOn" id="lOn">Allumée</label><input type="checkbox" id="iOn" checked></div>
+  <div class="ligne" data-sauf="psyche"><label for="iPuis" id="lPuis">Ampoule</label><input type="range" id="iPuis" min="0.4" max="1.6" step="0.01" value="1"><output id="oPuis">35 W</output></div>
   <div class="ligne"><label for="iVit">Vitesse</label><input type="range" id="iVit" min="0.25" max="3" step="0.01" value="1"><output id="oVit">×1</output></div>
-  <div class="ligne"><label>Voir</label><div class="seg" id="segVue"><button data-v="cire">la cire</button><button data-v="chaleur">la chaleur</button></div></div>
-  <div class="ligne"><label>Particules</label><div class="seg" id="segDef"><button data-v="fin">8 000</button><button data-v="leger">2 500</button></div></div>
-  <div class="ligne"><label for="iDecor">Décor</label><input type="checkbox" id="iDecor" checked></div>
+  <div class="ligne" data-pour="lampe"><label>Voir</label><div class="seg" id="segVue"><button data-v="cire">la cire</button><button data-v="chaleur">la chaleur</button></div></div>
+  <div class="ligne" data-pour="lampe"><label>Particules</label><div class="seg" id="segDef"><button data-v="fin">8 000</button><button data-v="leger">2 500</button></div></div>
+  <div class="ligne" data-pour="lampe"><label for="iDecor">Décor</label><input type="checkbox" id="iDecor" checked></div>
   <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
   <div class="ligne"><button class="seg" id="bPlein" style="padding:6px 12px">Plein écran</button><button class="seg" id="bRecom" style="padding:6px 12px">Recommencer</button></div>
-  <p class="note" id="note">« La chaleur » montre la température de chaque particule (bleu : froide et lourde ; couleur chaude : légère), une grandeur invisible à l’œil. Une lampe réelle met une à deux heures à démarrer : celle-ci part d’un état déjà chaud.</p>
+  <p class="note" data-pour="lampe">« La chaleur » montre la température de chaque particule (bleu : froide et lourde ; couleur chaude : légère), une grandeur invisible à l’œil. Une lampe réelle met une à deux heures à démarrer : celle-ci part d’un état déjà chaud.</p>
+  <p class="note" data-pour="nappe">La même cire, sans verre, dans une cuve large dont le fond est chauffé par des serpentins qui se promènent : les panaches partent de partout.</p>
+  <p class="note" data-pour="boule">Ici la cire chaude ne monte pas : elle s’éloigne d’un cœur chaud, au centre, et la cire refroidie retombe vers lui.</p>
+  <p class="note" data-pour="psyche">Des gouttes teintes, sans chaleur ni pesanteur, prises dans des anneaux de courant qui tournent en sens contraires, comme l’huile colorée des projections des années 1970. Le geste du doigt les fait tourner ; l’ambiance monte et redescend sur quelques minutes.</p>
   <p class="note">Cire : simulation SPH de <a href="https://github.com/cesarvenzac/lava">@cesarvenzac/lava</a> (MIT). Voir NOTES.md.</p>
 </div>
 <div class="bulle" id="bulle" style="opacity:0"></div>
 
 <script src="lave-noyau.js"></script>
 <script src="lave-chaud.js"></script>
+<script src="lave-chaud-scenes.js"></script>
 <script src="lave-rendu.js"></script>
 <script src="lave-moteur.js"></script>
 <script src="lave-page.js"></script>

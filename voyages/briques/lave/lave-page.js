@@ -4,10 +4,19 @@
   const $ = (id) => document.getElementById(id);
   const memo = (() => { try { return JSON.parse(localStorage.getItem('voyages-lave') || '{}') || {}; } catch (e) { return {}; } })();
   const garder = () => { try { localStorage.setItem('voyages-lave', JSON.stringify(memo)); } catch (e) { /* rien */ } };
-  const r = Object.assign({ palette: 'astro', cadrage: 'entiere', vue: 'cire', definition: 'fin', puissance: 1, vitesse: 1, decor: true, outil: 'remuer' }, memo);
+  const r = Object.assign({ scene: 'lampe', palette: 'astro', cadrage: 'entiere', vue: 'cire', definition: 'fin', puissance: 1, vitesse: 1, decor: true, outil: 'remuer' }, memo);
 
   const m = window.LAVE.creer($('scene'), Object.assign({}, r, { quandPret: () => { $('attente').style.opacity = 0; } }));
   window.__lave = m; // pour les essais
+
+  /* les scènes (le titre, ce que dit le lecteur d'écran, le réglage de la chaleur) */
+  const SCENES = {
+    lampe: { titre: 'Lampe à lave', sous: 'cire simulée en trois dimensions', chaleur: 'Ampoule', voir: 'Lampe à lave des années 1970, sa cire qui monte et redescend dans un liquide éclairé par l’ampoule' },
+    nappe: { titre: 'La nappe', sous: 'la cire en plein écran', chaleur: 'Chauffe', voir: 'Une nappe de cire chaude en bas de l’écran, d’où montent et où retombent des gouttes, sur fond noir' },
+    boule: { titre: 'La boule', sous: 'un cœur chaud au centre', chaleur: 'Cœur', voir: 'Une boule de cire autour d’un cœur chaud, qui lance des lobes et les reprend, sur fond noir' },
+    psyche: { titre: 'Psyché', sous: 'lumière liquide, années 1970', chaleur: '', voir: 'Des gouttes de couleur qui tournent, s’étirent et se mêlent sur un fond de lumière projetée' },
+  };
+  if (!SCENES[r.scene]) r.scene = 'lampe';
 
   /* couleurs */
   const teintes = $('teintes');
@@ -27,10 +36,25 @@
     el.querySelectorAll('button').forEach((b) => { b.onclick = () => regler({ [cle]: b.dataset.v }); });
   }
   seg($('segOutil'), 'outil'); seg($('segVue'), 'vue'); seg($('segDef'), 'definition');
+  $('scenes').querySelectorAll('button').forEach((b) => { b.onclick = () => regler({ scene: b.dataset.v }); });
   function montrer() {
+    const sc = r.scene, S = SCENES[sc], outils = (window.LAVE.SCENES[sc] || {}).outils;
+    $('scenes').querySelectorAll('button').forEach((b) => { b.setAttribute('aria-checked', String(b.dataset.v === sc)); b.tabIndex = b.dataset.v === sc ? 0 : -1; });
+    $('tTitre').textContent = S.titre; $('tSous').textContent = S.sous;
+    $('scene').setAttribute('aria-label', S.voir);
+    document.body.classList.toggle('vide', sc !== 'lampe');
+    document.querySelectorAll('[data-pour]').forEach((el) => { el.hidden = el.dataset.pour !== sc; });
+    document.querySelectorAll('[data-sauf]').forEach((el) => { el.hidden = el.dataset.sauf === sc; });
+    $('bCadre').hidden = $('sepCadre').hidden = sc !== 'lampe';
+    teintes.hidden = sc === 'psyche';
+    teintes.previousElementSibling.hidden = sc === 'psyche';
+    $('lOutil').hidden = !!outils && outils.length < 2;
+    $('segOutil').querySelectorAll('button').forEach((b) => { b.hidden = !!outils && !outils.includes(b.dataset.v); });
+    $('lPuis').textContent = S.chaleur || 'Ampoule';
+    $('panneau').querySelector('h2').textContent = sc === 'lampe' ? 'La lampe' : S.titre;
     teintes.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r.palette)));
     for (const [el, cle] of [[$('segOutil'), 'outil'], [$('segVue'), 'vue'], [$('segDef'), 'definition']]) el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r[cle])));
-    $('iPuis').value = r.puissance; $('oPuis').textContent = Math.round(35 * r.puissance) + ' W';
+    $('iPuis').value = r.puissance; $('oPuis').textContent = sc === 'lampe' ? Math.round(35 * r.puissance) + ' W' : Math.round(100 * r.puissance) + ' %';
     $('iVit').value = r.vitesse; $('oVit').textContent = '×' + (Math.round(r.vitesse * 100) / 100).toString().replace('.', ',');
     $('iDecor').checked = r.decor;
   }
@@ -105,5 +129,10 @@
     else if (e.key === 'c' || e.key === 'C') $('bCadre').click();
     else if (e.key === 'm' || e.key === 'M') { $('iSon').checked = !$('iSon').checked; basculerSon($('iSon').checked); }
     else if (e.key === 'Escape') $('panneau').hidden = true;
+    else if (/^[1-4]$/.test(e.key)) regler({ scene: ['lampe', 'nappe', 'boule', 'psyche'][+e.key - 1] });
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && document.activeElement && document.activeElement.closest && document.activeElement.closest('#scenes')) {
+      const ids = ['lampe', 'nappe', 'boule', 'psyche'], i = (ids.indexOf(r.scene) + (e.key === 'ArrowRight' ? 1 : 3)) % 4;
+      regler({ scene: ids[i] }); $('scenes').querySelector('[data-v="' + ids[i] + '"]').focus();
+    }
   });
 })();

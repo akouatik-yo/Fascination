@@ -10,11 +10,16 @@
  *   4–5. HALO : bloom descendant puis montant (le filtre de Jorge Jimenez).
  *   6. FILM   : exposition, courbe ACES (ajustement de Stephen Hill), vignettage, grain, tramage.
  * Vue « chaleur » : les particules elles-mêmes, colorées par leur température (couche désignée).
+ * [Voyages] Scènes sans lampe (nappe, boule, psyché) : CIRE lit la cuve de face (uMode), éclairée d'en bas
+ * ou par un cœur au centre, et la passe VIDE remplace LAMPE (fond noir ; pour la psyché, fond de projecteur
+ * à huile, onde du doigt et reflets en trois). CIRE saute les colonnes sans cire (masque envoyé par le noyau).
  *
  * Origine : passes 1, 2, 4, 5, 6 et la vue « chaleur » reprises de @cesarvenzac/lava 1.0.0
  * (dist/shaders.js et gl.js, MIT, (c) 2026 César Venzac) ; la projection de la cuve dans un verre effilé
  * vient de la version V5 (« Lueur ») ; le profil de lampe Astro (socle en sablier, verre effilé, chapeau
- * conique) reprend les cotes de la version V4. La passe 3 (lampe et pièce procédurales) est écrite ici.
+ * conique) reprend les cotes de la version V4. La passe 3 (lampe et pièce procédurales) est écrite ici, comme
+ * la passe VIDE et les modes de CIRE (le fond à bandes, l'onde, le kaléidoscope et la teinte en cosinus
+ * reprennent des idées de la version V4, réécrites).
  */
 (function () {
   'use strict';
@@ -79,6 +84,16 @@ float capR(float y) { float t = clamp((y - 2.485) / 0.465, 0.0, 1.0); return mix
 float loupe(float u) { return u * (0.85 + 0.15 * u * u); }
 `;
 
+  // [Voyages] psyché : palette en cosinus (méthode d'Inigo Quilez), calme (ambre, magenta, violet) puis
+  // vive (tout l'arc-en-ciel) selon l'intensité ; donnée en sRGB, rendue linéaire
+  const GLSL_TEINTE = `
+vec3 teinte(float t, float I) {
+  vec3 calme = vec3(0.65, 0.35, 0.55) + vec3(0.3, 0.2, 0.3) * cos(6.2831853 * (t + vec3(0.0, 0.25, 0.6)));
+  vec3 vif = vec3(0.5) + vec3(0.5) * cos(6.2831853 * (t + vec3(0.0, 0.333, 0.667)));
+  return pow(clamp(mix(calme, vif, smoothstep(0.35, 0.95, I)), 0.0, 1.0), vec3(2.2));
+}
+`;
+
   /* ───────── shaders ───────── */
   const VERTEX = `#version 300 es
 void main() {
@@ -112,8 +127,15 @@ uniform float uGloss;
 uniform float uHaze;
 uniform float uHeatAmt;
 uniform float uOn;
+uniform int uMode;        // [Voyages] 0 lampe (à travers le verre), 1 nappe, 2 boule, 3 psyché (la cuve vue de face, sans verre)
+uniform vec3 uCentre;     // boule, psyché : le centre (cœur chaud, tourbillon)
+uniform vec4 uTrip;       // psyché : intensité, miroir, teinte, torsion
+uniform vec4 uWave;       // psyché : onde du doigt (x, y, âge, énergie)
+uniform sampler2D uCol;   // [Voyages] la colonne : le plus plein le long de la profondeur (deux derniers champs)
+uniform sampler2D uColB;
 out vec4 outScene;
 ${GLSL_GEO}
+${GLSL_TEINTE}
 const float FAR = -4.0;
 float waxAt(vec3 p) {
   vec3 t = p / uBox;
@@ -131,6 +153,10 @@ float overCoils(float x) {
   return most;
 }
 vec3 liquid(vec2 q) {
+  // [Voyages] sans verre : le noir, avec la lueur du lit chaud sous la nappe ou du cœur de la boule
+  if (uMode == 1) return uLight * 0.3 * exp(-q.y * 7.0) * uOn;
+  if (uMode == 2) { vec2 d = q - uCentre.xy; return uLight * 0.55 * exp(-dot(d, d) / 0.012) * uOn; }
+  if (uMode == 3) return vec3(0.0);
   float up = clamp(q.y / uBox.y, 0.0, 1.0);
   float rise = exp(-up * up * 3.0);
   return uLiquid + uLight * rise * (0.55 + 0.45 * overCoils(q.x)) * 0.85 * uOn;
@@ -145,17 +171,51 @@ vec3 shade(vec3 p, vec3 V) {
   float ndv = clamp(dot(N, -V), 0.0, 1.0);
   float up = p.y / uBox.y;
   float bulb = exp(-clamp(up, 0.0, 1.5) * 2.2) * (0.78 + 0.22 * overCoils(p.x)) * uOn;
+  // [Voyages] d'où vient la lumière : d'en bas (lampe, nappe), du centre (boule, psyché)
+  vec3 Ld = vec3(0.0, -1.0, 0.0);
+  float reachL = 1e3;
+  vec3 WX = uWaxC, HT = uHot, LT = uLight;
+  float dye = 0.0;
+  if (uMode >= 2) {
+    vec3 toC = uCentre - p;
+    float dc = length(toC);
+    Ld = toC / max(dc, 1e-4);
+    reachL = dc;
+    bulb = exp(-max(dc - 0.05, 0.0) * (uMode == 2 ? 4.5 : 2.6)) * uOn;
+  }
+  if (uMode == 3) {
+    // psyché : la teinte de chaque goutte (portée par le champ de température), qui dérive avec l'ambiance ;
+    // l'onde lancée par le doigt la fait tourner au passage
+    float dW = length(p.xy - uWave.xy);
+    float wave = exp(-sq((dW - uWave.z * 0.2) * 14.0)) * uWave.w * exp(-uWave.z * 0.35);
+    dye = (heatAt(p) - 20.0) / 50.0;
+    float ph = uTrip.z + dye * 0.8 + wave * 0.5;
+    WX = teinte(ph, uTrip.x);
+    HT = teinte(ph + 0.12, uTrip.x) * 1.3 + 0.04;
+    LT = HT * 0.3;
+  }
   float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float below = 0.0, seen = 0.0;
   float down = 0.08 * uUnit / 4.0, back = 0.06 * uUnit / 4.0;
   for (int i = 0; i < 4; i++) {
     float k = float(i) + 0.5 + jit;
-    below += waxAt(p - vec3(0.0, k * down, 0.0));
+    below += waxAt(p + Ld * min(k * down, reachL));
     seen += waxAt(p + V * (k * back / -V.z));
+  }
+  if (uMode >= 2) {
+    // [Voyages] la lumière du cœur traverse toute la cire qui l'en sépare : épaisseur mesurée sur le trajet
+    // entier (quatre lectures), ramenée à l'échelle des quatre lectures proches de la lampe
+    float th = 0.0;
+    for (int i = 0; i < 4; i++) th += waxAt(p + Ld * reachL * ((float(i) + 0.5 + jit) / 4.5));
+    below = th * reachL / 4.0 / down * 0.17;
+    bulb *= uMode == 2 ? 1.5 : 0.8;
   }
   float E = bulb * exp(-below * 0.36);
   float thin = exp(-seen * 0.45);
-  float facing = clamp((dot(N, normalize(vec3(0.0, -1.0, 0.3))) + 0.6) / 1.6, 0.0, 1.0);
+  float facing = clamp((dot(N, normalize(Ld + vec3(0.0, 0.0, 0.3))) + 0.6) / 1.6, 0.0, 1.0);
+  // [Voyages] source au cœur de la cire : la face qui s'en détourne laisse sortir la lumière transmise,
+  // celle qui s'y tourne (un lobe parti au loin) la reçoit directement
+  if (uMode >= 2) facing = clamp((abs(dot(N, Ld)) * 0.8 + 0.2 * N.z + 0.4) / 1.4, 0.0, 1.0);
   float o = 0.0, w = 0.5;
   for (int i = 1; i <= 3; i++) {
     float h = float(i) * 0.028 * uUnit;
@@ -166,32 +226,47 @@ vec3 shade(vec3 p, vec3 V) {
   float T = heatAt(p);
   float hot = smoothstep(50.0, 57.0, T) * uHeatAmt;
   float cold = smoothstep(48.0, 40.0, T) * uHeatAmt;
-  vec3 deep = uWaxC * uWaxC * 0.85;
+  vec3 deep = WX * WX * 0.85;
   float fill = bulb * exp(-below * 0.18);
   float rim = 0.3 + 0.7 * facing;
-  vec3 body = mix(deep, uWaxC, clamp(fill * 1.6 + 0.2, 0.0, 1.0));
-  body = mix(body, uHot, clamp(E * (0.35 * thin + 0.7 * pow(1.0 - ndv, 2.0)) * rim + 0.25 * fill, 0.0, 1.0));
-  body = mix(body, uHot, 0.3 * hot);
+  vec3 body = mix(deep, WX, clamp(fill * 1.6 + 0.2, 0.0, 1.0));
+  body = mix(body, HT, clamp(E * (0.35 * thin + 0.7 * pow(1.0 - ndv, 2.0)) * rim + 0.25 * fill, 0.0, 1.0));
+  body = mix(body, HT, 0.3 * hot);
   body *= 1.0 - 0.35 * cold;
   vec3 c = body * (0.07 + mix(E, fill, 0.5) * (0.45 + 1.9 * facing) * 2.3 * uGlow) * ao;
-  c += uHot * hot * hot * (0.12 + 0.2 * thin) * (0.5 + E) * ao;
-  c += body * uLight * 0.45 * ao * (0.35 + 0.65 * uOn);
-  c += uLight * pow(1.0 - ndv, 3.0) * 0.3 * rim * ao * uOn;
+  c += HT * hot * hot * (0.12 + 0.2 * thin) * (0.5 + E) * ao;
+  c += body * LT * 0.45 * ao * (0.35 + 0.65 * uOn);
+  c += LT * pow(1.0 - ndv, 3.0) * 0.3 * rim * ao * uOn;
   vec3 R = reflect(V, N);
   float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
-  c += uLight * (0.4 * clamp(-R.y, 0.0, 1.0) + 0.06) * fres * uGloss * ao * (0.3 + 0.7 * uOn);
+  c += LT * (0.4 * clamp(-R.y, 0.0, 1.0) + 0.06) * fres * uGloss * ao * (0.3 + 0.7 * uOn);
+  // psyché : un film irisé sur les bords, dont la couleur tourne avec l'angle et l'épaisseur
+  if (uMode == 3) c += teinte(uTrip.z + (1.0 - ndv) * (0.4 + 0.5 * uTrip.x) + dye * 0.3 + (1.0 - thin) * 0.2 + 0.35, uTrip.x) * pow(1.0 - ndv, 2.5) * (0.35 + 0.45 * uTrip.x) * ao;
   return c;
 }
 void main() {
   vec2 w = uMap.xy + gl_FragCoord.xy * uMap.zw;
-  float ir = glassIR(w.y);
-  float u = w.x / ir;
-  float yt = (w.y - FLUID0) / (FLUID1 - FLUID0);
-  // [Voyages] la cuve vue à travers le verre : effilée avec lui, et un peu grossie au centre (loupe)
-  vec2 q = vec2(uBox.x * (0.5 + 0.5 * loupe(clamp(u, -1.0, 1.0))), yt * uBox.y);
-  vec3 back = liquid(q);
-  if (abs(u) > 1.02 || yt < -0.01 || yt > 1.01) { outScene = vec4(back, FAR); return; }
-  q = clamp(q, vec2(0.0), uBox.xy);
+  vec2 q;
+  vec3 back;
+  if (uMode == 0) {
+    float ir = glassIR(w.y);
+    float u = w.x / ir;
+    float yt = (w.y - FLUID0) / (FLUID1 - FLUID0);
+    // [Voyages] la cuve vue à travers le verre : effilée avec lui, et un peu grossie au centre (loupe)
+    q = vec2(uBox.x * (0.5 + 0.5 * loupe(clamp(u, -1.0, 1.0))), yt * uBox.y);
+    back = liquid(q);
+    if (abs(u) > 1.02 || yt < -0.01 || yt > 1.01) { outScene = vec4(back, FAR); return; }
+    q = clamp(q, vec2(0.0), uBox.xy);
+  } else {
+    // [Voyages] les autres scènes : la cuve elle-même, vue de face
+    q = w;
+    back = liquid(q);
+    if (q.x < 0.0 || q.y < 0.0 || q.x > uBox.x || q.y > uBox.y) { outScene = vec4(back, FAR); return; }
+  }
+  // [Voyages] pas de cire dans toute la profondeur sous ce pixel (colonne élargie d'une cellule, prudente) :
+  // la marche ne trouverait rien ; on s'épargne ses 50 à 100 lectures
+  vec2 ct = q / uBox.xy;
+  if (max(texture(uCol, ct).r, texture(uColB, ct).r) < 0.3) { outScene = vec4(back, FAR); return; }
   vec3 V = vec3(0.0, 0.0, -1.0);
   float step_ = 0.5 * uCell;
   float z = uBox.z - 0.5 * uCell;
@@ -443,6 +518,63 @@ void main() {
   outColour = vec4(bg * (1.0 - l.a) + l.rgb, 1.0);
 }`;
 
+  // 3 bis. [Voyages] les scènes sans lampe : l'image de cire posée sur l'écran (la cuve vue de face). Psyché :
+  // un fond de projecteur à huile (bandes d'interférence qui tournent, onde du doigt) et, au plus fort du
+  // voyage, deux reflets de la cire tournés d'un tiers de tour (un kaléidoscope à trois branches).
+  const VIDE = `#version 300 es
+precision highp float;
+uniform sampler2D uWaxImg;
+uniform vec4 uWaxBox;
+uniform vec2 uOrigin;
+uniform float uScale;
+uniform int uMode;
+uniform vec3 uCentre;
+uniform vec4 uTrip;
+uniform vec4 uWave;
+uniform float uTime;
+out vec4 outColour;
+${GLSL_TEINTE}
+float sq(float x) { return x * x; }
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y) * 2.0 - 1.0; }
+vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+vec4 at(vec2 w) {
+  vec2 uv = (w - uWaxBox.xy) / (uWaxBox.zw - uWaxBox.xy);
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, -4.0);
+  return texture(uWaxImg, uv);
+}
+vec3 fond(vec2 w) {
+  float I = uTrip.x;
+  vec2 p = w - uCentre.xy;
+  float r = length(p);
+  vec2 f = rot(p, uTrip.w * 0.5 + r * 1.6);
+  float n1 = vnoise(f * 4.0 + vec2(0.0, uTime * 0.05));
+  float n2 = vnoise(f * 7.5 - vec2(n1 * 0.7, uTime * 0.04 - 5.3));
+  float bands = 0.5 + 0.5 * sin(r * 16.0 - uTime * 0.28 + n1 * 3.2 + n2 * 1.8);
+  float caustic = pow(bands, 3.2) * exp(-r * 2.2);
+  float ring = 0.0;
+  if (uWave.w > 0.01) ring = exp(-sq((length(w - uWave.xy) - uWave.z * 0.2) * 12.0)) * uWave.w * exp(-uWave.z * 0.35);
+  vec3 c = teinte(uTrip.z + n1 * 0.3 + r * 0.6 + ring * 0.45, I);
+  return vec3(0.006, 0.003, 0.011) + c * (caustic * mix(0.09, 0.3, I) + ring * 0.3) * smoothstep(1.1, 0.1, r);
+}
+void main() {
+  vec2 w = (gl_FragCoord.xy - uOrigin) / uScale;
+  vec4 s = at(w);
+  vec3 col = s.rgb;
+  if (uMode == 3) {
+    float pris = step(-3.0, s.a);
+    if (uTrip.y > 0.02) {
+      vec2 c = uCentre.xy;
+      vec4 a = at(c + rot(w - c, 2.0943951)), b = at(c + rot(w - c, -2.0943951));
+      col = max(col, max(a.rgb, b.rgb) * uTrip.y);
+      pris = max(pris, max(step(-3.0, a.a), step(-3.0, b.a)) * smoothstep(0.2, 0.6, uTrip.y));
+    }
+    col += fond(w) * (1.0 - pris);
+  }
+  outColour = vec4(col, 1.0);
+}`;
+
   // 4–5. halo (amont : DOWN et UP, le bloom de Jorge Jimenez)
   const DOWN = `#version 300 es
 precision highp float;
@@ -563,7 +695,7 @@ void main() {
   outColour = vec4(vColour, 1.0);
 }`;
 
-  const PROGRAMS = { cire: [VERTEX, CIRE], net: [VERTEX, NET], lampe: [VERTEX, LAMPE], down: [VERTEX, DOWN], up: [VERTEX, UP], film: [VERTEX, FILM], dots: [DOTS_VERTEX, DOTS_FRAGMENT] };
+  const PROGRAMS = { cire: [VERTEX, CIRE], net: [VERTEX, NET], lampe: [VERTEX, LAMPE], vide: [VERTEX, VIDE], down: [VERTEX, DOWN], up: [VERTEX, UP], film: [VERTEX, FILM], dots: [DOTS_VERTEX, DOTS_FRAGMENT] };
   const BOX = [0.4, 1, 0.4];
   const later = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 800 }) : setTimeout(fn, 60));
 
@@ -573,7 +705,7 @@ void main() {
     let readiness = 'waiting', programs = null, compiling = null, parallel = null, idleDone = false, vao = null;
     let waxScene = null, waxFocused = null, comp = null, bloom = [], depth = null;
     let sizes = { cw: 1, ch: 1, ww: 1, wh: 1 };
-    let volumes = [], dots = null, dotCount = 0, cell = 0.01;
+    let volumes = [], dots = null, dotCount = 0, cell = 0.01, box = BOX.slice();
     const held = [null, null], heldDots = [null, null];
     let newestDots = 0;
 
@@ -657,19 +789,36 @@ void main() {
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 1, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
       return t;
     }
-    function makeVolumes() {
-      for (const v of volumes) { gl.deleteTexture(v.wax); gl.deleteTexture(v.heat); }
-      volumes = [0, 1].map(() => ({ wax: volume(), heat: volume() }));
-      held.forEach((f, slot) => f && put(slot, f.wax, f.heat, f.dims));
+    function plan() {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([255]));
+      return t;
     }
-    function put(slot, wax, heat, dims) {
+    function makeVolumes() {
+      for (const v of volumes) { gl.deleteTexture(v.wax); gl.deleteTexture(v.heat); gl.deleteTexture(v.col); }
+      volumes = [0, 1].map(() => ({ wax: volume(), heat: volume(), col: plan() }));
+      held.forEach((f, slot) => f && put(slot, f.wax, f.heat, f.dims, f.colonne));
+    }
+    function put(slot, wax, heat, dims, colonne) {
       if (!volumes[slot]) return;
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.bindTexture(gl.TEXTURE_3D, volumes[slot].wax);
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, dims[0], dims[1], dims[2], 0, gl.RED, gl.UNSIGNED_BYTE, wax);
       gl.bindTexture(gl.TEXTURE_3D, volumes[slot].heat);
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, dims[0], dims[1], dims[2], 0, gl.RED, gl.UNSIGNED_BYTE, heat);
-      cell = BOX[1] / dims[1];
+      // [Voyages] la colonne (sans elle : pleine, la marche a lieu partout comme avant)
+      gl.bindTexture(gl.TEXTURE_2D, volumes[slot].col);
+      if (colonne) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, dims[0], dims[1], 0, gl.RED, gl.UNSIGNED_BYTE, colonne);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([255]));
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      // [Voyages] la cuve se déduit de la grille : 1 de haut, des cellules carrées
+      cell = 1 / dims[1];
+      box = [dims[0] * cell, 1, dims[2] * cell];
     }
     function makeDots() {
       if (dots) { for (const b of [dots.a, dots.b, dots.warmth]) gl.deleteBuffer(b); gl.deleteVertexArray(dots.vao); }
@@ -711,7 +860,8 @@ void main() {
         if (canvas.height !== ch) canvas.height = ch;
         if (b.cw !== cw || b.ch !== ch || b.ww !== ww || b.wh !== wh || !comp) makeTargets();
       },
-      upload(slot, wax, heat, dims) { held[slot] = { wax, heat, dims }; put(slot, wax, heat, dims); },
+      upload(slot, wax, heat, dims, colonne) { held[slot] = { wax, heat, dims, colonne }; put(slot, wax, heat, dims, colonne); },
+      get boite() { return box; },
       uploadDots(slot, p) { heldDots[slot] = p; newestDots = slot; putDots(slot, p, true); },
       held: (slot) => held[slot],
       draw(f) {
@@ -745,8 +895,15 @@ void main() {
           gl.useProgram(s.program);
           const bind = (unit, t, name) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_3D, t); gl.uniform1i(u[name], unit); };
           bind(0, volumes[0].wax, 'uWax'); bind(1, volumes[1].wax, 'uWaxB'); bind(2, volumes[0].heat, 'uHeat'); bind(3, volumes[1].heat, 'uHeatB');
+          gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, volumes[0].col); gl.uniform1i(u.uCol, 4);
+          gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, volumes[1].col); gl.uniform1i(u.uColB, 5);
+          gl.uniform1i(u.uMode, f.mode || 0);
+          const ce = f.centre || [0, 0, 0], tr = f.trip || [0, 0, 0, 0], wv = f.onde || [0, 0, 99, 0];
+          gl.uniform3f(u.uCentre, ce[0], ce[1], ce[2]);
+          gl.uniform4f(u.uTrip, tr[0], tr[1], tr[2], tr[3]);
+          gl.uniform4f(u.uWave, wv[0], wv[1], wv[2], wv[3]);
           gl.uniform1f(u.uBlend, f.blend);
-          gl.uniform3f(u.uBox, BOX[0], BOX[1], BOX[2]);
+          gl.uniform3f(u.uBox, box[0], box[1], box[2]);
           gl.uniform4f(u.uMap, B[0], B[1], (B[2] - B[0]) / ww, (B[3] - B[1]) / wh);
           gl.uniform1f(u.uCell, cell);
           gl.uniform1f(u.uUnit, 0.4);
@@ -759,6 +916,7 @@ void main() {
           for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); }
           pass(s, waxScene, ww, wh);
           for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_3D, null); }
+          for (const i of [4, 5]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
         }
         // 2. profondeur de champ
         const n = programs.net;
@@ -771,6 +929,20 @@ void main() {
         gl.uniform1f(n.at.uMost, most);
         gl.uniform1f(n.at.uStride, Math.min(1.6, Math.max(0.3, (most * most) / 60)));
         pass(n, waxFocused, ww, wh);
+        if (f.mode) {
+          // 3 bis. [Voyages] la cuve vue de face, sans lampe ni pièce
+          const v = programs.vide, a = v.at, ce = f.centre || [0, 0, 0], tr = f.trip || [0, 0, 0, 0], wv = f.onde || [0, 0, 99, 0];
+          tex2(v, 'uWaxImg', 0, waxFocused.texture);
+          gl.uniform4f(a.uWaxBox, B[0], B[1], B[2], B[3]);
+          gl.uniform2f(a.uOrigin, f.cam.ox, f.cam.oy);
+          gl.uniform1f(a.uScale, f.cam.scale);
+          gl.uniform1i(a.uMode, f.mode);
+          gl.uniform3f(a.uCentre, ce[0], ce[1], ce[2]);
+          gl.uniform4f(a.uTrip, tr[0], tr[1], tr[2], tr[3]);
+          gl.uniform4f(a.uWave, wv[0], wv[1], wv[2], wv[3]);
+          gl.uniform1f(a.uTime, f.time % 10000);
+          pass(v, comp, cw, ch);
+        } else {
         // 3. la lampe et la pièce
         const l = programs.lampe, a = l.at;
         tex2(l, 'uWaxImg', 0, waxFocused.texture);
@@ -782,6 +954,7 @@ void main() {
         gl.uniform3f(a.uMetal, ...L.metal); gl.uniform3f(a.uWall, ...L.wall); gl.uniform3f(a.uWood, ...L.wood); gl.uniform3f(a.uPlain, ...L.plain);
         gl.uniform1f(a.uDecor, f.decor ? 1 : 0); gl.uniform1f(a.uOn, f.on); gl.uniform1f(a.uGlowAmt, L.room); gl.uniform1f(a.uTime, f.time);
         pass(l, comp, cw, ch);
+        }
         // 4–5. halo
         const dn = programs.down;
         let from = comp;
@@ -822,7 +995,7 @@ void main() {
         canvas.removeEventListener('webglcontextrestored', onRestored);
         if (!gl) return;
         [waxScene, waxFocused, comp, ...bloom].forEach(release);
-        for (const v of volumes) { gl.deleteTexture(v.wax); gl.deleteTexture(v.heat); }
+        for (const v of volumes) { gl.deleteTexture(v.wax); gl.deleteTexture(v.heat); gl.deleteTexture(v.col); }
         if (dots) { for (const b of [dots.a, dots.b, dots.warmth]) gl.deleteBuffer(b); gl.deleteVertexArray(dots.vao); }
         if (programs) for (const p of Object.values(programs)) gl.deleteProgram(p.program);
         const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();

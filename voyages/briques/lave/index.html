@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07050a">
+<title>Lampe à lave</title>
+<style>
+  :root {
+    --fond: #07050a; --encre: #f2e9dc; --doux: rgba(242, 233, 220, .62); --verre: rgba(22, 16, 20, .58);
+    --bord: rgba(242, 233, 220, .14); --accent: #ffb36a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font-family: var(--sans); overflow: hidden; }
+  body { -webkit-tap-highlight-color: transparent; user-select: none; }
+  #scene { position: fixed; inset: 0; background: radial-gradient(60% 50% at 50% 55%, #2a1206 0%, #07050a 70%); }
+  .titre { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 18px; pointer-events: none; transition: opacity .8s; }
+  .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; }
+  .titre span { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--doux); margin-top: 3px; }
+  .barre { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+    padding: 6px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .8s, transform .8s; max-width: calc(100vw - 20px); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .rond { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .rond:hover, .rond:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+  .rond svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .teintes { display: flex; gap: 5px; padding: 0 4px; }
+  .teinte { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; flex: none; }
+  .teinte[aria-pressed="true"] { border-color: var(--encre); }
+  .sep { width: 1px; height: 22px; background: var(--bord); flex: none; }
+  .panneau { position: fixed; right: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto;
+    padding: 14px 16px; border-radius: 18px; background: rgba(16, 11, 14, .86); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
+  .panneau[hidden] { display: none; }
+  .panneau h2 { font: 400 17px var(--serif); margin: 0 0 10px; }
+  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
+  .ligne label { color: var(--doux); }
+  .seg { display: flex; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
+  .seg button { padding: 6px 10px; font-size: 13px; }
+  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  input[type="range"] { width: 130px; accent-color: var(--accent); }
+  input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .note { font-size: 12px; color: var(--doux); line-height: 1.45; margin: 12px 0 0; }
+  .note a { color: var(--doux); }
+  .bulle { position: fixed; pointer-events: none; padding: 7px 10px; border-radius: 10px; background: rgba(10, 7, 9, .8); border: 1px solid var(--bord); font-size: 13px; transform: translate(-50%, calc(-100% - 18px)); white-space: nowrap; transition: opacity .4s; }
+  .bulle b { font: italic 400 15px var(--serif); display: block; }
+  .attente { position: fixed; inset: 0; display: grid; place-items: center; font: italic 16px var(--serif); color: var(--doux); pointer-events: none; transition: opacity 1.2s; }
+  body.calme .titre, body.calme .barre { opacity: 0; }
+  body.calme .barre { pointer-events: none; }
+  @media (max-width: 420px) { .titre b { font-size: 19px; } .teinte { width: 20px; height: 20px; } .rond { width: 36px; height: 36px; } .barre { gap: 3px; } }
+</style>
+</head>
+<body>
+<div id="scene" aria-label="Lampe à lave des années 1970, sa cire qui monte et redescend dans un liquide éclairé par l’ampoule" role="img"></div>
+<div class="attente" id="attente">la lampe s’allume…</div>
+<div class="titre"><b>Lampe à lave</b><span>cire simulée en trois dimensions</span></div>
+
+<div class="barre" id="barre">
+  <button class="rond" id="bPause" title="Pause (espace)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+  <div class="sep"></div>
+  <div class="teintes" id="teintes" role="group" aria-label="Couleurs de la lampe"></div>
+  <div class="sep"></div>
+  <button class="rond" id="bCadre" title="Lampe entière ou gros plan (C)" aria-label="Changer de cadrage"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="rond" id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</div>
+
+<div class="panneau" id="panneau" hidden>
+  <h2>La lampe</h2>
+  <div class="ligne"><label>Le doigt</label>
+    <div class="seg" id="segOutil"><button data-v="remuer">remuer</button><button data-v="chauffer">chauffer</button><button data-v="refroidir">refroidir</button><button data-v="observer">lire</button></div></div>
+  <div class="ligne"><label for="iOn">Allumée</label><input type="checkbox" id="iOn" checked></div>
+  <div class="ligne"><label for="iPuis">Ampoule</label><input type="range" id="iPuis" min="0.4" max="1.6" step="0.01" value="1"><output id="oPuis">35 W</output></div>
+  <div class="ligne"><label for="iVit">Vitesse</label><input type="range" id="iVit" min="0.25" max="3" step="0.01" value="1"><output id="oVit">×1</output></div>
+  <div class="ligne"><label>Voir</label><div class="seg" id="segVue"><button data-v="cire">la cire</button><button data-v="chaleur">la chaleur</button></div></div>
+  <div class="ligne"><label>Particules</label><div class="seg" id="segDef"><button data-v="fin">8 000</button><button data-v="leger">2 500</button></div></div>
+  <div class="ligne"><label for="iDecor">Décor</label><input type="checkbox" id="iDecor" checked></div>
+  <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
+  <div class="ligne"><button class="seg" id="bPlein" style="padding:6px 12px">Plein écran</button><button class="seg" id="bRecom" style="padding:6px 12px">Recommencer</button></div>
+  <p class="note" id="note">« La chaleur » montre la température de chaque particule (bleu : froide et lourde ; couleur chaude : légère), une grandeur invisible à l’œil. Une lampe réelle met une à deux heures à démarrer : celle-ci part d’un état déjà chaud.</p>
+  <p class="note">Cire : simulation SPH de <a href="https://github.com/cesarvenzac/lava">@cesarvenzac/lava</a> (MIT). Voir NOTES.md.</p>
+</div>
+<div class="bulle" id="bulle" style="opacity:0"></div>
+
+<script src="lave-noyau.js"></script>
+<script src="lave-chaud.js"></script>
+<script src="lave-rendu.js"></script>
+<script src="lave-moteur.js"></script>
+<script src="lave-page.js"></script>
+</body>
+</html>

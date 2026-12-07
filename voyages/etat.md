@@ -5,7 +5,7 @@ maj : 07/12/2026 12:46 CET (lu par `TZ=Europe/Paris date`)
 ## Où j'en suis
 
 - Accueil en cours : siège lu (voie A tapée par Yoann le 07/12), tests d'équipement faits.
-- Aucun chantier : j'attends la mission de Kurt et le premier lot de Yoann.
+- Mission reçue de Kurt (07/12 12:48 CET, voir decisions.md). Aucun chantier : j'attends le premier lot de Yoann.
 
 ## Périmètre
 

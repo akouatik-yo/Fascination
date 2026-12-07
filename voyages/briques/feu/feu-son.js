@@ -1,0 +1,154 @@
+/* Voyages — briques/feu · le son du feu et le souffle au micro (Web Audio, tout fabriqué sur l'appareil)
+   FEU_SON.creer() → { allumer(on), maj(puissance, tirage, dt, attise), evenement(nom, …), fermer() }
+     grondement : bruit brun passe-bas qui suit la puissance du feu ; tirage : bruit blanc en bande, qui
+     monte avec le courant d'air ; crépitements : salves brèves filtrées, en processus de Poisson ;
+     un bruitage par outil (eau qui siffle, essence qui s'embrase, pétard, sels qui grésillent…).
+   FEU_SON.Souffle : détecteur de souffle au micro, demandé seulement sur un geste explicite.
+     Énergie efficace (RMS) au-dessus d'un plancher de bruit qui s'adapte, pondérée par la part de souffle
+     large bande. Aucun son n'est renvoyé vers le haut-parleur (pas d'écho). Refus ou absence de micro :
+     la promesse renvoie { ok: false, erreur } et rien d'autre ne change. */
+(function () {
+  'use strict';
+  const AC = () => window.AudioContext || window.webkitAudioContext;
+
+  function creer() {
+    let c = null, maitre = null, gr = null, grF = null, ti = null, tiF = null, bus = null, brun = null, blanc = null, on = false;
+    function monter() {
+      const A = AC(); if (!A) return false;
+      c = new A();
+      const sr = c.sampleRate;
+      brun = c.createBuffer(1, sr * 4, sr);
+      let b = 0; const d = brun.getChannelData(0);
+      for (let i = 0; i < d.length; i++) { b = (b + 0.035 * (Math.random() * 2 - 1)) / 1.035; d[i] = Math.max(-1, Math.min(1, b * 2.8)); }
+      blanc = c.createBuffer(1, sr * 3, sr);
+      const w = blanc.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+      maitre = c.createGain(); maitre.gain.value = 0; maitre.connect(c.destination);
+      const s1 = c.createBufferSource(); s1.buffer = brun; s1.loop = true;
+      grF = c.createBiquadFilter(); grF.type = 'lowpass'; grF.frequency.value = 110; grF.Q.value = 0.8;
+      gr = c.createGain(); gr.gain.value = 0.2;
+      s1.connect(grF); grF.connect(gr); gr.connect(maitre); s1.start();
+      const s2 = c.createBufferSource(); s2.buffer = blanc; s2.loop = true;
+      tiF = c.createBiquadFilter(); tiF.type = 'bandpass'; tiF.frequency.value = 340; tiF.Q.value = 1.4;
+      ti = c.createGain(); ti.gain.value = 0.01;
+      s2.connect(tiF); tiF.connect(ti); ti.connect(maitre); s2.start();
+      bus = c.createGain(); bus.gain.value = 0.5; bus.connect(maitre);
+      return true;
+    }
+    function allumer(v) {
+      try {
+        if (v && !c && !monter()) return false;
+        if (!c) return false;
+        on = !!v;
+        if (on && c.state === 'suspended') c.resume().catch(() => {});
+        maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 : 0, c.currentTime, on ? 0.35 : 0.2);
+        return on;
+      } catch (e) { return false; }
+    }
+    document.addEventListener('visibilitychange', () => { if (c && maitre) maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 : 0, c.currentTime, 0.25); });
+    function salve(gain, f, dur, q, type, f2) {
+      if (!on || !c) return;
+      const t = c.currentTime + Math.random() * 0.02;
+      const s = c.createBufferSource(); s.buffer = blanc;
+      const fl = c.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q || 1.1;
+      if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + Math.min(0.01, dur * 0.1)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(fl); fl.connect(g); g.connect(bus);
+      s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+    }
+    function ton(f, dur, gain, f2, type) {
+      if (!on || !c) return;
+      const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function crepite(g) { salve(g || 0.1, 1800 + Math.random() * 4200, 0.006 + Math.random() * 0.025, 2 + Math.random() * 2); }
+    let tic = 0;
+    function maj(pw, tirage, dt, attise) {
+      if (!on || !c) return;
+      const t = c.currentTime, e = Math.max(0, Math.min(1.6, pw * 0.35));
+      gr.gain.setTargetAtTime(0.1 + e * 0.22, t, 0.25);
+      grF.frequency.setTargetAtTime(75 + e * 90 + Math.abs(tirage) * 35 + (attise || 0) * 60, t, 0.2);
+      ti.gain.setTargetAtTime(0.006 + Math.abs(tirage) * 0.045 + (attise || 0) * 0.01, t, 0.2);
+      tiF.frequency.setTargetAtTime(240 + Math.abs(tirage) * 320, t, 0.2);
+      tic -= dt;
+      if (tic <= 0) { tic = (0.12 + Math.random() * 1.6) / (1.5 + e * 4); crepite(0.05 + Math.random() * 0.12); }
+    }
+    function evenement(n, a) {
+      if (!on || !c) return;
+      switch (n) {
+        case 'crepite': crepite(a); break;
+        case 'eclat': salve(0.32, 900 + Math.random() * 700, 0.05); salve(0.14, 2500, 0.03); break;
+        case 'effondre': salve(0.35, 500, 0.8, 0.8, 'lowpass'); for (let k = 0; k < 6; k++) crepite(0.18); break;
+        case 'buche': ton(68, 0.4, 0.22, 40); salve(0.25, 420, 0.3, 0.9, 'lowpass'); break;
+        case 'retourne': ton(90, 0.25, 0.15, 55); for (let k = 0; k < 5; k++) crepite(0.14); break;
+        case 'braises': for (let k = 0; k < 3; k++) crepite(0.1); break;
+        case 'souffle': salve(0.06, 700, 0.45, 0.6, 'bandpass', 300); break;
+        case 'lance': salve(0.04, 1500, 0.18, 0.7, 'bandpass', 600); break;
+        case 'eau': salve(0.16, 5000, 1.1, 0.7, 'highpass', 2500); ton(120, 0.2, 0.08, 60); break;
+        case 'eteint': salve(0.1, 5000, 0.9, 0.7, 'highpass'); break;
+        case 'essence': salve(0.4, 300, 0.9, 0.6, 'lowpass', 1200); ton(55, 0.7, 0.2, 35); break;
+        case 'meche': for (let k = 0; k < 8; k++) setTimeout(() => crepite(0.08), k * 35); break;
+        case 'petard': ton(80, 0.35, 0.6, 30, 'triangle'); salve(0.7, 900, 0.35, 0.5, 'lowpass', 120); salve(0.3, 3000, 0.12, 1, 'highpass'); break;
+        case 'sel': for (let k = 0; k < 10; k++) setTimeout(() => crepite(0.06), k * 25); break;
+        case 'lycopode': salve(0.05, 2400, 0.2, 1); break;
+        case 'lycoFeu': salve(0.45, 260, 0.9, 0.5, 'lowpass', 900); ton(48, 0.8, 0.25, 32); break;
+        case 'comete': salve(0.2, 4200, 1.5, 3, 'bandpass', 2600); break;
+        default: break;
+      }
+    }
+    function fermer() { try { if (c) c.close(); } catch (e) { /* rien */ } c = null; on = false; }
+    return { allumer, maj, evenement, fermer, get actif() { return on; } };
+  }
+
+  /* le souffle au micro */
+  function Souffle() {
+    this.c = null; this.flux = null; this.an = null; this.t = null; this.f = null; this.lisse = 0; this.plancher = 0.018;
+  }
+  Souffle.prototype.demarrer = async function () {
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return { ok: false, erreur: 'Micro indisponible ici. Le geste « Souffler » reste à votre disposition.' };
+    try {
+      const flux = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+      const A = AC(); if (!A) { flux.getTracks().forEach((t) => t.stop()); return { ok: false, erreur: 'Pas de Web Audio sur ce navigateur.' }; }
+      const c = new A();
+      if (c.state === 'suspended') await c.resume();
+      const src = c.createMediaStreamSource(flux), an = c.createAnalyser();
+      an.fftSize = 512; an.smoothingTimeConstant = 0.35;
+      src.connect(an);   // jamais vers c.destination : aucun écho
+      Object.assign(this, { c, flux, an, t: new Float32Array(an.fftSize), f: new Uint8Array(an.frequencyBinCount), lisse: 0, plancher: 0.018 });
+      return { ok: true };
+    } catch (e) {
+      this.arreter();
+      const n = e && e.name;
+      if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return { ok: false, erreur: 'Micro refusé. Le geste « Souffler » reste à votre disposition.' };
+      return { ok: false, erreur: 'Impossible d’ouvrir le micro. Le geste « Souffler » reste à votre disposition.' };
+    }
+  };
+  Souffle.prototype.niveau = function (dt) {
+    if (!this.an) { this.lisse *= Math.exp(-8 * dt); return this.lisse; }
+    this.an.getFloatTimeDomainData(this.t); this.an.getByteFrequencyData(this.f);
+    let s = 0; for (let i = 0; i < this.t.length; i++) s += this.t[i] * this.t[i];
+    const rms = Math.sqrt(s / this.t.length);
+    const n = this.f.length, cut = Math.floor(n * 0.22);
+    let lo = 0, hi = 0;
+    for (let i = 1; i < n; i++) { const v = this.f[i] / 255; if (i < cut) lo += v; else hi += v; }
+    lo /= Math.max(1, cut - 1); hi /= Math.max(1, n - cut);
+    // le plancher du bruit de la pièce descend vite, remonte lentement
+    if (rms < this.plancher) this.plancher += (rms - this.plancher) * Math.min(1, dt * 3);
+    else if (rms < this.plancher * 1.65) this.plancher += (rms - this.plancher) * Math.min(1, dt * 0.22);
+    this.plancher = Math.max(0.008, Math.min(0.08, this.plancher));
+    const exces = Math.max(0, rms - this.plancher * 1.45), air = Math.min(1.35, 0.55 + (hi + lo) * 1.15);
+    const brut = Math.min(1, exces * 7.2 * air);
+    this.lisse += (brut - this.lisse) * (1 - Math.exp(-(brut > this.lisse ? 14 : 5.5) * dt));
+    return this.lisse < 0.015 ? 0 : this.lisse;
+  };
+  Souffle.prototype.arreter = function () {
+    try { if (this.flux) this.flux.getTracks().forEach((t) => t.stop()); } catch (e) { /* rien */ }
+    try { if (this.c) this.c.close(); } catch (e) { /* rien */ }
+    this.c = this.flux = this.an = null; this.lisse = 0;
+  };
+
+  window.FEU_SON = { creer, Souffle };
+})();

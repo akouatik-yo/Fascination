@@ -1,0 +1,108 @@
+# Le feu — notes de fusion (lot 2, 07/12/2026)
+
+Ouvrir `index.html` (scripts séparés) ou `feu-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`) directement en file:// : aucune étape de construction, aucun accès réseau, aucune police, aucune image. JavaScript simple (pas de modules ES, refusés en file://), dans cet ordre :
+
+| Fichier | Rôle |
+|---|---|
+| `feu-spectre.js` | couleur par la physique : table du corps noir (Planck × CIE 1931) et couleurs des sels calculées depuis leurs raies et bandes d'émission |
+| `feu-glsl.js` | tous les shaders : fluide, combustion, étincelles, boule en volume, émission, halo, composition |
+| `feu-son.js` | son du feu fabriqué sur l'appareil, et détecteur de souffle au micro |
+| `feu-repli.js` | repli sans WebGL2 : flamme procédurale WebGL1, sinon canevas 2D |
+| `feu-moteur.js` | le moteur : GPU, scènes, bûches, outils, projectiles, cadence, pause ; API `FEU.creer(hote, réglages)` |
+| `feu-page.js` | la page : sélecteur de scène, barre d'outils, réglages, micro, immersion, mémoire des réglages |
+| `LICENCE-psrdnoise-MIT.txt` | licence du seul code tiers inclus |
+
+## Ce qui vient d'où
+
+Le cœur est le feu de Fascinations (`s-feu.js`, branche `app-unique`), le plus beau des cinq ; les trois scènes et les huit outils viennent de v4 ; le reste est pris là où il était le meilleur. Le code des archives n'a pas de licence : rien n'en est copié tel quel, tout est réécrit en JavaScript simple (sans React ni Tailwind) ; ce qui est repris, ce sont des idées, des formules et des nombres (détail dans `CREDITS.md`).
+
+**De `s-feu.js` (Fascinations)** — la physique et la lumière :
+- le fluide sur la carte graphique (stable fluids de Stam, confinement de la vorticité, turbulence par rotationnel d'un bruit, haut et côtés ouverts, sol) ;
+- la chimie : combustible, chaleur, suie, vapeur, part pré-mélangée, oxygène, seuil d'allumage, rayonnement en T⁴, suie qui brûle au sommet ; la lumière jaune vient de la suie par la loi de Planck, la base bleue des radicaux CH* et C₂*, les couleurs des sels de leurs raies ;
+- la table du corps noir Planck × CIE (réécrite dans `feu-spectre.js`) ;
+- les bûches : essences (chêne, pin, bouleau), masse, charbon, humidité, allumage par les voisines, langues de gaz au-dessus du bois, craquelures de braise qui respirent (cellules de Voronoï), effondrements dans une gerbe d'étincelles, éclats de résine, « le feu s'entretient seul » ;
+- la cheminée peinte au canevas (manteau de pierre, contrecœur de briques, sole, cendres, chenets) éclairée par des lumières ponctuelles qui suivent les flammes et par le halo ;
+- les étincelles sur la carte graphique (16 384, état en textures), portées par le fluide ;
+- les crépitements en processus de Poisson, le grondement qui suit la puissance ; les réglages gravité et oxygène.
+
+**De v4** — l'interactif :
+- les trois scènes, « Le Foyer », « Front de feu » (sept foyers mobiles qui s'intensifient, se creusent et fusionnent), « Boule de feu » (poussée radiale sans pesanteur, coquille d'éruptions, boule en volume par lancer de rayons, cœur qui bout) ;
+- les huit outils et leurs effets : souffle tactile et au micro ; eau (la flamme recule, panache de vapeur) ; essence (flambée et vague latérale) ; pétard (mèche qui grésille, onde de choc, gerbe) ; sels (deux éclaboussures, gerbe teintée) ; lycopode (le nuage flotte puis s'embrase en anneau tourbillonnant) ; comète (cœur blanc qui glisse en semant des étincelles) ; bûches (glisser pour déplacer et découvrir les braises, toucher pour retourner la face rougeoyante vers le haut, ajouter une bûche fraîche qui s'allume progressivement, réinitialiser) ;
+- la visée en arc parabolique depuis le bas, les projectiles avec traînée, la mèche, le nuage de spores (tracés par-dessus, en 2D) ; la direction locale de propagation (vers le haut et le vent, ou radiale sur la boule, y compris dessous) ;
+- le caractère du feu : respiration lente, accalmies puis reprises, poche de flamme qui se déplace ; les réglages intensité et tirage ; les touches 1 à 3 ;
+- le détecteur de souffle (énergie efficace au-dessus d'un plancher de bruit adaptatif, part de souffle large bande ; réécrit).
+
+**De v2** — même famille que v4, dont elle est la première phase (trois scènes, sans outils) ; son moteur est un sous-ensemble de celui de v4, à une lueur près des bouts de bûches. Elle a les **deux mêmes défauts** (le halo à trous et le bruit qui glisse de direction × temps) : ils datent de la première phase. Rien d'autre à reprendre.
+
+**De la version « Braise / Calme / Flambée »** (dossier `ember`, voir `CREDITS.md`) :
+- la flamme procédurale en un seul shader (bruit fractal à domaine déformé, flamme qui se fend en deux, petites langues brèves, cœur blanc) : réécrite comme **repli WebGL1**, déclinée pour les trois scènes ;
+- l'alternance accalmie / flambée, le scintillement, les braises en canevas 2D (repli) ;
+- les mots de l'intensité (braise → flambée) et du tirage (calme → tempête), l'interface qui s'efface, l'écran gardé allumé (Wake Lock).
+
+**De la version « Âtre de pierre »** (dossier `neon`) :
+- le filtrage **B-spline cubique** des champs du fluide en quatre lectures bilinéaires : la grille ne se voit plus en losanges quand on l'agrandit (passe `emit`) ;
+- l'architecture du son (grondement brun passe-bas, souffle du tirage en bande, salves de crépitements) ;
+- l'idée du relief des matières éclairé par les flammes : ici une carte de hauteur peinte avec le décor, dérivée en normales dans la composition (et non des photos) ;
+- les crédits qu'elle cite (psrdnoise) ; ses images ne sont pas reprises.
+
+**Écrit pour cette fusion** :
+- le halo en pyramide (13 lectures, moyenne de Karis, remontée en tente) et les étincelles en segments doux : correction du défaut (a) ;
+- la boule en volume dont le motif coule par la phase des gradients : correction du défaut (b) ;
+- les couleurs des sels calculées depuis leurs raies (`feu-spectre.js`), six sels (les quatre de v4, plus sodium et lithium de Fascinations) et « Tous » : un éventail des six ;
+- le front de feu stable : parois latérales et frottement au sol (sans eux, le confinement de la vorticité nourrit un vent latéral qui s'emballe sur toute la largeur), chaleur injectée avec le combustible, langues séparées ;
+- l'advection Runge-Kutta d'ordre 2 (de v4, appliquée aussi à la chaleur et aux sels), un garde-fou de vitesse ;
+- le lit de braises du foyer (cellules qui rougeoient, braises découvertes qui entretiennent les flammes), les bûches qui freinent l'air ;
+- le repli, la pause, l'arrêt réel d'une scène quittée, le micro sur geste seulement.
+
+## Ce qui est repris de la brique lave
+- Les conventions de page de `briques/lave/` : titre en haut à gauche, sélecteur de scène en pilule (boutons de 44 px, rôle « radio », touches 1 à 3, flèches), panneau de réglages, bulle de message, interface qui s'efface après quelques secondes sans geste, réglages mémorisés (`localStorage` sous `try`), polices du système, variables de couleur.
+- L'idée de l'état préchauffé : ici, pas d'état stocké (le fluide vit sur la carte graphique et prend en deux secondes) mais 50 à 66 pas calculés avant la première image ; le feu s'ouvre déjà pris, et chaque changement de scène repart d'un feu pris.
+- Le worker n'est pas repris : tout le calcul est sur la carte graphique, le fil principal ne fait que piloter (quelques dizaines d’objets, aucune boucle sur les cellules du fluide).
+- La baisse de qualité « tôt, au plus deux fois », désactivée sous automate.
+
+## Les deux défauts de v4
+
+Reproduits isolément (code écrit pour l'essai, d'après leurs formules) : `repro-halo-zoom-x3.png`, `repro-rayons-v4.png` (t = 1 s, 60 s, 400 s), `repro-rayons-fusion.png`, dans le dossier des captures du lot (bloc-notes de la session, hors dépôt).
+
+**(a) Petits carrés derrière les étincelles.** Le halo de v4 est calculé au quart de la définition : l'image HDR est lue **en un seul point bilinéaire par texel** (pas de vraie réduction), puis floutée par un flou gaussien à 5 lectures conçu pour un pas d'un texel mais employé au pas de **1,8 texel** (`uDirection = 1.8 / largeur`). Une étincelle de 2 px tombe dans un seul texel du quart (ou dans aucun : elle clignote) ; le flou à trous la recopie en une grille de 5 × 5 taches séparées ; le passage à pleine taille par filtrage bilinéaire fait de chaque tache une pyramide à contours **carrés** de 4 à 8 px. D'où des carreaux qui suivent chaque étincelle. Correction : réduction en pyramide (1/2 … 1/32) avec le filtre à 13 lectures de Jimenez, **moyenne de Karis** au premier palier (un point minuscule et très vif ne domine plus son texel), remontée en tente 3 × 3 ; valeurs non finies écartées. Les étincelles elles-mêmes sont des segments arrondis au profil gaussien **ramené à zéro au bord** du quadrilatère, d'au moins 1,5 px de large dans l'image du halo, et leur énergie s'étale sur la traînée. L'effet voulu (un halo doux autour de chaque étincelle) est gardé.
+
+**(b) Rayons qui partent du centre.** Dans la Boule de feu, v4 anime ses bruits en retranchant au domaine **la direction radiale × le temps** (`advP * 11 - radDir2d * uTime * 2.1`, `fine = snoise(advP * 22 - radDir2d * uTime * 4.2 …)`, et dans le volume `- nSpin * (t * …)`). La direction est un vecteur unitaire qui ne dépend que de l'angle : multiplié par le temps, il fait croître sans fin la **fréquence angulaire** du bruit (environ 120 cycles par radian au bout d'une minute) ; au-delà de la résolution, le motif se replie en traits radiaux qui convergent vers le centre, d'autant plus visibles que la flamme est claire. Le défaut n'apparaît donc qu'après un moment, « sous certains éclairages ». Correction : le domaine du bruit ne glisse plus ; c'est la **phase de rotation des gradients** de psrdnoise qui dépend du temps et du rayon (alpha = t·k − r·k′), ce qui fait couler le motif vers l'extérieur à fréquence constante ; la couronne 2D n'emploie plus ce bruit, elle vient du fluide lui-même (poussée radiale). Aucune lecture radiale (flou ou rayons divins) n'existe dans la fusion.
+
+## La fonction « psychédélique »
+
+Introuvable dans les quatre archives : aucun libellé, aucun mode caché, aucun raccourci (les seules touches de v4 sont 1, 2, 3 pour les scènes), aucun cycle de teintes. La chose la plus proche est l'outil **Sels** de v4 : flammes colorées par quatre sels (cuivre, potassium, strontium, bore), qui passait au sel suivant à chaque lancer et teintait aussi la lumière sur les pierres. Considéré comme tel. Dans la fusion : six sels à couleurs calculées, la lumière du décor prend leur couleur par le halo, et le choix **« Tous »** lance les six en éventail (flamme arc-en-ciel). Le passage automatique au sel suivant n'est pas repris : il changeait le choix sous le doigt ; « Tous » le remplace.
+
+## Mesures
+
+Mesuré (Chromium sans tête, rendu GPU logiciel SwiftShader sur 4 cœurs, `feu-autonome.html` en file://, densité de pixels 1, qualité « normale », baisse automatique désactivée sous automate ; images par seconde comptées par `requestAnimationFrame` pendant 4 s) :
+
+| | 390 × 844 | 1280 × 800 |
+|---|---|---|
+| Le Foyer | 11,2 i/s | 5,2 i/s |
+| Front de feu | 12,8 i/s | 7,3 i/s |
+| Boule de feu | 10,8 i/s | 5,6 i/s |
+
+Grilles en « normale » : vitesses 74 × 160 et chaleur 170 × 368 à 390 × 844 ; 139 × 87 et 320 × 200 à 1280 × 800 ; 16 384 étincelles possibles. À cadence basse, la simulation ralentit (pas plafonné à 0,07 s par image) au lieu de sauter.
+
+Vérifié aux deux tailles, pour chaque scène et chaque outil (doigt simulé par événements tactiles à 390 × 844, souris à 1280 × 800, en passant par les vrais boutons de l'interface) :
+- **aucune erreur console, aucune requête réseau** (le seul message du pilote, « GPU stall due to ReadPixels », vient des lectures de contrôle du banc lui-même) ;
+- **un effet mesuré dans le fluide** autour du point visé, avant et après le geste (moyennes sur un disque de 60 à 70 px, après 0,7 à 0,95 s de temps simulé) : souffle, la vitesse change de 19 à 87 cellules/s ; eau, la chaleur baisse (foyer 0,85 → 0,36) et la vapeur monte (jusqu'à 0,78) ; essence, combustible et chaleur montent (foyer 1 280 : T 0,47 → 1,30) ; pétard, souffle de l'onde (boule : 22 → 59) et suie ; sels, colorant présent (0 → 0,015 à 2,2 selon que le flux l'emporte vite ou non) ; lycopode, combustible multiplié par 2 à 9 ; comète, chaleur ou colorant blanc ; bûches, une bûche glissée de 70 px découvre 2 plaques de braises, une bûche touchée se retourne (face rougeoyante 0,96), « + Bûche » en ajoute une ; détail dans `mesures-outils.txt` du dossier des captures du lot (bloc-notes de la session, hors dépôt) ;
+- **une scène quittée s'arrête** : en changeant de scène pendant une comète en vol, projectiles et effets différés tombent à zéro dans la même image ; la génération de scène change, les bûches disparaissent hors du foyer ;
+- **onglet caché** : le temps simulé reste figé (2,48 s → 2,48 s pendant 1,5 s cachée) et repart au retour ; le micro est coupé ;
+- **micro** : aucune demande avant le geste (compteur d'appels à `getUserMedia` à 0) ; un seul appel au toucher du bouton ; sans périphérique (cas du banc), message « Impossible d'ouvrir le micro… », le feu continue ;
+- **repli** : sans WebGL2, sans aucun WebGL, et sans cibles flottantes : les trois scènes s'affichent (WebGL1 ou canevas 2D), aucune erreur ;
+- **les deux défauts** : agrandissements des étincelles (×4, foyer, front, boule) sans carreaux ; la boule après 56 s de temps simulé, sans rayons (`zoom-boule-56s-centre-x4.png`).
+
+Supposé, non mesuré : la tenue sur une vraie tablette. SwiftShader calcule tout sur le processeur ; une carte graphique de tablette est d'un à deux ordres de grandeur plus rapide sur ces passes. La qualité baisse d'elle-même, tôt et au plus deux fois (normale → légère), si la cadence reste sous 38 i/s.
+
+## Ce qui reste fragile
+
+- **Aucune mesure sur tablette.** Les chiffres SwiftShader classent les scènes entre elles ; ils ne disent rien d'un Android réel. La Boule (lancer de rayons, 14 pas × 2 bruits psrdnoise) est la plus coûteuse par pixel.
+- **Le front de feu est un réglage fin.** La chimie a un seuil d'allumage : trop peu de combustible et le front s'éteint, trop et l'air chaud remplit l'écran. Réglé à l'œil et par mesures sur 6 s aux deux tailles ; un écran très large ou très étroit peut le décaler. En portrait, le pied du front passe sous la barre d'outils tant qu'elle est visible (elle s'efface après 6 s).
+- **Le micro n'a pas été essayé avec un vrai micro** : sous automate, il n'y a pas de périphérique ; seul le chemin d'erreur est vérifié (message, rien ne casse, aucune demande avant le geste). En file://, certains navigateurs refusent le micro : le message le dit et le souffle tactile reste.
+- Changer d'orientation reconstruit les ressources (les bûches sont replacées à l'échelle, les projectiles en vol sont abandonnés).
+- Les couleurs des sels viennent de listes de raies et de bandes arrondies (valeurs de manuel) et d'une approximation analytique des fonctions CIE : justes en teinte, pas en intensité relative.
+- La boule en volume est une coquille procédurale (bruit), pas une simulation 3D ; elle ne réagit aux outils que par la teinte des sels et la vapeur du fluide 2D.
+- Les bûches sont des capsules (bouts arrondis), sans fente ni écorce en relief.
+- Sans WebGL2, le repli WebGL1 est une flamme procédurale sans fluide : les outils n'y ont qu'un effet simple.
+- La dérive fine des étincelles dépend d'un bruit pseudo-aléatoire par image : à cadence très basse, leurs traînées s'allongent (plafonnées à 7 fois leur largeur).

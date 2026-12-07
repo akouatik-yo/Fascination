@@ -1,0 +1,2505 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060406">
+<title>Le feu</title>
+<style>
+  :root {
+    --fond: #060406; --encre: #f4eadf; --doux: rgba(244, 234, 223, .64); --verre: rgba(20, 13, 11, .6);
+    --bord: rgba(244, 234, 223, .14); --accent: #ffad5c;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font-family: var(--sans); overflow: hidden; }
+  body { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  #scene { position: fixed; inset: 0; background: radial-gradient(60% 45% at 50% 70%, #2a1006 0%, #060406 70%); touch-action: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .titre { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 230px); pointer-events: none; transition: opacity .8s; }
+  .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
+  .titre span { display: block; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
+  .haut { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 6px; transition: opacity .8s; }
+  .pilule { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .pilule > button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+  .pilule > button svg { width: 22px; height: 22px; }
+  .pilule > button[aria-checked="true"], .pilule > button[aria-pressed="true"], .pilule > button[aria-expanded="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
+  .pilule > button:focus-visible, .ctx button:focus-visible { outline: 1px solid var(--doux); outline-offset: -3px; }
+  .bas { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 12px); transition: opacity .8s; }
+  .aide { font-size: 12px; color: var(--doux); text-align: center; padding: 0 10px; text-shadow: 0 1px 6px #000; min-height: 15px; max-width: 100%; }
+  .ctx { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .ctx:empty { display: none; }
+  .ctx::-webkit-scrollbar { display: none; }
+  .ctx .pastille { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #120a08; border: 2px solid transparent; }
+  .ctx .pastille[aria-pressed="true"] { border-color: var(--encre); box-shadow: 0 0 14px rgba(255, 255, 255, .25); }
+  .ctx .bouton { height: 40px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; gap: 8px; font-size: 14px; flex: none; background: rgba(255, 255, 255, .06); }
+  .ctx .bouton svg { width: 18px; height: 18px; }
+  .ctx .bouton[aria-pressed="true"] { background: rgba(255, 173, 92, .28); }
+  .outils { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .outils::-webkit-scrollbar { display: none; }
+  .outils button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); flex: none; position: relative; }
+  .outils button svg { width: 22px; height: 22px; }
+  .outils button[aria-pressed="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
+  .outils button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--c, var(--accent)); }
+  .panneau { position: fixed; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 58px); width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 210px); overflow: auto;
+    padding: 14px 16px; border-radius: 18px; background: rgba(16, 10, 9, .88); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
+  .panneau h2 { font: 400 17px var(--serif); margin: 0 0 8px; }
+  .panneau h3 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); font-weight: 500; margin: 14px 0 4px; }
+  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 9px 0; }
+  .ligne label { color: var(--doux); flex: none; }
+  .ligne output { font-size: 12px; color: var(--doux); min-width: 64px; text-align: right; }
+  input[type="range"] { flex: 1; min-width: 90px; accent-color: var(--accent); }
+  input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+  .seg { display: flex; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
+  .seg button { padding: 7px 10px; font-size: 13px; }
+  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  .note { font-size: 12px; color: var(--doux); line-height: 1.45; margin: 10px 0 0; }
+  .boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .boutons button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13px; }
+  .bulle { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: min(360px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 12px; background: rgba(12, 8, 7, .88); border: 1px solid var(--bord); font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; transition: opacity .4s; }
+  .attente { position: fixed; inset: 0; display: grid; place-items: center; font: italic 16px var(--serif); color: var(--doux); pointer-events: none; transition: opacity 1.2s; }
+  [hidden] { display: none !important; }
+  body.calme .titre, body.calme .haut, body.calme .bas { opacity: 0; }
+  body.calme .haut, body.calme .bas { pointer-events: none; }
+  @media (max-width: 420px) {
+    .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; }
+    .titre { max-width: calc(100vw - 216px); }
+    .pilule > button { width: 42px; height: 42px; }
+    .outils button { width: 42px; height: 42px; }
+    .ctx .pastille { width: 38px; height: 38px; }
+    .ctx .bouton { padding: 0 12px; font-size: 13px; }
+  }
+  @media (max-width: 360px) { .outils button { width: 38px; height: 40px; } .titre { max-width: calc(100vw - 200px); } }
+</style>
+</head>
+<body>
+<div id="scene" role="img" aria-label="Un feu de bois dans une cheminée de pierre"></div>
+<div class="attente" id="attente">le feu prend…</div>
+<div class="titre"><b id="tTitre">Le Foyer</b><span id="tSous">bûches, braises et pierre</span></div>
+
+<div class="haut">
+  <div class="pilule" id="scenes" role="radiogroup" aria-label="Scène">
+    <button role="radio" data-v="foyer" title="Le Foyer (1)" aria-label="Le Foyer"><svg viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><path d="M5 17.5 19 15.5M6.5 14.5l12 2.5"/><path d="M12 13c-2.2-1.6-2.4-4 0-7 .4 2 2.6 2.6 2.4 4.8-.1 1.2-1 1.9-2.4 2.2z"/></svg></button>
+    <button role="radio" data-v="front" title="Front de feu (2)" aria-label="Front de feu"><svg viewBox="0 0 24 24"><path d="M2.5 20.5h19"/><path d="M3 20c0-3 2-4 2-7 1.5 1.5 2 3 2 4.5.5-2 1.6-3 1.6-5 1.7 2 2.4 4 2.4 7"/><path d="M11 20c0-2.5 1.6-3.5 1.6-6 1.7 1.6 2.4 3.2 2.4 6"/><path d="M15 20c0-3 1.8-4.2 1.8-7 1.6 1.8 2.4 3.6 2.4 5.5.6-1 1-1.4 1.2-2.5.6 1.2.8 2.6.6 4"/></svg></button>
+    <button role="radio" data-v="boule" title="Boule de feu (3)" aria-label="Boule de feu"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/></svg></button>
+  </div>
+  <div class="pilule"><button id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
+</div>
+
+<div class="bas">
+  <div class="aide" id="aide" aria-live="polite"></div>
+  <div class="ctx" id="ctx"></div>
+  <div class="outils" id="outils" role="toolbar" aria-label="Outils">
+    <button data-v="souffle" title="Souffler" aria-label="Souffler" style="--c:#efe0cf"><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 13h15a3 3 0 1 1-3 3"/><path d="M3 17h7"/></svg></button>
+    <button data-v="eau" title="Eau" aria-label="Eau" style="--c:#7cd4ff"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.2 4.2 5.5 7.3 5.5 10.2a5.5 5.5 0 0 1-11 0c0-2.9 2.3-6 5.5-10.2z"/><path d="M9.3 14.5a2.8 2.8 0 0 0 2.4 2.6"/></svg></button>
+    <button data-v="essence" title="Essence" aria-label="Essence" style="--c:#ff9b38"><svg viewBox="0 0 24 24"><path d="M6 6.5h8l3 3V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 6 20z"/><path d="M8 6.5V4.5h4v2"/><path d="M11.5 17c-1.6-.8-1.8-2.6-.2-4.6.3 1.3 1.8 1.7 1.6 3.1-.1.8-.6 1.3-1.4 1.5z"/></svg></button>
+    <button data-v="petard" title="Pétard" aria-label="Pétard" style="--c:#ff5a47"><svg viewBox="0 0 24 24"><rect x="6" y="9" width="9" height="11" rx="1.2"/><path d="M10.5 9c0-2 1-3.5 3-4.5"/><path d="M15.5 3.2l.5 1.3M18.5 4.2l-1 1M19 7h-1.4"/></svg></button>
+    <button data-v="sels" title="Sels de flamme" aria-label="Sels de flamme" style="--c:#2de8b4"><svg viewBox="0 0 24 24"><path d="M7 4.5l3.5 2v4L7 12.5l-3.5-2v-4z"/><path d="M16.5 9.5l3.5 2v4l-3.5 2-3.5-2v-4z"/><path d="M9 14.5l3 1.7v3.4l-3 1.7-3-1.7v-3.4z"/></svg></button>
+    <button data-v="lycopode" title="Lycopode" aria-label="Lycopode" style="--c:#ffd15c"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="1.3"/><circle cx="13.5" cy="6.5" r="1"/><circle cx="16.5" cy="11" r="1.4"/><circle cx="10.5" cy="12.5" r="1"/><circle cx="7" cy="16" r="1.2"/><circle cx="13" cy="17" r="1.5"/><circle cx="18" cy="17.5" r=".9"/></svg></button>
+    <button data-v="comete" title="Comète de magnésium" aria-label="Comète" style="--c:#fff3cc"><svg viewBox="0 0 24 24"><circle cx="16.5" cy="7.5" r="2.6"/><path d="M14.5 9.5 4 20M13 8.5 6 12M15.5 10.5 12 17.5"/></svg></button>
+    <button data-v="buches" title="Bûches : glisser pour déplacer, toucher pour retourner" aria-label="Bûches" style="--c:#d99252"><svg viewBox="0 0 24 24"><rect x="3" y="9.5" width="16" height="5.5" rx="2.75"/><ellipse cx="19" cy="12.25" rx="2" ry="2.75"/><path d="M7 11.2h5M9 13.4h5"/></svg></button>
+  </div>
+</div>
+
+<div class="panneau" id="panneau" hidden>
+  <h2>Le feu</h2>
+  <div class="ligne"><label for="iInt">Feu</label><input type="range" id="iInt" min="0.15" max="1" step="0.01" value="0.65"><output id="oInt"></output></div>
+  <div class="ligne"><label for="iTir">Tirage</label><input type="range" id="iTir" min="-1" max="1" step="0.02" value="0.06"><output id="oTir"></output></div>
+  <div class="ligne" data-pour="foyer"><label for="iAuto">Le feu s’entretient seul</label><input type="checkbox" id="iAuto" checked></div>
+  <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
+  <h3>Physique</h3>
+  <div class="ligne" data-sauf="boule"><label for="iGrav">Gravité</label><input type="range" id="iGrav" min="0" max="2.5" step="0.05" value="1"><output id="oGrav"></output></div>
+  <div class="ligne"><label for="iO2">Oxygène</label><input type="range" id="iO2" min="12" max="35" step="0.5" value="21"><output id="oO2"></output></div>
+  <h3>Affichage</h3>
+  <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
+  <div class="ligne"><label for="iFumee">Fumée</label><input type="checkbox" id="iFumee" checked></div>
+  <div class="ligne"><label for="iEtin">Étincelles</label><input type="checkbox" id="iEtin" checked></div>
+  <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="haute">fin</button></div></div>
+  <div class="boutons"><button id="bPause">Pause</button><button id="bPlein">Plein écran</button><button id="bRecom">Rallumer</button></div>
+  <p class="note" id="nScene"></p>
+  <p class="note">Un fluide simulé sur la carte graphique : l’air chaud monte et tourbillonne, le bois libère des gaz qui brûlent au contact de l’air, la suie chauffée luit selon la loi de Planck, la base des flammes bleuit. Chaque sel colore la flamme de ses propres raies. Tout est calculé sur l’appareil, sans réseau. Voir NOTES.md pour les crédits.</p>
+</div>
+<div class="bulle" id="bulle" style="opacity:0"></div>
+
+<script>
+/* Voyages — briques/feu · la couleur du feu par la physique
+   - corps noir : loi de Planck intégrée sur les fonctions colorimétriques CIE 1931 (approximation
+     analytique de Wyman, Sloan et Shirley 2013), puis XYZ → sRGB linéaire. Table de 256 valeurs
+     de 600 K à 2 200 K, luminance comprimée pour l'œil (la vraie varie d'un facteur 10⁵).
+   - sels : chaque sel est une liste de raies ou de bandes d'émission (longueur d'onde, poids), sommée
+     de la même façon ; la couleur affichée est celle que l'œil verrait, ramenée dans la gamme sRGB.
+   Reprend et étend le calcul du corps noir de Fascinations (s-feu.js). Aucun réseau, aucune dépendance. */
+(function () {
+  'use strict';
+  const g = (x, m, s1, s2) => { const t = (x - m) / (x < m ? s1 : s2); return Math.exp(-0.5 * t * t); };
+  // fonctions colorimétriques CIE 1931 (ajustement multi-lobes de Wyman, Sloan, Shirley, JCGT 2013)
+  function cie(l) {
+    return [
+      1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2),
+      0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1),
+      1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8),
+    ];
+  }
+  const versRGB = (X, Y, Z) => [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
+
+  function planckXYZ(T) {
+    let X = 0, Y = 0, Z = 0;
+    for (let l = 380; l <= 780; l += 5) {
+      const m = l * 1e-9, B = 1 / (Math.pow(m, 5) * (Math.exp(0.0143878 / (m * T)) - 1));
+      const c = cie(l); X += B * c[0]; Y += B * c[1]; Z += B * c[2];
+    }
+    return [X, Y, Z];
+  }
+
+  /* table du corps noir : T de 600 à 2 200 K ; ligne (r, g, b, 1) */
+  function corpsNoir(n) {
+    const ref = planckXYZ(1550)[1], out = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const T = 600 + (i / (n - 1)) * 1600, [X, Y, Z] = planckXYZ(T);
+      let [r, gg, b] = versRGB(X, Y, Z);
+      r = Math.max(0, r); gg = Math.max(0, gg); b = Math.max(0, b);
+      const mx = Math.max(r, gg, b) || 1, I = Math.pow(Y / ref, 0.4);
+      out[i * 4] = (r / mx) * I; out[i * 4 + 1] = (gg / mx) * I; out[i * 4 + 2] = (b / mx) * I; out[i * 4 + 3] = 1;
+    }
+    return out;
+  }
+
+  /* une liste de raies [nm, poids, largeur nm] → couleur sRGB linéaire de luminance donnée.
+     Une raie fine est vue telle quelle ; une bande moléculaire a une largeur (gaussienne). */
+  function raies(liste, lum) {
+    let X = 0, Y = 0, Z = 0;
+    for (const [nm, w, larg] of liste) {
+      const s = larg || 1.5;
+      for (let k = -3; k <= 3; k += 0.5) {
+        const l = nm + k * s, a = w * Math.exp(-0.5 * k * k);
+        const c = cie(l); X += a * c[0]; Y += a * c[1]; Z += a * c[2];
+      }
+    }
+    let rgb = versRGB(X / Y, 1, Z / Y);
+    // hors de la gamme sRGB (les raies pures le sont presque toutes) : on ajoute juste assez de blanc
+    const m = Math.min(rgb[0], rgb[1], rgb[2]);
+    if (m < 0) rgb = rgb.map((v) => v - m);
+    const L = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] || 1;
+    return rgb.map((v) => (v / L) * lum);
+  }
+
+  /* Les sels : raies et bandes d'émission usuelles des tests de flamme (valeurs de manuel, arrondies).
+     Les quatre premiers sont ceux de la version d'origine ; sodium et lithium viennent de Fascinations. */
+  const SELS = {
+    cu: { sym: 'Cu', nom: 'cuivre', formule: 'CuCl₂', raie: 'vert 510–522 nm, bleu de CuCl 428–452 nm',
+      liste: [[510.6, 1, 1], [515.3, 0.8, 1], [521.8, 1, 1], [529.3, 0.4, 1], [428, 0.12, 4], [435, 0.16, 4], [444, 0.16, 4], [452, 0.12, 4], [488, 0.12, 5]] },
+    k: { sym: 'K', nom: 'potassium', formule: 'KCl', raie: 'lilas : 766–770 nm et 404 nm',
+      liste: [[766.5, 1, 1], [769.9, 0.8, 1], [404.4, 0.5, 1], [404.7, 0.3, 1], [580, 0.04, 40]] },
+    sr: { sym: 'Sr', nom: 'strontium', formule: 'SrCl₂', raie: 'carmin, bandes 606–682 nm',
+      liste: [[606, 0.7, 4], [636, 0.8, 4], [648, 0.6, 3], [662, 1, 4], [674, 0.7, 3], [682, 0.8, 4], [460.7, 0.03, 1]] },
+    b: { sym: 'B', nom: 'bore', formule: 'H₃BO₃', raie: 'vert vif, bandes de BO₂ 471–580 nm',
+      liste: [[471, 0.15, 4], [493, 0.4, 5], [518, 1, 5], [548, 1, 5], [580, 0.45, 5]] },
+    na: { sym: 'Na', nom: 'sodium', formule: 'NaCl', raie: 'jaune, doublet 589,0 et 589,6 nm', liste: [[589.0, 1, 0.6], [589.6, 0.5, 0.6]] },
+    li: { sym: 'Li', nom: 'lithium', formule: 'LiCl', raie: 'rouge carmin 670,8 nm', liste: [[670.8, 1, 0.8], [610.4, 0.08, 1], [460.3, 0.03, 1]] },
+  };
+  for (const k in SELS) {
+    const s = SELS[k];
+    s.col = raies(s.liste, 0.55);
+    const mx = Math.max(...s.col);
+    const c8 = s.col.map((v) => Math.round(255 * Math.pow(Math.min(1, v / mx), 1 / 2.2)));
+    s.css = '#' + c8.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  window.FEU_SPECTRE = { cie, planckXYZ, corpsNoir, raies, SELS, ORDRE: ['cu', 'k', 'sr', 'b', 'na', 'li'] };
+})();
+
+</script>
+<script>
+/* Voyages — briques/feu · les shaders (WebGL2, GLSL ES 3.00)
+   Fluide « stable fluids » (Stam 1999) avec confinement de la vorticité (Fedkiw, Stam, Jensen 2001),
+   chimie de combustion simplifiée (combustible, chaleur, suie, vapeur, sels), lumière par la loi de Planck.
+   Base : le feu de Fascinations (s-feu.js), étendu ici pour les scènes Front de feu et Boule de feu,
+   les huit outils, des étincelles en quadrilatères doux et un halo à pyramide de mip (sans carrés).
+   Code tiers : psrdnoise 3D (Gustavson et McEwan, MIT, voir LICENCE-psrdnoise-MIT.txt). */
+(function () {
+  'use strict';
+
+  // triangle plein écran sans attribut
+  const VS = `#version 300 es
+out vec2 vUv;
+void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); vUv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
+
+  const HEAD = `#version 300 es
+precision highp float; precision highp sampler2D; precision highp int;
+in vec2 vUv;
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 3; i++){ s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
+`;
+
+  /* psrdnoise 3D — (c) 2021 Stefan Gustavson et Ian McEwan, licence MIT, https://github.com/stegu/psrdnoise
+     (version 2021-12-02, sans la périodicité, inutile ici). Bruit simplexe dont les gradients tournent d'un
+     angle alpha : en faisant varier alpha, le motif « coule » sur place sans translation du domaine. */
+  const PSRD = `
+vec4 psrdPermute(vec4 i){ vec4 im = mod(i, 289.); return mod(((im * 34.) + 10.) * im, 289.); }
+float psrdnoise(vec3 x, float alpha, out vec3 gradient){
+  const mat3 M = mat3(0., 1., 1., 1., 0., 1., 1., 1., 0.);
+  const mat3 Mi = mat3(-.5, .5, .5, .5, -.5, .5, .5, .5, -.5);
+  vec3 uvw = M * x; vec3 i0 = floor(uvw), f0 = fract(uvw);
+  vec3 g_ = step(f0.xyx, f0.yzz), l_ = 1. - g_;
+  vec3 g = vec3(l_.z, g_.xy), l = vec3(l_.xy, g_.z);
+  vec3 o1 = min(g, l), o2 = max(g, l);
+  vec3 i1 = i0 + o1, i2 = i0 + o2, i3 = i0 + vec3(1.);
+  vec3 v0 = Mi * i0, v1 = Mi * i1, v2 = Mi * i2, v3 = Mi * i3;
+  vec3 x0 = x - v0, x1 = x - v1, x2 = x - v2, x3 = x - v3;
+  vec4 hash = psrdPermute(psrdPermute(psrdPermute(vec4(i0.z, i1.z, i2.z, i3.z)) + vec4(i0.y, i1.y, i2.y, i3.y)) + vec4(i0.x, i1.x, i2.x, i3.x));
+  vec4 theta = hash * 3.883222077, sz = hash * -.006920415 + .996539792, psi = hash * .108705628;
+  vec4 Ct = cos(theta), St = sin(theta), szp = sqrt(max(1. - sz * sz, 0.));
+  vec4 px = Ct * szp, py = St * szp, pz = sz;
+  vec4 Sp = sin(psi), Cp = cos(psi), Ctp = St * Sp - Ct * Cp;
+  vec4 qx = mix(Ctp * St, Sp, sz), qy = mix(-Ctp * Ct, Cp, sz), qz = -(py * Cp + px * Sp);
+  vec4 Sa = vec4(sin(alpha)), Ca = vec4(cos(alpha));
+  vec4 gx = Ca * px + Sa * qx, gy = Ca * py + Sa * qy, gz = Ca * pz + Sa * qz;
+  vec3 g0 = vec3(gx.x, gy.x, gz.x), g1 = vec3(gx.y, gy.y, gz.y), g2 = vec3(gx.z, gy.z, gz.z), g3 = vec3(gx.w, gy.w, gz.w);
+  vec4 w = max(.5 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.);
+  vec4 w2 = w * w, w3 = w2 * w;
+  vec4 gdotx = vec4(dot(g0, x0), dot(g1, x1), dot(g2, x2), dot(g3, x3));
+  vec4 dw = -6. * w2 * gdotx;
+  gradient = 39.5 * (w3.x * g0 + dw.x * x0 + w3.y * g1 + dw.y * x1 + w3.z * g2 + dw.z * x2 + w3.w * g3 + dw.w * x3);
+  return 39.5 * dot(w3, gdotx);
+}
+`;
+
+  // filtrage B-spline cubique en 4 lectures bilinéaires : la grille du fluide ne se voit plus en losanges
+  const BSPLINE = `
+vec4 bspline(sampler2D t, vec2 uv, vec2 n){
+  vec2 p = uv * n - .5, f = fract(p), i = p - f;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1. - 3. * f + 3. * f2 - f3) / 6., w1 = (4. - 6. * f2 + 3. * f3) / 6., w2 = (1. + 3. * f + 3. * f2 - 3. * f3) / 6., w3 = f3 / 6.;
+  vec2 s0 = w0 + w1, s1 = w2 + w3;
+  vec2 t0 = (i - .5 + w1 / s0) / n, t1 = (i + 1.5 + w3 / s1) / n;
+  return s0.y * (s0.x * texture(t, vec2(t0.x, t0.y)) + s1.x * texture(t, vec2(t1.x, t0.y)))
+       + s1.y * (s0.x * texture(t, vec2(t0.x, t1.y)) + s1.x * texture(t, vec2(t1.x, t1.y)));
+}
+`;
+
+  // déclarations partagées : éléments qui brûlent (bûches), impulsions des outils, foyers du front
+  const EMIT_DECL = `
+uniform int uN; uniform vec4 uEA[12]; uniform vec4 uEB[12]; uniform vec4 uEG[12]; uniform vec4 uEI[12]; uniform vec4 uEC[12];
+uniform int uNI; uniform vec4 uIA[8]; uniform vec4 uIB[8]; uniform vec4 uIC[8];
+uniform vec4 uFoci[7];
+uniform int uScene; uniform vec3 uSph;
+`;
+  // uEA : extrémités (px) · uEB : rayon, essence, flamme, retournée · uEG : charbon, braise, humidité, graine
+  // uEI : combustible, flamme pilote, fumée, graine · uEC : sel (rgb), vapeur
+  // uIA : x, y, rayon (px), sorte · uIB : direction (dans le repère du fluide), force, vitesse (cellules/s) · uIC : couleur
+
+  const FS = {
+    advect: HEAD + `
+uniform sampler2D uVel, uSrc; uniform vec2 uVt; uniform float uDt; uniform vec4 uKeep;
+out vec4 o;
+void main(){
+  vec2 v1 = texture(uVel, vUv).xy;
+  vec2 vm = texture(uVel, vUv - .5 * uDt * v1 * uVt).xy;   // Runge-Kutta d'ordre 2 : les tourbillons tiennent mieux
+  o = texture(uSrc, vUv - uDt * vm * uVt) * uKeep;
+}`,
+
+    advect2: HEAD + `
+uniform sampler2D uVel, uS, uC; uniform vec2 uVt, uRes; uniform float uDt, uTop; uniform vec4 uKeepS, uKeepC;
+uniform int uScene; uniform vec3 uSph;
+layout(location = 0) out vec4 oS; layout(location = 1) out vec4 oC;
+void main(){
+  vec2 v1 = texture(uVel, vUv).xy;
+  vec2 vm = texture(uVel, vUv - .5 * uDt * v1 * uVt).xy;
+  vec2 q = vUv - uDt * vm * uVt;
+  float edge;
+  if (uScene == 2){ vec2 d = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y) - uSph.xy; edge = smoothstep(uSph.z * 2.3, uSph.z * 3.6, length(d)); }
+  else edge = smoothstep(.84, 1., vUv.y);
+  float top = mix(1., uTop, edge);
+  oS = texture(uS, q) * uKeepS * top; oC = texture(uC, q) * uKeepC * top;
+}`,
+
+    curl: HEAD + `
+uniform sampler2D uVel; uniform vec2 uVt; out vec4 o;
+void main(){
+  float L = texture(uVel, vUv - vec2(uVt.x, 0.)).y, R = texture(uVel, vUv + vec2(uVt.x, 0.)).y;
+  float B = texture(uVel, vUv - vec2(0., uVt.y)).x, T = texture(uVel, vUv + vec2(0., uVt.y)).x;
+  o = vec4(.5 * (R - L - T + B), 0., 0., 1.);
+}`,
+
+    force: HEAD + EMIT_DECL + `
+uniform sampler2D uVel, uCurl, uS; uniform vec2 uVt, uRes, uCell; uniform float uDt, uBuoy, uWeight, uVort, uTurb, uTime, uDrag, uJet, uVmax;
+uniform vec2 uWind;
+out vec4 o;
+void main(){
+  vec2 v = texture(uVel, vUv).xy;
+  vec4 s = texture(uS, vUv);
+  vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
+  float heat = s.r + .35 * s.a;
+  float rS = 0., outS = 1.;
+  if (uScene == 2){
+    // boule : l'air chaud fuit le cœur dans toutes les directions (poussée radiale), sans pesanteur
+    vec2 d = p - uSph.xy; rS = length(d);
+    vec2 rd = rS > 1e-3 ? vec2(d.x, -d.y) / rS : vec2(0., 1.);
+    outS = smoothstep(uSph.z * .55, uSph.z * .95, rS);
+    v += rd * uDt * uBuoy * (heat + .4 * s.g) * outS;
+    if (rS < uSph.z * .58) v *= exp(-4.5 * uDt);
+  } else {
+    // poussée d'Archimède (approximation de Boussinesq) : l'air chaud et la vapeur montent, la suie pèse
+    v.y += uDt * (uBuoy * heat - uWeight * s.b);
+  }
+  // confinement de la vorticité : rend aux tourbillons l'énergie que la grille leur fait perdre
+  float L = texture(uCurl, vUv - vec2(uVt.x, 0.)).x, R = texture(uCurl, vUv + vec2(uVt.x, 0.)).x;
+  float B = texture(uCurl, vUv - vec2(0., uVt.y)).x, T = texture(uCurl, vUv + vec2(0., uVt.y)).x, C = texture(uCurl, vUv).x;
+  vec2 f = .5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
+  f /= length(f) + 1e-4; f *= uVort * C * (.55 + .9 * smoothstep(.08, .7, s.r)); f.y = -f.y;
+  v += f * uDt;
+  // turbulence : rotationnel d'un bruit, plus fort là où il fait chaud
+  vec2 q = vec2(vUv.x * uRes.x / uRes.y, vUv.y) * 8. + vec2(0., -uTime * 1.6);
+  float e = .04, n0 = fbm(q), nx = fbm(q + vec2(e, 0.)), ny = fbm(q + vec2(0., e));
+  v += vec2(ny - n0, n0 - nx) / e * uTurb * smoothstep(.04, .6, s.r) * uDt;
+  // courant d'air (tirage) : plie ce qui est chaud ou chargé de fumée ; autour de la boule seulement au-dehors
+  float matter = smoothstep(0., .3, s.r + s.b + s.a);
+  v += uWind * uDt * matter * (uScene == 2 ? smoothstep(uSph.z * .85, uSph.z * 1.5, rS) : 1.);
+  if (uScene == 1){
+    // front : les foyers les plus vifs lancent des colonnes montantes
+    for (int i = 0; i < 7; i++){
+      vec4 F = uFoci[i];
+      float dx = (vUv.x - F.x) / max(.03, F.z * .85);
+      v.y += exp(-dx * dx) * max(0., F.y - .35) * smoothstep(.45, .02, vUv.y) * uJet * uDt;
+    }
+  }
+  if (uScene == 1){
+    // le sol freine l'air qui le longe : sans ce frottement, le confinement de la vorticité nourrit
+    // sur toute la largeur un vent latéral qui s'emballe (une couche cisaillée sans fin)
+    v.x *= exp(-uDt * (.3 + 1.2 * smoothstep(.15, 0., vUv.y)));
+  }
+  if (uScene == 0){
+    // les bûches freinent l'air qui les traverse
+    for (int i = 0; i < 12; i++){
+      if (i >= uN) break;
+      vec2 a = uEA[i].xy, b = uEA[i].zw, ab = b - a; float r = uEB[i].x;
+      float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1.), 0., 1.);
+      float dd = length(p - a - ab * h) - r * .85;
+      v *= mix(1., exp(-10. * uDt), 1. - smoothstep(-r * .2, r * .15, dd));
+    }
+  }
+  // les outils : souffle, eau, essence, pétard, sels, lycopode, comète
+  for (int i = 0; i < 8; i++){
+    if (i >= uNI) break;
+    vec4 A = uIA[i], Bi = uIB[i];
+    float r = max(A.z, 2.); int k = int(A.w + .5);
+    vec2 d = p - A.xy; float dist = length(d), nd = dist / r;
+    if (nd > 2.6) continue;
+    float g = exp(-nd * nd * 2.1);
+    vec2 od = dist > .5 ? vec2(d.x, -d.y) / dist : vec2(0., 1.);
+    vec2 dir = Bi.xy; float str = Bi.z, sp = Bi.w;
+    if (k == 1) v += dir * g * str * sp;
+    else if (k == 2) v += (od * .72 + dir * .95) * g * str * sp * .5;
+    else if (k == 3) v += (od * .45 + dir * 1.15) * g * str * sp * .45;
+    else if (k == 4){ float ring = exp(-pow((nd - .55) / .48, 2.)); v += (od * 1.85 + dir * .45) * (g * .7 + ring * .9) * str * sp * .8; }
+    else if (k == 5) v += dir * g * str * sp * .12;
+    else if (k == 6){ float ring = exp(-pow((nd - .62) / .42, 2.)); vec2 tg = vec2(-od.y, od.x); v += (od * 1.15 + tg * .65 + dir * .95) * (g * .5 + ring * .9) * str * sp * .55; }
+    else if (k == 7) v += (od * .35 + dir * .65) * g * str * sp * .25;
+  }
+  float sp = length(v); if (sp > uVmax) v *= uVmax / sp;   // garde-fou
+  o = vec4(v * uDrag, 0., 1.);
+}`,
+
+    div: HEAD + `
+uniform sampler2D uVel; uniform vec2 uVt; uniform float uWall; out vec4 o;
+void main(){
+  vec2 C = texture(uVel, vUv).xy;
+  float L = texture(uVel, vUv - vec2(uVt.x, 0.)).x, R = texture(uVel, vUv + vec2(uVt.x, 0.)).x;
+  float B = texture(uVel, vUv - vec2(0., uVt.y)).y, T = texture(uVel, vUv + vec2(0., uVt.y)).y;
+  if (uWall > .5 && vUv.y - uVt.y < 0.) B = -C.y;   // un sol : l'air ne le traverse pas
+  if (uWall > 1.5){ if (vUv.x - uVt.x < 0.) L = -C.x; if (vUv.x + uVt.x > 1.) R = -C.x; }   // front : des parois sur les côtés
+  o = vec4(.5 * (R - L + T - B), 0., 0., 1.);
+}`,
+
+    jacobi: HEAD + `
+uniform sampler2D uP, uDiv; uniform vec2 uVt; uniform float uWall; out vec4 o;
+void main(){
+  float L = texture(uP, vUv - vec2(uVt.x, 0.)).x, R = texture(uP, vUv + vec2(uVt.x, 0.)).x;
+  float B = texture(uP, vUv - vec2(0., uVt.y)).x, T = texture(uP, vUv + vec2(0., uVt.y)).x;
+  if (vUv.y + uVt.y > 1.) T = 0.;                          // le haut est ouvert : la fumée s'échappe
+  float Cp = texture(uP, vUv).x;
+  if (uWall > 1.5){ if (vUv.x - uVt.x < 0.) L = Cp; if (vUv.x + uVt.x > 1.) R = Cp; }   // front : parois (Neumann)
+  else { if (vUv.x - uVt.x < 0.) L = 0.; if (vUv.x + uVt.x > 1.) R = 0.; }          // côtés ouverts : l'air frais entre
+  if (uWall < .5 && vUv.y - uVt.y < 0.) B = 0.;              // boule : ouvert aussi par le bas
+  o = vec4((L + R + B + T - texture(uDiv, vUv).x) * .25, 0., 0., 1.);
+}`,
+
+    grad: HEAD + `
+uniform sampler2D uP, uVel; uniform vec2 uVt; uniform float uWall; out vec4 o;
+void main(){
+  float L = texture(uP, vUv - vec2(uVt.x, 0.)).x, R = texture(uP, vUv + vec2(uVt.x, 0.)).x;
+  float B = texture(uP, vUv - vec2(0., uVt.y)).x, T = texture(uP, vUv + vec2(0., uVt.y)).x;
+  if (vUv.y + uVt.y > 1.) T = 0.;
+  float Cp = texture(uP, vUv).x;
+  if (uWall > 1.5){ if (vUv.x - uVt.x < 0.) L = Cp; if (vUv.x + uVt.x > 1.) R = Cp; }
+  else { if (vUv.x - uVt.x < 0.) L = 0.; if (vUv.x + uVt.x > 1.) R = 0.; }
+  if (uWall < .5 && vUv.y - uVt.y < 0.) B = 0.;
+  o = vec4(texture(uVel, vUv).xy - .5 * vec2(R - L, T - B), 0., 1.);
+}`,
+
+    inject: HEAD + PSRD + EMIT_DECL + `
+uniform sampler2D uS, uC; uniform vec2 uRes; uniform float uDt, uTime, uFuelK, uInt, uDraft;
+uniform vec4 uBed, uBedK; uniform vec4 uRev[6];
+layout(location = 0) out vec4 oS; layout(location = 1) out vec4 oC;
+void main(){
+  vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
+  vec4 s = texture(uS, vUv), c = texture(uC, vUv);
+  float damp = clamp(1. - s.a * .65, .1, 1.);   // la vapeur étouffe localement
+  if (uScene == 0){
+    for (int i = 0; i < 12; i++){
+      if (i >= uN) break;
+      vec4 A = uEA[i], B = uEB[i], I = uEI[i];
+      float r = B.x;
+      // les gaz de pyrolyse sortent en langues au-dessus du bois
+      vec2 a = A.xy, b = A.zw, ab = b - a; float Lg = max(length(ab), 1.);
+      float h = clamp(dot(p - a, ab) / (Lg * Lg), 0., 1.); vec2 n = p - (a + ab * h); float d = length(n);
+      float shell = (1. - smoothstep(r, r * 1.5, d)) * smoothstep(r * .55, r * .95, d);
+      float up = 1. - smoothstep(-.55, .3, n.y / max(d, 1e-3));
+      float tong = smoothstep(.3, .85, vnoise(vec2(h * Lg / (r * 1.15) + I.w * 13., uTime * 1.7 + I.w * 7.)));
+      float w = shell * up * (.45 + .8 * tong);
+      if (w < 1e-4) continue;
+      float fuel = I.x * w * uDt * uFuelK * damp;
+      s.g += fuel;
+      s.r = max(s.r, I.y * w * damp);
+      s.b += I.z * w * uDt;
+      s.a += uEC[i].a * w * uDt;
+      c.rgb += uEC[i].rgb * fuel;
+    }
+    // lit de braises : il entretient une flamme pilote et un peu de gaz
+    if (uBed.z > 0.){
+      vec2 q = (p - uBed.xy) / uBed.zw;
+      float w = max(0., 1. - dot(q, q)) * smoothstep(.0, .5, -q.y + .6);
+      float br = .55 + .45 * vnoise(vec2(p.x * .03, uTime * .7));
+      s.r = max(s.r, uBedK.x * w * br * damp);
+      s.g += uBedK.y * w * br * uDt * uFuelK * damp;
+      for (int i = 0; i < 6; i++){
+        vec4 R = uRev[i]; if (R.w <= .01) continue;
+        vec2 dd = p - R.xy; float wr = exp(-dot(dd, dd) / (R.z * R.z)) * R.w;
+        s.r = max(s.r, .7 * wr * damp); s.g += 1.2 * wr * uDt * damp;
+      }
+    }
+  } else if (uScene == 1){
+    // front de feu : sept foyers qui s'intensifient, se creusent et fusionnent d'un bord à l'autre
+    float en = 0., tall = 0.;
+    for (int i = 0; i < 7; i++){
+      vec4 F = uFoci[i];
+      float dx = (vUv.x - F.x) / max(.025, F.z), bell = exp(-dx * dx);
+      en += bell * F.y * (.72 + .28 * sin(uTime * 4.2 + F.w + vUv.x * 18.));
+      tall = max(tall, bell * max(0., F.y - .65));
+    }
+    float sh = uTime * (.28 + .45 * uDraft);
+    float n1 = fbm(vec2(vUv.x * 9.5 * uRes.x / uRes.y - sh, uTime * .9));
+    float n2 = vnoise(vec2(vUv.x * 26. * uRes.x / uRes.y - sh * 1.6, uTime * 2.3));
+    float base = .05 + .3 * smoothstep(.4, .85, n1);
+    float hE = .02 + clamp(en * .03, 0., .07);
+    float band = smoothstep(hE + .025, 0., vUv.y);
+    // des langues séparées : le combustible sort par flammèches qui naissent, glissent et meurent
+    float ax = vUv.x * uRes.x / uRes.y;
+    float lang = smoothstep(.38, .72, vnoise(vec2(ax * 16. - sh * 2., uTime * .9))) * (.6 + .4 * vnoise(vec2(ax * 5. + 3.1, uTime * .5)));
+    float lit = clamp(base + en * .9, 0., 1.6) * (.25 + .75 * lang);
+    float total = band * lit + smoothstep(.62, .95, n2) * smoothstep(.06, 0., vUv.y) * .4;
+    s.g += total * uDt * uFuelK * 8. * damp;
+    s.r += total * uDt * uFuelK * 2.2 * damp;   // la chaleur du front entretient l'allumage, quel que soit le mélange
+    s.r = max(s.r, band * smoothstep(.08, .5, lit) * (.55 + .35 * tall) * damp);
+  } else {
+    // boule : une coquille de combustible qui jaillit en éruptions ; un cœur chaud au centre
+    vec2 d = p - uSph.xy; float r = length(d); vec2 dir = d / max(r, 1e-3);
+    float shell = exp(-pow((r - uSph.z) / (uSph.z * .24), 2.));
+    if (shell > .002){
+      float rot = uTime * .28; mat2 Rm = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
+      vec3 g1, g2;
+      float n1 = psrdnoise(vec3(Rm * dir * 2.9, uTime * .72), uTime * 1.1, g1);
+      float n2 = psrdnoise(vec3(dir * 6.4, -uTime * 1.35 + 11.4), -uTime * 1.8, g2);
+      float erupt = smoothstep(-.32, .72, n1 * .65 + n2 * .35), jet = smoothstep(.42, .9, n2);
+      float emit = shell * (.34 + 1.25 * erupt + .55 * jet);
+      s.g += emit * uDt * uFuelK * 3.2 * damp;
+      s.r = max(s.r, shell * .55 * damp);
+    }
+    s.r = max(s.r, smoothstep(uSph.z * 1.02, uSph.z * .65, r) * (.6 + .45 * uInt) * damp);
+  }
+  // les outils
+  for (int i = 0; i < 8; i++){
+    if (i >= uNI) break;
+    vec4 A = uIA[i], Bi = uIB[i]; vec3 col = uIC[i].rgb;
+    float r = max(A.z, 2.); int k = int(A.w + .5);
+    vec2 d = p - A.xy; float nd = length(d) / r;
+    if (nd > 2.6) continue;
+    float g = exp(-nd * nd * 2.1), str = Bi.z;
+    if (k == 1){ s.r += g * str * .5 * smoothstep(.15, .65, s.r); }                     // souffle : l'oxygène attise
+    else if (k == 2){                                                                     // eau : éteint, vaporise
+      float qn = clamp(g * str * .92, 0., .95);
+      s.r *= 1. - qn * .88; s.g *= 1. - qn * .92; s.a += g * str * 1.7; c.rgb *= 1. - qn * .5;
+    } else if (k == 3){ s.g += g * str * 1.5; s.r = max(s.r, g * str * 1.1); c.a += g * str * .5; }   // essence
+    else if (k == 4){ float ring = exp(-pow((nd - .55) / .48, 2.)); s.r += g * str * 1.4; s.b += (g + ring * .5) * str * .5; }   // pétard
+    else if (k == 5){ c.rgb += col * g * str * .55; s.r = max(s.r, g * str * .5); s.g += g * str * .3; }                       // sels
+    else if (k == 6){ float ring = exp(-pow((nd - .62) / .42, 2.)); s.g += (g * .5 + ring * .9) * str * .9; s.r = max(s.r, (g * .5 + ring * .9) * str * .9); }   // lycopode
+    else if (k == 7){ s.r += g * str * .6; s.g += g * str * .3; c.rgb += col * g * str * .12; }                                // comète
+  }
+  oS = clamp(s, vec4(0.), vec4(3., 3., 2., 3.)); oC = clamp(c, vec4(0.), vec4(4.));
+}`,
+
+    react: HEAD + `
+uniform sampler2D uS, uC; uniform vec2 uSt; uniform float uDt, uO2, uIgn, uBurn, uHeat, uSoot, uRad, uConv, uVent; uniform vec4 uDiff;
+layout(location = 0) out vec4 oS; layout(location = 1) out vec4 oC;
+void main(){
+  vec4 s = texture(uS, vUv), c = texture(uC, vUv);
+  vec4 lap = texture(uS, vUv + vec2(uSt.x, 0.)) + texture(uS, vUv - vec2(uSt.x, 0.)) + texture(uS, vUv + vec2(0., uSt.y)) + texture(uS, vUv - vec2(0., uSt.y)) - 4. * s;
+  s += min(uDiff * uDt, vec4(.22)) * lap;   // diffusion moléculaire
+  float T = max(s.r, 0.), F = max(s.g, 0.);
+  float pm = clamp(c.a / max(F, 1e-4), 0., 1.);   // part du combustible déjà mélangée à l'air
+  float ign = smoothstep(uIgn, uIgn + .12, T);
+  float rate = uBurn * (1. + 3. * pm) * uO2 * uVent * ign;
+  float burn = F * (1. - exp(-rate * uDt));
+  float keep = F > 1e-5 ? (F - burn) / F : 0.;
+  s.g = F - burn; c.a *= keep;
+  s.r = T + burn * uHeat * (.85 + .5 * pm);
+  s.b += burn * uSoot * (1. - pm) * (1.6 - .6 * min(uO2, 1.5)) * uVent;        // la suie naît des flammes riches
+  s.b *= exp(-uDt * .8 * smoothstep(.8, 1.25, T) * min(uO2, 1.5));            // et brûle au sommet de la flamme
+  s.r -= uDt * (uRad * T * T * T * T + uConv * T);                             // rayonnement (T⁴) et mélange avec l'air frais
+  s.r = max(s.r - s.a * .7 * uDt, 0.);
+  oS = max(s, vec4(0.)); oC = max(c, vec4(0.));
+}`,
+
+    // étincelles : l'état vit dans des textures (position, vitesse / vie, température, sorte / teinte)
+    part: HEAD + EMIT_DECL + `
+uniform sampler2D uP, uQ, uT, uVel; uniform vec2 uRes, uCell; uniform float uDt, uTime, uG, uSpawnK, uShellK;
+uniform vec4 uEK[12];
+uniform int uNB; uniform vec4 uBA[6]; uniform vec4 uBB[6]; uniform vec4 uBC[6];
+layout(location = 0) out vec4 oP; layout(location = 1) out vec4 oQ; layout(location = 2) out vec4 oT;
+void main(){
+  vec4 P = texture(uP, vUv), Q = texture(uQ, vUv), Tn = texture(uT, vUv);
+  if (Q.x <= 0.){
+    float h1 = hash12(vUv * 913.1 + uTime * 17.3), h2 = hash12(vUv * 377.7 + uTime * 23.1 + 5.), h3 = hash12(vUv * 251.3 - uTime * 13.7 + 9.), h4 = hash12(vUv * 619.9 + uTime * 7.9 + 2.);
+    vec2 pos = vec2(0.), vel = vec2(0.); bool born = false; vec4 tint = vec4(0.); float hot = .8 + .35 * h2, lifeK = 1.;
+    float acc = 0.;
+    for (int i = 0; i < 6; i++){
+      if (i >= uNB) break;
+      float pr = uBA[i].z;
+      if (h1 >= acc && h1 < acc + pr){
+        vec2 dir = uBB[i].xy; float sp = uBA[i].w * (.35 + 1.1 * h3);
+        float a = h4 * 6.2831853;
+        pos = uBA[i].xy + vec2(cos(a), sin(a)) * h2 * 6.;
+        vel = (vec2(cos(a), sin(a)) * uBB[i].z + dir * .85) * sp;
+        tint = uBC[i]; hot = 1. + .25 * h2; lifeK = uBB[i].w; born = true;
+      }
+      acc += pr;
+    }
+    if (!born && h1 >= acc){
+      float u = (h1 - acc) / max(1. - acc, 1e-3);
+      if (uScene == 0 && uN > 0){
+        int i = min(int(h2 * float(uN)), uN - 1);
+        if (u < uEK[i].x * uSpawnK * uDt){
+          vec4 A = uEA[i]; float r = uEB[i].x;
+          pos = mix(A.xy, A.zw, h3) + vec2((h4 - .5) * r, -r * .7);
+          vel = vec2((h4 - .5) * 90., -50. - 150. * h3) * uEK[i].y; born = true;
+        }
+      } else if (uScene == 1){
+        int i = min(int(h2 * 7.), 6); vec4 F = uFoci[i];
+        if (u < max(.08, F.y) * uSpawnK * uDt){
+          pos = vec2((F.x + (h4 - .5) * F.z * 2.2) * uRes.x, uRes.y * (.98 - .08 * h3));
+          vel = vec2((h4 - .5) * 70., -(90. + 230. * h3) * (.7 + .45 * F.y)); born = true;
+        }
+      } else if (uScene == 2){
+        if (u < uShellK * uSpawnK * uDt){
+          float a = h2 * 6.2831853; vec2 dir = vec2(cos(a), sin(a));
+          pos = uSph.xy + dir * uSph.z * (.98 + .1 * h3);
+          vel = dir * (60. + 200. * h4); born = true;
+        }
+      }
+    }
+    if (born){
+      float typ = step(.8, fract(h4 * 7.13 + h3));
+      float life = (typ > .5 ? 2.5 + 3.5 * h2 : .5 + 1.7 * h3) * lifeK;
+      oP = vec4(pos, vel); oQ = vec4(life, life, hot, typ); oT = tint; return;
+    }
+    oP = P; oQ = Q; oT = Tn; return;
+  }
+  vec2 pos = P.xy, vel = P.zw; float typ = Q.w;
+  vec2 fv = texture(uVel, vec2(pos.x / uRes.x, 1. - pos.y / uRes.y)).xy;
+  vec2 flow = vec2(fv.x / uCell.x, -fv.y / uCell.y);
+  float k = typ > .5 ? 4.5 : 1.4;
+  vel += (flow - vel) * (1. - exp(-k * uDt));
+  vel.y += uG * (typ > .5 ? 20. : 150.) * uDt;
+  vel += (vec2(hash12(vUv * 71. + uTime), hash12(vUv * 37. - uTime)) - .5) * 260. * uDt;
+  pos += vel * uDt;
+  float life = Q.x - uDt;
+  if (pos.x < -30. || pos.x > uRes.x + 30. || pos.y < -60. || pos.y > uRes.y + 60.) life = 0.;
+  oP = vec4(pos, vel); oQ = vec4(life, Q.y, Q.z * exp(-(typ > .5 ? .16 : .85) * uDt), typ); oT = Tn;
+}`,
+
+    // la boule de feu en volume : lancer de rayons dans une coquille de flammes autour d'un cœur qui bout
+    vol: HEAD + PSRD + `
+uniform sampler2D uBB, uC; uniform vec2 uRes; uniform float uTime, uInt, uDraft; uniform vec3 uSph; uniform float uSteps;
+out vec4 o;
+vec3 bb(float T){ return texture(uBB, vec2(clamp((T * 1250. - 300.) / 1600., 0., 1.), .5)).rgb; }
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+mat3 rotY(float a){ float c = cos(a), s = sin(a); return mat3(c, 0., s, 0., 1., 0., -s, 0., c); }
+mat3 rotX(float a){ float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, -s, 0., s, c); }
+vec2 sph(vec3 ro, vec3 rd, float R){ float b = dot(ro, rd), c = dot(ro, ro) - R * R, h = b * b - c; if (h < 0.) return vec2(-1.); h = sqrt(h); return vec2(-b - h, -b + h); }
+/* Densité et température de la coquille. Le motif coule vers l'extérieur par la phase de rotation des
+   gradients (alpha dépend du rayon), et non en retranchant direction × temps au domaine : cette
+   translation-là fait croître sans fin la fréquence angulaire du bruit, d'où des rayons issus du centre. */
+vec2 plume(vec3 q, float R, float t, mat3 S){
+  float r = length(q), h = (r - R) / (R * (.88 + .42 * uInt));
+  if (h < -.08 || h > 1.15) return vec2(0.);
+  vec3 bq = q - vec3(uDraft * .42 * max(h, 0.) * max(h, 0.), 0., 0.);
+  vec3 ps = S * bq * (2.6 / R);
+  vec3 g1, g2;
+  float f1 = psrdnoise(ps * .95, t * 1.4 - h * 3.2, g1);
+  float f2 = psrdnoise(ps * 2.15 + g1 * .1 + vec3(9.2, -4.1, 6.3), -t * 2.1 + h * 4.5, g2);
+  float ridge = 1. - abs(f1 * .65 + f2 * .35);
+  float pl = smoothstep(.18 + h * .52, .92, ridge * .72 + (f1 * .5 + .5) * .45);
+  float env = smoothstep(-.06, .06, h) * pow(max(0., 1. - max(h, 0.)), 1.35);
+  float dens = pl * env * (.62 + .72 * uInt);
+  return vec2(dens, dens * (1.35 - .55 * clamp(h, 0., 1.)) + smoothstep(.5, 1.8, length(g1)) * dens * .28);
+}
+vec3 saltTint(vec3 col, vec3 dye){
+  float e = dye.r + dye.g + dye.b; if (e < .01) return col;
+  float l = dot(col, vec3(.28, .58, .14));
+  return mix(col, dye / e * l * 2.2, clamp(e * .9, 0., .85));
+}
+void main(){
+  vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
+  vec2 q2 = vec2(p.x - uSph.x, uSph.y - p.y) / uRes.y;
+  float camZ = 2.6; vec3 ro = vec3(0., 0., camZ), rd = normalize(vec3(q2, -camZ));
+  float R = uSph.z / uRes.y, Rc = R * .94, Ro = R * (1.88 + .38 * uInt);
+  vec2 hO = sph(ro, rd, Ro);
+  if (hO.y <= 0.){ o = vec4(0.); return; }
+  vec2 hC = sph(ro, rd, Rc);
+  mat3 S = rotY(uTime * .24 + uDraft * .35) * rotX(.22 * sin(uTime * .19));
+  vec3 dye = texture(uC, vUv).rgb;
+  float t0 = max(0., hO.x), t1 = hC.x > 0. ? hC.x : hO.y;
+  int N = int(uSteps); float dt = (t1 - t0) / uSteps, j = .5 + (hash12(gl_FragCoord.xy + fract(uTime * 7.31) * 517.) - .5) * .55;   // bruit blanc : le bruit entrelacé laissait des hachures une fois agrandi
+  float tr = 1.; vec3 acc = vec3(0.);
+  for (int i = 0; i < 24; i++){
+    if (i >= N) break;
+    vec3 q = ro + rd * (t0 + (float(i) + j) * dt);
+    vec2 dv = plume(q, Rc, uTime, S);
+    if (dv.x > .005){
+      float a = 1. - exp(-dv.x * dt * (11.5 / max(R, .05)));
+      vec3 e = saltTint(bb(dv.y * .9) * 1.15, dye);
+      acc += tr * e * a * mix(.76, 1.15, smoothstep(-Rc, Rc, q.z));
+      tr *= 1. - a * .72;
+      if (tr < .04) break;
+    }
+  }
+  vec3 col = acc; float alpha = 1. - tr;
+  if (hC.x > 0.){
+    vec3 hp = ro + rd * hC.x, N = normalize(hp), sN = S * N;
+    vec3 g1, g2;
+    float c1 = psrdnoise(sN * 3.4, uTime * .85, g1), c2 = psrdnoise(sN * 7.8 + g1 * .08, -uTime * 1.3, g2);
+    float cells = c1 * .62 + c2 * .38;
+    float fis = smoothstep(-.18, .58, 1. - abs(cells)), hs = smoothstep(.15, .82, cells);
+    float ndv = clamp(dot(N, -rd), 0., 1.), limb = pow(1. - ndv, 2.2);
+    float heat = mix(.36, 1.08, fis * .72 + hs * .42) * (.7 + .4 * uInt);
+    heat = heat * (.62 + .38 * ndv) + limb * (.5 + .4 * uInt);
+    vec3 core = saltTint(bb(heat) * 1.05, dye * .75) + vec3(.16, .36, 1.15) * smoothstep(.45, .92, hs) * ndv * .2 * uInt;
+    float m = smoothstep(0., .16, ndv);
+    col = acc + tr * core * m; alpha = 1. - tr * (1. - m);
+  }
+  o = vec4(col, alpha);
+}`,
+
+    emit: HEAD + BSPLINE + EMIT_DECL + `
+uniform sampler2D uS, uC, uBB, uV; uniform vec2 uRes, uGS; uniform float uTime, uO2, uIgn, uBurn, uVent, uFlame, uSalt, uBlue0, uWob, uDecor, uInt, uDetail;
+uniform vec4 uBed, uBedK; uniform vec4 uRev[6];
+out vec4 o;
+vec3 bb(float T){ return texture(uBB, vec2(clamp((T * 1250. - 300.) / 1600., 0., 1.), .5)).rgb; }
+float crack(vec2 p){ vec2 n = floor(p), f = fract(p); float d1 = 8., d2 = 8.;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
+    vec2 g = vec2(float(i), float(j)); vec2 r = g + vec2(hash12(n + g), hash12(n + g + 31.7)) - f; float d = dot(r, r);
+    if (d < d1){ d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+  return sqrt(d2) - sqrt(d1); }
+void main(){
+  vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
+  float T0 = texture(uS, vUv).r;
+  // la flamme ondule d'elle-même (petits tourbillons sous la maille)
+  vec2 off = (vec2(vnoise(p * .05 + vec2(0., uTime * 2.4)), vnoise(p * .05 + vec2(17., uTime * 2.4))) - .5) / uGS * uWob * smoothstep(.1, .8, T0);
+  vec4 s = bspline(uS, vUv + off, uGS), c = bspline(uC, vUv + off, uGS);
+  float T = max(s.r, 0.), F = max(s.g, 0.);
+  // détail : plis et nervures là où la température change vite (les voiles de flamme qui s'enroulent)
+  vec2 gs = 1.6 / uGS;
+  float gx = texture(uS, vUv + off + vec2(gs.x, 0.)).r - texture(uS, vUv + off - vec2(gs.x, 0.)).r;
+  float gy = texture(uS, vUv + off + vec2(0., gs.y)).r - texture(uS, vUv + off - vec2(0., gs.y)).r;
+  float fold = smoothstep(.03, .3, length(vec2(gx, gy)));
+  float rib = fbm(p * .045 + vec2(0., -uTime * 3.1));
+  T *= 1. + uDetail * (.24 * (rib - .5) + .12 * fold) * smoothstep(.15, .6, T);
+  float pm = clamp(c.a / max(F, 1e-4), 0., 1.);
+  float rate = uBurn * (1. + 3. * pm) * uO2 * uVent * smoothstep(uIgn, uIgn + .12, T);
+  vec3 e = bb(T) * (1. - exp(-s.b * 3.2)) * 1.25;                  // suie incandescente (corps noir)
+  float saltI = c.r + c.g + c.b;
+  e += vec3(.12, .3, 1.) * F * rate * (uBlue0 + 1.3 * pm) * .5 * exp(-s.b * 2.5 - saltI * 4.);   // CH* 431 nm, C₂* 516 nm
+  e += bb(T) * .12 * smoothstep(.35, 1., T);                         // gaz chauds
+  if (saltI > .004){
+    // sels : leurs raies s'ajoutent et colorent la lumière de la suie (une flamme teintée, pas un voile)
+    float l = dot(e, vec3(.28, .58, .14));
+    e = mix(e, c.rgb / saltI * l * 1.9, clamp(saltI * 1.2, 0., .82));
+    e += c.rgb * smoothstep(.25, .7, T) * uSalt;
+  }
+  e *= uFlame;
+  if (uScene == 2){
+    vec4 V = texture(uV, vUv);
+    e = e * (1. - V.a * .55) + V.rgb;
+  }
+  if (uDecor > .5 && uScene == 0){
+    for (int i = 0; i < 12; i++){
+      if (i >= uN) break;
+      vec4 A = uEA[i], B = uEB[i], G = uEG[i];
+      // braises : craquelures du charbon de bois, qui respirent
+      vec2 a = A.xy, b = A.zw, ab = b - a; float L = max(length(ab), 1.); vec2 ax = ab / L, nr = vec2(-ax.y, ax.x);
+      if (nr.y > 0.) nr = -nr;
+      float sx = dot(p - a, ax), q = dot(p - a, nr);
+      float d = length(p - (a + ax * clamp(sx, 0., L))) - B.x;
+      if (d > 0.) continue;
+      float qn = clamp(q / B.x, -1., 1.), cover = clamp(-d, 0., 1.);
+      float cr = crack(vec2(sx / (B.x * .5), q / (B.x * .3)) + G.w * 7.);
+      float lines = 1. - smoothstep(.03, .13, cr);
+      float charAt = smoothstep(-.9, .6, qn + G.x * 1.7 - .6);
+      float breath = .55 + .45 * vnoise(vec2(sx * .03 + G.w * 9., uTime * .6 + G.w * 5.));
+      float g = G.y * charAt * breath;
+      float under = 1. - smoothstep(-1., .2, qn);
+      // retournée : la face qui était en dessous, encore rouge, regarde maintenant le ciel
+      float top = B.w * smoothstep(-.2, .8, qn) * breath;
+      e += bb(.42 + .32 * g) * (lines * g * 2.4 + g * g * .45 + under * g * .5) * cover;
+      e += bb(.45 + .3 * top) * (lines * 2.2 + .4) * top * cover;
+    }
+    // lit de braises : morceaux de charbon dont les joints rougeoient au rythme de l'air
+    if (uBed.z > 0.){
+      vec2 q = (p - uBed.xy) / uBed.zw;
+      float m = 1. - dot(q, q);
+      if (m > 0.){
+        float cr = crack(p / (uBed.w * .55) + 3.1);
+        float joint = 1. - smoothstep(.02, .16, cr);
+        float air = .6 + .4 * vnoise(p * .02 + vec2(uTime * .5, 0.));
+        float heat = uBedK.z * air * smoothstep(0., .35, m);
+        for (int i = 0; i < 6; i++){ vec4 R = uRev[i]; if (R.w <= .01) continue; vec2 dd = p - R.xy; heat += R.w * 1.3 * exp(-dot(dd, dd) / (R.z * R.z)); }
+        e += bb(.38 + .3 * min(heat, 1.4)) * (joint * 1.6 + .25 + .4 * heat) * heat * smoothstep(0., .25, m);
+      }
+    }
+  }
+  if (uScene == 1){
+    // le liseré de braises tout en bas du front
+    float y = 1. - p.y / uRes.y;
+    float bed = smoothstep(.03, 0., y) * (.35 + .65 * clamp(T + F * .6, 0., 1.2)) * (.55 + .45 * vnoise(vec2(p.x * .05, uTime * .65)));
+    e += bb(.4 + .35 * bed) * bed * (.7 + .55 * uInt) * 1.6;
+  }
+  o = vec4(e, 1.);
+}`,
+
+    // halo : réduction 2:1 à 13 lectures (Jimenez 2014), moyenne de Karis au premier palier
+    down: HEAD + `
+uniform sampler2D uT; uniform vec2 uTx; uniform float uFirst; out vec4 o;
+float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+vec3 kw(vec3 a, vec3 b, vec3 c, vec3 d){ float wa = 1. / (1. + lum(a)), wb = 1. / (1. + lum(b)), wc = 1. / (1. + lum(c)), wd = 1. / (1. + lum(d)); return (a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd); }
+vec3 rd(vec2 uv){ vec3 c = texture(uT, uv).rgb; return clamp(c, 0., 6e4) * step(0., c.r + c.g + c.b); }
+void main(){
+  vec2 t = uTx;
+  vec3 A = rd(vUv + t * vec2(-2., 2.)), B = rd(vUv + t * vec2(0., 2.)), C = rd(vUv + t * vec2(2., 2.));
+  vec3 D = rd(vUv + t * vec2(-1., 1.)), E = rd(vUv + t * vec2(1., 1.));
+  vec3 F = rd(vUv + t * vec2(-2., 0.)), G = rd(vUv), H = rd(vUv + t * vec2(2., 0.));
+  vec3 I = rd(vUv + t * vec2(-1., -1.)), J = rd(vUv + t * vec2(1., -1.));
+  vec3 K = rd(vUv + t * vec2(-2., -2.)), L = rd(vUv + t * vec2(0., -2.)), M = rd(vUv + t * vec2(2., -2.));
+  vec3 c;
+  if (uFirst > .5){
+    // un point minuscule et très vif (une étincelle) ne fait ni clignoter ni carreler le halo
+    c = kw(D, E, I, J) * .5 + kw(A, B, F, G) * .125 + kw(B, C, G, H) * .125 + kw(F, G, K, L) * .125 + kw(G, H, L, M) * .125;
+  } else {
+    c = (D + E + I + J) * .125 + (A + C + K + M) * .03125 + (B + F + H + L) * .0625 + G * .125;
+  }
+  o = vec4(c, 1.);
+}`,
+
+    // remontée : filtre en tente 3×3, ajouté au palier courant
+    up: HEAD + `
+uniform sampler2D uSmall, uCur; uniform vec2 uTx; uniform float uK; out vec4 o;
+void main(){
+  vec2 t = uTx;
+  vec3 s = texture(uSmall, vUv).rgb * 4.;
+  s += (texture(uSmall, vUv + vec2(t.x, 0.)).rgb + texture(uSmall, vUv - vec2(t.x, 0.)).rgb + texture(uSmall, vUv + vec2(0., t.y)).rgb + texture(uSmall, vUv - vec2(0., t.y)).rgb) * 2.;
+  s += texture(uSmall, vUv + t).rgb + texture(uSmall, vUv - t).rgb + texture(uSmall, vUv + vec2(t.x, -t.y)).rgb + texture(uSmall, vUv + vec2(-t.x, t.y)).rgb;
+  o = vec4(texture(uCur, vUv).rgb + uK * s / 16., 1.);
+}`,
+
+    comp: HEAD + EMIT_DECL + `
+uniform sampler2D uBg, uHt, uS, uE, uBl, uLt; uniform vec2 uRes, uHtx; uniform float uTime, uAmb, uBloom, uSmoke, uExpo, uDecor, uVig, uRelief;
+uniform vec3 uAmbCol; uniform vec4 uL[12]; uniform int uNL, uSel;
+out vec4 o;
+vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 bark(float code, float sx, float q, float sd){
+  if (code < 1.5){ float f = vnoise(vec2(sx * .035, q * .45) + sd * 9.); return mix(vec3(.12, .1, .085), vec3(.32, .27, .22), smoothstep(.35, .78, f)); }
+  if (code < 2.5){ float f = vnoise(vec2(sx * .07, q * .18) + sd * 9.); return mix(vec3(.2, .1, .06), vec3(.58, .3, .15), smoothstep(.45, .82, f)); }
+  float f = vnoise(vec2(sx * .45, q * .06) + sd * 9.), g = vnoise(vec2(sx * .04, q * .3) + sd * 3.);
+  return mix(vec3(.38, .35, .31), vec3(.06, .05, .05), clamp(smoothstep(.74, .8, f) + smoothstep(.76, .92, g) * .6, 0., 1.));
+}
+void main(){
+  vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
+  vec3 glow = texture(uLt, vUv).rgb;
+  vec3 col = vec3(0.), illum = vec3(0.);
+  if (uDecor > .5 && uScene == 0){
+    // le décor peint, éclairé par les flammes : lumières ponctuelles et relief des pierres
+    vec3 bg = pow(texture(uBg, vUv).rgb, vec3(2.2));
+    float hc = texture(uHt, vUv).r;
+    vec3 N = normalize(vec3((texture(uHt, vUv - vec2(uHtx.x, 0.)).r - texture(uHt, vUv + vec2(uHtx.x, 0.)).r) * uRelief,
+                            (texture(uHt, vUv - vec2(0., uHtx.y)).r - texture(uHt, vUv + vec2(0., uHtx.y)).r) * uRelief, 1.));
+    float fire = 0.; vec3 Ld = vec3(0.);
+    for (int i = 0; i < 12; i++){
+      if (i >= uNL) break;
+      vec4 Lt = uL[i]; if (Lt.z <= 0.) continue;
+      vec2 d = (Lt.xy - p) / uRes.y;
+      float w = Lt.z / (.06 + dot(d, d) * 7.);
+      fire += w; Ld += w * normalize(vec3(d.x, -d.y, .22));
+    }
+    float lam = .35 + 1.05 * max(dot(N, normalize(Ld + vec3(0., 0., 1e-3))), 0.);
+    illum = uAmbCol * uAmb + vec3(1., .56, .26) * fire * lam + glow * 1.1 * (.6 + .5 * lam);
+    col = bg * illum * (.75 + .5 * hc);
+    // les bûches
+    for (int i = 0; i < 12; i++){
+      if (i >= uN) break;
+      vec4 A = uEA[i], B = uEB[i], G = uEG[i];
+      vec2 a = A.xy, b = A.zw, ab = b - a; float L = max(length(ab), 1.); vec2 ax = ab / L, nr = vec2(-ax.y, ax.x);
+      if (nr.y > 0.) nr = -nr;
+      float sx = dot(p - a, ax), q = dot(p - a, nr);
+      float d = length(p - (a + ax * clamp(sx, 0., L))) - B.x;
+      if (d > 1.) continue;
+      float qn = clamp(q / B.x, -1., 1.);
+      vec3 alb = bark(B.y, sx, q, G.w);
+      vec3 ch = vec3(.035, .03, .028) * (.7 + .6 * vnoise(vec2(sx, q) * .2));
+      alb = mix(alb, ch, smoothstep(-.9, .6, qn + G.x * 1.7 - .6));
+      alb = mix(alb, alb * vec3(.55, .5, .48), G.z);                       // bois mouillé, plus sombre
+      float cyl = sqrt(max(0., 1. - qn * qn));
+      vec3 c = alb * illum * (.22 + .6 * (.5 + .5 * qn)) * .8;
+      // liseré : l'arête du dessus attrape la lumière des flammes qui la lèchent
+      c += alb * glow * 2.2 * smoothstep(.55, .95, qn) * (1. - cyl * .5);
+      col = mix(col, c, clamp(.5 - d, 0., 1.));
+      if (i == uSel) col += vec3(1., .78, .45) * .18 * smoothstep(2.5, 0., abs(d + 1.2));   // bûche saisie : un liseré clair
+    }
+  } else {
+    // fond noir : seule une brume chaude, éclairée par le halo, trahit l'air
+    illum = glow * 1.1;
+    col = glow * .035;
+  }
+  vec4 s = texture(uS, vUv);
+  float sm = (1. - exp(-s.b * uSmoke)) * (1. - .75 * smoothstep(.3, .75, s.r));
+  float stv = 1. - exp(-s.a * 1.8);
+  vec3 em = texture(uE, vUv).rgb + texture(uBl, vUv).rgb * uBloom;
+  col = mix(col, vec3(.028, .025, .023) + glow * .3 + illum * .035, sm * .92);
+  col = mix(col, vec3(.62, .64, .68) * (illum * .55 + glow * .4 + .03), stv * .7);
+  col = aces((col + em) * uExpo);
+  if (uVig > 0.){ vec2 d = vUv - .5; col *= clamp(1. - dot(d * vec2(.85, .72), d * vec2(.85, .72)) * uVig, .5, 1.); }
+  col = pow(col, vec3(1. / 2.2)) + (hash12(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;
+  o = vec4(col, 1.);
+}`,
+  };
+
+  /* étincelles en quadrilatères : un segment arrondi au profil gaussien, ramené à zéro au bord
+     (ni carré ni arête visible même très exposé), allongé selon la vitesse */
+  const VS_SPARK = `#version 300 es
+precision highp float; precision highp sampler2D; precision highp int;
+uniform sampler2D uP, uQ, uT, uBB; uniform vec2 uRes; uniform int uSide; uniform float uStreak, uGain, uW;
+out vec2 vLoc; out float vLen, vW; out vec3 vCol;
+void main(){
+  int id = gl_VertexID, pi = id / 6, k = id - pi * 6;
+  vec2 cn = k == 0 ? vec2(0., -1.) : k == 1 ? vec2(1., -1.) : k == 2 ? vec2(0., 1.) : k == 3 ? vec2(0., 1.) : k == 4 ? vec2(1., -1.) : vec2(1., 1.);
+  ivec2 tc = ivec2(pi % uSide, pi / uSide);
+  vec4 P = texelFetch(uP, tc, 0), Q = texelFetch(uQ, tc, 0), Tn = texelFetch(uT, tc, 0);
+  if (Q.x <= 0.){ gl_Position = vec4(9., 9., 0., 1.); vLoc = vec2(0.); vLen = 0.; vW = 1.; vCol = vec3(0.); return; }
+  float big = Q.w > .5 ? 1.25 : 1.;
+  float w = uW * big;
+  vec2 d = P.zw * uStreak; float L = length(d);
+  if (L > 7. * w) { d *= 7. * w / L; L = 7. * w; }
+  vec2 ax = L > 1e-3 ? d / L : vec2(0., -1.), nr = vec2(-ax.y, ax.x);
+  vec2 tail = P.xy - d;
+  float along = mix(-2. * w, L + 2. * w, cn.x), across = cn.y * 2. * w;
+  vec2 pos = tail + ax * along + nr * across;
+  gl_Position = vec4(pos.x / uRes.x * 2. - 1., 1. - pos.y / uRes.y * 2., 0., 1.);
+  vLoc = vec2(along, across); vLen = L; vW = w;
+  float fade = smoothstep(0., .4, Q.x) * smoothstep(0., .05, Q.y - Q.x + .001);
+  vec3 bc = texture(uBB, vec2(clamp((Q.z * 1250. - 300.) / 1600., 0., 1.), .5)).rgb;
+  vec3 tc3 = Tn.rgb * (.6 + .8 * Q.z);
+  // l'énergie d'une étincelle se répartit sur sa traînée : une étincelle rapide est plus longue, pas plus vive
+  float norm = 1. / (1. + L / (6. * w));
+  vCol = mix(bc, tc3, Tn.a) * fade * uGain * (Q.w > .5 ? 1.6 : 1.) * (.45 + .55 * norm);
+}`;
+  const FS_SPARK = `#version 300 es
+precision highp float;
+in vec2 vLoc; in float vLen, vW; in vec3 vCol; uniform float uLdr; out vec4 o;
+void main(){
+  float t = clamp(vLoc.x, 0., vLen);
+  vec2 q = vec2(vLoc.x - t, vLoc.y) / vW;
+  float k = max(0., exp(-dot(q, q)) - exp(-4.)) / (1. - exp(-4.));
+  float head = mix(.18, 1., vLen > 1e-3 ? t / vLen : 1.);
+  vec3 c = vCol * k * head;
+  if (uLdr > .5) c = pow(1. - exp(-c), vec3(1. / 2.2));
+  o = vec4(c, 0.);
+}`;
+
+  window.FEU_GLSL = { VS, FS, VS_SPARK, FS_SPARK };
+})();
+
+</script>
+<script>
+/* Voyages — briques/feu · le son du feu et le souffle au micro (Web Audio, tout fabriqué sur l'appareil)
+   FEU_SON.creer() → { allumer(on), maj(puissance, tirage, dt, attise), evenement(nom, …), fermer() }
+     grondement : bruit brun passe-bas qui suit la puissance du feu ; tirage : bruit blanc en bande, qui
+     monte avec le courant d'air ; crépitements : salves brèves filtrées, en processus de Poisson ;
+     un bruitage par outil (eau qui siffle, essence qui s'embrase, pétard, sels qui grésillent…).
+   FEU_SON.Souffle : détecteur de souffle au micro, demandé seulement sur un geste explicite.
+     Énergie efficace (RMS) au-dessus d'un plancher de bruit qui s'adapte, pondérée par la part de souffle
+     large bande. Aucun son n'est renvoyé vers le haut-parleur (pas d'écho). Refus ou absence de micro :
+     la promesse renvoie { ok: false, erreur } et rien d'autre ne change. */
+(function () {
+  'use strict';
+  const AC = () => window.AudioContext || window.webkitAudioContext;
+
+  function creer() {
+    let c = null, maitre = null, gr = null, grF = null, ti = null, tiF = null, bus = null, brun = null, blanc = null, on = false;
+    function monter() {
+      const A = AC(); if (!A) return false;
+      c = new A();
+      const sr = c.sampleRate;
+      brun = c.createBuffer(1, sr * 4, sr);
+      let b = 0; const d = brun.getChannelData(0);
+      for (let i = 0; i < d.length; i++) { b = (b + 0.035 * (Math.random() * 2 - 1)) / 1.035; d[i] = Math.max(-1, Math.min(1, b * 2.8)); }
+      blanc = c.createBuffer(1, sr * 3, sr);
+      const w = blanc.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+      maitre = c.createGain(); maitre.gain.value = 0; maitre.connect(c.destination);
+      const s1 = c.createBufferSource(); s1.buffer = brun; s1.loop = true;
+      grF = c.createBiquadFilter(); grF.type = 'lowpass'; grF.frequency.value = 110; grF.Q.value = 0.8;
+      gr = c.createGain(); gr.gain.value = 0.2;
+      s1.connect(grF); grF.connect(gr); gr.connect(maitre); s1.start();
+      const s2 = c.createBufferSource(); s2.buffer = blanc; s2.loop = true;
+      tiF = c.createBiquadFilter(); tiF.type = 'bandpass'; tiF.frequency.value = 340; tiF.Q.value = 1.4;
+      ti = c.createGain(); ti.gain.value = 0.01;
+      s2.connect(tiF); tiF.connect(ti); ti.connect(maitre); s2.start();
+      bus = c.createGain(); bus.gain.value = 0.5; bus.connect(maitre);
+      return true;
+    }
+    function allumer(v) {
+      try {
+        if (v && !c && !monter()) return false;
+        if (!c) return false;
+        on = !!v;
+        if (on && c.state === 'suspended') c.resume().catch(() => {});
+        maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 : 0, c.currentTime, on ? 0.35 : 0.2);
+        return on;
+      } catch (e) { return false; }
+    }
+    document.addEventListener('visibilitychange', () => { if (c && maitre) maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 : 0, c.currentTime, 0.25); });
+    function salve(gain, f, dur, q, type, f2) {
+      if (!on || !c) return;
+      const t = c.currentTime + Math.random() * 0.02;
+      const s = c.createBufferSource(); s.buffer = blanc;
+      const fl = c.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q || 1.1;
+      if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + Math.min(0.01, dur * 0.1)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(fl); fl.connect(g); g.connect(bus);
+      s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+    }
+    function ton(f, dur, gain, f2, type) {
+      if (!on || !c) return;
+      const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function crepite(g) { salve(g || 0.1, 1800 + Math.random() * 4200, 0.006 + Math.random() * 0.025, 2 + Math.random() * 2); }
+    let tic = 0;
+    function maj(pw, tirage, dt, attise) {
+      if (!on || !c) return;
+      const t = c.currentTime, e = Math.max(0, Math.min(1.6, pw * 0.35));
+      gr.gain.setTargetAtTime(0.1 + e * 0.22, t, 0.25);
+      grF.frequency.setTargetAtTime(75 + e * 90 + Math.abs(tirage) * 35 + (attise || 0) * 60, t, 0.2);
+      ti.gain.setTargetAtTime(0.006 + Math.abs(tirage) * 0.045 + (attise || 0) * 0.01, t, 0.2);
+      tiF.frequency.setTargetAtTime(240 + Math.abs(tirage) * 320, t, 0.2);
+      tic -= dt;
+      if (tic <= 0) { tic = (0.12 + Math.random() * 1.6) / (1.5 + e * 4); crepite(0.05 + Math.random() * 0.12); }
+    }
+    function evenement(n, a) {
+      if (!on || !c) return;
+      switch (n) {
+        case 'crepite': crepite(a); break;
+        case 'eclat': salve(0.32, 900 + Math.random() * 700, 0.05); salve(0.14, 2500, 0.03); break;
+        case 'effondre': salve(0.35, 500, 0.8, 0.8, 'lowpass'); for (let k = 0; k < 6; k++) crepite(0.18); break;
+        case 'buche': ton(68, 0.4, 0.22, 40); salve(0.25, 420, 0.3, 0.9, 'lowpass'); break;
+        case 'retourne': ton(90, 0.25, 0.15, 55); for (let k = 0; k < 5; k++) crepite(0.14); break;
+        case 'braises': for (let k = 0; k < 3; k++) crepite(0.1); break;
+        case 'souffle': salve(0.06, 700, 0.45, 0.6, 'bandpass', 300); break;
+        case 'lance': salve(0.04, 1500, 0.18, 0.7, 'bandpass', 600); break;
+        case 'eau': salve(0.16, 5000, 1.1, 0.7, 'highpass', 2500); ton(120, 0.2, 0.08, 60); break;
+        case 'eteint': salve(0.1, 5000, 0.9, 0.7, 'highpass'); break;
+        case 'essence': salve(0.4, 300, 0.9, 0.6, 'lowpass', 1200); ton(55, 0.7, 0.2, 35); break;
+        case 'meche': for (let k = 0; k < 8; k++) setTimeout(() => crepite(0.08), k * 35); break;
+        case 'petard': ton(80, 0.35, 0.6, 30, 'triangle'); salve(0.7, 900, 0.35, 0.5, 'lowpass', 120); salve(0.3, 3000, 0.12, 1, 'highpass'); break;
+        case 'sel': for (let k = 0; k < 10; k++) setTimeout(() => crepite(0.06), k * 25); break;
+        case 'lycopode': salve(0.05, 2400, 0.2, 1); break;
+        case 'lycoFeu': salve(0.45, 260, 0.9, 0.5, 'lowpass', 900); ton(48, 0.8, 0.25, 32); break;
+        case 'comete': salve(0.2, 4200, 1.5, 3, 'bandpass', 2600); break;
+        default: break;
+      }
+    }
+    function fermer() { try { if (c) c.close(); } catch (e) { /* rien */ } c = null; on = false; }
+    return { allumer, maj, evenement, fermer, get actif() { return on; } };
+  }
+
+  /* le souffle au micro */
+  function Souffle() {
+    this.c = null; this.flux = null; this.an = null; this.t = null; this.f = null; this.lisse = 0; this.plancher = 0.018;
+  }
+  Souffle.prototype.demarrer = async function () {
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return { ok: false, erreur: 'Micro indisponible ici. Le geste « Souffler » reste à votre disposition.' };
+    try {
+      const flux = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+      const A = AC(); if (!A) { flux.getTracks().forEach((t) => t.stop()); return { ok: false, erreur: 'Pas de Web Audio sur ce navigateur.' }; }
+      const c = new A();
+      if (c.state === 'suspended') await c.resume();
+      const src = c.createMediaStreamSource(flux), an = c.createAnalyser();
+      an.fftSize = 512; an.smoothingTimeConstant = 0.35;
+      src.connect(an);   // jamais vers c.destination : aucun écho
+      Object.assign(this, { c, flux, an, t: new Float32Array(an.fftSize), f: new Uint8Array(an.frequencyBinCount), lisse: 0, plancher: 0.018 });
+      return { ok: true };
+    } catch (e) {
+      this.arreter();
+      const n = e && e.name;
+      if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return { ok: false, erreur: 'Micro refusé. Le geste « Souffler » reste à votre disposition.' };
+      return { ok: false, erreur: 'Impossible d’ouvrir le micro. Le geste « Souffler » reste à votre disposition.' };
+    }
+  };
+  Souffle.prototype.niveau = function (dt) {
+    if (!this.an) { this.lisse *= Math.exp(-8 * dt); return this.lisse; }
+    this.an.getFloatTimeDomainData(this.t); this.an.getByteFrequencyData(this.f);
+    let s = 0; for (let i = 0; i < this.t.length; i++) s += this.t[i] * this.t[i];
+    const rms = Math.sqrt(s / this.t.length);
+    const n = this.f.length, cut = Math.floor(n * 0.22);
+    let lo = 0, hi = 0;
+    for (let i = 1; i < n; i++) { const v = this.f[i] / 255; if (i < cut) lo += v; else hi += v; }
+    lo /= Math.max(1, cut - 1); hi /= Math.max(1, n - cut);
+    // le plancher du bruit de la pièce descend vite, remonte lentement
+    if (rms < this.plancher) this.plancher += (rms - this.plancher) * Math.min(1, dt * 3);
+    else if (rms < this.plancher * 1.65) this.plancher += (rms - this.plancher) * Math.min(1, dt * 0.22);
+    this.plancher = Math.max(0.008, Math.min(0.08, this.plancher));
+    const exces = Math.max(0, rms - this.plancher * 1.45), air = Math.min(1.35, 0.55 + (hi + lo) * 1.15);
+    const brut = Math.min(1, exces * 7.2 * air);
+    this.lisse += (brut - this.lisse) * (1 - Math.exp(-(brut > this.lisse ? 14 : 5.5) * dt));
+    return this.lisse < 0.015 ? 0 : this.lisse;
+  };
+  Souffle.prototype.arreter = function () {
+    try { if (this.flux) this.flux.getTracks().forEach((t) => t.stop()); } catch (e) { /* rien */ }
+    try { if (this.c) this.c.close(); } catch (e) { /* rien */ }
+    this.c = this.flux = this.an = null; this.lisse = 0;
+  };
+
+  window.FEU_SON = { creer, Souffle };
+})();
+
+</script>
+<script>
+/* Voyages — briques/feu · le repli, quand WebGL2 ou les cibles flottantes manquent
+   1. WebGL1 : une flamme procédurale en un seul shader (bruit fractal à domaine déformé, flamme qui se
+      fend en deux langues, petites langues brèves, cœur incandescent, fumée, respiration et reprises),
+      déclinée pour les trois scènes ; braises en canevas 2D par-dessus.
+   2. Sans WebGL du tout : un dégradé animé au canevas 2D et les mêmes braises.
+   Idées d’une des versions sources (bifurcation, langues, accalmies puis reprises, scintillement), réécrites ; voir NOTES.md.
+   Les outils y gardent un effet simple : souffle = rafale locale, eau = la flamme baisse, essence,
+   lycopode, pétard, comète = flambée et gerbe, sels = flamme teintée quelques secondes. */
+(function () {
+  'use strict';
+  const FS1 = `precision highp float;
+uniform vec2 uRes; uniform float uT, uInt, uWind, uSurge, uMode, uTintK, uGust, uGustX, uDim; uniform vec3 uTint;
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1., 0.)), u.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), u.x), u.y); }
+float fb(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a * vn(p); p = p * 2.03 + vec2(17.3, 9.1); a *= .5; } return v; }
+// une flamme : q relatif à sa base (x horizontal, h hauteur), largeur w0, graine s
+vec2 flamme(vec2 q, float w0, float s, float inten){
+  float t = uT, h = q.y;
+  float sway = (sin(t * 1.25 + h * 2.1 + s) * .055 + sin(t * 2.63 + .7 + s) * .028 + uWind * .42) * smoothstep(0., .85, h);
+  q.x -= sway * (.35 + h * .85);
+  vec2 wp = vec2(fb(q * 2.4 + vec2(s, -t * .95)), fb(q * 2.4 + vec2(5.2 + s, 1.7 - t * .72)));
+  q += (wp - .5) * .42 * smoothstep(-.05, .75, h);
+  float w = w0 * (1. - smoothstep(0., 1.2, h) * .72) * (.92 + .16 * inten);
+  float sn = fb(vec2(q.x * 3.1 + s, h * 1.6 - t * 1.15));
+  float sp = smoothstep(.38, .78, sn) * smoothstep(.18, .62, h);
+  float d = mix(abs(q.x), min(abs(q.x - sp * w * .55), abs(q.x + sp * w * .55)), sp);
+  float body = exp(-pow(d / max(w, .02), 2.15));
+  float tn = fb(vec2(q.x * 4.2 + s, h * 2.1 - t * 1.55));
+  float top = 1. - smoothstep(.52 * inten + .1, 1.38 * inten + .2, h + (tn - .5) * .6);
+  float f = body * top * smoothstep(-.06, .07, h);
+  float tg = fb(vec2(q.x * 7.5 + s, h * 5.2 - t * 3.4));
+  f += smoothstep(.6, .86, tg) * exp(-pow(d / max(w * 1.18, .02), 2.)) * smoothstep(0., .22, h) * (1. - smoothstep(.45, 1.05, h)) * .5;
+  float core = exp(-pow(q.x / max(w * .42, .02), 2.)) * exp(-pow(max(h, 0.) / .42, 1.6)) * smoothstep(-.03, .05, h);
+  return vec2(f, core);
+}
+vec3 rampe(float f, float core){
+  vec3 c = mix(vec3(.62, .09, .015), vec3(1., .4, .06), smoothstep(.02, .5, f));
+  c = mix(c, vec3(1., .62, .16), smoothstep(.45, .95, f));
+  return mix(c, vec3(1., .9, .66), smoothstep(.6, 1.1, core));
+}
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes; float a = uRes.x / uRes.y;
+  vec2 p = uv * 2. - 1.; p.x *= a;
+  float br = .9 + .09 * sin(uT * .62) + .05 * sin(uT * 1.71 + 1.3);
+  float inten = (.35 + .7 * uInt) * br * (1. + uSurge * .35) * uDim;
+  vec2 fc = vec2(0.); vec3 bg = vec3(.016, .012, .018);
+  float gust = uGust * exp(-pow((p.x - uGustX) * 1.5, 2.));
+  if (uMode < .5){
+    vec2 q = p - vec2(0., -.46); q.x -= gust * .25 * max(q.y, 0.);
+    fc = flamme(q, .335, 0., inten);
+    bg = mix(bg, vec3(.075, .048, .038), uv.y);
+    float bed = exp(-pow(q.x / .55, 2.)) * exp(-pow((q.y + .02) / .05, 2.));
+    fc.x += bed * (.55 + .3 * vn(vec2(p.x * 9., uT * .7)));
+  } else if (uMode < 1.5){
+    // sept cases, deux rangs décalés d'une demi-case ; chaque flamme reste dans sa case (bords fondus)
+    float n = 7., cw = 2. * a / n, cx = uv.x * n, i = floor(cx), fx = fract(cx) - .5;
+    float hgt = .45 + .4 * vn(vec2(i * 3.1, uT * .35));
+    vec2 q = vec2(fx * cw, (p.y + .98) / hgt);
+    q.x -= gust * .2 * max(q.y, 0.);
+    fc = flamme(q, cw * .3, i * 7.7, inten) * smoothstep(.5, .3, abs(fx));
+    float cx2 = uv.x * n + .5, i2 = floor(cx2), f2 = fract(cx2) - .5;
+    vec2 q2 = vec2(f2 * cw, (p.y + .98) / (.35 + .35 * vn(vec2(i2 * 5.3, uT * .3))));
+    fc = max(fc, flamme(q2, cw * .26, i2 * 3.3 + 40., inten) * .8 * smoothstep(.5, .3, abs(f2)));
+    fc.x += smoothstep(.06, 0., uv.y) * (.5 + .4 * vn(vec2(p.x * 12., uT)));
+  } else {
+    float r = length(p), R = .3, ang = atan(p.y, p.x);
+    float seg = 11., k = floor((ang / 6.2831853 + .5) * seg), fa = fract((ang / 6.2831853 + .5) * seg) - .5;
+    float sw = 6.2831853 * R / seg;
+    vec2 q = vec2(fa * sw, (r - R) / .5);
+    fc = flamme(q, sw * .3, k * 4.1, inten * .8) * smoothstep(.5, .3, abs(fa)) * smoothstep(-.02, .04, r - R + .03);
+    float core = smoothstep(R, R * .8, r), cell = fb(p * 7. + uT * .3);
+    fc.x += core * (.35 + .35 * cell); fc.y += core * .12 * smoothstep(.5, .8, cell);
+  }
+  vec3 col = bg + vec3(1., .5, .16) * exp(-length(p - vec2(0., uMode > 1.5 ? 0. : -.3)) * 1.8) * .2 * inten;
+  vec3 fl = rampe(fc.x, fc.y) * (.9 + .2 * fb(p * 9. - vec2(0., uT * 2.1)));
+  fl = mix(fl, uTint * dot(fl, vec3(.3, .55, .15)) * 2., uTintK);
+  col += fl * min(fc.x, 1.25) * .9 * inten + vec3(1., .8, .5) * fc.y * .25 * inten;
+  float lm = max(col.r, max(col.g, col.b));
+  col *= (1. - exp(-lm * 1.2)) / max(lm, 1e-4);   // compression sur le canal le plus fort : la teinte reste
+  col *= mix(.55, 1., smoothstep(1.4, .4, length(p * vec2(.82, 1.))));
+  col += (h21(gl_FragCoord.xy + uT) - .5) * .014;
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+  function creer(canvas, W, H, cfg0) {
+    let w = W, h = H, gl = null, prog = null, L = {}, mode2d = false;
+    const d = () => Math.min(1.5, window.devicePixelRatio || 1);
+    const ov = document.createElement('canvas');
+    ov.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    canvas.after(ov);
+    const g2 = ov.getContext('2d');
+    let c2 = null;
+    try {
+      gl = canvas.getContext('webgl', { antialias: false, depth: false, alpha: false });
+      if (!gl) throw new Error('pas de WebGL');
+      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+      prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 aP; void main(){ gl_Position = vec4(aP, 0., 1.); }'));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS1));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('liaison');
+      gl.useProgram(prog);
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(prog, 'aP'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      for (const n of ['uRes', 'uT', 'uInt', 'uWind', 'uSurge', 'uMode', 'uTint', 'uTintK', 'uGust', 'uGustX', 'uDim']) L[n] = gl.getUniformLocation(prog, n);
+    } catch (e) {
+      gl = null; mode2d = true;
+      c2 = canvas.getContext('2d');
+    }
+    let t = 0, surge = 0, surgeT = 0, next = 6, gust = 0, gustX = 0, tint = [1, 1, 1], tintK = 0, dim = 1, flash = 0;
+    const braises = [];
+    function taille(W2, H2) { w = W2; h = H2; }
+    function caler() {
+      const k = d(), cw = Math.round(w * k), ch = Math.round(h * k);
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+      if (ov.width !== cw || ov.height !== ch) { ov.width = cw; ov.height = ch; }
+      return k;
+    }
+    function source(cfg) {
+      if (cfg.scene === 'front') return [Math.random() * w, h * 0.97];
+      if (cfg.scene === 'boule') { const a = Math.random() * Math.PI * 2, r = Math.min(w, h) * 0.18; return [w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, Math.cos(a), Math.sin(a)]; }
+      return [w / 2 + (Math.random() - 0.5) * w * 0.2, h * 0.76];
+    }
+    function gerbe(x, y, n, col) {
+      for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 260; braises.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, l: 0, m: 0.6 + Math.random() * 1.4, col }); }
+      if (braises.length > 500) braises.splice(0, braises.length - 500);
+    }
+    function image(now, dt, cfg) {
+      t += dt;
+      if (t > next) { surgeT = surgeT > 0 ? -0.35 : 1; next = t + 5 + Math.random() * 9; }
+      surge += (surgeT - surge) * (1 - Math.exp(-dt * 0.7));
+      gust *= Math.exp(-dt * 2.5); tintK *= Math.exp(-dt * 0.25); dim += (1 - dim) * (1 - Math.exp(-dt * 0.4)); flash *= Math.exp(-dt * 2);
+      const k = caler();
+      const mode = cfg.scene === 'front' ? 1 : cfg.scene === 'boule' ? 2 : 0;
+      if (gl) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(L.uRes, canvas.width, canvas.height); gl.uniform1f(L.uT, t); gl.uniform1f(L.uInt, cfg.int + flash * 0.6);
+        gl.uniform1f(L.uWind, cfg.draft); gl.uniform1f(L.uSurge, Math.max(0, surge) + flash); gl.uniform1f(L.uMode, mode);
+        gl.uniform3f(L.uTint, tint[0], tint[1], tint[2]); gl.uniform1f(L.uTintK, Math.min(0.85, tintK)); gl.uniform1f(L.uGust, gust); gl.uniform1f(L.uGustX, gustX); gl.uniform1f(L.uDim, dim);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } else {
+        const g = c2; g.setTransform(k, 0, 0, k, 0, 0);
+        g.fillStyle = '#060406'; g.fillRect(0, 0, w, h);
+        const fl = (0.85 + 0.15 * Math.sin(t * 7.3) * Math.sin(t * 3.1)) * (0.6 + cfg.int * 0.6) * dim * (1 + Math.max(0, surge) * 0.4);
+        const pts = mode === 1 ? [...Array(7)].map((_, i) => [w * (i + 0.5) / 7, h, h * 0.45]) : mode === 2 ? [[w / 2, h / 2, Math.min(w, h) * 0.42]] : [[w / 2, h * 0.78, h * 0.5]];
+        for (const [x, y, r] of pts) {
+          const gr = g.createRadialGradient(x, y - r * 0.25, 0, x, y - r * 0.25, r * fl);
+          gr.addColorStop(0, 'rgba(255,240,200,.95)'); gr.addColorStop(0.25, 'rgba(255,170,60,.75)'); gr.addColorStop(0.6, 'rgba(200,60,10,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gr; g.beginPath(); g.arc(x, y - r * 0.25, r * fl, 0, Math.PI * 2); g.fill();
+        }
+      }
+      // braises
+      const g = g2; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+      if (cfg.sparks && Math.random() < 0.6 * (0.5 + cfg.int)) {
+        const s = source(cfg);
+        braises.push({ x: s[0], y: s[1], vx: s[2] ? s[2] * 80 : (Math.random() - 0.5) * 30, vy: s[3] ? s[3] * 80 : -(40 + Math.random() * 90), l: 0, m: 1.5 + Math.random() * 2.5 });
+      }
+      g.globalCompositeOperation = 'lighter';
+      for (let i = braises.length - 1; i >= 0; i--) {
+        const b = braises[i]; b.l += dt;
+        if (b.l > b.m) { braises.splice(i, 1); continue; }
+        b.vx += (cfg.draft * 60 + (Math.random() - 0.5) * 80) * dt + gust * 200 * dt * Math.exp(-Math.pow((b.x - gustX * w / 2 - w / 2) / (w * 0.3), 2));
+        if (cfg.scene !== 'boule') b.vy += -20 * dt;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        const a = Math.sin(Math.min(1, b.l / b.m) * Math.PI) * (0.55 + 0.45 * Math.sin(t * 9 + i));
+        g.fillStyle = b.col || `rgba(255,${150 + ((i * 37) % 80)},60,${a})`;
+        g.globalAlpha = b.col ? a : 1;
+        g.beginPath(); g.arc(b.x, b.y, 1.2 + (i % 3) * 0.5, 0, Math.PI * 2); g.fill();
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+    let bas = null;
+    function pointeur(type, x, y, cfg) {
+      if (type === 'bas') bas = { x, y };
+      if (type === 'bouge' && bas && cfg.tool === 'souffle') { gust = Math.max(-1.5, Math.min(1.5, gust + (x - bas.x) / w * 6)); gustX = (x / w) * 2 - 1; bas = { x, y }; }
+      if (type !== 'haut' || !bas) return;
+      const k = cfg.tool;
+      if (k === 'eau') { dim = 0.45; gerbe(x, y, 20, 'rgb(170,200,230)'); }
+      else if (k === 'sels') { const S = window.FEU_SPECTRE.SELS, s = S[cfg.sel] || S.cu; const c = cfg.sel === 'tous' ? [1, 0.4, 1] : s.col; const m = Math.max(...c); tint = c.map((v) => v / m); tintK = 1; gerbe(x, y, 40, cfg.sel === 'tous' ? '#fff' : s.css); }
+      else if (k !== 'souffle' && k !== 'buches') { flash = k === 'petard' ? 1.2 : 0.7; gerbe(x, y, k === 'comete' ? 90 : 50, k === 'comete' ? '#fff6dd' : null); }
+      bas = null;
+    }
+    return {
+      image, taille, pointeur, regler() { /* l'état est lu à chaque image */ },
+      detruire() { ov.remove(); try { if (gl) { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } } catch (e) { /* rien */ } },
+      get mode() { return mode2d ? 'canevas 2D' : 'WebGL1'; },
+    };
+  }
+  window.FEU_REPLI = { creer };
+})();
+
+</script>
+<script>
+/* Voyages — briques/feu · le moteur : fluide sur la carte graphique, trois scènes, huit outils
+   FEU.creer(hote, réglages) → { regler, pointeur, ajouterBuche, reinitBuches, souffleMicro, detruire, etat }
+   Trois scènes : « Le Foyer » (bûches à déplacer, retourner, ajouter), « Front de feu » (toute la largeur
+   du bas, fond noir), « Boule de feu » (coquille de flammes en volume autour d'un cœur qui bout).
+   Huit outils : souffler (doigt ou micro), eau, essence, pétard, sels, lycopode, comète, bûches.
+   Sans WebGL2 (ou sans cibles flottantes), bascule sur FEU_REPLI (WebGL1 procédural, sinon canevas 2D). */
+(function () {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rnd = (a, b = 0) => b + Math.random() * (a - b);
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const hsh = (k) => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const n1 = (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hsh(i) * (1 - u) + hsh(i + 1) * u; };
+
+  /* les essences (Fascinations, s-feu.js) */
+  const ESS = {
+    chene: { fr: 'chêne', code: 1, life: 260, flame: 1.0, spark: 0.35, pop: 0.025, crackle: 0.6, dry: 0.02, wetRes: 0 },
+    pin: { fr: 'pin', code: 2, life: 120, flame: 1.4, spark: 1.0, pop: 0.3, crackle: 1.5, dry: 0.03, wetRes: 0 },
+    bouleau: { fr: 'bouleau', code: 3, life: 160, flame: 1.25, spark: 0.45, pop: 0.06, crackle: 0.9, dry: 0.05, wetRes: 0.55 },
+  };
+  /* qualité du calcul : cellules de la grille des vitesses, finesse de la chaleur, itérations de pression,
+     côté de la texture des étincelles, densité de pixels du rendu, pas du lancer de rayons de la boule */
+  const QUAL = {
+    legere: { vel: 6500, sc: 2.0, jac: 12, side: 64, comp: 0.75, steps: 10 },
+    normale: { vel: 12000, sc: 2.3, jac: 18, side: 128, comp: 1.0, steps: 14 },
+    haute: { vel: 22000, sc: 2.5, jac: 24, side: 160, comp: 1.5, steps: 18 },
+  };
+  const ORDRE_Q = ['haute', 'normale', 'legere'];
+  const SCENES = ['foyer', 'front', 'boule'];
+  const OUTILS = ['souffle', 'eau', 'essence', 'petard', 'sels', 'lycopode', 'comete', 'buches'];
+  const SORTE = { souffle: 1, eau: 2, essence: 3, petard: 4, sels: 5, lycopode: 6, comete: 7 };
+  const MAXI = 8, MAXE = 12;
+
+  /* ───────── petite boîte à outils WebGL2 ───────── */
+  function kit(canvas, VS) {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 indisponible');
+    const full = !!gl.getExtension('EXT_color_buffer_float');
+    if (!full && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('cibles flottantes indisponibles');
+    const vao = gl.createVertexArray();
+    const all = { tex: [], fb: [], prog: [] };
+    function shader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('shader : ' + gl.getShaderInfoLog(s));
+      return s;
+    }
+    function program(fs, vs) {
+      const p = gl.createProgram();
+      const a = shader(gl.VERTEX_SHADER, vs || VS), b = shader(gl.FRAGMENT_SHADER, fs);
+      gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
+      gl.deleteShader(a); gl.deleteShader(b);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('liaison : ' + gl.getProgramInfoLog(p));
+      all.prog.push(p);
+      const loc = {}; let unit = 0;
+      const L = (n) => (n in loc ? loc[n] : (loc[n] = gl.getUniformLocation(p, n)));
+      const P = {
+        use() { gl.useProgram(p); unit = 0; return P; },
+        t(n, tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex.tex || tex); gl.uniform1i(L(n), unit++); return P; },
+        f(n, a, b, c, d) { const l = L(n); if (d !== undefined) gl.uniform4f(l, a, b, c, d); else if (c !== undefined) gl.uniform3f(l, a, b, c); else if (b !== undefined) gl.uniform2f(l, a, b); else gl.uniform1f(l, a); return P; },
+        i(n, v) { gl.uniform1i(L(n), v); return P; },
+        v4(n, arr) { gl.uniform4fv(L(n), arr); return P; },
+      };
+      return P;
+    }
+    function texture(w, h, fmt, filter, data, src) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      else if (data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
+      else { const f32 = fmt === 'f32' && full; gl.texImage2D(gl.TEXTURE_2D, 0, f32 ? gl.RGBA32F : gl.RGBA16F, w, h, 0, gl.RGBA, f32 ? gl.FLOAT : gl.HALF_FLOAT, null); }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      all.tex.push(t);
+      return t;
+    }
+    function target(w, h, fmt, filter) {
+      const tex = texture(w, h, fmt, filter == null ? gl.LINEAR : filter);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) throw new Error('cible incomplète');
+      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      all.fb.push(fb);
+      return { tex, fb, w, h };
+    }
+    function double(w, h, fmt, filter) {
+      let a = target(w, h, fmt, filter), b = target(w, h, fmt, filter);
+      return { get r() { return a; }, get w() { return b; }, swap() { const t = a; a = b; b = t; }, W: w, H: h };
+    }
+    const mfb = gl.createFramebuffer(); all.fb.push(mfb);
+    const ATT = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2];
+    function run(P, out, out2, out3) {
+      if (out2) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, mfb);
+        const o = [out, out2, out3].filter(Boolean);
+        o.forEach((t, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, ATT[k], gl.TEXTURE_2D, t.tex, 0));
+        gl.drawBuffers(ATT.slice(0, o.length));
+      } else gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.fb : null);
+      gl.viewport(0, 0, out ? out.w : canvas.width, out ? out.h : canvas.height);
+      gl.bindVertexArray(vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (out2) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, ATT[1], gl.TEXTURE_2D, null, 0);
+        if (out3) gl.framebufferTexture2D(gl.FRAMEBUFFER, ATT[2], gl.TEXTURE_2D, null, 0);
+        gl.drawBuffers([ATT[0]]);
+      }
+    }
+    function clear(t) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    function read(t, x, y) { const o = new Float32Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.readPixels(clamp(x | 0, 0, t.w - 1), clamp(y | 0, 0, t.h - 1), 1, 1, gl.RGBA, gl.FLOAT, o); return o; }
+    function free() {
+      if (gl.isContextLost()) return;
+      all.tex.forEach((t) => gl.deleteTexture(t)); all.fb.forEach((f) => gl.deleteFramebuffer(f)); all.prog.forEach((p) => gl.deleteProgram(p));
+      all.tex.length = all.fb.length = all.prog.length = 0;
+    }
+    function lose() { try { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } catch (err) { /* rien */ } }
+    return { gl, full, program, texture, target, double, run, clear, read, free, lose, vao };
+  }
+
+  /* ───────── le décor du foyer, peint au canevas : couleur et relief (hauteur) ───────── */
+  function peindreFoyer(gc, gh, W, H, lay) {
+    const { cx, floor, ow, oh, ox, oy, mw } = lay;
+    const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const grain = (g, x, y, w, h, n, a, light, hgt) => {
+      for (let i = 0; i < n; i++) {
+        const px = x + Math.random() * w, py = y + Math.random() * h, s = 1 + Math.random() * 2, k = Math.random() * a;
+        g.fillStyle = light ? `rgba(255,240,220,${k})` : `rgba(0,0,0,${k})`; g.fillRect(px, py, s, s);
+        if (hgt) { gh.fillStyle = light ? `rgba(255,255,255,${k * 0.6})` : `rgba(0,0,0,${k * 0.6})`; gh.fillRect(px, py, s, s); }
+      }
+    };
+    R(gc, '#3a332d', 0, 0, W, H); R(gh, '#6a6a6a', 0, 0, W, H);
+    grain(gc, 0, 0, W, H, (W * H) / 90, 0.25, false, true);
+    // manteau de pierre : moellons en relief, joints creux
+    const top = oy - H * 0.13, sh = H * 0.065;
+    R(gc, '#5b5046', cx - mw / 2, top, mw, oh + H * 0.13); R(gh, '#9a9a9a', cx - mw / 2, top, mw, oh + H * 0.13);
+    for (let y = top, row = 0; y < floor; y += sh, row++) {
+      const off = row % 2 ? H * 0.06 : 0;
+      for (let x = cx - mw / 2 + off - H * 0.12; x < cx + mw / 2; x += H * 0.12) {
+        const x0 = Math.max(cx - mw / 2, x), x1 = Math.min(cx + mw / 2, x + H * 0.12), k = 0.8 + Math.random() * 0.35;
+        gc.fillStyle = `rgb(${(91 * k) | 0},${(80 * k) | 0},${(70 * k) | 0})`; gc.fillRect(x0 + 1.5, y + 1.5, x1 - x0 - 3, sh - 3);
+        const hg = gh.createLinearGradient(0, y, 0, y + sh);
+        hg.addColorStop(0, '#b8b8b8'); hg.addColorStop(0.5, `rgb(${(200 * k) | 0},${(200 * k) | 0},${(200 * k) | 0})`); hg.addColorStop(1, '#a0a0a0');
+        gh.fillStyle = hg; gh.fillRect(x0 + 2, y + 2, x1 - x0 - 4, sh - 4);
+      }
+      gc.strokeStyle = 'rgba(20,16,12,.55)'; gc.lineWidth = 2;
+      gc.beginPath(); gc.moveTo(cx - mw / 2, y); gc.lineTo(cx + mw / 2, y); gc.stroke();
+    }
+    grain(gc, cx - mw / 2, top, mw, oh, (mw * oh) / 60, 0.3, true, true);
+    // linteau
+    R(gc, '#2c241e', ox - H * 0.02, oy - H * 0.035, ow + H * 0.04, H * 0.05); R(gh, '#c8c8c8', ox - H * 0.02, oy - H * 0.035, ow + H * 0.04, H * 0.05);
+    // contrecœur de briques réfractaires
+    R(gc, '#251a15', ox, oy, ow, oh); R(gh, '#404040', ox, oy, ow, oh);
+    const bh = H * 0.034, bw = bh * 2.6;
+    for (let r = 0, y = oy + 2; y < floor; r++, y += bh) {
+      for (let x = ox - (r % 2 ? bw / 2 : 0); x < ox + ow; x += bw) {
+        const k = 0.75 + Math.random() * 0.35, x0 = Math.max(ox, x + 1.5), w = Math.min(bw - 3, ox + ow - x - 1.5);
+        if (w <= 0) continue;
+        gc.fillStyle = `rgb(${(118 * k) | 0},${(58 * k) | 0},${(38 * k) | 0})`; gc.fillRect(x0, y + 1.5, w, bh - 3);
+        gh.fillStyle = `rgb(${(150 * k) | 0},${(150 * k) | 0},${(150 * k) | 0})`; gh.fillRect(x0 + 0.5, y + 2, w - 1, bh - 4);
+      }
+    }
+    grain(gc, ox, oy, ow, oh, (ow * oh) / 40, 0.35, false, true);
+    const soot = gc.createLinearGradient(0, oy, 0, floor);
+    soot.addColorStop(0, 'rgba(8,6,5,.92)'); soot.addColorStop(0.55, 'rgba(8,6,5,.45)'); soot.addColorStop(1, 'rgba(8,6,5,.1)');
+    gc.fillStyle = soot; gc.fillRect(ox, oy, ow, oh);
+    // joues en biais
+    gc.fillStyle = 'rgba(0,0,0,.35)';
+    gc.beginPath(); gc.moveTo(ox, oy); gc.lineTo(ox + ow * 0.08, oy + oh * 0.1); gc.lineTo(ox + ow * 0.08, floor); gc.lineTo(ox, floor); gc.fill();
+    gc.beginPath(); gc.moveTo(ox + ow, oy); gc.lineTo(ox + ow * 0.92, oy + oh * 0.1); gc.lineTo(ox + ow * 0.92, floor); gc.lineTo(ox + ow, floor); gc.fill();
+    // sole et cendres
+    R(gc, '#4a423b', 0, floor, W, H - floor); R(gh, '#808080', 0, floor, W, H - floor);
+    gc.strokeStyle = 'rgba(0,0,0,.4)'; gh.strokeStyle = '#303030'; gh.lineWidth = 2;
+    for (let x = (cx % (H * 0.25)) - H * 0.25; x < W; x += H * 0.25) {
+      for (const g of [gc, gh]) { g.beginPath(); g.moveTo(x, floor); g.lineTo(x - H * 0.08, H); g.stroke(); }
+    }
+    for (const g of [gc, gh]) { g.beginPath(); g.moveTo(0, floor + H * 0.09); g.lineTo(W, floor + H * 0.09); g.stroke(); }
+    grain(gc, 0, floor, W, H - floor, (W * (H - floor)) / 50, 0.3, true, true);
+    for (let i = 0; i < 900; i++) {
+      const a = rnd(TAU), d = Math.sqrt(Math.random());
+      const x = cx + Math.cos(a) * d * ow * 0.42, y = floor + Math.sin(a) * d * H * 0.035 - H * 0.004;
+      const k = 70 + Math.random() * 70, w = 2 + Math.random() * 3, h = 1 + Math.random() * 2;
+      gc.fillStyle = `rgba(${k},${k * 0.96},${k * 0.92},.55)`; gc.fillRect(x, y, w, h);
+      gh.fillStyle = 'rgba(255,255,255,.25)'; gh.fillRect(x, y, w, h);
+    }
+    // chenets de fer forgé
+    for (const s of [-1, 1]) {
+      const x = cx + s * ow * 0.33;
+      for (const [g, c] of [[gc, '#16120f'], [gh, '#d0d0d0']]) {
+        g.fillStyle = c;
+        g.fillRect(x - H * 0.006, floor - H * 0.1, H * 0.012, H * 0.1);
+        g.beginPath(); g.arc(x, floor - H * 0.11, H * 0.016, 0, TAU); g.fill();
+        g.fillRect(x - H * 0.03, floor - H * 0.008, H * 0.06, H * 0.01);
+      }
+    }
+    try { gh.filter = 'blur(1px)'; gh.drawImage(gh.canvas, 0, 0, W, H); gh.filter = 'none'; } catch (e) { /* sans flou */ }
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════ */
+  function creer(hote, reglages) {
+    const G = window.FEU_GLSL, SP = window.FEU_SPECTRE;
+    const opt = Object.assign({ scene: 'foyer', intensite: 0.65, tirage: 0.06, outil: 'souffle', sel: 'cu', qualite: 'normale', halo: 1, fumee: true, etincelles: true, gravite: 1, oxygene: 21, auto: true, vitesse: 1 }, reglages || {});
+    const cfg = {
+      scene: SCENES.includes(opt.scene) ? opt.scene : 'foyer', int: opt.intensite, draft: opt.tirage, tool: opt.outil, sel: opt.sel,
+      q: QUAL[opt.qualite] ? opt.qualite : 'normale', glow: opt.halo, smoke: opt.fumee, sparks: opt.etincelles, g: opt.gravite, o2: opt.oxygene, auto: opt.auto, pause: false, vitesse: opt.vitesse,
+    };
+    const son = opt.son || null;
+    const sonne = (n, a, b) => { try { if (son && son.evenement) son.evenement(n, a, b); } catch (e) { /* rien */ } };
+
+    if (getComputedStyle(hote).position === 'static') hote.style.position = 'relative';
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
+    canvas.setAttribute('aria-hidden', 'true');
+    const hud = document.createElement('canvas');
+    hud.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+    hud.setAttribute('aria-hidden', 'true');
+    hote.appendChild(canvas); hote.appendChild(hud);
+    const hctx = hud.getContext('2d');
+
+    let W = Math.max(2, hote.clientWidth || window.innerWidth), H = Math.max(2, hote.clientHeight || window.innerHeight);
+    const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+    let U = Math.min(H, W * 1.4);
+    let detruit = false, raf = 0, last = 0, lost = false, repli = null, R = null;
+    const BB = SP.corpsNoir(256);
+    const BURN = 1.9;
+    const o2f = () => clamp((cfg.o2 - 13) / 8, 0, 2.2);
+    const VENT = () => 0.5 + 0.5 * clamp(cfg.g, 0, 1);
+
+    /* ───────── ressources GPU ───────── */
+    function initGL(qk) {
+      const Q = QUAL[qk];
+      const cs = Math.min(dpr(), Q.comp);
+      const cw = Math.max(2, Math.round(W * cs)), ch = Math.max(2, Math.round(H * cs));
+      canvas.width = cw; canvas.height = ch;
+      const K = kit(canvas, G.VS), gl = K.gl;
+      const GVW = Math.max(24, Math.round(Math.sqrt((Q.vel * W) / H))), GVH = Math.max(24, Math.round((GVW * H) / W));
+      const GSW = Math.round(GVW * Q.sc), GSH = Math.round(GVH * Q.sc);
+      const EW = Math.max(8, Math.round(cw / 2)), EH = Math.max(8, Math.round(ch / 2));
+      const r = {
+        K, gl, Q, qk, cw, ch, cs, GVW, GVH, GSW, GSH, EW, EH,
+        vel: K.double(GVW, GVH), prs: K.double(GVW, GVH), curl: K.target(GVW, GVH), div: K.target(GVW, GVH),
+        S: K.double(GSW, GSH), C: K.double(GSW, GSH),
+        P: K.double(Q.side, Q.side, 'f32', gl.NEAREST), Pq: K.double(Q.side, Q.side, 'f32', gl.NEAREST), Pt: K.double(Q.side, Q.side, 'f32', gl.NEAREST),
+        E: K.target(EW, EH), V: K.target(EW, EH),
+        D: [], Up: [],
+        bb: K.texture(256, 1, 'h', gl.LINEAR, BB),
+        bg: null, ht: null, pg: {},
+      };
+      // pyramide du halo : 1/2 … 1/32 de l'image d'émission
+      let w = EW, h = EH;
+      for (let i = 0; i < 5; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); r.D.push(K.target(w, h)); if (i < 4) r.Up.push(K.target(w, h)); }
+      for (const k in G.FS) r.pg[k] = K.program(G.FS[k]);
+      r.pg.spark = K.program(G.FS_SPARK, G.VS_SPARK);
+      return r;
+    }
+    function onLost(e) { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }
+    function onRestored() { try { R = initGL(cfg.q); lost = false; peindre(); for (let i = 0; i < 30; i++) { monde(1 / 30); pack(); step(1 / 30); } planifier(); } catch (e) { basculerRepli(e); } }
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
+
+    /* ───────── l'état de la scène ───────── */
+    let E = [], uid = 0, VT = 0, lastAdd = 0, gen = 0;
+    let lay = null, foci = [], sph = { x: 0, y: 0, r: 0 };
+    let proj = [], effets = [], imps = [], bursts = [], rev = [];
+    let drag = null, aim = null, blow = null, selId = -1;
+    let lull = 1, lullT = 1, nextLull = 6.5, ph1 = 0.4, ph2 = 1.9, pocket = 0.5, pocketT = 0.5, nextPocket = 1.6;
+    let sInt = cfg.int, sDraft = cfg.draft, crackT = 0, micLvl = 0, micro = null;
+
+    function mk(o) { return Object.assign({ id: ++uid, mass: 1, char: 0, wet: 0, lit: true, glow: 0, boost: 0, age: 0, salt: null, saltT: 0, seed: Math.random(), flame: 0, sag: 0, flip: 0 }, o); }
+    function addLog(sp, x, y, len, ang, o) {
+      const nLogs = E.length;
+      if (nLogs >= MAXE) return null;
+      const e = mk(Object.assign({ sp, x, y, len, ang, r: len * 0.12, char: 0.05 }, o || {}));
+      E.push(e); return e;
+    }
+    function geom(e) {
+      const L = e.len * (0.7 + 0.3 * e.mass), r = e.r * (0.45 + 0.55 * Math.sqrt(Math.max(0, e.mass)));
+      const c = Math.cos(e.ang), s = Math.sin(e.ang);
+      return { ax: e.x - (c * L) / 2, ay: e.y - (s * L) / 2, bx: e.x + (c * L) / 2, by: e.y + (s * L) / 2, r };
+    }
+    function distLog(e, x, y) {
+      const g = geom(e), abx = g.bx - g.ax, aby = g.by - g.ay, L2 = abx * abx + aby * aby || 1;
+      const h = clamp(((x - g.ax) * abx + (y - g.ay) * aby) / L2, 0, 1);
+      return Math.hypot(x - (g.ax + abx * h), y - (g.ay + aby * h)) - g.r;
+    }
+    function nearest(x, y, pad) {
+      let best = null, bd = 1e9;
+      for (const e of E) { const d = distLog(e, x, y); if (d < pad && d < bd) { bd = d; best = e; } }
+      return best;
+    }
+
+    function layout() {
+      U = Math.min(H, W * 1.4);
+      if (cfg.scene === 'foyer') {
+        const portrait = W < H;
+        const floor = H * (portrait ? 0.79 : 0.8), cx = W / 2;
+        const ow = Math.min(W * (portrait ? 0.94 : 0.86), H * 1.3), oh = H * (portrait ? 0.6 : 0.66), ox = cx - ow / 2, oy = floor - oh;
+        const mw = ow + H * 0.24;
+        const L = Math.min(ow * (portrait ? 0.56 : 0.42), H * 0.5);
+        lay = { cx, floor, ow, oh, ox, oy, mw, L, r: L * 0.12 };
+        lay.bed = { x: cx, y: floor - lay.r * 0.15, w: L * 0.78, h: lay.r * 0.95 };
+      }
+      if (cfg.scene === 'boule') {
+        const a = W / H, rr = a >= 1 ? 0.185 : Math.max(0.125, 0.185 * a);
+        sph = { x: W / 2, y: H * 0.5, r: rr * H };
+      }
+    }
+    function initFoci() {
+      const s0 = [0.92, 0.24, 1.32, 0.42, 1.24, 0.22, 0.98];
+      foci = s0.map((s, i) => {
+        const anchor = 0.065 + (i / 6) * 0.87;
+        return { x: anchor + rnd(0.02, -0.02), anchor, vx: rnd(0.015, -0.015), s, ts: s, w: rnd(0.093, 0.055), tw: rnd(0.093, 0.055), phase: rnd(TAU), next: rnd(4.6, 1.4) };
+      });
+    }
+    function logsDeDepart() {
+      const { cx, floor, L, r } = lay;
+      addLog('chene', cx - L * 0.3, floor - r * 1.05, L, 0.05, { char: 0.35, glow: 0.4 });
+      addLog('chene', cx + L * 0.32, floor - r * 1.05, L * 0.95, -0.06, { char: 0.35, glow: 0.4 });
+      addLog('bouleau', cx + L * 0.02, floor - r * 2.75, L * 1.05, -0.1, { char: 0.15 });
+    }
+    function viderChamps() {
+      if (!R) return;
+      for (const t of [R.vel.r, R.vel.w, R.prs.r, R.prs.w, R.S.r, R.S.w, R.C.r, R.C.w, R.P.r, R.P.w, R.Pq.r, R.Pq.w, R.Pt.r, R.Pt.w, R.E, R.V]) R.K.clear(t);
+    }
+    /* changer de scène : tout ce qui appartient à l'ancienne s'arrête ici (projectiles, effets différés,
+       impulsions, souffle, glissé, étincelles, champs) ; la génération invalide les sons programmés */
+    function setScene(id, garderEtat) {
+      cfg.scene = SCENES.includes(id) ? id : 'foyer';
+      gen++;
+      proj = []; effets = []; imps = []; bursts = []; rev = []; drag = null; aim = null; blow = null; selId = -1;
+      E = []; VT = 0; lastAdd = 0; lull = lullT = 1; nextLull = 6.5;
+      if (cfg.tool === 'buches' && cfg.scene !== 'foyer') cfg.tool = 'souffle';
+      layout();
+      if (cfg.scene === 'foyer') logsDeDepart();
+      if (cfg.scene === 'front') initFoci();
+      if (repli) { repli.regler({ scene: cfg.scene }); return; }
+      viderChamps();
+      peindre();
+      if (!garderEtat) prechauffer();
+    }
+    function prechauffer() {
+      // quelques secondes de simulation pour que le feu soit déjà pris à l'ouverture
+      const n = cfg.scene === 'boule' ? 50 : 66;
+      for (let i = 0; i < n; i++) { monde(1 / 30); pack(); step(1 / 30); }
+      bursts = []; imps = [];
+    }
+
+    /* décor : seul le foyer en a un ; front et boule brûlent sur le noir */
+    function peindre() {
+      if (!R) return;
+      const gl = R.gl;
+      if (!R.bg) { R.bg = R.K.texture(1, 1, 'h', gl.LINEAR, new Float32Array(4)); R.ht = R.K.texture(1, 1, 'h', gl.LINEAR, new Float32Array(4)); }
+      if (cfg.scene !== 'foyer') return;
+      const mkc = () => { const c = document.createElement('canvas'); c.width = R.cw; c.height = R.ch; const g = c.getContext('2d'); g.scale(R.cw / W, R.ch / H); return [c, g]; };
+      const [cc, gc] = mkc(), [ch, gh] = mkc();
+      peindreFoyer(gc, gh, W, H, lay);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      for (const [t, c] of [[R.bg, cc], [R.ht, ch]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); }
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    }
+
+    /* ───────── le caractère du feu : respirations, accalmies, reprises (version v4, réécrite) ───────── */
+    function caractere(dt) {
+      const k = 1 - Math.exp(-4.5 * dt);
+      sInt += (cfg.int - sInt) * k; sDraft += (cfg.draft - sDraft) * k;
+      ph1 = (ph1 + dt * 0.43) % TAU; ph2 = (ph2 + dt * 0.71) % TAU;
+      if (VT >= nextLull) {
+        const r = Math.random();
+        if (r < 0.28) { lullT = rnd(0.84, 0.7); nextLull = VT + rnd(4.8, 2.4); }
+        else if (r > 0.72) { lullT = rnd(1.33, 1.15); nextLull = VT + rnd(6.7, 3.2); }
+        else { lullT = rnd(1.08, 0.94); nextLull = VT + rnd(7.5, 3.5); }
+      }
+      lull += (lullT - lull) * (1 - Math.exp(-1.15 * dt));
+      if (cfg.scene === 'foyer' && VT >= nextPocket) { pocketT = rnd(0.66, 0.34); nextPocket = VT + rnd(3.2, 1.1); }
+      pocket += (pocketT - pocket) * (1 - Math.exp(-2.1 * dt));
+      if (cfg.scene === 'front') {
+        for (const f of foci) {
+          if (VT >= f.next) {
+            const r = Math.random();
+            if (r < 0.3) { f.ts = rnd(0.3, 0.1); f.tw = rnd(0.07, 0.045); f.next = VT + rnd(4.2, 1.8); }
+            else if (r > 0.62) { f.ts = rnd(1.49, 1.05); f.tw = rnd(0.106, 0.062); f.next = VT + rnd(4.8, 2.0); }
+            else { f.ts = rnd(0.9, 0.52); f.tw = rnd(0.088, 0.052); f.next = VT + rnd(4.8, 2.2); }
+            f.vx = rnd(0.0325, -0.0325) + sDraft * 0.028;
+          }
+          const sl = 1 - Math.exp(-1.55 * dt);
+          f.s += (f.ts - f.s) * sl; f.w += (f.tw - f.w) * sl;
+          f.vx += (f.anchor - f.x) * 0.32 * dt; f.vx *= Math.exp(-0.65 * dt);
+          f.x = clamp(f.x + f.vx * dt, 0.02, 0.98);
+        }
+      }
+    }
+    const souffleVivant = () => lull * (1 + 0.11 * Math.sin(ph1) + 0.08 * Math.sin(ph2 * 1.37 + 0.9));
+
+    /* ───────── les bûches (modèle de Fascinations, gestes de la v4) ───────── */
+    function bruler(dt) {
+      const ox = o2f();
+      let crack = 0;
+      for (let i = E.length - 1; i >= 0; i--) {
+        const e = E[i], S = ESS[e.sp];
+        e.age += dt; e.boost *= Math.exp(-dt * 0.9); e.flip *= Math.exp(-0.15 * dt);
+        if (e.saltT > 0) { e.saltT -= dt; if (e.saltT <= 0) e.salt = null; }
+        e.wet = Math.max(0, e.wet - dt * S.dry * (0.15 + e.glow * 1.6));
+        if (e.lit && e.wet > 0.85) { e.lit = false; sonne('eteint'); }
+        const voisin = E.some((o) => o !== e && o.lit && o.flame > 0.3 && Math.hypot(o.x - e.x, o.y - e.y) < (o.r + e.r) * 3.2);
+        const surBraises = lay && Math.abs(e.x - lay.bed.x) < lay.bed.w && Math.abs(e.y - lay.bed.y) < lay.bed.h * 3 + e.r;
+        if (!e.lit && e.wet < 0.4 && ox > 0.25 && (e.glow > 0.3 || voisin || surBraises) && Math.random() < dt * 0.6) e.lit = true;
+        const eff = clamp(1 - e.wet * (1.15 - S.wetRes), 0.05, 1);
+        const ramp = smooth(0, 2.5, e.age);
+        e.flame = e.lit ? eff * smooth(0.03, 0.35, e.mass) * Math.min(1.2, ox) * ramp * (1 + e.boost * 0.7) : Math.max(0, e.flame - dt);
+        const tgt = e.lit ? clamp(0.25 + 0.75 * e.char, 0, 1) * (0.35 + 0.65 * Math.min(1.3, ox)) * (1 + e.boost * 0.5) : 0;
+        e.glow += (tgt - e.glow) * (1 - Math.exp(-dt * (tgt > e.glow ? 0.5 : 0.08 * (1 + e.wet * 8))));
+        const burn = e.lit ? e.flame * 0.8 + e.glow * 0.45 : e.glow * 0.05;
+        e.mass -= (dt * burn * (0.55 + 0.9 * sInt)) / S.life;
+        e.char = Math.min(1, e.char + dt * burn * 0.045);
+        // effondrements : la bûche s'affaisse dans une gerbe d'étincelles
+        for (const th of [0.55, 0.3]) if (e.sag < (th === 0.55 ? 1 : 2) && e.mass < th) {
+          e.sag++;
+          e.y = Math.min(e.y + e.r * 0.45, lay.floor - e.r * 0.5); e.ang *= 0.55;
+          const g = geom(e);
+          addBurst((g.ax + g.bx) / 2, (g.ay + g.by) / 2 - g.r, 160, 200, 0, -1, 0.65, null);
+          sonne('effondre');
+        }
+        if (e.lit && Math.random() < S.pop * e.glow * dt * (1 + e.boost * 2)) {
+          const g = geom(e), h = Math.random();
+          addBurst(g.ax + (g.bx - g.ax) * h, g.ay + (g.by - g.ay) * h - g.r * 0.6, 40 + Math.random() * 60, 140, 0, -1, 0.65, null);
+          sonne('eclat');
+        }
+        crack += S.crackle * e.glow * (e.lit ? 1 : 0.2) * (1 + e.boost);
+        if (e.mass <= 0.015) { E.splice(i, 1); if (drag && drag.e === e) drag = null; }
+      }
+      for (let i = rev.length - 1; i >= 0; i--) { rev[i].heat *= Math.exp(-0.14 * dt); if (rev[i].heat < 0.015) rev.splice(i, 1); }
+      // le feu s'entretient tout seul : quelqu'un remet une bûche
+      if (cfg.auto) {
+        const m = E.reduce((s, e) => s + e.mass, 0);
+        if (m < 1.5 && VT - lastAdd > 9) ajouterBuche(true);
+      }
+      crackT += crack * dt * 5;
+      let nC = 0;
+      while (crackT > 1 && nC < 4) { crackT -= Math.random() * 2; nC++; sonne('crepite', 0.05 + Math.random() * 0.14); }
+      if (crackT > 3) crackT = 3;
+    }
+    function ajouterBuche(auto) {
+      if (cfg.scene !== 'foyer' || !lay) return E.length;
+      if (E.length >= MAXE) { let k = 0; for (let i = 1; i < E.length; i++) if (E[i].mass < E[k].mass) k = i; E.splice(k, 1); }
+      lastAdd = VT;
+      const { cx, floor, L } = lay;
+      const sp = auto ? ['chene', 'chene', 'bouleau', 'pin'][(Math.random() * 4) | 0] : (Math.random() < 0.7 ? 'chene' : 'bouleau');
+      const topY = E.reduce((s, e) => Math.min(s, e.y - e.r), floor);
+      const e = addLog(sp, cx + rnd(L * 0.25, -L * 0.25), Math.max(floor - L * 0.3, topY - L * 0.06), L * rnd(1.05, 0.85), rnd(0.18, -0.18), { wet: rnd(0.22, 0.02), lit: false, char: 0, glow: 0 });
+      if (e) {
+        addBurst(e.x, e.y + e.r, 220, 230, 0, -1, 0.65, null);
+        impulsion(e.x, e.y, 0.08 * U, 1, 0, 1, 0.55);
+        sonne('buche');
+      }
+      return E.length;
+    }
+    function reinitBuches() {
+      if (cfg.scene !== 'foyer') return 0;
+      E = []; rev = []; drag = null; selId = -1;
+      logsDeDepart();
+      return E.length;
+    }
+
+    /* ───────── outils : impulsions, gerbes, projectiles, effets différés ───────── */
+    function impulsion(x, y, r, sorte, dx, dy, str, col) {
+      // dx, dy : direction à l'écran (y vers le bas) ; convertie dans le repère du fluide (y vers le haut)
+      if (imps.length >= MAXI) imps.shift();
+      const l = Math.hypot(dx, dy) || 1;
+      imps.push({ x, y, r, k: sorte, dx: dx / l, dy: -dy / l, str, col: col || [0, 0, 0] });
+    }
+    function addBurst(x, y, n, speed, dx, dy, spread, tint, lifeK) {
+      if (!cfg.sparks || !R) return;
+      const NP = R.Q.side * R.Q.side;
+      if (bursts.length >= 6) bursts.shift();
+      const l = Math.hypot(dx, dy) || 1;
+      bursts.push({ x, y, p: Math.min(0.35, n / NP), s: speed * (U / 800), dx: dx / l * (l > 0.01 ? 1 : 0), dy: dy / l * (l > 0.01 ? 1 : 0), spread, tint, life: lifeK || 1 });
+    }
+    function dirLocale(x, y) {
+      if (cfg.scene === 'boule') {
+        const dx = x - sph.x, dy = y - sph.y, l = Math.hypot(dx, dy);
+        if (l < 4) { const a = rnd(TAU); return [Math.cos(a), Math.sin(a)]; }
+        return [dx / l, dy / l];
+      }
+      const vx = sDraft * 0.55, l = Math.hypot(vx, 1);
+      return [vx / l, -1 / l];
+    }
+    function selCouleur(k) { const s = SP.SELS[k] || SP.SELS.cu; return s.col; }
+    function depart(tx, ty) {
+      if (cfg.scene === 'boule' && ty > H * 0.64) return [tx >= W / 2 ? W * 0.14 : W * 0.86, H * 0.96, 0.14 * H];
+      const sx = W / 2 + (tx - W / 2) * 0.25, sy = H * 0.97;
+      return [sx, sy, (0.12 + Math.min(0.2, (Math.hypot(tx - sx, ty - sy) / H) * 0.24)) * H];
+    }
+    function lancer(kind, tx, ty, sel) {
+      const [sx, sy, arc] = depart(tx, ty);
+      if (proj.length >= 16) proj.shift();
+      const dist = Math.hypot(tx - sx, ty - sy) / H;
+      proj.push({ kind, sx, sy, tx, ty, arc, t: 0, dur: clamp(0.24 + dist * 0.36, 0.28, 0.56), sel, trail: [], g: gen });
+      sonne('lance', kind);
+    }
+    function effet(kind, x, y, dx, dy, dur, sel) { if (effets.length >= 14) effets.shift(); effets.push({ kind, x, y, dx, dy, t: 0, dur, phase: 0, sel }); }
+    function impact(p) {
+      const x = p.tx, y = p.ty, [dx, dy] = dirLocale(x, y);
+      const ru = U;
+      if (p.kind === 'eau') {
+        impulsion(x, y, 0.115 * ru, 2, dx, dy, 1.45);
+        addBurst(x, y, 18, 120, dx, dy, 0.9, [0.55, 0.62, 0.75, 0.85], 0.6);
+        for (const e of E) if (Math.hypot(e.x - x, e.y - y) < 0.2 * ru) { e.wet = Math.min(1, e.wet + 0.55); e.glow *= 0.55; e.flip *= 0.35; }
+        for (const r of rev) if (Math.hypot(r.x - x, r.y - y) < 0.2 * ru) r.heat *= 0.3;
+        sonne('eau');
+      } else if (p.kind === 'essence') {
+        impulsion(x, y, 0.095 * ru, 3, dx, dy, 1.45);
+        addBurst(x, y, 60, 260, dx, dy, 0.65, null);
+        effet('vague', x, y, dx, dy, 0.72);
+        for (const e of E) if (Math.hypot(e.x - x, e.y - y) < 0.24 * ru) { e.char = Math.min(1, e.char + 0.32); e.wet = Math.max(0, e.wet - 0.4); e.lit = true; e.boost = 1.6; }
+        sonne('essence');
+      } else if (p.kind === 'petard') {
+        addBurst(x, y, 24, 150, dx, dy, 0.9, [1.4, 1.05, 0.5, 0.6]);
+        effet('meche', x, y, dx, dy, 0.32);
+        sonne('meche');
+      } else if (p.kind === 'sels') {
+        const liste = p.sel === 'tous' ? SP.ORDRE : [p.sel];
+        liste.forEach((k, i) => {
+          const c = selCouleur(k), n = liste.length, a = n > 1 ? (i / (n - 1) - 0.5) * 1.6 : 0;
+          const tx = -dy, ty = dx, ox = x + (tx * a + rnd(0.3, -0.3)) * 0.06 * ru * (n > 1 ? 1.4 : 0), oy = y + (ty * a) * 0.06 * ru * (n > 1 ? 1.4 : 0);
+          impulsion(ox, oy, (n > 1 ? 0.085 : 0.115) * ru, 5, dx, dy, n > 1 ? 1.25 : 1.5, c);
+          if (n === 1) impulsion(x - dy * 0.045 * ru, y + dx * 0.045 * ru, 0.08 * ru, 5, dx, dy, 1.15, c);
+          addBurst(ox, oy, n > 1 ? 30 : 70, 200, dx, dy, 0.6, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 0.9]);
+        });
+        for (const e of E) if (Math.hypot(e.x - x, e.y - y) < 0.2 * ru) { e.salt = p.sel === 'tous' ? SP.ORDRE[(Math.random() * 6) | 0] : p.sel; e.saltT = 14; }
+        sonne('sel');
+      } else if (p.kind === 'lycopode') {
+        addBurst(x, y, 40, 120, dx, dy, 0.8, [1.3, 0.85, 0.25, 0.65]);
+        effet('nuage', x, y, dx, dy, 0.92);
+        sonne('lycopode');
+      } else if (p.kind === 'comete') {
+        impulsion(x, y, 0.075 * ru, 7, dx, dy, 1.2, [1.2, 1.05, 0.85]);
+        addBurst(x, y, 90, 300, dx, dy, 0.6, [1.6, 1.5, 1.2, 0.92], 1.2);
+        effet('comete', x, y, dx, dy, 1.55);
+        sonne('comete');
+      }
+    }
+    function effetsDiff(dt) {
+      for (let i = effets.length - 1; i >= 0; i--) {
+        const e = effets[i]; e.t += dt;
+        const t = Math.min(1, e.t / e.dur), tx = -e.dy, ty = e.dx;
+        if (e.kind === 'meche') {
+          if (Math.random() < 0.45) addBurst(e.x, e.y, 6, 90, e.dx, e.dy, 1, [1.4, 1.05, 0.5, 0.7], 0.5);
+          if (t >= 1) {
+            impulsion(e.x, e.y, 0.145 * U, 4, e.dx, e.dy, 1.7);
+            addBurst(e.x, e.y, 260, 420, e.dx, e.dy, 1.0, [1.55, 1.15, 0.62, 0.55], 1.1);
+            for (const l of E) if (Math.hypot(l.x - e.x, l.y - e.y) < 0.25 * U) { l.boost = 1.6; l.x += (l.x - e.x) * 0.08; }
+            sonne('petard');
+            effets.splice(i, 1);
+          }
+        } else if (e.kind === 'vague') {
+          const sp = (0.04 + t * 0.16) * U, f = (1 - t) * 1.15;
+          if (e.t - e.phase > 0.085) {
+            e.phase = e.t;
+            impulsion(e.x + e.dx * sp * 0.7 + tx * sp * 0.85, e.y + e.dy * sp * 0.7 + ty * sp * 0.85, 0.075 * U, 3, e.dx, e.dy, f * 0.85);
+            impulsion(e.x + e.dx * sp * 0.7 - tx * sp * 0.85, e.y + e.dy * sp * 0.7 - ty * sp * 0.85, 0.075 * U, 3, e.dx, e.dy, f * 0.85);
+          }
+          if (t >= 1) effets.splice(i, 1);
+        } else if (e.kind === 'nuage') {
+          // les spores flottent un instant, puis s'enflamment en anneau tourbillonnant
+          if (t > 0.18 && (e.phase === 0 || e.t - e.phase > 0.09)) {
+            if (e.phase === 0) sonne('lycoFeu');
+            e.phase = e.t;
+            const b = (t - 0.18) / 0.82, rad = (0.085 + b * 0.13) * U;
+            const cx = e.x + e.dx * b * 0.11 * U, cy = e.y + e.dy * b * 0.11 * U;
+            impulsion(cx, cy, rad, 6, e.dx, e.dy, (1 - b * 0.68) * 1.35);
+            addBurst(cx, cy, 30, 220, e.dx, e.dy, 1, [1.45, 0.92, 0.25, 0.65]);
+          }
+          if (t >= 1) effets.splice(i, 1);
+        } else if (e.kind === 'comete') {
+          const tr = t * 0.24 * U, wg = Math.sin(e.t * 9.5) * 0.025 * U;
+          const cx = e.x + e.dx * tr + tx * wg, cy = e.y + e.dy * tr + ty * wg;
+          e.cx = cx; e.cy = cy;
+          if (e.t - e.phase > 0.06) {
+            e.phase = e.t;
+            const f = 1 - t * 0.65;
+            impulsion(cx, cy, 0.055 * U, 7, e.dx, e.dy, f * 0.95, [1.25, 1.1, 0.85]);
+            addBurst(cx, cy, 30, 260 * f, e.dx, e.dy, 0.7, [1.65, 1.5, 1.2, 0.92]);
+          }
+          if (t >= 1) effets.splice(i, 1);
+        }
+      }
+    }
+
+    /* ───────── un pas du monde (processeur) ───────── */
+    function monde(dt) {
+      VT += dt;
+      caractere(dt);
+      if (cfg.scene === 'foyer') bruler(dt);
+      for (let i = proj.length - 1; i >= 0; i--) {
+        const p = proj[i]; p.t += dt;
+        const t = Math.min(1, p.t / p.dur);
+        p.trail.push([p.sx + (p.tx - p.sx) * t, p.sy + (p.ty - p.sy) * t - Math.sin(t * Math.PI) * p.arc]);
+        if (p.trail.length > 9) p.trail.shift();
+        if (t >= 1) { proj.splice(i, 1); impact(p); }
+      }
+      effetsDiff(dt);
+      if (blow) {
+        impulsion(blow.x, blow.y, 0.135 * U, 1, blow.vx, blow.vy, dt * 7.5);
+        for (const e of E) if (Math.hypot(e.x - blow.x, e.y - blow.y) < 0.3 * U) e.boost = Math.min(1.6, e.boost + dt * 2.2);
+        for (const r of rev) if (Math.hypot(r.x - blow.x, r.y - blow.y) < 0.3 * U) r.heat = Math.min(1.2, r.heat + dt * 0.3);
+      }
+      micLvl = micro ? micro.niveau(dt) : 0;
+      if (micLvl > 0.04) {
+        const side = sDraft < -0.08 ? -1 : 1;
+        const ty = cfg.scene === 'foyer' ? 0.64 : cfg.scene === 'front' ? 0.76 : 0.5;
+        impulsion(W / 2 - side * 0.08 * W, H * ty, 0.28 * U, 1, side * (1.2 + micLvl * 1.1), cfg.scene === 'boule' ? 0 : -0.22, micLvl * dt * 9);
+        for (const e of E) e.boost = Math.min(1.6, e.boost + micLvl * dt * 2);
+      }
+    }
+
+    /* ───────── uniformes ───────── */
+    const uEA = new Float32Array(48), uEB = new Float32Array(48), uEG = new Float32Array(48), uEI = new Float32Array(48), uEC = new Float32Array(48), uEK = new Float32Array(48), uL = new Float32Array(48);
+    const uIA = new Float32Array(32), uIB = new Float32Array(32), uIC = new Float32Array(32), uFoci = new Float32Array(28), uRev = new Float32Array(24);
+    const uBA = new Float32Array(24), uBB = new Float32Array(24), uBC = new Float32Array(24);
+    let nL = 0, bedHeat = 0, nImp = 0, nBu = 0;
+    function pack() {
+      uEA.fill(0); uEB.fill(0); uEG.fill(0); uEI.fill(0); uEC.fill(0); uEK.fill(0); uL.fill(0); uRev.fill(0);
+      const life = souffleVivant();
+      nL = 0; bedHeat = 0;
+      E.forEach((e, i) => {
+        const g = geom(e), o = i * 4, S = ESS[e.sp];
+        uEA[o] = g.ax; uEA[o + 1] = g.ay; uEA[o + 2] = g.bx; uEA[o + 3] = g.by;
+        const salt = e.salt ? SP.SELS[e.salt] : null, sk = salt ? Math.min(1, e.saltT / 4) : 0;
+        const fl = (0.5 + 0.5 * n1(VT * 7 + e.seed * 40)) * (0.75 + 0.25 * n1(VT * 2.3 + e.seed * 9));
+        const pk = 1 + 0.6 * Math.exp(-Math.pow((e.x / W - pocket) / 0.08, 2));
+        const fuel = 4.4 * S.flame * e.flame * life * pk, pilot = e.lit ? 0.62 * Math.min(1, e.flame + 0.25) : 0;
+        const smoke = e.wet * (e.glow + e.flame) * 1.5 + (!e.lit ? e.glow * 0.9 : 0);
+        const steam = e.wet * (e.glow * 1.2 + e.flame) * 1.6;
+        uEB[o] = g.r; uEB[o + 1] = S.code; uEB[o + 2] = e.flame; uEB[o + 3] = clamp(e.flip, 0, 1);
+        uEG[o] = e.char; uEG[o + 1] = e.glow; uEG[o + 2] = e.wet; uEG[o + 3] = e.seed;
+        uEI[o] = fuel; uEI[o + 1] = pilot; uEI[o + 2] = smoke; uEI[o + 3] = e.seed;
+        if (salt) { uEC[o] = salt.col[0] * sk * 2.2; uEC[o + 1] = salt.col[1] * sk * 2.2; uEC[o + 2] = salt.col[2] * sk * 2.2; }
+        uEC[o + 3] = steam;
+        uEK[o] = S.spark * e.glow * (1 + e.boost * 3) * (e.lit ? 1 : 0.1); uEK[o + 1] = U / 800;
+        uL[nL * 4] = (g.ax + g.bx) / 2; uL[nL * 4 + 1] = Math.min(g.ay, g.by) - g.r * 2.2; uL[nL * 4 + 2] = (e.flame * 0.055 * S.flame + e.glow * 0.018 + e.flip * 0.01) * fl * (0.7 + 0.5 * sInt); nL++;
+        bedHeat += e.glow * 0.35 + e.flame * 0.15;
+      });
+      rev.slice(-6).forEach((r, i) => { uRev[i * 4] = r.x; uRev[i * 4 + 1] = r.y; uRev[i * 4 + 2] = r.r; uRev[i * 4 + 3] = r.heat; });
+      if (cfg.scene === 'foyer' && lay && nL < 12) {
+        const b = lay.bed, hb = clamp(0.25 + bedHeat * 0.5, 0, 1) * (0.6 + 0.5 * sInt);
+        uL[nL * 4] = b.x; uL[nL * 4 + 1] = b.y - b.h; uL[nL * 4 + 2] = 0.012 * hb * (0.85 + 0.3 * n1(VT * 3)); nL++;
+        bedHeat = hb;
+      }
+      foci.forEach((f, i) => { uFoci[i * 4] = f.x; uFoci[i * 4 + 1] = f.s * life; uFoci[i * 4 + 2] = f.w; uFoci[i * 4 + 3] = f.phase; });
+      nImp = Math.min(imps.length, MAXI);
+      uIA.fill(0); uIB.fill(0); uIC.fill(0);
+      for (let i = 0; i < nImp; i++) {
+        const m = imps[i], o = i * 4;
+        uIA[o] = m.x; uIA[o + 1] = m.y; uIA[o + 2] = m.r; uIA[o + 3] = m.k;
+        uIB[o] = m.dx; uIB[o + 1] = m.dy; uIB[o + 2] = m.str; uIB[o + 3] = R ? R.GVH : 0;
+        uIC[o] = m.col[0]; uIC[o + 1] = m.col[1]; uIC[o + 2] = m.col[2];
+      }
+      nBu = Math.min(bursts.length, 6);
+      uBA.fill(0); uBB.fill(0); uBC.fill(0);
+      for (let i = 0; i < nBu; i++) {
+        const b = bursts[i], o = i * 4;
+        uBA[o] = b.x; uBA[o + 1] = b.y; uBA[o + 2] = b.p; uBA[o + 3] = b.s;
+        uBB[o] = b.dx; uBB[o + 1] = b.dy; uBB[o + 2] = b.spread; uBB[o + 3] = b.life;
+        if (b.tint) { uBC[o] = b.tint[0]; uBC[o + 1] = b.tint[1]; uBC[o + 2] = b.tint[2]; uBC[o + 3] = b.tint[3]; }
+      }
+    }
+    const sceneN = () => SCENES.indexOf(cfg.scene);
+
+    /* ───────── un pas de simulation (carte graphique) ───────── */
+    function step(dt) {
+      const { K, pg, GVW, GVH, GSW, GSH } = R;
+      const vt = [1 / GVW, 1 / GVH], st = [1 / GSW, 1 / GSH];
+      const g = cfg.g, vent = VENT(), ox = o2f(), sc = sceneN(), life = souffleVivant();
+      const wall = sc === 2 ? 0 : sc === 1 ? 2 : 1;
+      const gB = sc === 2 ? 1 : g;
+      pg.curl.use().t('uVel', R.vel.r).f('uVt', vt[0], vt[1]);
+      K.run(pg.curl, R.curl);
+      const turb = sc === 0 ? 0.45 : sc === 1 ? 0.5 : 0.5;
+      pg.force.use().t('uVel', R.vel.r).t('uCurl', R.curl).t('uS', R.S.r)
+        .f('uVt', vt[0], vt[1]).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
+        .f('uDt', dt).f('uBuoy', gB * (sc === 2 ? 1.5 : 1.2) * GVH * (0.75 + 0.45 * sInt)).f('uWeight', g * 0.05 * GVH).f('uVort', 3 + 14 * turb).f('uTurb', turb * 0.14 * GVH).f('uTime', VT)
+        .f('uDrag', Math.exp(-dt * 0.35)).f('uWind', sDraft * 0.5 * GVW, 0).f('uJet', 1.1 * GVH * (0.4 + 0.8 * sInt)).f('uVmax', 3 * GVH)
+        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
+        .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB)
+        .i('uNI', nImp).v4('uIA', uIA).v4('uIB', uIB).v4('uFoci', uFoci);
+      K.run(pg.force, R.vel.w); R.vel.swap();
+      pg.div.use().t('uVel', R.vel.r).f('uVt', vt[0], vt[1]).f('uWall', wall);
+      K.run(pg.div, R.div);
+      for (let i = 0; i < R.Q.jac; i++) {
+        pg.jacobi.use().t('uP', R.prs.r).t('uDiv', R.div).f('uVt', vt[0], vt[1]).f('uWall', wall);
+        K.run(pg.jacobi, R.prs.w); R.prs.swap();
+      }
+      pg.grad.use().t('uP', R.prs.r).t('uVel', R.vel.r).f('uVt', vt[0], vt[1]).f('uWall', wall);
+      K.run(pg.grad, R.vel.w); R.vel.swap();
+      const kv = Math.exp(-dt * 0.1);
+      pg.advect.use().t('uVel', R.vel.r).t('uSrc', R.vel.r).f('uVt', vt[0], vt[1]).f('uDt', dt).f('uKeep', kv, kv, 1, 1);
+      K.run(pg.advect, R.vel.w); R.vel.swap();
+      // combustible, chaleur, suie, vapeur, sels
+      pg.inject.use().t('uS', R.S.r).t('uC', R.C.r).f('uRes', W, H).f('uDt', dt).f('uTime', VT).f('uFuelK', (0.35 + 1.0 * sInt) * (sc === 0 ? 1 : life)).f('uInt', sInt).f('uDraft', sDraft)
+        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
+        .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEI', uEI).v4('uEC', uEC)
+        .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
+        .f('uBedK', 0.55 * bedHeat, 0.5 * bedHeat, 0, 0).v4('uRev', uRev)
+        .v4('uFoci', uFoci).i('uNI', nImp).v4('uIA', uIA).v4('uIB', uIB).v4('uIC', uIC);
+      K.run(pg.inject, R.S.w, R.C.w); R.S.swap(); R.C.swap();
+      imps = []; nImp = 0;
+      const gg = clamp(sc === 2 ? 1 : g, 0, 1);
+      pg.react.use().t('uS', R.S.r).t('uC', R.C.r).f('uSt', st[0], st[1]).f('uDt', dt)
+        .f('uO2', ox).f('uIgn', 0.3).f('uBurn', BURN).f('uHeat', 1.55).f('uSoot', (sc === 0 ? 1.1 : sc === 1 ? 0.55 : 0.7) * (0.02 + 0.98 * gg)).f('uRad', 0.5).f('uConv', (sc === 0 ? 0.36 : sc === 1 ? 0.45 : 0.9) * (0.25 + 0.75 * gg)).f('uVent', sc === 2 ? 1 : vent)
+        .f('uDiff', 1.5 + 5 * (1 - gg), 2 + 22 * (1 - gg), 0.8, 1.2);
+      K.run(pg.react, R.S.w, R.C.w); R.S.swap(); R.C.swap();
+      const ks = Math.exp(-dt * (cfg.smoke ? (sc === 0 ? 0.45 : 0.9) : 2.5));
+      pg.advect2.use().t('uVel', R.vel.r).t('uS', R.S.r).t('uC', R.C.r).f('uVt', vt[0], vt[1]).f('uRes', W, H).f('uDt', dt)
+        .f('uKeepS', Math.exp(-dt * 0.12), Math.exp(-dt * 0.5), ks, Math.exp(-dt * 0.7)).f('uKeepC', Math.exp(-dt * 0.42), Math.exp(-dt * 0.42), Math.exp(-dt * 0.42), 1).f('uTop', Math.exp(-dt * 3))
+        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r);
+      K.run(pg.advect2, R.S.w, R.C.w); R.S.swap(); R.C.swap();
+      // étincelles
+      const NP = R.Q.side * R.Q.side;
+      const spawnK = cfg.sparks ? ((sc === 0 ? 40 * Math.max(1, E.length) : sc === 1 ? 170 : 150) / NP) * (U / 800) * (0.5 + 0.7 * sInt) * life : 0;
+      pg.part.use().t('uP', R.P.r).t('uQ', R.Pq.r).t('uT', R.Pt.r).t('uVel', R.vel.r).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
+        .f('uDt', dt).f('uTime', VT % 1000).f('uG', sc === 2 ? 0 : clamp(g, 0, 2) * (U / 800)).f('uSpawnK', spawnK).f('uShellK', 1)
+        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
+        .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEK', uEK).v4('uFoci', uFoci)
+        .i('uNB', nBu).v4('uBA', uBA).v4('uBB', uBB).v4('uBC', uBC);
+      K.run(pg.part, R.P.w, R.Pq.w, R.Pt.w); R.P.swap(); R.Pq.swap(); R.Pt.swap();
+      bursts = []; nBu = 0;
+    }
+
+    /* ───────── rendu ───────── */
+    function etincelles(cible, w, gain, streak, ldr) {
+      const { K, gl, pg } = R;
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      pg.spark.use().t('uP', R.P.r).t('uQ', R.Pq.r).t('uT', R.Pt.r).t('uBB', R.bb).f('uRes', W, H).i('uSide', R.Q.side)
+        .f('uStreak', streak).f('uGain', gain).f('uW', w).f('uLdr', ldr ? 1 : 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cible ? cible.fb : null);
+      gl.viewport(0, 0, cible ? cible.w : R.cw, cible ? cible.h : R.ch);
+      gl.bindVertexArray(K.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, R.Q.side * R.Q.side * 6);
+      gl.disable(gl.BLEND);
+    }
+    function rendu() {
+      const { K, pg } = R;
+      const sc = sceneN(), ox = o2f(), vent = VENT(), dec = 1;
+      if (sc === 2) {
+        pg.vol.use().t('uBB', R.bb).t('uC', R.C.r).f('uRes', W, H).f('uTime', VT).f('uInt', sInt).f('uDraft', sDraft).f('uSph', sph.x, sph.y, sph.r).f('uSteps', R.Q.steps);
+        K.run(pg.vol, R.V);
+      }
+      pg.emit.use().t('uS', R.S.r).t('uC', R.C.r).t('uBB', R.bb).t('uV', R.V).f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VT)
+        .f('uO2', ox).f('uIgn', 0.3).f('uBurn', BURN).f('uVent', vent).f('uFlame', 1).f('uSalt', 2.4).f('uBlue0', 0.06 + 0.5 * (1 - clamp(cfg.g, 0, 1))).f('uWob', 1.2).f('uDecor', dec).f('uInt', sInt).f('uDetail', 1)
+        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
+        .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG)
+        .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
+        .f('uBedK', 0, 0, bedHeat, 0).v4('uRev', uRev);
+      K.run(pg.emit, R.E);
+      if (cfg.sparks) etincelles(R.E, 1.5, 1.6, 0.03, false);
+      // halo : pyramide de réductions (moyenne de Karis au premier palier), puis remontée en tente
+      let src = R.E;
+      R.D.forEach((d, i) => { pg.down.use().t('uT', src).f('uTx', 1 / src.w, 1 / src.h).f('uFirst', i === 0 ? 1 : 0); K.run(pg.down, d); src = d; });
+      let small = R.D[4];
+      for (let i = 3; i >= 0; i--) {
+        pg.up.use().t('uSmall', small).t('uCur', R.D[i]).f('uTx', 1 / small.w, 1 / small.h).f('uK', 0.9);
+        K.run(pg.up, R.Up[i]); small = R.Up[i];
+      }
+      pg.comp.use().t('uBg', R.bg).t('uHt', R.ht).t('uS', R.S.r).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
+        .f('uRes', W, H).f('uHtx', 1.5 / R.cw, 1.5 / R.ch).f('uTime', VT).f('uAmb', 0.05).f('uAmbCol', 1, 0.92, 0.85)
+        .f('uBloom', 0.42 * cfg.glow).f('uSmoke', cfg.smoke ? 0.65 : 0).f('uExpo', sc === 0 ? 1.12 : sc === 1 ? 1.25 : 1.05).f('uDecor', dec).f('uVig', sc === 0 ? 0.62 : 0.25).f('uRelief', 5)
+        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r).i('uNL', sc === 0 ? nL : 0).v4('uL', uL).i('uSel', selId)
+        .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEC', uEC);
+      K.run(pg.comp, null);
+      // second tracé des étincelles, net, à pleine définition (le premier nourrit le halo)
+      if (cfg.sparks) etincelles(null, 0.85, 0.95, 0.025, true);
+    }
+
+    /* ───────── l'interface tracée par-dessus : visée, projectiles, mèches, souffle ───────── */
+    const TEINTE = { eau: '#7cd4ff', essence: '#ff9b38', petard: '#ff5a47', lycopode: '#ffd15c', comete: '#fff3cc' };
+    const teinte = (k, sel) => (k === 'sels' ? (sel === 'tous' ? '#ffffff' : (SP.SELS[sel] || SP.SELS.cu).css) : TEINTE[k] || '#f5b67a');
+    function dessinerHud() {
+      const d = dpr(), hw = Math.round(W * d), hh = Math.round(H * d);
+      if (hud.width !== hw || hud.height !== hh) { hud.width = hw; hud.height = hh; }
+      const g = hctx;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, hw, hh);
+      if (!aim && !proj.length && !blow && !effets.some((e) => e.kind === 'meche' || e.kind === 'nuage')) return;
+      g.setTransform(d, 0, 0, d, 0, 0);
+      g.lineCap = 'round';
+      if (aim) {
+        const c = teinte(aim.kind, cfg.sel);
+        g.strokeStyle = c; g.globalAlpha = 0.65; g.lineWidth = 2; g.setLineDash([6, 8]);
+        g.beginPath();
+        for (let i = 0; i <= 22; i++) { const t = i / 22, x = aim.sx + (aim.tx - aim.sx) * t, y = aim.sy + (aim.ty - aim.sy) * t - Math.sin(t * Math.PI) * aim.arc; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke(); g.setLineDash([]);
+        g.globalAlpha = 0.9; g.beginPath(); g.arc(aim.tx, aim.ty, 16, 0, TAU); g.stroke();
+        g.fillStyle = c; g.beginPath(); g.arc(aim.tx, aim.ty, 3.5, 0, TAU); g.fill();
+      }
+      for (const p of proj) {
+        const c = teinte(p.kind, p.sel);
+        for (let i = 1; i < p.trail.length; i++) {
+          const a = i / p.trail.length;
+          g.strokeStyle = c; g.globalAlpha = a * 0.72; g.lineWidth = Math.max(1.5, a * (p.kind === 'eau' ? 6 : 4.5));
+          g.beginPath(); g.moveTo(p.trail[i - 1][0], p.trail[i - 1][1]); g.lineTo(p.trail[i][0], p.trail[i][1]); g.stroke();
+        }
+        const h = p.trail[p.trail.length - 1]; if (!h) continue;
+        g.globalAlpha = 1; g.shadowBlur = 14; g.shadowColor = c; g.fillStyle = c;
+        if (p.kind === 'petard') { g.save(); g.translate(h[0], h[1]); g.rotate(p.t * 18); g.fillStyle = '#c92a2a'; g.beginPath(); g.roundRect ? g.roundRect(-9, -4, 18, 8, 3) : g.rect(-9, -4, 18, 8); g.fill(); g.fillStyle = '#ffe58f'; g.beginPath(); g.arc(11, 0, 3, 0, TAU); g.fill(); g.restore(); }
+        else if (p.kind === 'sels') { for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(h[0] + Math.cos(k * 1.7 + p.t * 8) * 5, h[1] + Math.sin(k * 2.1 + p.t * 8) * 5, 3, 0, TAU); g.fill(); } }
+        else { g.beginPath(); g.arc(h[0], h[1], p.kind === 'comete' ? 6 : 5, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(h[0], h[1], 2.2, 0, TAU); g.fill(); }
+        g.shadowBlur = 0;
+      }
+      for (const e of effets) {
+        if (e.kind === 'meche') {
+          const r = 5 + Math.sin(e.t * 45) * 3;
+          g.globalAlpha = 0.95; g.shadowBlur = 16; g.shadowColor = '#ffaa33'; g.fillStyle = '#fff4cc';
+          g.beginPath(); g.arc(e.x, e.y, Math.max(1, r), 0, TAU); g.fill(); g.shadowBlur = 0;
+        } else if (e.kind === 'nuage' && e.t / e.dur < 0.22) {
+          const gr = g.createRadialGradient(e.x, e.y, 0, e.x, e.y, 16 + e.t * 110);
+          gr.addColorStop(0, 'rgba(255,214,120,.5)'); gr.addColorStop(1, 'rgba(255,214,120,0)');
+          g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(e.x, e.y, 16 + e.t * 110, 0, TAU); g.fill();
+        }
+      }
+      if (blow) {
+        const l = Math.hypot(blow.vx, blow.vy) || 1, dx = blow.vx / l, dy = blow.vy / l, px = -dy, py = dx;
+        g.strokeStyle = 'rgba(255,238,215,.34)'; g.lineWidth = 2; g.globalAlpha = 1;
+        for (let i = -1; i <= 1; i++) {
+          const s = ((VT * 110 + i * 24) % 44) - 10, x = blow.x + px * i * 11 + dx * s, y = blow.y + py * i * 11 + dy * s;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx * 26, y + dy * 26); g.stroke();
+        }
+      }
+      g.globalAlpha = 1;
+    }
+
+    /* ───────── boucle, cadence, mise en pause ───────── */
+    let ips = 60, nImg = 0, baisses = 0, tScene = 0;
+    const AUTO = !navigator.webdriver && opt.qualiteAuto !== false;
+    function boucle(now) {
+      raf = 0;
+      if (detruit || lost || document.hidden || cfg.pause) return;
+      const brut = last ? (now - last) / 1000 : 1 / 60;
+      last = now;
+      const dt = clamp(brut, 0, 0.1);
+      if (brut > 0 && brut < 0.5) ips += (1 / brut - ips) * 0.05;
+      if (repli) { repli.image(now, dt, cfg); } else {
+        let left = Math.min(dt, 0.07) * cfg.vitesse;
+        while (left > 1e-4) { const h = Math.min(left, 0.035); monde(h); pack(); step(h); left -= h; }
+        rendu();
+        if (son && son.maj) {
+          let pw = 0;
+          if (cfg.scene === 'foyer') for (const e of E) pw += e.flame + e.glow * 0.15; else pw = 1.2 * sInt * lull;
+          try { son.maj(pw, sDraft, dt, E.reduce((s, e) => s + e.boost, 0)); } catch (e) { /* rien */ }
+        }
+        // qualité : baisser tôt, au plus deux fois, jamais pendant la contemplation
+        if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 38) {
+          const i = ORDRE_Q.indexOf(cfg.q);
+          if (i < ORDRE_Q.length - 1) { baisses++; regler({ qualite: ORDRE_Q[i + 1] }); }
+        }
+        tScene += dt;
+      }
+      dessinerHud();
+      planifier();
+    }
+    function planifier() { if (!raf && !detruit && !lost && !document.hidden && !cfg.pause) { raf = requestAnimationFrame(boucle); } }
+    function onVis() {
+      if (document.hidden) { cancelAnimationFrame(raf); raf = 0; blow = null; if (micro) { micro.arreter(); micro = null; if (opt.quandMicro) opt.quandMicro(false, 'onglet caché : micro coupé'); } }
+      else { last = 0; planifier(); }
+    }
+    document.addEventListener('visibilitychange', onVis);
+
+    function redimensionner() {
+      const w = Math.max(2, hote.clientWidth || window.innerWidth), h = Math.max(2, hote.clientHeight || window.innerHeight);
+      if (Math.abs(w - W) < 1 && Math.abs(h - H) < 1) return;
+      const sx = w / W, sy = h / H, sU = Math.min(h, w * 1.4) / U;
+      W = w; H = h;
+      if (repli) { repli.taille(W, H); return; }
+      const ancien = R;
+      try { R = initGL(cfg.q); } catch (e) { basculerRepli(e); return; }
+      ancien.K.free();
+      layout();
+      for (const e of E) { e.x *= sx; e.y *= sy; e.len *= sU; e.r *= sU; }
+      for (const r of rev) { r.x *= sx; r.y *= sy; r.r *= sU; }
+      proj = []; aim = null; blow = null;
+      peindre();
+      for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); }
+      bursts = []; imps = [];
+    }
+    let rTimer = 0;
+    const onResize = () => { clearTimeout(rTimer); rTimer = setTimeout(redimensionner, 120); };
+    window.addEventListener('resize', onResize);
+    let ro = null;
+    try { ro = new ResizeObserver(onResize); ro.observe(hote); } catch (e) { /* ancien navigateur */ }
+
+    function basculerRepli(err) {
+      if (repli) return;
+      try { console.info('Feu : repli sans WebGL2 (' + (err && err.message ? err.message : err) + ')'); } catch (e) { /* rien */ }
+      try { if (R) R.K.lose(); } catch (e) { /* rien */ }
+      R = null;
+      const neuf = document.createElement('canvas');
+      neuf.style.cssText = canvas.style.cssText;
+      canvas.replaceWith(neuf);
+      repli = window.FEU_REPLI.creer(neuf, W, H, cfg);
+      cfg.tool = cfg.tool === 'buches' ? 'souffle' : cfg.tool;
+    }
+
+    /* ───────── démarrage ───────── */
+    try {
+      R = initGL(cfg.q);
+      setScene(cfg.scene);
+    } catch (e) {
+      basculerRepli(e);
+      layout();
+    }
+    planifier();
+
+    /* ───────── API ───────── */
+    function regler(o) {
+      if (o.qualite && QUAL[o.qualite] && o.qualite !== cfg.q && !repli) {
+        try { const old = R; R = initGL(o.qualite); cfg.q = o.qualite; old.K.free(); peindre(); for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); } bursts = []; imps = []; } catch (e) { console.warn(e); }
+      }
+      if (o.scene && o.scene !== cfg.scene) { setScene(o.scene); tScene = 0; nImg = 0; }
+      if (o.intensite != null) cfg.int = clamp(+o.intensite, 0.15, 1);
+      if (o.tirage != null) cfg.draft = clamp(+o.tirage, -1, 1);
+      if (o.outil && OUTILS.includes(o.outil)) { cfg.tool = o.outil === 'buches' && cfg.scene !== 'foyer' ? 'souffle' : o.outil; aim = null; blow = null; if (drag) { drag = null; selId = -1; } }
+      if (o.sel) cfg.sel = o.sel;
+      if (o.halo != null) cfg.glow = +o.halo;
+      if (o.fumee != null) cfg.smoke = !!o.fumee;
+      if (o.etincelles != null) cfg.sparks = !!o.etincelles;
+      if (o.gravite != null) cfg.g = clamp(+o.gravite, 0, 2.5);
+      if (o.oxygene != null) cfg.o2 = clamp(+o.oxygene, 12, 35);
+      if (o.auto != null) cfg.auto = !!o.auto;
+      if (o.vitesse != null) cfg.vitesse = clamp(+o.vitesse, 0.25, 3);
+      if (o.pause != null) { cfg.pause = !!o.pause; if (!cfg.pause) { last = 0; planifier(); } }
+      if (repli) repli.regler(cfg);
+    }
+    function pointeur(type, x, y) {
+      const t = cfg.tool;
+      if (repli) { repli.pointeur(type, x, y, cfg); return; }
+      if (type === 'bas') {
+        if (t === 'buches') {
+          if (cfg.scene !== 'foyer') return;
+          const e = nearest(x, y, Math.max(16, 0.035 * U));
+          if (e) { drag = { e, ox: e.x - x, oy: e.y - y, sx: x, sy: y, rx: e.x, ry: e.y, t0: performance.now(), moved: false }; selId = E.indexOf(e); }
+          return;
+        }
+        if (t === 'souffle') {
+          let vx, vy;
+          if (cfg.scene === 'boule') { const dx = x - sph.x, dy = y - sph.y, l = Math.hypot(dx, dy) || 1; vx = dx / l; vy = dy / l; }
+          else { vx = x < W / 2 ? 0.9 : -0.9; vy = -0.45; }
+          blow = { x, y, vx, vy };
+          sonne('souffle');
+          return;
+        }
+        const [sx, sy, arc] = depart(x, y);
+        aim = { kind: t, sx, sy, tx: x, ty: y, arc };
+      } else if (type === 'bouge') {
+        if (drag) {
+          const e = drag.e;
+          if (!E.includes(e)) { drag = null; selId = -1; return; }
+          e.x = clamp(x + drag.ox, lay.ox + lay.ow * 0.12, lay.ox + lay.ow * 0.88);
+          e.y = clamp(y + drag.oy, lay.oy + lay.oh * 0.35, lay.floor - e.r * 0.5);
+          if (Math.hypot(x - drag.sx, y - drag.sy) > 0.016 * U) drag.moved = true;
+          // déplacer une bûche découvre les braises qui couvaient dessous
+          if (Math.hypot(e.x - drag.rx, e.y - drag.ry) > 0.036 * U) {
+            rev.push({ x: drag.rx, y: drag.ry + e.r * 0.4, r: 0.07 * U, heat: 1 }); if (rev.length > 6) rev.shift();
+            addBurst(drag.rx, drag.ry, 50, 150, (e.x - drag.rx) * 0.02, -1, 0.7, null);
+            drag.rx = e.x; drag.ry = e.y;
+            sonne('braises');
+          }
+          return;
+        }
+        if (blow) {
+          const dx = x - blow.x, dy = y - blow.y, l = Math.hypot(dx, dy);
+          if (l > 0.5) { const k = Math.min(1.5, 0.75 + (l / U) * 16); blow.vx = blow.vx * 0.45 + (dx / l) * k * 0.55; blow.vy = blow.vy * 0.45 + (dy / l) * k * 0.55; }
+          blow.x = x; blow.y = y;
+          return;
+        }
+        if (aim) { const [sx, sy, arc] = depart(x, y); Object.assign(aim, { sx, sy, tx: x, ty: y, arc }); }
+      } else if (type === 'haut') {
+        if (drag) {
+          const e = drag.e;
+          if (E.includes(e) && !drag.moved && performance.now() - drag.t0 < 320) {
+            // toucher une bûche la retourne : sa face rougeoyante regarde le ciel
+            e.ang += 0.36; if (e.ang > 0.48) e.ang -= 0.92;
+            e.flip = Math.min(1, 0.35 + e.char * 0.72);
+            e.glow = Math.max(e.glow, 0.5); e.lit = e.wet < 0.6;
+            rev.push({ x: e.x, y: e.y + e.r * 0.5, r: 0.06 * U, heat: 0.9 }); if (rev.length > 6) rev.shift();
+            addBurst(e.x, e.y, 70, 180, 0, -1, 0.7, null);
+            impulsion(e.x, e.y, 0.075 * U, 1, rnd(0.2, -0.2), -1, 0.6);
+            sonne('retourne');
+          }
+          drag = null; selId = -1;
+          return;
+        }
+        if (blow) { blow = null; return; }
+        if (aim) { lancer(aim.kind, aim.tx, aim.ty, cfg.sel); aim = null; }
+      } else if (type === 'annule') { drag = null; selId = -1; blow = null; aim = null; }
+    }
+    async function souffleMicro(on, Micro) {
+      if (!on) { if (micro) micro.arreter(); micro = null; return { actif: false }; }
+      if (micro) return { actif: true };
+      if (!Micro) return { actif: false, erreur: 'détecteur absent' };
+      const m = new Micro();
+      const r = await m.demarrer();
+      if (detruit) { m.arreter(); return { actif: false }; }
+      if (r.ok) { micro = m; return { actif: true }; }
+      return { actif: false, erreur: r.erreur };
+    }
+    function detruire() {
+      detruit = true; cancelAnimationFrame(raf); raf = 0;
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('resize', onResize);
+      if (ro) ro.disconnect();
+      if (micro) micro.arreter();
+      if (R) { R.K.free(); R.K.lose(); }
+      if (repli) repli.detruire();
+      hote.innerHTML = '';
+    }
+    function mesurer(x, y) {
+      if (!R) return null;
+      try {
+        const u = x / W, v = 1 - y / H;
+        const s = R.K.read(R.S.r, u * R.GSW, v * R.GSH);
+        return { T: s[0], F: s[1], suie: s[2], vapeur: s[3], kelvins: 300 + s[0] * 1250 };
+      } catch (e) { return null; }
+    }
+    return {
+      regler, pointeur, souffleMicro, detruire, mesurer,
+      get _R() { return R; }, // pour les essais automatisés
+      ajouterBuche: () => ajouterBuche(false), reinitBuches,
+      get etat() {
+        return {
+          scene: cfg.scene, outil: cfg.tool, sel: cfg.sel, ips: Math.round(ips), qualite: cfg.q, repli: !!repli, pause: cfg.pause,
+          grille: R ? [R.GVW, R.GVH, R.GSW, R.GSH] : null, etincelles: R ? R.Q.side * R.Q.side : 0, image: R ? [R.cw, R.ch] : null,
+          buches: E.length, projectiles: proj.length, effets: effets.length, impulsions: imps.length, braises: rev.length, souffle: !!blow, micro: micLvl, temps: VT, gen,
+          buchesPos: E.map((e) => ({ x: e.x, y: e.y, r: e.r, flip: e.flip, lit: e.lit, wet: e.wet })),
+        };
+      },
+    };
+  }
+
+  window.FEU = { creer, SCENES, OUTILS, QUAL };
+})();
+
+</script>
+<script>
+/* Voyages — briques/feu · la page autonome (index.html) : scènes, outils, réglages, son, micro, immersion */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const memo = (() => { try { return JSON.parse(localStorage.getItem('voyages-feu') || '{}') || {}; } catch (e) { return {}; } })();
+  const garder = () => { try { localStorage.setItem('voyages-feu', JSON.stringify(memo)); } catch (e) { /* rien */ } };
+  const prm = new URLSearchParams(location.search);
+  const r = Object.assign({ scene: 'foyer', outil: 'souffle', sel: 'cu', intensite: 0.65, tirage: 0.06, auto: true, gravite: 1, oxygene: 21, halo: 1, fumee: true, etincelles: true, qualite: 'normale' }, memo);
+  if (prm.get('scene')) r.scene = prm.get('scene');
+  if (prm.get('q')) r.qualite = prm.get('q');
+
+  const SCENES = {
+    foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glissez une bûche pour découvrir les braises qui couvaient dessous, touchez-la pour la retourner, ajoutez du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
+    front: { titre: 'Front de feu', sous: 'toute la largeur, sur le noir', voir: 'Un front de flammes qui court sur tout le bas de l’écran, sur fond noir', note: 'Sept foyers mobiles s’intensifient, se creusent et fusionnent d’un bord à l’autre. Chaque outil agit à l’endroit visé.' },
+    boule: { titre: 'Boule de feu', sous: 'une coquille de flammes en volume', voir: 'Une boule de feu qui bout et lance des flammes dans toutes les directions, sur fond noir', note: 'Sans pesanteur : l’air chaud fuit le cœur dans toutes les directions. Chaque réaction part dans la direction locale des flammes, même sous la boule.' },
+  };
+  const OUT = {
+    souffle: 'Souffler · glissez sur le feu pour l’attiser et le coucher',
+    eau: 'Eau · visez puis lâchez : la flamme recule, la vapeur monte',
+    essence: 'Essence · visez puis lâchez : une flambée brève qui court',
+    petard: 'Pétard · la mèche grésille, puis il éclate',
+    sels: 'Sels · chaque élément colore la flamme de ses raies',
+    lycopode: 'Lycopode · un nuage de spores qui s’embrase en anneau',
+    comete: 'Comète · un cœur de magnésium blanc qui sème des étincelles',
+    buches: 'Bûches · glissez pour déplacer, touchez pour retourner',
+  };
+  if (!SCENES[r.scene]) r.scene = 'foyer';
+
+  /* le moteur */
+  const son = window.FEU_SON ? window.FEU_SON.creer() : null;
+  const m = window.FEU.creer($('scene'), Object.assign({}, r, { son, quandMicro: (on, msg) => { micActif = on; montrerCtx(); if (msg) dire(msg); } }));
+  window.__feu = m; // pour les essais
+  setTimeout(() => { $('attente').style.opacity = 0; }, 300);
+
+  let micActif = false, bulleT = 0;
+  function dire(t, ms) { const b = $('bulle'); b.textContent = t; b.style.opacity = 1; clearTimeout(bulleT); bulleT = setTimeout(() => { b.style.opacity = 0; }, ms || 3800); }
+
+  function regler(o) { Object.assign(r, o); Object.assign(memo, o); garder(); m.regler(o); montrer(); }
+
+  /* la rangée de contexte : sels, micro, bûches */
+  const SP = window.FEU_SPECTRE;
+  function montrerCtx() {
+    const c = $('ctx'); c.innerHTML = '';
+    const ajout = (el) => c.appendChild(el);
+    if (r.outil === 'sels') {
+      for (const k of SP.ORDRE.concat(['tous'])) {
+        const s = SP.SELS[k], b = document.createElement('button');
+        b.className = 'pastille'; b.dataset.v = k;
+        if (s) { b.textContent = s.sym; b.style.background = `radial-gradient(circle at 35% 30%, #fff 0%, ${s.css} 45%, ${s.css} 100%)`; b.title = s.nom + ' — ' + s.raie; b.setAttribute('aria-label', s.nom); }
+        else { b.textContent = '★'; b.style.background = 'conic-gradient(' + SP.ORDRE.map((q) => SP.SELS[q].css).join(',') + ',' + SP.SELS.cu.css + ')'; b.title = 'Tous les sels : un éventail de couleurs'; b.setAttribute('aria-label', 'Tous les sels'); }
+        b.setAttribute('aria-pressed', String(r.sel === k));
+        b.onclick = () => { regler({ sel: k }); dire(s ? s.nom[0].toUpperCase() + s.nom.slice(1) + ' (' + s.formule + ') : ' + s.raie : 'Tous les sels à la fois : un éventail de couleurs', 2600); };
+        ajout(b);
+      }
+    } else if (r.outil === 'souffle') {
+      const b = document.createElement('button');
+      b.className = 'bouton'; b.setAttribute('aria-pressed', String(micActif));
+      b.innerHTML = '<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/></svg>' + (micActif ? 'Micro actif' : 'Souffler au micro');
+      b.title = 'Soufflez vers l’appareil : la flamme se couche. Le navigateur demande d’abord l’autorisation.';
+      b.onclick = async () => {
+        if (micActif) { await m.souffleMicro(false); micActif = false; montrerCtx(); return; }
+        b.disabled = true;
+        const res = await m.souffleMicro(true, window.FEU_SON && window.FEU_SON.Souffle);
+        b.disabled = false;
+        micActif = !!res.actif; montrerCtx();
+        if (!res.actif && res.erreur) dire(res.erreur, 4500); else if (res.actif) dire('Soufflez doucement vers l’appareil.', 2500);
+      };
+      ajout(b);
+    } else if (r.outil === 'buches' && r.scene === 'foyer') {
+      const b1 = document.createElement('button'); b1.className = 'bouton';
+      b1.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Bûche';
+      b1.title = 'Ajouter une bûche fraîche'; b1.onclick = () => { m.ajouterBuche(); };
+      const b2 = document.createElement('button'); b2.className = 'bouton';
+      b2.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg>Réinitialiser';
+      b2.title = 'Revenir aux trois bûches du début'; b2.onclick = () => { m.reinitBuches(); };
+      ajout(b1); ajout(b2);
+    }
+  }
+
+  function montrer() {
+    const S = SCENES[r.scene];
+    $('scenes').querySelectorAll('button').forEach((b) => { const on = b.dataset.v === r.scene; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    $('tTitre').textContent = S.titre; $('tSous').textContent = S.sous;
+    $('scene').setAttribute('aria-label', S.voir);
+    $('nScene').textContent = S.note;
+    if (r.outil === 'buches' && r.scene !== 'foyer') { r.outil = 'souffle'; }
+    $('outils').querySelectorAll('button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.v === r.outil)); b.hidden = b.dataset.v === 'buches' && r.scene !== 'foyer'; });
+    $('aide').textContent = OUT[r.outil] || '';
+    document.querySelectorAll('[data-pour]').forEach((el) => { el.hidden = el.dataset.pour !== r.scene; });
+    document.querySelectorAll('[data-sauf]').forEach((el) => { el.hidden = el.dataset.sauf === r.scene; });
+    $('iInt').value = r.intensite; $('oInt').textContent = r.intensite < 0.3 ? 'braise' : r.intensite < 0.55 ? 'calme' : r.intensite < 0.8 ? 'vif' : 'flambée';
+    $('iTir').value = r.tirage; const a = Math.abs(r.tirage); $('oTir').textContent = (a < 0.12 ? 'calme' : a < 0.4 ? 'brise' : a < 0.75 ? 'vent' : 'tempête') + (a < 0.12 ? '' : r.tirage < 0 ? ' ←' : ' →');
+    $('iAuto').checked = r.auto; $('iFumee').checked = r.fumee; $('iEtin').checked = r.etincelles;
+    $('iGrav').value = r.gravite; const g = +r.gravite; $('oGrav').textContent = g < 0.03 ? 'apesanteur' : Math.abs(g - 1) < 0.03 ? '1 g' : Math.abs(g - 0.17) < 0.03 ? 'Lune' : Math.abs(g - 0.38) < 0.03 ? 'Mars' : g.toFixed(2).replace('.', ',') + ' g';
+    $('iO2').value = r.oxygene; $('oO2').textContent = String(r.oxygene).replace('.', ',') + ' %' + (Math.abs(r.oxygene - 21) < 0.3 ? ' air' : r.oxygene < 15 ? ' étouffé' : r.oxygene > 28 ? ' riche' : '');
+    $('iHalo').value = r.halo; $('oHalo').textContent = Math.round(r.halo * 100) + ' %';
+    $('segQ').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === (m.etat.qualite || r.qualite))));
+    montrerCtx();
+  }
+
+  $('scenes').querySelectorAll('button').forEach((b) => { b.onclick = () => regler({ scene: b.dataset.v }); });
+  $('outils').querySelectorAll('button').forEach((b) => { b.onclick = () => regler({ outil: b.dataset.v }); });
+  $('segQ').querySelectorAll('button').forEach((b) => { b.onclick = () => regler({ qualite: b.dataset.v }); });
+  $('iInt').oninput = (e) => regler({ intensite: +e.target.value });
+  $('iTir').oninput = (e) => regler({ tirage: +e.target.value });
+  $('iAuto').onchange = (e) => regler({ auto: e.target.checked });
+  $('iFumee').onchange = (e) => regler({ fumee: e.target.checked });
+  $('iEtin').onchange = (e) => regler({ etincelles: e.target.checked });
+  $('iGrav').oninput = (e) => regler({ gravite: +e.target.value });
+  $('iO2').oninput = (e) => regler({ oxygene: +e.target.value });
+  $('iHalo').oninput = (e) => regler({ halo: +e.target.value });
+  $('iSon').onchange = (e) => { if (son) son.allumer(e.target.checked); };
+  $('bRecom').onclick = () => { m.regler({ scene: r.scene === 'foyer' ? 'front' : 'foyer' }); m.regler({ scene: r.scene }); };
+  let enPause = false;
+  const pause = () => { enPause = !enPause; m.regler({ pause: enPause }); $('bPause').textContent = enPause ? 'Reprendre' : 'Pause'; };
+  $('bPause').onclick = pause;
+  const plein = () => { const d = document; try { if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* rien */ } };
+  $('bPlein').onclick = plein;
+  $('bReglages').onclick = () => { const p = $('panneau'); p.hidden = !p.hidden; $('bReglages').setAttribute('aria-expanded', String(!p.hidden)); };
+  montrer();
+
+  /* le doigt sur le feu */
+  const sc = $('scene');
+  const pos = (e) => { const b = sc.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  let actif = null;
+  sc.addEventListener('pointerdown', (e) => {
+    if (actif !== null && actif !== e.pointerId) return;   // un seul doigt à la fois
+    actif = e.pointerId;
+    try { sc.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
+    if (!$('panneau').hidden) { $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }
+    const [x, y] = pos(e); m.pointeur('bas', x, y);
+    veiller();
+  });
+  sc.addEventListener('pointermove', (e) => { if (e.pointerId !== actif) return; const [x, y] = pos(e); m.pointeur('bouge', x, y); });
+  const fin = (type) => (e) => { if (e.pointerId !== actif) return; actif = null; const [x, y] = pos(e); m.pointeur(type, x, y); };
+  sc.addEventListener('pointerup', fin('haut'));
+  sc.addEventListener('pointercancel', fin('annule'));
+
+  /* immersion : les commandes s'effacent après un moment sans geste sur elles */
+  let calme = 0;
+  const reveil = () => { document.body.classList.remove('calme'); clearTimeout(calme); calme = setTimeout(() => { if ($('panneau').hidden) document.body.classList.add('calme'); }, 6000); };
+  ['pointermove', 'pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, reveil, { passive: true }));
+  reveil();
+
+  /* l'écran reste allumé pendant la contemplation (si le navigateur le permet) */
+  let verrou = null;
+  async function veiller() { try { if (!verrou && navigator.wakeLock && !document.hidden) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch (e) { verrou = null; } }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && verrou === null && memo.vu) veiller(); if (document.hidden && micActif) { micActif = false; montrerCtx(); } });
+  memo.vu = 1;
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); pause(); }
+    else if (e.key === 'f' || e.key === 'F') plein();
+    else if (e.key === 'm' || e.key === 'M') { $('iSon').checked = !$('iSon').checked; if (son) son.allumer($('iSon').checked); }
+    else if (e.key === 'Escape') { $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }
+    else if (/^[1-3]$/.test(e.key)) regler({ scene: ['foyer', 'front', 'boule'][+e.key - 1] });
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && document.activeElement && document.activeElement.closest && document.activeElement.closest('#scenes')) {
+      const ids = ['foyer', 'front', 'boule'], i = (ids.indexOf(r.scene) + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+      regler({ scene: ids[i] }); $('scenes').querySelector('[data-v="' + ids[i] + '"]').focus();
+    }
+  });
+})();
+
+</script>
+</body>
+</html>

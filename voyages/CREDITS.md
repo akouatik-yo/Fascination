@@ -10,6 +10,8 @@ Registre global de ce que les briques de `voyages/` doivent à d'autres. Une sec
 - **Le filtre One Euro** : algorithme publié (Casiez, Roussel, Vogel, CHI 2012) ; les implémentations de référence des auteurs sont sous BSD-3-Clause. La V4 l'attribue ainsi ; la version de `lave-moteur.js` est une réécriture courte de l'algorithme, pas une copie d'une implémentation de référence.
 - **Non importés, provenance ou droits incertains** : `salon-1973.jpg` (déclarée « générée par IA » par la V5), les vidéos Pexels (`research/reference-2.mp4` et les trois séquences citées par la V5), les captures de recherche et de vérification de la V5, le HTML hors ligne de 3 Mo, les photographies Mathmos consultées par la V5, `refraction.png`. Rien de tout cela n'est dans le dépôt.
 - **Non importés, licences claires mais inutiles ici** : React, React DOM, Tailwind, Lucide, fflate, vite-plugin-singlefile, simplex-noise, polices Cormorant Garamond et Manrope (OFL 1.1). La page utilise les polices du système.
+- **Lot 2 (feu) — images non importées, provenance non établie (non tranché).** Aucune des images des quatre archives n'a de provenance ni de licence établie dans les archives elles-mêmes : `wood-char.jpg` et `hearth-stone.jpg` (v4 et v2, aucune mention d'origine) ; `logs.jpg` (dossier « ember » : « générée par IA pour ce projet · aucun droit tiers », déclaration du modèle lui-même) ; `hearth-stone.jpg`, `oak-bark-charred.jpg`, `split-wood-grain.jpg`, `ash-coals-bed.jpg` (dossier « neon », dans `src/assets` et `public/images` : « 4 images générées par IA »). Une déclaration écrite par le modèle dans son propre résultat n'établit ni la provenance ni les droits. **Toutes sont remplacées** par un décor peint au canevas (couleur et relief) et des matières procédurales (écorce, charbon, braises) ; rien de ces images n'est dans le dépôt.
+- **Lot 2 (feu) — code des quatre archives : aucune licence.** Ni fichier LICENSE ni mention dans les archives. Rien n'est copié tel quel ; ce qui est repris (idées, formules, nombres) est détaillé dans la section du lot 2. Les briques tierces que ces archives citent (psrdnoise, webgl-noise, WebGL-Fluid-Simulation, BlackBodyRadiation, simplex-noise.js, volume-meter) ne sont pas reprises de leurs copies dans les archives ; seule psrdnoise est incluse, écrite d'après sa forme publiée sous MIT (licence et version d'après l'en-tête cité par les archives et le dépôt public de l'auteur ; non revérifiées en ligne pendant ce lot, aucun accès réseau).
 
 ## Lot 1 — lampe à lave (07/12/2026)
 
@@ -41,3 +43,40 @@ Repris de la **V4** (sans licence : rien de son code n'est copié, tout est ré�
 États chauds des trois scènes (`lave-chaud-scenes.js`) : calculés pour Voyages avec le noyau MIT ; même double origine que le noyau (MIT amont, paramètres « leger » de la V5).
 
 Méthodes publiées réimplémentées ou citées (aucun code tiers copié en dehors du paquet ci-dessus) : relaxation de double densité (Clavet, Beaudoin, Poulin 2005) ; tension de surface (Akinci, Akinci, Teschner 2013) ; bloom par filtre descendant/montant (Jorge Jimenez, 2014) ; bokeh en une passe (Dennis Gustafsson) ; ajustement ACES (Stephen Hill) ; bruit de gradient entrelacé (Jorge Jimenez) ; filtre One Euro (Casiez et al. 2012) ; OKLab/OKLCH (Björn Ottosson) ; palettes en cosinus (Inigo Quilez).
+
+## Lot 2 — feu (07/12/2026)
+
+### Provenance de l'élément
+
+| | |
+|---|---|
+| Origine | duel arena.ai, simulateur de feu réaliste et interactif (d'après les noms des archives) |
+| v4 | archive « develop-realistic-fire-simulator_4 » — développée surtout par Opus 5.5 max, complétée par Gemini 4 néon high |
+| v2 | même famille (première phase, trois scènes sans outils) — modèle : Gemini 4 hydrogen high |
+| ember | archive « develop-lifelike-fire-simulator » — modèle : Muse Ember max |
+| neon | archive « develop-lifelike-fire-simulator_1 » — modèle : Gemini 4 néon |
+| Existant intégré | Fascinations, branche `app-unique` : `app/js/machines/s-feu.js` (GPL-3.0, même dépôt), `app/js/fkgl.js` |
+| Fusion | `voyages/briques/feu/` (voir `briques/feu/NOTES.md`) |
+
+### Briques open source réellement utilisées
+
+| Nom | Version | Licence | URL | Fichiers où elle sert | Venue par |
+|---|---|---|---|---|---|
+| psrdnoise 3D (Stefan Gustavson, Ian McEwan) — bruit simplexe à gradients tournants | 2021-12-02 (en-tête du fichier publié) ; périodicité retirée | MIT, (c) 2021 Stefan Gustavson et Ian McEwan | https://github.com/stegu/psrdnoise | `briques/feu/feu-glsl.js` (constante `PSRD`, passes `inject` et `vol`), `briques/feu/LICENCE-psrdnoise-MIT.txt` | citée par v4, v2 et neon ; réécrite depuis la forme publiée |
+
+Aucune autre bibliothèque. Non importées : React, React DOM, Tailwind, clsx, tailwind-merge, Vite, vite-plugin-singlefile, Lucide (licences claires, inutiles ici) ; simplex-noise.js (Jonas Wagner, MIT, citée par neon : inutile, le caractère du feu est calculé autrement) ; webgl-noise (Ashima Arts et Stefan Gustavson, MIT, citée par v4, v2, neon : non utilisée, les bruits simples viennent de `fkgl.js`) ; BlackBodyRadiation (zubetto, MIT, citée par v4 et v2 : remplacée par l'intégration Planck × CIE) ; WebGL-Fluid-Simulation (Pavel Dobryakov, MIT, citée par v4, v2, neon comme architecture : le solveur vient de `s-feu.js`, qui suit la même méthode publiée, sans code de ce dépôt) ; volume-meter (Chris Wilson, MIT, cité par v4 : seule l'idée d'une mesure d'énergie efficace sur un `AnalyserNode` est reprise, réécrite).
+
+### Ce qui est repris des archives (sans licence : réécrit, rien de copié tel quel)
+
+- **v4** : l'idée et les noms des trois scènes et des huit outils ; les sortes d'impulsions et leurs coefficients (rayons, forces, anneau du pétard et du lycopode, durées des effets différés, vitesse et arc des projectiles) ; la dynamique des sept foyers du front (bascules d'intensité et de largeur, ressort vers leur ancre) ; l'enveloppe d'accalmies et de reprises et la poche de flamme ; la géométrie de la Boule (rayon selon l'écran, coquille d'émission par deux bruits psrdnoise, cœur chaud, poussée radiale, freinage au centre) et son lancer de rayons (caméra, coquille, cœur qui bout, assombrissement au limbe) ; le retournement et le glissé des bûches (seuils, rotation, braises découvertes) ; le détecteur de souffle (plancher de bruit, part large bande, constantes d'attaque et de relâche) ; la visée en arc et son tracé. Formules et nombres réexprimés dans une autre architecture (celle de `s-feu.js`).
+- **v2** : rien en propre (sous-ensemble de v4).
+- **ember** : l'écriture d'une flamme procédurale (déformation de domaine, bifurcation, langues, cœur, fumée, rampe thermique, adoucissement des blancs) et l'alternance accalmie / reprise, réécrites pour le repli WebGL1 ; les mots « braise », « calme », « flambée » ; l'interface qui s'efface ; le Wake Lock.
+- **neon** : le filtrage B-spline cubique en quatre lectures (technique publiée, voir plus bas) ; l'architecture du son (grondement, tirage, crépitements) ; l'idée de dériver le relief d'une matière pour l'éclairer par les flammes.
+
+### Repris de Fascinations (même dépôt, GPL-3.0)
+
+`s-feu.js` : les passes du fluide et de la chimie (advection, rotationnel, forces, divergence, Jacobi, gradient, injection, réaction), les étincelles en textures, l'émission (suie, CH*, sels, braises des bûches), la composition éclairée, le corps noir, le décor de la cheminée, le modèle des bûches et des essences, les crépitements ; adaptés (scènes, outils, halo, étincelles, filtrage). `fkgl.js` : la boîte à outils WebGL2 et les bruits de valeur (`hash12`, `vnoise`, `fbm`), réécrits avec trois sorties.
+
+### Méthodes publiées réimplémentées (aucun code tiers copié)
+
+Stable fluids (Jos Stam, SIGGRAPH 1999) ; confinement de la vorticité (Fedkiw, Stam, Jensen, SIGGRAPH 2001) ; turbulence par rotationnel d'un bruit (Bridson, Hourihan, Nordenstam, SIGGRAPH 2007) ; loi de Planck et fonctions colorimétriques CIE 1931 (ajustement analytique de Wyman, Sloan, Shirley, JCGT 2013) ; halo par réduction à 13 lectures et moyenne de Karis (Jorge Jimenez, SIGGRAPH 2014) ; bruit de gradient entrelacé (Jimenez 2014) ; ajustement ACES (Krzysztof Narkowicz, 2016) ; filtrage B-spline cubique par lectures bilinéaires (Sigg et Hadwiger, GPU Gems 2, chap. 20, 2005) ; intersection rayon-sphère (formule classique) ; raies et bandes d'émission des tests de flamme (valeurs de manuel arrondies).

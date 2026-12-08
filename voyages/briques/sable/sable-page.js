@@ -7,16 +7,18 @@
   const memo = (() => { try { return JSON.parse(localStorage.getItem('voyages-sable') || '{}') || {}; } catch (e) { return {}; } })();
   const garder = () => { try { localStorage.setItem('voyages-sable', JSON.stringify(memo)); } catch (e) { /* rien */ } };
   const prm = new URLSearchParams(location.search);
-  const r = Object.assign({ scene: 'dunes', outil: 'sculpter', vent: 1, debit: 1, auto: true, lumiere: 'couchant', halo: 1, poussiere: 1, profondeur: 1, eclats: 1, son: false }, memo);
+  const r = Object.assign({ scene: 'dunes', outil: 'sculpter', vent: 1, debit: 1, auto: true, lumiere: 'couchant', halo: 1, poussiere: 1, profondeur: 1, eclats: 1, son: false, pluie: 'auto' }, memo);
   if (prm.get('scene')) r.scene = prm.get('scene');
   if (prm.get('lumiere')) r.lumiere = prm.get('lumiere');
   r.son = false; // le son ne démarre que sur un geste
 
   const SCENES = {
     dunes: { titre: 'Dune vivante', sous: 'un filet de sable au couchant', voir: 'Un filet de sable tombe sur des dunes en lumière rasante et construit un relief qui s’effondre en avalanches', note: 'Le filet construit une crête ; la pente se charge entre ~31° et ~37°, puis une langue de coulée descend et laisse une trace striée, plus sombre. Le vent fait migrer les dunes ; la couleur du filet change lentement et révèle des couches.', outils: ['sculpter', 'digue', 'mouiller', 'souffler', 'filet'] },
-    archipel: { titre: 'Archipel', sous: 'des terrasses suspendues, la nuit', voir: 'Des terrasses de sable suspendues dans la nuit ; le sable tombe de l’une à l’autre en rideaux lumineux', note: 'Neuf terrasses au-dessus d’un abîme qui luit. Une corniche qui cède déverse un rideau sur la terrasse du dessous et peut y lancer une deuxième avalanche, puis une troisième.', outils: ['sculpter', 'digue', 'breche', 'mouiller', 'souffler', 'filet'] },
+    archipel: { titre: 'Archipel', sous: 'des plateaux suspendus, la nuit', voir: 'Cinq plateaux de bronze pendus à des chaînes, les uns sous les autres ; le sable s’y accumule, ils penchent, grincent, puis basculent et se vident en cascade dans une vitrine où le sable écrit des strates', note: 'Chaque plateau pivote sur son anse ; un loquet le retient. Le sable s’accumule, le plateau penche à petits coups, grince, quelques grains filent au bord bas… puis il bascule et se vide sur ceux du dessous, qui peuvent céder à leur tour. Un nuage arrose : le sable mouillé tient en tours, en surplombs, puis s’effondre. La vitrine garde chaque basculement en une couche colorée ; elle se vide lentement par le fond et un tourbillon remonte le sable.', outils: ['pousser', 'arroser', 'sculpter', 'mouiller', 'souffler', 'filet'] },
   };
   const AIDE = {
+    pousser: 'Pousser · touchez un plateau pour appuyer dessus, glissez pour le balancer',
+    arroser: 'Arroser · glissez pour déplacer le nuage ; un toucher lance une averse',
     sculpter: 'Sculpter · glissez lentement pour creuser un sillon, vite pour balayer la pente',
     digue: 'Digue · tracez un bourrelet qui retient le sable jusqu’à ce qu’il cède',
     breche: 'Brèche · touchez une terrasse : sa corniche cède, la cascade descend',
@@ -53,6 +55,7 @@
       if (!navigator.vibrate) return;
       const t = performance.now();
       if (outil === 'breche' && phase === 'bas') { navigator.vibrate([35, 60, 45, 90, 65]); vibreT = t; return; }
+      if (outil === 'pousser' && phase === 'bas') { navigator.vibrate(18); vibreT = t; return; }
       if (phase !== 'bouge' || t - vibreT < (v > 1.25 ? 140 : 90)) return;
       vibreT = t;
       navigator.vibrate(outil === 'sculpter' ? (v > 1.25 ? 22 : 7) : outil === 'digue' ? 14 : 0);
@@ -77,8 +80,8 @@
         });
       b.setAttribute('aria-pressed', String(microActif));
     }
-    bouton('<svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M4 20c2.5-7 5-11 8-11 1.6 0 2.6 1.2 3.4 3"/><path d="M15 11.5l2 3.5 2.5-1 1 3.5"/></svg>' + (r.scene === 'archipel' ? 'Cascade' : 'Avalanche'),
-      r.scene === 'archipel' ? 'La corniche de la terrasse haute cède : cascades en chaîne' : 'La pente sous le filet cède d’un coup', () => { m.action('avalanche'); if (son && son.actif) son.geste('breche', 'bas', 0); vibre('breche', 'bas', 0); }, 'fort');
+    bouton('<svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M4 20c2.5-7 5-11 8-11 1.6 0 2.6 1.2 3.4 3"/><path d="M15 11.5l2 3.5 2.5-1 1 3.5"/></svg>' + (r.scene === 'archipel' ? 'Basculer' : 'Avalanche'),
+      r.scene === 'archipel' ? 'Le plateau le plus chargé lâche : la cascade descend' : 'La pente sous le filet cède d’un coup', () => { m.action('avalanche'); if (son && son.actif) son.geste('breche', 'bas', 0); vibre('breche', 'bas', 0); }, 'fort');
   }
   function arreterMicro() { if (micro) micro.arreter(); micro = null; microActif = false; m.regler({ micro: 0 }); }
 
@@ -94,6 +97,7 @@
     for (const b of $('segVent').children) b.setAttribute('aria-pressed', String(+b.dataset.v === r.vent));
     for (const b of $('segDebit').children) b.setAttribute('aria-pressed', String(+b.dataset.v === r.debit));
     for (const b of $('segLum').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.lumiere));
+    for (const b of $('segPluie').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.pluie));
     document.querySelectorAll('[data-pour]').forEach((e) => { e.hidden = e.dataset.pour !== r.scene; });
     $('iAuto').checked = r.auto; $('iSon').checked = !!(son && son.actif);
     $('iHalo').value = r.halo; $('oHalo').textContent = Math.round(r.halo * 100) + ' %';
@@ -111,6 +115,7 @@
   for (const b of $('segVent').children) b.onclick = () => regler({ vent: +b.dataset.v });
   for (const b of $('segDebit').children) b.onclick = () => regler({ debit: +b.dataset.v });
   for (const b of $('segLum').children) b.onclick = () => regler({ lumiere: b.dataset.v });
+  for (const b of $('segPluie').children) b.onclick = () => regler({ pluie: b.dataset.v });
   $('iAuto').onchange = (e) => regler({ auto: e.target.checked });
   $('iSon').onchange = (e) => { if (son) son.allumer(e.target.checked); montrer(); };
   $('iHalo').oninput = (e) => regler({ halo: +e.target.value });

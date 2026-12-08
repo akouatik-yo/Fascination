@@ -41,25 +41,62 @@ uniform vec3 uCam; uniform float uTime, uScene, uFogK, uHaze;
 #define SCN(a, b) (b)
 #endif
 uniform vec2 uWorld;
+#ifdef SUSPENDU
+// les plateaux suspendus comme écrans à la lune : rectangle incliné, pénombre qui grandit avec la distance
+uniform vec4 uPlA[5];   // pivot (x, y, z), inclinaison
+uniform vec4 uPlB[5];   // demi-largeur, demi-profondeur
+float ombrePl(vec3 p, int sauf){
+  float v = 1.;
+  for (int k = 0; k < 5; k++){
+    if (k == sauf) continue;
+    vec4 A = uPlA[k]; vec2 B = uPlB[k].xy;
+    float c = cos(A.w), s = sin(A.w);
+    vec3 q = p - A.xyz;
+    vec3 ql = vec3(c * q.x + s * q.y, -s * q.x + c * q.y, q.z);
+    vec3 Ll = vec3(c * uSun.x + s * uSun.y, -s * uSun.x + c * uSun.y, uSun.z);
+    if (Ll.y < .02) continue;
+    float t = (.03 - ql.y) / Ll.y;
+    if (t <= .02) continue;
+    vec2 hh = ql.xz + Ll.xz * t;
+    vec2 d = abs(hh) - B;
+    float e = max(d.x, d.y), pen = .012 + t * .05;
+    v *= .12 + .88 * smoothstep(-pen, pen, e);
+  }
+  return v;
+}
+#endif
 vec3 palette(float t){ t = clamp(t, 0., 1.) * 4.; float fi = floor(t), f = t - fi; f = f * f * (3. - 2. * f); int a = int(fi), b = min(a + 1, 4); return mix(uPal[a], uPal[b], f); }
 // la brume de l'Archipel : densité exponentielle en hauteur, intégrée le long du rayon (forme exacte)
+#ifdef SUSPENDU
+const float MER_Y = -2.95, BRUME_Y = -2.75;
+#else
+const float MER_Y = -.5, BRUME_Y = -.35;
+#endif
 float brumeEp(float y0, float y1, float D){
-  const float Hb = .6, yb = -.35;
+  const float Hb = .6, yb = BRUME_Y;
   float dy = y1 - y0, e0 = exp(-(y0 - yb) / Hb), e1 = exp(-(y1 - yb) / Hb);
   return abs(dy) < 1e-3 ? D * e0 : D * Hb * (e0 - e1) / dy;
 }
-vec3 couleurBrume(float y){ return uMist * (.18 + 1.6 * smoothstep(-.5, -6., y)); }
+vec3 couleurBrume(float y){ return uMist * (.18 + 1.6 * smoothstep(MER_Y, MER_Y - 5.5, y)); }
 // la mer de brume vue dans une direction : des nuages argentés par la lune, la lueur chaude dans les trouées
 vec3 merBrume(vec3 d){
-  float t = (uCam.y + .5) / max(-d.y, .03);
+  float t = (uCam.y - MER_Y) / max(-d.y, .03);
   vec2 q = (uCam.xz + d.xz * t) * .3;
   float v = textureLod(uBruit, (q + vec2(uTime * .02, uTime * .008)) / 8., 0.).r * .62 + textureLod(uBruit, (q * 2.6 - uTime * .015) / 24., 0.).g * .38;
   float v2 = textureLod(uBruit, (q * 7. + uTime * .03) / 64., 0.).b;
   float loinH = smoothstep(.25, .0, -d.y);                               // vers l'horizon, la brume s'unifie
   v = mix(v, .55, loinH * .7);
+#ifdef SUSPENDU
+  // sous la pile : une mer de nuages argentée, la lueur chaude seulement au fond des trouées
+  float crete = smoothstep(.45, .85, v);
+  vec3 froid = uSunCol * .03 * (.18 + .9 * v * v + .35 * crete + .2 * v2) * (.6 + .7 * max(dot(normalize(vec3(d.x, .3, d.z)), uSun), 0.));
+  vec3 chaud = uGlow * .1 * pow(clamp(1. - v * 1.35, 0., 1.), 3.) * (1. - loinH * .7);
+  return froid + chaud + vec3(.006, .008, .014);
+#else
   vec3 froid = uSunCol * .028 * (.35 + 1.1 * v + .25 * v2) * (.7 + .6 * max(dot(normalize(vec3(d.x, .3, d.z)), uSun), 0.));
   vec3 chaud = uGlow * .16 * pow(clamp(1. - v * 1.15, 0., 1.), 2.2) * (1. - loinH * .6);
   return froid + chaud + uMist * .15;
+#endif
 }
 // le ciel dans une direction : dégradé, auréole et disque du soleil (ou de la lune), étoiles la nuit
 vec3 ciel(vec3 d, bool disque){
@@ -443,7 +480,7 @@ void main(){
   vec3 ro = uCam, rd = normalize(b.xyz / b.w - a.xyz / a.w);
   float dist = min(texture(uImg, vUv).a, 60.);
 #ifdef ARCHIPEL
-  dist = min(dist, (uCam.y + 1.2) / max(-rd.y, .02));   // sous la mer de brume, plus rien ne passe
+  dist = min(dist, (uCam.y - MER_Y + .7) / max(-rd.y, .02));   // sous la mer de brume, plus rien ne passe
 #endif
   float j = ign(gl_FragCoord.xy + uFrame * 5.588238);
   const int NS = 10;
@@ -453,12 +490,19 @@ void main(){
   for (int i = 0; i < NS; i++){
     float t = (float(i) + j) * pasL;
     vec3 p = ro + rd * t;
+#ifdef SUSPENDU
+    float lit = ombrePl(p, -1);
+#else
     vec2 uv = (p.xz + uWorld * .5) / uWorld;
     float yS = (uv.x > 0. && uv.y > 0. && uv.x < 1. && uv.y < 1.) ? texture(uRel2, uv).g : -1e3;
     float lit = smoothstep(-.03, .06, p.y - yS);
+#endif
     float dens;
     vec3 L;
-#ifdef ARCHIPEL
+#ifdef SUSPENDU
+    dens = .05 + .55 * exp(-max(p.y - MER_Y + .3, 0.) / 1.1) + .05 * exp(-abs(p.z) * .8);   // la brume basse, un voile autour de la pile : les plateaux y découpent des pans d'ombre
+    L = uSunCol * lit * ph * 1.3;
+#elif defined(ARCHIPEL)
     dens = .04 + .6 * exp(-max(p.y + 2.6, 0.) / 1.25);               // la lune dans la brume : des pans d'ombre
     L = uSunCol * lit * ph * 1.2;
 #else
@@ -526,5 +570,5 @@ void main(){
   o = vec4(col, 1.);
 }`;
 
-  window.SABLE_GLSL = { VS_FOND, VS_PLEIN, FS_RELIEF, VS_TERRAIN, FS_TERRAIN, VS_LOIN, FS_LOIN, FS_CIEL, VS_GRAIN, FS_GRAIN, FS_AIR, FS_BAS, FS_HAUT, FS_COMPO };
+  window.SABLE_GLSL = { TETE, OUTILS, SCENE, VS_FOND, VS_PLEIN, FS_RELIEF, VS_TERRAIN, FS_TERRAIN, VS_LOIN, FS_LOIN, FS_CIEL, VS_GRAIN, FS_GRAIN, FS_AIR, FS_BAS, FS_HAUT, FS_COMPO };
 })();

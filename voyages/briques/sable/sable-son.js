@@ -16,6 +16,7 @@
     let c = null, maitre = null, on = false;
     let blanc = null, brun = null, rose = null, grains = null;
     let filetG = null, filetF = null, couleeG = null, couleeF = null, froisG = null, ventG = null, ventF = null, chantG = null, chantO = null, chantV = null, gesteG = null, gesteF = null, bus = null;
+    let pluieG = null, pluieF = null, gouttesG = null;
     function bruit(sec, f) { const b = c.createBuffer(1, Math.round(c.sampleRate * sec), c.sampleRate), d = b.getChannelData(0); f(d); return b; }
     function boucle(buf, filtre, gain) { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(filtre); filtre.connect(gain); gain.connect(maitre); s.start(0, Math.random() * buf.duration); return s; }
     function biquad(type, f, q) { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q || 0.7; return b; }
@@ -48,6 +49,9 @@
       chantV = c.createOscillator(); chantV.frequency.value = 6.5; const vg = gain(2.2); chantV.connect(vg); vg.connect(chantO.frequency);
       const cf = biquad('lowpass', 380, 1.2); chantG = gain(0); chantO.connect(cf); cf.connect(chantG); chantG.connect(maitre); chantO.start(); chantV.start();
       gesteF = biquad('bandpass', 1200, 0.8); gesteG = gain(0); boucle(blanc, gesteF, gesteG);
+      // la pluie : un souffle aigu et des gouttes (les clics du ruissellement, plus clairsemés et plus aigus)
+      pluieF = biquad('highpass', 2600, 0.6); pluieG = gain(0); boucle(rose, pluieF, pluieG);
+      const gf = biquad('bandpass', 4200, 1.4); gouttesG = gain(0); boucle(grains, gf, gouttesG);
       bus = gain(0.5); bus.connect(maitre);
       return true;
     }
@@ -92,10 +96,58 @@
       const v = Math.max(0, son.vent);
       ventG.gain.setTargetAtTime(0.012 + v * 0.03 * (0.5 + rafale), t, 0.4);
       ventF.frequency.setTargetAtTime(380 + v * 220 + rafale * 160, t, 0.6);
-      for (const e of son.evts || []) evenement(e);
+      // l'Archipel : la pluie
+      if (son.pluie !== undefined) {
+        const p = Math.min(2.5, Math.max(0, son.pluie));
+        pluieG.gain.setTargetAtTime(p * 0.016, t, 0.8); pluieF.frequency.setTargetAtTime(2200 + p * 600, t, 1);
+        gouttesG.gain.setTargetAtTime(Math.min(1, p) * 0.03, t, 0.8);
+      }
+      let n = 0;
+      for (const e of son.evts || []) { if (Array.isArray(e)) { if (n++ < 6) evenement(e[0], e[1]); } else evenement(e); }
     }
-    function evenement(n) {
+    // un grincement : frottement collé-glissé (une dent de scie hachée à 25-60 Hz) dans une résonance de métal
+    function grince(k) {
+      if (!on || !c) return;
+      const t = c.currentTime + Math.random() * 0.03, dur = 0.12 + k * 0.45 + Math.random() * 0.15, f0 = 150 + Math.random() * 120;
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * (1.1 + Math.random() * 0.3), t + dur);
+      const hache = c.createGain(); hache.gain.value = 0.5;
+      const l = c.createOscillator(); l.type = 'square'; l.frequency.setValueAtTime(26 + Math.random() * 30, t); l.frequency.linearRampToValueAtTime(40 + Math.random() * 30, t + dur);
+      const lg = c.createGain(); lg.gain.value = 0.5; l.connect(lg); lg.connect(hache.gain);
+      const bp = biquad('bandpass', 700 + Math.random() * 900, 5), bp2 = biquad('peaking', 2400, 3); bp2.gain.value = 6;
+      const v = c.createGain(); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.05 * (0.3 + k), t + 0.04); v.gain.setValueAtTime(0.05 * (0.3 + k), t + dur * 0.7); v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(hache); hache.connect(bp); bp.connect(bp2); bp2.connect(v); v.connect(bus);
+      o.start(t); l.start(t); o.stop(t + dur + 0.05); l.stop(t + dur + 0.05);
+    }
+    // des maillons qui s'entrechoquent
+    function maillons(k, n) {
+      if (!on || !c) return;
+      for (let i = 0; i < n; i++) {
+        const t = c.currentTime + i * (0.03 + Math.random() * 0.07), s_ = c.createBufferSource(); s_.buffer = blanc;
+        const f = biquad('bandpass', 2800 + Math.random() * 2600, 9), v = c.createGain(), g = 0.035 * k * (1 - i / (n + 1));
+        v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(g, t + 0.002); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.09 + Math.random() * 0.08);
+        s_.connect(f); f.connect(v); v.connect(bus); s_.start(t, Math.random() * 2); s_.stop(t + 0.2);
+      }
+    }
+    // la butée : deux partiels inharmoniques de bronze, vite éteints
+    function cloche(k) {
+      if (!on || !c) return;
+      const t = c.currentTime;
+      [[310 + Math.random() * 40, 1, 0.9], [790 + Math.random() * 90, 0.5, 0.5], [1630, 0.25, 0.3]].forEach(([f, a, d]) => {
+        const o = c.createOscillator(), v = c.createGain(); o.frequency.value = f;
+        v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.05 * k * a, t + 0.004); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(v); v.connect(bus); o.start(t); o.stop(t + d + 0.05);
+      });
+    }
+    function evenement(n, k) {
+      k = k === undefined ? 1 : Math.max(0.1, Math.min(1, k));
       switch (n) {
+        case 'grince': grince(k); if (k > 0.4) maillons(k * 0.5, 2); break;
+        case 'bascule': grince(1); setTimeout(() => grince(0.7), 140); maillons(1, 7); salve(0.08 * k, 300, 1.2, 0.6, 'lowpass', 120); break;
+        case 'butee': cloche(k); maillons(k, 4); break;
+        case 'choc': ton(58 + Math.random() * 10, 0.35, 0.12 * k, 38); salve(0.12 * k, 420, 0.7, 0.6, 'lowpass', 150); break;
+        case 'cliquet': maillons(0.5, 2); salve(0.04, 2600, 0.08, 4, 'bandpass'); break;
+        case 'pousse': salve(0.06, 500, 0.25, 0.8, 'lowpass', 200); maillons(0.6, 3); break;
+        case 'pluie': salve(0.05, 3500, 1.5, 0.5, 'highpass', 2000); break;
         case 'breche': ton(60, 0.6, 0.3, 32); salve(0.3, 380, 1.4, 0.6, 'lowpass', 140); salve(0.12, 2200, 0.9, 0.7, 'bandpass', 900); break;
         case 'impact': ton(70, 0.4, 0.18, 40); salve(0.2, 500, 0.9, 0.6, 'lowpass', 160); break;
         case 'balai': salve(0.12, 1400, 0.35, 0.8, 'bandpass', 500); break;

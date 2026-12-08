@@ -1,18 +1,20 @@
-# Le sable — notes de fusion (lot 3, 08/12/2026)
+# Le sable — notes de fusion (lot 3, puis lot 3 bis : l'Archipel suspendu, 08/12/2026)
 
 Ouvrir `index.html` (scripts séparés) ou `sable-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`) directement en file:// : aucune étape de construction, aucun accès réseau, aucune police, aucune image. JavaScript simple (pas de modules ES), dans cet ordre :
 
 | Fichier | Rôle | Taille |
 |---|---|---|
-| `sable-noyau.js` | la simulation, sans DOM : champ de hauteur 320 × 200, avalanches, vent, grains, gestes, état chaud ; une seule fonction `SABLE_NOYAU`, lancée dans un worker (sa source) ou dans la page (repli) | 58 Ko |
-| `sable-chaud.js` | deux paysages déjà formés (Dunes : 1 min de sable, Archipel : 5 min), compressés | 259 Ko |
-| `sable-glsl.js` | tous les nuanceurs : relief, terrain, désert lointain, ciel, grains, air, halo, composition | 29 Ko |
-| `sable-son.js` | le son du sable, fabriqué sur l'appareil, et le souffle au micro | 12 Ko |
-| `sable-repli.js` | sans WebGL2 : le même sable vu de dessus, en canevas 2D | 4 Ko |
-| `sable-moteur.js` | le moteur : worker, images, rendu WebGL2, doigt, caméra ; API `SABLE.creer(hôte, réglages)` | 38 Ko |
+| `sable-noyau.js` | la simulation des Dunes, sans DOM : champ de hauteur 320 × 200, avalanches, vent, grains, gestes, état chaud ; la boucle du worker (commune aux deux scènes) ; une seule fonction `SABLE_NOYAU`, lancée dans un worker (sa source) ou dans la page (repli) | 58 Ko |
+| `sable-suspendu.js` | la simulation de l'Archipel suspendu (lot 3 bis), sans DOM : plateaux à loquet, sable et eau sur chaque plateau, bassin à strates, tourbillon, pluie, gestes, état chaud ; fonction `SABLE_SUSPENDU`, ajoutée à la source du worker | 76 Ko |
+| `sable-chaud.js` | deux états déjà formés (Dunes : 1 min de sable ; Archipel : l'instant le plus tendu entre 8 et 11 min de sable), compressés | 214 Ko |
+| `sable-glsl.js` | tous les nuanceurs : relief, terrain, désert lointain, ciel, grains, air, halo, composition | 30 Ko |
+| `sable-son.js` | le son du sable, fabriqué sur l'appareil, et le souffle au micro | 16 Ko |
+| `sable-repli.js` | sans WebGL2 : les Dunes vues de dessus, l'Archipel vu de côté, en canevas 2D | 9 Ko |
+| `sable-suspendu-rendu.js` | le rendu de l'Archipel suspendu : maillages du mât, des bras, des plateaux, des anses et des quilles, maillons en instances, sable des plateaux, vitrine, verre, grains | 42 Ko |
+| `sable-moteur.js` | le moteur : worker, images, rendu WebGL2, doigt, caméra ; API `SABLE.creer(hôte, réglages)` | 53 Ko |
 | `sable-page.js` | la page : scènes, outils, réglages, son, micro, immersion, mémoire des réglages | 12 Ko |
-| `index.html` | la page et sa feuille de style | 13 Ko |
-| `sable-autonome.html` | tout ce qui précède dans un seul fichier | 424 Ko |
+| `index.html` | la page et sa feuille de style | 14 Ko |
+| `sable-autonome.html` | tout ce qui précède dans un seul fichier | 522 Ko |
 
 Aucune bibliothèque tierce n'est incluse (pas de fichier LICENCE à joindre). Pour les essais : `window.__sable` (état, cases du champ, projection à l'écran) et un paramètre de diagnostic `?sans=terrain,halo,air,grains,relief,loin,ciel,compo,envoi,calcul` qui saute des passes pour mesurer leur coût ; `?scene=archipel` et `?lumiere=rasante|lune` ouvrent directement une scène ou une lumière. Crédits et provenance : `voyages/CREDITS.md`, section « Lot 3 — sable ».
 
@@ -60,7 +62,7 @@ Lu dans `App.tsx`, `sim/`, `render/`, `scenes/`, `interaction/` de chaque versio
 - **Grains filés** : segments doux étirés par la vitesse (1/75 s de pose) ; le filet devient un fil continu, les gerbes des traits fins, la poussière des bouffées molles qui gonflent ; diffusion avant de Henyey-Greenstein, forte à contre-jour ; chaque grain est « rembobiné » le long de sa vitesse jusqu'à l'instant affiché, pour rester d'accord avec le relief qui glisse entre deux images.
 - **Air** (au tiers de la définition) : la poussière basse diffuse le soleil là où elle est au-dessus de la hauteur d'ombre ; les crêtes y découpent des pans d'ombre.
 - **Composition** : halo, profondeur de champ douce (le flou vient du premier palier du halo ; la mise au point suit l'impact du filet), ACES, vignetage, tramage.
-- **L'Archipel refait** : les terrasses deviennent des **colonnes de grès lissé** (strates fines et souples, rebord arrondi, pied évasé, un épaulement plus bas qui recueille le sable) qui montent d'une **mer de nuages** argentée par la lune, avec une lueur chaude dans les trouées ; la brume est intégrée exactement le long du rayon (densité exponentielle en hauteur) et le fond y tend vers la même couleur, si bien que le bord du champ disparaît ; ciel étoilé, voie lactée diffuse, lune. Les terrasses en blocs de v1/v3 posées sur un socle commun ne sont pas gardées : vues de profil elles faisaient un plateau de jeu.
+- **L'Archipel refait** (lot 3, **remplacé au lot 3 bis**, voir plus bas) : les terrasses deviennent des **colonnes de grès lissé** (strates fines et souples, rebord arrondi, pied évasé, un épaulement plus bas qui recueille le sable) qui montent d'une **mer de nuages** argentée par la lune, avec une lueur chaude dans les trouées ; la brume est intégrée exactement le long du rayon (densité exponentielle en hauteur) et le fond y tend vers la même couleur, si bien que le bord du champ disparaît ; ciel étoilé, voie lactée diffuse, lune. Les terrasses en blocs de v1/v3 posées sur un socle commun ne sont pas gardées : vues de profil elles faisaient un plateau de jeu.
 
 **Le sable (noyau)** :
 - **mouiller** : +1,45 de tangente (le sable tient à ~65°), l'eau suit le sable qui coule et se dilue sous le sable sec ; elle sèche en ~85 s et la forme s'effondre ;
@@ -101,7 +103,7 @@ Où passe le temps à 1280 × 800 (Dunes, en sautant une passe à la fois) : ter
 ## Ce qui reste fragile
 
 - **Aucune mesure sur tablette.** Le terrain est la passe la plus chère par pixel ; sur un GPU modeste en haute densité, la baisse « tôt, au plus deux fois » (×0,8) est le seul garde-fou.
-- **L'Archipel est moins abouti que les Dunes.** Les colonnes de grès et la mer de nuages forment une nuit cohérente, mais les colonnes restent un peu régulières (des fûts, surtout en portrait où la caméra voit leurs flancs éclairés par la lune) ; leur forme vient d'un socle procédural, pas d'une érosion.
+- **L'Archipel** : voir les fragilités de l'Archipel suspendu, plus bas.
 - **L'évolution à long terme des Dunes** : le filet bâtit des cônes, le vent les étire lentement en dunes ; il faut des dizaines de minutes pour qu'une vraie dune de vent se forme, et les grands cônes montrent un peu l'anisotropie de la grille (arêtes en pyramide). L'état chaud ne dure qu'une minute, pour garder les cordons sinueux du départ ; « Nouveau paysage » repart d'un relief neuf.
 - **Les réglages du sable sont fins** : nappe de 5 cm, reptation faible, gouvernance de la déflation, restitution du filet ; ils ont été choisis par mesures sous Node sur 8 à 20 min et à l'œil, pas sur des heures.
 - **Les grains** : 16 000 au plus (au-delà, les nouveaux ne naissent pas) ; à cadence très basse, leur traînée suit la vitesse au moment de l'image reçue.
@@ -109,6 +111,82 @@ Où passe le temps à 1280 × 800 (Dunes, en sautant une passe à la fois) : ter
 - **`DecompressionStream`** est nécessaire pour l'état chaud ; sans lui, le paysage part du relief procédural (cordons), ce qui reste joli.
 - Le worker « blob » en file:// marche dans Chromium ; ailleurs, la simulation passe dans la page (vérifié : elle tourne, plus lentement).
 - `sable-chaud.js` est à recalculer si le noyau change de socle ou de format (outil `chaud.js` du lot, hors dépôt) ; un état chaud au mauvais format est ignoré sans erreur.
+
+## L'Archipel suspendu (lot 3 bis)
+
+L'Archipel du lot 3 (colonnes de grès sur une mer de nuages) était beau mais n'avait rien à attendre : des plateaux espacés, un sable qui coule sans événement. Il est remplacé par une machine à suspense, dans la même nuit (lune, étoiles, mer de nuages, lueur chaude des trouées). Le chemin des Dunes n'est pas touché : la scène a son propre noyau (`sable-suspendu.js`, lancé dans le même worker que `sable-noyau.js`) et son propre rendu (`sable-suspendu-rendu.js`) ; le moteur ne fait qu'aiguiller. L'ancien socle en terrasses reste dans `sable-noyau.js` (fonction `Monde('archipel')`), inutilisé, pour ne pas modifier le chemin des Dunes.
+
+### Ce qu'on voit
+
+Un mât de bronze sort de la mer de nuages. Cinq **plateaux** y pendent, chacun par une chaîne accrochée au bout d'un bras, les uns sous les autres, en quinconce (deux colonnes). Chaque plateau est un bac de bronze patiné (rebords de 7 cm devant et derrière, murets de 5 cm aux bouts percés d'un **bec** de 36 cm), qui pivote sur l'axe de son **anse** ; une **quille** (un lest poli au bout d'une tige) pend dessous. Un **filet** de sable tombe sur le plateau du haut ; un **nuage** dérive au-dessus et **arrose** ; en bas, une **vitrine** mince (deux verres, 4,5 m × 1,9 m) recueille ce qui tombe et le garde en **strates** colorées ; elle se vide lentement par deux orifices, et un **tourbillon** de sable lumineux remonte en hélice autour du mât, puis s'élance en arc jusqu'au point de chute du filet.
+
+### Comment le suspense est construit
+
+- **Un loquet à friction** retient chaque plateau. Tant qu'il tient, le moment du sable (calculé case par case, eau comprise : la pluie alourdit) lutte contre une friction de Coulomb (statique, puis cinétique à 60 %) et un ressort raide : le plateau **penche à petits coups** d'un demi-degré (glissement collé). Chaque coup grince, fait frémir la chaîne et secoue le sable : quelques grains filent vers le bord bas. Plus la charge monte, plus les coups sont fréquents et forts.
+- **Le moment et le côté restent incertains** : le seuil du loquet **respire** (deux sinus de 41 et 17 s, ±20 %) ; le filet se promène sur le plateau du haut (et s'approche parfois d'un bec) ; les rideaux venus d'en haut arrivent où le plateau supérieur a basculé ; une charge trop lourde (capacité de 0,14 à 0,25 m³ selon le plateau, elle aussi respirante) **écrase** le loquet et le plateau part d'un côté tiré au hasard (pondéré par le déséquilibre).
+- **Le basculement** : quille faible (70 % du seuil), le plateau relâché part jusqu'à la butée (53°), choc et rebond, la chaîne se tend puis rebondit quand la charge s'en va ; le sable glisse vers le bas, s'entasse contre le muret et sort **par le bec en filet épais** pendant 3 à 8 s ; une couche mince glisse sur le bronze lisse dès ~20°, même mouillée. Vidé, le plateau remonte et le loquet le rattrape sous 26° ; s'il reste penché avec du sable mouillé collé, il tremble sur sa chaîne jusqu'à se vider.
+- **Les cascades en chaîne** : le filet d'un bec tombe sur un plateau plus bas, souvent loin de son axe, qui peut céder à son tour (chaînes mesurées jusqu'à 5 plateaux en quelques secondes), ou dans la vitrine.
+- **La caméra** suit le plateau le plus tendu (mise au point en portrait, cadrage qui glisse en paysage).
+
+### L'eau
+
+Le nuage arrose à débit variable : réglage « non, lente, moyenne, averse, auto » (auto : accalmies et averses de 35 à 105 s) ; un toucher avec l'outil Arroser lance une averse de quelques secondes et le nuage suit le doigt. L'eau s'infiltre dans la peau du sable (6 cm) ; la cohésion monte avec l'humidité (tangente +2,3 : ~72°), plafonne, puis tombe quand le sable est gorgé (boue, ~17°). Saturé, le sable laisse ruisseler l'eau, qui creuse des ravines et repart du bec en gouttes chargées de sable : elles bâtissent des **tours en gouttes** au même endroit du plateau du dessous. Le sable sèche en ~80 s et s'effondre. Dans la vitrine, l'eau descend en fronts humides (plus sombres), le sable humide tient en parois et en surplombs que la vidange creuse en caves, jusqu'à l'effondrement ; noyé, il glisse en lobes.
+
+### Le bassin à strates et la boucle
+
+Chaque plateau teinte en ~7 s le sable qu'il porte d'une couleur de la palette (ivoire, ocre, terre cuite, prune, gris d'ardoise, olive), qui dérive lentement (un tour en ~22 min) : chaque basculement dépose dans la vitrine une couche de la couleur de son plateau, mêlée de ce qu'il venait de recevoir. L'automate en coupe (256 × 106 cases de 1,76 cm, 80 cm de volume par case en profondeur) fait les talus, les drapés, les roulements. La vidange (débit constant, réglé sur le niveau de la vitrine, ~7 cases par seconde) envoie pour chaque case vidée un vide qui remonte d'un coup le long d'une marche au hasard (diffusion des vides) : les couches se plient en entonnoirs sans se brouiller. Deux orifices alternent toutes les 2 à 4 minutes. Le sable vidé (et celui tombé dans la brume) remonte par le tourbillon en 9 à 14 s, rejoint une réserve, et le filet en coule à `Q = 0,0048 · R / (R + 0,18)` m³/s, modulé par une enveloppe lente : rien ne se vide, rien ne déborde, sans remise à zéro.
+
+### Gestes
+
+| Outil | Archipel |
+|---|---|
+| Pousser (nouveau) | toucher un plateau : il plonge du côté touché et oscille (±5 à 10°) ; sur un plateau déjà tendu (au-delà de 55 % du seuil), l'appui le provoque : il bascule ; glisser : le plateau se balance au bout de sa chaîne |
+| Arroser (nouveau) | le nuage suit le doigt ; un toucher lance une averse |
+| Sculpter, Mouiller, Souffler | sur le sable du plateau touché (sillon et digues, balayage ; mouiller : cohésion ; souffler : le sable vole, une partie tombe par-dessus bord et le plateau s'écarte un peu) |
+| Filet | déplace le point de chute du filet (au-delà du plateau du haut, le filet tombe sur ceux du dessous) |
+| bouton « Basculer » | le plateau le plus chargé lâche |
+
+Digue et Brèche n'ont plus de sens dans l'Archipel (plus de terrasses) ; ils restent dans les Dunes.
+
+### Son
+
+Grincement du loquet et de l'anse (une dent de scie hachée à 25–60 Hz, comme un frottement collé-glissé, dans une résonance de métal), cliquetis de maillons, choc de bronze à la butée (partiels inharmoniques), coup sourd quand une cascade arrive sur un plateau, petit déclic du loquet, pluie (souffle aigu et gouttes) ; la coulée et le ruissellement du filet viennent du son des Dunes. Discret, coupé par défaut. Non écouté (banc sans sortie audio) ; vérifié : il s'allume et tourne sans erreur.
+
+### Réglages principaux (`sable-suspendu.js`)
+
+| | |
+|---|---|
+| Plateaux (x, y, largeur, seuil du loquet en m³·m, capacité en m³) | (0, 5,55, 1,6, 0,0165, 0,14) ; (−0,75, 4,3, 1,9, 0,016, 0,17) ; (1,0, 3,05, 1,9, 0,016, 0,17) ; (−0,8, 1,8, 2,1, 0,021, 0,21) ; (0,6, 0,7, 2,2, 0,026, 0,25) ; profondeur = 38/62 de la largeur |
+| Quille, loquet | quille 0,7 × seuil ; ressort du loquet seuil / 0,075 rad ; friction statique 0,02 × masse (en m), cinétique 60 % ; réenclenchement sous 26° quand le moment est sous 45 % du seuil |
+| Sable | 64 × 40 cases par plateau ; talus 37° ± (désordre), arrêt 31° ; couche mince sur bronze 20° ; cohésion +2,3 ; boue −0,3 ; séchage ~80 s |
+| Grains | 1,6·10⁻⁵ m³ par grain de rideau ; filet ~950 grains/s ; pluie 420 gouttes/s au niveau 1 |
+| Vitrine | 256 × 106 cases ; vidange 6,8 cases/s × enveloppe × niveau ; marche des vides : 11 % à gauche, 11 % à droite par rang |
+
+### Mesures
+
+Mesuré sous Node (un cœur), bancs dans le bloc-notes (`lot3bis/outils/` : `endu.js`, `mouille.js`, `bassin.js`, `chaud.js`), et dans Chromium sans tête avec rendu GPU logiciel **SwiftShader**, comme au lot 3 (`gestes.js`, `tenue.js`, `cadence.js`, `sequence.js`, `repli.js`).
+
+- **Basculements** (Node, 10 min, trois graines, pluie automatique) : 27, 29 et 32 basculements, soit un toutes les 18 à 21 s ; en comptant une chaîne comme un seul épisode, un épisode toutes les ~30 à 35 s (premier intervalle maximal 84 à 137 s, minimal 1 s à l'intérieur d'une chaîne) ; tous les plateaux basculent (par plateau : 10–11, 4, 2–4, 4–7, 1–7) ; chaînes de 3 à 5 plateaux ; P0, sous le filet, reste penché ~22 % du temps, les autres 2 à 7 %.
+- **Eau** (Node, `mouille.js`) : sous l'averse, pentes humides de 62 à 70° contre 29 à 37° au sec ; jusqu'à 106 cases humides tenues à plus de 50°, des tours de 25 à 39 cm d'épaisseur qui montent et s'écroulent plusieurs fois en 3 minutes (le nombre de cases raides passe de 106 à 43, à 0, puis 51…) ; la pluie arrêtée, tout est retombé en 45 s.
+- **Bassin et boucle** (Node) : niveau de la vitrine entre 47 et 52 % sur 10 min ; bilan exact du sable (plateaux, eau chargée, vitrine, réserve, transit, grains en vol) : 0,4 % d'écart en 6 min ; ce qui tombe dans la brume (débord par-dessus les murets) : 0,5 à 0,6 m³ en 10 min contre 0,65 à 0,84 m³ dans la vitrine.
+- **Simulation** : 1,0 à 1,9 ms par pas de 1/60 s sous Node (le noyau des Dunes : 2,7 à 5 ms).
+- **Cadence** (SwiftShader, `sable-autonome.html`, rAF sur 4 s) : Archipel 10,5 i/s à 390 × 844 et 5,1 i/s à 1280 × 800 (l'ancien Archipel : 5,8 et 3,4) ; Dunes, inchangées, 8,9 et 4,1 i/s le même jour. À 1280 × 800, la scène elle-même coûte ~45 ms ; le reste est la composition et la présentation du canevas (en sautant la composition : 60 i/s).
+- **Tenue dans le navigateur** (390 × 844, 5 min réelles depuis l'état chaud, pluie automatique) : 14 basculements, tous les plateaux (6, 2, 2, 2, 2), chaînes jusqu'à 3, vitrine entre 60 et 63 %, réserve entre 0,09 et 0,23 m³, 2 600 à 4 900 grains, 10 i/s du début à la fin, aucune erreur, aucune requête. Captures `lot3bis/captures/tenue390-*.png`. Séquences d'un basculement naturel (`bascule.js`) : en portrait P0 → P2 → P4 (trois plateaux, le dernier verse dans la vitrine), en paysage P0 → P1.
+- **Démarrage** : l'état chaud est pris à l'instant le plus tendu (deux plateaux au-delà de 85 % de leur seuil) : le premier basculement arrive dans les premières secondes.
+- **Dunes intactes** : même banc qu'au lot 3 sur le fichier autonome (sillon, balayage, digue, mouiller, souffler, filet, avalanche, pause, onglet caché) : mêmes effets, aucune erreur ; capture identique à celle d'avant les changements (`lot3bis/captures/dunes-avant-apres.png`).
+- **Gestes** (événements tactiles à 390 × 844, souris à 1280 × 800, par les vrais boutons) : pousser, le plateau plonge à −10/−11° puis, tendu, bascule ; glisser le fait balancer (18 px à l'écran en portrait) ; arroser, le nuage va où le doigt l'emmène (−0,85 → 1,50 pour 1,5 visé) et la pluie passe de 0,55 à 1,05–1,20 ; filet, 0,61 → −0,45 pour −0,45 visé ; mouiller, humidité 0,15 → 0,97–0,98 ; sculpter, le sable baisse sous le trait en portrait (paysage : une cascade arrivait pendant le geste, la somme a monté) ; souffler, des grains se lèvent ; bouton Basculer, +1 basculement ; réglage de la pluie suivi ; aller-retour Dunes ↔ Archipel sans erreur.
+- **Repli** : sans WebGL2, l'Archipel vu de côté en canevas 2D (plateaux inclinés avec le profil de leur sable, chaînes, quilles, vitrine, grains), sans erreur ; sans worker, la simulation tourne dans la page, sans erreur.
+
+**Supposé, non mesuré** : la fluidité sur une vraie tablette (même remarque qu'au lot 3 : SwiftShader calcule tout sur le processeur) ; le son à l'oreille.
+
+### Fragilités
+
+- **Les réglages sont serrés** : seuil, quille, capacité, prise du loquet, débit de vidange et du filet se répondent ; ils ont été choisis par mesures sous Node sur 10 à 20 minutes et trois graines, pas sur des heures. Un plateau du haut trop arrosé peut rester penché une dizaine de secondes (sable mouillé collé, jusqu'à ce qu'il tremble) ; un plateau qui reçoit des cascades bien centrées (P1) s'alourdit longtemps puis lâche gros, rarement.
+- **Le sable tombé dans la brume** (débords par-dessus les murets pendant les grands déversements) ne fait pas de strate ; il revient par le tourbillon. Le muret plus haut ou la vitrine plus profonde réduisaient la perte mais retenaient le sable (plateaux longtemps penchés) ou montraient le dessus du bassin en bandes (la vitrine est un automate en coupe : son dessus, extrudé, faisait des toits en origami).
+- **L'automate de la vitrine** reste une coupe : le dessus du sable derrière la vitre est dessiné dans l'ombre de la lèvre ; les cœurs d'entonnoir sont mêlés (réaliste, mais grenu de près).
+- **Les plateaux sont petits à l'écran** en paysage (cadre serré qui glisse vers le plateau tendu : la vitrine ou le nuage sortent parfois du cadre) ; en portrait toute la pile tient.
+- **L'état chaud** ne garde ni les grains en vol ni le sable en transit (quelques centièmes de m³) ; il est à recalculer si `sable-suspendu.js` change de format (`lot3bis/outils/chaud.js`).
+- Les crochets de mesure (`M.debug`, `bilan()`) restent dans le noyau, inactifs hors des bancs.
 
 ## Pour l'adapter plus tard à Fascinations (non fait dans ce lot)
 

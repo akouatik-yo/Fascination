@@ -27,12 +27,13 @@
       cam: { large: { pos: [0.35, 2.35, 6.9], vise: [0, 0.12, -0.8], fov: 32, derive: [0.2, 0.06] }, haut: { pos: [6.4, 3.3, 1.6], vise: [-0.9, 0.15, -0.5], fov: 46, derive: [0.1, 0.05], cote: true } },
     },
     archipel: {
-      titre: 'Archipel', pal: ['#E6D8C0', '#D2B48C', '#C4A2B8', '#9FB0C8', '#E0C8A4'], bed: '#5E5868', loin: false, glow: mul([1.0, 0.45, 0.16], 0.9), mist: mul([1.0, 0.47, 0.2], 0.16),
-      lumiere: { sun: nrm([0.42, 0.42, -0.8]), sunCol: mul([0.7, 0.8, 1.0], 1.5), skyHi: mul([0.012, 0.018, 0.045], 1), skyLo: mul([0.05, 0.025, 0.014], 1), hor: mul([0.03, 0.032, 0.06], 1), bounce: mul([0.02, 0.022, 0.035], 1), fogK: 0.01, haze: 1, expo: 1.2 },
-      cam: { large: { pos: [0.3, 5.2, 11.4], vise: [0.1, 1.6, -0.8], fov: 40, derive: [0.3, 0.1] }, haut: { pos: [10.8, 6.0, 1.3], vise: [-0.6, 1.0, -0.3], fov: 54, derive: [0.12, 0.08], cote: true } },
+      titre: 'Archipel', pal: ['#E6D8C0', '#D2B48C', '#C4A2B8', '#9FB0C8', '#E0C8A4'], bed: '#5E5868', loin: false, glow: mul([1.0, 0.45, 0.16], 0.3), mist: mul([1.0, 0.55, 0.3], 0.07),
+      lumiere: { sun: nrm([-0.72, 0.45, 0.52]), sunCol: mul([0.84, 0.88, 1.0], 1.35), skyHi: mul([0.014, 0.02, 0.05], 1), skyLo: mul([0.05, 0.026, 0.016], 1), hor: mul([0.035, 0.038, 0.07], 1), bounce: mul([0.02, 0.022, 0.035], 1), fogK: 0.008, haze: 1, expo: 1.5 },
+      // la pile se cadre d'elle-même (camera) ; ces valeurs ne servent qu'au repli
+      cam: { large: { pos: [0, 4, 14], vise: [0, 2.6, 0], fov: 40, derive: [0.3, 0.1] }, haut: { pos: [0, 4, 15], vise: [0, 2.6, 0], fov: 40, derive: [0.1, 0.05] } },
     },
   };
-  const COUL_OUTIL = { sculpter: [1.0, 0.86, 0.6], digue: [0.45, 0.95, 0.75], breche: [1.0, 0.42, 0.25], mouiller: [0.45, 0.75, 1.0], souffler: [0.95, 0.95, 1.0], filet: [1.0, 0.8, 0.45] };
+  const COUL_OUTIL = { pousser: [1.0, 0.9, 0.7], arroser: [0.45, 0.75, 1.0], sculpter: [1.0, 0.86, 0.6], digue: [0.45, 0.95, 0.75], breche: [1.0, 0.42, 0.25], mouiller: [0.45, 0.75, 1.0], souffler: [0.95, 0.95, 1.0], filet: [1.0, 0.8, 0.45] };
 
   /* ───────── filtre One Euro (Casiez, Roussel, Vogel 2012), repris de briques/lave ───────── */
   function unEuro(minCutoff, beta, dCutoff) {
@@ -60,7 +61,8 @@
       if (dernier) page.handle(dernier);
     };
     try {
-      const src = '"use strict";\n' + NOYAU.toString() + '\nconst B = SABLE_NOYAU().boucle((m, tr) => postMessage(m, tr), 0);\nonmessage = (e) => B.handle(e.data);\n';
+      const su = window.SABLE_SUSPENDU ? window.SABLE_SUSPENDU.toString() + '\n' : '';
+      const src = '"use strict";\n' + NOYAU.toString() + '\n' + su + 'const B = SABLE_NOYAU().boucle((m, tr) => postMessage(m, tr), 0);\nonmessage = (e) => B.handle(e.data);\n';
       url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       worker = new Worker(url);
       worker.onmessage = (e) => { entendu = true; recevoir(e.data); };
@@ -116,12 +118,14 @@
     const def = (src, d) => src.replace('precision highp int;\n', 'precision highp int;\n' + d);
     prog('relief', G.VS_PLEIN, def(G.FS_RELIEF, lineaire ? '#define LINEAIRE\n' : ''));
     // une variante par scène : pas de branche de scène à l'exécution (les GPU logiciels exécutent les deux côtés)
-    for (const [suf, d] of [['', ''], ['_a', '#define ARCHIPEL\n']]) {
-      prog('terrain' + suf, def(G.VS_TERRAIN, d), def(G.FS_TERRAIN, d));
-      prog('ciel' + suf, G.VS_FOND, def(G.FS_CIEL, d));
-      prog('grain' + suf, def(G.VS_GRAIN, d), def(G.FS_GRAIN, d));
-      prog('air' + suf, G.VS_PLEIN, def(G.FS_AIR, d));
-    }
+    prog('terrain', G.VS_TERRAIN, G.FS_TERRAIN);
+    prog('ciel', G.VS_FOND, G.FS_CIEL);
+    prog('grain', G.VS_GRAIN, G.FS_GRAIN);
+    prog('air', G.VS_PLEIN, G.FS_AIR);
+    // l'Archipel suspendu : son ciel (mer de nuages plus bas) et son air (ombres des plateaux) ; le reste dans sable-suspendu-rendu.js
+    const dS = '#define ARCHIPEL\n#define SUSPENDU\n';
+    prog('ciel_a', G.VS_FOND, def(G.FS_CIEL, dS));
+    prog('air_a', G.VS_PLEIN, def(G.FS_AIR, dS));
     prog('loin', G.VS_LOIN, G.FS_LOIN);
     prog('bas', G.VS_PLEIN, G.FS_BAS);
     prog('haut', G.VS_PLEIN, G.FS_HAUT);
@@ -195,6 +199,8 @@
       return t;
     })();
     gl.bindVertexArray(null);
+    const lierBruit = (P) => { if (P.u.uBruit) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tBruit); gl.uniform1i(P.u.uBruit, 6); } };
+    const RS = window.SABLE_SUSPENDU_RENDU ? window.SABLE_SUSPENDU_RENDU.creer(gl, { G, prog, tex, lineaire, uScene: (P, s) => uScene(P, s), lierBruit }) : null;
 
     let W = 1, H = 1, cible = null;
     function tailles(w, h) {
@@ -222,6 +228,7 @@
 
     let courant = 0, aRecu = false;
     function champ(img) {
+      if (img.suspendu) { if (RS) RS.champ(img); return; }
       if (sans.has('envoi') && aRecu) return;
       courant ^= 1;
       gl.bindTexture(gl.TEXTURE_2D, tH[courant]); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NZ, gl.RED, gl.FLOAT, img.h);
@@ -252,10 +259,13 @@
     const sans = new Set((new URLSearchParams(location.search).get('sans') || '').split(','));   // diagnostic : passes sautées
     // s : { L (lumière), pal, bed, glow, cam, VP, IVP, t, scene, mix, filet, curseur, curCol, tau, focus, expo, halo, air, dof, loin, eclats }
     function dessiner(s) {
-      if (!aRecu) return;
+      const susp = s.scene === 'archipel' && RS;
+      if (susp ? !RS.recu : !aRecu) return;
       frame++;
       tailles(canvas.width, canvas.height);
+      s.W = W; s.H = H;
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      if (susp) { dessinerSuspendu(s); return; }
       // 1. le relief
       gl.bindFramebuffer(gl.FRAMEBUFFER, fRel); gl.viewport(0, 0, NX, NZ);
       let P = progs.relief; gl.useProgram(P.p); gl.bindVertexArray(vaoV);
@@ -329,8 +339,58 @@
       gl.uniform1f(P.u.uTime, s.t); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDofK, s.dof);
       if (!sans.has('compo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    // l'Archipel suspendu : plateaux, métal, vitrine, ciel, grains, verre ; puis l'air, le halo et la composition communs
+    function dessinerSuspendu(s) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cible.fS); gl.viewport(0, 0, W, H);
+      gl.clearColor(0, 0, 0, 400); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      if (!sans.has('terrain')) RS.dessiner(s);
+      gl.depthMask(false);
+      let P = progs.ciel_a; gl.useProgram(P.p); uScene(P, s); gl.uniformMatrix4fv(P.u.uIVP, false, s.IVP);
+      gl.bindVertexArray(vaoV); if (!sans.has('ciel')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false);
+      if (!sans.has('grains')) RS.dessinerGrains(s);
+      RS.dessinerVerre(s);
+      gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      gl.bindVertexArray(vaoV);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cible.fAir); gl.viewport(0, 0, cible.aw, cible.ah);
+      P = progs.air_a; gl.useProgram(P.p); uScene(P, s); RS.uniformesPlateaux(P);
+      lier(0, cible.tS); gl.uniform1i(P.u.uImg, 0);
+      gl.uniformMatrix4fv(P.u.uIVP, false, s.IVP); gl.uniform2f(P.u.uRes, cible.aw, cible.ah); gl.uniform1f(P.u.uFrame, frame % 64); gl.uniform1f(P.u.uAir, s.air);
+      if (!sans.has('air')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      halo(s);
+    }
+    function halo(s) {
+      let P = progs.bas; gl.useProgram(P.p);
+      let src = cible.tS, sw = W, sh = H;
+      cible.bas.forEach((l, i) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.viewport(0, 0, l.w, l.h);
+        lier(0, src); lier(1, cible.tAir); gl.uniform1i(P.u.uT, 0); gl.uniform1i(P.u.uAir, 1);
+        gl.uniform2f(P.u.uTx, 1 / sw, 1 / sh); gl.uniform1f(P.u.uFirst, i === 0 ? 1 : 0);
+        if (!sans.has('halo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+        src = l.t; sw = l.w; sh = l.h;
+      });
+      P = progs.haut; gl.useProgram(P.p);
+      let petit = cible.bas[cible.bas.length - 1];
+      for (let i = cible.bas.length - 2; i >= 0; i--) {
+        const d = cible.haut[i];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h);
+        lier(0, petit.t); lier(1, cible.bas[i].t); gl.uniform1i(P.u.uSmall, 0); gl.uniform1i(P.u.uCur, 1);
+        gl.uniform2f(P.u.uTx, 1 / petit.w, 1 / petit.h); gl.uniform1f(P.u.uK, 1);
+        if (!sans.has('halo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+        petit = d;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+      P = progs.compo; gl.useProgram(P.p);
+      lier(0, cible.tS); lier(1, cible.tAir); lier(2, petit.t); lier(3, cible.bas[1] ? cible.bas[1].t : cible.bas[0].t);
+      gl.uniform1i(P.u.uScene, 0); gl.uniform1i(P.u.uAir, 1); gl.uniform1i(P.u.uBl, 2); gl.uniform1i(P.u.uFlou, 3);
+      gl.uniform2f(P.u.uRes, W, H); gl.uniform1f(P.u.uExpo, s.expo); gl.uniform1f(P.u.uBloom, s.halo / cible.bas.length); gl.uniform1f(P.u.uVig, 1);
+      gl.uniform1f(P.u.uTime, s.t); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDofK, s.dof);
+      if (!sans.has('compo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     function lire() { const px = new Uint8Array(4 * W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { px, W, H }; }
-    return { gl, champ, dessiner, lire, oublier() { aRecu = false; nG = 0; }, get lineaire() { return lineaire; }, perdu: () => gl.isContextLost() };
+    return { gl, champ, dessiner, lire, oublier() { aRecu = false; nG = 0; if (RS) RS.oublier(); }, get suspendu() { return !!RS; }, get lineaire() { return lineaire; }, perdu: () => gl.isContextLost() };
   }
 
   /* ═══════════════════ le moteur ═══════════════════ */
@@ -350,6 +410,8 @@
     // les images de la simulation
     let gen = 0, precedente = null, derniere = null, arrivee = 0, ecart = 1 / 30, recu = 0, ipsSim = 0;
     const hCPU = new Float32Array(N); let aH = false;
+    const SU = window.SABLE_SUSPENDU ? window.SABLE_SUSPENDU() : null;
+    const posesCPU = new Float32Array(SU ? SU.NP * 16 : 16), hpCPU = new Float32Array(SU ? SU.NP * SU.NC : 1);
     const quand = cfg.quandImage || null;
     // la page ne garde que l'image la plus récente et ne l'envoie au GPU qu'une fois par image affichée ;
     // les images dépassées sont rendues aussitôt au worker (qui n'en envoie pas plus de trois d'avance)
@@ -366,16 +428,18 @@
       const t = performance.now() / 1000;
       if (derniere) { const e = Math.min(0.25, Math.max(1 / 120, t - arrivee)); ecart += (e - ecart) * 0.3; }
       arrivee = t;
-      hCPU.set(img.h); aH = true;
+      if (img.h) { hCPU.set(img.h); aH = true; }
+      if (img.suspendu) { posesCPU.set(img.poses); hpCPU.set(img.hp); aH = true; }
       if (rendu) rendu.champ(img); else if (repli) repli.champ(img);
       if (precedente) rendre(precedente);
       precedente = derniere; derniere = img; recu++;
     }
+    const TAMPONS = ['h', 'a', 'b', 'g', 'hp', 'ap', 'bp', 'poses', 'bassin', 'profil'];
     function rendre(img) {
-      if (!img || !img.h) return;
-      const m = { type: 'rendre', h: img.h, a: img.a, b: img.b, g: img.g };
-      img.h = img.a = img.b = img.g = null;
-      run.envoyer(m, [m.h.buffer, m.a.buffer, m.b.buffer, m.g.buffer]);
+      if (!img || !img.g) return;
+      const m = { type: 'rendre' }, tr = [];
+      for (const k of TAMPONS) if (img[k] && img[k].buffer) { m[k] = img[k]; tr.push(img[k].buffer); img[k] = null; }
+      run.envoyer(m, tr);
     }
     function demarrer(neuf) {
       gen++; precedente = derniere = null; aH = false;
@@ -383,7 +447,7 @@
       if (rendu) rendu.oublier();
       const chaud = !neuf && window.SABLE_CHAUD && window.SABLE_CHAUD[cfg.scene];
       run.demarrer({ type: 'start', gen, scene: cfg.scene, chaud: chaud ? chaud.b64 : null, graineChaud: chaud ? chaud.graine : 0, pause: cfg.pause || document.hidden,
-        reglages: { vent: cfg.vent, debit: cfg.debit, auto: cfg.auto } });
+        reglages: { vent: cfg.vent, debit: cfg.debit, auto: cfg.auto, pluie: cfg.pluie || 'auto' } });
       if (/sans=[^&]*calcul/.test(location.search)) setTimeout(() => run.envoyer({ type: 'pause', pause: true }), 1500);
     }
 
@@ -403,7 +467,37 @@
     if (ro) ro.observe(hote); else addEventListener('resize', taille);
 
     let VP = null, IVP = null, camPos = [0, 0, 0], regX = 0, focus = 8, fovCourant = 0.6, coteX = false;
+    // l'Archipel suspendu : la pile entière en portrait ; en paysage, un cadre plus serré qui glisse vers ce qui se tend
+    let viseY = 1.0, interet = 1.0;
+    function cameraSuspendu(t) {
+      const asp = cssW / cssH, portrait = asp < 0.95;
+      const fov = 40 * Math.PI / 180, tv = Math.tan(fov / 2);
+      const yMin = -2.65, yMax = 8.55, xDemi = 2.55;
+      let dist = Math.max((yMax - yMin) / 2 / tv, xDemi / (tv * asp)) * 1.04;
+      let haut = (yMax - yMin) / 2;
+      if (!portrait) { dist *= 0.72; haut *= 0.72; }
+      // ce qui se tend : le plateau le plus près de céder, sinon le milieu de la pile
+      if (derniere && derniere.poses) {
+        let best = -1, by = 2.6;
+        for (let k = 0; k < SU.NP; k++) { const tn = derniere.poses[k * 16 + 6]; if (tn > best) { best = tn; by = derniere.poses[k * 16 + 1]; } }
+        const cible = best > 0.6 ? by - 0.9 : 1.0;
+        interet += (cible - interet) * 0.01;
+      }
+      const yc0 = (yMin + yMax) / 2, marge = (yMax - yMin) / 2 - haut;
+      viseY += (Math.max(yc0 - marge, Math.min(yc0 + marge, interet)) - viseY) * 0.03;
+      const yaw = 0.09 * Math.sin(t * 0.021) + 0.03 * Math.sin(t * 0.053), el = 0.2 + 0.025 * Math.sin(t * 0.031);
+      const vise = [0.1 * Math.sin(t * 0.017), viseY, -0.1];
+      camPos = [vise[0] + Math.sin(yaw) * Math.cos(el) * dist, vise[1] + Math.sin(el) * dist, vise[2] + Math.cos(yaw) * Math.cos(el) * dist];
+      // la mise au point suit le plateau le plus tendu
+      const fd = Math.hypot(camPos[0], camPos[1] - interet, camPos[2]);
+      focus += (fd - focus) * 0.03;
+      coteX = false;
+      const V = regard(camPos, vise), Pm = persp(fov, asp, 0.05, 300);
+      VP = mult(Pm, V); IVP = inv(VP); fovCourant = fov;
+      return { fov };
+    }
     function camera(t) {
+      if (cfg.scene === 'archipel' && SU) return cameraSuspendu(t);
       const S = SCENES[cfg.scene], portrait = cssW < cssH * 0.95, C = portrait ? S.cam.haut : S.cam.large;
       const src = derniere ? derniere.filet : [0, 0, 7, 0, 0, 0];
       regX += (src[0] * 0.45 - regX) * 0.006;
@@ -429,13 +523,68 @@
       const i = z0 * NX + x0, a = hCPU[i] + (hCPU[i + 1] - hCPU[i]) * gx, b = hCPU[i + NX] + (hCPU[i + NX + 1] - hCPU[i + NX]) * gx;
       return a + (b - a) * gz;
     }
-    function viser(cx, cy) {
-      if (repli) return repli.viser(cx, cy);
-      if (!IVP || !aH) return null;
+    function rayon(cx, cy) {
       const r = canvas.getBoundingClientRect();
       const x = ((cx - r.left) / r.width) * 2 - 1, y = -(((cy - r.top) / r.height) * 2 - 1);
       const a = xf(IVP, x, y, -1), b = xf(IVP, x, y, 1);
-      let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
+      let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; const L = Math.hypot(dx, dy, dz);
+      return [dx / L, dy / L, dz / L];
+    }
+    // hauteur du sable d'un plateau dans son repère (dernier champ reçu)
+    function hPl(k, lx, lz) {
+      const p = SU.PLATEAUX[k];
+      let gx = lx / p.dx + (SU.NXp - 1) / 2, gz = lz / p.dx + (SU.NZp - 1) / 2;
+      gx = Math.max(1, Math.min(SU.NXp - 2.001, gx)); gz = Math.max(1, Math.min(SU.NZp - 2.001, gz));
+      const x0 = gx | 0, z0 = gz | 0, fx = gx - x0, fz = gz - z0, i = k * SU.NC + z0 * SU.NXp + x0, h = hpCPU;
+      const a = h[i] + (h[i + 1] - h[i]) * fx, c = h[i + SU.NXp] + (h[i + SU.NXp + 1] - h[i + SU.NXp]) * fx;
+      return a + (c - a) * fz;
+    }
+    function versPl(k, x, y, z) {
+      const o = k * 16, th = posesCPU[o + 3], c = Math.cos(th), s = Math.sin(th), dx = x - posesCPU[o], dy = y - posesCPU[o + 1];
+      return [c * dx + s * dy, -s * dx + c * dy, z - posesCPU[o + 2]];
+    }
+    // le doigt sur l'Archipel : le premier plateau touché par le rayon (sable ou tôle), sinon le plan vertical de la pile
+    function viserSuspendu(cx, cy, garder) {
+      if (!IVP || !aH) return null;
+      const d = rayon(cx, cy), o = camPos;
+      let best = null;
+      for (let k = 0; k < SU.NP; k++) {
+        if (garder !== undefined && garder >= 0 && k !== garder) continue;
+        const P = SU.PLATEAUX[k];
+        let dessus = false;
+        for (let t = 2; t < 40; t += 0.012) {
+          const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t;
+          const q = versPl(k, x, y, z);
+          if (Math.abs(q[0]) > P.W / 2 || Math.abs(q[2]) > P.D / 2) { dessus = false; continue; }
+          const hs = hPl(k, q[0], q[2]);
+          if (q[1] > hs) { dessus = true; continue; }
+          // la surface traversée par le dessus ; un rayon entré sous la tôle passe son chemin
+          if (dessus) { if (!best || t < best.t) best = { t, x, y, z, plateau: k, lx: q[0], lz: q[2], ly: hs }; break; }
+          if (q[1] < -0.12) continue;
+          if (!best || t < best.t) best = { t, x, y, z, plateau: k, lx: q[0], lz: q[2], ly: hs };   // le chant de la tôle
+          break;
+        }
+      }
+      if (best) return best;
+      // pas de plateau sous le doigt : le plan vertical de la pile (z = 0)
+      if (Math.abs(d[2]) < 1e-4) return null;
+      const t = -o[2] / d[2], x = o[0] + d[0] * t, y = o[1] + d[1] * t;
+      let pk = -1, pd = 0.7;
+      for (let k = 0; k < SU.NP; k++) {
+        const q = versPl(k, x, y, 0), P = SU.PLATEAUX[k];
+        const dd = Math.hypot(Math.max(0, Math.abs(q[0]) - P.W / 2), q[1] - 0.05);
+        if (dd < pd) { pd = dd; pk = k; }
+      }
+      if (garder !== undefined && garder >= 0) pk = garder;
+      const r = { t, x, y, z: 0, plateau: pk, lx: 0, lz: 0 };
+      if (pk >= 0) { const q = versPl(pk, x, y, 0); r.lx = q[0]; r.lz = 0; }
+      return r;
+    }
+    function viser(cx, cy) {
+      if (repli) return repli.viser(cx, cy);
+      if (cfg.scene === 'archipel' && SU && (rendu || !repli)) return viserSuspendu(cx, cy);
+      if (!IVP || !aH) return null;
+      let [dx, dy, dz] = rayon(cx, cy);
       let prev = null;
       for (let t = 0.3; t < 80; t += 0.02 + t * 0.004) {
         const px = camPos[0] + dx * t, py = camPos[1] + dy * t, pz = camPos[2] + dz * t;
@@ -456,7 +605,73 @@
     }
     const fx = unEuro(1.6, 0.9, 1), fz = unEuro(1.6, 0.9, 1);
     let doigt = null, curseur = [0, 0, 0.3, 0], curCible = 0;
+    // les gestes sur l'Archipel : le plateau touché reste celui du geste jusqu'au lever du doigt
+    let doigtS = null, curK = -1;
+    const OUTILS_PL = { sculpter: 1, mouiller: 1, souffler: 1 };
+    function surPlan(k, ly, cx, cy) {
+      const d = rayon(cx, cy), o = camPos, q0 = versPl(k, o[0], o[1], o[2]);
+      const th = posesCPU[k * 16 + 3], c = Math.cos(th), sn = Math.sin(th);
+      const dl = [c * d[0] + sn * d[1], -sn * d[0] + c * d[1], d[2]];
+      if (Math.abs(dl[1]) < 1e-4) return null;
+      const t = (ly - q0[1]) / dl[1]; if (t < 0) return null;
+      return { lx: q0[0] + dl[0] * t, lz: q0[2] + dl[2] * t };
+    }
+    function surPile(cx, cy, z) {
+      const d = rayon(cx, cy), o = camPos; if (Math.abs(d[2]) < 1e-4) return null;
+      const t = (z - o[2]) / d[2]; return { x: o[0] + d[0] * t, y: o[1] + d[1] * t };
+    }
+    function pointeurSuspendu(phase, cx, cy) {
+      const t = performance.now() / 1000, o = cfg.outil;
+      if (!rendu) {
+        // le repli (vue de côté) : la visée vient de lui, sans plan du plateau
+        const p = repli ? repli.viser(cx, cy, true) : null;
+        if (phase === 'haut') { if (doigtS) envoyerS('haut', 0, 0); doigtS = null; return true; }
+        if (!p || (phase === 'bas' && OUTILS_PL[o] && p.plateau < 0)) return phase !== 'bas';
+        if (phase === 'bas' || !doigtS) doigtS = { k: p.plateau, x: p.x, y: p.y, lx: p.lx, lz: 0, ly: 0.05, t, vx: 0, vy: 0, vz: 0, vl: 0 };
+        const g = doigtS, dt = Math.max(1 / 240, t - g.t), dlx = p.lx - g.lx;
+        g.vx += ((p.x - g.x) / dt - g.vx) * 0.5; g.vy += ((p.y - g.y) / dt - g.vy) * 0.5; g.vl += (Math.abs(dlx) / dt - g.vl) * 0.5;
+        g.x = p.x; g.y = p.y; g.lx = p.lx; g.t = t;
+        envoyerS(phase, dlx, 0); return true;
+      }
+      if (phase === 'bas') {
+        const p = viserSuspendu(cx, cy);
+        if (!p) return false;
+        if (OUTILS_PL[o] && p.plateau < 0) return false;
+        doigtS = { k: p.plateau, x: p.x, y: p.y, lx: p.lx, lz: p.lz, ly: p.ly || 0.05, t, vx: 0, vy: 0, vz: 0, vl: 0 };
+        envoyerS('bas', 0, 0);
+        curseur = [p.lx, p.lz, rayonOutil(false), OUTILS_PL[o] ? 1 : 0]; curCible = OUTILS_PL[o] ? 1 : 0; curK = p.plateau;
+        return true;
+      }
+      if (!doigtS) return false;
+      if (phase === 'haut') { envoyerS('haut', 0, 0); doigtS = null; curCible = 0; return true; }
+      const g = doigtS, dt = Math.max(1 / 240, t - g.t);
+      let dlx = 0, dlz = 0;
+      if (g.k >= 0 && OUTILS_PL[o]) {
+        const q = surPlan(g.k, g.ly, cx, cy); if (!q) return true;
+        dlx = q.lx - g.lx; dlz = q.lz - g.lz;
+        g.vl += (Math.hypot(dlx, dlz) / dt - g.vl) * 0.5;
+        g.lx = q.lx; g.lz = q.lz;
+      }
+      const w = surPile(cx, cy, g.k >= 0 ? posesCPU[g.k * 16 + 2] : 0);
+      if (w) {
+        g.vx += ((w.x - g.x) / dt - g.vx) * 0.5; g.vy += ((w.y - g.y) / dt - g.vy) * 0.5;
+        g.x = w.x; g.y = w.y;
+        if (g.k >= 0 && !OUTILS_PL[o]) { const q = versPl(g.k, w.x, w.y, 0); g.lx = q[0]; }
+      }
+      g.t = t;
+      envoyerS('bouge', dlx, dlz);
+      curseur = [g.lx, g.lz, rayonOutil(g.vl > 1.25), OUTILS_PL[o] ? 1 : 0];
+      return true;
+    }
+    function envoyerS(phase, dlx, dlz) {
+      const g = doigtS; if (!g) return;
+      const v = OUTILS_PL[cfg.outil] ? g.vl : Math.hypot(g.vx, g.vy);
+      run.envoyer({ type: 'geste', outil: cfg.outil, phase, x: g.x, y: g.y, z: 0, plateau: g.k, lx: g.lx, lz: g.lz, dlx, dlz, vx: g.vx, vy: g.vy, vz: 0, v });
+      dernierGeste = performance.now();
+      if (cfg.quandGeste) cfg.quandGeste(cfg.outil, phase, v);
+    }
     function pointeur(phase, cx, cy) {
+      if (cfg.scene === 'archipel' && SU) return pointeurSuspendu(phase, cx, cy);
       const t = performance.now() / 1000;
       const p = viser(cx, cy);
       if (phase === 'bas') {
@@ -481,7 +696,7 @@
       curseur = [x, z, rayonOutil(v > 1.25), 1];
       return true;
     }
-    function rayonOutil(vif) { const o = cfg.outil; return o === 'filet' ? 0.18 : o === 'breche' ? 0.8 : o === 'mouiller' ? 0.36 : o === 'souffler' ? 0.55 : o === 'digue' ? 0.32 : vif ? 0.45 : 0.28; }
+    function rayonOutil(vif) { const o = cfg.outil; if (cfg.scene === 'archipel') return o === 'mouiller' ? 0.3 : o === 'souffler' ? 0.45 : vif ? 0.36 : 0.24; return o === 'filet' ? 0.18 : o === 'breche' ? 0.8 : o === 'mouiller' ? 0.36 : o === 'souffler' ? 0.55 : o === 'digue' ? 0.32 : vif ? 0.45 : 0.28; }
     let dernierGeste = 0;
     function envoyerGeste(phase, x, z, prev) {
       const v = doigt ? Math.hypot(doigt.vx, doigt.vz) : 0;
@@ -515,7 +730,7 @@
         rendu.dessiner({
           L, pal: S.palLin || (S.palLin = new Float32Array([].concat(...S.pal.map(lin)))), bed: S.bedLin || (S.bedLin = lin(S.bed)), glow: S.glow, mist: S.mist || [0, 0, 0],
           cam: camPos, VP, IVP, t: derniere.t + tau, scene: cfg.scene, mix, tau,
-          filet: [f[0], f[1], f[3], f[4]], curseur, curCol: COUL_OUTIL[cfg.outil] || COUL_OUTIL.sculpter,
+          filet: [f[0], f[1], f[3], f[4]], curseur, curCol: COUL_OUTIL[cfg.outil] || COUL_OUTIL.sculpter, curseurPl: curseur, curK,
           focus, expo: L.expo, halo: 0.1 * cfg.halo, air: cfg.poussiere, poussiere: 0.4 + 0.6 * cfg.poussiere, dof: 2.2 * cfg.profondeur, dofGrain: 0.9 * cfg.profondeur,
           loin: S.loin, eclats: cfg.eclats, px: 1 / (2 * Math.tan(fovCourant / 2)), coteX: coteX,
         });
@@ -546,7 +761,7 @@
         if (o.scene && o.scene !== avantScene) { demarrer(); return; }
         if (o.pause !== undefined) visibilite();
         const r = {};
-        ['vent', 'debit', 'auto', 'vitesse', 'micro'].forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; });
+        ['vent', 'debit', 'auto', 'vitesse', 'micro', 'pluie'].forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; });
         if (Object.keys(r).length) run.envoyer(Object.assign({ type: 'set' }, r));
         if (o.outil && doigt) { doigt = null; curCible = 0; }
       },
@@ -557,6 +772,32 @@
           lineaire: rendu ? rendu.lineaire : false, dansLaPage: run.dansLaPage, focus, ecart };
       },
       hauteur, viser,
+      // pour les essais de l'Archipel : les plateaux à l'écran (centre de la tôle), leur pose, le bassin
+      plateaux() {
+        if (!derniere || !derniere.poses || !VP) return null;
+        const r = canvas.getBoundingClientRect(), o = [];
+        for (let k = 0; k < SU.NP; k++) {
+          const q = k * 16, px = derniere.poses[q], py = derniere.poses[q + 1], pz = derniere.poses[q + 2], th = derniere.poses[q + 3];
+          const ecr = (lx, ly) => { const p = xf(VP, px + Math.cos(th) * lx - Math.sin(th) * ly, py + Math.sin(th) * lx + Math.cos(th) * ly, pz); return { x: r.left + (p[0] * 0.5 + 0.5) * r.width, y: r.top + (0.5 - p[1] * 0.5) * r.height }; };
+          o.push({ k, angle: th * 57.2958, charge: derniere.poses[q + 10], tension: derniere.poses[q + 6], loquet: derniere.poses[q + 7] > 0.5, centre: ecr(0, 0.04), gauche: ecr(-SU.PLATEAUX[k].W * 0.35, 0.04), droite: ecr(SU.PLATEAUX[k].W * 0.35, 0.04) });
+        }
+        return o;
+      },
+      // une case du sable d'un plateau (repère du plateau), dans la dernière image reçue
+      lirePlateau(k, lx, lz) {
+        if (!derniere || !derniere.hp || !SU) return null;
+        const p = SU.PLATEAUX[k], x = Math.max(1, Math.min(SU.NXp - 2, Math.round(lx / p.dx + (SU.NXp - 1) / 2))), z = Math.max(1, Math.min(SU.NZp - 2, Math.round(lz / p.dx + (SU.NZp - 1) / 2)));
+        const i = k * SU.NC + z * SU.NXp + x;
+        return { h: derniere.hp[i], eau: derniere.ap[i * 4 + 3] / 255, eauLibre: derniere.bp[i * 4] / 5000, frais: derniere.bp[i * 4 + 1] / 255 };
+      },
+      ecranPlateau(k, lx, ly) {
+        if (!derniere || !derniere.poses || !VP) return null;
+        const q = k * 16, px = derniere.poses[q], py = derniere.poses[q + 1], pz = derniere.poses[q + 2], th = derniere.poses[q + 3];
+        const p = xf(VP, px + Math.cos(th) * lx - Math.sin(th) * ly, py + Math.sin(th) * lx + Math.cos(th) * ly, pz), r = canvas.getBoundingClientRect();
+        return { x: r.left + (p[0] * 0.5 + 0.5) * r.width, y: r.top + (0.5 - p[1] * 0.5) * r.height };
+      },
+      get nuage() { return derniere && derniere.nuage ? derniere.nuage.slice() : null; },
+      ecranMonde(x, y, z) { if (!VP) return null; const p = xf(VP, x, y, z), r = canvas.getBoundingClientRect(); return { x: r.left + (p[0] * 0.5 + 0.5) * r.width, y: r.top + (0.5 - p[1] * 0.5) * r.height }; },
       // pour les essais : une case du dernier champ reçu, et la projection d'un point du sable à l'écran
       lireCase(x, z) {
         if (!derniere || !derniere.a) return null;

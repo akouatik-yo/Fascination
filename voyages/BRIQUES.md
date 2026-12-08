@@ -212,3 +212,58 @@ Le sable de Fascinations existe déjà en deux machines : `s-sable.js` (automate
 - **La chaîne de tirage** : `FKR.cabine` (halo, courbe filmique, saturation OkLab, vignetage, grain) plutôt que les passes halo et ACES de cette brique, pour une intégration.
 - **Le régulateur de définition et le repli** : `shell.js` et `FKR.veille`. Le repli de cette brique (vue de dessus en canevas 2D) n'est utile que pour la page autonome.
 - **Les nappes de bruit** : `bruits.js` (couleurs du bruit, houle) et `fk-son.js`.
+
+## Lot 3 bis — l'Archipel suspendu (`briques/sable/`, scène Archipel refaite)
+
+Cinq plateaux de bronze pendus à un mât, qui se chargent de sable, penchent, grincent et basculent en cascade ; un nuage qui arrose ; une vitrine où chaque basculement s'inscrit en strate ; un tourbillon qui remonte le sable. Noyau `sable-suspendu.js` (dans le même worker que le sable des Dunes), rendu `sable-suspendu-rendu.js`. Mesures et réglages : `briques/sable/NOTES.md`, section « L'Archipel suspendu ». Aucune de ces briques n'a d'équivalent dans Fascinations, sauf l'automate de sable en coupe (voir la fin de la section).
+
+### 1. Plateau suspendu à loquet : le suspense d'un basculement
+- **Ce qu'elle fait** : un plateau pivote sur l'axe de son anse ; une quille faible le rappelle, un **loquet à friction** le retient. Tant que le loquet tient, le moment du sable (calculé case par case, l'eau comprise) affronte une friction de Coulomb à deux niveaux (statique, cinétique) contre un ressort raide : le plateau **penche à petits coups** (glissement collé, un demi-degré par coup, de plus en plus fréquents), chaque coup lance un grincement, un frisson de la chaîne et une secousse qui fait filer quelques grains au bord bas. Le loquet cède quand le moment dépasse un seuil **qui respire lentement** (deux sinus de 41 et 17 s) ou quand la charge l'écrase (le côté est alors tiré au hasard, pondéré par le déséquilibre) : inertie, butée à 53° avec rebond et choc, vidange par le bec, retour, réenclenchement près de l'horizontale. Resté penché avec du sable mouillé collé, le plateau tremble jusqu'à se vider. Pendule de la chaîne (balancement), ressort vertical (la chaîne s'étire sous la charge et rebondit quand le plateau se vide).
+- **Coût** : quatre sous-pas par pas de 1/60 s, un parcours des 2 560 cases pour le moment ; négligeable.
+- **Fichier** : `sable-suspendu.js` (`mecanique`, `couples`). **Licence** : écrite pour Voyages (friction de Coulomb, glissement collé : méthodes classiques).
+- **Où la réutiliser** : `s-sable.js` (un sablier à augets, une roue à augets sous le filet), `s-pendules.js` (des pendules qui se chargent et basculent : le rythme naît au lieu d'être réglé), `s-eau.js` (augets basculeurs de pluviomètre, fontaine japonaise *shishi-odoshi*), toute machine qui veut une **attente lisible** : un seuil qui respire + des signes avant-coureurs (coups, grincements, frisson) + une hystérésis franche.
+
+### 2. Un champ de hauteur dans un repère qui tourne
+- **Ce qu'elle fait** : le sable d'un plateau reste un champ de hauteur dans le repère du plateau ; l'inclinaison entre dans les avalanches et le ruissellement par une hauteur effective `h + x·tan θ`. Le rendu tourne le maillage avec le plateau ; les grains qui tombent sont testés dans le repère de chaque plateau (traversée de la surface entre deux pas) et y déposent leur volume, leur couleur et leur humidité, en rendant leur quantité de mouvement au plateau.
+- **Fichier** : `sable-suspendu.js` (`avalanchePl`, `versLocal`, `touchePlateau`), `sable-suspendu-rendu.js` (`VS_PL`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-sable3d.js` (un plateau qu'on incline au doigt, le « secouer » devenu « pencher »), `s-eau.js` (une flaque dans un bac qu'on penche).
+
+### 3. Le sable mouillé : cohésion en cloche, fond lisse, secousse qui brise les ponts
+- **Ce qu'elle fait** : l'humidité est la fraction des pores remplie dans la peau du sable (6 cm). La cohésion monte avec elle (tangente +2,3 : la pente tient à ~72°), plafonne, puis s'effondre quand le sable est gorgé (boue : la pente ne tient plus que ~17°) — d'après les mesures de cohésion capillaire (Hornbaker et al. 1997 ; Pakpour et al. 2012). Une couche mince glisse sur le fond de bronze dès ~20°, même mouillée (le bronze retient moins que le sable) ; une secousse (coup du loquet, butée, tremblement) défait les ponts capillaires le temps d'un frisson. Le sable sèche en ~80 s et s'écroule.
+- **Mesuré** : sous l'averse, des pentes humides de 62 à 70° (le sec plafonne à 29–37°), des tours de 25 à 39 cm d'épaisseur qui montent et s'écroulent plusieurs fois en trois minutes ; la pluie arrêtée, plus rien à plus de 50° après 45 s.
+- **Fichier** : `sable-suspendu.js` (`coh`, `avalanchePl`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-sable3d.js` — **Fascinations a déjà** un sable mouillé qui tient et sèche (château qui s'effondre) ; ce qui manque là-bas : la cloche (trop d'eau = boue), le fond lisse, la secousse ; `s-sable.js` (ses ponts capillaires sont binaires).
+
+### 4. Ruissellement, ravines et tours en gouttes
+- **Ce qu'elle fait** : l'eau de pluie s'infiltre dans la peau ; au-delà, elle ruisselle vers les voisins plus bas (surface de l'eau, inclinaison comprise), arrache le sable gorgé (capacité de transport qui croît avec le débit et la pente) et le redépose quand elle ralentit : des ravines. Arrivée au bord, elle part en gouttes chargées de ce sable, qui retombent toujours au même endroit du plateau du dessous et y bâtissent des **tours en gouttes** (drip castles) de sable humide.
+- **Fichier** : `sable-suspendu.js` (`eauPlateau`, `debords`). **Licence** : écrite pour Voyages (érosion hydraulique simplifiée, d'après le principe des modèles à capacité de transport).
+- **Où la réutiliser** : `s-sable3d.js` (la marée et la pluie sur la plage), `s-eau.js`.
+
+### 5. Bassin à strates : automate en coupe, vidange par marche des vides
+- **Ce qu'elle fait** : une vitrine vue en coupe, automate granulaire de 256 × 106 cases (chute, glissement diagonal, roulement de deux cases qui ramène l'angle vers 30°) ; chaque case garde la couleur du plateau qui l'a versée ; le sable humide tient en parois et en **surplombs** (il ne tombe que si ses voisins ne le tiennent plus, et s'émiette en séchant) ; noyé, il s'étale en **lobes**. La vidange par le fond est à débit constant (Beverloo) et **chaque case vidée envoie un vide qui remonte d'un coup le long d'une marche au hasard** (modèle de diffusion des vides de Litwiniszyn) : seules les cases du chemin descendent d'un cran, si bien que les couches se plient en entonnoirs **sans se brouiller** (un premier essai où chaque case choisissait seule sa diagonale donnait un « sel et poivre » sans couches). Sous du sable humide, le vide s'arrête : une cave se forme, puis s'effondre. Deux orifices alternent toutes les 2 à 4 minutes. Un pré-remplissage procédural (couches ondulées, anciens entonnoirs) donne une histoire dès le départ.
+- **Coût** : un parcours de 27 000 cases par pas, une marche de ~100 cases par case vidée (7 par seconde).
+- **Fichier** : `sable-suspendu.js` (`bassinPas`, `remonteVide`, `vidange`, `humidite`), rendu `FS_BAS` dans `sable-suspendu-rendu.js`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-sable.js` (son sablier et son tableau de sable : la marche des vides garderait les couches au lieu de les mêler sous le goulot) ; **Fascinations a déjà mieux** pour la variété du sable en coupe (cinq sables, bulles, tri par secousses dans `s-sable.js`).
+
+### 6. Une boucle fermée et gouvernée (rien ne se vide, rien ne déborde)
+- **Ce qu'elle fait** : vidange → transit (9 à 14 s) → réserve → filet, avec un débit de filet en `Q·R/(R + R₀)` et une vidange réglée sur le niveau de la vitrine ; ce qui tombe dans la brume rejoint la réserve. Le volume de sable se conserve (bilan exact mesuré : 0,4 % d'écart en 6 min, les grains en vol compris). Visible : un tourbillon de trois bras autour du mât, aux couleurs du sable qui vient d'être vidé, puis un arc vers le point de chute du filet.
+- **Fichier** : `sable-suspendu.js` (`emetFilet`, `vidange`, `emetVortex`, `majVortex`, `bilan`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute machine à flux qui doit tourner des heures (`s-lave.js` : la cire qui remonte, `s-sable.js` : le sablier qui se retourne seul).
+
+### 7. Chaîne en maillons, qui frémit
+- **Ce qu'elle fait** : un maillon (anneau étiré : deux demi-cercles et deux droites, 240 triangles) tracé en instances, tourné d'un quart de tour un sur deux, le long du segment crochet → anse ; le frisson (coups du loquet, chocs, tension proche du seuil) fait courir une petite onde transverse.
+- **Fichier** : `sable-suspendu-rendu.js` (`maillon`, `chaines`, `VS_MET`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-pendules.js` (des pendules à chaîne), `s-harpe.js`, toute suspension.
+
+### 8. Ombres de rectangles inclinés, analytiques
+- **Ce qu'elle fait** : chaque plateau fait écran à la lune ; un point est à l'ombre si le rayon vers la lune traverse un rectangle incliné, avec une pénombre qui grandit avec la distance. Sert au sable, au métal, aux grains et à l'air (des pans d'ombre dans la brume sous chaque plateau) ; plus une ombre propre du sable par marche vers la lune dans le champ du plateau.
+- **Fichier** : `sable-glsl.js` (`ombrePl`), `sable-suspendu-rendu.js`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute scène à quelques grands objets plats (`s-pendules.js`, `s-ciel.js` pour des nuages en nappes).
+
+### 9. Viser des plateaux inclinés au doigt
+- **Ce qu'elle fait** : le rayon du doigt est marché dans le repère de chaque plateau ; un contact n'est accepté que si le rayon traverse la surface **par le dessus** (sinon un rayon qui entre dans la colonne d'un plateau sous sa tôle était pris pour un contact avec lui). Le plateau touché reste celui du geste jusqu'au lever du doigt ; le doigt glisse ensuite sur le plan du plateau.
+- **Fichier** : `sable-moteur.js` (`viserSuspendu`, `pointeurSuspendu`). **Licence** : écrite pour Voyages.
+
+### Ce que Fascinations a déjà en mieux (ne pas importer)
+- **L'automate de sable en coupe** (`s-sable.js` : cinq sables, eau, bulles, tri) est plus riche que celui de la vitrine ; seule la vidange par marche des vides et l'inscription des événements en strates sont nouvelles.
+- **Le son programmé à l'avance** de `s-pendules.js` (instants des notes calculés exactement) est plus précis que les bruitages déclenchés à la réception des images ici.

@@ -1,6 +1,6 @@
 # État — Voyages, atelier des briques (Kaléi Doscope)
 
-maj : 08/12/2026 14:45 CET (lu par `TZ=Europe/Paris date`)
+maj : 08/12/2026 19:16 CET (lu par `TZ=Europe/Paris date`)
 
 ## Où j'en suis
 
@@ -9,6 +9,7 @@ maj : 08/12/2026 14:45 CET (lu par `TZ=Europe/Paris date`)
 - Lot 1 (lampe à lave) livré dans `briques/lave/`, testé sur la tablette de Yoann (« magnifique »). Lot 1 bis (scènes Nappe, Boule, Psyché, geste au doigt) ajouté : simulé seulement (SwiftShader, 7 à 12 i/s à 390 px), non testé sur appareil. Fichier unique : `briques/lave/lampe-a-lave-autonome.html`.
 - Lot 2 (feu) livré dans `briques/feu/` : Foyer, Front, Boule ; 8 outils ; simulé seulement (SwiftShader, 11 à 13 i/s à 390 px), non testé sur appareil ni avec un vrai micro. Fichier unique : `briques/feu/feu-autonome.html`. Fragile : réglage du Front, pied du Front sous la barre en portrait.
 - Lot 3 (sable) livré dans `briques/sable/` : Dunes et Archipel ; simulé seulement (SwiftShader, 5,8 à 7,4 i/s à 390 px, la plus lourde des trois briques), non testé sur appareil. Fichier unique : `briques/sable/sable-autonome.html`. Fragile : Archipel moins abouti, coût du terrain par pixel, `sable-chaud.js` à recalculer si le noyau change.
+- Lot 3 bis : Archipel refait en plateaux suspendus qui basculent, arrosage, vitrine à strates (`sable-suspendu.js`, `sable-suspendu-rendu.js`) ; SwiftShader 10,5 i/s à 390 px ; non testé sur appareil, son non écouté.
 
 ## Périmètre
 

@@ -840,18 +840,20 @@ function SABLE_NOYAU() {
   // envoyer(message, transferts) ; tranche : ms de calcul par appel quand on tourne dans la page (repli)
   function boucle(envoyer, tranche) {
     let m = null, gen = 0, pause = true, horloge = 0, accu = 0, minuteur = 0, vitesse = 1, enAttente = 0, calcul = 0, enVol = 0;
-    const pool = { h: [], a: [], b: [], g: [] };
-    const prendre = (k, C, n) => { const l = pool[k]; while (l.length) { const x = l.pop(); if (x.length === n) return x; } return new C(n); };
+    const pool = {};
+    const prendre = (k, C, n) => { const l = pool[k] || (pool[k] = []); while (l.length) { const x = l.pop(); if (x.length === n) return x; } return new C(n); };
     let geste = null, souffleMicro = 0, sonAval = 0, sonImp = 0;
     function demarrer(msg) {
       gen = msg.gen || gen + 1; enVol = 0;
       const graine = (msg.graine >>> 0) || ((Math.random() * 4294967296) >>> 0);
-      m = Monde(msg.scene, msg.chaud ? (msg.graineChaud || 7) : graine);
+      // l'Archipel suspendu a son propre monde (sable-suspendu.js), lancé dans le même worker
+      const SU = msg.scene === 'archipel' && typeof SABLE_SUSPENDU === 'function' ? SABLE_SUSPENDU() : null;
+      m = SU ? SU.Monde(msg.chaud ? (msg.graineChaud || 11) : graine) : Monde(msg.scene, msg.chaud ? (msg.graineChaud || 7) : graine);
       if (msg.reglages) m.reglages(msg.reglages);
       const fin = () => { horloge = maintenant(); accu = 0; pause = !!msg.pause; poster(); planifier(); };
       if (msg.chaud && typeof DecompressionStream !== 'undefined') {
         const g = gen, mm = m;
-        dezip(msg.chaud).then((o) => { if (g === gen && mm === m) { deballer(m, o); fin(); } }, () => { if (g === gen) fin(); });
+        dezip(msg.chaud).then((o) => { if (g === gen && mm === m) { if (SU) SU.deballer(m, o); else deballer(m, o); fin(); } }, () => { if (g === gen) fin(); });
       } else fin();
     }
     const maintenant = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -877,11 +879,13 @@ function SABLE_NOYAU() {
     }
     function appliquer(g, dt) {
       // le doigt posé et immobile continue d'agir (mouiller, souffler) ; les traits sont appliqués à la réception
+      if (m.continu) { m.continu(dt); return; }
       if (g.outil === 'mouiller') m.mouille(g.x, g.z, 0.36, dt * 2.2);
     }
     function poster(ms, n) {
       if (enVol >= 3) return;          // la page n'a pas encore rendu les images précédentes : on ne l'inonde pas
       enVol++;
+      if (m.image) { const r = m.image(prendre, gen, ms, n); envoyer(r.msg, r.tr); return; }
       const N4 = N * 4;
       const h = prendre('h', Float32Array, N), a = prendre('a', Uint8Array, N4), b = prendre('b', Uint8Array, N * 2);
       h.set(m.h);
@@ -908,7 +912,7 @@ function SABLE_NOYAU() {
         case 'start': demarrer(msg); break;
         case 'pause': pause = !!msg.pause; if (!pause) { horloge = maintenant(); planifier(); } else clearTimeout(minuteur); break;
         case 'set': if (m) m.reglages(msg); if (msg.vitesse !== undefined) vitesse = msg.vitesse; if (msg.micro !== undefined) souffleMicro = msg.micro; break;
-        case 'rendre': enVol = Math.max(0, enVol - 1); if (msg.h) pool.h.push(msg.h); if (msg.a) pool.a.push(msg.a); if (msg.b) pool.b.push(msg.b); if (msg.g) pool.g.push(msg.g); break;
+        case 'rendre': enVol = Math.max(0, enVol - 1); for (const k in msg) if (k !== 'type' && msg[k] && msg[k].buffer) (pool[k] || (pool[k] = [])).push(msg[k]); break;
         case 'geste': if (m) geste_(msg); break;
         case 'action': if (m) action(msg); break;
         case 'avance': if (m) { for (let k = 0; k < msg.pas; k++) { m.marques(); m.pas(SIM_DT); if (k % 2) m.apres(2); } m.apres(1); poster(); } break;
@@ -916,6 +920,7 @@ function SABLE_NOYAU() {
       }
     }
     function geste_(g) {
+      if (m.geste) { if (g.phase === 'haut') geste = null; else geste = g; m.geste(g); return; }
       m.main();
       if (g.phase === 'haut') { if (g.outil === 'filet') m.tire = false; geste = null; return; }
       geste = g;
@@ -938,6 +943,7 @@ function SABLE_NOYAU() {
       return o;
     }
     function action(a) {
+      if (m.action) { m.action(a.nom); return; }
       if (a.nom === 'avalanche') {
         m.main();
         if (m.scene === 'archipel') m.breche(TERRASSES[0].x, TERRASSES[0].z, 0.9);

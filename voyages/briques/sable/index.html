@@ -79,7 +79,7 @@
 <div class="haut">
   <div class="pilule" id="scenes" role="radiogroup" aria-label="Scène">
     <button role="radio" data-v="dunes" title="Dune vivante (1)" aria-label="Dune vivante"><svg viewBox="0 0 24 24"><path d="M2.5 18.5c3-4.5 5.5-7 8.5-7 2.4 0 3.2 2.3 5.5 2.3 1.6 0 2.8-.8 5-2.3"/><path d="M2.5 21.5h19"/><path d="M11.5 3v5M11.5 9.5v.5"/></svg></button>
-    <button role="radio" data-v="archipel" title="Archipel (2)" aria-label="Archipel"><svg viewBox="0 0 24 24"><path d="M3 7.5h7v3H3zM9.5 12.5h7v3h-7zM14 17.5h7v3h-7z"/><path d="M8 10.5v3.5M14.5 15.5v1.5"/><circle cx="18.5" cy="5.5" r="1.8"/></svg></button>
+    <button role="radio" data-v="archipel" title="Archipel (2)" aria-label="Archipel"><svg viewBox="0 0 24 24"><path d="M12 2.5v19"/><path d="M12 4.5h-5v2.5M12 10.5h5v2.5M12 16.5h-5v1.5"/><path d="M3.5 8.5l7 -1M13.5 14.5l7 1.2M3.5 19.5h7"/></svg></button>
   </div>
   <div class="pilule"><button id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
 </div>
@@ -88,6 +88,8 @@
   <div class="aide" id="aide" aria-live="polite"></div>
   <div class="ctx" id="ctx"></div>
   <div class="outils" id="outils" role="toolbar" aria-label="Outils">
+    <button data-v="pousser" title="Pousser : appuyer sur un plateau, le balancer, le provoquer" aria-label="Pousser" style="--c:#ffe4b0"><svg viewBox="0 0 24 24"><path d="M3.5 9.5h12"/><path d="M9.5 9.5V4.5"/><path d="M6 16.5l3.5-3 3.5 3"/><path d="M9.5 13.5v7"/><path d="M17 7l3 2.5-3 2.5"/></svg></button>
+    <button data-v="arroser" title="Arroser : déplacer le nuage ; toucher, une averse" aria-label="Arroser" style="--c:#73bfff"><svg viewBox="0 0 24 24"><path d="M6.5 12.5a3.5 3.5 0 0 1 .6-6.95A5 5 0 0 1 16.6 6a3.25 3.25 0 0 1 .4 6.5z"/><path d="M8 15.5l-1 3M12 15.5l-1 3M16 15.5l-1 3M10 20l-.5 1.5M14 20l-.5 1.5"/></svg></button>
     <button data-v="sculpter" title="Sculpter : lent, un sillon ; vif, un balayage" aria-label="Sculpter" style="--c:#ffdca0"><svg viewBox="0 0 24 24"><path d="M9.5 13.5V5a1.5 1.5 0 0 1 3 0v6"/><path d="M12.5 10.5v-1a1.5 1.5 0 0 1 3 0v2M15.5 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 15.2a1.5 1.5 0 0 1 2.4-1.8l3.1 2.6"/></svg></button>
     <button data-v="digue" title="Digue : dresser un bourrelet de sable" aria-label="Digue" style="--c:#72f2bf"><svg viewBox="0 0 24 24"><path d="M2.5 19.5h19"/><path d="M4 19.5c2-6 4.5-9 8-9s6 3 8 9"/><path d="M8.5 13.5l1 1.5M12 11.5v2M15.5 13.5l-1 1.5"/></svg></button>
     <button data-v="breche" title="Brèche : ouvrir une corniche, cascades en chaîne" aria-label="Brèche" style="--c:#ff6b40"><svg viewBox="0 0 24 24"><path d="M3 8.5h8l-2 4h4l-2 4"/><path d="M15 8.5h6"/><path d="M11 16.5v4M9 18.5v2.5M13 19v2"/></svg></button>
@@ -101,6 +103,7 @@
   <h2>Le sable</h2>
   <div class="ligne"><label>Vent</label><div class="seg" id="segVent"><button data-v="0">calme</button><button data-v="1">brise</button><button data-v="2">vent</button></div></div>
   <div class="ligne"><label>Filet</label><div class="seg" id="segDebit"><button data-v="0">arrêt</button><button data-v="0.6">fin</button><button data-v="1">moyen</button><button data-v="1.6">large</button></div></div>
+  <div class="ligne" data-pour="archipel"><label>Pluie</label><div class="seg" id="segPluie"><button data-v="arret">non</button><button data-v="lente">lente</button><button data-v="moyenne">moy.</button><button data-v="averse">averse</button><button data-v="auto">auto</button></div></div>
   <div class="ligne" data-pour="dunes"><label>Lumière</label><div class="seg" id="segLum"><button data-v="couchant">couchant</button><button data-v="rasante">rasante</button><button data-v="lune">lune</button></div></div>
   <div class="ligne"><label for="iAuto">Le filet se promène seul</label><input type="checkbox" id="iAuto" checked></div>
   <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
@@ -116,10 +119,12 @@
 <div class="bulle" id="bulle" style="opacity:0"></div>
 
 <script src="sable-noyau.js"></script>
+<script src="sable-suspendu.js"></script>
 <script src="sable-chaud.js"></script>
 <script src="sable-glsl.js"></script>
 <script src="sable-son.js"></script>
 <script src="sable-repli.js"></script>
+<script src="sable-suspendu-rendu.js"></script>
 <script src="sable-moteur.js"></script>
 <script src="sable-page.js"></script>
 </body>

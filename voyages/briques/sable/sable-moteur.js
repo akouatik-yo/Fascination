@@ -1,0 +1,583 @@
+/* Voyages — briques/sable · le moteur : worker, images du sable, rendu WebGL2, doigt, caméra
+   SABLE.creer(hote, réglages) → { regler(o), action(nom), detruire(), etat() }
+   Repris de briques/lave : le worker fabriqué depuis la source d'une fonction, avec repli dans la page
+   (« coureur ») ; le mélange des deux dernières images d'une simulation lente ; le filtre One Euro sur
+   le doigt ; la baisse de définition « tôt, au plus deux fois ». Repris de briques/feu : le halo en
+   pyramide, les segments doux, l'arrêt réel quand l'onglet se cache. */
+(function () {
+  'use strict';
+  const G = window.SABLE_GLSL;
+  const NOYAU = window.SABLE_NOYAU;
+  const K = NOYAU();
+  const { NX, NZ, DX, WX, WZ, N } = K;
+
+  const lin = (hex) => { const v = parseInt(hex.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => Math.pow(c / 255, 2.2)); };
+  const mul = (a, k) => a.map((x) => x * k);
+  const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return a.map((x) => x / l); };
+
+  /* ───────── les ambiances ───────── */
+  const LUMIERES = {
+    couchant: { sun: nrm([-0.62, 0.19, -0.76]), sunCol: mul([1.0, 0.56, 0.27], 4.6), skyHi: mul([0.16, 0.24, 0.52], 0.42), skyLo: mul([0.45, 0.26, 0.2], 0.25), hor: mul([1.0, 0.52, 0.28], 0.8), bounce: mul([0.3, 0.12, 0.05], 0.45), fogK: 0.026, haze: 1, expo: 0.95 },
+    rasante: { sun: nrm([-0.85, 0.2, -0.42]), sunCol: mul([1.0, 0.66, 0.38], 3.8), skyHi: mul([0.18, 0.26, 0.5], 0.45), skyLo: mul([0.45, 0.3, 0.22], 0.25), hor: mul([0.95, 0.6, 0.38], 0.75), bounce: mul([0.3, 0.14, 0.06], 0.4), fogK: 0.024, haze: 0.7, expo: 1.0 },
+    lune: { sun: nrm([0.3, 0.32, -0.9]), sunCol: mul([0.55, 0.68, 1.0], 1.25), skyHi: mul([0.03, 0.045, 0.1], 0.9), skyLo: mul([0.02, 0.02, 0.03], 1), hor: mul([0.06, 0.08, 0.16], 1), bounce: mul([0.03, 0.035, 0.06], 1), fogK: 0.03, haze: 0.8, expo: 1.35 },
+  };
+  const SCENES = {
+    dunes: {
+      titre: 'Dune vivante', pal: ['#E4B98C', '#D79E62', '#D99C84', '#C27A50', '#E2C6A2'], bed: '#C9996A', loin: true, glow: [0, 0, 0],
+      cam: { large: { pos: [0.35, 2.35, 6.9], vise: [0, 0.12, -0.8], fov: 32, derive: [0.2, 0.06] }, haut: { pos: [6.4, 3.3, 1.6], vise: [-0.9, 0.15, -0.5], fov: 46, derive: [0.1, 0.05], cote: true } },
+    },
+    archipel: {
+      titre: 'Archipel', pal: ['#E6D8C0', '#D2B48C', '#C4A2B8', '#9FB0C8', '#E0C8A4'], bed: '#5E5868', loin: false, glow: mul([1.0, 0.45, 0.16], 0.9), mist: mul([1.0, 0.47, 0.2], 0.16),
+      lumiere: { sun: nrm([0.42, 0.42, -0.8]), sunCol: mul([0.7, 0.8, 1.0], 1.5), skyHi: mul([0.012, 0.018, 0.045], 1), skyLo: mul([0.05, 0.025, 0.014], 1), hor: mul([0.03, 0.032, 0.06], 1), bounce: mul([0.02, 0.022, 0.035], 1), fogK: 0.01, haze: 1, expo: 1.2 },
+      cam: { large: { pos: [0.3, 5.2, 11.4], vise: [0.1, 1.6, -0.8], fov: 40, derive: [0.3, 0.1] }, haut: { pos: [10.8, 6.0, 1.3], vise: [-0.6, 1.0, -0.3], fov: 54, derive: [0.12, 0.08], cote: true } },
+    },
+  };
+  const COUL_OUTIL = { sculpter: [1.0, 0.86, 0.6], digue: [0.45, 0.95, 0.75], breche: [1.0, 0.42, 0.25], mouiller: [0.45, 0.75, 1.0], souffler: [0.95, 0.95, 1.0], filet: [1.0, 0.8, 0.45] };
+
+  /* ───────── filtre One Euro (Casiez, Roussel, Vogel 2012), repris de briques/lave ───────── */
+  function unEuro(minCutoff, beta, dCutoff) {
+    let x = null, dx = 0, t0 = null;
+    const alpha = (c, dt) => 1 / (1 + 1 / (2 * Math.PI * c * dt));
+    return {
+      reset() { x = null; dx = 0; t0 = null; },
+      filtre(v, t) {
+        const dt = t0 === null ? 1 / 60 : Math.min(1, Math.max(1e-4, t - t0)); t0 = t;
+        if (x === null) { x = v; return v; }
+        const d = (v - x) / dt; dx += (d - dx) * alpha(dCutoff, dt);
+        x += (v - x) * alpha(minCutoff + beta * Math.abs(dx), dt);
+        return x;
+      },
+    };
+  }
+
+  /* ───────── la simulation : un worker fait de la source du noyau, ou la page (repris de briques/lave) ───────── */
+  function coureur(recevoir) {
+    let worker = null, url = '', page = null, dernier = null, entendu = false;
+    const versPage = () => {
+      if (worker) worker.terminate(); worker = null;
+      if (page) return;
+      page = NOYAU().boucle((m) => recevoir(m), 8);
+      if (dernier) page.handle(dernier);
+    };
+    try {
+      const src = '"use strict";\n' + NOYAU.toString() + '\nconst B = SABLE_NOYAU().boucle((m, tr) => postMessage(m, tr), 0);\nonmessage = (e) => B.handle(e.data);\n';
+      url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = (e) => { entendu = true; recevoir(e.data); };
+      worker.onerror = (e) => { if (e.preventDefault) e.preventDefault(); if (!entendu) versPage(); };
+    } catch (e) { versPage(); }
+    const envoyer = (m, tr) => { if (page) page.handle(m); else if (worker) worker.postMessage(m, tr || []); };
+    return {
+      demarrer(m) { dernier = m; envoyer(m); },
+      envoyer,
+      get dansLaPage() { return !!page; },
+      detruire() { if (worker) worker.terminate(); if (page) page.stop(); if (url) URL.revokeObjectURL(url); },
+    };
+  }
+
+  /* ───────── petites matrices ───────── */
+  function persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]); }
+  function regard(e, c) {
+    let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2]; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    let xx = zz, xy = 0, xz = -zx; l = Math.hypot(xx, xz); xx /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0, -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+  }
+  function mult(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+  function inv(a) {
+    const o = new Float32Array(16);
+    const b00 = a[0] * a[5] - a[1] * a[4], b01 = a[0] * a[6] - a[2] * a[4], b02 = a[0] * a[7] - a[3] * a[4], b03 = a[1] * a[6] - a[2] * a[5], b04 = a[1] * a[7] - a[3] * a[5], b05 = a[2] * a[7] - a[3] * a[6];
+    const b06 = a[8] * a[13] - a[9] * a[12], b07 = a[8] * a[14] - a[10] * a[12], b08 = a[8] * a[15] - a[11] * a[12], b09 = a[9] * a[14] - a[10] * a[13], b10 = a[9] * a[15] - a[11] * a[13], b11 = a[10] * a[15] - a[11] * a[14];
+    const d = 1 / (b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06);
+    o[0] = (a[5] * b11 - a[6] * b10 + a[7] * b09) * d; o[1] = (a[2] * b10 - a[1] * b11 - a[3] * b09) * d; o[2] = (a[13] * b05 - a[14] * b04 + a[15] * b03) * d; o[3] = (a[10] * b04 - a[9] * b05 - a[11] * b03) * d;
+    o[4] = (a[6] * b08 - a[4] * b11 - a[7] * b07) * d; o[5] = (a[0] * b11 - a[2] * b08 + a[3] * b07) * d; o[6] = (a[14] * b02 - a[12] * b05 - a[15] * b01) * d; o[7] = (a[8] * b05 - a[10] * b02 + a[11] * b01) * d;
+    o[8] = (a[4] * b10 - a[5] * b08 + a[7] * b06) * d; o[9] = (a[1] * b08 - a[0] * b10 - a[3] * b06) * d; o[10] = (a[12] * b04 - a[13] * b02 + a[15] * b00) * d; o[11] = (a[9] * b02 - a[8] * b04 - a[11] * b00) * d;
+    o[12] = (a[5] * b07 - a[4] * b09 - a[6] * b06) * d; o[13] = (a[0] * b09 - a[1] * b07 + a[2] * b06) * d; o[14] = (a[13] * b01 - a[12] * b03 - a[14] * b00) * d; o[15] = (a[8] * b03 - a[9] * b01 + a[10] * b00) * d;
+    return o;
+  }
+  const xf = (m, x, y, z) => { const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w]; };
+
+  /* ═══════════════════ le rendu WebGL2 ═══════════════════ */
+  function Rendu(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    if (!gl) throw new Error('webgl2');
+    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float');
+    const lineaire = !!gl.getExtension('OES_texture_float_linear');
+    const progs = {};
+    function prog(nom, vs, fs) {
+      const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(nom + ' : ' + gl.getShaderInfoLog(o)); return o; };
+      const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(nom + ' : ' + gl.getProgramInfoLog(p));
+      const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
+      progs[nom] = { p, u };
+      return progs[nom];
+    }
+    const def = (src, d) => src.replace('precision highp int;\n', 'precision highp int;\n' + d);
+    prog('relief', G.VS_PLEIN, def(G.FS_RELIEF, lineaire ? '#define LINEAIRE\n' : ''));
+    // une variante par scène : pas de branche de scène à l'exécution (les GPU logiciels exécutent les deux côtés)
+    for (const [suf, d] of [['', ''], ['_a', '#define ARCHIPEL\n']]) {
+      prog('terrain' + suf, def(G.VS_TERRAIN, d), def(G.FS_TERRAIN, d));
+      prog('ciel' + suf, G.VS_FOND, def(G.FS_CIEL, d));
+      prog('grain' + suf, def(G.VS_GRAIN, d), def(G.FS_GRAIN, d));
+      prog('air' + suf, G.VS_PLEIN, def(G.FS_AIR, d));
+    }
+    prog('loin', G.VS_LOIN, G.FS_LOIN);
+    prog('bas', G.VS_PLEIN, G.FS_BAS);
+    prog('haut', G.VS_PLEIN, G.FS_HAUT);
+    prog('compo', G.VS_PLEIN, G.FS_COMPO);
+
+    function tex(w, h, intF, fmt, type, filtre, data) {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, intF, w, h, 0, fmt, type, data || null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filtre); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filtre);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    function fbo(texs, profondeur) {
+      const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      texs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+      if (profondeur) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, profondeur);
+      gl.drawBuffers(texs.map((t, i) => gl.COLOR_ATTACHMENT0 + i));
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('fbo');
+      return f;
+    }
+    const FL = lineaire ? gl.LINEAR : gl.NEAREST;
+    const tH = [tex(NX, NZ, gl.R32F, gl.RED, gl.FLOAT, FL), tex(NX, NZ, gl.R32F, gl.RED, gl.FLOAT, FL)];
+    const tA = tex(NX, NZ, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+    const tB = tex(NX, NZ, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, gl.LINEAR);
+    const tR0 = tex(NX, NZ, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR), tR1 = tex(NX, NZ, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR);
+    const fRel = fbo([tR0, tR1]);
+
+    // le maillage du champ : une case = deux triangles, sommets numérotés (pas d'attribut)
+    // deux ordres de tracé, de l'avant vers l'arrière (caméra au sud, ou à l'est en portrait) : la profondeur
+    // rejette tôt ce qui est caché et le nuanceur n'est calculé qu'une fois par pixel
+    const nT = (NX - 1) * (NZ - 1) * 6;
+    const indices = (coteX) => {
+      const idx = new Uint32Array(nT); let k = 0;
+      const quad = (x, z) => { const a = z * NX + x, b = a + 1, c = a + NX, d = c + 1; idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d; };
+      if (coteX) { for (let x = NX - 2; x >= 0; x--) for (let z = 0; z < NZ - 1; z++) quad(x, z); }
+      else for (let z = NZ - 2; z >= 0; z--) for (let x = 0; x < NX - 1; x++) quad(x, z);
+      const v = gl.createVertexArray(); gl.bindVertexArray(v);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      return v;
+    };
+    const vaoTz = indices(false), vaoTx = indices(true);
+    // le désert lointain
+    const GL_ = 150;
+    const vaoL = gl.createVertexArray(); gl.bindVertexArray(vaoL);
+    const idxL = new Uint32Array((GL_ - 1) * (GL_ - 1) * 6); let k = 0;
+    for (let z = 0; z < GL_ - 1; z++) for (let x = 0; x < GL_ - 1; x++) { const a = z * GL_ + x, b = a + 1, c = a + GL_, d = c + 1; idxL[k++] = a; idxL[k++] = c; idxL[k++] = b; idxL[k++] = b; idxL[k++] = c; idxL[k++] = d; }
+    const ibL = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibL); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxL, gl.STATIC_DRAW);
+    // les grains : six sommets par grain, trois vec4 par grain (instances)
+    const vaoG = gl.createVertexArray(); gl.bindVertexArray(vaoG);
+    const vbG = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbG); gl.bufferData(gl.ARRAY_BUFFER, 16000 * 48, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(i, 1); }
+    const vaoV = gl.createVertexArray();
+    // bruits de valeur répétables (quatre fréquences), pré-calculés une fois et mip-mappés
+    const tBruit = (() => {
+      const T = 256, d = new Uint8Array(T * T * 4), F = [8, 24, 64, 64];
+      let sd = 12345; const r = () => { sd ^= sd << 13; sd >>>= 0; sd ^= sd >>> 17; sd ^= sd << 5; sd >>>= 0; return sd / 4294967296; };
+      for (let c = 0; c < 4; c++) {
+        const n = F[c], L = new Float32Array(n * n); for (let i = 0; i < n * n; i++) L[i] = r();
+        for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+          const fx = x / T * n, fy = y / T * n, ix = Math.floor(fx), iy = Math.floor(fy); let u = fx - ix, v = fy - iy;
+          u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+          const a = L[iy % n * n + ix % n], b = L[iy % n * n + (ix + 1) % n], cc = L[(iy + 1) % n * n + ix % n], dd = L[(iy + 1) % n * n + (ix + 1) % n];
+          d[(y * T + x) * 4 + c] = Math.round(255 * (a + (b - a) * u + (cc - a) * v + (a - b - cc + dd) * u * v));
+        }
+      }
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, T, T, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      return t;
+    })();
+    gl.bindVertexArray(null);
+
+    let W = 1, H = 1, cible = null;
+    function tailles(w, h) {
+      if (cible && w === W && h === H) return;
+      W = w; H = h;
+      if (cible) { cible.textures.forEach((t) => gl.deleteTexture(t)); cible.fbos.forEach((f) => gl.deleteFramebuffer(f)); gl.deleteRenderbuffer(cible.prof); }
+      const textures = [], fbos = [];
+      const tS = tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR); textures.push(tS);
+      const prof = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, prof); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      const fS = fbo([tS], prof); fbos.push(fS);
+      const aw = Math.max(1, Math.round(w / 3)), ah = Math.max(1, Math.round(h / 3));
+      const tAir = tex(aw, ah, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR); textures.push(tAir);
+      const fAir = fbo([tAir]); fbos.push(fAir);
+      const bas = [], haut = [];
+      let bw = w, bh = h;
+      for (let i = 0; i < 5; i++) {
+        bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1);
+        const t = tex(bw, bh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR), f = fbo([t]);
+        textures.push(t); fbos.push(f); bas.push({ t, f, w: bw, h: bh });
+        if (i < 4) { const t2 = tex(bw, bh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR), f2 = fbo([t2]); textures.push(t2); fbos.push(f2); haut.push({ t: t2, f: f2, w: bw, h: bh }); }
+        if (bw <= 8 || bh <= 8) break;
+      }
+      cible = { textures, fbos, prof, tS, fS, tAir, fAir, aw, ah, bas, haut };
+    }
+
+    let courant = 0, aRecu = false;
+    function champ(img) {
+      if (sans.has('envoi') && aRecu) return;
+      courant ^= 1;
+      gl.bindTexture(gl.TEXTURE_2D, tH[courant]); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NZ, gl.RED, gl.FLOAT, img.h);
+      if (!aRecu) { gl.bindTexture(gl.TEXTURE_2D, tH[courant ^ 1]); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NZ, gl.RED, gl.FLOAT, img.h); aRecu = true; }
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.bindTexture(gl.TEXTURE_2D, tA); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NZ, gl.RGBA, gl.UNSIGNED_BYTE, img.a);
+      gl.bindTexture(gl.TEXTURE_2D, tB); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NZ, gl.RG, gl.UNSIGNED_BYTE, img.b);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbG); gl.bufferSubData(gl.ARRAY_BUFFER, 0, img.g, 0, img.ng * 12);
+      nG = img.ng;
+    }
+    let nG = 0;
+    const lier = (unite, t) => { gl.activeTexture(gl.TEXTURE0 + unite); gl.bindTexture(gl.TEXTURE_2D, t); };
+    function uScene(P, s) {
+      const u = P.u;
+      if (u.uSun) gl.uniform3fv(u.uSun, s.L.sun); if (u.uSunCol) gl.uniform3fv(u.uSunCol, s.L.sunCol);
+      if (u.uSkyHi) gl.uniform3fv(u.uSkyHi, s.L.skyHi); if (u.uSkyLo) gl.uniform3fv(u.uSkyLo, s.L.skyLo);
+      if (u.uHor) gl.uniform3fv(u.uHor, s.L.hor); if (u.uBounce) gl.uniform3fv(u.uBounce, s.L.bounce); if (u.uGlow) gl.uniform3fv(u.uGlow, s.glow);
+      if (u.uMist) gl.uniform3fv(u.uMist, s.mist);
+      if (u.uBruit) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tBruit); gl.uniform1i(u.uBruit, 6); }
+      if (u.uPal) gl.uniform3fv(u.uPal, s.pal); if (u.uBed) gl.uniform3fv(u.uBed, s.bed);
+      if (u.uCam) gl.uniform3fv(u.uCam, s.cam); if (u.uTime) gl.uniform1f(u.uTime, s.t);
+      if (u.uScene) gl.uniform1f(u.uScene, s.scene === 'archipel' ? 1 : 0);
+      if (u.uFogK) gl.uniform1f(u.uFogK, s.L.fogK); if (u.uHaze) gl.uniform1f(u.uHaze, s.L.haze * s.poussiere);
+      if (u.uWorld) gl.uniform2f(u.uWorld, WX, WZ);
+      if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, s.VP);
+    }
+    let frame = 0;
+    const sans = new Set((new URLSearchParams(location.search).get('sans') || '').split(','));   // diagnostic : passes sautées
+    // s : { L (lumière), pal, bed, glow, cam, VP, IVP, t, scene, mix, filet, curseur, curCol, tau, focus, expo, halo, air, dof, loin, eclats }
+    function dessiner(s) {
+      if (!aRecu) return;
+      frame++;
+      tailles(canvas.width, canvas.height);
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      // 1. le relief
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fRel); gl.viewport(0, 0, NX, NZ);
+      let P = progs.relief; gl.useProgram(P.p); gl.bindVertexArray(vaoV);
+      lier(0, tH[courant ^ 1]); lier(1, tH[courant]);
+      gl.uniform1i(P.u.uH0, 0); gl.uniform1i(P.u.uH1, 1); gl.uniform1f(P.u.uMix, s.mix); gl.uniform1f(P.u.uDX, DX); gl.uniform2f(P.u.uN, NX, NZ); gl.uniform3fv(P.u.uSun, s.L.sun);
+      if (!sans.has('relief') || frame < 3) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // 2. l'image HDR : ciel, désert lointain, champ, grains
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cible.fS); gl.viewport(0, 0, W, H);
+      gl.clearColor(0, 0, 0, 400); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+      const sf = s.scene === 'archipel' ? '_a' : '';
+      P = progs['terrain' + sf]; gl.useProgram(P.p); uScene(P, s);
+      lier(0, tH[courant ^ 1]); lier(1, tH[courant]); lier(2, tR0); lier(3, tR1); lier(4, tA); lier(5, tB);
+      gl.uniform1i(P.u.uH0, 0); gl.uniform1i(P.u.uH1, 1); gl.uniform1i(P.u.uRel, 2); gl.uniform1i(P.u.uRel2, 3); gl.uniform1i(P.u.uA, 4); gl.uniform1i(P.u.uB, 5);
+      gl.uniform1f(P.u.uMix, s.mix); gl.uniform1f(P.u.uDX, DX); gl.uniform2f(P.u.uN, NX, NZ);
+      gl.uniform4fv(P.u.uFilet, s.filet); gl.uniform4fv(P.u.uCurseur, s.curseur); gl.uniform3fv(P.u.uCurCol, s.curCol); gl.uniform1f(P.u.uEclats, s.eclats);
+      lier(6, tBruit); gl.uniform1i(P.u.uBruit, 6);
+      gl.bindVertexArray(s.coteX ? vaoTx : vaoTz); if (!sans.has('terrain')) gl.drawElements(gl.TRIANGLES, nT, gl.UNSIGNED_INT, 0);
+      // de l'avant vers l'arrière : le désert lointain puis le ciel ne sont calculés que là où ils se voient
+      if (s.loin && !sans.has('loin')) {
+        P = progs.loin; gl.useProgram(P.p); uScene(P, s); gl.uniform1i(P.u.uG, GL_);
+        gl.bindVertexArray(vaoL); gl.drawElements(gl.TRIANGLES, idxL.length, gl.UNSIGNED_INT, 0);
+      }
+      gl.depthMask(false);
+      P = progs['ciel' + sf]; gl.useProgram(P.p); uScene(P, s); gl.uniformMatrix4fv(P.u.uIVP, false, s.IVP);
+      gl.bindVertexArray(vaoV); if (!sans.has('ciel')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // grains : profondeur lue, non écrite ; alpha prémultiplié ; la distance (canal a) est gardée
+      if (nG > 0 && !sans.has('grains')) {
+        gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false);
+        P = progs['grain' + sf]; gl.useProgram(P.p); uScene(P, s);
+        lier(3, tR1); gl.uniform1i(P.u.uRel2, 3);
+        gl.uniform2f(P.u.uRes, W, H); gl.uniform1f(P.u.uTau, s.tau); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDof, s.dofGrain * H / 800);
+        gl.uniform1f(P.u.uExpo, 1 / 75); gl.uniform1f(P.u.uPx, s.px);
+        gl.bindVertexArray(vaoG); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nG);
+        gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
+      }
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      gl.bindVertexArray(vaoV);
+      // 3. l'air éclairé, à mi-définition
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cible.fAir); gl.viewport(0, 0, cible.aw, cible.ah);
+      P = progs['air' + sf]; gl.useProgram(P.p); uScene(P, s);
+      lier(0, cible.tS); lier(3, tR1); gl.uniform1i(P.u.uImg, 0); gl.uniform1i(P.u.uRel2, 3);
+      gl.uniformMatrix4fv(P.u.uIVP, false, s.IVP); gl.uniform2f(P.u.uRes, cible.aw, cible.ah); gl.uniform1f(P.u.uFrame, frame % 64); gl.uniform1f(P.u.uAir, s.air);
+      if (!sans.has('air')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // 4. le halo
+      P = progs.bas; gl.useProgram(P.p);
+      let src = cible.tS, sw = W, sh = H;
+      cible.bas.forEach((l, i) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.viewport(0, 0, l.w, l.h);
+        lier(0, src); lier(1, cible.tAir); gl.uniform1i(P.u.uT, 0); gl.uniform1i(P.u.uAir, 1);
+        gl.uniform2f(P.u.uTx, 1 / sw, 1 / sh); gl.uniform1f(P.u.uFirst, i === 0 ? 1 : 0);
+        if (!sans.has('halo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+        src = l.t; sw = l.w; sh = l.h;
+      });
+      P = progs.haut; gl.useProgram(P.p);
+      let petit = cible.bas[cible.bas.length - 1];
+      for (let i = cible.bas.length - 2; i >= 0; i--) {
+        const d = cible.haut[i];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h);
+        lier(0, petit.t); lier(1, cible.bas[i].t); gl.uniform1i(P.u.uSmall, 0); gl.uniform1i(P.u.uCur, 1);
+        gl.uniform2f(P.u.uTx, 1 / petit.w, 1 / petit.h); gl.uniform1f(P.u.uK, 1);
+        if (!sans.has('halo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+        petit = d;
+      }
+      // 5. la composition
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+      P = progs.compo; gl.useProgram(P.p);
+      lier(0, cible.tS); lier(1, cible.tAir); lier(2, petit.t); lier(3, cible.bas[1] ? cible.bas[1].t : cible.bas[0].t);
+      gl.uniform1i(P.u.uScene, 0); gl.uniform1i(P.u.uAir, 1); gl.uniform1i(P.u.uBl, 2); gl.uniform1i(P.u.uFlou, 3);
+      gl.uniform2f(P.u.uRes, W, H); gl.uniform1f(P.u.uExpo, s.expo); gl.uniform1f(P.u.uBloom, s.halo / cible.bas.length); gl.uniform1f(P.u.uVig, 1);
+      gl.uniform1f(P.u.uTime, s.t); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDofK, s.dof);
+      if (!sans.has('compo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function lire() { const px = new Uint8Array(4 * W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { px, W, H }; }
+    return { gl, champ, dessiner, lire, oublier() { aRecu = false; nG = 0; }, get lineaire() { return lineaire; }, perdu: () => gl.isContextLost() };
+  }
+
+  /* ═══════════════════ le moteur ═══════════════════ */
+  const DEFAUT = { scene: 'dunes', outil: 'sculpter', vent: 1, debit: 1, auto: true, lumiere: 'couchant', halo: 1, poussiere: 1, eclats: 1, profondeur: 1, pause: false, qualite: 1 };
+  const JUGE = 90, LENT = 40, BAISSE = 0.8, BAISSES = 2;
+
+  function creer(hote, options) {
+    const cfg = Object.assign({}, DEFAUT, options || {});
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none' });
+    hote.appendChild(canvas);
+    let rendu = null, repli = null, detruit = false, raf = 0;
+    try { rendu = Rendu(canvas); } catch (e) { rendu = null; window.__sableErreur = String(e && e.message || e); }
+    const automate = !!navigator.webdriver;
+
+    // les images de la simulation
+    let gen = 0, precedente = null, derniere = null, arrivee = 0, ecart = 1 / 30, recu = 0, ipsSim = 0;
+    const hCPU = new Float32Array(N); let aH = false;
+    const quand = cfg.quandImage || null;
+    // la page ne garde que l'image la plus récente et ne l'envoie au GPU qu'une fois par image affichée ;
+    // les images dépassées sont rendues aussitôt au worker (qui n'en envoie pas plus de trois d'avance)
+    let attente = null;
+    const run = coureur((img) => {
+      if (detruit || img.kind !== 'image' || img.gen !== gen) { rendre(img); return; }
+      if (attente) rendre(attente);
+      attente = img;
+      if (quand) quand(img);
+    });
+    function prendreImage() {
+      if (!attente) return;
+      const img = attente; attente = null;
+      const t = performance.now() / 1000;
+      if (derniere) { const e = Math.min(0.25, Math.max(1 / 120, t - arrivee)); ecart += (e - ecart) * 0.3; }
+      arrivee = t;
+      hCPU.set(img.h); aH = true;
+      if (rendu) rendu.champ(img); else if (repli) repli.champ(img);
+      if (precedente) rendre(precedente);
+      precedente = derniere; derniere = img; recu++;
+    }
+    function rendre(img) {
+      if (!img || !img.h) return;
+      const m = { type: 'rendre', h: img.h, a: img.a, b: img.b, g: img.g };
+      img.h = img.a = img.b = img.g = null;
+      run.envoyer(m, [m.h.buffer, m.a.buffer, m.b.buffer, m.g.buffer]);
+    }
+    function demarrer(neuf) {
+      gen++; precedente = derniere = null; aH = false;
+      if (attente) { rendre(attente); attente = null; }
+      if (rendu) rendu.oublier();
+      const chaud = !neuf && window.SABLE_CHAUD && window.SABLE_CHAUD[cfg.scene];
+      run.demarrer({ type: 'start', gen, scene: cfg.scene, chaud: chaud ? chaud.b64 : null, graineChaud: chaud ? chaud.graine : 0, pause: cfg.pause || document.hidden,
+        reglages: { vent: cfg.vent, debit: cfg.debit, auto: cfg.auto } });
+      if (/sans=[^&]*calcul/.test(location.search)) setTimeout(() => run.envoyer({ type: 'pause', pause: true }), 1500);
+    }
+
+    if (!rendu) repli = window.SABLE_REPLI ? window.SABLE_REPLI.creer(hote, canvas) : null;
+
+    // taille et caméra
+    let qualite = cfg.qualite, juges = 0, baisses = 0, ips = 60, avant = 0;
+    let dpr = 1, cssW = 1, cssH = 1;
+    function taille() {
+      cssW = Math.max(1, hote.clientWidth || innerWidth); cssH = Math.max(1, hote.clientHeight || innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.6) * qualite;
+      const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    }
+    taille();
+    const ro = window.ResizeObserver ? new ResizeObserver(taille) : null;
+    if (ro) ro.observe(hote); else addEventListener('resize', taille);
+
+    let VP = null, IVP = null, camPos = [0, 0, 0], regX = 0, focus = 8, fovCourant = 0.6, coteX = false;
+    function camera(t) {
+      const S = SCENES[cfg.scene], portrait = cssW < cssH * 0.95, C = portrait ? S.cam.haut : S.cam.large;
+      const src = derniere ? derniere.filet : [0, 0, 7, 0, 0, 0];
+      regX += (src[0] * 0.45 - regX) * 0.006;
+      const asp = cssW / cssH;
+      let fov = C.fov * Math.PI / 180;
+      if (!portrait && asp < 1.35) fov = Math.min(2 * Math.atan(Math.tan(fov / 2) * 1.35 / asp), 62 * Math.PI / 180);
+      // la caméra suit doucement le filet, de côté (paysage) ou en profondeur (portrait, vue le long de x)
+      const k = C.cote ? 0 : 1, dz = C.cote ? 1 : 0; coteX = !!C.cote;
+      camPos = [C.pos[0] + regX * 0.6 * k + Math.sin(t * 0.045) * C.derive[0] * k, C.pos[1] + Math.sin(t * 0.031) * C.derive[1], C.pos[2] + Math.sin(t * 0.045) * C.derive[0] * dz];
+      const vise = [C.vise[0] + regX * 0.5 * k + Math.sin(t * 0.027) * C.derive[0] * 0.7 * k, C.vise[1], C.vise[2] + Math.sin(t * 0.027) * C.derive[0] * 0.7 * dz];
+      const V = regard(camPos, vise), Pm = persp(fov, asp, 0.05, 300);
+      VP = mult(Pm, V); IVP = inv(VP); fovCourant = fov;
+      const fd = Math.hypot(camPos[0] - src[0], camPos[1] - (src[3] + 0.4), camPos[2] - src[1]);
+      focus += (fd - focus) * 0.03;
+      return { fov };
+    }
+
+    // le doigt : rayon depuis l'écran jusqu'au relief
+    function hauteur(wx, wz) {
+      let gx = (wx + WX / 2) / DX - 0.5, gz = (wz + WZ / 2) / DX - 0.5;
+      if (gx < 0 || gz < 0 || gx > NX - 1.001 || gz > NZ - 1.001) return cfg.scene === 'archipel' ? -3.4 : 0;
+      const x0 = gx | 0, z0 = gz | 0; gx -= x0; gz -= z0;
+      const i = z0 * NX + x0, a = hCPU[i] + (hCPU[i + 1] - hCPU[i]) * gx, b = hCPU[i + NX] + (hCPU[i + NX + 1] - hCPU[i + NX]) * gx;
+      return a + (b - a) * gz;
+    }
+    function viser(cx, cy) {
+      if (repli) return repli.viser(cx, cy);
+      if (!IVP || !aH) return null;
+      const r = canvas.getBoundingClientRect();
+      const x = ((cx - r.left) / r.width) * 2 - 1, y = -(((cy - r.top) / r.height) * 2 - 1);
+      const a = xf(IVP, x, y, -1), b = xf(IVP, x, y, 1);
+      let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
+      let prev = null;
+      for (let t = 0.3; t < 80; t += 0.02 + t * 0.004) {
+        const px = camPos[0] + dx * t, py = camPos[1] + dy * t, pz = camPos[2] + dz * t;
+        if (Math.abs(px) > WX / 2 + 2 && Math.abs(pz) > WZ / 2 + 2 && t > 30) break;
+        const hh = hauteur(px, pz);
+        if (py <= hh) {
+          if (prev) { // affiner
+            let lo = prev, hi = t; for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (camPos[1] + dy * m <= hauteur(camPos[0] + dx * m, camPos[2] + dz * m)) hi = m; else lo = m; }
+            t = hi;
+          }
+          const x = camPos[0] + dx * t, z = camPos[2] + dz * t;
+          if (Math.abs(x) > WX / 2 - 0.15 || Math.abs(z) > WZ / 2 - 0.15) return null;
+          return { x, z };
+        }
+        prev = t;
+      }
+      return null;
+    }
+    const fx = unEuro(1.6, 0.9, 1), fz = unEuro(1.6, 0.9, 1);
+    let doigt = null, curseur = [0, 0, 0.3, 0], curCible = 0;
+    function pointeur(phase, cx, cy) {
+      const t = performance.now() / 1000;
+      const p = viser(cx, cy);
+      if (phase === 'bas') {
+        if (!p) return false;
+        fx.reset(); fz.reset();
+        const x = fx.filtre(p.x, t), z = fz.filtre(p.z, t);
+        doigt = { x, z, t, vx: 0, vz: 0 };
+        envoyerGeste('bas', x, z, null);
+        curseur = [x, z, rayonOutil(false), 1]; curCible = 1;
+        return true;
+      }
+      if (!doigt) return false;
+      if (phase === 'haut') { envoyerGeste('haut', doigt.x, doigt.z, null); doigt = null; curCible = 0; return true; }
+      if (!p) return true;
+      const x = fx.filtre(p.x, t), z = fz.filtre(p.z, t), dt = Math.max(1 / 240, t - doigt.t);
+      const vx = (x - doigt.x) / dt, vz = (z - doigt.z) / dt;
+      doigt.vx += (vx - doigt.vx) * 0.5; doigt.vz += (vz - doigt.vz) * 0.5;
+      const prev = { x: doigt.x, z: doigt.z };
+      doigt.x = x; doigt.z = z; doigt.t = t;
+      envoyerGeste('bouge', x, z, prev);
+      const v = Math.hypot(doigt.vx, doigt.vz);
+      curseur = [x, z, rayonOutil(v > 1.25), 1];
+      return true;
+    }
+    function rayonOutil(vif) { const o = cfg.outil; return o === 'filet' ? 0.18 : o === 'breche' ? 0.8 : o === 'mouiller' ? 0.36 : o === 'souffler' ? 0.55 : o === 'digue' ? 0.32 : vif ? 0.45 : 0.28; }
+    let dernierGeste = 0;
+    function envoyerGeste(phase, x, z, prev) {
+      const v = doigt ? Math.hypot(doigt.vx, doigt.vz) : 0;
+      const dx = prev ? x - prev.x : 0, dz = prev ? z - prev.z : 0;
+      run.envoyer({ type: 'geste', outil: cfg.outil, phase, x, z, px: prev ? prev.x : undefined, pz: prev ? prev.z : undefined,
+        dx: dx || (doigt ? doigt.vx : 0), dz: dz || (doigt ? doigt.vz : 0), vx: doigt ? doigt.vx : 0, vz: doigt ? doigt.vz : 0, v });
+      dernierGeste = performance.now();
+      if (cfg.quandGeste) cfg.quandGeste(cfg.outil, phase, v);
+    }
+
+    // la boucle d'affichage
+    let tAff = 0, dernierT = performance.now();
+    function image(now) {
+      if (detruit) return;
+      raf = requestAnimationFrame(image);
+      prendreImage();
+      const dt = Math.min(0.1, (now - dernierT) / 1000); dernierT = now;
+      if (!cfg.pause) tAff += dt;
+      ips += (1 / Math.max(dt, 1e-3) - ips) * 0.05;
+      if (!derniere) return;
+      const t = now / 1000;
+      const mix = cfg.pause ? 1 : Math.min(1, (t - arrivee) / Math.max(ecart, 1e-3));
+      const tau = cfg.pause ? 0 : (mix - 1) * ecart;
+      camera(tAff);
+      curseur[3] += (curCible - curseur[3]) * Math.min(1, dt * 10);
+      const S = SCENES[cfg.scene];
+      const L = cfg.scene === 'archipel' ? S.lumiere : LUMIERES[cfg.lumiere] || LUMIERES.couchant;
+      const f = derniere.filet;
+      if (rendu) {
+        if (rendu.perdu()) return;
+        rendu.dessiner({
+          L, pal: S.palLin || (S.palLin = new Float32Array([].concat(...S.pal.map(lin)))), bed: S.bedLin || (S.bedLin = lin(S.bed)), glow: S.glow, mist: S.mist || [0, 0, 0],
+          cam: camPos, VP, IVP, t: derniere.t + tau, scene: cfg.scene, mix, tau,
+          filet: [f[0], f[1], f[3], f[4]], curseur, curCol: COUL_OUTIL[cfg.outil] || COUL_OUTIL.sculpter,
+          focus, expo: L.expo, halo: 0.1 * cfg.halo, air: cfg.poussiere, poussiere: 0.4 + 0.6 * cfg.poussiere, dof: 2.2 * cfg.profondeur, dofGrain: 0.9 * cfg.profondeur,
+          loin: S.loin, eclats: cfg.eclats, px: 1 / (2 * Math.tan(fovCourant / 2)), coteX: coteX,
+        });
+      } else if (repli) repli.dessiner(derniere, cfg, mix);
+      // baisse de définition : tôt, au plus deux fois, jamais sous automate
+      if (!automate && baisses < BAISSES && rendu) {
+        juges++;
+        if (juges > JUGE && now - avant > 1500) { avant = now; if (ips < LENT) { qualite *= BAISSE; baisses++; taille(); } juges = 0; }
+      }
+    }
+
+    function visibilite() { run.envoyer({ type: 'pause', pause: cfg.pause || document.hidden }); }
+    document.addEventListener('visibilitychange', visibilite);
+
+    demarrer();
+    raf = requestAnimationFrame(image);
+
+    return {
+      canvas,
+      get rendu() { return !!rendu; },
+      get repli() { return !!repli; },
+      get dansLaPage() { return run.dansLaPage; },
+      pointeur,
+      regler(o) {
+        const avantScene = cfg.scene;
+        Object.assign(cfg, o);
+        if (o.nouveau) { delete cfg.nouveau; demarrer(true); return; }
+        if (o.scene && o.scene !== avantScene) { demarrer(); return; }
+        if (o.pause !== undefined) visibilite();
+        const r = {};
+        ['vent', 'debit', 'auto', 'vitesse', 'micro'].forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; });
+        if (Object.keys(r).length) run.envoyer(Object.assign({ type: 'set' }, r));
+        if (o.outil && doigt) { doigt = null; curCible = 0; }
+      },
+      action(nom) { run.envoyer({ type: 'action', nom }); },
+      avance(pas) { run.envoyer({ type: 'avance', pas }); },
+      etat() {
+        return { ips, recu, qualite, gen, scene: cfg.scene, t: derniere ? derniere.t : 0, stats: derniere ? derniere.stats : null, ng: derniere ? derniere.ng : 0,
+          lineaire: rendu ? rendu.lineaire : false, dansLaPage: run.dansLaPage, focus, ecart };
+      },
+      hauteur, viser,
+      // pour les essais : une case du dernier champ reçu, et la projection d'un point du sable à l'écran
+      lireCase(x, z) {
+        if (!derniere || !derniere.a) return null;
+        const cx = Math.max(0, Math.min(NX - 1, Math.round((x + WX / 2) / DX - 0.5))), cz = Math.max(0, Math.min(NZ - 1, Math.round((z + WZ / 2) / DX - 0.5))), i = cz * NX + cx;
+        return { h: derniere.h[i], pal: derniere.a[i * 4] / 255, ride: derniere.a[i * 4 + 1] / 255, frais: derniere.a[i * 4 + 2] / 255, eau: derniere.a[i * 4 + 3] / 255, sable: derniere.b[i * 2] / 3200 * 255 / 255, coule: derniere.b[i * 2 + 1] / 255 };
+      },
+      ecran(x, z) {
+        if (!VP) return null;
+        const y = hauteur(x, z), p = xf(VP, x, y, z), r = canvas.getBoundingClientRect();
+        return { x: r.left + (p[0] * 0.5 + 0.5) * r.width, y: r.top + (0.5 - p[1] * 0.5) * r.height };
+      },
+      get filet() { return derniere ? derniere.filet.slice() : null; },
+      lire() { return rendu ? rendu.lire() : null; },
+      detruire() {
+        detruit = true; cancelAnimationFrame(raf); run.detruire();
+        document.removeEventListener('visibilitychange', visibilite);
+        if (ro) ro.disconnect();
+        canvas.remove();
+      },
+    };
+  }
+
+  window.SABLE = { creer, SCENES, LUMIERES, unEuro };
+})();

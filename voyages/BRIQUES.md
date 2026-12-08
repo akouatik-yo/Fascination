@@ -149,3 +149,66 @@ Le cœur de cette brique **est déjà dans Fascinations** : `s-feu.js` (fluide s
 - **Les couleurs spectrales** (`FKR.spectre`, `FKR.RAIES`, gamme OkLab) : plus justes que l'approximation analytique de `feu-spectre.js` ; n'en garder que les listes de bandes des sels.
 - **Le régulateur de définition et le repli** (`shell.js`, `FKR.veille`).
 - **La science du feu** dans `s-feu.js` : bougie de Faraday, tests de flamme au bec Bunsen, apesanteur, mesure de température au doigt, textes de l'observateur. La brique ne les reprend pas : elle n'a gardé que la cheminée, au service des trois scènes de v4.
+
+## Lot 3 — sable (`briques/sable/`)
+
+Le sable de Fascinations existe déjà en deux machines : `s-sable.js` (automate cellulaire 2D : sablier, tableau de sable, château, fourmilions) et `s-sable3d.js` (relief 3D : dunes de Werner, fourmilions, tas, château avec la mer, cinq sables, sable mouillé, outils verser/eau/pierre/secouer/souffle/gomme). Ce lot apporte surtout du **rendu** et des **gestes** ; pour la science et la variété des sables, **Fascinations a déjà mieux** (voir la fin de cette section). Coûts mesurés comme aux lots 1 et 2 (Chromium sans tête, rendu logiciel SwiftShader), voir `briques/sable/NOTES.md`.
+
+### 1. Passe « relief » à la définition du champ (une seule passe, deux sorties)
+- **Ce qu'elle fait** : pour chaque case d'un champ de hauteur (ici 320 × 200), en une passe à deux sorties : la pente (lissée sur 3 × 3 cases là où elle est forte, ce qui efface l'escalier de la grille sur les falaises), l'**ombre douce au soleil** (marche vers le soleil, pénombre à la Quilez), l'**occlusion du ciel** (horizon dans six directions), la courbure, et surtout la **hauteur d'ombre** : l'altitude sous laquelle l'air de cette colonne est à l'ombre. Le terrain, les grains (un grain en vol sait s'il est au soleil par une seule lecture) et l'air (rayons d'ombre des crêtes dans la poussière) s'en servent.
+- **Coût** : 64 000 texels × (~30 pas d'ombre + 18 lectures d'horizon), quelle que soit la taille de l'écran.
+- **Fichier** : `briques/sable/sable-glsl.js` (`FS_RELIEF`), pilotage dans `sable-moteur.js`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-sable3d.js`, qui fait sa marche d'ombre (40 pas) **pour chaque pixel** de l'écran : la ramener à la définition du champ, puis lire l'ombre ; `s-cristal.js` et `s-rd.js` s'ils éclairent un jour un relief en vue rasante.
+
+### 2. Rayons dans la poussière à partir de la hauteur d'ombre
+- **Ce qu'elle fait** : à un tiers de la définition, 10 pas le long du rayon de vue ; à chaque pas, la poussière (densité exponentielle en hauteur) diffuse le soleil selon Henyey-Greenstein si elle est au-dessus de la hauteur d'ombre de sa colonne. Les crêtes découpent des pans d'ombre dans l'air à contre-jour ; la nuit, la lune fait de même dans la brume.
+- **Coût** : 10 lectures par pixel au tiers de la définition (≈ 1/9 des pixels).
+- **Fichier** : `sable-glsl.js` (`FS_AIR`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-sable3d.js` (Dunes), `s-ciel.js` (rayons sous les nuages, si une hauteur d'ombre des nuages est calculée), `s-abysses.js` (rais de lumière sous la surface).
+
+### 3. Grains d'une simulation en worker, filés et « rembobinés » à l'instant affiché
+- **Ce qu'elle fait** : le worker envoie les grains (position, vitesse, sorte) 30 fois par seconde ; l'affichage, qui fait glisser le relief de l'avant-dernière image à la dernière (brique 5 du lot 1), recule chaque grain le long de sa vitesse (et de la pesanteur s'il vole) jusqu'à l'instant réellement montré : grains et relief restent d'accord. Chaque grain est un segment doux (brique 2 du lot 2) étiré par sa vitesse pendant 1/75 s : le filet devient un fil continu, les gerbes des traits fins ; poussière en bouffées molles ; diffusion avant marquée à contre-jour.
+- **Coût** : 6 sommets par grain, ~5 000 à 9 000 grains.
+- **Fichier** : `sable-glsl.js` (`VS_GRAIN`, `FS_GRAIN`), `sable-moteur.js`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute machine dont les particules viennent d'une simulation au processeur : `s-fourmis.js`, `s-murmu.js`, `s-abeilles.js`, `s-lucioles.js` ; `s-sable3d.js` (ses grains qui volent sous le souffle).
+
+### 4. Tampons rendus au worker (pas de déchets à chaque image)
+- **Ce qu'elle fait** : les tableaux transférés du worker (relief, attributs, grains) sont renvoyés au worker après envoi au GPU, qui les réutilise ; ni copie, ni allocation à chaque image.
+- **Fichier** : `sable-noyau.js` (`boucle`, `prendre`), `sable-moteur.js` (`rendre`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : avec la brique 3 du lot 1 (`coureur`), partout où un worker envoie de gros tableaux à chaque image (`s-murmu.js`, `s-fourmis.js`), et dans `briques/lave` (qui alloue un champ neuf à chaque envoi).
+
+### 5. Gestes sur un champ de hauteur
+- **Ce qu'elle fait** : selon la vitesse du doigt (filtré One Euro), un **sillon** conservatif (le sable retiré monte en deux digues latérales) ou un **balayage** (la surface est projetée vers l'aval en gerbe, une coulée part) ; **digue** ; **brèche** (une corniche cède, les impacts se succèdent sur les terrasses du dessous au temps de chute √(2h/g)) ; **mouiller** (cohésion : +1,45 de tangente, le sable sombre tient à ~65°, sèche en ~85 s et s'effondre) ; **souffler** (paquets soulevés et redéposés en aval, saltation, poussière ; au micro, une rafale générale) ; **déplacer le filet**. Chaque geste est tracé tous les 4 cm.
+- **Fichier** : `sable-noyau.js` (`sillon`, `digue`, `balaye`, `breche`, `mouille`, `souffle`), gestes dans `sable-moteur.js`. **Licence** : écrite pour Voyages, d'après v3 (sans licence, réécrit).
+- **Où la réutiliser** : `s-sable3d.js` — **Fascinations a déjà** verser, eau, pierre, secouer, souffle, gomme et un sable mouillé qui sèche (château qui s'effondre) ; ce qui manque là-bas : le sillon conservatif avec ses digues, le balayage selon la vitesse, la brèche en cascade, le filtre One Euro.
+
+### 6. Brume de hauteur analytique et « mer de nuages »
+- **Ce qu'elle fait** : l'épaisseur de brume entre l'œil et un point est intégrée exactement pour une densité exponentielle en hauteur ; la surface de la brume, vue d'en haut, ondule (deux bruits qui dérivent), s'argente sous la lune et laisse passer une lueur chaude dans ses trouées. Le fond et le terrain y tendent vers la même couleur : le bord du champ disparaît.
+- **Coût** : quelques opérations et trois lectures d'une texture de bruit par pixel.
+- **Fichier** : `sable-glsl.js` (`brumeEp`, `merBrume`, `voile`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-ciel.js` (mer de nuages vue d'avion, vallées dans la brume), `s-abysses.js` (turbidité en profondeur).
+
+### 7. Désert procédural jusqu'à l'horizon
+- **Ce qu'elle fait** : un maillage de 150 × 150 sommets dont le pas grandit avec la distance (de quelques centimètres au bord du champ à plusieurs mètres à 85 m), soulevé en cordons de dunes transverses au vent qui naissent doucement hors du champ simulé ; ombré comme le sable, noyé dans la perspective aérienne.
+- **Fichier** : `sable-glsl.js` (`VS_LOIN`, `FS_LOIN`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-sable3d.js` (Dunes : le relief s'arrête aujourd'hui au bord de la carte).
+
+### 8. Son du sable
+- **Ce qu'elle fait** : un ruissellement fait de milliers de clics brefs en grappes, filtré selon le débit du filet ; une coulée (bruit brun et froissement) qui suit la masse en mouvement ; au-delà d'un seuil, le chant des dunes (bourdon vers 95 Hz qui vibre) ; vent en rafales ; un bruitage par geste. Tout est fabriqué sur l'appareil.
+- **Fichier** : `briques/sable/sable-son.js`. **Licence** : écrite pour Voyages (détecteur de souffle repris de `briques/feu`).
+- **Où la réutiliser** : `s-sable3d.js` (qui a un froissement et un bourdon plus simples), `s-sable.js` (le sablier : le ruissellement granulaire suit le débit au goulot). **Fascinations a mieux pour les nappes de bruit** (`bruits.js`).
+
+### 9. État chaud d'un champ de hauteur, compressé par différences
+- **Ce qu'elle fait** : l'extension de la brique 4 du lot 1 à un relief : sable en 16 bits et couleur en **différences le long des lignes**, rides, traces et humidité en 4 bits, gzip, base64 ; 384 Ko bruts → environ 120 Ko par scène. Le socle se refait depuis la graine.
+- **Fichier** : `sable-noyau.js` (`emballer`, `deballer`), `sable-chaud.js`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-sable3d.js` (des dunes déjà formées : il fait aujourd'hui 220 pas de vent avant le premier regard), `s-myce-ronds.js`, `s-rd.js`.
+
+### 10. Une variante de nuanceur par scène (rendu logiciel)
+- **Constat mesuré** : sous SwiftShader, tracer le champ de l'avant vers l'arrière (deux ordres d'indices selon la direction de la caméra) et sortir tôt d'un pixel noyé dans la brume a doublé la cadence de l'Archipel ; remplacer des bruits calculés par une texture de bruit mip-mappée, ou compiler une variante par scène, n'a presque rien changé. Les branches uniformes n'étaient donc pas le problème ; le surtracé l'était.
+- **Où la réutiliser** : `s-sable3d.js` (son maillage est tracé dans l'ordre des lignes), toute machine qui trace un relief en vue rasante.
+
+### Ce que Fascinations a déjà en mieux (ne pas importer)
+- **La science et la variété du sable** : `s-sable3d.js` a cinq sables réels (quartz, basalte, rose, olivine, gravier) avec leurs angles, les fourmilions et les fourmis, la mer et le château, le tas qui montre la criticité ; `s-sable.js` a le sablier, le tableau de sable et l'automate granulaire 2D avec ponts capillaires, bulles et tri par secousses. Ce lot n'a que deux paysages et un seul sable par scène.
+- **La chaîne de tirage** : `FKR.cabine` (halo, courbe filmique, saturation OkLab, vignetage, grain) plutôt que les passes halo et ACES de cette brique, pour une intégration.
+- **Le régulateur de définition et le repli** : `shell.js` et `FKR.veille`. Le repli de cette brique (vue de dessus en canevas 2D) n'est utile que pour la page autonome.
+- **Les nappes de bruit** : `bruits.js` (couleurs du bruit, houle) et `fk-son.js`.

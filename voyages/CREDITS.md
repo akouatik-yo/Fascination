@@ -12,6 +12,7 @@ Registre global de ce que les briques de `voyages/` doivent à d'autres. Une sec
 - **Non importés, licences claires mais inutiles ici** : React, React DOM, Tailwind, Lucide, fflate, vite-plugin-singlefile, simplex-noise, polices Cormorant Garamond et Manrope (OFL 1.1). La page utilise les polices du système.
 - **Lot 2 (feu) — images non importées, provenance non établie (non tranché).** Aucune des images des quatre archives n'a de provenance ni de licence établie dans les archives elles-mêmes : `wood-char.jpg` et `hearth-stone.jpg` (v4 et v2, aucune mention d'origine) ; `logs.jpg` (dossier « ember » : « générée par IA pour ce projet · aucun droit tiers », déclaration du modèle lui-même) ; `hearth-stone.jpg`, `oak-bark-charred.jpg`, `split-wood-grain.jpg`, `ash-coals-bed.jpg` (dossier « neon », dans `src/assets` et `public/images` : « 4 images générées par IA »). Une déclaration écrite par le modèle dans son propre résultat n'établit ni la provenance ni les droits. **Toutes sont remplacées** par un décor peint au canevas (couleur et relief) et des matières procédurales (écorce, charbon, braises) ; rien de ces images n'est dans le dépôt.
 - **Lot 2 (feu) — code des quatre archives : aucune licence.** Ni fichier LICENSE ni mention dans les archives. Rien n'est copié tel quel ; ce qui est repris (idées, formules, nombres) est détaillé dans la section du lot 2. Les briques tierces que ces archives citent (psrdnoise, webgl-noise, WebGL-Fluid-Simulation, BlackBodyRadiation, simplex-noise.js, volume-meter) ne sont pas reprises de leurs copies dans les archives ; seule psrdnoise est incluse, écrite d'après sa forme publiée sous MIT (licence et version d'après l'en-tête cité par les archives et le dépôt public de l'auteur ; non revérifiées en ligne pendant ce lot, aucun accès réseau).
+- **Lot 3 (sable) — code des quatre versions (plateforme arena.ai) : aucune licence établie (non tranché).** Rien n'est copié tel quel ; idées, formules et nombres réexprimés (détail dans la section du lot 3). Les captures des archives (`docs/`, `shots/`, `arch_*.png`) ne sont pas importées. La licence de perfect-freehand (MIT) n'a pu être lue que dans le `package-lock.json` de v3, sa source n'étant pas dans l'archive ; elle n'est pas reprise.
 
 ## Lot 1 — lampe à lave (07/12/2026)
 
@@ -80,3 +81,56 @@ Aucune autre bibliothèque. Non importées : React, React DOM, Tailwind, clsx, t
 ### Méthodes publiées réimplémentées (aucun code tiers copié)
 
 Stable fluids (Jos Stam, SIGGRAPH 1999) ; confinement de la vorticité (Fedkiw, Stam, Jensen, SIGGRAPH 2001) ; turbulence par rotationnel d'un bruit (Bridson, Hourihan, Nordenstam, SIGGRAPH 2007) ; loi de Planck et fonctions colorimétriques CIE 1931 (ajustement analytique de Wyman, Sloan, Shirley, JCGT 2013) ; halo par réduction à 13 lectures et moyenne de Karis (Jorge Jimenez, SIGGRAPH 2014) ; bruit de gradient entrelacé (Jimenez 2014) ; ajustement ACES (Krzysztof Narkowicz, 2016) ; filtrage B-spline cubique par lectures bilinéaires (Sigg et Hadwiger, GPU Gems 2, chap. 20, 2005) ; intersection rayon-sphère (formule classique) ; raies et bandes d'émission des tests de flamme (valeurs de manuel arrondies).
+
+## Lot 3 — sable (08/12/2026)
+
+### Provenance de l'élément
+
+| | |
+|---|---|
+| Origine | **plateforme arena.ai** : quatre versions « Dune vivante » (v0 à v3), sorties multi-modèles de la plateforme ; crédit à la seule plateforme arena.ai, comme elle le demande |
+| v0 | la base : une scène Dunes (filet de sable, avalanches, vent) |
+| v1 | v0 + une scène Archipel (terrasses dans le même champ) |
+| v2 | v0 + une scène Archipel conçue autrement (terrasses en champs séparés) |
+| v3 | v1 + gestes au doigt (sillon, balayage, digue, brèche, filet), vibrations |
+| Existant comparé | Fascinations, branche `app-unique` (7baeae4) : `app/js/machines/s-sable.js`, `s-sable3d.js`, `app/js/fkrendu.js`, `bruits.js`, `fk-son.js` |
+| Fusion | `voyages/briques/sable/` (voir `briques/sable/NOTES.md`) |
+
+### Licence du code des quatre versions : aucune établie (non tranché)
+
+Aucune des quatre archives ne contient de fichier LICENSE ; aucune licence n'est établie pour leur code. **Rien n'en est copié tel quel** : tout est réécrit en JavaScript simple (sans React, three.js ni Tailwind), dans une autre architecture (noyau en worker, rendu WebGL2 écrit pour Voyages). Ce qui est repris, ce sont des **idées, des formules et des nombres**, détaillés ci-dessous. Les images des archives (`docs/`, `shots/`, `arch_*.png`) ne sont pas importées.
+
+### Ce qui est repris des quatre versions (réécrit, rien de copié tel quel)
+
+- **v0** (et à travers elle v1–v3) : la simulation du champ de hauteur et ses nombres (320 × 200 cases de 4 cm ; angles 31° et ~37° avec désordre gelé de ±4° et respiration de 97 et 23 s ; entraînement dans la zone bistable ; pente isotrope ; répartition au carré de la chute ; transport de Werner, sauts de 4 cases, dépôt 0,6/0,4, ombres à 15° ; déflation gouvernée par le volume ; apport d'amont ; couche de surface de 2,5 cm qui porte la couleur ; cycle de couleur de 7 min ; rides qui repoussent, traces qui s'effacent en 75 s) ; les grains (filet en grappes, restitution 0,12–0,45, éjectas à 60°, dépôt 75/25 %, coulées, saltation) ; le pilote automatique et l'enveloppe du débit ; les idées de rendu (rides asymétriques, stries de coulée, micro-relief, éclats de quartz qui se re-tirent, minéraux sombres, ombre du filet, diffusion avant des grains, rebond chaud dans les ombres) ; les commandes (pause, balade, vent, débit, plein écran, Wake Lock).
+- **v1 / v3** : l'Archipel (positions, tailles, hauteurs et teintes des neuf terrasses, échancrure et filet fin, cône presque critique), les poussières en suspension, les falaises traitées une passe sur deux. Les terrasses deviennent ici des colonnes de grès dans une mer de brume (forme et rendu écrits pour Voyages).
+- **v2** : l'idée de grains qui ne s'allument qu'en traversant la lumière, et d'une lumière chaude venue d'en bas.
+- **v3** : les gestes et leurs nombres (seuil de 1,25 m/s du monde entre sillon et balayage, rayons, profil du sillon et des digues latérales, digue, balayage, brèche et cascades en chaîne avec temps de chute √(2h/g)), les motifs de vibration, l'anneau du curseur coloré par outil, le bouton Avalanche/Cascade.
+
+### Bibliothèques citées par les versions et non reprises
+
+| Nom | Version | Licence (source consultée) | Pourquoi non reprise |
+|---|---|---|---|
+| three.js | r187 | MIT (déclarée dans les `CREDITS.md` des archives et leur `package-lock.json`) | rendu réécrit en WebGL2 direct ; aucune copie de la bibliothèque n'est dans les archives |
+| UnrealBloomPass (exemples de three.js) | r187 | MIT (idem) | remplacé par le halo en pyramide de `briques/feu` |
+| perfect-freehand (Steve Ruiz) | 1.2.3 | MIT d'après `package-lock.json` de v3 ; **sa source n'est pas dans l'archive**, la licence n'a donc pas pu être lue dans le code lui-même | remplacée par le filtre One Euro de `briques/lave` (lissage du doigt) ; aucun code repris, pas de fichier LICENCE à joindre |
+| simplex-noise (Jonas Wagner) | 4.0.3 | MIT (déclarée dans les archives) | bruit de gradient écrit ici (quelques lignes) |
+| alea (J. Baagøe) | 1.0.1 | MIT (déclarée dans les archives) | hasard xorshift écrit ici |
+| React, React DOM, Tailwind CSS, Vite, vite-plugin-singlefile, clsx, tailwind-merge | — | MIT (déclarées dans les archives) | page en JavaScript simple ; le fichier autonome est assemblé par un script de quelques lignes |
+
+Aucune bibliothèque tierce n'est incluse dans `briques/sable/` : il n'y a donc pas de fichier LICENCE à joindre.
+
+### Repris des lots précédents (Voyages, même dépôt)
+
+- `briques/lave` : le worker fabriqué depuis la source d'une fonction avec repli dans la page (`coureur`), le mélange des deux dernières images, l'état chaud compressé (gzip + base64, `DecompressionStream`), le filtre One Euro, la baisse de définition « tôt, au plus deux fois », les conventions de page.
+- `briques/feu` : le halo en pyramide (réduction à 13 lectures, moyenne de Karis, remontée en tente — premier palier ramené ici à quatre lectures bilinéaires), les segments doux (étincelles) appliqués aux grains, le détecteur de souffle au micro (`Souffle`, recopié avec ses constantes), l'architecture du son (nappes + bruitages), l'interface qui s'efface, le Wake Lock.
+
+### Repris de Fascinations (même dépôt, GPL-3.0)
+
+- `s-sable3d.js` : l'idée du sable mouillé qui tient plus raide, sèche et cède, et de son reflet ; le souffle qui fait voler les grains de surface ; le froissement des coulées et le bourdon grave des dunes (ici réécrits : ruissellement granulaire, chant vers 95 Hz qui vibre).
+- `bruits.js` : le filtre de bruit rose de Paul Kellet (coefficients publiés), même méthode.
+- `fkgl.js` / les archives : le hachage `hash12` sans sinus et le bruit de valeur ; c'est la forme connue de « Hash without Sine » de David Hoskins, déclarée sous MIT par son auteur (non revérifié en ligne pendant ce lot, aucun accès réseau ; une ligne de calcul).
+
+### Méthodes publiées réimplémentées (aucun code tiers copié)
+
+Transport éolien par paquets (B. T. Werner, Geology 23, 1995) ; hystérésis de l'angle de talus (Bagnold ; Forterre et Pouliquen) et angle critique variable (Pelletier et al., JGR Earth Surface 2015) ; érosion thermique (Musgrave, Kolb, Mace, SIGGRAPH 1989) ; filet granulaire en grappes (Royer et al., Nature 459, 2009) ; impacts grain-lit (Mitha et al. 1986 ; Anderson et Haff ; Chen et al., JGR 2019) ; angles dynamiques et statiques (Atwood-Stone et McEwen, GRL 2013) ; chant des dunes vers 70–105 Hz (Andreotti, PRL 2004 ; Douady et al., PRL 2006) ; ombres douces par marche dans un champ de hauteur (Inigo Quilez) ; occlusion par horizon (Bavoil et Sainz 2008, simplifiée) ; fonction de phase de Henyey et Greenstein (1941) ; brouillard exponentiel en hauteur intégré analytiquement (forme classique) ; halo par réduction et moyenne de Karis (Jorge Jimenez, SIGGRAPH 2014) ; bruit de gradient entrelacé (Jimenez 2014) ; ajustement ACES (Krzysztof Narkowicz, 2016) ; micro-facettes GGX (Trowbridge-Reitz ; Walter et al. 2007) et Fresnel de Schlick ; filtre One Euro (Casiez, Roussel, Vogel, CHI 2012).

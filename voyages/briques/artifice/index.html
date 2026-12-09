@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03050b">
+<title>Feu d’artifice</title>
+<style>
+  :root {
+    --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .64); --verre: rgba(8, 11, 20, .62);
+    --bord: rgba(243, 238, 230, .14); --accent: #ffc46b;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font-family: var(--sans); overflow: hidden; }
+  body { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  #scene { position: fixed; inset: 0; background: linear-gradient(#010208, #0a1120 70%, #03060b); touch-action: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .titre { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 250px); pointer-events: none; transition: opacity .8s; text-shadow: 0 1px 10px #000; }
+  .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
+  .titre span { display: block; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
+  .haut { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 6px; transition: opacity .8s; }
+  .pilule { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .pilule > button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+  .pilule > button svg { width: 22px; height: 22px; }
+  .pilule > button[aria-checked="true"], .pilule > button[aria-pressed="true"], .pilule > button[aria-expanded="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
+  button:focus-visible { outline: 1px solid var(--doux); outline-offset: -3px; }
+  .bas { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 16px); transition: opacity .8s; }
+  .aide { font-size: 12px; color: var(--doux); text-align: center; padding: 0 10px; text-shadow: 0 1px 6px #000; min-height: 15px; max-width: 100%; }
+  #bPiece { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px 0 5px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 15px; }
+  #bPiece > svg:first-child { width: 40px; height: 40px; border-radius: 50%; background: #070912; stroke: none; }
+  #bPiece .chev { width: 18px; height: 18px; color: var(--doux); }
+  #bPiece[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .catalogue { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px); width: min(720px, calc(100vw - 16px)); max-height: min(68vh, 620px); display: flex; flex-direction: column;
+    border-radius: 20px; background: rgba(7, 9, 17, .9); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
+  .catalogue header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 6px 16px; }
+  .catalogue h2 { font: 400 18px var(--serif); margin: 0; flex: 1; }
+  .catalogue header button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+  .familles { display: flex; gap: 6px; padding: 4px 12px 10px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .familles::-webkit-scrollbar { display: none; }
+  .familles button { flex: none; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13px; color: var(--doux); }
+  .familles button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0 12px 14px; overflow-y: auto; }
+  .carte { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto 1fr; column-gap: 10px; text-align: left; padding: 8px; border-radius: 14px; border: 1px solid transparent; background: rgba(255, 255, 255, .04); min-height: 64px; }
+  .carte svg { grid-row: span 2; width: 48px; height: 48px; border-radius: 12px; background: #04060d; stroke: none; }
+  .carte b { font-weight: 500; font-size: 14px; align-self: end; }
+  .carte span { font-size: 11.5px; color: var(--doux); line-height: 1.3; }
+  .carte[aria-pressed="true"] { border-color: rgba(255, 196, 107, .6); background: rgba(255, 196, 107, .1); }
+  .carte:disabled { opacity: .45; }
+  .panneau { position: fixed; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 58px); width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 150px); overflow: auto;
+    padding: 14px 16px; border-radius: 18px; background: rgba(7, 9, 17, .9); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
+  .panneau h2 { font: 400 17px var(--serif); margin: 0 0 8px; }
+  .panneau h3 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); font-weight: 500; margin: 14px 0 4px; }
+  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 9px 0; }
+  .ligne label { color: var(--doux); flex: none; }
+  .ligne output { font-size: 12px; color: var(--doux); min-width: 70px; text-align: right; }
+  input[type="range"] { flex: 1; min-width: 90px; accent-color: var(--accent); }
+  input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+  .seg { display: flex; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
+  .seg button { padding: 7px 10px; font-size: 13px; }
+  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  .note { font-size: 12px; color: var(--doux); line-height: 1.45; margin: 10px 0 0; }
+  .boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .boutons button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13px; }
+  .bulle { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); max-width: min(380px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 12px; background: rgba(6, 8, 14, .86); border: 1px solid var(--bord); font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; transition: opacity .4s; }
+  [hidden] { display: none !important; }
+  body.calme .titre, body.calme .haut, body.calme .bas { opacity: 0; }
+  body.calme .haut, body.calme .bas { pointer-events: none; }
+  @media (max-width: 420px) {
+    .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; }
+    .titre { max-width: calc(100vw - 236px); }
+    .pilule > button { width: 40px; height: 42px; }
+    .grille { grid-template-columns: 1fr 1fr; }
+    .carte { grid-template-columns: 40px 1fr; } .carte svg { width: 40px; height: 40px; }
+  }
+</style>
+</head>
+<body>
+<div id="scene" role="img" aria-label="Un feu d’artifice de nuit"></div>
+<div class="titre"><b id="tTitre">Le lac</b><span id="tSous">Ouverture</span></div>
+
+<div class="haut">
+  <div class="pilule" id="decors" role="radiogroup" aria-label="Décor">
+    <button role="radio" data-v="lac" title="Le lac (1)" aria-label="Le lac"><svg viewBox="0 0 24 24"><path d="M2.5 13.5l4.5-5 3 3 4-5.5 7.5 7.5"/><path d="M3 17c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/><path d="M5 20.5c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/></svg></button>
+    <button role="radio" data-v="remparts" title="Les remparts (2)" aria-label="Les remparts"><svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M4 20.5V11h2v2h2v-2h2v2h1V8l1.5-3L14 8v5h1v-2h2v2h2v-2h1v9.5"/><path d="M11.5 20.5v-3a1 1 0 0 1 2 0v3"/></svg></button>
+  </div>
+  <div class="pilule">
+    <button id="bSpect" title="Spectacle automatique" aria-label="Spectacle automatique"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2"/></svg></button>
+    <button id="bSon" title="Son" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+    <button id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  </div>
+</div>
+
+<div class="bas">
+  <div class="aide" id="aide" aria-live="polite"></div>
+  <button id="bPiece" aria-expanded="false" aria-controls="catalogue" title="Choisir la pièce (C)"></button>
+</div>
+
+<div class="catalogue" id="catalogue" hidden>
+  <header><h2>Le catalogue</h2><button id="bFermerCat" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="familles" id="familles"></div>
+  <div class="grille" id="grille"></div>
+</div>
+
+<div class="panneau" id="panneau" hidden>
+  <h2>Le feu d’artifice</h2>
+  <div class="ligne"><label for="iSpect">Spectacle automatique</label><input type="checkbox" id="iSpect" checked></div>
+  <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
+  <div class="ligne"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="1" step="0.02" value="0.8"></div>
+  <h3>Image</h3>
+  <div class="ligne"><label for="iTrainee">Traînées</label><input type="range" id="iTrainee" min="0.4" max="2" step="0.05" value="1"><output id="oTrainee"></output></div>
+  <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
+  <div class="ligne"><label for="iFumee">Fumée</label><input type="range" id="iFumee" min="0" max="1.6" step="0.05" value="1"><output id="oFumee"></output></div>
+  <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="fine">fin</button></div></div>
+  <div class="boutons"><button id="bFinal">Aller au final</button><button id="bAutre">Autre programme</button><button id="bPause">Pause</button><button id="bPlein">Plein écran</button></div>
+  <p class="note">Touchez le ciel pour tirer la pièce choisie ; gardez le doigt pour une salve, glissez pour en semer. Les couleurs viennent des raies d’émission des sels (strontium, baryum, cuivre, sodium, calcium), l’or du charbon qui luit comme un corps noir. Le bruit arrive avec le retard de la distance. Tout est calculé sur l’appareil, sans réseau. Touches : 1 et 2 décors, C catalogue, espace pause, N final, S son, F plein écran.</p>
+</div>
+<div class="bulle" id="bulle" style="opacity:0"></div>
+
+<script src="artifice-couleurs.js"></script>
+<script src="artifice-glsl.js"></script>
+<script src="artifice-sim.js"></script>
+<script src="artifice-catalogue.js"></script>
+<script src="artifice-spectacle.js"></script>
+<script src="artifice-son.js"></script>
+<script src="artifice-moteur.js"></script>
+<script src="artifice-page.js"></script>
+</body>
+</html>

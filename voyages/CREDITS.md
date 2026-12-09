@@ -13,6 +13,7 @@ Registre global de ce que les briques de `voyages/` doivent à d'autres. Une sec
 - **Lot 2 (feu) — images non importées, provenance non établie (non tranché).** Aucune des images des quatre archives n'a de provenance ni de licence établie dans les archives elles-mêmes : `wood-char.jpg` et `hearth-stone.jpg` (v4 et v2, aucune mention d'origine) ; `logs.jpg` (dossier « ember » : « générée par IA pour ce projet · aucun droit tiers », déclaration du modèle lui-même) ; `hearth-stone.jpg`, `oak-bark-charred.jpg`, `split-wood-grain.jpg`, `ash-coals-bed.jpg` (dossier « neon », dans `src/assets` et `public/images` : « 4 images générées par IA »). Une déclaration écrite par le modèle dans son propre résultat n'établit ni la provenance ni les droits. **Toutes sont remplacées** par un décor peint au canevas (couleur et relief) et des matières procédurales (écorce, charbon, braises) ; rien de ces images n'est dans le dépôt.
 - **Lot 2 (feu) — code des quatre archives : aucune licence.** Ni fichier LICENSE ni mention dans les archives. Rien n'est copié tel quel ; ce qui est repris (idées, formules, nombres) est détaillé dans la section du lot 2. Les briques tierces que ces archives citent (psrdnoise, webgl-noise, WebGL-Fluid-Simulation, BlackBodyRadiation, simplex-noise.js, volume-meter) ne sont pas reprises de leurs copies dans les archives ; seule psrdnoise est incluse, écrite d'après sa forme publiée sous MIT (licence et version d'après l'en-tête cité par les archives et le dépôt public de l'auteur ; non revérifiées en ligne pendant ce lot, aucun accès réseau).
 - **Lot 3 (sable) — code des quatre versions (plateforme arena.ai) : aucune licence établie (non tranché).** Rien n'est copié tel quel ; idées, formules et nombres réexprimés (détail dans la section du lot 3). Les captures des archives (`docs/`, `shots/`, `arch_*.png`) ne sont pas importées. La licence de perfect-freehand (MIT) n'a pu être lue que dans le `package-lock.json` de v3, sa source n'étant pas dans l'archive ; elle n'est pas reprise.
+- **Lot 4 (feux d'artifice) — code des neuf archives (plateforme arena.ai) : aucune licence établie (non tranché).** Rien n'est copié tel quel ; idées, noms et nombres réexprimés (détail dans la section du lot 4). La photographie `etang-nuit.jpg` (déclarée « générée pour le projet » par l'archive elle-même) et les 48 captures PNG d'une archive ne sont pas importées : le paysage est procédural. Les icônes Lucide (ISC) citées par une archive ne sont pas reprises.
 
 ## Lot 1 — lampe à lave (07/12/2026)
 
@@ -134,3 +135,58 @@ Aucune bibliothèque tierce n'est incluse dans `briques/sable/` : il n'y a donc 
 ### Méthodes publiées réimplémentées (aucun code tiers copié)
 
 Transport éolien par paquets (B. T. Werner, Geology 23, 1995) ; hystérésis de l'angle de talus (Bagnold ; Forterre et Pouliquen) et angle critique variable (Pelletier et al., JGR Earth Surface 2015) ; érosion thermique (Musgrave, Kolb, Mace, SIGGRAPH 1989) ; filet granulaire en grappes (Royer et al., Nature 459, 2009) ; impacts grain-lit (Mitha et al. 1986 ; Anderson et Haff ; Chen et al., JGR 2019) ; angles dynamiques et statiques (Atwood-Stone et McEwen, GRL 2013) ; chant des dunes vers 70–105 Hz (Andreotti, PRL 2004 ; Douady et al., PRL 2006) ; ombres douces par marche dans un champ de hauteur (Inigo Quilez) ; occlusion par horizon (Bavoil et Sainz 2008, simplifiée) ; fonction de phase de Henyey et Greenstein (1941) ; brouillard exponentiel en hauteur intégré analytiquement (forme classique) ; halo par réduction et moyenne de Karis (Jorge Jimenez, SIGGRAPH 2014) ; bruit de gradient entrelacé (Jimenez 2014) ; ajustement ACES (Krzysztof Narkowicz, 2016) ; micro-facettes GGX (Trowbridge-Reitz ; Walter et al. 2007) et Fresnel de Schlick ; filtre One Euro (Casiez, Roussel, Vogel, CHI 2012).
+
+## Lot 4 — feux d'artifice (09/12/2026)
+
+### Provenance de l'élément
+
+| | |
+|---|---|
+| Origine | **plateforme arena.ai** : neuf archives d'un simulateur de feu d'artifice pour tablette (08/12), sorties de la plateforme ; crédit à la seule plateforme arena.ai |
+| Famille A (matin) | `create-immersive-digital-fireworks` et `…_1` : deux bases en canevas 2D |
+| Famille B (midi) | « Nocturne » (`digital-fireworks-display-creation_1`, spectacle autonome en WebGL2 ; `_2` presque vide) |
+| Famille C (16 h 46) | « Étang de la Forge » (`digital-fireworks-simulator-development` et `_1`, identiques) |
+| Famille D (la plus récente) | `digital-fireworks-simulator-development_2` = `_4`, puis `_3` (la plus évoluée ; `backup_round2/` = `_2`) |
+| Existant comparé | Fascinations, branche `app-unique` (7baeae4) : `app/js/fkrendu.js`, `bruits.js`, `fk-son.js`, `machines/s-feu.js`, `s-ciel.js`, `s-abysses.js` (aucune machine de feu d'artifice) |
+| Fusion | `voyages/briques/artifice/` (voir `briques/artifice/NOTES.md`) |
+
+### Licence du code des neuf archives : aucune établie (non tranché)
+
+Aucune archive ne contient de fichier LICENSE ; aucune licence n'est établie pour leur code. **Rien n'en est copié tel quel** : tout est réécrit en JavaScript simple (sans React, Vite ni Tailwind), dans une autre architecture (persistance par mélange, recettes d'étoiles, décor cuit, groupes de lumière). Ce qui est repris, ce sont des **idées, des noms et des nombres** :
+- **A** : la liste classique des pièces (pivoine, chrysanthème, saule, kamuro, palmier, anneau, Saturne, cœur, crossette, comète, queue de cheval, poissons, œufs de dragon, strobe, cascade, soleil, chandelle, marron) ; la recomposition du spectacle à chaque boucle ; la persistance par voile noir (repli 2D).
+- **B** : le flou de mouvement des têtes d'étoiles (quadrilatère étiré selon la vitesse) ; un catalogue en familles avec une vignette dessinée par pièce ; le spectacle qui s'ouvre déjà en cours ; le repli 2D. Les noms d'emballage et le « coffret » ne sont pas repris.
+- **C** : la persistance en deux tampons, courte et longue (refaite : effacement exact par mélange, dépôt de segments) ; les barges, la jetée et les roseaux d'un lac de nuit (ici dessinés) ; le reflet en miroir autour d'une ligne d'eau ; les actes, silences et le final qui éclaire l'eau ; des pièces (cascade, chandelle, mitraille, bengale, mine, marron).
+- **D** : la scène en mètres vue par une caméra fixe ; l'éclairage du décor et de la fumée par les éclats ; la fumée en bouffées éclairées ; deux lieux (sur l'eau, à sec) ; les sels par leurs raies ; les spectacles en tableaux nommés ; l'architecture du son (délai de distance, absorption de l'air, réverbération par convolution d'une réponse fabriquée par lieu, compresseur) ; les modes d'étoiles (saule qui sème des paillettes, crépitement qui claque en fin de vie, crossette en quatre, strobe, poisson, bourdon, bombe à éclats multiples).
+
+### Non importés
+
+- **Images** : `etang-nuit.jpg` (famille C ; déclarée « générée pour le projet » par l'archive elle-même : provenance et droits non établis) et les 48 captures PNG de la famille B (`public/v-*.png`, `t-*.png`, `f-*.png`) : **aucune image ni vidéo n'est reprise**. Le paysage est entièrement procédural.
+- **Vidéos et pages citées** par la famille B (deux captations sur Wikimedia Commons, deux pages de vocabulaire des feux d'artifice) : ni consultées ni reprises (aucun accès réseau pendant ce lot).
+- **Notes de reprise** de la famille C (`recovery/`) : elles décrivent un gabarit vide ; rien à reprendre.
+
+### Bibliothèques citées par les archives et non reprises
+
+| Nom | Licence (source consultée) | Citée par | Pourquoi non reprise |
+|---|---|---|---|
+| Lucide (icônes) | ISC (déclarée par B, lien vers le fichier LICENSE du dépôt ; non revérifiée en ligne) | B | les icônes de la page sont dessinées ici (quelques tracés SVG) ; **aucun tracé Lucide n'est repris**, donc pas de fichier LICENCE à joindre |
+| twgl.js (aides WebGL adaptées) | MIT (déclarée par B dans un commentaire) | B | boîte à outils WebGL écrite ici |
+| psrdnoise (Stefan Gustavson, Ian McEwan) | MIT (en-tête cité par C et D) | C, D | remplacé par une texture de bruit de gradient périodique calculée au démarrage ; la copie MIT déjà présente dans `briques/feu` n'est pas utilisée ici |
+| One Euro Filter, portage `@david18284/one-euro-filter` 1.0.3 | BSD-3-Clause (déclarée par C) | C | les tirs au doigt sont discrets ; pas de filtre |
+| vite-plugin-singlefile 2.3.0 ; React, React DOM, Tailwind CSS, Vite, clsx, tailwind-merge | MIT (déclarées dans les archives) | toutes | page en JavaScript simple ; le fichier autonome est assemblé par un script de quelques lignes |
+
+**Aucune bibliothèque tierce n'est incluse dans `briques/artifice/`** : il n'y a pas de fichier LICENCE à joindre.
+
+### Repris des lots précédents (Voyages, même dépôt)
+
+- `briques/feu` : le halo en pyramide (`FS_BAS`, `FS_HAUT`, recopiés, puis complétés d'un tramage et d'un gain d'entrée pour les cibles 8 bits), les segments doux (adaptés à des instances posées par le processeur, avec l'indicateur « devant »), les listes de bandes des sels (SrCl, CuCl ; étendues : BaCl, CaCl/CaOH, K, mélanges), les conventions de page, le Wake Lock.
+- `briques/lave` : la baisse de qualité « tôt, au plus N fois » (ici trois paliers), la mémoire des réglages sous `try`.
+
+### Repris de Fascinations (même dépôt, GPL-3.0)
+
+- `fkrendu.js` : `affichable` (une couleur hors gamme ramenée dans OkLab à teinte et clarté constantes), `courbeLottes` et `tonFilm` (courbe filmique qui blanchit les cœurs trop vifs), réécrits.
+- `bruits.js` : le filtre de bruit rose de Paul Kellet (coefficients publiés), même méthode.
+- `fkgl.js` : le hachage `hash12` (« Hash without Sine » de David Hoskins, déclaré sous MIT par son auteur ; non revérifié en ligne, une ligne de calcul).
+
+### Méthodes publiées réimplémentées (aucun code tiers copié)
+
+Fonctions colorimétriques CIE 1931 (ajustement de Wyman, Sloan et Shirley, JCGT 2013) ; loi de Planck ; OkLab (Björn Ottosson, 2020) ; raies et bandes d'émission des sels de flamme (valeurs de manuel arrondies : SrCl/SrOH, BaCl, CuCl, CaCl/CaOH, doublet D du sodium, lithium, potassium) ; halo par réduction à 13 lectures et moyenne de Karis (Jorge Jimenez, SIGGRAPH 2014) ; courbe filmique de Timothy Lottes (2016) ; fonction de phase de Henyey et Greenstein (1941) ; approximation de Fresnel de Schlick ; bruit de gradient (Perlin) périodique ; points sur la sphère par spirale de Fibonacci (angle d'or) ; courbe du cœur (forme paramétrique classique en sin³) ; bruit rose de Paul Kellet ; vitesse du son dans l'air (343 m/s à 20 °C).

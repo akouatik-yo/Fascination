@@ -267,3 +267,70 @@ Cinq plateaux de bronze pendus à un mât, qui se chargent de sable, penchent, g
 ### Ce que Fascinations a déjà en mieux (ne pas importer)
 - **L'automate de sable en coupe** (`s-sable.js` : cinq sables, eau, bulles, tri) est plus riche que celui de la vitrine ; seule la vidange par marche des vides et l'inscription des événements en strates sont nouvelles.
 - **Le son programmé à l'avance** de `s-pendules.js` (instants des notes calculés exactement) est plus précis que les bruitages déclenchés à la réception des images ici.
+
+## Lot 4 — feux d'artifice (`briques/artifice/`)
+
+Fascinations n'a **aucune machine de feu d'artifice**. Les briques ci-dessous serviraient à en faire une, et plusieurs valent ailleurs. Coûts mesurés comme aux lots précédents (Chromium sans tête, rendu logiciel SwiftShader), voir `briques/artifice/NOTES.md`.
+
+### 1. Persistance rétinienne par le mélange (deux constantes de temps, dépôt du segment parcouru)
+- **Ce qu'elle fait** : deux tampons HDR (τ ≈ 0,085 s et 0,5 s) effacés à chaque image par le seul mélange (`dst × e^(−dt/τ) − ε` : équation `FUNC_REVERSE_SUBTRACT`, facteur `CONSTANT_COLOR`), sans lecture ni double tampon, exact à toute cadence ; le −ε tue les fantômes qui restent collés en 8 bits. Chaque particule y dépose le segment parcouru depuis l'image précédente, d'énergie `dt/τ` étalée sur sa longueur : une particule immobile atteint son éclat, une rapide trace une traînée continue, sans historique de positions. En pause, rien n'est effacé ni déposé : l'image se fige.
+- **Coût** : deux passes plein écran (mélange seul) et un quadrilatère par particule.
+- **Fichier** : `briques/artifice/artifice-moteur.js` (`fondu`, `dessinerSeg`, `rendreGL`), `artifice-glsl.js` (`FS_FONDU`, `VS_SEG`). **Licence** : écrite pour Voyages ; idée des deux tampons d'après une archive arena.ai (sans licence, refaite).
+- **Où la réutiliser** : `s-lucioles.js` (traînées des lucioles), `s-foudre.js` (l'éclair qui s'éteint en 0,1 s et sa rémanence), `s-attracteur.js`, `s-harmono.js`, `s-pendules.js` (traces), `s-galaxie.js` (étoiles filées en mode « pose longue »). **Fascinations a déjà** la même idée dans `FKR.cabine` (`phosphore()` : une cible effacée par `blendColor`, rémanence par image ramenée à 60 i/s) : ce qui manque là-bas, c'est le −ε (sans lui, une trace faible ne s'éteint jamais en 8 bits), la seconde constante de temps et le dépôt du segment en `dt/τ` (sans lui, la trace dépend de la cadence). À reporter dans `phosphore()` plutôt que d'importer le moteur.
+
+### 2. Recettes d'étoiles et sillage semé le long du segment
+- **Ce qu'elle fait** : une simulation de particules en mètres (tableaux typés, retrait par échange, 30 000 au plus) où chaque sorte d'étoile est une recette : traînée linéaire + quadratique, pesanteur, vent selon l'altitude, persistance courte ou longue, **étincelles de sillage semées à des positions tirées le long du segment parcouru** (le saule reste un fil continu même à 6 i/s), paillettes à retard, scintillement, stroboscope, poisson, abeille, refroidissement du charbon selon le corps noir, fin en crépitement ou en crossette ; budget : au-delà de 40 % du plafond, les sillages s'éclaircissent progressivement ; les étincelles de sillage n'ont pas de tête (persistance seule).
+- **Coût** : processeur, sous Node (un cœur) : 0,004 à 0,6 ms par pas pour une pièce seule (jusqu'à 12 000 étoiles) ; tout le bouquet final (simulation, projection, lumières, fumée) 1,35 ms par image en moyenne, 13 ms au pire, 21 500 étoiles au plus. Au rendu, un quadrilatère par étoile ; à 390 × 844 sous SwiftShader, 20,8 i/s au calme, 9,2 i/s au plus bas du final.
+- **Fichier** : `artifice-sim.js`, recettes dans `artifice-catalogue.js`. **Licence** : écrite pour Voyages ; modes d'étoiles d'après les archives (sans licence, réécrits).
+- **Où la réutiliser** : `s-feu.js` (étincelles des bûches qui sèment des braises), `s-foudre.js` (gerbes au point d'impact), `s-lucioles.js` ; toute gerbe d'étincelles.
+
+### 3. La lumière des éclats : groupes de particules devenus lumières
+- **Ce qu'elle fait** : les particules d'une même gerbe forment un groupe ; à chaque image, sa lumière est la somme de ses particules visibles (barycentre, étendue, couleur) plus un éclair bref ; les douze groupes les plus lumineux éclairent le décor, l'eau et la fumée. Le halo le plus large (1/16 de la définition) sert en plus de lumière ambiante.
+- **Coût** : une addition par particule ; douze lumières dans la composition.
+- **Fichier** : `artifice-sim.js` (`groupe`, `flash`, `lumieres`), `artifice-glsl.js` (`decor` dans `FS_COMPO`). **Licence** : écrite pour Voyages ; idée d'éclairer le décor par les éclats d'après une archive (réécrite).
+- **Où la réutiliser** : `s-lucioles.js` (un essaim qui éclaire l'herbe), `s-abysses.js` (bioluminescence qui éclaire la neige marine), `s-foudre.js`. **Fascinations a mieux** pour l'éclairage d'un décor par ses lumières dans la chaîne commune (`FKR.cabine`, éclairage du décor au tirage) ; ce qui manque là-bas, c'est le regroupement automatique des particules en lumières.
+
+### 4. Fumée éclairée sur le processeur
+- **Ce qu'elle fait** : des bouffées (1 500 au plus) qui grandissent, montent et dérivent avec le vent, éclairées sur le processeur par les lumières des groupes avec la fonction de phase de Henyey-Greenstein (la fumée devant une lumière s'illumine), lumière comprimée pour ne jamais blanchir ; dessinées à mi-définition, bord doux, texture de bruit avec sa pente pour un côté éclairé. Un éclat laisse un nuage de la forme de sa gerbe.
+- **Coût** : 12 lumières × bouffées sur le processeur ; une lecture de texture et quelques opérations par pixel couvert, à mi-définition.
+- **Fichier** : `artifice-sim.js` (`fumee`, `construireFumee`), `artifice-glsl.js` (`VS_FUM`, `FS_FUM`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-feu.js` (la fumée au-dessus du foyer, éclairée par les flammes), `s-foudre.js` (nuages éclairés de l'intérieur), `s-sable3d.js` (poussière). La version de l'archive (bruit calculé par pixel) est plus chère.
+
+### 5. Reflets d'un plan d'eau autour de la ligne d'eau de la profondeur des sources
+- **Ce qu'elle fait** : pour des sources lumineuses à une distance connue (les barges), le miroir exact autour de la projection de la ligne d'eau à cette distance (pas autour de l'horizon) ; ciel et paysage autour de la rive ; ondes en perspective, allongement vertical en quatre lectures, Fresnel, colonnes de scintillement de chaque lumière sur les crêtes, colonnes des fenêtres et de la lune ; reflets des objets proches (jetée) cuits avec le décor.
+- **Coût** : une quinzaine de lectures par pixel d'eau.
+- **Fichier** : `artifice-glsl.js` (branche `nat == 6.` de `FS_COMPO`, `jetee` dans `FS_DECOR`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : une machine de feu d'artifice ; `s-lucioles.js` (un étang) ; `s-foudre.js` (orage sur la mer). **Fascinations a mieux** pour le reflet du ciel : `s-ciel.js` (le lac) reflète par le rayon réfléchi, avec Fresnel diélectrique et un chemin de lumière de Beckmann ; la méthode d'ici ne vaut que pour des lumières mobiles à une profondeur connue, quand on n'a pas de scène 3D à re-rendre.
+
+### 6. Décor cuit à deux sorties, projeté par la caméra des feux
+- **Ce qu'elle fait** : une passe à deux sorties, une fois par taille d'écran : couleur sous la lune + occultation ; normale + émission + nature. Couches placées à leur vraie distance (montagnes, collines boisées, rive et village aux fenêtres allumées, barges, remparts à tours et donjon, prairie, foule, roseaux, jetée trouvée par rayons) ; à la composition, éclairage enveloppant par les lumières, à contre-jour pour ce qui est devant les feux.
+- **Coût** : la cuisson seule est chère (boucles par pixel), une fois ; à chaque image, deux lectures.
+- **Fichier** : `artifice-glsl.js` (`FS_DECOR`), `artifice-moteur.js` (`cuireDecor`). **Licence** : écrite pour Voyages ; lieux d'après les archives (sans licence, redessinés sans photographie).
+- **Où la réutiliser** : `briques/feu` (son décor peint au canevas pourrait cuire ainsi sa normale) ; toute machine à décor fixe éclairé par des lumières mobiles (`s-lucioles.js`, `s-foudre.js`).
+
+### 7. « Devant » sans tampon de profondeur
+- **Ce qu'elle fait** : le signe de la largeur d'un segment dit s'il est devant le décor proche ; le nuanceur l'accumule dans l'alpha des tampons de lumière (effacé avec eux) ; à la composition, le décor proche ne cache que la lumière qui n'est pas « devant ». Les pièces posées sur les remparts passent devant le mur, les bombes restent derrière.
+- **Coût** : nul (un canal déjà présent).
+- **Fichier** : `artifice-glsl.js` (`VS_SEG`, `FS_SEG`, `FS_SOMME`, `occ` dans `FS_COMPO`), `artifice-sim.js` (`zDevant`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute machine qui dessine de la lumière additive devant et derrière un même décor 2D (`s-lucioles.js`, `briques/feu` : étincelles devant ou derrière le manteau).
+
+### 8. Spectacle sans fin en tableaux tirés
+- **Ce qu'elle fait** : ouverture, cinq tableaux tirés parmi sept (jamais le même ordre deux fois de suite), deux respirations, un final en quatre vagues, un silence ; positions en fraction de la largeur visible, altitudes en mètres (montées en portrait).
+- **Fichier** : `artifice-spectacle.js`. **Licence** : écrite pour Voyages ; rythme d'après les partitions des archives.
+- **Où la réutiliser** : le mode démonstration de toute machine (`s-cymatiques.js`, `s-harpe.js` : une partition qui se renouvelle) ; à rapprocher de l'enveloppe d'ambiance de `briques/lave` (brique 11).
+
+### 9. Son à la vraie distance
+- **Ce qu'elle fait** : chaque bruit part avec l'éclair et arrive après d / 343 m/s (≈ 1,1 s à 380 m), affaibli et assourdi selon la distance, placé à gauche ou à droite ; réverbération par convolution d'une réponse fabriquée par lieu (retour de la rive et des montagnes, échos des murs) ; crépitement fabriqué une fois ; compresseur ; il s'allume au premier geste.
+- **Fichier** : `artifice-son.js`. **Licence** : écrite pour Voyages ; architecture d'après une archive (réécrite), bruit rose de Kellet comme `bruits.js`.
+- **Où la réutiliser** : `s-foudre.js` (le tonnerre à 3 s par kilomètre : c'est le même calcul), `s-feu.js` (crépitements). **Fascinations a mieux** pour les nappes de bruit (`bruits.js`, `fk-son.js`) ; prendre ici le délai, l'absorption et la réponse par lieu.
+
+### 10. Couleurs des sels avec continuum
+- **Ce qu'elle fait** : l'extension de la brique 3 du lot 2 : baryum (BaCl), cuivre (CuCl, le bleu), calcium (CaCl/CaOH), potassium, mélanges (violet, pourpre, turquoise, citron), plus une part de continuum de corps noir vers 3 000 K (une vraie étoile n'est jamais une raie pure), ramenés dans la gamme par OkLab.
+- **Fichier** : `artifice-couleurs.js`. **Licence** : écrite pour Voyages ; données de manuel.
+- **Où la réutiliser** : comme au lot 2 — **avec la chaîne de `FKR`, meilleure** (`FKR.couleur.melange`) ; n'en prendre que les listes de bandes à ajouter à `MELANGES` (BaCl, CuCl, CaCl/CaOH) pour `s-feu.js` (tests de flamme).
+
+### Ce que Fascinations a déjà en mieux (ne pas importer)
+- **La chaîne de tirage** (`FKR.cabine` : halo, courbe filmique, saturation OkLab, vignetage, grain) et ses **lueurs** (`lot().trainee`, `segment`) : le même principe que les segments doux d'ici, en plus complet ; une machine de feu d'artifice dans Fascinations devrait déposer ses segments dans `FKR.cabine` et sa persistance dans `phosphore()` corrigé (brique 1).
+- **Les couleurs spectrales** (`FKR.couleur`) : table CIE et gamme OkLab plus justes que l'ajustement analytique d'ici.
+- **Le reflet du ciel dans un lac** (`s-ciel.js`) : voir la brique 5.
+- **Le régulateur et le repli** (`shell.js`, `FKR.veille`) : la baisse « tôt, au plus trois fois » d'ici ne sert qu'à la page autonome.

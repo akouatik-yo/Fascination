@@ -22,7 +22,9 @@
     opt = opt || {};
     const MAX = opt.max || 36000;
     const C = window.ARTIFICE_COULEURS;
-    const S = { t: 0, n: 0, MAX, densite: 1, zDevant: 0, silence: false, son: null, vent: { x: 2, z: 0.4 }, ventBase: 2.2, sol: 0 };
+    const S = { t: 0, n: 0, MAX, densite: 1, zDevant: 0, zProche: 150, silence: false, son: null, vent: { x: 2, z: 0.4 }, ventBase: 2.2, sol: 0 };
+    // vu de près, un sillage doit être plus serré pour rester un trait (au loin, les étincelles se fondent)
+    const proche = (z) => (S.zProche > 0 && z < S.zProche ? Math.min(4, S.zProche / Math.max(z, 1)) : 1);
 
     // ───── étoiles ─────
     const F = (n) => new Float32Array(n);
@@ -36,7 +38,7 @@
 
     // ───── recettes ─────
     const RECS = [], PAR_NOM = {};
-    const MODES = { '': 0, strobe: 1, charbon: 2, paillette: 3, poisson: 4, abeille: 5, eclair: 6, flamme: 7 };
+    const MODES = { '': 0, strobe: 1, charbon: 2, paillette: 3, poisson: 4, abeille: 5, eclair: 6, flamme: 7, tardive: 8 };
     const FINS = { '': 0, pop: 1, crossette: 2, pluie: 3 };
     function recette(nom, d) {
       if (PAR_NOM[nom] != null) return PAR_NOM[nom];
@@ -68,7 +70,7 @@
         gCur = (gCur + 1) % NG; if (gCur === 0) gCur = 1;
         if (gN[gCur] === 0 && gFl[gCur] < 0.01) break;
       }
-      gFl[gCur] = 0; gRay[gCur] = 30;
+      gFl[gCur] = 0; gRay[gCur] = 4;
       return gCur;
     }
     // éclair de la charge d'éclatement (ou d'un pétard) : intensité, couleur, constante de temps
@@ -103,11 +105,13 @@
     // ───── fumée ─────
     const MF = opt.maxFumee || 1500;
     const FX = F(MF), FY = F(MF), FZ = F(MF), FVX = F(MF), FVY = F(MF), FVZ = F(MF), FR = F(MF), FG = F(MF), FA = F(MF), FV = F(MF), FAL = F(MF), FS = F(MF), FW = F(MF);
-    const fcols = [FX, FY, FZ, FVX, FVY, FVZ, FR, FG, FA, FV, FAL, FS, FW];
+    const FCR = F(MF), FCG = F(MF), FCB = F(MF), FE = F(MF);   // teinte (albédo) de la bouffée, lueur propre
+    const fcols = [FX, FY, FZ, FVX, FVY, FVZ, FR, FG, FA, FV, FAL, FS, FW, FCR, FCG, FCB, FE];
     let nf = 0;
     S.fumeeDensite = 1;
-    // une bouffée : rayon initial (m), durée (s), opacité, vitesse, chaleur (teinte de l'éclair qui l'a faite)
-    function fumee(x, y, z, r, vie, alpha, vx, vy, vz, chaud) {
+    // une bouffée : rayon initial (m), durée (s), opacité, vitesse, chaleur (teinte de l'éclair qui l'a faite),
+    // teinte (fumigènes : [r, g, b] d'albédo), lueur propre (0 à 1 : une fumée colorée se voit un peu dans la nuit)
+    function fumee(x, y, z, r, vie, alpha, vx, vy, vz, chaud, teinte, lueur) {
       if (S.fumeeDensite <= 0.01) return;
       if (nf > MF * 0.6 && rnd() < (nf - MF * 0.6) / (MF * 0.4)) return;   // encombrée : on en sème moins
       if (nf >= MF) {          // la plus vieille cède sa place (rarement : la fumée vit 10 à 25 s)
@@ -118,6 +122,8 @@
       const i = nf++;
       FX[i] = x; FY[i] = y; FZ[i] = z; FVX[i] = vx || 0; FVY[i] = vy != null ? vy : 0.6; FVZ[i] = vz || 0;
       FR[i] = r; FG[i] = r * ra(0.18, 0.32) + 0.4; FA[i] = 0; FV[i] = vie; FAL[i] = alpha * S.fumeeDensite; FS[i] = rnd() * 64; FW[i] = chaud || 0;
+      if (teinte) { FCR[i] = teinte[0]; FCG[i] = teinte[1]; FCB[i] = teinte[2]; } else { FCR[i] = 1; FCG[i] = 1; FCB[i] = 1; }
+      FE[i] = lueur || 0;
     }
     S.fumee = fumee;
 
@@ -138,21 +144,26 @@
       const l = APO[APO.length - 1]; return [l[0], l[2]];
     }
     // o : { x, z, h, dx (dérive), queue (recette), tauxQueue, siffle, eclat(S, x, y, z, g, o), echelle, couleur, discret }
+    // o.dir : [dx, dy, dz] direction du tube (pièce inclinée ou renversée) ; sinon o.angle dans le plan de l'écran
     function bombe(o) {
       const [v0, tA] = v0Pour(o.h);
-      const fuse = tA * (o.fuse || 0.96);
+      const fuse = o.tVol != null ? o.tVol : tA * (o.fuse || 0.96);
       const ang = o.angle || 0;
+      let dx = Math.sin(ang), dy = Math.cos(ang), dz = 0;
+      if (o.dir) { const l = Math.hypot(o.dir[0], o.dir[1], o.dir[2]) || 1; dx = o.dir[0] / l; dy = o.dir[1] / l; dz = o.dir[2] / l; }
+      const droit = !o.dir && !o.angle;
       const b = {
-        x: o.x - (o.angle ? 0 : S.vent.x * 0.2 * tA), y: o.y0 || 0.5, z: o.z, vx: v0 * Math.sin(ang) + (o.dx || 0) / Math.max(1, tA), vy: v0 * Math.cos(ang), vz: 0,
+        x: o.x - (droit ? S.vent.x * 0.2 * tA : 0), y: o.y0 != null ? o.y0 : 0.5, z: o.z, vx: v0 * dx + (o.dx || 0) / Math.max(1, tA), vy: v0 * dy, vz: v0 * dz,
         age: 0, fuse, o, g: groupe(), acc: 0, fum: 0, psx: NaN, psy: 0,
         queue: o.queue != null ? o.queue : PAR_NOM['queue-discrete'], taux: o.tauxQueue != null ? o.tauxQueue : 26,
         tete: o.tete != null ? o.tete : 1.2, c: o.couleurTete || C.coul('or'), qb: QB, grav: 1, taille: o.tailleTete || 1.3,
       };
       bombes.push(b);
       // la charge propulsive : un éclair bref au ras de l'eau, une bouffée, le coup de départ
-      flash(b.g, b.x, 1, b.z, C.coul('or'), o.discret ? 0.3 : 1.2, 0.06);
-      fumee(b.x, 2, b.z, 3, ra(6, 10), 0.32, 0, 1.6, 0, 0.6);
-      if (S.son && !S.silence) S.son('depart', b.x, 0, b.z, { force: o.echelle || 1, siffle: o.siffle ? tA : 0, discret: o.discret });
+      const ech = o.echelleFumee != null ? o.echelleFumee : 1;
+      flash(b.g, b.x, b.y + 0.5, b.z, C.coul('or'), (o.discret ? 0.3 : 1.2) * (o.forceDepart != null ? o.forceDepart : 1), 0.06);
+      fumee(b.x, b.y + 1.5 * ech, b.z, 3 * ech, ra(6, 10), 0.32, 0, 1.6 * ech, 0, 0.6);
+      if (S.son && !S.silence && !o.sansDepart) S.son('depart', b.x, b.y, b.z, { force: o.echelle || 1, siffle: o.siffle ? tA : 0, discret: o.discret });
       return b;
     }
     S.bombe = bombe; S.v0Pour = v0Pour;
@@ -176,6 +187,27 @@
     function plusTard(dt, fn) { differes.push({ t: S.t + dt, fn }); }
     S.emetteur = emetteur; S.plusTard = plusTard;
 
+    // ───── grille de chaleur au sol (bac à sable) : les étincelles qui passent près du sol ou y tombent
+    // y déposent leur énergie ; elle s'éteint en ≈ 0,2 s. S.grille = { x0, z0, pas, nx, nz, h, d: Float32Array }
+    let grille = null;
+    S.activerGrille = function (g) {
+      grille = g ? Object.assign({ h: 1.6 }, g, { d: new Float32Array(g.nx * g.nz) }) : null; S.grille = grille;
+    };
+    function chaleur(x, z, e) {
+      const i = Math.floor((x - grille.x0) / grille.pas), j = Math.floor((z - grille.z0) / grille.pas);
+      if (i < 0 || j < 0 || i >= grille.nx || j >= grille.nz) return;
+      grille.d[j * grille.nx + i] += e;
+    }
+    // énergie reçue autour de (x, z), dans un rayon r (m), par seconde environ
+    S.chaleurEn = function (x, z, r) {
+      if (!grille) return 0;
+      const p = grille.pas, i0 = Math.floor((x - r - grille.x0) / p), i1 = Math.floor((x + r - grille.x0) / p);
+      const j0 = Math.floor((z - r - grille.z0) / p), j1 = Math.floor((z + r - grille.z0) / p);
+      let s = 0;
+      for (let j = Math.max(0, j0); j <= Math.min(grille.nz - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(grille.nx - 1, i1); i++) s += grille.d[j * grille.nx + i];
+      return s;
+    };
+
     // ───── mise à jour ─────
     const tmp = new Float32Array(4);
     let popsAcc = 0, popsX = 0, popsY = 0, popsZ = 0;
@@ -194,11 +226,15 @@
         const b = bombes[k];
         b.age += dt;
         const sp = Math.hypot(b.vx, b.vy, b.vz), qb = b.qb;
+        if (b.o.poussee && b.age < b.o.tPoussee) {        // fusée : la poussée suit la vitesse, avec un peu de jeu
+          const k = b.o.poussee * dt / (sp || 1), w = b.o.oscille || 0;
+          b.vx += b.vx * k + (w ? Math.sin(b.age * 23 + b.acc * 9) * w * dt : 0); b.vy += b.vy * k; b.vz += b.vz * k;
+        }
         b.vx -= qb * sp * b.vx * dt; b.vy -= (GRAV * b.grav + qb * sp * b.vy) * dt; b.vz -= qb * sp * b.vz * dt;
         const ox = b.x, oy = b.y, oz = b.z;
         b.x += (b.vx + wx * 0.05) * dt; b.y += b.vy * dt; b.z += b.vz * dt;
         if (b.queue >= 0) {
-          b.acc += b.taux * dt * Math.min(1, S.densite * 1.2);
+          b.acc += b.taux * dt * Math.min(1, S.densite * 1.2) * proche(b.z);
           while (b.acc >= 1) {
             b.acc -= 1; const u = rnd(), r = RECS[b.queue];
             const i = etoile(b.queue, ox + (b.x - ox) * u, oy + (b.y - oy) * u, oz + (b.z - oz) * u, b.vx * 0.06 + ra(-1, 1) * r.vSil, b.vy * 0.04 + ra(-1, 1) * r.vSil, ra(-1, 1) * r.vSil,
@@ -208,8 +244,11 @@
         }
         b.fum += dt;
         if (b.o.fumeeQueue && b.fum > 0.12) { b.fum = 0; fumee(b.x, b.y, b.z, 1.6, ra(4, 7), 0.14, 0, 0.3, 0); }
-        if (b.age >= b.fuse) {
+        const auSol = b.y < S.sol + 0.15 && b.vy < 0 && b.age > 0.05;
+        if (auSol) { b.y = S.sol + 0.3; if (b.o.surImpact) b.o.surImpact(S, b); }
+        if (b.age >= b.fuse || auSol) {
           bombes.splice(k, 1);
+          if (auSol && b.o.eteintAuSol) continue;
           const sc = b.o.echelle || 1;
           if (b.o.eclat) b.o.eclat(S, b.x, b.y, b.z, b.g, b.o, b.vx, b.vy);
           if (S.son && !S.silence && !b.o.sansSon) S.son(b.o.styleSon || 'eclat', b.x, b.y, b.z, { force: sc * (b.o.forceSon || 1) });
@@ -224,6 +263,7 @@
         e.maj(S, e, dt);
       }
 
+      if (grille) { const k = Math.exp(-dt / 0.2), d = grille.d; for (let q = 0; q < d.length; q++) d[q] *= k; }
       // groupes : remise à zéro, l'éclair décroît
       for (let g = 0; g < NG; g++) {
         gE[g] = 0; gX[g] = 0; gY[g] = 0; gZ[g] = 0; gQ[g] = 0; gR[g] = 0; gG[g] = 0; gB[g] = 0; gN[g] = 0;
@@ -255,12 +295,13 @@
         }
         const ox = X[i], oy = Y[i], oz = Z[i];
         const x = ox + vx * dt, y = oy + vy * dt, z = oz + vz * dt;
-        if (y < S.sol) { tuer(i); continue; }
+        if (y < S.sol) { if (grille) chaleur(ox, oz, ECL[i] * 0.6 * (1 - age / VIE[i])); tuer(i); continue; }
+        if (grille && y < grille.h) chaleur(x, z, ECL[i] * dt * 6 * (1 - age / VIE[i]));
         X[i] = x; Y[i] = y; Z[i] = z; VX[i] = vx; VY[i] = vy; VZ[i] = vz;
 
         // sillage : des étincelles semées le long du segment parcouru (continu même à faible cadence)
         if (r.sillage >= 0) {
-          let taux = r.taux * dens;
+          let taux = r.taux * dens * proche(z);
           const u0 = age / VIE[i];
           taux *= u0 < 0.75 ? 1 : (1 - u0) * 4;
           // budget : au-delà de 40 % du plafond, les sillages s'éclaircissent progressivement
@@ -345,7 +386,7 @@
     S.instC = instC; S.instL = instL; S.instS = instS;
     let vueId = -1;
     S.construire = function (vue) {
-      const f = vue.f, cx = vue.cx, y0 = vue.y0, cH = vue.camH, zr = vue.zref, W = vue.W, H = vue.H, mW = vue.minW || 1;
+      const f = vue.f, cx = vue.cx, y0 = vue.y0, cH = vue.camH, zr = vue.zref, W = vue.W, H = vue.H, mW = vue.minW || 1, wMax = vue.wMax || 1e9;
       const reset = vue.id !== vueId; vueId = vue.id;
       let nc = 0, nl = 0, ns = 0; const bc = instC.buf, bl = instL.buf, bs = instS.buf;
       const t = S.t;
@@ -378,6 +419,8 @@
             cr = R0[i] + (R1[i] - R0[i]) * kk; cg = G0[i] + (G1[i] - G0[i]) * kk; cb = B0[i] + (B1[i] - B0[i]) * kk;
             if (m === 3) { // paillette : invisible, puis un éclat bref
               I = u < tc ? 0 : I * 2.6 * Math.exp(-(u - tc) * VIE[i] * 9);
+            } else if (m === 8) { // tardive : invisible, puis elle s'allume (pointes colorées d'un saule)
+              I = u < tc ? 0 : I * Math.min(1, (u - tc) * VIE[i] / 0.08);
             } else I *= 1 + 0.5 * kk * (1 - kk) * 4;
           } else { cr = R0[i]; cg = G0[i]; cb = B0[i]; }
         }
@@ -392,7 +435,7 @@
         // groupes : la lumière de l'éclat
         const g = GRP[i];
         if (g) { const e = I * (cr * 0.3 + cg * 0.6 + cb * 0.1 + 0.15); gE[g] += e; gX[g] += X[i] * e; gY[g] += Y[i] * e; gZ[g] += z * e; gQ[g] += (X[i] * X[i] + Y[i] * Y[i]) * e; gR[g] += cr * I; gG[g] += cg * I; gB[g] += cb * I; gN[g]++; }
-        const w = Math.max(mW, TAI[i] * zr * iz) * (z < S.zDevant ? -1 : 1);
+        const w = Math.max(mW, TAI[i] * Math.min(zr * iz, wMax)) * (z < S.zDevant ? -1 : 1);
         let o;
         if (r.pers === 1 && r.prio === 0) { o = ns * 8; ns++; bs[o] = px; bs[o + 1] = py; bs[o + 2] = sx; bs[o + 3] = sy; bs[o + 4] = w; bs[o + 5] = cr * I; bs[o + 6] = cg * I; bs[o + 7] = cb * I; }
         else if (r.pers === 1) { o = nl * 8; nl++; bl[o] = px; bl[o + 1] = py; bl[o + 2] = sx; bl[o + 3] = sy; bl[o + 4] = w; bl[o + 5] = cr * I; bl[o + 6] = cg * I; bl[o + 7] = cb * I; }
@@ -406,7 +449,7 @@
         let px = b.psx, py = b.psy; if (reset || px !== px) { px = sx; py = sy; }
         b.psx = sx; b.psy = sy;
         const I = b.tete * (0.8 + 0.2 * Math.sin(t * 40 + k)), c = b.c, o = nl * 8; nl++;
-        bl[o] = px; bl[o + 1] = py; bl[o + 2] = sx; bl[o + 3] = sy; bl[o + 4] = Math.max(mW, b.taille * zr * iz); bl[o + 5] = c[0] * I; bl[o + 6] = c[1] * I; bl[o + 7] = c[2] * I;
+        bl[o] = px; bl[o + 1] = py; bl[o + 2] = sx; bl[o + 3] = sy; bl[o + 4] = Math.max(mW, b.taille * Math.min(zr * iz, wMax)) * (b.z < S.zDevant ? -1 : 1); bl[o + 5] = c[0] * I; bl[o + 6] = c[1] * I; bl[o + 7] = c[2] * I;
       }
       instC.n = nc; instL.n = nl; instS.n = ns;
     };
@@ -422,7 +465,7 @@
         let x, y, z, r, gg, b, ray = gRay[g];
         if (gE[g] > 0) {
           x = gX[g] / gE[g]; y = gY[g] / gE[g]; z = gZ[g] / gE[g];
-          const q = gQ[g] / gE[g] - x * x - y * y; ray = Math.max(12, Math.sqrt(Math.max(0, q)));
+          const q = gQ[g] / gE[g] - x * x - y * y; ray = Math.max(z < 150 ? 2 : 12, Math.sqrt(Math.max(0, q)));
           const s = gR[g] + gG[g] + gB[g] || 1; r = gR[g] / s * 3; gg = gG[g] / s * 3; b = gB[g] / s * 3;
         } else { x = gFx[g]; y = gFy[g]; z = gFz[g]; r = gFr[g]; gg = gFg[g]; b = gFb[g]; }
         if (fl > 0.02) {   // l'éclair de la charge, au centre, se mêle à la lumière des étoiles
@@ -440,7 +483,7 @@
 
     /* la fumée vue : (sx, sy, rayon px, opacité, r, g, b, graine, côté éclairé x, y) ; éclairée sur le processeur
        par les lumières (atténuation, diffusion avant quand la lumière est derrière la bouffée) */
-    const instF = { buf: new Float32Array(MF * 10), n: 0 };
+    const instF = { buf: new Float32Array(MF * 10), n: 0 };   // le rayon est négatif pour une bouffée « devant »
     S.instF = instF;
     S.construireFumee = function (vue, lums, amb) {
       const f = vue.f, cx = vue.cx, y0 = vue.y0, cH = vue.camH, W = vue.W, H = vue.H, sc = vue.echFumee || 1;
@@ -469,8 +512,13 @@
         // la fumée diffuse la lumière sans l'émettre : compression douce, elle ne devient jamais un nuage blanc
         const Ls = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb, kk = 0.55 / (1 + Ls * 2.2);
         lr *= kk; lg *= kk; lb *= kk;
+        // fumigène : la teinte filtre la lumière reçue, et une faible lueur propre la rend visible dans la nuit
+        if (FCR[i] !== 1 || FCG[i] !== 1 || FCB[i] !== 1 || FE[i] > 0) {
+          const e = FE[i] * 0.05;
+          lr = lr * FCR[i] * 1.6 + FCR[i] * e; lg = lg * FCG[i] * 1.6 + FCG[i] * e; lb = lb * FCB[i] * 1.6 + FCB[i] * e;
+        }
         const q = m * 10; m++;
-        o[q] = sx; o[q + 1] = sy; o[q + 2] = rp; o[q + 3] = a;
+        o[q] = sx; o[q + 1] = sy; o[q + 2] = z < S.zDevant ? -rp : rp; o[q + 3] = a;
         o[q + 4] = lr; o[q + 5] = lg; o[q + 6] = lb; o[q + 7] = FS[i] + FA[i] * 0.02;
         o[q + 8] = dx / dl; o[q + 9] = -dy / dl;
       }

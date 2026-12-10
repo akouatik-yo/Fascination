@@ -7,125 +7,252 @@
 <title>Feu d’artifice</title>
 <style>
   :root {
-    --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .64); --verre: rgba(8, 11, 20, .62);
-    --bord: rgba(243, 238, 230, .14); --accent: #ffc46b;
+    --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .66); --pale: rgba(243, 238, 230, .42); --verre: rgba(9, 12, 22, .66); --verre2: rgba(8, 10, 18, .9);
+    --bord: rgba(243, 238, 230, .14); --accent: #ffc46b; --accent2: rgba(255, 196, 107, .16);
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --haut: max(10px, env(safe-area-inset-top)); --bas: max(10px, env(safe-area-inset-bottom));
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font-family: var(--sans); overflow: hidden; }
   body { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-  #scene { position: fixed; inset: 0; background: linear-gradient(#010208, #0a1120 70%, #03060b); touch-action: none; }
+  #scene { position: fixed; inset: 0; background: #03050b; touch-action: none; }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  button:disabled { cursor: default; }
   svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .titre { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 250px); pointer-events: none; transition: opacity .8s; text-shadow: 0 1px 10px #000; }
+  [hidden] { display: none !important; }
+  .verre { background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .fondu { transition: opacity .7s; }
+  body.calme .fondu { opacity: 0; pointer-events: none; }
+
+  /* ── en-tête ── */
+  .titre { position: fixed; top: calc(var(--haut) + 4px); left: 16px; max-width: calc(100vw - 200px); pointer-events: none; text-shadow: 0 1px 10px #000; }
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
   .titre span { display: block; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
-  .haut { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 6px; transition: opacity .8s; }
-  .pilule { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-  .pilule > button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
-  .pilule > button svg { width: 22px; height: 22px; }
-  .pilule > button[aria-checked="true"], .pilule > button[aria-pressed="true"], .pilule > button[aria-expanded="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
+  .outils-haut { position: fixed; top: var(--haut); right: 10px; display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
+  .rond { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+  .rond svg { width: 22px; height: 22px; }
+  .rond[aria-pressed="true"], .rond[aria-expanded="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
   button:focus-visible { outline: 1px solid var(--doux); outline-offset: -3px; }
-  .bas { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 16px); transition: opacity .8s; }
-  .aide { font-size: 12px; color: var(--doux); text-align: center; padding: 0 10px; text-shadow: 0 1px 6px #000; min-height: 15px; max-width: 100%; }
-  #bPiece { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px 0 5px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 15px; }
-  #bPiece > svg:first-child { width: 40px; height: 40px; border-radius: 50%; background: #070912; stroke: none; }
-  #bPiece .chev { width: 18px; height: 18px; color: var(--doux); }
-  #bPiece[aria-expanded="true"] .chev { transform: rotate(180deg); }
-  .catalogue { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px); width: min(720px, calc(100vw - 16px)); max-height: min(68vh, 620px); display: flex; flex-direction: column;
-    border-radius: 20px; background: rgba(7, 9, 17, .9); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
-  .catalogue header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 6px 16px; }
-  .catalogue h2 { font: 400 18px var(--serif); margin: 0; flex: 1; }
-  .catalogue header button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+
+  /* ── la navigation entre les espaces ── */
+  .nav { position: fixed; left: 50%; bottom: var(--bas); transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 20px; z-index: 5; }
+  .nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 76px; height: 52px; padding: 0 10px; border-radius: 16px; color: var(--doux); font-size: 11.5px; letter-spacing: .02em; }
+  .nav button svg { width: 22px; height: 22px; }
+  .nav button[aria-current="page"] { background: rgba(255, 255, 255, .13); color: var(--encre); }
+  .nav button[aria-current="page"] svg { color: var(--accent); }
+  .nav button.bientot { opacity: .62; }
+  .nav button.bientot small { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--pale); margin-top: -1px; }
+
+  /* ── spectacle ── */
+  .zone-bas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 68px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 16px); }
+  .aide { font-size: 12.5px; color: var(--doux); text-align: center; padding: 0 10px; text-shadow: 0 1px 6px #000; min-height: 15px; max-width: 100%; }
+  .puce { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px 0 5px; border-radius: 999px; font-size: 15px; }
+  .puce > canvas, .puce > svg:first-child { width: 40px; height: 40px; border-radius: 50%; background: #05070e; flex: none; }
+  .puce .chev { width: 18px; height: 18px; color: var(--doux); }
+
+  /* ── les panneaux (magasin, réglages, informations, compositeur) ── */
+  .feuille { position: fixed; z-index: 6; display: flex; flex-direction: column; overflow: hidden; background: var(--verre2); border: 1px solid var(--bord); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .feuille header { display: flex; align-items: center; gap: 6px; padding: 12px 10px 6px 16px; flex: none; }
+  .feuille h2 { font: 400 20px var(--serif); margin: 0; flex: 1; }
+  .feuille .rond { width: 40px; height: 40px; }
+  /* en paysage : une colonne à droite, le ciel reste visible pour les essais ; en portrait : une feuille en bas */
+  .magasin { right: 10px; top: calc(var(--haut) + 58px); bottom: calc(var(--bas) + 66px); width: min(440px, calc(100vw - 20px)); border-radius: 22px; }
+  @media (orientation: portrait), (max-width: 700px) {
+    .magasin { left: 6px; right: 6px; width: auto; top: auto; height: min(52vh, 560px); bottom: calc(var(--bas) + 64px); border-radius: 22px; }
+  }
   .familles { display: flex; gap: 6px; padding: 4px 12px 10px; overflow-x: auto; scrollbar-width: none; flex: none; }
   .familles::-webkit-scrollbar { display: none; }
-  .familles button { flex: none; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13px; color: var(--doux); }
-  .familles button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
-  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0 12px 14px; overflow-y: auto; }
-  .carte { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto 1fr; column-gap: 10px; text-align: left; padding: 8px; border-radius: 14px; border: 1px solid transparent; background: rgba(255, 255, 255, .04); min-height: 64px; }
-  .carte svg { grid-row: span 2; width: 48px; height: 48px; border-radius: 12px; background: #04060d; stroke: none; }
-  .carte b { font-weight: 500; font-size: 14px; align-self: end; }
-  .carte span { font-size: 11.5px; color: var(--doux); line-height: 1.3; }
-  .carte[aria-pressed="true"] { border-color: rgba(255, 196, 107, .6); background: rgba(255, 196, 107, .1); }
-  .carte:disabled { opacity: .45; }
-  .panneau { position: fixed; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 58px); width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 150px); overflow: auto;
-    padding: 14px 16px; border-radius: 18px; background: rgba(7, 9, 17, .9); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
-  .panneau h2 { font: 400 17px var(--serif); margin: 0 0 8px; }
-  .panneau h3 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); font-weight: 500; margin: 14px 0 4px; }
-  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 9px 0; }
-  .ligne label { color: var(--doux); flex: none; }
-  .ligne output { font-size: 12px; color: var(--doux); min-width: 70px; text-align: right; }
-  input[type="range"] { flex: 1; min-width: 90px; accent-color: var(--accent); }
-  input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
-  .seg { display: flex; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
-  .seg button { padding: 7px 10px; font-size: 13px; }
-  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
-  .note { font-size: 12px; color: var(--doux); line-height: 1.45; margin: 10px 0 0; }
-  .boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .boutons button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13px; }
-  .bulle { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); max-width: min(380px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 12px; background: rgba(6, 8, 14, .86); border: 1px solid var(--bord); font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; transition: opacity .4s; }
-  [hidden] { display: none !important; }
-  body.calme .titre, body.calme .haut, body.calme .bas { opacity: 0; }
-  body.calme .haut, body.calme .bas { pointer-events: none; }
-  @media (max-width: 420px) {
+  .familles button { flex: none; padding: 9px 13px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13px; color: var(--doux); }
+  .familles button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); border-color: transparent; }
+  .defile { overflow-y: auto; overscroll-behavior: contain; flex: 1; padding: 0 12px 14px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+  .carte { position: relative; display: flex; flex-direction: column; text-align: left; border-radius: 16px; border: 1px solid transparent; background: rgba(255, 255, 255, .045); overflow: hidden; }
+  .carte canvas { display: block; width: 100%; aspect-ratio: 1 / 1; background: #020308; }
+  .carte .txt { padding: 7px 9px 9px; }
+  .carte b { display: block; font-weight: 500; font-size: 13.5px; line-height: 1.2; }
+  .carte span { display: block; font-size: 11px; color: var(--pale); margin-top: 2px; }
+  .carte[aria-pressed="true"] { border-color: rgba(255, 196, 107, .7); background: var(--accent2); }
+  .carte .coche { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .7); background: rgba(0, 0, 0, .4); display: grid; place-items: center; }
+  .carte .coche svg { width: 14px; height: 14px; stroke-width: 2.4; opacity: 0; }
+  .carte[aria-pressed="true"] .coche { background: var(--accent); border-color: var(--accent); color: #1a1208; }
+  .carte[aria-pressed="true"] .coche svg { opacity: 1; }
+  .barre-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--bord); flex: none; }
+  .barre-choix .compte { flex: 1; font-size: 13px; color: var(--doux); min-width: 90px; }
+  .btn { padding: 10px 14px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13.5px; min-height: 42px; display: inline-flex; align-items: center; gap: 7px; }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.plein { background: var(--accent); color: #1a1208; border-color: var(--accent); font-weight: 600; }
+  .btn.fort { background: rgba(255, 110, 60, .2); border-color: rgba(255, 140, 90, .55); }
+  .btn:disabled { opacity: .4; }
+  /* fiche d'une pièce */
+  .fiche { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .fiche .apercu { position: relative; border-radius: 16px; overflow: hidden; background: #020308; aspect-ratio: 16 / 10; }
+  .fiche .apercu canvas { width: 100%; height: 100%; display: block; }
+  .fiche h3 { font: 400 22px var(--serif); margin: 0; }
+  .fiche p { margin: 0; font-size: 13.5px; color: var(--doux); line-height: 1.45; }
+  .tech { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tech span { font-size: 11.5px; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--doux); }
+  .reglage h4 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 4px 0 7px; }
+  .teintes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .teintes button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); position: relative; }
+  .teintes button[aria-pressed="true"] { border-color: var(--encre); }
+  .teintes button.mot { width: auto; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--encre); background: rgba(255, 255, 255, .08); }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
+  .seg button { padding: 9px 11px; font-size: 13px; min-height: 40px; color: var(--doux); }
+  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
+  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
+  .ligne label { color: var(--doux); flex: none; font-size: 14px; }
+  .ligne output { font-size: 12px; color: var(--doux); min-width: 64px; text-align: right; }
+  input[type="range"] { flex: 1; min-width: 90px; accent-color: var(--accent); height: 28px; }
+  input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* réglages et informations : une colonne à droite */
+  .panneau { right: 10px; top: calc(var(--haut) + 58px); width: min(360px, calc(100vw - 20px)); max-height: calc(100vh - 150px); border-radius: 20px; }
+  .panneau .defile { padding-top: 4px; font-size: 14px; }
+  .panneau h3 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 16px 0 6px; }
+  .note { font-size: 12.5px; color: var(--doux); line-height: 1.5; margin: 8px 0 0; }
+  .note a { color: var(--accent); }
+  /* compositeur (phase B) */
+  .compositeur { left: 50%; top: 50%; transform: translate(-50%, -54%); width: min(460px, calc(100vw - 24px)); border-radius: 22px; }
+  .compositeur .defile { padding: 4px 18px 18px; }
+  .compositeur ul { margin: 8px 0 0; padding-left: 18px; color: var(--doux); font-size: 13.5px; line-height: 1.55; }
+
+  /* ── bac à sable : la barre d'outils, les actions ── */
+  .bac-bas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 68px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(760px, calc(100vw - 12px)); z-index: 4; }
+  .outils { display: flex; gap: 2px; padding: 4px; border-radius: 18px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .outils::-webkit-scrollbar { display: none; }
+  .outil { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 58px; height: 52px; padding: 0 6px; border-radius: 14px; color: var(--doux); font-size: 11px; }
+  .outil svg { width: 22px; height: 22px; }
+  .outil[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
+  .outil[aria-pressed="true"] svg { color: var(--accent); }
+  .outil canvas { width: 26px; height: 26px; border-radius: 50%; }
+  .actions-bac { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
+  .actions-bac .btn { background: var(--verre); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); min-height: 40px; padding: 8px 12px; }
+  .actions-bac .btn.plein { background: var(--accent); color: #1a1208; }
+  .actions-bac .btn.fort { background: rgba(120, 40, 20, .55); }
+  .menu-flottant { position: fixed; z-index: 7; padding: 8px; border-radius: 16px; display: flex; flex-wrap: wrap; gap: 6px; max-width: min(420px, calc(100vw - 16px)); }
+  .menu-flottant .btn { min-height: 40px; }
+  .vue-bac { position: fixed; right: 10px; top: calc(var(--haut) + 58px); display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 24px; z-index: 4; }
+
+  .bulle { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%); max-width: min(380px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 12px; background: rgba(6, 8, 14, .88); border: 1px solid var(--bord); font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; transition: opacity .4s; z-index: 9; }
+  #vignettes { position: fixed; left: -4000px; top: 0; width: 160px; height: 160px; overflow: hidden; }
+  @media (max-width: 460px) {
     .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; }
-    .titre { max-width: calc(100vw - 236px); }
-    .pilule > button { width: 40px; height: 42px; }
-    .grille { grid-template-columns: 1fr 1fr; }
-    .carte { grid-template-columns: 40px 1fr; } .carte svg { width: 40px; height: 40px; }
+    .titre { max-width: calc(100vw - 170px); }
+    .rond { width: 42px; height: 42px; }
+    .nav button { min-width: 0; flex: 1; padding: 0 6px; font-size: 10.5px; }
+    .nav { width: calc(100vw - 12px); }
+    .grille { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .carte .txt { padding: 5px 7px 7px; } .carte b { font-size: 12px; } .carte span { display: none; }
+    .outil { min-width: 52px; font-size: 10px; }
   }
 </style>
 </head>
 <body>
-<div id="scene" role="img" aria-label="Un feu d’artifice de nuit"></div>
-<div class="titre"><b id="tTitre">Le lac</b><span id="tSous">Ouverture</span></div>
+<div id="scene" role="img" aria-label="Un feu d’artifice de nuit sur un étang"></div>
+<div class="titre fondu"><b id="tTitre">L’étang</b><span id="tSous">Ouverture</span></div>
 
-<div class="haut">
-  <div class="pilule" id="decors" role="radiogroup" aria-label="Décor">
-    <button role="radio" data-v="lac" title="Le lac (1)" aria-label="Le lac"><svg viewBox="0 0 24 24"><path d="M2.5 13.5l4.5-5 3 3 4-5.5 7.5 7.5"/><path d="M3 17c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/><path d="M5 20.5c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/></svg></button>
-    <button role="radio" data-v="remparts" title="Les remparts (2)" aria-label="Les remparts"><svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M4 20.5V11h2v2h2v-2h2v2h1V8l1.5-3L14 8v5h1v-2h2v2h2v-2h1v9.5"/><path d="M11.5 20.5v-3a1 1 0 0 1 2 0v3"/></svg></button>
-  </div>
-  <div class="pilule">
-    <button id="bSpect" title="Spectacle automatique" aria-label="Spectacle automatique"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2"/></svg></button>
-    <button id="bSon" title="Son" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
-    <button id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
-  </div>
+<div class="outils-haut verre fondu">
+  <button class="rond" id="bSon" title="Son (S)" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+  <button class="rond" id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  <button class="rond" id="bInfos" title="Informations" aria-label="Informations" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg></button>
 </div>
 
-<div class="bas">
+<nav class="nav verre fondu" aria-label="Espaces">
+  <button data-espace="spectacle" aria-current="page" title="Spectacle (1)"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2"/></svg>Spectacle</button>
+  <button data-espace="magasin" title="Magasin (2)"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/></svg>Magasin</button>
+  <button data-espace="bac" title="Bac à sable (3)"><svg viewBox="0 0 24 24"><path d="M3 19.5h18"/><path d="M5 19.5c1-3 3-4.5 7-4.5s6 1.5 7 4.5"/><path d="M14.5 15V5.5l3-2"/><path d="M9 15l-1.5-4h3z"/></svg>Bac à sable</button>
+  <button data-espace="compositeur" class="bientot" title="Compositeur (phase B)"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6" fill="currentColor"/><circle cx="14" cy="12" r="1.6" fill="currentColor"/><circle cx="11" cy="17" r="1.6" fill="currentColor"/></svg>Compositeur<small>bientôt</small></button>
+</nav>
+
+<!-- Spectacle -->
+<div class="zone-bas fondu" id="zSpectacle">
   <div class="aide" id="aide" aria-live="polite"></div>
-  <button id="bPiece" aria-expanded="false" aria-controls="catalogue" title="Choisir la pièce (C)"></button>
+  <button class="puce verre" id="bPiece" title="Choisir la pièce dans le magasin"></button>
 </div>
 
-<div class="catalogue" id="catalogue" hidden>
-  <header><h2>Le catalogue</h2><button id="bFermerCat" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+<!-- Magasin -->
+<section class="feuille magasin" id="magasin" hidden aria-label="Le magasin">
+  <header><h2 id="magTitre">Le magasin</h2>
+    <button class="rond" id="bChoixMulti" title="Choisir plusieurs pièces" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M14.5 16.5l1.8 1.8 3.2-3.6"/></svg></button>
+    <button class="rond" id="bFermerMag" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div class="familles" id="familles"></div>
-  <div class="grille" id="grille"></div>
-</div>
+  <div class="defile" id="magDefile"><div class="grille" id="grille"></div><div class="fiche" id="fiche" hidden></div></div>
+  <div class="barre-choix" id="barreChoix" hidden>
+    <span class="compte" id="compteChoix">Aucune pièce choisie</span>
+    <button class="btn plein" id="bEnsemble">Tirer ensemble</button>
+    <button class="btn" id="bEnchainer">Enchaîner</button>
+    <button class="btn" id="bVersBac">Poser au bac</button>
+  </div>
+</section>
 
-<div class="panneau" id="panneau" hidden>
-  <h2>Le feu d’artifice</h2>
-  <div class="ligne"><label for="iSpect">Spectacle automatique</label><input type="checkbox" id="iSpect" checked></div>
-  <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
-  <div class="ligne"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="1" step="0.02" value="0.8"></div>
-  <h3>Image</h3>
-  <div class="ligne"><label for="iTrainee">Traînées</label><input type="range" id="iTrainee" min="0.4" max="2" step="0.05" value="1"><output id="oTrainee"></output></div>
-  <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
-  <div class="ligne"><label for="iFumee">Fumée</label><input type="range" id="iFumee" min="0" max="1.6" step="0.05" value="1"><output id="oFumee"></output></div>
-  <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="fine">fin</button></div></div>
-  <div class="boutons"><button id="bFinal">Aller au final</button><button id="bAutre">Autre programme</button><button id="bPause">Pause</button><button id="bPlein">Plein écran</button></div>
-  <p class="note">Touchez le ciel pour tirer la pièce choisie ; gardez le doigt pour une salve, glissez pour en semer. Les couleurs viennent des raies d’émission des sels (strontium, baryum, cuivre, sodium, calcium), l’or du charbon qui luit comme un corps noir. Le bruit arrive avec le retard de la distance. Tout est calculé sur l’appareil, sans réseau. Touches : 1 et 2 décors, C catalogue, espace pause, N final, S son, F plein écran.</p>
+<!-- Bac à sable -->
+<div class="bac-bas fondu" id="zBac" hidden>
+  <div class="actions-bac" id="actionsBac"></div>
+  <div class="outils verre" id="outilsBac" role="toolbar" aria-label="Outils du bac à sable"></div>
 </div>
+<div class="vue-bac verre fondu" id="vueBac" hidden>
+  <button class="rond" id="bZoomPlus" title="Rapprocher" aria-label="Rapprocher"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5M11 8.5v5"/></svg></button>
+  <button class="rond" id="bZoomMoins" title="Voir plus large (pour les bombes)" aria-label="Voir plus large"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5"/></svg></button>
+</div>
+<div class="menu-flottant verre" id="menuFlottant" hidden></div>
+
+<!-- Réglages -->
+<section class="feuille panneau" id="panneau" hidden aria-label="Réglages">
+  <header><h2>Réglages</h2><button class="rond" data-fermer="panneau" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="defile">
+    <div class="ligne"><label for="iSpect">Spectacle automatique</label><input type="checkbox" id="iSpect" checked></div>
+    <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
+    <div class="ligne"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="1" step="0.02" value="0.8"></div>
+    <h3>Image</h3>
+    <div class="ligne"><label for="iNuit">Nuit</label><input type="range" id="iNuit" min="0.2" max="0.9" step="0.02" value="0.42"><output id="oNuit"></output></div>
+    <div class="ligne"><label for="iTrainee">Traînées</label><input type="range" id="iTrainee" min="0.4" max="2" step="0.05" value="1"><output id="oTrainee"></output></div>
+    <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
+    <div class="ligne"><label for="iFumee">Fumée</label><input type="range" id="iFumee" min="0" max="1.6" step="0.05" value="1"><output id="oFumee"></output></div>
+    <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="fine">fin</button></div></div>
+    <h3>Spectacle</h3>
+    <div class="actions"><button class="btn" id="bFinal">Aller au final</button><button class="btn" id="bAutre">Autre programme</button><button class="btn" id="bPause">Pause</button><button class="btn" id="bPlein">Plein écran</button></div>
+    <p class="note">Touchez le ciel pour tirer la pièce choisie ; gardez le doigt pour une salve. Touches : 1, 2, 3 les espaces, espace pause, N final, S son, F plein écran.</p>
+  </div>
+</section>
+
+<!-- Informations -->
+<section class="feuille panneau" id="infos" hidden aria-label="Informations">
+  <header><h2>À propos</h2><button class="rond" data-fermer="infos" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="defile">
+    <p class="note">Un feu d’artifice calculé sur l’appareil, sans réseau : chaque étoile suit sa trajectoire en mètres, sa couleur vient des raies d’émission des sels (strontium, baryum, cuivre, sodium, calcium) ou du charbon qui luit comme un corps noir ; le bruit arrive avec le retard de la distance.</p>
+    <h3>Le décor</h3>
+    <p class="note">La photographie de l’étang (forêt, barques, ponton et sa lanterne) est une <b>image générée par IA lors d’un duel sur la plateforme arena.ai</b> — crédit : <b>arena.ai</b>. Ses étoiles ont été remplacées par un ciel animé ; des masques tirés de l’image disent où sont le ciel, les arbres, l’eau et le premier plan, pour que les feux passent derrière la forêt, se reflètent dans l’eau et éclairent la scène.</p>
+    <h3>Les trois espaces</h3>
+    <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : posez les pièces sur la plage, reliez-les par des mèches, allumez-les ; les étincelles et les souffles allument les voisines. Le <b>compositeur</b> viendra ensuite.</p>
+    <h3>Crédits</h3>
+    <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Aucune bibliothèque tierce. Détail : <code>voyages/CREDITS.md</code>.</p>
+  </div>
+</section>
+
+<!-- Compositeur (phase B) -->
+<section class="feuille compositeur" id="compositeur" hidden aria-label="Le compositeur">
+  <header><h2>Le compositeur</h2><button class="rond" data-fermer="compositeur" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="defile">
+    <p class="note">Bientôt : écrire son propre spectacle.</p>
+    <ul><li>une frise du temps où l’on dépose les pièces du magasin ;</li><li>des postes de tir sur l’étang (ciel, barges, barques) ;</li><li>des tableaux, des respirations, un final ;</li><li>la musique et le son calés sur la distance ;</li><li>enregistrer, rejouer, partager le programme (un fichier JSON du modèle de pièce).</li></ul>
+  </div>
+</section>
+
 <div class="bulle" id="bulle" style="opacity:0"></div>
+<div id="vignettes" aria-hidden="true"></div>
 
 <script src="artifice-couleurs.js"></script>
 <script src="artifice-glsl.js"></script>
 <script src="artifice-sim.js"></script>
-<script src="artifice-catalogue.js"></script>
+<script src="artifice-pieces.js"></script>
+<script src="artifice-magasin.js"></script>
 <script src="artifice-spectacle.js"></script>
 <script src="artifice-son.js"></script>
+<script src="artifice-images.js"></script>
 <script src="artifice-moteur.js"></script>
+<script src="bac-a-sable.js"></script>
+<script src="artifice-bac.js"></script>
 <script src="artifice-page.js"></script>
 </body>
 </html>

@@ -1,44 +1,50 @@
 /* Voyages — briques/artifice · le moteur : vue, rendu WebGL2, régulateur, repli 2D
-   ARTIFICE.creer(hote, reglages) → { tirer(id, x, y), tirerMonde(id, o), regler(o), etat(), vue(), detruire(), sim, spectacle }
+   ARTIFICE.creer(hote, reglages) → api (voir en bas : tirer, tirerPiece, regler, etat, vue, projeter, versSol, objets, …)
    Chaque image :
      1. la simulation avance (pas subdivisés), le spectacle lance ses pièces ;
-     2. persistance : deux tampons HDR (courte τ ≈ 0,09 s, longue τ ≈ 0,5 s) qu'on efface par mélange
-        (dst × e^(−dt/τ) − ε) puis où chaque étoile dépose le segment parcouru depuis l'image précédente :
-        des traînées continues à toute cadence, sans historique de positions ;
-     3. lumière de la scène = persistances + têtes nettes ; fumée à mi-définition ; halo en pyramide ;
-     4. composition : ciel, décor cuit éclairé par les groupes, eau (reflets miroir autour de la ligne des
-        barges, ondes, scintillement), fumée, halo, courbe filmique.
-   Sans WebGL2 : repli en canevas 2D (persistance par voile noir, traînées en lignes additives). */
+     2. persistance : deux tampons HDR (courte τ ≈ 0,09 s, longue τ ≈ 0,5 s) effacés par mélange
+        (dst × e^(−dt/τ) − ε) où chaque étoile dépose le segment parcouru depuis l'image précédente,
+        multiplié par la visibilité du décor (les arbres, la jetée cachent ce qui est derrière eux) ;
+     3. lumière de la scène = persistances + têtes nettes ; fumée à mi-définition ; pièces posées ; halo ;
+     4. composition : la photo de l'étang (ciel animé, eau qui ondule, reflets, re-éclairage par les éclats)
+        ou le sol du bac à sable, puis la fumée, le halo, la courbe filmique.
+   Décors : « etang » (la photo et ses masques), « plage » (bac à sable), « noir » (vignettes du magasin).
+   Sans WebGL2 : repli en canevas 2D (la photo, persistance par voile noir, traînées additives). */
 (function () {
   'use strict';
   const GL = () => window.ARTIFICE_GLSL;
+  const PIECES = () => window.ARTIFICE_PIECES;
 
+  // la photo : dimensions, horizon, focale estimée (px de photo), objets repérés (voir NOTES.md, « Le décor »)
+  const PHOTO = { W: 1672, H: 941, hz: 393, F: 1300, cx: 836, camH: 1.8, lanterne: [532, 725],
+    // barques : centre du pont (px de photo), profondeur (m) — d'après leur ligne de flottaison
+    barques: [{ nom: 'barque de gauche', px: 345, z: 17.7, y: 0.45 }, { nom: 'barque du milieu', px: 828, z: 37.7, y: 0.4 }, { nom: 'barque de droite', px: 1440, z: 17.7, y: 0.45 }],
+    // cadrage : ce qu'il faut garder à l'écran en portrait (px de photo)
+    cle: [430, 1180] };
   const DECORS = {
-    lac: { nom: 'Le lac', sous: 'barges sur l’eau, montagnes, village', camH: 10, zref: 380, hP: 0.75, hV: 0.66, eau: true, lune: [0.8, 0.17],
-      emi: [1.0, 0.6, 0.28], amb: [0.0016, 0.0022, 0.0042], tirsZ: [350, 470], sol: 1.4,
-      barges: [{ u: -0.58, z: 365 }, { u: 0.02, z: 430 }, { u: 0.6, z: 350 }] },
-    remparts: { nom: 'Les remparts', sous: 'la cité fortifiée, la prairie, la foule', camH: 6, zref: 420, hP: 0.74, hV: 0.73, eau: false, lune: [0.22, 0.14],
-      emi: [1.0, 0.55, 0.22], amb: [0.0018, 0.0022, 0.0036], tirsZ: [380, 480], murZ: 300 },
+    etang: { nom: 'L’étang', sous: 'forêt, barques, ponton et sa lanterne', photo: true, zTirs: [520, 640], zLoin: 580, zDevant: 88, zBarges: 76,
+      amb: [0.0016, 0.0022, 0.0042] },
+    plage: { nom: 'La plage', sous: 'le bac à sable, au bord du lac', photo: false, sol: true, zLoin: 420, zDevant: 1e6, amb: [0.0034, 0.0044, 0.0085] },
+    noir: { nom: 'Noir', sous: '', photo: false, noir: true, zLoin: 400, zDevant: 0, amb: [0, 0, 0] },
   };
-  const colline = (X) => 10 + 14 * Math.exp(-Math.pow(X / 260, 2)) + 2;
 
   function creer(hote, reglages) {
-    reglages = Object.assign({ decor: 'lac', halo: 1, fumee: 1, trainee: 1, qualite: 'normale', pause: false, spectacle: true, vitesse: 1 }, reglages || {});
-    const C = window.ARTIFICE_COULEURS, K = window.ARTIFICE_CATALOGUE;
+    reglages = Object.assign({ decor: 'etang', halo: 1, fumee: 1, trainee: 1, qualite: 'normale', pause: false, spectacle: true, vitesse: 1, camera: null }, reglages || {});
+    const C = window.ARTIFICE_COULEURS, PZ = PIECES();
     const auto = !!navigator.webdriver;
     let canvas = document.createElement('canvas');
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
     hote.appendChild(canvas);
 
-    const sim = window.ARTIFICE_SIM({ max: 30000 });
-    K.preparer(sim);
-    const son = window.ARTIFICE_SON ? window.ARTIFICE_SON.creer() : null;
+    const sim = window.ARTIFICE_SIM({ max: reglages.maxEtoiles || 30000, maxFumee: reglages.maxFumee });
+    PZ.preparer(sim);
+    const son = !reglages.sansSon && window.ARTIFICE_SON ? window.ARTIFICE_SON.creer() : null;
     let vueCour = null;
     sim.son = (type, x, y, z, p) => { if (son && vueCour) son.evenement(type, x, y, z, p, vueCour.camH); };
 
     // ───── qualité ─────
     const Q = { legere: { rs: 0.72, dens: 0.62, fum: 0.6, dpr: 1.25 }, normale: { rs: 1, dens: 1, fum: 1, dpr: 1.5 }, fine: { rs: 1, dens: 1.15, fum: 1.15, dpr: 2 } };
-    let palier = 0;          // baisses automatiques (0 à 3)
+    let palier = 0;
     const PALIERS = [{ rs: 1, d: 1 }, { rs: 0.85, d: 0.85 }, { rs: 0.72, d: 0.7 }, { rs: 0.6, d: 0.56 }];
 
     let gl = null, mode = 'gl';
@@ -50,9 +56,24 @@
     let c2d = null;
     if (!gl) { mode = '2d'; c2d = canvas.getContext('2d'); }
 
+    // ───── les images (photo et masques), embarquées en base64 ─────
+    const IMG = { photo: null, masq: null, pret: false };
+    (function charger() {
+      const src = window.ARTIFICE_IMAGES || {};
+      let n = 0;
+      const fini = () => { if (++n === 2) { IMG.pret = true; texPhoto = null; } };
+      for (const k of ['photo', 'masq']) {
+        if (!src[k]) { n++; continue; }
+        const im = new Image(); im.onload = fini; im.onerror = () => { console.warn('artifice : image illisible', k); n++; }; im.src = src[k]; IMG[k] = im;
+      }
+    })();
+
     // ───── WebGL : programmes ─────
     const P = {};
-    let vaoSegC, vaoSegL, vaoSegS, vboC, vboL, vboS, vaoFum, vboFum, vaoVide, texBruit;
+    let vaoSegC, vaoSegL, vaoSegS, vboC, vboL, vboS, vaoFum, vboFum, vaoVide, texBruit, vaoObj, vboObj;
+    let texPhoto = null, texMasq = null, texAtlas = null, atlasN = [1, 1], atlasSrc = null;
+    const OBJ_MAX = 512, objBuf = new Float32Array(OBJ_MAX * 16);
+    let objN = 0;
     function prog(vs, fs) {
       const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
       const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
@@ -90,13 +111,34 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
       return t;
     }
+    function texImage(im, mip) {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    let provisoire = false;
+    function texturesImages() {
+      if (texPhoto && !(provisoire && IMG.pret)) return;
+      const vide = new Uint8Array([20, 30, 60, 255]);
+      const un = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, vide); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); return t; };
+      if (texPhoto) { gl.deleteTexture(texPhoto); gl.deleteTexture(texMasq); }
+      provisoire = !IMG.pret;
+      texPhoto = IMG.pret && IMG.photo && IMG.photo.naturalWidth ? texImage(IMG.photo, true) : un();
+      texMasq = IMG.pret && IMG.masq && IMG.masq.naturalWidth ? texImage(IMG.masq, false) : un();
+      decorCuit = null;
+    }
     function initGL() {
-      // les extensions sont à redemander après un contexte perdu puis rétabli
       flottant = !!gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend');
       const G = GL();
       P.seg = prog(G.VS_SEG, G.FS_SEG); P.fondu = prog(G.QUAD, G.FS_FONDU); P.somme = prog(G.QUAD, G.FS_SOMME);
       P.fum = prog(G.VS_FUM, G.FS_FUM); P.bas = prog(G.QUAD, G.FS_BAS); P.haut = prog(G.QUAD, G.FS_HAUT);
-      P.decor = prog(G.QUAD, G.FS_DECOR); P.compo = prog(G.QUAD, G.FS_COMPO);
+      P.cuire = prog(G.QUAD, G.FS_CUIRE); P.compo = prog(G.QUAD, G.FS_COMPO); P.obj = prog(G.VS_OBJ, G.FS_OBJ); P.lumi = prog(G.QUAD, G.FS_LUMI);
       const segVao = (vbo) => {
         const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(0, 1);
@@ -112,11 +154,14 @@
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 40, 0); gl.vertexAttribDivisor(0, 1);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 40, 16); gl.vertexAttribDivisor(1, 1);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 40, 32); gl.vertexAttribDivisor(2, 1);
+      vboObj = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboObj); gl.bufferData(gl.ARRAY_BUFFER, objBuf.byteLength, gl.DYNAMIC_DRAW);
+      vaoObj = gl.createVertexArray(); gl.bindVertexArray(vaoObj); gl.bindBuffer(gl.ARRAY_BUFFER, vboObj);
+      for (let a = 0; a < 4; a++) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 64, a * 16); gl.vertexAttribDivisor(a, 1); }
       vaoVide = gl.createVertexArray();
       gl.bindVertexArray(null);
       texBruit = bruit(256);
+      texPhoto = null; texMasq = null; if (atlasSrc) texAtlas = texImage(atlasSrc.canvas, true);
     }
-    // cibles de rendu
     function cible(w, h, hdr, filtre) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       if (hdr && flottant) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -130,23 +175,49 @@
       return { t, fb, w, h };
     }
     const libere = (c) => { if (c) { gl.deleteTexture(c.t); gl.deleteFramebuffer(c.fb); } };
-    let T = null;    // toutes les cibles
+    let T = null;
     let W = 2, H = 2, cssW = 1, cssH = 1, pxS = 1, vueId = 0;
     let vue = null, decorCuit = null;
 
-    function calculerVue() {
-      const D = DECORS[reglages.decor] || DECORS.lac;
+    // ───── le cadrage de la photo : remplir la largeur, l'horizon à sa place, garder ce qui compte ─────
+    function cadrerPhoto() {
       const portrait = W < H;
-      const f = Math.min(H * 1.15, (W / 2) * D.zref / 130);   // paysage : la hauteur ; portrait : ±130 m à la distance des tirs
-      const y0 = H * (portrait ? D.hV : D.hP);
-      const cx = W / 2;
-      const visTop = y0 * D.zref / f + D.camH;
+      const hT = portrait ? 0.66 : 0.6;                                   // l'horizon, en fraction de la hauteur
+      // échelle : au moins toute la largeur, assez pour descendre jusqu'au bas ; en portrait, une fenêtre d'environ 45 %
+      let s = Math.max(W / PHOTO.W, (1 - hT) * H / (PHOTO.H - PHOTO.hz - 1));
+      if (portrait) s = Math.max(s, W / (PHOTO.W * 0.46));
+      // en paysage large, ne pas couper le bas de la lanterne (rangée ≈ 790)
+      const larg = W / s;
+      // colonne : centrée sur ce qui compte (la lanterne, la jetée, la barque du milieu)
+      const cle = (PHOTO.cle[0] + PHOTO.cle[1]) / 2;
+      const ox = Math.max(0, Math.min(PHOTO.W - larg, cle - larg / 2 + (portrait ? -60 : 0)));
+      const oy = PHOTO.hz - hT * H / s;
+      return { s, ox, oy };
+    }
+
+    function calculerVue() {
+      const D = DECORS[reglages.decor] || DECORS.etang;
+      const portrait = W < H;
       vueId++;
-      vue = { id: vueId, f, cx, y0, camH: D.camH, W, H, zref: 0.8 * pxS * D.zref, minW: Math.max(1, 0.85 * pxS), decor: D, portrait,
-        altEch: Math.min(1.35, Math.max(1, visTop / 300)), demi: (W / 2) / f, yf: y0 + f * D.camH / D.zref, ys: y0 + f * D.camH / 760, echFumee: 1 };
+      let f, cx, y0, camH, cad = null, zref;
+      if (D.photo) {
+        cad = cadrerPhoto();
+        f = PHOTO.F * cad.s; cx = (PHOTO.cx - cad.ox) * cad.s; y0 = (PHOTO.hz - cad.oy) * cad.s; camH = PHOTO.camH; zref = 500;
+      } else if (D.sol) {
+        // bac à sable : caméra haute de quelques mètres, horizon haut, le sol en bas ; zoom réglable
+        const cam = Object.assign({ hauteur: 9, cible: 60, largeur: portrait ? 34 : 64, horizon: portrait ? 0.42 : 0.36 }, reglages.camera || {});
+        camH = cam.hauteur; f = (W / 2) * cam.cible / (cam.largeur / 2); y0 = H * cam.horizon; cx = W / 2 + (cam.decalage || 0) * f / cam.cible; zref = 500;
+      } else {
+        // vignette : un ciel noir, la pièce cadrée par celui qui appelle
+        const cam = Object.assign({ hauteur: 1.5, cible: 400, largeur: 300, horizon: 0.9 }, reglages.camera || {});
+        camH = cam.hauteur; f = (W / 2) * cam.cible / (cam.largeur / 2); y0 = H * cam.horizon; cx = W / 2; zref = cam.zref || 500;
+      }
+      const visTop = (D.photo ? y0 * D.zLoin / f : 300) + camH;
+      vue = { id: vueId, f, cx, y0, camH, W, H, zref: 0.8 * pxS * zref, minW: Math.max(1, 0.85 * pxS), wMax: 1.7, decor: D, cle: reglages.decor, portrait, cad,
+        altEch: D.photo ? Math.min(1.35, Math.max(1, visTop / 300)) : 1, echFumee: 1, pxS };
       vueCour = vue;
-      sim.zDevant = D.murZ ? D.murZ - 1 : 0;
-      if (son) son.decor(reglages.decor);
+      sim.zDevant = D.zDevant;
+      if (son) son.decor(reglages.decor === 'plage' ? 'plage' : 'lac');
     }
 
     function dimensionner() {
@@ -156,82 +227,114 @@
       const dpr = Math.min(window.devicePixelRatio || 1, q.dpr);
       let s = dpr * q.rs * pa.rs;
       const long = Math.max(cssW, cssH) * s; if (long > 2048) s *= 2048 / long;
+      if (reglages.pxFixe) s = reglages.pxFixe;
       pxS = s;
       const w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s));
       sim.densite = q.dens * pa.d; sim.fumeeDensite = reglages.fumee * q.fum * (palier > 1 ? 0.8 : 1);
-      if (w === W && h === H && T) { calculerVue(); return; }
+      if (w === W && h === H && T) { calculerVue(); decorCuit = null; return; }
       W = w; H = h; canvas.width = W; canvas.height = H;
       calculerVue();
       if (mode !== 'gl') return;
       if (T) { for (const k in T) if (Array.isArray(T[k])) T[k].forEach(libere); else libere(T[k]); }
       T = { pc: cible(W, H, true), pl: cible(W, H, true), s: cible(W, H, true), fum: cible(Math.ceil(W / 2), Math.ceil(H / 2), true),
-        a: cible(W, H, false, gl.NEAREST), b: cible(W, H, false, gl.NEAREST), bas: [], haut: [] };
+        b: cible(W, H, false, gl.NEAREST), obj: cible(W, H, true), lum: cible(Math.ceil(W / 4), Math.ceil(H / 4), true), bas: [], haut: [] };
       let w2 = W, h2 = H;
       for (let i = 0; i < 6; i++) { w2 = Math.max(1, Math.ceil(w2 / 2)); h2 = Math.max(1, Math.ceil(h2 / 2)); T.bas.push(cible(w2, h2, true)); T.haut.push(cible(w2, h2, true)); }
       decorCuit = null;
     }
 
-    // le paysage, cuit une fois par taille et par décor (deux sorties)
+    const modeDecor = () => (vue.decor.photo ? 0 : vue.decor.sol ? 1 : 2);
+    function uniformesCadre(p) {
+      const cad = vue.cad || { s: 1, ox: 0, oy: 0 };
+      gl.uniform2f(p.u.uImg, PHOTO.W, PHOTO.H); gl.uniform2f(p.u.uOrig, cad.ox, cad.oy); gl.uniform1f(p.u.uEchI, cad.s);
+    }
     function cuireDecor() {
-      const D = vue.decor;
-      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.a.t, 0);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, T.b.t, 0);
-      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-      gl.viewport(0, 0, W, H); gl.disable(gl.BLEND);
-      const p = P.decor; gl.useProgram(p.p);
-      gl.uniform2f(p.u.uRes, W, H); gl.uniform1f(p.u.uF, vue.f); gl.uniform1f(p.u.uCx, vue.cx); gl.uniform1f(p.u.uY0, vue.y0);
-      gl.uniform1f(p.u.uCamH, vue.camH); gl.uniform1f(p.u.uDemi, vue.demi); gl.uniform1i(p.u.uDecor, D === DECORS.lac ? 0 : 1);
-      gl.uniform1f(p.u.uMurZ, D.murZ || 300);
-      const bg = new Float32Array(16);
-      if (D.barges) D.barges.forEach((b, i) => { bg[i * 4] = b.u * vue.demi * b.z; bg[i * 4 + 1] = b.z; bg[i * 4 + 2] = 22; bg[i * 4 + 3] = 1; });
-      gl.uniform4fv(p.u.uBarge, bg);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.b.fb); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND);
+      const p = P.cuire; gl.useProgram(p.p);
+      gl.uniform2f(p.u.uRes, W, H); gl.uniform1i(p.u.uMode, modeDecor()); uniformesCadre(p);
+      tex(p.u.uMasq, 0, texMasq);
       gl.bindVertexArray(vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
-      decorCuit = reglages.decor + W + 'x' + H;
+      decorCuit = reglages.decor + W + 'x' + H + ':' + vue.id;
     }
 
-    // ───── tirs ─────
-    const postes = {
-      // une pièce aérienne à la fraction u de la demi-largeur visible
-      xDe: (u, z) => u * vue.demi * z * 0.86,
-    };
-    function tirerMonde(id, o) {
-      const p = K.PAR_ID[id]; if (!p) return false;
-      const D = vue.decor;
-      const z = o.z || D.zref;
-      let x = o.x != null ? o.x : postes.xDe(o.u || 0, z);
-      const q = { x, z, h: (o.h || 150) * (o.brut ? 1 : vue.altEch), echelle: o.echelle || 1, c: o.c, c2: o.c2, angle: o.angle };
-      if (p.sol) {
-        if (p.eau && !D.eau) return false;
-        if (D.eau) {
-          if (id === 'cascade') { q.x = o.x != null ? o.x : 0; q.z = 400; q.largeur = Math.min(180, vue.demi * 400 * 1.5); q.hauteur = 52; }
-          else if (!p.eau) { let best = D.barges[0], bd = 1e9; for (const b of D.barges) { const bx = b.u * vue.demi * b.z; const dd = Math.abs(bx - x * b.z / z); if (dd < bd) { bd = dd; best = b; } } q.x = best.u * vue.demi * best.z + (o.dx || 0); q.z = best.z; q.y0 = D.sol; }
-        } else {
-          q.z = (D.murZ || 300) - 5; q.x = Math.max(-320, Math.min(320, x * q.z / z)); q.y0 = colline(q.x) + 12.5;
-          if (id === 'cascade') { q.hauteur = colline(q.x) + 44; q.largeur = Math.min(170, vue.demi * q.z * 1.4); q.x = o.x != null ? q.x : 0; q.vieChute = 0.72; }   // le rideau s'arrête au pied du mur
-        }
-      }
-      p.tirer(sim, q);
-      return true;
-    }
-    // un toucher à (sx, sy) en pixels CSS : la pièce éclate là
-    function tirer(id, sx, sy) {
-      const p = K.PAR_ID[id]; if (!p || !vue) return false;
+    // ───── projection (pour les pièces posées et les gestes) ─────
+    function projeter(x, y, z) { const iz = 1 / Math.max(0.5, z); return { x: (vue.cx + vue.f * x * iz) * cssW / W, y: (vue.y0 - vue.f * (y - vue.camH) * iz) * cssH / H, k: vue.f * iz * cssW / W }; }
+    function versSol(sx, sy) {   // pixel CSS → point du sol (y = 0) ; null au-dessus de l'horizon
       const px = sx * W / cssW, py = sy * H / cssH;
-      const D = vue.decor, z = D.zref;
-      const X = (px - vue.cx) * z / vue.f, Y = D.camH + (vue.y0 - py) * z / vue.f;
-      return tirerMonde(id, { x: X, z, h: Math.max(45, Y), brut: true, echelle: 1 });
+      const dy = (vue.y0 - py) / vue.f; if (dy > -1e-4) return null;
+      const t = vue.camH / -dy; return { x: (px - vue.cx) / vue.f * t, z: t };
+    }
+    function versMonde(sx, sy, z) { const px = sx * W / cssW, py = sy * H / cssH; return { x: (px - vue.cx) * z / vue.f, y: vue.camH + (vue.y0 - py) * z / vue.f, z }; }
+
+    // ───── les postes de tir de la photo ─────
+    // visible à la profondeur z : de xG à xD (m)
+    const visibleA = (z) => ({ g: (0 - vue.cx) * z / vue.f, d: (W - vue.cx) * z / vue.f });
+    function barquesVisibles() {
+      if (!vue.cad) return [];
+      return PHOTO.barques.map((b) => {
+        const sx = (b.px - vue.cad.ox) * vue.cad.s;
+        return Object.assign({ x: (b.px - PHOTO.cx) * b.z / PHOTO.F, sx }, b);
+      }).filter((b) => b.sx > W * 0.1 && b.sx < W * 0.9);
+    }
+    // o : { u (−1 à 1 sur la largeur visible), x, z, h, poste: 'ciel'|'barque'|'barge', … } → placement complet pour l'interprète
+    function placement(piece, o) {
+      const D = vue.decor, t = piece.type;
+      const aerien = t === 'bombe' || t === 'salve' || t === 'fusee';
+      const grand = t === 'mine' || t === 'comete' || t === 'chandelle' || t === 'batterie' || t === 'rampe' || t === 'cascade' || t === 'lance' || t === 'roue' || t === 'tourbillon' || t === 'girandole';
+      const q = Object.assign({}, o);
+      if (D.photo) {
+        if (aerien || o.poste === 'ciel') {
+          const z = o.z || (D.zTirs[0] + D.zTirs[1]) / 2, v = visibleA(z), mil = (v.g + v.d) / 2, demi = (v.d - v.g) / 2;
+          q.z = z; q.x = o.x != null ? o.x : mil + (o.u || 0) * demi * 0.86; q.y0 = 0;
+          // l'éclat ne sort pas par le haut : son altitude est bornée au haut de l'écran moins le rayon de la gerbe
+          const cal = o.calibre || piece.calibre || 100; q.hautMax = Math.max(60, (vue.y0 - H * 0.04) * z / vue.f + vue.camH - 0.62 * cal * Math.pow(cal / 100, -0.2));
+          if (q.hauteur) q.hauteur *= (o.brut ? 1 : vue.altEch); else if (!o.brut) q.altEch = vue.altEch;
+        } else if (grand || o.poste === 'barge' || !barquesVisibles().length) {
+          const z = D.zBarges, v = visibleA(z), mil = (v.g + v.d) / 2, demi = (v.d - v.g) / 2;
+          q.z = z; q.x = o.x != null ? o.x : mil + (o.u || 0) * demi * 0.8; q.y0 = 0.3;
+          if (t === 'cascade') { q.largeur = Math.min(90, demi * (vue.portrait ? 1.25 : 1.5)); q.hauteurCascade = 11; q.x = o.x != null ? o.x : mil; q.vieChute = 0.9; }
+          if (t === 'lance') q.tailleLance = 9;
+          if (t === 'rampe') q.echelle = 2.2;
+          if (t === 'roue') q.echelle = 2.6; if (t === 'tourbillon' || t === 'girandole') q.echelle = 2.2;
+        } else {
+          // les petites pièces au sol : sur la barque visible la plus proche
+          const bs = barquesVisibles(), sx = o.sx != null ? o.sx : W / 2 + (o.u || 0) * W * 0.4;
+          let best = bs[0]; for (const b of bs) if (Math.abs(b.sx - sx) < Math.abs(best.sx - sx)) best = b;
+          q.x = best.x + (o.dx || 0); q.z = best.z; q.y0 = best.y; q.echelle = o.echelle || (best.z < 25 ? 0.3 : 0.5); q.eclat = o.eclat || (best.z < 25 ? 0.4 : 0.45); q.densite = (o.densite || 1) * 0.6;
+          q.tailleFlamme = best.z < 25 ? 5 : 7;
+        }
+      } else {
+        q.x = o.x || 0; q.z = o.z || 60; q.y0 = o.y0 || 0;
+      }
+      return q;
+    }
+    function trouver(id) { const M = window.ARTIFICE_MAGASIN; return typeof id === 'string' ? (M && M.PAR_ID[id]) : id; }
+    // tirer une pièce (description ou identifiant) à un placement
+    function tirerPiece(desc, o) {
+      const piece = trouver(desc); if (!piece || !vue) return null;
+      const norm = PZ.normaliser(piece);
+      return PZ.tirer(sim, norm, placement(norm, o || {}));
+    }
+    // un toucher à (sx, sy) en pixels CSS : une pièce aérienne éclate là ; une pièce au sol part du poste le plus proche
+    function tirer(id, sx, sy, o) {
+      const piece = trouver(id); if (!piece || !vue) return null;
+      const norm = PZ.normaliser(piece), aerien = norm.type === 'bombe' || norm.type === 'salve' || norm.type === 'fusee';
+      const px = sx * W / cssW;
+      if (vue.decor.photo && aerien) {
+        const z = vue.decor.zLoin, m = versMonde(sx, sy, z);
+        // la position touchée l'emporte sur les réglages de hauteur de la pièce
+        return tirerPiece(piece, Object.assign({}, o || {}, { x: m.x, z, hauteur: Math.max(40, m.y), brut: true, u: undefined }));
+      }
+      return tirerPiece(piece, Object.assign({ sx: px, u: (px / W) * 2 - 1 }, o || {}));
     }
 
-    const spectacle = window.ARTIFICE_SPECTACLE ? window.ARTIFICE_SPECTACLE.creer({ tirer: tirerMonde, sim, decor: () => reglages.decor, vue: () => vue }) : null;
+    const spectacle = window.ARTIFICE_SPECTACLE && !reglages.sansSpectacle ? window.ARTIFICE_SPECTACLE.creer({ tirer: tirerPiece, sim, decor: () => reglages.decor, vue: () => vue }) : null;
 
     // ───── rendu WebGL ─────
     let tCour = 0;
-    const lp = new Float32Array(48), lc = new Float32Array(48);
+    const lp = new Float32Array(48), lc = new Float32Array(48), lw = new Float32Array(48);
     const LOT = { k: [1.2, 0.97, 0, 0], bl: [0, 0] };
-    (function () {   // courbe de Lottes (comme FKR.courbeLottes) : contraste, épaule, milieu → sortie, max
+    (function () {
       const a = 1.18, d = 0.96, mi = 0.18, mo = 0.2, hm = 14, Pw = Math.pow, ad = a * d;
       const b = (-Pw(mi, a) + Pw(hm, a) * mo) / ((Pw(hm, ad) - Pw(mi, ad)) * mo);
       const c = (Pw(hm, ad) * Pw(mi, a) - Pw(hm, a) * Pw(mi, ad) * mo) / ((Pw(hm, ad) - Pw(mi, ad)) * mo);
@@ -239,15 +342,16 @@
     })();
     const TAU_C = 0.085, TAU_L = 0.5;
     let expo = 1;
-    const q8 = () => (flottant ? 1 : 1 / 6);    // sans tampons flottants, on stocke la lumière divisée
+    const q8 = () => (flottant ? 1 : 1 / 6);
 
-    function dessinerSeg(vao, vbo, inst, cibleT, modeTete, gain, etal) {
+    function dessinerSeg(vao, vbo, inst, cibleT, modeTete, gain, etal, envoyer) {      // têtes : la visibilité du décor est appliquée au fragment
       if (!inst.n) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst.buf, 0, inst.n * 8);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo); if (envoyer !== false) gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst.buf, 0, inst.n * 8);
       gl.bindFramebuffer(gl.FRAMEBUFFER, cibleT.fb); gl.viewport(0, 0, cibleT.w, cibleT.h);
       const p = P.seg; gl.useProgram(p.p);
       gl.uniform2f(p.u.uRes, W, H); gl.uniform1f(p.u.uMode, modeTete ? 1 : 0); gl.uniform1f(p.u.uGain, gain);
-      gl.uniform1f(p.u.uTete, 2.2); gl.uniform1f(p.u.uEtal, etal); gl.uniform1f(p.u.uMinW, vue.minW);
+      gl.uniform1f(p.u.uTete, 2.2); gl.uniform1f(p.u.uEtal, etal); gl.uniform1f(p.u.uMinW, vue.minW); gl.uniform1f(p.u.uAvecVis, modeTete ? 1 : 0);
+      tex(p.u.uVis, 0, T.b.t);
       gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, inst.n);
     }
@@ -258,44 +362,42 @@
       gl.bindVertexArray(vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.blendEquation(gl.FUNC_ADD);
     }
+    function vider(c) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     function plein(p, c) { gl.bindFramebuffer(gl.FRAMEBUFFER, c ? c.fb : null); gl.viewport(0, 0, c ? c.w : W, c ? c.h : H); gl.useProgram(p.p); gl.bindVertexArray(vaoVide); }
     function tex(u, unite, t) { gl.activeTexture(gl.TEXTURE0 + unite); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u, unite); }
 
     function rendreGL(dt, lums, gele) {
-      if (decorCuit !== reglages.decor + W + 'x' + H) cuireDecor();
+      texturesImages();
+      if (provisoire && !vue.decor.noir) return;         // la photo n'est pas encore décodée : on attend (≈ 20 ms)
+      if (decorCuit !== reglages.decor + W + 'x' + H + ':' + vue.id) cuireDecor();
       const g8 = q8();
       const kc = Math.exp(-dt / (TAU_C * reglages.trainee)), kl = Math.exp(-dt / (TAU_L * reglages.trainee));
       const eps = flottant ? 0.0004 : 1 / 255;
-      if (!gele) {                    // en pause, la persistance reste telle quelle
+      if (!gele) {
         fondu(T.pc, kc, eps); fondu(T.pl, kl, eps);
-        // dépôts : énergie de dt/τ ; une étoile immobile atteint son éclat en régime
         const dC = Math.min(1, dt / TAU_C) * 0.55 * g8, dL = Math.min(1, dt / (TAU_L * reglages.trainee)) * 0.9 * g8;
         dessinerSeg(vaoSegC, vboC, sim.instC, T.pc, false, dC, 1);
         dessinerSeg(vaoSegL, vboL, sim.instL, T.pl, false, dL, 1);
-        // les étincelles de sillage : un peu plus de dépôt, pas de tête (elles bougent à peine)
         dessinerSeg(vaoSegS, vboS, sim.instS, T.pl, false, dL * 1.6, 1);
       } else {
         gl.bindBuffer(gl.ARRAY_BUFFER, vboC); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sim.instC.buf, 0, sim.instC.n * 8);
         gl.bindBuffer(gl.ARRAY_BUFFER, vboL); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sim.instL.buf, 0, sim.instL.n * 8);
       }
-      // la lumière de la scène : persistances, puis les têtes nettes
       gl.disable(gl.BLEND);
-      plein(P.somme, T.s); tex(P.somme.u.uC, 0, T.pc.t); tex(P.somme.u.uL, 1, T.pl.t); gl.uniform1f(P.somme.u.uGc, 1); gl.uniform1f(P.somme.u.uGl, 1);
+      plein(P.somme, T.s); tex(P.somme.u.uC, 0, T.pc.t); tex(P.somme.u.uL, 1, T.pl.t); tex(P.somme.u.uVis, 2, T.b.t); gl.uniform1f(P.somme.u.uGc, 1); gl.uniform1f(P.somme.u.uGl, 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      // (les instances sont déjà dans les tampons)
-      const tete = (vao, inst) => { if (!inst.n) return; gl.bindFramebuffer(gl.FRAMEBUFFER, T.s.fb); gl.viewport(0, 0, W, H);
-        const p = P.seg; gl.useProgram(p.p); gl.uniform2f(p.u.uRes, W, H); gl.uniform1f(p.u.uMode, 1); gl.uniform1f(p.u.uGain, 0.75 * g8); gl.uniform1f(p.u.uTete, 2.2); gl.uniform1f(p.u.uEtal, 0.35); gl.uniform1f(p.u.uMinW, vue.minW);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, inst.n); };
-      tete(vaoSegC, sim.instC); tete(vaoSegL, sim.instL);
+      // les têtes nettes
+      dessinerSeg(vaoSegC, vboC, sim.instC, T.s, true, 0.75 * g8, 0.35, false);
+      dessinerSeg(vaoSegL, vboL, sim.instL, T.s, true, 0.75 * g8, 0.35, false);
       // fumée, à mi-définition, alpha prémultiplié
       gl.bindFramebuffer(gl.FRAMEBUFFER, T.fum.fb); gl.viewport(0, 0, T.fum.w, T.fum.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       if (sim.instF.n) {
         gl.bindBuffer(gl.ARRAY_BUFFER, vboFum); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sim.instF.buf, 0, sim.instF.n * 10);
         const p = P.fum; gl.useProgram(p.p); gl.uniform2f(p.u.uRes, T.fum.w, T.fum.h); gl.uniform2f(p.u.uEch, T.fum.w / W, T.fum.h / H); gl.uniform1f(p.u.uT, tCour);
-        tex(p.u.uBruit, 0, texBruit);
+        tex(p.u.uBruit, 0, texBruit); tex(p.u.uVis, 1, T.b.t);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(vaoFum); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, sim.instF.n);
       }
-      // halo : réduction puis remontée
+      // halo
       gl.disable(gl.BLEND);
       let src = T.s;
       for (let i = 0; i < T.bas.length; i++) {
@@ -311,26 +413,54 @@
       const nL = Math.min(12, lums.length);
       let tot = 0;
       for (let i = 0; i < nL; i++) {
-        const L = lums[i], iz = 1 / Math.max(5, L.z);
-        lp[i * 4] = vue.cx + vue.f * L.x * iz; lp[i * 4 + 1] = vue.y0 - vue.f * (L.y - vue.camH) * iz; lp[i * 4 + 2] = L.z; lp[i * 4 + 3] = L.ray;
+        const L = lums[i], iz = 1 / Math.max(2, L.z);
+        lp[i * 4] = vue.cx + vue.f * L.x * iz; lp[i * 4 + 1] = vue.y0 - vue.f * (L.y - vue.camH) * iz; lp[i * 4 + 2] = Math.max(2, L.z); lp[i * 4 + 3] = L.y < 14 ? -Math.max(0.5, L.ray) : L.ray;
         lc[i * 4] = L.r; lc[i * 4 + 1] = L.g; lc[i * 4 + 2] = L.b; lc[i * 4 + 3] = L.I * 0.05;
+        lw[i * 4] = L.x; lw[i * 4 + 1] = L.y; lw[i * 4 + 2] = L.z; lw[i * 4 + 3] = Math.min(L.ray, 6);
         tot += L.I;
       }
-      // exposition : un peu moins quand le ciel est plein (le final ne sature pas)
-      const cible = 1 / (1 + tot * 0.0025);
-      expo += (cible - expo) * Math.min(1, dt * 2.5);
+      const cibleE = 1 / (1 + tot * (vue.decor.sol ? 0.006 : 0.0025));
+      expo += (cibleE - expo) * Math.min(1, dt * 2.5);
+      // les pièces posées (bac à sable)
+      vider(T.obj);
+      if (objN && texAtlas) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, vboObj); gl.bufferSubData(gl.ARRAY_BUFFER, 0, objBuf, 0, objN * 16);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, T.obj.fb); gl.viewport(0, 0, W, H);
+        const p = P.obj; gl.useProgram(p.p);
+        gl.uniform2f(p.u.uRes, W, H); gl.uniform2f(p.u.uAtlasNb, atlasN[0], atlasN[1]);
+        tex(p.u.uAtlas, 0, texAtlas);
+        gl.uniform4fv(p.u.uLw, lw); gl.uniform4fv(p.u.uLc, lc); gl.uniform1i(p.u.uNL, nL);
+        const A = vue.decor.amb; gl.uniform3f(p.u.uAmb, A[0] * 26, A[1] * 26, A[2] * 26); gl.uniform3f(p.u.uE, 0, 0, 0); gl.uniform1f(p.u.uT, tCour % 1000);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(vaoObj); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, objN);
+        gl.disable(gl.BLEND);
+      }
+      // l'éclairage des surfaces par les éclats, en quart de définition (il varie lentement dans l'image)
+      const uniLum = (p) => {
+        gl.uniform2f(p.u.uRes, W, H); gl.uniform1f(p.u.uF, vue.f); gl.uniform1f(p.u.uCx, vue.cx); gl.uniform1f(p.u.uY0, vue.y0); gl.uniform1f(p.u.uCamH, vue.camH);
+        gl.uniform1f(p.u.uZloin, vue.decor.zLoin); gl.uniform4fv(p.u.uLp, lp); gl.uniform4fv(p.u.uLc, lc); gl.uniform1i(p.u.uNL, nL);
+        gl.uniform1f(p.u.uFI, PHOTO.F); gl.uniform1f(p.u.uHzI, PHOTO.hz); gl.uniform1f(p.u.uCxI, PHOTO.cx); uniformesCadre(p);
+      };
+      if (modeDecor() !== 2) {
+        const pl = P.lumi; plein(pl, T.lum); tex(pl.u.uB, 0, T.b.t); gl.uniform1i(pl.u.uMode, modeDecor()); uniLum(pl);
+        if (nL) gl.drawArrays(gl.TRIANGLES, 0, 3); else { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+      }
       // composition
       const p = P.compo; plein(p, null);
       tex(p.u.uS, 0, T.s.t); tex(p.u.uH, 1, T.haut[0].t); tex(p.u.uE, 2, T.haut[3].t); tex(p.u.uFum, 3, T.fum.t);
-      tex(p.u.uA, 4, T.a.t); tex(p.u.uB, 5, T.b.t); tex(p.u.uBruit, 6, texBruit);
+      tex(p.u.uB, 4, T.b.t); tex(p.u.uBruit, 5, texBruit); tex(p.u.uPhoto, 6, texPhoto); tex(p.u.uMasq, 7, texMasq); tex(p.u.uObj, 8, T.obj.t); tex(p.u.uLumT, 9, T.lum.t);
+      gl.uniform1i(p.u.uMode, modeDecor());
       gl.uniform2f(p.u.uRes, W, H); gl.uniform1f(p.u.uF, vue.f); gl.uniform1f(p.u.uCx, vue.cx); gl.uniform1f(p.u.uY0, vue.y0); gl.uniform1f(p.u.uCamH, vue.camH);
-      gl.uniform1f(p.u.uYf, vue.yf); gl.uniform1f(p.u.uYs, vue.ys); gl.uniform1f(p.u.uT, tCour % 1000); gl.uniform1f(p.u.uExpo, 1.05 * expo); gl.uniform1f(p.u.uLum, 1 / g8); gl.uniform1f(p.u.uLumH, 1);
-      gl.uniform1f(p.u.uHalo, 0.5 * reglages.halo); gl.uniform1f(p.u.uEau, vue.decor.eau ? 1 : 0);
-      const D = vue.decor;
-      gl.uniform1f(p.u.uLune, D.lune ? 1 : 0); gl.uniform2f(p.u.uLuneP, (D.lune ? D.lune[0] : 0) * W, (D.lune ? D.lune[1] : 0) * H);
+      gl.uniform1f(p.u.uT, tCour % 1000); gl.uniform1f(p.u.uExpo, 1.05 * expo); gl.uniform1f(p.u.uLum, 1 / g8); gl.uniform1f(p.u.uLumH, 1);
+      gl.uniform1f(p.u.uHalo, 0.5 * reglages.halo); gl.uniform1f(p.u.uZloin, vue.decor.zLoin); gl.uniform1f(p.u.uZdev, Math.min(1e5, vue.decor.zDevant));
       gl.uniform4fv(p.u.uLp, lp); gl.uniform4fv(p.u.uLc, lc); gl.uniform1i(p.u.uNL, nL);
       gl.uniform4f(p.u.uK, LOT.k[0], LOT.k[1], LOT.k[2], LOT.k[3]); gl.uniform2f(p.u.uBl, LOT.bl[0], LOT.bl[1]);
-      gl.uniform3f(p.u.uEmi, D.emi[0], D.emi[1], D.emi[2]); gl.uniform3f(p.u.uAmb, D.amb[0], D.amb[1], D.amb[2]);
+      const A = vue.decor.amb; gl.uniform3f(p.u.uAmb, A[0], A[1], A[2]);
+      uniformesCadre(p);
+      gl.uniform1f(p.u.uFI, PHOTO.F); gl.uniform1f(p.u.uHzI, PHOTO.hz); gl.uniform1f(p.u.uCxI, PHOTO.cx);
+      gl.uniform3f(p.u.uGrade, reglages.nuit || 0.42, 0.8, 0);
+      gl.uniform1f(p.u.uRive, 135); gl.uniform2f(p.u.uLant, PHOTO.lanterne[0], PHOTO.lanterne[1]);
+      gl.uniform3f(p.u.uLune, W * (W > H ? 0.2 : 0.24), vue.y0 * 0.3, Math.max(6, H * 0.016));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -348,37 +478,42 @@
           const o = i * 8, I = Math.max(b[o + 5], b[o + 6], b[o + 7]); if (I < 0.05) continue;
           const k = Math.min(1, I / 2.5);
           v.strokeStyle = 'rgba(' + enc(b[o + 5] / I) + ',' + enc(b[o + 6] / I) + ',' + enc(b[o + 7] / I) + ',' + k.toFixed(3) + ')';
-          v.lineWidth = b[o + 4] * 1.6; v.beginPath(); v.moveTo(b[o], b[o + 1]); v.lineTo(b[o + 2] + 0.01, b[o + 3]); v.stroke();
+          v.lineWidth = Math.abs(b[o + 4]) * 1.6; v.beginPath(); v.moveTo(b[o], b[o + 1]); v.lineTo(b[o + 2] + 0.01, b[o + 3]); v.stroke();
         }
       }
       const c = c2d;
-      const g = c.createLinearGradient(0, 0, 0, vue.y0); g.addColorStop(0, '#02040b'); g.addColorStop(1, '#0b1220');
-      c.globalCompositeOperation = 'source-over'; c.fillStyle = g; c.fillRect(0, 0, W, vue.y0);
-      c.fillStyle = vue.decor.eau ? '#03070d' : '#040604'; c.fillRect(0, vue.y0, W, H - vue.y0);
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = '#03050b'; c.fillRect(0, 0, W, H);
+      if (vue.cad && IMG.photo && IMG.photo.naturalWidth) {
+        const s = vue.cad.s, top = -vue.cad.oy * s;
+        if (top > 0) { const g = c.createLinearGradient(0, 0, 0, top); g.addColorStop(0, '#02040b'); g.addColorStop(1, '#050f24'); c.fillStyle = g; c.fillRect(0, 0, W, top + 1); }
+        c.globalAlpha = 0.55; c.drawImage(IMG.photo, -vue.cad.ox * s, top, PHOTO.W * s, PHOTO.H * s); c.globalAlpha = 1;
+      } else if (vue.decor.sol) {
+        const g = c.createLinearGradient(0, 0, 0, vue.y0); g.addColorStop(0, '#04060e'); g.addColorStop(1, '#0d1424'); c.fillStyle = g; c.fillRect(0, 0, W, vue.y0);
+        c.fillStyle = '#0b0d12'; c.fillRect(0, vue.y0, W, H - vue.y0);
+        // les pièces posées : un trait de leur couleur, de la base au sommet
+        c.lineCap = 'butt';
+        for (let i = 0; i < objN; i++) {
+          const k = i * 16, t = objBuf;
+          c.strokeStyle = 'rgb(' + Math.round(70 + 120 * t[k + 12] * (1 - t[k + 6])) + ',' + Math.round(70 + 120 * t[k + 13] * (1 - t[k + 6])) + ',' + Math.round(80 + 120 * t[k + 14] * (1 - t[k + 6])) + ')';
+          c.lineWidth = Math.max(2, t[k + 4] * 2); c.beginPath(); c.moveTo(t[k], t[k + 1]); c.lineTo(t[k + 2], t[k + 3]); c.stroke();
+          if (t[k + 7] > 0) { c.fillStyle = '#ffb060'; c.beginPath(); c.arc(t[k], t[k + 1], 3, 0, 7); c.fill(); }
+        }
+      }
       c.globalCompositeOperation = 'lighter'; c.drawImage(voile2d, 0, 0);
-      if (vue.decor.eau) { c.save(); c.globalAlpha = 0.35; c.translate(0, 2 * vue.yf); c.scale(1, -1); c.drawImage(voile2d, 0, 0); c.restore(); }
-      c.globalCompositeOperation = 'source-over'; c.fillStyle = '#05070a';
-      c.beginPath(); c.moveTo(0, vue.y0); for (let x = 0; x <= W; x += 8) c.lineTo(x, vue.y0 - 8 - 14 * Math.abs(Math.sin(x * 0.007) + 0.5 * Math.sin(x * 0.023))); c.lineTo(W, vue.y0); c.fill();
-      if (!vue.decor.eau) c.fillRect(0, vue.y0, W, H - vue.y0);
+      c.globalCompositeOperation = 'source-over';
     }
 
     // ───── boucle ─────
     let dernier = performance.now(), raf = 0, fini = false;
     const mesures = { n: 0, somme: 0, ema: 16, ecart: 0, images: 0, debut: performance.now() };
     let regTemps = 0, lent = 0;
-    function image(now) {
-      if (fini) return;
-      raf = requestAnimationFrame(image);
-      let dt = (now - dernier) / 1000; dernier = now;
-      if (!(dt > 0)) dt = 1 / 60;
-      const dtr = Math.min(dt, 0.1);
-      mesures.ema += (dt * 1000 - mesures.ema) * 0.05; mesures.images++;
-      if (document.hidden) return;
-      const vit = reglages.pause ? 0 : reglages.vitesse;
-      const d = dtr * vit;
+    const abonnes = [];      // fonctions appelées à chaque image (dt) : bac à sable, interface
+    function etape(d, dtReel) {
       if (d > 0) {
         tCour += d;
         if (spectacle && reglages.spectacle) spectacle.maj(d);
+        for (const f of abonnes) f(d);
         sim.maj(d);
       }
       sim.construire(vue);
@@ -386,8 +521,18 @@
       const amb = vue.decor.amb;
       sim.construireFumee(vue, lums, [amb[0] * 6, amb[1] * 6, amb[2] * 6]);
       if (mode === 'gl') { if (!perdu) rendreGL(Math.max(d, 1e-4), lums, d === 0); } else rendre2D(Math.max(d, 1e-3));
-      // régulateur : tôt, au plus trois baisses, jamais sous automate
-      if (!auto && reglages.qualite !== 'fine') {
+    }
+    function image(now) {
+      if (fini) return;
+      raf = requestAnimationFrame(image);
+      let dt = (now - dernier) / 1000; dernier = now;
+      if (!(dt > 0)) dt = 1 / 60;
+      const dtr = Math.min(dt, 0.1);
+      mesures.ema += (dt * 1000 - mesures.ema) * 0.05; mesures.images++;
+      if (document.hidden || reglages.figer) return;          // figer : la boucle ne dessine plus (bancs d'essai pas à pas)
+      const vit = reglages.pause ? 0 : reglages.vitesse;
+      etape(dtr * vit, dt);
+      if (!auto && reglages.qualite !== 'fine' && !reglages.manuel) {
         regTemps += dt;
         if (mesures.ema > 26) lent += dt; else lent = Math.max(0, lent - dt * 0.5);
         if (lent > 2.5 && palier < 3 && regTemps > 3) { palier++; lent = 0; regTemps = 0; dimensionner(); }
@@ -404,38 +549,71 @@
       canvas = c; c2d = c.getContext('2d'); W = 0;
     }
     dimensionner();
-    window.addEventListener('resize', onResize);
-    // contexte perdu (application mise en arrière-plan sur Android) : on attend, puis on reconstruit tout
+    if (!reglages.manuel) window.addEventListener('resize', onResize);
     let perdu = false;
     if (mode === 'gl') {
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); perdu = true; });
       canvas.addEventListener('webglcontextrestored', () => { try { initGL(); T = null; decorCuit = null; W = H = 0; dimensionner(); perdu = false; } catch (err) { console.warn('artifice : contexte non rétabli', err && err.message); } });
     }
-    // un départ en régime : quelques secondes déjà jouées, sans bruit
     if (spectacle && reglages.spectacle && !reglages.sansPrechauffe) { sim.silence = true; for (let i = 0; i < 60; i++) { spectacle.maj(1 / 30); sim.maj(1 / 30); } sim.silence = false; }
-    raf = requestAnimationFrame((t) => { dernier = t; image(t); });
+    if (!reglages.manuel) raf = requestAnimationFrame((t) => { dernier = t; image(t); });
+
+    // ───── l'atlas des pièces posées (dessiné ailleurs, au canevas 2D) ─────
+    function atlas(canvasAtlas, nx, ny) {
+      atlasSrc = { canvas: canvasAtlas }; atlasN = [nx, ny];
+      if (mode === 'gl') { if (texAtlas) gl.deleteTexture(texAtlas); texAtlas = texImage(canvasAtlas, true); }
+    }
+    // les pièces posées : [{ x, y, z (base, m), axe: [ax, ay, az], h, l (m), cellule, brule (0..1), meche (0..1), teinte: [r, g, b], sel }]
+    function objets(liste) {
+      objN = 0; if (!vue) return;
+      const tri = liste.slice().sort((a, b) => b.z - a.z);
+      for (const o of tri) {
+        if (objN >= OBJ_MAX) break;
+        const iz = 1 / Math.max(0.5, o.z);
+        const bx = vue.cx + vue.f * o.x * iz, by = vue.y0 - vue.f * (o.y - vue.camH) * iz;
+        const tx = o.x + o.axe[0] * o.h, ty = o.y + o.axe[1] * o.h, tz = o.z + o.axe[2] * o.h, it = 1 / Math.max(0.5, tz);
+        let sx = vue.cx + vue.f * tx * it, sy = vue.y0 - vue.f * (ty - vue.camH) * it;
+        // une pièce couchée vers l'œil : on garde une longueur minimale pour la voir
+        const L = Math.hypot(sx - bx, sy - by), Lmin = vue.f * iz * o.h * 0.25;
+        if (L < Lmin) { const a = Math.atan2(sy - by, sx - bx) || -Math.PI / 2; sx = bx + Math.cos(a) * Lmin; sy = by + Math.sin(a) * Lmin; }
+        const k = objN * 16;
+        objBuf[k] = bx; objBuf[k + 1] = by; objBuf[k + 2] = sx; objBuf[k + 3] = sy;
+        objBuf[k + 4] = Math.max(2, vue.f * iz * o.l * 0.5); objBuf[k + 5] = o.cellule || 0; objBuf[k + 6] = o.brule || 0; objBuf[k + 7] = o.meche || 0;
+        objBuf[k + 8] = o.x; objBuf[k + 9] = o.y; objBuf[k + 10] = o.z; objBuf[k + 11] = o.h;
+        const c = o.teinte || [1, 1, 1]; objBuf[k + 12] = c[0]; objBuf[k + 13] = c[1]; objBuf[k + 14] = c[2]; objBuf[k + 15] = o.sel ? 1 : 0;
+        objN++;
+      }
+    }
 
     const api = {
-      sim, spectacle, son, tirer, tirerMonde,
+      sim, spectacle, son, tirer, tirerPiece, placement, projeter, versSol, versMonde, objets, atlas,
+      abonner(f) { abonnes.push(f); return () => { const i = abonnes.indexOf(f); if (i >= 0) abonnes.splice(i, 1); }; },
       regler(o) {
         const avant = Object.assign({}, reglages);
         Object.assign(reglages, o);
-        if (o.decor && o.decor !== avant.decor) { sim.vider(); dimensionner(); if (spectacle) spectacle.recommencer(); if (T) { for (const c of [T.pc, T.pl]) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } } }
+        if ((o.decor && o.decor !== avant.decor) || o.camera) {
+          if (o.decor && o.decor !== avant.decor) { sim.vider(); if (spectacle) spectacle.recommencer(); }
+          dimensionner(); api.effacerTraces();
+        }
         if (o.qualite && o.qualite !== avant.qualite) { palier = 0; dimensionner(); }
         if (o.fumee != null) sim.fumeeDensite = reglages.fumee * (Q[reglages.qualite] || Q.normale).fum;
       },
+      effacerTraces() { if (T && mode === 'gl') { vider(T.pc); vider(T.pl); } },
       reglages: () => Object.assign({}, reglages),
       vue: () => vue,
-      decors: DECORS,
-      etat: () => ({ mode, flottant, W, H, pxS, palier, ema: mesures.ema, images: mesures.images, n: sim.n, nf: sim.nf, bombes: sim.bombes.length, instC: sim.instC.n, instL: sim.instL.n, instS: sim.instS.n, fum: sim.instF.n, t: tCour, expo, chapitre: spectacle ? spectacle.chapitre() : null }),
-      // pour les bancs : le décor cuit en un pixel (couleur, occultation ; normale, émission, nature)
-      _decor(x, y) { if (!T) return null; const r = new Uint8Array(4), q = new Uint8Array(4); const py = H - 1 - Math.round(y);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, T.a.fb); gl.readPixels(Math.round(x), py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, r);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, T.b.fb); gl.readPixels(Math.round(x), py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, q); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        return { A: Array.from(r), B: Array.from(q), nat: Math.round(q[3] / 255 * 8) }; },
-      detruire() { fini = true; cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); if (son) son.fermer(); canvas.remove(); },
+      decors: DECORS, PHOTO,
+      barques: () => barquesVisibles(),
+      pret: () => IMG.pret,
+      // mode manuel (vignettes) : avancer et dessiner une image
+      pas(dt) { etape(dt, dt); },
+      avancer(dt) { tCour += dt; sim.maj(dt); },
+      canvas: () => canvas,
+      taille(w, h) { hote.style.width = w + 'px'; hote.style.height = h + 'px'; dimensionner(); },
+      etat: () => ({ mode, flottant, W, H, pxS, palier, ema: mesures.ema, images: mesures.images, n: sim.n, nf: sim.nf, bombes: sim.bombes.length, instC: sim.instC.n, instL: sim.instL.n, instS: sim.instS.n, fum: sim.instF.n, t: tCour, expo, objets: objN, chapitre: spectacle ? spectacle.chapitre() : null, pret: IMG.pret }),
+      _vis(x, y) { if (!T) return null; const r = new Uint8Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, T.b.fb); gl.readPixels(Math.round(x), H - 1 - Math.round(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, r); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return Array.from(r); },
+      detruire() { fini = true; cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); if (son) son.fermer(); try { const e = gl && gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } catch (err) { /* rien */ } canvas.remove(); },
     };
     return api;
   }
-  window.ARTIFICE = { creer, DECORS };
+  window.ARTIFICE = { creer, DECORS, PHOTO };
 })();

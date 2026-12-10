@@ -4,8 +4,8 @@ Registre global de ce que les briques de `voyages/` doivent à d'autres. Une sec
 
 ## À signaler d'abord (licences douteuses ou absentes — non tranché)
 
-- **Code de la V4 : aucune licence.** L'archive _4 ne contient ni fichier LICENSE ni mention de licence. Rien n'en est copié tel quel : la brique reprend des **idées et des nombres** (profil de la lampe Astro, choix d'un métal par palette, deux noms de palettes) et une **réécriture** du filtre One Euro. À confirmer par Yoann : statut des sorties d'arena.ai réutilisées.
-- **Code de la V5 : « MIT, Copyright (c) 2026 Lueur contributors ».** Le titulaire est un nom collectif sans personne identifiable (sortie d'un duel arena.ai). Conservé tel quel dans `briques/lave/LICENCE-lueur-MIT.txt` ; la validité de cette déclaration n'est pas tranchée ici. **Source exacte** : fichier `LICENSE` à la racine de l'archive `photorealistic-70s-lava-lamp_5.zip`, c'est-à-dire écrit par le modèle lui-même dans le résultat du duel arena.ai ; aucune autre source. Une licence ne se déduit pas d'un résultat de modèle : cette mention n'a pas de valeur juridique établie (relevé par Kurt, 07/12). Repris de la V5 en propre : le jeu de paramètres « léger » et son état chaud, la projection effilée (réécrite), le repli 2D par ellipses (réécrit en canevas), l'ambiance sonore (quelques lignes).
+- **Code de la V4 : aucune licence.** L'archive _4 ne contient ni fichier LICENSE ni mention de licence. Rien n'en est copié tel quel : la brique reprend des **idées et des nombres** (profil de la lampe Astro, choix d'un métal par palette, deux noms de palettes) et une **réécriture** du filtre One Euro. À confirmer par le commanditaire : statut des sorties d'arena.ai réutilisées.
+- **Code de la V5 : « MIT, Copyright (c) 2026 Lueur contributors ».** Le titulaire est un nom collectif sans personne identifiable (sortie d'un duel arena.ai). Conservé tel quel dans `briques/lave/LICENCE-lueur-MIT.txt` ; la validité de cette déclaration n'est pas tranchée ici. **Source exacte** : fichier `LICENSE` à la racine de l'archive `photorealistic-70s-lava-lamp_5.zip`, c'est-à-dire écrit par le modèle lui-même dans le résultat du duel arena.ai ; aucune autre source. Une licence ne se déduit pas d'un résultat de modèle : cette mention n'a pas de valeur juridique établie (relevé en relecture, 07/12). Repris de la V5 en propre : le jeu de paramètres « léger » et son état chaud, la projection effilée (réécrite), le repli 2D par ellipses (réécrit en canevas), l'ambiance sonore (quelques lignes).
 - **État chaud « léger »** : dérivé par la V5 de l'état amont MIT ; donc double origine MIT (amont + V5).
 - **Le filtre One Euro** : algorithme publié (Casiez, Roussel, Vogel, CHI 2012) ; les implémentations de référence des auteurs sont sous BSD-3-Clause. La V4 l'attribue ainsi ; la version de `lave-moteur.js` est une réécriture courte de l'algorithme, pas une copie d'une implémentation de référence.
 - **Non importés, provenance ou droits incertains** : `salon-1973.jpg` (déclarée « générée par IA » par la V5), les vidéos Pexels (`research/reference-2.mp4` et les trois séquences citées par la V5), les captures de recherche et de vérification de la V5, le HTML hors ligne de 3 Mo, les photographies Mathmos consultées par la V5, `refraction.png`. Rien de tout cela n'est dans le dépôt.
@@ -13,7 +13,7 @@ Registre global de ce que les briques de `voyages/` doivent à d'autres. Une sec
 - **Lot 2 (feu) — images non importées, provenance non établie (non tranché).** Aucune des images des quatre archives n'a de provenance ni de licence établie dans les archives elles-mêmes : `wood-char.jpg` et `hearth-stone.jpg` (v4 et v2, aucune mention d'origine) ; `logs.jpg` (dossier « ember » : « générée par IA pour ce projet · aucun droit tiers », déclaration du modèle lui-même) ; `hearth-stone.jpg`, `oak-bark-charred.jpg`, `split-wood-grain.jpg`, `ash-coals-bed.jpg` (dossier « neon », dans `src/assets` et `public/images` : « 4 images générées par IA »). Une déclaration écrite par le modèle dans son propre résultat n'établit ni la provenance ni les droits. **Toutes sont remplacées** par un décor peint au canevas (couleur et relief) et des matières procédurales (écorce, charbon, braises) ; rien de ces images n'est dans le dépôt.
 - **Lot 2 (feu) — code des quatre archives : aucune licence.** Ni fichier LICENSE ni mention dans les archives. Rien n'est copié tel quel ; ce qui est repris (idées, formules, nombres) est détaillé dans la section du lot 2. Les briques tierces que ces archives citent (psrdnoise, webgl-noise, WebGL-Fluid-Simulation, BlackBodyRadiation, simplex-noise.js, volume-meter) ne sont pas reprises de leurs copies dans les archives ; seule psrdnoise est incluse, écrite d'après sa forme publiée sous MIT (licence et version d'après l'en-tête cité par les archives et le dépôt public de l'auteur ; non revérifiées en ligne pendant ce lot, aucun accès réseau).
 - **Lot 3 (sable) — code des quatre versions (plateforme arena.ai) : aucune licence établie (non tranché).** Rien n'est copié tel quel ; idées, formules et nombres réexprimés (détail dans la section du lot 3). Les captures des archives (`docs/`, `shots/`, `arch_*.png`) ne sont pas importées. La licence de perfect-freehand (MIT) n'a pu être lue que dans le `package-lock.json` de v3, sa source n'étant pas dans l'archive ; elle n'est pas reprise.
-- **Lot 4 (feux d'artifice) — code des neuf archives (plateforme arena.ai) : aucune licence établie (non tranché).** Rien n'est copié tel quel ; idées, noms et nombres réexprimés (détail dans la section du lot 4). La photographie `etang-nuit.jpg` (déclarée « générée pour le projet » par l'archive elle-même) et les 48 captures PNG d'une archive ne sont pas importées : le paysage est procédural. Les icônes Lucide (ISC) citées par une archive ne sont pas reprises.
+- **Lot 4 (feux d'artifice) — code des neuf archives (plateforme arena.ai) : aucune licence établie (non tranché).** Rien n'est copié tel quel ; idées, noms et nombres réexprimés (détail dans la section du lot 4). La photographie `etang-nuit.jpg` n'était pas importée au lot 4 (paysage procédural) ; **elle l'est au lot 4 bis, avec l'autorisation du commanditaire** (image générée par IA dans un duel arena.ai, créditée à arena.ai : voir la section « Lot 4 bis »). Les 48 captures PNG d'une archive (banc d'essai, pas des décors) ne sont toujours pas importées. Les icônes Lucide (ISC) citées par une archive ne sont pas reprises.
 
 ## Lot 1 — lampe à lave (07/12/2026)
 
@@ -190,3 +190,40 @@ Aucune archive ne contient de fichier LICENSE ; aucune licence n'est établie po
 ### Méthodes publiées réimplémentées (aucun code tiers copié)
 
 Fonctions colorimétriques CIE 1931 (ajustement de Wyman, Sloan et Shirley, JCGT 2013) ; loi de Planck ; OkLab (Björn Ottosson, 2020) ; raies et bandes d'émission des sels de flamme (valeurs de manuel arrondies : SrCl/SrOH, BaCl, CuCl, CaCl/CaOH, doublet D du sodium, lithium, potassium) ; halo par réduction à 13 lectures et moyenne de Karis (Jorge Jimenez, SIGGRAPH 2014) ; courbe filmique de Timothy Lottes (2016) ; fonction de phase de Henyey et Greenstein (1941) ; approximation de Fresnel de Schlick ; bruit de gradient (Perlin) périodique ; points sur la sphère par spirale de Fibonacci (angle d'or) ; courbe du cœur (forme paramétrique classique en sin³) ; bruit rose de Paul Kellet ; vitesse du son dans l'air (343 m/s à 20 °C).
+
+## Lot 4 bis — feux d'artifice : modèle de pièce, magasin, bac à sable, décor photographique (10/12/2026)
+
+### Provenance de l'élément
+
+| | |
+|---|---|
+| Point de départ | `voyages/briques/artifice/` (lot 4) |
+| Archives relues | les neuf archives du lot 4 (plateforme arena.ai) : la boutique, le « coffret » et le tir groupé de la famille B (« Nocturne », `public/spectacle.html`) ; les lieux de tir sur la photo de la famille C (« Étang de la Forge », `src/engine/places.ts`) ; les catalogues et l'emballage dessiné des pièces de la famille D |
+| Fusion | `voyages/briques/artifice/` (voir `briques/artifice/NOTES.md`, sections « Lot 4 bis ») |
+
+### L'image `etang-nuit.jpg`
+
+| | |
+|---|---|
+| Ce que c'est | un lac de nuit : forêt de conifères, trois barques, un ponton de bois et sa lanterne, des roseaux ; 1672 × 941, JPEG |
+| D'où elle vient | archive `digital-fireworks-simulator-development` (famille C), `src/assets/etang-nuit.jpg` |
+| Origine | **image générée par IA lors d'un duel sur la plateforme arena.ai** — crédit : **arena.ai** |
+| Droits | usage autorisé par le commanditaire de Voyages pour les images générées par IA des archives (crédit arena.ai) |
+| Crédit affiché | dans l'application, écran « À propos » (bouton d'informations) |
+| Transformations | étoiles du ciel effacées (remplacées à l'affichage par un ciel animé), réencodée en WebP qualité 82 (169 Ko) et embarquée en base64 dans `artifice-images.js` et `artifice-autonome.html` ; masques tirés de l'image (ciel, eau, premier plan, barques), en PNG, embarqués de même |
+| Non importé | les 48 captures PNG de la famille B (`digital-fireworks-display-creation_1/public/*.png`) : des captures d'écran de banc d'essai, pas des décors |
+
+### Ce qui est repris des archives (sans licence : réécrit, rien de copié tel quel)
+
+- **B** : la boutique en familles avec un bouton d'essai par pièce ; le « coffret » (pièces posées et numérotées, un tas qu'on parcourt en touchant plusieurs fois au même endroit, tir de tout le coffret) — devenu le bac à sable, sur un sol et avec une physique.
+- **C** : la photo de l'étang et l'idée d'y tirer depuis les barques et le ponton ; la lanterne qui vacille. Les masques de C (des rectangles et des pentes autour d'une ligne d'horizon) ne sont pas repris : ceux d'ici sont tirés de l'image elle-même.
+- **D** : des familles et des noms de pièces (bombes de bombes, éventails, rideaux, cascades de façade).
+
+### Briques open source
+
+**Aucune bibliothèque tierce n'est ajoutée.** Celles qui auraient pu servir ont été écartées parce que le besoin tenait en quelques lignes écrites ici : gestes (pointeurs et deux doigts, sans dépendance), interface de réglages (sur mesure, tactile), compression (l'image est réencodée hors de l'application ; le navigateur décode WebP et PNG), géométrie (point dans un polygone, simplification d'un tracé). Les masques et le WebP sont fabriqués hors du dépôt avec Python, NumPy et Pillow, qui ne sont pas livrés.
+
+### Méthodes publiées réimplémentées (aucun code tiers copié)
+
+Simplification récursive d'un tracé (on garde le point le plus éloigné de la corde, méthode classique des années 1970) ; point dans un polygone par lancer de rayon (règle pair-impair) ; filtre « chapeau haut-de-forme » (luminance moins sa médiane) pour repérer les étoiles d'une photo ; moyenne normalisée (convolution du masque et de l'image masquée) pour combler le ciel ; courbes paramétriques classiques du cœur et du papillon ; balistique avec traînée quadratique ; impulsion en 1/d² d'un souffle.
+

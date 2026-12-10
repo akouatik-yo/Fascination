@@ -334,3 +334,44 @@ Fascinations n'a **aucune machine de feu d'artifice**. Les briques ci-dessous se
 - **Les couleurs spectrales** (`FKR.couleur`) : table CIE et gamme OkLab plus justes que l'ajustement analytique d'ici.
 - **Le reflet du ciel dans un lac** (`s-ciel.js`) : voir la brique 5.
 - **Le régulateur et le repli** (`shell.js`, `FKR.veille`) : la baisse « tôt, au plus trois fois » d'ici ne sert qu'à la page autonome.
+
+## Lot 4 bis — feux d'artifice : modèle de pièce, magasin, bac à sable, photo re-éclairée (`briques/artifice/`)
+
+Ce lot ajoute au feu d'artifice du lot 4 des briques qui valent bien au-delà de lui : un **bac à sable générique**, un **graphe d'allumage avec propagation physique**, le **re-éclairage d'une photo par des masques**, un **modèle de pièces piloté par les données**. Coûts mesurés comme aux lots précédents (SwiftShader), détail dans `briques/artifice/NOTES.md`.
+
+### 1. Le bac à sable générique : poser, arranger, relier, allumer
+- **Ce qu'elle fait** : une scène d'objets posés sur un sol, sans rien savoir de ce qu'ils sont : poser au doigt ou à la souris, choisir (toucher, lasso), déplacer, pivoter à deux doigts, incliner par une poignée, dupliquer, supprimer, empiler en tas, ranger selon une forme (ligne, arc, cercle, grille, V, cœur, tracé libre), tracer des liens (mèches), numéroter un ordre ; annuler et refaire (instantanés JSON), remettre l'état d'avant la mise à feu, sauvegarde locale et sauvegardes nommées, export JSON. L'hôte fournit `projeter`, `versSol`, `gabarit` et `declencher` ; le module dessine son interface sur un calque 2D.
+- **Coût** : négligeable (quelques dizaines d'objets ; la physique fait des sous-pas de 1/120 s et teste les paires).
+- **Fichier** : `briques/artifice/bac-a-sable.js` (`BAC_A_SABLE.creer`), interface documentée dans `NOTES.md` ; exemple d'hôte : `artifice-bac.js`. **Licence** : écrite pour Voyages ; l'idée du « coffret » (pièces posées, numérotées, tas parcouru au toucher) vient d'une archive arena.ai (sans licence, refaite).
+- **Où la réutiliser** : partout où l'on dispose des choses sur un plan avant de lancer une expérience : `briques/feu` (poser les bûches, et la propagation du feu de l'une à l'autre), `briques/sable` (poser des obstacles, des sources), `s-fourmis.js` (nourriture et obstacles), `s-abeilles.js` (fleurs et sources), `s-eau.js` et `s-cymatiques.js` (sources et obstacles), `s-pendules.js` (pendules posés et reliés), `s-vie.js` (poser des motifs, les ranger en ligne ou en cercle), `s-feu.js` (bûches). **Fascinations n'a rien de comparable** : chaque machine gère ses propres gestes, sans sélection, sans formes ni annulation.
+
+### 2. Graphe d'allumage et propagation physique (chaleur, souffle, bascule)
+- **Ce qu'elle fait** : un objet allumé part après son retard ; les liens brûlent à une vitesse donnée et allument leur bout ; une **grille de chaleur au sol** (cases de 0,5 m) reçoit l'énergie des particules qui passent près du sol ou y tombent, et s'éteint en 0,2 s : chaque objet prêt prend feu avec une probabilité `1 − exp(−énergie × exposition × dt × k)` ; une **explosion** pousse les voisins (impulsion en E / (d² + ε) divisée par la masse), les soulève, les fait basculer, les fait tomber de leur support, et peut les allumer ; un tir fait **reculer** sa pièce. Un tas part entièrement de proche en proche (12 sur 12 en ≈ 9 s), une ligne serrée s'allume pièce après pièce, une pièce renversée tire de travers.
+- **Coût** : une addition par particule près du sol (la grille), quelques lectures de grille par objet et par image.
+- **Fichier** : `bac-a-sable.js` (`maj`, `evenement`, `physique`), `artifice-sim.js` (`activerGrille`, `chaleurEn`), `artifice-pieces.js` (le `rapport` des évènements). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `s-feu.js` et `briques/feu` (un feu qui gagne de bûche en bûche), `s-foudre.js` (un impact qui allume l'herbe), une machine de dominos ou de réactions en chaîne ; la grille de chaleur, pour toute particule qui doit « toucher » un objet sans test par paire.
+
+### 3. Une photo re-éclairée par des lumières mobiles (masques, profondeur déduite, occlusion au dépôt)
+- **Ce qu'elle fait** : une photo devient un décor vivant : des **masques tirés de l'image** (ciel relié au bord haut, eau, premier plan, objets ; étoiles effacées) disent où sont les choses ; une **passe cuite par cadrage** écrit la visibilité des sources lointaines et proches ; **la lumière est multipliée par cette visibilité** quand les tampons de persistance sont sommés (la tête des étoiles dès son dépôt) (un feu passe derrière les arbres, son halo ne déborde pas sur eux, et son reflet est caché par le reflet des arbres) ; une **profondeur grossière** par nature de pixel et une normale par nature suffisent à éclairer la scène en vrai 3D, en quart de définition, appliqué à un **albédo estimé** (la couleur sans le bleu de la lune) ; l'eau de la photo ondule et reflète les sources autour de leur ligne d'eau ; la flamme d'une lanterne vacille.
+- **Coût** : la cuisson une fois par cadrage ; une passe d'éclairage en quart de définition (8 lumières) ; à la composition, une quinzaine de lectures par pixel d'eau. 6,4 i/s au calme à 1280 × 800, 20,4 à 390 × 844 (SwiftShader), comme les décors procéduraux du lot 4.
+- **Fichier** : `artifice-glsl.js` (`FS_CUIRE`, `FS_LUMI`, `FS_COMPO`, `FS_SEG`), `artifice-moteur.js` (`cadrerPhoto`, `placement`), le script des masques hors du dépôt (décrit dans `NOTES.md`). **Licence** : écrite pour Voyages ; photo générée par IA (arena.ai, voir `CREDITS.md`).
+- **Où la réutiliser** : toute machine qui pose des lumières mobiles sur une image : `s-lucioles.js` (des lucioles devant une prairie photographiée), `s-foudre.js` (un orage sur un paysage), `s-ciel.js` (aurores au-dessus d'une photo), `s-abysses.js` (une lueur qui éclaire un fond photographié). **Fascinations a mieux** pour un ciel et un lac entièrement calculés (`s-ciel.js`) ; cette brique vaut quand on veut garder une image réelle (ou générée) et la faire réagir.
+
+### 4. Cadrer une photo en portrait et en paysage, et prolonger son ciel
+- **Ce qu'elle fait** : remplir toute la largeur, poser l'horizon à une fraction voulue de la hauteur, descendre jusqu'en bas sans couper ce qui compte, choisir en portrait une fenêtre centrée sur une zone repérée ; au-dessus de la photo, prolonger son ciel (couleur de la rangée du haut, foncée vers le zénith) ; une caméra perspective déduite de la photo (focale, hauteur de l'œil d'après des objets de taille connue) pour que des objets 3D s'y posent juste.
+- **Fichier** : `artifice-moteur.js` (`cadrerPhoto`, `calculerVue`), `artifice-glsl.js` (`cielHaut`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute page Voyages ou machine qui affiche une photo de paysage sur un écran de proportions quelconques.
+
+### 5. Un modèle de pièce piloté par les données
+- **Ce qu'elle fait** : une pièce d'artifice est une description JSON (type de tir, calibre, hauteur, mèche, couches d'étoiles et d'effets, couleurs et changements, éventail, jet, corps) ; un interprète unique la fait tirer, en lisant à chaque coup la pose vivante de la pièce ; les durées et l'instant du premier éclat en découlent. Le magasin (127 pièces), le spectacle, le bac à sable et le futur compositeur partagent ces données.
+- **Fichier** : `artifice-pieces.js`, `artifice-magasin.js` ; schéma dans `NOTES.md`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : une machine de feu d'artifice dans Fascinations (avec `FKR.cabine` pour le rendu, voir le lot 4) ; tout catalogue d'effets de particules réglables (`s-feu.js` : des sels et des bûches décrits en données).
+
+### 6. Des vignettes rendues par un second moteur, pas à pas
+- **Ce qu'elle fait** : un petit moteur hors écran (160 × 160, sans son) tire l'effet, avance la simulation sans dessiner jusqu'à une seconde avant l'instant voulu, dessine les dernières images (la persistance en a besoin), et copie le résultat dans la carte ; une à la fois, à la demande, gardée par réglage ; le même moteur anime l'aperçu de la fiche.
+- **Fichier** : `artifice-page.js` (`V`), `artifice-moteur.js` (`manuel`, `pas`, `avancer`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : le sélecteur de machines de Fascinations (des vignettes rendues par la machine elle-même plutôt que des images figées) ; tout catalogue d'états ou de motifs (`s-vie.js`, `s-rd.js`, `s-cristal.js`).
+
+### Ce que Fascinations a déjà en mieux (ne pas importer)
+- Comme au lot 4 : la chaîne de tirage `FKR.cabine`, les couleurs `FKR.couleur`, le régulateur de `shell.js`. Le bac à sable, la propagation et la photo re-éclairée n'y ont pas d'équivalent.
+

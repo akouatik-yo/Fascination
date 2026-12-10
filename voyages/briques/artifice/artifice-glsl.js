@@ -1,15 +1,20 @@
 /* Voyages — briques/artifice · les nuanceurs (WebGL2, GLSL ES 3.00)
    SEG    : une étoile = un segment doux (profil gaussien ramené à zéro au bord du quadrilatère, largeur
             minimale, énergie étalée le long du segment) ; deux usages : le dépôt dans les tampons de
-            persistance (segment parcouru depuis l'image précédente) et la tête nette (fin du segment) ;
+            persistance (segment parcouru depuis l'image précédente) et la tête nette ; la lumière est
+            multipliée, dès le dépôt, par la visibilité du décor (cachée derrière les arbres, la jetée…) ;
    FONDU  : la persistance s'efface : dst × exp(−dt/τ) − ε, par le mélange seul (pas de lecture) ;
    SOMME  : persistance courte + longue → lumière de la scène ;
    FUMEE  : bouffées éclairées (couleur calculée sur le processeur), bord doux, texture de bruit ;
-   DECOR  : le paysage cuit une fois par taille d'écran (deux sorties : couleur + occultation ; normale,
-            émission, nature) ;
+   CUIRE  : une fois par cadrage, en définition d'écran : visibilité des feux lointains (le ciel de la
+            photo), des feux proches (tout sauf le premier plan), nature du pixel, proximité du ciel ;
+   OBJ    : les pièces posées au sol (bac à sable), en sprites d'un atlas, éclairées par les feux ;
    BAS/HAUT : le halo en pyramide de briques/feu (13 lectures, moyenne de Karis, remontée en tente) ;
-   COMPO  : ciel, nuages, décor éclairé par les éclats, eau (reflets, ondes, scintillement), fumée,
-            halo, courbe filmique de FKR (Lottes) qui blanchit les cœurs trop vifs, vignetage, tramage. */
+   LUMI   : l'éclairage des surfaces par les éclats, en vrai 3D, en quart de définition ;
+   COMPO  : la photo de l'étang (étoiles animées, eau qui ondule, reflets des feux, re-éclairage par
+            les éclats d'après des masques et une profondeur déduite de l'image) ou le sol du bac à sable
+            (plage de nuit éclairée par les feux en vrai 3D, lac, rive lointaine tirée de la photo), la
+            fumée, les pièces, le halo, la courbe filmique de FKR (Lottes), vignetage, tramage. */
 (function () {
   'use strict';
   const V = `#version 300 es
@@ -18,8 +23,6 @@ precision highp float; precision highp sampler2D; precision highp int;
   const HASH = `
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float hash11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
-float n1(float x){ float i = floor(x), f = fract(x); float u = f * f * (3. - 2. * f); return mix(hash11(i), hash11(i + 1.), u); }
-float fbm1(float x){ float s = 0., a = .5; for (int i = 0; i < 6; i++){ s += a * n1(x); x = x * 2.07 + 13.1; a *= .5; } return s; }
 float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
 `;
@@ -30,14 +33,14 @@ void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)
   // ───── segments (étoiles) ─────
   const VS_SEG = V + `
 layout(location = 0) in vec4 aP;   // x0, y0, x1, y1 (pixels du tampon, y vers le bas)
-layout(location = 1) in vec4 aC;   // largeur, r, g, b (déjà multipliés par l'éclat)
+layout(location = 1) in vec4 aC;   // largeur (négative : « devant »), r, g, b (déjà multipliés par l'éclat)
 uniform vec2 uRes; uniform float uMode, uGain, uTete, uEtal, uMinW;
 out vec2 vLoc; out float vLen, vW, vDev; out vec3 vCol;
 void main(){
   int k = gl_VertexID;
   vec2 cn = k == 0 ? vec2(0., -1.) : k == 1 ? vec2(1., -1.) : k == 2 ? vec2(0., 1.) : k == 3 ? vec2(0., 1.) : k == 4 ? vec2(1., -1.) : vec2(1., 1.);
   float w0 = abs(aC.x);
-  vDev = aC.x < 0. ? 1. : 0.;            // largeur négative : l'étoile est devant le décor proche (posée sur les murs)
+  vDev = aC.x < 0. ? 1. : 0.;
   float w = max(w0, uMinW);
   vec2 p0 = aP.xy, p1 = aP.zw, d = p1 - p0;
   float L = length(d);
@@ -47,41 +50,46 @@ void main(){
   vec2 pos = p0 + ax * along + nr * across;
   gl_Position = vec4(pos.x / uRes.x * 2. - 1., 1. - pos.y / uRes.y * 2., 0., 1.);
   vLoc = vec2(along, across); vLen = L; vW = w;
-  // énergie conservée : plus large que nature → moins vive ; plus longue → étalée sur sa longueur
   float e = w0 / w;
   vCol = aC.yzw * uGain * e / (1. + uEtal * L / w);
 }`;
   const FS_SEG = V + `
-in vec2 vLoc; in float vLen, vW, vDev; in vec3 vCol; uniform float uMode; out vec4 o;
+in vec2 vLoc; in float vLen, vW, vDev; in vec3 vCol; uniform float uMode, uAvecVis; uniform sampler2D uVis; uniform vec2 uRes; out vec4 o;
 void main(){
   float t = clamp(vLoc.x, 0., vLen);
   vec2 q = vec2(vLoc.x - t, vLoc.y) / vW;
   float k = max(0., exp(-dot(q, q)) - .0183) * 1.0187;
   if (uMode > .5) k *= mix(.35, 1., vLen > 1e-3 ? t / vLen : 1.);
+  // les têtes nettes : le décor les cache tout de suite (la persistance, elle, l'est dans la somme)
+  if (uAvecVis > .5){ vec4 vis = texture(uVis, gl_FragCoord.xy / uRes); k *= vDev > .5 ? vis.g : vis.r; }
   o = vec4(vCol * k, k * vDev * min(1., dot(vCol, vec3(1.)) * 4.));
 }`;
 
   const FS_FONDU = V + `uniform vec4 uE; out vec4 o; void main(){ o = uE; }`;
   const FS_SOMME = V + `
-in vec2 vUv; uniform sampler2D uC, uL; uniform float uGc, uGl; out vec4 o;
-void main(){ vec4 c = texture(uC, vUv), l = texture(uL, vUv); o = max(vec4(c.rgb * uGc + l.rgb * uGl, c.a + l.a), 0.); }`;
+in vec2 vUv; uniform sampler2D uC, uL, uVis; uniform float uGc, uGl; out vec4 o;
+// le décor cache la lumière : le ciel de la photo pour les feux lointains, tout sauf le premier plan pour les proches
+// (la part « devant » est gardée dans l'alpha des tampons)
+void main(){ vec4 c = texture(uC, vUv), l = texture(uL, vUv), v = texture(uVis, vUv); float a = c.a + l.a;
+  o = max(vec4((c.rgb * uGc + l.rgb * uGl) * mix(v.r, v.g, clamp(a * 3., 0., 1.)), a), 0.); }`;
 
   // ───── fumée ─────
   const VS_FUM = V + `
-layout(location = 0) in vec4 aP;   // sx, sy, rayon, opacité
+layout(location = 0) in vec4 aP;   // sx, sy, rayon (négatif : « devant »), opacité
 layout(location = 1) in vec4 aC;   // r, g, b, graine
 layout(location = 2) in vec2 aD;   // côté éclairé (écran)
 uniform vec2 uRes, uEch;
-out vec2 vQ; out vec4 vC; out vec2 vD; out float vA, vS;
+out vec2 vQ; out vec4 vC; out vec2 vD; out float vA, vS, vDev;
 void main(){
   int k = gl_VertexID;
   vec2 cn = k == 0 ? vec2(-1., -1.) : k == 1 ? vec2(1., -1.) : k == 2 ? vec2(-1., 1.) : k == 3 ? vec2(-1., 1.) : k == 4 ? vec2(1., -1.) : vec2(1., 1.);
-  vec2 pos = aP.xy * uEch + cn * aP.z * uEch.x;
+  float r = abs(aP.z);
+  vec2 pos = aP.xy * uEch + cn * r * uEch.x;
   gl_Position = vec4(pos.x / uRes.x * 2. - 1., 1. - pos.y / uRes.y * 2., 0., 1.);
-  vQ = cn; vC = aC; vD = aD; vA = aP.w; vS = aC.w;
+  vQ = cn; vC = aC; vD = aD; vA = aP.w; vS = aC.w; vDev = aP.z < 0. ? 1. : 0.;
 }`;
   const FS_FUM = V + `
-in vec2 vQ; in vec4 vC; in vec2 vD; in float vA, vS; uniform sampler2D uBruit; uniform float uT; out vec4 o;
+in vec2 vQ; in vec4 vC; in vec2 vD; in float vA, vS, vDev; uniform sampler2D uBruit, uVis; uniform float uT; uniform vec2 uRes; out vec4 o;
 void main(){
   float r2 = dot(vQ, vQ); if (r2 >= 1.) discard;
   float a0 = vS * 2.399, ca = cos(a0), sa = sin(a0);
@@ -93,8 +101,63 @@ void main(){
   float d = m * smoothstep(.22, .78, n * .85 + m * .45);
   vec2 g = (b1.gb - .5) * 2. + (b2.gb - .5);
   float sh = .62 + .38 * clamp(dot(normalize(g + vec2(1e-4)), vD) * .8 + .2, -1., 1.);
-  float a = d * vA;
+  vec4 vis = texture(uVis, gl_FragCoord.xy / uRes);
+  float a = d * vA * (vDev > .5 ? vis.g : vis.r);
   o = vec4(vC.rgb * sh * a, a);
+}`;
+
+  // ───── les pièces posées (bac à sable) : sprites d'un atlas, éclairés par les feux ─────
+  // aA : x0, y0 (base, écran), x1, y1 (sommet, écran) ; aB : demi-largeur (px), cellule de l'atlas, état (0 neuf → 1 brûlé), lueur de mèche
+  // aC : position du monde de la base (x, y, z), hauteur (m) ; aD : teinte (r, g, b), sélection
+  const VS_OBJ = V + `
+layout(location = 0) in vec4 aA; layout(location = 1) in vec4 aB; layout(location = 2) in vec4 aC; layout(location = 3) in vec4 aD;
+uniform vec2 uRes; uniform vec2 uAtlasNb;
+out vec2 vUv, vLoc; out vec4 vB, vC, vD; out vec3 vAx;
+void main(){
+  int k = gl_VertexID;
+  vec2 cn = k == 0 ? vec2(-1., 0.) : k == 1 ? vec2(1., 0.) : k == 2 ? vec2(-1., 1.) : k == 3 ? vec2(-1., 1.) : k == 4 ? vec2(1., 0.) : vec2(1., 1.);
+  vec2 b = aA.xy, t = aA.zw, ax = t - b; float L = max(length(ax), 1.);
+  vec2 u = ax / L, n = vec2(-u.y, u.x);
+  // un peu de marge sous la base pour l'ombre de contact
+  float ext = aB.x * .35;
+  vec2 pos = b + u * mix(-ext, L, cn.y) + n * cn.x * aB.x * 1.25;
+  gl_Position = vec4(pos.x / uRes.x * 2. - 1., 1. - pos.y / uRes.y * 2., 0., 1.);
+  float cell = aB.y;
+  vec2 c = vec2(mod(cell, uAtlasNb.x), floor(cell / uAtlasNb.x));
+  vLoc = vec2(cn.x * 1.25, mix(-ext / L, 1., cn.y));
+  vUv = (c + vec2(cn.x * 1.25 * .5 + .5, 1. - mix(-ext / L, 1., cn.y))) / uAtlasNb;
+  vB = aB; vC = aC; vD = aD; vAx = vec3(u, L);
+}`;
+  const FS_OBJ = V + `
+in vec2 vUv, vLoc; in vec4 vB, vC, vD; in vec3 vAx;
+uniform sampler2D uAtlas; uniform vec4 uLw[12]; uniform vec4 uLc[12]; uniform int uNL; uniform vec3 uAmb; uniform vec3 uE; uniform float uT;
+out vec4 o;
+void main(){
+  // ombre de contact : une ellipse sombre sous la base
+  float sh = 0.;
+  if (vLoc.y < .04){ float d = length(vec2(vLoc.x / 1.25, vLoc.y * vAx.z / max(vB.x, 1.) * 1.6)); sh = .55 * (1. - smoothstep(.55, 1., d)); }
+  vec4 a = (abs(vLoc.x) <= 1. && vLoc.y >= 0.) ? texture(uAtlas, vUv) : vec4(0.);
+  if (a.a < .02 && sh < .01) discard;
+  vec3 alb = a.rgb * a.rgb * mix(vec3(1.), vD.rgb, .55);
+  alb *= 1. - .82 * vB.z;                         // brûlée : noircie
+  // normale de cylindre : d'un bord à l'autre, tournée vers l'œil
+  float nx = clamp(vLoc.x, -1., 1.); vec3 n = normalize(vec3(nx * .9, .25, -sqrt(max(0., 1. - nx * nx * .81))));
+  vec3 P = vC.xyz + vec3(0., vC.w * clamp(vLoc.y, 0., 1.), 0.);
+  vec3 L = uAmb * (.7 + .3 * n.y) + uE * .35;
+  for (int i = 0; i < 12; i++){
+    if (i >= uNL) break;
+    vec3 d = uLw[i].xyz - P; float dd = dot(d, d), r = uLw[i].w;
+    float att = 1. / (dd + r * r * .25 + 1.);
+    L += uLc[i].rgb * uLc[i].a * att * .35 * (max(dot(n, d * inversesqrt(dd + 1e-4)), 0.) * .85 + .15);
+  }
+  vec3 col = alb * L;
+  // la mèche allumée : un point qui grésille au pied
+  float fl = vB.w * (.7 + .3 * sin(uT * 47. + vC.x * 13.)) * exp(-pow(length(vec2(vLoc.x * .7, (vLoc.y - .05) * vAx.z / max(vB.x, 1.))) * 2.2, 2.));
+  col += vec3(1., .55, .2) * fl * 6.;
+  // sélection : un liseré clair
+  if (vD.a > .5){ float e = smoothstep(.75, 1., abs(vLoc.x)) * a.a; col += vec3(.9, .75, .45) * e * .25; }
+  float al = max(a.a, sh * (1. - a.a));
+  o = vec4(a.a > .02 ? col * a.a : vec3(0.), al);
 }`;
 
   // ───── halo : pyramide (repris de briques/feu) ─────
@@ -127,222 +190,104 @@ void main(){
   o = vec4(max(texture(uCur, vUv).rgb + uK * s / 16. + tram() * uTram / 255., 0.), 1.);
 }`;
 
-  // ───── décor cuit ─────
-  // A : couleur sous la lune (rgb), occultation des feux (a) ; B : normale (xy), émission (b), nature/8 (a)
-  // nature : 0 ciel, 1 montagnes, 2 collines, 3 rive et village, 4 barges et remparts, 5 premier plan, 6 eau, 7 sol
-  // pour l'eau : B.r = ombre des objets proches qui s'y reflètent, B.g = reflet des lanternes
-  const FS_DECOR = V + HASH + `
-in vec2 vUv;
-uniform vec2 uRes; uniform float uF, uCx, uY0, uCamH, uDemi; uniform int uDecor;
-uniform vec4 uBarge[4]; uniform float uMurZ;
-layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB;
-vec3 A; float occ; vec2 N; float emi; float nat;
-void pose(vec3 c, float o, vec2 n, float e, float k){ A = c; occ = o; N = n; emi = e; nat = k; }
+  // ───── le cadrage : passer de l'écran à la photo ─────
+  // uImg : taille de la photo (px) ; uOrig : coin de l'écran dans la photo (px) ; uEchI : pixels d'écran par pixel de photo
+  const CADRE = `
+uniform vec2 uImg, uOrig; uniform float uEchI;
+vec2 versImg(vec2 p){ return p / uEchI + uOrig; }            // pixel d'écran → pixel de photo
+vec2 uvImg(vec2 q){ return q / uImg; }
+`;
 
-// ── le lac ──
-float hMont(float X){ return 700. + 900. * fbm1(X / 3200. + 3.1) + 220. * fbm1(X / 900. + 9.); }
-float hColl(float X){ float b = 40. + 190. * fbm1(X / 1300. + 1.3); return b + 18. * pow(n1(X / 9.), 1.5) + 8. * n1(X / 3.1); }
-float maisons(float X, out float fen, out float clocher){
-  fen = 0.; clocher = 0.;
-  if (X < -470. || X > -130.) return 0.;
-  float c = floor(X / 13.), f = fract(X / 13.);
-  float hm = 7. + 8. * hash11(c * 1.7 + 3.);
-  float toit = (1. - abs(f * 2. - 1.)) * 4.5 * step(.25, hash11(c * 3.1));
-  float h = hm + toit;
-  if (f < .08 || f > .92) h = max(5., h - 3.);
-  float tx = abs(X + 300.);
-  if (tx < 4.5){ h = max(h, 30.); clocher = 1.; }
-  if (tx < 4.5) h = max(h, 30. + (4.5 - tx) * 3.2);
-  fen = hm;
-  return h;
-}
-float hRive(float X, out float fen, out float cl){
-  float base = 3. + 6. * fbm1(X / 240. + 5.);
-  float arb = 9. + 9. * fbm1(X / 60. + 2.);
-  arb += 5. * pow(n1(X / 4.), 2.) + 3. * n1(X / 1.7);
-  float m = maisons(X, fen, cl);
-  float village = smoothstep(-500., -460., X) * (1. - smoothstep(-140., -100., X));
-  return base + mix(arb, max(m, arb * .35), village);
-}
-// la jetée : planches sur pieux, du premier plan vers le lac, à droite
-float jetee(vec3 o, vec3 d, out vec2 n, out float lant){
-  lant = 0.; n = vec2(0.);
-  float xj = .62 * uDemi * 14., hw = 1.3, y = 1.25, z0 = 7., z1 = 75.;
-  float best = 1e9;
-  if (d.y < 0.){
-    float t = (y - o.y) / d.y; vec3 p = o + d * t;
-    if (p.z > z0 && p.z < z1 && abs(p.x - xj) < hw){ best = t; n = vec2(0., .9); }
-  }
-  { float t = (xj - hw - o.x) / d.x; vec3 p = o + d * t;
-    if (t > 0. && p.z > z0 && p.z < z1 && p.y < y && p.y > y - .45 && t < best){ best = t; n = vec2(-.8, 0.); } }
-  for (int i = 0; i < 16; i++){
-    float zp = z0 + float(i) * 4.5 + 1.;
-    for (int s = 0; s < 2; s++){
-      float xp = xj + (s == 0 ? -hw : hw);
-      float t = (zp - o.z) / d.z; vec3 p = o + d * t;
-      float hp = (i == 15 && s == 0) ? 3.2 : 2.1;
-      if (t > 0. && abs(p.x - xp) < .14 && p.y < hp && p.y > -1. && t < best){ best = t; n = vec2(sign(p.x - xp) * .7, .1); if (i == 15 && s == 0 && p.y > hp - .5) lant = 1.; }
-    }
-  }
-  return best;
-}
-// la lanterne au bout de la jetée (position du monde)
-vec3 lanterne(){ return vec3(.62 * uDemi * 14. - 1.3, 3.3, 7. + 15. * 4.5 + 1.); }
-// roseaux au premier plan, à gauche (dans l'écran)
-float roseaux(vec2 p){
-  float hgt = uRes.y, w = uRes.x;
-  float r = 0.;
-  for (int i = 0; i < 26; i++){
-    float fi = float(i);
-    float bx = (hash11(fi * 3.7 + .2) * .3 - .03) * w, h = (.08 + .2 * hash11(fi * 1.3 + 7.)) * hgt, cb = (hash11(fi * 5.1) - .5) * .5;
-    float t = (hgt - p.y) / h; if (t < 0. || t > 1.) continue;
-    float x = bx + cb * t * t * h * .5;
-    float lw = mix(2.6, .5, t) * hgt / 800.;
-    if (i % 5 == 0 && t > .72 && t < .92) lw *= 2.4;   // une massette
-    r = max(r, smoothstep(lw, lw * .4, abs(p.x - x)));
-  }
-  return r;
-}
-// ── les remparts ──
-float colline(float X){ return 10. + 14. * exp(-pow(X / 260., 2.)) + 4. * fbm1(X / 90.); }
-float rempart(float X, out float tour, out float fen, out float toit){
-  tour = 0.; fen = 0.; toit = 0.;
-  float hc = colline(X);
-  if (abs(X) > 330.) return hc + 3. * n1(X / 5.);
-  float h = hc + 12.;
-  float cr = fract(X / 3.2); if (cr < .45) h += 1.6;     // créneaux
-  float spac = 82., ti = floor(X / spac + .5), tx = X - ti * spac;
-  if (abs(tx) < 7.5){                                   // tours rondes à toit conique
-    float hr = hc + 22. + 4. * hash11(ti + 4.);
-    float cone = (7.5 - abs(tx)) * 1.9;
-    h = max(h, hr + cone * step(.35, hash11(ti * 7.1)));
-    h = max(h, hr + 1.6 * step(fract(X / 2.6), .45));
-    tour = 1.; toit = step(hr, h - .01);
-    fen = hr - 6.;
-  }
-  if (abs(X - 40.) < 26.){                              // le donjon
-    float hd = hc + 44.;
-    h = max(h, hd + 2. * step(fract(X / 3.), .5));
-    if (abs(X - 40.) < 6.) h = max(h, hd + 18. - abs(X - 40.) * 1.2);
-    tour = 1.; fen = hd - 10.;
-  }
-  return h;
-}
-float hLoin(float X){ return 90. + 160. * fbm1(X / 1500. + 7.) + 20. * pow(n1(X / 9.), 2.); }
-float foule(vec2 p){
-  float hgt = uRes.y, w = uRes.x, s = hgt / 800.;
-  float base = hgt - 50. * s, r = 0.;
-  for (int i = 0; i < 40; i++){
-    float fi = float(i);
-    float cx = (fi + .5 + (hash11(fi * 2.3) - .5) * .7) / 40. * w;
-    float hh = (18. + 22. * hash11(fi * 1.9)) * s, rr = (11. + 4. * hash11(fi * 4.1)) * s;
-    if (hash11(fi * 9.7) > .9) hh += 34. * s;             // un enfant sur des épaules
-    vec2 c = vec2(cx, base - hh);
-    vec2 q = (p - c) / vec2(rr * .8, rr);
-    r = max(r, smoothstep(1.05, .95, length(q)));
-    float ep = abs(p.x - cx) / (rr * 2.4);               // épaules
-    if (p.y > c.y + rr * .9) r = max(r, smoothstep(1.02, .96, ep + max(0., (c.y + rr * 2.2 - p.y) / (rr * 1.6))));
-  }
-  r = max(r, step(base + 10. * s, p.y));
-  return r;
-}
 
+  // ───── l'éclairage par les éclats, en vrai 3D (commun à la composition et à la passe d'éclairage) ─────
+  const LUMI = `
+uniform vec2 uRes; uniform float uF, uCx, uY0, uCamH, uZloin;
+uniform vec4 uLp[12]; uniform vec4 uLc[12]; uniform int uNL;
+uniform float uFI, uHzI, uCxI;                      // la photo : focale, rangée de l'horizon, colonne de l'axe (px de photo)
+float lu(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+// position du monde d'un pixel d'écran à la profondeur z
+vec3 monde(vec2 p, float z){ return vec3((p.x - uCx) * z / uF, uCamH + (uY0 - p.y) * z / uF, z); }
+vec3 lumiere(int i, out float zl){ vec4 lp = uLp[i]; zl = lp.z; return vec3((lp.x - uCx) * lp.z / uF, uCamH + (uY0 - lp.y) * lp.z / uF, lp.z); }
+// l'éclairage d'un point P de normale n par les éclats (vrai 3D, source étendue de rayon ray)
+vec3 eclairer(vec3 P, vec3 n, float wrap, float rim){
+  vec3 L = vec3(0.);
+  for (int i = 0; i < 8; i++){
+    if (i >= uNL) break;
+    float zl; vec3 Lw = lumiere(i, zl);
+    vec3 d = Lw - P; float dd = dot(d, d), r = abs(uLp[i].w);
+    // une pièce au sol (rayon négatif) : son intensité lumineuse est bien moindre que celle d'une bombe
+    float att = (uLp[i].w < 0. ? .07 : 1.) / (dd + r * r * .3 + 2.);
+    float ndl = dot(n, d * inversesqrt(dd + 1e-3));
+    float lit = max(ndl, 0.) * (1. - wrap) + wrap + rim * step(P.z, zl) * .9;
+    L += uLc[i].rgb * uLc[i].a * att * lit;
+  }
+  L *= 1500.;
+  return L / (1. + lu(L) * 1.2);                     // pas de surexposition : la lumière reçue sature doucement
+}
+`;
+
+  // ───── cuisson : visibilité, nature, proximité du ciel (une fois par cadrage) ─────
+  // B : r = visibilité des feux lointains, g = des feux proches, b = nature / 8, a = proximité du ciel (liseré)
+  // nature : 0 ciel, 1 arbres et rive, 2 eau, 3 barques, 4 premier plan (jetée, poteaux, lanterne, roseaux), 5 sol (bac à sable)
+  const FS_CUIRE = V + CADRE + `
+in vec2 vUv; uniform vec2 uRes; uniform int uMode; uniform sampler2D uMasq; out vec4 oB;
+vec4 masq(vec2 q){ vec2 uv = uvImg(q); if (uv.y < 0.) return vec4(1., 0., 0., 0.); return texture(uMasq, clamp(uv, vec2(.0005), vec2(.9995))); }
 void main(){
   vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
-  vec3 o = vec3(0., uCamH, 0.), d = vec3((p.x - uCx) / uF, (uY0 - p.y) / uF, 1.);
-  pose(vec3(0.), 0., vec2(0.), 0., 0.);
-  float zEau = d.y < 0. ? uCamH / -d.y : 1e9;
-  if (uDecor == 0){
-    // montagnes (6 km), collines boisées (1,8 km), rive et village (760 m)
-    float z = 6000., X = d.x * z, Y = uCamH + d.y * z;
-    if (Y < hMont(X) && z < zEau){
-      float s = (hMont(X + 20.) - hMont(X - 20.)) / 40.;
-      float rug = vn2(vec2(X / 90., Y / 45.)) * .6 + vn2(vec2(X / 25., Y / 14.)) * .4;
-      pose(vec3(.030, .038, .060) * (.8 + .4 * rug) * (.75 + .25 * smoothstep(0., 600., Y)), 0., vec2(-s * .6, .35 + .2 * rug), 0., 1.);
+  if (uMode != 0){ oB = vec4(1., 1., (uMode == 1 ? 5. : 0.) / 8., 0.); return; }
+  vec2 q = versImg(p);
+  vec4 m = masq(q);
+  float ciel = m.r, eau = m.g, avant = smoothstep(.7, .9, m.b), barque = smoothstep(.2, .35, m.b) * (1. - avant);
+  float nat = ciel > .5 ? 0. : avant > .5 ? 4. : barque > .5 ? 3. : eau > .5 ? 2. : 1.;
+  // proximité du ciel (pour le liseré des arbres à contre-jour) : moyenne du masque du ciel alentour
+  float bord = 0.;
+  for (int i = 0; i < 8; i++){ float a = float(i) * .785; bord += masq(q + vec2(cos(a), sin(a)) * 7.).r + masq(q + vec2(cos(a + .39), sin(a + .39)) * 16.).r * .5; }
+  bord /= 12.;
+  oB = vec4(ciel, 1. - avant, nat / 8., bord * (1. - ciel));
+}`;
+
+
+  // ───── l’éclairage des surfaces, en quart de définition (le plus cher : une boucle sur les lumières par pixel) ─────
+  const FS_LUMI = V + CADRE + LUMI + `
+in vec2 vUv; uniform sampler2D uB; uniform int uMode; out vec4 o;
+void main(){
+  vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
+  vec4 B = texture(uB, vUv);
+  float nat = floor(B.b * 8. + .5);
+  vec3 L = vec3(0.);
+  if (uMode == 0){
+    if (nat != 2.){
+      vec2 q = versImg(p);
+      float rangee = q.y - uHzI;
+      // la profondeur d'après la nature du pixel : forêt (95 à 280 m), barques, ponton et roseaux (sur un plan à 0,4 m)
+      float zz = nat == 3. ? (q.x > 600. && q.x < 1000. ? 37.7 : 17.7)
+               : nat == 4. ? (uCamH - .4) * uFI / max(rangee, 25.)
+               : (q.x < 600. ? 95. : q.x < 1050. ? 130. : q.x < 1350. ? 280. : 160.);
+      vec3 P = monde(p, zz);
+      vec3 n = nat == 4. && rangee > 340. ? normalize(vec3(0., 1.4, -1.)) : nat == 3. ? normalize(vec3(0., .6, -.8)) : vec3(0., .25, -1.);
+      float wrap = nat == 1. || nat == 0. ? .35 : .25, rim = nat == 1. || nat == 0. ? B.a * 2.2 : nat == 3. ? .15 : .05;
+      L = eclairer(P, normalize(n), wrap, rim);
     }
-    z = 1800.; X = d.x * z; Y = uCamH + d.y * z;
-    if (Y < hColl(X) && z < zEau){
-      float s = (hColl(X + 6.) - hColl(X - 6.)) / 12.;
-      pose(vec3(.014, .019, .024) * (.75 + .5 * vn2(vec2(X / 9., Y / 5.))), 0., vec2(-s * .3 + (vn2(vec2(X / 4., Y / 3.)) - .5) * .5, .5), 0., 2.);
-    }
-    z = 760.; X = d.x * z; Y = uCamH + d.y * z;
-    float fen, cl, hr = hRive(X, fen, cl);
-    if (Y < hr && z < zEau){
-      float e = 0.;
-      if (fen > 0. && Y < fen && Y > 2.5){
-        vec2 c = floor(vec2(X / 2.2, Y / 2.6)), f = fract(vec2(X / 2.2, Y / 2.6));
-        if (hash12(c) > .62 && f.x > .3 && f.x < .75 && f.y > .3 && f.y < .8) e = .55 + .45 * hash12(c + 7.);
-      }
-      if (cl > 0. && Y > 21. && Y < 24.) e = max(e, .4 * step(.5, fract(X / 1.5)));
-      pose(vec3(.008, .009, .011) * (.8 + .4 * vn2(vec2(X / 3., Y / 2.))), 0., vec2((vn2(vec2(X / 2., Y)) - .5) * .6, .4), e, 3.);
-    }
-    // l'eau
-    if (d.y < 0. && nat == 0.){
-      // reflets d'objets proches : la jetée (ombre) et sa lanterne
-      vec3 w = o + d * zEau, rd = vec3(d.x, -d.y, d.z);
-      vec2 nn; float lt; float tj = jetee(w, rd, nn, lt);
-      float ombre = tj < 1e8 ? 1. : 0.;
-      vec3 L = lanterne(); vec2 lp = vec2(L.x / L.z * uF + uCx, uY0 + (uCamH + L.y) / L.z * uF);
-      float lr = .45 * exp(-pow((p.x - lp.x) / max(1.2, uF * .6 / L.z), 2.)) * smoothstep(lp.y + uF * 6. / L.z, lp.y - uF * 2. / L.z, p.y) * step(uY0 + uF * uCamH / L.z, p.y);
-      pose(vec3(0.), 0., vec2(ombre, lr), 0., 6.);
-    }
-    // barges de tir, sur l'eau
-    for (int i = 0; i < 4; i++){
-      vec4 b = uBarge[i]; if (b.w < .5) continue;
-      float t = b.y / d.z; vec3 q = o + d * t;
-      if (abs(q.x - b.x) < b.z * .5 && q.y > -.2 && q.y < 1.6 + .5 * step(abs(q.x - b.x - b.z * .3), .6) && t < zEau + 5.){
-        float e = (abs(q.x - b.x + b.z * .42) < .35 && q.y > 1.2) ? 3. : 0.;
-        pose(vec3(.012, .011, .012), 1., vec2(0., .2), e, 4.);
-      }
-    }
-    // la jetée et les roseaux
-    vec2 nn; float lt; float tj = jetee(o, d, nn, lt);
-    if (tj < 1e8){ pose(vec3(.03, .022, .016) * (.7 + .5 * hash11(floor((o + d * tj).z * 3.))), 1., nn, lt * 6., 5.); }
-    float rs = roseaux(p);
-    if (rs > .5) pose(vec3(.012, .016, .010), 1., vec2(.3, .5), 0., 5.);
-  } else {
-    // remparts : collines lointaines, la cité sur sa butte, la prairie, la foule
-    float z = 4200., X = d.x * z, Y = uCamH + d.y * z;
-    if (Y < hLoin(X) && z < zEau){
-      pose(vec3(.012, .016, .026) * (.8 + .4 * fbm1(X / 50.)), 0., vec2(0., .5), 0., 1.);
-    }
-    z = uMurZ; X = d.x * z; Y = uCamH + d.y * z;
-    float tour, fen, toit; float hm = rempart(X, tour, fen, toit);
-    if (Y < hm && Y > -.5){
-      float hc = colline(X);
-      vec3 c = vec3(.05, .043, .034);                    // pierre calcaire
-      float pierre = vn2(vec2(X / 2.6, Y / 1.6)) * .6 + vn2(vec2(X / 9., Y / 5.)) * .4;
-      c *= .7 + .55 * pierre;
-      vec2 n = vec2(0.);
-      if (tour > 0.){ float tx = fract(X / 82. + .5) - .5; n = vec2(clamp(tx * 82. / 7.5, -1., 1.) * .8, 0.); }
-      if (toit > 0.){ c = vec3(.03, .02, .018); n.y = .6; }
-      if (Y < hc){ c = vec3(.008, .010, .006) * (.7 + .6 * vn2(vec2(X / 6., Y / 3.))); n = vec2(0., .8); }   // la butte, herbe et buissons
-      float e = 0.;
-      if (fen > 0. && Y < fen + 4. && Y > fen && fract(X / 4.) > .4 && fract(X / 4.) < .6 && hash11(floor(X / 4.)) > .5) e = .7;
-      // projecteurs au pied des murs : une lumière chaude qui monte
-      float proj = Y > hc ? exp(-(Y - hc) / 9.) * (.6 + .4 * cos(X / 21.)) * step(abs(X), 330.) : 0.;
-      pose(c, 1., n, e + proj * .5, Y < hc ? 7. : 4.);
-    }
-    // la prairie (sol), puis la foule
-    if (nat == 0. && d.y < 0.){
-      vec3 w = o + d * zEau;
-      float herbe = vn2(vec2(w.x / 2.5, w.z / 5.)) * .6 + vn2(vec2(w.x / 9., w.z / 22.)) * .4;
-      pose(vec3(.006, .008, .005) * (.6 + .8 * herbe), 1., vec2((herbe - .5) * .3, .95), 0., 7.);
-    }
-    float fo = foule(p);
-    if (fo > .5) pose(vec3(.006, .006, .008), 1., vec2(0., .3), 0., 5.);
+  } else if (uMode == 1){
+    vec3 d = vec3((p.x - uCx) / uF, (uY0 - p.y) / uF, 1.);
+    if (d.y < -1e-4){ float t = uCamH / -d.y; vec3 P = d * t; P.y = 0.; L = eclairer(P, vec3(0., 1., 0.), .05, 0.); }
+    else { L = eclairer(vec3(d.x * uZloin, uCamH + d.y * uZloin, uZloin), normalize(vec3(0., .2, -1.)), .35, 0.); }
   }
-  oA = vec4(sqrt(A), occ);
-  oB = vec4(N * .5 + .5, sqrt(clamp(emi / 8., 0., 1.)), nat / 8.);   // émission en racine : pas de paliers en 8 bits
+  o = vec4(L, 1.);
 }`;
 
   // ───── composition ─────
-  const FS_COMPO = V + HASH + `
+  const FS_COMPO = V + HASH + CADRE + LUMI + `
 in vec2 vUv;
-uniform sampler2D uS, uH, uE, uFum, uA, uB, uBruit;
-uniform vec2 uRes; uniform float uF, uCx, uY0, uCamH, uYf, uYs, uT, uExpo, uHalo, uEau, uLune, uLum, uLumH;
-uniform vec4 uLp[12]; uniform vec4 uLc[12]; uniform int uNL;
-uniform vec4 uK; uniform vec2 uBl; uniform vec3 uEmi, uAmb; uniform vec2 uLuneP;
+uniform sampler2D uS, uH, uE, uFum, uB, uBruit, uPhoto, uMasq, uObj;
+uniform int uMode;                                  // 0 la photo, 1 le sol du bac à sable, 2 fond noir (vignettes)
+uniform float uT, uExpo, uHalo, uLum, uLumH, uZdev;
+uniform vec4 uK; uniform vec2 uBl; uniform vec3 uAmb;
+uniform sampler2D uLumT;                            // l’éclairage des surfaces, calculé en quart de définition
+uniform vec3 uGrade;                                // la nuit de la photo : exposition, désaturation, part du bleu de lune
+uniform float uRive;                                // bac à sable : profondeur de l'eau ; rive lointaine à uZloin
+uniform vec2 uLant;                                 // la lanterne (px de photo)
+uniform vec3 uLune;                                 // bac à sable : la lune (x, y en pixels d'écran, rayon)
 out vec4 o;
 float courbe(float x, vec4 k){ x = max(x, 0.); return pow(x, k.x) / (pow(x, k.x * k.y) * k.z + k.w); }
 vec3 tonFilm(vec3 c, vec4 k, vec2 b){
@@ -352,145 +297,235 @@ vec3 tonFilm(vec3 c, vec4 k, vec2 b){
   float w = clamp((log2(pic) - b.x) * b.y, 0., 1.);
   return q * mix(c / pic, vec3(1.), w * w);
 }
-// le ciel de nuit à la hauteur hy (pixels au-dessus de l'horizon), étoiles, lune, nuages éclairés
-vec3 ciel(vec2 p, float hy, vec3 E, bool reflet){
-  float u = clamp(hy / uRes.y, 0., 1.);
-  vec3 c = mix(vec3(.016, .019, .032), vec3(.0022, .0034, .0085), smoothstep(0., .5, u));
-  c += vec3(.012, .007, .003) * exp(-hy / (uRes.y * .05)) * uEmi.x;          // halo des lumières du village
-  // étoiles (grille de hachage, scintillement)
-  if (!reflet){
-    vec2 g = p / (uRes.y * .011); vec2 ci = floor(g), f = fract(g) - .5;
-    float h = hash12(ci);
-    if (h > .9){
-      vec2 off = (vec2(hash12(ci + 3.1), hash12(ci + 7.7)) - .5) * .6;
-      float m = pow((h - .9) / .1, 4.) * 1.4;
-      float tw = .65 + .35 * sin(uT * (1. + h * 3.) + h * 60.);
-      c += mix(vec3(.75, .85, 1.), vec3(1., .88, .72), hash12(ci + 1.3)) * exp(-dot(f - off, f - off) * 90.) * m * tw * .5 * smoothstep(0., .06, u);
-    }
-  }
-  // lune
-  if (uLune > 0.){
-    vec2 lq = (p - uLuneP) / (uRes.y * .016);
-    float r = length(lq), px1 = 1. / (uRes.y * .016);
-    float disque = smoothstep(1. + px1, 1. - px1, r) * smoothstep(.92 - px1, .92 + px1, length(lq - vec2(-.38, .2)));
-    c += vec3(1., .95, .84) * disque * .9 * uLune + vec3(.45, .55, .8) * (exp(-r * .45) * .02 + exp(-r * 2.) * .04) * uLune;
-  }
-  // nuages d'altitude : une couche plane vue en perspective, éclairée par la lune et les éclats
-  float pz = 1. / max(hy / uRes.y + .04, .04);
-  vec2 cu = vec2((p.x - uCx) / uRes.y * pz * .35 + uT * .0025, pz * .5);
-  vec4 b = texture(uBruit, cu * .25);
-  float nu = smoothstep(.45, .85, b.r * .7 + b.a * .45) * smoothstep(.02, .14, u) * (1. - smoothstep(.55, .95, u));
-  c = mix(c, vec3(.006, .008, .014) + E * .16 + uAmb * .4, nu * .55);
-  c += E * (.03 + .05 * (1. - u));                                          // l'air éclairé
-  return c;
+vec3 lin(vec3 s){ return s * s * (s * .2 + .8); }      // sRGB → linéaire (assez juste, sans pow)
+// la nuit : la photo est une « nuit américaine » claire ; on l'assombrit, on retire un peu de bleu
+vec3 nuit(vec3 c){ float l = lu(c); c = mix(vec3(l), c, uGrade.y); return c * uGrade.x; }
+// albédo estimé : la couleur sous une lumière blanche (on retire le bleu de la lune), bornée
+vec3 albedo(vec3 c){ vec3 a = c / vec3(.055, .085, .16) * .4; return clamp(a, 0., .8); }
+// étoiles du ciel (grille de hachage, scintillement)
+vec3 etoiles(vec2 p, float u){
+  vec2 g = p / (uRes.y * .0105); vec2 ci = floor(g), f = fract(g) - .5;
+  float h = hash12(ci);
+  if (h < .88) return vec3(0.);
+  vec2 off = (vec2(hash12(ci + 3.1), hash12(ci + 7.7)) - .5) * .6;
+  float m = pow((h - .88) / .12, 4.) * 1.5;
+  float tw = .6 + .4 * sin(uT * (1. + h * 3.) + h * 60.);
+  return mix(vec3(.75, .85, 1.), vec3(1., .9, .76), hash12(ci + 1.3)) * exp(-dot(f - off, f - off) * 110.) * m * tw * .35 * smoothstep(0., .05, u);
 }
-vec3 decor(vec2 p, vec4 a, vec4 b, vec3 E){
-  vec3 alb = a.rgb * a.rgb;
-  vec2 n2 = b.xy * 2. - 1.;
-  vec3 n = vec3(n2.x, n2.y, -sqrt(max(0., 1. - dot(n2, n2))));
-  float nat = b.a * 8.;
-  float zd = nat < 1.5 ? 6000. : nat < 2.5 ? 1800. : nat < 3.5 ? 760. : nat < 4.5 ? 320. : 40.;
-  vec3 L = uAmb * (.6 + .4 * n.y);
+// le ciel au-dessus de la photo : on prolonge sa couleur du haut, en fonçant vers le zénith
+vec3 cielHaut(vec2 q){
+  vec3 c0 = lin(textureLod(uPhoto, vec2(q.x / uImg.x, .003), 3.).rgb);
+  float u = clamp(-q.y / (uImg.y * .9), 0., 1.);
+  return mix(c0, c0 * vec3(.45, .5, .62), smoothstep(0., 1., u));
+}
+// bac à sable : la hauteur de la forêt lointaine en X (m) ; des pointes de conifères sur une masse ondulée
+float foret(float X){
+  float h = 2.5 + 4. * vn2(vec2(X / 110., 3.1)) + 1.6 * vn2(vec2(X / 31., 7.7));
+  float c = floor(X / 2.6);
+  for (int k = -1; k <= 1; k++){
+    float ci = c + float(k), hh = hash11(ci * 1.37 + 4.1);
+    float cx = (ci + .5 + (hh - .5) * .7) * 2.6, ht = h + .5 + 5.5 * hash11(ci * 2.71 + 1.3) * smoothstep(.2, .8, vn2(vec2(ci / 14., 1.)));
+    h = max(h, ht - abs(X - cx) * (1.7 + 1.2 * hh));
+  }
+  return h;
+}
+// reflets des feux dans l'eau : miroir autour de la ligne d'eau de la profondeur des sources
+vec3 reflets(vec2 p, vec2 dsp, float amp, out vec3 Rh){
+  float yF = uY0 + uF * uCamH / uZloin;               // ligne des feux lointains
+  vec3 R = vec3(0.);
+  for (int j = 0; j < 4; j++){
+    float yy = 2. * yF - p.y + dsp.y + (float(j) - 1.5) * (2. + 5. * amp) * uRes.y / 800.;
+    vec2 q = vec2((p.x + dsp.x) / uRes.x, 1. - yy / uRes.y);
+    if (q.y > 0. && q.y < 1.){ vec4 s = texture(uS, q); R += s.rgb * (1. - clamp(s.a * 3., 0., 1.)); }
+  }
+  R *= .25 * uLum;
+  vec2 qh = vec2((p.x + dsp.x * 2.) / uRes.x, 1. - (2. * yF - p.y + dsp.y * 2.) / uRes.y);
+  Rh = qh.y > 0. && qh.y < 1. ? texture(uH, qh).rgb * uLumH : vec3(0.);
+  // les feux proches (pièces sur les barques) : la ligne d'eau de la lumière proche la plus voisine
+  float wsum = 0., ysum = 0.;
   for (int i = 0; i < 12; i++){
     if (i >= uNL) break;
-    vec4 lp = uLp[i], lc = uLc[i];
-    vec3 dl = vec3((lp.x - p.x) / uF, (p.y - lp.y) / uF, (lp.z - zd) / max(lp.z, zd));
-    float dd = length(dl.xy) * lp.z;
-    float att = 1. / (1. + dd * dd / (lp.w * lp.w + 1.)) / (1. + abs(lp.z - zd) / 350.);
-    float ndl = dot(n, normalize(dl));
-    // éclairage « enveloppant » : même par derrière, les arêtes s'allument (liseré)
-    float lit = max(ndl, 0.) + .25 * max(0., 1. - abs(n.z)) + (lp.z < zd ? .08 : .015);
-    L += lc.rgb * lc.a * att * lit;
+    vec4 lp = uLp[i]; if (lp.z >= uZdev) continue;
+    float w = exp(-pow((p.x - lp.x) / (uRes.x * .12 + abs(lp.w) * uF / lp.z), 2.)) * uLc[i].a + 1e-5;
+    wsum += w; ysum += w * (uY0 + uF * uCamH / lp.z);
   }
-  // montagnes (6 km) et collines (1,8 km) : de face mais loin ; rive : de face ; murs, foule, jetée : à contre-jour
-  float front = nat < 1.5 ? .12 : nat < 2.5 ? .35 : nat < 3.5 ? .8 : nat > 6.5 ? .7 : .12;
-  float sol = nat > 6.5 ? .22 * clamp(1. - (p.y - uY0) / (uRes.y * .3), .1, 1.) : 1.;   // la prairie : moins éclairée en s'approchant
-  L += (E * (.6 + .4 * max(n.y, 0.)) * .9 * front + E * .3 * max(n.y, 0.) * (1. - front)) * sol;
-  return alb * L * 12. + uEmi * b.b * b.b * 8. * (.92 + .08 * sin(uT * 2.3 + floor(p.x / 37.) * 1.7));
+  if (wsum > 1e-4){
+    float yN = ysum / wsum;
+    for (int j = 0; j < 3; j++){
+      float yy = 2. * yN - p.y + dsp.y * 1.5 + (float(j) - 1.) * (2. + 5. * amp) * uRes.y / 800.;
+      vec2 q = vec2((p.x + dsp.x * 1.5) / uRes.x, 1. - yy / uRes.y);
+      if (q.y > 0. && q.y < 1.){ vec4 s = texture(uS, q); R += s.rgb * clamp(s.a * 3., 0., 1.) * uLum / 3.; }
+    }
+  }
+  return R;
 }
+// scintillement : chaque lumière trace une colonne de reflets sur les crêtes
+vec3 colonnes(vec2 p, float crete, float fres){
+  vec3 c = vec3(0.);
+  for (int i = 0; i < 12; i++){
+    if (i >= uNL) break;
+    vec4 lp = uLp[i];
+    float ly = 2. * (uY0 + uF * uCamH / lp.z) - lp.y;
+    float wd = (abs(lp.w) / lp.z * uF * .5 + 5.);
+    float g = exp(-pow((p.x - lp.x) / wd, 2.)) * exp(-abs(p.y - ly) / (uRes.y * .3)) * step(uY0, p.y);
+    c += uLc[i].rgb * uLc[i].a * g * crete;
+  }
+  return c * fres * .05;
+}
+
 void main(){
   vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
-  vec4 a = texture(uA, vUv), b = texture(uB, vUv);
-  float nat = floor(b.a * 8. + .5);
-  vec3 E = textureLod(uE, vUv, 0.).rgb * uLumH;                       // la lumière ambiante des éclats (halo très large)
+  vec4 B = texture(uB, vUv);
+  float nat = floor(B.b * 8. + .5);
+  vec3 E = textureLod(uE, vUv, 0.).rgb * uLumH;                     // la lumière ambiante des éclats (halo très large)
   vec4 S4 = texture(uS, vUv); vec3 S = S4.rgb * uLum, Hb = texture(uH, vUv).rgb * uLumH;
-  float occ = a.a * (1. - clamp(S4.a * 3., 0., 1.));
-  float hy = uY0 - p.y;
   vec3 col;
-  if (nat == 6.){
-    // ── l'eau ──
-    float z = uCamH * uF / max(p.y - uY0, .5);
-    float X = (p.x - uCx) * z / uF;
-    float lod = clamp(log2(z / 60.), 0., 6.);
-    vec4 w1 = textureLod(uBruit, vec2(X * .045 + uT * .006, z * .09 - uT * .02), lod * .7);
-    vec4 w2 = textureLod(uBruit, vec2(X * .11 - uT * .01, z * .21 + uT * .015) + .37, lod * .7);
-    vec2 nw = ((w1.gb - .5) + (w2.gb - .5) * .6) * 2.;
-    float cosI = clamp((p.y - uY0) / uF, 0., 1.);
-    float fres = .02 + .98 * pow(1. - cosI, 5.);
-    float amp = 1. / (1. + z / 900.);
-    // reflet des feux : miroir autour de la ligne d'eau des barges, ondes, traînée verticale
-    float dyo = nw.y * 26. * amp * uRes.y / 800., dxo = nw.x * 7. * amp * uRes.y / 800.;
-    float yr = 2. * uYf - p.y + dyo;
-    vec3 R = vec3(0.);
-    for (int j = 0; j < 4; j++){
-      float yy = yr + (float(j) - 1.5) * (2. + 5. * amp) * uRes.y / 800.;
-      vec2 q = vec2((p.x + dxo) / uRes.x, 1. - yy / uRes.y);
-      if (q.y > 0. && q.y < 1.) R += texture(uS, q).rgb * uLum * (1. - texture(uA, q).a * .9);
+  float hy = uY0 - p.y;
+  float voileFum = 1.;
+  if (uMode == 2){
+    col = mix(vec3(.004, .005, .009), vec3(.0012, .0016, .003), vUv.y) + S + E * .03;
+  } else if (uMode == 0){
+    // ══════════ la photo de l'étang ══════════
+    vec2 q = versImg(p);
+    vec2 uvI = uvImg(q);
+    float lod = max(0., log2(1. / uEchI));
+    if (nat == 2.){
+      // ── l'eau : la photo qui ondule, les reflets des feux, le scintillement ──
+      float z = uCamH * uF / max(p.y - uY0, .5);
+      float X = (p.x - uCx) * z / uF;
+      float l2 = clamp(log2(z / 8.), 0., 6.);
+      vec4 w1 = textureLod(uBruit, vec2(X * .09 + uT * .01, z * .2 - uT * .03), l2 * .7);
+      vec4 w2 = textureLod(uBruit, vec2(X * .23 - uT * .014, z * .45 + uT * .02) + .37, l2 * .7);
+      vec2 nw = ((w1.gb - .5) + (w2.gb - .5) * .6) * 2.;
+      float amp = 1. / (1. + z / 60.);
+      vec2 dsp = vec2(nw.x * 5., nw.y * 14.) * amp * uRes.y / 800.;
+      // la photo de l'eau, déplacée par les ondes (sans prendre la couleur d'un objet voisin)
+      vec2 q2 = q + dsp / uEchI * vec2(.6, .8);
+      vec4 m2 = texture(uMasq, uvImg(q2));
+      vec3 ph = lin(textureLod(uPhoto, uvImg(m2.g > .5 ? q2 : q), lod).rgb);
+      float cosI = clamp((p.y - uY0) / uF, 0., 1.);
+      float fres = .04 + .96 * pow(1. - cosI, 4.);
+      vec3 Rh; vec3 R = reflets(p, dsp, amp, Rh);
+      float crete = smoothstep(.5, .95, w1.r * .6 + w2.a * .6);
+      // le paysage reflété s'éclaire aussi : la lumière ambiante des éclats, sur l'albédo de la photo
+      col = nuit(ph) + albedo(ph) * E * .5 * fres;
+      col += (R * 1.05 + Rh * .9) * fres;
+      col += colonnes(p, crete, fres);
+      voileFum = .6;
+    } else if (q.y < 0. || nat == 0.){
+      // ── le ciel : celui de la photo (sans ses étoiles), prolongé vers le zénith, étoiles animées ──
+      vec3 c = q.y < 0. ? cielHaut(q) : lin(textureLod(uPhoto, uvI, lod).rgb);
+      col = nuit(c) + etoiles(p, clamp(hy / uRes.y, 0., 1.)) * B.r;
+      col += E * .05 * B.r;                                    // l'air éclairé
+    } else {
+      // ── arbres, barques, premier plan : la photo re-éclairée par les éclats ──
+      vec3 ph = lin(textureLod(uPhoto, uvI, lod).rgb);
+      // la lanterne : sa flamme vacille, et la lumière qu'elle pose sur la jetée avec elle
+      float dl = length((q - uLant) / vec2(1., 1.25));
+      float fl = .86 + .14 * sin(uT * 6.7) * sin(uT * 2.4 + 1.2) + .05 * sin(uT * 17.);
+      ph *= mix(1., fl, exp(-dl / 120.));
+      // le relief tiré des variations de la photo module un peu l'éclairage précalculé (feuillage, planches)
+      float l0 = lu(ph), lx = lu(lin(textureLod(uPhoto, uvImg(q + vec2(2., 0.)), lod).rgb));
+      vec3 Lf = texture(uLumT, vUv).rgb * clamp(1. + (l0 - lx) * 9., .6, 1.5);
+      vec3 al = albedo(ph);
+      // le halo des éclats (lumière diffuse du ciel) touche la forêt ; bien moins le premier plan, tout près de l'œil
+      col = nuit(ph) + al * (Lf + E * (nat == 1. ? .6 : nat == 3. ? .35 : .1));
+      voileFum = nat == 4. ? .1 : 1.;
     }
-    R *= .25;
-    vec2 qh = vec2((p.x + dxo * 2.) / uRes.x, 1. - (yr + dyo) / uRes.y);
-    vec3 Rh = qh.y > 0. && qh.y < 1. ? texture(uH, qh).rgb * uLumH : vec3(0.);
-    // reflet du ciel et du paysage lointain (miroir autour de la rive)
-    float ys = 2. * uYs - p.y + dyo * .5;
-    vec2 qs = vec2((p.x + dxo) / uRes.x, 1. - ys / uRes.y);
-    vec4 aa = texture(uA, qs), bb = texture(uB, qs);
-    vec3 Es = textureLod(uE, qs, 0.).rgb * uLumH;
-    vec3 sk = (bb.a * 8. > .5 && bb.a * 8. < 4.5) ? decor(vec2(p.x, ys), aa, bb, Es) : ciel(vec2(p.x, ys), uY0 - ys, Es, true);
-    vec2 wr = b.rg * 2. - 1.;                  // pour l'eau : ombre des objets proches, reflet de la lanterne
-    float ombre = wr.x > .5 ? 1. : 0.;
-    col = (sk * .9 + R * 1.05 + Rh * .9) * fres * (1. - ombre * .85);
-    col += vec3(.0015, .0026, .004) * (1. - fres);                       // l'eau elle-même, sombre
-    // scintillement : chaque lumière trace une colonne de reflets sur les crêtes des vagues
-    float crete = smoothstep(.55, .95, w1.r * .6 + w2.a * .6);
-    for (int i = 0; i < 8; i++){
-      if (i >= uNL) break;
-      vec4 lp = uLp[i], lc = uLc[i];
-      float ly = 2. * uYf - lp.y;
-      float wd = (lp.w / lp.z * uF * .5 + 6.) * (.6 + .8 * amp);
-      float g = exp(-pow((p.x - lp.x) / wd, 2.)) * exp(-abs(p.y - ly) / (uRes.y * .35));
-      col += lc.rgb * lc.a * g * crete * fres * .05;
-    }
-    col += vec3(1., .72, .4) * max(wr.y, 0.) * (.15 + 1.6 * crete);
-    // les fenêtres du village et la lune s'allongent en colonnes qui tremblent sur l'eau
-    float emr = 0.;
-    for (int j = 0; j < 4; j++){
-      float yy = ys + (float(j) - 1.5) * (1.5 + 4. * amp) * uRes.y / 800.;
-      float eb = texture(uB, vec2((p.x + dxo * 1.5) / uRes.x, 1. - yy / uRes.y)).b; emr += eb * eb;
-    }
-    col += uEmi * emr * .25 * 8. * fres * (.4 + 1.2 * crete) * .5;
-    if (uLune > 0.){
-      float lw = uRes.y * .012 * (1. + 1.5 * (p.y - uY0) / uRes.y);
-      col += vec3(.55, .6, .7) * exp(-pow((p.x + dxo * 2. - uLuneP.x) / lw, 2.)) * crete * fres * .05 * uLune;
-    }              // la lanterne de la jetée
-    col += E * .05 * fres;
-  } else if (nat == 0.){
-    col = ciel(p, hy, E, false) + S;
+    col += S;
   } else {
-    col = decor(p, a, b, E);
-    col += S * (1. - occ);                     // le paysage lointain est derrière les feux ; le proche les cache
+    // ══════════ le bac à sable : une plage de nuit au bord du lac ══════════
+    vec3 d = vec3((p.x - uCx) / uF, (uY0 - p.y) / uF, 1.);
+    vec3 cielH = lin(textureLod(uPhoto, vec2(.75, .28), 5.).rgb), cielZ = lin(textureLod(uPhoto, vec2(.5, .01), 5.).rgb) * vec3(.5, .55, .66);
+    if (d.y < -1e-4){
+      float t = uCamH / -d.y; vec3 P = d * t; P.y = 0.;
+      float z = P.z;
+      float rive = uRive + 7. * (vn2(vec2(P.x / 25., 1.7)) - .5) + 3. * (vn2(vec2(P.x / 7., 4.2)) - .5);
+      if (z < rive){
+        // le sable : rides douces (filtrées au loin), taches humides près de l'eau, galets ; éclairé en vrai 3D
+        float pxm = z / uF;                                     // mètres par pixel à cette distance
+        float lodS = clamp(log2(pxm * 256. / 9.), 0., 7.);
+        vec4 n1 = textureLod(uBruit, P.xz / 9., lodS);
+        vec4 n2 = textureLod(uBruit, P.xz / vec2(1.7, 2.8) + .3, clamp(log2(pxm * 256. / 1.7), 0., 7.));
+        float fr = 1. - smoothstep(.04, .12, pxm);              // les rides disparaissent quand elles deviennent plus fines qu'un pixel
+        float ride = sin(P.z * 2.6 + n1.r * 7. + P.x * .3);
+        vec4 n0 = textureLod(uBruit, P.xz / 37. + .61, clamp(log2(pxm * 256. / 37.), 0., 7.));      // de petites dunes
+        vec3 n = normalize(vec3((n2.g - .5) * .35 * fr + (n1.g - .5) * .5 + (n0.g - .5) * 1.4, 1., (n2.b - .5) * .35 * fr + (n1.b - .5) * .5 + (n0.b - .5) * 1.4 + cos(P.z * 2.6 + n1.r * 7.) * .08 * fr));
+        vec3 alb = mix(vec3(.46, .42, .34), vec3(.3, .27, .22), smoothstep(.3, .75, n1.a)) * (.85 + .3 * n2.r * fr + .06 * ride * fr);
+        float humide = smoothstep(rive - 12., rive - 1., z + (n1.r - .5) * 6.);
+        alb *= 1. - .5 * humide;
+        float galet = smoothstep(.8, .86, n2.a) * (1. - humide) * fr;
+        alb = mix(alb, vec3(.22, .22, .24), galet);
+        vec3 Lf = texture(uLumT, vUv).rgb * (.75 + .25 * n.y + (n.x + n.z) * .3);
+        // la lune éclaire de biais, depuis la gauche et derrière : les dunes prennent du relief
+        float lune = max(dot(n, normalize(vec3(-.55, .5, .65))), 0.);
+        col = alb * (uAmb * (6. + 11. * lune) + Lf * .9 + E * .12);
+        // le sable mouillé reflète un peu le ciel et les feux
+        float fresS = .04 + .5 * pow(1. - clamp((p.y - uY0) / uF, 0., 1.), 5.);
+        vec3 Rh; vec3 R = reflets(p, vec2(0.), .2, Rh);
+        col += (nuit(cielH) * .6 + R * .5 + Rh * .4) * humide * fresS;
+        // l'écume : un liseré clair au bord de l'eau
+        col += vec3(.05, .06, .07) * uAmb.b * 60. * smoothstep(1.2, .2, abs(z - rive + .6)) * (.5 + .5 * n2.r);
+      } else {
+        // le lac : miroir du ciel, de la forêt et des feux, ondes
+        float l2 = clamp(log2(z / 20.), 0., 6.);
+        vec4 w1 = textureLod(uBruit, vec2(P.x * .05 + uT * .01, z * .1 - uT * .03), l2 * .7);
+        vec4 w2 = textureLod(uBruit, vec2(P.x * .13 - uT * .014, z * .22 + uT * .02) + .37, l2 * .7);
+        vec2 nw = ((w1.gb - .5) + (w2.gb - .5) * .6) * 2.;
+        float amp = 1. / (1. + z / 300.);
+        vec2 dsp = vec2(nw.x * 4., nw.y * 9.) * amp * uRes.y / 800.;
+        float cosI = clamp((p.y - uY0) / uF, 0., 1.);
+        float fres = .04 + .96 * pow(1. - cosI, 4.);
+        vec3 Rh; vec3 R = reflets(p, dsp, amp, Rh);
+        float crete = smoothstep(.5, .95, w1.r * .6 + w2.a * .6);
+        // la forêt reflétée : même silhouette, en miroir autour de sa rive
+        vec2 pm = vec2(p.x + dsp.x, 2. * (uY0 + uF * uCamH / uZloin) - p.y + dsp.y);
+        float Ym = uCamH + (uY0 - pm.y) / uF * uZloin, Xm = (pm.x - uCx) / uF * uZloin;
+        float dans = smoothstep(-.6, .6, foret(Xm) - Ym);
+        vec3 ciel = nuit(mix(cielH, cielZ, smoothstep(0., .5, (uY0 - pm.y) / uRes.y)));
+        col = mix(ciel, nuit(cielH) * .25 + vec3(.0006, .0009, .0009), dans * .85) * fres * .9 + vec3(.0012, .0018, .003) * (1. - fres);
+        col += (R * 1.05 + Rh * .9) * fres + colonnes(p, crete, fres);
+        // le chemin de lune : une colonne de reflets qui tremble, plus large vers l'œil
+        float lw = uLune.z * (1.2 + 3. * (p.y - uY0) / uRes.y * 4.);
+        col += vec3(.55, .62, .75) * exp(-pow((p.x + dsp.x * 2. - uLune.x) / lw, 2.)) * (.15 + crete) * fres * .06;
+        voileFum = .6;
+      }
+    } else {
+      // la forêt lointaine sur l'autre rive, et le ciel de la photo (sans ses étoiles), étoiles animées
+      float Y = uCamH + d.y * uZloin, X = d.x * uZloin;
+      float u = clamp(hy / uRes.y, 0., 1.);
+      vec3 c = nuit(mix(cielH, cielZ, smoothstep(0., .9, u))) + etoiles(p, u) * smoothstep(uLune.z * 3., uLune.z * 9., length(p - uLune.xy));
+      // la lune : un croissant, son halo dans l'air
+      vec2 lq = (p - uLune.xy) / uLune.z; float lr = length(lq), px1 = 1.2 / uLune.z;
+      float disque = smoothstep(1. + px1, 1. - px1, lr) * smoothstep(.86 - px1, .86 + px1, length(lq - vec2(-.42, .18)));
+      c += vec3(1., .95, .84) * disque * .55 + vec3(.32, .4, .6) * (exp(-lr * .35) * .012 + exp(-lr * 1.4) * .03);
+      float hf = foret(X), bord = clamp((hf - Y) * uF / uZloin, 0., 1.);
+      if (bord > 0.){
+        vec4 nb = textureLod(uBruit, vec2(X / 5., Y / 3.), 1.);
+        vec3 alb = vec3(.05, .075, .065) * (.6 + .8 * nb.r);
+        vec3 arbre = alb * (uAmb * 5. + texture(uLumT, vUv).rgb + E * .5) + nuit(cielH) * .22;
+        // une brume légère au pied de la forêt, sur l'eau
+        arbre = mix(arbre, nuit(cielH) * .8, exp(-max(Y, 0.) / 2.2) * .45);
+        c = mix(c, arbre, bord);
+      }
+      col = c + E * .04 * (1. - bord);
+    }
+    col += S;
+    // les pièces posées : par-dessus le sol, sous la lumière des feux (ajoutée avant) — on les remet devant
+    vec4 ob = texture(uObj, vUv);
+    col = col * (1. - ob.a) + ob.rgb + S * ob.a * .6;
   }
   // la fumée : elle voile et s'allume
   vec4 fu = texture(uFum, vUv);
-  float voile = nat == 6. ? .6 : 1. - occ * .92;
-  col = col * (1. - fu.a * .82 * voile) + (fu.rgb + fu.a * E * .5) * voile;
-  // halo (débordant un peu sur les silhouettes) et tirage
-  col += Hb * uHalo * (1. - occ * .45);
+  col = col * (1. - fu.a * .82 * voileFum) + (fu.rgb + fu.a * E * .5) * voileFum;
+  // halo et tirage
+  col += Hb * uHalo;
   col *= uExpo;
   vec3 t = tonFilm(col, uK, uBl);
-  vec2 dv = vUv - .5; t *= 1. - dot(dv * vec2(.8, .9), dv * vec2(.8, .9)) * .55;
+  vec2 dv = vUv - .5; t *= 1. - dot(dv * vec2(.8, .9), dv * vec2(.8, .9)) * .5;
   t = pow(t, vec3(1. / 2.2)) + (hash12(p + fract(uT * 7.3) * 97.) - .5) / 255.;
   o = vec4(t, 1.);
 }`;
 
-  window.ARTIFICE_GLSL = { QUAD, VS_SEG, FS_SEG, FS_FONDU, FS_SOMME, VS_FUM, FS_FUM, FS_BAS, FS_HAUT, FS_DECOR, FS_COMPO };
+  window.ARTIFICE_GLSL = { QUAD, VS_SEG, FS_SEG, FS_FONDU, FS_SOMME, VS_FUM, FS_FUM, VS_OBJ, FS_OBJ, FS_BAS, FS_HAUT, FS_CUIRE, FS_LUMI, FS_COMPO };
 })();

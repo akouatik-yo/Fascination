@@ -8,7 +8,7 @@
      sifflet : glissando vibré ; crépitement : une rafale de claquements de 2 à 6 ms, fabriquée une fois ;
      fontaines, roue, cascade, bengale : chuintements ; abeilles : bourdon ; poissons : frisson ;
    - réverbération à convolution : réponse fabriquée selon le décor (le lac : longue, avec le retour de la
-     rive et des montagnes ; les remparts : échos rapprochés des murs) ;
+     rive et des arbres ; la plage du bac à sable : plus sèche, plus courte) ;
    - compresseur en sortie ; nombre de voix limité ; coupé quand l'onglet se cache.
    Écrit pour Voyages ; architecture (délai de distance, absorption, convolution, compresseur) d'après
    les archives du lot 4, réécrite ; bruit rose de Paul Kellet comme dans Fascinations (bruits.js). */
@@ -38,7 +38,7 @@
     }
     // réponse impulsionnelle : bruit qui décroît, et des échos selon le décor
     function reponse(nom) {
-      const sr = c.sampleRate, lac = nom !== 'remparts', dur = lac ? 3.6 : 2.2;
+      const sr = c.sampleRate, lac = nom !== 'plage', dur = lac ? 3.6 : 2.4;
       const b = c.createBuffer(2, Math.round(sr * dur), sr);
       for (let ch = 0; ch < 2; ch++) {
         const d = b.getChannelData(ch); let lp = 0;
@@ -67,13 +67,13 @@
       ambiance();
       return true;
     }
-    // l'ambiance : l'eau qui clapote (le lac) ou un murmure de foule et le vent (les remparts), très bas
+    // l'ambiance : l'eau qui clapote (l'étang) ou le ressac et le vent (la plage), très bas
     function ambiance() {
       if (!c) return;
       if (ambSrc) { try { ambSrc.stop(); } catch (e) { /* déjà arrêté */ } }
-      const s = c.createBufferSource(); s.buffer = decorNom === 'remparts' ? rose : brun; s.loop = true;
-      const f = c.createBiquadFilter(); f.type = decorNom === 'remparts' ? 'bandpass' : 'lowpass'; f.frequency.value = decorNom === 'remparts' ? 420 : 260; f.Q.value = 0.7;
-      ambG = c.createGain(); ambG.gain.value = decorNom === 'remparts' ? 0.035 : 0.05;
+      const s = c.createBufferSource(); s.buffer = decorNom === 'plage' ? rose : brun; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = decorNom === 'plage' ? 'bandpass' : 'lowpass'; f.frequency.value = decorNom === 'plage' ? 320 : 260; f.Q.value = 0.7;
+      ambG = c.createGain(); ambG.gain.value = decorNom === 'plage' ? 0.04 : 0.05;
       const lfo = c.createOscillator(); lfo.frequency.value = 0.21; const lg = c.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(ambG.gain); lfo.start();
       s.connect(f); f.connect(ambG); ambG.connect(sec); s.start(); ambSrc = s;
     }
@@ -159,6 +159,16 @@
         if (p.roue) { const l = c.createOscillator(); l.frequency.setValueAtTime(3, t); l.frequency.linearRampToValueAtTime(12, t + dur); const lg = c.createGain(); lg.gain.value = pk * 0.6; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + dur); }
         s.connect(fl); fl.connect(g); g.connect(ch.entree); s.start(t, Math.random()); s.stop(t + dur + 0.1);
         voix++; s.onended = () => { voix--; };
+      } else if (type === 'petard') {
+        // le pétard : sec, aigu, sans le roulement des bombes ; proche, donc presque sans délai
+        const k = Math.min(1.6, p.force || 1), ch = chaine(x, y, z, camH, 0.9, 0.3), t = now + ch.delai;
+        bruit(blanc, ch.entree, t, 0.09, 'highpass', 1400, 0, 0.6, 1.1 * k, 0, 0.001, 0);
+        bruit(blanc, ch.entree, t, 0.22, 'bandpass', 2400, 700, 0.9, 0.45 * k, 0, 0.002, 0);
+        ton(ch.entree, t, 0.12, 'sine', 160, 60, 0.5 * k, 0.002);
+      } else if (type === 'meche') {
+        // la mèche qui grésille
+        const ch = chaine(x, y, z, camH, 0.35, 0.1), t = now + ch.delai, dur = Math.max(0.4, p.duree || 2);
+        bruit(blanc, ch.entree, t, dur, 'bandpass', 4200, 3000, 1.6, 0.16, 0, 0.05);
       } else if (type === 'bourdon' || type === 'frisson') {
         const ch = chaine(x, y, z, camH, 0.4, 0.3), t = now + ch.delai, dur = p.duree || 2;
         if (type === 'bourdon') {

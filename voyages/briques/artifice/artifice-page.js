@@ -1,127 +1,443 @@
-/* Voyages — briques/artifice · la page : décors, catalogue, gestes, réglages, son au premier geste,
-   interface qui s'efface, mémoire des réglages (localStorage sous try), écran gardé allumé. */
+/* Voyages — briques/artifice · la page : trois espaces (Spectacle, Magasin, Bac à sable) et la place du Compositeur
+   - Spectacle : le programme sans fin sur l'étang ; toucher le ciel tire la pièce choisie ; l'interface s'efface.
+   - Magasin : les familles, les cartes aux vignettes RENDUES par un second moteur (petit, hors écran, pas à pas),
+     la fiche d'une pièce avec son aperçu animé, ses couleurs, son calibre, sa hauteur, sa densité ; essais seuls,
+     ensemble ou enchaînés ; « poser au bac ».
+   - Bac à sable : la plage, les outils (choisir, poser, mèche, briquet, forme, ordre), les actions.
+   Réglages et mémoire sous try (localStorage) ; son au premier geste ; écran gardé allumé. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const K = window.ARTIFICE_CATALOGUE, C = window.ARTIFICE_COULEURS;
-  const memo = (() => { try { return JSON.parse(localStorage.getItem('voyages-artifice') || '{}') || {}; } catch (e) { return {}; } })();
-  const garder = () => { try { localStorage.setItem('voyages-artifice', JSON.stringify(memo)); } catch (e) { /* rien */ } };
+  const MAG = window.ARTIFICE_MAGASIN, PZ = window.ARTIFICE_PIECES, C = window.ARTIFICE_COULEURS;
+  const memo = (() => { try { return JSON.parse(localStorage.getItem('voyages-artifice-2') || '{}') || {}; } catch (e) { return {}; } })();
+  const garder = () => { try { localStorage.setItem('voyages-artifice-2', JSON.stringify(memo)); } catch (e) { /* stockage refusé */ } };
+  memo.cfg = memo.cfg || {};
   const params = new URLSearchParams(location.search);
-
   const R = {
-    decor: params.get('decor') || memo.decor || 'lac', halo: memo.halo != null ? memo.halo : 1, fumee: memo.fumee != null ? memo.fumee : 1,
+    decor: 'etang', halo: memo.halo != null ? memo.halo : 1, fumee: memo.fumee != null ? memo.fumee : 1, nuit: memo.nuit != null ? memo.nuit : 0.42,
     trainee: memo.trainee != null ? memo.trainee : 1, qualite: params.get('qualite') || memo.qualite || 'normale', spectacle: params.get('spectacle') !== '0',
     forcer2D: params.get('rendu') === '2d', sansPrechauffe: params.get('prechauffe') === '0',
   };
-  if (!window.ARTIFICE.DECORS[R.decor]) R.decor = 'lac';
   const M = window.ARTIFICE.creer($('scene'), R);
-  let piece = memo.piece && K.PAR_ID[memo.piece] ? memo.piece : 'pivoine';
+  let pieceCour = memo.piece && MAG.PAR_ID[memo.piece] ? memo.piece : 'pivoine';
   let sonVoulu = memo.son !== false;
+  let espace = 'spectacle';
 
-  // ───── vignettes : un petit dessin par sorte de pièce ─────
-  function motif(m, c1, c2) {
-    const a = C.SELS[c1] ? C.SELS[c1].css : '#ffd27a', b = C.SELS[c2] ? C.SELS[c2].css : a;
-    const pts = (n, r, cx, cy, col, s) => { let o = ''; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; o += `<circle cx="${(cx + Math.cos(t) * r).toFixed(1)}" cy="${(cy + Math.sin(t) * r).toFixed(1)}" r="${s || 1.6}" fill="${col}"/>`; } return o; };
-    const rays = (n, r0, r1, col, w, cx, cy) => { let o = ''; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; o += `<path d="M${(cx + Math.cos(t) * r0).toFixed(1)} ${(cy + Math.sin(t) * r0).toFixed(1)}L${(cx + Math.cos(t) * r1).toFixed(1)} ${(cy + Math.sin(t) * r1).toFixed(1)}" stroke="${col}" stroke-width="${w || 1.3}" stroke-linecap="round"/>`; } return o; };
-    const droop = (n, col) => { let o = ''; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, dx = Math.cos(t) * 13, dy = Math.sin(t) * 8; o += `<path d="M24 18 Q${(24 + dx * 1.2).toFixed(1)} ${(18 + dy - 4).toFixed(1)} ${(24 + dx * 1.3).toFixed(1)} ${(30 + Math.abs(dx) * 0.4).toFixed(1)}" stroke="${col}" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".9"/>`; } return o; };
-    let s = '';
-    switch (m) {
-      case 'sphere': s = pts(14, 13, 24, 22, a, 1.8) + pts(8, 7, 24, 22, a, 1.4); break;
-      case 'pistil': s = pts(14, 14, 24, 22, b, 1.7) + pts(7, 5, 24, 22, a, 1.8); break;
-      case 'chrys': s = rays(16, 4, 15, a, 1.2, 24, 22) + pts(16, 15, 24, 22, '#fff2cc', 1.3); break;
-      case 'dahlia': s = rays(8, 6, 15, a, 2.6, 24, 22); break;
-      case 'change': s = rays(14, 4, 9, a, 1.4, 24, 22) + rays(14, 10, 15, b, 1.4, 24, 22); break;
-      case 'glitter': s = pts(12, 13, 24, 22, a, 1.6) + pts(20, 9, 24, 24, '#ffffff', 0.7); break;
-      case 'crossette': s = rays(4, 3, 10, a, 1.6, 24, 22) + [0, 1, 2, 3].map((i) => { const t = i * Math.PI / 2; return rays(4, 1, 5, b, 1.1, 24 + Math.cos(t) * 11, 22 + Math.sin(t) * 11); }).join(''); break;
-      case 'strobe': s = pts(10, 12, 24, 22, '#fff', 2) + pts(6, 6, 24, 22, '#fff', 1.2); break;
-      case 'crackle': s = pts(18, 12, 24, 23, a, 1) + pts(10, 6, 24, 23, '#fff', 1.4); break;
-      case 'multi': s = [[-8, -5], [8, -6], [0, 6], [-10, 8], [10, 7]].map(([x, y], i) => pts(7, 4, 24 + x, 21 + y, i % 2 ? b : a, 1.2)).join(''); break;
-      case 'saule': case 'kamuro': case 'pluie': case 'brocart': s = droop(12, a) + (m === 'kamuro' || m === 'brocart' ? pts(10, 10, 24, 20, '#fff6d8', 0.9) : ''); break;
-      case 'palmier': s = `<path d="M24 44 L24 20" stroke="${a}" stroke-width="2"/>` + droop(7, a); break;
-      case 'cheval': s = `<path d="M24 40 L24 14" stroke="${a}" stroke-width="1.6"/>` + [-6, -3, 0, 3, 6].map((d) => `<path d="M24 14 Q${24 + d * 2} 12 ${24 + d * 2.2} 38" stroke="${a}" stroke-width="1.1" fill="none"/>`).join(''); break;
-      case 'anneau': s = `<ellipse cx="24" cy="22" rx="14" ry="8" stroke="${a}" stroke-width="2" fill="none" stroke-dasharray="1.5 2.5" transform="rotate(-18 24 22)"/>`; break;
-      case 'anneaux': s = `<ellipse cx="24" cy="22" rx="14" ry="7" stroke="${a}" stroke-width="2" fill="none" stroke-dasharray="1.5 2.5" transform="rotate(35 24 22)"/><ellipse cx="24" cy="22" rx="14" ry="7" stroke="${b}" stroke-width="2" fill="none" stroke-dasharray="1.5 2.5" transform="rotate(-35 24 22)"/>`; break;
-      case 'saturne': s = pts(10, 5, 24, 22, a, 1.4) + `<ellipse cx="24" cy="22" rx="15" ry="4.5" stroke="${b}" stroke-width="2" fill="none" stroke-dasharray="1.5 2.5" transform="rotate(-12 24 22)"/>`; break;
-      case 'coeur': s = `<path d="M24 33 C10 24 12 12 19 12 C22 12 24 15 24 16 C24 15 26 12 29 12 C36 12 38 24 24 33Z" stroke="${a}" stroke-width="2.2" fill="none" stroke-dasharray="1.5 2.5"/>`; break;
-      case 'etoile': s = `<path d="M24 8 L28 19 L39 19 L30 26 L33 37 L24 30 L15 37 L18 26 L9 19 L20 19Z" stroke="${a}" stroke-width="2" fill="none" stroke-dasharray="1.5 2.5"/>`; break;
-      case 'poisson': s = [0, 1, 2, 3, 4].map((i) => `<path d="M${14 + i * 4} ${30 - i * 3} q4 -3 2 -6 q-2 -3 2 -6" stroke="${a}" stroke-width="1.2" fill="none"/>`).join(''); break;
-      case 'abeille': s = [[16, 16], [30, 14], [22, 28], [33, 27]].map(([x, y]) => `<path d="M${x} ${y} m-4 0 a4 4 0 1 0 8 0 a3 3 0 1 0 -6 0" stroke="${a}" stroke-width="1.1" fill="none"/>`).join(''); break;
-      case 'comete': s = `<path d="M24 44 Q23 26 25 10" stroke="${a}" stroke-width="2" fill="none" opacity=".75"/><circle cx="25" cy="10" r="3" fill="#fff6df"/>`; break;
-      case 'eventail': s = [-2, -1, 0, 1, 2].map((i) => `<path d="M24 44 L${24 + i * 8} 12" stroke="${a}" stroke-width="1.5"/><circle cx="${24 + i * 8}" cy="12" r="2" fill="#fff6df"/>`).join(''); break;
-      case 'sifflet': s = `<path d="M24 44 q-3 -4 0 -8 q3 -4 0 -8 q-3 -4 0 -8 q3 -4 0 -8" stroke="#cfe3ff" stroke-width="1.3" fill="none"/>` + pts(10, 8, 24, 10, a, 1.2); break;
-      case 'chandelle': s = `<rect x="21" y="30" width="6" height="14" rx="1" fill="#6b4b3a"/>` + [12, 18, 24].map((y, i) => `<circle cx="24" cy="${y}" r="2.6" fill="${i % 2 ? b : a}"/>`).join(''); break;
-      case 'batterie': s = `<rect x="14" y="34" width="20" height="10" rx="1" fill="#5a4436"/>` + [-6, -2, 2, 6].map((d) => `<path d="M24 34 L${24 + d * 2.4} 12" stroke="${a}" stroke-width="1.1" stroke-dasharray="2 2"/>`).join(''); break;
-      case 'marron': s = `<circle cx="24" cy="20" r="9" fill="#ffffff" opacity=".9"/>` + rays(12, 10, 16, '#ffffff', 1.4, 24, 20); break;
-      case 'bouquet': s = [-3, -2, -1, 0, 1, 2, 3].map((i) => `<path d="M24 44 L${24 + i * 5} ${16 + Math.abs(i) * 2}" stroke="${a}" stroke-width=".9"/>` + pts(6, 3, 24 + i * 5, 16 + Math.abs(i) * 2, i % 2 ? b : a, 0.9)).join(''); break;
-      case 'fontaine': s = [-3, -2, -1, 0, 1, 2, 3].map((i) => `<path d="M24 42 Q${24 + i * 3} ${22} ${24 + i * 5} ${30 + Math.abs(i)}" stroke="${a}" stroke-width="1.2" fill="none"/>`).join(''); break;
-      case 'volcan': s = [-2, -1, 0, 1, 2].map((i) => `<path d="M24 42 L${24 + i * 4} 10" stroke="${a}" stroke-width="1.3"/>`).join(''); break;
-      case 'cascade': s = `<path d="M8 12 L40 12" stroke="#7a6a5a" stroke-width="1"/>` + Array.from({ length: 9 }, (_, i) => `<path d="M${9 + i * 3.8} 12 L${9 + i * 3.8} ${30 + (i % 3) * 4}" stroke="${a}" stroke-width="1.2" stroke-dasharray="2 1.5"/>`).join(''); break;
-      case 'soleil': s = `<circle cx="24" cy="22" r="3" fill="${a}"/>` + [0, 1, 2].map((i) => { const t = i * 2.094; return `<path d="M${24 + Math.cos(t) * 5} ${22 + Math.sin(t) * 5} q${Math.cos(t + 1.6) * 10} ${Math.sin(t + 1.6) * 10} ${Math.cos(t + 2.6) * 14} ${Math.sin(t + 2.6) * 14}" stroke="${i ? a : b}" stroke-width="1.5" fill="none"/>`; }).join(''); break;
-      case 'mine': s = [-4, -2, 0, 2, 4].map((i) => `<path d="M24 44 L${24 + i * 3.4} 12" stroke="${a}" stroke-width="1.3" stroke-dasharray="3 2"/>`).join(''); break;
-      case 'bengale': s = `<ellipse cx="24" cy="34" rx="5" ry="8" fill="${a}" opacity=".9"/><ellipse cx="24" cy="18" rx="12" ry="9" fill="#6f6a78" opacity=".45"/>`; break;
-      case 'eau': s = `<path d="M6 34 L42 34" stroke="#5f7d96" stroke-width="1"/>` + [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const t = Math.PI * (0.06 + i * 0.11); return `<path d="M24 34 L${(24 + Math.cos(t) * 16).toFixed(1)} ${(34 - Math.sin(t) * 16).toFixed(1)}" stroke="${a}" stroke-width="1.3" stroke-linecap="round"/>`; }).join(''); break;
-      default: s = pts(12, 12, 24, 22, a);
+  // ───── réglages d'une pièce (couleurs, calibre, hauteur relative, densité), mémorisés ─────
+  const cfg = (id) => Object.assign({ couleurs: MAG.PAR_ID[id].couleurs.slice(), calibre: MAG.PAR_ID[id].calibre || PZ.normaliser(MAG.PAR_ID[id]).calibre, hauteur: 1, densite: 1 }, memo.cfg[id] || {});
+  const placementDe = (id, o) => {
+    const c = cfg(id), p = PZ.normaliser(MAG.PAR_ID[id]);
+    const q = Object.assign({ couleurs: c.couleurs, calibre: c.calibre, densite: c.densite, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined }, o || {}, { _type: p.type });
+    // dans le magasin, les essais évitent la feuille : à gauche d'elle en paysage, plus haut au-dessus d'elle en portrait
+    if (espace === 'magasin' && !$('magasin').hidden && q.u != null && q.x == null) {
+      const large = innerWidth > innerHeight && innerWidth > 700;
+      if (large) { const f = Math.max(0.4, (innerWidth - 470) / innerWidth); q.u = -1 + f + q.u * f * 0.9; }
+      else if (aerien(id)) q.hauteur = PZ.hauteur(c.calibre) * c.hauteur * 1.3;
     }
-    return `<svg viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`;
+    return q;
+  };
+  const aerien = (id) => { const t = PZ.normaliser(MAG.PAR_ID[id]).type; return t === 'bombe' || t === 'salve' || t === 'fusee'; };
+  const TYPES_NOMS = { bombe: 'bombe', salve: 'salve de mortiers', fusee: 'fusée', chandelle: 'chandelle', batterie: 'batterie', mine: 'mine', comete: 'comète', fontaine: 'fontaine', rampe: 'rampe', cascade: 'cascade', roue: 'roue', tourbillon: 'tourbillon', girandole: 'girandole', bengale: 'bengale', cierge: 'cierge', petard: 'pétard', chapelet: 'chapelet', fumigene: 'fumigène', lance: 'lances' };
+
+  // ───── les vignettes : un second moteur, minuscule et hors écran, rend chaque pièce pas à pas ─────
+  const V = (function () {
+    let E = null;
+    try { E = window.ARTIFICE.creer($('vignettes'), { decor: 'noir', manuel: true, sansSon: true, sansSpectacle: true, spectacle: false, pxFixe: 1, capture: true, maxEtoiles: 14000, maxFumee: 300, halo: 0.55 }); } catch (e) { E = null; }
+    if (E && E.etat().mode !== 'gl') { try { E.detruire(); } catch (e) { /* rien */ } E = null; }
+    const cache = new Map(), file = [];
+    let occupe = false, anime = null;
+    // cadrer la pièce : les bombes au centre, les pièces au sol posées en bas
+    function cadrer(p, c, w, h) {
+      const k = PZ.echelle(p.calibre), t = p.type, H = (c.hauteur || 1) * PZ.hauteur(p.calibre);
+      const R = 62 * Math.pow(k, 0.8) * (p.couches.some((q) => q.etoile === 'saule' || q.etoile === 'kamuro' || q.etoile === 'kamuro-argent') ? 1.25 : 1);
+      if (t === 'bombe' || t === 'salve' || t === 'fusee') return { cam: { hauteur: H - R * 0.12, cible: 400, largeur: Math.max(40, R * 2.6 * (w / h > 1.2 ? 1.25 : 1)), horizon: 0.5, zref: 200 }, o: { x: 0, z: 400, y0: 0 } };
+      const hautes = { chandelle: 45, batterie: 40, mine: 30, comete: 70, girandole: 18, rampe: 10, cascade: 6, roue: 6, lance: 7, fumigene: 10, fontaine: 9 };
+      const Hm = (hautes[t] || 5) * Math.sqrt(k / 0.5);
+      return { cam: { hauteur: Hm * 0.48, cible: 60, largeur: Math.max(8, Hm * 1.15 * (w / h)), horizon: 0.5, zref: 60 }, o: { x: 0, z: 60, y0: 0, largeur: 6, hauteurCascade: 3, tailleLance: 4 } };
+    }
+    function instant(p) {    // quand prendre la vue : la gerbe ouverte
+      const t = p.type, vieLongue = p.couches.some((q) => /saule|kamuro|pluie|palmier|brocart/.test(q.etoile || q.effet || ''));
+      if (t === 'bombe' || t === 'fusee') return PZ.premierEffet(p, {}) + (vieLongue ? 2.0 : p.couches.some((q) => q.retard) ? 2.6 : 1.05);
+      if (t === 'salve') return PZ.premierEffet(p, {}) + (p.coups || 5) * (p.cadence || 0.3) * 0.6 + 1;
+      if (t === 'chandelle' || t === 'batterie') return Math.min(6, (p.coups || 8) * (p.cadence || 0.5) * 0.6 + 1.6);
+      if (t === 'mine') return 1.1; if (t === 'comete') return 1.6; if (t === 'petard') return 0.06; if (t === 'chapelet') return 1.2;
+      if (t === 'lance') return 6; if (t === 'fumigene') return 6; if (t === 'girandole') return 2.2;
+      return 3.2;
+    }
+    function rendre(id, w, h, couleurs) {
+      const desc = MAG.PAR_ID[id], c = cfg(id), p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
+      if (E.taille2 !== w + 'x' + h) { E.taille(w, h); E.taille2 = w + 'x' + h; }
+      const cad = cadrer(p, c, w, h);
+      E.regler({ camera: cad.cam }); E.sim.vider(); E.effacerTraces();
+      E.tirerPiece(desc, Object.assign({}, cad.o, { couleurs: couleurs || c.couleurs, calibre: c.calibre, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined, poste: 'ciel' }));
+      const T = instant(p), dt = 1 / 30;
+      let t = 0;
+      for (; t < T - 1.4; t += dt) E.avancer(dt);
+      for (; t < T; t += dt) E.pas(dt);
+      return E.canvas();
+    }
+    function suivant() {
+      if (occupe || anime || !file.length) return;
+      occupe = true;
+      requestAnimationFrame(() => {
+        const job = file.shift();
+        try {
+          if (job.canvas.isConnected) {
+            const key = job.id + JSON.stringify(cfg(job.id));
+            let img = cache.get(key);
+            if (!img) { const cv = rendre(job.id, 160, 160); img = document.createElement('canvas'); img.width = 160; img.height = 160; img.getContext('2d').drawImage(cv, 0, 0); cache.set(key, img); }
+            job.canvas.getContext('2d').drawImage(img, 0, 0, job.canvas.width, job.canvas.height);
+          }
+        } catch (e) { console.warn('vignette', job.id, e && e.message); }
+        occupe = false; suivant();
+      });
+    }
+    return {
+      ok: !!E,
+      demander(id, canvas) {
+        if (!E) { dessinerSymbole(canvas, id); return; }
+        const key = id + JSON.stringify(cfg(id)), img = cache.get(key);
+        if (img) { canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height); return; }
+        dessinerSymbole(canvas, id);
+        file.push({ id, canvas }); suivant();
+      },
+      vider() { file.length = 0; },
+      oublier(id) { for (const k of [...cache.keys()]) if (k.startsWith(id + '{')) cache.delete(k); },
+      // l'aperçu animé de la fiche : la pièce tirée en boucle dans un canevas
+      animer(id, canvas) {
+        this.arreter(); if (!E) { dessinerSymbole(canvas, id); return; }
+        const w = canvas.width, h = canvas.height;
+        const a = { id, canvas, t: 0, fin: 0, actif: true };
+        anime = a;
+        const tour = () => {
+          if (!a.actif || !canvas.isConnected) { if (anime === a) anime = null; suivant(); return; }
+          if (a.t >= a.fin) {
+            const desc = MAG.PAR_ID[id], c = cfg(id), p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
+            if (E.taille2 !== w + 'x' + h) { E.taille(w, h); E.taille2 = w + 'x' + h; }
+            const cad = cadrer(p, c, w, h); E.regler({ camera: cad.cam }); E.sim.vider(); E.effacerTraces();
+            E.tirerPiece(desc, Object.assign({}, cad.o, { couleurs: c.couleurs, calibre: c.calibre, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined }));
+            a.t = 0; a.fin = Math.min(14, PZ.duree(p, {}) * 0.85 + 0.6);
+            const saut = Math.max(0, PZ.premierEffet(p, {}) - 0.9); for (let s = 0; s < saut; s += 1 / 30) { E.avancer(1 / 30); a.t += 1 / 30; }
+            a.der = performance.now();
+          }
+          const now = performance.now(), dtr = Math.min(0.1, Math.max(1 / 60, (now - (a.der || now)) / 1000)); a.der = now;
+          E.pas(dtr); a.t += dtr;
+          canvas.getContext('2d').drawImage(E.canvas(), 0, 0, w, h);
+          requestAnimationFrame(tour);
+        };
+        requestAnimationFrame(tour);
+      },
+      arreter() { if (anime) anime.actif = false; anime = null; },
+    };
+  })();
+  // en l'absence de rendu (repli 2D) : un symbole dessiné
+  function dessinerSymbole(cv, id) {
+    const c = cv.getContext('2d'), w = cv.width, h = cv.height, p = MAG.PAR_ID[id], cs = cfg(id).couleurs.map((k) => (C.SELS[k] ? C.SELS[k].css : '#ffd27a'));
+    c.fillStyle = '#020308'; c.fillRect(0, 0, w, h);
+    const t = PZ.normaliser(p).type, a = cs[0], b = cs[1] || a;
+    c.lineCap = 'round';
+    if (t === 'bombe' || t === 'salve' || t === 'fusee') {
+      for (let i = 0; i < 18; i++) { const an = i / 18 * Math.PI * 2; c.strokeStyle = i % 2 ? b : a; c.lineWidth = w / 70; c.globalAlpha = 0.85;
+        c.beginPath(); c.moveTo(w / 2 + Math.cos(an) * w * 0.08, h * 0.45 + Math.sin(an) * w * 0.08); c.lineTo(w / 2 + Math.cos(an) * w * 0.33, h * 0.45 + Math.sin(an) * w * 0.33 + w * 0.04); c.stroke(); }
+    } else {
+      for (let i = 0; i < 9; i++) { const an = -Math.PI / 2 + (i - 4) * 0.12; c.strokeStyle = i % 2 ? b : a; c.lineWidth = w / 80; c.globalAlpha = 0.85;
+        c.beginPath(); c.moveTo(w / 2, h * 0.85); c.quadraticCurveTo(w / 2 + Math.cos(an) * w * 0.3, h * 0.85 + Math.sin(an) * h * 0.6, w / 2 + Math.cos(an) * w * 0.42, h * 0.55); c.stroke(); }
+    }
+    c.globalAlpha = 1;
   }
 
-  // ───── catalogue ─────
-  let famille = memo.famille || 'spheres';
-  function remplirCatalogue() {
+  // ───── les espaces ─────
+  const AB = window.ARTIFICE_BAC.creer(M, $('scene'), { surSelection: () => majActionsBac(), surChange: () => majActionsBac() });
+  AB.activer(false);
+  function allerA(e) {
+    if (e === 'compositeur') { ouvrir('compositeur'); return; }
+    const avant = espace; espace = e;
+    for (const b of document.querySelectorAll('.nav button')) b.setAttribute('aria-current', b.dataset.espace === e ? 'page' : 'false');
+    fermerTout();
+    $('zSpectacle').hidden = e !== 'spectacle';
+    $('zBac').hidden = e !== 'bac'; $('vueBac').hidden = e !== 'bac';
+    if (e === 'magasin') ouvrirMagasin();
+    if (e === 'bac' && avant !== 'bac') entrerBac();
+    if (e !== 'bac' && avant === 'bac') { AB.activer(false); M.regler({ decor: 'etang', spectacle: memo.spectacleAuto !== false && e === 'spectacle' }); }
+    if (e === 'spectacle') M.regler({ spectacle: memo.spectacleAuto !== false });
+    if (e === 'magasin') M.regler({ spectacle: false });
+    majTitre(); reveil();
+  }
+  for (const b of document.querySelectorAll('.nav button')) b.onclick = () => allerA(b.dataset.espace);
+  function majTitre() {
+    const T = { spectacle: 'L’étang', magasin: 'Le magasin', bac: 'Le bac à sable' };
+    $('tTitre').textContent = T[espace] || 'L’étang';
+  }
+
+  // ───── panneaux ─────
+  const PANNEAUX = ['panneau', 'infos', 'compositeur'];
+  function ouvrir(id) { for (const p of PANNEAUX) $(p).hidden = p !== id; $('bReglages').setAttribute('aria-expanded', id === 'panneau'); $('bInfos').setAttribute('aria-expanded', id === 'infos'); fermerMenu(); }
+  function fermerTout() { for (const p of PANNEAUX) $(p).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); if (espace !== 'magasin') fermerMagasin(); fermerMenu(); }
+  for (const b of document.querySelectorAll('[data-fermer]')) b.onclick = () => { $(b.dataset.fermer).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); reveil(); };
+  $('bReglages').onclick = () => ($('panneau').hidden ? ouvrir('panneau') : fermerTout());
+  $('bInfos').onclick = () => ($('infos').hidden ? ouvrir('infos') : fermerTout());
+
+  // ───── le magasin ─────
+  let famille = memo.famille || 'pivoines', multi = false, choisis = new Set(), pourBac = false, ficheId = null;
+  function ouvrirMagasin(pourLeBac) {
+    pourBac = !!pourLeBac;
+    $('magasin').hidden = false; $('magTitre').textContent = pourBac ? 'Choisir une pièce à poser' : 'Le magasin';
+    remplirFamilles(); remplirGrille();
+  }
+  function fermerMagasin() { $('magasin').hidden = true; V.arreter(); V.vider(); ficheId = null; $('fiche').hidden = true; $('grille').hidden = false; }
+  $('bFermerMag').onclick = () => { if (ficheId) { fermerFiche(); return; } fermerMagasin(); if (espace === 'magasin') allerA('spectacle'); else if (pourBac) majOutilsBac(); };
+  function remplirFamilles() {
     const f = $('familles'); f.innerHTML = '';
-    for (const fa of K.FAMILLES) {
-      const b = document.createElement('button'); b.textContent = fa.nom; b.dataset.v = fa.id; b.setAttribute('aria-pressed', fa.id === famille);
-      b.onclick = () => { famille = fa.id; memo.famille = famille; garder(); remplirCatalogue(); };
+    for (const fa of MAG.FAMILLES) {
+      const b = document.createElement('button'); b.textContent = fa.court; b.title = fa.nom; b.setAttribute('aria-pressed', fa.id === famille);
+      b.onclick = () => { famille = fa.id; memo.famille = famille; garder(); fermerFiche(); remplirFamilles(); remplirGrille(); $('magDefile').scrollTop = 0; };
       f.appendChild(b);
     }
+    const sel = f.querySelector('[aria-pressed="true"]'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  function carte(p) {
+    const b = document.createElement('button'); b.className = 'carte'; b.dataset.id = p.id;
+    const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
+    const n = PZ.normaliser(p), c = cfg(p.id);
+    b.appendChild(cv);
+    const t = document.createElement('div'); t.className = 'txt';
+    t.innerHTML = `<b>${p.nom}</b><span>${TYPES_NOMS[n.type] || n.type}${n.type === 'bombe' || n.type === 'salve' ? ' · ' + c.calibre + ' mm' : n.coups && n.type !== 'chapelet' ? ' · ' + n.coups + ' coups' : ''}</span>`;
+    b.appendChild(t);
+    if (multi) { const k = document.createElement('span'); k.className = 'coche'; k.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; b.appendChild(k); }
+    b.setAttribute('aria-pressed', multi ? choisis.has(p.id) : (!pourBac && p.id === pieceCour));
+    b.onclick = () => {
+      if (multi) { if (choisis.has(p.id)) choisis.delete(p.id); else choisis.add(p.id); b.setAttribute('aria-pressed', choisis.has(p.id)); majBarreChoix(); return; }
+      if (pourBac) { AB.bac.outil('poser', { donnees: donneesBac(p.id) }); memo.pieceBac = p.id; garder(); fermerMagasin(); majOutilsBac(); bulle('Touchez la plage pour poser « ' + p.nom + ' »'); return; }
+      choisir(p.id); essai(p.id); ouvrirFiche(p.id);
+    };
+    V.demander(p.id, cv);
+    return b;
+  }
+  function remplirGrille() {
+    V.vider();
     const g = $('grille'); g.innerHTML = '';
-    const lac = M.reglages().decor === 'lac';
-    for (const p of K.PIECES) {
-      if (p.famille !== famille) continue;
-      const b = document.createElement('button'); b.className = 'carte'; b.dataset.id = p.id; b.setAttribute('aria-pressed', p.id === piece);
-      const indispo = p.eau && !lac;
-      b.innerHTML = motif(p.motif, p.couleurs[0], p.couleurs[1]) + `<b>${p.nom}</b><span>${indispo ? 'seulement sur le lac' : p.desc}</span>`;
-      if (indispo) b.disabled = true;
-      b.onclick = () => { choisir(p.id); fermerCatalogue(); essai(p.id); };
-      g.appendChild(b);
+    for (const p of MAG.PIECES) if (p.famille === famille) g.appendChild(carte(p));
+    majBarreChoix();
+  }
+  $('bChoixMulti').onclick = () => { multi = !multi; $('bChoixMulti').setAttribute('aria-pressed', multi); if (!multi) choisis.clear(); fermerFiche(); remplirGrille(); bulle(multi ? 'Touchez plusieurs pièces, puis tirez-les ensemble ou à la suite' : 'Une pièce à la fois'); };
+  function majBarreChoix() {
+    $('barreChoix').hidden = !multi;
+    const n = choisis.size; $('compteChoix').textContent = n ? n + ' pièce' + (n > 1 ? 's' : '') + ' choisie' + (n > 1 ? 's' : '') : 'Touchez des pièces';
+    for (const id of ['bEnsemble', 'bEnchainer', 'bVersBac']) $(id).disabled = !n;
+  }
+  // essais de groupe : ensemble (réparties sur la largeur) ou enchaînées
+  $('bEnsemble').onclick = () => { const l = [...choisis]; l.forEach((id, i) => M.tirerPiece(id, placementDe(id, { u: l.length > 1 ? -0.7 + 1.4 * i / (l.length - 1) : 0 }))); bulle(l.length + ' pièces ensemble'); };
+  $('bEnchainer').onclick = () => {
+    const l = [...choisis], pas = memo.intervalle || 1.4; let t = 0;
+    l.forEach((id, i) => { setTimeout(() => M.tirerPiece(id, placementDe(id, { u: ((i % 3) - 1) * 0.45 })), t * 1000); t += pas; });
+    bulle(l.length + ' pièces à la suite, toutes les ' + pas.toString().replace('.', ',') + ' s');
+  };
+  $('bVersBac').onclick = () => { const l = [...choisis]; poserAuBac(l); };
+  function poserAuBac(ids) {
+    allerA('bac');
+    const B = AB.bac, n = ids.length, z = 52;
+    B.memoriser();
+    const nv = ids.map((id, i) => B.poser(donneesBac(id), (i - (n - 1) / 2) * 3.2, z + (i % 2) * 1.5, { sansMemo: true }));
+    B.selection(nv.map((o) => o.id)); B.outil('choisir'); majOutilsBac(); majActionsBac();
+    bulle(n > 1 ? n + ' pièces posées sur la plage' : 'Pièce posée sur la plage');
+  }
+  const donneesBac = (id) => { const c = cfg(id); return { id, couleurs: c.couleurs, calibre: c.calibre }; };
+
+  // la fiche d'une pièce
+  function ouvrirFiche(id) {
+    ficheId = id; const p = MAG.PAR_ID[id], n = PZ.normaliser(p), c = cfg(id);
+    $('grille').hidden = true; const f = $('fiche'); f.hidden = false; f.innerHTML = '';
+    const ap = document.createElement('div'); ap.className = 'apercu'; const cv = document.createElement('canvas'); cv.width = 320; cv.height = 200; ap.appendChild(cv); f.appendChild(ap);
+    const tete = document.createElement('div');
+    const dur = PZ.duree(n, {}), H = Math.round(PZ.hauteur(c.calibre) * c.hauteur);
+    const tech = [TYPES_NOMS[n.type] || n.type, c.calibre + ' mm'];
+    if (n.type === 'bombe' || n.type === 'salve') tech.push('éclate à ' + H + ' m');
+    if (n.coups && n.type !== 'chapelet') tech.push(n.coups + ' coups');
+    tech.push('≈ ' + Math.round(dur) + ' s'); if (n.meche.retard >= 1) tech.push('mèche ' + n.meche.retard.toString().replace('.', ',') + ' s');
+    tete.innerHTML = `<h3>${p.nom}</h3><p>${p.desc}</p><div class="tech" style="margin-top:8px">${tech.map((t) => `<span>${t}</span>`).join('')}</div>`;
+    f.appendChild(tete);
+    // couleurs
+    if (p.choix > 0) {
+      for (let k = 0; k < Math.min(p.choix, 3); k++) {
+        const r = document.createElement('div'); r.className = 'reglage';
+        r.innerHTML = `<h4>${p.choix > 1 ? (k === 0 ? 'Première couleur' : k === 1 ? 'Deuxième couleur' : 'Troisième couleur') : 'Couleur'}</h4>`;
+        const l = document.createElement('div'); l.className = 'teintes';
+        const choix = MAG.PALETTE.sels.concat(MAG.PALETTE.metaux, MAG.PALETTE.speciales);
+        for (const nom of choix) {
+          const b = document.createElement('button'); b.title = nom === 'hasard' ? 'au hasard' : nom === 'arcenciel' ? 'arc-en-ciel' : nom + ' — ' + C.SELS[nom].sel;
+          if (nom === 'hasard' || nom === 'arcenciel') { b.className = 'mot'; b.textContent = nom === 'hasard' ? 'hasard' : 'arc-en-ciel'; if (nom === 'arcenciel') b.style.background = 'linear-gradient(90deg,#d33,#e93,#ee3,#3c3,#39e,#93e)'; }
+          else b.style.background = C.SELS[nom].css;
+          b.setAttribute('aria-pressed', (c.couleurs[k] || c.couleurs[0]) === nom);
+          b.onclick = () => { const cc = cfg(id); const cs = cc.couleurs.slice(); while (cs.length <= k) cs.push(cs[0]); cs[k] = nom; regler(id, { couleurs: cs }); for (const x of l.children) x.setAttribute('aria-pressed', x === b); essai(id); };
+          l.appendChild(b);
+        }
+        r.appendChild(l); f.appendChild(r);
+      }
     }
+    // calibre
+    const cals = MAG.PALETTE.calibres[n.type] || [n.calibre];
+    const rc = document.createElement('div'); rc.className = 'reglage'; rc.innerHTML = '<h4>Calibre</h4>';
+    const sg = document.createElement('div'); sg.className = 'seg';
+    for (const v of cals) { const b = document.createElement('button'); b.textContent = v + ' mm'; b.setAttribute('aria-pressed', v === c.calibre); b.onclick = () => { regler(id, { calibre: v }); for (const x of sg.children) x.setAttribute('aria-pressed', x === b); essai(id); }; sg.appendChild(b); }
+    rc.appendChild(sg); f.appendChild(rc);
+    // hauteur et densité
+    const rg = document.createElement('div'); rg.className = 'reglage';
+    rg.innerHTML = `<h4>Réglages</h4>
+      <div class="ligne"><label>Hauteur</label><input type="range" min="0.7" max="1.3" step="0.05" value="${c.hauteur}" data-k="hauteur"><output>${Math.round(c.hauteur * 100)} %</output></div>
+      <div class="ligne"><label>Densité</label><input type="range" min="0.5" max="1.6" step="0.05" value="${c.densite}" data-k="densite"><output>${Math.round(c.densite * 100)} %</output></div>`;
+    for (const inp of rg.querySelectorAll('input')) { inp.oninput = () => { inp.nextElementSibling.textContent = Math.round(+inp.value * 100) + ' %'; }; inp.onchange = () => { regler(id, { [inp.dataset.k]: +inp.value }); essai(id); }; }
+    f.appendChild(rg);
+    const ac = document.createElement('div'); ac.className = 'actions';
+    ac.innerHTML = `<button class="btn plein" data-a="essai"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="2.5"/></svg>Essayer</button><button class="btn" data-a="bac">Poser au bac à sable</button><button class="btn" data-a="defaut">Réglages d’origine</button><button class="btn" data-a="retour">Toutes les pièces</button>`;
+    ac.onclick = (e) => { const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
+      if (k === 'essai') essai(id); else if (k === 'bac') poserAuBac([id]); else if (k === 'retour') fermerFiche(); else if (k === 'defaut') { delete memo.cfg[id]; garder(); V.oublier(id); ouvrirFiche(id); } };
+    f.appendChild(ac);
+    $('magDefile').scrollTop = 0;
+    V.animer(id, cv);
   }
-  function choisir(id) {
-    piece = id; memo.piece = id; garder();
-    const p = K.PAR_ID[id];
-    $('bPiece').innerHTML = motif(p.motif, p.couleurs[0], p.couleurs[1]) + `<span>${p.nom}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg>`;
-    aide();
-  }
-  // un essai à la sélection : la pièce part au milieu du ciel
-  function essai(id) {
-    const p = K.PAR_ID[id], v = M.vue();
-    if (p.sol) M.tirerMonde(id, { u: 0 });
-    else M.tirer(id, window.innerWidth / 2, window.innerHeight * (v && v.portrait ? 0.3 : 0.32));
-  }
-  function ouvrirCatalogue() { remplirCatalogue(); $('catalogue').hidden = false; $('bPiece').setAttribute('aria-expanded', 'true'); $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }
-  function fermerCatalogue() { $('catalogue').hidden = true; $('bPiece').setAttribute('aria-expanded', 'false'); reveil(); }
-  $('bPiece').onclick = () => ($('catalogue').hidden ? ouvrirCatalogue() : fermerCatalogue());
-  $('bFermerCat').onclick = fermerCatalogue;
+  function fermerFiche() { if (!ficheId) return; ficheId = null; V.arreter(); $('fiche').hidden = true; $('grille').hidden = false; remplirGrille(); }
+  function regler(id, o) { memo.cfg[id] = Object.assign(cfg(id), o); garder(); V.oublier(id); if (id === pieceCour) majPuce(); if (ficheId === id) { V.animer(id, $('fiche').querySelector('canvas')); } }
 
+  // ───── le spectacle : la pièce choisie, tirée au doigt ─────
+  function choisir(id) { pieceCour = id; memo.piece = id; garder(); majPuce(); aide(); }
+  function majPuce() {
+    const p = MAG.PAR_ID[pieceCour];
+    $('bPiece').innerHTML = `<canvas width="80" height="80"></canvas><span>${p.nom}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg>`;
+    V.demander(pieceCour, $('bPiece').querySelector('canvas'));
+  }
+  function essai(id) { M.tirerPiece(id, placementDe(id, { u: 0 })); }
   function aide() {
-    const p = K.PAR_ID[piece];
-    $('aide').textContent = p.sol ? 'Touchez l’écran : « ' + p.nom + ' » s’allume au sol, à cet endroit' : 'Touchez le ciel : « ' + p.nom + ' » y éclate · gardez le doigt pour une salve';
+    const p = MAG.PAR_ID[pieceCour];
+    $('aide').textContent = aerien(pieceCour) ? 'Touchez le ciel : « ' + p.nom + ' » y éclate · gardez le doigt pour une salve' : 'Touchez l’écran : « ' + p.nom + ' » part de la barque ou de la barge la plus proche';
   }
+  $('bPiece').onclick = () => allerA('magasin');
 
-  // ───── décors ─────
-  function majDecor() {
-    const d = M.reglages().decor, D = M.decors[d];
-    for (const b of $('decors').children) b.setAttribute('aria-checked', b.dataset.v === d);
-    $('tTitre').textContent = D.nom;
-    document.documentElement.dataset.decor = d;
+  // ───── le bac à sable : outils et actions ─────
+  const ICONES = {
+    choisir: '<path d="M6 3.5l12 8.2-5.2 1.1 3.3 6.2-2.4 1.3-3.3-6.3L6.5 18z"/>',
+    meche: '<path d="M4 18c3-1 3-6 6-7s5 3 8 1"/><circle cx="19.5" cy="11.5" r="1.6" fill="currentColor"/><path d="M19 7.5l.8-2M21.5 9l1.6-1.2"/>',
+    briquet: '<path d="M8.5 21h7a1 1 0 0 0 1-1v-7h-9v7a1 1 0 0 0 1 1z"/><path d="M12 13V9.5"/><path d="M12 9.5c-2-1.5-1.5-3.7 0-6 1.5 2.3 2 4.5 0 6z"/>',
+    forme: '<circle cx="7" cy="17" r="1.6"/><circle cx="12" cy="10" r="1.6"/><circle cx="17" cy="17" r="1.6"/><circle cx="9.5" cy="13.5" r="1.6"/><circle cx="14.5" cy="13.5" r="1.6"/>',
+    ordre: '<circle cx="6.5" cy="7" r="2.5"/><circle cx="12" cy="16" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M8.5 8.5l2 5M14 15l2.6-5"/>',
+  };
+  const FORMES = [['ligne', 'Ligne'], ['arc', 'Arc'], ['cercle', 'Cercle'], ['grille', 'Grille'], ['V', 'V'], ['coeur', 'Cœur'], ['trace', 'Tracé libre']];
+  const AIDES = {
+    choisir: 'Touchez une pièce pour la choisir, glissez pour la déplacer ; tracez un lasso dans le vide ; deux doigts pour pivoter',
+    poser: 'Touchez la plage pour poser la pièce ; touchez « Poser » à nouveau pour en changer',
+    meche: 'Tracez une mèche d’une pièce à une autre (ou depuis le sable jusqu’à une pièce)',
+    briquet: 'Passez le briquet sur une pièce ou un bout de mèche pour l’allumer',
+    forme: 'Tracez la forme sur la plage : les pièces choisies s’y rangent, ou la pièce à poser la remplit',
+    ordre: 'Touchez les pièces dans l’ordre de mise à feu, puis « Allumer dans l’ordre »',
+  };
+  function majOutilsBac() {
+    const o = $('outilsBac'); o.innerHTML = '';
+    const cour = AB.bac.outilCour;
+    const ajoute = (nom, html, lab, fn) => { const b = document.createElement('button'); b.className = 'outil'; b.setAttribute('aria-pressed', cour === nom); b.innerHTML = html + lab; b.onclick = fn; o.appendChild(b); return b; };
+    ajoute('choisir', `<svg viewBox="0 0 24 24">${ICONES.choisir}</svg>`, 'Choisir', () => outil('choisir'));
+    const idP = memo.pieceBac && MAG.PAR_ID[memo.pieceBac] ? memo.pieceBac : 'fontaine';
+    const bp = ajoute('poser', '<canvas width="52" height="52"></canvas>', 'Poser', () => { if (AB.bac.outilCour === 'poser') ouvrirMagasin(true); else outil('poser'); });
+    V.demander(idP, bp.querySelector('canvas'));
+    ajoute('meche', `<svg viewBox="0 0 24 24">${ICONES.meche}</svg>`, 'Mèche', () => outil('meche'));
+    ajoute('briquet', `<svg viewBox="0 0 24 24">${ICONES.briquet}</svg>`, 'Briquet', () => outil('briquet'));
+    ajoute('forme', `<svg viewBox="0 0 24 24">${ICONES.forme}</svg>`, (FORMES.find((f) => f[0] === AB.bac.forme) || FORMES[0])[1], (e) => { if (AB.bac.outilCour === 'forme') menuFormes(e.currentTarget); else outil('forme'); });
+    ajoute('ordre', `<svg viewBox="0 0 24 24">${ICONES.ordre}</svg>`, 'Ordre', () => outil('ordre'));
+    aideBac();
   }
-  for (const b of $('decors').children) b.onclick = () => { M.regler({ decor: b.dataset.v }); memo.decor = b.dataset.v; garder(); majDecor(); if (!$('catalogue').hidden) remplirCatalogue(); bulle(M.decors[b.dataset.v].nom + ' — ' + M.decors[b.dataset.v].sous); };
+  function aideBac() { bulle(AIDES[AB.bac.outilCour] || ''); }
+  function outil(nom) {
+    const idP = memo.pieceBac && MAG.PAR_ID[memo.pieceBac] ? memo.pieceBac : 'fontaine';
+    AB.bac.outil(nom, nom === 'poser' || nom === 'forme' ? { donnees: donneesBac(idP) } : {});
+    majOutilsBac(); majActionsBac(); fermerMenu();
+    if (nom === 'forme') menuFormes(document.querySelector('#outilsBac .outil:nth-child(5)'));
+  }
+  function menuFormes(ancre) {
+    const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+    for (const [k, nom] of FORMES) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; if (AB.bac.forme === k) b.classList.add('plein'); b.onclick = () => { AB.bac.forme = k; fermerMenu(); majOutilsBac(); bulle('Tracez « ' + nom.toLowerCase() + ' » sur la plage'); }; m.appendChild(b); }
+    const esp = document.createElement('div'); esp.className = 'ligne'; esp.style.width = '100%';
+    esp.innerHTML = `<label>Espacement</label><input type="range" min="0.8" max="4" step="0.2" value="${AB.bac.espacement}"><output>${AB.bac.espacement.toFixed(1)} m</output>`;
+    const inp = esp.querySelector('input'); inp.oninput = () => { AB.bac.espacement = +inp.value; esp.querySelector('output').textContent = (+inp.value).toFixed(1).replace('.', ',') + ' m'; };
+    m.appendChild(esp);
+    placerMenu(ancre);
+  }
+  function placerMenu(ancre) {
+    const m = $('menuFlottant'), r = ancre ? ancre.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight - 200, width: 0 };
+    const w = Math.min(420, innerWidth - 16); m.style.width = w + 'px';
+    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    m.style.top = 'auto'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
+  }
+  function fermerMenu() { $('menuFlottant').hidden = true; }
+  function majActionsBac() {
+    if (espace !== 'bac') return;
+    const B = AB.bac, a = $('actionsBac'); a.innerHTML = '';
+    const btn = (lab, fn, cls, dis) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.innerHTML = lab; b.disabled = !!dis; b.onclick = fn; a.appendChild(b); return b; };
+    const n = B.sel.size;
+    if (n) {
+      btn('Allumer', () => { B.allumer(); bulle('La mèche brûle…'); }, 'plein');
+      btn('Dupliquer', () => B.dupliquer());
+      if (n > 1) btn('En tas', () => { B.empiler(); bulle('Un tas : allumez-en une, le reste suivra peut-être'); });
+      btn('Pivoter', () => B.pivoter(30));
+      btn('Incliner', (e) => menuIncliner(e.currentTarget));
+      btn('Supprimer', () => B.supprimer());
+      btn('Aucune', () => B.rien());
+    } else {
+      if (B.ordre.length) btn('Allumer dans l’ordre', () => { B.allumerOrdre(memo.intervalleBac || 1.2); bulle('Mise à feu : ' + B.ordre.length + ' pièces, dans l’ordre'); }, 'plein');
+      btn('Tout allumer', () => { B.allumer(B.objets.map((o) => o.id), { intervalle: 0.6 }); }, B.ordre.length ? '' : 'plein', !B.objets.length);
+      btn('Tout faire péter', () => { B.allumerTout({ souffle: 3 }); bulle('Tout part !'); }, 'fort', !B.objets.length);
+      if (B.aRemettre()) btn('Remettre en place', () => { B.remettre(); M.sim.vider(); M.effacerTraces(); bulle('Tout est remis comme avant la mise à feu'); });
+      if (B.objets.length) btn('Tout choisir', () => B.tout());
+    }
+    btn('<svg viewBox="0 0 24 24"><path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H11"/></svg>', () => { B.annuler(); M.sim.vider(); }, '', !B.peutAnnuler()).title = 'Annuler';
+    btn('<svg viewBox="0 0 24 24"><path d="M15 7l4.5 4.5L15 16"/><path d="M19 11.5H9.5a5 5 0 0 0 0 10H13"/></svg>', () => B.refaire(), '', !B.peutRefaire()).title = 'Refaire';
+    btn('Plus…', (e) => menuPlus(e.currentTarget));
+  }
+  function menuIncliner(ancre) {
+    const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+    for (const [d, nom] of [[0, 'Droite'], [20, '20°'], [40, '40°'], [65, '65°'], [90, 'Couchée']]) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; b.onclick = () => { AB.bac.incliner(d, 0); fermerMenu(); }; m.appendChild(b); }
+    const n = document.createElement('p'); n.className = 'note'; n.style.width = '100%'; n.textContent = 'Ou tirez la poignée au-dessus de la pièce. Une pièce couchée tire de travers.'; m.appendChild(n);
+    placerMenu(ancre);
+  }
+  function menuPlus(ancre) {
+    const B = AB.bac, m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+    const btn = (lab, fn, cls) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = lab; b.onclick = () => { fn(); fermerMenu(); }; m.appendChild(b); };
+    btn('Sauver ce bac', () => { const l = B.sauvegardes(); const nom = 'Bac ' + (l.length + 1); B.sauver(nom); bulle('Sauvé : ' + nom); });
+    for (const nom of B.sauvegardes().slice(-4)) btn('Ouvrir « ' + nom + ' »', () => { B.charger(nom); M.sim.vider(); bulle('Ouvert : ' + nom); });
+    btn('Exemple : un tas', () => exemple('tas'));
+    btn('Exemple : une ligne de proche en proche', () => exemple('ligne'));
+    btn('Exemple : un petit spectacle', () => exemple('scene'));
+    btn('Mèche lente', () => { B.vitesseMeche = 0.5; bulle('Les nouvelles mèches brûlent lentement'); });
+    btn('Mèche rapide', () => { B.vitesseMeche = 2.5; bulle('Les nouvelles mèches brûlent vite'); });
+    btn('Vider la plage', () => { B.vider(); M.sim.vider(); }, 'fort');
+    placerMenu(ancre);
+  }
+  // des exemples prêts à allumer
+  function exemple(nom) {
+    const B = AB.bac; B.vider(); M.sim.vider(); M.effacerTraces();
+    const P = (id, x, z, o) => B.poser(donneesBac(id), x, z, Object.assign({ sansMemo: true }, o || {}));
+    if (nom === 'tas') {
+      const l = ['batterie-z', 'fontaine', 'mine', 'chandelle', 'petard-gros', 'compact-final', 'fontaine-crepitante', 'batterie', 'chapelet', 'fusee', 'mine-crepitante', 'chandelle-crepitante'].map((id, i) => P(id, (i % 4) * 0.4, 54 + Math.floor(i / 4) * 0.4));
+      B.selection(l.map((o) => o.id)); B.empiler(); B.rien();
+      bulle('Un tas de douze pièces : passez le briquet sur une seule');
+    } else if (nom === 'ligne') {
+      for (let i = 0; i < 12; i++) P(i % 4 === 3 ? 'mine-crepitante' : 'fontaine-crepitante', -10.5 + i * 1.9, 50 + Math.sin(i * 0.6) * 0.6);
+      bulle('Douze pièces serrées : allumez la première, les étincelles allument la suivante');
+    } else {
+      const a = P('batterie-w', -10, 58), b = P('fontaine-argent', -4, 52), c = P('soleil', 2, 55), d = P('batterie-z', 8, 58), e = P('mine-comete', 0, 64);
+      B.relier(a.id, b.id); B.relier(b.id, c.id); B.relier(c.id, d.id); B.relier(d.id, e.id);
+      B.selection([]); bulle('Cinq pièces reliées par une mèche : allumez la première');
+    }
+    B.outil('choisir'); majOutilsBac(); majActionsBac();
+  }
+  function entrerBac() {
+    AB.activer(true);
+    if (!AB.bac.objets.length && !AB.bac.reprendre()) exemple('scene');
+    AB.bac.outil(AB.bac.outilCour || 'choisir'); majOutilsBac(); majActionsBac();
+  }
+  $('bZoomPlus').onclick = () => AB.zoom(0.8);
+  $('bZoomMoins').onclick = () => AB.zoom(1.25);
 
   // ───── son : il s'allume au premier geste ─────
   function majSon() { const on = M.son && M.son.actif() || (M.son && sonVoulu && premierGeste); $('bSon').setAttribute('aria-pressed', !!on); $('iSon').checked = sonVoulu; }
   let premierGeste = false, vientDAllumer = false;
-  // le navigateur n'autorise le son qu'après un geste qui « active » la page : relâcher le doigt, cliquer,
-  // une touche (au doigt, poser ne suffit pas) ; on ne crée le contexte audio qu'à ce moment-là
   function activer(e) {
     if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
     const nouveau = !premierGeste; premierGeste = true;
@@ -131,85 +447,94 @@
   }
   ['pointerdown', 'pointerup', 'keydown'].forEach((ev) => document.addEventListener(ev, activer, { capture: true }));
   $('bSon').onclick = () => {
-    // le premier toucher est sur ce bouton : le son vient de s'allumer, on ne l'éteint pas aussitôt
-    if (vientDAllumer) { vientDAllumer = false; majSon(); bulle('Son : le bruit arrive avec le retard de la distance (≈ 1 s)'); return; }
-    premierGeste = true; sonVoulu = !sonVoulu; memo.son = sonVoulu; garder(); if (M.son) M.son.allumer(sonVoulu); majSon(); bulle(sonVoulu ? 'Son : le bruit arrive avec le retard de la distance (≈ 1 s)' : 'Son coupé'); };
+    if (vientDAllumer) { vientDAllumer = false; majSon(); bulle('Son : le bruit arrive avec le retard de la distance'); return; }
+    premierGeste = true; sonVoulu = !sonVoulu; memo.son = sonVoulu; garder(); if (M.son) M.son.allumer(sonVoulu); majSon(); bulle(sonVoulu ? 'Son : le bruit arrive avec le retard de la distance' : 'Son coupé'); };
   $('iSon').onchange = () => { sonVoulu = $('iSon').checked; memo.son = sonVoulu; garder(); premierGeste = true; if (M.son) M.son.allumer(sonVoulu); majSon(); };
   $('iVol').oninput = () => { if (M.son) M.son.volume(+$('iVol').value); };
 
-  // ───── spectacle ─────
-  function majSpect() { const on = M.reglages().spectacle; $('bSpect').setAttribute('aria-pressed', on); $('iSpect').checked = on; }
-  $('bSpect').onclick = () => { const on = !M.reglages().spectacle; M.regler({ spectacle: on }); majSpect(); bulle(on ? 'Le spectacle reprend' : 'Spectacle arrêté : à vous de tirer'); };
-  $('iSpect').onchange = () => { M.regler({ spectacle: $('iSpect').checked }); majSpect(); };
-  $('bFinal').onclick = () => { M.regler({ spectacle: true }); M.spectacle.final(); majSpect(); bulle('Le bouquet final'); };
-  $('bAutre').onclick = () => { M.regler({ spectacle: true }); M.spectacle.recommencer(); majSpect(); bulle('Un autre programme'); };
-
   // ───── réglages ─────
+  $('iSpect').checked = memo.spectacleAuto !== false;
+  $('iSpect').onchange = () => { memo.spectacleAuto = $('iSpect').checked; garder(); if (espace === 'spectacle') M.regler({ spectacle: memo.spectacleAuto }); };
+  $('bFinal').onclick = () => { allerA('spectacle'); M.regler({ spectacle: true }); M.spectacle.final(); bulle('Le bouquet final'); };
+  $('bAutre').onclick = () => { allerA('spectacle'); M.regler({ spectacle: true }); M.spectacle.recommencer(); bulle('Un autre programme'); };
   const lier = (id, cle, fmt) => { const e = $(id); e.value = M.reglages()[cle]; const o = $(id.replace('i', 'o')); const maj = () => { if (o) o.textContent = fmt(+e.value); }; maj();
     e.oninput = () => { M.regler({ [cle]: +e.value }); memo[cle] = +e.value; garder(); maj(); }; };
+  lier('iNuit', 'nuit', (v) => (v < 0.32 ? 'profonde' : v < 0.55 ? 'nuit' : 'claire'));
   lier('iTrainee', 'trainee', (v) => (v < 0.75 ? 'brèves' : v < 1.3 ? 'naturelles' : 'longues'));
   lier('iHalo', 'halo', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'léger' : v < 1.4 ? 'normal' : 'fort'));
   lier('iFumee', 'fumee', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'légère' : v < 1.3 ? 'normale' : 'épaisse'));
   for (const b of $('segQ').children) b.onclick = () => { M.regler({ qualite: b.dataset.v }); memo.qualite = b.dataset.v; garder(); majQ(); };
   function majQ() { for (const b of $('segQ').children) b.setAttribute('aria-pressed', b.dataset.v === M.reglages().qualite); }
-  $('bReglages').onclick = () => { const h = !$('panneau').hidden; $('panneau').hidden = h; $('bReglages').setAttribute('aria-expanded', !h); if (!h) fermerCatalogue(); };
   $('bPause').onclick = () => { const p = !M.reglages().pause; M.regler({ pause: p }); $('bPause').textContent = p ? 'Reprendre' : 'Pause'; };
   $('bPlein').onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) { /* refusé */ } };
 
-  // ───── bulle et interface qui s'efface ─────
+  // ───── bulle et interface qui s'efface (seulement dans le spectacle) ─────
   let tb = 0;
-  function bulle(t) { const b = $('bulle'); b.textContent = t; b.style.opacity = 1; clearTimeout(tb); tb = setTimeout(() => { b.style.opacity = 0; }, 2600); }
+  function bulle(t) { const b = $('bulle'); if (!t) { b.style.opacity = 0; return; } b.textContent = t; b.style.opacity = 1; clearTimeout(tb); tb = setTimeout(() => { b.style.opacity = 0; }, 3200); }
   let calme = 0;
-  function reveil() { document.body.classList.remove('calme'); clearTimeout(calme); calme = setTimeout(() => { if ($('panneau').hidden && $('catalogue').hidden) document.body.classList.add('calme'); }, 6000); }
+  function reveil() {
+    document.body.classList.remove('calme'); clearTimeout(calme);
+    calme = setTimeout(() => { if (espace === 'spectacle' && PANNEAUX.every((p) => $(p).hidden) && $('magasin').hidden) document.body.classList.add('calme'); }, 6000);
+  }
   ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, reveil, { capture: true }));
   document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') reveil(); });
 
-  // ───── gestes sur le ciel ─────
+  // ───── gestes sur le ciel (spectacle et magasin) ─────
   const scene = $('scene');
   let doigt = null;
   scene.addEventListener('pointerdown', (e) => {
-    if (!$('catalogue').hidden) { fermerCatalogue(); return; }
-    if (!$('panneau').hidden) { $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }
-    scene.setPointerCapture && scene.setPointerCapture(e.pointerId);
+    if (espace === 'bac') { fermerMenu(); return; }
+    fermerMenu();
+    if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return; }
+    try { scene.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
     doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now() };
-    M.tirer(piece, e.clientX, e.clientY);
+    const id = espace === 'magasin' && ficheId ? ficheId : pieceCour;
+    M.tirer(id, e.clientX, e.clientY, placementDe(id));
   });
   scene.addEventListener('pointermove', (e) => { if (doigt && e.pointerId === doigt.id) { doigt.x = e.clientX; doigt.y = e.clientY; } });
   const lacher = (e) => { if (doigt && e.pointerId === doigt.id) doigt = null; };
   scene.addEventListener('pointerup', lacher); scene.addEventListener('pointercancel', lacher);
-  // garder le doigt : une salve ; le glisser : une traînée de pièces
   (function salve() {
     requestAnimationFrame(salve);
-    if (!doigt) return;
+    if (!doigt || espace === 'bac') return;
     const now = performance.now(), dist = Math.hypot(doigt.x - doigt.lx, doigt.y - doigt.ly);
-    if (now - doigt.t > 480 || dist > 70) { M.tirer(piece, doigt.x, doigt.y); doigt.t = now; doigt.lx = doigt.x; doigt.ly = doigt.y; }
+    if (now - doigt.t > 520 || dist > 70) { const id = espace === 'magasin' && ficheId ? ficheId : pieceCour; M.tirer(id, doigt.x, doigt.y, placementDe(id)); doigt.t = now; doigt.lx = doigt.x; doigt.ly = doigt.y; }
   })();
 
   // ───── clavier ─────
   document.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
-    if (k === '1' || k === '2') { const v = k === '1' ? 'lac' : 'remparts'; M.regler({ decor: v }); memo.decor = v; garder(); majDecor(); }
+    if (k === '1') allerA('spectacle'); else if (k === '2') allerA('magasin'); else if (k === '3') allerA('bac');
     else if (k === ' ') { e.preventDefault(); $('bPause').click(); }
-    else if (k === 'c') { $('bPiece').click(); }
-    else if (k === 'f') { $('bPlein').click(); }
-    else if (k === 's') { $('bSon').click(); }
-    else if (k === 'n') { $('bFinal').click(); }
-    else if (k === 'escape') { fermerCatalogue(); $('panneau').hidden = true; }
+    else if (k === 'f') $('bPlein').click(); else if (k === 's') $('bSon').click(); else if (k === 'n') $('bFinal').click();
+    else if (k === 'escape') { fermerTout(); if (espace === 'magasin') allerA('spectacle'); }
+    else if (espace === 'bac') {
+      const B = AB.bac;
+      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) B.refaire(); else B.annuler(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); B.refaire(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); B.dupliquer(); }
+      else if (k === 'delete' || k === 'backspace') B.supprimer();
+    }
   });
 
   // ───── chapitre du spectacle ─────
   setInterval(() => {
-    const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null;
-    $('tSous').textContent = ch ? ch.nom : 'à vous de tirer';
-  }, 500);
+    let t = '';
+    if (espace === 'spectacle') { const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null; t = ch ? ch.nom : 'à vous de tirer'; }
+    else if (espace === 'magasin') t = MAG.PIECES.length + ' pièces · ' + MAG.FAMILLES.length + ' familles';
+    else if (espace === 'bac') { const B = AB.bac, n = B.objets.length, f = B.objets.filter((o) => o.etat !== 'pret').length; t = n + ' pièce' + (n > 1 ? 's' : '') + (f ? ' · ' + f + ' allumée' + (f > 1 ? 's' : '') : '') + (B.meches.length ? ' · ' + B.meches.length + ' mèche' + (B.meches.length > 1 ? 's' : '') : ''); }
+    $('tSous').textContent = t;
+    if (espace === 'bac') { const B = AB.bac; const sig = B.sel.size + ':' + B.aRemettre() + ':' + B.peutAnnuler() + ':' + B.peutRefaire() + ':' + B.ordre.length + ':' + B.objets.length; if (sig !== majActionsBac.sig) { majActionsBac.sig = sig; majActionsBac(); } }
+  }, 400);
 
   // ───── écran gardé allumé ─────
   let verrou = null;
   async function veiller() { try { if (!verrou && navigator.wakeLock && !document.hidden) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch (e) { verrou = null; } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && premierGeste) veiller(); });
 
-  choisir(piece); majDecor(); majSpect(); majQ(); majSon(); reveil();
+  choisir(pieceCour); majQ(); majSon(); majTitre(); reveil();
+  const e0 = params.get('espace'); if (e0 === 'magasin' || e0 === 'bac') allerA(e0);
   if (M.etat().mode !== 'gl') bulle('Rendu simplifié : ce navigateur n’offre pas WebGL2');
-  window.__artifice = { M, choisir, essai, motif, ouvrirCatalogue, fermerCatalogue, piece: () => piece };
+  window.__artifice = { M, AB, V, allerA, choisir, essai, ouvrirFiche, fermerFiche, exemple, poserAuBac, espace: () => espace, cfg, ouvrirMagasin, remplirGrille };
 })();

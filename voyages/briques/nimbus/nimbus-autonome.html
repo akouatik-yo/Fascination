@@ -2626,6 +2626,7 @@ uniform sampler2D uTrans;
 uniform sampler2D uMoonTex;
 uniform sampler2D uSkyView;
 uniform sampler2D uCloudLayer;
+uniform vec2 uCloudTexel;
 uniform sampler2D uVolume;
 uniform sampler2D uPolar;
 uniform sampler2D uRange;
@@ -4285,7 +4286,16 @@ void main() {
   if(uFair>0.0) sky=maritimeSky(sky,rd);
   vec4 clouds=vec4(0.0);
   if (uClouds>1.5) clouds=fairClouds(rd);
-  else if (uClouds>0.5) clouds=texture2D(uCloudLayer,layerUV);
+  else if (uClouds>0.5) {
+    clouds=texture2D(uCloudLayer,layerUV);
+    // définition réduite (processeur graphique lent) : la couche des nuages en volume n'a que 16 pas et peu d'images
+    // de lissage ; un filtre en tente sur 3 × 3 texels (4 lectures bilinéaires) efface la trame de la gigue
+    if (uDetail<0.45 && uCloudTexel.x>0.0) {
+      vec2 o=uCloudTexel*0.75;
+      clouds=clouds*0.36+0.16*(texture2D(uCloudLayer,layerUV+o)+texture2D(uCloudLayer,layerUV-o)
+        +texture2D(uCloudLayer,layerUV+vec2(o.x,-o.y))+texture2D(uCloudLayer,layerUV+vec2(-o.x,o.y)));
+    }
+  }
   float vis=sat(1.0-clouds.a);
   float sheet=sat(uMid.w*step(1.5,uMid.x)*0.65+uLow.w*(abs(uLow.x-2.0)==1.0 ? 1.0:0.0));
   float cover=sat(uLow.w*0.55+uMid.w*0.27+sheet*0.46);
@@ -4559,6 +4569,7 @@ class SkyRenderer {
     gl.uniform1f(u.uFair,st.fairDay);
     gl.uniform1f(u.uDetail,this.quality==='low' || this.dprScale<0.68 ? 0.30 : (this.dprScale<0.88?0.60:1));
     gl.uniform1f(u.uHistory,history);
+    gl.uniform2f(u.uCloudTexel,this.buffers?1/this.buffers[0].w:0,this.buffers?1/this.buffers[0].h:0);
     gl.uniform1f(u.uJitter,(this.frameIndex*0.61803398875)%1);
     gl.uniform1f(u.uTime, st.cloudTime);
     gl.uniform1f(u.uEvo, st.evoTime);
@@ -4648,7 +4659,9 @@ class SkyRenderer {
         Math.abs(old.sunDir[1]-st.sunDir[1])<0.009 && Math.abs(old.cloudTime-st.cloudTime)<2 && !app.scrubbing;
       this.bind(6,this.volume||this.empty);
       this.bind(5,this.buffers[0].tex);
-      this.draw(this.cloudPass,this.buffers[1],st,still ? 0.77:0);
+      // en définition réduite, un lissage plus long (moins de pas par image, plus d'images moyennées)
+      const low=this.quality==='low' || this.dprScale<0.68;
+      this.draw(this.cloudPass,this.buffers[1],st,still ? (low?0.86:0.77):0);
       this.buffers.reverse();
       cloudImage=this.buffers[0].tex;
       this.frameIndex++;

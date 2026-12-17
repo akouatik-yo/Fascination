@@ -202,3 +202,7 @@ Retouche (même jour) : une sixième image, **la côte** (`NIMBUS_DECORS.cote`, 
 
 Vérifié (Chromium sans tête, SwiftShader) : parcours des 29 scènes et des 8 salles à 390 × 844 et 1280 × 800 (fichier autonome) et à 1280 × 800 (`index.html`) : zéro erreur ou avertissement de la page, zéro requête réseau. Captures avant / après des scènes touchées dans le scratchpad de la session (`images-nimbus/captures/`). Limites : aucune connue après la retouche ; rien n'est encore vu sur tablette.
 
+## Trame des cumulonimbus en définition réduite (retouche du 17/12/2026)
+
+La trame en points au bord des Cb (« L'heure de la grêle », « L'averse du dernier rayon », l'enclume) restait visible sous SwiftShader. Ce n'est pas un défaut de capture : toutes les images étaient bien lissées (`uHistory` 0,77 à chaque image), mais la qualité « Auto » descend à la définition 0,54, donc au mode à 16 pas, et la couche des nuages n'a plus que 375 × 234 texels agrandis environ 3,4 fois. En pleine définition et après plusieurs secondes en pause, la trame disparaît. Une tablette dont la cadence tombe sous 23 i/s passe dans ce même mode, d'où la correction, réservée à ce mode (`uDetail` < 0,45) : un filtre en tente de 3 × 3 texels (4 lectures bilinéaires) quand le rendu lit la couche des nuages, et un lissage temporel plus long (0,86 au lieu de 0,77, avec le même rejet quand la couverture change). La cadence est inchangée (mêmes nombres d'images rendues sur 4 s : 23, 17 et 20 pour la grêle, le dernier rayon et l'enclume) ; la pleine définition n'est pas touchée.
+

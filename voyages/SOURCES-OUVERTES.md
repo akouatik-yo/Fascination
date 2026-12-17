@@ -274,3 +274,8 @@ Inventaire des briques open source présentes dans le module reçu (un ciel et u
 
 ### 8.4 Conclusion pour la question de départ
 Aucune brique nouvelle du lot 5 ne justifie une amélioration assistée par IA : SunCalc vient d'être réécrit par son auteur (il fallait seulement monter de version et adapter les unités), les dépôts de ciel sont figés mais finis, les autres ne sont que des références. Le gain du lot est dans **nos briques** : `LUMIERE` (`briques/nimbus/nimbus-lumiere.js`) rassemble en un seul module réutilisable le halo en pyramide, la persistance, la lumière portée, les reflets et le tirage AgX, branché sur un dessin 2D inchangé (voir `BRIQUES.md`, lot 5).
+
+## Mise à jour du 17/12/2026 (lot 6)
+- Astronomy Engine 2.1.19 (MIT) : adopté dans `nimbus`, `artifice` et `sable` (+116 Ko par brique ; élagage possible).
+- SunCalc 2.1.4 (BSD-2-Clause) : retiré de ces trois briques, n'est plus livré.
+- Carte de la Lune de Solar System Scope (CC BY 4.0) : adoptée, dérivée en 512 × 256 px.

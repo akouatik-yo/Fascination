@@ -234,7 +234,7 @@
     <h3>Image</h3>
     <div class="ligne"><label>Décor</label><div class="seg" id="segDecor"><button data-v="etang">l’étang</button><button data-v="baie">la baie</button></div></div>
     <div class="ligne"><label for="iNuit">Nuit</label><input type="range" id="iNuit" min="0.2" max="0.9" step="0.02" value="0.42"><output id="oNuit"></output></div>
-    <div class="ligne"><label>La Lune</label><div class="seg" id="segLune"><button data-v="reelle">réelle</button><button data-v="origine">d’origine</button></div></div>
+    <div class="ligne"><label>La Lune et les planètes</label><div class="seg" id="segLune"><button data-v="reelle">réelle</button><button data-v="origine">d’origine</button></div></div>
     <p class="note" id="nLune"></p>
     <div class="ligne"><label for="iTrainee">Traînées</label><input type="range" id="iTrainee" min="0.4" max="2" step="0.05" value="1"><output id="oTrainee"></output></div>
     <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
@@ -257,7 +257,7 @@
     <h3>Les trois espaces</h3>
     <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : posez les pièces sur la plage, reliez-les par des mèches, allumez-les ; les étincelles et les souffles allument les voisines. <b>Compositeur</b> : écrivez votre spectacle sur une frise du temps — chaque pièce à sa place sur l’étang, calée sur son allumage ou sur son éclat ; salves, sections, tempo, musique de l’appareil ; enregistrez, exportez, rejouez en plein écran.</p>
     <h3>Crédits</h3>
-    <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Une seule bibliothèque tierce, pour la Lune : <b>SunCalc 2.1.4</b> (© 2026 Volodymyr Agafonkin, licence BSD 2 clauses ; texte complet dans <code>LICENCE-suncalc-BSD-2.txt</code> et en tête de <code>suncalc-2.1.4.js</code>). Le calcul se fait sur l’appareil, pour un lieu par défaut (centre de la France), sans jamais demander la position. Détail : <code>voyages/CREDITS.md</code>.</p>
+    <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Une seule bibliothèque tierce, pour le Soleil, la Lune et les planètes : <b>Astronomy Engine 2.1.19</b> (© 2019-2023 Don Cross, licence MIT ; texte dans <code>LICENCE-astronomy-engine-MIT.txt</code> et en tête de <code>astronomy.min.js</code>). Carte de la Lune : Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ (réduite à 512 × 256 px et passée en niveaux de gris). Le calcul se fait sur l’appareil, pour un lieu par défaut (centre de la France), sans jamais demander la position. Détail : <code>voyages/CREDITS.md</code>.</p>
   </div>
 </section>
 
@@ -267,7 +267,8 @@
 <div class="bulle" id="bulle" style="opacity:0"></div>
 <div id="vignettes" aria-hidden="true"></div>
 
-<script src="suncalc-2.1.4.js"></script>
+<script src="astronomy.min.js"></script>
+<script src="lune-carte.js"></script>
 <script src="ciel-reel.js"></script>
 <script src="artifice-couleurs.js"></script>
 <script src="artifice-glsl.js"></script>

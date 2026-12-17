@@ -105,7 +105,7 @@
   <div class="ligne"><label>Filet</label><div class="seg" id="segDebit"><button data-v="0">arrêt</button><button data-v="0.6">fin</button><button data-v="1">moyen</button><button data-v="1.6">large</button></div></div>
   <div class="ligne" data-pour="archipel"><label>Pluie</label><div class="seg" id="segPluie"><button data-v="arret">non</button><button data-v="lente">lente</button><button data-v="moyenne">moy.</button><button data-v="averse">averse</button><button data-v="auto">auto</button></div></div>
   <div class="ligne" data-pour="dunes" style="flex-wrap:wrap"><label>Lumière</label><div class="seg" id="segLum"><button data-v="reelle">à l’heure</button><button data-v="couchant">couchant</button><button data-v="rasante">rasante</button><button data-v="lune">lune</button></div></div>
-  <div class="ligne" data-pour="archipel"><label>La Lune</label><div class="seg" id="segLuneA"><button data-v="reelle">réelle</button><button data-v="origine">d’origine</button></div></div>
+  <div class="ligne" data-pour="archipel"><label>La Lune et les planètes</label><div class="seg" id="segLuneA"><button data-v="reelle">réelle</button><button data-v="origine">d’origine</button></div></div>
   <p class="note" id="nCiel"></p>
   <div class="ligne"><label for="iAuto">Le filet se promène seul</label><input type="checkbox" id="iAuto" checked></div>
   <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
@@ -116,11 +116,12 @@
   <div class="ligne"><label for="iEclats">Éclats du quartz</label><input type="checkbox" id="iEclats" checked></div>
   <div class="boutons"><button id="bPause">Pause</button><button id="bPlein">Plein écran</button><button id="bNouveau">Nouveau paysage</button></div>
   <p class="note" id="nScene"></p>
-  <p class="note">Un champ de hauteur de 64 000 cases et des milliers de grains, calculés sur l’appareil sans réseau : une pente tient jusqu’à ~37°, puis cède et ne s’arrête qu’à ~31° ; le vent déplace le sable par paquets et fait migrer les dunes. Voir NOTES.md pour les crédits. La position du Soleil et de la Lune vient de <b>SunCalc 2.1.4</b> (© 2026 Volodymyr Agafonkin, licence BSD 2 clauses ; texte complet dans <code>LICENCE-suncalc-BSD-2.txt</code> et en tête de <code>suncalc-2.1.4.js</code>), calculée sur l’appareil pour un lieu par défaut (centre de la France) : la position de la personne n’est jamais demandée.</p>
+  <p class="note">Un champ de hauteur de 64 000 cases et des milliers de grains, calculés sur l’appareil sans réseau : une pente tient jusqu’à ~37°, puis cède et ne s’arrête qu’à ~31° ; le vent déplace le sable par paquets et fait migrer les dunes. Voir NOTES.md pour les crédits. La position du Soleil, de la Lune et des planètes vient d’<b>Astronomy Engine 2.1.19</b> (© 2019-2023 Don Cross, licence MIT ; texte dans <code>LICENCE-astronomy-engine-MIT.txt</code> et en tête de <code>astronomy.min.js</code>), calculée sur l’appareil pour un lieu par défaut (centre de la France) : la position de la personne n’est jamais demandée. Carte de la Lune : Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ (réduite à 512 × 256 px et passée en niveaux de gris).</p>
 </div>
 <div class="bulle" id="bulle" style="opacity:0"></div>
 
-<script src="suncalc-2.1.4.js"></script>
+<script src="astronomy.min.js"></script>
+<script src="lune-carte.js"></script>
 <script src="ciel-reel.js"></script>
 <script src="sable-noyau.js"></script>
 <script src="sable-suspendu.js"></script>

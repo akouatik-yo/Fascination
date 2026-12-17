@@ -460,3 +460,7 @@ Le module reçu était déjà une fusion (un ciel en volume et un théâtre de l
 - **SunCalc 2.1.4** (V. Agafonkin, BSD-2-Clause, 10/11/2026) : Soleil et Lune réels à l'heure de l'appareil, lieu par défaut au centre de la France. Utilisé par `artifice` (Lune réelle : phase, bord éclairé, chemin de lune) et `sable` (lumière des Dunes à l'heure, Lune de l'Archipel). Copie sans modification, avis dans chaque brique. Pas dans `lave` ni `feu` (intérieurs).
 - **Photo sans les commandes** (idée de Nimbus) : bouton juste avant « Réglages » et touche P dans `lave`, `feu`, `sable`, `artifice`.
 - **Phase à deux lobes** (lightest/clouds, MIT, via Nimbus) : essayée sur la fumée d'artifice et la poussière du sable, non retenue (pas de gain visible à contre-jour).
+
+### Lot 6, apports d'Astéria
+- `nimbus`, `artifice`, `sable` : Astronomy Engine remplace SunCalc (une seule bibliothèque d'éphémérides, écart < 0,1° astre levé) ; planètes réelles à l'œil nu dans les ciels de nuit (points fixes, teinte et éclat d'après la magnitude) ; Lune aux vraies mers (carte Solar System Scope), libration et axe exacts.
+- `nimbus` : deux scènes « La prochaine éclipse » (Soleil, Lune), recherchées par Astronomy Engine à l'ouverture depuis la date de l'appareil.

@@ -123,11 +123,11 @@ vec3 merFond(vec3 d){
 }
 #endif
 #ifdef ARCHIPEL
-// [Lot 5] la lune d'après sa phase réelle : disque éclairé du côté du soleil (terminateur adouci), mers, lumière cendrée, halo.
+// [Lot 5] la lune d'après sa phase réelle : disque éclairé du côté du soleil (terminateur adouci), vraies mers (carte de la lune), lumière cendrée, halo.
 // Le disque est dessiné autour de uMoonDir (qui peut différer de la direction de la lumière : le décor garde son éclairage d'origine) ;
-// la face lunaire est dessinée nord en haut puis tournée comme dans le ciel (angle parallactique).
-uniform vec3 uMoonDir, uMoonCol; uniform vec4 uMoonPh; uniform vec2 uMoonRot;
-float merL(vec2 m, vec2 c, vec2 e){ vec2 q = (m - c) / e; return exp(-dot(q, q)); }
+// [Lot 6] la normale de l'écran (x à droite, y vers le zénith, z vers l'œil) est portée dans le repère de la lune (libration et axe compris) pour lire la carte.
+uniform vec3 uMoonDir, uMoonCol, uMoonX, uMoonY, uMoonZ; uniform vec4 uMoonPh; uniform sampler2D uMoonT;
+uniform vec4 uPlD[5], uPlC[5];      // les planètes : direction et rayon du point (radians) ; teinte et éclat (0 : sous l'horizon)
 vec3 luneReelle(vec3 d){
   if (uMoonPh.w <= 0.) return vec3(0.);
   float s = dot(d, uMoonDir);
@@ -137,17 +137,24 @@ vec3 luneReelle(vec3 d){
   float lr = length(q), px = .05;
   vec3 c = uMoonCol * (exp(-lr * .6) * .03 + exp(-lr * .2) * .006) * (.3 + .7 * uMoonPh.w) * smoothstep(.97, .995, s);
   if (lr < 1. + px * 2.){
-    vec2 m = vec2(q.x * uMoonRot.x - q.y * uMoonRot.y, q.x * uMoonRot.y + q.y * uMoonRot.x);
     float bord = smoothstep(1. + px, 1. - px, lr);
-    vec3 n = vec3(m, sqrt(max(1. - dot(m, m), 0.)));
-    float si = sqrt(max(1. - uMoonPh.z * uMoonPh.z, 0.));
-    float lit = smoothstep(-.03, .12, dot(n, vec3(uMoonPh.xy * si, uMoonPh.z)));
-    float mer = merL(m, vec2(-.30, .50), vec2(.22, .17)) + merL(m, vec2(.24, .46), vec2(.14, .12)) + merL(m, vec2(.42, .18), vec2(.2, .13))
-              + merL(m, vec2(.72, .30), vec2(.09, .07)) + merL(m, vec2(.62, -.15), vec2(.12, .14)) + merL(m, vec2(-.62, .12), vec2(.3, .3))
-              + merL(m, vec2(-.27, -.36), vec2(.17, .13)) + merL(m, vec2(-.55, -.36), vec2(.09, .09)) + merL(m, vec2(-.02, .84), vec2(.3, .05));
-    float alb = 1. - .36 * clamp(mer, 0., 1.) + .3 * exp(-dot(m - vec2(-.15, -.78), m - vec2(-.15, -.78)) * 600.);
+    vec3 n = vec3(q, sqrt(max(1. - dot(q, q), 0.)));
+    vec3 b = vec3(dot(uMoonX, n), dot(uMoonY, n), dot(uMoonZ, n));
+    float tx = texture(uMoonT, vec2(atan(b.y, b.x) * .15915494 + .5, asin(clamp(b.z, -1., 1.)) * .31830989 + .5)).r;
+    float lit = smoothstep(-.03, .12, dot(n, uMoonPh.xyz));
+    float alb = .1 + 1.05 * pow(tx, 1.25);
     float cendre = .02 * (1. - uMoonPh.z);                                         // la lumière cendrée, surtout près de la nouvelle lune
     c += bord * uMoonCol * alb * (lit + (1. - lit) * cendre * vec3(.8, .95, 1.4));
+  }
+  return c;
+}
+// [Lot 6] les planètes à l'œil nu : des points fixes, nets (ni scintillement ni aigrettes), un très léger halo ; plus vifs que les étoiles, jamais criards
+vec3 planetes(vec3 d){
+  vec3 c = vec3(0.);
+  for (int i = 0; i < 5; i++){
+    if (uPlC[i].w <= 0. || dot(d, uPlD[i].xyz) < .99) continue;
+    vec3 cr = cross(d, uPlD[i].xyz); float a2 = dot(cr, cr), r = uPlD[i].w;
+    c += uPlC[i].rgb * uPlC[i].w * (exp(-a2 / (r * r)) + .1 * exp(-sqrt(a2) / (r * 3.5)));
   }
   return c;
 }
@@ -450,6 +457,7 @@ void main(){
     float star = smoothstep(.9975, 1., hs) * smoothstep(.45, .0, length(f)) * smoothstep(-.05, .2, d.y);
     float tw = .6 + .4 * sin(uTime * (1. + hs * 3.) + hs * 40.);
     c += vec3(.75, .82, 1.) * star * tw * 1.6;
+    c += planetes(d) * smoothstep(-.05, .06, d.y);
     float bande = exp(-pow(dot(d, normalize(vec3(.3, .2, -1.))) * 3., 2.)) * smoothstep(0., .3, d.y);
     c += vec3(.03, .035, .06) * bande * (.6 + .8 * vnoise(d.xy * 18. + d.z * 7.));
   }

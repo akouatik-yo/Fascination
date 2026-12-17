@@ -275,3 +275,8 @@ Produites avec l'outil de génération d'images d'OpenAI (Codex, compte de l'ate
 | sable (Archipel) | bronze | plaque de bronze ancien patiné au vert-de-gris, vue de face, lumière uniforme ; rendu raccordable | 17/12/2026 | `briques/sable/sable-images.js` |
 
 Les vignettes `medusa`, `crystal`, `ile_reference`, `ile_lastray` et `fun` de Nimbus sont tirées du rendu du module avec ces images.
+
+## Lot 6, apports d'Astéria aux autres briques (17/12/2026)
+
+- Carte de la Lune : « Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ ». Réduite à 512 × 256 px et passée en niveaux de gris (`lune-carte.js`), utilisée dans `nimbus`, `artifice` et `sable`.
+- Astronomy Engine 2.1.19 — Don Cross — MIT — https://github.com/cosinekitty/astronomy : positions du Soleil, de la Lune et des planètes, éclipses ; `astronomy.min.js` livré tel quel dans `nimbus`, `artifice` et `sable`. Remplace SunCalc dans ces trois briques.

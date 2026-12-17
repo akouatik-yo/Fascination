@@ -261,7 +261,8 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, vbG); gl.bufferSubData(gl.ARRAY_BUFFER, 0, img.g, 0, img.ng * 12);
       nG = img.ng;
     }
-    let nG = 0;
+    let nG = 0, texLune = null;
+    const SANS_PL = new Float32Array(20);
     const lier = (unite, t) => { gl.activeTexture(gl.TEXTURE0 + unite); gl.bindTexture(gl.TEXTURE_2D, t); };
     function uScene(P, s) {
       const u = P.u;
@@ -282,7 +283,11 @@
         const m = s.lune;
         gl.uniform4f(u.uMoonPh, m ? m.ph[0] : 0, m ? m.ph[1] : 0, m ? m.ph[2] : 1, m ? m.ph[3] : 0);
         gl.uniform3f(u.uMoonDir, m ? m.dir[0] : 0, m ? m.dir[1] : 1, m ? m.dir[2] : 0); gl.uniform3f(u.uMoonCol, m ? m.col[0] : 0, m ? m.col[1] : 0, m ? m.col[2] : 0);
-        gl.uniform2f(u.uMoonRot, m ? m.rot[0] : 1, m ? m.rot[1] : 0);
+        const M = m ? m.rep : [1, 0, 0, 0, 1, 0, 0, 0, 1];      // [lot 6] l'écran vers le repère de la lune (lignes), et la carte
+        gl.uniform3f(u.uMoonX, M[0], M[1], M[2]); gl.uniform3f(u.uMoonY, M[3], M[4], M[5]); gl.uniform3f(u.uMoonZ, M[6], M[7], M[8]);
+        if (!texLune) texLune = window.CIEL_REEL.textureLune(gl, 11);
+        gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, texLune); gl.uniform1i(u.uMoonT, 11);
+        gl.uniform4fv(u.uPlD, s.planetes ? s.planetes.d : SANS_PL); gl.uniform4fv(u.uPlC, s.planetes ? s.planetes.c : SANS_PL);
       }
     }
     let frame = 0;
@@ -759,7 +764,7 @@
       return c;
     }
     /* ───── [Lot 5] le ciel réel ─────
-       Dunes, lumière « réelle » : le Soleil (le jour), la Lune (la nuit) de SunCalc, à l'heure de l'appareil et pour le lieu par
+       Dunes, lumière « réelle » : le Soleil (le jour), la Lune (la nuit) d'Astronomy Engine, à l'heure de l'appareil et pour le lieu par
        défaut (ciel-reel.js). Archipel : la Lune réelle (phase, position) en disque dans le ciel, et son éclat qui suit la phase.
        Le beau prime sur le réel :
        - la hauteur du Soleil est compressée dans [3°, 25°] (jamais de midi plat : un soleil haut garde les ombres longues de
@@ -814,14 +819,37 @@
       const nx = 0.55 * Math.tanh(1.1 * u), ny = 0.58 + 0.2 * (1 - Math.exp(-Math.max(0, L.alt) / 30));
       const a = xf(IVP, nx, ny, -1), b = xf(IVP, nx, ny, 1), d = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
       const chaud = lisse(0, 14, L.alt), t0 = [1, 0.72, 0.45], t1 = [1, 0.95, 0.84];
-      const ang = L.angle * rad, pa = L.parallactique * rad;
-      return { dir: d, ph: [-Math.sin(ang), Math.cos(ang), 2 * L.fraction - 1, vis], rot: [Math.cos(pa), Math.sin(pa)], col: t0.map((x, i) => (x + (t1[i] - x) * chaud) * 0.9 * vis) };
+      return { dir: d, ph: [L.soleilEcran[0], L.soleilEcran[1], L.soleilEcran[2], vis], rep: L.repere, col: t0.map((x, i) => (x + (t1[i] - x) * chaud) * 0.9 * vis) };
+    }
+    // [lot 6] les planètes à l'œil nu, placées comme la Lune (azimut replié, hauteur compressée) : points fixes, plus vifs que les étoiles sans crier
+    function planetesPlacees(E) {
+      if (!IVP) return null;
+      const lu = E.lune, mvis = lisse(-0.8, 3, lu.alt), tv = Math.tan(fovCourant / 2), asp = canvas.width / canvas.height;
+      const dul = (((lu.az - 180) % 360) + 540) % 360 - 180, ul = Math.max(-1.3, Math.min(1.3, dul / 95));
+      const mx = 0.55 * Math.tanh(1.1 * ul), my = 0.58 + 0.2 * (1 - Math.exp(-Math.max(0, lu.alt) / 30)), rm = 0.03 / tv;      // le disque de la Lune en unités d'écran (hauteur : 2)
+      const d = new Float32Array(20), c = new Float32Array(20), H = canvas.height, pxAng = 1 / (H * 0.5 / Math.tan(fovCourant / 2)), k = Math.max(0.7, H / 1000);
+      (E.planetes || []).forEach((q, i) => {
+        const vis = lisse(-0.8, 3, q.alt); if (vis <= 0) return;
+        const du = (((q.az - 180) % 360) + 540) % 360 - 180, u = Math.max(-1.3, Math.min(1.3, du / 95));
+        let nx = 0.55 * Math.tanh(1.1 * u), ny = 0.58 + 0.2 * (1 - Math.exp(-Math.max(0, q.alt) / 30));
+        if (mvis > 0) {       // le beau prime : une planète ne se pose jamais sur le disque de la Lune (le ciel est replié : 3,4 rayons au moins)
+          let dx = (nx - mx) * asp, dy = ny - my, dm = Math.hypot(dx, dy); const mini = 3.4 * rm;
+          if (dm < mini) { if (dm < 1e-4) { dx = 0.6; dy = -0.8; dm = 1; } nx = mx + dx / dm * mini / asp; ny = my + dy / dm * mini; }
+        }
+        const a = xf(IVP, nx, ny, -1), b = xf(IVP, nx, ny, 1), v = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+        const bas = lisse(0, 12, q.alt), ext = 0.4 + 0.6 * bas;
+        const eclat = Math.min(1.5, Math.max(0.4, 0.45 + 0.22 * (1.5 - q.mag))) * ext * vis * 1.25;
+        const rayon = k * Math.min(1.7, Math.max(0.85, 0.95 + 0.11 * (1.5 - q.mag))) * pxAng;
+        d.set([v[0], v[1], v[2], rayon], i * 4);
+        c.set([q.couleur[0], q.couleur[1] * (0.8 + 0.2 * bas), q.couleur[2] * (0.55 + 0.45 * bas), eclat], i * 4);
+      });
+      return { d, c };
     }
     function cielDuMoment() {
       const E = (cfg.scene === 'archipel' ? cfg.lunea !== 'origine' : cfg.lumiere === 'reelle') ? etatCiel() : null;
       if (!E) return { L: cfg.scene === 'archipel' ? SCENES.archipel.lumiere : LUMIERES[cfg.lumiere] || LUMIERES.couchant, lune: null };
       if (!cielL || cielL.scene !== cfg.scene) cielL = { scene: cfg.scene, L: cfg.scene === 'archipel' ? lumiereArchipel(E) : lumiereDunes(E) };
-      return { L: cielL.L, lune: cfg.scene === 'archipel' ? lunePlacee(E) : null };
+      return { L: cielL.L, lune: cfg.scene === 'archipel' ? lunePlacee(E) : null, planetes: cfg.scene === 'archipel' ? planetesPlacees(E) : null };
     }
     // la boucle d'affichage
     let tAff = 0, dernierT = performance.now();
@@ -845,7 +873,7 @@
       if (rendu) {
         if (rendu.perdu()) return;
         rendu.dessiner({
-          L, lune: ciel.lune, pal: S.palLin || (S.palLin = new Float32Array([].concat(...S.pal.map(lin)))), bed: S.bedLin || (S.bedLin = lin(S.bed)), glow: S.glow, mist: S.mist || [0, 0, 0],
+          L, lune: ciel.lune, planetes: ciel.planetes, pal: S.palLin || (S.palLin = new Float32Array([].concat(...S.pal.map(lin)))), bed: S.bedLin || (S.bedLin = lin(S.bed)), glow: S.glow, mist: S.mist || [0, 0, 0],
           cam: camPos, VP, IVP, t: derniere.t + tau, scene: cfg.scene, mix, tau,
           filet: [f[0], f[1], f[3], f[4]], curseur: cu, curCol: COUL_OUTIL[cfg.outil] || COUL_OUTIL.sculpter, curseurPl: cu, curK,
           focus, expo: L.expo, halo: 0.1 * cfg.halo, air: cfg.poussiere, poussiere: 0.4 + 0.6 * cfg.poussiere, dof: 2.2 * cfg.profondeur, dofGrain: 0.9 * cfg.profondeur,

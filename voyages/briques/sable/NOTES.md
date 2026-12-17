@@ -17,7 +17,7 @@ Ouvrir `index.html` (scripts séparés) ou `sable-autonome.html` (un seul fichie
 | `index.html` | la page et sa feuille de style | 14 Ko |
 | `sable-autonome.html` | tout ce qui précède dans un seul fichier | 522 Ko |
 
-Une seule bibliothèque tierce depuis le lot 5 : SunCalc 2.1.4, pour le Soleil et la Lune (BSD-2-Clause, `LICENCE-suncalc-BSD-2.txt`, voir « Lot 5, apports de Nimbus ») ; aucune autre. Pour les essais : `window.__sable` (état, cases du champ, projection à l'écran) et un paramètre de diagnostic `?sans=terrain,halo,air,grains,relief,loin,ciel,compo,envoi,calcul` qui saute des passes pour mesurer leur coût ; `?scene=archipel` et `?lumiere=rasante|lune` ouvrent directement une scène ou une lumière. Crédits et provenance : `voyages/CREDITS.md`, section « Lot 3 — sable ».
+Une seule bibliothèque tierce depuis le lot 6 : Astronomy Engine 2.1.19, pour le Soleil, la Lune et les planètes (MIT, `LICENCE-astronomy-engine-MIT.txt`, voir « Lot 6, apports d'Astéria » ; elle a remplacé SunCalc) ; aucune autre. Pour les essais : `window.__sable` (état, cases du champ, projection à l'écran) et un paramètre de diagnostic `?sans=terrain,halo,air,grains,relief,loin,ciel,compo,envoi,calcul` qui saute des passes pour mesurer leur coût ; `?scene=archipel` et `?lumiere=rasante|lune` ouvrent directement une scène ou une lumière. Crédits et provenance : `voyages/CREDITS.md`, section « Lot 3 — sable ».
 
 ## Inventaire des quatre versions (avant fusion)
 
@@ -205,7 +205,7 @@ Sources : `sable-page.js`, `sable-moteur.js`, `sable-noyau.js`, `sable-suspendu.
 
 Trois apports ciblés tirés de l'analyse de Nimbus (liste A, rangs A1 à A3). Sources : `sable-glsl.js`, `sable-moteur.js`, `sable-page.js`, `index.html` ; nouveaux : `suncalc-2.1.4.js` et `ciel-reel.js` (chargés en premier par `index.html`), `LICENCE-suncalc-BSD-2.txt` ; `sable-autonome.html` reconstruit (le script d'assemblage du lot 3 redonne octet pour octet le fichier d'avant).
 
-### A1 — Soleil et Lune réels (SunCalc 2.1.4)
+### A1 — Soleil et Lune réels (SunCalc 2.1.4, remplacé au lot 6 par Astronomy Engine : voir « Lot 6, apports d'Astéria »)
 
 **Licence de SunCalc, vérifiée dans le paquet** (`npm pack suncalc@2.1.4`, version publiée le 10/11/2026, vérifiée le 17/12/2026) : le `package.json` du paquet ne porte **pas** de champ `license` ; le fichier `LICENSE` du paquet commence par la ligne « Copyright (c) 2026, Volodymyr Agafonkin » suivie de « All rights reserved. », puis reprend le texte BSD 2 clauses (conserver l'avis dans le code source redistribué, le reproduire dans la documentation en cas de redistribution binaire, exclusion de garantie « THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" … »). Le texte complet est dans `LICENCE-suncalc-BSD-2.txt` et en tête de `suncalc-2.1.4.js` (donc aussi dans le fichier autonome), et un avis figure dans le panneau d'informations de la page.
 
@@ -253,3 +253,20 @@ Sources : `sable-images.js` (nouveau, chargé avant `sable-glsl.js` par `index.h
 
 **Vérifié** (Chromium sans tête, SwiftShader, 390 × 844 et 1280 × 800, autonome et `index.html`) : Dunes (couchant, lune) et Archipel, zéro erreur console, zéro requête réseau ; les Dunes sont inchangées (écart moyen 1,7 à 3,7 niveaux sur 255 entre deux captures : l'animation). Cadence de l'Archipel (390 × 844, passages alternés) : 6,8–6,9 avant, 6,2–6,8 après. Captures et planches : bloc-notes `images-sable-artifice/captures/`. **Supposé, non mesuré** : la fluidité sur tablette.
 
+## Lot 6, apports d'Astéria (17/12/2026)
+
+Sources touchées : `sable-glsl.js`, `sable-moteur.js`, `ciel-reel.js` (réécrit, identique à celui d'`artifice`), `index.html` ; nouveaux : `astronomy.min.js` (Astronomy Engine 2.1.19, MIT), `lune-carte.js` (carte de la Lune), `LICENCE-astronomy-engine-MIT.txt` ; retirés : `suncalc-2.1.4.js`, `LICENCE-suncalc-BSD-2.txt`. `sable-autonome.html` reconstruit (script d'assemblage du lot 3).
+
+### A1 — Astronomy Engine à la place de SunCalc, et les planètes
+- **Une seule bibliothèque d'éphémérides** (détail, écarts mesurés et interface : `artifice/NOTES.md`, « Lot 6, apports d'Astéria »). Le Soleil et la Lune des **Dunes** (lumière « à l'heure ») et la Lune de l'**Archipel** viennent d'Astronomy Engine : écart avec SunCalc ≤ 0,014° dès 1° de hauteur, phase identique à 3 × 10⁻⁵ près. Les Dunes en `couchant`, `rasante` et `lune` restent comme avant. L'avis de SunCalc et son fichier de licence sont retirés ; la page cite Astronomy Engine (MIT).
+- **Planètes dans l'Archipel** : Mercure, Vénus, Mars, Jupiter, Saturne, placées comme la Lune (azimut replié, hauteur compressée dans le ciel du cadre, qui suit la caméra qui dérive), en **points fixes et nets** (ni scintillement ni aigrettes) à la teinte de chacune, plus vifs que les étoiles de l'Archipel sans crier (éclat compressé d'après la magnitude : Vénus 1,9 contre 1,6 pour les plus brillantes étoiles), ternis près de l'horizon ; jamais sur le disque de la Lune (repoussées à 3,4 rayons). Le réglage « La Lune et les planètes : réelle / d'origine » les montre ou les retire.
+- **Dunes la nuit : pas de planète dessinée.** Le ciel n'est pas dans le cadre des Dunes (la caméra regarde le sol ; en haut de l'image il ne reste qu'une bande de brume de quelques degrés, sans étoiles) : y poser Vénus ou Jupiter serait un point dans la poussière, à la hauteur de l'horizon. Les Dunes ne gagnent donc que la bibliothèque unique, et une Lune de la nuit calculée par Astronomy Engine.
+
+### A2 — Lune aux vraies mers
+- La Lune de l'Archipel lit la **carte réelle** `lune-carte.js` (512 × 256, niveaux de gris, mipmaps) au lieu des neuf taches gaussiennes. La matrice qui passe de l'écran (x à droite, y vers le zénith, z vers l'œil) au repère lunaire vient du pôle et du méridien d'origine IAU d'Astronomy Engine (libration et axe exacts) ; la direction du Soleil dans ce repère donne la phase et le bord éclairé (plus d'angle parallactique). Albédo `0,1 + 1,05 t^1,25`.
+- Crédit, mot pour mot : « Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ » ; carte dérivée (réduite, niveaux de gris), ce que dit la page.
+
+### Poids et vérification
+- `sable-autonome.html` : **676 802 → 828 859 octets (+152 Ko)** : Astronomy Engine +116 Ko, carte de la Lune +47 Ko, code +3 Ko, moins SunCalc (19 Ko).
+- Chromium sans tête (SwiftShader), fichier autonome, 390 × 844 et 1280 × 800 : Dunes et Archipel avec `?date=2028-03-28T22:30:00+02:00` (Vénus, Jupiter, croissant) : **zéro erreur ou avertissement console, zéro requête réseau**. Captures avant / après : `apports-asteria/captures/` du bloc-notes (hors dépôt).
+- Non vérifié : la cadence sur tablette ; l'orientation de la face lunaire dans l'hémisphère sud.

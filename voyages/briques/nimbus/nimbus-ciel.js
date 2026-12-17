@@ -4,31 +4,90 @@
 let offlineSource = '';
 
 /* ============================================================================
-   1. SUNCALC — adaptateur vers SunCalc 2.1.4 (suncalc.js, BSD-2-Clause)
-   Le moteur du ciel a été écrit pour SunCalc 1.9 (radians, azimut compté depuis le sud, hauteurs
-   géométriques). La 2.x (réécriture « précision » de 2026 : Meeus, ΔT, réfraction, parallaxe de la Lune)
-   rend des degrés, un azimut compté depuis le nord et des hauteurs apparentes : on convertit ici,
-   et getAstro n'ajoute plus sa propre réfraction ni sa propre parallaxe.
+   1. EPH — adaptateur vers Astronomy Engine 2.1.19 (astronomy.min.js, MIT, © Don Cross)
+   Le moteur du ciel attend des radians, un azimut compté depuis le sud et des hauteurs
+   géométriques ; l'adaptateur garde cette interface : hauteur et azimut APPARENTS (réfraction standard,
+   parallaxe topocentrique de la Lune comprise), si bien que getAstro n'ajoute ni réfraction ni parallaxe.
+   En plus : les cinq planètes à l'œil nu (position, magnitude), les axes de la Lune (libration comprise),
+   la géométrie des éclipses. Les instants (levers, crépuscules) viennent de SearchRiseSet et SearchAltitude.
    ============================================================================ */
-const SunCalc = (function () {
-  const r = Math.PI / 180, C = SunCalc2;
+// teintes d'après l'indice de couleur : Mercure blanc crème, Vénus blanche, Mars orangée, Jupiter crème, Saturne jaune pâle
+const PLANETES_EPH = [
+  { id: 'Mercury', nom: 'Mercure', col: [1, 0.94, 0.86] }, { id: 'Venus', nom: 'Vénus', col: [1, 0.97, 0.9] },
+  { id: 'Mars', nom: 'Mars', col: [1, 0.62, 0.42] }, { id: 'Jupiter', nom: 'Jupiter', col: [1, 0.93, 0.8] }, { id: 'Saturn', nom: 'Saturne', col: [1, 0.87, 0.62] }
+];
+const EPH = (function () {
+  const A = Astronomy, r = Math.PI / 180;
+  const obsDe = (lat, lng) => new A.Observer(lat, lng, 0);
   const toDays = d => d.valueOf() / 86400000 - 0.5 + 2440588 - 2451545;
+  const dt = (t) => t ? t.date : new Date(NaN);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cro = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  // hauteur et azimut apparents, à l'interface historique : radians, azimut depuis le sud vers l'ouest
+  function pos(corps, d, lat, lng) {
+    const obs = obsDe(lat, lng), t = A.MakeTime(d), eq = A.Equator(corps, t, obs, true, true), h = A.Horizon(t, obs, eq.ra, eq.dec, 'normal');
+    return { azimuth: (h.azimuth - 180) * r, altitude: h.altitude * r, distance: eq.dist };
+  }
+  let magJour = { cle: '', m: null };
   return {
-    getPosition(d, lat, lng) { const p = C.getPosition(d, lat, lng); return { azimuth: (p.azimuth - 180) * r, altitude: p.altitude * r }; },
-    getMoonPosition(d, lat, lng) {
-      const p = C.getMoonPosition(d, lat, lng);
-      return { azimuth: (p.azimuth - 180) * r, altitude: p.altitude * r, distance: p.distance, parallacticAngle: p.parallacticAngle * r };
+    getPosition: (d, lat, lng) => pos('Sun', d, lat, lng),
+    getMoonPosition: (d, lat, lng) => pos('Moon', d, lat, lng),
+    getMoonIllumination(d) { const t = A.MakeTime(d); return { fraction: A.Illumination('Moon', t).phase_fraction, phase: A.MoonPhase(t) / 360 }; },
+    // les cinq planètes : position apparente (même convention), magnitude (recalculée une fois par jour)
+    getPlanets(d, lat, lng) {
+      const cle = Math.floor(d.valueOf() / 864e5) + '';
+      if (magJour.cle !== cle) magJour = { cle, m: PLANETES_EPH.map(p => A.Illumination(p.id, A.MakeTime(d)).mag) };
+      return PLANETES_EPH.map((p, i) => Object.assign({ mag: magJour.m[i], col: p.col, nom: p.nom }, pos(p.id, d, lat, lng)));
     },
-    getMoonIllumination(d) { const m = C.getMoonIllumination(d); return { fraction: m.fraction, phase: m.phase, angle: m.angle * r }; },
-    getTimes(d, lat, lng) { return C.getTimes(d, lat, lng); },
-    // temps sidéral local (formule de SunCalc 1.9, gardée telle quelle : elle ne sert qu'à tourner les étoiles)
+    // les axes de la Lune dans le repère du ciel de Nimbus (X est, Y haut, Z sud), pôle nord lunaire et méridien d'origine (axes IAU : libration et orientation exactes)
+    getMoonAxes(d, lat, lng) {
+      const obs = obsDe(lat, lng), t = A.MakeTime(d), rot = A.Rotation_EQJ_HOR(t, obs);
+      const monde = (v) => { const h = A.RotateVector(rot, new A.Vector(v[0], v[1], v[2], t)); return [-h.y, h.z, -h.x]; };      // HOR (nord, ouest, haut) → (est, haut, sud)
+      const ax = A.RotationAxis('Moon', t), pole = [ax.north.x, ax.north.y, ax.north.z], W = ax.spin * r;
+      const N = nrm(cro([0, 0, 1], pole)), P = cro(pole, N), xb = N.map((c, i) => Math.cos(W) * c + Math.sin(W) * P[i]), yb = cro(pole, xb);
+      return [monde(xb), monde(yb), monde(pole)];
+    },
+    // la géométrie de l'ombre de la Terre sur la Lune (éclipse de Lune) : décalage du centre de la Lune par rapport à l'axe de l'ombre,
+    // en rayons lunaires, dans le repère du ciel ; axe de l'ombre ; rayons de l'ombre et de la pénombre à la distance de la Lune (rayons lunaires)
+    getShadow(d, lat, lng) {
+      const obs = obsDe(lat, lng), t = A.MakeTime(d), rot = A.Rotation_EQJ_HOR(t, obs);
+      const monde = (v) => { const h = A.RotateVector(rot, new A.Vector(v[0], v[1], v[2], t)); return [-h.y, h.z, -h.x]; };
+      const gm = A.GeoVector('Moon', t, true), gs = A.GeoVector('Sun', t, true);
+      const KMAU = 149597870.7, m = [gm.x * KMAU, gm.y * KMAU, gm.z * KMAU], D = Math.hypot(gs.x, gs.y, gs.z) * KMAU, sdir = nrm([gs.x, gs.y, gs.z]);
+      const a = [-sdir[0], -sdir[1], -sdir[2]], L = dot(m, a), RT = 6378.137 * 1.02, RS = 696000, RL = 1737.4;
+      const perp = [m[0] - a[0] * L, m[1] - a[1] * L, m[2] - a[2] * L];
+      return { off: monde(perp.map(x => x / RL)), axe: monde(a), ru: (RT - L * (RS - 6378.137) / D) / RL, rp: (RT + L * (RS + 6378.137) / D) / RL };
+    },
+    // le Soleil, la Lune : centres et rayons apparents vus de l'observateur, pour l'éclipse de Soleil (écart de position sur le ciel, en radians)
+    getSunMoonSeparation(d, lat, lng) {
+      const obs = obsDe(lat, lng), t = A.MakeTime(d);
+      const es = A.Equator('Sun', t, obs, true, true), em = A.Equator('Moon', t, obs, true, true);
+      const a1 = es.ra * 15 * r, d1 = es.dec * r, a2 = em.ra * 15 * r, d2 = em.dec * r;
+      const sep = Math.acos(Math.max(-1, Math.min(1, Math.sin(d1) * Math.sin(d2) + Math.cos(d1) * Math.cos(d2) * Math.cos(a1 - a2))));
+      return { sep, rs: Math.asin(696000 / (es.dist * 149597870.7)), rm: Math.asin(1737.4 / (em.dist * 149597870.7)) };
+    },
+    // les instants du jour solaire autour de `noon` : lever et coucher, crépuscules civil et nautique (−6°, −12°), « heure dorée » (+6°) ;
+    // dates invalides quand l'astre n'atteint pas la hauteur (nuit ou jour polaires)
+    getTimes(noon, lat, lng) {
+      const obs = obsDe(lat, lng), h12 = 43200000, res = {};
+      const m = A.SearchHourAngle('Sun', obs, 0, A.MakeTime(new Date(noon.valueOf() - h12)));
+      const tm = m ? m.time : A.MakeTime(noon), avant = A.MakeTime(new Date(tm.date.valueOf() - h12));
+      const monte = (alt) => dt(A.SearchAltitude('Sun', obs, +1, avant, 0.5, alt)), descend = (alt) => dt(A.SearchAltitude('Sun', obs, -1, tm, 0.5, alt));
+      res.solarNoon = tm.date;
+      res.sunrise = dt(A.SearchRiseSet('Sun', obs, +1, avant, 0.5)); res.sunset = dt(A.SearchRiseSet('Sun', obs, -1, tm, 0.5));
+      res.dawn = monte(-6); res.dusk = descend(-6); res.nauticalDawn = monte(-12); res.nauticalDusk = descend(-12);
+      res.goldenHourEnd = monte(6); res.goldenHour = descend(6);
+      return res;
+    },
+    // temps sidéral local (formule moyenne : elle ne sert qu'à tourner les étoiles)
     getSiderealTime(d, lng) { return r * (280.16 + 360.9856235 * toDays(d)) + r * lng; },
     // levers et couchers de Lune du jour civil du lieu (minuit local → minuit local)
     getMoonTimesWindow(t0Ms, lat, lng) {
-      const off = Math.round((siteUtcOffsetHours(app.site, ...app.dateStr.split('-').map(Number)) || 0) * 60);
-      const m = C.getMoonTimes(new Date(t0Ms + 12 * 3600000), lat, lng, off), res = {};
-      if (m.rise) res.rise = m.rise; if (m.set) res.set = m.set;
-      if (!res.rise && !res.set) res[m.alwaysUp ? 'alwaysUp' : 'alwaysDown'] = true;
+      const obs = obsDe(lat, lng), t0 = A.MakeTime(new Date(t0Ms)), fin = t0Ms + 864e5, res = {};
+      const lev = A.SearchRiseSet('Moon', obs, +1, t0, 1), cou = A.SearchRiseSet('Moon', obs, -1, t0, 1);
+      if (lev && lev.date.valueOf() < fin) res.rise = lev.date;
+      if (cou && cou.date.valueOf() < fin) res.set = cou.date;
+      if (!res.rise && !res.set) res[pos('Moon', new Date(t0Ms + 12 * 3600000), lat, lng).altitude > 0 ? 'alwaysUp' : 'alwaysDown'] = true;
       return res;
     }
   };
@@ -372,6 +431,62 @@ PRESETS.push(
  {id:'rose',name:'La dernière voile',desc:'Cap Sizun · Les têtes des cumulus accrochent la lumière du soir.',date:'2026-07-15',site:'bretagne',hour:21.45,yaw:299,pitch:13,speed:12,sky:{low:'Cu',lSp:1,lCov:.53,turb:1.25,wind:.85}}
 );
 PRESETS.push({id:'sylve',name:'Les lucioles du Périgord',desc:'Saint-Paul-la-Roche · Une lisière imaginaire à la tombée du jour.',site:'perigord',date:'2026-06-18',hour:22.29,yaw:306,pitch:9,speed:12,sky:{high:'Ci',hCov:.29,turb:1.04,wind:.56}});
+/* [Lot 6] La prochaine éclipse : Astronomy Engine cherche, à partir de la date de l'appareil, la prochaine éclipse de Soleil et la prochaine
+   éclipse de Lune visibles de l'Aubrac (centre de la France). Soleil : couverte à 20 % au moins, Soleil à plus de 5° au maximum.
+   Lune : totale, ou partielle couverte à 20 % au moins, Lune à plus de 2° au maximum (les éclipses pénombrales et les très petites
+   éclipses partielles sont écartées : on ne les voit pas). Les scènes montrent l'éclipse à sa date et à son heure, de 15 à 55 minutes avant son maximum. */
+function chercherEclipses(depuis) {
+  const A = Astronomy, st = SITES.aubrac, obs = new A.Observer(st.lat, st.lng, 0), res = {};
+  const local = (d) => { const off = siteUtcOffsetHours('aubrac', d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()), l = new Date(d.getTime() + off * 3600000);
+    return { date: l.toISOString().slice(0, 10), heure: l.getUTCHours() + l.getUTCMinutes() / 60 + l.getUTCSeconds() / 3600 }; };
+  const horiz = (corps, t) => { const eq = A.Equator(corps, t, obs, true, true), h = A.Horizon(t, obs, eq.ra, eq.dec, 'normal'); return { alt: h.altitude, az: h.azimuth }; };
+  try {
+    let t = A.MakeTime(depuis);
+    for (let i = 0; i < 24; i++) {
+      const e = A.NextLocalSolarEclipse(t, obs);
+      if (e.peak.altitude > 5 && e.obscuration >= 0.2) {
+        const debut = e.partial_begin.time.AddDays(-15 / 1440), pk = local(e.peak.time.date), d0 = local(debut.date), h = horiz('Sun', e.peak.time);
+        res.soleil = { kind: e.kind, obsc: e.obscuration, pic: pk, date: d0.date, hour: d0.heure, az: h.az, alt: h.alt, fin: local(e.partial_end.time.date), debut: local(e.partial_begin.time.date) };
+        break;
+      }
+      t = e.peak.time.AddDays(10);
+    }
+    let le = A.SearchLunarEclipse(depuis);
+    for (let i = 0; i < 24; i++) {
+      const h = horiz('Moon', le.peak);
+      if ((le.kind === 'total' || (le.kind === 'partial' && le.obscuration >= 0.2)) && h.alt > 2) {
+        // le départ : 25 minutes avant la fin de la totalité (la sortie de l'ombre est le plus beau moment), sinon 55 minutes avant le maximum ;
+        // jamais avant que la Lune soit levée (plus de 3°)
+        let m = le.sd_total > 0 ? le.sd_total - 25 : -55; while (m < 120 && horiz('Moon', le.peak.AddDays(m / 1440)).alt < 3) m += 5;
+        const d0 = local(le.peak.AddDays(m / 1440).date), pk = local(le.peak.date);
+        const dm = (x) => local(le.peak.AddDays(x / 1440).date);
+        res.lune = { kind: le.kind, obsc: le.obscuration, pic: pk, date: d0.date, hour: d0.heure, az: h.az, alt: h.alt,
+          totDebut: le.sd_total > 0 ? dm(-le.sd_total) : null, totFin: le.sd_total > 0 ? dm(le.sd_total) : null, partDebut: dm(-le.sd_partial), partFin: dm(le.sd_partial) };
+        break;
+      }
+      le = A.NextLunarEclipse(le.peak);
+    }
+  } catch (e) { /* recherche impossible : pas de scène d'éclipse */ }
+  return res;
+}
+const MOIS_ECL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const hm = (h) => { let H = Math.floor(h + 1e-9), M = Math.round((h - H) * 60); if (M === 60) { H++; M = 0; } return H + ' h ' + String(M).padStart(2, '0'); };
+const jourLong = (iso) => { const [y, m, d] = iso.split('-').map(Number); return (d === 1 ? '1er' : d) + ' ' + MOIS_ECL[m - 1] + ' ' + y; };
+const ECLIPSES = chercherEclipses(new Date());
+if (ECLIPSES.soleil) {
+  const e = ECLIPSES.soleil, pct = Math.round(e.obsc * 100);
+  PRESETS.push({ id: 'eclipse_soleil', name: 'La prochaine éclipse de Soleil', track: 'sun', fov: 22, lift: 3,
+    desc: 'Aubrac · ' + (e.kind === 'total' ? 'Éclipse totale' : e.kind === 'annular' ? 'Éclipse annulaire' : 'Éclipse partielle') + ', ' + pct + ' % du disque caché, le ' + jourLong(e.pic.date) + ' à ' + hm(e.pic.heure) +
+      ' (début ' + hm(e.debut.heure) + ', fin ' + hm(e.fin.heure) + ').',
+    date: e.date, site: 'aubrac', hour: e.hour, yaw: e.az, pitch: Math.max(4, e.alt - 3), speed: 60, story: false, sky: { high: 'Ci', hSp: 0, hVar: 0, hCov: 0.3, mid: 'Ac', mSp: 0, mVar: 1, mFeat: 0, mCov: 0.2, low: null, lCov: 0, turb: 0.7, wind: 0.6, precip: 'none' } });
+}
+if (ECLIPSES.lune) {
+  const e = ECLIPSES.lune, tot = e.kind === 'total';
+  PRESETS.push({ id: 'eclipse_lune', name: 'La prochaine éclipse de Lune', track: 'moon', fov: 18, lift: 2.5,
+    desc: 'Aubrac · ' + (tot ? 'Éclipse totale' : 'Éclipse partielle') + ', le ' + jourLong(e.pic.date) + ' à ' + hm(e.pic.heure) + ' : l’ombre de la Terre entre à ' + hm(e.partDebut.heure) +
+      (tot ? ', totalité de ' + hm(e.totDebut.heure) + ' à ' + hm(e.totFin.heure) : '') + '. La Lune est à ' + Math.round(e.alt) + '° au maximum.',
+    date: e.date, site: 'aubrac', hour: e.hour, yaw: e.az, pitch: Math.max(2, e.alt - 3), speed: 60, story: false, sky: { turb: 0.62, wind: 0.5 } });
+}
 let dream=false,seed=12,shape=0,trip=false,journey=0,leg=0,cinema=false,annex=null;
 function openingScene() {
   const choices=[location.hash.slice(1),document.documentElement.dataset.start];
@@ -401,7 +516,7 @@ const STORY_EVENTS = [
 ];
 
 /* ============================================================================
-   3. PROCEDURAL OFFLINE TEXTURES (Noise, Special Cloud, Transmittance LUT, Moon)
+   3. PROCEDURAL OFFLINE TEXTURES (Noise, Special Cloud, Transmittance LUT)
    ============================================================================ */
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -584,75 +699,6 @@ function buildTransmittanceLUT(w, h) {
       data[i + 1] = Math.min(255, (Math.sqrt(tg) * 255) | 0);
       data[i + 2] = Math.min(255, (Math.sqrt(tb) * 255) | 0);
       data[i + 3] = Math.min(255, (vis * 255) | 0);
-    }
-  }
-  return data;
-}
-
-// Procedural lunar near-side texture (albedo RGB + subtle height A)
-function buildMoonTexture(size) {
-  const data = new Uint8Array(size * size * 4);
-  const maria = [
-    [-0.36,  0.22, 0.34, 0.30, 0.38], // Oceanus Procellarum
-    [-0.14,  0.40, 0.25, 0.22, 0.42], // Mare Imbrium
-    [ 0.16,  0.34, 0.19, 0.17, 0.40], // Mare Serenitatis
-    [ 0.30,  0.10, 0.22, 0.18, 0.44], // Mare Tranquillitatis
-    [ 0.56,  0.24, 0.12, 0.10, 0.42], // Mare Crisium
-    [ 0.44, -0.10, 0.17, 0.15, 0.36], // Mare Fecunditatis
-    [ 0.24, -0.22, 0.14, 0.12, 0.34], // Mare Nectaris
-    [-0.18, -0.24, 0.22, 0.18, 0.34], // Mare Nubium
-    [-0.44, -0.20, 0.15, 0.13, 0.32], // Mare Humorum
-    [ 0.02,  0.04, 0.12, 0.10, 0.24]  // Sinus Medii
-  ];
-  const craters = [
-    [-0.10, -0.58, 0.055, 0.36], // Tycho
-    [-0.22,  0.12, 0.050, 0.26], // Copernicus
-    [-0.48,  0.18, 0.035, 0.22], // Kepler
-    [-0.44,  0.38, 0.030, 0.30], // Aristarchus
-    [ 0.28, -0.42, 0.045, 0.16]
-  ];
-  for (let y = 0; y < size; y++) {
-    const ny = (y / (size - 1)) * 2 - 1;
-    for (let x = 0; x < size; x++) {
-      const nx = (x / (size - 1)) * 2 - 1;
-      const u = x / size, v = y / size;
-      const n1 = tileFbm(u, v, 6, 4, 401);
-      const n2 = tileFbm(u, v, 16, 3, 433);
-      let alb = 0.78 + (n1 - 0.5) * 0.16 + (n2 - 0.5) * 0.10;
-      let hgt = 0.55 + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.25;
-      for (let m = 0; m < maria.length; m++) {
-        const [mx, my, rx, ry, str] = maria[m];
-        const dx = (nx - mx + (n1 - 0.5) * 0.14) / rx;
-        const dy = (ny - my + (n2 - 0.5) * 0.14) / ry;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < 2.2) {
-          const k = Math.exp(-d2 * 1.45);
-          alb -= str * k * (0.78 + 0.35 * n2);
-          hgt -= 0.18 * k;
-        }
-      }
-      for (let c = 0; c < craters.length; c++) {
-        const [cx, cy, cr, br] = craters[c];
-        const dx = nx - cx, dy = ny - cy;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < cr * 5) {
-          const ang = Math.atan2(dy, dx);
-          const ray = 0.5 + 0.5 * Math.sin(ang * 13 + n1 * 4);
-          alb += br * 0.45 * Math.exp(-d / (cr * 2.2)) * (0.4 + 0.6 * ray);
-        }
-        if (d < cr * 1.4) {
-          const rim = Math.exp(-Math.pow((d - cr) / (cr * 0.28), 2));
-          alb += br * rim;
-          hgt += 0.25 * rim - 0.22 * Math.max(0, 1 - d / cr);
-        }
-      }
-      alb = Math.min(0.98, Math.max(0.24, alb));
-      hgt = Math.min(1, Math.max(0, hgt));
-      const i = (y * size + x) * 4;
-      data[i]     = (alb * 255) | 0;
-      data[i + 1] = (alb * 250) | 0;
-      data[i + 2] = (alb * 239) | 0;
-      data[i + 3] = (hgt * 255) | 0;
     }
   }
   return data;
@@ -1101,6 +1147,14 @@ uniform float uFov;      // vertical fov rad
 uniform vec3 uSunDir;
 uniform vec3 uMoonDir;
 uniform float uMoonFrac;
+uniform float uMoonR;    // rayon angulaire du disque de la Lune (rad)
+uniform vec3 uMoonBX; uniform vec3 uMoonBY; uniform vec3 uMoonBZ;  // axes de la Lune : méridien d'origine, est, pôle nord (repère du ciel) : libration et orientation exactes
+uniform vec4 uShadow;    // éclipse de Lune : x rayon de l'ombre, y rayon de la pénombre (rayons lunaires), z = 1 si actif
+uniform vec3 uShOff;     // décalage du centre de la Lune par rapport à l'axe de l'ombre (rayons lunaires)
+uniform vec3 uShAxis;    // axe de l'ombre de la Terre (opposé au Soleil)
+uniform vec4 uPl0; uniform vec4 uPl1; uniform vec4 uPl2; uniform vec4 uPl3; uniform vec4 uPl4;   // planètes : direction, éclat (0 : sous l'horizon)
+uniform float uSunVis;   // éclipse de Soleil : part de la surface du disque solaire restée visible (1 : entier)
+uniform float uEclDim;   // éclipse de Soleil : atténuation de la lumière du jour
 uniform float uLst;      // local sidereal time rad
 uniform float uLat;      // latitude rad
 uniform float uTurb;     // aerosol turbidity 0.4..3.5
@@ -1406,12 +1460,31 @@ vec3 renderStars(vec3 rd) {
   return col * smoothstep(0.0, 0.14, rd.y);
 }
 
+// Les planètes à l'œil nu : un point fixe et net (ni scintillement ni aigrettes, contrairement aux étoiles), très léger halo ;
+// plus vif que les étoiles sans jamais crier ; la teinte vient de l'indice de couleur de chaque planète.
+vec3 planetPoint(vec3 rd, vec4 P, vec3 tint) {
+  if (P.w <= 0.0) return vec3(0.0);
+  float c = dot(rd, P.xyz);
+  if (c < 0.995) return vec3(0.0);
+  float ang = length(cross(rd, P.xyz));
+  float px = max(1e-5, 2.0 * tan(uFov * 0.5) * uPixel.y);
+  float d = ang / px;
+  float r = 0.95 + 0.12 * clamp(P.w, 0.0, 2.3);
+  return tint * P.w * (exp(-d * d / (r * r)) + 0.06 * exp(-d / (r * 3.5)));
+}
+vec3 renderPlanets(vec3 rd) {
+  if (rd.y < 0.0) return vec3(0.0);
+  vec3 c = planetPoint(rd, uPl0, vec3(1.0, 0.94, 0.86)) + planetPoint(rd, uPl1, vec3(1.0, 0.97, 0.90)) + planetPoint(rd, uPl2, vec3(1.0, 0.62, 0.42))
+         + planetPoint(rd, uPl3, vec3(1.0, 0.93, 0.80)) + planetPoint(rd, uPl4, vec3(1.0, 0.87, 0.62));
+  return c * smoothstep(0.0, 0.06, rd.y);
+}
+
 // Render realistic 3D-lit Moon disc with maria, craters, phase & earthshine
 vec3 renderMoon(vec3 rd, out float moonMask) {
   moonMask = 0.0;
   if (uMoonDir.y < -0.05) return vec3(0.0);
   float cosA = dot(rd, uMoonDir);
-  float angR = 0.0118;
+  float angR = uMoonR;
   if (cosA < cos(angR * 3.2)) return vec3(0.0);
 
   // Basis aligned to Moon direction
@@ -1440,22 +1513,32 @@ vec3 renderMoon(vec3 rd, out float moonMask) {
   // Transform normal to world space (facing observer = -uMoonDir)
   vec3 nWorld = normalize(mRight * nLocal.x + mUp * nLocal.y - uMoonDir * nLocal.z);
 
-  vec2 mUv = p * 0.48 + 0.5;
-  mUv.y = 1.0 - mUv.y;
-  vec4 mt = texture2D(uMoonTex, clamp(mUv, 0.01, 0.99));
-  float hdx = texture2D(uMoonTex, clamp(mUv + vec2(0.008, 0.0), 0.01, 0.99)).a - mt.a;
-  float hdy = texture2D(uMoonTex, clamp(mUv + vec2(0.0, 0.008), 0.01, 0.99)).a - mt.a;
-  vec3 nBump = normalize(nWorld + (mRight * hdx - mUp * hdy) * 1.35);
+  // la vraie carte de la Lune : la normale du ciel est portée dans le repère de la Lune (libration, axe), puis lue en longitude / latitude sélénographiques
+  vec3 bn = vec3(dot(nWorld, uMoonBX), dot(nWorld, uMoonBY), dot(nWorld, uMoonBZ));
+  float tx = texture2D(uMoonTex, vec2(atan(bn.y, bn.x) * 0.15915494 + 0.5, asin(clamp(bn.z, -1.0, 1.0)) * 0.31830989 + 0.5)).r;
+  vec3 albedo = vec3(1.0, 0.985, 0.95) * (0.1 + 1.05 * pow(tx, 1.25));
 
   // Lunar Hapke-like diffuse (flatter across full disc than pure Lambert)
-  float ndl = max(0.0, dot(nBump, uSunDir));
+  float ndl = max(0.0, dot(nWorld, uSunDir));
   float ndlSoft = pow(max(0.0001, ndl), 0.68) * step(0.0001, ndl);
   float limb = 0.78 + 0.22 * pow(max(0.0001, pz), 0.45);
+  // Eclipse de Lune : l'ombre et la pénombre de la Terre, lues en kilomètres (géométrie exacte, parallaxe comprise) ; l'ombre est cuivrée (lumière réfractée par l'atmosphère terrestre)
+  vec3 eclK = vec3(1.0);
+  if (uShadow.z > 0.5) {
+    vec3 v = uShOff + nWorld;
+    v -= uShAxis * dot(v, uShAxis);
+    float rho = length(v);
+    float depth = clamp(rho / uShadow.x, 0.0, 1.0);
+    float umb = ramp(uShadow.x * 1.035, uShadow.x * 0.965, rho);
+    float penLight = 1.0 - 0.6 * sq(ramp(uShadow.y, uShadow.x, rho));
+    float inside = mix(0.006, 0.075, sq(depth) * (3.0 - 2.0 * depth));
+    eclK = mix(vec3(penLight), vec3(1.0, 0.36, 0.14) * inside * (1.0 + 2.2 * ramp(0.75, 1.0, depth)), umb);
+  }
   // Earthshine (lumière cendrée) strongest on thin crescent
   float earthshine = (0.009 + 0.034*(1.0-uMoonFrac))*ramp(0.08,-0.06,uSunDir.y)*ramp(0.0,0.07,uMoonFrac);
   float nightScale = mix(1.0,0.41,ramp(0.05,-0.15,uSunDir.y));
 
-  vec3 litCol = mt.rgb * (ndlSoft * 3.6 * nightScale * limb + earthshine * vec3(0.72, 0.84, 1.05));
+  vec3 litCol = albedo * (ndlSoft * 3.6 * nightScale * limb * eclK + earthshine * vec3(0.72, 0.84, 1.05));
   return litCol * mTrans * edge + glow * (1.0 - edge * 0.5);
 }
 `;
@@ -2823,6 +2906,7 @@ void main() {
   if (rd.y>0.0 && uNight>0.001 && !reflection) {
     float stars=uNight*(1.0-0.65*uMoonFrac*sat(uMoonDir.y*4.0));
     sky+=renderStars(rd)*getTrans(0.05,rd.y)*stars*(1.0-moonMask);
+    sky+=renderPlanets(rd)*getTrans(0.05,rd.y)*uNight*(1.0-0.3*uMoonFrac*sat(uMoonDir.y*4.0))*(1.0-moonMask);
   }
   sky+=northernLights(rd);if(uPoem==1.0 || uPoem==2.0)sky+=wandering(rd);
   sky+=moonCol*(1.0-bank);
@@ -2834,9 +2918,11 @@ void main() {
   float sr=length(discVec)/0.0088;
   float disc=1.0-ramp(0.89,1.05,sr);
   float limb=0.64+0.36*sqrt(max(0.0,1.0-sr*sr));
-  float core=disc*vis*vis*(1.0-bank);
+  float sunCut=1.0;
+  if (uSunVis<0.9999) sunCut=ramp(uMoonR*0.97,uMoonR*1.03,acos(clamp(dot(rd,uMoonDir),-1.0,1.0)));   // éclipse de Soleil : la Lune passe devant le disque
+  float core=disc*vis*vis*(1.0-bank)*sunCut;
   vec3 warm=pow(max(vec3(0.0),sunT0),vec3(0.66));
-  float glow=1.83*exp(-sunAng*51.0)+0.4*exp(-sunAng*9.0);
+  float glow=(1.83*exp(-sunAng*51.0)+0.4*exp(-sunAng*9.0))*uSunVis;
   sky+=vec3(1.2,0.97,0.73)*warm*glow*(1.0-bank);
   vec3 col=sky*vis+(uClouds>1.5 ? clouds.rgb : unpackLight(clouds.rgb));
   col+=vec3(23.0,19.2,14.0)*warm*core*limb;
@@ -2867,6 +2953,7 @@ void main() {
   col=mix(col,curtain.rgb,curtain.a);
   vec4 terr=evalTerrain(rd,horizSky,curtain,cDist,cover);
   col = mix(col, terr.rgb, terr.a);
+  col *= uEclDim;
 
   if (reflection) {
     float f=clamp(0.67-1.46*below+wave.x*0.51+wave.y*0.28,0.09,0.88);
@@ -2967,6 +3054,35 @@ class SkyRenderer {
     return tex;
   }
 
+  // la carte de la Lune (lune-carte.js : 512 × 256, niveaux de gris, face visible au centre) : en attendant le décodage, un gris moyen
+  moonTexture(unit) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([150, 150, 150, 255]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    if (!window.LUNE_CARTE) return tex;
+    const im = new Image();
+    im.onload = () => {
+      try {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        this.pauseKey = null;   // en pause : redessiner avec la vraie carte
+      } catch (e) { /* texture refusée : la Lune reste grise */ }
+    };
+    im.src = window.LUNE_CARTE;
+    return tex;
+  }
+
   makeProgram(source) {
     const gl = this.gl;
     const fs = this.compile(gl.FRAGMENT_SHADER,source);
@@ -3022,7 +3138,7 @@ class SkyRenderer {
     this.textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.uploadTex(0, 256, 256, buildNoiseTexture(256), true, true);
     this.uploadTex(2, 256, 64,  buildTransmittanceLUT(256, 64), false, false);
-    this.uploadTex(3,128,128,buildMoonTexture(128),false,false);
+    this.moonTexture(3);
     this.empty=this.uploadTex(5,1,1,new Uint8Array(4),false,false);
     this.bind(1,this.empty);
     this.bind(6,this.empty);
@@ -3092,6 +3208,13 @@ class SkyRenderer {
     gl.uniform3fv(u.uSunDir, st.sunDir);
     gl.uniform3fv(u.uMoonDir, st.moonDir);
     gl.uniform1f(u.uMoonFrac, st.moonFrac);
+    gl.uniform1f(u.uMoonR, st.moonR);
+    gl.uniform3fv(u.uMoonBX, st.moonAxes[0]); gl.uniform3fv(u.uMoonBY, st.moonAxes[1]); gl.uniform3fv(u.uMoonBZ, st.moonAxes[2]);
+    const sh = st.shadow;
+    gl.uniform4f(u.uShadow, sh ? sh.ru : 1, sh ? sh.rp : 2, sh ? 1 : 0, 0);
+    gl.uniform3fv(u.uShOff, sh ? sh.off : [0, 0, 0]); gl.uniform3fv(u.uShAxis, sh ? sh.axe : [0, 1, 0]);
+    gl.uniform4fv(u.uPl0, st.planets[0]); gl.uniform4fv(u.uPl1, st.planets[1]); gl.uniform4fv(u.uPl2, st.planets[2]); gl.uniform4fv(u.uPl3, st.planets[3]); gl.uniform4fv(u.uPl4, st.planets[4]);
+    gl.uniform1f(u.uSunVis, st.sunVis); gl.uniform1f(u.uEclDim, st.eclDim);
     gl.uniform1f(u.uLst, st.lst);
     gl.uniform1f(u.uLat, st.latRad);
     gl.uniform1f(u.uTurb, st.turb);
@@ -3318,6 +3441,19 @@ class SoftwareSky {
         const r=(Math.floor(x)+u-x)**2+(Math.floor(y)+j-y)**2;
         const amount=brightness*(Math.exp(-r/(0.34+0.50*mag))+0.11*Math.exp(-r*0.29));
         col[n]+=amount*0.9;col[n+1]+=amount*0.94;col[n+2]+=amount;
+      }
+    }
+    // [lot 6] les planètes : des points fixes, nets, à la teinte de chacune (pas de scintillement)
+    for(let k=0;k<s.planets.length;k++){
+      const P=s.planets[k]; if(P[3]<=0)continue;
+      const vx=P[0],vy=P[1],vz=P[2],z=vx*sy-vz*cy,depth=z*cp+sp*vy;
+      if(depth<0.23)continue;
+      const x=w*0.5+focal*(vx*cy+vz*sy)/depth, y=h*0.5-focal*(vy*cp-z*sp)/depth;
+      if(x<3 || x>=w-4 || y<3 || y>=h-4)continue;
+      const brightness=this.openSky[(y|0)*w+(x|0)]*s.night*ease(0,0.22,vy)*60*P[3], tint=PLANETES_EPH[k].col, size=P[3]>1.5?3:2;
+      for(let j=-size;j<=size;j++)for(let u=-size;u<=size;u++){
+        const n=4*((Math.floor(y)+j)*w+Math.floor(x)+u), r=(Math.floor(x)+u-x)**2+(Math.floor(y)+j-y)**2, amount=brightness*(Math.exp(-r/0.6)+0.1*Math.exp(-r*0.2));
+        col[n]+=amount*tint[0];col[n+1]+=amount*tint[1];col[n+2]+=amount*tint[2];
       }
     }
   }
@@ -4364,9 +4500,9 @@ function computeEphemeris() {
   const s = SITES[app.site];
   const t0 = siteMidnightUtcMs(app.dateStr, app.site);
   const noon = new Date(t0 + 12 * 3600000);
-  const st = SunCalc.getTimes(noon, s.lat, s.lng);
-  const mt = SunCalc.getMoonTimesWindow(t0, s.lat, s.lng);
-  const mi = SunCalc.getMoonIllumination(noon);
+  const st = EPH.getTimes(noon, s.lat, s.lng);
+  const mt = EPH.getMoonTimesWindow(t0, s.lat, s.lng);
+  const mi = EPH.getMoonIllumination(noon);
   app.ephem = {
     sunrise: utcDateToSiteHour(st.sunrise),
     sunset: utcDateToSiteHour(st.sunset),
@@ -4427,22 +4563,80 @@ function evalStoryAt(hour) {
 function getAstro(hour) {
   const s = SITES[app.site];
   const dt = dateAtHour(hour);
-  const sp = SunCalc.getPosition(dt, s.lat, s.lng);
-  const mp = SunCalc.getMoonPosition(dt, s.lat, s.lng);
-  const mi = SunCalc.getMoonIllumination(dt);
+  const sp = EPH.getPosition(dt, s.lat, s.lng);
+  const mp = EPH.getMoonPosition(dt, s.lat, s.lng);
+  const mi = EPH.getMoonIllumination(dt);
   const sunAz = wrapDeg(sp.azimuth * RAD + 180);
   const moonAz = wrapDeg(mp.azimuth * RAD + 180);
   const h=Math.max(-1,sp.altitude*RAD);
-  const sunAlt = sp.altitude;   // SunCalc 2 : hauteur apparente (réfraction comprise)
-  const moonAlt = mp.altitude;  // SunCalc 2 : parallaxe et réfraction comprises
+  const sunAlt = sp.altitude;   // hauteur apparente (réfraction comprise)
+  const moonAlt = mp.altitude;  // parallaxe et réfraction comprises
   return {
     sunAz, sunAlt, sunDir: azAltToVec(sunAz,sunAlt),
     moonAz, moonAlt, moonDir: azAltToVec(moonAz,moonAlt),
     moonFrac: mi.fraction, moonPhase: mi.phase,
-    lst: SunCalc.getSiderealTime(dt,s.lng)%(Math.PI*2),
+    lst: EPH.getSiderealTime(dt,s.lng)%(Math.PI*2),
     latRad: s.lat * DEG
   };
 }
+
+// [Lot 6] ce que le rendu ajoute au ciel : les planètes, les axes de la Lune, les éclipses (Soleil et Lune)
+// Éclipse de Soleil : les diamètres de Nimbus sont agrandis pour la tablette (Soleil 1,0°, Lune 1,35°) ; pendant une éclipse, la Lune prend
+// le rayon du Soleil multiplié par le rapport vrai Lune / Soleil, et son écart au Soleil est multiplié du même facteur que le Soleil :
+// le recouvrement à l'écran est celui du ciel (même part de disque cachée), la surface cachée est calculée sur les vrais rayons.
+function aireCachee(R, r, d) {      // part de la surface du disque de rayon R cachée par un disque de rayon r à la distance d
+  if (d >= R + r) return 0;
+  if (d <= Math.abs(R - r)) return r >= R ? 1 : (r * r) / (R * R);
+  const a = r * r * Math.acos((d * d + r * r - R * R) / (2 * d * r)) + R * R * Math.acos((d * d + R * R - r * r) / (2 * d * R))
+    - 0.5 * Math.sqrt((-d + r + R) * (d + r - R) * (d - r + R) * (d + r + R));
+  return a / (Math.PI * R * R);
+}
+function getSkyExtras(hour, astro) {
+  const s = SITES[app.site], dtm = dateAtHour(hour);
+  const planets = EPH.getPlanets(dtm, s.lat, s.lng).map(p => {
+    const v = azAltToVec(wrapDeg(p.azimuth * RAD + 180), p.altitude);
+    const ext = 0.35 + 0.65 * ease(0.0, 0.2, v[1]);          // l'air épais près de l'horizon : plus terne
+    const w = clamp(0.5 + 0.4 * (1.2 - p.mag), 0.55, 2.3) * ext * ease(-0.012, 0.02, v[1]);
+    return [v[0], v[1], v[2], w];
+  });
+  const out = { planets, moonAxes: EPH.getMoonAxes(dtm, s.lat, s.lng), moonDir: astro.moonDir, moonFrac: astro.moonFrac, moonR: 0.0118, shadow: null, sunVis: 1, eclDim: 1, obsc: 0, lumiereLune: 1 };
+  // éclipse de Lune (pleine Lune près d'un nœud) : géométrie de l'ombre en rayons lunaires ; la lumière du disque entier gouverne la lumière de lune du paysage
+  if (astro.moonFrac > 0.9) {
+    const sh = EPH.getShadow(dtm, s.lat, s.lng);
+    if (Math.hypot(...sh.off) < sh.rp + 1.2) {
+      out.shadow = sh;
+      const md = astro.moonDir, ref = Math.abs(md[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0];
+      const e1 = norm3(crossV(ref, md)), e2 = crossV(md, e1);
+      let somme = 0, n = 0;
+      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+        const x = i / 6.2, y = j / 6.2, r2 = x * x + y * y; if (r2 > 1) continue;
+        const z = Math.sqrt(1 - r2), nw = [e1[0] * x + e2[0] * y - md[0] * z, e1[1] * x + e2[1] * y - md[1] * z, e1[2] * x + e2[2] * y - md[2] * z];
+        let v = [sh.off[0] + nw[0], sh.off[1] + nw[1], sh.off[2] + nw[2]];
+        const d = v[0] * sh.axe[0] + v[1] * sh.axe[1] + v[2] * sh.axe[2];
+        v = [v[0] - sh.axe[0] * d, v[1] - sh.axe[1] * d, v[2] - sh.axe[2] * d];
+        const rho = Math.hypot(v[0], v[1], v[2]), depth = clamp(rho / sh.ru, 0, 1);
+        const umb = ease(sh.ru * 1.035, sh.ru * 0.965, rho), pen = 1 - 0.6 * ease(sh.rp, sh.ru, rho) ** 2;
+        const dedans = (0.02 + 0.13 * depth * depth * (3 - 2 * depth)) * (1 + 2.2 * ease(0.75, 1, depth)) * 0.48;
+        somme += pen + (dedans - pen) * umb; n++;
+      }
+      out.lumiereLune = somme / n; out.moonFrac = astro.moonFrac * out.lumiereLune;
+    }
+  }
+  // éclipse de Soleil (nouvelle Lune près d'un nœud)
+  if (astro.moonFrac < 0.06 && astro.sunAlt > -0.05) {
+    const m = EPH.getSunMoonSeparation(dtm, s.lat, s.lng);
+    if (m.sep < 0.12) {
+      const k = 0.0088 / m.rs, w = ease(0.1, 0.05, m.sep), ke = 1 + (k - 1) * w, sd = astro.sunDir, md = astro.moonDir;
+      out.moonDir = norm3([sd[0] + (md[0] - sd[0]) * ke, sd[1] + (md[1] - sd[1]) * ke, sd[2] + (md[2] - sd[2]) * ke]);
+      out.moonR = 0.0118 + (0.0088 * m.rm / m.rs - 0.0118) * w;
+      out.obsc = aireCachee(m.rs, m.rm, m.sep); out.sunVis = 1 - out.obsc;
+      out.eclDim = (1 - 0.45 * out.obsc * out.obsc) * (1 - 0.92 * ease(0.9, 1, out.obsc));
+    }
+  }
+  return out;
+}
+const crossV = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 function aimAt(azDeg, altDeg) {
   app.freeView=true;
@@ -4502,7 +4696,9 @@ function applyPreset(id, instant) {
   $('journey').hidden=!trip;
   
   app.manualDistance=false;
-  app.fov=58;
+  app.fov=pr.fov||58;
+  app.fovMin=pr.fov?12:38;
+  app.track=pr.track||null; app.trackLift=pr.lift||0;
   app.sky.evo=1;
   fx.particles.length=0;
   app.yawVel=app.pitchVel=0;
@@ -4663,6 +4859,13 @@ function renderEphemerisCard() {
     for (const ev of STORY_EVENTS) items.push({lbl:`${ev.title} · ${fmt(ev.hour)}`,h:ev.hour,aim:ev.aim});
   }
   if (['laponie','tromso'].includes(app.site) && app.aurora>0) items.push({lbl:'Aurores au nord · 22:38',h:22+38/60,aim:'north'});
+  // [lot 6] les temps forts de l'éclipse de la scène (heures locales de l'Aubrac)
+  const ec = app.activePreset === 'eclipse_soleil' ? ECLIPSES.soleil : app.activePreset === 'eclipse_lune' ? ECLIPSES.lune : null;
+  if (ec && app.dateStr === ec.pic.date) {
+    const asr = app.activePreset === 'eclipse_soleil' ? 'sun' : 'moon', ajout = (t, x) => { if (x && x.date === ec.pic.date) items.push({ lbl: `${t} · ${hm(x.heure)}`, h: x.heure, aim: asr }); };
+    if (asr === 'sun') { ajout('Début de l’éclipse', ec.debut); ajout(`Maximum (${Math.round(ec.obsc * 100)} %)`, ec.pic); ajout('Fin de l’éclipse', ec.fin); }
+    else { ajout('Entrée dans l’ombre', ec.partDebut); ajout('Début de la totalité', ec.totDebut); ajout('Maximum', ec.pic); ajout('Fin de la totalité', ec.totFin); ajout('Sortie de l’ombre', ec.partFin); }
+  }
   items.sort((a,b)=>a.h-b.h);
   for (const it of items) {
     const c = document.createElement('button');
@@ -4681,6 +4884,7 @@ function jumpToMoment(hour, aim) {
   snapWeather();
   refreshClock();
   const a = getAstro(app.hour);
+  if (app.track && (aim === 'sun' || aim === 'moon')) return;   // éclipses : la vue suit déjà l'astre
   if (aim === 'sun') aimAt(a.sunAz,clamp(a.sunAlt*RAD+4,13,68));
   else if (aim === 'moon') aimAt(a.moonAz,clamp(a.moonAlt*RAD+2,13,68));
   else if (aim === 'hero') aimAt(cellAz,15);
@@ -5061,29 +5265,27 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-SunCalc 2.1.4, BSD-2-Clause
-Copyright (c) 2026, Volodymyr Agafonkin
-All rights reserved.
+Astronomy Engine 2.1.19, MIT
+Copyright (c) 2019-2023 Don Cross <cosinekitty@gmail.com>
+https://github.com/cosinekitty/astronomy
 
-Redistribution and use in source and binary forms, with or without modification, are
-permitted provided that the following conditions are met:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-   1. Redistributions of source code must retain the above copyright notice, this list of
-      conditions and the following disclaimer.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-   2. Redistributions in binary form must reproduce the above copyright notice, this list
-      of conditions and the following disclaimer in the documentation and/or other materials
-      provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
-EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
-COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
-HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
-TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 Precomputed Atmospheric Scattering, BSD-3-Clause
 Copyright (c) 2017 Eric Bruneton
@@ -5158,7 +5360,8 @@ function renderAtlas() {
       <li><a href="https://github.com/lightest/clouds/blob/master/renderClouds.frag" target="_blank" rel="noopener">Clouds</a> de Nikita Agafonov (MIT). Adaptation de la phase à deux lobes et de la répartition des échantillons du ciel autour de l’horizon et du Soleil. Ombres volumétriques inspirées également des travaux d’Andrew Schneider sur la diffusion dans les nuages.</li>
       <li><a href="https://github.com/stegu/webgl-noise/blob/master/src/noise2D.glsl" target="_blank" rel="noopener">webgl-noise</a> (MIT). Portage JavaScript du bruit simplex d’Ian McEwan, Ashima Arts, pour les plissements des aurores et les crêtes.</li>
       <li><a href="https://github.com/olawlor/AuroraRendererUnity" target="_blank" rel="noopener">AuroraRendererUnity</a> (shaders dans le domaine public). Principe d’Orion Lawlor et Jon Genetti : séparer la forme du rideau et l’émission selon l’altitude. Ici, tracés, profils et animation originaux, sans leurs images ni Unity.</li>
-      <li><a href="https://github.com/mourner/suncalc" target="_blank" rel="noopener">SunCalc 2.1.4</a> de Volodymyr Agafonkin (BSD-2-Clause). Positions apparentes du Soleil et de la Lune (réfraction et parallaxe comprises), levers et couchers, d’après les algorithmes de Jean Meeus.</li>
+      <li><a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine 2.1.19</a> de Don Cross (MIT). Positions apparentes du Soleil, de la Lune et des cinq planètes visibles à l’œil nu (réfraction et parallaxe comprises), magnitudes, axe et libration de la Lune, levers et couchers, recherche des éclipses.</li>
+      <li>Carte de la Lune : Cartes des planètes, de la Lune et du Soleil • <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, CC BY 4.0 • https://www.solarsystemscope.com/textures/ (réduite à 512 × 256 px et passée en niveaux de gris).</li>
       <li><a href="https://github.com/ebruneton/precomputed_atmospheric_scattering" target="_blank" rel="noopener">Éric Bruneton</a> (BSD-3-Clause) et <a href="https://github.com/sebh/UnrealEngineSkyAtmosphere" target="_blank" rel="noopener">Sébastien Hillaire</a> (MIT). Références pour la transmittance, les coefficients de diffusion et l’absorption par l’ozone.</li>
       <li>Atlas international des nuages de l’OMM : <a href="https://cloudatlas.wmo.int/fr/cloud-classification-summary.html" target="_blank" rel="noopener">classification</a> et <a href="https://cloudatlas.wmo.int/fr/hydrometeors-falling-particles.html" target="_blank" rel="noopener">hydrométéores</a>.</li>
     </ul>
@@ -5166,8 +5369,8 @@ function renderAtlas() {
 
     <h4>Principales simplifications</h4>
     <ul>
-      <li>Diamètres apparents agrandis pour la tablette : environ 1° pour le Soleil et 1,35° pour la Lune. Les heures sont des estimations à l’horizon théorique. Le relief peut cacher un astre plus tôt. Le décalage horaire reste constant pendant la boucle de 24 h.</li>
-      <li>Étoiles, reliefs et météorologie procéduraux, sans carte topographique ni catalogue stellaire. Les nuages sont animés par des champs de densité, sans simulation complète de la convection.</li>
+      <li>Diamètres apparents agrandis pour la tablette : environ 1° pour le Soleil et 1,35° pour la Lune. Les heures sont des estimations à l’horizon théorique. Le relief peut cacher un astre plus tôt. Le décalage horaire reste constant pendant la boucle de 24 h. Pendant une éclipse de Soleil, la Lune prend le rayon du Soleil (rapport vrai des diamètres) et son écart au Soleil est agrandi du même facteur : la part cachée du disque est celle du ciel ; la couronne n’est pas dessinée (aucune éclipse totale n’est visible d’un lieu de Nimbus). Éclipse de Lune : ombre et pénombre de la Terre en géométrie exacte, ombre cuivrée ; le mode 2D ne les dessine pas.</li>
+      <li>Étoiles, reliefs et météorologie procéduraux, sans carte topographique ni catalogue stellaire. Les cinq planètes visibles à l’œil nu (Mercure, Vénus, Mars, Jupiter, Saturne) sont à leur vraie place, à leur vraie date, avec leur couleur et un éclat qui suit leur magnitude (très compressé) ; la Lune montre ses vraies mers, orientées par la libration. Les nuages sont animés par des champs de densité, sans simulation complète de la convection.</li>
       <li>Les cumulus isolés de beau temps utilisent des cartes de relief et d’éclairage calculées à l’ouverture. Les autres couches basses sont intégrées en volume en 16 à 28 pas avec WebGL. Le mode 2D simplifie le rendu du ciel et des phénomènes optiques.</li>
       <li>Le mode Auto adapte le nombre de pixels et la finesse des calculs à la cadence mesurée sur l’appareil. Le mode Photo privilégie la définition plutôt que la fluidité.</li>
       <li>La vitesse accélère surtout les astres. L’évolution des nuages est plus lente et les particules conservent leur vitesse de chute lisible.</li>
@@ -5443,7 +5646,7 @@ function bindEvents() {
     } else if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (lastPinch > 10) app.fov = clamp(app.fov * (lastPinch / d), 38, 76);
+      if (lastPinch > 10) app.fov = clamp(app.fov * (lastPinch / d), app.fovMin||38, 76);
       lastPinch = d;
     }
   });
@@ -5474,7 +5677,7 @@ function bindEvents() {
   cv.addEventListener('wheel', e => {
     e.preventDefault();
     app.freeView=true;
-    app.fov = clamp(app.fov + e.deltaY * 0.03, 38, 76);
+    app.fov = clamp(app.fov + e.deltaY * 0.03, app.fovMin||38, 76);
   }, { passive: false });
 
   // Compass click to aim toward clicked azimuth
@@ -5821,7 +6024,12 @@ function frame(now,initial=false) {
   c.moonGap = lerp(c.moonGap, sk.moonGap, sm);
 
   // Astronomy
-  const astro = getAstro(app.hour);
+  const astro = getAstro(app.hour), ext = getSkyExtras(app.hour, astro);
+  if (app.track && !app.freeView && !app.dragging) {       // éclipses : la vue suit le Soleil ou la Lune, qui s'élèvent et tournent pendant les deux heures
+    const cible = app.track === 'sun' ? [astro.sunAz, astro.sunAlt * RAD] : [astro.moonAz, astro.moonAlt * RAD], kk = live ? 1 - Math.exp(-elapsed * 3) : 1;
+    app.yaw = wrapDeg(app.yaw + shortAngleDiff(app.yaw, cible[0]) * kk);
+    app.pitch += (clamp(cible[1] - app.trackLift, 1, 68) - app.pitch) * kk;
+  }
 
   // Meter the sky, not the tiny solar core. No previous-frame EV survives a time jump.
   const sy = astro.sunDir[1];
@@ -5851,8 +6059,9 @@ function frame(now,initial=false) {
     pitchRad: app.pitch * DEG,
     fovRad: app.fov * DEG,
     sunDir: astro.sunDir,
-    moonDir: astro.moonDir,
-    moonFrac: astro.moonFrac,
+    moonDir: ext.moonDir,
+    moonFrac: ext.moonFrac,
+    moonR: ext.moonR, moonAxes: ext.moonAxes, shadow: ext.shadow, planets: ext.planets, sunVis: ext.sunVis, eclDim: ext.eclDim,
     lst: astro.lst,
     latRad: astro.latRad,
     turb: c.turb,
@@ -5916,6 +6125,17 @@ function boot() {
     renderAtlas();
     bindEvents();
     applyPreset(openingScene(),true);
+    // pour les essais : « ?date=2028-03-28T22:30:00+02:00 » impose l'instant (converti à l'heure locale du lieu), « &lieu=alpes » le lieu
+    try {
+      const q=new URLSearchParams(location.search), d=q.get('date'), l=q.get('lieu');
+      if(l && SITES[l]){app.site=l;$('siteSelect').value=l;}
+      const t=d?new Date(d):null;
+      if(t && !isNaN(t)){
+        const loc=new Date(t.getTime()+siteUtcOffsetHours(app.site,t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate())*3600000);
+        app.dateStr=loc.toISOString().slice(0,10);app.hour=loc.getUTCHours()+loc.getUTCMinutes()/60;$('dateInput').value=app.dateStr;
+      }
+      if(l||t){computeEphemeris();snapWeather();}
+    } catch(e) { /* adresse illisible */ }
     window.addEventListener('hashchange',()=>applyPreset(openingScene(),true));
     drawCompass(getAstro(app.hour));
     // Paint once even if the preview has not started its animation clock yet.

@@ -81,7 +81,7 @@
     // ───── WebGL : programmes ─────
     const P = {};
     let vaoSegC, vaoSegL, vaoSegS, vboC, vboL, vboS, vaoFum, vboFum, vaoVide, texBruit, vaoObj, vboObj;
-    let texPhoto = null, texMasq = null, texs = null, texAtlas = null, atlasN = [1, 1], atlasSrc = null;
+    let texLune = null, texPhoto = null, texMasq = null, texs = null, texAtlas = null, atlasN = [1, 1], atlasSrc = null;
     const OBJ_MAX = 512, objBuf = new Float32Array(OBJ_MAX * 16);
     let objN = 0;
     function prog(vs, fs) {
@@ -269,36 +269,61 @@
     }
 
     const modeDecor = () => (vue.decor.photo ? 0 : vue.decor.sol ? 1 : 2);
-    /* [Lot 5] la Lune. « réelle » : phase, bord éclairé, hauteur et azimut de SunCalc à l'heure de l'appareil et pour le lieu par
+    /* [Lot 5] la Lune. « réelle » : phase, bord éclairé, hauteur et azimut d'Astronomy Engine à l'heure de l'appareil et pour le lieu par
        défaut (ciel-reel.js) ; « d'origine » : le croissant fixe du bac à sable, et pas de lune sur la photo.
+       [Lot 6, apports d'Astéria] la face est la vraie carte de la Lune (lune-carte.js), orientée par le repère que donne ciel-reel.js
+       (libration et axe compris), et les planètes à l'œil nu (Mercure, Vénus, Mars, Jupiter, Saturne) sont posées dans le même ciel.
        Le beau prime sur le réel : l'azimut est replié sur l'écran (le Sud au centre, l'Est et l'Ouest vers les bords) et la
        hauteur compressée dans le ciel visible (de la cime des arbres à l'ouverture du cadre), si bien que la Lune levante ou
        couchante passe derrière la forêt et qu'une Lune haute reste dans l'image ; sous l'horizon, elle n'est pas dessinée
        (le décor garde son éclairage), et son éclat n'éclaire le décor que de ±8 % (la photo est déjà une nuit lumineuse). */
     let luneEtat = null, luneT = -1e9;
     const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const SANS_PLANETE = new Float32Array(20), PLANETE_C = new Float32Array(15);
+    const ID3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    function planetesUnif(E, lune) {
+      const pl = new Float32Array(20), co = new Float32Array(15), k = Math.max(0.7, H / 900);
+      (E.planetes || []).forEach((q, i) => {
+        const vis = lisse(-0.8, 3, q.alt); if (vis <= 0) return;
+        const du = (((q.az - 180) % 360) + 540) % 360 - 180, u = Math.max(-1.3, Math.min(1.3, du / 95));
+        const e = 0.38 + 0.52 * (1 - Math.exp(-Math.max(0, q.alt) / 28));
+        const bas = lisse(0, 12, q.alt), ext = 0.4 + 0.6 * bas;                          // l'air épais près de l'horizon : plus terne, plus chaud
+        // un point fixe et net (pas de scintillement), plus vif que les étoiles sans jamais crier : l'éclat suit la magnitude, très compressé
+        const eclat = Math.min(1.5, Math.max(0.4, 0.45 + 0.22 * (1.5 - q.mag))) * ext * vis;
+        const rayon = k * Math.min(1.7, Math.max(0.85, 0.95 + 0.11 * (1.5 - q.mag)));
+        let x = W * (0.5 + 0.42 * Math.tanh(1.1 * u)), y = vue.y0 * (1 - e);
+        if (lune) {       // le beau prime : une planète ne se pose jamais sur le disque de la Lune (l'écran replie le ciel : 3,4 rayons au moins)
+          let dx = x - lune[0], dy = y - lune[1], dm = Math.hypot(dx, dy), mini = 3.4 * lune[2];
+          if (dm < mini) { if (dm < 1e-3) { dx = 0.6; dy = -0.8; dm = 1; } x = lune[0] + dx / dm * mini; y = lune[1] + dy / dm * mini; }
+        }
+        pl.set([x, y, rayon, eclat], i * 4);
+        co.set([q.couleur[0], q.couleur[1] * (0.8 + 0.2 * bas), q.couleur[2] * (0.55 + 0.45 * bas)], i * 3);
+      });
+      return { pl, co };
+    }
     function luneUnif() {
       const origine = reglages.lune === 'origine' || !window.CIEL_REEL;
       const R = Math.max(8, H * 0.024), bac = modeDecor() === 1, hors = [-1e4, -1e4, R];
+      const rien = { xyr: hors, S: [0, 0, 1, 0], M: ID3, C: [0, 0, 0], B: 1, nuit: 1, pl: SANS_PLANETE, plC: PLANETE_C };
       if (origine) {
-        if (!bac) return { xyr: hors, A: [0, 0, 1, 0], R: [1, 0], C: [0, 0, 0], B: 1, nuit: 1 };
-        return { xyr: [W * (W > H ? 0.2 : 0.24), vue.y0 * 0.3, Math.max(6, H * 0.016)], A: [0.92, -0.39, -0.4, 1], R: [1, 0], C: [0.9, 0.855, 0.756], B: 1, nuit: 1 };
+        if (!bac) return rien;
+        return { xyr: [W * (W > H ? 0.2 : 0.24), vue.y0 * 0.3, Math.max(6, H * 0.016)], S: [0.92 * 0.917, -0.39 * 0.917, -0.4, 1], M: ID3, C: [0.9, 0.855, 0.756], B: 1, nuit: 1, pl: SANS_PLANETE, plC: PLANETE_C };
       }
       const now = performance.now();
-      if (!luneEtat || now - luneT > 5000) { luneT = now; luneEtat = window.CIEL_REEL.etat(); }
+      if (!luneEtat || now - luneT > 5000) { luneT = now; luneEtat = window.CIEL_REEL.etat(); if (luneEtat) luneEtat.cache = null; }
       const L = luneEtat && luneEtat.lune;
-      if (!L) return { xyr: hors, A: [0, 0, 1, 0], R: [1, 0], C: [0, 0, 0], B: 1, nuit: 1 };
-      const rad = Math.PI / 180, vis = lisse(-0.8, 3, L.alt);
+      if (!L) return rien;
+      const vis = lisse(-0.8, 3, L.alt);
       const du = (((L.az - 180) % 360) + 540) % 360 - 180, u = Math.max(-1.3, Math.min(1.3, du / 95));
       const e = 0.38 + 0.52 * (1 - Math.exp(-Math.max(0, L.alt) / 28));
+      const ca = luneEtat.cache;
+      if (!ca || ca.W !== W || ca.H !== H || ca.y0 !== vue.y0) luneEtat.cache = Object.assign({ W, H, y0: vue.y0 }, planetesUnif(luneEtat, vis > 0 ? [W * (0.5 + 0.42 * Math.tanh(1.1 * u)), vue.y0 * (1 - e), R] : null));
       const chaud = lisse(0, 14, L.alt), t0 = [1, 0.72, 0.45], t1 = [1, 0.95, 0.84];
       const teinte = t0.map((a, i) => (a + (t1[i] - a) * chaud) * 0.9 * vis);
-      const a = L.angle * rad, pa = L.parallactique * rad;
       return {
         xyr: vis > 0 ? [W * (0.5 + 0.42 * Math.tanh(1.1 * u)), vue.y0 * (1 - e), R] : hors,
-        A: [-Math.sin(a), Math.cos(a), 2 * L.fraction - 1, vis],
-        R: [Math.cos(pa), Math.sin(pa)], C: teinte,
-        B: 0.6 + 0.4 * Math.sqrt(L.lumiere), nuit: 0.94 + 0.14 * L.lumiere,
+        S: [L.soleilEcran[0], L.soleilEcran[1], L.soleilEcran[2], vis], M: L.repere, C: teinte,
+        B: 0.6 + 0.4 * Math.sqrt(L.lumiere), nuit: 0.94 + 0.14 * L.lumiere, pl: luneEtat.cache.pl, plC: luneEtat.cache.co,
       };
     }
     function uniformesCadre(p) {
@@ -537,8 +562,12 @@
       const LU = luneUnif();
       gl.uniform3f(p.u.uGrade, (reglages.nuit || 0.42) * LU.nuit, 0.8, 0);
       gl.uniform1f(p.u.uRive, 100); gl.uniform2f(p.u.uLant, PHOTO.lanterne[0], PHOTO.lanterne[1]);
-      gl.uniform3f(p.u.uLune, LU.xyr[0], LU.xyr[1], LU.xyr[2]); gl.uniform4f(p.u.uLuneA, LU.A[0], LU.A[1], LU.A[2], LU.A[3]);
-      gl.uniform2f(p.u.uLuneR, LU.R[0], LU.R[1]); gl.uniform3f(p.u.uLuneC, LU.C[0], LU.C[1], LU.C[2]); gl.uniform1f(p.u.uLuneB, LU.B);
+      gl.uniform3f(p.u.uLune, LU.xyr[0], LU.xyr[1], LU.xyr[2]); gl.uniform4f(p.u.uLuneA, LU.S[0], LU.S[1], LU.S[2], LU.S[3]);
+      gl.uniform3f(p.u.uLuneX, LU.M[0], LU.M[1], LU.M[2]); gl.uniform3f(p.u.uLuneY, LU.M[3], LU.M[4], LU.M[5]); gl.uniform3f(p.u.uLuneZ, LU.M[6], LU.M[7], LU.M[8]);
+      gl.uniform3f(p.u.uLuneC, LU.C[0], LU.C[1], LU.C[2]); gl.uniform1f(p.u.uLuneB, LU.B);
+      gl.uniform4fv(p.u.uPl, LU.pl); gl.uniform3fv(p.u.uPlC, LU.plC);
+      if (!texLune) texLune = window.CIEL_REEL.textureLune(gl, 11);
+      tex(p.u.uLuneT, 11, texLune);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -687,7 +716,8 @@
         const E = window.CIEL_REEL && window.CIEL_REEL.etat(); if (!E) return null;
         const L = E.lune, d = E.date, C = window.CIEL_REEL;
         return { nom: L.nom, pct: Math.round(L.fraction * 100), alt: L.alt, az: L.az, visible: L.alt > -0.8, lieu: E.lieu.nom,
-          leve: L.alt > -0.8 ? null : C.prochain(d, true), couche: L.alt > -0.8 ? C.prochain(d, false) : null, date: d };
+          leve: L.alt > -0.8 ? null : C.prochain(d, true), couche: L.alt > -0.8 ? C.prochain(d, false) : null, date: d,
+          planetes: (E.planetes || []).filter((q) => q.alt > -0.8).map((q) => ({ nom: q.nom, alt: q.alt, az: q.az, mag: q.mag })) };
       },
       photo() { return new Promise((ok) => { photoAttente = ok; setTimeout(() => { if (photoAttente === ok) { photoAttente = null; ok(copieToile()); } }, 1500); }); },
       effacerTraces() { if (T && mode === 'gl') { vider(T.pc); vider(T.pl); } },

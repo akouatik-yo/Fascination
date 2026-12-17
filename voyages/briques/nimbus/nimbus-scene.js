@@ -622,7 +622,7 @@ const SALLES = [
   ['a6-4', 'Prisme', 'Cristaux, fractures et percussions doriennes.'],
   ['a6-5', 'La régie libre', 'Huit touches, un verrou et sept combinaisons secrètes.'],
 ];
-const CIEL_ORDRE = ['nuages', 'dream', 'clear_dawn', 'story_aubrac', 'bow', 'rose', 'sea', 'lenticular_dusk', 'cb_anvil', 'autumn_rain', 'winter_snow', 'diamond_dust', 'full_moon_eq', 'aurora', 'sylve', 'meteors', 'nebula'];
+const CIEL_ORDRE = ['nuages', 'dream', 'clear_dawn', 'story_aubrac', 'bow', 'rose', 'sea', 'lenticular_dusk', 'cb_anvil', 'autumn_rain', 'winter_snow', 'diamond_dust', 'full_moon_eq', 'aurora', 'sylve', 'meteors', 'nebula', 'eclipse_soleil', 'eclipse_lune'];
 const CATALOGUE = {
   carte(id, nom, desc, img, actif, clic) {
     const b = document.createElement('button'); b.className = 'carte' + (actif ? ' active' : ''); b.setAttribute('aria-pressed', String(!!actif));
@@ -634,7 +634,7 @@ const CATALOGUE = {
     const rang = (box, items) => { const el = $(box); el.replaceChildren(...items); };
     const a = app.activePreset;
     rang('concerts', theatre.map(([id, n, d]) => this.carte(id, n, d.split(' · ')[1] || d, vign(id === 'farfadets' ? 'cb_anvil_2' : id), a === id && !salle, () => pickScene(id))));
-    rang('presetGrid', CIEL_ORDRE.map((id) => { const p = PRESETS.find((q) => q.id === id); return this.carte(id, p.name, p.desc.split(' · ').slice(-1)[0], vign(id), a === id && !salle, () => pickScene(id)); }));
+    rang('presetGrid', CIEL_ORDRE.filter((id) => PRESETS.some((q) => q.id === id)).map((id) => { const p = PRESETS.find((q) => q.id === id); return this.carte(id, p.name, p.desc.split(' · ').slice(-1)[0], vign(id), a === id && !salle, () => pickScene(id)); }));
     rang('islandList', Object.keys(BELLE).map((c) => { const id = 'ile_' + c; return this.carte(id, BELLE_TEXTES[c][0], BELLE_TEXTES[c][1], theatrePics[id] || photos[{ reference: 'rose', both: 'clear_dawn', croissant: 'full_moon_eq', lastray: 'cb_anvil', overcast: 'autumn_rain', grele: 'winter_snow' }[c]], a === id && !salle, () => pickScene(id)); }));
     rang('sallesFoudre', SALLES.map(([id, n, d]) => this.carte(id, n, d, EGIDE_VIGNETTES[id] || vign('cb_anvil'), salle === id, () => ouvrirSalle(id))));
   },

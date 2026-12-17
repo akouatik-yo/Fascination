@@ -501,7 +501,7 @@
   lier('iTrainee', 'trainee', (v) => (v < 0.75 ? 'brèves' : v < 1.3 ? 'naturelles' : 'longues'));
   lier('iHalo', 'halo', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'léger' : v < 1.4 ? 'normal' : 'fort'));
   lier('iFumee', 'fumee', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'légère' : v < 1.3 ? 'normale' : 'épaisse'));
-  // [Lot 5] la Lune : réelle (SunCalc, heure de l'appareil) ou d'origine ; la note dit ce que le ciel montre en ce moment
+  // [Lot 5] la Lune : réelle (Astronomy Engine, heure de l'appareil) ou d'origine ; la note dit ce que le ciel montre en ce moment (lot 6 : et les planètes)
   const CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
   function majLune() {
     for (const b of $('segLune').children) b.setAttribute('aria-pressed', b.dataset.v === M.reglages().lune);
@@ -510,6 +510,8 @@
     const dir = CARD[Math.round(c.az / 45) % 8], hauteur = Math.round(c.alt);
     n.textContent = (M.reglages().lune === 'origine' ? 'Croissant d’origine, fixe. ' : '') + 'Dans le ciel du ' + c.lieu + ' (heure de l’appareil) : ' + c.nom + ', ' + c.pct + ' % éclairée, ' +
       (c.visible ? 'à ' + hauteur + '° au-dessus de l’horizon, vers le ' + dir + '.' : 'sous l’horizon' + (c.leve ? ' ; elle se lève à ' + H(c.leve) + '.' : '.'));
+    if (M.reglages().lune !== 'origine' && c.planetes && c.planetes.length) n.textContent += ' Planètes à l’œil nu au-dessus de l’horizon : ' +
+      c.planetes.map((q) => q.nom + ' (' + String(q.mag.toFixed(1)).replace('.', ',') + ', ' + Math.round(q.alt) + '°, ' + CARD[Math.round(q.az / 45) % 8] + ')').join(', ') + '.';
     return c;
   }
   for (const b of $('segLune').children) b.onclick = () => {

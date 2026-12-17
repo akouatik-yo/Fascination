@@ -6,8 +6,8 @@ Ce que les lots de Voyages apportent de réutilisable, et où cela servirait. Le
 
 ### 1. Fluide de particules SPH en 3D, en worker
 - **Ce qu'elle fait** : une matière visqueuse en particules (relaxation de double densité, Clavet et al. 2005) avec température par particule, poussée d'Archimède, tension de surface (Akinci et al. 2013), cols qui s'amincissent puis cèdent en perles, gouttes qui se pressent et ne fusionnent qu'après un temps de drainage, courants lents du milieu.
-- **Coût** : tout sur le processeur, dans un worker. 8 000 particules : ~0,8 × le temps réel sur un cœur de la machine d'essai ; 2 527 : temps réel. Pas de coût GPU.
-- **Fichier** : `briques/lave/lave-noyau.js` (`LAVE_NOYAU().loopOf`). **Licence** : MIT (César Venzac), avis dans `LICENCE-lava-MIT.txt`.
+- **Coût** : tout sur le processeur, dans un worker. Depuis le 17/12/2026, le pas et le champ tournent en WebAssembly SIMD (`lave-sph.c`, résultat du pas identique bit à bit au JS, repli JS sans SIMD) : environ ×2 à 8 000 particules, ×2,5 à 2 527 (mesuré sur processeur de bureau, pas sur tablette ; voir `briques/lave/NOTES.md`). Pas de coût GPU.
+- **Fichier** : `briques/lave/lave-noyau.js` (`LAVE_NOYAU(wasm).loopOf`), cœur wasm `lave-sph.c` → `lave-wasm.js` (`construire-wasm.sh`). **Licence** : MIT (César Venzac), avis dans `LICENCE-lava-MIT.txt`.
 - **Où la réutiliser** : `s-lave.js` (remplacer la cire 2D de la scène Lampe par celle-ci, en gardant Bénard et Soleil, qui y sont bien faits). Les autres fluides de Fascinations (`s-feu.js`, `s-flux.js`, `s-eau.js`) sont des grilles sur GPU, mieux adaptées à leur sujet : **Fascinations a déjà mieux pour les fluides continus**. Ce SPH ne vaut que pour une matière en gouttes qui se séparent et se recollent (cire, peut-être des gouttes d'huile dans `s-bulles.js`).
 
 ### 2. Lancer de rayons dans un champ 3D (texture 3D 8 bits), éclairé par en dessous

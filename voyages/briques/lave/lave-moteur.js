@@ -104,7 +104,7 @@
     };
     try {
       const src = '"use strict";\n' + window.LAVE_NOYAU.toString() +
-        '\nconst N = LAVE_NOYAU();\nconst loop = N.loopOf((s) => postMessage(s, s.kind === "particles" ? [s.positions.buffer, s.colour.buffer, s.warmth.buffer] : [s.wax.buffer, s.heat.buffer, s.colonne.buffer]));\nonmessage = (e) => loop.handle(e.data);\n';
+        '\nconst N = LAVE_NOYAU(' + JSON.stringify(window.LAVE_WASM || '') + ');\nconst loop = N.loopOf((s) => postMessage(s, s.kind === "particles" ? [s.positions.buffer, s.colour.buffer, s.warmth.buffer] : [s.wax.buffer, s.heat.buffer, s.colonne.buffer]));\nonmessage = (e) => loop.handle(e.data);\n';
       url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       worker = new Worker(url);
       worker.onmessage = (e) => { entendu = true; recevoir(e.data); };
@@ -135,7 +135,7 @@
     let detruit = false, raf = 0, repli = null, rendu = null;
     let pret = false, etatRendu = 'waiting';
     // champs reçus : chacun dans l'emplacement où n'est pas le précédent ; l'image glisse de l'un à l'autre
-    let champs = 0, recent = 1, arrive = 0, ecart = 1 / 20, temps = 0, cadence = 0;
+    let champs = 0, recent = 1, arrive = 0, ecart = 1 / 20, temps = 0, cadence = 0, coeur = '';
     let derniersParticules = null;
     let qualite = 1, juges = 0, baisses = 0, ips = 60, avant = 0, index = 0;
     let allume = cfg.allumee ? 1 : 0; // lumière de l'ampoule, qui monte et descend en douceur
@@ -170,7 +170,7 @@
       const t = performance.now();
       if (champs) ecart = Math.max(0.02, Math.min(0.5, (t - arrive) / 1000));
       arrive = t; recent = slot; champs++;
-      temps = s.time; cadence = s.rate;
+      temps = s.time; cadence = s.rate; coeur = s.coeur || 'js';
       demander();
     });
     const vivante = () => !detruit && !repli && !document.hidden && !cfg.pause;
@@ -461,7 +461,7 @@
       get reglages() { return Object.assign({}, cfg); },
       // pour les essais : le cadrage (pixels de rendu) et le dernier champ reçu
       get sonde() { return { cam: cam && { ox: cam.ox, oy: cam.oy, scale: cam.scale, k: cam.k }, h: taille.h, champ: rendu && rendu.held(recent), boite: rendu && rendu.boite }; },
-      get etat() { return { scene: cfg.scene, mood, ambiance: amb, temps, cadence, ips: Math.round(ips), qualite, repli: !!repli, pret, dansLaPage: run.dansLaPage, cire: cam ? [cam.ww, cam.wh] : null, image: cam ? [cam.cw, cam.ch] : null }; },
+      get etat() { return { scene: cfg.scene, mood, ambiance: amb, temps, cadence, coeur, ips: Math.round(ips), qualite, repli: !!repli, pret, dansLaPage: run.dansLaPage, cire: cam ? [cam.ww, cam.wh] : null, image: cam ? [cam.cw, cam.ch] : null }; },
       detruire() {
         if (detruit) return;
         detruit = true;

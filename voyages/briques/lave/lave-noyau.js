@@ -16,13 +16,16 @@
  *     poussée radiale et cœur chaud, anneaux de courant ; une forme de départ (boule, gouttes teintes) ;
  *   - le champ envoie aussi sa « colonne » (le plus plein le long de la profondeur), pour que le rendu ne
  *     lance pas de rayon là où il n'y a rien, et peut taire les perles de quelques particules ;
- *   - une scène quittée est abandonnée tout de suite (« start » vide la cuve avant de lire l'état chaud).
+ *   - une scène quittée est abandonnée tout de suite (« start » vide la cuve avant de lire l'état chaud) ;
+ *   - LAVE_NOYAU(wasm) : findPairs, step et fieldOf peuvent tourner en WebAssembly SIMD (lave-sph.c, portage
+ *     des mêmes calculs, pas identique bit à bit ; voir « le cœur en WebAssembly » plus bas et NOTES.md) ;
+ *     sans module, sans SIMD ou hors d'un worker, tout reste en JS, inchangé.
  * Rien d'autre n'est changé dans les équations (SPH de Clavet et al. 2005, tension d'Akinci et al. 2013,
  * cols qui cèdent, drainage avant fusion, courants du liquide).
  */
 /* exported LAVE_NOYAU */
 // eslint-disable-next-line no-unused-vars
-function LAVE_NOYAU() {
+function LAVE_NOYAU(wasm) { // [Voyages] wasm : le cœur SPH compilé (base64, lave-wasm.js), ou rien pour le JS seul
   "use strict";
     /* ───── sim.js (amont) ───── */
   /**
@@ -210,9 +213,11 @@ function LAVE_NOYAU() {
           time: 0,
           steps: 0,
       };
+      if (WASM)
+          enWasm(lamp); // [Voyages] les tableaux de la cuve dans la mémoire du module, s'il est là
       // The rest density: the most a particle in the lattice gathers, a little under.
       const s = scratchOf(lamp);
-      findPairs(lamp, s);
+      pairsOf(lamp, s); // [Voyages] findPairs, en JS ou en wasm
       const rho = new Float32Array(n);
       for (let k = 0; k < s.count; k++) {
           const q2 = s.q[k] * s.q[k];
@@ -258,6 +263,11 @@ function LAVE_NOYAU() {
       let s = scratches.get(lamp);
       if (s)
           return s;
+      if (lamp.wasm) {
+          s = scratchWasm(lamp); // [Voyages]
+          scratches.set(lamp, s);
+          return s;
+      }
       const r = lamp.reach, W = lamp.params.width, D = lamp.params.depth, n = lamp.n;
       const nx = Math.ceil(W / r) + 1, ny = Math.ceil(1 / r) + 1, nz = Math.ceil(D / r) + 1;
       const names = ["rho", "near", "tw", "ts", "heat", "wv", "sx", "sy", "sz", "px", "py", "pz", "mx", "my", "mz", "nX", "nY", "nZ", "fX", "fY", "fZ", "cuX", "cuY", "cuZ"];
@@ -773,6 +783,8 @@ function LAVE_NOYAU() {
   const THINNEST = 10;
   /** Moves the lamp on a step. */
   function step(lamp) {
+      if (lamp.wasm)
+          return stepWasm(lamp); // [Voyages] le même pas, en wasm
       const p = lamp.params;
       const { n, x, y, z, vx, vy, vz, t, full, reach, rest, body } = lamp;
       const dt = p.dt, W = p.width, D = p.depth, sp = lamp.spacing;
@@ -1082,6 +1094,8 @@ function LAVE_NOYAU() {
   /** How far each particle's ball reaches, in spacings. */
   const RADIUS = 2.2;
   function fieldOf(lamp, dims = FIELD) {
+      if (lamp.wasm)
+          return fieldWasm(lamp, dims); // [Voyages] le même champ, en wasm
       const [gx, gy, gz] = dims;
       const W = lamp.params.width, D = lamp.params.depth;
       const size = gx * gy * gz;
@@ -1320,7 +1334,7 @@ function LAVE_NOYAU() {
           while (recent.length > 2 && now - recent[0][0] > 3000)
               recent.shift();
           const [t0, s0] = recent[0];
-          const said = { time: lamp.time, rate: now > t0 ? ((lamp.time - s0) * 1000) / (now - t0) : speed, mood, amb: amb ? [amb.I, amb.miroir, amb.chroma, amb.torsion] : null };
+          const said = { time: lamp.time, rate: now > t0 ? ((lamp.time - s0) * 1000) / (now - t0) : speed, mood, amb: amb ? [amb.I, amb.miroir, amb.chroma, amb.torsion] : null, coeur: lamp.wasm ? "wasm" : "js" };
           const kind = kindOf(view);
           if (kind === "particles")
               send({ kind, ...particlesOf(lamp), ...said });
@@ -1484,6 +1498,198 @@ function LAVE_NOYAU() {
           zipped[i] = binary.charCodeAt(i);
       const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"));
       return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  /* ───── [Voyages] le cœur en WebAssembly ───── */
+  /**
+   * findPairs, step (sans relabel ni currentsAt, gardés ici) et fieldOf, portés en C (lave-sph.c) et
+   * compilés en WebAssembly avec SIMD 128 bits. Mêmes calculs dans le même ordre, en double précision,
+   * chaque écriture arrondie en simple comme dans un Float32Array : le résultat est celui du JS.
+   * Chaque cuve a sa mémoire et son instance du module ; ses tableaux (x, y, z, vitesses, températures,
+   * gouttes, paires, tampons du pas et du champ) sont des vues sur cette mémoire, que relabel, touchOn,
+   * pack et particlesOf lisent et écrivent comme avant. Sans WebAssembly, sans SIMD, ou si le module
+   * refuse de se compiler (ou de se compiler en synchrone, dans la page), tout reste en JS, inchangé.
+   */
+  /** Les entiers, puis les pointeurs, de la structure `Lamp` de lave-sph.c, dans son ordre. */
+  const LAMP_HEAD = ["n", "count", "cap", "nx", "ny", "nz", "cells", "ncoils", "steps", "floorOn", "pad0", "pad1"];
+  const SCRATCH = ["rho", "near", "tw", "ts", "heat", "wv", "sx", "sy", "sz", "px", "py", "pz", "mx", "my", "mz", "nX", "nY", "nZ", "fX", "fY", "fZ", "cuX", "cuY", "cuZ"];
+  const LAMP_PTRS = [
+      ...["x", "y", "z", "vx", "vy", "vz", "t", "full"].map((k) => [k, Float32Array, "n"]),
+      ["body", Int32Array, "n"], ["floored", Uint8Array, "n"],
+      ["start", Int32Array, "cells2"], ["order", Int32Array, "n"], ["cellOf", Int32Array, "n"], ["fill", Int32Array, "cells"],
+      ["a", Int32Array, "cap"], ["b", Int32Array, "cap"], ["q", Float32Array, "cap"],
+      ...SCRATCH.map((k) => [k, Float32Array, "n4"]),
+      ...["flRho", "flNear", "flUp", "flUp2"].map((k) => [k, Float32Array, "bins"]),
+      ["coils", Float64Array, "coils"],
+      ...["dens", "hot", "best", "bestHot", "warm", "weight"].map((k) => [k, Float32Array, "size4"]),
+      ["line", Float32Array, "size4"],
+      ["wax", Uint8Array, "size"], ["heatB", Uint8Array, "size"], ["haut", Uint8Array, "plan"], ["colonne", Uint8Array, "plan"],
+      ["ford", Int32Array, "n"], ["ftmp", Int32Array, "n"],
+  ];
+  const LAMP_INTS = LAMP_HEAD.length + LAMP_PTRS.length;
+  /** Les paramètres du pas, dans l'ordre de la structure `Params` de lave-sph.c. */
+  const PARAMS = 38;
+  const WASM = (() => {
+      try {
+          if (!wasm || typeof WebAssembly !== "object" || typeof atob !== "function")
+              return null;
+          // le plus petit module SIMD : une fonction qui rend v128.const 0
+          const simd = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 22, 1, 20, 0, 253, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11]);
+          if (!WebAssembly.validate(simd))
+              return null;
+          const binary = atob(wasm), bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++)
+              bytes[i] = binary.charCodeAt(i);
+          const module = new WebAssembly.Module(bytes);
+          const memory = new WebAssembly.Memory({ initial: 2 });
+          const probe = new WebAssembly.Instance(module, { env: { memory } }).exports;
+          if (probe.tailles() !== LAMP_INTS * 4 * 1000 + PARAMS * 8)
+              return null; // le module et ce fichier ne décrivent pas la même cuve
+          return module;
+      }
+      catch (e) {
+          return null;
+      }
+  })();
+  /** Les tableaux d'une cuve dans une mémoire neuve : les paires en dernier, seules à pouvoir grandir. */
+  function enWasm(lamp) {
+      const p = lamp.params, r = lamp.reach, n = lamp.n;
+      const nx = Math.ceil(p.width / r) + 1, ny = Math.ceil(1 / r) + 1, nz = Math.ceil(p.depth / r) + 1;
+      const [gx, gy, gz] = dimsOf(p);
+      const lengths = { n, n4: n + 4, cells: nx * ny * nz, cells2: nx * ny * nz + 2, cap: n * 32, bins: BINS + 2, coils: 16, size: gx * gy * gz, size4: gx * gy * gz + 4, plan: gx * gy };
+      const memory = new WebAssembly.Memory({ initial: 2 });
+      const exports = new WebAssembly.Instance(WASM, { env: { memory } }).exports;
+      const up = (v) => (v + 15) & ~15;
+      let at = up(exports.__heap_base.value);
+      const lampPtr = at;
+      at = up(at + LAMP_INTS * 4);
+      const paramsPtr = at;
+      at = up(at + PARAMS * 8);
+      const offsets = {};
+      for (const [k, T, len] of LAMP_PTRS)
+          if (k !== "a" && k !== "b" && k !== "q") {
+              offsets[k] = at;
+              at = up(at + lengths[len] * T.BYTES_PER_ELEMENT);
+          }
+      const w = { exports, memory, lampPtr, paramsPtr, offsets, lengths, pairsAt: at, gx, gy, gz, deeps: new Map(), views: {} };
+      w.size = (cap) => w.pairsAt + 3 * up(cap * 4);
+      memory.grow(Math.ceil(w.size(lengths.cap) / 65536) - memory.buffer.byteLength / 65536);
+      const keep = { x: lamp.x, y: lamp.y, z: lamp.z, t: lamp.t };
+      lamp.wasm = w;
+      bindWasm(lamp);
+      for (const k in keep)
+          lamp[k].set(keep[k]);
+      const I = new Int32Array(memory.buffer, lampPtr, LAMP_HEAD.length);
+      I.set([n, 0, lengths.cap, nx, ny, nz, lengths.cells, 0, 0, p.wet > 0 ? 1 : 0, 0, 0]);
+  }
+  /** Les vues sur la mémoire (à refaire quand elle grandit) et les pointeurs de la structure. */
+  function bindWasm(lamp) {
+      const w = lamp.wasm, buf = w.memory.buffer, L = w.lengths, up = (v) => (v + 15) & ~15;
+      w.offsets.a = w.pairsAt;
+      w.offsets.b = w.pairsAt + up(L.cap * 4);
+      w.offsets.q = w.pairsAt + 2 * up(L.cap * 4);
+      const ptrs = new Int32Array(buf, w.lampPtr + LAMP_HEAD.length * 4, LAMP_PTRS.length);
+      LAMP_PTRS.forEach(([k, T, len], i) => {
+          w.views[k] = new T(buf, w.offsets[k], L[len]);
+          ptrs[i] = w.offsets[k];
+      });
+      new Int32Array(buf, w.lampPtr, LAMP_HEAD.length)[2] = L.cap;
+      w.P = new Float64Array(buf, w.paramsPtr, PARAMS);
+      w.I = new Int32Array(buf, w.lampPtr, LAMP_HEAD.length);
+      const v = w.views;
+      for (const k of ["x", "y", "z", "vx", "vy", "vz", "t", "full", "body", "floored"])
+          lamp[k] = v[k];
+      const s = scratches.get(lamp);
+      if (s) {
+          for (const k of ["start", "order", "cellOf", "a", "b", "q"])
+              s[k] = v[k];
+          for (const k of SCRATCH)
+              s.f[k] = v[k];
+      }
+  }
+  /** Le brouillon d'une cuve en wasm : celui du JS, ses tableaux du pas pris dans la mémoire du module. */
+  function scratchWasm(lamp) {
+      const w = lamp.wasm, v = w.views, n = lamp.n;
+      const f = {};
+      for (const k of SCRATCH)
+          f[k] = v[k];
+      const s = {
+          nx: w.I[3], ny: w.I[4], nz: w.I[5],
+          start: v.start, order: v.order, cellOf: v.cellOf, a: v.a, b: v.b, q: v.q,
+          count: 0,
+          parent: new Int32Array(n),
+          near2: new Int32Array(n),
+          around: new Float32Array(n),
+          part: new Int32Array(n),
+          owner: new Int32Array(n),
+          hops: new Uint8Array(n),
+          floor: lamp.params.wet > 0 ? floorOf(lamp.spacing, lamp.reach) : null,
+          f,
+      };
+      if (s.floor) {
+          v.flRho.set(s.floor.rho);
+          v.flNear.set(s.floor.near);
+          v.flUp.set(s.floor.up);
+          v.flUp2.set(s.floor.up2);
+      }
+      return s;
+  }
+  /** findPairs, en JS ou en wasm ; en wasm, la mémoire grandit si les paires débordent. */
+  function pairsOf(lamp, s) {
+      if (!lamp.wasm)
+          return findPairs(lamp, s);
+      const w = lamp.wasm;
+      let count = w.exports.paires(w.lampPtr, lamp.reach);
+      if (count > w.lengths.cap) {
+          const cap = Math.ceil(count * 1.5);
+          const need = Math.ceil(w.size(cap) / 65536) - w.memory.buffer.byteLength / 65536;
+          if (need > 0)
+              w.memory.grow(need);
+          w.lengths.cap = cap;
+          bindWasm(lamp);
+          count = w.exports.paires(w.lampPtr, lamp.reach);
+      }
+      s.count = count;
+  }
+  /** step, en wasm : les paires, relabel et les courants ici, le reste dans le module. */
+  function stepWasm(lamp) {
+      const p = lamp.params, w = lamp.wasm, s = scratchOf(lamp);
+      pairsOf(lamp, s);
+      if (lamp.steps % 6 === 0)
+          relabel(lamp, 6 * p.dt);
+      const flow = p.currents > 0;
+      if (flow && lamp.steps % 4 === 0) {
+          const { n, x, y, z } = lamp, { cuX, cuY, cuZ } = s.f;
+          for (let i = 0; i < n; i++) {
+              const u = currentsAt(p, x[i], y[i], z[i], lamp.time, lamp.amb);
+              cuX[i] = u[0];
+              cuY[i] = u[1];
+              cuZ[i] = u[2];
+          }
+      }
+      const coils = p.derive ? coilsAt(p, lamp.time) : p.coils || [];
+      w.views.coils.set(coils.slice(0, 16));
+      w.I[7] = Math.min(16, coils.length);
+      const boule = p.forme === "boule", C = p.centre || [0, 0, 0];
+      w.P.set([lamp.reach, lamp.rest, lamp.flat, lamp.spacing, p.dt, p.width, p.depth, p.slide, p.tension, p.share, p.cool, p.skinCool, p.warm, p.cold, p.heat, p.hottest,
+          p.coilHeight, p.coil, p.crossover, p.spread, p.most, p.lift, p.settle, p.drag, p.skinDrag, p.viscosity, p.stiff, p.near, s.floor ? s.floor.bin : 0,
+          boule ? 1 : 0, C[0], C[1], C[2], p.coeur || 0, p.coquille || 0, p.rappel || 0, p.froid || 1, flow ? 1 : 0]);
+      w.exports.pas(w.lampPtr, w.paramsPtr);
+      lamp.time += p.dt;
+      lamp.steps++;
+  }
+  /** fieldOf, en wasm : les mêmes octets ; deepOf reste ici. */
+  function fieldWasm(lamp, dims) {
+      const [gx, gy, gz] = dims, w = lamp.wasm, p = lamp.params;
+      if (gx * gy * gz > w.lengths.size || gx * gy > w.lengths.plan)
+          throw new Error("lava: a field larger than the tank's");
+      const r = RADIUS * lamp.spacing, cell = [p.width / gx, 1 / gy, p.depth / gz];
+      const key = dims.join(",");
+      if (!w.deeps.has(key))
+          w.deeps.set(key, deepOf(lamp, cell, r / cell[0], r / cell[1], r / cell[2]));
+      w.exports.champ(w.lampPtr, gx, gy, gz, p.width, p.depth, r, w.deeps.get(key), p.perleMin || 0, p.warm, p.cold);
+      const size = gx * gy * gz, v = w.views;
+      return { wax: v.wax.slice(0, size), heat: v.heatB.slice(0, size), dims, colonne: v.colonne.slice(0, gx * gy) };
   }
 
   /* ───── [Voyages] le doigt ───── */

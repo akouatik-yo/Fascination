@@ -14,6 +14,31 @@
    montrer un avant / après (les nébuleuses jugées les plus belles ne doivent pas changer d'aspect). */
 /* Astéria — le moteur : catalogue des destinations et de l'itinéraire (40 min), adaptateur des optiques
    indépendantes, création des scènes, boucle de rendu, voyage, transition et API pour l'interface. */
+/* API DU TIRAGE COMMUN (B1) — version finale
+   • Nuanceur : `tirage(c, expo, nuit)` dans le compositeur (asteria-coeur.js, creerTransition) : la même fin d'image
+     que le ciel de Nimbus (`develop`, nimbus-lumiere.js) : exposition → épaule douce des pics → AgX de jour
+     (approximation adaptée de three.js, MIT) ⊕ épaule neutre de nuit, mêlés par `nuit` → gamma 1/2,2.
+     Le grain et le vignetage du compositeur viennent ensuite, comme pour les scènes en 8 bits.
+   • Une scène qui pose `sortieLineaire = true` dépose de la lumière linéaire (cible en demi-flottants), sans courbe
+     ni écrêtage, et peut régler SON tirage par deux propriétés facultatives :
+       exposition (nombre, défaut 1 : multiplie la lumière avant la courbe),
+       nuit (0..1, défaut 0,75 : 0 = AgX pur de jour, 1 = épaule de nuit pure, qui garde les émissions étroites).
+   • Réglage global : `exposer(v)` de l'API du moteur (défaut 1, borné 0,4 à 2,5) : multiplie l'exposition des scènes
+     en lumière linéaire (avant la courbe) et la luminosité des scènes en 8 bits (gain 1/2,2 en fin d'image) ; c'est le
+     réglage « Luminosité » des Réglages. `eclats(v)` limite les éclats (plafond de luminance doux), `mouvementReduit(v)`
+     adoucit la transition (suit prefers-reduced-motion par défaut).
+   • Les scènes qui ne déclarent pas `sortieLineaire` (les 37 d'origine) ne passent PAS par ce tirage : leur aspect
+     est strictement inchangé (cible en 8 bits reprise telle quelle).
+   • Une scène ne passe en lumière linéaire que si l'avant / après est meilleur ou équivalent (nébuleuses à préserver). */
+let EXPOSITION_GLOBALE = 1;
+/* Éclats lumineux (B2) : 0 = normaux, 1 = limités (plafond de luminance doux, transition sans plongée). Le réglage
+   « mouvement réduit » du système les limite d'office. */
+let ECLATS = 0;
+let MOUVEMENT_REDUIT = false;
+try {
+  MOUVEMENT_REDUIT = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+} catch {}
+if (MOUVEMENT_REDUIT) ECLATS = 1;
 const DESTINATIONS_PRINCIPALES = [
   {
     id: "universe",
@@ -265,6 +290,8 @@ const FAMILLES = [
   "Lumière et gravité",
   "Mondes et orbites",
 ];
+// famille sonore de chaque famille de destinations (profils de asteria-son.js)
+const FAMILLES_SON = ["cosmos", "cosmos", "nebula", "cosmos", "solar"];
 const FAMILLES_ORDRE = [
   "web universe survey collision tides",
   "m31 m51 m104 m13 cluster galaxies discs",
@@ -280,7 +307,26 @@ const DESTINATIONS = FAMILLES_ORDRE.flatMap((c, t) =>
       group: t,
     })),
 );
-Object.assign(DESTINATIONS[1], { title: "La carte des distances", shortTitle: "Échelles" });
+/* UN SEUL NOM PAR DESTINATION : la table ci-dessous donne le nom affiché partout (titre, atlas, cap suivant,
+   instruments, plan de vol) ; `shortTitle` est gardé égal à `title` pour les lecteurs de l'ancien catalogue. */
+const NOMS_DESTINATIONS = {
+  web: "La toile cosmique",
+  universe: "La carte des distances",
+  nebula: "La nébuleuse H II",
+  lightspeed: "La vitesse de la lumière",
+  pleiades: "Les voiles des Pléiades",
+  helix: "L’Hélice — NGC 7293",
+  cluster: "NGC 3603 — la fournaise stellaire",
+  orion2: "Orion au télescope",
+  fiction: "Nyx — système fictif",
+  protoplanet: "Le Berceau — disque protoplanétaire",
+  pulsar: "Le Phare — pulsar du Crabe",
+  stars: "Les familles stellaires",
+};
+for (const d of DESTINATIONS) {
+  if (NOMS_DESTINATIONS[d.id]) d.title = NOMS_DESTINATIONS[d.id];
+  d.shortTitle = d.title;
+}
 const ITINERAIRE =
   "web universe m104 m51 collision m31 galaxies m13 cluster blackhole warp tarantula nebula pillars orion2 orion lagoon butterfly bubble barnard68 helix crab pulsar cloud pleiades protoplanet fiction lightspeed halley eclipse aurora solar".split(
     " ",
@@ -604,6 +650,14 @@ function creerMoteur(c, t, A) {
       (K.a.value = g.rt.texture),
       (K.linA.value = g.ctrl.sortieLineaire ? 1 : 0),
       (K.linB.value = (d || g).ctrl.sortieLineaire ? 1 : 0),
+      (K.expoA.value = EXPOSITION_GLOBALE * (g.ctrl.exposition ?? 1)),
+      (K.expoB.value = EXPOSITION_GLOBALE * ((d || g).ctrl.exposition ?? 1)),
+      (K.eclats.value += (ECLATS - K.eclats.value) * 0.15),
+      (K.doux.value += ((MOUVEMENT_REDUIT ? 1 : 0) - K.doux.value) * 0.15),
+      (K.gainA.value = Math.pow(EXPOSITION_GLOBALE, 1 / 2.2)),
+      (K.gainB.value = Math.pow(EXPOSITION_GLOBALE, 1 / 2.2)),
+      (K.nuitA.value = g.ctrl.nuit ?? 0.75),
+      (K.nuitB.value = (d || g).ctrl.nuit ?? 0.75),
       (K.b.value = d?.rt.texture || K.a.value),
       (K.m.value = U ? lisseEntre(0, 1, m) : m));
     const Ct = Math.sin(m * Math.PI);
@@ -629,6 +683,7 @@ function creerMoteur(c, t, A) {
       (f - T > 125 || !T) &&
         ((T = f),
         J.setMuted(!I),
+        J.lieuCourant(g.id, FAMILLES_SON[DESTINATIONS.find((v) => v.id === g.id)?.group] || "cosmos"),
         J.tint(H / DUREE_VOYAGE, m),
         t({
           blend: m,
@@ -639,14 +694,33 @@ function creerMoteur(c, t, A) {
           travel: O,
           mode: l,
           sound: J.active,
+          cap: K.course.value,
+          avance: O ? H / DUREE_VOYAGE : ITINERAIRE.indexOf(g.id) >= 0 ? ITINERAIRE.indexOf(g.id) / (ITINERAIRE.length - 1) : -1,
+          eclats: ECLATS,
+          reduit: MOUVEMENT_REDUIT,
+          exposition: EXPOSITION_GLOBALE,
           telemetry: { ...g.ctrl.getTelemetry(), fps: u.getFps(), dpr: n.getPixelRatio() },
         })));
   }
+  // Wake Lock : l'écran reste allumé pendant le voyage (demandé au premier geste et au retour sur la page)
+  let verrouEveil = null;
+  const veiller = async () => {
+    try {
+      if (navigator.wakeLock && !verrouEveil && !document.hidden) {
+        verrouEveil = await navigator.wakeLock.request("screen");
+        verrouEveil.addEventListener("release", () => {
+          verrouEveil = null;
+        });
+      }
+    } catch {
+      verrouEveil = null;
+    }
+  };
   const h = () => {
-    (I || (p = performance.now() + 850), (W = B + 9), (T = 0));
+    (I || (p = performance.now() + 850), (W = B + 9), (T = 0), veiller());
   };
   document.addEventListener("visibilitychange", () => {
-    ((j = 0), J.setMuted(document.hidden || !I), (T = 0));
+    ((j = 0), J.setMuted(document.hidden || !I), (T = 0), document.hidden || veiller());
   });
   const tt = gestesSurCanevas(n.domElement, {
       onDrag: (...f) => {
@@ -671,12 +745,22 @@ function creerMoteur(c, t, A) {
     (V = requestAnimationFrame(at)),
     {
       go: Q,
+      exposer(v) {
+        ((EXPOSITION_GLOBALE = Math.min(2.5, Math.max(0.4, +v || 1))), (T = 0));
+      },
+      // éclats lumineux limités (0 normaux, 1 limités) et mouvement réduit (transition sans plongée)
+      eclats(v) {
+        ((ECLATS = v ? 1 : 0), (T = 0));
+      },
+      mouvementReduit(v) {
+        ((MOUVEMENT_REDUIT = !!v), (T = 0));
+      },
       seek: nt,
       play() {
         (H >= DUREE_VOYAGE && O ? (nt(0), (I = true)) : (I = !I), (T = 0));
       },
       start() {
-        ((I = true), (b = 1), nt(0));
+        (veiller(), (I = true), (b = 1), nt(0));
       },
       rate() {
         ((b = { 1: 2, 2: 4, 4: 8, 8: 1 }[b]), (T = 0));

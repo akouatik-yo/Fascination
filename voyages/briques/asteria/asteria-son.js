@@ -1,6 +1,24 @@
 /* Astéria — le son : une nappe Web Audio pour tout le module (trois oscillateurs, bruit filtré,
-   notes de cloche au hasard), modulée par l'avancée du voyage. */
+   notes de cloche au hasard), modulée par l'avancée du voyage, et teintée par la destination (B6) :
+   chaque destination a un caractère (racine, filtre, souffle, cloches, éventuellement un battement), choisi dans
+   PROFILS_SON par son identifiant, à défaut par sa famille. Les changements glissent (constantes de temps de 2 à 3 s). */
+const PROFILS_SON = {
+  // racine : fréquence de base (Hz) ; filtre : coupure moyenne ; souffle : bruit ; cloches : rapports et densité ; gain : niveau
+  cosmos: { racine: 55, filtre: 0, souffle: 1, cloches: [3, 4, 4.5, 6, 8, 9, 12], densite: 1, gain: 1 },
+  nebula: { racine: 49, filtre: -60, souffle: 1.25, cloches: [3, 4, 5, 6, 7.5, 10], densite: 0.8, gain: 1 },
+  universe: { racine: 46, filtre: -80, souffle: 0.9, cloches: [4, 6, 8, 12], densite: 0.5, gain: 0.95 },
+  blackhole: { racine: 36.7, filtre: -140, souffle: 1.4, cloches: [2, 3], densite: 0.35, gain: 1.05 },
+  lightspeed: { racine: 73.4, filtre: 220, souffle: 2.2, cloches: [4, 6, 8, 9], densite: 0.7, gain: 1 },
+  pulsar: { racine: 41.2, filtre: -40, souffle: 0.7, cloches: [6, 9], densite: 0.3, gain: 0.95, battement: 1.4 },
+  aurora: { racine: 65.4, filtre: 120, souffle: 1.8, cloches: [6, 8, 9, 12, 16], densite: 1.5, gain: 0.95 },
+  eclipse: { racine: 43.7, filtre: -120, souffle: 0.45, cloches: [3, 4.5], densite: 0.25, gain: 0.85 },
+  solar: { racine: 58.3, filtre: 40, souffle: 0.9, cloches: [3, 4, 5, 6, 8], densite: 1.2, gain: 1 },
+  fiction: { racine: 61.7, filtre: 60, souffle: 0.9, cloches: [3, 4, 4.5, 6, 9], densite: 1.1, gain: 1 },
+};
 class SonNappe {
+  profil = PROFILS_SON.cosmos;
+  lieu = "";
+  prochainBattement = 0;
   ctx = null;
   master = null;
   filter = null;
@@ -72,15 +90,51 @@ class SonNappe {
       this.master.gain.setValueAtTime(0, t.currentTime),
       this.master.gain.linearRampToValueAtTime(0.5, t.currentTime + 6));
   }
+  // la destination courante : choisit le profil (identifiant, sinon famille donnée par le moteur)
+  lieuCourant(id, famille) {
+    if (id === this.lieu) return;
+    this.lieu = id;
+    this.profil = PROFILS_SON[id] || PROFILS_SON[famille] || PROFILS_SON.cosmos;
+    if (this.ctx && this.master && !this.muted)
+      this.master.gain.setTargetAtTime(0.5 * (this.profil.gain ?? 1), this.ctx.currentTime, 2);
+  }
+  // un battement sourd et régulier (pulsar) : une courte note grave qui retombe
+  battre(n) {
+    const l = this.ctx,
+      u = l.createGain(),
+      o = l.createOscillator();
+    ((o.type = "sine"),
+      o.frequency.setValueAtTime(96, n),
+      o.frequency.exponentialRampToValueAtTime(38, n + 0.18),
+      u.gain.setValueAtTime(1e-4, n),
+      u.gain.exponentialRampToValueAtTime(0.16, n + 0.012),
+      u.gain.exponentialRampToValueAtTime(1e-4, n + 0.26),
+      o.connect(u),
+      u.connect(this.master),
+      o.start(n),
+      o.stop(n + 0.3),
+      (o.onended = () => {
+        (o.disconnect(), u.disconnect());
+      }));
+  }
   tint(t, A) {
     if (!this.ctx || !this.master || !this.enabled) return;
-    const n = this.ctx.currentTime;
+    const n = this.ctx.currentTime,
+      P = this.profil;
+    if (P.battement && !this.muted) {
+      const pas = 1 / P.battement;
+      if (this.prochainBattement < n - 1) this.prochainBattement = n + 0.05;
+      while (this.prochainBattement < n + 0.3) {
+        this.battre(this.prochainBattement);
+        this.prochainBattement += pas;
+      }
+    }
     if (!this.muted && n >= this.lastNote && this.master) {
       const l = this.ctx,
         u = l.createGain(),
         o = l.createOscillator(),
         i = l.createStereoPanner(),
-        g = [3, 4, 4.5, 6, 8, 9, 12][Math.floor(Math.random() * 7)];
+        g = P.cloches[Math.floor(Math.random() * P.cloches.length)];
       ((o.frequency.value = this.baseFreq * g),
         (i.pan.value = Math.sin(n * 0.73) * 0.66),
         u.gain.setValueAtTime(1e-5, n),
@@ -94,9 +148,9 @@ class SonNappe {
         (o.onended = () => {
           (o.disconnect(), u.disconnect(), i.disconnect());
         }),
-        (this.lastNote = n + 3.1 + Math.random() * 5));
+        (this.lastNote = n + (3.1 + Math.random() * 5) / P.densite));
     }
-    const p = 55 * Math.pow(1.5, t * 0.8);
+    const p = P.racine * Math.pow(1.5, t * 0.8);
     ((this.baseFreq += (p - this.baseFreq) * 0.2),
       this.oscillators.forEach((l, u) => {
         if (l.type === "sine" || l.type === "triangle") {
@@ -105,8 +159,8 @@ class SonNappe {
           u % 2 === 0 && l.frequency.setTargetAtTime(this.baseFreq * (o[i] ?? 1), n, 2.5);
         }
       }),
-      this.filter?.frequency.setTargetAtTime(240 + A * 900 + t * 300, n, 3),
-      this.noiseGain?.gain.setTargetAtTime(0.03 + A * 0.06, n, 3));
+      this.filter?.frequency.setTargetAtTime(Math.max(120, 240 + P.filtre + A * 900 + t * 300), n, 3),
+      this.noiseGain?.gain.setTargetAtTime((0.03 + A * 0.06) * P.souffle, n, 3));
   }
   setMuted(t) {
     !this.ctx ||
@@ -114,7 +168,7 @@ class SonNappe {
       this.muted === t ||
       ((this.muted = t),
       this.master.gain.cancelAndHoldAtTime?.(this.ctx.currentTime),
-      this.master.gain.setTargetAtTime(t ? 0 : 0.5, this.ctx.currentTime, 1.2));
+      this.master.gain.setTargetAtTime(t ? 0 : 0.5 * (this.profil.gain ?? 1), this.ctx.currentTime, 1.2));
   }
   stop() {
     if (!this.ctx || !this.enabled) return;

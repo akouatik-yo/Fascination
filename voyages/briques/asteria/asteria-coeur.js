@@ -26,6 +26,27 @@ function lisseEntre(c, t, A) {
   const n = borne((A - c) / (t - c), 0, 1);
   return n * n * (3 - 2 * n);
 }
+// le doigt filtré « One Euro » (Casiez, Roussel, Vogel 2012), comme dans Nimbus, Lave et Sable
+function unEuro(fc = 1.4, beta = 0.02, dc = 1) {
+  let x = null,
+    dx = 0,
+    t0 = 0;
+  const a = (c, dt) => 1 / (1 + 1 / (2 * Math.PI * c * dt));
+  return {
+    f(v, t) {
+      if (x === null) {
+        x = v;
+        t0 = t;
+        return v;
+      }
+      const dt = Math.max(1e-3, (t - t0) / 1000);
+      t0 = t;
+      dx += a(dc, dt) * ((v - x) / dt - dx);
+      x += a(fc + beta * Math.abs(dx), dt) * (v - x);
+      return x;
+    },
+  };
+}
 function gestesSurCanevas(c, t) {
   const A = new Map();
   let n = 0,
@@ -57,8 +78,44 @@ function gestesSurCanevas(c, t) {
     i = (O) => {
       const I = A.get(O.pointerId);
       if (!I) return;
-      const b = O.clientX - I.x,
-        H = O.clientY - I.y;
+      let b = 0,
+        H = 0,
+        fx = I.x,
+        fy = I.y;
+      if (A.size === 1) {
+        // B2 : tous les points groupés du navigateur passent par le filtre One Euro, à leur heure ; le point prédit
+        // avance un peu l'image sur le doigt (demi-avance, comme dans le ciel de Nimbus). Le déplacement envoyé à la
+        // scène est celui du doigt filtré ; sans ces méthodes : le point brut, comme avant.
+        let pts = [];
+        try {
+          pts = O.getCoalescedEvents ? O.getCoalescedEvents() : [];
+        } catch {}
+        if (!I.filtreX) {
+          I.filtreX = unEuro();
+          I.filtreY = unEuro();
+          I.filtreX.f(I.x, O.timeStamp - 16);
+          I.filtreY.f(I.y, O.timeStamp - 16);
+          I.fx = I.x;
+          I.fy = I.y;
+        }
+        for (const q of pts.length ? pts : [O]) {
+          fx = I.filtreX.f(q.clientX, q.timeStamp);
+          fy = I.filtreY.f(q.clientY, q.timeStamp);
+        }
+        let pr = null;
+        try {
+          const P = O.getPredictedEvents ? O.getPredictedEvents() : [];
+          pr = P.length ? P[P.length - 1] : null;
+        } catch {}
+        if (pr) {
+          fx += (pr.clientX - O.clientX) * 0.5;
+          fy += (pr.clientY - O.clientY) * 0.5;
+        }
+        b = fx - I.fx;
+        H = fy - I.fy;
+        I.fx = fx;
+        I.fy = fy;
+      }
       if (
         (Math.hypot(O.clientX - I.startX, O.clientY - I.startY) > 7 && (I.moved = true),
         A.set(O.pointerId, { ...I, x: O.clientX, y: O.clientY }),
@@ -66,6 +123,7 @@ function gestesSurCanevas(c, t) {
       )
         t.onDrag?.(b, H);
       else if (A.size >= 2) {
+        A.get(O.pointerId).filtreX = null; // au retour à un seul doigt, le filtre repart du doigt
         const B = u();
         if (n > 0 && B > 0) {
           const j = (B - n) / Math.max(120, Math.min(window.innerWidth, window.innerHeight) * 0.45);
@@ -177,7 +235,14 @@ function creerTransition(c, t) {
       // contrat de rendu : 1 quand la scène A (ou B) rend de la lumière linéaire, tirée ici
       linA: { value: 0 },
       linB: { value: 0 },
-      exposition: { value: 1 },
+      expoA: { value: 1 },
+      expoB: { value: 1 },
+      gainA: { value: 1 },
+      gainB: { value: 1 },
+      eclats: { value: 0 },
+      doux: { value: 0 },
+      nuitA: { value: 0.75 },
+      nuitB: { value: 0.75 },
       far: { value: A(IMG_TRANSITION_VOIE_LACTEE) },
       dust: { value: A(IMG_TRANSITION_POUSSIERE) },
       veil: { value: A(IMG_TRANSITION_VOILE) },
@@ -188,10 +253,36 @@ function creerTransition(c, t) {
       depthWrite: false,
       vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
       fragmentShader: `
- varying vec2 v;uniform sampler2D a,b,far,dust,veil;uniform float m,timer,aspect,thrust,course,density,hd,mask,linA,linB,exposition;uniform vec2 pixel;
- // TIRAGE COMMUN (contrat de rendu) : appliqué aux seules scènes en lumière linéaire (linA, linB).
- // Provisoire : une épaule exponentielle neutre ; le tirage commun définitif (B1 : halo, persistance, AgX, grain) vient ici.
- vec3 tirage(vec3 x){return 1.-exp(-max(x,0.)*exposition);}
+ varying vec2 v;uniform sampler2D a,b,far,dust,veil;uniform float m,timer,aspect,thrust,course,density,hd,mask,linA,linB,expoA,expoB,nuitA,nuitB,eclats,doux,gainA,gainB;uniform vec2 pixel;
+ // TIRAGE COMMUN (contrat de rendu, B1) : appliqué aux seules scènes en lumière linéaire (linA, linB).
+ // Même fin d'image que le ciel de Nimbus (nimbus-lumiere.js, « develop ») : AgX de jour (approximation adaptée de
+ // three.js, MIT), épaule neutre de nuit qui garde les émissions étroites, mêlés par « nuit » (0 : AgX, 1 : épaule
+ // de nuit ; le cosmos est une nuit, défaut .75). L'exposition multiplie la lumière avant la courbe (1 = neutre).
+ vec3 agx(vec3 lightValue){
+ const mat3 to2020=mat3(0.6274,0.0691,0.0164,0.3293,0.9195,0.0880,0.0433,0.0113,0.8956);
+ const mat3 toSRGB=mat3(1.6605,-0.1246,-0.0182,-0.5876,1.1329,-0.1006,-0.0728,-0.0083,1.1187);
+ const mat3 inset=mat3(0.856627,0.137319,0.111898,0.095121,0.761242,0.076799,0.048252,0.101439,0.811302);
+ const mat3 outset=mat3(1.127101,-0.141330,-0.141330,-0.110607,1.157824,-0.110607,-0.016494,-0.016494,1.251936);
+ vec3 x=inset*to2020*lightValue;
+ x=clamp((log2(max(x,vec3(0.00001)))+12.47393)/16.5,0.,1.);
+ vec3 q=x*x,r=q*q;
+ vec3 s=15.5*r*q-40.14*r*x+31.96*r-6.868*q*x+0.4298*q+0.1191*x-0.00232;
+ vec3 y=toSRGB*pow(max(vec3(0.0),outset*s),vec3(2.2));
+ float lum=dot(y,vec3(0.2126,0.7152,0.0722));
+ return max(vec3(0.0),mix(vec3(lum),y,1.16));
+ }
+ vec3 tirage(vec3 c,float expo,float nuit){
+ c=max(c*expo,vec3(0.));
+ float peak=max(1e-6,max(c.r,max(c.g,c.b)));
+ float excess=max(0.,peak-1.75);
+ vec3 bounded=c*((peak-excess+excess/(1.+excess/2.8))/peak);
+ vec3 jour=agx(bounded);
+ jour*=min(1.,.923/max(1e-5,max(jour.r,max(jour.g,jour.b))));
+ float over=max(0.,peak-.53);
+ float mapped=peak-over+over/(1.+over/.47);
+ vec3 n=mix(c*(mapped/peak),vec3(mapped),over/(over+6.4));
+ return pow(max(mix(jour,n,nuit),vec3(0.)),vec3(1./2.2));
+ }
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  mat2 rot(float w){return mat2(cos(w),sin(w),-sin(w),cos(w));}
  vec4 field(sampler2D tex,vec2 p){
@@ -212,10 +303,10 @@ function creerTransition(c, t) {
  float reveal=0.;
  if(m>.0){
  float eye=smoothstep(.03,.81,m);
- outUV=rot(.075*axis.x*eye)*q*(1.-.94*eye)+axis*.29*eye;
+ outUV=rot(.075*axis.x*eye*(1.-doux))*q*(1.-.94*eye*(1.-.7*doux))+axis*.29*eye*(1.-.7*doux);
  }
  vec4 c=field(a,.5+outUV);
- if(linA>.5)c.rgb=tirage(c.rgb);
+ if(linA>.5)c.rgb=tirage(c.rgb,expoA,nuitA);else c.rgb*=gainA;
  if(m>0.){
  float passage=smoothstep(.06,.98,m);
  float mag=.045+.955*passage+.025*sin(3.14159265*passage);
@@ -226,7 +317,7 @@ function creerTransition(c, t) {
  float edge=1.-smoothstep(.5-max(.0001,.19*(1.-smoothstep(.53,1.,m))),.5,rim);
  float open=smoothstep(.968,1.,m);
  vec4 other=field(b,clamp(.5+dest,0.,1.));
- if(linB>.5)other.rgb=tirage(other.rgb);
+ if(linB>.5)other.rgb=tirage(other.rgb,expoB,nuitB);else other.rgb*=gainB;
  float occlusion=1.-smoothstep(-.26,.24,d-.92*passage+.95*(1.-passage)*.26);
  float approach=smoothstep(.0,.32,m);
  float entry=approach*mix(edge,1.,open);
@@ -248,10 +339,12 @@ function creerTransition(c, t) {
  vec2 limb=.5+ray*(1.12-.91*depth);
  vec3 wisp=texture2D(veil,limb).rgb;
  float road=pow(s,2.4)*smoothstep(.025,.52,l);
- c.rgb+=road*(.40*wisp*vec3(.65,.8,1.)+.29*background);
+ c.rgb+=road*(1.-.6*doux)*(.40*wisp*vec3(.65,.8,1.)+.29*background);
  }
  vec3 rgb=max(c.rgb,vec3(0.));
  rgb=pow(rgb,vec3(.948))*(1.035-.27*dot(q,q));
+ // éclats limités : plafond doux de luminance (les blancs francs et les sauts de lumière sont adoucis)
+ if(eclats>.001){float lu=dot(rgb,vec3(.2126,.7152,.0722));float cap=.74;float ex=max(lu-cap,0.);rgb*=mix(1.,(cap+ex/(1.+ex*7.))/max(lu,1e-4),eclats);}
  rgb+=vec3(.003,.007,.015)+.0038*(hash(gl_FragCoord.xy)-.5);
  gl_FragColor=vec4(rgb,1.);
  }`,

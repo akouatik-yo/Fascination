@@ -1,10 +1,14 @@
-/* Astéria — l'interface : bandeau, poste de pilotage, console, atlas, plan de vol, instruments, carnet.
+/* Astéria — l'interface : en-tête, cadre et cadrans animés, console, atlas, itinéraire, instruments, carnet.
    Réécrite sans React ni Tailwind : un petit moteur d'interface (h, rendre) compare l'arbre décrit à chaque mise à jour
    avec le précédent et ne touche qu'aux nœuds qui changent, comme le faisait la bibliothèque du module reçu.
-   Les composants gardent la forme de ceux du module reçu (noms de variables locales du paquet minifié).
-   État : etat.t (état du moteur, envoyé au plus 8 fois par seconde), etat.n (panneau ouvert : "map", "tools",
-   "about"), etat.l (contemplation), etat.o (onglet de l'atlas), etat.g (plein écran), etat.O (pas de WebGL 2),
-   etat.b (instant du voyage à reprendre). */
+   Une seule interface : une seule commande par destination (la boussole = l'atlas, l'astrolabe = l'itinéraire, le
+   bouton Instruments = les réglages de la scène, le livre = le carnet : Réglages, Aide, Sources), des classes de sens
+   (puce, ligne, réglage, curseur, cadran…) à la place des classes utilitaires.
+   État (objet `etat`, en bas) : sortie (état du moteur, au plus 8 fois par seconde), panneau ("atlas", "instruments",
+   "carnet"), contemplation, atlas (onglet), carnet (onglet), pleinEcran, sansWebgl, reprise (instant du voyage à
+   reprendre), reglages (mémorisés en local), largeur et hauteur de la fenêtre.
+   Le cadre : choisirCadre() prend l'image du catalogue CADRES (asteria-images-cadre.js) dont le format est le plus
+   proche de l'écran (12 % près), sinon le cadre léger dessiné en CSS : jamais d'étirement notable. */
 // ── petit moteur d'interface (écrit pour Voyages, remplace React)
 // h(type, props) décrit un nœud ; props.children porte les enfants (comme dans le module reçu) ;
 // un type fonction est un composant appelé tout de suite ; Fragment rend ses enfants à plat.
@@ -48,9 +52,14 @@ function poserPropriete(el, cle, ancien, valeur, svg) {
   if (cle === "style") {
     const a = ancien || {},
       n = valeur || {};
-    for (const k in a) if (!(k in n)) el.style[k] = "";
+    // (les variables CSS « --x » passent par setProperty ; un nombre sans unité reste tel quel pour elles)
+    for (const k in a)
+      if (!(k in n)) k.startsWith("--") ? el.style.removeProperty(k) : (el.style[k] = "");
     for (const k in n)
-      if (a[k] !== n[k]) el.style[k] = typeof n[k] === "number" && k !== "opacity" ? n[k] + "px" : n[k];
+      if (a[k] !== n[k]) {
+        if (k.startsWith("--")) el.style.setProperty(k, n[k]);
+        else el.style[k] = typeof n[k] === "number" && k !== "opacity" ? n[k] + "px" : n[k];
+      }
     return;
   }
   if (ancien === valeur) return;
@@ -526,450 +535,393 @@ const deuxChiffres = (c) => String(Math.floor(c)).padStart(2, "0");
 const minutesSecondes = (c) => deuxChiffres(c / 60) + ":" + deuxChiffres(c % 60);
 const destination = (c) => DESTINATIONS.find((t) => t.id === c);
 
-const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A, zenMode: n }) => {
-  if (n) return null;
-  const p = ["orion", "pleiades", "barnard68", "helix", "crab"].includes(c);
+// ── réglages mémorisés (le stockage peut manquer ou refuser : tout passe par try)
+const CLE_REGLAGES = "asteria.reglages";
+function lireReglages() {
+  try {
+    const r = JSON.parse(localStorage.getItem(CLE_REGLAGES));
+    return r && typeof r === "object" ? r : {};
+  } catch {
+    return {};
+  }
+}
+function ecrireReglages(r) {
+  try {
+    localStorage.setItem(CLE_REGLAGES, JSON.stringify(r));
+  } catch {}
+}
+
+// ── petits composants de l'interface (classes de sens : panneau, ligne, puce, curseur, note)
+// Puce : bouton de réglage ; actif = choix en cours ; ton = teinte d'accent (ciel, ambre, rose, violet) ; icone = bouton carré.
+function Puce({ actif = false, ton = "ciel", icone = false, onClick, children, label, titre, large = false, ...reste }) {
+  return h("button", {
+    className: "puce" + (actif ? " actif" : "") + (icone ? " icone" : "") + (large ? " large" : ""),
+    "data-ton": ton,
+    onClick,
+    "aria-label": label,
+    "aria-pressed": actif ? "true" : undefined,
+    title: titre || label,
+    children,
+    ...reste,
+  });
+}
+const Panneau = (enfants, modele = "") => h("div", { className: "reglage " + modele, children: enfants });
+const Ligne = (enfants, modele = "") => h("div", { className: "ligne " + modele, children: enfants });
+const Mot = (texte, ton = "") => h("span", { className: "mot " + ton, children: texte });
+function Curseur({ label, min = 0, max = 1, pas = 0.002, valeur, onChange }) {
+  return h("input", {
+    type: "range",
+    className: "curseur",
+    "aria-label": label,
+    min,
+    max,
+    step: pas,
+    value: valeur,
+    onChange: (e) => onChange(parseFloat(e.target.value)),
+  });
+}
+
+// Les réglages propres à chaque destination (légèrement regroupés : une ligne = un geste)
+const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
+  const nebuleuses = ["orion", "pleiades", "barnard68", "helix", "crab"].includes(c);
+  const choix = (liste, courant, cle, ton) =>
+    liste.map((l) =>
+      h(Puce, { actif: courant === l.id, ton, onClick: () => A(cle, l.id), children: l.label, key: l.id }),
+    );
+  const recentrer = (cle = "reset") =>
+    h(Puce, {
+      icone: true,
+      label: "Recentrer la dérive",
+      onClick: () => A(cle, true),
+      children: h(ICONES_UI["rotate-ccw"], {}),
+    });
   return h("div", {
-    className: "legacy",
+    className: "reglages-scene",
     children: [
       c === "universe" &&
         t.universe &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex flex-col gap-2",
-          children: [
-            h("div", {
-              className: "flex items-center gap-3",
-              children: [
-                h("span", {
-                  className: "text-[10.5px] font-mono-tabular text-slate-300 shrink-0",
-                  children: "2 Mpc",
-                }),
-                h("input", {
-                  type: "range",
-                  "aria-label": "Échelle de l'Univers observable",
-                  min: 0,
-                  max: 1,
-                  step: 0.002,
-                  value: t.universe.scaleLog,
-                  onChange: (l) => A("scaleLog", parseFloat(l.target.value)),
-                  className: "cosmos-slider flex-1",
-                }),
-                h("span", {
-                  className: "text-[10.5px] font-mono-tabular text-sky-200 shrink-0",
-                  children: "CMB",
-                }),
-              ],
+        Panneau([
+          Ligne([
+            Mot("2 Mpc"),
+            h(Curseur, {
+              label: "Échelle de l’Univers observable",
+              valeur: t.universe.scaleLog,
+              onChange: (v) => A("scaleLog", v),
             }),
-            h("div", {
-              className: "flex items-center justify-between gap-2 flex-wrap",
-              children: [
-                h("div", {
-                  className: "flex items-center gap-1.5 flex-wrap",
-                  children: [
-                    { label: "Voie lactée", val: 0.03 },
-                    { label: "Vierge", val: 0.25 },
-                    { label: "Laniakea", val: 0.44 },
-                    { label: "Filaments & Vides", val: 0.64 },
-                    { label: "CMB Planck", val: 0.96 },
-                  ].map((l) =>
-                    h("button", {
-                      onClick: () => A("scaleLog", l.val),
-                      className:
-                        "px-2.5 py-1 rounded-lg text-[11px] bg-white/5 hover:bg-white/15 active:scale-95 text-slate-200 border border-white/10 transition",
-                      children: l.label,
-                      key: l.label,
-                    }),
-                  ),
-                }),
-                h("button", {
-                  onClick: () => A("showSurveys", !t.universe?.showSurveys),
-                  className: `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] border transition active:scale-95 ${t.universe.showSurveys ? "bg-sky-400/20 border-sky-300/40 text-sky-100" : "bg-white/5 border-white/10 text-slate-400"}`,
-                  children: [
-                    t.universe.showSurveys
-                      ? h(ICONES_UI["eye"], { className: "w-3.5 h-3.5" })
-                      : h(ICONES_UI["eye-off"], { className: "w-3.5 h-3.5" }),
-                    "Relevés & ZoA",
-                  ],
-                }),
-              ],
-            }),
-          ],
-        }),
+            Mot("CMB", "ciel"),
+          ]),
+          Ligne(
+            [
+              Ligne(
+                [
+                  { label: "Voie lactée", val: 0.03 },
+                  { label: "Vierge", val: 0.25 },
+                  { label: "Laniakea", val: 0.44 },
+                  { label: "Filaments & vides", val: 0.64 },
+                  { label: "CMB Planck", val: 0.96 },
+                ].map((l) => h(Puce, { onClick: () => A("scaleLog", l.val), children: l.label, key: l.label })),
+                "groupe",
+              ),
+              h(Puce, {
+                actif: !!t.universe.showSurveys,
+                onClick: () => A("showSurveys", !t.universe?.showSurveys),
+                children: [
+                  t.universe.showSurveys ? h(ICONES_UI["eye"], {}) : h(ICONES_UI["eye-off"], {}),
+                  "Relevés & zone d’évitement",
+                ],
+              }),
+            ],
+            "entre",
+          ),
+        ]),
       c === "galaxies" &&
         t.galaxies &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2",
-          children: [
-            h("div", {
-              className: "flex items-center gap-1.5 flex-wrap",
-              children: [
-                { id: "spiral", label: "Spirale" },
-                { id: "barred", label: "Spirale barrée" },
-                { id: "elliptical", label: "Elliptique" },
-                { id: "irregular", label: "Irrégulière" },
-              ].map((l) => {
-                const u = t.galaxies?.morphology === l.id;
-                return h("button", {
-                  onClick: () => A("morphology", l.id),
-                  className: `px-3 py-1.5 rounded-xl text-xs font-medium border transition active:scale-95 ${u ? "bg-violet-400/25 border-violet-300/50 text-white shadow-[0_0_16px_rgba(167,139,250,0.3)]" : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"}`,
-                  children: l.label,
-                  key: l.id,
-                });
-              }),
-            }),
-            h("div", {
-              className: "flex items-center gap-1.5",
-              children: [
-                h("button", {
-                  onClick: () => A("viewPreset", "face"),
-                  className: `px-2.5 py-1.5 rounded-xl text-xs border transition active:scale-95 ${t.galaxies.viewPreset === "face" ? "bg-amber-300/25 border-amber-200/50 text-amber-100" : "bg-white/5 border-white/10 text-slate-200 hover:bg-white/10"}`,
-                  children: "Vue de face",
-                }),
-                h("button", {
-                  onClick: () => A("viewPreset", "edge"),
-                  className: `px-2.5 py-1.5 rounded-xl text-xs border transition active:scale-95 ${t.galaxies.viewPreset === "edge" ? "bg-amber-300/25 border-amber-200/50 text-amber-100" : "bg-white/5 border-white/10 text-slate-200 hover:bg-white/10"}`,
-                  children: "Vue de profil",
-                }),
-              ],
-            }),
-          ],
-        }),
+        Panneau(
+          Ligne(
+            [
+              Ligne(
+                choix(
+                  [
+                    { id: "spiral", label: "Spirale" },
+                    { id: "barred", label: "Spirale barrée" },
+                    { id: "elliptical", label: "Elliptique" },
+                    { id: "irregular", label: "Irrégulière" },
+                  ],
+                  t.galaxies.morphology,
+                  "morphology",
+                  "violet",
+                ),
+                "groupe",
+              ),
+              Ligne(
+                choix(
+                  [
+                    { id: "face", label: "Vue de face" },
+                    { id: "edge", label: "Vue de profil" },
+                  ],
+                  t.galaxies.viewPreset,
+                  "viewPreset",
+                  "ambre",
+                ),
+                "groupe",
+              ),
+            ],
+            "entre",
+          ),
+        ),
       c === "collision" &&
         t.collision &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex flex-col gap-2",
-          children: [
-            h("div", {
-              className: "flex items-center gap-3",
-              children: [
-                h("button", {
-                  onClick: () => A("playing", !t.collision?.playing),
-                  "aria-label": t.collision.playing ? "Pause" : "Lecture",
-                  className:
-                    "w-9 h-9 rounded-xl bg-pink-400/20 border border-pink-300/40 text-pink-100 flex items-center justify-center shrink-0 active:scale-95 transition",
-                  children: t.collision.playing
-                    ? h(ICONES_UI["pause"], { className: "w-4 h-4" })
-                    : h(ICONES_UI["play"], { className: "w-4 h-4 translate-x-[1px]" }),
-                }),
-                h("input", {
-                  type: "range",
-                  "aria-label": "Frise chronologique de la collision",
-                  min: 0,
-                  max: 1,
-                  step: 0.002,
-                  value: t.collision.progress,
-                  onChange: (l) => {
-                    (A("playing", false), A("progress", parseFloat(l.target.value)));
-                  },
-                  className: "cosmos-slider flex-1",
-                }),
-                h("button", {
-                  onClick: () => {
-                    (A("progress", 0.02), A("playing", true));
-                  },
-                  "aria-label": "Rejouer depuis l'approche",
-                  title: "Rejouer depuis l'approche",
-                  className:
-                    "w-9 h-9 rounded-xl bg-white/5 border border-white/10 text-slate-200 flex items-center justify-center shrink-0 hover:bg-white/10 active:scale-95 transition",
-                  children: h(ICONES_UI["rotate-ccw"], { className: "w-4 h-4" }),
-                }),
-              ],
+        Panneau([
+          Ligne([
+            h(Puce, {
+              icone: true,
+              ton: "rose",
+              actif: true,
+              label: t.collision.playing ? "Pause" : "Lecture",
+              onClick: () => A("playing", !t.collision?.playing),
+              children: t.collision.playing ? h(ICONES_UI["pause"], {}) : h(ICONES_UI["play"], {}),
             }),
-            h("div", {
-              className: "flex items-center justify-between gap-2",
-              children: [
-                h("span", {
-                  className: "text-[10.5px] text-slate-300/80",
-                  children: "Glisse la frise pour ralentir ou remonter",
-                }),
-                h("div", {
-                  className: "flex items-center gap-1",
-                  children: [0.25, 0.5, 1, 2].map((l) => {
-                    const u = Math.abs((t.collision?.speed ?? 1) - l) < 0.01;
-                    return h("button", {
-                      onClick: () => A("speed", l),
-                      className: `px-2 py-0.5 rounded-lg text-[11px] font-mono-tabular border transition active:scale-95 ${u ? "bg-pink-400/25 border-pink-300/50 text-pink-100" : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"}`,
-                      children: [l, "×"],
-                      key: l,
-                    });
+            h(Curseur, {
+              label: "Frise chronologique de la collision",
+              valeur: t.collision.progress,
+              onChange: (v) => {
+                A("playing", false);
+                A("progress", v);
+              },
+            }),
+            h(Puce, {
+              icone: true,
+              label: "Rejouer depuis l’approche",
+              onClick: () => {
+                A("progress", 0.02);
+                A("playing", true);
+              },
+              children: h(ICONES_UI["rotate-ccw"], {}),
+            }),
+          ]),
+          Ligne(
+            [
+              h("span", { className: "note", children: "Glisse la frise pour ralentir ou remonter" }),
+              Ligne(
+                [0.25, 0.5, 1, 2].map((l) =>
+                  h(Puce, {
+                    actif: Math.abs((t.collision?.speed ?? 1) - l) < 0.01,
+                    ton: "rose",
+                    onClick: () => A("speed", l),
+                    children: [l, "×"],
+                    key: l,
                   }),
-                }),
-              ],
-            }),
-          ],
-        }),
+                ),
+                "groupe",
+              ),
+            ],
+            "entre",
+          ),
+        ]),
       c === "nebula" &&
         t.nebula &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex items-center gap-3",
-          children: [
-            h("span", { className: "text-[11px] text-slate-300 shrink-0", children: "Panorama" }),
-            h("input", {
-              type: "range",
-              "aria-label": "Profondeur dans la nébuleuse",
-              min: 0,
-              max: 1,
-              step: 0.005,
-              value: t.nebula.depthZoom,
-              onChange: (l) => A("depthZoom", parseFloat(l.target.value)),
-              className: "cosmos-slider flex-1",
+        Panneau(
+          Ligne([
+            Mot("Panorama"),
+            h(Curseur, {
+              label: "Profondeur dans la nébuleuse",
+              pas: 0.005,
+              valeur: t.nebula.depthZoom,
+              onChange: (v) => A("depthZoom", v),
             }),
-            h("span", { className: "text-[11px] text-teal-200 shrink-0", children: "Cœur des piliers" }),
-            h("button", {
-              onClick: () => A("reset", true),
-              title: "Recentrer la dérive",
-              className:
-                "p-2 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 active:scale-95 transition shrink-0",
-              children: h(ICONES_UI["rotate-ccw"], { className: "w-3.5 h-3.5" }),
-            }),
-          ],
-        }),
+            Mot("Cœur des piliers", "turquoise"),
+            recentrer(),
+          ]),
+        ),
       c === "blackhole" &&
         t.blackhole &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap",
-          children: [
-            h("span", {
-              className: "text-[11px] text-slate-300/85",
-              children: "Glisse autour du trou noir pour observer la lentille",
-            }),
-            h("div", {
-              className: "flex items-center gap-1.5",
-              children: [
-                { id: "profile", label: "Profil rasant" },
-                { id: "oblique", label: "Oblique" },
-                { id: "polar", label: "Vue polaire" },
-              ].map((l) => {
-                const u = t.blackhole?.viewMode === l.id;
-                return h("button", {
-                  onClick: () => A("viewMode", l.id),
-                  className: `px-3 py-1.5 rounded-xl text-xs font-medium border transition active:scale-95 ${u ? "bg-amber-400/25 border-amber-300/50 text-amber-100" : "bg-white/5 border-white/10 text-slate-200 hover:bg-white/10"}`,
-                  children: l.label,
-                  key: l.id,
-                });
-              }),
-            }),
-          ],
-        }),
+        Panneau(
+          Ligne(
+            [
+              h("span", { className: "note", children: "Glisse autour du trou noir pour observer la lentille" }),
+              Ligne(
+                choix(
+                  [
+                    { id: "profile", label: "Profil rasant" },
+                    { id: "oblique", label: "Oblique" },
+                    { id: "polar", label: "Vue polaire" },
+                  ],
+                  t.blackhole.viewMode,
+                  "viewMode",
+                  "ambre",
+                ),
+                "groupe",
+              ),
+            ],
+            "entre",
+          ),
+        ),
       c === "lightspeed" &&
         t.lightspeed &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap",
-          children: [
-            h("button", {
-              onPointerDown: (l) => {
-                (l.stopPropagation(), A("holdAccelerate", true));
-              },
-              onPointerUp: (l) => {
-                (l.stopPropagation(), A("holdAccelerate", false));
-              },
-              onPointerLeave: () => A("holdAccelerate", false),
-              onPointerCancel: () => A("holdAccelerate", false),
-              className: `flex-1 min-w-[190px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold tracking-wide border transition select-none touch-none flex items-center justify-center gap-2 ${t.lightspeed.isAccelerating ? "bg-sky-400/35 border-sky-200/70 text-white shadow-[0_0_24px_rgba(56,189,248,0.5)] scale-[0.99]" : "bg-sky-500/15 border-sky-300/35 text-sky-100 hover:bg-sky-500/25"}`,
-              children: [
-                h(ICONES_UI["zap"], { className: "w-4 h-4" }),
-                t.lightspeed.sfPhase > 0.01 ? "Pliure hyperspatiale en cours…" : "Maintiens pour accélérer",
-              ],
-            }),
-            h("button", {
-              onClick: () => A("triggerJump", true),
-              className:
-                "px-3.5 py-2.5 rounded-xl text-xs font-medium bg-violet-400/20 border border-violet-300/40 text-violet-100 hover:bg-violet-400/30 active:scale-95 transition shrink-0",
-              children: "Saut SF",
-            }),
-          ],
-        }),
+        Panneau(
+          Ligne(
+            [
+              h("button", {
+                className: "puce large accelerer" + (t.lightspeed.isAccelerating ? " actif" : ""),
+                "data-ton": "ciel",
+                onPointerDown: (l) => {
+                  l.stopPropagation();
+                  A("holdAccelerate", true);
+                },
+                onPointerUp: (l) => {
+                  l.stopPropagation();
+                  A("holdAccelerate", false);
+                },
+                onPointerLeave: () => A("holdAccelerate", false),
+                onPointerCancel: () => A("holdAccelerate", false),
+                children: [
+                  h(ICONES_UI["zap"], {}),
+                  t.lightspeed.sfPhase > 0.01 ? "Pliure hyperspatiale en cours…" : "Maintiens pour accélérer",
+                ],
+              }),
+              h(Puce, { ton: "violet", onClick: () => A("triggerJump", true), children: "Saut SF" }),
+            ],
+            "entre",
+          ),
+        ),
       c === "protoplanet" &&
         t.protoplanet &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex items-center gap-3",
-          children: [
-            h("span", { className: "text-[11px] text-slate-300 shrink-0", children: "Disque" }),
-            h("input", {
-              type: "range",
-              "aria-label": "Plongée vers la jeune étoile",
-              min: 0,
-              max: 1,
-              step: 0.005,
-              value: t.protoplanet.dive,
-              onChange: (l) => A("dive", parseFloat(l.target.value)),
-              className: "cosmos-slider flex-1",
+        Panneau(
+          Ligne([
+            Mot("Disque"),
+            h(Curseur, {
+              label: "Plongée vers la jeune étoile",
+              pas: 0.005,
+              valeur: t.protoplanet.dive,
+              onChange: (v) => A("dive", v),
             }),
-            h("span", { className: "text-[11px] text-amber-200 shrink-0", children: "Étoile" }),
-          ],
-        }),
+            Mot("Étoile", "ambre"),
+          ]),
+        ),
       c === "pulsar" &&
         t.pulsar &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex items-center gap-3",
-          children: [
-            h("span", { className: "text-[11px] text-slate-300 shrink-0", children: "Vestige" }),
-            h("input", {
-              type: "range",
-              "aria-label": "Approche du pulsar",
-              min: 0,
-              max: 1,
-              step: 0.005,
-              value: t.pulsar.approach,
-              onChange: (l) => A("approach", parseFloat(l.target.value)),
-              className: "cosmos-slider flex-1",
+        Panneau(
+          Ligne([
+            Mot("Vestige"),
+            h(Curseur, {
+              label: "Approche du pulsar",
+              pas: 0.005,
+              valeur: t.pulsar.approach,
+              onChange: (v) => A("approach", v),
             }),
-            h("span", { className: "text-[11px] text-cyan-200 shrink-0", children: "Phare" }),
-          ],
-        }),
-      p &&
+            Mot("Phare", "turquoise"),
+          ]),
+        ),
+      nebuleuses &&
         t.nebulaGallery &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-4 py-2.5 flex flex-col gap-2",
-          children: [
-            h("div", {
-              className: "flex items-center gap-3",
-              children: [
-                h("span", { className: "text-[11px] text-slate-300 shrink-0", children: "Panorama" }),
-                h("input", {
-                  type: "range",
-                  "aria-label": "Profondeur dans la nébuleuse",
-                  min: 0,
-                  max: 1,
-                  step: 0.005,
-                  value: t.nebulaGallery.depthZoom,
-                  onChange: (l) => A("depthZoom", parseFloat(l.target.value)),
-                  className: "cosmos-slider flex-1",
-                }),
-                h("span", { className: "text-[11px] text-sky-200 shrink-0", children: "Au cœur" }),
-                h("button", {
-                  onClick: () => A("reset", true),
-                  title: "Recentrer la dérive",
-                  className:
-                    "p-2 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 active:scale-95 transition shrink-0",
-                  children: h(ICONES_UI["rotate-ccw"], { className: "w-3.5 h-3.5" }),
-                }),
-              ],
+        Panneau([
+          Ligne([
+            Mot("Panorama"),
+            h(Curseur, {
+              label: "Profondeur dans la nébuleuse",
+              pas: 0.005,
+              valeur: t.nebulaGallery.depthZoom,
+              onChange: (v) => A("depthZoom", v),
             }),
-            h("div", {
-              className: "flex items-center justify-between gap-2 text-[10px] text-slate-400",
-              children: [
-                h("span", { children: t.nebulaGallery.layerFocus }),
-                h("span", {
-                  className: "font-mono-tabular text-slate-300/80",
-                  children: t.nebulaGallery.catalog,
-                }),
-              ],
-            }),
-          ],
-        }),
+            Mot("Au cœur", "ciel"),
+            recentrer(),
+          ]),
+          Ligne(
+            [h("span", { children: t.nebulaGallery.layerFocus }), h("span", { className: "chiffres", children: t.nebulaGallery.catalog })],
+            "entre petit",
+          ),
+        ]),
       (c === "solar" || c === "fiction") &&
         t.solar &&
-        h("div", {
-          className: "obs-glass rounded-2xl px-3.5 py-2.5 flex flex-col gap-2",
-          children: [
-            h("div", {
-              className: "flex items-center gap-2 flex-wrap",
+        Panneau([
+          Ligne([
+            h("label", {
+              className: "champ-date",
               children: [
-                h("label", {
-                  className:
-                    "flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-200",
-                  children: [
-                    h(ICONES_UI["calendar-days"], { className: "w-3.5 h-3.5 text-amber-300" }),
-                    h("input", {
-                      type: "date",
-                      "aria-label": "Date de simulation",
-                      value: t.solar.dateISO.slice(0, 10),
-                      onChange: (l) => {
-                        const u = l.target.value;
-                        u && A("date", `${u}T00:00:00Z`);
-                      },
-                      className:
-                        "bg-transparent text-[11px] font-mono-tabular text-slate-100 outline-none w-[125px] [color-scheme:dark]",
-                    }),
-                  ],
-                }),
-                h("button", {
-                  onClick: () => A("playing", !t.solar?.playing),
-                  className:
-                    "p-2 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-100 active:scale-95 transition",
-                  "aria-label": t.solar.playing ? "Arrêter le temps" : "Lancer le temps",
-                  children: t.solar.playing
-                    ? h(ICONES_UI["pause"], { className: "w-4 h-4" })
-                    : h(ICONES_UI["play"], { className: "w-4 h-4" }),
-                }),
-                h("button", {
-                  onClick: () => A("resetTime", true),
-                  className:
-                    "p-2 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 active:scale-95 transition",
-                  "aria-label": "Revenir à la date initiale",
-                  title: "Revenir à l’instant initial",
-                  children: h(ICONES_UI["rotate-ccw"], { className: "w-4 h-4" }),
-                }),
-                h("div", {
-                  className: "flex items-center gap-1 ml-auto",
-                  children: [1, 10, 100, 365].map((l) => {
-                    const u = Math.abs((t.solar?.speedDaysPerSecond ?? 0) - l) < 0.01;
-                    return h("button", {
-                      onClick: () => A("speed", l),
-                      className: `px-2 py-1 rounded-lg text-[10.5px] font-mono-tabular border transition active:scale-95 ${u ? "bg-amber-400/25 border-amber-300/50 text-amber-100" : "bg-white/5 border-white/10 text-slate-300"}`,
-                      children: [l, " j/s"],
-                      key: l,
-                    });
-                  }),
+                h(ICONES_UI["calendar-days"], {}),
+                h("input", {
+                  type: "date",
+                  "aria-label": "Date de simulation",
+                  value: t.solar.dateISO.slice(0, 10),
+                  onChange: (l) => {
+                    const u = l.target.value;
+                    u && A("date", `${u}T00:00:00Z`);
+                  },
                 }),
               ],
             }),
-            h("div", {
-              className: "flex items-center gap-2 flex-wrap",
+            h(Puce, {
+              icone: true,
+              ton: "ambre",
+              actif: true,
+              label: t.solar.playing ? "Arrêter le temps" : "Lancer le temps",
+              onClick: () => A("playing", !t.solar?.playing),
+              children: t.solar.playing ? h(ICONES_UI["pause"], {}) : h(ICONES_UI["play"], {}),
+            }),
+            h(Puce, {
+              icone: true,
+              label: "Revenir à l’instant initial",
+              onClick: () => A("resetTime", true),
+              children: h(ICONES_UI["rotate-ccw"], {}),
+            }),
+            Ligne(
+              [1, 10, 100, 365].map((l) =>
+                h(Puce, {
+                  actif: Math.abs((t.solar?.speedDaysPerSecond ?? 0) - l) < 0.01,
+                  ton: "ambre",
+                  onClick: () => A("speed", l),
+                  children: [l, " j/s"],
+                  key: l,
+                }),
+              ),
+              "groupe pousse",
+            ),
+          ]),
+          Ligne([
+            h("select", {
+              className: "liste",
+              "aria-label": "Choisir un astre à visiter",
+              value: t.solar.view === "system" ? "" : t.solar.selectedBodyId,
+              onChange: (l) => A("selectBody", l.target.value),
               children: [
-                h("select", {
-                  "aria-label": "Choisir un astre à visiter",
-                  value: t.solar.view === "system" ? "" : t.solar.selectedBodyId,
-                  onChange: (l) => A("selectBody", l.target.value),
-                  className:
-                    "max-w-[210px] px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-white/15 text-[11px] text-slate-100 outline-none",
-                  children: [
-                    h("option", { value: "", disabled: true, children: "Visiter un astre…" }),
-                    t.solar.bodyOptions.map((l) =>
-                      h("option", { value: l.id, children: l.parent ? `↳ ${l.name}` : l.name, key: l.id }),
-                    ),
-                  ],
-                }),
-                t.solar.moonOptions.length > 0 &&
-                  h("div", {
-                    className: "flex items-center gap-1 flex-wrap",
-                    children: t.solar.moonOptions.map((l) =>
-                      h("button", {
-                        onClick: () => A("focusMoon", l.id),
-                        className: `px-2 py-1 rounded-lg text-[10.5px] border transition active:scale-95 ${t.solar?.selectedBodyId === l.id ? "bg-sky-400/25 border-sky-300/50 text-sky-100" : "bg-white/5 border-white/10 text-slate-300"}`,
-                        children: l.name,
-                        key: l.id,
-                      }),
-                    ),
-                  }),
-                h("button", {
-                  onClick: () => A("systemView", true),
-                  className:
-                    "ml-auto px-2.5 py-1.5 rounded-xl text-[11px] bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5",
-                  children: [h(ICONES_UI["orbit"], { className: "w-3.5 h-3.5" }), " Vue système"],
-                }),
-                h("button", {
-                  onClick: () =>
-                    A("scaleMode", t.solar?.scaleMode === "compressed" ? "linear" : "compressed"),
-                  className:
-                    "px-2.5 py-1.5 rounded-xl text-[11px] bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5",
-                  title: "Changer le mode d’échelle",
-                  children: [
-                    h(ICONES_UI["crosshair"], { className: "w-3.5 h-3.5" }),
-                    t.solar.scaleMode === "compressed" ? "Échelle pédagogique" : "Distances UA",
-                  ],
-                }),
+                h("option", { value: "", disabled: true, children: "Visiter un astre…" }),
+                t.solar.bodyOptions.map((l) =>
+                  h("option", { value: l.id, children: l.parent ? `↳ ${l.name}` : l.name, key: l.id }),
+                ),
               ],
             }),
-          ],
-        }),
+            t.solar.moonOptions.length > 0 &&
+              Ligne(
+                t.solar.moonOptions.map((l) =>
+                  h(Puce, {
+                    actif: t.solar?.selectedBodyId === l.id,
+                    onClick: () => A("focusMoon", l.id),
+                    children: l.name,
+                    key: l.id,
+                  }),
+                ),
+                "groupe",
+              ),
+            h(Puce, {
+              onClick: () => A("systemView", true),
+              children: [h(ICONES_UI["orbit"], {}), "Vue système"],
+            }),
+            h(Puce, {
+              titre: "Changer le mode d’échelle",
+              onClick: () => A("scaleMode", t.solar?.scaleMode === "compressed" ? "linear" : "compressed"),
+              children: [
+                h(ICONES_UI["crosshair"], {}),
+                t.solar.scaleMode === "compressed" ? "Échelle pédagogique" : "Distances en UA",
+              ],
+            }),
+          ]),
+        ]),
     ],
   });
 };
 function BoutonIcone({ label: c, click: t, children: A, active: n = false }) {
   return h("button", {
-    className: "icon " + (n ? "on" : ""),
+    className: "icone " + (n ? "on" : ""),
     "aria-label": c,
     title: c,
     onClick: t,
@@ -980,57 +932,39 @@ function PanneauInstruments({ s: c, api: t }) {
   const A = c.telemetry,
     n = A.alt,
     p = A.solar && trouverCorps(SYSTEMES[c.id], A.solar.selectedBodyId),
-    l = (u, o, i, g = 0, d = 1, O = 0.002) =>
+    champ = (cle, libelle, valeur, min = 0, max = 1, pas = 0.002) =>
       h("label", {
-        className: "adjust",
+        className: "champ",
         children: [
-          o,
-          h("input", {
-            type: "range",
-            min: g,
-            max: d,
-            step: O,
-            value: i,
-            onChange: (I) => t.cmd(u, +I.target.value),
-          }),
+          h("span", { children: libelle }),
+          h(Curseur, { label: libelle, min, max, pas, valeur, onChange: (v) => t.cmd(cle, v) }),
         ],
-        key: u,
+        key: cle,
       });
+  const note = (enfants, classe = "note") => h("p", { className: classe, children: enfants });
   return h(Fragment, {
     children: [
-      h("p", { children: NOTES_PHOTOS[c.id] || destination(c.id).subtitle }),
-      CREDITS_PHOTOS[c.id] &&
-        h("p", { className: "origin", children: [CREDITS_PHOTOS[c.id], " · Relief interprété"] }),
-      c.id === "stars" && h("p", { children: FAMILLES_STELLAIRES[A.atlas.profile].description }),
+      note(NOTES_PHOTOS[c.id] || destination(c.id).subtitle),
+      CREDITS_PHOTOS[c.id] && note([CREDITS_PHOTOS[c.id], " · Relief interprété"], "note origine"),
+      c.id === "stars" && note(FAMILLES_STELLAIRES[A.atlas.profile].description),
       p &&
-        h("p", {
-          children: [
-            h("b", { children: p.name }),
-            " · ",
-            p.radiusKm.toLocaleString("fr-FR"),
-            " km de rayon",
-            h("br", {}),
-            p.description,
-          ],
-        }),
-      A.nebulaGallery &&
-        h("p", { children: [A.nebulaGallery.distanceLabel, " · ", A.nebulaGallery.layerFocus] }),
+        note([
+          h("b", { children: p.name }),
+          " · ",
+          p.radiusKm.toLocaleString("fr-FR"),
+          " km de rayon",
+          h("br", {}),
+          p.description,
+        ]),
+      A.nebulaGallery && note([A.nebulaGallery.distanceLabel, " · ", A.nebulaGallery.layerFocus]),
       A.universe &&
-        h("p", {
-          children: [
-            A.universe.scaleLabel,
-            " · ",
-            A.universe.regimeName,
-            h("br", {}),
-            A.universe.activeSurveys.join(" · "),
-          ],
-        }),
-      A.collision && h("p", { children: [A.collision.phaseLabel, " · ", A.collision.timeMyr, " Ma"] }),
-      A.galaxies && h("p", { children: [A.galaxies.hubbleClass, " · ", A.galaxies.dynamicsNote] }),
-      A.lightspeed && h("p", { children: ["Vitesse relative · ", A.lightspeed.beta.toFixed(5), " c"] }),
-      A.blackhole && h("p", { children: ["Inclinaison · ", Math.round(A.blackhole.inclinationDeg), "°"] }),
+        note([A.universe.scaleLabel, " · ", A.universe.regimeName, h("br", {}), A.universe.activeSurveys.join(" · ")]),
+      A.collision && note([A.collision.phaseLabel, " · ", A.collision.timeMyr, " Ma"]),
+      A.galaxies && note([A.galaxies.hubbleClass, " · ", A.galaxies.dynamicsNote]),
+      A.lightspeed && note(["Vitesse relative · ", A.lightspeed.beta.toFixed(5), " c"]),
+      A.blackhole && note(["Inclinaison · ", Math.round(A.blackhole.inclinationDeg), "°"]),
       A.atlas &&
-        l(
+        champ(
           "zoom",
           "Distance",
           A.atlas.zoom,
@@ -1039,6 +973,7 @@ function PanneauInstruments({ s: c, api: t }) {
         ),
       c.id === "stars" &&
         h("select", {
+          className: "liste",
           "aria-label": "Famille stellaire",
           value: A.atlas.profile,
           onChange: (u) => t.cmd("profile", +u.target.value),
@@ -1046,39 +981,41 @@ function PanneauInstruments({ s: c, api: t }) {
             h("option", { value: o, children: [u.name, " · ", u.temperatureK, " K"], key: o }),
           ),
         }),
-      A.aurora && l("intensity", "Intensité", A.aurora.intensity, 0, 1.2),
+      A.aurora && champ("intensity", "Intensité", A.aurora.intensity, 0, 1.2),
       A.eclipse &&
         h(Fragment, {
           children: [
-            l("progress", A.eclipse.phase, A.eclipse.progress),
-            h("button", {
-              onClick: () => t.cmd("autoPlay", !A.eclipse.autoPlay),
-              children: A.eclipse.autoPlay ? "Immobiliser la Lune" : "Reprendre la course",
-            }),
-            " ",
-            h("button", { onClick: () => t.cmd("progress", 0.5), children: "Totalité" }),
+            champ("progress", A.eclipse.phase, A.eclipse.progress),
+            Ligne([
+              h(Puce, {
+                onClick: () => t.cmd("autoPlay", !A.eclipse.autoPlay),
+                children: A.eclipse.autoPlay ? "Immobiliser la Lune" : "Reprendre la course",
+              }),
+              h(Puce, { onClick: () => t.cmd("progress", 0.5), children: "Totalité" }),
+            ]),
           ],
         }),
-      h(PanneauScene, { activeScene: c.id, telemetry: A, onCommand: t.cmd, zenMode: false }),
+      h(PanneauScene, { activeScene: c.id, telemetry: A, onCommand: t.cmd }),
       n &&
         h(Fragment, {
           children: [
-            h("p", { children: n.status.map((u) => u.label + " " + u.value).join(" · ") }),
+            note(n.status.map((u) => u.label + " " + u.value).join(" · ")),
             n.options.map((u) =>
               u.type === "range"
-                ? l(u.key, u.label, u.value, u.min, u.max, u.step)
+                ? champ(u.key, u.label, u.value, u.min, u.max, u.step)
                 : u.type === "toggle"
-                  ? h("button", {
-                      className: u.value ? "on" : "",
+                  ? h(Puce, {
+                      actif: !!u.value,
                       onClick: () => t.cmd(u.key, !u.value),
                       children: u.label,
                       key: u.key,
                     })
                   : h("label", {
+                      className: "champ",
                       children: [
-                        u.label,
-                        " ",
+                        h("span", { children: u.label }),
                         h("select", {
+                          className: "liste",
                           value: u.value,
                           onChange: (o) => t.cmd(u.key, o.target.value),
                           children: u.choices.map((o) =>
@@ -1089,16 +1026,18 @@ function PanneauInstruments({ s: c, api: t }) {
                       key: u.key,
                     }),
             ),
-            n.actions.map((u) =>
-              h("button", { onClick: () => t.cmd("!", u.id), children: u.label, key: u.id }),
+            Ligne(
+              n.actions.map((u) => h(Puce, { onClick: () => t.cmd("!", u.id), children: u.label, key: u.id })),
+              "groupe",
             ),
           ],
         }),
       h("small", {
+        className: "geste",
         children:
           c.id === "eclipse" ? "Glisse horizontalement pour déplacer la Lune" : destination(c.id).gestureHint,
       }),
-      CREDITS_PHOTOS[c.id] && h("button", { onClick: () => t.cmd("reset", true), children: "Recentrer" }),
+      CREDITS_PHOTOS[c.id] && h(Puce, { onClick: () => t.cmd("reset", true), children: "Recentrer" }),
     ],
   });
 }
@@ -1109,6 +1048,7 @@ function LogoAsteria() {
     height: "52",
     fill: "none",
     stroke: "currentColor",
+    "aria-hidden": "true",
     children: [
       h("circle", { cx: "32", cy: "32", r: "20", strokeDasharray: "84 6 30 6" }),
       h("ellipse", { cx: "32", cy: "32", rx: "31", ry: "9", transform: "rotate(-36 32 32)" }),
@@ -1121,162 +1061,264 @@ function LogoAsteria() {
     ],
   });
 }
+
+// ── le cadre : l'image dont le format est le plus proche de l'écran (à 12 % près), sinon le cadre léger dessiné en CSS.
+// Jamais d'étirement notable : un cadre qui ne convient pas est remplacé, pas déformé.
+function choisirCadre(l, hh) {
+  const r = l / Math.max(1, hh);
+  let meilleur = null,
+    ecart = 9;
+  for (const c of CADRES) {
+    const e = Math.abs(Math.log(r / c.ratio));
+    if (e < ecart) {
+      ecart = e;
+      meilleur = c;
+    }
+  }
+  return ecart < Math.log(1.12) ? meilleur : null;
+}
+// repères du cadre (pixels) : bande basse, bord de la scène, haut et côtés de l'en-tête
+function reperesCadre(cadre, l, hh) {
+  if (cadre) {
+    const paysage = l > hh;
+    return {
+      bas: Math.round(cadre.bas * hh),
+      scene: Math.round((cadre.sceneBas ?? (paysage ? 0.08 : cadre.bas)) * hh),
+      haut: Math.round((cadre.haut ?? (paysage ? 0.06 : 0.04)) * hh),
+      cote: Math.round((cadre.cote ?? (paysage ? 0.1 : 0.06)) * l),
+    };
+  }
+  return { bas: 78, scene: 78, haut: 28, cote: 22 };
+}
+
+// ── la console
 function Console() {
-  const t = etat.t,
-    A = changer("t"),
-    n = etat.n,
-    p = changer("n"),
-    l = etat.l,
-    u = changer("l"),
-    o = etat.o,
-    i = changer("o"),
-    g = etat.g,
-    d = changer("g"),
-    O = etat.O,
-    I = changer("O"),
-    b = etat.b,
-    H = changer("b"),
-    B = etat.moteur,
-    j = t?.id || "web",
-    T = destination(j),
-    W = DESTINATIONS.indexOf(T),
-    m = t?.travel,
-    U = t?.telemetry,
-    V = escaleA(t?.time || 0);
-  function J(R) {
-    (R === "map" && i(m ? 5 : T.group), p(n === R ? "" : R));
+  const sortie = etat.sortie,
+    panneau = etat.panneau,
+    contemplation = etat.contemplation,
+    atlas = etat.atlas,
+    pleinEcran = etat.pleinEcran,
+    reprise = etat.reprise,
+    moteur = etat.moteur,
+    reglages = etat.reglages,
+    id = sortie?.id || "web",
+    dest = destination(id),
+    rang = DESTINATIONS.indexOf(dest),
+    voyage = sortie?.travel,
+    tele = sortie?.telemetry,
+    escale = escaleA(sortie?.time || 0),
+    L = etat.largeur,
+    HH = etat.hauteur,
+    cadre = choisirCadre(L, HH),
+    rep = reperesCadre(cadre, L, HH);
+  const ouvrir = (nom) => {
+    if (nom === "atlas") changer("atlas")(voyage ? 5 : dest.group);
+    changer("panneau")(panneau === nom ? "" : nom);
+  };
+  const fermer = () => changer("panneau")("");
+  const borneEscale = (v) => Math.max(0, Math.min(ITINERAIRE.length - 1, v));
+  function pas(d) {
+    fermer();
+    voyage
+      ? (moteur.seek(DEBUTS_ESCALES[borneEscale(escale + d)]), sortie.playing || moteur.play())
+      : moteur.go(DESTINATIONS[(rang + d + DESTINATIONS.length) % DESTINATIONS.length].id);
   }
-  function C(R) {
-    (p(""),
-      m
-        ? (B.seek(DEBUTS_ESCALES[y(V + R)]), t.playing || B.play())
-        : B.go(DESTINATIONS[(W + R + DESTINATIONS.length) % DESTINATIONS.length].id));
+  function aller(cible) {
+    fermer();
+    atlas === 5
+      ? (sortie.playing || moteur.play(), moteur.seek(DEBUTS_ESCALES[ITINERAIRE.indexOf(cible)]))
+      : (voyage && changer("reprise")(sortie.time), moteur.go(cible));
   }
-  function y(R) {
-    return Math.max(0, Math.min(ITINERAIRE.length - 1, R));
+  function contempler() {
+    changer("contemplation")(!contemplation);
+    fermer();
   }
-  function K(R) {
-    (p(""),
-      o === 5
-        ? (t.playing || B.play(), B.seek(DEBUTS_ESCALES[ITINERAIRE.indexOf(R)]))
-        : (m && H(t.time), B.go(R)));
-  }
-  function P() {
-    (i(5), p("map"));
-  }
-  function M() {
-    (u(!l), p(""));
+  function regler(cle, valeur) {
+    etat.reglages = { ...etat.reglages, [cle]: valeur };
+    ecrireReglages(etat.reglages);
+    if (cle === "mode") moteur.quality(valeur);
+    if (cle === "eclats") moteur.eclats(valeur);
+    if (cle === "reduit") moteur.mouvementReduit(valeur);
+    if (cle === "luminosite") moteur.exposer(valeur);
+    redessiner();
   }
   // raccourcis clavier (Échap, Z, flèches, Espace), actifs une fois le moteur créé
   etat.clavier = null;
-  if (B) {
-    const R = (Z) => {
+  if (moteur) {
+    etat.clavier = (Z) => {
       ["INPUT", "SELECT"].includes(Z.target.tagName) ||
-        (Z.key === "Escape" && (p(""), u(false)),
-        Z.key.toLowerCase() === "z" && M(),
-        Z.key === "ArrowRight" && C(1),
-        Z.key === "ArrowLeft" && C(-1),
-        Z.code === "Space" && Z.target.tagName !== "BUTTON" && (Z.preventDefault(), B.play()));
+        (Z.key === "Escape" && (fermer(), changer("contemplation")(false)),
+        Z.key.toLowerCase() === "z" && contempler(),
+        Z.key === "ArrowRight" && pas(1),
+        Z.key === "ArrowLeft" && pas(-1),
+        Z.code === "Space" && Z.target.tagName !== "BUTTON" && (Z.preventDefault(), moteur.play()));
     };
-
-    etat.clavier = R;
   }
-  const E = U?.solar?.view === "system" ? U.solar.labels : U?.universe?.showSurveys ? U.universe.labels : [],
-    z = [];
-  for (let R of E || [])
+  // les étiquettes cliquables de la scène (sans se chevaucher)
+  const candidates = tele?.solar?.view === "system" ? tele.solar.labels : tele?.universe?.showSurveys ? tele.universe.labels : [],
+    pins = [];
+  for (const R of candidates || [])
     R.y > 0.16 &&
       R.y < 0.79 &&
       R.x > 0.06 &&
       R.x < 0.94 &&
-      !z.some((Z) => Math.abs(R.x - Z.x) * innerWidth < 104 && Math.abs(R.y - Z.y) * innerHeight < 31) &&
-      z.push(R);
+      !pins.some((Z) => Math.abs(R.x - Z.x) * L < 130 && Math.abs(R.y - Z.y) * HH < 48) &&
+      pins.push(R);
+
+  const suivante = DESTINATIONS[(rang + 1) % DESTINATIONS.length];
+  const cap = sortie?.cap ?? 0,
+    avance = sortie?.avance ?? -1;
+  const titre =
+    tele?.solar?.view === "body"
+      ? tele.solar.selectedBodyName
+      : id === "stars"
+        ? FAMILLES_STELLAIRES[tele.atlas.profile].name
+        : dest.title;
+  const sousTitre =
+    tele?.solar?.view === "body"
+      ? tele.solar.bodyRadiusKm.toLocaleString("fr-FR") + " km de rayon  ·  " + (tele.solar.parentName || tele.solar.systemName)
+      : dest.subtitle;
+  const imgBoussole = typeof IMG_INSTRUMENT_BOUSSOLE !== "undefined" ? IMG_INSTRUMENT_BOUSSOLE : IMG_CADRAN_BOUSSOLE;
+  const imgAstrolabe = typeof IMG_INSTRUMENT_ASTROLABE !== "undefined" ? IMG_INSTRUMENT_ASTROLABE : IMG_CADRAN_ASTROLABE;
+  const lunette = typeof IMG_INSTRUMENT_LUNETTE !== "undefined" ? IMG_INSTRUMENT_LUNETTE : null;
+  const posCadran = (c) =>
+    cadre
+      ? { "--cx": c.x * 100 + "%", "--cy": c.y * 100 + "%", "--cd": c.d * 100 + "vw" }
+      : null;
+  const cadran = (nom, etiquette, pos, image, rotation, onClick, arc) =>
+    h("button", {
+      className: "cadran " + nom + (arc >= 0 ? " avec-arc" : ""),
+      style: { ...(posCadran(pos) || {}), "--avance": arc >= 0 ? arc : 0 },
+      "aria-label": etiquette.long,
+      title: etiquette.long,
+      onClick,
+      children: [
+        h("span", { className: "cadran-arc" }),
+        h("span", {
+          className: "cadran-disque",
+          style: { backgroundImage: `url(${image})`, transform: `rotate(${rotation}deg)` },
+        }),
+        h("span", { className: "cadran-lunette", style: lunette ? { backgroundImage: `url(${lunette})` } : null }),
+        h("span", { className: "cadran-legende", children: etiquette.court }),
+      ],
+    });
+  const classes = [
+    contemplation ? "quiet" : "",
+    cadre ? "cadre-image" : "cadre-leger",
+    voyage ? "en-voyage" : "",
+    panneau ? "avec-" + panneau : "",
+    L > HH ? "paysage" : "portrait",
+    L < 700 ? "etroit" : "large",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return h("main", {
-    className: l ? "quiet" : "",
+    className: classes,
+    style: {
+      "--bas": rep.bas + "px",
+      "--scene": rep.scene + "px",
+      "--haut": rep.haut + "px",
+      "--cote": rep.cote + "px",
+    },
     children: [
       h("div", { id: "stage" }),
-      O &&
+      etat.sansWebgl &&
         h("article", {
+          className: "message",
           children:
             "Le poste de pilotage a besoin de WebGL 2. Ouvre le fichier avec un navigateur compatible et l’accélération graphique activée.",
         }),
-      t &&
-        (l
+      sortie &&
+        (contemplation
           ? h("button", {
-              className: "wake",
+              className: "reveil",
               "aria-label": "Rétablir les commandes",
-              onClick: M,
+              onClick: contempler,
               children: h(ICONES_UI["eye"], {}),
             })
           : h(Fragment, {
               children: [
-                !m &&
-                  !n &&
-                  z.map((R) =>
+                !voyage &&
+                  !panneau &&
+                  pins.map((R) =>
                     h("button", {
-                      className: "pin",
+                      className: "repere",
                       style: { left: R.x * 100 + "%", top: R.y * 92 + "%", opacity: R.opacity },
-                      onClick: () => (U.solar ? B.cmd("selectBody", R.id) : J("tools")),
+                      onClick: () => (tele.solar ? moteur.cmd("selectBody", R.id) : ouvrir("instruments")),
                       children: R.name,
                       key: R.id,
                     }),
                   ),
-                h("div", { className: "glass" }),
-                h("div", {
-                  className: "cockpit",
-                  children: [
-                    h("img", { src: IMG_CADRE, alt: "", draggable: "false" }),
-                    h("button", {
-                      className: "dial compassDial",
-                      "aria-label": "Ouvrir l’atlas",
-                      title: "Atlas",
-                      onClick: () => J("map"),
-                      children: h("i", {}),
-                    }),
-                    h("button", {
-                      className: "dial systemDial",
-                      "aria-label": "Plan de vol",
-                      title: "Plan de vol",
-                      onClick: P,
-                      children: h("i", {}),
-                    }),
-                  ],
-                }),
-                h("header", {
-                  children: [
-                    h("button", {
-                      className: "brand",
-                      onClick: () => J("about"),
+                h("div", { className: "verre" }),
+                cadre
+                  ? h("img", { className: "cadre", src: cadre.src, alt: "", draggable: "false" })
+                  : h("div", {
+                      className: "cadre cadre-simple",
                       children: [
-                        h(LogoAsteria, {}),
-                        h("div", { children: ["ASTÉRIA", h("small", { children: "NAVIGATION  ·  II" })] }),
+                        h("div", { className: "cadre-fenetre" }),
+                        h("img", { className: "cadre-crete", src: IMG_CRETE, alt: "", draggable: "false" }),
+                        h("div", { className: "cadre-plaque" }),
                       ],
                     }),
-                    h("div", { className: "compass", children: [h("div", {}), "◇", h("div", {})] }),
+                cadran(
+                  "boussole",
+                  { court: "Atlas", long: "Atlas : choisir une destination" },
+                  cadre ? cadre.boussole : null,
+                  imgBoussole,
+                  (-cap * 180) / Math.PI,
+                  () => {
+                    changer("atlas")(voyage ? 5 : dest.group);
+                    changer("panneau")(panneau === "atlas" ? "" : "atlas");
+                  },
+                  -1,
+                ),
+                cadran(
+                  "astrolabe",
+                  { court: "Itinéraire", long: "Itinéraire : les 40 minutes du voyage" },
+                  cadre ? cadre.astrolabe : null,
+                  imgAstrolabe,
+                  Math.max(0, avance) * 360,
+                  () => {
+                    changer("atlas")(5);
+                    changer("panneau")(panneau === "atlas" && atlas === 5 ? "" : "atlas");
+                  },
+                  avance,
+                ),
+                h("header", {
+                  children: [
                     h("div", {
-                      className: "systems",
+                      className: "marque",
+                      children: [
+                        h(LogoAsteria, {}),
+                        h("div", { children: ["ASTÉRIA", h("small", { children: "VOYAGE DANS LE COSMOS" })] }),
+                      ],
+                    }),
+                    h("div", {
+                      className: "outils",
                       children: [
                         h(BoutonIcone, {
-                          label: t.sound ? "Couper le son" : "Activer le son",
-                          click: B.sound,
-                          active: t.sound,
-                          children: t.sound ? h(ICONES_UI["audio-lines"], {}) : h(ICONES_UI["volume-x"], {}),
+                          label: sortie.sound ? "Couper le son" : "Activer le son",
+                          click: moteur.sound,
+                          active: sortie.sound,
+                          children: sortie.sound ? h(ICONES_UI["audio-lines"], {}) : h(ICONES_UI["volume-x"], {}),
                         }),
                         h(BoutonIcone, {
                           label: "Mode contemplation",
-                          click: M,
+                          click: contempler,
                           children: h(ICONES_UI["eye-off"], {}),
                         }),
                         document.fullscreenEnabled &&
                           h(BoutonIcone, {
                             label: "Plein écran",
                             click: () =>
-                              g ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
-                            children: g ? h(ICONES_UI["minimize"], {}) : h(ICONES_UI["maximize"], {}),
+                              pleinEcran ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
+                            children: pleinEcran ? h(ICONES_UI["minimize"], {}) : h(ICONES_UI["maximize"], {}),
                           }),
                         h(BoutonIcone, {
-                          label: "Carnet de bord et qualité",
-                          click: () => J("about"),
-                          active: n === "about",
+                          label: "Carnet de bord : réglages, aide et sources",
+                          click: () => ouvrir("carnet"),
+                          active: panneau === "carnet",
                           children: h(ICONES_UI["book-open"], {}),
                         }),
                       ],
@@ -1285,183 +1327,164 @@ function Console() {
                 }),
                 [0, 1].map((R) =>
                   h("div", {
-                    className: "guide side" + R,
+                    className: "repere-bord cote" + R,
                     children: [h("span", {}), h("i", {}), h("span", {})],
                     key: R,
                   }),
                 ),
                 h("section", {
-                  className: "console " + (m ? "voyaging" : ""),
+                  className: "console",
                   children: [
-                    !m &&
-                      !n &&
+                    !voyage &&
+                      !panneau &&
                       h("button", {
-                        className: "nextCard",
-                        onClick: () => C(1),
+                        className: "cap-suivant",
+                        onClick: () => pas(1),
                         children: [
-                          h("div", {
-                            children: [
-                              h("small", { children: "Cap suivant" }),
-                              DESTINATIONS[(W + 1) % DESTINATIONS.length].shortTitle,
-                            ],
-                          }),
-                          h("img", {
-                            src: VIGNETTES[DESTINATIONS[(W + 1) % DESTINATIONS.length].id],
-                            alt: "",
-                          }),
+                          h("div", { children: [h("small", { children: "Cap suivant" }), suivante.title] }),
+                          h("img", { src: VIGNETTES[suivante.id], alt: "" }),
                           h(ICONES_UI["chevron-right"], {}),
                         ],
                       }),
                     h("div", {
-                      className: "readout",
-                      style: { opacity: 1 - Math.min(1, t.blend * 2) },
+                      className: "lecture",
+                      style: { opacity: 1 - Math.min(1, sortie.blend * 2) },
                       children: [
                         h("small", {
-                          children: m
-                            ? "ITINÉRAIRE   /   " + deuxChiffres(V + 1) + "   —   " + ITINERAIRE.length
-                            : FAMILLES[T.group] +
-                              "   /   " +
-                              deuxChiffres(W + 1) +
-                              "   —   " +
-                              DESTINATIONS.length,
+                          children: voyage
+                            ? "ITINÉRAIRE   /   " + deuxChiffres(escale + 1) + "   —   " + ITINERAIRE.length
+                            : FAMILLES[dest.group] + "   /   " + deuxChiffres(rang + 1) + "   —   " + DESTINATIONS.length,
                         }),
-                        h("h1", {
-                          children:
-                            U.solar?.view === "body"
-                              ? U.solar.selectedBodyName
-                              : j === "stars"
-                                ? FAMILLES_STELLAIRES[U.atlas.profile].name
-                                : T.title,
-                        }),
-                        h("p", {
-                          children:
-                            U.solar?.view === "body"
-                              ? U.solar.bodyRadiusKm.toLocaleString("fr-FR") +
-                                " km de rayon  ·  " +
-                                (U.solar.parentName || U.solar.systemName)
-                              : T.subtitle,
-                        }),
+                        h("h1", { children: titre }),
+                        h("p", { children: sousTitre }),
                       ],
-                      key: j,
+                      key: id,
                     }),
-                    m &&
+                    voyage &&
                       h("div", {
-                        className: "timeline",
+                        className: "frise",
                         children: [
-                          h("span", { children: minutesSecondes(t.time) }),
+                          h("span", { className: "chiffres", children: minutesSecondes(sortie.time) }),
                           h("input", {
+                            className: "curseur",
                             "aria-label": "Position dans le voyage",
                             type: "range",
                             min: "0",
                             max: DUREE_VOYAGE,
                             step: ".2",
-                            value: t.time,
-                            onChange: (R) => B.seek(+R.target.value),
+                            value: sortie.time,
+                            onChange: (R) => moteur.seek(+R.target.value),
                           }),
-                          h("span", { children: "40:00" }),
-                          h("button", { onClick: B.rate, children: ["×", t.speed] }),
+                          h("span", { className: "chiffres", children: "40:00" }),
+                          h("button", {
+                            className: "puce",
+                            "aria-label": "Vitesse du voyage",
+                            onClick: moteur.rate,
+                            children: ["×", sortie.speed],
+                          }),
                         ],
                       }),
                     h("nav", {
+                      "aria-label": "Commandes de navigation",
                       children: [
-                        h("button", {
-                          className: "navbtn",
-                          onClick: () => J("map"),
-                          children: [h(ICONES_UI["orbit"], {}), "Atlas"],
-                        }),
                         h("div", {
-                          className: "pilot",
+                          className: "pilote",
                           children: [
                             h(BoutonIcone, {
                               label: "Destination précédente",
-                              click: () => C(-1),
+                              click: () => pas(-1),
                               children: h(ICONES_UI["chevron-left"], {}),
                             }),
                             h(BoutonIcone, {
-                              label: t.playing ? "Pause" : "Lecture",
-                              click: B.play,
-                              children: t.playing ? h(ICONES_UI["pause"], {}) : h(ICONES_UI["play"], {}),
+                              label: sortie.playing ? "Pause" : "Lecture",
+                              click: moteur.play,
+                              children: sortie.playing ? h(ICONES_UI["pause"], {}) : h(ICONES_UI["play"], {}),
                             }),
                             h(BoutonIcone, {
                               label: "Destination suivante",
-                              click: () => C(1),
+                              click: () => pas(1),
                               children: h(ICONES_UI["chevron-right"], {}),
                             }),
                           ],
                         }),
-                        h("button", {
-                          className: "navbtn active",
-                          onClick: () => {
-                            (p(""),
-                              m
-                                ? (H(t.time), B.free())
-                                : b && b < DUREE_VOYAGE
-                                  ? (B.seek(b), t.playing || B.play())
-                                  : B.start());
-                          },
+                        h("div", {
+                          className: "actions",
                           children: [
-                            h(ICONES_UI["navigation"], {}),
-                            m ? "Explorer" : b && b < DUREE_VOYAGE ? "Reprendre" : "Voyage",
-                            !m && !b && h("span", { children: "40 min" }),
-                          ],
-                        }),
-                        h("button", {
-                          className: "navbtn settings " + (n === "tools" ? "on" : ""),
-                          "aria-label": "Instruments",
-                          onClick: () => J("tools"),
-                          children: [
-                            h(ICONES_UI["sliders-horizontal"], {}),
-                            h("em", { children: "Instruments" }),
+                            h("button", {
+                              className: "action principale",
+                              onClick: () => {
+                                fermer();
+                                voyage
+                                  ? (changer("reprise")(sortie.time), moteur.free())
+                                  : reprise && reprise < DUREE_VOYAGE
+                                    ? (moteur.seek(reprise), sortie.playing || moteur.play())
+                                    : moteur.start();
+                              },
+                              children: [
+                                h(ICONES_UI["navigation"], {}),
+                                voyage ? "Explorer" : reprise && reprise < DUREE_VOYAGE ? "Reprendre" : "Voyage",
+                                !voyage && !reprise && h("span", { children: "40 min" }),
+                              ],
+                            }),
+                            h("button", {
+                              className: "action" + (panneau === "instruments" ? " on" : ""),
+                              onClick: () => ouvrir("instruments"),
+                              "aria-pressed": panneau === "instruments" ? "true" : "false",
+                              children: [h(ICONES_UI["sliders-horizontal"], {}), h("em", { children: "Instruments" })],
+                            }),
                           ],
                         }),
                       ],
                     }),
                   ],
                 }),
-                n &&
+                panneau &&
                   h(Fragment, {
                     children: [
-                      h("div", { className: "shade " + n, onClick: () => p("") }),
+                      h("div", { className: "ombre " + panneau, onClick: fermer }),
                       h("article", {
-                        className: n,
+                        className: panneau,
+                        role: "dialog",
+                        "aria-label":
+                          panneau === "atlas" ? "Atlas de navigation" : panneau === "carnet" ? "Carnet de bord" : dest.title,
                         children: [
                           h("div", {
-                            className: "bar",
+                            className: "barre",
                             children: [
                               h("h2", {
                                 children:
-                                  n === "map"
+                                  panneau === "atlas"
                                     ? "Atlas de navigation"
-                                    : n === "about"
+                                    : panneau === "carnet"
                                       ? "Carnet de bord"
-                                      : T.shortTitle,
+                                      : dest.title,
                               }),
-                              h(BoutonIcone, {
-                                label: "Fermer",
-                                click: () => p(""),
-                                children: h(ICONES_UI["x"], {}),
-                              }),
+                              h(BoutonIcone, { label: "Fermer", click: fermer, children: h(ICONES_UI["x"], {}) }),
                             ],
                           }),
-                          n === "map"
+                          panneau === "atlas"
                             ? h(Fragment, {
                                 children: [
                                   h("div", {
-                                    className: "tabs",
+                                    className: "onglets",
+                                    role: "tablist",
                                     children: [...FAMILLES, "Itinéraire"].map((R, Z) =>
                                       h("button", {
-                                        className: o === Z ? "on" : "",
+                                        className: "onglet" + (atlas === Z ? " on" : ""),
+                                        role: "tab",
+                                        "aria-selected": atlas === Z ? "true" : "false",
                                         onClick: (D) => {
-                                          (i(Z), (D.currentTarget.closest("article").scrollTop = 0));
+                                          changer("atlas")(Z);
+                                          D.currentTarget.closest("article").scrollTop = 0;
                                         },
                                         children: R,
                                         key: R,
                                       }),
                                     ),
                                   }),
-                                  o === 5 &&
+                                  atlas === 5 &&
                                     h("div", {
-                                      className: "logline",
+                                      className: "legende-itineraire",
                                       children: [
                                         h("b", { children: "Du cosmos à la Terre" }),
                                         " ",
@@ -1470,80 +1493,42 @@ function Console() {
                                       ],
                                     }),
                                   h("div", {
-                                    className: "tiles",
-                                    children: (o === 5
+                                    className: "vignettes",
+                                    children: (atlas === 5
                                       ? ITINERAIRE.map(destination)
-                                      : DESTINATIONS.filter((R) => R.group === o)
+                                      : DESTINATIONS.filter((R) => R.group === atlas)
                                     ).map((R, Z) =>
                                       h("button", {
-                                        className: R.id === j ? "here" : "",
-                                        onClick: () => K(R.id),
+                                        className: R.id === id ? "ici" : "",
+                                        onClick: () => aller(R.id),
                                         children: [
                                           h("img", { alt: "", src: VIGNETTES[R.id] }),
                                           h("div", {
                                             children: [
                                               h("small", {
                                                 children:
-                                                  o === 5
+                                                  atlas === 5
                                                     ? minutesSecondes(DEBUTS_ESCALES[Z])
                                                     : deuxChiffres(DESTINATIONS.indexOf(R) + 1),
                                               }),
-                                              R.shortTitle,
+                                              R.title,
                                             ],
                                           }),
                                         ],
                                         key: R.id,
                                       }),
                                     ),
-                                    key: o,
+                                    key: atlas,
                                   }),
                                 ],
                               })
-                            : n === "tools"
-                              ? h(PanneauInstruments, { s: t, api: B })
-                              : h(Fragment, {
-                                  children: [
-                                    h("small", {
-                                      children: ["RENDU   /   ", U.fps, " i/s   ·   ×", U.dpr.toFixed(2)],
-                                    }),
-                                    ["auto", "tablet", "high"].map((R, Z) =>
-                                      h("button", {
-                                        className: t.mode === R ? "on" : "",
-                                        onClick: () => B.quality(R),
-                                        children: ["Automatique", "Économie", "Haute définition"][Z],
-                                        key: R,
-                                      }),
-                                    ),
-                                    h("p", {
-                                      children:
-                                        "La boussole en laiton ouvre l’atlas. Le cadran de droite affiche le plan de vol. Sélectionne une image pour choisir ton départ.",
-                                    }),
-                                    h("p", {
-                                      children:
-                                        "Glisse pour orienter le regard. Pince pour changer de distance. Les instruments s’adaptent à chaque escale. Dans le Système solaire, touche un astre ou choisis son nom dans les instruments.",
-                                    }),
-                                    h("p", {
-                                      children:
-                                        "Le voyage dure 40 minutes. Explore librement une escale, puis reprends le vol au même instant. Dans l’atlas, l’onglet Itinéraire permet de choisir le point de départ. L’œil masque la console. Touche une fois la vue pour la retrouver.",
-                                    }),
-                                    h("button", {
-                                      onClick: () => {
-                                        (H(0), p(""), B.start());
-                                      },
-                                      children: "Repartir du début",
-                                    }),
-                                    h("p", {
-                                      children:
-                                        "Les observations de Hubble et GALEX fournissent la lumière et les couleurs de onze vues. Les profondeurs et les trajectoires sont des interprétations. Les surfaces principales du Système solaire utilisent les cartes de Solar System Scope.",
-                                    }),
-                                    h("details", {
-                                      children: [
-                                        h("summary", { children: "Sources, simulations et licences" }),
-                                        h("pre", { children: TEXTE_SOURCES }),
-                                      ],
-                                    }),
-                                  ],
-                                }),
+                            : panneau === "instruments"
+                              ? h(PanneauInstruments, { s: sortie, api: moteur })
+                              : h(Carnet, { sortie, reglages, regler, onglet: etat.carnet, repartir: () => {
+                                  changer("reprise")(0);
+                                  fermer();
+                                  moteur.start();
+                                } }),
                         ],
                       }),
                     ],
@@ -1554,8 +1539,189 @@ function Console() {
   });
 }
 
+// ── le carnet de bord : Réglages, Aide, Sources
+function Carnet({ sortie, reglages, regler, onglet, repartir }) {
+  const tele = sortie.telemetry;
+  const choisir = (v) => changer("carnet")(v);
+  const R = (cle, defaut) => (reglages[cle] === undefined ? defaut : reglages[cle]);
+  return h(Fragment, {
+    children: [
+      h("div", {
+        className: "onglets",
+        role: "tablist",
+        children: [
+          ["reglages", "Réglages"],
+          ["aide", "Aide"],
+          ["sources", "Sources"],
+        ].map(([cle, nom]) =>
+          h("button", {
+            className: "onglet" + (onglet === cle ? " on" : ""),
+            role: "tab",
+            "aria-selected": onglet === cle ? "true" : "false",
+            onClick: () => choisir(cle),
+            children: nom,
+            key: cle,
+          }),
+        ),
+      }),
+      onglet === "reglages" &&
+        h("div", {
+          className: "reglages-liste",
+          children: [
+            h("section", {
+              children: [
+                h("h3", { children: "Qualité d’image" }),
+                Ligne(
+                  [
+                    ["auto", "Automatique"],
+                    ["tablet", "Économie"],
+                    ["high", "Haute définition"],
+                  ].map(([cle, nom]) =>
+                    h(Puce, { actif: sortie.mode === cle, onClick: () => regler("mode", cle), children: nom, key: cle }),
+                  ),
+                  "groupe",
+                ),
+                h("p", {
+                  className: "note chiffres",
+                  children: ["Rendu : ", tele.fps, " i/s · définition ×", tele.dpr.toFixed(2)],
+                }),
+              ],
+            }),
+            h("section", {
+              children: [
+                h("h3", { children: "Luminosité" }),
+                Ligne([
+                  Mot("Sombre"),
+                  h(Curseur, {
+                    label: "Luminosité de l’image",
+                    min: 0.5,
+                    max: 1.8,
+                    pas: 0.02,
+                    valeur: R("luminosite", 1),
+                    onChange: (v) => regler("luminosite", v),
+                  }),
+                  Mot("Claire", "ambre"),
+                ]),
+              ],
+            }),
+            h("section", {
+              children: [
+                h("h3", { children: "Éclats lumineux" }),
+                Ligne(
+                  [
+                    [0, "Normaux"],
+                    [1, "Limités"],
+                  ].map(([v, nom]) =>
+                    h(Puce, {
+                      actif: (sortie.eclats ? 1 : 0) === v,
+                      onClick: () => regler("eclats", v),
+                      children: nom,
+                      key: nom,
+                    }),
+                  ),
+                  "groupe",
+                ),
+                h("p", { className: "note", children: "Limités : les blancs francs et les sauts de lumière sont adoucis." }),
+              ],
+            }),
+            h("section", {
+              children: [
+                h("h3", { children: "Mouvement" }),
+                Ligne(
+                  [
+                    [false, "Normal"],
+                    [true, "Réduit"],
+                  ].map(([v, nom]) =>
+                    h(Puce, {
+                      actif: !!sortie.reduit === v,
+                      onClick: () => regler("reduit", v),
+                      children: nom,
+                      key: nom,
+                    }),
+                  ),
+                  "groupe",
+                ),
+                h("p", {
+                  className: "note",
+                  children: "Réduit : la transition entre deux destinations ne plonge plus dans l’image. Suit le réglage de ton appareil.",
+                }),
+              ],
+            }),
+            h("section", {
+              children: [
+                h("h3", { children: "Son" }),
+                Ligne(
+                  [
+                    [true, "Activé"],
+                    [false, "Coupé"],
+                  ].map(([v, nom]) =>
+                    h(Puce, {
+                      actif: !!sortie.sound === v,
+                      onClick: () => !!sortie.sound !== v && etat.moteur.sound(),
+                      children: nom,
+                      key: nom,
+                    }),
+                  ),
+                  "groupe",
+                ),
+              ],
+            }),
+            h("section", {
+              children: [
+                h("h3", { children: "Voyage" }),
+                h(Puce, { large: true, onClick: repartir, children: "Repartir du début" }),
+              ],
+            }),
+          ],
+        }),
+      onglet === "aide" &&
+        h("div", {
+          className: "aide",
+          children: [
+            h("h3", { children: "Se déplacer" }),
+            h("p", { children: "Glisse pour orienter le regard. Pince pour changer de distance. Les instruments s’adaptent à chaque destination. Dans le Système solaire, touche un astre ou choisis son nom dans les instruments." }),
+            h("h3", { children: "Naviguer" }),
+            h("p", { children: "La boussole en laiton ouvre l’atlas : toutes les destinations, par famille. L’astrolabe ouvre l’itinéraire : les escales du voyage et l’heure à laquelle elles arrivent. La boussole suit le cap, l’astrolabe tourne avec l’avancée du voyage." }),
+            h("h3", { children: "Le voyage" }),
+            h("p", { children: "Il dure 40 minutes. Explore librement une escale, puis reprends le vol au même instant. Dans l’itinéraire, touche une escale pour y commencer le voyage. L’écran reste allumé pendant que tu voyages." }),
+            h("h3", { children: "Contemplation" }),
+            h("p", { children: "L’œil masque toutes les commandes. Touche une fois la vue pour les retrouver." }),
+            h("h3", { children: "Clavier" }),
+            h("p", { className: "chiffres", children: "← → destination · Espace pause · Z contemplation · Échap fermer" }),
+          ],
+        }),
+      onglet === "sources" &&
+        h("div", {
+          className: "sources",
+          children: [
+            h("p", {
+              className: "note",
+              children:
+                "Les observations de Hubble et GALEX fournissent la lumière et les couleurs de onze vues. Les profondeurs et les trajectoires sont des interprétations. Les surfaces principales du Système solaire utilisent les cartes de Solar System Scope.",
+            }),
+            h("pre", { children: TEXTE_SOURCES }),
+          ],
+        }),
+    ],
+  });
+}
+
 // ── état de la console et démarrage
-const etat = { moteur: null, t: null, n: "", l: false, o: 0, g: false, O: false, b: 0, clavier: null };
+const etat = {
+  moteur: null,
+  sortie: null, // état du moteur, envoyé au plus 8 fois par seconde
+  panneau: "", // "atlas", "instruments" ou "carnet"
+  contemplation: false,
+  atlas: 0, // onglet de l'atlas (5 = itinéraire)
+  carnet: "reglages", // onglet du carnet : reglages, aide, sources
+  pleinEcran: false,
+  sansWebgl: false,
+  reprise: 0, // instant du voyage à reprendre
+  clavier: null,
+  reglages: lireReglages(),
+  largeur: window.innerWidth,
+  hauteur: window.innerHeight,
+};
 let redessinPrevu = false;
 function redessiner() {
   if (redessinPrevu) return;
@@ -1574,13 +1740,24 @@ function changer(cle) {
 function demarrer() {
   rendre(h(Console, {}), document.getElementById("root"));
   try {
-    etat.moteur = creerMoteur(document.querySelector("#stage"), changer("t"), () => changer("l")(false));
+    etat.moteur = creerMoteur(document.querySelector("#stage"), changer("sortie"), () => changer("contemplation")(false));
+    // réglages mémorisés
+    const r = etat.reglages;
+    if (r.mode && r.mode !== "auto") etat.moteur.quality(r.mode);
+    if (r.eclats !== undefined) etat.moteur.eclats(r.eclats);
+    if (r.reduit !== undefined) etat.moteur.mouvementReduit(r.reduit);
+    if (r.luminosite !== undefined) etat.moteur.exposer(r.luminosite);
   } catch (Z) {
     console.error(Z);
-    changer("O")(true);
+    changer("sansWebgl")(true);
   }
-  document.addEventListener("fullscreenchange", () => changer("g")(!!document.fullscreenElement));
+  document.addEventListener("fullscreenchange", () => changer("pleinEcran")(!!document.fullscreenElement));
   window.addEventListener("keydown", (Z) => etat.clavier && etat.clavier(Z));
+  window.addEventListener("resize", () => {
+    etat.largeur = window.innerWidth;
+    etat.hauteur = window.innerHeight;
+    redessiner();
+  });
   redessiner();
 }
 demarrer();

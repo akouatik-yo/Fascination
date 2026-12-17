@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Régie — banc d'essai</title>
+<style>
+  :root { --accent: #e8c27a; --encre: #f3eee6; --doux: rgba(243,238,230,.66); --bord: rgba(243,238,230,.16); --serif: Georgia, 'Times New Roman', serif; --sans: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  html, body { margin: 0; height: 100%; background: #07080c; color: var(--encre); font-family: var(--sans); }
+  body { display: flex; height: 100dvh; overflow: hidden; }
+  #scene { position: relative; flex: 1; min-width: 0; }
+  #scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #scene h1 { position: absolute; left: 16px; top: 10px; margin: 0; font: 400 20px var(--serif); text-shadow: 0 1px 8px #000; pointer-events: none; }
+  #scene .bandeau { position: absolute; left: 16px; right: 16px; bottom: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--doux); text-shadow: 0 1px 6px #000; }
+  #scene select { font: inherit; color: var(--encre); background: rgba(10,10,14,.75); border: 1px solid var(--bord); border-radius: 10px; min-height: 36px; padding: 0 6px; }
+  #panneau { flex: none; width: 400px; display: flex; flex-direction: column; border-left: 1px solid var(--bord); background: #0c0d12; min-height: 0; }
+  #regie { flex: 1; min-height: 0; display: flex; }
+  #regie > .rg { flex: 1; }
+  #sortiePrise { flex: none; border-top: 1px solid var(--bord); padding: 8px 12px; font-size: 12.5px; color: var(--doux); max-height: 32%; overflow: auto; }
+  #sortiePrise pre { margin: 6px 0 0; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; color: var(--encre); }
+  @media (max-width: 760px), (orientation: portrait) {
+    body { flex-direction: column; }
+    #scene { flex: none; height: 36vh; }
+    #panneau { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--bord); }
+  }
+</style>
+</head>
+<body>
+<div id="scene">
+  <canvas id="toile"></canvas>
+  <h1>Régie — banc d'essai</h1>
+  <div class="bandeau">
+    <label>Chorégraphie <select id="chore"></select></label>
+    <span id="lecture"></span>
+  </div>
+</div>
+<div id="panneau">
+  <div id="regie"></div>
+  <div id="sortiePrise">Fais une prise : appuie sur « Prise », joue quelques pads et curseurs, puis arrête-la. Le programme du compositeur s'affiche ici.</div>
+</div>
+<script src="etats.js"></script>
+<script src="regie.js"></script>
+<script>
+'use strict';
+// ───── un hôte factice : douze formes colorées en trois groupes ─────
+const GROUPES = [
+  { id: 'ronds', nom: 'Ronds', couleur: '#ff9a5c' },
+  { id: 'carres', nom: 'Carrés', couleur: '#6cc6ff' },
+  { id: 'losanges', nom: 'Losanges', couleur: '#b98cff' },
+];
+// un état : le fond (bascule au milieu), la brume, et les objets (nature = forme)
+function etat(nom, fond, brume, f) {
+  const objets = [];
+  for (let i = 0; i < 12; i++) {
+    const g = GROUPES[i % 3], x = (i / 11) * 2 - 1;
+    objets.push(Object.assign({ id: i, groupe: g.id, forme: g.id, x, y: 0, taille: 0.6, teinte: 30, saturation: 0.8, niveau: 1 }, f(i, x, g.id)));
+  }
+  return { nom, fond, brume, objets };
+}
+const PADS = [
+  { id: 'nuit', nom: 'Nuit bleue', couleur: '#3b6cff', etat: etat('Nuit bleue', '#0a1230', 0.25, (i, x) => ({ teinte: 220 + x * 20, y: -0.2 + 0.25 * Math.sin(i), niveau: 0.8 })) },
+  { id: 'braise', nom: 'Braise', couleur: '#ff6a2a', etat: etat('Braise', '#1c0703', 0.55, (i, x) => ({ teinte: 15 + (i % 3) * 12, taille: 0.9, y: 0.3 - Math.abs(x) * 0.5 })) },
+  { id: 'foret', nom: 'Forêt', couleur: '#3fbf6a', etat: etat('Forêt', '#04140a', 0.4, (i, x, g) => ({ teinte: 120 + x * 30, forme: g === 'carres' ? 'ronds' : g, y: Math.cos(i * 1.7) * 0.4 })) },
+  { id: 'prisme', nom: 'Prisme', couleur: '#d65cff', etat: etat('Prisme', '#0b0614', 0.15, (i) => ({ teinte: i * 30, saturation: 1, taille: 0.75 })) },
+  { id: 'aube', nom: 'Aube', couleur: '#ffd38a', etat: etat('Aube', '#2b1d24', 0.7, (i, x) => ({ teinte: 40 - x * 15, saturation: 0.45, y: 0.45, taille: 0.5 })) },
+  { id: 'tempete', nom: 'Tempête', couleur: '#9fd4ff', etat: etat('Tempête', '#05070c', 0.9, (i, x, g) => ({ teinte: 200, saturation: 0.2, forme: 'losanges', taille: 1.1, y: (i % 2 ? -0.5 : 0.5) })) },
+  { id: 'vide', nom: 'Le vide', couleur: '#555a66', etat: etat('Le vide', '#000000', 0, () => ({ niveau: 0.06, taille: 0.3 })) },
+  { id: 'eclair', nom: 'Éclair', couleur: '#ffffff', declencher: () => { eclair = 1; } },
+];
+let courant = PADS[0].etat, info = { general: 1, noir: false, groupes: {} }, eclair = 0;
+let horloge = 0, dernier = performance.now();
+
+const toile = document.getElementById('toile'), ctx = toile.getContext('2d');
+const choix = document.getElementById('chore');
+for (const c of ETATS.CHOREGRAPHIES) choix.append(new Option(c.nom, c.id));
+
+const regie = REGIE.creer({
+  hote: document.getElementById('regie'),
+  etats: () => PADS,
+  groupes: () => GROUPES,
+  capturer: () => courant,
+  appliquer(e, i) { courant = e; info = i; },
+  regles: { objets: { type: 'collection', nature: ['forme'], opacite: 'niveau' }, fond: 'couleur' },
+  memoriser(e) {
+    const n = PADS.filter((p) => p.id.startsWith('m')).length + 1;
+    const p = { id: 'm' + n, nom: 'Mémoire ' + n, couleur: '#c8c8c8', etat: ETATS.copier(e) };
+    PADS.splice(PADS.length - 1, 0, p);
+    return p;
+  },
+  cle: 'voyages-banc',
+  surNoir() {},
+  surPrise(p) {
+    const s = document.getElementById('sortiePrise');
+    s.textContent = 'Programme du compositeur (format voyages-compositeur, ' + p.elements.length + ' éléments) :';
+    const pre = document.createElement('pre'); pre.textContent = JSON.stringify(p, null, 1); s.append(pre);
+  },
+});
+window.__regie = regie;
+
+function taille() {
+  const r = toile.getBoundingClientRect();
+  toile.width = Math.max(1, Math.round(r.width)); toile.height = Math.max(1, Math.round(r.height));
+}
+addEventListener('resize', taille); taille();
+
+function dessiner() {
+  const now = performance.now(), dt = (now - dernier) / 1000; dernier = now;
+  if (!info.noir) horloge += dt;         // le noir général gèle l'horloge de l'hôte
+  const W = toile.width, H = toile.height;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = info.noir ? '#000' : courant.fond || '#000';
+  ctx.fillRect(0, 0, W, H);
+  if (!info.noir) {
+    const e = ETATS.choregraphier(courant, choix.value, horloge, { cles: { niveau: 'niveau', teinte: 'teinte', pan: 'x', tilt: 'y' } });
+    // brume : un voile clair dont la densité suit l'état
+    const g = ctx.createLinearGradient(0, H, 0, 0);
+    g.addColorStop(0, 'rgba(180,190,210,' + 0.18 * e.brume + ')'); g.addColorStop(1, 'rgba(180,190,210,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    const R = Math.min(W / 14, H / 5);
+    for (const o of e.objets) {
+      const lv = o.niveau * info.general * (info.groupes[o.groupe] ?? 1);
+      if (lv <= 0.004) continue;
+      const cx = W / 2 + o.x * (W / 2 - R * 1.2), cy = H / 2 + o.y * (H / 2 - R * 1.2), r = R * o.taille;
+      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2.4);
+      halo.addColorStop(0, 'hsla(' + o.teinte + ',' + o.saturation * 100 + '%,60%,' + 0.35 * lv + ')'); halo.addColorStop(1, 'hsla(' + o.teinte + ',80%,50%,0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 2.4, 0, 7); ctx.fill();
+      ctx.fillStyle = 'hsla(' + o.teinte + ',' + o.saturation * 100 + '%,62%,' + lv + ')';
+      ctx.beginPath();
+      if (o.forme === 'ronds') ctx.arc(cx, cy, r, 0, 7);
+      else if (o.forme === 'carres') ctx.rect(cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
+      else { ctx.moveTo(cx, cy - r * 1.2); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r * 1.2); ctx.lineTo(cx - r, cy); ctx.closePath(); }
+      ctx.fill();
+    }
+    if (eclair > 0) { ctx.fillStyle = 'rgba(255,255,255,' + eclair * 0.8 + ')'; ctx.fillRect(0, 0, W, H); eclair = Math.max(0, eclair - dt * 3); }
+  }
+  const s = regie.etat();
+  document.getElementById('lecture').textContent = (s.noir ? 'NOIR · ' : '') + (s.actif ? 'Pad : ' + s.actif : '') + (s.transition != null ? ' · fondu ' + Math.round(s.transition * 100) + ' %' : '') + (s.B ? ' · B : ' + s.B + ' ' + Math.round(s.ab * 100) + ' %' : '') + (s.prise ? ' · ● prise' : '') + (s.lecture ? ' · ▶ lecture' : '');
+  requestAnimationFrame(dessiner);
+}
+requestAnimationFrame(dessiner);
+</script>
+</body>
+</html>

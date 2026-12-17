@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Son — banc d'essai</title>
+<style>
+  :root { --accent: #e8c27a; --encre: #f3eee6; --doux: rgba(243,238,230,.66); --bord: rgba(243,238,230,.16); --carte: rgba(255,255,255,.045); --serif: Georgia, 'Times New Roman', serif; --sans: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #08090d; color: var(--encre); font: 14px/1.45 var(--sans); }
+  main { max-width: 1200px; margin: 0 auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 12px; }
+  h1 { font: 400 24px var(--serif); margin: 4px 0 0; }
+  h2 { font: 400 17px var(--serif); margin: 0 0 8px; }
+  p.sous { margin: 0; color: var(--doux); }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 12px 14px; }
+  .ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select { font: inherit; color: var(--encre); background: rgba(255,255,255,.07); border: 1px solid var(--bord); border-radius: 999px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+  select { border-radius: 12px; padding: 0 8px; max-width: 100%; min-width: 0; }
+  select option { background: #15161c; }
+  button.plein { background: var(--accent); color: #18130a; border-color: var(--accent); font-weight: 600; }
+  button[aria-pressed="true"] { background: rgba(255,255,255,.16); border-color: transparent; }
+  button:disabled { opacity: .4; cursor: default; }
+  label.curseur { display: flex; align-items: center; gap: 8px; min-width: min(200px, 100%); flex: 1; color: var(--doux); font-size: 13px; }
+  label.curseur input { flex: 1; accent-color: var(--accent); height: 32px; }
+  .frise { position: relative; height: 230px; }
+  .frise canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+  .barre { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+  .barre span:first-child { width: 78px; color: var(--doux); }
+  .barre i { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); position: relative; overflow: hidden; }
+  .barre i b { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; }
+  .barre span:last-child { width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--doux); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+  dt { color: var(--doux); } dd { margin: 0; font-variant-numeric: tabular-nums; }
+  #etat { color: var(--doux); font-size: 13px; min-height: 20px; }
+  #resume { color: var(--encre); font-size: 13.5px; }
+  .clavier { position: relative; height: 120px; display: flex; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .clavier div { flex: 1; border: 1px solid #222; background: #e9e4da; border-radius: 0 0 8px 8px; position: relative; }
+  .clavier div.noire { position: absolute; top: 0; height: 62%; width: 5.2%; background: #1b1b1f; z-index: 2; border-radius: 0 0 6px 6px; }
+  .clavier div[data-on] { background: var(--accent); }
+  .clavier div.noire[data-on] { background: #b88a3a; }
+  .temoin { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #333; vertical-align: middle; transition: background .05s; }
+  .temoin.on { background: var(--accent); }
+  @media (max-width: 500px) { .frise { height: 200px; } h1 { font-size: 21px; } }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Son — banc d'essai</h1>
+    <p class="sous">Musiques de l'appareil, analyse musicale, sortie commune et clavier. Tout est calculé ici, rien ne part sur le réseau.</p>
+  </div>
+
+  <section class="carte">
+    <h2>Une musique de l'appareil</h2>
+    <div class="ligne">
+      <select id="source" aria-label="Musique"></select>
+      <button id="preparer" class="plein">Préparer et analyser</button>
+      <button id="ecouter" disabled>Écouter</button>
+      <button id="verifier" disabled>Vérifier la sortie</button>
+    </div>
+    <div id="etat" role="status"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Ce que l'analyse a trouvé</h2>
+    <div class="frise"><canvas id="frise"></canvas></div>
+    <p id="resume"></p>
+  </section>
+
+  <div class="grille">
+    <section class="carte">
+      <h2>Classes et mesures</h2>
+      <div id="classes"></div>
+      <dl id="mesures"></dl>
+    </section>
+    <section class="carte">
+      <h2>Sortie commune</h2>
+      <div class="ligne">
+        <select id="preset" aria-label="Égaliseur"></select>
+        <select id="salle" aria-label="Réverbération"></select>
+      </div>
+      <div class="ligne">
+        <label class="curseur">Espace <input id="espace" type="range" min="0" max="100" value="18"></label>
+        <label class="curseur">Compresseur <input id="comp" type="range" min="0" max="100" value="20"></label>
+        <label class="curseur">Écho <input id="echo" type="range" min="0" max="60" value="0"></label>
+      </div>
+      <div class="ligne"><button id="niveler" aria-pressed="true">Nivellement</button><span id="mesSortie" style="color:var(--doux);font-size:13px"></span></div>
+      <dl id="direct" style="margin-top:8px"></dl>
+    </section>
+    <section class="carte">
+      <h2>Clavier</h2>
+      <div class="ligne">
+        <select id="timbre" aria-label="Timbre"></select>
+        <select id="gamme" aria-label="Gamme"></select>
+        <button id="impro">Improviser</button>
+      </div>
+      <div class="clavier" id="clavier" style="margin-top:10px"></div>
+    </section>
+  </div>
+</main>
+<script src="musiques.js"></script>
+<script src="analyse-son.js"></script>
+<script src="sortie.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const choix = $('#source');
+for (const d of MUSIQUES.DEMOS) choix.append(new Option(d.nom + ' · ' + d.sous, d.id));
+for (const s of MUSIQUES.SPECTACLES) choix.append(new Option(s.nom + ' · ' + s.sous, s.id));
+for (const p in SORTIE_AUDIO.PRESETS) $('#preset').append(new Option('Égaliseur : ' + p, p));
+for (const s of SORTIE_AUDIO.SALLES) $('#salle').append(new Option(s.nom, s.id));
+$('#salle').value = 'salle';
+MUSIQUES.TIMBRES.forEach((t, i) => $('#timbre').append(new Option(t.nom, i)));
+MUSIQUES.GAMMES.forEach((g, i) => $('#gamme').append(new Option(g.nom, i)));
+
+let ctx = null, sortie = null, ecoute = null, clav = null, source = null, buffer = null, analyse = null, debutLecture = 0, enLecture = false;
+const etat = (t) => { $('#etat').textContent = t; };
+function audio() {
+  if (ctx) return ctx;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  sortie = SORTIE_AUDIO.creer(ctx, { reglages: reglages() });
+  clav = MUSIQUES.clavier(ctx, sortie.entree);
+  // l'analyse en direct écoute ce qui entre dans la sortie
+  ecoute = ANALYSE_SON.direct(ctx, { entree: sortie.entree });
+  return ctx;
+}
+function reglages() {
+  return { eq: SORTIE_AUDIO.PRESETS[$('#preset').value], salle: $('#salle').value, espace: +$('#espace').value, compresseur: +$('#comp').value, echo: +$('#echo').value, retard: analyse && analyse.tempo.bpm ? SORTIE_AUDIO.retardAuTempo(analyse.tempo.bpm) : 345 };
+}
+for (const id of ['#preset', '#salle', '#espace', '#comp', '#echo']) $(id).addEventListener('input', () => { if (sortie) sortie.regler(reglages()); });
+
+async function preparer(id) {
+  etat('Je fabrique la musique…');
+  $('#ecouter').disabled = $('#verifier').disabled = true;
+  arreter();
+  const t0 = performance.now();
+  buffer = await MUSIQUES.demo(id);
+  const t1 = performance.now();
+  etat('Musique prête (' + buffer.duration.toFixed(1) + ' s, ' + Math.round(t1 - t0) + ' ms). J’analyse…');
+  analyse = await ANALYSE_SON.analyser(buffer, { progression: (p) => etat('Analyse ' + Math.round(p * 100) + ' %') });
+  const t2 = performance.now();
+  const lufs = SORTIE_AUDIO.sonie(buffer), crete = SORTIE_AUDIO.crete(buffer);
+  window.__son.mesure = { id, duree: buffer.duration, fabrication: Math.round(t1 - t0), analyse: Math.round(t2 - t1), lufs, crete };
+  etat('Analyse faite en ' + Math.round(t2 - t1) + ' ms. Sonie ' + lufs.toFixed(1) + ' LUFS, crête ' + crete.toFixed(1) + ' dBFS.');
+  afficher();
+  $('#ecouter').disabled = $('#verifier').disabled = false;
+  return analyse;
+}
+
+// ───── la frise : enveloppe, sections, temps, attaques, retours ─────
+const frise = $('#frise'), fc = frise.getContext('2d');
+function afficher() {
+  const r = frise.getBoundingClientRect();
+  frise.width = Math.round(r.width); frise.height = Math.round(r.height);
+  const W = frise.width, H = frise.height, a = analyse;
+  fc.clearRect(0, 0, W, H);
+  if (!a) return;
+  const X = (t) => (t / a.duree) * W;
+  // sections (bande du haut) et leurs noms
+  const hS = 34;
+  for (const s of a.sections) {
+    fc.fillStyle = s.couleur; fc.globalAlpha = 0.28 + 0.5 * s.energie; fc.fillRect(X(s.debut), 0, X(s.fin) - X(s.debut) - 1, hS); fc.globalAlpha = 1;
+    fc.fillStyle = '#0b0b0e'; fc.font = '11px system-ui'; if (X(s.fin) - X(s.debut) > 60) fc.fillText(s.nom + (s.retourDe != null ? ' ↺' : ''), X(s.debut) + 4, 14);
+    fc.fillStyle = 'rgba(11,11,14,.7)'; if (X(s.fin) - X(s.debut) > 60) fc.fillText(ANALYSE_SON.temps(s.debut), X(s.debut) + 4, 28);
+  }
+  // enveloppe
+  const y0 = hS + 8, hE = H - y0 - 40, mid = y0 + hE / 2;
+  fc.fillStyle = 'rgba(232,194,122,.55)';
+  for (let x = 0; x < W; x++) {
+    const q0 = Math.floor((x / W) * a.nbTrames), q1 = Math.max(q0 + 1, Math.floor(((x + 1) / W) * a.nbTrames));
+    let m = 0; for (let q = q0; q < q1 && q < a.nbTrames; q++) m = Math.max(m, a.cretes[q]);
+    const h = Math.min(1, m) * hE * 0.5; fc.fillRect(x, mid - h, 1, h * 2);
+  }
+  // temps détectés
+  fc.fillStyle = 'rgba(150,200,255,.75)';
+  for (let i = 0; i < a.temps.length; i++) fc.fillRect(X(a.temps[i]), H - 36, 1, i % 4 === 0 ? 14 : 8);
+  // attaques et autres évènements
+  for (const e of a.evenements) {
+    const c = { attaque: '#ffb27b', crete: '#ff5b4a', retour: '#a8eacd', silence: '#7d857c', texture: '#c6a6e8', rupture: '#ff866d', resonance: '#f2d59f' }[e.genre] || '#fff';
+    fc.fillStyle = c; fc.globalAlpha = e.genre === 'attaque' ? 0.6 : 1;
+    if (e.genre === 'attaque') fc.fillRect(X(e.t), H - 20, 1, 8);
+    else { fc.beginPath(); fc.arc(X(e.t), H - 6, 3.5, 0, 7); fc.fill(); }
+    fc.globalAlpha = 1;
+  }
+  // retours : un arc de la première apparition au retour
+  fc.strokeStyle = 'rgba(168,234,205,.8)'; fc.lineWidth = 1.5;
+  for (const rr of a.retours) { const xa = X(rr.de), xb = X(rr.a); fc.beginPath(); fc.moveTo(xa, y0 + 4); fc.quadraticCurveTo((xa + xb) / 2, y0 + 40, xb, y0 + 4); fc.stroke(); }
+  fc.fillStyle = 'rgba(243,238,230,.66)'; fc.font = '11px system-ui';
+  fc.fillText('temps (bleu) · attaques (orange) · évènements (points) · retours (arcs verts)', 6, H - 24 - 14);
+  if (enLecture && ctx) { const t = ctx.currentTime - debutLecture; fc.fillStyle = '#fff'; fc.fillRect(X(t), 0, 2, H); }
+  // texte
+  $('#resume').textContent = a.resume;
+  $('#classes').innerHTML = a.classes.map((c) => '<div class="barre"><span>' + c.nom + '</span><i><b style="width:' + c.confiance + '%"></b></i><span>' + c.confiance + ' %</span></div>').join('');
+  const m = a.mesures, T = a.tempo;
+  const lignes = [
+    ['Tempo', T.bpm ? T.bpm + ' BPM (' + Math.round(T.confiance * 100) + ' %)' + (T.variable ? ', variable' : '') : 'indéterminé'],
+    ['Temps trouvés', a.temps.length], ['Sections', a.sections.length + ', dont ' + a.sections.filter((s) => s.retourDe != null).length + ' reprise(s)'],
+    ['Tonalité', a.tonalite.nom || 'indéterminée'], ['Hauteur', a.hauteurGlobale.nom ? a.hauteurGlobale.nom + ' (' + Math.round(a.hauteurGlobale.medianeHz) + ' Hz)' : 'indéterminée'],
+    ['Crête', m.creteDb.toFixed(1) + ' dBFS'], ['Dynamique', m.dynamiqueDb.toFixed(1) + ' dB'], ['Largeur stéréo', Math.round(m.largeurStereo * 100) + ' %'],
+    ['Attaques', m.cadenceAttaques.toFixed(2) + ' /s'],
+  ];
+  $('#mesures').innerHTML = lignes.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('');
+}
+addEventListener('resize', afficher);
+
+function arreter() { if (source) { try { source.stop(); } catch (e) {} source = null; } enLecture = false; $('#ecouter').textContent = 'Écouter'; }
+function ecouter() {
+  audio();
+  if (enLecture) { arreter(); return; }
+  ctx.resume();
+  sortie.regler(reglages());
+  if ($('#niveler').getAttribute('aria-pressed') === 'true') sortie.niveler(buffer, -16); else sortie.regler({ ajustement: 0 });
+  source = ctx.createBufferSource(); source.buffer = buffer; source.connect(sortie.entree);
+  ecoute.reinitialiser(); ecoute.utiliser(analyse);
+  debutLecture = ctx.currentTime; source.start(); enLecture = true;
+  source.onended = () => arreter();
+  $('#ecouter').textContent = 'Arrêter';
+}
+// boucle d'affichage : tête de lecture, analyse en direct
+function boucle() {
+  if (enLecture && ecoute) {
+    const t = ctx.currentTime - debutLecture, f = ecoute.echantillonner(t), p = ecoute.pouls(), cl = ecoute.classes().classes[0], ph = ecoute.phase(t);
+    const m = sortie.mesures();
+    $('#direct').innerHTML = '<dt>En direct</dt><dd><span class="temoin' + (ph != null && ph < 0.15 ? ' on' : '') + '"></span> ' + (p.bpm ? Math.round(p.bpm) + ' BPM (' + p.source + ')' : 'pas de pouls') + '</dd>' +
+      '<dt>Sonie</dt><dd>' + f.sonieMomentanee.toFixed(1) + ' LUFS (momentanée)</dd><dt>Classe</dt><dd>' + cl.nom + ' ' + cl.confiance + ' %</dd>' +
+      '<dt>Réduction</dt><dd>compresseur ' + m.compression.toFixed(1) + ' dB · limiteur ' + m.limitation.toFixed(1) + ' dB</dd>';
+    afficher();
+  }
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+
+// ───── vérification hors ligne : la musique passe dans la sortie, poussée fort ─────
+async function verifier(options) {
+  const o = Object.assign({ pre: 12, preset: 'Club', espace: 60, echo: 30, compresseur: 60, salle: $('#salle').value }, options || {});
+  const fe = buffer.sampleRate, hors = new OfflineAudioContext(2, buffer.length + fe * 3, fe);
+  const s = SORTIE_AUDIO.creer(hors, { reglages: { pre: o.pre, eq: SORTIE_AUDIO.PRESETS[o.preset], espace: o.espace, salle: o.salle, echo: o.echo, compresseur: o.compresseur, basses: 6 } });
+  const src = hors.createBufferSource(); src.buffer = buffer; src.connect(s.entree); src.start();
+  const rendu = await hors.startRendering();
+  let crete = 0, ecretes = 0, nan = 0;
+  for (let c = 0; c < rendu.numberOfChannels; c++) { const d = rendu.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (!(v === v)) nan++; if (v > crete) crete = v; if (v >= 0.999) ecretes++; } }
+  const res = { reglages: o, creteDb: 20 * Math.log10(crete || 1e-9), echantillonsEcretes: ecretes, nan, sonieEntree: SORTIE_AUDIO.sonie(buffer), sonieSortie: SORTIE_AUDIO.sonie(rendu), creteEntree: SORTIE_AUDIO.crete(buffer) };
+  $('#mesSortie').textContent = 'Poussée de +' + o.pre + ' dB : crête ' + res.creteDb.toFixed(2) + ' dBFS, ' + ecretes + ' échantillon écrêté, sonie ' + res.sonieSortie.toFixed(1) + ' LUFS.';
+  return res;
+}
+
+// ───── clavier : deux octaves, plusieurs doigts ─────
+const NOMS = ['Do', 'Do♯', 'Ré', 'Ré♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
+const kb = $('#clavier'); let blanches = 0;
+for (let i = 0; i < 25; i++) {
+  const noire = NOMS[i % 12].includes('♯'), d = document.createElement('div');
+  d.dataset.note = 48 + i;
+  if (noire) { d.className = 'noire'; d.style.left = ((blanches - 0.31) * 100) / 15 + '%'; } else blanches++;
+  kb.append(d);
+}
+const doigts = new Map();
+function toucher(e) {
+  audio();
+  const cible = document.elementFromPoint(e.clientX, e.clientY), k = cible && cible.closest('[data-note]');
+  const avant = doigts.get(e.pointerId);
+  if (k && avant !== k) { if (avant) avant.removeAttribute('data-on'); clav.appuyer(e.pointerId, +k.dataset.note, 0.8); k.setAttribute('data-on', ''); doigts.set(e.pointerId, k); }
+  else if (!k && avant) { clav.relacher(e.pointerId); avant.removeAttribute('data-on'); doigts.delete(e.pointerId); }
+}
+function lacher(e) { const k = doigts.get(e.pointerId); if (k) k.removeAttribute('data-on'); doigts.delete(e.pointerId); if (clav) clav.relacher(e.pointerId); }
+kb.addEventListener('pointerdown', (e) => { kb.setPointerCapture(e.pointerId); toucher(e); });
+kb.addEventListener('pointermove', (e) => { if (doigts.has(e.pointerId)) toucher(e); });
+kb.addEventListener('pointerup', lacher); kb.addEventListener('pointercancel', lacher);
+$('#timbre').addEventListener('change', (e) => { audio(); clav.timbre(+e.target.value); });
+$('#impro').addEventListener('click', (e) => { audio(); ctx.resume(); const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', String(on)); clav.improviser(on, { gamme: +$('#gamme').value, octave: 4 }); });
+
+$('#preparer').addEventListener('click', () => preparer(choix.value));
+$('#ecouter').addEventListener('click', ecouter);
+$('#verifier').addEventListener('click', () => verifier());
+$('#niveler').addEventListener('click', (e) => e.target.setAttribute('aria-pressed', String(e.target.getAttribute('aria-pressed') !== 'true')));
+window.__son = { preparer, verifier, ecouter, arreter, analyse: () => analyse, buffer: () => buffer, audio, sortie: () => sortie, ecoute: () => ecoute, clavier: () => clav };
+preparer('orbites');
+</script>
+</body>
+</html>

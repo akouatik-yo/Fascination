@@ -1,0 +1,22 @@
+# Images générées : mode d'emploi de l'atelier
+
+Accès propre à l'atelier des briques (décision du commanditaire, 17/12/2026), par l'outil en ligne de commande d'OpenAI (`@openai/codex` 0.167.1), connexion par compte ChatGPT avec code d'appareil.
+
+## Connexion
+1. `codex login --device-auth` (en tâche de fond) : affiche un lien et un code à usage unique valable 15 minutes.
+2. Le commanditaire ouvre le lien, se connecte et saisit le code, seulement s'il vient d'être demandé par l'atelier.
+3. `codex login status` doit répondre « Logged in using ChatGPT ».
+4. Fin de série : `codex logout`. À refaire à chaque nouveau conteneur.
+
+## Génération
+Dans un dossier isolé du scratchpad (jamais dans le dépôt ni dans le siège), un dossier par série :
+```
+codex exec --skip-git-repo-check --sandbox workspace-write -C <dossier> "<consigne> Enregistre-la dans le dossier courant sous le nom <fichier>. Ne lis aucun autre fichier."
+```
+L'original arrive dans `~/.codex/generated_images/<id>/`, la copie demandée dans le dossier courant. Vérifié le 17/12/2026 (image de test 512×512).
+
+## Règles
+- Le jeton (`~/.codex/auth.json`) ne quitte jamais le conteneur : jamais commité, affiché ni transmis.
+- Consignes courtes, sans donnée personnelle, sans marque, œuvre, artiste ou personnage protégé ; aucun fichier du projet envoyé.
+- Les données d'un compte ChatGPT peuvent servir à l'entraînement si l'option correspondante n'est pas désactivée dans ses paramètres.
+- Chaque image intégrée est inscrite dans `CREDITS.md` (outil, date, consigne résumée).

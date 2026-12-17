@@ -23,7 +23,7 @@ const LUMIERE = (() => {
   function doubleContexte(A, E, rE = () => 1) {
     let cur = A;
     const p = {};
-    const deux = ['save', 'restore', 'translate', 'rotate', 'scale', 'beginPath', 'moveTo', 'lineTo', 'bezierCurveTo',
+    const deux = ['save', 'restore', 'translate', 'rotate', 'scale', 'transform', 'beginPath', 'moveTo', 'lineTo', 'bezierCurveTo',
       'quadraticCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'closePath', 'clip', 'clearRect'];
     const un = ['fill', 'stroke', 'fillRect', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'measureText',
       'createRadialGradient', 'createLinearGradient', 'createPattern'];

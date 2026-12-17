@@ -263,3 +263,10 @@ Produites avec l'outil de génération d'images d'OpenAI (Codex, compte de l'ate
 |---|---|---|---|---|
 | feu (Foyer) | pierre, briques, sole, écorce | textures raccordables sous lumière uniforme : pierre de taille calcaire, briques réfractaires noircies de suie, dalles d'âtre cendrées, écorce de chêne | 17/12/2026 | `briques/feu/feu-images.js` |
 | feu (Front) | lisière | lisière de forêt de pins et de chênes la nuit, vue d'une clairière d'herbe sèche, sans feu ni lumière | 17/12/2026 | `briques/feu/feu-images.js` |
+| nimbus (nuit des ferrailleurs) | décor | photo de nuit : plancher de bois mouillé, village de ferrailleurs en tôle éclairé, grande roue au loin, ciel d'orage, lampadaires de cuivre | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
+| nimbus (nuit des ferrailleurs) | planche des neuf jouets | objets réels usés sur fond noir : canard aviateur, réveil, grille-pain, tirelire, pastèque, robot en fer-blanc, diable en boîte, pop-corn, cuvette en porcelaine | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
+| nimbus (Belle-Île) | phare | phare de granit sur un îlot rocheux, détouré sur fond noir | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
+| nimbus (marée des méduses) | méduse | méduse bioluminescente de profil sur fond noir | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
+| nimbus (palais de givre) | givre | plaque de glace hexagonale en macro, bulles et fêlures, sur fond noir | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
+
+Les vignettes `medusa`, `crystal`, `ile_reference`, `ile_lastray` et `fun` de Nimbus sont tirées du rendu du module avec ces images.

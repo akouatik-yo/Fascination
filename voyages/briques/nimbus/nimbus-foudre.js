@@ -207,9 +207,9 @@ function reset(){
  }
  note()
 }
-const cuts=[0,410,802,1254]
+// planche des jouets : 3 × 3 cases égales, chaque objet posé au bas de sa case
 function sprite(i,x,y,s,c=0,r=0,n=1){
- const sw=toys.naturalWidth/3,sy=cuts[Math.floor(i/3)],sh=cuts[Math.floor(i/3)+1]-sy
+ const sw=toys.naturalWidth/3,sh=toys.naturalHeight/3,sy=Math.floor(i/3)*sh
  if(toys.naturalWidth)g.drawImage(toys,(i%3+c/n)*sw,sy+r*sh/n,sw/n,sh/n,x,y,s,s)
 }
 function spawn(x,y,k,i,n,scale){

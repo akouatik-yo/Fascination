@@ -333,6 +333,22 @@ const stageFX = (() => {
     const r = lerp(lerp(.07, .11, 1 - nuit), .34, jour) * (1 - .25 * cover), gg = lerp(lerp(.08, .12, 1 - nuit), .37, jour) * (1 - .2 * cover), b = lerp(lerp(.13, .17, 1 - nuit), .42, jour) * (1 - .15 * cover);
     return { r, g: gg, b, jour, nuit };
   }
+  // images générées (NOTES.md) : le phare détouré, la méduse (luminance), la plaque de glace
+  const DECOR = {}; if (typeof NIMBUS_DECORS === 'object') for (const k in NIMBUS_DECORS) { DECOR[k] = new Image(); DECOR[k].src = NIMBUS_DECORS[k]; }
+  const pret = (k) => DECOR[k] && DECOR[k].complete && DECOR[k].naturalWidth ? DECOR[k] : null;
+  // le phare prend la couleur de la lumière du ciel : la photo (presque grise) multipliée par la teinte du moment
+  const phareT = { c: null, cle: '' };
+  function phareTeint(cc) {
+    const im = pret('phare'); if (!im) return null;
+    const k = cc.jour > .3 ? 2.5 : 1.55, cle = [cc.r, cc.g, cc.b].map((v) => Math.round(v * k * 160)).join();
+    if (phareT.cle !== cle) {
+      const c = phareT.c || (phareT.c = document.createElement('canvas')); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const x = c.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(im, 0, 0);
+      x.globalCompositeOperation = 'multiply'; x.fillStyle = rgb(cc, k); x.fillRect(0, 0, c.width, c.height);
+      x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); phareT.cle = cle;
+    }
+    return phareT.c;
+  }
   const rgb = (c, k = 1) => 'rgb(' + [c.r, c.g, c.b].map((v) => Math.round(255 * Math.pow(Math.min(1, v * k), 1 / 2.2))).join(',') + ')';
   function isle(y, t) {
     const P = proj(310, 0); if (!P) return; const x = P[0], h = H * .092 * (W < H ? .8 : 1);
@@ -342,14 +358,21 @@ const stageFX = (() => {
     const ile = () => { g.beginPath(); g.moveTo(-h * 4, 0); for (let i = -40; i <= 40; i++) g.lineTo(h * i * .1, -h * (1 - abs(i) / 40) * (.24 + .075 * sin(i * .3) + .038 * sin(i * 7.7))); g.lineTo(h * 4, 2); g.lineTo(-h * 4, 2); };
     const tour = () => { g.beginPath(); g.moveTo(-.15 * h, -.18 * h); g.lineTo(-.09 * h, -h); g.lineTo(.09 * h, -h); g.lineTo(.15 * h, -.18 * h); };
     // reflet sur la mer : la silhouette retournée, ridée et plus pâle
-    if (eau) { g.save(); g.scale(1, -.62); g.globalAlpha = .38; g.fillStyle = rgb(cc, .8); ile(); g.fill(); tour(); g.fill(); g.restore(); g.globalAlpha = 1; }
+    // la photo du phare sur son îlot : lanterne à 1,16 h au-dessus de la mer (repères mesurés sur l'image)
+    const ph = phareTeint(cc), sc = ph ? 1.16 * h / 366 : 0;
+    const photoPhare = () => g.drawImage(ph, -192 * sc, -425 * sc, ph.width * sc, ph.height * sc);
+    if (eau) { g.save(); g.scale(1, -.62); g.globalAlpha = .38; g.fillStyle = rgb(cc, .8); ile(); g.fill(); if (ph) { g.globalAlpha = .3; photoPhare(); } else { tour(); g.fill(); } g.restore(); g.globalAlpha = 1; }
     g.fillStyle = rgb(cc, .78); ile(); g.fill();
+    if (ph) { photoPhare(); line([[0, -1.33 * h], [0, -1.43 * h]], rgb(cc, .9), max(1, h * .012)); }
+    else {
     // la tour : un côté plus éclairé, du côté du ciel le plus clair
     const grad = g.createLinearGradient(-.15 * h, 0, .15 * h, 0);
     grad.addColorStop(0, rgb(cc, cc.jour > .3 ? 2.1 : 1.15)); grad.addColorStop(1, rgb(cc, cc.jour > .3 ? 1.3 : .9));
     g.fillStyle = grad; tour(); g.fill();
     g.fillStyle = rgb(cc, .7); g.fillRect(-.15 * h, -1.06 * h, .3 * h, h * .08); g.fillRect(-.1 * h, -1.25 * h, .2 * h, .18 * h);
-    line([[-.16 * h, -1.24 * h], [0, -1.36 * h], [.16 * h, -1.24 * h]], rgb(cc, .6), 3); normal();
+    line([[-.16 * h, -1.24 * h], [0, -1.36 * h], [.16 * h, -1.24 * h]], rgb(cc, .6), 3);
+    }
+    normal();
     if (getAstro(app.hour).sunAlt < .09) {
       light();
       // le faisceau tourne : visible dans l'air humide, plus fort par temps de brume ou de pluie
@@ -360,30 +383,48 @@ const stageFX = (() => {
         g.fillStyle = lg; g.beginPath(); g.moveTo(0, -1.16 * h); g.lineTo(d, -1.17 * h - abs(d) * w); g.lineTo(d, -1.17 * h + abs(d) * w * .5); g.fill();
       }
       glow(0, -h * 1.16, h * .32, 'rgb(255,226,171)', p); g.fillStyle = '#ffe2ab'; g.fillRect(-h * .065, -1.21 * h, h * .13, .09 * h); emis = true;
+      const pt = ph ? 1.43 : 1.36; // la pointe du paratonnerre
       // feu de Saint-Elme au paratonnerre quand l'orage est sur l'île
       if (stormOn && (performanceMode === '' || performanceMode === 'farfadets')) {
         const e = .5 + .5 * sin(t * 31) * sin(t * 7.3);
-        for (let i = 0; i < 7; i++) { const a = -pi / 2 + (i - 3) * .32 + .1 * sin(t * 13 + i); line([[0, -1.36 * h], [cos(a) * h * .09 * (1 + .4 * sin(t * 23 + i)), -1.36 * h + sin(a) * h * .09]], SPECTRE.css(SPECTRE.ELME), 1, .5 + .4 * e); }
-        glow(0, -1.37 * h, h * .14, SPECTRE.css(SPECTRE.ELME), .55 + .35 * e);
+        for (let i = 0; i < 7; i++) { const a = -pi / 2 + (i - 3) * .32 + .1 * sin(t * 13 + i); line([[0, -pt * h], [cos(a) * h * .09 * (1 + .4 * sin(t * 23 + i)), -pt * h + sin(a) * h * .09]], SPECTRE.css(SPECTRE.ELME), 1, .5 + .4 * e); }
+        glow(0, -(pt + .01) * h, h * .14, SPECTRE.css(SPECTRE.ELME), .55 + .35 * e);
       }
     }
     g.restore();
   }
 
   /* ── les concerts ── */
+  // la photo de la méduse (luminance) teintée une fois par teinte, puis posée dans l'émission
+  const meduses = new Map();
+  function meduseTeinte(h) {
+    const im = pret('meduse'); if (!im) return null; const k = (Math.round(h / 10) * 10) % 360;
+    let c = meduses.get(k);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d');
+      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = hsl(k, 64); x.fillRect(0, 0, c.width, c.height); meduses.set(k, c);
+    }
+    return c;
+  }
   function jelly(x, y, r, h, T, haze) {
     if (r < .4) return; g.save(); g.translate(x, y); const pulse = sin(T * 1.8) * .13 + 1;
     glow(0, 0, r * 1.6, hsl(h, 55), .32 * haze);
-    for (let j = 0; j < 9; j++) {
+    const im = meduseTeinte(h);
+    if (im) {
+      // l'ombrelle se contracte (plus large, plus basse) et les filaments ondulent : repères de l'image (bord à 133 px, demi-largeur 147 px)
+      const s = r / 147; g.save(); g.transform(pulse, 0, .1 * sin(T * .9), 1 / Math.sqrt(pulse), 0, 0);
+      g.globalAlpha = cl(.6 * haze); g.drawImage(im, -151 * s, -133 * s, im.width * s, im.height * s); g.globalAlpha = 1; emis = true; g.restore();
+    }
+    for (let j = 0; j < (im ? 1 : 9); j++) {
       const p = [];
       for (let i = 0; i <= 36; i++) { const a = i * pi / 36, u = cos(j * .24); p.push([r * pulse * cos(a) * (.65 + .35 * cos(j * .4)), r * (-sin(a) * .79 / pulse + .14 * u + .06 * sin(4 * a + T))]); }
       line(p, hsl(h + j * 4, 70), max(.6, r * .01), .22 * haze);
-      if (j === 0) fire(p, h, max(.8, r * .018), .9 * haze);
+      if (j === 0) fire(p, h, max(.8, r * .018), (im ? .45 : .9) * haze);
     }
     for (let j = 0; j < 11; j++) {
       const p = [];
       for (let i = 0; i < 34; i++) { const u = i / 33; p.push([r * ((j - 5) * .167 * (1 - u * .45) + .28 * u * sin(T * 1.8 - 6 * u + j * .74) + .077 * sin(u * 14 + T + j)), r * (.09 + u * (1.46 + .47 * sin(j + T * .26)))]); }
-      fire(p, h + 32 * sin(j), max(.6, r * .01), (.39 + .32 * sin(j * 4 + T)) * haze); glow(...p[33], r * .09, hsl(h, 70), .6 * haze);
+      fire(p, h + 32 * sin(j), max(.6, r * .01), (.39 + .32 * sin(j * 4 + T)) * haze * (im ? .4 : 1)); glow(...p[33], r * .09, hsl(h, 70), .6 * haze);
     }
     g.restore();
   }
@@ -424,9 +465,31 @@ const stageFX = (() => {
         if (eclat > .05) { const c = SPECTRE.css(SPECTRE.couleur([[440 + 260 * ((i / 6 + k * .13 + t * .05) % 1), 1]])); glow((P[i][0] + P[j + 6][0]) / 2, (P[i][1] + P[j + 6][1]) / 2, sz * .5, c, eclat * near); }
         void nz;
       }
+      const glace = pret('givre');
+      if (glace) {
+        // la glace elle-même : la plaque photographiée sur les deux bases, son cœur (bulles, fêlures) sur les faces vues
+        const tri = (u, p, poly) => plaquer(glace, u, p, poly, .38 * near);
+        const C0 = [0, 0], C1 = [0, 0]; for (let i = 0; i < 6; i++) { C0[0] += P[i][0] / 6; C0[1] += P[i][1] / 6; C1[0] += P[i + 6][0] / 6; C1[1] += P[i + 6][1] / 6; }
+        for (let i = 0; i < 6; i++) {
+          const j = (i + 1) % 6, a = P[i], b = P[j], c = P[i + 6], v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+          if (v > 0) tri([[140, 150], [372, 150], [140, 362]], [a, b, c], [a, b, P[j + 6], c]);
+        }
+        for (const [o, C] of [[0, C0], [6, C1]]) tri([[256, 256], [475, 129.5], [475, 382.5]], [C, P[o], P[o + 1]], P.slice(o, o + 6));
+      }
       const col = 'rgb(190,225,255)';
       for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; line([P[i], P[j]], col, .9, .55 * near); line([P[i + 6], P[j + 6]], col, .9, .55 * near); line([P[i], P[i + 6]], col, .8, .38 * near); }
     }
+  }
+  // pose l'image sur un polygone (une face de prisme ou une base hexagonale) : les trois points u de l'image vont sur
+  // les trois points q de l'écran (transformation affine), le polygone découpe
+  function plaquer(im, u, q, poly, a) {
+    const [u0, u1, u2] = u, [p0, p1, p2] = q;
+    const a1 = u1[0] - u0[0], b1 = u1[1] - u0[1], a2 = u2[0] - u0[0], b2 = u2[1] - u0[1], det = a1 * b2 - a2 * b1; if (!det) return;
+    const x1 = p1[0] - p0[0], y1 = p1[1] - p0[1], x2 = p2[0] - p0[0], y2 = p2[1] - p0[1];
+    const A = (x1 * b2 - x2 * b1) / det, B = (y1 * b2 - y2 * b1) / det, Cc = (x2 * a1 - x1 * a2) / det, D = (y2 * a1 - y1 * a2) / det;
+    g.save(); g.beginPath(); g.moveTo(poly[0][0], poly[0][1]); for (let i = 1; i < poly.length; i++) g.lineTo(poly[i][0], poly[i][1]); g.closePath(); g.clip();
+    g.transform(A, B, Cc, D, p0[0] - A * u0[0] - Cc * u0[1], p0[1] - B * u0[0] - D * u0[1]);
+    g.globalAlpha = cl(a); g.drawImage(im, 0, 0); g.globalAlpha = 1; emis = true; g.restore();
   }
   function concert(k, y, t) {
     const base = proj(({ polar_song: 0, medusa: 287, orchard: 306, crystal: 246 })[k], 0); const bx = base ? base[0] : -W * 4;

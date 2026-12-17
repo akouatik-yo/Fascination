@@ -11,7 +11,7 @@ Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre)
 | Fichier | Rôle | Taille |
 |---|---|---|
 | `index.html` | page, styles, interface (une seule pour le ciel et la foudre) | 59 Ko |
-| `nimbus-images.js` | vignettes des scènes et des salles, décors et jouets des créations (WebP, JPEG en base64) | 1,45 Mo |
+| `nimbus-images.js` | vignettes des scènes et des salles, décors et jouets des créations, décors des nuits (phare, méduse, glace) (WebP, JPEG en base64) | 0,96 Mo |
 | `nimbus-archive.js` | la salle d'archive en chaîne JSON (produit par `construire.mjs`, ne pas modifier) | 275 Ko |
 | `egide-archive.html` | la source lisible de la salle d'archive (cour aux éclairs, Spectre, Prisme, régie libre) | 270 Ko |
 | `suncalc.js` | SunCalc 2.1.4 (BSD-2-Clause), module ES devenu script classique | 26 Ko |
@@ -21,7 +21,7 @@ Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre)
 | `nimbus-scene.js` | les nuits, Belle-Île, la cellule, la foudre du ciel et son tonnerre, les concerts, le phare, les farfadets, le catalogue, les salles, l'éveil | 48 Ko |
 | `construire.mjs` | assemblage du fichier autonome | 1 Ko |
 | `LICENCE-suncalc-BSD2.txt` | avis de licence de SunCalc 2.1.4 | 1 Ko |
-| `nimbus-autonome.html` | tout ce qui précède dans un seul fichier | 2,11 Mo |
+| `nimbus-autonome.html` | tout ce qui précède dans un seul fichier | 1,64 Mo |
 
 Ordre de chargement : images, archive, suncalc, ciel, lumière, foudre, scène (`boot()` est appelé à la fin de `nimbus-scene.js`).
 
@@ -177,3 +177,26 @@ Lecture :
 - La salle d'archive reste un document à part (son propre moteur WebGL) : même courbe et mêmes réglages de son et d'éclats, mais pas la même lumière que le ciel (C10, reporté).
 - `index.html` ne peut pas « Télécharger le HTML » (la copie hors ligne exige des scripts en ligne) : passer par le fichier autonome.
 - Le son n'a pas été écouté (headless).
+
+## Images générées (décembre 2026)
+
+Cinq images générées le 17/12/2026 par l'outil en ligne de commande de l'atelier (voir `voyages/IMAGES-GENEREES.md` ; crédits dans `voyages/CREDITS.md`), toutes réussies du premier coup. Le ciel en temps réel (nuages, atmosphère, astres, éclairs) reste simulé : les images ne remplacent que des décors.
+
+| Image | Où | Traitement | Poids |
+|---|---|---|---|
+| Décor de la nuit des ferrailleurs (plancher mouillé, village de tôle, grande roue, ciel d'orage), photographique | `EGIDE_MEDIA.fun` | 1600 × 900, WebP q74 ; l'horizon du plancher reste vers 70 % de la hauteur (les jouets posent dessus) | 104 Ko (au lieu de 162) |
+| Planche des neuf jouets (même ordre : canard, réveil, grille-pain, tirelire, pastèque, robot, diable en boîte, pop-corn, cuvette), photographique, sur fond noir | `EGIDE_MEDIA.toys` | détourée (remplissage depuis les bords sur fond noir pur, bord adouci, couleur dé-prémultipliée), repackée en 3 × 3 cases égales de 340 px, objet posé au bas de sa case ; `sprite()` lit des cases égales (`cuts` supprimé) | 150 Ko (au lieu de 518) |
+| Phare de granit sur son îlot, détouré | `NIMBUS_DECORS.phare` | 380 × 440, couleurs ramenées à 30 % ; au dessin, multiplié par la couleur du ciel (`couleurCiel`, ×2,5 de jour, ×1,55 de nuit) dans une copie mise en cache, puis posé dans la matière ; reflet ridé comme avant ; lanterne à 1,16 h (repères mesurés sur l'image), paratonnerre et feu de Saint-Elme remontés à 1,43 h | 19 Ko |
+| Méduse bioluminescente sur fond noir | `NIMBUS_DECORS.meduse` | luminance seule, 300 × 711 ; teintée une fois par tranche de 10° de teinte (multiplication), posée dans l'émission (halo, persistance, reflets de LUMIERE) ; l'ombrelle se contracte au rythme d'origine et les filaments ondulent (cisaillement) ; les tentacules dessinés restent, à 40 %, pour le mouvement | 21 Ko |
+| Plaque de glace hexagonale (bulles, fêlures, arêtes) sur fond noir | `NIMBUS_DECORS.givre` | 512 × 512 ; plaquée par transformation affine sur les deux bases de chaque prisme et (son cœur) sur les faces vues du palais de givre, dans l'émission (38 % × proximité) ; les arêtes et les éclats spectraux restent | 35 Ko |
+
+Aussi : `transform` ajouté au contexte double de `nimbus-lumiere.js` (aiguillé vers la matière et l'émission) ; vignettes `medusa`, `crystal`, `ile_reference`, `ile_lastray` (cartes du catalogue) et `fun` (carte de la salle) refaites d'après le rendu, interface masquée. Sans les images (non encore décodées), le dessin d'origine prend le relais.
+
+Gain : les ferrailleurs passent de l'illustration saturée (jouets à visages, liserés jaunes du détourage d'origine) à la même photographie nocturne que le cabinet et la sphère ; le phare de Belle-Île devient une tour de pierre sur son îlot, teintée par la lumière du ciel à toute heure (7 scènes de Belle-Île : les six tableaux, les méduses, l'orage lointain) ; les méduses ont une ombrelle et des bras translucides ; les cristaux du palais ont un volume de glace au lieu d'un fil de fer.
+
+Poids : `nimbus-images.js` 1,45 → 0,96 Mo ; fichier autonome **2,11 → 1,64 Mo** (gzip 0,94 Mo).
+
+Écartées : aucune image refaite. Non traités (le rendu actuel est meilleur ou une image n'apporterait rien) : les harpes et les arbres de lumière (de la lumière pure, mieux en émission), les reliefs et forêts procéduraux du ciel (éclairés par le moteur à toute heure), le cabinet et la sphère (déjà photographiques), l'iris (kaléidoscope sans décor).
+
+Vérifié (Chromium sans tête, SwiftShader) : parcours des 29 scènes et des 8 salles à 390 × 844 et 1280 × 800 (fichier autonome) et à 1280 × 800 (`index.html`) : zéro erreur ou avertissement de la page, zéro requête réseau. Captures avant / après des scènes touchées dans le scratchpad de la session (`images-nimbus/captures/`). Limites : le petit îlot du phare se pose devant la longue île dessinée (qui reste plate) ; en portrait, la seconde rangée de jouets touche le bord du plancher.
+

@@ -20,3 +20,6 @@ L'original arrive dans `~/.codex/generated_images/<id>/`, la copie demandée dan
 - Consignes courtes, sans donnée personnelle, sans marque, œuvre, artiste ou personnage protégé ; aucun fichier du projet envoyé.
 - Les données d'un compte ChatGPT peuvent servir à l'entraînement si l'option correspondante n'est pas désactivée dans ses paramètres.
 - Chaque image intégrée est inscrite dans `CREDITS.md` (outil, date, consigne résumée).
+
+## Constat du 17/12/2026
+Avec `--sandbox workspace-write`, l'outil peut lancer des commandes dans le dossier de la série et retouche parfois lui-même l'image déposée (étirement, raccord en miroir), malgré la consigne. Toujours garder l'original (`~/.codex/generated_images/…` ou copie `source-originale.png`) et faire le post-traitement chez nous. Consommation de la série Astéria : 10 générations.

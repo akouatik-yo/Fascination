@@ -280,3 +280,15 @@ Les vignettes `medusa`, `crystal`, `ile_reference`, `ile_lastray` et `fun` de Ni
 
 - Carte de la Lune : « Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ ». Réduite à 512 × 256 px et passée en niveaux de gris (`lune-carte.js`), utilisée dans `nimbus`, `artifice` et `sable`.
 - Astronomy Engine 2.1.19 — Don Cross — MIT — https://github.com/cosinekitty/astronomy : positions du Soleil, de la Lune et des planètes, éclipses ; `astronomy.min.js` livré tel quel dans `nimbus`, `artifice` et `sable`. Remplace SunCalc dans ces trois briques.
+
+## Lot 6, Astéria : images générées par l'atelier (17/12/2026)
+
+Outil de génération d'images d'OpenAI (Codex, compte de l'atelier), retouches de l'atelier (détourage, recadrage, raccord).
+
+| Image | Consigne résumée | Retouches |
+|---|---|---|
+| Cadres du poste de pilotage (téléphone, tablette portrait, paysage) | cadre de hublot de vaisseau ancien, acier bruni et laiton, boussole et astrolabe | centre rendu transparent, montants raccourcis au milieu (téléphone), recadrage |
+| Boussole, astrolabe, lunette | cadran de boussole en laiton ; disque d'astrolabe à orbites turquoise ; anneau de laiton riveté | détourage en disque, reflet de verre ajouté |
+| Cartes de Cinder, Pelagos, Mira (système fictif de Nyx) | carte équirectangulaire d'une planète volcanique, d'une géante gazeuse sarcelle, d'une lune de glace | raccord gauche-droite par fondu |
+
+Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images des duels arena.ai) sont créditées dans l'onglet Sources du module.

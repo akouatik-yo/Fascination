@@ -11,7 +11,7 @@ Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre)
 | Fichier | Rôle | Taille |
 |---|---|---|
 | `index.html` | page, styles, interface (une seule pour le ciel et la foudre) | 59 Ko |
-| `nimbus-images.js` | vignettes des scènes et des salles, décors et jouets des créations, décors des nuits (phare, méduse, glace) (WebP, JPEG en base64) | 0,96 Mo |
+| `nimbus-images.js` | vignettes des scènes et des salles, décors et jouets des créations, décors des nuits (phare, méduse, glace) (WebP, JPEG en base64) | 0,99 Mo |
 | `nimbus-archive.js` | la salle d'archive en chaîne JSON (produit par `construire.mjs`, ne pas modifier) | 275 Ko |
 | `egide-archive.html` | la source lisible de la salle d'archive (cour aux éclairs, Spectre, Prisme, régie libre) | 270 Ko |
 | `suncalc.js` | SunCalc 2.1.4 (BSD-2-Clause), module ES devenu script classique | 26 Ko |
@@ -21,7 +21,7 @@ Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre)
 | `nimbus-scene.js` | les nuits, Belle-Île, la cellule, la foudre du ciel et son tonnerre, les concerts, le phare, les farfadets, le catalogue, les salles, l'éveil | 48 Ko |
 | `construire.mjs` | assemblage du fichier autonome | 1 Ko |
 | `LICENCE-suncalc-BSD2.txt` | avis de licence de SunCalc 2.1.4 | 1 Ko |
-| `nimbus-autonome.html` | tout ce qui précède dans un seul fichier | 1,64 Mo |
+| `nimbus-autonome.html` | tout ce qui précède dans un seul fichier | 1,67 Mo |
 
 Ordre de chargement : images, archive, suncalc, ciel, lumière, foudre, scène (`boot()` est appelé à la fin de `nimbus-scene.js`).
 
@@ -180,7 +180,7 @@ Lecture :
 
 ## Images générées (décembre 2026)
 
-Cinq images générées le 17/12/2026 par l'outil en ligne de commande de l'atelier (voir `voyages/IMAGES-GENEREES.md` ; crédits dans `voyages/CREDITS.md`), toutes réussies du premier coup. Le ciel en temps réel (nuages, atmosphère, astres, éclairs) reste simulé : les images ne remplacent que des décors.
+Six images générées le 17/12/2026 par l'outil en ligne de commande de l'atelier (voir `voyages/IMAGES-GENEREES.md` ; crédits dans `voyages/CREDITS.md`), toutes réussies du premier coup. Le ciel en temps réel (nuages, atmosphère, astres, éclairs) reste simulé : les images ne remplacent que des décors.
 
 | Image | Où | Traitement | Poids |
 |---|---|---|---|
@@ -194,9 +194,11 @@ Aussi : `transform` ajouté au contexte double de `nimbus-lumiere.js` (aiguillé
 
 Gain : les ferrailleurs passent de l'illustration saturée (jouets à visages, liserés jaunes du détourage d'origine) à la même photographie nocturne que le cabinet et la sphère ; le phare de Belle-Île devient une tour de pierre sur son îlot, teintée par la lumière du ciel à toute heure (7 scènes de Belle-Île : les six tableaux, les méduses, l'orage lointain) ; les méduses ont une ombrelle et des bras translucides ; les cristaux du palais ont un volume de glace au lieu d'un fil de fer.
 
-Poids : `nimbus-images.js` 1,45 → 0,96 Mo ; fichier autonome **2,11 → 1,64 Mo** (gzip 0,94 Mo).
+Poids : `nimbus-images.js` 1,45 → 0,96 Mo ; fichier autonome **2,11 → 1,67 Mo** après la retouche (gzip 1,0 Mo).
 
 Écartées : aucune image refaite. Non traités (le rendu actuel est meilleur ou une image n'apporterait rien) : les harpes et les arbres de lumière (de la lumière pure, mieux en émission), les reliefs et forêts procéduraux du ciel (éclairés par le moteur à toute heure), le cabinet et la sphère (déjà photographiques), l'iris (kaléidoscope sans décor).
 
-Vérifié (Chromium sans tête, SwiftShader) : parcours des 29 scènes et des 8 salles à 390 × 844 et 1280 × 800 (fichier autonome) et à 1280 × 800 (`index.html`) : zéro erreur ou avertissement de la page, zéro requête réseau. Captures avant / après des scènes touchées dans le scratchpad de la session (`images-nimbus/captures/`). Limites : le petit îlot du phare se pose devant la longue île dessinée (qui reste plate) ; en portrait, la seconde rangée de jouets touche le bord du plancher.
+Retouche (même jour) : une sixième image, **la côte** (`NIMBUS_DECORS.cote`, une longue île basse de granit et de lande détourée sur fond noir, 1200 × 71, couleurs à 45 %, 24 Ko), remplace l'île plate dessinée derrière le phare : 8 h de long, posée sur la mer, teintée par le ciel comme le phare mais plus sombre (×1,7 de jour, ×1,1 de nuit : plus lointaine), reflétée ; la teinte du phare et de la côte passe par une seule fonction `teinte()` mise en cache. En portrait, la nuit des ferrailleurs pose la rangée du bas sur le plancher (à 80 % de la hauteur, jouets un peu plus petits) au lieu de son bord.
+
+Vérifié (Chromium sans tête, SwiftShader) : parcours des 29 scènes et des 8 salles à 390 × 844 et 1280 × 800 (fichier autonome) et à 1280 × 800 (`index.html`) : zéro erreur ou avertissement de la page, zéro requête réseau. Captures avant / après des scènes touchées dans le scratchpad de la session (`images-nimbus/captures/`). Limites : aucune connue après la retouche ; rien n'est encore vu sur tablette.
 

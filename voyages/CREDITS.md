@@ -269,4 +269,6 @@ Produites avec l'outil de génération d'images d'OpenAI (Codex, compte de l'ate
 | nimbus (marée des méduses) | méduse | méduse bioluminescente de profil sur fond noir | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
 | nimbus (palais de givre) | givre | plaque de glace hexagonale en macro, bulles et fêlures, sur fond noir | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
 
+| nimbus (Belle-Île) | côte | longue île basse vue de la mer, falaises basses de granit et landes rases, détourée sur fond noir, sans mer, ciel, bâtiment ni texte | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
+
 Les vignettes `medusa`, `crystal`, `ile_reference`, `ile_lastray` et `fun` de Nimbus sont tirées du rendu du module avec ces images.

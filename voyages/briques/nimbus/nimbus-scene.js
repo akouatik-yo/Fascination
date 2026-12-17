@@ -336,18 +336,20 @@ const stageFX = (() => {
   // images générées (NOTES.md) : le phare détouré, la méduse (luminance), la plaque de glace
   const DECOR = {}; if (typeof NIMBUS_DECORS === 'object') for (const k in NIMBUS_DECORS) { DECOR[k] = new Image(); DECOR[k].src = NIMBUS_DECORS[k]; }
   const pret = (k) => DECOR[k] && DECOR[k].complete && DECOR[k].naturalWidth ? DECOR[k] : null;
-  // le phare prend la couleur de la lumière du ciel : la photo (presque grise) multipliée par la teinte du moment
-  const phareT = { c: null, cle: '' };
-  function phareTeint(cc) {
-    const im = pret('phare'); if (!im) return null;
-    const k = cc.jour > .3 ? 2.5 : 1.55, cle = [cc.r, cc.g, cc.b].map((v) => Math.round(v * k * 160)).join();
-    if (phareT.cle !== cle) {
-      const c = phareT.c || (phareT.c = document.createElement('canvas')); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  // le phare et la côte prennent la couleur de la lumière du ciel : la photo (peu colorée) multipliée par la teinte du
+  // moment (la côte, plus lointaine et voilée, reste plus sombre que la tour)
+  const teintes = {};
+  function teinte(nom, cc, kJour, kNuit) {
+    const im = pret(nom); if (!im) return null;
+    const T = teintes[nom] || (teintes[nom] = { c: null, cle: '' });
+    const k = cc.jour > .3 ? kJour : kNuit, cle = [cc.r, cc.g, cc.b].map((v) => Math.round(v * k * 160)).join();
+    if (T.cle !== cle) {
+      const c = T.c || (T.c = document.createElement('canvas')); c.width = im.naturalWidth; c.height = im.naturalHeight;
       const x = c.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(im, 0, 0);
       x.globalCompositeOperation = 'multiply'; x.fillStyle = rgb(cc, k); x.fillRect(0, 0, c.width, c.height);
-      x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); phareT.cle = cle;
+      x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); T.cle = cle;
     }
-    return phareT.c;
+    return T.c;
   }
   const rgb = (c, k = 1) => 'rgb(' + [c.r, c.g, c.b].map((v) => Math.round(255 * Math.pow(Math.min(1, v * k), 1 / 2.2))).join(',') + ')';
   function isle(y, t) {
@@ -359,10 +361,12 @@ const stageFX = (() => {
     const tour = () => { g.beginPath(); g.moveTo(-.15 * h, -.18 * h); g.lineTo(-.09 * h, -h); g.lineTo(.09 * h, -h); g.lineTo(.15 * h, -.18 * h); };
     // reflet sur la mer : la silhouette retournée, ridée et plus pâle
     // la photo du phare sur son îlot : lanterne à 1,16 h au-dessus de la mer (repères mesurés sur l'image)
-    const ph = phareTeint(cc), sc = ph ? 1.16 * h / 366 : 0;
+    const ph = teinte('phare', cc, 2.5, 1.55), sc = ph ? 1.16 * h / 366 : 0;
+    // la côte : la photo d'une île basse de granit, 8 h de long, posée sur la mer (son pied à 68 px sur 71)
+    const co = teinte('cote', cc, 1.7, 1.1), cote = () => g.drawImage(co, -4 * h, -.36 * h * 68 / 71, 8 * h, .36 * h);
     const photoPhare = () => g.drawImage(ph, -192 * sc, -425 * sc, ph.width * sc, ph.height * sc);
-    if (eau) { g.save(); g.scale(1, -.62); g.globalAlpha = .38; g.fillStyle = rgb(cc, .8); ile(); g.fill(); if (ph) { g.globalAlpha = .3; photoPhare(); } else { tour(); g.fill(); } g.restore(); g.globalAlpha = 1; }
-    g.fillStyle = rgb(cc, .78); ile(); g.fill();
+    if (eau) { g.save(); g.scale(1, -.62); g.globalAlpha = .38; g.fillStyle = rgb(cc, .8); if (co) cote(); else { ile(); g.fill(); } if (ph) { g.globalAlpha = .3; photoPhare(); } else { tour(); g.fill(); } g.restore(); g.globalAlpha = 1; }
+    g.fillStyle = rgb(cc, .78); if (co) cote(); else { ile(); g.fill(); }
     if (ph) { photoPhare(); line([[0, -1.33 * h], [0, -1.43 * h]], rgb(cc, .9), max(1, h * .012)); }
     else {
     // la tour : un côté plus éclairé, du côté du ciel le plus clair

@@ -202,7 +202,8 @@ function reset(){
  objects=[];hits=[];parts=[];streak=0;prev=-10
  let portrait=W/H<1.09,N=portrait?6:5
  for(let j=0;j<N;j++){
-  const s=min(W/(portrait?3.7:6.7),H*.254),x=portrait?W*(.18+(j%3)*.32):W*(.127+.1865*j),y=portrait?H*(j<3?.44:.68):H*.772-s*.46+(j%2)*s*.08
+  // en portrait, la rangée du bas se pose sur le plancher (son bord est à 71 % de la hauteur), au-dessus des commandes
+  const s=min(W/(portrait?4.1:6.7),H*(portrait?.22:.254)),x=portrait?W*(.18+(j%3)*.32):W*(.127+.1865*j),y=portrait?(j<3?H*.44:H*.8-s*.46):H*.772-s*.46+(j%2)*s*.08
   objects.push({i:[0,1,2,5,8,7][j],x,y,s,alive:true,born:-1,heat:0,kick:0,mark:-2})
  }
  note()

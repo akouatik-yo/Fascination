@@ -120,8 +120,59 @@
     return { gl, full, program, texture, target, double, run, clear, read, free, lose, vao };
   }
 
+  /* ───────── les matières du foyer : images générées (feu-images.js), ramenées à la teinte moyenne du décor peint ─────────
+   * Chaque image donne une couleur (moyenne ramenée à la teinte voulue) et un relief (sa luminance autour d'une hauteur moyenne) :
+   * le décor reste éclairé par les flammes comme avant. Sans les images (fichier absent, décodage refusé), le décor peint reste. */
+  // [teinte moyenne, hauteur moyenne, amplitude du relief (négative : les clairs sont creux), assombrissement des clairs (joints)]
+  const TEINTES = { pierre: [[100, 88, 77], 0.7, 0.5, 0], briques: [[128, 63, 42], 0.5, -0.35, 0.2], sole: [[74, 66, 59], 0.5, 0.45, 0], ecorce: [[128, 128, 128], 0.5, 0, 0], lisiere: null };
+  let matieres = null, matieresEnCours = false;
+  const attenteMatieres = [];
+  function chargerMatieres(fini) {
+    if (matieres) { fini(); return; }
+    attenteMatieres.push(fini);
+    const src = window.FEU_IMAGES;
+    if (matieresEnCours || !src || typeof Image === 'undefined') return;
+    matieresEnCours = true;
+    const cles = Object.keys(TEINTES).filter((k) => src[k]);
+    Promise.all(cles.map((k) => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = src[k]; }).then((im) => {
+      if (!TEINTES[k]) return [k, { c: im }];   // un fond peint tel quel (la lisière du Front de feu)
+      const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'), hc = document.createElement('canvas');
+      c.width = hc.width = w; c.height = hc.height = h;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, w, h), px = d.data, n = w * h, m = [0, 0, 0];
+      for (let i = 0; i < px.length; i += 4) { m[0] += px[i]; m[1] += px[i + 1]; m[2] += px[i + 2]; }
+      const [t, hm, ha, aj] = TEINTES[k], f = m.map((v, j) => t[j] / Math.max(1, v / n)), ml = (m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11) / n;
+      const hd = new ImageData(w, h), hp = hd.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const l = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11, v = clamp(hm + ha * (l / ml - 1), 0, 1) * 255;
+        const s = 1 - aj * clamp((l / ml - 1.1) / 0.3, 0, 1);   // joints clairs de l'image : noircis de suie
+        for (let j = 0; j < 3; j++) px[i + j] = Math.min(255, px[i + j] * f[j] * s);
+        hp[i] = hp[i + 1] = hp[i + 2] = v; hp[i + 3] = 255;
+      }
+      g.putImageData(d, 0, 0); hc.getContext('2d').putImageData(hd, 0, 0);
+      return [k, { c, h: hc }];
+    }))).then((l) => { matieres = {}; for (const [k, v] of l) matieres[k] = v; }).catch(() => { matieres = {}; }).then(() => {
+      while (attenteMatieres.length) { try { attenteMatieres.shift()(); } catch (e) { /* rien */ } }
+    });
+  }
+  // une matière posée en motif répété (tuile de tw pixels, calée sur ox, oy, écrasée en hauteur par sy) dans un rectangle
+  function paver(g, img, x, y, w, h, tw, ox, oy, sy) {
+    const p = g.createPattern(img, 'repeat');
+    p.setTransform(new DOMMatrix().translate(ox, oy).scale(tw / img.width, (tw * (sy || 1)) / img.height));
+    g.fillStyle = p; g.fillRect(x, y, w, h);
+  }
+
   /* ───────── le décor du foyer, peint au canevas : couleur et relief (hauteur) ───────── */
-  function peindreFoyer(gc, gh, W, H, lay) {
+  function peindreFoyer(gc, gh, W, H, lay, M) {
+    M = M || {};
+    const paveSur = (k, x, y, w, h, tw, ox, oy, sy, sombre) => {
+      if (!M[k]) return false;
+      try {
+        paver(gc, M[k].c, x, y, w, h, tw, ox, oy, sy); paver(gh, M[k].h, x, y, w, h, tw, ox, oy, sy);
+        if (sombre) { gc.fillStyle = 'rgba(0,0,0,' + sombre + ')'; gc.fillRect(x, y, w, h); }
+        return true;
+      } catch (e) { return false; }
+    };
     const { cx, floor, ow, oh, ox, oy, mw } = lay;
     const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     const grain = (g, x, y, w, h, n, a, light, hgt) => {
@@ -132,11 +183,12 @@
       }
     };
     R(gc, '#3a332d', 0, 0, W, H); R(gh, '#6a6a6a', 0, 0, W, H);
-    grain(gc, 0, 0, W, H, (W * H) / 90, 0.25, false, true);
+    if (!paveSur('pierre', 0, 0, W, H, H * 0.42, 0, 0, 1, 0.38)) grain(gc, 0, 0, W, H, (W * H) / 90, 0.25, false, true);
     // manteau de pierre : moellons en relief, joints creux
     const top = oy - H * 0.13, sh = H * 0.065;
     R(gc, '#5b5046', cx - mw / 2, top, mw, oh + H * 0.13); R(gh, '#9a9a9a', cx - mw / 2, top, mw, oh + H * 0.13);
-    for (let y = top, row = 0; y < floor; y += sh, row++) {
+    const pierre = paveSur('pierre', cx - mw / 2, top, mw, oh + H * 0.13, H * 0.42, cx - H * 0.21, top);
+    for (let y = top, row = 0; !pierre && y < floor; y += sh, row++) {
       const off = row % 2 ? H * 0.06 : 0;
       for (let x = cx - mw / 2 + off - H * 0.12; x < cx + mw / 2; x += H * 0.12) {
         const x0 = Math.max(cx - mw / 2, x), x1 = Math.min(cx + mw / 2, x + H * 0.12), k = 0.8 + Math.random() * 0.35;
@@ -148,13 +200,14 @@
       gc.strokeStyle = 'rgba(20,16,12,.55)'; gc.lineWidth = 2;
       gc.beginPath(); gc.moveTo(cx - mw / 2, y); gc.lineTo(cx + mw / 2, y); gc.stroke();
     }
-    grain(gc, cx - mw / 2, top, mw, oh, (mw * oh) / 60, 0.3, true, true);
+    if (!pierre) grain(gc, cx - mw / 2, top, mw, oh, (mw * oh) / 60, 0.3, true, true);
     // linteau
     R(gc, '#2c241e', ox - H * 0.02, oy - H * 0.035, ow + H * 0.04, H * 0.05); R(gh, '#c8c8c8', ox - H * 0.02, oy - H * 0.035, ow + H * 0.04, H * 0.05);
     // contrecœur de briques réfractaires
     R(gc, '#251a15', ox, oy, ow, oh); R(gh, '#404040', ox, oy, ow, oh);
     const bh = H * 0.034, bw = bh * 2.6;
-    for (let r = 0, y = oy + 2; y < floor; r++, y += bh) {
+    const briques = paveSur('briques', ox, oy, ow, oh, H * 0.4, cx, floor);
+    for (let r = 0, y = oy + 2; !briques && y < floor; r++, y += bh) {
       for (let x = ox - (r % 2 ? bw / 2 : 0); x < ox + ow; x += bw) {
         const k = 0.75 + Math.random() * 0.35, x0 = Math.max(ox, x + 1.5), w = Math.min(bw - 3, ox + ow - x - 1.5);
         if (w <= 0) continue;
@@ -162,7 +215,7 @@
         gh.fillStyle = `rgb(${(150 * k) | 0},${(150 * k) | 0},${(150 * k) | 0})`; gh.fillRect(x0 + 0.5, y + 2, w - 1, bh - 4);
       }
     }
-    grain(gc, ox, oy, ow, oh, (ow * oh) / 40, 0.35, false, true);
+    if (!briques) grain(gc, ox, oy, ow, oh, (ow * oh) / 40, 0.35, false, true);
     const soot = gc.createLinearGradient(0, oy, 0, floor);
     soot.addColorStop(0, 'rgba(8,6,5,.92)'); soot.addColorStop(0.55, 'rgba(8,6,5,.45)'); soot.addColorStop(1, 'rgba(8,6,5,.1)');
     gc.fillStyle = soot; gc.fillRect(ox, oy, ow, oh);
@@ -172,12 +225,14 @@
     gc.beginPath(); gc.moveTo(ox + ow, oy); gc.lineTo(ox + ow * 0.92, oy + oh * 0.1); gc.lineTo(ox + ow * 0.92, floor); gc.lineTo(ox + ow, floor); gc.fill();
     // sole et cendres
     R(gc, '#4a423b', 0, floor, W, H - floor); R(gh, '#808080', 0, floor, W, H - floor);
-    gc.strokeStyle = 'rgba(0,0,0,.4)'; gh.strokeStyle = '#303030'; gh.lineWidth = 2;
-    for (let x = (cx % (H * 0.25)) - H * 0.25; x < W; x += H * 0.25) {
-      for (const g of [gc, gh]) { g.beginPath(); g.moveTo(x, floor); g.lineTo(x - H * 0.08, H); g.stroke(); }
+    if (!paveSur('sole', 0, floor, W, H - floor, H * 0.55, cx, floor, 0.42)) {
+      gc.strokeStyle = 'rgba(0,0,0,.4)'; gh.strokeStyle = '#303030'; gh.lineWidth = 2;
+      for (let x = (cx % (H * 0.25)) - H * 0.25; x < W; x += H * 0.25) {
+        for (const g of [gc, gh]) { g.beginPath(); g.moveTo(x, floor); g.lineTo(x - H * 0.08, H); g.stroke(); }
+      }
+      for (const g of [gc, gh]) { g.beginPath(); g.moveTo(0, floor + H * 0.09); g.lineTo(W, floor + H * 0.09); g.stroke(); }
+      grain(gc, 0, floor, W, H - floor, (W * (H - floor)) / 50, 0.3, true, true);
     }
-    for (const g of [gc, gh]) { g.beginPath(); g.moveTo(0, floor + H * 0.09); g.lineTo(W, floor + H * 0.09); g.stroke(); }
-    grain(gc, 0, floor, W, H - floor, (W * (H - floor)) / 50, 0.3, true, true);
     for (let i = 0; i < 900; i++) {
       const a = rnd(TAU), d = Math.sqrt(Math.random());
       const x = cx + Math.cos(a) * d * ow * 0.42, y = floor + Math.sin(a) * d * H * 0.035 - H * 0.004;
@@ -351,11 +406,34 @@
     function peindre() {
       if (!R) return;
       const gl = R.gl;
-      if (!R.bg) { R.bg = R.K.texture(1, 1, 'h', gl.LINEAR, new Float32Array(4)); R.ht = R.K.texture(1, 1, 'h', gl.LINEAR, new Float32Array(4)); }
-      if (cfg.scene !== 'foyer') return;
+      if (!R.bg) { R.bg = R.K.texture(1, 1, 'h', gl.LINEAR, new Float32Array(4)); R.ht = R.K.texture(1, 1, 'h', gl.LINEAR, new Float32Array(4)); R.bk = R.K.texture(1, 1, 'h', gl.LINEAR, new Float32Array([0.5, 0.5, 0.5, 1])); R.bkOn = 0; }
+      R.fond = 0;
+      if (cfg.scene === 'boule') return;
+      if (!matieres) { const r0 = R, s0 = cfg.scene; chargerMatieres(() => { if (!detruit && R === r0 && cfg.scene === s0) peindre(); }); }
+      if (cfg.scene === 'front') {
+        // la lisière de forêt, posée en « couvrir » et calée en bas : le front brûle dans l'herbe sèche, les arbres prennent sa lueur
+        const im = matieres && matieres.lisiere && matieres.lisiere.c;
+        if (!im) return;
+        const c = document.createElement('canvas'); c.width = R.cw; c.height = R.ch;
+        const k = Math.max(R.cw / im.naturalWidth, R.ch / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+        c.getContext('2d').drawImage(im, (R.cw - w) / 2, R.ch - h, w, h);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.bindTexture(gl.TEXTURE_2D, R.bg); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        R.fond = 1;
+        return;
+      }
+      if (matieres && matieres.ecorce && !R.bkOn) {
+        // l'écorce des bûches : une tuile répétée, lue par la composition (mipmaps : elle est vue petite)
+        gl.bindTexture(gl.TEXTURE_2D, R.bk);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, matieres.ecorce.c);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        R.bkOn = 1;
+      }
       const mkc = () => { const c = document.createElement('canvas'); c.width = R.cw; c.height = R.ch; const g = c.getContext('2d'); g.scale(R.cw / W, R.ch / H); return [c, g]; };
       const [cc, gc] = mkc(), [ch, gh] = mkc();
-      peindreFoyer(gc, gh, W, H, lay);
+      peindreFoyer(gc, gh, W, H, lay, matieres);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       for (const [t, c] of [[R.bg, cc], [R.ht, ch]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); }
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -763,7 +841,7 @@
         pg.up.use().t('uSmall', small).t('uCur', R.D[i]).f('uTx', 1 / small.w, 1 / small.h).f('uK', 0.9);
         K.run(pg.up, R.Up[i]); small = R.Up[i];
       }
-      pg.comp.use().t('uBg', R.bg).t('uHt', R.ht).t('uS', R.S.r).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
+      pg.comp.use().t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uS', R.S.r).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
         .f('uRes', W, H).f('uHtx', 1.5 / R.cw, 1.5 / R.ch).f('uTime', VT).f('uAmb', 0.05).f('uAmbCol', 1, 0.92, 0.85)
         .f('uBloom', 0.42 * cfg.glow).f('uSmoke', cfg.smoke ? 0.65 : 0).f('uExpo', sc === 0 ? 1.12 : sc === 1 ? 1.25 : 1.05).f('uDecor', dec).f('uVig', sc === 0 ? 0.62 : 0.25).f('uRelief', 5)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r).i('uNL', sc === 0 ? nL : 0).v4('uL', uL).i('uSel', selId)

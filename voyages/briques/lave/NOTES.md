@@ -155,3 +155,7 @@ Sources : `lave-moteur.js`, `lave-page.js`, `index.html` ; `lampe-a-lave-autonom
 - **A3 — Phase à deux lobes : sans objet** (ni fumée éclairée ni brume dans cette brique).
 
 **Vérification** : `verif.js` (la lampe, la nappe, la boule et Psyché, 390 × 844 et 1280 × 800, photo en marche et en pause) : **zéro erreur console, zéro requête réseau**, l'image enregistrée n'a ni titre, ni barre, ni bulle. Poids : +2 Ko (518 988 → 521 117 octets).
+
+## Images générées (décembre 2026)
+
+Essayé, puis **non retenu** : deux images générées (enduit de mur à la chaux, plateau de noyer verni, raccordables) comme matières du mur et de la table dans la passe `LAMPE`, la lumière restant celle de la lampe (l'image ne modulait que le relief de l'enduit et le veinage du bois). Comparé à la même image de départ (l'état chaud rend la lampe identique d'un essai à l'autre), à 390 × 844 et 1280 × 800 : l'enduit ne se voit pas (le mur est trop sombre, le grain du film le couvre) et le veinage du noyer n'est qu'un peu plus fin que le grain procédural déjà présent sous le pied. Pas de gain évident : la lampe est laissée telle quelle (fichiers inchangés, `lampe-a-lave-autonome.html` identique octet pour octet). La cire, la nappe, la boule et Psyché sont calculées sur un fond noir voulu : aucune image n'y apporterait plus.

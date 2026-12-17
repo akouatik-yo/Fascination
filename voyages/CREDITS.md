@@ -254,3 +254,12 @@ Simplification récursive d'un tracé (on garde le point le plus éloigné de la
 
 ### Méthodes publiées réimplémentées (aucun code tiers copié)
 Spectres d'émission de la foudre (raies de N II et Hα ; Orville et Henderson 1984), farfadets (bandes de N₂ ; Sentman et al. 1995), décharge couronne (feu de Saint-Elme), halo de 22° par réfraction dans des prismes hexagonaux de glace, tonnerre retardé de 3 s par kilomètre et assourdi par la distance (Ribner et Roy 1982 pour le roulement), réduction à 13 lectures et moyenne de Karis pour le halo (Jimenez 2014), AgX (Sobotka).
+
+## Images générées par l'atelier (décembre 2026)
+
+Produites avec l'outil de génération d'images d'OpenAI (Codex, compte de l'atelier), réduites en WebP et embarquées.
+
+| Brique | Image | Consigne résumée | Date | Fichier |
+|---|---|---|---|---|
+| feu (Foyer) | pierre, briques, sole, écorce | textures raccordables sous lumière uniforme : pierre de taille calcaire, briques réfractaires noircies de suie, dalles d'âtre cendrées, écorce de chêne | 17/12/2026 | `briques/feu/feu-images.js` |
+| feu (Front) | lisière | lisière de forêt de pins et de chênes la nuit, vue d'une clairière d'herbe sèche, sans feu ni lumière | 17/12/2026 | `briques/feu/feu-images.js` |

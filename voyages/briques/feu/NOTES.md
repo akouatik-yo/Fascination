@@ -124,3 +124,31 @@ Sources : `feu-moteur.js`, `feu-page.js`, `index.html` ; `feu-autonome.html` rec
 - **A3 — Phase à deux lobes : sans objet** (ni fumée éclairée ni brume dans cette brique).
 
 **Vérification** : `verif.js` (le Foyer, le Front de feu et la Boule de feu, 390 × 844 et 1280 × 800, photo en marche et en pause) : **zéro erreur console, zéro requête réseau**, l'image enregistrée n'a ni titre, ni barre, ni bulle. Poids : +2 Ko (158 679 → 160 783 octets).
+
+## Images générées (décembre 2026)
+
+Sources : `feu-images.js` (nouveau, produit par un script : cinq images WebP en base64), `feu-moteur.js`, `feu-glsl.js`, `index.html` (le nouveau script est chargé avant le moteur) ; `feu-autonome.html` reconstruit (assemblage habituel : scripts en ligne, `</script` échappé). Le fichier autonome contient désormais des images, toujours sans aucune requête réseau. Les flammes, la fumée, les étincelles et la boule restent entièrement calculées : aucune image n'y touche.
+
+Images (outil de génération d'images, 17/12/2026, 1254 px de côté ou 1672 × 941, réduites puis compressées en WebP qualité 70–72) :
+
+| Clé | Image | Usage | Consigne résumée |
+|---|---|---|---|
+| `pierre` | 512 × 512, 49 Ko | manteau et mur autour (assombri) du Foyer | pierres de taille calcaires anciennes en assises, joints creusés, raccordable, lumière uniforme |
+| `briques` | 512 × 512, 49 Ko | contrecœur | briques réfractaires rouge sombre noircies de suie, raccordable, lumière uniforme |
+| `sole` | 512 × 512, 38 Ko | sole devant l'âtre | grandes dalles de pierre grise saupoudrées de cendre et de charbon, raccordable, vue de dessus |
+| `ecorce` | 256 × 256, 20 Ko | écorce des bûches de chêne et de pin | écorce de chêne crevassée, sillons horizontaux, raccordable |
+| `lisiere` | 1280 × 720, 18 Ko | fond du Front de feu | lisière de forêt de pins et de chênes la nuit vue d'une clairière d'herbe sèche, sans feu ni lumière |
+
+**Le décor reste éclairé par les flammes.** Les matières du Foyer ne remplacent que la peinture : chaque image est ramenée, au chargement, à la teinte moyenne du décor peint d'avant (pierre un peu plus claire, briques un peu plus vives), et sa luminance donne la carte de hauteur (relief autour d'une hauteur moyenne propre à chaque matière). La composition en tire les normales comme avant, et les lumières ponctuelles qui suivent les flammes, le halo et l'occlusion par la hauteur agissent sur ces matières exactement comme sur la peinture. Pour les briques, le relief est inversé (les joints clairs de l'image sont des creux) et les joints sont un peu noircis (suie) ; sans cela ils luisaient comme des fils orange. Les motifs sont posés en tuiles répétées (`createPattern`, calées sur l'axe du foyer) aux mêmes échelles que la peinture (une tuile ≈ 6 assises de pierre, 12 rangs de briques ; la sole écrasée en hauteur pour la perspective). La suie du contrecœur, les joues en biais, le tas de cendres et les chenets restent peints par-dessus.
+
+**Bûches** : l'écorce est lue dans la composition (texture répétée avec mipmaps), les sillons suivent l'axe de la bûche et s'enroulent sur sa rondeur (`asin` de la position dans l'épaisseur), décalée par bûche ; teintée chêne ou pin. Le charbon, le bois mouillé, le liseré et les craquelures de braise sont inchangés. Le bouleau garde son écorce procédurale (blanche à marques noires), qu'une écorce de chêne aurait trahie.
+
+**Front de feu** : la lisière est posée « en couvrir » et calée en bas (en portrait, le centre de l'image). Elle n'est presque pas éclairée d'elle-même (× 0,55, déjà une photo de nuit) ; la lueur du front (le halo) l'éclaire en plus, si bien que l'herbe et le pied des arbres prennent la lumière du feu. La Boule de feu reste sur le noir.
+
+**Repli** : sans `feu-images.js`, ou si une image ne se décode pas, le décor peint et l'écorce procédurale d'avant reviennent tels quels (et le Front brûle sur le noir) ; le repli WebGL1 / 2D n'est pas concerné. Les images se décodent après la première image : le Foyer est repeint dès qu'elles sont prêtes (une fraction de seconde).
+
+**Écartées** : deux images pour la lampe à lave (voir `../lave/NOTES.md`).
+
+**Poids** : `feu-autonome.html` 160 783 → 403 871 octets (+243 Ko, dont 236 Ko d'images en base64).
+
+**Vérification** : Chromium sans tête, 390 × 844 et 1280 × 800, les trois scènes, photo en marche et en pause : zéro erreur console, zéro requête réseau ; captures avant/après regardées scène par scène.

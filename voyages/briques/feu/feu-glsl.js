@@ -613,11 +613,17 @@ void main(){
 }`,
 
     comp: HEAD + EMIT_DECL + `
-uniform sampler2D uBg, uHt, uS, uE, uBl, uLt; uniform vec2 uRes, uHtx; uniform float uTime, uAmb, uBloom, uSmoke, uExpo, uDecor, uVig, uRelief;
+uniform sampler2D uBg, uHt, uS, uE, uBl, uLt, uBark; uniform vec2 uRes, uHtx; uniform float uTime, uAmb, uBloom, uSmoke, uExpo, uDecor, uVig, uRelief, uBarkOn, uFond;
 uniform vec3 uAmbCol; uniform vec4 uL[12]; uniform int uNL, uSel;
 out vec4 o;
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
-vec3 bark(float code, float sx, float q, float sd){
+vec3 bark(float code, float sx, float q, float sd, float r){
+  if (uBarkOn > .5 && code < 2.5){
+    // écorce de l'image générée : les sillons suivent la bûche et s'enroulent sur sa rondeur
+    vec2 uv = vec2(sx / (3.1416 * r), asin(clamp(q / r, -1., 1.)) / 3.1416) + fract(sd * vec2(7.31, 3.17));
+    vec3 t = texture(uBark, uv).rgb * 2.;
+    return t * (code < 1.5 ? vec3(.2, .17, .14) : vec3(.36, .19, .1));
+  }
   if (code < 1.5){ float f = vnoise(vec2(sx * .035, q * .45) + sd * 9.); return mix(vec3(.12, .1, .085), vec3(.32, .27, .22), smoothstep(.35, .78, f)); }
   if (code < 2.5){ float f = vnoise(vec2(sx * .07, q * .18) + sd * 9.); return mix(vec3(.2, .1, .06), vec3(.58, .3, .15), smoothstep(.45, .82, f)); }
   float f = vnoise(vec2(sx * .45, q * .06) + sd * 9.), g = vnoise(vec2(sx * .04, q * .3) + sd * 3.);
@@ -654,7 +660,7 @@ void main(){
       float d = length(p - (a + ax * clamp(sx, 0., L))) - B.x;
       if (d > 1.) continue;
       float qn = clamp(q / B.x, -1., 1.);
-      vec3 alb = bark(B.y, sx, q, G.w);
+      vec3 alb = bark(B.y, sx, q, G.w, B.x);
       vec3 ch = vec3(.035, .03, .028) * (.7 + .6 * vnoise(vec2(sx, q) * .2));
       alb = mix(alb, ch, smoothstep(-.9, .6, qn + G.x * 1.7 - .6));
       alb = mix(alb, alb * vec3(.55, .5, .48), G.z);                       // bois mouillé, plus sombre
@@ -665,6 +671,11 @@ void main(){
       col = mix(col, c, clamp(.5 - d, 0., 1.));
       if (i == uSel) col += vec3(1., .78, .45) * .18 * smoothstep(2.5, 0., abs(d + 1.2));   // bûche saisie : un liseré clair
     }
+  } else if (uFond > .5){
+    // la lisière de nuit (image) : à peine visible d'elle-même, éclairée par la lueur du front
+    vec3 bg = pow(texture(uBg, vUv).rgb, vec3(2.2));
+    illum = glow * 1.1;
+    col = bg * (.55 + glow * 2.4) + glow * .03;
   } else {
     // fond noir : seule une brume chaude, éclairée par le halo, trahit l'air
     illum = glow * 1.1;

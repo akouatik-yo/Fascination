@@ -1,6 +1,139 @@
-/* Astéria — famille « Grandes structures » : la carte des distances (SceneUnivers), la toile cosmique
-   (dans asteria-scenes-mondes.js, SceneDiverse « web »), la collision (problème restreint de Toomre, calculé dans un
-   Worker), et deux optiques indépendantes : les grands relevés (OptiqueReleves) et les marées (OptiqueMarees). */
+/* Astéria — famille « Grandes structures » : l'Univers observable (SceneUnivers : de la Voie lactée au fond diffus,
+   les relevés, la loi de Hubble, puis la toile cosmique vue de l'extérieur), la collision (problème restreint de Toomre,
+   avec le frottement dynamique de Chandrasekhar, calculée dans un Worker), et deux optiques indépendantes gardées tant
+   que le catalogue les sert : les grands relevés (OptiqueReleves) et les marées (OptiqueMarees), toutes deux fondues
+   dans SceneUnivers et SceneCollision. */
+
+/* ── Couleur d'un corps noir : spectre de Planck intégré par les fonctions colorimétriques CIE 1931 (approximation
+   analytique de Wyman, Sloan et Shirley, 2013), puis XYZ → sRGB linéaire (D65). Rendu : [r, g, b] linéaires, le plus
+   fort canal à 1 (désaturé vers le blanc si hors gamut). Même méthode que les autres briques de Voyages. */
+const _lobe = (l, m, a, b) => {
+  const t = (l - m) / (l < m ? a : b);
+  return Math.exp(-0.5 * t * t);
+};
+const _couleursPlanck = new Map();
+function couleurPlanck(T) {
+  T = Math.round(borne(T, 1000, 40000) / 25) * 25;
+  const deja = _couleursPlanck.get(T);
+  if (deja) return deja;
+  let X = 0,
+    Y = 0,
+    Z = 0;
+  for (let l = 380; l <= 780; l += 5) {
+    const B = Math.pow(l, -5) / (Math.exp(1.4388e7 / (l * T)) - 1);
+    X += B * (1.056 * _lobe(l, 599.8, 37.9, 31) + 0.362 * _lobe(l, 442, 16, 26.7) - 0.065 * _lobe(l, 501.1, 20.4, 26.2));
+    Y += B * (0.821 * _lobe(l, 568.8, 46.9, 40.5) + 0.286 * _lobe(l, 530.9, 16.3, 31.1));
+    Z += B * (1.217 * _lobe(l, 437, 11.8, 36) + 0.681 * _lobe(l, 459, 26, 13.8));
+  }
+  let r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z,
+    g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z,
+    b = 0.0557 * X - 0.204 * Y + 1.057 * Z;
+  const bas = Math.min(r, g, b);
+  bas < 0 && ((r -= bas), (g -= bas), (b -= bas));
+  const m = Math.max(r, g, b);
+  const c = [r / m, g / m, b / m];
+  return (_couleursPlanck.set(T, c), c);
+}
+// la même couleur, encodée en sRGB (pour les scènes qui rendent en 8 bits, sans tirage)
+const versSRGB = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+function couleurPlanckSRGB(T) {
+  return couleurPlanck(T).map(versSRGB);
+}
+
+/* ── Segments doux (B4) : chaque segment devient un ruban de quelques pixels tracé à l'écran, au profil gaussien,
+   dont l'énergie par unité de longueur vaut celle d'un trait d'un pixel : plus de crénelage, à toute définition.
+   segments : Float32Array (x1, y1, z1, x2, y2, z2 par segment) ; options : couleur, opacite, largeur (px),
+   tirets [plein, vide] (unités du monde), additif (défaut vrai). La résolution se règle par traitsDouxResolution. */
+function creerTraitsDoux(segments, o = {}) {
+  const n = segments.length / 6,
+    A = new Float32Array(n * 12),
+    B = new Float32Array(n * 12),
+    cote = new Float32Array(n * 4),
+    bout = new Float32Array(n * 4),
+    dist = new Float32Array(n * 8),
+    idx = new Uint32Array(n * 6);
+  let cumul = 0;
+  for (let s = 0; s < n; s++) {
+    const a = segments.subarray(s * 6, s * 6 + 3),
+      b = segments.subarray(s * 6 + 3, s * 6 + 6),
+      L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+      d0 = o.continu ? cumul : 0;
+    for (let k = 0; k < 4; k++) {
+      (A.set(a, (s * 4 + k) * 3),
+        B.set(b, (s * 4 + k) * 3),
+        (cote[s * 4 + k] = k & 1 ? 1 : -1),
+        (bout[s * 4 + k] = k < 2 ? 0 : 1),
+        (dist[(s * 4 + k) * 2] = d0),
+        (dist[(s * 4 + k) * 2 + 1] = d0 + L));
+    }
+    ((cumul += L), idx.set([s * 4, s * 4 + 1, s * 4 + 2, s * 4 + 2, s * 4 + 1, s * 4 + 3], s * 6));
+  }
+  const geo = new THREE.BufferGeometry();
+  (geo.setAttribute("position", new THREE.BufferAttribute(A, 3)),
+    geo.setAttribute("aB", new THREE.BufferAttribute(B, 3)),
+    geo.setAttribute("aCote", new THREE.BufferAttribute(cote, 1)),
+    geo.setAttribute("aBout", new THREE.BufferAttribute(bout, 1)),
+    geo.setAttribute("aDist", new THREE.BufferAttribute(dist, 2)),
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)));
+  const c = o.couleur ?? [1, 1, 1],
+    t = o.tirets ?? [0, 0],
+    mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: o.profondeur ?? true,
+      blending: o.additif === false ? THREE.NormalBlending : THREE.AdditiveBlending,
+      uniforms: {
+        uRes: { value: new THREE.Vector2(1280, 720) },
+        uLargeur: { value: o.largeur ?? 1.6 },
+        uCouleur: { value: new THREE.Color(c[0], c[1], c[2]) },
+        opacity: { value: o.opacite ?? 1 },
+        uTirets: { value: new THREE.Vector2(t[0], t[1]) },
+      },
+      vertexShader: `
+ uniform vec2 uRes;uniform float uLargeur;attribute vec3 aB;attribute float aCote,aBout;attribute vec2 aDist;
+ varying float vCote,vD,vDemi;
+ void main(){
+ vec4 a=modelViewMatrix*vec4(position,1.),b=modelViewMatrix*vec4(aB,1.);
+ float pres=-.02;
+ if(a.z>pres&&b.z>pres){gl_Position=vec4(2.,2.,2.,1.);return;}
+ if(a.z>pres)a=mix(a,b,(pres-a.z)/(b.z-a.z));
+ if(b.z>pres)b=mix(b,a,(pres-b.z)/(a.z-b.z));
+ vec4 pa=projectionMatrix*a,pb=projectionMatrix*b;
+ vec2 sa=pa.xy/pa.w*uRes*.5,sb=pb.xy/pb.w*uRes*.5,d=sb-sa;
+ float L=length(d);d=L>1e-4?d/L:vec2(1.,0.);
+ vDemi=max(.75,uLargeur*.5);
+ float w=vDemi*2.2;
+ vec4 p=aBout<.5?pa:pb;
+ p.xy+=(vec2(-d.y,d.x)*aCote*w+d*(aBout<.5?-1.:1.)*vDemi)/uRes*2.*p.w;
+ vCote=aCote*w;vD=mix(aDist.x,aDist.y,aBout);
+ gl_Position=p;}`,
+      fragmentShader: `
+ uniform vec3 uCouleur;uniform float opacity;uniform vec2 uTirets;varying float vCote,vD,vDemi;
+ void main(){
+ float s=vDemi*.85,k=vCote/s;
+ float a=min(1.,exp(-.5*k*k)/(s*1.5)*opacity);
+ if(uTirets.x>0.){float P=uTirets.x+uTirets.y;a*=step(fract(vD/P),uTirets.x/P);}
+ if(a<.0015)discard;
+ gl_FragColor=vec4(uCouleur,a);}`,
+    });
+  const m = new THREE.Mesh(geo, mat);
+  return ((m.frustumCulled = false), (m.userData.traitsDoux = true), m);
+}
+// met à jour la résolution de tous les traits doux d'une scène (à appeler avant le rendu)
+function traitsDouxResolution(scene, renderer) {
+  const w = renderer.domElement.width,
+    h = renderer.domElement.height;
+  scene.traverse((o) => o.userData.traitsDoux && o.material.uniforms.uRes.value.set(w, h));
+}
+// segments d'une géométrie de lignes (EdgesGeometry, LineSegments) ou d'une polyligne (Line)
+function segmentsDe(geo, polyligne = false) {
+  const p = geo.getAttribute("position").array;
+  if (!polyligne) return new Float32Array(p);
+  const n = p.length / 3 - 1,
+    s = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) s.set(p.subarray(i * 3, i * 3 + 6), i * 6);
+  return s;
+}
 const CATALOGUE_UNIVERS = [
   {
     id: "mw",
@@ -343,6 +476,61 @@ function creerToileCosmique(c = 24e3) {
   }
   return { positions: n, colors: p, sizes: l, lodBands: u, surveyFlags: o };
 }
+// pôle de la zone d'évitement (le plan de la Voie lactée vu de l'intérieur), dans le repère de la carte
+const POLE_GALACTIQUE = new THREE.Vector3(0.18, -0.12, 0.97).normalize();
+// empreintes schématiques des relevés : 1 = SDSS (cône nord de 34°), 2 = 2dFGRS (cône sud), 0 = ailleurs
+function empreintesReleves(pos) {
+  const n = pos.length / 3,
+    e = new Float32Array(n),
+    c = Math.cos((34 * Math.PI) / 180),
+    P = POLE_GALACTIQUE;
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3],
+      y = pos[i * 3 + 1],
+      z = pos[i * 3 + 2],
+      r = Math.hypot(x, y, z);
+    if (r < 3 || r > 1300) continue;
+    const k = (x * P.x + y * P.y + z * P.z) / r;
+    e[i] = k > c ? 1 : k < -c ? 2 : 0;
+  }
+  return e;
+}
+/* Loi de Hubble : décalage vers le rouge z d'une galaxie à la distance comobile d (Mpc), univers plat ΛCDM de Planck
+   (H0 = 67,7 km/s/Mpc, Ωm = 0,31). Table de D(z) intégrée une fois, puis inversée. */
+const HUBBLE_H0 = 67.7;
+const TABLE_HUBBLE = (() => {
+  const t = [[0, 0]];
+  let D = 0,
+    z = 0;
+  for (let k = 1; k <= 4000; k++) {
+    const z2 = Math.pow(1101, k / 4000) - 1,
+      E = (x) => Math.sqrt(0.31 * (1 + x) ** 3 + 9e-5 * (1 + x) ** 4 + 0.69),
+      zm = (z + z2) / 2;
+    ((D += ((299792.458 / HUBBLE_H0) * (z2 - z)) / E(zm)), (z = z2), t.push([D, z]));
+  }
+  return t;
+})();
+function decalageHubble(d) {
+  const t = TABLE_HUBBLE;
+  if (d <= 0) return 0;
+  if (d >= t[t.length - 1][0]) return t[t.length - 1][1];
+  let a = 0,
+    b = t.length - 1;
+  for (; b - a > 1;) {
+    const m = (a + b) >> 1;
+    t[m][0] < d ? (a = m) : (b = m);
+  }
+  const f = (d - t[a][0]) / (t[b][0] - t[a][0]);
+  return t[a][1] + (t[b][1] - t[a][1]) * f;
+}
+const nombreFr = (x, n = 0) => x.toLocaleString("fr-FR", { minimumFractionDigits: n, maximumFractionDigits: n });
+function texteHubble(d) {
+  if (d < 4) return "";
+  const z = decalageHubble(d);
+  return z < 0.1
+    ? `z = ${nombreFr(z, z < 0.01 ? 4 : 3)} · fuit à ${nombreFr(Math.round((HUBBLE_H0 * d) / 100) * 100)} km/s`
+    : `z = ${nombreFr(z, z < 1 ? 2 : z < 10 ? 1 : 0)}`;
+}
 const i2 = 2;
 const kJ = 16500;
 function echelleUnivers(c) {
@@ -361,9 +549,13 @@ class SceneUnivers {
   surveyGroup;
   voidRingsGroup;
   filamentLines;
-  targetScaleLog = 0.36;
-  currentScaleLog = 0.24;
-  autoDriftDir = 1;
+  targetScaleLog = 1;
+  currentScaleLog = 1;
+  autoDriftDir = -1;
+  hubble = false;
+  toile;
+  legende;
+  el;
   userInteracted = false;
   targetAzimuth = 0.62;
   currentAzimuth = 0.62;
@@ -385,6 +577,7 @@ class SceneUnivers {
       l.setAttribute("aSize", new THREE.BufferAttribute(p.sizes, 1)),
       l.setAttribute("aBand", new THREE.BufferAttribute(p.lodBands, 1)),
       l.setAttribute("aZoa", new THREE.BufferAttribute(p.surveyFlags, 1)),
+      l.setAttribute("aSurvey", new THREE.BufferAttribute(empreintesReleves(p.positions), 1)),
       (this.pointsMat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -394,9 +587,14 @@ class SceneUnivers {
           uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
           uShowSurveys: { value: 1 },
           uTime: { value: 0 },
+          uHubble: { value: 0 },
+          uFondu: { value: 1 },
         },
         vertexShader: `
         attribute vec3 aColor;
+        attribute float aSurvey;
+        uniform float uHubble;
+        uniform float uFondu;
         attribute float aSize;
         attribute float aBand;
         attribute float aZoa;
@@ -430,17 +628,23 @@ class SceneUnivers {
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           float dist = max(1.2, -mvPosition.z);
 
-          // Highlight reconstructed Zone of Avoidance gently if surveys overlay is on
+          // relevés : empreintes SDSS (cyan) et 2dFGRS (orangé), zone d'évitement reconstituée (violet)
           vec3 col = aColor;
-          if (aZoa > 0.5 && uShowSurveys > 0.5) {
-            col = mix(col, vec3(0.42, 0.78, 1.0), 0.52);
+          if (uShowSurveys > 0.5) {
+            if (aZoa > 0.5) col = mix(col, vec3(0.6, 0.5, 0.95), 0.52);
+            else if (aSurvey > 0.5) col = mix(col, aSurvey < 1.5 ? vec3(0.4, 0.82, 1.0) : vec3(1.0, 0.66, 0.28), 0.62);
+          }
+          // loi de Hubble : plus loin, plus décalé vers le rouge
+          if (uHubble > 0.0) {
+            float k = clamp(log2(1.0 + length(position) / 600.0) / 4.6, 0.0, 1.0) * uHubble;
+            col = mix(col, col * vec3(1.3, 0.6, 0.36) + vec3(0.06, 0.0, 0.0), k);
           }
 
           // Subtle organic twinkle for local galaxies
           float pulse = 1.0 + 0.05 * sin(uTime * 1.4 + position.x * 0.2 + position.y * 0.3);
 
           vColor = col;
-          vAlpha = w * clamp(34.0 / (dist + 10.0), 0.16, 1.0) * (1.0 - 0.35 * aZoa * uShowSurveys);
+          vAlpha = w * clamp(34.0 / (dist + 10.0), 0.16, 1.0) * (1.0 - 0.35 * aZoa * uShowSurveys) * uFondu;
 
           float ptSize = aSize * 1.65 * uPixelRatio * pulse * clamp(32.0 / dist, 0.75, 4.2);
           gl_PointSize = w > 0.01 ? clamp(ptSize, 1.2, 22.0) : 0.0;
@@ -524,7 +728,10 @@ class SceneUnivers {
       `,
     })),
       (this.cmbMesh = new THREE.Mesh(i, this.cmbMat)),
-      this.universeRoot.add(this.cmbMesh));
+      this.universeRoot.add(this.cmbMesh),
+      (this.toile = this.buildToile(t.domElement.height)),
+      this.buildLegende(),
+      this.resize(A, n));
   }
   buildMilkyWayMarker() {
     const t = new THREE.Group(),
@@ -572,74 +779,220 @@ class SceneUnivers {
         g = A.get(o);
       !i || !g || n.push(...i.posMpc, ...g.posMpc);
     }
-    const p = new THREE.BufferGeometry();
-    p.setAttribute("position", new THREE.Float32BufferAttribute(n, 3));
-    const l = new THREE.LineBasicMaterial({
-      color: 16498468,
-      transparent: true,
-      opacity: 0.18,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    return new THREE.LineSegments(p, l);
+    return creerTraitsDoux(new Float32Array(n), { couleur: [0.984, 0.749, 0.141], opacite: 0.18, profondeur: false });
   }
   buildVoidRings() {
     const t = new THREE.Group(),
       A = CATALOGUE_UNIVERS.filter((n) => n.kind === "void");
     for (const n of A) {
-      const p = new THREE.RingGeometry(n.radiusMpc * 0.96, n.radiusMpc, 48),
-        l = new THREE.EdgesGeometry(new THREE.SphereGeometry(n.radiusMpc, 16, 12)),
-        u = new THREE.LineBasicMaterial({
-          color: 3718648,
-          transparent: true,
-          opacity: 0.12,
-          depthWrite: false,
-        }),
-        o = new THREE.LineSegments(l, u);
-      (o.position.set(...n.posMpc), p.dispose(), t.add(o));
+      const l = new THREE.EdgesGeometry(new THREE.SphereGeometry(n.radiusMpc, 16, 12)),
+        o = creerTraitsDoux(segmentsDe(l), { couleur: [0.22, 0.741, 0.973], opacite: 0.12, profondeur: false });
+      (l.dispose(), o.position.set(...n.posMpc), t.add(o));
     }
     return t;
   }
   buildSurveyFootprints() {
+    // empreintes schématiques : la coquille de CosmicFlows-4, deux cônes de relevés vers les pôles galactiques
+    // (SDSS au nord, 2dFGRS au sud, hors de la zone d'évitement) et l'anneau de 360 Mpc en tirets
     const t = new THREE.Group(),
-      A = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(220, 2)),
-        new THREE.LineBasicMaterial({ color: 8246268, transparent: true, opacity: 0.11, depthWrite: false }),
-      );
-    ((A.name = "cf4-shell"), t.add(A));
+      e = new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(220, 2)),
+      A = creerTraitsDoux(segmentsDe(e), { couleur: [0.49, 0.827, 0.988], opacite: 0.11, profondeur: false });
+    (e.dispose(), (A.name = "cf4-shell"), (A.userData.poids = 0.13), t.add(A));
     const n = new THREE.ConeGeometry(420, 620, 24, 1, true),
       p = new THREE.EdgesGeometry(n),
-      l = new THREE.LineBasicMaterial({
-        color: 10980346,
-        transparent: true,
-        opacity: 0.16,
-        depthWrite: false,
-      }),
-      u = new THREE.LineSegments(p, l);
-    (u.position.set(0, 310, 0), (u.rotation.x = Math.PI), t.add(u));
-    const o = new THREE.LineSegments(p.clone(), l.clone());
-    (o.position.set(0, -310, 0), t.add(o), n.dispose());
+      q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), POLE_GALACTIQUE);
+    for (const [sens, c] of [
+      [1, [0.45, 0.85, 1]],
+      [-1, [1, 0.72, 0.35]],
+    ]) {
+      const u = creerTraitsDoux(segmentsDe(p), { couleur: c, opacite: 0.16, profondeur: false }),
+        g = new THREE.Group();
+      (u.position.set(0, 310 * sens, 0), sens > 0 && (u.rotation.x = Math.PI), (u.userData.poids = 0.2), g.add(u), g.quaternion.copy(q), t.add(g));
+    }
+    (n.dispose(), p.dispose());
     const i = [],
       g = 360;
     for (let I = 0; I <= 72; I++) {
       const b = (I / 72) * Math.PI * 2;
-      i.push(new THREE.Vector3(Math.cos(b) * g, Math.sin(b) * g, 0));
+      i.push(Math.cos(b) * g, Math.sin(b) * g, 0);
     }
-    const d = new THREE.BufferGeometry().setFromPoints(i),
-      O = new THREE.Line(
-        d,
-        new THREE.LineDashedMaterial({
-          color: 3718648,
-          dashSize: 18,
-          gapSize: 12,
-          transparent: true,
-          opacity: 0.34,
-        }),
-      );
-    return (O.computeLineDistances(), O.rotation.set(0.18, 0.12, 0), t.add(O), t);
+    const O = creerTraitsDoux(segmentsDe({ getAttribute: () => ({ array: new Float32Array(i) }) }, true), {
+      couleur: [0.22, 0.741, 0.973],
+      opacite: 0.34,
+      tirets: [18, 12],
+      continu: true,
+      profondeur: false,
+    });
+    return ((O.userData.poids = 0.34), O.rotation.set(0.18, 0.12, 0), t.add(O), t);
+  }
+  /* La toile cosmique vue de l'extérieur (dernier palier, après le fond diffus) : 244 nœuds reliés par des filaments,
+     dans une sphère dont la surface est la dernière diffusion. Reprise de l'ancienne destination « La toile cosmique »,
+     même hasard à graine (même image), allégée : halos des filaments un sur deux (deux fois plus lumineux), taille des
+     points bornée. */
+  buildToile(n) {
+    const T = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(42, 1, 0.04, 180), root: new THREE.Group(), time: { value: 0 }, res: { value: n }, fondu: { value: 0 }, mats: [] };
+    T.scene.add(T.root);
+    const p = hasardGraine(571),
+      l = creerBruitSimplex3D(p),
+      u = () => p() + p() + p() + p() - 2,
+      o = Math.PI,
+      i = Math.cos,
+      g = Math.sin;
+    let d = [],
+      O = [],
+      I = [];
+    const b = (V, J, C, y, K, P, M = 0) => {
+        (d.push(V, J, C), O.push(...y.map((E) => E * K)), I.push(P, p(), M));
+      },
+      H = [0.24, 0.57, 1],
+      B = [1, 0.59, 0.22],
+      Tc = [0.74, 0.9, 1],
+      W = (V) => {
+        let J = new THREE.BufferGeometry();
+        for (let [K, P] of Object.entries({ position: d, tint: O, attr: I }))
+          J.setAttribute(K, new THREE.Float32BufferAttribute(P, 3));
+        let C = new THREE.ShaderMaterial({
+            uniforms: { t: T.time, res: T.res, fondu: T.fondu },
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            vertexShader: `
+ uniform float t,res,fondu;attribute vec3 tint,attr;varying vec3 v;varying float spike;
+ void main(){
+ vec4 mv=modelViewMatrix*vec4(position,1.);
+ gl_Position=projectionMatrix*mv;
+ float size=attr.x*res/720.*12./max(.1,-mv.z);
+ gl_PointSize=clamp(size,1.35,145.);
+ spike=step(.62,tint.r+tint.g+tint.b);
+ v=fondu*tint*clamp(size/1.35,.35,1.)*smoothstep(.1,2.,-mv.z)*(.90+.10*sin(attr.y*531.+t*(.33+attr.y)));
+ }`,
+            fragmentShader: `varying vec3 v;varying float spike;void main(){
+ vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);
+ if(d>1.)discard;
+ float b=exp(-d*11.)+.145*exp(-d*3.4)+spike*(exp(-d*70.)+.26*exp(-min(abs(q.x),abs(q.y))*58.-d*4.));
+ gl_FragColor=vec4(v*b*(1.-smoothstep(.74,1.,d)),1.);}`,
+          }),
+          y = new THREE.Points(J, C);
+        ((y.frustumCulled = false), V.add(y), T.mats.push(C), (d = []), (I = []), (O = []));
+      };
+    for (let V = 0; V < 5600; V++)
+      b(u() * 42, u() * 27, -8 - p() * 45, p() < 0.25 ? B : Tc, 0.1 + p() ** 5 * 0.75, 4 + p() ** 12 * 30);
+    W(T.scene);
+    const m = (V, J, C, y, K) => {
+        (b(V, J, C, y, 0.19, 80 * K), b(V, J, C, y, 0.41, 28 * K), b(V, J, C, Tc, 1, 13 * K));
+      },
+      Vn = [];
+    for (; Vn.length < 244;) {
+      let y = new THREE.Vector3(u() * 4, u() * 4, u() * 4);
+      y.length() < 3.68 && Vn.push(y);
+    }
+    let Jn = new Set();
+    Vn.forEach((y, K) => {
+      const P = p() < 0.27 ? B : H;
+      p() < 0.43 && m(y.x, y.y, y.z, P, p() + 0.32);
+      for (let M of Vn.slice()
+        .sort((E, z) => E.distanceTo(y) - z.distanceTo(y))
+        .slice(1, 5)) {
+        let E = Vn.indexOf(M),
+          z = Math.min(K, E) * 1e3 + Math.max(K, E);
+        if (Jn.has(z)) continue;
+        Jn.add(z);
+        let R = new THREE.Vector3(u(), u(), u()).multiplyScalar(0.16);
+        for (let Z = 0; Z < 145; Z++) {
+          let D = p(),
+            Q = g(o * D),
+            nt = y.clone().lerp(M, D).addScaledVector(R, Q),
+            et = 0.012 + 0.137 * p() ** 4,
+            at = nt.x + u() * et,
+            h = nt.y + u() * et,
+            tt = nt.z + u() * et,
+            kt = l(at * 2.7, h * 2.7, tt * 2.7),
+            f =
+              P === B && Q < 0.62
+                ? B
+                : p() < 0.12
+                  ? Tc
+                  : l(at * 0.6, h * 0.6, tt * 0.6) > 0.21
+                    ? [0.44, 0.35, 1]
+                    : [0.16, 0.65, 1];
+          (b(
+            at + 0.125 * kt,
+            h + 0.145 * l(h * 3, tt * 3, at * 3),
+            tt,
+            f,
+            0.048 + p() ** 4 * 0.24,
+            p() < 0.16 ? 11 : 3.1,
+          ),
+            Z % 9 === 1 &&
+              (Z % 18 === 1
+                ? b(at + 0.12 * kt, h + 0.14 * l(h * 3, tt * 3, at * 3), tt, f, 0.032, 34 + p() * 19)
+                : (p(), p())));
+        }
+      }
+    });
+    const C = new THREE.Mesh(
+      new THREE.SphereGeometry(3.86, 72, 48),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { fondu: T.fondu },
+        vertexShader:
+          "varying float f;void main(){vec4 v=modelViewMatrix*vec4(position,1.);f=1.-abs(dot(normalize(normalMatrix*normal),normalize(-v.xyz)));gl_Position=projectionMatrix*v;}",
+        fragmentShader:
+          "uniform float fondu;varying float f;void main(){gl_FragColor=vec4(fondu*vec3(.18,.52,1.)*(.018+.12*pow(f,3.)+.48*pow(f,16.)),1.);}",
+      }),
+    );
+    (T.root.add(C), T.mats.push(C.material));
+    for (let y = 0; y < 25800; y++) {
+      let K = p() * o * 2,
+        P = Math.acos(2 * p() - 1),
+        M = 3.82 + u() * 0.06,
+        E = M * i(K) * g(P),
+        z = M * g(K) * g(P),
+        R = M * i(P);
+      b(E, z, R, l(E, z, R) > 0.24 ? B : H, 0.042, 4.6);
+    }
+    return (W(T.root), T);
+  }
+  // légende des relevés (puces de couleur), posée sur la scène, masquée en contemplation
+  buildLegende() {
+    ((this.el = document.createElement("div")), (this.el.className = "labels"));
+    const L = document.createElement("div");
+    (Object.assign(L.style, {
+      position: "absolute",
+      left: "50%",
+      top: "max(calc(env(safe-area-inset-top, 0px) + 104px), 15%)",
+      transform: "translateX(-50%)",
+      display: "flex",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: "4px 12px",
+      maxWidth: "min(92vw, 560px)",
+      fontSize: "12px",
+      lineHeight: "1.3",
+      color: "rgba(230,236,255,.88)",
+      textShadow: "0 0 6px #000",
+      transition: "opacity .4s",
+      opacity: "0",
+    }),
+      (L.innerHTML = [
+        ["#73d9ff", "SDSS (empreinte schématique)"],
+        ["#ffb85a", "2dFGRS"],
+        ["#9980f2", "Zone d’évitement reconstituée"],
+      ]
+        .map(([c, t]) => `<span style="white-space:nowrap"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${c};box-shadow:0 0 6px ${c}"></i>${t}</span>`)
+        .join("")),
+      this.el.append(L, document.createElement("i")),
+      (this.legende = L),
+      document.getElementById("stage")?.append(this.el));
   }
   resize(t, A) {
-    ((this.camera.aspect = t / Math.max(1, A)), this.camera.updateProjectionMatrix());
+    // en portrait, champ vertical élargi : la carte garde sa largeur utile
+    ((this.camera.aspect = t / Math.max(1, A)),
+      (this.camera.fov = this.camera.aspect < 1 ? (2 * Math.atan(Math.tan((24 * Math.PI) / 180) / Math.pow(this.camera.aspect, 0.55)) * 180) / Math.PI : 48),
+      this.camera.updateProjectionMatrix(),
+      this.toile && ((this.toile.cam.aspect = this.camera.aspect), this.toile.cam.updateProjectionMatrix()));
   }
   onDrag(t, A) {
     ((this.userInteracted = true),
@@ -653,105 +1006,130 @@ class SceneUnivers {
   setOption(t, A) {
     t === "scaleLog" && typeof A == "number"
       ? ((this.userInteracted = true), (this.targetScaleLog = borne(A, 0, 1)))
-      : t === "showSurveys" && typeof A == "boolean" && (this.showSurveys = A);
+      : t === "showSurveys" && typeof A == "boolean"
+        ? (this.showSurveys = A)
+        : t === "hubble" && (this.hubble = !!A);
+  }
+  // fondu vers la toile cosmique vue de l'extérieur (dernier palier de l'échelle)
+  fonduToile() {
+    return lisseEntre(0.89, 0.97, this.currentScaleLog);
   }
   update(t, A, n) {
-    (this.userInteracted
-      ? (this.targetAzimuth += t * 0.022)
-      : ((this.targetAzimuth += t * 0.085),
-        (this.targetScaleLog += t * 0.028 * this.autoDriftDir),
-        this.targetScaleLog > 0.72 && (this.autoDriftDir = -1),
-        this.targetScaleLog < 0.2 && (this.autoDriftDir = 1)),
-      (this.currentScaleLog = amortir(this.currentScaleLog, this.targetScaleLog, 5.5, t)),
+    if (this.userInteracted) this.targetAzimuth += t * 0.022;
+    else {
+      const lent = this.targetScaleLog > 0.88 ? 0.4 : 1;
+      ((this.targetAzimuth += t * 0.085),
+        (this.targetScaleLog = borne(this.targetScaleLog + t * 0.028 * lent * this.autoDriftDir, 0, 1)),
+        this.targetScaleLog >= 1 && (this.autoDriftDir = -1),
+        this.targetScaleLog < 0.2 && (this.autoDriftDir = 1));
+    }
+    ((this.currentScaleLog = amortir(this.currentScaleLog, this.targetScaleLog, 5.5, t)),
       (this.currentAzimuth = amortir(this.currentAzimuth, this.targetAzimuth, 7, t)),
       (this.currentElevation = amortir(this.currentElevation, this.targetElevation, 7, t)));
-    const l = 16 / echelleUnivers(this.currentScaleLog);
-    this.universeRoot.scale.setScalar(l);
-    const u = 28,
-      o = Math.cos(this.currentElevation);
-    (this.camera.position.set(
-      Math.sin(this.currentAzimuth) * o * u,
-      Math.sin(this.currentElevation) * u,
-      Math.cos(this.currentAzimuth) * o * u,
-    ),
-      this.camera.lookAt(0, 0, 0),
-      (this.pointsMat.uniforms.uScaleLog.value = this.currentScaleLog),
-      (this.pointsMat.uniforms.uPixelRatio.value = n.domElement.height / 690),
-      (this.pointsMat.uniforms.uShowSurveys.value = this.showSurveys ? 1 : 0),
-      (this.pointsMat.uniforms.uTime.value = A),
-      (this.mwGroup.visible = this.currentScaleLog < 0.45),
-      (this.mwGroup.rotation.z = A * 0.12));
-    const i =
-      lisseEntre(0.18, 0.34, this.currentScaleLog) * (1 - lisseEntre(0.68, 0.84, this.currentScaleLog));
-    this.filamentLines.material.opacity = i * (this.showSurveys ? 0.24 : 0.09);
-    const g =
-      lisseEntre(0.28, 0.45, this.currentScaleLog) * (1 - lisseEntre(0.76, 0.88, this.currentScaleLog));
-    ((this.voidRingsGroup.visible = this.showSurveys && g > 0.01),
-      this.voidRingsGroup.children.forEach((b) => {
-        const H = b;
-        H.material.opacity = g * 0.14;
-      }));
-    const d =
-      lisseEntre(0.22, 0.36, this.currentScaleLog) * (1 - lisseEntre(0.78, 0.9, this.currentScaleLog));
-    ((this.surveyGroup.visible = this.showSurveys && d > 0.01),
-      this.surveyGroup.children.forEach((b) => {
-        const H = b.material;
-        H && (H.opacity = d * (b.type === "Line" ? 0.34 : 0.13));
-      }));
-    const O = lisseEntre(0.74, 0.94, this.currentScaleLog);
-    ((this.cmbMesh.visible = O > 0.005),
-      (this.cmbMat.uniforms.uOpacity.value = O * 0.94),
-      (this.cmbMat.uniforms.uTime.value = A),
-      this.universeRoot.updateMatrixWorld(true),
-      this.camera.updateMatrixWorld(true));
-    const I = [];
-    for (const b of CATALOGUE_UNIVERS) {
-      const H = lisseEntre(b.minLog - 0.04, b.minLog + 0.06, this.currentScaleLog),
-        B = 1 - lisseEntre(b.maxLog - 0.07, b.maxLog + 0.04, this.currentScaleLog),
-        j = H * B;
-      if (j < 0.08) continue;
-      if (b.kind === "horizon") {
-        I.push({
-          id: b.id,
-          name: b.name,
-          kind: b.kind,
-          survey: b.survey,
-          x: 0.5,
-          y: 0.22,
-          opacity: j,
-          distanceLabel: "13 800 Mpc",
-        });
-        continue;
-      }
-      if (
-        (this.tmpVec.set(b.posMpc[0] * l, b.posMpc[1] * l, b.posMpc[2] * l),
-        this.tmpVec.project(this.camera),
-        this.tmpVec.z > 1 || this.tmpVec.z < -1)
-      )
-        continue;
-      const T = (this.tmpVec.x + 1) * 0.5,
-        W = (1 - this.tmpVec.y) * 0.5;
-      T < 0.06 ||
-        T > 0.94 ||
-        W < 0.12 ||
-        W > 0.84 ||
-        I.push({
-          id: b.id,
-          name: b.name,
-          kind: b.kind,
-          survey: b.survey,
-          x: T,
-          y: W,
-          opacity: j,
-          distanceLabel:
-            b.distMpc < 1
-              ? b.distMpc === 0
-                ? "Origine"
-                : `${Math.round(b.distMpc * 1e3)} kpc`
-              : `${Math.round(b.distMpc)} Mpc`,
-        });
+    const F = this.fonduToile(),
+      s = this.currentScaleLog;
+    (traitsDouxResolution(this.scene, n), (n.autoClear = true));
+    let I = [];
+    if (F < 0.999) {
+      const l = 16 / echelleUnivers(s);
+      this.universeRoot.scale.setScalar(l);
+      const u = 28,
+        o = Math.cos(this.currentElevation);
+      (this.camera.position.set(
+        Math.sin(this.currentAzimuth) * o * u,
+        Math.sin(this.currentElevation) * u,
+        Math.cos(this.currentAzimuth) * o * u,
+      ),
+        this.camera.lookAt(0, 0, 0));
+      const U = this.pointsMat.uniforms;
+      ((U.uScaleLog.value = s),
+        (U.uPixelRatio.value = n.domElement.height / 690),
+        (U.uShowSurveys.value = this.showSurveys ? 1 : 0),
+        (U.uTime.value = A),
+        (U.uHubble.value = amortir(U.uHubble.value, this.hubble ? 1 : 0, 4, t)),
+        (U.uFondu.value = 1 - F),
+        (this.mwGroup.visible = s < 0.45),
+        (this.mwGroup.rotation.z = A * 0.12));
+      const i = lisseEntre(0.18, 0.34, s) * (1 - lisseEntre(0.68, 0.84, s));
+      this.filamentLines.material.uniforms.opacity.value = i * (this.showSurveys ? 0.24 : 0.09);
+      const g = lisseEntre(0.28, 0.45, s) * (1 - lisseEntre(0.76, 0.88, s));
+      ((this.voidRingsGroup.visible = this.showSurveys && g > 0.01),
+        this.voidRingsGroup.children.forEach((b) => {
+          b.material.uniforms.opacity.value = g * 0.14;
+        }));
+      const d = lisseEntre(0.22, 0.36, s) * (1 - lisseEntre(0.78, 0.9, s));
+      ((this.surveyGroup.visible = this.showSurveys && d > 0.01),
+        this.surveyGroup.traverse((b) => {
+          b.userData.traitsDoux && (b.material.uniforms.opacity.value = d * b.userData.poids);
+        }),
+        (this.legende.style.opacity = this.showSurveys && d > 0.3 ? String(Math.min(1, d * 1.2)) : "0"));
+      const O = lisseEntre(0.72, 0.88, s) * (1 - F);
+      ((this.cmbMesh.visible = O > 0.005),
+        (this.cmbMat.uniforms.uOpacity.value = O * 0.94),
+        (this.cmbMat.uniforms.uTime.value = A),
+        this.universeRoot.updateMatrixWorld(true),
+        this.camera.updateMatrixWorld(true));
+      if (F < 0.5)
+        for (const b of CATALOGUE_UNIVERS) {
+          const H = lisseEntre(b.minLog - 0.04, b.minLog + 0.06, s),
+            B = 1 - lisseEntre(b.maxLog - 0.07, b.maxLog + 0.04, s),
+            j = H * B * (1 - 2 * F);
+          if (j < 0.08) continue;
+          if (b.kind === "horizon") {
+            I.push({
+              id: b.id,
+              name: b.name,
+              kind: b.kind,
+              survey: b.survey,
+              x: 0.5,
+              y: 0.22,
+              opacity: j,
+              distanceLabel: "13 800 Mpc · z ≈ 1 100",
+            });
+            continue;
+          }
+          if (
+            (this.tmpVec.set(b.posMpc[0] * l, b.posMpc[1] * l, b.posMpc[2] * l),
+            this.tmpVec.project(this.camera),
+            this.tmpVec.z > 1 || this.tmpVec.z < -1)
+          )
+            continue;
+          const T = (this.tmpVec.x + 1) * 0.5,
+            W = (1 - this.tmpVec.y) * 0.5;
+          if (T < 0.06 || T > 0.94 || W < 0.12 || W > 0.84) continue;
+          const z = texteHubble(b.distMpc);
+          I.push({
+            id: b.id,
+            name: b.name,
+            kind: b.kind,
+            survey: b.survey,
+            x: T,
+            y: W,
+            opacity: j,
+            redshift: z,
+            distanceLabel:
+              (b.distMpc < 1
+                ? b.distMpc === 0
+                  ? "Origine"
+                  : `${Math.round(b.distMpc * 1e3)} kpc`
+                : `${Math.round(b.distMpc)} Mpc`) + (z ? " · " + z : ""),
+          });
+        }
+      n.render(this.scene, this.camera);
+    } else this.legende.style.opacity = "0";
+    if (((this.projectedLabels = I), F > 0.001)) {
+      const T = this.toile,
+        z = 0.34 + (1.135 - 0.34) * lisseEntre(0.89, 1, s);
+      ((T.time.value = A),
+        (T.res.value = n.domElement.height),
+        (T.fondu.value = F),
+        (T.cam.position.z = (12 * z) / Math.min(1, T.cam.aspect * 1.14)),
+        (T.root.rotation.y = 0.62 - this.currentAzimuth * 0.8 + A * 0.032),
+        (T.root.rotation.x = (this.currentElevation - 0.38) * 0.6 + Math.sin(A * 0.064) * 0.07),
+        (n.autoClear = F >= 0.999),
+        n.render(T.scene, T.cam),
+        (n.autoClear = true));
     }
-    ((this.projectedLabels = I), n.render(this.scene, this.camera));
   }
   getTelemetry() {
     const t = echelleUnivers(this.currentScaleLog);
@@ -772,8 +1150,12 @@ class SceneUnivers {
           : this.currentScaleLog < 0.78
             ? ((n = "Toile cosmique : Filaments, Murs & Vides"),
               p.push("SDSS / BOSS", "CosmicFlows-4", "Zone reconstituée (ZoA)"))
-            : ((n = "Horizon cosmologique & Fond diffus (CMB)"),
-              p.push("Planck CMB (ESA)", "Toile profonde extrapolée")),
+            : this.fonduToile() < 0.5
+              ? ((n = "Horizon cosmologique & Fond diffus (CMB)"),
+                p.push("Planck CMB (ESA)", "Toile profonde extrapolée"))
+              : ((n = "La toile cosmique : l’Univers observable vu de l’extérieur"),
+                (A = "≈ 28 Gpc de diamètre"),
+                p.push("Filaments et vides reconstitués", "Surface de dernière diffusion")),
       {
         universe: {
           scaleLog: this.currentScaleLog,
@@ -783,12 +1165,19 @@ class SceneUnivers {
           activeSurveys: p,
           showSurveys: this.showSurveys,
           labels: this.projectedLabels,
+          toile: this.fonduToile(),
+          hubble: this.hubble,
+          redshiftLabel: this.fonduToile() > 0.5 ? "" : t > 13e3 ? "z ≈ 1 100" : texteHubble(t),
         },
       }
     );
   }
   dispose() {
-    (this.cmbTexture?.dispose(),
+    (this.el?.remove(),
+      this.toile?.scene.traverse((t) => {
+        (t.geometry?.dispose(), t.material?.dispose());
+      }),
+      this.cmbTexture?.dispose(),
       this.scene?.traverse((t) => {
         t.geometry && t.geometry.dispose();
         const A = t.material;
@@ -796,173 +1185,176 @@ class SceneUnivers {
       }));
   }
 }
-const oe = 9600;
-const Jr = 140;
-const bJ = 3;
-const Ya = 0.068;
-const lS = 1;
-const q0 = 1.35;
-const Nr = 12;
-const Ur = 9.2;
-function calculerCollision() {
-  const c = hasardGraine(197201),
-    t = () => {
-      const at = Math.max(1e-6, c());
-      return Math.sqrt(-2 * Math.log(at)) * Math.cos(2 * Math.PI * c());
+/* ── La collision : problème restreint (Toomre et Toomre, 1972). Deux noyaux massifs (halo adouci de Plummer) et des
+   étoiles-tests ; les noyaux se freinent l'un l'autre par FROTTEMENT DYNAMIQUE (Chandrasekhar, 1943 : décélération
+   ∝ M ρ v / (v² + σ²)^{3/2}, ρ la densité du halo de l'autre noyau), repris des « marées galactiques » : après le
+   premier passage, ils retombent et fusionnent. Le temps s'accélère après le premier passage (12 pas par image au
+   lieu de 3). Calcul fait une fois, dans un Worker, puis rejoué : la frise permet de remonter le temps. */
+const PARAMS_COLLISION = {
+  etoiles: 12000,
+  partA: 0.5625, // part des étoiles de la première galaxie (spirale tardive, plus bleue)
+  images: 160,
+  pas: 3,
+  pasApres: 12,
+  bascule: 76,
+  dt: 0.068,
+  e2: 1.35,
+  M1: 12,
+  M2: 9.2,
+  frottement: 0.05,
+  rHalo: 6,
+  sigma2: 0.3,
+  maParUnite: 26.6,
+};
+function calculerCollision(P = PARAMS_COLLISION) {
+  const hasard = hasardGraine(197201),
+    gauss = () => {
+      const u = Math.max(1e-6, hasard());
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * hasard());
+    },
+    N = P.etoiles,
+    NF = P.images,
+    dt = P.dt,
+    e2 = P.e2,
+    M1 = P.M1,
+    M2 = P.M2;
+  // noyaux : position et vitesse, repère du centre de masse
+  let x1 = -10.6, y1 = -1.1, z1 = 5.3, vx1 = 0.84, vy1 = 0.08, vz1 = -0.08;
+  let x2 = 13.2, y2 = 1.4, z2 = -6.5, vx2 = -1.06, vy2 = -0.1, vz2 = 0.1;
+  const Mt = M1 + M2,
+    cx = (M1 * vx1 + M2 * vx2) / Mt,
+    cy = (M1 * vy1 + M2 * vy2) / Mt,
+    cz = (M1 * vz1 + M2 * vz2) / Mt;
+  ((vx1 -= cx), (vy1 -= cy), (vz1 -= cz), (vx2 -= cx), (vy2 -= cy), (vz2 -= cz));
+  const X = new Float32Array(N),
+    Y = new Float32Array(N),
+    Z = new Float32Array(N),
+    VX = new Float32Array(N),
+    VY = new Float32Array(N),
+    VZ = new Float32Array(N),
+    temperatures = new Float32Array(N),
+    sizes = new Float32Array(N),
+    flambee = new Float32Array(N),
+    gaz = new Float32Array(N).fill(1),
+    NA = Math.round(N * P.partA);
+  // un disque d'étoiles en rotation képlérienne autour de son noyau (16 % de bulbe), incliné de (incA, incB)
+  const disque = (debut, n, x0, y0, z0, vx0, vy0, vz0, M, R, incA, incB, bleue) => {
+    const ca = Math.cos(incA), sa = Math.sin(incA), cb = Math.cos(incB), sb = Math.sin(incB);
+    const tourne = (x, y, z) => {
+      const u = x * cb - y * sb, w = x * sb + y * cb;
+      return [u, w * ca - z * sa, w * sa + z * ca];
     };
-  let A = -10.6,
-    n = -1.1,
-    p = 5.3,
-    l = 0.84,
-    u = 0.08,
-    o = -0.08,
-    i = 13.2,
-    g = 1.4,
-    d = -6.5,
-    O = -1.06,
-    I = -0.1,
-    b = 0.1;
-  const H = Nr + Ur,
-    B = (Nr * l + Ur * O) / H,
-    j = (Nr * u + Ur * I) / H,
-    T = (Nr * o + Ur * b) / H;
-  ((l -= B), (u -= j), (o -= T), (O -= B), (I -= j), (b -= T));
-  const W = new Float32Array(oe),
-    m = new Float32Array(oe),
-    U = new Float32Array(oe),
-    V = new Float32Array(oe),
-    J = new Float32Array(oe),
-    C = new Float32Array(oe),
-    y = new Float32Array(oe * 3),
-    K = new Float32Array(oe),
-    P = new Float32Array(oe),
-    M = 5400,
-    E = oe - M,
-    z = (at, h, tt, kt, f, ct, st, Ct, Bt, v, Zt, Dt, Mt) => {
-      const Ft = Math.cos(Zt),
-        ft = Math.sin(Zt),
-        sA = Math.cos(Dt),
-        iA = Math.sin(Dt);
-      for (let EA = 0; EA < h; EA++) {
-        const Yt = at + EA,
-          RA = EA < h * 0.16,
-          TA = RA ? Math.pow(c(), 1.8) * (v * 0.25) : 0.45 + Math.pow(c(), 0.78) * (v - 0.45),
-          la = c() * Math.PI * 2,
-          Na = Math.cos(la) * TA,
-          Ua = Math.sin(la) * TA,
-          $ = RA ? t() * 0.35 : t() * (0.09 + 0.12 * Math.exp(-TA * 0.4)),
-          ya = Math.sqrt((lS * Bt * TA * TA) / Math.pow(TA * TA + q0, 1.5)),
-          xA = -Math.sin(la) * ya + t() * (RA ? 0.22 : 0.04),
-          MA = Math.cos(la) * ya + t() * (RA ? 0.22 : 0.04),
-          Gt = t() * (RA ? 0.18 : 0.025),
-          Aa = (qt, ht, bt) => {
-            const Tt = qt * sA - ht * iA,
-              Jt = qt * iA + ht * sA,
-              L = Jt * Ft - bt * ft,
-              jt = Jt * ft + bt * Ft;
-            return [Tt, L, jt];
-          },
-          [AA, cA, w] = Aa(Na, $, Ua),
-          [G, rt, yt] = Aa(xA, Gt, MA);
-        ((W[Yt] = tt + AA),
-          (m[Yt] = kt + cA),
-          (U[Yt] = f + w),
-          (V[Yt] = ct + G),
-          (J[Yt] = st + rt),
-          (C[Yt] = Ct + yt));
-        const dt = borne(TA / v, 0, 1);
-        (Mt === "blue"
-          ? ((y[Yt * 3] = RA ? 1 : 0.56 + (1 - dt) * 0.4),
-            (y[Yt * 3 + 1] = RA ? 0.86 : 0.78 + (1 - dt) * 0.14),
-            (y[Yt * 3 + 2] = RA ? 0.62 : 1))
-          : ((y[Yt * 3] = RA ? 1 : 0.98 - dt * 0.22),
-            (y[Yt * 3 + 1] = RA ? 0.82 : 0.76 + dt * 0.12),
-            (y[Yt * 3 + 2] = RA ? 0.52 : 0.62 + dt * 0.35)),
-          (K[Yt] = RA ? 1.9 + c() * 1.6 : 1.15 + c() * 1.55));
-      }
-    };
-  (z(0, M, A, n, p, l, u, o, Nr, 6.2, 0.24, 0.18, "blue"),
-    z(M, E, i, g, d, O, I, b, Ur, 5.1, -0.34, -0.22, "gold"));
-  const R = [],
-    Z = [],
-    D = new Float32Array(Jr * 3),
-    Q = new Float32Array(Jr * 3);
-  let nt = 1 / 0,
-    et = 35;
-  for (let at = 0; at < Jr; at++) {
-    const h = new Float32Array(oe * 3),
-      tt = new Float32Array(oe);
-    for (let f = 0; f < oe; f++)
-      ((h[f * 3] = W[f]), (h[f * 3 + 1] = m[f]), (h[f * 3 + 2] = U[f]), (tt[f] = P[f]));
-    (R.push(h),
-      Z.push(tt),
-      (D[at * 3] = A),
-      (D[at * 3 + 1] = n),
-      (D[at * 3 + 2] = p),
-      (Q[at * 3] = i),
-      (Q[at * 3 + 1] = g),
-      (Q[at * 3 + 2] = d));
-    const kt = Math.hypot(i - A, g - n, d - p);
-    kt < nt && at < Jr * 0.65 && ((nt = kt), (et = at));
-    for (let f = 0; f < bJ; f++) {
-      const ct = i - A,
-        st = g - n,
-        Ct = d - p,
-        Bt = ct * ct + st * st + Ct * Ct + q0 * 2.2,
-        v = 1 / (Bt * Math.sqrt(Bt)),
-        Zt = lS * Ur * v,
-        Dt = lS * Nr * v,
-        Mt = Math.sqrt(Bt),
-        Ft = Mt < 13 ? 0.016 * Math.exp(-Mt * 0.16) : 0,
-        ft = l - O,
-        sA = u - I,
-        iA = o - b;
-      ((l += (ct * Zt - ft * Ft) * Ya),
-        (u += (st * Zt - sA * Ft) * Ya),
-        (o += (Ct * Zt - iA * Ft) * Ya),
-        (O += (-ct * Dt + ft * Ft) * Ya),
-        (I += (-st * Dt + sA * Ft) * Ya),
-        (b += (-Ct * Dt + iA * Ft) * Ya),
-        (A += l * Ya),
-        (n += u * Ya),
-        (p += o * Ya),
-        (i += O * Ya),
-        (g += I * Ya),
-        (d += b * Ya));
-      const EA = borne(1 - (Mt - 4) / 14, 0, 1);
-      for (let Yt = 0; Yt < oe; Yt++) {
-        const RA = W[Yt],
-          TA = m[Yt],
-          la = U[Yt],
-          Na = A - RA,
-          Ua = n - TA,
-          $ = p - la,
-          ya = Na * Na + Ua * Ua + $ * $ + q0,
-          xA = (lS * Nr) / (ya * Math.sqrt(ya)),
-          MA = i - RA,
-          Gt = g - TA,
-          Aa = d - la,
-          AA = MA * MA + Gt * Gt + Aa * Aa + q0,
-          cA = (lS * Ur) / (AA * Math.sqrt(AA)),
-          w = Na * xA + MA * cA,
-          G = Ua * xA + Gt * cA,
-          rt = $ * xA + Aa * cA;
-        ((V[Yt] += w * Ya),
-          (J[Yt] += G * Ya),
-          (C[Yt] += rt * Ya),
-          (W[Yt] = RA + V[Yt] * Ya),
-          (m[Yt] = TA + J[Yt] * Ya),
-          (U[Yt] = la + C[Yt] * Ya));
-        const yt = Math.min(xA, cA) / (Math.max(xA, cA) + 1e-4),
-          dt = EA * yt * 1.4;
-        P[Yt] = Math.max(0, Math.min(1, P[Yt] * 0.988 + dt * 0.065));
+    for (let k = 0; k < n; k++) {
+      const i = debut + k,
+        bulbe = k < n * 0.16,
+        r = bulbe ? Math.pow(hasard(), 1.8) * (R * 0.25) : 0.45 + Math.pow(hasard(), 0.78) * (R - 0.45),
+        a = hasard() * Math.PI * 2,
+        px = Math.cos(a) * r,
+        pz = Math.sin(a) * r,
+        py = bulbe ? gauss() * 0.35 : gauss() * (0.09 + 0.12 * Math.exp(-r * 0.4)),
+        v = Math.sqrt((M * r * r) / Math.pow(r * r + e2, 1.5)),
+        ux = -Math.sin(a) * v + gauss() * (bulbe ? 0.22 : 0.04),
+        uz = Math.cos(a) * v + gauss() * (bulbe ? 0.22 : 0.04),
+        uy = gauss() * (bulbe ? 0.18 : 0.025),
+        [qx, qy, qz] = tourne(px, py, pz),
+        [wx, wy, wz] = tourne(ux, uy, uz);
+      ((X[i] = x0 + qx), (Y[i] = y0 + qy), (Z[i] = z0 + qz), (VX[i] = vx0 + wx), (VY[i] = vy0 + wy), (VZ[i] = vz0 + wz));
+      // température (K) : bulbes anciens orangés ; disque de la spirale tardive jeune et bleu, de plus en plus vers le
+      // bord, avec des étoiles très chaudes ; disque de la seconde galaxie ancien, jaune orangé
+      const f = borne(r / R, 0, 1),
+        h = hasard();
+      ((temperatures[i] = bleue
+        ? bulbe
+          ? 4800 + 1200 * h
+          : h < 0.2
+            ? 16000 + 14000 * hasard()
+            : 8000 + 9000 * f + 3000 * h
+        : bulbe
+          ? 3700 + 600 * h
+          : h < 0.04
+            ? 8000 + 4000 * hasard()
+            : 3600 + 1600 * f + 900 * h),
+        (sizes[i] = bulbe ? 1.9 + hasard() * 1.6 : 1.15 + hasard() * 1.55));
+    }
+  };
+  (disque(0, NA, x1, y1, z1, vx1, vy1, vz1, M1, 6.2, 0.24, 0.18, true),
+    disque(NA, N - NA, x2, y2, z2, vx2, vy2, vz2, M2, 5.1, -0.34, -0.22, false));
+  const frames = [],
+    bursts = [],
+    core1 = new Float32Array(NF * 3),
+    core2 = new Float32Array(NF * 3),
+    temps = new Float32Array(NF),
+    separations = new Float32Array(NF);
+  let t = 0;
+  for (let f = 0; f < NF; f++) {
+    const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) ((pos[i * 3] = X[i]), (pos[i * 3 + 1] = Y[i]), (pos[i * 3 + 2] = Z[i]));
+    (frames.push(pos),
+      bursts.push(new Float32Array(flambee)),
+      core1.set([x1, y1, z1], f * 3),
+      core2.set([x2, y2, z2], f * 3),
+      (temps[f] = t * P.maParUnite),
+      (separations[f] = Math.hypot(x2 - x1, y2 - y1, z2 - z1)));
+    const pas = f < P.bascule ? P.pas : P.pasApres;
+    for (let k = 0; k < pas; k++) {
+      // noyaux : gravité mutuelle adoucie + frottement dynamique de Chandrasekhar
+      const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1,
+        r2 = dx * dx + dy * dy + dz * dz + e2 * 2.2,
+        r = Math.sqrt(r2),
+        i3 = 1 / (r2 * r),
+        ux = vx1 - vx2, uy = vy1 - vy2, uz = vz1 - vz2,
+        u2 = ux * ux + uy * uy + uz * uz,
+        g = (P.frottement / (1 + (r / P.rHalo) ** 2)) / Math.pow(u2 + P.sigma2, 1.5);
+      ((vx1 += (dx * M2 * i3 - ux * g * M2) * dt),
+        (vy1 += (dy * M2 * i3 - uy * g * M2) * dt),
+        (vz1 += (dz * M2 * i3 - uz * g * M2) * dt),
+        (vx2 += (-dx * M1 * i3 + ux * g * M1) * dt),
+        (vy2 += (-dy * M1 * i3 + uy * g * M1) * dt),
+        (vz2 += (-dz * M1 * i3 + uz * g * M1) * dt),
+        (x1 += vx1 * dt), (y1 += vy1 * dt), (z1 += vz1 * dt),
+        (x2 += vx2 * dt), (y2 += vy2 * dt), (z2 += vz2 * dt),
+        (t += dt));
+      // étoiles-tests ; la « flambée » (formation d'étoiles) suit la compression de marée quand les noyaux se croisent
+      // vite et de près ; une fois fusionnés (vitesse relative nulle), le gaz est consommé et la flambée s'éteint
+      const proche = borne(1 - (Math.sqrt(r2) - 4) / 14, 0, 1) * borne(Math.sqrt(u2) / 1.1, 0, 1);
+      for (let i = 0; i < N; i++) {
+        const px = X[i], py = Y[i], pz = Z[i],
+          ax = x1 - px, ay = y1 - py, az = z1 - pz,
+          d1 = ax * ax + ay * ay + az * az + e2,
+          g1 = M1 / (d1 * Math.sqrt(d1)),
+          bx = x2 - px, by = y2 - py, bz = z2 - pz,
+          d2 = bx * bx + by * by + bz * bz + e2,
+          g2 = M2 / (d2 * Math.sqrt(d2));
+        ((VX[i] += (ax * g1 + bx * g2) * dt),
+          (VY[i] += (ay * g1 + by * g2) * dt),
+          (VZ[i] += (az * g1 + bz * g2) * dt),
+          (X[i] = px + VX[i] * dt),
+          (Y[i] = py + VY[i] * dt),
+          (Z[i] = pz + VZ[i] * dt));
+        // le gaz de chaque région se consume en formant des étoiles : le second passage flambe moins que le premier
+        const m = ((proche * Math.min(g1, g2)) / (Math.max(g1, g2) + 1e-4)) * 0.091 * gaz[i];
+        ((gaz[i] = Math.max(0, gaz[i] - m * 0.5)), (flambee[i] = Math.max(0, Math.min(1, flambee[i] * 0.988 + m))));
       }
     }
   }
-  return { frames: R, bursts: Z, core1: D, core2: Q, baseColors: y, sizes: K, pericenterFrame: et };
+  // repères du récit : premier passage, plus grand éloignement, fusion
+  let peri = 0;
+  for (let f = 1; f < NF * 0.65; f++) separations[f] < separations[peri] && (peri = f);
+  let apo = peri;
+  for (let f = peri; f < NF; f++) separations[f] > separations[apo] && (apo = f);
+  let fusion = NF - 1;
+  for (let f = apo; f < NF; f++)
+    if (separations[f] < 1.2) {
+      fusion = f;
+      break;
+    }
+  return {
+    frames, bursts, core1, core2, temperatures, sizes, temps, separations,
+    pericenterFrame: peri, apocentreFrame: apo, fusionFrame: fusion, nA: NA,
+  };
 }
-const SOURCE_TRAVAILLEUR_COLLISION = `(function(){"use strict";function Pt(l){let a=l>>>0;return function(){a|=0,a=a+1831565813|0;let n=Math.imul(a^a>>>15,1|a);return n=n+Math.imul(n^n>>>7,61|n)^n,((n^n>>>14)>>>0)/4294967296}}function vt(l,a,n){return Math.max(a,Math.min(n,l))}const r=9600,W=140,Ct=3,s=.068,k=1,Y=1.35,y=12,u=9.2;function Nt(){const l=Pt(197201),a=()=>{const e=Math.max(1e-6,l());return Math.sqrt(-2*Math.log(e))*Math.cos(2*Math.PI*l())};let n=-10.6,A=-1.1,F=5.3,d=.84,w=.08,S=-.08,b=13.2,q=1.4,T=-6.5,_=-1.06,g=-.1,E=.1;const et=y+u,pt=(y*d+u*_)/et,zt=(y*w+u*g)/et,At=(y*S+u*E)/et;d-=pt,w-=zt,S-=At,_-=pt,g-=zt,E-=At;const $=new Float32Array(r),tt=new Float32Array(r),st=new Float32Array(r),lt=new Float32Array(r),it=new Float32Array(r),Mt=new Float32Array(r),f=new Float32Array(r*3),Ft=new Float32Array(r),ht=new Float32Array(r),yt=5400,Rt=r-yt,dt=(e,m,ct,rt,c,P,C,N,B,R,I,D,G)=>{const M=Math.cos(I),O=Math.sin(I),Q=Math.cos(D),X=Math.sin(D);for(let U=0;U<m;U++){const t=e+U,o=U<m*.16,i=o?Math.pow(l(),1.8)*(R*.25):.45+Math.pow(l(),.78)*(R-.45),h=l()*Math.PI*2,Z=Math.cos(h)*i,j=Math.sin(h)*i,H=o?a()*.35:a()*(.09+.12*Math.exp(-i*.4)),J=Math.sqrt(k*B*i*i/Math.pow(i*i+Y,1.5)),v=-Math.sin(h)*J+a()*(o?.22:.04),K=Math.cos(h)*J+a()*(o?.22:.04),L=a()*(o?.18:.025),V=(Tt,_t,gt)=>{const It=Tt*Q-_t*X,Et=Tt*X+_t*Q,Dt=Et*M-gt*O,Ut=Et*O+gt*M;return[It,Dt,Ut]},[at,p,ut]=V(Z,H,j),[xt,ft,mt]=V(v,L,K);$[t]=ct+at,tt[t]=rt+p,st[t]=c+ut,lt[t]=P+xt,it[t]=C+ft,Mt[t]=N+mt;const z=vt(i/R,0,1);G==="blue"?(f[t*3]=o?1:.56+(1-z)*.4,f[t*3+1]=o?.86:.78+(1-z)*.14,f[t*3+2]=o?.62:1):(f[t*3]=o?1:.98-z*.22,f[t*3+1]=o?.82:.76+z*.12,f[t*3+2]=o?.52:.62+z*.35),Ft[t]=o?1.9+l()*1.6:1.15+l()*1.55}};dt(0,yt,n,A,F,d,w,S,y,6.2,.24,.18,"blue"),dt(yt,Rt,b,q,T,_,g,E,u,5.1,-.34,-.22,"gold");const wt=[],St=[],nt=new Float32Array(W*3),ot=new Float32Array(W*3);let bt=1/0,qt=35;for(let e=0;e<W;e++){const m=new Float32Array(r*3),ct=new Float32Array(r);for(let c=0;c<r;c++)m[c*3]=$[c],m[c*3+1]=tt[c],m[c*3+2]=st[c],ct[c]=ht[c];wt.push(m),St.push(ct),nt[e*3]=n,nt[e*3+1]=A,nt[e*3+2]=F,ot[e*3]=b,ot[e*3+1]=q,ot[e*3+2]=T;const rt=Math.hypot(b-n,q-A,T-F);rt<bt&&e<W*.65&&(bt=rt,qt=e);for(let c=0;c<Ct;c++){const P=b-n,C=q-A,N=T-F,B=P*P+C*C+N*N+Y*2.2,R=1/(B*Math.sqrt(B)),I=k*u*R,D=k*y*R,G=Math.sqrt(B),M=G<13?.016*Math.exp(-G*.16):0,O=d-_,Q=w-g,X=S-E;d+=(P*I-O*M)*s,w+=(C*I-Q*M)*s,S+=(N*I-X*M)*s,_+=(-P*D+O*M)*s,g+=(-C*D+Q*M)*s,E+=(-N*D+X*M)*s,n+=d*s,A+=w*s,F+=S*s,b+=_*s,q+=g*s,T+=E*s;const U=vt(1-(G-4)/14,0,1);for(let t=0;t<r;t++){const o=$[t],i=tt[t],h=st[t],Z=n-o,j=A-i,H=F-h,J=Z*Z+j*j+H*H+Y,v=k*y/(J*Math.sqrt(J)),K=b-o,L=q-i,V=T-h,at=K*K+L*L+V*V+Y,p=k*u/(at*Math.sqrt(at)),ut=Z*v+K*p,xt=j*v+L*p,ft=H*v+V*p;lt[t]+=ut*s,it[t]+=xt*s,Mt[t]+=ft*s,$[t]=o+lt[t]*s,tt[t]=i+it[t]*s,st[t]=h+Mt[t]*s;const mt=Math.min(v,p)/(Math.max(v,p)+1e-4),z=U*mt*1.4;ht[t]=Math.max(0,Math.min(1,ht[t]*.988+z*.065))}}}return{frames:wt,bursts:St,core1:nt,core2:ot,baseColors:f,sizes:Ft,pericenterFrame:qt}}const x=Nt();self.postMessage(x,{transfer:[...x.frames,...x.bursts,x.core1,x.core2,x.baseColors,x.sizes].map(l=>l.buffer)})})();
-`;
+// le Worker reçoit le même code (hasardGraine, borne, calculerCollision), pas une copie à part
+const SOURCE_TRAVAILLEUR_COLLISION = `(function(){"use strict";${hasardGraine};${borne};const PARAMS_COLLISION=${JSON.stringify(PARAMS_COLLISION)};${calculerCollision};const x=calculerCollision();self.postMessage(x,{transfer:[...x.frames,...x.bursts,x.core1,x.core2,x.temperatures,x.sizes,x.temps,x.separations].map(l=>l.buffer)})})();`;
 const BLOB_TRAVAILLEUR_COLLISION =
   typeof self < "u" &&
   self.Blob &&
@@ -996,17 +1388,26 @@ function TravailleurCollision(c) {
 }
 let collisionPrete = null;
 let travailleurCollision;
+const attenteCollision = new Set();
 function lancerCalculCollision() {
   if (!collisionPrete && !travailleurCollision)
     try {
       ((travailleurCollision = new TravailleurCollision()),
         (travailleurCollision.onmessage = ({ data: c }) => {
           ((collisionPrete = c), travailleurCollision.terminate(), (travailleurCollision = null));
+          for (const f of attenteCollision) f();
         }),
         (travailleurCollision.onerror = () => {
           (travailleurCollision?.terminate(), (travailleurCollision = null));
+          // sans Worker : calcul sur place, une seule fois
+          if (attenteCollision.size) {
+            collisionPrete = calculerCollision();
+            for (const f of attenteCollision) f();
+          }
         }));
-    } catch {}
+    } catch {
+      attenteCollision.size && ((collisionPrete = calculerCollision()), queueMicrotask(() => attenteCollision.forEach((f) => f())));
+    }
 }
 let SceneCollision = class {
   dprMultiplier = 1;
@@ -1031,18 +1432,28 @@ let SceneCollision = class {
   targetDist = 32;
   currentDist = 32;
   userInteracted = false;
+  pret = false;
   init(t, A, n) {
     ((this.scene = new THREE.Scene()),
       (this.camera = new THREE.PerspectiveCamera(44, A / n, 0.1, 500)),
-      (this.sim = collisionPrete ?? calculerCollision()),
-      (collisionPrete = null),
       (this.starGeom = new THREE.BufferGeometry()));
-    const p = new Float32Array(this.sim.frames[0]),
-      l = new Float32Array(this.sim.bursts[0]);
+    // la rencontre est calculée dans un Worker ; en attendant, l'état initial (calculé sur place, instantané) est montré
+    collisionPrete
+      ? ((this.sim = collisionPrete), (this.pret = true))
+      : ((this.sim = calculerCollision({ ...PARAMS_COLLISION, images: 1 })),
+        (this.attente = () => this.recevoir()),
+        attenteCollision.add(this.attente),
+        lancerCalculCollision());
+    const N = this.sim.sizes.length,
+      p = new Float32Array(this.sim.frames[0]),
+      l = new Float32Array(this.sim.bursts[0]),
+      c = new Float32Array(N * 3);
+    // couleurs des étoiles : corps noir (Planck × CIE) à leur température, encodé pour une cible 8 bits
+    for (let i = 0; i < N; i++) c.set(couleurPlanckSRGB(this.sim.temperatures[i]), i * 3);
     ((this.posAttr = new THREE.BufferAttribute(p, 3)),
       (this.burstAttr = new THREE.BufferAttribute(l, 1)),
       this.starGeom.setAttribute("position", this.posAttr),
-      this.starGeom.setAttribute("aColor", new THREE.BufferAttribute(this.sim.baseColors, 3)),
+      this.starGeom.setAttribute("aColor", new THREE.BufferAttribute(c, 3)),
       this.starGeom.setAttribute("aSize", new THREE.BufferAttribute(this.sim.sizes, 1)),
       this.starGeom.setAttribute("aBurst", this.burstAttr),
       (this.starMat = new THREE.ShaderMaterial({
@@ -1062,9 +1473,11 @@ let SceneCollision = class {
           vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
           float dist = max(6.0, -mvPos.z);
 
-          // Blend base stellar color toward magenta-pink H-II starburst where tidal compression occurs
-          vec3 starburstCol = vec3(1.0, 0.38, 0.72);
-          vColor = mix(aColor*mix(vec3(.33,.66,1.),vec3(1.,.51,.24),step(4800.,float(gl_VertexID))), starburstCol, aBurst * 0.78);
+          // flambée d'étoiles là où la marée comprime le gaz : régions H II (Hα rouge et Hβ, [O III]) : rose
+          vec3 starburstCol = vec3(1.0, 0.36, 0.6);
+          // la couleur intégrée d'un disque est plus saturée que celle d'une étoile isolée vue de près : renforcée
+          vec3 c = max(mix(vec3(dot(aColor, vec3(0.2126, 0.7152, 0.0722))), aColor, 2.8), 0.0);
+          vColor = mix(c, starburstCol, aBurst * 0.78);
           vAlpha = clamp(42.0 / (dist + 12.0), 0.32, 0.94) * (0.76 + aBurst * 0.35);
 
           float s = aSize * (1.0 + aBurst * 0.85);
@@ -1089,21 +1502,11 @@ let SceneCollision = class {
       })));
     const u = new THREE.Points(this.starGeom, this.starMat);
     this.scene.add(u);
-    const o = (d, O) => {
-      const I = new THREE.BufferGeometry();
-      I.setAttribute("position", new THREE.BufferAttribute(d, 3));
-      const b = new THREE.LineBasicMaterial({
-        color: O,
-        transparent: true,
-        opacity: 0.04,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      return new THREE.Line(I, b);
-    };
-    (this.scene.add(o(this.sim.core1, 8246268)),
-      this.scene.add(o(this.sim.core2, 16498468)),
-      (this.coreTex = this.createNucleusGlowTexture()));
+    // trajectoires des deux noyaux (segments doux)
+    this.trajectoires = new THREE.Group();
+    this.scene.add(this.trajectoires);
+    this.tracerTrajectoires();
+    this.coreTex = this.createNucleusGlowTexture();
     const i = new THREE.SpriteMaterial({
         map: this.coreTex,
         color: 14412542,
@@ -1128,6 +1531,20 @@ let SceneCollision = class {
       (this.bgStars = this.buildBackgroundStars()),
       this.scene.add(this.bgStars),
       this.sampleFrame(this.progress));
+  }
+  tracerTrajectoires() {
+    for (const o of [...this.trajectoires.children]) (this.trajectoires.remove(o), o.geometry.dispose(), o.material.dispose());
+    if (this.sim.core1.length < 6) return;
+    const seg = (c) => segmentsDe({ getAttribute: () => ({ array: c }) }, true);
+    this.trajectoires.add(
+      creerTraitsDoux(seg(this.sim.core1), { couleur: [0.49, 0.827, 0.988], opacite: 0.07, largeur: 1.4 }),
+      creerTraitsDoux(seg(this.sim.core2), { couleur: [0.984, 0.749, 0.141], opacite: 0.07, largeur: 1.4 }),
+    );
+  }
+  // la rencontre complète arrive du Worker : mêmes étoiles au départ, on garde l'instant montré
+  recevoir() {
+    if (!collisionPrete || this.pret || !this.posAttr) return;
+    ((this.sim = collisionPrete), (this.pret = true), attenteCollision.delete(this.attente), this.tracerTrajectoires(), this.sampleFrame(this.progress));
   }
   createNucleusGlowTexture() {
     const t = document.createElement("canvas");
@@ -1174,9 +1591,11 @@ let SceneCollision = class {
     );
   }
   sampleFrame(t) {
-    const A = borne(t, 0, 1) * (Jr - 1),
+    const NF = this.sim.frames.length,
+      N3 = this.posAttr.array.length,
+      A = borne(t, 0, 1) * (NF - 1),
       n = Math.floor(A),
-      p = Math.min(Jr - 1, n + 1),
+      p = Math.min(NF - 1, n + 1),
       l = A - n,
       u = this.sim.frames[n],
       o = this.sim.frames[p],
@@ -1184,8 +1603,8 @@ let SceneCollision = class {
       g = this.sim.bursts[p],
       d = this.posAttr.array,
       O = this.burstAttr.array;
-    for (let H = 0; H < oe * 3; H++) d[H] = u[H] + (o[H] - u[H]) * l;
-    for (let H = 0; H < oe; H++) O[H] = i[H] + (g[H] - i[H]) * l;
+    for (let H = 0; H < N3; H++) d[H] = u[H] + (o[H] - u[H]) * l;
+    for (let H = 0; H < N3 / 3; H++) O[H] = i[H] + (g[H] - i[H]) * l;
     ((this.posAttr.needsUpdate = true), (this.burstAttr.needsUpdate = true));
     const I = this.sim.core1,
       b = this.sim.core2;
@@ -1221,7 +1640,8 @@ let SceneCollision = class {
   }
   update(t, A, n) {
     (this.playing &&
-      ((this.progress += (t / 24) * this.speed),
+      this.pret &&
+      ((this.progress += (t / 27) * this.speed),
       this.progress > 1 && (this.progress -= 1),
       this.progress < 0 && (this.progress += 1),
       this.sampleFrame(this.progress)),
@@ -1242,22 +1662,33 @@ let SceneCollision = class {
     ),
       this.camera.lookAt(p, l, u),
       (this.starMat.uniforms.uPixelRatio.value = n.domElement.height / 680),
+      traitsDouxResolution(this.scene, n),
       n.render(this.scene, this.camera));
   }
   getTelemetry() {
-    const t = this.sim.pericenterFrame / (Jr - 1),
-      A = Math.round((this.progress - t) * 760),
+    const S = this.sim,
+      NF = S.frames.length,
+      F = borne(this.progress, 0, 1) * (NF - 1),
+      k = Math.floor(F),
+      tps = S.temps[k] + ((S.temps[Math.min(NF - 1, k + 1)] ?? S.temps[k]) - S.temps[k]) * (F - k),
+      A = Math.round(tps - S.temps[S.pericenterFrame] || 0),
       n = this.coreGlow1.position.distanceTo(this.coreGlow2.position),
       p = Math.round(n * 3.8);
     let l = "Approche gravitationnelle";
     return (
-      A > -35 && A < 45
-        ? (l = "Premier péricentre — Choc de marée")
-        : A >= 45 && A < 260
-          ? (l = "Pont & queues de marée (Toomre)")
-          : A >= 260 && A < 440
-            ? (l = "Ralentissement & flambée d’étoiles")
-            : A >= 440 && (l = "Second rapprochement & fusion"),
+      this.pret
+        ? F < S.pericenterFrame - 5
+          ? (l = "Approche gravitationnelle")
+          : F < S.pericenterFrame + 6
+            ? (l = "Premier passage — choc de marée")
+            : F < S.apocentreFrame
+              ? (l = "Ponts et queues de marée (Toomre)")
+              : F < S.fusionFrame - 10
+                ? (l = "Frottement dynamique : les noyaux retombent")
+                : F < S.fusionFrame + 4
+                  ? (l = "Second passage et fusion")
+                  : (l = "Une seule galaxie, frangée de ses queues")
+        : (l = "Calcul de la rencontre…"),
       {
         collision: {
           progress: this.progress,
@@ -1266,12 +1697,14 @@ let SceneCollision = class {
           speed: this.speed,
           phaseLabel: l,
           separationKpc: p,
+          ready: this.pret,
         },
       }
     );
   }
   dispose() {
-    (this.coreTex?.dispose(),
+    (attenteCollision.delete(this.attente),
+      this.coreTex?.dispose(),
       this.scene?.traverse((t) => {
         t.geometry && t.geometry.dispose();
         const A = t.material;

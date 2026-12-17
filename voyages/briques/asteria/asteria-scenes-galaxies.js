@@ -1,5 +1,14 @@
-/* Astéria — famille « Îles d'étoiles » : les quatre morphologies (SceneGalaxies) et l'optique indépendante
-   des disques stellaires (OptiqueDisques). Les photos de galaxies sont dans asteria-scenes-photos.js. */
+/* Astéria — famille « Îles d'étoiles » : les quatre morphologies (SceneGalaxies, qui reprend des « disques
+   stellaires » l'épaisseur, la vitesse et la courbe de rotation) et l'optique indépendante des disques (OptiqueDisques),
+   gardée tant que le catalogue la sert. Les photos de galaxies sont dans asteria-scenes-photos.js.
+   (Le modèle d'ondes de densité de Kalnajs, essayé au lot 6, n'a pas été gardé : moins beau que ces bras à ce coût.) */
+// vitesse de rotation (km/s) d'une spirale comme la Voie lactée : plate au-delà de quelques kpc (matière noire),
+// contre la chute képlérienne qu'on attendrait de la seule matière visible
+function courbeRotation(rKpc) {
+  const plate = 228 * (1 - Math.exp(-rKpc / 2.2)),
+    visible = 228 * Math.sqrt(Math.min(1, rKpc / 4.5)) * Math.pow(Math.max(1, rKpc / 4.5), -0.5);
+  return { plate, keplerienne: rKpc < 4.5 ? plate : visible };
+}
 const MORPHOLOGIES = {
   spiral: {
     name: "Spirale (type M51 / Sc)",
@@ -41,6 +50,9 @@ let SceneGalaxies = class {
   targetDist = 23;
   currentDist = 23;
   userInteracted = false;
+  epaisseur = 1;
+  vitesse = 1;
+  temps = 0;
   init(t, A, n) {
     ((this.scene = new THREE.Scene()),
       (this.camera = new THREE.PerspectiveCamera(44, A / n, 0.1, 400)),
@@ -307,7 +319,11 @@ let SceneGalaxies = class {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+        uniforms: {
+          uTime: { value: 0 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+          uThick: { value: 1 },
+        },
         vertexShader: `
         attribute vec3 aColor;
         attribute float aSize;
@@ -315,12 +331,14 @@ let SceneGalaxies = class {
 
         uniform float uTime;
         uniform float uPixelRatio;
+        uniform float uThick;
 
         varying vec3 vColor;
         varying float vAlpha;
 
         void main() {
           vec3 p = position;
+          p.y *= uThick;
           float omega = aOrbit.x;
           float phase = aOrbit.y;
           float vOsc = aOrbit.z;
@@ -428,10 +446,12 @@ let SceneGalaxies = class {
             uTime: { value: 0 },
             uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
             uEdgeFactor: { value: 0.5 },
+            uThick: { value: 1 },
           },
           vertexShader: `
           attribute float aSize;
           attribute vec2 aDust;
+          uniform float uThick;
           uniform float uTime;
           uniform float uPixelRatio;
           uniform float uEdgeFactor;
@@ -439,6 +459,7 @@ let SceneGalaxies = class {
 
           void main() {
             vec3 p = position;
+            p.y *= uThick;
             float ang = uTime * aDust.x;
             float c = cos(ang);
             float s = sin(ang);
@@ -487,7 +508,9 @@ let SceneGalaxies = class {
     if (t === "morphology" && typeof A == "string") {
       const n = A;
       n !== this.morphology && this.buildMorphology(n);
-    } else
+    } else if (t === "thick" || t === "epaisseur") this.epaisseur = borne(+A || 1, 0.4, 2.5);
+    else if (t === "speed" || t === "vitesse") this.vitesse = borne(+A, 0, 3);
+    else
       t === "viewPreset" &&
         typeof A == "string" &&
         ((this.userInteracted = true),
@@ -503,20 +526,25 @@ let SceneGalaxies = class {
       (this.currentAzimuth = amortir(this.currentAzimuth, this.targetAzimuth, 6.5, t)),
       (this.currentElevation = amortir(this.currentElevation, this.targetElevation, 6, t)),
       (this.currentDist = amortir(this.currentDist, this.targetDist, 6, t)));
-    const p = Math.cos(this.currentElevation);
+    // en portrait, la caméra recule pour garder la galaxie entière dans la largeur
+    const p = Math.cos(this.currentElevation),
+      D = this.currentDist / Math.min(1, this.camera.aspect * 1.25);
     (this.camera.position.set(
-      Math.sin(this.currentAzimuth) * p * this.currentDist,
-      Math.sin(this.currentElevation) * this.currentDist,
-      Math.cos(this.currentAzimuth) * p * this.currentDist,
+      Math.sin(this.currentAzimuth) * p * D,
+      Math.sin(this.currentElevation) * D,
+      Math.cos(this.currentAzimuth) * p * D,
     ),
       this.camera.lookAt(0, 0, 0));
     const l = n.domElement.height / 650;
-    (this.starMat && ((this.starMat.uniforms.uTime.value = A), (this.starMat.uniforms.uPixelRatio.value = l)),
-      this.dustMat &&
-        ((this.dustMat.uniforms.uTime.value = A),
-        (this.dustMat.uniforms.uPixelRatio.value = l),
-        (this.dustMat.uniforms.uEdgeFactor.value = Math.cos(this.currentElevation))),
-      n.render(this.scene, this.camera));
+    this.temps += t * this.vitesse;
+    // temps propre de la galaxie (réglage « vitesse », repris des disques stellaires)
+    for (const M of [this.starMat, this.dustMat])
+      if (M) {
+        const u = M.uniforms;
+        ((u.uTime.value = this.temps), (u.uPixelRatio.value = l));
+        ((u.uThick.value = this.epaisseur), u.uEdgeFactor && (u.uEdgeFactor.value = Math.cos(this.currentElevation)));
+      }
+    n.render(this.scene, this.camera);
   }
   getTelemetry() {
     const t = MORPHOLOGIES[this.morphology],
@@ -529,6 +557,19 @@ let SceneGalaxies = class {
         inclinationDeg: borne(A, 0, 90),
         viewPreset: this.viewPreset,
         dynamicsNote: t.dynamicsNote,
+        thick: this.epaisseur,
+        speed: this.vitesse,
+        // courbe de rotation (C12) : vitesse observée, plate, et chute képlérienne attendue de la matière visible
+        rotationCurve:
+          this.morphology === "spiral" || this.morphology === "barred"
+            ? [2, 4, 8, 12, 16, 20].map((r) => ({ rKpc: r, ...courbeRotation(r) }))
+            : null,
+        rotationNote:
+          this.morphology === "elliptical"
+            ? "Pas de rotation d’ensemble : des orbites en tous sens (dispersion des vitesses ≈ 300 km/s)"
+            : this.morphology === "irregular"
+              ? "Rotation lente et désordonnée (≈ 60 km/s)"
+              : "Courbe de rotation plate : ≈ 220 km/s de 5 à 20 kpc, quand la seule matière visible donnerait une chute képlérienne (≈ 110 km/s à 20 kpc) : la matière noire",
       },
     };
   }

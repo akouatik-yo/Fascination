@@ -1,0 +1,41 @@
+# En cours, idées et choses à faire — atelier des briques de Voyages
+
+À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
+Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
+
+maj : 17/12/2026 23:00 (Paris)
+
+## 1. En cours maintenant
+- **Astéria II (lot 6), assemblage final** par un agent (Sonnet, effort élevé) : retirer du catalogue les 8 entrées fusionnées (web, survey, tides, discs, lens, warp, orion, cloud → 29 destinations), supprimer le code mort, refaire l'onglet Sources (crédits complets, mot pour mot pour NASA/ESA et Solar System Scope), intégrer les 9 images générées (3 cadres, boussole, astrolabe, lunette, cartes Cinder/Pelagos/Mira), reconstruire et alléger `asteria-autonome.html`, fusionner les notes des agents dans `NOTES.md`. À la fin : relire (planches, nébuleuses identiques), commiter (l'autonome seulement s'il est allégé), livrer au commanditaire.
+- **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
+
+## 2. Modules — état
+| Module | Dossier | État | Reste |
+|---|---|---|---|
+| Lampe à lave | `briques/lave` | jugée « magnifique » sur tablette ; cœur SPH en WebAssembly SIMD (×2) ; Wake Lock, gestes, photo | sentir le geste rapide (un peu plus doux) ; proposer le portage WASM à l'auteur de lava plus tard |
+| Feu | `briques/feu` | Foyer, Front, Boule ; textures générées (pierre, briques, sole, écorce, lisière) | non essayé sur tablette ; son non écouté |
+| Sable | `briques/sable` | Dunes (lumière à l'heure, relief de l'erg généré), Archipel suspendu (mer de nuages, bronze, Lune réelle, planètes) | non essayé sur tablette |
+| Feux d'artifice | `briques/artifice` | magasin 127 pièces, bac à sable et compositeur génériques, décors étang et baie, sable de plage, Lune et planètes réelles | non essayé sur tablette ; son non écouté ; quelques halos légers au final |
+| Nimbus (lot 5) | `briques/nimbus` | 38 entrées, interface unique, lumière commune, tonnerre à distance, images générées, trame corrigée, planètes, éclipses | essai tablette annoncé par le commanditaire (fusion des 10 orages confirmée) |
+| Astéria II (lot 6) | `briques/asteria` | découpé en sources, React/Tailwind retirés, 4 agents faits, assemblage en cours | voir §1 |
+
+## 3. Attendu du commanditaire
+- Essais sur tablette (tous les modules ; Nimbus en priorité) et retours.
+- Choix sur `prefers-reduced-motion` (posé il y a longtemps ; Astéria et Nimbus le suivent déjà).
+- Rangement de ses dépôts publics, après quoi : transmettre le portage WebAssembly à l'auteur de `@cesarvenzac/lava` (sous MIT, à décider).
+- Ancienne clé de signature de l'APK présente sur la vieille branche publique `ccr-ba505dc0-e427km` (déclarée compromise et remplacée) : à traiter par lui ou Kurt, pas par l'atelier.
+- Prochains modules (il en a « plein »).
+
+## 4. Idées et pistes pour plus tard
+- **Astéria, reportées** : apports A4 (transition « en hublot ») pour un futur menu commun de Voyages ; B5 (ciel de Nimbus pour l'éclipse vue du sol) ; C12 (son des pulsars, transit d'une planète, fusion de deux trous noirs) ; élagage d'Astronomy Engine (−116 Ko possibles par brique).
+- **Nimbus, reportées** : B8 compositeur d'orage, B9 bac à sable de la foudre, C10 relier les orages d'Égide au ciel, A4–A8 ; autres expériences C11 (rayon vert, gloire, bobine Tesla, orage volcanique lié à la lave).
+- **Éclipses de Nimbus** : sobres ; zoomer davantage si le commanditaire le souhaite.
+- **Collision d'Astéria** : rose de la fusion peut-être à éteindre plus vite en fin de frise.
+- **Sources ouvertes (inventaire)** : advection MacCormack dans le feu, chemin WebGPU pour les briques lourdes, son en AudioWorklet, halo double Kawase à comparer — seulement si les mesures sur tablette le justifient ; chaîne APK vieillissante (affaire de Fascinations).
+- **Feu** : images de bois, de pierre et de bûches des archives du lot 2, désormais utilisables (en partie remplacées par des textures générées).
+- **Intégration future** : réunir les modules dans une application Voyages commune (menu, transitions, briques partagées : bac à sable, compositeur, lumière commune, éphémérides).
+
+## 5. Fichiers de référence
+- `voyages/CREDITS.md`, `BRIQUES.md`, `SOURCES-OUVERTES.md`, `IMAGES-GENEREES.md`, `file-images/`.
+- Document de présentation (visions, modules, briques) : artefact « Voyages et Fascinations : visions, modules et briques » (claude.ai).
+- Outils d'assemblage : chaque `NOTES.md` de brique ; artifice : scratchpad `lot4bis/outils/assembler.js` (à recréer si le conteneur est recyclé) ; nimbus et asteria : `construire.mjs` ; lave : `construire-wasm.sh`.

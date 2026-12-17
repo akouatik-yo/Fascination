@@ -1,5 +1,32 @@
 /* Astéria — famille « Nuages et poussières » : la nébuleuse H II (SceneNebuleuse), les volumes sur textures
-   (SceneNebuleuseVolume : Orion, Pléiades, Barnard 68, Hélice, Crabe) et l'optique des draperies (OptiqueDraperies). */
+   (SceneNebuleuseVolume : Orion, Pléiades, Hélice, Crabe), Barnard 68 calculé (SceneNebuleuseVolume, mode
+   « absorption ») et l'ancienne entrée des draperies (OptiqueDraperies), qui montre désormais la nébuleuse fusionnée.
+
+   Fusion « La nébuleuse » + « Les draperies de gaz » : on garde la nébuleuse (piliers sombres, voiles, parallaxe,
+   4 à 7 i/s) et on lui donne ce que les draperies avaient de mieux, les palettes de filtres : Hα · [O III]
+   (bicolore) et [S II] · Hα · [O III] (la « palette Hubble ») à côté des couleurs naturelles, qui restent le
+   rendu par défaut, inchangé ; et le maintien qui fait couler la matière. La marche de rayons plein écran des
+   draperies (0,3 à 0,4 i/s) est retirée. */
+
+// Fausses couleurs de filtres à bande étroite, tirées de l'image : Hα (656 nm) dans le rouge, [O III] (501 nm)
+// dans le vert-bleu, [S II] (672 nm) là où le rouge domine franchement (fronts d'ionisation).
+// Bicolore : R = Hα, V = B = [O III]. Palette Hubble : R = [S II], V = Hα, B = [O III] (l'or et le bleu).
+const GLSL_FILTRES = `
+uniform vec3 uPalette;
+vec3 filtres(vec3 c){
+  if (uPalette.x > 0.999) return c;
+  float ha = c.r;
+  float o3 = max(c.b, 0.5 * (c.g + c.b));
+  float s2 = c.r * smoothstep(0.02, 0.5, c.r - 0.6 * max(c.g, c.b));
+  vec3 hoo = vec3(ha * 1.08, o3 * 0.86, o3 * 1.02);
+  vec3 sho = vec3(0.62 * s2 + 0.5 * ha, ha * 0.9, o3 * 1.08);
+  return c * uPalette.x + hoo * uPalette.y + sho * uPalette.z;
+}`;
+const PALETTES_NEBULEUSE = [
+  { value: "vraies", label: "Couleurs naturelles" },
+  { value: "hao", label: "Hα · [O III]" },
+  { value: "tri", label: "[S II] · Hα · [O III]" },
+];
 let SceneNebuleuse = class {
   dprMultiplier = 1;
   scene;
@@ -14,6 +41,12 @@ let SceneNebuleuse = class {
   targetDepth = 0.25;
   currentDepth = 0.25;
   userInteracted = false;
+  // Filtres (reprise des draperies) : poids des trois rendus, animés vers la palette choisie
+  palette = "vraies";
+  uPalette = { value: new THREE.Vector3(1, 0, 0) };
+  // Maintien : la matière coule plus vite (reprise des draperies) ; temps propre des voiles
+  tenu = false;
+  tempsVoiles = 0;
   init(t, A, n) {
     ((this.scene = new THREE.Scene()),
       (this.camera = new THREE.PerspectiveCamera(48, A / n, 0.2, 220)),
@@ -50,6 +83,7 @@ let SceneNebuleuse = class {
           uPhase: { value: l },
           uTint: { value: u },
           uOpacity: { value: o },
+          uPalette: this.uPalette,
         },
         vertexShader: `
         varying vec2 vUv;
@@ -59,6 +93,7 @@ let SceneNebuleuse = class {
         }
       `,
         fragmentShader: `
+        ${GLSL_FILTRES}
         uniform sampler2D uMap;
         uniform float uTime;
         uniform float uPhase;
@@ -79,7 +114,7 @@ let SceneNebuleuse = class {
           float edge = (1.0-smoothstep(0.18, 0.5, length(centered)));
           float lum = dot(col, vec3(0.299, 0.587, 0.114));
           vec3 finalCol = pow(col, vec3(1.12)) * uTint * 1.15;
-          gl_FragColor = vec4(finalCol, clamp(lum * 1.45, 0.0, 1.0) * edge * uOpacity);
+          gl_FragColor = vec4(filtres(finalCol), clamp(lum * 1.45, 0.0, 1.0) * edge * uOpacity);
         }
       `,
       }),
@@ -95,7 +130,12 @@ let SceneNebuleuse = class {
         transparent: true,
         depthWrite: false,
         blending: THREE.NormalBlending,
-        uniforms: { uMap: { value: this.wispsTex }, uTime: { value: 0 }, uOpacity: { value: o } },
+        uniforms: {
+          uMap: { value: this.wispsTex },
+          uTime: { value: 0 },
+          uOpacity: { value: o },
+          uPalette: this.uPalette,
+        },
         vertexShader: `
         varying vec2 vUv;
         void main() {
@@ -104,6 +144,7 @@ let SceneNebuleuse = class {
         }
       `,
         fragmentShader: `
+        ${GLSL_FILTRES}
         uniform sampler2D uMap;
         uniform float uTime;
         uniform float uOpacity;
@@ -133,7 +174,7 @@ let SceneNebuleuse = class {
           float rim = smoothstep(0.32, 0.72, lum);
           color += vec3(0.14, 0.09, 0.04) * rim;
 
-          gl_FragColor = vec4(color, alpha);
+          gl_FragColor = vec4(filtres(color), alpha);
         }
       `,
       }),
@@ -149,7 +190,7 @@ let SceneNebuleuse = class {
         transparent: true,
         depthWrite: false,
         blending: THREE.NormalBlending,
-        uniforms: { uTime: { value: 0 }, uSeed: { value: u }, uOpacity: { value: o } },
+        uniforms: { uTime: { value: 0 }, uSeed: { value: u }, uOpacity: { value: o }, uPalette: this.uPalette },
         vertexShader: `
         varying vec2 vUv;
         void main() {
@@ -158,6 +199,7 @@ let SceneNebuleuse = class {
         }
       `,
         fragmentShader: `
+        ${GLSL_FILTRES}
         uniform float uTime;
         uniform float uSeed;
         uniform float uOpacity;
@@ -211,7 +253,7 @@ let SceneNebuleuse = class {
           vec3 col = dustColor + rimColor * rimBand * 0.85;
           float alpha = clamp(core * 0.94 + rimBand * 0.52, 0.0, 1.0) * uOpacity;
           if (alpha < 0.01) discard;
-          gl_FragColor = vec4(col, alpha);
+          gl_FragColor = vec4(filtres(col), alpha);
         }
       `,
       }),
@@ -314,8 +356,14 @@ let SceneNebuleuse = class {
   onPinch(t) {
     ((this.userInteracted = true), (this.targetDepth = borne(this.targetDepth + t * 0.35, 0, 1)));
   }
-  onHoldChange(t) {}
+  onHoldChange(t) {
+    this.tenu = !!t;
+  }
   setOption(t, A) {
+    if (t === "palette") {
+      PALETTES_NEBULEUSE.some((p) => p.value === A) && (this.palette = A);
+      return;
+    }
     t === "depthZoom" && typeof A == "number"
       ? ((this.userInteracted = true), (this.targetDepth = borne(A, 0, 1)))
       : t === "reset" &&
@@ -325,6 +373,12 @@ let SceneNebuleuse = class {
         (this.userInteracted = false));
   }
   update(t, A, n) {
+    // Palette : fondu d'environ une demi-seconde ; maintien : les voiles coulent 3,5 fois plus vite
+    const cible = PALETTES_NEBULEUSE.findIndex((p) => p.value === this.palette),
+      pal = this.uPalette.value;
+    (pal.set(amortir(pal.x, cible === 0 ? 1 : 0, 7, t), amortir(pal.y, cible === 1 ? 1 : 0, 7, t), amortir(pal.z, cible === 2 ? 1 : 0, 7, t)),
+      pal.x > 0.998 && cible === 0 && pal.set(1, 0, 0),
+      (this.tempsVoiles += this.tenu ? t * 2.5 : 0));
     (this.userInteracted ||
       ((this.targetPanX = Math.sin(A * 0.24) * 3.8),
       (this.targetPanY = Math.sin(A * 0.16) * 1.9),
@@ -337,7 +391,7 @@ let SceneNebuleuse = class {
       this.camera.lookAt(this.currentPanX * 0.18, this.currentPanY * 0.18, -6.5));
     const l = n.getPixelRatio();
     for (const u of this.animatedMats)
-      (u.uniforms.uTime && (u.uniforms.uTime.value = A),
+      (u.uniforms.uTime && (u.uniforms.uTime.value = u.uniforms.uPixelRatio ? A : A + this.tempsVoiles),
         u.uniforms.uPixelRatio && (u.uniforms.uPixelRatio.value = l));
     n.render(this.scene, this.camera);
   }
@@ -353,6 +407,22 @@ let SceneNebuleuse = class {
           parallaxX: this.currentPanX,
           parallaxY: this.currentPanY,
           layerFocus: t,
+        },
+        // Réglages génériques (même forme que les optiques) : le choix des filtres, dans les instruments
+        alt: {
+          status: [
+            {
+              label: "Couleurs :",
+              value:
+                this.palette === "vraies"
+                  ? "naturelles, le rose de l’hydrogène (Hα, Hβ) et le vert-bleu de l’oxygène [O III]"
+                  : this.palette === "hao"
+                    ? "filtres en bicolore, Hα en rouge, [O III] en bleu-vert"
+                    : "filtres en palette Hubble, [S II] en rouge, Hα en vert, [O III] en bleu",
+            },
+          ],
+          actions: [],
+          options: [{ type: "choice", key: "palette", label: "Filtres", value: this.palette, choices: PALETTES_NEBULEUSE }],
         },
       }
     );
@@ -414,19 +484,14 @@ const NEBULEUSES_VOLUME = {
     catalog: "Barnard 68 / LDN 57",
     type: "Globule sombre — nuage moléculaire absorbant",
     distance: "≈ 410 années-lumière",
-    texture: IMG_NEB_BARNARD68,
-    tint: [0.75, 0.58, 0.44],
+    texture: null,
+    tint: [1, 1, 1],
     accent: "#d6b48a",
-    colorNote: "Occultation observée — étoiles de fond masquées",
-    volumeNote: "Épaisseur et contours du volume reconstitués",
+    colorNote: "Extinction calculée (loi de Cardelli, R_V = 3,1) sur un champ d’étoiles du bulbe galactique",
+    volumeNote: "Globule de Bonnor-Ebert : colonne de poussière calculée pour chaque étoile de fond",
     mode: "absorption",
     initialDepth: 0.18,
-    layers: [
-      { z: -5.5, scale: 1.05, x: 0, y: 0, rot: 0, opacity: 0.84, absorb: true },
-      { z: -1.2, scale: 1, x: 0.18, y: -0.08, rot: -0.025, opacity: 0.96, absorb: true },
-      { z: 3.4, scale: 0.96, x: -0.12, y: 0.08, rot: 0.035, opacity: 0.76, absorb: true },
-      { z: 7.2, scale: 0.78, x: 0.6, y: -0.2, rot: -0.05, opacity: 0.4, absorb: true },
-    ],
+    layers: [],
   },
   helix: {
     id: "helix",
@@ -468,6 +533,49 @@ const NEBULEUSES_VOLUME = {
     ],
   },
 };
+// ── Barnard 68 : extinction de Cardelli, Clayton et Mathis (1989), R_V = 3,1, A_λ / A_V aux longueurs d'onde
+// effectives des canaux affichés : visible R 610 nm, V 550 nm, B 465 nm ; infrarouge K 2,15 µm, H 1,65 µm, J 1,25 µm
+// (affichés en rouge, vert, bleu).
+const EXTINCTION_VISIBLE = [0.89, 1.0, 1.234];
+const EXTINCTION_INFRAROUGE = [0.118, 0.18, 0.282];
+// Couleur d'un corps noir vue par l'œil : spectre de Planck × fonctions colorimétriques CIE 1931 (ajustement
+// multi-lobes de Wyman, Sloan et Shirley, 2013), puis sRGB linéaire normalisé (luminance 1).
+function couleurCorpsNoir(T) {
+  const g = (l, m, a, b) => Math.exp(-0.5 * ((l - m) / (l < m ? a : b)) ** 2);
+  let X = 0,
+    Y = 0,
+    Z = 0;
+  for (let l = 380; l <= 780; l += 5) {
+    const B = Math.pow(l, -5) / (Math.exp(1.4388e7 / (l * T)) - 1);
+    ((X += B * (1.056 * g(l, 599.8, 37.9, 31) + 0.362 * g(l, 442, 16, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2))),
+      (Y += B * (0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1))),
+      (Z += B * (1.217 * g(l, 437, 11.8, 36) + 0.681 * g(l, 459, 26, 13.8))));
+  }
+  const r = Math.max(0, 3.2406 * X - 1.5372 * Y - 0.4986 * Z),
+    v = Math.max(0, -0.9689 * X + 1.8758 * Y + 0.0415 * Z),
+    b = Math.max(0, 0.0557 * X - 0.204 * Y + 1.057 * Z),
+    L = 0.2126 * r + 0.7152 * v + 0.0722 * b;
+  return [r / L, v / L, b / L];
+}
+// Colonne de poussière (A_V) traversée par le rayon de l'observateur vers un point : distance du rayon au centre
+// du globule (à l'origine), rayon un peu irrégulier ; profil : cœur en exp(−3 s²) et enveloppe diffuse en exp(−1,2 s²)
+// (A_V ≈ 35 au centre, ≈ 2,7 au rayon, ≈ 1 à 1,2 rayon, ≈ 0,3 à 1,5 rayon : l'anneau d'étoiles rougies).
+const GLSL_GLOBULE = `
+uniform vec3 uK;uniform float uAV,uIR;
+float hashGlobule(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float bruitGlobule(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
+ return mix(mix(hashGlobule(i),hashGlobule(i+vec2(1,0)),u.x),mix(hashGlobule(i+vec2(0,1)),hashGlobule(i+vec2(1,1)),u.x),u.y);}
+float colonne(vec3 C,vec3 S){
+ vec3 d=S-C;float L=length(d);d/=L;
+ float tc=-dot(C,d);
+ if(L<tc)return 0.;
+ vec3 w=C+d*tc;
+ float th=atan(w.y,w.x);
+ float R=3.6*(1.+.07*sin(2.*th+.6)+.05*sin(3.*th+2.1)+.025*sin(5.*th+.4));
+ float s=length(w)/R;
+ float n=bruitGlobule(w.xy*1.3+7.)*.6+bruitGlobule(w.xy*3.1+2.)*.4;
+ return uAV*(exp(-3.*s*s)+.115*exp(-1.2*s*s))*(.84+.32*n);
+}`;
 class SceneNebuleuseVolume {
   dprMultiplier = 0.95;
   cfg;
@@ -496,27 +604,16 @@ class SceneNebuleuseVolume {
       this.camera.position.set(0, 0, 19),
       (this.root = new THREE.Group()),
       this.scene.add(this.root));
+    if (this.cfg.mode === "absorption") return this.buildBarnard68();
     const p = new THREE.TextureLoader();
-    if (
-      ((this.texture = p.load(this.cfg.texture)),
+    ((this.texture = p.load(this.cfg.texture)),
       (this.texture.colorSpace = THREE.SRGBColorSpace),
       (this.texture.minFilter = THREE.LinearMipmapLinearFilter),
       (this.texture.generateMipmaps = true),
-      this.cfg.mode === "absorption")
-    ) {
-      this.scene.add(this.buildStarLayer(17e3, -40, -10, 47, 0.88, 167));
-      const l = this.makeLayerMaterial(0.86, false, 1.73),
-        u = new THREE.Mesh(new THREE.PlaneGeometry(33, 33), l);
-      ((u.position.z = -7), (u.renderOrder = 1), this.root.add(u));
-    }
-    (this.scene.add(this.buildStarLayer(2300, -38, -18, 62, 0.75, 711)),
+      this.scene.add(this.buildStarLayer(2300, -38, -18, 62, 0.75, 711)),
       this.scene.add(this.buildStarLayer(650, -14, 10, 28, 1, 919)),
       this.cfg.layers.forEach((l, u) => {
-        const o = this.makeLayerMaterial(
-            l.opacity * (this.cfg.mode === "absorption" ? 0.62 : 1),
-            !!l.absorb,
-            u * 1.73,
-          ),
+        const o = this.makeLayerMaterial(l.opacity, !!l.absorb, u * 1.73),
           i = new THREE.Mesh(new THREE.PlaneGeometry(19 * l.scale, 19 * l.scale), o);
         (i.position.set(l.x, l.y, l.z),
           (i.rotation.z = l.rot),
@@ -530,6 +627,113 @@ class SceneNebuleuseVolume {
         (this.addBeacon(0, 0.1, -2, 14742270, 1.15), this.addBeacon(-2.8, -1.4, 2.8, 16766629, 0.48)),
       this.cfg.mode === "shell" && this.addBeacon(0, 0, 0.8, 16777215, 0.68),
       this.cfg.mode === "remnant" && this.addBeacon(0.35, -0.15, 1.2, 14412542, 0.52));
+  }
+  /* Barnard 68 (C7) : un globule sombre ne se voit que devant un fond dense. Il est posé devant un champ
+     d'étoiles du bulbe galactique (Ophiuchus) : 80 000 étoiles derrière lui, une lueur d'étoiles non
+     résolues, quelques étoiles devant. Pour chaque étoile, la colonne de poussière traversée est calculée
+     (distance du rayon au centre du globule, cœur et enveloppe diffuse, A_V ≈ 35 au centre comme le vrai B68),
+     puis l'extinction par canal suit la loi de Cardelli, Clayton et Mathis (R_V = 3,1) : le bord du nuage rougit
+     les étoiles avant de les éteindre. Au maintien (ou avec le réglage), la vue passe en infrarouge proche
+     (J, H, K en bleu, vert, rouge) : l'extinction y est 5 à 8 fois plus faible, les étoiles réapparaissent,
+     rougies, à travers le nuage, comme sur les vraies observations. Couleurs des étoiles : corps noir × CIE 1931. */
+  buildBarnard68() {
+    this.ir = false;
+    this.tenu = false;
+    this.uIR = { value: 0 };
+    const k = { value: new THREE.Vector3(...EXTINCTION_VISIBLE) },
+      av = { value: 31 };
+    this.uK = k;
+    const commun = { uK: k, uAV: av, uIR: this.uIR, uRes: { value: 800 } };
+    this.uRes = commun.uRes;
+    const o = hasardGraine(68),
+      etoiles = (nb, zMin, zMax, devant) => {
+        const pos = new Float32Array(nb * 3),
+          coul = new Float32Array(nb * 3),
+          flux = new Float32Array(nb);
+        for (let i = 0; i < nb; i++) {
+          const z = zMin + o() * (zMax - zMin),
+            D = 18 - z;
+          ((pos[i * 3] = (o() * 2 - 1) * (0.86 * D + 9)),
+            (pos[i * 3 + 1] = (o() * 2 - 1) * (0.62 * D + 7)),
+            (pos[i * 3 + 2] = z));
+          // champ du bulbe : étoiles G et F du disque devant le bulbe, géantes K, quelques A, B et M
+          const r = o(),
+            T =
+              r < 0.34
+                ? 5200 + o() * 800
+                : r < 0.6
+                  ? 6000 + o() * 1500
+                  : r < 0.85
+                    ? 4200 + o() * 1000
+                    : r < 0.95
+                      ? 7500 + o() * 9000
+                      : 3300 + o() * 800,
+            c = couleurCorpsNoir(T);
+          coul.set(c, i * 3);
+          // magnitudes : beaucoup d'étoiles faibles (N(<m) ∝ 10^(0,32 m)), éclat relatif en flux
+          const m = Math.min(10, 10 + Math.log10(Math.max(1e-6, o())) / 0.32);
+          flux[i] = Math.pow(10, -0.4 * m) * (devant ? 600 : 900) * (1 + 0.4 * Math.exp(-((pos[i * 3 + 1] + 0.3 * pos[i * 3]) ** 2) / (2 * (0.5 * D) ** 2)));
+        }
+        const g = new THREE.BufferGeometry();
+        (g.setAttribute("position", new THREE.BufferAttribute(pos, 3)),
+          g.setAttribute("teinte", new THREE.BufferAttribute(coul, 3)),
+          g.setAttribute("flux", new THREE.BufferAttribute(flux, 1)));
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: commun,
+          vertexShader: `
+          ${GLSL_GLOBULE}
+          attribute vec3 teinte;attribute float flux;uniform float uRes;
+          varying vec3 vCol;
+          void main(){
+            vec4 w=modelMatrix*vec4(position,1.);
+            float a=colonne(cameraPosition,w.xyz);
+            vec3 t=exp(-.921*a*uK);
+            vec3 c=mix(teinte,mix(teinte,vec3(.9,.92,.95),.45),uIR)*flux*t;
+            float l=dot(c,vec3(.3,.5,.2));
+            vec4 mv=viewMatrix*w;
+            gl_Position=projectionMatrix*mv;
+            if(l<.004){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;vCol=vec3(0.);return;}
+            float px=uRes/800.;
+            float s=clamp((1.1+1.5*sqrt(l))*px,1.,8.*px);
+            gl_PointSize=s;
+            vCol=c/(.62*s*s);
+          }`,
+          fragmentShader: `
+          varying vec3 vCol;
+          void main(){
+            vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;
+            vec3 c=vCol*(exp(-d*4.5)+.06*exp(-d*2.))*1.15;
+            gl_FragColor=vec4(1.-exp(-c*1.5),1.);
+          }`,
+        });
+        const pts = new THREE.Points(g, mat);
+        return ((pts.renderOrder = devant ? 6 : 1), (pts.frustumCulled = false), pts);
+      };
+    // lueur des étoiles non résolues du bulbe, avec ses propres bandes sombres lointaines
+    const lueur = new THREE.ShaderMaterial({
+      depthWrite: false,
+      uniforms: commun,
+      vertexShader: `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `
+      ${GLSL_GLOBULE}
+      varying vec3 vW;
+      void main(){
+        vec2 p=vW.xy*.018;
+        float f=bruitGlobule(p*2.)*.5+bruitGlobule(p*4.3+3.)*.3+bruitGlobule(p*9.1+7.)*.2;
+        float bande=smoothstep(.28,.7,bruitGlobule(p*1.6+vec2(4.,1.))+.25*bruitGlobule(p*5.+1.));
+        float g=(.55+.75*f)*mix(1.,.35,bande)*(.75+.5*exp(-pow((vW.y+.3*vW.x)/60.,2.)));
+        vec3 c=vec3(1.,.82,.62)*g*.09;
+        float a=colonne(cameraPosition,vW);
+        c*=exp(-.921*a*uK);
+        gl_FragColor=vec4(c,1.);
+      }`,
+    });
+    const fond = new THREE.Mesh(new THREE.PlaneGeometry(250, 180), lueur);
+    ((fond.position.z = -78), (fond.renderOrder = 0), this.scene.add(fond));
+    (this.scene.add(etoiles(8e4, -76, -14, false)), this.scene.add(etoiles(700, 3, 15, true)));
   }
   makeLayerMaterial(t, A, n) {
     const p = new THREE.ShaderMaterial({
@@ -798,8 +1002,11 @@ class SceneNebuleuseVolume {
   onPinch(t) {
     ((this.userInteracted = true), (this.targetDepth = borne(this.targetDepth + t * 0.38, 0, 1)));
   }
-  onHoldChange(t) {}
+  onHoldChange(t) {
+    this.tenu = !!t;
+  }
   setOption(t, A) {
+    if (t === "infrarouge") return void (this.ir = !!A);
     t === "depthZoom" && typeof A == "number"
       ? ((this.userInteracted = true), (this.targetDepth = borne(A, 0, 1)))
       : t === "reset" &&
@@ -816,7 +1023,14 @@ class SceneNebuleuseVolume {
       (this.currentPanX = amortir(this.currentPanX, this.targetPanX, 4, t)),
       (this.currentPanY = amortir(this.currentPanY, this.targetPanY, 4, t)),
       (this.currentDepth = amortir(this.currentDepth, this.targetDepth, 4, t)));
-    const p = 20 - this.currentDepth * 12.5;
+    let p = 20 - this.currentDepth * 12.5;
+    if (this.cfg.mode === "absorption") {
+      // en portrait, on recule pour garder le globule entier avec son anneau d'étoiles rougies
+      p /= Math.min(1, this.camera.aspect * 1.3);
+      const v = (this.uIR.value = amortir(this.uIR.value, this.ir || this.tenu ? 1 : 0, 5, t));
+      (this.uK.value.set(...EXTINCTION_VISIBLE.map((k, i) => melange(k, EXTINCTION_INFRAROUGE[i], v))),
+        (this.uRes.value = n.domElement.height));
+    }
     (this.camera.position.set(this.currentPanX * 1.15, this.currentPanY, p),
       this.camera.lookAt(this.currentPanX * 0.12, this.currentPanY * 0.12, -2));
     for (const l of this.materials) l.uniforms.uTime && (l.uniforms.uTime.value = A);
@@ -829,7 +1043,7 @@ class SceneNebuleuseVolume {
     let t = "Vue d’ensemble";
     return (
       this.cfg.mode === "absorption"
-        ? (t = this.currentDepth > 0.5 ? "Bord du nuage & étoiles occultées" : "Silhouette absorbante")
+        ? (t = this.uIR.value > 0.5 ? "Étoiles rougies vues à travers le nuage" : this.currentDepth > 0.5 ? "Bord du nuage, étoiles rougies" : "Silhouette sur le bulbe galactique")
         : this.cfg.mode === "shell"
           ? (t = this.currentDepth > 0.5 ? "Filaments de la coquille interne" : "Enveloppes elliptiques")
           : this.cfg.mode === "reflection"
@@ -838,6 +1052,19 @@ class SceneNebuleuseVolume {
               ? (t = this.currentDepth > 0.5 ? "Réseau de filaments & pulsar" : "Plasma diffus du rémanent")
               : (t = this.currentDepth > 0.5 ? "Parois de la cavité & piliers sombres" : "Cavité du Trapèze"),
       {
+        ...(this.cfg.mode === "absorption" && {
+          alt: {
+            status: [
+              { label: "Au centre, la poussière éteint", value: "35 magnitudes en lumière visible, 4 en infrarouge (bande K)" },
+              {
+                label: "vue :",
+                value: this.uIR.value > 0.5 ? "infrarouge proche (J, H, K)" : "lumière visible (maintiens pour l’infrarouge)",
+              },
+            ],
+            actions: [],
+            options: [{ type: "toggle", key: "infrarouge", label: "Infrarouge", value: !!this.ir }],
+          },
+        }),
         nebulaGallery: {
           objectId: this.cfg.id,
           name: this.cfg.name,
@@ -864,317 +1091,52 @@ class SceneNebuleuseVolume {
       }));
   }
 }
-const XV = 64;
-function vV(c = 5) {
-  const t = hasardGraine2(c),
-    A = XV,
-    n = [4, 8, 16],
-    p = [0.5, 0.3, 0.2],
-    l = n.map((I) => {
-      const b = new Float32Array(I * I * I);
-      for (let H = 0; H < b.length; H++) b[H] = t();
-      return b;
-    }),
-    u = new Float32Array(A * A * A);
-  let o = 1 / 0,
-    i = -1 / 0;
-  const g = (I) => I * I * (3 - 2 * I);
-  for (let I = 0; I < A; I++)
-    for (let b = 0; b < A; b++)
-      for (let H = 0; H < A; H++) {
-        let B = 0;
-        for (let j = 0; j < n.length; j++) {
-          const T = n[j],
-            W = l[j],
-            m = (H / A) * T,
-            U = (b / A) * T,
-            V = (I / A) * T,
-            J = Math.floor(m),
-            C = Math.floor(U),
-            y = Math.floor(V),
-            K = g(m - J),
-            P = g(U - C),
-            M = g(V - y),
-            E = (et, at, h) => W[((h % T) * T + (at % T)) * T + (et % T)],
-            z = E(J, C, y) * (1 - K) + E(J + 1, C, y) * K,
-            R = E(J, C + 1, y) * (1 - K) + E(J + 1, C + 1, y) * K,
-            Z = E(J, C, y + 1) * (1 - K) + E(J + 1, C, y + 1) * K,
-            D = E(J, C + 1, y + 1) * (1 - K) + E(J + 1, C + 1, y + 1) * K,
-            Q = z * (1 - P) + R * P,
-            nt = Z * (1 - P) + D * P;
-          B += p[j] * (Q * (1 - M) + nt * M);
-        }
-        ((u[(I * A + b) * A + H] = B), (o = Math.min(o, B)), (i = Math.max(i, B)));
-      }
-  const d = new Uint8Array(u.length);
-  for (let I = 0; I < u.length; I++) d[I] = Math.round(((u[I] - o) / (i - o)) * 255);
-  const O = new THREE.Data3DTexture(d, A, A, A);
-  return (
-    (O.format = THREE.RedFormat),
-    (O.type = THREE.UnsignedByteType),
-    (O.minFilter = THREE.LinearFilter),
-    (O.magFilter = THREE.LinearFilter),
-    (O.wrapS = THREE.RepeatWrapping),
-    (O.wrapT = THREE.RepeatWrapping),
-    (O.wrapR = THREE.RepeatWrapping),
-    (O.unpackAlignment = 1),
-    (O.needsUpdate = true),
-    O
-  );
-}
-const _V = `
-uniform sampler3D uNoise;
-uniform sampler2D uTex;
-uniform vec2 uRes;
-uniform vec3 uCam;
-uniform float uFocal;
-uniform float uTime;
-uniform float uFlow;
-uniform float uPalette;
-uniform float uStars;
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float nfbm(vec3 p) {
-  return 0.5 * texture(uNoise, p).r + 0.3 * texture(uNoise, p * 2.03 + 0.37).r + 0.2 * texture(uNoise, p * 4.1 + 0.71).r;
-}
-
-float envelope(vec3 p) {
-  float radial = smoothstep(30.0, 4.0, length(p.xy * vec2(0.8, 1.0)));
-  float front = smoothstep(-4.0, -14.0, p.z);
-  float back = smoothstep(-84.0, -64.0, p.z);
-  return radial * front * back;
-}
-
-float density(vec3 p) {
-  float env = envelope(p);
-  if (env < 0.002) return 0.0;
-  vec3 q = p * 0.045;
-  vec3 w = vec3(
-    nfbm(q + vec3(0.0, uTime * 0.004 * uFlow, 0.0)),
-    nfbm(q + vec3(5.2, 1.3, 2.8)),
-    nfbm(q + vec3(1.7, 9.2, 4.1))
-  );
-  float f = nfbm(q + (w - 0.5) * 1.8);
-  return env * smoothstep(0.5, 0.8, f);
-}
-
-float dust(vec3 p) {
-  float env = envelope(p);
-  if (env < 0.002) return 0.0;
-  vec3 q = p * 0.07 + vec3(3.1, 0.7, 1.2);
-  vec3 w = vec3(nfbm(q * 1.7), nfbm(q * 1.7 + 4.0), 0.0);
-  float f = nfbm(q + 0.7 * (w - 0.5));
-  return env * smoothstep(0.56, 0.82, f);
-}
-
-vec3 palette(vec3 p) {
-  float h = nfbm(p * 0.03 + 9.0);
-  vec3 ha = vec3(1.0, 0.2, 0.26);
-  vec3 oiii = vec3(0.16, 0.9, 0.78);
-  vec3 sii = vec3(0.8, 0.1, 0.08);
-  if (uPalette < 0.5) return mix(ha, oiii, smoothstep(0.42, 0.7, h));
-  return mix(mix(sii, ha, smoothstep(0.4, 0.6, h)), oiii, smoothstep(0.6, 0.82, h));
-}
-
-// Trois plans d'étoiles à des profondeurs différentes : leur parallaxe révèle la profondeur
-vec3 stars(vec3 ro, vec3 rd) {
-  vec3 col = vec3(0.0);
-  for (int L = 0; L < 3; L++) {
-    float fl = float(L);
-    float zPlane = ro.z - (12.0 + 18.0 * fl);
-    float tt = (zPlane - ro.z) / rd.z;
-    vec3 hit = ro + rd * tt;
-    float scale = 12.0 + fl * 6.0;
-    vec2 g = hit.xy * scale;
-    vec2 id = floor(g);
-    vec2 f = fract(g) - 0.5;
-    float h = hash21(id + fl * 17.0);
-    if (h > 0.6) {
-      vec2 off = vec2(hash21(id + 3.1), hash21(id + 7.7)) - 0.5;
-      float dd = length(f - off * 0.55);
-      float size = mix(0.035, 0.07, hash21(id + 11.0)) * (1.0 + fl * 0.4);
-      float s = 1.0-smoothstep(size*.25,size,dd);
-      float bright = pow(hash21(id + 2.0), 2.5) * (1.3 - 0.3 * fl);
-      vec3 c = mix(vec3(1.0, 0.86, 0.7), vec3(0.72, 0.86, 1.0), hash21(id + 5.0));
-      col += c * s * bright;
-    }
-  }
-  return col;
-}
-
-void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
-  vec3 ro = uCam;
-  vec3 rd = normalize(vec3(uv * uFocal, -1.0));
-
-  vec3 acc = vec3(0.0);
-  float T = 1.0;
-  float t = 0.5;
-  float dt = 1.9;
-  for (int i = 0; i < 44; i++) {
-    vec3 p = ro + rd * t;
-    float d = density(p);
-    vec2 gap=uv-vec2(.13*cos(ro.z*.07),.1*sin(ro.z*.05));
-    float sweep=gap.y-.38*gap.x-.145*sin(5.*gap.x+ro.x*.15+t*.037);
-    float ridge=exp(-11.*sweep*sweep);
-    d*=.072+1.35*ridge;
-    float du = dust(p)*(.36+.72*ridge);
-    if (d > 0.003 || du > 0.003) {
-      float ab = du * 2.2 + d * 0.22;
-      acc += T * palette(p) * d * 2.4 * dt;
-      // Poussière éclairée par les étoiles voisines : lueur bleutée discrète
-      acc += T * vec3(0.22, 0.32, 0.6) * du * 0.07 * dt;
-      T *= exp(-ab * dt);
-      if (T < 0.015) break;
-    }
-    t += dt;
-  }
-
-  // Fond : texture nébuleuse générée, très discrète, derrière le volume
-  float tt = (ro.z - 70.0 - ro.z) / rd.z;
-  vec3 hit = ro + rd * tt;
-  vec3 backdrop = texture(uTex, fract(hit.xy * 0.012 + 0.5)).rgb * 0.22;
-  vec3 starLayer = uStars > 0.5 ? stars(ro, rd) : vec3(0.0);
-  vec3 col = (backdrop + starLayer) * T + acc;
-  col+=starLayer*1.6;
-  col=mix(col*vec3(1.34,.73,.68),col.bgr*vec3(.61,1.08,1.56),smoothstep(-.4,.42,uv.x+.14*sin(7.*uv.y+ro.x*.22)));
-  for(int i=0;i<7;i++){
-    float a=float(i);
-    vec2 diff=uv-vec2(.57*sin(9.4*a+1.),.29*cos(26.*a))+.0025*ro.xy;
-    float d=length(diff);
-    float glow=exp(-d*19.)*.76+exp(-d*123.)*9.+exp(-d*45.-min(abs(diff.x),abs(diff.y))*600.)*3.;
-    col+=mix(vec3(1.,.58,.22),vec3(.32,.68,1.),.5+.5*cos(a*7.))*glow;
-  }
-
-  // Compression douce : garde des noirs profonds et des hautes lumières lisibles
-  col = 1.0 - exp(-col * 0.145);
-  col = pow(col, vec3(0.95));
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
+/* L'ancienne entrée « Les draperies de gaz » (catalogue : « cloud ») : en attendant son retrait du catalogue,
+   elle montre la nébuleuse fusionnée, en palette bicolore (le rendu par défaut des draperies), au lieu de la
+   marche de rayons plein écran. Même contrat d'optique (init, frame, options, actions, status). */
 class OptiqueDraperies {
   id = "nebula";
   number = 4;
   title = "La nébuleuse";
   subtitle = "Replis éclairés, voiles ténus et poussière dense, vus à plusieurs profondeurs";
-  gestures =
-    "Glisse : se déplacer dans le nuage · Pince : avancer ou reculer · Maintiens : faire couler la matière";
-  nature =
-    "Mise en scène : nébuleuse d'émission de type Orion, en fausses couleurs ; volume raymarché sur GPU. Texture d'appoint générée par IA.";
-  options = [
-    {
-      type: "choice",
-      key: "palette",
-      label: "Palette",
-      value: "hao",
-      choices: [
-        { value: "hao", label: "Hα · OIII" },
-        { value: "tri", label: "SII · Hα · OIII" },
-      ],
-    },
-    { type: "range", key: "flow", label: "Écoulement", min: 0, max: 3, step: 0.05, value: 1 },
-    { type: "toggle", key: "stars", label: "Étoiles en plans", value: true },
-    { type: "toggle", key: "drift", label: "Dérive lente", value: true },
-  ];
+  gestures = "Glisse : se déplacer dans le nuage · Pince : avancer ou reculer · Maintiens : faire couler la matière";
+  nature = "Mise en scène : nébuleuse d'émission en strates, en couleurs naturelles ou en palettes de filtres.";
+  options = [{ type: "choice", key: "palette", label: "Filtres", value: "hao", choices: PALETTES_NEBULEUSE }];
   actions = [{ id: "home", label: "Recentrer" }];
   renderer;
-  pass;
-  noise;
-  tex;
-  cam = new THREE.Vector3(0, 0, 0);
-  camGoal = new THREE.Vector3(0, 0, 0);
-  focal = 0.9;
-  focalGoal = 0.9;
-  time = 0;
-  palette = "hao";
-  flow = 1;
-  showStars = true;
-  drift = true;
-  phase = 0;
+  scene;
+  w = 0;
+  h = 0;
   init(t, A) {
-    ((this.renderer = A),
-      (this.noise = vV(5)),
-      (this.tex = new THREE.Texture()),
-      new THREE.TextureLoader().load(IMG_TRANSITION_POUSSIERE, (n) => {
-        ((n.needsUpdate = true), (this.tex.image = n.image), (this.tex.needsUpdate = true));
-      }),
-      (this.tex.wrapS = this.tex.wrapT = THREE.RepeatWrapping),
-      (this.pass = materiauPleinEcran(_V, {
-        uNoise: { value: this.noise },
-        uTex: { value: this.tex },
-        uRes: { value: new THREE.Vector2(1, 1) },
-        uCam: { value: this.cam },
-        uFocal: { value: this.focal },
-        uTime: { value: 0 },
-        uFlow: { value: this.flow },
-        uPalette: { value: 0 },
-        uStars: { value: 1 },
-      })));
+    ((this.renderer = A), (this.scene = new SceneNebuleuse()));
   }
   frame(t) {
-    const { dt: A, input: n } = t;
-    this.time += A;
-    const p = this.pass.material.uniforms;
-    if (n.dx || n.dy) {
-      const g = this.focal * 0.012;
-      ((this.camGoal.x = borne2(this.camGoal.x - n.dx * g, -14, 14)),
-        (this.camGoal.y = borne2(this.camGoal.y + n.dy * g, -10, 10)));
-    }
-    n.pinch !== 1 && (this.camGoal.z = borne2(this.camGoal.z - Math.log(n.pinch) * 14, -10, 16));
-    const l = n.holding ? (n.holdTime > 0.3 ? 3.5 : 1.8) : 1;
-    ((this.phase += A * this.flow * l),
-      this.drift &&
-        ((this.camGoal.x += Math.sin(this.time * 0.07) * A * 0.25),
-        (this.camGoal.y += Math.cos(this.time * 0.05) * A * 0.15)));
-    const u = 1 - Math.exp(-A * 3);
-    (this.cam.lerp(this.camGoal, u),
-      (this.focal += (this.focalGoal - this.focal) * u),
-      (p.uCam.value = this.cam),
-      (p.uFocal.value = this.focal),
-      (p.uTime.value = this.phase),
-      (p.uFlow.value = 1),
-      (p.uPalette.value = this.palette === "tri" ? 1 : 0),
-      (p.uStars.value = this.showStars ? 1 : 0));
-    const o = t.width * t.pixelRatio,
-      i = t.height * t.pixelRatio;
-    (p.uRes.value.set(o, i),
-      this.renderer.setClearColor(0, 1),
-      this.renderer.render(this.pass.scene, this.pass.camera));
+    const { dt: A, time: p, input: n } = t;
+    (this.w
+      ? (this.w !== t.width || this.h !== t.height) && this.scene.resize(t.width, t.height)
+      : (this.scene.init(this.renderer, t.width, t.height),
+        this.scene.setOption("palette", this.options[0].value),
+        this.scene.uPalette.value.set(0, 1, 0)),
+      (this.w = t.width),
+      (this.h = t.height),
+      (n.dx || n.dy) && this.scene.onDrag(n.dx, n.dy),
+      n.pinch !== 1 && this.scene.onPinch(Math.log(n.pinch)),
+      this.scene.onHoldChange(n.holding),
+      this.scene.update(A, p, this.renderer));
   }
   setOption(t, A) {
-    t === "palette"
-      ? (this.palette = String(A))
-      : t === "flow"
-        ? (this.flow = Number(A))
-        : t === "stars"
-          ? (this.showStars = !!A)
-          : t === "drift" && (this.drift = !!A);
+    t === "palette" && ((this.options[0].value = String(A)), this.scene.setOption("palette", String(A)));
   }
   getOption(t) {
-    if (t === "palette") return this.palette;
-    if (t === "flow") return this.flow;
-    if (t === "stars") return this.showStars;
-    if (t === "drift") return this.drift;
+    if (t === "palette") return this.options[0].value;
   }
   action(t) {
-    t === "home" && (this.camGoal.set(0, 0, 0), (this.focalGoal = 0.9));
+    t === "home" && this.scene.setOption("reset", true);
   }
   status() {
-    return [
-      { label: "Profondeur de l'observateur", value: `${(Math.abs(this.cam.z) + 12).toFixed(0)} unités` },
-      { label: "Plans d'étoiles", value: "à 12, 30 et 48 unités" },
-      { label: "Lecture", value: "les étoiles proches glissent plus vite que le fond" },
-    ];
+    return [{ label: "Palette", value: this.options[0].value === "vraies" ? "naturelle" : "de filtres" }];
   }
   dispose() {
-    (this.pass.mesh.geometry.dispose(),
-      this.pass.material.dispose(),
-      this.noise.dispose(),
-      this.tex.dispose());
+    this.scene.dispose();
   }
 }

@@ -1,7 +1,39 @@
 /* Astéria — les photographies mises en volume (galaxies et nébuleuses réelles : Andromède, Tourbillon,
    Sombrero, Hercule, NGC 3603, Orion au télescope, Piliers, Lagune, Papillon, Bulle, Tarentule).
    Chaque photo est découpée en 3 à 5 plans tirés de sa luminance, plus des étoiles échantillonnées dans la photo.
-   Images : asteria-images-galaxies.js et asteria-images-nebuleuses.js (crédits NASA / ESA dans l'interface). */
+   Images : asteria-images-galaxies.js et asteria-images-nebuleuses.js (crédits NASA / ESA dans l'interface).
+
+   Second temps (agent « Nuages et poussières ») :
+   - fluidité : la grille de relief des plans passe de 89 × 71 à 33 × 27 sommets (le relief n'a que trois octaves
+     douces ; à l'arrêt, chaque plan se projette au même endroit quelle que soit la grille) : le tracé de 63 000
+     petits triangles coûtait plus que les pixels ; les triangles des coins, hors du bord adouci, ne sont plus
+     tracés ; ce qui varie lentement (profondeur des plans, poids, bord) est calculé aux sommets ; une seule
+     lecture de la photo par pixel et par plan (deux avant) ; les pixels de poids nul sont abandonnés ;
+   - cœurs : là où la somme des plans dépasse le blanc (bulbe d'Andromède, cœur d'Hercule, centre du Papillon),
+     une épaule douce, canal par canal, rend le dégradé au lieu d'un aplat ; l'éclat propre de chaque étoile passe
+     par la même épaule (il montait jusqu'à 4 fois le blanc) : le disque blanc écrêté des étoiles vives rétrécit ;
+   - Orion au télescope (fusion avec Orion — M42) : la traversée au pincement d'Orion — M42 a été essayée sur la
+     photo (pincement jusqu'à 0,12, voiles proches effacés, caméra vers le Trapèze, étoiles du Trapèze en points
+     nets) et écartée : au-delà de la limite actuelle (0,25) la photo de 1 280 px n'est plus qu'un flou blanc du
+     cœur saturé. La photo garde sa parallaxe des voiles (ses plans) ; rien d'Orion — M42 n'y est ajouté. */
+// Épaule douce : identité jusqu'au genou k, puis courbe exponentielle qui atteint 1 en tMax avec une pente continue.
+function epaulePhoto(tMax, k = 0.74) {
+  if (!(tMax > 1)) return { actif: 0, k, a: 1, n: 1, tMax: 1 };
+  let a = 1;
+  for (let i = 0; i < 60; i++) {
+    const e = 1 - Math.exp(-a * (tMax - k));
+    a = e / (1 - k); // point fixe de (1 − k)·a / (1 − e^(−a(tMax − k))) = 1
+  }
+  return { actif: 1, k, a, n: 1 - Math.exp(-a * (tMax - k)), tMax };
+}
+// Somme maximale des plans (99,9e centile, mesurée sur chaque photo) : seules quatre photos dépassent le blanc.
+const PHOTO_DEPASSEMENT = { m31: 1.5, m51: 1.2, m13: 1.18, butterfly: 1.2 };
+const GLSL_EPAULE = `
+uniform vec4 epaule;
+vec3 epauleDouce(vec3 x){
+ vec3 y=epaule.y+(1.-epaule.y)*(1.-exp(-epaule.z*(min(x,vec3(8.))-epaule.y)))/epaule.w;
+ return mix(x,min(y,vec3(1.)),step(epaule.y,x));
+}`;
 class ScenePhotoVolume {
   constructor(t) {
     this.id = t;
@@ -35,8 +67,11 @@ class ScenePhotoVolume {
     const O = (this.image = chargerTextureCiel(p)),
       I = new THREE.Group();
     this.root.add(I);
-    const b = 88,
-      H = 70;
+    const ep = epaulePhoto(PHOTO_DEPASSEMENT[p]),
+      epaule = { value: new THREE.Vector4(ep.actif, ep.k, ep.a, ep.n) },
+      epauleEtoiles = { value: new THREE.Vector4(1, 0.55, 1 / 0.45, 1) };
+    const b = 32,
+      H = 26;
     let B = new Float32Array((b + 1) * (H + 1));
     for (let C = 0; C < B.length; C++) {
       const y = (C % (b + 1)) / b - 0.5,
@@ -64,48 +99,86 @@ class ScenePhotoVolume {
         const et = 1 - nt / 12.65;
         P.setXYZ(z, R * et, Z * et, nt);
       }
+      // Les triangles entièrement hors du bord adouci (coins) ne sont pas tracés.
+      const uvs = K.attributes.uv,
+        bord = (k) => {
+          const dx = uvs.getX(k) - 0.5,
+            dy = uvs.getY(k) - 0.5,
+            r = Math.hypot(dx, dy),
+            m = Math.max(Math.abs(dx), Math.abs(dy));
+          if (l === 3) return r < 0.45;
+          if (l < 3) return r * 0.6 + m * 0.4 < 0.497 && (l > 0 || Math.abs(dy - 0.69 * dx) < 0.34);
+          return r * 0.68 + m * 0.32 < 0.5;
+        },
+        idx = K.index.array,
+        garde = [];
+      for (let k = 0; k < idx.length; k += 3)
+        (bord(idx[k]) || bord(idx[k + 1]) || bord(idx[k + 2])) && garde.push(idx[k], idx[k + 1], idx[k + 2]);
+      K.setIndex(garde);
       const M = new THREE.ShaderMaterial({
         depthWrite: false,
         transparent: true,
         side: THREE.DoubleSide,
         forceSinglePass: true,
         blending: THREE.AdditiveBlending,
-        uniforms: { mapTex: { value: O }, phase: this.time, layer: { value: y }, kind: { value: l } },
+        uniforms: {
+          mapTex: { value: O },
+          phase: this.time,
+          layer: { value: y },
+          kind: { value: l },
+          epaule,
+        },
+        // Aux sommets : profondeur tirée de la photo très floue, poids du plan, somme des poids de tous les plans
+        // (pour l'épaule), bord adouci.
         vertexShader: `
- uniform float phase,layer,kind;varying vec2 coord;
+ uniform sampler2D mapTex;uniform float phase,layer,kind;
+ varying vec2 coord;varying float poids,somme;
  void main(){
  coord=uv;vec3 p=position;
  if(kind>3.5)p.z+=.035*sin(p.x*1.35+phase*.14+layer)*cos(p.y*1.9+phase*.13);
- gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
- }`,
-        fragmentShader: `
- uniform sampler2D mapTex;uniform float phase,layer,kind;varying vec2 coord;
- void main(){
- vec2 d=coord-.5;float r=length(d);float l=abs(layer);
- vec3 photo=texture2D(mapTex,coord,l*.86).rgb;
- float lum=dot(photo,vec3(.27,.58,.15));
- float edge=1.-smoothstep(.326,.497,mix(max(abs(d.x),abs(d.y)),r,.60));
- float weight=0.;
+ vec4 mv=modelViewMatrix*vec4(p,1.);
+ gl_Position=projectionMatrix*mv;
+ vec2 d=uv-.5;float r=length(d),l=abs(layer),edge,w,s;
  if(kind<2.5){
- weight=l<.5?.71:(layer>0.? .055+.39*lum:.235-.16*lum);
- if(kind<.5){
- float band=abs(d.y-.69*d.x);
- edge*=1.-smoothstep(.20,.34,band);
- photo*=vec3(1.,1.16,1.30)*1.34;
- }else if(kind<1.5){
- photo=pow(photo,vec3(1.13,1.04,.96))*vec3(1.07,1.14,1.38);
- }else photo=pow(photo,vec3(1.31,1.29,1.2))*vec3(1.1,1.,1.03);
+ edge=1.-smoothstep(.326,.497,mix(max(abs(d.x),abs(d.y)),r,.60));
+ if(kind<.5)edge*=1.-smoothstep(.20,.34,abs(d.y-.69*d.x));
+ w=edge;s=edge;
  }else{
- float q=texture2D(mapTex,coord,3.8).r;
- float glow=smoothstep(.22,.88,lum);
- float depth=clamp(2.5*(q-.43)+.55*(photo.b-photo.r),-1.,1.);
- weight=.39*exp(-1.65*(layer-depth)*(layer-depth))+(l<.5?.46:0.);
+ vec3 q=textureLod(mapTex,uv,4.5).rgb;
+ float depth=clamp(2.5*(q.r-.43)+.55*(q.b-q.r),-1.,1.);
+ w=.39*exp(-1.65*(layer-depth)*(layer-depth))+(l<.5?.46:0.);
+ s=.46;for(int i=-2;i<=2;i++){float e=float(i)-depth;s+=.39*exp(-1.65*e*e);}
  edge=1.-smoothstep(.335,.50,r*.68+max(abs(d.x),abs(d.y))*.32);
  if(kind==3.)edge=1.-smoothstep(.27,.45,r);
+ w*=edge;s*=edge;
+ }
+ poids=w;
+ somme=s;
+ }`,
+        fragmentShader: `
+ uniform sampler2D mapTex;uniform float layer,kind;varying vec2 coord;varying float poids,somme;
+ ${GLSL_EPAULE}
+ void main(){
+ if(poids<.0012)discard;
+ float l=abs(layer);
+ vec3 photo=texture2D(mapTex,coord,l*.86).rgb;
+ float w=poids,s=somme;
+ if(kind<2.5){
+ float lum=dot(photo,vec3(.27,.58,.15));
+ w*=l<.5?.71:(layer>0.? .055+.39*lum:.235-.16*lum);
+ s*=1.+.23*lum;
+ if(kind<.5)photo*=vec3(1.,1.16,1.30)*1.34;
+ else if(kind<1.5)photo=pow(photo,vec3(1.13,1.04,.96))*vec3(1.07,1.14,1.38);
+ else photo=pow(photo,vec3(1.31,1.29,1.2))*vec3(1.1,1.,1.03);
+ photo*=.71;
+ }else{
  photo=pow(photo,vec3(1.16))*1.18;
  if(kind==6.)photo*=1.24;
+ photo*=kind==3.?1.0:.82;
  }
- gl_FragColor=vec4(photo*weight*edge*(kind<2.5?.71:kind==3.?1.0:.82),1.);
+ vec3 c=photo*w;
+ if(epaule.x>.5){vec3 t=photo*s;c*=epauleDouce(t)/max(t,vec3(1e-4));}
+ gl_FragColor=vec4(c,1.);
  }`,
       });
       let E = new THREE.Mesh(K, M);
@@ -130,11 +203,20 @@ class ScenePhotoVolume {
     const U = new THREE.BufferGeometry();
     (U.setAttribute("position", new THREE.BufferAttribute(W, 3)),
       U.setAttribute("seed", new THREE.BufferAttribute(m, 3)));
+    // Étoiles : leur propre éclat passe par une épaule douce (genou 0,55) avant de s'ajouter à la photo ; le disque
+    // blanc écrêté des étoiles vives (jusqu'à 4 fois le blanc avant) se réduit à un petit cœur, avec un dégradé.
+    // Le mélange reste additif : un mélange « écran » éteignait les étoiles posées sur le gaz brillant (Orion).
     const V = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { mapTex: { value: O }, phase: this.time, res: this.res, kind: { value: l } },
+        uniforms: {
+          mapTex: { value: O },
+          phase: this.time,
+          res: this.res,
+          kind: { value: l },
+          epaule: epauleEtoiles,
+        },
         vertexShader: `
  attribute vec3 seed;uniform float phase,res,kind;uniform sampler2D mapTex;varying vec3 col;varying float flare;
  void main(){
@@ -153,11 +235,14 @@ class ScenePhotoVolume {
  col=mix(rgb,tint*energy,.54)*edge*(.19+mag*.77+flare)*(.83+.17*sin(phase*(.48+mag)+seed.z*130.))*min(1.,size)*smoothstep(.1,2.,-mv.z);
  if(kind>3.5)col*=.45;else if(kind<2.5)col*=.64;
  }`,
-        fragmentShader:
-          "varying vec3 col;varying float flare;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);float a=exp(-d*6.)+.36*exp(-d*24.)+flare*(.2*exp(-d*2.)+.54*exp(-min(abs(q.x),abs(q.y))*45.-d*3.));gl_FragColor=vec4(col*a,1.);}",
+        fragmentShader: `varying vec3 col;varying float flare;
+ ${GLSL_EPAULE}
+ void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);float a=exp(-d*6.)+.36*exp(-d*24.)+flare*(.2*exp(-d*2.)+.54*exp(-min(abs(q.x),abs(q.y))*45.-d*3.));
+ gl_FragColor=vec4(epauleDouce(col*a),1.);}`,
       }),
       J = new THREE.Points(U, V);
     ((J.renderOrder = 8), I.add(J), (this.field = I));
+
   }
   onDrag(t, A) {
     ((this.yaw = borne(this.yaw + t * 0.003, -0.83, 0.83)),
@@ -170,7 +255,8 @@ class ScenePhotoVolume {
     this.zoom = borne(this.zoom * Math.exp(-t), 0.25, 1.72);
   }
   setOption(t, A) {
-    (t === "zoom" && (this.zoom = A), t === "reset" && ((this.yaw = this.tilt = 0), (this.zoom = 1)));
+    (t === "zoom" && (this.zoom = A),
+      t === "reset" && ((this.yaw = this.tilt = 0), (this.zoom = 1)));
   }
   getTelemetry() {
     return { atlas: { zoom: this.zoom } };

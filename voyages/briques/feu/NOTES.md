@@ -106,3 +106,11 @@ Supposé, non mesuré : la tenue sur une vraie tablette. SwiftShader calcule tou
 - Les bûches sont des capsules (bouts arrondis), sans fente ni écorce en relief.
 - Sans WebGL2, le repli WebGL1 est une flamme procédurale sans fluide : les outils n'y ont qu'un effet simple.
 - La dérive fine des étincelles dépend d'un bruit pseudo-aléatoire par image : à cadence très basse, leurs traînées s'allongent (plafonnées à 7 fois leur largeur).
+
+## Retouches du lot rapide (17/12/2026)
+
+Sources : `feu-glsl.js`, `feu-spectre.js` ; `feu-autonome.html` reconstruit. (Le Wake Lock y était déjà ; les gestes ne sont pas touchés, la brique n'était pas dans la liste.)
+
+- **Hachage PCG** (`feu-glsl.js`) : `hash12` remplacé par `alea` (PCG, Jarzynski et Olano 2020, comme `fkgl.js`) : scintillement des flammes, bruit blanc du pas de rayon, cellules, tramage final. `precision highp int` y était déjà. Aspect des flammes et du mur inchangé à l'œil (bruit de haute fréquence 1,17 → 1,14 sur le mur).
+- **Courbes CIE** (`feu-spectre.js`) : l'ajustement de Wyman, Sloan et Shirley 2013 est remplacé par la table officielle CIE 1931 (tous les 10 nm, Catmull-Rom) de `fkrendu.js`. Écart mesuré en OkLab (×100) : corps noir 600 à 2 200 K, moyen 0,59 et au plus 0,82 ; sels : cuivre 0,01, bore 0,06, strontium 0,46, sodium 0,59, lithium 0,86, potassium 1,93 (le lilas passe de `#d772ff` à `#d06bff`, la table étant plus juste vers 400 nm). Seuil de perception de l'ordre de 2 : jugé équivalent.
+- **Laissé tel quel** : l'opérateur de fin d'image (ACES).

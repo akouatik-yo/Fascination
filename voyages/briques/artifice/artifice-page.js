@@ -507,18 +507,36 @@
     fermerMenu();
     if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return; }
     try { scene.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
-    doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now() };
+    doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), pts: [] };
     const id = espace === 'magasin' && ficheId ? ficheId : pieceCour;
     M.tirer(id, e.clientX, e.clientY, placementDe(id));
   });
-  scene.addEventListener('pointermove', (e) => { if (doigt && e.pointerId === doigt.id) { doigt.x = e.clientX; doigt.y = e.clientY; } });
+  // tous les points d'un geste rapide (évènements groupés du navigateur) ; sans eux, le seul évènement reçu
+  const echantillons = (e) => { let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (x) { l = null; } return l && l.length ? l : [e]; };
+  scene.addEventListener('pointermove', (e) => {
+    if (!doigt || e.pointerId !== doigt.id) return;
+    for (const q of echantillons(e)) doigt.pts.push(q.clientX, q.clientY);
+    if (doigt.pts.length > 64) doigt.pts.splice(0, doigt.pts.length - 64);
+    doigt.x = e.clientX; doigt.y = e.clientY;
+  });
   const lacher = (e) => { if (doigt && e.pointerId === doigt.id) doigt = null; };
   scene.addEventListener('pointerup', lacher); scene.addEventListener('pointercancel', lacher);
   (function salve() {
     requestAnimationFrame(salve);
     if (!doigt || espace === 'bac' || espace === 'compositeur') return;
-    const now = performance.now(), dist = Math.hypot(doigt.x - doigt.lx, doigt.y - doigt.ly);
-    if (now - doigt.t > 520 || dist > 70) { const id = espace === 'magasin' && ficheId ? ficheId : pieceCour; M.tirer(id, doigt.x, doigt.y, placementDe(id)); doigt.t = now; doigt.lx = doigt.x; doigt.ly = doigt.y; }
+    const now = performance.now(), id = espace === 'magasin' && ficheId ? ficheId : pieceCour;
+    // même règle qu'avant (plus de 70 px depuis le dernier tir, ou plus de 520 ms), appliquée à chaque point reçu depuis la dernière image :
+    // un geste rapide tire le long de son tracé au lieu de sauter d'un bout à l'autre
+    const pts = doigt.pts; doigt.pts = [];
+    if (!pts.length) pts.push(doigt.x, doigt.y);
+    let tirs = 0;
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = pts[i], y = pts[i + 1], dernier = i + 2 >= pts.length;
+      if ((now - doigt.t > 520 && dernier) || Math.hypot(x - doigt.lx, y - doigt.ly) > 70) {
+        if (tirs++ >= 4) break;
+        M.tirer(id, x, y, placementDe(id)); doigt.t = now; doigt.lx = x; doigt.ly = y;
+      }
+    }
   })();
 
   // ───── clavier ─────

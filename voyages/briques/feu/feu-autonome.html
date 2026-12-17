@@ -125,22 +125,31 @@
 
 <script>
 /* Voyages — briques/feu · la couleur du feu par la physique
-   - corps noir : loi de Planck intégrée sur les fonctions colorimétriques CIE 1931 (approximation
-     analytique de Wyman, Sloan et Shirley 2013), puis XYZ → sRGB linéaire. Table de 256 valeurs
+   - corps noir : loi de Planck intégrée sur les fonctions colorimétriques CIE 1931 (table officielle,
+     la même que FKR de Fascinations), puis XYZ → sRGB linéaire. Table de 256 valeurs
      de 600 K à 2 200 K, luminance comprimée pour l'œil (la vraie varie d'un facteur 10⁵).
    - sels : chaque sel est une liste de raies ou de bandes d'émission (longueur d'onde, poids), sommée
      de la même façon ; la couleur affichée est celle que l'œil verrait, ramenée dans la gamme sRGB.
    Reprend et étend le calcul du corps noir de Fascinations (s-feu.js). Aucun réseau, aucune dépendance. */
 (function () {
   'use strict';
-  const g = (x, m, s1, s2) => { const t = (x - m) / (x < m ? s1 : s2); return Math.exp(-0.5 * t * t); };
-  // fonctions colorimétriques CIE 1931 (ajustement multi-lobes de Wyman, Sloan, Shirley, JCGT 2013)
+  // fonctions colorimétriques CIE 1931 (observateur 2°) : la table officielle tous les 10 nm de 380 à 780 nm, interpolée par Catmull-Rom,
+  // la même que FKR.couleur dans Fascinations (l'ajustement analytique de Wyman, Sloan et Shirley 2013, qu'on employait ici, s'écarte aux extrémités du spectre)
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const CIE = [
+    [0.001368, 0.000039, 0.00645], [0.004243, 0.00012, 0.02005], [0.01431, 0.000396, 0.06785], [0.04351, 0.00121, 0.2074], [0.13438, 0.004, 0.6456],
+    [0.2839, 0.0116, 1.3856], [0.34828, 0.023, 1.74706], [0.3362, 0.038, 1.77211], [0.2908, 0.06, 1.6692], [0.19536, 0.09098, 1.28764],
+    [0.09564, 0.13902, 0.81295], [0.03201, 0.20802, 0.46518], [0.0049, 0.323, 0.272], [0.0093, 0.503, 0.1582], [0.06327, 0.71, 0.07825],
+    [0.1655, 0.862, 0.04216], [0.2904, 0.954, 0.0203], [0.43345, 0.99495, 0.00875], [0.5945, 0.995, 0.0039], [0.7621, 0.952, 0.0021],
+    [0.9163, 0.87, 0.00165], [1.0263, 0.757, 0.0011], [1.0622, 0.631, 0.0008], [1.0026, 0.503, 0.00034], [0.85445, 0.381, 0.00019],
+    [0.6424, 0.265, 0.00005], [0.4479, 0.175, 0.00002], [0.2835, 0.107, 0], [0.1649, 0.061, 0], [0.0874, 0.032, 0],
+    [0.04677, 0.017, 0], [0.0227, 0.00821, 0], [0.011359, 0.004102, 0], [0.00579, 0.002091, 0], [0.002899, 0.001047, 0],
+    [0.00144, 0.00052, 0], [0.00069, 0.000249, 0], [0.000332, 0.00012, 0], [0.000166, 0.00006, 0], [0.000083, 0.00003, 0], [0.000042, 0.000015, 0]];
   function cie(l) {
-    return [
-      1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2),
-      0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1),
-      1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8),
-    ];
+    if (l < 380 || l > 780) return [0, 0, 0];
+    const x = (l - 380) / 10, i = Math.min(39, Math.floor(x)), f = x - i, g = (k) => CIE[clamp(k, 0, 40)];
+    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), f2 = f * f, f3 = f2 * f;
+    return [0, 1, 2].map((c) => Math.max(0, 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * f + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * f2 + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * f3)));
   }
   const versRGB = (X, Y, Z) => [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
 
@@ -228,9 +237,11 @@ void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : 
   const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D; precision highp int;
 in vec2 vUv;
-float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p){ uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1. / 4294967296.); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 3; i++){ s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
 `;
 
@@ -572,7 +583,7 @@ layout(location = 0) out vec4 oP; layout(location = 1) out vec4 oQ; layout(locat
 void main(){
   vec4 P = texture(uP, vUv), Q = texture(uQ, vUv), Tn = texture(uT, vUv);
   if (Q.x <= 0.){
-    float h1 = hash12(vUv * 913.1 + uTime * 17.3), h2 = hash12(vUv * 377.7 + uTime * 23.1 + 5.), h3 = hash12(vUv * 251.3 - uTime * 13.7 + 9.), h4 = hash12(vUv * 619.9 + uTime * 7.9 + 2.);
+    float h1 = alea(vUv * 913.1 + uTime * 17.3), h2 = alea(vUv * 377.7 + uTime * 23.1 + 5.), h3 = alea(vUv * 251.3 - uTime * 13.7 + 9.), h4 = alea(vUv * 619.9 + uTime * 7.9 + 2.);
     vec2 pos = vec2(0.), vel = vec2(0.); bool born = false; vec4 tint = vec4(0.); float hot = .8 + .35 * h2, lifeK = 1.;
     float acc = 0.;
     for (int i = 0; i < 6; i++){
@@ -623,7 +634,7 @@ void main(){
   float k = typ > .5 ? 4.5 : 1.4;
   vel += (flow - vel) * (1. - exp(-k * uDt));
   vel.y += uG * (typ > .5 ? 20. : 150.) * uDt;
-  vel += (vec2(hash12(vUv * 71. + uTime), hash12(vUv * 37. - uTime)) - .5) * 260. * uDt;
+  vel += (vec2(alea(vUv * 71. + uTime), alea(vUv * 37. - uTime)) - .5) * 260. * uDt;
   pos += vel * uDt;
   float life = Q.x - uDt;
   if (pos.x < -30. || pos.x > uRes.x + 30. || pos.y < -60. || pos.y > uRes.y + 60.) life = 0.;
@@ -672,7 +683,7 @@ void main(){
   mat3 S = rotY(uTime * .24 + uDraft * .35) * rotX(.22 * sin(uTime * .19));
   vec3 dye = texture(uC, vUv).rgb;
   float t0 = max(0., hO.x), t1 = hC.x > 0. ? hC.x : hO.y;
-  int N = int(uSteps); float dt = (t1 - t0) / uSteps, j = .5 + (hash12(gl_FragCoord.xy + fract(uTime * 7.31) * 517.) - .5) * .55;   // bruit blanc : le bruit entrelacé laissait des hachures une fois agrandi
+  int N = int(uSteps); float dt = (t1 - t0) / uSteps, j = .5 + (alea(gl_FragCoord.xy + fract(uTime * 7.31) * 517.) - .5) * .55;   // bruit blanc : le bruit entrelacé laissait des hachures une fois agrandi
   float tr = 1.; vec3 acc = vec3(0.);
   for (int i = 0; i < 24; i++){
     if (i >= N) break;
@@ -710,7 +721,7 @@ out vec4 o;
 vec3 bb(float T){ return texture(uBB, vec2(clamp((T * 1250. - 300.) / 1600., 0., 1.), .5)).rgb; }
 float crack(vec2 p){ vec2 n = floor(p), f = fract(p); float d1 = 8., d2 = 8.;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
-    vec2 g = vec2(float(i), float(j)); vec2 r = g + vec2(hash12(n + g), hash12(n + g + 31.7)) - f; float d = dot(r, r);
+    vec2 g = vec2(float(i), float(j)); vec2 r = g + vec2(alea(n + g), alea(n + g + 31.7)) - f; float d = dot(r, r);
     if (d < d1){ d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
   return sqrt(d2) - sqrt(d1); }
 void main(){
@@ -889,7 +900,7 @@ void main(){
   col = mix(col, vec3(.62, .64, .68) * (illum * .55 + glow * .4 + .03), stv * .7);
   col = aces((col + em) * uExpo);
   if (uVig > 0.){ vec2 d = vUv - .5; col *= clamp(1. - dot(d * vec2(.85, .72), d * vec2(.85, .72)) * uVig, .5, 1.); }
-  col = pow(col, vec3(1. / 2.2)) + (hash12(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;
+  col = pow(col, vec3(1. / 2.2)) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;
   o = vec4(col, 1.);
 }`,
   };

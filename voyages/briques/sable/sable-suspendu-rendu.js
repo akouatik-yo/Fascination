@@ -102,7 +102,7 @@ void main(){
     vec3 dl = vec3(mg.x, 0., mg.y);
     n = normalize(n + vec3(cs * dl.x, sn * dl.x, dl.z));
   }
-  float sp = hash12(floor(P * 260.));
+  float sp = alea(floor(P * 260.));
   vec3 alb = sable * mix(1., .82 + .36 * sp, pres * .8);
   alb *= 1. - .3 * step(.985, sp) * pres;
   alb *= 1. - .16 * fresh;
@@ -139,8 +139,8 @@ void main(){
   }
   // éclats du quartz sous la lune
   if (uEclats > 0. && couvre > .5 && px < .006){
-    vec2 sc = floor(P * 240.); float r1 = hash12(sc + floor(vL.y * 300.) * 1.37);
-    vec3 fn = normalize(n + vec3(hash12(sc + 3.1) - .5, 0., hash12(sc + 7.7) - .5) * 1.6);
+    vec2 sc = floor(P * 240.); float r1 = alea(sc + floor(vL.y * 300.) * 1.37);
+    vec3 fn = normalize(n + vec3(alea(sc + 3.1) - .5, 0., alea(sc + 7.7) - .5) * 1.6);
     float e = pow(max(dot(fn, normalize(uSun + V)), 0.), 300.) * step(.9, r1) * smoothstep(.5, .1, length(fract(P * 240.) - .5));
     col += uSunCol * e * sh * 30. * (1. - smoothstep(.002, .006, px)) * uEclats * (1. - wet * .6);
   }
@@ -229,7 +229,7 @@ void main(){
     float wet = mix(tn.a, tm.a, .5);
     // le grain du sable contre la vitre
     vec2 sg = vW.xy * 330.;
-    float gr = hash12(floor(sg)), gr2 = hash12(floor(sg * .5) + 7.);
+    float gr = alea(floor(sg)), gr2 = alea(floor(sg * .5) + 7.);
     alb *= .8 + .32 * gr;
     alb *= 1. - .35 * step(.975, gr2);
     alb = mix(alb, alb * alb * 1.3, smoothstep(.13, .6, wet) * .85);
@@ -275,7 +275,7 @@ void main(){
   vec3 V = normalize(uCam - vW), n = normalize(vN);
   // le dessus du sable dans la vitrine : la couleur mêlée, marbrée, dans l'ombre des parois
   float marbre = texture(uBruit, vW.xz * vec2(.9, 1.6)).r * .6 + texture(uBruit, vW.xz * 3.1).g * .4;
-  vec3 alb = pow(max(vC, vec3(.02)), vec3(2.2)) * (.7 + .45 * marbre) * (.85 + .3 * hash12(floor(vW.xz * 240.)));
+  vec3 alb = pow(max(vC, vec3(.02)), vec3(2.2)) * (.7 + .45 * marbre) * (.85 + .3 * alea(floor(vW.xz * 240.)));
   // l'auge au-dessus fait de l'ombre : on devine le dessus plus qu'on ne le voit
   vec3 col = eclaire(vW, n, V, alb, 0., .7, ombrePl(vW, -1) * .18, .45) * .8;
   float dist = length(uCam - vW);

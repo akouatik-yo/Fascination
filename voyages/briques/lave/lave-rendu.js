@@ -338,6 +338,7 @@ void main() {
   // 3. la lampe et la pièce (Voyages)
   const LAMPE = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uWaxImg;
 uniform vec4 uWaxBox;     // boîte de l'image de cire dans le monde : x0, y0, x1, y1
 uniform vec2 uOrigin;     // pixel du pied de la lampe (axe, table)
@@ -359,9 +360,11 @@ uniform float uTime;
 out vec4 outColour;
 ${GLSL_GEO}
 float tiltAt(float y) { return uTilt * (uEye - y); }
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p) { uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1.0 / 4294967296.0); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y); }
 float prof(int k, float y) { return k == 0 ? baseR(y) : (k == 1 ? glassR(y) : capR(y)); }
 // le point de la face avant d'un solide de révolution vu sous ce pixel : y sur la surface, z vers l'œil,
 // et sa couverture (bord adouci d'un pixel)
@@ -523,6 +526,7 @@ void main() {
   // voyage, deux reflets de la cire tournés d'un tiers de tour (un kaléidoscope à trois branches).
   const VIDE = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uWaxImg;
 uniform vec4 uWaxBox;
 uniform vec2 uOrigin;
@@ -535,9 +539,11 @@ uniform float uTime;
 out vec4 outColour;
 ${GLSL_TEINTE}
 float sq(float x) { return x * x; }
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p) { uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1.0 / 4294967296.0); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y) * 2.0 - 1.0; }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y) * 2.0 - 1.0; }
 vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
 vec4 at(vec2 w) {
   vec2 uv = (w - uWaxBox.xy) / (uWaxBox.zw - uWaxBox.xy);
@@ -617,6 +623,7 @@ void main() {
   // 6. film (amont : FILM)
   const FILM = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uImage;
 uniform sampler2D uBloom;
 uniform vec2 uRes;
@@ -633,7 +640,9 @@ vec3 aces(vec3 c) {
   c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
   return clamp(outof * c, 0.0, 1.0);
 }
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p) { uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1.0 / 4294967296.0); }
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   vec2 c = uv - 0.5;
@@ -645,7 +654,7 @@ void main() {
   col = aces(col * uExposure * 1.35);
   vec3 srgb = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
   float luma = dot(srgb, vec3(0.299, 0.587, 0.114));
-  float grain = hash12(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 917.0) - 0.5;
+  float grain = alea(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 917.0) - 0.5;
   srgb += grain * 0.045 * uGrain * (1.0 - 0.7 * luma);
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFrame * 5.588238, vec2(0.06711056, 0.00583715))));
   outColour = vec4(srgb + (ign - 0.5) / 255.0, 1.0);

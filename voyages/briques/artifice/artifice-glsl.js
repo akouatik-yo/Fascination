@@ -21,10 +21,11 @@
 precision highp float; precision highp sampler2D; precision highp int;
 `;
   const HASH = `
-float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float hash11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p){ uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1. / 4294967296.); }
 float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y); }
 `;
   const QUAD = V + `
 out vec2 vUv;
@@ -305,12 +306,12 @@ vec3 albedo(vec3 c){ vec3 a = c / vec3(.055, .085, .16) * .4; return clamp(a, 0.
 // étoiles du ciel (grille de hachage, scintillement)
 vec3 etoiles(vec2 p, float u){
   vec2 g = p / (uRes.y * .0105); vec2 ci = floor(g), f = fract(g) - .5;
-  float h = hash12(ci);
+  float h = alea(ci);
   if (h < .88) return vec3(0.);
-  vec2 off = (vec2(hash12(ci + 3.1), hash12(ci + 7.7)) - .5) * .6;
+  vec2 off = (vec2(alea(ci + 3.1), alea(ci + 7.7)) - .5) * .6;
   float m = pow((h - .88) / .12, 4.) * 1.5;
   float tw = .6 + .4 * sin(uT * (1. + h * 3.) + h * 60.);
-  return mix(vec3(.75, .85, 1.), vec3(1., .9, .76), hash12(ci + 1.3)) * exp(-dot(f - off, f - off) * 110.) * m * tw * .35 * smoothstep(0., .05, u);
+  return mix(vec3(.75, .85, 1.), vec3(1., .9, .76), alea(ci + 1.3)) * exp(-dot(f - off, f - off) * 110.) * m * tw * .35 * smoothstep(0., .05, u);
 }
 // le ciel au-dessus de la photo : on prolonge sa couleur du haut, en fonçant vers le zénith
 vec3 cielHaut(vec2 q){
@@ -492,8 +493,8 @@ void main(){
         float laisse = smoothstep(.9, .15, abs(z - lz)) * smoothstep(.35, .7, n2.a * .7 + n1.g * .5);
         alb = mix(alb, vec3(.12, .11, .08), laisse * .85 * fr);
         // galets et coquillages : de petits points clairs qui accrochent la lune et les feux
-        vec2 cg = floor(P.xz * 7.); float hg = hash12(cg + 17.3);
-        vec2 fg = fract(P.xz * 7.) - .5 - (vec2(hash12(cg + 2.1), hash12(cg + 5.9)) - .5) * .5;
+        vec2 cg = floor(P.xz * 7.); float hg = alea(cg + 17.3);
+        vec2 fg = fract(P.xz * 7.) - .5 - (vec2(alea(cg + 2.1), alea(cg + 5.9)) - .5) * .5;
         float coq = step(.965, hg) * smoothstep(.16, .06, length(fg)) * fr * (1. - laisse);
         alb = mix(alb, vec3(.82, .8, .74), coq * .8);
         // l'ombre de la barque, et la lanterne posée à sa proue (sa lumière vacille sur le sable)
@@ -580,7 +581,7 @@ void main(){
   col *= uExpo;
   vec3 t = tonFilm(col, uK, uBl);
   vec2 dv = vUv - .5; t *= 1. - dot(dv * vec2(.8, .9), dv * vec2(.8, .9)) * .5;
-  t = pow(t, vec3(1. / 2.2)) + (hash12(p + fract(uT * 7.3) * 97.) - .5) / 255.;
+  t = pow(t, vec3(1. / 2.2)) + (alea(p + fract(uT * 7.3) * 97.) - .5) / 255.;
   o = vec4(t, 1.);
 }`;
 

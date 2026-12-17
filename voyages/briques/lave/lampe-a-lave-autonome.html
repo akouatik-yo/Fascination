@@ -1599,27 +1599,33 @@ function LAVE_NOYAU() {
   function touchOn(lamp, touch, dt) {
       const { n, x, y, z, vx, vy, t } = lamp;
       const D = lamp.params.depth, r2 = touch.r * touch.r;
-      const k = Math.min(1, touch.k * dt);
-      for (let i = 0; i < n; i++) {
-          const dx = x[i] - touch.x, dy = y[i] - touch.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 >= r2)
-              continue;
-          const f = (1 - d2 / r2) * (0.45 + 0.55 * z[i] / D);
-          if (touch.mode === "remuer") {
-              vx[i] += (touch.vx - vx[i]) * k * f;
-              vy[i] += (touch.vy - vy[i]) * k * f;
-              // [Voyages] scènes sans verre : la cire touchée est aussi tirée vers le doigt (un ressort amorti),
-              // elle le suit et étire un col derrière elle
-              if (touch.tire) {
-                  vx[i] -= dx * touch.tire * f * dt;
-                  vy[i] -= dy * touch.tire * f * dt;
+      // [Voyages] le doigt peut porter les points intermédiaires reçus depuis la dernière image (touch.chemin : x, y, x, y…) :
+      // l'effet se répartit le long du tracé, à force totale égale, au lieu de sauter d'un bout à l'autre quand le doigt va vite
+      const ch = touch.chemin, np = ch && ch.length ? ch.length / 2 + 1 : 1, w = 1 / np;
+      const k = Math.min(1, touch.k * dt) * w;
+      for (let q = 0; q < np; q++) {
+          const tx = q < np - 1 ? ch[2 * q] : touch.x, ty = q < np - 1 ? ch[2 * q + 1] : touch.y;
+          for (let i = 0; i < n; i++) {
+              const dx = x[i] - tx, dy = y[i] - ty;
+              const d2 = dx * dx + dy * dy;
+              if (d2 >= r2)
+                  continue;
+              const f = (1 - d2 / r2) * (0.45 + 0.55 * z[i] / D);
+              if (touch.mode === "remuer") {
+                  vx[i] += (touch.vx - vx[i]) * k * f;
+                  vy[i] += (touch.vy - vy[i]) * k * f;
+                  // [Voyages] scènes sans verre : la cire touchée est aussi tirée vers le doigt (un ressort amorti),
+                  // elle le suit et étire un col derrière elle
+                  if (touch.tire) {
+                      vx[i] -= dx * touch.tire * f * dt * w;
+                      vy[i] -= dy * touch.tire * f * dt * w;
+                  }
               }
+              else if (touch.mode === "chauffer")
+                  t[i] = Math.min(lamp.params.hottest + 6, t[i] + 14 * f * dt * w);
+              else if (touch.mode === "refroidir")
+                  t[i] = Math.max(22, t[i] - 14 * f * dt * w);
           }
-          else if (touch.mode === "chauffer")
-              t[i] = Math.min(lamp.params.hottest + 6, t[i] + 14 * f * dt);
-          else if (touch.mode === "refroidir")
-              t[i] = Math.max(22, t[i] - 14 * f * dt);
       }
   }
 
@@ -2030,6 +2036,7 @@ void main() {
   // 3. la lampe et la pièce (Voyages)
   const LAMPE = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uWaxImg;
 uniform vec4 uWaxBox;     // boîte de l'image de cire dans le monde : x0, y0, x1, y1
 uniform vec2 uOrigin;     // pixel du pied de la lampe (axe, table)
@@ -2051,9 +2058,11 @@ uniform float uTime;
 out vec4 outColour;
 ${GLSL_GEO}
 float tiltAt(float y) { return uTilt * (uEye - y); }
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p) { uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1.0 / 4294967296.0); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y); }
 float prof(int k, float y) { return k == 0 ? baseR(y) : (k == 1 ? glassR(y) : capR(y)); }
 // le point de la face avant d'un solide de révolution vu sous ce pixel : y sur la surface, z vers l'œil,
 // et sa couverture (bord adouci d'un pixel)
@@ -2215,6 +2224,7 @@ void main() {
   // voyage, deux reflets de la cire tournés d'un tiers de tour (un kaléidoscope à trois branches).
   const VIDE = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uWaxImg;
 uniform vec4 uWaxBox;
 uniform vec2 uOrigin;
@@ -2227,9 +2237,11 @@ uniform float uTime;
 out vec4 outColour;
 ${GLSL_TEINTE}
 float sq(float x) { return x * x; }
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p) { uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1.0 / 4294967296.0); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y) * 2.0 - 1.0; }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y) * 2.0 - 1.0; }
 vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
 vec4 at(vec2 w) {
   vec2 uv = (w - uWaxBox.xy) / (uWaxBox.zw - uWaxBox.xy);
@@ -2309,6 +2321,7 @@ void main() {
   // 6. film (amont : FILM)
   const FILM = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uImage;
 uniform sampler2D uBloom;
 uniform vec2 uRes;
@@ -2325,7 +2338,9 @@ vec3 aces(vec3 c) {
   c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
   return clamp(outof * c, 0.0, 1.0);
 }
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p) { uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1.0 / 4294967296.0); }
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   vec2 c = uv - 0.5;
@@ -2337,7 +2352,7 @@ void main() {
   col = aces(col * uExposure * 1.35);
   vec3 srgb = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
   float luma = dot(srgb, vec3(0.299, 0.587, 0.114));
-  float grain = hash12(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 917.0) - 0.5;
+  float grain = alea(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 917.0) - 0.5;
   srgb += grain * 0.045 * uGrain * (1.0 - 0.7 * luma);
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFrame * 5.588238, vec2(0.06711056, 0.00583715))));
   outColour = vec4(srgb + (ign - 0.5) / 255.0, 1.0);
@@ -3020,7 +3035,7 @@ void main() {
 
     /* ───────── le doigt ───────── */
     const fx = unEuro(2.4, 0.42, 1), fy = unEuro(2.4, 0.42, 1);
-    const doigt = { actif: false, x: 0, y: 0, px: null, py: null, t: 0 };
+    const doigt = { actif: false, x: 0, y: 0, px: null, py: null, t: 0, file: [] };   // file : les points reçus depuis la dernière image (évènements groupés)
     // pixel CSS → monde (axe de la lampe, hauteur)
     function versMonde(x, y) {
       const k = cam.k;
@@ -3038,6 +3053,17 @@ void main() {
     const outilDe = () => { const o = scene().outils; return o && !o.includes(cfg.outil) ? o[0] : cfg.outil; };
     function envoyerDoigt(now) {
       const t = now / 1000;
+      // les points intermédiaires reçus depuis la dernière image : filtrés dans l'ordre, à leur heure, avant le point d'arrivée
+      let chem = null;
+      if (doigt.file.length) {
+        chem = [];
+        for (const q of doigt.file) {
+          const tq = Math.min(t, Math.max(q.t / 1000, doigt.t));
+          const cq = versCuve(fx.filtre(q.x, tq), fy.filtre(q.y, tq));
+          if (cq) chem.push(cq.x, cq.y);
+        }
+        doigt.file = [];
+      }
       const X = fx.filtre(doigt.x, t), Y = fy.filtre(doigt.y, t);
       const c = versCuve(X, Y);
       if (!c) { run.regler({ touch: null }); doigt.px = null; return; }
@@ -3048,7 +3074,7 @@ void main() {
       const outil = outilDe() === 'observer' ? null : outilDe();
       if (!outil) return;
       if (onde && scene().mode === 3) { onde.x = c.x; onde.y = c.y; }
-      run.regler({ touch: { x: c.x, y: c.y, r: scene().r || 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8)), mode: outil, k: 5, tire: scene().tire || 0 } });
+      run.regler({ touch: { x: c.x, y: c.y, r: scene().r || 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8)), mode: outil, k: 5, tire: scene().tire || 0, chemin: chem && chem.length ? chem : undefined } });
     }
     // [Voyages] lire dans une cuve sans verre : la cire sous le doigt, la plus proche du regard
     function lireCuve(x, y) {
@@ -3095,16 +3121,20 @@ void main() {
       }
       return { nom: 'Liquide', role: Math.round(tLiq) + ' °C · plus chaud en bas, plus frais en haut' };
     }
-    function pointeur(type, x, y) {
+    // ex (facultatif) : { avant: [{ x, y, t }] les points intermédiaires reçus depuis le dernier évènement (t : leur heure en ms)}
+    function pointeur(type, x, y, ex) {
       if (!cam) return null;
       const o = outilDe();
       if (type === 'bas') {
-        doigt.actif = o !== 'observer'; doigt.x = x; doigt.y = y; doigt.px = null; fx.reset(); fy.reset();
+        doigt.actif = o !== 'observer'; doigt.x = x; doigt.y = y; doigt.px = null; doigt.file = []; fx.reset(); fy.reset();
         // psyché : le doigt posé lance une onde de couleur
         if (scene().mode === 3) { const c = versCuve(x, y); if (c) onde = { x: c.x, y: c.y, t0: performance.now(), e: 1 }; }
         return o === 'observer' ? lire(x, y) : null;
       }
-      if (type === 'bouge') { doigt.x = x; doigt.y = y; return null; }
+      if (type === 'bouge') {
+        if (ex && ex.avant && doigt.actif) { for (const q of ex.avant) doigt.file.push(q); if (doigt.file.length > 8) doigt.file.splice(0, doigt.file.length - 8); }
+        doigt.x = x; doigt.y = y; return null;
+      }
       if (doigt.actif && scene().mode === 3 && onde) onde = { x: onde.x, y: onde.y, t0: performance.now(), e: 0.85 };
       doigt.actif = false; run.regler({ touch: null });
       return null;
@@ -3321,7 +3351,15 @@ void main() {
       clearTimeout(bulleT); bulleT = setTimeout(() => { bulle.style.opacity = 0; }, 3500);
     }
   });
-  sc.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { const [x, y] = pos(e); m.pointeur('bouge', x, y); } });
+  // les points d'un geste rapide (évènements groupés du navigateur) vont au moteur, qui les filtre ; sans eux, le seul évènement reçu.
+  // Les points prévus ne servent pas ici : le doigt agit sur la cire, rien n'est dessiné d'avance, donc rien à prévoir.
+  sc.addEventListener('pointermove', (e) => {
+    if (!(e.buttons || e.pointerType === 'touch')) return;
+    const [x, y] = pos(e);
+    let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (err) { l = null; }
+    const b = sc.getBoundingClientRect();
+    m.pointeur('bouge', x, y, l && l.length > 1 ? { avant: l.slice(0, -1).map((q) => ({ x: q.clientX - b.left, y: q.clientY - b.top, t: q.timeStamp })) } : undefined);
+  });
   const leve = () => m.pointeur('haut');
   sc.addEventListener('pointerup', leve); sc.addEventListener('pointercancel', leve);
 
@@ -3352,6 +3390,13 @@ void main() {
   }
   $('iSon').onchange = (e) => basculerSon(e.target.checked);
   document.addEventListener('visibilitychange', () => { if (son) son.g.gain.setTargetAtTime(son.on && !document.hidden ? 0.17 : 0, son.c.currentTime, 0.3); });
+
+  /* l'écran reste allumé pendant la contemplation (si le navigateur le permet) : demandé à l'affichage et au premier geste, repris au retour sur l'onglet */
+  let verrou = null;
+  async function garderEveille() { try { if (navigator.wakeLock && !verrou && !document.hidden) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch (e) { verrou = null; } }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) garderEveille(); });
+  addEventListener('pointerdown', garderEveille, { once: true });
+  garderEveille();
 
   window.addEventListener('keydown', (e) => {
     if (e.key === ' ') { e.preventDefault(); pause(); }

@@ -381,6 +381,10 @@
     let geste = null;
     const rect = () => hote.getBoundingClientRect();
     const local = (e) => { const r = rect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // tous les points d'un tracé rapide (évènements groupés du navigateur) ; sans eux, le seul évènement reçu
+    const echantillons = (e) => { let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (x) { l = null; } return l && l.length ? l : [e]; };
+    // les points que le navigateur prévoit : pour l'aperçu d'un tracé en cours seulement, jamais pour un geste définitif
+    const predits = (e) => { let l = null; try { l = e.getPredictedEvents ? e.getPredictedEvents() : null; } catch (x) { l = null; } return l && l.length ? l.slice(0, 3).map(local) : null; };
     // l'objet sous le doigt : distance au segment base-sommet projeté
     function sous(p, rayonMin) {
       let best = null, bd = 1e9;
@@ -449,11 +453,19 @@
         const o = geste.o, b = opt.projeter(o.x, o.y, o.z), dx = p.x - b.x, dy = b.y - p.y;
         const ang = Math.atan2(Math.abs(dx), Math.max(1, dy)); o.incl = clamp(ang, 0, Math.PI / 2);
         o.azim = dx >= 0 ? 0 : Math.PI; notifier('incliner');
-      } else if (geste.type === 'lasso' || geste.type === 'briquet') {
-        geste.chemin.push(p);
-        if (geste.type === 'briquet') brule(p);
-      } else if (geste.type === 'meche' && s) { const l = geste.chemin[geste.chemin.length - 1]; if (!l || Math.hypot(s.x - l[0], s.z - l[1]) > 0.25) { geste.chemin.push([s.x, s.z]); geste.ecran.push(p); } }
-      else if (geste.type === 'forme' && s) { geste.b = s; const l = geste.pts[geste.pts.length - 1]; if (!l || Math.hypot(s.x - l.x, s.z - l.z) > 0.3) geste.pts.push(s); geste.ecran.push(p); if (!geste.a) geste.a = s; }
+      } else if (geste.type === 'lasso' || geste.type === 'briquet' || geste.type === 'meche' || geste.type === 'forme') {
+        // les tracés gardent chaque point reçu (évènements groupés), dans l'ordre ; l'aperçu prédit ne sert qu'au dessin
+        for (const q of echantillons(e)) {
+          const pq = q === e ? p : local(q);
+          if (geste.type === 'lasso' || geste.type === 'briquet') { geste.chemin.push(pq); if (geste.type === 'briquet') brule(pq); }
+          else {
+            const sq = q === e ? s : versSolP(pq); if (!sq) continue;
+            if (geste.type === 'meche') { const l = geste.chemin[geste.chemin.length - 1]; if (!l || Math.hypot(sq.x - l[0], sq.z - l[1]) > 0.25) { geste.chemin.push([sq.x, sq.z]); geste.ecran.push(pq); } }
+            else { geste.b = sq; const l = geste.pts[geste.pts.length - 1]; if (!l || Math.hypot(sq.x - l.x, sq.z - l.z) > 0.3) geste.pts.push(sq); geste.ecran.push(pq); if (!geste.a) geste.a = sq; }
+          }
+        }
+        geste.predit = geste.type === 'forme' ? null : predits(e);
+      }
     });
     const lever = (e) => {
       if (!doigts.has(e.pointerId)) return;
@@ -558,6 +570,11 @@
       }
       if (geste && geste.type === 'meche' && geste.ecran.length > 1) {
         c.beginPath(); geste.ecran.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.strokeStyle = 'rgba(255,220,170,.8)'; c.lineWidth = 2; c.setLineDash([6, 4]); c.stroke(); c.setLineDash([]);
+      }
+      // le prolongement prévu par le navigateur : un aperçu du tracé en cours, rien d'autre (jamais enregistré)
+      if (geste && geste.predit && (geste.type === 'lasso' || geste.type === 'briquet' || geste.type === 'meche')) {
+        const der = geste.type === 'meche' ? geste.ecran[geste.ecran.length - 1] : geste.chemin[geste.chemin.length - 1];
+        if (der) { c.beginPath(); c.moveTo(der.x, der.y); for (const q of geste.predit) c.lineTo(q.x, q.y); c.strokeStyle = 'rgba(255,220,170,.4)'; c.lineWidth = geste.type === 'briquet' ? 3 : 1.4; c.stroke(); }
       }
       if (geste && geste.type === 'forme' && geste.a && geste.b) {
         const n = Math.max(2, Math.min(60, Math.round(longueurForme(B.forme, { a: geste.a, b: geste.b, points: geste.pts }) / B.espacement) + 1));

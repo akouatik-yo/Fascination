@@ -91,7 +91,15 @@
       clearTimeout(bulleT); bulleT = setTimeout(() => { bulle.style.opacity = 0; }, 3500);
     }
   });
-  sc.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { const [x, y] = pos(e); m.pointeur('bouge', x, y); } });
+  // les points d'un geste rapide (évènements groupés du navigateur) vont au moteur, qui les filtre ; sans eux, le seul évènement reçu.
+  // Les points prévus ne servent pas ici : le doigt agit sur la cire, rien n'est dessiné d'avance, donc rien à prévoir.
+  sc.addEventListener('pointermove', (e) => {
+    if (!(e.buttons || e.pointerType === 'touch')) return;
+    const [x, y] = pos(e);
+    let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (err) { l = null; }
+    const b = sc.getBoundingClientRect();
+    m.pointeur('bouge', x, y, l && l.length > 1 ? { avant: l.slice(0, -1).map((q) => ({ x: q.clientX - b.left, y: q.clientY - b.top, t: q.timeStamp })) } : undefined);
+  });
   const leve = () => m.pointeur('haut');
   sc.addEventListener('pointerup', leve); sc.addEventListener('pointercancel', leve);
 
@@ -122,6 +130,13 @@
   }
   $('iSon').onchange = (e) => basculerSon(e.target.checked);
   document.addEventListener('visibilitychange', () => { if (son) son.g.gain.setTargetAtTime(son.on && !document.hidden ? 0.17 : 0, son.c.currentTime, 0.3); });
+
+  /* l'écran reste allumé pendant la contemplation (si le navigateur le permet) : demandé à l'affichage et au premier geste, repris au retour sur l'onglet */
+  let verrou = null;
+  async function garderEveille() { try { if (navigator.wakeLock && !verrou && !document.hidden) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch (e) { verrou = null; } }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) garderEveille(); });
+  addEventListener('pointerdown', garderEveille, { once: true });
+  garderEveille();
 
   window.addEventListener('keydown', (e) => {
     if (e.key === ' ') { e.preventDefault(); pause(); }

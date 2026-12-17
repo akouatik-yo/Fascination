@@ -1,20 +1,29 @@
 /* Voyages — briques/feu · la couleur du feu par la physique
-   - corps noir : loi de Planck intégrée sur les fonctions colorimétriques CIE 1931 (approximation
-     analytique de Wyman, Sloan et Shirley 2013), puis XYZ → sRGB linéaire. Table de 256 valeurs
+   - corps noir : loi de Planck intégrée sur les fonctions colorimétriques CIE 1931 (table officielle,
+     la même que FKR de Fascinations), puis XYZ → sRGB linéaire. Table de 256 valeurs
      de 600 K à 2 200 K, luminance comprimée pour l'œil (la vraie varie d'un facteur 10⁵).
    - sels : chaque sel est une liste de raies ou de bandes d'émission (longueur d'onde, poids), sommée
      de la même façon ; la couleur affichée est celle que l'œil verrait, ramenée dans la gamme sRGB.
    Reprend et étend le calcul du corps noir de Fascinations (s-feu.js). Aucun réseau, aucune dépendance. */
 (function () {
   'use strict';
-  const g = (x, m, s1, s2) => { const t = (x - m) / (x < m ? s1 : s2); return Math.exp(-0.5 * t * t); };
-  // fonctions colorimétriques CIE 1931 (ajustement multi-lobes de Wyman, Sloan, Shirley, JCGT 2013)
+  // fonctions colorimétriques CIE 1931 (observateur 2°) : la table officielle tous les 10 nm de 380 à 780 nm, interpolée par Catmull-Rom,
+  // la même que FKR.couleur dans Fascinations (l'ajustement analytique de Wyman, Sloan et Shirley 2013, qu'on employait ici, s'écarte aux extrémités du spectre)
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const CIE = [
+    [0.001368, 0.000039, 0.00645], [0.004243, 0.00012, 0.02005], [0.01431, 0.000396, 0.06785], [0.04351, 0.00121, 0.2074], [0.13438, 0.004, 0.6456],
+    [0.2839, 0.0116, 1.3856], [0.34828, 0.023, 1.74706], [0.3362, 0.038, 1.77211], [0.2908, 0.06, 1.6692], [0.19536, 0.09098, 1.28764],
+    [0.09564, 0.13902, 0.81295], [0.03201, 0.20802, 0.46518], [0.0049, 0.323, 0.272], [0.0093, 0.503, 0.1582], [0.06327, 0.71, 0.07825],
+    [0.1655, 0.862, 0.04216], [0.2904, 0.954, 0.0203], [0.43345, 0.99495, 0.00875], [0.5945, 0.995, 0.0039], [0.7621, 0.952, 0.0021],
+    [0.9163, 0.87, 0.00165], [1.0263, 0.757, 0.0011], [1.0622, 0.631, 0.0008], [1.0026, 0.503, 0.00034], [0.85445, 0.381, 0.00019],
+    [0.6424, 0.265, 0.00005], [0.4479, 0.175, 0.00002], [0.2835, 0.107, 0], [0.1649, 0.061, 0], [0.0874, 0.032, 0],
+    [0.04677, 0.017, 0], [0.0227, 0.00821, 0], [0.011359, 0.004102, 0], [0.00579, 0.002091, 0], [0.002899, 0.001047, 0],
+    [0.00144, 0.00052, 0], [0.00069, 0.000249, 0], [0.000332, 0.00012, 0], [0.000166, 0.00006, 0], [0.000083, 0.00003, 0], [0.000042, 0.000015, 0]];
   function cie(l) {
-    return [
-      1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2),
-      0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1),
-      1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8),
-    ];
+    if (l < 380 || l > 780) return [0, 0, 0];
+    const x = (l - 380) / 10, i = Math.min(39, Math.floor(x)), f = x - i, g = (k) => CIE[clamp(k, 0, 40)];
+    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), f2 = f * f, f3 = f2 * f;
+    return [0, 1, 2].map((c) => Math.max(0, 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * f + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * f2 + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * f3)));
   }
   const versRGB = (X, Y, Z) => [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
 

@@ -1015,8 +1015,22 @@ function SABLE_SUSPENDU() {
         if (g.phase === 'bas') { sillonPl(k, g.lx, g.lz, 1, 0, 0.8, 0.22); return; }
         if (g.v > 1.25) { balayePl(k, g.lx, g.lz, g.dlx || 0, g.dlz || 0, g.v, 0.36); M.evts.push(['balai', 0.6, k]); }
         else {
-          const n = Math.max(1, Math.min(12, Math.ceil(Math.hypot(g.dlx || 0, g.dlz || 0) / 0.035)));
-          for (let q = 1; q <= n; q++) sillonPl(k, g.lx - (g.dlx || 0) * (1 - q / n), g.lz - (g.dlz || 0) * (1 - q / n), g.dlx || 1, g.dlz || 0, 1, 0.24);
+          if (g.chemin && g.chemin.length) {
+            // le sillon suit les points intermédiaires reçus du doigt au lieu de couper en ligne droite
+            const P = [g.lx - (g.dlx || 0), g.lz - (g.dlz || 0)].concat(g.chemin, [g.lx, g.lz]), seg = [];
+            let L = 0; for (let j = 2; j < P.length; j += 2) { const l = Math.hypot(P[j] - P[j - 2], P[j + 1] - P[j - 1]); seg.push(l); L += l; }
+            const n = Math.max(1, Math.min(12, Math.ceil(L / 0.035)));
+            let i = 0, acc = 0;
+            for (let q = 1; q <= n; q++) {
+              const d = (L * q) / n;
+              while (i < seg.length - 1 && acc + seg[i] < d) { acc += seg[i]; i++; }
+              const u = seg[i] > 1e-9 ? Math.min(1, Math.max(0, (d - acc) / seg[i])) : 1;
+              sillonPl(k, P[2 * i] + (P[2 * i + 2] - P[2 * i]) * u, P[2 * i + 1] + (P[2 * i + 3] - P[2 * i + 1]) * u, g.dlx || 1, g.dlz || 0, 1, 0.24);
+            }
+          } else {
+            const n = Math.max(1, Math.min(12, Math.ceil(Math.hypot(g.dlx || 0, g.dlz || 0) / 0.035)));
+            for (let q = 1; q <= n; q++) sillonPl(k, g.lx - (g.dlx || 0) * (1 - q / n), g.lz - (g.dlz || 0) * (1 - q / n), g.dlx || 1, g.dlz || 0, 1, 0.24);
+          }
         }
       }
     }

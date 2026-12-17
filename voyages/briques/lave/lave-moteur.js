@@ -317,7 +317,7 @@
 
     /* ───────── le doigt ───────── */
     const fx = unEuro(2.4, 0.42, 1), fy = unEuro(2.4, 0.42, 1);
-    const doigt = { actif: false, x: 0, y: 0, px: null, py: null, t: 0 };
+    const doigt = { actif: false, x: 0, y: 0, px: null, py: null, t: 0, file: [] };   // file : les points reçus depuis la dernière image (évènements groupés)
     // pixel CSS → monde (axe de la lampe, hauteur)
     function versMonde(x, y) {
       const k = cam.k;
@@ -335,6 +335,17 @@
     const outilDe = () => { const o = scene().outils; return o && !o.includes(cfg.outil) ? o[0] : cfg.outil; };
     function envoyerDoigt(now) {
       const t = now / 1000;
+      // les points intermédiaires reçus depuis la dernière image : filtrés dans l'ordre, à leur heure, avant le point d'arrivée
+      let chem = null;
+      if (doigt.file.length) {
+        chem = [];
+        for (const q of doigt.file) {
+          const tq = Math.min(t, Math.max(q.t / 1000, doigt.t));
+          const cq = versCuve(fx.filtre(q.x, tq), fy.filtre(q.y, tq));
+          if (cq) chem.push(cq.x, cq.y);
+        }
+        doigt.file = [];
+      }
       const X = fx.filtre(doigt.x, t), Y = fy.filtre(doigt.y, t);
       const c = versCuve(X, Y);
       if (!c) { run.regler({ touch: null }); doigt.px = null; return; }
@@ -345,7 +356,7 @@
       const outil = outilDe() === 'observer' ? null : outilDe();
       if (!outil) return;
       if (onde && scene().mode === 3) { onde.x = c.x; onde.y = c.y; }
-      run.regler({ touch: { x: c.x, y: c.y, r: scene().r || 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8)), mode: outil, k: 5, tire: scene().tire || 0 } });
+      run.regler({ touch: { x: c.x, y: c.y, r: scene().r || 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8)), mode: outil, k: 5, tire: scene().tire || 0, chemin: chem && chem.length ? chem : undefined } });
     }
     // [Voyages] lire dans une cuve sans verre : la cire sous le doigt, la plus proche du regard
     function lireCuve(x, y) {
@@ -392,16 +403,20 @@
       }
       return { nom: 'Liquide', role: Math.round(tLiq) + ' °C · plus chaud en bas, plus frais en haut' };
     }
-    function pointeur(type, x, y) {
+    // ex (facultatif) : { avant: [{ x, y, t }] les points intermédiaires reçus depuis le dernier évènement (t : leur heure en ms)}
+    function pointeur(type, x, y, ex) {
       if (!cam) return null;
       const o = outilDe();
       if (type === 'bas') {
-        doigt.actif = o !== 'observer'; doigt.x = x; doigt.y = y; doigt.px = null; fx.reset(); fy.reset();
+        doigt.actif = o !== 'observer'; doigt.x = x; doigt.y = y; doigt.px = null; doigt.file = []; fx.reset(); fy.reset();
         // psyché : le doigt posé lance une onde de couleur
         if (scene().mode === 3) { const c = versCuve(x, y); if (c) onde = { x: c.x, y: c.y, t0: performance.now(), e: 1 }; }
         return o === 'observer' ? lire(x, y) : null;
       }
-      if (type === 'bouge') { doigt.x = x; doigt.y = y; return null; }
+      if (type === 'bouge') {
+        if (ex && ex.avant && doigt.actif) { for (const q of ex.avant) doigt.file.push(q); if (doigt.file.length > 8) doigt.file.splice(0, doigt.file.length - 8); }
+        doigt.x = x; doigt.y = y; return null;
+      }
       if (doigt.actif && scene().mode === 3 && onde) onde = { x: onde.x, y: onde.y, t0: performance.now(), e: 0.85 };
       doigt.actif = false; run.regler({ touch: null });
       return null;

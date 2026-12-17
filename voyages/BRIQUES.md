@@ -43,6 +43,7 @@ Ce que les lots de Voyages apportent de réutilisable, et où cela servirait. Le
 ### 7. Le doigt filtré « One Euro »
 - **Ce qu'elle fait** : un passe-bas dont la coupure monte avec la vitesse (Casiez, Roussel, Vogel 2012) : le doigt immobile ne tremble plus, le geste rapide ne traîne pas. Ici : remuer, chauffer, refroidir la cire, lire sa température.
 - **Coût** : négligeable. **Fichier** : `briques/lave/lave-moteur.js` (`unEuro`). **Licence** : algorithme publié, réécriture.
+- **Depuis le lot rapide (17/12/2026)** : les points groupés du navigateur (`getCoalescedEvents()`) passent dans le filtre, dans l'ordre, avant lui ; les points prévus (`getPredictedEvents()`) ne servent qu'à dessiner un trait en cours, jamais à une action. Repli sur l'évènement seul si les méthodes manquent. Faits dans `lave`, `sable` et `artifice` (bac à sable, compositeur, salve du ciel).
 - **Où la réutiliser** : `s-harpe.js` (pincer), `s-flux.js` (remuer), `s-sable.js` (verser), `s-moire.js` (glisser un transparent), `s-kaleido.js` (tourner le tube). Fascinations n'a pas de filtre de ce genre ; le shell transmet les positions brutes.
 
 ### 8. Vue « chaleur » : une grandeur invisible en couche désignée

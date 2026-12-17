@@ -15,9 +15,11 @@ void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : 
   const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D; precision highp int;
 in vec2 vUv;
-float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p){ uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1. / 4294967296.); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 3; i++){ s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
 `;
 
@@ -359,7 +361,7 @@ layout(location = 0) out vec4 oP; layout(location = 1) out vec4 oQ; layout(locat
 void main(){
   vec4 P = texture(uP, vUv), Q = texture(uQ, vUv), Tn = texture(uT, vUv);
   if (Q.x <= 0.){
-    float h1 = hash12(vUv * 913.1 + uTime * 17.3), h2 = hash12(vUv * 377.7 + uTime * 23.1 + 5.), h3 = hash12(vUv * 251.3 - uTime * 13.7 + 9.), h4 = hash12(vUv * 619.9 + uTime * 7.9 + 2.);
+    float h1 = alea(vUv * 913.1 + uTime * 17.3), h2 = alea(vUv * 377.7 + uTime * 23.1 + 5.), h3 = alea(vUv * 251.3 - uTime * 13.7 + 9.), h4 = alea(vUv * 619.9 + uTime * 7.9 + 2.);
     vec2 pos = vec2(0.), vel = vec2(0.); bool born = false; vec4 tint = vec4(0.); float hot = .8 + .35 * h2, lifeK = 1.;
     float acc = 0.;
     for (int i = 0; i < 6; i++){
@@ -410,7 +412,7 @@ void main(){
   float k = typ > .5 ? 4.5 : 1.4;
   vel += (flow - vel) * (1. - exp(-k * uDt));
   vel.y += uG * (typ > .5 ? 20. : 150.) * uDt;
-  vel += (vec2(hash12(vUv * 71. + uTime), hash12(vUv * 37. - uTime)) - .5) * 260. * uDt;
+  vel += (vec2(alea(vUv * 71. + uTime), alea(vUv * 37. - uTime)) - .5) * 260. * uDt;
   pos += vel * uDt;
   float life = Q.x - uDt;
   if (pos.x < -30. || pos.x > uRes.x + 30. || pos.y < -60. || pos.y > uRes.y + 60.) life = 0.;
@@ -459,7 +461,7 @@ void main(){
   mat3 S = rotY(uTime * .24 + uDraft * .35) * rotX(.22 * sin(uTime * .19));
   vec3 dye = texture(uC, vUv).rgb;
   float t0 = max(0., hO.x), t1 = hC.x > 0. ? hC.x : hO.y;
-  int N = int(uSteps); float dt = (t1 - t0) / uSteps, j = .5 + (hash12(gl_FragCoord.xy + fract(uTime * 7.31) * 517.) - .5) * .55;   // bruit blanc : le bruit entrelacé laissait des hachures une fois agrandi
+  int N = int(uSteps); float dt = (t1 - t0) / uSteps, j = .5 + (alea(gl_FragCoord.xy + fract(uTime * 7.31) * 517.) - .5) * .55;   // bruit blanc : le bruit entrelacé laissait des hachures une fois agrandi
   float tr = 1.; vec3 acc = vec3(0.);
   for (int i = 0; i < 24; i++){
     if (i >= N) break;
@@ -497,7 +499,7 @@ out vec4 o;
 vec3 bb(float T){ return texture(uBB, vec2(clamp((T * 1250. - 300.) / 1600., 0., 1.), .5)).rgb; }
 float crack(vec2 p){ vec2 n = floor(p), f = fract(p); float d1 = 8., d2 = 8.;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
-    vec2 g = vec2(float(i), float(j)); vec2 r = g + vec2(hash12(n + g), hash12(n + g + 31.7)) - f; float d = dot(r, r);
+    vec2 g = vec2(float(i), float(j)); vec2 r = g + vec2(alea(n + g), alea(n + g + 31.7)) - f; float d = dot(r, r);
     if (d < d1){ d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
   return sqrt(d2) - sqrt(d1); }
 void main(){
@@ -676,7 +678,7 @@ void main(){
   col = mix(col, vec3(.62, .64, .68) * (illum * .55 + glow * .4 + .03), stv * .7);
   col = aces((col + em) * uExpo);
   if (uVig > 0.){ vec2 d = vUv - .5; col *= clamp(1. - dot(d * vec2(.85, .72), d * vec2(.85, .72)) * uVig, .5, 1.); }
-  col = pow(col, vec3(1. / 2.2)) + (hash12(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;
+  col = pow(col, vec3(1. / 2.2)) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;
   o = vec4(col, 1.);
 }`,
   };

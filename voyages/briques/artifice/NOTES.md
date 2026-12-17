@@ -397,3 +397,15 @@ Le code des archives n'a pas de licence : rien n'en est copié tel quel ; tout e
 - Les gerbes : environ 120 m de diamètre pour une bombe de 100 mm, de 150 à 200 m pour les grandes ; les saules et kamuros tombent lentement (vitesse limite de 6 à 9 m/s) et leurs étincelles pendent 3 s.
 - Le cadrage (lot 4, décors procéduraux) : en portrait, la caméra cadrait ±130 m à la distance des barges et montait un peu les éclats (jusqu'à ×1,35, gardé au lot 4 bis) ; au lot 4 bis, la focale et l'horizon suivent la photo (voir « Le décor »).
 - Le halo est réglé bas (0,5) : il enveloppe sans noyer ; c'est la courbe filmique qui fait les cœurs blancs.
+
+## Retouches du lot rapide (17/12/2026)
+
+Sources : `artifice-page.js`, `bac-a-sable.js`, `compositeur.js`, `artifice-glsl.js`, `artifice-couleurs.js` ; `artifice-autonome.html` reconstruit (outil d'assemblage du lot 4 bis). (Le Wake Lock y était déjà.)
+
+- **Gestes plus fins** : `getCoalescedEvents()` partout où un tracé compte, repli sur le seul évènement reçu si la méthode manque.
+  - *Bac à sable* (`bac-a-sable.js`) : lasso, briquet, mèche et forme gardent **chaque point reçu**, dans l'ordre (mêmes espacements minimaux qu'avant pour la mèche et la forme). Le briquet allume ainsi tout ce qu'un tracé rapide traverse. `getPredictedEvents()` ne sert qu'au **dessin** : un prolongement pâle du lasso, du briquet ou de la mèche en cours (jamais enregistré, jamais utilisé pour allumer ou relier).
+  - *Compositeur* (`compositeur.js`) : seul le défilement a un historique de points (l'élan au lever du doigt) ; il se nourrit maintenant de tous les points reçus, à leur vraie heure, sur la même durée qu'avant (six images à 60 Hz). Les autres gestes sont définis par la position du doigt (glisser, étirer, zone) : rien à gagner, et pas de prévision, puisqu'ils modifient la frise.
+  - *Ciel* (`artifice-page.js`) : la salve tirée en gardant le doigt applique la même règle (plus de 70 px depuis le dernier tir, ou plus de 520 ms) à chaque point reçu, au lieu du seul dernier ; au plus quatre tirs par image. Un geste rapide tire donc le long de son tracé au lieu de laisser un trou.
+- **Hachage PCG** (`artifice-glsl.js`) : `hash12` remplacé par `alea` (PCG, Jarzynski et Olano 2020, comme `fkgl.js`), `hash11` (inutilisé) supprimé. Les étoiles du ciel ont la même densité mais un autre tirage (autre disposition).
+- **Courbes CIE** (`artifice-couleurs.js`) : table officielle CIE 1931 de `fkrendu.js` à la place de l'ajustement de Wyman. Écart OkLab (×100) : au plus 1,84 (carmin, lithium), le plus souvent sous 0,8 ; corps noir 1 000 à 7 000 K : au plus 1,85. Jugé équivalent.
+- **Laissé tel quel** : `artifice-compo.js` (glisser d'un repère de la scène : le geste est défini par la position, pas par un tracé) ; ACES en fin d'image.

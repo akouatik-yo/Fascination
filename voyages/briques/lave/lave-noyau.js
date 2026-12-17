@@ -1496,27 +1496,33 @@ function LAVE_NOYAU() {
   function touchOn(lamp, touch, dt) {
       const { n, x, y, z, vx, vy, t } = lamp;
       const D = lamp.params.depth, r2 = touch.r * touch.r;
-      const k = Math.min(1, touch.k * dt);
-      for (let i = 0; i < n; i++) {
-          const dx = x[i] - touch.x, dy = y[i] - touch.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 >= r2)
-              continue;
-          const f = (1 - d2 / r2) * (0.45 + 0.55 * z[i] / D);
-          if (touch.mode === "remuer") {
-              vx[i] += (touch.vx - vx[i]) * k * f;
-              vy[i] += (touch.vy - vy[i]) * k * f;
-              // [Voyages] scènes sans verre : la cire touchée est aussi tirée vers le doigt (un ressort amorti),
-              // elle le suit et étire un col derrière elle
-              if (touch.tire) {
-                  vx[i] -= dx * touch.tire * f * dt;
-                  vy[i] -= dy * touch.tire * f * dt;
+      // [Voyages] le doigt peut porter les points intermédiaires reçus depuis la dernière image (touch.chemin : x, y, x, y…) :
+      // l'effet se répartit le long du tracé, à force totale égale, au lieu de sauter d'un bout à l'autre quand le doigt va vite
+      const ch = touch.chemin, np = ch && ch.length ? ch.length / 2 + 1 : 1, w = 1 / np;
+      const k = Math.min(1, touch.k * dt) * w;
+      for (let q = 0; q < np; q++) {
+          const tx = q < np - 1 ? ch[2 * q] : touch.x, ty = q < np - 1 ? ch[2 * q + 1] : touch.y;
+          for (let i = 0; i < n; i++) {
+              const dx = x[i] - tx, dy = y[i] - ty;
+              const d2 = dx * dx + dy * dy;
+              if (d2 >= r2)
+                  continue;
+              const f = (1 - d2 / r2) * (0.45 + 0.55 * z[i] / D);
+              if (touch.mode === "remuer") {
+                  vx[i] += (touch.vx - vx[i]) * k * f;
+                  vy[i] += (touch.vy - vy[i]) * k * f;
+                  // [Voyages] scènes sans verre : la cire touchée est aussi tirée vers le doigt (un ressort amorti),
+                  // elle le suit et étire un col derrière elle
+                  if (touch.tire) {
+                      vx[i] -= dx * touch.tire * f * dt * w;
+                      vy[i] -= dy * touch.tire * f * dt * w;
+                  }
               }
+              else if (touch.mode === "chauffer")
+                  t[i] = Math.min(lamp.params.hottest + 6, t[i] + 14 * f * dt * w);
+              else if (touch.mode === "refroidir")
+                  t[i] = Math.max(22, t[i] - 14 * f * dt * w);
           }
-          else if (touch.mode === "chauffer")
-              t[i] = Math.min(lamp.params.hottest + 6, t[i] + 14 * f * dt);
-          else if (touch.mode === "refroidir")
-              t[i] = Math.max(22, t[i] - 14 * f * dt);
       }
   }
 

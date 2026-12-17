@@ -23,10 +23,12 @@ void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : 
 precision highp float; precision highp sampler2D; precision highp int;
 `;
   const OUTILS = `
-float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float hash13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p){ uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1. / 4294967296.); }
+float alea3(vec3 p){ uvec3 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y ^ pcgU(u.z)))) * (1. / 4294967296.); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y); }
 float ign(vec2 px){ return fract(52.9829189 * fract(dot(px, vec2(.06711056, .00583715)))); }
 float phaseHG(float c, float g){ float g2 = g * g; return (1. - g2) / (12.566371 * pow(max(1. + g2 - 2. * g * c, 1e-4), 1.5)); }
 `;
@@ -259,7 +261,7 @@ void main(){
   // albédo : couches colorées, socle sous le sable mince, sable remanié plus sombre, sable mouillé sombre et saturé
   vec3 alb = palette(pal);
   alb = mix(uBed, alb, smoothstep(0., .22, thick));
-  float sp = hash12(floor(P * 210.)), plat = 1. - smoothstep(.8, 1.4, slope);
+  float sp = alea(floor(P * 210.)), plat = 1. - smoothstep(.8, 1.4, slope);
   alb *= mix(1., .84 + .32 * sp, pres * .85 * plat);
   alb *= 1. - .3 * step(.982, sp) * pres * plat;           // minéraux sombres
   alb *= 1. - .14 * fresh;
@@ -310,8 +312,8 @@ void main(){
   // éclats de quartz : des facettes qui accrochent le soleil ; le motif se retire quand la surface bouge
   if (uEclats > 0. && !roche && px < .006){
     vec2 sc = floor(P * 260.); float hq = floor(R2.x * 330.);
-    float r1 = hash12(sc + hq * 1.37);
-    vec3 fn = normalize(n + vec3(hash12(sc + 3.1) - .5, 0., hash12(sc + 7.7) - .5) * 1.6);
+    float r1 = alea(sc + hq * 1.37);
+    vec3 fn = normalize(n + vec3(alea(sc + 3.1) - .5, 0., alea(sc + 7.7) - .5) * 1.6);
     vec3 Hh = normalize(Ls + V);
     vec2 sub = fract(P * 260.) - .5;
     float disque = smoothstep(.5, .1, length(sub));
@@ -383,7 +385,7 @@ void main(){
   {
     // la nuit de l'Archipel : étoiles fines, voie lactée diffuse, et la lueur de l'abîme qui monte
     vec3 cell = floor(d * 300.);
-    float hs = hash13(cell);
+    float hs = alea3(cell);
     vec3 f = fract(d * 300.) - .5;
     float star = smoothstep(.9975, 1., hs) * smoothstep(.45, .0, length(f)) * smoothstep(-.05, .2, d.y);
     float tw = .6 + .4 * sin(uTime * (1. + hs * 3.) + hs * 40.);

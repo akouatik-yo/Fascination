@@ -620,7 +620,7 @@
       const d = rayon(cx, cy), o = camPos; if (Math.abs(d[2]) < 1e-4) return null;
       const t = (z - o[2]) / d[2]; return { x: o[0] + d[0] * t, y: o[1] + d[1] * t };
     }
-    function pointeurSuspendu(phase, cx, cy) {
+    function pointeurSuspendu(phase, cx, cy, ex) {
       const t = performance.now() / 1000, o = cfg.outil;
       if (!rendu) {
         // le repli (vue de côté) : la visée vient de lui, sans plan du plateau
@@ -645,9 +645,13 @@
       if (!doigtS) return false;
       if (phase === 'haut') { envoyerS('haut', 0, 0); doigtS = null; curCible = 0; return true; }
       const g = doigtS, dt = Math.max(1 / 240, t - g.t);
-      let dlx = 0, dlz = 0;
+      let dlx = 0, dlz = 0, chem = null, decal = null;
       if (g.k >= 0 && OUTILS_PL[o]) {
         const q = surPlan(g.k, g.ly, cx, cy); if (!q) return true;
+        // les points intermédiaires reçus du doigt, posés sur le même plateau, dans l'ordre
+        if (ex && ex.avant && ex.avant.length) { chem = []; for (const a of ex.avant) { const w = surPlan(g.k, g.ly, a.x, a.y); if (w) chem.push(w.lx, w.lz); } }
+        // le point prévu : seulement pour le curseur affiché
+        if (ex && ex.predit) { const w = surPlan(g.k, g.ly, ex.predit.x, ex.predit.y); if (w) { const ox = w.lx - q.lx, oz = w.lz - q.lz, l = Math.hypot(ox, oz), c = l > 0.5 ? 0.5 / l : 1; decal = [ox * c, oz * c]; } }
         dlx = q.lx - g.lx; dlz = q.lz - g.lz;
         g.vl += (Math.hypot(dlx, dlz) / dt - g.vl) * 0.5;
         g.lx = q.lx; g.lz = q.lz;
@@ -659,19 +663,22 @@
         if (g.k >= 0 && !OUTILS_PL[o]) { const q = versPl(g.k, w.x, w.y, 0); g.lx = q[0]; }
       }
       g.t = t;
-      envoyerS('bouge', dlx, dlz);
-      curseur = [g.lx, g.lz, rayonOutil(g.vl > 1.25), OUTILS_PL[o] ? 1 : 0];
+      envoyerS('bouge', dlx, dlz, chem);
+      curseur = [g.lx + (decal ? decal[0] : 0), g.lz + (decal ? decal[1] : 0), rayonOutil(g.vl > 1.25), OUTILS_PL[o] ? 1 : 0];
       return true;
     }
-    function envoyerS(phase, dlx, dlz) {
+    function envoyerS(phase, dlx, dlz, chem) {
       const g = doigtS; if (!g) return;
       const v = OUTILS_PL[cfg.outil] ? g.vl : Math.hypot(g.vx, g.vy);
-      run.envoyer({ type: 'geste', outil: cfg.outil, phase, x: g.x, y: g.y, z: 0, plateau: g.k, lx: g.lx, lz: g.lz, dlx, dlz, vx: g.vx, vy: g.vy, vz: 0, v });
+      run.envoyer({ type: 'geste', outil: cfg.outil, phase, x: g.x, y: g.y, z: 0, plateau: g.k, lx: g.lx, lz: g.lz, dlx, dlz, chemin: chem && chem.length ? chem : undefined, vx: g.vx, vy: g.vy, vz: 0, v });
       dernierGeste = performance.now();
       if (cfg.quandGeste) cfg.quandGeste(cfg.outil, phase, v);
     }
-    function pointeur(phase, cx, cy) {
-      if (cfg.scene === 'archipel' && SU) return pointeurSuspendu(phase, cx, cy);
+    // ex (facultatif) : { avant: [{ x, y, dt }] les points intermédiaires reçus depuis le dernier évènement (dt : secondes avant lui),
+    // predit: { x, y } le point que le navigateur prévoit }. Les points reçus passent par le filtre, dans l'ordre, avant le point d'arrivée ;
+    // le point prévu ne sert qu'à placer le curseur affiché, jamais au geste.
+    function pointeur(phase, cx, cy, ex) {
+      if (cfg.scene === 'archipel' && SU) return pointeurSuspendu(phase, cx, cy, ex);
       const t = performance.now() / 1000;
       const p = viser(cx, cy);
       if (phase === 'bas') {
@@ -686,22 +693,28 @@
       if (!doigt) return false;
       if (phase === 'haut') { envoyerGeste('haut', doigt.x, doigt.z, null); doigt = null; curCible = 0; return true; }
       if (!p) return true;
+      let chemin = null;
+      if (ex && ex.avant && ex.avant.length) {
+        chemin = [];
+        for (const q of ex.avant) { const w = viser(q.x, q.y); if (w) chemin.push(fx.filtre(w.x, t - q.dt), fz.filtre(w.z, t - q.dt)); }
+      }
       const x = fx.filtre(p.x, t), z = fz.filtre(p.z, t), dt = Math.max(1 / 240, t - doigt.t);
       const vx = (x - doigt.x) / dt, vz = (z - doigt.z) / dt;
       doigt.vx += (vx - doigt.vx) * 0.5; doigt.vz += (vz - doigt.vz) * 0.5;
       const prev = { x: doigt.x, z: doigt.z };
       doigt.x = x; doigt.z = z; doigt.t = t;
-      envoyerGeste('bouge', x, z, prev);
+      envoyerGeste('bouge', x, z, prev, chemin);
       const v = Math.hypot(doigt.vx, doigt.vz);
       curseur = [x, z, rayonOutil(v > 1.25), 1];
+      if (ex && ex.predit) { const w = viser(ex.predit.x, ex.predit.y); if (w) { const ox = w.x - p.x, oz = w.z - p.z, o = Math.hypot(ox, oz), k = o > 0.5 ? 0.5 / o : 1; curseur[0] += ox * k; curseur[1] += oz * k; } }
       return true;
     }
     function rayonOutil(vif) { const o = cfg.outil; if (cfg.scene === 'archipel') return o === 'mouiller' ? 0.3 : o === 'souffler' ? 0.45 : vif ? 0.36 : 0.24; return o === 'filet' ? 0.18 : o === 'breche' ? 0.8 : o === 'mouiller' ? 0.36 : o === 'souffler' ? 0.55 : o === 'digue' ? 0.32 : vif ? 0.45 : 0.28; }
     let dernierGeste = 0;
-    function envoyerGeste(phase, x, z, prev) {
+    function envoyerGeste(phase, x, z, prev, chemin) {
       const v = doigt ? Math.hypot(doigt.vx, doigt.vz) : 0;
       const dx = prev ? x - prev.x : 0, dz = prev ? z - prev.z : 0;
-      run.envoyer({ type: 'geste', outil: cfg.outil, phase, x, z, px: prev ? prev.x : undefined, pz: prev ? prev.z : undefined,
+      run.envoyer({ type: 'geste', outil: cfg.outil, phase, x, z, px: prev ? prev.x : undefined, pz: prev ? prev.z : undefined, chemin: chemin && chemin.length ? chemin : undefined,
         dx: dx || (doigt ? doigt.vx : 0), dz: dz || (doigt ? doigt.vz : 0), vx: doigt ? doigt.vx : 0, vz: doigt ? doigt.vz : 0, v });
       dernierGeste = performance.now();
       if (cfg.quandGeste) cfg.quandGeste(cfg.outil, phase, v);

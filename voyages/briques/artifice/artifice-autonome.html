@@ -265,7 +265,7 @@
 <script>/* artifice-couleurs.js */
 /* Voyages — briques/artifice · la couleur des étoiles par la physique
    - sels : chaque composition est une liste de raies atomiques et de bandes moléculaires (λ en nm, poids,
-     largeur) sommée sur les fonctions colorimétriques CIE 1931 (ajustement de Wyman, Sloan et Shirley 2013),
+     largeur) sommée sur les fonctions colorimétriques CIE 1931 (table officielle, la même que FKR de Fascinations),
      passée en sRGB linéaire puis ramenée dans la gamme en réduisant la saturation dans OkLab à teinte et
      clarté constantes (méthode de FKR.couleur.affichable, Fascinations). Les couleurs ne sont pas choisies
      à la main : le rouge vient des bandes de SrCl/SrOH, le vert de BaCl, le bleu de CuCl, l'orange de CaCl/CaOH.
@@ -274,13 +274,23 @@
    Écrit pour Voyages (listes de bandes reprises et étendues de briques/feu/feu-spectre.js). Aucune dépendance. */
 (function () {
   'use strict';
-  const g = (x, m, s1, s2) => { const t = (x - m) / (x < m ? s1 : s2); return Math.exp(-0.5 * t * t); };
+  // fonctions colorimétriques CIE 1931 (observateur 2°) : la table officielle tous les 10 nm de 380 à 780 nm, interpolée par Catmull-Rom,
+  // la même que FKR.couleur dans Fascinations (l'ajustement analytique de Wyman, Sloan et Shirley 2013, qu'on employait ici, s'écarte aux extrémités du spectre)
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const CIE = [
+    [0.001368, 0.000039, 0.00645], [0.004243, 0.00012, 0.02005], [0.01431, 0.000396, 0.06785], [0.04351, 0.00121, 0.2074], [0.13438, 0.004, 0.6456],
+    [0.2839, 0.0116, 1.3856], [0.34828, 0.023, 1.74706], [0.3362, 0.038, 1.77211], [0.2908, 0.06, 1.6692], [0.19536, 0.09098, 1.28764],
+    [0.09564, 0.13902, 0.81295], [0.03201, 0.20802, 0.46518], [0.0049, 0.323, 0.272], [0.0093, 0.503, 0.1582], [0.06327, 0.71, 0.07825],
+    [0.1655, 0.862, 0.04216], [0.2904, 0.954, 0.0203], [0.43345, 0.99495, 0.00875], [0.5945, 0.995, 0.0039], [0.7621, 0.952, 0.0021],
+    [0.9163, 0.87, 0.00165], [1.0263, 0.757, 0.0011], [1.0622, 0.631, 0.0008], [1.0026, 0.503, 0.00034], [0.85445, 0.381, 0.00019],
+    [0.6424, 0.265, 0.00005], [0.4479, 0.175, 0.00002], [0.2835, 0.107, 0], [0.1649, 0.061, 0], [0.0874, 0.032, 0],
+    [0.04677, 0.017, 0], [0.0227, 0.00821, 0], [0.011359, 0.004102, 0], [0.00579, 0.002091, 0], [0.002899, 0.001047, 0],
+    [0.00144, 0.00052, 0], [0.00069, 0.000249, 0], [0.000332, 0.00012, 0], [0.000166, 0.00006, 0], [0.000083, 0.00003, 0], [0.000042, 0.000015, 0]];
   function cie(l) {
-    return [
-      1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2),
-      0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1),
-      1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8),
-    ];
+    if (l < 380 || l > 780) return [0, 0, 0];
+    const x = (l - 380) / 10, i = Math.min(39, Math.floor(x)), f = x - i, g = (k) => CIE[clamp(k, 0, 40)];
+    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), f2 = f * f, f3 = f2 * f;
+    return [0, 1, 2].map((c) => Math.max(0, 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * f + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * f2 + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * f3)));
   }
   const versRGB = (X, Y, Z) => [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
   const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -435,10 +445,11 @@
 precision highp float; precision highp sampler2D; precision highp int;
 `;
   const HASH = `
-float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float hash11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+// hachage entier PCG (Jarzynski et Olano 2020), le même que le moteur de Fascinations : robuste loin de l'origine
+uint pcgU(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float alea(vec2 p){ uvec2 u = floatBitsToUint(p); return float(pcgU(u.x ^ pcgU(u.y))) * (1. / 4294967296.); }
 float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(alea(i), alea(i + vec2(1, 0)), u.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), u.x), u.y); }
 `;
   const QUAD = V + `
 out vec2 vUv;
@@ -719,12 +730,12 @@ vec3 albedo(vec3 c){ vec3 a = c / vec3(.055, .085, .16) * .4; return clamp(a, 0.
 // étoiles du ciel (grille de hachage, scintillement)
 vec3 etoiles(vec2 p, float u){
   vec2 g = p / (uRes.y * .0105); vec2 ci = floor(g), f = fract(g) - .5;
-  float h = hash12(ci);
+  float h = alea(ci);
   if (h < .88) return vec3(0.);
-  vec2 off = (vec2(hash12(ci + 3.1), hash12(ci + 7.7)) - .5) * .6;
+  vec2 off = (vec2(alea(ci + 3.1), alea(ci + 7.7)) - .5) * .6;
   float m = pow((h - .88) / .12, 4.) * 1.5;
   float tw = .6 + .4 * sin(uT * (1. + h * 3.) + h * 60.);
-  return mix(vec3(.75, .85, 1.), vec3(1., .9, .76), hash12(ci + 1.3)) * exp(-dot(f - off, f - off) * 110.) * m * tw * .35 * smoothstep(0., .05, u);
+  return mix(vec3(.75, .85, 1.), vec3(1., .9, .76), alea(ci + 1.3)) * exp(-dot(f - off, f - off) * 110.) * m * tw * .35 * smoothstep(0., .05, u);
 }
 // le ciel au-dessus de la photo : on prolonge sa couleur du haut, en fonçant vers le zénith
 vec3 cielHaut(vec2 q){
@@ -906,8 +917,8 @@ void main(){
         float laisse = smoothstep(.9, .15, abs(z - lz)) * smoothstep(.35, .7, n2.a * .7 + n1.g * .5);
         alb = mix(alb, vec3(.12, .11, .08), laisse * .85 * fr);
         // galets et coquillages : de petits points clairs qui accrochent la lune et les feux
-        vec2 cg = floor(P.xz * 7.); float hg = hash12(cg + 17.3);
-        vec2 fg = fract(P.xz * 7.) - .5 - (vec2(hash12(cg + 2.1), hash12(cg + 5.9)) - .5) * .5;
+        vec2 cg = floor(P.xz * 7.); float hg = alea(cg + 17.3);
+        vec2 fg = fract(P.xz * 7.) - .5 - (vec2(alea(cg + 2.1), alea(cg + 5.9)) - .5) * .5;
         float coq = step(.965, hg) * smoothstep(.16, .06, length(fg)) * fr * (1. - laisse);
         alb = mix(alb, vec3(.82, .8, .74), coq * .8);
         // l'ombre de la barque, et la lanterne posée à sa proue (sa lumière vacille sur le sable)
@@ -994,7 +1005,7 @@ void main(){
   col *= uExpo;
   vec3 t = tonFilm(col, uK, uBl);
   vec2 dv = vUv - .5; t *= 1. - dot(dv * vec2(.8, .9), dv * vec2(.8, .9)) * .5;
-  t = pow(t, vec3(1. / 2.2)) + (hash12(p + fract(uT * 7.3) * 97.) - .5) / 255.;
+  t = pow(t, vec3(1. / 2.2)) + (alea(p + fract(uT * 7.3) * 97.) - .5) / 255.;
   o = vec4(t, 1.);
 }`;
 
@@ -4017,6 +4028,10 @@ window.ARTIFICE_IMAGES = {
     let geste = null;
     const rect = () => hote.getBoundingClientRect();
     const local = (e) => { const r = rect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // tous les points d'un tracé rapide (évènements groupés du navigateur) ; sans eux, le seul évènement reçu
+    const echantillons = (e) => { let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (x) { l = null; } return l && l.length ? l : [e]; };
+    // les points que le navigateur prévoit : pour l'aperçu d'un tracé en cours seulement, jamais pour un geste définitif
+    const predits = (e) => { let l = null; try { l = e.getPredictedEvents ? e.getPredictedEvents() : null; } catch (x) { l = null; } return l && l.length ? l.slice(0, 3).map(local) : null; };
     // l'objet sous le doigt : distance au segment base-sommet projeté
     function sous(p, rayonMin) {
       let best = null, bd = 1e9;
@@ -4085,11 +4100,19 @@ window.ARTIFICE_IMAGES = {
         const o = geste.o, b = opt.projeter(o.x, o.y, o.z), dx = p.x - b.x, dy = b.y - p.y;
         const ang = Math.atan2(Math.abs(dx), Math.max(1, dy)); o.incl = clamp(ang, 0, Math.PI / 2);
         o.azim = dx >= 0 ? 0 : Math.PI; notifier('incliner');
-      } else if (geste.type === 'lasso' || geste.type === 'briquet') {
-        geste.chemin.push(p);
-        if (geste.type === 'briquet') brule(p);
-      } else if (geste.type === 'meche' && s) { const l = geste.chemin[geste.chemin.length - 1]; if (!l || Math.hypot(s.x - l[0], s.z - l[1]) > 0.25) { geste.chemin.push([s.x, s.z]); geste.ecran.push(p); } }
-      else if (geste.type === 'forme' && s) { geste.b = s; const l = geste.pts[geste.pts.length - 1]; if (!l || Math.hypot(s.x - l.x, s.z - l.z) > 0.3) geste.pts.push(s); geste.ecran.push(p); if (!geste.a) geste.a = s; }
+      } else if (geste.type === 'lasso' || geste.type === 'briquet' || geste.type === 'meche' || geste.type === 'forme') {
+        // les tracés gardent chaque point reçu (évènements groupés), dans l'ordre ; l'aperçu prédit ne sert qu'au dessin
+        for (const q of echantillons(e)) {
+          const pq = q === e ? p : local(q);
+          if (geste.type === 'lasso' || geste.type === 'briquet') { geste.chemin.push(pq); if (geste.type === 'briquet') brule(pq); }
+          else {
+            const sq = q === e ? s : versSolP(pq); if (!sq) continue;
+            if (geste.type === 'meche') { const l = geste.chemin[geste.chemin.length - 1]; if (!l || Math.hypot(sq.x - l[0], sq.z - l[1]) > 0.25) { geste.chemin.push([sq.x, sq.z]); geste.ecran.push(pq); } }
+            else { geste.b = sq; const l = geste.pts[geste.pts.length - 1]; if (!l || Math.hypot(sq.x - l.x, sq.z - l.z) > 0.3) geste.pts.push(sq); geste.ecran.push(pq); if (!geste.a) geste.a = sq; }
+          }
+        }
+        geste.predit = geste.type === 'forme' ? null : predits(e);
+      }
     });
     const lever = (e) => {
       if (!doigts.has(e.pointerId)) return;
@@ -4194,6 +4217,11 @@ window.ARTIFICE_IMAGES = {
       }
       if (geste && geste.type === 'meche' && geste.ecran.length > 1) {
         c.beginPath(); geste.ecran.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.strokeStyle = 'rgba(255,220,170,.8)'; c.lineWidth = 2; c.setLineDash([6, 4]); c.stroke(); c.setLineDash([]);
+      }
+      // le prolongement prévu par le navigateur : un aperçu du tracé en cours, rien d'autre (jamais enregistré)
+      if (geste && geste.predit && (geste.type === 'lasso' || geste.type === 'briquet' || geste.type === 'meche')) {
+        const der = geste.type === 'meche' ? geste.ecran[geste.ecran.length - 1] : geste.chemin[geste.chemin.length - 1];
+        if (der) { c.beginPath(); c.moveTo(der.x, der.y); for (const q of geste.predit) c.lineTo(q.x, q.y); c.strokeStyle = 'rgba(255,220,170,.4)'; c.lineWidth = geste.type === 'briquet' ? 3 : 1.4; c.stroke(); }
       }
       if (geste && geste.type === 'forme' && geste.a && geste.b) {
         const n = Math.max(2, Math.min(60, Math.round(longueurForme(B.forme, { a: geste.a, b: geste.b, points: geste.pts }) / B.espacement) + 1));
@@ -5074,6 +5102,9 @@ window.ARTIFICE_IMAGES = {
     const doigts = new Map();
     let geste = null, inertie = null, appuiLong = 0, dernierToucher = { t: 0, x: 0, y: 0 }, dernierType = 'mouse';
     const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // tous les points reçus depuis le dernier évènement (évènements groupés du navigateur) ; sans eux, le seul évènement reçu.
+    // Les points prédits ne servent pas ici : le geste modifie la frise, il n'est donc jamais fait sur une prévision.
+    const echantillons = (e) => { let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (x) { l = null; } return l && l.length ? l : [e]; };
     function boiteSous(p) {
       let best = null, bd = 1e9;
       for (let i = boites.length - 1; i >= 0; i--) {
@@ -5163,7 +5194,10 @@ window.ARTIFICE_IMAGES = {
         if (loin) geste.bouge = true;
         if (!geste.vertical) V.t0 = geste.t0 - dx / V.pps;
         V.y = geste.y0 - dy; limiterVue(); sale = true;
-        geste.hist.push({ x: p.x, t: performance.now() }); if (geste.hist.length > 6) geste.hist.shift();
+        // l'élan du défilement se lit sur tous les points reçus, à leur vraie heure, sur la durée de six images à 60 Hz
+        const tn = performance.now();
+        for (const q of echantillons(e)) geste.hist.push({ x: q === e ? p.x : pos(q).x, t: tn - Math.max(0, e.timeStamp - q.timeStamp) });
+        while (geste.hist.length > 2 && tn - geste.hist[0].t > 84) geste.hist.shift();
       } else if (geste.type === 'regle') {
         if (geste.long) { zone = { a: Math.min(geste.t0, tDe(p.x)), b: Math.max(geste.t0, tDe(p.x)) }; const za = aimanter(zone.a, null), zb = aimanter(zone.b, null); zone.a = Math.max(0, za.t); zone.b = zb.t; sale = true; }
         else { geste.bouge = geste.bouge || loin; aller(Math.max(0, aimanter(tDe(p.x), null, true).t)); }
@@ -6587,18 +6621,36 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     fermerMenu();
     if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return; }
     try { scene.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
-    doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now() };
+    doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), pts: [] };
     const id = espace === 'magasin' && ficheId ? ficheId : pieceCour;
     M.tirer(id, e.clientX, e.clientY, placementDe(id));
   });
-  scene.addEventListener('pointermove', (e) => { if (doigt && e.pointerId === doigt.id) { doigt.x = e.clientX; doigt.y = e.clientY; } });
+  // tous les points d'un geste rapide (évènements groupés du navigateur) ; sans eux, le seul évènement reçu
+  const echantillons = (e) => { let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (x) { l = null; } return l && l.length ? l : [e]; };
+  scene.addEventListener('pointermove', (e) => {
+    if (!doigt || e.pointerId !== doigt.id) return;
+    for (const q of echantillons(e)) doigt.pts.push(q.clientX, q.clientY);
+    if (doigt.pts.length > 64) doigt.pts.splice(0, doigt.pts.length - 64);
+    doigt.x = e.clientX; doigt.y = e.clientY;
+  });
   const lacher = (e) => { if (doigt && e.pointerId === doigt.id) doigt = null; };
   scene.addEventListener('pointerup', lacher); scene.addEventListener('pointercancel', lacher);
   (function salve() {
     requestAnimationFrame(salve);
     if (!doigt || espace === 'bac' || espace === 'compositeur') return;
-    const now = performance.now(), dist = Math.hypot(doigt.x - doigt.lx, doigt.y - doigt.ly);
-    if (now - doigt.t > 520 || dist > 70) { const id = espace === 'magasin' && ficheId ? ficheId : pieceCour; M.tirer(id, doigt.x, doigt.y, placementDe(id)); doigt.t = now; doigt.lx = doigt.x; doigt.ly = doigt.y; }
+    const now = performance.now(), id = espace === 'magasin' && ficheId ? ficheId : pieceCour;
+    // même règle qu'avant (plus de 70 px depuis le dernier tir, ou plus de 520 ms), appliquée à chaque point reçu depuis la dernière image :
+    // un geste rapide tire le long de son tracé au lieu de sauter d'un bout à l'autre
+    const pts = doigt.pts; doigt.pts = [];
+    if (!pts.length) pts.push(doigt.x, doigt.y);
+    let tirs = 0;
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = pts[i], y = pts[i + 1], dernier = i + 2 >= pts.length;
+      if ((now - doigt.t > 520 && dernier) || Math.hypot(x - doigt.lx, y - doigt.ly) > 70) {
+        if (tirs++ >= 4) break;
+        M.tirer(id, x, y, placementDe(id)); doigt.t = now; doigt.lx = x; doigt.ly = y;
+      }
+    }
   })();
 
   // ───── clavier ─────

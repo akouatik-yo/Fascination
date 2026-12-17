@@ -935,9 +935,23 @@ function SABLE_NOYAU() {
       if (g.v > 1.25) { m.balaye(g.x, g.z, g.vx, g.vz, 0.44); m.evts.push('balai'); }
       else { const pts = trait(g); for (let k = 0; k < pts.length; k += 2) m.sillon(pts[k], pts[k + 1], g.dx, g.dz, 1, 0.28); }
     }
-    // les points d'un trait, tous les 4 cm : pas de pointillés quand le doigt va vite
+    // les points d'un trait, tous les 4 cm : pas de pointillés quand le doigt va vite. Si le geste porte les points intermédiaires
+    // reçus du doigt (g.chemin), le trait les suit au lieu de couper en ligne droite
     function trait(g) {
       if (g.px === undefined) return [g.x, g.z];
+      if (g.chemin && g.chemin.length) {
+        const P = [g.px, g.pz].concat(g.chemin, [g.x, g.z]), seg = [];
+        let L = 0; for (let k = 2; k < P.length; k += 2) { const l = Math.hypot(P[k] - P[k - 2], P[k + 1] - P[k - 1]); seg.push(l); L += l; }
+        const n = Math.max(1, Math.min(12, Math.ceil(L / 0.04))), o = [];
+        let i = 0, acc = 0;
+        for (let s = 1; s <= n; s++) {
+          const d = (L * s) / n;
+          while (i < seg.length - 1 && acc + seg[i] < d) { acc += seg[i]; i++; }
+          const u = seg[i] > 1e-9 ? Math.min(1, Math.max(0, (d - acc) / seg[i])) : 1;
+          o.push(P[2 * i] + (P[2 * i + 2] - P[2 * i]) * u, P[2 * i + 1] + (P[2 * i + 3] - P[2 * i + 1]) * u);
+        }
+        return o;
+      }
       const L = Math.hypot(g.x - g.px, g.z - g.pz), n = Math.max(1, Math.min(12, Math.ceil(L / 0.04))), o = [];
       for (let s = 1; s <= n; s++) o.push(g.px + ((g.x - g.px) * s) / n, g.pz + ((g.z - g.pz) * s) / n);
       return o;

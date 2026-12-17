@@ -99,3 +99,12 @@ Supposé, non mesuré : la tenue sur une vraie tablette. Le coût GPU de ces sc�
 - Les réglages de ces cuves ont été choisis à l'œil et par quelques mesures sous Node (part de cire au fond, décalage de la boule, nombre de gouttes) sur quelques minutes de simulation, pas sur des heures.
 - Sans WebGL2, le repli 2D dessine la lampe quelle que soit la scène.
 - `lave-chaud-scenes.js` ajoute 170 Ko au fichier autonome (463 Ko au total).
+
+## Retouches du lot rapide (17/12/2026)
+
+Trois petites retouches tirées de `voyages/SOURCES-OUVERTES.md` (section 7, rangs 1 à 3). Sources dans `lave-page.js`, `lave-moteur.js`, `lave-noyau.js`, `lave-rendu.js` ; `lampe-a-lave-autonome.html` reconstruit.
+
+- **Écran gardé allumé** (`lave-page.js`) : `navigator.wakeLock`, comme `feu`, `sable` et `artifice` : demandé à l'affichage et au premier geste, repris au retour sur l'onglet (`visibilitychange`), échec silencieux si l'API manque.
+- **Gestes plus fins** : `lave-page.js` donne au moteur les points groupés du navigateur (`getCoalescedEvents()`) : `m.pointeur('bouge', x, y, { avant: [{ x, y, t }] })`. Le moteur les passe un par un dans le filtre One Euro, à leur heure, puis envoie le dernier ; la cire reçoit `touch.chemin` (x, y, x, y…) et `touchOn` (`lave-noyau.js`, marqué `[Voyages]`) répartit l'effet sur ces points à force totale égale : un geste rapide entraîne la cire tout le long de son tracé au lieu de sauter d'un bout à l'autre. Sans la méthode, rien n'est envoyé : c'est exactement le comportement d'avant. **Les points prévus (`getPredictedEvents`) ne sont pas utilisés** : le doigt agit sur la cire, aucun trait n'est dessiné d'avance, donc rien à prévoir (et une action ne doit jamais reposer sur une prévision).
+- **Hachage PCG** (`lave-rendu.js`) : `hash12` (« Hash without Sine ») remplacé par le hachage entier PCG (Jarzynski et Olano 2020), le même que `fkgl.js` de Fascinations (`alea`), dans les passes `LAMPE`, `VIDE` (psyché) et `FILM` (grain). `precision highp int;` ajouté à ces trois passes (les entiers des fragments sont sinon en précision moyenne). Grain mesuré inchangé (bruit de haute fréquence 1,74 → 1,74 sur le fond noir à 1280 × 800).
+- **Laissé tel quel** : l'opérateur de fin d'image (ACES, ajustement de Stephen Hill) : changer d'opérateur change l'aspect, le commanditaire doit le voir d'abord.

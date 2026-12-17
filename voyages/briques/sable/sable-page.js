@@ -148,7 +148,18 @@
     if (!$('panneau').hidden) { $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }
     if (m.pointeur('bas', e.clientX, e.clientY)) { actif = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } }
   });
-  el.addEventListener('pointermove', (e) => { if (e.pointerId === actif) m.pointeur('bouge', e.clientX, e.clientY); });
+  // les points d'un tracé rapide (évènements groupés) sont donnés au moteur, qui les filtre ; le point prévu ne sert qu'au curseur affiché.
+  // Sans ces méthodes, le seul évènement reçu : comportement d'avant.
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== actif) return;
+    let l = null, pr = null;
+    try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (x) { l = null; }
+    try { pr = e.getPredictedEvents ? e.getPredictedEvents() : null; } catch (x) { pr = null; }
+    const ex = {};
+    if (l && l.length > 1) ex.avant = l.slice(0, -1).map((q) => ({ x: q.clientX, y: q.clientY, dt: Math.max(0, e.timeStamp - q.timeStamp) / 1000 }));
+    if (pr && pr.length) { const q = pr[pr.length - 1]; ex.predit = { x: q.clientX, y: q.clientY }; }
+    m.pointeur('bouge', e.clientX, e.clientY, ex);
+  });
   const fin = (e) => { if (e.pointerId !== actif) return; m.pointeur('haut', e.clientX, e.clientY); actif = null; };
   el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
 

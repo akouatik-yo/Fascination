@@ -697,6 +697,9 @@
     const doigts = new Map();
     let geste = null, inertie = null, appuiLong = 0, dernierToucher = { t: 0, x: 0, y: 0 }, dernierType = 'mouse';
     const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // tous les points reçus depuis le dernier évènement (évènements groupés du navigateur) ; sans eux, le seul évènement reçu.
+    // Les points prédits ne servent pas ici : le geste modifie la frise, il n'est donc jamais fait sur une prévision.
+    const echantillons = (e) => { let l = null; try { l = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (x) { l = null; } return l && l.length ? l : [e]; };
     function boiteSous(p) {
       let best = null, bd = 1e9;
       for (let i = boites.length - 1; i >= 0; i--) {
@@ -786,7 +789,10 @@
         if (loin) geste.bouge = true;
         if (!geste.vertical) V.t0 = geste.t0 - dx / V.pps;
         V.y = geste.y0 - dy; limiterVue(); sale = true;
-        geste.hist.push({ x: p.x, t: performance.now() }); if (geste.hist.length > 6) geste.hist.shift();
+        // l'élan du défilement se lit sur tous les points reçus, à leur vraie heure, sur la durée de six images à 60 Hz
+        const tn = performance.now();
+        for (const q of echantillons(e)) geste.hist.push({ x: q === e ? p.x : pos(q).x, t: tn - Math.max(0, e.timeStamp - q.timeStamp) });
+        while (geste.hist.length > 2 && tn - geste.hist[0].t > 84) geste.hist.shift();
       } else if (geste.type === 'regle') {
         if (geste.long) { zone = { a: Math.min(geste.t0, tDe(p.x)), b: Math.max(geste.t0, tDe(p.x)) }; const za = aimanter(zone.a, null), zb = aimanter(zone.b, null); zone.a = Math.max(0, za.t); zone.b = zb.t; sale = true; }
         else { geste.bouge = geste.bouge || loin; aller(Math.max(0, aimanter(tDe(p.x), null, true).t)); }

@@ -6,7 +6,28 @@ Reconstruire le fichier autonome : `node construire.mjs` (la liste et l'ordre de
 
 Module reçu : une application assemblée en un seul fichier minifié (React, Tailwind CSS, three.js, Astronomy Engine), préparée par le commanditaire à partir de duels arena.ai. Analyse du premier temps : scratchpad de la session (`lot6/ANALYSE.md`).
 
-## Étape P0 (17/12/2026) : découpage en sources, à rendu identique
+## État final (assemblage du 17/12/2026)
+
+**29 destinations** (37 reçues, 8 fusionnées), en 5 familles, dans l'ordre de l'atlas :
+1. Grandes structures : `universe` (L'Univers observable), `collision`.
+2. Îles d'étoiles : `m31` Andromède, `m51` Tourbillon, `m104` Sombrero, `m13` Hercule, `cluster` NGC 3603, `galaxies`.
+3. Nuages et poussières : `nebula` (La nébuleuse H II), `orion2` (Orion au télescope), `pillars`, `lagoon`, `butterfly`, `bubble`, `tarantula`, `pleiades`, `barnard68`, `helix`, `crab`.
+4. Lumière et gravité : `blackhole`, `pulsar`, `stars`, `lightspeed` (La vitesse de la lumière).
+5. Mondes et orbites : `protoplanet`, `fiction` (Nyx), `halley`, `solar`, `eclipse`, `aurora`.
+
+**Itinéraire de 40 minutes** : 28 escales (toutes les destinations sauf `stars`, déjà absente de l'itinéraire reçu) : universe, m104, m51, collision, m31, galaxies, m13, cluster, blackhole, tarantula, nebula, pillars, orion2, lagoon, butterfly, bubble, barnard68, helix, crab, pulsar, pleiades, protoplanet, fiction, lightspeed, halley, eclipse, aurora, solar. Poids des escales (`DUREES_ESCALES`, 65 par défaut ; la durée réelle est proportionnelle, le total fait 2 400 s) : la somme est celle du module reçu (2 355), chaque escale fusionnée reprend la durée de ses deux sources (Univers = toile 82 + carte 90 → 172 ; vitesse de la lumière = traversée 33 + vitesse 41 → 74 ; nébuleuse = draperies 43 + nébuleuse 65 → 108) et les 65 d'Orion — M42 vont aux scènes qui ont gagné du contenu (Orion au télescope 90, galaxies 85, Barnard 68 85). Durées réelles : de 59 s (Halley) à 311 s (Système solaire), 66 s par photo.
+
+**Fusions (C2)** : toile cosmique + grands relevés → `universe` ; marées → `collision` ; disques stellaires → `galaxies` ; lentille → `blackhole` ; traversée → `lightspeed` ; draperies → `nebula` ; Orion — M42 → `orion2` (la photo, plus belle et plus juste). Détail par agent plus bas.
+
+**Cap des destinations** : le fond de voyage et la boussole tournent d'un angle propre à chaque destination, calculé sur son rang dans l'ancien catalogue de 37 vues (`ORDRE_DES_CAPS` dans `asteria-moteur.js`) : le fond derrière chaque scène reste celui de toujours, malgré la fusion et le nouvel ordre. C'est ce qui rend les 11 nébuleuses conservées identiques au pixel à la version précédente.
+
+**Code supprimé à l'assemblage** : `OptiqueReleves`, `SimulationMarees`, `OptiqueMarees` et leurs données (`asteria-scenes-cosmos.js`, de 2 750 à 1 720 lignes) ; `OptiqueDisques` et ses annexes (galaxies) ; `PasserelleScene`, `OptiqueLentille`, `OptiqueTraversee` (gravité) ; `OptiqueDraperies`, `NEBULEUSES_VOLUME.orion` (et la branche « émission »), `IMG_NEB_ORION` (nébuleuses) ; la branche `web` de `SceneDiverse` (mondes) ; `AdaptateurOptique`, `OPTIQUES` (moteur) ; neuf fonctions du cœur sans emploi (`hasardGraine2`, `kelvinVersRGB`, `textureHalo`, `materiauPleinEcran`, `libererObjet`, `formatDistance`…) ; huit vignettes (web, relevés, marées, disques, Orion, draperies, lentille, traversée) ; `memeNature` (interface).
+
+**Interface ajoutée à l'assemblage** : console de l'Univers (préréglages Voie lactée, Vierge, Laniakea, Filaments et vides, Fond diffus, Toile cosmique ; curseur « Toile » ; bouton « Loi de Hubble » ; décalage vers le rouge dans la note) ; console des galaxies (curseurs Épaisseur et Vitesse, note de rotation, petite courbe de rotation en SVG) ; collision grisée pendant le calcul du Worker ; éclipse (« Prochaine éclipse totale : … ») ; Barnard 68 (réglage Infrarouge, nouvelle vignette tirée de la scène refaite) ; nouveaux sous-titres et consignes de geste (nébuleuse, Barnard 68, trou noir, vitesse de la lumière, galaxies, collision, Univers).
+
+**Onglet Sources** : une liste par catégorie (photographies, cartes du Système solaire, images générées, bibliothèques, données et méthodes), plus les textes de licences repliés. Les crédits des photographies sont recopiés mot pour mot ; plus d'identifiants bruts. Données dans `SOURCES_GENERALES`, `TEXTE_METHODES` et `TEXTE_LICENCES` (`asteria-interface.js`).
+
+## Étape P0 : découpage en sources, à rendu identique
 
 Le paquet minifié a été dé-minifié et découpé, **sans amélioration** : mêmes scènes (37), même interface, même comportement. Les noms de premier niveau ont été rendus lisibles (`SceneUnivers`, `creerMoteur`…). Les noms des variables locales restent ceux du paquet (`c`, `t`, `A`…), faute de sources : à renommer au fil des retouches.
 
@@ -15,69 +36,152 @@ Le paquet minifié a été dé-minifié et découpé, **sans amélioration** : m
 - **React, React DOM, Tailwind CSS, tailwind-merge retirés.** L'interface (`asteria-interface.js`) garde la forme des composants reçus, mais s'appuie sur un petit moteur d'interface écrit pour Voyages (`h()`, `rendre()` : comparaison avec l'arbre précédent, enfants appariés par clé puis par rang). Les icônes sont les tracés Lucide (ISC), dessinés en SVG sans bibliothèque.
 - **CSS** (`asteria.css`) : la feuille propre au module (poste de pilotage, console, atlas, carnet) telle quelle ; un reset écrit pour Voyages à la place de celui de Tailwind ; les seules règles utilitaires employées par la console des instruments (134 règles, avec les 50 variables qu'elles lisent) recopiées en CSS simple, dans une couche `utilities`.
 - **Textes (C1)** : tutoiement partout (consignes de geste « Glissez, Pincez, Touchez… » et étiquettes à l'infinitif « Glisser : … »), phrases de fabrication remplacées (« Seconde simulation de rencontre », « Seconde optique du disque d'accrétion », « Cartographie alternative des structures », « Preuve du moteur réutilisable », « Éphémérides embarquées »), carnet sans prénom ni plateforme, liste des bibliothèques livrées mise à jour (three.js, Astronomy Engine, extrait de simplex-noise, tracés Lucide), licences des outils de construction retirées. Faute corrigée : « occulation ».
-- **Non fait à cette étape** : le tri des doublons 37 → 29 (C2 : chaque fusion reprend le meilleur des variantes, c'est un travail de scène, confié aux agents par famille), la réduction du poids (C5), et toute amélioration visuelle.
+- Cette étape ne faisait ni tri des doublons, ni réduction du poids, ni amélioration visuelle : tout cela est venu ensuite (sections suivantes).
 
 ## Fichiers
 
 | Fichier | Rôle | Taille |
 |---|---|---|
 | `index.html` | page (sources séparées) | 2 Ko |
-| `asteria.css` | feuille de style, sans Tailwind | 42 Ko |
+| `asteria.css` | feuille de style, sans Tailwind | 28 Ko |
 | `three.min.js` | three.js 0.187.0 (MIT, `LICENCE-three-MIT.txt`) | 750 Ko |
 | `astronomy.min.js` | Astronomy Engine 2.1.19 (MIT, `LICENCE-astronomy-engine-MIT.txt`) | 116 Ko |
-| `asteria-images-*.js` | images en base64 par famille : `coeur` (fonds de la transition), `cosmos` (fond diffus), `galaxies` (5 photos), `nebuleuses` (6 photos, 6 textures), `gravite` (plasma du disque), `mondes` (12 cartes, disque du Berceau), `cadre`, `vignettes` (37) | 17,1 Mo |
-| `asteria-coeur.js` | outils communs, gestes, qualité adaptative, **compositeur** (transition en hublot, tirage commun), bruit simplex (extrait de simplex-noise 4.0.3, MIT, `LICENCE-simplex-noise-MIT.txt`), textures du ciel | 19 Ko |
-| `asteria-scenes-photos.js` | les 11 photographies en volume | 9 Ko |
-| `asteria-scenes-cosmos.js` | carte des distances, collision (et son Worker), optiques des relevés et des marées | 80 Ko |
-| `asteria-scenes-galaxies.js` | morphologies, optique des disques | 35 Ko |
-| `asteria-scenes-nebuleuses.js` | nébuleuse H II, volumes sur textures (Orion, Pléiades, Barnard 68, Hélice, Crabe), optique des draperies | 43 Ko |
-| `asteria-scenes-gravite.js` | trou noir, vitesse de la lumière, pulsar, optiques de la traversée et de la lentille | 59 Ko |
-| `asteria-scenes-mondes.js` | fabrique d'astres, Système solaire et Nyx, Berceau, éclipse, aurores, scène diverse (toile cosmique, Halley, familles stellaires) | 101 Ko |
-| `asteria-son.js` | la nappe sonore | 5 Ko |
-| `asteria-moteur.js` | **contrat de rendu**, catalogue des destinations et de l'itinéraire, adaptateur des optiques, boucle, voyage, API de l'interface | 25 Ko |
-| `asteria-interface.js` | interface (moteur d'interface, icônes, crédits, console) | 72 Ko |
+| `asteria-images-*.js` | images en base64 par famille : `coeur` (3 textures de la transition, JPEG, 2,09 Mo), `cosmos` (fond diffus, 1,08), `galaxies` (5 photos, 2,24), `nebuleuses` (6 photos, 3 textures + voiles, 4,55), `gravite` (plasma du disque, 0,40), `mondes` (12 cartes, disque du Berceau, cartes de Nyx, 1,85), `cadre` (cadre 16:9, 3 cadres générés, cadrans, instruments, 0,93), `vignettes` (29, 0,18) | 13,3 Mo |
+| `asteria-coeur.js` | outils communs, gestes, qualité adaptative, **compositeur** (transition en hublot, tirage commun), bruit simplex (extrait de simplex-noise 4.0.3, MIT, `LICENCE-simplex-noise-MIT.txt`), textures du ciel | 20 Ko |
+| `asteria-scenes-photos.js` | les 11 photographies en volume | 13 Ko |
+| `asteria-scenes-cosmos.js` | l'Univers observable, la collision (et son Worker) | 66 Ko |
+| `asteria-scenes-galaxies.js` | les morphologies | 22 Ko |
+| `asteria-scenes-nebuleuses.js` | nébuleuse H II, volumes sur textures (Pléiades, Hélice, Crabe), Barnard 68 | 43 Ko |
+| `asteria-scenes-gravite.js` | trou noir, vitesse de la lumière, pulsar | 45 Ko |
+| `asteria-scenes-mondes.js` | fabrique d'astres, Système solaire et Nyx, Berceau, éclipse, aurores, scène diverse (Halley, familles stellaires) | 109 Ko |
+| `asteria-son.js` | la nappe sonore | 8 Ko |
+| `asteria-moteur.js` | **contrat de rendu**, catalogue, itinéraire, création des scènes, boucle, voyage, API de l'interface | 28 Ko |
+| `asteria-interface.js` | interface (moteur d'interface, icônes, sources, console) | 78 Ko |
 | `construire.mjs` | assemblage du fichier autonome | 2 Ko |
-| `asteria-autonome.html` | tout ce qui précède dans un seul fichier | 18,4 Mo |
+| `asteria-autonome.html` | tout ce qui précède dans un seul fichier | 14,6 Mo (10,3 Mo compressé gzip) |
 
 Ordre de chargement : three, astronomy, images, cœur, scènes, son, moteur, interface (`demarrer()` à la fin de `asteria-interface.js`). Les déclarations de premier niveau sont partagées entre scripts classiques : l'ordre compte pour ce qui s'exécute au chargement (le catalogue du moteur lit les classes des scènes).
 
-## Le contrat de rendu (interface fixée en P0, pas encore employée)
+## Le contrat de rendu (fixé en P0 ; aucune scène ne l'emploie à ce jour)
 
 Voir l'en-tête de `asteria-moteur.js`. Chaque scène dessine dans la cible que lui donne le moteur ; le compositeur (`creerTransition`, `asteria-coeur.js`) assemble les deux cibles et écrit à l'écran.
-- `sortieLineaire` absent (les 37 scènes aujourd'hui) : cible 8 bits, la scène fait sa propre fin d'image, rendu inchangé.
+- `sortieLineaire` absent (toutes les scènes aujourd'hui) : cible 8 bits, la scène fait sa propre fin d'image, rendu inchangé.
 - `sortieLineaire = true` : cible en demi-flottants, la scène dépose de la lumière linéaire sans courbe ; le compositeur applique `tirage()` (provisoire : épaule exponentielle neutre, uniforme `exposition`), où viendra le tirage commun (B1 : halo, persistance, AgX, grain).
 
-**Nébuleuses à préserver** (consigne du commanditaire) : Piliers, Papillon, Lagune, Orion au télescope, Bulle, Tarentule, NGC 3603, Hélice, Crabe, La nébuleuse, Pléiades, Orion — M42. Toute retouche de leur rendu montre un avant / après et peut être refusée.
+**Nébuleuses à préserver** (consigne du commanditaire) : Piliers, Papillon, Lagune, Orion au télescope, Bulle, Tarentule, NGC 3603, Hélice, Crabe, La nébuleuse, Pléiades (et Orion — M42, retiré à l'assemblage au profit d'Orion au télescope). Toute retouche de leur rendu montre un avant / après et peut être refusée.
 
-## Pour la suite : quatre agents sans fichier commun
-
-| Agent | Fichiers |
-|---|---|
-| 1. Grandes structures et galaxies | `asteria-scenes-cosmos.js`, `asteria-scenes-galaxies.js`, `asteria-images-cosmos.js`, `asteria-images-galaxies.js` |
-| 2. Nuages et poussières (et les photos en volume) | `asteria-scenes-nebuleuses.js`, `asteria-scenes-photos.js`, `asteria-images-nebuleuses.js` |
-| 3. Lumière, gravité, mondes | `asteria-scenes-gravite.js`, `asteria-scenes-mondes.js`, `asteria-images-gravite.js`, `asteria-images-mondes.js` |
-| 4. Interface, habillage, cœur, tirage, son | `index.html`, `asteria-interface.js`, `asteria.css`, `asteria-coeur.js`, `asteria-moteur.js`, `asteria-son.js`, `asteria-images-coeur.js`, `asteria-images-cadre.js`, `asteria-images-vignettes.js`, `construire.mjs` |
-
-Points de rendez-vous : le catalogue des destinations (`DESTINATIONS_PRINCIPALES`, `DESTINATIONS_PHOTOS`, `ITINERAIRE` dans `asteria-moteur.js`) appartient à l'agent 4 ; une fusion de doublons (C2) par un agent de scène s'accompagne d'une demande à l'agent 4 pour le catalogue et les vignettes. La scène diverse `SceneDiverse` (toile cosmique, Halley, familles stellaires) est dans `asteria-scenes-mondes.js` (agent 3). Les photos des galaxies (Andromède, Tourbillon, Sombrero, Hercule, NGC 3603) passent par `ScenePhotoVolume` (agent 2) : l'agent 1 n'y touche pas sans lui.
-
-## Vérifications de P0 (Chromium sans tête, SwiftShader)
-
-Captures à horloge figée (temps virtuel, hasard à graine, date fixe) des 37 destinations et des écrans d'interface, avant (fichier reçu) et après (fichier autonome), en 390 × 844 et 1280 × 800 : voir le compte rendu de l'étape. Zéro erreur de page, zéro requête réseau, `index.html` et fichier autonome.
-
-## Agent 4 — interface, cadre, cœur, tirage, son (second temps, 17/12/2026)
+## Second temps, agent 4 — interface, cadre, cœur, tirage, son
 
 **Tirage commun (B1)** : `tirage(c, expo, nuit)` dans le compositeur (`asteria-coeur.js`) = la fin d'image du ciel de Nimbus (`develop` de `nimbus-lumiere.js` : épaule douce des pics, AgX de jour adapté de three.js, épaule neutre de nuit, gamma). API complète en tête de `asteria-moteur.js` : une scène pose `sortieLineaire = true` et, si besoin, `exposition` (défaut 1) et `nuit` (défaut 0,75) ; réglage global `exposer(v)`. Les scènes sans `sortieLineaire` sont inchangées (aucune ne déclarait la sortie linéaire à la livraison de cette étape). Le halo en pyramide et la persistance ne sont pas dans le compositeur : ils exigeraient un passage de plus pour toutes les scènes ; seuls l'AgX, l'exposition et le grain restent communs.
 
 **Interface (C3)** : une seule commande par destination. La boussole ouvre l'atlas, l'astrolabe l'itinéraire (l'onglet « Itinéraire » de l'atlas), tous deux avec une légende visible ; le bouton « Atlas » de la barre et la marque cliquable (qui ouvrait le carnet) disparaissent. Un seul nom par destination (`NOMS_DESTINATIONS` dans `asteria-moteur.js` ; `shortTitle` = `title`). Le carnet est séparé en **Réglages** (qualité, luminosité, éclats lumineux, mouvement, son, repartir du début), **Aide**, **Sources**. Cibles ≥ 44 px et textes ≥ 12 px (mesurés à 390 et 1280, voir ci-dessous) ; curseurs de 44 px de haut ; onglets de l'atlas défilants sur téléphone ; le panneau Instruments est une feuille posée en bas sur téléphone et en portrait, une colonne à droite sur écran large en paysage (le titre n'est plus recouvert, la scène reste manipulable). Classes de sens (`puce`, `ligne`, `reglage`, `curseur`, `champ`, `cadran`, `lecture`, `frise`, `pilote`, `actions`…) à la place des classes utilitaires : la couche `utilities` (134 règles) et les variables du thème sont supprimées de `asteria.css` (42 → 27 Ko). Réglages mémorisés en local (`asteria.reglages`, sous `try`).
 
 **Cadre (C4)** : `choisirCadre()` prend l'image du catalogue `CADRES` (`asteria-images-cadre.js`) dont le format est à 12 % près de celui de l'écran, sinon le **cadre léger** (fenêtre arrondie, filets de laiton, plaque basse, crête dorée recadrée de l'image d'origine) dessiné en CSS : plus d'étirement en portrait. Les cadrans sont détachés de l'image (redressés en disques, 224 px) : la boussole tourne avec le cap (`cap` du moteur : trajectoire de la transition + avancée), l'astrolabe tourne d'un tour pendant le voyage et un arc d'avancement l'entoure.
-- **Images à intégrer** (arrivent dans `scratchpad/codex/images/asteria/`) : après `finir.py` (cadre : centre transparent ; instruments : disque / anneau), lancer `python3 -I integrer-images.py asteria-images-cadre.js cadre_portrait_telephone=… cadre_portrait_tablette=… cadre_paysage_tablette=… boussole=… astrolabe=… lunette=…` (script dans le scratchpad du lot, `lot6/work4/integrer-images.py` : réduit, encode en WebP, définit `IMG_CADRE_PORTRAIT_TELEPHONE`, `IMG_CADRE_PORTRAIT_TABLETTE`, `IMG_CADRE_PAYSAGE_TABLETTE`, `IMG_INSTRUMENT_BOUSSOLE`, `IMG_INSTRUMENT_ASTROLABE`, `IMG_INSTRUMENT_LUNETTE`). Le catalogue les prend aussitôt ; **à vérifier ensuite sur une capture** : la position et le diamètre des cadrans peints (`boussole`, `astrolabe` : x, y, d du catalogue) et la bande basse (`bas`) des trois nouveaux cadres sont des valeurs prévues d'après la commande d'images, pas mesurées.
-
 **B2** : Wake Lock (demandé au premier geste, au lancement du voyage et au retour sur la page) ; gestes : points groupés (`getCoalescedEvents`) passés dans le filtre One Euro, demi-avance sur le point prédit (`getPredictedEvents`), comme dans Nimbus ; **éclats lumineux** limités par un plafond de luminance doux dans le compositeur (réglage « Éclats lumineux : Normaux / Limités ») ; **mouvement réduit** (transition sans plongée ni rotation, réglage « Mouvement », suit `prefers-reduced-motion`, qui limite aussi les éclats). 
 **B6** : un caractère sonore par destination (`PROFILS_SON` dans `asteria-son.js` : racine, filtre, souffle, cloches, battement) : cosmos, nébuleuses, carte des distances, trou noir (grave), vitesse lumière (montante), pulsar (battement à 1,4 Hz), aurores (aérien), éclipse (feutré), Système solaire et Nyx ; les autres destinations prennent le profil de leur famille. Un pas de plus (le vrai son des pulsars, le gazouillis des ondes gravitationnelles) reste à faire avec les scènes.
 **C5** : vignettes de l'atlas ré-encodées en WebP qualité 72 (435 → 216 Ko). Les trois textures de la transition (JPEG, 1,56 Mo) sont **gardées telles quelles** : en WebP elles n'économisaient que 0,2 à 0,6 Mo avec une perte mesurable (PSNR 37 à 40 dB), et des nébuleuses (voile, poussière) et la traversée les emploient ; le WebP à qualité égale était plus lourd que le JPEG d'origine. Le cadre d'origine (224 Ko) est gardé, les cadrans détachés ajoutent 41 Ko : le gain de mes images est donc de 0,18 Mo net ; les gros poids (nébuleuses 6,6 Mo, mondes 2,8 Mo, galaxies 2,2 Mo) sont chez les agents 1 à 3.
 
+## Second temps, agent 1 — grandes structures et galaxies
+
+Fichiers : `asteria-scenes-cosmos.js`, `asteria-scenes-galaxies.js`, `asteria-images-cosmos.js`.
+
+### Fusions (C2)
+
+| Gardée | Reprend |
+|---|---|
+| `universe` (SceneUnivers), renommée « L'Univers observable » | la toile cosmique (`web`, ex-SceneDiverse) devient le **dernier palier** de l'échelle (scaleLog 0,89 → 1 : on sort de la sphère du fond diffus et on voit la toile de l'extérieur) ; des grands relevés (`survey`) : les **empreintes SDSS / 2dFGRS** et la zone d'évitement en couleurs, avec une légende sur la scène |
+| `collision` (SceneCollision) | des marées (`tides`) : le **frottement dynamique** de Chandrasekhar entre les noyaux : ils retombent et **fusionnent** |
+| `galaxies` (SceneGalaxies) | des disques (`discs`) : **épaisseur** et **vitesse** (options `thick` 0,4–2,5 et `speed` 0–3) et la **courbe de rotation** (télémétrie) |
+
+### Ce qui a changé
+
+- **L'Univers observable** : toile cosmique en fin d'échelle (même hasard à graine, même image ; halos des filaments un sur deux et deux fois plus lumineux : remplissage divisé par deux) ; arrivée sur la toile, dérive automatique 1 → 0,2 → 1 (ralentie sur la toile) ; empreintes des relevés : deux cônes vers les **pôles galactiques** (avant : couchés dans la zone d'évitement, ce qui était faux), cyan SDSS au nord, orangé 2dFGRS au sud, points colorés selon le cône, zone d'évitement en violet, légende (12 px, sous le bandeau, masquée en contemplation) ; **loi de Hubble** (C12) : z et vitesse de fuite par ΛCDM plat de Planck (H0 = 67,7, Ωm = 0,31 : Vierge z = 0,0037 · 1 100 km/s, Coma z = 0,023, fond diffus z ≈ 1 100) dans les libellés et la télémétrie, et une option `hubble` qui rougit les points avec la distance ; en portrait, champ vertical élargi.
+- **Traits doux (B4)** : filaments, vides, coquille de CosmicFlows-4, cônes et anneau en tirets de la carte, trajectoires des noyaux de la collision : rubans au profil gaussien tracés à l'écran (fonction `creerTraitsDoux`), plus de crénelage à toute définition.
+- **La collision** : frottement dynamique de Chandrasekhar (∝ M ρ v / (v² + σ²)^3/2, ρ du halo de l'autre noyau) ; premier passage, ponts et queues, retombée, **fusion** ; le temps s'accélère après le premier passage ; 12 000 étoiles (9 600), 160 images ; flambée d'étoiles qui consomme le gaz (le second passage flambe moins, la flambée s'éteint après la fusion) ; récit de la frise tiré du calcul (passage, plus grand éloignement, fusion) et temps en Ma calculé ; **couleurs des étoiles en corps noir** (Planck × CIE 1931, B3) à leur température (spirale jeune : 8 000–30 000 K, l'autre : 3 600–5 200 K, bulbes 3 700–6 000 K), saturation renforcée pour la couleur intégrée ; le Worker reçoit le **même code** (plus de copie minifiée à part) ; la scène s'ouvre tout de suite sur l'état initial et reçoit la rencontre complète du Worker (plus de calcul bloquant).
+- **Les galaxies** : épaisseur et vitesse réglables, courbe de rotation (C12, plate contre képlérienne : la matière noire) en télémétrie ; en portrait, la caméra recule pour garder la galaxie entière.
+- **Poids (C5)** : fond diffus en WebP qualité 80 (2880 × 1440) : 1 213 728 → 807 810 octets décodés (fichier JS 1 618 498 → 1 077 390 octets), sans différence visible à 3× (planche `p-cmb-crop.png`). Photos de galaxies laissées telles quelles (déjà en WebP 1280 px, NGC 3603 est dans les nébuleuses à préserver, et la photo en volume tire ses étoiles de l'image).
+
+### Essayé, pas gardé
+- **Galaxie de Kalnajs (B7)** dans SceneGalaxies : trois réglages essayés, toujours moins beaux que les bras actuels (centre blanc saturé en 8 bits, bras pâles sans le halo et l'AgX de Fascinations) : retiré. Collision « en direct » : pas de gain (la frise demande le pré-calcul ; il ne coûte que 1 à 3 s dans le Worker).
+- **Tirage commun (B1)** : aucune de mes scènes ne passe en `sortieLineaire` : les nuages de points additifs sont réglés pour l'écran (des milliers de points faibles qui se superposent) ; en lumière linéaire, la lueur diffuse baisse (somme linéaire puis gamma) et les matériaux intégrés de three.js (étoiles de fond, halos des noyaux) changent d'éclat : pas d'avant / après meilleur sans régler chaque élément.
+- Couleurs Planck dans SceneGalaxies : laissées (bulbe doré et bras appréciés tels quels).
+
+### Cadence (SwiftShader, machine partagée par 4 agents : chiffres à comparer entre eux, pas à ANALYSE.md)
+1280 × 800, même session : toile cosmique 1,3 i/s (ancienne `web`) → 1,9 à 2,1 i/s (palier toile de `universe`) ; carte à mi-échelle 4,1 → 4,8 ; collision 3,5 → 3,9 ; galaxies 2,6 → 2,5 (égal).
+
+### Tests
+Chromium sans tête, 390 × 844 et 1280 × 800, universe, collision, galaxies.
+
+## Second temps, agent 2 — nuages et poussières, photos en volume
+
+Fichiers : `asteria-scenes-nebuleuses.js`, `asteria-scenes-photos.js`, `asteria-images-nebuleuses.js`.
+
+### Fusions (C2)
+- **La nébuleuse + Les draperies de gaz** → `SceneNebuleuse` garde son rendu (couleurs naturelles par défaut, inchangé) et reçoit ce que les draperies avaient de mieux : les **palettes de filtres** (réglage « Filtres » dans les instruments, via la télémétrie `alt` générique : couleurs naturelles ; Hα · [O III] ; [S II] · Hα · [O III], la palette Hubble), avec un fondu d'une demi-seconde, et le **maintien qui fait couler la matière** (les voiles avancent 3,5 fois plus vite). La marche de rayons plein écran des draperies (0,6 i/s en 1280, 1,9 en 390 ici) est supprimée (17 et 33 i/s) : `OptiqueDraperies` n'est plus qu'une enveloppe légère qui montre la nébuleuse fusionnée en palette bicolore, (entrée retirée à l'assemblage).
+- **Orion — M42 + Orion au télescope** → on garde la photo (`ScenePhotoVolume("orion2")`), plus belle et juste ; elle a déjà la parallaxe des voiles (ses 5 plans). La traversée au pincement d'Orion — M42 a été essayée sur la photo (pincement jusqu'à 0,12, voiles proches effacés à l'approche, caméra vers le Trapèze, quatre étoiles du Trapèze en points nets) et **écartée** : au-delà de la limite actuelle (0,25), la photo de 1 280 px n'est plus qu'un flou blanc du cœur saturé (planche `captures/2/planche-orion-traversee-refusee-1280.png`). `SceneNebuleuseVolume("orion")` et sa texture restent tant que l'entrée `orion` est au catalogue.
+
+### Barnard 68 (C7), refait
+Un globule sombre ne se voit que devant un fond dense : 80 000 étoiles du bulbe (Planck × CIE 1931), une lueur d'étoiles non résolues, 700 étoiles devant. Pour chaque étoile, colonne de poussière traversée = distance du rayon au centre (cœur en exp(−3 s²) + enveloppe en exp(−1,2 s²), A_V ≈ 35 au centre), extinction de Cardelli, Clayton et Mathis (R_V = 3,1) par canal : le bord rougit puis éteint. Maintien ou réglage « Infrarouge » : J, H, K (A/A_V = 0,28 ; 0,18 ; 0,12) affichés en bleu, vert, rouge : les étoiles réapparaissent, rougies, à travers le nuage. Plus de texture (−470 Ko). Cadence 10,9 → 20 i/s (1280), 25,5 → 44 i/s (390). En portrait, la caméra recule pour garder le globule entier.
+
+### Photos en volume (C6, cœurs)
+- Fluidité (mesurée dans Chromium sans tête, SwiftShader, une page à la fois, meilleur de deux passes) : le coût était dans le **tracé de 63 000 petits triangles** (5 plans de 89 × 71 sommets), plus que dans les pixels. Grille de relief ramenée à 33 × 27 (le relief n'a que trois octaves douces, et à l'arrêt chaque plan se projette au même endroit quelle que soit la grille) ; triangles des coins (hors du bord adouci) non tracés ; profondeur, poids, somme des poids et bord calculés aux sommets ; une lecture de la photo par pixel et par plan (deux avant) ; pixels de poids nul abandonnés. 1280 × 800 : nébuleuses 5,2–6,5 → 8,9–12,5 i/s, Hercule 5,8 → 11,3, galaxies 9,3–10,2 → 10,6–11,9 (leur coût restant est dans les 53 500 étoiles). 390 × 844 : 11,4–13,1 → 21,6–25,8 i/s.
+- Cœurs : épaule douce canal par canal sur la somme des plans, seulement pour les 4 photos qui dépassent le blanc (Andromède 1,5 ; Tourbillon 1,2 ; Hercule 1,18 ; Papillon 1,2 : 99,9e centile mesuré), calibrée pour atteindre 1 au maximum. Éclat propre des étoiles par la même épaule (genou 0,55) avant l'addition. Essai écarté : mélange « écran » des étoiles (éteignait les étoiles sur le gaz brillant d'Orion).
+- B1 (tirage commun) : non adopté pour ces scènes (pas de gain visible démontré, risque sur les nébuleuses à préserver) ; `sortieLineaire` reste absent.
+
+### Poids (C5)
+`asteria-images-nebuleuses.js` : 6,56 Mo → 4,89 Mo. Textures générées JPEG → WebP qualité 88, même définition (écart > 40 dB, identiques à 200 %). Photos NASA / ESA inchangées (WebP d'origine). Orion — M42 retiré à l'assemblage : `NEBULEUSES_VOLUME.orion` et `IMG_NEB_ORION` (≈ 0,33 Mo) supprimés.
+
+## Second temps, agent 3 — lumière, gravité, mondes
+
+Fichiers : `asteria-scenes-gravite.js`, `asteria-scenes-mondes.js`, `asteria-images-gravite.js`, `asteria-images-mondes.js`.
+
+### Fusions (C2)
+- **Trou noir + lentille** → `SceneTrouNoir` : bord intérieur du disque à 3 RS (dernière orbite stable ; 2,65 avant), profil d'émission de Novikov et Thorne (flux nul à 3 RS, maximal vers 4,1 RS), couleur de corps noir Planck × CIE décalée par g (Doppler × décalage gravitationnel), intensité en g^2,7 ; le panorama de la Voie lactée courbé autour de l'ombre (de l'ancienne lentille : le fond lentillé) ; vue « Profil rasant » à 3,4° (de l'ancienne lentille) ; focale plus courte en portrait (le disque tient dans la largeur).
+- **Vitesse lumière + traversée** → `SceneVitesseLumiere` : le panorama de la traversée au repos, aberration exacte et Doppler (couleur Planck × CIE de T × D, brillance en D^2,5 bornée, extinction infrarouge) sur le panorama et les 6 000 étoiles (températures 3 000 à 25 000 K) ; rapidité jusqu'à 4,3 (0,99963 c) ; le saut se charge au-delà de 0,9995 c ; épaule douce : plus de blanc saturé ; couture du tunnel (angle ±π) supprimée ; éclat du saut réduit.
+- `SceneDiverse` : branches mortes m31 / m51 / m104 / m13 retirées (ces destinations passent par `ScenePhotoVolume`) ; restent halley et stars (la branche web est retirée).
+
+### Autres points
+- C9 aurores : ovale autour du pôle géomagnétique (9,6°, tourne avec la Terre) fixé par rapport au Soleil (67° côté nuit, 77° côté jour, s'élargit avec l'intensité) ; trois arcs ; couleurs par raies selon l'altitude (frange violette N₂⁺ 427,8 / N₂ vers 100 km, vert O 557,7 à 110-150 km, rouge O 630 au-dessus de 200 km, plus fort en tempête) ; stries filtrées selon la taille du pixel (fin des marches), rideaux plus brillants vus par la tranche, éteints côté jour et derrière la Terre, épaule douce ; caméra qui recule en portrait (Terre entière).
+- C10 éclipse : vue du sol ; ciel de jour qui s'éteint selon la part découverte du Soleil (aire exacte d'intersection), Lune couleur du ciel, auréole, photosphère blanche à 5 772 K avec assombrissement centre-bord, couronne cachée par le ciel clair, chromosphère et protubérances en Hα/Hβ/He (rose), grains de Baily (limbe lunaire plus accidenté), anneau de diamant ; télémétrie : phase par contact (« Avant le premier contact », « Phase partielle », « Anneau de diamant », « Grains de Baily et chromosphère », « Totalité », « Après le dernier contact »), `decouvert`, `prochaineTotale` (Astronomy Engine, SearchGlobalSolarEclipse : « Prochaine éclipse totale : 2 août 2027 »).
+- B4 : orbites du Système solaire et de Nyx en segments doux (`ligneDouce`, ruban de largeur fixe en pixels, profil doux, énergie conservée) ; limbe des planètes texturées adouci (Terre des aurores comprise).
+- C8 portrait : trou noir (focale), aurores (recul), comète de Halley (redressée) ; la lentille trop grande disparaît avec la fusion.
+- C5 poids : `asteria-images-mondes.js` 2 820 → 1 616 Ko, `asteria-images-gravite.js` 1 099 → 397 Ko (WebP ; Mercure et Soleil 1024 × 512, nuages en gris, plasma 2048 × 1152, Berceau 1536²). Crédit Solar System Scope recopié mot pour mot dans l'en-tête de `asteria-images-mondes.js`, avec la mention « réduites ou réencodées en WebP » (modification, exigée par CC BY 4.0).
+- Cartes de Nyx : intégrées à l'assemblage (voir « Images générées intégrées » plus bas) ; la surface procédurale reste le repli si une constante est vide. Cinder : fissures rougeoyantes côté nuit tirées de la carte.
+- Utilitaires communs (dans `asteria-scenes-gravite.js`, chargé avant `mondes`) : `planckCieLineaire(K)`, `texturePlanck()` + `GLSL_PLANCK` (`corpsNoir(K)` dans les nuanceurs), `couleurRaies([[nm, poids]])`.
+
+### Non fait
+- B1 (tirage commun) : aucune scène passée en `sortieLineaire` (le tirage définitif de l'agent 4 n'était pas encore là pour un avant / après honnête).
+- B5 : le ciel de Nimbus n'est pas importé ; l'éclipse a son propre ciel simple. Planètes visibles pendant la totalité : hors champ (le cadre fait ±1,3° au plus), non fait.
+- Cartes des lunes réelles (sondes) : non faites (licence non vérifiée hors réseau).
+- C12 (transit, fusion de deux trous noirs) : non fait.
+
+## Images générées intégrées (assemblage)
+
+Neuf images (outil de génération d'images d'OpenAI, décembre 2026, retouchées par l'atelier) ont été intégrées : trois cadres (portrait téléphone 1080 × 2340 → 720 × 1560, portrait tablette 1536 × 2048, paysage 16:10 2560 × 1600 → 1920 × 1200), boussole, astrolabe et lunette (512²), cartes de Cinder, Pelagos (1024 × 512) et Mira (512 × 256). Commandes : `python3 -I integrer-images.py asteria-images-cadre.js cadre_portrait_telephone=… cadre_portrait_tablette=… cadre_paysage_tablette=… boussole=… astrolabe=… lunette=…` et `python3 -I integrer-cartes-nyx.py` (scripts du scratchpad du lot : `lot6/work4/`, `lot6/a3/`).
+- **Cadrans mesurés** sur les images (les valeurs prévues étaient fausses : les plaques basses peignent de grands cadrans) : téléphone boussole (0,2056 ; 0,9295 ; d 0,278), astrolabe (0,7944 ; …) ; tablette portrait (0,126 ; 0,93 ; d 0,159) et (0,872 ; …) ; paysage 16:10 (0,065 ; 0,88 ; d 0,119) et (0,934 ; …) ; bande basse `bas` 0,134 / 0,133 / 0,156 (paysage : fond de scène `sceneBas` 0,15). Vérifié sur captures à 390 × 844, 412 × 915, 768 × 1024 et 1280 × 800 : les disques animés recouvrent les cadrans peints, la bande de commandes tient dans la plaque. 1600 × 900 garde le cadre d'origine 16:9.
+- Cartes de Nyx : la surface texturée remplace la surface procédurale ; Cinder tire ses fissures rougeoyantes côté nuit de la carte.
+- Crédit dans l'onglet Sources.
+
+## Poids (C5)
+
+Reçu : 18,4 Mo. Maintenant : **14,64 Mo** (10,32 Mo en gzip : les images WebP ne se compressent pas), dont 13,31 Mo d'images en base64 (soit 10,0 Mo décodés). Gains : textures générées en WebP, cartes et plasma réduits (agents), Barnard 68 sans texture, Orion — M42 supprimé (−0,33 Mo), code mort supprimé (≈ −0,1 Mo), React et Tailwind retirés ; ajouts : les 6 images générées de l'habillage (+0,66 Mo) et les cartes de Nyx (+0,17 Mo). Marge restante estimée sans perte visible : de l'ordre de 0,3 Mo seulement, non prise : ré-encoder les photographies de galaxies en qualité 85 (−0,18 Mo, 37 à 43 dB), minifier les sources JS et CSS (−0,13 Mo, demande un outil de construction que le dépôt n'a pas). Les nébuleuses à préserver n'ont pas été touchées.
+
+## Vérifications de l'assemblage (Chromium sans tête, SwiftShader)
+
+- 29 destinations aux deux tailles (390 × 844 et 1280 × 800), atlas (5 familles + itinéraire de 28 escales), carnet (Réglages, Aide, Sources), instruments de huit destinations, voyage lancé : zéro erreur de console, zéro requête réseau.
+- **Nébuleuses conservées** (La nébuleuse, Orion au télescope, Piliers, Lagune, Papillon, Bulle, Tarentule, NGC 3603, Pléiades, Hélice, Crabe) : captures à horloge pas à pas (même nombre d'images, hasard à graine) comparées à la version précédente (HEAD) : **écart nul** (0,00/255 sur la zone de la scène) à 390 et à 1280. Orion — M42, retiré, ne peut plus être comparé.
+- Vitesse de la lumière, voyage accéléré ×8 : deux accélérations dans l'escale de 75 s ; la première va jusqu'au saut, la seconde jusqu'à 0,999 c.
+
 ## Fragilités
-- Variables locales encore minifiées ; deux classes servent plusieurs familles (`ScenePhotoVolume`, `SceneDiverse`).
-- Rien n'est mesuré sur tablette ; le poids est celui du module reçu (18,4 Mo, 93 % d'images).
+- Variables locales encore minifiées dans les scènes (le paquet reçu n'avait pas ses sources) ; deux classes servent plusieurs familles (`ScenePhotoVolume`, `SceneDiverse`).
+- Rien n'est mesuré sur un vrai appareil : cadences prises sous SwiftShader (la nébuleuse H II à 4–7 i/s, les photos en volume à 9–12 i/s en 1280), à comparer entre elles ; tablette non mesurée.
+- Les photos en volume chargent leur texture de façon asynchrone : sur une machine très chargée, les premières images d'une destination peuvent rester noires un instant (observé une fois en capture à 1280).
+- Cap de destination : `ORDRE_DES_CAPS` garde les anciens rangs ; ne pas le « corriger » sur le nouvel ordre sans accepter que le fond derrière chaque scène change.
+- `stars` (les familles stellaires) n'est pas dans l'itinéraire de 40 min (déjà le cas dans le module reçu) ; accessible par l'atlas.
+- Orion — M42 : retiré ; sa traversée au pincement a été essayée sur la photo de 1 280 px et écartée (flou blanc au-delà de 0,25).
+- Barnard 68 : les étoiles (80 000) sont de 1 à 3 pixels, donc carrées à densité 1 ; le rendu dépend de la définition.
+- Le tirage commun (B1) n'est adopté par aucune scène : le compositeur garde ce chemin, inutilisé.
+- Collision : la rencontre est calculée dans un Worker (1 à 3 s) ; la frise est grisée jusque-là. Un navigateur sans Worker en blob retomberait sur l'état initial.
+- Les liens de l'onglet Sources ouvrent des pages externes dans un nouvel onglet (seule fonction qui sort du fichier, sur action explicite).
 - Le petit moteur d'interface ne fait que ce dont la console a besoin (pas de composants à état : l'état est dans `etat`).
+- Le fichier autonome pèse 14,6 Mo : lent à ouvrir sur un téléphone d'entrée de gamme ; les gros postes sont les nébuleuses (4,5 Mo, à préserver), les galaxies (2,2 Mo) et les textures de transition (2,1 Mo, JPEG, partagées avec les nébuleuses).

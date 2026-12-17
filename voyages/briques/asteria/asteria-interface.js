@@ -88,9 +88,6 @@ function poserValeur(el, ancien, props) {
   const val = props.value === undefined || props.value === null ? "" : String(props.value);
   if (el.value !== val) el.value = val;
 }
-function memeNature(a, b) {
-  return a.type === b.type && a.key === b.key;
-}
 function maj(ancien, v, svg) {
   if (v.type === "#texte") {
     v.el = ancien.el;
@@ -294,39 +291,65 @@ for (const nom of Object.keys(TRACES_ICONES))
     });
 
 // ── données de l'interface
-const TEXTE_SOURCES = `Astéria II • Images et adaptations
-Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/
-Andromède • NASA/JPL-Caltech • GALEX • https://www.jpl.nasa.gov/images/pia15416-andromeda/
-ESA/Hubble • CC BY 4.0 • https://creativecommons.org/licenses/by/4.0/
-Les originaux ont été rééchantillonnés et recomposés dans des volumes artistiques. La profondeur, les mouvements, les palettes et la lumière sont interprétés.
-m51 • NASA , ESA , S. Beckwith ( STScI ), and The Hubble Heritage Team ( STScI / AURA ) • https://esahubble.org/images/heic0506a/
-m104 • NASA / ESA and The Hubble Heritage Team ( STScI / AURA ) • https://esahubble.org/images/opo0328a/
-m13 • NASA, ESA, and the Hubble Heritage Team (STScI/AURA) • https://esahubble.org/images/opo0840a/
-pillars • NASA , ESA/Hubble and the Hubble Heritage Team • https://esahubble.org/images/heic1501a/
-butterfly • NASA, ESA and the Hubble SM4 ERO Team • https://esahubble.org/images/heic0910h/
-bubble • NASA, ESA, Hubble Heritage Team • https://esahubble.org/images/heic1608a/
-lagoon • NASA, ESA, STScI • https://esahubble.org/images/heic1808a/
-tarantula • NASA, ESA • https://esahubble.org/images/heic1105a/
-orion2 • NASA , ESA , M. Robberto ( Space Telescope Science Institute / ESA ) and the Hubble Space Telescope Orion Treasury Project Team • https://esahubble.org/images/heic0601a/
-cluster • NASA, ESA and the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration • https://esahubble.org/images/heic0715a/
-
-ASTÉRIA   /   Carnet
-
-Le cadre en laiton du poste de pilotage est une illustration originale générée pour Astéria II. La toile cosmique et Halley sont des compositions procédurales. Les galaxies nommées et M13 utilisent les observations créditées ci-dessus. Les douze textures de ciel et de gaz proviennent des archives. Ce sont des illustrations générées. Les distances, tailles, couleurs et durées sont recomposées pour le voyage. Les relevés et leurs limites sont schématiques. Les systèmes utilisent Astronomy Engine (Don Cross, github.com/cosinekitty/astronomy) et des orbites simplifiées. Nyx et les sauts hyperspatiaux relèvent de la fiction.
-
-Références : Toomre & Toomre (1972), James et al. (2015), disques de Novikov-Thorne, Planck, Cosmicflows-4, 2MRS, SDSS, BOSS et 2dFGRS. Inspirations techniques conservées : camera-controls de Yomotsu, Howler.js et Tone.js. Étude complémentaire : UnrealBloomPass de Three.js et webgl-noise d’Ashima / Gustavson. La composition utilise un filtre lumineux court, un mélange progressif à deux cibles et un bruit Simplex sur le processeur. Synthèse Web Audio locale.
-
-Bibliothèques open source livrées
-
-| Paquet | Source | Version | Licence | Rôle |
-|---|---|---|---|---|
-| \`three\` | github.com/mrdoob/three.js | \`0.187.0\` | MIT | Rendu WebGL, caméras 3D, \`BufferGeometry\`, \`ShaderMaterial\` GLSL |
-| \`astronomy-engine\` | github.com/cosinekitty/astronomy | \`2.1.19\` | MIT | Positions du Soleil, des planètes et des lunes |
-| \`simplex-noise\` (extrait) | github.com/jwagner/simplex-noise.js | \`4.0.3\` | MIT | Bruit Simplex 3D déterministe (filaments cosmiques, nuages irréguliers) |
-| \`lucide\` (tracés d'icônes) | github.com/lucide-icons/lucide | \`1.91.0\` | ISC | Icônes vectorielles SVG de l'interface |
-
-
-three
+// Onglet « Sources » du carnet : une liste par catégorie. Les crédits des photographies sont recopiés tels que
+// publiés par leurs auteurs (mot pour mot) ; les adresses sont affichées sans le préfixe du protocole.
+const SOURCES_PHOTOS = [
+  ["Andromède (M31)", "NASA/JPL-Caltech • GALEX", "www.jpl.nasa.gov/images/pia15416-andromeda/"],
+  ["Le Tourbillon (M51)", "NASA , ESA , S. Beckwith ( STScI ), and The Hubble Heritage Team ( STScI / AURA )", "esahubble.org/images/heic0506a/"],
+  ["Le Sombrero (M104)", "NASA / ESA and The Hubble Heritage Team ( STScI / AURA )", "esahubble.org/images/opo0328a/"],
+  ["Le grand amas d’Hercule (M13)", "NASA, ESA, and the Hubble Heritage Team (STScI/AURA)", "esahubble.org/images/opo0840a/"],
+  ["Les Piliers de la Création", "NASA , ESA/Hubble and the Hubble Heritage Team", "esahubble.org/images/heic1501a/"],
+  ["Le Papillon (NGC 6302)", "NASA, ESA and the Hubble SM4 ERO Team", "esahubble.org/images/heic0910h/"],
+  ["La Bulle (NGC 7635)", "NASA, ESA, Hubble Heritage Team", "esahubble.org/images/heic1608a/"],
+  ["La Lagune (M8)", "NASA, ESA, STScI", "esahubble.org/images/heic1808a/"],
+  ["La Tarentule (30 Doradus)", "NASA, ESA", "esahubble.org/images/heic1105a/"],
+  ["Orion au télescope (M42)", "NASA , ESA , M. Robberto ( Space Telescope Science Institute / ESA ) and the Hubble Space Telescope Orion Treasury Project Team", "esahubble.org/images/heic0601a/"],
+  ["NGC 3603, la fournaise stellaire", "NASA, ESA and the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration", "esahubble.org/images/heic0715a/"],
+];
+const SOURCES_GENERALES = [
+  {
+    titre: "Photographies",
+    note: "Les originaux ont été rééchantillonnés et recomposés dans des volumes artistiques. La profondeur, les mouvements, les palettes et la lumière sont interprétés.",
+    lignes: SOURCES_PHOTOS.map(([nom, credit, lien]) => ({ nom, credit, lien })),
+    pied: "Images ESA/Hubble : CC BY 4.0 (creativecommons.org/licenses/by/4.0/).",
+  },
+  {
+    titre: "Cartes du Système solaire",
+    lignes: [
+      {
+        nom: "Planètes, Lune et Soleil",
+        credit: "Solar System Scope, CC BY 4.0",
+        lien: "www.solarsystemscope.com/textures/",
+      },
+    ],
+    pied: "Cartes réduites ou réencodées en WebP.",
+  },
+  {
+    titre: "Images générées",
+    lignes: [
+      {
+        nom: "Cadre en laiton et cadrans, textures du ciel, des nébuleuses et de la transition, fond diffus, plasma du disque d’accrétion, disque du Berceau",
+        credit: "images d’origine des duels, arena.ai",
+      },
+      {
+        nom: "Cadres, instruments et cartes de Nyx",
+        credit: "images générées avec l’outil de génération d’images d’OpenAI (décembre 2026), retouchées par l’atelier",
+      },
+    ],
+  },
+  {
+    titre: "Bibliothèques",
+    lignes: [
+      { nom: "three.js 0.187.0", credit: "MIT • rendu WebGL", lien: "github.com/mrdoob/three.js" },
+      { nom: "Astronomy Engine 2.1.19", credit: "MIT • positions du Soleil, des planètes et des lunes", lien: "github.com/cosinekitty/astronomy" },
+      { nom: "simplex-noise 4.0.3 (extrait)", credit: "MIT • bruit de Simplex déterministe", lien: "github.com/jwagner/simplex-noise.js" },
+      { nom: "Lucide 1.91.0 (tracés d’icônes)", credit: "ISC • icônes vectorielles de l’interface", lien: "github.com/lucide-icons/lucide" },
+    ],
+  },
+];
+const TEXTE_METHODES =
+  "La toile cosmique et Halley sont des compositions procédurales. Les distances, tailles, couleurs et durées sont recomposées pour le voyage ; les relevés et leurs limites sont schématiques. Les systèmes utilisent Astronomy Engine et des orbites simplifiées. Nyx et les sauts hyperspatiaux relèvent de la fiction. Références : Toomre & Toomre (1972), Chandrasekhar (1943), James et al. (2015), Novikov & Thorne (1973), Cardelli, Clayton & Mathis (1989), Wyman, Sloan & Shirley (2013), Planck, Cosmicflows-4, 2MRS, SDSS, BOSS et 2dFGRS. Synthèse sonore Web Audio locale.";
+const TEXTE_LICENCES = `three
 The MIT License
 
 Copyright © 2010-2026 three.js authors
@@ -447,11 +470,6 @@ SOFTWARE.
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
-
-Pluton et Charon • Références complémentaires
-NASA Science • https://science.nasa.gov/dwarf-planets/pluto/facts/
-https://science.nasa.gov/dwarf-planets/pluto/moons/charon/
-https://science.nasa.gov/asset/hubble/compass-and-scale-image-of-pluto/
 `;
 const CREDITS_PHOTOS = {
   m31: "GALEX · NASA / JPL-Caltech",
@@ -476,11 +494,10 @@ const NOTES_PHOTOS = {
   bubble:
     "Le vent d’une étoile massive comprime le gaz qui l’entoure. La bulle se développe plus facilement du côté où la matière est moins dense.",
   orion2:
-    "Autour des étoiles du Trapèze, la lumière sculptée par les poussières révèle le relief de la nébuleuse. Compare avec la vue en émission d’Orion.",
+    "Autour des étoiles du Trapèze, la lumière sculptée par les poussières révèle le relief de la nébuleuse. Glisse pour séparer les parois de gaz et de poussière.",
   cluster: "Les jeunes étoiles massives du cœur de NGC 3603 ont dégagé une cavité dans leur nuage natal.",
   tarantula:
     "Dans le Grand Nuage de Magellan, les filaments de la Tarentule s’étendent autour de plusieurs générations d’étoiles.",
-  web: "Regarde les espaces noirs entre les filaments. Les galaxies se rassemblent autour de ces grands vides. Pince la sphère pour traverser sa surface.",
   m31: "Deux petits compagnons entourent la grande spirale. Fais pivoter le disque pour les détacher de ses bras.",
   m51: "Suis le bras qui se déploie vers la petite galaxie. Leur rencontre déforme la spirale.",
   m104: "Incline la galaxie jusqu’à voir le disque presque de profil, devant le renflement central.",
@@ -493,20 +510,15 @@ const NOTES_PHOTOS = {
     "Change de famille pour comparer les couleurs. Les étoiles ont été ramenées à la même taille apparente.",
 };
 const VIGNETTES = {
-  web: VIGNETTE_WEB,
   universe: VIGNETTE_UNIVERSE,
-  survey: VIGNETTE_SURVEY,
   collision: VIGNETTE_COLLISION,
-  tides: VIGNETTE_TIDES,
   m31: VIGNETTE_M31,
   m51: VIGNETTE_M51,
   m104: VIGNETTE_M104,
   m13: VIGNETTE_M13,
   cluster: VIGNETTE_CLUSTER,
   galaxies: VIGNETTE_GALAXIES,
-  discs: VIGNETTE_DISCS,
   nebula: VIGNETTE_NEBULA,
-  orion: VIGNETTE_ORION,
   orion2: VIGNETTE_ORION2,
   pillars: VIGNETTE_PILLARS,
   lagoon: VIGNETTE_LAGOON,
@@ -517,13 +529,10 @@ const VIGNETTES = {
   barnard68: VIGNETTE_BARNARD68,
   helix: VIGNETTE_HELIX,
   crab: VIGNETTE_CRAB,
-  cloud: VIGNETTE_CLOUD,
   blackhole: VIGNETTE_BLACKHOLE,
-  lens: VIGNETTE_LENS,
   pulsar: VIGNETTE_PULSAR,
   stars: VIGNETTE_STARS,
   lightspeed: VIGNETTE_LIGHTSPEED,
-  warp: VIGNETTE_WARP,
   protoplanet: VIGNETTE_PROTOPLANET,
   fiction: VIGNETTE_FICTION,
   halley: VIGNETTE_HALLEY,
@@ -568,7 +577,7 @@ function Puce({ actif = false, ton = "ciel", icone = false, onClick, children, l
 const Panneau = (enfants, modele = "") => h("div", { className: "reglage " + modele, children: enfants });
 const Ligne = (enfants, modele = "") => h("div", { className: "ligne " + modele, children: enfants });
 const Mot = (texte, ton = "") => h("span", { className: "mot " + ton, children: texte });
-function Curseur({ label, min = 0, max = 1, pas = 0.002, valeur, onChange }) {
+function Curseur({ label, min = 0, max = 1, pas = 0.002, valeur, onChange, desactive = false }) {
   return h("input", {
     type: "range",
     className: "curseur",
@@ -577,13 +586,14 @@ function Curseur({ label, min = 0, max = 1, pas = 0.002, valeur, onChange }) {
     max,
     step: pas,
     value: valeur,
+    disabled: desactive,
     onChange: (e) => onChange(parseFloat(e.target.value)),
   });
 }
 
 // Les réglages propres à chaque destination (légèrement regroupés : une ligne = un geste)
 const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
-  const nebuleuses = ["orion", "pleiades", "barnard68", "helix", "crab"].includes(c);
+  const nebuleuses = ["pleiades", "barnard68", "helix", "crab"].includes(c);
   const choix = (liste, courant, cle, ton) =>
     liste.map((l) =>
       h(Puce, { actif: courant === l.id, ton, onClick: () => A(cle, l.id), children: l.label, key: l.id }),
@@ -608,7 +618,7 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
               valeur: t.universe.scaleLog,
               onChange: (v) => A("scaleLog", v),
             }),
-            Mot("CMB", "ciel"),
+            Mot("Toile", "ciel"),
           ]),
           Ligne(
             [
@@ -617,8 +627,9 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
                   { label: "Voie lactée", val: 0.03 },
                   { label: "Vierge", val: 0.25 },
                   { label: "Laniakea", val: 0.44 },
-                  { label: "Filaments & vides", val: 0.64 },
-                  { label: "CMB Planck", val: 0.96 },
+                  { label: "Filaments et vides", val: 0.64 },
+                  { label: "Fond diffus", val: 0.88 },
+                  { label: "Toile cosmique", val: 1 },
                 ].map((l) => h(Puce, { onClick: () => A("scaleLog", l.val), children: l.label, key: l.label })),
                 "groupe",
               ),
@@ -627,8 +638,13 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
                 onClick: () => A("showSurveys", !t.universe?.showSurveys),
                 children: [
                   t.universe.showSurveys ? h(ICONES_UI["eye"], {}) : h(ICONES_UI["eye-off"], {}),
-                  "Relevés & zone d’évitement",
+                  "Relevés et zone d’évitement",
                 ],
+              }),
+              h(Puce, {
+                actif: !!t.universe.hubble,
+                onClick: () => A("hubble", !t.universe?.hubble),
+                children: [t.universe.hubble ? h(ICONES_UI["eye"], {}) : h(ICONES_UI["eye-off"], {}), "Loi de Hubble"],
               }),
             ],
             "entre",
@@ -636,7 +652,7 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
         ]),
       c === "galaxies" &&
         t.galaxies &&
-        Panneau(
+        Panneau([
           Ligne(
             [
               Ligne(
@@ -668,7 +684,29 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
             ],
             "entre",
           ),
-        ),
+          Ligne([
+            Mot("Épaisseur"),
+            h(Curseur, {
+              label: "Épaisseur du disque",
+              min: 0.4,
+              max: 2.5,
+              pas: 0.05,
+              valeur: t.galaxies.thick,
+              onChange: (v) => A("thick", v),
+            }),
+          ]),
+          Ligne([
+            Mot("Vitesse"),
+            h(Curseur, {
+              label: "Vitesse de rotation",
+              min: 0,
+              max: 3,
+              pas: 0.05,
+              valeur: t.galaxies.speed,
+              onChange: (v) => A("speed", v),
+            }),
+          ]),
+        ]),
       c === "collision" &&
         t.collision &&
         Panneau([
@@ -677,12 +715,14 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
               icone: true,
               ton: "rose",
               actif: true,
+              disabled: !t.collision.ready,
               label: t.collision.playing ? "Pause" : "Lecture",
               onClick: () => A("playing", !t.collision?.playing),
               children: t.collision.playing ? h(ICONES_UI["pause"], {}) : h(ICONES_UI["play"], {}),
             }),
             h(Curseur, {
               label: "Frise chronologique de la collision",
+              desactive: !t.collision.ready,
               valeur: t.collision.progress,
               onChange: (v) => {
                 A("playing", false);
@@ -919,6 +959,32 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
     ],
   });
 };
+// Courbe de rotation d'une spirale (km/s selon le rayon en kpc) : la vitesse observée (plate) et ce que donnerait
+// la seule matière visible (chute képlérienne). Deux tracés, légende en texte.
+function CourbeRotation({ courbe }) {
+  const L = 240,
+    H = 84,
+    rMax = courbe[courbe.length - 1].rKpc,
+    vMax = 240;
+  const pts = (cle) =>
+    courbe.map((p) => `${((p.rKpc / rMax) * (L - 4) + 2).toFixed(1)},${(H - 2 - (p[cle] / vMax) * (H - 4)).toFixed(1)}`).join(" ");
+  return h("div", {
+    className: "courbe",
+    children: [
+      h("svg", {
+        viewBox: `0 0 ${L} ${H}`,
+        role: "img",
+        "aria-label": "Courbe de rotation : vitesse observée et vitesse attendue de la seule matière visible, selon le rayon",
+        children: [
+          h("line", { x1: 2, y1: H - 2, x2: L - 2, y2: H - 2, className: "axe" }),
+          h("polyline", { points: pts("keplerienne"), className: "trace kepler" }),
+          h("polyline", { points: pts("plate"), className: "trace plate" }),
+        ],
+      }),
+      h("small", { children: [h("b", { className: "plate", children: "Observée" }), " · ", h("b", { className: "kepler", children: "Matière visible seule" }), " · 2 à 20 kpc, jusqu’à 240 km/s"] }),
+    ],
+  });
+}
 function BoutonIcone({ label: c, click: t, children: A, active: n = false }) {
   return h("button", {
     className: "icone " + (n ? "on" : ""),
@@ -958,9 +1024,18 @@ function PanneauInstruments({ s: c, api: t }) {
         ]),
       A.nebulaGallery && note([A.nebulaGallery.distanceLabel, " · ", A.nebulaGallery.layerFocus]),
       A.universe &&
-        note([A.universe.scaleLabel, " · ", A.universe.regimeName, h("br", {}), A.universe.activeSurveys.join(" · ")]),
-      A.collision && note([A.collision.phaseLabel, " · ", A.collision.timeMyr, " Ma"]),
+        note([
+          A.universe.scaleLabel,
+          A.universe.redshiftLabel ? " · " + A.universe.redshiftLabel : "",
+          " · ",
+          A.universe.regimeName,
+          h("br", {}),
+          A.universe.activeSurveys.join(" · "),
+        ]),
+      A.collision && note([A.collision.phaseLabel, A.collision.ready ? [" · ", A.collision.timeMyr, " Ma"] : ""]),
       A.galaxies && note([A.galaxies.hubbleClass, " · ", A.galaxies.dynamicsNote]),
+      A.galaxies && A.galaxies.rotationNote && note(A.galaxies.rotationNote),
+      A.galaxies && A.galaxies.rotationCurve && h(CourbeRotation, { courbe: A.galaxies.rotationCurve }),
       A.lightspeed && note(["Vitesse relative · ", A.lightspeed.beta.toFixed(5), " c"]),
       A.blackhole && note(["Inclinaison · ", Math.round(A.blackhole.inclinationDeg), "°"]),
       A.atlas &&
@@ -986,6 +1061,7 @@ function PanneauInstruments({ s: c, api: t }) {
         h(Fragment, {
           children: [
             champ("progress", A.eclipse.phase, A.eclipse.progress),
+            A.eclipse.prochaineTotale && note(A.eclipse.prochaineTotale),
             Ligne([
               h(Puce, {
                 onClick: () => t.cmd("autoPlay", !A.eclipse.autoPlay),
@@ -1101,7 +1177,7 @@ function Console() {
     reprise = etat.reprise,
     moteur = etat.moteur,
     reglages = etat.reglages,
-    id = sortie?.id || "web",
+    id = sortie?.id || "universe",
     dest = destination(id),
     rang = DESTINATIONS.indexOf(dest),
     voyage = sortie?.travel,
@@ -1697,9 +1773,47 @@ function Carnet({ sortie, reglages, regler, onglet, repartir }) {
             h("p", {
               className: "note",
               children:
-                "Les observations de Hubble et GALEX fournissent la lumière et les couleurs de onze vues. Les profondeurs et les trajectoires sont des interprétations. Les surfaces principales du Système solaire utilisent les cartes de Solar System Scope.",
+                "Les observations de Hubble et de GALEX fournissent la lumière et les couleurs de onze vues ; les profondeurs et les trajectoires sont des interprétations. Les surfaces principales du Système solaire utilisent les cartes de Solar System Scope.",
             }),
-            h("pre", { children: TEXTE_SOURCES }),
+            SOURCES_GENERALES.map((cat) =>
+              h("section", {
+                key: cat.titre,
+                children: [
+                  h("h3", { children: cat.titre }),
+                  cat.note && h("p", { className: "note", children: cat.note }),
+                  h("ul", {
+                    children: cat.lignes.map((l) =>
+                      h("li", {
+                        key: l.nom,
+                        children: [
+                          h("b", { children: l.nom }),
+                          " — ",
+                          l.credit,
+                          l.lien &&
+                            h("a", {
+                              href: "https://" + l.lien,
+                              target: "_blank",
+                              rel: "noopener noreferrer",
+                              children: l.lien,
+                            }),
+                        ],
+                      }),
+                    ),
+                  }),
+                  cat.pied && h("p", { className: "note origine", children: cat.pied }),
+                ],
+              }),
+            ),
+            h("section", {
+              children: [
+                h("h3", { children: "Données et méthodes" }),
+                h("p", { className: "note", children: TEXTE_METHODES }),
+              ],
+            }),
+            h("details", {
+              className: "licences",
+              children: [h("summary", { children: "Textes des licences" }), h("pre", { children: TEXTE_LICENCES })],
+            }),
           ],
         }),
     ],

@@ -844,6 +844,86 @@ article b {
   font-size: 12px;
   color: #99c9cf;
 }
+.sources section {
+  margin-top: 4px;
+}
+.sources ul {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+.sources li {
+  margin: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--fil);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #d4e5ef;
+  overflow-wrap: anywhere;
+}
+.sources li b {
+  color: var(--or);
+  font-weight: 600;
+}
+.sources li a {
+  display: block;
+  min-height: 24px;
+  font-size: 12px;
+  color: #99c9cf;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sources details {
+  margin: 18px 0 6px;
+}
+.sources summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font: 12px/1.4 ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--or);
+}
+.courbe {
+  margin: 8px 0;
+}
+.courbe svg {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}
+.courbe .axe {
+  stroke: #99c9cf80;
+  stroke-width: 1;
+}
+.courbe .trace {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.courbe .plate {
+  stroke: var(--or);
+  color: var(--or);
+}
+.courbe .kepler {
+  stroke: #7dd3fc;
+  color: #7dd3fc;
+}
+.courbe small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #99c9cf;
+}
+.curseur:disabled,
+.puce:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 article pre {
   font: 12px/1.65 ui-monospace, monospace;
   white-space: pre-wrap;

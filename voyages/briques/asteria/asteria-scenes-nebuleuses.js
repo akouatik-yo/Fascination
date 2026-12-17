@@ -1,6 +1,6 @@
 /* Astéria — famille « Nuages et poussières » : la nébuleuse H II (SceneNebuleuse), les volumes sur textures
-   (SceneNebuleuseVolume : Orion, Pléiades, Hélice, Crabe), Barnard 68 calculé (SceneNebuleuseVolume, mode
-   « absorption ») et l'ancienne entrée des draperies (OptiqueDraperies), qui montre désormais la nébuleuse fusionnée.
+   (SceneNebuleuseVolume : Pléiades, Hélice, Crabe) et Barnard 68 calculé (SceneNebuleuseVolume, mode
+   « absorption »).
 
    Fusion « La nébuleuse » + « Les draperies de gaz » : on garde la nébuleuse (piliers sombres, voiles, parallaxe,
    4 à 7 i/s) et on lui donne ce que les draperies avaient de mieux, les palettes de filtres : Hα · [O III]
@@ -438,26 +438,6 @@ let SceneNebuleuse = class {
   }
 };
 const NEBULEUSES_VOLUME = {
-  orion: {
-    id: "orion",
-    name: "Orion — M42",
-    catalog: "M42 / NGC 1976",
-    type: "Nébuleuse en émission & région H II",
-    distance: "≈ 1 344 années-lumière",
-    texture: IMG_NEB_ORION,
-    tint: [0.92, 1.06, 1.12],
-    accent: "#67e8f9",
-    colorNote: "Couleurs d’observation remappées (Hα / O III)",
-    volumeNote: "Volume gazeux reconstitué en strates 3D",
-    mode: "emission",
-    initialDepth: 0.32,
-    layers: [
-      { z: -8.5, scale: 1.08, x: 0.4, y: 0.1, rot: -0.06, opacity: 0.58 },
-      { z: -3.8, scale: 1, x: -0.2, y: 0.2, rot: 0.04, opacity: 0.88 },
-      { z: 1.2, scale: 1.12, x: 0.5, y: -0.35, rot: -0.03, opacity: 0.46, absorb: true },
-      { z: 5.2, scale: 0.86, x: -1.8, y: -1.3, rot: 0.12, opacity: 0.92, absorb: true },
-    ],
-  },
   pleiades: {
     id: "pleiades",
     name: "Voiles des Pléiades",
@@ -623,8 +603,6 @@ class SceneNebuleuseVolume {
       this.cfg.mode === "shell" && this.buildHelixVolume(),
       this.cfg.mode === "remnant" && this.buildCrabFilaments(),
       this.cfg.mode === "reflection" && this.addBeacon(3.8, 1.2, -3, 12575743, 2.4),
-      this.cfg.mode === "emission" &&
-        (this.addBeacon(0, 0.1, -2, 14742270, 1.15), this.addBeacon(-2.8, -1.4, 2.8, 16766629, 0.48)),
       this.cfg.mode === "shell" && this.addBeacon(0, 0, 0.8, 16777215, 0.68),
       this.cfg.mode === "remnant" && this.addBeacon(0.35, -0.15, 1.2, 14412542, 0.52));
   }
@@ -1089,54 +1067,5 @@ class SceneNebuleuseVolume {
         const A = t.material;
         Array.isArray(A) ? A.forEach((n) => n.dispose()) : A && A.dispose();
       }));
-  }
-}
-/* L'ancienne entrée « Les draperies de gaz » (catalogue : « cloud ») : en attendant son retrait du catalogue,
-   elle montre la nébuleuse fusionnée, en palette bicolore (le rendu par défaut des draperies), au lieu de la
-   marche de rayons plein écran. Même contrat d'optique (init, frame, options, actions, status). */
-class OptiqueDraperies {
-  id = "nebula";
-  number = 4;
-  title = "La nébuleuse";
-  subtitle = "Replis éclairés, voiles ténus et poussière dense, vus à plusieurs profondeurs";
-  gestures = "Glisse : se déplacer dans le nuage · Pince : avancer ou reculer · Maintiens : faire couler la matière";
-  nature = "Mise en scène : nébuleuse d'émission en strates, en couleurs naturelles ou en palettes de filtres.";
-  options = [{ type: "choice", key: "palette", label: "Filtres", value: "hao", choices: PALETTES_NEBULEUSE }];
-  actions = [{ id: "home", label: "Recentrer" }];
-  renderer;
-  scene;
-  w = 0;
-  h = 0;
-  init(t, A) {
-    ((this.renderer = A), (this.scene = new SceneNebuleuse()));
-  }
-  frame(t) {
-    const { dt: A, time: p, input: n } = t;
-    (this.w
-      ? (this.w !== t.width || this.h !== t.height) && this.scene.resize(t.width, t.height)
-      : (this.scene.init(this.renderer, t.width, t.height),
-        this.scene.setOption("palette", this.options[0].value),
-        this.scene.uPalette.value.set(0, 1, 0)),
-      (this.w = t.width),
-      (this.h = t.height),
-      (n.dx || n.dy) && this.scene.onDrag(n.dx, n.dy),
-      n.pinch !== 1 && this.scene.onPinch(Math.log(n.pinch)),
-      this.scene.onHoldChange(n.holding),
-      this.scene.update(A, p, this.renderer));
-  }
-  setOption(t, A) {
-    t === "palette" && ((this.options[0].value = String(A)), this.scene.setOption("palette", String(A)));
-  }
-  getOption(t) {
-    if (t === "palette") return this.options[0].value;
-  }
-  action(t) {
-    t === "home" && this.scene.setOption("reset", true);
-  }
-  status() {
-    return [{ label: "Palette", value: this.options[0].value === "vraies" ? "naturelle" : "de filtres" }];
-  }
-  dispose() {
-    this.scene.dispose();
   }
 }

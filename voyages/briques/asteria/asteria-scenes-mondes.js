@@ -2432,10 +2432,8 @@ class SceneDiverse {
   init(t, A, n) {
     (this.resize(A, n), this.scene.add(this.root));
     const p = hasardGraine(571),
-      l = creerBruitSimplex3D(p),
+      l = creerBruitSimplex3D(p), // (ne sert plus, mais consomme le hasard : la comète garde le même tirage)
       u = () => p() + p() + p() + p() - 2,
-      o = Math.PI,
-      i = Math.cos,
       g = Math.sin;
     let d = [],
       O = [],
@@ -2485,77 +2483,7 @@ class SceneDiverse {
       (b(V, J, C, y, 0.19, 80 * K), b(V, J, C, y, 0.41, 28 * K), b(V, J, C, T, 1, 13 * K));
     };
     let U = this.id;
-    if (U === "web") {
-      const V = [];
-      for (; V.length < 244;) {
-        let y = new THREE.Vector3(u() * 4, u() * 4, u() * 4);
-        y.length() < 3.68 && V.push(y);
-      }
-      let J = new Set();
-      V.forEach((y, K) => {
-        const P = p() < 0.27 ? B : H;
-        p() < 0.43 && m(y.x, y.y, y.z, P, p() + 0.32);
-        for (let M of V.slice()
-          .sort((E, z) => E.distanceTo(y) - z.distanceTo(y))
-          .slice(1, 5)) {
-          let E = V.indexOf(M),
-            z = Math.min(K, E) * 1e3 + Math.max(K, E);
-          if (J.has(z)) continue;
-          J.add(z);
-          let R = new THREE.Vector3(u(), u(), u()).multiplyScalar(0.16);
-          for (let Z = 0; Z < 145; Z++) {
-            let D = p(),
-              Q = g(o * D),
-              nt = y.clone().lerp(M, D).addScaledVector(R, Q),
-              et = 0.012 + 0.137 * p() ** 4,
-              at = nt.x + u() * et,
-              h = nt.y + u() * et,
-              tt = nt.z + u() * et,
-              kt = l(at * 2.7, h * 2.7, tt * 2.7),
-              f =
-                P === B && Q < 0.62
-                  ? B
-                  : p() < 0.12
-                    ? T
-                    : l(at * 0.6, h * 0.6, tt * 0.6) > 0.21
-                      ? [0.44, 0.35, 1]
-                      : [0.16, 0.65, 1];
-            (b(
-              at + 0.125 * kt,
-              h + 0.145 * l(h * 3, tt * 3, at * 3),
-              tt,
-              f,
-              0.048 + p() ** 4 * 0.24,
-              p() < 0.16 ? 11 : 3.1,
-            ),
-              Z % 9 === 1 &&
-                b(at + 0.12 * kt, h + 0.14 * l(h * 3, tt * 3, at * 3), tt, f, 0.016, 34 + p() * 19));
-          }
-        }
-      });
-      const C = new THREE.Mesh(
-        new THREE.SphereGeometry(3.86, 100, 68),
-        new THREE.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          vertexShader:
-            "varying float f;void main(){vec4 v=modelViewMatrix*vec4(position,1.);f=1.-abs(dot(normalize(normalMatrix*normal),normalize(-v.xyz)));gl_Position=projectionMatrix*v;}",
-          fragmentShader:
-            "varying float f;void main(){gl_FragColor=vec4(vec3(.18,.52,1.)*(.018+.12*pow(f,3.)+.48*pow(f,16.)),1.);}",
-        }),
-      );
-      (this.root.add(C), (this.zoom = this.z = 1.135));
-      for (let y = 0; y < 25800; y++) {
-        let K = p() * o * 2,
-          P = Math.acos(2 * p() - 1),
-          M = 3.82 + u() * 0.06,
-          E = M * i(K) * g(P),
-          z = M * g(K) * g(P),
-          R = M * i(P);
-        b(E, z, R, l(E, z, R) > 0.24 ? B : H, 0.042, 4.6);
-      }
-    } else if (U === "halley") {
+    if (U === "halley") {
       for (let J = 0; J < 32e3; J++) {
         let C = p() < 0.54,
           y = p() * 11,
@@ -2615,7 +2543,7 @@ class SceneDiverse {
       (this.z = amortir(this.z, this.zoom, 3, t)),
       (this.cam.position.z = (12 * this.z) / Math.min(1, this.cam.aspect * 1.14)),
       (this.root.rotation.y =
-        this.yaw + (this.id === "web" || this.id === "m13" ? A * 0.032 : Math.sin(A * 0.09) * 0.15)),
+        this.yaw + Math.sin(A * 0.09) * 0.15),
       (this.root.rotation.x = this.pitch + Math.sin(A * 0.064) * 0.07),
       this.scene.traverse((p) => {
         let l = p.material?.uniforms;

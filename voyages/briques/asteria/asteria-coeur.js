@@ -1,6 +1,6 @@
 /* Astéria — le cœur : outils communs (hasard à graine, bornes, lissages), gestes sur le canevas,
    qualité adaptative, transition « en hublot » entre deux destinations, bruit simplex, textures du ciel,
-   matériau de points d'étoiles, aides des optiques indépendantes.
+   matériau de points d'étoiles.
    Code du module reçu (lot 6), dé-minifié et découpé : les noms des variables locales sont ceux du paquet minifié,
    les noms de premier niveau ont été rendus lisibles.
    Bruit simplex : d'après simplex-noise 4.0.3 (J. Wagner, licence MIT, voir LICENCE-simplex-noise-MIT.txt).
@@ -548,91 +548,8 @@ class MateriauPointsEtoiles extends THREE.PointsMaterial {
       }));
   }
 }
-function hasardGraine2(c) {
-  let t = c >>> 0;
-  return () => {
-    t = (t + 1831565813) >>> 0;
-    let A = t;
-    return (
-      (A = Math.imul(A ^ (A >>> 15), A | 1)),
-      (A ^= A + Math.imul(A ^ (A >>> 7), A | 61)),
-      ((A ^ (A >>> 14)) >>> 0) / 4294967296
-    );
-  };
-}
 function gaussien(c) {
   const t = Math.max(1e-9, c()),
     A = c();
   return Math.sqrt(-2 * Math.log(t)) * Math.cos(2 * Math.PI * A);
-}
-const borne2 = (c, t, A) => Math.min(A, Math.max(t, c));
-const _e = (c) => c * c * (3 - 2 * c);
-function kelvinVersRGB(c) {
-  const t = borne2(c, 1e3, 4e4) / 100;
-  let A, n, p;
-  return (
-    t <= 66
-      ? ((A = 255),
-        (n = 99.4708025861 * Math.log(t) - 161.1195681661),
-        (p = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307))
-      : ((A = 329.698727446 * Math.pow(t - 60, -0.1332047592)),
-        (n = 288.1221695283 * Math.pow(t - 60, -0.0755148492)),
-        (p = 255)),
-    [borne2(A, 0, 255) / 255, borne2(n, 0, 255) / 255, borne2(p, 0, 255) / 255]
-  );
-}
-function textureHalo(c = 64) {
-  const t = document.createElement("canvas");
-  t.width = t.height = c;
-  const A = t.getContext("2d"),
-    n = A.createRadialGradient(c / 2, c / 2, 0, c / 2, c / 2, c / 2);
-  (n.addColorStop(0, "rgba(255,255,255,1)"),
-    n.addColorStop(0.25, "rgba(255,255,255,0.6)"),
-    n.addColorStop(0.6, "rgba(255,255,255,0.12)"),
-    n.addColorStop(1, "rgba(255,255,255,0)"),
-    (A.fillStyle = n),
-    A.fillRect(0, 0, c, c));
-  const p = new THREE.CanvasTexture(t);
-  return ((p.colorSpace = THREE.SRGBColorSpace), p);
-}
-const VV = `
-varying vec2 vUv;
-void main() {
-  vUv = position.xy * 0.5 + 0.5;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`;
-function materiauPleinEcran(c, t) {
-  const A = new THREE.ShaderMaterial({
-      vertexShader: VV,
-      fragmentShader: c,
-      uniforms: t,
-      depthTest: false,
-      depthWrite: false,
-    }),
-    n = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), A);
-  n.frustumCulled = false;
-  const p = new THREE.Scene();
-  p.add(n);
-  const l = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  return { scene: p, camera: l, material: A, mesh: n };
-}
-function libererObjet(c) {
-  c.traverse((t) => {
-    const A = t;
-    A.geometry?.dispose?.();
-    const n = A.material;
-    Array.isArray(n) ? n.forEach((p) => p.dispose()) : n?.dispose?.();
-  });
-}
-function GV(c, t) {
-  return c / (2 * Math.tan(THREE.MathUtils.degToRad(t) / 2));
-}
-function formatDistance(c) {
-  return c >= 1e3
-    ? `${(c / 1e3).toFixed(1)} Gpc`
-    : c >= 1
-      ? `${c.toFixed(c < 10 ? 1 : 0)} Mpc`
-      : c >= 0.001
-        ? `${(c * 1e3).toFixed(c < 0.01 ? 1 : 0)} kpc`
-        : `${(c * 1e6).toFixed(0)} pc`;
 }

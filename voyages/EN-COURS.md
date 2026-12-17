@@ -6,7 +6,7 @@ Historique détaillé des décisions : `voyages/decisions.md`. État court : `vo
 maj : 17/12/2026 23:00 (Paris)
 
 ## 1. En cours maintenant
-- **Astéria II (lot 6), assemblage final** par un agent (Sonnet, effort élevé) : retirer du catalogue les 8 entrées fusionnées (web, survey, tides, discs, lens, warp, orion, cloud → 29 destinations), supprimer le code mort, refaire l'onglet Sources (crédits complets, mot pour mot pour NASA/ESA et Solar System Scope), intégrer les 9 images générées (3 cadres, boussole, astrolabe, lunette, cartes Cinder/Pelagos/Mira), reconstruire et alléger `asteria-autonome.html`, fusionner les notes des agents dans `NOTES.md`. À la fin : relire (planches, nébuleuses identiques), commiter (l'autonome seulement s'il est allégé), livrer au commanditaire.
+- Rien en cours chez les agents. Attente des essais sur tablette et du prochain module.
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état
@@ -17,7 +17,7 @@ maj : 17/12/2026 23:00 (Paris)
 | Sable | `briques/sable` | Dunes (lumière à l'heure, relief de l'erg généré), Archipel suspendu (mer de nuages, bronze, Lune réelle, planètes) | non essayé sur tablette |
 | Feux d'artifice | `briques/artifice` | magasin 127 pièces, bac à sable et compositeur génériques, décors étang et baie, sable de plage, Lune et planètes réelles | non essayé sur tablette ; son non écouté ; quelques halos légers au final |
 | Nimbus (lot 5) | `briques/nimbus` | 38 entrées, interface unique, lumière commune, tonnerre à distance, images générées, trame corrigée, planètes, éclipses | essai tablette annoncé par le commanditaire (fusion des 10 orages confirmée) |
-| Astéria II (lot 6) | `briques/asteria` | découpé en sources, React/Tailwind retirés, 4 agents faits, assemblage en cours | voir §1 |
+| Astéria II (lot 6) | `briques/asteria` | livré : 29 destinations, interface unique, cadres et instruments générés, cartes de Nyx, nébuleuses préservées, 14,6 Mo | non essayé sur tablette ; son non écouté ; tirage commun adopté par aucune scène |
 
 ## 3. Attendu du commanditaire
 - Essais sur tablette (tous les modules ; Nimbus en priorité) et retours.

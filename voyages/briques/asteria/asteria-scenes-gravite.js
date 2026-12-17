@@ -1,7 +1,6 @@
 /* Astéria — famille « Lumière et gravité » : le trou noir (SceneTrouNoir, qui reprend la vue rasante de l'ancienne
    lentille), la vitesse de la lumière (SceneVitesseLumiere, qui reprend le panorama de l'ancienne traversée) et le
-   pulsar (ScenePulsar). OptiqueLentille et OptiqueTraversee ne sont plus que des passerelles vers ces deux scènes,
-   le temps que le catalogue retire les doublons « lens » et « warp ». Les familles stellaires sont dans
+   pulsar (ScenePulsar). Les familles stellaires sont dans
    asteria-scenes-mondes.js (SceneDiverse). */
 
 /* Couleur d'un corps noir : spectre de Planck intégré sur les fonctions colorimétriques CIE 1931 (approximation
@@ -1089,82 +1088,5 @@ class ScenePulsar {
         const A = t.material;
         Array.isArray(A) ? A.forEach((n) => n.dispose()) : A && A.dispose();
       }));
-  }
-}
-/* Passerelles : les anciennes destinations « lens » (la lentille) et « warp » (la traversée) ouvrent désormais la
-   scène fusionnée, tant que le catalogue (asteria-moteur.js) garde ces deux entrées. À retirer avec elles. */
-class PasserelleScene {
-  options = [];
-  actions = [];
-  constructor(scene) {
-    this.s = scene;
-  }
-  init(el, renderer) {
-    ((this.r = renderer), this.s.init(renderer, 1, 1));
-  }
-  frame(f) {
-    const s = this.s,
-      e = f.input;
-    ((f.width !== this.w || f.height !== this.h) && ((this.w = f.width), (this.h = f.height), s.resize(f.width, f.height)),
-      (e.dx || e.dy) && s.onDrag(e.dx, e.dy),
-      e.pinch !== 1 && s.onPinch(Math.log(e.pinch)),
-      e.holding !== this.tenu && s.onHoldChange((this.tenu = e.holding)),
-      s.update(f.dt, f.time, this.r));
-  }
-  status() {
-    return [];
-  }
-  setOption(k, v) {
-    this.s.setOption(k, v);
-  }
-  getOption() {}
-  action() {}
-  dispose() {
-    this.s.dispose();
-  }
-}
-class OptiqueLentille extends PasserelleScene {
-  gestures = "Glisse autour de l’ombre pour observer la lumière courbée · Pince pour approcher";
-  actions = [
-    { id: "profile", label: "Profil rasant" },
-    { id: "oblique", label: "Oblique" },
-    { id: "polar", label: "Vue polaire" },
-  ];
-  constructor() {
-    super(new SceneTrouNoir());
-  }
-  init(el, r) {
-    (super.init(el, r), this.s.setOption("viewMode", "profile"));
-  }
-  action(id) {
-    this.s.setOption("viewMode", id);
-  }
-  status() {
-    const b = this.s.getTelemetry().blackhole;
-    return [
-      { label: "Inclinaison", value: `${b.inclinationDeg}°` },
-      { label: "Disque", value: "de 3 à 11 rayons de Schwarzschild" },
-    ];
-  }
-}
-class OptiqueTraversee extends PasserelleScene {
-  gestures = "Maintiens pour accélérer · Relâche pour freiner · Au-delà de 0,9995 c, maintiens encore pour le saut";
-  actions = [
-    { id: "brake", label: "Revenir au calme" },
-    { id: "triggerJump", label: "Saut hyperspatial" },
-  ];
-  constructor() {
-    super(new SceneVitesseLumiere());
-  }
-  action(id) {
-    this.s.setOption(id, true);
-  }
-  status() {
-    const v = this.s.getTelemetry().lightspeed;
-    return [
-      { label: "Vitesse", value: `${v.beta.toFixed(v.beta > 0.99 ? 5 : 3)} c` },
-      { label: "Facteur γ", value: v.gamma.toFixed(v.gamma > 100 ? 0 : 2) },
-      { label: "Décalage avant", value: `× ${v.dopplerAvant.toFixed(1)} (bleu)` },
-    ];
   }
 }

@@ -318,16 +318,38 @@ vec3 cielHaut(vec2 q){
   float u = clamp(-q.y / (uImg.y * .9), 0., 1.);
   return mix(c0, c0 * vec3(.45, .5, .62), smoothstep(0., 1., u));
 }
-// bac à sable : la hauteur de la forêt lointaine en X (m) ; des pointes de conifères sur une masse ondulée
-float foret(float X){
-  float h = 2.5 + 4. * vn2(vec2(X / 110., 3.1)) + 1.6 * vn2(vec2(X / 31., 7.7));
-  float c = floor(X / 2.6);
-  for (int k = -1; k <= 1; k++){
-    float ci = c + float(k), hh = hash11(ci * 1.37 + 4.1);
-    float cx = (ci + .5 + (hh - .5) * .7) * 2.6, ht = h + .5 + 5.5 * hash11(ci * 2.71 + 1.3) * smoothstep(.2, .8, vn2(vec2(ci / 14., 1.)));
-    h = max(h, ht - abs(X - cx) * (1.7 + 1.2 * hh));
-  }
-  return h;
+// bac à sable : une barque tirée sur la berge, prise dans la photo (la barque de droite), et une lanterne à sa proue
+const vec4 BQ = vec4(1306., 457., 267., 73.);       // la barque dans la photo (px) : x, y, largeur, hauteur
+const float BQX = -23.5, BQZ = 70., BQL = 4.2;     // sur la berge (m) : bord gauche, profondeur, longueur
+const vec2 LANT = vec2(-18.8, 68.8);                // la lanterne (x, z en m)
+vec4 barquePlage(vec2 p){
+  float Hb = BQL * BQ.w / BQ.z;
+  float sx0 = uCx + uF * BQX / BQZ, sx1 = uCx + uF * (BQX + BQL) / BQZ;
+  float sb = uY0 + uF * (uCamH + .12) / BQZ, st = uY0 + uF * (uCamH - Hb + .12) / BQZ;      // un peu enfoncée dans le sable
+  if (p.x < sx0 || p.x > sx1 || p.y < st || p.y > sb) return vec4(0.);
+  vec2 q = vec2(BQ.x + (p.x - sx0) / (sx1 - sx0) * BQ.z, BQ.y + (p.y - st) / (sb - st) * BQ.w);
+  float a = 0.;      // le masque (barque : 0,5), ses petits trous bouchés par un maximum 3 × 3
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++){ float b = texture(uMasq, (q + vec2(float(i), float(j)) * 3.) / uImg).b; a = max(a, smoothstep(.2, .3, b) * (1. - smoothstep(.65, .75, b))); }
+  return vec4(lin(textureLod(uPhoto, q / uImg, max(0., log2(BQ.z / (sx1 - sx0)))).rgb), a);
+}
+// bac à sable : le ciel de la photo (son dégradé, pris dans une colonne où la forêt est basse), u = hauteur à l'écran (0 : horizon)
+vec3 cielPlage(float x, float u){
+  float row = 330. - u * 400.;
+  vec3 c = lin(textureLod(uPhoto, vec2(.69 + (x / uRes.x - .5) * .06, max(row, 2.) / uImg.y), 4.).rgb);
+  return row < 2. ? mix(c, c * vec3(.45, .5, .62), clamp((2. - row) / 420., 0., 1.)) : c;
+}
+// bac à sable : la rive d'en face, prise dans la photo de l'étang, ramenée à uZloin ; (X, Y) en mètres sur cette rive
+// rgb : la couleur de nuit de la photo, a : la part de forêt (le masque du ciel de la photo la découpe) ; lb : flou en plus
+const float SXF = .16, SYF = .1;                    // m par pixel de photo (la forêt un peu tassée en hauteur)
+vec4 riveEnFace(float X, float Y, float lb){
+  if (Y < -.5 || Y > 60.) return vec4(0.);
+  float uu = X / SXF / uImg.x + .5; uu = abs(mod(uu + 1., 2.) - 1.);          // une largeur de photo, puis en miroir
+  vec2 q = vec2(uu * uImg.x, 397. - Y / SYF);
+  if (q.y < 0.) return vec4(0.);
+  float lod = max(0., log2(uZloin / uF / SXF)) + lb;
+  float ciel = textureLod(uMasq, q / uImg, lb * .6).r;
+  vec3 ph = lin(textureLod(uPhoto, q / uImg, lod).rgb);
+  return vec4(nuit(ph), clamp((.75 - ciel) * 3., 0., 1.));
 }
 // reflets des feux dans l'eau : miroir autour de la ligne d'eau de la profondeur des sources
 vec3 reflets(vec2 p, vec2 dsp, float amp, out vec3 Rh){
@@ -434,40 +456,68 @@ void main(){
     }
     col += S;
   } else {
-    // ══════════ le bac à sable : une plage de nuit au bord du lac ══════════
+    // ══════════ le bac à sable : la berge de l'étang, la nuit ══════════
+    // la rive d'en face et le ciel viennent de la photo de l'étang (la même forêt, le même ciel), le sable est calculé
     vec3 d = vec3((p.x - uCx) / uF, (uY0 - p.y) / uF, 1.);
-    vec3 cielH = lin(textureLod(uPhoto, vec2(.75, .28), 5.).rgb), cielZ = lin(textureLod(uPhoto, vec2(.5, .01), 5.).rgb) * vec3(.5, .55, .66);
-    if (d.y < -1e-4){
+    float u = clamp(hy / uRes.y, 0., 1.);
+    // au-dessus de la ligne d'eau de la rive d'en face (un peu sous l'horizon : l'œil est à quelques mètres), la rive
+    // et le ciel ; dessous, l'étang et le sable (la bande entre les deux faisait un collage)
+    if (uCamH + d.y * uZloin < 0.){
       float t = uCamH / -d.y; vec3 P = d * t; P.y = 0.;
       float z = P.z;
-      float rive = uRive + 7. * (vn2(vec2(P.x / 25., 1.7)) - .5) + 3. * (vn2(vec2(P.x / 7., 4.2)) - .5);
-      if (z < rive){
-        // le sable : rides douces (filtrées au loin), taches humides près de l'eau, galets ; éclairé en vrai 3D
+      // la ligne d'eau : une rive qui ondule, et la vague qui vient lécher le sable
+      float vague = .7 * sin(uT * .55 + P.x * .07) + .35 * sin(uT * 1.1 - P.x * .13);
+      float rive = uRive + 22. * (vn2(vec2(P.x / 40., 1.7)) - .5) + 6. * (vn2(vec2(P.x / 11., 4.2)) - .5) + 1.5 * (vn2(vec2(P.x / 3., 8.1)) - .5);
+      float bord = rive + vague;
+      vec4 bq = barquePlage(p);
+      if (z < bord){
+        // ── le sable : rides de vent, petites dunes, laisse d'algues, coquillages ; mouillé près de l'eau ──
         float pxm = z / uF;                                     // mètres par pixel à cette distance
-        float lodS = clamp(log2(pxm * 256. / 9.), 0., 7.);
-        vec4 n1 = textureLod(uBruit, P.xz / 9., lodS);
+        vec4 n1 = textureLod(uBruit, P.xz / 9., clamp(log2(pxm * 256. / 9.), 0., 7.));
         vec4 n2 = textureLod(uBruit, P.xz / vec2(1.7, 2.8) + .3, clamp(log2(pxm * 256. / 1.7), 0., 7.));
-        float fr = 1. - smoothstep(.04, .12, pxm);              // les rides disparaissent quand elles deviennent plus fines qu'un pixel
-        float ride = sin(P.z * 2.6 + n1.r * 7. + P.x * .3);
-        vec4 n0 = textureLod(uBruit, P.xz / 37. + .61, clamp(log2(pxm * 256. / 37.), 0., 7.));      // de petites dunes
-        vec3 n = normalize(vec3((n2.g - .5) * .35 * fr + (n1.g - .5) * .5 + (n0.g - .5) * 1.4, 1., (n2.b - .5) * .35 * fr + (n1.b - .5) * .5 + (n0.b - .5) * 1.4 + cos(P.z * 2.6 + n1.r * 7.) * .08 * fr));
-        vec3 alb = mix(vec3(.46, .42, .34), vec3(.3, .27, .22), smoothstep(.3, .75, n1.a)) * (.85 + .3 * n2.r * fr + .06 * ride * fr);
-        float humide = smoothstep(rive - 12., rive - 1., z + (n1.r - .5) * 6.);
-        alb *= 1. - .5 * humide;
-        float galet = smoothstep(.8, .86, n2.a) * (1. - humide) * fr;
-        alb = mix(alb, vec3(.22, .22, .24), galet);
+        vec4 n0 = textureLod(uBruit, P.xz / 37. + .61, clamp(log2(pxm * 256. / 37.), 0., 7.));
+        float fr = 1. - smoothstep(.04, .12, pxm);              // les détails disparaissent quand ils deviennent plus fins qu'un pixel
+        float frR = 1. - smoothstep(.012, .035, pxm);           // les rides de vent (≈ 25 cm), de près seulement
+        float rw = P.z * 24. + P.x * 7. + n1.r * 16. + n2.g * 5.;
+        float ride = sin(rw);
+        vec3 n = normalize(vec3((n2.g - .5) * .4 * fr + (n1.g - .5) * .7 + (n0.g - .5) * 1.8 + cos(rw) * .1 * frR, 1.,
+                                (n2.b - .5) * .4 * fr + (n1.b - .5) * .7 + (n0.b - .5) * 1.8 + cos(rw) * .3 * frR + cos(P.z * 2.6 + n1.r * 7.) * .12 * fr));
+        vec3 alb = mix(vec3(.62, .54, .41), vec3(.45, .39, .3), smoothstep(.3, .75, n1.a)) * (.86 + .26 * n2.r * fr + .05 * ride * frR);
+        float humide = smoothstep(bord - 9., bord - .6, z + (n1.r - .5) * 5.);
+        float lg = max(1., pxm * 4.);                                      // au loin, un liseré d'au moins quelques pixels
+        float trempe = smoothstep(rive - 1.2 * lg - .6, rive + vague - .2, z);    // ce que la vague vient de mouiller
+        alb *= 1. - .48 * max(humide, trempe * .8);
+        // la laisse : une ligne d'algues et de bois flotté, sombre, à quelques mètres de l'eau
+        float lz = rive - 5.5 + (n0.r - .5) * 5.;
+        float laisse = smoothstep(.9, .15, abs(z - lz)) * smoothstep(.35, .7, n2.a * .7 + n1.g * .5);
+        alb = mix(alb, vec3(.12, .11, .08), laisse * .85 * fr);
+        // galets et coquillages : de petits points clairs qui accrochent la lune et les feux
+        vec2 cg = floor(P.xz * 7.); float hg = hash12(cg + 17.3);
+        vec2 fg = fract(P.xz * 7.) - .5 - (vec2(hash12(cg + 2.1), hash12(cg + 5.9)) - .5) * .5;
+        float coq = step(.965, hg) * smoothstep(.16, .06, length(fg)) * fr * (1. - laisse);
+        alb = mix(alb, vec3(.82, .8, .74), coq * .8);
+        // l'ombre de la barque, et la lanterne posée à sa proue (sa lumière vacille sur le sable)
+        float ob = smoothstep(1.6, .2, max(abs(P.x - BQX - BQL * .5) - BQL * .5, 0.) + max(BQZ - .3 - z, z - BQZ - .9) * 1.4);
+        alb *= 1. - .45 * ob;
         vec3 Lf = texture(uLumT, vUv).rgb * (.75 + .25 * n.y + (n.x + n.z) * .3);
-        // la lune éclaire de biais, depuis la gauche et derrière : les dunes prennent du relief
+        vec3 dl = vec3(LANT.x, .45, LANT.y) - P; float fl = .86 + .14 * sin(uT * 6.7) * sin(uT * 2.4 + 1.2) + .05 * sin(uT * 17.);
+        Lf += vec3(1., .58, .25) * .06 * fl * max(dot(n, normalize(dl)), 0.) / (dot(dl, dl) + .6);
+        // la lune éclaire de biais, depuis la gauche et derrière : les rides et les dunes prennent du relief
         float lune = max(dot(n, normalize(vec3(-.55, .5, .65))), 0.);
-        col = alb * (uAmb * (6. + 11. * lune) + Lf * .9 + E * .12);
-        // le sable mouillé reflète un peu le ciel et les feux
+        col = alb * (uAmb * vec3(1.22, 1.12, .86) * (5. + 27. * lune * lune * 1.3) + Lf * .9 + E * .12);
+        // le sable mouillé reflète le ciel, la lune et les feux
         float fresS = .04 + .5 * pow(1. - clamp((p.y - uY0) / uF, 0., 1.), 5.);
         vec3 Rh; vec3 R = reflets(p, vec2(0.), .2, Rh);
-        col += (nuit(cielH) * .6 + R * .5 + Rh * .4) * humide * fresS;
-        // l'écume : un liseré clair au bord de l'eau
-        col += vec3(.05, .06, .07) * uAmb.b * 60. * smoothstep(1.2, .2, abs(z - rive + .6)) * (.5 + .5 * n2.r);
+        float hm = max(humide, trempe);
+        col += (nuit(cielPlage(p.x, 0.)) * .55 + R * .5 + Rh * .4) * hm * fresS;
+        float lw = uLune.z * (1.5 + 10. * (p.y - uY0) / uRes.y);
+        col += vec3(.55, .62, .75) * exp(-pow((p.x - uLune.x) / lw, 2.)) * hm * fresS * .05 * (.5 + n2.r);
+        col += vec3(.9, .85, .75) * coq * (uAmb.b * 3. + lu(Lf) * .6);
+        // l'écume : un liseré clair qui suit la vague
+        float ec = smoothstep(.9 * lg, .1, abs(z - bord + .35 * lg)) * (.55 + .45 * n2.r) * (.6 + .4 * sin(uT * .55 + P.x * .07 + 1.2));
+        col += vec3(.05, .06, .07) * uAmb.b * 110. * ec + vec3(.05) * lu(Lf) * ec;
       } else {
-        // le lac : miroir du ciel, de la forêt et des feux, ondes
+        // ── l'étang : miroir du ciel et de la rive d'en face (la photo), ondes, reflets des feux, chemin de lune ──
         float l2 = clamp(log2(z / 20.), 0., 6.);
         vec4 w1 = textureLod(uBruit, vec2(P.x * .05 + uT * .01, z * .1 - uT * .03), l2 * .7);
         vec4 w2 = textureLod(uBruit, vec2(P.x * .13 - uT * .014, z * .22 + uT * .02) + .37, l2 * .7);
@@ -478,37 +528,44 @@ void main(){
         float fres = .04 + .96 * pow(1. - cosI, 4.);
         vec3 Rh; vec3 R = reflets(p, dsp, amp, Rh);
         float crete = smoothstep(.5, .95, w1.r * .6 + w2.a * .6);
-        // la forêt reflétée : même silhouette, en miroir autour de sa rive
+        // la rive d'en face reflétée : en miroir autour de sa ligne d'eau, un peu floue
         vec2 pm = vec2(p.x + dsp.x, 2. * (uY0 + uF * uCamH / uZloin) - p.y + dsp.y);
         float Ym = uCamH + (uY0 - pm.y) / uF * uZloin, Xm = (pm.x - uCx) / uF * uZloin;
-        float dans = smoothstep(-.6, .6, foret(Xm) - Ym);
-        vec3 ciel = nuit(mix(cielH, cielZ, smoothstep(0., .5, (uY0 - pm.y) / uRes.y)));
-        col = mix(ciel, nuit(cielH) * .25 + vec3(.0006, .0009, .0009), dans * .85) * fres * .9 + vec3(.0012, .0018, .003) * (1. - fres);
+        vec4 rf = riveEnFace(Xm, Ym, 1.8);
+        vec3 ciel = nuit(cielPlage(pm.x, clamp((uY0 - pm.y) / uRes.y, 0., 1.)));
+        col = mix(ciel, rf.rgb * .75, rf.a) * fres * .9 + vec3(.0012, .0018, .003) * (1. - fres);
         col += (R * 1.05 + Rh * .9) * fres + colonnes(p, crete, fres);
-        // le chemin de lune : une colonne de reflets qui tremble, plus large vers l'œil
         float lw = uLune.z * (1.2 + 3. * (p.y - uY0) / uRes.y * 4.);
         col += vec3(.55, .62, .75) * exp(-pow((p.x + dsp.x * 2. - uLune.x) / lw, 2.)) * (.15 + crete) * fres * .06;
         voileFum = .6;
       }
+      if (bq.a > 0.){
+        vec3 Lb = texture(uLumT, vUv).rgb;
+        vec3 dl = vec3(LANT.x, .45, LANT.y) - vec3((p.x - uCx) * BQZ / uF, 0., BQZ);
+        float fl = .86 + .14 * sin(uT * 6.7) * sin(uT * 2.4 + 1.2);
+        vec3 cb = nuit(bq.rgb) * .9 + albedo(bq.rgb) * (Lb * .8 + E * .25 + vec3(1., .58, .25) * .05 * fl / (dot(dl, dl) + .8));
+        col = mix(col, cb, bq.a);
+      }
+      // la flamme de la lanterne : un point chaud et son halo
+      vec2 sl = vec2(uCx + uF * LANT.x / LANT.y, uY0 + uF * (uCamH - .5) / LANT.y);
+      float rl = length(p - sl) / max(1., uF / LANT.y * .12);
+      col += vec3(1., .62, .3) * (exp(-rl * rl * 2.5) * 1.4 + exp(-rl * .9) * .035) * (.88 + .12 * sin(uT * 6.7) * sin(uT * 2.4 + 1.2));
     } else {
-      // la forêt lointaine sur l'autre rive, et le ciel de la photo (sans ses étoiles), étoiles animées
-      float Y = uCamH + d.y * uZloin, X = d.x * uZloin;
-      float u = clamp(hy / uRes.y, 0., 1.);
-      vec3 c = nuit(mix(cielH, cielZ, smoothstep(0., .9, u))) + etoiles(p, u) * smoothstep(uLune.z * 3., uLune.z * 9., length(p - uLune.xy));
-      // la lune : un croissant, son halo dans l'air
+      // ── le ciel de la photo (sans ses étoiles), étoiles animées, la lune ; la rive d'en face, prise dans la photo ──
+      vec3 c = nuit(cielPlage(p.x, u)) + etoiles(p, u) * smoothstep(uLune.z * 3., uLune.z * 9., length(p - uLune.xy));
       vec2 lq = (p - uLune.xy) / uLune.z; float lr = length(lq), px1 = 1.2 / uLune.z;
       float disque = smoothstep(1. + px1, 1. - px1, lr) * smoothstep(.86 - px1, .86 + px1, length(lq - vec2(-.42, .18)));
       c += vec3(1., .95, .84) * disque * .55 + vec3(.32, .4, .6) * (exp(-lr * .35) * .012 + exp(-lr * 1.4) * .03);
-      float hf = foret(X), bord = clamp((hf - Y) * uF / uZloin, 0., 1.);
-      if (bord > 0.){
-        vec4 nb = textureLod(uBruit, vec2(X / 5., Y / 3.), 1.);
-        vec3 alb = vec3(.05, .075, .065) * (.6 + .8 * nb.r);
-        vec3 arbre = alb * (uAmb * 5. + texture(uLumT, vUv).rgb + E * .5) + nuit(cielH) * .22;
-        // une brume légère au pied de la forêt, sur l'eau
-        arbre = mix(arbre, nuit(cielH) * .8, exp(-max(Y, 0.) / 2.2) * .45);
-        c = mix(c, arbre, bord);
+      float Y = uCamH + d.y * uZloin, X = d.x * uZloin;
+      vec4 rf = riveEnFace(X, Y, 0.);
+      if (rf.a > 0.){
+        // la forêt d'en face, éclairée par les feux ; une brume légère à son pied, sur l'eau
+        vec3 ph = rf.rgb;
+        vec3 arbre = ph + albedo(ph) * (texture(uLumT, vUv).rgb + E * .5);
+        arbre = mix(arbre, nuit(cielPlage(p.x, 0.)) * .8, exp(-max(Y, 0.) / 1.8) * .5);
+        c = mix(c, arbre, rf.a);
       }
-      col = c + E * .04 * (1. - bord);
+      col = c + E * .04 * (1. - rf.a);
     }
     col += S;
     // les pièces posées : par-dessus le sol, sous la lumière des feux (ajoutée avant) — on les remet devant

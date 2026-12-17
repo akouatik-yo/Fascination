@@ -1,25 +1,28 @@
-# Le feu d'artifice — notes (lot 4, puis lot 4 bis : modèle de pièce, magasin, bac à sable, décor photographique)
+# Le feu d'artifice — notes (lot 4, puis lot 4 bis : modèle de pièce, magasin, bac à sable, décor photographique, compositeur)
 
 Ouvrir `index.html` (scripts séparés) ou `artifice-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`, images en base64) directement en file:// : aucune étape de construction, aucun accès réseau, aucune police. JavaScript simple (pas de modules ES), dans cet ordre :
 
 | Fichier | Rôle | Taille |
 |---|---|---|
 | `artifice-couleurs.js` | la couleur par la physique : sels (raies et bandes + continuum, ramenés dans la gamme par OkLab), corps noir (Planck × CIE) | 9 Ko |
-| `artifice-glsl.js` | les nuanceurs : segments doux, effacement, somme des persistances (où le décor cache les feux), fumée, pièces posées, halo, cuisson du cadrage, éclairage des surfaces en quart de définition, composition (photo, plage, fond noir) | 31 Ko |
-| `artifice-sim.js` | la simulation, sans DOM : étoiles, recettes, bombes (direction, poussée, impact au sol), émetteurs, groupes de lumière, fumée (teintée pour les fumigènes), grille de chaleur au sol | 32 Ko |
-| `artifice-pieces.js` | **le modèle de pièce et son interprète** (une pièce = des données ; l'interprète la fait tirer) | 56 Ko |
+| `artifice-glsl.js` | les nuanceurs : segments doux, effacement, somme des persistances (où le décor cache les feux), fumée, pièces posées, halo, cuisson du cadrage, éclairage des surfaces en quart de définition, composition (photo, berge du bac à sable, fond noir) | 36 Ko |
+| `artifice-sim.js` | la simulation, sans DOM : étoiles, recettes, bombes (direction, poussée, impact au sol), émetteurs, groupes de lumière, fumée (teintée pour les fumigènes, panache au ras de l'eau), grille de chaleur au sol | 33 Ko |
+| `artifice-pieces.js` | **le modèle de pièce et son interprète** (une pièce = des données ; l'interprète la fait tirer ; durées, premier éclat) | 57 Ko |
 | `artifice-magasin.js` | **le magasin** : 127 pièces en 13 familles, en données pures (JSON), la palette, les calibres | 41 Ko |
-| `artifice-spectacle.js` | le spectacle sans fin, écrit en « cues » du modèle de pièce | 11 Ko |
+| `artifice-spectacle.js` | le spectacle sans fin, écrit en « cues » du modèle de pièce ; un cycle mis à plat pour le compositeur | 12 Ko |
 | `artifice-son.js` | le son (retard de la distance, convolution par lieu ; ajoutés : pétard, mèche) | 14 Ko |
 | `artifice-images.js` | la photo de l'étang (WebP, 169 Ko) et ses masques (PNG, 43 Ko), en base64 | 267 Ko |
-| `artifice-moteur.js` | la vue, le cadrage de la photo, les postes de tir, le rendu WebGL2, les pièces posées, le mode pas à pas (vignettes), le repli 2D ; API `ARTIFICE.creer(hôte, réglages)` | 42 Ko |
-| `bac-a-sable.js` | **le bac à sable générique** (indépendant des feux) : objets posés, sélection, gestes, formes, mèches, allumage, propagation, petite physique, annuler, sauvegarde | 38 Ko |
-| `artifice-bac.js` | la liaison feux ↔ bac à sable : atlas des pièces, caméra de la plage, mise à feu, chaleur et souffles | 12 Ko |
-| `artifice-page.js` | la page : les trois espaces, le magasin et ses vignettes rendues, la fiche, le bac à sable et ses outils | 41 Ko |
-| `index.html` | la page et sa feuille de style | 22 Ko |
-| `artifice-autonome.html` | tout ce qui précède dans un seul fichier | ≈ 616 Ko |
+| `artifice-moteur.js` | la vue, le cadrage de la photo, les postes de tir (ciel, barges, barques, libre), le rendu WebGL2, les pièces posées, le mode pas à pas (vignettes), le repli 2D ; API `ARTIFICE.creer(hôte, réglages)` | 45 Ko |
+| `bac-a-sable.js` | **le bac à sable générique** (indépendant des feux) : objets posés, sélection, gestes, formes, mèches, allumage, propagation, petite physique, annuler, sauvegarde | 39 Ko |
+| `artifice-bac.js` | la liaison feux ↔ bac à sable : atlas des pièces, caméra de la berge, mise à feu, chaleur et souffles | 12 Ko |
+| `compositeur.js` | **le compositeur générique** (indépendant des feux) : frise du temps à plusieurs pistes, lecture, zone et boucle, zoom et défilement au doigt, aimant, sélection, copier-coller, étirer, motifs de salve, sections, marqueurs, tempo, musique locale, annuler, sauvegardes, export et import JSON | 87 Ko |
+| `artifice-compo.js` | la liaison feux ↔ compositeur : postes en pistes, calage à l'éclat, vue de face et vue de plan, réglages de la pièce, reconstruction après un saut, lecture en plein écran, import du bac, conversion du spectacle | 40 Ko |
+| `artifice-compo-exemples.js` | deux spectacles d'exemple (4 min 06 et 2 min 42), en données JSON | 37 Ko |
+| `artifice-page.js` | la page : les quatre espaces, le magasin et ses vignettes rendues, la fiche, le bac à sable et ses outils, le compositeur | 44 Ko |
+| `index.html` | la page et sa feuille de style | 25 Ko |
+| `artifice-autonome.html` | tout ce qui précède dans un seul fichier | ≈ 800 Ko |
 
-Aucune bibliothèque tierce (pas de fichier LICENCE à joindre ; voir « Briques open source », plus bas). Paramètres d'essai : `?espace=magasin|bac`, `?spectacle=0`, `?prechauffe=0`, `?qualite=legere|normale|fine`, `?rendu=2d`. Pour les bancs : `window.__artifice` (`M` le moteur, `AB` le bac à sable des feux, `V` le rendu des vignettes, `allerA(espace)`, `exemple('tas'|'ligne'|'scene')`, `ouvrirFiche(id)`…), `M.regler({ figer: true })` puis `M.avancer(dt)` / `M.pas(dt)` pour avancer pas à pas, `M._vis(x, y)` (la cuisson en un pixel). Crédits : `voyages/CREDITS.md`, sections « Lot 4 » et « Lot 4 bis ».
+Aucune bibliothèque tierce (pas de fichier LICENCE à joindre ; voir « Briques open source », plus bas). Paramètres d'essai : `?espace=magasin|bac|compositeur`, `?spectacle=0`, `?prechauffe=0`, `?qualite=legere|normale|fine`, `?rendu=2d`. Pour les bancs : `window.__artifice` (`M` le moteur, `AB` le bac à sable des feux, `AC` le compositeur des feux (`AC.comp` le module générique), `V` le rendu des vignettes, `allerA(espace)`, `exemple('tas'|'ligne'|'scene')`, `ouvrirFiche(id)`…), `M.regler({ figer: true })` puis `M.avancer(dt)` / `M.pas(dt)` pour avancer pas à pas, `M._vis(x, y)` (la cuisson en un pixel). Crédits : `voyages/CREDITS.md`, sections « Lot 4 » et « Lot 4 bis ».
 
 ## Lot 4 bis — ce qui a changé
 
@@ -124,13 +127,13 @@ const bac = BAC_A_SABLE.creer({
 
 **Le re-éclairage** : une profondeur est déduite de la nature du pixel (forêt de 95 à 280 m selon la colonne, barques à 17,7 et 37,7 m, ponton et roseaux sur un plan à 0,4 m) et une normale grossière (forêt de face, planches vers le haut) ; une passe en quart de définition calcule l'éclairage de chaque pixel par les huit lumières les plus fortes, en vrai 3D (source étendue de rayon r : `1 / (d² + 0,3 r² + 2)`, enveloppement, liseré des arbres quand l'éclat est derrière eux), qui sature doucement. La composition l'applique à l'**albédo estimé** (la couleur de la photo sans le bleu de la lune, bornée à 0,8) et l'ajoute à la photo « de nuit » (assombrie, un peu désaturée ; réglable, « Nuit » dans les réglages). Une pièce au sol (lumière sous 14 m) éclaire bien moins qu'une bombe (×0,07) : un bengale rougit sa barque, pas le paysage. La flamme de la lanterne vacille, et la lumière qu'elle pose sur la jetée avec elle. Les étoiles du ciel sont animées (scintillement), là où le masque du ciel le permet.
 
-**La plage du bac à sable** : du sable (rides filtrées selon la distance, taches humides près de l'eau, galets, écume au bord, rive ondulée), éclairé par la lune et par les feux en vrai 3D ; le lac au-delà (miroir du ciel, de la forêt et des feux) ; une forêt lointaine en silhouette de conifères (procédurale, très basse et brumeuse : la photo n'en offre pas de bande assez large) ; le ciel de la photo, prolongé, avec ses étoiles animées.
+**La berge du bac à sable** (refaite en phase B, voir B4) : du sable (rides de vent, petites dunes, laisse d'algues, galets et coquillages, sable trempé par une vague qui va et vient, écume), éclairé par la lune et par les feux en vrai 3D ; une barque tirée sur la berge et une lanterne (prises dans la photo) ; l'étang au-delà (miroir du ciel, de la rive d'en face et des feux) ; la rive d'en face **prise dans la photo** (sa forêt et ses rochers, ramenés à 260 m) ; le ciel de la photo, avec ses étoiles animées et un croissant de lune.
 
 Un seul décor photographique : un second aurait été une autre image d'archive de provenance non établie, ou un décor procédural, que le commanditaire jugeait laid.
 
 ### 5. L'interface
 
-Trois espaces en bas de l'écran (Spectacle, Magasin, Bac à sable) et un quatrième bouton, **Compositeur**, marqué « bientôt » (il ouvre une carte qui décrit ce qui viendra). En haut à droite : son, réglages, informations (crédit arena.ai de la photo). Tactile d'abord (cibles de 44 px et plus), à la souris aussi ; dans le Spectacle, l'interface s'efface après 6 s. Le magasin est une colonne à droite en paysage, une feuille en bas en portrait : le ciel reste visible pour les essais. Clavier : 1, 2, 3 les espaces, espace pause, N final, S son, F plein écran ; dans le bac : Suppr, Ctrl+Z, Ctrl+Maj+Z / Ctrl+Y, Ctrl+D.
+Quatre espaces en bas de l'écran (Spectacle, Magasin, Bac à sable, **Compositeur** — phase B, voir plus bas). En haut à droite : son, réglages, informations (crédit arena.ai de la photo). Tactile d'abord (cibles de 44 px et plus), à la souris aussi ; dans le Spectacle, l'interface s'efface après 6 s. Le magasin est une colonne à droite en paysage, une feuille en bas en portrait : le ciel reste visible pour les essais. Clavier : 1, 2, 3, 4 les espaces, espace pause, N final, S son, F plein écran ; dans le bac : Suppr, Ctrl+Z, Ctrl+Maj+Z / Ctrl+Y, Ctrl+D ; dans le compositeur, ceux de la frise (B1).
 
 ### 6. Mesures (lot 4 bis)
 
@@ -170,9 +173,9 @@ Vérifié (aux deux tailles, sauf mention) :
 - **Le repli 2D** (sans WebGL2) montre la photo atténuée et des traînées additives ; dans le bac à sable, les pièces sont des traits de leur couleur. Pas de reflets, pas d'occultation par les arbres.
 - **Le son n'a pas été écouté** (banc sans sortie audio) ; la mèche qui grésille et le pétard sont nouveaux.
 
-### 8. Pour la phase B : bâtir le compositeur
+### 8. Pour la phase B : bâtir le compositeur (fait : voir « Lot 4 bis, phase B »)
 
-Tout ce qu'il faut est déjà là ; le compositeur n'a qu'à écrire et rejouer des données.
+Tout ce qu'il faut est déjà là ; le compositeur n'a qu'à écrire et rejouer des données. (Écrit avant la phase B ; deux corrections depuis : `premierEffet` ignorait le calibre du placement et l'agrandissement du portrait, et supposait 2,2 s de vol pour une fusée — voir B2.)
 
 - **Le format d'un programme** est celui du spectacle : une liste de « cues » `[t (s), pièce, placement]`. La pièce est un identifiant du magasin (`ARTIFICE_MAGASIN.PAR_ID`) ou une description complète (modèle ci-dessus, sérialisable) ; le placement : `{ u (−1 à 1), poste: 'ciel' | 'barge' | 'barque', z, x, couleurs, calibre, hauteur, densite, eclat }`. `M.tirerPiece(pièce, placement)` tire ; `artifice-spectacle.js` montre comment dérouler une liste (`maj(dt)` qui sort les cues échus) et l'enchaîner en tableaux.
 - **Caler un éclat sur un instant** (un temps fort de musique) : tirer à `t − ARTIFICE_PIECES.premierEffet(pièce, placement)` ; la fin d'une pièce : `duree(pièce, placement)`. Pour une bombe, le temps de vol suit le calibre et la hauteur (`tVol(h)`), y compris l'agrandissement des altitudes en portrait (`vue.altEch`) et leur limite au haut de l'écran (`hautMax`) : passer par `M.placement(ARTIFICE_PIECES.normaliser(pièce), o)` pour obtenir le placement final avant de calculer.
@@ -182,6 +185,137 @@ Tout ce qu'il faut est déjà là ; le compositeur n'a qu'à écrire et rejouer 
 - **Le son** : chaque pièce le fabrique avec le retard de la distance (≈ 1,7 s pour une bombe à 600 m) ; une musique devra être décalée d'autant, ou les cues avancés.
 - **Le bac à sable** peut servir de « scène de répétition » : ses objets ont `donnees` (la pièce et ses réglages), `ordre`, des mèches ; `bac.exporter()` donne un JSON qui se traduit en cues (ordre × intervalle, ou temps de propagation des mèches).
 - **À ne pas oublier** : ne rien écrire dans `artifice-catalogue.js` (supprimé) ; garder les pièces sans fonction (JSON) ; reconstruire `artifice-autonome.html` (assemblage : chaque `<script src>` en ligne, `</script` échappé).
+
+## Lot 4 bis, phase B — le compositeur de spectacles, et des finitions
+
+On peut maintenant écrire son propre spectacle : une **frise du temps** à quatre pistes (les postes de tir), où chaque pièce du magasin est posée à un instant, calée sur son allumage ou sur son **éclat**, placée sur l'étang (vue de face : toucher la scène ; vue de plan : largeur × profondeur), puis rejouée en plein écran. Le compositeur est en deux fichiers : un **module générique** (`compositeur.js`), qui ne connaît que des « éléments » à déclencher, et la **liaison aux feux** (`artifice-compo.js`). Deux spectacles d'exemple (4 min 06 et 2 min 42) sont fournis en données (`artifice-compo-exemples.js`).
+
+### B1. Le compositeur générique (`compositeur.js`)
+
+Indépendant des feux : il place des éléments (des données de l'hôte, sérialisables) à des instants sur des pistes, les montre, les édite et les rejoue en appelant l'hôte. Il dessine sa frise sur un canevas 2D et construit sa barre, ses actions, ses fenêtres (styles `cp-…` injectés une fois, qui reprennent les variables CSS de l'hôte s'il en a).
+
+```js
+const comp = COMPOSITEUR.creer({
+  hote,                                     // l'élément qui reçoit l'interface (barre, frise, actions)
+  pistes: [{ id, nom, court, facultative }],// les pistes ; une piste facultative n'apparaît que si elle porte quelque chose
+  disposition: 'espace' | 'empiler',        // dans une piste : la position latérale de l'hôte (haut = gauche), ou des rangées
+  espace: { lire(d) → s, ecrire(d, s) → d },// l'axe latéral −1..1 (disposition 'espace', motifs de salve) ; facultatif
+  duree(el) → s, repere(el) → s,            // la durée connue par l'hôte ; le temps fort depuis le début (0 : aucun)
+  jouer(el, { retard }),                    // déclencher l'élément dans `retard` s (0 ≤ retard < dt)
+  aller(t, actifs),                         // la tête saute (lire, arrêter, sauter) : l'hôte remet son monde à t
+  nom(el), couleur(el), vignette(el) → canevas | null, accepte(el, piste) → bool,
+  ajouterIci(t, piste, s),                  // double toucher (ou double clic) dans le vide
+  retardSon() → s,                          // trajet du son des évènements (musique calée sur la détonation)
+  actions(sel) → [{ label, fn, classe, avant }], menu() → [{ label, fn }], exemples() → [{ titre, sous, ouvrir }],
+  cote,                                     // un panneau de l'hôte : colonne à droite (large) ou feuille sur la frise (étroit)
+  surChange(raison), surSelection(ids), surLecture('lecture'|'pause'|'arret'|'fin'), surTemps(t), surAppuiLong(el), surDoubleToucher(el),
+  cle: 'voyages-…',                         // préfixe de la sauvegarde locale
+  libelles: { repere: 'éclat', debut: 'allumage', element: 'pièce', elements: 'pièces' },
+});
+```
+
+- **L'horloge est celle de l'hôte** : `comp.maj(dt)` à chaque pas, **avant** que l'hôte n'avance son monde de `dt`. Un élément dont le début tombe dans le pas est joué avec `retard = début − t` : l'hôte le place à l'intérieur du pas (ici la simulation, au 1/50 s près). Rien ne dépend donc de la cadence d'affichage.
+- **Un élément** : `{ id, t, piste, ancre: 'debut' | 'repere', d }`. `t` est l'instant de l'**ancre** : le début de l'élément, ou son temps fort (il part alors à `t − repere(el)`). Changer d'ancre ne déplace rien (`t` est recalculé). Un élément ne part jamais avant 0 (à l'import aussi).
+- **Lecture** : `lire(t?)`, `pause()`, `arreter()`, `aller(t)`, une **zone** (appui long sur la règle puis glisser, ou « Zone = sélection », bords déplaçables) jouée une fois (« Lire » d'une sélection ou d'une section) ou **en boucle** ; la frise suit la tête ; au-delà de la fin, la lecture s'arrête (`surLecture('fin')`).
+- **La frise** : règle (temps, ou mesures et temps si un tempo est défini), bande des **sections** (genres : ouverture, tableau, respiration, final, autre ; couleur par genre) et des **marqueurs**, bande de la **musique** (forme d'onde), pistes ; chaque élément : un trait pointillé du début au repère (la montée), une **vignette** au repère, une barre qui s'efface jusqu'à la fin, un petit triangle au-dessus de l'instant calé ; les noms seulement là où ils ne chevauchent rien ; de petites pastilles quand on voit tout le programme.
+- **Gestes** (doigt d'abord, souris aussi) : toucher un élément : le choisir ; le glisser : plus tôt / plus tard, et en hauteur dans sa piste (sa place latérale), ou vers une autre piste (si l'hôte l'accepte) — toute la sélection suit ; dans le vide : faire défiler (avec inertie) ; **deux doigts : zoom et défilement** ; appui long dans le vide, mode « choisir plusieurs » ou souris : **rectangle de sélection** ; toucher l'en-tête d'une piste : choisir tout ce qu'elle porte ; double toucher dans le vide : ajouter ; la **poignée orange** au bout d'une sélection : **l'étirer dans le temps** ; la règle : déplacer la tête ; une section : la déplacer **avec son contenu**, tirer ses bords ; un marqueur : le déplacer. Souris : molette = défiler, Ctrl + molette = zoom, Maj + molette = pistes, Alt ou bouton du milieu = défiler. Clavier : espace, Suppr, Ctrl+Z / Maj+Z / Y, Ctrl+C / V / D / A, flèches (un pas de grille ; Maj : un pas majeur), Début, Échap.
+- **Magnétisme** (bouton aimant) : la tête de lecture, les marqueurs, les bords de sections et de zone, les instants des autres éléments (à 9 px près), sinon la **grille** : un pas mineur choisi selon le zoom (0,05 s à 2 min), ou **les temps musicaux** (1/4, 1/2, 1 temps ; mesures) si un tempo est défini ; un trait bleu montre l'aimantation.
+- **Édition** : `ajouter`, `modifier(id, patch | fn)`, `supprimer`, `selection`, `copier` / `coller(t)` (à la tête, aimantée) / `dupliquer` (juste après la sélection), `deplacer(ids, dt)`, `etirer(ids, k)` (autour du premier instant), `ancre(ids, 'debut' | 'repere')`, **`motif(id, { n, pas, disposition, etendue })`** : une salve de n tirs espacés de `pas` (en secondes, ou en fractions de temps si tempo), disposés **gauche → droite, droite → gauche, du centre (paires symétriques simultanées), des bords, au hasard, à la même place** sur une largeur donnée ; `marqueur(t, nom)`, `section(a, b, nom, genre)`, `tempo({ bpm, mesure, decalage })` (avec « taper le tempo » et un métronome).
+- **Musique** (facultative) : un fichier audio **de l'appareil** (sélecteur de fichier, `decodeAudioData`, aucune requête réseau), forme d'onde sur la frise, lu par le compositeur en même temps que la tête ; calée **sur l'éclat** (l'image) ou **sur la détonation** : la musique est alors retardée de `retardSon()` (≈ 1,7 s pour un éclat à 580 m), pour que le bruit tombe sur le temps ; la forme d'onde reste dessinée au temps de la musique (on cale toujours une pièce sur le temps qu'on voit) ; décalage et volume réglables ; si la musique (horloge de l'appareil) s'écarte de plus de 0,3 s de la frise (horloge de la simulation), elle est recalée. Le fichier n'est pas gardé dans le programme (son nom l'est : « à rouvrir »).
+- **Annuler / refaire** : un instantané JSON par édition (150 au plus), un seul par geste (glisser, curseur) ; **sauvegarde locale** automatique (`cle + ':auto'`, 350 ms après une édition), **sauvegardes nommées** (`sauver`, `charger`, `sauvegardes`, `oublier`), **export** en fichier `.json` (un lien de téléchargement, marche en file://), **import** d'un fichier ou d'un texte collé ; tout sous `try`.
+- **Le reste de l'API** : `debut(el)`, `fin(el)`, `repere(el)`, `tempsFort(el)`, `dureeTotale()`, `programme` (l'objet vivant), `exporter()`, `importer(json)`, `nouveau()`, `recalculer()` (l'hôte a changé ses durées), `redessiner()`, `activer(on)`, `clavier(e)`, `dialogue(titre, construire, ok)`, `voirDuree(d, t0)`, `ajusterVue()`, `aimanter(t)`, `pasGrille()`, `xDe(t)` / `tDe(x)`, `boites()` (pour les bancs).
+
+**Le format d'un programme** (celui de l'export, et des exemples) :
+
+```jsonc
+{
+  "format": "voyages-compositeur", "version": 1,
+  "titre": "Nocturne de l’étang", "duree": 246,
+  "tempo": { "bpm": 96, "mesure": 4, "decalage": 6 },       // facultatif ; decalage : l'instant de la première mesure
+  "musique": { "nom": "…", "calage": "image" | "bruit", "decalage": 0 },   // facultatif ; le fichier n'est pas inclus
+  "elements": [
+    { "id": 12, "t": 31.0, "piste": "ciel", "ancre": "repere",           // t : l'instant calé (ici l'éclat)
+      "d": { "piece": "pivoine-pistil", "placement": { "u": -0.6, "z": 574, "couleurs": ["bleu", "citron"], "calibre": 125 } } }
+  ],
+  "marqueurs": [{ "id": 1, "t": 18.5, "nom": "Le premier kamuro" }],
+  "sections": [{ "id": 1, "debut": 0, "fin": 31, "nom": "Ouverture", "genre": "ouverture" }],
+  "hote": {}                                                  // libre, pour l'hôte
+}
+```
+
+`d` appartient à l'hôte : pour les feux, c'est exactement un « cue » du spectacle — `[t d'allumage, d.piece, Object.assign({ poste: piste }, d.placement)]` (`ARTIFICE_COMPO … .versCues()` le rend tel quel). `piece` est un identifiant du magasin ou une description complète (modèle de pièce, §1).
+
+### B2. La liaison aux feux (`artifice-compo.js`)
+
+- **Les pistes sont les postes** : *Ciel* (derrière la forêt, 420 à 760 m), *Barges* (76 m, grandes pièces au sol), *Barques* (les barques de la photo), *Libre* (x, z quelconques sur l'eau, de 15 à 760 m ; facultative). La hauteur d'un élément dans sa piste est sa place de gauche à droite (`placement.u`, −1 à 1 de la largeur visible) : une salve de gauche à droite s'y lit en diagonale. Une bombe ne va ni sur une barge ni sur une barque (`accepte`).
+- **Le repère est le premier éclat** : `ARTIFICE_PIECES.premierEffet(pièce, M.placement(pièce, placement))`, le placement **final** (calibre de l'élément, agrandissement des altitudes en portrait, plafond du haut de l'écran) ; la durée : `ARTIFICE_PIECES.duree`. Mis en cache par élément, recalculés quand l'élément ou la vue changent (une rotation de l'écran change les hauteurs : les allumages se recalent, les éclats restent à leur instant).
+- **Jouer** : `M.tirerPiece(pièce, Object.assign({ poste: piste, retard }, placement))` ; la simulation range le départ à son sous-pas de 1/50 s. Un saut de la tête **reconstruit la scène** : la simulation est vidée, les pièces parties dans les 8 dernières secondes sont rejouées **sans bruit** (pas de 1/20 s), et celles qui durent (fontaines, cascades, bengales, lances, roues…) parties plus tôt sont rallumées raccourcies au temps qui leur reste.
+- **La vue de face** : pendant l'édition, la scène est raccourcie au-dessus du panneau (en paysage : 1280 × 392 ; en portrait : 390 × 316 ; téléphone couché : la frise à droite) ; un calque montre les pièces choisies (point d'éclat, cercle de la gerbe, trait jusqu'au départ) et, en petits points, ce qui éclate près de la tête. **Toucher la scène** : la pièce choisie y va (une bombe : sa place et sa hauteur ; une pièce au sol : la barque touchée, sinon la barge) ; rien de choisi : la pièce courante y éclate, à l'instant de la tête ; on peut aussi **glisser** le point d'une pièce choisie. `M.versPlacement(sx, sy, o)` et `M.positionEcran(pièce, o)` (ajoutés au moteur) font les conversions.
+- **Une seule altitude pour l'aperçu et le plein écran** : l'agrandissement des altitudes (portrait) est calculé pour l'écran entier (`M.regler({ reference: { w, h } })`), le plafond (haut de l'écran moins la gerbe), lui, pour la vue raccourcie : dans l'aperçu en paysage, une grande bombe éclate un peu plus bas qu'en plein écran (calée quand même à son instant).
+- **La vue de plan** (dans les réglages de la pièce) : largeur (u) × profondeur (racine carrée, l'œil en bas), l'étang, la forêt (95 à 280 m), le ciel des bombes (520 à 640 m), la ligne des barges, les barques visibles ; on y glisse le point (ciel : u et distance ; libre : u et z ; barque : la plus proche).
+- **Les réglages de la pièce** (colonne à droite en paysage, feuille sur la frise en portrait, bouton « Réglages » ou appui long) : vignette, famille, calibre, temps de vol, durée, « Changer… » (le magasin s'ouvre en mode choisir : `ouvrirMagasin(fn)` rend la pièce touchée), l'instant (± un pas de grille ; l'allumage ou l'éclat correspondant), le poste, gauche · droite, hauteur (± 40 % autour de celle du calibre), distance, couleurs (une à trois), calibre ; « Aperçu » et « Aller à l'instant ». Plusieurs pièces : poste et couleur pour toutes, aperçu. Chaque réglage fait une seule étape d'annulation et tire un aperçu quand on lâche le curseur.
+- **Aperçu instantané** : d'une pièce ou d'une sélection (« Aperçu » : tirées tout de suite, en gardant leurs écarts, sans toucher au programme) ; **d'une zone** : « Lire » (sélection, section) ou la boucle.
+- **Lecture en plein écran** : la scène reprend tout l'écran (et le plein écran du navigateur si on l'accepte), la barre des espaces, l'en-tête et le panneau s'effacent ; une petite barre (titre, section, temps, pause, quitter) disparaît après 2,6 s et revient au toucher ; Échap ou ✕ ramène à l'édition.
+- **Importer le bac à sable** (menu) : la disposition du bac (`bac.exporter()`, ou sa sauvegarde locale) devient une scène à la tête : les instants viennent de l'**ordre** (× 1,2 s), sinon des **mèches** (longueur / vitesse + 0,3 s, de proche en proche depuis les pièces où rien n'arrive), sinon toutes les 0,6 s ; la largeur de la plage devient la largeur des barges (les bombes au ciel) ; une section « Scène du bac » l'entoure, la sélection permet de la déplacer.
+- **Partir du spectacle automatique** (menu) : `ARTIFICE_SPECTACLE.programme()` met à plat un cycle (ouverture, cinq tableaux tirés, deux respirations, final ; la profondeur des éclats fixée) ; chaque tableau devient une section, chaque cue un élément calé à l'allumage.
+- **Ce qu'il a fallu toucher ailleurs** : `artifice-pieces.js` — `premierEffet` et `duree` passent par la **hauteur réelle** (`hEff` : calibre du placement, `altEch`, `hautMax`, échelle ; avant, le calibre et l'agrandissement du portrait étaient ignorés) et par le **vrai temps de vol d'une fusée** (`volFusee`, le calcul même de la mise à feu : 4,9 s pour la fusée de 40 mm, contre 2,2 s supposées) ; `o.surEclat(t)` rapporte l'instant du premier effet (les bancs mesurent ainsi les calages). `artifice-moteur.js` — poste `libre`, `reference`, `versPlacement`, `positionEcran`, `redimensionner`. `artifice-spectacle.js` — `programme()`. `artifice-page.js` — l'espace Compositeur, `ouvrirMagasin(fn)`, `V.obtenir(id, réglages, prêt)` (une vignette 96 × 96 par pièce et par réglage, rendue quand la lecture est arrêtée : `V.suspendre`).
+
+### B3. Les exemples (`artifice-compo-exemples.js`, données JSON)
+
+- **Nocturne de l'étang** (96 bpm, 4/4, 4 min 06, 183 pièces dont 154 calées à l'éclat sur les temps) : *Ouverture* (marrons, éventails de comètes, fontaine, brocarts, le premier kamuro), *Dialogue* (de part et d'autre, de plus en plus serré, couleurs en paires), *Les jardins d'or* (fontaines sur les barques, saules, queues de cheval, palmier, kamuros, pluie d'or), *Géométries* (une figure par mesure), *Respiration* (un saule géant), *Les feux de l'eau* (bengales, cascade de façade, bombes sur l'eau, lances, mines, soleils), *Crescendo* (salves gauche → droite puis droite → gauche, batteries en Z, strobes, crossettes, chandelles, poissons, abeilles, éventail), *Bouquet final* en quatre vagues (seize bombes, batteries et bouquet, rideau de sept kamuros sur des doubles croches, crossettes, huit marrons, le dôme : kamuro de 200, brocarts, marrons et marron au titane), puis le silence.
+- **Petite suite pour barques** (120 bpm, 2 min 42, 92 pièces) : *Prélude* (cierge, bengales, fontaines, girandoles), *Ronde* (soleils, tourbillons, roue, chandelles), *Danse* (batteries en W et en V, trois salves aller-retour, fusées sifflantes et hurlante, salve en éventail), *Nocturne* (saules à pointes, pluie d'argent, palmier, kamuro à pistil), *Final* (rideau d'or, compacts, bouquets, crossettes, batterie de kamuros, marrons, saule géant).
+- Fabriqués par un petit script hors du dépôt (`lot4bis-b/outils/exemples.js` du bloc-notes : mesures, temps, salves, graine fixe) puis gardés tels quels : ce sont des données, on les ouvre et on les modifie comme les autres. La première mesure commence après quelques secondes (`tempo.decalage`) : une bombe calée sur le premier temps part avant.
+
+### B4. Finitions
+
+- **Les halos orangés au pied des arbres** (planche du commanditaire, vues 1 à 3) : c'était **la fumée des pièces tirées des barges** (batteries, éventails de comètes : une bouffée par coup, 25 à 100 bouffées au même endroit, à 76 m, « devant » la forêt), **trop éclairée** : la lumière qu'elle recevait décroissait en `1 / (1 + d² / R²)` avec `R = 1,6 × étendue + 25 m`, si bien que les éclats à 500 m, et la fontaine d'une barque à 50 m, l'allumaient encore à 1/18 de leur intensité ; en plus, collée au sol, elle formait une boule ronde et douce. Corrigé dans `artifice-sim.js` : pleine lumière jusqu'à ≈ 30 m de la source, puis le carré de la distance (`min(1, 900 / (d² + 0,3 r² + 2))`) ; **une pièce au sol** (lumière sous 14 m) n'éclaire que sa fumée proche (`30` au lieu de `900` : quelques mètres), comme elle ne compte que pour ×0,07 sur le décor ; la fumée **chaude née au ras de l'eau monte en panache** (poussée qui s'éteint en ≈ 2,6 s) au lieu de s'entasser ; les coups des batteries fument un peu moins (0,13 au lieu de 0,22). Vérifié sur le final (planches `lot4bis-b/essai/planche-final-v3.png` et `planche-h5.png`) : plus de boules ; la fumée des bombes dans le ciel, éclairée par sa propre gerbe, est inchangée.
+- **Le bac à sable** (« sol gris uniforme, bande d'horizon qui fait collage, pièces petites ») : *la bande* venait d'une erreur de géométrie : l'œil étant à quelques mètres, la rive d'en face pose sa ligne d'eau **sous** l'horizon ; ce qui était entre les deux était dessiné comme de l'eau, d'où une bande plate. La rive d'en face est maintenant **prise dans la photo de l'étang** (`riveEnFace` : la forêt, ses rochers, découpée par le masque du ciel de la photo, ramenée à 260 m, un peu tassée en hauteur, en miroir au-delà d'une largeur de photo) et couvre tout ce qui est au-dessus de sa ligne d'eau ; l'étang la reflète (flou), avec les feux et le chemin de lune ; le **ciel** est le dégradé de la photo (une colonne où la forêt est basse). *Le sable* : plus chaud, des **rides de vent** visibles de près, des petites dunes en relief sous la lune rasante, une **laisse** d'algues sombres, des **galets et coquillages** clairs qui accrochent la lune et les feux, une **vague** qui vient lécher le bord (ligne d'eau animée, écume, sable trempé qui reflète), une ligne d'eau plus découpée ; une **barque tirée sur la berge** (la barque de droite de la photo, découpée par son masque) et une **lanterne** à sa proue, qui vacille et chauffe le sable autour. *Les pièces* : la caméra est plus basse et plus proche (largeur vue 38 m au lieu de 46 en paysage, 21 au lieu de 22 en portrait, œil à 6,8 m au lieu de 8). Le fond du bac recule moins loin (80 m) : la ligne d'eau est à 85–115 m.
+- **Le tracé libre de forme en portrait** sortait bien de l'écran : un tracé qui frôle l'horizon donne des points très lointains, ramenés à la limite du fond (`z ≤ 95`) **sans changer leur x** : à 95 m, x = −25 m est hors de la vue portrait. `bac-a-sable.js` ramène désormais un point au-delà du fond **le long du rayon de l'œil** (x/z constant) : il reste sous le doigt. Vérifié : 60 pièces, aucune hors de l'écran (avant : 7).
+- **Cadrage d'une vue très large et basse** (téléphone couché, aperçu du compositeur) : l'horizon descend (66 % au-delà de 1,9 de rapport, 72 % au-delà de 2,4) pour garder du ciel au-dessus des éclats ; inchangé pour 16/10 et en portrait.
+
+### B5. Mesures (phase B)
+
+Chromium sans tête, **rendu WebGL2 par SwiftShader** (processeur seul) : comme en phase A, ces chiffres classent, ils ne prédisent pas une tablette. Bancs `lot4bis-b/outils/` du bloc-notes (`gestes.js`, `lecture.js`, `mesures.js`, `trace.js`, `halos*.js`, `bacvue.js`), captures `lot4bis-b/captures/`.
+
+Images par seconde, moyenne (5ᵉ centile bas) :
+
+| Scène | 390 × 844 `index.html` | 390 × 844 autonome | 1280 × 800 |
+|---|---|---|---|
+| Spectacle, calme | 18,4 (13,2) | 19,9 (15,1) | 6,0 (4,8) |
+| Spectacle, en cours | 15,0 (11,6) | 15,9 (13,2) | 5,6 (4,8) |
+| Pic du final (≈ 15 000 étoiles en portrait, 9 500 en paysage) | 8,4 (4,7) | 9,3 (6,5) | 4,7 (4,1) |
+| Bac à sable (nouvelle berge), calme | 13,7 (9,8) | 14,0 (11,7) | 4,9 (4,1) |
+| Bac à sable, pic d'un tas de 12 | 7,5 (5,1) | 7,5 (4,7) | 4,0 (3,4) |
+| Compositeur, édition (aperçu raccourci, vignettes en cours de rendu) | 41,1 (33,3) | 41,3 (31,2) | 5,1 (2,1) |
+| Compositeur, final de « Nocturne » en plein écran | 12,8 (10,0) | 12,9 (9,5) | 5,0 (4,2) |
+| Compositeur, final de « Petite suite » en plein écran (`lecture.js`) | — | 9,1 (6,9) | 4,0 (3,2) |
+
+Les chiffres du spectacle et du bac sont ceux de la phase A, à l'écart de mesure près (phase A, 390 × 844 : 20,4 / 15,3 / 9,1 / 14,0 / 7,2 ; 1280 × 800 : 6,4 / 5,6 / 4,5 / 4,6 / 3,8) : la correction de la fumée et la nouvelle berge ne coûtent rien de visible. En édition, l'aperçu est petit (390 × 316 en portrait) ; en paysage, le rendu des vignettes de la frise (une à la fois, 0,1 à 0,5 s chacune) fait les à-coups du 5ᵉ centile. Le dessin de la frise : 1,4 à 2,2 ms pour une minute d'un final, 2,3 à 3,6 ms pour tout un programme de 183 pièces.
+
+Vérifié (aux deux tailles, `index.html` et autonome, sauf mention) :
+- **zéro erreur console, zéro requête réseau** dans tous les bancs ci-dessous ;
+- **composer de bout en bout** (`gestes.js`, 24 contrôles, au doigt en 390 × 844 avec de vrais évènements tactiles, à la souris en 1280 × 800) : programme neuf ; ajouter par un double toucher (calé à l'éclat, sur la grille) ; choisir une pièce au magasin (il la rend au compositeur) puis l'ajouter à la tête ; toucher le ciel de la scène (la pièce y éclate) ; glisser une pièce (plus tard et plus à droite) ; caler à l'allumage puis à l'éclat (le début ne bouge pas) ; une salve de 6 de gauche à droite ; tout choisir, copier, coller plus loin ; annuler, refaire ; étirer un groupe par sa poignée ; pincer (doigt) ou Ctrl + molette (souris) ; enregistrer sous un nom ; exporter un fichier JSON ; **recharger la page** (le programme revient, la sauvegarde nommée existe) ; importer le fichier dans un programme neuf ; toucher une barque (une fontaine y passe) ; **importer le bac à sable** (12 pièces de la ligne d'exemple) ; partir du spectacle automatique ; ouvrir les réglages d'une pièce et la déplacer dans la vue de plan. 24 sur 24 aux quatre combinaisons ;
+- **les éclats tombent aux instants voulus** (`lecture.js` : l'exemple entier en plein écran, pas à pas de 1/30 s, l'instant de chaque premier éclat relevé dans la simulation et comparé à l'instant calé sur la frise) : *Nocturne de l'étang*, 154 éclats sur 154 pièces calées : écart moyen **3,6 ms** (1280 × 800) et **3,1 ms** (390 × 844), au pire 67 ms (un « bouquet », salve dont chaque coup varie de ±5 %) ; *Petite suite pour barques* (autonome) : 59 sur 59, écart moyen **2,0** et **2,8 ms**, au pire 83 ms (le même bouquet) ;
+- **tempo et musique** (`musique.js`) : un fichier WAV de 20 s fabriqué par le banc (bips à 96 bpm), choisi par le sélecteur de fichier, décodé, sa forme d'onde dessinée ; tempo à 96 bpm appliqué (grille en mesures) ; sans erreur ni requête ;
+- **les halos** : le final du spectacle et l'ouverture du *Nocturne* rejoués pas à pas (planches `lot4bis-b/essai/planche-final-v3.png`, `planche-h5.png`) : plus de boule orangée au pied des arbres ;
+- **le tracé libre en portrait** (`trace.js`) : une boucle en S sur toute la largeur jusqu'aux bords : 60 pièces, aucune hors de l'écran (7 avant) ;
+- **non-régression** (bancs de la phase A rejoués) : parcours de l'interface ; gestes du bac à sable (poser 5, déplacer, lasso 3, tas, ligne, cœur, tracé libre, mèche, ordre 3, annuler/refaire, briquet, sauvegarde rechargée) ; réaction en chaîne (tas 12 sur 12, ligne de 12 de proche en proche, « Tout faire péter », remettre en place) ; essais de groupe ; replis (`?rendu=2d`, contexte WebGL perdu).
+
+### B6. Ce qui reste fragile (phase B)
+
+- **Aucune mesure sur tablette**, et le son (musique, métronome, détonations retardées) **n'a pas été écouté** (banc sans sortie audio) ; l'import d'un fichier audio n'a pas été essayé de bout en bout (le décodage dépend du navigateur et du format).
+- **La lecture suit la simulation, pas l'horloge murale** : le moteur limite un pas à 0,1 s ; sous 10 i/s, le spectacle ralentit (il ne saute pas de pièces, mais dure plus longtemps). Une musique va, elle, à l'heure de l'appareil : sur un appareil lent, elle est recalée par sauts (au-delà de 0,3 s d'écart), ce qui s'entend.
+- **L'aperçu n'est pas le plein écran** : la scène est raccourcie pendant l'édition ; en paysage, les grandes bombes y éclatent plus bas (le plafond est celui de la vue) ; en portrait, l'aperçu montre presque toute la largeur de la photo alors que le plein écran n'en montre qu'une fenêtre : les places (u) sont relatives à la largeur visible, l'ordre gauche-droite est gardé, pas les distances. Les barques visibles changent avec le cadrage (en portrait, une ou deux).
+- **La reconstruction après un saut** ne rejoue que les 8 dernières secondes (et raccourcit ce qui dure) : une bombe partie 9 s avant n'y est pas ; un saut coûte de quelques millisecondes à ≈ 0,17 s de calcul (mesuré sous SwiftShader : 14 à 138 ms en portrait, 13 à 171 ms en paysage, jusqu'à 19 000 étoiles reconstruites).
+- **Les vignettes de la frise** (96 × 96, rendues une à une quand la lecture est arrêtée, ≈ 0,1 à 0,5 s chacune sous SwiftShader) : un programme de 180 pièces aux réglages variés en demande une cinquantaine ; pendant leur rendu, l'affichage est moins fluide. Elles ne sont pas gardées d'une visite à l'autre.
+- **Une salve (`salve`) et une batterie de bombes** varient la hauteur de chaque coup (±5 %) : leur premier éclat s'écarte jusqu'à ≈ 85 ms de l'instant voulu ; les autres bombes, quelques millisecondes.
+- **Le format est jeune** (version 1) : un programme qui nomme une pièce disparue du magasin tire une pivoine ; une piste inconnue devient le ciel.
+- **Le décor du bac** reprend la photo en la tassant (0,62 en hauteur) et en miroir au-delà d'une largeur : en vue très large, la forêt se répète symétriquement ; la barque tirée sur la berge est une image plate (vue de côté quel que soit le cadrage) et ne cache pas une pièce posée derrière elle.
+- **Le contrôle de la fumée** est un réglage d'œil : un fumigène ou une fontaine allumés très près d'une barge éclairent encore sa fumée, comme il se doit ; une grande pièce au sol très lumineuse peut encore faire une lueur ronde pendant qu'elle tire.
+
+### B7. Briques open source
+
+Évaluées (licences vérifiées avec `npm view` dans le bloc-notes), aucune intégrée : **Hammer.js** (MIT) et **@use-gesture/vanilla** (MIT) pour les gestes — les évènements de pointeur suffisent (pincer, appui long, inertie : une centaine de lignes) ; **lz-string** (MIT) et **fflate** (MIT) pour une sérialisation compacte — un programme pèse 4 Ko pour 16 pièces, 25 Ko pour 183, et `CompressionStream` existe nativement si l'on veut un jour un lien de partage ; les frises toutes faites (vis-timeline, etc.) sont lourdes, à base de DOM, et pas pensées pour le doigt. Rien à ajouter à `CREDITS.md`.
 
 ## Lot 4 — la fusion des neuf archives (09/12/2026)
 

@@ -421,7 +421,13 @@
         geste = { type: 'deplacer', p0: p, s0: s, bouge: false, depart: choisis().map((o) => ({ o, x: o.x, z: o.z })), tasCycle: ob, dejaSeul };
       } else geste = { type: 'lasso', chemin: [p] };
     });
-    function versSolP(p) { return opt.versSol(p.x, p.y); }
+    // le point du sol sous le doigt ; au-delà de la limite du fond, ramené le long du rayon de l'œil (x/z constant) :
+    // un tracé qui frôle l'horizon reste à l'écran au lieu de partir sur les côtés (tracé libre en portrait)
+    function versSolP(p) {
+      const s = opt.versSol(p.x, p.y); if (!s) return null;
+      if (s.z > lim.z[1]) { const k = lim.z[1] / s.z; return { x: s.x * k, z: lim.z[1] }; }
+      return s;
+    }
     hote.addEventListener('pointermove', (e) => {
       if (!B.actif || !doigts.has(e.pointerId)) return;
       const p = local(e); doigts.set(e.pointerId, p);

@@ -174,5 +174,24 @@
       TABLEAUX: T,
     };
   }
-  window.ARTIFICE_SPECTACLE = { creer };
+  // un cycle entier mis à plat, pour le compositeur : { sections: [{ nom, cle, debut, fin }], cues: [[t, id, placement]] }
+  // (mêmes tableaux, même ordre tiré au hasard ; la profondeur des éclats est fixée ici pour être gardée)
+  function programme() {
+    const pool = ['dialogue', 'jardin', 'geometrie', 'couleurs', 'crepitements', 'departs', 'batteries', 'eau', 'sol'].sort(() => rnd() - 0.5);
+    const ordre = ['ouverture'].concat(pool.slice(0, 2), ['respiration'], pool.slice(2, 5), ['respiration', 'final']);
+    const sections = [], cues = []; let t = 0;
+    for (const cle of ordre) {
+      const tab = T[cle]();
+      sections.push({ nom: tab.nom, cle, debut: t, fin: t + tab.duree });
+      for (const [tc, id, o] of tab.cues) {
+        const q = Object.assign({}, o);
+        if (q.z == null && (!q.poste || q.poste === 'ciel')) q.z = Math.round(Z());
+        if (q.u != null) q.u = Math.max(-0.95, Math.min(0.95, +q.u.toFixed(3)));
+        cues.push([+(t + tc).toFixed(2), id, q]);
+      }
+      t += tab.duree;
+    }
+    return { sections, cues, duree: t };
+  }
+  window.ARTIFICE_SPECTACLE = { creer, programme, TABLEAUX: T };
 })();

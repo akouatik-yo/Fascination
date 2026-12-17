@@ -11,7 +11,7 @@ maj : 10/12/2026 02:50 CET (lu par `TZ=Europe/Paris date`)
 - Lot 3 (sable) livré dans `briques/sable/` : Dunes et Archipel ; simulé seulement (SwiftShader, 5,8 à 7,4 i/s à 390 px, la plus lourde des trois briques), non testé sur appareil. Fichier unique : `briques/sable/sable-autonome.html`. Fragile : Archipel moins abouti, coût du terrain par pixel, `sable-chaud.js` à recalculer si le noyau change.
 - Lot 3 bis : Archipel refait en plateaux suspendus qui basculent, arrosage, vitrine à strates (`sable-suspendu.js`, `sable-suspendu-rendu.js`) ; SwiftShader 10,5 i/s à 390 px ; non testé sur appareil, son non écouté.
 - Lot 4 (feux d'artifice) livré dans `briques/artifice/` : fichier unique `artifice-autonome.html` ; non testé sur appareil, son non écouté. À surveiller : décor très teinté par une gerbe dominante, ligne de lumières pointillée au bord de l'eau en paysage.
-- Lot 4 bis phase A livrée (magasin, bac à sable, décor photo) ; phase B (compositeur + finitions) à lancer. À reprendre en B : halos orangés flous au pied des arbres, bac à sable visuellement pauvre (sol gris, bande d'horizon).
+- Lot 4 bis livré en entier : magasin, bac à sable, compositeur générique `compositeur.js` + liaison `artifice-compo.js`, deux spectacles d'exemple, halos et berge du bac corrigés. Restent : légers halos encore visibles sur certaines images du final, pas d'essai sur tablette ni d'écoute du son ; `prefers-reduced-motion` et images de bois du lot 2 en attente du commanditaire.
 
 ## Périmètre
 

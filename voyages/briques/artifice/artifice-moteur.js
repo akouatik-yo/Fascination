@@ -24,7 +24,7 @@
   const DECORS = {
     etang: { nom: 'L’étang', sous: 'forêt, barques, ponton et sa lanterne', photo: true, zTirs: [520, 640], zLoin: 580, zDevant: 88, zBarges: 76,
       amb: [0.0016, 0.0022, 0.0042] },
-    plage: { nom: 'La plage', sous: 'le bac à sable, au bord du lac', photo: false, sol: true, zLoin: 420, zDevant: 1e6, amb: [0.0034, 0.0044, 0.0085] },
+    plage: { nom: 'La plage', sous: 'le bac à sable, sur la berge de l’étang', photo: false, sol: true, zLoin: 260, zDevant: 1e6, amb: [0.0034, 0.0044, 0.0085] },
     noir: { nom: 'Noir', sous: '', photo: false, noir: true, zLoin: 400, zDevant: 0, amb: [0, 0, 0] },
   };
 
@@ -180,9 +180,11 @@
     let vue = null, decorCuit = null;
 
     // ───── le cadrage de la photo : remplir la largeur, l'horizon à sa place, garder ce qui compte ─────
-    function cadrerPhoto() {
-      const portrait = W < H;
-      const hT = portrait ? 0.66 : 0.6;                                   // l'horizon, en fraction de la hauteur
+    function cadrerPhoto(W, H) {
+      const portrait = W < H, r = W / H;
+      // l'horizon, en fraction de la hauteur ; une vue très large et basse (téléphone couché, aperçu du compositeur)
+      // le descend pour garder du ciel au-dessus des éclats
+      const hT = portrait ? 0.66 : r > 2.4 ? 0.72 : r > 1.9 ? 0.66 : 0.6;
       // échelle : au moins toute la largeur, assez pour descendre jusqu'au bas ; en portrait, une fenêtre d'environ 45 %
       let s = Math.max(W / PHOTO.W, (1 - hT) * H / (PHOTO.H - PHOTO.hz - 1));
       if (portrait) s = Math.max(s, W / (PHOTO.W * 0.46));
@@ -201,7 +203,7 @@
       vueId++;
       let f, cx, y0, camH, cad = null, zref;
       if (D.photo) {
-        cad = cadrerPhoto();
+        cad = cadrerPhoto(W, H);
         f = PHOTO.F * cad.s; cx = (PHOTO.cx - cad.ox) * cad.s; y0 = (PHOTO.hz - cad.oy) * cad.s; camH = PHOTO.camH; zref = 500;
       } else if (D.sol) {
         // bac à sable : caméra haute de quelques mètres, horizon haut, le sol en bas ; zoom réglable
@@ -277,18 +279,35 @@
       }).filter((b) => b.sx > W * 0.1 && b.sx < W * 0.9);
     }
     // o : { u (−1 à 1 sur la largeur visible), x, z, h, poste: 'ciel'|'barque'|'barge', … } → placement complet pour l'interprète
+    // la vue de référence (le compositeur rétrécit la scène pendant l'édition) : l'agrandissement des altitudes (portrait)
+    // est celui de l'écran entier, pour que l'aperçu et la lecture en plein écran tirent à la même hauteur ; le plafond
+    // (haut de l'écran moins la gerbe), lui, reste celui de la vue, pour que l'aperçu montre ses éclats
+    function refHaut() {
+      const r = reglages.reference, R = { y0: vue.y0, f: vue.f, H, altEch: vue.altEch };
+      if (!r || !vue.decor.photo) return R;
+      const w = r.w * pxS, h = r.h * pxS, c = cadrerPhoto(w, h), f = PHOTO.F * c.s, y0 = (PHOTO.hz - c.oy) * c.s;
+      R.altEch = Math.min(1.35, Math.max(1, (y0 * vue.decor.zLoin / f + PHOTO.camH) / 300));
+      return R;
+    }
     function placement(piece, o) {
       const D = vue.decor, t = piece.type;
       const aerien = t === 'bombe' || t === 'salve' || t === 'fusee';
       const grand = t === 'mine' || t === 'comete' || t === 'chandelle' || t === 'batterie' || t === 'rampe' || t === 'cascade' || t === 'lance' || t === 'roue' || t === 'tourbillon' || t === 'girandole';
       const q = Object.assign({}, o);
       if (D.photo) {
-        if (aerien || o.poste === 'ciel') {
+        if (o.poste === 'libre') {
+          // position libre : x, z (m) sur l'eau ; devant la forêt (z < 88 m) on la voit devant les arbres, derrière sinon
+          const z = Math.max(12, Math.min(900, o.z || 150)), v = visibleA(z), mil = (v.g + v.d) / 2, demi = (v.d - v.g) / 2;
+          q.z = z; q.x = o.x != null ? o.x : mil + (o.u || 0) * demi * 0.86; q.y0 = aerien ? 0 : 0.3;
+          if (aerien) { const R = refHaut(), cal = o.calibre || piece.calibre || 100; q.hautMax = Math.max(40, (R.y0 - R.H * 0.04) * z / R.f + vue.camH - 0.62 * cal * Math.pow(cal / 100, -0.2)); if (q.hauteur) q.hauteur *= R.altEch; else q.altEch = R.altEch; }
+          else if (z < 60) { q.echelle = o.echelle || Math.max(0.3, Math.min(1, z / 60)); q.eclat = o.eclat || 0.5; q.densite = (o.densite || 1) * 0.7; q.tailleFlamme = 6; }
+          else { if (t === 'cascade') { q.largeur = Math.min(90, demi * 0.9); q.hauteurCascade = 11; q.vieChute = 0.9; } if (t === 'lance') q.tailleLance = 9; if (t === 'rampe') q.echelle = 2.2; if (t === 'roue') q.echelle = 2.6; if (t === 'tourbillon' || t === 'girandole') q.echelle = 2.2; }
+        } else if (aerien || o.poste === 'ciel') {
           const z = o.z || (D.zTirs[0] + D.zTirs[1]) / 2, v = visibleA(z), mil = (v.g + v.d) / 2, demi = (v.d - v.g) / 2;
           q.z = z; q.x = o.x != null ? o.x : mil + (o.u || 0) * demi * 0.86; q.y0 = 0;
           // l'éclat ne sort pas par le haut : son altitude est bornée au haut de l'écran moins le rayon de la gerbe
-          const cal = o.calibre || piece.calibre || 100; q.hautMax = Math.max(60, (vue.y0 - H * 0.04) * z / vue.f + vue.camH - 0.62 * cal * Math.pow(cal / 100, -0.2));
-          if (q.hauteur) q.hauteur *= (o.brut ? 1 : vue.altEch); else if (!o.brut) q.altEch = vue.altEch;
+          const R = refHaut(), cal = o.calibre || piece.calibre || 100; q.hautMax = Math.max(60, (R.y0 - R.H * 0.04) * z / R.f + vue.camH - 0.62 * cal * Math.pow(cal / 100, -0.2));
+          if (q.hauteur) q.hauteur *= (o.brut ? 1 : R.altEch); else if (!o.brut) q.altEch = R.altEch;
         } else if (grand || o.poste === 'barge' || !barquesVisibles().length) {
           const z = D.zBarges, v = visibleA(z), mil = (v.g + v.d) / 2, demi = (v.d - v.g) / 2;
           q.z = z; q.x = o.x != null ? o.x : mil + (o.u || 0) * demi * 0.8; q.y0 = 0.3;
@@ -459,7 +478,7 @@
       uniformesCadre(p);
       gl.uniform1f(p.u.uFI, PHOTO.F); gl.uniform1f(p.u.uHzI, PHOTO.hz); gl.uniform1f(p.u.uCxI, PHOTO.cx);
       gl.uniform3f(p.u.uGrade, reglages.nuit || 0.42, 0.8, 0);
-      gl.uniform1f(p.u.uRive, 135); gl.uniform2f(p.u.uLant, PHOTO.lanterne[0], PHOTO.lanterne[1]);
+      gl.uniform1f(p.u.uRive, 100); gl.uniform2f(p.u.uLant, PHOTO.lanterne[0], PHOTO.lanterne[1]);
       gl.uniform3f(p.u.uLune, W * (W > H ? 0.2 : 0.24), vue.y0 * 0.3, Math.max(6, H * 0.016));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -603,6 +622,31 @@
       vue: () => vue,
       decors: DECORS, PHOTO,
       barques: () => barquesVisibles(),
+      redimensionner: () => dimensionner(),
+      // d'un point de l'écran (px CSS) vers un placement : { u, hauteur (m, avant l'agrandissement), z } selon le poste
+      versPlacement(sx, sy, o) {
+        o = o || {}; const D = vue.decor, px = sx * W / cssW;
+        if (!D.photo) return null;
+        const aer = !!o.aerien, poste = o.poste || (aer ? 'ciel' : 'barge');
+        if (poste === 'barque') return { u: Math.max(-1, Math.min(1, (px - W / 2) / (W * 0.4))) };
+        let z = poste === 'barge' ? D.zBarges : o.z || (D.zTirs[0] + D.zTirs[1]) / 2;
+        if (poste === 'libre' && !aer) { const s = versSol(sx, sy); if (s && s.z > 12) z = Math.min(900, s.z); }
+        const v = visibleA(z), mil = (v.g + v.d) / 2, demi = (v.d - v.g) / 2, m = versMonde(sx, sy, z);
+        const r = { u: Math.max(-1.2, Math.min(1.2, (m.x - mil) / (demi * (poste === 'barge' ? 0.8 : 0.86)))) };
+        if (poste === 'libre') r.z = +z.toFixed(1);
+        if (aer) r.hauteur = Math.max(25, m.y / refHaut().altEch);
+        return r;
+      },
+      // où une pièce part et éclate à l'écran (px CSS) : { base, eclat, rayon (px), q (le placement final) }
+      positionEcran(desc, o) {
+        const piece = trouver(desc); if (!piece || !vue) return null;
+        const norm = PZ.normaliser(piece), q = placement(norm, o || {});
+        const b = projeter(q.x || 0, q.y0 || 0, q.z || 60);
+        const aer = norm.type === 'bombe' || norm.type === 'salve' || norm.type === 'fusee';
+        let e = null, ray = 0;
+        if (aer) { const h = PZ.hEff(Object.assign({}, norm, { calibre: q.calibre || norm.calibre }), q); e = projeter(q.x, h, q.z); const cal = q.calibre || norm.calibre || 100; ray = 0.62 * cal * Math.pow(cal / 100, -0.2) * e.k; }
+        return { base: b, eclat: e, rayon: ray, q, aerien: aer };
+      },
       pret: () => IMG.pret,
       // mode manuel (vignettes) : avancer et dessiner une image
       pas(dt) { etape(dt, dt); },

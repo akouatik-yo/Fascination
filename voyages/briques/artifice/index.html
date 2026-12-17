@@ -41,8 +41,6 @@
   .nav button svg { width: 22px; height: 22px; }
   .nav button[aria-current="page"] { background: rgba(255, 255, 255, .13); color: var(--encre); }
   .nav button[aria-current="page"] svg { color: var(--accent); }
-  .nav button.bientot { opacity: .62; }
-  .nav button.bientot small { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--pale); margin-top: -1px; }
 
   /* ── spectacle ── */
   .zone-bas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 68px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 16px); }
@@ -112,10 +110,38 @@
   .panneau h3 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 16px 0 6px; }
   .note { font-size: 12.5px; color: var(--doux); line-height: 1.5; margin: 8px 0 0; }
   .note a { color: var(--accent); }
-  /* compositeur (phase B) */
-  .compositeur { left: 50%; top: 50%; transform: translate(-50%, -54%); width: min(460px, calc(100vw - 24px)); border-radius: 22px; }
-  .compositeur .defile { padding: 4px 18px 18px; }
-  .compositeur ul { margin: 8px 0 0; padding-left: 18px; color: var(--doux); font-size: 13.5px; line-height: 1.55; }
+  /* le compositeur : la frise en bas, la scène en aperçu au-dessus (la scène est raccourcie, voir artifice-compo.js) */
+  .compo { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(var(--bas) + 62px); height: min(54vh, 480px); background: rgba(6, 8, 15, .93); border-top: 1px solid var(--bord); border-radius: 18px 18px 0 0; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
+  @media (orientation: landscape) and (min-width: 701px) { .compo { left: 8px; right: 8px; height: clamp(280px, 42vh, 400px); border: 1px solid var(--bord); border-bottom: 0; } }
+  /* téléphone couché : la frise à droite, la scène à gauche */
+  @media (orientation: landscape) and (max-height: 520px) { .compo { left: auto; right: 0; top: 0; bottom: 0; height: auto; width: 60vw; border-radius: 14px 0 0 14px; border: 1px solid var(--bord); }
+    body.compo-ouvert .nav { left: 20vw; transform: translateX(-50%) scale(.82); transform-origin: bottom center; } }
+  .compo-cote { padding: 10px 12px 16px; font-size: 13.5px; }
+  .compo-cote .ci-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .compo-cote h3 { flex: 1; margin: 0; font: 400 19px var(--serif); }
+  .compo-cote h4 { font-size: 10.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 12px 0 6px; }
+  .compo .compo-cote .ci-fermer { display: none; }
+  .compo .cp-etroit .compo-cote .ci-fermer { display: inline-flex; }
+  .compo-cote .ci-piece { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .compo-cote .ci-piece canvas { width: 56px; height: 56px; border-radius: 12px; background: #020308; flex: none; }
+  .compo-cote .ci-piece div { flex: 1; min-width: 0; }
+  .compo-cote .ci-piece b { display: block; font-weight: 500; font-size: 13px; }
+  .compo-cote .ci-piece span { display: block; font-size: 11.5px; color: var(--doux); margin-top: 2px; line-height: 1.35; }
+  .compo-cote .ci-instant { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .compo-cote .ci-instant h4 { width: 100%; }
+  .compo-cote .ci-instant output { min-width: 82px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .compo-cote .ci-instant .cp-btn { min-width: 44px; justify-content: center; font-size: 18px; padding: 4px 10px; }
+  .compo-cote .ci-plan { display: block; width: 100%; max-width: 420px; aspect-ratio: 560 / 230; border-radius: 12px; margin: 8px 0 2px; border: 1px solid var(--bord); }
+  .compo-cote .ci-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .compo-cote .teintes button { width: 30px; height: 30px; }
+  .compo-cote .ligne label { font-size: 13px; min-width: 92px; }
+  .compo-cote .note { margin-top: 6px; }
+  .compo-mini { position: fixed; z-index: 8; left: 50%; bottom: calc(var(--bas) + 8px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 16px; border-radius: 999px; max-width: calc(100vw - 16px); transition: opacity .8s; }
+  .compo-mini.efface { opacity: 0; pointer-events: none; }
+  .compo-mini .cm-txt { min-width: 0; margin-right: 6px; }
+  .compo-mini b { display: block; font: 400 16px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .compo-mini span { display: block; font-size: 11.5px; color: var(--doux); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  body.compo-plein .nav, body.compo-plein .outils-haut, body.compo-plein .titre { opacity: 0; pointer-events: none; }
 
   /* ── bac à sable : la barre d'outils, les actions ── */
   .bac-bas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 68px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(760px, calc(100vw - 12px)); z-index: 4; }
@@ -162,7 +188,7 @@
   <button data-espace="spectacle" aria-current="page" title="Spectacle (1)"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2"/></svg>Spectacle</button>
   <button data-espace="magasin" title="Magasin (2)"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/></svg>Magasin</button>
   <button data-espace="bac" title="Bac à sable (3)"><svg viewBox="0 0 24 24"><path d="M3 19.5h18"/><path d="M5 19.5c1-3 3-4.5 7-4.5s6 1.5 7 4.5"/><path d="M14.5 15V5.5l3-2"/><path d="M9 15l-1.5-4h3z"/></svg>Bac à sable</button>
-  <button data-espace="compositeur" class="bientot" title="Compositeur (phase B)"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6" fill="currentColor"/><circle cx="14" cy="12" r="1.6" fill="currentColor"/><circle cx="11" cy="17" r="1.6" fill="currentColor"/></svg>Compositeur<small>bientôt</small></button>
+  <button data-espace="compositeur" title="Compositeur (4)"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6" fill="currentColor"/><circle cx="14" cy="12" r="1.6" fill="currentColor"/><circle cx="11" cy="17" r="1.6" fill="currentColor"/></svg>Compositeur</button>
 </nav>
 
 <!-- Spectacle -->
@@ -224,20 +250,14 @@
     <h3>Le décor</h3>
     <p class="note">La photographie de l’étang (forêt, barques, ponton et sa lanterne) est une <b>image générée par IA lors d’un duel sur la plateforme arena.ai</b> — crédit : <b>arena.ai</b>. Ses étoiles ont été remplacées par un ciel animé ; des masques tirés de l’image disent où sont le ciel, les arbres, l’eau et le premier plan, pour que les feux passent derrière la forêt, se reflètent dans l’eau et éclairent la scène.</p>
     <h3>Les trois espaces</h3>
-    <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : posez les pièces sur la plage, reliez-les par des mèches, allumez-les ; les étincelles et les souffles allument les voisines. Le <b>compositeur</b> viendra ensuite.</p>
+    <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : posez les pièces sur la plage, reliez-les par des mèches, allumez-les ; les étincelles et les souffles allument les voisines. <b>Compositeur</b> : écrivez votre spectacle sur une frise du temps — chaque pièce à sa place sur l’étang, calée sur son allumage ou sur son éclat ; salves, sections, tempo, musique de l’appareil ; enregistrez, exportez, rejouez en plein écran.</p>
     <h3>Crédits</h3>
     <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Aucune bibliothèque tierce. Détail : <code>voyages/CREDITS.md</code>.</p>
   </div>
 </section>
 
-<!-- Compositeur (phase B) -->
-<section class="feuille compositeur" id="compositeur" hidden aria-label="Le compositeur">
-  <header><h2>Le compositeur</h2><button class="rond" data-fermer="compositeur" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-  <div class="defile">
-    <p class="note">Bientôt : écrire son propre spectacle.</p>
-    <ul><li>une frise du temps où l’on dépose les pièces du magasin ;</li><li>des postes de tir sur l’étang (ciel, barges, barques) ;</li><li>des tableaux, des respirations, un final ;</li><li>la musique et le son calés sur la distance ;</li><li>enregistrer, rejouer, partager le programme (un fichier JSON du modèle de pièce).</li></ul>
-  </div>
-</section>
+<!-- Compositeur : la frise (compositeur.js) et les réglages de la pièce (artifice-compo.js) -->
+<section class="compo" id="compo" hidden aria-label="Le compositeur"></section>
 
 <div class="bulle" id="bulle" style="opacity:0"></div>
 <div id="vignettes" aria-hidden="true"></div>
@@ -253,6 +273,9 @@
 <script src="artifice-moteur.js"></script>
 <script src="bac-a-sable.js"></script>
 <script src="artifice-bac.js"></script>
+<script src="compositeur.js"></script>
+<script src="artifice-compo-exemples.js"></script>
+<script src="artifice-compo.js"></script>
 <script src="artifice-page.js"></script>
 </body>
 </html>

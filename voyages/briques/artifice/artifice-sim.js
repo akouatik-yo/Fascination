@@ -121,7 +121,7 @@
       }
       const i = nf++;
       FX[i] = x; FY[i] = y; FZ[i] = z; FVX[i] = vx || 0; FVY[i] = vy != null ? vy : 0.6; FVZ[i] = vz || 0;
-      FR[i] = r; FG[i] = r * ra(0.18, 0.32) + 0.4; FA[i] = 0; FV[i] = vie; FAL[i] = alpha * S.fumeeDensite; FS[i] = rnd() * 64; FW[i] = chaud || 0;
+      FR[i] = r; FG[i] = r * ra(0.18, 0.32) + 0.4; FA[i] = 0; FV[i] = vie; FAL[i] = alpha * S.fumeeDensite; FS[i] = rnd() * 64; FW[i] = y < 30 ? (chaud || 0) : 0;   // une bouffée chaude née au ras de l'eau monte (panache), celle du ciel non
       if (teinte) { FCR[i] = teinte[0]; FCG[i] = teinte[1]; FCB[i] = teinte[2]; } else { FCR[i] = 1; FCG[i] = 1; FCB[i] = 1; }
       FE[i] = lueur || 0;
     }
@@ -339,7 +339,7 @@
         if (a >= FV[i]) { const j = --nf; if (i !== j) for (let c = 0; c < fcols.length; c++) fcols[c][i] = fcols[c][j]; continue; }
         FA[i] = a;
         const d = Math.exp(-0.9 * dt);
-        FVX[i] *= d; FVY[i] = FVY[i] * d + 0.05 * dt; FVZ[i] *= d;
+        FVX[i] *= d; FVY[i] = FVY[i] * d + (0.05 + FW[i] * 1.7 * Math.exp(-a / 2.6)) * dt; FVZ[i] *= d;
         const wk = 0.55 + FY[i] * 0.0035;
         FX[i] += (FVX[i] + wx * wk) * dt; FY[i] += FVY[i] * dt; FZ[i] += (FVZ[i] + wz * wk) * dt;
         FR[i] += FG[i] * dt * (1 / (1 + a * 0.08));
@@ -499,8 +499,10 @@
         for (let k = 0; k < lums.length; k++) {
           const L = lums[k];
           const ddx = L.x - FX[i], ddy = L.y - FY[i], ddz = L.z - z, d2 = ddx * ddx + ddy * ddy + ddz * ddz;
-          const R = L.ray * 1.6 + 25;
-          const att = L.I / (1 + d2 / (R * R));
+          // pleine lumière dans la gerbe et autour (≈ 30 m), puis le carré de la distance : la fumée des barges, à 500 m
+          // des éclats, n'en reçoit presque rien (elle faisait des halos orangés au pied des arbres)
+          // une pièce au sol (lumière sous 14 m) n'éclaire que sa propre fumée, à quelques mètres (comme le décor, où elle compte ×0,07)
+          const att = L.I * Math.min(1, (L.y < 14 ? 30 : 900) / (d2 + 0.3 * L.ray * L.ray + 2));
           // diffusion de Henyey-Greenstein (g = 0,55) : la fumée devant une lumière s'illumine (liseré)
           const d = Math.sqrt(d2) + 1e-3, cosT = -ddz / d;  // lumière derrière la bouffée → cosT > 0 vers l'œil
           const gg = 0.55, ph = (1 - gg * gg) / Math.pow(1 + gg * gg - 2 * gg * cosT, 1.5);

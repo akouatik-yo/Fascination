@@ -398,7 +398,8 @@
     const rap = (evt) => { if (o.rapport) o.rapport(evt); };
     const retard = (o.meche ? piece.meche.retard : 0) + (o.retard || 0);
     const ctx = { ech: 1, densite: (o.densite || 1) * (piece.densite || 1), R: null, eclat: o.eclat || 1 };
-    const go = () => { try { lancer(S, P, o, E, k, cs, pose, rap, ctx); } catch (e) { console.warn('pièce', piece.id, e && e.message); } };
+    const differe = aEclat(P);       // le premier effet est un éclat en l'air (bombe, fusée, batterie de bombettes…)
+    const go = () => { try { lancer(S, P, o, E, k, cs, pose, rap, ctx); if (!differe) premier(S, o, ctx); } catch (e) { console.warn('pièce', piece.id, e && e.message); } };
     if (retard > 0) S.plusTard(retard, go); else go();
     const d = duree(P, o) + retard;
     S.plusTard(d, () => rap({ type: 'fin' }));
@@ -409,6 +410,7 @@
     const t = P.type, h = Math.min((o.hauteur || P.hauteur || hauteur(P.calibre)) * (o.altEch || 1) * E, o.hautMax || 1e9), KE = ctx.eclat;
     const queueRec = (q) => (q === 'or' ? S.rec('queue-or') : q === 'argent' ? S.rec('sillage-argent') : q === 'aucune' ? -1 : q === 'couleur' ? S.rec('sillage-couleur') : S.rec('queue-discrete'));
     const eclater = (S, x, y, z, g, vx, vy, vz) => {
+      premier(S, o, ctx);
       const c0 = nomsCouleur(0, cs);
       if (!P.couches.some((c) => c.effet === 'marron' || c.effet === 'bombettes')) charge(S, x, y, z, g, col(Array.isArray(c0) ? c0[0] : c0), 7 * k, 55 * k * E, k);
       for (const cc of P.couches) {
@@ -441,9 +443,7 @@
     } else if (t === 'fusee') {
       // la fusée : une poussée de ≈ 1 s qui accélère, une baguette, l'éclat au sommet
       const q = pose(); const R = repere(q.axe, q.lacet); ctx.R = R;
-      const acc = 55 * Math.sqrt(h / 80), tp = 0.9 + 0.5 * k;
-      let vy = 6, y = 0, tt = 0; const dt = 1 / 60;
-      while (tt < 12) { if (tt < tp) vy += acc * dt; vy -= (9.81 + 0.004 * vy * Math.abs(vy)) * dt; y += vy * dt; tt += dt; if (vy < 0 && tt > tp) break; }
+      const acc = 55 * Math.sqrt(h / 80), tp = 0.9 + 0.5 * k, tt = volFusee(h, k);
       const d = dirDans(R, ra(-0.04, 0.04), ra(-0.03, 0.03));
       S.bombe({ x: q.x, y0: q.y + 0.5, z: q.z, h: 1, tVol: tt, dir: d, echelle: k, queue: queueRec(P.queue || 'or'), tauxQueue: 70, siffle: P.siffle, styleSon,
         eclat: eclater, surImpact, poussee: acc, tPoussee: tp, oscille: 6, discret: true, forceDepart: 0.3, tete: 2, echelleFumee: 0.5 });
@@ -462,7 +462,7 @@
           const nomC = nomsCouleur(bouleSeule ? chaque[0].couleur : 0, cs, 0), cI = Array.isArray(nomC) ? nomC[i % nomC.length] : nomC, c = col(cI);
           const xm = q.x + q.axe[0] * 0.3, ym = q.y + q.axe[1] * 0.3, zm = q.z + q.axe[2] * 0.3;
           S.flash(e.g, xm, ym + 1, zm, c, 1.0 * Math.sqrt(k), 0.08);
-          S.fumee(xm, ym + 1.5 * Math.sqrt(E), zm, 2.2 * Math.sqrt(k) * Math.sqrt(E), ra(7, 11), 0.22, d[0] * 0.8, 1.4 * Math.sqrt(E), d[2] * 0.8, 0.7);
+          S.fumee(xm, ym + 1.5 * Math.sqrt(E), zm, 2.2 * Math.sqrt(k) * Math.sqrt(E), ra(7, 11), 0.13, d[0] * 0.8, 1.4 * Math.sqrt(E), d[2] * 0.8, 0.7);
           if (bouleSeule) {
             const v = (t === 'chandelle' ? 40 : 46) * Math.sqrt(h / 60) * ra(0.94, 1.06);
             const bb = S.projectile({ x: xm, y: ym, z: zm, vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, fuse: ra(1.8, 2.3), qb: 0.006, queue: S.rec(cI === 'or' || cI === 'argent' ? 'queue-or' : 'sillage-couleur'), taux: 70, tete: 4.2, couleurTete: c, tailleTete: 2.4 + k * 2, sansSon: true, vieQueue: 0.6, tailleQueue: 1.4, eclatQueue: 1.4, eteintAuSol: true });
@@ -643,23 +643,37 @@
       m = Math.max(m, v + (et.rec === 'saule' || et.rec === 'kamuro' ? 2.5 : 0.8) + (c.effet === 'bombettes' ? 2.5 : 0)); }
     return m || 2.5;
   }
+  // la hauteur réelle de l'éclat, calculée comme lancer() : calibre du placement, agrandissement des altitudes
+  // (portrait), plafond du haut de l'écran, échelle des effets
+  function hEff(P, o) {
+    o = o || {}; const cal = o.calibre || P.calibre;
+    return Math.min((o.hauteur || P.hauteur || hauteur(cal)) * (o.altEch || 1) * (o.echelle || 1), o.hautMax || 1e9);
+  }
+  // le temps de vol d'une fusée (poussée de tp s qui accélère, puis l'apogée) : le même calcul que la mise à feu
+  function volFusee(h, k) {
+    const acc = 55 * Math.sqrt(h / 80), tp = 0.9 + 0.5 * k;
+    let vy = 6, tt = 0; const dt = 1 / 60;
+    while (tt < 12) { if (tt < tp) vy += acc * dt; vy -= (9.81 + 0.004 * vy * Math.abs(vy)) * dt; tt += dt; if (vy < 0 && tt > tp) break; }
+    return tt;
+  }
+  const aEclat = (P) => { const t = P.type; return t === 'bombe' || t === 'salve' || t === 'fusee' || ((t === 'chandelle' || t === 'batterie') && P.couches.length && P.couches[0].effet !== 'comete'); };
+  function premier(S, o, ctx) { if (o.surEclat && !ctx.vu) { ctx.vu = true; try { o.surEclat(S.t); } catch (e) { /* rien */ } } }
+  // de l'allumage au premier effet visible (s) : l'éclat d'une bombe, la première étoile d'une chandelle, le jet d'une fontaine
   function premierEffet(piece, o) {
     const P = piece.__norm ? piece : normaliser(piece), t = P.type;
     const ret = (o && o.meche ? P.meche.retard : 0) + ((o && o.retard) || 0);
-    if (t === 'bombe' || t === 'salve' || t === 'chandelle' || t === 'batterie') {
-      const h = ((o && o.hauteur) || P.hauteur || hauteur(P.calibre)) * ((o && o.echelle) || 1);
-      return ret + (t === 'chandelle' && !(P.couches.length && P.couches[0].effet !== 'comete') ? 0.2 : tVol(h));
-    }
-    return ret + (t === 'fusee' ? 2.2 : 0.1);
+    if (t === 'fusee') return ret + volFusee(hEff(P, o), echelle((o && o.calibre) || P.calibre));
+    if (aEclat(P)) return ret + tVol(hEff(P, o));
+    return ret + (t === 'chandelle' || t === 'batterie' ? 0.2 : 0.1);
   }
   function duree(piece, o) {
     const P = piece.__norm ? piece : normaliser(piece), t = P.type;
-    const h = ((o && o.hauteur) || P.hauteur || hauteur(P.calibre)) * ((o && o.echelle) || 1);
+    const h = hEff(P, o);
     const vol = tVol(h) + 0.2;
     switch (t) {
       case 'bombe': return vol + vieMax(P);
       case 'salve': return (P.coups || 5) * (P.cadence || 0.35) + vol + vieMax(P);
-      case 'fusee': return 3 + vieMax(P);
+      case 'fusee': return volFusee(h, echelle((o && o.calibre) || P.calibre)) + vieMax(P);
       case 'chandelle': case 'batterie': return (P.coups || 8) * (P.cadence || 0.5) + (P.couches.length ? vol + vieMax(P) : 2.5);
       case 'mine': return 2.8;
       case 'comete': return 3 + (P.couches.length ? vieMax(P) : 1.5);
@@ -671,7 +685,7 @@
   }
 
   window.ARTIFICE_PIECES = {
-    version: 1, preparer, normaliser, tirer, duree, premierEffet, tVol, hauteur, echelle, vEject, directions, repere, dirDans, angleMotif,
+    version: 1, preparer, normaliser, tirer, duree, premierEffet, hEff, volFusee, tVol, hauteur, echelle, vEject, directions, repere, dirDans, angleMotif,
     ETOILES, EFFETS, TYPES, MOTIFS, FIGURES, VIVES, ARC, teintes,
     // aides exposées pour d'autres pièces écrites à la main
     sphere, anneau, figure, charge, fumeeEclat,

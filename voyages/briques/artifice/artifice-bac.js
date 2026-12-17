@@ -97,7 +97,7 @@
       return { r: cv.l / 2, h: cv.h, masse, expo: p.meche.expo, meche: p.meche.retard, empilable: true };
     }
     const bac = window.BAC_A_SABLE.creer({
-      hote, cle: 'voyages-artifice-bac', limites: { x: [-28, 28], z: [24, 95] },
+      hote, cle: 'voyages-artifice-bac', limites: { x: [-28, 28], z: [24, 80] },      // le fond : avant la ligne d'eau (≈ 85 à 115 m)
       projeter: (x, y, z) => M.projeter(x, y, z),
       versSol: (sx, sy) => M.versSol(sx, sy),
       gabarit,
@@ -117,7 +117,7 @@
     function appliquer() {
       const v = M.vue(), r = hote.getBoundingClientRect(), portrait = r.width < r.height;
       void v;
-      M.regler({ camera: { hauteur: 4.5 + 3.5 * cam.l, cible: 50, largeur: (portrait ? 22 : 46) * cam.l, horizon: portrait ? 0.46 - 0.04 * (cam.l - 1) : 0.42 - 0.05 * (cam.l - 1) } });
+      M.regler({ camera: { hauteur: 3.6 + 3.2 * cam.l, cible: 50, largeur: (portrait ? 21 : 38) * cam.l, horizon: portrait ? 0.44 - 0.04 * (cam.l - 1) : 0.4 - 0.05 * (cam.l - 1) } });
     }
     function zoom(k) { cam.l = Math.max(0.6, Math.min(3, cam.l * k)); appliquer(); }
     function camera(nom) { cam.l = typeof nom === 'number' ? nom : nom === 'large' ? 2.6 : nom === 'proche' ? 0.7 : 1; appliquer(); }

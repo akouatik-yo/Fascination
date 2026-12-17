@@ -375,3 +375,48 @@ Ce lot ajoute au feu d'artifice du lot 4 des briques qui valent bien au-delà de
 ### Ce que Fascinations a déjà en mieux (ne pas importer)
 - Comme au lot 4 : la chaîne de tirage `FKR.cabine`, les couleurs `FKR.couleur`, le régulateur de `shell.js`. Le bac à sable, la propagation et la photo re-éclairée n'y ont pas d'équivalent.
 
+
+## Lot 4 bis, phase B — le compositeur de spectacles (`briques/artifice/`)
+
+La phase B ajoute un **compositeur générique** (une frise du temps qui ne sait rien de ce qu'elle déclenche) et sa liaison aux feux, et retouche le décor du bac à sable. Détail, interface et mesures : `briques/artifice/NOTES.md`, « Lot 4 bis, phase B ». Coûts mesurés comme aux lots précédents (SwiftShader).
+
+### 1. Le compositeur générique : une frise du temps à plusieurs pistes, au doigt d'abord
+- **Ce qu'elle fait** : des « éléments » (des données de l'hôte) posés à des instants sur des pistes ; tête de lecture, lecture, pause, zone jouée une fois ou en boucle ; zoom et défilement au pincement (et à la molette), inertie ; aimant sur une grille de temps ou de **temps musicaux** (tempo, mesure, « taper le tempo », métronome), sur la tête, les marqueurs, les sections et les autres éléments ; sélection au toucher, au rectangle (appui long, mode « plusieurs » ou souris), par piste ; déplacer en bloc (dans le temps, et en hauteur dans la piste : une position latérale de l'hôte), copier, coller, dupliquer, **étirer un groupe** par une poignée, **motifs répétés** (salve de N éléments espacés, gauche → droite, droite → gauche, symétrique depuis le centre ou les bords, au hasard) ; sections nommées par genre (ouverture, tableau, respiration, final) qu'on déplace avec leur contenu, marqueurs ; annuler et refaire ; sauvegarde locale, sauvegardes nommées, export et import d'un fichier JSON, texte à copier ; musique tirée d'un fichier de l'appareil (forme d'onde, aucune requête réseau). L'hôte fournit la durée et le **temps fort** de chaque élément, sait le jouer, le dessiner en vignette, et fait avancer l'horloge.
+- **Coût** : négligeable pour la logique ; le dessin de la frise (canevas 2D, seulement quand quelque chose change, 30 fois par seconde en lecture) prend 1,4 à 1,5 ms pour une minute d'un final et 2,3 à 3,6 ms pour un programme entier de 183 éléments (mesuré, Chromium sans tête).
+- **Fichier** : `briques/artifice/compositeur.js` (`COMPOSITEUR.creer`), interface et format dans `NOTES.md` (B1) ; exemple d'hôte : `artifice-compo.js`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : partout où l'on veut **écrire une suite d'évènements dans le temps** plutôt que les déclencher à la main : `briques/feu` (un feu qu'on alimente selon un programme : bûches, sels, souffle), `briques/lave` (une « ambiance » de Psyché écrite à l'avance, les serpentins de la nappe en rythme), `briques/sable` (l'Archipel : quels plateaux basculent, quand ; des vagues de vent sur les dunes), et le son de chaque brique (caler ses évènements sur une musique) ; dans Fascinations, un **mode spectacle ou visite guidée** de n'importe quelle machine (une suite de réglages et de gestes rejouée), `s-galaxie.js` (lancer les collisions à des instants choisis), `s-vie.js` et `s-rd.js` (semer des motifs en rythme), `s-cymatiques.js` et `s-harpe.js` (une partition de fréquences). **Fascinations n'a rien de comparable** : aucune frise, aucune séquence enregistrée (vérifié sur `app-unique`) ; ses scénarios (`s-galaxie.js`) sont des réglages de départ, pas des programmes dans le temps.
+
+### 2. Caler un temps fort plutôt qu'un départ (l'hôte connaît la latence de l'évènement)
+- **Ce qu'elle fait** : un élément peut être ancré à son **début** ou à son **temps fort** (ici l'éclat, que l'hôte calcule avec le vrai temps de vol de la pièce dans la vue actuelle) ; il part alors d'autant plus tôt, et changer d'ancre ne le déplace pas. Si la vue change (rotation de l'écran : les bombes montent plus haut en portrait), les départs se recalent, les éclats restent à leur instant. Mesuré : 154 éclats d'un spectacle de 4 min à 3 ms en moyenne de l'instant voulu, et 59 d'un second de 2 min 40 à 2 à 3 ms (85 ms au pire : une salve dont chaque coup varie de ±5 %).
+- **Fichier** : `compositeur.js` (`ancre`, `debut`, `repere`), `artifice-compo.js` (`g`), `artifice-pieces.js` (`premierEffet`, `hEff`, `volFusee`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : tout évènement dont l'effet arrive après la commande et qu'on veut synchroniser sur une musique ou un autre évènement : une chute (`s-pendules.js`, `s-sable.js`), une onde qui doit atteindre un point (`s-eau.js`, `s-cymatiques.js`), un éclair et son tonnerre (`s-foudre.js`).
+
+### 3. Une horloge tenue par la simulation, des départs placés dans le pas
+- **Ce qu'elle fait** : le compositeur n'a pas d'horloge à lui : l'hôte l'appelle à chaque pas **avant** d'avancer son monde, et chaque élément part avec un **retard inférieur au pas** que la simulation range à son sous-pas (1/50 s). Le programme est donc exact quelle que soit la cadence d'affichage (vérifié en avançant pas à pas et en temps réel à 5 et 12 i/s) ; sur un appareil lent, il ralentit au lieu de sauter des pièces.
+- **Fichier** : `compositeur.js` (`maj`, `tirerJusque`), `artifice-sim.js` (`plusTard`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute machine pilotée par une suite d'évènements (brique 1) dont la simulation fait des sous-pas : `briques/lave` et `briques/sable` (workers : le retard part avec la commande).
+
+### 4. Revenir en arrière dans une simulation qu'on ne sait pas rembobiner
+- **Ce qu'elle fait** : quand la tête de lecture saute, la scène est vidée, les éléments partis dans les dernières secondes sont rejoués **sans bruit** en avançant la simulation sans dessiner, et ceux qui durent (fontaines, cascades, bengales) partis plus tôt sont rallumés pour le temps qui leur reste. On voit donc, en sautant au milieu d'un final, le ciel tel qu'il serait.
+- **Coût** : la simulation des 8 dernières secondes, sans rendu : 13 à 171 ms mesurés (SwiftShader, jusqu'à 19 000 étoiles reconstruites au plus fort d'un final).
+- **Fichier** : `artifice-compo.js` (`reconstruire`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute frise sur une simulation sans état sérialisable (particules, fluides) ; un « revenir 10 s en arrière » dans `s-feu.js` ou `s-galaxie.js`.
+
+### 5. Une musique de l'appareil, calée sur l'image ou sur le bruit
+- **Ce qu'elle fait** : un fichier audio choisi par l'utilisateur est décodé sur place (`decodeAudioData`, rien n'est envoyé), dessiné en forme d'onde sur la frise et joué avec la tête de lecture ; on choisit de caler la musique sur ce qu'on **voit** (les éclats sur le temps) ou sur ce qu'on **entend** (la musique retardée du trajet du son des détonations, ≈ 1,7 s à 580 m) ; décalage et volume réglables.
+- **Fichier** : `compositeur.js` (`chargerMusique`, `decalMusique`, `musiqueJouer`). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : toute machine qui danse sur une musique (`s-cymatiques.js`, `s-harpe.js`, `s-lucioles.js`), et le son des briques qui ont un retard de propagation (`briques/feu` : le crépitement ; `s-foudre.js` : le tonnerre).
+
+### 6. Garnir un décor calculé avec des morceaux d'une photo (la rive d'en face, un objet découpé par son masque)
+- **Ce qu'elle fait** : la berge du bac à sable est calculée (sable, vague, écume), mais la **rive d'en face** est la forêt de la photo de l'étang, découpée par le masque de son ciel, ramenée à une distance choisie et répétée en miroir au-delà d'une largeur ; l'étang la reflète. Une **barque de la photo**, découpée par son masque (petits trous bouchés par un maximum 3 × 3), est posée sur la berge comme un panneau. Le bac à sable et le spectacle ont ainsi le même paysage.
+- **Coût** : trois à quatre lectures de texture par pixel de rive ou de reflet ; neuf pour la barque, dans son seul rectangle.
+- **Fichier** : `artifice-glsl.js` (`riveEnFace`, `cielPlage`, `barquePlage`, mode 1 de `FS_COMPO`). **Licence** : écrite pour Voyages ; photo générée par IA (arena.ai, voir `CREDITS.md`).
+- **Où la réutiliser** : partout où un décor procédural a un lointain trop pauvre et où une photo du même lieu existe : `briques/sable` (une ligne d'horizon photographiée derrière le désert calculé), `s-ciel.js` (une silhouette de paysage réelle sous un ciel calculé). **Fascinations a mieux** pour un lointain entièrement procédural et cohérent (`s-ciel.js`) ; la brique vaut pour raccorder une scène calculée à une photo.
+
+### 7. La lumière reçue par la fumée : pleine dans la gerbe, au carré de la distance au-delà
+- **Ce qu'elle fait** : une bouffée reçoit toute la lumière d'une source dans un rayon de ≈ 30 m (sa propre gerbe), puis selon le carré de la distance ; une source au sol n'éclaire que sa fumée proche ; la fumée chaude née au ras de l'eau monte en panache. C'est ce qui a fait disparaître les « halos » orangés au pied des arbres (des nuages de fumée des barges, éclairés à 500 m par les éclats).
+- **Fichier** : `artifice-sim.js` (`construireFumee`, `fumee`, avancée de la fumée). **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `briques/feu` et `s-feu.js` (fumée éclairée par les flammes), tout nuage de particules éclairé par des sources ponctuelles.
+
+### Ce que Fascinations a déjà en mieux (ne pas importer)
+- Rien pour la frise du temps. Pour le rendu, comme aux lots précédents : `FKR.cabine`, `FKR.couleur`, le régulateur de `shell.js`.

@@ -1,9 +1,10 @@
-/* Voyages — briques/artifice · la page : trois espaces (Spectacle, Magasin, Bac à sable) et la place du Compositeur
+/* Voyages — briques/artifice · la page : quatre espaces (Spectacle, Magasin, Bac à sable, Compositeur)
    - Spectacle : le programme sans fin sur l'étang ; toucher le ciel tire la pièce choisie ; l'interface s'efface.
    - Magasin : les familles, les cartes aux vignettes RENDUES par un second moteur (petit, hors écran, pas à pas),
      la fiche d'une pièce avec son aperçu animé, ses couleurs, son calibre, sa hauteur, sa densité ; essais seuls,
      ensemble ou enchaînés ; « poser au bac ».
    - Bac à sable : la plage, les outils (choisir, poser, mèche, briquet, forme, ordre), les actions.
+   - Compositeur : la frise du temps (compositeur.js) liée aux feux (artifice-compo.js), la scène en aperçu au-dessus.
    Réglages et mémoire sous try (localStorage) ; son au premier geste ; écran gardé allumé. */
 (function () {
   'use strict';
@@ -44,8 +45,8 @@
     let E = null;
     try { E = window.ARTIFICE.creer($('vignettes'), { decor: 'noir', manuel: true, sansSon: true, sansSpectacle: true, spectacle: false, pxFixe: 1, capture: true, maxEtoiles: 14000, maxFumee: 300, halo: 0.55 }); } catch (e) { E = null; }
     if (E && E.etat().mode !== 'gl') { try { E.detruire(); } catch (e) { /* rien */ } E = null; }
-    const cache = new Map(), file = [];
-    let occupe = false, anime = null;
+    const cache = new Map(), file = [], attente = new Set();
+    let occupe = false, anime = null, suspendu = false;
     // cadrer la pièce : les bombes au centre, les pièces au sol posées en bas
     function cadrer(p, c, w, h) {
       const k = PZ.echelle(p.calibre), t = p.type, H = (c.hauteur || 1) * PZ.hauteur(p.calibre);
@@ -64,8 +65,9 @@
       if (t === 'lance') return 6; if (t === 'fumigene') return 6; if (t === 'girandole') return 2.2;
       return 3.2;
     }
-    function rendre(id, w, h, couleurs) {
-      const desc = MAG.PAR_ID[id], c = cfg(id), p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
+    function rendre(id, w, h, couleurs, reg) {
+      const desc = typeof id === 'string' ? MAG.PAR_ID[id] : id, c = reg ? Object.assign({ hauteur: 1, couleurs: desc.couleurs, calibre: desc.calibre || PZ.normaliser(desc).calibre }, reg) : cfg(id);
+      const p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
       if (E.taille2 !== w + 'x' + h) { E.taille(w, h); E.taille2 = w + 'x' + h; }
       const cad = cadrer(p, c, w, h);
       E.regler({ camera: cad.cam }); E.sim.vider(); E.effacerTraces();
@@ -77,12 +79,15 @@
       return E.canvas();
     }
     function suivant() {
-      if (occupe || anime || !file.length) return;
+      if (occupe || anime || suspendu || !file.length) return;
       occupe = true;
       requestAnimationFrame(() => {
         const job = file.shift();
         try {
-          if (job.canvas.isConnected) {
+          if (job.cle) {          // une vignette demandée par le compositeur (réglages propres à l'élément)
+            if (!cache.has(job.cle)) { const cv = rendre(job.id, 96, 96, null, job.reg); const img = document.createElement('canvas'); img.width = 96; img.height = 96; img.getContext('2d').drawImage(cv, 0, 0, 96, 96); cache.set(job.cle, img); }
+            attente.delete(job.cle); if (job.pret) job.pret();
+          } else if (job.canvas.isConnected) {
             const key = job.id + JSON.stringify(cfg(job.id));
             let img = cache.get(key);
             if (!img) { const cv = rendre(job.id, 160, 160); img = document.createElement('canvas'); img.width = 160; img.height = 160; img.getContext('2d').drawImage(cv, 0, 0); cache.set(key, img); }
@@ -101,7 +106,16 @@
         dessinerSymbole(canvas, id);
         file.push({ id, canvas }); suivant();
       },
-      vider() { file.length = 0; },
+      vider() { for (let i = file.length - 1; i >= 0; i--) if (!file[i].cle) file.splice(i, 1); },
+      // la vignette d'une pièce avec des réglages donnés (couleurs, calibre) : prête, ou demandée (pret() à la fin)
+      obtenir(id, reg, pret) {
+        if (!E) return null;
+        const cle = 'c:' + (typeof id === 'string' ? id : JSON.stringify(id)) + JSON.stringify(reg || {}), img = cache.get(cle);
+        if (img) return img;
+        if (!attente.has(cle)) { attente.add(cle); file.push({ id, reg: reg || {}, cle, pret }); suivant(); }
+        return null;
+      },
+      suspendre(on) { suspendu = !!on; if (!on) suivant(); },
       oublier(id) { for (const k of [...cache.keys()]) if (k.startsWith(id + '{')) cache.delete(k); },
       // l'aperçu animé de la fiche : la pièce tirée en boucle dans un canevas
       animer(id, canvas) {
@@ -149,8 +163,8 @@
   // ───── les espaces ─────
   const AB = window.ARTIFICE_BAC.creer(M, $('scene'), { surSelection: () => majActionsBac(), surChange: () => majActionsBac() });
   AB.activer(false);
+  let AC = null;      // le compositeur (créé plus bas, quand bulle et cfg existent)
   function allerA(e) {
-    if (e === 'compositeur') { ouvrir('compositeur'); return; }
     const avant = espace; espace = e;
     for (const b of document.querySelectorAll('.nav button')) b.setAttribute('aria-current', b.dataset.espace === e ? 'page' : 'false');
     fermerTout();
@@ -159,18 +173,20 @@
     if (e === 'magasin') ouvrirMagasin();
     if (e === 'bac' && avant !== 'bac') entrerBac();
     if (e !== 'bac' && avant === 'bac') { AB.activer(false); M.regler({ decor: 'etang', spectacle: memo.spectacleAuto !== false && e === 'spectacle' }); }
+    if (e !== 'compositeur' && avant === 'compositeur') AC.activer(false);
+    if (e === 'compositeur' && avant !== 'compositeur') { M.regler({ spectacle: false, pause: false }); M.sim.vider(); M.effacerTraces(); AC.activer(true); }
     if (e === 'spectacle') M.regler({ spectacle: memo.spectacleAuto !== false });
     if (e === 'magasin') M.regler({ spectacle: false });
     majTitre(); reveil();
   }
   for (const b of document.querySelectorAll('.nav button')) b.onclick = () => allerA(b.dataset.espace);
   function majTitre() {
-    const T = { spectacle: 'L’étang', magasin: 'Le magasin', bac: 'Le bac à sable' };
+    const T = { spectacle: 'L’étang', magasin: 'Le magasin', bac: 'Le bac à sable', compositeur: 'Le compositeur' };
     $('tTitre').textContent = T[espace] || 'L’étang';
   }
 
   // ───── panneaux ─────
-  const PANNEAUX = ['panneau', 'infos', 'compositeur'];
+  const PANNEAUX = ['panneau', 'infos'];
   function ouvrir(id) { for (const p of PANNEAUX) $(p).hidden = p !== id; $('bReglages').setAttribute('aria-expanded', id === 'panneau'); $('bInfos').setAttribute('aria-expanded', id === 'infos'); fermerMenu(); }
   function fermerTout() { for (const p of PANNEAUX) $(p).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); if (espace !== 'magasin') fermerMagasin(); fermerMenu(); }
   for (const b of document.querySelectorAll('[data-fermer]')) b.onclick = () => { $(b.dataset.fermer).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); reveil(); };
@@ -178,13 +194,16 @@
   $('bInfos').onclick = () => ($('infos').hidden ? ouvrir('infos') : fermerTout());
 
   // ───── le magasin ─────
-  let famille = memo.famille || 'pivoines', multi = false, choisis = new Set(), pourBac = false, ficheId = null;
+  let famille = memo.famille || 'pivoines', multi = false, choisis = new Set(), pourBac = false, pourFn = null, ficheId = null;
+  // ouvrirMagasin() : le magasin ; ouvrirMagasin(true) : choisir une pièce à poser au bac ; ouvrirMagasin(fn) : la pièce touchée est rendue à fn
   function ouvrirMagasin(pourLeBac) {
-    pourBac = !!pourLeBac;
-    $('magasin').hidden = false; $('magTitre').textContent = pourBac ? 'Choisir une pièce à poser' : 'Le magasin';
+    pourFn = typeof pourLeBac === 'function' ? pourLeBac : null; pourBac = !!pourLeBac;
+    if (pourFn && multi) { multi = false; choisis.clear(); $('bChoixMulti').setAttribute('aria-pressed', false); }
+    $('magasin').hidden = false; $('magTitre').textContent = pourFn ? 'Choisir une pièce' : pourBac ? 'Choisir une pièce à poser' : 'Le magasin';
+    $('bChoixMulti').hidden = !!pourFn;
     remplirFamilles(); remplirGrille();
   }
-  function fermerMagasin() { $('magasin').hidden = true; V.arreter(); V.vider(); ficheId = null; $('fiche').hidden = true; $('grille').hidden = false; }
+  function fermerMagasin() { $('magasin').hidden = true; V.arreter(); V.vider(); ficheId = null; pourFn = null; $('bChoixMulti').hidden = false; $('fiche').hidden = true; $('grille').hidden = false; }
   $('bFermerMag').onclick = () => { if (ficheId) { fermerFiche(); return; } fermerMagasin(); if (espace === 'magasin') allerA('spectacle'); else if (pourBac) majOutilsBac(); };
   function remplirFamilles() {
     const f = $('familles'); f.innerHTML = '';
@@ -207,6 +226,7 @@
     b.setAttribute('aria-pressed', multi ? choisis.has(p.id) : (!pourBac && p.id === pieceCour));
     b.onclick = () => {
       if (multi) { if (choisis.has(p.id)) choisis.delete(p.id); else choisis.add(p.id); b.setAttribute('aria-pressed', choisis.has(p.id)); majBarreChoix(); return; }
+      if (pourFn) { const f = pourFn; fermerMagasin(); f(p.id); bulle('« ' + p.nom + ' » choisie'); return; }
       if (pourBac) { AB.bac.outil('poser', { donnees: donneesBac(p.id) }); memo.pieceBac = p.id; garder(); fermerMagasin(); majOutilsBac(); bulle('Touchez la plage pour poser « ' + p.nom + ' »'); return; }
       choisir(p.id); essai(p.id); ouvrirFiche(p.id);
     };
@@ -483,7 +503,7 @@
   const scene = $('scene');
   let doigt = null;
   scene.addEventListener('pointerdown', (e) => {
-    if (espace === 'bac') { fermerMenu(); return; }
+    if (espace === 'bac' || espace === 'compositeur') { fermerMenu(); if (!$('magasin').hidden && espace === 'compositeur') { fermerMagasin(); e.stopImmediatePropagation(); } return; }   // ce toucher ferme le magasin, il ne pose rien
     fermerMenu();
     if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return; }
     try { scene.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
@@ -496,16 +516,17 @@
   scene.addEventListener('pointerup', lacher); scene.addEventListener('pointercancel', lacher);
   (function salve() {
     requestAnimationFrame(salve);
-    if (!doigt || espace === 'bac') return;
+    if (!doigt || espace === 'bac' || espace === 'compositeur') return;
     const now = performance.now(), dist = Math.hypot(doigt.x - doigt.lx, doigt.y - doigt.ly);
     if (now - doigt.t > 520 || dist > 70) { const id = espace === 'magasin' && ficheId ? ficheId : pieceCour; M.tirer(id, doigt.x, doigt.y, placementDe(id)); doigt.t = now; doigt.lx = doigt.x; doigt.ly = doigt.y; }
   })();
 
   // ───── clavier ─────
   document.addEventListener('keydown', (e) => {
-    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (espace === 'compositeur' && $('magasin').hidden && AC.clavier(e)) { e.preventDefault(); return; }
     const k = e.key.toLowerCase();
-    if (k === '1') allerA('spectacle'); else if (k === '2') allerA('magasin'); else if (k === '3') allerA('bac');
+    if (k === '1') allerA('spectacle'); else if (k === '2') allerA('magasin'); else if (k === '3') allerA('bac'); else if (k === '4') allerA('compositeur');
     else if (k === ' ') { e.preventDefault(); $('bPause').click(); }
     else if (k === 'f') $('bPlein').click(); else if (k === 's') $('bSon').click(); else if (k === 'n') $('bFinal').click();
     else if (k === 'escape') { fermerTout(); if (espace === 'magasin') allerA('spectacle'); }
@@ -523,6 +544,7 @@
     let t = '';
     if (espace === 'spectacle') { const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null; t = ch ? ch.nom : 'à vous de tirer'; }
     else if (espace === 'magasin') t = MAG.PIECES.length + ' pièces · ' + MAG.FAMILLES.length + ' familles';
+    else if (espace === 'compositeur') { const P = AC.comp.programme; t = P.titre + ' · ' + P.elements.length + ' pièces'; }
     else if (espace === 'bac') { const B = AB.bac, n = B.objets.length, f = B.objets.filter((o) => o.etat !== 'pret').length; t = n + ' pièce' + (n > 1 ? 's' : '') + (f ? ' · ' + f + ' allumée' + (f > 1 ? 's' : '') : '') + (B.meches.length ? ' · ' + B.meches.length + ' mèche' + (B.meches.length > 1 ? 's' : '') : ''); }
     $('tSous').textContent = t;
     if (espace === 'bac') { const B = AB.bac; const sig = B.sel.size + ':' + B.aRemettre() + ':' + B.peutAnnuler() + ':' + B.peutRefaire() + ':' + B.ordre.length + ':' + B.objets.length; if (sig !== majActionsBac.sig) { majActionsBac.sig = sig; majActionsBac(); } }
@@ -533,8 +555,10 @@
   async function veiller() { try { if (!verrou && navigator.wakeLock && !document.hidden) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch (e) { verrou = null; } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && premierGeste) veiller(); });
 
+  AC = window.ARTIFICE_COMPO.creer({ M, V, AB, scene: $('scene'), panneau: $('compo'), page: { bulle, cfg, ouvrirMagasin, allerA } });
+  AC.activer(false);
   choisir(pieceCour); majQ(); majSon(); majTitre(); reveil();
-  const e0 = params.get('espace'); if (e0 === 'magasin' || e0 === 'bac') allerA(e0);
+  const e0 = params.get('espace'); if (e0 === 'magasin' || e0 === 'bac' || e0 === 'compositeur') allerA(e0);
   if (M.etat().mode !== 'gl') bulle('Rendu simplifié : ce navigateur n’offre pas WebGL2');
-  window.__artifice = { M, AB, V, allerA, choisir, essai, ouvrirFiche, fermerFiche, exemple, poserAuBac, espace: () => espace, cfg, ouvrirMagasin, remplirGrille };
+  window.__artifice = { M, AB, V, AC, allerA, choisir, essai, ouvrirFiche, fermerFiche, exemple, poserAuBac, espace: () => espace, cfg, ouvrirMagasin, remplirGrille };
 })();

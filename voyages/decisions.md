@@ -73,3 +73,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 17/12/2026 23:02 CET | Poids des modules : pas d'objectif chiffré ; la qualité et le nombre d'expériences priment. N'alléger que sans perte visible. | Demande du commanditaire |
 | 17/12/2026 23:03 CET | Fichiers autonomes lourds : sources commitées à chaque étape, autonome poussé seulement aux étapes importantes. | Demande du commanditaire |
 | 17/12/2026 23:06 CET | Astéria livré (étape importante, autonome poussé) : 29 destinations, 8 doublons retirés et code mort supprimé, onglet Sources refait, 9 images générées intégrées (cadrans mesurés sur les images), 14,6 Mo sans allègement avec perte, nébuleuses identiques (0,00/255). | Rapport du sous-agent, relu (planche finale 390) |
+| 17/12/2026 23:30 CET | Point de sauvegarde avant compactage : état, suivi et décisions à jour ; scratchpad indexé (INDEX.md). | Demande du commanditaire |

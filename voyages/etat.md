@@ -1,6 +1,6 @@
 # État — Voyages, atelier des briques (Kaléi Doscope)
 
-maj : 10/12/2026 02:50 CET (lu par `TZ=Europe/Paris date`)
+maj : 17/12/2026 23:30 CET (lu par `TZ=Europe/Paris date`)
 
 ## Où j'en suis
 
@@ -15,6 +15,8 @@ maj : 10/12/2026 02:50 CET (lu par `TZ=Europe/Paris date`)
 - 17/12 : inventaire des sources ouvertes (`SOURCES-OUVERTES.md`), lot rapide (Wake Lock lampe, gestes groupés et prédits, PCG, table CIE commune), cœur SPH de la lampe en WebAssembly SIMD (identique bit à bit au JS, environ ×2 à 8 000 particules en SwiftShader, repli JS). Rien de tout cela n'est mesuré sur tablette.
 
 - Connexion Codex (images) ouverte depuis le 17/12 18:55, à fermer (`codex logout`) le 20/12 vers 18:55.
+
+- 17/12 soir : lot 5 Nimbus livré (images générées, trame corrigée), lot 6 Astéria II livré (29 destinations, sources lisibles, images générées), embellissement par images générées de feu, sable, artifice, nimbus ; Astronomy Engine remplace SunCalc (planètes, Lune réelle, éclipses). Suivi détaillé : `MANIERE-DE-TRAVAILLER.md` et `EN-COURS.md` (à relire à chaque réveil et après compactage).
 
 ## Périmètre
 

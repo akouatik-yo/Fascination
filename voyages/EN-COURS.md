@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 17/12/2026 23:00 (Paris)
+maj : 17/12/2026 23:30 (Paris)
 
 ## 1. En cours maintenant
 - Rien en cours chez les agents. Attente des essais sur tablette et du prochain module.

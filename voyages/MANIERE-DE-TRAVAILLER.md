@@ -37,6 +37,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Registre des interfaces : tutoiement.
 - Archives de duels multi-modèles : créditer uniquement arena.ai dans l'application.
 - Images générées par IA présentes dans les archives : utilisables comme le reste, à condition de créditer arena.ai dans l'application finale.
+- Poids : pas d'objectif chiffré ; la qualité et le nombre d'expériences priment, on n'allège que sans perte visible.
 - Ce qui est jugé beau doit le rester (ex. la lampe à lave, les nébuleuses d'Astéria) : toute retouche montre un avant/après et peut être refusée.
 - Le bac à sable et le compositeur (feux d'artifice) sont des briques génériques à réutiliser dans toute l'application.
 

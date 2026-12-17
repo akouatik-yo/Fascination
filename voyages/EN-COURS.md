@@ -38,4 +38,4 @@ maj : 17/12/2026 23:00 (Paris)
 ## 5. Fichiers de référence
 - `voyages/CREDITS.md`, `BRIQUES.md`, `SOURCES-OUVERTES.md`, `IMAGES-GENEREES.md`, `file-images/`.
 - Document de présentation (visions, modules, briques) : artefact « Voyages et Fascinations : visions, modules et briques » (claude.ai).
-- Outils d'assemblage : chaque `NOTES.md` de brique ; artifice : scratchpad `lot4bis/outils/assembler.js` (à recréer si le conteneur est recyclé) ; nimbus et asteria : `construire.mjs` ; lave : `construire-wasm.sh`.
+- Outils d'assemblage : `voyages/outils/assembler.js <dossier>` pour artifice, feu, sable (vérifié : redonne artifice et sable octet pour octet ; pour le feu, seuls les commentaires de nom de fichier diffèrent) ; nimbus et asteria : `construire.mjs` ; lave : `construire-wasm.sh`.

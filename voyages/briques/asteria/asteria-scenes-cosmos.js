@@ -1332,8 +1332,8 @@ function calculerCollision(P = PARAMS_COLLISION) {
           (Y[i] = py + VY[i] * dt),
           (Z[i] = pz + VZ[i] * dt));
         // le gaz de chaque région se consume en formant des étoiles : le second passage flambe moins que le premier
-        const m = ((proche * Math.min(g1, g2)) / (Math.max(g1, g2) + 1e-4)) * 0.091 * gaz[i];
-        ((gaz[i] = Math.max(0, gaz[i] - m * 0.5)), (flambee[i] = Math.max(0, Math.min(1, flambee[i] * 0.988 + m))));
+        const m = ((proche * Math.min(g1, g2)) / (Math.max(g1, g2) + 1e-4)) * 0.11 * gaz[i];
+        ((gaz[i] = Math.max(0, gaz[i] - m * 0.4)), (flambee[i] = Math.max(0, Math.min(1, flambee[i] * 0.995 + m))));
       }
     }
   }
@@ -1474,11 +1474,15 @@ let SceneCollision = class {
           float dist = max(6.0, -mvPos.z);
 
           // flambée d'étoiles là où la marée comprime le gaz : régions H II (Hα rouge et Hβ, [O III]) : rose
-          vec3 starburstCol = vec3(1.0, 0.36, 0.6);
           // la couleur intégrée d'un disque est plus saturée que celle d'une étoile isolée vue de près : renforcée
           vec3 c = max(mix(vec3(dot(aColor, vec3(0.2126, 0.7152, 0.0722))), aColor, 2.8), 0.0);
-          vColor = mix(c, starburstCol, aBurst * 0.78);
-          vAlpha = clamp(42.0 / (dist + 12.0), 0.32, 0.94) * (0.76 + aBurst * 0.35);
+          // flambée : les jeunes étoiles chaudes (O, B : bleu) naissent dans le gaz comprimé, qu'elles ionisent :
+          // régions H II qui rayonnent en Hα (656 nm, rouge) mêlé de Hβ (486 nm) : un rose magenta. Le bleu borde la
+          // flambée naissante ou finissante, le rose en marque le cœur.
+          vec3 jeunes = vec3(0.42, 0.62, 1.0), hII = vec3(1.0, 0.22, 0.52);
+          c = mix(c, jeunes, smoothstep(0.03, 0.3, aBurst) * 0.75);
+          vColor = mix(c, hII, smoothstep(0.12, 0.6, aBurst) * 0.92);
+          vAlpha = clamp(42.0 / (dist + 12.0), 0.32, 0.94) * (0.76 + aBurst * 0.5);
 
           float s = aSize * (1.0 + aBurst * 0.85);
           float veil=step(.74,fract(aSize*1122.));

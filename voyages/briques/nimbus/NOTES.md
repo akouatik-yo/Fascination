@@ -1,0 +1,179 @@
+# Nimbus — le ciel et la foudre (lot 5)
+
+Ouvrir `nimbus-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`, images en base64) directement en file:// : aucun accès réseau, aucune police. `index.html` charge les mêmes sources séparées (scripts classiques, pas de modules ES) ; il marche aussi en file://, sauf « Télécharger le HTML », qui ne fonctionne que depuis le fichier autonome.
+
+Reconstruire le fichier autonome : `node construire.mjs` (produit aussi `nimbus-archive.js` depuis `egide-archive.html`).
+
+Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre) préparée par le commanditaire à partir de duels arena.ai, livrée avec les deux modules séparés. Analyse du premier temps : scratchpad de la session (`lot5/ANALYSE.md`), résumée ici.
+
+## Fichiers
+
+| Fichier | Rôle | Taille |
+|---|---|---|
+| `index.html` | page, styles, interface (une seule pour le ciel et la foudre) | 59 Ko |
+| `nimbus-images.js` | vignettes des scènes et des salles, décors et jouets des créations (WebP, JPEG en base64) | 1,45 Mo |
+| `nimbus-archive.js` | la salle d'archive en chaîne JSON (produit par `construire.mjs`, ne pas modifier) | 275 Ko |
+| `egide-archive.html` | la source lisible de la salle d'archive (cour aux éclairs, Spectre, Prisme, régie libre) | 270 Ko |
+| `suncalc.js` | SunCalc 2.1.4 (BSD-2-Clause), module ES devenu script classique | 26 Ko |
+| `nimbus-ciel.js` | le moteur du ciel du module reçu (nuages en volume, atmosphère, astres, précipitations, son, interface), retouché | 281 Ko |
+| `nimbus-lumiere.js` | **LUMIERE**, la lumière commune : calques matière / émission, persistance, halo en pyramide, lumière portée, reflets, tirage AgX | 20 Ko |
+| `nimbus-foudre.js` | **FOUDRE**, les quatre créations (ferrailleurs, sphère, cabinet, iris) rendues par LUMIERE sur leur photo | 25 Ko |
+| `nimbus-scene.js` | les nuits, Belle-Île, la cellule, la foudre du ciel et son tonnerre, les concerts, le phare, les farfadets, le catalogue, les salles, l'éveil | 48 Ko |
+| `construire.mjs` | assemblage du fichier autonome | 1 Ko |
+| `LICENCE-suncalc-BSD2.txt` | avis de licence de SunCalc 2.1.4 | 1 Ko |
+| `nimbus-autonome.html` | tout ce qui précède dans un seul fichier | 2,11 Mo |
+
+Ordre de chargement : images, archive, suncalc, ciel, lumière, foudre, scène (`boot()` est appelé à la fin de `nimbus-scene.js`).
+
+## Ce qui a été fait, point par point (plan A/B/C du premier temps)
+
+### C1 — Textes
+- **Tutoiement partout** (décision du commanditaire) : le ciel vouvoyait, la foudre tutoyait. Toutes les phrases visibles du ciel (aide, atlas, bulles, titres d'attribut), des créations et de la salle d'archive (« Touchez » → « Touche », « Variez l'ordre de vos tirs » → « Varie l'ordre de tes tirs », etc.) ; vérifié par recherche des formes en -ez, « vous », « votre », « vos » (restent seulement les noms propres Casiez et Quilez).
+- Retirés : le prénom du commanditaire, les noms d'outils d'IA, les phrases de fabrication (« Les cinq essais Arena de … », « Sept archives Arena, onze programmes », « Dans les créations Arena… »). La provenance est dans `voyages/CREDITS.md` (lot 5) et une phrase neutre de l'atlas (« Essais d'origine : duels arena.ai, y compris les images des salles de la foudre »).
+- Corrigés : l'atlas et la fiche du cumulonimbus disaient « aucun éclair ni tonnerre n'est rendu » ; l'atlas a maintenant une section « La foudre » ; SunCalc 2.1.4 cité à la place de 1.9.0 ; la date de l'aurore suit la scène fusionnée.
+
+### C3 — Une seule interface
+- **Un seul bandeau** (foudre, son, photo, réglages, plein écran), 44 px partout. Le bouton « Égide ↗ » du bandeau et la carte « Égide » du tiroir sont supprimés : les salles de la foudre sont des cartes du même catalogue que les scènes du ciel.
+- **Un seul son et un seul réglage d'éclats** pour tout le module : le bouton son du bandeau (et sa copie dans la barre d'une salle) règle le ciel, les créations et la salle d'archive (pont `nimbusRegle` ajouté dans l'archive) ; le curseur « Éclats lumineux » est déplacé de l'onglet Scènes vers Réglages et s'applique au ciel et aux salles. Les boutons Son, Éclat, Plein écran et Infos propres à l'archive sont cachés ; ceux de la coque (Son ○, Éclat 60 %, Ⅱ, ⛶, ÉGIDE, ×, ☁ Nimbus) n'existent plus.
+- **Un seul retour** : dans une salle, une barre « ‹ » + titre + son + plein écran, du même dessin que le bandeau du ciel ; Échap et le bouton retour d'Android (`nimbusBack`) ferment la salle.
+- **Onglet Scènes compact** : deux boutons de parcours, puis quatre rangées défilant à l'horizontale (Les nuits, Le ciel, Belle-Île, La foudre) de cartes à vignette, la journée évolutive et les moments clés. À 390 px : voir « Mesures ».
+- **Même règle de repos pour toutes les scènes** : les nuits ne cachent plus l'interface seules au bout de 4,5 s (elle ne s'efface qu'en voyage ou en plein écran, comme ailleurs).
+- **Cibles tactiles ≥ 44 px** : outils du bandeau, lecture, vitesse, raccourcis, onglets, réglages, segments, puces, liens des crédits (zone agrandie), boutons des salles. Restent sous 44 px à l'œil les repères de lever et de coucher de la frise (16 × 19 px), mais leur zone de toucher est agrandie de 12 px de chaque côté.
+
+### C4 — Tri des doublons (règle du commanditaire : garder une seule variante par famille, qui reprend le meilleur des autres)
+Le module avait 69 entrées (33 ciels, 36 salles) ; il en garde **38** (30 ciels, 8 salles). Rien n'est rangé dans un « grenier ».
+
+| Famille | Variantes reçues | Gardée | Repris des autres | Supprimées |
+|---|---|---|---|---|
+| Sphère à plasma | La sphère captive (création), Le globe 3D, Le globe parallèle, Le premier globe, Globe · montage 4 | **La sphère captive** (la plus belle : photo du globe, multi-doigts, ponts entre doigts, 5 gaz, éruption, démonstration) | des globes 3D (manche 3, variante parallèle) : l'**hésitation des filaments** avant de rejoindre un doigt (ils sondent et frémissent), la **bouffée de plasma au repos** ; des globes de la manche 3 : les gaz colorés **par leurs raies d'émission** (table CIE au lieu de teintes choisies) | les 4 globes (la salle n'est plus proposée ; son code reste dans l'archive, qui porte aussi d'autres salles) |
+| Orage | La grande araignée, La vallée s'éveille, Nuit d'orage, Sous la voûte, La trouée, L'écho du lac, Orage amélioré, Orage de transition, Orage · montage 4, Le premier croquis, **et l'orage du ciel de Nimbus** | **l'orage du ciel** (vrais lieux, vraie heure, vrais nuages) | de La grande araignée : l'**impact exact** au sol, l'éclair **dans le nuage** quand on touche le ciel, la **charge** au doigt maintenu (super-éclair), le **traceur**, les **perles** du canal, le tonnerre **en trois bandes** avec **écho du lieu** ; de La vallée s'éveille : le **carnet d'orage** (distance, compte à rebours du tonnerre) | les 10 orages des salles |
+| Spectre (spectacle organique) | Spectre originel, Spectre intermédiaire, Spectre, Spectre · variante, Spectre · montage 4, Voûte de lumière (son ancêtre) | **Spectre** (dernière manche : chaîne audio sans écrêtage, réverbération légère, bus séparés par salle) | — (la variante de la manche 3 n'apporte qu'un réglage audio plus ancien) | 5 |
+| Prisme | Prisme, Prisme · variante, Prisme · montage 4 | **Prisme** (dernière manche) | — | 2 |
+| Synthé | La régie libre, Synthé · variante, Synthé · montage 4 | **La régie libre** (dernière manche) | — | 2 |
+| Cour aux éclairs | La cour aux éclairs, La sculpture, La première cour, La cour parallèle, Cour de transition, Atelier · montage 4 | **La cour aux éclairs** (7 machines dont la sculpture, 6 réactions secrètes) | — (la sculpture y est déjà) | 5 |
+| Créations uniques | La nuit des ferrailleurs, Le cabinet des arcs, L'iris électrique | gardées | — | — |
+| Aurores | Aurores boréales (10 oct.), Tempête boréale (21 janv.) | **Aurores boréales** | de Tempête boréale : la tempête géomagnétique (couronne cramoisie à 630 nm, bordure violette), la neige, la date ; le nom simple reste | Tempête boréale |
+| Poudrin de glace | Queyras, Belle-Île | **Queyras** (halo, parhélies, colonne) | — | Belle-Île |
+| Lenticulaires | Crépuscule lenticulaire (Queyras), Vent de lenticulaire (Belle-Île) | **Crépuscule lenticulaire** | — | Belle-Île |
+| Neige | Averse de neige (Aubrac), Neige fine du soir (Belle-Île) | **Averse de neige** | — | Belle-Île |
+| Couchant clair sur la mer | Couchant sur la mer (cap Sizun), Coucher limpide (Belle-Île) | **Couchant sur la mer** (la comparaison « limpide / chargé » existe déjà dans Réglages) | — | Coucher limpide |
+
+Gardés malgré une parenté (ce ne sont pas des variantes du même élément) : Le verger des fées et Les lucioles du Périgord (spectacle / scène naturelle), Le palais de givre et Prisme (cristaux de glace sur le ciel / instrument), les trois cumulonimbus (enclume et mammatus, averse au couchant, grêle : trois phénomènes).
+
+La salle d'archive garde **un seul** des onze documents d'archive (celui de la dernière manche, 270 Ko) au lieu de onze (1,45 Mo).
+
+### C2 — La trame des cumulonimbus (régression de la fusion)
+Cause trouvée : le moteur ne lisse les nuages en volume d'une image à l'autre que si le champ des nuages a peu bougé ; la fusion avait accéléré le vent (loi en `0,24·v + 1,92·√v` au lieu de `v^0,42`) et l'évolution des Cb (champ 2,3 fois plus rapide, bruit de détail ×2,3) : le lissage ne s'appliquait plus et la gigue d'échantillonnage restait visible en mailles. Corrigé : loi du vent de Ciel Vivant, amplitudes de bruit de Ciel Vivant (la déformation de croissance ne s'applique plus que pendant la croissance), seuil du lissage relevé (2 au lieu de 1). La naissance d'un géant garde son accélération par sa propre horloge (6 min 30 de la bulle à l'enclume).
+
+### B2, B3 — Tous les éléments au même niveau que le ciel (LUMIERE)
+Tout ce qui était dessiné au trait par-dessus le ciel ou sur les photos passe par `nimbus-lumiere.js` :
+- le dessin 2D d'origine est **aiguillé** par un contexte double : ce qui est en mode « lighter » va dans l'émission, le reste (silhouettes, jouets) dans la matière ; le code de dessin change à peine ;
+- l'émission devient une lumière à grande dynamique (×6), gardée dans **deux persistances** (0,085 s et 0,5 s : la rémanence d'un éclair) ;
+- **halo en pyramide** (13 lectures, moyenne de Karis au premier palier, remontée en tente, 6 paliers) ; les traits n'ont plus que leur cœur et un corps teinté, le halo vient de la pyramide ;
+- **lumière portée** : les paliers larges éclairent la mer, le lac ou le sol sous l'horizon (teinte du sol selon le lieu), et, dans les créations, la photo et les jouets ;
+- **reflets** sur la mer et les lacs (Cap Sizun, Belle-Île, Dune du Pilat, Abisko, Tromsø) : symétrie autour de la ligne d'horizon, rides, étirement, Fresnel (brique `artifice` 5) ;
+- **tirage** : la même exposition que le ciel et la même courbe (`develop` du ciel : AgX de jour, épaule neutre de nuit), grain ; posé sur le ciel en mode « screen » (le noir ne change rien), opaque dans les créations ;
+- la salle d'archive finit maintenant son image par **AgX** (au lieu d'ACES), comme le ciel.
+La profondeur : les méduses les plus lointaines sont plus petites et voilées ; les éclairs lointains plus fins et plus pâles ; l'orage à 250 km n'est qu'une lueur dans un nuage sur l'horizon.
+
+### B1, B4, B5 — Tonnerre, Wake Lock, couleurs, gestes
+- **Tonnerre à la vraie distance** : chaque éclair a une distance (au sol, d'après l'angle sous l'horizon, de 0,4 à 9 km ; dans le nuage, celle de la cellule ou 2 à 14 km) ; le son part à `d / 0,343` s, claquement seulement en dessous de 2,5 km, roulement en morceaux espacés selon la distance, grondement ; amplitude en `1 / (1 + d / 2,2)` ; écho par lieu (convolution : lac long, mer courte, montagne à retours discrets, plaine) ; rien au-delà de 25 km. Le **carnet d'orage** affiche la distance et le compte à rebours.
+- **Wake Lock** demandé au premier toucher et à chaque retour sur la page.
+- **Couleurs calculées** (table CIE 1931 de FKR) : l'éclair (N II 399,5 / 463,0 / 500,5 / 567,9 / 594,2 nm, Hα 656,3 nm et le continuum du canal chaud), les farfadets (premier système positif de N₂ en haut, second positif au pied), le feu de Saint-Elme (N₂ et N₂⁺), les gaz de la sphère (argon, néon, xénon, raies de l'aurore).
+- **Gestes** : la rotation du ciel passe par les points groupés des Pointer Events et le filtre One Euro, avec une demi-avance sur le point prédit.
+
+### C5, C6, C7, C9 — Cristal, phare, Belle-Île, géant, portrait
+- **Le palais de givre** : onze prismes de glace hexagonaux (colonnes et plaques) en vraie 3D, tournant autour d'une lanterne, avec des éclats spectraux sur leurs faces ; la lumière de la lanterne à travers les cristaux dessine **le halo de 22°** (rouge dedans, bleuté dehors) et deux parhélies : c'est le phénomène réel qui forme ce halo.
+- **Le phare** : silhouette aux couleurs de la lumière du ciel (plus claire du côté du ciel clair), reflet ridé sur la mer, faisceau tournant plus visible par temps humide, lampe dans l'émission. **Feu de Saint-Elme** au paratonnerre quand l'orage est sur l'île.
+- **Belle-Île recomposée** : six tableaux (les quatre autres doublaient une échappée) ; l'averse du dernier rayon et l'heure de la grêle retrouvent leur tour de cumulonimbus (couverture plus ouverte, cap sur la cellule, orage allumé).
+- **Naissance d'un géant** : le premier éclair est garanti au sommet de la croissance ; la caméra suit la cellule.
+- **Portrait** : harpes réparties sur la largeur visible, méduses et verger resserrés, palais centré ; dans les créations, la photo se prolonge floue et assombrie au lieu de bandes noires ; la notice du cabinet ne recouvre plus l'oscilloscope.
+
+### C8 — SunCalc 2.1.4
+Licence BSD-2-Clause vérifiée dans l'archive npm (`LICENSE`, 2026). Changements de la 2.x lus dans le README : degrés au lieu de radians, azimut compté depuis le nord, hauteurs **apparentes** (réfraction ; parallaxe de la Lune comprise), `getMoonTimes(date, lat, lng, utcOffset)`. Un adaptateur dans `nimbus-ciel.js` rend l'interface 1.9 au moteur (radians, azimut depuis le sud) ; `getAstro` n'ajoute plus sa propre réfraction ni sa parallaxe (sinon elles seraient comptées deux fois) ; les levers et couchers de Lune viennent de `getMoonTimes` sur le jour civil du lieu. Le temps sidéral garde la formule de la 1.9 (il ne sert qu'à tourner les étoiles).
+
+### C11 — Expériences ajoutées
+- **L'orage lointain** (nouvelle nuit, Belle-Île) : un orage à 240–270 km sous l'horizon, qu'on ne voit que lorsqu'il s'allume de l'intérieur ; éclairs muets (le carnet le dit : trop loin pour l'entendre) ; **farfadets rouges** entre 50 et 90 km d'altitude, 13 à 20° au-dessus de l'horizon, rouges en haut et bleutés au pied, quelques dizaines de millisecondes (justes : on ne les voit que de loin et de nuit).
+- **Feu de Saint-Elme** au sommet du phare pendant les orages sur l'île.
+
+### Les photos des créations (décision du commanditaire : garder et harmoniser)
+Gardées, ré-encodées en WebP qualité 80 (1,40 → 0,8 Mo) ; rendues par LUMIERE en « photo » : décodées en linéaire, éclairées par une ambiance (0,86) et par la lumière portée des éclats (les paliers larges du halo), les jouets aussi ; même tirage que le ciel. Un éclair près d'un jouet ou de la sphère éclaire le décor autour.
+
+## Reporté (pistes)
+- **B8** compositeur d'orage (frise multipistes : éclairs, notes de la régie libre, heure, nuages) avec `briques/artifice/compositeur.js`.
+- **B9** bac à sable de la foudre (paratonnerres, arbres, clocher, machines) avec `briques/artifice/bac-a-sable.js` et un claquage de type DBM (`s-foudre.js`).
+- **C10** relier les salles d'archive au ciel (même lieu, même heure).
+- **A4 à A8** (vers les autres briques) : précipitations éclairées par les feux, ciel du désert par table de transmittance, grand voyage de Voyages entier, damier adaptatif, cumulus cuits au-dessus du désert.
+- Autres expériences de C11 non faites : rayon vert, éclair en boule, orage volcanique (lien avec `lave`), nuages noctiluques, gloire et spectre de Brocken, bobine Tesla qui chante.
+- Persistance et halo dans la salle d'archive (son propre moteur WebGL) : seule la courbe a été unifiée.
+
+## Mesures (17/12/2026)
+
+Chromium sans tête, rendu GPU logiciel **SwiftShader** sur 4 cœurs, `nimbus-autonome.html` en file://, densité de pixels 1, qualité « Auto » (la définition du ciel tombe à 0,54 partout sous SwiftShader, avant comme après). Ciel : images réellement rendues par seconde (appels de `renderer.render`) pendant 4 s après 3 s d'installation. Salles : `requestAnimationFrame` par seconde (avant : la coque d'origine, où 60 voulait souvent dire « scène au repos » ; après : la salle en jeu, un toucher au centre). Même protocole qu'au premier temps ; ces chiffres classent les scènes, ils ne prédisent pas une tablette. L'écart d'une mesure à l'autre est d'environ ±1,5 i/s.
+
+| Scène | avant 1280 | après 1280 | avant 390 | après 390 |
+|---|---|---|---|---|
+| nuages | 9,9 | 9,2 | 30,3 | 25,2 |
+| aurora | 8,7 | 7,2 | 26,7 | 21,7 |
+| story_aubrac | 3,3 | 3 | 4,8 | 5,4 |
+| sea | 10,7 | 9,1 | 27,7 | 29 |
+| full_moon_eq | 7,3 | 5,8 | 12 | 13,5 |
+| clear_dawn | 10,4 | 10,8 | 28,1 | 29,3 |
+| lenticular_dusk | 9,6 | 10,1 | 21,7 | 20,7 |
+| cb_anvil | 4,5 | 3,4 | 6,6 | 6 |
+| autumn_rain | 4,4 | 4,7 | 5,7 | 6,4 |
+| winter_snow | 5,5 | 3,6 | 8,7 | 7,9 |
+| diamond_dust | 10,9 | 10,5 | 26,1 | 28 |
+| dream | 11,7 | 8,4 | 32,1 | 29,1 |
+| meteors | 10,9 | 12,9 | 35,7 | 31,4 |
+| nebula | 10,1 | 10,6 | 35,6 | 31,9 |
+| bow | 7,2 | 7,7 | 10,3 | 12 |
+| rose | 9,6 | 9,4 | 28,1 | 28,4 |
+| sylve | 12,1 | 7,1 | 28,4 | 13 |
+| polar_song | 7,6 | 6,2 | 23,1 | 11,7 |
+| medusa | 9,2 | 6,1 | 18,6 | 10,7 |
+| orchard | 9,8 | 5,5 | 19,9 | 11,6 |
+| genesis | 6 | 6,6 | 8 | 10,5 |
+| crystal | 8,9 | 6,4 | 28 | 13,8 |
+| farfadets | — | 4,2 | — | 6,2 |
+| ile_reference | 3,4 | 3,6 | 4,2 | 4,5 |
+| ile_both | 5,6 | 4,7 | 8,2 | 8,9 |
+| ile_croissant | 5,5 | 7 | 9,9 | 9,4 |
+| ile_lastray | 3,5 | 3,6 | 5 | 4,7 |
+| ile_overcast | 5,4 | 4,4 | 8,5 | 6,2 |
+| ile_grele | 4,4 | 5,7 | 6,1 | 6,8 |
+| aurora_abisko (supprimée) | 9,1 | — | 20,5 | — |
+| ile_clear (supprimée) | 11,5 | — | 29,5 | — |
+| ile_neige (supprimée) | 5,5 | — | 8,2 | — |
+| ile_lenticulaire (supprimée) | 13,2 | — | 26,3 | — |
+| ile_poudrin (supprimée) | 12 | — | 27,2 | — |
+
+| Salle | avant 1280 (rAF/s) | après 1280 | avant 390 | après 390 |
+|---|---|---|---|---|
+| fun | 59,7 | 24,5 | 60 | 19,8 |
+| ball | 28,2 | 24,3 | 53 | 21 |
+| lab | 59,3 | 25 | 59,9 | 24 |
+| iris | 33,6 | 25 | 57,7 | 25,3 |
+| a6-1 | 8,4 | 8,8 | 24,9 | 28,8 |
+| a6-3 | 8,4 | 7,5 | 21,3 | 22,3 |
+| a6-4 | 12,5 | 11 | 30,5 | 36,8 |
+| a6-5 | 19,1 | 13,8 | 51,3 | 37,8 |
+
+Lecture :
+- **Le ciel** garde sa cadence (les écarts sont dans le bruit de mesure), sauf les scènes qui allument maintenant LUMIERE : les nuits (−1 à −4 i/s en 1280 × 800) et les lucioles du Périgord (−5), qui passent par le halo, la persistance et les reflets. L'enclume reste parmi les plus lentes (couches basses en volume).
+- **Les créations** coûtent davantage qu'en Canvas 2D seul (24–25 i/s en 1280 × 800, 20–25 en 390 × 844, contre 28–60) : envoi du calque d'émission, pyramide, photo éclairée. Sur une tablette avec un vrai GPU, c'est la partie à vérifier en premier.
+- **La salle d'archive** : inchangée à la mesure près (la courbe AgX remplace ACES).
+
+**Poids** : fichier autonome **2,11 Mo** (contre 4,35 Mo reçus, −51 %) : code des archives 1,45 Mo → 0,27 Mo (un document au lieu de onze), images en base64 environ 2,4 Mo → 1,45 Mo (décors des créations ré-encodés, vignettes des salles supprimées sauf celles des salles gardées), second moteur de Belle-Île (192 Ko) supprimé. Compressé (gzip) : 1,36 Mo (contre 2,45 Mo).
+
+**Vérifié** (aux deux tailles, fichier autonome, et `index.html` à 1280 × 800) : zéro erreur et zéro avertissement de la page dans la console (seuls restent les messages de performance du pilote GL de SwiftShader, « GPU stall due to ReadPixels », déjà présents dans le module reçu), **zéro requête réseau** ; parcours de toutes les scènes et de toutes les salles, Échap ferme chaque salle, son coupé et rétabli, geste maintenu (super-éclair), photo PNG, « Télécharger le HTML » (fichier autonome) ; aucun vouvoiement ni nom d'outil ou de personne dans le texte affiché ; onglet Scènes à 390 × 844 : **1 352 px pour 484 visibles (2,8 écrans) au lieu de 2 779 (5,7 écrans)** ; cibles tactiles : plus aucune sous 44 px hors les repères de la frise (zone agrandie).
+
+## Fragilités
+- **Rien n'est mesuré sur tablette.** En particulier le coût de LUMIERE dans les créations, et la trame des cumulonimbus : elle a disparu à la définition 0,54 sous SwiftShader (voir `captures/planche-avant-apres-1280.png` du premier temps), mais elle dépend du lissage temporel, donc de la cadence et du vent.
+- **LUMIERE** demande WebGL 2 et des cibles flottantes ; sans elles, la scène retombe sur l'ancien dessin 2D (moins beau) et les créations affichent un message.
+- Le **halo de 22°** du palais de givre déborde en portrait : c'est sa vraie taille (44° de large pour une vue d'environ 28°).
+- **Farfadets** : rares et brefs (quelques dizaines de millisecondes) ; à 5 images par seconde sous SwiftShader on les voit surtout grâce à la persistance.
+- **SunCalc 2** : les heures de lever et de coucher peuvent différer de quelques minutes de celles du module reçu (réfraction et parallaxe désormais comptées une fois, par SunCalc).
+- La salle d'archive reste un document à part (son propre moteur WebGL) : même courbe et mêmes réglages de son et d'éclats, mais pas la même lumière que le ciel (C10, reporté).
+- `index.html` ne peut pas « Télécharger le HTML » (la copie hors ligne exige des scripts en ligne) : passer par le fichier autonome.
+- Le son n'a pas été écouté (headless).

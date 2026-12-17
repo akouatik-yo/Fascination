@@ -421,3 +421,42 @@ La phase B ajoute un **compositeur générique** (une frise du temps qui ne sait
 
 ### Ce que Fascinations a déjà en mieux (ne pas importer)
 - Rien pour la frise du temps. Pour le rendu, comme aux lots précédents : `FKR.cabine`, `FKR.couleur`, le régulateur de `shell.js`.
+
+## Lot 5 — Nimbus, le ciel et la foudre (`briques/nimbus/`)
+
+Le module reçu était déjà une fusion (un ciel en volume et un théâtre de la foudre) ; le lot l'a unifié et a mis tous ses éléments à la même lumière. Fascinations a `s-ciel.js` (optique atmosphérique calculée : Rayleigh et Mie, arc d'Airy, halos par lancer de rayons) et `s-foudre.js` (claquage diélectrique, arcs en retour, farfadets, 3 s par km) : **plus justes** sur ces points ; Nimbus apporte surtout les **nuages**, les **lieux et le temps réels** et la **lumière commune**. Coûts mesurés comme aux lots précédents (SwiftShader), voir `briques/nimbus/NOTES.md`.
+
+### 1. LUMIERE : le même éclat pour tout ce qui brille, sans réécrire le dessin
+- **Ce qu'elle fait** : un contexte 2D « double » aiguille chaque tracé d'un code de dessin existant : mode `lighter` → calque d'émission, sinon → calque de matière (silhouettes, objets) ; l'émission devient une lumière ×6, gardée dans deux persistances (0,085 s et 0,5 s), passée dans le halo en pyramide (13 lectures, Karis, tente, 6 paliers) ; les paliers larges servent de **lumière portée** (ils éclairent une photo de décor et ses objets, ou la mer et le sol sous l'horizon) ; **reflets** sur l'eau autour de la ligne d'horizon (rides, étirement, Fresnel) ; tirage par la courbe du ciel (AgX de jour, épaule neutre de nuit). Deux sorties : un calque posé en « screen » sur une autre image (le noir ne change rien), ou une image opaque (photo éclairée).
+- **Coût** : un envoi de texture du calque d'émission (≈ 0,36 Mpx) par image, 2 passes de persistance, 12 passes de pyramide, une composition plein écran ; rien quand rien n'émet (le calque se cache).
+- **Fichier** : `briques/nimbus/nimbus-lumiere.js` (`LUMIERE.creer`, `LUMIERE.doubleContexte`). **Licence** : écrite pour Voyages ; AgX d'après three.js (MIT).
+- **Où la réutiliser** : toute brique dont les lueurs sont dessinées au canevas 2D : les créations de la foudre (fait), `briques/artifice` (le magasin et le bac à sable dessinent des vignettes 2D), `briques/feu` (son repli 2D), et dans Fascinations les machines encore en 2D (`s-lucioles.js`, le repli de `s-foudre.js`). **Fascinations a mieux** pour une machine WebGL : `FKR.cabine` (même halo, même persistance) ; LUMIERE ne vaut que pour garder un dessin 2D existant.
+
+### 2. Une photo éclairée par ses propres éclats
+- **Ce qu'elle fait** : la photo du décor est décodée en linéaire et multipliée par (ambiance + lumière portée) ; la lumière portée, c'est le halo très large de l'émission : un éclair près d'un objet éclaire le décor autour, sans liste de lumières ; hors du cadre de la photo (portrait), la photo se prolonge floue (niveau de mipmap 5) et assombrie au lieu de bandes noires.
+- **Fichier** : `nimbus-lumiere.js` (nuanceur `photo`), `nimbus-foudre.js`. **Licence** : écrite pour Voyages.
+- **Où la réutiliser** : `briques/artifice` (la photo de l'étang : aujourd'hui ré-éclairée par des lumières explicites, plus juste mais plus chère) ; tout décor photographique d'une prochaine brique.
+
+### 3. L'éclair complet, avec sa distance
+- **Ce qu'elle fait** : traceur (30 ms), arc en retour, 0 à 4 arcs subséquents sur le même canal (40 à 120 ms d'écart), branches qui s'éteignent avant le canal, perles du canal qui refroidit ; éclair au sol exactement sous le doigt, éclair dans le nuage si l'on touche le ciel, super-éclair chargé au doigt maintenu ; couleur par les raies de l'azote ionisé et de l'hydrogène ; distance d'après l'angle sous l'horizon ; tonnerre à `d / 343 m/s`, claquement sous 2,5 km, roulement en morceaux, grondement, amplitude en `1 / (1 + d / 2,2)`, écho par lieu (convolution) ; carnet d'orage (distance, compte à rebours) ; farfadets au-dessus d'un orage à 250 km.
+- **Fichier** : `nimbus-scene.js` (`stageFX`, `SPECTRE`). **Licence** : écrite pour Voyages, d'après le module reçu.
+- **Où la réutiliser** : `briques/artifice` (son « à la vraie distance » : même calcul, ajouter l'écho par lieu) ; dans Fascinations, `s-foudre.js` a déjà le DBM et les 3 s par km : lui prendre seulement l'**écho par lieu**, la **couleur par raies** (avec `FKR.couleur`) et le **carnet d'orage** ; `s-ciel.js` pourrait recevoir les farfadets au-dessus d'un orage lointain.
+
+### 4. Un ciel au vrai lieu et à la vraie heure (SunCalc 2.1.4)
+- **Ce qu'elle fait** : positions apparentes du Soleil et de la Lune (réfraction et parallaxe comprises), phase, levers et couchers du jour civil du lieu ; un adaptateur garde l'interface de SunCalc 1.9 (radians, azimut depuis le sud) pour un moteur écrit pour elle.
+- **Fichier** : `suncalc.js` (BSD-2-Clause, avis dans `LICENCE-suncalc-BSD2.txt`), adaptateur en tête de `nimbus-ciel.js`.
+- **Où la réutiliser** : `briques/artifice` (la Lune du spectacle) et `briques/sable` (le Soleil du désert) : fait en parallèle par un autre lot ; dans Fascinations, `s-ciel.js` (« le ciel d'aujourd'hui, ici »).
+
+### 5. Nuages en volume et atlas de l'OMM (du module reçu)
+- **Ce qu'elle fait** : les dix genres de nuages sur trois étages (espèces, variétés, particularités), treize hydrométéores, cumulus cuits en cartes de relief et d'éclairage, couches basses intégrées en volume (16 à 28 pas) et lissées d'une image à l'autre ; table de transmittance (Bruneton, Hillaire), aurores en rideaux, lac miroir, qualité adaptative à damier.
+- **Fichier** : `nimbus-ciel.js`. **Licence** : code des duels (aucune licence établie, voir `CREDITS.md`), modifié ici.
+- **Où la réutiliser** : `s-ciel.js` de Fascinations, qui n'a qu'une couche de nuages stylisés à 7 km : c'est le plus gros apport du lot à Fascinations. **À surveiller** : le lissage temporel des volumes ne tient que si le champ des nuages bouge peu d'une image à l'autre (une accélération du vent fait réapparaître la trame : voir `NOTES.md`, C2).
+
+### Ce que Fascinations a déjà en mieux (ne pas importer)
+- L'optique de `s-ciel.js` (Airy, halos par lancer de rayons, diffusion calculée) et la foudre de `s-foudre.js` (claquage diélectrique) sont plus justes que les phénomènes interprétés de Nimbus.
+- `FKR.cabine` et `FKR.couleur` pour une machine WebGL (LUMIERE n'est qu'un pont pour du dessin 2D).
+
+### Lot 5, apports de Nimbus aux autres briques
+- **SunCalc 2.1.4** (V. Agafonkin, BSD-2-Clause, 10/11/2026) : Soleil et Lune réels à l'heure de l'appareil, lieu par défaut au centre de la France. Utilisé par `artifice` (Lune réelle : phase, bord éclairé, chemin de lune) et `sable` (lumière des Dunes à l'heure, Lune de l'Archipel). Copie sans modification, avis dans chaque brique. Pas dans `lave` ni `feu` (intérieurs).
+- **Photo sans les commandes** (idée de Nimbus) : bouton juste avant « Réglages » et touche P dans `lave`, `feu`, `sable`, `artifice`.
+- **Phase à deux lobes** (lightest/clouds, MIT, via Nimbus) : essayée sur la fumée d'artifice et la poussière du sable, non retenue (pas de gain visible à contre-jour).

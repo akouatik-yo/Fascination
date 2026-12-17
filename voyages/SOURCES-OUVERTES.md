@@ -232,3 +232,45 @@ Ce ne sont pas des projets open source extérieurs, mais c'est là que le travai
 **Où une amélioration assistée par IA rapporte vraiment** : une seule brique open source extérieure le justifie, `@cesarvenzac/lava` (jeune, sous MIT, décisive pour la lampe, limitée par le processeur). Pour le reste, le levier est dans **nos propres briques** (rangs 2, 3, 5, 6, 9, 10). Ce sont des réécritures maison de méthodes publiées entre 1941 et 2016, dont plusieurs ont depuis des variantes plus adaptées aux GPU mobiles.
 
 **Compatibilité des licences** [V pour le LICENSE du dépôt] : le dépôt est sous GPL-3.0. MIT, BSD-3-Clause, ISC, Zlib et Apache-2.0 peuvent y être intégrés en conservant les avis. L'OFL-1.1 permet de livrer les polices. Le code des archives sans licence ne peut toujours pas être copié tel quel.
+
+## 8. Ajout du lot 5 — Nimbus (17/12/2026, 17 h 55, heure de Paris)
+
+Inventaire des briques open source présentes dans le module reçu (un ciel et un théâtre de la foudre, fusionnés) et de ce qui en est gardé dans `briques/nimbus/`. Mêmes conventions qu'aux sections 1 à 7 : **[V]** lu dans le registre npm (`npm view`, `npm view <paquet> time --json`, archive du paquet) ou dans un clone public en lecture seule (premier et dernier commit, fichier LICENSE) ; **[?]** déclaré par le module reçu, non vérifiable.
+
+### 8.1 Livrées dans l'application
+
+| # | Projet | Licence | Créé | Dernière version | Dernier commit | État | Où, comment | Potentiel |
+|---|---|---|---|---|---|---|---|---|
+| L9 | **SunCalc** (Volodymyr Agafonkin) | BSD-2-Clause [V] (LICENSE du paquet 2.1.4) | paquet npm le 07/12/2011, 1er commit le 25/08/2011 [V] | **2.1.4, 10/11/2026** [V] (2.0.0 le 18/06/2026 : réécriture « précision », Meeus, ΔT, réfraction, parallaxe de la Lune ; 1.9.0 datait du 07/02/2022) | 10/11/2026, 169 commits [V] | **actif, relancé en 2026** | `briques/nimbus/suncalc.js` (index.js 2.1.4 devenu script classique) + adaptateur 1.9 → 2.x dans `nimbus-ciel.js` ; utilisé aussi par une autre brique de Voyages (lot en cours, `briques/artifice/`) | nul (rien à améliorer : l'auteur vient de le refaire ; **monter de version** suffisait) |
+| L10 | **three.js** — AgX seul | MIT [V] | paquet npm 07/12/2012 [V] | 0.187.0, 30/10/2026 [V] | — | très actif | fin d'image du ciel et de `nimbus-lumiere.js`, salle d'archive | nul ; confirme l'unification sur AgX (rang 3 de la section 7) |
+| L11 | **Clouds** (`lightest/clouds`, Nikita Agafonov) | MIT [V] | 20/08/2021 (1er commit) [V] | — | 13/10/2025, 14 commits [V] | ralenti | phase à deux lobes et échantillons du ciel dans les nuages en volume du ciel | faible à moyen : la phase à deux lobes servirait à la fumée d'`artifice` et à la brume de `sable` |
+| L12 | **webgl-noise** (Ashima Arts, Stefan Gustavson) | MIT [V] | 23/02/2011 [V] | — | 27/04/2025 [V] | stable, inactif | portage JS du simplex 2D (ciel) ; GLSL dans la salle d'archive | nul (déjà en section 3) |
+| L2 | **psrdnoise** | MIT [V] | (voir L2) | | | | aussi dans la salle d'archive de Nimbus | — |
+
+### 8.2 Références citées par le module (aucun code repris tel quel)
+
+| Projet | Licence | Créé | Dernier commit | État | Rôle dans le module reçu |
+|---|---|---|---|---|---|
+| UnrealEngineSkyAtmosphere (Sébastien Hillaire, Epic Games) | MIT [V] | 02/06/2020 | 11/09/2022, 13 commits | figé | coefficients de diffusion, ozone (table de transmittance) |
+| Precomputed Atmospheric Scattering (Éric Bruneton) | BSD-3-Clause [V] | 30/01/2017 | 05/10/2025, 26 commits | stable | structure de la table de transmittance |
+| AuroraRendererUnity (Orion Lawlor, Jon Genetti) | domaine public (Unlicense) [V] | 10/01/2019 | 25/03/2019, 31 commits | figé | principe des rideaux d'aurore (forme et émission séparées) |
+| TileableVolumeNoise (Sébastien Hillaire) | MIT [V] | 19/03/2017 | 18/06/2020, 18 commits | figé | étudié par les duels |
+| al-ro/volumetrics | MIT [V] | 30/10/2024 | 10/02/2025, 15 commits | ralenti | comparaison technique |
+| Spiri0/volumetric-clouds | MIT [V] | 27/05/2024 | 23/09/2024, 19 commits | inactif | comparaison technique |
+| caleblin125/aurora | **aucune licence** [V] | 23/11/2026 | 24/11/2026, 12 commits | très jeune | étudié par les duels ; rien n'en est repris |
+| superjiangs/cinematic-web | MIT [V] | 30/11/2026 | 01/12/2026, 10 commits | très jeune | étudié par les duels |
+| seedrandom (David Bau) | MIT [V] | paquet npm 24/12/2013 | 3.0.5 et dernier commit le 17/09/2019 | **inactif depuis 7 ans** | cœur ARC4 d'une archive écartée ; nos briques ont PCG (FKR) |
+| verlet-js (Sub Protocol) | MIT [V] | 06/04/2013 | 01/05/2014, 62 commits ; absent de npm | **abandonné** | référence d'une création (ferrailleurs) |
+| OneEuroFilter, mulberry32, ajustement CIE de Wyman, Kelvin → RGB de Tanner Helland, ACES de Narkowicz, palettes de Quilez | voir section 3 et 5 | | | | archives ; Kelvin → RGB et Wyman moins justes que Planck × table CIE (FKR) : **à ne pas reprendre** |
+
+### 8.3 Méthodes publiées ajoutées par le lot 5
+
+| Méthode | Publication | Où |
+|---|---|---|
+| Spectre d'émission de la foudre (N II, Hα, continuum du canal) | Orville et Henderson 1984 | couleur des éclairs (`nimbus-scene.js`, `SPECTRE`) |
+| Farfadets (bandes de N₂) | Sentman et al. 1995 | « L'orage lointain » |
+| Roulement du tonnerre par canal tortueux | Ribner et Roy 1982 | `tonnerre` (`nimbus-scene.js`) |
+| Halo de 22° par prismes hexagonaux de glace | optique atmosphérique classique | « Le palais de givre » ; le ciel (poudrin) |
+
+### 8.4 Conclusion pour la question de départ
+Aucune brique nouvelle du lot 5 ne justifie une amélioration assistée par IA : SunCalc vient d'être réécrit par son auteur (il fallait seulement monter de version et adapter les unités), les dépôts de ciel sont figés mais finis, les autres ne sont que des références. Le gain du lot est dans **nos briques** : `LUMIERE` (`briques/nimbus/nimbus-lumiere.js`) rassemble en un seul module réutilisable le halo en pyramide, la persistance, la lumière portée, les reflets et le tirage AgX, branché sur un dessin 2D inchangé (voir `BRIQUES.md`, lot 5).

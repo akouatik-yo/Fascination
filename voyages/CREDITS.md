@@ -227,3 +227,30 @@ Fonctions colorimétriques CIE 1931 (ajustement de Wyman, Sloan et Shirley, JCGT
 
 Simplification récursive d'un tracé (on garde le point le plus éloigné de la corde, méthode classique des années 1970) ; point dans un polygone par lancer de rayon (règle pair-impair) ; filtre « chapeau haut-de-forme » (luminance moins sa médiane) pour repérer les étoiles d'une photo ; moyenne normalisée (convolution du masque et de l'image masquée) pour combler le ciel ; courbes paramétriques classiques du cœur et du papillon ; balistique avec traînée quadratique ; impulsion en 1/d² d'un souffle.
 
+
+## Lot 5 — Nimbus, le ciel et la foudre (17/12/2026)
+
+### Provenance de l'élément
+- **Les essais d'origine** : des duels de la plateforme **arena.ai** (sorties de plusieurs modèles, créditées à la plateforme seule, comme aux lots 3 et 4). Deux modules en sont issus : un ciel (avec un second moteur pour Belle-Île) et un théâtre de la foudre qui réunissait onze archives de duels.
+- **La fusion** (un seul fichier « Nimbus ») a été préparée par le commanditaire avec un autre outil d'IA (ChatGPT d'OpenAI, d'après les crédits du fichier reçu), puis reprise ici. Les deux modules séparés ont servi de référence pour l'analyse.
+- **Images** : les décors et les jouets des créations de la foudre (fête foraine, cabinet, sphère de verre, planche de jouets) et les vignettes des salles sont des images générées dans ces duels (annoncées par le fichier reçu comme produites par l'outil d'images d'OpenAI). Utilisées avec l'autorisation du commanditaire (décision du 10/12/2026), **créditées à arena.ai**. Elles sont ré-encodées en WebP qualité 80 (Pillow) pour alléger le module ; rien d'autre n'y est changé.
+- **Code des duels** : aucune licence établie (non tranché, comme aux lots précédents). Le module reçu étant déjà une fusion faite pour Voyages, son code est **repris et modifié** (moteur du ciel, créations de la foudre, salle d'archive de la dernière manche) ; ce qui est écrit ici est sous GPL-3.0. La salle d'archive (`egide-archive.html`) reste l'archive d'un duel, retouchée (tutoiement, pont de réglages, courbe AgX) et non recopiée dans nos briques.
+
+### Briques open source réellement utilisées
+- **SunCalc 2.1.4** (Volodymyr Agafonkin, BSD-2-Clause) : `suncalc.js`, tel que publié sur npm (index.js), module ES devenu script classique ; avis dans `briques/nimbus/LICENCE-suncalc-BSD2.txt` et dans les notices de l'application. Remplace la copie de SunCalc 1.9.0 du module reçu.
+- **three.js** (MIT) : approximation d'AgX (`tonemapping_pars_fragment`), déjà dans le module reçu ; reprise dans `nimbus-lumiere.js` et dans la salle d'archive.
+- **Clouds** (Nikita Agafonov, MIT) : phase à deux lobes et échantillons du ciel, adaptés dans le moteur du ciel du module reçu.
+- **webgl-noise** (Ashima Arts, Stefan Gustavson, MIT) et **psrdnoise** (Stefan Gustavson, Ian McEwan, MIT) : bruit simplex (portage JS dans le ciel ; GLSL dans la salle d'archive, avis dans son code).
+- **One Euro Filter** (Casiez, Roussel, Vogel ; implémentations de référence BSD-3-Clause) : réécrit en quelques lignes pour la rotation du ciel ; la salle d'archive a sa propre réécriture.
+- **mulberry32** (Tommy Ettinger, CC0 déclarée) : dans la salle d'archive.
+- Notices MIT, BSD-2 et BSD-3 conservées dans l'application (Réglages → Atlas, crédits et limites du modèle → Notices des licences).
+
+### Références (aucun code copié)
+Éric Bruneton, *Precomputed Atmospheric Scattering* (BSD-3-Clause) et Sébastien Hillaire, *UnrealEngineSkyAtmosphere* (MIT, Epic Games) : coefficients de diffusion et ozone de la table de transmittance ; Orion Lawlor et Jon Genetti, *AuroraRendererUnity* (domaine public) : principe des rideaux d'aurore ; Atlas international des nuages de l'OMM ; TileableVolumeNoise, al-ro/volumetrics, Spiri0/volumetric-clouds (MIT), caleblin125/aurora (sans licence), cinematic-web (MIT), Minimal AgX, l'échantillonnage de Robert Bridson : cités par les duels, non repris.
+
+### Repris de Fascinations et des lots précédents (même dépôt, GPL-3.0)
+- Table CIE 1931 à 10 nm et interpolation de FKR (`fkrendu.js`, branche `rendu-b-encours-ciel`) : couleurs de l'éclair, des farfadets, du feu de Saint-Elme et des gaz.
+- Halo en pyramide (lot 2, `feu-glsl.js`), persistance à deux constantes de temps (lot 4), reflets autour de la ligne d'eau (lot 4), son à la vraie distance (lot 4), filtre One Euro et points groupés et prédits (lots 1, 3 et lot rapide), Wake Lock.
+
+### Méthodes publiées réimplémentées (aucun code tiers copié)
+Spectres d'émission de la foudre (raies de N II et Hα ; Orville et Henderson 1984), farfadets (bandes de N₂ ; Sentman et al. 1995), décharge couronne (feu de Saint-Elme), halo de 22° par réfraction dans des prismes hexagonaux de glace, tonnerre retardé de 3 s par kilomètre et assourdi par la distance (Ribner et Roy 1982 pour le roulement), réduction à 13 lectures et moyenne de Karis pour le halo (Jimenez 2014), AgX (Sobotka).

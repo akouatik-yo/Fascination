@@ -246,6 +246,38 @@
     }
 
     const modeDecor = () => (vue.decor.photo ? 0 : vue.decor.sol ? 1 : 2);
+    /* [Lot 5] la Lune. « réelle » : phase, bord éclairé, hauteur et azimut de SunCalc à l'heure de l'appareil et pour le lieu par
+       défaut (ciel-reel.js) ; « d'origine » : le croissant fixe du bac à sable, et pas de lune sur la photo.
+       Le beau prime sur le réel : l'azimut est replié sur l'écran (le Sud au centre, l'Est et l'Ouest vers les bords) et la
+       hauteur compressée dans le ciel visible (de la cime des arbres à l'ouverture du cadre), si bien que la Lune levante ou
+       couchante passe derrière la forêt et qu'une Lune haute reste dans l'image ; sous l'horizon, elle n'est pas dessinée
+       (le décor garde son éclairage), et son éclat n'éclaire le décor que de ±8 % (la photo est déjà une nuit lumineuse). */
+    let luneEtat = null, luneT = -1e9;
+    const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    function luneUnif() {
+      const origine = reglages.lune === 'origine' || !window.CIEL_REEL;
+      const R = Math.max(8, H * 0.024), bac = modeDecor() === 1, hors = [-1e4, -1e4, R];
+      if (origine) {
+        if (!bac) return { xyr: hors, A: [0, 0, 1, 0], R: [1, 0], C: [0, 0, 0], B: 1, nuit: 1 };
+        return { xyr: [W * (W > H ? 0.2 : 0.24), vue.y0 * 0.3, Math.max(6, H * 0.016)], A: [0.92, -0.39, -0.4, 1], R: [1, 0], C: [0.9, 0.855, 0.756], B: 1, nuit: 1 };
+      }
+      const now = performance.now();
+      if (!luneEtat || now - luneT > 5000) { luneT = now; luneEtat = window.CIEL_REEL.etat(); }
+      const L = luneEtat && luneEtat.lune;
+      if (!L) return { xyr: hors, A: [0, 0, 1, 0], R: [1, 0], C: [0, 0, 0], B: 1, nuit: 1 };
+      const rad = Math.PI / 180, vis = lisse(-0.8, 3, L.alt);
+      const du = (((L.az - 180) % 360) + 540) % 360 - 180, u = Math.max(-1.3, Math.min(1.3, du / 95));
+      const e = 0.38 + 0.52 * (1 - Math.exp(-Math.max(0, L.alt) / 28));
+      const chaud = lisse(0, 14, L.alt), t0 = [1, 0.72, 0.45], t1 = [1, 0.95, 0.84];
+      const teinte = t0.map((a, i) => (a + (t1[i] - a) * chaud) * 0.9 * vis);
+      const a = L.angle * rad, pa = L.parallactique * rad;
+      return {
+        xyr: vis > 0 ? [W * (0.5 + 0.42 * Math.tanh(1.1 * u)), vue.y0 * (1 - e), R] : hors,
+        A: [-Math.sin(a), Math.cos(a), 2 * L.fraction - 1, vis],
+        R: [Math.cos(pa), Math.sin(pa)], C: teinte,
+        B: 0.6 + 0.4 * Math.sqrt(L.lumiere), nuit: 0.94 + 0.14 * L.lumiere,
+      };
+    }
     function uniformesCadre(p) {
       const cad = vue.cad || { s: 1, ox: 0, oy: 0 };
       gl.uniform2f(p.u.uImg, PHOTO.W, PHOTO.H); gl.uniform2f(p.u.uOrig, cad.ox, cad.oy); gl.uniform1f(p.u.uEchI, cad.s);
@@ -477,9 +509,11 @@
       const A = vue.decor.amb; gl.uniform3f(p.u.uAmb, A[0], A[1], A[2]);
       uniformesCadre(p);
       gl.uniform1f(p.u.uFI, PHOTO.F); gl.uniform1f(p.u.uHzI, PHOTO.hz); gl.uniform1f(p.u.uCxI, PHOTO.cx);
-      gl.uniform3f(p.u.uGrade, reglages.nuit || 0.42, 0.8, 0);
+      const LU = luneUnif();
+      gl.uniform3f(p.u.uGrade, (reglages.nuit || 0.42) * LU.nuit, 0.8, 0);
       gl.uniform1f(p.u.uRive, 100); gl.uniform2f(p.u.uLant, PHOTO.lanterne[0], PHOTO.lanterne[1]);
-      gl.uniform3f(p.u.uLune, W * (W > H ? 0.2 : 0.24), vue.y0 * 0.3, Math.max(6, H * 0.016));
+      gl.uniform3f(p.u.uLune, LU.xyr[0], LU.xyr[1], LU.xyr[2]); gl.uniform4f(p.u.uLuneA, LU.A[0], LU.A[1], LU.A[2], LU.A[3]);
+      gl.uniform2f(p.u.uLuneR, LU.R[0], LU.R[1]); gl.uniform3f(p.u.uLuneC, LU.C[0], LU.C[1], LU.C[2]); gl.uniform1f(p.u.uLuneB, LU.B);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -540,7 +574,12 @@
       const amb = vue.decor.amb;
       sim.construireFumee(vue, lums, [amb[0] * 6, amb[1] * 6, amb[2] * 6]);
       if (mode === 'gl') { if (!perdu) rendreGL(Math.max(d, 1e-4), lums, d === 0); } else rendre2D(Math.max(d, 1e-3));
+      if (photoAttente) { const f = photoAttente; photoAttente = null; f(copieToile()); }
     }
+    // [Lot 5] photo de la scène seule : une copie du canevas, prise dans la même tâche que le dessin (le tampon WebGL
+    // n'est pas gardé) ; l'interface est faite d'éléments HTML posés par-dessus, elle n'y est donc jamais
+    let photoAttente = null;
+    function copieToile() { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0); return c; }
     function image(now) {
       if (fini) return;
       raf = requestAnimationFrame(image);
@@ -617,6 +656,14 @@
         if (o.qualite && o.qualite !== avant.qualite) { palier = 0; dimensionner(); }
         if (o.fumee != null) sim.fumeeDensite = reglages.fumee * (Q[reglages.qualite] || Q.normale).fum;
       },
+      // [Lot 5] ce que dit le ciel : { lune réelle (phase, hauteur, azimut), à l'écran ou non, prochain lever/coucher } pour la page
+      ciel() {
+        const E = window.CIEL_REEL && window.CIEL_REEL.etat(); if (!E) return null;
+        const L = E.lune, d = E.date, C = window.CIEL_REEL;
+        return { nom: L.nom, pct: Math.round(L.fraction * 100), alt: L.alt, az: L.az, visible: L.alt > -0.8, lieu: E.lieu.nom,
+          leve: L.alt > -0.8 ? null : C.prochain(d, true), couche: L.alt > -0.8 ? C.prochain(d, false) : null, date: d };
+      },
+      photo() { return new Promise((ok) => { photoAttente = ok; setTimeout(() => { if (photoAttente === ok) { photoAttente = null; ok(copieToile()); } }, 1500); }); },
       effacerTraces() { if (T && mode === 'gl') { vider(T.pc); vider(T.pl); } },
       reglages: () => Object.assign({}, reglages),
       vue: () => vue,

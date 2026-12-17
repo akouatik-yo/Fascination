@@ -453,6 +453,15 @@
 
     return {
       get canvas() { return toile; },
+      // [Lot 5] photo de la scène seule : on redessine l'état courant puis on copie le canevas dans la même tâche
+      // (le tampon WebGL n'est pas gardé) ; les commandes sont des éléments HTML, elles n'y sont jamais
+      photo() {
+        if (detruit || !pret) return Promise.resolve(null);
+        dessiner(performance.now());
+        const c = document.createElement('canvas'); c.width = toile.width; c.height = toile.height;
+        c.getContext('2d').drawImage(toile, 0, 0);
+        return Promise.resolve(c);
+      },
       image,
       regler,
       pointeur,

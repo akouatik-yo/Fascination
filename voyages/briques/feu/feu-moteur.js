@@ -1023,6 +1023,16 @@
     }
     return {
       regler, pointeur, souffleMicro, detruire, mesurer,
+      // [Lot 5] photo de la scène seule : le canevas de la scène (le HUD de visée, de projectiles et de souffle, posé par-dessus,
+      // n'y est pas) ; en pause la boucle est arrêtée, on redessine donc l'état courant avant de copier, dans la même tâche
+      photo() {
+        const cv = hote.querySelector('canvas');                  // la scène (le repli 2D en remplace le canevas)
+        if (detruit || lost || !cv || !cv.width) return Promise.resolve(null);
+        if (R && !repli) { try { rendu(); } catch (e) { /* on copie ce qu'il y a */ } }
+        const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+        c.getContext('2d').drawImage(cv, 0, 0);
+        return Promise.resolve(c);
+      },
       get _R() { return R; }, // pour les essais automatisés
       ajouterBuche: () => ajouterBuche(false), reinitBuches,
       get etat() {

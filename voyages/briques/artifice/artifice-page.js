@@ -18,6 +18,7 @@
     decor: 'etang', halo: memo.halo != null ? memo.halo : 1, fumee: memo.fumee != null ? memo.fumee : 1, nuit: memo.nuit != null ? memo.nuit : 0.42,
     trainee: memo.trainee != null ? memo.trainee : 1, qualite: params.get('qualite') || memo.qualite || 'normale', spectacle: params.get('spectacle') !== '0',
     forcer2D: params.get('rendu') === '2d', sansPrechauffe: params.get('prechauffe') === '0',
+    lune: params.get('lune') || memo.lune || 'reelle',
   };
   const M = window.ARTIFICE.creer($('scene'), R);
   let pieceCour = memo.piece && MAG.PAR_ID[memo.piece] ? memo.piece : 'pivoine';
@@ -190,6 +191,21 @@
   function ouvrir(id) { for (const p of PANNEAUX) $(p).hidden = p !== id; $('bReglages').setAttribute('aria-expanded', id === 'panneau'); $('bInfos').setAttribute('aria-expanded', id === 'infos'); fermerMenu(); }
   function fermerTout() { for (const p of PANNEAUX) $(p).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); if (espace !== 'magasin') fermerMagasin(); fermerMenu(); }
   for (const b of document.querySelectorAll('[data-fermer]')) b.onclick = () => { $(b.dataset.fermer).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); reveil(); };
+  // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
+  async function photographier() {
+    try {
+      const c = await M.photo(), d = new Date(), z = (n) => String(n).padStart(2, '0');
+      const nom = 'voyages-artifice-' + ({ spectacle: 'spectacle', magasin: 'magasin', bac: 'bac-a-sable', compositeur: 'compositeur' }[espace] || 'scene') + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
+      c.toBlob((b) => {
+        if (!b) { bulle('Impossible de créer l’image'); return; }
+        const u = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 30000);
+        bulle('Image enregistrée');
+      }, 'image/png');
+    } catch (e) { bulle('Impossible de créer l’image'); }
+  }
+  $('bPhoto').onclick = photographier;
   $('bReglages').onclick = () => ($('panneau').hidden ? ouvrir('panneau') : fermerTout());
   $('bInfos').onclick = () => ($('infos').hidden ? ouvrir('infos') : fermerTout());
 
@@ -483,6 +499,23 @@
   lier('iTrainee', 'trainee', (v) => (v < 0.75 ? 'brèves' : v < 1.3 ? 'naturelles' : 'longues'));
   lier('iHalo', 'halo', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'léger' : v < 1.4 ? 'normal' : 'fort'));
   lier('iFumee', 'fumee', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'légère' : v < 1.3 ? 'normale' : 'épaisse'));
+  // [Lot 5] la Lune : réelle (SunCalc, heure de l'appareil) ou d'origine ; la note dit ce que le ciel montre en ce moment
+  const CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+  function majLune() {
+    for (const b of $('segLune').children) b.setAttribute('aria-pressed', b.dataset.v === M.reglages().lune);
+    const c = M.ciel(), n = $('nLune'), H = window.CIEL_REEL && window.CIEL_REEL.heure;
+    if (!c || !H) { n.textContent = ''; return; }
+    const dir = CARD[Math.round(c.az / 45) % 8], hauteur = Math.round(c.alt);
+    n.textContent = (M.reglages().lune === 'origine' ? 'Croissant d’origine, fixe. ' : '') + 'Dans le ciel du ' + c.lieu + ' (heure de l’appareil) : ' + c.nom + ', ' + c.pct + ' % éclairée, ' +
+      (c.visible ? 'à ' + hauteur + '° au-dessus de l’horizon, vers le ' + dir + '.' : 'sous l’horizon' + (c.leve ? ' ; elle se lève à ' + H(c.leve) + '.' : '.'));
+    return c;
+  }
+  for (const b of $('segLune').children) b.onclick = () => {
+    M.regler({ lune: b.dataset.v }); memo.lune = b.dataset.v; garder();
+    const c = majLune();
+    if (b.dataset.v === 'reelle' && c && !c.visible && espace !== 'compositeur') bulle('La Lune est couchée' + (c.leve ? ' : elle se lèvera à ' + window.CIEL_REEL.heure(c.leve) : ''));
+  };
+  majLune(); setInterval(() => { if (!$('panneau').hidden) majLune(); }, 30000);
   for (const b of $('segQ').children) b.onclick = () => { M.regler({ qualite: b.dataset.v }); memo.qualite = b.dataset.v; garder(); majQ(); };
   function majQ() { for (const b of $('segQ').children) b.setAttribute('aria-pressed', b.dataset.v === M.reglages().qualite); }
   $('bPause').onclick = () => { const p = !M.reglages().pause; M.regler({ pause: p }); $('bPause').textContent = p ? 'Reprendre' : 'Pause'; };
@@ -546,7 +579,7 @@
     const k = e.key.toLowerCase();
     if (k === '1') allerA('spectacle'); else if (k === '2') allerA('magasin'); else if (k === '3') allerA('bac'); else if (k === '4') allerA('compositeur');
     else if (k === ' ') { e.preventDefault(); $('bPause').click(); }
-    else if (k === 'f') $('bPlein').click(); else if (k === 's') $('bSon').click(); else if (k === 'n') $('bFinal').click();
+    else if (k === 'p' && !e.ctrlKey && !e.metaKey) photographier(); else if (k === 'f') $('bPlein').click(); else if (k === 's') $('bSon').click(); else if (k === 'n') $('bFinal').click();
     else if (k === 'escape') { fermerTout(); if (espace === 'magasin') allerA('spectacle'); }
     else if (espace === 'bac') {
       const B = AB.bac;

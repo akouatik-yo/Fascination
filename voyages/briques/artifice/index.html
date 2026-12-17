@@ -26,7 +26,7 @@
   body.calme .fondu { opacity: 0; pointer-events: none; }
 
   /* ── en-tête ── */
-  .titre { position: fixed; top: calc(var(--haut) + 4px); left: 16px; max-width: calc(100vw - 200px); pointer-events: none; text-shadow: 0 1px 10px #000; }
+  .titre { position: fixed; top: calc(var(--haut) + 4px); left: 16px; max-width: calc(100vw - 246px); pointer-events: none; text-shadow: 0 1px 10px #000; }
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
   .titre span { display: block; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
   .outils-haut { position: fixed; top: var(--haut); right: 10px; display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
@@ -164,7 +164,7 @@
   #vignettes { position: fixed; left: -4000px; top: 0; width: 160px; height: 160px; overflow: hidden; }
   @media (max-width: 460px) {
     .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; }
-    .titre { max-width: calc(100vw - 170px); }
+    .titre { max-width: calc(100vw - 210px); }
     .rond { width: 42px; height: 42px; }
     .nav button { min-width: 0; flex: 1; padding: 0 6px; font-size: 10.5px; }
     .nav { width: calc(100vw - 12px); }
@@ -180,6 +180,7 @@
 
 <div class="outils-haut verre fondu">
   <button class="rond" id="bSon" title="Son (S)" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+  <button class="rond" id="bPhoto" title="Photo : enregistrer la scène seule, sans les commandes (P)" aria-label="Photographier la scène"><svg viewBox="0 0 24 24"><path d="M3.5 8.5h3.4l1.6-2.5h7l1.6 2.5h3.4v10.5h-17z"/><circle cx="12" cy="13.5" r="3.4"/></svg></button>
   <button class="rond" id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
   <button class="rond" id="bInfos" title="Informations" aria-label="Informations" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg></button>
 </div>
@@ -232,6 +233,8 @@
     <div class="ligne"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="1" step="0.02" value="0.8"></div>
     <h3>Image</h3>
     <div class="ligne"><label for="iNuit">Nuit</label><input type="range" id="iNuit" min="0.2" max="0.9" step="0.02" value="0.42"><output id="oNuit"></output></div>
+    <div class="ligne"><label>La Lune</label><div class="seg" id="segLune"><button data-v="reelle">réelle</button><button data-v="origine">d’origine</button></div></div>
+    <p class="note" id="nLune"></p>
     <div class="ligne"><label for="iTrainee">Traînées</label><input type="range" id="iTrainee" min="0.4" max="2" step="0.05" value="1"><output id="oTrainee"></output></div>
     <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
     <div class="ligne"><label for="iFumee">Fumée</label><input type="range" id="iFumee" min="0" max="1.6" step="0.05" value="1"><output id="oFumee"></output></div>
@@ -252,7 +255,7 @@
     <h3>Les trois espaces</h3>
     <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : posez les pièces sur la plage, reliez-les par des mèches, allumez-les ; les étincelles et les souffles allument les voisines. <b>Compositeur</b> : écrivez votre spectacle sur une frise du temps — chaque pièce à sa place sur l’étang, calée sur son allumage ou sur son éclat ; salves, sections, tempo, musique de l’appareil ; enregistrez, exportez, rejouez en plein écran.</p>
     <h3>Crédits</h3>
-    <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Aucune bibliothèque tierce. Détail : <code>voyages/CREDITS.md</code>.</p>
+    <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Une seule bibliothèque tierce, pour la Lune : <b>SunCalc 2.1.4</b> (© 2026 Volodymyr Agafonkin, licence BSD 2 clauses ; texte complet dans <code>LICENCE-suncalc-BSD-2.txt</code> et en tête de <code>suncalc-2.1.4.js</code>). Le calcul se fait sur l’appareil, pour un lieu par défaut (centre de la France), sans jamais demander la position. Détail : <code>voyages/CREDITS.md</code>.</p>
   </div>
 </section>
 
@@ -262,6 +265,8 @@
 <div class="bulle" id="bulle" style="opacity:0"></div>
 <div id="vignettes" aria-hidden="true"></div>
 
+<script src="suncalc-2.1.4.js"></script>
+<script src="ciel-reel.js"></script>
 <script src="artifice-couleurs.js"></script>
 <script src="artifice-glsl.js"></script>
 <script src="artifice-sim.js"></script>

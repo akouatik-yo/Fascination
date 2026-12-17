@@ -21,7 +21,7 @@ fs.writeFileSync("lave-wasm.js", tete + "window.LAVE_WASM = \"" + b.toString("ba
 console.log("lave-wasm.js : " + b.length + " octets de wasm");
 // le fichier autonome : chaque <script src> d'index.html remplacé par son contenu
 let html = fs.readFileSync("index.html", "utf8");
-html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, f) => "<script>\n" + fs.readFileSync(f, "utf8") + "\n</script>");
+html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, f) => "<script>\n" + fs.readFileSync(f, "utf8").replace(/<\/script/gi, "<\\/script") + "\n</script>");
 fs.writeFileSync("lampe-a-lave-autonome.html", html);
 console.log("lampe-a-lave-autonome.html : " + Buffer.byteLength(html) + " octets");
 JS

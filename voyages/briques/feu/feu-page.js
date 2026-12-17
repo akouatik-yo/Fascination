@@ -116,6 +116,22 @@
   $('bPause').onclick = pause;
   const plein = () => { const d = document; try { if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* rien */ } };
   $('bPlein').onclick = plein;
+  // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
+  async function photographier() {
+    try {
+      const c = await m.photo(); if (!c) { dire('Pas encore prête : réessayez dans un instant'); return; }
+      const d = new Date(), z = (n) => String(n).padStart(2, '0');
+      const nom = 'voyages-feu-' + r.scene + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
+      c.toBlob((b) => {
+        if (!b) { dire('Impossible de créer l’image'); return; }
+        const u = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 30000);
+        dire('Image enregistrée', 2600);
+      }, 'image/png');
+    } catch (e) { dire('Impossible de créer l’image'); }
+  }
+  $('bPhoto').onclick = photographier;
   $('bReglages').onclick = () => { const p = $('panneau'); p.hidden = !p.hidden; $('bReglages').setAttribute('aria-expanded', String(!p.hidden)); };
   montrer();
 
@@ -151,6 +167,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.key === ' ') { e.preventDefault(); pause(); }
+    else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) photographier();
     else if (e.key === 'f' || e.key === 'F') plein();
     else if (e.key === 'm' || e.key === 'M') { $('iSon').checked = !$('iSon').checked; if (son) son.allumer($('iSon').checked); }
     else if (e.key === 'Escape') { $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }

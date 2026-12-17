@@ -18,7 +18,7 @@
   #scene { position: fixed; inset: 0; background: radial-gradient(60% 45% at 50% 70%, #2a1006 0%, #060406 70%); touch-action: none; }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
   svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .titre { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 230px); pointer-events: none; transition: opacity .8s; }
+  .titre { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 284px); pointer-events: none; transition: opacity .8s; }
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
   .titre span { display: block; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
   .haut { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 6px; transition: opacity .8s; }
@@ -65,13 +65,13 @@
   body.calme .haut, body.calme .bas { pointer-events: none; }
   @media (max-width: 420px) {
     .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; }
-    .titre { max-width: calc(100vw - 216px); }
+    .titre { max-width: calc(100vw - 270px); }
     .pilule > button { width: 42px; height: 42px; }
     .outils button { width: 42px; height: 42px; }
     .ctx .pastille { width: 38px; height: 38px; }
     .ctx .bouton { padding: 0 12px; font-size: 13px; }
   }
-  @media (max-width: 360px) { .outils button { width: 38px; height: 40px; } .titre { max-width: calc(100vw - 200px); } }
+  @media (max-width: 360px) { .outils button { width: 38px; height: 40px; } .titre { max-width: calc(100vw - 254px); } }
 </style>
 </head>
 <body>
@@ -85,7 +85,7 @@
     <button role="radio" data-v="front" title="Front de feu (2)" aria-label="Front de feu"><svg viewBox="0 0 24 24"><path d="M2.5 20.5h19"/><path d="M3 20c0-3 2-4 2-7 1.5 1.5 2 3 2 4.5.5-2 1.6-3 1.6-5 1.7 2 2.4 4 2.4 7"/><path d="M11 20c0-2.5 1.6-3.5 1.6-6 1.7 1.6 2.4 3.2 2.4 6"/><path d="M15 20c0-3 1.8-4.2 1.8-7 1.6 1.8 2.4 3.6 2.4 5.5.6-1 1-1.4 1.2-2.5.6 1.2.8 2.6.6 4"/></svg></button>
     <button role="radio" data-v="boule" title="Boule de feu (3)" aria-label="Boule de feu"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/></svg></button>
   </div>
-  <div class="pilule"><button id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
+  <div class="pilule"><button id="bPhoto" title="Photo : enregistrer la scène seule, sans les commandes (P)" aria-label="Photographier la scène"><svg viewBox="0 0 24 24"><path d="M3.5 8.5h3.4l1.6-2.5h7l1.6 2.5h3.4v10.5h-17z"/><circle cx="12" cy="13.5" r="3.4"/></svg></button><button id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
 </div>
 
 <div class="bas">

@@ -254,6 +254,12 @@
       if (u.uFogK) gl.uniform1f(u.uFogK, s.L.fogK); if (u.uHaze) gl.uniform1f(u.uHaze, s.L.haze * s.poussiere);
       if (u.uWorld) gl.uniform2f(u.uWorld, WX, WZ);
       if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, s.VP);
+      if (u.uMoonPh) {       // [Lot 5] la lune réelle de l'Archipel (w = 0 : pas de lune, le disque d'origine)
+        const m = s.lune;
+        gl.uniform4f(u.uMoonPh, m ? m.ph[0] : 0, m ? m.ph[1] : 0, m ? m.ph[2] : 1, m ? m.ph[3] : 0);
+        gl.uniform3f(u.uMoonDir, m ? m.dir[0] : 0, m ? m.dir[1] : 1, m ? m.dir[2] : 0); gl.uniform3f(u.uMoonCol, m ? m.col[0] : 0, m ? m.col[1] : 0, m ? m.col[2] : 0);
+        gl.uniform2f(u.uMoonRot, m ? m.rot[0] : 1, m ? m.rot[1] : 0);
+      }
     }
     let frame = 0;
     const sans = new Set((new URLSearchParams(location.search).get('sans') || '').split(','));   // diagnostic : passes sautées
@@ -394,7 +400,7 @@
   }
 
   /* ═══════════════════ le moteur ═══════════════════ */
-  const DEFAUT = { scene: 'dunes', outil: 'sculpter', vent: 1, debit: 1, auto: true, lumiere: 'couchant', halo: 1, poussiere: 1, eclats: 1, profondeur: 1, pause: false, qualite: 1 };
+  const DEFAUT = { scene: 'dunes', outil: 'sculpter', vent: 1, debit: 1, auto: true, lumiere: 'reelle', lunea: 'reelle', halo: 1, poussiere: 1, eclats: 1, profondeur: 1, pause: false, qualite: 1 };
   const JUGE = 90, LENT = 40, BAISSE = 0.8, BAISSES = 2;
 
   function creer(hote, options) {
@@ -720,6 +726,79 @@
       if (cfg.quandGeste) cfg.quandGeste(cfg.outil, phase, v);
     }
 
+    // [Lot 5] photo de la scène seule : une copie du canevas prise dans la même tâche que le dessin (le tampon WebGL n'est
+    // pas gardé), sans l'anneau de l'outil ; les commandes sont des éléments HTML posés par-dessus, elles n'y sont jamais
+    let photoAttente = null;
+    function copieToile() {
+      const cv = repli ? [...hote.querySelectorAll('canvas')].filter((q) => q.style.display !== 'none').pop() || canvas : canvas;
+      const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0);
+      return c;
+    }
+    /* ───── [Lot 5] le ciel réel ─────
+       Dunes, lumière « réelle » : le Soleil (le jour), la Lune (la nuit) de SunCalc, à l'heure de l'appareil et pour le lieu par
+       défaut (ciel-reel.js). Archipel : la Lune réelle (phase, position) en disque dans le ciel, et son éclat qui suit la phase.
+       Le beau prime sur le réel :
+       - la hauteur du Soleil est compressée dans [3°, 25°] (jamais de midi plat : un soleil haut garde les ombres longues de
+         la lumière rasante) et descend vers 0,5° dans le crépuscule ; la Lune de la nuit dans [10°, 30°] ;
+       - l'azimut est compté depuis un cadrage fixe : ±39° du centre (le soleil du matin à droite, celui du soir à gauche,
+         droit devant à midi), jamais derrière la caméra ; le ciel n'est pas dans le cadre des dunes, seules comptent l'ombre,
+         la couleur et l'éclat ;
+       - les couleurs passent du couchant (soleil bas) à la rasante (soleil plus haut) ; entre -9° et -3° de hauteur du
+         Soleil, le ciel glisse vers la nuit ; une Lune sous l'horizon ne laisse que la lumière d'étoiles de la nuit d'origine
+         (la scène reste lisible), une Lune nouvelle garde 35 % de l'éclat d'origine ;
+       - Archipel : la lumière du décor garde sa direction (celle qui montre le mieux les plateaux) ; seul son éclat suit la phase
+         (55 à 100 %) ; la Lune est dessinée dans le ciel à sa place compressée (au-dessus de l'horizon de l'image, selon son azimut)
+         quand elle est levée, et n'est pas dessinée sinon. */
+    const CR = window.CIEL_REEL, rad = Math.PI / 180;
+    const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const mixV = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+    let cielE = null, cielT = -1e9, cielL = null;
+    function etatCiel() { const t = performance.now(); if (!cielE || t - cielT > 10000) { cielT = t; cielE = CR ? CR.etat() : null; cielL = null; } return cielE; }
+    function dirDe(az, h) {       // x à droite, y en haut, la caméra regarde vers −z ; theta : −39° (à gauche) … +39° (à droite)
+      const th = 39 * Math.max(-1, Math.min(1, (180 - az) / 60)) * rad, c = Math.cos(h * rad);
+      return [Math.sin(th) * c, Math.sin(h * rad), -Math.cos(th) * c];
+    }
+    function lumiereDunes(E) {
+      const so = E.soleil, lu = E.lune, J = LUMIERES.couchant, R = LUMIERES.rasante, N = LUMIERES.lune;
+      const w = 1 - lisse(2, 24, so.alt), wd = lisse(-9, -3, so.alt);
+      const hS = so.alt >= 0 ? 3 + 22 * (1 - Math.exp(-so.alt / 22)) : 3 + 0.5 * so.alt;
+      const dayK = lisse(-6, 0.5, so.alt), nightK = lisse(-6, -10, so.alt);
+      const vL = lisse(-0.8, 6, lu.alt), hL = 10 + 20 * (1 - Math.exp(-Math.max(lu.alt, 0) / 25));
+      const lunaire = so.alt < -6;
+      const sunJ = mixV(R.sunCol, J.sunCol, w).map((x) => x * dayK);
+      const kL = vL > 0 ? (0.35 + 0.65 * lu.fraction) * (0.6 + 0.4 * vL) : 0.5;
+      const sunN = N.sunCol.map((x) => x * kL * nightK);
+      const amb = (k) => mixV(N[k], mixV(R[k], J[k], w), wd);
+      return {
+        sun: nrm(lunaire ? (vL > 0 ? dirDe(lu.az, hL) : N.sun) : dirDe(so.az, hS)),
+        sunCol: lunaire ? sunN : sunJ,
+        skyHi: amb('skyHi'), skyLo: amb('skyLo'), hor: amb('hor'), bounce: amb('bounce'),
+        fogK: N.fogK + (R.fogK + (J.fogK - R.fogK) * w - N.fogK) * wd, haze: N.haze + (R.haze + (J.haze - R.haze) * w - N.haze) * wd,
+        expo: N.expo * (1 + 0.25 * (1 - kL)) + (R.expo + (J.expo - R.expo) * w - N.expo) * wd,
+      };
+    }
+    function lumiereArchipel(E) {
+      const A = SCENES.archipel.lumiere, lu = E.lune, vL = lisse(-0.8, 6, lu.alt);
+      const k = vL > 0 ? 0.55 + 0.45 * lu.fraction : 0.7;
+      return Object.assign({}, A, { sunCol: mul(A.sunCol, k), expo: A.expo * (1 + 0.1 * (1 - k)) });
+    }
+    // la Lune dans le ciel de l'Archipel : placée à l'écran (azimut replié, hauteur compressée) ; la caméra ne fait que dériver doucement autour de la pile, la Lune suit donc le cadre
+    function lunePlacee(E) {
+      const L = E.lune, vis = lisse(-0.8, 3, L.alt);
+      if (vis <= 0 || !IVP) return null;
+      const du = (((L.az - 180) % 360) + 540) % 360 - 180, u = Math.max(-1.3, Math.min(1.3, du / 95));
+      const nx = 0.55 * Math.tanh(1.1 * u), ny = 0.58 + 0.2 * (1 - Math.exp(-Math.max(0, L.alt) / 30));
+      const a = xf(IVP, nx, ny, -1), b = xf(IVP, nx, ny, 1), d = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      const chaud = lisse(0, 14, L.alt), t0 = [1, 0.72, 0.45], t1 = [1, 0.95, 0.84];
+      const ang = L.angle * rad, pa = L.parallactique * rad;
+      return { dir: d, ph: [-Math.sin(ang), Math.cos(ang), 2 * L.fraction - 1, vis], rot: [Math.cos(pa), Math.sin(pa)], col: t0.map((x, i) => (x + (t1[i] - x) * chaud) * 0.9 * vis) };
+    }
+    function cielDuMoment() {
+      const E = (cfg.scene === 'archipel' ? cfg.lunea !== 'origine' : cfg.lumiere === 'reelle') ? etatCiel() : null;
+      if (!E) return { L: cfg.scene === 'archipel' ? SCENES.archipel.lumiere : LUMIERES[cfg.lumiere] || LUMIERES.couchant, lune: null };
+      if (!cielL || cielL.scene !== cfg.scene) cielL = { scene: cfg.scene, L: cfg.scene === 'archipel' ? lumiereArchipel(E) : lumiereDunes(E) };
+      return { L: cielL.L, lune: cfg.scene === 'archipel' ? lunePlacee(E) : null };
+    }
     // la boucle d'affichage
     let tAff = 0, dernierT = performance.now();
     function image(now) {
@@ -736,18 +815,20 @@
       camera(tAff);
       curseur[3] += (curCible - curseur[3]) * Math.min(1, dt * 10);
       const S = SCENES[cfg.scene];
-      const L = cfg.scene === 'archipel' ? S.lumiere : LUMIERES[cfg.lumiere] || LUMIERES.couchant;
+      const ciel = cielDuMoment(), L = ciel.L;
       const f = derniere.filet;
+      const cu = photoAttente ? [curseur[0], curseur[1], curseur[2], 0] : curseur;      // la photo n'a pas l'anneau de l'outil
       if (rendu) {
         if (rendu.perdu()) return;
         rendu.dessiner({
-          L, pal: S.palLin || (S.palLin = new Float32Array([].concat(...S.pal.map(lin)))), bed: S.bedLin || (S.bedLin = lin(S.bed)), glow: S.glow, mist: S.mist || [0, 0, 0],
+          L, lune: ciel.lune, pal: S.palLin || (S.palLin = new Float32Array([].concat(...S.pal.map(lin)))), bed: S.bedLin || (S.bedLin = lin(S.bed)), glow: S.glow, mist: S.mist || [0, 0, 0],
           cam: camPos, VP, IVP, t: derniere.t + tau, scene: cfg.scene, mix, tau,
-          filet: [f[0], f[1], f[3], f[4]], curseur, curCol: COUL_OUTIL[cfg.outil] || COUL_OUTIL.sculpter, curseurPl: curseur, curK,
+          filet: [f[0], f[1], f[3], f[4]], curseur: cu, curCol: COUL_OUTIL[cfg.outil] || COUL_OUTIL.sculpter, curseurPl: cu, curK,
           focus, expo: L.expo, halo: 0.1 * cfg.halo, air: cfg.poussiere, poussiere: 0.4 + 0.6 * cfg.poussiere, dof: 2.2 * cfg.profondeur, dofGrain: 0.9 * cfg.profondeur,
           loin: S.loin, eclats: cfg.eclats, px: 1 / (2 * Math.tan(fovCourant / 2)), coteX: coteX,
         });
       } else if (repli) repli.dessiner(derniere, cfg, mix);
+      if (photoAttente) { const ok = photoAttente; photoAttente = null; ok(copieToile()); }
       // baisse de définition : tôt, au plus deux fois, jamais sous automate
       if (!automate && baisses < BAISSES && rendu) {
         juges++;
@@ -784,6 +865,13 @@
         return { ips, recu, qualite, gen, scene: cfg.scene, t: derniere ? derniere.t : 0, stats: derniere ? derniere.stats : null, ng: derniere ? derniere.ng : 0,
           lineaire: rendu ? rendu.lineaire : false, dansLaPage: run.dansLaPage, focus, ecart };
       },
+      // [Lot 5] ce que dit le ciel de la page : Soleil et Lune réels, et le régime de lumière retenu pour les Dunes
+      ciel() {
+        const E = CR && CR.etat(); if (!E) return null;
+        const so = E.soleil, lu = E.lune, regime = so.alt > 2 ? 'jour' : so.alt > -6 ? 'crépuscule' : lu.alt > -0.8 ? 'nuit éclairée par la Lune' : 'nuit sans Lune';
+        return { regime, soleil: so, lune: lu, lieu: E.lieu.nom, date: E.date, leve: lu.alt > -0.8 ? null : CR.prochain(E.date, true) };
+      },
+      photo() { return new Promise((ok) => { photoAttente = ok; setTimeout(() => { if (photoAttente === ok) { photoAttente = null; ok(derniere ? copieToile() : null); } }, 1500); }); },
       hauteur, viser,
       // pour les essais de l'Archipel : les plateaux à l'écran (centre de la tôle), leur pose, le bassin
       plateaux() {

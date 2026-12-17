@@ -288,7 +288,11 @@ uniform sampler2D uLumT;                            // l’éclairage des surfac
 uniform vec3 uGrade;                                // la nuit de la photo : exposition, désaturation, part du bleu de lune
 uniform float uRive;                                // bac à sable : profondeur de l'eau ; rive lointaine à uZloin
 uniform vec2 uLant;                                 // la lanterne (px de photo)
-uniform vec3 uLune;                                 // bac à sable : la lune (x, y en pixels d'écran, rayon)
+uniform vec3 uLune;                                 // la lune : x, y en pixels d'écran, rayon (hors écran : pas de lune)
+uniform vec4 uLuneA;                                // sa phase : direction du bord éclairé (repère de la lune, nord en haut), cos de l'angle de phase, brillance
+uniform vec2 uLuneR;                                // rotation de l'écran vers le repère de la lune (cos, sin de l'angle parallactique)
+uniform vec3 uLuneC;                                // sa teinte (rougie près de l'horizon)
+uniform float uLuneB;                               // éclat de la lumière de lune sur le décor (1 : celui d'origine)
 out vec4 o;
 float courbe(float x, vec4 k){ x = max(x, 0.); return pow(x, k.x) / (pow(x, k.x * k.y) * k.z + k.w); }
 vec3 tonFilm(vec3 c, vec4 k, vec2 b){
@@ -312,6 +316,29 @@ vec3 etoiles(vec2 p, float u){
   float m = pow((h - .88) / .12, 4.) * 1.5;
   float tw = .6 + .4 * sin(uT * (1. + h * 3.) + h * 60.);
   return mix(vec3(.75, .85, 1.), vec3(1., .9, .76), alea(ci + 1.3)) * exp(-dot(f - off, f - off) * 110.) * m * tw * .35 * smoothstep(0., .05, u);
+}
+// la lune d'après sa phase réelle : disque éclairé du côté du soleil (terminateur adouci), mers, lumière cendrée, halo
+// m : coordonnées du disque en rayons (y en haut) ; la face lunaire est dessinée nord en haut puis tournée comme dans le ciel
+float merLune(vec2 m, vec2 c, vec2 e){ vec2 q = (m - c) / e; return exp(-dot(q, q)); }
+vec3 luneCiel(vec2 p){
+  if (uLune.z <= 0. || uLuneA.w <= 0.) return vec3(0.);
+  vec2 s = vec2(p.x - uLune.x, uLune.y - p.y) / uLune.z;
+  float lr = length(s), px1 = 1.2 / uLune.z;
+  vec3 c = vec3(.32, .4, .6) * (exp(-lr * .35) * .012 + exp(-lr * 1.4) * .03) * (.25 + .75 * uLuneA.w);
+  if (lr < 1. + px1 * 2.){
+    vec2 m = vec2(s.x * uLuneR.x - s.y * uLuneR.y, s.x * uLuneR.y + s.y * uLuneR.x);
+    float bord = smoothstep(1. + px1, 1. - px1, lr);
+    vec3 n = vec3(m, sqrt(max(1. - dot(m, m), 0.)));
+    float si = sqrt(max(1. - uLuneA.z * uLuneA.z, 0.));
+    float lit = smoothstep(-.03, .12, dot(n, vec3(uLuneA.xy * si, uLuneA.z)));
+    float mer = merLune(m, vec2(-.30, .50), vec2(.22, .17)) + merLune(m, vec2(.24, .46), vec2(.14, .12)) + merLune(m, vec2(.42, .18), vec2(.2, .13))
+              + merLune(m, vec2(.72, .30), vec2(.09, .07)) + merLune(m, vec2(.62, -.15), vec2(.12, .14)) + merLune(m, vec2(-.62, .12), vec2(.3, .3))
+              + merLune(m, vec2(-.27, -.36), vec2(.17, .13)) + merLune(m, vec2(-.55, -.36), vec2(.09, .09)) + merLune(m, vec2(-.02, .84), vec2(.3, .05));
+    float alb = 1. - .36 * clamp(mer, 0., 1.) + .3 * exp(-dot(m - vec2(-.15, -.78), m - vec2(-.15, -.78)) * 600.);
+    float cendre = .04 * (1. - uLuneA.z) * .5;                                  // la lumière cendrée : surtout près de la nouvelle lune
+    c += bord * uLuneC * alb * (lit * .62 + (1. - lit) * cendre * vec3(.8, .95, 1.4));
+  }
+  return c;
 }
 // le ciel au-dessus de la photo : on prolonge sa couleur du haut, en fonçant vers le zénith
 vec3 cielHaut(vec2 q){
@@ -434,11 +461,13 @@ void main(){
       col = nuit(ph) + albedo(ph) * E * .5 * fres;
       col += (R * 1.05 + Rh * .9) * fres;
       col += colonnes(p, crete, fres);
+      { float lw = uLune.z * (1.2 + 3. * (p.y - uY0) / uRes.y * 4.);                 // le chemin de la lune sur l'étang
+        col += vec3(.55, .62, .75) * exp(-pow((p.x + dsp.x * 2. - uLune.x) / lw, 2.)) * (.15 + crete) * fres * .2 * uLuneA.w * (.25 + .75 * (1. - uLuneA.z) * .5); }
       voileFum = .6;
     } else if (q.y < 0. || nat == 0.){
       // ── le ciel : celui de la photo (sans ses étoiles), prolongé vers le zénith, étoiles animées ──
       vec3 c = q.y < 0. ? cielHaut(q) : lin(textureLod(uPhoto, uvI, lod).rgb);
-      col = nuit(c) + etoiles(p, clamp(hy / uRes.y, 0., 1.)) * B.r;
+      col = nuit(c) + etoiles(p, clamp(hy / uRes.y, 0., 1.)) * B.r * smoothstep(uLune.z * 3., uLune.z * 9., length(p - uLune.xy)) + luneCiel(p);
       col += E * .05 * B.r;                                    // l'air éclairé
     } else {
       // ── arbres, barques, premier plan : la photo re-éclairée par les éclats ──
@@ -505,7 +534,7 @@ void main(){
         Lf += vec3(1., .58, .25) * .06 * fl * max(dot(n, normalize(dl)), 0.) / (dot(dl, dl) + .6);
         // la lune éclaire de biais, depuis la gauche et derrière : les rides et les dunes prennent du relief
         float lune = max(dot(n, normalize(vec3(-.55, .5, .65))), 0.);
-        col = alb * (uAmb * vec3(1.22, 1.12, .86) * (5. + 27. * lune * lune * 1.3) + Lf * .9 + E * .12);
+        col = alb * (uAmb * vec3(1.22, 1.12, .86) * (5. + 27. * lune * lune * 1.3 * uLuneB) + Lf * .9 + E * .12);
         // le sable mouillé reflète le ciel, la lune et les feux
         float fresS = .04 + .5 * pow(1. - clamp((p.y - uY0) / uF, 0., 1.), 5.);
         vec3 Rh; vec3 R = reflets(p, vec2(0.), .2, Rh);
@@ -553,10 +582,7 @@ void main(){
       col += vec3(1., .62, .3) * (exp(-rl * rl * 2.5) * 1.4 + exp(-rl * .9) * .035) * (.88 + .12 * sin(uT * 6.7) * sin(uT * 2.4 + 1.2));
     } else {
       // ── le ciel de la photo (sans ses étoiles), étoiles animées, la lune ; la rive d'en face, prise dans la photo ──
-      vec3 c = nuit(cielPlage(p.x, u)) + etoiles(p, u) * smoothstep(uLune.z * 3., uLune.z * 9., length(p - uLune.xy));
-      vec2 lq = (p - uLune.xy) / uLune.z; float lr = length(lq), px1 = 1.2 / uLune.z;
-      float disque = smoothstep(1. + px1, 1. - px1, lr) * smoothstep(.86 - px1, .86 + px1, length(lq - vec2(-.42, .18)));
-      c += vec3(1., .95, .84) * disque * .55 + vec3(.32, .4, .6) * (exp(-lr * .35) * .012 + exp(-lr * 1.4) * .03);
+      vec3 c = nuit(cielPlage(p.x, u)) + etoiles(p, u) * smoothstep(uLune.z * 3., uLune.z * 9., length(p - uLune.xy)) + luneCiel(p);
       float Y = uCamH + d.y * uZloin, X = d.x * uZloin;
       vec4 rf = riveEnFace(X, Y, 0.);
       if (rf.a > 0.){

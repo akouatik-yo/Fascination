@@ -7,9 +7,10 @@
   const memo = (() => { try { return JSON.parse(localStorage.getItem('voyages-sable') || '{}') || {}; } catch (e) { return {}; } })();
   const garder = () => { try { localStorage.setItem('voyages-sable', JSON.stringify(memo)); } catch (e) { /* rien */ } };
   const prm = new URLSearchParams(location.search);
-  const r = Object.assign({ scene: 'dunes', outil: 'sculpter', vent: 1, debit: 1, auto: true, lumiere: 'couchant', halo: 1, poussiere: 1, profondeur: 1, eclats: 1, son: false, pluie: 'auto' }, memo);
+  const r = Object.assign({ scene: 'dunes', outil: 'sculpter', vent: 1, debit: 1, auto: true, lumiere: 'reelle', lunea: 'reelle', halo: 1, poussiere: 1, profondeur: 1, eclats: 1, son: false, pluie: 'auto' }, memo);
   if (prm.get('scene')) r.scene = prm.get('scene');
   if (prm.get('lumiere')) r.lumiere = prm.get('lumiere');
+  if (prm.get('lune')) r.lunea = prm.get('lune');
   r.son = false; // le son ne démarre que sur un geste
 
   const SCENES = {
@@ -85,11 +86,24 @@
   }
   function arreterMicro() { if (micro) micro.arreter(); micro = null; microActif = false; m.regler({ micro: 0 }); }
 
+  // [Lot 5] ce que dit le ciel réel (heure de l'appareil, lieu par défaut) : la note sous le réglage de lumière
+  const CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+  const H = (d) => window.CIEL_REEL.heure(d);
+  function ciel(C) {
+    const so = C.soleil, lu = C.lune, dir = (az) => CARD[Math.round(az / 45) % 8];
+    const phase = lu.nom + ', ' + Math.round(lu.fraction * 100) + ' % éclairée, ' + (lu.alt > -0.8 ? 'à ' + Math.round(lu.alt) + '° vers le ' + dir(lu.az) : 'sous l’horizon' + (C.leve ? ' (lever à ' + H(C.leve) + ')' : ''));
+    if (r.scene === 'archipel') return (r.lunea === 'origine' ? 'Lune d’origine. ' : '') + 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + phase + '.';
+    if (r.lumiere !== 'reelle') return 'Pour l’heure de l’appareil, choisissez « à l’heure » : ' + C.regime + ', Soleil à ' + Math.round(so.alt) + '°.';
+    return 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + C.regime + '. Soleil à ' + Math.round(so.alt) + '° vers le ' + dir(so.az) + '. Lune : ' + phase + '. Les hauteurs sont adoucies pour garder une belle lumière (voir NOTES.md).';
+  }
   function montrer() {
     const S = SCENES[r.scene];
     document.title = S.titre;
     $('tTitre').textContent = S.titre;
-    $('tSous').textContent = r.scene === 'dunes' && r.lumiere === 'lune' ? 'un filet de sable sous la lune' : S.sous;
+    const C = m.ciel && m.ciel();
+    const nuitD = r.lumiere === 'lune' || (r.lumiere === 'reelle' && C && C.regime.startsWith('nuit'));
+    $('tSous').textContent = r.scene === 'dunes' && nuitD ? 'un filet de sable sous la lune' : r.scene === 'dunes' && r.lumiere === 'reelle' && C && C.soleil.alt > 14 ? 'un filet de sable en plein jour' : S.sous;
+    $('nCiel').textContent = C ? ciel(C) : '';
     $('scene').setAttribute('aria-label', S.voir);
     $('nScene').textContent = S.note;
     for (const b of $('scenes').children) b.setAttribute('aria-checked', String(b.dataset.v === r.scene));
@@ -97,6 +111,7 @@
     for (const b of $('segVent').children) b.setAttribute('aria-pressed', String(+b.dataset.v === r.vent));
     for (const b of $('segDebit').children) b.setAttribute('aria-pressed', String(+b.dataset.v === r.debit));
     for (const b of $('segLum').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.lumiere));
+    for (const b of $('segLuneA').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.lunea));
     for (const b of $('segPluie').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.pluie));
     document.querySelectorAll('[data-pour]').forEach((e) => { e.hidden = e.dataset.pour !== r.scene; });
     $('iAuto').checked = r.auto; $('iSon').checked = !!(son && son.actif);
@@ -115,6 +130,7 @@
   for (const b of $('segVent').children) b.onclick = () => regler({ vent: +b.dataset.v });
   for (const b of $('segDebit').children) b.onclick = () => regler({ debit: +b.dataset.v });
   for (const b of $('segLum').children) b.onclick = () => regler({ lumiere: b.dataset.v });
+  for (const b of $('segLuneA').children) b.onclick = () => regler({ lunea: b.dataset.v });
   for (const b of $('segPluie').children) b.onclick = () => regler({ pluie: b.dataset.v });
   $('iAuto').onchange = (e) => regler({ auto: e.target.checked });
   $('iSon').onchange = (e) => { if (son) son.allumer(e.target.checked); montrer(); };
@@ -128,11 +144,28 @@
     try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); else await document.exitFullscreen(); } catch (e) { /* rien */ }
     garderEveille();
   };
+  // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
+  async function photographier() {
+    try {
+      const c = await m.photo(); if (!c) { dire('Pas encore prête : réessayez dans un instant'); return; }
+      const d = new Date(), z = (n) => String(n).padStart(2, '0');
+      const nom = 'voyages-sable-' + r.scene + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
+      c.toBlob((b) => {
+        if (!b) { dire('Impossible de créer l’image'); return; }
+        const u = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 30000);
+        dire('Image enregistrée', 2600);
+      }, 'image/png');
+    } catch (e) { dire('Impossible de créer l’image'); }
+  }
+  $('bPhoto').onclick = photographier;
   $('bReglages').onclick = () => { const p = $('panneau'); p.hidden = !p.hidden; $('bReglages').setAttribute('aria-expanded', String(!p.hidden)); };
   addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.key === '1') regler({ scene: 'dunes' });
     else if (e.key === '2') regler({ scene: 'archipel' });
+    else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) photographier();
     else if (e.key === ' ') { e.preventDefault(); regler({ pause: !r.pause }); }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') regler({ scene: r.scene === 'dunes' ? 'archipel' : 'dunes' });
     reveiller();

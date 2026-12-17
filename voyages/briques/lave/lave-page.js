@@ -72,6 +72,23 @@
     $('bPause').setAttribute('aria-label', enPause ? 'Reprendre' : 'Pause');
   };
   $('bPause').onclick = pause;
+  // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
+  async function photographier() {
+    try {
+      const c = await m.photo(); if (!c) { signaler('Pas encore prête : réessayez dans un instant'); return; }
+      const d = new Date(), z = (n) => String(n).padStart(2, '0');
+      const nom = 'voyages-lave-' + r.scene + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
+      c.toBlob((b) => {
+        if (!b) { signaler('Impossible de créer l’image'); return; }
+        const u = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 30000);
+        signaler('Image enregistrée');
+      }, 'image/png');
+    } catch (e) { signaler('Impossible de créer l’image'); }
+  }
+  function signaler(t) { const b = $('bulle'); b.textContent = t; b.style.left = '50%'; b.style.top = '40%'; b.style.opacity = 1; clearTimeout(bulleT); bulleT = setTimeout(() => { b.style.opacity = 0; }, 3200); }
+  $('bPhoto').onclick = photographier;
   $('bReglages').onclick = () => { const p = $('panneau'); p.hidden = !p.hidden; $('bReglages').setAttribute('aria-expanded', String(!p.hidden)); };
   const plein = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen && d.exitFullscreen(); else d.documentElement.requestFullscreen && d.documentElement.requestFullscreen().catch(() => {}); };
   $('bPlein').onclick = plein;
@@ -140,6 +157,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.key === ' ') { e.preventDefault(); pause(); }
+    else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) photographier();
     else if (e.key === 'f' || e.key === 'F') plein();
     else if (e.key === 'c' || e.key === 'C') $('bCadre').click();
     else if (e.key === 'm' || e.key === 'M') { $('iSon').checked = !$('iSon').checked; basculerSon($('iSon').checked); }

@@ -100,6 +100,36 @@ vec3 merBrume(vec3 d){
   return froid + chaud + uMist * .15;
 #endif
 }
+#ifdef ARCHIPEL
+// [Lot 5] la lune d'après sa phase réelle : disque éclairé du côté du soleil (terminateur adouci), mers, lumière cendrée, halo.
+// Le disque est dessiné autour de uMoonDir (qui peut différer de la direction de la lumière : le décor garde son éclairage d'origine) ;
+// la face lunaire est dessinée nord en haut puis tournée comme dans le ciel (angle parallactique).
+uniform vec3 uMoonDir, uMoonCol; uniform vec4 uMoonPh; uniform vec2 uMoonRot;
+float merL(vec2 m, vec2 c, vec2 e){ vec2 q = (m - c) / e; return exp(-dot(q, q)); }
+vec3 luneReelle(vec3 d){
+  if (uMoonPh.w <= 0.) return vec3(0.);
+  float s = dot(d, uMoonDir);
+  if (s < .97) return vec3(0.);
+  vec3 up = normalize(vec3(0., 1., 0.) - uMoonDir * uMoonDir.y), rt = cross(uMoonDir, up);
+  vec2 q = vec2(dot(d, rt), dot(d, up)) / .03;
+  float lr = length(q), px = .05;
+  vec3 c = uMoonCol * (exp(-lr * .6) * .03 + exp(-lr * .2) * .006) * (.3 + .7 * uMoonPh.w) * smoothstep(.97, .995, s);
+  if (lr < 1. + px * 2.){
+    vec2 m = vec2(q.x * uMoonRot.x - q.y * uMoonRot.y, q.x * uMoonRot.y + q.y * uMoonRot.x);
+    float bord = smoothstep(1. + px, 1. - px, lr);
+    vec3 n = vec3(m, sqrt(max(1. - dot(m, m), 0.)));
+    float si = sqrt(max(1. - uMoonPh.z * uMoonPh.z, 0.));
+    float lit = smoothstep(-.03, .12, dot(n, vec3(uMoonPh.xy * si, uMoonPh.z)));
+    float mer = merL(m, vec2(-.30, .50), vec2(.22, .17)) + merL(m, vec2(.24, .46), vec2(.14, .12)) + merL(m, vec2(.42, .18), vec2(.2, .13))
+              + merL(m, vec2(.72, .30), vec2(.09, .07)) + merL(m, vec2(.62, -.15), vec2(.12, .14)) + merL(m, vec2(-.62, .12), vec2(.3, .3))
+              + merL(m, vec2(-.27, -.36), vec2(.17, .13)) + merL(m, vec2(-.55, -.36), vec2(.09, .09)) + merL(m, vec2(-.02, .84), vec2(.3, .05));
+    float alb = 1. - .36 * clamp(mer, 0., 1.) + .3 * exp(-dot(m - vec2(-.15, -.78), m - vec2(-.15, -.78)) * 600.);
+    float cendre = .02 * (1. - uMoonPh.z);                                         // la lumière cendrée, surtout près de la nouvelle lune
+    c += bord * uMoonCol * alb * (lit + (1. - lit) * cendre * vec3(.8, .95, 1.4));
+  }
+  return c;
+}
+#endif
 // le ciel dans une direction : dégradé, auréole et disque du soleil (ou de la lune), étoiles la nuit
 vec3 ciel(vec3 d, bool disque){
   float y = d.y;
@@ -107,7 +137,11 @@ vec3 ciel(vec3 d, bool disque){
   c = mix(c, uSkyLo, smoothstep(.0, -.3, y));
   float s = max(dot(d, uSun), 0.);
   c += uSunCol * (.035 * pow(s, 6.) + .12 * pow(s, 60.)) * SCN(.5, 1.);
-  if (disque) c += uSunCol * SCN(14., 26.) * smoothstep(SCN(.99978, .99955), SCN(.99986, .99975), s);
+#ifdef ARCHIPEL
+  if (disque) c += uSunCol * 14. * smoothstep(.99978, .99986, s) * (1. - uMoonPh.w) + luneReelle(d);      // sans lune réelle : le disque d'origine
+#else
+  if (disque) c += uSunCol * 26. * smoothstep(.99955, .99975, s);
+#endif
 #ifdef ARCHIPEL
   c = mix(c, merBrume(d), smoothstep(.04, -.12, y));     // sous l'horizon : la mer de brume
 #endif

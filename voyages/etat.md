@@ -14,6 +14,8 @@ maj : 10/12/2026 02:50 CET (lu par `TZ=Europe/Paris date`)
 - Lot 4 bis livré en entier : magasin, bac à sable, compositeur générique `compositeur.js` + liaison `artifice-compo.js`, deux spectacles d'exemple, halos et berge du bac corrigés. Restent : légers halos encore visibles sur certaines images du final, pas d'essai sur tablette ni d'écoute du son ; `prefers-reduced-motion` et images de bois du lot 2 en attente du commanditaire.
 - 17/12 : inventaire des sources ouvertes (`SOURCES-OUVERTES.md`), lot rapide (Wake Lock lampe, gestes groupés et prédits, PCG, table CIE commune), cœur SPH de la lampe en WebAssembly SIMD (identique bit à bit au JS, environ ×2 à 8 000 particules en SwiftShader, repli JS). Rien de tout cela n'est mesuré sur tablette.
 
+- Connexion Codex (images) ouverte depuis le 17/12 18:55, à fermer (`codex logout`) le 20/12 vers 18:55.
+
 ## Périmètre
 
 - J'écris seulement dans `voyages/` sur la branche `voyages` du dépôt Fascination. Les fichiers `etat.md` et `decisions.md` à la racine appartiennent à Fascinations : je n'y touche pas.

@@ -49,3 +49,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 17/12/2026 18:49 CET | Nimbus : fusion des 10 orages d'Égide dans l'orage du ciel confirmée ; essai sur tablette à venir. | Demande du commanditaire |
 | 17/12/2026 18:49 CET | Lot 6 lancé : Astéria II (voyage dans le cosmos), premier temps (analyse, plan A/B/C, consignes d'images à faire générer par le commanditaire avec l'outil d'images d'OpenAI), Opus effort élevé. | Demande du commanditaire |
 | 17/12/2026 18:56 CET | Accès propre de l'atelier à la génération d'images d'OpenAI (Codex, compte ChatGPT, code d'appareil), sans passer par l'atelier d'illustration. Connexion faite et image de test réussie ; mode d'emploi dans `voyages/IMAGES-GENEREES.md`. | Demande du commanditaire |
+| 17/12/2026 18:56 CET | Connexion de génération d'images gardée ouverte 72 heures, jusqu'au 20/12/2026 vers 18 h 55 ; `codex logout` ensuite. | Demande du commanditaire |

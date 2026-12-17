@@ -6,7 +6,9 @@ Historique détaillé des décisions : `voyages/decisions.md`. État court : `vo
 maj : 17/12/2026 23:30 (Paris)
 
 ## 1. En cours maintenant
-- Rien en cours chez les agents. Attente des essais sur tablette et du prochain module.
+- **Lot 7** (17/12 soir) : Lumière, Sillage, Résonance (fusion des deux). Analyse en cours (scratchpad `lot7/PLAN.md`). Pilotage en direct et éditeur de spectacle à rendre génériques.
+- **Abysses III** : NE PAS OUVRIR avant la fin du lot 7 ; puis la traiter seule, en autonomie pendant la nuit (fichier dans le scratchpad `lot7/recu/`, copie dans les envois du commanditaire). Images : génération autorisée toute la nuit sans souci du quota.
+- Si le commanditaire ne répond plus : poursuivre jusqu'à la fin d'Abysses, en tranchant soi-même les choix de goût (recommandation par défaut) et en les consignant.
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état

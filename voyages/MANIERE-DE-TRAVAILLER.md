@@ -21,7 +21,7 @@ maj : 17/12/2026 23:00 (Paris)
 - À chaque module apporté par le commanditaire : un sous-agent analyse, fusionne le meilleur des versions, corrige, complète, optimise ; je relis (captures, recherche de noms), je tiens `CREDITS.md`, `BRIQUES.md`, `SOURCES-OUVERTES.md`, je commite, je pousse, je livre le HTML autonome par fichier joint, je rends compte.
 - Fichiers autonomes : hors ligne, aucune requête réseau, `</script` échappé, ouvrables en file://, lisibles à 390 px.
 - Ne jamais commiter le travail partiel d'un agent en cours ; relire avant tout commit.
-- Gros fichiers : ne pas commiter un autonome très lourd avant allègement (l'historique public garde tout à vie).
+- Gros fichiers autonomes (Astéria et tout module de plus de quelques Mo) : commiter les sources à chaque étape ; ne pousser l'autonome qu'aux étapes importantes (l'historique public garde tout à vie). Les fichiers sont toujours livrés en pièce jointe.
 
 ## 3. Méthode pour les nouveaux modules (depuis le 17/12)
 Les modules arrivent déjà fusionnés et ébauchés par un autre outil. Pour chacun :

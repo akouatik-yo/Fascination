@@ -402,6 +402,7 @@ void main(){
 
   /* ───────── LOIN : le désert jusqu'à l'horizon (Dunes seulement) ───────── */
   const BRUIT_LOIN = `
+uniform sampler2D uErg; uniform float uErgK;     // [images générées, déc. 2026] le relief de l'erg (sable-images.js)
 float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
   return mix(mix(hh(i), hh(i + vec2(1, 0)), u.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), u.x), u.y); }
@@ -412,6 +413,10 @@ float loin(vec2 p, vec2 W){
   float gauchi = vn(p * .045) * 6.;
   float c = 1. - abs(sin((p.x * .16 + gauchi + vn(p * .02) * 3.) ));
   c = pow(c, 2.2);
+  // [images générées] une carte de hauteurs d'erg (dunes transverses à face d'avalanche, ≈ 22 m d'une crête à l'autre),
+  // 110 m par image (en miroir au-delà, vers les bords et l'horizon), crêtes face à la caméra comme les cordons calculés,
+  // durcies (puissance 1,5) pour qu'elles se lisent de loin ; les cordons calculés la remplacent tant qu'elle n'est pas décodée
+  if (uErgK > 0.) c = mix(c, pow(textureLod(uErg, p / 110. + .5, 0.).r, 1.5) * 2.4, uErgK);
   float m = .45 + .55 * vn(p * .03 + 4.);
   return k * (c * 1.15 * m + vn(p * .12) * .25 + vn(p * .013) * 1.4) - .04 + (1. - k) * -.06;
 }`;

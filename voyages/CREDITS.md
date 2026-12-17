@@ -273,6 +273,7 @@ Produites avec l'outil de génération d'images d'OpenAI (Codex, compte de l'ate
 | artifice (bac à sable) | sable | sable de plage doré vu de dessus, lumière uniforme, petits coquillages, galets, brins d'algues ; rendu raccordable | 17/12/2026 | `briques/artifice/artifice-images.js` |
 | sable (Archipel) | mer de nuages | mer de nuages argentée par la lune vue de haut, horizon au tiers supérieur, trouées à lueur orangée | 17/12/2026 | `briques/sable/sable-images.js` |
 | sable (Archipel) | bronze | plaque de bronze ancien patiné au vert-de-gris, vue de face, lumière uniforme ; rendu raccordable | 17/12/2026 | `briques/sable/sable-images.js` |
+| sable (Dunes) | relief de l'erg | mer de dunes transverses vue de dessus en niveaux de gris, pente douce au vent, face d'avalanche courte, sans éclairage ; floutée et réduite à 512 × 512 | 17/12/2026 | `briques/sable/sable-images.js` |
 
 Les vignettes `medusa`, `crystal`, `ile_reference`, `ile_lastray` et `fun` de Nimbus sont tirées du rendu du module avec ces images.
 

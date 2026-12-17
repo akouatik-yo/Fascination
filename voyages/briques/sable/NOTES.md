@@ -1,12 +1,13 @@
 # Le sable — notes de fusion (lot 3, puis lot 3 bis : l'Archipel suspendu, 08/12/2026)
 
-Ouvrir `index.html` (scripts séparés) ou `sable-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`) directement en file:// : aucune étape de construction, aucun accès réseau, aucune police, aucune image. JavaScript simple (pas de modules ES), dans cet ordre :
+Ouvrir `index.html` (scripts séparés) ou `sable-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`) directement en file:// : aucune étape de construction, aucun accès réseau, aucune police ; deux images embarquées en base64 depuis décembre 2026 (voir « Images générées (décembre 2026) »). JavaScript simple (pas de modules ES), dans cet ordre :
 
 | Fichier | Rôle | Taille |
 |---|---|---|
 | `sable-noyau.js` | la simulation des Dunes, sans DOM : champ de hauteur 320 × 200, avalanches, vent, grains, gestes, état chaud ; la boucle du worker (commune aux deux scènes) ; une seule fonction `SABLE_NOYAU`, lancée dans un worker (sa source) ou dans la page (repli) | 58 Ko |
 | `sable-suspendu.js` | la simulation de l'Archipel suspendu (lot 3 bis), sans DOM : plateaux à loquet, sable et eau sur chaque plateau, bassin à strates, tourbillon, pluie, gestes, état chaud ; fonction `SABLE_SUSPENDU`, ajoutée à la source du worker | 76 Ko |
 | `sable-chaud.js` | deux états déjà formés (Dunes : 1 min de sable ; Archipel : l'instant le plus tendu entre 8 et 11 min de sable), compressés | 214 Ko |
+| `sable-images.js` | [déc. 2026] deux images générées en base64 pour l'Archipel : la mer de nuages (WebP 1280 × 720, 38 Ko) et le bronze patiné (WebP 512 × 512 raccordable, 35 Ko) | 97 Ko |
 | `sable-glsl.js` | tous les nuanceurs : relief, terrain, désert lointain, ciel, grains, air, halo, composition | 30 Ko |
 | `sable-son.js` | le son du sable, fabriqué sur l'appareil, et le souffle au micro | 16 Ko |
 | `sable-repli.js` | sans WebGL2 : les Dunes vues de dessus, l'Archipel vu de côté, en canevas 2D | 9 Ko |
@@ -234,3 +235,21 @@ Trois apports ciblés tirés de l'analyse de Nimbus (liste A, rangs A1 à A3). S
 ### Vérification
 
 `verif.js` (Dunes et Archipel, 390 × 844 et 1280 × 800, photo en marche et en pause) : **zéro erreur console, zéro requête réseau**. Instants essayés : 17/12 à 16 h 30 (couchant), à 12 h, à 8 h 45 (matin) et à 19 h 30 (nuit, premier quartier) ; 9/12 à 20 h (nouvelle Lune couchée) ; 14/07 à 13 h (plein été) ; Archipel les 17/12 (46°), 24/12 (12°, presque pleine) et 9/12 (couchée), en paysage et en portrait. Poids : +35 Ko au fichier autonome (538 603 → 573 985 octets). Les Dunes en `couchant`, `rasante` ou `lune` restent comme avant. **Supposé, non mesuré** : la fluidité sur tablette ; l'orientation de la face lunaire dans l'hémisphère sud.
+
+## Images générées (décembre 2026)
+
+Sources : `sable-images.js` (nouveau, chargé avant `sable-glsl.js` par `index.html`), `sable-glsl.js`, `sable-suspendu-rendu.js`, `sable-moteur.js` ; `sable-autonome.html` reconstruit (script d'assemblage du lot 3). Images faites avec l'outil de génération d'images d'OpenAI (voir `voyages/IMAGES-GENEREES.md`), regardées une à une, puis retravaillées hors du dépôt (scripts du bloc-notes `images-sable-artifice/outils/`).
+
+**Ce qui change (Archipel suspendu seulement)**
+- **La mer de nuages** (`mer`) : une vue de haut d'une mer de nuages sous la lune, horizon au tiers de l'image, trouées à lueur orangée. Elle remplace le bruit de la brume **au fond seulement** (`merFond`, appelée par `ciel(d, true)` : le ciel dessiné derrière tout, et les flaques) : l'azimut est porté en largeur (≈ 162° par largeur, en miroir au-delà), la hauteur sous l'horizon en hauteur ; elle dérive très lentement ; teintée par la couleur de la lumière (`uSunCol`) et un peu de la lueur de l'abîme (`uGlow`). Les reflets sur le bronze et le voile de distance gardent la brume calculée (avec l'image partout : −20 % d'images par seconde). La Lune réelle, les étoiles et le ciel restent calculés.
+- **Le bronze patiné** (`bronze`) : une plaque de bronze au vert-de-gris, rendue raccordable (mélange avec sa copie décalée d'une demi-taille), projetée sur trois plans (`bronzeTex`, une plaque ≈ 0,7 m) pour le mât, les bras, le cadre de la vitrine et les flancs des plateaux, et en plan pour leur fond sous le sable ; la rugosité suit la clarté de la plaque. La quille polie, le fer des chaînes, le sable, les strates de la vitrine, l'eau et les grains restent calculés.
+- `uMerK` et `uBronzeK` valent 0 tant que l'image n'est pas décodée : on retrouve le rendu d'avant.
+
+**Écartées ou laissées en temps réel**
+- **Les Dunes** : rien de changé. Le ciel n'est presque jamais dans le cadre et la lumière suit quatre régimes (à l'heure, couchant, rasante, lune) : un horizon photographié serait faux trois fois sur quatre. Une carte de hauteurs d'erg a été demandée pour le désert lointain : l'image rendue n'était qu'un réseau de lignes claires sur fond noir (pas un relief), **écartée** ; les cordons calculés restent.
+- **Les strates de la vitrine** et le sable des plateaux : simulés et vivants, gardés.
+
+**Poids** : `sable-autonome.html` 573 835 → 676 802 octets (+103 Ko, +18 %).
+
+**Vérifié** (Chromium sans tête, SwiftShader, 390 × 844 et 1280 × 800, autonome et `index.html`) : Dunes (couchant, lune) et Archipel, zéro erreur console, zéro requête réseau ; les Dunes sont inchangées (écart moyen 1,7 à 3,7 niveaux sur 255 entre deux captures : l'animation). Cadence de l'Archipel (390 × 844, passages alternés) : 6,8–6,9 avant, 6,2–6,8 après. Captures et planches : bloc-notes `images-sable-artifice/captures/`. **Supposé, non mesuré** : la fluidité sur tablette.
+

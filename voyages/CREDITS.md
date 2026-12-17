@@ -269,5 +269,9 @@ Produites avec l'outil de génération d'images d'OpenAI (Codex, compte de l'ate
 | nimbus (marée des méduses) | méduse | méduse bioluminescente de profil sur fond noir | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
 | nimbus (palais de givre) | givre | plaque de glace hexagonale en macro, bulles et fêlures, sur fond noir | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
 | nimbus (Belle-Île) | côte | longue île basse vue de la mer, falaises basses de granit et landes rases, détourée sur fond noir, sans mer, ciel, bâtiment ni texte | 17/12/2026 | `briques/nimbus/nimbus-images.js` |
+| artifice (décor « La baie ») | baie | petite ville portuaire en pierre la nuit, en bande basse au-delà d'une baie calme qui reflète ses lumières, ciel dégagé sans lune ni étoiles ; étalonnée, masques tirés par script | 17/12/2026 | `briques/artifice/artifice-images.js` |
+| artifice (bac à sable) | sable | sable de plage doré vu de dessus, lumière uniforme, petits coquillages, galets, brins d'algues ; rendu raccordable | 17/12/2026 | `briques/artifice/artifice-images.js` |
+| sable (Archipel) | mer de nuages | mer de nuages argentée par la lune vue de haut, horizon au tiers supérieur, trouées à lueur orangée | 17/12/2026 | `briques/sable/sable-images.js` |
+| sable (Archipel) | bronze | plaque de bronze ancien patiné au vert-de-gris, vue de face, lumière uniforme ; rendu raccordable | 17/12/2026 | `briques/sable/sable-images.js` |
 
 Les vignettes `medusa`, `crystal`, `ile_reference`, `ile_lastray` et `fun` de Nimbus sont tirées du rendu du module avec ces images.

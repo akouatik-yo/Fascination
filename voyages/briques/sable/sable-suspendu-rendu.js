@@ -90,6 +90,7 @@ void main(){
   // le fond de bronze lisse, patiné de vert-de-gris, sous le sable mince
   float pat = texture(uBruit, P * .3 + float(uK) * .17).r;
   vec3 bronze = mix(vec3(.2, .12, .055), vec3(.07, .14, .11), smoothstep(.5, .78, pat) * .7) * (.8 + .35 * texture(uBruit, P * 1.7).g);
+  bronze = mix(bronze, pow(texture(uBronze, P * 1.4 + float(uK) * .23).rgb, vec3(2.2)) * .8, uBronzeK);     // [images générées] le bronze
   float couvre = smoothstep(.0, .01, epais);
   // micro-relief des grains, stries des coulées fraîches
   vec3 nl0 = vec3(cs * n.x + sn * n.y, -sn * n.x + cs * n.y, n.z);    // normale dans le repère du plateau
@@ -184,11 +185,15 @@ void main(){
   int m = int(vM + .5);
   float pat = texture(uBruit, vW.xz * .45 + vW.y * .13).r, gr = texture(uBruit, (vW.xy + vW.zy) * 2.3).g;
   vec3 alb; float metal = 1., rug = .45;
-  if (m == 0) { alb = mix(vec3(.5, .32, .14), vec3(.12, .26, .2), smoothstep(.52, .8, pat) * .75); rug = .32 + .2 * gr; }        // bronze patiné
+  vec3 bt = bronzeTex(vW, n); float bl = dot(bt, vec3(.3, .55, .15));                                                           // [images générées] le bronze
+  if (m == 0) { alb = mix(vec3(.5, .32, .14), vec3(.12, .26, .2), smoothstep(.52, .8, pat) * .75); rug = .32 + .2 * gr;           // bronze patiné
+                alb = mix(alb, bt * 1.35, uBronzeK); rug = mix(rug, .5 - bl * 1.2, uBronzeK); }
   else if (m == 1) { alb = vec3(.16, .15, .15) * (.8 + .4 * gr); rug = .34 + .2 * pat; }                                          // fer
-  else if (m == 2) { alb = mix(vec3(.32, .21, .11), vec3(.1, .2, .17), smoothstep(.45, .8, pat) * .7); rug = .5; }               // mât, bras
+  else if (m == 2) { alb = mix(vec3(.32, .21, .11), vec3(.1, .2, .17), smoothstep(.45, .8, pat) * .7); rug = .5;                 // mât, bras
+                     alb = mix(alb, bt * 1.25, uBronzeK); rug = mix(rug, .56 - bl * 1.1, uBronzeK); }
   else if (m == 3) { alb = vec3(.78, .56, .26); rug = .22 + .1 * gr; }                                                             // quille polie
-  else if (m == 4) { alb = mix(vec3(.5, .34, .17), vec3(.2, .34, .28), smoothstep(.55, .85, pat) * .6) * (.85 + .3 * gr); rug = .4; metal = .55; }   // cadre et auge de la vitrine
+  else if (m == 4) { alb = mix(vec3(.5, .34, .17), vec3(.2, .34, .28), smoothstep(.55, .85, pat) * .6) * (.85 + .3 * gr); rug = .4; metal = .55;   // cadre et auge de la vitrine
+                     alb = mix(alb, bt * 1.15, uBronzeK); }
   else { alb = vec3(.035, .036, .045); metal = .2; rug = .25; }                                                                    // fond sombre de la vitrine
   float sh = ombrePl(vW, uSauf);
   float ao = .55 + .45 * clamp(n.y * .5 + .5, 0., 1.);

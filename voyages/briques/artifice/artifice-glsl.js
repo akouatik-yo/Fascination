@@ -251,6 +251,7 @@ void main(){
   // ───── l’éclairage des surfaces, en quart de définition (le plus cher : une boucle sur les lumières par pixel) ─────
   const FS_LUMI = V + CADRE + LUMI + `
 in vec2 vUv; uniform sampler2D uB; uniform int uMode; out vec4 o;
+uniform vec3 uProfX; uniform vec4 uProfZ, uBqX;     // la rive : seuils de colonnes et profondeurs ; barques : colonnes et profondeurs
 void main(){
   vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
   vec4 B = texture(uB, vUv);
@@ -261,9 +262,9 @@ void main(){
       vec2 q = versImg(p);
       float rangee = q.y - uHzI;
       // la profondeur d'après la nature du pixel : forêt (95 à 280 m), barques, ponton et roseaux (sur un plan à 0,4 m)
-      float zz = nat == 3. ? (q.x > 600. && q.x < 1000. ? 37.7 : 17.7)
+      float zz = nat == 3. ? (q.x > uBqX.x && q.x < uBqX.y ? uBqX.z : uBqX.w)
                : nat == 4. ? (uCamH - .4) * uFI / max(rangee, 25.)
-               : (q.x < 600. ? 95. : q.x < 1050. ? 130. : q.x < 1350. ? 280. : 160.);
+               : (q.x < uProfX.x ? uProfZ.x : q.x < uProfX.y ? uProfZ.y : q.x < uProfX.z ? uProfZ.z : uProfZ.w);
       vec3 P = monde(p, zz);
       vec3 n = nat == 4. && rangee > 340. ? normalize(vec3(0., 1.4, -1.)) : nat == 3. ? normalize(vec3(0., .6, -.8)) : vec3(0., .25, -1.);
       float wrap = nat == 1. || nat == 0. ? .35 : .25, rim = nat == 1. || nat == 0. ? B.a * 2.2 : nat == 3. ? .15 : .05;
@@ -285,6 +286,7 @@ uniform int uMode;                                  // 0 la photo, 1 le sol du b
 uniform float uT, uExpo, uHalo, uLum, uLumH, uZdev;
 uniform vec4 uK; uniform vec2 uBl; uniform vec3 uAmb;
 uniform sampler2D uLumT;                            // l’éclairage des surfaces, calculé en quart de définition
+uniform sampler2D uSable;                           // [images générées, déc. 2026] le sable de la berge, vu de dessus (texture raccordable)
 uniform vec3 uGrade;                                // la nuit de la photo : exposition, désaturation, part du bleu de lune
 uniform float uRive;                                // bac à sable : profondeur de l'eau ; rive lointaine à uZloin
 uniform vec2 uLant;                                 // la lanterne (px de photo)
@@ -510,9 +512,18 @@ void main(){
         float frR = 1. - smoothstep(.012, .035, pxm);           // les rides de vent (≈ 25 cm), de près seulement
         float rw = P.z * 24. + P.x * 7. + n1.r * 16. + n2.g * 5.;
         float ride = sin(rw);
-        vec3 n = normalize(vec3((n2.g - .5) * .4 * fr + (n1.g - .5) * .7 + (n0.g - .5) * 1.8 + cos(rw) * .1 * frR, 1.,
-                                (n2.b - .5) * .4 * fr + (n1.b - .5) * .7 + (n0.b - .5) * 1.8 + cos(rw) * .3 * frR + cos(P.z * 2.6 + n1.r * 7.) * .12 * fr));
-        vec3 alb = mix(vec3(.62, .54, .41), vec3(.45, .39, .3), smoothstep(.3, .75, n1.a)) * (.86 + .26 * n2.r * fr + .05 * ride * frR);
+        // l'albédo : une texture de sable de plage (grains, coquillages, petits galets, brins d'algues), lue à deux échelles
+        // et deux orientations mêlées au gré d'un bruit lent (pour casser la répétition)
+        vec2 sa = P.xz / 1.6, sb = mat2(.87, .5, -.5, .87) * P.xz / 2.7 + .37;
+        float lsa = clamp(log2(pxm * 512. / 1.6), 0., 9.), lsb = clamp(log2(pxm * 512. / 2.7), 0., 9.);
+        float ms = smoothstep(.35, .65, n0.r);
+        // (une seule lecture là où une seule échelle se voit : le rendu sans carte graphique paie chaque lecture)
+        vec3 ts = ms < .99 ? lin(textureLod(uSable, sa, lsa).rgb) : vec3(0.);
+        if (ms > .01) ts = mix(ts, lin(textureLod(uSable, sb, lsb).rgb), ms);
+        vec3 n = normalize(vec3((n2.g - .5) * .4 * fr + (n1.g - .5) * .7 + (n0.g - .5) * 1.8 + cos(rw) * .04 * frR, 1.,
+                                (n2.b - .5) * .4 * fr + (n1.b - .5) * .7 + (n0.b - .5) * 1.8 + cos(rw) * .1 * frR + cos(P.z * 2.6 + n1.r * 7.) * .12 * fr));
+        // puis les variations de grande échelle (sable plus ou moins tassé), un peu plus clair que la texture de jour
+        vec3 alb = ts * 1.18 * mix(1., .84, smoothstep(.3, .75, n1.a)) * (.92 + .14 * n2.r * fr + .03 * ride * frR);
         float humide = smoothstep(bord - 9., bord - .6, z + (n1.r - .5) * 5.);
         float lg = max(1., pxm * 4.);                                      // au loin, un liseré d'au moins quelques pixels
         float trempe = smoothstep(rive - 1.2 * lg - .6, rive + vague - .2, z);    // ce que la vague vient de mouiller
@@ -524,8 +535,8 @@ void main(){
         // galets et coquillages : de petits points clairs qui accrochent la lune et les feux
         vec2 cg = floor(P.xz * 7.); float hg = alea(cg + 17.3);
         vec2 fg = fract(P.xz * 7.) - .5 - (vec2(alea(cg + 2.1), alea(cg + 5.9)) - .5) * .5;
-        float coq = step(.965, hg) * smoothstep(.16, .06, length(fg)) * fr * (1. - laisse);
-        alb = mix(alb, vec3(.82, .8, .74), coq * .8);
+        float coq = step(.975, hg) * smoothstep(.16, .06, length(fg)) * fr * (1. - laisse);
+        alb = mix(alb, vec3(.82, .8, .74), coq * .6);
         // l'ombre de la barque, et la lanterne posée à sa proue (sa lumière vacille sur le sable)
         float ob = smoothstep(1.6, .2, max(abs(P.x - BQX - BQL * .5) - BQL * .5, 0.) + max(BQZ - .3 - z, z - BQZ - .9) * 1.4);
         alb *= 1. - .45 * ob;

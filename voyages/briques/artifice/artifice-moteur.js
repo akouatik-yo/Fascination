@@ -20,9 +20,18 @@
     // barques : centre du pont (px de photo), profondeur (m) — d'après leur ligne de flottaison
     barques: [{ nom: 'barque de gauche', px: 345, z: 17.7, y: 0.45 }, { nom: 'barque du milieu', px: 828, z: 37.7, y: 0.4 }, { nom: 'barque de droite', px: 1440, z: 17.7, y: 0.45 }],
     // cadrage : ce qu'il faut garder à l'écran en portrait (px de photo)
-    cle: [430, 1180] };
+    cle: [430, 1180],
+    // profondeur (m) de la rive selon la colonne (px de photo : seuils, puis profondeurs) ; barques : colonnes et profondeurs
+    prof: { x: [600, 1050, 1350], z: [95, 130, 280, 160] }, bq: [600, 1000, 37.7, 17.7] };
+  // [Images générées, déc. 2026] la baie : une petite ville de l'autre côté de l'eau (image générée, voir NOTES.md) ;
+  // pas de barque ni de premier plan ; la rive (rangée 547) à ≈ 420 m, l'horizon 5,6 px plus haut ; les bombes partent des collines, derrière
+  const PHOTO_BAIE = { W: 1672, H: 941, hz: 541, F: 1300, cx: 836, camH: 1.8, lanterne: [-1e5, -1e5], barques: [], cle: [760, 1370],
+    prof: { x: [1e5, 1e5, 1e5], z: [420, 420, 420, 420] }, bq: [0, 0, 40, 40] };
+  const PHOTOS = { etang: PHOTO, baie: PHOTO_BAIE };
   const DECORS = {
     etang: { nom: 'L’étang', sous: 'forêt, barques, ponton et sa lanterne', photo: true, zTirs: [520, 640], zLoin: 580, zDevant: 88, zBarges: 76,
+      amb: [0.0016, 0.0022, 0.0042] },
+    baie: { nom: 'La baie', sous: 'une petite ville de l’autre côté de l’eau', photo: true, image: 'baie', zTirs: [560, 700], zLoin: 630, zDevant: 88, zBarges: 76,
       amb: [0.0016, 0.0022, 0.0042] },
     plage: { nom: 'La plage', sous: 'le bac à sable, sur la berge de l’étang', photo: false, sol: true, zLoin: 260, zDevant: 1e6, amb: [0.0034, 0.0044, 0.0085] },
     noir: { nom: 'Noir', sous: '', photo: false, noir: true, zLoin: 400, zDevant: 0, amb: [0, 0, 0] },
@@ -31,6 +40,7 @@
   function creer(hote, reglages) {
     reglages = Object.assign({ decor: 'etang', halo: 1, fumee: 1, trainee: 1, qualite: 'normale', pause: false, spectacle: true, vitesse: 1, camera: null }, reglages || {});
     const C = window.ARTIFICE_COULEURS, PZ = PIECES();
+    let PHOTO = PHOTOS.etang;                          // la photo du décor courant (l'étang aussi pour le bac à sable)
     const auto = !!navigator.webdriver;
     let canvas = document.createElement('canvas');
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
@@ -61,17 +71,17 @@
     (function charger() {
       const src = window.ARTIFICE_IMAGES || {};
       let n = 0;
-      const fini = () => { if (++n === 2) { IMG.pret = true; texPhoto = null; } };
-      for (const k of ['photo', 'masq']) {
-        if (!src[k]) { n++; continue; }
-        const im = new Image(); im.onload = fini; im.onerror = () => { console.warn('artifice : image illisible', k); n++; }; im.src = src[k]; IMG[k] = im;
+      const fini = () => { if (++n === 5) { IMG.pret = true; texs = null; } };
+      for (const k of ['photo', 'masq', 'photoBaie', 'masqBaie', 'sable']) {
+        if (!src[k]) { fini(); continue; }
+        const im = new Image(); im.onload = fini; im.onerror = () => { console.warn('artifice : image illisible', k); fini(); }; im.src = src[k]; IMG[k] = im;
       }
     })();
 
     // ───── WebGL : programmes ─────
     const P = {};
     let vaoSegC, vaoSegL, vaoSegS, vboC, vboL, vboS, vaoFum, vboFum, vaoVide, texBruit, vaoObj, vboObj;
-    let texPhoto = null, texMasq = null, texAtlas = null, atlasN = [1, 1], atlasSrc = null;
+    let texPhoto = null, texMasq = null, texs = null, texAtlas = null, atlasN = [1, 1], atlasSrc = null;
     const OBJ_MAX = 512, objBuf = new Float32Array(OBJ_MAX * 16);
     let objN = 0;
     function prog(vs, fs) {
@@ -111,7 +121,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
       return t;
     }
-    function texImage(im, mip) {
+    function texImage(im, mip, repete) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
@@ -119,19 +129,31 @@
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
       if (mip) gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const enr = repete ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, enr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, enr);
       return t;
     }
     let provisoire = false;
     function texturesImages() {
-      if (texPhoto && !(provisoire && IMG.pret)) return;
+      if (texs && !(provisoire && IMG.pret)) { choisirTex(); return; }
       const vide = new Uint8Array([20, 30, 60, 255]);
       const un = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, vide); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); return t; };
-      if (texPhoto) { gl.deleteTexture(texPhoto); gl.deleteTexture(texMasq); }
+      if (texs) { for (const k of ['etang', 'baie']) if (texs[k]) { gl.deleteTexture(texs[k][0]); gl.deleteTexture(texs[k][1]); } gl.deleteTexture(texs.sable); }
       provisoire = !IMG.pret;
-      texPhoto = IMG.pret && IMG.photo && IMG.photo.naturalWidth ? texImage(IMG.photo, true) : un();
-      texMasq = IMG.pret && IMG.masq && IMG.masq.naturalWidth ? texImage(IMG.masq, false) : un();
+      const ok = (im) => IMG.pret && im && im.naturalWidth;
+      texs = {};
+      // chaque photo n'est envoyée à la carte qu'au premier usage (la baie ne coûte rien tant qu'on ne la choisit pas)
+      texs.sable = ok(IMG.sable) ? texImage(IMG.sable, true, true) : un();
+      gl.bindTexture(gl.TEXTURE_2D, texs.sable); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, ok(IMG.sable) ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR);
+      texs.faire = (k) => { const [ip, im] = k === 'baie' ? [IMG.photoBaie, IMG.masqBaie] : [IMG.photo, IMG.masq]; texs[k] = [ok(ip) ? texImage(ip, true) : un(), ok(im) ? texImage(im, false) : un()]; };
+      choisirTex();
       decorCuit = null;
+    }
+    // la photo et les masques du décor courant (l'étang pour le bac à sable)
+    function choisirTex() {
+      const k = (vue && vue.decor.image) || 'etang';
+      if (!texs[k]) { texs.faire(k); decorCuit = null; }
+      texPhoto = texs[k][0]; texMasq = texs[k][1];
     }
     function initGL() {
       flottant = !!gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend');
@@ -160,7 +182,7 @@
       vaoVide = gl.createVertexArray();
       gl.bindVertexArray(null);
       texBruit = bruit(256);
-      texPhoto = null; texMasq = null; if (atlasSrc) texAtlas = texImage(atlasSrc.canvas, true);
+      texPhoto = null; texMasq = null; texs = null; if (atlasSrc) texAtlas = texImage(atlasSrc.canvas, true);
     }
     function cible(w, h, hdr, filtre) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -199,6 +221,7 @@
 
     function calculerVue() {
       const D = DECORS[reglages.decor] || DECORS.etang;
+      PHOTO = PHOTOS[D.image || 'etang'];
       const portrait = W < H;
       vueId++;
       let f, cx, y0, camH, cad = null, zref;
@@ -491,6 +514,7 @@
         gl.uniform2f(p.u.uRes, W, H); gl.uniform1f(p.u.uF, vue.f); gl.uniform1f(p.u.uCx, vue.cx); gl.uniform1f(p.u.uY0, vue.y0); gl.uniform1f(p.u.uCamH, vue.camH);
         gl.uniform1f(p.u.uZloin, vue.decor.zLoin); gl.uniform4fv(p.u.uLp, lp); gl.uniform4fv(p.u.uLc, lc); gl.uniform1i(p.u.uNL, nL);
         gl.uniform1f(p.u.uFI, PHOTO.F); gl.uniform1f(p.u.uHzI, PHOTO.hz); gl.uniform1f(p.u.uCxI, PHOTO.cx); uniformesCadre(p);
+        if (p.u.uProfX) { const pf = PHOTO.prof; gl.uniform3f(p.u.uProfX, pf.x[0], pf.x[1], pf.x[2]); gl.uniform4f(p.u.uProfZ, pf.z[0], pf.z[1], pf.z[2], pf.z[3]); gl.uniform4f(p.u.uBqX, PHOTO.bq[0], PHOTO.bq[1], PHOTO.bq[2], PHOTO.bq[3]); }
       };
       if (modeDecor() !== 2) {
         const pl = P.lumi; plein(pl, T.lum); tex(pl.u.uB, 0, T.b.t); gl.uniform1i(pl.u.uMode, modeDecor()); uniLum(pl);
@@ -500,6 +524,7 @@
       const p = P.compo; plein(p, null);
       tex(p.u.uS, 0, T.s.t); tex(p.u.uH, 1, T.haut[0].t); tex(p.u.uE, 2, T.haut[3].t); tex(p.u.uFum, 3, T.fum.t);
       tex(p.u.uB, 4, T.b.t); tex(p.u.uBruit, 5, texBruit); tex(p.u.uPhoto, 6, texPhoto); tex(p.u.uMasq, 7, texMasq); tex(p.u.uObj, 8, T.obj.t); tex(p.u.uLumT, 9, T.lum.t);
+      if (p.u.uSable) tex(p.u.uSable, 10, texs.sable);
       gl.uniform1i(p.u.uMode, modeDecor());
       gl.uniform2f(p.u.uRes, W, H); gl.uniform1f(p.u.uF, vue.f); gl.uniform1f(p.u.uCx, vue.cx); gl.uniform1f(p.u.uY0, vue.y0); gl.uniform1f(p.u.uCamH, vue.camH);
       gl.uniform1f(p.u.uT, tCour % 1000); gl.uniform1f(p.u.uExpo, 1.05 * expo); gl.uniform1f(p.u.uLum, 1 / g8); gl.uniform1f(p.u.uLumH, 1);
@@ -537,10 +562,11 @@
       const c = c2d;
       c.globalCompositeOperation = 'source-over';
       c.fillStyle = '#03050b'; c.fillRect(0, 0, W, H);
-      if (vue.cad && IMG.photo && IMG.photo.naturalWidth) {
+      const IP = vue.decor.image === 'baie' ? IMG.photoBaie : IMG.photo;
+      if (vue.cad && IP && IP.naturalWidth) {
         const s = vue.cad.s, top = -vue.cad.oy * s;
         if (top > 0) { const g = c.createLinearGradient(0, 0, 0, top); g.addColorStop(0, '#02040b'); g.addColorStop(1, '#050f24'); c.fillStyle = g; c.fillRect(0, 0, W, top + 1); }
-        c.globalAlpha = 0.55; c.drawImage(IMG.photo, -vue.cad.ox * s, top, PHOTO.W * s, PHOTO.H * s); c.globalAlpha = 1;
+        c.globalAlpha = 0.55; c.drawImage(IP, -vue.cad.ox * s, top, PHOTO.W * s, PHOTO.H * s); c.globalAlpha = 1;
       } else if (vue.decor.sol) {
         const g = c.createLinearGradient(0, 0, 0, vue.y0); g.addColorStop(0, '#04060e'); g.addColorStop(1, '#0d1424'); c.fillStyle = g; c.fillRect(0, 0, W, vue.y0);
         c.fillStyle = '#0b0d12'; c.fillRect(0, vue.y0, W, H - vue.y0);

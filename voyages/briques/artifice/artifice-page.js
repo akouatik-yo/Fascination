@@ -15,12 +15,14 @@
   memo.cfg = memo.cfg || {};
   const params = new URLSearchParams(location.search);
   const R = {
-    decor: 'etang', halo: memo.halo != null ? memo.halo : 1, fumee: memo.fumee != null ? memo.fumee : 1, nuit: memo.nuit != null ? memo.nuit : 0.42,
+    decor: params.get('decor') === 'baie' || (memo.decor === 'baie' && !params.get('decor')) ? 'baie' : 'etang', halo: memo.halo != null ? memo.halo : 1, fumee: memo.fumee != null ? memo.fumee : 1, nuit: memo.nuit != null ? memo.nuit : 0.42,
     trainee: memo.trainee != null ? memo.trainee : 1, qualite: params.get('qualite') || memo.qualite || 'normale', spectacle: params.get('spectacle') !== '0',
     forcer2D: params.get('rendu') === '2d', sansPrechauffe: params.get('prechauffe') === '0',
     lune: params.get('lune') || memo.lune || 'reelle',
   };
   const M = window.ARTIFICE.creer($('scene'), R);
+  let decorCour = R.decor;
+  const decorVoulu = () => decorCour;
   let pieceCour = memo.piece && MAG.PAR_ID[memo.piece] ? memo.piece : 'pivoine';
   let sonVoulu = memo.son !== false;
   let espace = 'spectacle';
@@ -173,7 +175,7 @@
     $('zBac').hidden = e !== 'bac'; $('vueBac').hidden = e !== 'bac';
     if (e === 'magasin') ouvrirMagasin();
     if (e === 'bac' && avant !== 'bac') entrerBac();
-    if (e !== 'bac' && avant === 'bac') { AB.activer(false); M.regler({ decor: 'etang', spectacle: memo.spectacleAuto !== false && e === 'spectacle' }); }
+    if (e !== 'bac' && avant === 'bac') { AB.activer(false); M.regler({ decor: decorVoulu(), spectacle: memo.spectacleAuto !== false && e === 'spectacle' }); }
     if (e !== 'compositeur' && avant === 'compositeur') AC.activer(false);
     if (e === 'compositeur' && avant !== 'compositeur') { M.regler({ spectacle: false, pause: false }); M.sim.vider(); M.effacerTraces(); AC.activer(true); }
     if (e === 'spectacle') M.regler({ spectacle: memo.spectacleAuto !== false });
@@ -516,6 +518,14 @@
     if (b.dataset.v === 'reelle' && c && !c.visible && espace !== 'compositeur') bulle('La Lune est couchée' + (c.leve ? ' : elle se lèvera à ' + window.CIEL_REEL.heure(c.leve) : ''));
   };
   majLune(); setInterval(() => { if (!$('panneau').hidden) majLune(); }, 30000);
+  // [Images générées, déc. 2026] le décor des feux : l'étang ou la baie (le bac à sable garde sa plage)
+  function majDecor() { for (const b of $('segDecor').children) b.setAttribute('aria-pressed', b.dataset.v === decorVoulu()); }
+  for (const b of $('segDecor').children) b.onclick = () => {
+    decorCour = memo.decor = b.dataset.v; garder(); majDecor();
+    if (espace !== 'bac') M.regler({ decor: decorVoulu() });
+    bulle(b.dataset.v === 'baie' ? 'La baie : une petite ville de l’autre côté de l’eau' : 'L’étang : la forêt, les barques et le ponton');
+  };
+  majDecor();
   for (const b of $('segQ').children) b.onclick = () => { M.regler({ qualite: b.dataset.v }); memo.qualite = b.dataset.v; garder(); majQ(); };
   function majQ() { for (const b of $('segQ').children) b.setAttribute('aria-pressed', b.dataset.v === M.reglages().qualite); }
   $('bPause').onclick = () => { const p = !M.reglages().pause; M.regler({ pause: p }); $('bPause').textContent = p ? 'Reprendre' : 'Pause'; };

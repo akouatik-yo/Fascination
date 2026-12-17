@@ -199,6 +199,28 @@
       return t;
     })();
     gl.bindVertexArray(null);
+    // [Images générées, déc. 2026] la mer de nuages et le bronze patiné de l'Archipel (sable-images.js) : un texel neutre
+    // en attendant le décodage ; uMerK = 0 tant que la mer n'est pas là (le bruit d'origine prend le relais)
+    const IMGS = { mer: null, bronze: null, merOk: false, bronzeOk: false };
+    const texVide = (rgba) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); return t; };
+    IMGS.mer = texVide([30, 40, 60, 255]); IMGS.bronze = texVide([140, 92, 46, 255]);
+    for (const k of ['mer', 'bronze']) {
+      const src = (window.SABLE_IMAGES || {})[k]; if (!src) continue;
+      const im = new Image();
+      im.onload = () => {
+        if (gl.isContextLost()) return;
+        gl.bindTexture(gl.TEXTURE_2D, IMGS[k]);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        const enr = k === 'bronze' ? gl.REPEAT : gl.MIRRORED_REPEAT;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, enr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, k === 'bronze' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+        IMGS[k + 'Ok'] = true;
+      };
+      im.onerror = () => console.warn('sable : image illisible', k);
+      im.src = src;
+    }
     const lierBruit = (P) => { if (P.u.uBruit) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tBruit); gl.uniform1i(P.u.uBruit, 6); } };
     const RS = window.SABLE_SUSPENDU_RENDU ? window.SABLE_SUSPENDU_RENDU.creer(gl, { G, prog, tex, lineaire, uScene: (P, s) => uScene(P, s), lierBruit }) : null;
 
@@ -248,6 +270,8 @@
       if (u.uHor) gl.uniform3fv(u.uHor, s.L.hor); if (u.uBounce) gl.uniform3fv(u.uBounce, s.L.bounce); if (u.uGlow) gl.uniform3fv(u.uGlow, s.glow);
       if (u.uMist) gl.uniform3fv(u.uMist, s.mist);
       if (u.uBruit) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tBruit); gl.uniform1i(u.uBruit, 6); }
+      if (u.uMer) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, IMGS.mer); gl.uniform1i(u.uMer, 9); gl.uniform1f(u.uMerK, IMGS.merOk && s.images !== false ? 1 : 0); }
+      if (u.uBronze) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, IMGS.bronze); gl.uniform1i(u.uBronze, 10); gl.uniform1f(u.uBronzeK, IMGS.bronzeOk && s.images !== false ? 1 : 0); }
       if (u.uPal) gl.uniform3fv(u.uPal, s.pal); if (u.uBed) gl.uniform3fv(u.uBed, s.bed);
       if (u.uCam) gl.uniform3fv(u.uCam, s.cam); if (u.uTime) gl.uniform1f(u.uTime, s.t);
       if (u.uScene) gl.uniform1f(u.uScene, s.scene === 'archipel' ? 1 : 0);

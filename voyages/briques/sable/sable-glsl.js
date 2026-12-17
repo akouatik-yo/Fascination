@@ -44,6 +44,13 @@ uniform vec3 uCam; uniform float uTime, uScene, uFogK, uHaze;
 #endif
 uniform vec2 uWorld;
 #ifdef SUSPENDU
+uniform sampler2D uMer, uBronze; uniform float uMerK, uBronzeK;     // [images générées, déc. 2026] (sable-images.js)
+// le bronze patiné, projeté sur trois plans (une plaque ≈ 0,7 m), en linéaire
+vec3 bronzeTex(vec3 p, vec3 n){
+  vec3 w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z;
+  vec3 c = texture(uBronze, p.zy * 1.4).rgb * w.x + texture(uBronze, p.xz * 1.4 + .31).rgb * w.y + texture(uBronze, p.xy * 1.4 + .67).rgb * w.z;
+  return pow(c, vec3(2.2));
+}
 // les plateaux suspendus comme écrans à la lune : rectangle incliné, pénombre qui grandit avec la distance
 uniform vec4 uPlA[5];   // pivot (x, y, z), inclinaison
 uniform vec4 uPlB[5];   // demi-largeur, demi-profondeur
@@ -100,6 +107,21 @@ vec3 merBrume(vec3 d){
   return froid + chaud + uMist * .15;
 #endif
 }
+#ifdef SUSPENDU
+// [images générées, déc. 2026] le fond seulement (le ciel dessiné derrière tout) : la mer de nuages photographiée, vue de
+// haut (horizon au tiers de l'image) ; l'azimut en largeur (≈ 162° par largeur, en miroir au-delà), la hauteur sous
+// l'horizon en hauteur ; elle dérive très lentement. Reflets et voile gardent la brume calculée, moins chère.
+vec3 merFond(vec3 d){
+  vec3 proc = merBrume(d);
+  if (uMerK <= 0.) return proc;
+  float loinH = smoothstep(.25, .0, -d.y);
+  float az = atan(d.x, -d.z), dep = atan(max(-d.y, 0.), length(d.xz) + 1e-4);
+  vec2 uv = vec2(.5 + az * .3535 + uTime * .0005, .3333 + dep * .6285);
+  vec3 im = pow(textureLod(uMer, vec2(uv.x, min(uv.y, .995)), 0.).rgb, vec3(2.2));
+  vec3 img = im * uSunCol * vec3(.3, .29, .27) + uGlow * .015 * (1. - loinH * .7) + vec3(.002, .003, .005);
+  return mix(proc, img, uMerK * mix(.5, 1., smoothstep(-.005, -.04, d.y)));
+}
+#endif
 #ifdef ARCHIPEL
 // [Lot 5] la lune d'après sa phase réelle : disque éclairé du côté du soleil (terminateur adouci), mers, lumière cendrée, halo.
 // Le disque est dessiné autour de uMoonDir (qui peut différer de la direction de la lumière : le décor garde son éclairage d'origine) ;
@@ -143,7 +165,11 @@ vec3 ciel(vec3 d, bool disque){
   if (disque) c += uSunCol * 26. * smoothstep(.99955, .99975, s);
 #endif
 #ifdef ARCHIPEL
+#ifdef SUSPENDU
+  c = mix(c, disque ? merFond(d) : merBrume(d), smoothstep(.04, -.12, y));     // sous l'horizon : la mer de brume (la photographiée au fond)
+#else
   c = mix(c, merBrume(d), smoothstep(.04, -.12, y));     // sous l'horizon : la mer de brume
+#endif
 #endif
   return c;
 }

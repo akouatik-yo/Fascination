@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#101015">
+<meta name="color-scheme" content="dark">
+<title>Banc Lumière</title>
+<link rel="stylesheet" href="lumiere.css">
+</head>
+<body>
+<!-- Banc d'essai : monte l'espace Éclairer seul (Lumiere.monter), sans Résonance. Marche en file://. -->
+<div id="root"></div>
+<script src="preact.min.js"></script>
+<script src="lumiere-socle.js"></script>
+<script src="lumiere-traces.js"></script>
+<script src="lumiere-images.js"></script>
+<script src="lumiere-notices.js"></script>
+<script src="lumiere-exemples.js"></script>
+<script src="lumiere-bibliotheques.js"></script>
+<script src="lumiere-icones.js"></script>
+<script src="lumiere-lasers.js"></script>
+<script src="lumiere-modele.js"></script>
+<script src="lumiere-moteur-v1.js"></script>
+<script src="lumiere-rendu.js"></script>
+<script src="lumiere-moteur-v2.js"></script>
+<script src="lumiere-volume.js"></script>
+<script src="lumiere-affichage.js"></script>
+<script src="lumiere-musiques.js"></script>
+<script src="lumiere-programmes-base.js"></script>
+<script src="lumiere-programmes-un.js"></script>
+<script src="lumiere-programmes-deux.js"></script>
+<script src="lumiere-programmes.js"></script>
+<script src="lumiere-interface.js"></script>
+<script src="lumiere-atelier.js"></script>
+<script src="lumiere-dialogues.js"></script>
+<script src="lumiere-laser.js"></script>
+<script src="lumiere-conduite.js"></script>
+<script src="lumiere-console.js"></script>
+<script src="lumiere-catalogue.js"></script>
+<script src="lumiere-spectacles.js"></script>
+<script src="lumiere-monter.js"></script>
+<script>
+  // Mode scène seule : banc-lumiere.html?scene (canvas plein écran piloté par Lumiere.creerScene)
+  if (location.search.includes('scene')) {
+    document.getElementById('root').innerHTML = '<canvas id="cv" style="width:100%;height:100vh;display:block"></canvas>';
+    Promise.all([Lumiere.interne.rendu.preparerTraces(Lumiere.donnees.traces)]).then(() => {
+      const cv = document.getElementById('cv');
+      const scene = Lumiere.creerScene(cv);
+      scene.appliquer({ room: 'concert', haze: 0.4, groups: [], rigs: [] });
+      window.__scene = scene;
+      const boucle = (ms) => { scene.dessiner(ms / 1000); requestAnimationFrame(boucle); };
+      requestAnimationFrame(boucle);
+    });
+  } else {
+    window.__lumiere = Lumiere.monter(document.getElementById('root'), {});
+  }
+</script>
+</body>
+</html>

@@ -883,9 +883,18 @@ const CORPS_TEXTURES = [
   "uranus",
   "neptune",
 ];
+/* Cartes générées des mondes inventés de Nyx (asteria-images-mondes.js) : tant qu'une carte est vide, le monde garde
+   sa surface procédurale (FabriqueAstres.createSurfaceMaterial). */
+const CARTES_NYX = {
+  cinder: typeof IMG_CARTE_CINDER == "string" ? IMG_CARTE_CINDER : "",
+  pelagos: typeof IMG_CARTE_PELAGOS == "string" ? IMG_CARTE_PELAGOS : "",
+  mira: typeof IMG_CARTE_MIRA == "string" ? IMG_CARTE_MIRA : "",
+};
+const aCarte = (id) => CORPS_TEXTURES.includes(id) || !!CARTES_NYX[id];
 function materiauPlaneteTexturee(c, t) {
   const A = c === "earth",
-    n = CORPS_TEXTURES.indexOf(c) >= 5;
+    n = CORPS_TEXTURES.indexOf(c) >= 5 || c === "pelagos",
+    braise = c === "cinder";
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -928,8 +937,11 @@ function materiauPlaneteTexturee(c, t) {
        : `
  float relief=dot(dFdx(al)+dFdy(al)*.4,vec3(.3));
  c*=clamp(1.+relief*1.7,.76,1.31);
+ ${braise ? "c+=vec3(1.,.32,.06)*smoothstep(.12,.4,al.r-al.g)*(1.-dawn)*.8;" : ""}
  `
  }
+ // limbe adouci sur un ou deux pixels : moins de marches sur le bord du disque (pas d'anticrénelage matériel)
+ c*=smoothstep(0.,1.6*fwidth(mu)+1e-4,mu);
  gl_FragColor=vec4(c,1.);
  }`,
   });
@@ -939,7 +951,7 @@ function cacheTexturesPlanetes() {
   return {
     get: (t) => {
       if (!c.has(t)) {
-        let A = chargerTextureCiel(t);
+        let A = CARTES_NYX[t] ? new THREE.TextureLoader().load(CARTES_NYX[t]) : chargerTextureCiel(t);
         ((A.wrapS = THREE.RepeatWrapping), c.set(t, A));
       }
       return c.get(t);
@@ -1086,6 +1098,66 @@ const W2 = `
     return v;
   }
 `;
+/* Segments doux (brique `feu` 2) : une orbite est un ruban de largeur fixe à l'écran (en pixels), dont l'énergie
+   s'étale sur le travers avec un profil doux. Plus de marches d'escalier, à toute définition, sans anticrénelage. */
+function ligneDouce(points, couleur, opacite, largeurPx = 1.6) {
+  const n = points.length,
+    pos = new Float32Array(n * 2 * 3),
+    autre = new Float32Array(n * 2 * 3),
+    cote = new Float32Array(n * 2),
+    idx = [];
+  for (let i = 0; i < n; i++) {
+    const a = points[i],
+      b = points[(i + 1) % n].distanceToSquared(a) > 1e-14 ? points[(i + 1) % n] : points[(i + n - 1) % n],
+      sgn = b === points[(i + 1) % n] ? 1 : -1;
+    for (let k = 0; k < 2; k++) {
+      (pos.set([a.x, a.y, a.z], (i * 2 + k) * 3), autre.set([b.x, b.y, b.z], (i * 2 + k) * 3), (cote[i * 2 + k] = (k ? 1 : -1) * sgn));
+    }
+    i < n - 1 && idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  (g.setAttribute("position", new THREE.BufferAttribute(pos, 3)),
+    g.setAttribute("autre", new THREE.BufferAttribute(autre, 3)),
+    g.setAttribute("cote", new THREE.BufferAttribute(cote, 1)),
+    g.setIndex(idx));
+  const m = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uCouleur: { value: new THREE.Color(couleur) },
+      uOpacite: { value: opacite },
+      uRes: { value: new THREE.Vector2(1280, 800) },
+      uLargeur: { value: largeurPx },
+    },
+    vertexShader: `
+ attribute vec3 autre; attribute float cote;
+ uniform vec2 uRes; uniform float uLargeur;
+ varying float vCote; varying float vFond;
+ void main(){
+   vec4 a = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+   vec4 b = projectionMatrix * modelViewMatrix * vec4(autre, 1.0);
+   vec2 sa = a.xy / max(a.w, 1e-4) * uRes * 0.5, sb = b.xy / max(b.w, 1e-4) * uRes * 0.5;
+   vec2 d = sb - sa; float l = length(d);
+   vec2 nrm = l > 1e-5 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
+   float w = uLargeur + 1.5;                 // demi-largeur + marge du profil doux
+   a.xy += nrm * cote * w / (uRes * 0.5) * a.w;
+   vCote = cote * w; vFond = uLargeur;
+   gl_Position = a;
+ }`,
+    fragmentShader: `
+ uniform vec3 uCouleur; uniform float uOpacite;
+ varying float vCote; varying float vFond;
+ void main(){
+   float x = abs(vCote);
+   // énergie conservée : un trait plus fin qu'un pixel s'éclaircit au lieu de clignoter
+   float k = (1.0 - smoothstep(max(vFond - 0.9, 0.0), vFond + 0.9, x)) * min(1.0, vFond);
+   gl_FragColor = vec4(uCouleur * uOpacite * k, 1.0);
+ }`,
+  });
+  return new THREE.Mesh(g, m);
+}
 class FabriqueAstres {
   constructor(t) {
     this.quality = t;
@@ -1103,7 +1175,7 @@ class FabriqueAstres {
     ((A.name = t.id), (A.userData.bodyId = t.id));
     const n = rayonAffiche(t),
       p = this.quality === "tablet" ? this.sphereTablet : this.sphereHigh,
-      l = CORPS_TEXTURES.includes(t.id)
+      l = aCarte(t.id)
         ? materiauPlaneteTexturee(t.id, this.textures.get)
         : t.kind === "star"
           ? this.createStarMaterial(t)
@@ -1731,38 +1803,25 @@ class SceneSysteme {
         t.orbitLine.material.dispose(),
         (t.orbitLine = undefined));
     for (const t of this.system.planets) {
-      const n = traceOrbite(this.systemId, t, this.date, false, 180).map((u) => {
+      const n = traceOrbite(this.systemId, t, this.date, false, 240).map((u) => {
           const o = u.length();
           return o > 1e-8 ? u.clone().multiplyScalar(N2(o, this.scaleMode) / o) : u.clone();
         }),
-        p = new THREE.BufferGeometry().setFromPoints(n),
-        l = new THREE.LineLoop(
-          p,
-          new THREE.LineBasicMaterial({
-            color: new THREE.Color(t.accent),
-            transparent: true,
-            opacity: 0.2,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-          }),
-        );
-      ((l.name = `orbit-${t.id}`), this.root.add(l), (this.records.get(t.id).orbitLine = l));
+        l = ligneDouce(n, t.accent, 0.24, 0.6);
+      ((l.frustumCulled = false),
+        (l.name = `orbit-${t.id}`), this.root.add(l), (this.records.get(t.id).orbitLine = l));
       for (const u of t.moons) {
         const o = traceOrbite(this.systemId, u, this.date, true, 96),
           i = (u.orbit?.a ?? 384400) / vg,
           g = i > 0 ? U2(u, t) / i : 1,
-          d = new THREE.BufferGeometry().setFromPoints(o.map((I) => I.clone().multiplyScalar(g))),
-          O = new THREE.LineLoop(
-            d,
-            new THREE.LineBasicMaterial({
-              color: new THREE.Color(u.accent),
-              transparent: true,
-              opacity: 0.16,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending,
-            }),
+          O = ligneDouce(
+            o.map((I) => I.clone().multiplyScalar(g)),
+            u.accent,
+            0.2,
+            0.55,
           );
-        ((O.name = `moon-orbit-${u.id}`),
+        ((O.frustumCulled = false),
+          (O.name = `moon-orbit-${u.id}`),
           this.records.get(t.id).group.add(O),
           (this.records.get(u.id).orbitLine = O));
       }
@@ -1973,7 +2032,9 @@ class SceneSysteme {
         this.selectionHalo.scale.setScalar(rayonAffiche(p.def) * 1.28),
         this.selectionHalo.material.color.set(p.def.accent))
       : (this.selectionHalo.visible = false),
-      this.updateLabels(),
+      this.updateLabels());
+    const res = n.getDrawingBufferSize(this.tmpRes || (this.tmpRes = new THREE.Vector2()));
+    (this.root.traverse((o) => o.material?.uniforms?.uRes && o.material.uniforms.uRes.value.copy(res)),
       n.render(this.scene, this.camera));
   }
   updateLabels() {
@@ -2519,75 +2580,16 @@ class SceneDiverse {
       );
       ((V.scale.x = 1.6), this.root.add(V));
     } else if (U === "stars") this.setOption("profile", 0);
-    else if (U === "m13")
-      for (let V = 0; V < 38e3; V++) {
-        let J = 0.06 + p() ** 2 * 3.25,
-          C = p() * 6.28,
-          y = Math.acos(2 * p() - 1);
-        b(
-          J * i(C) * g(y),
-          J * g(C) * g(y),
-          J * i(y),
-          p() < 0.34 ? B : T,
-          0.16 + p() ** 5 * 0.75,
-          3.3 + p() ** 12 * 12,
-        );
-      }
-    else {
-      let V = U === "m104",
-        J = U === "m51";
-      ((this.pitch = V ? 1.28 : J ? 0.35 : 1.19),
-        (this.root.rotation.order = "ZXY"),
-        (this.root.rotation.z = V ? -0.08 : J ? 0.26 : 0.48));
-      let C = (y, K, P, M, E) => {
-        for (let z = 0; z < M; z++) {
-          let R = p() < (V ? 0.32 : 0.23),
-            Z = R ? p() ** 2 * (V ? 3.4 : 1.2) : 0.28 + p() ** 1.25 * 4.42,
-            D = p() < 0.5 ? 0 : o,
-            Q =
-              V || R || p() < 0.22
-                ? p() * o * 2
-                : D + E * (2.85 * Math.log(Z + 0.28) + 0.28 * u() + 0.18 * g(Z * 3));
-          U === "m31" &&
-            !R &&
-            ((Q = p() * o * 2),
-            (Z = 0.22 + 4.25 * Math.pow(p(), 0.78)),
-            p() < 0.38 && (Z = (p() < 0.65 ? 2.45 : 3.26) + 0.2 * g(Q * 2) + u() * 0.165));
-          let nt = Z * i(Q),
-            et = Z * g(Q),
-            at = u() * (R ? 0.5 * Z + 0.09 : 0.075),
-            h = l(nt * 2.7, et * 2.7, at * 2),
-            tt = p(),
-            kt = R ? 0.088 : Math.max(0.006, (0.148 + h * 0.18) * (1 - V2(Z / 4.7))),
-            f = R ? [1, 0.72, 0.44] : tt < 0.06 ? j : tt < 0.39 ? T : H;
-          if (U === "m31" && !R) {
-            let ct = 0.5 + 0.5 * i(Z * 13 + 1.45 * g(2 * Q + Z * 2) + 2 * h);
-            ((f = tt < 0.017 ? j : tt < 0.28 ? [0.97, 0.72, 0.48] : [0.46, 0.68, 1]),
-              (kt = (0.047 + 0.056 * ct + 0.05 * h) * (0.27 + 0.73 * (1 - V2(Z / 4.5)))));
-          }
-          (V && !R && ((f = B), (kt *= 0.96)),
-            V && et < 0 && Math.abs(at) < 0.06 && Z > 1.3 && (kt *= 0.025),
-            U === "m31" && R && ((at *= 0.56), (kt *= 0.7)),
-            b(
-              y + nt * P,
-              K + et * P,
-              at * P,
-              f,
-              kt * (tt < 0.035 ? 3 : 1),
-              tt < 0.07 ? 10 : 2.4 + p() * 3,
-              y ? 0 : 0.035 / (1 + Z),
-            ));
-        }
-        m(y, K, 0, B, 2);
-      };
-      (C(0, 0, J ? 0.87 : 1, 78e3, 1),
-        J && C(3.1, 1.05, 0.26, 9900, -1),
-        U === "m31" && (C(2, 2.23, 0.09, 2200, 1), C(-2.7, -2.62, 0.16, 4200, -1)));
-    }
-    W(this.root);
+    // (les galaxies m31, m51, m104 et m13 passent par ScenePhotoVolume : leurs anciennes branches ont été retirées)
+    (W(this.root), this.resize(A, n));
   }
   resize(t, A) {
     ((this.cam.aspect = t / A), this.cam.updateProjectionMatrix());
+    // la comète en portrait : redressée, la queue monte en diagonale au lieu de sortir par la droite
+    this.id === "halley" &&
+      (t < A
+        ? (this.root.position.set(-1.25, -2.9, 0), (this.root.rotation.z = 1.02))
+        : (this.root.position.set(-3.35, -1.34, 0), (this.root.rotation.z = 0.52)));
   }
   onDrag(t, A) {
     ((this.yaw += t * 0.005), (this.pitch += A * 0.005));
@@ -2628,8 +2630,32 @@ class SceneDiverse {
       this.factory.dispose());
   }
 }
-function V2(c) {
-  return ((c = Math.min(1, c)), c * c * (3 - 2 * c));
+/* Éclipse de Soleil vue du sol. Le disque de la Lune (1,026 fois le disque solaire) glisse devant le Soleil : premier
+   contact, phase partielle sur un ciel de jour (la Lune, éclairée par derrière, a la couleur du ciel), grains de Baily
+   (la photosphère passe entre les reliefs du limbe lunaire), anneau de diamant, chromosphère rose (raies Hα 656,3 nm,
+   Hβ 486,1 nm et de l'hélium 587,6 nm), puis totalité : le ciel s'assombrit, la couronne apparaît. La clarté du ciel
+   suit la part du disque solaire encore découverte, calculée exactement (aire d'intersection de deux disques). */
+function partDecouverte(d, rL) {
+  // part du disque solaire (rayon 1) que ne couvre pas un disque de rayon rL dont le centre est à d
+  if (d >= 1 + rL) return 1;
+  if (d <= rL - 1) return 0;
+  const a = Math.acos(borne((d * d + 1 - rL * rL) / (2 * d), -1, 1)),
+    b = Math.acos(borne((d * d + rL * rL - 1) / (2 * d * rL), -1, 1)),
+    k = 0.5 * Math.sqrt(Math.max(0, (-d + 1 + rL) * (d + 1 - rL) * (d - 1 + rL) * (d + 1 + rL)));
+  return 1 - (a + rL * rL * b - k) / Math.PI;
+}
+const RAYON_LUNE_ECLIPSE = 1.026;
+let PROCHAINE_ECLIPSE = null;
+function prochaineEclipseTotale() {
+  if (PROCHAINE_ECLIPSE !== null) return PROCHAINE_ECLIPSE;
+  PROCHAINE_ECLIPSE = "";
+  try {
+    let e = Astronomy.SearchGlobalSolarEclipse(new Date());
+    for (let i = 0; i < 12 && e.kind !== "total"; i++) e = Astronomy.NextGlobalSolarEclipse(e.peak);
+    e.kind === "total" &&
+      (PROCHAINE_ECLIPSE = e.peak.date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }));
+  } catch (x) {}
+  return PROCHAINE_ECLIPSE;
 }
 class SceneEclipse {
   dprMultiplier = 0.98;
@@ -2643,6 +2669,7 @@ class SceneEclipse {
   tilt = 0.08;
   timer = 0;
   direction = 1;
+  ciel = 0;
   u = {
     solar: { value: chargerTextureCiel("sun") },
     t: { value: 0 },
@@ -2650,6 +2677,9 @@ class SceneEclipse {
     a: { value: 1 },
     z: { value: 1 },
     tilt: { value: 0 },
+    ciel: { value: 0 },
+    halpha: { value: new THREE.Vector3(...couleurRaies([[656.3, 1], [486.1, 0.3], [587.6, 0.12], [434.0, 0.1]])) },
+    photo: { value: new THREE.Vector3(...planckCieLineaire(5772)) },
   };
   init(t, A, n) {
     (this.resize(A, n),
@@ -2657,7 +2687,8 @@ class SceneEclipse {
         uniforms: this.u,
         vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
         fragmentShader: `
- uniform float p,t,a,z,tilt;
+ uniform float p,t,a,z,tilt,ciel;
+ uniform vec3 halpha,photo;
  uniform sampler2D solar;varying vec2 v;
  float hash(float x){return fract(sin(x*51.41+4.)*1337.513);}
  float noise(float x){float f=fract(x);return mix(hash(floor(x)),hash(floor(x)+1.),f*f*(3.-2.*f));}
@@ -2669,10 +2700,19 @@ class SceneEclipse {
  float s=(p-.5)*4.85;
  vec2 m=q-vec2(s,s*.14);
  float ra=length(m),theta=atan(m.y,m.x);
- float moon=1.026+.004*(noise(theta*137.)-.5)+.003*noise(theta*354.);
+ // limbe lunaire : vallées et montagnes (grains de Baily)
+ float moon=${RAYON_LUNE_ECLIPSE.toFixed(3)}+.005*(noise(theta*137.)-.5)+.003*noise(theta*354.);
  float cover=smoothstep(moon-aa,moon+aa,ra);
  float total=1.-smoothstep(.028,.46,abs(s));
- vec3 c=vec3(.001,.002,.006);
+ // le ciel : bleu de jour, qui s'éteint avec la part du Soleil encore visible ; auréole autour du disque
+ vec3 nuitT=vec3(.006,.012,.034),jour=vec3(.2,.39,.78);
+ vec3 sky=mix(nuitT,jour,ciel);
+ // auréole : lumière diffusée par le croissant encore visible, proportionnelle à la part découverte
+ float fDec=pow(ciel,2.5);
+ sky+=vec3(1.,.96,.88)*fDec*(.55*exp(-max(r-1.,0.)*2.2)+.25*exp(-max(r-1.,0.)*.6));
+ vec3 c=sky;
+ float couronneVis=1.-smoothstep(.0,.22,ciel);
+ float chromoVis=1.-smoothstep(.0,.05,ciel);
  if(r> .93){
  float u=max(r-1.,0.);
  float phi=b+.1*sin(3.*b+t*.08)*u+.028*sin(8.*b+.6)*u;
@@ -2681,22 +2721,27 @@ class SceneEclipse {
  float fan=pow(abs(cos(b+.23)),3.);
  float wave=(.62+.53*fan)*(rays+.42*cloud(phi*4.));
  float corona=exp(-u*(5.2-2.6*fan))*(.22+.77*rad*rad)*wave+exp(-u*13.)*.71;
- c+=mix(vec3(.39,.63,1.),vec3(1.,.945,.84),exp(-u*3.1))*corona*(.41+.94*total);
+ c+=mix(vec3(.39,.63,1.),vec3(1.,.945,.84),exp(-u*3.1))*corona*(.41+.94*total)*couronneVis;
+ // chromosphère et protubérances : le rose des raies de l'hydrogène
  float spicule=cloud(47.*b+sin(93.*u+b*8.+t*.6)*.44+t*.13);
- c+=vec3(1.,.13,.033)*exp(-u*28.)*pow(spicule,3.)*9.;
+ c+=halpha*exp(-u*28.)*pow(spicule,3.)*9.*chromoVis;
  for(int i=0;i<5;i++){
  float h=float(i)*2.21+.53,dist=length(q-vec2(cos(h),sin(h))*.99);
  float loop=.065+.025*sin(4.*h+t*.3);
- c+=vec3(1.,.1,.03)*exp(-abs(dist-loop)*150.)*spicule*.85;
+ c+=halpha*exp(-abs(dist-loop)*150.)*spicule*.85*chromoVis;
  }
  }
  if(r<1.){
+ // la photosphère : granulation de la carte, assombrissement centre-bord, lumière blanche à peine dorée (5 772 K)
  vec3 n=vec3(q,sqrt(max(0.,1.-r*r)));
  vec2 uv=vec2(atan(n.x,n.z)/6.283+.5+.014*sin(t*.14),asin(q.y)/3.14159+.5);
  vec3 sun=texture2D(solar,uv).rgb;
- c+=mix(vec3(1.,.23,.02),vec3(1.3,.96,.46),sun.g+.21)*(.82+.21*n.z);
+ float limb=.4+.6*pow(n.z,.55);
+ vec3 ph=photo*(1.7+1.1*sun.g)*limb;
+ c=mix(c,ph,smoothstep(1.,1.-aa*1.5,r));
  }
- c*=cover;
+ // la Lune, éclairée par derrière : la couleur du ciel devant elle (à peine plus sombre), presque noire en totalité
+ c=mix(sky*.96+vec3(.002,.0025,.003),c,cover);
  float side=s>=0.?-1.:1.;
  vec2 f=q-side*vec2(.994,.14);
  float beam=exp(-abs(abs(s)-.041)*27.);
@@ -2722,6 +2767,9 @@ class SceneEclipse {
   resize(t, A) {
     this.u.a.value = t / A;
   }
+  distance() {
+    return Math.abs(this.progress - 0.5) * 4.85 * Math.hypot(1, 0.14);
+  }
   update(t, A, n) {
     if (this.autoPlay) {
       let p = Math.abs(this.targetProgress - 0.5);
@@ -2730,7 +2778,11 @@ class SceneEclipse {
           ((this.direction *= -1), (this.targetProgress = borne(this.targetProgress, 0, 1))));
     }
     ((this.progress = amortir(this.progress, this.targetProgress, 5, t)),
-      (this.zoom = amortir(this.zoom, this.targetZoom, 5, t)),
+      (this.zoom = amortir(this.zoom, this.targetZoom, 5, t)));
+    // clarté du ciel : la part découverte du Soleil, vue par un œil qui s'adapte (puissance 0,4)
+    const f = partDecouverte(this.distance(), RAYON_LUNE_ECLIPSE);
+    ((this.ciel = Math.pow(f, 0.4)),
+      (this.u.ciel.value = this.ciel),
       (this.u.p.value = this.progress),
       (this.u.t.value = A),
       (this.u.z.value = this.zoom),
@@ -2738,13 +2790,30 @@ class SceneEclipse {
       n.render(this.scene, this.cam));
   }
   getTelemetry() {
-    let t = 1 - borne(Math.abs(this.progress - 0.5) * 175, 0, 1);
+    const t = 1 - borne(Math.abs(this.progress - 0.5) * 175, 0, 1),
+      d = this.distance(),
+      apres = this.progress >= 0.5,
+      phase =
+        d >= 1 + RAYON_LUNE_ECLIPSE
+          ? apres
+            ? "Après le dernier contact"
+            : "Avant le premier contact"
+          : d > 0.075
+            ? "Phase partielle"
+            : d > 0.034
+              ? "Anneau de diamant"
+              : d > RAYON_LUNE_ECLIPSE - 1
+                ? "Grains de Baily et chromosphère"
+                : "Totalité",
+      date = prochaineEclipseTotale();
     return {
       eclipse: {
         progress: this.progress,
         totality: t,
         autoPlay: this.autoPlay,
-        phase: t > 0 ? "Totalité" : this.progress < 0.5 ? "Immersion" : "Émersion",
+        phase,
+        decouvert: partDecouverte(d, RAYON_LUNE_ECLIPSE),
+        prochaineTotale: date ? "Prochaine éclipse totale : " + date : "",
       },
     };
   }
@@ -2752,6 +2821,12 @@ class SceneEclipse {
     (this.u.solar.value.dispose(), this.mat.dispose(), this.scene.children[0].geometry.dispose());
   }
 }
+/* Les aurores polaires vues de l'espace. L'ovale entoure le pôle géomagnétique (incliné de 9,6° sur l'axe de
+   rotation, qui tourne avec la Terre) mais reste fixé par rapport au Soleil : plus bas côté nuit (vers 67° de latitude
+   magnétique), plus haut côté jour (vers 77°), et il s'élargit avec l'activité. Chaque rideau suit à peu près une ligne
+   de champ ; sa couleur vient des raies, selon l'altitude : bord inférieur net vers 100 km avec une frange violette
+   (azote ionisé, 427,8 nm, et azote neutre), vert de l'oxygène (557,7 nm) vers 110 à 150 km, rouge de l'oxygène
+   (630 nm) au-dessus de 200 km. Les rayons sont filtrés selon la taille du pixel : pas de marches ni de moirage. */
 class SceneAurores {
   dprMultiplier = 0.9;
   scene;
@@ -2763,18 +2838,23 @@ class SceneAurores {
   sunLightDir = new THREE.Vector3(1.2, -0.18, 0.4).normalize();
   starField;
   materials = [];
+  curtains = [];
   azimuth = -0.6;
   targetAzimuth = -0.6;
-  elevation = 0.62;
-  targetElevation = 0.62;
+  elevation = 0.8;
+  targetElevation = 0.8;
   dist = 8.6;
   targetDist = 8.6;
   intensity = 0.8;
   targetIntensity = 0.8;
+  aspect = 1;
+  axe = new THREE.Vector3(0, 1, 0);
+  nuit = new THREE.Vector3(-1, 0, 0);
   init(t, A, n) {
     ((this.scene = new THREE.Scene()),
       (this.camera = new THREE.PerspectiveCamera(50, A / n, 0.1, 500)),
-      this.camera.position.set(0, 4, 8));
+      this.camera.position.set(0, 4, 8),
+      (this.aspect = A / Math.max(1, n)));
     const p = 2200,
       l = new Float32Array(p * 3);
     for (let g = 0; g < p; g++) {
@@ -2799,9 +2879,10 @@ class SceneAurores {
       this.scene.add(this.starField));
     const o = materiauPlaneteTexturee("earth", this.textures.get);
     ((o.uniforms.uSunDirection.value = this.sunLightDir),
-      (this.earth = new THREE.Mesh(new THREE.SphereGeometry(2.6, 96, 72), o)),
+      (this.earth = new THREE.Mesh(new THREE.SphereGeometry(2.6, 112, 84), o)),
       this.scene.add(this.earth),
       this.materials.push(o));
+    // limbe : la diffusion de Rayleigh, bleue côté jour, avec la lueur orangée du terminateur
     const i = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -2815,49 +2896,128 @@ class SceneAurores {
         void main(){
           vec3 N=normalize(vN); vec3 V=normalize(cameraPosition-vW);
           float rim=pow(1.0-abs(dot(N,V)),3.8);
-          float day=smoothstep(-0.3,0.45,dot(N,normalize(uSunDir)));
+          float sd=dot(N,normalize(uSunDir));
+          float day=smoothstep(-0.3,0.45,sd);
           vec3 col=mix(vec3(0.08,0.18,0.6), vec3(0.35,0.72,1.0), day);
+          col+=vec3(1.0,0.45,0.15)*exp(-sd*sd*40.0)*0.35;
           gl_FragColor=vec4(col, rim*(0.12+day*0.55));
         }
       `,
     });
-    ((this.atmo = new THREE.Mesh(new THREE.SphereGeometry(2.74, 64, 48), i)),
+    ((this.atmo = new THREE.Mesh(new THREE.SphereGeometry(2.74, 96, 64), i)),
       this.scene.add(this.atmo),
       this.materials.push(i),
       (this.auroraGroup = new THREE.Group()),
       this.scene.add(this.auroraGroup));
-    for (let g = 0; g < 4; g++) {
+    // la bande verte contient aussi un peu de la lumière bleue de l'azote ionisé (391,4 et 427,8 nm)
+    const vert = couleurRaies([[557.7, 1], [427.8, 0.15], [391.4, 0.1]]),
+      rouge = couleurRaies([[630.0, 1], [636.4, 0.33]]),
+      frange = couleurRaies([[427.8, 1], [391.4, 0.5], [670.5, 0.55], [662.4, 0.35]]);
+    // trois arcs parallèles (le plus brillant au milieu), qui se plissent et ondulent lentement
+    for (const [g, decal, poids] of [
+      [0, -1.6, 0.55],
+      [1, 0, 1],
+      [2, 1.9, 0.7],
+    ]) {
       const d = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
         forceSinglePass: true,
         blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uSeed: { value: g * 1.46 }, uIntensity: { value: 1 } },
-        vertexShader: `varying vec2 v;uniform float uTime,uSeed;
- void main(){v=uv;float a=uv.x*6.2831853,t=uTime*.22+uSeed;
- float lat=.395+uSeed*.038+.072*sin(4.*a+t)+.021*sin(a*13.-t+sin(7.*a+t))+.009*cos(a*27.+t);
- float r=2.635+uv.y*(.43+.09*cos(9.*a+t));
- vec3 pt=r*vec3(sin(lat)*sin(a),cos(lat),sin(lat)*cos(a));
- gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);}`,
-        fragmentShader: `varying vec2 v;uniform float uSeed,uTime,uIntensity;
- void main(){
- float a=v.x*6.2831853,t=uTime*.61+uSeed,h=v.y;
- float f=a+.018*sin(9.*a-t)+.007*cos(a*23.+t)+.002*h;
- float fil=.56+.25*sin(164.*f+t)+.14*sin(347.*f-t*3.)+.09*cos(603.*f+t);
- float w=.56+.27*sin(f*7.+t)+.17*cos(3.*f-t);
- vec3 col=mix(vec3(.055,1.,.52),vec3(.48,.16,1.),smoothstep(.18,.75,h));
- float fade=smoothstep(0.,.09,h)*pow(1.-h,2.1);
- gl_FragColor=vec4(col,fade*fil*w*uIntensity*1.52);
+        uniforms: {
+          uTime: { value: 0 },
+          uSeed: { value: g * 1.46 + 0.3 },
+          uDecal: { value: (decal * Math.PI) / 180 },
+          uPoids: { value: poids },
+          uIntensity: { value: 1 },
+          uAxe: { value: this.axe },
+          uNuit: { value: this.nuit },
+          uSoleil: { value: this.sunLightDir },
+          uVert: { value: new THREE.Vector3(...vert) },
+          uRouge: { value: new THREE.Vector3(...rouge) },
+          uFrange: { value: new THREE.Vector3(...frange) },
+        },
+        vertexShader: `
+ uniform float uTime, uSeed, uDecal, uIntensity;
+ uniform vec3 uAxe, uNuit;
+ varying float vAlt, vPhi, vPied;
+ varying vec3 vW, vN;
+ const float RT = 2.6;
+ // colatitude magnétique de l'arc selon le temps magnétique local (phi = 0 à minuit)
+ float colat(float phi, float t) {
+   float c = radians(20.0 + 3.0 * uIntensity) + radians(5.0) * cos(phi) + uDecal;
+   c += 0.042 * sin(3.0 * phi + t) + 0.018 * sin(7.0 * phi - 1.3 * t + sin(5.0 * phi + t));
+   c += 0.006 * sin(17.0 * phi + 2.1 * t) + 0.0025 * sin(41.0 * phi - 3.0 * t);
+   return c;
+ }
+ vec3 point(float phi, float c, float alt) {
+   vec3 e1 = uNuit, e2 = cross(uAxe, uNuit);
+   vec3 dir = cos(c) * uAxe + sin(c) * (cos(phi) * e1 + sin(phi) * e2);
+   return dir * RT * (1.0 + alt / 6371.0 * 5.0);   // altitudes exagérées 5 fois
+ }
+ void main() {
+   float t = uTime * 0.16 + uSeed;
+   float phi = uv.x * 6.2831853;
+   // pied du rideau : entre 95 et 108 km selon l'énergie des électrons
+   vPied = 97.0 + 7.0 * (0.5 + 0.5 * sin(9.0 * phi + uSeed * 3.0 + 0.6 * t)) * (0.5 + 0.5 * sin(23.0 * phi - t));
+   float alt = mix(vPied - 6.0, 420.0, uv.y);
+   float c = colat(phi, t);
+   vec3 p = point(phi, c, alt);
+   vec3 tang = point(phi + 0.002, colat(phi + 0.002, t), alt) - p;
+   vN = normalize(cross(tang, p));
+   vAlt = alt;
+   vPhi = phi;
+   vW = p;
+   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+ }`,
+        fragmentShader: `
+ uniform float uSeed, uTime, uIntensity, uPoids;
+ uniform vec3 uSoleil, uVert, uRouge, uFrange;
+ varying float vAlt, vPhi, vPied;
+ varying vec3 vW, vN;
+ // stries le long du rideau, atténuées dès qu'elles deviennent plus fines qu'un pixel
+ float stries(float x, float f) {
+   float w = fwidth(x * f);
+   return sin(x * f) * (1.0 - smoothstep(0.35, 1.1, w));
+ }
+ void main() {
+   float t = uTime * 0.5 + uSeed;
+   float f = vPhi + 0.02 * sin(9.0 * vPhi - t);
+   float rayons = 0.5 + 0.3 * stries(f + 0.03 * t, 90.0) + 0.18 * stries(f - 0.05 * t, 210.0) + 0.12 * stries(f, 470.0);
+   float nappe = 0.5 + 0.3 * sin(f * 5.0 + t * 0.7) + 0.2 * cos(f * 2.0 - t * 0.4);
+   float a = vAlt;
+   // émissions par altitude (km)
+   float bord = smoothstep(vPied - 4.0, vPied + 2.0, a);
+   float sommetVert = vPied + 22.0;
+   float vert = bord * exp(-pow((a - sommetVert) / (a < sommetVert ? 16.0 : 60.0), 2.0));
+   float rouge = (0.04 + 0.1 * smoothstep(0.8, 1.2, uIntensity)) * smoothstep(160.0, 230.0, a) * exp(-pow((a - 260.0) / 80.0, 2.0));
+   float fr = (0.25 + 0.55 * smoothstep(0.6, 1.2, uIntensity)) * bord * exp(-pow((a - vPied - 1.5) / 4.5, 2.0));
+   vec3 col = uVert * vert + uRouge * rouge + uFrange * fr;
+   // vu par la tranche, un rideau traverse plus de matière : il paraît plus brillant
+   vec3 V = normalize(cameraPosition - vW);
+   float traversee = clamp(1.0 / max(0.22, abs(dot(normalize(vN), V))), 1.0, 4.0);
+   // côté jour, l'aurore se perd dans la lumière diffusée
+   float jour = smoothstep(-0.12, 0.2, dot(normalize(vW), uSoleil));
+   // derrière la Terre : caché
+   float derriere = 1.0;
+   float tc = dot(-vW, V);
+   if (tc > 0.0) { vec3 q = vW + V * tc; derriere = smoothstep(2.55, 2.62, length(q)); }
+   float k = uIntensity * uPoids * rayons * nappe * traversee * (1.0 - 0.8 * jour) * derriere;
+   // épaule douce : le cœur des rideaux pâlit au lieu de saturer
+   vec3 e = col * k * 1.8;
+   gl_FragColor = vec4(1.0 - exp(-e * 1.15), 1.0);
  }`,
       });
       this.materials.push(d);
-      const O = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 420, 9), d);
-      ((O.frustumCulled = false), this.auroraGroup.add(O));
+      const O = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 640, 14), d);
+      ((O.frustumCulled = false), this.auroraGroup.add(O), this.curtains.push(d));
     }
   }
   resize(t, A) {
-    ((this.camera.aspect = t / Math.max(1, A)), this.camera.updateProjectionMatrix());
+    ((this.aspect = t / Math.max(1, A)),
+      (this.camera.aspect = this.aspect),
+      this.camera.updateProjectionMatrix());
   }
   onDrag(t, A) {
     ((this.targetAzimuth -= t * 0.005),
@@ -2871,7 +3031,7 @@ class SceneAurores {
     (t === "intensity" && typeof A == "number" && (this.targetIntensity = borne(A, 0, 1.2)),
       t === "reset" &&
         ((this.targetAzimuth = -0.6),
-        (this.targetElevation = 0.62),
+        (this.targetElevation = 0.8),
         (this.targetDist = 8.6),
         (this.targetIntensity = 0.8)));
   }
@@ -2880,25 +3040,39 @@ class SceneAurores {
       (this.elevation = amortir(this.elevation, this.targetElevation, 4, t)),
       (this.dist = amortir(this.dist, this.targetDist, 4, t)),
       (this.intensity = amortir(this.intensity, this.targetIntensity, 3, t)));
-    const p = Math.cos(this.elevation);
+    // en portrait, la caméra recule pour que la Terre entière tienne dans la largeur
+    const p = Math.cos(this.elevation),
+      recul = this.aspect < 1 ? Math.min(1.75, 0.78 / this.aspect) : 1,
+      dd = Math.max(this.dist, 0) * Math.max(1, recul);
     (this.camera.position.set(
-      Math.sin(this.azimuth) * p * this.dist,
-      Math.sin(this.elevation) * this.dist,
-      Math.cos(this.azimuth) * p * this.dist,
+      Math.sin(this.azimuth) * p * dd,
+      Math.sin(this.elevation) * dd,
+      Math.cos(this.azimuth) * p * dd,
     ),
-      this.camera.lookAt(0, 0.35, 0));
+      this.camera.lookAt(0, 0.35 / Math.max(1, recul), 0));
+    const rot = -1.68 + A * 0.015,
+      tilt = (9.6 * Math.PI) / 180,
+      lon = rot + 1.9;
+    (this.axe.set(Math.sin(tilt) * Math.cos(lon), Math.cos(tilt), -Math.sin(tilt) * Math.sin(lon)).normalize(),
+      this.nuit.copy(this.sunLightDir).negate(),
+      this.nuit.addScaledVector(this.axe, -this.nuit.dot(this.axe)).normalize());
     for (const l of this.materials)
       (l.uniforms.uTime && (l.uniforms.uTime.value = A),
         l.uniforms.uIntensity && (l.uniforms.uIntensity.value = this.intensity),
         l.uniforms.uSunDir && l.uniforms.uSunDir.value.copy(this.sunLightDir));
-    ((this.earth.rotation.y = -1.68 + A * 0.015),
-      (this.atmo.rotation.y = this.earth.rotation.y),
-      (this.auroraGroup.rotation.y = this.earth.rotation.y),
+    ((this.earth.rotation.y = rot),
+      (this.atmo.rotation.y = rot),
       n.setClearColor(new THREE.Color("#01030a"), 1),
       n.render(this.scene, this.camera));
   }
   getTelemetry() {
-    return { aurora: { intensity: this.intensity, latitude: 65 + this.intensity * 10, nightSide: 0.6 } };
+    return {
+      aurora: {
+        intensity: this.intensity,
+        latitude: Math.round(90 - (20 + 3 * this.intensity + 5)),
+        nightSide: 0.6,
+      },
+    };
   }
   dispose() {
     (this.textures.dispose(),

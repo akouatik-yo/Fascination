@@ -1,6 +1,75 @@
-/* Astéria — famille « Lumière et gravité » : le trou noir (SceneTrouNoir), la vitesse de la lumière
-   (SceneVitesseLumiere), le pulsar (ScenePulsar), et les optiques indépendantes de la traversée (OptiqueTraversee)
-   et de la lentille (OptiqueLentille). Les familles stellaires sont dans asteria-scenes-mondes.js (SceneDiverse). */
+/* Astéria — famille « Lumière et gravité » : le trou noir (SceneTrouNoir, qui reprend la vue rasante de l'ancienne
+   lentille), la vitesse de la lumière (SceneVitesseLumiere, qui reprend le panorama de l'ancienne traversée) et le
+   pulsar (ScenePulsar). OptiqueLentille et OptiqueTraversee ne sont plus que des passerelles vers ces deux scènes,
+   le temps que le catalogue retire les doublons « lens » et « warp ». Les familles stellaires sont dans
+   asteria-scenes-mondes.js (SceneDiverse). */
+
+/* Couleur d'un corps noir : spectre de Planck intégré sur les fonctions colorimétriques CIE 1931 (approximation
+   analytique à lobes gaussiens de Wyman, Sloan et Shirley, 2013), puis XYZ → sRGB linéaire (D65), normalisée au
+   canal le plus fort. Sert au disque du trou noir, aux étoiles de la vitesse de la lumière et aux familles stellaires. */
+function planckCieLineaire(kelvin) {
+  const lobe = (x, m, s1, s2) => {
+    const t = (x - m) / (x < m ? s1 : s2);
+    return Math.exp(-0.5 * t * t);
+  };
+  let X = 0,
+    Y = 0,
+    Z = 0;
+  for (let nm = 380; nm <= 780; nm += 5) {
+    const l = nm * 1e-9,
+      B = 1 / (Math.pow(l * 1e6, 5) * (Math.exp(1.4387769e-2 / (l * kelvin)) - 1));
+    X += B * (1.056 * lobe(nm, 599.8, 37.9, 31.0) + 0.362 * lobe(nm, 442.0, 16.0, 26.7) - 0.065 * lobe(nm, 501.1, 20.4, 26.2));
+    Y += B * (0.821 * lobe(nm, 568.8, 46.9, 40.5) + 0.286 * lobe(nm, 530.9, 16.3, 31.1));
+    Z += B * (1.217 * lobe(nm, 437.0, 11.8, 36.0) + 0.681 * lobe(nm, 459.0, 26.0, 13.8));
+  }
+  const r = Math.max(0, 3.2406 * X - 1.5372 * Y - 0.4986 * Z),
+    g = Math.max(0, -0.9689 * X + 1.8758 * Y + 0.0415 * Z),
+    b = Math.max(0, 0.0557 * X - 0.204 * Y + 1.057 * Z),
+    m = Math.max(r, g, b, 1e-30);
+  return [r / m, g / m, b / m];
+}
+/* Couleur d'un mélange de raies d'émission [[nm, poids], …] : mêmes fonctions CIE, XYZ → sRGB linéaire, ramenée
+   dans la gamme par ajout de blanc puis normalisée (comme les couleurs de Nimbus). Sert aux aurores et à l'éclipse. */
+function couleurRaies(raies) {
+  const lobe = (x, m, s1, s2) => {
+    const t = (x - m) / (x < m ? s1 : s2);
+    return Math.exp(-0.5 * t * t);
+  };
+  let X = 0,
+    Y = 0,
+    Z = 0;
+  for (const [nm, w] of raies) {
+    X += w * (1.056 * lobe(nm, 599.8, 37.9, 31.0) + 0.362 * lobe(nm, 442.0, 16.0, 26.7) - 0.065 * lobe(nm, 501.1, 20.4, 26.2));
+    Y += w * (0.821 * lobe(nm, 568.8, 46.9, 40.5) + 0.286 * lobe(nm, 530.9, 16.3, 31.1));
+    Z += w * (1.217 * lobe(nm, 437.0, 11.8, 36.0) + 0.681 * lobe(nm, 459.0, 26.0, 13.8));
+  }
+  let c = [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
+  const m = Math.min(...c);
+  m < 0 && (c = c.map((v) => v - m));
+  const M = Math.max(...c) || 1;
+  return c.map((v) => v / M);
+}
+/* Table de 256 températures (1 000 K à 40 000 K, pas logarithmique), en texture : corpsNoir(K) dans les nuanceurs. */
+const PLANCK_TABLE = (() => {
+  const d = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    const c = planckCieLineaire(1000 * Math.pow(40, i / 255));
+    d.set([Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), 255], i * 4);
+  }
+  return d;
+})();
+function texturePlanck() {
+  const t = new THREE.DataTexture(PLANCK_TABLE, 256, 1, THREE.RGBAFormat);
+  ((t.magFilter = THREE.LinearFilter), (t.minFilter = THREE.LinearFilter), (t.needsUpdate = true));
+  return t;
+}
+const GLSL_PLANCK = `
+uniform sampler2D uPlanck;
+vec3 corpsNoir(float K) {
+  float u = clamp(log(max(K, 1.0) / 1000.0) / log(40.0), 0.0, 1.0);
+  return texture2D(uPlanck, vec2((u * 255.0 + 0.5) / 256.0, 0.5)).rgb;
+}
+`;
 let SceneTrouNoir = class {
   dprMultiplier = 0.85;
   scene;
@@ -34,6 +103,10 @@ let SceneTrouNoir = class {
           uTime: { value: 0 },
           uCamPos: { value: new THREE.Vector3(0, 2.4, 17.3) },
           uPlasma: { value: this.plasmaTex },
+          uPlanck: { value: (this.planckTex = texturePlanck()) },
+          uPano: { value: (this.panoTex = new THREE.Texture()) },
+          uPanoOn: { value: 0 },
+          uFocal: { value: 1.18 },
         },
         vertexShader: `
         varying vec2 vUv;
@@ -49,11 +122,15 @@ let SceneTrouNoir = class {
         uniform float uTime;
         uniform vec3 uCamPos;
         uniform sampler2D uPlasma;
+        uniform sampler2D uPano;
+        uniform float uPanoOn;
+        uniform float uFocal;
+        ${GLSL_PLANCK}
 
         varying vec2 vUv;
 
-        const float RS = 1.0;          // Schwarzschild radius
-        const float DISK_IN = 2.65;    // Inner edge near ISCO (3 RS visual glow tail)
+        const float RS = 1.0;          // rayon de Schwarzschild
+        const float DISK_IN = 3.0;     // bord intérieur : dernière orbite circulaire stable (3 RS)
         const float DISK_OUT = 11.4;   // Outer accretion disk radius
         const float PI = 3.14159265359;
 
@@ -64,21 +141,14 @@ let SceneTrouNoir = class {
           return fract((p.x + p.y) * p.z);
         }
 
-        // Physical blackbody approximation (T in normalized [0.15..1.6])
-        vec3 blackbody(float t) {
-          vec3 c;
-          c.r = smoothstep(0.05, 0.45, t);
-          c.g = smoothstep(0.24, 0.92, t);
-          c.b = smoothstep(0.58, 1.38, t);
-          // Incandescent core lift
-          c += vec3(0.18, 0.24, 0.36) * smoothstep(1.05, 1.65, t);
-          return c;
-        }
-
         // Gravitationally lensed deep-space celestial sphere sampled along final bent ray direction
         vec3 sampleSky(vec3 dir) {
           vec3 d = normalize(dir);
           vec3 col = vec3(0.006, 0.009, 0.016);
+
+          // Panorama de la Voie lactée (celui de la vitesse de la lumière), courbé par le trou noir
+          vec2 tuv = vec2(atan(d.x, -d.z) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
+          col += texture2D(uPano, tuv).rgb * uPanoOn * 0.12;
 
           // Faint tilted galactic band for subtle lensing warp readability
           float band = exp(-pow(abs(dot(d, normalize(vec3(0.28, 0.88, -0.38)))) * 4.5, 2.0));
@@ -114,8 +184,10 @@ let SceneTrouNoir = class {
           if (r < DISK_IN || r > DISK_OUT) return vec4(0.0);
 
           float radialNorm = (r - DISK_IN) / (DISK_OUT - DISK_IN);
-          // Smooth inner ISCO falloff & outer exponential taper
-          float innerFade = smoothstep(DISK_IN, DISK_IN + 0.65, r);
+          // Profil de Novikov et Thorne : flux nul à 3 RS, maximal vers 4,1 RS (normalisé à 1)
+          float xin = DISK_IN / r;
+          float fNT = max(0.0, 1.0 - sqrt(xin)) * xin * xin * xin / 0.0567;
+          float innerFade = smoothstep(DISK_IN, DISK_IN + 0.3, r) * pow(fNT, 0.3);
           float outerFade = pow(clamp(1.0 - radialNorm, 0.0, 1.0), 1.65);
 
           // Keplerian differential angular velocity: inner rings whip faster than outer rings!
@@ -147,19 +219,17 @@ let SceneTrouNoir = class {
           float gravRedshift = sqrt(max(0.12, 1.0 - RS / max(r, 1.05)));
           float gFactor = clamp(doppler * gravRedshift, 0.25, 2.35);
 
-          // Relativistic bolometric intensity boost (~g^3.1) and spectral temperature shift
-          float boost = pow(gFactor, 2.45);
-          float baseTemp = mix(1.18, 0.32, pow(radialNorm, 0.72));
-          float shiftedTemp = baseTemp * pow(gFactor, 1.25);
+          // Température émise ∝ flux^1/4 (5 000 K au maximum du profil, choix de lisibilité), vue décalée par g ;
+          // intensité bolométrique ∝ g^4, adoucie en g^2,7 pour que le côté qui s'éloigne reste lisible
+          float boost = pow(gFactor, 2.7);
+          float tObs = 5000.0 * pow(fNT, 0.25) * gFactor;
+          vec3 body = corpsNoir(tObs);
+          vec3 col = body * (.8 + .63 * tex1) * density * boost * 4.2;
+          col += corpsNoir(2600.0 * gFactor) * outerFade * innerFade * .2;
 
-          vec3 body=mix(vec3(1.,.26,.084),vec3(1.,.82,.54),smoothstep(.19,1.05,shiftedTemp));
-          body=mix(body,vec3(1.,.97,1.),smoothstep(1.,1.62,shiftedTemp));
-          vec3 col = body * (.8 + .63 * tex1) * density * boost * 4.65;
-          col+=vec3(.89,.27,.12)*outerFade*innerFade*.23;
-
-          // Crisp hot inner ISCO rim highlight
-          float iscoGlow = exp(-pow(abs(r - (DISK_IN + 0.45)) * 2.1, 2.0)) * 0.65 * boost;
-          col += blackbody(1.35 * gFactor) * iscoGlow;
+          // Liseré au maximum d'émission (vers 4,1 RS), là où le gaz est le plus chaud
+          float iscoGlow = exp(-pow(abs(r - 4.1) * 1.6, 2.0)) * 0.45 * boost;
+          col += corpsNoir(tObs * 1.15) * iscoGlow;
 
           float alpha = clamp(density * 1.45, 0.0, 0.96);
           return vec4(col, alpha);
@@ -176,7 +246,7 @@ let SceneTrouNoir = class {
           vec3 up = cross(right, forward);
 
           // Ray direction calibrated so full 11.4 RS accretion disk frames gracefully on both portrait and landscape tablets
-          vec3 rd = normalize(forward * 1.18 + right * uv.x + up * uv.y);
+          vec3 rd = normalize(forward * uFocal + right * uv.x + up * uv.y);
 
           // Conserved photon angular momentum squared: h^2 = |r x v|^2
           vec3 angMom = cross(ro, rd);
@@ -268,9 +338,24 @@ let SceneTrouNoir = class {
       })),
       (this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material)),
       this.scene.add(this.quad));
+    typeof IMG_TRANSITION_VOIE_LACTEE == "string" &&
+      new THREE.TextureLoader().load(IMG_TRANSITION_VOIE_LACTEE, (q) => {
+        if (!this.material) return;
+        ((this.panoTex.image = q.image),
+          (this.panoTex.colorSpace = THREE.SRGBColorSpace),
+          (this.panoTex.wrapS = THREE.RepeatWrapping),
+          (this.panoTex.generateMipmaps = false),
+          (this.panoTex.minFilter = THREE.LinearFilter),
+          (this.panoTex.needsUpdate = true),
+          (this.material.uniforms.uPanoOn.value = 1),
+          q.dispose());
+      });
+    this.resize(A, n);
   }
   resize(t, A) {
-    this.material.uniforms.uResolution.value.set(t, A);
+    // En portrait, focale plus courte : le disque entier tient dans la largeur
+    (this.material.uniforms.uResolution.value.set(t, A),
+      (this.material.uniforms.uFocal.value = 1.18 * (t < A ? Math.max(0.84, t / A + 0.3) : 1)));
   }
   onDrag(t, A) {
     ((this.userInteracted = true),
@@ -287,7 +372,7 @@ let SceneTrouNoir = class {
       typeof A == "string" &&
       ((this.userInteracted = true),
       A === "profile"
-        ? ((this.viewMode = "profile"), (this.targetElevation = 0.085), (this.targetDist = 23))
+        ? ((this.viewMode = "profile"), (this.targetElevation = 0.06), (this.targetDist = 23))
         : A === "oblique"
           ? ((this.viewMode = "oblique"), (this.targetElevation = 0.36), (this.targetDist = 24))
           : A === "polar" &&
@@ -328,9 +413,18 @@ let SceneTrouNoir = class {
     };
   }
   dispose() {
-    (this.plasmaTex?.dispose(), this.quad?.geometry.dispose(), this.material?.dispose());
+    (this.plasmaTex?.dispose(),
+      this.planckTex?.dispose(),
+      this.panoTex?.dispose(),
+      this.quad?.geometry.dispose(),
+      this.material?.dispose(),
+      (this.material = null));
   }
 };
+/* La vitesse de la lumière (fusion de « Vitesse lumière » et de « La traversée de la Voie lactée ») : le panorama
+   de la Voie lactée au repos, puis l'aberration relativiste exacte (le ciel se resserre vers l'avant) et l'effet
+   Doppler (couleur de corps noir décalée, Planck × CIE ; brillance qui monte à l'avant, s'éteint à l'arrière).
+   Au-delà de 0,9995 c, maintenir encore déclenche le saut hyperspatial (fiction), qui débouche sur un autre ciel. */
 let SceneVitesseLumiere = class {
   dprMultiplier = 1;
   scene;
@@ -340,6 +434,8 @@ let SceneVitesseLumiere = class {
   bgMat;
   starMat;
   starPoints;
+  planckTex;
+  panoTex;
   isHolding = false;
   manualThrust = null;
   speedParam = 0;
@@ -355,6 +451,19 @@ let SceneVitesseLumiere = class {
   currentYaw = 0;
   currentPitch = 0;
   init(t, A, n) {
+    ((this.planckTex = texturePlanck()), (this.panoTex = new THREE.Texture()));
+    typeof IMG_TRANSITION_VOIE_LACTEE == "string" &&
+      new THREE.TextureLoader().load(IMG_TRANSITION_VOIE_LACTEE, (q) => {
+        if (!this.bgMat) return;
+        ((this.panoTex.image = q.image),
+          (this.panoTex.colorSpace = THREE.SRGBColorSpace),
+          (this.panoTex.wrapS = THREE.RepeatWrapping),
+          (this.panoTex.generateMipmaps = false),
+          (this.panoTex.minFilter = THREE.LinearFilter),
+          (this.panoTex.needsUpdate = true),
+          (this.bgMat.uniforms.uPanoOn.value = 1),
+          q.dispose());
+      });
     ((this.bgQuadScene = new THREE.Scene()),
       (this.bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)),
       (this.bgMat = new THREE.ShaderMaterial({
@@ -364,15 +473,18 @@ let SceneVitesseLumiere = class {
           uResolution: { value: new THREE.Vector2(A, n) },
           uTime: { value: 0 },
           uBeta: { value: 0 },
+          uGamma: { value: 1 },
           uSfPhase: { value: 0 },
           uCharge: { value: 0 },
           uSectorSeed: { value: 0 },
           uLook: { value: new THREE.Vector2(0, 0) },
+          uTanHalf: { value: Math.tan((31 * Math.PI) / 180) },
+          uPano: { value: this.panoTex },
+          uPanoOn: { value: 0 },
+          uPlanck: { value: this.planckTex },
         },
         vertexShader: `
-        varying vec2 vUv;
         void main() {
-          vUv = uv;
           gl_Position = vec4(position.xy, 0.0, 1.0);
         }
       `,
@@ -381,114 +493,111 @@ let SceneVitesseLumiere = class {
         uniform vec2 uResolution;
         uniform float uTime;
         uniform float uBeta;
+        uniform float uGamma;
         uniform float uSfPhase;
         uniform float uCharge;
         uniform float uSectorSeed;
         uniform vec2 uLook;
-        varying vec2 vUv;
+        uniform float uTanHalf;
+        uniform sampler2D uPano;
+        uniform float uPanoOn;
+        ${GLSL_PLANCK}
 
         const float PI = 3.14159265359;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
         }
-
         float noise(vec2 p) {
           vec2 i = floor(p);
           vec2 f = fract(p);
           vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        vec2 tourne(vec2 v, float a) {
+          float c = cos(a), s = sin(a);
+          return vec2(c * v.x - s * v.y, s * v.x + c * v.y);
         }
 
         void main() {
-          vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / min(uResolution.x, uResolution.y);
-          vec2 centered = p - uLook * 0.25;
+          vec2 ndc = gl_FragCoord.xy / uResolution * 2.0 - 1.0;
+          float aspect = uResolution.x / uResolution.y;
+          // Direction observée, dans le repère du vaisseau (qui file vers -z), regard tourné comme la caméra des étoiles
+          vec3 o = normalize(vec3(ndc.x * uTanHalf * aspect, ndc.y * uTanHalf, -1.0));
+          o.yz = tourne(o.yz, uLook.y);
+          o.xz = tourne(o.xz, -uLook.x);
+
+          // Aberration inverse : d'où vient vraiment la lumière vue dans la direction o
+          float cT = -o.z;
+          float cS = clamp((cT - uBeta) / (1.0 - uBeta * cT), -1.0, 1.0);
+          float sS = sqrt(max(0.0, 1.0 - cS * cS));
+          float sT = sqrt(max(1e-6, 1.0 - cT * cT));
+          vec3 s = vec3(o.x / sT * sS, o.y / sT * sS, -cS);
+          // Facteur Doppler de la direction observée
+          float D = 1.0 / (uGamma * (1.0 - uBeta * cT));
+
+          // Ciel du secteur courant (il change après chaque saut, comme les étoiles)
+          s.yz = tourne(s.yz, uSectorSeed * 1.1);
+          s.xz = tourne(s.xz, uSectorSeed * 1.9 + uTime * 0.008);
+          vec2 tuv = vec2(atan(s.x, -s.z) / (2.0 * PI) + 0.5, asin(clamp(s.y, -1.0, 1.0)) / PI + 0.5);
+          vec3 col = texture2D(uPano, tuv).rgb * uPanoOn * 0.8 + vec3(0.004, 0.006, 0.012);
+
+          // Doppler : la lumière d'un ciel à ~5 500 K vue à 5 500 K × D (Planck × CIE), brillance ∝ D^2,5 (bornée)
+          vec3 ref = corpsNoir(5500.0);
+          vec3 dec = corpsNoir(5500.0 * D) / ref;
+          float vis = smoothstep(700.0, 1600.0, 5500.0 * D);
+          col *= dec * vis * clamp(pow(D, 2.5), 0.0, 14.0);
+
+          vec2 centered = (gl_FragCoord.xy - 0.5 * uResolution) / min(uResolution.x, uResolution.y) - uLook * 0.25;
           float r = length(centered);
           float angle = atan(centered.y, centered.x);
 
-          // 1. Deep serene cosmic night sky with subtle sector-tinted galactic dust band
-          vec3 col = vec3(0.007, 0.010, 0.018);
-
-          // Sector palette shifts gently after each hyperspace emergence!
-          vec3 sectorA = mix(vec3(0.05, 0.08, 0.16), vec3(0.03, 0.12, 0.15), sin(uSectorSeed * 1.7) * 0.5 + 0.5);
-          vec3 sectorB = mix(vec3(0.11, 0.05, 0.12), vec3(0.14, 0.08, 0.04), cos(uSectorSeed * 2.3) * 0.5 + 0.5);
-
-          float rot = uSectorSeed * 0.9 + 0.45;
-          vec2 bandP = mat2(cos(rot), -sin(rot), sin(rot), cos(rot)) * centered;
-          // Relativistic aberration contracts the galactic glow toward the center as beta -> 1!
-          float compress = 1.0 + uBeta * 2.6;
-          float milky = exp(-pow(bandP.y * 2.4 * compress, 2.0)) * (0.5 + 0.5 * noise(bandP * 3.5 + uSectorSeed));
-          col += mix(sectorA, sectorB, smoothstep(-0.6, 0.6, bandP.x)) * milky * (1.0 - uBeta * 0.55);
-
-          // 2. Relativistic blueshifted CMB / forward headlight corona as beta approaches 0.99c
-          float headlight = smoothstep(0.62, 0.99, uBeta);
-          float forwardHalo = exp(-r * r * (6.0 + uBeta * 12.0));
-          vec3 cherenkovBlue = vec3(0.32, 0.68, 1.0);
-          col += cherenkovBlue * forwardHalo * headlight * (0.34 + uCharge * 0.55);
-
-          // Pre-jump relativistic focal ring tension (right before SF breach)
+          // Tension avant le saut : un anneau qui se resserre
           if (uCharge > 0.01 && uSfPhase < 0.01) {
             float ringR = mix(0.42, 0.15, uCharge);
             float ring = exp(-pow((r - ringR) * 26.0, 2.0)) * uCharge;
-            col += vec3(0.55, 0.85, 1.0) * ring * 0.95;
+            col += vec3(0.55, 0.85, 1.0) * ring * 0.7;
           }
 
-          // 3. SCI-FI PASSAGE: Prismatic Caustic Collapse -> Non-Euclidean Folded Metric Tunnel -> Emergence
+          // Saut hyperspatial (fiction) : onde prismatique, tunnel replié, puis émergence dans un autre ciel
           if (uSfPhase > 0.001) {
-            // Stage A (0.0 -> 0.28): Expanding prismatic chromatic shock-ring
             float snapT = clamp(uSfPhase / 0.28, 0.0, 1.0);
             float shockR = snapT * 1.45;
             float ringR = exp(-pow((r - shockR * 1.04) * 24.0, 2.0));
             float ringG = exp(-pow((r - shockR * 1.00) * 26.0, 2.0));
             float ringB = exp(-pow((r - shockR * 0.96) * 24.0, 2.0));
-            float snapFade = sin(snapT * PI);
-            col += vec3(ringR * 1.1, ringG * 0.95, ringB * 1.35) * snapFade * 1.4;
+            col += vec3(ringR * 1.1, ringG * 0.95, ringB * 1.35) * sin(snapT * PI) * 1.1;
 
-            // Stage B (0.14 -> 0.86): Folded Spacetime Cathedral (non-Euclidean hyperbolic geodesic sheets)
             float tunnelEnv = smoothstep(0.10, 0.28, uSfPhase) * (1.0 - smoothstep(0.72, 0.92, uSfPhase));
             if (tunnelEnv > 0.001) {
               float invR = 1.0 / max(r, 0.045);
               float flow = uTime * 3.8 + uSfPhase * 18.0;
-
-              // Curved metric meridians twisting subtly around the flight axis
               float twist = angle + invR * 0.28 * sin(uSfPhase * PI);
               float meridians = pow(0.5 + 0.5 * cos(twist * 12.0 + sin(invR * 1.5 - flow) * 1.2), 6.0);
-              float ripples = 0.5 + 0.5 * sin(invR * 3.2 - flow * 2.2 + noise(vec2(angle * 3.0, invR * 0.6)) * 3.5);
-              float fineStreaks = noise(vec2(angle * 9.0, invR * 1.4 - flow * 2.8));
-
-              // Iridescent Cherenkov-prismatic interference palette (sapphire, turquoise, pearl-violet, gold)
-              vec3 c1 = vec3(0.06, 0.34, 0.88);
-              vec3 c2 = vec3(0.18, 0.86, 0.96);
-              vec3 c3 = vec3(0.72, 0.42, 0.98);
-              vec3 c4 = vec3(1.0, 0.80, 0.44);
-
-              vec3 foldCol = mix(c1, c2, ripples);
-              foldCol = mix(foldCol, c3, smoothstep(0.45, 0.9, fineStreaks));
-              foldCol += c4 * meridians * (0.45 + 0.55 * ripples);
-
-              // Deep abyssal black focal singularity at center, luminous folded walls around
-              float wallMask = smoothstep(0.03, 0.26, r) * (1.0-smoothstep(0.16, 1.35, r));
-              float centerCore = exp(-r * r * 36.0) * 1.35;
-
+              // bruit pris sur le cercle (cos, sin) : pas de couture à l'angle ±π
+              vec2 dirA = vec2(cos(angle), sin(angle));
+              float ripples = 0.5 + 0.5 * sin(invR * 3.2 - flow * 2.2 + noise(dirA * 2.6 + invR * 0.6) * 3.5);
+              float fineStreaks = noise(dirA * 8.0 + vec2(invR * 1.4 - flow * 2.8));
+              vec3 foldCol = mix(vec3(0.06, 0.34, 0.88), vec3(0.18, 0.86, 0.96), ripples);
+              foldCol = mix(foldCol, vec3(0.72, 0.42, 0.98), smoothstep(0.45, 0.9, fineStreaks));
+              foldCol += vec3(1.0, 0.80, 0.44) * meridians * (0.45 + 0.55 * ripples);
+              float wallMask = smoothstep(0.03, 0.26, r) * (1.0 - smoothstep(0.16, 1.35, r));
+              float centerCore = exp(-r * r * 36.0) * 1.1;
               col = mix(col, vec3(0.01, 0.02, 0.05), tunnelEnv * 0.85);
-              col += foldCol * wallMask * (0.55 + 0.85 * fineStreaks) * tunnelEnv * 1.35;
+              col += foldCol * wallMask * (0.55 + 0.85 * fineStreaks) * tunnelEnv * 1.2;
               col += vec3(0.78, 0.94, 1.0) * centerCore * tunnelEnv;
             }
-
-            // Stage C (0.76 -> 1.0): Crystalline iris bloom emergence into new sector
             float emergeT = clamp((uSfPhase - 0.76) / 0.24, 0.0, 1.0);
             if (emergeT > 0.0) {
               float flash = sin(emergeT * PI);
               float iris = exp(-pow((r - emergeT * 1.2) * 10.0, 2.0));
-              col += vec3(0.75, 0.92, 1.0) * (flash * 0.38 * exp(-r * 1.5) + iris * flash * 0.75);
+              col += vec3(0.75, 0.92, 1.0) * (flash * 0.25 * exp(-r * 1.5) + iris * flash * 0.6);
             }
           }
 
-          gl_FragColor = vec4(col, 1.0);
+          // Épaule douce : l'avant éblouit sans que tout l'écran tourne au blanc
+          col = 1.0 - exp(-col * 1.2);
+          gl_FragColor = vec4(pow(col, vec3(1.0 / 1.15)), 1.0);
         }
       `,
       })),
@@ -510,13 +619,10 @@ let SceneVitesseLumiere = class {
         d = t() * Math.PI * 2,
         O = Math.sqrt(1 - g * g);
       ((n[i * 3] = O * Math.cos(d)), (n[i * 3 + 1] = O * Math.sin(d)), (n[i * 3 + 2] = g));
+      // température de surface (K) : beaucoup de naines K et M, quelques étoiles chaudes
       const I = t();
-      (I < 0.28
-        ? (p[i] = 0.56 + t() * 0.22)
-        : I < 0.72
-          ? (p[i] = 0.82 + t() * 0.34)
-          : (p[i] = 1.2 + t() * 0.95),
-        (l[i] = 1.15 + Math.pow(t(), 3) * 3.8),
+      ((p[i] = I < 0.45 ? 3000 + t() * 1800 : I < 0.85 ? 4800 + t() * 2400 : 7200 + Math.pow(t(), 2) * 18000),
+        (l[i] = 1.0 + Math.pow(t(), 3) * 3.4),
         (u[i] = t() * 6.283));
     }
     const o = new THREE.BufferGeometry();
@@ -535,47 +641,24 @@ let SceneVitesseLumiere = class {
           uSfPhase: { value: 0 },
           uSectorSeed: { value: 0 },
           uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+          uPlanck: { value: this.planckTex },
         },
         vertexShader: `
         attribute float aTemp;
         attribute float aSize;
         attribute float aPhase;
-
         uniform float uTime;
         uniform float uBeta;
         uniform float uGamma;
         uniform float uSfPhase;
         uniform float uSectorSeed;
         uniform float uPixelRatio;
-
+        ${GLSL_PLANCK}
         varying vec3 vColor;
         varying float vAlpha;
         varying float vStreak;
 
-        // Smooth blackbody + UV/IR Doppler perceptual mapping
-        vec3 tempToRGB(float t) {
-          // t < 0.45: deep crimson/IR redshift
-          // t ~ 1.0: crisp solar white
-          // t > 1.8: electric sapphire -> violet-UV blueshift
-          vec3 col;
-          if (t < 0.55) {
-            float k = clamp((t - 0.15) / 0.40, 0.0, 1.0);
-            col = mix(vec3(0.55, 0.05, 0.03), vec3(1.0, 0.48, 0.22), k);
-          } else if (t < 1.05) {
-            float k = (t - 0.55) / 0.50;
-            col = mix(vec3(1.0, 0.48, 0.22), vec3(1.0, 0.97, 0.92), k);
-          } else if (t < 2.2) {
-            float k = (t - 1.05) / 1.15;
-            col = mix(vec3(1.0, 0.97, 0.92), vec3(0.48, 0.78, 1.0), k);
-          } else {
-            float k = clamp((t - 2.2) / 2.6, 0.0, 1.0);
-            col = mix(vec3(0.48, 0.78, 1.0), vec3(0.68, 0.52, 1.0), k);
-          }
-          return col;
-        }
-
         void main() {
-          // Rotate star sphere deterministically for each new emerged star sector!
           vec3 d = normalize(position);
           float rotY = uSectorSeed * 1.9 + uTime * 0.008;
           float rotX = uSectorSeed * 1.1;
@@ -584,52 +667,38 @@ let SceneVitesseLumiere = class {
           float cx = cos(rotX), sx = sin(rotX);
           d.yz = mat2(cx, -sx, sx, cx) * d.yz;
 
-          // Ship travels along -Z axis. Forward angle cosine in rest frame:
+          // Aberration relativiste exacte (le vaisseau file vers -z)
           float cosTheta = -d.z;
           vec2 xy = d.xy;
           float sinTheta = length(xy);
           vec2 xyDir = sinTheta > 1e-4 ? xy / sinTheta : vec2(1.0, 0.0);
-
-          // EXACT SPECIAL-RELATIVISTIC ABERRATION:
-          // cos(theta') = (cos(theta) + beta) / (1 + beta * cos(theta))
-          // sin(theta') = sin(theta) / (gamma * (1 + beta * cos(theta)))
           float denom = max(0.001, 1.0 + uBeta * cosTheta);
           float cosPrime = (cosTheta + uBeta) / denom;
           float sinPrime = sinTheta / (uGamma * denom);
-
           vec3 obsDir = normalize(vec3(xyDir * sinPrime, -cosPrime));
 
-          // EXACT SPECIAL-RELATIVISTIC DOPPLER SHIFT:
-          // D = gamma * (1 + beta * cos(theta))
+          // Effet Doppler : D = γ (1 + β cos θ), température vue = T × D, couleur de corps noir (Planck × CIE)
           float doppler = uGamma * denom;
-          float shiftedTemp = aTemp * doppler;
+          float tVue = aTemp * doppler;
+          float boost = clamp(pow(doppler, 1.35), 0.12, 3.2);
+          float visible = smoothstep(900.0, 1800.0, tVue); // trop rougies : dans l'infrarouge
+          vec3 starCol = corpsNoir(tVue);
 
-          // Relativistic searchlight brightness boost (gently tone-compressed for crisp highlights)
-          float headlightBoost = clamp(pow(doppler, 1.35), 0.12, 3.2);
-          float irFade = smoothstep(0.14, 0.42, shiftedTemp); // Deeply redshifted rear stars fade into IR
-          float uvTint = smoothstep(3.5, 8.0, shiftedTemp);
-
-          vec3 starCol = tempToRGB(shiftedTemp);
-          // During sci-fi hyperspace fold, tint passing stars into luminous spectral prisms
           float sfTunnel = smoothstep(0.12, 0.30, uSfPhase) * (1.0 - smoothstep(0.72, 0.90, uSfPhase));
           if (sfTunnel > 0.01) {
-            // Pull stars dynamically along the tunnel flow during SF jump
             float radialFlow = fract(aPhase / 6.283 + uTime * 1.65);
-            float tunnelZ = mix(-140.0, -4.0, radialFlow);
-            float tunnelR = 6.0 + sinPrime * 34.0;
-            vec3 tunnelPos = vec3(xyDir * tunnelR, tunnelZ);
+            vec3 tunnelPos = vec3(xyDir * (6.0 + sinPrime * 34.0), mix(-140.0, -4.0, radialFlow));
             obsDir = normalize(tunnelPos);
             starCol = mix(starCol, vec3(0.58, 0.92, 1.0), 0.65 * sfTunnel);
           }
 
           float twinkle = 0.94 + 0.06 * sin(uTime * 2.4 + aPhase * 7.0);
-          vColor = starCol * (1.0 + uvTint * 0.25) * twinkle;
-          vAlpha = clamp(0.65 * headlightBoost * irFade, 0.0, 1.0);
+          vColor = starCol * twinkle;
+          vAlpha = clamp(0.62 * boost * visible, 0.0, 1.0);
           vStreak = sfTunnel;
 
-          vec3 worldPos = obsDir * 120.0;
-          vec4 mvPos = modelViewMatrix * vec4(worldPos, 1.0);
-          float ptSize = aSize * uPixelRatio * (0.85 + 0.42 * min(headlightBoost, 2.2)) * (1.0 + sfTunnel * 1.3);
+          vec4 mvPos = modelViewMatrix * vec4(obsDir * 120.0, 1.0);
+          float ptSize = aSize * uPixelRatio * (0.85 + 0.42 * min(boost, 2.2)) * (1.0 + sfTunnel * 1.3);
           gl_PointSize = clamp(ptSize, 1.2, 18.0);
           gl_Position = projectionMatrix * mvPos;
         }
@@ -638,20 +707,19 @@ let SceneVitesseLumiere = class {
         varying vec3 vColor;
         varying float vAlpha;
         varying float vStreak;
-
         void main() {
           if (vAlpha < 0.01) discard;
           vec2 uv = gl_PointCoord - 0.5;
           float r2 = dot(uv, uv);
           if (r2 > 0.25) discard;
-
           float core = exp(-r2 * 44.0);
-          float halo = exp(-r2 * 10.0) * (0.38 + vStreak * 0.45);
-          gl_FragColor = vec4(vColor * (1.0 + core * 0.65), (core + halo) * vAlpha);
+          float halo = exp(-r2 * 10.0) * (0.34 + vStreak * 0.45);
+          gl_FragColor = vec4(vColor * (1.0 + core * 0.5), (core + halo) * vAlpha);
         }
       `,
       })),
       (this.starPoints = new THREE.Points(o, this.starMat)),
+      (this.starPoints.frustumCulled = false),
       this.scene.add(this.starPoints));
   }
   resize(t, A) {
@@ -712,8 +780,9 @@ let SceneVitesseLumiere = class {
         (this.manualThrust = null));
     } else
       this.isHolding
-        ? ((this.speedParam = borne(this.speedParam + t * 0.24, 0, 1)),
-          this.speedParam > 0.94 &&
+        ? ((this.speedParam = borne(this.speedParam + t * 0.22, 0, 1)),
+          // au-delà de 0,9995 c (rapidité 4,15), maintenir encore charge le saut
+          this.speedParam > 0.965 &&
             ((this.sfHoldCharge = borne(this.sfHoldCharge + t * 0.92, 0, 1)),
             this.sfHoldCharge >= 1 && this.triggerSciFiJump()))
         : this.manualThrust !== null
@@ -721,27 +790,31 @@ let SceneVitesseLumiere = class {
             (this.sfHoldCharge = amortir(this.sfHoldCharge, 0, 5, t)))
           : ((this.speedParam = Math.max(0, this.speedParam - t * 0.26)),
             (this.sfHoldCharge = Math.max(0, this.sfHoldCharge - t * 1.4)));
-    const p = this.speedParam * 2.75;
+    // rapidité η = 4,3 × poussée : β = tanh η (jusqu'à 0,99963 c), γ = cosh η
+    const p = this.speedParam * 4.3;
     ((this.beta = Math.tanh(p)),
-      (this.gamma = 1 / Math.sqrt(Math.max(1e-5, 1 - this.beta * this.beta))),
+      (this.gamma = Math.cosh(p)),
       (this.camera.rotation.order = "YXZ"),
       (this.camera.rotation.y = this.currentYaw),
       (this.camera.rotation.x = this.currentPitch));
-    const l = new THREE.Vector2();
+    const l = new THREE.Vector2(),
+      b = this.bgMat.uniforms,
+      s = this.starMat.uniforms;
     (n.getDrawingBufferSize(l),
-      this.bgMat.uniforms.uResolution.value.copy(l),
-      (this.bgMat.uniforms.uTime.value = A),
-      (this.bgMat.uniforms.uBeta.value = this.beta),
-      (this.bgMat.uniforms.uSfPhase.value = this.sfPhase),
-      (this.bgMat.uniforms.uCharge.value = this.sfHoldCharge),
-      (this.bgMat.uniforms.uSectorSeed.value = this.sectorSeed),
-      this.bgMat.uniforms.uLook.value.set(this.currentYaw, this.currentPitch),
-      (this.starMat.uniforms.uTime.value = A),
-      (this.starMat.uniforms.uBeta.value = this.beta),
-      (this.starMat.uniforms.uGamma.value = this.gamma),
-      (this.starMat.uniforms.uSfPhase.value = this.sfPhase),
-      (this.starMat.uniforms.uSectorSeed.value = this.sectorSeed),
-      (this.starMat.uniforms.uPixelRatio.value = n.getPixelRatio()));
+      b.uResolution.value.copy(l),
+      (b.uTime.value = A),
+      (b.uBeta.value = this.beta),
+      (b.uGamma.value = this.gamma),
+      (b.uSfPhase.value = this.sfPhase),
+      (b.uCharge.value = this.sfHoldCharge),
+      (b.uSectorSeed.value = this.sectorSeed),
+      b.uLook.value.set(this.currentYaw, this.currentPitch),
+      (s.uTime.value = A),
+      (s.uBeta.value = this.beta),
+      (s.uGamma.value = this.gamma),
+      (s.uSfPhase.value = this.sfPhase),
+      (s.uSectorSeed.value = this.sectorSeed),
+      (s.uPixelRatio.value = n.getPixelRatio()));
     const u = n.autoClear;
     ((n.autoClear = false),
       n.clear(),
@@ -764,6 +837,7 @@ let SceneVitesseLumiere = class {
         lightspeed: {
           beta: this.beta,
           gamma: this.gamma,
+          dopplerAvant: Math.sqrt((1 + this.beta) / (1 - this.beta)),
           isAccelerating: this.isHolding || this.sfActive,
           sfPhase: this.sfPhase,
           sfState: t,
@@ -775,11 +849,14 @@ let SceneVitesseLumiere = class {
   dispose() {
     (this.starPoints?.geometry.dispose(),
       this.starMat?.dispose(),
+      this.planckTex?.dispose(),
+      this.panoTex?.dispose(),
       this.bgQuadScene?.traverse((t) => {
         t.geometry && t.geometry.dispose();
         const A = t.material;
         Array.isArray(A) ? A.forEach((n) => n.dispose()) : A && A.dispose();
-      }));
+      }),
+      (this.bgMat = null));
   }
 };
 class ScenePulsar {
@@ -1014,533 +1091,80 @@ class ScenePulsar {
       }));
   }
 }
-const Lc = 3600;
-const h2 = 70;
-const X0 = Math.PI;
-const CS = 512;
-const Ak = (() => {
-  const c = new Float32Array(CS * 3);
-  for (let t = 0; t < CS; t++) {
-    const A = 1e3 * Math.pow(40, t / (CS - 1)),
-      n = kelvinVersRGB(A);
-    c.set(n, t * 3);
+/* Passerelles : les anciennes destinations « lens » (la lentille) et « warp » (la traversée) ouvrent désormais la
+   scène fusionnée, tant que le catalogue (asteria-moteur.js) garde ces deux entrées. À retirer avec elles. */
+class PasserelleScene {
+  options = [];
+  actions = [];
+  constructor(scene) {
+    this.s = scene;
   }
-  return c;
-})();
-function $V(c, t, A) {
-  const n = borne2(Math.round((Math.log(c / 1e3) / Math.log(40)) * (CS - 1)), 0, CS - 1) * 3;
-  ((t[A] = Ak[n]), (t[A + 1] = Ak[n + 1]), (t[A + 2] = Ak[n + 2]));
-}
-const tG = `
-uniform sampler2D uTex;
-uniform vec2 uRes;
-uniform float uTanHalf;
-uniform float uAspect;
-uniform float uBeta;
-uniform float uGamma;
-uniform float uFold;
-uniform float uWarp;
-uniform float uFlash;
-uniform float uInvert;
-uniform float uPano;
-uniform float uTime;
-
-float hash11(float n) { return fract(sin(n) * 43758.5453); }
-
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes * 2.0 - 1.0;
-  vec3 o = normalize(vec3(uv.x * uTanHalf * uAspect, uv.y * uTanHalf, -1.0));
-  // Pli hyperspatial : rotation du ciel autour de l'axe vertical (fiction)
-  float a = PI_CONST * uFold;
-  o = vec3(cos(a) * o.x + sin(a) * o.z, o.y, -sin(a) * o.x + cos(a) * o.z);
-
-  float cT = -o.z;                          // angle observé par rapport à l'avant
-  float cS = clamp((cT - uBeta) / (1.0 - uBeta * cT), -1.0, 1.0); // aberration inverse
-  float sS = sqrt(max(0.0, 1.0 - cS * cS));
-  float sT = sqrt(max(1e-6, 1.0 - cT * cT));
-  vec3 s = vec3(o.x / sT * sS, o.y / sT * sS, -cS);
-
-  float D = 1.0 / (uGamma * (1.0 - uBeta * cT));
-
-  float lon = atan(s.x, -s.z);
-  float lat = asin(clamp(s.y, -1.0, 1.0));
-  vec2 tuv = vec2(lon / (2.0 * PI_CONST) + 0.5, lat / PI_CONST + 0.5);
-  vec3 col = texture(uTex, tuv).rgb * uPano;
-
-  // Brillance compressée (D² au lieu de D³ pour rester lisible) et teinte Doppler
-  col *= clamp(D * D, 0.02, 16.0);
-  col *= vec3(clamp(pow(D, -0.6), 0.2, 3.0), 1.0, clamp(pow(D, 0.6), 0.2, 3.0));
-
-  // Passage hyperspatial : stries radiales et anneaux de compression
-  float ang = atan(uv.y, uv.x);
-  float rr = length(uv);
-  float streak = pow(hash11(floor(ang * 260.0)), 10.0) * smoothstep(0.02, 0.8, rr);
-  float rings = 0.5 + 0.5 * sin(log(rr + 0.001) * 18.0 - uTime * 30.0);
-  col += uWarp * (vec3(0.55, 0.85, 1.0) * streak * 2.6 + vec3(0.1, 0.2, 0.42) * rings * 0.3 * smoothstep(0.1, 0.9, rr));
-  col += uFlash * vec3(0.75, 0.9, 1.0);
-  col = mix(col, 1.0 - col, uInvert * 0.55);
-
-  col = 1.0 - exp(-col * 1.3);
-  gl_FragColor = vec4(col, 1.0);
-}
-`.replace(/PI_CONST/g, X0.toFixed(8));
-class OptiqueTraversee {
-  id = "lightspeed";
-  number = 6;
-  title = "Vitesse de la lumière";
-  subtitle = "Du ciel calme au passage relativiste, puis au saut hyperspatial";
-  gestures =
-    "Maintiens : accélérer (la rapidité augmente) · Relâche : freiner · Au-delà de 0,9995 c, maintiens encore pour déclencher le saut";
-  nature =
-    "Simulation : aberration et Doppler relativistes exacts (formules du mouvement uniforme). Image : panorama de la Voie lactée généré par IA, redirigé par la physique. Le saut hyperspatial est une fiction.";
-  options = [
-    { type: "toggle", key: "stars", label: "Étoiles nettes", value: true },
-    { type: "toggle", key: "pano", label: "Voie lactée en fond", value: true },
-    { type: "range", key: "rate", label: "Accélération (η/s)", min: 0.2, max: 1.6, step: 0.05, value: 0.9 },
-  ];
-  actions = [
-    { id: "stop", label: "Revenir au calme" },
-    { id: "jump", label: "Saut hyperspatial" },
-  ];
-  renderer;
-  pass;
-  pano;
-  glow;
-  scene3 = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(h2, 1, 0.01, 20);
-  starGeom = new THREE.BufferGeometry();
-  starMat;
-  starPts;
-  starCos = new Float32Array(Lc);
-  starPhi = new Float32Array(Lc);
-  starT = new Float32Array(Lc);
-  starBright = new Float32Array(Lc);
-  starPos = new Float32Array(Lc * 3);
-  starCol = new Float32Array(Lc * 3);
-  rnd = hasardGraine2(77);
-  eta = 0;
-  holdAccum = 0;
-  phase = "calme";
-  jumpT = 0;
-  jumpReseeded = false;
-  jumpCount = 0;
-  rate = 0.9;
-  showStars = true;
-  showPano = true;
-  time = 0;
-  stateText = "Ciel calme";
-  init(t, A) {
-    ((this.renderer = A),
-      (this.glow = textureHalo(64)),
-      (this.pano = new THREE.Texture()),
-      new THREE.TextureLoader().load(IMG_TRANSITION_VOIE_LACTEE, (n) => {
-        ((this.pano.image = n.image),
-          (this.pano.wrapS = THREE.RepeatWrapping),
-          (this.pano.needsUpdate = true),
-          n.dispose());
-      }),
-      (this.pass = materiauPleinEcran(tG, {
-        uTex: { value: this.pano },
-        uRes: { value: new THREE.Vector2(1, 1) },
-        uTanHalf: { value: Math.tan((h2 * X0) / 360) },
-        uAspect: { value: 1 },
-        uBeta: { value: 0 },
-        uGamma: { value: 1 },
-        uFold: { value: 0 },
-        uWarp: { value: 0 },
-        uFlash: { value: 0 },
-        uInvert: { value: 0 },
-        uPano: { value: 1 },
-        uTime: { value: 0 },
-      })),
-      this.reseedStars(),
-      this.starGeom.setAttribute(
-        "position",
-        new THREE.BufferAttribute(this.starPos, 3).setUsage(THREE.DynamicDrawUsage),
-      ),
-      this.starGeom.setAttribute(
-        "color",
-        new THREE.BufferAttribute(this.starCol, 3).setUsage(THREE.DynamicDrawUsage),
-      ),
-      (this.starMat = new THREE.PointsMaterial({
-        size: 3.2,
-        sizeAttenuation: false,
-        map: this.glow,
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })),
-      (this.starPts = new THREE.Points(this.starGeom, this.starMat)),
-      this.scene3.add(this.starPts));
+  init(el, renderer) {
+    ((this.r = renderer), this.s.init(renderer, 1, 1));
   }
-  reseedStars() {
-    const t = this.rnd;
-    for (let A = 0; A < Lc; A++)
-      ((this.starCos[A] = 2 * t() - 1),
-        (this.starPhi[A] = t() * Math.PI * 2),
-        (this.starT[A] = 3e3 + 11e3 * Math.pow(t(), 1.6) + (t() < 0.02 ? 15e3 * t() : 0)),
-        (this.starBright[A] = 0.35 + 0.65 * Math.pow(t(), 3)));
-  }
-  frame(t) {
-    const { dt: A, input: n } = t;
-    this.time += A;
-    const p = this.showStars;
-    if (
-      ((this.starPts.visible = p),
-      this.phase === "calme" || this.phase === "accélération" || this.phase === "retour")
-    ) {
-      if (n.holding && this.phase !== "retour") {
-        const g = n.holdTime > 0.6 ? 1.6 : 1;
-        ((this.eta += this.rate * g * A), (this.holdAccum += A), (this.phase = "accélération"));
-      } else
-        ((this.eta = Math.max(0, this.eta - 1.4 * A)),
-          this.eta < 0.001
-            ? (this.phase = "calme")
-            : this.phase === "accélération" && (this.phase = "accélération"),
-          (this.holdAccum = 0));
-      this.phase === "accélération" &&
-        this.beta() > 0.9995 &&
-        n.holding &&
-        this.holdAccum > 0.5 &&
-        this.startJump();
-    }
-    (this.phase === "saut" && this.updateJump(A),
-      this.phase === "retour" &&
-        ((this.eta = Math.max(0, this.eta - 2.5 * A)), this.eta < 0.001 && (this.phase = "calme")));
-    const l = this.beta(),
-      u = Math.cosh(this.eta),
-      o = this.pass.material.uniforms;
-    ((o.uBeta.value = l),
-      (o.uGamma.value = u),
-      (o.uPano.value = this.showPano ? 1 : 0),
-      (o.uTime.value = this.time),
-      o.uRes.value.set(t.width * t.pixelRatio, t.height * t.pixelRatio),
-      (o.uAspect.value = t.width / t.height),
-      this.updateStars(l, u, o.uFold.value),
-      this.renderer.setClearColor(0, 1),
-      (this.renderer.autoClear = true),
-      this.renderer.render(this.pass.scene, this.pass.camera),
-      (this.renderer.autoClear = false),
-      this.renderer.render(this.scene3, this.camera),
-      (this.renderer.autoClear = true));
-    const i = {
-      calme: "Ciel calme",
-      accélération: l > 0.99 ? "Vitesse relativiste" : "Accélération",
-      saut: "Saut hyperspatial (fiction)",
-      retour: "Retour au calme",
-    };
-    this.stateText = i[this.phase];
-  }
-  beta() {
-    return Math.tanh(this.eta);
-  }
-  startJump() {
-    ((this.phase = "saut"), (this.jumpT = 0), (this.jumpReseeded = false));
-  }
-  updateJump(t) {
-    this.jumpT += t;
-    const A = this.jumpT,
-      n = this.pass.material.uniforms;
-    if (A < 1.6)
-      ((n.uWarp.value = _e(A / 1.6)), (n.uFold.value = 0), (n.uFlash.value = 0), (n.uInvert.value = 0));
-    else if (A < 2.9) {
-      const p = (A - 1.6) / 1.3;
-      ((n.uWarp.value = 1),
-        (n.uFold.value = _e(p)),
-        (n.uInvert.value = Math.sin(X0 * borne2(p, 0, 1)) * 0.9),
-        (n.uFlash.value = Math.exp(-Math.pow((A - 2.25) / 0.22, 2)) * 0.9),
-        !this.jumpReseeded && A > 2.25 && (this.reseedStars(), (this.jumpReseeded = true)));
-    } else if (A < 4.5) {
-      const p = _e((A - 2.9) / 1.6);
-      ((n.uWarp.value = 1 - p), (n.uFold.value = 1 + p), (n.uInvert.value = 0), (n.uFlash.value = 0));
-    } else
-      ((n.uWarp.value = 0),
-        (n.uFold.value = 0),
-        (n.uInvert.value = 0),
-        (n.uFlash.value = 0),
-        this.jumpCount++,
-        (this.phase = "retour"));
-  }
-  updateStars(t, A, n) {
-    const p = X0 * n,
-      l = Math.cos(p),
-      u = Math.sin(p),
-      o = this.starPos,
-      i = this.starCol,
-      g = this.showStars;
-    for (let d = 0; d < Lc; d++) {
-      const O = this.starCos[d],
-        I = this.starPhi[d],
-        b = (O + t) / (1 + t * O),
-        H = Math.sqrt(Math.max(0, 1 - b * b)),
-        B = 1 / (A * (1 - t * b));
-      let j = H * Math.cos(I);
-      const T = H * Math.sin(I);
-      let W = -b;
-      const m = l * j + u * W,
-        U = -u * j + l * W;
-      ((j = m), (W = U), (o[d * 3] = j * 6), (o[d * 3 + 1] = T * 6), (o[d * 3 + 2] = W * 6));
-      const V = borne2(B * B, 0.02, 16) * this.starBright[d],
-        J = this.starT[d] * borne2(B, 0.3, 4);
-      ($V(J, i, d * 3),
-        (i[d * 3] *= V),
-        (i[d * 3 + 1] *= V),
-        (i[d * 3 + 2] *= V),
-        g || ((i[d * 3] = 0), (i[d * 3 + 1] = 0), (i[d * 3 + 2] = 0)));
-    }
-    ((this.starGeom.getAttribute("position").needsUpdate = true),
-      (this.starGeom.getAttribute("color").needsUpdate = true));
-  }
-  setOption(t, A) {
-    t === "stars"
-      ? (this.showStars = !!A)
-      : t === "pano"
-        ? (this.showPano = !!A)
-        : t === "rate" && (this.rate = Number(A));
-  }
-  getOption(t) {
-    if (t === "stars") return this.showStars;
-    if (t === "pano") return this.showPano;
-    if (t === "rate") return this.rate;
-  }
-  action(t) {
-    t === "stop"
-      ? (this.phase = "retour")
-      : t === "jump" && this.beta() > 0.99 && this.phase !== "saut" && this.startJump();
+  frame(f) {
+    const s = this.s,
+      e = f.input;
+    ((f.width !== this.w || f.height !== this.h) && ((this.w = f.width), (this.h = f.height), s.resize(f.width, f.height)),
+      (e.dx || e.dy) && s.onDrag(e.dx, e.dy),
+      e.pinch !== 1 && s.onPinch(Math.log(e.pinch)),
+      e.holding !== this.tenu && s.onHoldChange((this.tenu = e.holding)),
+      s.update(f.dt, f.time, this.r));
   }
   status() {
-    const t = this.beta(),
-      A = Math.cosh(this.eta),
-      n = 1 / (A * (1 - t));
-    return [
-      { label: "Phase", value: this.stateText },
-      { label: "Vitesse", value: `${t.toFixed(t > 0.99 ? 6 : 4)} c` },
-      { label: "Facteur γ", value: A.toFixed(A > 100 ? 0 : 2) },
-      { label: "Décalage avant", value: `× ${n.toFixed(1)} (bleu)` },
-      { label: "Temps à bord", value: `1 s ≈ ${A.toFixed(1)} s sur Terre` },
-    ];
+    return [];
   }
+  setOption(k, v) {
+    this.s.setOption(k, v);
+  }
+  getOption() {}
+  action() {}
   dispose() {
-    (this.pass.mesh.geometry.dispose(),
-      this.pass.material.dispose(),
-      this.pano.dispose(),
-      this.glow.dispose(),
-      this.starGeom.dispose(),
-      this.starMat.dispose(),
-      this.scene3.clear());
+    this.s.dispose();
   }
 }
-const aG = 50;
-const eG = `
-uniform vec2 uRes;
-uniform vec3 uCamPos;
-uniform vec3 uFwd;
-uniform vec3 uRight;
-uniform vec3 uUp;
-uniform float uTanHalf;
-uniform float uAspect;
-uniform float uTime;
-
-float hash13(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.zyx + 31.32);
-  return fract((p.x + p.y) * p.z);
-}
-
-// Fond : étoiles ponctuelles et bande lactée diffuse (direction du rayon sortant)
-vec3 skyColor(vec3 d) {
-  vec3 col = vec3(0.0);
-  float band = exp(-pow(d.y * 2.6, 2.0)) * 0.10;
-  col += vec3(0.55, 0.5, 0.45) * band * (0.6 + 0.4 * hash13(floor(d * 90.0)));
-  vec3 c = floor(d * 230.0);
-  float h = hash13(c);
-  if (h > 0.9968) {
-    float b = pow((h - 0.9968) / 0.0032, 1.4);
-    col += mix(vec3(1.0, 0.8, 0.6), vec3(0.7, 0.82, 1.0), hash13(c + 7.0)) * b * 1.8;
-  }
-  return col;
-}
-
-// Couleur approchée d'un corps noir selon une température relative
-vec3 tempColor(float t) {
-  vec3 red = vec3(1.0, 0.32, 0.06);
-  vec3 yel = vec3(1.0, 0.82, 0.55);
-  vec3 wht = vec3(0.86, 0.93, 1.0);
-  vec3 blu = vec3(0.55, 0.72, 1.0);
-  vec3 c = mix(red, yel, smoothstep(0.5, 0.9, t));
-  c = mix(c, wht, smoothstep(0.9, 1.15, t));
-  c = mix(c, blu, smoothstep(1.15, 1.6, t));
-  return c;
-}
-
-// Émission du disque mince, décalée par effet Doppler relativiste et redshift gravitationnel
-vec3 diskEmission(vec3 hp, vec3 v) {
-  float rr = length(hp.xz);
-  float phi = atan(hp.z, hp.x);
-  // Profil de flux de disque de Novikov-Thorne (forme simplifiée)
-  float flux = max(0.0, 1.0 - sqrt(3.0 / rr)) * pow(3.0 / rr, 3.0) * 18.0;
-  // Structures turbulentes en rotation képlérienne
-  float om = sqrt(0.5 / (rr * rr * rr));
-  float ph = phi - uTime * om * 4.0;
-  float spokes = 0.62 + 0.38 * sin(5.0 * ph + 3.0 * log(rr)) * (0.6 + 0.4 * sin(11.0 * ph - 2.0 * rr + 1.0));
-  // Vitesse orbitale et décalage Doppler (la photon se dirige vers la caméra : n = -v)
-  vec3 tdir = normalize(vec3(-hp.z, 0.0, hp.x));
-  float vo = sqrt(0.5 / rr);
-  float gam = 1.0 / sqrt(1.0 - vo * vo);
-  vec3 n = -v;
-  float g = 1.0 / (gam * (1.0 - vo * dot(tdir, n)));
-  float gtot = g * sqrt(max(0.05, 1.0 - 1.0 / rr));
-  float I = flux * spokes * pow(gtot, 3.0);
-  float tcol = pow(3.0 / rr, 0.75) * gtot;
-  return tempColor(tcol) * I;
-}
-
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes * 2.0 - 1.0;
-  vec3 rd = normalize(uFwd + (uv.x * uAspect * uRight + uv.y * uUp) * uTanHalf);
-
-  vec3 p = uCamPos;
-  vec3 v = rd;
-  vec3 hv = cross(p, v);
-  float h2 = dot(hv, hv);
-
-  vec3 col = vec3(0.0);
-  float trans = 1.0;
-  int crossings = 0;
-  bool captured = false;
-
-  for (int i = 0; i < 230; i++) {
-    float r = length(p);
-    if (r < 1.0) { captured = true; break; }
-    if (r > 90.0 && dot(p, v) > 0.0) break;
-    float dt = clamp(0.07 * r, 0.03, 0.6);
-    float r2 = r * r;
-    vec3 acc = -1.5 * h2 * p / (r2 * r2 * r);
-    vec3 pn = p + v * dt;
-    v = normalize(v + acc * dt);
-    // Traversée du plan du disque : contribution lumineuse à chaque passage
-    if (crossings < 3 && p.y * pn.y < 0.0) {
-      float s = p.y / (p.y - pn.y);
-      vec3 hp = mix(p, pn, s);
-      float rr = length(hp.xz);
-      if (rr > 3.0 && rr < 13.0) {
-        col += trans * diskEmission(hp, v);
-        trans *= 0.2;
-        crossings++;
-        if (trans < 0.01) break;
-      }
-    }
-    p = pn;
-  }
-
-  if (!captured) col += trans * skyColor(normalize(v));
-
-  col = 1.0 - exp(-col * 1.25);
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
-class OptiqueLentille {
-  id = "blackhole";
-  number = 5;
-  title = "Le trou noir";
-  subtitle = "Un disque d'accrétion, une ombre et une lumière courbée autour d'elle";
-  gestures =
-    "Glisse : tourner autour · Pince : s'approcher ou s'éloigner · Maintiens : accélérer le disque";
-  nature =
-    "Simulation : tracé de rayons géodésiques en métrique de Schwarzschild (sans rotation), Doppler et redshift du disque. Mise en scène : palette et turbulence du disque.";
-  options = [
-    { type: "range", key: "incl", label: "Inclinaison (°)", min: 5, max: 175, step: 1, value: 84 },
-    { type: "range", key: "disk", label: "Vitesse du disque", min: 0, max: 3, step: 0.05, value: 1 },
-    { type: "toggle", key: "orbit", label: "Rotation automatique", value: true },
-  ];
+class OptiqueLentille extends PasserelleScene {
+  gestures = "Glisse autour de l’ombre pour observer la lumière courbée · Pince pour approcher";
   actions = [
-    { id: "profile", label: "Vue de profil" },
-    { id: "face", label: "Vue de face" },
+    { id: "profile", label: "Profil rasant" },
+    { id: "oblique", label: "Oblique" },
+    { id: "polar", label: "Vue polaire" },
   ];
-  renderer;
-  pass;
-  yaw = 0.6;
-  incl = (84 * Math.PI) / 180;
-  inclGoal = this.incl;
-  dist = 22;
-  distGoal = 22;
-  diskSpeed = 1;
-  diskCur = 1;
-  orbit = true;
-  simTime = 0;
-  init(t, A) {
-    ((this.renderer = A),
-      (this.pass = materiauPleinEcran(eG, {
-        uRes: { value: new THREE.Vector2(1, 1) },
-        uCamPos: { value: new THREE.Vector3() },
-        uFwd: { value: new THREE.Vector3(0, 0, -1) },
-        uRight: { value: new THREE.Vector3(1, 0, 0) },
-        uUp: { value: new THREE.Vector3(0, 1, 0) },
-        uTanHalf: { value: Math.tan((aG * Math.PI) / 360) },
-        uAspect: { value: 1 },
-        uTime: { value: 0 },
-      })));
+  constructor() {
+    super(new SceneTrouNoir());
   }
-  frame(t) {
-    const { dt: A, input: n } = t;
-    ((n.dx || n.dy) &&
-      ((this.yaw -= n.dx * 0.006),
-      (this.inclGoal = borne2(this.inclGoal + n.dy * 0.005, 0.09, Math.PI - 0.09)),
-      (this.incl = this.inclGoal)),
-      n.pinch !== 1 && (this.distGoal = borne2(this.distGoal / n.pinch, 6, 70)),
-      this.orbit && !n.holding && !n.dx && !n.dy && (this.yaw += A * 0.08));
-    const p = n.holding ? (n.holdTime > 0.4 ? 4 : 2) : 1;
-    ((this.diskCur += (this.diskSpeed * p - this.diskCur) * (1 - Math.exp(-A * 4))),
-      (this.simTime += A * this.diskCur),
-      (this.incl += (this.inclGoal - this.incl) * (1 - Math.exp(-A * 3))),
-      (this.dist += (this.distGoal - this.dist) * (1 - Math.exp(-A * 3))));
-    const l = Math.sin(this.incl),
-      u = new THREE.Vector3(
-        l * Math.cos(this.yaw),
-        Math.cos(this.incl),
-        l * Math.sin(this.yaw),
-      ).multiplyScalar(this.dist),
-      o = u.clone().multiplyScalar(-1).normalize(),
-      i = new THREE.Vector3().crossVectors(o, new THREE.Vector3(0, 1, 0)).normalize(),
-      g = new THREE.Vector3().crossVectors(i, o).normalize(),
-      d = this.pass.material.uniforms;
-    (d.uCamPos.value.copy(u),
-      d.uFwd.value.copy(o),
-      d.uRight.value.copy(i),
-      d.uUp.value.copy(g),
-      (d.uAspect.value = t.width / t.height),
-      (d.uTime.value = this.simTime),
-      d.uRes.value.set(t.width * t.pixelRatio, t.height * t.pixelRatio),
-      this.renderer.setClearColor(0, 1),
-      this.renderer.render(this.pass.scene, this.pass.camera));
+  init(el, r) {
+    (super.init(el, r), this.s.setOption("viewMode", "profile"));
   }
-  setOption(t, A) {
-    t === "incl"
-      ? (this.inclGoal = (Number(A) * Math.PI) / 180)
-      : t === "disk"
-        ? (this.diskSpeed = Number(A))
-        : t === "orbit" && (this.orbit = !!A);
-  }
-  getOption(t) {
-    if (t === "incl") return Math.round((this.incl * 180) / Math.PI);
-    if (t === "disk") return this.diskSpeed;
-    if (t === "orbit") return this.orbit;
-  }
-  action(t) {
-    t === "profile"
-      ? (this.inclGoal = (88 * Math.PI) / 180)
-      : t === "face" && (this.inclGoal = (14 * Math.PI) / 180);
+  action(id) {
+    this.s.setOption("viewMode", id);
   }
   status() {
+    const b = this.s.getTelemetry().blackhole;
     return [
-      { label: "Inclinaison", value: `${Math.round((this.incl * 180) / Math.PI)}°` },
-      { label: "Distance", value: `${this.dist.toFixed(0)} rayons de Schwarzschild` },
-      { label: "Ombre", value: "rayon critique ≈ 2,6 rayons" },
-      { label: "Disque", value: "de 3 à 13 rayons (dans le plan)" },
+      { label: "Inclinaison", value: `${b.inclinationDeg}°` },
+      { label: "Disque", value: "de 3 à 11 rayons de Schwarzschild" },
     ];
   }
-  dispose() {
-    (this.pass.mesh.geometry.dispose(), this.pass.material.dispose());
+}
+class OptiqueTraversee extends PasserelleScene {
+  gestures = "Maintiens pour accélérer · Relâche pour freiner · Au-delà de 0,9995 c, maintiens encore pour le saut";
+  actions = [
+    { id: "brake", label: "Revenir au calme" },
+    { id: "triggerJump", label: "Saut hyperspatial" },
+  ];
+  constructor() {
+    super(new SceneVitesseLumiere());
+  }
+  action(id) {
+    this.s.setOption(id, true);
+  }
+  status() {
+    const v = this.s.getTelemetry().lightspeed;
+    return [
+      { label: "Vitesse", value: `${v.beta.toFixed(v.beta > 0.99 ? 5 : 3)} c` },
+      { label: "Facteur γ", value: v.gamma.toFixed(v.gamma > 100 ? 0 : 2) },
+      { label: "Décalage avant", value: `× ${v.dopplerAvant.toFixed(1)} (bleu)` },
+    ];
   }
 }

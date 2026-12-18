@@ -98,7 +98,7 @@
 
   // ---------- créatures ----------
   // Seuils d'âge et taille : ceux de la société (RF.societe.AGE_ADULTE, AGE_ANCIEN ; elle les recalcule à chaque pas).
-  const AGE_A = () => (RF.societe && RF.societe.AGE_ADULTE) || 12, AGE_V = () => (RF.societe && RF.societe.AGE_ANCIEN) || 60;
+  const AGE_A = () => (RF.societe && RF.societe.AGE_ADULTE) || 28, AGE_V = () => (RF.societe && RF.societe.AGE_ANCIEN) || 85;
   function stadeDe(age) { return age < AGE_A() ? 'juvenile' : age < AGE_V() ? 'adulte' : 'ancien'; }
   function tailleDe(c) {
     const A = AGE_A();
@@ -188,19 +188,19 @@
       monde.familles.push(famille);
       if (reste >= 2 && g.suivant() < .8) {
         const membres = ['ancetre-' + monde.prochainId, 'ancetre-' + (monde.prochainId + 1)];
-        const parent = nouvelleCreature(monde, { famille: idF, fusion: { membres }, age: 20 + g.suivant() * 30, alea: g });
+        const parent = nouvelleCreature(monde, { famille: idF, fusion: { membres }, age: AGE_A() + 4 + g.suivant() * (AGE_V() - AGE_A()) * .7, alea: g });
         monde.creatures.push(parent); famille.membres.push(parent.id);
         const petits = Math.min(reste - 1, 1 + g.entier(3));
         for (let i = 0; i < petits; i++) {
-          const p = nouvelleCreature(monde, { famille: idF, parent: parent.id, age: g.suivant() * 14, alea: g });
+          const p = nouvelleCreature(monde, { famille: idF, parent: parent.id, age: g.suivant() * AGE_A() * .95, alea: g });
           monde.creatures.push(p); famille.membres.push(p.id);
         }
         if (monde.creatures.length < n && g.suivant() < .3) {
-          const a = nouvelleCreature(monde, { famille: idF, age: 62 + g.suivant() * 20, alea: g });
+          const a = nouvelleCreature(monde, { famille: idF, age: AGE_V() + 2 + g.suivant() * 20, alea: g });
           monde.creatures.push(a); famille.membres.push(a.id);
         }
       } else {
-        const solo = nouvelleCreature(monde, { famille: idF, age: 13 + g.suivant() * 20, alea: g });
+        const solo = nouvelleCreature(monde, { famille: idF, age: AGE_A() + 1 + g.suivant() * (AGE_V() - AGE_A()) * .5, alea: g });
         monde.creatures.push(solo); famille.membres.push(solo.id);
       }
     }

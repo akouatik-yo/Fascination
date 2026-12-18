@@ -12,7 +12,7 @@ maj : 18/12/2026 16:11 (Paris)
 - **Arachnofolies livré** (18/12 16 h) : autonome 5,5 Mo poussé.
 - **Aquarêve livré** (18/12 13 h 30) : autonome 2,27 Mo poussé ; briques `aquarelle/` et `inclinaison/`.
 - 18/12 16 h : Aquarêve et Arachnofolies livrés ; aucun agent en cours. Attendre les retours du commanditaire (exploration en profondeur des deux modules) et le prochain module.
-- **Refuge vivant** (18/12 18 h 30) : analyse faite (scratchpad `refuge/PLAN.md`, `BRIEF.md` prime) ; choix tranchés (fusion N → 1 + N − 1 petits, population constante, refuge intime, langue seulement écoutée) ; vague 1 faite et commitée (18/12 20 h 30) ; 24 images générées ; vague 2 faite (18/12 22 h 10) ; vague 3 (finitions R, F, D, L) lancée (BRIEF-V3.md) ; puis assemblage final par I.
+- **Refuge vivant livré** (18/12 23 h 25) : autonome 8,2 Mo poussé (553b024) ; aucun agent en cours.
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état
@@ -28,6 +28,7 @@ maj : 18/12/2026 16:11 (Paris)
 | Abysses | `briques/abysses` | Traversée 27 escales (descente, noir habité, saumure, baleine, éponges, fosse), Exploration 10 sites, atlas 47 fiches, lumière WebGL 2, régie des songes, Mon voyage | non essayé sur tablette ; son non écouté ; nouvelles fiches de poissons pauvres (silhouettes grises) ; bractées du siphonophore un peu blanches en 1280 |
 | Arachnofolies | `briques/arachnofolies` | 13 scènes, toile réaliste et rosée, nappes et terriers, atlas de 38 fiches relues, harpe, écoute, songe d'Iris, voyage par la régie | non essayé sur tablette ; son non écouté ; voyage de 17 min joué sur 6 tableaux ; feuilles dessinées de Deinopis simples |
 | Aquarêve | `briques/aquareve` | 27 pages peintes en direct, Prisme (lumière, régie, musique), motifs, Mon tableau, peintre qui parle, rivière | non essayé sur tablette ; son non écouté ; capteur et MIDI non essayés |
+| Refuge vivant | `briques/refuge` | deux villages 3D en coupe (grès, terriers) + Refuge ; fourrure 3 niveaux ; fusion N → 1 + N − 1 petits ; société, rites, découvertes ; langue écoutée seulement ; interface enfant | non essayé sur tablette ; son non écouté ; festin (rebonds, roulade) jamais vu en image ; écran noir une fois en 1280 (non reproduit) ; création d'un village ~5 s en rendu logiciel |
 | Astéria II (lot 6) | `briques/asteria` | livré : 29 destinations, interface unique, cadres et instruments générés, cartes de Nyx, nébuleuses préservées, 14,6 Mo | non essayé sur tablette ; son non écouté ; tirage commun adopté par aucune scène |
 
 ## 3. Attendu du commanditaire

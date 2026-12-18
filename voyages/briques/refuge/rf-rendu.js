@@ -234,7 +234,13 @@
         const P0 = sug.position, T0 = sug.cible;
         const dx = P0.x - T0.x, dy = P0.y - T0.y, dz = P0.z - T0.z, dh = Math.hypot(dx, dz), d0 = Math.hypot(dx, dy, dz);
         cam.cfov = sug.fov || 30; cam.ctangage = Math.atan2(dy, dh); cam.clacet = Math.atan2(dx, dz);
-        cam.cd = d0 * cam.zoom * (portrait ? (v === 'bauge' ? 1.15 : 0.88) : 1); // en portrait, plus près : les créatures restent lisibles, on glisse pour voir le reste
+        cam.cd = d0 * (portrait ? (v === 'bauge' ? 1.15 : 0.88) : 1); // en portrait, plus près : les créatures restent lisibles, on glisse pour voir le reste
+        if (v === 'village') {
+          // une créature adulte doit rester lisible (gestes, formes) : au moins 15 px de rayon en portrait, 10 en paysage
+          const focale = hauteur / 2 / Math.tan(THREE.MathUtils.degToRad(cam.cfov) / 2);
+          cam.cd = Math.min(cam.cd, C.ECHELLE * focale / (portrait ? 15 : 10));
+        }
+        cam.cd *= cam.zoom;
         if (cam.position) cam.ct.set(cam.position.x, cam.position.y != null ? cam.position.y : T0.y, cam.position.z);
         else cam.ct.set(T0.x, T0.y, T0.z);
         return;
@@ -259,7 +265,9 @@
             let best = 1e9; for (const c of decor.cellules) { const p = centreCellule(c); if (Math.abs(p.x - x) < Math.abs(best - x)) best = p.x; }
             x = best;
           }
-          cam.ct.set(x, (b.y0 + b.y1) / 2 + 0.2, b.z);
+          let y = (b.y0 + b.y1) / 2 + 0.2;
+          if (portrait) { const demi = cam.cd * Math.tan(THREE.MathUtils.degToRad(cam.cfov) / 2); y = Math.max(y, b.y0 - 0.4 + demi); }
+          cam.ct.set(x, y, b.z);
         }
       } else if (v === 'famille' || v === 'refuge') {
         cam.cfov = 24;
@@ -275,7 +283,7 @@
           cam.cd = distancePour(portrait ? 2.2 : 3.6, 1.8, 24) * cam.zoom;
         } else if (cel) {
           const c = centreCellule(cel), r = cel.rayon || 1.2;
-          cam.ct.set(c.x, c.y + (portrait && v === 'famille' ? 0.45 : 0), c.z); cam.ctangage = v === 'refuge' ? 0.3 : 0.12; cam.clacet = 0;
+          cam.ct.set(c.x, c.y + (portrait && v === 'famille' ? 0.2 : 0), c.z); cam.ctangage = v === 'refuge' ? 0.3 : 0.25; cam.clacet = 0;
           cam.cd = distancePour(r * (portrait ? 1.3 : 2.6), r * 1.5, 24) * cam.zoom;
         } else if (cre) {
           cam.ct.set(cre.x, cre.y + 0.25, cre.z); cam.ctangage = 0.2; cam.cd = 3.2 * cam.zoom;
@@ -318,7 +326,7 @@
       if (cam.vue === 'suivre' || cam.vue === 'refuge') pres = cam.d * 0.5;
       else if ((cam.vue === 'coupe' || cam.vue === 'famille') && decor) {
         const zc = decor.plan && Number.isFinite(decor.plan.z) ? decor.plan.z : (cellulesBoite ? cellulesBoite.z + 0.6 : null);
-        if (zc != null && camera.position.z > zc) pres = Math.max(pres, (camera.position.z - zc) / Math.max(0.3, Math.cos(cam.tangage)) - (cam.vue === 'famille' ? 0.45 : 0.9));
+        if (zc != null && camera.position.z > zc) pres = Math.max(pres, (camera.position.z - zc) / Math.max(0.3, Math.cos(cam.tangage)) - (cam.vue === 'famille' ? 0.8 : 0.9));
       }
       camera.near = pres; camera.far = Math.max(200, cam.d * 20); camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -353,6 +361,11 @@
           U.uCielBas.value.copy(couleurDe(THREE, amb.cielBas, '#6a5a40')).multiplyScalar(iH);
           U.uNuit.value = nuit;
           soleil.color.copy(couleurDe(THREE, amb.soleilCouleur, '#fff2dd')); soleil.intensity = iS;
+          if ((decor.village || (monde && monde.village)) === 'refuge') {
+            // le grès du refuge sous une lumière chaude virait au rouge après le tirage : balance des blancs vers le neutre
+            const bal = new THREE.Color(0.82, 0.96, 1.22);
+            soleil.color.multiply(bal); U.uSoleilCoul.value.multiply(bal);
+          }
           ciel.color.copy(couleurDe(THREE, amb.cielHaut || amb.cielHorizon, '#8fb0d8')); ciel.groundColor.copy(couleurDe(THREE, amb.cielBas, '#6a5a40')); ciel.intensity = iH;
           const dens = Number.isFinite(amb.brumeDensite) ? amb.brumeDensite : 0;
           const bc = couleurDe(THREE, amb.brumeCouleur, '#c8c0b0');
@@ -952,7 +965,14 @@
     }
 
     /* ── Image ── */
-    let selection = null, avertiAnimer = false;
+    let selection = null, avertiAnimer = false, heureForcee = null;
+    // L'heure de la lumière : celle du monde, sauf si on la force (essais, aperçus) par m.forcerHeure(h) ou monde.temps.heureForcee
+    function heureDuRendu() {
+      if (Number.isFinite(heureForcee)) return heureForcee;
+      const T = monde && monde.temps;
+      if (T && Number.isFinite(T.heureForcee)) return T.heureForcee;
+      return T && Number.isFinite(T.heure) ? T.heure : 0.42;
+    }
     const chrono = { prep: 0, decor: 0, rendu: 0 };
     function image(dt, m) {
       dt = clamp(+dt || 0, 0, 0.1);
@@ -962,7 +982,8 @@
       if (canvas.clientWidth !== largeur || canvas.clientHeight !== hauteur) redimensionner();
       majCamera(dt);
       majCoupe(dt);
-      majLumiere(monde && monde.temps ? monde.temps.heure : 0.42, dt);
+      const heureVue = heureDuRendu();
+      majLumiere(heureVue, dt);
       cadrerOmbre();
       if (nbImages % 30 === 2) majEnvironnement();
       if (nbImages % 600 === 0 && profilsVus.size > 800) profilsVus.clear();
@@ -971,7 +992,7 @@
       preparer(dt);
       const tp1 = performance.now();
       if (decor && decor.agres) for (const a of decor.agres) if (typeof a.animer === 'function') { try { a.animer(temps, a.etat || null); } catch (e) {} }
-      if (decor && typeof decor.animer === 'function') { try { decor.animer(dt, temps, monde && monde.temps ? monde.temps.heure : 0.42); } catch (e) { if (!avertiAnimer) { avertiAnimer = true; console.warn('[rendu] decor.animer', e); } } }
+      if (decor && typeof decor.animer === 'function') { try { decor.animer(dt, temps, heureVue); } catch (e) { if (!avertiAnimer) { avertiAnimer = true; console.warn('[rendu] decor.animer', e); } } }
       const tr0 = performance.now();
       renderer.render(scene, camera);
       const tr1 = performance.now();
@@ -1060,8 +1081,19 @@
     }
 
     /* ── Commandes de vue ── */
+    function versLesCreatures() {
+      if (!monde || !monde.creatures || !monde.creatures.length) return null;
+      const xs = [], zs = [];
+      for (const c of monde.creatures) { if (!c || c._absent) continue; if (decor && decor.plan && c.z < decor.plan.z) continue; xs.push(c.x); zs.push(c.z); }
+      if (!xs.length) return null;
+      xs.sort((a, b) => a - b); zs.sort((a, b) => a - b);
+      const sug = decor && decor.cameras && decor.cameras.village && decor.cameras.village.cible;
+      const x = clamp(xs[xs.length >> 1], bornes.x0, bornes.x1), z = zs[zs.length >> 1];
+      return { x, y: sug ? sug.y : 0.5, z: sug ? mix(sug.z, z, 0.5) : z };
+    }
     function vue(nom, o) {
       o = o || {};
+      if (nom === 'village' && !o.position && camera.aspect < 0.9) { const p = versLesCreatures(); if (p) o = Object.assign({}, o, { position: p }); }
       if (!['village', 'coupe', 'famille', 'suivre', 'bauge', 'refuge'].includes(nom)) nom = 'village';
       if (nom !== cam.vue || o.pres) cam.zoom = o.pres ? 0.5 : 1; // pres : tout près (caresser, écouter)
       cam.vue = nom; cam.cible = o.cible != null ? o.cible : (nom === 'suivre' || nom === 'famille' ? cam.cible : null);
@@ -1106,7 +1138,8 @@
       ecoute() { return { x: cam.t.x, z: cam.t.z, y: cam.t.y, rayon: cam.d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * Math.max(1, camera.aspect) }; },
       reglages(o) { if (o && 'mouvementReduit' in o) mouvementReduit = !!o.mouvementReduit; },
       silhouettes(b) { silhouettesOn = !!b; },
-      niveauDetail(x) { forceLOD = x || null; }, // essai : 'P' | 'M' | 'L' | null
+      niveauDetail(x) { forceLOD = x || null; },
+      forcerHeure(h) { heureForcee = Number.isFinite(h) ? ((h % 1) + 1) % 1 : null; expoAuto = 1; envNuit = -1; }, // essai : 'P' | 'M' | 'L' | null
       coupe(k) { coupeForcee = k == null ? null : clamp(k); },
       selectionner(id) { selection = id; },
       mesures() {

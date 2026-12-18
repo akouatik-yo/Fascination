@@ -147,6 +147,9 @@ vec3 rfEclairer(vec3 alb, vec3 N, vec3 T, vec3 V, float depth, vec3 pw, float sh
   col+=ciel*alb*rim*.38*ventre;
   col+=uSoleilCoul*vec3(.21,.17,.10)*.25*rim*max(N.y+.2,0.)*(.25+depth)*sh;
   col+=alb*rfLueurs(pw,N)*(.5+.5*depth);
+#ifdef RF_LOIN
+  { vec3 Hm=normalize(L+V); col+=uSoleilCoul*sh*pow(max(dot(N,Hm),0.),40.)*.25*spec; }
+#endif
   return col*uExpoFourrure;
 }
 vec3 rfBrumer(vec3 c, vec3 pw){
@@ -224,7 +227,7 @@ void main(){
   float fine_=fine;
 #endif
   float enduit=rEnduit;
-  c=mix(c,rEnduitC*.7,enduit*.5);
+  c=mix(c,rEnduitC*.6,enduit*.6)*(1.-.28*enduit);   // purée : teinte du fruit, et le poil mouillé fonce
   float sh=rfOmbre(vPw,N);
   vec3 T=normalize(cross(N,vec3(0.,0.,1.))+vec3(0.,-.3,0.));
   vec3 col=rfEclairer(c,N,T,V,.24+enduit*.3,vPw,sh,enduit);
@@ -357,7 +360,7 @@ void main(){
   float variation=(vFiber.z-.5)*.89+(fiber-.5)*.42;
   vec3 c=rfPigment(normalize(vRoot),.17+f*.79,variation);
   float enduit=rEnduit;
-  c=mix(c,rEnduitC*(.62+.25*vFiber.z),enduit*(.3+.28*f));
+  c=mix(c,rEnduitC*(.55+.25*vFiber.z),enduit*(.45+.3*f))*(1.-.25*enduit);
   float silk=1.-smoothstep(.0,.49,abs(rP3.x-6.));
   float sh=rfOmbre(vPw,N);
   vec3 color=rfEclairer(c,N,T,V,f,vPw,sh,enduit*1.5+silk*.6)*(.80+.27*vFiber.z+.15*fiber);
@@ -474,7 +477,7 @@ void main(){
 #else
   vec3 c=rfPigment(n,.15+h*.74,variation*(1.-lointain*.6));
 #endif
-  c=mix(c,rEnduitC*(.62+.25*r1),enduit*(.3+.28*h));
+  c=mix(c,rEnduitC*(.55+.25*r1),enduit*(.45+.3*h))*(1.-.25*enduit);
   float silk=1.-smoothstep(.0,.49,abs(rP3.x-6.));
   float sh=rfOmbre(vPw,N);
   vec3 col=rfEclairer(c,N,T,V,h,vPw,sh,enduit*1.5+silk*.6)*(.85+.25*r1);

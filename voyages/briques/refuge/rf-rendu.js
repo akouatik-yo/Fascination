@@ -65,6 +65,17 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(0x1d2a1f, 1);
+    // Perte du contexte WebGL (mémoire de la tablette, onglet en veille) : on attend, puis three.js recharge tout ;
+    // on refait la carte d'ombre et les reflets, on reprend la taille.
+    let contextePerdu = false;
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextePerdu = true; console.warn('[rendu] contexte WebGL perdu'); }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      contextePerdu = false;
+      try { if (soleil.shadow.map) { soleil.shadow.map.dispose(); soleil.shadow.map = null; } } catch (e) {}
+      try { pmrem = null; envRT = null; envNuit = -1; scene.environment = null; } catch (e) {}
+      texDonnees.needsUpdate = true; largeur = -1; stats.length = 0;
+      console.warn('[rendu] contexte WebGL rétabli');
+    }, false);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 600);
     camera.layers.enable(0); camera.layers.disable(1);
@@ -229,6 +240,7 @@
       const portrait = camera.aspect < 0.9;
       const v = cam.vue;
       const bx = (bornes.x0 + bornes.x1) / 2, bz = (bornes.z0 + bornes.z1) / 2;
+      if (v === 'village') { viserVillage(portrait); return; }
       const sug = decor && decor.cameras && decor.cameras[v];
       if (sug && sug.position && sug.cible && (v === 'village' || v === 'bauge')) {
         const P0 = sug.position, T0 = sug.cible;
@@ -305,6 +317,47 @@
         cam.cd = distancePour((b.rayon || 1.5) * (portrait ? 3.2 : 4.6), (b.rayon || 1.5) * 2.6, 26) * cam.zoom;
       }
     }
+    // Vue Village : la société d'abord. Cadre sur le barycentre des créatures dehors (ou sur la place de la bauge si
+    // elles sont rentrées), mêlé à la place ; vue plongeante pour lire la place et les entrées ; distance telle qu'un
+    // adulte fasse environ 12 px de rayon en portrait, 9 en paysage (et que le groupe tienne dans l'image) ; le cadre
+    // suit doucement la vie du village tant que l'enfant n'a pas glissé la vue lui-même.
+    const auto = { x: 0, y: 0.4, z: 0, ok: false, t: -99 };
+    function barycentreDehors() {
+      const b = decor && decor.bauge && decor.bauge.centre ? decor.bauge.centre : { x: (bornes.x0 + bornes.x1) / 2, y: 0, z: (bornes.z0 + bornes.z1) / 2 };
+      const zPlan = decor && decor.plan && Number.isFinite(decor.plan.z) ? decor.plan.z : -1e9;
+      const xs = [], zs = [];
+      if (monde && monde.creatures) for (const c of monde.creatures) {
+        if (!c || c._absent || c.visible === false) continue;
+        if (c.z < zPlan + 0.3) continue;                                  // dans son logis : on ne le compte pas
+        if (decor && typeof decor.hauteur === 'function') { try { const h = decor.hauteur(c.x, c.z); if (Number.isFinite(h) && c.y - h > 1.2) continue; } catch (e) {} }
+        xs.push(c.x); zs.push(c.z);
+      }
+      if (xs.length < 3) return { x: b.x, y: (b.y || 0) + 0.3, z: mix(b.z, decor && decor.plan ? decor.plan.z : b.z, 0.35), etendue: 10 }; // place et entrées des logis
+      xs.sort((a, c) => a - c); zs.sort((a, c) => a - c);
+      // médiane et étendue interquartile (un groupe éloigné ne tire pas tout le cadre)
+      const q = (l, f) => l[Math.min(l.length - 1, Math.max(0, Math.round(f * (l.length - 1))))];
+      const mx = q(xs, 0.5), mz = q(zs, 0.5);
+      const etendue = Math.max(q(xs, 0.9) - q(xs, 0.1), (q(zs, 0.9) - q(zs, 0.1)) * 1.4, 5);
+      return { x: mix(mx, b.x, 0.35), y: (b.y || 0) + 0.3, z: mix(mz, b.z, 0.35), etendue };
+    }
+    function viserVillage(portrait) {
+      const sug = decor && decor.cameras && decor.cameras.village;
+      cam.cfov = portrait ? 32 : 30;
+      cam.ctangage = 0.62;
+      cam.clacet = sug && sug.position && sug.cible ? Math.atan2(sug.position.x - sug.cible.x, sug.position.z - sug.cible.z) * 0.5 : 0;
+      if (temps - auto.t > 2 || !auto.ok) {
+        const b = barycentreDehors();
+        if (!auto.ok) Object.assign(auto, b); else { auto.x = mix(auto.x, b.x, 0.35); auto.z = mix(auto.z, b.z, 0.35); auto.etendue = mix(auto.etendue, b.etendue, 0.35); auto.y = b.y; }
+        auto.ok = true; auto.t = temps;
+      }
+      const focale = hauteur / 2 / Math.tan(THREE.MathUtils.degToRad(cam.cfov) / 2);
+      const dMax = C.ECHELLE * focale / (portrait ? 8 : 7);          // plus loin, on ne lirait plus les créatures
+      const dMin = C.ECHELLE * focale / (portrait ? 14 : 12);        // plus près, on ne verrait plus la société
+      const dGroupe = distancePour(auto.etendue + 3, (auto.etendue + 3) * 0.75, cam.cfov);
+      cam.cd = clamp(dGroupe, dMin, dMax) * cam.zoom;
+      if (cam.position) cam.ct.set(cam.position.x, cam.position.y != null ? cam.position.y : auto.y, cam.position.z);
+      else cam.ct.set(clamp(auto.x, bornes.x0, bornes.x1), auto.y, clamp(auto.z, bornes.z0, bornes.z1));
+    }
     function majCamera(dt) {
       if (cam.vue === 'suivre') {
         const c = trouverCreature(cam.cible);
@@ -330,6 +383,7 @@
       // plan proche : en vues rapprochées, il coupe ce qui se met entre l'œil et la scène (herbes hautes, troncs devant la coupe)
       let pres = Math.max(0.03, cam.d * 0.02);
       if (cam.vue === 'suivre' || cam.vue === 'refuge') pres = cam.d * 0.5;
+      else if (cam.vue === 'village' || cam.vue === 'bauge') pres = cam.d * 0.42;  // troncs et houppiers du premier plan écartés
       else if ((cam.vue === 'coupe' || cam.vue === 'famille') && decor) {
         const zc = decor.plan && Number.isFinite(decor.plan.z) ? decor.plan.z : (cellulesBoite ? cellulesBoite.z + 0.6 : null);
         if (zc != null && camera.position.z > zc) pres = Math.max(pres, (camera.position.z - zc) / Math.max(0.3, Math.cos(cam.tangage)) - (cam.vue === 'famille' ? 0.8 : 0.9));
@@ -985,6 +1039,7 @@
     function image(dt, m) {
       dt = clamp(+dt || 0, 0, 0.1);
       if (m) monde = m;
+      if (contextePerdu) return;
       temps += dt; nbImages++;
       U.uTemps.value = temps;
       if (canvas.clientWidth !== largeur || canvas.clientHeight !== hauteur) redimensionner();
@@ -1101,7 +1156,7 @@
     }
     function vue(nom, o) {
       o = o || {};
-      if (nom === 'village' && !o.position && camera.aspect < 0.9) { const p = versLesCreatures(); if (p) o = Object.assign({}, o, { position: p }); }
+      if (nom === 'village' && !o.position) auto.ok = false;
       if (!['village', 'coupe', 'famille', 'suivre', 'bauge', 'refuge'].includes(nom)) nom = 'village';
       if (nom !== cam.vue || o.pres) cam.zoom = o.pres ? 0.5 : 1; // pres : tout près (caresser, écouter)
       cam.vue = nom; cam.cible = o.cible != null ? o.cible : (nom === 'suivre' || nom === 'famille' ? cam.cible : null);

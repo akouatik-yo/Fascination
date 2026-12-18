@@ -1,4 +1,5 @@
-// Résonance — coquille de l'application : lecteur, quatre tiroirs (Musique, Spectacle, Mixage, Studio), ateliers, démarrage.
+// Résonance — coquille de l'application : en-tête et trois espaces (Écouter, Éclairer, Jouer) ; dans Écouter, le lecteur,
+// la scène (visions, Fusion, scène seule) et les tiroirs Musique, Visions, Spectacle, Mixage, Lecture, Crédits.
 (function (R) {
   "use strict";
   const {
@@ -42,6 +43,9 @@
     IconeChevronLeft,
     IconeChevronRight,
     IconeEllipsis,
+    IconeEye,
+    IconeInfo,
+    IconeMic,
     IconeFolderOpen,
     IconeHeart,
     IconeListMusic,
@@ -70,42 +74,109 @@
   const { LICENCES_TIERCES } = R; // licences
   const { Clavier } = R; // clavier
   const { FREQUENCES_EGALISEUR, MIXAGE_PAR_DEFAUT, PRESETS_EGALISEUR } = R; // moteur
+  const { ESPACES, EspaceEclairer, EspaceJouer, changerEspace, eveil } = R; // espaces
+  const IMAGES = R.IMAGES || {};
+  // pochettes générées des musiques de l'appareil
+  const POCHETTES = { orbites: "orbites", aube: "aube", pluie: "pluie", impacts: "matieres", voix: "voix", piece: "vide" };
+  // noms affichés des trois modes de la scène (les valeurs gardées restent celles d'origine)
+  const MODES = [["Sillage", "Visions"], ["Fusion", "Fusion"], ["Lumière", "Scène"]];
 
-  // Atelier autonome (Lumière ou Sillage) : le module est monté directement dans la page, sous un bouton de retour.
-  function AtelierPlein({ name: nom }) {
-    const hote = useRef(null);
-    useEffect(() => {
-      const module = nom === "Lumière" ? window.Lumiere : window.Sillage;
-      if (!module || !module.monter) return;
-      // la feuille de style de l'atelier ne s'applique que le temps de son affichage
-      const feuilles = document.querySelectorAll('[data-feuille="' + (nom === "Lumière" ? "lumiere" : "sillage") + '"]');
-      feuilles.forEach((feuille) => (feuille.media = "all"));
-      const monte = module.monter(hote.current, { audio: optionsAudio() });
-      etat.atelierMonte = monte;
-      return () => {
-        etat.atelierMonte = null;
-        monte.demonter();
-        feuilles.forEach((feuille) => (feuille.media = "not all"));
-      };
-    }, [nom]);
-    return h(
-      "div",
-      { className: "rs-work" },
-      h("button", { onClick: retourArriere }, h(IconeChevronLeft, null), " Retour à Résonance"),
-      h("div", { className: "rs-atelier-hote", ref: hote }),
-    );
-  }
   function Pochette({ t: n }) {
+    const image = n.cover || (n.demo && IMAGES[POCHETTES[n.id]]);
     return h(
       "div",
       {
         className: "rs-cover",
         style: {
-          backgroundImage: n.cover ? "url(" + n.cover + ")" : void 0,
+          backgroundImage: image ? "url(" + image + ")" : void 0,
           "--h": etat.bibliotheque.indexOf(n) * 51 + 176 + "deg",
         },
       },
-      !n.cover && h(IconeAudioLines, null),
+      !image && h(IconeAudioLines, null),
+    );
+  }
+  // Tiroir Visions : la galerie des visions de Sillage, et l'Observatoire (instruments), hors du voyage automatique.
+  function TiroirVisions({ idVision }) {
+    const onglet = etat.ongletVisions || "visions";
+    const familles = {};
+    for (const v of catalogueVisions) {
+      const obs = v.observatoire || /instrument|question|observatoire/i.test(v.family || "");
+      if ((onglet === "observatoire") !== !!obs) continue;
+      (familles[v.familyLabel || v.family || "Visions"] = familles[v.familyLabel || v.family || "Visions"] || []).push(v);
+    }
+    const choisir = (id) => {
+      etat.visionImposee = id;
+      etat.variationVision = 0;
+      if (etat.modeScene === "Lumière") etat.modeScene = "Sillage";
+      redessiner();
+    };
+    return h(
+      Fragment,
+      null,
+      h(
+        "div",
+        { className: "rs-row rs-onglets" },
+        [["visions", "Visions"], ["observatoire", "Observatoire"]].map(([id, nom]) =>
+          h("button", { key: id, className: onglet === id ? "rs-on" : "", onClick: () => ((etat.ongletVisions = id), redessiner()) }, nom),
+        ),
+      ),
+      onglet === "visions"
+        ? h(
+            "button",
+            { className: "rs-auto " + (!etat.visionImposee ? "rs-on" : ""), onClick: () => choisir("") },
+            h(IconeSparkles, null),
+            " Voyage automatique · selon la musique",
+          )
+        : h("p", null, "Des instruments pour regarder le son tel qu'il est. Ils ne passent pas dans le voyage automatique."),
+      Object.entries(familles).map(([famille, liste]) =>
+        h(
+          Fragment,
+          { key: famille },
+          h("h3", null, famille),
+          h(
+            "div",
+            { className: "rs-galerie" },
+            liste.map((v) =>
+              h(
+                "button",
+                { key: v.id, className: v.id === idVision && etat.visionImposee ? "rs-on" : "", onClick: () => choisir(v.id) },
+                h("strong", null, v.name),
+                v.eyebrow && h("small", null, v.eyebrow),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  // En-tête commun aux trois espaces : emblème, nom, navigation entre les espaces.
+  function Tete({ fin }) {
+    return h(
+      "header",
+      { className: "rs-tete" },
+      h(
+        "button",
+        { className: "rs-marque", onClick: () => changerEspace("ecouter"), "aria-label": "Résonance · Écouter" },
+        IMAGES.embleme ? h("img", { src: IMAGES.embleme, alt: "" }) : h(IconeAudioLines, null),
+        h("span", null, "Résonance"),
+      ),
+      h(
+        "nav",
+        { className: "rs-espaces", "aria-label": "Espaces" },
+        ESPACES.map((e) =>
+          h(
+            "button",
+            {
+              key: e.id,
+              "data-espace": e.id,
+              "aria-current": etat.espace === e.id ? "page" : undefined,
+              onClick: () => changerEspace(e.id),
+            },
+            e.nom,
+          ),
+        ),
+      ),
+      h("div", { className: "rs-tete-fin" }, fin),
     );
   }
   const FormeOnde = memo(function ({ analysis: i }) {
@@ -227,19 +298,30 @@
         (etat.atelier = j),
         redessiner());
     }
+    // écran allumé pendant une écoute, en immersion, et dans Éclairer et Jouer (géré par leurs vues)
+    useEffect(() => {
+      if (etat.espace === "ecouter") eveil.garder(enLecture || etat.immersion || moteur.isMic());
+    });
+    if (etat.espace !== "ecouter")
+      return h(
+        "div",
+        { className: "rs-app", "data-espace": etat.espace },
+        !(etat.espace === "jouer" && etat.experience) && h(Tete, null),
+        etat.espace === "eclairer" ? h(EspaceEclairer, { page: etat.pageLumiere }) : h(EspaceJouer, null),
+        etat.message && h("div", { className: "rs-toast" }, etat.message),
+      );
     return (
       (moteur.dark = etat.modeScene === "Lumière"),
       (moteur.pixels = etat.qualite === "eco" ? 44e4 : etat.qualite === "fine" ? 25e5 : 12e5),
       useEffect(() => {
         window.Android?.playing(enLecture, etat.titreCourant.name, etat.titreCourant.artist);
       }, [enLecture, etat.titreCourant]),
-      etat.atelier
-        ? h(AtelierPlein, { name: etat.atelier })
-        : h(
+      h(
             "main",
             {
+              "data-espace": "ecouter",
               className:
-                "rs-player " +
+                "rs-player rs-app " +
                 (etat.immersion ? "rs-full " : "") +
                 (etat.immersion && !controlesVisibles ? "rs-quiet" : ""),
               onPointerMove: montrerControles,
@@ -259,25 +341,25 @@
                 (importerFichiers(j.target.files), (j.target.value = ""));
               },
             }),
-            h(
-              "header",
-              null,
-              h("div", { className: "rs-brand" }, h(IconeAudioLines, null), " RÉSONANCE"),
-              h(
-                "nav",
+            h(Tete, {
+              fin: h(
+                Fragment,
                 null,
-                boutonTiroir("Musique", IconeListMusic),
-                boutonTiroir("Spectacle", IconeOrbit),
-                boutonTiroir("Mixage", IconeSlidersHorizontal),
-                boutonTiroir("Studio", IconeSettings2),
+                h("nav", { className: "rs-tiroirs" },
+                  boutonTiroir("Musique", IconeListMusic),
+                  boutonTiroir("Visions", IconeEye),
+                  boutonTiroir("Spectacle", IconeOrbit),
+                  boutonTiroir("Mixage", IconeSlidersHorizontal),
+                  boutonTiroir("Crédits", IconeInfo),
+                ),
+                h(
+                  "button",
+                  { className: "rs-import", onClick: () => refFichier.current.click(), "aria-label": "Ouvrir un son", title: "Ouvrir un son de ton appareil" },
+                  h(IconePlus, null),
+                  h("span", null, "Ouvrir un son"),
+                ),
               ),
-              h(
-                "button",
-                { className: "rs-import", onClick: () => refFichier.current.click(), "aria-label": "Importer" },
-                h(IconePlus, null),
-                h("span", null, "Importer"),
-              ),
-            ),
+            }),
             h(
               "section",
               { className: "rs-screen rs-" + etat.modeScene },
@@ -292,7 +374,7 @@
                   style: etat.direction,
                   index: indexTableau,
                 }),
-              h(HoteVisions, {
+              etat.modeScene !== "Lumière" && h(HoteVisions, {
                 engine: moteur,
                 isPlaying: enLecture,
                 currentTime: temps,
@@ -322,11 +404,11 @@
                 h(
                   "div",
                   { className: "rs-modes" },
-                  ["Sillage", "Fusion", "Lumière"].map((j) =>
+                  MODES.map(([j, nom]) =>
                     h(
                       "button",
                       { className: etat.modeScene === j ? "rs-on" : "", onClick: () => changerMode(j), key: j },
-                      j,
+                      nom,
                     ),
                   ),
                 ),
@@ -477,6 +559,15 @@
                   }),
                   boutonIcone("Lecture et minuterie", IconeEllipsis, () => ouvrirTiroir("Lecture")),
                 ),
+              ),
+              h(
+                "nav",
+                { className: "rs-outils" },
+                boutonTiroir("Musique", IconeListMusic),
+                boutonTiroir("Visions", IconeEye),
+                boutonTiroir("Spectacle", IconeOrbit),
+                boutonTiroir("Mixage", IconeSlidersHorizontal),
+                boutonTiroir("Crédits", IconeInfo),
               ),
             ),
             etat.tiroir &&
@@ -734,7 +825,7 @@
                         " dB",
                       ),
                       curseur(
-                        "Bass boost",
+                        "Basses",
                         etat.mixage.bass,
                         0,
                         15,
@@ -768,6 +859,21 @@
                         1,
                         (j) => changerMixage({ space: j }),
                         " %",
+                      ),
+                      h(
+                        "div",
+                        { className: "rs-row rs-wrap" },
+                        SORTIE_AUDIO.SALLES.map((salle) =>
+                          h(
+                            "button",
+                            {
+                              key: salle.id,
+                              className: (etat.mixage.room || "salle") === salle.id ? "rs-on" : "",
+                              onClick: () => changerMixage({ room: salle.id, space: etat.mixage.space || 30 }),
+                            },
+                            salle.nom,
+                          ),
+                        ),
                       ),
                       curseur("Écho", etat.mixage.echo, 0, 75, 1, (j) => changerMixage({ echo: j }), " %"),
                       curseur(
@@ -911,8 +1017,8 @@
                       ),
                       h(
                         "button",
-                        { onClick: () => ouvrirAtelier("Lumière") },
-                        "Ouvrir la régie Lumière ",
+                        { onClick: () => changerEspace("eclairer", { page: "console" }) },
+                        "Ouvrir la console de Lumière ",
                         h(IconeChevronRight, null),
                       ),
                       curseur(
@@ -1151,60 +1257,33 @@
                         ),
                       ),
                     ),
-                  etat.tiroir === "Studio" &&
+                  etat.tiroir === "Visions" && h(TiroirVisions, { idVision }),
+                  etat.tiroir === "Crédits" &&
                     h(
                       Fragment,
                       null,
-                      h("h3", null, "Instruments"),
-                      h(
-                        "button",
-                        {
-                          onClick: () => {
-                            ((etat.clavierOuvert = !etat.clavierOuvert), ouvrirTiroir(""));
-                          },
-                        },
-                        h(IconePiano, null),
-                        " Clavier polyphonique",
-                      ),
-                      h("h3", null, "Ateliers autonomes"),
-                      h(
-                        "p",
-                        null,
-                        "Le lecteur se met en pause dans les ateliers. Enregistre tes scènes et conduites dans Lumière, puis retrouve-les sous Spectacle au retour.",
-                      ),
-                      h(
-                        "button",
-                        { onClick: () => ouvrirAtelier("Lumière") },
-                        h(IconeSparkles, null),
-                        " Lumière · créer et jouer un spectacle",
-                      ),
-                      h(
-                        "button",
-                        { onClick: () => ouvrirAtelier("Sillage") },
-                        h(IconeAudioLines, null),
-                        " Sillage · analyse et micro en direct",
-                      ),
                       h("h3", null, "Commandes"),
                       h(
                         "p",
                         null,
-                        "Espace pour lire ou mettre en pause, flèches pour sauter de cinq secondes, F pour l’immersion. En immersion, touche la scène pour retrouver les commandes.",
+                        "Espace pour lire ou mettre en pause, flèches pour avancer ou reculer de cinq secondes, F pour l’immersion. En immersion, touche la scène pour retrouver les commandes.",
                       ),
-                      h(
-                        "button",
-                        { onClick: () => ouvrirTiroir("Lecture") },
-                        "Lecture, minuterie et qualité",
-                      ),
-                      h("h3", null, "Résonance · 01"),
+                      h("button", { onClick: () => ouvrirTiroir("Lecture") }, "Lecture, minuterie et qualité"),
+                      h("h3", null, "Crédits"),
                       h(
                         "p",
                         null,
-                        "Sillage × Lumière · modules issus d’arena.ai et créations originales. Les crédits des deux moteurs figurent dans leurs ateliers. Orbites est synthétisé localement. Les chapitres musicaux sont des estimations.",
+                        "Résonance réunit trois modules issus de duels arena.ai : Lumière (la scène et sa régie), Sillage (les visions du son) et Résonance (le lecteur, la partition, le mixage). Les musiques de l’appareil sont calculées dans le navigateur ; les chapitres musicaux sont des estimations.",
+                      ),
+                      h(
+                        "p",
+                        null,
+                        "Images générées pour le module par l’atelier : l’emblème, les pochettes des musiques, les décors de scène. Graphismes des emojis du laser : Twemoji (CC BY 4.0).",
                       ),
                       h(
                         "details",
                         null,
-                        h("summary", null, "Sources et licences complémentaires"),
+                        h("summary", null, "Bibliothèques et licences"),
                         h(
                           "p",
                           null,

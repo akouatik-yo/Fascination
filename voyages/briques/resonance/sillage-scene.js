@@ -14,191 +14,222 @@
   // depuis sillage-galerie.js
   const { SIGNAUX_VISION, USINES_VISIONS, VISIONS, filtreAspect, trouverPreset } = interne;
 
-  // creerVisions(canevas, analyse, options) : dessine les visions (hors MilkDrop) sur un canevas 2D, au rythme de l'analyseur
-  // `analyse` est un MoteurAudio (voir Sillage.creerMoteur). Options : obtenirPreset(), obtenirIntensite(), variation (id de
-  // variation par défaut), intensite, boucle (false : l'appelant appelle dessiner() à chaque image).
-  // Renvoie { choisir(id), dessiner(), redimensionner(), detruire() }.
+  // creerVisions(canevas, analyse, options) : dessine les visions (hors MilkDrop) au rythme de l'analyseur.
+  // `analyse` : un MoteurAudio (Sillage.creerMoteur), ou tout objet de même interface (voir Sillage.adapterAnalyse).
+  // Options : obtenirPreset(), obtenirIntensite(), variation (id de variation par défaut), intensite,
+  //   boucle (false : l'appelant appelle dessiner() à chaque image),
+  //   taille() → { largeur, hauteur } en px CSS, pour un canevas hors écran (OffscreenCanvas ou canevas détaché :
+  //   écran LED du fond de scène, reflet) ; densite : définition (par défaut celle de l'écran, plafonnée).
+  // Renvoie { choisir(id), dessiner(), redimensionner(), detruire(), canevas, vision() }.
+  // Les visions qui déclarent `lumiere` passent par la chaîne commune (sillage-lumiere.js) : halo, persistance, AgX,
+  // fond peint ; les autres dessinent directement en 2D, comme avant.
   function creerVisions(canvas, analyse, options = {}) {
-    const i = analyse;
-    const w = canvas;
+    const moteur = analyse;
     const boucleAuto = options.boucle !== false;
+    const LV = interne.lumiereVisions;
     let idCourant = null;
     let cache = {};
     let dernierPreset = null;
     let arreter = null;
     let imageSuivante = null;
     let redim = null;
+    let chaine = undefined; // chaîne de lumière, créée à la première vision qui la demande (null : indisponible)
+    const normalisation = interne.creerNormalisation ? interne.creerNormalisation() : null;
     const obtenirPreset = options.obtenirPreset ?? (() => trouverPreset(idCourant, options.variation));
     const obtenirIntensite = options.obtenirIntensite ?? (() => options.intensite ?? 0.72);
+    const resoudre = (id) => interne.ALIAS_VISIONS?.[id] ?? id;
+    // La chaîne de lumière dessine directement dans le canevas (WebGL 2) : une vision sans lumière y est copiée
+    // telle quelle depuis un calque 2D. Sans WebGL 2 (ou options.lumiere === false), tout se dessine en 2D.
+    function obtenirChaine() {
+      if (chaine === undefined) {
+        chaine = null;
+        if (LV && options.lumiere !== false) {
+          try {
+            chaine = LV.creer(canvas);
+          } catch (e) {
+            console.warn("Sillage : lumière des visions indisponible", e.message);
+          }
+        }
+      }
+      return chaine;
+    }
     function demarrer() {
-      const C = w.getContext("2d", {
-        alpha: false,
-      });
-      if (!C) {
-        return;
+      const lumGl = obtenirChaine();
+      const C = lumGl ? lumGl.ctx2d : canvas.getContext("2d", { alpha: false });
+      if (!C) return;
+      if (idCourant !== "milkdrop" && canvas.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        canvas.animate([{ opacity: 0.18 }, { opacity: 1 }], { duration: 540, easing: "ease-out" });
       }
-      if (idCourant !== "milkdrop" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        w.animate(
-          [
-            {
-              opacity: 0.18,
-            },
-            {
-              opacity: 1,
-            },
-          ],
-          {
-            duration: 540,
-            easing: "ease-out",
-          },
-        );
-      }
-      let S = 0;
-      let U = 0;
-      let k = 0;
-      let G = 1;
-      let X = 1;
-      let H = 0;
-      let Y = 0;
-      let K = -1;
-      let Z = "";
-      let J = -1;
-      let oe = 0;
+      let raf = 0;
+      let largeur = 0; // px CSS
+      let hauteur = 0;
+      let densite = 1; // px de canevas par px CSS
+      let qualite = 1; // facteur adaptatif (baisse si les images tardent)
+      let derniere = 0;
+      let lentes = 0;
+      let figeT = -1;
+      let figeCle = "";
+      let figeRevision = -1;
+      let temps = 0;
       const planifier = () => {
-        if (boucleAuto) S = requestAnimationFrame(de);
+        if (boucleAuto) raf = requestAnimationFrame(image);
       };
       cache = {};
-      const te = () => {
-        const Se = w.getBoundingClientRect();
-        const Ae =
-          Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2350000 / Math.max(1, Se.width * Se.height))) * X;
-        const Te = Math.max(1, Math.round(Se.width));
-        const re = Math.max(1, Math.round(Se.height));
-        if (Te !== U || re !== k || Ae !== G) {
-          U = Te;
-          k = re;
-          G = Ae;
-          w.width = Math.round(U * G);
-          w.height = Math.round(k * G);
+      chaine?.effacer();
+      const mesurer = () => {
+        let lw, lh;
+        if (options.taille) {
+          const t = options.taille();
+          lw = t.largeur;
+          lh = t.hauteur;
+        } else {
+          const r = canvas.getBoundingClientRect();
+          lw = r.width;
+          lh = r.height;
         }
+        const ecran = options.densite ?? Math.min(2, window.devicePixelRatio || 1);
+        const d = Math.min(ecran, Math.sqrt(2350000 / Math.max(1, lw * lh))) * qualite;
+        const tw = Math.max(1, Math.round(lw));
+        const th = Math.max(1, Math.round(lh));
+        if (tw !== largeur || th !== hauteur || d !== densite) {
+          largeur = tw;
+          hauteur = th;
+          densite = d;
+          if (!lumGl) {
+            canvas.width = Math.round(largeur * densite);
+            canvas.height = Math.round(hauteur * densite);
+          }
+        }
+        // la chaîne fixe elle-même la taille du canevas, de la matière et de l'émission
+        lumGl?.taille(largeur, hauteur, densite, 5e5 * qualite * qualite);
       };
-      C.clearRect(0, 0, w.width, w.height);
-      const de = () => {
-        const Se = performance.now();
-        const Ae = Se - H;
-        const Te = i.getState().isPlaying || i.isMic() || i.keysLive();
-        if (H && Ae < (Te ? (X < 0.68 ? 31 : 14) : 32)) {
+      C.clearRect(0, 0, C.canvas.width, C.canvas.height);
+      const image = () => {
+        const maintenant = performance.now();
+        const ecart = maintenant - derniere;
+        const vivant = moteur.getState().isPlaying || moteur.isMic() || moteur.keysLive();
+        // au plus ~60 i/s en lecture (~30 si la qualité a baissé), ~30 i/s à l'arrêt
+        if (derniere && ecart < (vivant ? (qualite < 0.68 ? 31 : 14) : 32)) {
           planifier();
           return;
         }
-        if (H && Te && Ae < 200) {
-          Y = Ae > 39 ? Y + 1 : Math.max(-120, Y - 1);
-          if (Y > 14) {
-            X = Math.max(0.55, X * 0.81);
-            Y = 0;
+        // qualité adaptative : 15 images lentes de suite → définition × 0,81 ; longtemps rapide → on remonte
+        if (derniere && vivant && ecart < 200) {
+          lentes = ecart > 39 ? lentes + 1 : Math.max(-120, lentes - 1);
+          if (lentes > 14) {
+            qualite = Math.max(0.55, qualite * 0.81);
+            lentes = 0;
           }
-          if (Y <= -120 && Ae < 19) {
-            X = Math.min(1, X + 0.05);
-            Y = 0;
+          if (lentes <= -120 && ecart < 19) {
+            qualite = Math.min(1, qualite + 0.05);
+            lentes = 0;
           }
         }
-        H = Se;
-        const re = w.width * 100000 + w.height;
-        te();
-        const ue = obtenirPreset();
-        if (ue !== dernierPreset) {
-          dernierPreset = ue;
-          fixerPresetCourant(ue);
+        derniere = maintenant;
+        const cleTaille = canvas.width * 100000 + canvas.height;
+        mesurer();
+        const preset = obtenirPreset();
+        if (preset !== dernierPreset) {
+          dernierPreset = preset;
+          fixerPresetCourant(preset);
         }
+        // à l'arrêt, l'image reste figée tant que rien ne change
         if (
-          !Te &&
-          (i.currentTime() > 0 || i.getState().status === "paused") &&
-          K === i.currentTime() &&
-          Z === ue.id + obtenirIntensite() &&
-          re === w.width * 100000 + w.height &&
-          J === i.revision
+          !vivant &&
+          (moteur.currentTime() > 0 || moteur.getState().status === "paused") &&
+          figeT === moteur.currentTime() &&
+          figeCle === preset.id + obtenirIntensite() &&
+          cleTaille === canvas.width * 100000 + canvas.height &&
+          figeRevision === moteur.revision
         ) {
           planifier();
           return;
         }
-        K = i.currentTime();
-        Z = ue.id + obtenirIntensite();
-        if (J !== i.revision) {
-          J = i.revision;
+        figeT = moteur.currentTime();
+        figeCle = preset.id + obtenirIntensite();
+        if (figeRevision !== moteur.revision) {
+          figeRevision = moteur.revision;
           cache = {};
-          C.clearRect(0, 0, U * G, k * G);
+          C.clearRect(0, 0, C.canvas.width, C.canvas.height);
+          chaine?.effacer();
         }
-        oe += Math.min(0.08, Ae / 1000) * (ue.look?.speed ?? 1);
-        const Oe = performance.now();
-        const Ue = i.sample();
-        const Xe = performance.now();
-        if (idCourant !== "milkdrop" && U > 4 && k > 4) {
-          if (!cache[idCourant]) {
-            const tt = USINES_VISIONS[idCourant];
-            if (tt) {
-              cache[idCourant] = tt();
-            }
+        const dt = Math.min(0.08, ecart / 1000);
+        temps += dt * (preset.look?.speed ?? 1);
+        const t0 = performance.now();
+        const trame = moteur.sample();
+        const t1 = performance.now();
+        if (idCourant !== "milkdrop" && largeur > 4 && hauteur > 4) {
+          const id = resoudre(idCourant);
+          if (!cache[id]) {
+            const usine = USINES_VISIONS[id];
+            if (usine) cache[id] = usine();
           }
-          const Ge = cache[idCourant];
-          if (Ge) {
-            C.setTransform(G, 0, 0, G, 0, 0);
-            const tt = i.getBeat();
-            const mt = tt.period || 1;
-            const vt = i.clock();
-            const Mt = tt.ref + Math.floor((vt - tt.ref) / mt) * mt;
-            Ue.beat = {
-              ...tt,
-              lastBeat: Mt,
-              nextBeat: Mt + mt,
-              evidence: tt.confidence,
-              deviation: (i.onsets.at(-1)?.dev ?? 0) * mt,
+          const vision = cache[id];
+          if (vision) {
+            const pouls = moteur.getBeat();
+            const periode = pouls.period || 1;
+            const horloge = moteur.clock();
+            const dernierTemps = pouls.ref + Math.floor((horloge - pouls.ref) / periode) * periode;
+            trame.beat = {
+              ...pouls,
+              lastBeat: dernierTemps,
+              nextBeat: dernierTemps + periode,
+              evidence: pouls.confidence,
+              deviation: (moteur.onsets.at(-1)?.dev ?? 0) * periode,
             };
-            C.save();
-            Ge.draw({
-              look: ue.look,
-              realTime: vt,
-              ctx: C,
-              w: U,
-              h: k,
-              frame: Ue,
-              time: oe,
-              history: i.history,
+            const lum = vision.lumiere ? lumGl : null;
+            const reglages = lum ? { ...vision.lumiere, dt } : null;
+            let cx = C;
+            if (lumGl) lumGl.debut(!!lum);
+            if (lum) cx = lum.ctx;
+            else C.setTransform(densite, 0, 0, densite, 0, 0);
+            cx.save();
+            vision.draw({
+              look: preset.look,
+              realTime: horloge,
+              ctx: cx,
+              w: largeur,
+              h: hauteur,
+              frame: trame,
+              time: temps,
+              dt,
+              history: moteur.history,
               intensity: obtenirIntensite(),
               preset: obtenirPreset(),
-              engine: i,
-              revision: i.revision,
+              engine: moteur,
+              revision: moteur.revision,
+              agc: normalisation ? normalisation.maj(trame, dt) : null,
+              lumiere: reglages,
             });
-            C.restore();
-            const je = obtenirPreset();
-            const Ht = Math.round(je.mode) % 3;
-            if (Ht !== 0) {
+            cx.restore();
+            // variation à mode « teinte » ou « incrustation » : un dégradé de la palette par-dessus
+            const mode = lum ? 0 : Math.round(preset.mode) % 3;
+            if (mode !== 0) {
               C.save();
-              C.globalCompositeOperation = Ht === 1 ? "hue" : "overlay";
-              C.globalAlpha = Ht === 1 ? 0.5 : 0.34;
-              const Rt = C.createLinearGradient(0, 0, 0, k);
-              Rt.addColorStop(0, je.colors[1]);
-              Rt.addColorStop(0.55, je.colors[2]);
-              Rt.addColorStop(1, je.colors[3]);
-              C.fillStyle = Rt;
-              C.fillRect(0, 0, U, k);
+              C.globalCompositeOperation = mode === 1 ? "hue" : "overlay";
+              C.globalAlpha = mode === 1 ? 0.5 : 0.34;
+              const g = C.createLinearGradient(0, 0, 0, hauteur);
+              g.addColorStop(0, preset.colors[1]);
+              g.addColorStop(0.55, preset.colors[2]);
+              g.addColorStop(1, preset.colors[3]);
+              C.fillStyle = g;
+              C.fillRect(0, 0, largeur, hauteur);
               C.restore();
             }
+            if (lum) lum.rendre(reglages);
+            else lumGl?.rendreDirect();
           }
         }
-        const Ie = performance.now();
-        const qe = (window.__perf ??= {
-          sample: 0,
-          draw: 0,
-        });
-        qe.sample = qe.sample * 0.9 + (Xe - Oe) * 0.1;
-        qe.draw = qe.draw * 0.9 + (Ie - Xe) * 0.1;
+        const t2 = performance.now();
+        const perf = (window.__perf ??= { sample: 0, draw: 0 });
+        perf.sample = perf.sample * 0.9 + (t1 - t0) * 0.1;
+        perf.draw = perf.draw * 0.9 + (t2 - t1) * 0.1;
         planifier();
       };
       planifier();
-
-      imageSuivante = de;
-      redim = te;
-      arreter = () => cancelAnimationFrame(S);
+      imageSuivante = image;
+      redim = mesurer;
+      arreter = () => cancelAnimationFrame(raf);
     }
     return {
       choisir(id) {
@@ -218,6 +249,8 @@
         arreter?.();
         arreter = null;
       },
+      vision: () => idCourant,
+      canevas: canvas,
     };
   }
 

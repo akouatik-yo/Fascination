@@ -3,7 +3,8 @@
  */
 Lumiere.definir('monter', function (interne) {
 const { h, Fragment } = preact;
-const { Box, ListMusic, BookOpen, CircleHelp, Download, LayoutGrid, ScanLine, Settings, SlidersVertical, SquarePlay } = interne.icones;
+const { Box, ListMusic, BookOpen, CircleHelp, Download, Ellipsis, LayoutGrid, ScanLine, Settings, SlidersVertical, SquarePlay } = interne.icones;
+const { useState } = preactHooks;
 const { useStudio, IconBtn } = interne.interface;
 const { Atelier } = interne.atelier;
 const { LaserStudio } = interne.laser;
@@ -26,7 +27,7 @@ const nav = [
 ];
 function Header({ studio: s }) {
     return (h("header", { className: "app-header" },
-        h("button", { className: "wordmark", "aria-label": "Lumière · Atelier", onClick: () => s.navigate('atelier') },
+        !racine.integre && h("button", { className: "wordmark", "aria-label": "Lumière · Atelier", onClick: () => s.navigate('atelier') },
             h("svg", { viewBox: "0 0 43 36", fill: "currentColor", "aria-hidden": "true" },
                 h("path", { d: "M0 32 13 4h6L9 32Z" }),
                 h("path", { d: "m13 32 9-28h5L22 32Z" }),
@@ -35,7 +36,7 @@ function Header({ studio: s }) {
         h("nav", { "aria-label": "Espaces du studio" }, nav.map(([page, title, Icon]) => (h("button", { type: "button", key: page, "aria-current": s.page === page ? 'page' : undefined, onClick: () => s.navigate(page) },
             h(Icon, null),
             title)))),
-        h("div", { className: "header-actions" },
+        racine.integre ? h(MenuActions, { studio: s }) : h("div", { className: "header-actions" },
             h(IconBtn, { label: "Télécharger et exporter", onClick: () => s.setModal('download') },
                 h(Download, null)),
             h(IconBtn, { label: "Guide d’utilisation", onClick: () => s.setModal('help') },
@@ -44,9 +45,22 @@ function Header({ studio: s }) {
             h(IconBtn, { label: "Réglages", onClick: () => s.setModal('settings'), className: s.options.strobeOn ? 'danger-active' : '' },
                 h(Settings, null)))));
 }
+// Dans Résonance : les trois actions (exporter, guide, réglages) dans un seul menu, la rangée d'onglets garde la place.
+function MenuActions({ studio: s }) {
+    const [ouvert, ouvrir] = useState(false);
+    const choisir = (m) => { ouvrir(false); s.setModal(m); };
+    return (h("div", { className: "header-actions menu-actions" },
+        h(IconBtn, { label: "Exporter, guide et réglages", active: ouvert, onClick: () => ouvrir(!ouvert), className: s.options.strobeOn ? 'danger-active' : '' },
+            h(Ellipsis, null)),
+        ouvert && h("div", { className: "menu-actions-liste", role: "menu" },
+            h("button", { role: "menuitem", onClick: () => choisir('download') }, h(Download, null), "Télécharger et exporter"),
+            h("button", { role: "menuitem", onClick: () => choisir('help') }, h(CircleHelp, null), "Guide d’utilisation"),
+            h("button", { role: "menuitem", onClick: () => choisir('settings') }, h(Settings, null), "Réglages"))));
+}
 function App() {
     const s = useStudio();
     racine.s = s; // lu par Lumiere.monter().scene
+    if (racine.page && racine.page !== s.page) { const p = racine.page; racine.page = ''; queueMicrotask(() => s.navigate(p)); }
     return (h("div", { className: 'studio' + (s.immersive ? ' immersive' : '') },
         h(Header, { studio: s }),
         s.page === 'score' ? h(Score, { studio: s }) : s.page === 'laser' ? (h(LaserStudio, { studio: s })) : s.page === 'console' ? (h(Console, { studio: s })) : s.page === 'catalogue' ? (h(Catalog, { studio: s })) : s.page === 'spectacles' ? (h(Demos, { studio: s })) : (h(Atelier, { studio: s })),
@@ -61,13 +75,19 @@ function App() {
 // ---------------------------------------------------------------------------
 // Points d'entrée publics : Lumiere.monter et Lumiere.creerScene
 // ---------------------------------------------------------------------------
-const racine = { s: null }; // dernier état du studio rendu (lu par monter().scene)
+const racine = { s: null, integre: false, page: '' }; // dernier état du studio rendu (lu par monter().scene)
 
 // Monte l'espace Éclairer complet (Atelier, Console, Conduite, Laser, Catalogue, Spectacles) dans `conteneur`.
 // Retourne { demonter(), scene } ; scene.etat() donne la scène vivante au format de creerScene().appliquer().
+// options : { audio, integre (dans Résonance : pas de marque, la navigation devient une rangée d'onglets), page }
 function monter(conteneur, options = {}) {
   const images = interne.donnees.images;
   let actif = true;
+  racine.integre = !!options.integre;
+  racine.page = options.page || '';
+  // la feuille lumiere.css est circonscrite sous .lumiere-racine : elle ne touche rien hors de ce conteneur
+  conteneur.classList.add('lumiere-racine');
+  conteneur.classList.toggle('integre', racine.integre);
   // Décors des vignettes CSS (salles du dialogue « Nouvelle scène », panneaux de l'atelier) : une seule copie des images.
   conteneur.style.setProperty('--lumiere-concert', `url(${images.concert})`);
   conteneur.style.setProperty('--lumiere-club', `url(${images.club})`);
@@ -78,9 +98,11 @@ function monter(conteneur, options = {}) {
     demonter() {
       actif = false;
       preact.render(null, conteneur);
+      conteneur.classList.remove('lumiere-racine', 'integre');
       conteneur.style.removeProperty('--lumiere-concert');
       conteneur.style.removeProperty('--lumiere-club');
     },
+    aller(page) { if (racine.s) racine.s.navigate(page); else racine.page = page; },
     scene: {
       etat() {
         const s = racine.s;

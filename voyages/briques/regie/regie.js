@@ -9,7 +9,7 @@
 
    const regie = REGIE.creer({
      hote,                                   // élément qui reçoit l'interface
-     etats() → [{ id, nom, couleur?, etat | etat(), declencher?() }],   // les pads (etat : un état ; declencher : une action)
+     etats() → [{ id, nom, couleur?, sous?, etat | etat(), declencher?() }],   // les pads (etat : un état ; declencher : une action ; sous : petit texte)
      capturer() → etat,                      // l'état que montre l'hôte en ce moment (départ, prise)
      appliquer(etat, info),                  // l'hôte montre cet état ; info : { general, noir, groupes: { id: 0..1 }, pad, k, b, ab }
      melanger(a, b, k, style) → etat,        // facultatif : ETATS.transition(a, b, k, style, regles) par défaut
@@ -20,6 +20,7 @@
      clavier: true, midi: true,              // clavier physique, bouton MIDI
      horloge: 'propre' | 'hote',             // 'hote' : l'hôte appelle regie.maj(dt) à chaque image
      continu: false,                         // true : appliquer() à chaque image (sinon seulement quand ça bouge)
+     compacte: false, general: true,         // compacte (ou tous les pads sont des actions) : ni fondu ni A/B ; general: false : ni noir ni niveau général
      surPrise(programme), surNoir(on), surAppel(pad, fondu), surChange(),
    })
    regie.appeler(id, { fondu, style })  .suivant()  .noir(on?)  .general(v)  .groupe(id, { niveau, coupe })
@@ -561,7 +562,7 @@
       pads.forEach((p, i) => {
         const touche = toucheDe(i);
         const b = el('button', { class: 'rg-pad' + (estAction(p) ? ' rg-action' : ''), 'data-pad': p.id, 'data-cible': 'pad:' + p.id, style: { '--rg-c': p.couleur || '#8a8f9c' }, title: (estAction(p) ? 'Déclencher' : 'Appeler') + ' « ' + p.nom + ' »' + (touche ? ' (' + touche + ')' : '') + (estAction(p) ? '' : ' · appui long : choisir comme scène B') },
-          [el('b', { texte: p.nom }), el('small', null, [el('span', { texte: estAction(p) ? 'action' : '' }), touche ? el('kbd', { texte: touche }) : null]), el('i', { class: 'rg-jauge' })]);
+          [el('b', { texte: p.nom }), el('small', null, [el('span', { texte: p.sous != null ? p.sous : estAction(p) ? 'action' : '' }), touche ? el('kbd', { texte: touche }) : null]), el('i', { class: 'rg-jauge' })]);
         let long = 0, longFait = false;
         b.addEventListener('pointerdown', (e) => {
           if (viser('pad:' + p.id, e)) { e.preventDefault(); longFait = true; return; }
@@ -597,6 +598,14 @@
         }
         racine.append(el('div', { class: 'rg-titre', texte: 'Groupes' }), bloc);
       }
+
+      // une régie d'actions seules (des pads qui déclenchent, sans états : les feux d'artifice) n'a ni fondu ni A/B ;
+      // general: false retire aussi le noir et le niveau général (l'hôte n'en a pas l'usage)
+      if (o.compacte || (pads.length && pads.every(estAction))) {
+        ui.fondus.parentNode.style.display = 'none'; ui.fondus.parentNode.previousSibling.style.display = 'none';
+        ui.ab.parentNode.style.display = 'none'; ui.pads.previousSibling.textContent = 'Pads';
+      }
+      if (o.general === false) { ui.noir.style.display = 'none'; ui.general.style.display = 'none'; }
 
       // pied : MIDI, apprendre, rejouer la dernière prise, aide
       const pied = el('div', { class: 'rg-ligne' });

@@ -1,20 +1,12 @@
 // Résonance — moteur audio : lecture, analyseurs en temps réel, micro, clavier, chaîne de mixage (égaliseur, stéréo, écho,
-// réverbération, compresseur). C'est l'objet `analyse` que reçoivent les visions de Sillage.
+// réverbération, compresseur, limiteur : briques/son/sortie.js). C'est l'objet `analyse` que reçoivent les visions de Sillage.
 (function (R) {
   "use strict";
   const { COULEURS_CHAPITRES, DetecteurHauteur, Meyda, imageDepuisTemps } = R; // analyse
   const { ficheDemo, genererDemo } = R; // musiques
 
-  const FREQUENCES_EGALISEUR = [31, 63, 125, 250, 500, 1e3, 2e3, 4e3, 8e3, 16e3];
-  const PRESETS_EGALISEUR = {
-    Neutre: FREQUENCES_EGALISEUR.map(() => 0),
-    Rock: [4, 3, 2, -1, -2, 0, 2, 3, 4, 3],
-    Jazz: [2, 2, 0, 1, 1, 1, 2, 1, 2, 3],
-    Clarté: [-4, -3, -1, 0, 1, 3, 4, 2, 1, 0],
-    Club: [5, 5, 3, 0, -2, -1, 1, 2, 3, 2],
-    Velours: [1, 3, 3, 2, 1, 0, 0, -1, -3, -4],
-    Acoustique: [2, 1, -1, 0, 2, 2, 1, 2, 3, 1],
-  };
+  const FREQUENCES_EGALISEUR = SORTIE_AUDIO.BANDES;
+  const PRESETS_EGALISEUR = SORTIE_AUDIO.PRESETS;
   const MIXAGE_PAR_DEFAUT = {
     eq: PRESETS_EGALISEUR.Neutre,
     bass: 0,
@@ -26,69 +18,20 @@
     bypass: !1,
     norm: !1,
     delay: 345,
+    room: "salle",
   };
-  function creerChaineMixage(n, i, r) {
-    const o = (y = 1) => {
-        let D = n.createGain();
-        return ((D.gain.value = y), D);
-      },
-      l = o(),
-      s = n.createBiquadFilter();
-    ((s.type = "lowshelf"), (s.frequency.value = 95), i.connect(l).connect(s));
-    let d = s;
-    const f = FREQUENCES_EGALISEUR.map((y, D) => {
-        const z = n.createBiquadFilter();
-        return (
-          (z.frequency.value = y),
-          (z.type = D === 0 ? "lowshelf" : D === 9 ? "highshelf" : "peaking"),
-          (z.Q.value = 1.36),
-          d.connect(z),
-          (d = z),
-          z
-        );
-      }),
-      g = n.createChannelSplitter(2),
-      m = n.createChannelMerger(2),
-      p = o();
-    ((d.channelCountMode = "explicit"), (d.channelCount = 2), d.connect(g));
-    const u = [0, 1, 2, 3].map((y) => {
-      let D = o();
-      return (g.connect(D, y % 2), D.connect(m, 0, y >> 1), D);
-    });
-    m.connect(p);
-    let v = n.createDelay(2),
-      h = o(0.32),
-      b = o(0),
-      A = o(0),
-      M = n.createConvolver();
-    (m.connect(v).connect(h).connect(v), v.connect(b).connect(p));
-    const P = n.createBuffer(2, Math.floor(n.sampleRate * 1.95), n.sampleRate);
-    for (let y = 0; y < 2; y++) {
-      let D = P.getChannelData(y);
-      for (let z = 0; z < D.length; z++) D[z] = (2 * Math.random() - 1) * (1 - z / D.length) ** 3;
-    }
-    ((M.buffer = P), m.connect(M).connect(A).connect(p));
-    const H = n.createDynamicsCompressor();
-    return (
-      (H.knee.value = 3),
-      (H.attack.value = 0.003),
-      (H.release.value = 0.15),
-      (H.ratio.value = 15),
-      p.connect(H).connect(r),
-      (y) => {
-        y.bypass && (y = MIXAGE_PAR_DEFAUT);
-        const D = (z, T) => z.setTargetAtTime(T, n.currentTime, 0.028);
-        (D(l.gain, 10 ** ((y.pre + (y.adjust || 0) - 0.5 * Math.max(y.bass, ...y.eq)) / 20)),
-          D(s.gain, y.bass),
-          f.forEach((z, T) => D(z.gain, y.eq[T])),
-          u.forEach((z, T) => D(z.gain, (1 + ((T === 0 || T === 3 ? 1 : -1) * y.width) / 100) / 2)),
-          D(v.delayTime, y.delay / 1e3),
-          D(b.gain, y.echo / 100),
-          D(A.gain, y.space / 88),
-          D(H.threshold, -1 - y.comp * 0.19),
-          D(H.knee, 3 + y.comp * 0.12));
-      }
-    );
+  // Chaîne de mixage : la sortie audio commune (briques/son/sortie.js) — préampli, basses, égaliseur 10 bandes, largeur,
+  // écho, réverbération calculée, compresseur, limiteur et plafond doux. Rend la fonction qui applique un mixage.
+  function creerChaineMixage(contexte, entree, destination) {
+    const sortie = SORTIE_AUDIO.creer(contexte, { destination });
+    entree.connect(sortie.entree);
+    const appliquer = (m) =>
+      sortie.regler({
+        contourne: !!m.bypass, eq: m.eq, basses: m.bass, pre: m.pre, largeur: m.width, echo: m.echo, retard: m.delay,
+        espace: m.space, salle: m.room || "salle", compresseur: m.comp, ajustement: m.adjust || 0,
+      });
+    appliquer.sortie = sortie;
+    return appliquer;
   }
   const borner = (n, i = 0, r = 1) => Math.min(r, Math.max(i, n));
   const enDecibels = (n) => (n > 1e-9 ? 20 * Math.log10(n) : -180);
@@ -670,6 +613,9 @@
       }
       this.frame = o;
     }
+    aDesTemps() {
+      return !!(this.analysis && this.analysis.beats && this.analysis.beats.length > 2 && !this.isMic());
+    }
     beatFromAnalysis(i) {
       const r = this.keysLive() && !this.state.isPlaying ? null : this.analysis;
       if (!r || r.beats.length < 3) {
@@ -1034,7 +980,8 @@
           j > this.floorDb + 9 &&
           ((G = borner(L * 8)),
           (this.lastOnsetAt = o),
-          this.beat.source !== "analyse" ? this.beatLive(o) : this.beatFromAnalysis(o),
+          // un morceau analysé donne ses temps (même avant le premier temps) ; sinon, le pouls s'estime en direct
+          this.beat.source !== "analyse" && !this.aDesTemps() ? this.beatLive(o) : this.beatFromAnalysis(o),
           this.onsets.push({ t: o, strength: G, dev: this.deviation(o) }),
           this.onsets.length > 120 && this.onsets.shift(),
           this.pushEvent({
@@ -1044,7 +991,7 @@
             label: G > 0.45 ? "Attaque franche" : "Attaque douce",
             note: `${j.toFixed(0)} dBFS`,
           })),
-          this.beat.source === "analyse" &&
+          (this.beat.source === "analyse" || this.aDesTemps()) &&
             Math.floor(o * 4) !== Math.floor((o - l) * 4) &&
             this.beatFromAnalysis(o),
           Math.max(p, u) > 0.95 &&

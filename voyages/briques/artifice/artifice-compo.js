@@ -79,6 +79,9 @@
       vignette: (el) => { const p = el.d.placement || {}; return V.obtenir(el.d.piece, { couleurs: p.couleurs, calibre: p.calibre }, () => comp && comp.redessiner()); },
       accepte: (el, piste) => !(aerien(el.d) && (piste === 'barge' || piste === 'barque')),
       retardSon: () => 580 / 343,
+      tester: (el) => apercu([el.id]), sansBoutonTester: true,           // « Aperçu » des feux est le « Tester » du compositeur
+      toutJouer: () => lancerPlein(0),
+      audio: () => (M.son && M.son.sortieCommune ? M.son.sortieCommune() : null),     // la sortie commune (limiteur) des détonations
       jouer(el, o) {
         const r = (o && o.retard) || 0;
         const q = placementDe(el, { retard: r > 1e-4 ? r : undefined });
@@ -104,12 +107,14 @@
         } else {
           l.push({ label: '+ ' + (MAG.PAR_ID[pieceCour] || {}).nom, fn: () => ajouterPiece(pieceCour, {}), classe: 'cp-plein', titre: 'Ajouter la pièce à la tête de lecture', avant: true });
           l.push({ label: 'Choisir la pièce…', fn: () => choisirPiece((id) => { pieceCour = id; comp.majActions(); }), avant: true });
+          l.push({ label: '♪ Sur ta musique…', fn: dlgSurTaMusique, titre: 'Un feu d’artifice proposé sur une musique de ton appareil' });
           l.push({ label: 'Plein écran', fn: () => lancerPlein() });
         }
         return l;
       },
       menu: () => [
         { label: 'Exemples…', fn: dlgExemples },
+        { label: 'Ton feu sur ta musique…', fn: dlgSurTaMusique },
         { label: 'Importer le bac à sable', fn: depuisBac },
         { label: 'Partir du spectacle automatique', fn: depuisSpectacle },
       ],
@@ -463,9 +468,144 @@
       comp.importer({ titre: 'Spectacle automatique', elements, sections: pr.sections.map((s) => ({ debut: s.debut, fin: s.fin, nom: s.nom, genre: genre(s.cle) })) });
       page.bulle('Un cycle du spectacle automatique : ' + elements.length + ' pièces, ' + pr.sections.length + ' tableaux');
     }
+    // ───── « Ton feu d'artifice sur ta musique » : un programme proposé à partir d'un fichier de l'appareil ─────
+    //   l'analyse (son/analyse-son.js) donne les temps, les sections et leur énergie : l'ouverture se pose sur
+    //   l'intro (fontaines, comètes, premières bombes espacées), chaque tableau a sa palette et sa densité (qui
+    //   monte au fil de la section et d'une section à l'autre), les respirations une grande pièce lente, et le
+    //   bouquet tombe sur la dernière section forte, jusqu'au dôme final sur son dernier temps fort.
+    function dlgSurTaMusique() {
+      comp.dialogue('Ton feu d’artifice sur ta musique', (c) => {
+        const p = document.createElement('p'); p.textContent = 'Choisis une musique de ton appareil : je l’écoute (rien n’est envoyé), je trouve ses temps et ses parties, et je te propose un feu d’artifice calé dessus, que tu pourras retoucher pièce par pièce. Le programme en cours est remplacé (« Annuler » le rend).'; c.appendChild(p);
+        const l = document.createElement('div'); l.className = 'cp-pied'; l.style.justifyContent = 'flex-start';
+        const b = document.createElement('button'); b.className = 'cp-btn cp-plein'; b.textContent = 'Choisir une musique…';
+        b.onclick = () => { comp.fermerDialogue(); choisirFichierMusique(); };
+        l.appendChild(b);
+        if (comp.musique().buffer) { const b2 = document.createElement('button'); b2.className = 'cp-btn'; b2.textContent = 'Avec la musique déjà chargée'; b2.onclick = () => { comp.fermerDialogue(); surTaMusique(null); }; l.appendChild(b2); }
+        c.appendChild(l);
+      });
+    }
+    function choisirFichierMusique() {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*'; inp.style.display = 'none';
+      inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) surTaMusique(f); };
+      document.body.appendChild(inp); inp.click();
+    }
+    async function surTaMusique(fichier) {
+      const t0 = performance.now();
+      try {
+        page.bulle('J’écoute ta musique…');
+        if (fichier) await comp.chargerMusique(fichier, { sansAnalyse: true });
+        const a = await comp.analyserMusique({});
+        if (!a) { page.bulle('Je n’ai pas pu écouter cette musique'); return null; }
+        const P0 = comp.programme, m = P0.musique, buf = comp.musique().buffer;
+        const prog = composerSurMusique(a, comp.sectionsAnalyse(), buf ? buf.duration : a.duree, m);
+        comp.importer(prog);
+        comp.voirDuree(comp.etroit() ? 50 : 90, -1);
+        const n = prog.elements.length, s = prog.sections.length;
+        page.bulle('Ton feu : ' + n + ' pièces en ' + s + ' parties (' + (Math.round((performance.now() - t0) / 100) / 10).toString().replace('.', ',') + ' s). Retouche-le, puis « Lire »');
+        return prog;
+      } catch (e) { console.warn('sur ta musique', e && e.message); page.bulle('Ce fichier ne se lit pas : ' + (e && e.message)); return null; }
+    }
+    function composerSurMusique(a, sectionsA, duree, musique) {
+      // le hasard est fixé par la musique : la même musique donne le même feu
+      let graine = Math.round(duree * 1000) ^ (a.temps.length * 7919);
+      const hasard = () => { graine = (graine * 1664525 + 1013904223) >>> 0; return graine / 4294967296; };
+      const choisir = (l) => l[Math.floor(hasard() * l.length)];
+      const dv = musique ? musique.decalage || 0 : 0;
+      // les temps (à l'heure de la frise) ; sans tempo net : une grille de 120 temps par minute
+      let T = (a.temps || []).map((x) => x - dv).filter((x) => x >= 0);
+      if (T.length < 8) { T = []; for (let t = 0.5; t < duree; t += 0.5) T.push(t); }
+      const b = T.length > 1 ? (T[T.length - 1] - T[0]) / (T.length - 1) : 0.5;
+      const temps = (x0, x1) => T.filter((t) => t >= x0 - 1e-6 && t < x1 - 1e-6);
+      // les parties : celles de l'analyse, sinon quatre parts égales
+      let S = sectionsA.filter((s) => s.fin - s.debut >= 4);
+      if (S.length < 2) { const q = duree / 4; S = [['ouverture', 'Ouverture'], ['tableau', 'Tableau 1'], ['tableau', 'Tableau 2'], ['final', 'Final']].map(([g, nom], i) => ({ debut: i * q, fin: (i + 1) * q, genre: g, nom, energie: 0.3 + i * 0.2 })); }
+      if (!S.some((s) => s.genre === 'final')) { const fort = S.slice(Math.floor(S.length / 2)).reduce((x, y) => (y.energie >= x.energie ? y : x)); fort.genre = 'final'; fort.nom = 'Bouquet final'; }
+      S.forEach((s) => { if (s.genre === 'final') s.nom = 'Bouquet final'; });
+      const iFinal = S.findIndex((s) => s.genre === 'final');
+      S = S.slice(0, iFinal + 1);                          // après le bouquet, le silence (la fumée dérive sur la fin de la musique)
+      S[0].genre = 'ouverture'; S[0].nom = 'Ouverture';
+      const PALETTES = [['rouge', 'or'], ['bleu', 'argent'], ['vert', 'citron'], ['violet', 'rose'], ['orange', 'turquoise'], ['pourpre', 'or'], ['carmin', 'blanc'], ['turquoise', 'lilas']];
+      const VIFS = ['pivoine', 'pivoine-bicolore', 'chrysantheme-couleur', 'dahlia', 'multi-petales', 'changeante', 'pivoine-pistil', 'anneau', 'double-anneau', 'strobe-couleur', 'crossette-couleur', 'chrysantheme-crepitant'];
+      const DOUX = ['saule', 'saule-pointes', 'kamuro', 'kamuro-argent', 'palmier', 'queue-cheval', 'brocart', 'pluie-or', 'chrysantheme', 'chrysantheme-argent', 'coeur', 'etoile', 'papillon', 'palmier-coeur'];
+      const els = [];
+      const bombe = (t, id, u, couleurs, o) => { if (!MAG.PAR_ID[id]) return; const c = page.cfg(id); els.push({ t: +t.toFixed(3), piste: 'ciel', ancre: 'repere', d: { piece: id, placement: Object.assign({ u: +Math.max(-0.95, Math.min(0.95, u)).toFixed(3), z: Math.round(530 + hasard() * 100), couleurs: (couleurs || c.couleurs).slice(0, Math.max(1, (MAG.PAR_ID[id].choix || 1))), calibre: c.calibre }, o || {}) } }); };
+      const sol = (t, id, piste, u, couleurs) => { if (!MAG.PAR_ID[id]) return; const c = page.cfg(id); els.push({ t: +Math.max(0, t).toFixed(3), piste, ancre: 'debut', d: { piece: id, placement: { u: +u.toFixed(3), couleurs: (couleurs || c.couleurs).slice(), calibre: c.calibre } } }); };
+      const barquesU = (() => { const v = M.vue(), bs = M.barques(); return bs.length ? bs.map((x) => Math.max(-1, Math.min(1, (x.sx - v.W / 2) / (v.W * 0.4)))) : [0]; })();
+      const occupe = [];          // pas deux grandes pièces au même instant au même endroit
+      const libre = (t, u) => !occupe.some((o) => Math.abs(o[0] - t) < 0.12 && Math.abs(o[1] - u) < 0.25);
+      let nTab = 0;
+      S.forEach((s, k) => {
+        const B = temps(s.debut, s.fin), pal = PALETTES[(k * 3) % PALETTES.length], e = Math.max(0.05, Math.min(1, s.energie != null ? s.energie : 0.5));
+        const mesures = []; for (let i = 0; i < B.length; i += 4) mesures.push(B.slice(i, i + 4));
+        if (s.genre === 'ouverture') {
+          barquesU.forEach((u, i) => sol(s.debut + 0.2 + i * 0.6, i % 2 ? 'fontaine-argent' : 'fontaine', 'barque', u));
+          if (mesures.length > 2) sol(mesures[1][0] - 0.3, 'eventail-cometes', 'barge', 0);
+          mesures.forEach((mq, i) => { if (i < 1 || i % 2) return; const u = (i / 2) % 2 ? 0.5 : -0.5; const id = choisir(['chrysantheme', 'saule-pointes', 'pivoine-pistil', 'kamuro']); if (libre(mq[0], u)) { bombe(mq[0], id, u, pal); occupe.push([mq[0], u]); } });
+          if (mesures.length > 3) { const mq = mesures[mesures.length - 1]; bombe(mq[0], 'pivoine-arcenciel', 0, null); }
+        } else if (s.genre === 'respiration') {
+          const t = (B[0] != null ? B[0] : s.debut + 0.5);
+          bombe(t, choisir(['saule-geant', 'kamuro-pistil', 'saule']), 0, null);
+          if (mesures.length > 3) bombe(mesures[Math.floor(mesures.length / 2)][0], 'pluie-or', choisir([-0.4, 0.4]), null);
+          barquesU.forEach((u) => sol(s.debut + 0.5, 'bengale', 'barque', u, [pal[0]]));
+        } else if (s.genre === 'tableau') {
+          nTab++;
+          const pool = e > 0.55 || /rythm|dense/.test(s.caractere || '') ? VIFS : DOUX;
+          const mot = [choisir(pool), choisir(pool), choisir(pool)];
+          mesures.forEach((mq, i) => {
+            const prog = mesures.length > 1 ? i / (mesures.length - 1) : 0;
+            const dens = (0.35 + 1.4 * e) * (0.7 + 0.6 * prog) * (0.85 + 0.15 * nTab);      // tirs par mesure : la montée
+            const n = Math.max(0, Math.min(4, Math.round(dens + (hasard() - 0.5) * 0.6)));
+            const sens = i % 2 ? 1 : -1;
+            for (let j = 0; j < n && j < mq.length; j++) {
+              const temp = n > 2 ? mq[j] : mq[j * 2] != null ? mq[j * 2] : mq[j];
+              const u = sens * (-0.7 + 1.4 * (n > 1 ? j / (n - 1) : 0.5));
+              if (!libre(temp, u)) continue;
+              bombe(temp, mot[(i + j) % mot.length], u, (i + j) % 3 ? pal : pal.slice().reverse()); occupe.push([temp, u]);
+            }
+            if (e > 0.5 && i % 4 === 2) sol(mq[0] - 0.2, choisir(['batterie-v', 'batterie-w', 'chandelle', 'batterie']), 'barge', sens * 0.45);
+          });
+          if (mesures.length > 1) { const mq = mesures[mesures.length - 1]; if (mq[mq.length - 1] != null) bombe(mq[mq.length - 1], 'marron', 0, null); }
+        } else if (s.genre === 'final') {
+          sol(s.debut - 0.3, 'compact-final', 'barge', -0.35); sol(s.debut + 0.5, 'batterie-z', 'barge', 0.4);
+          mesures.forEach((mq, i) => {
+            const prog = mesures.length > 1 ? i / (mesures.length - 1) : 1;
+            const vague = i % 4 < 2;
+            if (vague) mq.forEach((tt, j) => { const u = (i % 2 ? 1 : -1) * (-0.8 + 1.6 * j / 3); bombe(tt, choisir(VIFS), u, PALETTES[(i + j) % PALETTES.length]); });
+            else { for (let j = 0; j < mq.length; j++) { bombe(mq[j], choisir(DOUX), -0.6, pal); bombe(mq[j] + b / 2, choisir(DOUX), 0.6, pal); } }
+            if (prog > 0.5 && i % 2 === 0) sol(mq[0] - 0.2, choisir(['batterie-crossettes', 'batterie-strobes', 'batterie-kamuro']), 'barge', i % 4 ? 0.6 : -0.6);
+          });
+          // le dôme : sur le dernier temps fort de la section (sinon son dernier temps)
+          const forts = (a.forts || []).map(([t, f]) => [t - dv, f]).filter(([t]) => t > s.debut + (s.fin - s.debut) * 0.6 && t < s.fin);
+          const tFin = forts.length ? forts.reduce((x, y) => (y[1] >= x[1] * 0.95 ? y : x))[0] : (B.length ? B[B.length - 1] : s.fin - 1);
+          bombe(tFin, 'saule-geant', 0, null); bombe(tFin, 'kamuro', -0.5, null); bombe(tFin, 'kamuro', 0.5, null);
+          bombe(tFin, 'brocart', -0.25, null); bombe(tFin, 'brocart', 0.25, null);
+          for (let j = 0; j < 4; j++) bombe(tFin + 0.15 * j, j === 3 ? 'marron-titane' : 'marron', -0.6 + 0.4 * j, null);
+        }
+      });
+      // les attaques les plus fortes, là où il n'y a rien : un marron ou un éclair
+      for (const [t0, f] of (a.forts || []).slice(0, 200)) {
+        const t = t0 - dv; if (f < 0.85 || t > S[S.length - 1].fin || t < S[0].debut + 2) continue;
+        if (els.some((x) => Math.abs(x.t - t) < 0.6)) continue;
+        bombe(t, f > 0.95 ? 'marron' : 'eclair-colore', choisir([-0.3, 0, 0.3]), null);
+      }
+      els.sort((x, y) => x.t - y.t);
+      const bpm = a.bpm || 120, mes = 60 / bpm * 4;
+      const titre = musique && musique.titre ? 'Sur « ' + musique.titre + ' »' : 'Sur « ' + (musique ? musique.nom.replace(/\.[a-z0-9]+$/i, '') : 'ta musique') + ' »';
+      return {
+        titre: titre.slice(0, 80), elements: els, musique,
+        tempo: a.bpm ? { bpm: Math.round(a.bpm * 10) / 10, mesure: 4, decalage: +(((T[0] % mes) + mes) % mes).toFixed(3) } : null,
+        sections: S.map((s) => ({ debut: s.debut, fin: s.fin, nom: s.nom, genre: s.genre })),
+      };
+    }
+    // les exemples n'avaient pas de musique : une musique de l'appareil (son/musiques.js), au tempo de l'exemple,
+    // dont les couches suivent ses sections ; elle est fabriquée à la première lecture
+    const MUSIQUES_EXEMPLES = [{ style: 'arena', nom: 'Arena rock' }, { style: 'cosmic', nom: 'Disco cosmique' }];
     function exemple(i) {
       const x = (window.ARTIFICE_COMPO_EXEMPLES || [])[i]; if (!x) return false;
-      comp.importer(x); comp.voirDuree(comp.etroit() ? 50 : 90, -1); page.bulle('« ' + x.titre + ' » : ' + x.elements.length + ' pièces, ' + window.COMPOSITEUR.fmtT(comp.dureeTotale()));
+      comp.importer(x);
+      const mx = MUSIQUES_EXEMPLES[i];
+      if (!x.musique && mx && window.MUSIQUES && x.tempo) comp.musiqueAppareil({ style: mx.style, bpm: x.tempo.bpm, duree: Math.ceil(comp.dureeTotale() + 6) }, mx.nom + ', ' + x.tempo.bpm + ' bpm (musique de l’appareil)', { sansMemo: true, attendre: true });
+      comp.voirDuree(comp.etroit() ? 50 : 90, -1); page.bulle('« ' + x.titre + ' » : ' + x.elements.length + ' pièces, ' + window.COMPOSITEUR.fmtT(comp.dureeTotale()));
       return true;
     }
     function dlgExemples() {
@@ -527,7 +667,7 @@
     majCote();
     return {
       comp, activer, plein: (on) => (on ? lancerPlein() : quitterPlein()), enPlein: () => plein, actif: () => actif,
-      exemple, depuisBac, depuisSpectacle, ajouterPiece, apercu, placerDepuisEcran,
+      exemple, depuisBac, depuisSpectacle, ajouterPiece, apercu, placerDepuisEcran, surTaMusique, composerSurMusique,
       mesures: () => mesures.slice(), mesurer(on) { mesurer = !!on; if (on) mesures.length = 0; },
       clavier(e) { if (plein && e.key === 'Escape') { quitterPlein(); return true; } return comp.clavier(e); },
       piece: (id) => { if (id) { pieceCour = id; comp.majActions(); } return pieceCour; },

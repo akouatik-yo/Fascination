@@ -36,7 +36,87 @@
 (function () {
   'use strict';
   const FORMAT = 'voyages-compositeur', VERSION = 1;
+  // la page telle qu'elle était quand ce fichier a été lu (pour « copie HTML avec mon programme ») : les scripts
+  // qui suivent sont repris de la page vivante au moment de l'export (leur texte n'a pas changé)
+  const SOURCE = (function () { try { return { racine: document.documentElement.cloneNode(true), n: document.scripts.length }; } catch (e) { return null; } })();
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+
+  // ───── la musique gardée sur l'appareil (IndexedDB, sous try : une base refusée n'empêche rien) ─────
+  const BASE = { nom: 'voyages-musiques', table: 'm', db: null };
+  function base() {
+    if (BASE.db) return BASE.db;
+    BASE.db = new Promise((ok, ko) => {
+      try {
+        const r = indexedDB.open(BASE.nom, 1);
+        r.onupgradeneeded = () => { try { r.result.createObjectStore(BASE.table, { keyPath: 'cle' }); } catch (e) { /* déjà là */ } };
+        r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); r.onblocked = () => ko(new Error('base bloquée'));
+      } catch (e) { ko(e); }
+    }).catch((e) => { BASE.db = null; throw e; });
+    return BASE.db;
+  }
+  async function baseLire(cle) {
+    try { const db = await base(); return await new Promise((ok) => { const q = db.transaction(BASE.table).objectStore(BASE.table).get(cle); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; }
+  }
+  async function baseEcrire(obj) {
+    try { const db = await base(); return await new Promise((ok) => { const t = db.transaction(BASE.table, 'readwrite'); t.objectStore(BASE.table).put(obj); t.oncomplete = () => ok(true); t.onerror = () => ok(false); t.onabort = () => ok(false); }); } catch (e) { return false; }
+  }
+  async function baseCompleter(cle, champs) { const o = await baseLire(cle); if (o) return baseEcrire(Object.assign(o, champs)); return false; }
+  async function baseListe() {
+    try { const db = await base(); return await new Promise((ok) => { const q = db.transaction(BASE.table).objectStore(BASE.table).getAll(); q.onsuccess = () => ok((q.result || []).map((o) => ({ cle: o.cle, nom: o.nom, titre: o.titre, artiste: o.artiste, taille: o.octets ? o.octets.byteLength : 0, quand: o.quand || 0 }))); q.onerror = () => ok([]); }); } catch (e) { return []; }
+  }
+  async function baseOublier(cle) {
+    try { const db = await base(); return await new Promise((ok) => { const t = db.transaction(BASE.table, 'readwrite'); t.objectStore(BASE.table).delete(cle); t.oncomplete = () => ok(true); t.onerror = () => ok(false); }); } catch (e) { return false; }
+  }
+
+  // ───── étiquettes ID3 (v2.2, v2.3, v2.4) : titre, artiste, album, pochette ─────
+  function lireID3(ab) {
+    try {
+      const o = new Uint8Array(ab); if (o.length < 10 || o[0] !== 0x49 || o[1] !== 0x44 || o[2] !== 0x33) return null;
+      const v = o[3], drapeaux = o[5], ss = (i) => ((o[i] & 127) << 21) | ((o[i + 1] & 127) << 14) | ((o[i + 2] & 127) << 7) | (o[i + 3] & 127);
+      const fin = Math.min(o.length, 10 + ss(6)), r = {};
+      let p = 10;
+      if (drapeaux & 0x40) p += v === 4 ? ss(10) : 4 + ((o[10] << 24) | (o[11] << 16) | (o[12] << 8) | o[13]);     // en-tête étendu
+      const texte = (a, b) => {
+        const enc = o[a], d = o.subarray(a + 1, b);
+        let s = '';
+        if (enc === 1 || enc === 2) { try { s = new TextDecoder(enc === 1 ? 'utf-16' : 'utf-16be').decode(d); } catch (e) { s = ''; } }
+        else if (enc === 3) s = new TextDecoder('utf-8').decode(d);
+        else s = Array.from(d, (c) => String.fromCharCode(c)).join('');
+        return s.replace(/\u0000+$/g, '').split('\u0000')[0].trim();
+      };
+      while (p + (v === 2 ? 6 : 10) <= fin) {
+        const id = v === 2 ? String.fromCharCode(o[p], o[p + 1], o[p + 2]) : String.fromCharCode(o[p], o[p + 1], o[p + 2], o[p + 3]);
+        if (!/^[A-Z0-9]{3,4}$/.test(id)) break;
+        const t = v === 2 ? (o[p + 3] << 16) | (o[p + 4] << 8) | o[p + 5] : v === 4 ? ss(p + 4) : ((o[p + 4] << 24) | (o[p + 5] << 16) | (o[p + 6] << 8) | o[p + 7]) >>> 0;
+        const a = p + (v === 2 ? 6 : 10), b = Math.min(fin, a + t);
+        if (t <= 0) break;
+        if (id === 'TIT2' || id === 'TT2') r.titre = texte(a, b);
+        else if (id === 'TPE1' || id === 'TP1') r.artiste = texte(a, b);
+        else if (id === 'TALB' || id === 'TAL') r.album = texte(a, b);
+        else if ((id === 'APIC' || id === 'PIC') && !r.pochette) {
+          const enc = o[a]; let q = a + 1, type = 'image/jpeg';
+          if (v === 2) { type = String.fromCharCode(o[q], o[q + 1], o[q + 2]).toUpperCase() === 'PNG' ? 'image/png' : 'image/jpeg'; q += 3; }
+          else { let m = ''; while (q < b && o[q]) m += String.fromCharCode(o[q++]); q++; if (/png/i.test(m)) type = 'image/png'; }
+          q++;                                                         // le genre d'image
+          if (enc === 1 || enc === 2) { while (q + 1 < b && (o[q] || o[q + 1])) q += 2; q += 2; } else { while (q < b && o[q]) q++; q++; }
+          if (q < b) r.pochette = new Blob([o.slice(q, b)], { type });
+        }
+        p = b;
+      }
+      return r.titre || r.artiste || r.pochette ? r : null;
+    } catch (e) { return null; }
+  }
+  // l'analyse musicale réduite à ce qui sert au compositeur (gardée avec la musique)
+  function compacter(a) {
+    const r2 = (x) => Math.round(x * 1000) / 1000;
+    return {
+      duree: r2(a.duree), bpm: a.tempo && a.tempo.bpm ? Math.round(a.tempo.bpm * 10) / 10 : null, confiance: a.tempo ? r2(a.tempo.confiance || 0) : 0,
+      temps: Array.from(a.temps || [], r2),
+      sections: (a.sections || []).map((s) => ({ debut: r2(s.debut), fin: r2(s.fin), energie: r2(s.energie || 0), caractere: s.caractere, nom: s.nom, retour: s.retourDe != null })),
+      enveloppe: Array.from(a.niveauFenetres || [], (db) => Math.round(clamp((db + 60) / 60, 0, 1) * 100) / 100),      // une valeur par 0,5 s
+      forts: (a.evenements || []).filter((e) => (e.genre === 'attaque' || e.genre === 'crete' || e.genre === 'rupture') && e.intensite > 0.6).map((e) => [r2(e.t), r2(e.intensite)]).slice(0, 300),
+    };
+  }
   const TAU = Math.PI * 2;
   const virg = (s) => String(s).replace('.', ',');
   function fmtT(t, dec) {
@@ -57,6 +137,8 @@
     moins: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5"/>', plus: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5M11 8.5v5"/>',
     ajuster: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>', annuler: '<path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H11"/>',
     refaire: '<path d="M15 7l4.5 4.5L15 16"/><path d="M19 11.5H9.5a5 5 0 0 0 0 10H13"/>', menu: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor"/>',
+    liste: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="5" cy="6.5" r="1.3" fill="currentColor"/><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="5" cy="17.5" r="1.3" fill="currentColor"/>',
+    tester: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/>',
     plusieurs: '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.4"/><path d="M9 12.5l2.2 2.2L15.5 10"/>',
   };
   const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + I[k] + '</svg>';
@@ -115,6 +197,28 @@
 .cp-liste { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .cp-liste > div { display: flex; align-items: center; gap: 6px; }
 .cp .cp-liste > div > button:first-child { flex: 1; text-align: left; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.cp-lv { display: none; flex: none; width: 100%; min-width: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.cp.cp-mode-liste .cp-lv { display: block; } .cp.cp-mode-liste .cp-frise { display: none; }
+.cp.cp-mode-double .cp-lv { display: block; width: min(380px, 42%); border-right: 1px solid var(--cp-bord); }
+.cp-lv-tete { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; background: rgba(6,8,15,.97); border-bottom: 1px solid var(--cp-bord); }
+.cp-lv-tete select { font: inherit; font-size: 13px; color: var(--cp-encre); background: rgba(255,255,255,.07); border: 1px solid var(--cp-bord); border-radius: 10px; padding: 7px 8px; min-height: 38px; max-width: 150px; }
+.cp-lv-l { display: flex; align-items: center; gap: 8px; padding: 5px 8px; min-height: 52px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: pointer; }
+.cp-lv-l[aria-selected="true"] { background: rgba(255,196,107,.1); }
+.cp-lv-l.cp-encours { box-shadow: inset 3px 0 0 #ff6b4a; background: rgba(255,107,74,.07); }
+.cp-lv-n { flex: none; width: 24px; text-align: right; color: var(--cp-doux); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cp-lv-t { flex: none; width: 58px; font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1.15; }
+.cp-lv-t small { display: block; font-size: 10px; color: var(--cp-doux); }
+.cp-lv-c { flex: none; width: 34px; height: 34px; border-radius: 9px; background: #05070d; border: 1px solid rgba(255,255,255,.18); }
+.cp-lv-x { flex: 1; min-width: 0; }
+.cp-lv-x b { display: block; font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-lv-x small { display: block; font-size: 11px; color: var(--cp-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp .cp-lv-l > .cp-b { width: 40px; height: 40px; color: var(--cp-encre); }
+.cp-lv-reg { padding: 4px 8px 10px 40px; border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(255,196,107,.05); }
+.cp-lv-reg .cp-l { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.cp-lv-reg .cp-l > span:first-child { min-width: 64px; color: var(--cp-doux); font-size: 12px; }
+.cp-lv-reg select { font: inherit; font-size: 13px; color: var(--cp-encre); background: rgba(255,255,255,.07); border: 1px solid var(--cp-bord); border-radius: 10px; padding: 6px 8px; min-height: 36px; }
+.cp-lv-vide { padding: 18px 14px; color: var(--cp-doux); font-size: 13px; line-height: 1.45; }
+.cp-pochette { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; }
 .cp-pop { position: absolute; z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 14px; background: var(--verre2, rgba(8,10,18,.96)); border: 1px solid var(--cp-bord); max-width: min(360px, calc(100% - 12px)); }
 `;
     document.head.appendChild(s);
@@ -129,14 +233,20 @@
     styles();
     const hote = opt.hote;
     const racine = document.createElement('div'); racine.className = 'cp';
-    racine.innerHTML = `<div class="cp-barre" role="toolbar"></div><div class="cp-corps"><div class="cp-frise"><canvas></canvas></div><div class="cp-cote"></div></div><div class="cp-actions"></div>`;
+    racine.innerHTML = `<div class="cp-barre" role="toolbar"></div><div class="cp-corps"><div class="cp-lv" role="list" aria-label="Conduite"></div><div class="cp-frise"><canvas></canvas></div><div class="cp-cote"></div></div><div class="cp-actions"></div>`;
     hote.appendChild(racine);
     const barre = racine.querySelector('.cp-barre'), frise = racine.querySelector('.cp-frise'), cv = frise.querySelector('canvas'), cx = cv.getContext('2d');
-    const cote = racine.querySelector('.cp-cote'), actionsEl = racine.querySelector('.cp-actions');
+    const cote = racine.querySelector('.cp-cote'), actionsEl = racine.querySelector('.cp-actions'), lv = racine.querySelector('.cp-lv');
     if (opt.cote) cote.appendChild(opt.cote);
 
     // ───── l'état ─────
     let P = vide();
+    // conduite (vue liste), états, copie embarquée
+    let mode = 'frise', filtre = '', tListe = 0, lvOuvert = null, lvEnCours = '';
+    let pastillesEnAttente = [];
+    let enchainerAuto = true;
+    let embarque = null, embarqueLu = false;
+    try { const x = document.getElementById('cp-programme'); if (x && x.getAttribute('data-cle') === opt.cle) embarque = JSON.parse(x.textContent); } catch (e) { embarque = null; }
     let idSuiv = 1;
     const sel = new Set();
     let tete = 0, lecture = false, boucleOn = false, zoneLue = false, zone = null, aimant = true, modeChoix = false;
@@ -145,14 +255,20 @@
     let actif = true, sale = true, etroit = false, grand = false;
     function vide() { return { format: FORMAT, version: VERSION, titre: 'Sans titre', duree: 0, tempo: null, musique: null, elements: [], marqueurs: [], sections: [], hote: {} }; }
     const parId = (id) => P.elements.find((e) => e.id === id);
-    const notifier = (r) => { sale = true; if (opt.surChange) opt.surChange(r); planifierSauvegarde(); };
+    const notifier = (r) => { sale = true; if (opt.surChange) opt.surChange(r); planifierSauvegarde(); planifierListe(); };
 
     // ───── géométrie temporelle d'un élément ─────
     let pvFige = null;                                 // pendant un glisser, les pistes visibles ne changent pas
     function pistesV() { if (pvFige) return pvFige; return opt.pistes.filter((p) => !p.facultative || P.elements.some((e) => e.piste === p.id)); }
-    const rep = (el) => Math.max(0, +opt.repere(el) || 0);
+    // un élément de type « état » (d.type === 'etat') : fondu entrant puis maintien ; son repère est la fin du fondu
+    const estEtat = (el) => !!(el && el.d && el.d.type === 'etat');
+    const etatPropre = (el) => estEtat(el) && !opt.dureeEtat;
+    const rep = (el) => (etatPropre(el) ? Math.max(0, +el.d.fondu || 0) : Math.max(0, +opt.repere(el) || 0));
+    const dureeEl = (el) => (etatPropre(el) ? Math.max(0, +el.d.fondu || 0) + Math.max(0, +el.d.maintien || 0) : +opt.duree(el) || 0);
+    const nomEl = (el) => (estEtat(el) && el.d.nom) || opt.nom(el) || (el.d && el.d.nom) || '';
+    const couleurEl = (el) => (el.d && el.d.couleur) || opt.couleur(el) || '#ffc46b';
     const debut = (el) => (el.ancre === 'repere' ? el.t - rep(el) : el.t);
-    const fin = (el) => debut(el) + Math.max(0.05, +opt.duree(el) || 0);
+    const fin = (el) => debut(el) + Math.max(0.05, dureeEl(el));
     const temsFort = (el) => debut(el) + rep(el);
     function dureeTotale() { let m = P.duree || 0; for (const e of P.elements) m = Math.max(m, fin(e)); for (const s of P.sections) m = Math.max(m, s.fin); return m; }
 
@@ -173,7 +289,11 @@
     }
     function charger(nom) { try { const s = localStorage.getItem(opt.cle + ':p:' + nom); if (!s) return false; importer(JSON.parse(s)); return true; } catch (e) { return false; } }
     function oublier(nom) { try { localStorage.removeItem(opt.cle + ':p:' + nom); localStorage.setItem(opt.cle + ':liste', JSON.stringify(sauvegardes().filter((x) => x !== nom))); return true; } catch (e) { return false; } }
-    function reprendre() { try { const s = localStorage.getItem(opt.cle + ':auto'); if (s) { importer(JSON.parse(s), { sansMemo: true }); return true; } } catch (e) { /* rien */ } return false; }
+    function reprendre() {
+      // un fichier « copie HTML avec mon programme » : son programme passe avant la sauvegarde locale (une fois)
+      if (embarque && !embarqueLu) { embarqueLu = true; try { importer(embarque, { sansMemo: true }); return true; } catch (e) { /* illisible */ } }
+      try { const s = localStorage.getItem(opt.cle + ':auto'); if (s) { importer(JSON.parse(s), { sansMemo: true }); return true; } } catch (e) { /* rien */ } return false;
+    }
 
     // ───── import, export (le format est vérifié et nettoyé) ─────
     function exporter() {
@@ -190,7 +310,20 @@
       o.duree = +j.duree || 0;
       o.hote = j.hote && typeof j.hote === 'object' ? j.hote : {};
       if (j.tempo && +j.tempo.bpm > 0) o.tempo = { bpm: clamp(+j.tempo.bpm, 20, 300), mesure: clamp(Math.round(+j.tempo.mesure || 4), 1, 12), decalage: +j.tempo.decalage || 0 };
-      if (j.musique && j.musique.nom) o.musique = { nom: String(j.musique.nom).slice(0, 120), calage: j.musique.calage === 'bruit' ? 'bruit' : 'image', decalage: +j.musique.decalage || 0 };
+      if (j.musique && (j.musique.nom || j.musique.appareil)) {
+        const m = j.musique;
+        o.musique = { nom: String(m.nom || 'Musique de l’appareil').slice(0, 120), calage: m.calage === 'bruit' ? 'bruit' : 'image', decalage: +m.decalage || 0 };
+        if (m.cle) o.musique.cle = String(m.cle).slice(0, 300);                       // la copie gardée sur l'appareil (IndexedDB)
+        if (m.titre) o.musique.titre = String(m.titre).slice(0, 120);
+        if (m.artiste) o.musique.artiste = String(m.artiste).slice(0, 120);
+        if (m.appareil && typeof m.appareil === 'object') {                         // une musique fabriquée par l'appareil (son/musiques.js)
+          const a = m.appareil, q = {};
+          for (const k of ['style', 'spectacle', 'demo']) if (typeof a[k] === 'string') q[k] = a[k].slice(0, 40);
+          if (+a.bpm > 0) q.bpm = clamp(+a.bpm, 40, 220);
+          if (+a.duree > 0) q.duree = clamp(+a.duree, 4, 1200);
+          o.musique.appareil = q;
+        }
+      }
       let n = 1;
       const vu = new Set();
       for (const e of j.elements) {
@@ -210,11 +343,12 @@
       const q = nettoyer(j);
       if (!(o && o.sansMemo)) memoriser();
       P = q; idSuiv = 1; for (const e of P.elements) idSuiv = Math.max(idSuiv, e.id + 1);
-      if (!P.musique || P.musique.nom !== mus.nom) { musiqueStop(); mus.buffer = null; mus.pics = null; mus.nom = null; }
+      if (sigMus(P.musique) !== mus.sig) { musiqueStop(); mus.buffer = null; mus.pics = null; mus.nom = null; mus.sig = null; mus.analyse = null; poserPochette(null); }
       sel.clear(); file = null; tete = 0; zone = null; dispo();
       if (lecture) pause();
       ajusterVue(); notifier('importer'); majActions(); majBarre();
       if (opt.surSelection) opt.surSelection([]);
+      if (P.musique && !mus.buffer && !P.musique.appareil) restaurerMusique();      // une musique fabriquée attend la lecture
       return P;
     }
     function nouveau(titre) { importer({ titre: titre || 'Nouveau programme', elements: [] }); }
@@ -256,7 +390,7 @@
       file = null; notifier('supprimer'); majActions(); if (opt.surSelection) opt.surSelection([...sel]);
     }
     function selection(ids) {
-      if (ids) { sel.clear(); for (const i of ids) if (parId(i)) sel.add(i); sale = true; majActions(); if (opt.surSelection) opt.surSelection([...sel]); }
+      if (ids) { sel.clear(); for (const i of ids) if (parId(i)) sel.add(i); sale = true; majActions(); planifierListe(); if (opt.surSelection) opt.surSelection([...sel]); }
       return [...sel];
     }
     const choisis = () => P.elements.filter((e) => sel.has(e.id));
@@ -334,7 +468,7 @@
       memoriser(); const s = { id: 1 + P.sections.reduce((x, y) => Math.max(x, y.id), 0), debut: Math.min(a, b), fin: Math.max(a, b), nom: nom || genre(g).nom, genre: genre(g).id };
       P.sections.push(s); P.sections.sort((x, y) => x.debut - y.debut); notifier('section'); return s;
     }
-    function tempo(p) { memoriser(); P.tempo = p ? { bpm: clamp(+p.bpm || 100, 20, 300), mesure: clamp(Math.round(+p.mesure || 4), 1, 12), decalage: +p.decalage || 0 } : null; notifier('tempo'); }
+    function tempo(p) { memoriser(); P.tempo = p ? { bpm: clamp(+p.bpm || 100, 20, 300), mesure: clamp(Math.round(+p.mesure || 4), 1, 12), decalage: +p.decalage || 0 } : null; recalerEtats(); notifier('tempo'); }
 
     // ───── lecture ─────
     let file = null, iFile = 0;
@@ -349,6 +483,7 @@
       if (zoneLue && zone) tete = zone.a;
       lecture = true; preparerFile(tete);
       opt.aller(tete, actifsA(tete));
+      if (P.musique && (!mus.buffer || mus.sig !== sigMus(P.musique))) restaurerMusique();     // elle partira dès qu'elle est prête
       musiqueJouer(tete);
       majBarre(); if (opt.surLecture) opt.surLecture('lecture'); sale = true;
     }
@@ -389,34 +524,206 @@
       if (force || (lecture && !doigts.size && (x > w * 0.82 || x < 0))) { V.t0 = Math.max(-1, tete - (w * 0.2) / V.pps); }
     }
 
-    // ───── musique (un fichier local choisi par l'utilisateur : aucun réseau) et métronome ─────
-    let ac = null;
-    const mus = { buffer: null, pics: null, rate: 40, src: null, gain: null, vol: 0.8 };
+    // ───── musique : un fichier de l'appareil (copie gardée en IndexedDB, aucun réseau) ou une musique fabriquée
+    //       sur place (son/musiques.js) ; analyse (son/analyse-son.js) : tempo, vrais temps, sections ; métronome ─────
+    let ac = null, sortieAudio = null;
+    const mus = { buffer: null, pics: null, rate: 40, src: null, gain: null, vol: 0.8, sig: null, nom: null, octets: null, type: '', pochette: null, image: null, analyse: null, enAnalyse: null, progres: null, prepa: null };
     const metro = { on: false };
-    function audio() { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac && ac.state === 'suspended') ac.resume(); return ac; }
-    async function chargerMusique(fichier) {
-      const a = audio(); if (!a) throw new Error('pas de son');
-      const buf = await a.decodeAudioData(await fichier.arrayBuffer());
-      mus.buffer = buf;
+    const sigMus = (m) => (m ? m.cle || (m.appareil ? 'appareil:' + JSON.stringify(m.appareil) : '') || 'nom:' + m.nom : null);
+    function audio() {
+      if (!ac) {
+        let h = null; try { h = opt.audio ? opt.audio() : null; } catch (e) { h = null; }
+        if (h && h.contexte) { ac = h.contexte; sortieAudio = h.destination || null; }
+        else { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
+      }
+      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      return ac;
+    }
+    const versSortie = () => sortieAudio || ac.destination;
+    async function decoder(ab) {
+      const O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const c = ac || (O ? new O(2, 1, 44100) : audio());
+      return c.decodeAudioData(ab.slice(0));
+    }
+    function poserPochette(blob) {
+      if (mus.image && mus.image.src) { try { URL.revokeObjectURL(mus.image.src); } catch (e) { /* rien */ } }
+      mus.pochette = blob || null; mus.image = null;
+      if (blob) { const im = new Image(); im.onload = () => { sale = true; planifierListe(); }; im.src = URL.createObjectURL(blob); mus.image = im; }
+    }
+    function poserBuffer(buf, nom, sig) {
+      mus.buffer = buf; mus.nom = nom; mus.sig = sig; mus.analyse = null;
       const n = Math.ceil(buf.duration * mus.rate), pics = new Float32Array(n), ch = [];
       for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c));
-      const pas = Math.floor(buf.sampleRate / mus.rate);
+      const pas = Math.max(1, Math.floor(buf.sampleRate / mus.rate));
       let mx = 1e-6;
       for (let i = 0; i < n; i++) { let s = 0; const a0 = i * pas, a1 = Math.min(ch[0].length, a0 + pas); for (let k = a0; k < a1; k += 4) { let v = 0; for (const c of ch) v += c[k]; s += v * v; } pics[i] = Math.sqrt(s / Math.max(1, (a1 - a0) / 4)); mx = Math.max(mx, pics[i]); }
       for (let i = 0; i < n; i++) pics[i] /= mx;
-      mus.pics = pics; mus.nom = fichier.name || 'musique';
-      memoriser(); P.musique = Object.assign({ calage: 'image', decalage: 0 }, P.musique || {}, { nom: fichier.name || 'musique' });
+      mus.pics = pics; dispo(); sale = true;
+      if (lecture) musiqueJouer(tete);
+    }
+    async function chargerMusique(fichier, o) {
+      o = o || {};
+      const ab = await fichier.arrayBuffer();
+      const buf = await decoder(ab);
+      const tags = lireID3(ab) || {}, nom = fichier.name || 'musique';
+      const cle = 'f:' + nom + '|' + ab.byteLength + '|' + (fichier.lastModified || 0);
+      if (!o.sansMemo) memoriser();
+      P.musique = Object.assign({ calage: 'image', decalage: 0 }, P.musique && !P.musique.appareil ? { calage: P.musique.calage, decalage: P.musique.decalage } : {}, { nom, cle });
+      if (tags.titre) P.musique.titre = tags.titre;
+      if (tags.artiste) P.musique.artiste = tags.artiste;
+      mus.octets = ab; mus.type = fichier.type || ''; poserPochette(tags.pochette || null);
+      poserBuffer(buf, nom, sigMus(P.musique));
+      // la copie locale : la musique sera là à la prochaine visite (et son analyse, si elle a déjà été faite)
+      const garde = await baseLire(cle);
+      if (garde && garde.analyse) mus.analyse = garde.analyse;
+      baseEcrire(Object.assign(garde || {}, { cle, nom, type: mus.type, octets: ab, titre: tags.titre || '', artiste: tags.artiste || '', pochette: tags.pochette || null, quand: Date.now() }));
       if (!P.duree || P.duree < buf.duration) P.duree = +buf.duration.toFixed(2);
-      notifier('musique'); return buf.duration;
+      notifier('musique');
+      if (!o.sansAnalyse) { const q = Object.assign({}, o, { appliquer: o.appliquer !== false }); if (mus.analyse) appliquerAnalyse(q); else analyserMusique(q); }
+      return buf.duration;
+    }
+    // une musique fabriquée par l'appareil : { style, bpm, duree } (son/musiques.js), calée sur les mesures du tempo
+    function musiqueAppareil(a, nom, o) {
+      if (!(o && o.sansMemo)) memoriser();
+      a = Object.assign({}, a);
+      let dec = 0;
+      if (P.tempo && a.bpm && Math.abs(a.bpm - P.tempo.bpm) < 0.01) { const m = 60 / a.bpm * P.tempo.mesure; dec = 0.02 - (((P.tempo.decalage % m) + m) % m); }
+      P.musique = { nom: nom || 'Musique de l’appareil', calage: 'image', decalage: +dec.toFixed(3), appareil: a };
+      notifier('musique');
+      return o && o.attendre ? Promise.resolve(false) : restaurerMusique();
+    }
+    // les couches de la musique fabriquée suivent les sections du programme (ouverture douce, final plein)
+    function couchesDesSections() {
+      const S = P.sections.map((s) => ({ a: s.debut + decalVisuel(), b: s.fin + decalVisuel(), g: s.genre }));
+      const C = {
+        ouverture: { pad: true, arp: true, kick: false, snare: false, hat: false, bass: false, stab: false, energy: 0.35 },
+        tableau: { pad: true, kick: true, snare: true, hat: true, bass: true, arp: false, stab: false, energy: 0.65 },
+        respiration: { pad: true, arp: true, kick: false, snare: false, hat: false, bass: false, stab: false, energy: 0.3 },
+        final: { pad: true, kick: true, snare: true, hat: true, bass: true, arp: true, stab: true, energy: 1 },
+        autre: { pad: true, kick: false, snare: false, hat: true, bass: true, arp: true, stab: false, energy: 0.5 },
+      };
+      return (s) => { const x = S.find((q) => s >= q.a && s < q.b); return x ? C[x.g] || C.autre : (S.length && s >= S[S.length - 1].b ? { pad: true, kick: false, snare: false, hat: false, bass: false, arp: false, stab: false, energy: 0.2 } : C.autre); };
+    }
+    const fabriques = new Map();
+    async function fabriquer(a, sig) {
+      if (!window.MUSIQUES) return false;
+      let buf = fabriques.get(sig + '|' + JSON.stringify(P.sections.map((s) => [s.debut, s.fin, s.genre])));
+      if (!buf) {
+        if (a.demo) buf = await window.MUSIQUES.demo(a.demo);
+        else {
+          const cfg = Object.assign({ frequence: 32000 }, a);
+          if (!a.spectacle && P.sections.length) { cfg.couches = couchesDesSections(); cfg.boucle = (a.duree || 240) + 30; }
+          buf = await window.MUSIQUES.rendre(cfg);
+        }
+        fabriques.set(sig + '|' + JSON.stringify(P.sections.map((s) => [s.debut, s.fin, s.genre])), buf);
+      }
+      if (sigMus(P.musique) !== sig) return false;
+      mus.octets = null; mus.type = ''; poserPochette(null);
+      poserBuffer(buf, P.musique.nom, sig);
+      // le tempo de la musique fabriquée est connu : ses temps sont exacts (pas besoin de l'analyser)
+      const bpm = a.bpm || (window.MUSIQUES.STYLES.find((x) => x.id === a.style) || {}).bpm;
+      if (bpm && !a.demo) { const b = 60 / bpm, temps = []; for (let t = 0.02; t < buf.duration; t += b) temps.push(+t.toFixed(4)); mus.analyse = { duree: buf.duration, bpm, confiance: 1, temps, sections: [], forts: [], enveloppe: [], exacte: true }; }
+      else analyserMusique({});
+      return true;
+    }
+    function base64VersOctets(b64) { const s = atob(b64), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o.buffer; }
+    // retrouver la musique du programme : copie embarquée dans le fichier, copie locale, ou fabrication
+    function restaurerMusique() {
+      const m = P.musique; if (!m) return Promise.resolve(false);
+      const sig = sigMus(m); if (mus.buffer && mus.sig === sig) return Promise.resolve(true);
+      if (mus.prepa && mus.prepa.sig === sig) return mus.prepa.p;
+      const p = (async () => {
+        if (m.appareil) return fabriquer(m.appareil, sig);
+        if (!m.cle) return false;
+        let o = await baseLire(m.cle);
+        if (!o || !o.octets) {
+          const emb = document.getElementById('cp-musique');
+          if (emb && emb.getAttribute('data-cle') === m.cle) {
+            o = { cle: m.cle, nom: emb.getAttribute('data-nom') || m.nom, type: emb.getAttribute('data-type') || '', octets: base64VersOctets(emb.textContent.trim()), titre: m.titre || '', artiste: m.artiste || '', quand: Date.now() };
+            o.pochette = (lireID3(o.octets) || {}).pochette || null;
+            baseEcrire(o);
+          }
+        }
+        if (!o || !o.octets) return false;
+        const buf = await decoder(o.octets);
+        if (sigMus(P.musique) !== sig) return false;
+        mus.octets = o.octets; mus.type = o.type || ''; poserPochette(o.pochette || null);
+        poserBuffer(buf, o.nom || m.nom, sig);
+        if (o.analyse) mus.analyse = o.analyse; else analyserMusique({});
+        return true;
+      })().catch((e) => { console.warn('compositeur : musique', e && e.message); return false; })
+        .then((r) => { if (mus.prepa && mus.prepa.sig === sig) mus.prepa = null; sale = true; planifierListe(); return r; });
+      mus.prepa = { sig, p }; sale = true;
+      return p;
+    }
+    // l'analyse musicale (une fois par musique, gardée avec elle) ; o.appliquer : tempo et sections dans le programme
+    function analyserMusique(o) {
+      if (!mus.buffer || !window.ANALYSE_SON) return Promise.resolve(null);
+      if (mus.analyse) { if (o && o.appliquer) appliquerAnalyse(o); return Promise.resolve(mus.analyse); }
+      if (mus.enAnalyse) return mus.enAnalyse.then((a) => { if (a && o && o.appliquer) appliquerAnalyse(o); return a; });
+      const sig = mus.sig; mus.progres = 0; sale = true;
+      mus.enAnalyse = window.ANALYSE_SON.analyser(mus.buffer, { progression: (p) => { mus.progres = p; sale = true; } })
+        .then((a) => {
+          const c = compacter(a);
+          if (mus.sig === sig) { mus.analyse = c; if (P.musique && P.musique.cle) baseCompleter(P.musique.cle, { analyse: c }); if (o && o.appliquer) appliquerAnalyse(o); }
+          return c;
+        })
+        .catch((e) => { console.warn('compositeur : analyse', e && e.message); return null; })
+        .then((c) => { mus.enAnalyse = null; mus.progres = null; sale = true; return c; });
+      return mus.enAnalyse;
+    }
+    const GENRE_ANALYSE = (s, i, l) => {
+      const fort = l.slice(Math.floor(l.length * 0.55)).reduce((a, x) => (x.energie > (a ? a.energie : -1) ? x : a), null);
+      if (s === fort && s.energie > 0.5) return 'final';
+      if (i === 0) return 'ouverture';
+      if (s.energie < 0.3 || s.caractere === 'calme' || s.caractere === 'silence') return 'respiration';
+      return 'tableau';
+    };
+    function sectionsAnalyse() {
+      const a = mus.analyse; if (!a || !a.sections) return [];
+      const l = a.sections.filter((s) => s.fin - s.debut > 1.5), dv = decalVisuel();
+      let n = 0;
+      return l.map((s, i) => { const g = GENRE_ANALYSE(s, i, l); return { debut: Math.max(0, +(s.debut - dv).toFixed(2)), fin: +(s.fin - dv).toFixed(2), genre: g, nom: g === 'tableau' ? 'Tableau ' + (++n) : genre(g).nom, energie: s.energie, caractere: s.caractere }; }).filter((s) => s.fin > 0);
+    }
+    function appliquerAnalyse(o) {
+      const a = mus.analyse; if (!a || !(o && o.appliquer)) return;
+      let fait = [];
+      const tempoOk = a.bpm && (a.confiance > 0.15 || a.exacte);
+      if ((tempoOk && (!P.tempo || o.forcer)) || (!P.sections.length && a.sections.length > 1)) memoriser();
+      if (tempoOk && (!P.tempo || o.forcer)) {
+        const b = 60 / a.bpm, m = b * 4, t0 = (a.temps.length ? a.temps[0] : 0) - decalVisuel();
+        P.tempo = { bpm: Math.round(a.bpm * 10) / 10, mesure: 4, decalage: +(((t0 % m) + m) % m).toFixed(3) };
+        fait.push('tempo ' + virg(Math.round(a.bpm)) + ' bpm');
+      }
+      if (!P.sections.length && a.sections.length > 1) {
+        P.sections = sectionsAnalyse().map((s, i) => ({ id: i + 1, debut: s.debut, fin: s.fin, nom: s.nom, genre: s.genre }));
+        fait.push(P.sections.length + ' sections');
+      }
+      if (fait.length) { notifier('analyse'); if (opt.bulle && !o.silence) opt.bulle('Trouvé dans la musique : ' + fait.join(', ')); }
+    }
+    // les vrais temps de la musique, à l'heure de la frise (là où on les voit sur la forme d'onde)
+    const decalVisuel = () => (P.musique ? P.musique.decalage || 0 : 0);
+    function tempsVrais() { return mus.analyse && P.musique && mus.sig === sigMus(P.musique) && mus.analyse.temps && mus.analyse.temps.length > 3 ? mus.analyse.temps : null; }
+    function indiceTemps(T, m) { let a = 0, b = T.length - 1; if (m < T[0]) return -1; if (m >= T[b]) return b; while (b - a > 1) { const c = (a + b) >> 1; if (T[c] <= m) a = c; else b = c; } return a; }
+    function aimanterTempsVrais(t) {
+      const T = tempsVrais(); if (!T) return null;
+      const dv = decalVisuel(), m = t + dv, i = indiceTemps(T, m);
+      if (i < 0 || i >= T.length - 1) return null;
+      const bLoc = T[i + 1] - T[i], g = pasGrille(), bNom = P.tempo ? 60 / P.tempo.bpm : bLoc, f = g.mineur / bNom;
+      if (f < 0.99) { const n = Math.max(1, Math.round(1 / f)), k = Math.round((m - T[i]) / (bLoc / n)); return T[i] + k * (bLoc / n) - dv; }
+      const pas = Math.max(1, Math.round(f)), j0 = indiceTemps(T, (P.tempo ? P.tempo.decalage : 0) + dv), base = Math.max(0, j0);
+      let best = null, bd = Infinity;
+      for (let j = Math.max(0, i - pas); j <= Math.min(T.length - 1, i + pas + 1); j++) { if (((j - base) % pas + pas) % pas) continue; const d = Math.abs(T[j] - m); if (d < bd) { bd = d; best = T[j]; } }
+      return best == null ? null : best - dv;
     }
     // l'instant de la musique entendu à l'instant t de la frise : calée sur l'image (les éclats sur le temps)
     // ou sur le bruit (la musique retardée du trajet du son : les détonations tombent sur le temps)
     const decalMusique = () => (P.musique ? (P.musique.decalage || 0) + (P.musique.calage === 'bruit' ? -(+opt.retardSon() || 0) : 0) : 0);
     function musiqueJouer(t) {
-      musiqueStop(); if (!mus.buffer || !P.musique) return; const a = audio(); if (!a) return;
+      musiqueStop(); if (!mus.buffer || !P.musique || mus.sig !== sigMus(P.musique)) return; const a = audio(); if (!a) return;
       const m = t + decalMusique();
       const src = a.createBufferSource(); src.buffer = mus.buffer;
-      const g = a.createGain(); g.gain.value = mus.vol; src.connect(g); g.connect(a.destination);
+      const g = a.createGain(); g.gain.value = mus.vol; src.connect(g); g.connect(versSortie());
       if (m >= 0) { if (m < mus.buffer.duration) src.start(0, m); } else src.start(a.currentTime - m, 0);
       mus.src = src; mus.gain = g; mus.m0 = m; mus.c0 = a.currentTime;
     }
@@ -428,7 +735,7 @@
         const tb = P.tempo.decalage + k * b, quand = a.currentTime + Math.max(0, tb - t0);
         const o = a.createOscillator(), g = a.createGain(); o.frequency.value = k % P.tempo.mesure === 0 ? 1320 : 880;
         g.gain.setValueAtTime(0.0001, quand); g.gain.exponentialRampToValueAtTime(0.25, quand + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, quand + 0.06);
-        o.connect(g); g.connect(a.destination); o.start(quand); o.stop(quand + 0.08);
+        o.connect(g); g.connect(versSortie()); o.start(quand); o.stop(quand + 0.08);
       }
     }
 
@@ -455,9 +762,10 @@
       W = Math.max(1, r.width); H = Math.max(1, r.height);
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       placerActions(); dispo(); limiterVue(); sale = true;
+      if (mode !== 'frise') { const avant = racine.classList.contains('cp-mode-double'); appliquerMode(); if (avant !== racine.classList.contains('cp-mode-double')) requestAnimationFrame(redim); }
     }
     const ro = window.ResizeObserver ? new ResizeObserver(() => redim()) : null;
-    if (ro) ro.observe(frise); else window.addEventListener('resize', redim);
+    if (ro) { ro.observe(frise); ro.observe(racine); } else window.addEventListener('resize', redim);
     function zoomer(k, xc) {
       const tc = tDe(xc != null ? xc : L.tete + largeurUtile() / 2);
       V.pps = clamp(V.pps * k, 0.6, 400); V.t0 = tc - ((xc != null ? xc : L.tete + largeurUtile() / 2) - L.tete) / V.pps; limiterVue(); sale = true;
@@ -497,8 +805,10 @@
       for (const s of P.sections) { essai(s.debut, 2); essai(s.fin, 2); }
       if (zone) { essai(zone.a, 2); essai(zone.b, 2); }
       if (P.elements.length < 900) for (const e of P.elements) if (!exclure || !exclure.has(e.id)) essai(e.t, 1);
+      if (mus.analyse && !P.sections.length && tempsVrais()) for (const s of sectionsAnalyse()) essai(s.debut, 2);     // sections détectées
       if (best != null) return { t: best, guide: best };
       if (sansGrille) return { t, guide: null };
+      const v = aimanterTempsVrais(t); if (v != null) return { t: v, guide: null };      // les vrais temps de la musique
       const g = pasGrille(), q = g.origine + Math.round((t - g.origine) / g.mineur) * g.mineur;
       return { t: q, guide: null };
     }
@@ -537,7 +847,7 @@
       const g = pasGrille(), yT = haut(), xg = L.tete, xd = W;
       const tg = tDe(xg), td = tDe(xd);
       // pistes : fonds alternés
-      const PV = pistesV(); if (PV.length !== dispo.n) { dispo.n = PV.length; dispo(); }
+      const PV = pistesV(); if (PV.length !== dispo.n || (mus.pics || P.musique ? 24 : 0) !== L.musique) { dispo.n = PV.length; dispo(); }
       PV.forEach((p, i) => { const y = yT + i * L.piste - V.y; cx.fillStyle = i % 2 ? 'rgba(255,255,255,.028)' : 'rgba(255,255,255,.012)'; cx.fillRect(xg, y, xd - xg, L.piste); cx.fillStyle = 'rgba(255,255,255,.07)'; cx.fillRect(xg, y + L.piste - 1, xd - xg, 1); });
       // sections (fond léger sur les pistes)
       for (const s of P.sections) { const a = xDe(s.debut), b = xDe(s.fin); if (b < xg || a > xd) continue; cx.fillStyle = genre(s.genre).c + '10'; cx.fillRect(Math.max(xg, a), yT, Math.min(xd, b) - Math.max(xg, a), H - yT); }
@@ -570,7 +880,28 @@
         const yc = yClip(e, ip), ch = L.clip;
         if (yc < yT - ch || yc > H + ch) continue;
         const xa = xDe(a), xr = xDe(a + r), xb = xDe(b), xAncre = xDe(e.t), choisi = sel.has(e.id);
-        const coul = opt.couleur(e) || '#ffc46b';
+        const coul = couleurEl(e);
+        // un état : un trapèze (le fondu qui monte, puis le maintien) ; une courbe (prise d'une régie) : son tracé
+        if (estEtat(e) || (e.d && e.d.type === 'courbe' && Array.isArray(e.d.points))) {
+          const y0 = yc - ch * 0.5, y1 = yc + ch * 0.5, xf = Math.max(xb, xa + 6);
+          cx.beginPath();
+          if (estEtat(e)) { cx.moveTo(xa, y1); cx.lineTo(Math.max(xa + 1, xr), y0); cx.lineTo(xf, y0); cx.lineTo(xf, y1); cx.closePath(); }
+          else {
+            const pts = e.d.points; cx.moveTo(xa, y1);
+            for (const [pt, pv] of pts) cx.lineTo(xDe(a + pt), y1 - clamp(+pv || 0, 0, 1) * (y1 - y0));
+            if (pts.length) cx.lineTo(xDe(a + pts[pts.length - 1][0]), y1);
+            cx.closePath();
+          }
+          cx.fillStyle = coul; cx.globalAlpha = choisi ? 0.5 : 0.3; cx.fill();
+          cx.globalAlpha = choisi ? 1 : 0.8; cx.lineWidth = choisi ? 2 : 1.2; cx.strokeStyle = choisi ? '#ffc46b' : coul; cx.stroke(); cx.globalAlpha = 1;
+          if (estEtat(e) && xr - xa > 3) { cx.setLineDash([2, 3]); cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(xr, y0); cx.lineTo(xr, y1); cx.stroke(); cx.setLineDash([]); }
+          cx.fillStyle = choisi ? '#ffc46b' : 'rgba(255,255,255,.75)';
+          cx.beginPath(); cx.moveTo(xAncre - 4, y0 - 5); cx.lineTo(xAncre + 4, y0 - 5); cx.lineTo(xAncre, y0 - 0.5); cx.closePath(); cx.fill();
+          const xn = Math.max(xa, xr) + 5, place = xf - xn - 4;
+          if (place > 30 && V.pps > 2) noms.push({ e, x: xn, y: yc, place, choisi });
+          boites.push({ e, x0: xa - 3, x1: xf + 2, y0: y0 - 6, y1: y1 + 2, vx0: xa, vx1: xf, xr: xa, yc });
+          continue;
+        }
         // la montée (du début au repère), en trait
         if (r > 0.02) { cx.strokeStyle = coul; cx.globalAlpha = choisi ? 0.9 : 0.55; cx.lineWidth = 1.5; cx.setLineDash([2, 3]); cx.beginPath(); cx.moveTo(xa, yc); cx.lineTo(xr, yc); cx.stroke(); cx.setLineDash([]); cx.beginPath(); cx.arc(xa, yc, 2.2, 0, TAU); cx.fillStyle = coul; cx.fill(); }
         // l'effet (du repère à la fin), une barre qui s'efface
@@ -594,7 +925,7 @@
       // les noms, s'ils ont la place : ni sur une vignette, ni sur un autre nom
       const pris = [];
       for (const n of noms) {
-        const nom = opt.nom(n.e) || ''; if (!nom) continue;
+        const nom = nomEl(n.e); if (!nom) continue;
         let s = nom; const wmax = Math.min(n.place, 150);
         while (s.length > 3 && cx.measureText(s).width > wmax) s = s.slice(0, -2);
         if (s !== nom) s = s.slice(0, -1) + '…';
@@ -664,14 +995,33 @@
         cx.fillStyle = '#ffd696'; cx.beginPath(); cx.moveTo(x, yb + 3); cx.lineTo(x + 5, yb + L.bande / 2); cx.lineTo(x, yb + L.bande - 3); cx.lineTo(x - 5, yb + L.bande / 2); cx.closePath(); cx.fill();
         if (m.nom && V.pps > 12) { cx.font = '10px system-ui, sans-serif'; cx.fillStyle = 'rgba(255,214,150,.9)'; cx.fillText(m.nom.slice(0, 18), x + 7, yb + L.bande / 2 + 3); }
       }
-      // musique : la forme d'onde, à l'instant où on l'entend
+      // musique : la forme d'onde, à l'instant où on l'entend ; les vrais temps ; la pochette et le titre
       if (L.musique) {
         const ym = L.regle + L.bande, hm = L.musique;
         cx.fillStyle = 'rgba(120,170,255,.06)'; cx.fillRect(L.tete, ym, W - L.tete, hm);
+        const dm = decalVisuel();
         if (mus.pics) {
-          const dm = P.musique ? P.musique.decalage || 0 : 0; cx.fillStyle = 'rgba(140,190,255,.55)';
+          cx.fillStyle = 'rgba(140,190,255,.55)';
           for (let x = L.tete; x < W; x += 2) { const t = tDe(x) + dm, i = Math.floor(t * mus.rate); if (i < 0 || i >= mus.pics.length) continue; const v = mus.pics[i] * (hm - 4) / 2; cx.fillRect(x, ym + hm / 2 - v, 1.5, Math.max(1, 2 * v)); }
-        } else if (P.musique) { cx.font = '10.5px system-ui, sans-serif'; cx.fillStyle = 'rgba(160,200,255,.7)'; cx.fillText('♪ ' + P.musique.nom + ' — à rouvrir (menu, Musique)', L.tete + 8, ym + hm / 2 + 4); }
+          const T = tempsVrais();
+          if (T && (T.length > 1 ? (T[1] - T[0]) * V.pps > 5 : false)) {
+            const j0 = Math.max(0, indiceTemps(T, (P.tempo ? P.tempo.decalage : 0) + dm)), mes = P.tempo ? P.tempo.mesure : 4;
+            for (let j = Math.max(0, indiceTemps(T, tg + dm)); j < T.length; j++) {
+              const x = xDe(T[j] - dm); if (x > W) break; if (x < L.tete) continue;
+              const fort = ((j - j0) % mes + mes) % mes === 0;
+              cx.fillStyle = fort ? 'rgba(160,215,255,.9)' : 'rgba(160,215,255,.4)'; cx.fillRect(Math.round(x), ym + (fort ? 1 : hm - 7), 1, fort ? hm - 2 : 6);
+            }
+          }
+          // le nom (et la pochette), à gauche de la bande
+          const titre = P.musique ? (P.musique.titre ? P.musique.titre + (P.musique.artiste ? ' — ' + P.musique.artiste : '') : P.musique.nom) : mus.nom;
+          let xl = L.tete + 4;
+          if (mus.image && mus.image.complete && mus.image.naturalWidth) { try { cx.drawImage(mus.image, xl, ym + 2, hm - 4, hm - 4); } catch (e) { /* rien */ } xl += hm; }
+          if (titre) { cx.font = '10px system-ui, sans-serif'; const tt = '♪ ' + titre.slice(0, 48), w = cx.measureText(tt).width; cx.fillStyle = 'rgba(6,8,15,.6)'; cx.fillRect(xl - 2, ym + hm / 2 - 7, w + 6, 13); cx.fillStyle = 'rgba(190,215,255,.85)'; cx.fillText(tt, xl + 1, ym + hm / 2 + 3.5); }
+          if (mus.progres != null) { cx.font = '10px system-ui, sans-serif'; const tt = 'analyse ' + Math.round(mus.progres * 100) + ' %', w = cx.measureText(tt).width; cx.fillStyle = 'rgba(6,8,15,.7)'; cx.fillRect(W - w - 14, ym + hm / 2 - 7, w + 10, 13); cx.fillStyle = 'rgba(255,214,150,.9)'; cx.fillText(tt, W - w - 9, ym + hm / 2 + 3.5); }
+        } else if (P.musique) {
+          cx.font = '10.5px system-ui, sans-serif'; cx.fillStyle = 'rgba(160,200,255,.7)';
+          cx.fillText('♪ ' + P.musique.nom + (mus.prepa ? ' — préparation…' : P.musique.appareil ? ' — musique de l’appareil' : ' — à rouvrir (menu, Tempo et musique)'), L.tete + 8, ym + hm / 2 + 4);
+        }
       }
       // tête de lecture
       const xt = Math.round(xDe(tete)) + 0.5;
@@ -686,12 +1036,15 @@
       cx.fillText(etroit ? 'pistes' : 'pistes', L.tete / 2, L.regle + L.bande / 2 + 3); cx.textAlign = 'left';
       majTemps();
     }
-    (function boucleDessin() {
-      requestAnimationFrame(boucleDessin);
+    function boucleDessin() {
+      requestAnimationFrame(boucleDessin); boucleDessin.n = boucleDessin.n || 0;
       if (!actif || !racine.isConnected || racine.offsetParent === null) return;
+      if (mode !== 'frise' && frise.offsetParent === null) { majListeTemps(false); if (pastillesEnAttente.length && (++boucleDessin.n % 20) === 0) pastillesEnAttente = pastillesEnAttente.filter((q) => q.cv.isConnected && !pastille(q.cv, q.e)); return; }
       if (inertie) { V.t0 -= inertie.v / V.pps; inertie.v *= 0.92; limiterVue(); sale = true; if (Math.abs(inertie.v) < 0.3) inertie = null; }
       if (sale || (lecture && performance.now() - dernierDessin > 33)) dessiner();
-    })();
+      if (mode !== 'frise') { majListeTemps(false); if (pastillesEnAttente.length && (++boucleDessin.n % 20) === 0) pastillesEnAttente = pastillesEnAttente.filter((q) => q.cv.isConnected && !pastille(q.cv, q.e)); }
+    }
+    requestAnimationFrame(boucleDessin);      // au premier tour, tout l'état est déclaré
 
     // ───── les gestes (doigt et souris) ─────
     const doigts = new Map();
@@ -955,7 +1308,7 @@
       const p = { n: 6, pas: P.tempo ? 60 / P.tempo.bpm / 2 : 0.4, disposition: 'gd', etendue: 0.8 };
       const L2 = opt.libelles;
       dialogue('Motif répété', (c) => {
-        const pp = document.createElement('p'); pp.textContent = 'À partir de « ' + (opt.nom(e) || L2.element) + ' » : une salve de ' + L2.elements + ' identiques, espacés dans le temps et rangés sur la largeur.'; c.appendChild(pp);
+        const pp = document.createElement('p'); pp.textContent = 'À partir de « ' + (nomEl(e) || L2.element) + ' » : une salve de ' + L2.elements + ' identiques, espacés dans le temps et rangés sur la largeur.'; c.appendChild(pp);
         curseur(c, 'Nombre', 2, 32, 1, p.n, (v) => v + ' tirs', (v) => { p.n = v; });
         const b = P.tempo ? 60 / P.tempo.bpm : 0;
         curseur(c, 'Écart', P.tempo ? 1 : 0.05, P.tempo ? 8 : 3, P.tempo ? 1 : 0.05, P.tempo ? 2 : p.pas, (v) => (P.tempo ? (v / 4 === Math.floor(v / 4) ? v / 4 + ' t' : v + '/4 t') : virg(v.toFixed(2)) + ' s'), (v) => { p.pas = P.tempo ? v * b / 4 : v; });
@@ -987,7 +1340,21 @@
           if (taps.length >= 3) { const bpm = Math.round(60 * (taps.length - 1) / (taps[taps.length - 1] - taps[0])); t.bpm = clamp(bpm, 40, 200); ib.value = t.bpm; ib.dispatchEvent(new Event('input')); } };
         const lm = ligne(c, 'Métronome', '<input type="checkbox">'); const cm = lm.querySelector('input'); cm.checked = metro.on; cm.onchange = () => { metro.on = cm.checked; if (metro.on) audio(); };
         const lf = ligne(c, 'Musique', '<button class="cp-btn">Choisir un fichier…</button>'); const bf = lf.querySelector('button');
-        if (P.musique) { const s = document.createElement('span'); s.className = 'cp-info'; s.textContent = P.musique.nom + (mus.buffer ? '' : ' (à rouvrir)'); lf.appendChild(s); }
+        if (P.musique) {
+          const s = document.createElement('span'); s.className = 'cp-info'; s.textContent = (P.musique.titre ? P.musique.titre + (P.musique.artiste ? ' — ' + P.musique.artiste : '') : P.musique.nom) + (mus.buffer ? '' : mus.prepa ? ' (préparation…)' : ' (à rouvrir)'); lf.appendChild(s);
+          if (mus.image) { const im = document.createElement('img'); im.className = 'cp-pochette'; im.alt = ''; im.src = mus.image.src; lf.insertBefore(im, lf.children[1]); }
+        }
+        const lg = ligne(c, '', '<button class="cp-btn">Musiques gardées…</button>'); lg.querySelector('button').onclick = dlgGardees;
+        if (window.MUSIQUES) {
+          const la = ligne(c, 'De l’appareil', '<select><option value="">Une musique fabriquée ici…</option></select>'), so = la.querySelector('select');
+          for (const st of window.MUSIQUES.STYLES) { const op = document.createElement('option'); op.value = st.id; op.textContent = st.nom || st.id; so.appendChild(op); }
+          so.onchange = () => { const st = window.MUSIQUES.STYLES.find((x) => x.id === so.value); if (!st) return; const bpm = P.tempo ? P.tempo.bpm : st.bpm; fermerDialogue(); musiqueAppareil({ style: st.id, bpm, duree: Math.ceil(Math.max(30, dureeTotale() + 6)) }, (st.nom || st.id) + ', ' + Math.round(bpm) + ' bpm (musique de l’appareil)'); if (opt.bulle) opt.bulle('Musique en préparation…'); };
+        }
+        if (mus.buffer && window.ANALYSE_SON) {
+          const lt2 = ligne(c, '', '<button class="cp-btn">Trouver le tempo et les sections</button><span class="cp-info"></span>');
+          const inf = lt2.querySelector('span'); if (mus.analyse && mus.analyse.bpm) inf.textContent = virg(Math.round(mus.analyse.bpm)) + ' bpm' + (mus.analyse.exacte ? '' : ', confiance ' + Math.round(mus.analyse.confiance * 100) + ' %');
+          lt2.querySelector('button').onclick = () => { inf.textContent = 'analyse…'; analyserMusique({ appliquer: true, forcer: true }).then((a) => { inf.textContent = a && a.bpm ? virg(Math.round(a.bpm)) + ' bpm' : 'aucun tempo net'; fermerDialogue(); }); };
+        }
         bf.onclick = () => {
           const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*'; inp.style.display = 'none';
           inp.onchange = async () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return; try { const d = await chargerMusique(f); fermerDialogue(); alerte('Musique chargée : ' + f.name + ' (' + fmtT(d) + ').'); dispo(); sale = true; } catch (err) { alerte('Ce fichier ne se lit pas : ' + (err && err.message)); } };
@@ -1002,6 +1369,20 @@
         }
         const lsans = ligne(c, '', '<button class="cp-btn">Sans tempo</button>'); lsans.querySelector('button').onclick = () => { tempo(null); fermerDialogue(); };
       }, () => { tempo(t); }, 'Appliquer le tempo');
+    }
+    function dlgGardees() {
+      baseListe().then((l) => dialogue('Musiques gardées sur l’appareil', (c) => {
+        const p = document.createElement('p'); p.textContent = l.length ? 'Les musiques que tu as choisies restent ici (sur cet appareil seulement) : touche-en une pour la reprendre.' : 'Aucune musique gardée pour l’instant.'; c.appendChild(p);
+        const box = document.createElement('div'); box.className = 'cp-liste';
+        for (const m of l.sort((a, b) => b.quand - a.quand)) {
+          const r = document.createElement('div'), o = document.createElement('button');
+          o.textContent = (m.titre ? m.titre + (m.artiste ? ' — ' + m.artiste : '') : m.nom) + ' · ' + virg((m.taille / 1048576).toFixed(1)) + ' Mo';
+          o.onclick = async () => { fermerDialogue(); memoriser(); P.musique = Object.assign({ calage: 'image', decalage: 0 }, { nom: m.nom, cle: m.cle }, m.titre ? { titre: m.titre } : {}, m.artiste ? { artiste: m.artiste } : {}); notifier('musique'); const ok = await restaurerMusique(); if (ok) analyserMusique({ appliquer: true }); };
+          const s2 = document.createElement('button'); s2.className = 'cp-btn'; s2.textContent = 'Oublier'; s2.onclick = () => { baseOublier(m.cle); r.remove(); };
+          r.append(o, s2); box.appendChild(r);
+        }
+        c.appendChild(box);
+      }));
     }
     function dlgOuvrir() {
       dialogue('Programmes', (c) => {
@@ -1033,8 +1414,12 @@
       const r = ancre.getBoundingClientRect(), rf = frise.getBoundingClientRect();
       const items = [
         ...(etroit ? [{ label: 'Revenir au début', fn: () => arreter() }, { label: 'Tout le programme', fn: () => ajusterVue() }, { label: 'Une minute', fn: () => voirDuree(60) }] : []),
+        { label: 'Tout jouer', fn: toutJouer, classe: 'cp-plein' },
         { label: 'Nouveau', fn: () => nouveau() }, { label: 'Ouvrir…', fn: dlgOuvrir }, { label: 'Enregistrer sous…', fn: dlgEnregistrer },
+        { label: 'Dupliquer ce programme…', fn: () => demanderTexte('Nom de la copie', (P.titre || 'Programme') + ' (copie)', (v) => { const n = dupliquerProgramme(v); if (n && opt.bulle) opt.bulle('Copie enregistrée : « ' + n + ' »'); }) },
+        { label: 'Copie HTML avec mon programme…', fn: dlgCopieHTML },
         { label: 'Exporter (fichier)', fn: () => telecharger() }, { label: 'Importer (fichier)…', fn: () => ouvrirFichier() }, { label: 'Texte JSON…', fn: dlgTexte },
+        { label: mode === 'liste' ? 'Revenir à la frise' : 'Conduite (liste)', fn: () => affichage(mode === 'liste' ? 'frise' : 'liste') },
         { label: 'Tempo et musique…', fn: dlgTempo },
         { label: 'Marqueur ici', fn: () => marqueur(tete, 'Temps fort') },
         { label: 'Section ici', fn: () => { const l = choisis(); if (l.length) section(Math.min(...l.map(debut)), Math.max(...l.map(fin)), null, 'tableau'); else section(tete, tete + 20, null, 'tableau'); } },
@@ -1051,6 +1436,235 @@
     }
     function zoneSelection() { const l = choisis(); if (l.length) { zone = { a: Math.min(...l.map(debut)), b: Math.max(...l.map(fin)) }; } else zone = { a: tete, b: tete + 10 }; }
 
+    // ───── les états (d.type === 'etat') : une conduite de tableaux à fondu entrant et maintien ─────
+    function etatsDe(piste) { return P.elements.filter((e) => estEtat(e) && (piste == null || e.piste === piste)).sort((a, b) => debut(a) - debut(b) || a.id - b.id); }
+    // ce que montre la conduite à l'instant t : l'état en cours, le précédent, l'avancement du fondu (0..1)
+    function lireEtats(t, piste) {
+      const l = etatsDe(piste); let i = -1;
+      for (let k = 0; k < l.length; k++) { if (debut(l[k]) <= t + 1e-9) i = k; else break; }
+      if (i < 0) return { el: null, precedent: null, k: 0, style: 'coupe', local: 0, index: -1 };
+      const el = l[i], f = Math.max(0, rep(el)), local = t - debut(el);
+      const k = f > 0 && el.d.style !== 'coupe' ? clamp(local / f, 0, 1) : 1;
+      return { el, precedent: i > 0 ? l[i - 1] : null, k, style: el.d.style || 'velours', local, index: i };
+    }
+    // l'état mélangé à l'instant t (etatDe(el) → dictionnaire, el.d.etat par défaut ; ETATS.transition s'il est là)
+    function etatA(t, piste, o) {
+      o = o || {}; const r = lireEtats(t, piste); if (!r.el) return null;
+      const de = (el) => (el ? (o.etatDe ? o.etatDe(el) : opt.etatDe ? opt.etatDe(el) : el.d.etat) : null);
+      const b = de(r.el), E = window.ETATS, regles = o.regles || opt.regles;
+      if (r.k >= 1 || b == null) return b;
+      if (!E) return r.k >= 0.5 || !r.precedent ? b : de(r.precedent);
+      const a = r.precedent ? de(r.precedent) : null;
+      return a == null ? E.assombrir(b, r.k, regles) : E.transition(a, b, r.k, r.style, regles);
+    }
+    // chaque état part quand le précédent (de la même piste) a fini son maintien
+    function enchainer(piste, o) {
+      const l = etatsDe(piste); if (l.length < 2) return;
+      if (!(o && o.sansMemo)) memoriser();
+      for (let i = 1; i < l.length; i++) { const p = l[i - 1], e = l[i], d0 = debut(p) + dureeEl(p); e.t = +(e.ancre === 'repere' ? d0 + rep(e) : d0).toFixed(3); }
+      file = null; notifier('enchainer');
+    }
+    // régler un état ; maintienTemps : le maintien en temps musicaux (4, 8, 16), recalculé si le tempo change
+    function reglerEtat(ids, patch, o) {
+      const l = (Array.isArray(ids) ? ids : [ids]).map(parId).filter(estEtat); if (!l.length) return;
+      if (!(o && o.sansMemo)) memoriser();
+      const pistesTouchees = new Set();
+      for (const e of l) {
+        const d = Object.assign({}, e.d, patch);
+        if (patch.maintien != null && patch.maintienTemps == null) delete d.maintienTemps;
+        if (d.maintienTemps != null) { if (P.tempo) d.maintien = +(d.maintienTemps * 60 / P.tempo.bpm).toFixed(3); else delete d.maintienTemps; }
+        if (d.fondu != null) d.fondu = Math.max(0, +d.fondu); if (d.maintien != null) d.maintien = Math.max(0, +d.maintien);
+        e.d = d; pistesTouchees.add(e.piste);
+      }
+      const ench = o && o.enchainer != null ? o.enchainer : enchainerAuto;
+      if (ench) for (const p of pistesTouchees) enchainer(p, { sansMemo: true });
+      file = null; notifier('etat');
+    }
+    const caler = (ids, n) => reglerEtat(ids || [...sel], { maintienTemps: n });
+    function recalerEtats() {
+      if (!P.tempo) return; const pistesT = new Set();
+      for (const e of P.elements) if (estEtat(e) && e.d.maintienTemps) { e.d = Object.assign({}, e.d, { maintien: +(e.d.maintienTemps * 60 / P.tempo.bpm).toFixed(3) }); pistesT.add(e.piste); }
+      for (const p of pistesT) enchainer(p, { sansMemo: true });
+    }
+
+    // ───── tester une entrée, tout jouer, dupliquer le programme ─────
+    function tester(id) {
+      const e = parId(id); if (!e) return false;
+      if (opt.tester) { try { opt.tester(e); } catch (err) { console.warn('compositeur : tester', err && err.message); } return true; }
+      zone = { a: debut(e), b: fin(e) }; lire(null, { zone: true }); return true;
+    }
+    function toutJouer() {
+      if (opt.toutJouer) { try { opt.toutJouer(); return; } catch (err) { console.warn(err); } }
+      boucleOn = false; zone = null; lire(0);
+    }
+    function dupliquerProgramme(nom) {
+      const base = P.titre || 'Programme';
+      try { if (!sauvegardes().includes(base)) sauver(base); } catch (e) { /* rien */ }
+      nom = String(nom || base + ' (copie)').slice(0, 60);
+      memoriser(); P.titre = nom; const ok = sauver(nom); majTemps(); planifierListe();
+      return ok ? nom : null;
+    }
+
+    // ───── copie HTML avec mon programme : le fichier autonome s'enregistre avec ses données et se rejoue ─────
+    function enBase64(ab) { const o = new Uint8Array(ab); let s = ''; for (let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000)); return btoa(s); }
+    function copieHTML(o) {
+      o = o || {};
+      if (!SOURCE) throw new Error('page illisible');
+      const r = SOURCE.racine.cloneNode(true), corps = r.querySelector('body') || r, tete = r.querySelector('head') || r;
+      // les scripts lus après ce fichier : repris de la page vivante, dans l'ordre (leur texte n'a pas changé)
+      for (const sc of Array.from(document.scripts).slice(SOURCE.n)) {
+        if (sc.id === 'cp-programme' || sc.id === 'cp-musique') continue;
+        const c = document.createElement('script'); for (const at of Array.from(sc.attributes)) c.setAttribute(at.name, at.value);
+        c.textContent = sc.textContent; corps.appendChild(c);
+      }
+      for (const x of Array.from(r.querySelectorAll('#cp-programme, #cp-musique'))) x.remove();
+      const data = document.createElement('script'); data.type = 'application/json'; data.id = 'cp-programme'; data.setAttribute('data-cle', opt.cle);
+      const prog = exporter(); prog.embarque = { quand: new Date().toISOString(), lecture: o.lecture !== false };
+      data.textContent = JSON.stringify(prog).replace(/</g, '\\u003c');
+      tete.insertBefore(data, tete.firstChild);
+      let avecMusique = false;
+      if (o.musique !== false && mus.octets && P.musique && P.musique.cle && mus.octets.byteLength < 24e6) {
+        const m = document.createElement('script'); m.type = 'application/octet-stream'; m.id = 'cp-musique';
+        m.setAttribute('data-cle', P.musique.cle); m.setAttribute('data-nom', P.musique.nom); m.setAttribute('data-type', mus.type || '');
+        m.textContent = enBase64(mus.octets); tete.insertBefore(m, data.nextSibling); avecMusique = true;
+      }
+      return { html: '<!DOCTYPE html>\n' + r.outerHTML, avecMusique, autonome: !r.querySelector('script[src]') };
+    }
+    function telechargerHTML(o) {
+      const c = copieHTML(o), b = new Blob([c.html], { type: 'text/html;charset=utf-8' }), u = URL.createObjectURL(b);
+      const a = document.createElement('a'); a.href = u; a.download = ((o && o.nom) || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      return { taille: c.html.length, avecMusique: c.avecMusique, autonome: c.autonome };
+    }
+    function dlgCopieHTML() {
+      const c0 = SOURCE && !SOURCE.racine.querySelector('script[src]');
+      let avec = true;
+      dialogue('Copie HTML avec mon programme', (c) => {
+        const p = document.createElement('p'); p.textContent = 'Un seul fichier, à ouvrir sur n’importe quel appareil, sans réseau : « ' + P.titre + ' » s’y ouvre et se rejoue. Tu peux l’envoyer comme une photo.'; c.appendChild(p);
+        if (!c0) { const p2 = document.createElement('p'); p2.textContent = 'Attention : cette page charge ses scripts à part ; la copie ne sera complète que depuis le fichier autonome.'; c.appendChild(p2); }
+        if (mus.octets && P.musique && P.musique.cle) {
+          const l = ligne(c, 'Musique', '<input type="checkbox" checked><span class="cp-info"></span>'); const i = l.querySelector('input');
+          l.querySelector('.cp-info').textContent = 'inclure « ' + P.musique.nom + ' » (' + virg((mus.octets.byteLength / 1048576).toFixed(1)) + ' Mo)';
+          i.onchange = () => { avec = i.checked; };
+        } else if (P.musique && P.musique.appareil) { const p3 = document.createElement('p'); p3.textContent = 'La musique de l’appareil sera refabriquée à l’ouverture.'; c.appendChild(p3); }
+      }, () => { try { const r = telechargerHTML({ musique: avec }); if (opt.bulle) opt.bulle('Copie enregistrée (' + virg((r.taille / 1048576).toFixed(1)) + ' Mo)'); } catch (e) { alerte('La copie n’a pas pu être faite : ' + (e && e.message)); } }, 'Enregistrer la copie');
+    }
+
+    // ───── la vue liste (« conduite ») : à la place de la frise (étroit) ou à côté (large) ─────
+    const modeEffectif = () => (mode === 'liste' ? (racine.clientWidth >= 900 ? 'double' : 'liste') : 'frise');
+    function appliquerMode() { const m = modeEffectif(); racine.classList.toggle('cp-mode-liste', m === 'liste'); racine.classList.toggle('cp-mode-double', m === 'double'); }
+    function affichage(m) {
+      if (m != null) { mode = m === 'liste' ? 'liste' : 'frise'; appliquerMode(); if (mode !== 'frise') majListe(); requestAnimationFrame(redim); if (bt.liste) majBarre(); if (opt.surAffichage) opt.surAffichage(modeEffectif()); }
+      return modeEffectif();
+    }
+    function planifierListe() { if (mode === 'frise') return; clearTimeout(tListe); tListe = setTimeout(majListe, 80); }
+    const fmtS = (x) => virg((Math.round(x * 100) / 100).toString()) + ' s';
+    const nomPiste = (id) => { const p = opt.pistes.find((q) => q.id === id); return p ? p.nom : id; };
+    function pastille(cv, e) {
+      const c = cv.getContext('2d'), w = cv.width, h = cv.height, coul = couleurEl(e);
+      c.clearRect(0, 0, w, h); c.fillStyle = '#05070d'; c.fillRect(0, 0, w, h);
+      if (estEtat(e)) {
+        const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, coul); g.addColorStop(1, '#05070d');
+        c.fillStyle = g; c.globalAlpha = 0.9; c.beginPath(); c.moveTo(w * 0.12, h * 0.8); c.lineTo(w * 0.42, h * 0.22); c.lineTo(w * 0.88, h * 0.22); c.lineTo(w * 0.88, h * 0.8); c.closePath(); c.fill(); c.globalAlpha = 1;
+        return true;
+      }
+      const img = opt.vignette ? opt.vignette(e) : null;
+      if (img) { try { c.drawImage(img, 0, 0, w, h); return true; } catch (err) { /* pas prête */ } }
+      c.fillStyle = coul; c.beginPath(); c.arc(w / 2, h / 2, w * 0.2, 0, TAU); c.fill();
+      return !opt.vignette;
+    }
+    function reglagesEtat(e) {
+      const box = document.createElement('div'); box.className = 'cp-lv-reg';
+      const d = e.d, f = +d.fondu || 0;
+      const sf = seg(box, 'Fondu', [[0, 'Coupe'], [0.75, '0,75 s'], [1.5, '1,5 s'], [3, '3 s'], [6, '6 s'], [12, '12 s']], [0, 0.75, 1.5, 3, 6, 12].reduce((a, x) => (Math.abs(x - f) < Math.abs(a - f) ? x : a), 0), (v) => reglerEtat(e.id, { fondu: v, style: v === 0 ? 'coupe' : (d.style === 'coupe' ? 'velours' : d.style || 'velours') }));
+      void sf;
+      const styles = window.ETATS ? window.ETATS.STYLES : [{ id: 'velours', nom: 'Velours' }, { id: 'lineaire', nom: 'Linéaire' }, { id: 'accelere', nom: 'Accéléré' }, { id: 'decelere', nom: 'Décéléré' }, { id: 'noir', nom: 'Passage au noir' }, { id: 'coupe', nom: 'Coupe franche' }];
+      const ls = ligne(box, 'Style', '<select></select>'), so = ls.querySelector('select');
+      for (const st of styles) { const op = document.createElement('option'); op.value = st.id; op.textContent = st.nom; so.appendChild(op); }
+      so.value = d.style || 'velours'; so.onchange = () => reglerEtat(e.id, { style: so.value });
+      if (P.tempo) {
+        const n = d.maintienTemps || Math.round((+d.maintien || 0) / (60 / P.tempo.bpm));
+        seg(box, 'Maintien', [[4, '4 t'], [8, '8 t'], [16, '16 t'], [32, '32 t']], d.maintienTemps || -1, (v) => caler([e.id], v));
+        const lp = ligne(box, '', '<button class="cp-btn">− 1 t</button><button class="cp-btn">+ 1 t</button><span class="cp-info"></span>');
+        lp.querySelectorAll('button')[0].onclick = () => caler([e.id], Math.max(1, n - 1)); lp.querySelectorAll('button')[1].onclick = () => caler([e.id], n + 1);
+        lp.querySelector('span').textContent = (d.maintienTemps ? d.maintienTemps + ' temps · ' : '') + fmtS(+d.maintien || 0);
+      } else {
+        seg(box, 'Maintien', [[2, '2 s'], [4, '4 s'], [8, '8 s'], [16, '16 s']], [2, 4, 8, 16].find((x) => Math.abs(x - (+d.maintien || 0)) < 0.01) || -1, (v) => reglerEtat(e.id, { maintien: v }));
+        const p = document.createElement('p'); p.textContent = 'Avec un tempo (menu, Tempo et musique), le maintien se cale en temps : 4, 8, 16.'; box.appendChild(p);
+      }
+      const le = ligne(box, 'Enchaîner', '<input type="checkbox"><span class="cp-info">la suite part à la fin de ce maintien</span>'), ce = le.querySelector('input');
+      ce.checked = enchainerAuto; ce.onchange = () => { enchainerAuto = ce.checked; if (enchainerAuto) enchainer(e.piste); };
+      const la = ligne(box, '', '');
+      const mk = (lab, fn, cls) => { const b = document.createElement('button'); b.className = 'cp-btn' + (cls ? ' ' + cls : ''); b.textContent = lab; b.onclick = fn; la.appendChild(b); };
+      mk('Tester', () => tester(e.id), 'cp-plein');
+      mk('Renommer…', () => demanderTexte('Nom de l’entrée', d.nom || '', (v) => { if (v) reglerEtat(e.id, { nom: v.slice(0, 60) }, { enchainer: false }); }));
+      mk('Dupliquer', () => { selection([e.id]); dupliquer(); if (enchainerAuto) enchainer(e.piste); });
+      mk('Supprimer', () => { supprimer([e.id]); if (enchainerAuto) enchainer(e.piste); }, 'cp-fort');
+      return box;
+    }
+    function majListe() {
+      if (mode === 'frise') return;
+      appliquerMode();
+      const garde = lv.scrollTop; lv.innerHTML = ''; pastillesEnAttente = []; lvEnCours = '';
+      const L2 = opt.libelles, entete = document.createElement('div'); entete.className = 'cp-lv-tete';
+      const bj = document.createElement('button'); bj.className = 'cp-btn cp-plein'; bj.innerHTML = svg('lire') + 'Tout jouer'; bj.onclick = toutJouer; entete.appendChild(bj);
+      const pv = pistesV();
+      if (pv.length > 1) {
+        const so = document.createElement('select'); so.setAttribute('aria-label', 'Piste');
+        for (const [v, t] of [['', 'Toutes les pistes']].concat(pv.map((p) => [p.id, p.nom]))) { const op = document.createElement('option'); op.value = v; op.textContent = t; so.appendChild(op); }
+        if (filtre && !pv.some((p) => p.id === filtre)) filtre = '';
+        so.value = filtre; so.onchange = () => { filtre = so.value; majListe(); }; entete.appendChild(so);
+      }
+      const l = P.elements.filter((e) => !filtre || e.piste === filtre).sort((a, b) => debut(a) - debut(b) || a.id - b.id);
+      const inf = document.createElement('span'); inf.className = 'cp-info'; inf.textContent = l.length + ' ' + (l.length > 1 ? L2.elements : L2.element); entete.appendChild(inf);
+      lv.appendChild(entete);
+      if (!l.length) { const v = document.createElement('div'); v.className = 'cp-lv-vide'; v.textContent = 'Rien encore. Reviens à la frise et double-touche une piste pour ajouter ' + (L2.element === 'pièce' ? 'une pièce' : 'un ' + L2.element) + '.'; lv.appendChild(v); }
+      const frag = document.createDocumentFragment();
+      l.forEach((e, i) => {
+        const r = document.createElement('div'); r.className = 'cp-lv-l'; r.dataset.id = e.id; r.setAttribute('role', 'listitem'); r.setAttribute('aria-selected', sel.has(e.id));
+        const n = document.createElement('span'); n.className = 'cp-lv-n'; n.textContent = i + 1;
+        const t = document.createElement('span'); t.className = 'cp-lv-t'; t.innerHTML = '<span></span><small></small>'; t.firstChild.textContent = fmtT(debut(e), 1);
+        t.lastChild.textContent = e.ancre === 'repere' && rep(e) > 0.05 ? L2.repere + ' ' + fmtT(e.t, 1) : (pv.length > 1 && !filtre ? (opt.pistes.find((p) => p.id === e.piste) || {}).court || '' : '');
+        const cv = document.createElement('canvas'); cv.className = 'cp-lv-c'; cv.width = 68; cv.height = 68;
+        if (!pastille(cv, e)) pastillesEnAttente.push({ cv, e });
+        const x = document.createElement('div'); x.className = 'cp-lv-x'; x.innerHTML = '<b></b><small></small>';
+        x.firstChild.textContent = nomEl(e) || L2.element;
+        let det;
+        if (estEtat(e)) det = (rep(e) > 0 ? 'fondu ' + fmtS(rep(e)) : 'coupe') + ' · maintien ' + (e.d.maintienTemps ? e.d.maintienTemps + ' t (' + fmtS(+e.d.maintien || 0) + ')' : fmtS(+e.d.maintien || 0));
+        else det = (pv.length > 1 && filtre ? '' : nomPiste(e.piste) + ' · ') + '≈ ' + fmtS(Math.round(dureeEl(e) * 10) / 10);
+        x.lastChild.textContent = det;
+        const bt2 = document.createElement('button'); bt2.className = 'cp-b'; bt2.innerHTML = svg('tester'); bt2.title = 'Tester cette entrée'; bt2.setAttribute('aria-label', 'Tester « ' + (nomEl(e) || L2.element) + ' »');
+        bt2.onclick = () => { selection([e.id]); tester(e.id); };
+        r.append(n, t, cv, x, bt2);
+        r.onclick = (ev) => {
+          if (ev.target.closest('button')) return;
+          if (modeChoix || ev.shiftKey || ev.ctrlKey || ev.metaKey) { if (sel.has(e.id)) sel.delete(e.id); else sel.add(e.id); selection([...sel]); return; }
+          if (estEtat(e)) lvOuvert = lvOuvert === e.id && sel.has(e.id) ? null : e.id;
+          selection([e.id]); if (!lecture) aller(debut(e));
+          if (estEtat(e)) majListe();
+        };
+        frag.appendChild(r);
+        if (estEtat(e) && lvOuvert === e.id && sel.has(e.id)) frag.appendChild(reglagesEtat(e));
+      });
+      lv.appendChild(frag);
+      lv.scrollTop = garde;
+      majListeTemps(true);
+    }
+    // la ligne en cours de lecture (une par piste : la dernière entrée commencée qui n'est pas finie)
+    function majListeTemps(force) {
+      if (mode === 'frise') return;
+      const enCours = new Set();
+      const parPiste = {};
+      for (const e of P.elements) { const a = debut(e); if (a <= tete + 1e-6 && (fin(e) > tete || estEtat(e))) { const q = parPiste[e.piste]; if (!q || debut(q) <= a) parPiste[e.piste] = e; } }
+      for (const k in parPiste) { const e = parPiste[k]; if (estEtat(e) ? true : fin(e) > tete) enCours.add(e.id); }
+      const sig = [...enCours].sort().join(',');
+      if (!force && sig === lvEnCours) return;
+      lvEnCours = sig;
+      let premier = null;
+      for (const r of lv.querySelectorAll('.cp-lv-l')) { const on = enCours.has(+r.dataset.id); r.classList.toggle('cp-encours', on); if (on && !premier) premier = r; }
+      if (lecture && premier && !force) { const rb = premier.getBoundingClientRect(), rl = lv.getBoundingClientRect(); if (rb.top < rl.top + 50 || rb.bottom > rl.bottom) lv.scrollTop += rb.top - rl.top - 60; }
+    }
+
     // ───── la barre d'outils et les actions ─────
     const bt = {};
     function bouton(k, icone, titre, fn) { const b = document.createElement('button'); b.className = 'cp-b'; b.innerHTML = svg(icone); b.title = titre; b.setAttribute('aria-label', titre); b.onclick = fn; barre.appendChild(b); bt[k] = b; return b; }
@@ -1065,6 +1679,7 @@
     bouton('ajuster', 'ajuster', 'Tout le programme', () => ajusterVue()).classList.add('cp-large');
     bouton('annuler', 'annuler', 'Annuler', () => annuler());
     bouton('refaire', 'refaire', 'Refaire', () => refaire());
+    bouton('liste', 'liste', 'Conduite : la liste des entrées', () => affichage(mode === 'liste' ? 'frise' : 'liste'));
     const esp = document.createElement('div'); esp.className = 'cp-espace'; barre.appendChild(esp);
     if (opt.barre) for (const b of opt.barre) barre.appendChild(b);
     bouton('menu', 'menu', 'Programme : ouvrir, enregistrer, exporter, tempo…', (e) => menuPrincipal(e.currentTarget));
@@ -1077,7 +1692,7 @@
     function majBarre() {
       bt.lire.innerHTML = svg(lecture ? 'pause' : 'lire'); bt.lire.title = lecture ? 'Pause (espace)' : 'Lire (espace)';
       bt.boucle.setAttribute('aria-pressed', boucleOn); bt.aimant.setAttribute('aria-pressed', aimant); bt.choix.setAttribute('aria-pressed', modeChoix);
-      bt.annuler.disabled = !pile.length; bt.refaire.disabled = !redo.length;
+      bt.annuler.disabled = !pile.length; bt.refaire.disabled = !redo.length; bt.liste.setAttribute('aria-pressed', mode === 'liste');
       majTemps();
     }
     function placerActions() {       // large : les actions dans la barre (la frise gagne une rangée) ; étroit : sous la frise
@@ -1100,7 +1715,13 @@
         s.style.flex = 'none'; a.appendChild(s);
         btn('Copier', () => { copier(); if (opt.bulle) opt.bulle(presse.length + ' copié' + (presse.length > 1 ? 's' : '')); });
         btn('Dupliquer', () => dupliquer());
-        if (n === 1) btn('Motif…', dlgMotif, '', false, 'Une salve : plusieurs tirs espacés');
+        if (n === 1 && !opt.sansBoutonTester) btn('Tester', () => tester([...sel][0]), '', false, 'Tester cette entrée');
+        if (l.every(estEtat) && P.tempo) {
+          const sm = document.createElement('div'); sm.className = 'cp-seg'; sm.title = 'Maintien, en temps'; sm.style.flex = 'none';
+          for (const k of [4, 8, 16]) { const b = document.createElement('button'); b.textContent = k + ' t'; b.setAttribute('aria-pressed', l.every((e) => e.d.maintienTemps === k)); b.onclick = () => caler(null, k); sm.appendChild(b); }
+          a.appendChild(sm);
+        }
+        if (n === 1 && !estEtat(l[0])) btn('Motif…', dlgMotif, '', false, 'Une salve : plusieurs tirs espacés');
         if (n > 1) btn('Étirer…', dlgEtirer);
         btn('Lire', () => { zoneSelection(); lire(null, { zone: true }); }, '', false, 'Lire la sélection');
         for (const h of hoteA.filter((x) => !x.avant)) btn(h.label, h.fn, h.classe, h.dis, h.titre);
@@ -1128,6 +1749,7 @@
       if (k === 'Home') { aller(0); return true; }
       if (k === 'ArrowLeft' || k === 'ArrowRight') { const s = (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? pasGrille().majeur : pasGrille().mineur); if (sel.size) deplacer(null, s); else aller(tete + s); return true; }
       if (k === 'Escape') { if (sel.size) { selection([]); return true; } }
+      if (k === 'Enter' && sel.size === 1) { tester([...sel][0]); return true; }
       return false;
     }
 
@@ -1148,8 +1770,17 @@
       vue: () => ({ pps: V.pps, t0: V.t0, y: V.y, W, H, L: Object.assign({}, L) }),
       xDe, tDe, boites: () => boites, _dessiner() { const t = performance.now(); dessiner(); return performance.now() - t; }, _etat: () => ({ pile: pile.length, redo: redo.length, presse: presse.length, zone, boucle: boucleOn, aimant, modeChoix }),
       FORMAT, GENRES, fmtT,
+      // conduite et états (A3)
+      affichage, majListe, lireEtats, etatA, etatsDe, enchainer, reglerEtat, caler, tester, toutJouer, dupliquerProgramme,
+      estEtat, nom: nomEl, duree: dureeEl,
+      copieHTML, telechargerHTML, embarque: () => embarque,
+      // musique (A8, A4)
+      musique: () => ({ nom: mus.nom, buffer: mus.buffer, analyse: mus.analyse, pochette: mus.pochette, enPreparation: !!mus.prepa, enAnalyse: !!mus.enAnalyse }),
+      restaurerMusique, analyserMusique, appliquerAnalyse, musiqueAppareil, sectionsAnalyse, tempsVrais: () => { const T = tempsVrais(); return T ? T.map((x) => x - decalVisuel()) : null; },
+      ecouter(t) { if (t == null) musiqueStop(); else musiqueJouer(t); },
+      audio, musiquesGardees: baseListe, oublierMusique: baseOublier,
     };
     return api;
   }
-  window.COMPOSITEUR = { creer, FORMAT, VERSION, GENRES, fmtT };
+  window.COMPOSITEUR = { creer, FORMAT, VERSION, GENRES, fmtT, lireID3, compacter };
 })();

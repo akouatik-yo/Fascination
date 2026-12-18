@@ -6,7 +6,7 @@
   const { CATALOGUE_DEMOS } = R; // musiques
   const { MIXAGE_PAR_DEFAUT, MoteurAudio } = R; // moteur
   const { chargerProjet, cleProjetLumiere } = R; // ponts
-  const { TravailleurAnalyse, analyserMorceau } = R; // analyse
+  const { analyserMorceau } = R; // son (briques/son/analyse-son.js)
 
   const baseAudio = new Promise((n, i) => {
     const r = indexedDB.open("resonance-v1", 1);
@@ -56,6 +56,8 @@
   const dernierTitreId = lireStockage("last", "");
   const TITRES_DEMO = CATALOGUE_DEMOS.map((n) => ({ ...n, artist: n.subtitle, demo: !0 }));
   etat.bibliotheque = lireStockage("lib", TITRES_DEMO);
+  // les musiques de l'appareil ajoutées depuis (spectacles de Lumière) rejoignent une bibliothèque déjà gardée
+  for (const d of TITRES_DEMO) if (!etat.bibliotheque.some((t) => t.id === d.id)) etat.bibliotheque.push(d);
   etat.listes = lireStockage("lists", []);
   etat.favoris = lireStockage("fav", []);
   etat.titreCourant = etat.bibliotheque.find((n) => n.id === dernierTitreId) || etat.bibliotheque[0];
@@ -218,7 +220,7 @@
     (sens > 0 && etat.historiqueAleatoire.push(etat.titreCourant), chargerTitre(s, !0));
   }
   moteur.ended = () => changerTitre(1, !0);
-  // Analyse un morceau décodé : dans un Worker (sinon sur le fil principal), avec progression ; le résultat est gardé en base.
+  // Analyse un morceau décodé (briques/son/analyse-son.js), avec progression ; le résultat est gardé en base.
   function lancerAnalyse(tampon, jeton) {
     const r = (l) => {
         jeton === etat.jetonChargement &&
@@ -250,41 +252,8 @@
                 afficherMessage("Analyse indisponible · animation directe"));
             }));
       };
-    try {
-      ((etat.travailleurAnalyse = new TravailleurAnalyse()),
-        (etat.travailleurAnalyse.onerror = o),
-        (etat.travailleurAnalyse.onmessage = ({ data: d }) => {
-          if (jeton === etat.jetonChargement) {
-            if (d.fail) return o();
-            d.a
-              ? (etat.travailleurAnalyse.terminate(), r(d.a))
-              : ((etat.progressionAnalyse = d.progress), redessiner());
-          }
-        }));
-      const l = tampon.sampleRate >= 44100 && tampon.duration > 330 ? 2 : 1,
-        s = [];
-      for (let d = 0; d < Math.min(2, tampon.numberOfChannels); d++) {
-        let f = tampon.getChannelData(d);
-        if (l === 1) s.push(f.slice());
-        else {
-          let g = new Float32Array(Math.floor(f.length / 2));
-          for (let m = 0; m < g.length; m++) g[m] = (f[2 * m] + f[2 * m + 1]) * 0.5;
-          s.push(g);
-        }
-      }
-      etat.travailleurAnalyse.postMessage(
-        {
-          duration: tampon.duration,
-          length: s[0].length,
-          sampleRate: tampon.sampleRate / l,
-          numberOfChannels: s.length,
-          audio: s,
-        },
-        s.map((d) => d.buffer),
-      );
-    } catch {
-      o();
-    }
+    // l'analyse commune (briques/son) rend la main au navigateur par tranches : pas de Worker
+    o();
   }
   // Charge un titre (démo ou fichier local), reprend son analyse gardée ou la lance, et lance la lecture si demandé.
   async function chargerTitre(titre, lire) {
@@ -409,14 +378,12 @@
       redessiner());
   }
   function retourArriere() {
-    if (etat.atelier)
-      (etat.atelier === "Lumière" &&
-        // l'atelier Lumière enregistre son projet à la fermeture de la page : même signal qu'avec l'iframe d'origine
-        (window.dispatchEvent(new Event("pagehide")),
-        (etat.projetLumiere = chargerProjet()),
-        (etat.sceneImposee = etat.conduiteImposee = "")),
-        (etat.atelier = ""));
-    else if (etat.tiroir) etat.tiroir = "";
+    // hors d'Écouter, Échap ramène seulement d'une expérience à Jouer (dans Éclairer, Lumière garde Échap pour lui)
+    if (etat.espace && etat.espace !== "ecouter") {
+      if (!etat.experience) return !1;
+      R.changerEspace("jouer");
+      return !0;
+    } else if (etat.tiroir) etat.tiroir = "";
     else if (etat.clavierOuvert) etat.clavierOuvert = !1;
     else if (etat.immersion) basculerImmersion();
     else return !1;

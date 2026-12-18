@@ -194,6 +194,9 @@ function Console({ studio: s }) {
     const [pads, showPads] = useState(true), [delay, delayTo] = useState(1.5), [target, prepare] = useState(''), [cross, dissolve] = useState(0), [take, record] = useState(false);
     const log = useRef([]), lastPad = useRef(0);
     const sources = [s.look, ...s.project.scenes], standby = sources[+target];
+    // la régie générique pilote la scène tant qu'aucun tableau de la conduite n'est lancé
+    const regieEtat = useRef({ actif: false, look: null, info: null });
+    const scenesRegie = [{ ...s.look, id: 'atelier', name: 'Atelier · ' + s.look.name }, ...s.project.scenes];
     function stamp(l, fade) {
         const t = performance.now(), prev = log.current.at(-1);
         if (prev) {
@@ -247,6 +250,7 @@ function Console({ studio: s }) {
         write({ cues: moveStep(cues, n, n + delta) });
     }
     function launch(item, fade = 0, ref = '', automatic = false) {
+        regieEtat.current.actif = false;
         dissolve(0);
         prepare("");
         const tr = clock.current;
@@ -300,6 +304,15 @@ function Console({ studio: s }) {
         state.last = t;
         if (black)
             return { ...dest, blackout: true };
+        const rg = regieEtat.current;
+        if (rg.actif && rg.look) {
+            if (rg.info && rg.info.noir)
+                return { ...dest, blackout: true };
+            const img = resolved(appliquerGroupes(rg.look, rg.info), s.options);
+            state.image = img;
+            const m = (rg.info ? rg.info.general : 1) * master;
+            return { ...img, level: m, shade: (img.shade ?? 1) * Math.min(1, m * 4) };
+        }
         if (auto || state.elapsed < state.transition) {
             state.elapsed = auto ? state.elapsed + dt : Math.min(state.transition, state.elapsed + dt);
             if (t - state.tick > 0.095 || state.elapsed === state.transition) {
@@ -355,29 +368,17 @@ function Console({ studio: s }) {
                     nextBtn)) : null)),
             h("div", { className: "mixer" },
                 h("div", { className: "mix-head" },
-                    h("button", { className: "chip", "aria-pressed": pads, onClick: () => showPads(true) }, "Scènes"),
+                    h("button", { className: "chip", "aria-pressed": pads, onClick: () => showPads(true) }, "Régie"),
                     h("button", { className: "chip", "aria-pressed": !pads, onClick: () => showPads(false) }, "Groupes"),
                     h("i", { className: "spacer" }),
-                    pads ? h(Fragment, null,
-                        h("select", { className: "opt", "aria-label": "Fondu direct", value: delay, onChange: e => delayTo(+e.target.value) }, [0, .3, .75, 1.5, 3, 6, 12].map(v => h("option", { key: v, value: v }, v ? v + ' s' : 'Cut'))),
-                        h("button", { className: "chip", "aria-pressed": take, onClick: toggleTake }, take ? '■ Sauver la prise' : '● Prise')) : h("button", { className: "subtle", disabled: !live.rigs.length || black, onClick: () => dialog('group') },
+                    pads ? null : h("button", { className: "subtle", disabled: !live.rigs.length || black, onClick: () => dialog('group') },
                         h(Plus, null),
                         "Nouveau groupe")),
-                pads ? h("div", { className: "pads" },
-                    h("div", { className: "launchpad" }, sources.map((item, k) => h("button", { key: k, disabled: black, onClick: () => padPlay(item, delay), "aria-pressed": live.id === item.id && (k > 0 || s.dirty) },
-                        h("i", { style: { background: stripe(item) } }),
-                        h("small", null, k ? pad(k) : 'Atelier'),
-                        h("b", null, item.name)))),
-                    h("div", { className: "line" },
-                        h("em", null, "A"),
-                        h("input", { "aria-label": "Fondu A B", type: "range", min: 0, max: 1, step: ".005", value: cross, disabled: target === '' || black, onChange: e => { start(false); dissolve(+e.target.value); } }),
-                        h("em", null, "B"),
-                        h("select", { "aria-label": "Scène B", className: "opt", value: target, onChange: e => { prepare(e.target.value); dissolve(0); } },
-                            h("option", { value: "" }, "Choisir B…"),
-                            sources.map((x, k) => h("option", { key: k, value: k },
-                                k ? '' : 'Atelier · ',
-                                x.name))),
-                        h("button", { className: "chip", disabled: target === '' || black, onClick: () => padPlay(standby, 0) }, "B → A"))) : h("div", { className: "strips" },
+                pads ? h(RegieConsole, { studio: s, sources: scenesRegie, actif: !popup && !s.modal, surEtat: (look, info) => {
+                        const rg = regieEtat.current;
+                        rg.look = look; rg.info = info;
+                        if (!rg.actif) { rg.actif = true; mark(''); start(false); }
+                    } }) : h("div", { className: "strips" },
                     live.groups.map((g) => {
                         const members = live.rigs.filter((r) => r.groupId === g.id);
                         return (h("div", { className: 'channel' + (g.enabled ? '' : ' cut') + (selected === g ? ' opened' : ''), key: g.id },
@@ -545,7 +546,101 @@ function Console({ studio: s }) {
                     popup === 'newShow' ? 'Créer la conduite' : 'Enregistrer'))))));
 }
 
+// ---------------------------------------------------------------------------
+// La régie générique (briques/regie) branchée sur les scènes de Lumière
+// ---------------------------------------------------------------------------
+// Les états échangés sont des scènes Lumière ({ room, haze, rigs, groups }). Un appareil qui change de nature (profil,
+// gobo, fonction ou message du laser, motif) passe en fondu croisé ; le décor bascule au milieu du fondu.
+const REGLES_REGIE = {
+    rigs: { type: 'collection', id: 'id', nature: ['profileId', 'p.gobo', 'laserMode', 'message', 'p.pattern'], opacite: 'p.dim' },
+    groups: { type: 'collection', id: 'id', regles: { level: 'niveau', enabled: 'bascule' } },
+    room: 'bascule', haze: 'nombre', name: 'bascule', id: 'bascule',
+};
+// couleur d'un pad : celle de l'appareil le plus lumineux de la scène
+function couleurScene(look) {
+    const r = look.rigs.filter((x) => x.enabled !== false).sort((a, b) => b.p.dim - a.p.dim)[0];
+    return r ? colorOf(r) : '#8a8f9c';
+}
+// groupes de la régie : réunion des groupes de toutes les scènes (par identifiant)
+function groupesDe(looks) {
+    const vus = new Map();
+    for (const l of looks) for (const g of l.groups || []) if (!vus.has(g.id) && g.id !== free) vus.set(g.id, { id: g.id, nom: g.name });
+    return [...vus.values()].slice(0, 8);
+}
+// Applique les niveaux de groupes de la régie à une scène (le niveau général et le noir sont appliqués par l'hôte).
+function appliquerGroupes(look, info) {
+    if (!info || !info.groupes) return look;
+    return { ...look, groups: (look.groups || []).map((g) => (g.id in info.groupes ? { ...g, level: g.level * info.groupes[g.id] } : g)) };
+}
+// Prise de la régie → conduite Lumière (tableaux : la scène du pad, son fondu, son maintien), pour l'espace Conduite.
+function conduiteDepuisPrise(programme, looks) {
+    const cues = [];
+    for (const el of programme.elements || []) {
+        if (!el.d || el.d.type !== 'etat') continue;
+        const look = looks.find((l) => l.id === el.d.pad);
+        if (!look) continue;
+        const q = cue(look, Math.max(0.5, Math.round((el.d.maintien || 4) * 10) / 10), Math.round((el.d.fondu || 0) * 100) / 100);
+        q.style = el.d.fondu ? ({ velours: 'smooth', lineaire: 'linear', accelere: 'rise', decelere: 'land', noir: 'night', coupe: 'cut' }[el.d.style] || 'smooth') : 'cut';
+        cues.push(q);
+    }
+    return cues.length ? createSequence(programme.titre || 'Prise', cues) : null;
+}
+// Crée une régie sur des scènes Lumière. options : hote, scenes() → looks, appliquer(look, info), actions [{ id, nom, couleur, declencher }],
+// surPrise(programme, conduite), cle, memoriser(look) → look (facultatif).
+function creerRegie(options) {
+    if (!window.REGIE) return null;
+    const looks = () => options.scenes().filter((l) => l && l.rigs);
+    let courant = looks()[0] || null;
+    const regie = window.REGIE.creer({
+        hote: options.hote,
+        etats: () => [
+            ...looks().map((l) => ({ id: l.id, nom: l.name, couleur: couleurScene(l), etat: l })),
+            ...(options.actions || []),
+        ],
+        groupes: () => groupesDe(looks()),
+        capturer: () => courant,
+        appliquer(look, info) { courant = look; options.appliquer(look, info); },
+        regles: REGLES_REGIE,
+        memoriser: options.memoriser ? (look) => { const l = options.memoriser(look); return l ? { id: l.id, nom: l.name, couleur: couleurScene(l), etat: l } : null; } : undefined,
+        cle: options.cle || 'voyages-lumiere',
+        clavier: options.clavier !== false,
+        midi: true,
+        surPrise(programme) { options.surPrise && options.surPrise(programme, conduiteDepuisPrise(programme, looks())); },
+        surNoir: options.surNoir,
+        surAppel: options.surAppel,
+    });
+    return regie;
+}
+window.Lumiere.creerRegie = creerRegie;
+
+// Bloc de la régie dans la Console : pads, fondu, A/B, groupes, noir, Prise, clavier et MIDI (brique générique).
+function RegieConsole({ studio: s, sources, surEtat, actif }) {
+    const hote = useRef(null);
+    const regie = useRef(null);
+    const vivant = useRef({ s, sources });
+    vivant.current = { s, sources };
+    useEffect(() => {
+        regie.current = creerRegie({
+            hote: hote.current,
+            scenes: () => vivant.current.sources,
+            appliquer: (look, info) => surEtat(look, info),
+            cle: 'voyages-lumiere-console',
+            surNoir: () => {},
+            surPrise(programme, conduite) {
+                const st = vivant.current.s;
+                if (conduite) {
+                    st.update({ shows: [...st.project.shows, conduite], showId: conduite.id });
+                    st.notify('Prise rangée dans tes conduites : « ' + conduite.name + ' »');
+                }
+            },
+        });
+        return () => { if (regie.current) regie.current.detruire(); regie.current = null; };
+    }, []);
+    useEffect(() => { if (regie.current) { regie.current.actualiser(); regie.current.activer(actif !== false); } }, [sources.length, actif]);
+    return h("div", { className: "regie-console", ref: hote });
+}
+
 return {
-  Console,
+  Console, creerRegie, RegieConsole, appliquerGroupes,
 };
 });

@@ -167,6 +167,7 @@
   const AB = window.ARTIFICE_BAC.creer(M, $('scene'), { surSelection: () => majActionsBac(), surChange: () => majActionsBac() });
   AB.activer(false);
   let AC = null;      // le compositeur (créé plus bas, quand bulle et cfg existent)
+  let AR = null;      // la régie (créée après le compositeur : la prise devient un programme)
   function allerA(e) {
     const avant = espace; espace = e;
     for (const b of document.querySelectorAll('.nav button')) b.setAttribute('aria-current', b.dataset.espace === e ? 'page' : 'false');
@@ -177,6 +178,8 @@
     if (e === 'bac' && avant !== 'bac') entrerBac();
     if (e !== 'bac' && avant === 'bac') { AB.activer(false); M.regler({ decor: decorVoulu(), spectacle: memo.spectacleAuto !== false && e === 'spectacle' }); }
     if (e !== 'compositeur' && avant === 'compositeur') AC.activer(false);
+    if (e !== 'regie' && avant === 'regie') AR.activer(false);
+    if (e === 'regie' && avant !== 'regie') { M.regler({ spectacle: false, pause: false }); AR.activer(true); }
     if (e === 'compositeur' && avant !== 'compositeur') { M.regler({ spectacle: false, pause: false }); M.sim.vider(); M.effacerTraces(); AC.activer(true); }
     if (e === 'spectacle') M.regler({ spectacle: memo.spectacleAuto !== false });
     if (e === 'magasin') M.regler({ spectacle: false });
@@ -184,7 +187,7 @@
   }
   for (const b of document.querySelectorAll('.nav button')) b.onclick = () => allerA(b.dataset.espace);
   function majTitre() {
-    const T = { spectacle: 'L’étang', magasin: 'Le magasin', bac: 'Le bac à sable', compositeur: 'Le compositeur' };
+    const T = { spectacle: 'L’étang', magasin: 'Le magasin', bac: 'Le bac à sable', compositeur: 'Le compositeur', regie: 'La régie' };
     $('tTitre').textContent = T[espace] || 'L’étang';
   }
 
@@ -197,7 +200,7 @@
   async function photographier() {
     try {
       const c = await M.photo(), d = new Date(), z = (n) => String(n).padStart(2, '0');
-      const nom = 'voyages-artifice-' + ({ spectacle: 'spectacle', magasin: 'magasin', bac: 'bac-a-sable', compositeur: 'compositeur' }[espace] || 'scene') + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
+      const nom = 'voyages-artifice-' + ({ spectacle: 'spectacle', magasin: 'magasin', bac: 'bac-a-sable', compositeur: 'compositeur', regie: 'regie' }[espace] || 'scene') + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
       c.toBlob((b) => {
         if (!b) { bulle('Impossible de créer l’image'); return; }
         const u = URL.createObjectURL(b), a = document.createElement('a');
@@ -548,7 +551,7 @@
   const scene = $('scene');
   let doigt = null;
   scene.addEventListener('pointerdown', (e) => {
-    if (espace === 'bac' || espace === 'compositeur') { fermerMenu(); if (!$('magasin').hidden && espace === 'compositeur') { fermerMagasin(); e.stopImmediatePropagation(); } return; }   // ce toucher ferme le magasin, il ne pose rien
+    if (espace === 'bac' || espace === 'compositeur' || espace === 'regie') { fermerMenu(); if (!$('magasin').hidden && (espace === 'compositeur' || espace === 'regie')) { fermerMagasin(); e.stopImmediatePropagation(); } return; }   // ce toucher ferme le magasin, il ne pose rien
     fermerMenu();
     if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return; }
     try { scene.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
@@ -568,7 +571,7 @@
   scene.addEventListener('pointerup', lacher); scene.addEventListener('pointercancel', lacher);
   (function salve() {
     requestAnimationFrame(salve);
-    if (!doigt || espace === 'bac' || espace === 'compositeur') return;
+    if (!doigt || espace === 'bac' || espace === 'compositeur' || espace === 'regie') return;
     const now = performance.now(), id = espace === 'magasin' && ficheId ? ficheId : pieceCour;
     // même règle qu'avant (plus de 70 px depuis le dernier tir, ou plus de 520 ms), appliquée à chaque point reçu depuis la dernière image :
     // un geste rapide tire le long de son tracé au lieu de sauter d'un bout à l'autre
@@ -589,7 +592,8 @@
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (espace === 'compositeur' && $('magasin').hidden && AC.clavier(e)) { e.preventDefault(); return; }
     const k = e.key.toLowerCase();
-    if (k === '1') allerA('spectacle'); else if (k === '2') allerA('magasin'); else if (k === '3') allerA('bac'); else if (k === '4') allerA('compositeur');
+    if (espace === 'regie') { if (k === 'escape') { fermerTout(); } return; }      // les touches sont les pads (la brique régie les lit)
+    if (k === '1') allerA('spectacle'); else if (k === '2') allerA('magasin'); else if (k === '3') allerA('bac'); else if (k === '4') allerA('compositeur'); else if (k === '5') allerA('regie');
     else if (k === ' ') { e.preventDefault(); $('bPause').click(); }
     else if (k === 'p' && !e.ctrlKey && !e.metaKey) photographier(); else if (k === 'f') $('bPlein').click(); else if (k === 's') $('bSon').click(); else if (k === 'n') $('bFinal').click();
     else if (k === 'escape') { fermerTout(); if (espace === 'magasin') allerA('spectacle'); }
@@ -608,6 +612,7 @@
     if (espace === 'spectacle') { const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null; t = ch ? ch.nom : 'à vous de tirer'; }
     else if (espace === 'magasin') t = MAG.PIECES.length + ' pièces · ' + MAG.FAMILLES.length + ' familles';
     else if (espace === 'compositeur') { const P = AC.comp.programme; t = P.titre + ' · ' + P.elements.length + ' pièces'; }
+    else if (espace === 'regie') { const r = AR.regie.etat(); t = r.prise ? 'prise en cours' : 'joue au doigt · ' + AR.pads().length + ' pads'; }
     else if (espace === 'bac') { const B = AB.bac, n = B.objets.length, f = B.objets.filter((o) => o.etat !== 'pret').length; t = n + ' pièce' + (n > 1 ? 's' : '') + (f ? ' · ' + f + ' allumée' + (f > 1 ? 's' : '') : '') + (B.meches.length ? ' · ' + B.meches.length + ' mèche' + (B.meches.length > 1 ? 's' : '') : ''); }
     $('tSous').textContent = t;
     if (espace === 'bac') { const B = AB.bac; const sig = B.sel.size + ':' + B.aRemettre() + ':' + B.peutAnnuler() + ':' + B.peutRefaire() + ':' + B.ordre.length + ':' + B.objets.length; if (sig !== majActionsBac.sig) { majActionsBac.sig = sig; majActionsBac(); } }
@@ -620,8 +625,12 @@
 
   AC = window.ARTIFICE_COMPO.creer({ M, V, AB, scene: $('scene'), panneau: $('compo'), page: { bulle, cfg, ouvrirMagasin, allerA } });
   AC.activer(false);
+  AR = window.ARTIFICE_REGIE.creer({ M, AC, scene: $('scene'), panneau: $('regieFeux'), page: { bulle, cfg, ouvrirMagasin, allerA } });
+  AR.activer(false);
   choisir(pieceCour); majQ(); majSon(); majTitre(); reveil();
-  const e0 = params.get('espace'); if (e0 === 'magasin' || e0 === 'bac' || e0 === 'compositeur') allerA(e0);
+  const e0 = params.get('espace'); if (e0 === 'magasin' || e0 === 'bac' || e0 === 'compositeur' || e0 === 'regie') allerA(e0);
+  // une « copie HTML avec mon programme » : elle s'ouvre sur son programme et le rejoue en plein écran
+  if (AC.comp.embarque() && !e0) { allerA('compositeur'); const em = AC.comp.embarque().embarque || {}; if (em.lecture !== false) setTimeout(() => { AC.plein(true); bulle('« ' + AC.comp.programme.titre + ' » — touche l’écran pour les commandes'); }, 400); }
   if (M.etat().mode !== 'gl') bulle('Rendu simplifié : ce navigateur n’offre pas WebGL2');
-  window.__artifice = { M, AB, V, AC, allerA, choisir, essai, ouvrirFiche, fermerFiche, exemple, poserAuBac, espace: () => espace, cfg, ouvrirMagasin, remplirGrille };
+  window.__artifice = { M, AB, V, AC, AR, allerA, choisir, essai, ouvrirFiche, fermerFiche, exemple, poserAuBac, espace: () => espace, cfg, ouvrirMagasin, remplirGrille };
 })();

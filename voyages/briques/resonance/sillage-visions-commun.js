@@ -138,6 +138,33 @@
     }
     return r;
   }
+
+  // Normalisation par la sonie à court terme : une musique calme réagit aussi amplement qu'une musique forte.
+  // On vise −17 LUFS ; au-dessous de −58 (silence, souffle), rien n'est amplifié. Une seule par boucle de dessin.
+  function creerNormalisation() {
+    let db = 0;
+    const n = {
+      db: 0,
+      k: 1,
+      rms: 0,
+      // spectre de l'historique (0..1, échelle en dB du moteur) relevé du même gain
+      spectre(v) {
+        if (n.db <= 0.01) return v;
+        const b = Math.pow(Math.max(0, v), 1 / 1.35) + n.db / 86;
+        return Math.pow(Math.min(1, b), 1.35);
+      },
+      maj(frame, dt) {
+        const st = frame.shortTerm ?? -70;
+        const cible = st < -58 ? 0 : Math.min(22, Math.max(0, -17 - st));
+        db += (cible - db) * (1 - Math.exp(-Math.min(0.1, dt) / 1.2));
+        n.db = db;
+        n.k = Math.pow(10, db / 20);
+        n.rms = Math.min(1, (frame.rms || 0) * n.k);
+        return n;
+      },
+    };
+    return n;
+  }
   const DEUX_PI = Math.PI * 2;
   function fondDegrade(i, f, l, s, m, r) {
     const b = i.createLinearGradient(0, 0, 0, l);
@@ -171,6 +198,7 @@
   Object.assign(interne, {
     COULEURS,
     DEUX_PI,
+    creerNormalisation,
     etiquette,
     fixerPresetCourant,
     fondDegrade,

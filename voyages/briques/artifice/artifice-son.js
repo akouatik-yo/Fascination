@@ -9,7 +9,10 @@
      fontaines, roue, cascade, bengale : chuintements ; abeilles : bourdon ; poissons : frisson ;
    - réverbération à convolution : réponse fabriquée selon le décor (le lac : longue, avec le retour de la
      rive et des arbres ; la plage du bac à sable : plus sèche, plus courte) ;
-   - compresseur en sortie ; nombre de voix limité ; coupé quand l'onglet se cache.
+   - compresseur en sortie ; nombre de voix limité ; coupé quand l'onglet se cache ;
+   - depuis le lot 7 : tout passe par la sortie commune (son/sortie.js : compresseur doux, limiteur à −1,5 dBFS,
+     plafond strict), avec la musique du compositeur (sortieCommune() → { contexte, destination }) : les détonations
+     plus une musique ne saturent plus.
    Écrit pour Voyages ; architecture (délai de distance, absorption, convolution, compresseur) d'après
    les archives du lot 4, réécrite ; bruit rose de Paul Kellet comme dans Fascinations (bruits.js). */
 (function () {
@@ -19,7 +22,7 @@
 
   function creer() {
     let c = null, maitre = null, sec = null, envoi = null, conv = null, comp = null, on = false, vol = 0.8, decorNom = 'lac';
-    let blanc = null, rose = null, brun = null, crep = null, voix = 0, ambG = null, ambSrc = null;
+    let blanc = null, rose = null, brun = null, crep = null, voix = 0, ambG = null, ambSrc = null, sortie = null, busMusique = null;
     const R = {};
     function bruits() {
       const sr = c.sampleRate;
@@ -63,7 +66,13 @@
       envoi = c.createGain(); envoi.gain.value = 0.5;
       conv = c.createConvolver(); conv.buffer = reponse(decorNom);
       const lpr = c.createBiquadFilter(); lpr.type = 'lowpass'; lpr.frequency.value = 3200;
-      sec.connect(comp); envoi.connect(conv); conv.connect(lpr); lpr.connect(comp); comp.connect(maitre); maitre.connect(c.destination);
+      sec.connect(comp); envoi.connect(conv); conv.connect(lpr); lpr.connect(comp); comp.connect(maitre);
+      // la sortie commune : les feux (après leur volume) et la musique, ensemble dans le limiteur
+      busMusique = c.createGain(); busMusique.gain.value = 1;
+      if (window.SORTIE_AUDIO) {
+        sortie = window.SORTIE_AUDIO.creer(c, { reglages: { compresseur: 25, espace: 0, echo: 0 } });
+        maitre.connect(sortie.entree); busMusique.connect(sortie.entree);
+      } else { maitre.connect(c.destination); busMusique.connect(c.destination); }
       ambiance();
       return true;
     }
@@ -183,6 +192,9 @@
       decor(nom) { if (nom === decorNom) return; decorNom = nom; if (c) { conv.buffer = reponse(nom); ambiance(); } },
       evenement,
       voix: () => voix,
+      contexte: () => { if (!c) monter(); return c; },
+      sortieCommune: () => { if (!c && !monter()) return null; return { contexte: c, destination: busMusique, sortie }; },
+      mesures: () => (sortie ? sortie.mesures() : null),
       fermer() { try { if (c) c.close(); } catch (e) { /* rien */ } c = null; on = false; },
     };
   }

@@ -24,6 +24,47 @@ Ouvrir `index.html` (scripts séparés) ou `artifice-autonome.html` (un seul fic
 
 Une seule bibliothèque tierce depuis le lot 6, Astronomy Engine 2.1.19 pour le Soleil, la Lune et les planètes (MIT, `LICENCE-astronomy-engine-MIT.txt` ; elle a remplacé SunCalc, voir « Lot 6, apports d'Astéria », plus bas) ; aucune autre (voir « Briques open source », plus bas). Paramètres d'essai : `?espace=magasin|bac|compositeur`, `?spectacle=0`, `?prechauffe=0`, `?qualite=legere|normale|fine`, `?rendu=2d`. Pour les bancs : `window.__artifice` (`M` le moteur, `AB` le bac à sable des feux, `AC` le compositeur des feux (`AC.comp` le module générique), `V` le rendu des vignettes, `allerA(espace)`, `exemple('tas'|'ligne'|'scene')`, `ouvrirFiche(id)`…), `M.regler({ figer: true })` puis `M.avancer(dt)` / `M.pas(dt)` pour avancer pas à pas, `M._vis(x, y)` (la cuisson en un pixel). Crédits : `voyages/CREDITS.md`, sections « Lot 4 » et « Lot 4 bis ».
 
+## Compositeur — API
+
+(Lot 7, second temps. Complète « B1. Le compositeur générique » plus bas : tout ce qui y est décrit reste vrai ; le format reste en version 1 et les anciens programmes s'ouvrent tels quels.)
+
+**Créer** — options ajoutées à `COMPOSITEUR.creer({ … })` (toutes facultatives) :
+
+```js
+  etatDe(el) → dictionnaire,         // l'état que porte un élément de type « etat » (par défaut el.d.etat), pour etatA()
+  regles,                            // règles de mélange passées à ETATS.transition (regie/etats.js)
+  dureeEtat: false,                  // true : l'hôte donne lui-même duree/repere des états (sinon fondu + maintien, repère = fin du fondu)
+  tester(el),                        // « Tester cette entrée » (sinon : lire de son début à sa fin)
+  sansBoutonTester: false,           // true : pas de bouton « Tester » dans les actions (l'hôte a le sien)
+  toutJouer(),                       // « Tout jouer » (sinon : lire depuis 0, sans zone ni boucle)
+  audio() → { contexte, destination },   // la sortie audio commune de l'hôte (son/sortie.js) : musique et métronome y passent
+  surAffichage(mode),                // 'frise' | 'liste' | 'double'
+```
+
+**Les éléments de type état** (piste « Lumières », Conduite de Lumière, prise d'une régie) : `d = { type: 'etat', nom, couleur?, fondu (s), maintien (s), maintienTemps? (4, 8, 16… en temps), style ('velours' | 'lineaire' | 'accelere' | 'decelere' | 'noir' | 'coupe'), …ce que l'hôte veut (pad, etat) }`. Leur durée est `fondu + maintien`, leur repère la fin du fondu ; ils sont dessinés en trapèze (le fondu qui monte, le maintien) avec leur nom, et les courbes d'une prise (`d.type === 'courbe'`, `points: [[t, v]]`) par leur tracé. `nom` et `couleur` de `d` passent avant ceux de l'hôte.
+
+```js
+comp.lireEtats(t, piste?) → { el, precedent, k (0..1 du fondu), style, local (s depuis le début), index }
+comp.etatA(t, piste?, { etatDe?, regles? }) → l'état mélangé à t (ETATS.transition depuis le précédent ; depuis le noir pour le premier)
+comp.etatsDe(piste?) → les états, dans l'ordre
+comp.reglerEtat(ids, { fondu, maintien, maintienTemps, style, nom }, { enchainer? })   // une étape d'annulation
+comp.caler(ids, n)                 // maintien = n temps (avec un tempo) ; recalculé quand le tempo change
+comp.enchainer(piste)              // chaque état part à la fin du précédent (la Conduite linéaire) ; fait tout seul après un réglage (« Enchaîner »)
+```
+
+**La vue liste (« conduite »)** : bouton liste de la barre, ou `comp.affichage('liste' | 'frise')` ; à la place de la frise sous 900 px de large, à côté au-delà (`'double'`). Une ligne par entrée, dans l'ordre des débuts : numéro, instant (et repère), pastille (vignette de l'hôte, ou trapèze coloré d'un état), nom, détail (fondu · maintien en temps et en secondes ; sinon piste et durée), bouton **Tester**. Toucher une ligne : la choisir (frise et liste restent liées) et y mettre la tête ; une ligne d'état choisie se déplie : fondu (Coupe … 12 s), style, **maintien 4 t / 8 t / 16 t / 32 t** et ± 1 temps (sans tempo : 2, 4, 8, 16 s), Enchaîner, Tester, Renommer, Dupliquer, Supprimer. En tête : **Tout jouer**, filtre par piste, compte. Pendant la lecture, la ligne en cours (une par piste) est marquée et suivie. `comp.majListe()` la reconstruit (fait tout seul après chaque changement).
+
+**Le reste** : `comp.tester(id)`, `comp.toutJouer()`, `comp.dupliquerProgramme(nom?)` (enregistre l'original s'il ne l'était pas, puis la copie sous le nouveau nom, qui devient le programme en cours), `comp.estEtat(el)`, `comp.nom(el)`, `comp.duree(el)`. Touche Entrée : tester l'entrée choisie. Menu : Tout jouer, Dupliquer ce programme…, Copie HTML avec mon programme…, Conduite (liste).
+
+**Copie HTML avec mon programme** : `comp.copieHTML({ musique?, lecture? }) → { html, avecMusique, autonome }`, `comp.telechargerHTML(o)`, et le menu. La page est prise **telle qu'elle était quand `compositeur.js` a été lu** (clone du document à ce moment), les scripts qui suivent sont repris de la page vivante dans l'ordre ; on y ajoute en tête `<script type="application/json" id="cp-programme" data-cle="…">` (le programme, `<` échappé) et, si la musique est un fichier gardé (< 24 Mo), `<script type="application/octet-stream" id="cp-musique" data-cle data-nom data-type>` (base64). **Conséquence pour l'hôte** : charger `compositeur.js` **après** tout le balisage statique et **avant** tout script qui modifie le DOM au chargement (sinon ses ajouts seraient copiés en double) ; ne faire la copie que depuis le fichier autonome (`autonome: false` si des `<script src>` restent). À l'ouverture de la copie, `comp.reprendre()` ouvre le programme embarqué (une fois, avant la sauvegarde locale) et `comp.embarque()` le rend (avec `embarque: { quand, lecture }`) : à l'hôte de lancer la lecture.
+
+**La musique** (`P.musique` gagne `cle`, `titre`, `artiste`, `appareil`) :
+- un fichier choisi est **gardé sur l'appareil** (IndexedDB `voyages-musiques`, table `m`, clé `f:nom|taille|date`, avec ses étiquettes ID3 — titre, artiste, pochette — et son analyse) : rouvrir le programme, ou la page, le retrouve (`comp.restaurerMusique()`, fait tout seul à l'import) ; menu Tempo et musique → « Musiques gardées… » (reprendre, oublier) ; `comp.musiquesGardees()`, `comp.oublierMusique(cle)` ;
+- une **musique de l'appareil** (`son/musiques.js`) : `comp.musiqueAppareil({ style, bpm, duree } | { spectacle } | { demo }, nom)` ; elle est fabriquée à l'ouverture (32 kHz), ses couches suivent les sections du programme (ouverture douce, tableaux, respirations, final plein) et ses mesures sont calées sur celles du tempo ; ses temps sont exacts (pas d'analyse) ;
+- **l'analyse** (`son/analyse-son.js`, si la page le charge) : `comp.analyserMusique({ appliquer, forcer })` → `{ bpm, confiance, temps (s, temps de la musique), sections [{ debut, fin, energie, caractere, nom }], forts [[t, intensité]], enveloppe (une valeur 0..1 par 0,5 s) }` ; à l'arrivée d'un fichier, **le tempo est trouvé tout seul** (mesure en 4, origine sur le premier temps) et **la bande des sections est préremplie** si le programme n'en a pas (ouverture, tableaux, respirations, final = la plus forte des dernières) ; « Trouver le tempo et les sections » le refait. L'**aimant** suit alors les **vrais temps** (et leurs subdivisions selon le zoom, ou une mesure sur deux, quatre…) et les bords des sections détectées ; la bande de la musique montre les temps (traits pleins aux premiers temps), la pochette, le titre, « analyse 40 % » pendant l'analyse. `comp.tempsVrais()` (à l'heure de la frise), `comp.sectionsAnalyse()`, `comp.musique()` ;
+- `comp.ecouter(t | null)` : la musique seule (une régie qui joue sur la musique), `comp.audio()` : le contexte audio employé.
+
+
 ## Lot 4 bis — ce qui a changé
 
 Le rendu des feux du lot 4 (traînées par persistance, lumière des éclats, fumée éclairée, courbe filmique) est gardé tel quel. Ce qui change : **les pièces deviennent des données** interprétées par un seul moteur ; **le magasin** passe de 37 à 127 pièces, réglables, aux vignettes rendues ; **le bac à sable** est nouveau et générique ; **les décors procéduraux sont remplacés par une photo** de l'étang (masques, reflets, re-éclairage) ; **l'interface** a trois espaces et la place du compositeur. `artifice-catalogue.js` (pièces écrites en code) est supprimé.

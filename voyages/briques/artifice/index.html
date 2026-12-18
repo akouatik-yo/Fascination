@@ -116,6 +116,14 @@
   /* téléphone couché : la frise à droite, la scène à gauche */
   @media (orientation: landscape) and (max-height: 520px) { .compo { left: auto; right: 0; top: 0; bottom: 0; height: auto; width: 60vw; border-radius: 14px 0 0 14px; border: 1px solid var(--bord); }
     body.compo-ouvert .nav { left: 20vw; transform: translateX(-50%) scale(.82); transform-origin: bottom center; } }
+  /* la régie : la même place que le compositeur ; les pads de la brique régie */
+  .regie-feux { display: flex; flex-direction: column; }
+  @media (orientation: landscape) and (max-height: 520px) { body.regie-ouverte .nav { left: 20vw; transform: translateX(-50%) scale(.82); transform-origin: bottom center; } }
+  .regie-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px 2px; flex: none; }
+  .regie-barre .btn { min-height: 38px; padding: 7px 12px; }
+  .regie-barre .btn[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  .regie-barre .btn.plein { background: var(--accent); color: #1a1208; }
+  .regie-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 10px; }
   .compo-cote { padding: 10px 12px 16px; font-size: 13.5px; }
   .compo-cote .ci-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
   .compo-cote h3 { flex: 1; margin: 0; font: 400 19px var(--serif); }
@@ -190,6 +198,7 @@
   <button data-espace="magasin" title="Magasin (2)"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/></svg>Magasin</button>
   <button data-espace="bac" title="Bac à sable (3)"><svg viewBox="0 0 24 24"><path d="M3 19.5h18"/><path d="M5 19.5c1-3 3-4.5 7-4.5s6 1.5 7 4.5"/><path d="M14.5 15V5.5l3-2"/><path d="M9 15l-1.5-4h3z"/></svg>Bac à sable</button>
   <button data-espace="compositeur" title="Compositeur (4)"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6" fill="currentColor"/><circle cx="14" cy="12" r="1.6" fill="currentColor"/><circle cx="11" cy="17" r="1.6" fill="currentColor"/></svg>Compositeur</button>
+  <button data-espace="regie" title="Régie : joue ton feu au doigt (5)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="7" height="6" rx="1.5"/><rect x="13.5" y="5" width="7" height="6" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="6" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="6" rx="1.5" fill="currentColor"/></svg>Régie</button>
 </nav>
 
 <!-- Spectacle -->
@@ -263,6 +272,8 @@
 
 <!-- Compositeur : la frise (compositeur.js) et les réglages de la pièce (artifice-compo.js) -->
 <section class="compo" id="compo" hidden aria-label="Le compositeur"></section>
+<!-- Régie : des pads qui tirent des pièces ou des salves (regie/regie.js, liée aux feux par artifice-regie.js) -->
+<section class="compo regie-feux" id="regieFeux" hidden aria-label="La régie"></section>
 
 <div class="bulle" id="bulle" style="opacity:0"></div>
 <div id="vignettes" aria-hidden="true"></div>
@@ -281,9 +292,15 @@
 <script src="artifice-moteur.js"></script>
 <script src="bac-a-sable.js"></script>
 <script src="artifice-bac.js"></script>
+<script src="../regie/etats.js"></script>
+<script src="../regie/regie.js"></script>
+<script src="../son/analyse-son.js"></script>
+<script src="../son/musiques.js"></script>
+<script src="../son/sortie.js"></script>
 <script src="compositeur.js"></script>
 <script src="artifice-compo-exemples.js"></script>
 <script src="artifice-compo.js"></script>
+<script src="artifice-regie.js"></script>
 <script src="artifice-page.js"></script>
 </body>
 </html>

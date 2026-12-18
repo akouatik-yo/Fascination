@@ -76,7 +76,7 @@
   // ------------------------------------------------------------------ formes du terrain
   const lit = (x) => 7.2 + 1.5 * Math.sin(0.15 * x + 0.6) + 0.55 * Math.sin(0.41 * x + 1.7); // axe du ruisseau
   const largeur = (x) => 0.95 + 0.2 * Math.sin(0.53 * x + 0.4) + 1.15 * Math.exp(-((x + 9.5) * (x + 9.5)) / 7); // mare vers x = -9.5
-  const hautTalus = (x) => 4.55 + 0.32 * Math.sin(0.21 * x + 0.8) + 0.18 * Math.sin(0.57 * x + 2.1);
+  const hautTalus = (x) => 5.3 + 0.32 * Math.sin(0.21 * x + 0.8) + 0.18 * Math.sin(0.57 * x + 2.1);
 
   // ------------------------------------------------------------------ textures procédurales (provisoires)
   const cacheTex = new Map();
@@ -659,8 +659,8 @@
     const sorties = []; // sorties hautes (rangée du haut)
     const entreesBas = [];
     const rangs = [
-      { y: 0.3, xs: [-15, -9, -3, 3, 9, 15] },
-      { y: 2.5, xs: [-18, -12, -6, 0, 6, 12, 18] },
+      { y: 0.25, xs: [-15, -9, -3, 3, 9, 15] },
+      { y: 2.65, xs: [-18, -12, -6, 0, 6, 12, 18] },
     ];
     // côtés imposés près du chêne : pas d'entrée derrière son tronc
     const coteBas = { '-3': 1, '3': -1 };
@@ -668,24 +668,25 @@
       const id = 't' + cellules.length;
       const x0 = x0b + (alea() - 0.5) * 0.5, yF = rg.y + (alea() - 0.5) * 0.12;
       const s = ri === 0 ? (coteBas[x0b] ?? (alea() < 0.5 ? -1 : 1)) : (alea() < 0.5 ? -1 : 1);
-      const hw = 1.25 + alea() * 0.2, hh = 0.6;
-      const c = { id, rangee: ri, x0, yF, s, hw, hh, hwBase: hw, hhBase: hh, creuse: 0 };
-      c.forme = { t: 'b', x: x0, y: yF + hh, hw, hh, r: 0.5 }; formes.push(c.forme);                  // chambre familiale
-      formes.push({ t: 'b', x: x0 + s * 2.05, y: yF + 0.36, hw: 0.6, hh: 0.36, r: 0.32 });            // chambre des petits
-      formes.push({ t: 'g', ax: x0 + s * 1.0, ay: yF + 0.28, bx: x0 + s * 1.6, by: yF + 0.26, r: 0.26 });
+      // chambres voûtées : sol plat, plafond en berceau, assez hautes pour qu'on voie la famille dedans
+      const hw = 1.35 + alea() * 0.2, H = 1.62 + alea() * 0.12, hh = H / 2;
+      const c = { id, rangee: ri, x0, yF, s, hw, hh, H, hwBase: hw, hhBase: hh, HBase: H, creuse: 0 };
+      c.forme = { t: 'v', x: x0, y0: yF, hw, H }; formes.push(c.forme);                               // chambre familiale
+      formes.push({ t: 'v', x: x0 + s * 2.15, y0: yF, hw: 0.66, H: 0.98 });                          // chambre des petits
+      formes.push({ t: 'g', ax: x0 + s * 1.1, ay: yF + 0.34, bx: x0 + s * 1.7, by: yF + 0.32, r: 0.32 });
       if (ri === 0) {
-        formes.push({ t: 'b', x: x0 - s * 2.05, y: yF + 0.98, hw: 0.42, hh: 0.27, r: 0.26 });          // réserve (au-dessus de la galerie)
-        formes.push({ t: 'g', ax: x0 - s * 1.15, ay: yF + 0.85, bx: x0 - s * 1.75, by: yF + 0.95, r: 0.2 });
-        const xe = x0 - s * 2.55;
-        formes.push({ t: 'g', ax: x0 - s * 1.0, ay: yF + 0.3, bx: xe, by: 0.3, r: 0.34 });              // galerie vers le pied du talus
-        c.xe = xe; c.reserve = { x: x0 - s * 2.05, y: yF + 0.72, z: ZN };
+        formes.push({ t: 'v', x: x0 - s * 2.1, y0: yF + 0.8, hw: 0.46, H: 0.7 });                      // réserve (au-dessus de la galerie)
+        formes.push({ t: 'g', ax: x0 - s * 1.2, ay: yF + 1.05, bx: x0 - s * 1.8, by: yF + 1.08, r: 0.22 });
+        const xe = x0 - s * 2.6;
+        formes.push({ t: 'g', ax: x0 - s * 1.0, ay: yF + 0.36, bx: xe, by: 0.36, r: 0.38 });            // galerie vers le pied du talus
+        c.xe = xe; c.reserve = { x: x0 - s * 2.1, y: yF + 0.82, z: ZN };
         entreesBas.push(xe);
       } else {
-        formes.push({ t: 'b', x: x0 - s * 2.0, y: yF + 0.32, hw: 0.45, hh: 0.3, r: 0.28 });            // réserve
-        formes.push({ t: 'g', ax: x0 - s * 1.0, ay: yF + 0.28, bx: x0 - s * 1.6, by: yF + 0.28, r: 0.22 });
-        const xt = x0 + s * 1.45;
-        formes.push({ t: 'g', ax: x0 + s * 0.55, ay: yF + 0.9, bx: xt, by: hautTalus(xt) + 0.35, r: 0.32 }); // galerie vers le haut du talus
-        c.xt = xt; c.reserve = { x: x0 - s * 2.0, y: yF + 0.03, z: ZN };
+        formes.push({ t: 'v', x: x0 - s * 2.1, y0: yF, hw: 0.48, H: 0.72 });                           // réserve
+        formes.push({ t: 'g', ax: x0 - s * 1.1, ay: yF + 0.3, bx: x0 - s * 1.7, by: yF + 0.3, r: 0.24 });
+        const xt = x0 + s * 1.5;
+        formes.push({ t: 'g', ax: x0 + s * 0.6, ay: yF + 1.35, bx: xt, by: hautTalus(xt) + 0.35, r: 0.36 }); // galerie vers le haut du talus
+        c.xt = xt; c.reserve = { x: x0 - s * 2.1, y: yF + 0.03, z: ZN };
         sorties.push(xt);
       }
       cellules.push(c);
@@ -696,6 +697,12 @@
       const qx = Math.abs(px - f.x) - (f.hw - f.r), qy = Math.abs(py - f.y) - (f.hh - f.r);
       return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - f.r;
     };
+    const sdVoute = (px, py, f) => { // base droite (coins à peine arrondis) + berceau elliptique
+      const bas = sdBoite(px, py, { x: f.x, y: f.y0 + f.H * 0.28, hw: f.hw, hh: f.H * 0.28, r: 0.12 });
+      const ex = (px - f.x) / f.hw, ey = (py - (f.y0 + f.H * 0.5)) / (f.H * 0.5);
+      const ell = (Math.hypot(ex, Math.max(ey, 0)) - 1) * Math.min(f.hw, f.H * 0.5);
+      return Math.min(bas, py < f.y0 + f.H * 0.5 ? Math.max(Math.abs(px - f.x) - f.hw, f.y0 - py) : ell);
+    };
     const sdGelule = (px, py, f) => {
       const bx = f.bx - f.ax, by = f.by - f.ay, ax = px - f.ax, ay = py - f.ay;
       const h = clamp((ax * bx + ay * by) / (bx * bx + by * by));
@@ -705,7 +712,7 @@
       let d = 9;
       for (const f of formes) {
         if (Math.abs(x - (f.x ?? (f.ax + f.bx) / 2)) > 3.5) continue;
-        d = Math.min(d, f.t === 'b' ? sdBoite(x, y, f) : sdGelule(x, y, f));
+        d = Math.min(d, f.t === 'b' ? sdBoite(x, y, f) : f.t === 'v' ? sdVoute(x, y, f) : sdGelule(x, y, f));
       }
       return d + (bruit(x * 3.1, y * 3.1, 501) - 0.5) * 0.08;
     };
@@ -715,7 +722,10 @@
     const profondeur = (x, y) => {
       const d = -champ(x, y);
       if (d <= 0) return 0;
-      const s = clamp(d / 0.5);
+      // pente du champ : bord du bas (sol) → marche nette, le sol devient un vrai plancher ; bord du haut → voûte arrondie
+      const gy = (champ(x, y + 0.08) - champ(x, y - 0.08)) / 0.16;
+      const R = gy > 0 ? mix(0.3, 0.06, clamp(gy)) : mix(0.3, 0.5, clamp(-gy));
+      const s = clamp(d / R);
       return PROF * Math.sqrt(1 - (1 - s) * (1 - s));
     };
     // Strates de la face coupée : herbe et racines, humus, terre brune, argile claire, lit de cailloux.
@@ -745,15 +755,18 @@
     const uvMurXY = (x, y) => [x * 0.45, y * 0.45];
     const matCoupe = new THREE.MeshStandardMaterial({ map: carteCoupe, normalMap: T_coupe.normale, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, roughness: 0.97, metalness: 0 });
     matCoupe.onBeforeCompile = (sh) => {
-      sh.uniforms.uNuit = U.uNuit; sh.uniforms.tLit = { value: T.litiere.carte };
+      sh.uniforms.uNuit = U.uNuit; sh.uniforms.tLit = { value: T.litiere.carte }; sh.uniforms.tGal = { value: T.galerie.carte };
       sh.vertexShader = 'attribute vec2 aCav; varying vec2 vCav; varying vec3 vRfC;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + GLSL_MONDE() + '\n vCav = aCav; vRfC = rfMonde.xyz;');
-      sh.fragmentShader = 'uniform float uNuit; uniform sampler2D tLit; varying vec2 vCav; varying vec3 vRfC;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform float uNuit; uniform sampler2D tLit, tGal; varying vec2 vCav; varying vec3 vRfC;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
+          // parois intérieures : terre tassée et lissée (comme une galerie), distincte des strates de la face coupée
+          vec3 rfGal = texture2D(tGal, vec2(vRfC.x * 0.5 + vRfC.z * 0.35, vRfC.y * 0.5)).rgb;
+          diffuseColor.rgb = mix(diffuseColor.rgb, rfGal * vec3(0.78, 0.7, 0.62), smoothstep(0.1, 0.8, vCav.x) * 0.75);
           vec3 rfLit = texture2D(tLit, vRfC.xz * vec2(0.9, 1.4)).rgb;
-          diffuseColor.rgb = mix(diffuseColor.rgb, rfLit * vec3(1.0, 0.85, 0.6) * 0.8, vCav.y);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, rfLit * vec3(1.15, 0.95, 0.6), clamp(vCav.y * 1.3, 0.0, 1.0));`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           // lumière renvoyée par la terre dans les chambres (chaude), et lueur des terriers la nuit
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.6) * vCav.x * 0.10;
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.78, 0.55) * (vCav.x * 0.2 + vCav.y * 0.15);
           totalEmissiveRadiance += vec3(1.0, 0.6, 0.28) * uNuit * (0.4 * vCav.x + 0.015) * diffuseColor.rgb * 4.0;`);
     };
     matCoupe.customProgramCacheKey = () => 'rfCoupe';
@@ -770,10 +783,10 @@
         // plafond des cavités plus sombre que le sol ; fond plus sombre que le bord
         const plafond = d > 0 ? clamp(-champ(x, y - 0.25) < 0 ? 0 : 1) : 0;
         const haut = d > 0 ? lisse(0.0, 0.6, -champ(x, y + 0.35) < 0 ? 0.6 : 0) : 0;
-        const ao = (1 - 0.7 * Math.pow(dn, 0.7)) * (1 - 0.35 * haut);
+        const ao = (1 - 0.58 * Math.pow(dn, 1.3)) * (1 - 0.28 * haut);
         const dIn = -champ(x, y);
         // litière : bas des chambres (pas les galeries étroites)
-        const sol = d > 0.02 ? clamp(1 - (y - (y < 2 ? 0.3 : 2.5)) / 0.32) * lisse(0.02, 0.25, d) * (y < 1.4 || (y > 2.3 && y < 3.6) ? 1 : 0) : 0;
+        const sol = d > 0.02 ? clamp(1 - (y - (y < 2.3 ? 0.25 : 2.65)) / 0.3) * lisse(0.02, 0.25, d) * (y < 2.0 || (y > 2.5 && y < 4.4) ? 1 : 0) : 0;
         cav.push(lisse(0.05, 0.6, d / PROF), sol * 0.85);
         const ss = sousSol(y);
         if (PANO) { const w = (0.92 + 0.08 * (1 - d / PROF)) * ss; return [x, y, ZC - d, x / 8, vPano(y, hT), ao * w, ao * w * 0.97, ao * w * 0.93]; }
@@ -1227,7 +1240,7 @@
     vegetation('litiere', Math.round(900 * qualiteVeg), matPaille, () => {
       const c = cellules[Math.floor(alea() * cellules.length)];
       const pet = alea() < 0.3;
-      const x = pet ? c.x0 + c.s * 2.05 + (alea() - 0.5) * 0.9 : c.x0 + (alea() * 2 - 1) * (c.hw - 0.25);
+      const x = pet ? c.x0 + c.s * 2.15 + (alea() - 0.5) * 0.9 : c.x0 + (alea() * 2 - 1) * (c.hw - 0.25);
       const z = ZC - 0.2 - alea() * (PROF - 0.35);
       const h = 0.1 + alea() * 0.08;
       return { x, y: c.yF - 0.03, z, r: alea() * TAU, l: 0.45, h, col: Math.floor(alea() * 4), t: teinte(false) };
@@ -1575,7 +1588,7 @@
     cellules.forEach((c, ci) => {
       const yF = c.yF;
       const cel = (x, y) => pt(x, y, ZN, 'cellule', { cellule: c.id });
-      const ic = cel(c.x0, yF + 0.02), ip = cel(c.x0 + c.s * 2.05, yF + 0.02), ir = cel(c.reserve.x, c.reserve.y);
+      const ic = cel(c.x0, yF + 0.02), ip = cel(c.x0 + c.s * 2.15, yF + 0.02), ir = cel(c.reserve.x, c.reserve.y);
       lier(ic, ip, 'tube'); lier(ic, ir, 'tube');
       let porte;
       if (c.rangee === 0) {
@@ -1586,7 +1599,7 @@
         lier(porte, devant, 'tube'); // sous la peau du talus
         pied.push(devant);
       } else {
-        const g1 = cel(c.x0 + c.s * 0.55, yF + 0.62);
+        const g1 = cel(c.x0 + c.s * 0.6, yF + 1.2);
         porte = pt(c.xt, hautCoupe(c.xt) - 0.12, ZN, 'porte', { cellule: c.id });
         const dehors = pt(c.xt, hautPlateau(c.xt, ZC - 1.9), ZC - 1.9, 'sol');
         lier(ic, g1, 'tube'); lier(g1, porte, 'tube'); lier(porte, dehors, 'walk');
@@ -1595,8 +1608,8 @@
       const places = [];
       for (let k = 0; k < 7; k++) { const f = k / 6; places.push({ x: c.x0 + (f - 0.5) * 2 * (c.hw - 0.38), y: yF + 0.02, z: ZN + (k % 2 ? 0.26 : -0.22) }); }
       const petits = [];
-      for (let k = 0; k < 3; k++) petits.push({ x: c.x0 + c.s * 2.05 + (k - 1) * 0.32, y: yF + 0.02, z: ZN + (k % 2 ? 0.2 : -0.15) });
-      const xa = Math.min(c.x0 - c.hw, c.x0 + c.s * 2.05 - 0.6), xb = Math.max(c.x0 + c.hw, c.x0 + c.s * 2.05 + 0.6);
+      for (let k = 0; k < 3; k++) petits.push({ x: c.x0 + c.s * 2.15 + (k - 1) * 0.32, y: yF + 0.02, z: ZN + (k % 2 ? 0.2 : -0.15) });
+      const xa = Math.min(c.x0 - c.hw, c.x0 + c.s * 2.15 - 0.6), xb = Math.max(c.x0 + c.hw, c.x0 + c.s * 2.15 + 0.6);
       c.pub = {
         id: c.id, nom: 'Terrier ' + (ci + 1), famille: null, etage: c.rangee, entree: porte, point: ic,
         centre: { x: c.x0, y: yF + c.hh, z: ZN }, rayon: c.hw + 0.9, sol: yF, places, petits, reserve: c.reserve,
@@ -1692,8 +1705,8 @@
     function creuser(id, niveau) {
       const c = cellules.find((q) => q.id === id); if (!c) return;
       const k = clamp(Math.floor(niveau || 0), 0, 4); if (k <= (c.creuse || 0)) return; c.creuse = k;
-      c.forme.hw = c.hwBase + 0.12 * k; c.forme.hh = c.hhBase + 0.03 * k;
-      if (k >= 3 && !c.alcove) { c.alcove = { t: 'b', x: c.x0 - c.s * 0.2, y: c.yF + 2 * c.hhBase + 0.28, hw: 0.55, hh: 0.26, r: 0.24 }; formes.push(c.alcove); }
+      c.forme.hw = c.hwBase + 0.12 * k; c.forme.H = c.HBase + 0.05 * k;
+      if (k >= 3 && !c.alcove) { c.alcove = { t: 'v', x: c.x0 - c.s * 0.25, y0: c.yF + c.HBase - 0.05, hw: 0.5, H: 0.5 }; formes.push(c.alcove); }
       majMur(c.x0 - 4.2, c.x0 + 4.2);
       const pub = c.pub; if (pub) {
         while (pub.places.length < 7 + k) { const n = pub.places.length; pub.places.push({ x: c.x0 + ((n % 2 ? 1 : -1) * (c.forme.hw - 0.3)), y: c.yF + 0.02, z: ZN + (n % 2 ? -0.1 : 0.12) }); }
@@ -1775,7 +1788,7 @@
     }
     // obstacles au sol : l'eau (sauf au gué et au pont), troncs, rochers
     for (let x = -XC - 4; x <= XC + 4; x += 0.9) { if (Math.abs(x - xg) < 0.9 || Math.abs(x - xPont) < 0.9) continue; obstacles.push({ x, z: lit(x), r: largeur(x) * 0.85 }); }
-    let kCoupe = 0, temps = 0;
+    let kCoupe = 0, temps = 0, ombresCoupees = false;
     const tAnim = { t: 0 };
     function animer(dt, t, h) {
       dt = Math.min(dt || 0, 0.1); temps = t ?? temps + dt;
@@ -1822,7 +1835,12 @@
       coupe(k) {
         kCoupe = clamp(k); U.uCoupe.value = kCoupe;
         // coupe ouverte : le houppier du vieux chêne ne fait plus d'ombre sur la face coupée
-        const f = racine.getObjectByName('feuillage-chene'); if (f) f.castShadow = kCoupe < 0.5;
+        // coupe ouverte : rien du décor ne porte d'ombre sur la face coupée (troncs, houppiers, agrès) ; la coupe reste lisible
+        const ouverte = kCoupe >= 0.5;
+        if (ouverte !== ombresCoupees) {
+          ombresCoupees = ouverte;
+          racine.traverse((o) => { if (!o.isMesh) return; if (o.userData.ombreOrig === undefined) o.userData.ombreOrig = o.castShadow; o.castShadow = ouverte ? false : o.userData.ombreOrig; });
+        }
         // l'eau (transparente) apparaissait en trait sombre au ras de la coupe dans la vue Dedans : on la retire quand la coupe est ouverte
         const e = racine.getObjectByName('eau'); if (e) e.visible = kCoupe < 0.6;
       },

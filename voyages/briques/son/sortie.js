@@ -37,6 +37,10 @@
     { id: 'cathedrale', nom: 'Cathédrale', duree: 4.8, amorti: 0.3, premieres: [[0.045, 0.4], [0.071, 0.3], [0.103, 0.22]] },
     // en plein air : peu de diffusion, quelques échos francs (la lisière, l'autre rive) puis une traîne sourde
     { id: 'plein-air', nom: 'Plein air', duree: 2.6, amorti: 0.75, diffus: 0.35, premieres: [[0.21, 0.32], [0.36, 0.2], [0.58, 0.14], [0.83, 0.08]] },
+    // sous la mer : prédélai long (le son va loin avant de revenir), aigus éteints presque tout de suite
+    // (clair seulement à 0,5 dans les premières centaines de millisecondes, puis sourd), traîne sombre et lente,
+    // deux rebonds très faibles (la surface, le fond)
+    { id: 'sous-la-mer', nom: 'Sous la mer', duree: 5.6, amorti: 0.92, diffus: 0.9, predelai: 0.085, eclat: 0.5, chute: 0.07, premieres: [[0.3, 0.1], [0.55, 0.06]] },
   ];
   function hasardGraine(n) { let f = n >>> 0; return () => { f += 1831565813; let l = f; l = Math.imul(l ^ (l >>> 15), l | 1); l ^= l + Math.imul(l ^ (l >>> 7), l | 61); return ((l ^ (l >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -44,20 +48,20 @@
   // s'éteignent plus vite que les graves (filtre passe-bas qui se referme), premières réflexions.
   function reponse(ctx, id) {
     const S = SALLES.find((x) => x.id === id) || SALLES[1];
-    const fe = ctx.sampleRate, n = Math.floor(fe * S.duree), buf = ctx.createBuffer(2, n, fe);
+    const fe = ctx.sampleRate, pre = Math.floor(fe * (S.predelai || 0)), n = Math.floor(fe * S.duree) + pre, buf = ctx.createBuffer(2, n, fe);
     for (let c = 0; c < 2; c++) {
       const d = buf.getChannelData(c), h = hasardGraine(31 + c * 17);
       let lp = 0;
       const diffus = S.diffus == null ? 1 : S.diffus;
-      for (let i = 0; i < n; i++) {
-        const t = i / fe, env = Math.exp((-6.91 * t) / S.duree) * Math.min(1, t / 0.006);
+      for (let i = pre; i < n; i++) {
+        const t = (i - pre) / fe, env = Math.exp((-6.91 * t) / S.duree) * Math.min(1, t / 0.006);
         // coefficient du passe-bas : clair au début, de plus en plus sourd (d'autant plus que la salle amortit)
-        const amin = 0.6 * (1 - S.amorti) + 0.05, alpha = amin + (0.9 - amin) * Math.exp(-t / (S.duree * 0.35));
+        const amin = 0.6 * (1 - S.amorti) + 0.05, alpha = amin + ((S.eclat || 0.9) - amin) * Math.exp(-t / (S.duree * (S.chute || 0.35)));
         lp += alpha * ((h() * 2 - 1) - lp);
         d[i] = lp * env * diffus * 1.6;
       }
       for (const [t, g] of S.premieres) {
-        const i = Math.floor((t + (c ? 0.0037 : 0)) * fe);
+        const i = Math.floor((t + (S.predelai || 0) + (c ? 0.0037 : 0)) * fe);
         if (i < n) { d[i] += g * (c ? 0.9 : 1); if (i + 1 < n) d[i + 1] += g * 0.4; }
       }
     }

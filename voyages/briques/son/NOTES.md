@@ -7,6 +7,7 @@ Trois briques **génériques** en scripts classiques (aucune dépendance, aucune
 | `analyse-son.js` | analyse musicale, hors ligne et en direct (global `ANALYSE_SON`) | 69 Ko |
 | `musiques.js` | musiques de l'appareil : séquenceur à six styles, six spectacles, cinq démos, Orbites, clavier polyphonique (global `MUSIQUES`) | 48 Ko |
 | `sortie.js` | sortie audio commune : égaliseur, compresseur, limiteur, réverbération calculée, nivellement (global `SORTIE_AUDIO`) | 12 Ko |
+| `nappe.js` | nappe d'ambiance : eau qui suit la profondeur, souffle, pression, grondement de poussée (global `NAPPE`) ; banc `nappe-banc.html` | 7 Ko |
 | `son-banc.html` | banc d'essai : fabriquer une musique, l'analyser, voir les temps et les sections, l'écouter par la sortie, le clavier | 17 Ko |
 
 D'après : le moteur d'écoute de Sillage (analyse, démos, clavier), le synthétiseur de Lumière (`lib/audio.ts`, six styles), Résonance (Orbites, mixage). **Meyda et pitchy ne sont pas embarqués** : leurs deux calculs utiles (les MFCC, la hauteur par la méthode de McLeod) sont réécrits dans `analyse-son.js` en une centaine de lignes, sur la même transformée de Fourier ; Tonal (gammes du clavier) est remplacé par cinq listes de classes de hauteur. Aucun fichier de licence à joindre.
@@ -98,7 +99,7 @@ SORTIE_AUDIO.sonie(buffer) → LUFS   SORTIE_AUDIO.crete(buffer) → dBFS   SORT
 
 Chaîne : préampli (avec réserve automatique de la moitié de la plus forte remontée d'égaliseur, comme Résonance) → étagère des basses (95 Hz) → égaliseur 10 bandes (31 Hz–16 kHz, ±12 dB, 7 préréglages de Résonance) → largeur (matrice gauche/droite, 0 = mono, 200 % = élargi) → direct + écho (retard réinjecté à 32 %, adouci à 3,8 kHz) + réverbération → compresseur (seuil et rapport selon un seul curseur, avec un peu de compensation) → **limiteur** (−1,5 dBFS, rapport 20, attaque 1 ms) → **plafond doux** (courbe linéaire jusqu'à 0,8 puis tangente hyperbolique vers 0,966 ; sans suréchantillonnage, donc strict : aucun échantillon au-delà de −0,3 dBFS).
 
-**Réverbérations calculées** (aucun fichier) : Studio (0,55 s), Salle de concert (1,95 s), Cathédrale (4,8 s), **Plein air** (peu de diffusion, quatre échos francs à 0,21, 0,36, 0,58 et 0,83 s — la lisière, l'autre rive — puis une traîne sourde, pour les feux) ; bruit décorrélé par canal, décroissance de 60 dB sur la durée, aigus qui s'éteignent plus vite (passe-bas qui se referme), premières réflexions.
+**Réverbérations calculées** (aucun fichier) : Studio (0,55 s), Salle de concert (1,95 s), Cathédrale (4,8 s), **Sous la mer** (5,6 s ; prédélai de 85 ms, aigus éteints presque aussitôt, traîne sombre, deux rebonds très faibles à 0,3 et 0,55 s : la surface et le fond ; ajoutée pour Abysses), **Plein air** (peu de diffusion, quatre échos francs à 0,21, 0,36, 0,58 et 0,83 s — la lisière, l'autre rive — puis une traîne sourde, pour les feux) ; bruit décorrélé par canal, décroissance de 60 dB sur la durée, aigus qui s'éteignent plus vite (passe-bas qui se referme), premières réflexions.
 
 **Nivellement** : sonie intégrée façon BS.1770 (pondération K par deux biquadratiques, blocs de 400 ms au pas de 100 ms, seuil absolu −70 LUFS, relatif −10 LU).
 
@@ -138,3 +139,9 @@ Aucune valeur non numérique dans les rendus, zéro erreur console, zéro requê
 - `sortie.js` sert aux feux d'artifice (détonations et musique du compositeur ensemble) : crête −0,55 dBFS, aucun échantillon écrêté, pour un marron, douze éclats et une musique à 0 dBFS (sans elle : +3,6 dBFS, 241 écrêtés).
 - `analyse-son.js` sert au compositeur (tempo, vrais temps, sections, attaques fortes, enveloppe ; résumé gardé avec la musique en IndexedDB).
 
+
+## Ajouts (Abysses, étape P1)
+
+- **`sortie.js` : salle `sous-la-mer`** (`SORTIE_AUDIO.reponse(ctx, 'sous-la-mer')`, ou `salle: 'sous-la-mer'` dans les réglages). Trois champs nouveaux dans la description d'une salle, sans effet sur les autres : `predelai` (s, silence avant la traîne), `eclat` (clarté initiale du filtre de traîne, 0,9 par défaut), `chute` (vitesse à laquelle les aigus s'éteignent, fraction de la durée, 0,35 par défaut). Les quatre salles d'origine rendent exactement la même réponse qu'avant.
+- **`nappe.js`** (A9 du plan d'Abysses : la sonorisation de pilotage devient une brique) : `NAPPE.creer(contexte, { destination })` ; `n.regler({ profondeur 0..1, poussee 0..1,3, virage -1..1, note (Hz), creux 0..1, eau, niveau, grave })` à appeler à chaque dixième de seconde ; `n.noeuds`, `n.detruire()`. Constantes de temps, filtres et gains de l'hydrophone d'Abysses, qui l'emploie. Utile à Astéria (vol), Nimbus (vol dans les nuages), au sable (grondement). Mesure hors ligne (banc, 12 s, par la sortie à compresseur 50 et ajustement −3 dB) : crête −3,2 dBFS, aucun échantillon écrêté, −16,2 LUFS (profondeur 0,3, poussée 0,3).
+- Rappel : le son n'a pas été écouté.

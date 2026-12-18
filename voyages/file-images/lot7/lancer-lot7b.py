@@ -2,7 +2,7 @@ import re,os,subprocess,sys,concurrent.futures as cf
 B='/tmp/claude-0/s/515063359715/scratchpad/codex/images/lot7b'
 G='/tmp/claude-0/s/515063359715/scratchpad/codex/images/lot7/_scripts/gen.sh'
 jobs=[]
-for f in ['FILE-agent2.md','FILE-agent3.md','FILE-agent1.md']:
+for f in ['FILE-agent2.md','FILE-abysses.md','FILE-agent3.md','FILE-agent1.md']:
     for l in open(os.path.join(B,f)):
         l=l.strip()
         if not l or l.startswith('#'): continue

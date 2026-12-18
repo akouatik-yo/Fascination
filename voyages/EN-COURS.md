@@ -12,7 +12,7 @@ maj : 18/12/2026 16:11 (Paris)
 - **Arachnofolies livré** (18/12 16 h) : autonome 5,5 Mo poussé.
 - **Aquarêve livré** (18/12 13 h 30) : autonome 2,27 Mo poussé ; briques `aquarelle/` et `inclinaison/`.
 - 18/12 16 h : Aquarêve et Arachnofolies livrés ; aucun agent en cours. Attendre les retours du commanditaire (exploration en profondeur des deux modules) et le prochain module.
-- **Refuge vivant** (18/12 18 h 30) : analyse faite (scratchpad `refuge/PLAN.md`, `BRIEF.md` prime) ; choix tranchés (fusion N → 1 + N − 1 petits, population constante, refuge intime, langue seulement écoutée) ; vague 1 faite et commitée (18/12 20 h 30) ; 24 images générées ; vague 2 (intégration) lancée avec les 6 mêmes agents (BRIEF-V2.md).
+- **Refuge vivant** (18/12 18 h 30) : analyse faite (scratchpad `refuge/PLAN.md`, `BRIEF.md` prime) ; choix tranchés (fusion N → 1 + N − 1 petits, population constante, refuge intime, langue seulement écoutée) ; vague 1 faite et commitée (18/12 20 h 30) ; 24 images générées ; vague 2 faite (18/12 22 h 10) ; vague 3 (finitions R, F, D, L) lancée (BRIEF-V3.md) ; puis assemblage final par I.
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état

@@ -230,7 +230,7 @@
       const v = cam.vue;
       const bx = (bornes.x0 + bornes.x1) / 2, bz = (bornes.z0 + bornes.z1) / 2;
       const sug = decor && decor.cameras && decor.cameras[v];
-      if (sug && sug.position && sug.cible && (v === 'village' || v === 'bauge' || (v === 'coupe' && !portrait))) {
+      if (sug && sug.position && sug.cible && (v === 'village' || v === 'bauge')) {
         const P0 = sug.position, T0 = sug.cible;
         const dx = P0.x - T0.x, dy = P0.y - T0.y, dz = P0.z - T0.z, dh = Math.hypot(dx, dz), d0 = Math.hypot(dx, dy, dz);
         cam.cfov = sug.fov || 30; cam.ctangage = Math.atan2(dy, dh); cam.clacet = Math.atan2(dx, dz);
@@ -252,22 +252,28 @@
         if (cam.position) cam.ct.set(cam.position.x, cam.position.y || 0.5, cam.position.z);
         else cam.ct.set(bx, (bornes.y0 + bornes.y1) * 0.28, mix(bornes.z0, bornes.z1, portrait ? 0.3 : 0.4));
       } else if (v === 'coupe') {
-        cam.ctangage = 0.1; cam.clacet = 0; cam.cfov = 22;
+        // la coupe en grand : on cadre les rangées de terriers / de niches en HAUTEUR (elles remplissent l'écran, en
+        // portrait comme en paysage) ; on glisse de côté pour parcourir le village. Le plan proche écarte ce qui est devant.
+        cam.ctangage = 0.08; cam.clacet = 0; cam.cfov = 22;
         const pl = decor && decor.plan;
-        const b = pl ? { x0: pl.x0, x1: pl.x1, y0: pl.y0, y1: pl.y1, z: pl.z } : cellulesBoite || { x0: bornes.x0, x1: bornes.x1, y0: 0, y1: 5, z: bornes.z0 };
-        const w = portrait ? 7.5 : (b.x1 - b.x0 + 2), h = (b.y1 - b.y0 + 2.2);
-        cam.cd = distancePour(w, h, 22) * cam.zoom;
+        const cb = cellulesBoite;
+        const b = cb ? { x0: cb.x0, x1: cb.x1, y0: cb.y0, y1: cb.y1, z: pl && Number.isFinite(pl.z) ? pl.z : cb.z }
+          : pl ? { x0: pl.x0, x1: pl.x1, y0: pl.y0, y1: pl.y1, z: pl.z } : { x0: bornes.x0, x1: bornes.x1, y0: 0, y1: 5, z: bornes.z0 };
+        const hv = (b.y1 - b.y0 + 1.1) / 0.84;                       // hauteur vue : les rangées + une marge (et la barre du bas)
+        const vf = THREE.MathUtils.degToRad(22);
+        let d = hv / 2 / Math.tan(vf / 2);
+        const largeurVue = hv * camera.aspect;
+        if (largeurVue > b.x1 - b.x0 + 3) d = distancePour(b.x1 - b.x0 + 3, hv, 22);   // très large écran : tout tient
+        cam.cd = d * cam.zoom;
         if (cam.position) cam.ct.set(cam.position.x, cam.position.y || (b.y0 + b.y1) / 2, b.z);
         else {
           let x = (b.x0 + b.x1) / 2;
-          if (portrait && decor && decor.cellules && decor.cellules.length) {
-            // en portrait, on ouvre sur la cellule la plus proche du milieu (pas sur un pan de roche vide)
+          if (decor && decor.cellules && decor.cellules.length && largeurVue < b.x1 - b.x0) {
+            // on ouvre sur la cellule la plus proche du milieu (pas sur un pan de roche vide)
             let best = 1e9; for (const c of decor.cellules) { const p = centreCellule(c); if (Math.abs(p.x - x) < Math.abs(best - x)) best = p.x; }
-            x = best;
+            x = clamp(best, b.x0 + largeurVue / 2 - 0.5, b.x1 - largeurVue / 2 + 0.5);
           }
-          let y = (b.y0 + b.y1) / 2 + 0.2;
-          if (portrait) { const demi = cam.cd * Math.tan(THREE.MathUtils.degToRad(cam.cfov) / 2); y = Math.max(y, b.y0 - 0.4 + demi); }
-          cam.ct.set(x, y, b.z);
+          cam.ct.set(x, (b.y0 + b.y1) / 2 - hv * 0.07, b.z);   // un peu plus haut à l'écran : les boutons du bas ne cachent pas les planchers
         }
       } else if (v === 'famille' || v === 'refuge') {
         cam.cfov = 24;
@@ -512,8 +518,10 @@
       if (decor.cellules && decor.cellules.length) {
         const b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z: 0 };
         for (const c of decor.cellules) {
-          const p = centreCellule(c), r = c.rayon || 1;
-          b.x0 = Math.min(b.x0, p.x - r); b.x1 = Math.max(b.x1, p.x + r); b.y0 = Math.min(b.y0, p.y - 0.6); b.y1 = Math.max(b.y1, p.y + 0.8); b.z += p.z;
+          const p = centreCellule(c), r = c.rayon || 1, cb = c.bornes;
+          if (cb && Number.isFinite(cb.y0)) { b.x0 = Math.min(b.x0, cb.x0); b.x1 = Math.max(b.x1, cb.x1); b.y0 = Math.min(b.y0, cb.y0 - 0.15); b.y1 = Math.max(b.y1, cb.y1 + 0.35); }
+          else { b.x0 = Math.min(b.x0, p.x - r); b.x1 = Math.max(b.x1, p.x + r); b.y0 = Math.min(b.y0, p.y - 0.6); b.y1 = Math.max(b.y1, p.y + 0.8); }
+          b.z += p.z;
         }
         b.z /= decor.cellules.length; cellulesBoite = b;
         bornes.y1 = Math.max(bornes.y1, b.y1 + 1);

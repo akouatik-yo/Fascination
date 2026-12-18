@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Banc des nappes</title>
+<!-- Banc autonome des toiles non orbiculaires (agélène, linyphie, atype, théridion, argyronète).
+     Paramètres d'adresse : ?scene=agelene|linyphie|atype|theridion|argyronete&img=<dossier des décors>&nuit=1&masquer=1&rosee=0.6&q=0|1|2 -->
+<style>
+:root{--fond:#0b0f0a;--encre:#f3ead6;--doux:rgba(243,234,214,.62);--verre:rgba(14,18,12,.62);--bord:rgba(243,234,214,.16);--or:#e8c27a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--fond:#0b0f0a}}
+:root[data-theme="dark"]{--fond:#0b0f0a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--fond);color:var(--encre);font:14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#haut{position:fixed;top:max(10px,env(safe-area-inset-top));left:16px;right:16px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+#haut button,#dock button,#dock label{pointer-events:auto;background:var(--verre);color:var(--encre);border:1px solid var(--bord);border-radius:999px;padding:7px 11px;font:inherit;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#haut button.on,#dock button.on{border-color:var(--or);color:var(--or)}
+#statut{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 84px);left:16px;right:16px;font-style:italic;color:var(--doux);text-shadow:0 1px 3px #000;pointer-events:none}
+#titre{font-weight:600;color:var(--encre);font-style:normal;display:block}
+#dock{position:fixed;left:16px;right:16px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#dock label{display:flex;align-items:center;gap:6px}
+#dock input[type=range]{width:84px;accent-color:var(--or)}
+#fps{position:fixed;right:16px;top:calc(max(10px,env(safe-area-inset-top)) + 84px);font:11px ui-monospace,monospace;color:var(--doux)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Scène"></canvas>
+<div id="haut"></div>
+<div id="statut"><span id="titre"></span><span id="txt"></span></div>
+<div id="fps"></div>
+<div id="dock"></div>
+<script src="ar-nappes.js"></script>
+<script src="ar-terriers.js"></script>
+<script>
+'use strict';
+(() => {
+  const Q = new URLSearchParams(location.search);
+  const IMG = Q.get('img') || 'images/';
+  const SCENES = [
+    { id: 'agelene', nom: 'Agélène', fab: () => NAPPES.Agelene, img: 'ar-agelene.png' },
+    { id: 'linyphie', nom: 'Linyphie', fab: () => NAPPES.Linyphie, img: 'ar-linyphie.png' },
+    { id: 'atype', nom: 'Atype', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Atype, img: 'ar-atype-coupe.png' },
+    { id: 'theridion', nom: 'Théridion', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Theridion, img: 'ar-theridion.png' },
+    { id: 'argyronete', nom: 'Argyronète', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Argyronete, img: 'ar-argyronete.png' },
+  ];
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  let scene = null, courant = null, W = 1, H = 1, dpr = 1;
+  const reg = { rosee: +(Q.get('rosee') || 0.6), vent: 0.25, nuit: Q.get('nuit') === '1', masquer: Q.get('masquer') === '1', qualite: +(Q.get('q') || 1) };
+  function taille() {
+    W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); if (scene) scene.redim(W, H, dpr);
+  }
+  addEventListener('resize', taille);
+  const haut = document.getElementById('haut'), dock = document.getElementById('dock');
+  SCENES.forEach(s => { const b = document.createElement('button'); b.textContent = s.nom; b.dataset.id = s.id; b.onclick = () => ouvrir(s.id); haut.append(b); });
+  function ouvrir(id) {
+    const s = SCENES.find(x => x.id === id) || SCENES[0], C = s.fab(); if (!C) return;
+    if (scene) scene.detruire();
+    scene = new C({ fond: IMG + s.img, graine: 1234, reglages: Object.assign({}, reg), auto: Q.get('auto') !== '0' }); courant = s;
+    taille();
+    [...haut.children].forEach(b => b.classList.toggle('on', b.dataset.id === s.id));
+    document.getElementById('titre').textContent = scene.nom + ' — ' + scene.latin;
+    dock.innerHTML = '';
+    for (const a of scene.actions) { const b = document.createElement('button'); b.textContent = a.nom; b.dataset.id = a.id; b.onclick = () => { scene.action(a.id); maj(); }; dock.append(b); }
+    const curseur = (nom, cle) => { const l = document.createElement('label'); l.textContent = nom; const i = document.createElement('input'); i.type = 'range'; i.min = 0; i.max = 1; i.step = 0.01; i.value = reg[cle]; i.oninput = () => { reg[cle] = +i.value; scene.regler(cle, reg[cle]); }; l.append(i); dock.append(l); };
+    curseur('Rosée', 'rosee'); curseur('Vent', 'vent');
+    const bascule = (nom, cle) => { const b = document.createElement('button'); b.textContent = nom; b.classList.toggle('on', reg[cle]); b.onclick = () => { reg[cle] = !reg[cle]; scene.regler(cle, reg[cle]); b.classList.toggle('on', reg[cle]); }; dock.append(b); };
+    bascule('Nuit', 'nuit'); bascule('Masquer les araignées', 'masquer');
+    maj(); history.replaceState(null, '', '?' + new URLSearchParams(Object.assign(Object.fromEntries(Q), { scene: s.id })).toString());
+  }
+  function maj() { [...dock.querySelectorAll('button[data-id]')].forEach(b => b.classList.toggle('on', scene.mode === b.dataset.id)); }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); scene && scene.pointeur('down', e.pointerId, e.clientX, e.clientY); });
+  cv.addEventListener('pointermove', e => scene && scene.pointeur('move', e.pointerId, e.clientX, e.clientY));
+  cv.addEventListener('pointerup', e => scene && scene.pointeur('up', e.pointerId, e.clientX, e.clientY));
+  cv.addEventListener('pointercancel', e => scene && scene.pointeur('cancel', e.pointerId, e.clientX, e.clientY));
+  cv.addEventListener('wheel', e => { e.preventDefault(); scene && scene.roue(e.deltaY); }, { passive: false });
+  let last = performance.now(), fpsT = 0, fpsN = 0;
+  const txt = document.getElementById('txt'), fps = document.getElementById('fps');
+  function boucle(now) {
+    requestAnimationFrame(boucle);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!scene) return;
+    scene.pas(dt); scene.dessiner(ctx);
+    txt.textContent = scene.statut();
+    fpsN++; fpsT += dt; if (fpsT > 1) { fps.textContent = Math.round(fpsN / fpsT) + ' i/s'; fpsN = 0; fpsT = 0; }
+  }
+  // accès pour les essais automatiques
+  window.BANC = { get scene() { return scene; }, ouvrir, reg };
+  ouvrir(Q.get('scene') || 'agelene');
+  requestAnimationFrame(boucle);
+})();
+</script>
+</body>
+</html>

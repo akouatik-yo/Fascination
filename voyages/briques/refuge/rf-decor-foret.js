@@ -339,8 +339,8 @@
         const lignes = [0, 2, 2, 1]; // chêne, pommier, merisier, noisetier
         lignes.forEach((ligne, gi) => {
           const ox = (gi % 2) * W / 2, oy = Math.floor(gi / 2) * W / 2, S = W / 2;
-          for (let k = 0; k < 26; k++) { // rameaux en bouquet autour du centre de la case
-            const col = Math.floor(al() * 3), a = k * 2.39996 + al() * 0.4, d = S * (0.05 + Math.sqrt(al()) * 0.27), sc = S / cs * (0.24 + al() * 0.1);
+          for (let k = 0; k < 9; k++) { // quelques rameaux entiers en bouquet, les bords de la case restent vides (pas de silhouette carrée)
+            const col = Math.floor(al() * 3), a = k * 2.39996 + al() * 0.4, d = S * (0.03 + Math.sqrt(al()) * 0.12), sc = S / cs * (0.46 + al() * 0.12);
             c.save(); c.translate(ox + S / 2 + Math.cos(a) * d, oy + S / 2 + Math.sin(a) * d); c.rotate(a + Math.PI / 2 + (al() - 0.5) * 0.6);
             c.filter = `brightness(${0.75 + al() * 0.35})`;
             c.drawImage(src, col * cs, ligne * cs, cs, cs, -cs * sc / 2, -cs * sc * 0.85, cs * sc, cs * sc);
@@ -560,7 +560,16 @@
           ${dissoluble ? `vec3 rfW = (modelMatrix * vec4(rfBase, 1.0)).xyz; if (abs(rfW.x) < ${XC.toFixed(1)} && rfRideau(rfW) > rfSeuilRideau(uCoupe) - 0.02) transformed *= 0.0;` : ''}
         `);
       // normales arrondies : la touffe reçoit la lumière comme un volume
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + (atlas ? ' normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));'
+          // feuillage : normale du houppier sans retournement sur la face arrière (sinon taches sombres en damier)
+          : ' normal = normalize(vNormal); nonPerturbedNormal = normal;'))
+        // lumière traversante : à contre-jour, les feuilles s'allument (transmission), et un peu de lumière diffuse dans le houppier
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          #if NUM_DIR_LIGHTS > 0
+            float rfTr = pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.0), 3.0);
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.95, 1.0, 0.6) * directionalLights[0].color * rfTr * ${atlas ? '0.25' : '0.6'};
+          #endif
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * ${atlas ? '0.04' : '0.1'};`);
     };
     mat.customProgramCacheKey = () => 'rfCarte' + (dissoluble ? 'd' : '') + (atlas ? 'a' : '');
     return mat;
@@ -596,9 +605,9 @@
           brancher(q, nd, long * (niveau === 0 ? spec.ratio : 0.55) * (0.75 + alea() * 0.4), ray[k] * 0.58, niveau + 1);
         }
       }
-      if (niveau >= spec.niveaux - 0 && niveau > 0) {
-        // grappes de feuilles le long et au bout de la branche
-        const nc = spec.cartes;
+      if (niveau >= spec.niveaux - 1 && niveau > 0) {
+        // grappes de feuilles le long et au bout de la branche (moins sur les branches porteuses, pour qu'aucune ne dépasse nue)
+        const nc = niveau === spec.niveaux ? spec.cartes : Math.round(spec.cartes * 0.4);
         for (let c = 0; c < nc; c++) {
           const k = Math.min(seg, Math.floor(seg * (0.35 + alea() * 0.65)));
           const q = pts[k];
@@ -630,8 +639,9 @@
     const o = 0.75 + 0.25 * clamp(ny * 0.5 + 0.5) + (alea() - 0.5) * 0.15; // occlusion grossière (dessous plus sombre)
     const h = s * 0.5, base = P.p.length / 3;
     const C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const tr = 0.9 + alea() * 0.22, tg = 0.92 + alea() * 0.14, tb = 0.8 + alea() * 0.2; // jeunes pousses claires, feuilles plus sombres
     for (const [i, j] of C) {
-      P.sommet(cx + (ux * i + vx * j) * h, cy + vy * j * h, cz + (uz * i + vz * j) * h, nx, ny, nz, col + (i + 1) * 0.25, 1 - (row + (1 - (j + 1) * 0.5) * 0.5), o, o, o * 0.95);
+      P.sommet(cx + (ux * i + vx * j) * h, cy + vy * j * h, cz + (uz * i + vz * j) * h, nx, ny, nz, col + (i + 1) * 0.25, 1 - (row + (1 - (j + 1) * 0.5) * 0.5), o * tr, o * tg, o * tb * 0.95);
     }
     P.tri(base, base + 1, base + 2); P.tri(base, base + 2, base + 3);
   }
@@ -996,11 +1006,11 @@
 
     // ---------------------------------------------------------------- arbres (modèles instanciés)
     const MODELES = {
-      chene: { hauteur: 10, rayon: 0.55, tronc: 0.62, niveaux: 3, branches: 7, ramif: 4, ouverture: 0.72, ratio: 0.52, cartes: 9, tailleCarte: 1.9, atlas: 0, evase: true, racines: 7, depart: 0.72, monte: 0.06 },
-      chenelisiere: { hauteur: 10, rayon: 0.42, tronc: 0.5, niveaux: 2, branches: 8, ramif: 5, ouverture: 0.8, ratio: 0.6, cartes: 13, tailleCarte: 2.4, atlas: 0, evase: true },
-      pommier: { hauteur: 4.6, rayon: 0.2, tronc: 0.35, niveaux: 2, branches: 6, ramif: 4, ouverture: 1.05, ratio: 0.8, cartes: 10, tailleCarte: 1.3, atlas: 1, fruit: 0.16, evase: true },
-      merisier: { hauteur: 6.5, rayon: 0.22, tronc: 0.5, niveaux: 2, branches: 6, ramif: 4, ouverture: 0.75, ratio: 0.65, cartes: 10, tailleCarte: 1.45, atlas: 2, fruit: 0.3, monte: 0.04 },
-      noisetier: { hauteur: 4, rayon: 0.1, tronc: 0.75, niveaux: 1, branches: 9, ramif: 0, ouverture: 0.35, ratio: 0.85, cartes: 16, tailleCarte: 1.5, atlas: 3, depart: 0.05 },
+      chene: { hauteur: 10, rayon: 0.55, tronc: 0.62, niveaux: 3, branches: 7, ramif: 4, ouverture: 0.72, ratio: 0.52, cartes: 23, tailleCarte: 0.87, atlas: 0, evase: true, racines: 7, depart: 0.72, monte: 0.06 },
+      chenelisiere: { hauteur: 10, rayon: 0.42, tronc: 0.5, niveaux: 2, branches: 8, ramif: 5, ouverture: 0.8, ratio: 0.6, cartes: 34, tailleCarte: 1.1, atlas: 0, evase: true },
+      pommier: { hauteur: 4.6, rayon: 0.2, tronc: 0.35, niveaux: 2, branches: 6, ramif: 4, ouverture: 1.05, ratio: 0.8, cartes: 26, tailleCarte: 0.6, atlas: 1, fruit: 0.16, evase: true },
+      merisier: { hauteur: 6.5, rayon: 0.22, tronc: 0.5, niveaux: 2, branches: 6, ramif: 4, ouverture: 0.75, ratio: 0.65, cartes: 26, tailleCarte: 0.67, atlas: 2, fruit: 0.3, monte: 0.04 },
+      noisetier: { hauteur: 4, rayon: 0.1, tronc: 0.75, niveaux: 1, branches: 9, ramif: 0, ouverture: 0.35, ratio: 0.85, cartes: 42, tailleCarte: 0.69, atlas: 3, depart: 0.05 },
     };
     const modeles = {};
     const modele = (nom, graineM) => {
@@ -1579,7 +1589,7 @@
     const lier = (a, b, style = 'walk', o) => nav.relier(a, b, style, o);
     const marcheSol = (a, b) => {
       const A = nav.points[a], B = nav.points[b], L = Math.hypot(B.x - A.x, B.z - A.z), n = Math.max(2, Math.ceil(L / 0.5)), ch = [];
-      for (let i = 0; i <= n; i++) { const t = i / n, x = mix(A.x, B.x, t), z = mix(A.z, B.z, t); ch.push({ x, y: i === 0 ? A.y : i === n ? B.y : hauteurSol(x, z), z }); }
+      for (let i = 0; i <= n; i++) { const t = i / n, x = mix(A.x, B.x, t), z = mix(A.z, B.z, t); ch.push({ x, y: i === 0 ? A.y : i === n ? B.y : (z < ZC ? hautPlateau(x, z) : hauteurSol(x, z)), z }); } // sur la lisière : le dessus du talus
       return lier(a, b, 'walk', { chemin: ch });
     };
     // terriers : chambre, chambre des petits, réserve, galerie, seuil (porte)

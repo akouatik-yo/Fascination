@@ -34,6 +34,7 @@
   const XM = 36;        // demi-largeur du monde construit
   const ZF = 30;        // limite avant
   const NIVEAU_EAU = -0.2;
+  const YB = -4.5;      // bas de la face coupée (sous-sol)
   const BAUGE = { x: 0, z: 3.85, r: 1.55 };
   const CHENE = { x: 0, z: 0.85 };
   const TAU = Math.PI * 2;
@@ -162,13 +163,22 @@
       return [r, gg, bb, 0.4 * g + 0.3 * brin - terre * 0.3];
     }, { relief: 1.6 });
     // Terre battue des sentiers.
-    T.terre = texData(THREE, 'rf-terre-sentier', 512, (u, v) => {
-      const b = fbm(u * 6, v * 6, 11, 5, 6), g = fbm(u * 48, v * 48, 12, 2, 48);
-      const vo = voronoi(u * 12 + fbm(u * 5, v * 5, 14, 2, 5) * 0.9, v * 12, 13, 12), cail = vo[2] > 0.86 ? lisse(0.36, 0.18, vo[0] + (bruit(u * 50, v * 50, 15, 50) - 0.5) * 0.15) : 0;
-      const l = 0.75 + 0.25 * b + 0.12 * (g - 0.5);
-      let r = 0.42 * l, gg = 0.31 * l, bb = 0.2 * l;
+    // Terre de forêt des sentiers : humus brun, feuilles tombées, brindilles, petits cailloux.
+    T.terre = texData(THREE, 'rf-terre-foret', 512, (u, v) => {
+      const b = fbm(u * 6, v * 6, 11, 5, 6), g = fbm(u * 48, v * 48, 12, 2, 48), hum = lisse(0.4, 0.62, fbm(u * 3, v * 3, 16, 3, 3));
+      const vo = voronoi(u * 12 + fbm(u * 5, v * 5, 14, 2, 5) * 0.9, v * 12, 13, 12), cail = vo[2] > 0.9 ? lisse(0.3, 0.15, vo[0] + (bruit(u * 50, v * 50, 15, 50) - 0.5) * 0.15) : 0;
+      // feuilles : cellules allongées dans des directions variées
+      const fv = voronoi(u * 20, v * 20, 17, 20), ang = fv[2] * 6.283, fx = Math.cos(ang), fy = Math.sin(ang);
+      const qx = u * 20 - Math.floor(u * 20), qy = v * 20 - Math.floor(v * 20);
+      const feuille = fv[2] > 0.35 ? lisse(0.16, 0.08, fv[0] * (1 + 0.8 * Math.abs(fx * (qy - 0.5) - fy * (qx - 0.5)))) : 0;
+      const brind = Math.pow(Math.abs(Math.sin((u * 7 + v * 3 + fbm(u * 4, v * 4, 18, 2, 4)) * TAU * 2)), 60) * lisse(0.6, 0.7, bruit(u * 6, v * 6, 19, 6));
+      const l = 0.7 + 0.3 * b + 0.14 * (g - 0.5);
+      let r = mix(0.36, 0.24, hum) * l, gg = mix(0.26, 0.17, hum) * l, bb = mix(0.17, 0.11, hum) * l;
+      const ft = fv[2] * 3 % 1, fc = [mix(0.58, 0.42, ft), mix(0.36, 0.28, ft), mix(0.16, 0.12, ft)];
+      r = mix(r, fc[0] * l, feuille * 0.85); gg = mix(gg, fc[1] * l, feuille * 0.85); bb = mix(bb, fc[2] * l, feuille * 0.85);
+      r = mix(r, 0.3, brind); gg = mix(gg, 0.22, brind); bb = mix(bb, 0.14, brind);
       const om = 0.7 + 0.5 * clamp(0.5 - (vo[0] - 0.2) * 2); r = mix(r, (0.5 + vo[2] * 0.15) * om, cail); gg = mix(gg, (0.46 + vo[2] * 0.1) * om, cail); bb = mix(bb, 0.4 * om, cail);
-      return [r, gg, bb, b * 0.6 + g * 0.2 + cail * 0.5];
+      return [r, gg, bb, b * 0.5 + g * 0.2 + cail * 0.5 + feuille * 0.25 + brind * 0.3];
     }, { relief: 2.2 });
     // Galets de rivière.
     T.galets = texData(THREE, 'rf-galets', 512, (u, v) => {
@@ -207,14 +217,18 @@
     }, { relief: 2.2 });
     // Écorce (sillons verticaux).
     T.ecorce = texData(THREE, 'rf-ecorce', 512, (u, v) => {
-      const d = fbm(u * 3, v * 1, 51, 3, 3) * 2.5;
-      const sil = Math.abs(Math.sin((u * 7 + d) * Math.PI)), rid = Math.pow(sil, 0.35);
-      const pl = fbm(u * 6, v * 24, 52, 4, 6), g = fbm(u * 64, v * 64, 53, 2, 64), lich = lisse(0.66, 0.74, fbm(u * 5, v * 3, 54, 4, 5));
-      const l = (0.35 + 0.65 * rid) * (0.75 + 0.35 * pl) * (0.85 + 0.2 * g);
-      let r = 0.36 * l, gg = 0.31 * l, bb = 0.26 * l;
-      r = mix(r, 0.52 * l + 0.1, lich * 0.6); gg = mix(gg, 0.55 * l + 0.1, lich * 0.6); bb = mix(bb, 0.36 * l, lich * 0.6);
-      return [r, gg, bb, rid * 0.8 + pl * 0.2];
-    }, { relief: 4 });
+      // écorce de chêne : crêtes verticales ondulées, plaques coupées de fissures horizontales, mousse et lichen
+      const w = fbm(u * 2, v * 0.8, 50, 3, 2) * 1.6;
+      const cr = 1 - Math.abs(2 * fbm(u * 9 + w, v * 2.2, 51, 4, 9) - 1);              // crêtes
+      const plaques = lisse(0.42, 0.5, Math.abs(Math.sin((v * 11 + fbm(u * 8, v * 4, 52, 3, 8) * 1.4) * Math.PI))); // ruptures
+      const rid = Math.pow(cr, 1.6) * (0.55 + 0.45 * plaques);
+      const g = fbm(u * 70, v * 70, 53, 2, 70), lich = lisse(0.64, 0.7, fbm(u * 6, v * 4, 54, 4, 6)) * rid, mousse = lisse(0.6, 0.72, fbm(u * 3, v * 2, 55, 3, 3)) * (1 - rid * 0.6);
+      const l = (0.18 + 0.82 * rid) * (0.82 + 0.3 * g);
+      let r = 0.4 * l, gg = 0.35 * l, bb = 0.29 * l;
+      r = mix(r, 0.62 * l + 0.08, lich * 0.55); gg = mix(gg, 0.62 * l + 0.08, lich * 0.55); bb = mix(bb, 0.45 * l, lich * 0.55);
+      r = mix(r, 0.2, mousse * 0.7); gg = mix(gg, 0.3, mousse * 0.7); bb = mix(bb, 0.1, mousse * 0.7);
+      return [r, gg, bb, rid * 0.85 + g * 0.1];
+    }, { relief: 5 });
     // Roche moussue.
     T.roche = texData(THREE, 'rf-roche-moussue', 512, (u, v) => {
       const b = fbm(u * 6, v * 6, 61, 5, 6), g = fbm(u * 50, v * 50, 62, 2, 50);
@@ -457,6 +471,9 @@
       return mix(mix(mix(rfHash(i), rfHash(i + vec3(1,0,0)), f.x), mix(rfHash(i + vec3(0,1,0)), rfHash(i + vec3(1,1,0)), f.x), f.y),
                  mix(mix(rfHash(i + vec3(0,0,1)), rfHash(i + vec3(1,0,1)), f.x), mix(rfHash(i + vec3(0,1,1)), rfHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
     float rfDissout(vec3 p){ return 0.62 * rfBruit(p * 1.35) + 0.38 * rfBruit(p * 4.3 + 7.1); }
+    // rideau : la peau s'efface du haut vers le bas, bord net légèrement ondulé (jamais d'îlots)
+    float rfRideau(vec3 p){ return p.y / 4.9 + (rfBruit(p * 2.2) - 0.5) * 0.05 + sin(p.x * 0.6) * 0.012; }
+    float rfSeuilRideau(float k){ return 1.08 - k * 1.2; }
   `;
   // Position monde (avec instanciation) dans le nuanceur de sommets.
   const GLSL_MONDE = (nom = 'rfMonde') => `
@@ -475,14 +492,13 @@
       sh.uniforms.uCoupe = U.uCoupe; sh.uniforms.uTrous = U.uTrous;
       sh.vertexShader = 'varying vec3 vRfM;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + GLSL_MONDE('rfMondeD') + '\n vRfM = rfMondeD.xyz;');
       sh.fragmentShader = 'uniform float uCoupe; uniform float uTrous[8]; varying vec3 vRfM;\n' + GLSL_BRUIT + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float rfN = rfDissout(vRfM);
-        float rfSeuil = uCoupe * 1.3 - 0.14;
+        float rfH = rfRideau(vRfM), rfSeuil = rfSeuilRideau(uCoupe);
         float rfDans = step(abs(vRfM.x), ${XC.toFixed(1)});
-        if (rfDans > 0.5 && rfN < rfSeuil) discard;
-        float rfBord = rfDans * (1.0 - smoothstep(0.0, 0.07, rfN - rfSeuil)) * step(0.001, uCoupe);
+        if (rfDans > 0.5 && rfH > rfSeuil) discard;
+        float rfBord = rfDans * (1.0 - smoothstep(0.0, 0.022, rfSeuil - rfH)) * step(0.001, uCoupe);
         ${opts.trous ? `for (int i = 0; i < 8; i++) { float dx = vRfM.x - uTrous[i]; if (abs(dx) < 0.5 && vRfM.y < 0.74 - dx * dx * 1.5 && vRfM.z > ${(ZC + 0.6).toFixed(2)}) discard; }` : ''}
       `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.2, 0.11) * (0.6 + 0.8 * rfBruit(vRfM * 40.0)), rfBord);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.2, 0.12) * (0.7 + 0.5 * rfBruit(vRfM * 40.0)), rfBord * 0.85);`);
     };
     mat.customProgramCacheKey = () => 'rfDissout' + (opts.trous ? 't' : '') + (opts.cle || '');
     return mat;
@@ -541,7 +557,7 @@
           float rfPh = dot(rfBase, vec3(0.37, 0.0, 0.23));
           transformed.x += rfH * rfH * uVent * (0.07 * sin(uTemps * 1.9 + rfPh) + 0.035 * sin(uTemps * 4.3 + rfPh * 2.7));
           transformed.z += rfH * rfH * uVent * 0.04 * sin(uTemps * 1.4 + rfPh * 1.3);
-          ${dissoluble ? `vec3 rfW = (modelMatrix * vec4(rfBase, 1.0)).xyz; if (abs(rfW.x) < ${XC.toFixed(1)} && rfDissout(rfW) < uCoupe * 1.3 - 0.14) transformed *= 0.0;` : ''}
+          ${dissoluble ? `vec3 rfW = (modelMatrix * vec4(rfBase, 1.0)).xyz; if (abs(rfW.x) < ${XC.toFixed(1)} && rfRideau(rfW) > rfSeuilRideau(uCoupe) - 0.02) transformed *= 0.0;` : ''}
         `);
       // normales arrondies : la touffe reçoit la lumière comme un volume
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));');
@@ -738,12 +754,16 @@
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           // lumière renvoyée par la terre dans les chambres (chaude), et lueur des terriers la nuit
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.6) * vCav.x * 0.10;
-          totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * uNuit * vCav.x * 0.22 * diffuseColor.rgb * 4.0;`);
+          totalEmissiveRadiance += vec3(1.0, 0.6, 0.28) * uNuit * (0.4 * vCav.x + 0.015) * diffuseColor.rgb * 4.0;`);
     };
     matCoupe.customProgramCacheKey = () => 'rfCoupe';
-    const MUR = { nx: 420, ny: 56, geo: null };
+    // la face coupée descend sous le sol jusqu'à YB (sous-sol, roche mère) : l'écran haut d'un téléphone reste plein
+    const MUR = { nx: 420, ny: 68, sous: 12, geo: null };
+    const yMur = (v, hT) => { const jj = v * MUR.ny; return jj < MUR.sous ? YB * (1 - jj / MUR.sous) : (jj - MUR.sous) / (MUR.ny - MUR.sous) * hT; };
+    const vPano = (y, hT) => { if (y >= 0) return clamp(y / hT, 0.012, 0.996); const t = (-y / hT) % 0.7; return 0.012 + (t < 0.35 ? t : 0.7 - t); }; // miroir sous le sol (sans toucher le bord bas de la photo)
+    const sousSol = (y) => 1 - 0.36 * lisse(0, -4.5, y);
     const sommetMur = (u, v, cav) => {
-        const x = mix(-XC, XC, u), hT = hautCoupe(x), y = v * hT;
+        const x = mix(-XC, XC, u), hT = hautCoupe(x), y = yMur(v, hT);
         const d = profondeur(x, y);
         const col = strate(x, y, hT);
         const dn = d / PROF, dIn0 = -champ(x, y);
@@ -755,8 +775,9 @@
         // litière : bas des chambres (pas les galeries étroites)
         const sol = d > 0.02 ? clamp(1 - (y - (y < 2 ? 0.3 : 2.5)) / 0.32) * lisse(0.02, 0.25, d) * (y < 1.4 || (y > 2.3 && y < 3.6) ? 1 : 0) : 0;
         cav.push(lisse(0.05, 0.6, d / PROF), sol * 0.85);
-        if (PANO) { const w = 0.92 + 0.08 * (1 - d / PROF); return [x, y, ZC - d, x / 8, y / hT, ao * w, ao * w * 0.97, ao * w * 0.93]; }
-        return [x, y, ZC - d, x * 0.45, y * 0.45, col[0] * ao, col[1] * ao, col[2] * ao];
+        const ss = sousSol(y);
+        if (PANO) { const w = (0.92 + 0.08 * (1 - d / PROF)) * ss; return [x, y, ZC - d, x / 8, vPano(y, hT), ao * w, ao * w * 0.97, ao * w * 0.93]; }
+        return [x, y, ZC - d, x * 0.45, y * 0.45, col[0] * ao * ss, col[1] * ao * ss, col[2] * ao * ss];
     };
     function majMur(xa, xb) { // recalcule la face coupée entre xa et xb (après creusage)
       const g = MUR.geo, pos = g.attributes.position, col = g.attributes.color, ca = g.attributes.aCav, nu = MUR.nx;
@@ -777,9 +798,9 @@
       // prolongements sans cavités (au-delà de la partie coupée)
       for (const sg of [-1, 1]) {
         const Q = Paquet();
-        grille(Q, 30, 10, (u, v) => {
-          const x = sg < 0 ? mix(-XM, -XC, u) : mix(XC, XM, u), hT = hautCoupe(x), y = v * hT, col = strate(x, y, hT);
-          return PANO ? [x, y, ZC, x / 8, y / hT, 1, 0.97, 0.93] : [x, y, ZC, x * 0.45, y * 0.45, col[0], col[1], col[2]];
+        grille(Q, 30, 16, (u, v) => {
+          const x = sg < 0 ? mix(-XM, -XC, u) : mix(XC, XM, u), hT = hautCoupe(x), y = mix(YB, hT, v), col = strate(x, y, hT), ss = sousSol(y);
+          return PANO ? [x, y, ZC, x / 8, vPano(y, hT), ss, 0.97 * ss, 0.93 * ss] : [x, y, ZC, x * 0.45, y * 0.45, col[0] * ss, col[1] * ss, col[2] * ss];
         }, true);
         const gg = avecUv1(Q.geometrie(THREE, true), uvMurXY); gg.setAttribute('aCav', new THREE.Float32BufferAttribute(new Float32Array(Q.p.length / 3 * 2), 2));
         racine.add(ombres(new THREE.Mesh(gg, matCoupe)));
@@ -791,8 +812,8 @@
         for (let k = 0; k <= nu; k++) {
           const uu = k / nu, y = hT * (1 - uu), z = ZC + PEAU * Math.pow(uu, 1.3);
           const c1 = strate(x, y, hT), c0 = strate(x, 0, hT);
-          if (PANO) { Q.sommet(x, y, z, -sg, 0, 0, z / 8, y / hT, 1, 0.97, 0.93); Q.sommet(x, 0, z, -sg, 0, 0, z / 8, 0, 1, 0.97, 0.93); }
-          else { Q.sommet(x, y, z, -sg, 0, 0, z * 0.45, y * 0.45, c1[0], c1[1], c1[2]); Q.sommet(x, 0, z, -sg, 0, 0, z * 0.45, 0, c0[0], c0[1], c0[2]); }
+          if (PANO) { Q.sommet(x, y, z, -sg, 0, 0, z / 8, y / hT, 1, 0.97, 0.93); Q.sommet(x, YB, z, -sg, 0, 0, z / 8, vPano(YB, hT), 0.68, 0.66, 0.63); }
+          else { Q.sommet(x, y, z, -sg, 0, 0, z * 0.45, y * 0.45, c1[0], c1[1], c1[2]); Q.sommet(x, YB, z, -sg, 0, 0, z * 0.45, YB * 0.45, c0[0] * 0.68, c0[1] * 0.68, c0[2] * 0.68); }
         }
         for (let k = 0; k < nu; k++) {
           const a = base + k * 2;
@@ -814,7 +835,6 @@
       const mousse = lisse(0.55, 0.7, fbm(x * 0.25, z * 0.25, 532, 3)) * 0.8;
       return [1 - terre, terre, 0, mousse * (1 - terre)];
     };
-    if ((window.RF_IMAGES || {})['rf-terre-galerie']) T.terre = T.galerie;
     const matSol = materiauSol(THREE, T, U, 'xz');
     {
       const P = Paquet(), mixes = [];
@@ -847,7 +867,9 @@
         return [x, y, z, 0, 0, 1, 1, 1];
       }, false);
       const g = P.geometrie(THREE, true); g.setAttribute('aMix', new THREE.Float32BufferAttribute(mixes, 4));
-      const m = ombres(new THREE.Mesh(g, matPeau), true, true); m.name = 'peau-avant';
+      // la peau ne porte pas d'ombre : le soleil vient toujours de devant, son ombre tomberait seulement sur la coupe
+      // (et une carte d'ombre figée la garderait après dissolution)
+      const m = ombres(new THREE.Mesh(g, matPeau), false, true); m.name = 'peau-avant';
       m.customDepthMaterial = rendreDissoluble(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, { trous: true, cle: 'prof' });
       racine.add(m);
       // gorges sombres des entrées (de la peau jusqu'à la coupe)
@@ -905,12 +927,14 @@
       // grille plus fine près du centre
       const xs = [], zs = [];
       for (let i = 0; i <= 200; i++) { const t = i / 200 * 2 - 1; xs.push(Math.sign(t) * Math.pow(Math.abs(t), 1.35) * XM); }
-      for (let j = 0; j <= 110; j++) { const t = j / 110; zs.push(mix(ZC - 0.05, ZF, Math.pow(t, 1.45))); }
+      for (let j = 0; j <= 110; j++) { const t = j / 110; zs.push(mix(ZC - 0.02, ZF, Math.pow(t, 1.45))); }
       grille(P, 200, 110, (u, v, i, j) => {
         const x = xs[i], z = zs[j], y = hauteurSol(x, z);
         mixes.push(...melangeSol(x, z, y));
         const o = 0.8 + 0.2 * clamp(1 + y * 0.6); // un peu plus sombre au fond du ruisseau
-        return [x, y, z, 0, 0, o, o, o];
+        // au ras de la coupe : terre claire et chaude, raccord avec la face coupée (le plan proche de la vue Coupe laisse voir cette bande)
+        const pr = 1 - lisse(ZC + 0.2, ZC + 1.4, z);
+        return [x, y, z, 0, 0, o * mix(1, 4.2, pr), o * mix(1, 3.2, pr), o * mix(1, 2.3, pr)];
       }, false);
       const g = P.geometrie(THREE, true); g.setAttribute('aMix', new THREE.Float32BufferAttribute(mixes, 4));
       const m = ombres(new THREE.Mesh(g, matSol), false, true); m.name = 'sol';
@@ -1117,6 +1141,10 @@
       const s = 0.15 + alea() * 0.5; poser(x, hauteurSol(x, z) - s * 0.3, z, s, s * 0.6, s * 0.8, alea() * TAU);
     }
     pierres.push([], [], []); pierres[3].coupe = pierres[4].coupe = pierres[5].coupe = true; geoPierres.push(...geoPierres);
+    for (let i = 0; i < 70; i++) { // sous-sol : cailloux et galets de la roche mère
+      const x = (alea() * 2 - 1) * (XM - 1), y = YB + 0.15 + alea() * 4.3 * Math.sqrt(alea());
+      const s = 0.07 + alea() * alea() * (y < -1.5 ? 0.4 : 0.22); pierres[3 + Math.floor(alea() * 3)].push([x, y, ZC + 0.01, s, s * 0.8, s * 0.6, alea() * TAU]);
+    }
     for (let i = 0; i < 55; i++) { // cailloux pris dans la face coupée
       const x = (alea() * 2 - 1) * (XC - 0.3), y = 0.15 + alea() * (hautCoupe(x) - 0.4);
       if (profondeur(x, y) > 0.01 || champ(x, y) < 0.15) continue;
@@ -1164,7 +1192,7 @@
       racine.add(im);
       return im;
     };
-    const teinte = (sec) => { const v = 0.8 + alea() * 0.35; return sec ? [v * 1.1, v, v * 0.75] : [v * 0.95, v, v * 0.85]; };
+    const teinte = (sec) => { const v = 0.6 + alea() * 0.3; return sec ? [v * 1.1, v, v * 0.75] : [v * 0.95, v, v * 0.85]; };
     // prairie et clairière
     vegetation('herbes', Math.round(9000 * qualiteVeg), matTouffes, () => {
       const x = (alea() * 2 - 1) * XM, z = ZC + PEAU + 0.2 + Math.pow(alea(), 0.8) * (ZF - ZC - PEAU);
@@ -1488,6 +1516,24 @@
     ajouterAgres('racine-creuse', 'tunnel', 'La racine creuse', [R(tunnelCourbe(0), 'entree'), R(tunnelCourbe(1), 'sortie')], null, null, 'tunnel');
     ajouterAgres('marches', 'marches', 'Les marches de racines', [R(marchesCourbe(0), 'haut'), R(marchesCourbe(1), 'bas')], null, null, 'passage');
 
+    // ---------------------------------------------------------------- feuilles mortes au sol (sous les arbres, au bord des sentiers)
+    {
+      const tex = texCanvas(THREE, 'feuilles-mortes', 512, () => {});
+      const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xa89a8a, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide, vertexColors: false });
+      mat.alphaToCoverage = true;
+      const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+      const pos = [];
+      const autour = (x, z, r, n) => { for (let k = 0; k < n; k++) { const a = alea() * TAU, d = Math.sqrt(alea()) * r; pos.push([x + Math.cos(a) * d, z + Math.sin(a) * d]); } };
+      autour(CHENE.x, CHENE.z, 3.2, 70);
+      for (const s0 of sources) if (s0.arbre) autour(s0.pos.x, s0.pos.z, 2.0, 26);
+      for (let k = 0; k < 160; k++) { const sg = sentiers[Math.floor(alea() * sentiers.length)], i = Math.floor(alea() * (sg.length - 1)), f = alea(); const x = mix(sg[i][0], sg[i + 1][0], f) + (alea() - 0.5) * 1.6, z = mix(sg[i][1], sg[i + 1][1], f) + (alea() - 0.5) * 1.6; pos.push([x, z]); }
+      for (let k = 0; k < 90; k++) pos.push([(alea() * 2 - 1) * 20, ZC + PEAU + 0.3 + alea() * 1.2]); // pied du talus
+      const ok = pos.filter(([x, z]) => Math.abs(z - lit(x)) > largeur(x) + 0.2 && Math.hypot(x - BAUGE.x, z - BAUGE.z) > BAUGE.r + 0.2);
+      const im = new THREE.InstancedMesh(g, mat, ok.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion();
+      ok.forEach(([x, z], k) => { const sc = 0.45 + alea() * 0.5; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), alea() * TAU); mm.compose(new THREE.Vector3(x, hauteurSol(x, z) + 0.012 + k * 0.00002, z), q, new THREE.Vector3(sc, 1, sc)); im.setMatrixAt(k, mm); });
+      im.receiveShadow = true; im.castShadow = false; im.name = 'feuilles-mortes'; racine.add(im);
+    }
+
     // ---------------------------------------------------------------- fruits portés et sources (cueillette)
     const fruits = KIT && KIT.creerFruits ? KIT.creerFruits({ max: 320 }) : null;
     if (fruits) { fruits.mesh.name = 'fruits'; racine.add(fruits.mesh); }
@@ -1661,15 +1707,16 @@
       ciel = KIT.creerCiel({ image: 'rf-foret-ciel', imageNuit: 'rf-foret-nuit', horizonV: 0.73, hautV: 0.9 });
       racine.add(ciel.mesh);
       const table = KIT.ambiances([
-        { h: 0.00, soleilCouleur: '#7088bc', soleilIntensite: 0.32, cielHaut: '#060b1c', cielHorizon: '#18233e', cielBas: '#0c120e', hemiIntensite: 0.32, brumeCouleur: '#141c2c', brumeDensite: 0.008, expo: 1.15, nuit: 1, expoCiel: 0.5 },
-        { h: 0.21, soleilCouleur: '#7088bc', soleilIntensite: 0.3, cielHaut: '#0b1430', cielHorizon: '#262e4c', cielBas: '#121610', hemiIntensite: 0.3, brumeCouleur: '#20283e', brumeDensite: 0.008, expo: 1.15, nuit: 0.9, expoCiel: 0.55 },
+        // nuit de clair de lune : bleutée mais lisible (on voit les créatures et les terriers)
+        { h: 0.00, soleilCouleur: '#9fb4e6', soleilIntensite: 0.85, cielHaut: '#16244c', cielHorizon: '#33416a', cielBas: '#1c2a22', hemiIntensite: 0.6, brumeCouleur: '#26324e', brumeDensite: 0.006, expo: 1.35, nuit: 1, expoCiel: 0.65 },
+        { h: 0.21, soleilCouleur: '#9fb4e6', soleilIntensite: 0.8, cielHaut: '#1a2852', cielHorizon: '#3a4670', cielBas: '#1e2a22', hemiIntensite: 0.58, brumeCouleur: '#2c3652', brumeDensite: 0.006, expo: 1.35, nuit: 0.9, expoCiel: 0.65 },
         { h: 0.27, soleilCouleur: '#ffb88a', soleilIntensite: 1.2, cielHaut: '#4a6a9c', cielHorizon: '#f0c4a4', cielBas: '#55663f', hemiIntensite: 0.55, brumeCouleur: '#cdbcae', brumeDensite: 0.006, expo: 1, nuit: 0.12, expoCiel: 0.9 },
         { h: 0.36, soleilCouleur: '#fff0dc', soleilIntensite: 2.6, cielHaut: '#4f86c6', cielHorizon: '#dbe7e8', cielBas: '#6c7e4c', hemiIntensite: 0.8, brumeCouleur: '#d0dcd8', brumeDensite: 0.004, expo: 0.95, nuit: 0, expoCiel: 1 },
         { h: 0.50, soleilCouleur: '#fff6e8', soleilIntensite: 3.0, cielHaut: '#4a86cc', cielHorizon: '#e2ecea', cielBas: '#748654', hemiIntensite: 0.85, brumeCouleur: '#d8e2dc', brumeDensite: 0.0035, expo: 0.9, nuit: 0, expoCiel: 1 },
         { h: 0.66, soleilCouleur: '#ffe8c0', soleilIntensite: 2.8, cielHaut: '#4a80c0', cielHorizon: '#ece2c8', cielBas: '#70804c', hemiIntensite: 0.8, brumeCouleur: '#e0dcc8', brumeDensite: 0.0038, expo: 0.92, nuit: 0, expoCiel: 1 },
         { h: 0.75, soleilCouleur: '#ffbe7a', soleilIntensite: 2.3, cielHaut: '#4a6ea2', cielHorizon: '#f2c79a', cielBas: '#66663f', hemiIntensite: 0.65, brumeCouleur: '#e0c0a0', brumeDensite: 0.0045, expo: 1, nuit: 0, expoCiel: 1 },
         { h: 0.81, soleilCouleur: '#ff9055', soleilIntensite: 1.3, cielHaut: '#334f86', cielHorizon: '#e89466', cielBas: '#4a4030', hemiIntensite: 0.45, brumeCouleur: '#b88468', brumeDensite: 0.005, expo: 1.05, nuit: 0.3, expoCiel: 0.85 },
-        { h: 0.87, soleilCouleur: '#6a74a8', soleilIntensite: 0.45, cielHaut: '#121c40', cielHorizon: '#3e3c5c', cielBas: '#1a1e16', hemiIntensite: 0.34, brumeCouleur: '#262a40', brumeDensite: 0.006, expo: 1.12, nuit: 0.8, expoCiel: 0.6 },
+        { h: 0.87, soleilCouleur: '#8e9cd2', soleilIntensite: 0.75, cielHaut: '#1a2550', cielHorizon: '#4a4a6e', cielBas: '#1e2820', hemiIntensite: 0.55, brumeCouleur: '#2e3450', brumeDensite: 0.006, expo: 1.3, nuit: 0.8, expoCiel: 0.65 },
       ]);
       const vS = new THREE.Vector3();
       ambiance = (h) => {
@@ -1711,10 +1758,10 @@
       }
     }
     const lucioles = (() => {
-      const n = 60, pos = new Float32Array(n * 3), base = [];
-      for (let i = 0; i < n; i++) base.push([(alea() * 2 - 1) * 20, 0.4 + alea() * 2.2, 1 + alea() * 12, alea() * TAU]);
+      const n = 140, pos = new Float32Array(n * 3), base = [];
+      for (let i = 0; i < n; i++) base.push(i < 40 ? [(alea() * 2 - 1) * 19, 0.3 + alea() * 4.2, ZC + 0.4 + alea() * 1.8, alea() * TAU] : [(alea() * 2 - 1) * 22, 0.4 + alea() * 2.4, 0.5 + alea() * 13, alea() * TAU]);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2a0, size: 0.09, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff6b0, size: 0.16, map: texCanvas(THREE, 'luciole', 64, (c, W) => { const g = c.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); g.addColorStop(0, 'rgba(255,255,220,1)'); g.addColorStop(0.25, 'rgba(255,240,150,0.8)'); g.addColorStop(1, 'rgba(255,220,100,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); }), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       m.frustumCulled = false; m.name = 'lucioles'; racine.add(m);
       return { m, base, pos };
     })();
@@ -1753,7 +1800,7 @@
         p.g.visible = U.uNuit.value < 0.5;
       }
       const n = U.uNuit.value;
-      if (lueurGorge) lueurGorge.emissiveIntensity = n * 0.35;
+      if (lueurGorge) lueurGorge.emissiveIntensity = n * 0.9;
       lucioles.m.material.opacity = n; lucioles.m.visible = n > 0.01;
       if (n > 0.01) {
         lucioles.base.forEach((b, i) => { lucioles.pos[i * 3] = b[0] + Math.sin(temps * 0.3 + b[3]) * 0.8; lucioles.pos[i * 3 + 1] = b[1] + Math.sin(temps * 0.7 + b[3] * 2) * 0.3; lucioles.pos[i * 3 + 2] = b[2] + Math.cos(temps * 0.25 + b[3]) * 0.8; });
@@ -1776,6 +1823,8 @@
         kCoupe = clamp(k); U.uCoupe.value = kCoupe;
         // coupe ouverte : le houppier du vieux chêne ne fait plus d'ombre sur la face coupée
         const f = racine.getObjectByName('feuillage-chene'); if (f) f.castShadow = kCoupe < 0.5;
+        // l'eau (transparente) apparaissait en trait sombre au ras de la coupe dans la vue Dedans : on la retire quand la coupe est ouverte
+        const e = racine.getObjectByName('eau'); if (e) e.visible = kCoupe < 0.6;
       },
       plan: { z: ZC, x0: -XC, x1: XC, y0: 0, y1: 4.9 },
       cameras: {

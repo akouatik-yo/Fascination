@@ -589,6 +589,11 @@
   // — celle qu'ont inventée le plus de petits, sinon un glissement d'un cran — gagne les petits et les adultes ;
   // les anciens gardent l'ancienne. La norme suit ensuite la majorité (ci-dessous). Ainsi la langue bouge même
   // dans un village très bavard où les inventions isolées sont aussitôt gommées par l'usage.
+  // formes qu'un mot a déjà eues comme norme dans ce village : la langue ne revient pas en arrière
+  function ancienne(V, k, f) {
+    if (V.passe && V.passe[k] && V.passe[k].includes(f)) return true;
+    return V.historique.some((h) => h.concept === k && h.avant === f);
+  }
   function vagueDeJeunes(monde, v, V) {
     const jour = Math.floor(monde.temps ? monde.temps.jour : 0);
     if (V.jourVague == null) V.jourVague = jour;
@@ -600,10 +605,10 @@
     const compte = new Map();
     for (const c of jeunes) for (const [k, f] of Object.entries((c.langue && c.langue.lex) || {})) if (MOTS[k] && f !== V.norme[k]) { const cle = k + ' ' + f; compte.set(cle, (compte.get(cle) || 0) + 1); }
     let k = null, f = null, n = 0;
-    for (const [cle, x] of compte) if (x > n) { n = x; [k, f] = cle.split(' '); }
+    for (const [cle, x] of compte) { const [k2, f2] = cle.split(' '); if (x > n && !ancienne(V, k2, f2)) { n = x; k = k2; f = f2; } }
     if (!k) {
       const mots = Object.keys(MOTS);
-      for (let essai = 0; essai < 8 && !k; essai++) { const m = mots[Math.floor(hasard() * mots.length)], fm = muter(V.norme[m] || MOTS[m][0]); if (!conflit(fm, m, gens[0] || {}, monde)) { k = m; f = fm; } }
+      for (let essai = 0; essai < 8 && !k; essai++) { const m = mots[Math.floor(hasard() * mots.length)], fm = muter(V.norme[m] || MOTS[m][0]); if (!ancienne(V, m, fm) && fm !== MOTS[m][0] && !conflit(fm, m, gens[0] || {}, monde)) { k = m; f = fm; } }
     }
     if (!k) return;
     // tous l'adoptent, sauf le quart le plus âgé (qui garde l'ancienne façon)
@@ -638,7 +643,7 @@
           poids.set(f, (poids.get(f) || 0) + prestige(c)); nombre.set(f, (nombre.get(f) || 0) + 1);
           if (!familles.has(f)) familles.set(f, new Set()); familles.get(f).add(c.famille || c.parent || c.id);
         }
-        let mieux = null, n = 0, tot = 0; for (const [f, x] of poids) { tot += x; if (x > n && f !== V.norme[k]) { n = x; mieux = f; } }
+        let mieux = null, n = 0, tot = 0; for (const [f, x] of poids) { tot += x; if (x > n && f !== V.norme[k] && !ancienne(V, k, f)) { n = x; mieux = f; } }
         if (!mieux) continue;
         const nb = nombre.get(mieux) || 0, actuel = poids.get(V.norme[k]) || 0;
         if (nb < Math.max(3, 0.3 * gens.length) || familles.get(mieux).size < 2) continue;
@@ -650,6 +655,8 @@
         // les écarts de chacun sont recalculés par rapport à la nouvelle norme
         const formes = (monde.creatures || []).filter((c) => villageDe(c, monde) === v).map((c) => [c, forme(c, k, monde)]);
         V.norme[k] = choix.f;
+        V.passe = V.passe || {}; (V.passe[k] = V.passe[k] || []).push(avant);   // gardé même quand l'historique est taillé
+        if (V.passe[k].length > 12) V.passe[k].shift();
         for (const [c, f] of formes) poser(c, k, f, monde);
         V.historique.push({ concept: k, avant, apres: choix.f, jour: monde.temps ? Math.round(monde.temps.jour * 10) / 10 : 0 });
         if (V.historique.length > 200) V.historique.splice(0, V.historique.length - 200);

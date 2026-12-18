@@ -192,7 +192,7 @@
     }, { relief: 3 });
     // Boue et mousse (bauge, berges).
     T.boue = texData(THREE, 'rf-boue-mousse', 512, (u, v) => {
-      const b = fbm(u * 7, v * 7, 31, 5, 7), m = lisse(0.62, 0.72, fbm(u * 4, v * 4, 32, 4, 4)) * 0.7, g = fbm(u * 70, v * 70, 33, 2, 70);
+      const b = fbm(u * 7, v * 7, 31, 5, 7), m = 0, g = fbm(u * 70, v * 70, 33, 2, 70); // boue nue (plus de mousse : elle faisait des taches vertes floues dans la bauge)
       let r = mix(0.27, 0.2, b), gg = mix(0.2, 0.15, b), bb = mix(0.13, 0.1, b);
       r = mix(r, 0.2 + 0.08 * g, m); gg = mix(gg, 0.34 + 0.12 * g, m); bb = mix(bb, 0.1, m);
       return [r, gg, bb, b * 0.5 + m * 0.3 * g];
@@ -940,9 +940,11 @@
       const boue = Math.max(1 - lisse(0.85, 1.25, db), (Math.abs(x - 4.6) < 0.8 && galet < 0.9 && z > lit(4.6) - w - 2 && z < lit(4.6)) ? 0.9 : 0);
       const ss = surSentier(x, z), bruitS = fbm(x * 0.6, z * 0.6, 560, 2);
       const terre = (1 - lisse(0.25, 0.85, ss + (bruitS - 0.5) * 0.5)) * 0.85 + lisse(ZC + PEAU + 1.2, ZC + PEAU, z) * 0.6 + lisse(ZC + PEAU + 0.2, ZC + PEAU - 0.3, z) * 2;
-      const mousse = (Math.exp(-Math.pow((db - 1.15) / 0.3, 2)) * 0.9 + Math.exp(-Math.pow((dz - w - 0.6) / 0.5, 2)) * 0.5);
+      const mousse = Math.exp(-Math.pow((dz - w - 0.6) / 0.5, 2)) * 0.5; // berges du ruisseau seulement
       let a = 1, b = clamp(terre), c = galet, d = boue;
       a *= 1 - Math.max(b, c, d) * 0.9; a = Math.max(a, mousse * 0.8 * (1 - boue));
+      // bauge et son bord : terre et boue seulement, aucune herbe qui transparaisse
+      const dansB = 1 - lisse(1.05, 1.45, db); a *= 1 - dansB; b = Math.max(b, dansB * (1 - boue) * 0.9);
       return [a, b, c, d];
     };
     {

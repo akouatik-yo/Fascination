@@ -711,21 +711,22 @@ class Praya extends Animal{
       for(let j=0;j<11;j++)for(let i=0;i<17;i++){const v=j/10;g.st(i,j,i/16,v,0.78,0.88,0.95,0.07+0.13*Math.pow(Math.sin(PI*v),0.5)+0.08*v);}
       g.commit();g.mat={gel:[2.4,1.3,0.2,0.85],gel2:[2.6,0.3,0.9,0.25],pat:[4,0,0.6,0],emis:[0.3,0.75,1],opaque:false,two:true};return g;});
     // tige
-    this.stem=new Ribbons([N]);for(let n=0;n<N;n++)this.stem.st(0,n,n/(N-1),0.95,0.86,0.82,0.55-0.2*n/N);this.stem.commit();
+    this.stem=new Ribbons([N]);for(let n=0;n<N;n++)this.stem.st(0,n,n/(N-1),0.42,0.74,1,0.45-0.15*n/N);this.stem.commit();
     this.stem.mat={gel:[1.2,0.6,0.3,0.4],pat:[0,0,0,0],emis:[0.35,0.8,1],opaque:false,two:false};this.stemE=f32(N);
     // bractées
-    this.br=pieces(NC,5,4);for(let p=0;p<NC;p++)for(let j=0;j<4;j++)for(let i=0;i<5;i++)this.br.sv(p*20+j*5+i,i/4,j/3,0.75,0.88,0.98,0.16+0.1*(1-Math.abs(i-2)/2));
+    this.br=pieces(NC,5,4);for(let p=0;p<NC;p++)for(let j=0;j<4;j++)for(let i=0;i<5;i++)this.br.sv(p*20+j*5+i,i/4,j/3,0.32,0.62,1,0.07+0.06*(1-Math.abs(i-2)/2));
     this.br.commit();this.br.mat={gel:[2.2,1.2,0.2,0.9],pat:[0,0,0,0],emis:[0.3,0.75,1],opaque:false,two:true};
     // filaments pêcheurs
     this.TK=12;this.TP=f32(NC*this.TK*3);this.tent=new Ribbons(new Array(NC).fill(this.TK));
-    for(let c=0;c<NC;c++)for(let n=0;n<this.TK;n++)this.tent.st(c,n,n/(this.TK-1),0.98,0.62,0.55,0.5-0.3*n/this.TK);
+    for(let c=0;c<NC;c++)for(let n=0;n<this.TK;n++)this.tent.st(c,n,n/(this.TK-1),0.45,0.72,1,0.42-0.25*n/this.TK);
     this.tent.commit();this.tent.mat={gel:[1.2,0.5,0.3,0.3],pat:[0,0,0,0],emis:[0.35,0.8,1],opaque:false,two:false};this.tE=f32(this.TK);
     this.cE=f32(NC);this.meshes=[this.tent,this.stem,this.br,...this.bells];this.flash=0;
   }
   spawn(p,d){
     this.pos=p.slice();this.alive=true;this.lastP=null;this.hd=cap0(this,d);
     const back=v3.mul(this.hd,-1);
-    for(let n=0;n<this.N;n++)for(let c=0;c<3;c++)this.SP[n*3+c]=p[c]+back[c]*(0.32+n*this.seg)-(c===1?0.002*n*n*this.seg:0);
+    // la tige part déjà en ondulations (le chemin des cloches), pas en ligne droite
+    for(let n=0;n<this.N;n++)for(let c=0;c<3;c++)this.SP[n*3+c]=p[c]+back[c]*(0.32+n*this.seg*0.93)+(c===1?0.45*Math.sin(n*0.085)-0.0012*n*n*this.seg:0)+0.25*Math.sin(n*0.05+1)*(c===1?0:Math.abs(back[2-c]||0));
     for(let m=0;m<this.NC;m++){const n=this.cor(m);for(let k=0;k<this.TK;k++)for(let c=0;c<3;c++)this.TP[(m*this.TK+k)*3+c]=this.SP[n*3+c]-(c===1?k*0.05:0);}
     this.waves=[];this.update(0.001);
   }
@@ -749,14 +750,16 @@ class Praya extends Animal{
       let x=S[i]-S[j]+FL[0]*dt*1.4-f[0]*0.004,y=S[i+1]-S[j+1]+FL[1]*dt*1.4-0.0025-f[1]*0.004,z=S[i+2]-S[j+2]+FL[2]*dt*1.4-f[2]*0.004;
       const l=sg/(Math.hypot(x,y,z)||1);S[i]=S[j]+x*l;S[i+1]=S[j+1]+y*l;S[i+2]=S[j+2]+z*l;}
     // ondes lumineuses : spontanées de temps en temps, fortes si on la touche
-    this.nextWave-=dt;if(this.nextWave<=0){this.nextWave=rnd(7,12);this.waves.push({s:0,v:rnd(6,8),a:rnd(0.5,0.8),t:0});}
+    this.nextWave-=dt;if(this.nextWave<=0){this.nextWave=rnd(4.5,8);this.waves.push({s:0,v:rnd(6,8),a:rnd(0.5,0.8),t:0});}
     for(const w of this.waves){w.t+=dt;if(w.t>0)w.s=w.t*w.v;}this.waves=this.waves.filter(w=>w.s<this.NC+8);
-    const E=this.cE;let best=[];
-    for(let m=0;m<this.NC;m++){let e=0.09+0.05*Math.sin(m*0.9+t*0.7);for(const w of this.waves)if(w.t>0){const q=(m-w.s)/2.2;e+=w.a*Math.exp(-q*q)*(0.6+0.4*Math.sin(m*2.3+t*7));}E[m]=e;}
-    for(let n=0;n<N;n++){const m=(n-5)/3;let e=0.02;for(const w of this.waves)if(w.t>0){const q=(m-w.s)/2.6;e+=0.6*w.a*Math.exp(-q*q);}this.stemE[n]=e;}
-    this.stem.fill(0,S,0,cam.P,0.007,0.004,0,this.stemE);
+    const E=this.cE;let best=[];this.stars.length=0;
+    for(let m=0;m<this.NC;m++){let e=0.45+1.1*Math.pow(0.5+0.5*Math.sin(m*0.62-t*2.2),7)+0.08*Math.sin(m*0.9+t*0.7);for(const w of this.waves)if(w.t>0){const q=(m-w.s)/2.2;e+=w.a*Math.exp(-q*q)*(0.6+0.4*Math.sin(m*2.3+t*7));}E[m]=e;}
+    for(let n=0;n<N;n++){const m=(n-5)/3;let e=0.18+0.7*Math.pow(0.5+0.5*Math.sin(m*0.62-t*2.2),7);for(const w of this.waves)if(w.t>0){const q=(m-w.s)/2.6;e+=0.9*w.a*Math.exp(-q*q);}this.stemE[n]=e;}
+    this.stem.fill(0,S,0,cam.P,0.011,0.006,0,this.stemE);
+    // perles de la tige : entre deux cormidies, de petits points qui portent l'onde
+    for(let n=4;n<N;n+=1){if(n%3===2)continue;const i=n*3,e=this.stemE[n];this.stars.push([S[i],S[i+1],S[i+2],0.3,0.78,1,0.55*e,0.016+0.008*Math.min(1,e)]);}
     // cormidies
-    const bd=this.br.dyn,TP=this.TP,K=this.TK;this.stars.length=0;
+    const bd=this.br.dyn,TP=this.TP,K=this.TK;
     for(let m=0;m<this.NC;m++){
       const n=this.cor(m),i=n*3,ip=Math.min(N-1,n+1)*3,im=(n-1)*3;
       let T=v3.norm([S[ip]-S[im],S[ip+1]-S[im+1],S[ip+2]-S[im+2]]),Sd=v3.norm(v3.cross(T,[0,1,0])),U=v3.cross(Sd,T);
@@ -766,9 +769,11 @@ class Praya extends Animal{
         for(let q=0;q<3;q++)bd[o+q]=c[q]+T[q]*(bb-0.25)*bl+S2[q]*aa*bw*(1-0.35*bb)+U2[q]*(0.05*(1-aa*aa)+0.025);bd[o+6]=e*(1.2+0.8*(1-Math.abs(aa)));}
       // filament : chaîne qui pend et suit l'eau
       chainStep(TP,m*K,K,0.055,2.2,0.08,0.7,time*0.8+m*0.7,-U[0]*0.2,-1,-U[2]*0.2,c[0]-U[0]*0.02,c[1]-U[1]*0.02,c[2]-U[2]*0.02,dt);
-      for(let k=0;k<K;k++)this.tE[k]=e*0.3*(1-k/K);
+      for(let k=0;k<K;k++)this.tE[k]=e*0.6*(1-k/K);
       this.tent.fill(m,TP,m*K,cam.P,0.005,0.0018,0,this.tE);
-      const g=v3.add(c,v3.mul(U2,0.06));this.stars.push([g[0],g[1],g[2],0.35,0.8,1,e*2,0.045]);
+      const g=v3.add(c,v3.mul(U2,0.06));this.stars.push([g[0],g[1],g[2],0.3,0.82,1,e*2.1,0.055+0.025*Math.min(1,e)]);
+      this.stars.push([c[0],c[1],c[2],0.55,0.9,1,e*0.9,0.026]);
+      for(let k=1;k<K;k+=2){const o=(m*K+k)*3;this.stars.push([TP[o],TP[o+1],TP[o+2],0.32,0.74,1,e*0.75*(1-0.7*k/K),0.014]);}
       if(e>0.3)best.push([e,g]);
       // gastrozoïde : une petite perle orangée que les phares révèlent
       const gz=v3.sub(c,v3.mul(U,0.03)),L=litBy(gz);if(L>0.02)this.stars.push([gz[0],gz[1],gz[2],1,0.62,0.38,L*0.9,0.018]);

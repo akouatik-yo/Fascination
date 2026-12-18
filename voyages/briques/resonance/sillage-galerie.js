@@ -31,7 +31,7 @@
       id: "meters",
       name: "VU & crêtes",
       eyebrow: "Niveau",
-      family: "classic",
+      family: "observatoire",
       number: "01",
       hint: "Aiguilles VU intégrées, crêtes tenues 2 s, sonie K pondérée.",
       reveals: "La pression du son et sa marge avant la limite.",
@@ -42,7 +42,7 @@
       id: "scope",
       name: "Oscilloscope",
       eyebrow: "Onde",
-      family: "classic",
+      family: "observatoire",
       number: "02",
       hint: "Déclenchement sur la période détectée : une note tenue reste immobile.",
       reveals: "Le dessin de la membrane, cycle par cycle.",
@@ -53,7 +53,7 @@
       id: "spectrum",
       name: "Spectre",
       eyebrow: "Matière",
-      family: "classic",
+      family: "observatoire",
       number: "03",
       hint: "96 bandes logarithmiques, crêtes suspendues, pic dominant nommé.",
       reveals: "Ce qui compose le son à cet instant.",
@@ -64,7 +64,7 @@
       id: "spectrogram",
       name: "Spectrogramme",
       eyebrow: "Mémoire",
-      family: "classic",
+      family: "observatoire",
       number: "04",
       hint: "12 secondes exactes, axe de fréquence logarithmique.",
       reveals: "Les résonances (traits horizontaux) et les attaques (traits verticaux).",
@@ -75,7 +75,7 @@
       id: "stereo",
       name: "Stéréo",
       eyebrow: "Espace",
-      family: "classic",
+      family: "observatoire",
       number: "05",
       hint: "Goniomètre M/S, corrélation, largeur.",
       reveals: "Où le son se tient entre les deux enceintes.",
@@ -86,7 +86,7 @@
       id: "milkdrop",
       name: "MilkDrop",
       eyebrow: "Moteur invité",
-      family: "classic",
+      family: "wonder",
       number: "06",
       hint: "Butterchurn, sept presets, fondu entre presets.",
       reveals: "Une interprétation libre, réactive aux basses et aux attaques.",
@@ -130,7 +130,7 @@
       id: "attente",
       name: "L’attente",
       eyebrow: "Question : quand ?",
-      family: "question",
+      family: "observatoire",
       number: "A",
       hint: "Une aiguille parcourt la mesure attendue ; chaque attaque se pose en avance, à l’heure ou en retard.",
       reveals: "L’instant où l’oreille attend le prochain battement — et l’écart quand il arrive tôt, tard ou jamais.",
@@ -143,7 +143,7 @@
       id: "vide",
       name: "Le vide",
       eyebrow: "Question : entre ?",
-      family: "question",
+      family: "observatoire",
       number: "B",
       hint: "Le son n’est qu’un fil ; les pauses deviennent des formes lumineuses.",
       reveals: "La forme des silences : hésitations courtes et serrées d’une parole, coupures nettes d’une musique.",
@@ -152,22 +152,10 @@
       contrastCue: "A laisse des galets réguliers entre les attaques ; B n’ouvre presque aucune clairière.",
     },
     {
-      id: "largeur",
-      name: "La largeur",
-      eyebrow: "Question : où ?",
-      family: "question",
-      number: "C",
-      hint: "Un vaisseau tourne : son épaisseur vient du commun (mid), son envergure de la différence (side).",
-      reveals:
-        "Ce que les deux canaux partagent et ce qui les distingue, bande par bande — une source mono devient une lame.",
-      driver: "Spectres mid (L+R) et side (L−R) sur 32 bandes, corrélation de phase.",
-      contrastCue: "Une source centrée reste lame ; une prise large ouvre des ailes dans les aigus.",
-    },
-    {
       id: "grain",
       name: "Le grain",
       eyebrow: "Question : de quoi ?",
-      family: "question",
+      family: "observatoire",
       number: "D",
       hint: "Un plateau de sable : la pluie le crible, la note tenue y dessine des figures de Chladni, le frottement le fait vibrer.",
       reveals: "La matière d’un son continu : granuleuse, rugueuse ou résonnante.",
@@ -179,7 +167,7 @@
       id: "etats",
       name: "Les changements",
       eyebrow: "Question : par où ?",
-      family: "question",
+      family: "observatoire",
       number: "E",
       hint: "Chaque île est un état sonore ; un voyageur glisse, bifurque ou revient.",
       reveals: "Les états traversés : passages progressifs, bifurcations franches, retours à un état déjà entendu.",
@@ -191,7 +179,7 @@
       id: "vitesses",
       name: "Les vitesses",
       eyebrow: "Question : à quel rythme ?",
-      family: "question",
+      family: "observatoire",
       number: "F",
       hint: "Pose longue : l’ambiance trace une rivière lente, la syllabe une étincelle.",
       reveals: "Dans la même image, ce qui change en un clin d’œil et ce qui dérive sur plusieurs secondes.",
@@ -320,179 +308,6 @@
     },
   ];
   VISIONS.push(
-    {
-      id: "bmeters",
-      name: "VU & crêtes",
-      eyebrow: "Niveau",
-      family: "echo",
-      hint: "La pression du son, canal par canal. Les aiguilles intègrent, les crêtes retiennent leur dernier sommet.",
-      number: "01",
-      reveals:
-        "La pression du son, canal par canal. Les aiguilles intègrent, les crêtes retiennent leur dernier sommet.",
-      driver: "Niveau",
-      contrastCue:
-        "La pression du son, canal par canal. Les aiguilles intègrent, les crêtes retiennent leur dernier sommet.",
-    },
-    {
-      id: "bscope",
-      name: "Oscilloscope",
-      eyebrow: "Onde",
-      family: "echo",
-      hint: "Le dessin instantané de la membrane. Un impact se replie vite ; une note tenue déroule ses cycles.",
-      number: "02",
-      reveals: "Le dessin instantané de la membrane. Un impact se replie vite ; une note tenue déroule ses cycles.",
-      driver: "Onde",
-      contrastCue: "Le dessin instantané de la membrane. Un impact se replie vite ; une note tenue déroule ses cycles.",
-    },
-    {
-      id: "bspectrum",
-      name: "Spectre",
-      eyebrow: "Matière",
-      family: "echo",
-      hint: "Ce qui compose le son à cet instant. Graves à gauche, aigus à droite, énergie en lumière.",
-      number: "03",
-      reveals: "Ce qui compose le son à cet instant. Graves à gauche, aigus à droite, énergie en lumière.",
-      driver: "Matière",
-      contrastCue: "Ce qui compose le son à cet instant. Graves à gauche, aigus à droite, énergie en lumière.",
-    },
-    {
-      id: "bspectrogram",
-      name: "Spectrogramme",
-      eyebrow: "Mémoire",
-      family: "echo",
-      hint: "Chaque colonne est le présent, puis glisse vers le passé. Les traînées horizontales sont des résonances.",
-      number: "04",
-      reveals:
-        "Chaque colonne est le présent, puis glisse vers le passé. Les traînées horizontales sont des résonances.",
-      driver: "Mémoire",
-      contrastCue:
-        "Chaque colonne est le présent, puis glisse vers le passé. Les traînées horizontales sont des résonances.",
-    },
-    {
-      id: "bstereo",
-      name: "Stéréo",
-      eyebrow: "Espace",
-      family: "echo",
-      hint: "La largeur d’un son. Une ligne verticale est un centre parfait ; un nuage large occupe la pièce.",
-      number: "05",
-      reveals: "La largeur d’un son. Une ligne verticale est un centre parfait ; un nuage large occupe la pièce.",
-      driver: "Espace",
-      contrastCue: "La largeur d’un son. Une ligne verticale est un centre parfait ; un nuage large occupe la pièce.",
-    },
-    {
-      id: "bsediment",
-      name: "Sédiment",
-      eyebrow: "Invention",
-      family: "echo",
-      hint: "Le relief des dernières secondes. Chaque crête est un instant ; l’énergie haute laisse un pli, le silence l’efface.",
-      number: "I",
-      reveals:
-        "Le relief des dernières secondes. Chaque crête est un instant ; l’énergie haute laisse un pli, le silence l’efface.",
-      driver: "Invention",
-      contrastCue:
-        "Le relief des dernières secondes. Chaque crête est un instant ; l’énergie haute laisse un pli, le silence l’efface.",
-    },
-    {
-      id: "bconstellation",
-      name: "Constellation",
-      eyebrow: "Invention",
-      family: "echo",
-      hint: "Des instants au timbre proche se rapprochent. Un motif qui revient retrouve presque sa place.",
-      number: "II",
-      reveals: "Des instants au timbre proche se rapprochent. Un motif qui revient retrouve presque sa place.",
-      driver: "Invention",
-      contrastCue: "Des instants au timbre proche se rapprochent. Un motif qui revient retrouve presque sa place.",
-    },
-    {
-      id: "bremanence",
-      name: "Rémanence",
-      eyebrow: "Invention",
-      family: "echo",
-      hint: "L’impact projette une lumière brève. La résonance, elle, revient par ondes lentes avant de se retirer.",
-      number: "III",
-      reveals: "L’impact projette une lumière brève. La résonance, elle, revient par ondes lentes avant de se retirer.",
-      driver: "Invention",
-      contrastCue:
-        "L’impact projette une lumière brève. La résonance, elle, revient par ondes lentes avant de se retirer.",
-    },
-    {
-      id: "battente",
-      name: "Attente",
-      eyebrow: "Le prochain temps",
-      family: "echo",
-      hint: "Révèle quand l’oreille se trompe : la grille montre le battement attendu, l’écart dessiné montre ce qui arrive trop tôt, trop tard, ou pas du tout. Piloté par la pulsation estimée, les attaques réelles et leur écart au tempo.",
-      number: "IV",
-      reveals:
-        "Révèle quand l’oreille se trompe : la grille montre le battement attendu, l’écart dessiné montre ce qui arrive trop tôt, trop tard, ou pas du tout. Piloté par la pulsation estimée, les attaques réelles et leur écart au tempo.",
-      driver: "Le prochain temps",
-      contrastCue:
-        "Révèle quand l’oreille se trompe : la grille montre le battement attendu, l’écart dessiné montre ce qui arrive trop tôt, trop tard, ou pas du tout. Piloté par la pulsation estimée, les attaques réelles et leur écart au tempo.",
-    },
-    {
-      id: "bvide",
-      name: "Le vide",
-      eyebrow: "Les pauses",
-      family: "echo",
-      hint: "Révèle comment un silence est découpé : la matière est plongée dans l’ombre, les pauses deviennent une lumière de plus en plus dense. Piloté par le seuil de silence, la durée des respirations et leur succession.",
-      number: "V",
-      reveals:
-        "Révèle comment un silence est découpé : la matière est plongée dans l’ombre, les pauses deviennent une lumière de plus en plus dense. Piloté par le seuil de silence, la durée des respirations et leur succession.",
-      driver: "Les pauses",
-      contrastCue:
-        "Révèle comment un silence est découpé : la matière est plongée dans l’ombre, les pauses deviennent une lumière de plus en plus dense. Piloté par le seuil de silence, la durée des respirations et leur succession.",
-    },
-    {
-      id: "blargeur",
-      name: "Le volume",
-      eyebrow: "L’espace partagé",
-      family: "echo",
-      hint: "Révèle ce que les canaux ont en commun et ce qui les sépare : un noyau commun, une cage de différences. Piloté par la corrélation L/R, l’énergie moyen/côté et la largeur instantanée.",
-      number: "VI",
-      reveals:
-        "Révèle ce que les canaux ont en commun et ce qui les sépare : un noyau commun, une cage de différences. Piloté par la corrélation L/R, l’énergie moyen/côté et la largeur instantanée.",
-      driver: "L’espace partagé",
-      contrastCue:
-        "Révèle ce que les canaux ont en commun et ce qui les sépare : un noyau commun, une cage de différences. Piloté par la corrélation L/R, l’énergie moyen/côté et la largeur instantanée.",
-    },
-    {
-      id: "bgrain",
-      name: "Le grain",
-      eyebrow: "La matière",
-      family: "echo",
-      hint: "Révèle la texture d’un son continu : poussière, fibre, strie ou cristal. Piloté par la planéité spectrale, le taux de passages par zéro, l’étalement du centroïde et les micro-accidents.",
-      number: "VII",
-      reveals:
-        "Révèle la texture d’un son continu : poussière, fibre, strie ou cristal. Piloté par la planéité spectrale, le taux de passages par zéro, l’étalement du centroïde et les micro-accidents.",
-      driver: "La matière",
-      contrastCue:
-        "Révèle la texture d’un son continu : poussière, fibre, strie ou cristal. Piloté par la planéité spectrale, le taux de passages par zéro, l’étalement du centroïde et les micro-accidents.",
-    },
-    {
-      id: "bchangements",
-      name: "Les états",
-      eyebrow: "Les transitions",
-      family: "echo",
-      hint: "Révèle par quels états timbraux l’écoute passe et quand elle revient : chaque retour rallume un état déjà connu. Piloté par le timbre MFCC, la distance entre états et le temps passé dans chacun.",
-      number: "VIII",
-      reveals:
-        "Révèle par quels états timbraux l’écoute passe et quand elle revient : chaque retour rallume un état déjà connu. Piloté par le timbre MFCC, la distance entre états et le temps passé dans chacun.",
-      driver: "Les transitions",
-      contrastCue:
-        "Révèle par quels états timbraux l’écoute passe et quand elle revient : chaque retour rallume un état déjà connu. Piloté par le timbre MFCC, la distance entre états et le temps passé dans chacun.",
-    },
-    {
-      id: "bvitesses",
-      name: "Les échelles",
-      eyebrow: "Les vitesses",
-      family: "echo",
-      hint: "Révèle ce qui bouge vite et ce qui bouge lentement, ensemble : la trame se lit sur trois temps (40 ms, 800 ms, 12 s) reliés par le même instant. Piloté par le signal décimé à trois vitesses et sa dérivée.",
-      number: "IX",
-      reveals:
-        "Révèle ce qui bouge vite et ce qui bouge lentement, ensemble : la trame se lit sur trois temps (40 ms, 800 ms, 12 s) reliés par le même instant. Piloté par le signal décimé à trois vitesses et sa dérivée.",
-      driver: "Les vitesses",
-      contrastCue:
-        "Révèle ce qui bouge vite et ce qui bouge lentement, ensemble : la trame se lit sur trois temps (40 ms, 800 ms, 12 s) reliés par le même instant. Piloté par le signal décimé à trois vitesses et sa dérivée.",
-    },
     {
       id: "bvoile",
       name: "Voile boréal",
@@ -903,6 +718,19 @@
   function filtreAspect(i) {
     return `hue-rotate(${i.hue}deg) saturate(${i.saturate}) contrast(${i.contrast}) brightness(${i.brightness})`;
   }
+  // Visions plus anciennes passées par la chaîne de lumière (sillage-lumiere.js) sans réécriture : leurs traits
+  // deviennent de la lumière (halo, persistance, AgX), sur un fond peint éclairé par eux.
+  const L_TRAITS = { gainE: 0.14, persistance: 0.6, amb: 0.7, portee: 0.55, halo: 0.5, expo: 1, taus: [0.1, 0.65], budget: 4.2e5, saturation: 1.15, vignette: 0.4 };
+  const LUMIERE_PAR_VISION = {
+    fresque: { lumiere: { ...L_TRAITS, amb: 0.5, gainE: 0.12 }, fond: "papier", toutEmission: true },
+    lac: { lumiere: { ...L_TRAITS }, fond: { portrait: "aurorePortrait", paysage: "aurorePaysage" }, toutEmission: true },
+    volcan: { lumiere: { ...L_TRAITS, halo: 0.6 }, fond: "nacre", toutEmission: true },
+    sediment: { lumiere: { ...L_TRAITS }, fond: "nacre", toutEmission: true },
+    constellation: { lumiere: { ...L_TRAITS, gainE: 0.35, halo: 0.7, taus: [0.2, 1.2] }, fond: "nacre", toutEmission: true },
+    remanence: { lumiere: { ...L_TRAITS, gainE: 0.35, halo: 0.7, taus: [0.2, 1.2] }, fond: "nacre", toutEmission: true },
+    blissajous: { lumiere: { ...L_TRAITS, gainE: 0.55, taus: [0.15, 1] }, fond: "nacre", toutEmission: true },
+    bsphere: { lumiere: { ...L_TRAITS, gainE: 0.55, taus: [0.15, 0.9] }, fond: "nacre", toutEmission: true },
+  };
   // Identifiant de la vision → fabrique, assemblé depuis les quatre familles
   const USINES_VISIONS = { ...USINES_OBSERVATOIRE, ...USINES_SPECTACLES, ...USINES_PRODIGES, ...USINES_VOYAGES };
   const SIGNAUX_VISION = {
@@ -932,15 +760,34 @@
     souffle: "crêtes d’énergie · sonie",
     portrait: "temps plié · centroïde · planéité",
   };
+  // L'Observatoire (instruments et questions) est à part : hors du voyage automatique.
   const FAMILLES = {
     voyage: "Voyages",
     spectacle: "Spectacles",
     wonder: "Prodiges",
     invention: "Inventions",
-    classic: "Classiques",
-    question: "Questions",
-    echo: "Variantes",
+    observatoire: "Observatoire",
   };
+  // Anciens identifiants (variantes fondues, vues retirées) → vision qui les remplace : favoris, partitions et
+  // réglages enregistrés continuent de marcher.
+  const ALIAS_VISIONS = {
+    bmeters: "meters",
+    bscope: "scope",
+    bspectrum: "spectrum",
+    bspectrogram: "spectrogram",
+    bstereo: "stereo",
+    bsediment: "sediment",
+    bconstellation: "constellation",
+    bremanence: "remanence",
+    battente: "attente",
+    bvide: "vide",
+    blargeur: "stereo",
+    largeur: "stereo",
+    bgrain: "grain",
+    bchangements: "etats",
+    bvitesses: "vitesses",
+  };
+  const dansLeVoyage = (v) => v.family !== "observatoire" && v.id !== "milkdrop";
   const VISIONS_ORDONNEES = Object.keys(FAMILLES).flatMap((i) => VISIONS.filter((f) => f.family === i));
   function BarreGalerie({
     active: i,
@@ -987,7 +834,7 @@
       let D = 0;
       let O = setInterval(() => {
         if (!document.hidden && (!!l.getState().isPlaying || !!l.isMic() || !!l.keysLive()) && ++D >= 24) {
-          let R = o.length > 1 ? VISIONS_ORDONNEES.filter((_) => o.includes(_.id)) : VISIONS_ORDONNEES.slice(0, 26);
+          let R = o.length > 1 ? VISIONS_ORDONNEES.filter((_) => o.includes(_.id)) : VISIONS_ORDONNEES.filter(dansLeVoyage);
           f(R[(R.findIndex((_) => _.id === i) + 1) % R.length].id);
           D = 0;
         }
@@ -1346,7 +1193,7 @@
     }
   }
   function trouverPreset(i, f) {
-    const l = PRESETS_PAR_VISION[i] ?? [];
+    const l = PRESETS_PAR_VISION[i] ?? PRESETS_PAR_VISION[ALIAS_VISIONS[i]] ?? [];
     return l.find((s) => s.id === f) ?? l[0];
   }
   PRESETS_PAR_VISION.bmeters = ASPECTS_PAR_VISION.meters.map((i) => ({
@@ -1465,9 +1312,18 @@
   ];
 
   // exporté pour les autres fichiers de Sillage
+  // Variantes fondues : quand la variante l'emportait (VU, oscilloscope, spectre, sédiment, vitesses), la vision
+  // garde son identifiant et prend ses aspects ; les anciens identifiants restent des alias.
+  for (const id of ["meters", "scope", "spectrum", "sediment", "vitesses"]) PRESETS_PAR_VISION[id] = PRESETS_PAR_VISION["b" + id];
+  for (const [ancien, nouveau] of Object.entries(ALIAS_VISIONS)) PRESETS_PAR_VISION[ancien] = PRESETS_PAR_VISION[nouveau];
+
   Object.assign(interne, {
     BarreGalerie,
+    ALIAS_VISIONS,
     FAMILLES,
+    LUMIERE_PAR_VISION,
+    VISIONS_ORDONNEES,
+    dansLeVoyage,
     PRESETS_PAR_VISION,
     SIGNAUX_VISION,
     USINES_VISIONS,

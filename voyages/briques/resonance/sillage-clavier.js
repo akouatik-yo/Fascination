@@ -1,11 +1,19 @@
-/* Sillage — clavier musical : 25 touches multi-doigts, quatre timbres, gammes d'improvisation (gammes par Tonal, extrait). */
+/* Sillage — clavier musical : 25 touches multi-doigts, quatre timbres, gammes d'improvisation (cinq listes de classes de hauteur). */
 (function (Sillage) {
   "use strict";
   const interne = (Sillage.interne = Sillage.interne || {});
   // depuis sillage-noyau.js
   const { elem, useEffect, useRef, useState } = interne;
 
-  const GAMMES_IMPRO = ["D minor pentatonic", "C major", "F lydian", "A minor", "E dorian"];
+  // Gammes d'improvisation (classes de hauteur, dans l'ordre des notes) : ré pentatonique mineure, do majeur,
+  // fa lydien, la mineur, mi dorien — les mêmes que la brique commune `son/musiques.js`
+  const GAMMES_IMPRO = [
+    [2, 5, 7, 9, 0],
+    [0, 2, 4, 5, 7, 9, 11],
+    [5, 7, 9, 11, 0, 2, 4],
+    [9, 11, 0, 2, 4, 5, 7],
+    [4, 6, 7, 9, 11, 1, 2],
+  ];
   const NOMS_TOUCHES = ["Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
   const TIMBRES_PIANO = [
     [
@@ -119,7 +127,7 @@
       if (!r) {
         return;
       }
-      let y = TonalExtrait.Scale.get(GAMMES_IMPRO[h]).notes.map((D) => TonalExtrait.Note.midi(D + s));
+      let y = GAMMES_IMPRO[h].map((D) => 12 * (Number(s) + 1) + D);
       let E = 0;
       let N = [];
       let L = false;

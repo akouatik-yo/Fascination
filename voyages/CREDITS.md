@@ -293,3 +293,8 @@ Outil de génération d'images d'OpenAI (Codex, compte de l'atelier), retouches 
 | Cartes de Cinder, Pelagos, Mira (système fictif de Nyx) | carte équirectangulaire d'une planète volcanique, d'une géante gazeuse sarcelle, d'une lune de glace | raccord gauche-droite par fondu |
 
 Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images des duels arena.ai) sont créditées dans l'onglet Sources du module.
+
+## Lot 7, Résonance et apports aux feux d'artifice (décembre 2026)
+- Lumière, Sillage et Résonance : modules issus de duels multi-modèles, crédités à **arena.ai**.
+- Figures d'artifice tirées de tracés (« Ton texte en étoiles », cœur, étoile…) : idée reprise des dessins laser de Lumière (arena.ai) ; tracés et police à traits écrits par l'atelier.
+- Images générées par l'atelier pour Résonance (outil de génération d'images d'OpenAI, compte du commanditaire, 18/12/2026) : décors salle, club, théâtre, plein air, cathédrale, étang, dôme (paysage et portrait), foule, fonds nacre et papier, aurores, gobos, six pochettes, emblème (25 générations). Leur intégration est précisée à la livraison du module.

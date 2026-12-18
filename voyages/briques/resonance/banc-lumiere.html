@@ -7,11 +7,20 @@
 <meta name="color-scheme" content="dark">
 <title>Banc Lumière</title>
 <link rel="stylesheet" href="lumiere.css">
+<!-- lumiere.css est circonscrite sous .lumiere-racine (posée par Lumiere.monter) : la page garde ses propres marges -->
+<style>html, body { margin: 0; background: #060807; overflow: hidden; }</style>
 </head>
 <body>
 <!-- Banc d'essai : monte l'espace Éclairer seul (Lumiere.monter), sans Résonance. Marche en file://. -->
 <div id="root"></div>
 <script src="preact.min.js"></script>
+<!-- briques communes : la Console est la régie générique, la Conduite le compositeur générique -->
+<script src="../regie/etats.js"></script>
+<script src="../regie/regie.js"></script>
+<script src="../son/analyse-son.js"></script>
+<script src="../son/musiques.js"></script>
+<script src="../son/sortie.js"></script>
+<script src="../artifice/compositeur.js"></script>
 <script src="lumiere-socle.js"></script>
 <script src="lumiere-traces.js"></script>
 <script src="lumiere-images.js"></script>

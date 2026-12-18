@@ -469,9 +469,44 @@ const defaults = {
 const id = () => Math.random().toString(36).slice(2, 11);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const pad = (i) => String(i).padStart(2, '0');
-const roomName = (room) => (room === 'club' ? 'Club' : 'Concert');
-const ceiling = (room) => (room === 'concert' ? 171 : 264);
-const floor = (room) => (room === 'concert' ? 671 : 780);
+// Les lieux : chacun a une salle de base (géométrie logique : plafond et sol, concert ou club) et une photo par orientation.
+// Cadrage (voir lumiere-rendu.js, cadrer) : u0 axe de la scène, uw largeur des 1600 unités, vc ligne des accroches,
+// vf ligne du sol, en fractions de la photo ; fu, fv : centre du recadrage. amb : ambiance de la photo ; eclaire : force
+// du ré-éclairage ; ciel : ciel réel dans la couche « ciel » du masque ; eau : y logique de la ligne d'eau (reflets) ;
+// foule : hauteur du calque de foule de premier plan (fraction de l'écran), assise (seules les têtes dépassent), saut, bras.
+const LIEUX = {
+    concert: { nom: 'Concert', base: 'concert', amb: 0.3, eclaire: 2.2,
+        paysage: { u0: 0.5, uw: 1, vc: 171 / 900, vf: 671 / 900 },
+        portrait: { u0: 0.47, uw: 1.55, vc: 0.2, vf: 0.8 },
+        foule: { paysage: { h: 0.2, bas: 0.03 }, portrait: { h: 0.15, bas: 0.02 } } },
+    club: { nom: 'Club', base: 'club', amb: 0.3, eclaire: 2.2,
+        paysage: { u0: 0.5, uw: 1, vc: 264 / 900, vf: 780 / 900 },
+        portrait: { u0: 0.525, uw: 1.64, vc: 0.28, vf: 0.86 },
+        foule: { paysage: { h: 0.2, bas: 0.05 }, portrait: { h: 0.12, bas: 0.03 } } },
+    theatre: { nom: 'Théâtre', base: 'concert', amb: 0.16, eclaire: 1.5,
+        paysage: { u0: 0.505, uw: 0.54, vc: 0.35, vf: 0.71 },
+        portrait: { u0: 0.485, uw: 0.97, vc: 0.43, vf: 0.82 },
+        foule: { paysage: { h: 0.17, bas: 0.06, assise: 0.38, saut: 0.25, bras: 0.4 }, portrait: { h: 0.12, bas: 0.05, assise: 0.38, saut: 0.25, bras: 0.4 } } },
+    pleinair: { nom: 'Plein air', base: 'concert', amb: 0.4, eclaire: 2.4, ciel: true,
+        paysage: { u0: 0.37, uw: 0.73, vc: 0.27, vf: 0.61, horizon: 0.47, eau: 597 },
+        portrait: { u0: 0.35, uw: 0.96, vc: 0.43, vf: 0.645, horizon: 0.52, eau: 450, fu: 0.42 },
+        foule: { paysage: { h: 0.15, bas: 0.03 }, portrait: { h: 0.12, bas: 0.02 } } },
+    cathedrale: { nom: 'Cathédrale', base: 'concert', amb: 0.13, eclaire: 1.5,
+        paysage: { u0: 0.5, uw: 0.58, vc: 0.3, vf: 0.78 },
+        portrait: { u0: 0.5, uw: 0.65, vc: 0.32, vf: 0.7 },
+        foule: { paysage: { h: 0.15, bas: 0.05, assise: 0.4, saut: 0.15, bras: 0.5 }, portrait: { h: 0.11, bas: 0.04, assise: 0.4, saut: 0.15, bras: 0.5 } } },
+    etang: { nom: 'Étang', base: 'concert', amb: 0.4, eclaire: 2.2, ciel: true,
+        paysage: { u0: 0.63, uw: 0.68, vc: 0.31, vf: 0.57, horizon: 0.24, eau: 730, fu: 0.6 },
+        portrait: { u0: 0.5, uw: 1, vc: 0.51, vf: 0.665, horizon: 0.42, eau: 784 } },
+    dome: { nom: 'Dôme', base: 'concert', amb: 0.24, eclaire: 2,
+        paysage: { u0: 0.5, uw: 0.6, vc: 0.5, vf: 0.72 },
+        portrait: { u0: 0.5, uw: 1.3, vc: 0.63, vf: 0.87 },
+        foule: { paysage: { h: 0.13, bas: 0.06, assise: 0.4, saut: 0.3, bras: 0.6 }, portrait: { h: 0.1, bas: 0.05, assise: 0.4, saut: 0.3, bras: 0.6 } } },
+};
+const baseOf = (room) => (LIEUX[room] ? LIEUX[room].base : room === 'club' ? 'club' : 'concert');
+const roomName = (room) => (LIEUX[room] ? LIEUX[room].nom : 'Concert');
+const ceiling = (room) => (baseOf(room) === 'concert' ? 171 : 264);
+const floor = (room) => (baseOf(room) === 'concert' ? 671 : 780);
 const short = {
     par_led: 'PAR LED',
     par64: 'PAR 64',
@@ -679,7 +714,7 @@ function readProject(json) {
         throw Error('Format inconnu');
     function check(look) {
         if (!named(look) ||
-            !['concert', 'club'].includes(look.room) ||
+            !LIEUX[look.room] ||
             !Array.isArray(look.groups) ||
             !Array.isArray(look.rigs) ||
             !unit(look.haze))
@@ -723,11 +758,11 @@ function readProject(json) {
                 !Number.isFinite(step.fade) ||
                 step.hold < 0.5 || step.hold > 3600 || step.fade > 180 ||
                 (step.speed != null && (!Number.isFinite(step.speed) || step.speed < 0 || step.speed > 4)) ||
-                (step.fall != null && !['none', 'flies', 'snow', 'gold', 'paper'].includes(step.fall)) ||
+                (step.fall != null && !EFFETS_PLATEAU[step.fall]) ||
                 (step.density != null && !unit(step.density)) ||
                 (step.gain != null && !unit(step.gain)) ||
                 (step.style != null && !['smooth', 'rise', 'land', 'linear', 'cut', 'night'].includes(step.style)) ||
-                (step.fx != null && !['none', 'chase', 'pulse', 'rainbow', 'fan', 'orbit', 'cross', 'tide'].includes(step.fx)) ||
+                (step.fx != null && !fx[step.fx]) ||
                 step.fade < 0)
                 throw Error('Durée invalide');
             check(step.look);
@@ -818,7 +853,20 @@ function mix(from, to, ratio) {
 // src/lib/score (d'origine) — conduite : transitions, chorégraphies, effets de plateau
 // ---------------------------------------------------------------------------
 const styles = { smooth: 'Velours', linear: 'Linéaire', rise: 'Accéléré', land: 'Décéléré', night: 'Passage au noir', cut: 'Coupe franche' };
-const fx = { none: 'Original', pulse: 'Respiration', chase: 'Chenillard', rainbow: 'Prisme', fan: 'Éventail', orbit: 'Orbites', cross: 'Croisement', tide: 'Marée' };
+const fx = { none: 'Original', pulse: 'Respiration', chase: 'Chenillard', rainbow: 'Prisme', fan: 'Éventail', orbit: 'Orbites', cross: 'Croisement', tide: 'Marée', temps: 'Au tempo' };
+// Effets de plateau : la pyrotechnie de scène (d'après les feux d'artifice) et deux effets non pyrotechniques.
+// Les clés d'origine sont gardées (flies, gold, snow, paper) pour relire les projets déjà enregistrés.
+const EFFETS_PLATEAU = {
+    none: 'Aucun',
+    gold: 'Gerbes d’or',
+    rideau: 'Rideau de fontaines',
+    cascade: 'Cascade d’étincelles',
+    flies: 'Étincelles en suspension',
+    bengales: 'Bengales dans la foule',
+    flammes: 'Jets de flammes',
+    snow: 'Neige',
+    paper: 'Confettis',
+};
 function span(q) { return (q.style === 'cut' ? 0 : q.fade) + q.hold; }
 function transform(frame, q, t) {
     if (!q)
@@ -827,6 +875,8 @@ function transform(frame, q, t) {
     return { ...frame, fall: q.fall, density: q.density, rigs: frame.rigs.map((r, i) => {
             let p = { ...r.p }, x = (r.x - 800) / 800, a = phase - x * 3;
             p.dim *= q.gain ?? 1;
+            if (q.fx === 'temps')
+                p.dim *= .2 + .8 * Math.exp(-((t * (q.bpm || 120) / 60) % 1) * 4.5);
             if (q.fx === 'pulse')
                 p.dim *= .55 + .45 * Math.sin(phase * 1.6);
             if (q.fx === 'chase')
@@ -885,6 +935,9 @@ function sequenceFrame(show, s, at, opt) {
 }
 
 return {
+  LIEUX,
+  baseOf,
+  EFFETS_PLATEAU,
   clamp,
   hsv,
   colorOf,

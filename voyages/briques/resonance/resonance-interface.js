@@ -100,9 +100,10 @@
     const onglet = etat.ongletVisions || "visions";
     const familles = {};
     for (const v of catalogueVisions) {
-      const obs = v.observatoire || /instrument|question|observatoire/i.test(v.family || "");
-      if ((onglet === "observatoire") !== !!obs) continue;
-      (familles[v.familyLabel || v.family || "Visions"] = familles[v.familyLabel || v.family || "Visions"] || []).push(v);
+      if (v.family === "echo" || v.id === "milkdrop" && onglet !== "observatoire") continue; // variantes : fondues avec leur original
+      if ((onglet === "observatoire") !== R.estObservatoire(v)) continue;
+      const nom = R.famillesVisions[v.family] || v.family || "Visions";
+      (familles[nom] = familles[nom] || []).push(v);
     }
     const choisir = (id) => {
       etat.visionImposee = id;
@@ -373,8 +374,13 @@
                   level: etat.intensite,
                   style: etat.direction,
                   index: indexTableau,
+                  // Fusion : la vision sur l'écran LED du fond de scène (et son reflet), ou en voile devant la scène
+                  ecran: etat.modeScene === "Fusion" && etat.fusionEcran,
+                  vision: idVision === "milkdrop" ? "nacre" : idVision,
+                  preset: variation,
+                  intensite: etat.intensite,
                 }),
-              etat.modeScene !== "Lumière" && h(HoteVisions, {
+              etat.modeScene !== "Lumière" && !(etat.modeScene === "Fusion" && etat.fusionEcran) && h(HoteVisions, {
                 engine: moteur,
                 isPlaying: enLecture,
                 currentTime: temps,
@@ -412,6 +418,16 @@
                     ),
                   ),
                 ),
+                etat.modeScene === "Fusion" &&
+                  h(
+                    "button",
+                    {
+                      className: "rs-fusion-choix",
+                      title: "La vision sur l'écran du fond de scène, ou en voile devant toute la scène",
+                      onClick: () => ((etat.fusionEcran = !etat.fusionEcran), ecrireStockage("ecran", etat.fusionEcran), redessiner()),
+                    },
+                    etat.fusionEcran ? "Sur l'écran" : "En voile",
+                  ),
                 boutonIcone("Immersion", etat.immersion ? IconeMinimize2 : IconeMaximize2, basculerImmersion),
               ),
             ),
@@ -593,7 +609,7 @@
                         h(
                           "select",
                           {
-                            "aria-label": "Playlist",
+                            "aria-label": "Liste de lecture",
                             value: etat.fileActive,
                             onChange: (j) => {
                               (choisirListe(j.target.value), definirRecherche(""));
@@ -608,7 +624,7 @@
                         ),
                         listeActive &&
                           boutonIcone("Supprimer la liste", IconeTrash2, () => {
-                            confirm("Supprimer cette playlist ?") &&
+                            confirm("Supprimer cette liste ?") &&
                               ((etat.listes = etat.listes.filter((j) => j !== listeActive)),
                               choisirListe("all"),
                               sauverBibliotheque());
@@ -618,7 +634,7 @@
                         "div",
                         { className: "rs-row" },
                         h("input", {
-                          placeholder: "Nouvelle playlist",
+                          placeholder: "Nouvelle liste",
                           value: nomNouvelleListe,
                           onInput: (j) => definirNomNouvelleListe(j.target.value),
                         }),
@@ -945,7 +961,23 @@
                           ),
                         ),
                       ),
-                      h("h3", null, "Sillage · ", catalogueVisions.length, " visions"),
+                      h("h3", null, "Fusion"),
+                      h(
+                        "div",
+                        { className: "rs-row rs-wrap" },
+                        [[true, "Vision sur l’écran du fond de scène"], [false, "Vision en voile devant la scène"]].map(([v, nom]) =>
+                          h(
+                            "button",
+                            {
+                              key: nom,
+                              className: !!etat.fusionEcran === v ? "rs-on" : "",
+                              onClick: () => ((etat.fusionEcran = v), ecrireStockage("ecran", v), changerMode("Fusion")),
+                            },
+                            nom,
+                          ),
+                        ),
+                      ),
+                      h("h3", null, "Visions · ", catalogueVisions.length, " visions"),
                       h(
                         "select",
                         {

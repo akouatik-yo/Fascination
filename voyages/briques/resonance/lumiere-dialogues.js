@@ -84,7 +84,7 @@ function SceneForm({ studio: s }) {
         isNew ? (h(Fragment, null,
             h("span", { className: "field-label" }, "Décor"),
             h("div", { className: "room-choices" }, ['concert', 'club'].map((r) => (h("button", { key: r, type: "button", className: r, "aria-pressed": r === room, onClick: () => setRoom(r) }, roomName(r))))),
-            h("p", { className: "hint" }, "L’installation sera vide. Retrouvez vos scènes enregistrées dans le menu de scène."),
+            h("p", { className: "hint" }, "L’installation sera vide. Retrouve tes scènes enregistrées dans le menu de scène."),
             h("button", { type: "submit", className: "btn primary" },
                 h(Plus, null),
                 " Créer la scène"))) : (h(Fragment, null,
@@ -126,13 +126,13 @@ function SettingsForm({ studio: s }) {
             h(Shield, { size: 17 }),
             "Confort visuel"),
         h(Range, { label: "Intensité des éclats", value: o.flashLimit, onChange: (flashLimit) => config({ flashLimit }) }),
-        h("p", { className: "hint" }, "Réduisez cette valeur pour atténuer les sources, les accents et les pics lumineux."),
+        h("p", { className: "hint" }, "Réduis cette valeur pour atténuer les sources, les accents et les pics lumineux."),
         h("div", { className: "flex items-center justify-between gap-4" },
             h("span", { className: "flex items-center gap-2" },
                 h(Zap, { size: 16 }),
                 "Autoriser le stroboscope"),
             h(Toggle, { label: "Autoriser le stroboscope", value: o.strobeOn, onChange: (strobeOn) => config({ strobeOn }) })),
-        h("p", { className: "warning" }, "Lumières clignotantes : laissez cette option désactivée en cas de photosensibilité. Le verrou est rétabli à chaque ouverture."),
+        h("p", { className: "warning" }, "Lumières clignotantes : laisse cette option désactivée en cas de photosensibilité. Le verrou est rétabli à chaque ouverture."),
         h("hr", null),
         h("label", { className: "param-select" },
             h("span", null, "Qualité de rendu"),
@@ -190,11 +190,11 @@ function Transfers({ studio: s }) {
                     fail('');
                 }
                 catch {
-                    fail('Fichier invalide. Choisissez un projet Lumière au format JSON.');
+                    fail('Fichier invalide. Choisis un projet Lumière au format JSON.');
                 }
             } }),
         error && (h("p", { className: "warning", role: "alert" }, error)),
-        h("p", { className: "hint" }, "Les scènes et les conduites sont conservées dans ce navigateur. Exportez aussi le fichier JSON pour les retrouver après un changement de tablette ou un effacement des données du navigateur.")));
+        h("p", { className: "hint" }, "Les scènes et les conduites sont conservées dans ce navigateur. Exporte aussi le fichier JSON pour les retrouver après un changement de tablette ou un effacement des données du navigateur.")));
 }
 const titles = {
     scenes: 'Mes scènes',

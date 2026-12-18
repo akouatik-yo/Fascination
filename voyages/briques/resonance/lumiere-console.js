@@ -73,7 +73,7 @@ function LiveGroup({ look, g, update, close }) {
                 h("label", null,
                     "Nom du groupe",
                     h("input", { className: "input", value: name, onChange: (e) => rename(e.target.value), maxLength: 35 })),
-                h("p", { className: "hint" }, "Les appareils choisis rejoindront ce groupe dans le mix en cours. Enregistrez un tableau pour le conserver."),
+                h("p", { className: "hint" }, "Les appareils choisis rejoindront ce groupe dans le mix en cours. Enregistre un tableau pour le conserver."),
                 h("div", { className: "member-list" }, look.rigs.map((r) => (h("label", { key: r.id, className: "row-item" },
                     h("input", { type: "checkbox", checked: ids.includes(r.id), onChange: (e) => select(e.target.checked ? [...ids, r.id] : ids.filter((rid) => rid !== r.id)) }),
                     h(Gear, { profile: r.profileId, color: colorOf(r) }),
@@ -122,7 +122,7 @@ function LiveGroup({ look, g, update, close }) {
                     "Mouvement",
                     h(Select, { label: "Mouvement du groupe", value: members[0].motion || 'still', onChange: (v) => patch({}, { motion: v }) }, movements.map(([k, n]) => (h("option", { key: k, value: k }, n))))),
                 h(Range, { label: "Vitesse du mouvement", value: members[0].rate ?? 0.35, onChange: (rate) => patch({}, { rate }) }))),
-            h("p", { className: "hint" }, "Seuls les appareils compatibles reçoivent chaque réglage. Créez ou mettez à jour un tableau pour conserver ce mix.")),
+            h("p", { className: "hint" }, "Seuls les appareils compatibles reçoivent chaque réglage. Crée ou mets à jour un tableau pour conserver ce mix.")),
         h("div", { className: "inspector-foot actions" },
             h("button", { className: "btn plain full", onClick: close },
                 h(Check, null),
@@ -226,7 +226,7 @@ function Console({ studio: s }) {
             stamp(live, 0);
             record(true);
             start(false);
-            s.notify('Prise active · jouez les touches de scène');
+            s.notify('Prise active · joue les touches de scène');
         }
         else {
             stamp(null, 0);
@@ -442,7 +442,7 @@ function Console({ studio: s }) {
                         h(Ellipsis, null)),
                     q === current && (h("div", { className: "progress-track" },
                         h("i", { style: { width: `${clamp(elapsed / duration) * 100}%` } })))))),
-                !cues.length && (h("p", { className: "hint" }, "Réglez les groupes ou chargez une scène. Ajoutez ensuite un tableau pour capturer cet état de lumière."))),
+                !cues.length && (h("p", { className: "hint" }, "Règle les groupes ou charge une scène. Ajoute ensuite un tableau pour capturer cet état de lumière."))),
             h("div", { className: "transport" },
                 h("div", { className: "transport-title" },
                     h("span", null, black ? 'Suspendu' : playing ? 'Lecture automatique' : 'Manuel'),
@@ -461,7 +461,7 @@ function Console({ studio: s }) {
                     "Atelier · ",
                     s.look.name),
                 h(SceneList, { studio: s, pick: (item) => launch(item, 0.6) }),
-                h("p", { className: "hint" }, "Le mix en direct n’écrase pas votre scène d’atelier. Utilisez « Ajouter un tableau » pour en garder une capture.")))),
+                h("p", { className: "hint" }, "Le mix en direct n’écrase pas ta scène d’atelier. Utilise « Ajouter un tableau » pour en garder une capture.")))),
         popup === 'group' && (h(LiveGroup, { g: { id: '', enabled: true, level: 1, name: `Groupe ${live.groups.length + 1}` }, update: load, close: close, look: live })),
         (popup === 'newCue' || popup === 'editCue') && (h(CueForm, { initial: popup === 'editCue' ? cues.find((item) => item.id === editing) : undefined, live: live, sources: [s.look, ...s.project.scenes], close: close, save: (item) => {
                 write({

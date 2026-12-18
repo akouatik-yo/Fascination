@@ -151,7 +151,7 @@ function Inspector({ studio: s }) {
         return (h("aside", { className: "inspector empty" },
             h(MousePointer2, { size: 26 }),
             h("h2", null, "Installation vierge"),
-            h("p", null, "Choisissez un appareil, puis touchez la scène pour le placer."),
+            h("p", null, "Choisis un appareil, puis touche la scène pour le placer."),
             h("button", { className: "btn primary", onClick: () => s.setModal('insert') },
                 h(Plus, null),
                 "Ajouter un appareil")));
@@ -170,7 +170,7 @@ function Inspector({ studio: s }) {
                 h("button", { className: 'btn plain full' + (s.guides ? ' highlighted' : ''), onClick: () => s.setGuides(!s.guides) },
                     h(Crosshair, null),
                     s.guides ? 'Masquer les repères' : 'Placer et orienter'),
-                h("p", { className: "hint" }, "Faites glisser la source pour la déplacer, ou glissez ailleurs pour viser."))),
+                h("p", { className: "hint" }, "Faites glisser la source pour la déplacer, ou glisse ailleurs pour viser."))),
         h("div", { className: "inspector-foot" },
             h("button", { className: "subtle", onClick: s.duplicate },
                 h(Copy, null),
@@ -410,8 +410,8 @@ function Atelier({ studio: s }) {
                 (s.guides || place) && !s.immersive && (h("div", { className: "stage-tip" },
                     h(MousePointer2, { size: 15 }),
                     place
-                        ? 'Touchez la scène pour placer l’appareil'
-                        : 'Déplacez la source ou touchez la scène pour viser',
+                        ? 'Touche la scène pour placer l’appareil'
+                        : 'Déplace la source ou touche la scène pour viser',
                     h("button", { "aria-label": "Terminer le placement", onClick: () => {
                             s.setGuides(false);
                             s.setPlacing(null);
@@ -426,7 +426,7 @@ function Atelier({ studio: s }) {
             h("div", { className: "inspector-scroll dialog-stack" },
                 h(Gear, { profile: place.profile }),
                 h("h3", null, PROFILE_MAP[place.profile].name),
-                h("p", null, "Touchez la scène pour choisir la position exacte, ou utilisez le placement automatique."),
+                h("p", null, "Touche la scène pour choisir la position exacte, ou utilise le placement automatique."),
                 h(Segments, { label: "Montage", value: place.mount || 'hang', items: [
                         ['hang', 'En hauteur'],
                         ['ground', 'Au sol'],

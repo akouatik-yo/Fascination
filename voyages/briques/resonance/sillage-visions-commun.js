@@ -52,6 +52,7 @@
     return i.spectra[m * s + Math.min(l, s - 1)] ?? 0;
   }
   function fondSombre(i, f, l, s = {}) {
+    if (i.fondPeint || i.toutEmission) return; // la chaîne de lumière pose le fond (peint ou uni)
     i.fillStyle = COULEURS.ink;
     i.fillRect(0, 0, f, l);
     const m = s.warm ?? 0.045;
@@ -107,15 +108,21 @@
     i.arc(f / 2, l / 2, 1.8 + r * 0.8, 0, Math.PI * 2);
     i.fill();
   }
-  function etiquette(i, f, l, s, m = 9, r = "rgba(225, 229, 214, 0.42)", b = "left", h = 1.7, v = 500) {
+  // Texte dessiné sur le canevas : lisible sur tablette (11 px au moins, contraste relevé, capitales peu espacées)
+  function etiquette(i, f, l, s, m = 11, r = "rgba(225, 229, 214, 0.72)", b = "left", h = 0.6, v = 500) {
+    const taille = Math.max(11, m);
+    const couleur = r.replace(/rgba\(([^)]*),\s*([0-9.]+)\)$/, (t, c, a) => `rgba(${c}, ${Math.max(0.66, Number(a))})`);
     i.save();
-    i.font = `${v} ${m}px "Helvetica Neue", Avenir, system-ui, sans-serif`;
-    i.fillStyle = r;
+    i.font = `${v} ${taille}px "Helvetica Neue", Avenir, system-ui, sans-serif`;
+    i.fillStyle = couleur;
     i.textAlign = b;
     i.textBaseline = "middle";
-    if (h && "letterSpacing" in i) {
-      i.letterSpacing = `${h}px`;
+    if ("letterSpacing" in i) {
+      i.letterSpacing = `${Math.min(0.8, h ?? 0)}px`;
     }
+    // un voile sombre derrière le texte, pour qu'il reste lisible sur les traits
+    i.shadowColor = "rgba(0,0,0,0.85)";
+    i.shadowBlur = 4;
     i.fillText(f.toUpperCase(), l, s);
     i.restore();
   }
@@ -165,8 +172,34 @@
     };
     return n;
   }
+
+  // spectre de l'historique relevé par la normalisation (o.agc) quand elle existe
+  function spectreN(o, age, bande) {
+    const v = spectreHistorique(o.history, age, bande);
+    return o.agc ? o.agc.spectre(v) : v;
+  }
+  // une teinte de palette (souvent pastel) rendue vive pour l'émission lumineuse : [r, g, b] 0..255
+  function vif(hex, sat = 0.9, lum = 0.6) {
+    const n = Number.parseInt(hex.replace("#", ""), 16);
+    const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    let hh = 0;
+    if (mx !== mn) {
+      const d = mx - mn;
+      hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      hh /= 6;
+    }
+    const q = lum < 0.5 ? lum * (1 + sat) : lum + sat - lum * sat, p = 2 * lum - q;
+    const f = (t) => {
+      t = (t + 1) % 1;
+      return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    };
+    return [f(hh + 1 / 3) * 255, f(hh) * 255, f(hh - 1 / 3) * 255].map(Math.round);
+  }
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const DEUX_PI = Math.PI * 2;
   function fondDegrade(i, f, l, s, m, r) {
+    if (i.fondPeint || i.toutEmission) return; // la chaîne de lumière pose le fond (peint ou uni)
     const b = i.createLinearGradient(0, 0, 0, l);
     b.addColorStop(0, s);
     b.addColorStop(1, m);
@@ -199,6 +232,9 @@
     COULEURS,
     DEUX_PI,
     creerNormalisation,
+    rgba,
+    spectreN,
+    vif,
     etiquette,
     fixerPresetCourant,
     fondDegrade,

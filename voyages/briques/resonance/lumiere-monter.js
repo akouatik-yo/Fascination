@@ -68,7 +68,7 @@ function App() {
         s.toast && (h("div", { className: "toast", key: s.toast, role: "status" }, s.toast)),
         s.storageError && !s.immersive && (h("button", { className: "storage-alert", onClick: () => s.setModal('download') },
             h(BookOpen, { size: 15 }),
-            "Stockage indisponible. Exportez le projet."))));
+            "Stockage indisponible. Exporte ton projet."))));
 }
 
 
@@ -130,6 +130,15 @@ function creerScene(canvas, options = {}) {
       image = etat.env ? etat : { room: etat.room, env: { ...defaults, haze: etat.haze ?? defaults.haze }, rigs: effective(etat), quality: etat.quality };
     },
     dessiner(t) { if (image && prete) production.render(t, image); },
+    // logique (1600 × 900) → fraction de l'écran (0–1), selon le cadrage de la dernière image (lieu, orientation)
+    versEcran(x, y) { const c = production.cadre; return c && c.versEcran ? c.versEcran(x, y) : { u: x / 1600, v: y / 900 }; },
+    // l'écran LED du fond de scène d'un lieu : rectangle logique déclaré par le lieu (LIEUX[lieu].ecran), sinon null ;
+    // et les lignes logiques des accroches (plafond) et du sol, calées sur la photo du lieu
+    ecran(lieu) { const L = interne.modele.LIEUX && interne.modele.LIEUX[lieu]; return (L && L.ecran) || null; },
+    lignes(lieu) {
+      const M = interne.modele, L = M.LIEUX && M.LIEUX[lieu], base = (L && L.base) || lieu;
+      try { return { plafond: M.ceiling(base), sol: M.floor(base) }; } catch (e) { return { plafond: 171, sol: 671 }; }
+    },
     redimensionner() { /* le canvas garde sa définition interne : la mise à l'échelle se fait en CSS */ },
     detruire() { image = null; },
   };

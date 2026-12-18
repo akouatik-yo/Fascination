@@ -41,13 +41,17 @@
         const E = c.parentElement?.getBoundingClientRect();
         const N = Math.max(320, Math.round(E?.width ?? 960));
         const L = Math.max(240, Math.round(E?.height ?? 540));
-        const M = Math.min(1.35, window.devicePixelRatio || 1, Math.sqrt(1500000 / (N * L)));
+        // définition réduite (≈ 0,42 Mpx, agrandie par le navigateur) : les presets sont flous par nature,
+        // et c'est ce qui coûte le plus sur une tablette ; maillage de déformation allégé (32 × 24)
+        const M = Math.min(1, window.devicePixelRatio || 1, Math.sqrt(420000 / (N * L)));
         c.width = Math.round(N * M);
         c.height = Math.round(L * M);
         const D = moteurMilkdrop.createVisualizer(y, c, {
           width: c.width,
           height: c.height,
           pixelRatio: 1,
+          meshWidth: 32,
+          meshHeight: 24,
         });
         D.connectAudio(i.getAudioNode());
         D.setRendererSize(c.width, c.height);
@@ -112,9 +116,9 @@
       },
       elem("canvas", {
         ref: r,
-        className: "h-full w-full transition-[filter] duration-500",
+        className: "h-full w-full",
         style: {
-          filter: `brightness(${(0.82 + s * 0.22) * (0.85 + m.gain * 0.2)}) contrast(${1.02 + s * 0.05 + m.texture * 0.18}) saturate(${(0.8 + s * 0.25) * (0.8 + m.density * 0.35)}) hue-rotate(${(m.mode % 3) * 38}deg)`,
+          // (plus de filtre CSS sur ce canevas : il forçait une recopie de chaque image ; les presets font la variation)
           opacity: s < 0.15 ? 0.55 : 1,
         },
       }),

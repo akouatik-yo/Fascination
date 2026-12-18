@@ -52,7 +52,7 @@ function useStudio() {
         update({ draft: working });
         setSelected(working.rigs[0]?.id || '');
         navigate('atelier');
-        notify('Modifiez la lumière puis touchez Appliquer');
+        notify('Modifie la lumière puis touche Appliquer');
     }
     function finishCue(commit) {
         if (!cueEdit)
@@ -248,7 +248,7 @@ function useStudio() {
     function navigate(p) {
         if (cueEdit && p !== 'atelier' && p !== 'laser' && p !== 'catalogue') {
             setPage('atelier');
-            notify('Appliquez le tableau ou annulez avec la croix');
+            notify('Applique le tableau ou annule avec la croix');
             return;
         }
         setModal(null);
@@ -562,7 +562,7 @@ function Message({ value, onChange }) {
     return (h("div", { className: "message-field" },
         h("span", { className: "field-label" }, "Message laser"),
         h("div", { className: 'textarea-wrap' + (symbols ? ' symbols' : '') },
-            h("textarea", { ref: field, "aria-label": "Message laser", value: value, spellCheck: false, placeholder: "Écrivez votre message…", onChange: (e) => onChange(e.currentTarget.value) }),
+            h("textarea", { ref: field, "aria-label": "Message laser", value: value, spellCheck: false, placeholder: "Écris ton message…", onChange: (e) => onChange(e.currentTarget.value) }),
             symbols && (h("div", { className: "message-print", "aria-hidden": "true" }, tokens.map((token, i) => token.symbol === undefined ? token.text : h(Emoji, { key: i, index: token.symbol })))),
             h(IconBtn, { label: "Insérer un emoji", onClick: () => setPicker(true) },
                 h(Smile, { size: 19 }))),
@@ -572,6 +572,24 @@ function Message({ value, onChange }) {
 // ---------------------------------------------------------------------------
 // src/components/Viewport (d'origine) — vue de la scène : affichage, manipulation des boîtiers et de la visée
 // ---------------------------------------------------------------------------
+// Filtre One Euro (2012) sur un point : un doigt lent ne tremble plus, un geste vif n'est pas retardé.
+function filtreUnEuro(frequenceMin = 1.6, beta = 0.02) {
+    let x = null, y = null, dx = 0, dy = 0, t0 = 0;
+    const alpha = (fc, dt) => 1 / (1 + 1 / (2 * Math.PI * fc * dt));
+    return (px, py, t) => {
+        if (x === null) { x = px; y = py; t0 = t; return { x, y }; }
+        const dt = Math.max(1e-3, t - t0);
+        t0 = t;
+        const ad = alpha(1, dt);
+        dx += ad * ((px - x) / dt - dx);
+        dy += ad * ((py - y) / dt - dy);
+        const fc = frequenceMin + beta * Math.hypot(dx, dy);
+        const a = alpha(fc, dt);
+        x += a * (px - x);
+        y += a * (py - y);
+        return { x, y };
+    };
+}
 function Viewport(props) {
     const canvas = useRef(null);
     const live = useRef(props);
@@ -660,6 +678,7 @@ function Viewport(props) {
             aim: !hit,
             token: `ptr${e.timeStamp}`,
             changed: false,
+            filtre: filtreUnEuro(),
         };
         e.currentTarget.setPointerCapture(e.pointerId);
     };
@@ -667,7 +686,8 @@ function Viewport(props) {
         const g = gesture.current;
         if (!g || g.pointer !== e.pointerId)
             return;
-        const p = point(e);
+        // le doigt filtré (One Euro) pour glisser et viser ; la pose d'un appareil garde le point exact
+        const brut = point(e), p = place ? brut : g.filtre(brut.x, brut.y, e.timeStamp / 1000);
         if (place) {
             if (end)
                 place(p);
@@ -787,8 +807,8 @@ function Credits() {
                 ['legal', 'Licences'],
             ], value: part, onChange: select }),
         part === 'sources' ? (h(Fragment, null,
-            h("h3", null, "Lumière · Studio unifié"),
-            h("p", null, "Décors et vignettes créés pour cette application par génération d’images. Les sources, faisceaux, projections, reflets et nappes de brume sont pilotés en temps réel. Musique de synthèse locale par Web Audio."),
+            h("h3", null, "Lumière"),
+            h("p", null, "Module issu de duels arena.ai, repris dans Résonance. Décors et vignettes créés par génération d’images. Les sources, faisceaux, projections, reflets et nappes de brume sont pilotés en temps réel. Musique de synthèse locale par Web Audio."),
             h("p", null, "Le fichier Unicode du 30 avril 2026 contient 5 244 entrées : 3 963 pleinement qualifiées, 1 029 minimales, 243 non qualifiées et 9 composants. Toutes ont un tracé. Certaines variantes, familles et certains drapeaux ont le même graphisme."),
             h("p", null, "Les liens d’origine s’ouvrent avec une connexion. Les dessins, polices et notices nécessaires au studio sont déjà intégrés."),
             rows.map(([n, l, u, r]) => (h("div", { className: "source-row", key: u },
@@ -807,23 +827,23 @@ function Help({ credits, exportFiles }) {
         h("h3", null, "Découvrir la lumière"),
         h("p", null, "Dans Spectacles, les deux salles proposent chacune neuf spectacles. Pour les seize productions à projecteurs, le bouton « Décor » passe au rendu volumétrique si WebGL est disponible. « Capturer » enregistre une adaptation de l’instant dans les scènes sans quitter le spectacle. Les deux théâtres graphiques utilisent leur dessin d’origine."),
         h("h3", null, "1. Installer une source"),
-        h("p", null, "Ouvrez le nom de scène puis « Nouvelle scène ». Choisissez Concert ou Club. Touchez « Ajouter un appareil », son modèle puis sa position dans le décor. Pour un montage automatique, choisissez « Au sol » ou « En hauteur »."),
-        h("p", null, "Faites glisser le boîtier pour le déplacer. Glissez ailleurs pour viser. La mire affiche les repères. La liste permet de sélectionner deux appareils très proches. Les flèches du haut annulent ou rétablissent le dernier geste."),
+        h("p", null, "Ouvre le nom de scène puis « Nouvelle scène ». Choisis Concert ou Club. Touche « Ajouter un appareil », son modèle puis sa position dans le décor. Pour un montage automatique, choisis « Au sol » ou « En hauteur »."),
+        h("p", null, "Faites glisser le boîtier pour le déplacer. Glisse ailleurs pour viser. La mire affiche les repères. La liste permet de sélectionner deux appareils très proches. Les flèches du haut annulent ou rétablissent le dernier geste."),
         h("h3", null, "2. Écrire au laser"),
-        h("p", null, "Sélectionnez un laser, puis « Texte ». Collez un message, même sur plusieurs lignes. Le visage ouvre les emojis intégrés. Réglez la taille, la couleur et la vitesse. Pour voir la pointe écrire le message, réduisez « Persistance » dans les réglages du laser."),
+        h("p", null, "Sélectionne un laser, puis « Texte ». Colle un message, même sur plusieurs lignes. Le visage ouvre les emojis intégrés. Règle la taille, la couleur et la vitesse. Pour voir la pointe écrire le message, réduis « Persistance » dans les réglages du laser."),
         h("h3", null, "3. Organiser les groupes"),
-        h("p", null, "Sous la scène, choisissez « Groupes », puis « Ajouter un groupe ». Cochez ses appareils. Touchez un nom de groupe pour modifier sa composition. Enregistrez la scène, puis une copie pour créer une variante."),
+        h("p", null, "Sous la scène, choisis « Groupes », puis « Ajouter un groupe ». Coche ses appareils. Touche un nom de groupe pour modifier sa composition. Enregistre la scène, puis une copie pour créer une variante."),
         h("h3", null, "4. Composer et improviser"),
-        h("p", null, "Dans Atelier, « Composer » installe une rangée et crée son groupe. Choisissez ensuite la portée des modifications, le placement, le mouvement ou la palette. Une copie miroir conserve le groupe des originaux."),
-        h("p", null, "Dans Console, touchez une scène pour la lancer avec le fondu choisi. Choisissez une scène B pour mélanger à la main. « B → A » la met en sortie. Pour capter une séquence de déclenchements, touchez « Prise », jouez sur les touches de scène puis « Sauver la prise » avant de quitter. La prise mémorise les scènes déclenchées et leurs durées. Si vous quittez la console en cours de prise, celle-ci est sauvegardée dans Conduite. Le mouvement continu du curseur ne fait pas partie de la prise."),
+        h("p", null, "Dans Atelier, « Composer » installe une rangée et crée son groupe. Choisis ensuite la portée des modifications, le placement, le mouvement ou la palette. Une copie miroir conserve le groupe des originaux."),
+        h("p", null, "Dans Console, la régie : touche un pad pour lancer sa scène avec le fondu et le style choisis ; un appui long en fait la scène B, que le curseur A ↔ B mélange à la sortie. Les groupes ont chacun un niveau et un bouton Couper ; « Noir général » éteint tout et gèle le temps. Au clavier : 1 à 9 puis A à Z pour les pads, espace pour le suivant, B pour le noir, flèches pour le fondu et le curseur A/B. Un contrôleur MIDI se branche par « MIDI » puis « Apprendre ». « Prise » enregistre tout ce que tu joues, à son heure, mouvements des curseurs compris ; arrêtée, elle rejoint tes conduites."),
         h("h3", null, "5. Préparer une conduite"),
-        h("p", null, "Dans Conduite, « Nouvelle » commence une frise vide. Choisissez une scène puis « Ajouter ». Touchez le tableau à éditer, choisissez sa transition, son maintien, sa chorégraphie et son effet de plateau. Le fondu précède le maintien. « Tap » mesure le tempo. Les boutons 4, 8 et 16 convertissent un nombre de temps en secondes."),
-        h("p", null, "« Tout jouer » lance le spectacle depuis le noir en plein écran. Pour essayer une entrée, utilisez le bouton sous les réglages du tableau. La bande-son se choisit en bas du volet. Pour modifier une capture, touchez « Ouvrir en atelier », réglez vos appareils, puis « Appliquer ». La croix annule les changements. Vous retrouvez le même tableau et la scène d’origine reste disponible."),
-        h("p", null, "Dans Console, ouvrez « Ondes nocturnes » pour créer une conduite. Touchez le nom d’un groupe pour changer ses paramètres, puis « Ajouter un tableau ». Capturez le mix ou choisissez une scène enregistrée. Indiquez le fondu entrant et la durée de maintien."),
+        h("p", null, "Dans Conduite, « Nouvelle » commence une frise vide. Choisis une scène puis « Ajouter ». Touche le tableau à éditer, choisis sa transition, son maintien, sa chorégraphie et son effet de plateau. Le fondu précède le maintien. « Tap » mesure le tempo. Les boutons 4, 8 et 16 convertissent un nombre de temps en secondes."),
+        h("p", null, "« Tout jouer » lance le spectacle depuis le noir en plein écran. Pour essayer une entrée, utilise le bouton sous les réglages du tableau. La bande-son se choisit en bas du volet. Pour modifier une capture, touche « Ouvrir en atelier », règle tes appareils, puis « Appliquer ». La croix annule les changements. Tu retrouves le même tableau et la scène d’origine reste disponible."),
+        h("p", null, "Dans Console, ouvre « Ondes nocturnes » pour créer une conduite. Touche le nom d’un groupe pour changer ses paramètres, puis « Ajouter un tableau ». Capture le mix ou choisis une scène enregistrée. Indique le fondu entrant et la durée de maintien."),
         h("p", null, "Les flèches réordonnent les tableaux. Les trois points modifient leur durée ou leur capture. « Suivant » avance manuellement. La flèche circulaire rejoue du début et « Lecture auto » enchaîne. « Noir général » suspend le temps et éteint la scène. « Reprendre » retrouve le point de suspension."),
         h("h3", null, "6. Emporter son spectacle"),
-        h("p", null, "La conduite est enregistrée automatiquement. Le mix improvisé n’est conservé que dans les captures. Avant de changer de tablette ou d’effacer les données du navigateur, exportez votre projet au format JSON."),
-        h("p", null, "En plein écran, touchez la scène pour retrouver les commandes. Par précaution, le stroboscope est verrouillé au lancement. « Éclats » réduit la lumière vers la gauche."),
+        h("p", null, "La conduite est enregistrée automatiquement. Le mix improvisé n’est conservé que dans les captures. Avant de changer de tablette ou d’effacer les données du navigateur, exporte ton projet au format JSON."),
+        h("p", null, "En plein écran, touche la scène pour retrouver les commandes. Par précaution, le stroboscope est verrouillé au lancement. « Éclats » réduit la lumière vers la gauche."),
         h("button", { className: "btn plain", onClick: exportFiles },
             h(Download, null),
             "Téléchargements"),

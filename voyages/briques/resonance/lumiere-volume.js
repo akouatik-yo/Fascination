@@ -53,14 +53,14 @@ class Liste {
   // halo doux (ou « chaud » : cœur blanc) ; (dx, dy) : décalage en unités rondes depuis le point logique (x, y)
   halo(x, y, rx, ry, couleur, alpha, chaud = false, dx = 0, dy = 0, iso = this.iso) {
     if (alpha < 0.002 || rx < 0.1 || ry < 0.1) return;
-    const c = lineaire(couleur);
-    this.pousser(x, y, dx, dy, rx, ry, 0, 0, c[0] * alpha, c[1] * alpha, c[2] * alpha, alpha, chaud ? SORTE.CHAUD : SORTE.HALO, iso, 0, 0);
+    const c = lineaire(couleur), k = lin(alpha);
+    this.pousser(x, y, dx, dy, rx, ry, 0, 0, c[0] * k, c[1] * k, c[2] * k, alpha, chaud ? SORTE.CHAUD : SORTE.HALO, iso, 0, 0);
   }
   // faisceau en tronc de cône : de la source (rayon d'ouverture `lentille`) à la cible (rayon `rayon`)
   faisceau(sx, sy, x, y, rayon, doux, couleur, puissance, lentille = 6, gobo = 0, rot = 0) {
     if (puissance < 0.003) return;
-    const c = lineaire(couleur);
-    this.pousser(sx, sy, x, y, Math.max(0.5, Math.min(lentille, rayon)), rayon, doux, rot, c[0] * puissance, c[1] * puissance, c[2] * puissance, puissance, SORTE.FAISCEAU, 1, gobo, 0);
+    const c = lineaire(couleur), k = lin(puissance);
+    this.pousser(sx, sy, x, y, Math.max(0.5, Math.min(lentille, rayon)), rayon, doux, rot, c[0] * k, c[1] * k, c[2] * k, puissance, SORTE.FAISCEAU, 1, gobo, doux);
   }
   // tache projetée (aspect : écrasement vertical au sol), avec gobo éventuel
   projection(x, y, r, aspect, couleur, puissance, doux, gobo = 0, rot = 0) {
@@ -68,25 +68,25 @@ class Liste {
     const a = Math.min(puissance, 1.6);
     this.halo(x, y, r * 1.83, r * aspect * 1.98, couleur, a * (gobo ? 0.23 : 0.45));
     if (!gobo && doux > 0.78) { this.halo(x, y, r * 1.25, r * aspect * 1.25, couleur, a); return; }
-    const c = lineaire(couleur);
-    this.pousser(x, y, 0, 0, r, r * aspect, doux, rot, c[0] * a, c[1] * a, c[2] * a, a, SORTE.PROJECTION, this.iso, gobo, 0);
+    const c = lineaire(couleur), k = lin(a);
+    this.pousser(x, y, 0, 0, r, r * aspect, doux, rot, c[0] * k, c[1] * k, c[2] * k, a, SORTE.PROJECTION, this.iso, gobo, 0);
   }
   // trait doux (étincelle) entre deux points logiques, largeur en unités rondes
   trait(x0, y0, x1, y1, largeur, r, g, b) {
     this.pousser(x0, y0, x1, y1, largeur, 0, 0, 0, r, g, b, 1, SORTE.TRAIT, 1, 0, 0);
   }
   // boîtier (matière) : rectangle arrondi tourné, couleur sRGB, opacité
-  boite(x, y, l, hh, rot, couleur, opacite = 1, dx = 0, dy = 0) {
+  boite(x, y, l, hh, rot, couleur, opacite = 1, dx = 0, dy = 0, arrondi = 0.18) {
     const c = lineaire(couleur);
-    this.pousser(x, y, dx, dy, l * 0.5, hh * 0.5, Math.min(l, hh) * 0.18, rot, c[0], c[1], c[2], opacite, SORTE.BOITE, 1, 0, 0);
+    this.pousser(x, y, dx, dy, l * 0.5, hh * 0.5, Math.min(l, hh) * arrondi, rot, c[0], c[1], c[2], opacite, SORTE.BOITE, 1, 0, 0);
   }
   // éclat d'une source : halos superposés et cœur (repris de lens() du rendu d'origine)
   eclat(x, y, taille, couleur, intensite) {
     const f = Math.min(1.4, intensite);
     if (f < 0.004) return;
-    this.halo(x, y, taille * 16, taille * 12, couleur, f * 0.3);
-    this.halo(x, y, taille * 6.9, taille * 6.4, couleur, f * 0.7, true);
-    this.halo(x, y, taille * 16, taille * 0.38, couleur, f * 0.45, true);
+    this.halo(x, y, taille * 14, taille * 10, couleur, f * 0.34);
+    this.halo(x, y, taille * 6.9, taille * 6.4, couleur, f * 0.85, true);
+    this.halo(x, y, taille * 18, taille * 0.4, couleur, f * 0.7, true);
     this.halo(x, y, taille * 1.3, taille * 1.2, '#ffffff', f, true);
     const c = lineaire('#ffffff');
     this.pousser(x, y, 0, 0, taille * 0.69, taille * 0.51, 0, 0, c[0] * f * 2.2, c[1] * f * 2.2, c[2] * f * 2.2, f, SORTE.NOYAU, 1, 0, 0);
@@ -101,6 +101,9 @@ class Liste {
   }
 }
 const frac = (x) => x - Math.floor(x);
+// Les intensités du rendu d'origine étaient des opacités ajoutées en sRGB 8 bits : leur équivalent en lumière linéaire
+// est à peu près leur puissance 1,8 (les faibles s'effacent, les fortes restent : noirs profonds, cœurs vifs).
+const lin = (a) => Math.pow(Math.max(0, a), 1.8);
 
 // ---------------------------------------------------------------------------
 // Nuanceurs
@@ -128,7 +131,7 @@ void main(){
     float t = aQ.y * .5 + .5;
     float w = mix(w0, w1, t) * 1.5 + 1.5;
     px = S - dir * 2. + dir * (len + 4.) * t + n * aQ.x * w;
-    vA = vec4(S, dir); vB = vec4(len, w0, w1, 0.);
+    vA = vec4(S, dir); vB = vec4(len, w0, w1, a1.w);
   } else if (k == 4) {                // trait doux (capsule)
     vec2 P0 = carte(a0.xy), P1 = carte(a0.zw);
     float w = max(a1.x * uIso, .9);
@@ -154,6 +157,7 @@ const FS_INST = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vA; flat in vec4 vB; flat in vec4 vC; flat in vec4 vK;
 uniform sampler2D uGobo;    // planche des gobos (4 × 4)
+uniform float uIsoB;        // échelle ronde (pour le rayon d'angle des boîtes)
 uniform sampler2D uRadon;   // profil latéral de chaque gobo selon l'angle (stries dans la brume)
 out vec4 o;
 float gob(int g, vec2 q, float lod){   // q dans [-1, 1]
@@ -171,8 +175,8 @@ void main(){
     if (k == 0) a = exp(-3.92 * r2) * (1. - r2 * r2);
     else if (k == 1) {
       a = (.7 * exp(-16. * r2) + .3 * exp(-3.4 * r2)) * (1. - r2);
-      float coeur = exp(-r2 / .004);
-      o = vec4((col + vec3(vC.a * 1.6) * coeur) * a + vec3(vC.a) * coeur * .6, 0.); return;
+      float coeur = exp(-r2 / .004), pk = max(col.r, max(col.g, col.b));
+      o = vec4((col + vec3(pk * 1.6) * coeur) * a + vec3(pk) * coeur * .6, 0.); return;
     } else a = smoothstep(1., .55, sqrt(r2));
     o = vec4(col * a, 0.); return;
   }
@@ -184,22 +188,20 @@ void main(){
     float w = mix(vB.y, vB.z, t);
     float l = abs(dot(rel, vec2(-vA.w, vA.z))) / max(w, .5);
     if (l > 1.5) discard;
-    float doux = vK.w > 0. ? vK.w : 0.;
+    float douceur = clamp(vK.w, 0., 1.);
     float s = clamp(1. - l * l, 0., 1.);
     float net = sqrt(s) * .79 + clamp((1. - l) * 12., 0., 1.) * .21;
     float diffus = exp(-4. * l * l);
-    float prof = mix(net, diffus, clamp(vB.w + 0., 0., 1.));
-    prof = mix(net, diffus, clamp(vK.y > 1.5 ? 1. : 0., 0., 1.));
-    prof = mix(net, diffus, clamp(vB.w, 0., 1.));
-    float douceur = clamp(vK.w, 0., 1.);
-    prof = mix(net, diffus, douceur) + .085 * exp(-1.65 * l * l);
+    float prof = mix(net, diffus, douceur) + .085 * exp(-1.65 * l * l);
     prof *= smoothstep(1.5, 1.2, l);
-    float pw = (1. - .57 * pow(t, .59)) * (1. - .21 * t) * min(1., (1. - t) * 32.) * min(1., t * vB.x * .25 + .3);
+    // intensité le long du faisceau (forte à la source, adoucie au bout) ; la source ne se réduit jamais à un point
+    float pw = (1. - .57 * pow(t, .59)) * (1. - .21 * t) * min(1., (1. - t) * 32.);
     int g = int(vK.z + .5);
     if (g > 0) {
-      float ang = fract(vC.a * 0. + vB.w);
-      float st = texture(uRadon, vec2(clamp(l * .5 / 1.05 + .5, 0., 1.), (float(g - 1) + fract(ang)) / 16.)).r;
-      prof *= mix(1., st * 1.6, .85 * (1. - douceur));
+      // stries du gobo dans la brume : profil latéral (transformée de Radon) à l'angle de rotation du gobo
+      float ang = fract(vB.w / 3.14159265);
+      float st = texture(uRadon, vec2(clamp(l * .5 + .5, 0., 1.), (float(g - 1) + ang) / 16.)).r;
+      prof *= mix(1., st * 1.5, .85 * (1. - douceur));
     }
     o = vec4(col * prof * pw, 0.); return;
   }
@@ -231,8 +233,8 @@ void main(){
     vec2 d = vP - vA.xy;
     float cs = cos(vB.y), sn = sin(vB.y);
     vec2 q = vec2(d.x * cs + d.y * sn, -d.x * sn + d.y * cs);
-    vec2 e = abs(q) - (vA.zw - vec2(vB.x));
-    float sd = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - vB.x;
+    vec2 e = abs(q) - (vA.zw - vec2(vB.x * uIsoB));
+    float sd = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - vB.x * uIsoB;
     float a = clamp(.5 - sd, 0., 1.) * vC.a;
     o = vec4(col * a, a); return;
   }
@@ -256,7 +258,7 @@ vec3 agx(vec3 lightValue){
   vec3 s = 15.5*r*q-40.14*r*x+31.96*r-6.868*q*x+0.4298*q+0.1191*x-0.00232;
   vec3 y = toSRGB*pow(max(vec3(0.0),outset*s),vec3(2.2));
   float lum=dot(y,vec3(0.2126,0.7152,0.0722));
-  return max(vec3(0.0),mix(vec3(lum),y,1.16));
+  return max(vec3(0.0),mix(vec3(lum),y,1.32));
 }
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 `;
@@ -290,24 +292,8 @@ void main(){ vec2 t = uTx;
   s += (texture(uPetit, vUv + vec2(t.x, 0.)).rgb + texture(uPetit, vUv - vec2(t.x, 0.)).rgb + texture(uPetit, vUv + vec2(0., t.y)).rgb + texture(uPetit, vUv - vec2(0., t.y)).rgb) * 2.;
   s += texture(uPetit, vUv + t).rgb + texture(uPetit, vUv - t).rgb + texture(uPetit, vUv + vec2(t.x, -t.y)).rgb + texture(uPetit, vUv + vec2(-t.x, t.y)).rgb;
   o = vec4(texture(uCur, vUv).rgb + s / 16., 1.); }`,
-  // composition de la scène en lumière linéaire
-  scene: TETE + `
-uniform sampler2D uPhoto, uMasque, uAir, uFond, uLum, uSurf, uSortie, uMat, uLaser, uPers, uNuage, uFoule, uLuneT;
-uniform vec2 uRes;
-uniform vec4 uPhotoR;       // rectangle de la photo en pixels de sortie (x, y, l, h)
-uniform vec4 uCadre;        // logique → pixels
-uniform float uT, uBrume, uHoule, uPanache, uTrouee, uClub;
-uniform float uAmb, uEclaire, uSurfG, uLumG, uFaisG, uLaserG, uNiveau, uNoir, uRideau;
-uniform float uEau, uLigneEau;           // reflets : y logique de la ligne d'eau
-uniform vec4 uFouleR;       // foule : rectangle (x, y, l, h) en pixels ; l = 0 : pas de foule
-uniform vec4 uFouleA;       // saut (amplitude, phase du temps), bras levés, densité, éclairage de face
-uniform vec4 uFouleB;       // tuile (largeur relative), décalage, ligne des épaules, assise
-uniform float uCiel;        // 1 : ciel réel dans la couche « ciel » du masque
-uniform vec3 uLune; uniform vec4 uLuneA; uniform vec3 uLuneX, uLuneY, uLuneZ, uLuneC;
-uniform vec4 uPl[5]; uniform vec3 uPlC[5];
-uniform float uHorizon;     // y (pixels) de l'horizon du ciel, pour l'étagement des étoiles
-out vec4 o;
-vec3 lin(vec3 s){ return pow(max(s, vec3(0.)), vec3(2.2)); }
+  // la brume du rendu d'origine, calculée au quart de la définition (champ lisse) : R près, G loin
+  brume: TETE + `uniform sampler2D uNuage; uniform vec2 uRes; uniform vec4 uCadre; uniform float uT, uBrume, uHoule, uPanache, uTrouee, uClub; out vec4 o;
 // une image hors de [0, 1] ne compte pas (comme un dessin hors du canevas)
 float nuage(vec2 uv){ if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) return 0.; return texture(uNuage, uv).a; }
 float halo2(vec2 p, vec2 c, vec2 r){ vec2 d = (p - c) / r; float q = dot(d, d); return q < 1. ? exp(-3.92 * q) * (1. - q * q) : 0.; }
@@ -326,6 +312,31 @@ float brume(vec2 L, float prof){
   if (uTrouee > 0.) { float g = halo2(L, vec2(800. + sin(uT * .38) * 145., 410.), vec2(245., 1080.)) * uTrouee; a *= pow(1. - g, 3.); }
   return a;
 }
+void main(){
+  vec2 px = vec2(vUv.x, 1. - vUv.y) * uRes;
+  vec2 L = vec2((px.x - uCadre.y) / uCadre.x, (px.y - uCadre.w) / uCadre.z);
+  o = vec4(brume(L, 0.), brume(L, 1.), 0., 1.);
+}`,
+  // composition de la scène en lumière linéaire
+  scene: TETE + AGX + `
+uniform sampler2D uPhoto, uMasque, uAir, uFond, uLum, uSurf, uSortie, uMat, uLaser, uPers, uPers2, uBrumeT, uFoule, uLuneT;
+uniform float uTraine;
+uniform vec2 uRes;
+uniform vec4 uPhotoR;       // rectangle de la photo en pixels de sortie (x, y, l, h)
+uniform vec4 uCadre;        // logique → pixels
+uniform float uT;
+uniform float uAmb, uEclaire, uSurfG, uLumG, uFaisG, uLaserG, uNiveau, uNoir, uRideau;
+uniform float uEau, uLigneEau;           // reflets : y logique de la ligne d'eau
+uniform vec4 uFouleR;       // foule : rectangle (x, y, l, h) en pixels ; l = 0 : pas de foule
+uniform vec4 uFouleA;       // saut (amplitude, phase du temps), bras levés, densité, éclairage de face
+uniform vec4 uFouleB;       // tuile (largeur relative), décalage, ligne des épaules, assise
+uniform float uCiel;        // 1 : ciel réel dans la couche « ciel » du masque
+uniform vec3 uLune; uniform vec4 uLuneA; uniform vec3 uLuneX, uLuneY, uLuneZ, uLuneC;
+uniform vec4 uPl[5]; uniform vec3 uPlC[5];
+uniform float uHorizon;     // y (pixels) de l'horizon du ciel, pour l'étagement des étoiles
+out vec4 o;
+vec3 lin(vec3 s){ return pow(max(s, vec3(0.)), vec3(2.2)); }
+float brumeT(vec2 uv, int k){ vec2 b = texture(uBrumeT, uv).rg; return k == 0 ? b.r : b.g; }
 float alea(vec2 p){ return hash(p); }
 vec3 etoiles(vec2 p, float u){
   vec2 g = p / (uRes.y * .0105); vec2 ci = floor(g), f = fract(g) - .5;
@@ -367,7 +378,8 @@ vec3 planetes(vec2 p){
 float bruit1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(hash(vec2(i, 1.7)), hash(vec2(i + 1., 1.7)), f); }
 // la lumière émise vue en un point de l'écran (pour les reflets)
 vec3 emis(vec2 uv, vec2 L){
-  return (texture(uAir, uv).rgb * brume(L, 0.) + texture(uFond, uv).rgb * brume(L, 1.)) * uFaisG + texture(uSortie, uv).rgb + max(texture(uPers, uv).rgb, 0.) + texture(uSurf, uv).rgb * uSurfG * .5;
+  vec2 hz = texture(uBrumeT, uv).rg;
+  return (texture(uAir, uv).rgb * hz.r + texture(uFond, uv).rgb * hz.g) * uFaisG + texture(uSortie, uv).rgb + max(texture(uPers, uv).rgb, 0.) + texture(uSurf, uv).rgb * uSurfG * .5;
 }
 void main(){
   vec2 px = vec2(vUv.x, 1. - vUv.y) * uRes;           // pixels, y vers le bas
@@ -378,13 +390,14 @@ void main(){
   vec3 ph = lin(texture(uPhoto, qc).rgb);
   vec4 m = texture(uMasque, qc);
   float trans = m.r, ciel = m.g * uCiel, eau = m.b;
-  float hzN = brume(L, 0.), hzF = brume(L, 1.);
+  vec2 hz = texture(uBrumeT, uv).rg; float hzN = hz.r, hzF = hz.g;
   vec3 lum = texture(uLum, uv).rgb;
   vec3 surf = texture(uSurf, uv).rgb;
   vec3 air = texture(uAir, uv).rgb, fond = texture(uFond, uv).rgb;
   vec3 laser = texture(uLaser, uv).rgb * uLaserG;
   // la photo ré-éclairée : ambiance + lumière de salle et surfaces (multipliées, donc colorées)
-  vec3 base = ph * (uAmb + uEclaire * (lum * (.35 + .65 * hzN) + surf * .6));
+  vec3 lr = lum * (.35 + .65 * hzN) + surf * .6;
+  vec3 base = ph * (uAmb + uEclaire * lr / (1. + .6 * lr));
   // le ciel réel remplace le ciel noir de la photo
   if (ciel > .001) {
     float hy = clamp((uHorizon - px.y) / uRes.y, 0., 1.);
@@ -399,16 +412,16 @@ void main(){
   c += air * hzN * uFaisG * .11;
   // boîtiers et matière posée (confettis, corps des appareils)
   vec4 mt = texture(uMat, uv);
-  c = c * (1. - mt.a) + mt.rgb * (uAmb * .6 + lum * 1.2 + surf * .4);
+  c = c * (1. - mt.a) + mt.rgb * (uAmb * .5 + (lum + surf) / (1. + lum + surf) * 3.);
   // émission directe : éclats des sources, pixels, tracés laser et étincelles (avec leur persistance)
-  c += texture(uSortie, uv).rgb + max(texture(uPers, uv).rgb, 0.);
+  c += texture(uSortie, uv).rgb + max(texture(uPers, uv).rgb, 0.) + max(texture(uPers2, uv).rgb, 0.) * uTraine;
   // l'eau reflète la lumière autour de la ligne d'eau (rides, Fresnel)
   if (eau > .01 && uEau > .5) {
     float yl = uLigneEau * uCadre.z + uCadre.w;
     float sous = px.y - yl;
     if (sous > 0.) {
       float k = sous / max(20., uRes.y - yl);
-      float rid = sin(px.y * .55 + uT * 2.3 + sin(px.x * .037 + uT) * 1.7) * (1.5 + k * 9.);
+      float rid = sin(px.y * .7 + uT * 1.6 + sin(px.x * .03 + uT * .7) * 1.7) * (.6 + k * 4.);
       vec2 pm = vec2(px.x + rid, yl - sous * (1. + .35 * k));
       vec3 r = vec3(0.);
       for (int i = 0; i < 4; i++) {
@@ -442,7 +455,7 @@ void main(){
         vec4 fo2 = texture(uFoule, s - vec2(0., .012));
         float bord = clamp(a - fo2.a, 0., 1.);
         vec3 contre = texture(uLum, vec2(uv.x, min(1., uv.y + .08))).rgb + texture(uAir, vec2(uv.x, min(1., uv.y + .12))).rgb * .5;
-        vec3 fc = vec3(.004, .0035, .005) * (uAmb * 2.) + lum * .05 * uFouleA.w + contre * bord * 2.2;
+        vec3 fc = vec3(.002, .0018, .0025) * uAmb + lum * .02 * uFouleA.w + contre * bord * .5;
         fc += vec3(.55, .72, 1.) * fo.g * .9;      // écrans de téléphones
         c = mix(c, fc, a);
       }
@@ -471,7 +484,14 @@ void main(){
 // ---------------------------------------------------------------------------
 // Création du pipeline
 // ---------------------------------------------------------------------------
+// Le pipeline est d'abord essayé sur un canevas de test : si WebGL2 ou les cibles flottantes manquent, le canevas
+// de la scène reste libre pour le repli Canvas 2D.
+let support = null;
 function creer(canvas) {
+  if (support === null) { const essai = document.createElement('canvas'); essai.width = essai.height = 4; support = !!creerSur(essai); }
+  return support ? creerSur(canvas) : null;
+}
+function creerSur(canvas) {
   let gl = null;
   try { gl = canvas.getContext('webgl2', { alpha: false, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); }
   catch (e) { gl = null; }
@@ -558,12 +578,13 @@ function creer(canvas) {
     if (w === W && h === H && C.echelle === echelleLumiere) return;
     W = w; H = h; C.echelle = echelleLumiere;
     canvas.width = w; canvas.height = h;
-    for (const k of ['air', 'fond', 'lum', 'surf', 'sortie', 'mat', 'laser', 'e', 'p1', 'p2', 'scene']) liberer(C[k]);
+    for (const k of ['air', 'fond', 'lum', 'surf', 'sortie', 'mat', 'e', 'p1', 'p2', 'scene', 'brume']) liberer(C[k]);
     const lw = w * echelleLumiere, lh = h * echelleLumiere;
     C.air = cible(lw, lh); C.fond = cible(lw, lh); C.lum = cible(w * 0.25, h * 0.25);
     C.surf = cible(w * 0.75, h * 0.75); C.sortie = cible(w, h); C.mat = cible(w * 0.75, h * 0.75, false);
-    C.laser = cible(lw, lh); C.e = cible(lw, lh); C.p1 = cible(lw, lh); C.p2 = cible(lw, lh);
-    C.scene = cible(w, h);
+    const ew = w * 0.75, eh = h * 0.75;
+    C.e = cible(ew, eh); C.p1 = cible(ew, eh); C.p2 = cible(ew, eh);
+    C.scene = cible(w, h); C.brume = cible(w * 0.25, h * 0.25);
     for (const c of pyr) liberer(c); for (const c of pyrH) liberer(c);
     pyr = []; pyrH = [];
     let a = w >> 1, b = h >> 1;
@@ -601,6 +622,7 @@ function creer(canvas) {
     gl.useProgram(P.inst.p);
     gl.uniform4f(P.inst.u.uCadre, cadre.ax, cadre.bx, cadre.ay, cadre.by);
     gl.uniform1f(P.inst.u.uIso, cadre.iso);
+    if (P.inst.u.uIsoB) gl.uniform1f(P.inst.u.uIsoB, cadre.iso);
     gl.uniform2f(P.inst.u.uRes, W, H);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texGobo); gl.uniform1i(P.inst.u.uGobo, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texRadon); gl.uniform1i(P.inst.u.uRadon, 1);
@@ -615,9 +637,9 @@ function creer(canvas) {
   const texLaser = gl.createTexture();
   function envoyer(tex, cnv) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cnv);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
@@ -638,8 +660,8 @@ function creer(canvas) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); }
     if (o.nuage && !decor.nuage) decor.nuage = tex(o.nuage, false);
-    if (o.lune && !decor.lune) {
-      decor.lune = tex(o.lune, true);
+    if (o.luneCarte && !decor.lune) {
+      decor.lune = tex(o.luneCarte, true);
       gl.bindTexture(gl.TEXTURE_2D, decor.lune); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     }
   }
@@ -647,14 +669,22 @@ function creer(canvas) {
   // r : { cadre, listes : { air, fond, lum, surf, sortie, mat, pyro }, laser (canvas ou null), photo, masque, foule, ...réglages }
   function rendre(r) {
     const cad = r.cadre;
+    // mesure facultative (bancs d'essai) : window.__profil = {} ; chaque étape attend la fin du GPU
+    const prof = typeof window !== 'undefined' && window.__profil;
+    let t0 = performance.now();
+    const etape = (n) => { if (!prof) return; gl.finish(); const t = performance.now(); prof[n] = (prof[n] || 0) + t - t0; t0 = t; };
+    const sans = (typeof window !== 'undefined' && window.__sans) || {};
     textures(r);
     gl.disable(gl.DEPTH_TEST);
-    dessinerListe(r.listes.air, C.air, cad);
-    dessinerListe(r.listes.fond, C.fond, cad);
+    etape('textures');
+    dessinerListe(sans.fais ? null : r.listes.air, C.air, cad);
+    dessinerListe(sans.fais ? null : r.listes.fond, C.fond, cad);
+    etape('faisceaux');
     dessinerListe(r.listes.lum, C.lum, cad);
     dessinerListe(r.listes.surf, C.surf, cad);
     dessinerListe(r.listes.sortie, C.sortie, cad);
     dessinerListe(r.listes.mat, C.mat, cad, true);
+    etape('calques');
     // émission persistante : tracés laser (canevas 8 bits) + étincelles (instances)
     dessinerListe(r.listes.pyro, C.e, cad);
     if (r.laser) {
@@ -664,8 +694,9 @@ function creer(canvas) {
       gl.disable(gl.BLEND);
       envoyer(texLaserAir, r.laser.air);
     }
+    etape('laser');
     const dt = Math.max(0, Math.min(0.1, r.dt || 0));
-    for (const [p, tau] of [[C.p1, 0.06], [C.p2, 0.4 * (r.persistance ?? 1)]]) {
+    if (!sans.pers) for (const [p, tau] of [[C.p1, 0.06], [C.p2, 0.4 * (r.persistance ?? 1)]]) {
       const k = Math.exp(-dt / Math.max(0.01, tau));
       gl.enable(gl.BLEND);
       gl.blendEquation(gl.FUNC_ADD);
@@ -673,22 +704,27 @@ function creer(canvas) {
       passe(P.fondu, p, () => {});
       gl.blendFunc(gl.ONE, gl.ONE);
       // dépôt : le premier tampon garde l'image nette (k → 0 pour la tête), le second la traînée
-      passe(P.depot, p, (u) => { u('uE', C.e); u('uK', p === C.p1 ? 1 - k * 0.0 : (1 - k) * 1.2); });
+      passe(P.depot, p, (u) => { u('uE', C.e); u('uK', 1 - k); });
       gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
       gl.blendColor(0.0015, 0.0015, 0.0015, 0); gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE);
       passe(P.fondu, p, () => {});
       gl.blendEquation(gl.FUNC_ADD);
       gl.disable(gl.BLEND);
     }
+    etape('persistance');
+    passe(P.brume, C.brume, (u) => {
+      u('uNuage', decor.nuage || noir); u('uRes', [W, H]); u('uCadre', [cad.ax, cad.bx, cad.ay, cad.by]);
+      u('uT', r.t); u('uBrume', r.brume); u('uHoule', r.houle); u('uPanache', r.panache); u('uTrouee', r.trouee); u('uClub', r.club ? 1 : 0);
+    });
     // composition
     const pr = r.photoRect, fr = r.fouleRect || [0, 0, 0, 0], L = r.lune || {};
-    passe(P.scene, C.scene, (u) => {
+    if (!sans.scene) passe(P.scene, C.scene, (u) => {
       u('uPhoto', tex(r.photo) || noir); u('uMasque', tex(r.masque, true) || blanc);
       u('uAir', C.air); u('uFond', C.fond); u('uLum', C.lum); u('uSurf', C.surf); u('uSortie', C.sortie); u('uMat', C.mat);
-      u('uLaser', r.laser ? texLaserAir : noir); u('uPers', C.p2); u('uNuage', decor.nuage || noir);
+      u('uLaser', r.laser ? texLaserAir : noir); u('uPers', C.p1); u('uPers2', C.p2); u('uTraine', r.traine ?? 0.5); u('uBrumeT', C.brume);
       u('uFoule', tex(r.foule, true, true) || noir); u('uLuneT', decor.lune || noir);
       u('uRes', [W, H]); u('uPhotoR', pr); u('uCadre', [cad.ax, cad.bx, cad.ay, cad.by]);
-      u('uT', r.t); u('uBrume', r.brume); u('uHoule', r.houle); u('uPanache', r.panache); u('uTrouee', r.trouee); u('uClub', r.club ? 1 : 0);
+      u('uT', r.t);
       u('uAmb', r.amb); u('uEclaire', r.eclaire); u('uSurfG', r.surfG); u('uLumG', r.lumG); u('uFaisG', r.faisG); u('uLaserG', r.laserG ?? 1);
       u('uNiveau', r.niveau ?? 1); u('uNoir', r.noir ?? 0);
       u('uEau', r.eau ? 1 : 0); u('uLigneEau', r.ligneEau ?? 9999);
@@ -702,20 +738,23 @@ function creer(canvas) {
       if (P.scene.u.uPl) gl.uniform4fv(P.scene.u.uPl, pl);
       if (P.scene.u.uPlC) gl.uniform3fv(P.scene.u.uPlC, pc);
     });
+    etape('composition');
     // halo en pyramide
     let src = C.scene;
-    for (let i = 0; i < NIV; i++) {
+    if (!sans.halo) for (let i = 0; i < NIV; i++) {
       const d = pyr[i];
       passe(P.bas, d, (u) => { u('uT', src); u('uTx', [1 / src.w, 1 / src.h]); u('uPremier', i === 0 ? 1 : 0); });
       src = d;
     }
     let petit = pyr[NIV - 1];
-    for (let i = NIV - 2; i >= 0; i--) {
+    if (!sans.halo) for (let i = NIV - 2; i >= 0; i--) {
       const d = pyrH[i];
       passe(P.haut, d, (u) => { u('uPetit', petit); u('uCur', pyr[i]); u('uTx', [1 / petit.w, 1 / petit.h]); });
       petit = d;
     }
+    etape('halo');
     passe(P.tirage, null, (u) => { u('uS', C.scene); u('uH', pyrH[0]); u('uExpo', r.expo ?? 1); u('uHalo', r.halo ?? 0.06); u('uT', r.t); });
+    etape('tirage');
   }
   const texLaserAir = gl.createTexture();
   return { gl, taille, rendre, effacer, get W() { return W; }, get H() { return H; } };
@@ -778,5 +817,244 @@ function nuageBrume(seed = 325453) {
   return c;
 }
 
-return { creer, Liste, SORTE, lineaire, radonGobos, nuageBrume, preparerVolume: () => Promise.resolve() };
+// ---------------------------------------------------------------------------
+// Pyrotechnie de scène (d'après les feux d'artifice : jets, fontaines, cascades, bengales ; corps noir ; segment parcouru)
+// Les étincelles vivent en unités logiques (1 m ≈ 70 unités entre le plafond et le sol), sont dessinées en traits doux
+// du segment parcouru depuis l'image précédente (la persistance du volume en fait des traînées), et chaque source
+// éclaire la salle et la foule par la lumière de salle (couleur du corps noir ou des sels).
+// ---------------------------------------------------------------------------
+// corps noir → RGB linéaire normalisé (approximation de Planck × CIE, assez juste de 1000 à 4000 K)
+function corpsNoir(T) {
+  const t = T / 100;
+  let r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332);
+  let g = t <= 66 ? 99.47 * Math.log(t) - 161.1 : 288.1 * Math.pow(t - 60, -0.0755);
+  let b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305.0;
+  const f = (x) => { x = Math.max(0, Math.min(255, x)) / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+  return [f(r), f(g), f(b)];
+}
+const ROUGE_SR = [1, 0.06, 0.03];          // bengale : rouge du strontium
+const hasard = (() => { let s = 1234567; return () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296); })();
+class Pyro {
+  constructor(max = 5200) {
+    this.max = max; this.n = 0;
+    const F = () => new Float32Array(max);
+    this.x = F(); this.y = F(); this.px = F(); this.py = F(); this.vx = F(); this.vy = F();
+    this.age = F(); this.vie = F(); this.T = F(); this.k = new Uint8Array(max); this.e = F();
+    this.reste = {};      // fractions d'étincelles non encore émises, par source
+    this.flamme = 0;      // dernier jet de flammes (temps)
+    this.fx = 'none';
+  }
+  naitre(x, y, vx, vy, vie, T, k, e = 1) {
+    if (this.n >= this.max) return;
+    const i = this.n++;
+    this.x[i] = this.px[i] = x; this.y[i] = this.py[i] = y; this.vx[i] = vx; this.vy[i] = vy;
+    this.age[i] = 0; this.vie[i] = vie; this.T[i] = T; this.k[i] = k; this.e[i] = e;
+  }
+  emettre(cle, debit, dt, f) {
+    const v = (this.reste[cle] || 0) + debit * dt;
+    const n = Math.floor(v); this.reste[cle] = v - n;
+    for (let i = 0; i < n; i++) f(i / Math.max(1, n));
+  }
+  etape(dt, t, frame, L, base) {
+    const fx = frame.fall && frame.fall !== 'none' ? frame.fall : 'none';
+    if (fx !== this.fx) { this.fx = fx; this.reste = {}; }
+    const c0 = base === 'club' ? 264 : 171, f0 = base === 'club' ? 780 : 671, m = (f0 - c0) / 7;
+    const g = 9.8 * m;
+    const dens = clampV((frame.level ?? 1) * (frame.density ?? 0.85), 0, 1.2);
+    const bpm = frame.bpm || 120;
+    if (dt > 0 && dens > 0.01) {
+      if (fx === 'gold') {               // gerbes d'or au nez de scène, battues par vagues
+        const xs = [430, 610, 990, 1170];
+        xs.forEach((x0, j) => {
+          const vague = 0.55 + 0.45 * Math.sin(t * 1.7 + j * 1.3);
+          this.emettre('g' + j, 300 * dens * vague, dt, () => {
+            const a = (hasard() - 0.5) * 0.2, v = (9 + hasard() * 3.5) * m;
+            this.naitre(x0 + (hasard() - 0.5) * 8, f0 - 4, Math.sin(a) * v, -Math.cos(a) * v, 0.6 + hasard() * 0.6, 1900 + hasard() * 500, 0, 1.2);
+          });
+          L.lum.halo(x0, f0 - 160, 380, 420, '#ffb050', 0.42 * dens * vague);
+          L.sortie.halo(x0, f0 - 6, 18, 12, '#ffd9a0', 1.2 * dens * vague, true);
+        });
+      } else if (fx === 'rideau') {      // rideau de fontaines : dix petites gerbes serrées en fond de scène
+        for (let j = 0; j < 10; j++) {
+          const x0 = 380 + j * 93.3, ond = 0.6 + 0.4 * Math.sin(t * 3 - j * 0.7);
+          this.emettre('r' + j, 120 * dens * ond, dt, () => {
+            const a = (hasard() - 0.5) * 0.12, v = (5.2 + hasard() * 1.8) * m;
+            this.naitre(x0, f0 - 60, Math.sin(a) * v, -Math.cos(a) * v, 0.55 + hasard() * 0.4, 2300 + hasard() * 600, 0, 0.9);
+          });
+          if (j % 3 === 0) L.lum.halo(x0, f0 - 200, 260, 320, '#ffd8a8', 0.22 * dens * ond);
+        }
+      } else if (fx === 'cascade') {     // cascade : une pluie d'étincelles d'argent qui tombe des perches
+        // des perches (douze points d'accroche) : chaque filet a sa densité qui respire
+        for (let j = 0; j < 12; j++) {
+          const x0 = 330 + j * 85, fil = 0.5 + 0.5 * Math.sin(t * 0.9 + j * 2.1);
+          this.emettre('c' + j, 75 * dens * fil, dt, () => {
+            this.naitre(x0 + (hasard() - 0.5) * 60, c0 + 30 + hasard() * 10, (hasard() - 0.5) * 0.5 * m, hasard() * 0.4 * m, 1.1 + hasard() * 0.8, 2500 + hasard() * 700, 1, 0.8);
+          });
+        }
+        for (let j = 0; j < 4; j++) L.lum.halo(420 + j * 253, c0 + 220, 360, 520, '#fff0dc', 0.26 * dens);
+        L.sortie.halo(800, c0 + 30, 560, 10, '#ffffff', 0.5 * dens, true);
+      } else if (fx === 'flies') {       // braises qui montent lentement, en suspension
+        this.emettre('f', 55 * dens, dt, () => {
+          this.naitre(120 + hasard() * 1360, f0 + 20 - hasard() * 60, (hasard() - 0.5) * 0.4 * m, -(0.4 + hasard() * 0.7) * m, 3 + hasard() * 3, 1300 + hasard() * 400, 2, 0.6);
+        });
+      } else if (fx === 'bengales') {    // bengales rouges tenues dans la foule : flamme, fumée éclairée, étincelles
+        const xs = [260, 560, 1030, 1340];
+        xs.forEach((x0, j) => {
+          const y0 = f0 + 55 + (j % 2) * 25;      // tenues à bout de bras, au-dessus des têtes
+          const fl = 0.8 + 0.2 * Math.sin(t * 23 + j * 5) * Math.sin(t * 7.3 + j);
+          L.sortie.halo(x0, y0, 22, 30, '#ff3020', 2.2 * dens * fl, true);
+          L.lum.halo(x0, y0 - 60, 520, 460, '#ff2a14', 1.1 * dens * fl);
+          L.fond.halo(x0 + Math.sin(t * 0.4 + j) * 40, y0 - 240, 260, 300, '#ff3a20', 0.18 * dens);
+          L.air.halo(x0 + Math.sin(t * 0.3 + j) * 60, y0 - 420, 340, 300, '#ff3a20', 0.08 * dens);
+          this.emettre('b' + j, 70 * dens, dt, () => {
+            const a = hasard() * TAU, v = (0.6 + hasard() * 1.6) * m;
+            this.naitre(x0, y0 - 10, Math.cos(a) * v, -Math.abs(Math.sin(a)) * v - 0.6 * m, 0.4 + hasard() * 0.4, 1800, 3, 0.8);
+          });
+        });
+      } else if (fx === 'flammes') {     // jets de flammes au nez de scène, sur les temps
+        const per = 4 * 60 / bpm, ph = (t % per) / per;
+        if (ph < 0.22) {
+          [380, 640, 960, 1220].forEach((x0, j) => {
+            this.emettre('j' + j, 900 * dens, dt, () => {
+              const v = (12 + hasard() * 6) * m;
+              this.naitre(x0 + (hasard() - 0.5) * 10, f0 - 6, (hasard() - 0.5) * 1.6 * m, -v, 0.3 + hasard() * 0.35, 1900 + hasard() * 400, 4, 1);
+            });
+            L.sortie.halo(x0, f0 - 20, 30, 40, '#ffe2a0', 2 * dens * (1 - ph / 0.22), true);
+            L.lum.halo(x0, f0 - 260, 520, 620, '#ff8a2a', 1.3 * dens * (1 - ph / 0.22));
+          });
+        }
+      } else if (fx === 'snow') {
+        this.emettre('s', 90 * dens, dt, () => this.naitre(hasard() * 1600, -20, (hasard() - 0.5) * 0.3 * m, (0.5 + hasard() * 0.4) * m, 11, 0, 5, 1));
+      } else if (fx === 'paper') {
+        this.emettre('p', 70 * dens, dt, () => this.naitre(hasard() * 1600, -20, (hasard() - 0.5) * 0.6 * m, (0.8 + hasard() * 0.6) * m, 9, hasard() * 6, 6, 1));
+      }
+    }
+    // intégration et dessin
+    const PAL = ['#ff3883', '#53eef6', '#ffc536', '#a692ff', '#e1ffa3', '#ffd6ab'];
+    let i = 0;
+    while (i < this.n) {
+      const k = this.k[i];
+      this.age[i] += dt;
+      if (this.age[i] >= this.vie[i] || this.y[i] > f0 + 400) {
+        const j = --this.n;
+        for (const A of [this.x, this.y, this.px, this.py, this.vx, this.vy, this.age, this.vie, this.T, this.e]) A[i] = A[j];
+        this.k[i] = this.k[j];
+        continue;
+      }
+      this.px[i] = this.x[i]; this.py[i] = this.y[i];
+      if (dt > 0) {
+        if (k === 2) {        // braise : flotte et ondule
+          this.vx[i] += Math.sin(t * 1.3 + i) * 0.4 * m * dt; this.vy[i] -= 0.05 * m * dt;
+        } else if (k === 4) { // flamme : monte et ralentit
+          this.vx[i] *= Math.exp(-dt * 2); this.vy[i] *= Math.exp(-dt * 2.6);
+        } else if (k >= 5) {  // neige, confettis : flottent
+          this.vx[i] = Math.sin(t * 0.9 + i * 1.7) * 0.5 * m; 
+        } else {
+          const tr = k === 1 ? 1.6 : 0.9;   // traînée de l'air
+          this.vx[i] *= Math.exp(-dt * tr); this.vy[i] = this.vy[i] * Math.exp(-dt * tr) + g * dt;
+          if (this.y[i] > f0 && this.vy[i] > 0 && k !== 3) { this.vy[i] *= -0.25; this.vx[i] *= 0.6; this.y[i] = f0; }
+        }
+        this.x[i] += this.vx[i] * dt; this.y[i] += this.vy[i] * dt;
+      }
+      const u = this.age[i] / this.vie[i];
+      if (k === 5) {
+        L.sortie.halo(this.x[i], this.y[i], 2.6, 2.6, '#d8f6ff', 0.55 * (1 - u * u), true);
+      } else if (k === 6) {
+        L.mat.boite(this.x[i], this.y[i], 7, 4 + 3 * Math.abs(Math.cos(t * 5 + i)), t * 3 + i, PAL[Math.floor(this.T[i]) % 6], Math.min(1, (1 - u) * 4));
+      } else if (k === 4) {
+        const T = this.T[i] * (1 - 0.5 * u), cb = corpsNoir(T), e = 3.2 * (1 - u) * (1 - u) * this.e[i];
+        const rr = 9 + 46 * u;
+        L.pyro.pousser(this.x[i], this.y[i], 0, 0, rr, rr * 1.25, 0, 0, cb[0] * e, cb[1] * e, cb[2] * e, e, 0, 1, 0, 0);
+      } else {
+        const T = this.T[i] * (1 - 0.35 * u), cb = k === 3 ? ROUGE_SR : corpsNoir(T);
+        const sc = k === 1 && ((i * 7 + Math.floor(t * 20)) % 5 === 0) ? 2.2 : 1;    // scintillement de l'argent
+        const e = 7 * this.e[i] * (1 - u) * sc;
+        L.pyro.trait(this.px[i], this.py[i], this.x[i], this.y[i], k === 2 ? 1.4 : 1.15, cb[0] * e, cb[1] * e, cb[2] * e);
+      }
+      i++;
+    }
+  }
+}
+const clampV = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------------------------------------------------------------------------
+// Ciel réel (d'après ciel-reel.js de nos briques) : Lune (vraie phase, vraies mers, libration) et planètes à l'heure de
+// l'appareil, pour un lieu par défaut au centre de la France (jamais la position de la personne). Le beau prime :
+// l'azimut est replié sur l'écran (le Sud au centre) et la hauteur compressée dans le ciel visible.
+// ---------------------------------------------------------------------------
+const PLANETES = [
+  { id: 'Mercury', couleur: [1, 0.94, 0.86] }, { id: 'Venus', couleur: [1, 0.97, 0.9] }, { id: 'Mars', couleur: [1, 0.62, 0.42] },
+  { id: 'Jupiter', couleur: [1, 0.93, 0.8] }, { id: 'Saturn', couleur: [1, 0.87, 0.62] },
+];
+const D = Math.PI / 180;
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cro = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function instant() {
+  try { const q = new URLSearchParams(location.search).get('date'); if (q) { const d = new Date(q); if (!isNaN(d)) return d; } } catch (e) { /* adresse illisible */ }
+  return new Date();
+}
+function etatCiel() {
+  const A = interne.bibliotheques.Astronomy; if (!A) return null;
+  try {
+    const obs = new A.Observer(46.6, 2.0, 0), t = A.MakeTime(instant());
+    const hor = (corps) => { const eq = A.Equator(corps, t, obs, true, true), h = A.Horizon(t, obs, eq.ra, eq.dec, 'normal'); return { alt: h.altitude, az: h.azimuth }; };
+    const lu = hor('Moon'), il = A.Illumination('Moon', t), phase = A.MoonPhase(t) / 360;
+    const rot = A.Rotation_EQJ_HOR(t, obs);
+    const hv = (v) => { const r = A.RotateVector(rot, new A.Vector(v[0], v[1], v[2], t)); return [r.x, r.y, r.z]; };
+    const gm = A.GeoVector('Moon', t, true), gs = A.GeoVector('Sun', t, true), ov = A.ObserverVector(t, obs, false);
+    const l = nrm(hv([gm.x - ov.x, gm.y - ov.y, gm.z - ov.z]));
+    const sol = nrm(hv([gs.x - gm.x, gs.y - gm.y, gs.z - gm.z]));
+    let u = [-l[0] * l[2], -l[1] * l[2], 1 - l[2] * l[2]];
+    u = Math.hypot(u[0], u[1], u[2]) < 1e-6 ? [1, 0, 0] : nrm(u);
+    const r = cro(l, u), v = [-l[0], -l[1], -l[2]];
+    const ax = A.RotationAxis('Moon', t), pole = [ax.north.x, ax.north.y, ax.north.z], Wr = ax.spin * D;
+    const N = nrm(cro([0, 0, 1], pole)), Pp = cro(pole, N);
+    const xb = N.map((c, i) => Math.cos(Wr) * c + Math.sin(Wr) * Pp[i]), yb = cro(pole, xb);
+    const ligne = (a) => { const h = hv(a); return [dot3(h, r), dot3(h, u), dot3(h, v)]; };
+    const lumiere = il.phase_fraction * Math.min(1, Math.max(0, lu.alt / 25));
+    return {
+      lune: { alt: lu.alt, az: lu.az, fraction: il.phase_fraction, phase, lumiere, M: [].concat(ligne(xb), ligne(yb), ligne(pole)), S: [dot3(sol, r), dot3(sol, u), dot3(sol, v)] },
+      planetes: PLANETES.map((p) => { const h = hor(p.id); return { alt: h.alt, az: h.az, mag: A.Illumination(p.id, t).mag, couleur: p.couleur }; }),
+    };
+  } catch (e) { return null; }
+}
+let cielEtat = null, cielT = -1e9;
+const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function ciel(cad, lieu, orient) {
+  const now = performance.now();
+  if (!cielEtat || now - cielT > 5000) { cielT = now; cielEtat = etatCiel(); }
+  const def = lieu[orient] || lieu.paysage;
+  const l = cad.l, h = cad.h;
+  const horizon = cad.photo[1] + cad.photo[3] * (def.horizon ?? 0.45);
+  const res = { horizon, lune: null };
+  if (!cielEtat) return res;
+  const E = cielEtat, Lu = E.lune;
+  const R = Math.max(7, Math.min(l, h) * 0.034);
+  const place = (alt, az) => {
+    const du = (((az - 180) % 360) + 540) % 360 - 180, u = Math.max(-1.3, Math.min(1.3, du / 95));
+    const e = 0.38 + 0.52 * (1 - Math.exp(-Math.max(0, alt) / 28));
+    return [l * (0.5 + 0.42 * Math.tanh(1.1 * u)), horizon * (1 - e)];
+  };
+  const vis = lisse(-0.8, 3, Lu.alt);
+  const [lx, ly] = place(Lu.alt, Lu.az);
+  const pl = new Float32Array(20), co = new Float32Array(15), k = Math.max(0.7, h / 900);
+  E.planetes.forEach((q, i) => {
+    const pv = lisse(-0.8, 3, q.alt); if (pv <= 0) return;
+    let [x, y] = place(q.alt, q.az);
+    if (vis > 0) { let dx = x - lx, dy = y - ly, dm = Math.hypot(dx, dy); const mini = 3.4 * R; if (dm < mini) { if (dm < 1e-3) { dx = 0.6; dy = -0.8; dm = 1; } x = lx + dx / dm * mini; y = ly + dy / dm * mini; } }
+    const bas = lisse(0, 12, q.alt), ext = 0.4 + 0.6 * bas;
+    pl.set([x, y, k * Math.min(1.7, Math.max(0.85, 0.95 + 0.11 * (1.5 - q.mag))), Math.min(1.5, Math.max(0.4, 0.45 + 0.22 * (1.5 - q.mag))) * ext * pv * 0.6], i * 4);
+    co.set([q.couleur[0], q.couleur[1] * (0.8 + 0.2 * bas), q.couleur[2] * (0.55 + 0.45 * bas)], i * 3);
+  });
+  const chaud = lisse(0, 14, Lu.alt), t0 = [1, 0.72, 0.45], t1 = [1, 0.95, 0.84];
+  res.lune = {
+    xyr: vis > 0 ? [lx, ly, R] : [-1e4, -1e4, R], S: [Lu.S[0], Lu.S[1], Lu.S[2], vis], M: Lu.M,
+    C: t0.map((a, i) => (a + (t1[i] - a) * chaud) * 0.9 * vis), pl, plC: co,
+  };
+  return res;
+}
+
+// preparerVolume : gardé pour lumiere-monter.js (plus rien à décompresser), à retirer quand l'interface ne l'appelle plus
+return { creer, Liste, SORTE, lineaire, radonGobos, nuageBrume, Pyro, ciel, corpsNoir, preparerVolume: () => Promise.resolve() };
 });

@@ -68,6 +68,10 @@
           depart = maintenant;
         }
       },
+      // cadrage de la scène (pour poser la vision sur l'écran LED du fond de scène)
+      versEcran: (x, y) => (scene && scene.versEcran ? scene.versEcran(x, y) : null),
+      ecran: (lieu) => (scene && scene.ecran ? scene.ecran(lieu) : null),
+      lignes: (lieu) => (scene && scene.lignes ? scene.lignes(lieu) : { plafond: 171, sol: 671 }),
       close() {
         ferme = true;
         if (scene) scene.detruire();
@@ -82,7 +86,11 @@
   // Catalogue des visions (id, name, eyebrow, family…), variations par vision et variations MilkDrop : lus dans les
   // internes de Sillage (Sillage.interne), faute d'interface publique pour la liste des visions.
   const SI = (window.Sillage && Sillage.interne) || {};
-  const catalogueVisions = SI.VISIONS || [];
+  // interface publique de Sillage (Sillage.visions, Sillage.familles), sinon ses internes
+  const catalogueVisions = (window.Sillage && Array.isArray(Sillage.visions) ? Sillage.visions : typeof (window.Sillage && Sillage.visions) === "function" ? Sillage.visions() : SI.VISIONS) || [];
+  const famillesVisions = (window.Sillage && (typeof Sillage.familles === "function" ? Sillage.familles() : Sillage.familles)) || {};
+  // les instruments et les questions vont dans l'Observatoire, hors du voyage automatique
+  const estObservatoire = (v) => !!v.observatoire || ["classic", "question", "observatoire", "instrument"].includes(v.family);
   const presetsVisions = SI.PRESETS_PAR_VISION || {};
   const presetsMilkdrop = SI.PRESETS_MILKDROP || [];
 
@@ -141,7 +149,7 @@
   }
 
   Object.assign(R, {
-    HoteVisions, OPTIONS_SCENE, catalogueVisions, chargerProjet, cleProjetLumiere, creerHoteLumiere, dureeEtape,
+    HoteVisions, OPTIONS_SCENE, catalogueVisions, famillesVisions, estObservatoire, chargerProjet, cleProjetLumiere, creerHoteLumiere, dureeEtape,
     fondreImages, imageDeConduite, optionsAudio, presetsMilkdrop, presetsVisions, projetExemple, rigsEffectifs,
     transformerImage,
   });

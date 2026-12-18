@@ -6,14 +6,12 @@
   // depuis sillage-noyau.js
   const { borner } = interne;
   // depuis sillage-visions-commun.js
-  const { DEUX_PI, etiquette, fondDegrade, hexVersRgba, melanger, spectreHistorique } = interne;
+  const { DEUX_PI, etiquette, fondDegrade, hexVersRgba, indexHistorique, melanger, rgba, spectreHistorique, spectreN, vif } = interne;
   // depuis sillage-lumiere.js (fond peint, éclairé par la chaîne de lumière)
   const poserFond = (...a) => interne.poserFond(...a);
 
-  function legendeBasseDouce(i, f, l, s, m) {
-    etiquette(i, s, f * 0.05, l - 20, 8, "rgba(228,232,216,0.42)");
-    etiquette(i, m, f * 0.95, l - 20, 8, "rgba(228,232,216,0.3)", "right");
-  }
+  // Les spectacles ne portent plus de légende sur l'image : le titre et la fiche sont dans la scène.
+  function legendeBasseDouce() {}
   // Teintes vives par variation (bas du rideau, milieu, sommet) : la chaîne de lumière garde les couleurs pures
   const TEINTES_AURORE = {
     aurore: ["#38ff9a", "#3dffb0", "#d04bff"],
@@ -24,17 +22,25 @@
   // Un rayon d'aurore : dégradé vertical (bas vif, sommet qui s'éteint), dessiné une fois puis étiré
   function spriteRayon(teintes) {
     const c = document.createElement("canvas");
-    c.width = 4;
+    c.width = 16;
     c.height = 256;
     const x = c.getContext("2d");
     const g = x.createLinearGradient(0, 256, 0, 0);
     g.addColorStop(0, hexVersRgba(teintes[0], 0));
-    g.addColorStop(0.05, hexVersRgba(teintes[0], 1));
-    g.addColorStop(0.22, hexVersRgba(teintes[1], 0.75));
-    g.addColorStop(0.6, hexVersRgba(teintes[2], 0.32));
+    g.addColorStop(0.1, hexVersRgba(teintes[0], 1));
+    g.addColorStop(0.2, hexVersRgba(teintes[1], 0.6));
+    g.addColorStop(0.55, hexVersRgba(teintes[2], 0.16));
     g.addColorStop(1, hexVersRgba(teintes[2], 0));
     x.fillStyle = g;
-    x.fillRect(0, 0, 4, 256);
+    x.fillRect(0, 0, 16, 256);
+    // bords doux : profil en cloche dans la largeur
+    const hz = x.createLinearGradient(0, 0, 16, 0);
+    hz.addColorStop(0, "rgba(0,0,0,0)");
+    hz.addColorStop(0.5, "rgba(0,0,0,1)");
+    hz.addColorStop(1, "rgba(0,0,0,0)");
+    x.globalCompositeOperation = "destination-in";
+    x.fillStyle = hz;
+    x.fillRect(0, 0, 16, 256);
     return c;
   }
   // L'aurore : trois rideaux de rayons sur un ciel peint ; chaque rideau écoute une région du spectre,
@@ -43,12 +49,12 @@
     const bruit = SimplexNoise.createNoise2D();
     const niveaux = new Float32Array(3);
     const vagues = [];
-    let attaques = 0;
+    const attaques = suivreAttaques();
     let sprites = null;
     let idSprites = "";
     const etoiles = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random() * 0.6, p: Math.random() * 6.3 }));
     return {
-      lumiere: { amb: 1, portee: 0.7, halo: 0.9, expo: 1, taus: [0.12, 0.8], vignette: 0.3 },
+      lumiere: { amb: 0.55, portee: 0.3, halo: 0.38, expo: 0.95, taus: [0.12, 0.8], vignette: 0.3, budget: 3.6e5 },
       draw(o) {
         const { ctx: m, w: r, h: b, history: hist, frame: v, preset: p, intensity: A, time: u, engine: e, agc } = o;
         const portrait = b > r * 1.15;
@@ -69,10 +75,8 @@
           niveaux[k] = melanger(niveaux[k], borner(s * 1.25 * p.gain), 0.09);
         }
         // une attaque lance une vague qui court le long d'un rideau
-        if (e.onsets.length !== attaques) {
-          const d = e.onsets[e.onsets.length - 1];
-          if (d && e.onsets.length > attaques) vagues.push({ t0: u, rideau: Math.floor(Math.random() * 3), force: Math.min(1, d.strength), sens: Math.random() < 0.5 ? -1 : 1 });
-          attaques = e.onsets.length;
+        for (const f of attaques(e)) {
+          vagues.push({ t0: u, rideau: Math.floor(Math.random() * 3), force: f, sens: Math.random() < 0.5 ? -1 : 1 });
           while (vagues.length > 8) vagues.shift();
         }
         m.globalCompositeOperation = "lighter";
@@ -92,7 +96,7 @@
           const n = Math.round((portrait ? 120 : 170) * (0.8 + p.density * 0.3) * (1 - loin * 0.3));
           const pas = (r * 1.3) / n;
           const niv = niveaux[k];
-          const largeur = pas * (1.1 + niv * 1.4);
+          const largeur = pas * (1.6 + niv * 1.2);
           for (let j = 0; j < n; j++) {
             const x0 = -r * 0.15 + j * pas;
             // plis du rideau : on décale les rayons le long d'une courbe lente
@@ -100,6 +104,8 @@
             const x = x0 + pli + bruit(j * 0.05, u * 0.3 + k) * pas * 2;
             const y = base + bruit(x / r * 1.8 + k * 3, u * vitesse * 0.8) * b * 0.07;
             const scint = 0.55 + 0.45 * bruit(j * 0.33 + k * 11, u * 2.4);
+            // le rideau n'est pas uniforme : de grands pans lumineux et des trouées qui glissent lentement
+            const pan = borner((bruit(x / r * 2.2 + k * 5, u * 0.06 * p.speed) + 0.25) * 1.4);
             let vague = 0;
             for (const w of vagues) {
               if (w.rideau !== k) continue;
@@ -107,11 +113,16 @@
               const dx = x / r - pos;
               vague += w.force * Math.exp(-dx * dx * 60) * Math.exp(-(u - w.t0) * 0.9);
             }
-            const haut = hautMax * (0.28 + niv * 0.8 + vague * 0.35) * (0.75 + 0.25 * scint);
-            const alpha = Math.min(1, (0.1 + niv * 0.75 + vague * 0.9 + nrj * 0.25) * scint * (1 - loin * 0.4) * (0.55 + A * 0.6) * calme) * 0.2;
+            const haut = hautMax * (0.22 + niv * 0.7 + vague * 0.35) * (0.55 + 0.45 * pan) * (0.8 + 0.2 * scint);
+            const alpha = Math.min(1, (0.1 + niv * 0.75 + vague * 0.9 + nrj * 0.25) * scint * (0.15 + pan) * (1 - loin * 0.4) * (0.55 + A * 0.6) * calme) * 0.2;
             if (alpha < 0.01) continue;
             m.globalAlpha = alpha;
             m.drawImage(sprites[(j + k) % 3], x, y - haut, largeur, haut * 1.04);
+            // voile large et doux autour des rayons les plus vifs : le volume du rideau
+            if (j % 4 === 0) {
+              m.globalAlpha = alpha * 0.12;
+              m.drawImage(sprites[0], x - pas * 4, y - haut * 0.9, pas * 9, haut * 0.98);
+            }
           }
         }
         m.globalAlpha = 1;
@@ -195,453 +206,475 @@
       },
     };
   }
-  function creerEclat() {
-    const i = [];
-    const l = new Float32Array(30);
-    const s = new Float32Array(30);
-    let m = 0;
-    return {
-      draw(r) {
-        const { ctx: b, w: h, h: v, history: p, frame: A, preset: u, intensity: c, engine: o, time: g } = r;
-        const [y, E, N, L] = u.colors;
-        const M = h / 2;
-        const D = v * 0.52;
-        const O = Math.min(h, v) * 0.46;
-        fondDegrade(b, h, v, "#070a0e", "#030507", {
-          x: M,
-          y: D,
-          r: O * 1.5,
-          color: hexVersRgba(L, 0.09),
-        });
-        if (o.onsets.length !== m) {
-          const B = o.onsets[o.onsets.length - 1];
-          if (B && o.onsets.length > m) {
-            i.push({
-              angle: Math.random() * DEUX_PI,
-              born: g,
-              strength: B.strength,
-            });
-            if (i.length > 22) {
-              i.shift();
-            }
-            s.forEach((W, j) => (s[j] = Math.min(1, s[j] + B.strength * (0.3 + Math.random() * 0.7))));
-          }
-          m = o.onsets.length;
-        }
-        const R = Math.round(u.mode) % 3;
-        for (let B = 0; B < 30; B++) {
-          const W = Math.round((B / 29) * 95);
-          const j = borner(spectreHistorique(p, 0, W) * (0.9 + A.rms * 1.6));
-          l[B] = melanger(l[B], j, 0.14);
-          s[B] *= 0.965;
-        }
-        for (let B = 0; B < 30; B++) {
-          const W = (B / 30) * DEUX_PI - Math.PI / 2;
-          const j = ((B + 1) / 30) * DEUX_PI - Math.PI / 2;
-          const F = O * (0.2 + l[B] * 0.85) * (1 + s[B] * 0.12);
-          const q = b.createRadialGradient(M, D, 0, M, D, F);
-          const w = l[B];
-          const C = R === 1 ? L : R === 2 ? E : w > 0.6 ? y : w > 0.3 ? E : N;
-          q.addColorStop(0, hexVersRgba(C, 0.16 + w * 0.32 * (0.5 + c * 0.5)));
-          q.addColorStop(1, hexVersRgba(C, 0.02));
-          b.fillStyle = q;
-          b.beginPath();
-          b.moveTo(M, D);
-          b.arc(M, D, F, W, j);
-          b.closePath();
-          b.fill();
-          b.beginPath();
-          const S = 7;
-          for (let U = 0; U <= S; U++) {
-            const k = melanger(W, j, U / S);
-            const G = 1 + Math.sin(B * 3.7 + U * 2.3 + g * 0.15) * 0.02 * (0.4 + u.texture * 2) * (1 + s[B] * 2);
-            const X = M + Math.cos(k) * F * G;
-            const H = D + Math.sin(k) * F * G;
-            if (U === 0) {
-              b.moveTo(X, H);
-            } else {
-              b.lineTo(X, H);
-            }
-          }
-          b.strokeStyle = hexVersRgba(y, 0.1 + s[B] * 0.7 + w * 0.16);
-          b.lineWidth = 0.6 + s[B] * 1.7;
-          b.stroke();
-        }
-        i.forEach((B) => {
-          const W = g - B.born;
-          if (W > 3.2) {
-            return;
-          }
-          const j = 1 - W / 3.2;
-          b.strokeStyle = hexVersRgba(y, j * 0.7 * (0.4 + B.strength));
-          b.lineWidth = 0.6 + j * 2.2 * B.strength;
-          b.shadowColor = E;
-          b.shadowBlur = j * 18 * c;
-          b.beginPath();
-          for (let F = 0; F <= 14; F++) {
-            const q = (F / 14) * O * (0.35 + B.strength * 0.75);
-            const w = Math.sin(F * 1.9 + B.angle * 5) * O * 0.035 * (F / 14);
-            const C = M + Math.cos(B.angle) * q - Math.sin(B.angle) * w;
-            const S = D + Math.sin(B.angle) * q + Math.cos(B.angle) * w;
-            if (F === 0) {
-              b.moveTo(C, S);
-            } else {
-              b.lineTo(C, S);
-            }
-          }
-          b.stroke();
-          b.shadowBlur = 0;
-        });
-        const _ = b.createRadialGradient(M, D, 0, M, D, O * 0.16);
-        _.addColorStop(0, hexVersRgba(y, 0.35 + A.rms * 1.4));
-        _.addColorStop(1, "rgba(0,0,0,0)");
-        b.fillStyle = _;
-        b.beginPath();
-        b.arc(M, D, O * 0.16, 0, DEUX_PI);
-        b.fill();
-        const P = borner((s.reduce((B, W) => B + W, 0) / 30) * 2.4);
-        legendeBasseDouce(
-          b,
-          h,
-          v,
-          A.silence
-            ? "silence · la surface se recoud lentement"
-            : `surface ${Math.round(P * 100)} % fendue · ${i.length} fractures`,
-          u.name,
-        );
-      },
+  // ── visions éclairées par la chaîne de lumière (sillage-lumiere.js) ──
+  // Petit disque lumineux doux, dessiné une fois et posé par drawImage (fumée, astres, lucioles)
+  function spriteDoux(taille = 64) {
+    const c = document.createElement("canvas");
+    c.width = c.height = taille;
+    const x = c.getContext("2d");
+    const g = x.createRadialGradient(taille / 2, taille / 2, 0, taille / 2, taille / 2, taille / 2);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.25, "rgba(255,255,255,0.55)");
+    g.addColorStop(0.6, "rgba(255,255,255,0.12)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, taille, taille);
+    return c;
+  }
+  // Teinte un sprite blanc (une fois par couleur)
+  function teinterSprite(sprite, c) {
+    const t = document.createElement("canvas");
+    t.width = sprite.width;
+    t.height = sprite.height;
+    const x = t.getContext("2d");
+    x.drawImage(sprite, 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = rgba(c, 1);
+    x.fillRect(0, 0, t.width, t.height);
+    return t;
+  }
+  // Attaques nouvelles du moteur depuis la dernière image : [force 0..1]
+  // (la liste du moteur est bornée à 120 : on suit l'instant de la dernière attaque vue, pas la longueur)
+  function suivreAttaques() {
+    let vu = null;
+    return (e) => {
+      const l = e.onsets;
+      const der = l.length ? l[l.length - 1].t : -1;
+      if (vu === null || der < vu - 0.5) { vu = der; return []; }
+      const r = [];
+      for (let i = l.length - 1; i >= 0 && l[i].t > vu; i--) r.push(Math.min(1, l[i].strength ?? 0.5));
+      vu = der;
+      return r.slice(0, 4);
     };
   }
-  function creerSouffle() {
-    const i = SimplexNoise.createNoise2D();
-    const f = [];
-    let l = -10;
-    let s = 0;
-    return {
-      draw(m) {
-        const { ctx: r, w: b, h, frame: v, preset: p, intensity: A, time: u } = m;
-        const [c, o, g, y] = p.colors;
-        const E = b / 2;
-        const N = h * 0.56;
-        fondDegrade(r, b, h, "#08070a", "#040406", {
-          x: E,
-          y: N,
-          r: h * 0.7,
-          color: hexVersRgba(y, 0.1),
-        });
-        const L = borner(v.rms * 3.4);
-        s = melanger(s, L, 0.08);
-        const M = Math.round(p.mode) % 3;
-        const D = v.time;
-        const O = M === 1 ? 1.1 : M === 2 ? 2.6 : 1.8;
-        if (!v.silence && D - l > O * (0.55 + (1 - v.rms * 2) * 0.6) && v.rms > 0.012) {
-          f.push({
-            born: u,
-            strength: borner(0.3 + v.rms * 3 + v.onset),
-            seed: Math.random() * 10,
-            speed: 0.7 + v.low * 1.4,
-          });
-          l = D;
-          if (f.length > 16) {
-            f.shift();
-          }
-        } else if (v.silence && D - l > 4.5) {
-          f.push({
-            born: u,
-            strength: 0.22,
-            seed: Math.random() * 10,
-            speed: 0.35,
-          });
-          l = D;
-        }
-        f.forEach((_) => {
-          const P = u - _.born;
-          const B = 5.5 - M * 1.2;
-          if (P > B) {
-            return;
-          }
-          const W = P / B;
-          const j = (0.06 + Math.pow(W, 0.62) * 0.92) * Math.min(b, h) * (0.36 + _.strength * 0.12) * p.gain;
-          const F = Math.pow(1 - W, 1.7) * (0.35 + _.strength * 0.5) * (0.5 + A * 0.5);
-          const q = 96;
-          r.beginPath();
-          for (let w = 0; w <= q; w++) {
-            const C = (w / q) * DEUX_PI;
-            const S =
-              i(Math.cos(C) * 1.2 + _.seed, Math.sin(C) * 1.2 + _.seed * 0.3 + P * 0.08 * p.speed) *
-              j *
-              0.16 *
-              (0.3 + p.texture);
-            const U = j + S;
-            const k = E + Math.cos(C) * U * (1 + p.texture * 0.12);
-            const G = N + Math.sin(C) * U * (0.82 - M * 0.06);
-            if (w === 0) {
-              r.moveTo(k, G);
-            } else {
-              r.lineTo(k, G);
-            }
-          }
-          r.closePath();
-          r.strokeStyle = hexVersRgba(W < 0.3 ? c : W < 0.62 ? o : g, F * 0.75);
-          r.lineWidth = (1 + (1 - W) * 5) * (0.6 + _.strength);
-          r.shadowColor = o;
-          r.shadowBlur = F * 10 * A;
-          r.stroke();
-          r.shadowBlur = 0;
-        });
-        const R = r.createRadialGradient(E, N, 0, E, N, h * (0.1 + s * 0.32));
-        R.addColorStop(0, hexVersRgba(c, 0.2 + s * 0.5));
-        R.addColorStop(0.5, hexVersRgba(o, 0.08 + s * 0.16));
-        R.addColorStop(1, "rgba(0,0,0,0)");
-        r.fillStyle = R;
-        r.fillRect(0, 0, b, h);
-        legendeBasseDouce(
-          r,
-          b,
-          h,
-          v.silence
-            ? "silence · de grands anneaux presque immobiles"
-            : `souffle ${Math.round(s * 100)} · ${f.length} anneaux`,
-          `${p.name} · émission ${O.toFixed(1)} s`,
-        );
-      },
-    };
-  }
-  function creerPortrait() {
-    const f = [];
-    let l = -1;
-    let s = -1;
-    return {
-      draw(m) {
-        const { ctx: r, w: b, h, frame: v, preset: p, intensity: A, engine: u, revision: c } = m;
-        const [o, g, y, E] = p.colors;
-        const N = b / 2;
-        const L = h * 0.5;
-        const M = Math.min(b, h) * 0.42;
-        const D = v.time;
-        if (c !== l) {
-          l = c;
-          f.length = 0;
-          const _ = u.getAnalysis();
-          if (_ && !u.isMic()) {
-            for (let P = Math.max(0, D - 24); P <= D; P += 0.2) {
-              const B = Math.max(0, Math.min(_.frameCount - 1, Math.round(P * _.fps)));
-              f.push({
-                angle: (P / 24) * DEUX_PI,
-                centroid: borner(_.centroidCurve[B] / 9000),
-                level: borner(_.rmsCurve[B] * 3),
-                flat: _.flatnessCurve[B],
-              });
-            }
-          }
-          s = D;
-        }
-        for (
-          (D - s >= 0.2 || D < s) &&
-          (f.push({
-            angle: (D / 24) * DEUX_PI,
-            centroid: borner(v.centroid / 9000),
-            level: borner(v.rms * 3),
-            flat: v.flatness,
-          }),
-          (s = D));
-          f.length > 120;
-        ) {
-          f.shift();
-        }
-        fondDegrade(r, b, h, "#05070c", "#020304", {
-          x: N,
-          y: L,
-          r: M * 1.4,
-          color: hexVersRgba(E, 0.11),
-        });
-        for (let _ = 1; _ <= 5; _++) {
-          r.strokeStyle = hexVersRgba(E, 0.1);
-          r.lineWidth = 0.6;
-          r.beginPath();
-          r.arc(N, L, (M * _) / 5, 0, DEUX_PI);
-          r.stroke();
-        }
-        for (let _ = 0; _ < 12; _++) {
-          const P = (_ / 12) * DEUX_PI - Math.PI / 2;
-          r.strokeStyle = hexVersRgba(E, 0.08);
-          r.beginPath();
-          r.moveTo(N + Math.cos(P) * M * 0.06, L + Math.sin(P) * M * 0.06);
-          r.lineTo(N + Math.cos(P) * M * 1.02, L + Math.sin(P) * M * 1.02);
-          r.stroke();
-        }
-        const O = Math.round(p.mode) % 3;
-        f.forEach((_, P) => {
-          const B = P / Math.max(1, f.length - 1);
-          const W = _.angle - Math.PI / 2;
-          const j = M * (0.12 + _.centroid * 0.82) * (0.85 + _.level * 0.3);
-          const F = (0.9 + _.level * 4.2) * (0.7 + A * 0.4);
-          const q =
-            O === 1
-              ? _.flat > 0.2
-                ? g
-                : o
-              : O === 2
-                ? _.level > 0.5
-                  ? o
-                  : y
-                : _.centroid > 0.55
-                  ? o
-                  : _.centroid > 0.28
-                    ? g
-                    : y;
-          const w = N + Math.cos(W) * j;
-          const C = L + Math.sin(W) * j;
-          r.beginPath();
-          r.fillStyle = hexVersRgba(q, 0.16 + _.level * 0.72 * (0.4 + B * 0.6));
-          r.arc(w, C, F, 0, DEUX_PI);
-          r.fill();
-        });
-        r.beginPath();
-        f.forEach((_, P) => {
-          const B = _.angle - Math.PI / 2;
-          const W = M * (0.12 + _.centroid * 0.82) * (0.85 + _.level * 0.3);
-          const j = N + Math.cos(B) * W;
-          const F = L + Math.sin(B) * W;
-          if (P === 0) {
-            r.moveTo(j, F);
-          } else {
-            r.lineTo(j, F);
-          }
-        });
-        if (f.length > 4) {
-          r.closePath();
-        }
-        r.strokeStyle = hexVersRgba(o, (0.4 + A * 0.6) * 0.34);
-        r.lineWidth = 0.8;
-        r.stroke();
-        const R = f[f.length - 1];
-        if (R) {
-          const _ = R.angle - Math.PI / 2;
-          const P = M * (0.12 + R.centroid * 0.82) * (0.85 + R.level * 0.3);
-          const B = N + Math.cos(_) * P;
-          const W = L + Math.sin(_) * P;
-          r.strokeStyle = hexVersRgba(o, 0.5);
-          r.beginPath();
-          r.moveTo(N, L);
-          r.lineTo(B, W);
-          r.stroke();
-          r.fillStyle = o;
-          r.beginPath();
-          r.arc(B, W, 2.6, 0, DEUX_PI);
-          r.fill();
-        }
-        etiquette(r, "grave", N, L + M * 1.16, 7, "rgba(226,232,216,0.3)", "center");
-        etiquette(r, "clair", N, L - M * 1.16, 7, "rgba(226,232,216,0.3)", "center");
-        legendeBasseDouce(
-          r,
-          b,
-          h,
-          v.silence ? "silence · la fleur se replie vers le centre" : `${f.length} relevés · 24 s pliés en une roue`,
-          p.name,
-        );
-      },
-    };
-  }
+
+  // Le champ : des lucioles et des graines portées par un vent fait du son, au-dessus d'une prairie de nuit ;
+  // la persistance de l'œil tire leurs trajets en fils de lumière, les attaques lèvent des rafales.
   function creerChamp() {
-    const i = SimplexNoise.createNoise2D();
-    let f = [];
-    let l = -1;
-    let s = 0;
-    let m = 0;
+    const bruit = SimplexNoise.createNoise2D();
+    const graines = [];
+    const attaques = suivreAttaques();
+    const rafales = [];
+    let couleursId = "";
+    let couleurs = null;
     return {
-      draw(r) {
-        const { ctx: b, w: h, h: v, frame: p, preset: A, intensity: u, revision: c, time: o } = r;
-        const g = borner(s ? o - s : 0.016, 0.001, 0.05);
-        s = o;
-        const [y, E, N, L] = A.colors;
-        if (c !== l) {
-          l = c;
-          f = [];
-          b.fillStyle = "#04060a";
-          b.fillRect(0, 0, h, v);
+      lumiere: { amb: 0.75, portee: 0.55, halo: 0.55, expo: 1, taus: [0.3, 1.9], budget: 4.2e5, saturation: 1.15, vignette: 0.4 },
+      draw(o) {
+        const { ctx: b, w: W, h: H, frame: p, preset: A, intensity: u, time: t, dt, engine: e, agc } = o;
+        poserFond(o, "prairie", { derive: 0.03, ancreY: 0.8, repli: "#03060c" });
+        if (couleursId !== A.id) {
+          couleursId = A.id;
+          couleurs = [vif(A.colors[1], 0.95, 0.62), vif(A.colors[2], 0.9, 0.6), vif(A.colors[0], 0.6, 0.8), [255, 214, 120]];
         }
-        const M = Math.round(A.density * 760);
-        while (f.length < M) {
-          f.push({
-            x: Math.random() * h,
-            y: Math.random() * v,
-            vx: 0,
-            vy: 0,
-            band: Math.floor(Math.random() * 32),
-            age: Math.random(),
-          });
+        const nrj = agc ? agc.rms : p.rms;
+        const n = Math.round(A.density * Math.min(1600, (W * H) / 380));
+        while (graines.length < n) graines.push(nouvelle(W, H, true));
+        if (graines.length > n) graines.length = n;
+        for (const f of attaques(e)) {
+          rafales.push({ x: W * (0.2 + Math.random() * 0.6), y: H * (0.25 + Math.random() * 0.45), t0: t, f: 0.5 + f });
+          if (rafales.length > 6) rafales.shift();
         }
-        if (f.length > M) {
-          f.length = M;
-        }
-        b.fillStyle = `rgba(4,6,10,${0.075 - A.texture * 0.045})`;
-        b.fillRect(0, 0, h, v);
-        if (p.silence) {
-          const R = b.createRadialGradient(h / 2, v / 2, 0, h / 2, v / 2, v * 0.5);
-          R.addColorStop(0, hexVersRgba(L, 0.035 + Math.sin(o * 0.7) * 0.02));
-          R.addColorStop(1, "rgba(0,0,0,0)");
-          b.fillStyle = R;
-          b.fillRect(0, 0, h, v);
-        }
-        m = Math.max(0, m - g * 1.6);
-        if (p.onset > 0.12) {
-          m = Math.min(1, m + p.onset * 1.3);
-        }
-        const D = p.time * 0.045 * A.speed;
-        const O = 40 + p.rms * 620 * A.gain + m * 320;
-        b.lineWidth = 0.85;
-        for (const R of f) {
-          const _ = R.x / h - 0.5;
-          const P = R.y / v - 0.5;
-          const B = i(_ * 2.1 * A.texture + D, P * 2.1 * A.texture - D * 0.6) * DEUX_PI * (0.7 + A.texture * 0.9);
-          const W = i(_ * 0.9 - D * 0.4, P * 0.9 + D * 0.3) * 0.7;
-          const j = (0.9 + O * 0.02) * A.speed;
-          R.vx = melanger(R.vx, Math.cos(B + W) * j + m * Math.cos(Math.atan2(P, _)) * 2.2, 0.14);
-          R.vy = melanger(R.vy, Math.sin(B + W) * j + m * Math.sin(Math.atan2(P, _)) * 2.2, 0.14);
-          const F = R.x;
-          const q = R.y;
-          R.x += R.vx * g * 60 * 0.6;
-          R.y += R.vy * g * 60 * 0.6;
-          R.age += g;
-          if (R.x < -20 || R.x > h + 20 || R.y < -20 || R.y > v + 20 || R.age > 26) {
-            R.x = Math.random() * h;
-            R.y = Math.random() * v;
-            R.vx = R.vy = 0;
-            R.age = 0;
-            R.band = Math.floor(Math.random() * 32);
+        const vent = (0.35 + nrj * 2.4) * A.speed * (p.silence ? 0.4 : 1);
+        const T = t * 0.05 * A.speed;
+        // trajets regroupés par couleur et par niveau : peu d'appels de tracé
+        const chemins = [];
+        for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) chemins.push([]);
+        for (const g of graines) {
+          const nx = g.x / W, ny = g.y / H;
+          const a = bruit(nx * 1.7 + T, ny * 1.7 - T * 0.7) * Math.PI * 1.6 + bruit(nx * 0.5 - T, ny * 0.5) * 1.2;
+          let vx = Math.cos(a) * vent + vent * 0.6;
+          let vy = Math.sin(a) * vent * 0.7 - 0.08;
+          for (const r of rafales) {
+            const age = t - r.t0;
+            const dx = g.x - r.x, dy = g.y - r.y;
+            const d = Math.hypot(dx, dy) + 30;
+            const front = Math.exp(-Math.pow((d - age * W * 0.55) / (W * 0.12), 2)) * Math.exp(-age * 1.2);
+            vx += (dx / d) * front * r.f * 9;
+            vy += (dy / d) * front * r.f * 9;
           }
-          const w = borner(spectreHistorique(r.history, 0, Math.round((R.band / 31) * 95)) * (0.6 + p.rms * 2.2));
-          const C = R.band < 11 ? N : R.band < 23 ? E : y;
-          b.strokeStyle = hexVersRgba(C, (0.05 + w * 0.42) * (0.6 + u * 0.5));
-          b.beginPath();
-          b.moveTo(F, q);
-          b.lineTo(R.x, R.y);
-          b.stroke();
+          g.vx = melanger(g.vx, vx, 0.12);
+          g.vy = melanger(g.vy, vy, 0.12);
+          const x0 = g.x, y0 = g.y;
+          g.x += g.vx * dt * 60;
+          g.y += g.vy * dt * 60;
+          g.age += dt;
+          if (g.x < -30 || g.x > W + 30 || g.y < -30 || g.y > H + 30 || g.age > g.vie) {
+            Object.assign(g, nouvelle(W, H, false));
+            continue;
+          }
+          const niv = borner(spectreN(o, 0, g.bande) * 1.2 * A.gain);
+          const clign = 0.55 + 0.45 * Math.sin(t * g.f + g.ph);
+          const vie = Math.min(1, g.age * 2, (g.vie - g.age) * 1.5);
+          const k = Math.min(3, Math.floor((0.15 + niv * 0.9) * clign * vie * 4));
+          chemins[g.c * 4 + k].push(x0, y0, g.x, g.y);
         }
-        if (m > 0.02) {
-          b.strokeStyle = hexVersRgba(y, m * 0.35);
-          b.lineWidth = 1.2;
-          for (let R = 0; R < 7; R++) {
-            const _ = (R / 7) * DEUX_PI + o * 0.2;
+        b.globalCompositeOperation = "lighter";
+        b.lineCap = "round";
+        for (let c = 0; c < 4; c++) {
+          for (let k = 0; k < 4; k++) {
+            const l = chemins[c * 4 + k];
+            if (!l.length) continue;
+            b.strokeStyle = rgba(couleurs[c], (0.08 + k * 0.13) * (0.6 + u * 0.5));
+            b.lineWidth = 1.1 + k * 0.55;
             b.beginPath();
-            b.moveTo(h / 2 + Math.cos(_) * 30, v / 2 + Math.sin(_) * 30);
-            b.lineTo(h / 2 + Math.cos(_) * (v * 0.42) * (0.4 + m), v / 2 + Math.sin(_) * (v * 0.42) * (0.4 + m));
+            for (let i = 0; i < l.length; i += 4) {
+              b.moveTo(l[i], l[i + 1]);
+              b.lineTo(l[i + 2] + 0.01, l[i + 3]);
+            }
             b.stroke();
           }
         }
-        legendeBasseDouce(
-          b,
-          h,
-          v,
-          p.silence
-            ? "silence · le vent retombe, les graines dérivent"
-            : `champ ${Math.round(O)} · ${f.length} graines`,
-          A.name,
-        );
+        b.globalCompositeOperation = "source-over";
+      },
+    };
+    function nouvelle(W, H, partout) {
+      return {
+        x: partout ? Math.random() * W : -20 + Math.random() * W * 0.3,
+        y: H * (0.08 + Math.random() * 0.86),
+        vx: 0, vy: 0, age: 0, vie: 6 + Math.random() * 14,
+        bande: Math.floor(Math.random() * 90) + 2,
+        c: Math.random() < 0.12 ? 3 : Math.floor(Math.random() * 3),
+        f: 1 + Math.random() * 4, ph: Math.random() * 6.3,
+      };
+    }
+  }
+
+  // Les planètes : chaque région du spectre est un astre qui tourne autour d'une étoile ; la persistance trace
+  // leurs orbites, les harmoniques s'attirent (un fil de lumière relie deux astres qui sonnent ensemble).
+  function creerPlanetes() {
+    const astres = Array.from({ length: 8 }, (_, i) => ({ a: Math.random() * DEUX_PI, niv: 0, i }));
+    const etoiles = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random(), p: Math.random() * 6.3 }));
+    const attaques = suivreAttaques();
+    let eruption = 0;
+    let sprite = null;
+    const teintes = {};
+    return {
+      lumiere: { amb: 0.6, portee: 0.4, halo: 0.75, expo: 1, taus: [0.2, 1.6], budget: 4.2e5, saturation: 1.2, vignette: 0.45, fond: [0.006, 0.007, 0.016] },
+      draw(o) {
+        const { ctx: b, w: W, h: H, frame: p, preset: A, intensity: u, time: t, dt, engine: e, agc } = o;
+        poserFond(o, "espace", { derive: 0.05, repli: "#02030a" });
+        sprite ??= spriteDoux(64);
+        const cles = [A.colors[0], A.colors[1], A.colors[2], "#ffd28a", "#8fd0ff", "#ff9bd0", "#b6ff9b", "#ffe9c2"];
+        const portrait = H > W * 1.15;
+        const cx = W / 2, cy = H / 2;
+        const R = Math.min(W, H) * (portrait ? 0.62 : 0.46);
+        const incl = 0.38;
+        const rot = portrait ? -1.2 : -0.18;
+        const nrj = agc ? agc.rms : p.rms;
+        for (const f of attaques(e)) eruption = Math.min(1.4, eruption + f * 0.8);
+        eruption *= Math.exp(-dt * 2.2);
+        b.globalCompositeOperation = "lighter";
+        // poussière d'étoiles fixe
+        for (const s of etoiles) {
+          b.fillStyle = `rgba(210,220,255,${(0.12 + s.r * 0.35) * (0.7 + 0.3 * Math.sin(t * 0.8 + s.p * 9))})`;
+          b.fillRect(s.x * W, s.y * H, 1 + s.r, 1 + s.r);
+        }
+        const pos = (rayon, a) => {
+          const x = Math.cos(a) * rayon, y = Math.sin(a) * rayon * incl;
+          return [cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot), Math.sin(a)];
+        };
+        // orbites, très fines
+        b.lineWidth = 1;
+        for (let k = 0; k < 8; k++) {
+          const rayon = R * (0.2 + k * 0.105);
+          b.strokeStyle = `rgba(160,180,230,${0.012 + astres[k].niv * 0.03})`;
+          b.beginPath();
+          for (let s = 0; s <= 72; s++) {
+            const [x, y] = pos(rayon, (s / 72) * DEUX_PI);
+            s ? b.lineTo(x, y) : b.moveTo(x, y);
+          }
+          b.stroke();
+        }
+        // l'étoile : respire avec la sonie, éruption sur les attaques
+        const rs = R * (0.07 + nrj * 0.05 + eruption * 0.05);
+        b.globalAlpha = 0.9;
+        b.drawImage(teinte("#ffe2b0"), cx - rs * 2.5, cy - rs * 2.5, rs * 5, rs * 5);
+        b.globalAlpha = 0.08 + eruption * 0.25;
+        b.drawImage(teinte("#ff9a5a"), cx - rs * 6, cy - rs * 6, rs * 12, rs * 12);
+        b.globalAlpha = 1;
+        // les astres
+        const pts = [];
+        for (let k = 0; k < 8; k++) {
+          const as = astres[k];
+          let s = 0;
+          const b0 = 4 + k * 11;
+          for (let q = b0; q < b0 + 11; q += 2) s += spectreN(o, 0, q);
+          as.niv = melanger(as.niv, borner((s / 6) * 1.3 * A.gain), 0.12);
+          const rayon = R * (0.2 + k * 0.105);
+          as.a += dt * A.speed * (0.5 / Math.pow(0.2 + k * 0.105, 1.5)) * 0.12 * (0.6 + nrj * 1.2);
+          const [x, y, z] = pos(rayon, as.a);
+          const taille = R * (0.012 + as.niv * 0.04) * (1 + z * 0.15);
+          pts.push([x, y, as.niv, k]);
+          b.globalAlpha = Math.min(1, 0.35 + as.niv * 0.9) * (0.65 + u * 0.4);
+          b.drawImage(teinte(cles[k]), x - taille * 3, y - taille * 3, taille * 6, taille * 6);
+          b.globalAlpha = 0.5 + as.niv * 0.5;
+          b.drawImage(teinte("#ffffff"), x - taille, y - taille, taille * 2, taille * 2);
+        }
+        b.globalAlpha = 1;
+        // les harmoniques s'attirent : fil entre deux astres forts
+        for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+          const f = pts[i][2] * pts[j][2];
+          if (f < 0.12) continue;
+          b.strokeStyle = `rgba(255,236,210,${Math.min(0.35, (f - 0.12) * 0.9)})`;
+          b.lineWidth = 0.8 + f * 1.5;
+          b.beginPath();
+          b.moveTo(pts[i][0], pts[i][1]);
+          b.quadraticCurveTo(cx, cy, pts[j][0], pts[j][1]);
+          b.stroke();
+        }
+        b.globalCompositeOperation = "source-over";
+      },
+    };
+    function teinte(hex) {
+      return (teintes[hex] ??= teinterSprite(sprite, vif(hex, 0.85, 0.66)));
+    }
+  }
+
+  // L'éclat : une vitre sombre se fend sous les attaques (étoile de fêlures, cercles de rupture),
+  // la lumière court dans les fissures, puis la matière se recolle lentement.
+  function creerEclat() {
+    const impacts = [];
+    const attaques = suivreAttaques();
+    let couleursId = "";
+    let c1, c2, c3;
+    let fines = 0;
+    return {
+      lumiere: { amb: 0.85, portee: 0.9, halo: 0.6, expo: 1, taus: [0.1, 0.9], budget: 4.5e5, saturation: 1.1, vignette: 0.45 },
+      draw(o) {
+        const { ctx: b, w: W, h: H, frame: p, preset: A, intensity: u, time: t, dt, engine: e, agc } = o;
+        poserFond(o, "nacre", { derive: 0.04, repli: "#05060a" });
+        if (couleursId !== A.id) {
+          couleursId = A.id;
+          c1 = vif(A.colors[1], 0.9, 0.65);
+          c2 = vif(A.colors[2], 0.9, 0.6);
+          c3 = [255, 250, 240];
+        }
+        const nrj = agc ? agc.rms : p.rms;
+        const nouveau = (f, petit) => {
+          const m = Math.min(W, H);
+          impacts.push(fendre(W * (0.12 + Math.random() * 0.76), H * (0.12 + Math.random() * 0.76), m * (petit ? 0.14 : 0.3 + f * 0.35), petit ? 6 : 10 + Math.round(f * 6), t, Math.max(0.35, f), petit));
+          if (impacts.length > 18) impacts.shift();
+        };
+        for (const f of attaques(e)) nouveau(f, f < 0.1);
+        // sur une musique calme, de fines fêlures naissent quand même au rythme de l'énergie
+        fines += dt * nrj * 2.2;
+        if (fines > 1) { fines = 0; nouveau(0.2, true); }
+        b.globalCompositeOperation = "lighter";
+        b.lineCap = "round";
+        for (let n = impacts.length - 1; n >= 0; n--) {
+          const im = impacts[n];
+          const age = t - im.t0;
+          const vie = im.petit ? 4 : 9;
+          if (age > vie) { impacts.splice(n, 1); continue; }
+          const pousse = Math.min(1, age / 0.22);
+          const gueri = Math.pow(1 - age / vie, 1.6);
+          // les fissures : un cœur vif, un liseré coloré (la lumière décomposée dans la cassure)
+          for (const [coul, larg, al] of [[c2, 5, 0.12], [c1, 2, 0.32], [c3, 0.8, 0.5]]) {
+            b.strokeStyle = rgba(coul, al * gueri * (0.6 + im.f * 0.8) * (0.6 + u * 0.5));
+            b.lineWidth = larg * (im.petit ? 0.7 : 1);
+            b.beginPath();
+            for (const s of im.segs) {
+              if (s.d > pousse) continue;
+              const k = Math.min(1, (pousse - s.d) * 6);
+              b.moveTo(s.x1, s.y1);
+              b.lineTo(s.x1 + (s.x2 - s.x1) * k, s.y1 + (s.y2 - s.y1) * k);
+            }
+            b.stroke();
+          }
+          // le point d'impact
+          if (age < 0.6) {
+            const g = b.createRadialGradient(im.x, im.y, 0, im.x, im.y, im.r * 0.4);
+            g.addColorStop(0, rgba(c3, 0.5 * (1 - age / 0.6) * im.f));
+            g.addColorStop(1, rgba(c1, 0));
+            b.fillStyle = g;
+            b.fillRect(im.x - im.r, im.y - im.r, im.r * 2, im.r * 2);
+          }
+        }
+        b.globalCompositeOperation = "source-over";
+      },
+    };
+    // une étoile de fêlures : des rayons brisés, puis des arcs qui les relient (comme une vitre frappée)
+    function fendre(x, y, r, n, t0, f, petit) {
+      const segs = [];
+      const rayons = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * DEUX_PI + Math.random() * 0.5;
+        const pts = [[x, y]];
+        let px = x, py = y, aa = a;
+        const pas = 6 + Math.round(Math.random() * 4);
+        for (let k = 1; k <= pas; k++) {
+          aa += (Math.random() - 0.5) * 0.35;
+          const l = (r / pas) * (0.6 + Math.random() * 0.8);
+          const nx = px + Math.cos(aa) * l, ny = py + Math.sin(aa) * l;
+          segs.push({ x1: px, y1: py, x2: nx, y2: ny, d: k / pas });
+          pts.push([nx, ny]);
+          px = nx; py = ny;
+          if (!petit && Math.random() < 0.18) {
+            const ab = aa + (Math.random() < 0.5 ? 0.7 : -0.7);
+            segs.push({ x1: px, y1: py, x2: px + Math.cos(ab) * l * 1.4, y2: py + Math.sin(ab) * l * 1.4, d: Math.min(1, k / pas + 0.1) });
+          }
+        }
+        rayons.push(pts);
+      }
+      if (!petit) {
+        for (const anneau of [2, 4, 6]) {
+          for (let i = 0; i < n; i++) {
+            const a = rayons[i][anneau], c = rayons[(i + 1) % n][anneau];
+            if (!a || !c || Math.random() < 0.3) continue;
+            segs.push({ x1: a[0], y1: a[1], x2: c[0], y2: c[1], d: anneau / 7 + 0.1 });
+          }
+        }
+      }
+      return { x, y, r, segs, t0, f, petit };
+    }
+  }
+
+  // Le souffle : des anneaux de fumée lumineuse montent du centre, gonflés par le son ; chaque temps ou
+  // chaque attaque en exhale un nouveau, la sonie les élargit, ils se défont en montant.
+  function creerSouffle() {
+    const anneaux = [];
+    const attaques = suivreAttaques();
+    let sprite = null;
+    let teinteId = "";
+    let sp1, sp2;
+    let dernier = 0;
+    return {
+      lumiere: { amb: 0.6, portee: 0.6, halo: 0.55, expo: 1, taus: [0.15, 1.2], budget: 4e5, saturation: 1.1, vignette: 0.45 },
+      draw(o) {
+        const { ctx: b, w: W, h: H, frame: p, preset: A, intensity: u, time: t, dt, engine: e, agc } = o;
+        poserFond(o, "nacre", { derive: 0.05, repli: "#05060a" });
+        sprite ??= spriteDoux(48);
+        if (teinteId !== A.id) {
+          teinteId = A.id;
+          sp1 = teinterSprite(sprite, vif(A.colors[1], 0.7, 0.64));
+          sp2 = teinterSprite(sprite, vif(A.colors[2], 0.8, 0.58));
+        }
+        const nrj = agc ? agc.rms : p.rms;
+        const m = Math.min(W, H);
+        const exhaler = (f) => {
+          anneaux.push({ t0: t, f, a: Math.random() * DEUX_PI, x: W / 2 + (Math.random() - 0.5) * m * 0.08, tilt: 0.28 + Math.random() * 0.12, n: 70 + Math.round(f * 40), ph: Math.random() * 9 });
+          if (anneaux.length > 16) anneaux.shift();
+          dernier = t;
+        };
+        for (const f of attaques(e)) if (t - dernier > 0.25) exhaler(0.4 + f * 0.6);
+        // la respiration continue : même sans attaque, un anneau toutes les 2,5 s environ
+        if (t - dernier > 2.6 - nrj * 1.5) exhaler(0.3 + nrj * 0.5);
+        b.globalCompositeOperation = "lighter";
+        const base = H * 0.78;
+        for (let n = anneaux.length - 1; n >= 0; n--) {
+          const an = anneaux[n];
+          const age = t - an.t0;
+          const vie = 7.5;
+          if (age > vie) { anneaux.splice(n, 1); continue; }
+          const k = age / vie;
+          const y = base - H * 0.62 * (1 - Math.pow(1 - k, 1.7));
+          const rx = m * (0.06 + k * 0.32) * (1 + nrj * 0.5) * (0.7 + an.f * 0.5);
+          const ry = rx * an.tilt;
+          const alpha = Math.min(1, age * 3) * Math.pow(1 - k, 1.3) * (0.1 + an.f * 0.16) * (0.6 + u * 0.5);
+          const taille = m * (0.012 + k * 0.035);
+          for (let i = 0; i < an.n; i++) {
+            const a = (i / an.n) * DEUX_PI + an.a + age * 0.35;
+            // le tore se défait : chaque bouffée dérive un peu, de plus en plus
+            const turb = Math.sin(a * 3 + an.ph + age * 1.3) * k * 0.25;
+            const px = an.x + Math.cos(a) * rx * (1 + turb);
+            const py = y + Math.sin(a) * ry * (1 + turb) - k * k * 30 * Math.sin(a * 2 + an.ph);
+            const devant = Math.sin(a) > 0;
+            b.globalAlpha = alpha * (devant ? 1 : 0.55);
+            b.drawImage(i % 3 ? sp1 : sp2, px - taille, py - taille, taille * 2, taille * 2);
+          }
+        }
+        // la bouche : une braise qui respire avec la sonie
+        b.globalAlpha = 0.4 + nrj * 0.5;
+        const r0 = m * (0.05 + nrj * 0.04);
+        b.drawImage(sp2, W / 2 - r0 * 2, base - r0, r0 * 4, r0 * 2);
+        b.globalAlpha = 1;
+        b.globalCompositeOperation = "source-over";
       },
     };
   }
+
+  // Le portrait : les dernières secondes pliées en une fleur. L'angle est le temps (le présent en haut),
+  // la longueur de chaque filament est le niveau, sa couleur le timbre (net → chaud, bruité → froid).
+  function creerPortrait() {
+    let couleursId = "";
+    let chaud, froid, blanc;
+    return {
+      lumiere: { amb: 0.55, portee: 0.4, halo: 0.35, expo: 1, taus: [0.1, 0.7], budget: 4.5e5, saturation: 1.2, vignette: 0.45 },
+      draw(o) {
+        const { ctx: b, w: W, h: H, frame: p, preset: A, intensity: u, time: t, history: hist, agc } = o;
+        poserFond(o, "nacre", { derive: 0.04, repli: "#05060a" });
+        if (couleursId !== A.id) {
+          couleursId = A.id;
+          chaud = vif(A.colors[1], 0.95, 0.62);
+          froid = vif(A.colors[2], 0.85, 0.58);
+          blanc = [255, 246, 228];
+        }
+        const cx = W / 2, cy = H / 2;
+        const R = Math.min(W, H) * 0.44;
+        const n = Math.min(hist.count, hist.max);
+        if (!n) return;
+        // contraste : le niveau est lu entre le plus faible et le plus fort des dernières secondes (en dB)
+        let lmin = 0, lmax = -120;
+        const db = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          const v = 20 * Math.log10(hist.levels[indexHistorique(hist, i)] + 1e-6);
+          db[i] = v;
+          if (v > lmax) lmax = v;
+        }
+        lmin = lmax - 30;
+        b.globalCompositeOperation = "lighter";
+        b.lineCap = "round";
+        const pointes = [];
+        // filaments regroupés en 6 teintes × 3 niveaux
+        const lots = Array.from({ length: 18 }, () => []);
+        for (let i = 0; i < n; i++) {
+          const j = indexHistorique(hist, i);
+          const niv = borner(Math.pow(borner((db[i] - lmin) / (lmax - lmin)), 1.6) * A.gain);
+          const plat = borner(hist.flatness[j] * 2.5);
+          const brillance = borner(hist.centroid[j] / 5000);
+          const a = -Math.PI / 2 - (i / hist.max) * DEUX_PI;
+          const r0 = R * (0.08 + brillance * 0.18);
+          const r1 = r0 + R * (0.06 + niv * 0.8) * (1 - i / hist.max * 0.35);
+          const ri = r0 + (r1 - r0) * 0.5;
+          const x0 = cx + Math.cos(a) * ri, y0 = cy + Math.sin(a) * ri;
+          const x1 = cx + Math.cos(a) * r1, y1 = cy + Math.sin(a) * r1;
+          pointes.push(x1, y1);
+          const teinte = Math.min(5, Math.floor(plat * 6));
+          const lv = Math.min(2, Math.floor(niv * 3 * (1 - i / hist.max * 0.5)));
+          lots[teinte * 3 + lv].push(x0, y0, x1, y1);
+        }
+        for (let q = 0; q < 18; q++) {
+          const l = lots[q];
+          if (!l.length) continue;
+          const tq = Math.floor(q / 3) / 5, lv = q % 3;
+          const c = [chaud[0] + (froid[0] - chaud[0]) * tq, chaud[1] + (froid[1] - chaud[1]) * tq, chaud[2] + (froid[2] - chaud[2]) * tq].map(Math.round);
+          b.strokeStyle = rgba(c, (0.035 + lv * 0.05) * (0.6 + u * 0.5));
+          b.lineWidth = 0.7 + lv * 0.5;
+          b.beginPath();
+          for (let i = 0; i < l.length; i += 4) { b.moveTo(l[i], l[i + 1]); b.lineTo(l[i + 2], l[i + 3]); }
+          b.stroke();
+        }
+        // le contour de la corolle, et le présent en haut
+        b.strokeStyle = rgba(blanc, 0.22);
+        b.lineWidth = 1.1;
+        b.beginPath();
+        for (let i = 0; i < pointes.length; i += 2) i ? b.lineTo(pointes[i], pointes[i + 1]) : b.moveTo(pointes[i], pointes[i + 1]);
+        b.stroke();
+        const g = b.createRadialGradient(pointes[0], pointes[1], 0, pointes[0], pointes[1], R * 0.12);
+        g.addColorStop(0, rgba(blanc, 0.5 + (agc ? agc.rms : p.rms) * 0.5));
+        g.addColorStop(1, rgba(chaud, 0));
+        b.fillStyle = g;
+        b.fillRect(pointes[0] - R * 0.12, pointes[1] - R * 0.12, R * 0.24, R * 0.24);
+        const c0 = b.createRadialGradient(cx, cy, 0, cx, cy, R * 0.2);
+        c0.addColorStop(0, rgba(chaud, 0.1 + Math.sin(t * 0.6) * 0.03));
+        c0.addColorStop(1, rgba(chaud, 0));
+        b.fillStyle = c0;
+        b.fillRect(cx - R * 0.2, cy - R * 0.2, R * 0.4, R * 0.4);
+        b.globalCompositeOperation = "source-over";
+      },
+    };
+  }
+
   function creerCathedrale() {
     return {
       draw(i) {
@@ -777,143 +810,6 @@
             ? "silence · la nef reste vide, la lumière s’y pose"
             : `${["nef", "rosace", "voûte"][y]} · ${E} tranches de mémoire`,
           r.name,
-        );
-      },
-    };
-  }
-  function creerPlanetes() {
-    let i = [];
-    let f = -1;
-    let l = 0;
-    let s = 0;
-    return {
-      draw(m) {
-        const { ctx: r, w: b, h, frame: v, history: p, preset: A, intensity: u, revision: c, time: o } = m;
-        const g = borner(l ? o - l : 0.016, 0.001, 0.05);
-        l = o;
-        const [y, E, N, L] = A.colors;
-        const M = b / 2;
-        const D = h * 0.5;
-        const O = Math.min(b, h) * 0.42;
-        if (c !== f) {
-          f = c;
-          i = Array.from(
-            {
-              length: 26,
-            },
-            (j, F) => ({
-              angle: Math.random() * DEUX_PI,
-              band: F,
-              r: 0,
-              speed: 0.12 + (F / 26) * 0.85,
-              trail: [],
-            }),
-          );
-        }
-        fondDegrade(r, b, h, "#05060c", "#020308", {
-          x: M,
-          y: D,
-          r: O * 1.5,
-          color: hexVersRgba(L, 0.12),
-        });
-        for (let j = 1; j <= 5; j++) {
-          r.strokeStyle = hexVersRgba(L, 0.09);
-          r.lineWidth = 0.6;
-          r.beginPath();
-          r.ellipse(M, D, (O * j) / 5, ((O * j) / 5) * (0.62 + (A.mode % 3) * 0.12), 0, 0, DEUX_PI);
-          r.stroke();
-        }
-        s = Math.max(0, s - g * 1.5);
-        if (v.onset > 0.15) {
-          s = Math.min(1, s + v.onset);
-        }
-        const R = 0.62 + (A.mode % 3) * 0.12;
-        const _ = [];
-        i.forEach((j, F) => {
-          const q = borner(spectreHistorique(p, 0, Math.round((j.band / 25) * 95)) * (0.75 + v.rms * 1.6));
-          j.r = melanger(j.r, q, 0.16);
-          j.angle += g * j.speed * (0.22 + j.r * 1.5) * A.speed * (v.silence ? 0.22 : 1);
-          const w = O * (0.1 + (F / 26) * 0.9) * (0.72 + j.r * 0.5);
-          const C = M + Math.cos(j.angle) * w;
-          const S = D + Math.sin(j.angle) * w * R;
-          j.trail.push(C, S);
-          if (j.trail.length > 46) {
-            j.trail.splice(0, 2);
-          }
-          _.push({
-            x: C,
-            y: S,
-            e: j.r,
-          });
-          r.beginPath();
-          for (let U = 0; U < j.trail.length; U += 2) {
-            if (U === 0) {
-              r.moveTo(j.trail[0], j.trail[1]);
-            } else {
-              r.lineTo(j.trail[U], j.trail[U + 1]);
-            }
-          }
-          r.strokeStyle = hexVersRgba(F < 9 ? N : F < 18 ? E : y, 0.16 + j.r * 0.3);
-          r.lineWidth = 0.7;
-          r.stroke();
-        });
-        const P = [];
-        for (let j = 0; j < _.length; j++) {
-          for (let F = j + 1; F < _.length; F++) {
-            const q = 400 ** (i[j].band / 25) * 40;
-            const C = (400 ** (i[F].band / 25) * 40) / q;
-            const S = [2, 1.5, 1.33, 1.25, 3, 2.5, 4].some((k) => Math.abs(C - k) < 0.06);
-            const U = Math.min(_[j].e, _[F].e);
-            if (S && U > 0.32) {
-              P.push({
-                x1: _[j].x,
-                y1: _[j].y,
-                x2: _[F].x,
-                y2: _[F].y,
-                a: U * 0.42,
-              });
-            }
-          }
-        }
-        P.slice(0, 90).forEach((j) => {
-          const F = r.createLinearGradient(j.x1, j.y1, j.x2, j.y2);
-          F.addColorStop(0, hexVersRgba(y, 0.02));
-          F.addColorStop(0.5, hexVersRgba(y, j.a * (0.5 + u * 0.5)));
-          F.addColorStop(1, hexVersRgba(y, 0.02));
-          r.strokeStyle = F;
-          r.lineWidth = 0.65;
-          r.beginPath();
-          r.moveTo(j.x1, j.y1);
-          r.lineTo(j.x2, j.y2);
-          r.stroke();
-        });
-        _.forEach((j, F) => {
-          const q = (1.4 + j.e * 5.5) * (0.7 + u * 0.4);
-          const w = F < 9 ? N : F < 18 ? E : y;
-          const C = r.createRadialGradient(j.x, j.y, 0, j.x, j.y, q * 3);
-          C.addColorStop(0, hexVersRgba(w, 0.85));
-          C.addColorStop(0.35, hexVersRgba(w, 0.25));
-          C.addColorStop(1, hexVersRgba(w, 0));
-          r.fillStyle = C;
-          r.beginPath();
-          r.arc(j.x, j.y, q * 3, 0, DEUX_PI);
-          r.fill();
-        });
-        const B = borner(v.low * 2.4 + v.rms * 2 + s * 0.7);
-        const W = r.createRadialGradient(M, D, 0, M, D, O * (0.1 + B * 0.16));
-        W.addColorStop(0, hexVersRgba(y, 0.75 + s * 0.25));
-        W.addColorStop(0.4, hexVersRgba(N, 0.3));
-        W.addColorStop(1, "rgba(0,0,0,0)");
-        r.fillStyle = W;
-        r.beginPath();
-        r.arc(M, D, O * (0.1 + B * 0.16), 0, DEUX_PI);
-        r.fill();
-        legendeBasseDouce(
-          r,
-          b,
-          h,
-          `${P.length} liens harmoniques · ${Math.round(v.low * 100)} % de graves`,
-          `${A.name} · ${i.length} astres`,
         );
       },
     };

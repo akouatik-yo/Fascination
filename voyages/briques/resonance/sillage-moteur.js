@@ -65,7 +65,13 @@
     midBands = new Float32Array(BANDES_STEREO);
     sideBands = new Float32Array(BANDES_STEREO);
     mfcc = new Float32Array(12);
-    pitchDetector = Pitchy.PitchDetector.forFloat32Array(2048);
+    // hauteur (méthode de McLeod) et MFCC : ceux de la brique commune ANALYSE_SON (briques/son/analyse-son.js)
+    pitchDetector = (() => {
+      const f = window.ANALYSE_SON ? window.ANALYSE_SON.creerHauteur(2048) : null;
+      return { findPitch: (x, fe) => (f ? f(x, fe) : [0, 0]) };
+    })();
+    mfccCalcul = null;
+    mfccFrequence = 0;
     smoothSpectrum = new Float32Array(BANDES_SPECTRE);
     fluxRecent = [];
     lastOnsetAt = -10;
@@ -1407,11 +1413,12 @@
         const re = this.history;
         const ue = re.head;
         if (!X) {
-          Meyda.bufferSize = 1024;
-          Meyda.sampleRate = r;
-          Meyda.numberOfMFCCCoefficients = 13;
+          if (this.mfccFrequence !== r && window.ANALYSE_SON) {
+            this.mfccCalcul = window.ANALYSE_SON.creerMfcc(1024, r);
+            this.mfccFrequence = r;
+          }
           this.mfccBuf.set(this.waveMono.subarray(h - 1024));
-          const Ie = Meyda.extract("mfcc", this.mfccBuf);
+          const Ie = this.mfccCalcul ? this.mfccCalcul(this.mfccBuf) : null;
           if (Ie) {
             for (let qe = 0; qe < 12; qe++) {
               this.mfcc[qe] = Number.isFinite(Ie[qe + 1]) ? Ie[qe + 1] : 0;

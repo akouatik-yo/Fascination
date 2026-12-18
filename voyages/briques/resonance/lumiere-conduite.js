@@ -4,12 +4,10 @@
 Lumiere.definir('conduite', function (interne) {
 const { h, Fragment } = preact;
 const { useEffect, useRef, useState } = preactHooks;
-const { Plus, Play, Pause, SkipBack, SkipForward, Repeat2, RotateCcw, ArrowLeft, ArrowRight, Copy, Trash2, Undo2, Music2 } = interne.icones;
-const { sequenceFrame, styles, fx, span, createSequence, cue, id, pad, clamp, colorOf } = interne.modele;
-const { Viewport } = interne.interface;
+const { Plus, Repeat2 } = interne.icones;
+const { sequenceFrame, fx, createSequence, cue, id, pad, colorOf, transform } = interne.modele;
+const { Viewport, resolved } = interne.interface;
 const { StageControls } = interne.atelier;
-const { Music } = interne.musiques;
-const { SHOWS } = interne.programmes;
 
 // ---------------------------------------------------------------------------
 // src/components/Score (d'origine) — espace Conduite
@@ -18,134 +16,141 @@ function stripe(l) {
     const cs = l.rigs.filter(r => r.p.dim > .02 && r.enabled !== false).map(r => colorOf(r));
     return 'linear-gradient(110deg,' + (cs.length > 1 ? cs.join(',') : ((cs[0] || '#484050') + ',#151323')) + ')';
 }
-const fmt = t => Math.floor(t / 60) + ':' + pad(Math.floor(t % 60)) + '.' + Math.floor((t + .00001) * 10) % 10;
-const dec = n => Math.round(n * 10) / 10;
-function NumberBox({ value, change, min = 0, max = 180, label }) {
-    return h("label", null,
-        label,
-        h("input", { type: "number", step: ".1", min: min, max: max, key: value, defaultValue: value, onKeyDown: e => { if (e.key === 'Enter')
-                e.target.blur(); }, onBlur: e => { let v = dec(clamp(+e.target.value, min, max)); e.target.value = v; if (v !== value)
-                change(v); } }));
+// La conduite est éditée par le compositeur générique (briques/artifice/compositeur.js) : frise et vue liste, fondu,
+// style, maintien calé en temps, tester, dupliquer, musique et tempo. Chaque tableau y est un élément de type « etat »
+// (d.etat = la scène capturée) ; la conduite Lumière (tableaux) reste le format gardé dans le projet.
+const STYLE_VERS = { smooth: 'velours', linear: 'lineaire', rise: 'accelere', land: 'decelere', night: 'noir', cut: 'coupe' };
+const STYLE_DE = { velours: 'smooth', lineaire: 'linear', accelere: 'rise', decelere: 'land', noir: 'night', coupe: 'cut' };
+const REGLES = {
+    rigs: { type: 'collection', id: 'id', nature: ['profileId', 'p.gobo', 'laserMode', 'message', 'p.pattern'], opacite: 'p.dim' },
+    groups: { type: 'collection', id: 'id', regles: { level: 'niveau', enabled: 'bascule' } },
+    room: 'bascule', haze: 'nombre', name: 'bascule', id: 'bascule',
+};
+function couleurDe(look) {
+    const r = look.rigs.filter((x) => x.enabled !== false).sort((a, b) => b.p.dim - a.p.dim)[0];
+    return r ? colorOf(r) : '#8a8f9c';
 }
+function programmeDe(show) {
+    let t = 0;
+    const elements = show.cues.map((q, i) => {
+        const fondu = q.style === 'cut' ? 0 : q.fade;
+        const el = { id: i + 1, t: +t.toFixed(3), piste: 'lumieres', ancre: 'debut', d: {
+                type: 'etat', nom: q.name, couleur: couleurDe(q.look), fondu, maintien: q.hold, style: STYLE_VERS[q.style || 'smooth'] || 'velours',
+                etat: q.look, fx: q.fx, fall: q.fall, density: q.density, speed: q.speed, gain: q.gain, cue: q.id,
+            } };
+        t += fondu + q.hold;
+        return el;
+    });
+    return { format: 'voyages-compositeur', version: 1, titre: show.name, duree: t, tempo: show.tempo || null, musique: null, elements, marqueurs: [], sections: [], hote: { lumiere: { conduite: show.id } } };
+}
+function tableauxDe(comp) {
+    const vus = new Set();
+    return comp.etatsDe('lumieres').map((el) => {
+        const d = el.d;
+        let cid = d.cue;
+        if (!cid || vus.has(cid)) cid = id();
+        vus.add(cid);
+        return { id: cid, name: d.nom || d.etat.name, look: d.etat, hold: Math.max(0.5, +d.maintien || 0.5), fade: +d.fondu || 0,
+            style: STYLE_DE[d.style] || 'smooth', fx: d.fx, fall: d.fall, density: d.density, speed: d.speed, gain: d.gain };
+    });
+}
+const signature = (cues) => JSON.stringify(cues.map((q) => [q.id, q.name, q.hold, q.fade, q.style, q.fx, q.fall, q.density, q.speed, q.gain, q.look && q.look.name, q.look && q.look.rigs.length, q.look && q.look.haze]));
 function Score({ studio: s }) {
     const { shows, showId, scenes } = s.project;
     const show = shows.find(a => a.id === showId) || shows[0], list = show.cues;
-    let total = 0;
-    const offsets = list.map(q => { let a = total; total += span(q); return a; });
-    const [preview, poster] = useState(true);
-    const [at, paint] = useState(0), [running, run] = useState(false), [selected, select] = useState(0), [origin, pick] = useState('draft'), [sound, setSound] = useState(() => SHOWS.slice(0, 6).some(x => x.id === show.music) ? show.music : ''), [previous, remember] = useState([]), [bpm, tempo] = useState(100), [track, file] = useState(''), [armed, arm] = useState(false);
-    const pos = useRef(0), media = useRef(null), synth = useRef(null), reel = useRef(null), tap = useRef([]), last = useRef(0);
-    const index = Math.max(0, offsets.findLastIndex(x => x <= at + .00001)), i = running ? index : Math.min(selected, Math.max(0, list.length - 1)), q = list[i];
+    const [origin, pick] = useState('draft'), [selected, select] = useState(0), [running, run] = useState(false), [, tick] = useState(0);
+    const hote = useRef(null), compRef = useRef(null), tRef = useRef(0), avant = useRef(performance.now()), sigRef = useRef(''), vivant = useRef({ s, show });
+    vivant.current = { s, show };
+    const i = Math.min(selected, Math.max(0, list.length - 1)), q = list[i];
+    const source = origin === 'draft' ? s.look : scenes.find(l => l.id === origin) || s.look;
+    // le compositeur, créé une fois
+    useEffect(() => {
+        if (!window.COMPOSITEUR)
+            return undefined;
+        const comp = window.COMPOSITEUR.creer({
+            hote: hote.current,
+            pistes: [{ id: 'lumieres', nom: 'Lumières', court: 'Lum.' }],
+            disposition: 'empiler',
+            duree: (el) => (+el.d.fondu || 0) + (+el.d.maintien || 0),
+            jouer: () => { },
+            aller: (t) => { tRef.current = t; tick((n) => n + 1); },
+            regles: REGLES,
+            cle: 'voyages-lumiere-conduite',
+            libelles: { repere: 'fin du fondu', debut: 'début', element: 'tableau', elements: 'tableaux' },
+            surChange(raison) {
+                if (raison === 'importer')
+                    return;
+                const { s: st, show: sh } = vivant.current;
+                const cues = tableauxDe(comp);
+                sigRef.current = signature(cues);
+                const tempo = comp.programme && comp.programme.tempo;
+                st.update({ shows: st.project.shows.map(x => x.id === sh.id ? { ...x, cues, tempo: tempo || undefined } : x) });
+            },
+            surSelection(ids) {
+                const l = comp.etatsDe('lumieres'), n = l.findIndex(e => ids.includes(e.id));
+                if (n >= 0)
+                    select(n);
+            },
+            surLecture: (on) => run(!!on),
+            surTemps: (t) => { tRef.current = t; if (!comp.enLecture()) tick((n) => n + 1); },
+            toutJouer() { comp.boucle(false); comp.lire(0); vivant.current.s.fullscreen(); },
+        });
+        compRef.current = comp;
+        window.__conduite = comp; // pour les essais
+        if (window.innerWidth < 900)
+            comp.affichage && comp.affichage('liste');
+        return () => { comp.activer && comp.activer(false); compRef.current = null; hote.current && (hote.current.textContent = ''); };
+    }, []);
+    // la conduite du projet → le programme (seulement quand elle a changé ailleurs : autre conduite, inspecteur)
+    useEffect(() => {
+        const comp = compRef.current;
+        if (!comp)
+            return;
+        const sig = signature(list);
+        if (sig === sigRef.current && comp.programme && comp.programme.hote && comp.programme.hote.lumiere && comp.programme.hote.lumiere.conduite === show.id)
+            return;
+        sigRef.current = sig;
+        comp.importer(programmeDe(show), { sansMemo: true });
+        const el = comp.etatsDe('lumieres')[i];
+        if (el)
+            comp.selection([el.id]);
+        tick((n) => n + 1); // la scène montre le programme importé
+    }, [show.id, signature(list)]);
+    useEffect(() => { if (s.modal && compRef.current && compRef.current.enLecture()) compRef.current.pause(); }, [s.modal]);
     useEffect(() => {
         if (s.returnCue) {
             const n = list.findIndex(v => v.id === s.returnCue);
             if (n >= 0)
-                jump(offsets[n] + (list[n].style === 'cut' ? 0 : list[n].fade));
+                select(n);
             s.setReturnCue('');
         }
     }, []);
-    const source = origin === 'draft' ? s.look : scenes.find(l => l.id === origin) || s.look;
-    function jump(t) { arm(false); poster(false); t = clamp(t, 0, total); pos.current = t; paint(t); if (media.current)
-        media.current.currentTime = Math.min(t, media.current.duration || 0); if (synth.current && running)
-        synth.current.seek(t); select(Math.max(0, offsets.findLastIndex(o => o <= t + .0001))); }
-    function halt() { run(false); media.current?.pause(); if (synth.current) {
-        synth.current.pausedAt = pos.current;
-        synth.current.setPaused(true);
-    } }
-    function start(t = pos.current) {
-        if (!total)
-            return;
-        if (t >= total - .001)
-            t = 0;
-        jump(t);
-        last.current = performance.now();
-        run(true);
-        if (sound === 'file' && media.current)
-            media.current.play().catch(() => s.notify('Piste indisponible'));
-        if (sound && sound !== 'file') {
-            const a = SHOWS.find(x => x.id === sound);
-            if (!synth.current || (!running && (t === 0 || Math.abs((synth.current.pausedAt ?? 0) - t) > .12))) {
-                synth.current?.stop();
-                const music = synth.current = new Music();
-                music.start(a.style, a.bpm, a.layers, a.loop, t);
-            }
-            else
-                synth.current.setPaused(false);
-        }
+    // ce que montre la scène à l'instant t du compositeur
+    function image(t) {
+        const comp = compRef.current;
+        const vide = { ...resolved(s.look, s.options), blackout: true };
+        if (!comp)
+            return list.length ? sequenceFrame(show, s.look, 0, s.options) : vide;
+        // à l'arrêt au tout début, on montre le premier tableau allumé (et non le noir d'où il part)
+        const l = comp.etatsDe('lumieres');
+        if (l.length && !comp.enLecture() && t < l[0].t + (+l[0].d.fondu || 0))
+            t = l[0].t + (+l[0].d.fondu || 0) + 0.001;
+        const r = comp.lireEtats(t, 'lumieres');
+        if (!r.el)
+            return vide;
+        const look = comp.etatA(t, 'lumieres') || r.el.d.etat;
+        return { ...transform(resolved(look, s.options), r.el.d, r.local), clock: t };
     }
-    function closeAudio() { synth.current?.stop(); synth.current = null; if (media.current) {
-        media.current.pause();
-        URL.revokeObjectURL(media.current.src);
-        media.current = null;
-    } file(''); }
-    useEffect(() => () => { synth.current?.stop(); if (media.current) {
-        media.current.pause();
-        URL.revokeObjectURL(media.current.src);
-    } }, []);
-    useEffect(() => { if (s.modal)
-        halt(); }, [s.modal]);
-    useEffect(() => {
-        if (!running)
-            return;
-        const timer = setInterval(() => {
-            let now = performance.now(), dt = (now - last.current) / 1000;
-            last.current = now;
-            let t = pos.current + dt;
-            if (sound === 'file' && media.current && !media.current.paused && !media.current.ended)
-                t = media.current.currentTime;
-            if (t >= total) {
-                if (show.repeat)
-                    start(0);
-                else {
-                    halt();
-                    jump(total);
-                    if (s.immersive)
-                        s.fullscreen();
-                }
-                return;
-            }
-            pos.current = t;
-            paint(t);
-            select(Math.max(0, offsets.findLastIndex(v => v <= t)));
-        }, 70);
-        return () => clearInterval(timer);
-    }, [running, total, show.repeat, sound, s.immersive]);
-    useEffect(() => { reel.current?.children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }, [i, show.id]);
-    function write(patch, n = i, save = true) {
-        halt();
-        arm(false);
-        poster(false);
-        if (save)
-            remember(arr => [...arr.slice(-23), show]);
-        const next = { ...show, ...patch };
-        s.update({ shows: shows.map(x => x.id === show.id ? next : x) });
-        n = clamp(n, 0, Math.max(0, next.cues.length - 1));
-        select(n);
-        let t = next.cues.slice(0, n).reduce((a, c) => a + span(c), 0);
-        pos.current = t + Math.min(span(next.cues[n] || { hold: 0, fade: 0 }), next.cues[n]?.style === 'cut' ? 0 : next.cues[n]?.fade || 0);
-        paint(pos.current);
+    function write(patch) {
+        s.update({ shows: shows.map(x => x.id === show.id ? { ...show, ...patch } : x) });
     }
-    const drag = useRef({ key: '', time: 0 });
-    function patch(p) {
-        let k = q.id + Object.keys(p)[0], now = Date.now(), merge = k === drag.current.key && now - drag.current.time < 530;
-        drag.current = { key: k, time: now };
-        write({ cues: list.map((c, j) => i === j ? { ...c, ...p } : c) }, i, !merge);
+    function patch(p) { if (q) write({ cues: list.map((c, j) => i === j ? { ...c, ...p } : c) }); }
+    function changeShow(x, add = false) {
+        if (compRef.current && compRef.current.enLecture()) compRef.current.pause();
+        select(0);
+        s.update({ showId: x.id, ...(add ? { shows: [...shows, x] } : {}) });
     }
-    function move(n) { let a = list.slice(); a.splice(n, 0, ...a.splice(i, 1)); write({ cues: a }, n); }
-    function changeShow(x, add = false) { halt(); jump(0); poster(true); closeAudio(); setSound(SHOWS.slice(0, 6).some(a => a.id === x.music) ? x.music : ''); select(0); remember([]); arm(false); s.update({ showId: x.id, ...(add ? { shows: [...shows, x] } : {}) }); }
-    function tapTempo() { const now = performance.now(); let a = tap.current; if (now - a.at(-1) > 2000)
-        a = []; tap.current = a = [...a.slice(-5), now]; if (a.length > 1)
-        tempo(clamp(Math.round(60000 * (a.length - 1) / (now - a[0])), 30, 240)); }
-    const controls = h(Fragment, null,
-        h("button", { className: "chip", "aria-label": "Retour au début", onClick: () => { halt(); jump(0); } },
-            h(RotateCcw, null)),
-        h("button", { className: "chip", disabled: !i, "aria-label": "Précédent", onClick: () => { halt(); jump(offsets[i - 1]); } },
-            h(SkipBack, null)),
-        h("button", { className: "chip hot", disabled: !total, onClick: () => running ? halt() : start() },
-            running ? h(Pause, null) : h(Play, null),
-            running ? 'Pause' : 'Lecture'),
-        h("button", { className: "chip", "aria-label": "Suivant", disabled: i >= list.length - 1, onClick: () => { halt(); jump(offsets[i + 1]); } },
-            h(SkipForward, null)));
+    const M = window.MUSIQUES;
     return h("main", { className: "workspace score" },
         h("section", { className: "stage-column" },
             h("div", { className: "editor-bar" },
@@ -154,89 +159,35 @@ function Score({ studio: s }) {
                     h(Plus, null),
                     "Nouvelle"),
                 h("i", { className: "spacer" }),
-                h("button", { className: "chip", "aria-label": "Annuler la modification", disabled: !previous.length, onClick: () => { write(previous.at(-1), i, false); remember(previous.slice(0, -1)); } },
-                    h(Undo2, null)),
-                h("button", { className: "chip", "aria-label": "Boucle", "aria-pressed": show.repeat, onClick: () => write({ repeat: !show.repeat }) },
+                h("button", { className: "chip", "aria-label": "Boucle", "aria-pressed": show.repeat, onClick: () => { write({ repeat: !show.repeat }); compRef.current && compRef.current.boucle(!show.repeat); } },
                     h(Repeat2, null)),
-                h("button", { className: "chip hot", disabled: !total, onClick: () => { start(0); s.fullscreen(); } }, "Tout jouer")),
-            h(Viewport, { frame: sequenceFrame(show, s.look, preview ? (list[0]?.style === 'cut' ? 0 : list[0]?.fade || 0) : at, s.options), playing: running, update: (t, f) => sequenceFrame(show, s.look, preview ? (list[0]?.style === 'cut' ? 0 : list[0]?.fade || 0) : running ? pos.current + Math.min(.1, (performance.now() - last.current) / 1000) : pos.current, s.options) },
-                h(StageControls, { studio: s, hidePlay: true, haze: q?.look.haze ?? 0, onHaze: v => q && patch({ look: { ...q.look, haze: v } }) }, s.immersive && controls)),
-            h("div", { className: "timeline" },
-                h("div", { className: "line" },
-                    controls,
-                    h("b", null,
-                        fmt(at),
-                        " ",
-                        h("em", null,
-                            "/ ",
-                            fmt(total))),
-                    h("i", { className: "spacer" }),
-                    h("small", null,
-                        list.length ? index + 1 : 0,
-                        " · ",
-                        list[index]?.name || 'Vide')),
-                h("input", { "aria-label": "Position du spectacle", type: "range", min: 0, max: total || 1, step: ".01", value: at, onChange: e => jump(+e.target.value) }),
-                h("div", { className: "reel", ref: reel },
-                    list.map((c, j) => h("button", { key: c.id, style: { width: clamp(span(c) * 13, 103, 280) }, "aria-pressed": j === i, onClick: () => { halt(); jump(offsets[j] + (c.style === 'cut' ? 0 : c.fade)); select(j); } },
-                        h("i", { style: { background: stripe(c.look) } }),
-                        h("b", null,
-                            pad(j + 1),
-                            " · ",
-                            c.name),
-                        h("small", null,
-                            fmt(offsets[j]),
-                            " · ",
-                            dec(span(c)),
-                            " s"),
-                        index === j && h("u", { style: { left: clamp((at - offsets[j]) / span(c)) * 99 + '%' } }))),
-                    !list.length && h("p", null, "Choisis ta première scène puis touche « Ajouter ».")))),
+                h("button", { className: "chip hot", disabled: !list.length, onClick: () => compRef.current && compRef.current.toutJouer() }, "Tout jouer")),
+            h(Viewport, { frame: image(tRef.current), playing: running, update: () => {
+                    const comp = compRef.current, now = performance.now(), dt = Math.min(0.1, (now - avant.current) / 1000);
+                    avant.current = now;
+                    if (comp && comp.enLecture())
+                        comp.maj(dt);
+                    return image(comp ? comp.temps() : tRef.current);
+                } },
+                h(StageControls, { studio: s, hidePlay: true, haze: q?.look.haze ?? 0, onHaze: v => q && patch({ look: { ...q.look, haze: v } }) })),
+            h("div", { className: "conduite-compo", ref: hote },
+                !window.COMPOSITEUR && h("p", { className: "hint" }, "Le compositeur n’est pas chargé."))),
         h("aside", { className: "inspector" },
             h("div", { className: "inspector-scroll padpanel" },
-                h("h3", null,
-                    "Montage · ",
-                    list.length,
-                    " tableaux"),
-                h("button", { className: "chip", onClick: () => changeShow({ ...show, id: id(), name: (show.name + ' · copie').slice(0, 120), cues: list.map(c => ({ ...c, id: id() })) }, true) }, "Dupliquer ce spectacle"),
-                h("label", null,
-                    "Nom du spectacle",
-                    h("input", { key: show.id + show.name, maxLength: 76, defaultValue: show.name, onBlur: e => { if (e.target.value.trim() && e.target.value !== show.name)
-                            write({ name: e.target.value.trim() }); } })),
+                h("h3", null, "Ajouter un tableau"),
                 h("div", { className: "line" },
                     h("select", { "aria-label": "Scène à ajouter", value: origin, onChange: e => pick(e.target.value) },
-                        h("option", { value: "draft" },
-                            "Atelier · ",
-                            s.look.name),
+                        h("option", { value: "draft" }, "Atelier · ", s.look.name),
                         scenes.map(l => h("option", { key: l.id, value: l.id }, l.name))),
-                    h("button", { className: "chip hot", onClick: () => write({ cues: [...list, cue(source)] }, list.length) },
+                    h("button", { className: "chip hot", onClick: () => { write({ cues: [...list, cue(source)] }); select(list.length); } },
                         h(Plus, null),
                         "Ajouter")),
                 q && h("section", { key: q.id },
-                    h("div", { className: "line" },
-                        h("h3", null,
-                            "Tableau ",
-                            pad(i + 1)),
-                        h("i", { className: "spacer" }),
-                        h("button", { className: "chip", title: "Avancer", disabled: !i, onClick: () => move(i - 1) },
-                            h(ArrowLeft, null)),
-                        h("button", { className: "chip", title: "Reculer", disabled: i === list.length - 1, onClick: () => move(i + 1) },
-                            h(ArrowRight, null)),
-                        h("button", { className: "chip", title: "Dupliquer", onClick: () => { let a = list.slice(); a.splice(i + 1, 0, { ...q, id: id(), name: (q.name + ' bis').slice(0, 120) }); write({ cues: a }, i + 1); } },
-                            h(Copy, null)),
-                        h("button", { className: "chip", title: "Retirer", onClick: () => armed ? write({ cues: list.filter(c => c !== q) }) : arm(true) }, armed ? 'Retirer ?' : h(Trash2, null))),
-                    h("input", { "aria-label": "Nom du tableau", key: q.name, defaultValue: q.name, maxLength: 70, onBlur: e => { if (e.target.value.trim() && e.target.value !== q.name)
-                            patch({ name: e.target.value.trim() }); } }),
-                    h("small", null,
-                        "Capture · ",
-                        q.look.name),
+                    h("h3", null, "Tableau ", pad(i + 1), " · ", q.name),
+                    h("small", null, "Capture · ", q.look.name),
                     h("div", { className: "line" },
                         h("button", { className: "chip", onClick: () => { s.enterCue(show, q); } }, "Ouvrir en atelier"),
                         h("button", { className: "chip", title: source.name, onClick: () => { patch({ look: source }); s.notify('Capture remplacée · ' + source.name); } }, "Remplacer par la sélection")),
-                    h("label", null,
-                        "Transition entrante",
-                        h("select", { value: q.style || 'smooth', onChange: e => patch({ style: e.target.value }) }, Object.entries(styles).map(([v, n]) => h("option", { value: v, key: v }, n)))),
-                    h("div", { className: "line" },
-                        q.style !== 'cut' && h(NumberBox, { label: "Fondu · s", value: q.fade, change: fade => patch({ fade }) }),
-                        h(NumberBox, { label: "Maintien · s", min: .5, max: 3600, value: q.hold, change: hold => patch({ hold }) })),
                     h("label", null,
                         "Chorégraphie",
                         h("select", { value: q.fx || 'none', onChange: e => patch({ fx: e.target.value }) }, Object.entries(fx).map(([v, n]) => h("option", { key: v, value: v }, n)))),
@@ -256,30 +207,13 @@ function Score({ studio: s }) {
                         " · ",
                         Math.round(100 * (q[k] ?? 1)),
                         " %",
-                        h("input", { type: "range", min: 0, max: k === 'speed' ? 3 : 1, value: q[k] ?? 1, step: ".01", onChange: e => patch({ [k]: +e.target.value }) }))),
-                    h("button", { className: "chip", onClick: () => start(offsets[i]) }, "Tester cette entrée"),
-                    h("h3", null, "Calage au tempo"),
-                    h("div", { className: "line" },
-                        h("button", { className: "chip", onClick: tapTempo }, "Tap"),
-                        h("input", { type: "number", "aria-label": "Tempo", min: "30", max: "240", value: bpm, onChange: e => tempo(+e.target.value) }),
-                        h("small", null, "BPM"),
-                        [4, 8, 16].map(n => h("button", { key: n, className: "chip", onClick: () => patch({ hold: dec(60 * n / clamp(bpm, 30, 240)) }) }, n))),
-                    h("small", null, "4, 8 ou 16 temps de maintien.")),
-                h("h3", null, "Bande-son"),
-                h("select", { "aria-label": "Musique", value: sound, onChange: e => { halt(); closeAudio(); setSound(e.target.value); s.update({ shows: shows.map(x => x.id === show.id ? { ...x, music: e.target.value } : x) }); } },
-                    h("option", { value: "" }, "Silence"),
-                    SHOWS.slice(0, 6).map(x => h("option", { key: x.id, value: x.id },
-                        x.name,
-                        " · ",
-                        x.bpm,
-                        " BPM")),
-                    track && h("option", { value: "file" }, track)),
-                h("label", { className: "chip" },
-                    h(Music2, null),
-                    "Choisir un fichier audio",
-                    h("input", { hidden: true, type: "file", accept: "audio/*", onChange: e => { let f = e.target.files[0]; if (!f)
-                            return; halt(); closeAudio(); media.current = new Audio(URL.createObjectURL(f)); file(f.name); setSound('file'); s.update({ shows: shows.map(x => x.id === show.id ? { ...x, music: '' } : x) }); e.target.value = ''; } })),
-                h("small", null, "Le fichier local suit la frise et reste disponible tant que la conduite est ouverte. Les musiques de synthèse accompagnent librement la lecture. Le projet conserve la musique de synthèse choisie. Les fichiers audio personnels restent séparés."))));
+                        h("input", { type: "range", min: 0, max: k === 'speed' ? 3 : 1, value: q[k] ?? 1, step: ".01", onChange: e => patch({ [k]: +e.target.value }) })))),
+                M && h(Fragment, null,
+                    h("h3", null, "Musique de l’appareil"),
+                    h("select", { "aria-label": "Musique de l’appareil", value: "", onChange: e => { const id = e.target.value; const sp = M.SPECTACLES.find(x => x.id === id); if (sp && compRef.current) compRef.current.musiqueAppareil({ spectacle: id }, sp.nom + ' (musique de l’appareil)'); } },
+                        h("option", { value: "" }, "Choisir…"),
+                        M.SPECTACLES.map(x => h("option", { key: x.id, value: x.id }, x.nom, " · ", x.bpm, " BPM")))),
+                h("small", null, "Fondu, style, maintien (en temps si un tempo est réglé), Tester, Dupliquer : dans la liste de la conduite. Un fichier de ton appareil se choisit par le menu Tempo et musique du compositeur ; il est gardé et son tempo est trouvé tout seul."))));
 }
 
 return {

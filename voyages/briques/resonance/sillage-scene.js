@@ -15,7 +15,8 @@
   const { SIGNAUX_VISION, USINES_VISIONS, VISIONS, filtreAspect, trouverPreset } = interne;
 
   // creerVisions(canevas, analyse, options) : dessine les visions (hors MilkDrop) au rythme de l'analyseur.
-  // `analyse` : un MoteurAudio (Sillage.creerMoteur), ou tout objet de même interface (voir Sillage.adapterAnalyse).
+  // `analyse` : un MoteurAudio (Sillage.creerMoteur, dont l'analyse est celle de la brique commune ANALYSE_SON),
+  // ou tout objet de même interface.
   // Options : obtenirPreset(), obtenirIntensite(), variation (id de variation par défaut), intensite,
   //   boucle (false : l'appelant appelle dessiner() à chaque image),
   //   taille() → { largeur, hauteur } en px CSS, pour un canevas hors écran (OffscreenCanvas ou canevas détaché :
@@ -101,7 +102,8 @@
           }
         }
         // la chaîne fixe elle-même la taille du canevas, de la matière et de l'émission
-        lumGl?.taille(largeur, hauteur, densite, 5e5 * qualite * qualite);
+        const budget = cache[resoudre(idCourant)]?.lumiere?.budget ?? 5e5;
+        lumGl?.taille(largeur, hauteur, densite, budget * qualite * qualite);
       };
       C.clearRect(0, 0, C.canvas.width, C.canvas.height);
       const image = () => {
@@ -162,7 +164,12 @@
           const id = resoudre(idCourant);
           if (!cache[id]) {
             const usine = USINES_VISIONS[id];
-            if (usine) cache[id] = usine();
+            if (usine) {
+              cache[id] = usine();
+              // visions anciennes passées par la chaîne de lumière (réglages dans la galerie)
+              const r = interne.LUMIERE_PAR_VISION?.[id];
+              if (r && !cache[id].lumiere) Object.assign(cache[id], { lumiere: r.lumiere, fondPeint: r.fond, toutEmission: r.toutEmission });
+            }
           }
           const vision = cache[id];
           if (vision) {
@@ -181,10 +188,13 @@
             const reglages = lum ? { ...vision.lumiere, dt } : null;
             let cx = C;
             if (lumGl) lumGl.debut(!!lum);
-            if (lum) cx = lum.ctx;
+            if (lum) {
+              cx = lum.ctx;
+              cx.toutEmission = !!vision.toutEmission;
+              cx.fondPeint = false;
+            }
             else C.setTransform(densite, 0, 0, densite, 0, 0);
-            cx.save();
-            vision.draw({
+            const o = {
               look: preset.look,
               realTime: horloge,
               ctx: cx,
@@ -200,8 +210,13 @@
               revision: moteur.revision,
               agc: normalisation ? normalisation.maj(trame, dt) : null,
               lumiere: reglages,
-            });
+            };
+            if (lum && vision.fondPeint) cx.fondPeint = interne.poserFond(o, vision.fondPeint, { derive: 0.04, ancreY: 0.85 });
+            if (lum && vision.toutEmission) cx.emission();
+            cx.save();
+            vision.draw(o);
             cx.restore();
+            if (lum) cx.toutEmission = cx.fondPeint = false;
             // variation à mode « teinte » ou « incrustation » : un dégradé de la palette par-dessus
             const mode = lum ? 0 : Math.round(preset.mode) % 3;
             if (mode !== 0) {

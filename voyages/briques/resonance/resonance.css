@@ -1136,7 +1136,7 @@ body {
 .rs-app button {
   touch-action: manipulation;
 }
-.rs-app svg {
+.rs-app:not(.rs-player) svg {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
@@ -1495,10 +1495,9 @@ body {
   flex-direction: column;
 }
 .rs-atelier > .rs-retour {
-  position: absolute;
-  z-index: 50;
-  left: 10px;
-  bottom: 10px;
+  align-self: flex-start;
+  margin: 8px 10px;
+  flex: none;
 }
 .rs-atelier-hote {
   flex: 1;
@@ -1629,6 +1628,49 @@ body {
     transform: translateX(calc(100% - 34px));
   }
   .rs-poignee {
+    display: none;
+  }
+}
+
+/* ----- Fusion : la vision sur l'écran LED du fond de scène, et son reflet sur le sol ----- */
+.rs-lighting .rs-led-fond {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, #0000 0 2px, #0006 2px 3px),
+    repeating-linear-gradient(0deg, #0000 0 2px, #0006 2px 3px),
+    #020304a8;
+  box-shadow:
+    0 0 0 1px #ffffff14,
+    0 0 0 3px #0008;
+}
+.rs-lighting .rs-led,
+.rs-lighting .rs-reflet {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.rs-lighting .rs-led {
+  filter: saturate(1.2) brightness(1.3) contrast(1.08);
+  border-radius: 2px;
+}
+.rs-lighting .rs-reflet {
+  filter: blur(3px) saturate(1.2);
+  opacity: 0.75;
+}
+.rs-player .rs-hud .rs-fusion-choix {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #080a09b8;
+}
+@media (max-width: 640px) {
+  .rs-player .rs-hud .rs-fusion-choix {
     display: none;
   }
 }

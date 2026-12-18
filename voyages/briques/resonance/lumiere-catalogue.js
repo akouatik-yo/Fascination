@@ -5,8 +5,7 @@ Lumiere.definir('catalogue', function (interne) {
 const { h, Fragment } = preact;
 const { useEffect, useMemo, useRef, useState } = preactHooks;
 const { ArrowLeft, BetweenHorizontalStart, Boxes, ChevronRight, Circle, Plus, RotateCcw } = interne.icones;
-const { blank, fixture, pad, PROFILE_MAP, COMPARE_SCENE, referenceCompareRigs } = interne.modele;
-const { WebGLStageRenderer } = interne.moteurV2;
+const { blank, fixture, pad, PROFILE_MAP, referenceCompareRigs, LIEUX } = interne.modele;
 const { position, Gear, IconBtn, Segments, Select, Viewport } = interne.interface;
 const { Parameters, StageControls } = interne.atelier;
 const { FogChoices, fogs } = interne.laser;
@@ -33,66 +32,11 @@ function references() {
         p: { ...r.p, ...(i === 2 ? { zoom: 0.85 } : {}) },
     }));
 }
-// Preserve the actual V2 reference pass (including its V1 simulation), not a still image.
-function Reference({ studio: s, rigs, legacy, white, sweep, fog, adjust, }) {
-    const view = useRef(null);
-    const [error, fail] = useState(false);
-    const now = useRef({ s, rigs, white, legacy, sweep, fog });
-    now.current = { s, rigs, white, legacy, sweep, fog };
-    useEffect(() => {
-        let engine;
-        try {
-            engine = new WebGLStageRenderer(view.current);
-        }
-        catch {
-            fail(true);
-            return;
-        }
-        let last = performance.now(), t = 0, raf = 0;
-        const animate = (stamp) => {
-            const { s, rigs, legacy, white, sweep, fog } = now.current;
-            if (stamp - last > 42) {
-                if (s.playing)
-                    t += (stamp - last) * 0.001;
-                last = stamp;
-                const test = referenceCompareRigs();
-                test.forEach((item, i) => {
-                    item.p = { ...rigs[i].p };
-                    if (sweep)
-                        item.p.pan = 0.33 * Math.sin(t * 0.5 + i);
-                });
-                try {
-                    engine.render(t, COMPARE_SCENE, test, {
-                        ...s.options,
-                        ...fog,
-                        whiteOnly: white,
-                        renderMode: legacy ? 'v1' : 'v2',
-                    });
-                }
-                catch {
-                    fail(true);
-                    return;
-                }
-            }
-            raf = requestAnimationFrame(animate);
-        };
-        raf = requestAnimationFrame(animate);
-        return () => {
-            cancelAnimationFrame(raf);
-            engine.dispose();
-        };
-    }, []);
-    return (h("div", { className: "viewport" },
-        h("canvas", { className: "size-full", ref: view }),
-        error && h("p", { className: "stage-tip" }, "WebGL indisponible. Sélectionnez le rendu V3."),
-        h(StageControls, { studio: s, haze: fog.haze, onHaze: adjust })));
-}
 function Catalog({ studio: s }) {
     const [rigs, update] = useState([]), [idx, select] = useState(0);
     const [white, allWhite] = useState(false), [sweep, setAuto] = useState(false);
     const [fog, changeFog] = useState({ ...fogs[1], haze: 0.55 });
     const [room, setRoom] = useState('concert');
-    const [version, setVersion] = useState('v3');
     const r = rigs[idx];
     const comparing = rigs.length === 3;
     const model = r && PROFILE_MAP[r.profileId];
@@ -101,7 +45,6 @@ function Catalog({ studio: s }) {
     const compare = () => {
         select(0);
         setRoom('concert');
-        setVersion('v3');
         setAuto(false);
         allWhite(true);
         update(references());
@@ -130,17 +73,13 @@ function Catalog({ studio: s }) {
                     h(ArrowLeft, null)),
                 h("span", { className: "section-name" }, comparing ? 'Comparaison' : 'Aperçu'),
                 h("i", { className: "spacer" }),
-                comparing ? (h(Select, { label: "Version du banc", className: "short-select", value: version, onChange: setVersion },
-                    h("option", { value: "v3" }, "Rendu V3"),
-                    h("option", { value: "v2" }, "Rendu V2"),
-                    h("option", { value: "v1" }, "V1 simulée"))) : (h(Select, { label: "Décor", className: "short-select", value: room, onChange: (v) => setRoom(v) },
-                    h("option", { value: "concert" }, "Concert"),
-                    h("option", { value: "club" }, "Club"))),
+                h(Select, { label: "Lieu", className: "short-select", value: room, onChange: (v) => setRoom(v) },
+                    Object.entries(LIEUX).map(([id, l]) => h("option", { key: id, value: id }, l.nom))),
                 h(FogChoices, { haze: fog, choose: (n) => changeFog(fogs[n]) }),
                 h("button", { type: "button", className: 'btn plain' + (white ? ' highlighted' : ''), "aria-pressed": white, title: "Tester les optiques en blanc", onClick: () => allWhite(!white) },
                     h(Circle, { fill: "currentColor" }),
                     "Blanc")),
-            comparing && version !== 'v3' ? (h(Reference, { studio: s, rigs: rigs, fog: fog, adjust: (haze) => changeFog({ ...fog, haze }), white: white, sweep: sweep, legacy: version === 'v1' })) : (h(Viewport, { frame: { room, env: { ...s.options, ...fog, whiteOnly: white }, rigs, quality: s.options.quality }, selected: r.id, playing: s.playing, onSelect: (id) => select(rigs.findIndex((v) => v.id === id)), guides: s.guides, move: (source, p, aim) => {
+            h(Viewport, { frame: { room, env: { ...s.options, ...fog, whiteOnly: white }, rigs, quality: s.options.quality }, selected: r.id, playing: s.playing, onSelect: (id) => select(rigs.findIndex((v) => v.id === id)), guides: s.guides, move: (source, p, aim) => {
                     setAuto(false);
                     patch(rigs.indexOf(source), position(source, p, aim));
                 }, update: (t, f) => sweep
@@ -156,7 +95,7 @@ function Catalog({ studio: s }) {
                         })),
                     }
                     : f },
-                h(StageControls, { studio: s, aim: true, haze: fog.haze, onHaze: (haze) => changeFog({ ...fog, haze }) }))),
+                h(StageControls, { studio: s, aim: true, haze: fog.haze, onHaze: (haze) => changeFog({ ...fog, haze }) })),
             h("div", { className: "preview-bottom" },
                 comparing ? (h("div", { className: "flex gap-3 items-center wrap-row" },
                     h(Segments, { label: "Appareil du banc", value: String(idx), onChange: (v) => select(+v), items: rigs.map((v, k) => [String(k), `${pad(k + 1)} · ${v.label}`]) }),

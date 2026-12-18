@@ -16,7 +16,7 @@
   // depuis sillage-milkdrop-presets.js
   const { PRESETS_MILKDROP } = interne;
   // depuis sillage-galerie.js
-  const { BarreGalerie, FAMILLES, PRESETS_PAR_VISION, VISIONS, trouverPreset } = interne;
+  const { ALIAS_VISIONS, BarreGalerie, FAMILLES, PRESETS_PAR_VISION, VISIONS, VISIONS_ORDONNEES, dansLeVoyage, trouverPreset } = interne;
   // depuis sillage-inspecteur.js
   const { Inspecteur } = interne;
   // depuis sillage-interface.js
@@ -83,7 +83,8 @@
   };
   function lireVisionMemorisee() {
     try {
-      const i = window.localStorage.getItem("sillage.view");
+      const m = window.localStorage.getItem("sillage.view");
+      const i = ALIAS_VISIONS[m] ?? m;
       if (i && VISIONS.some((f) => f.id === i)) {
         return i;
       }
@@ -485,15 +486,15 @@
           } else if (Ce.key.toLowerCase() === "f" && Ce.shiftKey) {
             document.getElementById("stage-view")?.requestFullscreen?.();
           } else if (/^[1-9]$/.test(Ce.key)) {
-            const $e = VISIONS[Number(Ce.key) - 1];
+            const $e = VISIONS_ORDONNEES[Number(Ce.key) - 1];
             if ($e) {
               Oe.current.setViewId($e.id);
             }
           } else if (Ce.key === "]" || Ce.key === "[" || Ce.key === "PageDown" || Ce.key === "PageUp") {
             const $e = Ce.key === "]" || Ce.key === "PageDown" ? 1 : -1;
             Oe.current.setViewId((ht) => {
-              const Ke = VISIONS.findIndex((Ve) => Ve.id === ht);
-              return VISIONS[(Ke + $e + VISIONS.length) % VISIONS.length].id;
+              const Ke = VISIONS_ORDONNEES.findIndex((Ve) => Ve.id === ht);
+              return VISIONS_ORDONNEES[(Ke + $e + VISIONS_ORDONNEES.length) % VISIONS_ORDONNEES.length].id;
             });
           }
         }
@@ -840,10 +841,24 @@
     moteur.initialize();
     return moteur;
   }
+  // visions(options) : les fiches des visions, dans l'ordre de la galerie (voyages, spectacles, prodiges, inventions,
+  //   observatoire). Chaque fiche : { id, name, eyebrow, family, famille, number, hint, reveals, observatoire, voyage }.
+  //   options.observatoire === false : sans les instruments ; options.voyage : seulement celles du voyage automatique.
+  function visions(options = {}) {
+    return VISIONS_ORDONNEES.filter((v) => (options.observatoire === false ? v.family !== "observatoire" : true))
+      .filter((v) => (options.voyage ? dansLeVoyage(v) : true))
+      .map((v) => ({ ...v, famille: FAMILLES[v.family], observatoire: v.family === "observatoire", voyage: dansLeVoyage(v) }));
+  }
+  // presets(id) : les variations d'une vision (MilkDrop : ses presets) ; un ancien identifiant est accepté
+  function presets(id) {
+    const v = ALIAS_VISIONS[id] ?? id;
+    return v === "milkdrop" ? PRESETS_MILKDROP : PRESETS_PAR_VISION[v] ?? [];
+  }
   Sillage.monter = monter;
   Sillage.creerVisions = creerVisions;
   Sillage.creerMoteur = creerMoteur;
-  // registre des visions (fiches) et familles, pour les interfaces des hôtes
-  Sillage.visions = VISIONS;
+  Sillage.visions = visions;
+  Sillage.presets = presets;
+  Sillage.alias = (id) => ALIAS_VISIONS[id] ?? id;
   Sillage.familles = FAMILLES;
 })((window.Sillage = window.Sillage || {}));

@@ -5,7 +5,6 @@ Lumiere.definir('programmes', function (interne) {
 const { CONCERT_SCENE, CLUB_SCENE, concertPlan, clubPlan, PROFILE_MAP, makeParams } = interne.modele;
 const { SHOWS: one } = interne.programmesUn;
 const { SHOWS: two } = interne.programmesDeux;
-const { concertFrame, clubFrame } = interne.moteurV1;
 
 // ---------------------------------------------------------------------------
 // src/lib/shows (d'origine) — les 18 spectacles
@@ -1013,10 +1012,6 @@ for (const sh of [...two, ...one]) {
                 }
             return { cue };
         } });
-}
-for (const room of ['concert', 'club']) {
-    const club = room === 'club';
-    SHOWS.push({ room, id: 'retro' + room, name: club ? 'Minuit magnétique' : 'Contre-jour', subtitle: 'Théâtre graphique', tagline: 'Les silhouettes de la première version, en animation dessinée.', retro: true, bpm: club ? 128 : 72, loop: club ? 64 : 72, haze: .5, turbulence: .5, style: room, plan: () => [], update: t => ({ cue: (club ? clubFrame : concertFrame)(t).phase }) });
 }
 
 return {

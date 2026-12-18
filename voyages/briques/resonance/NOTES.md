@@ -1,65 +1,63 @@
-# Résonance — studio son et lumière (lot 7)
+# Résonance — écouter, éclairer, jouer (lot 7)
 
-Ouvrir `resonance-autonome.html` (un seul fichier, scripts et feuilles en ligne, `</script` échappé, aucune requête réseau) directement en file:// ; `index.html` charge les mêmes sources séparées (scripts classiques, pas de modules ES) et marche aussi en file://. Reconstruire le fichier autonome : `node construire.mjs` (la liste et l'ordre des scripts sont ceux de `index.html`).
+Un seul module son et lumière, fruit de trois modules reçus (Lumière, Sillage, Résonance, issus de duels arena.ai), découpé en P0 puis fondu au second temps. Ouvrir `resonance-autonome.html` (un seul fichier, aucune requête réseau, `</script` échappé, marche en file://) ; `index.html` charge les mêmes sources séparées (scripts classiques) et marche aussi en file://. Reconstruire : `node construire.mjs` (liste et ordre des scripts : ceux de `index.html`).
 
-Le module reçu est un seul fichier minifié (React, Tailwind) préparé à partir de duels arena.ai. Il embarquait **les deux autres fichiers reçus, octet pour octet** (Lumière et Sillage, compressés en base64), en plus d'une seconde copie de leurs moteurs. Il est ici **découpé et sans ces copies** : Lumière (`lumiere-*`) et Sillage (`sillage-*`) sont des parties à part, que Résonance branche par leurs points d'entrée publics. Analyse du premier temps : `lot7/PLAN.md` de la session.
+## Ce que voit la personne
 
-## Étape P0 : découpage à rendu identique
+**Une identité** : celle de Sillage (fonds sombres verdis, doré, titres à empattements, petites capitales espacées), une couleur d'accent par espace : doré pour **Écouter**, rose néon pour **Éclairer**, menthe pour **Jouer**. Emblème et pochettes : images générées (`resonance-images.js`, WebP 85).
 
-Aucune amélioration visuelle. Mesures contre le fichier reçu (Chromium sans tête, 1280 × 800 et 390 × 844, captures d'éléments hors scène animée) : en-tête, pied de page, tiroirs Musique / Spectacle / Mixage / Lecture / Studio et clavier sont **identiques au pixel** à 1280 × 800 (écart moyen 0,000) ; à 390 × 844 l'écart moyen reste sous 0,5 sauf le pied de page (3,9, l'original montrait « Analyse · 72 % » au moment de la capture) et le tiroir Studio (2,1, texte des crédits remplacé). Les ateliers Lumière et Sillage montés en plein écran rendent comme les fichiers reçus. La scène (visions, lumières) bouge : comparée côte à côte, mêmes éléments, mêmes réglages. Poids : **4,91 Mo** contre 11,03 Mo.
+**En-tête commun** : emblème, « Résonance » (masqué sous 560 px), les trois espaces en pilule ; dans Écouter, à droite, les tiroirs (Musique, Visions, Spectacle, Mixage, Crédits) et « Ouvrir un son ». Sous 760 px, les tiroirs passent dans une rangée d'onglets sous le lecteur.
 
-Ce qui change, volontairement :
-- React et Tailwind remplacés par Preact (script classique `preact.min.js`, globales `preact`, `preactHooks`, `preactCompat`) ; la feuille est le CSS compilé élagué (`resonance.css`).
-- Les deux copies embarquées de Lumière et de Sillage disparaissent : les ateliers sont montés dans la page (`Lumiere.monter`, `Sillage.monter`) au lieu d'un `<iframe srcdoc>`.
-- La seconde copie du moteur des visions et du rendu de scène disparaît : le mode Sillage et Fusion passent par `Sillage.creerVisions`, la scène par `Lumiere.creerScene`.
-- tonal.js n'est plus embarqué : les cinq gammes de l'improvisation sont des listes de classes de hauteur (`resonance-clavier.js`).
-- Étiquettes ID3 : le fichier officiel `jsmediatags.min.js` (3.9.7, BSD-3-Clause) remplace la copie du paquet. fflate et d3-ease ne servent plus à Résonance.
-- Textes : la dédicace nominative et « duels Arena » du tiroir Studio sont remplacés par un crédit à arena.ai ; le texte des licences est celui des bibliothèques réellement livrées (`resonance-licences.js`).
+- **Écouter** : la scène plein cadre en trois modes — *Visions* (Sillage seul), *Fusion* (la scène Lumière, et la vision **sur l'écran LED du fond de scène avec son reflet sur le sol**, ou en voile devant la scène, au choix), *Scène* (Lumière seule : le bogue de l'écran noir est corrigé, le canevas des visions n'est plus monté dans ce mode). Lecteur (forme d'onde chapitrée, pochette, transport, volume), immersion. Tiroirs : Musique (bibliothèque, listes, M3U8, import gardé en IndexedDB), **Visions** (galerie des visions par famille, « Voyage automatique · selon la musique », onglet **Observatoire** : instruments et questions, hors du voyage automatique), Spectacle (direction musicale, Fusion écran/voile, vision, scène ou conduite Lumière, partition), Mixage (sortie commune : égaliseur, basses, largeur, **salle** Studio / Salle de concert / Cathédrale / Plein air, réverbération, écho, compresseur, limiteur, nivellement), Lecture (vitesse, boucle A-B, minuterie, qualité), Crédits.
+- **Éclairer** : le studio Lumière monté dans la page (Atelier, Console, Conduite, Laser, Catalogue, Spectacles), sa barre devenue une rangée d'onglets (exporter, guide et réglages dans le menu « … »). Le lecteur se met en pause en entrant (Lumière a ses musiques).
+  - **Console** = la **régie générique** (`briques/regie/`) : pads des scènes (grille de 3 sous le pouce en portrait, pads en premier), fondu Coupe à 12 s et style, A/B par appui long, niveaux et coupes de groupes, niveau général, Noir général, Prise, clavier physique (1–9, A–Z sans B, espace, B, flèches), Web MIDI et apprentissage. Onglet Groupes : l'édition des groupes de Lumière (couleur, gobo, laser…). La **Prise** devient une conduite Lumière (rangée dans Conduite) et reste un programme du compositeur.
+  - **Conduite** = le **compositeur générique** (`briques/artifice/compositeur.js`) : chaque tableau est un élément de type « etat » (la scène capturée dans `d.etat`, fondu, style, maintien) ; frise ou **vue liste** (liste d'office sous 900 px), Tester, Dupliquer, maintien en temps (4, 8, 16, 32 t), Tout jouer, musique (de l'appareil ou un fichier gardé, tempo trouvé tout seul). L'inspecteur garde ce qui est propre à Lumière : ajouter un tableau, ouvrir en atelier, remplacer la capture, chorégraphie, effet de plateau, vitesse, niveau. Le projet garde toujours la conduite Lumière (tableaux) : conversion dans les deux sens (`programmeDe`, `tableauxDe` dans `lumiere-conduite.js`).
+  - **Portrait** : la scène prend la hauteur, les commandes forment une **feuille glissante** (l'espace défile d'un seul tenant, la scène reste collée en haut, les panneaux montent par-dessus, poignée en tête) : CSS seul, sous `.lumiere-racine.integre` dans `lumiere.css`.
+- **Jouer** : six cartes illustrées — **Ta musique en spectacle** (un fichier de l'appareil → importé, analysé avant la première note, partition automatique, Fusion sur l'écran LED, immersion), **La salle t'écoute** (micro ; la scène et les visions répondent à la voix), **Régie** (scène Lumière plein écran, régie en feuille sous le pouce — repliable —, mouvement des projecteurs, « Suivre la musique », action Éclair, Prise rangée dans Éclairer › Conduite), **Clavier**, **Atelier d'écoute** (Sillage complet), **Observatoire**.
+
+**Partout** : tutoiement (les textes de Lumière ont été repris), écran maintenu allumé pendant une écoute, l'immersion, Éclairer et la régie (Wake Lock, repris au retour sur la page), viser et glisser un appareil sans tremblement (filtre One Euro dans le Viewport de Lumière). Crédits : arena.ai pour les trois modules ; bibliothèques et licences régénérées depuis les fichiers `LICENCE-*.txt` (`resonance-licences.js`) ; images générées par l'atelier.
 
 ## Structure
 
-Chaque fichier `resonance-*.js` est un script classique qui s'enveloppe dans une fonction et échange ses éléments publics par l'objet `window.Resonance` (les noms de premier niveau ne se rencontrent pas, même avec les fichiers de Lumière et de Sillage). L'ordre de chargement est : Preact → bibliothèques → `lumiere-*` → `sillage-*` → `resonance-*`.
+Ordre de chargement (`index.html`) : Preact → bibliothèques de Sillage → **briques communes** (`../regie/etats.js`, `../regie/regie.js`, `../son/analyse-son.js`, `../son/musiques.js`, `../son/sortie.js`, `../artifice/compositeur.js`) → `lumiere-*` → `sillage-*` (même liste que `banc-sillage.html`) → `resonance-*`.
 
 | Fichier | Rôle |
 |---|---|
-| `resonance-noyau.js` | espace de noms, raccourcis Preact (`h`, crochets), objet d'état partagé `etat`, stockage local (`res.*`), fabrique d'icônes |
-| `resonance-icones.js` | les 28 icônes Lucide employées (tracés SVG, licence ISC) |
-| `resonance-lib-meyda.js`, `-fft.js`, `-pitchy.js` | fichiers officiels Meyda 5.6.3 (MFCC), fft.js 4.0.4 et Pitchy 4.1.0 (hauteur McLeod), non modifiés, enveloppés dans des fabriques : le Worker d'analyse en reconstitue le code avec `Function.toString()` |
-| `resonance-analyse.js` | analyse du morceau (sections, retours, tempo et temps, tonalité, hauteur, sonie…), Worker d'analyse (`TravailleurAnalyse`) ; **un seul exemplaire** du code (dans la fabrique), utilisé sur le fil principal et dans le Worker |
-| `resonance-musiques.js` | musiques de synthèse : Orbites (96 s, synthwave) et cinq démos |
-| `resonance-moteur.js` | `MoteurAudio` : lecture, analyseurs en temps réel, micro, entrée du clavier, chaîne de mixage (égaliseur 10 bandes, basses, largeur stéréo, écho, réverbération à convolution, compresseur). C'est l'objet `analyse` que reçoit Sillage |
-| `resonance-ponts.js` | **tout ce que Résonance emprunte à Lumière et à Sillage** (voir plus bas) |
-| `resonance-clavier.js` | clavier polyphonique : 4 timbres, octave, 5 gammes, improvisation |
-| `resonance-bibliotheque.js` | état initial, bibliothèque locale (IndexedDB `resonance-v1`), ID3, import, listes M3U8, file de lecture (aléatoire, répétition), analyse d'un titre, minuterie, boucle A-B, raccourcis clavier, média de session |
-| `resonance-partition.js` | directions musicales (Boréale, Magma, Atlantide, Électrique), partition automatique (tableaux), composition de la scène Lumière selon la musique |
-| `resonance-licences.js` | crédits et textes de licence affichés dans le tiroir Studio |
-| `resonance-interface.js` | coquille : lecteur, scène, frise, tiroirs, ateliers, démarrage |
-| `resonance.css` | feuille (couche `base` de remise à zéro + règles propres, toutes sous le préfixe `rs-`) |
-| `index.html`, `construire.mjs` | page de développement et assemblage du fichier autonome |
+| `resonance-noyau.js` | espace de noms `window.Resonance`, raccourcis Preact, état partagé, stockage local (`res.*`), fabrique d'icônes |
+| `resonance-images.js` | emblème et six pochettes (WebP en data:) |
+| `resonance-icones.js` | icônes Lucide (ISC) |
+| `resonance-son.js` | le son par les briques communes : catalogue des musiques de l'appareil (Orbites, cinq démos, **six spectacles de Lumière**), analyse d'un morceau (`ANALYSE_SON.analyser` + `versSillage`), MFCC et hauteur en direct (`creerMfcc`, `creerHauteur`) pour le moteur. Remplace `resonance-analyse.js`, `resonance-musiques.js` et les copies de Meyda, fft.js, Pitchy (supprimés) |
+| `resonance-moteur.js` | `MoteurAudio` : lecture, analyseurs en direct, micro, clavier ; la chaîne de mixage est `SORTIE_AUDIO` (limiteur et plafond doux compris). C'est l'objet `analyse` des visions |
+| `resonance-ponts.js` | tout ce que Résonance emprunte à Lumière et à Sillage (voir plus bas) |
+| `resonance-clavier.js` | clavier polyphonique |
+| `resonance-bibliotheque.js` | état du lecteur, bibliothèque, IndexedDB, ID3, listes, file, analyse d'un titre, minuterie, raccourcis |
+| `resonance-partition.js` | directions musicales, partition, scène Lumière selon la musique, **écran LED** (`creerEcranLED`) |
+| `resonance-espaces.js` | les trois espaces, Éclairer, Jouer et ses expériences, la régie plein écran, One Euro (`UnEuro`, `UnEuroPoint`), Wake Lock (`eveil`) |
+| `resonance-licences.js` | crédits et licences (régénéré) |
+| `resonance-interface.js` | coquille : en-tête, Écouter (lecteur, scène, tiroirs), démarrage |
+| `resonance.css` | feuille de Résonance (préfixe `rs-`) ; identité commune en fin de feuille |
+| `resonance-cadrer.mjs` | outil : circonscrit une feuille globale sous un conteneur (`node resonance-cadrer.mjs feuille.css ".portee"`) |
+| `lumiere-{interface,atelier,dialogues,laser,conduite,console,spectacles,monter}.js`, `lumiere.css` | l'interface de Lumière (le rendu et le modèle sont à part, `lumiere-*` de la scène) |
 
-Bibliothèques livrées avec leurs licences : `preact.min.js` (MIT), `jsmediatags.min.js` (BSD-3-Clause), Meyda, fft.js, Pitchy (MIT), Lucide (ISC) ; fichiers `LICENCE-*.txt`.
+### Feuilles de style
+- `lumiere.css` est **circonscrite sous `.lumiere-racine`** (classe posée par `Lumiere.monter` sur son conteneur) : elle reste chargée en permanence sans rien toucher hors de l'espace Éclairer. Polices Inter et Space Grotesk retirées (−90 Ko) : la typographie de Sillage. Variables d'identité et de la régie en fin de feuille.
+- `sillage.css` est encore globale : `media="not all"`, basculée pendant l'atelier d'écoute seulement. Quand elle sera circonscrite (`node resonance-cadrer.mjs sillage.css "[data-sillage-racine]"` par exemple, et la classe posée par `Sillage.monter`), retirer la bascule dans `AtelierEcoute` (`resonance-espaces.js`) et l'attribut `media` dans `index.html`.
 
-## Contrat avec Lumière et Sillage
+## Contrat avec Lumière et Sillage (`resonance-ponts.js`)
 
-Résonance n'appelle que ces points d'entrée, tous réunis dans `resonance-ponts.js` :
+- `Lumiere.monter(conteneur, { audio, integre, page })` → `{ demonter(), aller(page), scene }`.
+- `Lumiere.creerScene(canvas, { audio })` → `{ appliquer(image), dessiner(t), versEcran(x, y), ecran(lieu), sol(lieu), redimensionner(), detruire() }` : `versEcran` suit le cadrage de la dernière image (lieu, orientation) ; `ecran(lieu)` est le rectangle logique de l'écran LED (`LIEUX[lieu].ecran`, sinon une table de `lumiere-monter.js` : concert seulement pour l'instant).
+- `Lumiere.creerRegie({ hote, scenes(), appliquer(look, info), actions, surPrise(programme, conduite), cle })` : la régie générique sur des scènes Lumière (`lumiere-console.js`) ; employée par la Console et par la régie plein écran.
+- `Sillage.creerVisions(canvas, analyse, { obtenirPreset, obtenirIntensite, boucle, taille, densite })` : visions en voile (HoteVisions) et sur l'écran LED (canevas posé sur l'écran, `boucle: false`).
+- `Sillage.visions`, `Sillage.familles` (interface publique), sinon `Sillage.interne`. Les familles `classic` et `question` (ou `v.observatoire`) vont dans l'Observatoire ; `echo` (variantes) est masquée.
+- `Sillage.monter(conteneur, { audio })` : l'atelier d'écoute.
 
-- `Lumiere.monter(conteneur, { audio })` → `{ demonter(), scene }` : atelier plein écran (bouton « Retour à Résonance »).
-- `Lumiere.creerScene(canvas, { audio })` → `{ appliquer(image), dessiner(t), redimensionner(), detruire() }` : rendu de scène du mode Fusion et du mode Lumière. `appliquer` reçoit l'image déjà résolue `{ room, rigs, quality, env, level }` ; les tracés se préparent d'abord (`Lumiere.interne.rendu.preparerTraces`).
-- `Sillage.monter(conteneur, { audio })` → `{ demonter(), changerVision(id) }`.
-- `Sillage.creerVisions(canvas, analyse, { obtenirPreset, obtenirIntensite })` → `{ choisir(id), dessiner(), redimensionner(), detruire() }` ; `analyse` est le `MoteurAudio` de Résonance (même interface que celui de Sillage). MilkDrop passe par le composant `VisionMilkdrop` de Sillage.
-- `audio` = `{ contexte: moteur.getAudioContext(), entree: moteur.pianoBus() }` : un atelier joue dans le moteur de Résonance (mixage compris).
-- Lus dans les internes, faute d'interface publique : `Lumiere.interne.modele` (`loadProject`, `storeKey`, `exampleProject`, `effective`, `transform`, `blend`, `sequenceFrame`, `span`, `defaults`) et `Sillage.interne` (`VISIONS`, `PRESETS_PAR_VISION`, `PRESETS_MILKDROP`, `VisionMilkdrop`). **Si l'un de ces noms bouge, ne corriger que `resonance-ponts.js`.**
+## Vérifié
 
-Les feuilles `lumiere.css` et `sillage.css` sont **globales** (éléments nus : `select`, `input`, `button`, `body`, classes très courantes comme `.transport`) : elles ne s'appliquent que pendant qu'un atelier est monté (`media="not all"` basculé en `all` par `AtelierPlein`). Les classes de Résonance portent le préfixe `rs-` pour la même raison. Autre effet du montage direct : les requêtes de média (`@media`) de Lumière et de Sillage se rapportent à la fenêtre et non plus à un cadre sous le bouton de retour (la barre d'en-tête de Lumière est un peu plus haute à 1280 × 800). Le jour où Lumière et Sillage cadrent leur CSS sous un conteneur, cette bascule devient inutile.
+Voir le compte rendu du lot (mesures à 390 × 844 puis 1280 × 800, chargement, cadence). Le son n'a pas été écouté : la sortie, l'analyse et le pouls sont vérifiés par mesure (tempo d'Orbites 120, 11 sections, 4 retours ; pouls tiré de l'analyse dès le premier temps ; réduction du limiteur lue).
 
-## Bogues connus laissés tels quels en P0
+## Limites et suites
 
-- **Mode « Lumière » noir** (confirmé) : le conteneur `#rs-visions` est masqué par `.rs-Lumière #rs-visions { visibility: hidden }`, mais le canevas des visions porte `visibility: visible` en ligne, ce qui l'emporte, et ce canevas est opaque. Masqué par script, la scène apparaît (luminance moyenne 0 contre 46). Correctif : retirer le `style` en ligne du canevas dans `HoteVisions` (ponts) ou masquer le canevas lui-même.
-- Une vision de Sillage lève « The radius provided (-4.4764) is negative » (`arc`) au passage dans le tiroir Spectacle : présent à l'identique dans le fichier reçu.
-- Orbites est calculée au chargement de la page, échantillon par échantillon, sur le fil principal (≈ 3,8 s sur la machine de mesure, comme dans le fichier reçu) ; et la scène de Lumière dessine maintenant sur le fil principal (plus de Worker), ce qui ajoute environ 1,2 s avant la première image de scène (préparation des tracés). Pistes : calcul d'Orbites dans un Worker, tracés préparés une fois.
-
-## Pour la suite
-
-- Remplacer `resonance-analyse.js`, la copie du moteur (`resonance-moteur.js`) et `resonance-musiques.js` par les briques `briques/son/` (analyse, musiques, sortie) ; Sillage a sa propre copie de l'analyse et du moteur (même code, noms français) : une seule à garder.
-- Brancher la Console de Lumière sur `briques/regie/`.
-- Identité visuelle de Sillage et trois espaces (Écouter, Éclairer, Jouer) : le lecteur actuel garde l'allure de Résonance.
+- Écran LED : le rectangle n'est connu que pour le lieu concert ; un lieu qui déclare `ecran` dans `LIEUX` l'aura sans autre changement. Idéalement, la vision deviendrait une texture du rendu WebGL (lumière portée sur la scène) : `frame.ecran` est prêt à être lu par le rendu.
+- La conduite Lumière reste linéaire dans le projet : des écarts posés dans la frise du compositeur sont gardés dans le programme mais la conduite rejouée ailleurs (partition de Résonance) les ignore.
+- Pas encore de « suivi » partiel dans la régie (un pad fixe toute la scène).

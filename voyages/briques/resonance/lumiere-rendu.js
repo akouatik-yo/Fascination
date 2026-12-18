@@ -1,13 +1,14 @@
-/* Lumière — Rendu V3 en Canvas 2D (tourne dans le Worker OffscreenCanvas, ou sur le fil principal en repli) : tracés, optique, scanner laser, production.
- * Généré à partir des sources TypeScript d'origine (src/…), maintenu à la main ensuite.
+/* Lumière — rendu de la scène : tracés (lettres, emojis), scanner laser, composition d'une image en primitives.
+ * Un seul rendu, photographique : la scène logique (1600 × 900) est cadrée sur la photo du lieu (paysage ou portrait),
+ * décrite en listes de primitives (halos, faisceaux, projections, boîtiers), puis dessinée en grande dynamique par le
+ * groupe « volume » (WebGL2, AgX) ; sans WebGL2, un repli Canvas 2D rejoue les mêmes listes.
+ * Tourne sur le fil principal (le Worker d'origine n'est plus nécessaire : le travail lourd est sur le GPU).
  */
 Lumiere.definir('rendu', function (interne) {
-const { decompresserBase64, createNoise3D } = interne.bibliotheques;
-const { clamp, hsv, colorOf, floor, target, PROFILE_MAP } = interne.modele;
+const { decompresserBase64 } = interne.bibliotheques;
+const { clamp, hsv, colorOf, floor, ceiling, target, PROFILE_MAP, LIEUX } = interne.modele;
 const { LASER_PATTERNS } = interne.lasers;
-const { theatre } = interne.moteurV1;
 
-// ---------------------------------------------------------------------------
 // src/lib/glyphs (d'origine) — tracés des lettres et des emojis (décodage des paquets)
 // ---------------------------------------------------------------------------
 // Les tracés (gzip + base64) sont décompressés une fois pour toutes par preparerTraces() : DecompressionStream
@@ -168,25 +169,47 @@ function letter(char, font) {
     return fallback;
 }
 
+
 // ---------------------------------------------------------------------------
-// src/lib/optics (d'origine) — outils d'optique : couches, cônes, halos, brume (bruit simplex)
+// Cadrage : de la scène logique (1600 × 900, plafond et sol de la salle de base) aux pixels de l'écran
 // ---------------------------------------------------------------------------
 const W = 1600, H = 900, TAU = Math.PI * 2;
-// A software compositor can cost more to synchronise than a small CPU bitmap.
-const lowPower = typeof navigator !== 'undefined' && navigator.hardwareConcurrency <= 3;
-const layer = (w = W, h = H) => {
-    if (typeof document === 'undefined')
-        return new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: lowPower });
+// Chaque lieu dit, pour chaque orientation, où tombent dans sa photo l'axe de la scène (u0), la largeur des 1600 unités (uw),
+// la ligne des accroches (vc : y logique `ceiling`) et celle du sol (vf : y logique `floor`) ; la photo couvre l'écran
+// (recadrage centré sur fu, fv). Les formes rondes ont une échelle isotrope (moyenne géométrique des deux axes).
+function cadrer(lieu, orient, l, h, img, base) {
+    const L = LIEUX[lieu] || LIEUX.concert;
+    const def = L[orient] || L.paysage;
+    const iw = img && img.naturalWidth ? img.naturalWidth : orient === 'portrait' ? 1440 : 1920;
+    const ih = img && img.naturalHeight ? img.naturalHeight : orient === 'portrait' ? 2560 : 1080;
+    const s = Math.max(l / iw, h / ih), dw = iw * s, dh = ih * s;
+    const ox = Math.min(0, Math.max(l - dw, l / 2 - (def.fu ?? 0.5) * dw));
+    const oy = Math.min(0, Math.max(h - dh, h / 2 - (def.fv ?? 0.5) * dh));
+    // la géométrie logique est celle de la scène dessinée (concert ou club), posée sur les lignes du lieu
+    const c0 = ceiling(base || L.base), f0 = floor(base || L.base);
+    const ax = (dw * def.uw) / W, bx = ox + dw * (def.u0 - def.uw / 2);
+    const ay = (dh * (def.vf - def.vc)) / (f0 - c0), by = oy + dh * def.vc - ay * c0;
+    // échelle des formes rondes : moyenne géométrique des deux axes, bornée pour qu'en portrait elles gardent leur part de la largeur
+    const iso = Math.min(Math.sqrt(ax * ay), ax * 1.25) * (def.iso ?? 1);
+    return {
+        ax, bx, ay, by, iso, l, h, orient, lieu,
+        photo: [ox, oy, dw, dh],
+        // pour l'interface : logique ↔ fraction de l'écran (0–1)
+        versEcran: (x, y) => ({ u: (x * ax + bx) / l, v: (y * ay + by) / h }),
+        versScene: (u, v) => ({ x: (u * l - bx) / ax, y: (v * h - by) / ay }),
+    };
+}
+// salle de base d'un lieu (géométrie logique : plafond et sol)
+const baseDe = (room) => (LIEUX[room] ? LIEUX[room].base : room === 'club' ? 'club' : 'concert');
+
+// ---------------------------------------------------------------------------
+// Repli Canvas 2D (sans WebGL2) : les mêmes listes, rejouées en tampons de dégradés
+// ---------------------------------------------------------------------------
+const layer = (w, h) => {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    return canvas.getContext('2d', { willReadFrequently: lowPower });
-};
-const start = (ctx, blend = 'source-over') => {
-    ctx.setTransform(ctx.canvas.width / W, 0, 0, ctx.canvas.height / H, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = blend;
-    ctx.clearRect(0, 0, W, H);
+    return canvas.getContext('2d');
 };
 const stamps = new Map();
 function memo(key, build) {
@@ -199,274 +222,70 @@ function memo(key, build) {
     }
     return value;
 }
-// Cache only a small color lattice for moving color wheels; solid projections keep exact RGB.
-function quantize(color) {
-    if (color.length === 4)
-        return ('#' +
-            color
-                .slice(1)
-                .split('')
-                .map((v) => v + v)
-                .join(''));
-    return ('#' +
-        [1, 3, 5]
-            .map((i) => (Math.round(parseInt(color.slice(i, i + 2), 16) / 17) * 17).toString(16).padStart(2, '0'))
-            .join(''));
-}
-function glow(c, x, y, rx, ry, color, alpha, hot = false) {
-    if (alpha < 0.003 || rx < 0.1 || ry < 0.1)
-        return;
-    const rgb = quantize(color);
-    const stamp = memo(`${hot ? 'fire' : 'glow'}${rgb}`, () => {
+function glowStamp(rgb, hot) {
+    return memo(`${hot ? 'fire' : 'glow'}${rgb}`, () => {
         const l = layer(180, 180), g = l.createRadialGradient(90, 90, 0, 90, 90, 90);
         g.addColorStop(0, hot ? '#ffffff' : rgb);
-        if (hot) {
-            g.addColorStop(0.053, '#ffffff');
-            g.addColorStop(0.15, rgb + 'ed');
-            g.addColorStop(0.32, rgb + '66');
-            g.addColorStop(0.62, rgb + '1b');
-        }
-        else {
-            g.addColorStop(0.24, rgb + 'c2');
-            g.addColorStop(0.49, rgb + '63');
-            g.addColorStop(0.77, rgb + '1c');
-        }
+        if (hot) { g.addColorStop(0.053, '#ffffff'); g.addColorStop(0.15, rgb + 'ed'); g.addColorStop(0.32, rgb + '66'); g.addColorStop(0.62, rgb + '1b'); }
+        else { g.addColorStop(0.24, rgb + 'c2'); g.addColorStop(0.49, rgb + '63'); g.addColorStop(0.77, rgb + '1c'); }
         g.addColorStop(1, rgb + '00');
         l.fillStyle = g;
         l.fillRect(0, 0, 180, 180);
         return l;
     });
-    c.globalAlpha = clamp(alpha);
-    c.drawImage(stamp, x - rx, y - ry, rx * 2, ry * 2);
-    c.globalAlpha = 1;
 }
-function lens(c, x, y, size, col, intensity) {
-    const f = Math.min(1, intensity);
-    if (f < 0.004)
-        return;
-    glow(c, x, y, size * 16, size * 12, col, f * 0.38);
-    glow(c, x, y, size * 6.9, size * 6.4, col, f * 0.86, true);
-    glow(c, x, y, size * 16, size * 0.38, col, f * 0.61, true);
-    glow(c, x, y, size * 1.3, size * 1.2, '#ffffff', f, true);
-    c.globalAlpha = clamp(f * 1.45);
-    c.fillStyle = '#fff';
-    c.beginPath();
-    c.ellipse(x, y, size * 0.69, size * 0.51, 0, 0, TAU);
-    c.fill();
-    c.globalAlpha = 1;
+const versSRGB = (v) => { v = Math.max(0, Math.min(1, v)); return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); };
+function hexDe(r, g, b) {
+    const m = Math.max(r, g, b, 1e-6);
+    return '#' + [r, g, b].map((v) => (Math.round(versSRGB(v / m) / 17) * 17).toString(16).padStart(2, '0')).join('');
 }
-function beamStamp(soft, ratio, col) {
-    const mode = Math.round(soft * 6), key = mode + ':' + ratio;
-    const texture = memo('alpha' + key, () => {
-        const w = 164, h = 272, ctx = layer(w, h), img = ctx.createImageData(w, h), data = img.data;
-        for (let j = 0; j < h; j++) {
-            const t = j / (h - 1), radius = ratio + (1 - ratio) * t;
-            const power = (1 - 0.57 * Math.pow(t, 0.59)) * (1 - 0.21 * t) * Math.min(1, (1 - t) * 32);
-            for (let i = 0; i < w; i++) {
-                const r = (Math.abs(((i + 0.5) / w) * 2 - 1) * 1.36) / radius;
-                const sharp = Math.sqrt(clamp(1 - r * r)) * 0.79 + clamp((1 - r) * 12) * 0.21;
-                const diffuse = Math.exp(-4 * r * r);
-                const profile = sharp * (1 - mode / 6) + diffuse * (mode / 6) + 0.085 * Math.exp(-1.65 * r * r);
-                const k = (i + j * w) * 4;
-                data[k] = data[k + 1] = data[k + 2] = 255;
-                data[k + 3] = 255 * profile * power;
-            }
+function rejouer2D(c, liste, cad, gain = 1) {
+    const d = liste.d;
+    for (let i = 0; i < liste.n; i++) {
+        const o = i * 16, k = d[o + 12];
+        const r = d[o + 8], g = d[o + 9], b = d[o + 10], p = d[o + 11];
+        if (k === 5) {
+            c.save();
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = Math.min(1, p);
+            c.fillStyle = '#0b0a10';
+            c.translate(d[o] * cad.ax + cad.bx + d[o + 2] * cad.iso, d[o + 1] * cad.ay + cad.by + d[o + 3] * cad.iso);
+            c.rotate(d[o + 7]);
+            c.fillRect(-d[o + 4] * cad.iso, -d[o + 5] * cad.iso, d[o + 4] * 2 * cad.iso, d[o + 5] * 2 * cad.iso);
+            c.restore();
+            continue;
         }
-        ctx.putImageData(img, 0, 0);
-        return ctx;
-    });
-    const rgb = quantize(col);
-    return memo('beam' + key + rgb, () => {
-        const ctx = layer(texture.width, texture.height);
-        ctx.drawImage(texture, 0, 0);
-        ctx.globalCompositeOperation = 'source-in';
-        ctx.fillStyle = rgb;
-        ctx.fillRect(0, 0, texture.width, texture.height);
-        return ctx;
-    });
-}
-// Project a frustum, not a gradient triangle. The source aperture never shrinks to a point.
-function cone(c, sx, sy, x, y, radius, soft, color, power, lensRadius = 6) {
-    if (power < 0.004)
-        return;
-    const dx = x - sx, dy = y - sy, len = Math.hypot(dx, dy);
-    if (len < 1)
-        return;
-    const ratio = clamp(lensRadius / radius);
-    const root = ratio < 0.055
-        ? 0.035
-        : ratio < 0.15
-            ? 0.1
-            : ratio < 0.31
-                ? 0.22
-                : ratio < 0.54
-                    ? 0.4
-                    : ratio < 0.8
-                        ? 0.66
-                        : 0.94;
-    const stamp = beamStamp(soft, root, color);
-    c.save();
-    c.translate(sx, sy);
-    c.rotate(Math.atan2(-dx, dy));
-    c.globalAlpha = clamp(power);
-    c.drawImage(stamp, -radius * 1.36, -1, radius * 2.72, len + 2);
-    if (power > 1) {
-        c.globalAlpha = clamp(power - 1);
-        c.drawImage(stamp, -radius * 1.36, 0, radius * 2.72, len);
-    }
-    c.restore();
-}
-function maskShape(c, idx) {
-    c.beginPath();
-    switch (idx) {
-        case 1:
-            for (let k = 0; k < 12; k++) {
-                const th = (k * TAU) / 12 - Math.PI / 2, r = k % 2 ? 0.4 : 0.98;
-                c.lineTo(Math.cos(th) * r, Math.sin(th) * r);
-            }
-            c.closePath();
-            c.fill();
-            break;
-        case 2:
-            for (let i = -3; i <= 3; i++)
-                c.fillRect(-1, i * 0.32 - 0.069, 2, 0.138);
-            break;
-        case 3:
-            for (const r of [0.24, 0.54, 0.83]) {
-                c.beginPath();
-                c.arc(0, 0, r, 0, TAU);
-                c.lineWidth = 0.09;
-                c.stroke();
-            }
-            break;
-        case 4:
-            for (let k = 0; k < 42; k++) {
-                const r = Math.sqrt(k / 43), a = k * 2.39996;
-                c.beginPath();
-                c.ellipse(Math.cos(a) * r, Math.sin(a) * r, 0.18, 0.067, a * 1.1, 0, TAU);
-                c.fill();
-            }
-            break;
-        case 5:
-            for (let k = -3; k <= 3; k++)
-                for (let j = -3; j <= 3; j++) {
-                    c.beginPath();
-                    c.arc(j * 0.36, k * 0.36, 0.09, 0, TAU);
-                    c.fill();
-                }
-            break;
-        case 6:
-            for (let k = 0; k < 3; k++) {
-                c.beginPath();
-                c.lineWidth = 0.088;
-                for (let j = 0; j < 80; j++) {
-                    const v = j / 74, an = (k * TAU) / 3 + v * 5;
-                    c.lineTo(v * Math.cos(an), v * Math.sin(an));
-                }
-                c.stroke();
-            }
-            break;
-        case 7:
-            for (const r of [0.5, 0.94]) {
-                c.beginPath();
-                c.lineWidth = 0.09;
-                c.moveTo(0, -r);
-                c.lineTo(0.866 * r, 0.5 * r);
-                c.lineTo(-0.866 * r, 0.5 * r);
-                c.closePath();
-                c.stroke();
-            }
-            break;
-        case 8:
-            for (let k = 0; k < 4; k++) {
-                c.fillRect(0.048, 0.048, 0.63, 0.63);
-                c.rotate(Math.PI / 2);
-            }
-            break;
-        default:
-            c.arc(0, 0, 1, 0, TAU);
-            c.fill();
-    }
-}
-function projection(c, x, y, r, aspect, col, power, soft, idx = 0, rot = 0) {
-    if (power < 0.005)
-        return;
-    const a = clamp(power);
-    glow(c, x, y, r * 1.83, r * aspect * 1.98, col, a * (idx ? 0.23 : 0.45));
-    if (!idx && soft > 0.78) {
-        glow(c, x, y, r * 1.25, r * aspect * 1.25, col, a);
-        return;
-    }
-    c.save();
-    c.translate(x, y);
-    c.scale(r, r * aspect);
-    c.rotate(rot);
-    c.beginPath();
-    c.arc(0, 0, 1, 0, TAU);
-    c.clip();
-    c.globalAlpha = a;
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, col);
-    g.addColorStop(0.97 - soft * 0.89, col + 'ed');
-    g.addColorStop(1, col + '00');
-    c.fillStyle = g;
-    c.strokeStyle = g;
-    if (idx && soft > 0.24)
-        c.filter = `blur(${(1 + soft * r * 0.036).toFixed(1)}px)`;
-    maskShape(c, idx);
-    c.restore();
-}
-// Bake a drifting 3D simplex field just once. Three depth slices are advected independently.
-function turbulence(seed) {
-    const noise = createNoise3D(() => ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296);
-    const width = 480, height = 256;
-    const n = layer(width, height), img = n.createImageData(width, height);
-    for (let y = 0; y < height; y++)
-        for (let x = 0; x < width; x++) {
-            const px = x * 0.014, py = y * 0.025;
-            const a = noise(px * 0.71, py * 0.6, 4.2), b = noise(px * 0.93, py * 0.81, 6);
-            const u = px + 0.5 * a, v = py + 0.46 * b + 0.21 * a;
-            const d = noise(u, v, 0.5) +
-                noise(2 * u, 2 * v, 2) * 0.53 +
-                noise(4 * u, 4 * v, 4) * 0.31 +
-                noise(8 * u, 8 * v, 8) * 0.15 +
-                noise(16 * u, 16 * v, 6) * 0.07;
-            const q = (y * width + x) * 4;
-            img.data[q] = img.data[q + 1] = img.data[q + 2] = 255;
-            img.data[q + 3] = clamp(0.39 + d * 0.82) * 255;
+        const m = Math.max(r, g, b);
+        if (m < 1e-4) continue;
+        const rgb = hexDe(r, g, b), a = Math.min(1, m * gain);
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = a;
+        if (k === 2) {
+            const sx = d[o] * cad.ax + cad.bx, sy = d[o + 1] * cad.ay + cad.by, x = d[o + 2] * cad.ax + cad.bx, y = d[o + 3] * cad.ay + cad.by;
+            const rr = d[o + 5] * cad.iso, r0 = d[o + 4] * cad.iso, len = Math.hypot(x - sx, y - sy);
+            const gr = c.createLinearGradient(0, 0, 0, len);
+            gr.addColorStop(0, rgb + 'aa'); gr.addColorStop(1, rgb + '22');
+            c.save(); c.translate(sx, sy); c.rotate(Math.atan2(-(x - sx), y - sy));
+            c.fillStyle = gr;
+            c.beginPath(); c.moveTo(-r0, 0); c.lineTo(r0, 0); c.lineTo(rr, len); c.lineTo(-rr, len); c.closePath(); c.fill();
+            c.restore();
+        } else if (k === 4) {
+            c.strokeStyle = rgb; c.lineWidth = Math.max(1, d[o + 4] * cad.iso * 1.5);
+            c.beginPath(); c.moveTo(d[o] * cad.ax + cad.bx, d[o + 1] * cad.ay + cad.by); c.lineTo(d[o + 2] * cad.ax + cad.bx, d[o + 3] * cad.ay + cad.by); c.stroke();
+        } else {
+            const iso = d[o + 13] > 0.5;
+            const X = d[o] * cad.ax + cad.bx + d[o + 2] * cad.iso, Y = d[o + 1] * cad.ay + cad.by + d[o + 3] * cad.iso;
+            const rx = d[o + 4] * (iso ? cad.iso : cad.ax), ry = d[o + 5] * (iso ? cad.iso : cad.ay);
+            c.drawImage(glowStamp(rgb, k === 1 || k === 6), X - rx, Y - ry, rx * 2, ry * 2);
         }
-    n.putImageData(img, 0, 0);
-    return n.canvas;
-}
-let cloud;
-function atmosphere(m, t, env, depth, club) {
-    if (!cloud)
-        cloud = turbulence(325453);
-    start(m);
-    const z = depth * 7.1, h = env.haze, swell = env.turbulence;
-    const factor = clamp(h * 1.62) ** 0.75;
-    m.globalAlpha = clamp((0.64 - 0.55 * swell) * factor);
-    m.fillStyle = '#fff';
-    m.fillRect(0, 0, W, H);
-    m.globalCompositeOperation = 'lighter';
-    m.globalAlpha = clamp((0.18 + 0.56 * swell) * factor);
-    m.drawImage(cloud, -320 + 316 * Math.cos(z + t * 0.1), -130 + 124 * Math.sin(t * 0.11 + z), 2240, club ? 1160 : 1220);
-    m.globalAlpha = clamp(0.39 * factor);
-    m.drawImage(cloud, -530 + 480 * Math.sin(t * 0.061 - z + 0.3), -360 + 316 * Math.sin(t * 0.073 - z), 2670, 1620);
-    m.globalAlpha = 1;
-    const x = ((t * 85 + depth * 256 + 600) % 2850) - 600;
-    glow(m, x, 455 + Math.sin(t * 0.5) * 130, 580, 170, '#ffffff', env.plumePulse * h * 0.86);
-    const gap = env.gapMode;
-    if (gap > 0) {
-        const center = 800 + Math.sin(t * 0.38) * 145;
-        m.globalCompositeOperation = 'destination-out';
-        for (let i = 0; i < 3; i++)
-            glow(m, center, 410, 245, 1080, '#ffffff', gap);
     }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
 }
 
 // ---------------------------------------------------------------------------
 // src/lib/scanner (d'origine) — simulation du balayage laser galvo
+// Les tracés sont dessinés en pixels : l'éventail du rayon (de la source au dessin) et le dessin projeté (rond, échelle isotrope).
 // ---------------------------------------------------------------------------
 const programs = new Map();
 const cycle = (x) => x - Math.floor(x);
@@ -588,74 +407,21 @@ function hueAt(r, base, u) {
         return hsv(r.p.hue + 145, r.p.sat);
     return base;
 }
-// The phosphor layer persists. Only the scan head and the selected angular samples move.
-function phosphor(program, scale, unit, color, r) {
-    const key = [scale, color, r.p.colorMode].join('.');
-    if (program.print?.key === key)
-        return program.print;
-    const w = Math.ceil((program.width + 118) * scale) + 36, h = Math.ceil((program.height + 266) * scale) + 36;
-    const img = layer(w * 2, h * 2);
-    img.translate(w, h);
-    img.scale(scale * 2, scale * 2);
-    img.lineCap = 'round';
-    img.lineJoin = 'round';
-    const plot = new Path2D();
-    for (const pen of program.pens)
-        plot.addPath(pen.path);
-    img.strokeStyle = color;
-    if (r.p.colorMode === 1 || r.p.colorMode === 2) {
-        const g = img.createLinearGradient(-program.width * 0.5, 0, program.width * 0.5, 0);
-        if (r.p.colorMode === 2)
-            for (let i = 0; i <= 12; i++)
-                g.addColorStop(i / 12, hueAt(r, color, i / 12));
-        else {
-            g.addColorStop(0, color);
-            g.addColorStop(1, hueAt(r, color, 1));
-        }
-        img.strokeStyle = g;
-    }
-    for (const [alpha, width] of [
-        [0.035, 19],
-        [0.075, 11],
-        [0.16, 6.6],
-        [0.31, 3.7],
-        [0.96, 1.94],
-    ]) {
-        img.globalAlpha = alpha;
-        img.lineWidth = unit * width;
-        img.stroke(plot);
-    }
-    img.lineWidth = unit * 0.88;
-    img.strokeStyle = '#fff0fd';
-    img.globalAlpha = 0.97;
-    img.stroke(plot);
-    for (const { path, color } of program.shapes) {
-        img.fillStyle = color;
-        img.globalAlpha = 0.94;
-        img.fill(path);
-        img.lineWidth = unit * 0.85;
-        img.strokeStyle = color;
-        img.globalAlpha = 0.89;
-        img.stroke(path);
-        img.lineWidth = unit * 0.47;
-        img.strokeStyle = '#fffbff';
-        img.globalAlpha = 0.69;
-        img.stroke(path);
-    }
-    program.print = { canvas: img.canvas, key, w, h };
-    return program.print;
-}
 // Both artwork and typography are swept by arc length. No segment connects two pens.
-function drawScan(s, r, col, air, surface, src, target, power) {
+// air, surface : contextes 2D en pixels du canevas laser (k pixels par pixel de sortie) ; src et target : logiques.
+// Le halo est laissé à la pyramide du pipeline : on ne trace que le cœur et un liseré.
+function drawScan(s, r, col, air, surface, src, target, power, cad, k) {
     if (power <= 0.001 || s.program.total <= 0)
-        return;
+        return false;
     const { program, scale, head } = s;
     const trail = r.p.persistence;
     const full = trail >= 0.985;
     const text = program.type;
     const plot = new Path2D(), tipPath = new Path2D();
     let tip;
-    const spatial = (p) => ({ x: target.x + scale * p.x, y: target.y + scale * p.y });
+    const tx = (target.x * cad.ax + cad.bx) * k, ty = (target.y * cad.ay + cad.by) * k, e = Math.min(cad.iso, cad.ax) * k * scale;
+    const spatial = (p) => ({ x: tx + e * p.x, y: ty + e * p.y });
+    const S = { x: (src.x * cad.ax + cad.bx) * k, y: (src.y * cad.ay + cad.by) * k };
     const beams = new Path2D(), glints = new Path2D();
     const step = program.total / (text ? 124 : 95);
     const colors = [];
@@ -663,7 +429,7 @@ function drawScan(s, r, col, air, surface, src, target, power) {
     let next = 0, n = 0;
     for (const pen of program.pens) {
         const { line, start, end, distance } = pen;
-        if (full && !text)
+        if (full)
             plot.addPath(pen.path);
         const portion = program.total * head - start;
         if (portion >= 0 && portion <= end - start)
@@ -681,7 +447,6 @@ function drawScan(s, r, col, air, surface, src, target, power) {
                     colors.push({ path: piece, color: hueAt(r, col, u) });
             }
         }
-        // Sample a bounded number of rays independently of glyph complexity.
         if (next < start)
             next = start;
         for (; next < end; next += step) {
@@ -700,110 +465,103 @@ function drawScan(s, r, col, air, surface, src, target, power) {
                 tipPath.lineTo(w.x, w.y);
             }
             if (r.p.pattern !== 5 || text) {
-                beams.moveTo(src.x, src.y);
+                beams.moveTo(S.x, S.y);
                 beams.lineTo(p0.x, p0.y);
                 beams.lineTo(p1.x, p1.y);
                 beams.closePath();
             }
             if (ageHere < 0.055 || (!text && ageHere < 0.22) || n++ % 10 === 0) {
-                glints.moveTo(src.x, src.y);
+                glints.moveTo(S.x, S.y);
                 glints.lineTo(p0.x, p0.y);
             }
         }
     }
     if (!text && program.pens.length < 3 && r.p.pattern === 5 && tip) {
-        glints.moveTo(src.x, src.y);
+        glints.moveTo(S.x, S.y);
         glints.lineTo(tip.x, tip.y);
     }
+    const a = Math.min(1, power);
     air.save();
-    const fan = air.createLinearGradient(src.x, src.y, target.x, target.y);
+    const fan = air.createLinearGradient(S.x, S.y, tx, ty);
     fan.addColorStop(0, col + 'd0');
     fan.addColorStop(0.74, col + '85');
     fan.addColorStop(1, col + '40');
     air.fillStyle = fan;
-    air.globalAlpha = (text ? 0.42 : 0.68) * power;
+    air.globalAlpha = (text ? 0.22 : 0.36) * a;
     air.fill(beams);
     air.strokeStyle = col;
-    air.lineWidth = 1.55;
-    air.globalAlpha = power * (text ? 0.34 : 0.45);
+    air.lineWidth = Math.max(1, 1.2 * k);
+    air.globalAlpha = a * (text ? 0.34 : 0.45);
     air.stroke(glints);
     if (tip) {
-        air.lineWidth = 1.85;
+        air.lineWidth = Math.max(1, 1.5 * k);
         air.strokeStyle = '#ffe8ff';
-        air.globalAlpha = 0.5 * power;
+        air.globalAlpha = 0.5 * a;
         air.beginPath();
-        air.moveTo(src.x, src.y);
+        air.moveTo(S.x, S.y);
         air.lineTo(tip.x, tip.y);
         air.stroke();
     }
     air.restore();
-    return () => {
+    // le dessin projeté
+    surface.save();
+    surface.setTransform(e, 0, 0, e, tx, ty);
+    surface.lineJoin = 'round';
+    surface.lineCap = 'round';
+    const unit = Math.max(0.9, (text ? 1.7 : 1.5) * k) / e;
+    surface.strokeStyle = col;
+    for (const [strength, width] of [[0.12, 4], [0.45, 2], [1, 1.1]]) {
+        surface.lineWidth = unit * width;
+        surface.globalAlpha = strength * a;
+        surface.stroke(plot);
+    }
+    if (gradient) {
+        surface.lineWidth = unit * 2;
+        surface.globalAlpha = a;
+        for (const part of colors) {
+            surface.strokeStyle = part.color;
+            surface.stroke(part.path);
+        }
+    }
+    for (const { path, color } of program.shapes) {
+        surface.fillStyle = color;
+        surface.globalAlpha = 0.45 * a;
+        surface.fill(path);
+        surface.lineWidth = unit * 0.9;
+        surface.strokeStyle = color;
+        surface.globalAlpha = 0.9 * a;
+        surface.stroke(path);
+    }
+    surface.lineWidth = unit * 0.6;
+    surface.strokeStyle = '#fff8ff';
+    surface.globalAlpha = a * 0.3;
+    surface.stroke(plot);
+    surface.strokeStyle = '#ffffff';
+    surface.globalAlpha = 0.9 * a;
+    surface.lineWidth = unit * 1.5;
+    surface.stroke(tipPath);
+    surface.restore();
+    if (tip) {
         surface.save();
-        surface.translate(target.x, target.y);
-        surface.lineJoin = 'round';
-        surface.lineCap = 'round';
-        const unit = (text ? clamp(scale * 5.8, 0.72, 2.9) : 2.25) / scale;
-        if (text && full) {
-            const { canvas, w, h } = phosphor(program, scale, unit, col, r);
-            surface.globalAlpha = clamp(power * 1.17);
-            surface.globalCompositeOperation = 'source-over';
-            surface.drawImage(canvas, -w / 2, -h / 2, w, h);
-            surface.scale(scale, scale);
-        }
-        else {
-            surface.scale(scale, scale);
-            surface.strokeStyle = col;
-            for (const [strength, width] of [
-                [0.055, 16],
-                [0.1, 7.6],
-                [0.27, 3.5],
-                [0.9, 1.7],
-            ]) {
-                surface.lineWidth = unit * width;
-                surface.globalAlpha = strength * power;
-                surface.stroke(plot);
-            }
-            if (gradient) {
-                surface.lineWidth = unit * 2.3;
-                surface.globalAlpha = power;
-                surface.globalCompositeOperation = 'source-over';
-                for (const part of colors) {
-                    surface.strokeStyle = part.color;
-                    surface.stroke(part.path);
-                }
-            }
-            surface.lineWidth = unit * 0.84;
-            surface.strokeStyle = '#fff8ff';
-            surface.globalAlpha = power * 0.91;
-            surface.stroke(plot);
-        }
-        surface.globalCompositeOperation = 'lighter';
-        surface.strokeStyle = '#ffffff';
-        surface.globalAlpha = 0.82 * power;
-        surface.lineWidth = unit * 1.53;
-        surface.stroke(tipPath);
-        if (tip) {
-            const x = (tip.x - target.x) / scale, y = (tip.y - target.y) / scale;
-            const glow = surface.createRadialGradient(x, y, 0, x, y, 12 * unit);
-            glow.addColorStop(0, '#fff');
-            glow.addColorStop(0.1, '#fff');
-            glow.addColorStop(0.27, col);
-            glow.addColorStop(1, col + '00');
-            surface.fillStyle = glow;
-            surface.globalAlpha = power;
-            surface.fillRect(x - 12 * unit, y - 12 * unit, 24 * unit, 24 * unit);
-        }
+        surface.globalAlpha = a;
+        const g = surface.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, 10 * k);
+        g.addColorStop(0, '#fff'); g.addColorStop(0.15, '#fff'); g.addColorStop(0.4, col); g.addColorStop(1, col + '00');
+        surface.fillStyle = g;
+        surface.fillRect(tip.x - 10 * k, tip.y - 10 * k, 20 * k, 20 * k);
         surface.restore();
-    };
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------------------
-// src/lib/production (d'origine) — production : rendu complet d'une image de scène en Canvas 2D
+// src/lib/production (d'origine), refaite : une image de scène décrite en primitives, dessinée par le volume (WebGL2)
 // ---------------------------------------------------------------------------
-const ready = (img) => 'complete' in img ? img.complete && img.naturalWidth > 0 : img.width > 0;
+const ready = (img) => !!img && img.complete && img.naturalWidth > 0;
 const frac = (x) => x - Math.floor(x);
+// Correspondance des gobos (GOBO_NAMES) vers les cases de la planche générée (4 × 4, numérotées de 1 à 16)
+const GOBO_PLANCHE = [0, 1, 3, 8, 2, 12, 9, 16, 13, 4, 5, 6, 7, 10, 11, 14, 15];
 function drive(r, t, frame) {
-    const p = r.p, { room, demo } = frame, club = room === 'club';
+    const p = r.p, { demo } = frame, club = baseDe(frame.room) === 'club';
     const src = { x: r.x, y: r.y };
     const end = target(r, demo ? (club ? 620 : 700) : 640, demo ? (club ? 230 : 300) : 320);
     let fade = 1;
@@ -857,194 +615,223 @@ function drive(r, t, frame) {
     }
     return { src, end, fade };
 }
-function housing(c, r, s, e) {
+// le corps d'un appareil (matière sombre, tournée vers sa cible)
+function housing(mat, sortie, r, s, e, I) {
     const kind = PROFILE_MAP[r.profileId].kind;
     if (kind === 'ball') {
-        c.fillStyle = '#30313d';
-        c.fillRect(s.x - 0.75, 0, 1.5, s.y);
-        const grd = c.createRadialGradient(s.x - 10, s.y - 12, 1, s.x, s.y, 32);
-        grd.addColorStop(0, '#eeeeff');
-        grd.addColorStop(0.53, '#564f69');
-        grd.addColorStop(1, '#090911');
-        c.fillStyle = grd;
-        c.beginPath();
-        c.arc(s.x, s.y, 29, 0, TAU);
-        c.fill();
-        for (let i = -5; i <= 5; i++)
-            for (let j = -5; j <= 5; j++)
-                if (i * i + j * j < 31) {
-                    c.fillStyle = (i * j) % 4 === 1 ? '#dddffa98' : '#08070c90';
-                    c.fillRect(s.x + i * 5, s.y + j * 5, 4, 4);
-                }
+        mat.boite(s.x, s.y * 0.5, 2, s.y, 0, '#30313d');
+        mat.boite(s.x, s.y, 58, 58, 0, '#3a3846', 1, 0, 0, 0.5);
+        for (let i = -2; i <= 2; i++)
+            for (let j = -2; j <= 2; j++)
+                if (i * i + j * j < 6 && ((i * 7 + j * 3) % 4 + 4) % 4 === 1)
+                    sortie.halo(s.x, s.y, 3.5, 3.5, '#ddddff', 0.2 + I * 0.8, true, i * 9, j * 9);
         return;
     }
-    c.fillStyle = '#0b0a10';
-    c.strokeStyle = '#171521';
-    c.lineWidth = 1;
     const wide = kind === 'laser' || kind === 'blinder' || kind === 'strobe';
-    const size = kind === 'matrix'
-        ? [233, 114]
-        : kind === 'tube'
-            ? [13, 125]
-            : kind === 'bar' || kind === 'strip'
-                ? [162, 12]
-                : wide
-                    ? [46, 22]
-                    : [31, 25];
-    c.save();
-    c.translate(s.x, s.y);
+    const size = kind === 'matrix' ? [233, 114] : kind === 'tube' ? [13, 125] : kind === 'bar' || kind === 'strip' ? [162, 12] : wide ? [46, 22] : [31, 25];
     if (!wide && !PROFILE_MAP[r.profileId].pixels) {
-        c.rotate(Math.atan2(s.x - e.x, e.y - s.y));
-        c.fillRect(-14, -24, 28, 24);
-        c.strokeRect(-14, -24, 28, 23);
+        const rot = Math.atan2(-(e.x - s.x), e.y - s.y);
+        mat.boite(s.x, s.y, 28, 24, rot, '#0b0a10', 1, -Math.sin(rot) * 10, Math.cos(rot) * 10);
     }
-    c.beginPath();
-    if (c.roundRect)
-        c.roundRect(-size[0] / 2, -size[1] / 2, size[0], size[1], 4);
-    else
-        c.rect(-size[0] / 2, -size[1] / 2, size[0], size[1]);
-    c.fill();
-    c.stroke();
-    c.restore();
-}
-function floorEcho(c, x, y, width, height, color, alpha) {
-    glow(c, x, y, width, height, color, alpha * 0.55);
-    for (let j = 1; j < 6; j++) {
-        const u = frac(j * 37.487), v = frac(j * 13.741);
-        glow(c, x + (v - 0.5) * width * 0.36, y + height * (u - 0.54), width * 0.46 * v + 0.9, 1 + v * 3.8, color, alpha * 0.4);
-    }
+    mat.boite(s.x, s.y, size[0], size[1], 0, '#0d0c13');
 }
 class Production {
-    plates;
-    assetsReady = false;
-    out;
-    air = layer(1280, 720);
-    back = layer(896, 504);
-    smoke = layer(480, 270);
-    farSmoke = layer(440, 248);
-    surfaces = layer(1280, 720);
-    mask = layer(16, 9);
-    texture = layer(16, 9);
-    textureRoom = '';
-    roomLight = layer(672, 378);
-    smokeAt = -100;
-    lastAtmos = '';
-    resolution = 0;
-    eco = lowPower;
-    slow = 0;
-    fast = 0;
-    stageTime = 0;
     constructor(canvas, plates) {
+        this.canvas = canvas;
         this.plates = plates;
-        this.out = canvas.getContext('2d', { alpha: false, willReadFrequently: lowPower });
+        this.gpu = null;
+        this.c2 = null;
+        try { this.gpu = interne.volume.creer(canvas); } catch (e) { this.gpu = null; }
+        if (!this.gpu) this.c2 = canvas.getContext('2d', { alpha: false });
+        const V = interne.volume;
+        this.listes = { air: new V.Liste(1), fond: new V.Liste(1), lum: new V.Liste(0), surf: new V.Liste(1), sortie: new V.Liste(1), mat: new V.Liste(1), pyro: new V.Liste(1) };
+        this.laser = null;
+        this.images = new Map();
+        this.temps = -1;
+        this.vitesse = { lent: 0, rapide: 0, echelle: 1 };
+        this.pyro = new V.Pyro();
+        this.foule = { energie: 0, impulsion: 0, total: 0, phase: 0 };
+        this.assetsReady = false;
+        this.stageTime = 0;
+        this.cadre = null;
+        this.communs = null;
     }
-    adjust(quality, dt) {
-        // Resolution changes apply only to haze and broad fields. The scan target stays sharp.
-        this.slow = dt > 45 && dt < 2000 ? this.slow + 1 : Math.max(0, this.slow - 1);
-        this.fast = dt < 24 ? this.fast + 1 : 0;
-        if (this.slow >= 4)
-            this.eco = true;
-        if (this.fast > 200)
-            this.eco = false;
-        const low = quality === 'eco' || (quality !== 'fine' && this.eco);
-        const res = low ? 640 : quality === 'fine' ? 1408 : 1088;
-        if (this.resolution === res)
-            return;
-        this.resolution = res;
-        const resize = (c, w) => {
-            c.canvas.width = w;
-            c.canvas.height = (w * 9) / 16;
-        };
-        resize(this.air, res);
-        resize(this.back, res);
-        resize(this.roomLight, res / 2);
-        resize(this.surfaces, res);
-        resize(this.smoke, res);
-        resize(this.farSmoke, res);
-        this.smokeAt = -100;
-        resize(this.out, quality === 'fine' ? 1920 : low ? 1120 : 1600);
-        this.textureRoom = '';
+    // les images d'un lieu (photo, masque) dans une orientation : chargées à la demande
+    image(url) {
+        if (!url) return null;
+        let img = this.images.get(url);
+        if (!img) { img = new Image(); img.decoding = 'async'; img.src = url; this.images.set(url, img); }
+        return img;
+    }
+    decor(lieu, orient) {
+        const d = interne.donnees.images, L = d.lieux || {};
+        const ent = (L[lieu] && (L[lieu][orient] || L[lieu].paysage)) || (L.concert && L.concert[orient]) || [d.concert, d.concertMasque];
+        return [this.image(ent[0]), this.image(ent[1])];
+    }
+    // ressources communes : planche des gobos et profils de Radon, brume, foule, carte de la Lune
+    communes() {
+        if (this.communs) return this.communs;
+        const d = interne.donnees.images;
+        this.communs = { gobo: this.image(d.gobos), foule: this.image(d.foule), lune: this.image(d.lune), nuage: interne.volume.nuageBrume(), radon: null };
+        return this.communs;
+    }
+    taille(frame) {
+        const cv = this.canvas;
+        const l = cv.clientWidth || cv.width || 800, h = cv.clientHeight || cv.height || 450;
+        const dpr = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
+        const q = frame.quality;
+        const budget = (q === 'eco' ? 0.55e6 : q === 'fine' ? 2.4e6 : 1.4e6) * this.vitesse.echelle;
+        const k = Math.min(dpr, Math.sqrt(budget / (l * h)));
+        return [Math.max(2, Math.round(l * k)), Math.max(2, Math.round(h * k))];
+    }
+    adapter(dt, q) {
+        // baisse de définition si l'image tarde, remontée lente si elle est en avance
+        const v = this.vitesse;
+        v.lent = dt > 40 && dt < 2000 ? v.lent + 1 : Math.max(0, v.lent - 1);
+        v.rapide = dt < 20 ? v.rapide + 1 : 0;
+        if (q !== 'fine' && v.lent >= 8) { v.echelle = Math.max(0.35, v.echelle * 0.8); v.lent = 0; }
+        if (v.rapide > 240) { v.echelle = Math.min(1, v.echelle * 1.15); v.rapide = 0; }
     }
     render(t, frame) {
-        this.paint(t, frame);
-        if (!frame.blackout && frame.fall && frame.fall !== 'none')
-            curtain(this.out, frame.clock ?? t, frame.fall, (frame.level ?? 1) * (frame.density ?? .85), this.resolution < 900);
+        const clock = frame.clock ?? t;
+        const now = performance.now();
+        const dt = this.stageTime ? now - this.stageTime : 16;
+        this.stageTime = now;
+        this.adapter(dt, frame.quality);
+        const dtS = this.temps < 0 ? 0 : Math.max(0, Math.min(0.1, clock - this.temps));
+        this.temps = clock;
+        const [w, h] = this.taille(frame);
+        const orient = h > w * 1.04 ? 'portrait' : 'paysage';
+        const lieu = LIEUX[frame.lieu] ? frame.lieu : LIEUX[frame.room] ? frame.room : 'concert';
+        const [photo, masque] = this.decor(lieu, orient);
+        this.assetsReady = ready(photo) && ready(masque);
+        const cad = cadrer(lieu, orient, w, h, photo, baseDe(frame.room));
+        this.cadre = cadrer(lieu, orient, 1, 1, photo, baseDe(frame.room));
+        const L = this.listes;
+        for (const k in L) L[k].vider();
+        const prof = typeof window !== 'undefined' && window.__profil;
+        let tp = performance.now();
+        const info = this.composer(clock, frame, cad, w, h);
+        if (prof) { prof.composer = (prof.composer || 0) + performance.now() - tp; tp = performance.now(); }
+        // pyrotechnie (à la place des effets de plateau dessinés) : ses éclats éclairent la salle et la foule
+        this.pyro.etape(frame.blackout ? 0 : dtS, clock, frame, L, baseDe(frame.room));
+        const lieuDef = LIEUX[lieu];
+        if (!this.gpu) { this.render2D(cad, photo, info, frame, w, h); return; }
+        const C = this.communes();
+        if (!C.radon && ready(C.gobo)) {
+            try { C.radon = interne.volume.radonGobos(C.gobo); } catch (e) { C.radon = { w: 1, h: 1, data: new Uint8Array([255]) }; }
+        }
+        this.gpu.taille(w, h);
+        const foule = this.fouleParams(lieuDef, orient, w, h, info, dtS, frame, cad);
+        const ciel = lieuDef.ciel ? interne.volume.ciel(cad, lieuDef, orient) : null;
+        const env = frame.env;
+        const shade = frame.shade !== undefined && frame.shade < 1 ? clamp(1 - frame.shade) : 0;
+        this.gpu.rendre({
+            cadre: cad, listes: L, laser: info.laser ? this.laser : null, dt: dtS, t: clock,
+            photo: ready(photo) ? photo : null, masque: ready(masque) ? masque : null, photoRect: cad.photo,
+            gobo: ready(C.gobo) ? C.gobo : null, radon: C.radon, nuage: C.nuage, luneCarte: ready(C.lune) ? C.lune : null,
+            foule: ready(C.foule) ? C.foule : null, fouleRect: foule.rect, fouleA: foule.a, fouleB: foule.b,
+            brume: env.haze, houle: env.turbulence ?? 0.8, panache: env.plumePulse ?? 0, trouee: env.gapMode ?? 0, club: baseDe(frame.room) === 'club',
+            amb: (lieuDef.amb ?? 0.3) * (frame.demo ? 0.55 + 0.6 * clamp(info.total / 6) : 0.75 + 0.35 * clamp(info.total / 5)),
+            eclaire: (lieuDef.eclaire ?? 2.2) * 0.9, surfG: 1.5, lumG: 0.55, faisG: 1.1, laserG: 0.9, gainLaser: 1.7,
+            noir: frame.blackout ? 1 : shade, persistance: 1,
+            eau: !!(lieuDef[orient] || {}).eau, ligneEau: (lieuDef[orient] || {}).eau || 9999,
+            ciel: !!ciel, horizon: ciel ? ciel.horizon : h * 0.5, lune: ciel ? ciel.lune : null,
+            expo: 1.0, halo: 0.05,
+        });
+    }
+    render2D(cad, photo, info, frame, w, h) {
+        const c = this.c2, cv = this.canvas;
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, w, h);
+        if (frame.blackout) return;
+        if (ready(photo)) {
+            c.globalAlpha = frame.demo ? 0.16 + clamp(info.total / 6) * 0.6 : 0.45 + clamp(info.total / 5) * 0.29;
+            c.drawImage(photo, cad.photo[0], cad.photo[1], cad.photo[2], cad.photo[3]);
+            c.globalAlpha = 1;
+        }
+        const L = this.listes, k = clamp(frame.env.haze * 1.4, 0.25, 1);
+        rejouer2D(c, L.lum, cad, 0.35);
+        rejouer2D(c, L.fond, cad, 0.8 * k);
+        rejouer2D(c, L.air, cad, 0.8 * k);
+        rejouer2D(c, L.surf, cad, 0.9);
+        rejouer2D(c, L.mat, cad);
+        rejouer2D(c, L.sortie, cad);
+        rejouer2D(c, L.pyro, cad);
+        if (info.laser) {
+            c.globalCompositeOperation = 'lighter';
+            c.drawImage(this.laser.air, 0, 0, w, h);
+            c.drawImage(this.laser.sortie, 0, 0, w, h);
+            c.globalCompositeOperation = 'source-over';
+        }
         if (frame.shade !== undefined && frame.shade < 1) {
-            const c = this.out;
-            c.save();
-            c.resetTransform();
             c.globalAlpha = clamp(1 - frame.shade);
-            c.globalCompositeOperation = "source-over";
-            c.fillStyle = "#000";
-            c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-            c.restore();
+            c.fillStyle = '#000';
+            c.fillRect(0, 0, w, h);
+            c.globalAlpha = 1;
         }
     }
-    paint(t, frame) {
-        t = frame.clock ?? t;
-        const now = performance.now();
-        this.adjust(frame.quality, now - this.stageTime);
-        this.stageTime = now;
-        const { room, env, rigs } = frame, club = room === 'club', [plate, mask] = this.plates[room];
-        this.assetsReady = ready(plate) && ready(mask);
-        const { out, air, back, surfaces, roomLight: light } = this;
-        start(out);
-        if (frame.blackout)
-            return;
-        if (frame.retro) {
-            theatre(out, t, room, env);
-            return;
+    // canevas 2D des tracés laser (éventail du rayon et dessin projeté), aux 3/4 de la définition
+    canevasLaser(w, h) {
+        const lw = Math.max(2, Math.round(w * 0.75)), lh = Math.max(2, Math.round(h * 0.75));
+        if (!this.laser || this.laser.w !== lw || this.laser.h !== lh) {
+            const mk = () => { const c = document.createElement('canvas'); c.width = lw; c.height = lh; return c; };
+            const air = mk(), sortie = mk();
+            // canevas en mémoire centrale : l'envoi au GPU à chaque image ne force pas de relecture du GPU
+            this.laser = { w: lw, h: lh, k: lw / w, air, sortie, ca: air.getContext('2d', { willReadFrequently: true }), cs: sortie.getContext('2d', { willReadFrequently: true }) };
         }
-        if (this.assetsReady && this.textureRoom !== room) {
-            this.textureRoom = room;
-            for (const [ctx, img, dest] of [
-                [this.mask, mask, surfaces],
-                [this.texture, plate, out],
-            ]) {
-                ctx.canvas.width = dest.canvas.width;
-                ctx.canvas.height = dest.canvas.height;
-                ctx.imageSmoothingQuality = 'high';
-                ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height);
-            }
+        const L = this.laser;
+        for (const c of [L.ca, L.cs]) {
+            c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+            c.clearRect(0, 0, lw, lh); c.globalCompositeOperation = 'lighter';
         }
-        const atmosKey = [room, env.turbulence, env.haze, env.plumePulse, env.gapMode].join('|');
-        if (this.lastAtmos !== atmosKey || Math.abs(t - this.smokeAt) > (this.resolution < 1000 ? 0.075 : 0.036)) {
-            atmosphere(this.smoke, t, env, 0, club);
-            atmosphere(this.farSmoke, t, env, 1, club);
-            this.lastAtmos = atmosKey;
-            this.smokeAt = t;
-        }
-        start(air, 'lighter');
-        start(back, 'lighter');
-        start(light, 'lighter');
-        start(surfaces, 'lighter');
+        return L;
+    }
+    // paramètres de la foule de premier plan : rectangle, saut sur les temps, bras levés
+    fouleParams(lieu, orient, w, h, info, dt, frame, cad) {
+        const f = this.foule, cfg = (lieu.foule && lieu.foule[orient]) || null;
+        if (!cfg || frame.blackout || frame.foule === false) return { rect: [0, 0, 0, 0], a: [0, 0, 0, 0], b: [1, 0, 0.4, 0] };
+        // énergie : la musique si l'hôte la donne, sinon la lumière totale et ses attaques ; temps : le tempo s'il est connu
+        const m = frame.musique || null;
+        const tot = info.total;
+        const attaque = Math.max(0, tot - f.total) / Math.max(0.6, f.total);
+        f.total += (tot - f.total) * Math.min(1, dt * 6);
+        if (attaque > 0.35 && dt > 0) f.impulsion = 1;
+        f.impulsion *= Math.exp(-dt * 1.6);
+        const cible = m && m.energie !== undefined ? clamp(m.energie) : clamp(tot / 7) * 0.7 + f.impulsion * 0.5;
+        f.energie += (cible - f.energie) * Math.min(1, dt * 2.5);
+        const bpm = frame.bpm || (m && m.bpm) || 120;
+        f.phase = m && m.temps !== undefined ? m.temps : frac((frame.clock ?? 0) * bpm / 60);
+        // le haut du calque est posé juste au-dessus de la ligne du sol : têtes et bras levés se découpent sur la scène éclairée
+        const sol = floor(baseDe(frame.room)) * cad.ay + cad.by;
+        const haut = Math.min(h * 0.9, Math.max(h * 0.45, sol - h * (cfg.dessus ?? 0.05)));
+        const hFoule = Math.max(h - haut, cfg.h * h), lFoule = hFoule * (2560 / 700);
+        return {
+            rect: [0, h - hFoule, w, hFoule],
+            a: [clamp(f.energie * 1.3 - 0.25) * (cfg.saut ?? 1), f.phase, clamp(f.energie * 1.25 - 0.15) * (cfg.bras ?? 1), clamp(tot / 4) + (cfg.face || 0)],
+            b: [w / lFoule, cfg.decale || 0.13, 0.43, cfg.assise || 0],
+        };
+    }
+    composer(t, frame, cad, w, h) {
+        const L = this.listes;
+        const { env, rigs } = frame, base = baseDe(frame.room), club = base === 'club';
         const total = rigs.reduce((a, r) => a + r.p.dim, 0);
+        const info = { total, laser: false };
+        if (frame.blackout) return info;
         const scatterLoad = rigs.reduce((sum, r) => {
-            const kind = PROFILE_MAP[r.profileId].kind;
-            const weight = kind === 'multibeam'
-                ? 6
-                : kind === 'matrix' || kind === 'bar'
-                    ? 2
-                    : kind === 'roller'
-                        ? 2.3
-                        : kind === 'uv'
-                            ? 2.4
-                            : 1 + 0.57 * r.p.prism;
+            const kind = PROFILE_MAP[r.profileId]?.kind;
+            const weight = kind === 'multibeam' ? 6 : kind === 'matrix' || kind === 'bar' ? 2 : kind === 'roller' ? 2.3 : kind === 'uv' ? 2.4 : 1 + 0.57 * r.p.prism;
             return sum + r.p.dim * weight;
         }, 0);
         const master = clamp(frame.level ?? 1);
-        if (this.assetsReady) {
-            out.globalAlpha = frame.demo ? 0.16 + clamp(total / 6) * 0.6 : 0.45 + clamp(total / 5) * 0.29;
-            out.drawImage(this.texture.canvas, 0, 0, W, H);
-            out.globalAlpha = 1;
-        }
         const flash = 0.37 + 0.7 * env.flashLimit;
         const loadCompensation = Math.min(1, Math.pow((frame.demo ? 11.4 : 21) / Math.max(1, scatterLoad), 0.68));
         const exposure = clamp(1.17 - Math.max(0, total - 3) * 0.029, 0.51, 1) * loadCompensation * (0.62 + 0.49 * env.flashLimit);
-        const face = env.cameraAngle === 'face';
-        const sources = [];
-        const pixels = [];
-        const laserPass = [];
+        let laserCtx = null;
         for (const r of rigs) {
             const prof = PROFILE_MAP[r.profileId];
             if (!prof)
@@ -1055,23 +842,23 @@ class Production {
             const sx = src.x, sy = src.y, x = end.x, y = end.y;
             const I = clamp(p.dim * fade * master);
             if (!frame.demo || I > 0.001)
-                housing(out, r, src, end);
+                housing(L.mat, L.sortie, r, src, end, I);
             if (I < 0.001)
                 continue;
             const f = I * prof.lumen * exposure;
-            const volume = sy > 400 || r.z < 0.33 ? back : air;
+            const volume = sy > 400 || r.z < 0.33 ? L.fond : L.air;
             if (kind === 'laser') {
                 const s = scan(r, t);
                 const halfW = s.program.width * s.scale * 0.5, halfH = s.program.height * s.scale * 0.5;
                 const pos = { x: clamp(x, halfW + 28, W - halfW - 28), y: clamp(y, halfH + 34, H - halfH - 48) };
                 const gain = I * (0.58 + 0.42 * env.flashLimit);
-                const project = drawScan(s, r, col, air, out, src, pos, gain);
-                if (project)
-                    laserPass.push(project);
+                if (!laserCtx) laserCtx = this.canevasLaser(w, h);
+                if (drawScan(s, r, col, laserCtx.ca, laserCtx.cs, src, pos, gain, cad, laserCtx.k))
+                    info.laser = true;
                 if (s.program.pens.length) {
-                    glow(light, pos.x, pos.y, Math.max(230, halfW * 1.6), halfH * 3.2, col, gain * 0.26);
-                    sources.push({ x: sx, y: sy, size: 10, col, f: gain * (frame.demo ? 0.72 : 1) });
-                    floorEcho(surfaces, pos.x, floor(room), halfW * 0.91, 46, col, gain * 0.45);
+                    L.lum.halo(pos.x, pos.y, Math.max(230, halfW * 1.6), halfH * 3.2, col, gain * 0.26);
+                    L.sortie.eclat(sx, sy, 8, col, gain * (frame.demo ? 0.6 : 0.8));
+                    L.surf.echo(pos.x, floor(base), halfW * 0.91, 46, col, gain * 0.45);
                 }
                 continue;
             }
@@ -1079,7 +866,7 @@ class Production {
                 const [cols, rows] = prof.pixels, n = cols * rows;
                 const speed = t * (0.6 + p.speed * 5);
                 for (let i = 0; i < n; i++) {
-                    const h = (i % cols) - (cols - 1) * 0.5, v = Math.floor(i / cols) - (rows - 1) * 0.5;
+                    const hh = (i % cols) - (cols - 1) * 0.5, v = Math.floor(i / cols) - (rows - 1) * 0.5;
                     const u = p.pattern === 1
                         ? 0.53 + 0.47 * Math.sin(speed * 1.5 - i * 0.66)
                         : p.pattern === 3
@@ -1089,19 +876,21 @@ class Production {
                         continue;
                     const rgb = env.whiteOnly || p.pattern !== 2 ? col : hsv((p.hue + (i * 360) / n + speed * 32) % 360, p.sat);
                     const a = f * u;
-                    const px = sx + h * (kind === 'matrix' ? 29 : 149 / Math.max(1, cols - 1)), py = sy + v * (kind === 'matrix' ? 27 : 16);
-                    const tx = x + (h * 290) / cols, ty = y + v * 11;
-                    pixels.push({ x: px, y: py, size: kind === 'matrix' ? 15 : 7.8, col: rgb, f: a });
+                    const dx = hh * (kind === 'matrix' ? 29 : 149 / Math.max(1, cols - 1)), dy = v * (kind === 'matrix' ? 27 : 16);
+                    const tx = x + (hh * 290) / cols, ty = y + v * 11;
+                    const size = kind === 'matrix' ? 15 : 7.8;
+                    L.sortie.halo(sx, sy, size * 3.8, size * 3, rgb, a * 0.8, true, dx, dy);
+                    L.sortie.halo(sx, sy, size * 1.25, size, rgb, a * 1.4, true, dx, dy);
                     if (kind === 'matrix' || kind === 'tube') {
-                        glow(light, px, py, 59, 66, rgb, 0.22 * a);
+                        L.lum.halo(sx + dx, sy + dy, 59, 66, rgb, 0.22 * a);
                         if (i < cols)
-                            floorEcho(surfaces, tx, ty, 42, 54, rgb, a * 0.83);
+                            L.surf.echo(tx, ty, 42, 54, rgb, a * 0.83);
                     }
                     else {
-                        cone(volume, px, py, tx, ty, kind === 'strip' ? 76 : 24, 0.78, rgb, a * 0.45, 4);
-                        glow(surfaces, tx, ty, 72, 30, rgb, a * 0.55);
+                        volume.faisceau(sx + dx, sy + dy, tx, ty, kind === 'strip' ? 76 : 24, 0.78, rgb, a * 0.45, 4);
+                        L.surf.halo(tx, ty, 72, 30, rgb, a * 0.55);
                         if (sy > 400)
-                            glow(light, px, py - 48, 81, 209, rgb, a * 0.19);
+                            L.lum.halo(sx + dx, sy - 48, 81, 209, rgb, a * 0.19);
                     }
                 }
                 continue;
@@ -1112,28 +901,22 @@ class Production {
                     const px = 800 + Math.sin(v + q * 17) * Math.min(1190, 780 + Math.sin(k) * 180);
                     const py = 380 + (q - 0.5) * 732 + Math.sin(v) * 129;
                     const amp = f * (0.32 + 0.68 * Math.pow(Math.sin(v * 2 + k), 4));
-                    glow(surfaces, px, py, 13, 11, col, amp * 0.68, true);
-                    glow(surfaces, px, py, 6.6, 6, col, amp, true);
+                    L.surf.halo(px, py, 13, 11, col, amp * 0.68, true);
+                    L.surf.halo(px, py, 6.6, 6, col, amp, true);
                 }
                 for (let i = 0; i < 4; i++)
-                    sources.push({ x: sx + Math.sin(i * 9 + t) * 20, y: sy + Math.cos(i * 9) * 18, size: 2.8, col, f });
-                glow(light, sx, sy, 615, 314, col, f * 0.13);
+                    L.sortie.eclat(sx + Math.sin(i * 9 + t) * 20, sy + Math.cos(i * 9) * 18, 2.8, col, f);
+                L.lum.halo(sx, sy, 615, 314, col, f * 0.13);
                 continue;
             }
             if (kind === 'uv') {
-                glow(surfaces, x, y, 1300, 825, col, 0.9 * f);
-                glow(back, sx, sy, 485, 420, col, f);
+                L.surf.halo(x, y, 1300, 825, col, 0.9 * f, false, 0, 0, 0);
+                L.fond.halo(sx, sy, 485, 420, col, f, false, 0, 0, 0);
                 for (let i = 0; i < 96; i++)
-                    glow(surfaces, 70 + frac(i * 0.438) * 1430, 537 + frac(i * 0.742) * 297, 5, 5, '#aab1ff', f * 0.92);
+                    L.surf.halo(70 + frac(i * 0.438) * 1430, 537 + frac(i * 0.742) * 297, 5, 5, '#aab1ff', f * 0.92);
             }
             const flare = kind === 'blinder' || kind === 'strobe';
-            sources.push({
-                x: sx,
-                y: sy,
-                size: flare ? 21 : kind === 'wash' || kind === 'par' ? 11 : 9.5,
-                col,
-                f: clamp(f * 1.42) * (flare ? flash : 1),
-            });
+            L.sortie.eclat(sx, sy, flare ? 21 : kind === 'wash' || kind === 'par' ? 11 : 9.5, col, clamp(f * 1.42) * (flare ? flash : 1));
             const onFloor = y > (club ? 603 : 621);
             const ang = ((prof.narrow + (prof.wide - prof.narrow) * p.zoom) * Math.PI) / 360;
             const len = Math.hypot(x - sx, y - sy);
@@ -1141,15 +924,7 @@ class Production {
             const width = clamp((len * Math.tan(ang) + 6) * aperture + p.frost * 38, 4, 615);
             const softness = clamp(prof.soft + p.frost * 0.63);
             const split = prof.prism ? p.prism : 0;
-            const count = kind === 'roller'
-                ? 1 + Math.round(p.roll * 4)
-                : kind === 'multibeam'
-                    ? 12
-                    : split === 2
-                        ? 5
-                        : split === 1
-                            ? 3
-                            : 1;
+            const count = kind === 'roller' ? 1 + Math.round(p.roll * 4) : kind === 'multibeam' ? 12 : split === 2 ? 5 : split === 1 ? 3 : 1;
             let radius = width * (split ? 0.5 : 1);
             if (kind === 'cyc')
                 radius = 470;
@@ -1157,6 +932,7 @@ class Production {
                 radius *= 2.1;
             const rotation = p.goboRot * (t * 1.35 + 2);
             const power = f * (count > 1 ? 0.88 : 1) * (flare ? flash : 1);
+            const gobo = p.gobo && prof.gobos ? GOBO_PLANCHE[Math.round(p.gobo)] || 0 : 0;
             for (let i = 0; i < count; i++) {
                 const slot = i - (count - 1) * 0.5;
                 const gap = kind === 'roller' ? 120 : Math.max(63, width * (sy > 482 ? 2.72 : 2.13));
@@ -1171,180 +947,50 @@ class Production {
                     tx += ((tx - sx) * (ty + 110)) / (sy - ty);
                     ty = -110;
                 }
-                const gobo = p.gobo && prof.gobos ? p.gobo : 0;
-                const layerLum = power * (softness > 0.7 ? 0.92 : gobo ? 0.97 : 1.49) * clamp(112 / radius, 0.74, 1.18);
-                cone(volume, sx, sy, tx, ty, radius, softness, col, layerLum, softness > 0.64 ? 15 : 6);
-                if (gobo) {
-                    for (let s = -3; s <= 3; s++) {
-                        const k = Math.sin(rotation + s * 0.42 * gobo) * radius * 0.82;
-                        cone(volume, sx, sy, tx + k, ty, radius * 0.115, 0.37, col, power * 0.38, 2);
-                    }
-                }
-                if (softness < 0.25 || kind === 'hybrid') {
-                    cone(volume, sx, sy, tx, ty, radius * (kind === 'hybrid' ? 0.18 : 0.52), 0.77, '#fff4ff', power * (split ? 0.26 : 0.39), 2);
-                }
+                const layerLum = power * (softness > 0.7 ? 0.92 : gobo ? 1.1 : 1.49) * clamp(112 / radius, 0.74, 1.18);
+                volume.faisceau(sx, sy, tx, ty, radius, softness, col, layerLum, softness > 0.64 ? 15 : 6, gobo, rotation);
+                if (softness < 0.25 || kind === 'hybrid')
+                    volume.faisceau(sx, sy, tx, ty, radius * (kind === 'hybrid' ? 0.18 : 0.52), 0.77, '#fff4ff', power * (split ? 0.26 : 0.39), 2);
                 if (ty > 0)
-                    projection(surfaces, tx, ty, radius * (1 + softness * 0.34), onFloor ? 0.37 : 0.9, col, power * (gobo ? 1.12 : 0.88), softness, gobo, rotation);
+                    L.surf.projection(tx, ty, radius * (1 + softness * 0.34), onFloor ? 0.37 : 0.9, col, power * (gobo ? 1.12 : 0.88), softness, gobo, rotation);
                 if (onFloor) {
                     if (!gobo)
-                        floorEcho(surfaces, tx, ty + 9, Math.max(radius * 0.87, 36), 73, col, power * 0.59);
-                    glow(light, tx, ty - 55, Math.max(164, radius * 2.2), 264, col, power * (count > 1 ? 0.2 : gobo ? 0.12 : 0.37));
+                        L.surf.echo(tx, ty + 9, Math.max(radius * 0.87, 36), 73, col, power * 0.59);
+                    L.lum.halo(tx, ty - 55, Math.max(164, radius * 2.2), 264, col, power * (count > 1 ? 0.2 : gobo ? 0.12 : 0.37));
                 }
                 else {
-                    glow(light, tx, ty, Math.max(160, radius * 1.7), 190, col, power * (count > 1 ? 0.15 : 0.25));
-                    glow(surfaces, tx, floor(room), 104, 48, col, power * 0.18);
+                    L.lum.halo(tx, ty, Math.max(160, radius * 1.7), 190, col, power * (count > 1 ? 0.15 : 0.25));
+                    L.surf.halo(tx, floor(base), 104, 48, col, power * 0.18);
                 }
             }
             if (flare)
-                glow(light, sx, sy, 930, 750, col, f * flash);
+                L.lum.halo(sx, sy, 930, 750, col, f * flash);
             if (kind === 'par' || kind === 'wash' || kind === 'cyc') {
-                glow(light, sx, sy, 321, 330, col, f * 0.48);
+                L.lum.halo(sx, sy, 321, 330, col, f * 0.48);
                 if (kind === 'par' && sy > 472)
-                    glow(light, sx, sy, 365, 225, col, f * 0.59);
+                    L.lum.halo(sx, sy, 365, 225, col, f * 0.59);
             }
         }
-        out.globalCompositeOperation = 'lighter';
-        const attenuate = (c, mat) => {
-            c.globalCompositeOperation = 'destination-in';
-            c.globalAlpha = 1;
-            c.resetTransform();
-            c.drawImage(mat, 0, 0, c.canvas.width, c.canvas.height);
-        };
-        // Atmosphere is multiplied into the light, never onto the dark room itself.
-        surfaces.resetTransform();
-        const destW = surfaces.canvas.width, destH = surfaces.canvas.height;
-        surfaces.globalCompositeOperation = 'lighter';
-        for (const [v, m] of [
-            [air, this.smoke],
-            [back, this.farSmoke],
-            [light, this.smoke],
-        ]) {
-            if (v === light) {
-                surfaces.globalAlpha = 0.245;
-                surfaces.drawImage(v.canvas, 0, 0, destW, destH);
-                surfaces.globalAlpha = 1;
-            }
-            attenuate(v, m.canvas);
-            surfaces.globalAlpha = v === light ? 0.58 : face ? 0.98 : 0.94;
-            if (v === light)
-                surfaces.drawImage(v.canvas, 0, 0, destW, destH);
-            else
-                surfaces.drawImage(v.canvas, 0, 0);
-            surfaces.globalAlpha = 1;
-        }
-        if (this.assetsReady)
-            attenuate(surfaces, this.mask.canvas);
-        out.drawImage(surfaces.canvas, 0, 0, W, H);
-        if (this.resolution > 900) {
-            out.globalAlpha = 0.11;
-            out.drawImage(air.canvas, 0, 0, W, H);
-            out.globalAlpha = 1;
-        }
-        for (const project of laserPass)
-            project();
-        for (const pt of sources)
-            lens(out, pt.x, pt.y, pt.size, pt.col, pt.f);
-        for (const pt of pixels) {
-            glow(out, pt.x, pt.y, pt.size * 3.8, pt.size * 3, pt.col, pt.f, true);
-            glow(out, pt.x, pt.y, pt.size * 1.25, pt.size, pt.col, pt.f, true);
-        }
+        // poussières qui scintillent dans les faisceaux
         if (total > 0 && env.haze > 0) {
-            for (let i = 0; i < 180; i++) {
+            const k = env.haze * master * clamp(total / 8);
+            for (let i = 0; i < 140; i++) {
                 const x = frac(i * 0.7741971 + t * (0.004 + (i % 4) * 0.002)) * W, y = frac(i * 0.232329) * 592 + 127 + Math.sin(i + t * 0.54) * 22;
-                out.globalAlpha = clamp(env.haze * (0.23 + 0.18 * Math.sin(t * 0.68 + i)) * master * clamp(total / 8));
-                out.fillStyle = '#ffe8ff';
-                out.fillRect(x, y, 1.25 + (i % 3) * 0.39, 1.4);
+                L.air.halo(x, y, 1.2 + (i % 3) * 0.3, 1.2, '#ffe8ff', clamp(k * (0.23 + 0.18 * Math.sin(t * 0.68 + i))) * 0.7, true);
             }
-            out.globalAlpha = 1;
         }
-        out.globalCompositeOperation = 'source-over';
+        return info;
     }
-}
-
-function curtain(c, t, kind, amount, low) {
-    c.save();
-    const gold = kind === 'gold', snow = kind === 'snow', paper = kind === 'paper';
-    const palette = ['#ff3883', '#53eef6', '#ffc536', '#a692ff', '#e1ffa3', '#ffd6ab'];
-    const n = low ? 170 : 360;
-    c.globalCompositeOperation = paper ? 'source-over' : 'lighter';
-    for (let i = 1; i <= n; i++) {
-        const z = frac(i * .41421356), f = frac(i * .618034), seed = frac(i * .7320508);
-        const speed = (.55 + z * .87) * (gold ? .34 : paper ? .185 : snow ? .068 : .035);
-        const v = frac(t * speed + f), angle = i * 4.77 + t * (.4 + 2 * z);
-        let x = seed * 1760 - 80 + Math.sin(angle) * 36 + Math.sin(t * .66 + f * 10) * 54, y = v * 1010 - 55;
-        const size = 1.1 + z * z * 4.5;
-        if (gold) {
-            const side = i % 2 ? 1 : -1;
-            x = 800 + side * (570 - 310 * v + Math.sin(i * 12) * v * 310);
-            y = 677 - 4 * v * (1 - v) * (180 + f * 390);
-        }
-        if (kind === 'flies') {
-            y = 810 - v * 680 + Math.sin(angle) * 30;
-        }
-        const a = amount * Math.min(1, v * 7, (1 - v) * 6) * (.54 + .42 * Math.cos(angle * 1.6));
-        const col = paper ? palette[i % 6] : gold ? '#ffab3a' : snow ? '#d8f6ff' : '#8cfff3';
-        if (paper) {
-            c.save();
-            c.globalAlpha = a;
-            c.translate(x, y);
-            c.rotate(angle);
-            c.fillStyle = col;
-            c.fillRect(-size, -size, size * 1.8, size * 3 * Math.cos(angle * 2.7));
-            c.restore();
-        }
-        else {
-            if (i % 4 === 0)
-                glow(c, x, y, size * 6, size * 6, col, a * .55, true);
-            c.globalAlpha = a;
-            c.fillStyle = gold ? '#ffda82' : col;
-            if (gold) {
-                c.beginPath();
-                c.strokeStyle = col;
-                c.lineWidth = size * .54;
-                c.moveTo(x, y);
-                c.lineTo(x + (i % 2 ? 1 : -1) * 3, y + 22 * (1 - 2 * v));
-                c.stroke();
-            }
-            c.beginPath();
-            c.arc(x, y, size * .55, 0, TAU);
-            c.fill();
-        }
-    }
-    c.restore();
-}
-
-
-// ---------------------------------------------------------------------------
-// Pilote du Worker de rendu (remplace src/lib/light.worker.ts)
-// Cette fonction est recopiée par son texte dans le Worker (voir Lumiere.creerWorker) : elle ne doit
-// utiliser que son paramètre `interne`.
-// ---------------------------------------------------------------------------
-function piloteWorker(interne) {
-  const { Production, preparerTraces } = interne.rendu;
-  let production = null;
-  let prete = null;
-  self.onmessage = ({ data }) => {
-    if ('canvas' in data) {
-      // Initialisation : décompresser les tracés puis créer la scène sur l'OffscreenCanvas.
-      prete = preparerTraces(data.atlas).then(() => {
-        production = new Production(data.canvas, data.plates);
-      });
-    } else {
-      prete.then(() => {
-        production.render(data.t, data.frame);
-        self.postMessage('painted');
-      });
-    }
-  };
 }
 
 return {
   Production,
+  cadrer,
+  baseDe,
   categories,
   layersOf,
   repertoire,
   tokenize,
   preparerTraces,
-  piloteWorker,
 };
 });

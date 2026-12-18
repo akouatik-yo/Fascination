@@ -3987,6 +3987,17 @@
 .lumiere-racine .regie-console {
   padding: 4px 0 10px;
 }
+/* les pads d'abord (sous le pouce), les réglages ensuite */
+.lumiere-racine .regie-console .rg {
+  display: flex;
+  flex-direction: column;
+}
+.lumiere-racine .regie-console .rg > .rg-pads {
+  order: -2;
+}
+.lumiere-racine .regie-console .rg > .rg-titre:nth-child(4) {
+  order: -3;
+}
 @media (max-width: 760px) {
   .lumiere-racine .regie-console .rg-pads {
     grid-template-columns: repeat(3, 1fr);
@@ -4098,5 +4109,75 @@
   }
   .lumiere-racine.integre .header-actions {
     flex: none;
+  }
+}
+/* la Conduite : le compositeur générique sous la scène (frise ou liste) */
+.lumiere-racine .conduite-compo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--edge);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+/* ====================================================================
+   Portrait sur tablette ou téléphone (dans Résonance) : la scène en grand, les commandes en feuille glissante.
+   L'espace défile d'un seul tenant ; la scène reste collée en haut et les panneaux montent par-dessus, comme une
+   feuille qu'on tire du bas (la poignée le signale). Sans script : rien ne se perd d'un espace à l'autre.
+   ==================================================================== */
+@media (orientation: portrait) and (max-width: 1100px) {
+  .lumiere-racine.integre .studio:not(.immersive) .workspace {
+    display: block;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .stage-column {
+    display: block;
+    overflow: visible;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .viewport {
+    position: sticky;
+    top: 0;
+    z-index: 0;
+    height: max(300px, calc(100dvh - 58px - var(--header) - 50px - 150px));
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .stage-column > :not(.viewport):not(.editor-bar),
+  .lumiere-racine.integre .studio:not(.immersive) .workspace > .inspector {
+    position: relative;
+    z-index: 2;
+    background: var(--ink);
+  }
+  /* le premier panneau sous la scène porte la poignée de la feuille */
+  .lumiere-racine.integre .studio:not(.immersive) .viewport + * {
+    padding-top: 20px;
+    border-radius: 22px 22px 0 0;
+    border-top: 1px solid var(--edge);
+    box-shadow: 0 -16px 34px #000a;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .viewport + *::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 44px;
+    height: 5px;
+    margin-left: -22px;
+    border-radius: 9px;
+    background: #ffffff38;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .workspace > .inspector {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .inspector-scroll {
+    overflow: visible;
+    max-height: none;
+  }
+  .lumiere-racine.integre .conduite-compo {
+    flex: none;
+    overflow: visible;
   }
 }

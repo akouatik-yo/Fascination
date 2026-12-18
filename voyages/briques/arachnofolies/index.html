@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061311">
+<title>Arachnofolies · le métier de l’araignée</title>
+<link rel="stylesheet" href="ar.css">
+</head>
+<body>
+<div id="ar-scene"></div>
+<div id="ar-voile" class="boot" style="opacity:1"></div>
+<div id="ar-ui">
+  <button id="ar-medaillon" aria-label="Menu d’Arachnofolies"><canvas width="76" height="76" aria-hidden="true"></canvas><span><small>Arachnofolies ⌄</small><b id="ar-nom">Épeire diadème</b><i id="ar-latin">Araneus diadematus</i></span></button>
+  <div id="ar-haut"></div>
+  <div id="ar-legende" aria-live="polite"></div>
+  <div id="ar-tiroir"></div>
+  <nav id="ar-dock" aria-label="Modes de la scène"></nav>
+  <div id="ar-toast" role="status" aria-live="polite"></div>
+</div>
+<div id="ar-voyage" class="ar-cache"><span id="ar-voyage-etat">Voyage</span><button id="ar-voyage-suivant">Suivant</button><button id="ar-voyage-quitter">Quitter</button></div>
+<div id="ar-titre-voyage" aria-live="polite"></div>
+<div id="ar-accueil" role="dialog" aria-modal="true" aria-labelledby="ar-titre"></div>
+<div id="ar-cache-feuille"></div>
+<section id="ar-feuille" class="ar-feuille" role="dialog" aria-modal="true" aria-labelledby="ar-feuille-titre"><div class="ar-feuille-tete"><h2 id="ar-feuille-titre"></h2><button id="ar-feuille-fermer" class="rond" aria-label="Fermer"></button></div><div class="ar-feuille-corps" id="ar-feuille-corps"></div></section>
+
+<script src="../regie/etats.js"></script>
+<script src="../regie/regie.js"></script>
+
+<script src="ar-outils.js"></script>
+<script src="ar-gl.js"></script>
+<script src="ar-physique.js"></script>
+<script src="ar-orbe.js"></script>
+<script src="ar-soie.js"></script>
+<script src="ar-rosee.js"></script>
+<script src="ar-araignee.js"></script>
+<script src="ar-moteur.js"></script>
+
+<script src="ar-nappes.js"></script>
+<script src="ar-terriers.js"></script>
+
+<script src="ar-especes.js"></script>
+<script src="ar-songe.js"></script>
+
+<script src="ar-fiches.js"></script>
+<script src="ar-harpe.js"></script>
+<script src="ar-ecoute.js"></script>
+<script src="ar-interface.js"></script>
+</body>
+</html>

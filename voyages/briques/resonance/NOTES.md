@@ -54,9 +54,14 @@ Ordre de chargement (`index.html`) : Preact → bibliothèques de Sillage → **
 
 ## Vérifié
 
-Voir le compte rendu du lot (mesures à 390 × 844 puis 1280 × 800, chargement, cadence). Le son n'a pas été écouté : la sortie, l'analyse et le pouls sont vérifiés par mesure (tempo d'Orbites 120, 11 sections, 4 retours ; pouls tiré de l'analyse dès le premier temps ; réduction du limiteur lue).
+Chromium sans tête, rendu logiciel (SwiftShader : les cadences classent, elles ne prédisent pas une tablette), autonome de 9,1 Mo, 390 × 844 puis 1280 × 800 : tout le parcours (trois espaces, tiroirs, trois modes, Atelier, Console, Conduite et sa lecture, Jouer et ses six expériences dont le micro simulé, régie et pad) sans erreur console ni requête réseau, sans débordement.
+- Premier affichage 0,36 s ; première image de scène ≈ 6 s (préparation des tracés et du rendu, puis Orbites fabriquée échantillon par échantillon, ≈ 3 s sur le fil principal) ; analyse d'Orbites prête à ≈ 13 s.
+- Cadence du fil (390 × 844) : Écouter Fusion avec écran LED 12,6 i/s, Visions 29,5, Scène 14, Éclairer Atelier 16, Console 17, Régie 16. À 1280 × 800 : Fusion 7, Visions 29, Scène 5,6, Atelier 9, Console 56 (scène à l'arrêt). Le rendu de la scène (WebGL2) domine. Tas ≈ 70 Mo.
+Le son n'a pas été écouté : la sortie, l'analyse et le pouls sont vérifiés par mesure (tempo d'Orbites 120, 11 sections, 4 retours ; pouls tiré de l'analyse dès le premier temps ; réduction du limiteur lue).
 
 ## Limites et suites
+
+- Orbites bloque le fil ≈ 3 s à l'ouverture (fabriquée dans `son/musiques.js`) : à rendre dans un Worker, ou par morceaux.
 
 - Écran LED : le rectangle n'est connu que pour le lieu concert ; un lieu qui déclare `ecran` dans `LIEUX` l'aura sans autre changement. Idéalement, la vision deviendrait une texture du rendu WebGL (lumière portée sur la scène) : `frame.ecran` est prêt à être lu par le rendu.
 - La conduite Lumière reste linéaire dans le projet : des écarts posés dans la frise du compositeur sont gardés dans le programme mais la conduite rejouée ailleurs (partition de Résonance) les ignore.

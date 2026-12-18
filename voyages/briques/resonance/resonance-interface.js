@@ -417,8 +417,7 @@
                       nom,
                     ),
                   ),
-                ),
-                etat.modeScene === "Fusion" &&
+                  etat.modeScene === "Fusion" &&
                   h(
                     "button",
                     {
@@ -428,6 +427,7 @@
                     },
                     etat.fusionEcran ? "Sur l'écran" : "En voile",
                   ),
+                ),
                 boutonIcone("Immersion", etat.immersion ? IconeMinimize2 : IconeMaximize2, basculerImmersion),
               ),
             ),
@@ -1340,7 +1340,8 @@
   render(h(Application, null), document.getElementById("root"));
   moteur.setVolume(etat.volumeMemorise);
   changerMixage();
-  chargerTitre(etat.titreCourant, !1);
+  // le premier titre se fabrique après la première image (Orbites se calcule échantillon par échantillon)
+  requestAnimationFrame(() => setTimeout(() => chargerTitre(etat.titreCourant, !1), 120));
   for (const n of etat.bibliotheque)
     n.demo ||
       accesAudio("art" + n.id)

@@ -85,6 +85,7 @@ function monter(conteneur, options = {}) {
   let actif = true;
   racine.integre = !!options.integre;
   racine.page = options.page || '';
+  interne.audioHote = options.audio || null; // { contexte, entree } : la sortie commune de l'hôte (Résonance)
   // la feuille lumiere.css est circonscrite sous .lumiere-racine : elle ne touche rien hors de ce conteneur
   conteneur.classList.add('lumiere-racine');
   conteneur.classList.toggle('integre', racine.integre);

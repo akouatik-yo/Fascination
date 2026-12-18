@@ -4181,3 +4181,27 @@
     overflow: visible;
   }
 }
+/* plein écran en portrait : la scène portrait (décors portrait) remplit l'écran au lieu d'un bandeau 16:9 */
+@media (orientation: portrait) {
+  .lumiere-racine .studio.immersive .screen {
+    height: 100%;
+    top: 0;
+    bottom: 0;
+  }
+}
+/* paysage : la régie de la Console défile dans sa bande, la scène garde sa place au-dessus */
+@media not ((orientation: portrait) and (max-width: 1100px)) {
+  .lumiere-racine .studio:not(.immersive) .console .mixer {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    max-height: min(46%, 400px);
+    min-height: 0;
+  }
+  .lumiere-racine .studio:not(.immersive) .console .regie-console {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 4px var(--space) 10px;
+  }
+}

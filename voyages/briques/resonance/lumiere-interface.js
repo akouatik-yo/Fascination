@@ -618,7 +618,7 @@ function Viewport(props) {
             box.style.setProperty('--perspective-shift', String(-0.08 * box.clientWidth));
         });
         observer.observe(box);
-        let raf = 0, t = live.current.clockRef?.current ?? 0, before = performance.now(), lastRender = 0, last, key = live.current.sceneKey;
+        let raf = 0, t = live.current.clockRef?.current ?? 0, before = performance.now(), lastRender = 0, last, key = live.current.sceneKey, changed = performance.now();
         const loop = (now) => {
             const p = live.current;
             const frozen = p.playing === false || p.frame.blackout;
@@ -632,9 +632,12 @@ function Viewport(props) {
                 p.clockRef.current = t;
             before = now;
             const gap = p.frame.quality === 'eco' ? 1000 / 27 : 1000 / 61;
+            // une image figée est redessinée encore 1,5 s : le rendu (persistance, halo) a besoin de quelques images pour se poser
+            if (last !== p)
+                changed = now;
             if (!renderer.busy &&
                 (last !== p ||
-                    (!frozen && now - lastRender >= gap - 0.65) ||
+                    ((!frozen || now - changed < 1500) && now - lastRender >= gap - 0.65) ||
                     (!renderer.assetsReady && now - lastRender > 100))) {
                 renderer.render(t, p.update?.(t, p.frame) ?? p.frame);
                 lastRender = now;

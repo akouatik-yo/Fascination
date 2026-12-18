@@ -605,6 +605,7 @@ function creerRegie(options) {
         cle: options.cle || 'voyages-lumiere',
         clavier: options.clavier !== false,
         midi: true,
+        general: options.general !== false,
         surPrise(programme) { options.surPrise && options.surPrise(programme, conduiteDepuisPrise(programme, looks())); },
         surNoir: options.surNoir,
         surAppel: options.surAppel,
@@ -625,6 +626,7 @@ function RegieConsole({ studio: s, sources, surEtat, actif }) {
             scenes: () => vivant.current.sources,
             appliquer: (look, info) => surEtat(look, info),
             cle: 'voyages-lumiere-console',
+            general: false, // la barre de la Console a déjà son niveau général et son noir général
             surNoir: () => {},
             surPrise(programme, conduite) {
                 const st = vivant.current.s;

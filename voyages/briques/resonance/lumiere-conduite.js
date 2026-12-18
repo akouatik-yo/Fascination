@@ -94,6 +94,8 @@ function Score({ studio: s }) {
             surLecture: (on) => run(!!on),
             surTemps: (t) => { tRef.current = t; if (!comp.enLecture()) tick((n) => n + 1); },
             toutJouer() { comp.boucle(false); comp.lire(0); vivant.current.s.fullscreen(); },
+            // dans Résonance, la musique passe par la sortie commune (mixage, limiteur)
+            audio: interne.audioHote ? () => ({ contexte: interne.audioHote.contexte, destination: interne.audioHote.entree }) : undefined,
         });
         compRef.current = comp;
         window.__conduite = comp; // pour les essais

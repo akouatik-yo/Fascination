@@ -37,7 +37,8 @@
   const dureeJour = () => RF.JOUR_SECONDES || 90;
   function moment(monde) {
     const h = monde.temps ? ((monde.temps.heure ?? (monde.temps.jour % 1)) % 1 + 1) % 1 : .4;
-    return { h, nuit: h < .18 || h > .9, aube: h >= .18 && h < .26, soir: h >= .78 && h <= .9, midi: h > .45 && h < .6, jour: h >= .18 && h <= .9 };
+    // soir : veillée puis retour au nid ; la nuit commence assez tôt pour que chacun ait le temps de rentrer
+    return { h, nuit: h < .18 || h > .8, aube: h >= .18 && h < .26, soir: h >= .6 && h <= .8, midi: h > .42 && h < .58, jour: h >= .18 && h <= .8 };
   }
 
   // ---------- relations ----------
@@ -251,6 +252,13 @@
     if (/coloquinte/.test(t)) return 'melon'; if (/eau|source|ruisseau|mare/.test(t)) return null;
     return ['pomme', 'baie', 'figue'][Math.abs(hash(s.id)) % 3];
   }
+  // Une source « en hauteur » (dattes perchées) demande de savoir empiler des galets ; un arbre dont le décor donne
+  // un point de cueillette au sol est à portée de tous.
+  function sourceHaute(s, decor) {
+    if (s.haut) return true;
+    if ((s.cueillette && s.cueillette.length) || Number.isInteger(s.point)) return false;
+    const p = MV().P3(s.pos); return !!p && p.y - (MV().sol(decor, p.x, p.z) || 0) > 1.6;
+  }
   function sourcesFruit(decor) { return (decor && decor.sources || []).filter((s) => fruitDe(s)); }
 
   // ---------- les activités ----------
@@ -259,17 +267,118 @@
   const aller = (c, x, but, o) => MV().aller(c, but, o, x.decor);
   const arrive = (c) => MV().arrive(c);
 
+  // Une place à soi dans la chambre familiale : les petits dans la chambre des petits (s'il y en a une), les grands
+  // sur les places du plancher, chacun la sienne (rang dans la famille) pour que la famille se blottisse sans s'empiler.
+  function placeAuNid(monde, decor, c, cel) {
+    if (!cel) return null;
+    const f = famille(monde, c);
+    const rang = f ? Math.max(0, f.membres.indexOf(c.id)) : Math.abs(hash(c.id));
+    // les places les plus proches du centre d'abord : la famille se serre au milieu de sa chambre
+    if (!cel._placesTriees) Object.defineProperty(cel, '_placesTriees', { value: cel.places.slice().sort((p, q) => D2(p, cel.centre) - D2(q, cel.centre)), enumerable: false });
+    const pl = cel._placesTriees;
+    if (rang >= pl.length && cel.petits && cel.petits.length && c.stade === 'juvenile') return cel.petits[rang % cel.petits.length];
+    return pl.length ? pl[rang % pl.length] : cel.centre;
+  }
+  function allerAuNid(c, x, a, vitesse) {
+    const cel = maCellule(x.monde, x.decor, c); a.cel = cel;
+    const p = placeAuNid(x.monde, x.decor, c, cel);
+    if (cel && p) aller(c, x, { cellule: cel.id, point: p }, { vitesse: vitesse || .9, proche: .15 });
+    else if (cel) aller(c, x, { cellule: cel.id }, { vitesse: vitesse || .9 });
+    return cel;
+  }
   A.dormir = {
-    score: (c, x) => (x.m.nuit ? 2.2 + (1 - c.besoins.repos) : Math.pow(1 - c.besoins.repos, 2) * 1.6 + (c.stade === 'juvenile' && x.m.midi ? .3 : 0)),
-    debut(c, x, a) { const cel = maCellule(x.monde, x.decor, c); a.cel = cel; if (cel) aller(c, x, { cellule: cel.id }, { vitesse: .8 }); return true; },
+    score: (c, x) => (x.m.nuit ? 2.2 + (1 - c.besoins.repos) : Math.pow(1 - c.besoins.repos, 2) * 1.6 + (c.stade === 'juvenile' && x.m.midi ? .55 + (c.age < 10 ? .4 : 0) : 0)),   // sieste des petits au nid
+    debut(c, x, a) { allerAuNid(c, x, a, x.m.nuit || x.m.soir ? 1.7 : .9); return true; },
     pas(c, x, a, dt) {
-      if (a.phase === 0) { if (arrive(c) || a.t > 40) { a.phase = 1; a.t = 0; c.dort = true; c._blotti = true; } return false; }
+      if (a.phase === 0) {
+        if (arrive(c) && (c.dans != null || !a.cel || a.t > 90)) { a.phase = 1; a.t = 0; c.dort = true; c._blotti = true; }
+        else if (arrive(c) || a.t > 45 && !a.relance) { a.relance = true; allerAuNid(c, x, a, 1.1); }
+        return false;
+      }
       c._forme = { galette: .8 };
       if (c.besoins.repos > .97 && !x.m.nuit && a.t > 8) { c.dort = false; c._blotti = false; return true; }
       if (x.m.aube && c.besoins.repos > .8 && x.g.suivant() < dt * .3) { c.dort = false; c._blotti = false; return true; }
       return false;
     },
     fin(c) { c.dort = false; c._blotti = false; },
+  };
+
+  // Garder les petits à la maison : le fusionné reste au nid avec ses juvéniles (toilette, câlins, portage).
+  A.garder = {
+    score(c, x) {
+      if (!c.fusion || x.m.nuit) return 0;
+      let n = 0; for (const o of x.monde.creatures) if (o.parent === c.id && o.stade === 'juvenile' && !o._absent) n++;
+      return n ? .75 + n * .25 + (1 - c.besoins.affection) * .3 : 0;
+    },
+    debut(c, x, a) { allerAuNid(c, x, a); a.duree = 40 + x.g.suivant() * 35; return !!a.cel; },
+    pas(c, x, a, dt) {
+      if (a.phase === 0) {
+        if (arrive(c) || a.t > 60) {
+          a.phase = 1; a.t = 0;
+          // les petits qui ne font rien d'important rentrent avec lui
+          for (const o of x.monde.creatures) if (o.parent === c.id && o.stade === 'juvenile' && !o._p && !o.dort && (!o._a || ['suivre', 'errer', 'jouer', 'explorer', 'inviter'].includes(o._a.type))) { finir(o, x); const b = { type: 'calin', phase: 0, t: 0, o: c.id }; if (A.calin.debut(o, x, b)) { o._a = b; o.etat = 'calin'; } }
+        }
+        return false;
+      }
+      c._forme = a.t % 8 < 4 ? { vague: .5 } : { coeur: .35, galette: .2 };
+      c._blotti = true; c._ronronT = .5;
+      // à la maison, le parent montre aux petits ce qu'il sait (une découverte)
+      if ((a.lecon = (a.lecon ?? 6) - dt) <= 0) {
+        a.lecon = 10 + x.g.suivant() * 8;
+        const mes = Object.keys(c.savoirs || {}).filter((k) => c.savoirs[k] > .3);
+        const petit = x.monde.creatures.find((o) => o.parent === c.id && o.stade === 'juvenile' && !o.dort && D(o, c) < 2.5 && mes.some((k) => !connait(o, k)));
+        if (petit) {
+          const k = mes.filter((k) => !connait(petit, k))[0];
+          parler(x.monde, x.decor, c, 'montrer', { cible: petit, objet: k });
+          a.eleve = petit.id; a.cle = k; a.tLecon = 3;
+        }
+      }
+      if (a.tLecon > 0 && (a.tLecon -= dt) <= 0) {
+        const el = trouver(x.monde, a.eleve);
+        if (el && RF.culture) { RF.culture.apprendre(x.monde, el, a.cle, el._compris === 'montrer' ? .5 : .2, c); renforcer(c, el, 'lecon', .15); pratiquer(c, 'enseigner', .03); }
+      }
+      c.besoins.affection = clamp(c.besoins.affection + dt * .01);
+      return a.t > a.duree;
+    },
+    fin(c) { c._blotti = false; },
+  };
+  // Câlin au nid (un petit avec son parent, ou des petits de la même famille) : on se serre, on ronronne.
+  A.calin = {
+    score(c, x) {
+      if (x.m.nuit || c.stade !== 'juvenile' || !c.parent) return 0;
+      const p = trouver(x.monde, c.parent);
+      return p && p._a && p._a.type === 'garder' && p._a.phase === 1 ? 1.2 : .12 * (1 - c.besoins.affection);
+    },
+    debut(c, x, a) { allerAuNid(c, x, a); a.duree = 15 + x.g.suivant() * 20; return !!a.cel; },
+    pas(c, x, a, dt) {
+      if (a.phase === 0) { if (arrive(c) || a.t > 60) { a.phase = 1; a.t = 0; } return false; }
+      c._forme = { boule: .4, coeur: .25 }; c._blotti = true; c._ronronT = .5;
+      c.besoins.affection = clamp(c.besoins.affection + dt * .02); c.besoins.securite = clamp(c.besoins.securite + dt * .02);
+      if (a.t > 3 && a.t % 6 < dt && x.g.suivant() < .4) MV().sauter(c, .12);   // petits sauts de joie
+      return a.t > a.duree;
+    },
+    fin(c) { c._blotti = false; },
+  };
+  // Réserve : quand la bauge est pleine, on rapporte un fruit au nid (la réserve de la famille, au fond de la chambre).
+  A.reserve = {
+    score(c, x) {
+      const b = x.monde.bauge; if (!b || x.m.nuit || c.stade === 'juvenile' || b.fruits < b.capacite || !x.sources.length) return 0;
+      const cel = maCellule(x.monde, x.decor, c); if (!cel) return 0;
+      const r = (x.S.reserves = x.S.reserves || {})[cel.id] || 0;
+      return r >= 3 ? 0 : .5 * (.6 + c.traits.prudence);
+    },
+    debut(c, x, a) { const s = x.sources.filter((s) => (x.S.sources[s.id] || {}).fruits >= 1)[0]; if (!s) return false; a.src = s; aller(c, x, { source: s.id }, { proche: .45 }); return true; },
+    pas(c, x, a) {
+      if (a.phase === 0) { if (arrive(c) || a.t > 45) { const st = x.S.sources[a.src.id]; if (!st || st.fruits < 1) return true; st.fruits -= 1; c.porte = { fruit: fruitDe(a.src), n: 1 }; a.phase = 1; a.t = 0; const cel = maCellule(x.monde, x.decor, c); a.cel = cel; if (cel) aller(c, x, { cellule: cel.id, place: 0 }); } return false; }
+      c._forme = { coupe: .85 };
+      if (arrive(c) || a.t > 60) {
+        c.porte = null;
+        if (a.cel) { const R = (x.S.reserves = x.S.reserves || {}); R[a.cel.id] = (R[a.cel.id] || 0) + 1; emettre('reserve', { acteurs: [c.id], cellule: a.cel.id, fruits: R[a.cel.id], lieu: { x: c.x, y: c.y, z: c.z } }); }
+        return true;
+      }
+      return false;
+    },
+    fin(c) { c.porte = null; },
   };
 
   A.abri = {   // pluie ou vent : on file au nid le plus proche (ou dans la salle commune), serrés les uns contre les autres
@@ -279,9 +388,11 @@
       const l = nav.commune ? nav.cellules.concat([nav.commune]) : nav.cellules;
       let best = null, bd = Infinity;
       const mien = maCellule(x.monde, x.decor, c);
-      for (const cel of l) { const d = D(c, cel.entree) + Math.abs((c.y || 0) - cel.sol) * 2 - (cel === mien ? 2 : 0); if (d < bd) { bd = d; best = cel; } }
+      for (const cel of l) { const d = D(c, cel.entree) + Math.abs((c.y || 0) - cel.sol) * 2 - (cel === mien ? 8 : 0); if (d < bd) { bd = d; best = cel; } }   // sa propre chambre si elle n'est pas trop loin
       if (!best) return false;
-      a.cel = best; aller(c, x, { cellule: best.id }, { vitesse: 1.3 }); return true;
+      a.cel = best;
+      const p = best === mien ? placeAuNid(x.monde, x.decor, c, best) : null;
+      aller(c, x, p ? { cellule: best.id, point: p } : { cellule: best.id }, { vitesse: 1.7, proche: .2 }); return true;
     },
     pas(c, x, a) {
       if (a.phase === 0) { if (arrive(c) || a.t > 45) { a.phase = 1; a.t = 0; c._blotti = true; } return false; }
@@ -310,7 +421,7 @@
       let best = null, bs = -1;
       for (const s of x.sources) {
         const st = x.S.sources[s.id]; if (!st || st.fruits < 1) continue;
-        if ((s.pos && (s.pos.y ?? s.pos[1]) > 1.6 || s.haut) && !connait(c, 'empiler')) continue;
+        if (sourceHaute(s, x.decor) && !connait(c, 'empiler')) continue;
         const k = conn[s.id] ?? 0;
         const sc = (k > .05 ? 1 + k : .15) * st.fruits / (1 + D(c, MV().P3(s.pos)) * .12) * (.7 + x.g.suivant() * .6);
         if (sc > bs) { bs = sc; best = s; }
@@ -886,6 +997,12 @@
     if (!monde.societe) return;
     const x = contexte(monde, decor);
     const j = dt / dureeJour();
+    // la nuit tombe : chacun rentre dormir dans sa chambre (sauf moments de groupe et voyous qui traînent)
+    const nuit = x.m.nuit;
+    if (nuit && monde.societe._nuitVue === false) {
+      for (const c of monde.creatures) if (!c._absent && !c._p && !c.dort && !(c._a && ['dormir', 'abri'].includes(c._a.type)) && !(c.voyou && x.g.suivant() < .4)) { c._pense = 0; changer(c, x, 'dormir'); }
+    }
+    monde.societe._nuitVue = nuit;
     for (const c of monde.creatures) {
       if (c._absent) continue;
       if (!c.besoins || !c.humeur || !c.traits) continue;
@@ -955,7 +1072,7 @@
   }
 
   const LIBELLES = {
-    dormir: 'Fait dodo', abri: 'Rentre au nid', cueillir: 'Cherche des fruits', jouer: 'Joue', inviter: 'Cherche un copain de jeu', jouerAvec: 'Joue avec un ami',
+    dormir: 'Fait dodo', abri: 'Rentre au nid', garder: 'Garde ses petits au nid', calin: 'Fait un câlin au nid', reserve: 'Range un fruit dans la réserve', cueillir: 'Cherche des fruits', jouer: 'Joue', inviter: 'Cherche un copain de jeu', jouerAvec: 'Joue avec un ami',
     explorer: 'Explore', toiletter: 'Fait la toilette d\u2019un proche', consoler: 'Console un ami', guetter: 'Guette le ciel', creuser: 'Creuse le nid',
     soleil: 'Se repose', suivre: 'Reste près de son parent', farce: 'Prépare une farce', enseigner: 'Montre quelque chose', visiter: 'Rend visite',
     errer: 'Se promène', venir: 'Arrive', accueillir: 'Va dire bonjour', festin: 'Festin !', veillee: 'Veillée', conseil: 'Conseil des anciens',

@@ -60,6 +60,9 @@
       try { const q = f(0); if (!q || !Number.isFinite(q.x)) throw 0; if (dist3(q, a) > dist3(q, b)) { const g = f; f = (u) => g(1 - u); } } catch (err) { f = (u) => ({ x: mix(a.x, b.x, u), y: mix(a.y, b.y, u), z: mix(a.z, b.z, u) }); }
       longueur = +longueur || 0;
       if (!longueur) { let prev = f(0); for (let k = 1; k <= 16; k++) { const q = f(k / 16); longueur += dist3(prev, q); prev = q; } }
+      // une courbe aberrante (qui plonge puis remonte, bien plus longue que le trajet) : on va tout droit
+      const droit = dist3(a, b);
+      if (longueur > droit * 2 + 1) { f = (u) => ({ x: mix(a.x, b.x, u), y: mix(a.y, b.y, u), z: mix(a.z, b.z, u) }); longueur = droit; }
       aretes.push({ id: aretes.length, i, j, style: String(style), courbe: f, longueur: Math.max(.05, longueur), sens });
     });
     // Plus courts chemins (Floyd-Warshall : quelques dizaines de points, calculé une seule fois).
@@ -136,7 +139,8 @@
     let dest = null, celDest = null;
     if (but && but.cellule != null && nav) {
       celDest = cellulePar(nav, but.cellule);
-      if (celDest) dest = celDest.places.length ? celDest.places[(but.place ?? Math.abs(hashId(c.id))) % celDest.places.length] : celDest.centre;
+      if (celDest) dest = but.point ? P3(but.point) : celDest.places.length ? celDest.places[(but.place ?? Math.abs(hashId(c.id))) % celDest.places.length] : celDest.centre;
+      if (celDest && dest) dest.y = celDest.sol;
     } else if (but && but.nav != null && nav) dest = nav.points[but.nav];
     else if (but && but.agres != null && decor) { const a = (decor.agres || []).find((x) => x.id === but.agres); if (a) dest = P3((a.ancres || [])[but.ancre || 0] || a.pos); }
     else if (but && but.source != null && decor) { const s = (decor.sources || []).find((x) => x.id === but.source); if (s) dest = P3((s.cueillette && s.cueillette.length ? s.cueillette[Math.abs(hashId(c.id)) % s.cueillette.length] : null) || (Number.isInteger(s.point) && nav ? nav.points[s.point] : null) || s.pos); }
@@ -221,7 +225,7 @@
     // marche, cel, entrer, sortir : ligne droite (au sol on suit le terrain, en cellule on glisse sur son plancher)
     const p = seg.p;
     const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz);
-    const fin = m.segs.length === 1 ? m.proche : .1;
+    const fin = m.segs.length === 1 ? m.proche : .4;   // un point de passage n'a pas besoin d'être atteint au millimètre (on s'y bouscule)
     if (d <= Math.max(fin, .04)) {
       if (seg.t === 'entrer') m.dans = seg.cel.id;
       if (seg.t === 'sortir') m.dans = null;
@@ -282,7 +286,7 @@
     c.y = (c._yb ?? c.y) + m.dy;
     // bornes du village (au sol seulement)
     const b = decor && decor.bornes;
-    if (b && m.dans == null && !m.porte && !m.tenu && Math.abs(c.y - m.dy - solDe(decor, c.x, c.z)) < .4) { c.x = clamp(c.x, b.x0, b.x1); c.z = clamp(c.z, b.z0, b.z1); }
+    if (b && m.dans == null && !m.porte && !m.tenu && !m.segs.length && Math.abs(c.y - m.dy - solDe(decor, c.x, c.z)) < .4) { /* flânerie seulement : un chemin peut mener à une porte hors des bornes */ c.x = clamp(c.x, b.x0, b.x1); c.z = clamp(c.z, b.z0, b.z1); }
     c.dans = m.dans;
     // orientation
     if (m.cap != null && (vitesse > .05 || m.tenu || m.porte)) c.lacet += wrap(m.cap - c.lacet) * (1 - Math.exp(-dt * (m.dy > .05 ? 3.5 : 6)));

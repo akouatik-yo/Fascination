@@ -226,7 +226,7 @@
     }
     if (decor) {
       const sources = E().sourcesFruit(decor);
-      const cap = capacite(monde);
+      const cap = capacite(monde, decor);
       monde.bauge = Object.assign({ fruits: 0, capacite: cap, phase: 'remplit', ecrase: 0 }, monde.bauge || {});
       monde.bauge.capacite = cap;
       if (!monde.bauge.phase || S.festin == null) monde.bauge.phase = 'remplit';
@@ -236,7 +236,20 @@
       S._decorOk = decor;
     }
   }
-  function capacite(monde) { return clamp(Math.round(monde.creatures.filter((c) => !c._absent).length * .4), 8, 28); }
+  // Le festin se fait de jour (il dure une minute) : une bauge remplie le soir attend le matin.
+  function festinPossible(monde) { const h = E().moment(monde).h; return h > .2 && h < .5; }   // fini avant le soir
+  // Fruits qu'il faut pour remplir la bauge : selon le nombre de grands qui cueillent et l'éloignement des arbres
+  // (un grand village aux arbres lointains se contente d'une bauge plus petite : le festin garde son rythme).
+  function capacite(monde, decor) {
+    const grands = monde.creatures.filter((c) => !c._absent && c.stade !== 'juvenile').length;
+    let k = 1;
+    decor = decor || (monde.societe && monde.societe._decorOk);
+    if (decor && decor.bauge) {
+      const b = MV().P3(decor.bauge.centre), l = E().sourcesFruit(decor).map((s) => D(b, MV().P3((s.cueillette && s.cueillette[0]) || s.pos)));
+      if (l.length) { const moy = l.reduce((a, x) => a + x, 0) / l.length; k = clamp(9 / Math.max(6, moy), .4, 1.2); }
+    }
+    return clamp(Math.round((grands * .55 + 2) * k), 6, 28);
+  }
 
   // ---------- temps ----------
   function avancerTemps(monde, dt) {
@@ -307,7 +320,7 @@
     if (fruit && E().FRUITS[fruit]) b.teinte = b.teinte ? melangeCouleurs([b.teinte, b.teinte, E().FRUITS[fruit]], E().alea(monde)) : E().FRUITS[fruit];
     try { if (decor && decor.bauge && decor.bauge.remplir) decor.bauge.remplir(clamp(b.fruits / b.capacite)); } catch (e) { /* rien */ }
     emettre('bauge:fruit', { acteurs: c ? [c.id] : [], fruits: b.fruits, capacite: b.capacite, fruit, lieu: decor && decor.bauge ? decor.bauge.centre : null });
-    if (b.fruits >= b.capacite && !S.festin) commencerFestin(monde, decor, c);
+    if (b.fruits >= b.capacite && !S.festin && festinPossible(monde)) commencerFestin(monde, decor, c);
   }
   function regenerer(monde, decor, dt) {
     const S = monde.societe, sources = E().sourcesFruit(decor);
@@ -386,7 +399,7 @@
   function groupesAdultes(monde, adultes) {
     const ordre = regle(monde, 'ordre-bauge');
     const S = monde.societe;
-    const taille = Math.max(3, Math.ceil(adultes.length / 4));
+    const taille = Math.max(3, Math.ceil(adultes.length / 3));
     const coupe = (l) => { const g = []; for (let i = 0; i < l.length; i += taille) g.push(l.slice(i, i + taille)); return g; };
     switch (ordre) {
       case 'anciens-dabord': return coupe(adultes.slice().sort((a, b) => b.age - a.age));
@@ -450,7 +463,7 @@
       }
       const eveilles = monde.creatures.filter((c) => !c._absent && !c.mitose && !c.fusionEnCours && !(c._p && ['fusion', 'mitose', 'voyage'].includes(c._p.type))).length;
       const arrives = parts.filter((c) => c._fp.arrive).length;
-      if (F.t > 26 || (F.t > 9 && arrives >= parts.length * .9 && parts.length >= eveilles * .8) || (F.t > 16 && arrives >= parts.length * .75)) {
+      if (F.t > 13 || (F.t > 6 && arrives >= parts.length * .85 && parts.length >= eveilles * .75) || (F.t > 9 && arrives >= parts.length * .7)) {
         // les retardataires prennent leur place directement ; le rite commence
         F.phase = 'rite'; F.t = 0;
         const meneur = meneurRite(parts, monde);
@@ -505,7 +518,7 @@
       });
       try { if (decor.bauge && decor.bauge.ecraser) decor.bauge.ecraser(b.ecrase || 0); } catch (e) { /* rien */ }
       if (F.phase === 'rebonds' && (F.t > 12 || (b.ecrase || 0) >= 1)) { b.ecrase = 1; F.phase = 'roulade'; F.t = 0; for (const c of juv) if (!c._fp.go) partir(monde, c, 'vue'); }
-      else if (F.phase === 'roulade' && F.t > 6) {
+      else if (F.phase === 'roulade' && F.t > 4.5) {
         for (const c of juv) { c.enduit = 1; c.besoins.nourriture = 1; c.humeur.plaisir = clamp(c.humeur.plaisir + .2); c._formeP = null; const p = c._fp.place; MV().tenir(c, { x: p.x, y: MV().sol(decor, p.x, p.z), z: p.z }); }
         F.phase = 'adultes'; F.t = 0; F.g = 0;
         emettre('festin:adultes', { acteurs: F.groupes.flat(), ordre: F.ordre, lieu: cb });
@@ -537,7 +550,7 @@
         c.roulis = Math.sin(F.t * 4 + k) * .4;
         c.enduit = Math.min(1, (c.enduit || 0) + dt * .25); c.enduitTeinte = b.teinte || '#a0402e';
       });
-      if (F.t > 6.5) {
+      if (F.t > 4.8) {
         for (const c of groupe) { if (c._renvoye) continue; c.enduit = 1; c.besoins.nourriture = 1; c.besoins.estime = clamp(c.besoins.estime + .05); c._formeP = null; const p = c._fp ? c._fp.place : ou(c); MV().tenir(c, { x: p.x, y: MV().sol(decor, p.x, p.z), z: p.z }); }
         F.g++; F.t = 0; F._resquille = false; F._tour = false;
         if (F.g >= F.groupes.length) { F.phase = 'fin'; F.t = 0; }
@@ -547,7 +560,7 @@
     if (F.phase === 'fin') {
       for (const c of parts) { c._blotti = true; c._formeP = { galette: .3, coeur: .2 }; }
       if (!F._chant && F.meneur) { F._chant = true; const m = E().trouver(monde, F.meneur); if (m) E().parler(monde, decor, m, 'chanter', { objet: 'nous', intensite: .6 }); }
-      if (F.t > 6) terminerFestin(monde, decor, parts);
+      if (F.t > 4) terminerFestin(monde, decor, parts);
     }
   }
   // Un signal du festin compris en mots (« les petits, à vous », « à ton tour ») : on y va tout de suite.
@@ -697,7 +710,7 @@
     const V = S.veillee; if (!V) return;
     V.t += dt;
     const parts = V.participants.map((id) => E().trouver(monde, id)).filter((c) => c && !c._absent);
-    if (V.phase === 'rassemblement' && (V.t > 16 || (V.t > 6 && parts.every((c) => MV().arrive(c))))) {
+    if (V.phase === 'rassemblement' && (V.t > 9 || (V.t > 4 && parts.every((c) => MV().arrive(c))))) {
       if (parts.length < 3) { for (const c of parts) liberer(c, 'veillee'); S.veillee = null; return; }
       V.phase = 'rite'; V.t = 0;
       const meneur = meneurRite(parts, monde);
@@ -719,7 +732,7 @@
           E().pratiquer(conteur, 'conter', .06);
         }
       }
-    } else if (V.phase === 'conte' && V.t > 4) {
+    } else if (V.phase === 'conte' && V.t > 3) {
       const conteur = E().trouver(monde, V.conteur) || parts[0];
       if (conteur) E().parler(monde, decor, conteur, 'rentrer', { intensite: .6 });
       for (const c of parts) liberer(c, 'veillee');
@@ -915,16 +928,25 @@
       if (q) { q.amour = 0; o.relations[f.id] = q; }
       if (ids.has(o.parent)) o.parent = f.id;
     }
-    // familles : le fusionné garde la famille du plus âgé ; les petits des autres le suivent
-    const fam = monde.familles.find((x) => x.id === f.famille);
-    for (const c of l) {
-      const fc = monde.familles.find((x) => x.id === c.famille);
-      if (fc && fc !== fam) {
-        for (const id of fc.membres) { if (ids.has(id)) continue; const o = E().trouver(monde, id); if (o) { o.famille = f.famille; if (fam && !fam.membres.includes(id)) fam.membres.push(id); } }
-        fc.membres = fc.membres.filter((id) => !ids.has(id) && E().trouver(monde, id) && E().trouver(monde, id).famille === fc.id);
+    // familles : le nouveau couple s'installe dans une chambre libre s'il en reste une (sinon chez le plus âgé) ;
+    // ses petits encore juvéniles le suivent ; les grands enfants gardent leur propre famille et leur chambre.
+    for (const fx of monde.familles) fx.membres = fx.membres.filter((id) => !ids.has(id));
+    const nav = MV().navigation(decor);
+    const prises = new Set(monde.familles.filter((fx) => fx.membres.length).map((fx) => fx.cellule));
+    let libre = -1;
+    if (nav) for (let k = 0; k < nav.cellules.length; k++) if (!prises.has(k)) { libre = k; break; }
+    let fam = null;
+    if (libre >= 0) {
+      fam = { id: 'f' + (monde.prochainFamille = (monde.prochainFamille || monde.familles.length + 100) + 1), cellule: libre, membres: [] };
+      monde.familles.push(fam); f.famille = fam.id;
+    } else fam = monde.familles.find((x) => x.id === f.famille) || null;
+    if (fam) {
+      fam.membres.push(f.id);
+      for (const o of monde.creatures) if (o.parent === f.id && o.stade === 'juvenile' && o.famille !== fam.id) {
+        const fo = monde.familles.find((x) => x.id === o.famille); if (fo) fo.membres = fo.membres.filter((id) => id !== o.id);
+        o.famille = fam.id; fam.membres.push(o.id);
       }
     }
-    if (fam) { fam.membres = fam.membres.filter((id) => !ids.has(id)); fam.membres.push(f.id); }
     monde.familles = monde.familles.filter((x) => x.membres.length);
     // registre (arbre des fusions)
     for (const c of l) { const r = monde.lignee[c.id]; if (r) r.devenu = f.id; }
@@ -1069,6 +1091,13 @@
       met.averti = null;
       S._alerte = { debut: met.annonce, dehors: null };
     }
+    // le temps va changer et personne ne guette : celui qui guette le mieux part surveiller le ciel
+    if (met.annonce && !met.averti && !S._guetEnvoye && !monde.creatures.some((c) => c._a && c._a.type === 'guetter')) {
+      S._guetEnvoye = true;
+      const g2 = monde.creatures.filter((c) => !c._absent && !c._p && !c.dort && c.stade !== 'juvenile').sort((a, b) => ((b.competences.guetter || 0) + b.traits.prudence * .3) - ((a.competences.guetter || 0) + a.traits.prudence * .3))[0];
+      if (g2) E().changer(g2, { monde, decor, S, g, m: E().moment(monde), sources: E().sourcesFruit(decor), agres: decor.agres || [], jeux: decor.agres || [], bauge: { x: 0, y: 0, z: 0, r: 1.5 }, regle: () => null }, 'guetter');
+    }
+    if (!met.annonce) S._guetEnvoye = false;
     if (met.annonce && S._alerte && !S._alerte.dehors && met.averti && (S._alerte.tAverti = S._alerte.tAverti || t) && t - S._alerte.tAverti > 1.5) {
       // qui était dehors au moment de l'avertissement, et qui l'a compris
       S._alerte.dehors = monde.creatures.filter((c) => !c._absent && (c.dans == null || (c._averti != null && t - c._averti < 3))).map((c) => ({ id: c.id, compris: c._averti != null && t - c._averti < 3 }));
@@ -1246,7 +1275,8 @@
     pasPetitsProjets(monde, decor, dt);
     pasVoyages(monde, decor);
     // filet : la bauge pleine sans festin (après un chargement)
-    if (!S.festin && monde.bauge.fruits >= monde.bauge.capacite) commencerFestin(monde, decor, null);
+    const m0 = E().moment(monde);
+    if (!S.festin && monde.bauge.fruits >= monde.bauge.capacite && festinPossible(monde) && !S.veillee) commencerFestin(monde, decor, null);
   }
 
   // Quelques jours simulés d'un coup, sans son ni évènements visibles (le village s'ouvre déjà vivant).

@@ -202,6 +202,11 @@
         }
       }
       const joieMoy = somme / Math.max(1, participants.length);
+      // danser ensemble rapproche : chacun se lie un peu à ses deux voisins de ronde
+      for (let i = 0; i < participants.length; i++) {
+        const c = participants[i], o = participants[(i + 1) % participants.length];
+        if (c !== o && !c._absent && !o._absent) E().renforcer(c, o, 'ami', .025 + joieMoy * .02, .9);
+      }
       // un rite joyeux grandit le meneur ; une innovation qui plaît se répand
       for (const c of participants) if (c !== meneur) E().renforcer(c, meneur, 'resp', (joieMoy - .45) * .1, 0);
       E().pratiquer(meneur, 'danser', .05 + (joieMoy > .5 ? .03 : 0));
@@ -416,13 +421,15 @@
     }
     // champs d'état lus par l'agrès (angle, ecrase, x/z/rx/rz/souffle pour la balle, phase, force)
     if (fam === 'balance') { o.angle = o.phase * .5 * o.force; o.angleX = 0; }
-    else if (fam === 'bascule') o.angle = o.phase * .25;
-    else if (fam === 'tourne') o.angle = o.phase;
+    else if (fam === 'bascule') { o.angle = o.phase * .25; o.inclinaison = o.phase; }
+    else if (fam === 'tourne') { o.angle = o.phase; o.force = 1; }
+    else if (fam === 'glisse') o.glisse = c._glisse ? 0 : Math.min(1, ((t % 5) - 1.2) / 1.8);
+    else if (fam === 'chante') { const k = sait('pierre-chante') ? .5 + .5 * Math.sin(t * 3) : .2; o.chant = k; o.souffle = k; o.force = k; }
     else if (fam === 'rebond' || fam === 'plonge') o.ecrase = MV().enVol(c) ? Math.max(0, (o.ecrase || 0) - dt * 3) : Math.min(1, (o.ecrase || 0) + dt * 6) * (t % 1.1 < .25 ? 1 : .4);
     else if (fam === 'pousse') { const ang = o.phase; o.x = a0.x + Math.cos(ang) * .35; o.z = a0.z + Math.sin(ang) * .25; o.rx = ang * 2; o.rz = ang; o.souffle = sait('fumee') ? (t % 2.5) / 2.5 : 0; }
     try { if (typeof ag.animer === 'function') ag.animer(monde.temps.t, o); } catch (e) { /* agrès sans animation */ }
     c._formeP = f;
-    if (fini) { c._formeP = null; MV().arreter(c); o.force = 0; o.ecrase = 0; o.souffle = 0; try { if (typeof ag.animer === 'function') ag.animer(monde.temps.t, o); } catch (e) { /* rien */ } }
+    if (fini) { c._formeP = null; MV().arreter(c); o.force = 0; o.ecrase = 0; o.souffle = 0; o.chant = 0; o.glisse = 0; o.inclinaison = 0; o.angle = fam === 'balance' ? null : 0; try { if (typeof ag.animer === 'function') ag.animer(monde.temps.t, o); } catch (e) { /* rien */ } }
     return fini;
   }
 

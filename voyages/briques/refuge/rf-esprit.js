@@ -54,6 +54,21 @@
     if (champ !== 'fam') r.fam = clamp(r.fam + Math.abs(v) * .3);
     if (retour) { const s = lien(b, a); s[champ] = clamp(s[champ] + v * retour * (.7 + (b.traits.sociabilite || .5) * .5)); if (champ !== 'fam') s.fam = clamp(s.fam + Math.abs(v) * .3); }
   }
+  // L'amour : entre grands, jamais entre un parent et son petit ni entre petits d'une même mitose.
+  // Frères et sœurs : nés de la même mitose (même portée), ou élevés ensemble par le même parent (âges proches).
+  function peutAimer(a, b) {
+    if (a.stade === 'juvenile' || b.stade === 'juvenile' || a.parent === b.id || b.parent === a.id) return false;
+    if (a.portee != null && a.portee === b.portee) return false;
+    if (a.parent && a.parent === b.parent && Math.abs(a.age - b.age) < 12) return false;
+    return true;
+  }
+  // Un fusionné peut se fondre de nouveau après un temps de repos : quand ses petits sont devenus grands.
+  function auRepos(monde, c) {
+    if (!c.fusion || c.derniereNaissance == null) return false;
+    const AGE = (RF.societe && RF.societe.AGE_ADULTE) || 20;
+    if (monde.temps.jour - c.derniereNaissance < AGE * .75) return true;
+    return monde.creatures.some((o) => o.parent === c.id && o.stade === 'juvenile' && !o._absent);
+  }
   // Deux adultes qui s'aiment d'amour (une seule fois par couple) : la chronique le raconte.
   function amoureux(monde, a, b) {
     const r = lien(a, b), s = lien(b, a);
@@ -257,6 +272,26 @@
     fin(c) { c.dort = false; c._blotti = false; },
   };
 
+  A.abri = {   // pluie ou vent : on file au nid le plus proche (ou dans la salle commune), serrés les uns contre les autres
+    score: () => 0,
+    debut(c, x, a) {
+      const nav = MV().navigation(x.decor); if (!nav) return false;
+      const l = nav.commune ? nav.cellules.concat([nav.commune]) : nav.cellules;
+      let best = null, bd = Infinity;
+      const mien = maCellule(x.monde, x.decor, c);
+      for (const cel of l) { const d = D(c, cel.entree) + Math.abs((c.y || 0) - cel.sol) * 2 - (cel === mien ? 2 : 0); if (d < bd) { bd = d; best = cel; } }
+      if (!best) return false;
+      a.cel = best; aller(c, x, { cellule: best.id }, { vitesse: 1.3 }); return true;
+    },
+    pas(c, x, a) {
+      if (a.phase === 0) { if (arrive(c) || a.t > 45) { a.phase = 1; a.t = 0; c._blotti = true; } return false; }
+      c._forme = { boule: .6 };
+      const met = x.monde.meteo;
+      return (!met || met.type === 'beau') && !met.annonce && a.t > 3;
+    },
+    fin(c) { c._blotti = false; },
+  };
+
   A.cueillir = {
     score(c, x) {
       const b = x.monde.bauge; if (!b || b.fruits + x.S.enRoute >= b.capacite || x.S.festin) return 0;
@@ -265,7 +300,7 @@
       const ordre = x.regle('qui-cueille');
       const manque = 1 - (b.fruits + x.S.enRoute) / b.capacite;   // le village a besoin de fruits
       const faim = 1 - c.besoins.nourriture;
-      let s = (.55 + faim * .6 + faim * faim * .9 + (1 - c.besoins.estime) * .3 + manque * .4) * (.75 + comp(c, 'cueillir')) * (c.stade === 'juvenile' ? .15 : c.stade === 'ancien' ? .6 : 1);
+      let s = (.55 + faim * .6 + faim * faim * .9 + (1 - c.besoins.estime) * .3 + manque * .4) * (.75 + comp(c, 'cueillir')) * (c.stade === 'juvenile' ? (c.age > 8 ? .45 : .1) : c.stade === 'ancien' ? .75 : 1.2);
       if (ordre === 'les-cueilleurs' && c.specialite !== 'cueilleur' && !c.voyou) s *= .35;
       // la faim passe avant tout le reste (sauf pour les tout-petits)
       return s * clamp(1.7 - part * 3.5) + (c.stade === 'juvenile' ? 0 : Math.pow(faim, 3) * 1.4 * clamp(1.4 - part * 2));
@@ -434,7 +469,7 @@
         c.besoins.affection = clamp(c.besoins.affection + .25); o.besoins.affection = clamp(o.besoins.affection + .35);
         o.humeur.plaisir = clamp(o.humeur.plaisir + .1);
         renforcer(c, o, 'ami', .04); renforcer(c, o, 'conf', .03);
-        if (lien(c, o).amour > .2 || (c.stade !== 'juvenile' && o.stade !== 'juvenile' && lien(c, o).ami > .5 && lien(o, c).ami > .45)) { renforcer(c, o, 'amour', .04); amoureux(x.monde, c, o); }
+        if (peutAimer(c, o) && (lien(c, o).amour > .2 || (lien(c, o).ami > .5 && lien(o, c).ami > .45))) { renforcer(c, o, 'amour', .06); amoureux(x.monde, c, o); }
         pratiquer(c, 'soigner', .015);
         return true;
       }
@@ -582,25 +617,48 @@
   };
 
   A.visiter = {   // passer du temps avec son amour ou son ami : chant à deux, formes de cœur
-    score(c, x) { if (c.stade === 'juvenile') return 0; let best = 0; for (const id in c.relations) best = Math.max(best, c.relations[id].amour * 1.4 + c.relations[id].ami * .5); return Math.min(1.2, best) * (.15 + (1 - c.besoins.affection) * 1.1) * (x.m.nuit ? .2 : 1) * (.4 + c.besoins.nourriture * .6); },
+    score(c, x) {
+      if (c.stade === 'juvenile') return 0;
+      let best = 0;
+      const seul = !auRepos(x.monde, c) && !Object.values(c.relations).some((r) => r.amour > .3);   // cherche l'amour
+      for (const id in c.relations) { const r = c.relations[id], o = trouver(x.monde, id); if (!o) continue; best = Math.max(best, peutAimer(c, o) ? r.amour * 1.6 + r.ami * 1.1 + (seul ? .35 : 0) : r.ami * .3); }
+      return Math.min(1.6, best) * (.6 + (1 - c.besoins.affection) * .9) * (x.m.nuit ? .2 : 1) * (.5 + c.besoins.nourriture * .5);
+    },
     debut(c, x, a) {
       let bo = null, bs = 0;
-      for (const id in c.relations) { const o = trouver(x.monde, id); if (!o || o._absent || o.dort || o._p) continue; const r = c.relations[id]; const s = r.amour * 1.4 + r.ami * .5; if (s > bs) { bs = s; bo = o; } }
-      if (!bo) return false; a.o = bo.id; aller(c, x, { x: bo.x, z: bo.z }, { proche: .7 }); return true;
+      for (const id in c.relations) { const o = trouver(x.monde, id); if (!o || o._absent || o.dort || o._p) continue; const r = c.relations[id]; const s = (peutAimer(c, o) && !auRepos(x.monde, o) ? r.amour * 1.6 + r.ami * 1.1 + r.fam * .3 : r.ami * .3) + x.g.suivant() * .3; if (s > bs) { bs = s; bo = o; } }
+      if (!bo) return false; a.o = bo.id; aller(c, x, { x: bo.x, z: bo.z }, { proche: .7 });
+      // l'autre, s'il ne fait rien d'important, vient à notre rencontre
+      if (!bo._p && !bo.dort && (!bo._a || ['errer', 'explorer', 'jouer', 'soleil', 'inviter'].includes(bo._a.type))) {
+        finir(bo, x); bo._a = { type: 'visiter', phase: 0, t: 0, o: c.id, retour: true }; bo.etat = 'visiter'; a.retour = true;
+        MV().aller(bo, { x: (bo.x + c.x) / 2, z: (bo.z + c.z) / 2 }, { proche: .7 }, x.decor);
+      }
+      return true;
     },
     pas(c, x, a, dt) {
       const o = trouver(x.monde, a.o); if (!o) return true;
-      if (a.phase === 0) { if (D(c, o) < 1 || arrive(c)) { a.phase = 1; a.t = 0; } else if (a.t > 15) return true; return false; }
+      if (a.phase === 0) {
+        if (D(c, o) < 1.4) { a.phase = 1; a.t = 0; MV().arreter(c); }
+        else if (a.t > 35 || o.dort || o._p) return true;
+        else if (arrive(c) || (a.vise = (a.vise || 0) - dt) <= 0) { a.vise = 3; aller(c, x, { x: o.x, z: o.z }, { proche: .8 }); }
+        return false;
+      }
+      if (D(c, o) > 2.5) { a.phase = 0; return false; }
+      // l'autre, s'il ne fait rien d'important, s'arrête et passe ce moment avec nous
+      if (!a.retour && !o._p && !o.dort && (!o._a || ['errer', 'explorer', 'jouer', 'soleil', 'visiter', 'inviter'].includes(o._a.type))) {
+        a.retour = true; finir(o, x); o._a = { type: 'visiter', phase: 1, t: 0, o: c.id, retour: true }; o.etat = 'visiter'; MV().arreter(o);
+      }
       const amour = lien(c, o).amour;
+      // l'amour naît d'une amitié forte entre grands qui se recherchent : il grandit pendant qu'on est ensemble
+      if (peutAimer(c, o) && lien(c, o).ami > .32 && lien(o, c).ami > .28) renforcer(c, o, 'amour', dt * .05 * (.5 + c.traits.tendresse), .9);
       c._forme = amour > .3 ? { coeur: .5 + amour * .4 } : { vague: .3 };
       c._blotti = true;
       if (!a.chant && a.t > 1 && amour > .35 && !(c._aimeT > x.monde.temps.t)) { parler(x.monde, x.decor, c, 'aimer', { cible: o }); a.chant = true; c._aimeT = x.monde.temps.t + 60; }
       if (a.t > 6) {
         c.besoins.affection = clamp(c.besoins.affection + .3);
-        renforcer(c, o, 'ami', .03);
+        renforcer(c, o, 'ami', .06);
         // l'amour naît d'une amitié forte entre adultes qui se recherchent
-        const r = lien(c, o), s = lien(o, c);
-        if (o.stade !== 'juvenile' && r.ami > .45 && s.ami > .4) { renforcer(c, o, 'amour', .1 * (.5 + c.traits.tendresse), .9); amoureux(x.monde, c, o); }
+        if (peutAimer(c, o)) amoureux(x.monde, c, o);
         c._blotti = false;
         return true;
       }
@@ -673,7 +731,7 @@
         break;
       case 'pardonner': if (h.pourMoi && de) { renforcer(c, de, 'ami', .05); c.humeur.plaisir = clamp(c.humeur.plaisir + .15); } break;
       case 'aimer':
-        if (h.pourMoi && de && c.stade !== 'juvenile') { const r = lien(c, de); if (r.ami > .4 || r.amour > .2) { renforcer(c, de, 'amour', .03, .5); c._forme = { coeur: .7 }; if (!h.e.reponse && (!c._repondu || x.monde.temps.t - c._repondu > 30)) { c._repondu = x.monde.temps.t; const r = parler(x.monde, x.decor, c, 'aimer', { cible: de }); if (r) r.reponse = true; } } }
+        if (h.pourMoi && de && peutAimer(c, de)) { const r = lien(c, de); if (r.ami > .4 || r.amour > .2) { renforcer(c, de, 'amour', .03, .5); c._forme = { coeur: .7 }; if (!h.e.reponse && (!c._repondu || x.monde.temps.t - c._repondu > 30)) { c._repondu = x.monde.temps.t; const r = parler(x.monde, x.decor, c, 'aimer', { cible: de }); if (r) r.reponse = true; } } }
         break;
       case 'montrer': if (h.pourMoi && !projet) { c._p = { type: 'lecon', par: h.de, t: 0 }; MV().arreter(c); } break;
       case 'raconter': if (RF.culture && h.objet) RF.culture.apprendre(x.monde, c, h.objet, .25, de); break;
@@ -699,9 +757,8 @@
   }
   function changer(c, x, type) {
     finir(c, x);
-    if (type === 'abri') type = 'dormir';
     const a = { type, phase: 0, t: 0 };
-    if (A[type] && A[type].debut(c, x, a) !== false) { c._a = a; c.etat = type === 'dormir' && !moment(x.monde).nuit ? 'abri' : type; }
+    if (A[type] && A[type].debut(c, x, a) !== false) { c._a = a; c.etat = type; }
   }
 
   // jouer avec : celui qui a accepté l'invitation court avec l'autre
@@ -740,7 +797,7 @@
   function besoins(c, x, dt) {
     const j = dt / dureeJour();
     const b = c.besoins, juv = c.stade === 'juvenile';
-    b.nourriture = clamp(b.nourriture - j * (juv ? .42 : c.stade === 'ancien' ? .28 : .34), .03, 1);
+    b.nourriture = clamp(b.nourriture - j * (juv ? .26 : c.stade === 'ancien' ? .17 : .2), .03, 1);   // un festin tous les 3 jours environ suffit
     b.repos = clamp(b.repos + j * (c.dort ? 3.2 : -(juv ? 1.1 : .85)), .02, 1);
     const dehors = c.dans == null;
     const met = x.monde.meteo && x.monde.meteo.type !== 'beau' && x.monde.temps.t >= x.monde.meteo.debut;
@@ -911,5 +968,5 @@
     return { activite: type, cible, libelle: LIBELLES[c.etat] || LIBELLES[type] || '' };
   }
 
-  RF.esprit = { invalider, sonner, cri, pas, toucher, parler, lien, renforcer, intention, souvenir, alea, moment, maCellule, famille, trouver, index, pratiquer, connait, libre, fruitDe, sourcesFruit, FRUITS, ACTES, CONCEPTS, LIBELLES, A, changer, finir };
+  RF.esprit = { auRepos, peutAimer, invalider, sonner, cri, pas, toucher, parler, lien, renforcer, intention, souvenir, alea, moment, maCellule, famille, trouver, index, pratiquer, connait, libre, fruitDe, sourcesFruit, FRUITS, ACTES, CONCEPTS, LIBELLES, A, changer, finir };
 })();

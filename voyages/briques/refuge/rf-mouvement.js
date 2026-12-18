@@ -14,7 +14,8 @@
 
    Ce que le rendu lit (écrit ici à chaque pas) : x, y, z, lacet (rotation.y de three.js, l'avant est l'axe +x local),
    tangage, roulis, taille, formes (Float32Array(12) dans l'ordre RF.FORMES), ressort [écrasement, balancement x, z],
-   contacts : jusqu'à 4 plans [nx, ny, nz, d] (n·p = d, n tourné vers la créature ; le premier est le support).
+   contacts : jusqu'à 3 plans [nx, ny, nz, d] des voisines qui la touchent (n·p + d = 0, n tourné vers la créature ;
+   le sol est ajouté par le rendu).
    L'esprit écrit c._forme = { nom: poids } (formes voulues, mélangées ici en douceur) et c._pose = { haut, etire }.
    Tout l'état de marche est transitoire (c._m) : après un chargement, on repart de la position enregistrée. */
 (function () {
@@ -74,16 +75,21 @@
     for (let k = 0; k < n; k++) for (let a = 0; a < n; a++) { const dak = D[a][k]; if (dak === Infinity) continue; for (let b = 0; b < n; b++) { const v = dak + D[k][b]; if (v < D[a][b]) { D[a][b] = v; S[a][b] = S[a][k]; } } }
     // Points au sol : ceux qui touchent le terrain (on y marche librement entre eux).
     const auSol = pts.map((p) => Math.abs(p.y - solDe(decor, p.x, p.z)) < .3);
-    const cellules = (decor.cellules || []).map((cel, k) => {
+    const norm = (cel, k) => {
       const places = (cel.places || []).map(P3);
       const iEntree = typeof cel.entree === 'number' ? cel.entree : cel.entree && Number.isInteger(cel.entree.point) ? cel.entree.point : null;
       const entree = iEntree != null && pts[iEntree] ? pts[iEntree] : P3(cel.entree) || places[0] || { x: 0, y: 0, z: 0 };
       const centre = P3(cel.centre) || moyenne(places.length ? places : [entree]);
       let rayon = +cel.rayon || 0;
       if (!rayon) for (const p of places) rayon = Math.max(rayon, Math.sqrt(dist2(p, centre)) + .35);
-      return { id: cel.id ?? k, index: k, entree, places, petits: (cel.petits || []).map(P3), centre, rayon: rayon || 1, nav: iEntree != null ? iEntree : plusProche(pts, entree) };
-    });
-    const r = { points: pts, aretes, D, S, A, auSol, cellules, bornes: decor.bornes || null, obstacles: (decor.obstacles || []).filter((o) => o && Number.isFinite(o.x) && Number.isFinite(o.r)) };
+      const sol = Number.isFinite(cel.sol) ? cel.sol : places.length ? places[0].y : centre.y;
+      return { id: cel.id ?? k, index: k, entree, places, petits: (cel.petits || []).map(P3), centre, sol, rayon: rayon || 1, nav: iEntree != null ? iEntree : plusProche(pts, entree) };
+    };
+    const cellules = (decor.cellules || []).map(norm);
+    // la salle commune (désert) : pas une cellule familiale, mais on peut y aller (conseil, veillée, abri)
+    const commune = decor.commune && decor.commune.places ? Object.assign(norm(decor.commune, -1), { commune: true }) : null;
+    const voyage = pts.findIndex((p, i) => (nav.points[i] || {}).genre === 'voyage');
+    const r = { points: pts, aretes, D, S, A, auSol, cellules, commune, voyage: voyage >= 0 ? voyage : null, bornes: decor.bornes || null, obstacles: (decor.obstacles || []).filter((o) => o && Number.isFinite(o.x) && Number.isFinite(o.r)) };
     Object.defineProperty(decor, '_navE', { value: r, enumerable: false, configurable: true, writable: true });
     return r;
   }
@@ -93,7 +99,7 @@
     for (let i = 0; i < pts.length; i++) { if (filtre && !filtre(i)) continue; const d = dist2(pts[i], p) + ((pts[i].y - (p.y || 0)) ** 2) * 2; if (d < bd) { bd = d; best = i; } }
     return best;
   }
-  function cellulePar(nav, id) { if (!nav) return null; for (const c of nav.cellules) if (c.id === id || c.index === id) return c; return null; }
+  function cellulePar(nav, id) { if (!nav) return null; for (const c of nav.cellules) if (c.id === id || c.index === id) return c; if (nav.commune && nav.commune.id === id) return nav.commune; return null; }
 
   // ---------- état de marche ----------
   function M(c) {
@@ -139,7 +145,7 @@
     dest = { x: dest.x, y: dest.y, z: dest.z };
     if (!celDest && nav && but && but.cellule == null) {
       // Un point libre à l'intérieur d'une cellule ? On y entre par sa porte.
-      for (const cel of nav.cellules) if (Math.abs(dest.y - cel.centre.y) < .6 && dist2(dest, cel.centre) < cel.rayon * cel.rayon && Math.abs(dest.y - solDe(decor, dest.x, dest.z)) > .2) { celDest = cel; break; }
+      for (const cel of nav.commune ? nav.cellules.concat([nav.commune]) : nav.cellules) if (Math.abs(dest.y - cel.sol) < .6 && dist2(dest, cel.centre) < cel.rayon * cel.rayon && Math.abs(dest.y - solDe(decor, dest.x, dest.z)) > .2) { celDest = cel; break; }
     }
     m.vMax = (opts.vitesse || 1) * vitesseDe(c);
     m.proche = opts.proche ?? .12;
@@ -231,7 +237,7 @@
     m.cap = Math.atan2(-dz, dx);
     if (seg.t === 'marche') { c._yb = solDe(decor, c.x, c.z); m.dans = null; }
     else {
-      const depart = seg.t === 'sortir' ? seg.cel.centre.y : null;
+      const depart = seg.t === 'sortir' ? seg.cel.sol : null;
       c._yb = depart != null ? mix(depart, p.y, clamp(1 - d / (seg.cel.rayon + .5))) : mix(c._yb ?? p.y, p.y, clamp(s / Math.max(d, 1e-3)));
       if (seg.t === 'entrer' && Math.abs(c._yb - p.y) < .2) m.dans = seg.cel.id;
     }
@@ -319,7 +325,10 @@
 
   // ---------- collisions et contacts (grille) ----------
   const grille = RF.Grille ? RF.Grille(1.2) : null;
-  function rayon(c) { return .24 * (c.taille || 1); }
+  function rayon(c) {
+    if (RF.corps && typeof RF.corps.rayonHorizontal === 'function' && !RF.corps._bouchon) { try { const r = RF.corps.rayonHorizontal(c); if (r > 0) return Math.min(r, .5 * (c.taille || 1)) * .95; } catch (e) { /* repli */ } }
+    return .24 * (c.taille || 1);
+  }
   function collisions(monde, dt) {
     if (!grille) return;
     grille.vider();
@@ -328,10 +337,8 @@
     for (const c of liste) {
       if (c._absent) continue;
       const m = M(c);
-      const sol = (c.y - m.dy);
       c.contacts = c.contacts || [];
-      c.contacts.length = 0;
-      c.contacts.push([0, 1, 0, sol]);
+      c.contacts.length = 0;   // le sol est ajouté d'office par le rendu ; ici les voisines qui touchent
       const libre = !m.porte && !(m.segs[0] && m.segs[0].t === 'arete') && !m.tenu;
       const rc = rayon(c);
       grille.voisins(c.x, c.z, rc + .45, (o) => {
@@ -344,10 +351,10 @@
         const rr = rc + rayon(o);
         if (d >= rr * 1.02) return;
         const nx = dx / d, nz = dz / d;
-        if (c.contacts.length < 4) {
+        if (c.contacts.length < 3) {
           // plan au point de rencontre, pondéré par la taille (le plus gros cède moins)
           const k = rayon(o) / rr, px = o.x + nx * rr * k, pz = o.z + nz * rr * k;
-          c.contacts.push([nx, 0, nz, nx * px + nz * pz]);
+          c.contacts.push([nx, 0, nz, -(nx * px + nz * pz)]);   // n·p + d = 0, n vers la créature (contrat de rf-corps)
         }
         if (!libre) return;
         const blottis = (c._blotti && o._blotti) ? .55 : 1;   // les blottis acceptent de se serrer
@@ -362,7 +369,8 @@
         if (nav && nav.obstacles.length) for (const ob of nav.obstacles) { const dx = c.x - ob.x, dz = c.z - ob.z, d = Math.hypot(dx, dz), lim = ob.r + rc * .8; if (d < lim && d > 1e-4 && c.y - m.dy - solDe(m.decor, c.x, c.z) < .3) { c.x = ob.x + dx / d * lim; c.z = ob.z + dz / d * lim; } }
       }
       // dans une cellule, on reste sur son plancher
-      if (m.dans != null && m.decor) {
+      const passe = m.segs[0] && (m.segs[0].t === 'sortir' || m.segs[0].t === 'entrer');   // on franchit la porte
+      if (m.dans != null && m.decor && !passe && !m.tenu) {
         const cel = cellulePar(navigation(m.decor), m.dans);
         if (cel) { const dx = c.x - cel.centre.x, dz = c.z - cel.centre.z, d = Math.hypot(dx, dz), lim = Math.max(.2, cel.rayon - rc * .5); if (d > lim) { c.x = cel.centre.x + dx / d * lim; c.z = cel.centre.z + dz / d * lim; } }
       }

@@ -93,11 +93,15 @@
     completer(monde, c);
     return c;
   }
-  const AGE_ADULTE = 12, AGE_ANCIEN = 60;   // en jours (1 jour = 90 s) : juvénile 18 min, adulte 72 min
+  // En jours (1 jour = 90 s) : juvénile 42 min, adulte 85 min. Avec une fusion toutes les 3 à 4 minutes de jeu
+  // (2 ou 3 amoureux → 1 ou 2 petits), un habitant sur trois environ est un petit en régime établi.
+  const AGE_ADULTE = 28, AGE_ANCIEN = 85;
   function stadeDe(age) { return age < AGE_ADULTE ? 'juvenile' : age < AGE_ANCIEN ? 'adulte' : 'ancien'; }
   function tailleDe(c) {
     const croissance = c.stade === 'juvenile' ? .5 + .42 * clamp(c.age / AGE_ADULTE) : c.stade === 'ancien' ? 1.06 : .95 + .05 * clamp((c.age - AGE_ADULTE) / 10);
-    const fus = c.fusion ? Math.min(1.7, 1 + .25 * (Math.max(2, (c.fusion.membres || []).length) - 1) + .08 * ((c.fusion.origines || c.fusion.membres || []).length - 2)) : 1;
+    // fusionné : volume conservé (taille = ∛Σ taille³ des membres, fixée à la fusion ; RF.corps.tailleFusion)
+    if (c.fusion && Number.isFinite(c.fusion.taille)) return c.fusion.taille;
+    const fus = c.fusion ? Math.cbrt(Math.max(2, (c.fusion.membres || []).length)) : 1;
     return croissance * fus * clamp((c.profil && c.profil.size) || 1, .72, 1.31);
   }
   // Champs de l'esprit et de la société sur une créature (réparés si absents : ancienne sauvegarde, voyageur…).
@@ -172,8 +176,8 @@
         parent.generation = 0;
         const k = Math.min(reste - 1, 1 + g.entier(3));
         for (let i = 0; i < k; i++) {
-          const p = ajouter(creer(monde, { famille: idF, parent: parent.id, age: g.suivant() < .5 ? g.suivant() * AGE_ADULTE : AGE_ADULTE + g.suivant() * 14 }, g));
-          p.generation = 1; p.taille = tailleDe(p);
+          const p = ajouter(creer(monde, { famille: idF, parent: parent.id, age: g.suivant() < .6 ? g.suivant() * AGE_ADULTE * .8 : AGE_ADULTE + g.suivant() * 14 }, g));
+          p.generation = 1; p.taille = tailleDe(p); p.portee = idF;
           E().renforcer(p, parent, 'fam', .8); E().renforcer(p, parent, 'ami', .5); E().renforcer(p, parent, 'conf', .6);
           monde.lignee[p.id].parent = parent.id; monde.lignee[p.id].generation = 1;
         }
@@ -192,7 +196,7 @@
     }
     for (let i = 0; i < Math.max(1, Math.floor(adultes.length / 5)); i++) {
       const a = g.choisir(adultes), b = g.choisir(adultes);
-      if (a !== b) { E().renforcer(a, b, 'ami', .6); E().renforcer(a, b, 'amour', .35 + g.suivant() * .2, 1); }
+      if (a !== b && E().peutAimer(a, b)) { E().renforcer(a, b, 'ami', .6); E().renforcer(a, b, 'amour', .35 + g.suivant() * .2, 1); }
     }
     // connaissances de départ : les adultes connaissent quelques arbres (fixé au premier pas, quand le décor est là)
     for (const c of monde.creatures) c._connaitArbres = c.stade !== 'juvenile';
@@ -351,7 +355,7 @@
     if ((type === 'festin' || !type) && S.festin && ['appel', 'rassemblement'].includes(S.festin.phase)) {
       const F = S.festin;
       if (F.participants.includes(c.id)) return false;
-      if (c._p && !['toilette', 'lecon', 'bebe'].includes(c._p.type)) return false;   // déjà pris par un autre moment de groupe
+      if (c._p && !['toilette', 'lecon'].includes(c._p.type)) return false;   // déjà pris par un autre moment de groupe
       guider(c, 'festin', S);
       F.participants.push(c.id);
       c._fp = { comment, t0: monde.temps.t, arrive: false };
@@ -624,10 +628,11 @@
       const sages = anciens.length >= 2 ? anciens : monde.creatures.filter((c) => !c._absent && !c._p && !c.dort && c.stade !== 'juvenile' && !c.voyou).sort((a, b) => b.age - a.age).slice(0, 3);
       if (sages.length >= 2) {
         const cb = centreBauge(decor);
-        const centre = { x: cb.x + 3, z: cb.z - 1 };
-        S.conseil = { phase: 'rassemblement', t: 0, participants: [], centre, raison: S.conseilDemande.raison };
+        const salle = MV().navigation(decor) && MV().navigation(decor).commune;
+        const centre = salle ? { x: salle.centre.x, y: salle.sol, z: salle.centre.z } : { x: cb.x + 3, z: cb.z - 1 };
+        S.conseil = { phase: 'rassemblement', t: 0, participants: [], centre, salle: salle ? salle.id : null, raison: S.conseilDemande.raison };
         S.conseilDemande = null;
-        for (const c of sages.slice(0, 6)) { guider(c, 'conseil', S); S.conseil.participants.push(c.id); MV().aller(c, { x: centre.x + (E().alea(monde).suivant() - .5) * 2, z: centre.z + (E().alea(monde).suivant() - .5) * 1.5 }, { proche: .5 }, decor); }
+        sages.slice(0, 6).forEach((c, i) => { guider(c, 'conseil', S); S.conseil.participants.push(c.id); MV().aller(c, salle ? { cellule: salle.id, place: i } : { x: centre.x + (E().alea(monde).suivant() - .5) * 2, z: centre.z + (E().alea(monde).suivant() - .5) * 1.5 }, { proche: .5 }, decor); });
         E().parler(monde, decor, sages[0], 'rassembler', { intensite: .7 });
       } else S.conseilDemande = null;
     }
@@ -636,7 +641,7 @@
     const parts = K.participants.map((id) => E().trouver(monde, id)).filter((c) => c && !c._absent);
     if (K.phase === 'rassemblement' && (K.t > 14 || parts.every((c) => MV().arrive(c)))) {
       K.phase = 'cercle'; K.t = 0;
-      parts.forEach((c, i) => { const a = i / parts.length * 6.283; MV().tenir(c, { x: K.centre.x + Math.cos(a) * 1, y: MV().sol(decor, K.centre.x, K.centre.z), z: K.centre.z + Math.sin(a) * .8 }, a + Math.PI); });
+      if (!K.salle) parts.forEach((c, i) => { const a = i / parts.length * 6.283; MV().tenir(c, { x: K.centre.x + Math.cos(a) * 1, y: MV().sol(decor, K.centre.x, K.centre.z), z: K.centre.z + Math.sin(a) * .8 }, a + Math.PI); });
       emettre('conseil', { acteurs: parts.map((c) => c.id), lieu: { x: K.centre.x, y: 0, z: K.centre.z } });
     }
     if (K.phase === 'cercle') {
@@ -729,15 +734,15 @@
     if ((S._fusT = (S._fusT || 0) - dt) <= 0) {
       S._fusT = 4;
       const occupe = S.festin || S.conseil || monde.creatures.some((c) => c.fusionEnCours || c.mitose) || S.projets.some((p) => p.type === 'fusion');
-      if (!occupe && monde.temps.t - S.derniereFusion > JOUR() * 4 && g.suivant() < .15) {
+      if (!occupe && monde.temps.t - S.derniereFusion > JOUR() * 1.7 * clamp(30 / Math.max(10, monde.creatures.length), .6, 1.5) && g.suivant() < .2) {
         const cands = [];
         for (const a of monde.creatures) {
-          if (a._absent || a.stade === 'juvenile' || a._p || a.dort || a.besoins.nourriture < .15) continue;
+          if (a._absent || a.stade === 'juvenile' || a._p) continue;
           for (const id in a.relations) {
             const b = E().trouver(monde, id);
-            if (!b || b._absent || b === a || b.stade === 'juvenile' || b._p || b.dort || b.besoins.nourriture < .15) continue;
+            if (!b || b._absent || b === a || b.stade === 'juvenile' || b._p) continue;
             const ra = a.relations[id].amour, rb = E().lien(b, a).amour;
-            if (ra > .55 && rb > .55 && a.id < b.id) cands.push({ a, b, s: ra + rb });
+            if (ra > .45 && rb > .45 && a.id < b.id && E().peutAimer(a, b) && !E().auRepos(monde, a) && !E().auRepos(monde, b)) cands.push({ a, b, s: ra + rb });
           }
         }
         if (cands.length) {
@@ -745,7 +750,7 @@
           const { a, b } = cands[0];
           const membres = [a, b];
           // parfois à trois, si un troisième les aime tous les deux
-          for (const id in a.relations) { const c = E().trouver(monde, id); if (c && c !== b && !c._p && c.stade !== 'juvenile' && a.relations[id].amour > .45 && E().lien(b, c).amour + E().lien(b, c).ami > .7 && E().lien(c, a).amour > .4 && g.suivant() < .6) { membres.push(c); break; } }
+          for (const id in a.relations) { const c = E().trouver(monde, id); if (c && c !== b && !c._p && c.stade !== 'juvenile' && a.relations[id].amour > .45 && E().lien(b, c).amour + E().lien(b, c).ami > .7 && E().lien(c, a).amour > .35 && E().peutAimer(c, b) && !E().auRepos(monde, c) && g.suivant() < .75) { membres.push(c); break; } }
           commencerFusion(monde, decor, membres);
         }
       }
@@ -780,14 +785,15 @@
     p.t += dt;
     if (p.type === 'fusion') {
       const l = p.ids.map((id) => E().trouver(monde, id));
-      if (p.phase !== 'respire' && l.some((c) => !c || c._absent)) { for (const c of l) if (c) { c.fusionEnCours = null; liberer(c, 'fusion'); } return true; }
+      if (p.phase !== 'respire' && l.some((c) => !c || c._absent)) { for (const c of l) if (c) { c.fusionEnCours = null; c.morph = null; liberer(c, 'fusion'); } return true; }
       if (p.phase === 'parade') {
         for (const c of l) c._formeP = { coeur: .9 };
         if (!p.dit && p.t > 1) { p.dit = true; E().parler(monde, decor, l[0], 'aimer', { cible: l[1], intensite: .8 }); }
         if (l.every((c) => MV().arrive(c)) || p.t > 30) {
           p.phase = 'fusion'; p.t = 0;
           p.lieu = { x: l.reduce((s, c) => s + c.x, 0) / l.length, y: l.reduce((s, c) => s + c.y, 0) / l.length, z: l.reduce((s, c) => s + c.z, 0) / l.length };
-          for (const c of l) c.fusionEnCours = { progres: 0, centre: p.lieu, avec: p.ids.slice() };
+          p.evt = S.nEvt = (S.nEvt || 0) + 1;
+          for (const c of l) { c.fusionEnCours = { progres: 0, centre: p.lieu, avec: p.ids.slice() }; c.morph = { evt: p.evt, type: 'fusion', phase: 0 }; }
           emettre('fusion:debut', { acteurs: p.ids.slice(), noms: l.map((c) => c.nom), lieu: p.lieu, duree: 9, fort: true });
           E().sonner(monde, 'evenement', 'fusion', p.lieu.x, p.lieu.z, { membres: l.length, duree: 9 });
         }
@@ -799,7 +805,7 @@
           const a = i / l.length * 6.283;
           const r = .35 * (1 - u) * c.taille;
           MV().tenir(c, { x: p.lieu.x + Math.cos(a) * r, y: p.lieu.y, z: p.lieu.z + Math.sin(a) * r });
-          c.fusionEnCours.progres = u; c._formeP = { coeur: .5 * (1 - u), boule: u }; c._blotti = true;
+          c.fusionEnCours.progres = u; c.morph = { evt: p.evt, type: 'fusion', phase: u }; c._formeP = { coeur: .5 * (1 - u), boule: u }; c._blotti = true;
         });
         if (u >= 1) { const f = fusionner(monde, decor, l, p); p.phase = 'respire'; p.t = 0; p.fid = f.id; }
         return false;
@@ -814,12 +820,35 @@
     }
     if (p.type === 'mitose') {
       const f = E().trouver(monde, p.id);
-      if (!f) return true;
-      if (p.phase === 'nid') { if (MV().arrive(f) || p.t > 30) { p.phase = 'bourgeon'; p.t = 0; f.mitose = { progres: 0, k: p.k }; emettre('mitose', { acteurs: [f.id], k: p.k, lieu: ou(f), duree: 10 }); E().sonner(monde, 'evenement', 'mitose', f.x, f.z, { petits: p.k }); } return false; }
+      const bebesP = () => (p.bebes || []).map((id) => E().trouver(monde, id)).filter(Boolean);
+      if (!f) { for (const b of bebesP()) { b.morph = null; b._p = null; } return true; }
+      if (p.phase === 'nid') {
+        if (MV().arrive(f) || p.t > 30) {
+          // les petits sont créés AU DÉBUT, à leur place finale, cachés dans le parent ; le rendu les fait bourgeonner
+          p.phase = 'bourgeon'; p.t = 0;
+          const bebes = naitre(monde, decor, f, p.k);
+          p.bebes = bebes.map((b) => b.id);
+          p.evt = S.nEvt = (S.nEvt || 0) + 1;
+          f.mitose = { progres: 0, k: p.k, profils: bebes.map((b) => b.profil), petits: p.bebes.slice() };
+          for (const c of [f, ...bebes]) c.morph = { evt: p.evt, type: 'mitose', phase: 0 };
+          emettre('mitose', { acteurs: [f.id], petits: p.bebes.slice(), k: p.k, lieu: ou(f), duree: 10 });
+          E().sonner(monde, 'evenement', 'mitose', f.x, f.z, { petits: p.k });
+        }
+        return false;
+      }
       if (p.phase === 'bourgeon') {
-        f.mitose.progres = clamp(p.t / 10);
-        f._formeP = { bourgeon: f.mitose.progres };
-        if (p.t >= 10) { naitre(monde, decor, f, p.k); f.mitose = null; p.phase = 'accueil'; p.t = 0; }
+        const u = clamp(p.t / 10);
+        f.mitose.progres = u;
+        f._formeP = { bourgeon: u };
+        const bebes = bebesP();
+        for (const c of [f, ...bebes]) c.morph = { evt: p.evt, type: 'mitose', phase: u };
+        for (const b of bebes) if (b._place) MV().tenir(b, b._place);
+        if (p.t >= 10) {
+          for (const c of [f, ...bebes]) c.morph = null;
+          f.mitose = null; p.phase = 'accueil'; p.t = 0;
+          for (const b of bebes) { b._p = { type: 'bebe', t: 0 }; b._place = null; E().cri(monde, b, 'premier-cri', .6); }
+          naissance(monde, f, bebes);
+        }
         return false;
       }
       if (p.phase === 'accueil') {
@@ -854,6 +883,10 @@
       famille: dominant.famille, fusion: { membres: l.map((c) => c.id), origines }, x: p.lieu.x, z: p.lieu.z,
     }, g);
     f.y = p.lieu.y;
+    const tf = RF.corps && typeof RF.corps.tailleFusion === 'function' ? RF.corps.tailleFusion(l.map((c) => c.taille || 1)) : Math.cbrt(l.reduce((s2, c) => s2 + Math.pow(c.taille || 1, 3), 0));
+    f.fusion.taille = Math.min(1.9, tf);
+    f.fusion.pelages = l.map((c) => Object.assign({}, c.profil));
+    f.taille = f.fusion.taille;
     f.traits = melangerTraits(l.map((c) => c.traits), g, .05);
     for (const k in f.traits) f.traits[k] = l.reduce((s, c) => s + (c.traits[k] ?? .5), 0) / l.length;
     f.generation = Math.max(...l.map((c) => c.generation || 0));
@@ -922,12 +955,14 @@
     const bebes = [];
     for (let i = 0; i < k; i++) {
       const a = (i / Math.max(1, k)) * 6.283 + g.suivant();
-      const b = creer(monde, { famille: f.famille, parent: f.id, age: 0, profil: melangerProfils(profils, g, .3), x: f.x + Math.cos(a) * .45, z: f.z + Math.sin(a) * .35 }, g);
+      const rr = .25 * (f.taille || 1.3) + .14;   // juste contre le parent (le rendu les fait glisser depuis lui)
+      const b = creer(monde, { famille: f.famille, parent: f.id, age: 0, profil: melangerProfils(profils, g, .3), x: f.x + Math.cos(a) * rr, z: f.z + Math.sin(a) * rr * .8 }, g);
       b.y = f.y;
       b.traits = melangerTraits([f.traits, f.traits, ...origine.map(() => f.traits)], g, .35);
       if (g.suivant() < .25) b.traits.conformite = clamp(b.traits.conformite - .25);
       if (g.suivant() < .25) b.traits.creativite = clamp(b.traits.creativite + .2);
       b.generation = (f.generation || 0) + 1;
+      b.portee = 'p' + f.id + '-' + Math.round(monde.temps.t);
       b.besoins.nourriture = .9; b.besoins.affection = 1;
       b.rites = {};
       for (const cle in f.rites || {}) b.rites[cle] = g.suivant() < .1 ? C().muter(f.rites[cle], b, g) : f.rites[cle].map((p) => Object.assign({}, p));
@@ -938,13 +973,17 @@
       monde.lignee[b.id].parent = f.id; monde.lignee[b.id].generation = b.generation;
       try { if (RF.langue && RF.langue.naitre && !RF.langue._bouchon) RF.langue.naitre(b, f, monde); } catch (e) { /* rien */ }
       const fam = monde.familles.find((x) => x.id === f.famille); if (fam) fam.membres.push(b.id);
-      if (f._m && b) { b._m = null; MV().tenir(b, ou(b)); if (b._m) b._m.dans = f._m.dans; MV().arreter(b); }
-      b._p = { type: 'bebe' };
-      E().cri(monde, b, 'premier-cri', .6);
+      b._place = { x: b.x, y: f.y, z: b.z };
+      b._m = null; MV().tenir(b, b._place); if (b._m) b._m.dans = f._m ? f._m.dans : f.dans;
+      b._p = { type: 'naissant' };
       monde.creatures.push(b); bebes.push(b);
     }
+    return bebes;
+  }
+  function naissance(monde, f, bebes) {
+    const S = monde.societe, k = bebes.length;
+    f.derniereNaissance = Math.round(monde.temps.jour * 10) / 10;
     S.stats.naissances += k;
-    const pj = S.projets.find((p) => p.type === 'mitose' && p.id === f.id); if (pj) pj.bebes = bebes.map((b) => b.id);
     noter(monde, 'naissance', [f.id], f.nom + ' se partage en petits : ' + (k === 1 ? bebes[0].nom + ' voit le jour.' : bebes.map((b) => b.nom).join(' et ') + ' voient le jour.'), 3, { petits: bebes.map((b) => b.id), lieu: ou(f), fort: true });
   }
 
@@ -967,7 +1006,8 @@
     const la = autre.creatures.filter(voyageurPossible).sort((a, b) => b.traits.curiosite - a.traits.curiosite)[0];
     if (!ici || !la) return;
     const b = decor.bornes || { x0: -15, x1: 15, z0: -4, z1: 6 };
-    const bord = { x: g.suivant() < .5 ? b.x0 + .5 : b.x1 - .5, z: mix(b.z0, b.z1, .6) };
+    const navV = MV().navigation(decor);
+    const bord = navV && navV.voyage != null ? Object.assign({}, navV.points[navV.voyage]) : { x: g.suivant() < .5 ? b.x0 + .5 : b.x1 - .5, z: mix(b.z0, b.z1, .6) };
     guider(ici, 'voyage', S);
     E().parler(monde, decor, ici, 'quitter', { intensite: .7 });
     MV().aller(ici, bord, { proche: .5 }, decor);
@@ -1025,7 +1065,7 @@
     if (met.type === 'beau' && !met.annonce && t >= S.meteoProchaine) {
       const pluie = monde.village === 'foret' ? g.suivant() < .75 : g.suivant() < .3;
       met.prochain = pluie ? 'pluie' : 'vent';
-      met.annonce = t + 24;   // le temps change dans 24 s ; un guetteur attentif le sent venir
+      met.annonce = t + 36;   // le temps change dans 36 s ; un guetteur attentif le sent venir
       met.averti = null;
       S._alerte = { debut: met.annonce, dehors: null };
     }
@@ -1059,7 +1099,7 @@
       // au désert, la première pluie depuis longtemps se fête
       if (pluie && monde.village === 'desert' && monde.temps.jour - S.dernierePluie > 6) S.fetePluie = true;
       if (pluie) S.dernierePluie = monde.temps.jour;
-      for (const c of monde.creatures) if (c.etat === 'abri' && c._a && c._a.type === 'dormir' && !E().moment(monde).nuit) { c.dort = false; c._blotti = false; c._a = null; }
+
     }
     if (S.fetePluie && !S.festin && !S.veillee && !E().moment(monde).nuit) {
       S.fetePluie = false;

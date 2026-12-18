@@ -481,3 +481,13 @@ Le module reçu était déjà une fusion (un ciel en volume et un théâtre de l
 ### Arachnofolies (18/12/2026)
 - Module `arachnofolies/` : 13 scènes (épeire, argiope, zygielle, uloboride, hyptiote, linyphie, agélène, théridion, atype, argyronète, bolas, Deinopis, songe d'Iris), chantier en 8 étapes, écoute des vibrations, harpe de rosée, atlas de 38 fiches relues, voyage par la régie, « Masquer les araignées ».
 - Réutilisable : réseau de fils 3D en ressorts (`ar-physique.js`, XPBD-Verlet), générateur d'orbe paramétré par espèce (`ar-orbe.js`), soie plus fine que le pixel avec reflets selon l'orientation du fil (`ar-soie.js`), rosée réfractive en colliers de Plateau-Rayleigh (`ar-rosee.js`), cadrage photo par point d'intérêt (`ar-cadrage.js`).
+
+## Le refuge vivant (`briques/refuge/`, 18/12/2026)
+Simulateur de créatures à fourrure sans organes ni membres, en micro-société, pour enfants. Deux villages en 3D texturée vus en coupe (grès à niches, talus à terriers) et un coin intime (le Refuge).
+- **Rendu** (`rf-rendu.js`, `rf-fourrure.js`, `rf-corps.js`) : three.js 0.187, AgX, lumière commune décor + créatures, fourrure en trois niveaux (mèches de près, coquilles instanciées, velours), 12 formes du corps, contacts, fusion N → 1 et mitose 1 → 1 + (N − 1), qualité automatique, vues Village / Dedans / Famille / Suivre / Bauge / Refuge.
+- **Kit de décor générique** (`rf-kit-decor.js`) : matériaux triplanaires, maillage de creux par champs de distance avec coupe, peau dissoluble, bauge, réservoir de fruits, eau, graphe de déplacement, ciel et ambiances. Réutilisable pour tout décor à voir en coupe.
+- **Décors** : `rf-decor-desert.js` (grès, 16 niches, Refuge), `rf-decor-foret.js` (13 terriers, ruisseau, verger).
+- **Esprit et société** (`rf-esprit.js`, `rf-societe.js`, `rf-culture.js`, `rf-mouvement.js`) : besoins, relations typées, cycle de vie, voyous, spécialités, règles du village, festin de la bauge, fusion permanente, rites et découvertes transmis avec mutation, voyageurs. Population constante.
+- **Langue et son** (`rf-langue.js`, `rf-voix.js`, `rf-son.js`) : langue de couinements, soupirs, ronrons et grognements, 42 mots, grammaire minimale, dérive cumulative par village ; voix à la taille ; ambiances ; branché sur `son/sortie.js`. Aucune traduction affichée.
+- **Interface** (`index.html`, `rf-interface.js`, `rf-carnet.js`, `rf-etat.js`, `rf-outils.js`) : interface enfant à pictogrammes, carnet (chronique, arbre des fusions, coutumes en images, trouvailles), coin des grands, sauvegarde v4 avec migration.
+- Assemblage : `node construire.mjs` (et `--images` pour régénérer `rf-images.js`).

@@ -1,0 +1,26 @@
+Le refuge vivant — licences des éléments repris
+
+1. three.js 0.187.0 (vendor/three.min.js)
+   Licence MIT. Copyright © 2010-2026 three.js authors.
+   Texte complet : vendor/LICENCE-three-MIT.txt.
+
+2. Briques communes de Voyages embarquées dans le fichier autonome
+   ../pilotage/suivi.js, ../inclinaison/inclinaison.js, ../son/sortie.js, ../son/nappe.js : code maison du dépôt.
+   Le filtre « 1 € » de suivi.js est une réécriture maison de l'algorithme publié (2012) : aucun code tiers, aucun avis requis.
+   Le portage BSD-3-Clause du filtre présent dans l'ancien fichier du module n'est PLUS livré.
+
+3. Code du module (rf-*.js, index.html, refuge.css, construire.mjs, images/convertir.py)
+   Code maison. Les méthodes publiées dont il s'inspire (coquilles de fourrure, éclairage de cheveux à deux reflets,
+   métaballes, bulles de ruisseau, générateur pseudo-aléatoire sfc32 du domaine public) sont réimplémentées : aucun
+   code tiers recopié.
+   Pictogrammes : dessin SVG maison.
+
+4. Images (images/*.webp, embarquées en base64 dans rf-images.js)
+   Images générées en décembre 2026 par un outil de génération d'images pour ce module (textures de grès, de sable,
+   d'argile, de terre, d'herbe, de roche, de galets, de litière, de purée, de peaux de fruits, panoramas de ciel,
+   planches de feuillage et de palmes), réduites et compressées en WebP.
+   images/rf-ecorce.webp : écorce générée de la même façon pour la brique « feu » (feu-images.js).
+   Aucune photographie ni image tierce.
+
+5. Sons
+   Entièrement synthétisés (Web Audio) : aucun fichier son.

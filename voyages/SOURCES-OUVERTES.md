@@ -289,3 +289,8 @@ Aucune brique nouvelle du lot 5 ne justifie une amélioration assistée par IA :
 - Retirés : React, ReactDOM, Tailwind, Vite, fflate, Meyda, pitchy, Tonal, d3-ease (remplacés par Preact, `DecompressionStream` et la brique `son/`).
 - Aquarêve : aucune bibliothèque tierce ; méthodes publiées reprises en code propre (Kubelka-Munk pour les mélanges de pigments).
 - Arachnofolies : verlet-js (MIT, 2013, concepts réécrits en 3D), psrdnoise (MIT), goertzeljs (MIT, 2014), string-pluck-js (MIT), One Euro Filter (BSD-3-Clause, Inria), idées de STK (DelayL, Plucked) ; Delaunator retiré avec l'ancienne agélène.
+
+## Mise à jour du 18/12/2026 (Le refuge vivant)
+- three.js 0.187.0 (MIT) : même copie qu'Astéria (le module reçu embarquait r170, remplacée).
+- One Euro Filter (BSD-3-Clause, Casiez, Roussel, Vogel 2012) : repris du module d'origine, notice dans `briques/refuge/LICENCES.txt`.
+- Méthodes publiées utilisées sans code tiers : rendu de fourrure en coquilles, marching cubes, transmission culturelle avec biais de conformité et de prestige, jeu de dénomination (naming game) pour la dérive de la langue, filtres de formants.

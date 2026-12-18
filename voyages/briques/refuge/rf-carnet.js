@@ -128,12 +128,19 @@
     return vivant ? `<button data-creature="${id}" aria-label="${RF.ui.echapper(c.nom)}">${RF.ui.pastille(c)}</button>` : RF.ui.pastille(c, '', c.nom);
   }
 
+  // pictogramme d'une ligne écrite sans lui (par la société pour un monde non affiché, ou avant cette version)
+  function pictoDe(l) {
+    if (l.type === 'souvenir') return 'souvenir';
+    if (PICTO_TYPE[l.type]) return PICTO_TYPE[l.type];
+    try { const r = PHRASES[l.type] && PHRASES[l.type](Object.assign({ acteurs: l.acteurs || [] }, l)); if (r && r[0]) return r[0]; } catch (e) { /* rien */ }
+    return 'point';
+  }
   function chronique(m) {
     if (!m.chronique.length) return vide('chronique', 'Rien encore… Regarde vivre le village !');
     const ui = RF.ui;
     return m.chronique.slice().reverse().slice(0, 150).map((l) => `<div class="ligne${l.type === 'souvenir' ? ' souvenir' : ''}">
 <span class="jour">${ui.picto(l.heure > .86 || l.heure < .22 ? 'lune' : 'soleil')}${l.jour || ''}</span>
-<span class="picto">${ui.picto(l.picto || (l.type === 'souvenir' ? 'souvenir' : 'point'))}</span>
+<span class="picto">${ui.picto(l.picto && l.picto !== 'point' ? l.picto : pictoDe(l))}</span>
 <span class="texte">${ui.echapper(l.texte)}${l.acteurs && l.acteurs.length ? `<span class="qui">${l.acteurs.map((id) => pastilleBouton(id, m)).join('')}</span>` : ''}</span></div>`).join('');
   }
 

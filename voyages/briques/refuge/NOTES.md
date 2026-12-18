@@ -1,0 +1,86 @@
+# Le refuge vivant (Nouk & Lumi)
+
+Un simulateur de petites boules de poils vivantes, sans yeux, sans bouche et sans membres. Elles vivent en familles dans deux villages (les grès du désert, les terriers de la forêt) et dans un coin intime, le Refuge. Elles changent de forme, s'aiment, fusionnent, donnent naissance, suivent des règles, inventent des rites, découvrent et se parlent dans leur propre langue. L'enfant regarde, écoute, caresse et donne des fruits. **Aucune traduction de la langue** : on la comprend à force d'écouter.
+
+Public : 5 à 10 ans. Tutoiement partout. Rien d'inquiétant : pas de mort, pas de prédateur, pas de bagarre. Les voyous sont des farceurs.
+
+## Ouvrir, assembler
+
+- `index.html` s'ouvre tel quel, même en `file://`. Ce sont des scripts classiques, sans module ES.
+- Un module absent est remplacé par son **bouchon** (`rf-etat.js`, `RF.completer()`), qui comprend un rendu de repli en 2D. La console liste alors les bouchons en place.
+- `node construire.mjs` produit `refuge-autonome.html` : un fichier unique qui marche hors ligne et ne fait aucune requête réseau. Il est ignoré par git (`.gitignore`).
+  - Ce qui est embarqué : la feuille de style et tous les scripts d'`index.html`, dans le même ordre, y compris `../pilotage/suivi.js`, `../inclinaison/inclinaison.js`, `../son/sortie.js` et `../son/nappe.js`.
+  - Les `</script` sont échappés.
+  - **L'assemblage est refusé** dans quatre cas :
+    - une globale de premier niveau est déclarée dans deux fichiers ;
+    - une ressource externe est chargée (script, feuille, image, `fetch`, `import`) ;
+    - un nom d'outil ou de société d'IA apparaît dans nos fichiers ;
+    - un prénom courant apparaît dans nos fichiers. Les listes de contrôle sont écrites à l'envers et les lignes en base64 sont sautées.
+  - `--souple` signale ces problèmes sans bloquer, pour les essais.
+- `node construire.mjs --images [dossier des PNG]` réécrit `rf-images.js` depuis `images/*.webp`.
+  - Avec un dossier, il refait d'abord les copies WebP par `images/convertir.py` (Pillow). Les originaux ne sont jamais modifiés.
+  - Tailles d'origine (textures 1024², panoramas 1536 × 1024), qualité 74, 84 pour les planches détourées.
+  - `images/rf-ecorce.webp` vient de l'écorce déjà générée de la brique `feu`.
+  - `rf-mousse` et `rf-eau-fond` ne sont pas embarquées (les décors ne les lisent pas).
+
+## Fichiers et agents
+
+| Fichier | Rôle | Agent |
+|---|---|---|
+| `index.html`, `refuge.css` | coquille, styles (une seule couche), pictogrammes SVG maison (dans `rf-interface.js`) | I |
+| `rf-outils.js` | espace `RF`, maths, hasard à graine (`RF.PCG`, sfc32), grille spatiale, bus `RF.on / une / emit / off` | I |
+| `rf-etat.js` | monde sérialisable `RF.monde`, sauvegarde v4, migration `nouk-lumi` v1 à v3, palettes de pelage, liste des modules et bouchons | I |
+| `rf-interface.js` | interface enfant, boucle (pas fixe de 1/60 s), toucher (choisir, appeler, caresser, glisser, pincer), « Regarde ! », réalisateur, fiche, coin des grands, atelier des pelages, photo | I |
+| `rf-carnet.js` | carnet : chronique illustrée (écrite depuis le bus), arbre des fusions en tresses, coutumes en images, trouvailles | I |
+| `rf-images.js` | images générées en URL data (`RF.images`, même objet que `window.RF_IMAGES`), produit par `construire.mjs --images` | I |
+| `rf-rendu.js` | moteur three.js : caméras (6 plans), lumière commune, ombres, AgX, coupe, silhouettes, sélection, qualité automatique | R |
+| `rf-fourrure.js` | fourrure à trois niveaux (mèches près, coquilles au milieu, velours au loin), caresse, enduit de purée | R |
+| `rf-corps.js` | corps à formes radiales (12 formes), contacts, ressorts, fusion et mitose (métaballes) | R |
+| `rf-kit-decor.js` | kit de décor : matériaux triplanaires, végétation, dalle de coupe, bauge, fruits, eau, graphe | D (contrat : en tête du fichier) |
+| `rf-decor-desert.js` | village des grès, et aussi `RF.decors.refuge` (abri de grès, nid) | D |
+| `rf-decor-foret.js` | village des terriers, ruisseau, végétation | F |
+| `rf-mouvement.js` | locomotion le long du graphe, sauts, collisions par grille | E |
+| `rf-esprit.js` | besoins, humeur, mémoire, relations, choix d'activité, parole et écoute, toucher | E |
+| `rf-societe.js` | familles, cycle de vie, règles, festin de la bauge, voyous, conseil, amours, fusion et naissance, météo, voyageurs | E |
+| `rf-culture.js` | rites (suites de pas copiées avec mutation), découvertes, apprentissage social | E |
+| `rf-langue.js` | langue de couinements, soupirs, ronrons et grognements, grammaire, dérive entre générations et villages | L |
+| `rf-voix.js`, `rf-son.js` | voix, ronron, cris, bruits, ambiances, sortie commune (`../son/sortie.js`) | L |
+| `vendor/three.min.js` | three.js 0.187.0, copie d'Astéria (global `THREE`) | — |
+
+Chaque fichier commence par son contrat détaillé. Les principaux :
+
+- **Monde** (`rf-etat.js`) : `{ version: 4, village, graine, temps: { t, jour, heure, vitesse }, creatures, familles, coutumes, langue, decouvertes, chronique, bauge, … }`.
+  - Les modules ajoutent leurs propres clés : `societe`, `meteo`, `lignee`, `anciens`, `selection`…
+  - Les clés en `_` sont transitoires et ne sont pas sauvegardées.
+  - `temps.jour` est **fractionnaire** (1,3 = matin du jour 1) et `heure` en est la partie décimale. On affiche `Math.floor(jour)`.
+- **Créature** : le contrat de rendu est en tête de `rf-corps.js`, les champs de l'esprit en tête de `rf-esprit.js` et `rf-societe.js`.
+  - `taille` est le facteur complet : croissance × fusion × `profil.size`.
+  - Les seuils d'âge viennent de `RF.societe.AGE_ADULTE` et `AGE_ANCIEN`.
+- **Décor** : `RF.decors.<v>.creer(THREE, RF.kit, graine)`. Contrat en tête de `rf-kit-decor.js` : `nav`, `cellules`, `bauge`, `agres`, `sources`, `coupe(k)`, `hauteur`, `ciel`, `ambiance(h)`, `cameras`, `plan`, `secouer`, `creuser`.
+- **Moteur** (en tête de `rf-rendu.js`) : `creer`, `chargerDecor`, `image`, `vue`, `deplacer`, `zoomer`, `choisir`, `versEcran`, `qualite`, `photo`, `mesures`, `selectionner`.
+- **Évènements du bus** : `bauge:*`, `festin:*`, `fusion:debut`, `fusion`, `naissance`, `rite`, `coutume:change`, `decouverte`, `farce`, `amour`, `voyage:*`, `meteo`, `parole`, `enfant:<geste>`…
+  - `texte` est une ligne de chronique, jamais un mot de la langue.
+  - `lieu` sert à « Regarde ! ».
+  - `fort: true` marque un moment fort.
+
+**Ce que l'interface appelle à chaque pas ou image** :
+
+- à chaque pas : `langue.pas(monde, dt)`, puis `mouvement.pas`, `esprit.pas`, `societe.pas` et `culture.pas` ;
+- à chaque image : `voix.pas(creatures)` ;
+- environ 10 fois par seconde : `son.ambiance({...})` et `son.ecouteur({...})` ;
+- à la création d'un village : `langue.initialiser(monde)` et `societe.chaud(monde, decor, 1)` (un jour simulé d'un coup, derrière l'écran d'attente).
+
+## Sauvegarde
+
+- `localStorage['refuge-vivant.v4']`, enregistrée toutes les 15 s, à la mise en arrière-plan et à la fermeture.
+- Export et import en fichier JSON depuis le coin des grands.
+- Migration : l'ancienne clé `nouk-lumi.branches.v3` (formats v1 à v3) est lue une fois. Les créatures de l'enfant deviennent les habitants du Refuge et gardent leur pelage. Une créature dont l'ancien nom était homonyme d'une société s'appelle désormais « Sirocco ».
+
+## Ce qui reste fragile
+
+- **Performance en rendu logiciel** (Chromium sans tête) : plusieurs secondes par image avec 30 créatures. La première vue proche (mèches) peut figer la page plusieurs dizaines de secondes. À mesurer sur une vraie tablette (objectif : 30 images/s en vue Village).
+- **Création d'un village** : environ 3 s pour le décor et 1,7 s pour le jour simulé (mesures sans tête). L'écran d'attente le masque, mais le fil principal reste bloqué.
+- **Poids** : `rf-images.js` pèse 6,2 Mo, l'autonome 8,2 Mo. On peut descendre la qualité WebP dans `images/convertir.py`.
+- **Population** : la société garde un équilibre entre fusions, naissances et voyageurs (logique dans `rf-societe.js`). À surveiller sur de longues durées : part de petits, taille du village.
+- **Chronique** : elle est écrite par le carnet pour le monde affiché, et par la société elle-même pour un monde non affiché. Les doublons sont filtrés seulement par texte identique le même jour.
+- **Une forêt déjà sauvegardée garde ses anciennes robes** : la palette plus franche ne s'applique qu'aux nouvelles créatures.

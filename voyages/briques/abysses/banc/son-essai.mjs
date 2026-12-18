@@ -4,11 +4,12 @@
 import { readFileSync } from 'node:fs';
 import { chromium, MODULE, HERE } from './lib.mjs';
 const [, , version = 'nouveau', nom = 'traversee', urlArg] = process.argv;
-const ANCIEN = process.env.SON_ANCIEN || '/tmp/claude-0/s/515063359715/scratchpad/abysses/p1/S/avant-copie/voyages/briques/abysses/index.html';
+const ANCIEN = process.env.SON_ANCIEN;   // .../avant-copie/voyages/briques/abysses/index.html : l'application d'avant P1 (git archive du commit avant P1)
+if (!ANCIEN && process.argv[2] !== 'courant') throw new Error('définir SON_ANCIEN (chemin de l\'index.html d\'avant P1) ou lancer avec « courant »');
 // « nouveau » : le son courant (abysses-son.js et ../son/sortie.js du dépôt) greffé sur l'application d'avant P1 (l'application des
 // autres agents bouge pendant ce temps) ; « courant » : l'application courante telle quelle.
 import { cpSync } from 'node:fs';
-const ESSAI = ANCIEN.replace('avant-copie', 'essai');
+const ESSAI = ANCIEN && ANCIEN.replace('avant-copie', 'essai');
 if (version === 'nouveau') {
   cpSync(ANCIEN.replace(/\/abysses\/index.html$/, ''), ESSAI.replace(/\/abysses\/index.html$/, ''), { recursive: true });
   cpSync(MODULE + 'abysses-son.js', ESSAI.replace('index.html', 'abysses-son.js'));

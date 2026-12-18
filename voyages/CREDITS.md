@@ -298,3 +298,8 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Lumière, Sillage et Résonance : modules issus de duels multi-modèles, crédités à **arena.ai**.
 - Figures d'artifice tirées de tracés (« Ton texte en étoiles », cœur, étoile…) : idée reprise des dessins laser de Lumière (arena.ai) ; tracés et police à traits écrits par l'atelier.
 - Images générées par l'atelier pour Résonance (outil de génération d'images d'OpenAI, compte du commanditaire, 18/12/2026) : décors salle, club, théâtre, plein air, cathédrale, étang, dôme (paysage et portrait), foule, fonds nacre et papier, aurores, gobos, six pochettes, emblème (25 générations) ; fonds « prairie de nuit », « espace » et « orage » pour les visions (3 générations) ; 26 photos d’appareils du catalogue, détourées (26 générations) ; six pochettes des musiques de spectacle (6 générations). Leur intégration est précisée à la livraison du module.
+
+## Abysses (18/12/2026)
+- Module issu de duels multi-modèles, crédité à **arena.ai** (code et tableaux peints d'origine).
+- psrdnoise (MIT) ; polices sous licence OFL (textes joints dans `briques/abysses/`).
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 18/12/2026) : le noir habité, la surface vue d'en dessous (portrait et paysage), le lac de saumure, la chute de baleine, la forêt d'éponges de verre, la fosse, le cadre du cockpit en portrait (3:4 et 9:16) — 9 générations.

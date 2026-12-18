@@ -29,7 +29,7 @@
   // Empreinte du dernier tableau dessiné par WebGL (à lire dans la même tâche que le dernier dessin) :
   // elle ne dépend pas de la composition du DOM par le navigateur.
   window.__hashCanvas = () => {
-    const c = window.__ab.canvas, g = c.getContext('webgl');
+    const c = window.__ab.canvas, g = c.getContext('webgl2') || c.getContext('webgl');
     const w = g.drawingBufferWidth, h = g.drawingBufferHeight, px = new Uint8Array(w * h * 4);
     g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
     let a = 0x811c9dc5, b = 0;

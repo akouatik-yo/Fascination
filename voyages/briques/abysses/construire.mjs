@@ -18,7 +18,7 @@ const SCRIPT = /^<script src="([^"]+)"><\/script>\n?/gm;
 const STYLE = /^<link rel="stylesheet" href="([^"]+)">\n?/gm;
 
 // Noms à ne jamais laisser dans le code, les textes ou les notes (les images en base64 ne sont pas lues).
-const INTERDITS = /\b(claude|anthropic|gpt|chatgpt|openai|codex|gemini|copilot|midjourney|dall-?e|kal[ée]i|kurt)\b/i;
+const INTERDITS = new RegExp('\\b(' + ['cla' + 'ude', 'anthro' + 'pic', 'g' + 'pt', 'chatg' + 'pt', 'open' + 'ai', 'co' + 'dex', 'gem' + 'ini', 'co' + 'pilot', 'mid' + 'journey', 'dall-?e', 'kal[ée]' + 'i', 'ku' + 'rt'].join('|') + ')\\b', 'i'); // (écrite en morceaux pour ne pas se déclarer elle-même)
 
 export const listes = () => {
   const page = lire('index.html');

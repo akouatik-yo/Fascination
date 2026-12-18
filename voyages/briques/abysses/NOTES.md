@@ -57,18 +57,19 @@ Les noms sont ceux du fichier reçu (anglais pour le code ancien, français pour
 - `../son/nappe.js` : 
 - `../son/musiques.js` : 
 - `../artifice/compositeur.js` : 
+- `../trouee/trouee.js` : TROUEE
 - `abysses-images-decors.js` : IMAGES_DECORS TROUEES
 - `abysses-images-cadre.js` : IMAGE_CADRE IMAGES_CADRE
 - `abysses-images-vignettes.js` : IMAGES_VIGNETTES
 - `abysses-amorce.js` : fallback pictures canvas glOpt gl
 - `abysses-outils.js` : perspective lookAt mul4 fail flow chainStep $ PI TAU clamp sstep rnd ease f32 v3 FL
 - `abysses-itineraire.js` : tint planifier sets setByName gardens songs sites score ESCALE planFaune routeDefaut resolu route legInfo routeSet routeAnnexe appointments itinerary annexe
-- `abysses-gl.js` : shader program attribs colorTex makeTarget freeTarget lights giveLight mistPass bindBackdrop cheapPass es3 luxTargets resize depthExtension GL2 LUX FSH PSRD VS_T FS_T VS_P FS_P VS_Q festival ringOrigin swarmForce bioP bioL lightField FS_B pHaze FS_C FS_DOWN FS_UP FS_EMIS FS_PERS TIRAGE FS_CL LUXP LUMIERE_ABYSSES pT pP pB pC quad MAXPT ABS DPR rs rsCap T
+- `abysses-gl.js` : shader program attribs colorTex makeTarget freeTarget lights giveLight mistPass bindBackdrop cheapPass es3 luxTargets resize depthExtension GL2 LUX FSH PSRD VS_T FS_T VS_P FS_P VS_Q festival ringOrigin swarmForce bioP bioL lightField FS_B HAZE_SRC HAZE_LUX pHaze FS_C FS_DOWN FS_UP FS_EMIS FS_PERS TIRAGE FS_CL LUXP LUMIERE_ABYSSES pT pP pB pC quad MAXPT ABS DPR rs rsCap T
 - `abysses-maillages.js` : Grid Ribbons skipUpload
 - `abysses-etat.js` : follow release headingVec camUpdate project pick rayPoint relBasis relPt relDir seedSnow snowUpdate glow spark pushGlow glowsUpdate sillageUpdate touchWater answer time lampU lampUs lampEff paused cam lampPos lampCol lampAim SUB pool animals MEET dir trim rail routeTime rideStart leg manual scatter heading turn velocity cruise keys stick wrap deltaAng pathAt AIR NS snowP snowBuf snowGL GMAX gbuf glows glowHooks glowGL SPARKC SILLAGE SILC bookmark recall site shot elapsed holdSite auto single cast passage transition speed snowAmount bloom quality clock energy illumManual mutedLamp mode hideTimer doze textures stamp shotLen
 - `abysses-son.js` : sonInit soundSpace sndToggle envoyer voix oscill courbe bruitSource ping haptic cristal soundLine clic chant cachalot noteDuLieu plancton craquement bulles lieuCourant semiDuLieu fixerLieu panDe accordVerre pression declic souffle music AC master sndOn sortieSon conv wetOut bruitBlanc nappe nextCreak nextChime voixActives obscurSince lieu lieuEnd lieuPart EVG VOIX_MAX scheduleMusic vol wetBus nextWake nextVoice phrase lastPart lastEcho PENTA norme LIEU_DEFAUT LIEUX EVT ALIAS_SONS ECART dernier LIEUX_AUTO phareEteint ticChiffre ticVu SON
 - `abysses-faune-reelle.js` : Animal pulse Atolla Beroe Gel getGel cap cap0 frame3 pieces pieceNormals litBy Praya Poisson Vampyro Tomopteris Enypniastes Amphipodes ATOLLA0 gelPool POISSONS
-- `abysses-decor.js` : setOf seaColor whales drawSea texture buffer fields drawWorld model drawPod seeded rockNoise bed biome buildTile safe drawTerrain descentUpdate paletteUpdate noirStages gardenSet backdropUpdate inkFor cellUV stageMesh drawStage heatUpdate runSeed ambience fog psy pSea pod pPod modelPod blue pRock stoneTex chunks SZ setColors descent palette backdrop inkCache stageCache TR pStage OPEN_TOP expo DECOR heat heatT
+- `abysses-decor.js` : setOf seaColor whales drawSea texture buffer fields drawWorld model drawPod seeded rockNoise bed biome buildTile safe drawTerrain descentUpdate paletteUpdate noirStages gardenSet backdropUpdate inkFor cellUV stageMesh drawStage heatUpdate runSeed ambience fog psy pSea pod pPod modelPod blue pRock stoneTex chunks SZ setColors descent palette backdrop inkCache stageCache TR OPEN_TOP expo DECOR heat heatT
 - `abysses-rendu.js` : drawMesh drawPoints drawScene blit render luxPass luxPost expoNow chaudNow drawList lastLux persOn persK RENDU
 - `abysses-especes.js` : JSPEC DREAMSPEC bio reflect fant interpret extra catalog ATOLLAS AUTRES documented GROUPES byId origRow
 - `abysses-faune-songe.js` : LanternTree Veil Heart grid xyz send enrich Mirage RibbonFish Urchin actor School Shoal Fronds memo ALIAS REELS fish kelp liveKelp shoal FAUNE
@@ -77,6 +78,25 @@ Les noms sont ceux du fichier reçu (anglais pour le code ancien, français pour
 - `abysses-regie.js` : padsSpectacle appliquerSpectacle creerRegie spectacle show regleSpectacle etatFigure css8
 - `abysses-voyage-compose.js` : programmeDeRoute routeDeProgramme appliquerRoute routeOrigine allerA tasser vignetteEscale creerCompo embarquer choisirEscale choisirRendezVous monVoyage compo CLE_ROUTE RDV_AVANT RDV_DUREE nomEscale nomEspece pisteEscales pisteRdv TYPES_REGIE
 - `abysses-moteur.js` : step frame start broken last avg ns check stable showFPS params
+
+## La lumière et les décors (R)
+
+- **WebGL 2** (`abysses-amorce.js` demande `webgl2`, repli `webgl` puis `experimental-webgl`) : constantes `GL2`, `LUX` (tout le chemin de lumière) et `es3` dans `abysses-gl.js`. En WebGL 1, le rendu d'origine est conservé au bit près. Cibles **demi-flottantes** (RGBA16F) et texture de profondeur native, **seconde sortie de couleur** qui ne porte que la lumière émise (elle nourrit la persistance).
+- **Halo** : réduction 2:1 à **13 lectures** (Jimenez 2014), moyenne de Karis au premier palier contre le scintillement, remontée en tente 3×3 (brique `feu`) ; poids par palier dans `LUMIERE_ABYSSES.halo`.
+- **Persistance** : deux tampons (τ ≈ 0,085 s et 0,5 s) au tiers de la définition, nourris par la seule lumière émise (brique `artifice`) ; seule la traînée est ajoutée à l'image. `RENDU.persistance(on)` l'active (par défaut en WebGL 2, sans effet en WebGL 1).
+- **Tirage tonal** : genou et blanc réglables ; la part d'**AgX** (`nimbus-lumiere.js`, approximation adaptée de three.js, MIT) est **essayée puis laissée à 0** (`LUMIERE_ABYSSES.agx`, réglable à chaud) : la règle du lot est que la Traversée reste telle qu'elle était belle. Brume des faisceaux à pas décalés, lissée dans le temps ; netteté adaptative.
+- **`RENDU`** : `persistance(on)`, `lux` (le contexte de lumière ou rien), `reglages` (= `LUMIERE_ABYSSES` : `halo`, `knee`, `blanc`, `agx`, `pers`, `expo`, `nettete`, modifiables à chaud).
+- **La trouée est maintenant la brique générique** `../trouee/trouee.js` (`TROUEE`, voir `../trouee/NOTES.md`), **obligatoire** : l'ancien dessin du fichier a été retiré (le repli « REPLI-TROUEE » n'existe plus), donc `index.html` doit charger `trouee.js` avant `abysses-decor.js`. Un tableau peut avoir une propriété `eclat` (`TROUEES`) : ses points vifs brillent d'eux-mêmes.
+- **`DECOR`** : `trouee(i)` (escale ou clé de tableau → `{ set, cle, case, centre, profil, vivacite, eau }`), `fond(j)` (impose la trouée j hors du rail ; `null` rend la main), `exposition(k)` (1 d'origine, 0,15 dans le noir ; remonte seule en ≈ 20 s phares éteints, jusqu'à ×1,7), `soleil()` (position, couleur et force des rayons de la descente).
+- Autres apports de R : descente (surface vue d'en dessous, rayons), Plaine psychédélique accordée aux palettes des songes (plus d'arc-en-ciel), noir habité en exploration, créatures imaginaires seules dans la trouée de leur jardin, fumeurs noirs lisibles.
+
+## La faune (F)
+
+`FAUNE-A3.md` (note pour Fascinations : ce que le générateur de méduses apporte). `vignettes.mjs` recalcule les vignettes de l'atlas et des sites **avec le moteur lui-même** (`node vignettes.mjs` ; `--ids a,b` pour quelques-unes ; `--taille`, `--qualite`, `--page`, `--sortie`) : à relancer dès que la lumière, une espèce ou un décor change (une dizaine de secondes par vignette en rendu logiciel ; si le lot entier se bloque dans le pilote logiciel, lancer `--ids x` avec `--sortie banc/_vign/x.js` une vignette par processus et fusionner). Contrat `FAUNE` ci-dessus ; les groupes de l'atlas viennent de `FAUNE.groupes`.
+
+## Reprise de V (après les autres agents)
+
+`pickSite(id)` rend le premier lieu d'exploration qui rencontre l'espèce, sinon l'escale du rail seul qui l'accueille, vue depuis son lieu libre le plus proche (`libreDe`) ; les filtres de l'atlas sont tirés de `FAUNE.groupes` (seuls les groupes ayant une fiche s'affichent) ; la note d'une espèce s'affiche telle quelle (plus de remplacement de « ; » à l'exécution).
 
 ## Le son (S, B4, C18, A9)
 
@@ -90,7 +110,7 @@ Non écouté : tout est vérifié par analyse (rendu hors ligne `OfflineAudioCon
 
 **Rien à câbler côté expérience** : `music()` déclenche seul le lieu à l'arrivée d'une escale dont le **nom** contient descente, saumure, baleine, éponges ou fosse ; les phares (`lampEff` sous 0,25 puis au-dessus de 0,5) ; le compte à rebours (`#count`, de 5 à 1). Les appels directs restent permis (écart minimal entre deux jouées d'un même nom, `ECART`). La note du lieu vient de `site.son.semi` si l'escale la donne, sinon de la table d'origine (15 degrés).
 
-**Mesures** (`node banc/son-essai.mjs nouveau|ancien <scénario>` ; `SANS=bed,breath,drone,moteur,phrases`, `PLANCHE=fichier.png` pour le spectrogramme ; le « nouveau » est le son courant greffé sur l'application d'avant P1, l'« ancien » l'application d'avant P1 telle quelle) :
+**Mesures** (`SON_ANCIEN=<index.html d'avant P1, tiré du commit précédent par git archive> node banc/son-essai.mjs nouveau|ancien <scénario>` ; `courant` joue l'application telle quelle ; `SANS=bed,breath,drone,moteur,phrases`, `PLANCHE=fichier.png` pour le spectrogramme ; le « nouveau » est le son courant greffé sur l'application d'avant P1, l'« ancien » l'application d'avant P1 telle quelle) :
 
 | Scénario (44,1 kHz ; « avant » ne joue que ses notes et son lit : il n'a aucun évènement) | Crête avant → après | Écrêtés | Sonie avant → après | Niveau de la bande audible sur tablette (> 250 Hz) |
 |---|---|---|---|---|
@@ -108,14 +128,14 @@ Le « pire » (tous les évènements en 3 s, volume 100 %, vitesse maximale) tie
 - `banc/parcours.mjs <auto|new|url> <m|t> <dossier>` : parcours complet en temps réel (accueil et descente à 2, 8, 16, 30 s ; chaque escale à 30 s dans l'escale ; chaque site ; l'atlas, toutes les fiches ; carte, guide, réglages ; le son et tous ses évènements) en 390×844 (m) puis 1280×800 (t) : cadence comptée dans la page, définition du rendu, console (hors messages du pilote graphique), requêtes réseau, démarrage ; écrit `NN-nom.jpg`, `rapport.md`, `rapport.json`. `banc/planches.sh <dossier>/m` fabrique les planches-contact. Cadence : rendu logiciel, quatre cœurs partagés avec d'autres travaux : **indicative seulement**.
 - `banc/son-essai.mjs` (son, ci-dessus), `banc/globales.mjs` (liste des globales), `banc/reel.mjs` (ouverture en temps réel).
 
-**Parcours de fin de P1** (`auto`, 97 étapes : 4 d'accueil, 27 escales, 10 sites, 47 fiches, panneaux, son) comparé à celui d'avant P1 (85 étapes) — mesuré dans la même séance, quatre cœurs partagés avec les autres agents, rendu logiciel, donc **indicatif** :
+**Parcours final** (`auto` reconstruit après la reprise des trois autres agents ; 97 étapes : 4 d'accueil, 27 escales, 10 sites, 47 fiches, panneaux, son) comparé à celui d'avant P1 (85 étapes), même machine, quatre cœurs, rendu logiciel, donc **indicatif** :
 
-| Taille | Démarrage | Cadence médiane (min–max) avant → après | Console | Réseau |
-|---|---|---|---|---|
-| 390×844 | 754 → 936 ms | 15 (3,1–42) → 17,8 (11,2–41,6) i/s | 0 → 1 (voir ci-dessous) | 0 → 0 |
-| 1280×800 | 1 051 → 643 ms | 5,5 (2,2–21) → 6,5 (2,8–20,2) i/s | 0 → 1 | 0 → 0 |
+| Taille | Démarrage | Cadence médiane (min–max) avant → après | Console | Réseau | Contexte |
+|---|---|---|---|---|---|
+| 390×844 | 754 → 577 ms | 15 (3,1–42) → 15,6 (9,2–30,9) i/s | 0 → 0 | 0 → 0 | WebGL 2 (`LUX` actif) |
+| 1280×800 | 1 051 → 559 ms | 5,5 (2,2–21) → 6 (3,6–15,2) i/s | 0 → 0 | 0 → 0 | WebGL 2 |
 
-L'unique message de console est `net::ERR_FILE_NOT_FOUND` à l'ouverture de l'atlas : **huit fiches ajoutées par la faune n'ont pas de vignette** (`vampyro`, `tomopteris`, `enypniastes`, `limace`, `myxine`, `anguille`, `grenadier`, `amphipodes` : `IMAGES_VIGNETTES` n'en compte que 48 pour 47 fiches et 8 sites) ; `node vignettes.mjs` les recalcule (à lancer une fois la faune figée). Les captures et rapports sont dans le scratchpad (`p1/S/apres-parcours/{m,t}/rapport.md`, planches-contact `planches-{m,t}/`), ceux d'avant dans `p1/S/avant-parcours/`.
+La définition automatique descend à 0,52 (203×439 en portrait, 666×416 en paysage) dans les escales chargées de la Traversée (15 à 17, 24) : c'est le plancher du réglage, atteint aussi en P0. Le son : les 17 évènements répondent `true`, aucune exception. Les 55 vignettes (47 fiches, 8 sites) sont recalculées avec la lumière WebGL 2 et la nouvelle Plaine (`vignettes.mjs`, un navigateur par vignette : un navigateur gardé ouvert sur toute la liste se bloque parfois dans le pilote logiciel). Captures, rapports et planches-contact (`planches-m/`, `planches-t/`) : scratchpad `p1/S/final-parcours/` ; ceux d'avant : `p1/S/avant-parcours/`.
 
 
 ## P1 : voyage et interface (V)

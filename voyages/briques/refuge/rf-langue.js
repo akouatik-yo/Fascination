@@ -94,6 +94,8 @@
   }
   const SEUIL = 0.62;   // reconnu au-dessus
   let TAUX_DERIVE = 0.012;   // par mot entendu et compris, chez un juvénile
+  let TAUX_INNOVATION = 0.35;   // par naissance
+  let TAUX_VAGUE = 0.08;   // par jour de jeu et par village
 
   // une mutation phonétique (d'un seul cran) : la hauteur glisse surtout ; le contour, la durée, la répétition parfois ;
   // très rarement la dernière note tombe ou le genre passe au voisin (soupir ↔ ronron).
@@ -206,7 +208,7 @@
   // anciens noms (premier bouchon de la langue) → noms de l'esprit
   const ALIAS_ACTES = { 'appel-festin': 'appeler-festin', 'inviter-jeu': 'inviter', 'declarer-amour': 'aimer', pardon: 'pardonner', offrir: 'donner', enseigner: 'montrer', 'partir-voyage': 'quitter', 'creuser-ensemble': 'creuser', nommer: 'accueillir' };
   // objets venus de l'esprit qui ne sont pas des mots : ce qu'on dit à la place
-  const ALIAS_OBJETS = { chose: 'nouveau', 'la-bas': 'labas', amour: 'tendresse', bonjour: 'salut', doux: 'calme', bien: 'merci', tous: 'nous', cercle: 'nous', partir: 'voyage', regarder: 'regarde', debout: 'soleil', chant: 'chanter', joie: 'jouer' };
+  const ALIAS_OBJETS = { lune: 'nuit', etoile: 'nuit', chose: 'nouveau', 'la-bas': 'labas', amour: 'tendresse', bonjour: 'salut', doux: 'calme', bien: 'merci', tous: 'nous', cercle: 'nous', partir: 'voyage', regarder: 'regarde', debout: 'soleil', chant: 'chanter', joie: 'jouer' };
 
   // ───────────────────────── villages, lexiques, maîtrise ─────────────────────────
   const STYLE = {   // petites tendances de prononciation par village (appliquées à la création)
@@ -258,7 +260,8 @@
   function maitrise(c, concept) {
     if (!c || c.stade !== 'juvenile') return 1;
     const m = c.langue && c.langue.maitrise;
-    const parAge = clamp(((c.age || 0) - 0.5) / 5.5);
+    const adulte = (RF.societe && RF.societe.AGE_ADULTE) || 6;
+    const parAge = clamp(((c.age || 0) - 0.5) / (adulte * 0.9));
     if (!m) return Math.max(parAge, 0.15);
     return Math.max(parAge, m[concept] == null ? (m._base || 0) : m[concept]);
   }
@@ -340,7 +343,12 @@
     // 1. la suite de mots
     let mots = [];
     const vocatif = A.vocatif && cible && cible.nom;
-    if (acte === 'chanter') mots = (cadre.melodie && cadre.melodie.length ? cadre.melodie : ((langueDe(monde) || {}).villages || {})[villageDe(loc, monde)]?.refrain) || ['soleil', 'nous', 'nid'];
+    if (acte === 'chanter') {
+      // le chant du village (son refrain), où l'on glisse le mot du rite (« fruit », « nuit », « petit »…)
+      const refrain = (((langueDe(monde) || {}).villages || {})[villageDe(loc, monde)] || {}).refrain || ['soleil', 'nous', 'nid', 'tendresse'];
+      const ajout = (cadre.melodie || (cadre.objet ? [cadre.objet] : [])).map((m) => motDe(m, monde)).filter(Boolean);
+      mots = ajout.length ? [refrain[0], ajout[0], ajout[0], refrain[refrain.length - 1]] : refrain.slice(0, 4);
+    }
     else for (const m of A.mots) mots.push(m === '$objet' ? objet : m === '$lieu' ? lieu : m);
     if (cadre.negation && acte !== 'gronder' && acte !== 'refuser') mots.splice(Math.max(0, mots.length - 1), 0, 'non');
     const tete = A.tete === '$objet' ? objet : A.tete;
@@ -356,7 +364,7 @@
     }
     if (A.repete) { const r = elements.find((e) => e.mot === A.repete); if (r) elements.push(Object.assign({}, r)); }
     // 3. prosodie de l'acte
-    const P = { affirm: [0, 1, 1], question: [0, 1, 1], appel: [1, 1.25, 0.95], urgent: [1, 1.3, 0.85], doux: [-1, 0.78, 1.15], ferme: [-1, 1.1, 0.97], chant: [0, 0.9, 1.25] }[A.prosodie] || [0, 1, 1];
+    const P = { affirm: [0, 1, 1], question: [0, 1, 1], appel: [1, 1.25, 0.95], urgent: [1, 1.3, 0.85], doux: [-1, 0.78, 1.15], ferme: [-1, 1.1, 0.97], chant: [0, 0.9, 1.0] }[A.prosodie] || [0, 1, 1];
     const intens = clamp(cadre.intensite == null ? 0.5 : cadre.intensite);
     const tempo = tempoDe(loc) * P[2] * (juv ? 0.92 : 1) * (loc && loc.stade === 'ancien' ? 1.12 : 1);
     const sons = [], geste = [];
@@ -399,6 +407,7 @@
       village: villageDe(loc, monde), x: loc ? loc.x : 0, z: loc ? loc.z : 0, t: monde && monde.temps ? monde.temps.t : 0,
     };
     if (loc) loc._parole = { id: e.id, fin: e.t + e.duree };
+    if (monde) Object.defineProperty(e, '_monde', { value: monde, enumerable: false });   // le monde où l'on parle (entendre s'en sert)
     return e;
   }
 
@@ -413,7 +422,7 @@
   }
   function entendre(aud, enonce, options) {
     const o = options || {};
-    const monde = o.monde || RF.monde;
+    const monde = o.monde || enonce._monde || RF.monde;
     const R = { entendu: false, compris: false, confiance: 0, acte: enonce.acte, reaction: null, objet: enonce.objet, lieu: enonce.lieu, cible: enonce.cible, pourMoi: false, locuteur: enonce.locuteur, urgence: enonce.urgence || 0, mots: [] };
     if (!aud || aud.id === enonce.locuteur || !enonce.formes) return R;
     if (Number.isFinite(aud.x) && Number.isFinite(enonce.x) && !o.sansDistance) {
@@ -437,15 +446,16 @@
       // le geste aide (les gestes dérivent peu) : surtout les juvéniles qui apprennent
       if (!ok && mot[0] !== '@') {
         const g = (enonce.geste || []).find((x) => !x.posture && x.forme === FORMES_DE[mot]);
-        if (g && hasard() < (aud.stade === 'juvenile' ? 0.5 : 0.25)) ok = true;
+        if (g && hasard() < (aud.stade === 'juvenile' ? 0.5 : 0.25) + (R.pourMoi && enonce.cible ? 0.3 : 0)) ok = true;   // à qui l'on s'adresse regarde le geste
       }
-      R.mots.push({ mot, reconnu: ok, similarite: +s.toFixed(2) });
-      total++; if (ok) reconnus++;
+      const inconnu = !ok && mot[0] !== '@' && !connu;   // un mot que je n'ai jamais eu : il ne me fait pas mal comprendre la phrase
+      R.mots.push({ mot, reconnu: ok, similarite: +s.toFixed(2), inconnu: inconnu || undefined });
+      if (!inconnu) { total++; if (ok) reconnus++; }
       if (mot === tete) teteOk = ok;
-      if (!parMot.has(mot)) parMot.set(mot, { ok, babil: !!e.babil });
+      if (!parMot.has(mot)) parMot.set(mot, { ok, babil: !!e.babil, inconnu, forme: e.forme });
     }
-    R.confiance = total ? reconnus / total : 0;
-    R.compris = teteOk && R.confiance >= 0.5 || R.confiance >= 0.75;
+    R.confiance = total ? reconnus / total : (teteOk ? 0.5 : 0);   // rien que des mots inconnus : seul le mot de tête compte
+    R.compris = (teteOk && R.confiance >= 0.5) || R.confiance >= 0.75;
     if (R.compris) R.reaction = enonce.reaction;
     // apprentissage : maîtrise et adoption de la forme entendue
     if (o.apprendre !== false) apprendre(aud, enonce, parMot, R, monde);
@@ -459,6 +469,8 @@
     const p = prestige(loc);
     for (const [mot, S] of parMot) {
       if (mot[0] === '@') continue;
+      // une leçon ou un conte bien compris apprend le mot nouveau (celui de la découverte)
+      if (S.inconnu && R.compris && !S.babil && /^(montrer|raconter|indiquer)$/.test(enonce.acte)) { poser(aud, mot, S.forme, monde); continue; }
       if (!(S.ok || R.compris)) continue;   // compris par le contexte de la phrase : on apprend aussi
       if (S.babil) continue;                // on n'apprend pas du babil
       // maîtrise
@@ -506,7 +518,14 @@
     st.village = villageDe(parent, monde) || villageDe(enfant, monde);
     st.lex = {};
     st.maitrise = { _base: 0.1, calme: 0.5, tendresse: 0.5, nid: 0.4, petit: 0.4, oui: 0.3, non: 0.3 };
-    if (parent && parent.langue && parent.langue.lex) for (const [k, f] of Object.entries(parent.langue.lex)) if (hasard() < 0.6) st.lex[k] = f;
+    if (parent && parent.langue && parent.langue.lex) for (const [k, f] of Object.entries(parent.langue.lex)) if (hasard() < 0.75) st.lex[k] = f;
+    // en grandissant, un petit sur trois se fait sa propre façon de dire un mot (source lente de la dérive,
+    // indépendante du nombre de paroles) ; la famille la transmet ensuite à ses petits
+    if (hasard() < TAUX_INNOVATION) {
+      const mots = Object.keys(MOTS), k = mots[Math.floor(hasard() * mots.length)];
+      const fm = muter(forme(enfant, k, monde));
+      if (!conflit(fm, k, enfant, monde)) poser(enfant, k, fm, monde);
+    }
     return st;
   }
   // fusion : l'individu fusionné garde, pour chaque mot, la forme que la majorité des membres disait
@@ -519,7 +538,8 @@
     for (const k of mots) {
       const compte = new Map();
       for (const m of membres) { const f = forme(m, k, monde); compte.set(f, (compte.get(f) || 0) + 1); }
-      let mieux = null, n = -1; for (const [f, c] of compte) if (c > n) { mieux = f; n = c; }
+      const N = normeDe(monde, st.village) || {};
+      let mieux = null, n = -1; for (const [f, c] of compte) if (c > n || (c === n && f === N[k])) { mieux = f; n = c; }   // à égalité : la façon du village
       lex[k] = mieux;
     }
     st.lex = {}; for (const [k, f] of Object.entries(lex)) poser(fu, k, f, monde);
@@ -539,7 +559,7 @@
   // un mot pour une découverte : composé de deux mots connus (« fruit-soleil »), ou nouveau, toujours distinct
   function forger(monde, concept, bases, options) {
     monde = monde || RF.monde;
-    if (bases && !Array.isArray(bases)) { if (typeof bases === 'object' && !options) options = { village: villageDe(bases, monde) }; bases = null; }
+    if (bases && !Array.isArray(bases)) bases = null;   // (l'appelant peut passer la créature : le mot naît dans le village où l'on est)
     const L = langueDe(monde); if (!L) return null;
     const village = (options && options.village) || monde.village || 'foret';
     const V = L.villages[village] || L.villages.foret;
@@ -561,39 +581,82 @@
     return f;
   }
   // la norme de chaque village suit la majorité des adultes (examen toutes les 20 s de jeu, quelques mots à la fois)
-  let attente = 0, curseur = 0;
+  // La norme de chaque village suit l'usage des adultes. Le minuteur est rangé DANS le monde (monde.langue.minuteur) :
+  // plusieurs mondes simulés côte à côte avancent chacun le leur. Toutes les 20 s de jeu, chaque village examine
+  // tous ses mots ; au plus UN mot change par examen (pas de rafale), et seulement si la nouvelle forme est dite par
+  // assez de monde (au moins 3 adultes et 30 % d'entre eux, une seule famille ne suffit pas).
+  // Une « mode » des jeunes : de temps en temps (≈ 8 % par jour de jeu et par village), une façon de dire un mot
+  // — celle qu'ont inventée le plus de petits, sinon un glissement d'un cran — gagne les petits et les adultes ;
+  // les anciens gardent l'ancienne. La norme suit ensuite la majorité (ci-dessous). Ainsi la langue bouge même
+  // dans un village très bavard où les inventions isolées sont aussitôt gommées par l'usage.
+  function vagueDeJeunes(monde, v, V) {
+    const jour = Math.floor(monde.temps ? monde.temps.jour : 0);
+    if (V.jourVague == null) V.jourVague = jour;
+    if (jour <= V.jourVague) return;
+    V.jourVague = jour;
+    if (hasard() >= TAUX_VAGUE) return;
+    const gens = (monde.creatures || []).filter((c) => villageDe(c, monde) === v && !c._absent);
+    const jeunes = gens.filter((c) => c.stade === 'juvenile');
+    const compte = new Map();
+    for (const c of jeunes) for (const [k, f] of Object.entries((c.langue && c.langue.lex) || {})) if (MOTS[k] && f !== V.norme[k]) { const cle = k + ' ' + f; compte.set(cle, (compte.get(cle) || 0) + 1); }
+    let k = null, f = null, n = 0;
+    for (const [cle, x] of compte) if (x > n) { n = x; [k, f] = cle.split(' '); }
+    if (!k) {
+      const mots = Object.keys(MOTS);
+      for (let essai = 0; essai < 8 && !k; essai++) { const m = mots[Math.floor(hasard() * mots.length)], fm = muter(V.norme[m] || MOTS[m][0]); if (!conflit(fm, m, gens[0] || {}, monde)) { k = m; f = fm; } }
+    }
+    if (!k) return;
+    // tous l'adoptent, sauf le quart le plus âgé (qui garde l'ancienne façon)
+    const ages = gens.map((c) => c.age || 0).sort((a, b) => a - b), seuil = ages[Math.floor(ages.length * 0.75)] || Infinity;
+    for (const c of gens) if ((c.age || 0) < seuil) poser(c, k, f, monde);
+  }
   function pas(monde, dt) {
     monde = monde || RF.monde; if (!monde) return;
     const L = langueDe(monde); if (!L) return;
-    attente -= dt || 0; if (attente > 0) return; attente = 20;
+    L.minuteur = (Number.isFinite(L.minuteur) ? L.minuteur : 0) - (dt || 0);
+    if (L.minuteur > 0) return;
+    L.minuteur = 20;
     const parVillage = {};
     for (const c of monde.creatures || []) {
-      if (c.stade === 'juvenile') continue;
+      if (c.stade === 'juvenile' || c._absent) continue;
       const v = villageDe(c, monde); (parVillage[v] = parVillage[v] || []).push(c);
     }
     const concepts = Object.keys(MOTS).concat(Object.keys(L.extra || {}));
     for (const [v, gens] of Object.entries(parVillage)) {
-      const V = L.villages[v]; if (!V || gens.length < 3) continue;
-      for (let i = 0; i < 6; i++) {
-        const k = concepts[(curseur + i) % concepts.length];
-        const compte = new Map();
-        for (const c of gens) { const f = forme(c, k, monde); compte.set(f, (compte.get(f) || 0) + prestige(c)); }
-        let mieux = null, n = 0, tot = 0; for (const [f, x] of compte) { tot += x; if (x > n) { n = x; mieux = f; } }
-        if (mieux && mieux !== V.norme[k] && n / tot > 0.42 && (compte.get(V.norme[k]) || 0) < n * 0.75) {
-          const avant = V.norme[k];
-          // les écarts de chacun sont recalculés par rapport à la nouvelle norme
-          const formes = gens.concat((monde.creatures || []).filter((c) => c.stade === 'juvenile' && villageDe(c, monde) === v)).map((c) => [c, forme(c, k, monde)]);
-          V.norme[k] = mieux;
-          for (const [c, f] of formes) poser(c, k, f, monde);
-          V.historique.push({ concept: k, avant, apres: mieux, jour: monde.temps ? monde.temps.jour : 0 });
-          if (V.historique.length > 200) V.historique.splice(0, V.historique.length - 200);
-          if (RF.emit) RF.emit('langue', { quoi: 'norme', village: v, concept: k });
+      const V = L.villages[v]; if (!V || gens.length < 4) continue;
+      vagueDeJeunes(monde, v, V);
+      let choix = null;
+      const jour = monde.temps ? monde.temps.jour : 0, recents = new Set();
+      const dernier = V.historique.length ? V.historique[V.historique.length - 1].jour : -99;
+      if (jour - dernier < 1) continue;   // au plus un changement par jour et par village
+      for (let i = V.historique.length - 1; i >= 0 && jour - V.historique[i].jour < 20; i--) recents.add(V.historique[i].concept);
+      for (const k of concepts) {
+        if (!V.norme[k] || recents.has(k)) continue;   // un mot qui vient de changer se repose 20 jours
+        const poids = new Map(), nombre = new Map(), familles = new Map();
+        for (const c of gens) {
+          const f = forme(c, k, monde);
+          poids.set(f, (poids.get(f) || 0) + prestige(c)); nombre.set(f, (nombre.get(f) || 0) + 1);
+          if (!familles.has(f)) familles.set(f, new Set()); familles.get(f).add(c.famille || c.parent || c.id);
         }
+        let mieux = null, n = 0, tot = 0; for (const [f, x] of poids) { tot += x; if (x > n && f !== V.norme[k]) { n = x; mieux = f; } }
+        if (!mieux) continue;
+        const nb = nombre.get(mieux) || 0, actuel = poids.get(V.norme[k]) || 0;
+        if (nb < Math.max(3, 0.3 * gens.length) || familles.get(mieux).size < 2) continue;
+        const avance = n / tot - actuel / tot;   // la nouvelle forme doit dépasser l'ancienne
+        if (avance > 0.12 && (!choix || avance > choix.avance)) choix = { k, f: mieux, avance };
+      }
+      if (choix) {
+        const k = choix.k, avant = V.norme[k];
+        // les écarts de chacun sont recalculés par rapport à la nouvelle norme
+        const formes = (monde.creatures || []).filter((c) => villageDe(c, monde) === v).map((c) => [c, forme(c, k, monde)]);
+        V.norme[k] = choix.f;
+        for (const [c, f] of formes) poser(c, k, f, monde);
+        V.historique.push({ concept: k, avant, apres: choix.f, jour: monde.temps ? Math.round(monde.temps.jour * 10) / 10 : 0 });
+        if (V.historique.length > 200) V.historique.splice(0, V.historique.length - 200);
+        if (RF.emit) RF.emit('langue', { quoi: 'norme', village: v, concept: k });
       }
     }
-    curseur = (curseur + 6) % concepts.length;
   }
-
 
   // ───────────────────────── geste à un instant donné (pour l'esprit ou le rendu) ─────────────────────────
   // poids des 12 formes (ordre de RF.FORMES) et teinte à `t` secondes après le début de l'énoncé ; les poses
@@ -619,6 +682,6 @@
     nom, sonDuNom, nomCompose, forme, maitrise, similarite, muter, lire, ecrire,
     ACTES, ALIAS_ACTES, ALIAS_OBJETS, MOTS, FORMES_DE, TEINTE_DE, TEINTES, SEUIL, DR,
     graine(g) { graineH = g | 0; },
-    derive(x) { if (Number.isFinite(x)) TAUX_DERIVE = x; return TAUX_DERIVE; },
+    derive(x, naissance, vague) { if (Number.isFinite(x)) TAUX_DERIVE = x; if (Number.isFinite(naissance)) TAUX_INNOVATION = naissance; if (Number.isFinite(vague)) TAUX_VAGUE = vague; return { parMot: TAUX_DERIVE, parNaissance: TAUX_INNOVATION, parJour: TAUX_VAGUE }; },
   };
 })();

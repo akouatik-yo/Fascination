@@ -1,0 +1,58 @@
+// Usage : node banc/vues.mjs <new|auto> <m|t> <dossier>
+// Une dizaine de vues représentatives de l'interface (couverture, outils, atelier, parole du peintre, Prisme et ses trois volets,
+// Prisme sur place, notes), sur le banc déterministe ; erreurs console et requêtes réseau relevées dans _vues.json.
+import { chromium, ouvrir, VPS, URLS, capturer } from './lib.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const [, , version = 'new', vpn = 'm', sortie = '/tmp/vues'] = process.argv;
+const vp = VPS[vpn];
+mkdirSync(sortie, { recursive: true });
+const ev = (page, f, a) => page.evaluate(f, a);
+const tick = (page, n, dt = 100) => page.evaluate(([n, dt]) => window.__tick(n, dt), [n, dt]);
+const clic = (page, sel) => ev(page, (s) => document.querySelector(s).click(), sel);
+const lancer = (page, t, id) => ev(page, ([t, id]) => { document.querySelectorAll('#tabs button')[t].click(); document.querySelector('#list [data-scene=' + id + ']').click(); if (document.getElementById('confirmPage').open) document.getElementById('yesPage').click(); }, [t, id]);
+const browser = await chromium.launch();
+const log = [];
+const { ctx, page } = await ouvrir(browser, URLS[version], vp, { log });
+await ev(page, () => window.__reseed(777));
+const cap = (n) => { process.stderr.write(n + ' '); return capturer(page, `${sortie}/${vpn}-${n}.png`, vp); };
+const info = {};
+await tick(page, 30); await cap('01-couverture');
+await ev(page, () => document.querySelectorAll('#tabs button')[2].click()); await tick(page, 2); await cap('02-onglet-prisme');
+await clic(page, '#c-open-blank'); await tick(page, 20);
+await clic(page, '[data-open=toolPage]'); await tick(page, 2); await cap('03-outils');
+await clic(page, '#toolPage [data-tool=spray]'); await clic(page, '[data-open=toolPage]'); await tick(page, 2);
+const W = vp.width, H = vp.height;
+await ev(page, ([x, y]) => { window.__ptr('#sheet', 'pointerdown', x, y, { id: 3 }); }, [W * 0.5, H * 0.35]);
+await tick(page, 2, 33); await ev(page, ([x, y]) => window.__ptr('#sheet', 'pointermove', x, y, { id: 3 }), [W * 0.62, H * 0.4]);
+await tick(page, 2, 33); await ev(page, ([x, y]) => window.__ptr('#sheet', 'pointerup', x, y, { id: 3 }), [W * 0.62, H * 0.4]);
+await tick(page, 20); await cap('04-vaporisateur');
+await clic(page, '#btn-atelier'); await ev(page, () => document.querySelectorAll('#settings button')[2].click()); await tick(page, 2); await cap('05-atelier-confort');
+await clic(page, '#closeAt'); await tick(page, 2);
+await clic(page, '#btn-psy'); await tick(page, 5); await cap('06-prisme-sur-place');
+await clic(page, '#psy-close'); await tick(page, 2);
+await clic(page, '#btn-carnet'); await tick(page, 2);
+await lancer(page, 0, 'isle'); await tick(page, 200); await cap('07-isle-parole');
+info.parole = await ev(page, () => document.getElementById('parole').textContent);
+await clic(page, '#btn-carnet'); await tick(page, 2);
+await lancer(page, 2, 'fx0'); await tick(page, 60); await clic(page, '#btn-psy'); await tick(page, 3); await cap('08-prisme-lumiere');
+await clic(page, '#psy-tabs [data-vol=regie]'); await tick(page, 3); await cap('09-prisme-regie');
+await ev(page, () => window.__ptr('#psy-regie .rg-pad, #psy-regie button[data-cible^="pad:"]', 'pointerdown', 0, 0, { id: 9 })).catch(() => {});
+await clic(page, '#psy-tabs [data-vol=musique]'); await tick(page, 3); await cap('10-prisme-musique');
+await clic(page, '#psy-fold'); await tick(page, 3); await cap('11-prisme-replie');
+await clic(page, '#psy-close'); await tick(page, 2);
+await clic(page, '#btn-atelier'); await ev(page, () => document.querySelectorAll('#settings button')[0].click()); await clic(page, '#act-notes'); await tick(page, 4); await cap('12-notes');
+info.scroll = await ev(page, () => document.documentElement.scrollWidth > innerWidth);
+await clic(page, '#notes-ok'); await tick(page, 2);
+// Mon tableau : trois gestes notés, la frise, puis la séance rejouée sur une feuille neuve
+await clic(page, '#btn-carnet'); await tick(page, 2); await clic(page, '#c-open-blank'); await tick(page, 2);
+await ev(page, () => { if (document.getElementById('confirmPage').open) document.getElementById('yesPage').click(); }); await tick(page, 10);
+const traitV = async (pts, id) => { await ev(page, ([p, id]) => window.__ptr('#sheet', 'pointerdown', p[0], p[1], { id }), [pts[0], id]); for (const q of pts.slice(1)) { await tick(page, 1, 33); await ev(page, ([q, id]) => window.__ptr('#sheet', 'pointermove', q[0], q[1], { id }), [q, id]); } await tick(page, 1, 33); await ev(page, ([q, id]) => window.__ptr('#sheet', 'pointerup', q[0], q[1], { id }), [pts.at(-1), id]); };
+await traitV([[W * 0.2, H * 0.25], [W * 0.4, H * 0.28], [W * 0.6, H * 0.24], [W * 0.8, H * 0.3]], 11); await tick(page, 15);
+await clic(page, '#pans [data-p="4"]'); await traitV([[W * 0.25, H * 0.4], [W * 0.45, H * 0.45], [W * 0.7, H * 0.42]], 12); await tick(page, 15);
+await clic(page, '#pans [data-p="9"]'); await traitV([[W * 0.3, H * 0.55], [W * 0.5, H * 0.5], [W * 0.75, H * 0.56]], 13); await tick(page, 30);
+await clic(page, '#btn-atelier'); await ev(page, () => document.querySelectorAll('#settings button')[0].click()); await clic(page, '#act-tableau'); await tick(page, 6); await cap('13-mon-tableau');
+info.tableau = await ev(page, () => ({ elements: seance.elements.length, cmds: seance.elements.map((e) => e.d.cmds ? e.d.cmds.length : 0) }));
+await clic(page, '#mt-rejouer'); await tick(page, 8); await cap('14-rejoue-debut'); await tick(page, 80); await cap('15-rejoue-fin');
+await ctx.close(); await browser.close();
+writeFileSync(`${sortie}/_vues-${vpn}.json`, JSON.stringify({ log, info }, null, 1));
+console.log('\n', JSON.stringify({ messages: log.length, info }), log.slice(0, 8));

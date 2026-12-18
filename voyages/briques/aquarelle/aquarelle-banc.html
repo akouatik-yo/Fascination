@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aquarelle · banc</title>
+<style>
+:root{--encre:#173a33;--papier:#efe8da;--accent:#a4532b}
+html,body{margin:0;height:100%;background:#cfc6b4;font:14px/1.3 system-ui,sans-serif;color:var(--encre);overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#barre{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center;z-index:2}
+button,select{font:inherit;border:0;border-radius:999px;padding:8px 12px;background:rgba(239,232,218,.92);color:var(--encre);box-shadow:0 1px 4px #0003}
+button.on{background:var(--encre);color:var(--papier)}
+#info{position:fixed;left:10px;top:10px;z-index:2;background:rgba(239,232,218,.85);padding:6px 10px;border-radius:10px;max-width:70vw}
+</style>
+</head>
+<body>
+<canvas id="feuille"></canvas>
+<div id="info">Banc de la brique <b>aquarelle</b> : choisis un outil et touche la feuille.</div>
+<div id="barre">
+  <select id="papier"><option value="grain">Grain fin</option><option value="satin">Satiné</option><option value="torchon">Torchon</option></select>
+  <button data-a="neuve">Feuille neuve</button>
+  <button data-a="lavis">Lavis</button>
+  <button data-o="trait" class="on">Pinceau</button>
+  <button data-o="goutte">Goutte</button>
+  <button data-o="sel">Sel</button>
+  <button data-o="vapo">Vaporisateur</button>
+  <button data-o="gomme">Gomme</button>
+  <button data-a="frotter">Frotter</button>
+  <select id="encre"></select>
+  <button data-a="gauche">Pente ←</button><button data-a="droite">Pente →</button><button data-a="plat">À plat</button>
+  <button data-a="partition">Partition</button>
+  <button data-a="png">PNG</button>
+</div>
+<script src="aquarelle.js"></script>
+<script>
+'use strict';
+const F = AQUARELLE.creer(document.getElementById('feuille'), { grille: 384 });
+const $ = s => document.querySelector(s);
+let outil = 'trait', S = null, prec = null;
+for(const n of Object.keys(AQUARELLE.ENCRES)) $('#encre').insertAdjacentHTML('beforeend', `<option>${n}</option>`);
+$('#encre').value = 'cobalt';
+const neuve = () => { S = null; F.feuille({ papier: $('#papier').value }); };
+neuve();
+const uv = e => { const r = e.target.getBoundingClientRect(), q = F.moteur.screenToUV(e.clientX, e.clientY); return [q.u, 1 - q.v]; };
+const geste = (e, debut) => {
+  const [u, v] = uv(e), c = $('#encre').value;
+  if(outil === 'trait'){ if(prec) F.trait([prec, [u, v]], c, { largeur: .012, eau: .5, pigment: .8, pas: 0 }); prec = [u, v]; }
+  else if(outil === 'goutte' && debut) F.goutte(u, v, .03, { eau: .95, pigment: .8, charge: c });
+  else if(outil === 'sel') F.sel(u + (Math.random() - .5) * .03, v + (Math.random() - .5) * .03, { rayon: 1.2 + Math.random() * 1.6 });
+  else if(outil === 'vapo') F.vaporiser(u, v, { rayon: .07, eau: .6 });
+  else if(outil === 'gomme'){ if(prec) F.gomme(prec[0], prec[1], u, v, { rayon: .012 }); prec = [u, v]; }
+};
+const cv = document.getElementById('feuille');
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); prec = null; F.retenir(); geste(e, true); });
+cv.addEventListener('pointermove', e => { if(e.buttons) geste(e, false); });
+cv.addEventListener('pointerup', () => { prec = null; });
+document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { outil = b.dataset.o; document.querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x === b)); });
+const actions = {
+  neuve,
+  lavis: () => F.lavis(g => { g.fillRect(0, 0, 1, 1); }, $('#encre').value, { eau: .08, densite: .5 }),
+  frotter: () => { F.retenir(); F.frotterGomme(); },
+  gauche: () => F.pente(-.4, -.2), droite: () => F.pente(.4, -.2), plat: () => F.pente(0, 0),
+  png: () => F.png(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'aquarelle.png'; a.click(); }),
+  partition: () => {
+    neuve();
+    const fmt = F.format();
+    S = F.partition([
+      { nom: 'Le ciel', charge: 'azur', eau: .08, duree: 5, dessin: g => g.fillRect(0, 0, 1, .62) },
+      { nom: 'Le soleil réservé, le miel autour', charge: 'miel', eau: .05, duree: 5, flou: .04, dessin: (g, f) => { g.beginPath(); g.ellipse(.7, .25, .22 * f.rx, .22 * f.ry, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(.7, .25, .07 * f.rx, .07 * f.ry, 0, 0, 7); g.fill(); } },
+      { nom: 'Les collines', charge: 'vert', eau: .06, duree: 6, dessin: g => { g.beginPath(); g.moveTo(0, .6); for(let x = 0; x <= 1.01; x += .02) g.lineTo(x, .55 + .05 * Math.sin(x * 9)); g.lineTo(1, 1); g.lineTo(0, 1); g.fill(); } },
+      { nom: 'La pente', duree: 6, pente: [0, -.3], apres: F => { for(let k = 0; k < 8; k++) F.goutte(Math.random(), .6 + Math.random() * .3, .025, { eau: .95, pigment: .9, charge: 'pin' }); } },
+      { nom: 'Le sel', duree: 6, apres: F => { for(let k = 0; k < 16; k++) F.sel(Math.random(), .62 + Math.random() * .35); } },
+    ], { surPasse: q => { $('#info').textContent = q.nom; } });
+  },
+};
+document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => actions[b.dataset.a]());
+addEventListener('resize', () => F.redimensionner());
+let avant = performance.now();
+(function boucle(t){ requestAnimationFrame(boucle); const dt = Math.min(.1, (t - avant) / 1000); avant = t; if(S && S.active) S.update(dt); F.avancer(dt); })(avant);
+</script>
+</body>
+</html>

@@ -7,9 +7,10 @@
 // ============================================================================
 let lastNow = performance.now(), lastDiag = 0, probeT = 0, sleepCount = 0, cUiT = 0;
 function frame(now){
-  requestAnimationFrame(frame);
-  const dt = Math.min((now - lastNow) / 1000, 0.12); lastNow = now;if(!engine||$('guide').open||$('confirmPage').open||document.hidden||!state.opened||!$("c-cover").classList.contains("closed")) return;
+  requestAnimationFrame(frame); psyGarde();
+  const dt = Math.min((now - lastNow) / 1000, 0.12); lastNow = now; mtMaj(dt);if(!engine||$('guide').open||$('confirmPage').open||document.hidden||!state.opened||!$("c-cover").classList.contains("closed")) return;
   if(dt > 0) state.fps += ((1 / dt) - state.fps) * 0.06;
+  qualiteVeille(dt);
   if(chutes.open){
     const e = chutes.engine;
     if(e && e.simW){
@@ -32,13 +33,14 @@ function frame(now){
     }
     return;
   }
+  Ambience.maj(dt); parolePeintre(dt); if(Psy.active) psyVivant(dt);
   if(engine.sleeping&&!engine.queue.length&&!state.study?.active&&!CARNET.contemplation&&!CARNET.active?.startsWith("p")&&!state.cycle&&!Psy.active&&mode==='idle'&&engine.lastView===[engine.zoom,engine.panX,engine.panY,engine.resW,engine.resH,state.userTiltX,state.userTiltY].join())return;
   engine.lastView=[engine.zoom,engine.panX,engine.panY,engine.resW,engine.resH,state.userTiltX,state.userTiltY].join();
   if(state._prevDry !== state.drying){ state._prevDry = state.drying; engine.wake(); }
   const activeStudy = !!(state.study && state.study.active && !state.study.paused);
   const tx = activeStudy ? state.studyTiltX : state.userTiltX;
   const ty = activeStudy ? state.studyTiltY : state.userTiltY;
-  const ease = 1 - Math.exp(-dt * (tiltDrag ? 26 : 6));
+  const ease = 1 - Math.exp(-dt * (inclin.valeur().doigt ? 26 : 6));
   engine.tiltX += (tx - engine.tiltX) * ease; engine.tiltY += (ty - engine.tiltY) * ease;
   if(Math.abs(tx - engine.tiltX) + Math.abs(ty - engine.tiltY) > 0.01) engine.wake();
   updateBead();
@@ -83,9 +85,20 @@ function frame(now){
   if(now - lastDiag > 600 && !$('notes-bg').classList.contains('hidden')){ lastDiag = now; updateDiag(); }
 }
 
+// Qualité adaptative (C2) : si la feuille peine (moins de 22 images/s pendant 5 s de travail, peintre ou geste), on propose
+// une fois de passer en « Fluide » (AQ_APPAREIL.conseil, aq-moteur.js) ; la grille change à la feuille suivante.
+let qualiteT = 0, qualiteDit = false;
+function qualiteVeille(dt){
+  if(qualiteDit || state.quality === 'low' || state.paused) return;
+  const travail = (state.study && state.study.active) || mode === 'paint' || (Psy.active && Psy.show);
+  if(!travail){ qualiteT = 0; return; }
+  const conseil = typeof AQ_APPAREIL !== 'undefined' && AQ_APPAREIL.conseil ? AQ_APPAREIL.conseil(state.fps) : (state.fps < 22 ? 'low' : null);
+  qualiteT = conseil === 'low' ? qualiteT + dt : 0;
+  if(qualiteT > 5){ qualiteDit = true; ask('La feuille peine sur cet appareil. Passer en « Fluide » pour les prochaines feuilles ?', () => { state.quality = 'low'; syncSeg('seg-qual', 'low'); toast('Fluide : la grille légère vaut dès la prochaine feuille.', null, 2600); }); }
+}
 function showFallback(err){
-  $('fallback-msg').textContent = 'La boîte en fer ne peut pas s’ouvrir ici : ' + (err && err.message ? err.message : err);
-  $('fallback').classList.add('show'); $('lid').style.display = 'none';
+  $('fallback-msg').textContent = 'Aquarêve ne peut pas s’ouvrir ici : ' + (err && err.message ? err.message : err);
+  $('fallback').classList.add('show');
 }
 function boot(){
   buildBox();
@@ -93,6 +106,9 @@ function boot(){
     engine = new Engine($('sheet'), { maxUndo: IS_MOBILE ? 2 : 3, maxDim: maxDimFor() });
   } catch(err){ showFallback(err); return; }
   sound = new Sound();
+  // chaque goutte posée sur la feuille principale (peintre, pipette, vaporisateur) fait un « plic » dans la rivière
+  const enfiler = engine.enqueue.bind(engine);
+  engine.enqueue = function(cmd){ if(cmd && cmd.mode === 1 && Ambience.bus) Ambience.goutte(Math.min(1, (cmd.radius || 4) / 14)); if(seance.geste) seanceNoter(cmd); return enfiler(cmd); };
   engine.initSheet(sheetOptions());
   syncSlider('water'); syncSlider('pig'); syncSlider('size'); syncSeg('seg-paper', state.paper); syncSeg('seg-qual', state.quality);
   refreshUI(); updateBead();
@@ -104,19 +120,9 @@ function boot(){
     selectWater(); sound.unlock(); sound.drop(0.25); vibrate(6);
     toast('Pinceau rincé : eau claire, pointe propre.', null, 1600);
   });
-  $('lid-open').addEventListener('click', () => {
-    $('lid').classList.add('open'); sound.unlock(); sound.clack(); state.opened = true;
-    startStudy('blue', true);
-    setTimeout(() => { const l = $('lid'); if(l) l.style.display = 'none'; }, 950);
-  });
-  $('lid-leaves').addEventListener('click', () => {
-    $('lid').classList.add('open'); sound.unlock(); sound.clack(); state.opened = true;
-    startStudy('leaves', true);
-    setTimeout(() => { const l = $('lid'); if(l) l.style.display = 'none'; }, 950);
-  });
   window.addEventListener('resize', () => { if(chutes.open && chutes.engine) chutes.engine.resizeCanvas(); else if(engine) engine.resizeCanvas(); });
   window.addEventListener('orientationchange', () => { setTimeout(() => { if(engine && !chutes.open) engine.resizeCanvas(); }, 240); });
   initCarnet();
-  initPsy();front();
+  initPsy();front();initSeance();
   requestAnimationFrame(frame);
 }

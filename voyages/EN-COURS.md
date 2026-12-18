@@ -10,7 +10,7 @@ maj : 18/12/2026 07:50 (Paris)
 - **Lot 7 livré** (560b0f4, 18/12 4 h 15) : Résonance autonome 9,8 Mo poussé et envoyé, feux d'artifice envoyés, planches envoyées. 40 images générées à 3 h 42 (lot 7 + Abysses).
 - **Abysses livrée** (e1c71ab, 18/12 vers 7 h 55) : autonome 9,1 Mo poussé et envoyé avec les planches.
 - **Arachnofolies** (reçu « Dentelles », 18/12 11 h 38) : plan au scratchpad `arachno/PLAN.md`, brief `arachno/BRIEF.md` ; vague 1 (11 h 55) agents T et N ; vague 2 (11 h 58, en parallèle) : E (espèces, songe Iris) et I (interface, fiches, harpe, écoute) ; vague 3 : S (son, lumière, images, parcours) lancée à 12 h 58 ; T, I, E, N commités (a378598, d5419ae, 46871ad, 51860f0) ; N relancé (cloche de l'argyronète, coupe de l'atype, décors). 15 images en file (`codex/images/arachno/`), relance à 14 h 12.
-- **Aquarêve** : P0 commité ; agents M (moteur, tableaux, brique `aquarelle/`, Opus élevé) et I (interface, son, Prisme et régie, brique `inclinaison/`, Opus moyen) lancés le 18/12 vers 11 h 15 ; plan au scratchpad `aquareve/PLAN.md`.
+- **Aquarêve livré** (18/12 13 h 30) : autonome 2,27 Mo poussé ; briques `aquarelle/` et `inclinaison/`.
 - Nuit en autonomie terminée : attendre les retours du commanditaire (choix par défaut d'Abysses à confirmer).
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
@@ -25,6 +25,7 @@ maj : 18/12/2026 07:50 (Paris)
 | Résonance (lot 7) | `briques/resonance` | un seul module son et lumière (Écouter, Éclairer, Jouer), 7 lieux, 37 visions + Observatoire, régie et compositeur génériques branchés, Fusion sur l'écran de scène | non essayé sur tablette ; son non écouté ; Orbites fige ~3 s à l'ouverture ; MilkDrop et régie plein écran lents en grand format (rendu logiciel) |
 | Régie, Son (génériques) | `briques/regie`, `briques/son` | pads, A/B, Prise, clavier, MIDI ; analyse musicale, 12 musiques, sortie commune | MIDI réel non essayé ; son non écouté |
 | Abysses | `briques/abysses` | Traversée 27 escales (descente, noir habité, saumure, baleine, éponges, fosse), Exploration 10 sites, atlas 47 fiches, lumière WebGL 2, régie des songes, Mon voyage | non essayé sur tablette ; son non écouté ; nouvelles fiches de poissons pauvres (silhouettes grises) ; bractées du siphonophore un peu blanches en 1280 |
+| Aquarêve | `briques/aquareve` | 27 pages peintes en direct, Prisme (lumière, régie, musique), motifs, Mon tableau, peintre qui parle, rivière | non essayé sur tablette ; son non écouté ; capteur et MIDI non essayés |
 | Astéria II (lot 6) | `briques/asteria` | livré : 29 destinations, interface unique, cadres et instruments générés, cartes de Nyx, nébuleuses préservées, 14,6 Mo | non essayé sur tablette ; son non écouté ; tirage commun adopté par aucune scène |
 
 ## 3. Attendu du commanditaire

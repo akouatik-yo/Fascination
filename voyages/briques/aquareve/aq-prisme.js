@@ -1,5 +1,6 @@
 'use strict';
-// aq-prisme.js — mode psychédélique : trois tableaux de lumière (spectacle) et atelier libre.
+// aq-prisme.js — Prisme : trois tableaux de lumière (spectacle), atelier libre (charges, iridescent), lumière posée sur la feuille
+// en cours (bouton Prisme), régie en direct (../regie/regie.js), lumière qui pulse sur la musique (../son/analyse-son.js, musiques.js).
 // Script classique (pas de module, pas d'IIFE) : les déclarations de premier niveau sont partagées entre tous les fichiers.
 // Dépend de : aq-carnet.js
 // ============================================================================
@@ -232,11 +233,12 @@ Psy.update = function(dt){
 };
 Psy.uniforms = function(){
   const p = this.post;
-  return { uRes:[engine.resW, engine.resH], uTime:p.time, uAmount:p.amount, uChroma:p.chroma, uPulse:p.pulse,
-    uHalo:p.halo, uKaleido:p.kaleido ? 1 : 0, uMirror:p.mirror ? 1 : 0, uFlow:p.flow ? 1 : 0,
+  const m = psyMod, g = psyRegieNiveau;
+  return { uRes:[engine.resW, engine.resH], uTime:p.time, uAmount:Math.min(1, p.amount * g + m.amount), uChroma:Math.min(1, p.chroma + m.chroma), uPulse:Math.min(1, p.pulse + m.pulse),
+    uHalo:Math.min(1, p.halo + m.halo), uKaleido:p.kaleido ? 1 : 0, uMirror:p.mirror ? 1 : 0, uFlow:p.flow ? 1 : 0,
     uSat:p.sat, uVignette:p.vignette, uSides:p.sides };
 };
-function psyOpenPanel(){ $('psy-panel').classList.add('show'); document.body.classList.add('psy-open'); }
+function psyOpenPanel(){ if(state.hidden) unveil(); clearTimeout(hideLater); majDockH(); $('psy-panel').classList.add('show'); $('psy-panel').classList.remove('replie'); document.body.classList.add('psy-open'); psyRegieClavier(); }
 function startPsyShow(){
   try { if(state.study && state.study.cleanup) state.study.cleanup(); } catch(e){}
   interruptStudy();
@@ -282,7 +284,9 @@ function psyPrev(){
   if(Psy.dirty) ask('Ta peinture sera remplacée par le tableau précédent. Continuer ?', go); else go();
 }
 function setPsyCharge(name){
-  if(name!=="iris")rainbow=false;Psy.charge = name; state.loadVec = psyCharge(name); state.loadStrength = 1; state.pigId = state.loadVec.indexOf(Math.max(...state.loadVec));
+  // Iridescent (l'ancien « Pinceau iridescent », fondu dans l'atelier) : une teinte nouvelle à chaque trait
+  if(name === 'iridescent'){ setPsyCharge('iris'); rainbow = true; Psy.charge = 'iridescent'; state.loadName = 'iridescent'; refreshUI(); psyButtons(); psySay('Iridescent : chaque trait prend une teinte nouvelle.'); return; }
+  rainbow=false;Psy.charge = name; state.loadVec = psyCharge(name); state.loadStrength = 1; state.pigId = state.loadVec.indexOf(Math.max(...state.loadVec));
   state.tool = 'brush'; state.loadName = 'charge ' + name; refreshUI(); psyButtons();
   psySay('Charge « ' + name + ' » prête : ' + Object.keys(PSY_CHARGES[name] || {}).map(i => PIGMENTS[Number(i)].code).join(' + ') + '.');
 }
@@ -301,16 +305,164 @@ function initPsy(){
   $('psy-amount').addEventListener('input', e => { Psy.post.amount = Number(e.target.value) / 100; $('psy-amount-v').textContent = e.target.value; });
   $('psy-speed').addEventListener('input', e => { $('psy-speed-v').textContent = e.target.value; });
   $('psy-sides').addEventListener('input', e => { Psy.post.sides = Number(e.target.value); $('psy-sides-v').textContent = e.target.value; psyButtons(); });
-  $('psy-close').addEventListener('click', () => { $('psy-panel').classList.remove('show'); psyShowStatus(false); document.body.classList.remove('psy-open'); });
+  $('psy-close').addEventListener('click', () => { $('psy-panel').classList.remove('show', 'replie'); psyShowStatus(false); document.body.classList.remove('psy-open'); psyRegieClavier(); });
   $('btn-psy').addEventListener('click', () => {
-    if(Psy.active){
-      $('psy-panel').classList.toggle('show');
-      const on = $('psy-panel').classList.contains('show');
-      psyShowStatus(on);
-      document.body.classList.toggle('psy-open', on);
-    }
-    else {cOpen();tab(2);}
+    if(!Psy.active){ psyEnPlace(); return; }
+    const on = !$('psy-panel').classList.contains('show') || $('psy-panel').classList.contains('replie');
+    if(on) psyOpenPanel(); else $('psy-close').click();
+    psyShowStatus(on);
   });
+  document.querySelectorAll('#psy-tabs [data-vol]').forEach(b => b.addEventListener('click', () => psyVolet(b.dataset.vol)));
+  $('psy-fold').addEventListener('click', () => psyReplier(!$('psy-panel').classList.contains('replie')));
+  document.querySelector('#psy-panel .psy-tete h3').addEventListener('click', () => psyReplier(!$('psy-panel').classList.contains('replie')));
+  initPsyMusique();
   $('c-open-psy').addEventListener('click', () => { cClose(); startPsyShow(); });
   psyButtons();
 }
+
+// ---------- le panneau : trois volets, repliable (en portrait, un tiroir bas qui laisse voir la feuille) ----------
+function psyVolet(v){
+  document.querySelectorAll('#psy-tabs [data-vol]').forEach(b => { b.classList.toggle('chosen', b.dataset.vol === v); b.setAttribute('aria-pressed', b.dataset.vol === v); });
+  document.querySelectorAll('#psy-panel .psy-vol').forEach(el => { el.hidden = el.dataset.vol !== v; });
+  if(v === 'regie') psyRegie();
+  psyOpenPanel();
+}
+function psyReplier(on){ if(!$('psy-panel').classList.contains('show')) return; $('psy-panel').classList.toggle('replie', !!on); psyRegieClavier(); }
+// Prisme sur place : la lumière se pose sur la feuille en cours (le peintre continue s'il peignait), sans rien effacer.
+function psyEnPlace(){
+  if(!state.opened){ startPsyAtelier(); return; }
+  Psy.active = true; Psy.show = false; Psy.paused = false; Psy.dirty = false; Psy.log = [];
+  psyPost(PSY_POST_DEFAULT[0]); psyStatus('<b>Prisme</b> · sur ta feuille');
+  psyOpenPanel(); psyShowStatus(true);
+  psySay('La lumière se pose sur ta feuille : choisis un effet, une charge, ou joue la régie.');
+}
+
+// ---------- la régie en direct (brique ../regie/regie.js) ----------
+// Les pads sont des éclairages (réglages du post-traitement, mélangés en fondu par ../regie/etats.js) et des gestes
+// qui font tomber la couleur sur la feuille vivante. Niveau général et noir général agissent sur l'écran.
+let psyRegieObj = null, psyRegieNiveau = 1;
+const PSY_ECLAIRAGES = [
+  { id:'noeud', nom:'Le nœud', couleur:'#9a6ec4', etat:PSY_POST_DEFAULT[0] },
+  { id:'riviere', nom:'La rivière', couleur:'#3f7f96', etat:PSY_POST_DEFAULT[1] },
+  { id:'jardin', nom:'Le jardin', couleur:'#a33d72', etat:PSY_POST_DEFAULT[2] },
+  { id:'nue', nom:'L’eau nue', couleur:'#c9b48a', etat:{ kaleido:false, mirror:false, sides:6, flow:false, chroma:0.05, pulse:0.05, halo:0.1, amount:0.08, sat:0.15, vignette:0.35 } },
+  { id:'neon', nom:'Néon', couleur:'#2f7f6e', etat:{ kaleido:false, mirror:false, sides:6, flow:false, chroma:0.9, pulse:0.6, halo:0.9, amount:0.85, sat:0.85, vignette:0.6 } },
+  { id:'rosace', nom:'Rosace', couleur:'#a56a3a', etat:{ kaleido:true, mirror:true, sides:12, flow:false, chroma:0.55, pulse:0.35, halo:0.6, amount:0.75, sat:0.45, vignette:0.75 } },
+  { id:'maree', nom:'Marée', couleur:'#1d4f8a', etat:{ kaleido:false, mirror:true, sides:6, flow:true, chroma:0.5, pulse:0.2, halo:0.4, amount:0.55, sat:0.35, vignette:0.7 } },
+  { id:'braises', nom:'Braises', couleur:'#a83f2e', etat:{ kaleido:true, mirror:false, sides:5, flow:false, chroma:0.3, pulse:0.7, halo:0.95, amount:0.7, sat:0.75, vignette:0.95 } }
+];
+const PSY_GESTES = [
+  { id:'cristal', nom:'Gouttes de cristal', sous:'geste', declencher(){ for(let i=0;i<8;i++) psyDrop(0.2+Math.random()*0.6, 0.2+Math.random()*0.6, 2+Math.random()*3, { water:0.7, pig:0.25, load:psyCharge('cristal'), delay:i*90 }); psySay('Des points de cristal tombent dans la lumière.'); } },
+  { id:'aureoles', nom:'Auréoles', sous:'geste', declencher(){ for(let i=0;i<9;i++) psyDrop(0.22+Math.random()*0.56, 0.22+Math.random()*0.56, 4+Math.random()*5, { water:0.98, pig:0, load:ZERO12, delay:i*140 }); psySay('Des gouttes claires repoussent le pigment.'); } },
+  { id:'lavis', nom:'Une vague de couleur', sous:'geste', declencher(){ const c = Object.keys(PSY_CHARGES)[Math.floor(Math.random()*8)], y = 0.2 + Math.random()*0.5; psyRect([0.05, y, 0.95, y + 0.16], { water:0.08, wr:0.4, fill:psyCharge(c), pr:0.3 }); psySay('Une vague « ' + c + ' » traverse la feuille.'); } },
+  { id:'coulure', nom:'Coulure', sous:'geste', declencher(){ const x = Math.random() < 0.5 ? -0.32 : 0.32; inclin.regler(x, -0.2); setTimeout(() => inclin.regler(0, 0), 4500); psySay('La feuille penche : la couleur coule.'); } }
+];
+function psyRegie(){
+  if(psyRegieObj || typeof REGIE === 'undefined') return psyRegieObj;
+  try {
+    psyRegieObj = REGIE.creer({
+      hote: $('psy-regie'), cle: 'voyages-aquareve', midi: true, clavier: true,
+      regles: { kaleido:'bascule', mirror:'bascule', flow:'bascule', sides:'bascule' },
+      etats: () => [...PSY_ECLAIRAGES, ...PSY_GESTES],
+      capturer: () => { const p = Psy.post, o = {}; for(const k of ['kaleido','mirror','sides','flow','chroma','pulse','halo','amount','sat','vignette']) o[k] = p[k]; return o; },
+      appliquer: (etat, info) => {
+        if(!Psy.active) psyEnPlace();
+        for(const k in etat) Psy.post[k] = etat[k];
+        psyRegieNiveau = info.general;
+        $('psy-noir').classList.toggle('show', !!info.noir);
+        psyButtons();
+      },
+      surAppel: (pad) => { if(pad && pad.nom && !pad.declencher) psyStatus('<b>Régie</b> · ' + pad.nom); }
+    });
+  } catch(e){ psyRegieObj = null; }
+  psyRegieClavier();
+  return psyRegieObj;
+}
+// le clavier de la régie n'écoute que si son volet est ouvert et déplié (sinon les touches restent celles de l'atelier)
+function psyRegieActif(){ const p = $('psy-panel'); return !!psyRegieObj && p.classList.contains('show') && !p.classList.contains('replie') && !document.querySelector('#psy-panel .psy-vol[data-vol=regie]').hidden; }
+function psyRegieClavier(){ if(psyRegieObj) psyRegieObj.activer(psyRegieActif()); }
+
+// ---------- la lumière qui pulse sur la musique ----------
+// Sources : musique de l'appareil (../son/musiques.js, séquenceur), un fichier, le micro. Analyse en direct (../son/analyse-son.js) :
+// les graves gonflent la pulsation, les attaques font flamber le halo et avancer le temps de la lumière ; sur les temps forts,
+// une goutte de cristal tombe (une toutes les 0,45 s au plus).
+const psyMod = { pulse:0, halo:0, chroma:0, amount:0 };
+const psyMusique = { src:null, d:null, seq:null, noeud:null, flux:null, bus:null, t:0, derGoutte:0, phase:0 };
+const PSY_STYLES = ['intime', 'cosmic', 'cathedral', 'house'];
+function initPsyMusique(){
+  const boite = $('psy-styles');
+  if(typeof MUSIQUES !== 'undefined') boite.innerHTML = MUSIQUES.STYLES.filter(x => PSY_STYLES.includes(x.id)).map(x => '<button class="pbtn" data-style="' + x.id + '">' + x.nom + ' · ' + x.bpm + '</button>').join('');
+  boite.hidden = true;
+  boite.querySelectorAll('[data-style]').forEach(b => b.addEventListener('click', () => psyMusiqueSource('appareil', b.dataset.style)));
+  document.querySelectorAll('#psy-sources [data-src]').forEach(b => b.addEventListener('click', () => {
+    if(b.dataset.src === 'fichier') $('psy-file').click(); else psyMusiqueSource(b.dataset.src);
+  }));
+  $('psy-file').addEventListener('change', e => { const f = e.target.files[0]; if(f) psyMusiqueSource('fichier', f); e.target.value = ''; });
+  $('psy-react').addEventListener('input', e => { $('psy-react-v').textContent = e.target.value; });
+}
+function psyMusiqueArreter(){
+  const m = psyMusique;
+  try { m.seq?.arreter(); } catch(e){} try { m.noeud?.stop?.(); } catch(e){} try { m.flux?.getTracks().forEach(t => t.stop()); } catch(e){}
+  try { m.d?.detruire(); } catch(e){} try { m.bus?.disconnect(); } catch(e){}
+  Object.assign(m, { src:null, d:null, seq:null, noeud:null, flux:null, bus:null });
+  Object.assign(psyMod, { pulse:0, halo:0, chroma:0, amount:0 });
+  $('psy-tempo').textContent = '—'; $('psy-beat').style.transform = '';
+  document.querySelectorAll('#psy-sources [data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === 'aucune'));
+}
+async function psyMusiqueSource(src, quoi){
+  psyMusiqueArreter();
+  document.querySelectorAll('#psy-sources [data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+  $('psy-styles').hidden = src !== 'appareil';
+  if(src === 'aucune') return;
+  sound.unlock(); const ctx = sound.ctx;
+  if(!ctx || typeof ANALYSE_SON === 'undefined'){ toast('Le son n’est pas disponible sur cet appareil.', null, 2400); return; }
+  if(!Psy.active) psyEnPlace();
+  const m = psyMusique; m.src = src;
+  try {
+    if(src === 'micro'){
+      if(!navigator.mediaDevices?.getUserMedia) throw new Error('micro indisponible');
+      m.flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      m.bus = ctx.createMediaStreamSource(m.flux);          // écouté, jamais renvoyé aux haut-parleurs
+      psySay('J’écoute la pièce : la lumière suit ce qu’elle entend.');
+    } else {
+      m.bus = ctx.createGain(); m.bus.gain.value = 0.85; m.bus.connect(sound.out || ctx.destination);
+      if(src === 'appareil'){
+        if(typeof MUSIQUES === 'undefined') throw new Error('musiques absentes');
+        m.seq = MUSIQUES.sequenceur(ctx, m.bus);
+        const st = quoi || 'intime';
+        m.seq.jouer({ style: st, couches: (t) => ({ kick: t > 4, snare: t > 12, hat: t > 8, bass: true, pad: true, arp: t > 16, stab: false, energy: 0.55 + 0.25 * Math.sin(t / 9) }), boucle: 64 });
+        document.querySelectorAll('#psy-styles [data-style]').forEach(b => b.classList.toggle('on', b.dataset.style === st));
+        psySay('La musique de l’appareil commence ; la lumière la suit.');
+      } else {
+        const buf = await ctx.decodeAudioData(await quoi.arrayBuffer());
+        if(psyMusique.src !== 'fichier') return;
+        m.noeud = ctx.createBufferSource(); m.noeud.buffer = buf; m.noeud.loop = true; m.noeud.connect(m.bus); m.noeud.start();
+        psySay('« ' + quoi.name.replace(/\.[^.]+$/, '') + ' » : la lumière suit ta musique.');
+      }
+    }
+    m.d = ANALYSE_SON.direct(ctx, { entree: m.bus });
+  } catch(e){ toast('Musique indisponible : ' + (e.message || e), null, 3000); psyMusiqueArreter(); }
+}
+// à chaque image (aq-boucle.js), tant que Prisme est actif
+function psyVivant(dt){
+  const m = psyMusique; if(!m.d){ return; }
+  m.t += dt; if(m.t < 1 / 30) return; const pas = m.t; m.t = 0;
+  let f; try { f = m.d.echantillonner(sound.ctx.currentTime); } catch(e){ return; }
+  const k = Number($('psy-react').value) / 100, amort = (x) => x * Math.exp(-pas * 5);
+  psyMod.pulse = Math.max(amort(psyMod.pulse), k * 0.55 * Math.min(1, (f.graves || 0) * 2.2));
+  psyMod.halo = Math.max(amort(psyMod.halo), k * 0.5 * (f.attaque || 0));
+  psyMod.chroma = Math.max(amort(psyMod.chroma), k * 0.3 * Math.min(1, (f.aigus || 0) * 3));
+  psyMod.amount = Math.max(amort(psyMod.amount), k * 0.2 * (f.attaque || 0));
+  if(f.attaque) Psy.post.time += 0.12 * k * f.attaque;
+  const pouls = m.d.pouls ? m.d.pouls() : null, ph = m.d.phase ? m.d.phase(sound.ctx.currentTime) : 0;
+  $('psy-beat').style.transform = 'scale(' + (1 + 0.6 * Math.pow(1 - (ph || 0), 3)).toFixed(3) + ')';
+  $('psy-tempo').textContent = pouls && pouls.bpm ? Math.round(pouls.bpm) + ' temps par minute' : (f.silence ? 'silence' : 'j’écoute…');
+  const t = sound.ctx.currentTime;
+  if($('psy-drops').checked && f.attaque > 0.55 && t - m.derGoutte > 0.45 && engine && !state.paused){
+    m.derGoutte = t;
+    const c = ['cristal','neon','orchidee','aurore'][Math.floor(Math.random()*4)];
+    psyDrop(0.18 + Math.random()*0.64, 0.18 + Math.random()*0.64, 1.6 + 3 * f.attaque, { water:0.75, pig:0.35, load:psyCharge(c) });
+  }
+}
+// en quittant Prisme : la musique s'arrête, le noir se lève (appelé par aq-boucle.js)
+function psyGarde(){ if(!Psy.active && (psyMusique.d || $('psy-noir').classList.contains('show'))){ psyMusiqueArreter(); $('psy-noir').classList.remove('show'); } }

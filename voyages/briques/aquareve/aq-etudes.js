@@ -15,7 +15,8 @@ function captionShow(text, ms = 4200){
   capT = setTimeout(() => el.classList.remove('show'), ms);
 }
 const paperOf = () => state.paper === 'satin' ? { rough: 0, satin: 1 } : state.paper === 'torchon' ? { rough: 1, satin: 0 } : { rough: 0, satin: 0 };
-function maxDimFor(){ return state.quality==='low'?240:state.quality==='high'?(IS_MOBILE?464:608):(IS_MOBILE?336:448); }
+// Grille selon la qualité et l'appareil (qualiteAppareil, aq-moteur.js : tablette et téléphone → grilles légères).
+function maxDimFor(){ return AQ_APPAREIL.grille(state.quality); }
 function sheetOptions(){ return { maxDim: maxDimFor(), ...paperOf(), seed: 1 + Math.random() * 95 }; }
 const cellRef = () => Math.max(engine.simW, engine.simH) / 640;
 const ZERO12 = new Array(12).fill(0);
@@ -72,12 +73,15 @@ function buildLeafMask(eng){
 }
 
 function createBlueStudy(eng, now0){
-  const S = { id: 'blue', name: 'Le trait bleu', caption: 'Étude · Le trait bleu — la moitié droite est mouillée ; le bleu s’y invite et bifurque.', active: true, done: false, hold: 15000, t: 0, st: 0, sst: 0, cleanup: null };
+  const S = { id: 'blue', progress: () => S.done ? 1 : Math.min(1, S.t / 50), name: 'Le trait bleu', caption: 'Étude · Le trait bleu — la moitié droite est mouillée ; le bleu s’y invite et bifurque.', active: true, done: false, hold: 15000, t: 0, st: 0, sst: 0, cleanup: null };
   S.update = (dt, now) => {
     S.t += dt; S.sst += dt;
     if(S.st === 0){
       for(let j=0;j<7;j++)enq(eng,{mode:1,x0:eng.simW*(.56+.042*j),y0:eng.simH*(.51+(j%2?-.08:.071)),radius:eng.simH*(.035+Math.random()*.032),waterLoad:.73,pigLoad:0,load:ZERO12,seed:j+3},330+j*40);
       for(let k = 0; k < 6; k++) enq(eng, { mode: 3, rect: [0.53, 0.12, 0.95, 0.88], rectSoft: 0.022, fillW: 0.159, fillWRate: 0.48, fillPRate: 0 }, k * 70);
+      // reprise des « poches d'eau » : quatre gouttes d'eau claire bien rondes attendent les langues bleues
+      for(const [u, v, rn, wl, ms] of [[0.64, 0.69, 1.45, 0.94, 840], [0.76, 0.30, 1.55, 0.96, 920], [0.86, 0.60, 1.35, 0.90, 1000], [0.59, 0.31, 1.25, 0.88, 1060]])
+        enq(eng, { mode: 1, x0: u * eng.simW, y0: v * eng.simH, waterLoad: wl, pigLoad: 0, radius: rn * Math.min(eng.simW, eng.simH) * 0.046, load: ZERO12, seed: ms / 100 }, ms);
       S.st = 1; S.sst = 0; return;
     }
     if(S.st === 1){
@@ -97,12 +101,13 @@ function createBlueStudy(eng, now0){
       S.st = 2; S.sst = 0; return;
     }
     if(S.st === 2){
-      if(S.sst > 7.5 && S.sst < 7.9){ state.studyTiltX = 0.30; state.studyTiltY = -0.24; }
-      if(S.sst > 13.2 && S.sst < 13.6){ state.studyTiltX = -0.16; state.studyTiltY = -0.20; }
-      if(S.sst > 49){ state.studyTiltX = 0; state.studyTiltY = 0; S.active = false; S.done = true; }
+      // la pente des « poches d'eau » : quatre inclinaisons lentes, le front mouillé tourne, le grain reste dans les creux
+      const pente = S.t < 10.5 ? null : S.t < 20 ? [0.32, -0.38] : S.t < 28.5 ? [-0.18, -0.26] : S.t < 36 ? [0.14, 0.18] : [0, 0];
+      if(pente){ state.studyTiltX = pente[0]; state.studyTiltY = pente[1]; }
+      if(S.t > 50){ state.studyTiltX = 0; state.studyTiltY = 0; S.active = false; S.done = true; }
     }
   };
-  return S;
+  return aqParoles(S, AQ_PAROLES.blue);
 }
 
 function createLeavesStudy(eng, now0){
@@ -167,7 +172,7 @@ function createLeavesStudy(eng, now0){
       if(eng.queue.length === 0 && S.sst > 1.8){ eng.dryMul = 1; S.active = false; S.done = true; S.cleanup(); }
     }
   };
-  return S;
+  return aqParoles(S, AQ_PAROLES.leaves);
 }
 
 function createFingerStudy(eng, now0){
@@ -204,7 +209,7 @@ function createFingerStudy(eng, now0){
       if(S.c && S.sst - S.sc > 1.1){ eng.dryMul = 1; S.active = false; S.done = true; }
     }
   };
-  return S;
+  return aqParoles(S, AQ_PAROLES.finger);
 }
 
 function startNextCycle(){

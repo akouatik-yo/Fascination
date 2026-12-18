@@ -201,7 +201,7 @@ void main(){
   vec4 rW = W, rG0 = G0, rG1 = G1, rG2 = G2;
 
   // ---------- remplissages guidés (études) ----------
-  if(uMode >= 3){
+  if(uMode == 3 || uMode == 4){
     float mask = 1.0;
     float pWeight = 1.0;
     if(uMode == 3){
@@ -240,6 +240,41 @@ void main(){
 
   vec2 P = gl_FragCoord.xy;
   float r = max(uRadius, 1.2);
+
+  // ---------- gomme de réserve (mode 5) : une pellicule de latex posée dans W.a ; l'eau ne pénètre plus le papier
+  // dessous, la couleur reste en surface et part avec la gomme quand on la frotte ----------
+  if(uMode == 5){
+    vec2 AB = uP1 - uP0;
+    float ab2 = dot(AB, AB);
+    float t = (ab2 > 1e-6) ? clamp(dot(P - uP0, AB) / ab2, 0.0, 1.0) : 0.0;
+    float d = length(P - (uP0 + AB * t));
+    float edge = r * (0.92 + 0.10 * sin(t * 13.0 + uSeed) + 0.06 * (pap.r - 0.5));
+    float cov = 1.0 - smoothstep(edge * 0.78, edge, d);
+    rW.a = max(W.a, cov);
+    oW = rW; oG0 = G0; oG1 = G1; oG2 = G2;
+    return;
+  }
+
+  // ---------- sel (mode 6) : un grain boit l'eau en étoile et chasse le pigment mobile vers ses bords ----------
+  if(uMode == 6){
+    vec2 rel = P - uP0;
+    float dist = length(rel);
+    if(dist > r * 1.5){ oW = W; oG0 = G0; oG1 = G1; oG2 = G2; return; }
+    float ang = atan(rel.y, rel.x);
+    float arms = 0.58 + 0.42 * pow(abs(cos(ang * 2.5 + uSeed)), 2.2) + 0.16 * sin(ang * 7.0 - uSeed * 1.3) + 0.12 * (pap.r - 0.5);
+    float rs = r * arms;
+    float inside = 1.0 - smoothstep(rs * 0.55, rs, dist);
+    float ring = smoothstep(rs * 0.85, rs * 1.02, dist) * (1.0 - smoothstep(rs * 1.02, rs * 1.38, dist));
+    float eff = smoothstep(0.005, 0.03, W.r) * (1.0 - 0.55 * smoothstep(0.11, 0.30, W.r)) * uAbsorb;
+    float a = clamp(inside * eff, 0.0, 0.9);
+    rW.r = W.r * (1.0 - a * 0.85);
+    rW.g = W.g + W.r * a * 0.35;
+    vec4 keep = vec4(1.0 - a * 0.82);
+    vec4 gain = vec4(1.0 + ring * eff * 0.55);
+    rG0 = G0 * keep * gain; rG1 = G1 * keep * gain; rG2 = G2 * keep * gain;
+    oW = rW; oG0 = rG0; oG1 = rG1; oG2 = rG2;
+    return;
+  }
 
   // ---------- absorption : pinceau assoiffé, doigt, papier absorbant ----------
   if(uMode == 2){
@@ -603,7 +638,7 @@ void main(){
     if(w > 0.0){
       float capLoc = mix(uCapMin, uCapMax, 0.65 * pap.g + 0.35 * (1.0 - pap.r));
       float rate = uAbsorb * uDryMul * (1.18 - 0.72 * pap.b);
-      float drink = clamp(rate * max(capLoc - s, 0.0) * dtE, 0.0, w);
+      float drink = clamp(rate * max(capLoc - s, 0.0) * dtE, 0.0, w) * (1.0 - 0.92 * clamp(W.a, 0.0, 1.0));
       w -= drink; s += drink;
     }
     if(w > 0.0){
@@ -858,6 +893,19 @@ void main(){
   col = kmOver(col, odn.rgb * kWetMul, odn.w * sDryMul);
   col = kmOver(col, og.rgb * 1.14, og.w * 0.52);
 
+  // gomme de réserve : pellicule crème un peu brillante, en léger relief (bord éclairé d'un côté)
+  float gum = clamp(wr.a, 0.0, 1.0);
+  if(gum > 0.004){
+    float gR = texture(uWaterR, uv + vec2(tx.x, 0.0)).a, gL = texture(uWaterR, uv - vec2(tx.x, 0.0)).a;
+    float gU = texture(uWaterR, uv + vec2(0.0, tx.y)).a, gD = texture(uWaterR, uv - vec2(0.0, tx.y)).a;
+    vec2 gg = vec2(gR - gL, gU - gD);
+    float lit = clamp(-dot(gg, Lk.xy) * 1.6, -0.35, 0.35);
+    vec3 latex = vec3(0.955, 0.915, 0.78);
+    col = mix(col, col * latex + vec3(0.035, 0.03, 0.012), gum * 0.62);
+    col *= 1.0 + lit * 0.55;
+    col += vec3(0.05, 0.05, 0.045) * pow(gum, 3.0) * (0.4 + 0.6 * smoothstep(0.0, 0.2, lit));
+  }
+
   // film d'eau : reflet de fenêtre, glace, ombre de ménisque
   float hasWater = smoothstep(0.0018, 0.022, w);
   if(hasWater > 0.001){
@@ -896,6 +944,24 @@ void main(){
   oCol = vec4(srgb(col) + dither, 1.0);
 }`;
 
+// Frotter la gomme : le latex part et emporte toute la couleur posée dessus (passe 0-2 : un groupe de pigments,
+// trois couches ; passe 3 : l'eau, la pellicule est retirée).
+const FS_RUB = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uWater, uG, uDn, uDo;
+uniform int uPass;
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+layout(location = 2) out vec4 o2;
+void main(){
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 W = texelFetch(uWater, c, 0);
+  float m = clamp(W.a, 0.0, 1.0), keep = 1.0 - smoothstep(0.08, 0.6, m);
+  if(uPass == 3){ o0 = vec4(W.r * keep, W.g * keep, W.b * keep, 0.0); o1 = vec4(0.0); o2 = vec4(0.0); return; }
+  o0 = texelFetch(uG, c, 0) * keep; o1 = texelFetch(uDn, c, 0) * keep; o2 = texelFetch(uDo, c, 0) * keep;
+}`;
+
 // Post-traitement psychédélique : un seul plein-écran, coût borné.
 const FS_PSY = `#version 300 es
 precision highp float;
@@ -909,15 +975,18 @@ vec3 tx(vec2 uv){ return texture(uTex, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes;
   vec2 p = uv - 0.5;
-  float r = length(p);
-  float a = atan(p.y, p.x);
+  float rv = length(p);                                   // rayon de vignette (cadre de l'écran)
+  vec2 isoK = uRes / min(uRes.x, uRes.y);                 // repère isotrope : le kaléidoscope reste rond en portrait
+  vec2 pi = p * isoK;
+  float r = length(pi);
+  float a = atan(pi.y, pi.x);
   float amt = max(uAmount, 0.0);
   if(uKaleido > 0.5){
     a+=.21*sin(uTime*.17)+.36*sin(7.*r-uTime*.24);
     float sec = 6.2831853 / float(uSides);
     a = mod(a + sec * 0.5, sec) - sec * 0.5;
     if(uMirror > 0.5) a = abs(a);
-    uv = 0.5 + vec2(cos(a), sin(a)) * r;
+    uv = 0.5 + vec2(cos(a), sin(a)) * r / isoK;
   }
   if(uFlow > 0.5){
     uv += vec2(sin(uv.y * 9.0 + uTime * 0.55), cos(uv.x * 7.0 - uTime * 0.42)) * 0.005 * amt;
@@ -949,7 +1018,7 @@ void main(){
   vec3 aura=.52+.47*cos(vec3(.6,2.4,4.7)+depth*10.+r*5.+uTime*.22+vec3(dye.b,dye.r,dye.g)*4.);
   vec3 gem=vec3(.012,.035,.086)+aura*pow(max(0.,sin(depth*10.+.2)),2.)*.79+col*col*.26;
   gem+=.37*aura*depth+.18*sqrt(max(col,vec3(.0)));col=mix(col,gem,clamp(amt*.99,0.,.94));
-  float v = 1.0 - smoothstep(0.30, 0.98, r);
+  float v = 1.0 - smoothstep(0.30, 0.98, rv);
   col *= mix(1.0, mix(0.62, 1.0, v), uVignette);
   float g = fract(sin(dot(gl_FragCoord.xy + uTime * 17.0, vec2(12.9898, 78.233))) * 43758.5453);
   col += (g - 0.5) * 0.018;

@@ -1,4 +1,4 @@
-// Usage : node banc/run.mjs <ref|new|auto> <m|t> <dossier-de-sortie> [pages|libre|defis|panneaux|long|tout] [tranche/total]
+// Usage : node banc/run.mjs <ref|new|auto> <m|t> <dossier-de-sortie> [pages|motifs|libre|defis|panneaux|long|tout] [tranche/total]
 // m = 390×844, t = 1280×800. Une page neuve par cas, horloge, minuteries et tirages simulés : deux exécutions du même code donnent les mêmes pixels.
 // Instants du peintre (images à 10 i/s simulées) : t1 = 6 s, t2 = 20 s ; « long » : 60 s sur 4 pages (1280 seulement).
 import { chromium, ouvrir, VPS, URLS, capturer } from './lib.mjs';
@@ -6,14 +6,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const [, , version, vpn, sortie, filtre = 'tout', shard = '0/1'] = process.argv;
 const URL = URLS[version], vp = VPS[vpn];
 const DT = 100;
-const PRINTEMPS = ['isle', 'wood', 'heron', 'sky', 'unplanned', 'river', 'rain'];
-const ETUDES = ['blue', 'leaves', 'finger', 's0', 's1', 's2', 's3'];
-const PRISME = ['p0', 'p1', 'p2', 'fx0', 'fx1', 'fx2', 'fxFree', 'fxIris'];
-const ONGLET = (id) => (PRINTEMPS.includes(id) ? 0 : ETUDES.includes(id) ? 1 : 2);
+// Les pages sont lues dans la page elle-même (liste `pages` d'aq-accueil.js) : le banc suit les pages ajoutées ou fondues.
+// (Le fichier de référence d'origine avait : printemps isle wood heron sky unplanned river rain ; études blue leaves finger s0–s3 ;
+// Prisme p0–p2 fx0–fx2 fxFree fxIris.)
+let PRINTEMPS = [], ETUDES = [], PRISME = [], MOTIFS = [];
+{
+  const b0 = await chromium.launch(); const { ctx } = await ouvrir(b0, URL, vp).then(async (o) => { [PRINTEMPS, ETUDES, PRISME, MOTIFS = []] = await o.page.evaluate(() => pages.map((t) => t.map((x) => x[0]))); return o; });
+  await ctx.close(); await b0.close();
+}
+const ONGLET = (id) => (PRINTEMPS.includes(id) ? 0 : ETUDES.includes(id) ? 1 : MOTIFS.includes(id) ? 3 : 2);
 
 const ev = (page, f, a) => page.evaluate(f, a);
 const tick = (page, n, dt = DT) => page.evaluate(([n, dt]) => window.__tick(n, dt), [n, dt]);
-const lancer = (page, id) => ev(page, ([t, id]) => { document.querySelectorAll('#tabs button')[t].click(); document.querySelector('#list [data-scene=' + id + ']').click(); }, [ONGLET(id), id]);
+const lancer = (page, id) => ev(page, ([t, id]) => { document.querySelectorAll('#tabs button')[t].click(); document.querySelector('#list [data-scene=' + id + ']').click(); const c = document.getElementById('confirmPage'); if (c.open) document.getElementById('yesPage').click(); }, [ONGLET(id), id]);
 const clic = (page, sel) => ev(page, (s) => document.querySelector(s).click(), sel);
 const trait = async (page, pts, id = 1) => {
   await ev(page, ([p, id]) => window.__ptr('#sheet', 'pointerdown', p[0][0], p[0][1], { id }), [pts, id]);
@@ -25,8 +30,8 @@ const trait = async (page, pts, id = 1) => {
 
 const cases = [];
 const W = vp.width, H = vp.height;
-for (const id of [...PRINTEMPS, ...ETUDES, ...PRISME]) {
-  cases.push({ k: 'pages', name: 'page-' + id, run: async (page, cap) => { await lancer(page, id); await tick(page, 60); await cap('6s'); await tick(page, 140); await cap('20s'); } });
+for (const id of [...PRINTEMPS, ...ETUDES, ...PRISME, ...MOTIFS]) {
+  cases.push({ k: MOTIFS.includes(id) ? 'motifs' : 'pages', name: 'page-' + id, run: async (page, cap) => { await lancer(page, id); await tick(page, 60); await cap('6s'); await tick(page, 140); await cap('20s'); } });
 }
 if (vpn === 't') for (const id of ['isle', 'blue', 'fx0', 'heron']) {
   cases.push({ k: 'long', name: 'long-' + id, run: async (page, cap) => { await lancer(page, id); await tick(page, 600); await cap('60s'); } });
@@ -63,7 +68,7 @@ cases.push({ k: 'panneaux', name: 'panneaux', run: async (page, cap) => {
   await clic(page, '#act-notes'); await tick(page, 14); await cap('notes'); await clic(page, '#notes-ok'); await tick(page, 2);
   await clic(page, '#btn-atelier'); await clic(page, '#act-chutes'); await tick(page, 30); await cap('chutes'); await clic(page, '#chutes-close'); await tick(page, 2);
   await clic(page, '#slope'); await tick(page, 2); await cap('pente');
-  await clic(page, '#btn-studies'); await tick(page, 2); await cap('menu-etudes'); await clic(page, '#btn-studies');
+  await clic(page, '#btn-studies'); await tick(page, 2); await cap('onglet-etudes'); await clic(page, '#c-close-cover');
   await lancer(page, 'isle'); await tick(page, 100);
   await clic(page, '#versions'); await tick(page, 2); await cap('ab-panneau');
   await clic(page, '#c-save-wet'); await tick(page, 5); await cap('ab-garder');
@@ -72,6 +77,8 @@ cases.push({ k: 'panneaux', name: 'panneaux', run: async (page, cap) => {
   await clic(page, '#cmp-quit'); await tick(page, 5);
   await lancer(page, 'fx0'); await tick(page, 40); await clic(page, '#btn-psy'); await tick(page, 5); await cap('prisme-panneau');
   await lancer(page, 'fxFree'); await tick(page, 30); await clic(page, '#btn-psy'); await tick(page, 5); await cap('prisme-atelier');
+  await clic(page, '#psy-tabs [data-vol=regie]'); await tick(page, 3); await cap('prisme-regie');
+  await clic(page, '#psy-tabs [data-vol=musique]'); await tick(page, 3); await cap('prisme-musique');
 } });
 
 const [sk, sn] = shard.split('/').map(Number);

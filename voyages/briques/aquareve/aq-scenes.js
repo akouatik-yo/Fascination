@@ -2,63 +2,47 @@
 // aq-scenes.js — masques de scène, lavis et traits, partitions du printemps (`riverBook`, `makeSpringScene`), masques psychédéliques, embellissements, `prism()`.
 // Script classique (pas de module, pas d'IIFE) : les déclarations de premier niveau sont partagées entre tous les fichiers.
 // Dépend de : aq-etudes-donnees.js
-function colorMask(eng, draw){
+// flou : rayon (fraction du petit côté) d'un adoucissement du masque, pour les fonds mouillé sur mouillé.
+function colorMask(eng, draw, flou=0){
   const w=eng.simW*2,h=eng.simH*2;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently:true });
   x.clearRect(0,0,w,h); x.save(); x.translate(0,h);x.scale(w,-h); draw(x); x.restore();
   const im = x.getImageData(0,0,w,h), d = im.data;
+  if(flou>0) aqFlouAlpha(d,w,h,Math.max(1,Math.round(flou*Math.min(w,h))));
   for(let i=0;i<d.length;i+=4){ const a=d[i+3]; d[i]=a; d[i+1]=a; d[i+2]=a; d[i+3]=255; }
   return eng.makeMaskTex(w,h,d);
+}
+// Flou de boîte séparable (trois passes ≈ gaussien) sur le canal alpha d'une ImageData.
+function aqFlouAlpha(d,w,h,r){
+  const A=new Float32Array(w*h),B=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++)A[i]=d[i*4+3];
+  const pass=(src,dst,len,count,stride,step)=>{ for(let l=0;l<count;l++){ const o=l*stride; let acc=0; for(let k=-r;k<=r;k++)acc+=src[o+Math.min(len-1,Math.max(0,k))*step]; for(let k=0;k<len;k++){ dst[o+k*step]=acc/(2*r+1); acc+=src[o+Math.min(len-1,k+r+1)*step]-src[o+Math.max(0,k-r)*step]; } } };
+  for(let it=0;it<3;it++){ pass(A,B,w,h,w,1); pass(B,A,h,w,1,w); }
+  for(let i=0;i<w*h;i++)d[i*4+3]=A[i];
 }
 function poly(x, pts, close = true){ x.beginPath(); x.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) x.lineTo(pts[i][0],pts[i][1]); if(close)x.closePath(); }
 function pathFill(x, pts){ poly(x,pts,true); x.fillStyle='#fff'; x.fill(); }
 function ellipseMask(x,cx,cy,rx,ry,rot=0){ x.beginPath(); x.ellipse(cx,cy,rx,ry,rot,0,Math.PI*2); x.fillStyle='#fff'; x.fill(); }
+// Masques du sous-bois (page « Le sous-bois ») : sol, mousses, feuille de chêne, litière. La feuille est placée à ses
+// proportions physiques (aqIsoAt) ; ses nervures et l'escargot suivent la même transformation (aqMap).
+function aqPoseSousBois(eng){
+  // en portrait, la feuille prend sa forme vraie (plus haute que large) au lieu de la forme étirée du dessin 1,6:1
+  const iso = aqIso(eng), s = iso.portrait ? .92 : 1, b = iso.portrait ? [.5, .50] : [.53, .52], isoF = iso.portrait ? { ...iso, fx: iso.rx * 1.45, fy: iso.ry * 1.45 } : iso;
+  return { iso, isoF, s, b, map: aqMap(isoF, .53, .52, s, b[0], b[1]), quartz: aqMap(iso, .76, .45, iso.portrait ? 1.1 : 1, iso.portrait ? .74 : .76, iso.portrait ? .22 : .45) };
+}
 function sceneMasks(eng,id){
-  const out={};
-  if(id==='isle'){
-    out.sky=colorMask(eng,x=>{
-      pathFill(x,[[0,0],[1,0],[1,.40],[.82,.38],[.68,.43],[.5,.40],[.32,.44],[.17,.39],[0,.42]]);
-      x.globalCompositeOperation='destination-out'; ellipseMask(x,.66,.24,.135,.065,-.08); ellipseMask(x,.55,.27,.11,.045,.12); x.globalCompositeOperation='source-over';
-    });
-    out.hill=colorMask(eng,x=>{ pathFill(x,[[0,.37],[.12,.34],[.23,.36],[.36,.31],[.49,.36],[.62,.32],[.75,.35],[.88,.30],[1,.34],[1,.47],[0,.48]]); });
-    out.bank=colorMask(eng,x=>{ pathFill(x,[[0,.42],[.18,.40],[.31,.43],[.39,.48],[.34,.58],[.20,.60],[0,.56]]); pathFill(x,[[1,.39],[.86,.41],[.73,.45],[.66,.51],[.72,.59],[.86,.57],[1,.53]]); });
-    out.river=colorMask(eng,x=>{
-      x.beginPath(); x.moveTo(.43,.405); x.bezierCurveTo(.53,.46,.35,.56,.43,.67); x.bezierCurveTo(.49,.78,.38,.88,.42,1);
-      x.lineTo(.73,1); x.bezierCurveTo(.67,.87,.79,.77,.70,.65); x.bezierCurveTo(.62,.54,.76,.48,.62,.405); x.closePath(); x.fillStyle='#fff'; x.fill();
-      x.globalCompositeOperation='destination-out'; x.beginPath(); x.moveTo(.452,.435); x.bezierCurveTo(.52,.50,.40,.58,.46,.68); x.bezierCurveTo(.49,.77,.44,.88,.465,.985); x.lineTo(.49,.985); x.bezierCurveTo(.48,.88,.53,.78,.50,.68); x.bezierCurveTo(.44,.58,.57,.51,.49,.435); x.closePath(); x.fill(); x.globalCompositeOperation='source-over';
-    });
-    out.canopy=colorMask(eng,x=>{
-      for(const [cx,cy,rx,ry] of [[.10,.37,.15,.12],[.28,.39,.10,.075],[.77,.37,.12,.09],[.94,.36,.14,.12],[.14,.52,.12,.08],[.87,.50,.11,.08]]) ellipseMask(x,cx,cy,rx,ry,-.1);
-    });
-    out.trunk=colorMask(eng,x=>{
-      x.lineCap='round';x.lineJoin='round';x.strokeStyle='#fff';x.lineWidth=.015;
-      for(const q of [[.07,.34,.10,.57],[.24,.36,.20,.51],[.93,.33,.89,.53],[.81,.35,.84,.50]]){x.beginPath();x.moveTo(q[0],q[1]);x.lineTo(q[2],q[3]);x.stroke();}
-    });
-  } else if(id==='rain'){
-    out.floor=colorMask(eng,x=>{ pathFill(x,[[0,.38],[.18,.30],[.37,.36],[.54,.27],[.72,.36],[.90,.28],[1,.34],[1,1],[0,1]]); });
-    out.moss=colorMask(eng,x=>{
-      for(const [cx,cy,rx,ry,r] of [[.12,.48,.22,.11,-.1],[.34,.67,.20,.10,.2],[.78,.46,.23,.13,.12],[.89,.74,.20,.11,-.15],[.52,.84,.26,.11,.08],[.16,.90,.20,.10,-.2]]) ellipseMask(x,cx,cy,rx,ry,r);
-    });
-    out.leaf=colorMask(eng,x=>{
-      x.save();x.translate(.53,.52);x.rotate(-.35);x.beginPath();x.moveTo(0,.29);
-      x.bezierCurveTo(-.25,.19,-.31,-.08,-.21,-.26);x.lineTo(-.13,-.17);x.lineTo(-.11,-.32);x.lineTo(-.02,-.22);
-      x.lineTo(.04,-.37);x.lineTo(.11,-.22);x.lineTo(.23,-.30);x.lineTo(.20,-.15);x.bezierCurveTo(.34,-.04,.26,.23,0,.29);x.closePath();x.fillStyle='#fff';x.fill();x.restore();
-    });
-    out.litter=colorMask(eng,x=>{ x.lineCap='round';x.strokeStyle='#fff';x.lineWidth=.013;for(const q of [[.08,.77,.35,.69],[.65,.86,.94,.77],[.12,.59,.28,.55],[.7,.62,.93,.67],[.35,.95,.55,.90]]){x.beginPath();x.moveTo(q[0],q[1]);x.quadraticCurveTo((q[0]+q[2])/2,q[1]-.03,q[2],q[3]);x.stroke();} });
-  } else {
-    out.night=colorMask(eng,x=>{
-      pathFill(x,[[0,0],[1,0],[1,.75],[.83,.72],[.65,.78],[.48,.70],[.30,.77],[.15,.70],[0,.75]]);
-      x.globalCompositeOperation='destination-out'; ellipseMask(x,.71,.22,.115,.115); x.globalCompositeOperation='source-over';
-    });
-    out.water=colorMask(eng,x=>{ pathFill(x,[[0,.76],[.15,.70],[.30,.77],[.48,.70],[.65,.78],[.83,.72],[1,.75],[1,1],[0,1]]); });
-    out.flower=colorMask(eng,x=>{
-      for(let i=0;i<6;i++){const a=i*Math.PI/3; x.save();x.translate(.34,.57);x.rotate(a);ellipseMask(x,0,-.105,.055,.14,0);x.restore();}
-      ellipseMask(x,.34,.57,.048,.048);
-    });
-    out.stem=colorMask(eng,x=>{x.beginPath();x.moveTo(.34,.60);x.bezierCurveTo(.28,.71,.40,.79,.34,.90);x.lineTo(.37,.90);x.bezierCurveTo(.43,.79,.32,.71,.37,.60);x.fillStyle='#fff';x.fill();});
-    out.stars=colorMask(eng,x=>{for(const [a,b,r] of [[.12,.20,.012],[.26,.12,.007],[.46,.24,.009],[.55,.14,.006],[.89,.17,.011],[.82,.31,.006],[.10,.39,.007]]) ellipseMask(x,a,b,r,r,0);});
-  }
+  const out={}, pose=aqPoseSousBois(eng), iso=pose.iso;
+  out.floor=colorMask(eng,x=>{ pathFill(x,[[0,.38],[.18,.30],[.37,.36],[.54,.27],[.72,.36],[.90,.28],[1,.34],[1,1],[0,1]]); });
+  out.moss=colorMask(eng,x=>{
+    for(const [cx,cy,rx,ry,r] of [[.12,.48,.22,.11,-.1],[.34,.67,.20,.10,.2],[.78,.46,.23,.13,.12],[.89,.74,.20,.11,-.15],[.52,.84,.26,.11,.08],[.16,.90,.20,.10,-.2]]) aqIsoAt(x,iso,cx,cy,1,x=>ellipseMask(x,cx,cy,rx,ry,r));
+  });
+  out.leaf=colorMask(eng,x=>aqIsoAt(x,pose.isoF,.53,.52,pose.s,x=>{
+    x.save();x.translate(.53,.52);x.rotate(-.35);x.beginPath();x.moveTo(0,.29);
+    x.bezierCurveTo(-.25,.19,-.31,-.08,-.21,-.26);x.lineTo(-.13,-.17);x.lineTo(-.11,-.32);x.lineTo(-.02,-.22);
+    x.lineTo(.04,-.37);x.lineTo(.11,-.22);x.lineTo(.23,-.30);x.lineTo(.20,-.15);x.bezierCurveTo(.34,-.04,.26,.23,0,.29);x.closePath();x.fillStyle='#fff';x.fill();x.restore();
+  },pose.b[0],pose.b[1]));
+  out.litter=colorMask(eng,x=>{ x.lineCap='round';x.strokeStyle='#fff';for(const q of [[.08,.77,.35,.69],[.65,.86,.94,.77],[.12,.59,.28,.55],[.7,.62,.93,.67],[.35,.95,.55,.90]]){x.beginPath();x.moveTo(q[0],q[1]);x.quadraticCurveTo((q[0]+q[2])/2,q[1]-.03,q[2],q[3]);x.save();x.scale(iso.fx,iso.fy);x.lineWidth=.013;x.stroke();x.restore();} });
   return out;
 }
 function wash(eng,mask,load,water=0.06,density=0.28,repeat=5,delay=0,opts={}){
@@ -83,91 +67,48 @@ function stroke(eng,pts,load,opts={}){
   return delay;
 }
 function makeSpringScene(id,variation=0){
-  const eng=engine, masks=sceneMasks(eng,id);
-  const info=SPRING.find(x=>x.id===id)||SPRING[0];
-  const S={id,title:info.title,name:info.title,sub:info.sub,variation,active:true,done:false,hold:9000,t:0,phase:0,lastProbeAt:0,assets:masks,resumeCount:0,decisions:[],discovery: id==='rain'?{u:.72,v:.40,seen:false}:null};
+  if(id!=='rain'){ const t=aqTableau(id); if(t) return t; id='rain'; }
+  const eng=engine, masks=sceneMasks(eng,id), pose=aqPoseSousBois(eng), L=pose.map;
+  const info={id:'rain',title:'Le sous-bois',sub:'Sur la piste de l’escargot'};
+  const S={id,title:info.title,name:info.title,sub:info.sub,variation,active:true,done:false,hold:9000,t:0,phase:0,lastProbeAt:0,assets:masks,resumeCount:0,decisions:[],discovery:{u:.72,v:.40,seen:false}};
   S.cleanup=()=>{eng.setMask(null);};
   const lbl=(s,ms=3800)=>captionShow(s,ms);
-  if(id==='isle'){
-    S.start=()=>{lbl('I · L’Isle au petit matin — d’abord le souffle pâle qui relie les berges.',4600);wash(eng,masks.sky,M([[2,.12],[5,.035]]),.042,.31,6,0,{gap:100,pr:.27});};
-    S.resume=()=>{
-      const water=look(.52,.69),bank=look(.37,.55);
-      const wet=water.wet>.028, dark=bank.pigment>.20;
-      S.decisions.push(wet?'Les reflets restent dans le film brillant : le peintre attend puis les raccourcit.':'Le chenal a perdu son brillant : le peintre tire trois reflets plus longs.');
-      if(wet){stroke(eng,[[.48,.69],[.50,.75],[.49,.79]],P(0),{width:.006,water:.22,pig:.26,kind:2,delay:500});}
-      else{stroke(eng,[[.49,.59],[.48,.70],[.51,.82],[.50,.91]],P(0),{width:.007,water:.29,pig:.31,kind:2,delay:250});}
-      S.decisions.push(dark?'La rive est déjà chargée : il réserve le contraste au ciel clair.':'La rive est restée légère : il ancre un saule sombre sur le bord opposé.');
-      if(dark) stroke(eng,[[.72,.34],[.79,.31],[.84,.33]],P(3,.5),{width:.006,water:.38,pig:.22,kind:2,delay:1050});
-      else stroke(eng,[[.84,.35],[.87,.47],[.85,.58]],M([[10,.55],[6,.22]]),{width:.012,water:.34,pig:.25,kind:0,delay:950});
-      lbl((wet?'Le miroir est encore humide ; ':'Le miroir est devenu satiné ; ')+(dark?'la rive n’est pas alourdie.':'le saule rejoint le bord libre.'),3600);
-      S.resumeCount++;
-    };
-    S.update=(dt)=>{
-      S.t+=dt;
-      if(S.phase===0&&S.t>7){lbl('II · Des collines de terre et de céruléum apparaissent, sans toucher au ruban de brume.',4200);wash(eng,masks.hill,M([[5,.18],[3,.08],[10,.04]]),.058,.34,6,0,{gap:90,pr:.28});S.phase=1;}
-      if(S.phase===1&&S.t>16){lbl('III · Les arbres sont posés en masses légères ; leurs troncs retrouvent la pointe.',3800);wash(eng,masks.bank,M([[10,.20],[4,.08],[5,.08]]),.065,.34,6,0,{gap:85,pr:.30});wash(eng,masks.canopy,M([[10,.17],[4,.13],[6,.025]]),.078,.33,5,520,{gap:95,pr:.24});stroke(eng,[[.07,.33],[.10,.42],[.10,.54]],M([[7,.22],[6,.08]]),{width:.011,water:.34,pig:.36,kind:2,delay:1120});stroke(eng,[[.93,.33],[.90,.42],[.89,.53]],M([[7,.20],[6,.08]]),{width:.009,water:.35,pig:.32,kind:2,delay:1400});S.phase=2;}
-      if(S.phase===2&&S.t>29){lbl('IV · Le courant descend. Il entraîne une partie de la couleur dans l’eau.',3900);wash(eng,masks.river,P(2,.10),.09,.24,5,0,{gap:85,pr:.18});stroke(eng,[[.51,.45],[.48,.58],[.52,.73],[.50,.90]],M([[0,.38],[2,.12]]),{width:.018,water:.58,pig:.58,kind:0,delay:550,taper:true});stroke(eng,[[.57,.48],[.56,.62],[.60,.77]],M([[10,.32],[3,.12],[0,.08]]),{width:.012,water:.62,pig:.42,kind:0,delay:1900,taper:true});S.phase=3;}
-      if(S.phase===3&&S.t>43){lbl('V · Quelques reprises horizontales brisent les reflets avant qu’ils ne se figent.',3900);stroke(eng,[[.43,.65],[.52,.64],[.56,.65]],M([[2,.34],[10,.08]]),{width:.008,water:.32,pig:.31,kind:1,delay:0});stroke(eng,[[.46,.78],[.53,.77],[.59,.78]],M([[0,.27],[2,.12]]),{width:.007,water:.28,pig:.30,kind:1,delay:500});stroke(eng,[[.49,.88],[.54,.875]],M([[11,.22],[2,.10]]),{width:.005,water:.22,pig:.22,kind:2,delay:900});S.phase=4;}
-      if(S.phase===4&&S.t>57){lbl('VI · La brume est la feuille laissée blanche : le regard y passe sans obstacle.',4200);stroke(eng,[[.18,.39],[.25,.37],[.32,.40]],M([[3,.18],[5,.07]]),{width:.006,water:.24,pig:.18,kind:2,delay:0});stroke(eng,[[.78,.38],[.83,.36],[.90,.37]],M([[3,.16],[5,.05]]),{width:.006,water:.24,pig:.16,kind:2,delay:500});S.phase=5;}
-      if(S.phase===5&&S.t>70){S.active=false;S.done=true;}
-    };
-  } else if(id==='rain'){
+  {
     S.start=()=>{lbl('Après la pluie · une feuille de chêne cuivrée au milieu des mousses gorgées d’eau.',4500);wash(eng,masks.floor,M([[7,.20],[5,.14],[0,.05]]),.075,.27,6,0,{gap:100,pr:.25});};
     S.resume=()=>{
-      const moss=look(.26,.72), quartz=look(.76,.40);
+      const moss=look(.26,.72), qz=pose.quartz([[.76,.40]])[0], quartz=look(qz[0],qz[1]);
       const wetM=moss.wet>.026, quartzWet=quartz.wet>.018;
       S.decisions.push(wetM?'Sous la mousse, le brun reste en réserve : il pose le relief à côté de la flaque.':'La mousse a perdu son éclat : il y pose un liseré d’ombre granuleuse.');
       if(wetM) stroke(eng,[[.12,.72],[.21,.68],[.28,.72]],M([[10,.36],[3,.16]]),{width:.008,water:.30,pig:.31,kind:3,delay:350});
       else stroke(eng,[[.11,.71],[.20,.66],[.28,.70]],M([[7,.26],[5,.12]]),{width:.010,water:.32,pig:.33,kind:3,delay:350});
       S.decisions.push(quartzWet?'Le quartz est mouillé : aucune couleur ne le recouvre, le peintre souligne sa lumière par les côtés.':'Le quartz est sec : une ombre courte suffit à le faire saillir.');
-      stroke(eng,quartzWet?[[.68,.41],[.70,.37],[.73,.36]]:[[.69,.44],[.71,.39],[.75,.38]],M([[7,.20],[0,.06]]),{width:.005,water:.20,pig:.20,kind:2,delay:950});
+      stroke(eng,pose.quartz(quartzWet?[[.68,.41],[.70,.37],[.73,.36]]:[[.69,.44],[.71,.39],[.75,.38]]),M([[7,.20],[0,.06]]),{width:.005,water:.20,pig:.20,kind:2,delay:950});
       lbl((wetM?'La mousse est encore détrempée. ':'La mousse est devenue mate. ')+(quartzWet?'Le quartz reste intact.':'Le quartz prend un bord d’ombre.'),3500);S.resumeCount++;
     };
     S.update=(dt)=>{
       S.t+=dt;
       if(S.phase===0&&S.t>8){lbl('Des îlots de mousse boivent l’eau différemment du sol brun.',3700);wash(eng,masks.moss,M([[10,.30],[4,.18],[3,.08]]),.13,.35,6,0,{gap:100,pr:.28});wash(eng,masks.litter,M([[5,.22],[6,.12],[7,.06]]),.046,.3,4,600,{gap:100,pr:.25});S.phase=1;}
-      if(S.phase===1&&S.t>19){lbl('Le jaune indien et l’ocre entrent dans la feuille de chêne, sans peindre ses nervures.',4300);wash(eng,masks.leaf,M([[4,.31],[5,.22],[6,.15]]),.086,.35,7,0,{gap:80,pr:.28});stroke(eng,[[.51,.79],[.53,.64],[.54,.49],[.55,.30]],M([[7,.18],[6,.10]]),{width:.0048,water:.31,pig:.38,kind:2,delay:850});stroke(eng,[[.54,.57],[.44,.45],[.39,.40]],M([[7,.14],[5,.09]]),{width:.003,water:.34,pig:.28,kind:2,delay:1500});stroke(eng,[[.54,.50],[.65,.42],[.70,.34]],M([[7,.14],[5,.08]]),{width:.003,water:.34,pig:.26,kind:2,delay:2050});S.phase=2;}
-      if(S.phase===2&&S.t>31){lbl('Le bord cuivré commence à sécher. Une goutte claire le repousse en auréole irrégulière.',4300);const p=[.63*eng.simW,(1-.49)*eng.simH];enq(eng,{mode:1,x0:p[0],y0:p[1],radius:Math.min(eng.simW,eng.simH)*.026,waterLoad:.98,pigLoad:0,load:ZERO12.slice(),seed:17.2},0);stroke(eng,[[.08,.82],[.18,.77],[.28,.79],[.38,.73]],M([[7,.19],[5,.08]]),{width:.008,water:.15,pig:.31,kind:3,delay:450});S.phase=3;}
+      if(S.phase===1&&S.t>19){lbl('Le jaune indien et l’ocre entrent dans la feuille de chêne, sans peindre ses nervures.',4300);wash(eng,masks.leaf,M([[4,.31],[5,.22],[6,.15]]),.086,.35,7,0,{gap:80,pr:.28});stroke(eng,L([[.51,.79],[.53,.64],[.54,.49],[.55,.30]]),M([[7,.18],[6,.10]]),{width:.0048,water:.31,pig:.38,kind:2,delay:850});stroke(eng,L([[.54,.57],[.44,.45],[.39,.40]]),M([[7,.14],[5,.09]]),{width:.003,water:.34,pig:.28,kind:2,delay:1500});stroke(eng,L([[.54,.50],[.65,.42],[.70,.34]]),M([[7,.14],[5,.08]]),{width:.003,water:.34,pig:.26,kind:2,delay:2050});S.phase=2;}
+      if(S.phase===2&&S.t>31){lbl('Le bord cuivré commence à sécher. Une goutte claire le repousse en auréole irrégulière.',4300);const q0=L([[.63,.49]])[0],p=[q0[0]*eng.simW,(1-q0[1])*eng.simH];enq(eng,{mode:1,x0:p[0],y0:p[1],radius:Math.min(eng.simW,eng.simH)*.026,waterLoad:.98,pigLoad:0,load:ZERO12.slice(),seed:17.2},0);stroke(eng,[[.08,.82],[.18,.77],[.28,.79],[.38,.73]],M([[7,.19],[5,.08]]),{width:.008,water:.15,pig:.31,kind:3,delay:450});S.phase=3;}
       if(S.phase===3&&S.t>43){lbl('Une brosse presque sèche saute les creux. Le quartz n’a reçu aucun pigment.',4200);stroke(eng,[[.08,.53],[.19,.50],[.30,.52],[.38,.46]],M([[7,.13],[5,.08]]),{width:.010,water:.07,pig:.42,kind:3,delay:0});stroke(eng,[[.16,.90],[.22,.87],[.29,.89]],M([[10,.18],[4,.09]]),{width:.008,water:.10,pig:.37,kind:3,delay:1500});
         // Tiny snail: deliberately small, painted by the fine brush, not an overlay.
-        stroke(eng,[[.735,.60],[.745,.594],[.755,.601],[.751,.611],[.741,.610],[.738,.603],[.744,.598],[.749,.603]],M([[4,.32],[6,.15]]),{width:.0021,water:.25,pig:.50,kind:2,delay:2700,taper:true});
-        stroke(eng,[[.733,.605],[.729,.598],[.728,.591]],M([[7,.22],[6,.13]]),{width:.0014,water:.20,pig:.42,kind:2,delay:3400,taper:true});
+        stroke(eng,pose.quartz([[.735,.60],[.745,.594],[.755,.601],[.751,.611],[.741,.610],[.738,.603],[.744,.598],[.749,.603]]),M([[4,.32],[6,.15]]),{width:.0021,water:.25,pig:.50,kind:2,delay:2700,taper:true});
+        stroke(eng,pose.quartz([[.733,.605],[.729,.598],[.728,.591]]),M([[7,.22],[6,.13]]),{width:.0014,water:.20,pig:.42,kind:2,delay:3400,taper:true});
         S.phase=4;}
-      if(S.phase===4&&S.t>60){S.active=false;S.done=true;}
-    };
-  } else {
-    S.start=()=>{lbl('La page que tu n’avais pas prévue · une fleur de feu veille dans la nuit bleue.',4600);wash(eng,masks.night,M([[0,.25],[2,.08],[9,.035]]),.062,.28,7,0,{gap:95,pr:.24});};
-    S.resume=()=>{
-      const night=look(.18,.20), moon=look(.71,.78);
-      const heavy=night.pigment>.42, wetMoon=moon.wet>.02;
-      S.decisions.push(heavy?'Le ciel est déjà dense : la fleur quitte le centre pour respirer dans l’eau claire.':'Le ciel reste ouvert : le peintre pose une seconde braise autour du disque blanc.');
-      if(heavy) stroke(eng,[[.60,.42],[.66,.46],[.72,.42]],M([[9,.28],[8,.12]]),{width:.012,water:.35,pig:.34,kind:0,delay:400});
-      else stroke(eng,[[.62,.20],[.68,.17],[.75,.20]],M([[8,.25],[4,.10]]),{width:.008,water:.28,pig:.30,kind:2,delay:400});
-      S.decisions.push(wetMoon?'Le halo est encore humide : ses pétales restent rares et se brisent dans le reflet.':'Le halo est sec : quelques pétales fuchsia traversent le silence.');
-      stroke(eng,wetMoon?[[.34,.25],[.39,.29],[.43,.25]]:[[.28,.18],[.34,.22],[.41,.17],[.48,.21]],M([[9,.30],[8,.08]]),{width:.007,water:.26,pig:.36,kind:2,delay:1000,taper:true});
-      lbl((heavy?'Le ciel dense déplace la fleur. ':'Le papier blanc reçoit un halo. ')+(wetMoon?'Les pétales restent peu nombreux.':'Le halo sec autorise les pétales.'),3600);S.resumeCount++;
-    };
-    S.update=(dt)=>{
-      S.t+=dt;
-      if(S.phase===0&&S.t>9){lbl('Une lune intacte traverse la réserve. La nuit est faite de couches, pas d’un aplat noir.',4200);wash(eng,masks.water,M([[0,.22],[2,.08]]),.075,.29,6,0,{gap:90,pr:.25});wash(eng,masks.stars,M([[11,.12],[2,.08]]),.035,.34,4,500,{gap:120,pr:.27});S.phase=1;}
-      if(S.phase===1&&S.t>21){lbl('La tige verte traverse l’eau ; le rouge cadmium et le quinacridone ouvrent la fleur.',4000);wash(eng,masks.stem,M([[10,.36],[4,.12]]),.07,.32,5,0,{gap:100,pr:.26});wash(eng,masks.flower,M([[8,.36],[9,.35],[6,.07]]),.11,.38,7,500,{gap:95,pr:.31});S.phase=2;}
-      if(S.phase===2&&S.t>34){lbl('Une poignée de traits, puis le silence bleu autour de la fleur.',3900);stroke(eng,[[.34,.60],[.32,.69],[.36,.79],[.34,.90]],M([[10,.32],[3,.12]]),{width:.009,water:.24,pig:.43,kind:0,delay:0});stroke(eng,[[.29,.56],[.25,.51],[.22,.48]],M([[10,.23],[4,.12]]),{width:.006,water:.20,pig:.34,kind:2,delay:1100,taper:true});stroke(eng,[[.39,.56],[.44,.52],[.49,.53]],M([[10,.22],[4,.1]]),{width:.006,water:.20,pig:.31,kind:2,delay:1800,taper:true});S.phase=3;}
-      if(S.phase===3&&S.t>47){lbl('Les dernières étoiles ne sont pas des points numériques : elles ont été déposées par la brosse.',4200);stroke(eng,[[.12,.31],[.145,.30]],M([[2,.35],[11,.10]]),{width:.003,water:.26,pig:.30,kind:3,delay:0});stroke(eng,[[.80,.29],[.83,.28]],M([[2,.30],[11,.10]]),{width:.003,water:.24,pig:.28,kind:3,delay:600});stroke(eng,[[.56,.14],[.58,.13]],M([[9,.24],[11,.08]]),{width:.0025,water:.22,pig:.24,kind:2,delay:1100});S.phase=4;}
       if(S.phase===4&&S.t>60){S.active=false;S.done=true;}
     };
   }
   S.resume= S.resume || (()=>{});
-  return S;
+  return aqParoles(S, AQ_PAROLES.rain);
 }
-
 function psychedelicMasks(eng,index){
-  const o={};
+  const o={}, iso=aqIso(eng), k=iso.portrait?1.38:1, E=(x,cx,cy,rx,ry,rot=0)=>{x.beginPath();x.ellipse(cx,cy,rx*k*iso.rx,ry*k*iso.ry,rot,0,Math.PI*2);x.fillStyle='#fff';x.fill();};
   o.field=colorMask(eng,x=>{
     pathFill(x,[[0,0],[1,0],[1,1],[0,1]]);
     x.globalCompositeOperation='destination-out';
-    if(index===0){ellipseMask(x,.50,.49,.16,.16,0);ellipseMask(x,.50,.49,.115,.115,0);}
-    else if(index===1){ellipseMask(x,.50,.52,.13,.20,-.2);}
-    else{ellipseMask(x,.50,.50,.20,.20,0);}
+    if(index===0){E(x,.50,.49,.20,.20,0);E(x,.50,.49,.145,.145,0);}
+    else if(index===1){E(x,.50,.52,.16,.25,-.2);}
+    else{E(x,.50,.50,.25,.25,0);}
     x.globalCompositeOperation='source-over';
   });
   o.ribbons=colorMask(eng,x=>{
@@ -190,12 +131,12 @@ function psychedelicMasks(eng,index){
   });
   o.petals=colorMask(eng,x=>{
     const c=index===0?[.5,.49]:index===1?[.5,.52]:[.5,.5],n=index===1?10:8;
-    for(let i=0;i<n;i++){const a=i*Math.PI*2/n,rr=index===2?.17:.155; x.save();x.translate(c[0]+Math.cos(a)*rr*.52,c[1]+Math.sin(a)*rr*.52);x.rotate(a);ellipseMask(x,0,-rr*.47,.050,.115,a*.2);x.restore();}
+    for(let i=0;i<n;i++){const a=i*Math.PI*2/n,rr=(index===2?.21:.195)*k; x.save();x.translate(c[0]+Math.cos(a)*rr*.52*iso.rx,c[1]+Math.sin(a)*rr*.52*iso.ry);x.scale(iso.rx,iso.ry);x.rotate(a);ellipseMask(x,0,-rr*.47,.062,.14,a*.2);x.restore();}
   });
   o.ring=colorMask(eng,x=>{
     const c=index===0?[.5,.49]:index===1?[.5,.52]:[.5,.5];
-    x.strokeStyle='#fff';x.lineWidth=.018;
-    for(let r=.13;r<.38;r+=.085){x.beginPath();x.ellipse(c[0],c[1],r,r*(index===1?1.24:0.8),index*.3,0,Math.PI*2);x.stroke();}
+    x.strokeStyle='#fff';
+    for(let r=.16;r<.48;r+=.105){x.beginPath();x.ellipse(c[0],c[1],r*k*iso.rx,r*k*iso.ry*(index===1?1.18:1),index*.3,0,Math.PI*2);x.save();x.scale(iso.rx,iso.ry);x.lineWidth=.022;x.stroke();x.restore();}
   });
   return o;
 }
@@ -207,8 +148,10 @@ function hueLoad(index,layer){
   ];
   const row=sets[(index*3+layer)%sets.length],v=ZERO12.slice();for(const [i,a] of row)v[i]=a;return v;
 }
+// Spirale en cercle vrai (rayons en fraction du petit côté, un peu plus grands en portrait où la place est en hauteur).
 function spiralPoints(cx,cy,r0,r1,turns,n,phase=0){
-  const p=[];for(let i=0;i<=n;i++){const t=i/n,a=phase+t*turns*Math.PI*2,r=r0+(r1-r0)*t;p.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return p;
+  const iso=aqIso(engine),k=(iso.portrait?1.38:1)*1.25;
+  const p=[];for(let i=0;i<=n;i++){const t=i/n,a=phase+t*turns*Math.PI*2,r=(r0+(r1-r0)*t)*k;p.push([cx+Math.cos(a)*r*iso.rx,cy+Math.sin(a)*r*iso.ry]);}return p;
 }
 function startPsyScene(index){
   const names=['Sève des aurores','Le jardin des racines inversées','L’œil de l’eau'];
@@ -239,101 +182,671 @@ function startPsyScene(index){
     if(S.phase===5&&S.t>186){captionShow('Le pinceau s’arrête. Il reste plus d’une minute pour regarder l’eau voyager.',4300);S.phase=6;}
     if(S.phase===6&&S.t>210){S.active=false;S.done=true;}
   };
-return S;
+return aqParoles(S, AQ_PAROLES['p'+idx]);
 }
-// Les eaux vives • partitions de lavis. Chaque passe dépose de la matière dans la grille.
+// ---------------------------------------------------------------------------
+// Composer dans le format réel. Les tableaux ont été dessinés pour une feuille 1,6:1 (paysage), en coordonnées 0-1.
+// Les positions restent relatives à la feuille (bandes de ciel, d'eau, de rive) ; les FORMES (soleil, héron, feuille,
+// cristal, fleur…) gardent leurs proportions physiques et leur taille relative au petit côté.
+// aqIso(eng).fx / fy : facteurs qui rendent à une forme dessinée en 1,6:1 ses proportions (identité en 1,6:1).
+// aqIso(eng).rx / ry : facteurs d'un cercle vrai (rayon exprimé en fraction du petit côté).
+// ---------------------------------------------------------------------------
+const AQ_FORMAT_REF = 1.6;
+function aqIso(eng){
+  eng = eng || engine;
+  const W = eng.simW || 1, H = eng.simH || 1, m = Math.min(W, H);
+  return { W, H, asp: W / H, portrait: W < H * 0.92, fx: AQ_FORMAT_REF * m / W, fy: m / H, rx: m / W, ry: m / H };
+}
+// Place une forme dessinée autour de l'ancre (ax, ay) en (bx, by), à ses proportions physiques, échelle s.
+function aqIsoAt(g, iso, ax, ay, s, fn, bx, by){
+  g.save(); g.translate(bx ?? ax, by ?? ay); g.scale(iso.fx * s, iso.fy * s); g.translate(-ax, -ay); fn(g); g.restore();
+}
+// Traceurs de masque partagés par les partitions (mêmes gestes que le peintre d'origine, corrigés du format).
+function aqTraceurs(eng){
+  const iso = aqIso(eng), pi = Math.PI, rand = Math.random, R = (a, b) => a + (b - a) * rand();
+  let d = 0;
+  const T = {
+    iso, pi, rand, R,
+    at(g, ax, ay, s, fn, bx, by){ d++; aqIsoAt(g, iso, ax, ay, s, fn, bx, by); d--; },
+    oval(g, x, y, a, b, angle = 0, k = 1){ if(!d){ a *= iso.fx; b *= iso.fy; } g.globalAlpha = clamp(k, 0, 1); g.beginPath(); g.ellipse(x, y, Math.max(a, 1e-5), Math.max(b, 1e-5), angle, 0, 2 * pi); g.fill(); g.globalAlpha = 1; },
+    line(g, x, y, u, v, r, k = 1){ g.globalAlpha = k; g.lineWidth = r; g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); if(d) g.stroke(); else { g.save(); g.scale(iso.fx, iso.fy); g.stroke(); g.restore(); } g.globalAlpha = 1; },
+    curve(g, pts, r, k = 1){ g.globalAlpha = k; g.lineWidth = r; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for(let i = 1; i < pts.length - 1; i++){ const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; g.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); } const z = pts.at(-1); g.lineTo(z[0], z[1]); if(d) g.stroke(); else { g.save(); g.scale(iso.fx, iso.fy); g.stroke(); g.restore(); } g.globalAlpha = 1; },
+    cloud(g, x, y, a, b, n = 120){ for(let i = 0; i < n; i++){ const t = rand() * pi * 2, dd = Math.sqrt(rand()); T.oval(g, x + a * dd * Math.cos(t), y + b * dd * Math.sin(t), a * R(.04, .31), b * R(.04, .3), R(-.4, .4), R(.06, .48)); } },
+    taper(g, x, y, X, Y, r){ const t = Math.atan2(Y - y, X - x), sx = d ? 1 : iso.fx, sy = d ? 1 : iso.fy; g.beginPath(); g.moveTo(x - r * Math.sin(t) * sx, y + r * Math.cos(t) * sy); g.lineTo(X, Y); g.lineTo(x + r * Math.sin(t) * sx, y - r * Math.cos(t) * sy); g.fill(); },
+    twig(g, x, y, r, t, dep){ const u = x + r * Math.cos(t), v = y + r * Math.sin(t); T.line(g, x, y, u, v, Math.max(.00085, r * .058), R(.55, .95)); if(dep > 0){ T.twig(g, u, v, r * R(.62, .86), t + R(-.42, .42), dep - 1); T.twig(g, u, v, r * R(.48, .77), t + (rand() < .5 ? -1 : 1) * R(.34, 1), dep - 1); } },
+    cutout(g, f){ g.save(); g.globalCompositeOperation = 'destination-out'; f(g); g.restore(); },
+    waves(g, n, lower){ for(let i = 0; i < n; i++){ const y = R(lower, .98), x = rand(); T.line(g, x, y, x + R(.005, .15), y + R(-.004, .004), R(.001, .008), R(.12, .75)); } },
+    fill(g, pts){ poly(g, pts, true); g.fill(); },
+    // pluie de petites taches (feuillage, gouttes, écume) autour d'un point
+    speckle(g, x, y, a, b, n, size, k = .6){ for(let i = 0; i < n; i++){ const t = rand() * pi * 2, dd = rand() ** .7; T.oval(g, x + a * dd * Math.sin(t), y + b * dd * Math.cos(t), R(.1, 1) * size, R(.1, .6) * size, R(-1, 1), rand() * k); } },
+  };
+  return T;
+}
+// Encres des partitions : [pigment, part, pigment, part…] (indices des douze godets).
+const AQ_ENCRES = {
+  mist:[2,.055,0,.014], azure:[1,.11,2,.07], lapis:[0,.48,1,.28], ink:[1,.68,7,.64,10,.21], black:[7,1.1,0,.6], honey:[4,.17,3,.14],
+  gold:[4,.52,3,.34], rust:[6,.66,8,.35], earth:[7,.4,6,.24], green:[10,.30,4,.27], pine:[10,.48,7,.28,1,.14], lime:[3,.56,10,.14],
+  rose:[9,.25,8,.17], dusk:[9,.12,0,.23],
+  // ajouts : ombres de plumage, nuit profonde, turquoise du martin-pêcheur, orange de sa poitrine, eau d'averse
+  plume:[0,.09,7,.045,9,.025,2,.06], plumeDeep:[0,.20,7,.11,9,.05], night:[0,.62,1,.30,7,.18], indigo:[0,.85,7,.40,9,.10],
+  teal:[1,.42,2,.30,10,.10], cobalt:[0,.55,1,.36], orange:[8,.48,4,.40,6,.10], ochre:[5,.40,4,.18], fire:[8,.62,9,.40], magenta:[9,.62,0,.10],
+  rain:[2,.10,0,.08,7,.03], slate:[0,.20,7,.16,2,.10], silt:[5,.20,7,.10,6,.06], sap:[10,.38,3,.22], wine:[9,.40,0,.25,7,.10],
+};
+function aqCharge(name, k = 1){ const load = ZERO12.slice(), a = typeof name === 'string' ? AQ_ENCRES[name] : name; for(let j = 0; j < a.length; j += 2) load[a[j]] += a[j + 1] * k; return load; }
+
+// Partition de lavis : chaque passe trace un masque (formes blanches), puis la couleur y est posée par bandes
+// successives qui balaient la feuille (gauche → droite, droite → gauche, haut → bas). La simulation fait le reste.
+// steps : { name, color, fn(g, T), water, sec, tilt:[x,y], dit:'parole', devant:bool, apres(q, e, T) }
+// o : { reserve(g, i, n, q), fin:secondes, chaque(S, dt) }
+function aqPartition(id, steps, o = {}){
+  const e = engine, T = o.T || aqTraceurs(e);
+  const S = { id, active: true, log: [], t: 0, paused: false, steps, T, parle: true };
+  const dur = steps.reduce((n, a) => n + a.sec, 0) + (o.fin ?? 8);
+  let next = 0, i = 0;
+  S.duree = dur;
+  S.progress = () => Math.min(1, S.t / dur);
+  S.update = dt => {
+    S.t += dt;
+    if(o.chaque) o.chaque(S, dt);
+    if(S.t >= dur){ S.active = false; S.done = true; state.studyTiltX = 0; state.studyTiltY = 0; if(o.fini) o.fini(S); return; }
+    if(S.t < next || i >= steps.length) return;
+    const q = steps[i++]; next += q.sec;
+    state.studyTiltX = q.tilt ? q.tilt[0] : 0; state.studyTiltY = q.tilt ? q.tilt[1] : 0;
+    cStatus('<b>' + q.name + '</b>'); if(i === 1 || i % 4 === 0) captionShow(q.name, 2600);
+    if(q.dit) peintreDit(q.dit);
+    if(q.fn){
+      const mask = colorMask(e, g => { g.fillStyle = g.strokeStyle = 'white'; g.lineCap = 'round'; q.fn(g, T); if(o.reserve && !q.devant) o.reserve(g, i, steps.length, q); }, q.flou || 0);
+      const load = aqCharge(q.color), nb = q.bandes ?? 18;
+      for(let j = 0; j < nb; j++) enq(e, { mode: 4, mask, maskCh: 0, fill: load, fillW: q.water, fillWRate: .88, fillPRate: q.pr ?? .94, band: [j / nb, (j + 1) / nb, q.dir ?? i % 3] }, j * q.sec * 41 * 18 / nb);
+    }
+    if(q.apres) q.apres(q, e, T);
+  };
+  return S;
+}
+
+// Le héron : silhouette d'aigrette (coordonnées locales), posée selon le format.
+const AQ_HERON = typeof Path2D !== 'undefined' ? new Path2D('M-.29 .13 Q-.17 -.03 .04 .028 C.16 .034 -.042 -.185 .083 -.255 Q.13 -.29 .19 -.243 L.365 -.208 L.17 -.218 C.05 -.22 .22 -.045 .153 .082 Q.102 .186 -.11 .14 L-.32 .19 L-.215 .13 Z') : null;
+function aqHeronPose(iso){
+  const k = iso.portrait ? Math.min(1.14, .8 / (.44 * iso.fx)) : .86, cx = iso.portrait ? .47 : .57, ky = iso.portrait ? 1.3 : 1;
+  const feet = iso.portrait ? .74 : .80, cy = feet - .41 * k * ky * iso.fy;
+  return { cx, cy, k, ky, feet };
+}
+
+// Aquarêve • partitions de lavis (L'Isle au petit matin, Le guetteur blanc, Après la pluie).
 function riverBook(id){
- const e=engine,w=e.simW,h=e.simH,steps=[],pi=Math.PI,rand=Math.random,R=(a,b)=>a+(b-a)*rand(),arr=(n,f)=>Array.from({length:n},(_,i)=>f(i)),night=id==='heron',forest=id==='wood',sun=R(.52,.67)
- const S={active:true,log:[],t:0,paused:false},last=()=>steps.at(-1),inks={mist:[2,.055,0,.014],azure:[1,.11,2,.07],lapis:[0,.48,1,.28],ink:[1,.68,7,.64,10,.21],black:[7,1.1,0,.6],honey:[4,.17,3,.14],gold:[4,.52,3,.34],rust:[6,.66,8,.35],earth:[7,.4,6,.24],green:[10,.30,4,.27],pine:[10,.48,7,.28,1,.14],lime:[3,.56,10,.14],rose:[9,.25,8,.17],dusk:[9,.12,0,.23]}
- function phase(name,color,fn,water=.022,sec=6){steps.push({name,color,fn,water,sec})}
- function oval(g,x,y,a,b,angle=0,k=1){g.globalAlpha=clamp(k,0,1);g.beginPath();g.ellipse(x,y,a,b,angle,0,2*pi);g.fill();g.globalAlpha=1}
- function line(g,x,y,u,v,r,k=1){g.globalAlpha=k;g.lineWidth=r;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.globalAlpha=1}
- function cloud(g,x,y,a,b,n=120){for(let i=0;i<n;i++){let t=rand()*pi*2,d=Math.sqrt(rand());oval(g,x+a*d*Math.cos(t),y+b*d*Math.sin(t),a*R(.04,.31),b*R(.04,.3),R(-.4,.4),R(.06,.48))}}
- function taper(g,x,y,X,Y,r){let t=Math.atan2(Y-y,X-x);g.beginPath();g.moveTo(x-r*Math.sin(t),y+r*Math.cos(t));g.lineTo(X,Y);g.lineTo(x+r*Math.sin(t),y-r*Math.cos(t));g.fill()}
- function twig(g,x,y,r,t,d){let u=x+r*Math.cos(t),v=y+r*Math.sin(t);line(g,x,y,u,v,Math.max(.00085,r*.058),R(.55,.95));if(d>0){twig(g,u,v,r*R(.62,.86),t+R(-.42,.42),d-1);twig(g,u,v,r*R(.48,.77),t+(rand()<.5?-1:1)*R(.34,1),d-1)}}
- function bird(g){g.save();g.translate(.57,.53);g.scale(.67,1);g.fill(new Path2D('M-.29 .13 Q-.17 -.03 .04 .028 C.16 .034 -.042 -.185 .083 -.255 Q.13 -.29 .19 -.243 L.365 -.208 L.17 -.218 C.05 -.22 .22 -.045 .153 .082 Q.102 .186 -.11 .14 L-.32 .19 L-.215 .13 Z'));line(g,-.046,.125,-.09,.301,.009);line(g,-.09,.30,-.084,.413,.006);line(g,.008,.13,.048,.275,.009);line(g,.048,.275,.04,.404,.006);taper(g,.113,-.256,-.086,-.217,.007);g.restore()}
- function cutout(g,f){g.save();g.globalCompositeOperation='destination-out';f(g);g.restore()}
- function waves(g,n,lower){for(let i=0;i<n;i++){let y=R(lower,.98),x=rand();line(g,x,y,x+R(.005,.15),y+R(-.004,.004),R(.001,.008),R(.12,.75))}}
- function rocks(g){pathFill(g,[[.695,.59],[.714,.411],[.778,.32],[.842,.382],[.866,.55],[.808,.636],[.733,.625]])}
- function leaf(g,f){g.save();g.translate(.398,.476);g.rotate(.39);g.scale(.78,1);f(g);g.restore()}
- function blade(g){leaf(g,g=>{let p=new Path2D();p.moveTo(0,.343);for(const d of [1,-1]){let q=new Path2D('M0 .343 C.003 .23 .174 .34 .144 .23 C.13 .196 .078 .224 .104 .177 C.173 .148 .225 .236 .24 .108 C.24 .05 .123 .084 .161 .032 C.26 .018 .287 -.062 .224 -.096 C.155 -.136 .146 -.046 .141 -.111 C.225 -.173 .212 -.256 .15 -.235 C.065 -.20 .117 -.156 .066 -.201 C.035 -.259 .15 -.28 .062 -.35 Q.002 -.421 0 -.394 Z');g.save();g.scale(d,1);g.fill(q);g.restore()}})}
- const trees=arr(17,i=>{let x=i<10?R(.02,.308):R(.76,.985);return [x,.56-R(0,.06),R(.16,.42),R(-.1,.1)]})
- if(!forest){
- phase(night?'L’heure indigo':'Céruléum dans l’air humide',night?'dusk':'mist',g=>{for(let i=0;i<26;i++)cloud(g,rand(),R(-.1,.30),R(.16,.4),R(.04,.19),48);cutout(g,g=>oval(g,sun,.265,.06,.092))},.074)
- phase('Le contre-jour',night?'rose':'honey',g=>{cloud(g,sun,.33,.41,.135,460);cloud(g,sun,.71,.13,.32,220);cutout(g,g=>oval(g,sun,.265,.06,.092))},.049)
- phase('Au loin, la ligne des bois',night?'lapis':'azure',g=>{for(let j=0;j<3;j++){let a=R(0,7);for(let i=0;i<250;i++){let x=i/249,y=.343+j*.034+.049*Math.sin(x*7+a)+.02*Math.sin(x*15+a);line(g,x,y+R(-.012,.011),x,.461,.006,R(.17,.5))}}},.044)
- phase('L’eau prend la couleur du ciel',night?'lapis':'azure',g=>{for(let i=0;i<35;i++)cloud(g,rand(),R(.55,1.1),.18,.096,65);cutout(g,g=>waves(g,180,.51))},.064)
- phase('Les deux rives',night?'ink':'green',g=>{for(let i=0;i<110;i++){let x=rand(),z=Math.abs(x-.54)*2;if(z<.2)continue;let y=.50-.16*z*z;cloud(g,x,y,R(.024,.075),R(.025,.121)*z,38);line(g,x,y,x,.495+.092*z*z,.023,.47)}},.04)
- phase('Les saules se penchent',night?'lapis':'lime',g=>{for(let [x,y,a,l] of trees){cloud(g,x+l,y-a,.089,.092);cloud(g,x+l-.02,y-a+.058,.06,.09)}},.033)
- phase('Écorces et rameaux',night?'black':'ink',g=>{for(let [x,y,a,l] of trees){taper(g,x,y,x+l,y-a,.0045);twig(g,x+l*.4,y-a*.4,a*.25,-1.57+l*3,5);twig(g,x+l*.32,y-a*.32,a*.22,-1.4+R(-.7,.7),4)}},.009,9)
- phase('Feuilles nouvelles',night?'ink':'pine',g=>{for(let [x,y,a,l] of trees)for(let i=0;i<280;i++){let t=rand()*6.28,d=rand()**.7;oval(g,x+l+.094*d*Math.sin(t),y-a+.139*d*Math.cos(t),R(.001,.011),R(.001,.006),R(-1,1),rand()*.65)}},.016)
- phase('Reflets entraînés par la pente',night?'ink':'pine',g=>{for(let [x,y,a] of trees)for(let i=0;i<10;i++){let u=x+R(-.053,.053);line(g,u,y,u+R(-.012,.012),y+a*R(.25,1.04),R(.003,.022),R(.1,.55))}cutout(g,g=>waves(g,310,.52))},.095,8)
- phase('Une trouée dans le courant',night?'dusk':'mist',g=>waves(g,220,.52),.027)
- phase('Le bord de la berge','ink',g=>{for(let i=0;i<260;i++){let x=rand(),z=Math.abs(x-.535)*2;if(z<.34)continue;let y=.5+z*z*.077+R(-.01,.018);line(g,x,y,x+R(-.065,.047),y+.003,R(.001,.017),rand())}waves(g,62,.64)},.013)
- phase('Les joncs au premier plan',night?'black':'pine',g=>{for(let i=0;i<205;i++){let x=rand(),z=Math.abs(x-.55)*2;if(z<.55)continue;let a=R(.01,.46)*(z-.4);taper(g,x,1.02,x+R(-.13,.13),1-a,R(.001,.006));if(i%8===0)oval(g,x,1-a,.004,.03,.3)}},.009)
- phase(night?'Le guetteur':'Un vol dans la brume','black',g=>{if(night){oval(g,.664,.282,.003,.005);line(g,.681,.303,.79,.323,.002);for(let j=0;j<13;j++)taper(g,.552,.581+j*.003,.421+rand()*.063,.661,.0017)}else for(let i=0;i<5;i++){let x=.42+i*.038,y=.26+R(-.03,.024);g.lineWidth=.0028;g.beginPath();g.moveTo(x-.016,y-.012);g.quadraticCurveTo(x-.004,y-.012,x,y);g.quadraticCurveTo(x+.005,y-.015,x+.017,y-.016);g.stroke()}},.003)
- }else{
- phase('La terre d’ombre','earth',g=>{for(let i=0;i<48;i++)cloud(g,rand(),rand(),.21,.17,92)},.075)
- phase('La litière','black',g=>{for(let i=0;i<73;i++)cloud(g,rand(),rand(),.11,.075,37)},.047)
- phase('Coussins de mousse','green',g=>{for(let i=0;i<52;i++)cloud(g,rand(),rand(),.096,.125,155)},.05)
- phase('Les tiges se redressent','lime',g=>{for(let i=0;i<55;i++){let x=rand(),y=rand();for(let j=0;j<104;j++){let a=x+R(-.083,.083),b=y+R(-.045,.045);line(g,a,b,a+R(-.012,.012),b-R(0,.045),R(.001,.006),rand())}}},.018)
- phase('Brindilles sèches','ink',g=>{for(let i=0;i<42;i++)twig(g,rand(),rand(),R(.04,.16),rand()*6.28,3)},.008)
- phase('L’or du chêne','gold',blade,.048)
- phase('Le cuivre se dépose','rust',g=>{blade(g);cutout(g,g=>{for(let i=0;i<140;i++)cloud(g,R(.16,.6),rand(),.05,.069,14)})},.042)
- phase('Le pli de la feuille','earth',g=>leaf(g,g=>{for(let i=0;i<640;i++)oval(g,R(-.12,.12),R(-.25,.25),R(.001,.008),R(.002,.016),.4,rand()*.55);line(g,0,.474,0,-.353,.005);for(let j of [-1,1])for(let i=0;i<6;i++){let y=.27-.09*i,X=(.208-.055*Math.abs(i-2))*j;taper(g,0,y,X,y-.12,.0037);for(let k=1;k<7;k++)line(g,X*k/7,y-k*.12/7,X*(k+1)/7,y-k*.12/7-.05,.0015,.7)}}),.009)
- phase('Le cristal prend la lumière','mist',g=>{pathFill(g,[[.778,.32],[.842,.382],[.866,.55],[.808,.636],[.802,.455]]);pathFill(g,[[.695,.59],[.714,.411],[.748,.449],[.733,.625]])},.016)
- phase('Les arêtes du quartz','azure',g=>{line(g,.714,.411,.801,.456,.002);line(g,.801,.456,.809,.635,.003);line(g,.801,.456,.842,.382,.004);taper(g,.808,.636,.864,.547,.011)},.008)
- phase('Une coquille ambrée','rust',g=>oval(g,.722,.721,.028,.043),.02)
- phase('Le petit voyageur','black',g=>{let x=.722,y=.721;for(let i=0;i<72;i++){let a=i/5,r=.00037*i,u=.722+r*Math.cos(a),v=.721+1.5*r*Math.sin(a);line(g,x,y,u,v,.003);x=u;y=v}line(g,.687,.758,.769,.758,.012);line(g,.692,.756,.674,.726,.007);for(let k=0;k<2;k++){line(g,.674,.727,.662+k*.016,.699,.002);oval(g,.662+k*.016,.699,.003,.004)}},.006)
- }
- const dur=steps.reduce((n,a)=>n+a.sec,0)+8;let next=0,i=0
- S.progress=()=>S.t/dur
- S.update=dt=>{
- S.t+=dt;if(S.t>=dur){S.active=false;S.done=true;state.studyTiltY=0;return}
- if(S.t<next||i>=steps.length)return
- const q=steps[i++];next+=q.sec;state.studyTiltY=q.name.startsWith('Reflets')?-.26:0
- cStatus('<b>'+q.name+'</b>');if(i===1||i%4===0)captionShow(q.name,2600)
- const mask=colorMask(e,g=>{g.fillStyle=g.strokeStyle='white';g.lineCap='round';q.fn(g);if(night&&i<steps.length)cutout(g,bird);if(forest&&i<6){cutout(g,blade);cutout(g,rocks)}})
- let load=ZERO12.slice(),a=inks[q.color];for(let j=0;j<a.length;j+=2)load[a[j]]=a[j+1]
- for(let j=0;j<18;j++)enq(e,{mode:4,mask,maskCh:0,fill:load,fillW:q.water,fillWRate:.88,fillPRate:.94,band:[j/18,(j+1)/18,i%3]},j*q.sec*41)
- if(q.name.startsWith('Reflets'))for(let j=0;j<16;j++)enq(e,absorbCmd(w*rand(),h*R(.12,.4),w*rand(),h*.24,1.3,.09,0),q.sec*770+j*66)
- if(q.name.startsWith('Le cuivre'))for(let j=0;j<4;j++)enq(e,{mode:1,x0:w*R(.29,.48),y0:h*R(.41,.66),radius:h*R(.01,.03),waterLoad:.73,pigLoad:0,load:ZERO12},q.sec*790+j*141)
- }
- return S
+  const e = engine, w = e.simW, h = e.simH, steps = [], T = aqTraceurs(e), { iso, pi, rand, R } = T;
+  const arr = (n, f) => Array.from({ length: n }, (_, i) => f(i)), night = id === 'heron', forest = id === 'wood', sun = R(.52, .67);
+  const { oval, line, cloud, taper, twig, cutout, waves } = T;
+  function phase(name, color, fn, water = .022, sec = 6, extra){ steps.push({ name, color, fn: g => fn(g), water, sec, ...extra }); }
+  // soleil (ou lune) : un disque vrai, un peu plus grand en portrait
+  const sunR = iso.portrait ? 1.18 : 1;
+  const disc = g => T.at(g, sun, .265, sunR, g => { g.beginPath(); g.ellipse(sun, .265, .06, .092, 0, 0, 2 * pi); g.fill(); });
+  // le héron
+  const H = aqHeronPose(iso);
+  const local = (g, f) => T.at(g, H.cx, H.cy, 1, g => { g.translate(H.cx, H.cy); g.scale(.67 * H.k, H.k * H.ky); f(g); });
+  const lw = iso.portrait ? 1.6 : 1.2, legs = g => { line(g, -.046, .125, -.09, .301, .009 * lw); line(g, -.09, .30, -.084, .413, .0065 * lw); line(g, .008, .13, .048, .275, .009 * lw); line(g, .048, .275, .04, .404, .0065 * lw); };
+  const bird = g => local(g, g => { g.fill(AQ_HERON); legs(g); taper(g, .113, -.256, -.086, -.217, .007); });
+  // le reflet : héron renversé sous les pattes, en tranches décalées par les rides (mêmes tranches à chaque passe)
+  let tranches = [];
+  const reflet = g => T.at(g, H.cx, H.cy, 1, g => {
+    g.translate(H.cx, H.cy); g.scale(.67 * H.k, H.k * H.ky); g.translate(0, .41); g.scale(1, -.82); g.translate(0, -.41);
+    for(const [y0, y1, dx] of tranches){ g.save(); g.beginPath(); g.rect(-1, y0, 2, y1 - y0); g.clip(); g.translate(dx, 0); g.fill(AQ_HERON); legs(g); g.restore(); }
+  });
+  // la nature morte du sous-bois : feuille, cristal, escargot, chacun à sa place selon le format
+  const place = iso.portrait ? { feuille: [.44, .40, 1.0], quartz: [.70, .66, 1.05], escargot: [.30, .80, 1.2] } : { feuille: [.398, .476, 1], quartz: [.78, .48, 1], escargot: [.722, .721, 1] };
+  const anchors = { feuille: [.398, .476], quartz: [.78, .48], escargot: [.722, .721] };
+  const at = (g, key, f) => { const [ax, ay] = anchors[key], [bx, by, s] = place[key]; T.at(g, ax, ay, s, f, bx, by); };
+  const leaf = (g, f) => at(g, 'feuille', g => { g.save(); g.translate(.398, .476); g.rotate(.39); g.scale(.78, 1); f(g); g.restore(); });
+  const bladePath = new Path2D('M0 .343 C.003 .23 .174 .34 .144 .23 C.13 .196 .078 .224 .104 .177 C.173 .148 .225 .236 .24 .108 C.24 .05 .123 .084 .161 .032 C.26 .018 .287 -.062 .224 -.096 C.155 -.136 .146 -.046 .141 -.111 C.225 -.173 .212 -.256 .15 -.235 C.065 -.20 .117 -.156 .066 -.201 C.035 -.259 .15 -.28 .062 -.35 Q.002 -.421 0 -.394 Z');
+  const blade = g => leaf(g, g => { for(const dd of [1, -1]){ g.save(); g.scale(dd, 1); g.fill(bladePath); g.restore(); } });
+  const rocks = g => at(g, 'quartz', g => T.fill(g, [[.695, .59], [.714, .411], [.778, .32], [.842, .382], [.866, .55], [.808, .636], [.733, .625]]));
+  const trees = arr(17, i => { const x = i < 10 ? R(.02, .308) : R(.76, .985); return [x, .56 - R(0, .06), R(.16, .42), R(-.1, .1)]; });
+  if(night){ let y = -.30; while(y < .42){ const t = R(.022, .05); tranches.push([y, y + t, R(-.018, .018)]); y += t + R(.006, .016); } }
+  if(!forest){
+    phase(night ? 'L’heure indigo' : 'Céruléum dans l’air humide', night ? 'dusk' : 'mist', g => { for(let i = 0; i < 26; i++) cloud(g, rand(), R(-.1, .30), R(.16, .4), R(.04, .19), 48); cutout(g, disc); }, .074, 6,
+      { dit: night ? 'Je couvre tout de nuit tiède, sauf la lune : le blanc du papier sera sa lumière.' : 'Un souffle de céruléum sur toute la feuille ; je contourne le soleil sans le toucher.' });
+    phase('Le contre-jour', night ? 'rose' : 'honey', g => { cloud(g, sun, .33, .41, .135, 460); cloud(g, sun, .71, .13, .32, 220); cutout(g, disc); }, .049, 6,
+      { dit: night ? 'Un rose très dilué derrière les arbres : la dernière lueur avant la nuit.' : 'Du miel autour du soleil, et sa colonne dans l’eau, tant que tout est humide.' });
+    phase('Au loin, la ligne des bois', night ? 'lapis' : 'azure', g => { for(let j = 0; j < 3; j++){ const a = R(0, 7); for(let i = 0; i < 250; i++){ const x = i / 249, y = .343 + j * .034 + .049 * Math.sin(x * 7 + a) + .02 * Math.sin(x * 15 + a); line(g, x, y + R(-.012, .011), x, .461, .006, R(.17, .5)); } } }, .044, 6,
+      { dit: 'Les bois lointains, en trois plans de plus en plus bleus : la distance est une affaire d’eau.' });
+    phase('L’eau prend la couleur du ciel', night ? 'lapis' : 'azure', g => { for(let i = 0; i < 35; i++) cloud(g, rand(), R(.55, 1.1), .18, .096, 65); cutout(g, g => waves(g, 180, .51)); }, .064, 6,
+      { dit: 'L’eau reprend le ciel ; je laisse des rides blanches, elles feront le courant.' });
+    phase('Les deux rives', night ? 'ink' : 'green', g => { for(let i = 0; i < 110; i++){ const x = rand(), z = Math.abs(x - .54) * 2; if(z < .2) continue; const y = .50 - .16 * z * z; cloud(g, x, y, R(.024, .075), R(.025, .121) * z, 38); line(g, x, y, x, .495 + .092 * z * z, .023, .47); } }, .04, 6,
+      { dit: 'Les rives se resserrent vers le fond : c’est elles qui creusent la perspective.' });
+    phase('Les saules se penchent', night ? 'lapis' : 'lime', g => { for(const [x, y, a, l] of trees){ cloud(g, x + l, y - a, .089, .092); cloud(g, x + l - .02, y - a + .058, .06, .09); } }, .033, 6,
+      { dit: night ? 'Les saules, presque noirs, mais je garde de l’air entre les masses.' : 'Les saules en masses légères, d’un vert acide : le printemps est encore jeune.' });
+    phase('Écorces et rameaux', night ? 'black' : 'ink', g => { for(const [x, y, a, l] of trees){ taper(g, x, y, x + l, y - a, .0045); twig(g, x + l * .4, y - a * .4, a * .25, -1.57 + l * 3, 5); twig(g, x + l * .32, y - a * .32, a * .22, -1.4 + R(-.7, .7), 4); } }, .009, 9,
+      { dit: 'Je prends la pointe pour les troncs et les rameaux. Peu d’eau : le trait doit rester net.' });
+    phase('Feuilles nouvelles', night ? 'ink' : 'pine', g => { for(const [x, y, a, l] of trees) for(let i = 0; i < 280; i++){ const t = rand() * 6.28, dd = rand() ** .7; oval(g, x + l + .094 * dd * Math.sin(t), y - a + .139 * dd * Math.cos(t), R(.001, .011), R(.001, .006), R(-1, 1), rand() * .65); } }, .016, 6,
+      { dit: 'Des touches de feuilles, posées une à une, plus denses au cœur des arbres.' });
+    phase('Reflets entraînés par la pente', night ? 'ink' : 'pine', g => { for(const [x, y, a] of trees) for(let i = 0; i < 10; i++){ const u = x + R(-.053, .053); line(g, u, y, u + R(-.012, .012), y + a * R(.25, 1.04), R(.003, .022), R(.1, .55)); } cutout(g, g => waves(g, 310, .52)); }, .095, 8,
+      { tilt: [0, -.26], dit: 'J’incline la planche vers moi : les reflets descendent tout seuls dans l’eau.',
+        apres(q){ for(let j = 0; j < 16; j++) enq(e, { mode: 2, x0: w * rand(), y0: h * R(.12, .4), x1: w * rand(), y1: h * .24, radius: 1.3, press: .8, arc: 0, absorb: .09, load: ZERO12, waterLoad: 0, pigLoad: 0 }, q.sec * 770 + j * 66); } });
+    phase('Une trouée dans le courant', night ? 'dusk' : 'mist', g => waves(g, 220, .52), .027, 6,
+      { dit: 'Quelques rides claires traversent les reflets. L’eau bouge, même immobile.' });
+    // reprise de « L'Isle, carnet de rive » : les reflets brisés en traits horizontaux sous chaque arbre
+    phase('Reflets brisés en traits', night ? 'lapis' : 'azure', g => { for(const [x, y, a] of trees){ for(let z = 0; z < 34; z++){ const v = .52 + rand() * a * .95, u = x + R(-.05, .05); line(g, u, v, u + .05 * rand(), v + .002, R(.0015, .0075), R(.25, .7)); } } }, .02, 6,
+      { dit: 'Sous les arbres, je casse les reflets en traits couchés : la surface frémit.' });
+    phase('Le bord de la berge', 'ink', g => { for(let i = 0; i < 260; i++){ const x = rand(), z = Math.abs(x - .535) * 2; if(z < .34) continue; const y = .5 + z * z * .077 + R(-.01, .018); line(g, x, y, x + R(-.065, .047), y + .003, R(.001, .017), rand()); } waves(g, 62, .64); }, .013, 6,
+      { dit: 'Un trait sombre et vif à la lisière de la berge, là où l’herbe touche l’eau.' });
+    if(night){
+      // le héron magnifié : modelé du plumage, bec, œil, reflet tremblé
+      phase('L’ombre du plumage', 'plume', g => { bird(g); cutout(g, g => local(g, g => { g.translate(.045, -.055); g.fill(AQ_HERON); })); }, .036, 7,
+        { devant: true, pr: .6, dit: 'Le héron est resté blanc depuis le début. Je pose seulement l’ombre, côté opposé à la lumière.' });
+      phase('Le dessous de l’aile', 'plumeDeep', g => { local(g, g => { g.save(); g.clip(AQ_HERON); g.beginPath(); g.ellipse(-.04, .16, .22, .07, -.12, 0, 2 * pi); g.fill(); g.restore(); for(let j = 0; j < 9; j++) taper(g, -.02 + j * .004, .06, -.30 + rand() * .07, .18 + rand() * .03, .0011); }); }, .03, 6,
+        { devant: true, pr: .55, dit: 'Un gris plus profond sous le ventre : le corps tourne, il n’est plus découpé.' });
+      phase('Le reflet tremblé', 'dusk', g => reflet(g), .028, 6,
+        { devant: true, pr: .35, dit: 'Son reflet, à peine teinté, tranché par les rides. Je le laisse trembler.' });
+    }
+    phase('Les joncs au premier plan', night ? 'black' : 'pine', g => { for(let i = 0; i < 205; i++){ const x = rand(), z = Math.abs(x - .55) * 2; if(z < .55) continue; const a = R(.01, .46) * (z - .4); taper(g, x, 1.02, x + R(-.13, .13), 1 - a, R(.001, .006)); if(i % 8 === 0) oval(g, x, 1 - a, .004, .03, .3); } if(night) for(let i = 0; i < 7; i++){ const x = H.cx + R(-.12, .14); taper(g, x, 1.02, x + R(-.04, .04), H.feet - R(.0, .08), R(.0012, .003)); } }, .009, 6,
+      { devant: true, dit: night ? 'Des joncs passent devant ses pattes : il est dans le tableau, pas posé dessus.' : 'Les joncs au premier plan, d’un geste rapide de la pointe.' });
+    phase(night ? 'Le guetteur' : 'Un vol dans la brume', 'black', g => {
+      if(night){
+        local(g, g => {
+          g.beginPath(); g.ellipse(.140, -.248, .0045, .005, 0, 0, 2 * pi); g.fill();
+          line(g, .164, -.227, .328, -.207, .0016);
+        });
+      } else for(let i = 0; i < 5; i++){ const x = .42 + i * .038, y = .26 + R(-.03, .024); T.at(g, x, y, 1, g => { g.lineWidth = .0028; g.beginPath(); g.moveTo(x - .016, y - .012); g.quadraticCurveTo(x - .004, y - .012, x, y); g.quadraticCurveTo(x + .005, y - .015, x + .017, y - .016); g.stroke(); }); }
+    }, .003, 6, { devant: true, dit: night ? 'Un œil, l’arête du bec, quelques plumes fines. Il guette ; moi aussi.' : 'Cinq oiseaux dans la brume, à peine des virgules.' });
+    if(night) phase('Le bec doré', 'gold', g => local(g, g => { T.fill(g, [[.17, -.232], [.365, -.208], [.17, -.216]]); line(g, -.09, .30, -.084, .413, .007); line(g, .048, .275, .04, .404, .007); }), .006, 5,
+      { devant: true, dit: 'Une pointe de jaune sur le bec et les pattes : c’est la seule couleur chaude de la nuit.' });
+  } else {
+    phase('La terre d’ombre', 'earth', g => { for(let i = 0; i < 48; i++) cloud(g, rand(), rand(), .21, .17, 92); }, .075, 6, { dit: 'Une terre d’ombre partout, en larges nuages : le sol du sous-bois après l’averse.' });
+    phase('La litière', 'black', g => { for(let i = 0; i < 73; i++) cloud(g, rand(), rand(), .11, .075, 37); }, .047, 6, { dit: 'Des sombres dans le mouillé : la litière se fond, sans contour.' });
+    phase('Coussins de mousse', 'green', g => { for(let i = 0; i < 52; i++) cloud(g, rand(), rand(), .096, .125, 155); }, .05, 6, { dit: 'Les coussins de mousse boivent la couleur, chacun à sa façon.' });
+    phase('Les tiges se redressent', 'lime', g => { for(let i = 0; i < 55; i++){ const x = rand(), y = rand(); for(let j = 0; j < 104; j++){ const a = x + R(-.083, .083), b = y + R(-.045, .045); line(g, a, b, a + R(-.012, .012), b - R(0, .045), R(.001, .006), rand()); } } }, .018, 6, { dit: 'Mille petites tiges, du bout du pinceau, qui se redressent vers la lumière.' });
+    phase('Brindilles sèches', 'ink', g => { for(let i = 0; i < 42; i++) twig(g, rand(), rand(), R(.04, .16), rand() * 6.28, 3); }, .008, 6, { dit: 'Des brindilles sèches, en traits fins et cassés.' });
+    phase('L’or du chêne', 'gold', blade, .048, 6, { dit: 'La feuille de chêne était réservée jusqu’ici. Je l’emplis d’or, d’un seul lavis.' });
+    phase('Le cuivre se dépose', 'rust', g => { blade(g); cutout(g, g => { for(let i = 0; i < 140; i++) cloud(g, R(.16, .6), rand(), .05, .069, 14); }); }, .042, 6,
+      { dit: 'Du cuivre dans l’or encore humide, et quelques gouttes d’eau claire pour l’écarter.',
+        apres(q){ const [bx, by] = place.feuille; for(let j = 0; j < 4; j++) enq(e, { mode: 1, x0: w * (bx + R(-.11, .08)), y0: h * (1 - by + R(-.12, .12)), radius: h * R(.01, .03), waterLoad: .73, pigLoad: 0, load: ZERO12 }, q.sec * 790 + j * 141); } });
+    phase('Le pli de la feuille', 'earth', g => leaf(g, g => { for(let i = 0; i < 640; i++) oval(g, R(-.12, .12), R(-.25, .25), R(.001, .008), R(.002, .016), .4, rand() * .55); line(g, 0, .474, 0, -.353, .005); for(const j of [-1, 1]) for(let i = 0; i < 6; i++){ const y = .27 - .09 * i, X = (.208 - .055 * Math.abs(i - 2)) * j; taper(g, 0, y, X, y - .12, .0037); for(let k = 1; k < 7; k++) line(g, X * k / 7, y - k * .12 / 7, X * (k + 1) / 7, y - k * .12 / 7 - .05, .0015, .7); } }), .009, 6,
+      { dit: 'La nervure, puis les veines, au pinceau fin, sans appuyer.' });
+    phase('Le cristal prend la lumière', 'mist', g => at(g, 'quartz', g => { T.fill(g, [[.778, .32], [.842, .382], [.866, .55], [.808, .636], [.802, .455]]); T.fill(g, [[.695, .59], [.714, .411], [.748, .449], [.733, .625]]); }), .016, 6,
+      { dit: 'Le quartz est du papier blanc. Je teinte à peine deux facettes à l’ombre.' });
+    phase('Les arêtes du quartz', 'azure', g => at(g, 'quartz', g => { line(g, .714, .411, .801, .456, .002); line(g, .801, .456, .809, .635, .003); line(g, .801, .456, .842, .382, .004); taper(g, .808, .636, .864, .547, .011); }), .008, 6,
+      { dit: 'Trois arêtes bleues, et le cristal se tient debout.' });
+    phase('Une coquille ambrée', 'rust', g => at(g, 'escargot', g => oval(g, .722, .721, .028, .043)), .02, 6, { dit: 'Une coquille ambrée, toute petite. Il faut s’approcher pour la voir.' });
+    phase('Le petit voyageur', 'black', g => at(g, 'escargot', g => { let x = .722, y = .721; for(let i = 0; i < 72; i++){ const a = i / 5, r = .00037 * i, u = .722 + r * Math.cos(a), v = .721 + 1.5 * r * Math.sin(a); line(g, x, y, u, v, .003); x = u; y = v; } line(g, .687, .758, .769, .758, .012); line(g, .692, .756, .674, .726, .007); for(let k = 0; k < 2; k++){ line(g, .674, .727, .662 + k * .016, .699, .002); oval(g, .662 + k * .016, .699, .003, .004); } }), .006, 6,
+      { dit: 'L’escargot sort ses cornes. Le tableau est fini quand il bouge.' });
+  }
+  const S = aqPartition(id, steps, { T, reserve(g, i, n, q){
+    if(night && !q.devant){ cutout(g, bird); if(i >= 4) cutout(g, reflet); }
+    if(forest && i < 6){ cutout(g, blade); cutout(g, rocks); }
+  } });
+  return S;
+}
+// ---------------------------------------------------------------------------
+// Outils de composition en cercle vrai (rayons et distances en fraction du petit côté de la feuille).
+// ---------------------------------------------------------------------------
+function aqPolaire(iso, cx, cy, a, d){ return [cx + Math.cos(a) * d * iso.rx, cy + Math.sin(a) * d * iso.ry]; }
+function aqRond(g, iso, cx, cy, r){ g.beginPath(); g.ellipse(cx, cy, Math.max(r * iso.rx, 1e-5), Math.max(r * iso.ry, 1e-5), 0, 0, 2 * Math.PI); g.fill(); }
+// Transforme une liste de points d'un dessin 1,6:1 comme aqIsoAt (pour les traits au pinceau qui suivent un masque placé).
+function aqMap(iso, ax, ay, s, bx, by){ bx = bx ?? ax; by = by ?? ay; return pts => pts.map(([x, y]) => [bx + (x - ax) * iso.fx * s, by + (y - ay) * iso.fy * s]); }
+// Gouttes au compte-gouttes (mode pipette) en coordonnées de feuille 0-1 (y vers le bas).
+function aqGoutte(u, v, r, water, pig, load, delay = 0){
+  const e = engine;
+  enq(e, { mode: 1, x0: u * e.simW, y0: (1 - v) * e.simH, radius: r * Math.min(e.simW, e.simH), waterLoad: water, pigLoad: pig, load: load || ZERO12, seed: 1 + Math.random() * 60 }, delay);
+}
+// Le doigt ou l'éponge : absorbe l'eau et soulève le pigment encore mobile.
+function aqSouleve(u0, v0, u1, v1, r, amount, delay = 0){
+  const e = engine;
+  enq(e, { mode: 2, x0: u0 * e.simW, y0: (1 - v0) * e.simH, x1: u1 * e.simW, y1: (1 - v1) * e.simH, radius: r * Math.min(e.simW, e.simH), press: .8, arc: 0, absorb: amount, load: ZERO12, waterLoad: 0, pigLoad: 0 }, delay);
+}
+
+// Le ciel renversé : une mare vue d'en haut. Le ciel est au fond de l'eau, les cimes s'y penchent la tête en bas,
+// le soleil est une réserve ; à la fin, des feuilles flottent à la surface et une goutte ouvre des ronds.
+function aqCielRenverse(){
+  const e = engine, T = aqTraceurs(e), { iso, R, rand, pi } = T, steps = [];
+  const cx = .5, cy = iso.portrait ? .45 : .47, r0 = iso.portrait ? .44 : .41;          // ouverture du ciel (petit côté)
+  const sun = aqPolaire(iso, cx, cy, -2.2, r0 * .42), sunR = .07;
+  const ouverture = g => { g.beginPath(); for(let k = 0; k <= 96; k++){ const a = k / 96 * 2 * pi, rr = r0 * (1 + .07 * Math.sin(a * 5 + 1.3) + .045 * Math.sin(a * 11 + .4) + .03 * Math.sin(a * 23)); const [x, y] = aqPolaire(iso, cx, cy, a, rr); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.fill(); };
+  const soleil = g => aqRond(g, iso, sun[0], sun[1], sunR);
+  const big = Math.hypot(1 / iso.rx, 1 / iso.ry);                                       // distance jusqu'aux coins
+  const troncs = Array.from({ length: iso.portrait ? 11 : 13 }, (_, i) => { const a = i / (iso.portrait ? 11 : 13) * 2 * pi + R(-.18, .18); return [a, R(.86, 1.02), R(.006, .014)]; });
+  const feuilles = Array.from({ length: 7 }, () => { let u, v; do { [u, v] = aqPolaire(iso, cx, cy, R(0, 2 * pi), R(.12, r0 * 1.15)); } while(Math.hypot((u - sun[0]) / iso.rx, (v - sun[1]) / iso.ry) < .14); return [u, v, R(0, 2 * pi), R(.75, 1.25)]; });
+  const ronds = aqPolaire(iso, cx, cy, .6, r0 * .45);
+  const feuille = (g, x, y, a, s) => T.at(g, x, y, s * .9, g => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(-.035, 0); g.quadraticCurveTo(0, -.03, .035, 0); g.quadraticCurveTo(0, .03, -.035, 0); g.fill(); g.restore(); });
+  const ph = (name, color, fn, water, sec, extra) => steps.push({ name, color, fn, water, sec, ...extra });
+  const halo = g => aqRond(g, iso, sun[0], sun[1], sunR * 2.2);
+  ph('Le ciel au fond de l’eau', 'mist', g => { g.fillRect(0, 0, 1, 1); T.cutout(g, soleil); }, .085, 4,
+    { dit: 'Je mouille toute la feuille d’un céruléum très pâle. Le soleil, lui, reste sec.' });
+  ph('Le bleu du ciel', 'azure', g => { ouverture(g); T.cutout(g, halo); }, .09, 5,
+    { pr: 1, dit: 'Dans la mare, le ciel : un bleu franc, posé large, qui contourne le soleil.' });
+  ph('Plus profond vers le bord', 'cobalt', g => { for(let k = 0; k < 7; k++){ g.globalAlpha = .22; g.save(); g.beginPath(); g.rect(0, 0, 1, 1); for(let j = 0; j <= 64; j++){ const a2 = j / 64 * 2 * pi, [x, y] = aqPolaire(iso, cx, cy, a2, r0 * (.45 + k * .07)); j ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.clip('evenodd'); ouverture(g); g.restore(); } g.globalAlpha = 1; }, .07, 6,
+    { pr: .9, flou: .03, dit: 'Plus profond vers le bord de l’eau, comme le ciel au-dessus des arbres.',
+      apres(q){ for(let j = 0; j < 11; j++){ const a = R(0, 2 * pi), d = R(.06, r0 * .8), [u, v] = aqPolaire(iso, cx, cy, a, d); if(Math.hypot((u - sun[0]) / iso.rx, (v - sun[1]) / iso.ry) < sunR * 2) continue; const [u2, v2] = aqPolaire(iso, u, v, a + pi / 2 + R(-.3, .3), R(.06, .12)); aqSouleve(u, v, u2, v2, R(.025, .045), .5, 1800 + j * 200); } } });
+  ph('Le halo du soleil', 'honey', g => { halo(g); T.cutout(g, soleil); }, .04, 5,
+    { pr: .6, flou: .02, dit: 'J’ai soulevé des nuages à l’éponge. Autour du soleil, un peu de miel.' });
+  ph('Les cimes renversées', 'green', g => { g.fillRect(0, 0, 1, 1); T.cutout(g, ouverture); for(let k = 0; k < 150; k++){ const a = R(0, 2 * pi), d = r0 * R(.92, 1.12), [x, y] = aqPolaire(iso, cx, cy, a, d); T.oval(g, x, y, R(.008, .03), R(.008, .03), R(0, 3), R(.4, .9)); } }, .06, 6,
+    { dit: 'Les cimes des arbres, la tête en bas, tout autour : du vert posé dans le mouillé.' });
+  ph('L’ombre des feuillages', 'pine', g => { g.globalAlpha = .55; g.fillRect(0, 0, 1, 1); g.globalAlpha = 1; T.cutout(g, ouverture); for(let k = 0; k < 420; k++){ const a = R(0, 2 * pi), d = r0 * (1.0 + rand() ** .7 * (big - 1.0)), [x, y] = aqPolaire(iso, cx, cy, a, d); T.oval(g, x, y, R(.006, .03), R(.004, .022), R(0, 3), R(.4, .9)); } }, .04, 7,
+    { dit: 'Plus sombre vers les coins : on regarde vers le haut à travers les branches.' });
+  ph('Les herbes au soleil', 'lime', g => { for(let k = 0; k < 160; k++){ const a = R(0, 2 * pi), d = r0 * R(1.02, 1.6), [x, y] = aqPolaire(iso, cx, cy, a, d); T.cloud(g, x, y, .02, .015, 8); } }, .03, 5,
+    { pr: .8, dit: 'Des taches de vert-jaune là où le soleil touche les feuillages.' });
+  ph('Les troncs convergent', 'black', g => { for(const [a, d0, wd] of troncs){ const [x0, y0] = aqPolaire(iso, cx, cy, a, big * 1.05), [x1, y1] = aqPolaire(iso, cx, cy, a + R(-.05, .05), r0 * d0); T.taper(g, x0, y0, x1, y1, wd * 1.6); for(let b = 0; b < 4; b++){ const t = R(.3, .8), [bx, by] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]; T.twig(g, bx, by, R(.05, .11), Math.atan2(y1 - y0, x1 - x0) + R(-.9, .9), 3); } } }, .012, 8,
+    { dit: 'Les troncs filent vers le centre : vus dans l’eau, ils se rejoignent au fond du ciel.' });
+  ph('Le feuillage noir', 'night', g => { for(let k = 0; k < 320; k++){ const a = R(0, 2 * pi), d = r0 * (1.2 + rand() ** 1.4 * (big - 1.1)), [x, y] = aqPolaire(iso, cx, cy, a, d); T.oval(g, x, y, R(.006, .026), R(.005, .02), R(0, 3), R(.4, .95)); } }, .018, 6,
+    { dit: 'Un indigo dans les angles, par petites touches : la profondeur vient du contraste.' });
+  ph('La lisière de l’eau', 'night', g => { g.save(); ouverture(g); g.restore(); T.cutout(g, g => { g.save(); g.translate(cx, cy); g.scale(.965, .965); g.translate(-cx, -cy); ouverture(g); g.restore(); }); }, .02, 5,
+    { devant: true, pr: .7, dit: 'Un trait sombre le long du bord de la mare : la surface s’arrête là.' });
+  ph('Les ronds dans l’eau', 'slate', g => { for(let k = 1; k <= 6; k++){ g.lineWidth = .0022; g.globalAlpha = .9 - k * .1; g.beginPath(); g.ellipse(ronds[0], ronds[1], k * .028 * iso.rx, k * .028 * iso.ry * .62, 0, 0, 2 * pi); g.stroke(); } g.globalAlpha = 1; }, .01, 6,
+    { devant: true, dit: 'Une goutte tombe. Je trace ses ronds, de plus en plus pâles, et l’eau claire fait le reste.',
+      apres(q){ aqGoutte(ronds[0], ronds[1], .025, .98, 0, null, 400); aqGoutte(ronds[0] + .02 * iso.rx, ronds[1] - .01, .012, .95, 0, null, 900); } });
+  ph('Les feuilles qui flottent', 'rust', g => { for(const [x, y, a, s] of feuilles) feuille(g, x, y, a, s); }, .016, 6,
+    { devant: true, dit: 'Quelques feuilles flottent à la surface. Elles sont dans notre monde, pas dans le reflet.' });
+  ph('Leur ombre portée', 'plumeDeep', g => { for(const [x, y, a, s] of feuilles) feuille(g, x + .006 * iso.rx * 1.6, y + .01, a, s); T.cutout(g, g => { for(const [x, y, a, s] of feuilles) feuille(g, x, y, a, s); }); }, .006, 5,
+    { devant: true, dit: 'Une ombre fine sous chaque feuille, décalée : la surface devient tangible.' });
+  const S = aqPartition('sky', steps, { T, fin: 10, reserve(g, i, n, q){ if(i > 3) T.cutout(g, soleil); } });
+  S.sansEmbellir = true;
+  return S;
+}
+
+// La fleur de feu : une nuit bleue granuleuse, une lune intacte, des étoiles soulevées au doigt, et une fleur rouge
+// peinte mouillé sur mouillé, dont les braises montent dans la nuit.
+function aqFleurDeFeu(){
+  const e = engine, T = aqTraceurs(e), { iso, R, rand, pi } = T, steps = [];
+  const P = iso.portrait;
+  const moon = P ? [.72, .16] : [.76, .21], moonR = P ? .085 : .075;
+  const fl = P ? [.44, .57] : [.36, .47], flR = P ? .29 : .23;              // cœur de la fleur, rayon des pétales (petit côté)
+  const horizon = P ? .80 : .76;
+  const petales = Array.from({ length: 6 }, (_, i) => [i / 6 * 2 * pi - pi / 2 + R(-.12, .12), R(.85, 1.08)]);
+  const petale = (g, a, k, grow = 1) => { const c = Math.cos(a), s = Math.sin(a), L = flR * k * grow, Wd = flR * .48 * k * grow;
+    g.beginPath(); const pt = (u, v) => [fl[0] + (c * u - s * v) * iso.rx, fl[1] + (s * u + c * v) * iso.ry];
+    let p = pt(0, 0); g.moveTo(...p);
+    p = pt(L * .45, -Wd); const q1 = pt(L * .95, -Wd * .9), tip = pt(L, 0), q2 = pt(L * .95, Wd * .9), p2 = pt(L * .45, Wd);
+    g.bezierCurveTo(...p, ...q1, ...tip); g.bezierCurveTo(...q2, ...p2, ...pt(0, 0)); g.fill(); };
+  const fleur = (g, grow = 1) => { for(const [a, k] of petales) petale(g, a, k, grow); aqRond(g, iso, fl[0], fl[1], flR * .2 * grow); };
+  const lune = g => aqRond(g, iso, moon[0], moon[1], moonR);
+  const tige = g => { g.lineWidth = .010; g.beginPath(); g.moveTo(fl[0], fl[1]); g.bezierCurveTo(fl[0] - .05, fl[1] + .1, fl[0] + .05, horizon - .08, fl[0] - .01, 1.02); g.save(); g.scale(iso.fx, iso.fy); g.stroke(); g.restore(); };
+  const feuillesTige = g => { for(const [t, sd] of [[.55, -1], [.78, 1]]){ const y = fl[1] + (1.0 - fl[1]) * t, x = fl[0] + .01; T.at(g, x, y, 1, g => { g.save(); g.translate(x, y); g.rotate(sd * .9); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(sd * .05, -.05, sd * .13, -.02); g.quadraticCurveTo(sd * .05, .01, 0, 0); g.fill(); g.restore(); }); } };
+  const reflet = g => { for(let k = 0; k < 16; k++){ const y = horizon + .012 + k * (1 - horizon) / 16, wd = moonR * iso.rx * (1.3 - k * .05) * R(.6, 1.3); g.fillRect(moon[0] - wd + R(-.01, .01), y, wd * 2, (1 - horizon) / 16 * R(.3, .6)); } };
+  const etoiles = Array.from({ length: P ? 26 : 30 }, () => { let u, v; do { u = R(.03, .97); v = R(.03, horizon - .1); } while(Math.hypot((u - moon[0]) / iso.rx, (v - moon[1]) / iso.ry) < moonR * 2.4 || Math.hypot((u - fl[0]) / iso.rx, (v - fl[1]) / iso.ry) < flR * 1.5); return [u, v, R(.006, .016)]; });
+  const braises = Array.from({ length: 70 }, () => { const a = -pi / 2 + R(-.8, .8), d = flR * R(1.05, 2.2) * (1 + rand() * .8), [x, y] = aqPolaire(iso, fl[0], fl[1], a, d); return [x, y, R(.003, .008)]; }).filter(([x, y]) => y > .02 && Math.hypot((x - moon[0]) / iso.rx, (y - moon[1]) / iso.ry) > moonR * 1.8);
+  const braisesRes = g => { for(const [x, y, r] of braises) aqRond(g, iso, x, y, r); };
+  const etoilesRes = g => { for(const [u, v, r] of etoiles) aqRond(g, iso, u, v, r * .42); };
+  const rive = Array.from({ length: 90 }, (_, i) => [i / 89, horizon - .006 - Math.abs(Math.sin(i * .37) * .02 + Math.sin(i * 1.3) * .01) - (rand() < .2 ? R(.01, .04) : 0)]);
+  const ph = (name, color, fn, water, sec, extra) => steps.push({ name, color, fn, water, sec, ...extra });
+  ph('La nuit granuleuse', 'night', g => { g.fillRect(0, 0, 1, horizon + .01); T.cutout(g, lune); T.cutout(g, g => fleur(g, .97)); T.cutout(g, etoilesRes); }, .085, 6,
+    { dir: 2, dit: 'Une nuit d’outremer, très mouillée : le pigment va se loger dans le grain du papier.',
+      apres(q){ etoiles.forEach(([u, v, r], j) => { aqSouleve(u, v, u + .002, v, r, .7, 3400 + j * 70); aqSouleve(u, v, u, v + .002, r * .6, .8, 5200 + j * 50); }); } });
+  ph('Le haut du ciel', 'indigo', g => { for(let k = 0; k < 8; k++){ g.globalAlpha = .2; g.fillRect(0, 0, 1, .06 + k * .05); } g.globalAlpha = 1; for(let k = 0; k < 6; k++){ T.cutout(g, g => { g.globalAlpha = .3; aqRond(g, iso, moon[0], moon[1], moonR * (2.6 - k * .25)); }); } T.cutout(g, etoilesRes); }, .07, 6,
+    { dir: 2, flou: .04, dit: 'Plus sombre vers le haut, dans le mouillé. J’ai soulevé les étoiles au doigt avant que ça sèche.' });
+  ph('L’eau noire', 'indigo', g => { g.fillRect(0, horizon - .005, 1, 1); T.cutout(g, reflet); }, .07, 6,
+    { dit: 'L’eau, plus noire que le ciel. Je garde la colonne de lune en tranches de papier blanc.' });
+  ph('La rive lointaine', 'black', g => { g.beginPath(); g.moveTo(0, horizon + .012); for(const [x, y] of rive) g.lineTo(x, y); g.lineTo(1, horizon + .012); g.closePath(); g.fill(); for(let k = 0; k < 40; k++){ const x = R(0, 1); T.taper(g, x, horizon + .01, x + R(-.01, .01), horizon - R(.02, .07), R(.0008, .002)); } }, .02, 5,
+    { dit: 'Une rive lointaine, presque noire : la ligne d’horizon devient un lieu.' });
+  ph('La tige et les feuilles', 'sap', g => { tige(g); feuillesTige(g); }, .03, 6,
+    { dit: 'La tige monte de l’eau, d’un seul trait, et deux feuilles s’en écartent.' });
+  ph('L’eau claire dans les pétales', [], g => fleur(g), .09, 4,
+    { pr: 0, dit: 'De l’eau claire seulement, dans la forme de la fleur. Le rouge viendra s’y répandre.' });
+  ph('Le jaune au cœur', 'gold', g => aqRond(g, iso, fl[0], fl[1], flR * .55), .07, 4,
+    { pr: .9, dit: 'Du jaune indien au cœur, dans l’eau claire : il va se fondre dans le rouge.' });
+  ph('Le feu entre dans l’eau', [8, .95, 9, .55, 6, .12], g => { g.save(); fleur(g); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .7; aqRond(g, iso, fl[0], fl[1], flR * .3); g.restore(); }, .08, 6,
+    { pr: .7, dit: 'Je touche les pétales mouillés de rouge : il fleurit tout seul, sans bord.',
+      apres(q){ for(const [a, k] of petales){ const [u, v] = aqPolaire(iso, fl[0], fl[1], a, flR * k * .62); aqGoutte(u, v, .035, .8, 1, aqCharge([8, 1, 9, .6]), 800 + rand() * 1500); } } });
+  ph('La lisière ardente', 'magenta', g => { for(const [a, k] of petales){ const [x, y] = aqPolaire(iso, fl[0], fl[1], a, flR * k * .82); T.oval(g, x, y, .05, .05, 0, .85); } }, .05, 5,
+    { pr: .6, dit: 'Du rose quinacridone au bout des pétales encore humides : il se mêle au rouge, à sa façon.' });
+  ph('Le cœur sombre', 'wine', g => { aqRond(g, iso, fl[0], fl[1], flR * .17); }, .02, 5,
+    { dit: 'Le cœur, très sombre, presque sec : il doit garder un bord.',
+      apres(q){ for(let j = 0; j < 14; j++){ const [u, v] = aqPolaire(iso, fl[0], fl[1], j / 14 * 2 * pi, flR * .26); aqGoutte(u, v, .006, .4, .9, aqCharge('black'), 1500 + j * 60); } } });
+  ph('Les braises', 'orange', g => braisesRes(g), .02, 6,
+    { devant: true, pr: .9, dit: 'Les braises montent dans la nuit : je les avais gardées blanches, je les touche d’orange.' });
+  ph('Le halo de la lune', 'mist', g => { aqRond(g, iso, moon[0], moon[1], moonR * 1.35); T.cutout(g, lune); }, .012, 6,
+    { devant: true, pr: .4, dit: 'Un halo à peine bleuté autour de la lune. Elle, je ne l’ai jamais touchée.' });
+  const S = aqPartition('unplanned', steps, { T, fin: 10, reserve(g, i, n, q){ T.cutout(g, lune); T.cutout(g, braisesRes); } });
+  S.sansEmbellir = true;
+  return S;
 }
 function embellish(s,id){
+ if(!s||s.sansEmbellir||s.embelli)return s;s.embelli=true
  const old=s.update,e=engine,pi=Math.PI,r=Math.random;let t=0,k=0
  const pr=id.startsWith('p'),times=pr?[5,17,31,44,63,76,101,114,141,175]:[3,12,24,38,51]
- const colors={rain:[7,10,6,4,0],river:[2,10,7,1,7],sky:[9,1,0,9,7],unplanned:[0,1,8,9,7]}
+ const colors={rain:[7,10,6,4,0]}
  function dot(g,x,y,w,h,ang,a){g.globalAlpha=a;g.beginPath();g.ellipse(x,y,w,h,ang,0,pi*2);g.fill()}
  function gesture(g,x,y,X,Y,w,a){g.lineWidth=w;g.globalAlpha=a;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
  s.update=(dt,now)=>{old(dt,now);t+=dt;if(t<times[k]||k>=times.length)return
  const i=k++,mask=colorMask(e,g=>{g.fillStyle=g.strokeStyle='#fff';g.lineCap='round'
  if(pr){
- const n=[9,14,23][+id[1]],l=i*.3,scale=e.simH/e.simW
+ const n=[9,14,23][+id[1]],l=i*.3,iso=aqIso(e)
  for(let j=0;j<n;j++){
- let a=j*pi*2/n+l;g.save();g.translate(.5,.5);g.scale(scale,1);g.rotate(a)
+ let a=j*pi*2/n+l;g.save();g.translate(.5,.5);g.scale(iso.rx,iso.ry);g.rotate(a)
  for(let m=0;m<9;m++){let b=m*.004;g.lineWidth=m===0?.008:.002;g.globalAlpha=.52;g.beginPath();g.moveTo(.035,b);g.bezierCurveTo(.13,.21*Math.cos(l)+b,.35,-.28*Math.sin(l),.48+.18*Math.cos(i),b);g.stroke()}
  for(let m=0;m<72;m++){let u=r()*.62;dot(g,u,.054*Math.sin(16*u+l)+r()*.045,r()*.008,.002,a,r())}
  g.restore()}
  }else if(id==='rain'){
- for(let j=0;j<3200;j++){let x=r(),y=r();if(i===2){if(Math.hypot((x-.51)*1.24,y-.48)>.246)continue}else if(Math.hypot(x-.51,y-.5)<.225||y<.24)continue;dot(g,x,y,.002+r()*.02,.002+r()*.008,r()*4,r()*.8)}
- if(i===4){gesture(g,.657,.84,.404,.18,.005,1);for(let z=0;z<6;z++)for(let d of [-1,1])gesture(g,.64-z*.037,.79-z*.095,.61-z*.037+d*.145,.66-z*.095-d*.08,.002,.96)}
- g.globalCompositeOperation='destination-out';g.globalAlpha=1;pathFill(g,[[.68,.56],[.72,.35],[.78,.30],[.845,.39],[.83,.56],[.77,.61]])}
- else if(id==='river'){
- for(let j=0;j<72;j++){let x=r(),a=Math.abs(x-.5);if(a<.174)continue;let y=.50+.12*a,m=y-.13-r()*.37*a*2
- if(i===2||i===4){gesture(g,x,y,x-.012,m,r()*.006,.63);for(let z=0;z<9;z++){let h=m+(y-m)*r();gesture(g,x-.009,h,x+.13*(r()-.5),h-.1*r(),.0016,.75)}}
- else if(i===3){for(let z=0;z<50;z++){let v=y+r()*.36;gesture(g,x,v,x+.045*r(),v+.002,r()*.009,r()*.58)}}
- else for(let z=0;z<90;z++)dot(g,x+(r()-.5)*.177,m+(r()-.5)*.17,r()*.018,r()*.009,r()*5,r()*.39)}
- }else{
- let sky=id==='sky',cx=sky?.5:.34,cy=sky?.46:.57
- for(let j=0;j<2000;j++){let x=r(),y=r();if(i<2&&Math.hypot(x-(sky?.5:.71),y-(sky?.46:.22))>(sky?.218:.126))dot(g,x,y,r()*.048,r()*.018,.3*Math.sin(x*9),r()*.22)
- if(i===4&&y>.75)gesture(g,x,y,x+r()*.046,y+.002,.002+r()*.009,r()*.75)}
- if(i>=2){for(let j=0;j<230;j++){let a=j*.145,b=sky?.221:.068,d=b+r()*(sky?.35:.19);g.beginPath();g.lineWidth=.001+r()*.005;g.globalAlpha=.62;g.moveTo(cx+Math.cos(a)*b,cy+Math.sin(a)*b);g.quadraticCurveTo(cx+Math.cos(a+.44)*d,cy+Math.sin(a+.44)*d,cx+Math.cos(a+.89)*d,cy+Math.sin(a+.89)*d);g.stroke();dot(g,cx+Math.cos(a+.89)*d,cy+Math.sin(a+.89)*d,r()*.006,r()*.009,a,r())}}
- }
+ const pose=aqPoseSousBois(e),iso=pose.iso,isoF=pose.isoF,lx=x=>(x-pose.b[0])/(isoF.fx*pose.s)+.53,ly=y=>(y-pose.b[1])/(isoF.fy*pose.s)+.52
+ for(let j=0;j<3200;j++){let x=r(),y=r(),u=lx(x),v=ly(y);if(i===2){if(Math.hypot((u-.51)*1.24,v-.48)>.246)continue}else if(Math.hypot(u-.51,v-.5)<.225||y<.24)continue;dot(g,x,y,(.002+r()*.02)*iso.fx,(.002+r()*.008)*iso.fy,r()*4,r()*.8)}
+ if(i===4)aqIsoAt(g,isoF,.53,.52,pose.s,g=>{gesture(g,.657,.84,.404,.18,.005,1);for(let z=0;z<6;z++)for(let d of [-1,1])gesture(g,.64-z*.037,.79-z*.095,.61-z*.037+d*.145,.66-z*.095-d*.08,.002,.96)},pose.b[0],pose.b[1])
+ g.globalCompositeOperation='destination-out';g.globalAlpha=1;pathFill(g,pose.quartz([[.68,.56],[.72,.35],[.78,.30],[.845,.39],[.83,.56],[.77,.61]]))}
+
  })
  let load=pr?P([1,9,3,10,8,0,9,2,4,1][i],.44):P(colors[id][i],i===4?.76:.47)
  for(let j=0;j<15;j++)enq(e,{mode:4,mask,maskCh:0,fill:load,fillW:i%2?.041:.013,fillWRate:.92,fillPRate:.9,band:[j/15,(j+1)/15,i%3]},j*280)
  };return s
 }
 function prism(){let j=+CARNET.active[1];return {uRes:[engine.resW,engine.resH],uTime:state.study.t,uAmount:.79,uChroma:.49,uPulse:.57,uHalo:.48,uKaleido:j===0?0:1,uMirror:1,uFlow:1,uSat:.88,uVignette:.95,uSides:j===2?9:5}}
+
+// ---------------------------------------------------------------------------
+// Pages neuves : Le martin-pêcheur, L'averse, Le courant (et, plus bas, D'après le motif).
+// ---------------------------------------------------------------------------
+// Repère « local » d'une figure : unités physiques (fraction du petit côté), origine en (cx, cy), échelle s.
+function aqRepere(iso, cx, cy, s){
+  return {
+    n: (x, y) => [cx + x * s * iso.rx, cy + y * s * iso.ry],
+    on: (g, f) => { g.save(); g.translate(cx, cy); g.scale(s * iso.rx, s * iso.ry); f(g); g.restore(); },
+  };
+}
+function aqChemin(g, pts, close = true){ g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for(let i = 1; i < pts.length; i++){ const p = pts[i]; if(p.length === 6) g.bezierCurveTo(...p); else if(p.length === 4) g.quadraticCurveTo(...p); else g.lineTo(p[0], p[1]); } if(close) g.closePath(); }
+
+// Le martin-pêcheur : posé sur une branche au-dessus de l'eau ; dos turquoise granuleux, poitrine orange,
+// gorge réservée ; à la fin, une éclaboussure à la pipette là où il vient de plonger.
+function aqMartin(){
+  const e = engine, T = aqTraceurs(e), { iso, R, rand, pi } = T, steps = [], P = iso.portrait;
+  const cx = P ? .52 : .40, cy = P ? .42 : .43, s = P ? 1.18 : .86;
+  const B = aqRepere(iso, cx, cy, s);
+  // silhouette (regard vers la gauche), unités physiques
+  const corps = [[-.165, -.215], [-.11, -.29, -.02, -.31, .06, -.25], [.13, -.19, .17, -.08, .235, .05], [.34, .15], [.285, .185], [.19, .13], [.10, .19, -.02, .19, -.09, .11], [-.15, .04, -.17, -.06, -.175, -.15], [-.17, -.18]];
+  const bec = [[-.175, -.212], [-.43, -.172], [-.175, -.156]];
+  const dos = [[-.16, -.23], [-.10, -.30, -.01, -.31, .06, -.25], [.13, -.19, .17, -.08, .235, .05], [.34, .15], [.285, .185], [.19, .13], [.12, .10, .06, .02, .02, -.04], [-.04, -.12, -.10, -.14, -.16, -.13]];
+  const aile = [[.0, -.15], [.08, -.16, .16, -.06, .23, .06], [.29, .14], [.20, .12], [.12, .09, .04, .03, -.01, -.06]];
+  const poitrine = [[-.155, -.07], [-.12, -.03, -.10, .06, -.06, .12], [.02, .19, .12, .17, .18, .12], [.12, .09, .06, .02, .02, -.04], [-.04, -.10, -.10, -.11, -.155, -.07]];
+  const joue = [[-.115, -.17], [-.06, -.20, .01, -.17, .03, -.12], [.0, -.10, -.06, -.11, -.115, -.17]];
+  const gorge = [[-.172, -.14], [-.15, -.10, -.13, -.08, -.10, -.07], [-.13, -.05, -.16, -.07, -.172, -.14]];
+  const tache = [[.005, -.13], [.04, -.14, .06, -.11, .055, -.085], [.03, -.08, .01, -.10, .005, -.13]];
+  const oeil = [-.095, -.205];
+  const fill = (g, pts) => { aqChemin(g, pts); g.fill(); };
+  const oiseau = g => B.on(g, g => { fill(g, corps); fill(g, bec); });
+  // la branche : diagonale qui passe sous les pattes
+  const pied = B.n(.03, .19), pente = P ? -.12 : -.18;
+  const branche = (g, w = 1) => { const a = [-.05, pied[1] - pente * (pied[0] + .05)], b = [1.05, pied[1] + pente * (1.05 - pied[0])]; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(pied[0], pied[1] + .012, b[0], b[1]); g.save(); g.scale(iso.rx, iso.ry); g.lineWidth = .028 * w; g.stroke(); g.restore(); };
+  const rameau = g => { const q = [pied[0] + .28, pied[1] + pente * .28]; T.twig(g, q[0], q[1], .09, -2.2, 3); T.twig(g, pied[0] - .2, pied[1] - pente * .2, .07, -1.1, 3); };
+  const eau = P ? .70 : .72;
+  const plouf = P ? [.30, .86] : [.74, .86];
+  const bokeh = Array.from({ length: 16 }, () => [R(0, 1), R(0, eau - .05), R(.03, .09)]);
+  const ph = (name, color, fn, water, sec, extra) => steps.push({ name, color, fn, water, sec, ...extra });
+  ph('Le fond, mouillé', 'sap', g => { g.fillRect(0, 0, 1, eau + .02); }, .085, 6,
+    { dit: 'Tout le fond d’abord, très mouillé : un vert tendre, flou, comme vu derrière l’oiseau.' });
+  ph('La lumière des saules', 'ochre', g => { for(const [x, y, r] of bokeh.slice(0, 7)) aqRond(g, iso, x, y, r * .8); }, .05, 5,
+    { pr: .7, flou: .025, dit: 'Des taches d’ocre dans le vert encore humide : le soleil à travers les feuilles.' });
+  ph('L’ombre de la rive', 'teal', g => { g.globalAlpha = .7; g.fillRect(0, 0, 1, eau * .45); g.globalAlpha = 1; for(const [x, y, r] of bokeh.slice(7)){ g.globalAlpha = .6; aqRond(g, iso, x, y, r * 1.3); } g.globalAlpha = 1; }, .06, 6,
+    { pr: .7, flou: .06, dit: 'Plus sombre en haut, du bleu-vert dans le vert : la rive opposée, sans contour.' });
+  ph('L’eau dessous', 'azure', g => { g.fillRect(0, eau, 1, 1); T.cutout(g, g => T.waves(g, 120, eau + .02)); }, .07, 6,
+    { dit: 'L’eau, en bas, plus froide. Je laisse des rides de papier : elle coule.' });
+  ph('Le vert dans l’eau', 'sap', g => { for(let k = 0; k < 60; k++){ const x = R(0, 1), y = eau + R(.01, .25); T.line(g, x, y, x + R(.03, .12), y, R(.003, .01), R(.3, .8)); } }, .03, 5,
+    { dit: 'Le vert de la rive revient dans l’eau, en traits couchés.' });
+  ph('Son reflet', 'orange', g => { const [u, v] = B.n(-.02, .02); for(let k = 0; k < 14; k++){ const y = eau + .02 + k * .012, x = u + R(-.02, .02); T.line(g, x - .05, y, x + .05, y, .004, .8 - k * .05); } }, .02, 4,
+    { dit: 'Une tache orange tremblée dans l’eau : son reflet.' });
+  ph('Le reflet de la branche', 'earth', g => { for(let k = 0; k < 40; k++){ const x = R(0, 1), y = eau + R(.03, .2); T.line(g, x, y, x + R(.02, .08), y, R(.002, .006), R(.2, .6)); } }, .02, 5,
+    { dit: 'Le reflet de la branche, cassé en traits couchés.' });
+  ph('La branche', 'earth', g => { branche(g); rameau(g); }, .03, 6,
+    { devant: true, dit: 'La branche d’un seul geste, appuyé au départ, plus léger vers la pointe.' });
+  ph('L’écorce', 'black', g => { for(let k = 0; k < 70; k++){ const t = rand(), x = -.05 + 1.1 * t, y = pied[1] + pente * (x - pied[0]) + R(-.006, .006); T.line(g, x, y, x + R(.01, .04), y + R(-.002, .002), R(.001, .003), R(.3, .9)); } }, .008, 5,
+    { devant: true, dit: 'Brosse presque sèche sur l’écorce : le grain du papier fait le relief.' });
+  ph('Le dos turquoise', 'teal', g => B.on(g, g => { fill(g, dos); g.save(); g.globalCompositeOperation = 'destination-out'; fill(g, tache); fill(g, joue); g.restore(); }), .07, 7,
+    { devant: true, pr: .8, dit: 'L’oiseau était réservé depuis le début. Le dos, en céruléum et phtalo : il va granuler.' });
+  ph('Le cobalt de l’aile', 'cobalt', g => B.on(g, g => { fill(g, aile); g.save(); g.globalCompositeOperation = 'destination-out'; for(let k = 0; k < 26; k++){ g.beginPath(); g.arc(R(.03, .22), R(-.1, .1), R(.006, .012), 0, 2 * pi); g.fill(); } g.restore(); }), .05, 6,
+    { devant: true, pr: .8, dit: 'Plus sombre sur l’aile, en épargnant de petites écailles claires.' });
+  ph('La calotte', 'cobalt', g => B.on(g, g => { g.save(); aqChemin(g, dos); g.clip(); for(let k = 0; k < 40; k++){ g.beginPath(); g.ellipse(R(-.15, .05), R(-.3, -.2), .012, .006, R(-1, 1), 0, 2 * pi); g.fill(); } g.restore(); }), .02, 5,
+    { devant: true, dit: 'La calotte rayée de petites touches, pointe du pinceau.' });
+  ph('La poitrine orange', 'orange', g => B.on(g, g => { fill(g, poitrine); fill(g, joue); }), .06, 6,
+    { devant: true, pr: .85, dit: 'La poitrine et la joue, orange de cadmium et jaune indien, mouillé sur mouillé.' });
+  ph('L’ombre du ventre', 'rust', g => B.on(g, g => { g.save(); aqChemin(g, poitrine); g.clip(); g.beginPath(); g.ellipse(.07, .17, .12, .06, 0, 0, 2 * pi); g.fill(); g.restore(); }), .04, 5,
+    { devant: true, pr: .6, dit: 'Un peu de Sienne sous le ventre, pendant que l’orange est encore humide.' });
+  ph('Le bec et l’œil', 'black', g => B.on(g, g => { fill(g, bec); g.beginPath(); g.arc(oeil[0], oeil[1], .016, 0, 2 * pi); g.fill(); g.lineWidth = .012; g.beginPath(); g.moveTo(-.17, -.14); g.quadraticCurveTo(-.08, -.12, -.01, -.15); g.stroke(); }), .006, 6,
+    { devant: true, dit: 'Le bec, long poignard sombre. L’œil. Et la moustache bleue sous la joue.' });
+  ph('Les pattes', 'fire', g => B.on(g, g => { for(const x of [-.01, .045]){ g.lineWidth = .012; g.beginPath(); g.moveTo(x, .15); g.lineTo(x - .01, .195); g.stroke(); } }), .008, 4,
+    { devant: true, dit: 'Deux petites pattes rouges, serrées sur la branche.' });
+  ph('L’éclat de l’œil', [], null, 0, 4,
+    { dit: 'Je soulève un point de lumière dans l’œil : il est vivant.',
+      apres(){ const [u, v] = B.n(oeil[0] + .005, oeil[1] - .005); aqSouleve(u, v, u, v, .006, .5, 200); } });
+  ph('La plongée', 'night', g => { for(let k = 1; k <= 5; k++){ g.lineWidth = .004; g.globalAlpha = 1 - k * .15; g.beginPath(); g.ellipse(plouf[0], plouf[1], k * .03 * iso.rx, k * .03 * iso.ry * .4, 0, 0, 2 * pi); g.stroke(); } g.globalAlpha = 1; }, .01, 8,
+    { devant: true, dit: 'Plouf. Son compagnon vient de plonger : l’éclaboussure, à la pipette.',
+      apres(){ for(let k = 0; k < 12; k++){ const a = -pi / 2 + R(-1.1, 1.1), d = R(.02, .12), u = plouf[0] + Math.cos(a) * d * iso.rx, v = plouf[1] + Math.sin(a) * d * iso.ry * 1.4; aqGoutte(u, v, R(.004, .012), .9, k % 3 ? 0 : .5, k % 3 ? null : aqCharge('teal'), 300 + k * 90); } aqGoutte(plouf[0], plouf[1], .03, .98, 0, null, 200); } });
+  return aqPartition('martin', steps, { T, fin: 10, reserve(g, i, n, q){ T.cutout(g, oiseau); } });
+}
+
+// L'averse : un ciel bas, des champs ; la pluie arrive en rideau, puis en gouttes qui ouvrent des auréoles
+// dans le lavis frais ; le soleil revient, sèche tout, et un arc pâle se pose.
+function aqAverse(){
+  const e = engine, T = aqTraceurs(e), { iso, R, rand, pi } = T, steps = [], P = iso.portrait;
+  const hz = P ? .66 : .62;
+  const haie = Array.from({ length: 60 }, (_, i) => [i / 59, hz - R(.0, .04) - .02 * Math.sin(i * .4)]);
+  const arc = { cx: P ? .62 : .66, cy: hz + .02, r: P ? .62 : .55 };
+  const ph = (name, color, fn, water, sec, extra) => steps.push({ name, color, fn, water, sec, ...extra });
+  ph('Le ciel bas', 'rain', g => { g.fillRect(0, 0, 1, hz + .01); }, .09, 5,
+    { dir: 2, dit: 'Un ciel gris, très mouillé, sur toute la hauteur : l’averse arrive.' });
+  ph('Les nuages lourds', 'indigo', g => { for(let k = 0; k < 18; k++) T.cloud(g, R(-.1, 1.1), R(.0, hz * .55), R(.15, .3), R(.05, .1), 70); }, .07, 6,
+    { pr: .8, flou: .02, dit: 'Des masses plus sombres dans le gris humide : elles se fondent, sans bord.' });
+  ph('Les champs', 'sap', g => { g.fillRect(0, hz, 1, 1); }, .07, 5,
+    { dir: 2, dit: 'Les champs en bas, d’un vert mouillé qui touche le ciel.' });
+  ph('Les sillons', 'earth', g => { for(let k = 0; k < 30; k++){ const x0 = R(-.8, 1.8), y1 = 1.02; T.line(g, .5 + (x0 - .5) * .04, hz + .01, x0, y1, R(.003, .009), R(.35, .8)); } for(let k = 0; k < 5; k++) T.oval(g, R(.05, .95), R(hz + .05, .9), R(.08, .2), R(.015, .04), 0, .7); }, .045, 6,
+    { pr: .8, dit: 'Des sillons qui filent vers l’horizon, et des taches d’ocre : la terre mouillée.' });
+  ph('La haie', 'pine', g => { for(const [x, y] of haie){ T.cloud(g, x, y, .03, .02, 22); } }, .04, 5,
+    { dit: 'Une haie sombre sur l’horizon ; elle boit dans le ciel encore humide.' });
+  ph('Le rideau de pluie', 'slate', g => { for(let k = 0; k < 90; k++){ const x = R(-.1, 1), y = R(.05, hz * .9); T.line(g, x, y, x + .03, y + R(.1, .3), R(.001, .003), R(.2, .7)); } }, .03, 7,
+    { tilt: [.12, -.34], dit: 'J’incline la feuille vers moi : le gris coule en rideau, la pluie au loin.',
+      apres(q){ for(let k = 0; k < 18; k++){ const x = R(.05, .95), y = R(.08, hz * .8); aqSouleve(x, y, x + .02, y + R(.12, .25), .006, .08, 1500 + k * 120); } } });
+  ph('Les premières gouttes', [], null, 0, 4,
+    { dit: 'Un nuage de fines gouttes au vaporisateur : la pluie touche la feuille.',
+      apres(){ for(let k = 0; k < 10; k++){ const x = R(.05, .95), y = R(.05, .95); e.vaporiser(x * e.simW, (1 - y) * e.simH, { rayon: e.simH * .09, eau: .5, graine: k, auto: true, at: e.clock + k * 260 }); } } });
+  ph('L’averse', [], null, 0, 9,
+    { dit: 'Et maintenant de vraies gouttes, au hasard. Chacune ouvre une auréole dans le lavis frais.',
+      apres(){ e.dryMul = 1.8; for(let k = 0; k < 64; k++) aqGoutte(R(.02, .98), R(.02, .98), R(.012, .038), .98, 0, null, 300 + k * 130 + R(0, 120)); } });
+  ph('L’herbe du premier plan', 'pine', g => { for(let k = 0; k < 220; k++){ const x = R(-.02, 1.02); T.taper(g, x, 1.02, x + R(-.03, .03), 1 - R(.03, .16), R(.0008, .0025)); } }, .012, 5,
+    { devant: true, dit: 'L’herbe haute du premier plan, couchée par la pluie.' });
+  ph('Les flaques', 'azure', g => { for(let k = 0; k < 6; k++){ const x = R(.08, .92), y = R(hz + .06, .92); T.oval(g, x, y, R(.04, .09), R(.008, .016), 0, 1); } }, .05, 5,
+    { dit: 'Dans les champs, des flaques prennent la couleur du ciel.' });
+  ph('L’éclaircie', [], null, 0, 6,
+    { dit: 'Le soleil revient. Je soulève une trouée dans le gris, en haut, et je laisse sécher.',
+      apres(){ e.dryMul = 2.6; const [u, v] = [P ? .74 : .78, .14]; for(let k = 0; k < 7; k++) aqSouleve(u + R(-.08, .08), v + R(-.05, .06), u + R(-.08, .08), v + R(-.04, .06), .05, .07, k * 180); } });
+  ph('La lumière revient', 'honey', g => { for(let k = 0; k < 6; k++){ g.globalAlpha = .25; aqRond(g, iso, P ? .74 : .78, .14, .12 + k * .05); } g.globalAlpha = 1; }, .03, 6,
+    { pr: .5, flou: .04, dit: 'Un glacis de miel autour de la trouée, sur le gris sec : la lumière d’après la pluie.' });
+  const bande = (g, k0, k1) => { g.beginPath(); g.ellipse(arc.cx, arc.cy, arc.r * (1 + k1) * iso.rx, arc.r * (1 + k1) * iso.ry, 0, pi, 2 * pi); g.ellipse(arc.cx, arc.cy, arc.r * (1 + k0) * iso.rx, arc.r * (1 + k0) * iso.ry, 0, 2 * pi, pi, true); g.closePath(); g.fill(); };
+  ph('L’arc, à peine', [9, .26, 8, .22], g => bande(g, .06, .1), .03, 4,
+    { devant: true, pr: .45, dit: 'Un arc, à peine : trois bandes pâles côte à côte, qui se touchent encore humides.' });
+  ph('L’arc, jaune', [4, .26, 3, .3], g => bande(g, .03, .065), .03, 4, { devant: true, pr: .45 });
+  ph('L’arc, bleu', [2, .2, 1, .1], g => bande(g, 0, .035), .03, 6, { devant: true, pr: .5, apres(){ e.dryMul = 1; } });
+  return aqPartition('averse', steps, { T, fin: 10, reserve(g, i, n, q){ } });
+}
+
+// Le courant : une rivière penchée qui oscille lentement. Des galets sont réservés à la gomme, les pigments
+// coulent et granulent, le sel fleurit sur l'eau ; à la fin on frotte la gomme et les galets apparaissent.
+function aqCourant(){
+  const e = engine, T = aqTraceurs(e), { iso, R, rand, pi } = T, steps = [], P = iso.portrait;
+  // lit de la rivière : une bande sinueuse du haut vers le bas
+  const lit = y => .5 + (P ? .16 : .12) * Math.sin(y * 4.2 + .6) + .05 * Math.sin(y * 9.3);
+  const larg = y => (P ? .26 : .18) * (.85 + .25 * Math.sin(y * 3.1 + 1.2));
+  const riviere = (g, k = 1) => { g.beginPath(); for(let i = 0; i <= 60; i++){ const y = -.05 + i / 60 * 1.1; g.lineTo(lit(y) - larg(y) * k, y); } for(let i = 60; i >= 0; i--){ const y = -.05 + i / 60 * 1.1; g.lineTo(lit(y) + larg(y) * k, y); } g.closePath(); g.fill(); };
+  const galets = Array.from({ length: P ? 13 : 15 }, () => { const y = R(.08, .95), side = rand() < .5 ? -1 : 1; return [lit(y) + side * larg(y) * R(.15, .8), y, R(.018, .036)]; });
+  const tStart = { pente: 0 }, ph = (name, color, fn, water, sec, extra) => steps.push({ name, color, fn, water, sec, ...extra });
+  ph('Les galets réservés', [], null, 0, 4,
+    { dit: 'Je pose d’abord des galets à la gomme de réserve : du latex, là où le papier doit rester blanc.',
+      apres(){ galets.forEach(([u, v, r], k) => { const x = u * e.simW, y = (1 - v) * e.simH, rr = r * Math.min(e.simW, e.simH); e.gomme(x - rr * .5, y, x + rr * .5, y + rr * .2, { rayon: rr, auto: true, at: e.clock + k * 120 }); }); } });
+  ph('Le lit mouillé', 'mist', g => riviere(g, 1.2), .16, 5,
+    { pr: .5, dit: 'Le lit de la rivière, à l’eau presque claire, très large : tout va se passer dedans.' });
+  ph('Les pigments en amont', [], null, 0, 5,
+    { dit: 'En haut du courant, des gouttes de pigments qui granulent : outremer, céruléum, émeraude, Sienne.',
+      apres(){ const ch = ['cobalt', 'teal', 'sap', 'rust', 'cobalt', 'teal']; for(let k = 0; k < 18; k++){ const y = R(.0, .32), x = lit(y) + R(-.75, .75) * larg(y); aqGoutte(x, y, R(.035, .065), .98, .95, aqCharge(ch[k % ch.length], 1.4), k * 140); } } });
+  ph('Le courant gonfle', [], g => riviere(g, 1.05), .2, 3, { pr: 0, dit: 'Encore de l’eau claire dans tout le lit, pour que la couleur puisse voyager.' });
+  ph('La pente', [], null, 0, 16,
+    { dit: 'Je penche la feuille et je la balance doucement : la couleur descend, hésite, change de rive.',
+      apres(){ tStart.pente = 1; } });
+  ph('Une seconde vague', [], null, 0, 9,
+    { dit: 'Une seconde vague de couleur, et un peu d’eau pour que le courant ne s’arrête pas.',
+      apres(){ for(let k = 0; k < 14; k++){ const y = R(.0, .62), x = lit(y) + R(-.6, .6) * larg(y); aqGoutte(x, y, R(.035, .06), .98, k % 3 ? .9 : 0, aqCharge(k % 4 ? 'cobalt' : 'rust', 1.4), k * 180); } } });
+  ph('Les berges', 'sap', g => { g.fillRect(0, 0, 1, 1); T.cutout(g, g => riviere(g, 1.12)); }, .05, 6,
+    { tilt: [0, 0], dit: 'Les berges maintenant, d’un vert léger : là où elles touchent l’eau encore mouillée, les couleurs se mêlent.', apres(){ tStart.pente = 0; } });
+  ph('L’ombre des rives', 'pine', g => { g.fillRect(0, 0, 1, 1); T.cutout(g, g => riviere(g, 1.45)); }, .04, 5,
+    { pr: .7, flou: .03, dit: 'Plus sombre en s’éloignant de l’eau, dans le vert encore humide.' });
+  ph('Les herbes de la rive', 'pine', g => { for(let k = 0; k < 260; k++){ const y = R(-.02, 1.02), side = rand() < .5 ? -1 : 1, x = lit(y) + side * larg(y) * R(1.15, 1.9); T.taper(g, x, y, x + R(-.03, .03), y - R(.02, .07), R(.0008, .002)); } }, .012, 6,
+    { tilt: [0, 0], dit: 'Les herbes des rives, d’un geste vers le haut, pointe du pinceau.', apres(){ tStart.pente = 0; } });
+  ph('Le sel', [], null, 0, 8,
+    { dit: 'Quelques grains de sel sur l’eau encore humide : ils boivent et fleurissent en étoiles.',
+      apres(){ for(let k = 0; k < 26; k++){ const y = R(.35, .95), x = lit(y) + R(-.8, .8) * larg(y); e.sel(x * e.simW, (1 - y) * e.simH, { rayon: R(1.2, 2.4) * e._cellRef(), graine: k * 3.1, force: .9 }); } } });
+  ph('Le séchage', [], null, 0, 10, { dit: 'J’attends que tout sèche. La gomme ne se frotte que sur un papier sec.', apres(){ e.dryMul = 3.2; } });
+  ph('On frotte la gomme', [], null, 0, 5,
+    { dit: 'Je frotte la gomme : elle part avec la couleur posée dessus, et les galets apparaissent, blancs.',
+      apres(){ e.dryMul = 1; e.frotterGomme(); } });
+  ph('L’ombre des galets', 'slate', g => { for(const [u, v, r] of galets){ g.beginPath(); g.ellipse(u, v, r * 1.25 * iso.rx, r * iso.ry, 0, 0, 2 * pi); g.fill(); T.cutout(g, g => { g.beginPath(); g.ellipse(u - r * .4 * iso.rx, v - r * .45 * iso.ry, r * 1.2 * iso.rx, r * .95 * iso.ry, 0, 0, 2 * pi); g.fill(); }); } }, .012, 6,
+    { devant: true, pr: .6, dit: 'Une ombre fine sous chaque galet, et ils prennent du poids dans le courant.' });
+  const S = aqPartition('courant', steps, { T, fin: 10, chaque(S){ if(tStart.pente){ state.studyTiltX = .42 * Math.sin(S.t * .42); state.studyTiltY = -.4; } } });
+  return S;
+}
+
+const AQ_PAGES_NEUVES = { martin: aqMartin, averse: aqAverse, courant: aqCourant };
+
+// ---------------------------------------------------------------------------
+// D'après le motif : le peintre regarde une image de référence (AQ_MOTIFS, aq-images.js), la réduit à ses grandes
+// masses (en plissant les yeux), puis la peint du clair au foncé : quatre ou cinq valeurs, chacune divisée en
+// familles de couleurs, chaque glacis posé sur le précédent sec ; les blancs restent du papier ; détails au fin.
+// Les couleurs sont choisies parmi les douze godets (mélanges de deux pigments, Kubelka-Munk).
+// ---------------------------------------------------------------------------
+const aqMotifImages = {};
+function aqImageMotif(key){
+  if(aqMotifImages[key]) return aqMotifImages[key];
+  const img = new Image(); img.decoding = 'async'; img.src = AQ_MOTIFS[key].src; aqMotifImages[key] = img;
+  return img;
+}
+let aqNuancierCache = null;
+function aqNuancier(){
+  if(aqNuancierCache) return aqNuancierCache;
+  const out = [], ids = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], sig = [.12, .22, .36, .55, .8, 1.15, 1.6];
+  const refl = (v, s) => { let K = [0, 0, 0], S = 0, tot = 0; for(let i = 0; i < 12; i++){ const a = v[i]; if(!a) continue; tot += a; S += a * PIGMENTS[i].S; for(let c = 0; c < 3; c++) K[c] += a * PIGMENTS[i].K[c]; } return [0, 1, 2].map(c => kmReflect(K[c] * s, Math.max(S * s, 1e-4), 1.0, .9)); };
+  for(const i of ids) for(const j of ids){ if(j < i) continue; for(const r of (i === j ? [0] : [.25, .5, .75])){ const v = ZERO12.slice(); v[i] += 1 - r; v[j] += r; for(const s of sig) out.push({ v, s, R: refl(v, s) }); } }
+  return (aqNuancierCache = out);
+}
+const aqLab = R => { const f = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; const X = (.4124 * R[0] + .3576 * R[1] + .1805 * R[2]) / .9505, Y = .2126 * R[0] + .7152 * R[1] + .0722 * R[2], Z = (.0193 * R[0] + .1192 * R[1] + .9505 * R[2]) / 1.089; const fx = f(X), fy = f(Y), fz = f(Z); return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)]; };
+function aqMelangePour(R){
+  const t = aqLab(R); let best = null, bd = 1e9;
+  for(const e of aqNuancier()){ const l = e.lab || (e.lab = aqLab(e.R)); const d = (l[0] - t[0]) ** 2 * 1.2 + (l[1] - t[1]) ** 2 + (l[2] - t[2]) ** 2; if(d < bd){ bd = d; best = e; } }
+  return best;
+}
+function aqNomTeinte(R){
+  const [L, a, b] = aqLab(R), h = Math.atan2(b, a) * 180 / Math.PI, c = Math.hypot(a, b);
+  if(c < 8) return L > 60 ? 'les gris clairs' : 'les gris';
+  if(h > -30 && h <= 30) return 'les roses et les rouges';
+  if(h > 30 && h <= 70) return 'les ocres et les orangés';
+  if(h > 70 && h <= 105) return 'les jaunes';
+  if(h > 105 && h <= 170) return 'les verts';
+  if(h > 170 || h <= -120) return 'les bleus-verts';
+  return 'les bleus';
+}
+function aqMotif(key){
+  const img = aqImageMotif(key);
+  let inner = null;
+  const S = { id: 'motif-' + key, active: true, t: 0, log: [], parle: true, motif: AQ_MOTIFS[key],
+    progress: () => inner ? inner.progress() : 0,
+    update(dt, now){
+      if(!inner){ if(!(img.complete && img.naturalWidth)) return; inner = aqMotifPartition(key, img); }
+      inner.update(dt, now); S.t = inner.t;
+      if(!inner.active){ S.active = false; S.done = true; }
+    } };
+  S.start = () => captionShow('D’après le motif · ' + AQ_MOTIFS[key].titre + ' — je regarde, puis je peins du clair au foncé.', 4200);
+  return S;
+}
+function aqMotifPartition(key, img){
+  const e = engine, iso = aqIso(e), m = AQ_MOTIFS[key];
+  const W = e.simW * 2, H = e.simH * 2, sw = Math.max(48, Math.round(W / 3)), sh = Math.max(48, Math.round(H / 3));
+  // 1. recadrage « cover » autour du foyer, image retournée (la rangée 0 des masques est le bas de la feuille)
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const ia = img.naturalWidth / img.naturalHeight, fa = sw / sh;
+  let cw = img.naturalWidth, ch = img.naturalHeight, ox = 0, oy = 0;
+  if(ia > fa){ cw = ch * fa; ox = clamp(m.foyer * img.naturalWidth - cw / 2, 0, img.naturalWidth - cw); } else { ch = cw / fa; oy = (img.naturalHeight - ch) / 2; }
+  x.save(); x.translate(0, sh); x.scale(1, -1); x.drawImage(img, ox, oy, cw, ch, 0, 0, sw, sh); x.restore();
+  const px = x.getImageData(0, 0, sw, sh).data, N = sw * sh;
+  const lin = new Float32Array(N * 3), Lv = new Float32Array(N);
+  for(let i = 0; i < N; i++){ for(let k = 0; k < 3; k++) lin[i * 3 + k] = s2l(px[i * 4 + k] / 255); Lv[i] = aqLab([lin[i * 3], lin[i * 3 + 1], lin[i * 3 + 2]])[0] / 100; }
+  // 2. valeurs : seuils par quantiles (les blancs vrais restent du papier)
+  const sorted = Float32Array.from(Lv).sort(), q = f => sorted[Math.min(N - 1, Math.floor(f * N))];
+  const t0 = Math.min(.93, Math.max(q(.94), .78)), seuils = [t0, Math.min(t0 - .04, q(.70)), Math.min(t0 - .1, q(.48)), Math.min(t0 - .18, q(.27)), Math.min(t0 - .28, q(.10))];
+  // 3. familles de couleurs par valeur (k-moyennes sur la chrominance), glacis calculés couche après couche
+  const acc = new Float32Array(N * 3).fill(.9), cl = new Int8Array(N);
+  const steps = [], noms = ['La première eau, très pâle', 'La deuxième valeur', 'Les ombres', 'Les sombres', 'Les noirs colorés'];
+  const dits = ['Je plisse les yeux devant le motif : il ne reste que de grandes masses. La plus claire d’abord, partout sauf les blancs.', 'Une fois sec, la deuxième valeur, un peu plus soutenue, là où l’ombre commence.', 'Les ombres, sur le papier sec : leurs bords restent nets, c’est voulu.', 'Les sombres, plus denses, en quelques taches seulement.', 'Les plus foncés. Jamais du noir : un mélange profond de deux couleurs.'];
+  const masque = sel => { const md = new ImageData(sw, sh); for(let i = 0; i < N; i++){ if(sel(i)){ md.data[i * 4 + 3] = 255; } } const mc = document.createElement('canvas'); mc.width = sw; mc.height = sh; mc.getContext('2d').putImageData(md, 0, 0); return mc; };
+  const dessine = mc => g => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(mc, 0, 0, W, H); g.restore(); };
+  for(let k = 0; k < seuils.length; k++){
+    const tk = seuils[k], tn = k + 1 < seuils.length ? seuils[k + 1] : -1;
+    const dans = []; for(let i = 0; i < N; i++) if(Lv[i] < tk) dans.push(i);
+    if(dans.length < N * .01) continue;
+    const nC = k < 3 ? 3 : 2, chroma = i => { const r = lin[i * 3], g2 = lin[i * 3 + 1], b = lin[i * 3 + 2], s = r + g2 + b + 1e-4; return [(r - g2) / s, (r + g2 - 2 * b) / (2 * s)]; };
+    let cent = Array.from({ length: nC }, (_, j) => chroma(dans[Math.floor((j + .5) / nC * dans.length * .999)]));
+    for(let it = 0; it < 6; it++){
+      const sum = cent.map(() => [0, 0, 0]);
+      for(const i of dans){ const v = chroma(i); let b = 0, bd = 1e9; cent.forEach((cc, j) => { const d = (v[0] - cc[0]) ** 2 + (v[1] - cc[1]) ** 2; if(d < bd){ bd = d; b = j; } }); cl[i] = b; sum[b][0] += v[0]; sum[b][1] += v[1]; sum[b][2]++; }
+      cent = cent.map((cc, j) => sum[j][2] ? [sum[j][0] / sum[j][2], sum[j][1] / sum[j][2]] : cc);
+    }
+    let premier = true;
+    for(let j = 0; j < nC; j++){
+      const membres = dans.filter(i => cl[i] === j); if(membres.length < N * .006) continue;
+      const bande = membres.filter(i => Lv[i] >= tn); const ref = bande.length > membres.length * .1 ? bande : membres;
+      const tgt = [0, 0, 0], cur = [0, 0, 0];
+      for(const i of ref) for(let ch2 = 0; ch2 < 3; ch2++){ tgt[ch2] += lin[i * 3 + ch2]; cur[ch2] += acc[i * 3 + ch2]; }
+      const glaze = [0, 1, 2].map(ch2 => clamp(tgt[ch2] / Math.max(cur[ch2], 1e-3), .03, 1) * .9);
+      const mix = aqMelangePour(glaze);
+      for(const i of membres) for(let ch2 = 0; ch2 < 3; ch2++) acc[i * 3 + ch2] *= mix.R[ch2] / .9;
+      const load = []; for(let p = 0; p < 12; p++) if(mix.v[p] > 0) load.push(p, mix.v[p] * mix.s * .95);
+      const set = new Set(membres), mc = masque(i => set.has(i));
+      const nom = noms[k] + ' · ' + aqNomTeinte(tgt.map(v => v / ref.length));
+      steps.push({ name: nom, color: load, fn: dessine(mc), water: k === 0 ? .085 : .06 - k * .004, sec: k === 0 ? 5 : 5.5, pr: .92, flou: k === 0 ? .012 : k === 1 ? .004 : 0,
+        dit: premier ? dits[k] : null, apres: premier && k > 0 ? () => { e.dryMul = 1; } : null });
+      premier = false;
+    }
+    steps.push({ name: 'Le séchage', color: [], fn: null, water: 0, sec: k === 0 ? 7 : 6, dit: k === 0 ? 'J’attends que la feuille sèche : le glacis suivant gardera ses bords.' : null, apres: () => { e.dryMul = 4; } });
+  }
+  // 4. détails au pinceau fin le long des contours les plus francs des valeurs sombres
+  const grad = i => { const xx = i % sw, yy = (i / sw) | 0; if(xx < 1 || yy < 1 || xx >= sw - 1 || yy >= sh - 1) return [0, 0]; return [Lv[i + 1] - Lv[i - 1], Lv[i + sw] - Lv[i - sw]]; };
+  const bords = []; for(let i = 0; i < N; i++){ if(Lv[i] > seuils[2]) continue; const [gx, gy] = grad(i), gm = Math.hypot(gx, gy); if(gm > .16) bords.push([i, gx / gm, gy / gm, gm]); }
+  bords.sort((a, b) => b[3] - a[3]);
+  const traits = bords.slice(0, 240);
+  if(traits.length > 20){
+    const dark = [0, 0, 0]; let n = 0; for(let i = 0; i < N; i++) if(Lv[i] < seuils[3]){ for(let ch2 = 0; ch2 < 3; ch2++) dark[ch2] += lin[i * 3 + ch2]; n++; }
+    const mix = aqMelangePour(dark.map(v => clamp(v / Math.max(n, 1), .01, 1) * .5)), load = []; for(let p = 0; p < 12; p++) if(mix.v[p] > 0) load.push(p, mix.v[p] * Math.max(mix.s, .8) * .7);
+    steps.push({ name: 'Les détails au fin', color: load, water: .012, sec: 6, pr: .9, dit: 'Pour finir, quelques traits au pinceau fin, là où les formes se découpent le plus nettement.', apres: () => { e.dryMul = 1; },
+      fn: g => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#fff'; g.lineCap = 'round'; const kx = W / sw, ky = H / sh; for(const [i, gx, gy] of traits){ const xx = (i % sw + .5) * kx, yy = (((i / sw) | 0) + .5) * ky, L2 = (1.4 + Math.random() * 2) * kx; g.globalAlpha = .55 + Math.random() * .45; g.lineWidth = Math.max(1, kx * (.35 + Math.random() * .4)); g.beginPath(); g.moveTo(xx - gy * L2, yy + gx * L2); g.lineTo(xx + gy * L2, yy - gx * L2); g.stroke(); } g.restore(); } });
+  }
+  steps.push({ name: 'Le motif est là', color: [], fn: null, water: 0, sec: 4, dit: 'Ce n’est pas une copie : c’est ce que j’en ai vu. Le papier blanc fait la lumière.' });
+  return aqPartition('motif-' + key, steps, { fin: 10 });
+}
+for(const k of Object.keys(typeof AQ_MOTIFS !== 'undefined' ? AQ_MOTIFS : {})) AQ_PAGES_NEUVES['motif-' + k] = () => aqMotif(k);
+
+// ---------------------------------------------------------------------------
+// Point d'entrée unique des tableaux peints : aqTableau(id) crée la scène d'une page, la feuille étant déjà
+// préparée par l'appelant (engine.initSheet). Il ajoute les embellissements et les paroles du peintre, et rend
+// un objet { update(dt), progress(), name?, start?, resume? } (null pour un identifiant inconnu : Prisme fx, feuille vierge).
+// ---------------------------------------------------------------------------
+function aqEtudeMinutee(n){
+  const a = STUDIES[n], actions = a.build(), s = { active: true, t: 0, progress: () => Math.min(1, s.t / a.duration), update(dt){
+    s.t += dt;
+    for(const p of actions){
+      if(p.done || s.t < (p.t ?? p.t0)) continue; p.done = true;
+      if(p.type === 'tilt'){ state.studyTiltX = p.tx; state.studyTiltY = p.ty; }
+      if(p.type === 'dry') engine.dryMul = p.mul;
+      const load = P([0, 6, 9][p.pigId] ?? -1);
+      if(p.type === 'drop') enq(engine, { mode: 1, x0: p.u * engine.simW, y0: p.v * engine.simH, waterLoad: p.waterLoad, pigLoad: p.pigLoad, radius: p.rNorm * Math.min(engine.simW, engine.simH) * .046, load, seed: p.seed }, 0);
+      if(p.type === 'stroke'){ const pts = Array.from({ length: 18 }, (_, i) => { const v = evalCubic(p.pts, i / 17); return [v.u, 1 - v.v]; }); stroke(engine, pts, load, { width: p.size * .042, water: p.water, pig: p.pig, seed: p.seed, step: 12, pressFn: p.press ? () => p.press : undefined }); }
+    }
+    if(s.t >= a.duration){ s.active = false; s.done = true; }
+  } };
+  return s;
+}
+function aqTableau(id){
+  let s = null;
+  id = { river: 'isle', s0: 'blue' }[id] || id;          // doublons fondus : « L'Isle, carnet de rive » → l'Isle, « Les poches d'eau » → le trait bleu
+  if(id === 'isle' || id === 'wood' || id === 'heron') s = riverBook(id);
+  else if(id === 'sky') s = aqCielRenverse();
+  else if(id === 'unplanned') s = aqFleurDeFeu();
+  else if(id === 'rain') s = embellish(makeSpringScene('rain'), 'rain');
+  else if(id === 'blue' || id === 'leaves' || id === 'finger'){
+    s = id === 'blue' ? createBlueStudy(engine) : id === 'leaves' ? createLeavesStudy(engine) : createFingerStudy(engine);
+    const cap = s.caption; s.start = () => captionShow(cap, 4600);
+    if(!s.progress){ const d = s.hold ? { blue: 50, leaves: 30, finger: 32 }[id] : 40; s.progress = () => s.done ? 1 : Math.min(1, s.t / d); }
+  }
+  else if(/^s[0-3]$/.test(id)) s = aqEtudeMinutee(+id[1]);
+  else if(/^p[0-2]$/.test(id)){ s = embellish(startPsyScene(+id[1]), id); s.progress = () => s.done ? 1 : Math.min(1, s.t / 210); }
+  else if(typeof AQ_PAGES_NEUVES !== 'undefined' && AQ_PAGES_NEUVES[id]) s = AQ_PAGES_NEUVES[id]();
+  if(s && !s.parle && typeof AQ_PAROLES !== 'undefined' && AQ_PAROLES[id]) aqParoles(s, AQ_PAROLES[id]);
+  return s;
+}

@@ -472,3 +472,8 @@ Le module reçu était déjà une fusion (un ciel en volume et un théâtre de l
 - `trouee/` : la trouée peinte (un tableau creusé en tunnel), avec banc et éditeur de profil, d'après Abysses.
 - `artifice/compositeur.js` enrichi : vue liste « conduite », éléments `etat` à fondu, copie HTML avec programme ; `bac-a-sable.js` : miroir et palette.
 - Modules : `resonance/` (Lumière + Sillage + lecteur, un seul module, Preact 11) ; `abysses/` (Traversée de 27 escales, Exploration, atlas de 47 fiches, lumière WebGL 2).
+
+### Aquarêve — nouvelles briques génériques (18/12/2026)
+- `aquarelle/` : simulation d'aquarelle en WebGL 2 (`aquarelle.js`, global `AQUARELLE`) : eau mobile, diffusion et Marangoni, granulation, douze pigments mélangés en Kubelka-Munk, trois papiers, outils sel, vaporisateur, gomme de réserve et éponge. Copie du moteur d'Aquarêve : toute correction est à reporter dans les deux.
+- `inclinaison/` : inclinaison au capteur (`inclinaison.js`) avec calibrage, repli par disque au doigt et rotation selon l'orientation de l'écran ; pour le sable, la lave, Abysses. Capteur réel non essayé.
+- Module : `aquareve/` (27 pages peintes en direct, Prisme avec régie et musique, « D'après le motif », « Mon tableau » sur le compositeur, peintre qui parle, ambiance rivière par la sortie commune).

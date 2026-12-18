@@ -5,7 +5,15 @@
 // ============================================================================
 //  4. APPLICATION — état, boîte, couvercle, menus, sauvegarde
 // ============================================================================
-const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+// Grilles légères (336 / 464) pour les tablettes et téléphones. qualiteAppareil() (aq-moteur.js) détecte l'appareil par ses
+// capacités (un iPad récent se déclare « Macintosh » : l'ancien test du user-agent lui donnait les grilles de bureau).
+const IS_MOBILE = (() => {
+  if(typeof qualiteAppareil === 'function'){
+    try { const q = qualiteAppareil(); if(typeof q === 'boolean') return q; if(typeof q === 'string') return !/^(haut|high|bureau|desktop)$/i.test(q);
+      if(q && typeof q === 'object') return !!(q.mobile ?? q.tablette ?? q.tactile ?? (q.niveau ? !/^(haut|high)$/i.test(q.niveau) : false)); } catch(e){}
+  }
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+})();
 let engine = null, sound = null;
 const state = {
   pigId: -1, loadName: 'Eau claire', loadVec: new Array(12).fill(0), loadStrength: 1, lastLoad: null, dirt: new Array(12).fill(0), dirtAmt: 0,
@@ -197,7 +205,7 @@ $('btn-prep').addEventListener('click', () => {
 });
 
 // ---------- outils & réglages ----------
-const TOOLNAMES = { brush: 'Pinceau', pipette: 'Pipette', thirsty: 'Pinceau assoiffé', finger: 'Doigt', blot: 'Papier absorbant' };
+const TOOLNAMES = { brush: 'Pinceau', pipette: 'Pipette', thirsty: 'Pinceau assoiffé', finger: 'Doigt', blot: 'Papier absorbant', salt: 'Sel', spray: 'Vaporisateur', gum: 'Gomme de réserve', sponge: 'Éponge' };
 function setTool(t){
   state.tool = t; sound.unlock(); sound.tick();
   if(t === 'thirsty'){ state.water = Math.min(state.water, 0.14); $('rg-water').value = Math.round(state.water * 100); $('v-water').textContent = Math.round(state.water * 100); }
@@ -230,16 +238,16 @@ $('btn-sound').addEventListener('click', () => {
 });
 $('btn-hide').addEventListener('click', () => { state.hidden = true; document.body.classList.add('hide-ui'); closeMenus(); });
 $('reveal').addEventListener('click', () => { state.hidden = false; document.body.classList.remove('hide-ui'); });
-$('brand').addEventListener('click', () => { $('atelier').classList.remove('hidden'); $('studies-menu').classList.add('hidden'); });
-function closeMenus(){ $('studies-menu').classList.add('hidden'); $('atelier').classList.add('hidden'); }
+$('brand').addEventListener('click', () => { $('atelier').classList.remove('hidden'); });
+function closeMenus(){ $('atelier').classList.add('hidden'); }
 document.addEventListener('pointerdown', e => {
   sound.unlock();
   const t = e.target;
-  if(!$('studies-menu').contains(t) && !$('atelier').contains(t) && !$('btn-studies').contains(t) && !$('btn-atelier').contains(t) && !$('brand').contains(t)) closeMenus();
+  if(!$('atelier').contains(t) && !$('btn-atelier').contains(t) && !$('brand').contains(t)) closeMenus();
 }, { passive: true });
-$('btn-studies').addEventListener('click', () => { $('studies-menu').classList.toggle('hidden'); $('atelier').classList.add('hidden'); });
-$('btn-atelier').addEventListener('click', () => { $('atelier').classList.toggle('hidden'); $('studies-menu').classList.add('hidden'); });
-document.querySelectorAll('#studies-menu [data-st]').forEach(b => b.addEventListener('click', () => { closeMenus(); requestStudy(b.dataset.st); }));
+// le bouton Études ouvre l'onglet Études du carnet (l'ancien menu de quatre entrées doublait l'onglet)
+$('btn-studies').addEventListener('click', () => { closeMenus(); cOpen(); tab(1); });
+$('btn-atelier').addEventListener('click', () => { $('atelier').classList.toggle('hidden'); });
 
 // ---------- inclinomètre tactile & capteur réel ----------
 const tiltEl = $('tilt');
@@ -249,67 +257,29 @@ function updateBead(){
   tiltEl.classList.toggle('sensor', state.sensorOn);
   $('btn-sensor').classList.toggle('on', state.sensorOn);
 }
-function flatTilt(){
-  state.userTiltX = 0; state.userTiltY = 0;
-  if(state.sensorOn){ sensor.ref = null; toast('Capteur recalibré : position actuelle = à plat', null, 1700); }
-  sound.unlock(); sound.tick(); vibrate(5);
-}
-let tiltDrag = false, lastTiltTap = 0;
-function tiltFromPointer(e){
-  const r = $('tilt-disc').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const mx = r.width * 0.38; let dx = (e.clientX - cx) / mx, dy = (e.clientY - cy) / mx;
-  const l = Math.hypot(dx, dy); if(l > 1){ dx /= l; dy /= l; }
-  state.userTiltX = dx; state.userTiltY = -dy;
-}
-$('tilt-disc').addEventListener('pointerdown', e => {
-  e.stopPropagation(); sound.unlock();
-  const now = performance.now();
-  if(now - lastTiltTap < 300){ flatTilt(); lastTiltTap = 0; return; }
-  lastTiltTap = now;
-  if(state.sensorOn) stopSensor();
-  interruptForTilt(); tiltDrag = true; $('tilt-disc').setPointerCapture(e.pointerId); tiltFromPointer(e);
+// La pente au doigt et au capteur passe par la brique générique ../inclinaison/inclinaison.js (calibrage « à plat »,
+// rotation selon l'orientation de l'écran, double appui = à plat, repli au doigt si le capteur manque).
+const inclin = INCLINAISON.creer({
+  disque: $('tilt-disc'), amplitude: 28, zoneMorte: 0.04, course: 0.38,
+  surChange(x, y, source){ state.userTiltX = x; state.userTiltY = y; if(source === 'capteur') state.lastTiltSource = 'capteur'; },
+  surDebutDoigt(){ sound.unlock(); interruptForTilt(); },
+  surCapteur(e){
+    state.sensorOn = inclin ? inclin.valeur().capteur : false; state.sensorActive = e === 'actif';
+    if(e === 'attente') toast('Capteur activé : position actuelle prise comme plat (calibrage).', null, 2400);
+    else if(e === 'absent') toast('Aucun capteur détecté — pente tactile active.', null, 2400);
+    else if(e === 'refuse') toast('Capteur refusé : la pente tactile reste disponible.', null, 2200);
+    else if(e === 'recalibre') toast('Capteur recalibré : position actuelle = à plat', null, 1700);
+    updateBead();
+  }
 });
-$('tilt-disc').addEventListener('pointermove', e => { if(tiltDrag) tiltFromPointer(e); });
-const tiltUp = e => { if(!tiltDrag) return; tiltDrag = false; try { $('tilt-disc').releasePointerCapture(e.pointerId); } catch(_){} };
-$('tilt-disc').addEventListener('pointerup', tiltUp); $('tilt-disc').addEventListener('pointercancel', tiltUp);
+$('tilt-disc').addEventListener('pointerdown', () => { sound.unlock(); }, true);
+function flatTilt(){ inclin.aPlat(); sound.unlock(); sound.tick(); vibrate(5); }
 $('btn-flat').addEventListener('click', () => { interruptForTilt(); flatTilt(); });
-const sensor = { handler: null, ref: null, timer: 0 };
-function sensorEvent(e){
-  if(!state.sensorOn || e.beta == null || e.gamma == null) return;
-  clearTimeout(sensor.timer); state.sensorActive = true;
-  const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
-  const gx = Math.sin(g) * Math.cos(b), gy = -Math.sin(b);
-  if(!sensor.ref) sensor.ref = { gx, gy };
-  const sc = 1 / Math.sin(28 * Math.PI / 180);
-  let dx = (gx - sensor.ref.gx) * sc, dy = (gy - sensor.ref.gy) * sc;
-  const raw = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
-  const ang = ((raw % 360) + 360) % 360;
-  let sx = dx, sy = dy;
-  if(ang === 90){ sx = -dy; sy = dx; } else if(ang === 180){ sx = -dx; sy = -dy; } else if(ang === 270){ sx = dy; sy = -dx; }
-  const l = Math.hypot(sx, sy); if(l < 0.04){ sx = 0; sy = 0; } else if(l > 1){ sx /= l; sy /= l; }
-  state.userTiltX = sx; state.userTiltY = sy;
-  state.lastTiltSource = 'capteur';
-}
-function stopSensor(){
-  clearTimeout(sensor.timer); if(sensor.handler) window.removeEventListener('deviceorientation', sensor.handler, true);
-  sensor.handler = null; state.sensorOn = false; state.sensorActive = false; sensor.ref = null;
-}
-function startSensor(){
-  if(!('DeviceOrientationEvent' in window)){ toast('Pas de capteur d’orientation : la pente tactile reste disponible.', null, 2600); return; }
-  const run = () => {
-    state.sensorOn = true; state.sensorActive = false; sensor.ref = null;
-    sensor.handler = sensorEvent; window.addEventListener('deviceorientation', sensor.handler, true);
-    clearTimeout(sensor.timer);
-    sensor.timer = setTimeout(() => { if(state.sensorOn && !state.sensorActive){ stopSensor(); toast('Aucun capteur détecté — pente tactile active.', null, 2400); } }, 1000);
-    toast('Capteur activé : position actuelle prise comme plat (calibrage).', null, 2400);
-  };
-  if(typeof DeviceOrientationEvent.requestPermission === 'function'){
-    DeviceOrientationEvent.requestPermission().then(res => { if(res === 'granted') run(); else toast('Capteur refusé.', null, 2000); }).catch(() => toast('Capteur indisponible.', null, 2000));
-  } else run();
-}
+function stopSensor(){ inclin.capteur(false); state.sensorOn = false; state.sensorActive = false; }
+function startSensor(){ inclin.capteur(true).then(ok => { state.sensorOn = ok && inclin.valeur().capteur; updateBead(); }); }
 $('btn-sensor').addEventListener('click', () => {
   sound.unlock();
-  if(state.sensorOn){ stopSensor(); state.userTiltX = 0; state.userTiltY = 0; toast('Capteur désactivé — pente tactile.', null, 1600); return; }
+  if(state.sensorOn){ stopSensor(); inclin.regler(0, 0); toast('Capteur désactivé — pente tactile.', null, 1600); return; }
   interruptForTilt(); startSensor();
 });
 function interruptForTilt(){ if(CARNET.active)takeHand();else if(state.study){ interruptStudy(); } }
@@ -329,26 +299,53 @@ function updateDiag(){
   $('d-pig').textContent = pr ? fmt(pr.pSum, 1) : '—';
   $('brand-sub').textContent = state.study ? (state.study.name || 'étude') : (state.hasPainted ? 'peinture libre' : 'L’aquarelle mouillée');
 }
-function openNotes(){ $('notes-bg').classList.remove('hidden'); closeMenus(); sound.unlock(); sound.tick(); updateDiag(); }
+function openNotes(){ const vide = !state.opened || !state.hasPainted; $('diag').hidden = vide; $('diag').previousElementSibling.hidden = vide; $('notes-bg').classList.remove('hidden'); closeMenus(); sound.unlock(); sound.tick(); updateDiag(); }
 function closeNotes(){ $('notes-bg').classList.add('hidden'); }
 $('act-notes').addEventListener('click', openNotes);
 $('notes-x').addEventListener('click', closeNotes); $('notes-ok').addEventListener('click', closeNotes);
 $('notes-bg').addEventListener('click', e => { if(e.target === $('notes-bg')) closeNotes(); });
-$('notes-save').addEventListener('click', () => {
-  const clone = savedDocument.cloneNode(true);clone.querySelector('body').className='';for(const id of ['psy-panel','psy-status','c-panel','c-compare-ui','compare-canvas','c-split'])clone.querySelector('#'+id)?.classList.remove('show');
-  ['notes-bg', 'chutes-bg'].forEach(id => { const el = clone.querySelector('#' + id); if(el) el.classList.add('hidden'); });
-  ['studies-menu', 'atelier', 'lid'].forEach(id => { const el = clone.querySelector('#' + id); if(el) el.classList.add(id === 'lid' ? 'open' : 'hidden'); });
+// « Enregistrer ce HTML autonome » : un seul fichier complet, quelle que soit la page ouverte.
+// - depuis aquareve-autonome.html : l'instantané pris au démarrage (aq-demarrage.js) est déjà complet ;
+// - depuis index.html : aq-sources.js (écrit par construire.mjs à côté de l'autonome) porte la page assemblée, chargé à la demande ;
+//   à défaut (sources non assemblées), les feuilles et scripts sont relus et mis en ligne (possible en http, refusé par le navigateur en file://).
+function nettoyerClone(clone){
+  clone.querySelector('body').className='';for(const id of ['psy-panel','psy-status','c-panel','c-compare-ui','compare-canvas','c-split'])clone.querySelector('#'+id)?.classList.remove('show');
+  ['notes-bg', 'chutes-bg', 'atelier'].forEach(id => { const el = clone.querySelector('#' + id); if(el) el.classList.add('hidden'); });
   const toastC = clone.querySelector('#toast'); if(toastC) toastC.classList.remove('show');
   const cap = clone.querySelector('#caption'); if(cap){ cap.classList.remove('show'); cap.textContent = ''; }
   const message = clone.querySelector('#fallback'); if(message) message.classList.add('hidden');
-  const boite = clone.querySelector('#pans'); if(boite) boite.innerHTML = '';
-  const wells = clone.querySelector('#wells'); if(wells) wells.innerHTML = '';
-  const pt = clone.querySelector('#pig-table'); if(pt) pt.innerHTML = '';
-  const dl = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(dl); a.download = 'Les-eaux-vives.html';
+  for(const id of ['pans', 'wells', 'pig-table', 'psy-regie']){ const el = clone.querySelector('#' + id); if(el) el.innerHTML = ''; }
+  return clone;
+}
+function chargerSources(){
+  return new Promise(res => {
+    if(typeof window.AQ_AUTONOME === 'string') return res(window.AQ_AUTONOME);
+    const sc = document.createElement('script'); sc.src = 'aq-sources.js';
+    sc.onload = () => { sc.remove(); res(typeof window.AQ_AUTONOME === 'string' ? window.AQ_AUTONOME : null); };
+    sc.onerror = () => { sc.remove(); res(null); };
+    document.head.appendChild(sc);
+  });
+}
+async function enLigneDepuisSources(){
+  if(location.protocol === 'file:') return null;
+  try {
+    const clone = nettoyerClone(savedDocument.cloneNode(true));
+    for(const l of [...clone.querySelectorAll('link[rel=stylesheet][href]')]){ const st = document.createElement('style'); st.textContent = (await (await fetch(l.getAttribute('href'))).text()).replace(/<\/style/gi, '<\\/style'); l.replaceWith(st); }
+    for(const sc of [...clone.querySelectorAll('script[src]')]){ const n = document.createElement('script'); n.textContent = (await (await fetch(sc.getAttribute('src'))).text()).replace(/<\/script/gi, '<\\/script'); sc.replaceWith(n); }
+    return '<!DOCTYPE html>\n' + clone.outerHTML;
+  } catch(e){ return null; }
+}
+async function enregistrerAutonome(){
+  const complet = !savedDocument.querySelector('script[src],link[rel=stylesheet][href]');
+  let html = complet ? '<!DOCTYPE html>\n' + nettoyerClone(savedDocument.cloneNode(true)).outerHTML : null;
+  if(!html){ toast('Assemblage du fichier autonome…', null, 1400); html = await chargerSources() || await enLigneDepuisSources(); }
+  if(!html){ toast('Sources non assemblées : lance « node construire.mjs », ou ouvre aquareve-autonome.html.', null, 4200); return; }
+  const dl = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(dl); a.download = 'Aquareve.html';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('HTML autonome enregistré (il redémarre sur le carnet).', null, 2400);
-});
+  toast('HTML autonome enregistré (' + (dl.size / 1048576).toFixed(1).replace('.', ',') + ' Mo, il redémarre sur le carnet).', null, 2600);
+}
+$('notes-save').addEventListener('click', enregistrerAutonome);
 
 // ---------- atelier : travail, papiers, confort ----------
 let toastTimer = null, toastCb = null;
@@ -404,7 +401,7 @@ $('file-work').addEventListener('change', e => {
 });
 function applyHeader(h){cleanupUI();cClose();unveil();
   interruptStudy(false);
-  touched=true;state.hasPainted = true; state.opened = true; $('lid').classList.add('open');
+  touched=true;state.hasPainted = true; state.opened = true;
   if(Array.isArray(h.wells) && h.wells.length === 3) state.wells = h.wells.map(w => ({ v: w.v.slice(), w: w.w }));
   state.activeWell = h.activeWell || 0;
   if(Array.isArray(h.panWet)) state.panWet = h.panWet.slice();

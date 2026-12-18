@@ -30,6 +30,12 @@ function startStroke(id, p){ touched=true;if(rainbow&&state.tool==='brush'&&stat
   engine.wake(); engine.pushUndo();
   state.hasPainted = true; state.opened = true;
   const tool = state.tool;
+  seanceDebutGeste(tool);
+  if(OUTILS_NEUFS.includes(tool)){
+    cur = { pid: id, tool, neuf: true, absorb: true, pip: false, usePig: false, prevX: xC, prevY: yC, dist: 0, isTouch: p.type === 'touch', seed: 0.7 + Math.random() * 97.1, arc: 0, rLast: 6 };
+    document.body.classList.add('painting'); sound.unlock();
+    outilNeuf(cur, xC, yC, xC, yC, true); state.prep = false; refreshUI(); return;
+  }
   const absorb = tool === 'thirsty' || tool === 'finger' || tool === 'blot' || (tool === 'brush' && state.pigId < 0 && state.water < 0.22);
   const pip = tool === 'pipette';
   const anyPig = state.loadVec.some(x => x > 0.001);
@@ -67,6 +73,7 @@ function advanceStroke(x, y, tMs, pressure){
   if(!cur) return;
   const uv = engine.screenToUV(x, y - (cur.isTouch ? liftPx('touch') : 0));
   const xT = uv.u * engine.simW, yT = uv.v * engine.simH;
+  if(cur.neuf){ const d = Math.hypot(xT - cur.prevX, yT - cur.prevY); if(d < outilPas(cur.tool)) return; outilNeuf(cur, cur.prevX, cur.prevY, xT, yT, false); cur.prevX = xT; cur.prevY = yT; return; }
   const tSec = tMs / 1000;
   let dt = tSec - cur.prevT; if(dt < 0.004) dt = 0.008;
   let cx=fx.f(xT,tSec),cy=fy.f(yT,tSec);
@@ -111,6 +118,7 @@ function advanceStroke(x, y, tMs, pressure){
 function finishStroke(cancel){
   if(!cur) return;
   const c = cur; cur = null;
+  seanceFinGeste(cancel);
   document.body.classList.remove('painting');
   sound.brush(false, 0, 1, 0);
   if(cancel){
@@ -265,6 +273,7 @@ canvas.addEventListener('wheel', e => {
 // clavier
 window.addEventListener('keydown', e => {
   if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if(psyRegieActif()) return; // la régie de Prisme a la main sur le clavier
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); $('btn-undo').click(); return; }
   if($('guide').open||$('confirmPage').open||!$('c-cover').classList.contains('closed'))return;const k = e.key.toLowerCase();
   if(e.code === 'Space'){ e.preventDefault(); if(!e.repeat){ state.paused = !state.paused; refreshTools(); } return; }
@@ -283,3 +292,46 @@ window.addEventListener('keydown', e => {
   if(k === 'h'){ if(state.hidden){ state.hidden = false; document.body.classList.remove('hide-ui'); } else { state.hidden = true; document.body.classList.add('hide-ui'); closeMenus(); } return; }
   if(k === 'escape'){fold();closeMenus();closeNotes();$('c-panel').classList.remove('show');$('psy-close').click()}
 });
+
+// ---------- les outils neufs : sel, vaporisateur, gomme de réserve, éponge ----------
+// L'interface est ici ; la matière est dans le moteur (aq-moteur.js) quand il la fournit : engine.sel, engine.vaporiser,
+// engine.gomme / engine.frotterGomme. À défaut, le vaporisateur et l'éponge passent par les commandes existantes
+// (gouttes d'eau claire, absorption large) et le sel par de petites absorptions ponctuelles.
+const OUTILS_NEUFS = ['salt', 'spray', 'gum', 'sponge'];
+function outilPas(tool){ const r = (7 + 22 * state.size) * cellRef(); return tool === 'spray' ? r * 0.9 : tool === 'salt' ? r * 1.4 : tool === 'sponge' ? r * 0.8 : Math.max(1.5, r * 0.25); }
+function moteurOutil(noms){ for(const n of noms) if(engine && typeof engine[n] === 'function') return engine[n].bind(engine); return null; }
+function outilNeuf(c, x0, y0, x1, y1, debut){
+  const r = (7 + 22 * state.size) * cellRef(), rnd = () => Math.random();
+  engine.wake();
+  if(c.tool === 'salt'){
+    const sel = moteurOutil(['sel', 'salt']), n = debut ? 7 : 4;
+    for(let i = 0; i < n; i++){
+      const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r * 1.1, x = x1 + Math.cos(a) * d, y = y1 + Math.sin(a) * d;
+      if(sel){ const o = { rayon: (0.8 + rnd() * 1.4) * cellRef(), graine: c.seed + i, force: 0.5 + 0.5 * state.pig }; sel(x, y, o); if(seance.geste) seanceNoter({ sel: 1, x, y, ...o }); }
+      else engine.enqueue(absorbCmd(x, y, x, y, (0.9 + rnd() * 1.2) * cellRef(), 0.03, 0, 0.6));
+    }
+    sound.salt(); vibrate(4);
+  } else if(c.tool === 'spray'){
+    const vap = moteurOutil(['vaporiser', 'spray']), R = r * (1.2 + state.water * 0.8);
+    if(vap) vap(x1, y1, { rayon: R, eau: state.water, graine: c.seed + c.arc });
+    else for(let i = 0; i < 16; i++){
+      const a = rnd() * 6.283, d = Math.pow(rnd(), 0.7) * R;
+      engine.enqueue({ mode: 1, x0: x1 + Math.cos(a) * d, y0: y1 + Math.sin(a) * d, radius: (0.6 + rnd() * 1.6) * cellRef(), waterLoad: 0.35 + 0.4 * state.water, pigLoad: 0, load: ZERO12.slice(), seed: c.seed + i, at: 0 });
+    }
+    c.arc += 1; sound.spray(); vibrate(3);
+  } else if(c.tool === 'gum'){
+    const gomme = moteurOutil(['gomme', 'gum']);
+    if(gomme) gomme(x0, y0, x1, y1, { rayon: r * 0.55, debut });
+    else if(debut) toast('La gomme de réserve arrive avec le moteur à jour.', null, 2200);
+  } else if(c.tool === 'sponge'){
+    const R = absorbRadius('blot') * 1.35;
+    engine.enqueue(absorbCmd(x0, y0, x1, y1, R, debut ? 0.09 : 0.06, 0, 0.5));
+    sound.brush(true, 0.25, 0.2, 3);
+  }
+}
+// « Frotter la gomme » : visible dans le tiroir des outils quand la gomme est choisie
+function frotterGomme(){
+  const f = moteurOutil(['frotterGomme', 'rubGum']);
+  if(!f){ toast('Rien à frotter pour l’instant.', null, 1600); return; }
+  engine.pushUndo(); f(); engine.wake(); sound.rub(); seanceAjouter('gouttes', { type: 'frotter', nom: 'Frotter la gomme', couleur: '#b9d3df' }); vibrate(10); toast('La gomme part : le blanc du papier revient.', null, 2000);
+}

@@ -5,6 +5,33 @@
 // ============================================================================
 //  3. MOTEUR — WebGL 2, douze pigments en trois couches, trois papiers
 // ============================================================================
+// Qualité selon l'appareil, par ses capacités (jamais par l'identifiant du navigateur : un iPad récent se déclare
+// « Macintosh »). Écran tactile d'abord → grilles « mobiles » (336 / 464) ; téléphone (petit côté < 600 px) →
+// grille moyenne et rendu plafonné ; bureau → grilles 448 / 608. `conseil(ips)` propose de descendre d'un cran
+// si la fluidité mesurée reste basse (l'interface choisit d'appliquer ou non).
+function qualiteAppareil(){
+  const nav = typeof navigator !== 'undefined' ? navigator : {}, win = typeof window !== 'undefined' ? window : {};
+  const mq = q => { try { return !!(win.matchMedia && win.matchMedia(q).matches); } catch(e){ return false; } };
+  const points = nav.maxTouchPoints || 0, grossier = mq('(pointer: coarse)'), fin = mq('(any-pointer: fine)');
+  const tactile = points > 1 || grossier;
+  const scr = win.screen || {}, cote = Math.min(scr.width || win.innerWidth || 1024, scr.height || win.innerHeight || 768);
+  const telephone = tactile && cote < 600;
+  const tablette = tactile && !telephone && (!fin || points > 1);
+  const coeurs = nav.hardwareConcurrency || 4, memoire = nav.deviceMemory || 4;
+  const modeste = coeurs <= 4 && memoire <= 3;
+  const mobile = telephone || tablette;
+  const niveau = telephone && modeste ? 'low' : 'mid';           // qualité de départ conseillée
+  return {
+    tactile, telephone, tablette, mobile, niveau, coeurs, memoire,
+    raison: telephone ? 'téléphone (écran tactile, petit côté ' + cote + ' px)' : tablette ? 'tablette (écran tactile ' + points + ' points)' : 'ordinateur',
+    grille: q => q === 'low' ? 240 : q === 'high' ? (mobile ? 464 : 608) : (mobile ? 336 : 448),
+    pixels: q => q === 'low' ? 430000 : q === 'high' ? 2650000 : telephone ? 760000 : mobile ? 920000 : 1480000,
+    conseil: ips => ips < 22 ? 'low' : null,
+  };
+}
+
+const AQ_APPAREIL = qualiteAppareil();
+
 class Engine {
   constructor(canvas, opts = {}){
     this.canvas = canvas; this.opts = opts; this.aux = !!opts.aux;
@@ -72,7 +99,7 @@ class Engine {
       paper: this._mk(FS_PAPER), blur: this._mk(FS_BLUR), copy: this._mk(FS_COPY), brush: this._mk(FS_BRUSH),
       vel: this._mk(FS_VEL), adv: this._mk(FS_ADV), water: this._mk(FS_WATER),
       settle: [0, 1, 2].map(g => this._mk(SETTLE_TEMPLATE(g))),
-      optics: this._mk(FS_OPTICS), probe: this._mk(FS_PROBE),point:this._mk(FS_POINT), render: this._mk(FS_RENDER), psy: this._mk(FS_PSY)
+      optics: this._mk(FS_OPTICS), probe: this._mk(FS_PROBE),point:this._mk(FS_POINT), render: this._mk(FS_RENDER), psy: this._mk(FS_PSY), rub: this._mk(FS_RUB)
     };
   }
   _setU(p, o){
@@ -150,7 +177,7 @@ class Engine {
   resizeCanvas(){
     const rect = this.canvas.getBoundingClientRect();
     let dpr = Math.min(window.devicePixelRatio || 1, this.aux ? 1.25 : 1.6);
-    const maxPix=this.aux?650000:state.quality==="low"?430000:state.quality==="high"?2650000:IS_MOBILE?920000:1480000;
+    const maxPix = this.aux ? 650000 : AQ_APPAREIL.pixels(state.quality);
     while(rect.width * rect.height * dpr * dpr > maxPix && dpr > 0.4) dpr *= 0.9;
     this.dpr = dpr;
     this.resW = Math.max(1, Math.round(rect.width * dpr)); this.resH = Math.max(1, Math.round(rect.height * dpr));
@@ -261,6 +288,60 @@ class Engine {
     this.dirty = true; this.sleeping = false;
   }
 
+  // ---------- outils de matière : sel, vaporisateur, gomme de réserve ----------
+  // Coordonnées en cellules de la grille (comme les commandes de pinceau : x vers la droite, y vers le haut).
+  _cellRef(){ return Math.max(this.simW, this.simH) / 640; }
+  // Sel : chaque grain agit en plusieurs temps pendant que le lavis sèche (cristal qui grandit) ; il suit le temps
+  // simulé, donc il s'arrête quand on met en pause. o : { rayon (cellules), graine, force 0-1 }
+  sel(x, y, o = {}){
+    if(!this.simW) return;
+    this.grains = this.grains || [];
+    const r = (o.rayon ?? 1.6 * this._cellRef()) * 2.4;
+    this.grains.push({ x, y, r, seed: o.graine ?? Math.random() * 50, force: o.force ?? 0.8, t0: this.simTime, k: 0 });
+    this.sleeping = false;
+  }
+  _grainsStep(){
+    if(!this.grains || !this.grains.length) return;
+    const stages = [0, 6, 16, 32, 56, 90], sizes = [0.42, 0.62, 0.8, 0.92, 1.02, 1.08], pow = [0.55, 0.5, 0.45, 0.38, 0.3, 0.22];
+    for(const g of this.grains){
+      while(g.k < stages.length && this.simTime - g.t0 >= stages[g.k]){
+        this.stampBrush({ mode: 6, x0: g.x, y0: g.y, x1: g.x, y1: g.y, radius: g.r * sizes[g.k], absorb: pow[g.k] * (0.55 + 0.6 * g.force), seed: g.seed });
+        g.k++;
+      }
+    }
+    this.grains = this.grains.filter(g => g.k < stages.length);
+  }
+  // Vaporisateur : une pluie de fines gouttes autour du point. o : { rayon (cellules), eau 0-1, graine, charge (12 parts), pig }
+  vaporiser(x, y, o = {}){
+    if(!this.simW) return;
+    const R = o.rayon ?? 14 * this._cellRef(), n = 14 + Math.round(10 * Math.random()), c = this._cellRef();
+    for(let i = 0; i < n; i++){
+      const a = Math.random() * 6.2832, d = Math.pow(Math.random(), 0.65) * R, big = Math.random() < 0.12;
+      this.enqueue({ mode: 1, x0: x + Math.cos(a) * d, y0: y + Math.sin(a) * d, radius: (big ? 1.6 + Math.random() * 1.2 : 0.45 + Math.random() * 1.0) * c * 1.3,
+        waterLoad: 0.3 + 0.45 * (o.eau ?? 0.6), pigLoad: o.pig ?? 0, load: o.charge || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], seed: (o.graine ?? 1) + i * 1.7, auto: !!o.auto, at: o.at || 0 });
+    }
+  }
+  // Gomme de réserve : pose la pellicule le long d'un segment. o : { rayon (cellules) }
+  gomme(x0, y0, x1, y1, o = {}){
+    if(!this.simW) return;
+    this.enqueue({ mode: 5, x0, y0, x1, y1, radius: o.rayon ?? 5 * this._cellRef(), seed: o.graine ?? Math.random() * 20, auto: !!o.auto, at: o.at || 0 });
+  }
+  // Frotter la gomme : la pellicule part avec toute la couleur posée dessus ; le blanc du papier revient.
+  frotterGomme(){
+    if(!this.simW) return;
+    const gl = this.gl, p = this.progs.rub;
+    gl.useProgram(p.p);
+    for(let k = 0; k < 3; k++){
+      this._fbo([this.G[k].n, this.Dn[k].n, this.Do[k].n]);
+      this._setTex(p, 'uWater', 0, this.water.c); this._setTex(p, 'uG', 1, this.G[k].c); this._setTex(p, 'uDn', 2, this.Dn[k].c); this._setTex(p, 'uDo', 3, this.Do[k].c);
+      this._setU(p, { uPass: k }); this._draw();
+      this.G[k].swap(); this.Dn[k].swap(); this.Do[k].swap();
+    }
+    this._fbo([this.water.n]);
+    this._setTex(p, 'uWater', 0, this.water.c); this._setU(p, { uPass: 3 }); this._draw(); this.water.swap();
+    this.dirty = true; this.sleeping = false;
+  }
+
   // ---------- pas de simulation ----------
   _velPass(){
     const gl = this.gl, p = this.progs.vel, u = this.params;
@@ -343,7 +424,7 @@ class Engine {
     let n = 0;
     while(this.accum >= h && n < (state.quality==="low"?1:2)){
       if(n === 0) this._runBlur();
-      this._simStep(); this.accum -= h; n++;
+      this._simStep(); this._grainsStep(); this.accum -= h; n++;
     }
     if(n >= 1) this.accum = Math.min(this.accum, h);
   }

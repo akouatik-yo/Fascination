@@ -287,3 +287,4 @@ Aucune brique nouvelle du lot 5 ne justifie une amélioration assistée par IA :
 - simplex-noise (MIT), Lucide (ISC, tracés repris), Astronomy Engine (MIT) : dans Résonance.
 - psrdnoise (MIT, Gustavson et McEwan) : bruit des nuanceurs d'Abysses.
 - Retirés : React, ReactDOM, Tailwind, Vite, fflate, Meyda, pitchy, Tonal, d3-ease (remplacés par Preact, `DecompressionStream` et la brique `son/`).
+- Aquarêve : aucune bibliothèque tierce ; méthodes publiées reprises en code propre (Kubelka-Munk pour les mélanges de pigments).

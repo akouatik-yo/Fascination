@@ -9,7 +9,7 @@ const CARNET = { active:null, protect:true, zones:[], lastWet:null, lastName:'',
   compare:{ active:false, eng:null, A:null, B:null, split:0.5 } };
 const CARNET_WORKS = { isle:{ name:'L’Isle au petit matin', sub:'rivière & brume', dur:118 },
   wood:{ name:'Après la pluie', sub:'sous-bois & quartz', dur:124 },
-  sky:{ name:'La page que tu n’avais pas prévue', sub:'ciel renversé', dur:104 } };
+  sky:{ name:'Le ciel renversé', sub:'une mare, vue d’en haut', dur:104 } };
 function cClose(){stopCountdown(); $('c-cover').classList.add('closed');document.body.classList.toggle('carnet-live',!!CARNET.active); }
 function cOpen(){fold();closeMenus();unveil();$('c-panel').classList.remove('show');$('c-cover').classList.remove('closed');$('c-close-cover').hidden=!state.opened;clearTimeout(autoStart)}
 function cSay(txt){
@@ -18,6 +18,13 @@ function cSay(txt){
   if(state.study.log.length > 6) state.study.log.shift();
   const el = $('c-decisions');
   if(el) el.innerHTML = '<b>Décisions du peintre</b> — ' + state.study.log.map(x => x).join(' · ');
+}
+// Le peintre qui parle : une ligne à la première personne à chaque geste important. Elle rejoint le journal des
+// décisions (cSay) et part en événement « aq-peintre » (detail : texte, page) : l'interface l'affiche, discrète, et peut la couper.
+function peintreDit(txt){
+  if(!txt) return;
+  cSay(txt);
+  try { document.dispatchEvent(new CustomEvent('aq-peintre', { detail: { texte: txt, page: CARNET.active } })); } catch(e){}
 }
 function cStatus(txt){ const el = $('c-status'); if(el) el.innerHTML = txt; }
 function cProgress(v){ const el = $('c-progress'); if(el) el.style.width = Math.round(Math.min(1, Math.max(0, v)) * 100) + '%'; }
@@ -61,282 +68,41 @@ function toggleProtect(){
   cSay(CARNET.protect ? 'Tes ajouts sont protégés : j’éviterai ces zones.' : 'Protection désactivée : je peux reprendre partout.');
   updateCarnetUI();
 }
-function makePainter(id){
-  const P = { id, active:true, paused:false, st:0, sst:0, entered:false, wet:new Float32Array(24*24), zones:[], log:[], progress(){ return this.total ? (this.st / this.total) : 0; }, total:0 };
-  const W = 24, H = 24;
-  P.wetAt = (u, v) => { const x = Math.min(W-1, Math.max(0, Math.floor(u*W))), y = Math.min(H-1, Math.max(0, Math.floor(v*H))); return P.wet[y*W+x]; };
-  P.noteWet = (u, v, r, amount) => {
-    const x = Math.floor(u*W), y = Math.floor(v*H), rr = Math.max(1, Math.round(r*W));
-    for(let j=-rr;j<=rr;j++) for(let i=-rr;i<=rr;i++){
-      const xx = x+i, yy = y+j; if(xx<0||yy<0||xx>=W||yy>=H) continue;
-      const d = Math.hypot(i,j)/(rr||1); if(d<=1) P.wet[yy*W+xx] = Math.min(1.6, P.wet[yy*W+xx] + amount*(1-d*0.6));
-    }
-  };
-  P.updateWet = dt => { for(let i=0;i<P.wet.length;i++) P.wet[i] = Math.max(0, P.wet[i] - dt*0.028); };
-  P.enq = (cmd, delay) => {
-    if(cmd.mode===4)cmd.mask=engine.maskTex;
-    if(cmd.rect)cmd.rect=[cmd.rect[0],1-cmd.rect[3],cmd.rect[2],1-cmd.rect[1]];
-    if(cmd.y0!=null)cmd.y0=engine.simH-cmd.y0;if(cmd.y1!=null)cmd.y1=engine.simH-cmd.y1;
-    enq(engine, cmd, delay);
-    if(cmd.mode === 0){
-      const u = (cmd.x0+cmd.x1)/2 / engine.simW, v = (cmd.y0+cmd.y1)/2 / engine.simH;
-      P.noteWet(u, v, (cmd.radius||4)/engine.simW, (cmd.waterLoad||0.4)*0.7);
-    } else if(cmd.mode === 3){
-      const u = (cmd.rect[0]+cmd.rect[2])/2, v = (cmd.rect[1]+cmd.rect[3])/2;
-      P.noteWet(u, v, 0.12, (cmd.fillW||0.05)*4);
-    }
-  };
-  P.stroke = (from, to, o) => {
-    const r = (o.radius ?? 10) * (Math.max(engine.simW, engine.simH) / 640) * 1.4;
-    const dx = to[0]-from[0], dy = to[1]-from[1], len = Math.hypot(dx,dy) || 1;
-    P.enq({ mode:0, kind:o.kind ?? 0, x0:from[0]*engine.simW, y0:from[1]*engine.simH, x1:to[0]*engine.simW, y1:to[1]*engine.simH,
-      dx:dx/len, dy:dy/len, radius:r, press:o.press ?? 0.7, arc:o.arc ?? 0, waterLoad:o.water ?? 0.5, pigLoad:o.pig ?? 0.8,
-      waterT:0.62, pigT:0.72, load:o.load || ZERO12, seed:o.seed ?? 1.37 }, o.delay || 0);
-  };
-  P.rect = (rect, o) => P.enq({ mode:3, rect, rectSoft:o.soft ?? 0.018, fillW:o.water ?? 0.06, fillWRate:o.wr ?? 0.45, fill:o.fill || ZERO12, fillPRate:o.pr ?? 0.3 }, o.delay || 0);
-  P.mass = (rect, o) => P.enq({ mode:4, maskCh:o.ch ?? -1, rect, rectSoft:0.015, fillW:o.water ?? 0.07, fillWRate:o.wr ?? 0.5, fill:o.fill || ZERO12, fillPRate:o.pr ?? 0.32, part:0 }, o.delay || 0);
-  P.drop = (u, v, r, o) => P.enq({ mode:1, x0:u*engine.simW, y0:v*engine.simH, radius:r*(Math.max(engine.simW,engine.simH)/640), waterLoad:o.water ?? 0.9, pigLoad:o.pig ?? 0.8, load:o.load || ZERO12, seed:Math.random()*50 }, o.delay || 0);
-  P.absorb = (from, to, o) => {
-    const dx = to[0]-from[0], dy = to[1]-from[1], len = Math.hypot(dx,dy) || 1;
-    P.enq({ mode:2, x0:from[0]*engine.simW, y0:from[1]*engine.simH, x1:to[0]*engine.simW, y1:to[1]*engine.simH,
-      dx:dx/len, dy:dy/len, radius:(o.radius ?? 9)*(Math.max(engine.simW,engine.simH)/640)*1.4, press:0.8, absorb:o.amount ?? 0.06, load:ZERO12, waterLoad:0, pigLoad:0 }, o.delay || 0);
-  };
-  P.maskDisc = (u, v, r) => {
-    const w = 256, h = 256, data = new Uint8Array(w*h*4);
-    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-      const uu=(x+0.5)/w, vv=1-(y+0.5)/h, d=Math.hypot(uu-u,vv-v), o=(y*w+x)*4;
-      const inside = d < r; data[o]=inside?0:255; data[o+1]=inside?0:255; data[o+2]=inside?0:255; data[o+3]=inside?0:255;
-    }
-    return engine.makeMaskTex(w,h,data);
-  };
-  P.cleanup = () => { engine.setMask(null); P.active = false; };
-  // ---------- les trois séances ----------
-  const L = (i, v) => { const a = ZERO12.slice(); a[i] = v; return a; };
-  const mix = (arr) => { const a = ZERO12.slice(); arr.forEach(([i,v]) => a[i]=v); return a; };
-  const skyLoad = mix([[0,0.34],[2,0.30],[7,0.16],[6,0.10]]);
-  const cloudLoad = mix([[0,0.20],[2,0.34],[7,0.22]]);
-  const bankLoad = mix([[10,0.34],[5,0.20],[3,0.14],[6,0.08]]);
-  const bankDark = mix([[7,0.28],[10,0.26],[6,0.12]]);
-  const waterLoad = mix([[0,0.22],[2,0.34],[10,0.18]]);
-  const foamLoad = mix([[2,0.12],[0,0.10]]);
-  const woodLoad = mix([[10,0.30],[7,0.18],[5,0.12]]);
-  const mossLoad = mix([[10,0.40],[3,0.16],[5,0.10]]);
-  const leafLoad = mix([[6,0.36],[7,0.22],[3,0.08]]);
-  const quartzLoad = mix([[2,0.14]]);
-  const sky2Load = mix([[1,0.44],[9,0.30]]);
-  const ringLoad = mix([[9,0.34],[8,0.18]]);
-  const coralLoad = mix([[9,0.44],[8,0.30]]);
-  const lemonLoad = mix([[3,0.30],[4,0.14]]);
+// Les anciens « peintres parlants » (séances par phases) sont fondus dans les partitions de aq-scenes.js : leurs phrases
+// sont devenues les paroles du peintre (champ « dit » des passes, AQ_PAROLES ci-dessous). Nom gardé pour compatibilité.
+function makePainter(id){ return aqTableau(id) || aqCielRenverse(); }
 
-  if(id === 'isle'){
-    P.total = 8;
-    P.phases = [
-      { dur:7.5, name:'ciel d’averse', run(){
-          for(let k=0;k<7;k++){ P.rect([0.02,0.02,0.98,0.34], { water:0.075, wr:0.46, fill:skyLoad, pr:0.30, delay:k*90 }); }
-          P.rect([0.02,0.30,0.98,0.52], { water:0.055, wr:0.40, fill:cloudLoad, pr:0.22, delay:620 });
-          cSay('Le ciel se charge en masses larges ; je garde une percée de lumière au centre.');
-        } },
-      { dur:8.5, name:'réserve de brume', run(){
-          const disc = P.maskDisc(0.53, 0.38, 0.16);
-          engine.setMask(disc);
-          P.mass([0.0,0.0,1.0,1.0], { ch:0, water:0.055, wr:0.40, fill:mix([[0,0.30],[2,0.28],[7,0.12]]), pr:0.22, delay:60 });
-          P.mass([0.0,0.30,1.0,0.60], { ch:0, water:0.04, wr:0.34, fill:cloudLoad, pr:0.18, delay:420 });
-          engine.setMask(null); 
-          P.absorb([0.30,0.42],[0.70,0.42], { radius:22, amount:0.045, delay:120 });
-          cSay('La brume reste intacte : je ne touche pas le blanc, je laisse l’eau relier les berges.');
-        } },
-      { dur:8.0, name:'berges', check(){
-          const wet = P.wetAt(0.2,0.65)+P.wetAt(0.8,0.65);
-          if(wet > 0.7) cSay('Les berges sont encore très humides : je diffère les arbres sombres.');
-        }, run(){
-          P.rect([0.0,0.50,0.30,0.92], { water:0.09, wr:0.42, fill:bankLoad, pr:0.32, delay:0 });
-          P.rect([0.70,0.50,1.0,0.92], { water:0.09, wr:0.42, fill:bankLoad, pr:0.32, delay:80 });
-          P.rect([0.02,0.56,0.26,0.78], { water:0.07, wr:0.34, fill:bankDark, pr:0.22, delay:420 });
-          P.rect([0.74,0.56,0.98,0.78], { water:0.07, wr:0.34, fill:bankDark, pr:0.22, delay:520 });
-          P.stroke([0.08,0.56],[0.08,0.80], { radius:7, press:0.7, water:0.4, pig:0.75, kind:2, load:bankDark, delay:900 });
-          P.stroke([0.22,0.58],[0.22,0.84], { radius:5, press:0.55, water:0.35, pig:0.65, kind:2, load:bankDark, delay:1050 });
-          P.stroke([0.90,0.58],[0.90,0.82], { radius:6, press:0.6, water:0.4, pig:0.7, kind:2, load:bankDark, delay:1200 });
-          cSay('Les arbres naissent légers : trois verticales, pas davantage.');
-        } },
-      { dur:9.0, name:'rivière', check(){
-          const wet = P.wetAt(0.5,0.62);
-          if(wet > 0.55){ cSay('La rivière est encore brillante : je raccourcis les reflets pour ne pas les noyer.'); return 0.6; }
-          cSay('La rivière est prête : je peux allonger les reflets.');
-          return 1;
-        }, run(short){
-          P.rect([0.18,0.58,0.82,0.94], { water:0.085, wr:0.45, fill:waterLoad, pr:0.28, delay:0 });
-          for(let i=0;i<14;i++){
-            const u = 0.24 + i*0.038;
-            P.stroke([u,0.63],[u,0.63 + (0.16 + 0.12*Math.sin(i*1.7))*short], { radius:2.6, press:0.5, water:0.35, pig:0.8, kind:2, load:waterLoad, delay:200 + i*70 });
-          }
-          state.studyTiltX = 0.22; state.studyTiltY = -0.30;
-          cSay('J’incline doucement : la couleur descend et les reflets s’étirent.');
-        } },
-      { dur:8.0, name:'reflets brisés', check(){
-          const wet = P.wetAt(0.5,0.7);
-          if(wet < 0.12) cSay('Le film est déjà satiné : les reprises horizontales resteront nettes.');
-          else cSay('Le film est encore libre : je travaille en tranche pour casser les reflets.');
-        }, run(){
-          for(let k=0;k<4;k++) P.stroke([0.22,0.66+k*0.055],[0.78,0.66+k*0.055], { radius:5, press:0.55, water:0.32, pig:0.45, kind:1, load:waterLoad, delay:k*180 });
-          P.stroke([0.26,0.76],[0.74,0.76], { radius:7, press:0.6, water:0.28, pig:0.5, kind:1, load:foamLoad, delay:800 });
-          cSay('Quatre reprises horizontales : la rivière respire.');
-        } },
-      { dur:7.0, name:'brume & lumière', check(){
-          const wet = P.wetAt(0.5,0.45);
-          if(wet < 0.08) cSay('La brume est presque sèche : je ne touche plus à sa lumière.');
-        }, run(){
-          P.drop(0.50,0.44, 7, { water:0.9, pig:0.02, load:mix([[2,0.08]]), delay:0 });
-          P.drop(0.57,0.42, 5, { water:0.85, pig:0.02, load:mix([[2,0.06]]), delay:280 });
-          P.stroke([0.46,0.37],[0.62,0.37], { radius:4, press:0.4, water:0.3, pig:0.2, kind:2, load:mix([[2,0.10]]), delay:600 });
-          cSay('Deux gouttes claires dans la brume : le blanc reste le blanc.');
-        } },
-      { dur:6.0, name:'rares détails', check(){
-          const wet = P.wetAt(0.35,0.78);
-          if(wet > 0.5) cSay('Je renonce au détail de berge : la page est déjà chargée.');
-        }, run(){
-          P.stroke([0.34,0.72],[0.39,0.71], { radius:2.2, press:0.45, water:0.3, pig:0.7, kind:2, load:bankDark, delay:0 });
-          P.stroke([0.61,0.72],[0.65,0.715], { radius:2.2, press:0.45, water:0.3, pig:0.7, kind:2, load:bankDark, delay:200 });
-          P.stroke([0.50,0.30],[0.53,0.30], { radius:1.6, press:0.35, water:0.2, pig:0.5, kind:2, load:mix([[7,0.4]]), delay:500 });
-          cSay('Deux ombres de berge et un oiseau : le tableau est fini.');
-        } },
-      { dur:12.0, name:'séchage', run(){ engine.dryMul = 2.2; state.studyTiltX = 0; state.studyTiltY = 0; cSay('Je laisse l’eau travailler seule.'); }, check(){ engine.dryMul = 2.2; } },
-    ];
-  }
-  if(id === 'wood'){
-    P.total = 8;
-    P.phases = [
-      { dur:8.0, name:'sous-bois', run(){
-          for(let k=0;k<7;k++) P.rect([0.0,0.0,1.0,1.0], { water:0.075, wr:0.42, fill:woodLoad, pr:0.26, delay:k*70 });
-          P.rect([0.0,0.0,1.0,0.35], { water:0.05, wr:0.32, fill:mix([[10,0.36],[7,0.22]]), pr:0.18, delay:500 });
-          cSay('Le sous-bois se construit en masses sombres et tièdes.');
-        } },
-      { dur:8.5, name:'mousses', run(){
-          for(let i=0;i<9;i++){
-            const u = 0.12 + (i%5)*0.18 + (Math.sin(i)*0.03), v = 0.55 + Math.floor(i/5)*0.22 + Math.cos(i)*0.03;
-            P.drop(u, v, 12 + (i%3)*5, { water:0.95, pig:0.9, load:mossLoad, delay:i*110 });
-          }
-          cSay('Les mousses boivent ; je laisse les auréoles se former.');
-        } },
-      { dur:7.5, name:'quartz', check(){
-          const wet = P.wetAt(0.66,0.40);
-          if(wet < 0.12) cSay('La zone du quartz est sèche : la lumière du papier restera pure.');
-        }, run(){
-          const disc = P.maskDisc(0.66,0.40, 0.075);
-          engine.setMask(disc);
-          P.mass([0.0,0.0,1.0,1.0], { ch:0, water:0.04, wr:0.30, fill:mix([[10,0.26],[7,0.14]]), pr:0.16, delay:0 });
-          engine.setMask(null); 
-          P.absorb([0.60,0.36],[0.72,0.44], { radius:10, amount:0.03, delay:200 });
-          cSay('Le quartz est une réserve : je ne le peins pas, je le laisse être.');
-        } },
-      { dur:9.0, name:'feuille de chêne', check(){
-          const wet = P.wetAt(0.38,0.62);
-          if(wet > 0.62){ cSay('La zone est détrempée : je diffère la feuille et je la réduis.'); return 0.7; }
-          cSay('La zone est prête : la feuille peut prendre sa forme.');
-          return 1;
-        }, run(short){
-          const cx=0.38, cy=0.62, Lf=0.22*short, Wf=0.11*short;
-          P.stroke([cx-Lf*0.55,cy],[cx+Lf*0.55,cy], { radius:7, press:0.7, water:0.5, pig:0.9, kind:0, load:leafLoad, delay:0 });
-          for(let k=0;k<5;k++){
-            const t = -0.45 + k*0.22, off = (0.7 + 0.3*Math.sin(k*2.1))*Wf;
-            P.stroke([cx+Lf*t, cy],[cx+Lf*t+0.035*short, cy-off], { radius:3.2, press:0.55, water:0.4, pig:0.8, kind:0, load:leafLoad, delay:120+k*90 });
-            P.stroke([cx+Lf*t, cy],[cx+Lf*t+0.03*short, cy+off], { radius:3.0, press:0.55, water:0.4, pig:0.75, kind:0, load:leafLoad, delay:140+k*90 });
-          }
-          P.drop(cx+0.03, cy+0.03, 4, { water:0.9, pig:0.1, load:mix([[2,0.06]]), delay:700 });
-          cSay('La feuille est posée en terre cuite ; une auréole claire en marque le bord.');
-        } },
-      { dur:7.5, name:'brosse sèche', run(){
-          for(let k=0;k<5;k++) P.stroke([0.08,0.72+k*0.04],[0.92,0.72+k*0.04], { radius:5, press:0.7, water:0.14, pig:0.75, kind:3, load:mix([[7,0.32],[10,0.24]]), delay:k*120 });
-          P.stroke([0.10,0.88],[0.90,0.88], { radius:7, press:0.8, water:0.12, pig:0.7, kind:3, load:mix([[7,0.30],[10,0.22]]), delay:700 });
-          cSay('La brosse sèche saute les creux : la litière devient rugueuse.');
-        } },
-      { dur:6.0, name:'présence vivante', check(){
-          const wet = P.wetAt(0.78,0.70);
-          if(wet > 0.5){ cSay('Je déplace la présence vers une zone plus reposée.'); return true; }
-          return false;
-        }, run(moved){
-          const u = moved ? 0.76 : 0.74, v = moved ? 0.66 : 0.70;
-          P.stroke([u-0.006,v],[u+0.006,v], { radius:1.3, press:0.4, water:0.3, pig:0.9, kind:2, load:coralLoad, delay:0 });
-          P.stroke([u,v-0.006],[u,v+0.004], { radius:1.1, press:0.4, water:0.3, pig:0.85, kind:2, load:mix([[8,0.6],[9,0.4]]), delay:90 });
-          cSay('Une toute petite présence, à découvrir en approchant.');
-        } },
-      { dur:6.0, name:'lumière', check(){ const wet = P.wetAt(0.5,0.5); if(wet < 0.1) cSay('La lumière du papier tient ; je ne surtravaille pas.'); }, run(){
-          P.drop(0.18,0.30, 5, { water:0.8, pig:0.05, load:mix([[3,0.10]]), delay:0 });
-          cSay('Une dernière goutte claire, pour que le blanc respire.');
-        } },
-      { dur:14.0, name:'séchage', run(){ engine.dryMul = 2.2; cSay('Je laisse l’averse s’éloigner.'); }, check(){ engine.dryMul = 2.2; } },
-    ];
-  }
-  if(id === 'sky'){
-    P.total = 7;
-    P.phases = [
-      { dur:8.0, name:'réserve du disque', run(){
-          const disc = P.maskDisc(0.5,0.46, 0.22);
-          engine.setMask(disc);
-          for(let k=0;k<7;k++) P.mass([0.0,0.0,1.0,1.0], { ch:0, water:0.08, wr:0.46, fill:sky2Load, pr:0.30, delay:k*80 });
-          engine.setMask(null); 
-          P.rect([0.0,0.62,1.0,1.0], { water:0.06, wr:0.4, fill:mix([[1,0.24],[9,0.22],[4,0.10]]), pr:0.22, delay:600 });
-          cSay('Un disque de lumière reste intact : tout le reste peut devenir ciel.');
-        } },
-      { dur:9.0, name:'traînées', check(){
-          const wet = P.wetAt(0.5,0.5);
-          if(wet > 0.8) cSay('La page est très humide : je raccourcis les traînées et je laisse l’eau bifurquer.');
-        }, run(){
-          for(let k=0;k<11;k++){
-            const u = 0.06 + k*0.085;
-            P.stroke([u,0.20],[u+0.035*Math.sin(k),0.82], { radius:3.4, press:0.55, water:0.45, pig:0.85, kind:2, load:sky2Load, delay:k*90 });
-          }
-          state.studyTiltX = -0.32; state.studyTiltY = 0.18;
-          cSay('J’incline : les traînées deviennent une pluie renversée.');
-        } },
-      { dur:8.0, name:'auréoles', check(){
-          const wet = P.wetAt(0.5,0.55);
-          if(wet < 0.18){ cSay('Le film est trop sec pour une auréole : j’y dépose d’abord une goutte d’eau.'); return true; }
-          if(wet > 0.9){ cSay('La page est encore trop libre : j’attends un battement.'); return false; }
-          cSay('Le moment est bon : une goutte claire va repousser le pigment.');
-          return false;
-        }, run(dry){
-          if(dry) P.drop(0.5,0.55, 8, { water:0.98, pig:0, load:ZERO12, delay:0 });
-          for(let i=0;i<6;i++){
-            const u = 0.28 + (i%3)*0.2, v = 0.34 + Math.floor(i/3)*0.28;
-            P.drop(u, v, 6 + (i%2)*4, { water:0.98, pig:0, load:ZERO12, delay:300 + i*160 });
-          }
-          cSay('Les gouttes claires repoussent le pigment : des auréoles irrégulières apparaissent.');
-        } },
-      { dur:7.0, name:'trait corail', check(){
-          const wet = P.wetAt(0.5,0.5);
-          if(wet > 0.85) cSay('Je garde le trait court : la page est déjà saturée.');
-        }, run(){
-          P.stroke([0.22,0.76],[0.78,0.24], { radius:5.5, press:0.72, water:0.5, pig:0.95, kind:0, load:coralLoad, delay:0 });
-          P.stroke([0.26,0.80],[0.74,0.28], { radius:3.0, press:0.5, water:0.4, pig:0.9, kind:2, load:mix([[8,0.4],[9,0.6]]), delay:450 });
-          cSay('Un trait corail coupe la composition : il n’appartient à aucun paysage.');
-        } },
-      { dur:7.5, name:'disque & lumière', run(){
-          P.drop(0.5,0.46, 10, { water:0.9, pig:0, load:ZERO12, delay:0 });
-          P.drop(0.42,0.52, 5, { water:0.85, pig:0.04, load:lemonLoad, delay:250 });
-          P.absorb([0.62,0.34],[0.66,0.38], { radius:8, amount:0.05, delay:600 });
-          cSay('Le disque est encore blanc : c’est lui qui donne sa force au reste.');
-        } },
-      { dur:6.0, name:'signature', run(){
-          P.stroke([0.86,0.90],[0.92,0.88], { radius:1.6, press:0.4, water:0.25, pig:0.8, kind:2, load:mix([[7,0.6]]), delay:0 });
-          cSay('Une signature minuscule, pour que la page sache qu’elle a été regardée.');
-        } },
-      { dur:14.0, name:'séchage', run(){ engine.dryMul = 2.2; state.studyTiltX = 0; state.studyTiltY = 0; cSay('Je laisse le ciel se poser.'); }, check(){ engine.dryMul = 2.2; } },
-    ];
-  }
-  P.update = (dt, now) => {
-    if(P.paused) return;
-    P.updateWet(dt);
-    const ph = P.phases[P.st];
-    if(!ph){ P.active = false; return; }
-    if(!P.entered){ P.entered = true; P.sst = 0; cStatus('<b>' + CARNET_WORKS[P.id].name + '</b> · ' + ph.name);
-      const adapt = ph.check ? ph.check() : undefined; ph.run(adapt); }
-    P.sst += dt;
-    if(P.sst >= ph.dur){ P.st++; P.entered = false; P.sst = 0; if(P.st >= P.phases.length){ P.active = false; cSay('L’œuvre est terminée. Elle reste à la feuille.'); cStatus('<b>Œuvre terminée</b> · ' + CARNET_WORKS[P.id].name); } }
-    updateCarnetUI();
-  };
-  P.cleanup = () => { engine.setMask(null); P.active = false; };
-  return P;
+// Paroles minutées (secondes depuis le début de la page) pour les tableaux qui ne sont pas des partitions.
+// Les partitions parlent d'elles-mêmes (champ « dit » de chaque passe) ; Prisme fx a ses propres phrases (psySay).
+const AQ_PAROLES = {
+  rain: [[1, 'Un sol brun et mouillé d’abord : la feuille de chêne, je la garde blanche.'], [8.5, 'Les mousses boivent l’eau autrement que le sol : je les pose en îlots.'], [19.5, 'L’or et l’ocre entrent dans la feuille ; je laisse ses nervures au papier.'], [31.5, 'Le bord commence à sécher. Une goutte claire le repousse : une auréole.'], [43.5, 'Brosse presque sèche, elle saute les creux. Et quelque part, un escargot.'], [56, 'Je pose le pinceau. Cherche le petit voyageur.']],
+  blue: [[.5, 'Je mouille seulement la moitié droite. La gauche reste sèche.'], [1.2, 'Un seul trait d’outremer, du sec vers le mouillé. Regarde où il change de nature.'], [5, 'Côté sec, le trait garde son bord. Côté mouillé, il se dissout en langues.'], [10.5, 'Je penche la feuille : les langues bleues descendent vers les poches d’eau.'], [20, 'Autre pente : le front mouillé tourne, le grain reste dans les creux.'], [36, 'À plat. L’outremer granule en séchant ; je ne touche plus à rien.']],
+  leaves: [[.5, 'Trois feuilles, les mêmes parts d’outremer et de citron, trois façons de les poser.'], [8, 'Ici le vert est mélangé dans le couvercle : une seule couleur.'], [16, 'Là, du jaune seul, puis du bleu par-dessus une fois sec : un glacis.'], [26, 'Et sur papier mouillé, le bleu et le jaune se rencontrent sur la feuille.']],
+  finger: [[.5, 'Trois lavis identiques. Le doigt passera sur chacun à un moment différent.'], [2, 'Tout de suite : la rigole se referme et se borde d’un liseré.'], [12, 'Le film devient satiné : c’est le bon moment, la trace reste nette.'], [22, 'Presque sec : le doigt ne fait presque plus rien. Tout est dans le moment.']],
+  s1: [[.5, 'Une bande d’eau en biais, large, sans pigment.'], [1.4, 'La Sienne la traverse, puis l’outremer dans l’autre sens.'], [8, 'Je penche : les deux couleurs coulent l’une vers l’autre.'], [18, 'Dans l’autre sens maintenant. Elles se mêlent sans se confondre.'], [30, 'À plat. Là où elles se touchent, un gris vivant.']],
+  s2: [[.4, 'Un lavis de céruléum et d’outremer, assez chargé.'], [2, 'J’attends. Le brillant disparaît, la feuille devient satinée.'], [6.8, 'C’est le moment : des gouttes d’eau claire dans le satiné.'], [12, 'L’eau repousse le pigment vers l’extérieur : des auréoles en dentelle.'], [24, 'Elles sèchent avec leur bord sombre. Personne ne les a dessinées.']],
+  s3: [[.4, 'Une flaque riche d’outremer et de Sienne au centre.'], [1.2, 'Des gouttes d’eau claire tout autour, à un millimètre du bord.'], [6, 'Elles hésitent… puis un pont capillaire se forme et la couleur passe.'], [14, 'Je penche doucement : l’eau va et vient entre les gouttes.'], [30, 'Chaque goutte a reçu sa part de couleur. Le baiser de l’eau.']],
+  p0: [[1, 'Un champ d’aurore, sauf une spirale de papier blanc : c’est elle la lumière.'], [22, 'Une deuxième eau dans les rubans : le pigment se sépare en ses couleurs.'], [52, 'Des pétales, chacun posé comme une goutte, qui se rencontrent au centre.'], [88, 'Le pinceau suit la spirale ; la réserve, personne ne la touche.'], [126, 'Un second ruban tourne dans l’autre sens.'], [162, 'Une couronne de lumière, au moment où la première perd son brillant.'], [188, 'Je m’arrête. Regarde l’eau voyager.']],
+  p1: [[1, 'Des racines qui poussent vers le ciel : je commence par le champ, autour d’une réserve ovale.'], [22, 'Les rubans s’enroulent comme des racines inversées.'], [52, 'Les pétales se ramifient au rythme des lavis.'], [88, 'Une spirale fine, d’un seul souffle.'], [126, 'Un contre-courant de couleur.'], [162, 'La couronne se pose.'], [188, 'Le jardin continue de pousser sans moi.']],
+  p2: [[1, 'L’œil de l’eau : une grande réserve ronde au centre.'], [22, 'Trois courants colorés tournent autour.'], [52, 'Des pétales comme des cils.'], [88, 'La spirale descend vers la pupille de papier.'], [126, 'Un second courant, à rebours.'], [162, 'Un anneau de lumière autour de l’iris.'], [188, 'L’œil regarde. À toi de le regarder.']],
+  martin: [], averse: [], courant: [],
+};
+function aqParoles(s, lignes){
+  if(!s || !lignes || !lignes.length || s.parle) return s;
+  s.parle = true;
+  let k = 0, t = 0; const old = s.update;
+  s.update = function(dt, now){ old.call(s, dt, now); t += dt; while(k < lignes.length && t >= lignes[k][0]) peintreDit(lignes[k++][1]); };
+  return s;
 }
+
+// Sommaire des pages peintes par le moteur (même forme que « pages » de aq-accueil.js : [id, titre, sous-titre]).
+// Les pages fx de Prisme sont à l'interface (aq-prisme.js) ; elles restent listées par l'accueil.
+const AQ_SOMMAIRE = {
+  printemps: [['isle', 'L’Isle au petit matin', 'Brume et saules'], ['martin', 'Le martin-pêcheur', 'Le dos turquoise, la plongée'], ['wood', 'Après la pluie', 'Cuivre, mousse et quartz'], ['heron', 'Le guetteur blanc', 'Un héron en réserve'], ['averse', 'L’averse', 'Des gouttes sur un lavis frais'], ['sky', 'Le ciel renversé', 'Une mare, vue d’en haut'], ['courant', 'Le courant', 'Les eaux vives'], ['unplanned', 'La fleur de feu', 'Nuit bleue'], ['rain', 'Le sous-bois', 'Sur la piste de l’escargot']],
+  etudes: [['blue', 'Le trait bleu', 'Le papier à demi mouillé'], ['leaves', 'Trois feuilles de chêne', 'Mélange, rencontre et glacis'], ['finger', 'La réserve au doigt', 'Retirer la couleur'], ['s1', 'La bande oblique', 'Outremer et Sienne'], ['s2', 'L’auréole satinée', 'La goutte claire'], ['s3', 'Le baiser de l’eau', 'Le pont capillaire']],
+  prisme: [['p0', 'Sève des aurores', 'Spirale en réserve'], ['p1', 'Le jardin des racines inversées', 'Ramifications'], ['p2', 'L’œil de l’eau', 'Trois courants']],
+  motifs: [['motif-rive', 'La rive aux saules', 'Brume du matin'], ['motif-moulin', 'Le vieux moulin', 'Pierre et eau calme'], ['motif-sous-bois', 'Les châtaigniers', 'Rayons d’automne'], ['motif-prairie', 'La prairie inondée', 'Ciel d’orage'], ['motif-nenuphars', 'Les nénuphars', 'Fleurs sur l’eau sombre'], ['motif-martin', 'Le guetteur bleu', 'Martin-pêcheur sur sa branche']],
+};
 
 // ---------- versions humides, comparaison ----------
 async function cSaveWet(silent){if(state.study?.active)pausePainter(true);CARNET.contemplation=false;

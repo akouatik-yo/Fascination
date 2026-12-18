@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Aquarêve — banc du son</title></head>
+<body>
+<pre id="sortie">…</pre>
+<script src="../../son/sortie.js"></script>
+<script src="../../son/nappe.js"></script>
+<script>
+// Hôte minimal : ce que aq-son.js lit dans la page (nature, état, moteur)
+let nature = true;
+const state = { lastProbe: { maxWS: 0.0005 }, paused: false };
+let engine = { queue: [] };
+let sound = null;
+</script>
+<script src="../aq-son.js"></script>
+<script>
+'use strict';
+// Rendu hors ligne de 14 s : la rivière (profil choisi), débit qui monte à 4 s puis redescend, gouttes du peintre à 6–7 s,
+// deux phrases d'oiseaux, et (si demandé) le pinceau, le sel, le vaporisateur. Mesures : crête, sonie, échantillons écrêtés.
+async function rendre({ profil = 'isle', outils = false, duree = 14 } = {}) {
+  const fe = 44100, ctx = new OfflineAudioContext(2, fe * duree, fe);
+  sound = new Sound(); sound.ctx = ctx; sound._sortie(); sound._build();
+  Object.defineProperty(ctx, 'state', { get: () => 'running' });
+  Ambience.start(profil);
+  const pas = 0.1;
+  for (let t = pas; t < duree - 0.2; t += pas) {
+    const tt = Math.round(t * 10) / 10;
+    ctx.suspend(tt).then(() => {
+      state.lastProbe = { maxWS: tt > 4 && tt < 9 ? 0.012 : 0.0005 };
+      engine.queue = tt > 5.5 && tt < 7.5 ? [1] : [];
+      Ambience.maj(pas);
+      if (tt > 6 && tt < 7.2 && Math.round(tt * 10) % 2 === 0) Ambience.goutte(0.5);
+      if (tt === 2.5 || tt === 10.3) Ambience.oiseau();
+      if (outils) {
+        if (tt >= 1 && tt < 3) sound.brush(true, 0.5 + 0.4 * Math.sin(tt * 3), 0.6, 0); else sound.brush(false, 0, 1, 0);
+        if (tt === 3.5 || tt === 3.8) sound.salt();
+        if (tt === 4.5 || tt === 4.7) sound.spray();
+        if (tt === 5) sound.rub();
+        if (tt === 5.5) { sound.drop(0.4); sound.tick(); sound.clack(); }
+      }
+      ctx.resume();
+    });
+  }
+  const buf = await ctx.startRendering();
+  Ambience.stop();
+  let ecretes = 0, nan = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (!isFinite(v)) nan++; else if (v >= 0.999) ecretes++; } }
+  // sonie par tranche de 2 s (le débit doit s'entendre)
+  const tranches = [];
+  for (let t = 0; t + 2 <= duree; t += 2) {
+    const b = new AudioBuffer({ numberOfChannels: 2, length: fe * 2, sampleRate: fe });
+    for (let c = 0; c < 2; c++) b.copyToChannel(buf.getChannelData(c).subarray(t * fe, (t + 2) * fe), c);
+    tranches.push(+SORTIE_AUDIO.sonie(b).toFixed(1));
+  }
+  return { profil, outils, creteDb: +SORTIE_AUDIO.crete(buf).toFixed(2), lufs: +SORTIE_AUDIO.sonie(buf).toFixed(1), ecretes, nan, tranches };
+}
+window.__son = { rendre };
+</script>
+</body>
+</html>

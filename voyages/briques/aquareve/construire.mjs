@@ -1,6 +1,6 @@
 // Assemble aquareve-autonome.html : la page, les feuilles de style et tous les scripts en ligne (aucune requête réseau).
 // L'ordre des scripts est celui de index.html (une seule source de vérité).
-// Usage : node construire.mjs                depuis n'importe où ; écrit aquareve-autonome.html à côté de ce fichier
+// Usage : node construire.mjs                depuis n'importe où ; écrit aquareve-autonome.html (et aq-sources.js) à côté de ce fichier
 //         node construire.mjs --surveiller   reconstruit à chaque modification d'une source (assemblage continu)
 //         node construire.mjs --sortie f.html  écrit ailleurs
 // Contrôles à chaque assemblage : tout fichier cité existe ; chaque script a une syntaxe valide (vm.Script) ; aucun « <!-- » dans un
@@ -62,6 +62,9 @@ function construire(sortie) {
   const t0 = Date.now();
   const { page, scripts, feuilles, avertissements } = assembler();
   writeFileSync(sortie, page);
+  // aq-sources.js : la page assemblée sous forme de chaîne, que index.html charge à la demande pour « Enregistrer ce HTML autonome »
+  // (en file://, le navigateur interdit de relire les sources séparées). Écrit seulement à côté de l'autonome par défaut ; non versionné.
+  if (sortie === join(ICI, 'aquareve-autonome.html')) writeFileSync(join(ICI, 'aq-sources.js'), '/* écrit par construire.mjs : la page assemblée, pour « Enregistrer ce HTML autonome » depuis index.html */\nwindow.AQ_AUTONOME = ' + JSON.stringify(page) + ';\n');
   const mo = (n) => (n / 1048576).toFixed(2).replace('.', ',');
   console.log(sortie.replace(/^.*\//, ''), mo(Buffer.byteLength(page)), 'Mo (', mo(gzipSync(page, { level: 6 }).length), 'Mo gzip ),', scripts.length, 'scripts,', feuilles.length, 'feuilles,', Date.now() - t0, 'ms');
   for (const a of avertissements) console.warn('AVERTISSEMENT nom interdit :', a);
@@ -75,7 +78,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   essayer();
   if (args.includes('--surveiller')) {
     let minuterie = null;
-    const relancer = (_, nom) => { if (!nom || /autonome\.html$|^banc|^\./.test(nom)) return; clearTimeout(minuterie); minuterie = setTimeout(essayer, 400); };
+    const relancer = (_, nom) => { if (!nom || /autonome\.html$|^aq-sources\.js$|^banc|^\./.test(nom)) return; clearTimeout(minuterie); minuterie = setTimeout(essayer, 400); };
     watch(ICI, relancer);
     console.log('surveillance de', ICI, '(Ctrl-C pour arrêter)');
   }

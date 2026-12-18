@@ -1,5 +1,6 @@
 'use strict';
-// aq-etudes-donnees.js — actions minutées (trait, goutte, pente, séchage), `STUDIES`, `SPRING`, charges `P` et `M`.
+// aq-etudes-donnees.js — actions minutées (trait, goutte, pente, séchage), `STUDIES`, charges `P` et `M`.
+// STUDIES[0] (« Les poches d'eau ») est fondu dans « Le trait bleu » (aq-etudes.js) ; il reste ici pour garder les indices 1-3.
 // Script classique (pas de module, pas d'IIFE) : les déclarations de premier niveau sont partagées entre tous les fichiers.
 function evalCubic(pts, t) {
   const n = pts.length - 1;
@@ -125,10 +126,5 @@ const STUDIES = [
   },
 ];
 
-const SPRING = [
-  { id:'isle', title:'L’Isle au petit matin', sub:'La brume tient les deux berges ensemble.' },
-  { id:'rain', title:'Après la pluie', sub:'Cuivre, mousses, quartz — et une présence sous la feuille.' },
-  { id:'unplanned', title:'La page que tu n’avais pas prévue', sub:'Une fleur de feu dans une nuit bleue.' }
-];
 const P = (id, amount = 1) => { const v = new Array(12).fill(0); if(id >= 0) v[id] = amount; return v; };
 function M(entries){ const v = new Array(12).fill(0); for(const [i,a] of entries) v[i] = a; return v; }

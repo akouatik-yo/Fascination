@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inclinaison — banc</title>
+<style>
+:root{--encre:#2f3f3b;--doux:#6f7d78;--fond:#efe9dd;--accent:#b4572e;--bord:rgba(60,50,40,.22);--sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--fond);color:var(--encre);font:15px/1.4 var(--sans);display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px}
+h1{font:italic 600 22px Georgia,serif;margin:4px 0 0}
+p{margin:0;color:var(--doux);max-width:560px;text-align:center}
+#plateau{position:relative;width:min(92vw,520px);aspect-ratio:1;border-radius:22px;background:radial-gradient(circle at 50% 45%,#fbf7ef,#e5dccb);border:1px solid var(--bord);box-shadow:inset 0 2px 12px rgba(60,40,20,.12);overflow:hidden;touch-action:none}
+.goutte{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bfe3ef,#2f6c9a);box-shadow:0 2px 5px rgba(20,40,60,.3)}
+.trace{position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:rgba(47,108,154,.16)}
+.barre{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+button{font:inherit;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--bord);background:#fffaf0;color:var(--encre)}
+button.on{background:var(--accent);color:#fff;border-color:transparent}
+#disque{position:relative;width:96px;height:96px;border-radius:50%;background:#fffaf0;border:1px solid var(--bord)}
+#disque::before{content:"";position:absolute;inset:12%;border-radius:50%;border:1px dashed var(--bord)}
+#bille{position:absolute;left:50%;top:50%;width:22px;height:22px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%)}
+#etat{font-variant-numeric:tabular-nums;color:var(--doux);min-height:1.4em}
+</style>
+</head>
+<body>
+<h1>Inclinaison</h1>
+<p>Penche la tablette (« Capteur », la position actuelle devient le plat) ou glisse la bille du disque. Double appui sur le disque : à plat. Les gouttes coulent selon la pente.</p>
+<div id="plateau"></div>
+<div class="barre">
+  <div id="disque" aria-label="Pente au doigt" role="slider"><span id="bille"></span></div>
+  <button id="capteur">Capteur</button><button id="plat">À plat</button><button id="pluie">Gouttes</button>
+</div>
+<div id="etat">—</div>
+<script src="inclinaison.js"></script>
+<script>
+'use strict';
+const plateau = document.getElementById('plateau'), etat = document.getElementById('etat');
+const journal = [];
+const inc = INCLINAISON.creer({
+  disque: document.getElementById('disque'), bille: document.getElementById('bille'),
+  surChange: (x, y, s) => { etat.textContent = s + ' · x ' + x.toFixed(2) + ' · y ' + y.toFixed(2); },
+  surCapteur: (e) => { journal.push(e); document.getElementById('capteur').classList.toggle('on', e === 'actif' || e === 'attente' || e === 'recalibre'); if (e !== 'actif') etat.textContent = 'capteur : ' + e; },
+});
+document.getElementById('capteur').onclick = () => inc.capteur(!inc.valeur().capteur);
+document.getElementById('plat').onclick = () => inc.aPlat();
+const gouttes = [];
+function semer() { const r = plateau.getBoundingClientRect(); for (let i = 0; i < 14; i++) { const el = document.createElement('i'); el.className = 'goutte'; plateau.append(el); gouttes.push({ el, x: Math.random() * r.width, y: Math.random() * r.height, vx: 0, vy: 0 }); } }
+document.getElementById('pluie').onclick = semer; semer();
+let t0 = performance.now(), n = 0;
+function boucle(t) {
+  const dt = Math.min(0.05, (t - t0) / 1000); t0 = t;
+  const { x, y } = inc.valeur(), r = plateau.getBoundingClientRect();
+  for (const g of gouttes) {
+    g.vx = (g.vx + x * 900 * dt) * Math.exp(-dt * 1.6); g.vy = (g.vy - y * 900 * dt) * Math.exp(-dt * 1.6);
+    g.x += g.vx * dt; g.y += g.vy * dt;
+    if (g.x < 11 || g.x > r.width - 11) { g.x = Math.max(11, Math.min(r.width - 11, g.x)); g.vx *= -0.3; }
+    if (g.y < 11 || g.y > r.height - 11) { g.y = Math.max(11, Math.min(r.height - 11, g.y)); g.vy *= -0.3; }
+    g.el.style.left = g.x + 'px'; g.el.style.top = g.y + 'px';
+    if ((++n % 9 === 0) && Math.hypot(g.vx, g.vy) > 40) { const tr = document.createElement('i'); tr.className = 'trace'; tr.style.left = g.x + 'px'; tr.style.top = g.y + 'px'; plateau.prepend(tr); if (plateau.childElementCount > 900) plateau.querySelector('.trace:last-of-type')?.remove(); }
+  }
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+window.__inc = { inc, journal, gouttes };
+</script>
+</body>
+</html>

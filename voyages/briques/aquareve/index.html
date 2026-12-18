@@ -49,38 +49,22 @@ SOFTWARE.
 
 <div id="c-cover">
 <div id="book">
-<section id="frontispiece"><div class="plate"><div class="eyebrow">Périgord Vert　 ·　 Carnet d’aquarelle</div><h1>Les eaux vives</h1></div>
+<section id="frontispiece"><div class="plate"><div class="eyebrow">Périgord Vert　 ·　 Les eaux vives</div><h1>Aquarêve</h1></div>
 <div class="begin"><button id="c-contemplate" data-icon="play">Contempler en boucle</button>
 <button id="c-open-blank" data-icon="brush">Peindre librement</button></div></section>
 <section id="contents"><div class="foliohead"><div><div class="eyebrow">Le carnet du printemps</div><h2 id="chapter">Au fil de l’Isle</h2></div><button class="helpLink" data-icon="help">Guide</button></div>
-<nav id="tabs"><button>Printemps</button><button>Études</button><button>Prisme</button></nav>
+<nav id="tabs"><button>Printemps</button><button>Études</button><button>Prisme</button><button>Motifs</button></nav>
 <p id="intro"></p><div id="list"></div>
-<footer><button id="c-close-cover" data-icon="back">Ma feuille</button><button id="demo" data-icon="spark">Essais guidés</button><button id="importHome" data-icon="folder">Ouvrir .aqm</button><button id="c-open-psy" hidden></button></footer></section>
+<footer><button id="c-close-cover" data-icon="back" hidden>Ma feuille</button><button id="demo" data-icon="spark">Essais guidés</button><button id="importHome" data-icon="folder">Ouvrir .aqm</button><button id="c-open-psy" hidden></button></footer></section>
 </div><button id="countdown" title="Suspendre le départ automatique">Lecture automatique dans 15 s　·　Suspendre</button></div>
 <dialog id="guide"><header><b>Le petit guide</b><button id="guideClose" aria-label="Fermer">×</button></header><nav id="chapters"></nav><div id="explain"></div></dialog>
 <dialog id="confirmPage"><h2>Quitter cette feuille ?</h2><p>Ta peinture est encore sur la feuille. Enregistre-la pour retrouver l’eau, les couleurs et les mélanges plus tard.</p><div><button id="noPage">Rester</button><button id="savePage">Enregistrer .aqm</button><button id="yesPage">Quitter sans enregistrer</button></div></dialog>
 <div id="ui">
   <header id="topbar" class="chrome">
 <div class="navA"><button id="btn-carnet"><i></i>Carnet</button><button id="btn-studies" data-icon="book">Études</button><button id="btn-psy" data-icon="prism">Prisme</button></div>
-<div class="navB"><button id="versions" data-icon="split">A / B</button><button id="btn-atelier" data-icon="tune">Atelier</button><button id="btn-sound" data-icon="sound" aria-label="Son des outils"></button><button class="helpLink" data-icon="help" aria-label="Guide"></button><button id="btn-hide" data-icon="hide" aria-label="Masquer les commandes"></button></div>
+<div class="navB"><button id="versions" data-icon="split">A / B</button><button id="btn-atelier" data-icon="tune">Atelier</button><button id="btn-sound" data-icon="sound" aria-label="Son des outils"></button><button class="helpLink" data-icon="help" aria-label="Guide"></button><button id="btn-hide" data-icon="hide" aria-label="Photo sans les commandes (H)"></button></div>
 <button id="brand" hidden><span id="brand-sub"></span></button></header>
 <div id="mission" class="chrome" hidden><div id="instructions" role="status"></div><button id="nextStep">Suite</button><button id="byeStep" aria-label="Fermer l’essai">×</button></div>
-  <div id="studies-menu" class="menu hidden" role="menu" aria-label="Études">
-    <div class="barTitle">Études<button id="closeSt" aria-label="Fermer">×</button></div>
-    <div class="kicker">peintes par le moteur, en direct</div>
-    <div class="m">
-      <button class="mact" data-st="blue"><span>Le trait bleu</span><span class="h">moitié droite mouillée</span></button>
-      <button class="mact primary" data-st="leaves"><span>Les trois feuilles</span><span class="h">mêmes parts de bleu et de jaune</span></button>
-      <button class="mact" data-st="finger"><span>La réserve au doigt</span><span class="h">trois moments du séchage</span></button>
-    </div>
-    <div class="m">
-      <button class="mact" data-st="blank"><span>Feuille vierge</span><span class="h">sèche, à peindre</span></button>
-    </div>
-    <div class="m">
-      <button id="allSt" class="mact">Voir les sept études　→</button><div class="mnote">Toucher la feuille arrête l’étude et la conserve. Aucune étude ne recommence sans ton accord.</div>
-    </div>
-  </div>
-
   <aside id="atelier" class="menu hidden" role="menu" aria-label="Atelier">
     <div class="barTitle">Atelier<button id="closeAt" aria-label="Fermer">×</button></div><nav id="settings"><button>Fichiers</button><button>Papier</button><button>Confort</button></nav>
     
@@ -90,6 +74,7 @@ SOFTWARE.
       <button class="mact" id="act-open"><span>Rouvrir un travail</span><span class="h">.aqm</span></button>
       <button class="mact" id="showPrint"><span>Image avec effets</span><span class="h">Prisme · PNG</span></button>
       <button class="mact" id="act-png"><span>Exporter l’image</span><span class="h">PNG propre</span></button>
+      <button class="mact" id="act-tableau"><span>Mon tableau</span><span class="h">ta séance, à rejouer</span></button>
       <input id="file-work" type="file" accept=".aqm,application/octet-stream" hidden>
     </div>
     <div class="m">
@@ -112,13 +97,15 @@ SOFTWARE.
     </div>
     <div class="m">
       <button class="mact" id="act-chutes"><span>Trois chutes de papier</span><span class="h">essai côte à côte</span></button>
-      <div id="recent" hidden><select style="width:100%;height:34px;background:#fff9ed;color:#324541;border:1px solid #bcad94" id="album" aria-label="Dernières pages terminées"></select><button class="mact" id="memo">Reprendre cette page</button></div><button class="mact" id="nature">Ambiance · non</button><button class="mact" id="act-view"><span>Recentrer la vue</span><span class="h">feuille entière</span></button>
+      <div id="recent" hidden><select style="width:100%;height:34px;background:#fff9ed;color:#324541;border:1px solid #bcad94" id="album" aria-label="Dernières pages terminées"></select><button class="mact" id="memo">Reprendre cette page</button></div><button class="mact" id="nature">Ambiance · non</button><button class="mact" id="act-parole"><span>Le peintre parle</span><span class="h" id="h-parole">oui</span></button><button class="mact" id="act-view"><span>Recentrer la vue</span><span class="h">feuille entière</span></button>
       <button class="mact" id="act-notes"><span>Notes, crédits & diagnostic</span><span class="h">—</span></button>
       <button class="mact" id="act-full"><span>Plein écran</span><span class="h">tablette</span></button>
     </div>
   </aside>
 
   <div id="caption" aria-live="polite"></div>
+  <div id="parole" aria-live="polite"></div>
+  <button id="motif-ref" hidden aria-label="Voir l’image de référence du motif"><img alt=""><span>Le motif</span></button>
 
   <section id="boite" class="chrome" aria-label="La boîte en fer">
     <div id="drawer" hidden><div id="drawerTitle"><strong></strong><button id="fold" aria-label="Replier">×</button></div>
@@ -146,6 +133,10 @@ SOFTWARE.
         <button class="tool" data-tool="thirsty" title="Pinceau essoré : boit l’excès d’eau et la couleur libre">Assoiffé</button>
         <button class="tool" data-tool="finger" title="Doigt : réserve une trace claire dans un lavis humide">Doigt</button>
         <button class="tool" data-tool="blot" title="Papier absorbant : presse brièvement pour retrouver la lumière">Absorbant</button>
+        <button class="tool" data-tool="salt" title="Sel : sur un lavis humide, chaque grain boit l’eau et laisse une fleur claire en séchant">Sel</button>
+        <button class="tool" data-tool="spray" title="Vaporisateur : une pluie de fines gouttes d’eau claire">Vaporisateur</button>
+        <button class="tool" data-tool="gum" title="Gomme de réserve : pose un masque sur le papier sec ; frotte-le quand tout est sec">Gomme</button>
+        <button class="tool" data-tool="sponge" title="Éponge : soulève la couleur encore humide sur une large zone">Éponge</button>
       </div>
       <span class="sep"></span>
       <div class="grp">
@@ -190,16 +181,18 @@ SOFTWARE.
     <div class="sub" id="c-version-info">Aucune version conservée.</div>
   </aside>
 
-  <aside id="psy-panel" aria-label="Mode psychédélique">
-    <div><h3>Psychédélique</h3><div class="sub">Choisis une charge, puis pose-la du bout du doigt. Les effets transforment la lumière à l’écran.</div></div>
-    <div class="pgroup">
+  <aside id="psy-panel" aria-label="Prisme">
+    <div class="psy-tete"><h3>Prisme</h3><button id="psy-fold" class="psy-fold" aria-label="Replier le panneau"></button></div>
+    <nav id="psy-tabs"><button data-vol="lumiere" class="chosen">Lumière</button><button data-vol="regie">Régie</button><button data-vol="musique">Musique</button></nav>
+    <div class="psy-vol" data-vol="lumiere">
+    <div class="pgroup psy-conduite">
       <button class="pbtn" data-psy="show">Spectacle</button>
       <button class="pbtn" data-psy="atelier">Atelier libre</button>
       <button class="pbtn" data-psy="pause">Pause</button>
-      <button class="pbtn" data-psy="next">Suivant</button>
       <button class="pbtn" data-psy="prev">Précédent</button>
+      <button class="pbtn" data-psy="next">Suivant</button>
     </div>
-    <div class="sub">Charges psychédéliques</div>
+    <div class="sub">Charges · pose-les du bout du doigt</div>
     <div class="pgroup" id="psy-charges">
       <button class="pbtn charge" data-charge="iris" style="background:#5a3b8c">Iris</button>
       <button class="pbtn charge" data-charge="neon" style="background:#2f7f6e">Néon</button>
@@ -209,6 +202,7 @@ SOFTWARE.
       <button class="pbtn charge" data-charge="aurore" style="background:#a56a3a">Aurore</button>
       <button class="pbtn charge" data-charge="cristal" style="background:#3f7f96">Cristal</button>
       <button class="pbtn charge" data-charge="braise" style="background:#a83f2e">Braise</button>
+      <button class="pbtn charge iridescent" data-charge="iridescent" style="background:linear-gradient(100deg,#5a3b8c,#1d4f8a,#2f7f6e,#c9a227,#a83f2e)">Iridescent</button>
     </div>
     <div class="sub">Effets de lumière</div>
     <div class="pgroup" id="psy-fx">
@@ -223,8 +217,25 @@ SOFTWARE.
     <label class="plabel">Vitesse <input id="psy-speed" type="range" min="10" max="200" value="60"><span class="pv" id="psy-speed-v">60</span></label>
     <label class="plabel">Côtés <input id="psy-sides" type="range" min="3" max="12" value="6"><span class="pv" id="psy-sides-v">6</span></label>
     <div class="psy-note" id="psy-note">Le spectacle alterne trois tableaux et adapte ses gestes à l’eau. Touche la feuille pour prendre le pinceau : le spectacle se met en pause, l’eau continue.</div>
+    </div>
+    <div class="psy-vol" data-vol="regie" hidden><p class="sub">Joue la lumière en direct : un pad appelle un éclairage en fondu, un pad en pointillé fait tomber la couleur. Appui long : scène B. Clavier 1–9, A–Z, espace, B = noir.</p><div id="psy-regie"></div></div>
+    <div class="psy-vol" data-vol="musique" hidden>
+      <p class="sub">La lumière pulse sur les temps de la musique ; les temps forts font tomber des gouttes de cristal.</p>
+      <div class="pgroup" id="psy-sources">
+        <button class="pbtn" data-src="appareil">Musique de l’appareil</button>
+        <button class="pbtn" data-src="fichier">Un fichier…</button>
+        <button class="pbtn" data-src="micro">Micro</button>
+        <button class="pbtn" data-src="aucune">Silence</button>
+      </div>
+      <div class="pgroup" id="psy-styles"></div>
+      <label class="plabel">Réaction <input id="psy-react" type="range" min="0" max="100" value="70"><span class="pv" id="psy-react-v">70</span></label>
+      <label class="plabel psy-gouttes"><input id="psy-drops" type="checkbox" checked> Gouttes sur les temps forts</label>
+      <div class="psy-meter"><i id="psy-beat"></i><span id="psy-tempo">—</span></div>
+      <input id="psy-file" type="file" accept="audio/*" hidden>
+    </div>
     <button class="pclose" id="psy-close">Fermer</button>
   </aside>
+  <div id="psy-noir" aria-hidden="true"></div>
   <div id="psy-status" class="glass"><span class="pdot"></span><span class="pt" id="psy-status-text"><b>Psychédélique</b> · le nœud de lumière</span></div>
 
   <div id="tilt" class="chrome"><button id="slope" data-icon="tilt">Pente</button>
@@ -240,29 +251,11 @@ SOFTWARE.
 
 <button id="reveal" aria-label="Montrer les outils" data-icon="brush">Outils</button>
 
-<div id="lid">
-  <div class="lid-inner">
-    <div class="lid-copy">
-      <svg class="lid-hinge" viewBox="0 0 92 30" aria-hidden="true"><path d="M4 26 Q46 -6 88 26" fill="none" stroke="#9a7c4b" stroke-width="2" stroke-linecap="round"/><rect x="37" y="21" width="18" height="7" rx="2.5" fill="#c8a76a" stroke="#8a6c3c"/><circle cx="40" cy="24.5" r="1.2" fill="#6e562c"/><circle cx="52" cy="24.5" r="1.2" fill="#6e562c"/></svg>
-      <div class="lid-kick">L’aquarelle mouillée</div>
-      <h1>La boîte en fer</h1>
-      <p class="lid-sub">Douze godets dont la surface garde la trace des doigts, trois papiers, quatre pinceaux.
-        Une goutte réveille un godet sec. Dans le couvercle, on prépare une teinte ; sur la feuille, on décide seulement de l’eau.</p>
-      <div class="lid-btns">
-        <button id="lid-open" class="lbtn primary">Ouvrir la boîte</button>
-        <button id="lid-leaves" class="lbtn">Voir les trois feuilles</button>
-      </div>
-    </div>
-    <div class="lid-art" aria-hidden="true">
-      <div class="tray"></div>
-      <span class="pan p1"></span><span class="pan p2"></span><span class="pan p3"></span>
-      <span class="pan p4"></span><span class="pan p5"></span><span class="pan p6"></span>
-      <span class="wear"></span><span class="stain"></span>
-      <svg class="hinge2" viewBox="0 0 110 26"><rect x="6" y="13" width="98" height="8" rx="4" fill="#c2a064" stroke="#8a6c3c"/><rect x="10" y="6" width="24" height="16" rx="5" fill="#b08d50" stroke="#8a6c3c"/><circle cx="17" cy="14" r="2" fill="#6e562c"/><circle cx="28" cy="14" r="2" fill="#6e562c"/></svg>
-    </div>
-  </div>
-</div>
-
+<section id="mon-tableau" hidden aria-label="Mon tableau : ta séance sur la frise">
+  <header><div><b>Mon tableau</b><span>Tes gestes, à leur heure. Déplace-les, étire-les, puis rejoue la séance sur une feuille neuve.</span></div>
+  <button id="mt-rejouer" class="mt-btn primary">Rejouer</button><button id="mt-vider" class="mt-btn">Oublier</button><button id="mt-fermer" class="mt-x" aria-label="Fermer">×</button></header>
+  <div id="mt-compo"></div>
+</section>
 <div id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-ok" class="tb" hidden>Oui</button><button id="toast-no" class="tc" hidden>Non</button></div>
 
 <div id="notes-bg" class="modal-bg hidden" role="dialog" aria-modal="true" aria-label="Notes, crédits et diagnostic">
@@ -305,7 +298,7 @@ SOFTWARE.
       <li><strong>Limites :</strong> le papier de la grille est résolu à environ 0,6 mm par cellule ; le détail fin du grain est ajouté au rendu et dérivé de la même hauteur ; la fixation Dn→Do est un taux unique par cellule (elle ne distingue pas les pigments) ; l’absorption et le détachement sont approchés ; il faut un navigateur WebGL 2 avec cibles flottantes.</li>
     </ul>
 
-  <h3>Les eaux vives · Périgord Vert</h3>
+  <h3>Aquarêve · Périgord Vert</h3>
 <p>Les miniatures sont des essais accélérés du moteur. Chaque nouvelle page se peint en direct. Ce module et ses images sont issus de duels arena.ai.</p>
 <p>Les arbres et leurs reflets, la mousse, le chêne et le héron se construisent par passages successifs. Les formes vectorielles guident le dépôt des pigments. Un masque suit les gestes du visiteur et protège leur emplacement des coups suivants. L’eau reste libre de le traverser. Le peintre échantillonne le dernier geste ou des points de la composition selon la page.</p>
 <p><strong>A / B</strong> conserve les versions en mémoire jusqu’à la fermeture de la page. « 1 · Garder en A » remplace A et vide B. « Comparer » fait couler les deux feuilles en sens opposés. Le premier curseur règle leur zoom commun. Une goutte peut tomber sur B. Choisis la feuille à reprendre, puis utilise les boutons Fichier A et Fichier B pour exporter les deux états. Le format humide ne contient ni la partition du peintre ni la projection lumineuse.</p>
@@ -342,12 +335,20 @@ SOFTWARE.
   </div>
 </div>
 
-<div id="fallback"><div><h1>La boîte en fer</h1><p id="fallback-msg">Ce navigateur ne fournit pas WebGL 2 avec cibles de rendu flottantes.</p></div></div>
+<div id="fallback"><div><h1>Aquarêve</h1><p id="fallback-msg">Ce navigateur ne fournit pas WebGL 2 avec cibles de rendu flottantes.</p></div></div>
 
 <script src="aq-simplify.js"></script>
 <script src="aq-images.js"></script>
 <script src="aq-nuanceurs.js"></script>
 <script src="aq-pigments.js"></script>
+<script src="../artifice/compositeur.js"></script>
+<script src="../son/sortie.js"></script>
+<script src="../son/nappe.js"></script>
+<script src="../son/analyse-son.js"></script>
+<script src="../son/musiques.js"></script>
+<script src="../regie/etats.js"></script>
+<script src="../regie/regie.js"></script>
+<script src="../inclinaison/inclinaison.js"></script>
 <script src="aq-son.js"></script>
 <script src="aq-moteur.js"></script>
 <script src="aq-atelier.js"></script>
@@ -360,6 +361,7 @@ SOFTWARE.
 <script src="aq-etudes-donnees.js"></script>
 <script src="aq-scenes.js"></script>
 <script src="aq-accueil.js"></script>
+<script src="aq-seance.js"></script>
 <script src="aq-demarrage.js"></script>
 </body>
 </html>

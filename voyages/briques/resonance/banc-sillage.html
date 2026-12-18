@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sillage · La forme des sons (banc)</title>
+    <link rel="stylesheet" href="sillage.css" />
+  </head>
+  <body>
+    <!--
+      Banc d'essai : monte Sillage seul, sans Résonance. Ouvrir en file://.
+        banc-sillage.html             la galerie complète (Sillage.monter)
+        banc-sillage.html?visions=id  les visions seules (Sillage.creerVisions), alimentées par un son de synthèse
+                                      branché comme le ferait Résonance : options.audio = { contexte, entree }
+    -->
+    <div id="root"></div>
+    <script src="preact.min.js"></script>
+    <script src="butterchurn.min.js"></script>
+    <script src="sillage-lib-meyda.min.js"></script>
+    <script src="sillage-lib-pitchy.js"></script>
+    <script src="sillage-lib-simplex-noise.js"></script>
+    <script src="sillage-lib-tonal.js"></script>
+    <script src="sillage-noyau.js"></script>
+    <script src="sillage-icones.js"></script>
+    <script src="sillage-analyse.js"></script>
+    <script src="sillage-demos.js"></script>
+    <script src="sillage-moteur.js"></script>
+    <script src="sillage-visions-commun.js"></script>
+    <script src="sillage-visions-observatoire.js"></script>
+    <script src="sillage-visions-spectacles.js"></script>
+    <script src="sillage-visions-prodiges.js"></script>
+    <script src="sillage-visions-voyages.js"></script>
+    <script src="sillage-milkdrop-presets.js"></script>
+    <script src="sillage-milkdrop.js"></script>
+    <script src="sillage-galerie.js"></script>
+    <script src="sillage-inspecteur.js"></script>
+    <script src="sillage-interface.js"></script>
+    <script src="sillage-scene.js"></script>
+    <script src="sillage-clavier.js"></script>
+    <script src="sillage-notice.js"></script>
+    <script src="sillage-application.js"></script>
+    <script>
+      (function () {
+        const racine = document.getElementById("root");
+        const idVision = new URLSearchParams(location.search).get("visions");
+        if (!idVision) {
+          Sillage.monter(racine, {});
+          return;
+        }
+        // Mode « visions seules » : un canevas, un son de synthèse, le moteur d'analyse et les visions
+        racine.style.cssText = "position:fixed;inset:0;background:#060807";
+        const canevas = document.createElement("canvas");
+        canevas.style.cssText = "width:100%;height:100%;display:block";
+        racine.appendChild(canevas);
+        const bouton = document.createElement("button");
+        bouton.textContent = "Lancer le son de synthèse";
+        bouton.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:2;padding:10px 16px";
+        racine.appendChild(bouton);
+        bouton.onclick = async () => {
+          bouton.remove();
+          const contexte = new AudioContext();
+          await contexte.resume();
+          const entree = contexte.createGain();
+          entree.gain.value = 0.4;
+          // trois oscillateurs modulés lentement
+          [110, 165, 220.5].forEach((f, k) => {
+            const o = contexte.createOscillator();
+            o.type = k === 0 ? "sawtooth" : "sine";
+            o.frequency.value = f;
+            const g = contexte.createGain();
+            g.gain.value = 0.25;
+            const lfo = contexte.createOscillator();
+            lfo.frequency.value = 0.5 + k * 0.7;
+            const lg = contexte.createGain();
+            lg.gain.value = 0.2;
+            lfo.connect(lg).connect(g.gain);
+            lfo.start();
+            o.connect(g).connect(entree);
+            o.start();
+          });
+          entree.connect(contexte.destination);
+          // comme dans Résonance : le son est joué par l'hôte ; Sillage n'écoute que ce nœud
+          const moteur = Sillage.creerMoteur({ audio: { contexte, entree } });
+          const visions = Sillage.creerVisions(canevas, moteur, { intensite: 0.8 });
+          visions.choisir(idVision);
+          window.__visions = visions;
+          window.__moteur = moteur;
+        };
+      })();
+    </script>
+  </body>
+</html>

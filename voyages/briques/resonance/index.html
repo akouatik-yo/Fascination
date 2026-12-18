@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Résonance · Studio musical</title>
+    <!-- Résonance (Voyages, lot 7). Sources séparées, scripts classiques : s'ouvre aussi en file://.
+         Le fichier autonome resonance-autonome.html se reconstruit par « node construire.mjs ».
+         Ordre de chargement : Preact, bibliothèques, Lumière, Sillage, Résonance. -->
+    <!-- Les feuilles de Lumière et de Sillage sont globales (éléments nus : select, input, button…) : elles ne
+         s'appliquent que pendant qu'un atelier est monté (media="not all" tant qu'il est fermé). -->
+    <link rel="stylesheet" href="resonance.css" />
+    <link rel="stylesheet" href="lumiere.css" media="not all" data-feuille="lumiere" />
+    <link rel="stylesheet" href="sillage.css" media="not all" data-feuille="sillage" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Preact et bibliothèques -->
+    <script src="preact.min.js"></script>
+    <script src="jsmediatags.min.js"></script>
+    <script src="resonance-lib-meyda.js"></script>
+    <script src="resonance-lib-fft.js"></script>
+    <script src="resonance-lib-pitchy.js"></script>
+    <script src="butterchurn.min.js"></script>
+    <script src="sillage-lib-meyda.min.js"></script>
+    <script src="sillage-lib-pitchy.js"></script>
+    <script src="sillage-lib-simplex-noise.js"></script>
+    <script src="sillage-lib-tonal.js"></script>
+    <!-- Lumière (espace Éclairer) -->
+    <script src="lumiere-socle.js"></script>
+    <script src="lumiere-traces.js"></script>
+    <script src="lumiere-images.js"></script>
+    <script src="lumiere-notices.js"></script>
+    <script src="lumiere-exemples.js"></script>
+    <script src="lumiere-bibliotheques.js"></script>
+    <script src="lumiere-icones.js"></script>
+    <script src="lumiere-lasers.js"></script>
+    <script src="lumiere-modele.js"></script>
+    <script src="lumiere-moteur-v1.js"></script>
+    <script src="lumiere-rendu.js"></script>
+    <script src="lumiere-moteur-v2.js"></script>
+    <script src="lumiere-volume.js"></script>
+    <script src="lumiere-affichage.js"></script>
+    <script src="lumiere-musiques.js"></script>
+    <script src="lumiere-programmes-base.js"></script>
+    <script src="lumiere-programmes-un.js"></script>
+    <script src="lumiere-programmes-deux.js"></script>
+    <script src="lumiere-programmes.js"></script>
+    <script src="lumiere-interface.js"></script>
+    <script src="lumiere-atelier.js"></script>
+    <script src="lumiere-dialogues.js"></script>
+    <script src="lumiere-laser.js"></script>
+    <script src="lumiere-conduite.js"></script>
+    <script src="lumiere-console.js"></script>
+    <script src="lumiere-catalogue.js"></script>
+    <script src="lumiere-spectacles.js"></script>
+    <script src="lumiere-monter.js"></script>
+    <!-- Sillage (espace Écouter) -->
+    <script src="sillage-noyau.js"></script>
+    <script src="sillage-icones.js"></script>
+    <script src="sillage-analyse.js"></script>
+    <script src="sillage-demos.js"></script>
+    <script src="sillage-moteur.js"></script>
+    <script src="sillage-visions-commun.js"></script>
+    <script src="sillage-visions-observatoire.js"></script>
+    <script src="sillage-visions-spectacles.js"></script>
+    <script src="sillage-visions-prodiges.js"></script>
+    <script src="sillage-visions-voyages.js"></script>
+    <script src="sillage-milkdrop-presets.js"></script>
+    <script src="sillage-milkdrop.js"></script>
+    <script src="sillage-galerie.js"></script>
+    <script src="sillage-inspecteur.js"></script>
+    <script src="sillage-interface.js"></script>
+    <script src="sillage-scene.js"></script>
+    <script src="sillage-clavier.js"></script>
+    <script src="sillage-notice.js"></script>
+    <script src="sillage-application.js"></script>
+    <!-- Résonance -->
+    <script src="resonance-noyau.js"></script>
+    <script src="resonance-icones.js"></script>
+    <script src="resonance-analyse.js"></script>
+    <script src="resonance-musiques.js"></script>
+    <script src="resonance-moteur.js"></script>
+    <script src="resonance-ponts.js"></script>
+    <script src="resonance-clavier.js"></script>
+    <script src="resonance-bibliotheque.js"></script>
+    <script src="resonance-partition.js"></script>
+    <script src="resonance-licences.js"></script>
+    <script src="resonance-interface.js"></script>
+  </body>
+</html>

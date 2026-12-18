@@ -1,0 +1,197 @@
+[
+ {
+  "id": "lave",
+  "nom": "La lampe à lave",
+  "chemin": "lave",
+  "entree": "zoom"
+ },
+ {
+  "id": "feu",
+  "nom": "Le feu",
+  "chemin": "feu",
+  "entree": "eclat"
+ },
+ {
+  "id": "sable",
+  "nom": "Le sable",
+  "chemin": "sable",
+  "entree": "zoom"
+ },
+ {
+  "id": "artifice",
+  "nom": "Les feux d’artifice",
+  "chemin": "artifice",
+  "entree": "eclat"
+ },
+ {
+  "id": "nimbus",
+  "nom": "Nimbus",
+  "chemin": "nimbus",
+  "entree": "plongee"
+ },
+ {
+  "id": "asteria",
+  "nom": "Astéria",
+  "chemin": "asteria",
+  "entree": "iris"
+ },
+ {
+  "id": "resonance",
+  "nom": "Résonance",
+  "chemin": "resonance",
+  "entree": "zoom"
+ },
+ {
+  "id": "abysses",
+  "nom": "Les abysses",
+  "chemin": "abysses",
+  "entree": "plongee"
+ },
+ {
+  "id": "aquareve",
+  "nom": "Aquarêve",
+  "chemin": "aquareve",
+  "entree": "iris"
+ },
+ {
+  "id": "arachnofolies",
+  "nom": "Arachnofolies",
+  "chemin": "arachnofolies",
+  "entree": "zoom"
+ },
+ {
+  "id": "refuge",
+  "nom": "Le refuge vivant",
+  "chemin": "refuge",
+  "entree": "iris"
+ },
+ {
+  "id": "nimbus#egide",
+  "nom": "Égide",
+  "chemin": "nimbus",
+  "hash": "egide",
+  "entree": "eclat"
+ },
+ {
+  "id": "resonance#lumiere",
+  "nom": "Lumière",
+  "chemin": "resonance",
+  "hash": "lumiere",
+  "entree": "eclat"
+ },
+ {
+  "id": "resonance#sillage",
+  "nom": "Sillage",
+  "chemin": "resonance",
+  "hash": "sillage",
+  "entree": "zoom"
+ },
+ {
+  "id": "futur:ferrofluide",
+  "nom": "ferrofluide",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:microscopes",
+  "nom": "microscopes",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:chimiste",
+  "nom": "chimiste",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:moisissures",
+  "nom": "moisissures",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:arcade",
+  "nom": "arcade",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:mycelium",
+  "nom": "mycelium",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:fourmiliere",
+  "nom": "fourmiliere",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:instruments",
+  "nom": "instruments",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:livre",
+  "nom": "livre",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:marche",
+  "nom": "marche",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:ombres",
+  "nom": "ombres",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:kaleidoscope",
+  "nom": "kaleidoscope",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:lucioles",
+  "nom": "lucioles",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:vagues",
+  "nom": "vagues",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:bulles",
+  "nom": "bulles",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:blob",
+  "nom": "blob",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:cristallisation",
+  "nom": "cristallisation",
+  "futur": true,
+  "veille": "Il dort encore…"
+ },
+ {
+  "id": "futur:murmurations",
+  "nom": "murmurations",
+  "futur": true,
+  "veille": "Il dort encore…"
+ }
+]

@@ -712,3 +712,5 @@ if (window.NimbusFiles) $('btnFs').hidden = true;
 window.skyFull = () => { if (!window.NimbusFiles) $('btnFs').click(); };
 boot();
 CATALOGUE.rendre();
+// ouverture directe depuis la boutique de Voyages (nimbus/index.html#egide) : la cour aux éclairs, la salle d'Égide
+if (location.hash === '#egide') ouvrirSalle('a6-1');

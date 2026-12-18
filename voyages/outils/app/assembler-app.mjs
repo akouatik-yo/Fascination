@@ -1,0 +1,174 @@
+/* Voyages — assemble le dossier d'application voyages/app/www/ (ignoré par git) : la boutique et les modules qu'elle ouvre,
+   sans rien qui ne serve pas et sans doublon.
+     node voyages/outils/app/assembler-app.mjs            assemble et rapporte les tailles avant/après
+     node voyages/outils/app/assembler-app.mjs --exclus   liste en plus tout ce qui n'est pas retenu, par module
+   Méthode (par accessibilité, pas par liste noire) : on part de boutique/index.html et, pour chaque module vivant du catalogue
+   (scenes/modules.json), de briques/<module>/index.html. Un fichier n'est copié que si une page le charge (script, feuille de style,
+   image, police, y compris dans une feuille de style) ou si la liste GARDER ci-dessous le demande (chargement à la demande depuis un script).
+   Les pages autonomes, bancs d'essai, captures de référence, notes, scripts de construction et images sources ne sont donc jamais copiés.
+   Les fichiers identiques d'un module à l'autre (bibliothèques partagées : three.min.js, Astronomy Engine, carte de la Lune…)
+   sont stockés une seule fois dans modules/_communs/ et les pages sont réécrites pour les y chercher. Les briques communes
+   (son/, regie/, pilotage/, trouee/, inclinaison/) sont déjà partagées : copiées une fois, seulement les fichiers utilisés.
+   Les licences des bibliothèques sont regroupées dans licences/ (une seule copie de chaque texte identique). */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+
+const ICI = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = path.resolve(ICI, '..', '..', '..');
+const VOY = path.join(ROOT, 'voyages');
+const BOUT = path.join(VOY, 'boutique'), BRIQ = path.join(VOY, 'briques'), OUT = path.join(VOY, 'app', 'www');
+const LISTER = process.argv.includes('--exclus');
+/* chargements à la demande que l'analyse des pages ne voit pas (script qui crée un <script src> ou un fetch) : aucun pour l'instant.
+   Format : 'module/fichier'. Aquarêve charge aq-sources.js (sa propre page assemblée, 2,3 Mo) seulement pour « enregistrer une copie
+   autonome de l'atelier » : volontairement NON gardé, c'est un doublon de tout le module (sans effet ailleurs, la fonction rend null). */
+const GARDER = [];
+
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const octets = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : (n / 1024).toFixed(0) + ' Ko');
+const dossierTaille = (d) => { let n = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); n += e.isDirectory() ? dossierTaille(p) : fs.statSync(p).size; } return n; };
+const liste = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? liste(path.join(d, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)]));
+const ext = (url) => !/^(https?:|data:|blob:|about:|mailto:|#|javascript:)/i.test(url) && url.trim() !== '';
+const sansRequete = (u) => decodeURIComponent(u.split('#')[0].split('?')[0]);
+
+/* références d'une page : attributs src/href et url() des feuilles de style (récursif) */
+function references(fichier) {
+  const t = fs.readFileSync(fichier, 'utf8'), refs = [];
+  if (/\.html?$/i.test(fichier)) {
+    const sans = t.replace(/<!--[\s\S]*?-->/g, ''); // les commentaires et les licences citées ne chargent rien
+    for (const m of sans.matchAll(/<(?:script|img|source|video|audio)\b[^>]*?\ssrc\s*=\s*(["'])(.*?)\1/gi)) refs.push(m[2]);
+    for (const m of sans.matchAll(/<link\b[^>]*?\shref\s*=\s*(["'])(.*?)\1/gi)) if (!/rel\s*=\s*["'](?:alternate|canonical)/i.test(m[0])) refs.push(m[2]);
+  } else if (/\.css$/i.test(fichier)) {
+    for (const m of t.matchAll(/url\(\s*(["']?)([^"')]+)\1\s*\)/g)) refs.push(m[2]);
+    for (const m of t.matchAll(/@import\s+(["'])(.*?)\1/g)) refs.push(m[2]);
+  }
+  return refs.filter(ext);
+}
+// ferme l'ensemble par les feuilles de style (polices, images de fond)
+function fermer(depart) {
+  const vus = new Map(), pile = [depart];
+  while (pile.length) {
+    const f = pile.pop(); if (vus.has(f)) continue;
+    const refs = (fs.existsSync(f) && /\.(html?|css)$/i.test(f)) ? references(f) : [];
+    vus.set(f, refs.map((r) => ({ valeur: r, cible: path.resolve(path.dirname(f), sansRequete(r)) })));
+    for (const r of vus.get(f)) { if (fs.existsSync(r.cible) && fs.statSync(r.cible).isFile()) pile.push(r.cible); else console.warn(`  ! ${path.relative(VOY, f)} cite ${r.valeur}, introuvable`); }
+  }
+  return vus;
+}
+
+console.log('· scènes empaquetées');
+execFileSync('node', [path.join(BOUT, 'empaqueter.mjs')], { stdio: 'inherit' });
+const modules = JSON.parse(fs.readFileSync(path.join(BOUT, 'scenes', 'modules.json'), 'utf8'));
+const vivants = [...new Set(modules.filter((m) => !m.futur).map((m) => m.chemin))];
+for (const m of vivants) if (!fs.existsSync(path.join(BRIQ, m, 'index.html'))) { console.error('✗ module sans index.html : ' + m); process.exit(1); }
+
+/* ---- 1. la liste des fichiers retenus ---- */
+const retenus = new Map(); // chemin source absolu → chemin dans www
+const aSauter = new Set(); // références de pages vers des fichiers déjà redirigés
+const refsPages = []; // { html (chemin dans www), source, valeur, cible (source absolue) }
+// boutique : ses pages
+const boutiquePages = fermer(path.join(BOUT, 'index.html'));
+for (const f of boutiquePages.keys()) if (f.startsWith(BOUT + path.sep)) retenus.set(f, path.relative(BOUT, f));
+// images citées par la conception (SCENES.json : toute chaîne en .webp, sous racineImages) et par les scènes provisoires (champ src)
+const imagesCitees = new Set(), manquantes = [];
+const fScenes = path.join(BOUT, 'scenes', 'SCENES.json');
+if (fs.existsSync(fScenes)) {
+  const S = JSON.parse(fs.readFileSync(fScenes, 'utf8')), racine = S.racineImages || 'images/';
+  (function parcourir(o) { if (typeof o === 'string') { if (/\.webp$/i.test(o)) imagesCitees.add(racine + o); } else if (o && typeof o === 'object') for (const v of Object.values(o)) parcourir(v); })(S);
+  for (const k of ['plan', 'carnet', 'reveler']) { /* déjà couvert par le parcours ci-dessus (interface.*) */ }
+}
+for (const s of imagesCitees) {
+  const f = path.join(BOUT, s);
+  if (fs.existsSync(f)) retenus.set(f, s); else manquantes.push(s);
+}
+if (manquantes.length) console.warn(`  ! ${manquantes.length} image(s) citée(s) par SCENES.json pas encore dans voyages/boutique/ (génération en cours ?) : ${manquantes.slice(0, 3).join(', ')}…`);
+// modules
+for (const m of vivants) {
+  const pages = fermer(path.join(BRIQ, m, 'index.html'));
+  for (const f of pages.keys()) {
+    if (!f.startsWith(BRIQ + path.sep)) { console.error(`✗ ${m} charge un fichier hors des briques : ${f}`); process.exit(1); }
+    retenus.set(f, path.join('modules', path.relative(BRIQ, f)));
+  }
+  for (const [f, refs] of pages) if (/\.html?$/i.test(f)) for (const r of refs) refsPages.push({ html: path.join('modules', path.relative(BRIQ, f)), valeur: r.valeur, cible: r.cible });
+}
+for (const g of GARDER) { const f = path.join(BRIQ, g); if (fs.existsSync(f)) retenus.set(f, path.join('modules', g)); }
+// la boutique charge aussi des briques communes (../briques/son/sortie.js)
+for (const [f, refs] of boutiquePages) for (const r of refs) if (r.cible.startsWith(BRIQ + path.sep)) retenus.set(r.cible, path.join('modules', path.relative(BRIQ, r.cible)));
+
+/* ---- 2. avant : ce que pèsent les sources de ces modules (dossiers entiers, tels qu'ils sont dans briques/) ---- */
+const dossiersSources = new Set(vivants);
+for (const f of retenus.keys()) if (f.startsWith(BRIQ + path.sep)) dossiersSources.add(path.relative(BRIQ, f).split(path.sep)[0]);
+let avant = 0; for (const d of dossiersSources) avant += dossierTaille(path.join(BRIQ, d));
+avant += dossierTaille(BOUT) - (fs.existsSync(path.join(BOUT, 'scenes')) ? dossierTaille(path.join(BOUT, 'scenes')) : 0);
+
+/* ---- 3. la copie ---- */
+fs.rmSync(OUT, { recursive: true, force: true });
+let copies = 0, tailleCopiee = 0;
+for (const [src, rel] of retenus) {
+  const dst = path.join(OUT, rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(src, dst); copies++; tailleCopiee += fs.statSync(src).size;
+}
+// la page d'accueil : les modules sont à modules/ dans l'application
+{
+  const f = path.join(OUT, 'index.html'); let h = fs.readFileSync(f, 'utf8');
+  h = h.replace('<meta name="bt-modules" content="../briques/">', '<meta name="bt-modules" content="modules/">').split('../briques/').join('modules/');
+  fs.writeFileSync(f, h);
+}
+
+/* ---- 4. licences : un seul exemplaire de chaque texte identique ---- */
+const licences = new Map(); // hash → { nom, modules:Set }
+let licencesBrutes = 0;
+for (const d of dossiersSources) for (const f of fs.readdirSync(path.join(BRIQ, d), { withFileTypes: true })) {
+  if (f.isFile() && /^LICENCES?[-.]/i.test(f.name)) {
+    const b = fs.readFileSync(path.join(BRIQ, d, f.name)), h = sha(b); licencesBrutes += b.length;
+    if (!licences.has(h)) { let nom = f.name; if ([...licences.values()].some((l) => l.nom === nom)) nom = `${d}-${nom}`; licences.set(h, { nom, b, modules: new Set() }); }
+    licences.get(h).modules.add(d);
+  }
+}
+fs.mkdirSync(path.join(OUT, 'licences'), { recursive: true });
+let index = 'Licences des bibliothèques et ressources embarquées (un exemplaire de chaque texte).\n\n';
+for (const l of licences.values()) { fs.writeFileSync(path.join(OUT, 'licences', l.nom), l.b); index += `${l.nom} — ${[...l.modules].sort().join(', ')}\n`; }
+fs.writeFileSync(path.join(OUT, 'licences', 'INDEX.txt'), index);
+
+/* ---- 5. doublons entre modules ---- */
+const parHash = new Map();
+for (const rel of liste(path.join(OUT, 'modules'))) {
+  const f = path.join(OUT, 'modules', rel), st = fs.statSync(f); if (st.size < 1024) continue;
+  const h = sha(fs.readFileSync(f)); if (!parHash.has(h)) parHash.set(h, []); parHash.get(h).push(rel);
+}
+let gainDoublons = 0; const deplaces = [];
+const communs = path.join(OUT, 'modules', '_communs'); const nomsPris = new Map();
+for (const [h, fichiers] of parHash) {
+  if (fichiers.length < 2) continue;
+  let nom = path.basename(fichiers[0]); if (nomsPris.has(nom) && nomsPris.get(nom) !== h) nom = nom.replace(/(\.[^.]+)$/, `.${h.slice(0, 8)}$1`);
+  nomsPris.set(nom, h); fs.mkdirSync(communs, { recursive: true });
+  const taille = fs.statSync(path.join(OUT, 'modules', fichiers[0])).size;
+  fs.copyFileSync(path.join(OUT, 'modules', fichiers[0]), path.join(communs, nom));
+  for (const rel of fichiers) { fs.rmSync(path.join(OUT, 'modules', rel)); gainDoublons += taille; }
+  gainDoublons -= taille; deplaces.push({ nom, taille, de: fichiers });
+  // les pages qui citaient l'un de ces fichiers pointent vers _communs/
+  for (const r of refsPages) {
+    const relCible = path.relative(BRIQ, r.cible);
+    if (!fichiers.includes(relCible)) continue;
+    const pageAbs = path.join(OUT, r.html), vers = path.relative(path.dirname(pageAbs), path.join(communs, nom)).split(path.sep).join('/');
+    let t = fs.readFileSync(pageAbs, 'utf8'); const avantT = t;
+    t = t.split(`"${r.valeur}"`).join(`"${vers}"`).split(`'${r.valeur}'`).join(`'${vers}'`);
+    if (t === avantT && !t.includes(vers)) console.warn(`  ! ${r.html} : référence ${r.valeur} non réécrite`);
+    fs.writeFileSync(pageAbs, t);
+  }
+}
+// dossiers devenus vides
+(function vider(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) { vider(path.join(d, e.name)); if (!fs.readdirSync(path.join(d, e.name)).length) fs.rmdirSync(path.join(d, e.name)); } })(OUT);
+
+/* ---- 6. rapport ---- */
+const apres = dossierTaille(OUT);
+console.log(`· ${copies} fichiers retenus (${octets(tailleCopiee)}) ; modules vivants : ${vivants.join(', ')}`);
+console.log(`· doublons entre modules : ${deplaces.length} fichiers stockés une fois dans modules/_communs/ (−${octets(gainDoublons)})`);
+for (const d of deplaces) console.log(`    ${d.nom} ${octets(d.taille)} ×${d.de.length}  (${d.de.map((x) => x.split(path.sep)[0]).join(', ')})`);
+console.log(`· licences : ${licences.size} textes distincts pour ${licencesBrutes ? (licencesBrutes / 1024).toFixed(0) : 0} Ko de fichiers sources`);
+console.log(`· taille avant (dossiers sources des modules, boutique comprise) : ${octets(avant)}`);
+console.log(`· taille après (voyages/app/www) : ${octets(apres)}   soit ${(100 * apres / avant).toFixed(0)} %`);
+if (LISTER) {
+  console.log('\nNon retenus :');
+  for (const d of [...dossiersSources].sort()) { const tous = liste(path.join(BRIQ, d)).filter((r) => !retenus.has(path.join(BRIQ, d, r)) && !/^LICENCES?[-.]/i.test(path.basename(r))); const t = tous.reduce((n, r) => n + fs.statSync(path.join(BRIQ, d, r)).size, 0); console.log(`  ${d} : ${tous.length} fichiers, ${octets(t)}`); for (const r of tous.sort()) console.log(`     ${r}`); }
+}

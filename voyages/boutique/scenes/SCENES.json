@@ -1,0 +1,7663 @@
+{
+ "format": "boutique-scenes/1",
+ "doc": "Voir BIBLE.md, section « Format SCENES.json ». Coordonnées normalisées 0–1 sur la largeur et la hauteur totales du lieu (toutes plaques jointes), provisoires : à recaler sur les images réelles.",
+ "racineImages": "images/",
+ "depart": "seuil",
+ "styles": {
+  "B": "boutique peinte",
+  "D": "diorama (intérieur des maquettes)"
+ },
+ "lieux": [
+  {
+   "id": "seuil",
+   "nom": "La rue et la vitrine",
+   "largeur": 1,
+   "lumiere": "Crépuscule bleu froid dehors ; deux taches chaudes : la vitrine (dorée, la plus forte) et le réverbère (jaune vert). Reflets dorés dans les flaques.",
+   "son": {
+    "ambiance": "seuil",
+    "note": "Pluie fine sur le zinc, gouttière qui goutte, un tram lointain, une cloche d'église étouffée, la porte qui tinte à l'entrée ; tout s'assourdit quand on entre."
+   },
+   "calques": [
+    {
+     "id": "se-plaque",
+     "fichier": "seuil/se-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "se-enseigne",
+     "fichier": "seuil/se-enseigne.webp",
+     "zone": [
+      0.6,
+      0.05,
+      0.14,
+      0.17
+     ],
+     "parallaxe": 1.05,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "se-reverbere",
+     "fichier": "seuil/se-reverbere.webp",
+     "zone": [
+      0.88,
+      0.02,
+      0.11,
+      0.86
+     ],
+     "parallaxe": 1.18,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-grande-salle",
+     "type": "lien",
+     "cible": "grande-salle",
+     "zone": [
+      0.43,
+      0.33,
+      0.14,
+      0.52
+     ],
+     "fleche": "porte",
+     "transition": "porte-clochette",
+     "note": "pousser la porte : clochette, la caméra entre et la chaleur monte"
+    },
+    {
+     "id": "recoin-se-vitrine",
+     "type": "recoin",
+     "cible": "se-vitrine",
+     "zone": [
+      0.08,
+      0.36,
+      0.32,
+      0.42
+     ]
+    },
+    {
+     "id": "recoin-se-vitrine-d",
+     "type": "recoin",
+     "cible": "se-vitrine-d",
+     "zone": [
+      0.62,
+      0.38,
+      0.24,
+      0.38
+     ]
+    },
+    {
+     "id": "d-3",
+     "type": "detail",
+     "zone": [
+      0.44,
+      0.17,
+      0.12,
+      0.11
+     ],
+     "reaction": {
+      "anim": "scintillement",
+      "son": "tintement-verre"
+     },
+     "note": "Imposte en vitrail en rosace au-dessus de la porte"
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.6,
+      0.05,
+      0.14,
+      0.17
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "grincement"
+     },
+     "note": "Enseigne de fer forgé en clé et croissant de lune, qui grince au vent"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.06,
+      0.3,
+      0.03,
+      0.06
+     ],
+     "reaction": {
+      "anim": "clignement",
+      "son": "hulotte"
+     },
+     "note": "Petites chouettes sculptées dans les montants de la devanture ; l'une a les yeux ouverts"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.585,
+      0.4,
+      0.03,
+      0.1
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "sonnette"
+     },
+     "note": "Sonnette à tirette en laiton avec une poignée en forme de main"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.48,
+      0.5,
+      0.04,
+      0.06
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "heurtoir"
+     },
+     "note": "Heurtoir de bronze en forme de poisson qui se mord la queue"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.45,
+      0.86,
+      0.1,
+      0.05
+     ],
+     "reaction": {
+      "anim": "etat",
+      "son": "cle"
+     },
+     "note": "Paillasson de coco usé, un coin retourné : une clé minuscule dessous"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.47,
+      0.36,
+      0.06,
+      0.05
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "bois"
+     },
+     "note": "Pancarte de bois accrochée à la porte (le moteur y écrit « Ouvert, même la nuit »)"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.76,
+      0.01,
+      0.05,
+      0.08
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "girouette"
+     },
+     "note": "Une girouette en forme de comète sur le toit"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.2,
+      0.9,
+      0.08,
+      0.05
+     ],
+     "reaction": {
+      "anim": "vapeur",
+      "son": "gargouillis"
+     },
+     "note": "Bouche d'égout ronde ornée d'une rose des vents"
+    },
+    {
+     "id": "d-12",
+     "type": "detail",
+     "zone": [
+      0.0,
+      0.55,
+      0.07,
+      0.3
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "sonnette-velo"
+     },
+     "note": "Une bicyclette de livreur ancienne appuyée au mur, panier plein de paquets ficelés"
+    },
+    {
+     "id": "d-13",
+     "type": "detail",
+     "zone": [
+      0.37,
+      0.55,
+      0.03,
+      0.08
+     ],
+     "reaction": {
+      "anim": "clignement",
+      "son": "papier"
+     },
+     "note": "Boîte aux lettres de fonte en forme de bouche de lion (fermée)"
+    },
+    {
+     "id": "d-14",
+     "type": "detail",
+     "zone": [
+      0.8,
+      0.88,
+      0.05,
+      0.07
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "froissement"
+     },
+     "note": "Une lanterne de papier oubliée sur le pavé, encore tiède"
+    },
+    {
+     "id": "d-15",
+     "type": "detail",
+     "zone": [
+      0.62,
+      0.84,
+      0.08,
+      0.04
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "bulles"
+     },
+     "note": "Grille d'aération de cave au ras du trottoir d'où monte une lueur turquoise"
+    },
+    {
+     "id": "d-16",
+     "type": "detail",
+     "zone": [
+      0.3,
+      0.12,
+      0.03,
+      0.06
+     ],
+     "reaction": {
+      "anim": "gouttes",
+      "son": "goutte"
+     },
+     "note": "Gouttière de zinc avec une gargouille minuscule au coude"
+    },
+    {
+     "id": "futur-kaleidoscope",
+     "type": "futur",
+     "module": "futur:kaleidoscope",
+     "zone": [
+      0.3,
+      0.5,
+      0.08,
+      0.2
+     ],
+     "objet": {
+      "endormi": "modules/fu-kaleidoscope-endormi.webp"
+     },
+     "reaction": {
+      "anim": "scintillement",
+      "retour": 2.5,
+      "note": "Le vitrail de l'imposte scintille et un reflet coloré tourne sur la vitrine."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On pose l'éclat dans le kaléidoscope et on regarde : il devient le vitrail d'une cathédrale qui s'élève autour de nous."
+    },
+    {
+     "id": "futur-murmurations",
+     "type": "futur",
+     "module": "futur:murmurations",
+     "zone": [
+      0.12,
+      0.11,
+      0.25,
+      0.07
+     ],
+     "objet": {
+      "endormi": "modules/fu-murmurations-endormi.webp"
+     },
+     "reaction": {
+      "anim": "scintillement",
+      "retour": 2.5,
+      "note": "Les sept oiseaux de fer-blanc pivotent tous ensemble (clic), et deux ou trois silhouettes s'envolent dans le ciel."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On souffle dans l'appeau : un nuage d'étourneaux se lève au-dessus des toits."
+    }
+   ],
+   "animations": [
+    {
+     "type": "pluie",
+     "zone": [
+      0,
+      0,
+      1,
+      0.85
+     ],
+     "intensite": 0.4,
+     "angle": 8,
+     "note": "pluie fine en traits obliques, plus visible dans la lumière de la vitrine et du réverbère"
+    },
+    {
+     "type": "ondulation",
+     "zone": [
+      0,
+      0.86,
+      1,
+      0.14
+     ],
+     "gouttes": 6,
+     "note": "anneaux de gouttes dans les flaques, reflet doré qui tremble"
+    },
+    {
+     "type": "vapeur",
+     "zone": [
+      0.18,
+      0.0,
+      0.05,
+      0.08
+     ],
+     "couleur": "#9aa0b0",
+     "lente": true,
+     "note": "fumée de cheminée qui s'étire"
+    },
+    {
+     "type": "vapeur",
+     "zone": [
+      0.7,
+      0.0,
+      0.05,
+      0.07
+     ],
+     "couleur": "#9aa0b0",
+     "lente": true,
+     "note": "seconde fumée"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.94,
+      0.12,
+      0.0,
+      0.0
+     ],
+     "rayon": 0.09,
+     "couleur": "#f6d77a",
+     "vacillement": 0.15,
+     "note": "flamme du réverbère"
+    },
+    {
+     "type": "reflet",
+     "zone": [
+      0.08,
+      0.36,
+      0.32,
+      0.42
+     ],
+     "periode": 11,
+     "note": "reflet qui glisse sur la vitrine"
+    },
+    {
+     "type": "gouttes",
+     "zone": [
+      0.3,
+      0.15,
+      0.0,
+      0.0
+     ],
+     "periode": 2.5,
+     "note": "la gouttière goutte dans une flaque"
+    },
+    {
+     "type": "ciel",
+     "zone": [
+      0,
+      0,
+      1,
+      0.16
+     ],
+     "nuages": true,
+     "etoiles": 3,
+     "note": "nuages qui dérivent, premières étoiles"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "se-vitrine",
+     "nom": "La vitrine",
+     "fichier": "seuil/se-recoin-vitrine.webp",
+     "depuis": [
+      0.08,
+      0.36,
+      0.32,
+      0.42
+     ],
+     "points": [
+      {
+       "id": "train",
+       "type": "detail",
+       "zone": [
+        0.12,
+        0.62,
+        0.3,
+        0.2
+       ],
+       "reaction": {
+        "anim": "trajet",
+        "son": "train-jouet"
+       },
+       "bulle": "Le petit train fait un tour de piste."
+      },
+      {
+       "id": "boite-musique",
+       "type": "detail",
+       "zone": [
+        0.55,
+        0.55,
+        0.15,
+        0.18
+       ],
+       "reaction": {
+        "anim": "scintillement",
+        "son": "boite-musique"
+       },
+       "bulle": "Trois notes de boîte à musique."
+      }
+     ]
+    },
+    {
+     "id": "se-vitrine-d",
+     "nom": "La vitrine des automates",
+     "fichier": "seuil/se-recoin-automates.webp",
+     "depuis": [
+      0.62,
+      0.38,
+      0.24,
+      0.38
+     ],
+     "points": [
+      {
+       "id": "oiseau",
+       "type": "detail",
+       "zone": [
+        0.1,
+        0.3,
+        0.25,
+        0.35
+       ],
+       "reaction": {
+        "anim": "sprite",
+        "son": "oiseau-mecanique"
+       },
+       "bulle": "L'oiseau mécanique chante et bat des ailes."
+      },
+      {
+       "id": "elephant",
+       "type": "detail",
+       "zone": [
+        0.55,
+        0.4,
+        0.25,
+        0.4
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "cliquetis"
+       },
+       "bulle": "L'éléphant lève la trompe."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grande-salle",
+   "nom": "La grande salle des curiosités",
+   "largeur": 2,
+   "lumiere": "Chaude et dorée : lustre à bougies, lampe à huile du comptoir, braises de la cheminée ; ombres bleu-vert dans les hauteurs et sous les tiroirs ; lueur bleue par le rideau de perles (ménagerie) et verte par la porte dépolie (rien encore). Objets éveillés : la cheminée allumée réchauffe toute la moitié gauche, la lampe à lave teinte le comptoir d'orange.",
+   "son": {
+    "ambiance": "grande-salle",
+    "note": "Grand tic-tac grave de l'horloge, crépitement doux des braises, grincement des chaînes du crocodile, carillon lointain de coucous à l'étage, pluie très étouffée. Chaque tiroir a son grincement."
+   },
+   "calques": [
+    {
+     "id": "gs-plaque-g",
+     "fichier": "grande-salle/gs-plaque-g.webp",
+     "zone": [
+      0.0,
+      0,
+      0.5,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "gs-plaque-d",
+     "fichier": "grande-salle/gs-plaque-d.webp",
+     "zone": [
+      0.5,
+      0,
+      0.5,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "gs-crocodile",
+     "fichier": "grande-salle/gs-crocodile.webp",
+     "zone": [
+      0.13,
+      0.02,
+      0.22,
+      0.15
+     ],
+     "parallaxe": 1.02,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "gs-lustre",
+     "fichier": "grande-salle/gs-lustre.webp",
+     "zone": [
+      0.26,
+      0.0,
+      0.1,
+      0.2
+     ],
+     "parallaxe": 1.03,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "gs-colonne",
+     "fichier": "grande-salle/gs-colonne.webp",
+     "zone": [
+      0.465,
+      0.0,
+      0.07,
+      1.0
+     ],
+     "parallaxe": 1.25,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "gs-fougere",
+     "fichier": "grande-salle/gs-fougere.webp",
+     "zone": [
+      0.0,
+      0.7,
+      0.1,
+      0.3
+     ],
+     "parallaxe": 1.3,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "gs-balancier",
+     "fichier": "grande-salle/gs-balancier.webp",
+     "zone": [
+      0.82,
+      0.52,
+      0.02,
+      0.18
+     ],
+     "parallaxe": 1.0,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "gs-tiroir-ouvert",
+     "fichier": "grande-salle/gs-tiroir-ouvert.webp",
+     "zone": [
+      0.27,
+      0.3,
+      0.04,
+      0.06
+     ],
+     "parallaxe": 1.0,
+     "role": "etat",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-seuil",
+     "type": "lien",
+     "cible": "seuil",
+     "zone": [
+      0.0,
+      0.2,
+      0.09,
+      0.55
+     ],
+     "fleche": "gauche",
+     "transition": "fondu",
+     "note": "retour dans la rue par la vitrine"
+    },
+    {
+     "id": "vers-jouets",
+     "type": "lien",
+     "cible": "jouets",
+     "zone": [
+      0.37,
+      0.25,
+      0.09,
+      0.55
+     ],
+     "fleche": "porte",
+     "transition": "travelling",
+     "note": "passer sous l'arche des jouets"
+    },
+    {
+     "id": "vers-escalier",
+     "type": "lien",
+     "cible": "escalier",
+     "zone": [
+      0.86,
+      0.1,
+      0.08,
+      0.7
+     ],
+     "fleche": "haut",
+     "transition": "travelling",
+     "note": "monter l'escalier en colimaçon"
+    },
+    {
+     "id": "vers-menagerie",
+     "type": "lien",
+     "cible": "menagerie",
+     "zone": [
+      0.94,
+      0.22,
+      0.06,
+      0.62
+     ],
+     "fleche": "porte",
+     "transition": "rideau-perles",
+     "note": "écarter le rideau de perles : cliquetis, lumière bleue"
+    },
+    {
+     "id": "vers-reserve",
+     "type": "lien",
+     "cible": "reserve",
+     "zone": [
+      0.62,
+      0.18,
+      0.05,
+      0.3
+     ],
+     "fleche": "porte",
+     "transition": "fondu",
+     "note": "la porte dépolie derrière le comptoir"
+    },
+    {
+     "id": "recoin-gs-tiroirs",
+     "type": "recoin",
+     "cible": "gs-tiroirs",
+     "zone": [
+      0.25,
+      0.18,
+      0.1,
+      0.34
+     ]
+    },
+    {
+     "id": "recoin-gs-vitrines",
+     "type": "recoin",
+     "cible": "gs-vitrines",
+     "zone": [
+      0.25,
+      0.52,
+      0.1,
+      0.25
+     ]
+    },
+    {
+     "id": "recoin-gs-cheminee",
+     "type": "recoin",
+     "cible": "gs-cheminee",
+     "zone": [
+      0.11,
+      0.3,
+      0.12,
+      0.16
+     ]
+    },
+    {
+     "id": "recoin-gs-comptoir",
+     "type": "recoin",
+     "cible": "gs-comptoir",
+     "zone": [
+      0.6,
+      0.38,
+      0.2,
+      0.25
+     ]
+    },
+    {
+     "id": "recoin-gs-horloge",
+     "type": "recoin",
+     "cible": "gs-horloge",
+     "zone": [
+      0.81,
+      0.22,
+      0.04,
+      0.55
+     ]
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.13,
+      0.02,
+      0.22,
+      0.15
+     ],
+     "reaction": {
+      "anim": "etat",
+      "son": "grincement"
+     },
+     "note": "Crocodile naturalisé suspendu par des chaînes ; au toucher il ouvre la gueule et une ampoule s'allume dedans"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.26,
+      0.0,
+      0.1,
+      0.2
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "pampilles"
+     },
+     "note": "Lustre à pampilles : au toucher les pampilles tintent et les bougies vacillent"
+    },
+    {
+     "id": "d-12",
+     "type": "detail",
+     "zone": [
+      0.13,
+      0.66,
+      0.08,
+      0.08
+     ],
+     "reaction": {
+      "anim": "lueur"
+     },
+     "note": "Chenets en salamandres de fonte dont les yeux rougeoient quand le feu est éveillé"
+    },
+    {
+     "id": "d-13",
+     "type": "detail",
+     "zone": [
+      0.9,
+      0.55,
+      0.04,
+      0.18
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "globe"
+     },
+     "note": "Globe terrestre ancien sur pied, avec des continents inconnus"
+    },
+    {
+     "id": "d-14",
+     "type": "detail",
+     "zone": [
+      0.62,
+      0.18,
+      0.05,
+      0.3
+     ],
+     "reaction": {
+      "anim": "ombre",
+      "son": "pas"
+     },
+     "note": "Porte au verre dépoli derrière le comptoir, une ombre passe parfois derrière"
+    },
+    {
+     "id": "d-15",
+     "type": "detail",
+     "zone": [
+      0.94,
+      0.22,
+      0.06,
+      0.62
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "perles"
+     },
+     "note": "Rideau de perles de verre et de coquillages vers l'alcôve bleue"
+    },
+    {
+     "id": "d-16",
+     "type": "detail",
+     "zone": [
+      0.77,
+      0.55,
+      0.04,
+      0.12
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "froissement"
+     },
+     "note": "Plantes vertes en pots dépareillés, une qui tourne ses feuilles vers toi"
+    },
+    {
+     "id": "d-17",
+     "type": "detail",
+     "zone": [
+      0.33,
+      0.7,
+      0.04,
+      0.12
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "papier"
+     },
+     "note": "Pile de cartes géographiques roulées dans un tonneau"
+    },
+    {
+     "id": "d-18",
+     "type": "detail",
+     "zone": [
+      0.585,
+      0.25,
+      0.025,
+      0.08
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "telephone"
+     },
+     "note": "Un téléphone mural à manivelle (sonne parfois, personne au bout : juste la mer)"
+    },
+    {
+     "id": "module-lave",
+     "type": "module",
+     "module": "lave",
+     "ouvre": "lave",
+     "zone": [
+      0.635,
+      0.36,
+      0.03,
+      0.17
+     ],
+     "objet": {
+      "endormi": "modules/mo-lave-endormi.webp",
+      "eveille": "modules/mo-lave-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.635,
+       0.36,
+       0.03,
+       0.17
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-lave-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "sprite",
+      "periode": 30,
+      "note": "Toutes les 25 à 40 s, une petite goutte de cire se détache du tas, monte de quelques millimètres et retombe ; reflet qui glisse sur le verre."
+     },
+     "entree": {
+      "crochet": "lampe-a-lave",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.4,
+         "duree": 0.7
+        }
+       },
+       {
+        "son": "molette"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.8
+       },
+       {
+        "teinte": {
+         "couleur": "#ff7a2a",
+         "force": 0.35,
+         "duree": 1.0
+        }
+       },
+       {
+        "anim": {
+         "type": "bulles",
+         "couleur": "#ff8a30",
+         "duree": 1.0
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "verre",
+         "duree": 1.2
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On tourne la molette (clic). Une lueur rouge-orange monte du socle, le comptoir puis toute la salle se teintent d'orange, la musique de salle baisse. La cire ondule, une grosse bulle se détache et monte ; la caméra la suit et plonge dans le verre (ondulation de lentille), fondu sur l'intérieur de la cire, puis le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "deformation": "verre",
+         "duree": 1.0
+        }
+       },
+       {
+        "etat": "eveille"
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "On ressort par le haut du verre (dézoom avec ondulation inverse). La lampe reste allumée tant qu'on est dans la boutique et réchauffe le comptoir."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "module-feu",
+     "type": "module",
+     "module": "feu",
+     "ouvre": "feu",
+     "zone": [
+      0.12,
+      0.48,
+      0.14,
+      0.32
+     ],
+     "objet": {
+      "endormi": "modules/mo-feu-endormi.webp",
+      "eveille": "modules/mo-feu-eveille.webp"
+     },
+     "placement": {
+      "endormi": [
+       0.225,
+       0.62,
+       0.035,
+       0.18
+      ],
+      "eveille": [
+       0.13,
+       0.55,
+       0.08,
+       0.16
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-feu-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "etincelles",
+      "periode": 20,
+      "note": "Une braise s'avive, une étincelle monte et s'éteint ; un fil de fumée."
+     },
+     "entree": {
+      "crochet": "soufflet",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 1.8,
+         "duree": 0.8
+        }
+       },
+       {
+        "anim": {
+         "type": "respiration",
+         "calque": "endormi",
+         "repetitions": 3,
+         "duree": 1.5
+        }
+       },
+       {
+        "son": "soufflet"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.6
+       },
+       {
+        "teinte": {
+         "couleur": "#ff6a1a",
+         "force": 0.3,
+         "duree": 0.8
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "chaleur",
+         "duree": 1.2
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On touche le soufflet : il se gonfle et souffle trois fois (trois bouffées synchronisées au son). À chaque souffle les braises rougissent davantage, puis les flammes jaillissent ; les yeux des salamandres de fonte s'allument en rouge. La caméra avance dans l'âtre, les flammes montent de bas en haut jusqu'à envahir le cadre (voile de feu), puis le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "duree": 1.0
+        }
+       },
+       {
+        "etat": "eveille"
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "La caméra recule hors des flammes. Le feu reste flambant et fait vaciller une lumière orangée sur toute la moitié gauche de la salle."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "module-sable",
+     "type": "module",
+     "module": "sable",
+     "ouvre": "sable",
+     "zone": [
+      0.55,
+      0.4,
+      0.05,
+      0.3
+     ],
+     "objet": {
+      "endormi": "modules/mo-sable-endormi.webp",
+      "eveille": "modules/mo-sable-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.55,
+       0.4,
+       0.05,
+       0.3
+      ]
+     },
+     "images": {
+      "maquette": "modules/mo-sable-maquette.webp",
+      "interieur": "modules/mo-sable-interieur.webp"
+     },
+     "diorama": true,
+     "appel": {
+      "anim": "scintillement",
+      "periode": 18,
+      "note": "Un grain unique tombe parfois du col en scintillant, et une ride de dune se déplace dans le bulbe."
+     },
+     "entree": {
+      "crochet": "sablier",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 1.8,
+         "duree": 0.7
+        }
+       },
+       {
+        "geste": {
+         "type": "glisser-bas",
+         "attenteMax": 2.5
+        }
+       },
+       {
+        "anim": {
+         "type": "rotation",
+         "angle": 180,
+         "duree": 1.0
+        }
+       },
+       {
+        "son": "sable"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.4
+       },
+       {
+        "plongee": {
+         "image": "maquette",
+         "deformation": "verre",
+         "passage": "peint-maquette",
+         "duree": 1.0
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "mise-au-point",
+         "duree": 1.2
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On fait pivoter le sablier (glisser vers le bas, ou toucher) : il tourne d'un demi-tour sur son axe de laiton, le sable commence à couler. La caméra suit le filet doré vers le bas, traverse le verre (reflet courbe) et on passe du peint à la maquette : l'erg miniature (D) apparaît, mise au point qui glisse du verre aux dunes, puis on descend à hauteur de dune et le module s'ouvre."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "maquette",
+         "duree": 0.8
+        }
+       },
+       {
+        "etat": "eveille"
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "On remonte le long du filet ; le sablier coule doucement tant qu'on reste, au rythme du temps passé dans le module."
+     },
+     "resteEveille": true
+    }
+   ],
+   "animations": [
+    {
+     "type": "rai",
+     "zone": [
+      0.0,
+      0.15,
+      0.12,
+      0.7
+     ],
+     "angle": -20,
+     "couleur": "#9fb8d8",
+     "force": 0.25,
+     "note": "lumière bleue de la vitrine"
+    },
+    {
+     "type": "poussiere",
+     "zone": [
+      0.02,
+      0.15,
+      0.3,
+      0.6
+     ],
+     "densite": 60,
+     "couleur": "#ffe6b0",
+     "note": "poussière dorée en suspension"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.17,
+      0.68,
+      0,
+      0
+     ],
+     "rayon": 0.07,
+     "couleur": "#ff6a1a",
+     "vacillement": 0.35,
+     "note": "braises (endormi) / grand feu (éveillé)"
+    },
+    {
+     "type": "flamme",
+     "zone": [
+      0.26,
+      0.04,
+      0.1,
+      0.12
+     ],
+     "nombre": 12,
+     "taille": 0.006,
+     "note": "bougies du lustre"
+    },
+    {
+     "type": "balancier",
+     "zone": [
+      0.82,
+      0.52,
+      0.02,
+      0.18
+     ],
+     "calque": "gs-balancier",
+     "pivot": [
+      0.83,
+      0.52
+     ],
+     "amplitude": 6,
+     "periode": 2.0,
+     "note": "balancier de l'horloge"
+    },
+    {
+     "type": "balancier",
+     "zone": [
+      0.13,
+      0.02,
+      0.22,
+      0.15
+     ],
+     "calque": "gs-crocodile",
+     "pivot": [
+      0.24,
+      0.0
+     ],
+     "amplitude": 1.2,
+     "periode": 7,
+     "note": "le crocodile se balance à peine"
+    },
+    {
+     "type": "balancier",
+     "zone": [
+      0.26,
+      0.0,
+      0.1,
+      0.2
+     ],
+     "calque": "gs-lustre",
+     "pivot": [
+      0.31,
+      0.0
+     ],
+     "amplitude": 0.6,
+     "periode": 9,
+     "note": "le lustre oscille"
+    },
+    {
+     "type": "reflet",
+     "zone": [
+      0.25,
+      0.52,
+      0.1,
+      0.25
+     ],
+     "periode": 13,
+     "note": "reflet sur les vitrines bombées"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.97,
+      0.5,
+      0,
+      0
+     ],
+     "rayon": 0.06,
+     "couleur": "#3fa8c8",
+     "vacillement": 0.1,
+     "note": "lueur bleue derrière le rideau de perles"
+    },
+    {
+     "type": "yeux",
+     "zone": [
+      0.36,
+      0.02,
+      0.1,
+      0.12
+     ],
+     "paires": 1,
+     "periode": 25,
+     "note": "une paire d'yeux dans les poutres (une chouette empaillée ? non : on ne sait pas)"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "gs-tiroirs",
+     "nom": "Le mur de tiroirs",
+     "fichier": "grande-salle/gs-recoin-tiroirs.webp",
+     "depuis": [
+      0.25,
+      0.18,
+      0.1,
+      0.34
+     ],
+     "points": [
+      {
+       "id": "tiroir-galaxie",
+       "type": "detail",
+       "zone": [
+        0.2,
+        0.3,
+        0.12,
+        0.12
+       ],
+       "reaction": {
+        "anim": "etat",
+        "son": "tiroir"
+       },
+       "bulle": "Une bille où tourne une galaxie."
+      },
+      {
+       "id": "tiroir-plumes",
+       "type": "detail",
+       "zone": [
+        0.5,
+        0.5,
+        0.12,
+        0.12
+       ],
+       "reaction": {
+        "anim": "sprite",
+        "son": "tiroir"
+       },
+       "bulle": "Des plumes s'envolent."
+      },
+      {
+       "id": "tiroir-vide",
+       "type": "detail",
+       "zone": [
+        0.75,
+        0.2,
+        0.12,
+        0.12
+       ],
+       "reaction": {
+        "anim": "respiration",
+        "son": "souffle"
+       },
+       "bulle": "Vide… mais on entend respirer."
+      }
+     ]
+    },
+    {
+     "id": "gs-vitrines",
+     "nom": "Les vitrines bombées",
+     "fichier": "grande-salle/gs-recoin-vitrines.webp",
+     "depuis": [
+      0.25,
+      0.52,
+      0.1,
+      0.25
+     ],
+     "points": [
+      {
+       "id": "oeil",
+       "type": "detail",
+       "zone": [
+        0.7,
+        0.4,
+        0.08,
+        0.08
+       ],
+       "reaction": {
+        "anim": "regard"
+       },
+       "bulle": "L'œil de verre te suit."
+      },
+      {
+       "id": "papillon",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.25,
+        0.12,
+        0.12
+       ],
+       "reaction": {
+        "anim": "sprite",
+        "son": "froissement"
+       },
+       "bulle": "Un papillon épinglé bat une fois des ailes."
+      }
+     ]
+    },
+    {
+     "id": "gs-cheminee",
+     "nom": "Le manteau de la cheminée",
+     "fichier": "grande-salle/gs-recoin-cheminee.webp",
+     "depuis": [
+      0.11,
+      0.3,
+      0.12,
+      0.16
+     ],
+     "points": [
+      {
+       "id": "bateau",
+       "type": "detail",
+       "zone": [
+        0.75,
+        0.45,
+        0.15,
+        0.2
+       ],
+       "reaction": {
+        "anim": "balancier",
+        "son": "vagues"
+       },
+       "bulle": "Le bateau tangue dans sa bouteille."
+      },
+      {
+       "id": "pendule",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.3,
+        0.15,
+        0.3
+       ],
+       "reaction": {
+        "anim": "rotation",
+        "son": "carillon"
+       },
+       "bulle": "La lune de la pendule fait un tour."
+      }
+     ]
+    },
+    {
+     "id": "gs-comptoir",
+     "nom": "Le comptoir",
+     "fichier": "grande-salle/gs-recoin-comptoir.webp",
+     "depuis": [
+      0.6,
+      0.38,
+      0.2,
+      0.25
+     ],
+     "points": [
+      {
+       "id": "caisse",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.2,
+        0.25,
+        0.4
+       ],
+       "reaction": {
+        "anim": "etat",
+        "son": "caisse"
+       },
+       "bulle": "Ding ! Le tiroir-caisse s'ouvre : des boutons, une dent, un ticket de manège."
+      },
+      {
+       "id": "sonnette",
+       "type": "detail",
+       "zone": [
+        0.6,
+        0.55,
+        0.08,
+        0.1
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "sonnette-comptoir"
+       },
+       "bulle": "Ding."
+      },
+      {
+       "id": "chat",
+       "type": "detail",
+       "zone": [
+        0.82,
+        0.3,
+        0.1,
+        0.25
+       ],
+       "reaction": {
+        "anim": "balancier"
+       },
+       "bulle": "Le chat de céramique agite la patte."
+      }
+     ]
+    },
+    {
+     "id": "gs-horloge",
+     "nom": "L'horloge de parquet",
+     "fichier": "grande-salle/gs-recoin-horloge.webp",
+     "depuis": [
+      0.81,
+      0.22,
+      0.04,
+      0.55
+     ],
+     "points": [
+      {
+       "id": "lune",
+       "type": "detail",
+       "zone": [
+        0.4,
+        0.15,
+        0.2,
+        0.15
+       ],
+       "reaction": {
+        "anim": "rotation",
+        "son": "cliquetis"
+       },
+       "bulle": "La lune tourne d'une phase."
+      },
+      {
+       "id": "porte-auto",
+       "type": "detail",
+       "zone": [
+        0.42,
+        0.02,
+        0.16,
+        0.1
+       ],
+       "reaction": {
+        "anim": "sprite",
+        "son": "hulotte"
+       },
+       "bulle": "Un petit hibou de bois sort et hulule."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jouets",
+   "nom": "Le rayon des jouets extraordinaires",
+   "largeur": 1,
+   "lumiere": "Dorée et joueuse : guirlande d'ampoules anciennes le long du rail du train, lampe d'opaline verte sur le guéridon, lune bleue par la fenêtre ronde. Plus sombre dans les hauteurs où pendent les marionnettes.",
+   "son": {
+    "ambiance": "jouets",
+    "note": "Mécaniques douces : tic-tic de jouets qu'on remonte, petit sifflet du train qui passe, boîte à musique lointaine qui joue faux, un rire d'automate très bref, toupie qui ronronne."
+   },
+   "calques": [
+    {
+     "id": "jo-plaque",
+     "fichier": "jouets/jo-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "jo-train",
+     "fichier": "jouets/jo-train.webp",
+     "zone": [
+      0.0,
+      0.12,
+      0.16,
+      0.07
+     ],
+     "parallaxe": 1.0,
+     "role": "trajet",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "jo-cheval",
+     "fichier": "jouets/jo-cheval.webp",
+     "zone": [
+      0.26,
+      0.55,
+      0.16,
+      0.33
+     ],
+     "parallaxe": 1.08,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "jo-cerf-volant",
+     "fichier": "jouets/jo-cerf-volant.webp",
+     "zone": [
+      0.38,
+      0.0,
+      0.24,
+      0.18
+     ],
+     "parallaxe": 1.02,
+     "role": "oscillation",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "jo-marionnettes",
+     "fichier": "jouets/jo-marionnettes.webp",
+     "zone": [
+      0.66,
+      0.02,
+      0.14,
+      0.3
+     ],
+     "parallaxe": 1.04,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "jo-dirigeable",
+     "fichier": "jouets/jo-dirigeable.webp",
+     "zone": [
+      0.8,
+      0.2,
+      0.1,
+      0.07
+     ],
+     "parallaxe": 1.2,
+     "role": "trajet",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "jo-toupie",
+     "fichier": "jouets/jo-toupie.webp",
+     "zone": [
+      0.5,
+      0.85,
+      0.05,
+      0.08
+     ],
+     "parallaxe": 1.15,
+     "role": "rotation",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-grande-salle",
+     "type": "lien",
+     "cible": "grande-salle",
+     "zone": [
+      0.0,
+      0.25,
+      0.07,
+      0.6
+     ],
+     "fleche": "gauche",
+     "transition": "travelling",
+     "note": "retour à la grande salle"
+    },
+    {
+     "id": "recoin-jo-etagere",
+     "type": "recoin",
+     "cible": "jo-etagere",
+     "zone": [
+      0.08,
+      0.25,
+      0.14,
+      0.25
+     ]
+    },
+    {
+     "id": "recoin-jo-maison",
+     "type": "recoin",
+     "cible": "jo-maison",
+     "zone": [
+      0.0,
+      0.3,
+      0.18,
+      0.5
+     ]
+    },
+    {
+     "id": "recoin-jo-soldats",
+     "type": "recoin",
+     "cible": "jo-soldats",
+     "zone": [
+      0.4,
+      0.85,
+      0.25,
+      0.15
+     ]
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.0,
+      0.12,
+      1.0,
+      0.07
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "sifflet"
+     },
+     "note": "Train de fer-blanc qui fait le tour de la pièce en hauteur ; au toucher il siffle et accélère"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.26,
+      0.55,
+      0.16,
+      0.33
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "hennissement"
+     },
+     "note": "Cheval à bascule pommelé qui se balance au toucher (et hennit doucement)"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.38,
+      0.0,
+      0.24,
+      0.18
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "papier"
+     },
+     "note": "Cerf-volant dragon dont les rubans ondulent"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.66,
+      0.02,
+      0.14,
+      0.3
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "grelots"
+     },
+     "note": "Squelette, chevalier et sorcière à fils qui dansent au toucher"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.8,
+      0.2,
+      0.1,
+      0.07
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "helice"
+     },
+     "note": "Dirigeable jouet qui flotte en rond"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.5,
+      0.85,
+      0.05,
+      0.08
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "toupie"
+     },
+     "note": "Toupie qui se met à tourner au toucher et trace une spirale"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.12,
+      0.42,
+      0.04,
+      0.07
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "grognement-doux"
+     },
+     "note": "Ours en peluche râpé avec un bouton à l'oreille (un seul)"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.2,
+      0.32,
+      0.06,
+      0.1
+     ],
+     "reaction": {
+      "anim": "rideau",
+      "son": "rires"
+     },
+     "note": "Un théâtre de marionnettes à gaine, rideau fermé"
+    },
+    {
+     "id": "d-12",
+     "type": "detail",
+     "zone": [
+      0.7,
+      0.4,
+      0.04,
+      0.06
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "cliquetis"
+     },
+     "note": "Un zootrope sur une étagère : au toucher, un cheval galope dedans"
+    },
+    {
+     "id": "d-13",
+     "type": "detail",
+     "zone": [
+      0.57,
+      0.6,
+      0.04,
+      0.06
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "crecelle"
+     },
+     "note": "Un kazoo, un sifflet à coulisse et une crécelle dans un panier"
+    },
+    {
+     "id": "d-14",
+     "type": "detail",
+     "zone": [
+      0.47,
+      0.7,
+      0.04,
+      0.08
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "tambour"
+     },
+     "note": "Un tambour de fanfare avec ses baguettes"
+    },
+    {
+     "id": "d-15",
+     "type": "detail",
+     "zone": [
+      0.6,
+      0.3,
+      0.03,
+      0.08
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "bois"
+     },
+     "note": "Un pantin de bois articulé qui fait le grand écart quand on tire sa ficelle"
+    },
+    {
+     "id": "d-16",
+     "type": "detail",
+     "zone": [
+      0.92,
+      0.3,
+      0.06,
+      0.4
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "billes"
+     },
+     "note": "Un circuit de billes en bois en zigzag le long du mur"
+    },
+    {
+     "id": "d-17",
+     "type": "detail",
+     "zone": [
+      0.9,
+      0.2,
+      0.08,
+      0.14
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "vent"
+     },
+     "note": "Fenêtre ronde : la lune, et parfois un cerf-volant passe dehors"
+    },
+    {
+     "id": "module-artifice",
+     "type": "module",
+     "module": "artifice",
+     "ouvre": "artifice",
+     "zone": [
+      0.46,
+      0.55,
+      0.1,
+      0.18
+     ],
+     "objet": {
+      "endormi": "modules/mo-artifice-endormi.webp",
+      "eveille": "modules/mo-artifice-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.46,
+       0.55,
+       0.1,
+       0.18
+      ]
+     },
+     "images": {
+      "maquette": "modules/mo-artifice-maquette.webp",
+      "interieur": "modules/mo-artifice-interieur.webp"
+     },
+     "diorama": true,
+     "appel": {
+      "anim": "etincelles",
+      "periode": 22,
+      "note": "La mèche crépite d'une seule étincelle ; une lueur dorée filtre sous le couvercle."
+     },
+     "entree": {
+      "crochet": "allumette",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.0,
+         "duree": 0.7
+        }
+       },
+       {
+        "geste": {
+         "type": "frotter",
+         "attenteMax": 2.5
+        }
+       },
+       {
+        "son": "allumette"
+       },
+       {
+        "anim": {
+         "type": "etincelles",
+         "trajet": "meche",
+         "duree": 0.8
+        }
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.3
+       },
+       {
+        "plongee": {
+         "image": "maquette",
+         "passage": "peint-maquette",
+         "duree": 0.9
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "duree": 0.8
+        }
+       },
+       {
+        "anim": {
+         "type": "trajet",
+         "sens": "haut",
+         "duree": 0.7
+        }
+       },
+       {
+        "voile": {
+         "couleur": "#ffe9a8",
+         "duree": 0.25
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On frotte l'allumette (glisser) : flamme. La mèche crépite et court, le couvercle saute et s'ouvre sur l'étang en maquette (passage du peint au diorama). Une fusée part en sifflant ; la caméra la suit vers le haut, à travers le ciel de papier de la maquette qui devient vraie nuit, explosion en bouquet qui remplit l'écran, puis le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "voile": {
+         "couleur": "#ffe9a8",
+         "duree": 0.2
+        }
+       },
+       {
+        "sortie": {
+         "image": "maquette",
+         "duree": 0.8
+        }
+       },
+       {
+        "etat": "eveille"
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "Les étincelles retombent et deviennent la poussière dorée du rayon ; la caisse reste ouverte, un fil de fumée s'en échappe."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "futur-arcade",
+     "type": "futur",
+     "module": "futur:arcade",
+     "zone": [
+      0.62,
+      0.35,
+      0.16,
+      0.4
+     ],
+     "objet": {
+      "endormi": "modules/fu-arcade-endormi.webp",
+      "reaction": "modules/fu-arcade-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "La bâche se soulève d'un coin, un canard de fer-blanc bascule (clac) puis se relève."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": true,
+     "entreeFuture": "On tire la bâche : le stand est une maquette de réactions en chaîne (dominos, billes, quilles) où l'on entre."
+    },
+    {
+     "id": "futur-bulles",
+     "type": "futur",
+     "module": "futur:bulles",
+     "zone": [
+      0.82,
+      0.45,
+      0.08,
+      0.2
+     ],
+     "objet": {
+      "endormi": "modules/fu-bulles-endormi.webp",
+      "reaction": "modules/fu-bulles-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Une seule bulle irisée s'échappe, monte et éclate au plafond."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "La machine souffle une bulle géante qui nous enveloppe."
+    }
+   ],
+   "animations": [
+    {
+     "type": "trajet",
+     "zone": [
+      0,
+      0.12,
+      1,
+      0.07
+     ],
+     "calque": "jo-train",
+     "chemin": [
+      [
+       -0.2,
+       0.14
+      ],
+      [
+       1.2,
+       0.14
+      ]
+     ],
+     "periode": 22,
+     "attente": 15,
+     "note": "le train fait le tour de la pièce en hauteur (sort à droite, revient à gauche)"
+    },
+    {
+     "type": "trajet",
+     "zone": [
+      0.6,
+      0.15,
+      0.4,
+      0.15
+     ],
+     "calque": "jo-dirigeable",
+     "chemin": [
+      [
+       0.95,
+       0.2
+      ],
+      [
+       0.6,
+       0.25
+      ],
+      [
+       0.95,
+       0.3
+      ]
+     ],
+     "periode": 40,
+     "note": "dirigeable qui flotte en boucle lente"
+    },
+    {
+     "type": "balancier",
+     "zone": [
+      0.66,
+      0.02,
+      0.14,
+      0.3
+     ],
+     "calque": "jo-marionnettes",
+     "pivot": [
+      0.73,
+      0.02
+     ],
+     "amplitude": 2,
+     "periode": 5,
+     "note": "marionnettes"
+    },
+    {
+     "type": "oscillation",
+     "zone": [
+      0.38,
+      0.0,
+      0.24,
+      0.18
+     ],
+     "calque": "jo-cerf-volant",
+     "axe": "y",
+     "amplitude": 0.005,
+     "periode": 6,
+     "note": "cerf-volant qui ondule"
+    },
+    {
+     "type": "scintillement",
+     "zone": [
+      0,
+      0.1,
+      1,
+      0.04
+     ],
+     "nombre": 30,
+     "couleur": "#ffd27a",
+     "lent": true,
+     "note": "guirlande d'ampoules"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.89,
+      0.48,
+      0,
+      0
+     ],
+     "rayon": 0.05,
+     "couleur": "#7fd6a0",
+     "vacillement": 0.05,
+     "note": "lampe d'opaline"
+    },
+    {
+     "type": "poussiere",
+     "zone": [
+      0.85,
+      0.2,
+      0.15,
+      0.5
+     ],
+     "densite": 25,
+     "couleur": "#bcd2ff",
+     "note": "poussière dans la lumière de lune"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "jo-etagere",
+     "nom": "L'étagère des jeux",
+     "fichier": "jouets/jo-recoin-etagere.webp",
+     "depuis": [
+      0.08,
+      0.25,
+      0.14,
+      0.25
+     ],
+     "points": [
+      {
+       "id": "jungle",
+       "type": "detail",
+       "zone": [
+        0.05,
+        0.3,
+        0.3,
+        0.35
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "tambours"
+       },
+       "bulle": "Les tambours battent tout seuls… boum… boum… (mieux vaut ne pas ouvrir)."
+      },
+      {
+       "id": "singe",
+       "type": "detail",
+       "zone": [
+        0.42,
+        0.25,
+        0.12,
+        0.3
+       ],
+       "reaction": {
+        "anim": "sprite",
+        "son": "cymbales"
+       },
+       "bulle": "Le singe frappe ses cymbales une fois."
+      },
+      {
+       "id": "diable",
+       "type": "detail",
+       "zone": [
+        0.62,
+        0.4,
+        0.1,
+        0.2
+       ],
+       "reaction": {
+        "anim": "etat",
+        "son": "ressort"
+       },
+       "bulle": "Le diable jaillit de sa boîte !"
+      }
+     ]
+    },
+    {
+     "id": "jo-maison",
+     "nom": "La maison de poupée",
+     "fichier": "jouets/jo-recoin-maison.webp",
+     "depuis": [
+      0.0,
+      0.3,
+      0.18,
+      0.5
+     ],
+     "points": [
+      {
+       "id": "lampes",
+       "type": "detail",
+       "zone": [
+        0.4,
+        0.4,
+        0.2,
+        0.2
+       ],
+       "reaction": {
+        "anim": "scintillement",
+        "son": "interrupteur"
+       },
+       "bulle": "Les lampes de la maison s'allument une à une."
+      },
+      {
+       "id": "miniature",
+       "type": "detail",
+       "zone": [
+        0.45,
+        0.55,
+        0.12,
+        0.12
+       ],
+       "reaction": {
+        "anim": "zoom"
+       },
+       "bulle": "Dans la maison il y a la boutique… et dans la boutique, une maison ?"
+      }
+     ]
+    },
+    {
+     "id": "jo-soldats",
+     "nom": "Le champ de bataille du parquet",
+     "fichier": "jouets/jo-recoin-soldats.webp",
+     "depuis": [
+      0.4,
+      0.85,
+      0.25,
+      0.15
+     ],
+     "points": [
+      {
+       "id": "dragon",
+       "type": "detail",
+       "zone": [
+        0.6,
+        0.3,
+        0.25,
+        0.3
+       ],
+       "reaction": {
+        "anim": "etincelles",
+        "son": "rugissement-doux"
+       },
+       "bulle": "Le dragon de bois ouvre la gueule : une étincelle."
+      },
+      {
+       "id": "billes",
+       "type": "detail",
+       "zone": [
+        0.2,
+        0.6,
+        0.25,
+        0.25
+       ],
+       "reaction": {
+        "anim": "trajet",
+        "son": "billes"
+       },
+       "bulle": "Les billes roulent."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "menagerie",
+   "nom": "L'alcôve des bestioles et de la magie",
+   "largeur": 1,
+   "lumiere": "Bleu nuit, la seule pièce froide de la boutique : bougies dorées, phosphorescence turquoise des bocaux, lueur dorée sous le chiffon de la cage, plafond étoilé dont les étoiles scintillent à peine.",
+   "son": {
+    "ambiance": "menagerie",
+    "note": "Petits bruits de bêtes invisibles : grattements, un pépiement, un ronron, un plouf dans un bocal ; carillon à vent de coquillages ; bougies qui grésillent ; parfois un « coucou » chuchoté dans une cage vide."
+   },
+   "calques": [
+    {
+     "id": "me-plaque",
+     "fichier": "menagerie/me-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "me-rideau",
+     "fichier": "menagerie/me-rideau.webp",
+     "zone": [
+      0.0,
+      0.0,
+      0.12,
+      1.0
+     ],
+     "parallaxe": 1.25,
+     "role": "rideau",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "me-plante",
+     "fichier": "menagerie/me-plante.webp",
+     "zone": [
+      0.3,
+      0.62,
+      0.09,
+      0.22
+     ],
+     "parallaxe": 1.1,
+     "role": "etat",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "me-chapeau",
+     "fichier": "menagerie/me-chapeau.webp",
+     "zone": [
+      0.74,
+      0.5,
+      0.1,
+      0.18
+     ],
+     "parallaxe": 1.05,
+     "role": "etat",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "me-caisse",
+     "fichier": "menagerie/me-caisse.webp",
+     "zone": [
+      0.56,
+      0.8,
+      0.09,
+      0.13
+     ],
+     "parallaxe": 1.12,
+     "role": "oscillation",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "me-boule",
+     "fichier": "menagerie/me-boule.webp",
+     "zone": [
+      0.86,
+      0.48,
+      0.07,
+      0.11
+     ],
+     "parallaxe": 1.0,
+     "role": "lueur",
+     "detourage": "additif"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-grande-salle",
+     "type": "lien",
+     "cible": "grande-salle",
+     "zone": [
+      0.0,
+      0.25,
+      0.1,
+      0.6
+     ],
+     "fleche": "gauche",
+     "transition": "rideau-perles",
+     "note": "retour par le rideau de perles"
+    },
+    {
+     "id": "recoin-me-bocaux",
+     "type": "recoin",
+     "cible": "me-bocaux",
+     "zone": [
+      0.38,
+      0.18,
+      0.26,
+      0.24
+     ]
+    },
+    {
+     "id": "recoin-me-magie",
+     "type": "recoin",
+     "cible": "me-magie",
+     "zone": [
+      0.7,
+      0.45,
+      0.25,
+      0.25
+     ]
+    },
+    {
+     "id": "recoin-me-cages",
+     "type": "recoin",
+     "cible": "me-cages",
+     "zone": [
+      0.4,
+      0.4,
+      0.2,
+      0.15
+     ]
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.3,
+      0.62,
+      0.09,
+      0.22
+     ],
+     "reaction": {
+      "anim": "etat",
+      "son": "claquement"
+     },
+     "note": "Plante carnivore qui se tourne vers ton doigt et claque de la mâchoire (pour rire)"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.74,
+      0.5,
+      0.1,
+      0.18
+     ],
+     "reaction": {
+      "anim": "etat",
+      "son": "magie"
+     },
+     "note": "Chapeau haut-de-forme : un foulard rouge en sort sans fin, puis un bouquet de fleurs de papier"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.56,
+      0.8,
+      0.09,
+      0.13
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "grattements"
+     },
+     "note": "Caisse grillagée qui tressaute ; étiquette : « Ne pas mouiller. Ne jamais nourrir après minuit. » (texte posé par le moteur)"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.86,
+      0.48,
+      0.07,
+      0.11
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "carillon"
+     },
+     "note": "Boule de cristal où la brume dessine un instant la silhouette d'un objet de la boutique pas encore trouvé"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.3,
+      0.02,
+      0.4,
+      0.12
+     ],
+     "reaction": {
+      "anim": "scintillement"
+     },
+     "note": "Plafond voûté peint de constellations dorées ; une constellation dessine une cage"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.12,
+      0.05,
+      0.05,
+      0.18
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "carillon-coquillages"
+     },
+     "note": "Carillon à vent de coquillages pendu à l'entrée"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.44,
+      0.22,
+      0.05,
+      0.1
+     ],
+     "reaction": {
+      "anim": "regard"
+     },
+     "note": "Une cage à pagode ; un petit miroir dedans reflète un œil qui n'est pas le tien"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.48,
+      0.1,
+      0.06,
+      0.05
+     ],
+     "reaction": {
+      "anim": "clignement"
+     },
+     "note": "Panneau de bois en forme d'œil au-dessus des étagères (il cligne au toucher)"
+    },
+    {
+     "id": "d-12",
+     "type": "detail",
+     "zone": [
+      0.2,
+      0.55,
+      0.04,
+      0.08
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "sifflotement"
+     },
+     "note": "Pot de terre étiqueté vierge où une plante sifflote"
+    },
+    {
+     "id": "d-13",
+     "type": "detail",
+     "zone": [
+      0.02,
+      0.5,
+      0.04,
+      0.3
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "vent"
+     },
+     "note": "Un balai de sorcière appuyé au mur, qui se soulève d'un pouce au toucher"
+    },
+    {
+     "id": "d-14",
+     "type": "detail",
+     "zone": [
+      0.8,
+      0.6,
+      0.05,
+      0.04
+     ],
+     "reaction": {
+      "anim": "etincelles",
+      "son": "magie"
+     },
+     "note": "Une baguette dans un étui de velours qui projette trois étincelles au toucher"
+    },
+    {
+     "id": "module-arachnofolies",
+     "type": "module",
+     "module": "arachnofolies",
+     "ouvre": "arachnofolies",
+     "zone": [
+      0.15,
+      0.42,
+      0.16,
+      0.22
+     ],
+     "objet": {
+      "endormi": "modules/mo-arachnofolies-endormi.webp",
+      "eveille": "modules/mo-arachnofolies-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.15,
+       0.42,
+       0.16,
+       0.22
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-arachnofolies-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "scintillement",
+      "periode": 20,
+      "note": "Une goutte de rosée glisse le long d'un fil et la toile vibre légèrement (note de harpe très douce)."
+     },
+     "entree": {
+      "crochet": "rosee",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.4,
+         "duree": 0.8
+        }
+       },
+       {
+        "son": "harpe-toile"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.4
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "goutte",
+         "duree": 1.5
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On touche la toile : elle vibre comme une harpe (une note), la rosée scintille. La caméra suit un fil de soie argenté jusqu'à une goutte qui grossit jusqu'à remplir l'écran ; à travers elle comme une lentille, le monde de la toile, puis le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "deformation": "goutte",
+         "duree": 1.0
+        }
+       },
+       {
+        "dezoom": {
+         "duree": 0.6
+        }
+       }
+      ],
+      "note": "On ressort de la goutte, qui retombe d'un fil à l'autre."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "module-refuge",
+     "type": "module",
+     "module": "refuge",
+     "ouvre": "refuge",
+     "zone": [
+      0.47,
+      0.42,
+      0.08,
+      0.14
+     ],
+     "objet": {
+      "endormi": "modules/mo-refuge-endormi.webp",
+      "chiffon": "modules/mo-refuge-chiffon.webp",
+      "eveille": "modules/mo-refuge-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.47,
+       0.42,
+       0.08,
+       0.14
+      ]
+     },
+     "images": {
+      "maquette": "modules/mo-refuge-maquette.webp",
+      "interieur": "modules/mo-refuge-interieur.webp"
+     },
+     "diorama": true,
+     "appel": {
+      "anim": "respiration",
+      "periode": 12,
+      "note": "Le chiffon frémit, un petit bruit doux (gazouillis, ronron) ; la lueur dorée pulse dessous."
+     },
+     "entree": {
+      "crochet": "chiffon-cage",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.4,
+         "duree": 0.8
+        }
+       },
+       {
+        "geste": {
+         "type": "glisser-haut",
+         "attenteMax": 2.5
+        }
+       },
+       {
+        "anim": {
+         "type": "trajet",
+         "calque": "chiffon",
+         "sens": "haut",
+         "duree": 0.9
+        }
+       },
+       {
+        "son": "velours"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.4
+       },
+       {
+        "plongee": {
+         "image": "maquette",
+         "passage": "peint-maquette",
+         "deformation": "mise-au-point",
+         "duree": 1.0
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "duree": 1.2
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On soulève le chiffon (glisser vers le haut, ou toucher) : le velours glisse et se soulève, une lumière dorée chaude jaillit, on découvre les villages en maquette (passage du peint au diorama, mise au point qui glisse des barreaux aux maisons). La caméra passe entre deux barreaux et descend dans le village, puis le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "maquette",
+         "duree": 0.8
+        }
+       },
+       {
+        "anim": {
+         "type": "trajet",
+         "calque": "chiffon",
+         "sens": "bas",
+         "duree": 0.8
+        }
+       },
+       {
+        "dezoom": {
+         "duree": 0.6
+        }
+       }
+      ],
+      "note": "On remonte hors de la cage ; le chiffon retombe doucement, mais un coin reste relevé : on les a visités."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "futur-fourmiliere",
+     "type": "futur",
+     "module": "futur:fourmiliere",
+     "zone": [
+      0.66,
+      0.55,
+      0.08,
+      0.12
+     ],
+     "objet": {
+      "endormi": "modules/fu-fourmiliere-endormi.webp",
+      "reaction": "modules/fu-fourmiliere-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "On soulève un coin du drap : galeries vides, un grain de sucre qui roule."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": true,
+     "entreeFuture": "Le drap s'ôte : la fourmilière est une maquette en coupe (D) où l'on descend de chambre en chambre, puis vue de dessus."
+    }
+   ],
+   "animations": [
+    {
+     "type": "ciel",
+     "zone": [
+      0,
+      0,
+      1,
+      0.18
+     ],
+     "etoiles": 80,
+     "peintes": true,
+     "filantes": 0,
+     "note": "étoiles peintes du plafond qui scintillent une à une"
+    },
+    {
+     "type": "flamme",
+     "zone": [
+      0.08,
+      0.35,
+      0.85,
+      0.3
+     ],
+     "points": [
+      [
+       0.1,
+       0.4
+      ],
+      [
+       0.47,
+       0.33
+      ],
+      [
+       0.68,
+       0.45
+      ],
+      [
+       0.93,
+       0.38
+      ]
+     ],
+     "taille": 0.008,
+     "note": "bougies"
+    },
+    {
+     "type": "yeux",
+     "zone": [
+      0.38,
+      0.2,
+      0.3,
+      0.4
+     ],
+     "paires": 3,
+     "periode": 14,
+     "note": "yeux qui clignent dans les cages du haut"
+    },
+    {
+     "type": "bulles",
+     "zone": [
+      0.42,
+      0.3,
+      0.05,
+      0.08
+     ],
+     "debit": 0.5,
+     "couleur": "#5fe0d0",
+     "note": "bulles dans un bocal phosphorescent"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.89,
+      0.53,
+      0,
+      0
+     ],
+     "rayon": 0.05,
+     "couleur": "#7fd8e8",
+     "vacillement": 0.2,
+     "note": "boule de cristal"
+    },
+    {
+     "type": "rideau",
+     "zone": [
+      0,
+      0,
+      0.12,
+      1
+     ],
+     "calque": "me-rideau",
+     "amplitude": 0.006,
+     "periode": 8,
+     "note": "le rideau respire"
+    },
+    {
+     "type": "oscillation",
+     "zone": [
+      0.56,
+      0.8,
+      0.09,
+      0.13
+     ],
+     "calque": "me-caisse",
+     "axe": "x",
+     "amplitude": 0.002,
+     "periode": 0.15,
+     "salves": 40,
+     "note": "la caisse grillagée tressaute de temps en temps"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "me-bocaux",
+     "nom": "L'étagère des bocaux",
+     "fichier": "menagerie/me-recoin-bocaux.webp",
+     "depuis": [
+      0.38,
+      0.18,
+      0.26,
+      0.24
+     ],
+     "points": [
+      {
+       "id": "plume",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.3,
+        0.12,
+        0.25
+       ],
+       "reaction": {
+        "anim": "lueur",
+        "son": "crepitement"
+       },
+       "bulle": "La plume rougeoie comme une braise."
+      },
+      {
+       "id": "mandragore",
+       "type": "detail",
+       "zone": [
+        0.55,
+        0.45,
+        0.12,
+        0.3
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "ronflement"
+       },
+       "bulle": "La racine pousse un tout petit cri, puis ronfle."
+      },
+      {
+       "id": "oeuf",
+       "type": "detail",
+       "zone": [
+        0.8,
+        0.35,
+        0.12,
+        0.2
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "toc"
+       },
+       "bulle": "L'œuf toque de l'intérieur."
+      }
+     ]
+    },
+    {
+     "id": "me-magie",
+     "nom": "La table de magie",
+     "fichier": "menagerie/me-recoin-magie.webp",
+     "depuis": [
+      0.7,
+      0.45,
+      0.25,
+      0.25
+     ],
+     "points": [
+      {
+       "id": "gobelets",
+       "type": "detail",
+       "zone": [
+        0.1,
+        0.3,
+        0.3,
+        0.3
+       ],
+       "reaction": {
+        "anim": "trajet",
+        "son": "gobelets"
+       },
+       "bulle": "Où est la balle ? Les gobelets se mélangent."
+      },
+      {
+       "id": "anneaux",
+       "type": "detail",
+       "zone": [
+        0.55,
+        0.25,
+        0.15,
+        0.25
+       ],
+       "reaction": {
+        "anim": "rotation",
+        "son": "anneaux"
+       },
+       "bulle": "Les anneaux s'enlacent et se défont."
+      },
+      {
+       "id": "colombe",
+       "type": "detail",
+       "zone": [
+        0.8,
+        0.55,
+        0.12,
+        0.15
+       ],
+       "reaction": {
+        "anim": "trajet",
+        "son": "battement-papier"
+       },
+       "bulle": "La colombe de papier s'envole."
+      }
+     ]
+    },
+    {
+     "id": "me-cages",
+     "nom": "Les petites cages",
+     "fichier": "menagerie/me-recoin-cages.webp",
+     "depuis": [
+      0.4,
+      0.4,
+      0.2,
+      0.15
+     ],
+     "points": [
+      {
+       "id": "balancoire",
+       "type": "detail",
+       "zone": [
+        0.35,
+        0.4,
+        0.12,
+        0.2
+       ],
+       "reaction": {
+        "anim": "balancier",
+        "son": "grincement"
+       },
+       "bulle": "La balançoire bouge encore…"
+      },
+      {
+       "id": "traces",
+       "type": "detail",
+       "zone": [
+        0.6,
+        0.7,
+        0.3,
+        0.15
+       ],
+       "reaction": {
+        "anim": "scintillement"
+       },
+       "bulle": "Des traces minuscules mènent vers le rideau…"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "escalier",
+   "nom": "L'escalier et le palier des horloges",
+   "largeur": 1,
+   "lumiere": "Un puits de lumière : lune bleue par la trappe du haut, dorée de la mezzanine, une lanterne près de la porte de cave ; reflets sur les dizaines de cadrans de verre.",
+   "son": {
+    "ambiance": "escalier",
+    "note": "Une forêt de tic-tac décalés qui, une fois par minute, tombent tous ensemble pendant une seconde (puis repartent) ; coucous à chaque heure réelle ; la marche qui grince ; courant d'air de la cave."
+   },
+   "calques": [
+    {
+     "id": "es-plaque",
+     "fichier": "escalier/es-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "es-balanciers",
+     "fichier": "escalier/es-balanciers.webp",
+     "zone": [
+      0.7,
+      0.45,
+      0.06,
+      0.2
+     ],
+     "parallaxe": 1.0,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "es-coucou",
+     "fichier": "escalier/es-coucou.webp",
+     "zone": [
+      0.12,
+      0.18,
+      0.08,
+      0.2
+     ],
+     "parallaxe": 1.0,
+     "role": "sprite",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "es-ressort",
+     "fichier": "escalier/es-ressort.webp",
+     "zone": [
+      0.45,
+      0.62,
+      0.05,
+      0.07
+     ],
+     "parallaxe": 1.05,
+     "role": "trajet",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "es-rampe",
+     "fichier": "escalier/es-rampe.webp",
+     "zone": [
+      0.86,
+      0.0,
+      0.14,
+      1.0
+     ],
+     "parallaxe": 1.3,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-grande-salle",
+     "type": "lien",
+     "cible": "grande-salle",
+     "zone": [
+      0.55,
+      0.75,
+      0.2,
+      0.25
+     ],
+     "fleche": "bas",
+     "transition": "travelling",
+     "note": "redescendre dans la grande salle"
+    },
+    {
+     "id": "vers-mezzanine",
+     "type": "lien",
+     "cible": "mezzanine",
+     "zone": [
+      0.42,
+      0.15,
+      0.16,
+      0.25
+     ],
+     "fleche": "haut",
+     "transition": "escalier",
+     "note": "monter à la mezzanine"
+    },
+    {
+     "id": "vers-grenier",
+     "type": "lien",
+     "cible": "grenier",
+     "zone": [
+      0.44,
+      0.0,
+      0.12,
+      0.12
+     ],
+     "fleche": "haut",
+     "transition": "escalier",
+     "note": "grimper par la trappe au grenier"
+    },
+    {
+     "id": "vers-cave",
+     "type": "lien",
+     "cible": "cave",
+     "zone": [
+      0.08,
+      0.58,
+      0.12,
+      0.3
+     ],
+     "fleche": "porte",
+     "transition": "descente",
+     "note": "ouvrir la porte cloutée et descendre à la cave"
+    },
+    {
+     "id": "recoin-es-horloges",
+     "type": "recoin",
+     "cible": "es-horloges",
+     "zone": [
+      0.6,
+      0.1,
+      0.25,
+      0.35
+     ]
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.12,
+      0.18,
+      0.08,
+      0.2
+     ],
+     "reaction": {
+      "anim": "sprite",
+      "son": "coucou"
+     },
+     "note": "Coucou de bois sculpté : un oiseau de bois sort au toucher et à chaque heure réelle"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.45,
+      0.62,
+      0.05,
+      0.07
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "ressort"
+     },
+     "note": "Ressort de laiton qui descend les marches une à une au toucher (clin d'œil)"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.76,
+      0.4,
+      0.08,
+      0.4
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "tissu"
+     },
+     "note": "Portemanteau : un manteau a les poches pleines de marrons ; une écharpe trop longue descend jusqu'à la cave"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.82,
+      0.12,
+      0.08,
+      0.13
+     ],
+     "reaction": {
+      "anim": "scintillement"
+     },
+     "note": "Fenêtre ronde à vitrail en forme de roue d'engrenage"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.48,
+      0.7,
+      0.08,
+      0.05
+     ],
+     "reaction": {
+      "anim": "aucun",
+      "son": "grincement"
+     },
+     "note": "La marche qui grince (la cinquième)"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.62,
+      0.5,
+      0.03,
+      0.07
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "cliquetis"
+     },
+     "note": "Une clé de remontage énorme accrochée à un clou"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.47,
+      0.0,
+      0.06,
+      0.15
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "corde"
+     },
+     "note": "Trappe du grenier ouverte : une échelle de corde pend"
+    },
+    {
+     "id": "futur-marche",
+     "type": "futur",
+     "module": "futur:marche",
+     "zone": [
+      0.46,
+      0.58,
+      0.05,
+      0.1
+     ],
+     "objet": {
+      "endormi": "modules/fu-marche-endormi.webp",
+      "reaction": "modules/fu-marche-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Il relève la tête, essaie de se lever, retombe assis."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": true,
+     "entreeFuture": "Il se lève et nous guide dans une maquette de piste (D) où des générations de petits marcheurs apprennent à marcher."
+    }
+   ],
+   "animations": [
+    {
+     "type": "rai",
+     "zone": [
+      0.4,
+      0.0,
+      0.18,
+      0.5
+     ],
+     "angle": 5,
+     "couleur": "#a8c4ff",
+     "force": 0.3,
+     "note": "lune par la trappe"
+    },
+    {
+     "type": "poussiere",
+     "zone": [
+      0.4,
+      0.0,
+      0.18,
+      0.6
+     ],
+     "densite": 40,
+     "couleur": "#d8e4ff",
+     "note": "poussière bleue"
+    },
+    {
+     "type": "balancier",
+     "zone": [
+      0.7,
+      0.45,
+      0.06,
+      0.2
+     ],
+     "calque": "es-balanciers",
+     "pivot": [
+      0.73,
+      0.45
+     ],
+     "amplitude": 7,
+     "periode": 1.6,
+     "dephasage": true,
+     "note": "trois balanciers décalés"
+    },
+    {
+     "type": "tic",
+     "zone": [
+      0.0,
+      0.1,
+      1,
+      0.5
+     ],
+     "aiguilles": 24,
+     "note": "aiguilles de plusieurs horloges qui avancent par pas"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.15,
+      0.7,
+      0,
+      0
+     ],
+     "rayon": 0.05,
+     "couleur": "#ffc070",
+     "vacillement": 0.25,
+     "note": "lanterne de la porte de cave"
+    },
+    {
+     "type": "reflet",
+     "zone": [
+      0,
+      0.1,
+      1,
+      0.5
+     ],
+     "periode": 9,
+     "multiple": true,
+     "note": "reflets qui passent sur les cadrans"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "es-horloges",
+     "nom": "Le mur des horloges",
+     "fichier": "escalier/es-recoin-horloges.webp",
+     "depuis": [
+      0.6,
+      0.1,
+      0.25,
+      0.35
+     ],
+     "points": [
+      {
+       "id": "envers",
+       "type": "detail",
+       "zone": [
+        0.1,
+        0.2,
+        0.2,
+        0.25
+       ],
+       "reaction": {
+        "anim": "rotation",
+        "son": "tic-inverse"
+       },
+       "bulle": "Celle-ci remonte le temps (un peu)."
+      },
+      {
+       "id": "molle",
+       "type": "detail",
+       "zone": [
+        0.45,
+        0.55,
+        0.2,
+        0.2
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "goutte"
+       },
+       "bulle": "La montre molle coule encore un peu."
+      },
+      {
+       "id": "eau",
+       "type": "detail",
+       "zone": [
+        0.75,
+        0.3,
+        0.15,
+        0.3
+       ],
+       "reaction": {
+        "anim": "bulles",
+        "son": "glouglou"
+       },
+       "bulle": "L'horloge à eau glougloute."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mezzanine",
+   "nom": "La mezzanine des livres et des sons",
+   "largeur": 1,
+   "lumiere": "Lampe de banquier verte et lampes à huile ; la lumière dorée du lustre de la grande salle monte par-dessus la balustrade ; reflets sur les dos des livres dorés ; derrière la bibliothèque secrète, une fine lueur verte filtre par les jointures (seulement avec « révéler »).",
+   "son": {
+    "ambiance": "mezzanine",
+    "note": "Pages qui tournent toutes seules, un craquement de reliure, un 78 tours très lointain, le brouhaha doux de la grande salle en bas (tic-tac, braises), un accord de harpe éolienne quand on passe près de la balustrade."
+   },
+   "calques": [
+    {
+     "id": "mz-plaque",
+     "fichier": "mezzanine/mz-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "mz-bibliotheque",
+     "fichier": "mezzanine/mz-bibliotheque.webp",
+     "zone": [
+      0.02,
+      0.08,
+      0.13,
+      0.8
+     ],
+     "parallaxe": 1.0,
+     "role": "pivot",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "mz-passage",
+     "fichier": "mezzanine/mz-passage.webp",
+     "zone": [
+      0.02,
+      0.08,
+      0.13,
+      0.8
+     ],
+     "parallaxe": 1.0,
+     "role": "derriere",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "mz-livres-volants",
+     "fichier": "mezzanine/mz-livres-volants.webp",
+     "zone": [
+      0.4,
+      0.05,
+      0.2,
+      0.2
+     ],
+     "parallaxe": 1.05,
+     "role": "sprite",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-escalier",
+     "type": "lien",
+     "cible": "escalier",
+     "zone": [
+      0.85,
+      0.55,
+      0.15,
+      0.4
+     ],
+     "fleche": "bas",
+     "transition": "escalier",
+     "note": "redescendre"
+    },
+    {
+     "id": "vers-labo",
+     "type": "secret",
+     "cible": "labo",
+     "zone": [
+      0.02,
+      0.08,
+      0.13,
+      0.8
+     ],
+     "fleche": "secret",
+     "transition": "passage-secret",
+     "note": "tirer le livre rouge : la bibliothèque pivote (seulement une fois le livre trouvé)",
+     "condition": "livre-rouge"
+    },
+    {
+     "id": "recoin-mz-rayonnages",
+     "type": "recoin",
+     "cible": "mz-rayonnages",
+     "zone": [
+      0.4,
+      0.08,
+      0.25,
+      0.35
+     ]
+    },
+    {
+     "id": "recoin-mz-balustrade",
+     "type": "recoin",
+     "cible": "mz-balustrade",
+     "zone": [
+      0.8,
+      0.05,
+      0.2,
+      0.4
+     ]
+    },
+    {
+     "id": "recoin-mz-bibliotheque",
+     "type": "recoin",
+     "cible": "mz-bibliotheque",
+     "zone": [
+      0.02,
+      0.08,
+      0.13,
+      0.8
+     ]
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.02,
+      0.08,
+      0.13,
+      0.8
+     ],
+     "reaction": {
+      "anim": "pivot",
+      "son": "mecanisme"
+     },
+     "note": "Bibliothèque étroite qui pivote quand on tire le livre rouge (passage secret)"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.35,
+      0.05,
+      0.06,
+      0.7
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "roulettes"
+     },
+     "note": "Échelle sur rail qui glisse au toucher d'un bout à l'autre"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.62,
+      0.6,
+      0.1,
+      0.25
+     ],
+     "reaction": {
+      "anim": "vapeur"
+     },
+     "note": "Fauteuil club de cuir craquelé, un plaid écossais et une tasse de thé encore fumante"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.28,
+      0.4,
+      0.05,
+      0.08
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "interrupteur"
+     },
+     "note": "Lampe de banquier verte qu'on peut éteindre et rallumer"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.45,
+      0.88,
+      0.1,
+      0.08
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "papier"
+     },
+     "note": "Partitions éparses sur le tapis ; une s'envole quand on passe"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.75,
+      0.35,
+      0.05,
+      0.1
+     ],
+     "reaction": {
+      "anim": "etat",
+      "son": "papier"
+     },
+     "note": "Une mappemonde roulée qui se déroule toute seule au toucher"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.85,
+      0.2,
+      0.05,
+      0.25
+     ],
+     "reaction": {
+      "anim": "aucun",
+      "son": "harpe-eolienne"
+     },
+     "note": "Une harpe éolienne dans l'encadrement de la balustrade, qui sonne au passage"
+    },
+    {
+     "id": "d-12",
+     "type": "detail",
+     "zone": [
+      0.55,
+      0.45,
+      0.03,
+      0.07
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "metronome"
+     },
+     "note": "Un métronome de bois qui se met en marche au toucher"
+    },
+    {
+     "id": "d-13",
+     "type": "detail",
+     "zone": [
+      0.72,
+      0.25,
+      0.02,
+      0.1
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "diapason"
+     },
+     "note": "Un diapason géant de laiton (qui vibre quand on le touche)"
+    },
+    {
+     "id": "d-14",
+     "type": "detail",
+     "zone": [
+      0.2,
+      0.3,
+      0.05,
+      0.12
+     ],
+     "reaction": {
+      "anim": "scintillement",
+      "son": "violon"
+     },
+     "note": "Un violon sans cordes dans une vitrine, cordes de lumière au toucher"
+    },
+    {
+     "id": "d-15",
+     "type": "detail",
+     "zone": [
+      0.66,
+      0.62,
+      0.02,
+      0.04
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "sable"
+     },
+     "note": "Un sablier de lecture (trois minutes) posé sur l'accoudoir"
+    },
+    {
+     "id": "module-resonance",
+     "type": "module",
+     "module": "resonance",
+     "ouvre": "resonance",
+     "zone": [
+      0.33,
+      0.4,
+      0.09,
+      0.25
+     ],
+     "objet": {
+      "endormi": "modules/mo-resonance-endormi.webp",
+      "eveille": "modules/mo-resonance-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.33,
+       0.4,
+       0.09,
+       0.25
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-resonance-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "respiration",
+      "periode": 20,
+      "note": "Le pavillon exhale de temps en temps un très léger anneau doré et trois notes grésillantes."
+     },
+     "entree": {
+      "crochet": "gramophone",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.0,
+         "duree": 0.8
+        }
+       },
+       {
+        "son": "aiguille"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.6
+       },
+       {
+        "anim": {
+         "type": "ondes",
+         "couleur": "#e8c66a",
+         "duree": 1.2
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "tunnel",
+         "duree": 1.4
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On pose le bras : le disque tourne, une musique de 78 tours grésille et monte, des anneaux dorés sortent du pavillon et passent sur la caméra. La caméra entre dans le pavillon ; sa spirale devient un tunnel doré et vert, au bout la salle de Résonance (espace Écouter)."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "deformation": "tunnel",
+         "duree": 1.0
+        }
+       },
+       {
+        "etat": "eveille"
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "On ressort du pavillon à reculons ; le disque continue à tourner en silence."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "module-lumiere",
+     "type": "porte",
+     "module": "resonance",
+     "ouvre": "resonance#lumiere",
+     "zone": [
+      0.47,
+      0.35,
+      0.14,
+      0.3
+     ],
+     "objet": {
+      "endormi": "modules/mo-lumiere-endormi.webp",
+      "eveille": "modules/mo-lumiere-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.47,
+       0.35,
+       0.14,
+       0.3
+      ]
+     },
+     "images": {
+      "maquette": "modules/mo-lumiere-maquette.webp",
+      "interieur": "modules/mo-lumiere-interieur.webp"
+     },
+     "diorama": true,
+     "appel": {
+      "anim": "rai",
+      "periode": 24,
+      "note": "Un minuscule projecteur balaie le rideau d'un faisceau rose néon, puis s'éteint."
+     },
+     "entree": {
+      "crochet": "jeu-d-orgue",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.0,
+         "duree": 0.8
+        }
+       },
+       {
+        "anim": {
+         "type": "sprite",
+         "calque": "manettes",
+         "duree": 0.8
+        }
+       },
+       {
+        "son": "manettes"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.6
+       },
+       {
+        "plongee": {
+         "image": "maquette",
+         "passage": "peint-maquette",
+         "deformation": "cadre-scene",
+         "duree": 1.0
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "duree": 1.0
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On pousse les manettes : elles montent une à une avec un clic, la rampe s'allume, le rideau se colore, puis s'ouvre ; des faisceaux balaient. On plonge dans la scène qui passe du papier peint à la maquette (D) et grandit jusqu'à ce que le cadre de scène devienne le bord de l'écran, puis l'espace Éclairer de Résonance."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "maquette",
+         "duree": 0.8
+        }
+       },
+       {
+        "etat": "endormi",
+        "duree": 0.8
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "Le rideau se referme devant nous pendant qu'on recule."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "module-sillage",
+     "type": "porte",
+     "module": "resonance",
+     "ouvre": "resonance#sillage",
+     "zone": [
+      0.64,
+      0.45,
+      0.1,
+      0.25
+     ],
+     "objet": {
+      "endormi": "modules/mo-sillage-endormi.webp",
+      "eveille": "modules/mo-sillage-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.64,
+       0.45,
+       0.1,
+       0.25
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-sillage-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "balancier",
+      "periode": 18,
+      "note": "Un pendule frémit tout seul et la plume tremble au-dessus de la feuille."
+     },
+     "entree": {
+      "crochet": "harmonographe",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.2,
+         "duree": 0.8
+        }
+       },
+       {
+        "anim": {
+         "type": "balancier",
+         "duree": 1.0
+        }
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.5
+       },
+       {
+        "anim": {
+         "type": "trace",
+         "couleur": "#e8c66a",
+         "duree": 1.2
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "duree": 1.2
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On lâche les pendules : ils oscillent, la plume trace en encre dorée une rosace qui se met à luire et à danser. La caméra plonge vers la feuille, la rosace remplit l'écran et s'anime : on est dans les visions (identité de Sillage, vert sombre et doré)."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "duree": 1.0
+        }
+       },
+       {
+        "etat": "endormi",
+        "duree": 1.5
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "La rosace se fige et redevient encre sur papier ; les pendules ralentissent."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "futur-instruments",
+     "type": "futur",
+     "module": "futur:instruments",
+     "zone": [
+      0.78,
+      0.35,
+      0.07,
+      0.35
+     ],
+     "objet": {
+      "endormi": "modules/fu-instruments-endormi.webp"
+     },
+     "reaction": {
+      "anim": "scintillement",
+      "retour": 2.5,
+      "note": "Une note étrange (comme un thérémine) quand on approche le doigt ; le drap vibre."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "Le drap s'envole : un orchestre d'instruments impossibles qui jouent quand on penche, secoue ou souffle sur l'appareil."
+    },
+    {
+     "id": "futur-biotope",
+     "type": "futur",
+     "module": "futur:biotope",
+     "zone": [
+      0.2,
+      0.45,
+      0.08,
+      0.25
+     ],
+     "objet": {
+      "endormi": "modules/fu-biotope-endormi.webp",
+      "reaction": "modules/fu-biotope-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Une page se soulève et une petite fougère pousse hors du livre puis se rétracte ; chant d'oiseau lointain."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": true,
+     "entreeFuture": "Le grimoire s'ouvre : chaque page est un mètre carré en maquette pop-up (D) qu'on suit au fil des saisons."
+    }
+   ],
+   "animations": [
+    {
+     "type": "poussiere",
+     "zone": [
+      0.18,
+      0.2,
+      0.2,
+      0.4
+     ],
+     "densite": 30,
+     "couleur": "#e8f0c0",
+     "note": "poussière dans la lampe verte"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.3,
+      0.45,
+      0,
+      0
+     ],
+     "rayon": 0.06,
+     "couleur": "#9fe0a0",
+     "vacillement": 0.05,
+     "note": "lampe de banquier"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.08,
+      0.5,
+      0,
+      0
+     ],
+     "rayon": 0.04,
+     "couleur": "#5fff9a",
+     "vacillement": 0.3,
+     "seulementReveler": true,
+     "note": "fil de lumière verte aux jointures de la bibliothèque secrète"
+    },
+    {
+     "type": "trajet",
+     "zone": [
+      0.35,
+      0.05,
+      0.4,
+      0.2
+     ],
+     "calque": "mz-livres-volants",
+     "chemin": [
+      [
+       0.4,
+       0.15
+      ],
+      [
+       0.55,
+       0.08
+      ],
+      [
+       0.7,
+       0.14
+      ]
+     ],
+     "periode": 30,
+     "rare": true,
+     "note": "un livre s'envole d'une étagère et va se ranger ailleurs"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.92,
+      0.15,
+      0,
+      0
+     ],
+     "rayon": 0.08,
+     "couleur": "#ffd890",
+     "vacillement": 0.15,
+     "note": "le lustre de la grande salle, en contrebas"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "mz-rayonnages",
+     "nom": "Les rayonnages",
+     "fichier": "mezzanine/mz-recoin-rayonnages.webp",
+     "depuis": [
+      0.4,
+      0.08,
+      0.25,
+      0.35
+     ],
+     "points": [
+      {
+       "id": "respire",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.3,
+        0.12,
+        0.3
+       ],
+       "reaction": {
+        "anim": "respiration",
+        "son": "ronflement-doux"
+       },
+       "bulle": "Ce livre respire. Il dort."
+      },
+      {
+       "id": "plume",
+       "type": "detail",
+       "zone": [
+        0.65,
+        0.4,
+        0.1,
+        0.3
+       ],
+       "reaction": {
+        "anim": "sprite",
+        "son": "plume"
+       },
+       "bulle": "La plume écrit toute seule… des petits dessins."
+      },
+      {
+       "id": "cadenas",
+       "type": "detail",
+       "zone": [
+        0.82,
+        0.3,
+        0.12,
+        0.3
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "grondement-doux"
+       },
+       "bulle": "Ce livre gronde quand on approche."
+      }
+     ]
+    },
+    {
+     "id": "mz-balustrade",
+     "nom": "Par-dessus la balustrade",
+     "fichier": "mezzanine/mz-recoin-balustrade.webp",
+     "depuis": [
+      0.8,
+      0.05,
+      0.2,
+      0.4
+     ],
+     "points": [
+      {
+       "id": "lustre",
+       "type": "detail",
+       "zone": [
+        0.35,
+        0.2,
+        0.25,
+        0.35
+       ],
+       "reaction": {
+        "anim": "flamme",
+        "son": "souffle"
+       },
+       "bulle": "Souffle : les bougies vacillent."
+      },
+      {
+       "id": "crocodile",
+       "type": "detail",
+       "zone": [
+        0.1,
+        0.6,
+        0.35,
+        0.2
+       ],
+       "reaction": {
+        "anim": "scintillement"
+       },
+       "bulle": "Vu d'en haut, le crocodile a une étoile peinte sur le dos."
+      }
+     ]
+    },
+    {
+     "id": "mz-bibliotheque",
+     "nom": "La bibliothèque étroite",
+     "fichier": "mezzanine/mz-recoin-livre-rouge.webp",
+     "depuis": [
+      0.02,
+      0.08,
+      0.13,
+      0.8
+     ],
+     "points": [
+      {
+       "id": "livre-rouge",
+       "type": "secret-declencheur",
+       "zone": [
+        0.4,
+        0.25,
+        0.15,
+        0.5
+       ],
+       "reaction": {
+        "anim": "pivot",
+        "son": "mecanisme"
+       },
+       "bulle": "Tu tires le livre rouge… clac !",
+       "drapeau": "livre-rouge"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grenier",
+   "nom": "Le grenier-observatoire",
+   "largeur": 1,
+   "lumiere": "Nuit : grand rectangle de lumière de lune bleu argent par la lucarne, Voie lactée ; lampe tempête dorée sur la table de météo ; étincelles bleues de la machine ; reflets sur le laiton du télescope.",
+   "son": {
+    "ambiance": "grenier",
+    "note": "Vent sur les tuiles, charpente qui craque, girouette du toit qui grince, chouette lointaine, un crépitement électrique faible (la machine à étincelles), et le silence profond du ciel quand on approche de la lucarne."
+   },
+   "calques": [
+    {
+     "id": "gr-plaque",
+     "fichier": "grenier/gr-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "gr-orrery",
+     "fichier": "grenier/gr-orrery.webp",
+     "zone": [
+      0.6,
+      0.0,
+      0.18,
+      0.22
+     ],
+     "parallaxe": 1.03,
+     "role": "rotation",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "gr-anemometre",
+     "fichier": "grenier/gr-anemometre.webp",
+     "zone": [
+      0.04,
+      0.34,
+      0.05,
+      0.1
+     ],
+     "parallaxe": 1.0,
+     "role": "rotation",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "gr-toile",
+     "fichier": "grenier/gr-toile.webp",
+     "zone": [
+      0.82,
+      0.0,
+      0.18,
+      0.25
+     ],
+     "parallaxe": 1.2,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-escalier",
+     "type": "lien",
+     "cible": "escalier",
+     "zone": [
+      0.4,
+      0.85,
+      0.2,
+      0.15
+     ],
+     "fleche": "bas",
+     "transition": "escalier",
+     "note": "redescendre par la trappe"
+    },
+    {
+     "id": "recoin-gr-table",
+     "type": "recoin",
+     "cible": "gr-table",
+     "zone": [
+      0.05,
+      0.38,
+      0.25,
+      0.25
+     ]
+    },
+    {
+     "id": "recoin-gr-malle",
+     "type": "recoin",
+     "cible": "gr-malle",
+     "zone": [
+      0.7,
+      0.65,
+      0.15,
+      0.2
+     ]
+    },
+    {
+     "id": "recoin-gr-lucarne",
+     "type": "recoin",
+     "cible": "gr-lucarne",
+     "zone": [
+      0.38,
+      0.08,
+      0.24,
+      0.42
+     ]
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.6,
+      0.0,
+      0.18,
+      0.22
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "engrenages"
+     },
+     "note": "Système solaire mécanique : au toucher il accélère et le soleil s'allume"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.7,
+      0.4,
+      0.06,
+      0.35
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "tissu"
+     },
+     "note": "Mannequin de couture habillé d'une veste à boutons de laiton et d'un nœud papillon"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.78,
+      0.25,
+      0.15,
+      0.12
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "corde"
+     },
+     "note": "Hamac entre deux poutres où dort un livre ouvert"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.88,
+      0.55,
+      0.08,
+      0.25
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "grincement"
+     },
+     "note": "Un fauteuil à bascule qui se balance seul quand le vent souffle"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.3,
+      0.55,
+      0.04,
+      0.08
+     ],
+     "reaction": {
+      "anim": "rotation"
+     },
+     "note": "Un globe lunaire de plâtre, cratères en relief"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.25,
+      0.05,
+      0.05,
+      0.1
+     ],
+     "reaction": {
+      "anim": "oscillation"
+     },
+     "note": "Une montgolfière miniature de papier suspendue à la charpente"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.92,
+      0.45,
+      0.06,
+      0.1
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "radio-espace"
+     },
+     "note": "Un vieux poste de radio à lampes, il capte des sons de l'espace au toucher"
+    },
+    {
+     "id": "module-nimbus",
+     "type": "module",
+     "module": "nimbus",
+     "ouvre": "nimbus",
+     "zone": [
+      0.18,
+      0.4,
+      0.06,
+      0.1
+     ],
+     "objet": {
+      "endormi": "modules/mo-nimbus-endormi.webp",
+      "eveille": "modules/mo-nimbus-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.18,
+       0.4,
+       0.06,
+       0.1
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-nimbus-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "etincelles",
+      "periode": 30,
+      "note": "Toutes les 30 s, un minuscule éclair silencieux dans la boule, puis un grondement très faible."
+     },
+     "entree": {
+      "crochet": "boule-a-neige",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 3.0,
+         "duree": 0.8
+        }
+       },
+       {
+        "geste": {
+         "type": "secouer",
+         "attenteMax": 2.5
+        }
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.4
+       },
+       {
+        "anim": {
+         "type": "flocons",
+         "duree": 1.0
+        }
+       },
+       {
+        "son": "tonnerre-lointain"
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "verre",
+         "duree": 1.2
+        }
+       },
+       {
+        "voile": {
+         "couleur": "#ffffff",
+         "duree": 0.15
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On secoue : toucher, ou vraie secousse de l'appareil (accéléromètre). La neige tourbillonne, le nuage grossit et gronde. La caméra traverse le verre (reflet courbe qui s'étire), on se retrouve sous le nuage devenu immense ; un éclair blanc, et le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "deformation": "verre",
+         "duree": 1.0
+        }
+       },
+       {
+        "anim": {
+         "type": "flocons",
+         "duree": 3
+        }
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "On ressort par le verre ; la neige retombe lentement dans la boule."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "module-egide",
+     "type": "porte",
+     "module": "nimbus",
+     "ouvre": "nimbus#egide",
+     "zone": [
+      0.27,
+      0.45,
+      0.09,
+      0.15
+     ],
+     "objet": {
+      "endormi": "modules/mo-egide-endormi.webp",
+      "eveille": "modules/mo-egide-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.27,
+       0.45,
+       0.09,
+       0.15
+      ]
+     },
+     "images": {
+      "maquette": "modules/mo-egide-maquette.webp",
+      "interieur": "modules/mo-egide-interieur.webp"
+     },
+     "diorama": true,
+     "appel": {
+      "anim": "etincelles",
+      "periode": 20,
+      "note": "Une petite étincelle bleue claque entre les sphères ; le robot de fer-blanc tourne la tête."
+     },
+     "entree": {
+      "crochet": "wimshurst",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.2,
+         "duree": 0.7
+        }
+       },
+       {
+        "geste": {
+         "type": "tourner",
+         "attenteMax": 2.5
+        }
+       },
+       {
+        "anim": {
+         "type": "rotation",
+         "calque": "eveille",
+         "acceleration": true,
+         "duree": 1.2
+        }
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.3
+       },
+       {
+        "voile": {
+         "couleur": "#dfe8ff",
+         "duree": 0.2
+        }
+       },
+       {
+        "son": "tonnerre"
+       },
+       {
+        "plongee": {
+         "image": "maquette",
+         "passage": "peint-maquette",
+         "duree": 0.6
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "duree": 1.0
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On tourne la manivelle (geste circulaire, ou toucher) : les disques accélèrent en ronronnant, les étincelles grandissent, les jouets tremblent ; un arc éclatant jaillit entre les sphères, flash blanc-bleu. Dans le flash, l'établi devient la cour de ferraille en maquette (D) ; tonnerre, la caméra descend au ras du plancher mouillé, et l'espace Égide de Nimbus s'ouvre directement."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "voile": {
+         "couleur": "#dfe8ff",
+         "duree": 0.15
+        }
+       },
+       {
+        "sortie": {
+         "image": "maquette",
+         "duree": 0.7
+        }
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "Crépitement ; on remonte de la maquette à l'établi. Les jouets fument un peu, et l'un d'eux a changé de place."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "module-asteria",
+     "type": "module",
+     "module": "asteria",
+     "ouvre": "asteria",
+     "zone": [
+      0.45,
+      0.38,
+      0.1,
+      0.4
+     ],
+     "objet": {
+      "endormi": "modules/mo-asteria-endormi.webp",
+      "eveille": "modules/mo-asteria-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.45,
+       0.38,
+       0.1,
+       0.4
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-asteria-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "reflet",
+      "periode": 25,
+      "note": "Une étoile filante traverse la lucarne et se reflète en éclair sur le laiton du tube."
+     },
+     "entree": {
+      "crochet": "telescope",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.0,
+         "duree": 0.8
+        }
+       },
+       {
+        "anim": {
+         "type": "trajet",
+         "calque": "capuchon",
+         "duree": 0.7
+        }
+       },
+       {
+        "son": "capuchon"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.9
+       },
+       {
+        "iris": {
+         "sens": "ferme",
+         "duree": 0.8
+        }
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "iris",
+         "duree": 1.4
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On ôte le capuchon : il tombe et roule sur le plancher. Le tube se lève lentement vers le ciel. La caméra va à l'oculaire : un iris circulaire se referme sur l'oculaire, et dans ce rond les étoiles se rapprochent (zoom stellaire), puis le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "iris": {
+         "sens": "ouvre",
+         "duree": 0.8
+        }
+       },
+       {
+        "etat": "eveille"
+       },
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ],
+      "note": "L'iris s'ouvre depuis l'oculaire ; la lunette reste pointée vers le ciel."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "futur-ombres",
+     "type": "futur",
+     "module": "futur:ombres",
+     "zone": [
+      0.7,
+      0.2,
+      0.15,
+      0.35
+     ],
+     "objet": {
+      "endormi": "modules/fu-ombres-endormi.webp",
+      "reaction": "modules/fu-ombres-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "La lanterne s'allume un instant et une ombre de lapin bondit sur le drap."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": true,
+     "entreeFuture": "Le drap devient un théâtre d'ombres en papier découpé (D) dans lequel on entre."
+    },
+    {
+     "id": "futur-perspectives",
+     "type": "futur",
+     "module": "futur:perspectives",
+     "zone": [
+      0.58,
+      0.55,
+      0.07,
+      0.12
+     ],
+     "objet": {
+      "endormi": "modules/fu-perspectives-endormi.webp",
+      "reaction": "modules/fu-perspectives-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Dans le miroir, l'image déformée se redresse un instant en papillon."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On entre dans le miroir : couloirs d'illusions, chambre où l'on rétrécit et grandit."
+    }
+   ],
+   "animations": [
+    {
+     "type": "ciel",
+     "zone": [
+      0.38,
+      0.08,
+      0.24,
+      0.42
+     ],
+     "etoiles": 200,
+     "filantes": 0.05,
+     "voieLactee": true,
+     "note": "ciel vivant dans la lucarne (sous la plaque)"
+    },
+    {
+     "type": "rai",
+     "zone": [
+      0.36,
+      0.1,
+      0.3,
+      0.8
+     ],
+     "angle": 12,
+     "couleur": "#b8ccff",
+     "force": 0.3,
+     "note": "lune par la lucarne"
+    },
+    {
+     "type": "rotation",
+     "zone": [
+      0.6,
+      0.0,
+      0.18,
+      0.22
+     ],
+     "calque": "gr-orrery",
+     "pivot": [
+      0.69,
+      0.11
+     ],
+     "vitesse": 2,
+     "parties": "planetes",
+     "note": "les planètes tournent lentement (le moteur peut animer chaque planète si la découpe les sépare ; sinon une rotation douce du tout)"
+    },
+    {
+     "type": "rotation",
+     "zone": [
+      0.04,
+      0.34,
+      0.05,
+      0.1
+     ],
+     "calque": "gr-anemometre",
+     "pivot": [
+      0.065,
+      0.37
+     ],
+     "vitesse": 40,
+     "aleatoire": true,
+     "note": "anémomètre qui tourne par rafales"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.1,
+      0.4,
+      0,
+      0
+     ],
+     "rayon": 0.06,
+     "couleur": "#ffc870",
+     "vacillement": 0.2,
+     "note": "lampe tempête"
+    },
+    {
+     "type": "scintillement",
+     "zone": [
+      0.82,
+      0.0,
+      0.18,
+      0.25
+     ],
+     "nombre": 12,
+     "couleur": "#ffffff",
+     "note": "rosée de la toile"
+    },
+    {
+     "type": "poussiere",
+     "zone": [
+      0.38,
+      0.2,
+      0.25,
+      0.6
+     ],
+     "densite": 40,
+     "couleur": "#cfdcff",
+     "note": "poussière dans la lune"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "gr-table",
+     "nom": "La table de météo",
+     "fichier": "grenier/gr-recoin-table.webp",
+     "depuis": [
+      0.05,
+      0.38,
+      0.25,
+      0.25
+     ],
+     "points": [
+      {
+       "id": "barometre",
+       "type": "detail",
+       "zone": [
+        0.15,
+        0.25,
+        0.15,
+        0.3
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "tic"
+       },
+       "bulle": "L'aiguille du baromètre tremble : orage en vue."
+      },
+      {
+       "id": "fulgurite",
+       "type": "detail",
+       "zone": [
+        0.7,
+        0.35,
+        0.12,
+        0.3
+       ],
+       "reaction": {
+        "anim": "etincelles",
+        "son": "crepitement"
+       },
+       "bulle": "Une étincelle court dans le verre de foudre."
+      }
+     ]
+    },
+    {
+     "id": "gr-malle",
+     "nom": "La malle aux souvenirs",
+     "fichier": "grenier/gr-recoin-malle.webp",
+     "depuis": [
+      0.7,
+      0.65,
+      0.15,
+      0.2
+     ],
+     "points": [
+      {
+       "id": "cape",
+       "type": "detail",
+       "zone": [
+        0.1,
+        0.2,
+        0.3,
+        0.4
+       ],
+       "reaction": {
+        "anim": "scintillement",
+        "son": "froissement"
+       },
+       "bulle": "La cape est douce comme la nuit."
+      },
+      {
+       "id": "carte",
+       "type": "detail",
+       "zone": [
+        0.5,
+        0.45,
+        0.25,
+        0.25
+       ],
+       "reaction": {
+        "anim": "scintillement",
+        "son": "papier"
+       },
+       "bulle": "Une croix rouge sur la carte… dans la cave ?"
+      }
+     ]
+    },
+    {
+     "id": "gr-lucarne",
+     "nom": "Par la lucarne",
+     "fichier": "grenier/gr-recoin-lucarne.webp",
+     "depuis": [
+      0.38,
+      0.08,
+      0.24,
+      0.42
+     ],
+     "points": [
+      {
+       "id": "girouette",
+       "type": "detail",
+       "zone": [
+        0.6,
+        0.3,
+        0.1,
+        0.2
+       ],
+       "reaction": {
+        "anim": "rotation",
+        "son": "grincement"
+       },
+       "bulle": "La girouette tourne et montre la boutique."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reserve",
+   "nom": "L'arrière-boutique",
+   "largeur": 1,
+   "lumiere": "Pénombre : deux lampes tempête dorées, lueur verte et bleue de la serre derrière la porte vitrée, rai de lune par une lucarne grillagée.",
+   "son": {
+    "ambiance": "reserve",
+    "note": "Bois qui travaille, paille qui craque, une caisse qui gratte de l'intérieur, le monte-charge qui cliquette, pluie sur la verrière de la serre au fond."
+   },
+   "calques": [
+    {
+     "id": "re-plaque",
+     "fichier": "reserve/re-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "re-drap",
+     "fichier": "reserve/re-drap.webp",
+     "zone": [
+      0.08,
+      0.5,
+      0.16,
+      0.32
+     ],
+     "parallaxe": 1.12,
+     "role": "rideau",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "re-caisse",
+     "fichier": "reserve/re-caisse.webp",
+     "zone": [
+      0.7,
+      0.62,
+      0.12,
+      0.18
+     ],
+     "parallaxe": 1.15,
+     "role": "oscillation",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-grande-salle",
+     "type": "lien",
+     "cible": "grande-salle",
+     "zone": [
+      0.0,
+      0.25,
+      0.08,
+      0.6
+     ],
+     "fleche": "gauche",
+     "transition": "fondu",
+     "note": "retour derrière le comptoir"
+    },
+    {
+     "id": "vers-serre",
+     "type": "lien",
+     "cible": "serre",
+     "zone": [
+      0.42,
+      0.22,
+      0.16,
+      0.5
+     ],
+     "fleche": "porte",
+     "transition": "fondu-vert",
+     "note": "pousser la porte vitrée de la serre"
+    },
+    {
+     "id": "recoin-re-etabli",
+     "type": "recoin",
+     "cible": "re-etabli",
+     "zone": [
+      0.75,
+      0.35,
+      0.25,
+      0.3
+     ]
+    },
+    {
+     "id": "recoin-re-caisses",
+     "type": "recoin",
+     "cible": "re-caisses",
+     "zone": [
+      0.3,
+      0.55,
+      0.25,
+      0.3
+     ]
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.08,
+      0.5,
+      0.16,
+      0.32
+     ],
+     "reaction": {
+      "anim": "rideau",
+      "son": "souffle"
+     },
+     "note": "Fauteuil sous un drap qui ondule comme un fantôme timide ; au toucher il se soulève et retombe"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.7,
+      0.62,
+      0.12,
+      0.18
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "grattements"
+     },
+     "note": "Caisse percée de trous qui tressaute et gratte"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.88,
+      0.15,
+      0.1,
+      0.6
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "monte-charge"
+     },
+     "note": "Monte-charge à grille de fer : au toucher il monte d'un étage et redescend vide"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.25,
+      0.25,
+      0.08,
+      0.45
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "cintres"
+     },
+     "note": "Malle-cabine debout, entrouverte : des cintres qui se balancent"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.62,
+      0.75,
+      0.05,
+      0.1
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "roule"
+     },
+     "note": "Tonneau de pommes ; une pomme roule au toucher"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.3,
+      0.7,
+      0.07,
+      0.12
+     ],
+     "reaction": {
+      "anim": "rotation",
+      "son": "coffre-fort"
+     },
+     "note": "Un vieux coffre-fort à cadran sans chiffres (fermé, il cliquette)"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.55,
+      0.3,
+      0.06,
+      0.2
+     ],
+     "reaction": {
+      "anim": "etat"
+     },
+     "note": "Un miroir couvert d'un drap ; au toucher le drap glisse : la pièce s'y reflète… sans toi"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.48,
+      0.35,
+      0.04,
+      0.08
+     ],
+     "reaction": {
+      "anim": "scintillement"
+     },
+     "note": "Porte vitrée de la serre embuée, une main de buée dessinée dessus"
+    },
+    {
+     "id": "futur-chimiste",
+     "type": "futur",
+     "module": "futur:chimiste",
+     "zone": [
+      0.4,
+      0.6,
+      0.14,
+      0.22
+     ],
+     "objet": {
+      "endormi": "modules/fu-chimiste-endormi.webp",
+      "reaction": "modules/fu-chimiste-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Le couvercle se soulève d'un cheveu, une bouffée de fumée colorée s'échappe, « pop »."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On brise les cachets : le coffret se déplie en dizaines de tiroirs et d'étagères comme un escalier de verrerie."
+    }
+   ],
+   "animations": [
+    {
+     "type": "lueur",
+     "zone": [
+      0.5,
+      0.4,
+      0,
+      0
+     ],
+     "rayon": 0.12,
+     "couleur": "#7fe0a8",
+     "vacillement": 0.05,
+     "note": "lueur de la serre"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.22,
+      0.35,
+      0,
+      0
+     ],
+     "rayon": 0.05,
+     "couleur": "#ffc070",
+     "vacillement": 0.25,
+     "note": "lampe tempête"
+    },
+    {
+     "type": "rideau",
+     "zone": [
+      0.08,
+      0.5,
+      0.16,
+      0.32
+     ],
+     "calque": "re-drap",
+     "amplitude": 0.004,
+     "periode": 6,
+     "note": "le drap respire"
+    },
+    {
+     "type": "oscillation",
+     "zone": [
+      0.7,
+      0.62,
+      0.12,
+      0.18
+     ],
+     "calque": "re-caisse",
+     "axe": "x",
+     "amplitude": 0.002,
+     "periode": 0.12,
+     "salves": 30,
+     "note": "la caisse tressaute"
+    },
+    {
+     "type": "poussiere",
+     "zone": [
+      0.3,
+      0.0,
+      0.15,
+      0.6
+     ],
+     "densite": 30,
+     "couleur": "#cfdcff",
+     "note": "poussière dans le rai de lune"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "re-etabli",
+     "nom": "L'établi du restaurateur",
+     "fichier": "reserve/re-recoin-etabli.webp",
+     "depuis": [
+      0.75,
+      0.35,
+      0.25,
+      0.3
+     ],
+     "points": [
+      {
+       "id": "oiseau",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.3,
+        0.3,
+        0.35
+       ],
+       "reaction": {
+        "anim": "trajet",
+        "son": "engrenages"
+       },
+       "bulle": "Les engrenages se remettent en place tout seuls… presque."
+      }
+     ]
+    },
+    {
+     "id": "re-caisses",
+     "nom": "Les caisses arrivées",
+     "fichier": "reserve/re-recoin-caisses.webp",
+     "depuis": [
+      0.3,
+      0.55,
+      0.25,
+      0.3
+     ],
+     "points": [
+      {
+       "id": "paille",
+       "type": "detail",
+       "zone": [
+        0.4,
+        0.5,
+        0.25,
+        0.3
+       ],
+       "reaction": {
+        "anim": "oscillation",
+        "son": "paille"
+       },
+       "bulle": "Quelque chose a bougé dans la paille."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "serre",
+   "nom": "La serre de l'arrière-cour",
+   "largeur": 1,
+   "lumiere": "Nuit verte et bleue : lune voilée par le toit de verre, reflets mouillés, une petite lampe à huile sur la table de rempotage ; reflets de l'eau du bassin sur les feuilles.",
+   "son": {
+    "ambiance": "serre",
+    "note": "Pluie sur la verrière (le son le plus enveloppant de la boutique), gouttes qui tombent des feuilles dans le bassin, grenouille lointaine dehors, craquement de la fonte."
+   },
+   "calques": [
+    {
+     "id": "sr-plaque",
+     "fichier": "serre/sr-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "sr-feuilles-g",
+     "fichier": "serre/sr-feuilles-g.webp",
+     "zone": [
+      0.0,
+      0.2,
+      0.16,
+      0.8
+     ],
+     "parallaxe": 1.3,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "sr-feuilles-d",
+     "fichier": "serre/sr-feuilles-d.webp",
+     "zone": [
+      0.86,
+      0.0,
+      0.14,
+      0.7
+     ],
+     "parallaxe": 1.3,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-reserve",
+     "type": "lien",
+     "cible": "reserve",
+     "zone": [
+      0.0,
+      0.25,
+      0.1,
+      0.6
+     ],
+     "fleche": "gauche",
+     "transition": "fondu",
+     "note": "retour dans l'arrière-boutique"
+    },
+    {
+     "id": "recoin-sr-bassin",
+     "type": "recoin",
+     "cible": "sr-bassin",
+     "zone": [
+      0.36,
+      0.65,
+      0.28,
+      0.18
+     ]
+    },
+    {
+     "id": "recoin-sr-pots",
+     "type": "recoin",
+     "cible": "sr-pots",
+     "zone": [
+      0.66,
+      0.5,
+      0.22,
+      0.25
+     ]
+    },
+    {
+     "id": "d-3",
+     "type": "detail",
+     "zone": [
+      0.25,
+      0.75,
+      0.05,
+      0.08
+     ],
+     "reaction": {
+      "anim": "gouttes",
+      "son": "goutte"
+     },
+     "note": "Arrosoir de cuivre qui verse une goutte au toucher"
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.15,
+      0.15,
+      0.08,
+      0.15
+     ],
+     "reaction": {
+      "anim": "scintillement"
+     },
+     "note": "Vitres embuées où apparaît un dessin d'étoile au toucher"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.55,
+      0.0,
+      0.03,
+      0.3
+     ],
+     "reaction": {
+      "anim": "oscillation"
+     },
+     "note": "Une liane qui se déroule lentement du toit"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.1,
+      0.45,
+      0.05,
+      0.1
+     ],
+     "reaction": {
+      "anim": "gouttes",
+      "son": "glouglou"
+     },
+     "note": "Une fontaine murale en tête de lion qui crachote"
+    },
+    {
+     "id": "module-aquareve",
+     "type": "module",
+     "module": "aquareve",
+     "ouvre": "aquareve",
+     "zone": [
+      0.5,
+      0.5,
+      0.1,
+      0.25
+     ],
+     "objet": {
+      "endormi": "modules/mo-aquareve-endormi.webp",
+      "eveille": "modules/mo-aquareve-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.5,
+       0.5,
+       0.1,
+       0.25
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-aquareve-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "oscillation",
+      "periode": 20,
+      "note": "Le martin-pêcheur tourne la tête vers toi ; un reflet bleu passe sur ses plumes de bois."
+     },
+     "entree": {
+      "crochet": "martin-pecheur",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.2,
+         "duree": 0.8
+        }
+       },
+       {
+        "anim": {
+         "type": "trajet",
+         "calque": "oiseau",
+         "sens": "bas",
+         "duree": 0.5
+        }
+       },
+       {
+        "son": "plouf"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.5
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "encre",
+         "duree": 1.4
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "Le martin-pêcheur plonge dans le bocal : éclaboussure, une goutte de bleu s'épanouit en volutes. La caméra entre dans les volutes de pigment qui se posent sur la page : le module s'ouvre sur sa première page."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "deformation": "encre",
+         "duree": 1.0
+        }
+       },
+       {
+        "etat": "endormi",
+        "duree": 0.6
+       },
+       {
+        "dezoom": {
+         "duree": 0.6
+        }
+       }
+      ],
+      "note": "Les couleurs se rétractent en une goutte ; le martin-pêcheur ressort, s'ébroue et se perche à nouveau."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "futur-lucioles",
+     "type": "futur",
+     "module": "futur:lucioles",
+     "zone": [
+      0.78,
+      0.25,
+      0.05,
+      0.12
+     ],
+     "objet": {
+      "endormi": "modules/fu-lucioles-endormi.webp",
+      "reaction": "modules/fu-lucioles-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Une seule lueur s'allume dedans, clignote trois fois, s'éteint."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On ôte le bouchon : les lueurs s'échappent et la serre devient une prairie de nuit."
+    }
+   ],
+   "animations": [
+    {
+     "type": "pluie",
+     "zone": [
+      0,
+      0,
+      1,
+      0.45
+     ],
+     "intensite": 0.6,
+     "surVitre": true,
+     "note": "gouttes qui ruissellent sur les vitres"
+    },
+    {
+     "type": "ondulation",
+     "zone": [
+      0.36,
+      0.68,
+      0.28,
+      0.14
+     ],
+     "gouttes": 4,
+     "caustiques": true,
+     "note": "ondes du bassin et reflets"
+    },
+    {
+     "type": "brume",
+     "zone": [
+      0,
+      0.82,
+      1,
+      0.18
+     ],
+     "couleur": "#c8e0d8",
+     "vitesse": 0.01,
+     "note": "brume au sol"
+    },
+    {
+     "type": "oscillation",
+     "zone": [
+      0.0,
+      0.2,
+      0.16,
+      0.8
+     ],
+     "calque": "sr-feuilles-g",
+     "axe": "x",
+     "amplitude": 0.003,
+     "periode": 5,
+     "note": "feuilles qui bougent"
+    },
+    {
+     "type": "gouttes",
+     "zone": [
+      0.4,
+      0.3,
+      0.2,
+      0.4
+     ],
+     "periode": 1.8,
+     "multiple": true,
+     "note": "gouttes qui tombent des feuilles dans le bassin"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.75,
+      0.55,
+      0,
+      0
+     ],
+     "rayon": 0.04,
+     "couleur": "#ffcf80",
+     "vacillement": 0.2,
+     "note": "lampe à huile"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "sr-bassin",
+     "nom": "Le bassin",
+     "fichier": "serre/sr-recoin-bassin.webp",
+     "depuis": [
+      0.36,
+      0.65,
+      0.28,
+      0.18
+     ],
+     "points": [
+      {
+       "id": "lotus",
+       "type": "detail",
+       "zone": [
+        0.55,
+        0.3,
+        0.15,
+        0.2
+       ],
+       "reaction": {
+        "anim": "etat",
+        "son": "carillon"
+       },
+       "bulle": "Le lotus s'ouvre : une lueur dedans."
+      },
+      {
+       "id": "bateau",
+       "type": "detail",
+       "zone": [
+        0.2,
+        0.45,
+        0.15,
+        0.15
+       ],
+       "reaction": {
+        "anim": "trajet",
+        "son": "eau"
+       },
+       "bulle": "Le bateau de papier fait le tour du bassin."
+      }
+     ]
+    },
+    {
+     "id": "sr-pots",
+     "nom": "La table de rempotage",
+     "fichier": "serre/sr-recoin-pots.webp",
+     "depuis": [
+      0.66,
+      0.5,
+      0.22,
+      0.25
+     ],
+     "points": [
+      {
+       "id": "spirale",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.2,
+        0.2,
+        0.4
+       ],
+       "reaction": {
+        "anim": "regard",
+        "son": "froissement"
+       },
+       "bulle": "La plante suit ton doigt."
+      },
+      {
+       "id": "cloche",
+       "type": "detail",
+       "zone": [
+        0.65,
+        0.35,
+        0.15,
+        0.3
+       ],
+       "reaction": {
+        "anim": "etat",
+        "son": "pousse"
+       },
+       "bulle": "Sous la cloche, la pousse grandit d'un coup."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cave",
+   "nom": "La cave voûtée",
+   "largeur": 1,
+   "lumiere": "Froide et humide : torches dorées, lueur bleue du hublot qui ondule sur la voûte, champignons phosphorescents verts, fil de lumière dorée tout au fond de l'escalier (la porte).",
+   "son": {
+    "ambiance": "cave",
+    "note": "Gouttes qui tombent avec écho, eau lourde contre le hublot (sourde), torches qui claquent, chaudière qui craque en refroidissant, chant de baleine très lointain derrière le hublot (rare)."
+   },
+   "calques": [
+    {
+     "id": "ca-plaque",
+     "fichier": "cave/ca-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "ca-bouteilles",
+     "fichier": "cave/ca-bouteilles.webp",
+     "zone": [
+      0.0,
+      0.55,
+      0.14,
+      0.4
+     ],
+     "parallaxe": 1.25,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-escalier",
+     "type": "lien",
+     "cible": "escalier",
+     "zone": [
+      0.0,
+      0.1,
+      0.1,
+      0.45
+     ],
+     "fleche": "haut",
+     "transition": "escalier",
+     "note": "remonter"
+    },
+    {
+     "id": "vers-passage",
+     "type": "lien",
+     "cible": "passage",
+     "zone": [
+      0.86,
+      0.45,
+      0.12,
+      0.4
+     ],
+     "fleche": "bas",
+     "transition": "descente",
+     "note": "descendre l'escalier étroit vers la lueur dorée"
+    },
+    {
+     "id": "recoin-ca-hublot",
+     "type": "recoin",
+     "cible": "ca-hublot",
+     "zone": [
+      0.36,
+      0.12,
+      0.28,
+      0.42
+     ]
+    },
+    {
+     "id": "recoin-ca-tonneaux",
+     "type": "recoin",
+     "cible": "ca-tonneaux",
+     "zone": [
+      0.05,
+      0.35,
+      0.25,
+      0.4
+     ]
+    },
+    {
+     "id": "recoin-ca-chaudiere",
+     "type": "recoin",
+     "cible": "ca-chaudiere",
+     "zone": [
+      0.7,
+      0.25,
+      0.15,
+      0.3
+     ]
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.17,
+      0.22,
+      0.03,
+      0.1
+     ],
+     "reaction": {
+      "anim": "flamme",
+      "son": "torche"
+     },
+     "note": "Torches dans des anneaux de fer"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.0,
+      0.0,
+      0.15,
+      0.2
+     ],
+     "reaction": {
+      "anim": "scintillement"
+     },
+     "note": "Toile d'araignée géante en coin de voûte, perlée"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.62,
+      0.15,
+      0.1,
+      0.1
+     ],
+     "reaction": {
+      "anim": "vapeur",
+      "son": "gargouillis"
+     },
+     "note": "Tuyaux de cuivre qui gargouillent au toucher"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.56,
+      0.55,
+      0.04,
+      0.15
+     ],
+     "reaction": {
+      "anim": "gouttes",
+      "son": "pompe"
+     },
+     "note": "Une pompe à bras de fonte qui grince et crache un peu d'eau"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.3,
+      0.0,
+      0.02,
+      0.2
+     ],
+     "reaction": {
+      "anim": "oscillation",
+      "son": "cloche-lointaine"
+     },
+     "note": "Une chaîne qui pend du plafond ; on la tire : une cloche lointaine"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.48,
+      0.7,
+      0.08,
+      0.12
+     ],
+     "reaction": {
+      "anim": "aucun",
+      "son": "mer"
+     },
+     "note": "Un vieux puits couvert d'une planche, on entend la mer dedans"
+    },
+    {
+     "id": "module-abysses",
+     "type": "module",
+     "module": "abysses",
+     "ouvre": "abysses",
+     "zone": [
+      0.45,
+      0.45,
+      0.1,
+      0.25
+     ],
+     "objet": {
+      "endormi": "modules/mo-abysses-endormi.webp",
+      "eveille": "modules/mo-abysses-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.45,
+       0.45,
+       0.1,
+       0.25
+      ]
+     },
+     "images": {
+      "interieur": "modules/mo-abysses-interieur.webp"
+     },
+     "diorama": false,
+     "appel": {
+      "anim": "lueur",
+      "periode": 26,
+      "note": "Une lueur bleue de poisson-lanterne passe derrière le hublot du mur ; quelques bulles montent."
+     },
+     "entree": {
+      "crochet": "scaphandre",
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 1.8,
+         "duree": 0.8
+        }
+       },
+       {
+        "masque": {
+         "forme": "casque",
+         "duree": 1.0
+        }
+       },
+       {
+        "son": "respiration-casque"
+       },
+       {
+        "plongee": {
+         "image": "interieur",
+         "deformation": "eau",
+         "duree": 1.6
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "Le casque se lève et vient vers nous : on « met » le casque. Le cadre se rétrécit en hublot rond de laiton (vignette, buée sur les bords, souffle de respiration). On traverse le hublot du mur : eau, bulles qui montent, descente dans le bleu qui s'assombrit, puis le module."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "sortie": {
+         "image": "interieur",
+         "deformation": "eau",
+         "duree": 1.0
+        }
+       },
+       {
+        "masque": {
+         "forme": "casque",
+         "sens": "ouvre",
+         "duree": 0.8
+        }
+       },
+       {
+        "dezoom": {
+         "duree": 0.6
+        }
+       }
+      ],
+      "note": "Remontée, bulles ; on ôte le casque (le masque s'élargit) et il retourne sur son portant."
+     },
+     "resteEveille": true
+    },
+    {
+     "id": "futur-mycelium",
+     "type": "futur",
+     "module": "futur:mycelium",
+     "zone": [
+      0.18,
+      0.4,
+      0.07,
+      0.15
+     ],
+     "objet": {
+      "endormi": "modules/fu-mycelium-endormi.webp",
+      "reaction": "modules/fu-mycelium-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Les fils blancs luisent un instant comme un réseau qui s'allume, de proche en proche."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "La lumière court dans les fils et nous entraîne sous l'écorce, dans le réseau."
+    },
+    {
+     "id": "futur-vagues",
+     "type": "futur",
+     "module": "futur:vagues",
+     "zone": [
+      0.62,
+      0.68,
+      0.36,
+      0.28
+     ],
+     "objet": {
+      "endormi": "modules/fu-vagues-endormi.webp",
+      "reaction": "modules/fu-vagues-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Une petite vague part de la pale et vient lécher la maquette."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": true,
+     "entreeFuture": "On tourne la manivelle : la caméra plonge au ras de l'eau de la maquette (D), on sculpte les fonds."
+    }
+   ],
+   "animations": [
+    {
+     "type": "ondulation",
+     "zone": [
+      0.3,
+      0.0,
+      0.4,
+      0.35
+     ],
+     "caustiques": true,
+     "couleur": "#3a8ad0",
+     "sur": "voute",
+     "note": "reflets d'eau bleus qui dansent sur la voûte"
+    },
+    {
+     "type": "bulles",
+     "zone": [
+      0.4,
+      0.25,
+      0.2,
+      0.3
+     ],
+     "debit": 0.3,
+     "dansHublot": true,
+     "note": "particules et bulles derrière le hublot"
+    },
+    {
+     "type": "flamme",
+     "zone": [
+      0.1,
+      0.2,
+      0.8,
+      0.2
+     ],
+     "points": [
+      [
+       0.18,
+       0.28
+      ],
+      [
+       0.82,
+       0.26
+      ]
+     ],
+     "taille": 0.02,
+     "note": "torches"
+    },
+    {
+     "type": "gouttes",
+     "zone": [
+      0.25,
+      0.1,
+      0,
+      0
+     ],
+     "periode": 3.1,
+     "note": "goutte de la voûte"
+    },
+    {
+     "type": "ondulation",
+     "zone": [
+      0.6,
+      0.7,
+      0.4,
+      0.3
+     ],
+     "gouttes": 2,
+     "note": "bassin de pierre"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.9,
+      0.6,
+      0,
+      0
+     ],
+     "rayon": 0.03,
+     "couleur": "#ffcf60",
+     "vacillement": 0.05,
+     "note": "fil de lumière dorée au fond de l'escalier"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "ca-hublot",
+     "nom": "Le hublot",
+     "fichier": "cave/ca-recoin-hublot.webp",
+     "depuis": [
+      0.36,
+      0.12,
+      0.28,
+      0.42
+     ],
+     "points": [
+      {
+       "id": "lueur",
+       "type": "detail",
+       "zone": [
+        0.55,
+        0.35,
+        0.15,
+        0.15
+       ],
+       "reaction": {
+        "anim": "lueur",
+        "son": "chant-baleine"
+       },
+       "bulle": "Une lueur passe… et s'arrête devant toi."
+      },
+      {
+       "id": "buee",
+       "type": "detail",
+       "zone": [
+        0.2,
+        0.6,
+        0.15,
+        0.15
+       ],
+       "reaction": {
+        "anim": "scintillement"
+       },
+       "bulle": "Tu dessines dans la buée."
+      }
+     ]
+    },
+    {
+     "id": "ca-tonneaux",
+     "nom": "Les tonneaux",
+     "fichier": "cave/ca-recoin-tonneaux.webp",
+     "depuis": [
+      0.05,
+      0.35,
+      0.25,
+      0.4
+     ],
+     "points": [
+      {
+       "id": "coffre",
+       "type": "detail",
+       "zone": [
+        0.55,
+        0.6,
+        0.2,
+        0.2
+       ],
+       "reaction": {
+        "anim": "etat",
+        "son": "tresor"
+       },
+       "bulle": "La croix de la carte du grenier ! Le coffret contient… une clé en forme d'étoile.",
+       "drapeau": "cle-etoile"
+      },
+      {
+       "id": "message",
+       "type": "detail",
+       "zone": [
+        0.25,
+        0.4,
+        0.15,
+        0.15
+       ],
+       "reaction": {
+        "anim": "scintillement",
+        "son": "bouchon"
+       },
+       "bulle": "Un message dans une bouteille : un dessin de la porte ronde."
+      }
+     ]
+    },
+    {
+     "id": "ca-chaudiere",
+     "nom": "La chaudière",
+     "fichier": "cave/ca-recoin-chaudiere.webp",
+     "depuis": [
+      0.7,
+      0.25,
+      0.15,
+      0.3
+     ],
+     "points": [
+      {
+       "id": "manometre",
+       "type": "detail",
+       "zone": [
+        0.4,
+        0.15,
+        0.15,
+        0.2
+       ],
+       "reaction": {
+        "anim": "vapeur",
+        "son": "soupir"
+       },
+       "bulle": "L'aiguille saute, la chaudière soupire."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "labo",
+   "nom": "Le laboratoire caché",
+   "largeur": 1,
+   "lumiere": "Vert et turquoise phosphorescents (bocaux, écrans) mêlés à la lumière dorée d'une lampe à huile ; éclairs blancs des bobines ; lune bleue par la baie. Quand on tire la grosse manette, tout clignote et vire au blanc une seconde.",
+   "son": {
+    "ambiance": "labo",
+    "note": "Bouillonnements, ronflement électrique, bips des écrans, crépitement des bobines, orage lointain par la baie, une radio des années 50 qui grésille ; un rire de savant fou très bref et comique quand on tire la grosse manette."
+   },
+   "calques": [
+    {
+     "id": "la-plaque",
+     "fichier": "labo/la-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "la-squelette",
+     "fichier": "labo/la-squelette.webp",
+     "zone": [
+      0.62,
+      0.3,
+      0.07,
+      0.45
+     ],
+     "parallaxe": 1.05,
+     "role": "balancier",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "la-bocal",
+     "fichier": "labo/la-bocal.webp",
+     "zone": [
+      0.88,
+      0.55,
+      0.12,
+      0.4
+     ],
+     "parallaxe": 1.28,
+     "role": "avant-plan",
+     "detourage": "fond-blanc"
+    },
+    {
+     "id": "la-arc",
+     "fichier": "labo/la-arc.webp",
+     "zone": [
+      0.4,
+      0.1,
+      0.08,
+      0.12
+     ],
+     "parallaxe": 1.0,
+     "role": "sprite",
+     "detourage": "additif"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-mezzanine",
+     "type": "lien",
+     "cible": "mezzanine",
+     "zone": [
+      0.0,
+      0.2,
+      0.08,
+      0.65
+     ],
+     "fleche": "gauche",
+     "transition": "passage-secret",
+     "note": "redescendre le passage secret"
+    },
+    {
+     "id": "recoin-la-paillasse",
+     "type": "recoin",
+     "cible": "la-paillasse",
+     "zone": [
+      0.32,
+      0.35,
+      0.36,
+      0.25
+     ]
+    },
+    {
+     "id": "recoin-la-console",
+     "type": "recoin",
+     "cible": "la-console",
+     "zone": [
+      0.7,
+      0.2,
+      0.25,
+      0.35
+     ]
+    },
+    {
+     "id": "recoin-la-etagere",
+     "type": "recoin",
+     "cible": "la-etagere",
+     "zone": [
+      0.2,
+      0.18,
+      0.1,
+      0.22
+     ]
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.62,
+      0.3,
+      0.07,
+      0.45
+     ],
+     "reaction": {
+      "anim": "balancier",
+      "son": "claquement-dents"
+     },
+     "note": "Squelette au melon et à l'écharpe qui se dandine et claque des dents au toucher"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.88,
+      0.55,
+      0.12,
+      0.4
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "gresillement"
+     },
+     "note": "Bocal vert où flotte une ampoule allumée, qui grésille"
+    },
+    {
+     "id": "d-6",
+     "type": "detail",
+     "zone": [
+      0.4,
+      0.1,
+      0.08,
+      0.12
+     ],
+     "reaction": {
+      "anim": "etincelles",
+      "son": "arc"
+     },
+     "note": "Arc électrique entre deux sphères, au toucher il zigzague"
+    },
+    {
+     "id": "d-7",
+     "type": "detail",
+     "zone": [
+      0.25,
+      0.12,
+      0.12,
+      0.18
+     ],
+     "reaction": {
+      "anim": "sprite",
+      "son": "craie"
+     },
+     "note": "Tableau noir couvert de schémas sans lettres ; une craie dessine toute seule une spirale"
+    },
+    {
+     "id": "d-8",
+     "type": "detail",
+     "zone": [
+      0.55,
+      0.0,
+      0.03,
+      0.2
+     ],
+     "reaction": {
+      "anim": "balancier"
+     },
+     "note": "Câble au plafond qui se balance avec une ampoule au bout"
+    },
+    {
+     "id": "d-9",
+     "type": "detail",
+     "zone": [
+      0.8,
+      0.45,
+      0.04,
+      0.05
+     ],
+     "reaction": {
+      "anim": "etat",
+      "son": "klaxon"
+     },
+     "note": "Un gros bouton rouge sous un couvercle (le moteur écrit « Ne pas appuyer ») ; on appuie : un drapeau « Bravo » sort"
+    },
+    {
+     "id": "d-10",
+     "type": "detail",
+     "zone": [
+      0.2,
+      0.4,
+      0.03,
+      0.05
+     ],
+     "reaction": {
+      "anim": "lueur"
+     },
+     "note": "Un trou noir dans un bocal (une bille très noire qui avale la lumière autour)"
+    },
+    {
+     "id": "d-11",
+     "type": "detail",
+     "zone": [
+      0.4,
+      0.03,
+      0.2,
+      0.25
+     ],
+     "reaction": {
+      "anim": "trajet",
+      "son": "theremine"
+     },
+     "note": "Baie en ogive : la lune et, une fois, une soucoupe volante qui passe"
+    },
+    {
+     "id": "d-12",
+     "type": "detail",
+     "zone": [
+      0.7,
+      0.55,
+      0.05,
+      0.07
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "radio"
+     },
+     "note": "Une radio des années 50 qui grésille une vieille chanson au toucher"
+    },
+    {
+     "id": "futur-ferrofluide",
+     "type": "futur",
+     "module": "futur:ferrofluide",
+     "zone": [
+      0.38,
+      0.4,
+      0.06,
+      0.1
+     ],
+     "objet": {
+      "endormi": "modules/fu-ferrofluide-endormi.webp",
+      "reaction": "modules/fu-ferrofluide-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Le liquide se hérisse un instant en piquants vers l'aimant, puis s'affaisse ; petit son métallique."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On approche l'aimant du doigt, les piquants suivent, la caméra plonge entre les pointes."
+    },
+    {
+     "id": "futur-microscopes",
+     "type": "futur",
+     "module": "futur:microscopes",
+     "zone": [
+      0.1,
+      0.45,
+      0.14,
+      0.2
+     ],
+     "objet": {
+      "endormi": "modules/fu-microscopes-endormi.webp"
+     },
+     "reaction": {
+      "anim": "scintillement",
+      "retour": 2.5,
+      "note": "La lampe d'un microscope clignote et l'écran rond du gros appareil s'allume en grisé flou, puis s'éteint."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On ôte une cloche, on se penche à l'oculaire : la lumière de la platine monte et on tombe dans une goutte d'eau."
+    },
+    {
+     "id": "futur-moisissures",
+     "type": "futur",
+     "module": "futur:moisissures",
+     "zone": [
+      0.1,
+      0.22,
+      0.1,
+      0.14
+     ],
+     "objet": {
+      "endormi": "modules/fu-moisissures-endormi.webp",
+      "reaction": "modules/fu-moisissures-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Une colonie grandit d'un cran en accéléré, puis se fige."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On allume la lampe chauffante : les jours défilent en accéléré, on plonge dans une boîte."
+    },
+    {
+     "id": "futur-blob",
+     "type": "futur",
+     "module": "futur:blob",
+     "zone": [
+      0.8,
+      0.5,
+      0.12,
+      0.22
+     ],
+     "objet": {
+      "endormi": "modules/fu-blob-endormi.webp",
+      "reaction": "modules/fu-blob-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "La gelée palpite et se colle à la paroi ; la télé grésille."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": true,
+     "entreeFuture": "Le projecteur s'allume : on entre dans le décor en carton d'un film de série Z (D), maquette de ville et soucoupes à ficelles."
+    },
+    {
+     "id": "futur-cristallisation",
+     "type": "futur",
+     "module": "futur:cristallisation",
+     "zone": [
+      0.58,
+      0.4,
+      0.05,
+      0.1
+     ],
+     "objet": {
+      "endormi": "modules/fu-cristallisation-endormi.webp",
+      "reaction": "modules/fu-cristallisation-reaction.webp"
+     },
+     "reaction": {
+      "anim": "etat",
+      "retour": 2.5,
+      "note": "Un cristal pousse en tintant."
+     },
+     "sceau": "ui/ui-sceau.webp",
+     "diorama": false,
+     "entreeFuture": "On chauffe la coupelle : la caméra devient minuscule et voit pousser des falaises de cristal."
+    }
+   ],
+   "animations": [
+    {
+     "type": "bulles",
+     "zone": [
+      0.35,
+      0.4,
+      0.3,
+      0.2
+     ],
+     "debit": 1.5,
+     "couleur": "#6dffb0",
+     "note": "bouillonnement de la verrerie"
+    },
+    {
+     "type": "vapeur",
+     "zone": [
+      0.4,
+      0.35,
+      0.2,
+      0.1
+     ],
+     "couleur": "#a0ffd0",
+     "note": "vapeur verte"
+    },
+    {
+     "type": "scintillement",
+     "zone": [
+      0.75,
+      0.25,
+      0.15,
+      0.25
+     ],
+     "ecrans": 6,
+     "couleur": "#5dff8a",
+     "balayage": true,
+     "note": "écrans ronds qui tracent des courbes"
+    },
+    {
+     "type": "etincelles",
+     "zone": [
+      0.4,
+      0.1,
+      0.08,
+      0.12
+     ],
+     "calque": "la-arc",
+     "periode": 7,
+     "note": "arc entre les sphères"
+    },
+    {
+     "type": "ciel",
+     "zone": [
+      0.38,
+      0.02,
+      0.24,
+      0.32
+     ],
+     "eclairs": 0.05,
+     "nuages": true,
+     "note": "orage lointain par la baie"
+    },
+    {
+     "type": "balancier",
+     "zone": [
+      0.62,
+      0.3,
+      0.07,
+      0.45
+     ],
+     "calque": "la-squelette",
+     "pivot": [
+      0.655,
+      0.75
+     ],
+     "amplitude": 1,
+     "periode": 4,
+     "note": "le squelette se dandine"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.5,
+      0.45,
+      0,
+      0
+     ],
+     "rayon": 0.15,
+     "couleur": "#3dff9a",
+     "vacillement": 0.15,
+     "note": "halo vert de la paillasse"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.94,
+      0.75,
+      0,
+      0
+     ],
+     "rayon": 0.06,
+     "couleur": "#9dff70",
+     "vacillement": 0.3,
+     "note": "bocal à l'ampoule"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "la-paillasse",
+     "nom": "La paillasse",
+     "fichier": "labo/la-recoin-paillasse.webp",
+     "depuis": [
+      0.32,
+      0.35,
+      0.36,
+      0.25
+     ],
+     "points": [
+      {
+       "id": "melange",
+       "type": "detail",
+       "zone": [
+        0.4,
+        0.3,
+        0.15,
+        0.3
+       ],
+       "reaction": {
+        "anim": "vapeur",
+        "son": "pouf"
+       },
+       "bulle": "Tu mélanges : pouf ! une petite fumée rose en forme de cœur."
+      },
+      {
+       "id": "bec",
+       "type": "detail",
+       "zone": [
+        0.7,
+        0.5,
+        0.1,
+        0.2
+       ],
+       "reaction": {
+        "anim": "flamme",
+        "son": "souffle"
+       },
+       "bulle": "La flamme bleue grandit."
+      }
+     ]
+    },
+    {
+     "id": "la-console",
+     "nom": "La console",
+     "fichier": "labo/la-recoin-console.webp",
+     "depuis": [
+      0.7,
+      0.2,
+      0.25,
+      0.35
+     ],
+     "points": [
+      {
+       "id": "manette",
+       "type": "detail",
+       "zone": [
+        0.7,
+        0.4,
+        0.15,
+        0.4
+       ],
+       "reaction": {
+        "anim": "voile",
+        "son": "manette"
+       },
+       "bulle": "Tu tires la grosse manette… tout s'allume, éclair, petit rire de savant !"
+      },
+      {
+       "id": "voyants",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.6,
+        0.3,
+        0.15
+       ],
+       "reaction": {
+        "anim": "scintillement",
+        "son": "bips"
+       },
+       "bulle": "Les voyants jouent une petite mélodie."
+      }
+     ]
+    },
+    {
+     "id": "la-etagere",
+     "nom": "L'étagère des spécimens",
+     "fichier": "labo/la-recoin-etagere.webp",
+     "depuis": [
+      0.2,
+      0.18,
+      0.1,
+      0.22
+     ],
+     "points": [
+      {
+       "id": "tentacule",
+       "type": "detail",
+       "zone": [
+        0.3,
+        0.3,
+        0.12,
+        0.3
+       ],
+       "reaction": {
+        "anim": "sprite",
+        "son": "bloup"
+       },
+       "bulle": "Le tentacule se déroule et te fait coucou."
+      },
+      {
+       "id": "meduse",
+       "type": "detail",
+       "zone": [
+        0.7,
+        0.35,
+        0.12,
+        0.25
+       ],
+       "reaction": {
+        "anim": "lueur"
+       },
+       "bulle": "La méduse s'illumine."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "passage",
+   "nom": "Le couloir de la porte ronde",
+   "largeur": 1,
+   "lumiere": "Bocaux bleu-vert le long du couloir et, au bout, le doré chaud qui passe par les jointures de la porte et pulse lentement comme une respiration : la seule lumière chaude du lieu, elle attire.",
+   "son": {
+    "ambiance": "passage",
+    "note": "Silence presque total, gouttes lointaines, et derrière la porte un son étouffé qui change à chaque visite (vent dans des arbres, rumeur de marché, mer, mécanismes, musique de fête foraine) ; un battement lent quand on touche la porte."
+   },
+   "calques": [
+    {
+     "id": "pa-plaque",
+     "fichier": "passage/pa-plaque.webp",
+     "zone": [
+      0.0,
+      0,
+      1.0,
+      1
+     ],
+     "parallaxe": 1.0,
+     "role": "fond"
+    },
+    {
+     "id": "pa-lueur",
+     "fichier": "passage/pa-lueur.webp",
+     "zone": [
+      0.38,
+      0.22,
+      0.24,
+      0.58
+     ],
+     "parallaxe": 1.0,
+     "role": "lueur",
+     "detourage": "additif"
+    }
+   ],
+   "points": [
+    {
+     "id": "vers-cave",
+     "type": "lien",
+     "cible": "cave",
+     "zone": [
+      0.0,
+      0.25,
+      0.12,
+      0.65
+     ],
+     "fleche": "haut",
+     "transition": "escalier",
+     "note": "remonter à la cave"
+    },
+    {
+     "id": "recoin-pa-serrures",
+     "type": "recoin",
+     "cible": "pa-serrures",
+     "zone": [
+      0.4,
+      0.25,
+      0.2,
+      0.5
+     ]
+    },
+    {
+     "id": "d-2",
+     "type": "detail",
+     "zone": [
+      0.3,
+      0.0,
+      0.4,
+      0.12
+     ],
+     "reaction": {
+      "anim": "oscillation"
+     },
+     "note": "Racines qui percent la voûte et frémissent quand la porte respire"
+    },
+    {
+     "id": "d-3",
+     "type": "detail",
+     "zone": [
+      0.1,
+      0.3,
+      0.06,
+      0.12
+     ],
+     "reaction": {
+      "anim": "lueur",
+      "son": "carillon"
+     },
+     "note": "Bocaux phosphorescents dans des niches, chacun d'une teinte un peu différente"
+    },
+    {
+     "id": "d-4",
+     "type": "detail",
+     "zone": [
+      0.45,
+      0.92,
+      0.1,
+      0.03
+     ],
+     "reaction": {
+      "anim": "oscillation"
+     },
+     "note": "Une ficelle tendue au ras du sol qui part sous la porte"
+    },
+    {
+     "id": "d-5",
+     "type": "detail",
+     "zone": [
+      0.8,
+      0.55,
+      0.05,
+      0.08
+     ],
+     "reaction": {
+      "anim": "aucun",
+      "son": "creux"
+     },
+     "note": "Une pierre du mur qui sonne creux"
+    }
+   ],
+   "animations": [
+    {
+     "type": "respiration",
+     "zone": [
+      0.38,
+      0.22,
+      0.24,
+      0.58
+     ],
+     "calque": "pa-lueur",
+     "amplitude": 0.35,
+     "periode": 6,
+     "note": "la lumière de la porte respire"
+    },
+    {
+     "type": "poussiere",
+     "zone": [
+      0.38,
+      0.3,
+      0.24,
+      0.6
+     ],
+     "densite": 50,
+     "couleur": "#ffd890",
+     "note": "poussière dorée devant la porte"
+    },
+    {
+     "type": "lueur",
+     "zone": [
+      0.1,
+      0.3,
+      0.8,
+      0.3
+     ],
+     "points": [
+      [
+       0.12,
+       0.35
+      ],
+      [
+       0.25,
+       0.38
+      ],
+      [
+       0.75,
+       0.38
+      ],
+      [
+       0.88,
+       0.35
+      ]
+     ],
+     "rayon": 0.04,
+     "couleur": "#5fe0c0",
+     "respiration": 8,
+     "note": "bocaux phosphorescents"
+    }
+   ],
+   "recoins": [
+    {
+     "id": "pa-serrures",
+     "nom": "Les sept serrures",
+     "fichier": "passage/pa-recoin-serrures.webp",
+     "depuis": [
+      0.4,
+      0.25,
+      0.2,
+      0.5
+     ],
+     "points": [
+      {
+       "id": "etoile",
+       "type": "detail",
+       "zone": [
+        0.5,
+        0.08,
+        0.1,
+        0.12
+       ],
+       "reaction": {
+        "anim": "lueur",
+        "son": "serrure"
+       },
+       "bulle": "La serrure en étoile… tu as peut-être sa clé ?"
+      },
+      {
+       "id": "main",
+       "type": "detail",
+       "zone": [
+        0.45,
+        0.45,
+        0.1,
+        0.12
+       ],
+       "reaction": {
+        "anim": "respiration",
+        "son": "battement"
+       },
+       "bulle": "Tu poses ta main sur la porte : quelque chose bat, très lentement, de l'autre côté."
+      },
+      {
+       "id": "oeil",
+       "type": "detail",
+       "zone": [
+        0.2,
+        0.5,
+        0.1,
+        0.12
+       ],
+       "reaction": {
+        "anim": "zoom",
+        "son": "son-derriere"
+       },
+       "bulle": "Par le trou de serrure : de la lumière, et un son qui change à chaque fois."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "modules": {
+  "lave": {
+   "ouvre": "lave",
+   "lieu": "grande-salle",
+   "nom": "La lampe à lave du comptoir",
+   "diorama": false
+  },
+  "feu": {
+   "ouvre": "feu",
+   "lieu": "grande-salle",
+   "nom": "La cheminée aux salamandres",
+   "diorama": false
+  },
+  "sable": {
+   "ouvre": "sable",
+   "lieu": "grande-salle",
+   "nom": "Le grand sablier",
+   "diorama": true
+  },
+  "artifice": {
+   "ouvre": "artifice",
+   "lieu": "jouets",
+   "nom": "La caisse de fusées",
+   "diorama": true
+  },
+  "nimbus": {
+   "ouvre": "nimbus",
+   "lieu": "grenier",
+   "nom": "La boule à neige de la table de météo",
+   "diorama": false
+  },
+  "egide": {
+   "ouvre": "nimbus#egide",
+   "lieu": "grenier",
+   "nom": "La machine à étincelles et ses jouets (porte d'Égide)",
+   "diorama": true
+  },
+  "asteria": {
+   "ouvre": "asteria",
+   "lieu": "grenier",
+   "nom": "Le télescope de la lucarne",
+   "diorama": false
+  },
+  "resonance": {
+   "ouvre": "resonance",
+   "lieu": "mezzanine",
+   "nom": "Le gramophone à pavillon",
+   "diorama": false
+  },
+  "lumiere": {
+   "ouvre": "resonance#lumiere",
+   "lieu": "mezzanine",
+   "nom": "Le petit théâtre aux mille feux (porte de Lumière)",
+   "diorama": true
+  },
+  "sillage": {
+   "ouvre": "resonance#sillage",
+   "lieu": "mezzanine",
+   "nom": "L'harmonographe (porte de Sillage)",
+   "diorama": false
+  },
+  "abysses": {
+   "ouvre": "abysses",
+   "lieu": "cave",
+   "nom": "Le scaphandre devant le hublot",
+   "diorama": false
+  },
+  "aquareve": {
+   "ouvre": "aquareve",
+   "lieu": "serre",
+   "nom": "Le chevalet du martin-pêcheur",
+   "diorama": false
+  },
+  "arachnofolies": {
+   "ouvre": "arachnofolies",
+   "lieu": "menagerie",
+   "nom": "Le terrarium à la toile",
+   "diorama": false
+  },
+  "refuge": {
+   "ouvre": "refuge",
+   "lieu": "menagerie",
+   "nom": "La cage sous le chiffon",
+   "diorama": true
+  },
+  "futur:ferrofluide": {
+   "ouvre": null,
+   "lieu": "labo",
+   "nom": "Le flacon noir sous l'aimant",
+   "diorama": false
+  },
+  "futur:microscopes": {
+   "ouvre": null,
+   "lieu": "labo",
+   "nom": "Les microscopes sous cloches",
+   "diorama": false
+  },
+  "futur:chimiste": {
+   "ouvre": null,
+   "lieu": "reserve",
+   "nom": "Le coffret du petit chimiste",
+   "diorama": false
+  },
+  "futur:moisissures": {
+   "ouvre": null,
+   "lieu": "labo",
+   "nom": "L'étagère des cultures",
+   "diorama": false
+  },
+  "futur:arcade": {
+   "ouvre": null,
+   "lieu": "jouets",
+   "nom": "Le stand de tir forain",
+   "diorama": true
+  },
+  "futur:mycelium": {
+   "ouvre": null,
+   "lieu": "cave",
+   "nom": "Le tonneau aux champignons",
+   "diorama": false
+  },
+  "futur:fourmiliere": {
+   "ouvre": null,
+   "lieu": "menagerie",
+   "nom": "La fourmilière sous son drap",
+   "diorama": true
+  },
+  "futur:instruments": {
+   "ouvre": null,
+   "lieu": "mezzanine",
+   "nom": "Les instruments sous le drap",
+   "diorama": false
+  },
+  "futur:biotope": {
+   "ouvre": null,
+   "lieu": "mezzanine",
+   "nom": "Le grimoire des mètres carrés",
+   "diorama": true
+  },
+  "futur:marche": {
+   "ouvre": null,
+   "lieu": "escalier",
+   "nom": "Le petit mannequin de bois",
+   "diorama": true
+  },
+  "futur:ombres": {
+   "ouvre": null,
+   "lieu": "grenier",
+   "nom": "Le drap des ombres",
+   "diorama": true
+  },
+  "futur:perspectives": {
+   "ouvre": null,
+   "lieu": "grenier",
+   "nom": "Le miroir des perspectives",
+   "diorama": false
+  },
+  "futur:kaleidoscope": {
+   "ouvre": null,
+   "lieu": "seuil",
+   "nom": "Le kaléidoscope de la vitrine",
+   "diorama": false
+  },
+  "futur:lucioles": {
+   "ouvre": null,
+   "lieu": "serre",
+   "nom": "La lanterne des lucioles",
+   "diorama": false
+  },
+  "futur:vagues": {
+   "ouvre": null,
+   "lieu": "cave",
+   "nom": "Le bassin à vagues",
+   "diorama": true
+  },
+  "futur:bulles": {
+   "ouvre": null,
+   "lieu": "jouets",
+   "nom": "La machine à bulles",
+   "diorama": false
+  },
+  "futur:blob": {
+   "ouvre": null,
+   "lieu": "labo",
+   "nom": "Le coin du blob",
+   "diorama": true
+  },
+  "futur:cristallisation": {
+   "ouvre": null,
+   "lieu": "labo",
+   "nom": "La cloche aux cristaux",
+   "diorama": false
+  },
+  "futur:murmurations": {
+   "ouvre": null,
+   "lieu": "seuil",
+   "nom": "Les étourneaux de fer-blanc",
+   "diorama": false
+  }
+ },
+ "drapeaux": [
+  "livre-rouge",
+  "cle-etoile"
+ ],
+ "porteMysterieuse": {
+  "lieu": "passage",
+  "serrures": [
+   "etoile",
+   "lune",
+   "goutte",
+   "flamme",
+   "feuille",
+   "spirale",
+   "oeil"
+  ],
+  "ouvertes": [],
+  "derriere": [],
+  "note": "Fermée. Chaque serrure s'allume quand sa clé est trouvée (la clé étoile est cachée dans la cave). Ouverture prévue pour de nouvelles pièces : il suffit d'ajouter des lieux dans 'derriere'."
+ },
+ "interface": {
+  "plan": "ui/ui-plan.webp",
+  "carnet": "ui/ui-carnet.webp",
+  "reveler": "ui/ui-lanterne.webp",
+  "boutonPlan": "ui/ui-carte.webp",
+  "boutonCarnet": "ui/ui-carnet-ferme.webp",
+  "retour": "ui/ui-main.webp",
+  "sceau": "ui/ui-sceau.webp",
+  "cadre": "ui/ui-cadre.webp",
+  "cleEtoile": "ui/ui-cle-etoile.webp",
+  "papier": "ui/tx-papier.webp",
+  "velours": "ui/tx-velours.webp",
+  "noyer": "ui/tx-noyer.webp"
+ },
+ "planBoutique": {
+  "grenier": [
+   0.3,
+   0.05,
+   0.4,
+   0.18
+  ],
+  "mezzanine": [
+   0.3,
+   0.24,
+   0.4,
+   0.14
+  ],
+  "jouets": [
+   0.1,
+   0.4,
+   0.22,
+   0.2
+  ],
+  "grande-salle": [
+   0.32,
+   0.4,
+   0.36,
+   0.2
+  ],
+  "menagerie": [
+   0.68,
+   0.4,
+   0.14,
+   0.2
+  ],
+  "escalier": [
+   0.62,
+   0.24,
+   0.06,
+   0.36
+  ],
+  "reserve": [
+   0.82,
+   0.4,
+   0.1,
+   0.2
+  ],
+  "serre": [
+   0.88,
+   0.45,
+   0.12,
+   0.15
+  ],
+  "labo": [
+   0.0,
+   0.1,
+   0.1,
+   0.5
+  ],
+  "cave": [
+   0.25,
+   0.62,
+   0.5,
+   0.18
+  ],
+  "passage": [
+   0.4,
+   0.82,
+   0.3,
+   0.15
+  ],
+  "seuil": [
+   0.0,
+   0.62,
+   0.1,
+   0.15
+  ]
+ }
+}

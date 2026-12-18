@@ -1,0 +1,756 @@
+{
+ "id": "boutique",
+ "nom": "La boutique",
+ "court": "Boutique",
+ "largeur": 3000,
+ "hauteur": 1400,
+ "fond": "#120c18",
+ "plan": {
+  "x": 30,
+  "y": 50
+ },
+ "depart": [
+  900,
+  700
+ ],
+ "son": {
+  "couches": [
+   {
+    "type": "bourdon",
+    "freq": 55,
+    "niveau": 0.05,
+    "lent": 0.05
+   },
+   {
+    "type": "bruit",
+    "couleur": "brun",
+    "filtre": 380,
+    "souffle": 0.08,
+    "niveau": 0.1
+   },
+   {
+    "type": "hasard",
+    "son": "tictac",
+    "cadence": 0.08,
+    "niveauSon": 0.25,
+    "niveau": 0.5
+   },
+   {
+    "type": "hasard",
+    "son": "grincement",
+    "cadence": 0.03,
+    "niveauSon": 0.2,
+    "niveau": 0.5
+   }
+  ]
+ },
+ "calques": [
+  {
+   "id": "mur",
+   "x": -260,
+   "y": -80,
+   "l": 3520,
+   "h": 1560,
+   "degrade": [
+    "#2a1b33",
+    "#1a1124 60%",
+    "#0f0a14"
+   ],
+   "profondeur": 0.14
+  },
+  {
+   "id": "lambris",
+   "x": -200,
+   "y": 760,
+   "l": 3400,
+   "h": 700,
+   "couleur": "linear-gradient(180deg,#3b2619,#22150d)",
+   "profondeur": 0.08
+  },
+  {
+   "id": "fenetre",
+   "x": 1800,
+   "y": 130,
+   "l": 380,
+   "h": 560,
+   "forme": "arrondi",
+   "rayon": 190,
+   "degrade": [
+    "#8fb4ff",
+    "#27386a 70%",
+    "#0f1535"
+   ],
+   "profondeur": 0.1,
+   "opacite": 0.92
+  },
+  {
+   "id": "fenetre-croix",
+   "x": 1985,
+   "y": 130,
+   "l": 10,
+   "h": 560,
+   "couleur": "#1a1020",
+   "profondeur": 0.09
+  },
+  {
+   "id": "etagere1",
+   "x": 150,
+   "y": 500,
+   "l": 1250,
+   "h": 26,
+   "couleur": "linear-gradient(180deg,#5a3a22,#3a2314)",
+   "ombre": "0 14px 22px rgba(0,0,0,.6)",
+   "profondeur": 0.03
+  },
+  {
+   "id": "etagere2",
+   "x": 150,
+   "y": 790,
+   "l": 1250,
+   "h": 26,
+   "couleur": "linear-gradient(180deg,#5a3a22,#3a2314)",
+   "ombre": "0 14px 22px rgba(0,0,0,.6)",
+   "profondeur": 0.03
+  },
+  {
+   "id": "bocal-a",
+   "x": 230,
+   "y": 380,
+   "l": 130,
+   "h": 120,
+   "forme": "arrondi",
+   "rayon": 40,
+   "degrade": [
+    "#7be0b4",
+    "#245a45"
+   ],
+   "opacite": 0.85,
+   "anim": {
+    "type": "respiration",
+    "amp": 3,
+    "periode": 5
+   }
+  },
+  {
+   "id": "bocal-b",
+   "x": 430,
+   "y": 410,
+   "l": 90,
+   "h": 90,
+   "forme": "ellipse",
+   "degrade": [
+    "#d97ad0",
+    "#4a1d52"
+   ],
+   "opacite": 0.9,
+   "anim": {
+    "type": "flottement",
+    "amp": 4,
+    "periode": 4
+   }
+  },
+  {
+   "id": "bocal-recoin",
+   "x": 640,
+   "y": 330,
+   "l": 210,
+   "h": 170,
+   "forme": "arrondi",
+   "rayon": 60,
+   "degrade": [
+    "#7fa8ff",
+    "#1b2c5e"
+   ],
+   "opacite": 0.9,
+   "toucher": "bascule"
+  },
+  {
+   "id": "orage",
+   "x": 690,
+   "y": 370,
+   "l": 110,
+   "h": 120,
+   "forme": "ellipse",
+   "degrade": [
+    "#dfe8ff",
+    "#4a5a9a 60%",
+    "#1b2c5e"
+   ],
+   "mode": "add",
+   "anim": {
+    "type": "scintillement",
+    "periode": 1.7
+   }
+  },
+  {
+   "id": "horloge",
+   "x": 960,
+   "y": 560,
+   "l": 220,
+   "h": 230,
+   "forme": "ellipse",
+   "couleur": "radial-gradient(circle,#f1e2b8 0 62%,#6a4a22 64% 100%)",
+   "anim": {
+    "type": "balancement",
+    "amp": 1,
+    "periode": 2.4
+   }
+  },
+  {
+   "id": "etagere-haute",
+   "x": 1050,
+   "y": 300,
+   "l": 360,
+   "h": 22,
+   "couleur": "linear-gradient(180deg,#5a3a22,#3a2314)",
+   "profondeur": 0.03
+  },
+  {
+   "id": "livre",
+   "x": 1130,
+   "y": 190,
+   "l": 190,
+   "h": 110,
+   "forme": "arrondi",
+   "rayon": 8,
+   "degrade": [
+    "#6a1d2c",
+    "#3a0d18"
+   ],
+   "ombre": "0 10px 18px rgba(0,0,0,.6)",
+   "anim": {
+    "type": "respiration",
+    "amp": 0.8,
+    "periode": 6
+   },
+   "toucher": "gonfle"
+  },
+  {
+   "id": "comptoir",
+   "x": -200,
+   "y": 1030,
+   "l": 3400,
+   "h": 480,
+   "couleur": "linear-gradient(180deg,#7a5230 0 6%,#4a2f1b 6% 100%)",
+   "ombre": "0 -18px 30px rgba(0,0,0,.55)"
+  },
+  {
+   "id": "lampe-pied",
+   "x": 1500,
+   "y": 880,
+   "l": 110,
+   "h": 160,
+   "forme": "arrondi",
+   "rayon": 22,
+   "couleur": "linear-gradient(180deg,#6e5b3b,#3b2e1b)"
+  },
+  {
+   "id": "lampe-corps",
+   "x": 1512,
+   "y": 700,
+   "l": 86,
+   "h": 200,
+   "forme": "arrondi",
+   "rayon": 42,
+   "degrade": [
+    "#ff9a5a",
+    "#e0402f 60%",
+    "#7a1020"
+   ],
+   "opacite": 0.95,
+   "anim": {
+    "type": "respiration",
+    "amp": 1.6,
+    "periode": 3.2
+   }
+  },
+  {
+   "id": "lampe-haut",
+   "x": 1523,
+   "y": 650,
+   "l": 64,
+   "h": 70,
+   "forme": "arrondi",
+   "rayon": 30,
+   "couleur": "linear-gradient(180deg,#8b744a,#4b3c22)"
+  },
+  {
+   "id": "cage",
+   "x": 2060,
+   "y": 760,
+   "l": 330,
+   "h": 270,
+   "forme": "arrondi",
+   "rayon": 16,
+   "couleur": "repeating-linear-gradient(90deg,rgba(210,200,170,.85) 0 5px,rgba(20,12,24,.55) 5px 26px)",
+   "ombre": "0 12px 24px rgba(0,0,0,.6)"
+  },
+  {
+   "id": "chiffon",
+   "x": 2040,
+   "y": 730,
+   "l": 370,
+   "h": 310,
+   "forme": "arrondi",
+   "rayon": 70,
+   "degrade": [
+    "#5a3a6a",
+    "#2e1c3c"
+   ],
+   "ombre": "0 16px 26px rgba(0,0,0,.55)",
+   "toucher": "secousse",
+   "anim": {
+    "type": "respiration",
+    "amp": 0.9,
+    "periode": 2.2
+   }
+  },
+  {
+   "id": "porte-labo",
+   "x": 2600,
+   "y": 330,
+   "l": 300,
+   "h": 720,
+   "forme": "arrondi",
+   "rayon": 150,
+   "degrade": [
+    "#3a5a4a",
+    "#16261f 70%",
+    "#0d1612"
+   ],
+   "ombre": "inset 0 0 60px rgba(120,255,190,.25)"
+  },
+  {
+   "id": "porte-labo-lueur",
+   "x": 2620,
+   "y": 840,
+   "l": 260,
+   "h": 170,
+   "forme": "ellipse",
+   "degrade": [
+    "rgba(120,255,190,.5)",
+    "rgba(120,255,190,0)"
+   ],
+   "radial": "closest-side",
+   "mode": "add",
+   "anim": {
+    "type": "pulse",
+    "amp": 4,
+    "periode": 3.4
+   }
+  },
+  {
+   "id": "porte-close",
+   "x": 40,
+   "y": 330,
+   "l": 240,
+   "h": 700,
+   "forme": "arrondi",
+   "rayon": 120,
+   "degrade": [
+    "#2a2230",
+    "#120d18"
+   ],
+   "ombre": "inset 0 0 40px #000",
+   "toucher": "bascule"
+  },
+  {
+   "id": "porte-clef",
+   "x": 140,
+   "y": 700,
+   "l": 30,
+   "h": 46,
+   "forme": "ellipse",
+   "couleur": "#e9b85a",
+   "mode": "add",
+   "anim": {
+    "type": "scintillement",
+    "periode": 2.6
+   }
+  },
+  {
+   "id": "pendus",
+   "x": -100,
+   "y": -80,
+   "l": 3300,
+   "h": 150,
+   "couleur": "linear-gradient(180deg,#05040a,rgba(5,4,10,0))",
+   "profondeur": -0.2
+  },
+  {
+   "id": "avant-gauche",
+   "x": -360,
+   "y": 600,
+   "l": 380,
+   "h": 900,
+   "forme": "arrondi",
+   "rayon": 60,
+   "couleur": "linear-gradient(90deg,#05040a,rgba(5,4,10,.35))",
+   "profondeur": -0.35
+  },
+  {
+   "id": "avant-droite",
+   "x": 2960,
+   "y": 560,
+   "l": 420,
+   "h": 950,
+   "forme": "arrondi",
+   "rayon": 60,
+   "couleur": "linear-gradient(270deg,#05040a,rgba(5,4,10,.35))",
+   "profondeur": -0.35
+  }
+ ],
+ "ambiance": [
+  {
+   "type": "poussiere",
+   "zone": [
+    1700,
+    120,
+    700,
+    880
+   ],
+   "n": 70,
+   "rai": {
+    "de": [
+     1930,
+     150
+    ],
+    "vers": [
+     1450,
+     1010
+    ],
+    "largeur": 360,
+    "couleur": "#cfe0ff",
+    "force": 0.12
+   },
+   "couleur": "#e8f0ff"
+  },
+  {
+   "type": "poussiere",
+   "zone": [
+    0,
+    200,
+    3000,
+    900
+   ],
+   "n": 40,
+   "couleur": "#ffe6b8",
+   "taille": 1.8
+  },
+  {
+   "type": "halo",
+   "x": 1555,
+   "y": 800,
+   "r": 280,
+   "couleur": "#ff6a3a",
+   "periode": 4.6,
+   "min": 0.3,
+   "max": 0.75,
+   "plan": 0
+  },
+  {
+   "type": "flamme",
+   "x": 1060,
+   "y": 1000,
+   "r": 46,
+   "couleur": "#ff9a3c",
+   "corps": true,
+   "hauteur": 70,
+   "braises": 4
+  },
+  {
+   "type": "scintillement",
+   "zone": [
+    150,
+    360,
+    1250,
+    460
+   ],
+   "n": 14,
+   "couleur": "#fff6d6",
+   "taille": 12
+  },
+  {
+   "type": "yeux",
+   "postes": [
+    [
+     2250,
+     880
+    ],
+    [
+     330,
+     650
+    ],
+    [
+     2850,
+     450
+    ]
+   ],
+   "ecart": 24,
+   "taille": 10,
+   "couleur": "#ffd23c",
+   "rythme": 7
+  },
+  {
+   "type": "vapeur",
+   "x": 2225,
+   "y": 760,
+   "l": 60,
+   "n": 8,
+   "couleur": "#cdb8e8",
+   "hauteur": 140,
+   "opacite": 0.12
+  },
+  {
+   "type": "halo",
+   "x": 2750,
+   "y": 880,
+   "r": 260,
+   "couleur": "#6dffb4",
+   "periode": 3.4,
+   "min": 0.25,
+   "max": 0.55
+  }
+ ],
+ "recoins": [
+  {
+   "id": "etagere",
+   "nom": "L’étagère",
+   "cadre": [
+    160,
+    330,
+    880,
+    520
+   ]
+  }
+ ],
+ "points": [
+  {
+   "id": "lampe",
+   "nom": "La lampe",
+   "zone": [
+    1490,
+    640,
+    130,
+    400
+   ],
+   "action": {
+    "type": "module",
+    "module": "lave"
+   },
+   "reaction": {
+    "son": "glou",
+    "effet": {
+     "type": "etincelles",
+     "couleur": "#ff9a5a"
+    }
+   }
+  },
+  {
+   "id": "cage",
+   "nom": "La cage",
+   "zone": [
+    2040,
+    730,
+    370,
+    310
+   ],
+   "action": {
+    "type": "module",
+    "module": "refuge"
+   },
+   "reaction": {
+    "son": "grincement",
+    "joue": "chiffon",
+    "hauteur": 1.4,
+    "niveau": 0.25
+   },
+   "entree": "iris"
+  },
+  {
+   "id": "livre",
+   "nom": "Le grimoire",
+   "zone": [
+    1130,
+    190,
+    190,
+    110
+   ],
+   "action": {
+    "type": "module",
+    "module": "futur:livre"
+   },
+   "reaction": {
+    "son": "cloche",
+    "hauteur": 0.7,
+    "niveau": 0.2,
+    "joue": "livre",
+    "preset": "gonfle"
+   }
+  },
+  {
+   "id": "bocaux",
+   "nom": "Les bocaux",
+   "zone": [
+    200,
+    360,
+    360,
+    150
+   ],
+   "action": {
+    "type": "recoin",
+    "vers": "etagere"
+   },
+   "reaction": {
+    "son": "tintement",
+    "niveau": 0.3
+   }
+  },
+  {
+   "id": "horloge",
+   "nom": "L’horloge",
+   "zone": [
+    960,
+    560,
+    220,
+    230
+   ],
+   "reaction": {
+    "son": "cloche",
+    "effet": "onde",
+    "texte": "Il est l’heure de… autre chose.",
+    "niveau": 0.35
+   }
+  },
+  {
+   "id": "porte-labo",
+   "nom": "Le laboratoire",
+   "zone": [
+    2600,
+    330,
+    300,
+    720
+   ],
+   "action": {
+    "type": "lieu",
+    "vers": "laboratoire",
+    "transition": "travelling"
+   },
+   "reaction": {
+    "son": "porte",
+    "niveau": 0.3
+   }
+  },
+  {
+   "id": "porte-close",
+   "nom": "Une porte fermée",
+   "zone": [
+    40,
+    330,
+    240,
+    700
+   ],
+   "reaction": {
+    "son": "toc",
+    "joue": "porte-close",
+    "effet": {
+     "type": "onde",
+     "x": 160,
+     "y": 720
+    },
+    "texte": "Fermée à clef. Pas encore."
+   },
+   "discret": false
+  },
+  {
+   "id": "fenetre",
+   "nom": "La fenêtre",
+   "zone": [
+    1800,
+    130,
+    380,
+    560
+   ],
+   "reaction": {
+    "son": "souffle",
+    "effet": "poussiere",
+    "niveau": 0.3
+   }
+  },
+  {
+   "id": "stock-bocal",
+   "nom": "Le bocal d’orage",
+   "zone": [
+    640,
+    330,
+    210,
+    170
+   ],
+   "dans": "etagere",
+   "action": {
+    "type": "module",
+    "module": "nimbus"
+   },
+   "reaction": {
+    "son": "eclat",
+    "joue": "bocal-recoin",
+    "niveau": 0.3
+   }
+  },
+  {
+   "id": "stock-egide",
+   "nom": "Égide",
+   "zone": [
+    230,
+    380,
+    130,
+    120
+   ],
+   "dans": "etagere",
+   "action": {
+    "type": "module",
+    "module": "nimbus#egide"
+   },
+   "reaction": {
+    "son": "eclat",
+    "niveau": 0.3
+   }
+  },
+  {
+   "id": "stock-lumiere",
+   "nom": "Lumière",
+   "zone": [
+    430,
+    410,
+    90,
+    90
+   ],
+   "dans": "etagere",
+   "action": {
+    "type": "module",
+    "module": "resonance#lumiere"
+   },
+   "reaction": {
+    "son": "tintement"
+   }
+  },
+  {
+   "id": "stock-bulles",
+   "nom": "Un coffret fermé",
+   "zone": [
+    900,
+    400,
+    120,
+    100
+   ],
+   "dans": "etagere",
+   "action": {
+    "type": "module",
+    "module": "futur:bulles"
+   },
+   "reaction": {
+    "son": "dort"
+   }
+  }
+ ]
+}

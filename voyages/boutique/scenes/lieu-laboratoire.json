@@ -1,0 +1,558 @@
+{
+ "id": "laboratoire",
+ "nom": "Le laboratoire",
+ "court": "Labo",
+ "largeur": 2600,
+ "hauteur": 1350,
+ "fond": "#081210",
+ "plan": {
+  "x": 70,
+  "y": 40
+ },
+ "depart": [
+  1300,
+  675
+ ],
+ "son": {
+  "couches": [
+   {
+    "type": "bruit",
+    "couleur": "blanc",
+    "filtre": 1800,
+    "passe": "bandpass",
+    "q": 0.4,
+    "niveau": 0.025,
+    "souffle": 0.11
+   },
+   {
+    "type": "bourdon",
+    "freq": 49,
+    "niveau": 0.05,
+    "onde": "triangle"
+   },
+   {
+    "type": "hasard",
+    "son": "goutte",
+    "cadence": 0.35,
+    "niveauSon": 0.4,
+    "niveau": 0.5
+   },
+   {
+    "type": "hasard",
+    "son": "crepitement",
+    "cadence": 0.25,
+    "niveauSon": 0.35,
+    "niveau": 0.5
+   }
+  ]
+ },
+ "calques": [
+  {
+   "id": "mur",
+   "x": -240,
+   "y": -80,
+   "l": 3080,
+   "h": 1500,
+   "degrade": [
+    "#14302a",
+    "#0c1c18 55%",
+    "#06100d"
+   ],
+   "profondeur": 0.14
+  },
+  {
+   "id": "carrelage",
+   "x": -200,
+   "y": 900,
+   "l": 3000,
+   "h": 560,
+   "couleur": "repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 2px,transparent 2px 120px),linear-gradient(180deg,#1a2a26,#0a1412)",
+   "profondeur": 0.04
+  },
+  {
+   "id": "arche",
+   "x": 20,
+   "y": 300,
+   "l": 260,
+   "h": 640,
+   "forme": "arrondi",
+   "rayon": 130,
+   "degrade": [
+    "#3a2314",
+    "#1c110a"
+   ],
+   "ombre": "inset 0 0 50px #000"
+  },
+  {
+   "id": "table",
+   "x": 380,
+   "y": 840,
+   "l": 1900,
+   "h": 40,
+   "couleur": "linear-gradient(180deg,#9aa6a2,#4a5552)",
+   "ombre": "0 24px 40px rgba(0,0,0,.6)"
+  },
+  {
+   "id": "fiole1",
+   "x": 520,
+   "y": 640,
+   "l": 130,
+   "h": 200,
+   "forme": "arrondi",
+   "rayon": 60,
+   "degrade": [
+    "#a2ff6a",
+    "#2a7a1a"
+   ],
+   "opacite": 0.85,
+   "anim": {
+    "type": "respiration",
+    "amp": 2,
+    "periode": 3.6
+   }
+  },
+  {
+   "id": "fiole2",
+   "x": 760,
+   "y": 580,
+   "l": 160,
+   "h": 260,
+   "forme": "arrondi",
+   "rayon": 70,
+   "degrade": [
+    "#ff6ad0",
+    "#6a1a5a"
+   ],
+   "opacite": 0.85,
+   "anim": {
+    "type": "respiration",
+    "amp": 2,
+    "periode": 4.4
+   }
+  },
+  {
+   "id": "sablier",
+   "x": 1060,
+   "y": 620,
+   "l": 110,
+   "h": 220,
+   "forme": "arrondi",
+   "rayon": 30,
+   "degrade": [
+    "#f2dca0",
+    "#a07a30"
+   ],
+   "opacite": 0.9,
+   "toucher": "bascule"
+  },
+  {
+   "id": "brasero",
+   "x": 1360,
+   "y": 700,
+   "l": 190,
+   "h": 140,
+   "forme": "arrondi",
+   "rayon": 30,
+   "couleur": "linear-gradient(180deg,#3a3a3a,#161616)"
+  },
+  {
+   "id": "microscope",
+   "x": 1700,
+   "y": 560,
+   "l": 150,
+   "h": 280,
+   "forme": "arrondi",
+   "rayon": 30,
+   "couleur": "linear-gradient(90deg,#6a6a58,#3a3a30)",
+   "toucher": "saut"
+  },
+  {
+   "id": "chaudron",
+   "x": 1980,
+   "y": 650,
+   "l": 260,
+   "h": 190,
+   "forme": "arrondi",
+   "rayon": 90,
+   "couleur": "radial-gradient(ellipse at 50% 20%,#58ff9a 0 18%,#1a1a1a 22%)",
+   "anim": {
+    "type": "respiration",
+    "amp": 1,
+    "periode": 2.8
+   }
+  },
+  {
+   "id": "etoile",
+   "x": 1100,
+   "y": 140,
+   "l": 200,
+   "h": 200,
+   "forme": "ellipse",
+   "degrade": [
+    "#b8a8ff",
+    "#2a1a6a 60%",
+    "#0a0614"
+   ],
+   "radial": "closest-side",
+   "anim": {
+    "type": "pulse",
+    "amp": 6,
+    "periode": 7
+   }
+  },
+  {
+   "id": "aquarium",
+   "x": 1460,
+   "y": 180,
+   "l": 520,
+   "h": 330,
+   "forme": "arrondi",
+   "rayon": 26,
+   "degrade": [
+    "#1b8fb8",
+    "#0a2a4a"
+   ],
+   "opacite": 0.9
+  },
+  {
+   "id": "toile",
+   "x": 2260,
+   "y": 120,
+   "l": 300,
+   "h": 420,
+   "forme": "ellipse",
+   "couleur": "repeating-radial-gradient(circle at 50% 50%,rgba(220,230,240,.28) 0 2px,transparent 2px 34px)",
+   "anim": {
+    "type": "balancement",
+    "amp": 1.4,
+    "periode": 5,
+    "origine": "50% 0"
+   }
+  },
+  {
+   "id": "premier-plan",
+   "x": -300,
+   "y": 1100,
+   "l": 3200,
+   "h": 360,
+   "couleur": "linear-gradient(180deg,rgba(3,8,6,0),#030806 70%)",
+   "profondeur": -0.3
+  }
+ ],
+ "ambiance": [
+  {
+   "type": "bulles",
+   "zone": [
+    1480,
+    200,
+    480,
+    300
+   ],
+   "n": 22,
+   "couleur": "#bfe9ff",
+   "taille": 8
+  },
+  {
+   "type": "bulles",
+   "zone": [
+    510,
+    660,
+    120,
+    170
+   ],
+   "n": 8,
+   "couleur": "#c8ff9a",
+   "taille": 5
+  },
+  {
+   "type": "bulles",
+   "zone": [
+    770,
+    600,
+    140,
+    220
+   ],
+   "n": 8,
+   "couleur": "#ffb8e8",
+   "taille": 5
+  },
+  {
+   "type": "vapeur",
+   "x": 2110,
+   "y": 690,
+   "l": 110,
+   "n": 12,
+   "couleur": "#a8ffd0",
+   "hauteur": 240,
+   "opacite": 0.16,
+   "lumineuse": true
+  },
+  {
+   "type": "flamme",
+   "x": 1455,
+   "y": 705,
+   "r": 70,
+   "couleur": "#ff7a2a",
+   "corps": true,
+   "hauteur": 110,
+   "braises": 7
+  },
+  {
+   "type": "poussiere",
+   "zone": [
+    0,
+    100,
+    2600,
+    800
+   ],
+   "n": 50,
+   "couleur": "#c8ffe8",
+   "taille": 1.8
+  },
+  {
+   "type": "scintillement",
+   "zone": [
+    1060,
+    120,
+    280,
+    260
+   ],
+   "n": 10,
+   "couleur": "#d8ccff",
+   "taille": 14
+  },
+  {
+   "type": "yeux",
+   "postes": [
+    [
+     150,
+     620
+    ],
+    [
+     2500,
+     800
+    ]
+   ],
+   "ecart": 20,
+   "taille": 9,
+   "couleur": "#7dffa8",
+   "rythme": 8
+  },
+  {
+   "type": "halo",
+   "x": 1090,
+   "y": 740,
+   "r": 160,
+   "couleur": "#ffd890",
+   "periode": 5.2,
+   "min": 0.2,
+   "max": 0.5
+  }
+ ],
+ "points": [
+  {
+   "id": "retour-boutique",
+   "nom": "La boutique",
+   "zone": [
+    20,
+    300,
+    260,
+    640
+   ],
+   "action": {
+    "type": "lieu",
+    "vers": "boutique",
+    "transition": "travelling"
+   },
+   "reaction": {
+    "son": "porte",
+    "niveau": 0.3
+   }
+  },
+  {
+   "id": "brasero",
+   "nom": "Le brasero",
+   "zone": [
+    1330,
+    560,
+    250,
+    290
+   ],
+   "action": {
+    "type": "module",
+    "module": "feu"
+   },
+   "reaction": {
+    "son": "crepitement",
+    "effet": {
+     "type": "etincelles",
+     "couleur": "#ff9a3c"
+    }
+   }
+  },
+  {
+   "id": "sablier",
+   "nom": "Le sablier",
+   "zone": [
+    1040,
+    600,
+    150,
+    250
+   ],
+   "action": {
+    "type": "module",
+    "module": "sable"
+   },
+   "reaction": {
+    "son": "tic",
+    "joue": "sablier"
+   }
+  },
+  {
+   "id": "etoile",
+   "nom": "Une étoile en cage",
+   "zone": [
+    1060,
+    100,
+    280,
+    280
+   ],
+   "action": {
+    "type": "module",
+    "module": "asteria"
+   },
+   "reaction": {
+    "son": "tintement",
+    "effet": "etincelles"
+   }
+  },
+  {
+   "id": "aquarium",
+   "nom": "L’aquarium",
+   "zone": [
+    1460,
+    180,
+    520,
+    330
+   ],
+   "action": {
+    "type": "module",
+    "module": "abysses"
+   },
+   "reaction": {
+    "son": "glou",
+    "effet": "bulle"
+   }
+  },
+  {
+   "id": "toile",
+   "nom": "La toile",
+   "zone": [
+    2260,
+    120,
+    300,
+    420
+   ],
+   "action": {
+    "type": "module",
+    "module": "arachnofolies"
+   },
+   "reaction": {
+    "son": "tic",
+    "hauteur": 2
+   }
+  },
+  {
+   "id": "chaudron",
+   "nom": "Le chaudron",
+   "zone": [
+    1960,
+    620,
+    300,
+    240
+   ],
+   "action": {
+    "type": "module",
+    "module": "aquareve"
+   },
+   "reaction": {
+    "son": "glou",
+    "effet": "bulle"
+   }
+  },
+  {
+   "id": "fiole-a",
+   "nom": "Une fiole",
+   "zone": [
+    500,
+    620,
+    170,
+    240
+   ],
+   "action": {
+    "type": "module",
+    "module": "resonance"
+   },
+   "reaction": {
+    "son": "cloche",
+    "effet": "notes",
+    "niveau": 0.25
+   }
+  },
+  {
+   "id": "fiole-b",
+   "nom": "Une autre fiole",
+   "zone": [
+    740,
+    560,
+    200,
+    300
+   ],
+   "action": {
+    "type": "module",
+    "module": "artifice"
+   },
+   "reaction": {
+    "son": "eclat",
+    "effet": "etincelles",
+    "niveau": 0.3
+   }
+  },
+  {
+   "id": "microscope",
+   "nom": "Un microscope",
+   "zone": [
+    1680,
+    540,
+    190,
+    320
+   ],
+   "action": {
+    "type": "module",
+    "module": "futur:microscopes"
+   },
+   "reaction": {
+    "joue": "microscope",
+    "son": "dort"
+   }
+  },
+  {
+   "id": "sillage",
+   "nom": "Sillage",
+   "zone": [
+    1020,
+    300,
+    100,
+    100
+   ],
+   "action": {
+    "type": "module",
+    "module": "resonance#sillage"
+   },
+   "reaction": {
+    "son": "tintement"
+   },
+   "discret": false
+  }
+ ]
+}

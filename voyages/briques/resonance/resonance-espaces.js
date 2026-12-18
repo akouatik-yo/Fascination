@@ -71,6 +71,13 @@
   etat.experience = "";
   etat.fusionEcran = lireStockage("ecran", true);
   etat.atelier = etat.espace === "ecouter" ? "" : etat.espace;
+  // ouverture directe depuis la boutique de Voyages, sans changer l'espace mémorisé :
+  // resonance/index.html#lumiere (Éclairer) ou #sillage (l'atelier d'écoute de Sillage, dans Jouer)
+  {
+    const cible = (location.hash || "").slice(1);
+    if (cible === "lumiere") { etat.espace = "eclairer"; etat.atelier = "eclairer"; }
+    else if (cible === "sillage") { etat.espace = "jouer"; etat.experience = "atelier"; etat.atelier = "jouer"; }
+  }
 
   // Change d'espace. Le lecteur se met en pause en quittant Écouter pour Éclairer (Lumière a ses propres musiques).
   function changerEspace(id, options = {}) {

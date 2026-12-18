@@ -90,82 +90,37 @@
   }
   // Compose à chaque image la scène Lumière du tableau en cours (fondu d'entrée, intensité, battement, montée avant le
   // tableau suivant) et la passe à l'hôte de rendu. Composant sans interface propre : un seul <div class="rs-lighting">.
-  // La vision sur l'écran LED du fond de scène (et son reflet sur le sol) : un canevas posé sur le rectangle de l'écran,
-  // fondu en « écran » avec la scène, que Sillage dessine (creerVisions sans boucle propre) ; le reflet en est une copie
-  // retournée, voilée, qui s'efface vers la salle.
-  function creerEcranLED(conteneur, engine, obtenir) {
+  // La vision sur l'écran LED du fond de scène : Sillage la dessine dans un canevas hors de la page (creerVisions sans
+  // boucle propre), que le rendu de la scène reçoit dans l'image (frame.ecran) : il l'affiche sur l'écran du lieu
+  // (LIEUX[lieu].ecran) et sa couleur éclaire la salle, la brume et le sol.
+  const LUMIERE_ECRAN = false; // chaîne de lumière de Sillage sur l'écran : mesurée plus lente sans gain visible (voir NOTES)
+  function creerEcranLED(engine, obtenir) {
     if (!window.Sillage || !Sillage.creerVisions) return null;
-    const fond = document.createElement("div"), led = document.createElement("canvas"), reflet = document.createElement("canvas");
-    fond.className = "rs-led-fond"; // la dalle de l'écran : elle masque un peu le décor derrière, trame de pixels
-    led.className = "rs-led";
-    reflet.className = "rs-reflet";
-    conteneur.append(fond, led, reflet);
-    let rect = null;
-    const visions = Sillage.creerVisions(led, engine, {
+    const toile = document.createElement("canvas");
+    let taille = { largeur: 480, hauteur: 270 }, vision = "";
+    const visions = Sillage.creerVisions(toile, engine, {
       boucle: false,
-      taille: () => ({ largeur: Math.max(64, rect ? rect.w : 320), hauteur: Math.max(36, rect ? rect.h : 180) }),
+      lumiere: LUMIERE_ECRAN,
+      taille: () => taille,
       densite: 1,
       obtenirPreset: () => obtenir().preset,
       obtenirIntensite: () => obtenir().intensite,
     });
-    let vision = "", cle = "";
-    const rc = reflet.getContext("2d");
     return {
-      // pose les deux canevas d'après le cadrage de la scène ; rend false si le lieu n'a pas d'écran
-      placer(hote, lieu) {
-        const W = conteneur.clientWidth, H = conteneur.clientHeight;
-        const { plafond, sol: ySol } = hote.lignes(lieu), e = hote.ecran(lieu);
-        const c = hote.versEcran(800, plafond), f = hote.versEcran(800, ySol);
-        if (!c || !f || f.v <= c.v) { led.style.display = reflet.style.display = fond.style.display = "none"; return false; }
-        let r;
-        if (e) {
-          // le lieu déclare son écran (rectangle logique)
-          const a = hote.versEcran(e.x0, e.y0), b = hote.versEcran(e.x1, e.y1);
-          r = { x: a.u * W, y: a.v * H, w: (b.u - a.u) * W, h: (b.v - a.v) * H };
-        } else {
-          // sinon : au fond de scène, sous les accroches, au-dessus des têtes, centré sur la scène
-          const g = hote.versEcran(0, ySol), d = hote.versEcran(1600, ySol);
-          const hauteur = (f.v - c.v) * H, haut = c.v * H + 0.07 * hauteur, bas = f.v * H - 0.42 * hauteur;
-          const h = Math.max(20, bas - haut), w = Math.min(h * 2.1, (d.u - g.u) * W * 0.62, W * 0.84);
-          r = { x: c.u * W - w / 2, y: haut, w, h: Math.min(h, w / 1.25) };
-        }
-        const sol = f;
-        const k = [r.x, r.y, r.w, r.h, sol && sol.v].map(Math.round).join();
-        if (k !== cle) {
-          cle = k;
-          rect = r;
-          for (const el of [led, fond]) Object.assign(el.style, { display: "block", left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
-          // le reflet sur le plancher de scène, juste devant le pied du décor (vers les pieds des musiciens)
-          const pied = (f.v - c.v) * H, ys = f.v * H - 0.1 * pied, hr = Math.min(r.h * 0.5, 0.24 * pied, H - ys);
-          Object.assign(reflet.style, { display: hr > 8 ? "block" : "none", left: r.x + "px", top: ys + "px", width: r.w + "px", height: Math.max(0, hr) + "px" });
-          reflet.width = Math.max(1, Math.round(r.w / 2));
-          reflet.height = Math.max(1, Math.round(Math.max(1, hr) / 2));
-          visions.redimensionner();
-        }
-        return true;
+      canevas: toile,
+      // proportions de l'écran du lieu (rectangle logique [x0, y0, x1, y1]), 480 px de large
+      cadrer(rect) {
+        if (!rect) return;
+        const r = Array.isArray(rect) ? rect : [rect.x0, rect.y0, rect.x1, rect.y1];
+        const k = Math.max(0.25, Math.min(1.2, (r[3] - r[1]) / Math.max(1, r[2] - r[0])));
+        const t = { largeur: 480, hauteur: Math.round(480 * k) };
+        if (t.hauteur !== taille.hauteur) { taille = t; visions.redimensionner(); }
       },
       dessiner(id) {
         if (id !== vision) { vision = id; visions.choisir(id); }
         visions.dessiner();
-        // le reflet : l'écran retourné, écrasé, qui s'efface vers la salle
-        if (reflet.style.display !== "none" && led.width) {
-          const w = reflet.width, h = reflet.height;
-          rc.setTransform(1, 0, 0, -1, 0, h);
-          rc.globalCompositeOperation = "copy";
-          rc.drawImage(led, 0, led.height * 0.35, led.width, led.height * 0.65, 0, 0, w, h);
-          rc.setTransform(1, 0, 0, 1, 0, 0);
-          rc.globalCompositeOperation = "destination-in";
-          const g = rc.createLinearGradient(0, 0, 0, h);
-          g.addColorStop(0, "rgba(0,0,0,0.55)");
-          g.addColorStop(1, "rgba(0,0,0,0)");
-          rc.fillStyle = g;
-          rc.fillRect(0, 0, w, h);
-          rc.globalCompositeOperation = "source-over";
-        }
       },
-      cacher() { led.style.display = reflet.style.display = fond.style.display = "none"; cle = ""; },
-      canevas: led,
-      detruire() { visions.detruire(); led.remove(); reflet.remove(); fond.remove(); },
+      detruire() { visions.detruire(); },
     };
   }
   function ScenePartition(n) {
@@ -185,8 +140,7 @@
           const { engine: p, plan: u, show: v, look: hh, quality: b, level: A, style: M, ecran: surEcran } = r.current;
           if (document.hidden || o.busy || m - s < (b === "eco" ? 48 : 24)) return;
           // la vision sur l'écran LED : dessinée à chaque image de scène (elle bouge même quand la scène se répète)
-          if (surEcran && !ecranLED) ecranLED = creerEcranLED(i.current, p, () => r.current);
-          if (ecranLED && !surEcran) ecranLED.cacher();
+          if (surEcran && !ecranLED) ecranLED = creerEcranLED(p, () => r.current);
           const P = p.clock(),
             H = p.getAnalysis(),
             y = p.getState().isPlaying || p.keysLive() || p.isMic(), // le micro aussi (« La salle t'écoute »)
@@ -203,10 +157,7 @@
               u[r.current.index]?.custom?.id,
               u[r.current.index]?.fx,
             ].join();
-          if (!y && P > 0 && d === z) {
-            if (surEcran && ecranLED && ecranLED.placer(o, hh?.room || "concert")) ecranLED.dessiner(r.current.vision);
-            return;
-          }
+          if (!y && P > 0 && d === z) return;
           ((d = z), (s = m));
           const T = y || P ? P : m / 1e3,
             X = { ...OPTIONS_SCENE, quality: b };
@@ -269,9 +220,12 @@
             },
           }))),
             (C.level = A * (H ? Math.min(1, Math.max(0.05, (H.duration - P) / 1.5)) : 1)),
-            surEcran && ecranLED && (C.ecran = ecranLED.canevas), // lisible par le rendu (texture de l'écran LED)
+            surEcran && ecranLED && (ecranLED.cadrer(o.ecran(C.lieu || C.room)), ecranLED.dessiner(r.current.vision), (C.ecran = ecranLED.canevas)),
+            // la musique pour la foule : énergie, temps (phase du temps en cours), tempo
+            (C.musique = y
+              ? { energie: Math.min(1, f), temps: F.bpm ? ((((T - F.ref) / k) % 1) + 1) % 1 : undefined, bpm: F.bpm || null }
+              : null),
             o.render(T, C));
-          if (surEcran && ecranLED && ecranLED.placer(o, C.lieu || C.room)) ecranLED.dessiner(r.current.vision);
         }
         return (
           (l = requestAnimationFrame(g)),

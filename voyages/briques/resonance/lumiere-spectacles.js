@@ -5,9 +5,9 @@ Lumiere.definir('spectacles', function (interne) {
 const { h, Fragment } = preact;
 const { useEffect, useRef, useState } = preactHooks;
 const { Disc3, Guitar, ListVideo, Repeat, RotateCcw, SkipForward, Volume2, VolumeX } = interne.icones;
-const { Music, MusiqueSeconde: Early, AudioEngine } = interne.musiques;
+const { Music, MusiqueSeconde: Early } = interne.musiques;
 const { SHOWS } = interne.programmes;
-const { pad, blank, group, fixture, clamp, CT, PROFILE_MAP } = interne.modele;
+const { pad, blank, group, fixture, clamp, CT, PROFILE_MAP, LIEUX, id } = interne.modele;
 const { StageControls } = interne.atelier;
 const { Viewport, IconBtn } = interne.interface;
 
@@ -18,7 +18,7 @@ const format = (time) => `${Math.floor(time / 60)}:${pad(Math.floor(time % 60))}
 const colors = ['#fd68aa', '#ffbb62', '#7fa1ff', '#41eeee', '#ff594d', '#bb81fb'];
 function Demos({ studio: s }) {
     const [show, set] = useState(SHOWS[0]), [start, reset] = useState(0), [haze, adjust] = useState(SHOWS[0].haze), [all, playlist] = useState(false);
-    const [volume, vol] = useState(false), projectionTime = useRef(0);
+    const [lieu, choisirLieu] = useState(''), projectionTime = useRef(0); // '' : le lieu du spectacle
     const [caption, announce] = useState(''), [elapsed, seek] = useState(0);
     const last = useRef(-1), label = useRef('');
     const [initialPlan] = useState(() => show.plan());
@@ -27,8 +27,6 @@ function Demos({ studio: s }) {
     function play(next) {
         projectionTime.current = 0;
         set(next);
-        if (next.retro)
-            vol(false);
         adjust(next.haze);
         reset((n) => n + 1);
         s.setPlaying(true);
@@ -38,7 +36,7 @@ function Demos({ studio: s }) {
     }
     const next = () => play(SHOWS[(SHOWS.indexOf(show) + 1) % SHOWS.length]);
     useEffect(() => {
-        const audio = show.retro ? new RetroSound() : show.second ? new Early() : new Music();
+        const audio = show.second ? new Early() : new Music();
         music.current = audio;
         audio.setMuted(s.muted);
         audio.start(show.style, show.bpm, show.layers, show.loop);
@@ -51,7 +49,7 @@ function Demos({ studio: s }) {
         music.current?.setPaused(!s.playing);
     }, [s.playing, show, start]);
     function capture() {
-        const scene = blank(show.room, show.name + ' · ' + format(elapsed));
+        const scene = blank(lieu || show.room, show.name + ' · ' + format(elapsed));
         scene.haze = haze;
         const club = show.room === 'club';
         for (const src of rigs.current) {
@@ -87,6 +85,13 @@ function Demos({ studio: s }) {
         s.update({ scenes: [...s.project.scenes, scene] });
         s.notify('Scène mémorisée · ' + scene.name);
     }
+    // le spectacle devient une conduite du projet (copie), ouverte dans l'espace Conduite
+    function ouvrirConduite() {
+        const c = show.conduite, copie = { ...c, id: id(), name: show.name, cues: c.cues.map((q) => ({ ...q, id: id(), look: lieu ? { ...q.look, room: lieu } : q.look })) };
+        s.update({ shows: [...s.project.shows, copie], showId: copie.id });
+        s.navigate('score');
+        s.notify('Conduite « ' + show.name + ' » ouverte');
+    }
     const sound = (h(IconBtn, { label: s.muted ? 'Activer le son' : 'Couper le son', onClick: () => s.setMuted(!s.muted) }, s.muted ? h(VolumeX, null) : h(Volume2, null)));
     return (h("main", { className: "workspace demos" },
         h("div", { className: "stage-column" },
@@ -97,18 +102,21 @@ function Demos({ studio: s }) {
                 h("span", { className: "separator" }),
                 h("div", { className: "cue-label" }, caption),
                 h("i", { className: "spacer" }),
-                !show.retro && h("button", { className: "chip", title: "Enregistrer cet instant comme scène", onClick: capture }, "Capturer"),
-                !show.retro && h("button", { className: "chip", "aria-pressed": volume, onClick: () => vol(!volume) }, volume ? 'Volume 3D' : 'Décor'),
+                h("select", { className: "opt", "aria-label": "Lieu du spectacle", value: lieu, onChange: (e) => choisirLieu(e.target.value) },
+                    h("option", { value: "" }, "Lieu d’origine"),
+                    Object.entries(LIEUX).map(([k, l]) => h("option", { key: k, value: k }, l.nom))),
+                h("button", { className: "chip", title: "Enregistrer cet instant comme scène", onClick: capture }, "Capturer"),
+                show.conduite && h("button", { className: "chip", title: "Ouvrir ce spectacle comme conduite, pour le retoucher", onClick: ouvrirConduite }, "Retoucher"),
                 h(IconBtn, { label: "Recommencer", onClick: () => play(show) },
                     h(RotateCcw, null)),
                 h(IconBtn, { label: "Spectacle suivant", onClick: next },
                     h(SkipForward, null))),
-            h(Viewport, { clockRef: projectionTime, key: String(volume), sceneKey: show.id + start, frame: {
-                    room: show.room,
+            h(Viewport, { clockRef: projectionTime, sceneKey: show.id + start, frame: {
+                    room: show.room, lieu: lieu || undefined,
                     env: { ...s.options, haze, turbulence: show.turbulence },
                     quality: s.options.quality,
                     rigs: rigs.current,
-                    demo: true, retro: show.retro, gpu: volume && !show.retro ? show.scene : undefined,
+                    demo: true,
                 }, playing: s.playing, update: (t, f) => {
                     if (t >= show.loop && all) {
                         next();
@@ -126,9 +134,11 @@ function Demos({ studio: s }) {
                         label.current = section.cue;
                         announce(section.cue);
                     }
-                    const blackout = !show.retro && rigs.current.every((r) => r.p.dim <= 0.002);
+                    const blackout = rigs.current.every((r) => r.p.dim <= 0.002);
+                    // pyrotechnie de scène et mouvement « au tempo » : recopiés dans l'image
                     return {
                         ...f,
+                        fall: section.fall ?? rigs.current.fall, density: section.density ?? rigs.current.density, bpm: section.bpm ?? rigs.current.bpm ?? show.bpm,
                         env: { ...f.env, plumePulse: section.plume ?? 0, gapMode: section.gap ?? 0 },
                         rigs: rigs.current,
                         blackout,
@@ -166,18 +176,6 @@ function Demos({ studio: s }) {
                     "Enchaîner les ",
                     SHOWS.length,
                     " spectacles")))));
-}
-
-class RetroSound extends AudioEngine {
-    silent = false;
-    setMuted(m) { this.silent = m; if (this.master)
-        this.master.gain.value = m ? 0 : .45; }
-    start(room) { super.start(room); this.setMuted(this.silent); }
-    setPaused(p) { if (p)
-        this.ctx?.suspend();
-    else
-        this.ctx?.resume(); }
-    stop() { super.stop(); this.ctx?.close(); }
 }
 
 return {

@@ -6,7 +6,7 @@ const { h, Fragment } = preact;
 const { useRef, useState } = preactHooks;
 const { Check, ChevronRight, Download, Info, Plus, Save, Shield, Trash2, Upload, Zap } = interne.icones;
 const { Credits, Help, fold, Gear, IconBtn, Modal, Range, SearchBar, Segments, Select, Toggle } = interne.interface;
-const { colorOf, readProject, roomName, PROFILE_MAP, PROFILES } = interne.modele;
+const { colorOf, readProject, roomName, PROFILE_MAP, PROFILES, LIEUX } = interne.modele;
 const { RoomIcon } = interne.atelier;
 
 // ---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ function SceneForm({ studio: s }) {
             h("input", { name: "name", className: "input", placeholder: "Ma scène", required: !isNew, value: name, onChange: (e) => setName(e.target.value), maxLength: 52 })),
         isNew ? (h(Fragment, null,
             h("span", { className: "field-label" }, "Décor"),
-            h("div", { className: "room-choices" }, ['concert', 'club'].map((r) => (h("button", { key: r, type: "button", className: r, "aria-pressed": r === room, onClick: () => setRoom(r) }, roomName(r))))),
+            h("div", { className: "room-choices" }, Object.keys(LIEUX).map((r) => (h("button", { key: r, type: "button", className: r, "aria-pressed": r === room, onClick: () => setRoom(r) }, roomName(r))))),
             h("p", { className: "hint" }, "L’installation sera vide. Retrouve tes scènes enregistrées dans le menu de scène."),
             h("button", { type: "submit", className: "btn primary" },
                 h(Plus, null),

@@ -7,11 +7,10 @@
     <!-- Résonance (Voyages, lot 7). Sources séparées, scripts classiques : s'ouvre aussi en file://.
          Le fichier autonome resonance-autonome.html se reconstruit par « node construire.mjs ».
          Ordre de chargement : Preact, bibliothèques, Lumière, Sillage, Résonance. -->
-    <!-- lumiere.css est circonscrite sous .lumiere-racine. sillage.css est encore globale (éléments nus : select,
-         input, button…) : elle ne s'applique que pendant que l'atelier d'écoute est monté (media="not all" sinon). -->
+    <!-- lumiere.css et sillage.css sont circonscrites sous leur conteneur (.lumiere-racine, [data-sillage-racine]). -->
     <link rel="stylesheet" href="resonance.css" />
     <link rel="stylesheet" href="lumiere.css" />
-    <link rel="stylesheet" href="sillage.css" media="not all" data-feuille="sillage" />
+    <link rel="stylesheet" href="sillage.css" />
   </head>
   <body>
     <div id="root"></div>
@@ -38,9 +37,7 @@
     <script src="lumiere-icones.js"></script>
     <script src="lumiere-lasers.js"></script>
     <script src="lumiere-modele.js"></script>
-    <script src="lumiere-moteur-v1.js"></script>
     <script src="lumiere-rendu.js"></script>
-    <script src="lumiere-moteur-v2.js"></script>
     <script src="lumiere-volume.js"></script>
     <script src="lumiere-affichage.js"></script>
     <script src="lumiere-musiques.js"></script>

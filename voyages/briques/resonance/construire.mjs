@@ -14,12 +14,8 @@ const echapperStyle = (t) => t.replace(/<\/style/gi, '<\\/style');
 
 export function construire() {
   let page = lire('index.html');
-  // 1. feuilles de style : celle de Résonance s'applique toujours ; celles de Lumière et de Sillage
-  //    ne s'appliquent que quand un atelier est monté (attribut media basculé par resonance-interface.js)
-  page = page.replace(/ *<link rel="stylesheet" href="([^"]+)"( media="not all")?( data-feuille="[^"]+")? \/>\n?/g, (_m, fichier, media, feuille) => {
-    const attributs = (media || '') + (feuille || '');
-    return `    <style${attributs}>\n${echapperStyle(lire(fichier))}\n    </style>\n`;
-  });
+  // 1. feuilles de style, en ligne (celles de Lumière et de Sillage sont circonscrites sous leur conteneur)
+  page = page.replace(/ *<link rel="stylesheet" href="([^"]+)" \/>\n?/g, (_m, fichier) => `    <style>\n${echapperStyle(lire(fichier))}\n    </style>\n`);
   // 2. scripts : dans l'ordre de index.html, en ligne
   const scripts = [...page.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   const enLigne = scripts.map((f) => `<script>/* ${f} */\n${echapperScript(lire(f))}\n</script>`).join('\n');

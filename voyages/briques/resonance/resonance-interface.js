@@ -70,7 +70,7 @@
     IconeX,
   } = R; // icones
   const { DIRECTIONS, ScenePartition, construirePartition } = R; // partition
-  const { HoteVisions, catalogueVisions, optionsAudio, presetsMilkdrop, presetsVisions } = R; // ponts
+  const { HoteVisions, catalogueVisions, optionsAudio } = R; // ponts
   const { LICENCES_TIERCES } = R; // licences
   const { Clavier } = R; // clavier
   const { FREQUENCES_EGALISEUR, MIXAGE_PAR_DEFAUT, PRESETS_EGALISEUR } = R; // moteur
@@ -238,9 +238,9 @@
         tableaux.findIndex((j) => j.end > temps),
       ),
       tableau = tableaux[indexTableau],
-      idVision = etat.visionImposee || tableau.view,
-      variations = idVision === "milkdrop" ? presetsMilkdrop : presetsVisions[idVision],
-      variation = variations[etat.variationVision] || variations[0],
+      idVision = R.aliasVision(etat.visionImposee || tableau.view),
+      variations = R.presetsDe(idVision),
+      variation = variations[etat.variationVision % Math.max(1, variations.length)] || variations[0] || { id: "", name: "Originale" },
       titres = titresDeLaListe(),
       listeActive = etat.listes.find((j) => j.id === etat.fileActive),
       listeCible = etat.listes.find((j) => j.id === listeCibleId) || etat.listes[0],
@@ -384,13 +384,9 @@
                 engine: moteur,
                 isPlaying: enLecture,
                 currentTime: temps,
-                viewId: moteur.dark ? "meters" : idVision,
+                viewId: idVision,
                 intensity: etat.intensite,
-                viewPreset: moteur.dark
-                  ? presetsVisions.meters[0]
-                  : idVision === "milkdrop"
-                    ? presetsVisions.milkdrop[etat.variationVision % presetsVisions.milkdrop.length]
-                    : variation,
+                viewPreset: variation,
                 presetId: variation.id,
               }),
               h(

@@ -5,7 +5,7 @@ Lumiere.definir('atelier', function (interne) {
 const { h, Fragment } = preact;
 const { useState, useEffect, useRef } = preactHooks;
 const { ChevronDown, Copy, Crosshair, Layers3, MousePointer2, Pencil, Plus, RotateCcw, Shapes, Trash2, Type, X, Aperture, Camera, Check, ChevronLeft, ChevronRight, Disc3, FolderOpen, Guitar, List, Maximize, Minimize, Pause, Play, Redo2, Save, Sun, Undo2, Wind } = interne.icones;
-const { CT, GOBO_NAMES, LASER_COLOR_MODES, LASER_DIRECTIONS, makeParams, PROFILE_MAP, colorOf, pad, shortName, supportsColor, fixture, clamp, group, nextLabel, ceiling, floor, parseColor, roomName } = interne.modele;
+const { CT, GOBO_NAMES, LASER_COLOR_MODES, LASER_DIRECTIONS, makeParams, PROFILE_MAP, colorOf, pad, shortName, supportsColor, fixture, clamp, group, nextLabel, ceiling, floor, parseColor, roomName , LIEUX, baseOf, MOUVEMENTS } = interne.modele;
 const { LASER_PATTERNS } = interne.lasers;
 const { remount, Colors, IconBtn, Message, Modal, Range, Segments, Select, Toggle, resolved, Gear, Viewport } = interne.interface;
 
@@ -37,12 +37,7 @@ const titles = {
     evolution: 'Évolution',
     sat: 'Saturation',
 };
-const movements = [
-    ['still', 'Fixe'],
-    ['wave', 'Balayage'],
-    ['circle', 'Orbite'],
-    ['breathe', 'Pulsation'], ['cross', 'Croisement'], ['sweep', 'Synchrone'],
-];
+const movements = Object.entries(MOUVEMENTS); // immobile, vague, cercle, respiration, croisement, synchrone, au tempo
 function Parameters({ r, change, strobe, custom = false, }) {
     const prof = PROFILE_MAP[r.profileId];
     const laser = prof.kind === 'laser', text = laser && r.laserMode === 'text';
@@ -277,7 +272,7 @@ function Arrange({ s, close }) {
 // src/components/Atelier (d'origine) — espace Atelier
 // ---------------------------------------------------------------------------
 function RoomIcon({ room }) {
-    return room === 'club' ? h(Disc3, { size: 17 }) : h(Guitar, { size: 17 });
+    return baseOf(room) === 'club' ? h(Disc3, { size: 17 }) : h(Guitar, { size: 17 });
 }
 function StageControls({ studio: s, haze, onHaze, aim = false, children, hidePlay = false, }) {
     const face = s.options.cameraAngle === 'face';
@@ -316,9 +311,11 @@ function StageBar({ studio: s }) {
         h(IconBtn, { disabled: !!s.cueEdit, label: "Créer une scène", className: "new-scene-btn", onClick: () => s.setModal('create') },
             h(Plus, null)),
         h("span", { className: "separator" }),
-        h("button", { className: "kind-btn", onClick: () => s.change({ room: s.look.room === 'concert' ? 'club' : 'concert' }), title: "Changer de décor" },
+        // le lieu : les sept décors (concert, club, théâtre, plein air, cathédrale, étang, dôme)
+        h("label", { className: "kind-btn lieu-choix", title: "Changer de lieu" },
             h(RoomIcon, { room: s.look.room }),
-            roomName(s.look.room)),
+            h("select", { "aria-label": "Lieu", value: LIEUX[s.look.room] ? s.look.room : 'concert', onChange: (e) => s.change({ room: e.target.value }) },
+                Object.entries(LIEUX).map(([id, l]) => h("option", { key: id, value: id }, l.nom)))),
         h("span", { className: "spacer" }),
         h(IconBtn, { label: "Annuler", onClick: () => s.undo(), disabled: !s.canUndo },
             h(Undo2, null)),

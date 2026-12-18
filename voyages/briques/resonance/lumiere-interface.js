@@ -406,6 +406,10 @@ const productIndex = {
     pixel_matrix: 10,
 };
 function Gear({ profile, color }) {
+    // une photo propre au profil quand elle existe (images générées pour Voyages), sinon la photo d'origine teintée
+    const propre = interne.donnees.images.appareilsParProfil && interne.donnees.images.appareilsParProfil[profile];
+    if (propre)
+        return h("img", { src: propre, alt: "", draggable: false, className: `gear gear-profil ${profile === 'tube_led' ? 'tube' : ''}` });
     const idx = productIndex[profile] ?? 0;
     const base = [324, 215, 258, 32, 185, 321, 42, 39, 230, 212, 183, 326, 50, 218, 325, 40, 41, 188][idx];
     const tint = color ? parseColor(color) : undefined;
@@ -598,6 +602,7 @@ function Viewport(props) {
     const lastSelected = useRef(props.selected);
     const [flash, highlight] = useState(false);
     const gesture = useRef(undefined);
+    const rendu = useRef(null);
     const [moving, setMoving] = useState(null);
     const { frame, selected, move, place, guides } = props;
     const bias = frame.env.cameraAngle === 'biais';
@@ -612,6 +617,7 @@ function Viewport(props) {
     }, [selected]);
     useEffect(() => {
         const renderer = display(canvas.current, live.current.frame.gpu);
+        rendu.current = renderer;
         const box = screen.current;
         const observer = new ResizeObserver(() => {
             box.style.setProperty('--tilt', String(-0.32 / Math.max(1, box.clientWidth)));
@@ -652,6 +658,9 @@ function Viewport(props) {
             renderer.close();
         };
     }, []);
+    // le cadrage du rendu (lieu, orientation) : logique 1600 × 900 ↔ fraction de l'écran ; sans lui, la scène couvre l'écran
+    const cadre = () => (rendu.current && rendu.current.cadre) || null;
+    const versEcran = (x, y) => { const c = cadre(); return c ? c.versEcran(x, y) : { u: x / 1600, v: y / 900 }; };
     const point = (e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         let u = (e.clientX - rect.left) / rect.width, v = (e.clientY - rect.top) / rect.height;
@@ -660,13 +669,15 @@ function Viewport(props) {
             u = (u - 0.42) / (1 + 0.32 * (u - 0.5)) + 0.5;
             v = ((v - 0.5) * (1 - 0.32 * (u - 0.5))) / 1.16 + 0.5;
         }
-        return { x: clamp(u * 1600, 28, 1572), y: clamp(v * 900, 38, 862) };
+        const c = cadre(), q = c ? c.depuisEcran(u, v) : { x: u * 1600, y: v * 900 };
+        return { x: clamp(q.x, 28, 1572), y: clamp(q.y, 38, 862) };
     };
     const down = (e) => {
         if (e.button !== 0 || !e.isPrimary || (!move && !place))
             return;
-        const p = point(e), scale = e.currentTarget.clientWidth / 1600;
-        const dist = (r) => Math.hypot(r.x - p.x, r.y - p.y) * scale;
+        const p = point(e), w = e.currentTarget.clientWidth, hh = e.currentTarget.clientHeight, ep = versEcran(p.x, p.y);
+        // distance mesurée à l'écran (en pixels), quel que soit le cadrage
+        const dist = (r) => { const er = versEcran(r.x, r.y); return Math.hypot((er.u - ep.u) * w, (er.v - ep.v) * hh); };
         const near = place ? [] : frame.rigs.filter((r) => dist(r) < 23).sort((a, b) => dist(a) - dist(b));
         const hit = near.find((r) => r.id === selected && dist(r) < dist(near[0]) + 4) || near[0];
         if (hit)
@@ -710,7 +721,7 @@ function Viewport(props) {
             setMoving(null);
         }
     };
-    const pos = (v) => ({ left: `${v.x / 16}%`, top: `${v.y / 9}%` });
+    const pos = (v) => { const e = versEcran(v.x, v.y); return { left: `${e.u * 100}%`, top: `${e.v * 100}%` }; };
     return (h("div", { className: 'viewport' + (frame.blackout ? ' blackout-frame' : '') },
         h("div", { ref: screen, className: 'screen' + (place ? ' placing' : move ? ' editable' : ''), onPointerDown: down, onPointerMove: (e) => drag(e), onPointerCancel: () => {
                 gesture.current = undefined;
@@ -736,9 +747,6 @@ function Viewport(props) {
 // ---------------------------------------------------------------------------
 const rows = [
     ['D3 Ease', 'BSD-3-Clause', 'https://github.com/d3/d3-ease', 'Courbes de fondu et de transition.'],
-    ['Hershey', 'Licence Hershey', 'https://github.com/bjnortier/hershey', 'Tracés vectoriels du moteur volumétrique. Adaptation du décodeur en JavaScript navigateur.'],
-    ['OpenMoji', 'CC BY-SA 4.0', 'https://openmoji.org', 'Atlas complémentaire de la branche volumétrique.'],
-    ['Noto Emoji', 'Apache-2.0', 'https://github.com/googlefonts/noto-emoji', 'Atlas complémentaire de la branche volumétrique.'],
     ['OpenLase', 'Référence', 'https://github.com/marcan/openlase', 'Inspiration pour les polylignes de la deuxième collection. LZR et format ILDA étudiés en référence.'],
     [
         'Unicode Emoji 18.0',
@@ -771,8 +779,6 @@ const rows = [
         'https://github.com/googlefonts/nunito-sans',
         'Seconde écriture, accents et caractères cyrilliques.',
     ],
-    ['Inter', 'SIL OFL 1.1', 'https://github.com/rsms/inter', 'Interface du studio.'],
-    ['Space Grotesk', 'SIL OFL 1.1', 'https://github.com/floriankarsten/space-grotesk', 'Logotype.'],
     [
         'OpenType.js',
         'MIT',
@@ -795,9 +801,11 @@ const rows = [
         'Open Fixture Library',
         'MIT (code)',
         'https://open-fixture-library.org/',
-        'Références optiques de la V2 : Sharpy, MAC Aura et Source Four. Profils génériques, sans reprise de fichiers DMX.',
+        'Références optiques des profils : Sharpy, MAC Aura et Source Four. Profils génériques, sans reprise de fichiers DMX.',
     ],
-    ['webgl-noise', 'MIT', 'https://github.com/stegu/webgl-noise', 'Bruit procédural du moteur V2 archivé.'],
+    ['Astronomy Engine', 'MIT', 'https://github.com/cosinekitty/astronomy', 'Vrai ciel des lieux de plein air (étoiles, Lune, planètes à l’heure de l’appareil).'],
+    ['Carte de la Lune', 'CC BY 4.0', 'https://www.solarsystemscope.com/textures/', 'Texture de la Lune : Solar System Scope.'],
+    ['Images générées', 'Voyages', '', 'Décors des sept lieux (paysage et portrait), foule, gobos, photos d’appareils, emblème et pochettes : images générées pour Voyages par l’atelier.'],
     ['Lucide', 'ISC et MIT', 'https://lucide.dev/', 'Pictogrammes.'],
     ['Preact', 'MIT', 'https://preactjs.com/', 'Interface et interactions.'],
 ];

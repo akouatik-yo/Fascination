@@ -90,8 +90,9 @@ function monter(conteneur, options = {}) {
   conteneur.classList.add('lumiere-racine');
   conteneur.classList.toggle('integre', racine.integre);
   // Décors des vignettes CSS (salles du dialogue « Nouvelle scène », panneaux de l'atelier) : une seule copie des images.
-  conteneur.style.setProperty('--lumiere-concert', `url(${images.concert})`);
-  conteneur.style.setProperty('--lumiere-club', `url(${images.club})`);
+  // une variable par lieu (photo paysage) : vignettes du choix du lieu et des spectacles
+  const lieux = Object.keys(images.lieux || { concert: 1, club: 1 });
+  for (const l of lieux) conteneur.style.setProperty('--lumiere-' + l, `url(${images.lieux ? images.lieux[l].paysage[0] : images[l]})`);
   preparer().then(() => {
     if (actif) preact.render(h(App), conteneur);
   });
@@ -100,8 +101,7 @@ function monter(conteneur, options = {}) {
       actif = false;
       preact.render(null, conteneur);
       conteneur.classList.remove('lumiere-racine', 'integre');
-      conteneur.style.removeProperty('--lumiere-concert');
-      conteneur.style.removeProperty('--lumiere-club');
+      for (const l of lieux) conteneur.style.removeProperty('--lumiere-' + l);
     },
     aller(page) { if (racine.s) racine.s.navigate(page); else racine.page = page; },
     scene: {
@@ -128,25 +128,20 @@ function creerScene(canvas, options = {}) {
   interne.rendu.preparerTraces(interne.donnees.traces).then(() => { prete = true; });
   return {
     appliquer(etat) {
-      image = etat.env ? etat : { room: etat.room, env: { ...defaults, haze: etat.haze ?? defaults.haze }, rigs: effective(etat), quality: etat.quality };
+      image = etat.env ? etat : { room: etat.room, lieu: etat.lieu, env: { ...defaults, haze: etat.haze ?? defaults.haze }, rigs: effective(etat), quality: etat.quality };
     },
     dessiner(t) { if (image && prete) production.render(t, image); },
     // logique (1600 × 900) → fraction de l'écran (0–1), selon le cadrage de la dernière image (lieu, orientation)
     versEcran(x, y) { const c = production.cadre; return c && c.versEcran ? c.versEcran(x, y) : { u: x / 1600, v: y / 900 }; },
-    // l'écran LED du fond de scène d'un lieu : rectangle logique déclaré par le lieu (LIEUX[lieu].ecran), sinon null ;
-    // et les lignes logiques des accroches (plafond) et du sol, calées sur la photo du lieu
+    // l'écran LED du fond de scène d'un lieu : rectangle logique [x0, y0, x1, y1] (LIEUX[lieu].ecran), sinon null
     ecran(lieu) { const L = interne.modele.LIEUX && interne.modele.LIEUX[lieu]; return (L && L.ecran) || null; },
-    lignes(lieu) {
-      const M = interne.modele, L = M.LIEUX && M.LIEUX[lieu], base = (L && L.base) || lieu;
-      try { return { plafond: M.ceiling(base), sol: M.floor(base) }; } catch (e) { return { plafond: 171, sol: 671 }; }
-    },
     redimensionner() { /* le canvas garde sa définition interne : la mise à l'échelle se fait en CSS */ },
     detruire() { image = null; },
   };
 }
 
 // Promesse résolue quand les tracés sont décompressés (utile avant de dessiner hors de monter/creerScene).
-const preparer = () => Promise.all([interne.rendu.preparerTraces(interne.donnees.traces), interne.volume.preparerVolume()]);
+const preparer = () => interne.rendu.preparerTraces(interne.donnees.traces);
 
 window.Lumiere.preparer = preparer;
 window.Lumiere.monter = monter;

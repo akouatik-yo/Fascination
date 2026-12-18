@@ -117,14 +117,10 @@
     const hote = useRef(null);
     useEffect(() => {
       if (!window.Sillage || !Sillage.monter) return undefined;
-      // tant que sillage.css n'est pas circonscrite, elle ne s'applique que pendant le montage
-      const feuilles = document.querySelectorAll('[data-feuille="sillage"]');
-      feuilles.forEach((f) => (f.media = "all"));
       const monte = Sillage.monter(hote.current, { audio: R.optionsAudio() });
       eveil.garder(true);
       return () => {
         monte.demonter();
-        feuilles.forEach((f) => (f.media = "not all"));
       };
     }, []);
     return h(
@@ -295,6 +291,7 @@
         const d = moteur.peek();
         f += ((ecoute ? Math.min(1, 3.8 * d.rms + d.low * 0.28 + d.onset * 0.25) : 0.75) - f) * 0.3;
         if (ecoute) image.rigs = image.rigs.map((r, i) => ({ ...r, p: { ...r.p, dim: r.p.dim * (0.5 + 0.7 * f + 0.2 * (i % 2 ? d.high : d.low)) } }));
+        image.musique = ecoute ? { energie: Math.min(1, f), bpm: moteur.getBeat().bpm || null } : null; // la foule suit la musique
         image.level = info.noir ? 0 : info.general * (1 + eclair * 1.6);
         if (eclair) {
           image.rigs = image.rigs.map((r) => ({ ...r, p: { ...r.p, dim: Math.min(1, r.p.dim + eclair * 0.8) } }));

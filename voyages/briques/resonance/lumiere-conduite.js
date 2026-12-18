@@ -5,7 +5,7 @@ Lumiere.definir('conduite', function (interne) {
 const { h, Fragment } = preact;
 const { useEffect, useRef, useState } = preactHooks;
 const { Plus, Repeat2 } = interne.icones;
-const { sequenceFrame, fx, createSequence, cue, id, pad, colorOf, transform } = interne.modele;
+const { sequenceFrame, fx, createSequence, cue, id, pad, colorOf, transform, EFFETS_PLATEAU } = interne.modele;
 const { Viewport, resolved } = interne.interface;
 const { StageControls } = interne.atelier;
 
@@ -141,7 +141,9 @@ function Score({ studio: s }) {
         if (!r.el)
             return vide;
         const look = comp.etatA(t, 'lumieres') || r.el.d.etat;
-        return { ...transform(resolved(look, s.options), r.el.d, r.local), clock: t };
+        // le tempo du programme sert la chorégraphie « Au tempo » et la foule
+        const bpm = comp.programme && comp.programme.tempo ? comp.programme.tempo.bpm : undefined;
+        return { ...transform(resolved(look, s.options), r.el.d, r.local), clock: t, bpm };
     }
     function write(patch) {
         s.update({ shows: shows.map(x => x.id === show.id ? { ...show, ...patch } : x) });
@@ -195,12 +197,7 @@ function Score({ studio: s }) {
                         h("select", { value: q.fx || 'none', onChange: e => patch({ fx: e.target.value }) }, Object.entries(fx).map(([v, n]) => h("option", { key: v, value: v }, n)))),
                     h("label", null,
                         "Effet de plateau",
-                        h("select", { value: q.fall || 'none', onChange: e => patch({ fall: e.target.value }) },
-                            h("option", { value: "none" }, "Aucun"),
-                            h("option", { value: "flies" }, "Lucioles"),
-                            h("option", { value: "gold" }, "Fontaines d’or"),
-                            h("option", { value: "snow" }, "Neige"),
-                            h("option", { value: "paper" }, "Confettis"))),
+                        h("select", { value: q.fall || 'none', onChange: e => patch({ fall: e.target.value }) }, Object.entries(EFFETS_PLATEAU).map(([v, n]) => h("option", { key: v, value: v }, n)))),
                     q.fall && q.fall !== 'none' && h("label", null,
                         "Éclat des particules",
                         h("input", { type: "range", min: 0, max: 1, step: ".01", value: q.density ?? .85, onChange: e => patch({ density: +e.target.value }) })),

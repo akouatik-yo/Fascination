@@ -4205,3 +4205,58 @@
     padding: 4px var(--space) 10px;
   }
 }
+
+/* vignettes des sept lieux (variables posées par Lumiere.monter) */
+.lumiere-racine .room-choices .theatre {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-theatre);
+}
+.lumiere-racine .mini-room.theatre {
+  background-image: var(--lumiere-theatre);
+}
+.lumiere-racine .room-choices .pleinair {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-pleinair);
+}
+.lumiere-racine .mini-room.pleinair {
+  background-image: var(--lumiere-pleinair);
+}
+.lumiere-racine .room-choices .cathedrale {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-cathedrale);
+}
+.lumiere-racine .mini-room.cathedrale {
+  background-image: var(--lumiere-cathedrale);
+}
+.lumiere-racine .room-choices .etang {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-etang);
+}
+.lumiere-racine .mini-room.etang {
+  background-image: var(--lumiere-etang);
+}
+.lumiere-racine .room-choices .dome {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-dome);
+}
+.lumiere-racine .mini-room.dome {
+  background-image: var(--lumiere-dome);
+}
+.lumiere-racine .room-choices {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+.lumiere-racine .kind-btn.lieu-choix select {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* le choix du lieu reste visible sur un écran étroit (l'icône s'efface) */
+@media (max-width: 760px) {
+  .lumiere-racine .editor-bar .kind-btn.lieu-choix {
+    display: inline-flex !important;
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .lumiere-racine .editor-bar .kind-btn.lieu-choix svg {
+    display: none;
+  }
+}

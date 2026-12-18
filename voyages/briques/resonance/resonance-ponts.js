@@ -71,7 +71,6 @@
       // cadrage de la scène (pour poser la vision sur l'écran LED du fond de scène)
       versEcran: (x, y) => (scene && scene.versEcran ? scene.versEcran(x, y) : null),
       ecran: (lieu) => (scene && scene.ecran ? scene.ecran(lieu) : null),
-      lignes: (lieu) => (scene && scene.lignes ? scene.lignes(lieu) : { plafond: 171, sol: 671 }),
       close() {
         ferme = true;
         if (scene) scene.detruire();
@@ -86,13 +85,14 @@
   // Catalogue des visions (id, name, eyebrow, family…), variations par vision et variations MilkDrop : lus dans les
   // internes de Sillage (Sillage.interne), faute d'interface publique pour la liste des visions.
   const SI = (window.Sillage && Sillage.interne) || {};
-  // interface publique de Sillage (Sillage.visions, Sillage.familles), sinon ses internes
-  const catalogueVisions = (window.Sillage && Array.isArray(Sillage.visions) ? Sillage.visions : typeof (window.Sillage && Sillage.visions) === "function" ? Sillage.visions() : SI.VISIONS) || [];
-  const famillesVisions = (window.Sillage && (typeof Sillage.familles === "function" ? Sillage.familles() : Sillage.familles)) || {};
-  // les instruments et les questions vont dans l'Observatoire, hors du voyage automatique
-  const estObservatoire = (v) => !!v.observatoire || ["classic", "question", "observatoire", "instrument"].includes(v.family);
-  const presetsVisions = SI.PRESETS_PAR_VISION || {};
-  const presetsMilkdrop = SI.PRESETS_MILKDROP || [];
+  // interface publique de Sillage : visions() (fiches dans l'ordre de la galerie, `observatoire` marqué), presets(id),
+  // alias(id) (un ancien identifiant, d'avant la fusion des variantes, donne la vision qui l'a remplacé), familles
+  const S = window.Sillage || {};
+  const catalogueVisions = S.visions ? S.visions() : [];
+  const famillesVisions = S.familles || {};
+  const estObservatoire = (v) => !!v.observatoire;
+  const aliasVision = (id) => (S.alias ? S.alias(id) : id);
+  const presetsDe = (id) => (S.presets ? S.presets(id) : []);
 
   // Hôte des visions : un canevas piloté par Sillage.creerVisions(canevas, analyse, options) ; MilkDrop, qui a son propre
   // canevas WebGL, passe par le composant VisionMilkdrop de Sillage. `engine` est le moteur audio de Résonance : c'est
@@ -132,7 +132,7 @@
       courant.current = { viewId, intensity, viewPreset, presetId };
     }, [intensity, viewPreset, presetId]);
 
-    const vision = catalogueVisions.find((u) => u.id === viewId) ?? catalogueVisions[0];
+    const vision = catalogueVisions.find((u) => u.id === aliasVision(viewId)) ?? catalogueVisions[0];
     const VisionMilkdrop = SI.VisionMilkdrop;
     return h(
       "div",
@@ -149,8 +149,8 @@
   }
 
   Object.assign(R, {
-    HoteVisions, OPTIONS_SCENE, catalogueVisions, famillesVisions, estObservatoire, chargerProjet, cleProjetLumiere, creerHoteLumiere, dureeEtape,
-    fondreImages, imageDeConduite, optionsAudio, presetsMilkdrop, presetsVisions, projetExemple, rigsEffectifs,
+    HoteVisions, OPTIONS_SCENE, catalogueVisions, famillesVisions, estObservatoire, aliasVision, presetsDe, chargerProjet, cleProjetLumiere, creerHoteLumiere, dureeEtape,
+    fondreImages, imageDeConduite, optionsAudio, projetExemple, rigsEffectifs,
     transformerImage,
   });
 })(window.Resonance);

@@ -810,7 +810,16 @@
         // contacts : ceux de l'esprit, plus le sol sous la créature (léger tassement d'une boule molle)
         const cts = Array.isArray(c.contacts) ? c.contacts : [];
         let nc = 0;
-        for (let i = 0; i < cts.length && nc < 4; i++) { const pl = contact(cts[i]); if (!pl) continue; const o4 = base + 20 + nc * 4; D[o4] = pl[0]; D[o4 + 1] = pl[1]; D[o4 + 2] = pl[2]; D[o4 + 3] = pl[3]; nc++; }
+        for (let i = 0; i < cts.length && nc < 4; i++) {
+          const pl = contact(cts[i]); if (!pl) continue;
+          // deux conventions circulent : n·p + d = 0 (contrat du rendu) et n·p = d (esprit) ; on garde celle qui pose le plan
+          // contre le corps (centre à environ un rayon devant le plan). Sinon un sol sous y = 0 écrasait la créature en galette.
+          const nl = Math.hypot(pl[0], pl[1], pl[2]) || 1, nx = pl[0] / nl, ny = pl[1] / nl, nz = pl[2] / nl;
+          const sc = nx * cx + ny * cy + nz * cz, sA = sc + pl[3], sB = sc - pl[3];
+          const dd = Math.abs(sA - 0.9 * r) <= Math.abs(sB - 0.9 * r) ? pl[3] : -pl[3];
+          if (sc + dd < 0.25 * r) continue; // plan aberrant (le centre derrière) : ignoré plutôt que tout aplatir
+          const o4 = base + 20 + nc * 4; D[o4] = nx; D[o4 + 1] = ny; D[o4 + 2] = nz; D[o4 + 3] = dd; nc++;
+        }
         if (nc < 4 && !c.sansSol && !a && !c.enVol) { const o4 = base + 20 + nc * 4; D[o4 + 1] = 1; D[o4 + 3] = -(c.y + 0.0); nc++; }
         const res = c.ressort || [0, 0, 0];
         D[base + 36] = +res[0] || 0; D[base + 37] = +res[1] || 0; D[base + 38] = +res[2] || 0; D[base + 39] = inertie;
@@ -1097,6 +1106,7 @@
       ecoute() { return { x: cam.t.x, z: cam.t.z, y: cam.t.y, rayon: cam.d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * Math.max(1, camera.aspect) }; },
       reglages(o) { if (o && 'mouvementReduit' in o) mouvementReduit = !!o.mouvementReduit; },
       silhouettes(b) { silhouettesOn = !!b; },
+      niveauDetail(x) { forceLOD = x || null; }, // essai : 'P' | 'M' | 'L' | null
       coupe(k) { coupeForcee = k == null ? null : clamp(k); },
       selectionner(id) { selection = id; },
       mesures() {

@@ -10,7 +10,8 @@
                               pour regarder vers (dx, dz) : lacet = atan2(−dz, dx) = RF.corps.lacetVers(dx, dz)
      taille                   facteur (1 = adulte ordinaire ≈ 0,5 unité de diamètre ; rayon monde = 0,25 × taille)
      formes                   Float32Array(12) ou tableau, poids 0..1, ordre RF.corps.FORMES (boule = neutre)
-     contacts                 jusqu'à 4 plans du monde : [nx, ny, nz, d] ou { n: [..], d } ; n·p + d = 0,
+     contacts                 jusqu'à 4 plans du monde : [nx, ny, nz, d] ou { n: [..], d } ; n·p + d = 0 OU n·p = d
+                              (les deux sont reconnus : le rendu garde celle qui pose le plan contre le corps),
                               normale tournée VERS la créature ; le corps s'y aplatit et gonfle autour.
                               Le sol sous la créature est ajouté d'office (léger tassement), sauf [sansSol].
      ressort                  [écrasement (-0,5 étiré .. 0,6 aplati), penche avant x, penche côté z]
@@ -250,6 +251,7 @@ vec3 rfNormale(vec3 n){
 float rfUnContact(vec4 pl, inout vec3 pw, inout vec3 nw){
   if(dot(pl.xyz,pl.xyz)<.25) return 0.;
   float dc=dot(pl.xyz,cC)+pl.w;            // distance du centre au plan
+  if(dc<cR*.2) return 0.;                  // plan aberrant (centre derrière ou presque) : ne pas écraser le corps
   float pen=clamp(1.-dc/max(cR,1e-4),0.,1.);
   float s=dot(pl.xyz,pw)+pl.w;
   vec3 rad=pw-cC; vec3 tg=rad-pl.xyz*dot(rad,pl.xyz); float lt=length(tg);

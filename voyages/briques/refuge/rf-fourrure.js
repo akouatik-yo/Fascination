@@ -152,7 +152,8 @@ vec3 rfEclairer(vec3 alb, vec3 N, vec3 T, vec3 V, float depth, vec3 pw, float sh
 vec3 rfBrumer(vec3 c, vec3 pw){
   if(uBrume.w<=0.) return c;
   float d=length(pw-cameraPosition);
-  return mix(c,uBrume.rgb,1.-exp(-d*uBrume.w));
+  float k=d*uBrume.w;
+  return mix(c,uBrume.rgb,1.-exp(-k*k));   // même loi que scene.fog (FogExp2) : la créature et le sol voient la même brume
 }
 `;
 

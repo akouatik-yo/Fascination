@@ -27,7 +27,10 @@ maj : 17/12/2026 23:30 (Paris)
 Les modules arrivent déjà fusionnés et ébauchés par un autre outil. Pour chacun :
 1. Premier temps (analyse, rien dans le dépôt) : inventaire, homogénéité visuelle de TOUTES les scènes et éléments, menus et interface optimaux sur tout le module, doublons, briques open source (licence et dates), apports croisés, plan en trois listes A (vers nos modules), B (de nos briques vers le module), C (corrections, ajouts, expériences, magnifications), consignes d'images à générer.
 2. Je trie le plan (je tranche ce qui est technique, je demande au commanditaire ce qui est un choix de goût ou de contenu).
-3. Second temps : réalisation, si possible en agents parallèles sur fichiers séparés, après un découpage préalable si le module est monolithique.
+3. Second temps : réalisation, si possible en agents parallèles sur fichiers séparés.
+   - Module lisible (non minifié, sans React) : pas d'étape de découpage séparée ; le découpage se fait pendant la réalisation, avec avant/après sur les vues clés.
+   - Module minifié ou en React : étape P0 de découpage à rendu identique d'abord.
+   - Vérification allégée : 390×844 d'abord, une dizaine de vues représentatives ; parcours complet (deux tailles) une seule fois à la fin. Ce qui ralentit, c'est la vérification sous rendu logiciel, pas le modèle.
 Les améliorations croisées (A et B) se font après ma validation et sous ma supervision.
 
 ## 4. Règles de contenu données par le commanditaire

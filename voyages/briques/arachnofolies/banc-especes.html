@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Banc des espèces · Arachnofolies</title>
+<style>
+  :root { --encre: #efe8da; --fond: #0b0d0c; --ligne: rgba(239,232,218,.22); }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  #scene, #moteur { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #moteur { display: none; }
+  #barre { position: fixed; left: 8px; right: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 2; }
+  #barre button { height: 34px; padding: 0 11px; border-radius: 17px; border: 1px solid var(--ligne); background: rgba(10,12,11,.55); color: var(--encre); font: inherit; backdrop-filter: blur(8px); }
+  #barre button.on { background: rgba(239,232,218,.18); border-color: rgba(239,232,218,.5); }
+  #legende { position: fixed; left: 12px; right: 12px; bottom: 40px; text-align: center; font: italic 14px/1.45 Georgia, serif; text-shadow: 0 1px 8px #000; z-index: 2; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="moteur"></div>
+<canvas id="scene"></canvas>
+<div id="barre">
+  <button data-vue="hyptiote">Hyptiote</button>
+  <button data-vue="bolas">Bolas</button>
+  <button data-vue="deinopis">Deinopis</button>
+  <button data-vue="silhouettes">Silhouettes</button>
+  <button data-vue="epeire">Épeire</button>
+  <button data-vue="argiope">Argiope</button>
+  <button data-vue="zygielle">Zygielle</button>
+  <button data-vue="uloboride">Uloboride</button>
+  <button data-vue="songe">Songe</button>
+  <button id="masque">Masquer les araignées</button>
+  <button id="odeur" class="on">Voir l’odeur</button>
+</div>
+<div id="legende"></div>
+<script>
+  // légende vivante et toast minimaux (l'interface réelle fournit ARI)
+  window.ARI = { legende(t) { document.getElementById('legende').textContent = t; }, toast(t) { this.legende(t); } };
+  // images des scènes (comme IMAGES_AR de l'assemblage) : ?fondSonge=<url>
+  (() => { const q = new URLSearchParams(location.search); if (q.get('fondSonge')) window.IMAGES_AR = { fonds: { songe: q.get('fondSonge') } }; })();
+</script>
+<script src="ar-outils.js"></script>
+<script src="ar-gl.js"></script>
+<script src="ar-physique.js"></script>
+<script src="ar-orbe.js"></script>
+<script src="ar-soie.js"></script>
+<script src="ar-rosee.js"></script>
+<script src="ar-araignee.js"></script>
+<script src="ar-moteur.js"></script>
+<script src="ar-especes.js"></script>
+<script src="ar-songe.js"></script>
+<script>
+'use strict';
+const Q = new URLSearchParams(location.search);
+const BASE = Q.get('base') || '';
+const cv = document.getElementById('scene');
+let ouverte = null, vueCourante = null, rafStatique = 0;
+
+function vueStatique(dessin) {
+  const ctx = cv.getContext('2d');
+  const go = () => {
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0d100e'; ctx.fillRect(0, 0, w, h); dessin(ctx, w, h);
+  };
+  go(); window.onresize = go; rafStatique = 1;
+}
+function vueSilhouettes() {
+  let t0 = performance.now();
+  const ctx = cv.getContext('2d');
+  const dessine = () => {
+    if (vueCourante !== 'silhouettes') return;
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2c3427'); g.addColorStop(1, '#14180f'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    const ids = ['epeire', 'argiope', 'zygielle', 'uloboride', 'hyptiote', 'bolas', 'deinopis'];
+    const t = (performance.now() - t0) / 1000;
+    // rangée du haut : taille réelle à 4 px/mm (comme une toile de 10 cm sur l'écran) ; règle de 1 cm
+    const pxmm = Math.min(4, w / 110);
+    ctx.fillStyle = 'rgba(239,232,218,.7)'; ctx.font = '11px system-ui'; ctx.fillText('À l’échelle (' + pxmm.toFixed(1) + ' px/mm) — 1 cm :', 12, 66);
+    ctx.fillRect(170, 62, 10 * pxmm, 2);
+    ids.forEach((id, i) => {
+      const x = 30 + (i + 0.5) * (w - 60) / ids.length, y = 110;
+      ESPECES.dessinerAraignee(ctx, id, { x, y, angle: -Math.PI / 2, pxmm, t, soleil: { x: 0.6, y: -0.8 } });
+    });
+    // en dessous : agrandies (banc seulement, pour vérifier les livrées)
+    const cols = w > h ? 4 : 2, cw = w / cols, ch = (h - 180) / Math.ceil(ids.length / cols);
+    ids.forEach((id, i) => {
+      const m = ESPECES.MORPHO[id], cx = (i % cols + 0.5) * cw, cy = 180 + (Math.floor(i / cols) + 0.5) * ch;
+      const k = Math.min(cw, ch) * 0.75 / (m.corps_mm * (1 + Math.max(...m.pattes) * 1.6));
+      ESPECES.dessinerAraignee(ctx, id, { x: cx, y: cy + ch * 0.05, angle: -Math.PI / 2, pxmm: k, t, soleil: { x: 0.6, y: -0.8 } });
+      ctx.fillStyle = '#efe8da'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(ESPECES.get(id).nom + ' · ' + m.corps_mm + ' mm', cx, cy - ch * 0.42); ctx.textAlign = 'left';
+    });
+    requestAnimationFrame(dessine);
+  };
+  dessine();
+}
+function vue(v) {
+  if (ouverte) { ouverte.fermer(); ouverte = null; }
+  window.onresize = null; vueCourante = v; document.getElementById('legende').textContent = '';
+  document.querySelectorAll('[data-vue]').forEach(b => b.classList.toggle('on', b.dataset.vue === v));
+  const moteurVue = ['epeire', 'argiope', 'zygielle', 'uloboride', 'songe'].includes(v);
+  document.getElementById('moteur').style.display = moteurVue ? 'block' : 'none';
+  cv.style.display = moteurVue ? 'none' : 'block';
+  if (typeof SONGE !== 'undefined' && SONGE.actif && SONGE.actif() && v !== 'songe') SONGE.quitter();
+  if (moteurVue) {
+    if (!MOTEUR.demarre) MOTEUR.demarrer(document.getElementById('moteur'), { debut: 0.98, fond: Q.get('fond') || null });
+    if (Q.has('nuit')) AR.reglages.nuit = +Q.get('nuit');
+    if (v === 'songe') { if (typeof SONGE !== 'undefined') SONGE.entrer(null, { instantane: Q.has('instantane') }); }
+    else { ESPECES.ouvrir(v, { fond: Q.get('fond') || null }); MOTEUR.cadrer(true); }
+  }
+  else if (v === 'silhouettes') vueSilhouettes();
+  else {
+    ouverte = ESPECES.ouvrirScene(v, cv, { base: Q.has('base') ? BASE : null });
+    ouverte.regler({ voirOdeur: document.getElementById('odeur').classList.contains('on') });
+    const t = parseFloat(Q.get('t') || '0'); if (t > 0 && vueCourante === Q.get('vue')) { ouverte.avancer(t); if (Q.has('fige')) ouverte.pause(true); }
+  }
+}
+document.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => vue(b.dataset.vue)));
+document.getElementById('masque').addEventListener('click', e => { e.target.classList.toggle('on'); const on = e.target.classList.contains('on'); ESPECES.masquer(on); if (typeof AR !== 'undefined') AR.reglages.araigneesMasquees = on; });
+document.getElementById('odeur').addEventListener('click', e => { e.target.classList.toggle('on'); if (ouverte) ouverte.regler({ voirOdeur: e.target.classList.contains('on') }); });
+if (Q.has('masque')) { document.getElementById('masque').classList.add('on'); ESPECES.masquer(true); if (typeof AR !== 'undefined') AR.reglages.araigneesMasquees = true; }
+if (Q.has('sansbarre')) document.getElementById('barre').style.display = 'none';
+vue(Q.get('vue') || 'hyptiote');
+</script>
+</body>
+</html>

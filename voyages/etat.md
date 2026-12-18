@@ -1,6 +1,6 @@
 # État — Voyages, atelier des briques (Kaléi Doscope)
 
-maj : 17/12/2026 23:30 CET (lu par `TZ=Europe/Paris date`)
+maj : 18/12/2026 07:50 CET (lu par `TZ=Europe/Paris date`)
 
 ## Où j'en suis
 
@@ -22,3 +22,5 @@ maj : 17/12/2026 23:30 CET (lu par `TZ=Europe/Paris date`)
 
 - J'écris seulement dans `voyages/` sur la branche `voyages` du dépôt Fascination. Les fichiers `etat.md` et `decisions.md` à la racine appartiennent à Fascinations : je n'y touche pas.
 - Registres : `CREDITS.md` (licences, provenance) et `BRIQUES.md` (briques réutilisables, où les réutiliser).
+
+- 18/12 nuit (autonomie) : lot 7 Résonance livré (un seul module son et lumière, briques génériques regie et son, apports aux feux d'artifice) ; Abysses livrée (27 escales, faune refaite, lumière WebGL 2, briques trouee et pilotage). 74 images générées dans la nuit. Rien de mesuré sur tablette ; son non écouté.

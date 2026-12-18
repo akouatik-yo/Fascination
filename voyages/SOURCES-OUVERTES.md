@@ -279,3 +279,11 @@ Aucune brique nouvelle du lot 5 ne justifie une amélioration assistée par IA :
 - Astronomy Engine 2.1.19 (MIT) : adopté dans `nimbus`, `artifice` et `sable` (+116 Ko par brique ; élagage possible).
 - SunCalc 2.1.4 (BSD-2-Clause) : retiré de ces trois briques, n'est plus livré.
 - Carte de la Lune de Solar System Scope (CC BY 4.0) : adoptée, dérivée en 512 × 256 px.
+
+### Lot 7 et Abysses (18/12/2026)
+- Preact 11.3.0 (MIT) : remplace React dans Résonance (hooks et compat, 26 Ko).
+- butterchurn 2.6.7 et butterchurn-presets (MIT) : MilkDrop dans les visions de Sillage (allégé).
+- jsmediatags (BSD-3-Clause) : étiquettes ID3 et pochettes de la musique importée.
+- simplex-noise (MIT), Lucide (ISC, tracés repris), Astronomy Engine (MIT) : dans Résonance.
+- psrdnoise (MIT, Gustavson et McEwan) : bruit des nuanceurs d'Abysses.
+- Retirés : React, ReactDOM, Tailwind, Vite, fflate, Meyda, pitchy, Tonal, d3-ease (remplacés par Preact, `DecompressionStream` et la brique `son/`).

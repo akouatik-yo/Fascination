@@ -3,13 +3,13 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 17/12/2026 23:30 (Paris)
+maj : 18/12/2026 07:50 (Paris)
 
 ## 1. En cours maintenant
 - **Lot 7** (17/12 soir) : Lumière, Sillage, Résonance (fusion des deux). Analyse faite (`lot7/PLAN.md` au scratchpad). Choix : un seul module `briques/resonance`, identité de Sillage, Observatoire, plan complet d'une traite. Étape P0 (découpage à rendu identique) lancée le 18/12 vers 0 h 20 : agents L (Lumière), S (Sillage), R (coquille), G (briques génériques `regie/` et `son/`) ; brief `lot7/BRIEF-P0.md`. P0 terminée et commitée (609796c ; autonome 4,9 Mo non poussé). Second temps : agents 1, 2, 4 terminés et commités (7afa3b1) ; agent 3 relancé vers 2 h 35 pour l'intégration finale (demandes des agents 1 et 2). Images en attente du quota (3 h 41) : FILE-agent1 (23 photos d'appareils), FILE-agent2 (fonds espace, orage), FILE-agent3 (6 pochettes) dans le scratchpad `codex/images/lot7b/` ; outils d'intégration : `lot7/p2/1/outils/detourer.py` + `ecrire-images.js`, `lot7/p2/2/outils/integrer-fonds.sh`. Lancement initial du second temps le 18/12 vers 1 h 10 : agent 1 scène de Lumière (Opus élevé), 2 visions (Opus élevé), 3 coquille et interface (Opus moyen), 4 compositeur et feux (Opus moyen) ; brief `lot7/BRIEF-P2.md` (copie dans `voyages/file-images/lot7/`). 25 images du lot 7 générées (25 générations). Pilotage en direct et éditeur de spectacle à rendre génériques.
 - **Lot 7 livré** (560b0f4, 18/12 4 h 15) : Résonance autonome 9,8 Mo poussé et envoyé, feux d'artifice envoyés, planches envoyées. 40 images générées à 3 h 42 (lot 7 + Abysses).
-- **Abysses** : analyse faite (scratchpad `abysses/PLAN.md`) ; P0 fait et commité (c78cb9a, rendu identique 141/141) ; P1 : R, F, V, S faits et commités (c2fe29b) ; vers 7 h, V repris (faune dans les escales, atlas, chevauchement, WebGL 2 dans l'amorce, retrait REPLI-TROUEE) et F repris (siphonophore à rendre lumineux) ; ensuite S pour l'assemblage final (vignettes, NOTES, parcours), puis livraison. Plan initial : 4 agents (R lumière/décors, F faune, V voyage/interface, S son/assemblage, plan § 5.3) ; puis la traiter seule, en autonomie pendant la nuit (fichier dans le scratchpad `lot7/recu/`, copie dans les envois du commanditaire). Images : génération autorisée toute la nuit sans souci du quota.
-- Si le commanditaire ne répond plus : poursuivre jusqu'à la fin d'Abysses, en tranchant soi-même les choix de goût (recommandation par défaut) et en les consignant.
+- **Abysses livrée** (e1c71ab, 18/12 vers 7 h 55) : autonome 9,1 Mo poussé et envoyé avec les planches.
+- Nuit en autonomie terminée : attendre les retours du commanditaire (choix par défaut d'Abysses à confirmer).
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état
@@ -22,6 +22,7 @@ maj : 17/12/2026 23:30 (Paris)
 | Nimbus (lot 5) | `briques/nimbus` | 38 entrées, interface unique, lumière commune, tonnerre à distance, images générées, trame corrigée, planètes, éclipses | essai tablette annoncé par le commanditaire (fusion des 10 orages confirmée) |
 | Résonance (lot 7) | `briques/resonance` | un seul module son et lumière (Écouter, Éclairer, Jouer), 7 lieux, 37 visions + Observatoire, régie et compositeur génériques branchés, Fusion sur l'écran de scène | non essayé sur tablette ; son non écouté ; Orbites fige ~3 s à l'ouverture ; MilkDrop et régie plein écran lents en grand format (rendu logiciel) |
 | Régie, Son (génériques) | `briques/regie`, `briques/son` | pads, A/B, Prise, clavier, MIDI ; analyse musicale, 12 musiques, sortie commune | MIDI réel non essayé ; son non écouté |
+| Abysses |  | Traversée 27 escales (descente, noir habité, saumure, baleine, éponges, fosse), Exploration 10 sites, atlas 47 fiches, lumière WebGL 2, régie des songes, Mon voyage | non essayé sur tablette ; son non écouté ; nouvelles fiches de poissons pauvres (silhouettes grises) ; bractées du siphonophore un peu blanches en 1280 |
 | Astéria II (lot 6) | `briques/asteria` | livré : 29 destinations, interface unique, cadres et instruments générés, cartes de Nyx, nébuleuses préservées, 14,6 Mo | non essayé sur tablette ; son non écouté ; tirage commun adopté par aucune scène |
 
 ## 3. Attendu du commanditaire

@@ -464,3 +464,11 @@ Le module reçu était déjà une fusion (un ciel en volume et un théâtre de l
 ### Lot 6, apports d'Astéria
 - `nimbus`, `artifice`, `sable` : Astronomy Engine remplace SunCalc (une seule bibliothèque d'éphémérides, écart < 0,1° astre levé) ; planètes réelles à l'œil nu dans les ciels de nuit (points fixes, teinte et éclat d'après la magnitude) ; Lune aux vraies mers (carte Solar System Scope), libration et axe exacts.
 - `nimbus` : deux scènes « La prochaine éclipse » (Soleil, Lune), recherchées par Astronomy Engine à l'ouverture depuis la date de l'appareil.
+
+### Lot 7 (Résonance) et Abysses — nouvelles briques génériques (18/12/2026)
+- `regie/` : régie en direct (`regie.js` : pads, fondus, A/B, groupes, noir général, Prise → programme du compositeur, clavier physique, Web MIDI) et `etats.js` (mélange d'états, six styles de transition, chorégraphies). Utilisée par Résonance, les feux d'artifice (espace Régie) et Abysses (Spectacle des songes).
+- `son/` : `analyse-son.js` (tempo, temps, sections, retours, classes, hauteur, MFCC, en direct et hors ligne), `musiques.js` (12 musiques de l'appareil, clavier), `sortie.js` (égaliseur, compresseur, limiteur, réverbérations calculées dont « Sous la mer »), `nappe.js` (ambiance sous-marine).
+- `pilotage/` : manettes au pouce (`manettes.js`) et caméra de suivi (`suivi.js`), d'après Abysses.
+- `trouee/` : la trouée peinte (un tableau creusé en tunnel), avec banc et éditeur de profil, d'après Abysses.
+- `artifice/compositeur.js` enrichi : vue liste « conduite », éléments `etat` à fondu, copie HTML avec programme ; `bac-a-sable.js` : miroir et palette.
+- Modules : `resonance/` (Lumière + Sillage + lecteur, un seul module, Preact 11) ; `abysses/` (Traversée de 27 escales, Exploration, atlas de 47 fiches, lumière WebGL 2).

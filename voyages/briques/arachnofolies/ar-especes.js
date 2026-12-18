@@ -356,6 +356,17 @@ const ESPECES = (() => {
     const far1 = (k1x - cx) ** 2 + (k1y - cy) ** 2, far2 = (k2x - cx) ** 2 + (k2y - cy) ** 2;
     return far1 > far2 ? [k1x, k1y, fx, fy] : [k2x, k2y, fx, fy];
   }
+  // soies (poils) le long d'un article : courtes épines dirigées vers l'extrémité, visibles dès qu'elles font un pixel
+  function soiesPatte(ctx, ax, ay, bx, by, w, n, couleur) {
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    ctx.strokeStyle = couleur; ctx.lineWidth = Math.max(0.35, w * 0.16); ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 1; i <= n; i++) {
+      const t = i / (n + 1), x = ax + dx * t, y = ay + dy * t, sg = i % 2 ? 1 : -1, l = w * (0.9 + 0.5 * ((i * 7) % 3) / 2);
+      ctx.moveTo(x - uy * sg * w * 0.45, y + ux * sg * w * 0.45);
+      ctx.lineTo(x - uy * sg * (w * 0.45 + l * 0.8) + ux * l * 0.6, y + ux * sg * (w * 0.45 + l * 0.8) + uy * l * 0.6);
+    }
+    ctx.stroke();
+  }
   function segmentPatte(ctx, ax, ay, bx, by, w0, w1, c0, c1, anneaux, nA) {
     const g = ctx.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, c0); g.addColorStop(1, c1);
     const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
@@ -387,7 +398,11 @@ const ESPECES = (() => {
         const pieds = o.pieds ? o.pieds.map(p => p ? [p[0] + dx, p[1] + dy] : null) : null;
         dessinerAraignee(g, id, Object.assign({}, o, { x: o.x + dx, y: o.y + dy, pieds, _horsEcran: true }));
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
-        g.fillStyle = 'rgba(14,26,58,0.52)'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'source-over';
+        g.fillStyle = 'rgba(14,26,58,0.34)'; g.fillRect(0, 0, n, n);
+        // bord de lune : le côté tourné vers la lune s'éclaire d'argent
+        const sl = o.soleil || { x: 0, y: -1 }, lg = g.createLinearGradient((Rr - sl.x * Rr * 0.4) * k, (Rr - sl.y * Rr * 0.4) * k, (Rr + sl.x * Rr * 0.5) * k, (Rr + sl.y * Rr * 0.5) * k);
+        lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(180,205,255,0.32)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = lg; g.fillRect(0, 0, n, n);
+        g.globalCompositeOperation = 'source-over';
         ctx.drawImage(HORS.c, 0, 0, n, n, o.x - Rr, o.y - Rr, n / k, n / k);
         return;
       }
@@ -419,8 +434,20 @@ const ESPECES = (() => {
         ctx.strokeStyle = m.couleurPattes[0]; ctx.lineWidth = Math.max(0.5, th * 0.8); ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(sxw, syw); ctx.lineTo(kx, ky); ctx.lineTo(gx, gy); ctx.stroke();
       } else {
-        segmentPatte(ctx, sxw, syw, kx, ky, th * 1.1, th * 0.85, m.couleurPattes[0], m.couleurPattes[1], m.anneaux, 2);
-        segmentPatte(ctx, kx, ky, gx, gy, th * 0.8, Math.max(0.5, th * 0.25), m.couleurPattes[1], m.couleurPattes[0], m.anneaux, 3);
+        // trois articles visibles : fémur, patella-tibia, métatarse-tarse (une légère cassure entre les deux derniers)
+        const sg = (i % 2 ? 1 : -1), tx = lerp(kx, gx, 0.55), ty = lerp(ky, gy, 0.55), dL = Math.hypot(gx - kx, gy - ky) || 1;
+        const mx = tx - (gy - ky) / dL * sg * dL * 0.045, my = ty + (gx - kx) / dL * sg * dL * 0.045;
+        segmentPatte(ctx, sxw, syw, kx, ky, th * 1.15, th * 0.9, m.couleurPattes[0], m.couleurPattes[1], m.anneaux, 2);
+        segmentPatte(ctx, kx, ky, mx, my, th * 0.85, th * 0.6, m.couleurPattes[1], m.couleurPattes[0], m.anneaux, 2);
+        segmentPatte(ctx, mx, my, gx, gy, th * 0.58, Math.max(0.45, th * 0.22), m.couleurPattes[0], m.couleurPattes[1], m.anneaux, 1);
+        // articulations : petits nœuds sombres, reflet du côté de la lumière
+        ctx.fillStyle = 'rgba(20,12,6,0.55)'; for (const [jx, jy, jw] of [[kx, ky, th * 0.5], [mx, my, th * 0.34]]) { ctx.beginPath(); ctx.arc(jx, jy, Math.max(0.4, jw), 0, TAU); ctx.fill(); }
+        if (th > 0.9) {
+          ctx.fillStyle = o.nuit ? 'rgba(200,220,255,0.55)' : 'rgba(255,236,190,0.55)';
+          ctx.beginPath(); ctx.arc(kx + sun.x * th * 0.25, ky + sun.y * th * 0.25, Math.max(0.35, th * 0.22), 0, TAU); ctx.fill();
+          const poil = o.nuit ? 'rgba(170,190,225,0.5)' : 'rgba(40,26,14,0.6)';
+          soiesPatte(ctx, sxw, syw, kx, ky, th, 4, poil); soiesPatte(ctx, kx, ky, mx, my, th * 0.75, 5, poil); soiesPatte(ctx, mx, my, gx, gy, th * 0.5, 3, poil);
+        }
         if (m.touffes && m.touffes.includes(h.pair)) { // touffe plumeuse sur le tibia (uloboride)
           const tx = lerp(kx, gx, 0.32), ty = lerp(ky, gy, 0.32);
           ctx.fillStyle = 'rgba(40,30,22,0.85)'; ctx.beginPath(); ctx.ellipse(tx, ty, th * 1.3, th * 0.8, Math.atan2(gy - ky, gx - kx), 0, TAU); ctx.fill();
@@ -434,7 +461,24 @@ const ESPECES = (() => {
     // ombre douce
     if (!tiny) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(m.abdomen.L * 0.5 * u - sunA.x * 2 * u, -sunA.y * 2 * u, m.abdomen.L * 0.55 * u, m.abdomen.W * 1.05 * u, 0, 0, TAU); ctx.fill(); }
     if (tiny) { CONTOURS[m.abdomen.forme](ctx, u, m.abdomen.L, m.abdomen.W); ctx.fillStyle = m.couleurPattes[1]; ctx.fill(); }
-    else m.peindreAbdomen(ctx, u, sunA, m, o.t || 0);
+    else {
+      m.peindreAbdomen(ctx, u, sunA, m, o.t || 0);
+      // reflet brillant de la cuticule et frange de poils fins du côté de la lumière
+      const L = m.abdomen.L, W = m.abdomen.W;
+      ctx.save(); CONTOURS[m.abdomen.forme](ctx, u, L, W); ctx.clip();
+      const gl = ctx.createRadialGradient((L * 0.42 + sunA.x * W * 0.5) * u, sunA.y * W * 0.5 * u, 0, (L * 0.42 + sunA.x * W * 0.5) * u, sunA.y * W * 0.5 * u, W * 0.7 * u);
+      gl.addColorStop(0, o.nuit ? 'rgba(220,235,255,0.42)' : 'rgba(255,250,235,0.34)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gl; ctx.fillRect(-W * u, -W * 1.3 * u, (L + 2 * W) * u, W * 2.6 * u); ctx.restore();
+      if (u > 0.45) {
+        ctx.strokeStyle = o.nuit ? 'rgba(190,210,245,0.45)' : 'rgba(255,230,180,0.45)'; ctx.lineWidth = Math.max(0.3, 0.12 * u); ctx.beginPath();
+        for (let k = 0; k < 28; k++) {
+          const a = (k / 28) * TAU, cx2 = L * 0.5 + Math.cos(a) * L * 0.5, cy2 = Math.sin(a) * W * 0.95;
+          if (Math.cos(a) * sunA.x + Math.sin(a) * sunA.y < -0.2) continue;
+          ctx.moveTo(cx2 * u, cy2 * u); ctx.lineTo((cx2 + Math.cos(a) * 0.9) * u, (cy2 + Math.sin(a) * 0.9) * u);
+        }
+        ctx.stroke();
+      }
+    }
     ctx.restore();
     // prosoma
     ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.angle);
@@ -584,11 +628,31 @@ const ESPECES = (() => {
     };
     // décor : url donnée (IMAGES_AR.fonds), ou nom de l'espèce sous `base` (banc) ; sinon fond provisoire peint
     C.decor = opts.decorUrl ? chargerDecor(opts.decorUrl, '') : (opts.base != null ? chargerDecor(scene.decor, opts.base) : null);
+    // fond préparé une fois par taille : décor cadré sur le point d'intérêt de la scène, exposition relevée
+    // (les décors de nuit sont très sombres), puis bas assombri pour que la légende et les commandes se lisent
+    C.preparer = () => {
+      const pret = C.decor && C.decor.complete && C.decor.naturalWidth && !C.decor._rate;
+      const cle = (pret ? 'i' : 'p') + C.w + 'x' + C.h;
+      if (C.fondPret && C.fondPret.cle === cle) return C.fondPret.c;
+      const k = Math.min(1.5, C.dpr), c = document.createElement('canvas'); c.width = Math.round(C.w * k); c.height = Math.round(C.h * k);
+      const g = c.getContext('2d'); g.scale(k, k);
+      if (pret) {
+        const f = (scene.focus && scene.focus(C.portrait())) || [0.5, 0.5];
+        fondCover(g, C.decor, C.w, C.h, f[0], f[1]);
+        const ex = scene.exposition || 0;
+        if (ex > 0) { g.globalCompositeOperation = 'screen'; g.globalAlpha = ex; fondCover(g, C.decor, C.w, C.h, f[0], f[1]); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+        if (scene.voile) { g.fillStyle = scene.voile; g.fillRect(0, 0, C.w, C.h); }
+      } else g.drawImage(C.fond, 0, 0, C.w, C.h);
+      const bas = g.createLinearGradient(0, C.h * 0.45, 0, C.h);
+      bas.addColorStop(0, 'rgba(3,6,8,0)'); bas.addColorStop(0.55, 'rgba(3,6,8,0.38)'); bas.addColorStop(1, 'rgba(3,6,8,0.62)');
+      g.fillStyle = bas; g.fillRect(0, 0, C.w, C.h);
+      const haut = g.createLinearGradient(0, 0, 0, 90); haut.addColorStop(0, 'rgba(3,6,8,0.35)'); haut.addColorStop(1, 'rgba(3,6,8,0)'); g.fillStyle = haut; g.fillRect(0, 0, C.w, 90);
+      C.fondPret = { cle, c }; return c;
+    };
     C.dessinerFond = () => {
       ctx.save();
-      if (!fondCover(ctx, C.decor, C.w, C.h, 0.5, 0.5)) ctx.drawImage(C.fond, 0, 0, C.w, C.h);
-      else { ctx.fillStyle = scene.nuit ? 'rgba(4,8,18,0.35)' : 'rgba(10,14,8,0.12)'; ctx.fillRect(0, 0, C.w, C.h); }
-      const L = scene.lumiere(C); haloSource(ctx, C.w, C.h, L[0], L[1], scene.nuit, scene.nuit ? 0.55 : 0.7);
+      ctx.drawImage(C.preparer(), 0, 0, C.w, C.h);
+      const L = scene.lumiere(C); haloSource(ctx, C.w, C.h, L[0], L[1], scene.nuit, scene.nuit ? 0.75 : 0.8);
       ctx.restore();
     };
     const boucle = (now) => {
@@ -645,6 +709,53 @@ const ESPECES = (() => {
     }
     ctx.restore();
   }
+  // ── Soie lumineuse : fils plus fins que le pixel rendus par couverture (alpha ∝ largeur), éclat anisotrope selon
+  //    l'orientation du fil par rapport à la source (arcs de lumière autour du soleil ou de la lune), diffusion vers
+  //    l'avant près de la source ; la soie cribellée est plus large, laineuse et mate. Courbes subdivisées : l'éclat glisse.
+  const LOT_SEC = new Lot(12), LOT_CRIB = new Lot(10);
+  function ajouterFil(lot, x0, y0, x1, y1, Lx, Ly, net, cx, cy) {
+    const n = cx == null ? Math.max(1, Math.min(8, Math.round(Math.hypot(x1 - x0, y1 - y0) / 16))) : Math.max(2, Math.min(10, Math.round(Math.hypot(x1 - x0, y1 - y0) / 10)));
+    let px = x0, py = y0;
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      let qx, qy;
+      if (cx == null) { qx = x0 + (x1 - x0) * t; qy = y0 + (y1 - y0) * t; }
+      else { const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t; qx = a * x0 + b * cx + c * x1; qy = a * y0 + b * cy + c * y1; }
+      const mx = (px + qx) * 0.5, my = (py + qy) * 0.5, dist = Math.hypot(mx - Lx, my - Ly);
+      const avant = Math.exp(-dist / 260); // diffusion vers l'avant : la soie s'allume près de la source
+      const v = clamp(0.1 + 0.95 * (eclat(px, py, qx, qy, Lx, Ly, net) - 0.18) / 0.82 * (0.55 + 0.45 * avant) + 0.25 * avant, 0, 1);
+      lot.ajouter(px, py, qx, qy, v); px = qx; py = qy;
+    }
+  }
+  function tracerSoie(ctx, nuit, densite) {
+    const d = densite || 1;
+    const sec = nuit ? '205,222,255' : '255,240,212', crib = nuit ? '215,228,255' : '246,244,236';
+    LOT_CRIB.tracer(ctx, crib, v => (0.03 + 0.16 * v) * d, 3.0, false);           // duvet de laine (halo large et pâle)
+    LOT_CRIB.tracer(ctx, crib, v => (0.06 + 0.55 * v * v) * d, 1.15, true);        // âme cribellée
+    LOT_SEC.tracer(ctx, sec, v => (0.05 + 0.95 * Math.pow(v, 2.2)) * d, 0.62, true); // soie sèche : presque invisible hors des reflets
+    LOT_SEC.vider(); LOT_CRIB.vider();
+  }
+  // perles de rosée (jour) ou de lune (nuit) : sprite de goutte réfractive (cœur transparent, bord clair, point spéculaire)
+  const PERLES = {};
+  function spritePerle(nuit) {
+    const k = nuit ? 'n' : 'j'; if (PERLES[k]) return PERLES[k];
+    const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d');
+    const glow = g.createRadialGradient(24, 24, 0, 24, 24, 24); glow.addColorStop(0, nuit ? 'rgba(180,205,255,0.35)' : 'rgba(255,230,170,0.35)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, 48, 48);
+    const b = g.createRadialGradient(24, 26, 2, 24, 24, 12);
+    b.addColorStop(0, nuit ? 'rgba(30,45,80,0.25)' : 'rgba(60,70,40,0.2)'); b.addColorStop(0.7, nuit ? 'rgba(120,150,210,0.35)' : 'rgba(230,220,170,0.35)'); b.addColorStop(0.92, nuit ? 'rgba(225,235,255,0.95)' : 'rgba(255,250,225,0.95)'); b.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = b; g.beginPath(); g.arc(24, 24, 12, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,1)'; g.beginPath(); g.arc(20, 20, 2.6, 0, TAU); g.fill();
+    g.fillStyle = nuit ? 'rgba(200,220,255,0.6)' : 'rgba(255,235,190,0.6)'; g.beginPath(); g.ellipse(27, 30, 3.5, 1.6, -0.5, 0, TAU); g.fill();
+    PERLES[k] = c; return c;
+  }
+  function dessinerPerle(ctx, x, y, r, eclatV, nuit) {
+    if (r < 0.35) return;
+    const R = Math.max(0.9, r) * 2; // le sprite porte un halo autour de la goutte
+    ctx.globalAlpha = clamp(0.35 + 0.75 * eclatV, 0, 1);
+    ctx.drawImage(spritePerle(nuit), x - R, y - R, R * 2, R * 2);
+    ctx.globalAlpha = 1;
+  }
   // fil cribellé : laineux, bleuté, mat (deux passes : âme fine et duvet pointillé)
   function traitCribelle(ctx, pts, pxmm, alpha, nuit) {
     if (pts.length < 4) return;
@@ -670,8 +781,10 @@ const ESPECES = (() => {
     const rnd = alea(11); // hasard reproductible (captures, voyage)
     const S = {
       id: 'hyptiote', nuit: false, decor: 'ar-hyptiote.png', etat: 'tendre', te: 0, coups: 0,
+      exposition: 0.42, voile: 'rgba(40,46,20,0.06)',
+      focus(portrait) { return portrait ? [0.86, 0.55] : [0.5, 0.5]; }, // le rameau d'if du bas à droite reste dans le cadre
       boite(portrait) { return portrait ? { w: 120, h: 210, cx: 0, cy: 55 } : { w: 230, h: 130, cx: 55, cy: 0 }; },
-      lumiere(C) { return C.portrait() ? [C.w * 0.82, C.h * 0.1] : [C.w * 0.85, C.h * 0.12]; },
+      lumiere(C) { return C.portrait() ? [C.w * 0.8, C.h * 0.16] : [C.w * 0.85, C.h * 0.12]; },
     };
     const RANGS = 15, LONG = 120, OUV = 0.52; // longueur des rayons (mm), demi-ouverture du triangle (rad)
     let F, apex, ancresLoin, noeuds, rayons, rangs, ctrl, corde, prise, proie, araignee, rot, sac;
@@ -701,6 +814,11 @@ const ESPECES = (() => {
       }
       // fils cribellés en travers (un léger mou : ils pendent un peu)
       for (let k = 0; k < RANGS; k++) for (let r = 0; r < 3; r++) rangs.push(F.lien(noeuds[r][k], noeuds[r + 1][k], { prec: 0.995, raideur: 0.6, type: 'crib' }));
+      // rosée fine et irrégulière sur la laine cribellée (pas de colliers réguliers : pas de glu) ; quelques gouttes plus
+      // grosses sur les rayons secs
+      const Rp = alea(57);
+      for (const k of rangs) { k.perles = []; const n = Math.floor(Rp() * 3.2); for (let i = 0; i < n; i++) k.perles.push([0.1 + 0.8 * Rp(), 0.05 + 0.2 * Rp() * Rp()]); }
+      for (const seg of rayons) for (const k of seg) { k.perles = []; if (Rp() < 0.3) k.perles.push([0.2 + 0.6 * Rp(), 0.12 + 0.22 * Rp()]); }
       // l'araignée : point lourd ; fil de contrôle vers l'apex ; corde (avec boucle lâche) vers le rameau
       const [sx, sy] = R(-13, -1.5);
       araignee = F.point(sx, sy, 6);
@@ -778,36 +896,50 @@ const ESPECES = (() => {
     };
     S.dessiner = (ctx, C) => {
       const P = (q) => C.mm2px(q.x, q.y);
-      const L = S.lumiere(C), lot = new Lot(10), crib = [];
-      // rayons et fils secs
-      for (const seg of rayons) for (const k of seg) { const a = P(k.a), b = P(k.b); lot.ajouter(a[0], a[1], b[0], b[1], eclat(a[0], a[1], b[0], b[1], L[0], L[1], 30)); }
+      const L = S.lumiere(C), mm = C.pxmm;
       const sa = P(araignee), ap = P(apex), rm = P({ x: S.rameau.x, y: S.rameau.y });
-      lot.ajouter(sa[0], sa[1], ap[0], ap[1], eclat(sa[0], sa[1], ap[0], ap[1], L[0], L[1], 30));
-      lot.tracer(ctx, '238,232,210', v => 0.12 + 0.75 * v * v, Math.max(0.6, 0.004 * C.pxmm * 60) * 0.5 + 0.35, true);
-      // fils cribellés (laineux) : légère chaînette entre les rayons
-      for (const k of rangs) { const a = P(k.a), b = P(k.b), lache = k.rest > Math.hypot(k.b.x - k.a.x, k.b.y - k.a.y), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 + C.pxmm * (lache ? 0.9 : 0.12); crib.push(a[0], a[1], mx, my, mx, my, b[0], b[1]); }
-      traitCribelle(ctx, crib, C.pxmm, 1, false);
-      // corde vers le rameau : la boucle lâche pend entre les pattes arrière
-      ctx.save(); ctx.strokeStyle = 'rgba(240,236,220,0.55)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(rm[0], rm[1]);
-      const dSR = Math.hypot(sa[0] - rm[0], sa[1] - rm[1]), mou = Math.max(0, corde.rest * C.pxmm - dSR) * 0.35 + sac * C.pxmm * 0.45;
-      ctx.quadraticCurveTo((rm[0] + sa[0]) / 2, (rm[1] + sa[1]) / 2 + mou, sa[0], sa[1]); ctx.stroke();
-      ctx.restore();
-      // le rameau d'if : un bout de tige brune et quelques aiguilles (le décor peint le reste)
-      // le rameau de conifère (aiguilles plates sur deux rangs, comme l'if) : le décor peint le reste
+      // le rameau d'if, en contre-jour : aiguilles plates sur deux rangs, liseré doré du côté du soleil
       ctx.save(); ctx.lineCap = 'round';
       const rb = C.mm2px(S.rameau.x + (rot ? 34 : -14), S.rameau.y + (rot ? -16 : -34)), re = C.mm2px(S.rameau.x - (rot ? 34 : -20), S.rameau.y + (rot ? 22 : 34));
-      const ax = re[0] - rb[0], ay = re[1] - rb[1], al = Math.hypot(ax, ay) || 1, axe = Math.atan2(ay, ax);
-      const Rn = alea(23), mmT = C.pxmm;
-      for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 26; i++) {
-        const t = (i + 0.5) / 26, x = lerp(rb[0], re[0], t), y = lerp(rb[1], re[1], t), sg = i % 2 ? 1 : -1;
-        const a = axe + sg * (1.0 + 0.25 * Rn()) - 0.35, L = (13 + 6 * Rn()) * mmT * (1 - 0.35 * Math.abs(t - 0.5));
-        const ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L;
-        if (pass === 0) { ctx.strokeStyle = 'rgba(16,34,18,0.95)'; ctx.lineWidth = Math.max(1.4, 1.5 * mmT); }
-        else { ctx.strokeStyle = 'rgba(96,130,70,0.55)'; ctx.lineWidth = Math.max(0.5, 0.35 * mmT); }
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo((x + ex) / 2 + Math.cos(a + 1.57) * 1.2 * mmT, (y + ey) / 2 + Math.sin(a + 1.57) * 1.2 * mmT, ex, ey); ctx.stroke();
+      const axe = Math.atan2(re[1] - rb[1], re[0] - rb[0]), Rn = alea(23);
+      const aig = [];
+      for (let i = 0; i < 30; i++) {
+        const t = (i + 0.5) / 30, x = lerp(rb[0], re[0], t), y = lerp(rb[1], re[1], t), sg = i % 2 ? 1 : -1;
+        const a2 = axe + sg * (1.0 + 0.25 * Rn()) - 0.35, Ln = (13 + 6 * Rn()) * mm * (1 - 0.35 * Math.abs(t - 0.5));
+        aig.push([x, y, x + Math.cos(a2) * Ln, y + Math.sin(a2) * Ln, a2]);
       }
-      const gtw = ctx.createLinearGradient(rb[0], rb[1] - 3, rb[0], rb[1] + 3); gtw.addColorStop(0, '#6b4a2c'); gtw.addColorStop(1, '#2c1d10');
-      ctx.strokeStyle = gtw; ctx.lineWidth = Math.max(2, 1.3 * mmT); ctx.beginPath(); ctx.moveTo(rb[0], rb[1]); ctx.quadraticCurveTo(rm[0] - 4, rm[1], re[0], re[1]); ctx.stroke();
+      for (const [x, y, ex, ey, a2] of aig) { // limbe sombre, nervure, liseré lumineux
+        const nx = Math.cos(a2 + 1.57), ny = Math.sin(a2 + 1.57), w = 0.85 * mm;
+        ctx.fillStyle = 'rgba(14,30,14,0.96)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo((x + ex) / 2 + nx * w, (y + ey) / 2 + ny * w, ex, ey); ctx.quadraticCurveTo((x + ex) / 2 - nx * w, (y + ey) / 2 - ny * w, x, y); ctx.fill();
+        const lit = Math.max(0, -(nx * (L[0] - x) + ny * (L[1] - y)) / (Math.hypot(L[0] - x, L[1] - y) || 1));
+        ctx.strokeStyle = `rgba(214,226,120,${0.25 + 0.55 * lit})`; ctx.lineWidth = Math.max(0.5, 0.18 * mm);
+        ctx.beginPath(); ctx.moveTo(x - nx * w * 0.5, y - ny * w * 0.5); ctx.quadraticCurveTo((x + ex) / 2 - nx * w * 0.9, (y + ey) / 2 - ny * w * 0.9, ex, ey); ctx.stroke();
+        ctx.strokeStyle = 'rgba(120,150,70,0.45)'; ctx.lineWidth = Math.max(0.4, 0.12 * mm); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+      }
+      const gtw = ctx.createLinearGradient(rb[0], rb[1] - 3, rb[0], rb[1] + 3); gtw.addColorStop(0, '#8a643a'); gtw.addColorStop(1, '#2c1d10');
+      ctx.strokeStyle = gtw; ctx.lineWidth = Math.max(2, 1.3 * mm); ctx.beginPath(); ctx.moveTo(rb[0], rb[1]); ctx.quadraticCurveTo(rm[0] - 4, rm[1], re[0], re[1]); ctx.stroke();
+      ctx.restore();
+      // soie : rayons secs, fil de contrôle, corde avec sa boucle lâche, fils cribellés en légère chaînette
+      for (const seg of rayons) for (const k of seg) { const a2 = P(k.a), b2 = P(k.b); ajouterFil(LOT_SEC, a2[0], a2[1], b2[0], b2[1], L[0], L[1], 55); }
+      if (ctrl.actif || S.etat === 'emmailler') ajouterFil(LOT_SEC, sa[0], sa[1], ap[0], ap[1], L[0], L[1], 55);
+      const dSR = Math.hypot(sa[0] - rm[0], sa[1] - rm[1]), mou = Math.max(0, corde.rest * mm - dSR) * 0.35 + sac * mm * 0.45;
+      ajouterFil(LOT_SEC, rm[0], rm[1], sa[0], sa[1], L[0], L[1], 55, (rm[0] + sa[0]) / 2, (rm[1] + sa[1]) / 2 + mou);
+      const courbes = [];
+      for (const k of rangs) {
+        const a2 = P(k.a), b2 = P(k.b), lache = k.rest > Math.hypot(k.b.x - k.a.x, k.b.y - k.a.y);
+        const cx = (a2[0] + b2[0]) / 2, cy = (a2[1] + b2[1]) / 2 + mm * (lache ? 1.8 : 0.25);
+        ajouterFil(LOT_CRIB, a2[0], a2[1], b2[0], b2[1], L[0], L[1], 9, cx, cy); courbes.push([k, a2, b2, cx, cy]);
+      }
+      tracerSoie(ctx, false, 1);
+      // perles de rosée : sur la courbe des fils, plus vives là où le fil brille
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const [k, a2, b2, cx, cy] of courbes) for (const [t, r] of k.perles) {
+        const q = (1 - t) * (1 - t), w2 = 2 * (1 - t) * t, z = t * t, x = q * a2[0] + w2 * cx + z * b2[0], y = q * a2[1] + w2 * cy + z * b2[1];
+        const e = eclat(a2[0], a2[1], b2[0], b2[1], L[0], L[1], 9); dessinerPerle(ctx, x, y, r * mm * 2.6, (e - 0.18) / 0.82 * 0.8 + 0.2 * Math.sin(C.t * 2 + x), false);
+      }
+      for (const seg of rayons) for (const k of seg) for (const [t, r] of k.perles) {
+        const a2 = P(k.a), b2 = P(k.b); dessinerPerle(ctx, lerp(a2[0], b2[0], t), lerp(a2[1], b2[1], t), r * mm * 2.4, (eclat(a2[0], a2[1], b2[0], b2[1], L[0], L[1], 40) - 0.18) / 0.82, false);
+      }
       ctx.restore();
       // proie
       if (proie) {
@@ -818,9 +950,8 @@ const ESPECES = (() => {
       // l'araignée : tête vers l'apex, pattes avant sur le fil de contrôle, pattes arrière tenant la boucle
       const marche = S.etat === 'emmailler' && prise;
       const vise = marche ? (Math.hypot(ap[0] - sa[0], ap[1] - sa[1]) > 3 * C.pxmm && S.te < 1.2 ? ap : P(prise.colle)) : ap;
-      if (marche) { ctx.save(); ctx.strokeStyle = 'rgba(240,236,220,0.5)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(ap[0], ap[1]); ctx.lineTo(sa[0], sa[1]); ctx.stroke(); ctx.restore(); }
       const ang = Math.atan2(vise[1] - sa[1], vise[0] - sa[0]) || 0;
-      const dir = [Math.cos(ang), Math.sin(ang)], nrm = [-dir[1], dir[0]], mm = C.pxmm;
+      const dir = [Math.cos(ang), Math.sin(ang)], nrm = [-dir[1], dir[0]];
       const pieds = [
         [sa[0] + dir[0] * 5 * mm - nrm[0] * 0.3 * mm, sa[1] + dir[1] * 5 * mm - nrm[1] * 0.3 * mm], [sa[0] + dir[0] * 5.2 * mm + nrm[0] * 0.3 * mm, sa[1] + dir[1] * 5.2 * mm + nrm[1] * 0.3 * mm],
         [sa[0] + dir[0] * 3 * mm - nrm[0] * 1.2 * mm, sa[1] + dir[1] * 3 * mm - nrm[1] * 1.2 * mm], [sa[0] + dir[0] * 3 * mm + nrm[0] * 1.2 * mm, sa[1] + dir[1] * 3 * mm + nrm[1] * 1.2 * mm],
@@ -835,9 +966,54 @@ const ESPECES = (() => {
   }
   function dirVers(p, L) { const dx = L[0] - p[0], dy = L[1] - p[1], d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; }
   function echelle(ctx, C) {
+    if (!C.opts.echelle) return; // la règle n'apparaît que sur demande (banc : ?echelle)
     const L = 10 * C.pxmm, x = 18, y = (C.haut || 0) + 16;
     ctx.save(); ctx.strokeStyle = 'rgba(240,236,225,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - 3); ctx.lineTo(x, y + 3); ctx.moveTo(x + L, y - 3); ctx.lineTo(x + L, y + 3); ctx.stroke();
     ctx.fillStyle = 'rgba(240,236,225,0.65)'; ctx.font = '10px system-ui, sans-serif'; ctx.fillText('1 cm', x + L + 6, y + 3.5); ctx.restore();
+  }
+
+  // feuille vernissée au clair de lune (limbe sombre, nervures, reflet de lune le long de la nervure) ; p0 → p1 = pétiole → pointe
+  function feuilleLune(ctx, x0, y0, x1, y1, larg, L, teinte) {
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, w = larg / 2;
+    const bord = (sg) => { ctx.moveTo(x0, y0); ctx.bezierCurveTo(x0 + dx * 0.25 + nx * w * sg * 1.1, y0 + dy * 0.25 + ny * w * sg * 1.1, x0 + dx * 0.75 + nx * w * sg * 0.9, y0 + dy * 0.75 + ny * w * sg * 0.9, x1, y1); };
+    ctx.save(); ctx.beginPath(); bord(1); ctx.bezierCurveTo(x0 + dx * 0.75 - nx * w * 0.9, y0 + dy * 0.75 - ny * w * 0.9, x0 + dx * 0.25 - nx * w * 1.1, y0 + dy * 0.25 - ny * w * 1.1, x0, y0); ctx.closePath();
+    const g = ctx.createLinearGradient(x0 + nx * w, y0 + ny * w, x0 - nx * w, y0 - ny * w);
+    g.addColorStop(0, teinte[0]); g.addColorStop(0.5, teinte[1]); g.addColorStop(1, teinte[2]); ctx.fillStyle = g; ctx.fill();
+    ctx.clip();
+    // reflet de lune : bande claire légèrement décalée de la nervure, du côté de la lune
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, sgL = Math.sign(nx * (L[0] - mx) + ny * (L[1] - my)) || 1;
+    const rx = mx + nx * w * 0.35 * sgL, ry = my + ny * w * 0.35 * sgL, rg = ctx.createRadialGradient(rx, ry, 0, rx, ry, l * 0.45);
+    rg.addColorStop(0, 'rgba(190,215,255,0.07)'); rg.addColorStop(1, 'rgba(190,215,255,0)'); ctx.fillStyle = rg; ctx.fillRect(Math.min(x0, x1) - w * 2, Math.min(y0, y1) - w * 2, Math.abs(dx) + w * 4, Math.abs(dy) + w * 4);
+    // éclat vernissé : un trait de lune étroit et doux sur le bombé du limbe, du côté de la lune
+    ctx.lineCap = 'round';
+    for (const [lw, al] of [[0.14, 0.05], [0.05, 0.14]]) {
+      ctx.strokeStyle = `rgba(205,225,255,${al})`; ctx.lineWidth = Math.max(0.8, larg * lw); ctx.beginPath();
+      ctx.moveTo(x0 + dx * 0.15 + nx * w * 0.45 * sgL, y0 + dy * 0.15 + ny * w * 0.45 * sgL);
+      ctx.quadraticCurveTo(x0 + dx * 0.5 + nx * w * 0.62 * sgL, y0 + dy * 0.5 + ny * w * 0.62 * sgL, x0 + dx * 0.85 + nx * w * 0.3 * sgL, y0 + dy * 0.85 + ny * w * 0.3 * sgL); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(170,200,235,0.2)'; ctx.lineWidth = Math.max(0.6, larg * 0.025); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.lineWidth = Math.max(0.4, larg * 0.012); ctx.strokeStyle = 'rgba(150,180,220,0.1)';
+    for (let i = 1; i < 9; i++) { const t = i / 9, bx = x0 + dx * t, by = y0 + dy * t; for (const sg of [-1, 1]) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + nx * w * 0.5 * sg + dx * 0.04, by + ny * w * 0.5 * sg + dy * 0.04, bx + nx * w * 0.95 * sg + dx * 0.1, by + ny * w * 0.95 * sg + dy * 0.1); ctx.stroke(); } }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(200,220,255,0.28)'; ctx.lineWidth = 0.8; ctx.beginPath(); bord(sgL); ctx.stroke(); // liseré de lune
+  }
+  // goutte de verre au clair de lune : corps transparent qui réfracte le ciel à l'envers (clair en bas), bord sombre de
+  // Fresnel, point spéculaire net tourné vers la lune, petite caustique à l'opposé, halo
+  function goutteVerre(ctx, x, y, r, L, force) {
+    const dx = L[0] - x, dy = L[1] - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const h = ctx.createRadialGradient(x, y, 0, x, y, r * 5); h.addColorStop(0, `rgba(170,200,255,${0.28 * force})`); h.addColorStop(1, 'rgba(170,200,255,0)');
+    ctx.fillStyle = h; ctx.beginPath(); ctx.arc(x, y, r * 5, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    const b = ctx.createLinearGradient(x, y - r, x, y + r); b.addColorStop(0, 'rgba(20,30,55,0.55)'); b.addColorStop(0.55, 'rgba(70,95,150,0.45)'); b.addColorStop(1, 'rgba(200,220,255,0.75)');
+    ctx.fillStyle = b; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(8,12,24,0.6)'; ctx.lineWidth = Math.max(0.5, r * 0.14); ctx.beginPath(); ctx.arc(x, y, r * 0.93, 0, TAU); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(x + ux * r * 0.45, y + uy * r * 0.45, Math.max(0.6, r * 0.22), 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(190,215,255,0.55)'; ctx.beginPath(); ctx.ellipse(x - ux * r * 0.5, y - uy * r * 0.5, r * 0.35, r * 0.16, Math.atan2(uy, ux) + PI / 2, 0, TAU); ctx.fill();
+    if (force > 0.6) { const st = r * 3 * force; ctx.strokeStyle = 'rgba(230,240,255,0.45)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(x + ux * r * 0.45 - st, y + uy * r * 0.45); ctx.lineTo(x + ux * r * 0.45 + st, y + uy * r * 0.45); ctx.moveTo(x + ux * r * 0.45, y + uy * r * 0.45 - st); ctx.lineTo(x + ux * r * 0.45, y + uy * r * 0.45 + st); ctx.stroke(); }
+    ctx.restore();
   }
 
   // ════════════════════════════════════════════════════════════════════════════════════════
@@ -849,8 +1025,10 @@ const ESPECES = (() => {
     const rnd = alea(12); // hasard reproductible (captures, voyage)
     const S = {
       id: 'bolas', nuit: true, decor: 'ar-nuit.png', etat: 'pendre', te: 0, voirOdeur: true, coups: 0,
+      exposition: 0.6, voile: 'rgba(20,40,80,0.1)',
+      focus(portrait) { return portrait ? [0.08, 0.45] : [0.3, 0.5]; }, // la grande feuille et la fougère de gauche
       boite(portrait) { return portrait ? { w: 105, h: 150, cx: 4, cy: 2 } : { w: 190, h: 105, cx: 22, cy: -2 }; },
-      lumiere(C) { return [C.w * 0.18, C.h * 0.1]; },
+      lumiere(C) { return [C.w * 0.72, C.h * 0.1]; },
     };
     let F, P1, P2, corps, fil, goutte, papillon, odeur, attente, rGoutte;
     const NF = 14, LFIL = 32; // nœuds du fil de la bolas, longueur (mm)
@@ -928,44 +1106,48 @@ const ESPECES = (() => {
       F.pas(dt, GB, 0.992, 8);
     };
     S.dessiner = (ctx, C) => {
-      const L = S.lumiere(C), lot = new Lot(10);
+      const L = S.lumiere(C), mm = C.pxmm;
       const p1 = C.mm2px(P1.x, P1.y), p2 = C.mm2px(P2.x, P2.y), cb = C.mm2px(corps.x, corps.y);
-      // feuille et rameau d'où part le trapèze
-      ctx.save(); ctx.fillStyle = 'rgba(14,24,30,0.95)';
-      ctx.beginPath(); ctx.ellipse(p1[0] - 8 * C.pxmm, p1[1] - 6 * C.pxmm, 16 * C.pxmm, 6 * C.pxmm, 0.4, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(16,26,32,0.95)'; ctx.lineWidth = Math.max(2, 1.4 * C.pxmm); ctx.beginPath(); ctx.moveTo(p1[0] - 30 * C.pxmm, p1[1] - 14 * C.pxmm); ctx.quadraticCurveTo((p1[0] + p2[0]) / 2, p1[1] - 18 * C.pxmm, p2[0] + 30 * C.pxmm, p2[1] - 12 * C.pxmm); ctx.stroke();
-      ctx.strokeStyle = 'rgba(120,150,190,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+      // rameau et feuille vernissée d'où part le trapèze
+      ctx.save(); ctx.lineCap = 'round';
+      const r0 = C.mm2px(-62, -50), r1 = C.mm2px(62, -46), rc = C.mm2px(0, -58);
+      ctx.strokeStyle = '#141c24'; ctx.lineWidth = Math.max(2, 1.6 * mm); ctx.beginPath(); ctx.moveTo(r0[0], r0[1]); ctx.quadraticCurveTo(rc[0], rc[1], r1[0], r1[1]); ctx.stroke();
+      ctx.strokeStyle = 'rgba(170,195,235,0.4)'; ctx.lineWidth = Math.max(0.6, 0.3 * mm); ctx.beginPath(); ctx.moveTo(r0[0], r0[1] - 0.6 * mm); ctx.quadraticCurveTo(rc[0], rc[1] - 0.6 * mm, r1[0], r1[1] - 0.6 * mm); ctx.stroke();
       ctx.restore();
+      const fa = C.mm2px(-46, -52), fb = C.mm2px(-26, -33);
+      feuilleLune(ctx, fa[0], fa[1], fb[0], fb[1], 13 * mm, L, ['#10201c', '#08120f', '#040a09']);
+      const fc = C.mm2px(30, -49), fd = C.mm2px(48, -30);
+      feuilleLune(ctx, fc[0], fc[1], fd[0], fd[1], 10 * mm, L, ['#132220', '#091412', '#050b0a']);
       // panache d'odeur (visible si l'option est active) : la « vraie » scène est invisible à nos yeux
       if (S.voirOdeur) { // rendu sur une couche au quart de la résolution puis agrandi : un voile doux, sans grain
         const k = 0.25, cw = Math.max(4, Math.ceil(C.w * k)), ch = Math.max(4, Math.ceil(C.h * k));
         if (!S.couche || S.couche.width !== cw || S.couche.height !== ch) { S.couche = document.createElement('canvas'); S.couche.width = cw; S.couche.height = ch; }
         const g2 = S.couche.getContext('2d'); g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, cw, ch); g2.setTransform(k, 0, 0, k, 0, 0);
         for (const o of odeur) {
-          const q = C.mm2px(o.x, o.y), f = Math.min(1, o.age / o.vie), r = (2.5 + o.age * 2.6) * C.pxmm, a = 0.036 * Math.sin(Math.PI * f) * (1 - f * 0.6);
-          g2.fillStyle = `rgba(255,212,140,${a.toFixed(3)})`; g2.beginPath(); g2.arc(q[0], q[1], r, 0, TAU); g2.fill();
-          g2.fillStyle = `rgba(255,232,190,${(a * 0.8).toFixed(3)})`; g2.beginPath(); g2.arc(q[0], q[1], r * 0.45, 0, TAU); g2.fill();
+          const q = C.mm2px(o.x, o.y), f = Math.min(1, o.age / o.vie), r = (2.5 + o.age * 2.6) * mm, a2 = 0.036 * Math.sin(Math.PI * f) * (1 - f * 0.6);
+          g2.fillStyle = `rgba(255,212,140,${a2.toFixed(3)})`; g2.beginPath(); g2.arc(q[0], q[1], r, 0, TAU); g2.fill();
+          g2.fillStyle = `rgba(255,232,190,${(a2 * 0.8).toFixed(3)})`; g2.beginPath(); g2.arc(q[0], q[1], r * 0.45, 0, TAU); g2.fill();
         }
         ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.85; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(S.couche, 0, 0, C.w, C.h); ctx.restore();
       }
-      // trapèze (fil horizontal) et fils de suspension
-      lot.ajouter(p1[0], p1[1], cb[0] - 3, cb[1] - 4 * C.pxmm, eclat(p1[0], p1[1], cb[0], cb[1], L[0], L[1]));
-      lot.ajouter(cb[0] + 3, cb[1] - 4 * C.pxmm, p2[0], p2[1], eclat(cb[0], cb[1], p2[0], p2[1], L[0], L[1]));
-      for (let i = 0; i < NF; i++) { const a = C.mm2px(fil[i].x, fil[i].y), b = C.mm2px(fil[i + 1].x, fil[i + 1].y); lot.ajouter(a[0], a[1], b[0], b[1], eclat(a[0], a[1], b[0], b[1], L[0], L[1], 20)); }
-      lot.tracer(ctx, '205,220,255', v => 0.2 + 0.7 * v, 0.8, true);
-      // la goutte gluante : perle sombre bordée de lune, point spéculaire
-      const g = C.mm2px(goutte.x, goutte.y), rg = Math.max(1.5, rGoutte * C.pxmm);
-      ctx.save();
-      const gg = ctx.createRadialGradient(g[0] - rg * 0.35, g[1] - rg * 0.4, rg * 0.1, g[0], g[1], rg);
-      gg.addColorStop(0, 'rgba(230,238,255,0.95)'); gg.addColorStop(0.35, 'rgba(120,140,180,0.55)'); gg.addColorStop(0.85, 'rgba(40,50,80,0.7)'); gg.addColorStop(1, 'rgba(200,215,255,0.8)');
-      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(g[0], g[1], rg, 0, TAU); ctx.fill();
-      const h = ctx.createRadialGradient(g[0], g[1], 0, g[0], g[1], rg * 4); h.addColorStop(0, 'rgba(190,210,255,0.22)'); h.addColorStop(1, 'rgba(190,210,255,0)');
-      ctx.fillStyle = h; ctx.beginPath(); ctx.arc(g[0], g[1], rg * 4, 0, TAU); ctx.fill();
+      // soie au clair de lune : trapèze, fils d'attache aux feuilles, fil de la bolas
+      const a1 = C.mm2px(-30, -40), a2p = C.mm2px(34, -40);
+      ajouterFil(LOT_SEC, a1[0], a1[1], p1[0], p1[1], L[0], L[1], 50); ajouterFil(LOT_SEC, a2p[0], a2p[1], p2[0], p2[1], L[0], L[1], 50);
+      ajouterFil(LOT_SEC, p1[0], p1[1], cb[0] - 3, cb[1] - 4 * mm, L[0], L[1], 50); ajouterFil(LOT_SEC, cb[0] + 3, cb[1] - 4 * mm, p2[0], p2[1], L[0], L[1], 50);
+      for (let i = 0; i < NF; i++) { const q0 = C.mm2px(fil[i].x, fil[i].y), q1 = C.mm2px(fil[i + 1].x, fil[i + 1].y); ajouterFil(LOT_SEC, q0[0], q0[1], q1[0], q1[1], L[0], L[1], 30); }
+      tracerSoie(ctx, true, 1.25);
+      // quelques perles de lune sur le trapèze
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const [t, r] of [[0.18, 0.22], [0.33, 0.14], [0.7, 0.2], [0.86, 0.12]]) { const x = lerp(p1[0], p2[0], t), y = lerp(p1[1], p2[1], t); dessinerPerle(ctx, x, y, r * mm * 1.8, 0.55 + 0.45 * Math.sin(C.t * 1.3 + t * 9), true); }
       ctx.restore();
+      // la goutte gluante : une perle de verre que la lune allume
+      const g = C.mm2px(goutte.x, goutte.y), rg = Math.max(1.6, rGoutte * mm);
+      const vit = Math.hypot(goutte.x - goutte.px, goutte.y - goutte.py);
+      goutteVerre(ctx, g[0], g[1], rg, L, clamp(0.65 + 0.35 * Math.sin(C.t * 2.1) + vit * 3, 0.4, 1));
       // papillon
       if (papillon) { const q = C.mm2px(papillon.x, papillon.y); dessinerInsecte(ctx, 'papillon', q[0], q[1], C.pxmm * 1.05, papillon.colle ? PI / 2 : papillon.ang, papillon.colle ? papillon.t * 0.6 : papillon.t, 1); }
       // l'araignée suspendue : tête vers le bas-gauche, pattes I, III et IV sur le trapèze, patte II droite tenant le fil
-      const mm = C.pxmm, main = C.mm2px(S.main.x, S.main.y);
+      const main = C.mm2px(S.main.x, S.main.y);
       const yT = (x) => { const t = (x - P1.x) / (P2.x - P1.x); return lerp(P1.y, P2.y, t); };
       const pied = (x) => C.mm2px(x, yT(x));
       const pieds = [pied(-7), pied(-3.5), pied(-10), main, pied(-1.5), pied(2), pied(6.5), pied(9.5)];
@@ -985,8 +1167,10 @@ const ESPECES = (() => {
     const rnd = alea(13); // hasard reproductible (captures, voyage)
     const S = {
       id: 'deinopis', nuit: true, decor: 'ar-nuit.png', etat: 'affut', te: 0,
+      exposition: 0.6, voile: 'rgba(20,40,80,0.1)',
+      focus(portrait) { return portrait ? [0.92, 0.55] : [0.7, 0.5]; }, // les feuilles vernissées de droite
       boite(portrait) { return portrait ? { w: 110, h: 150, cx: 0, cy: 22 } : { w: 200, h: 112, cx: 0, cy: 18 }; },
-      lumiere(C) { return [C.w * 0.8, C.h * 0.08]; },
+      lumiere(C) { return [C.w * 0.3, C.h * 0.08]; },
     };
     const SOL = 62; // hauteur du sol (mm, vers le bas)
     let proie, ondes, filet, pose, cible, papillon;
@@ -1047,36 +1231,29 @@ const ESPECES = (() => {
       if (filet.charge) { const m = mainsFilet(C); filet.charge.x = (m[0][0] + m[3][0]) / 2; filet.charge.y = (m[0][1] + m[3][1]) / 2; }
     };
     S.dessiner = (ctx, C) => {
-      const L = S.lumiere(C), mm = C.pxmm, lot = new Lot(8);
-      // sol : litière sombre, une feuille où tombe la lune, et la tache blanche (cible)
-      ctx.save();
-      const s0 = C.mm2px(-200, SOL), s1 = C.mm2px(200, SOL + 80);
-      const sg = ctx.createLinearGradient(0, s0[1] - 14 * mm, 0, s1[1]); sg.addColorStop(0, 'rgba(10,16,20,0)'); sg.addColorStop(0.18, 'rgba(12,17,18,0.85)'); sg.addColorStop(1, 'rgba(4,6,8,1)');
-      ctx.fillStyle = sg; ctx.fillRect(0, s0[1] - 14 * mm, C.w, C.h - s0[1] + 14 * mm);
-      if (!S.litiere) { const Rr = alea(31); S.litiere = []; for (let i = 0; i < 60; i++) S.litiere.push([(Rr() - 0.5) * 260, SOL + Rr() * 30, 3 + Rr() * 9, 1 + Rr() * 2.5, Rr() * PI, Rr()]); }
-      for (const [x, y, a, b, r, v] of S.litiere) { const q = C.mm2px(x, y); ctx.fillStyle = `rgba(${26 + v * 26 | 0},${32 + v * 26 | 0},${34 + v * 22 | 0},${0.1 + 0.2 * v})`; ctx.beginPath(); ctx.ellipse(q[0], q[1], a * mm, b * mm, r, 0, TAU); ctx.fill(); }
-      const fl = C.mm2px(-6, SOL + 2.5), fg = ctx.createRadialGradient(fl[0], fl[1], 0, fl[0], fl[1], 26 * mm); fg.addColorStop(0, 'rgba(120,140,160,0.38)'); fg.addColorStop(1, 'rgba(120,140,160,0)');
-      ctx.fillStyle = 'rgba(64,80,84,0.55)'; ctx.beginPath(); ctx.ellipse(fl[0], fl[1], 24 * mm, 5.5 * mm, -0.05, 0, TAU); ctx.fill();
-      ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(fl[0], fl[1], 26 * mm, 6 * mm, -0.05, 0, TAU); ctx.fill();
-      const tc = C.mm2px(cible.x, cible.y + 1.5); ctx.fillStyle = 'rgba(235,238,240,0.8)'; ctx.beginPath(); ctx.ellipse(tc[0], tc[1], 1.6 * mm, 0.6 * mm, 0, 0, TAU); ctx.fill();
-      ctx.restore();
-      // échafaudage de fils secs (en « A ») auquel elle s'accroche, depuis deux rameaux hors champ en haut
+      const L = S.lumiere(C), mm = C.pxmm;
+      // la feuille où elle chasse : vernissée, éclairée par la lune ; la tache blanche qu'elle a déposée (cible)
+      const fa = C.mm2px(-78, SOL + 14), fb = C.mm2px(44, SOL - 5);
+      feuilleLune(ctx, fa[0], fa[1], fb[0], fb[1], 24 * mm, L, ['#10211f', '#09140f', '#040a09']);
+      const tc = C.mm2px(cible.x, cible.y + 1.5); ctx.fillStyle = 'rgba(235,238,240,0.85)'; ctx.beginPath(); ctx.ellipse(tc[0], tc[1], 1.6 * mm, 0.7 * mm, 0, 0, TAU); ctx.fill();
+      // échafaudage de fils secs (en « A ») depuis deux rameaux hors champ
       const top1 = C.mm2px(-40, -100), top2 = C.mm2px(35, -100), haut = C.mm2px(pose.x - 3, pose.y - 28), haut2 = C.mm2px(pose.x + 3, pose.y - 28);
-      lot.ajouter(top1[0], top1[1], haut[0], haut[1], eclat(top1[0], top1[1], haut[0], haut[1], L[0], L[1]));
-      lot.ajouter(top2[0], top2[1], haut2[0], haut2[1], eclat(top2[0], top2[1], haut2[0], haut2[1], L[0], L[1]));
-      lot.ajouter(haut[0], haut[1], haut2[0], haut2[1], 0.4);
-      lot.tracer(ctx, '205,220,255', v => 0.2 + 0.7 * v, 0.8, true);
-      // filet : cadre sec + zigzags cribellés laineux, tendu entre les quatre pattes avant
+      ajouterFil(LOT_SEC, top1[0], top1[1], haut[0], haut[1], L[0], L[1], 50); ajouterFil(LOT_SEC, top2[0], top2[1], haut2[0], haut2[1], L[0], L[1], 50);
+      ajouterFil(LOT_SEC, haut[0], haut[1], haut2[0], haut2[1], L[0], L[1], 50);
+      // filet : cadre sec + mailles cribellées laineuses, tendu entre les quatre pattes avant
       const m = mainsFilet(C).map(p => C.mm2px(p[0], p[1]));
       const ferme = filet.ferme;
       if (ferme > 0) { const cx = (m[0][0] + m[3][0]) / 2, cy = (m[0][1] + m[3][1]) / 2; for (const p of m) { p[0] = lerp(p[0], cx, ferme * 0.6); p[1] = lerp(p[1], cy, ferme * 0.6); } }
-      const bil = (u, v) => [lerp(lerp(m[0][0], m[1][0], u), lerp(m[2][0], m[3][0], u), v), lerp(lerp(m[0][1], m[1][1], u), lerp(m[2][1], m[3][1], u), v) + Math.sin(u * PI) * Math.sin(v * PI) * 0.6 * mm];
-      const crib = [];
-      const NU = 7, NV = 9;
-      for (let j = 0; j <= NV; j++) for (let i = 0; i < NU; i++) { const a = bil(i / NU, j / NV), b = bil((i + 1) / NU, (j + (i % 2 ? -0.5 : 0.5)) / NV); crib.push(a[0], a[1], b[0], b[1]); }
-      for (let i = 0; i <= NU; i++) for (let j = 0; j < NV; j++) { const a = bil(i / NU, j / NV), b = bil(i / NU, (j + 1) / NV); crib.push(a[0], a[1], b[0], b[1]); }
-      traitCribelle(ctx, crib, mm * 0.7, 0.9, true);
-      ctx.save(); ctx.strokeStyle = 'rgba(215,228,255,0.55)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(m[0][0], m[0][1]); ctx.lineTo(m[1][0], m[1][1]); ctx.lineTo(m[3][0], m[3][1]); ctx.lineTo(m[2][0], m[2][1]); ctx.closePath(); ctx.stroke(); ctx.restore();
+      const bil = (u2, v) => [lerp(lerp(m[0][0], m[1][0], u2), lerp(m[2][0], m[3][0], u2), v), lerp(lerp(m[0][1], m[1][1], u2), lerp(m[2][1], m[3][1], u2), v) + Math.sin(u2 * PI) * Math.sin(v * PI) * 0.6 * mm];
+      const NU = 7, NV = 9, noeudsF = [];
+      for (let j = 0; j <= NV; j++) for (let i = 0; i < NU; i++) { const a3 = bil(i / NU, j / NV), b3 = bil((i + 1) / NU, (j + (i % 2 ? -0.5 : 0.5)) / NV); ajouterFil(LOT_CRIB, a3[0], a3[1], b3[0], b3[1], L[0], L[1], 9); if ((i * 3 + j) % 5 === 0) noeudsF.push(a3); }
+      for (let i = 0; i <= NU; i++) for (let j = 0; j < NV; j++) { const a3 = bil(i / NU, j / NV), b3 = bil(i / NU, (j + 1) / NV); ajouterFil(LOT_CRIB, a3[0], a3[1], b3[0], b3[1], L[0], L[1], 9); }
+      for (const [i, j] of [[0, 1], [1, 3], [3, 2], [2, 0]]) ajouterFil(LOT_SEC, m[i][0], m[i][1], m[j][0], m[j][1], L[0], L[1], 50);
+      tracerSoie(ctx, true, 0.85);
+      // perles de lune accrochées aux mailles laineuses
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      noeudsF.forEach((q, i) => dessinerPerle(ctx, q[0], q[1], (0.1 + 0.08 * (i % 3)) * mm * 1.8, 0.5 + 0.5 * Math.sin(C.t * 1.7 + i), true));
+      ctx.restore();
       // ondes sonores (ce que ses pattes entendent) — discrètes
       ctx.save(); for (const o of ondes) { const q = C.mm2px(o.x, o.y); ctx.strokeStyle = `rgba(190,210,255,${0.18 * (1 - o.r / 60)})`; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(q[0], q[1], o.r * mm, 0, TAU); ctx.stroke(); } ctx.restore();
       // proies

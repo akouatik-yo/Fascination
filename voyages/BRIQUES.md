@@ -477,3 +477,7 @@ Le module reçu était déjà une fusion (un ciel en volume et un théâtre de l
 - `aquarelle/` : simulation d'aquarelle en WebGL 2 (`aquarelle.js`, global `AQUARELLE`) : eau mobile, diffusion et Marangoni, granulation, douze pigments mélangés en Kubelka-Munk, trois papiers, outils sel, vaporisateur, gomme de réserve et éponge. Copie du moteur d'Aquarêve : toute correction est à reporter dans les deux.
 - `inclinaison/` : inclinaison au capteur (`inclinaison.js`) avec calibrage, repli par disque au doigt et rotation selon l'orientation de l'écran ; pour le sable, la lave, Abysses. Capteur réel non essayé.
 - Module : `aquareve/` (27 pages peintes en direct, Prisme avec régie et musique, « D'après le motif », « Mon tableau » sur le compositeur, peintre qui parle, ambiance rivière par la sortie commune).
+
+### Arachnofolies (18/12/2026)
+- Module `arachnofolies/` : 13 scènes (épeire, argiope, zygielle, uloboride, hyptiote, linyphie, agélène, théridion, atype, argyronète, bolas, Deinopis, songe d'Iris), chantier en 8 étapes, écoute des vibrations, harpe de rosée, atlas de 38 fiches relues, voyage par la régie, « Masquer les araignées ».
+- Réutilisable : réseau de fils 3D en ressorts (`ar-physique.js`, XPBD-Verlet), générateur d'orbe paramétré par espèce (`ar-orbe.js`), soie plus fine que le pixel avec reflets selon l'orientation du fil (`ar-soie.js`), rosée réfractive en colliers de Plateau-Rayleigh (`ar-rosee.js`), cadrage photo par point d'intérêt (`ar-cadrage.js`).

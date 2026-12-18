@@ -58,7 +58,7 @@ const SONGE = (() => {
   }
   const onde = (e, t, f) => { try { world.signalTransport.emit(e, t, f); } catch (_) {} };
 
-  // ════════════════ Dentelles d'Iris : vraies contraintes, tenues dans des formes impossibles ════════════════
+  // ════════════════ Les trois toiles d'Iris : vraies contraintes, tenues dans des formes impossibles ════════════════
   function radialNode(index, u) {
     const a = rayons(); if (a.length < 4) return null;
     const st = a[((index % a.length) + a.length) % a.length], p = world.sampleStrand(st, u);

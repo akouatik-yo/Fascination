@@ -38,6 +38,7 @@
   // images des scènes (comme IMAGES_AR de l'assemblage) : ?fondSonge=<url>
   (() => { const q = new URLSearchParams(location.search); if (q.get('fondSonge')) window.IMAGES_AR = { fonds: { songe: q.get('fondSonge') } }; })();
 </script>
+<script src="ar-images.js"></script>
 <script src="ar-outils.js"></script>
 <script src="ar-gl.js"></script>
 <script src="ar-physique.js"></script>
@@ -112,7 +113,8 @@ function vue(v) {
   }
   else if (v === 'silhouettes') vueSilhouettes();
   else {
-    ouverte = ESPECES.ouvrirScene(v, cv, { base: Q.has('base') ? BASE : null });
+    const IM = typeof IMAGES_AR !== 'undefined' ? IMAGES_AR : null;
+    ouverte = ESPECES.ouvrirScene(v, cv, { decorUrl: (!Q.has('provisoire') && IM && IM.fonds && IM.fonds[v]) || null, base: Q.has('base') ? BASE : null, echelle: Q.has('echelle') });
     ouverte.regler({ voirOdeur: document.getElementById('odeur').classList.contains('on') });
     const t = parseFloat(Q.get('t') || '0'); if (t > 0 && vueCourante === Q.get('vue')) { ouverte.avancer(t); if (Q.has('fige')) ouverte.pause(true); }
   }

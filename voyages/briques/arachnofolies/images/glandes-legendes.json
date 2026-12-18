@@ -1,0 +1,33 @@
+{
+  "_note": "Calage des légendes sur ar-glandes.webp (fractions de l'image). points : l'organe visé ; large : étiquettes dans les coins crème (planche à plat, ≥ 480 px) ; etroit : étiquettes dans les marges au-dessus et au-dessous de l'image (téléphone, canevas presque carré). La planche est illustrative : la disposition des organes est stylisée.",
+  "points": {
+    "ampullacées majeures": { "x": 0.25, "y": 0.27 },
+    "ampullacées mineures": { "x": 0.465, "y": 0.43 },
+    "flagelliformes": { "x": 0.70, "y": 0.56 },
+    "agrégées": { "x": 0.54, "y": 0.17 },
+    "piriformes": { "x": 0.66, "y": 0.21 },
+    "aciniformes": { "x": 0.62, "y": 0.79 },
+    "tubuliformes": { "x": 0.33, "y": 0.52 },
+    "filières": { "x": 0.88, "y": 0.55 }
+  },
+  "large": {
+    "ampullacées majeures": { "tx": 0.285, "ty": 0.05 },
+    "ampullacées mineures": { "tx": 0.25, "ty": 0.115 },
+    "agrégées": { "tx": 0.70, "ty": 0.05 },
+    "piriformes": { "tx": 0.73, "ty": 0.115 },
+    "tubuliformes": { "tx": 0.28, "ty": 0.955 },
+    "flagelliformes": { "tx": 0.22, "ty": 0.895 },
+    "aciniformes": { "tx": 0.68, "ty": 0.955 },
+    "filières": { "tx": 0.79, "ty": 0.895 }
+  },
+  "etroit": {
+    "ampullacées majeures": { "tx": 0.34, "ty": -0.075 },
+    "ampullacées mineures": { "tx": 0.37, "ty": -0.175 },
+    "agrégées": { "tx": 0.58, "ty": -0.075 },
+    "piriformes": { "tx": 0.58, "ty": -0.175 },
+    "tubuliformes": { "tx": 0.36, "ty": 1.075 },
+    "flagelliformes": { "tx": 0.37, "ty": 1.175 },
+    "aciniformes": { "tx": 0.58, "ty": 1.075 },
+    "filières": { "tx": 0.62, "ty": 1.175 }
+  }
+}

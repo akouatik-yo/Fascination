@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arachnofolies — banc du moteur</title>
+<style>
+  html,body{margin:0;height:100%;background:#061311;color:#fff4dc;font:13px system-ui,sans-serif;overflow:hidden}
+  #scene{position:fixed;inset:0}
+  #banc{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+    background:#0a201fd9;border:1px solid #fff2;border-radius:16px;padding:8px 10px;backdrop-filter:blur(6px)}
+  #banc button{color:inherit;background:#0d2a28;border:1px solid #fff3;border-radius:14px;padding:6px 10px;font:inherit}
+  #banc button.on{color:#ffdc95;border-color:#ffc575}
+  #banc label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+  #banc input[type=range]{width:86px}
+  #info{position:fixed;left:10px;top:8px;font-size:11px;opacity:.7;pointer-events:none;white-space:pre}
+  body.nu #banc,body.nu #info{display:none}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="info"></div>
+<div id="banc">
+  <button data-vue="aube">Aube</button><button data-vue="contre-jour">Contre-jour</button><button data-vue="macro">Macro</button>
+  <button data-vue="chantier">Chantier</button><button data-vue="nuit">Nuit</button><button data-vue="vent">Vent</button>
+  <label>Rosée <input id="r-rosee" type="range" min="0" max="1" step="0.01" value="0.55"></label>
+  <label>Vent <input id="r-vent" type="range" min="0" max="1" step="0.01" value="0.25"></label>
+  <label><input id="c-masque" type="checkbox"> Masquer l'araignée</label>
+  <select id="s-espece"></select>
+</div>
+<script src="ar-outils.js"></script>
+<script src="ar-gl.js"></script>
+<script src="ar-physique.js"></script>
+<script src="ar-orbe.js"></script>
+<script src="ar-soie.js"></script>
+<script src="ar-rosee.js"></script>
+<script src="ar-araignee.js"></script>
+<script src="ar-moteur.js"></script>
+<script>
+'use strict';
+// Banc du moteur : ?fond=<url d'image>|?fondjs=<script qui définit window.AR_FOND (adresse data:)>
+//                   &vue=<aube|contre-jour|macro|chantier|nuit|vent>&espece=<clé>&nu=1 (sans panneau)
+// Une photo chargée depuis file:// « teinte » le canevas : la réfraction des gouttes ne la voit pas (adresse data: conseillée).
+const Q = new URLSearchParams(location.search);
+if (Q.get('nu')) document.body.classList.add('nu');
+function lancerBanc() {
+  MOTEUR.demarrer(document.getElementById('scene'), { fond: window.AR_FOND || Q.get('fond') || null, debut: 0.9, espece: Q.get('espece') || 'epeire' });
+  if (Q.get('vue')) setTimeout(() => BANC.vue(Q.get('vue')), 50);
+}
+if (Q.get('fondjs')) { const sc = document.createElement('script'); sc.src = Q.get('fondjs'); sc.onload = sc.onerror = lancerBanc; document.head.appendChild(sc); }
+else setTimeout(lancerBanc, 0);
+
+const BANC = {
+  vue(nom) {
+    for (const b of document.querySelectorAll('[data-vue]')) b.classList.toggle('on', b.dataset.vue === nom);
+    AR.reglages.nuit = 0; AR.reglages.vent = +document.getElementById('r-vent').value;
+    if (builder.done === false && nom !== 'chantier') { builder.jumpTo(1); spider.snapToCue(builder.cue); }
+    MOTEUR.interaction = true;
+    const h = world.plan ? world.plan.hub : { x: 0, y: 0 };
+    const fit = () => { computeFitView(); cam.tx = h.x * 0.45; cam.ty = h.y + 18; cam.tzoom = cam.fitZoom * (AR.espece && AR.espece.horizontale ? 1.5 : 1.06); cam.tgazeX = 0.05; cam.tgazeY = 0.02; };
+    switch (nom) {
+      case 'aube': fit(); break;
+      case 'contre-jour': fit(); cam.tx -= 0.30 * cam.w / cam.tzoom; cam.ty += 0.27 * cam.h / cam.tzoom; break;
+      case 'macro': cam.tx = h.x + 70; cam.ty = h.y - 40; cam.tzoom = cam.fitZoom * 5.2; break;
+      case 'chantier': builder.jumpTo(0.55); builder.playing = true; spider.snapToCue(builder.cue); fit(); break;
+      case 'nuit': fit(); AR.reglages.nuit = 1; break;
+      case 'vent': fit(); AR.reglages.vent = 0.9; break;
+    }
+  },
+};
+for (const b of document.querySelectorAll('[data-vue]')) b.onclick = () => BANC.vue(b.dataset.vue);
+document.getElementById('r-rosee').oninput = e => { AR.reglages.rosee = +e.target.value; if (typeof ROSEE !== 'undefined' && ROSEE.regler) ROSEE.regler({ quantite: +e.target.value }); };
+document.getElementById('r-vent').oninput = e => { AR.reglages.vent = +e.target.value; };
+document.getElementById('c-masque').onchange = e => { AR.reglages.araigneesMasquees = e.target.checked; };
+const selE = document.getElementById('s-espece');
+if (typeof ORBE !== 'undefined' && ORBE.ESPECES) {
+  for (const k of Object.keys(ORBE.ESPECES)) { const o = document.createElement('option'); o.value = k; o.textContent = ORBE.ESPECES[k].nom; selE.appendChild(o); }
+  selE.onchange = () => { MOTEUR.espece(selE.value, 1); };
+} else selE.style.display = 'none';
+const info = document.getElementById('info');
+let nImg = 0, t0 = performance.now();
+MOTEUR.crochets.image.push(() => {
+  nImg++;
+  const t = performance.now();
+  if (t - t0 > 1000) {
+    const s = world.stats();
+    info.textContent = `${Math.round(nImg * 1000 / (t - t0))} i/s · ${world.nodes.length} nœuds · ${s.ae} arêtes` + (typeof ROSEE !== 'undefined' && ROSEE.compte ? ` · ${ROSEE.compte()} gouttes` : '');
+    nImg = 0; t0 = t;
+  }
+});
+</script>
+</body>
+</html>

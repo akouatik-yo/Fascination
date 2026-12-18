@@ -19,6 +19,9 @@
   };
   const VILLAGE = { desert: 'le désert', foret: 'la forêt', refuge: 'le refuge' };
   const DECOUVERTES = {
+    empiler: ['Empiler pour attraper', 'colonne'], boucher: ["Boucher l'entrée", 'pluie'], 'pierre-chante': ['La pierre qui chante', 'chant'], 'rebond-haut': ['Rebondir très haut', 'rebond'],
+    luge: ['La luge', 'danseur'], tourbillon: ['Le tourbillon', 'curieux'], fumee: ['La boule qui fume', 'vent'], plongeon: ['Le plongeon', 'joueur'], 'pont-arche': ['Le pont', 'village'],
+    ombre: ["L'ombre fraîche", 'calme'],
     'pierre-qui-chante': ['La pierre qui chante', 'etoile'], echo: ["L'écho de la cheminée", 'chant'], 'pierre-chaude': ['La pierre qui garde la chaleur', 'soleil'],
     'feuille-luge': ['La feuille qui glisse', 'danseur'], 'galets-empiles': ['Empiler des galets', 'colonne'], 'secouer-arbre': ["Secouer l'arbre", 'fruit'],
     'champignon-rebond': ['Le champignon qui fait rebondir', 'rebond'], 'vesse-de-loup': ['La vesse-de-loup qui fume', 'vent'], lucioles: ['Les lucioles qui suivent le chant', 'etoile'],
@@ -67,6 +70,8 @@
     'enfant:fruit': (e) => ['fruit', `Tu as donné un fruit à ${N(e.acteurs && e.acteurs[0])}.`],
   };
 
+  // pictogramme des évènements racontés par la société sans phrase type ici (elle fournit le texte)
+  const PICTO_TYPE = { grandit: 'adulte', range: 'regle', gronde: 'colonne', conseil: 'ancien', oubli: 'souvenir', debut: 'village', alerte: 'vent', rite: 'rite', veillee: 'nuit', chronique: 'chronique', creuse: 'creuseur', agres: 'joueur', regle: 'regle', coutume: 'coutume', fusionne: 'fusion', mitose: 'naissance' };
   function noter(e) {
     const m = RF.monde; if (!m) return;
     const f = PHRASES[e.type]; if (!f && !e.texte) return;
@@ -77,7 +82,7 @@
     if (derniere && derniere.texte === texte && derniere.jour === Math.floor(m.temps.jour)) return;
     if (e.type === 'enfant:fruit' && derniere && derniere.type === 'enfant:fruit' && derniere.jour === Math.floor(m.temps.jour)) return;
     const acteurs = [...(e.acteurs || []), ...(e.resultat ? [e.resultat] : []), ...(e.petits || [])].filter((x, i, a) => typeof x === 'string' && a.indexOf(x) === i).slice(0, 8);
-    m.chronique.push({ jour: Math.floor(m.temps.jour), heure: Math.round(m.temps.heure * 100) / 100, type: e.type, picto: (r && r[0]) || 'point', acteurs, texte });
+    m.chronique.push({ jour: Math.floor(m.temps.jour), heure: Math.round(m.temps.heure * 100) / 100, type: e.type, picto: (r && r[0]) || PICTO_TYPE[e.type] || 'point', acteurs, texte });
     if (m.chronique.length > MAX) m.chronique.splice(0, m.chronique.length - MAX);
     if (e.type === 'decouverte' && e.cle && !m.decouvertes.some((d) => d.cle === e.cle)) m.decouvertes.push({ id: 'd' + (m.decouvertes.length + 1), cle: e.cle, nom: e.nom || null, jour: Math.floor(m.temps.jour), par: (e.acteurs || [])[0] || null });
     if (ouvert && onglet === 'chronique') rendre();
@@ -165,11 +170,11 @@
   function force(f) { const n = Math.max(1, Math.round((+f || 0) * 5)); return `<span class="force">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'plein' : ''}"></i>`).join('')}</span>`; }
   const ACTION_PICTO = { ronde: 'ronde', rebond: 'rebond', tourne: 'curieux', balance: 'calme', silence: 'moins', chant: 'chant', souffle: 'vent', frotte: 'famille', sautille: 'joueur' };
   const FORME_PICTO = { etoile: 'rite', coeur: 'coeur', colonne: 'colonne', vague: 'calme', galette: 'galette', boule: 'boule', arche: 'village' };
-  function pasRite(v) {
+  function pasRite(v, petit) {
     const ui = RF.ui;
     const pas = Array.isArray(v) ? v : [];
     const fleche = ui.picto('retour').replace('class="pi', 'style="width:14px;height:14px;transform:scaleX(-1);opacity:.5" class="pi');
-    return `<div class="pas-rite">${pas.map((p) => {
+    return `<div class="pas-rite${petit ? ' petites' : ''}">${pas.map((p) => {
       if (p && typeof p === 'object' && p.a) { // pas de rf-culture : { a: action, n: répétitions, f: forme }
         const n = Math.max(1, p.n | 0);
         return `<span title="${ui.echapper(p.a)}">${ui.picto(ACTION_PICTO[p.a] || 'point')}</span>${n > 1 ? `<b style="font-size:14px">×${n}</b>` : ''}${p.f && FORME_PICTO[p.f] ? `<span style="background:#ecdcb8">${ui.picto(FORME_PICTO[p.f])}</span>` : ''}`;
@@ -178,20 +183,46 @@
       return `<span title="${ui.echapper(cle)}">${ui.picto(PAS_RITE[cle] || (ui.existe(cle) ? cle : 'point'))}</span>`;
     }).join(fleche)}</div>`;
   }
-  function coutumes(m) {
-    if (!m.coutumes.length) return vide('coutume', m.village === 'refuge' ? 'Au refuge, pas de règles : c’est la maison.' : 'Le village n’a pas encore de coutumes.');
+  // Coutumes en images (pour les plus petits) : un grand pictogramme, un titre de deux ou trois mots, la règle dessinée
+  // en tuiles (qui passe avant qui, oui ou non), les pas du rite, sa force en points, et ses versions d'avant en petit.
+  // La phrase complète reste dans l'info-bulle et pour les lecteurs d'écran.
+  const COURT = {
+    'ordre-bauge': 'Qui passe d’abord', 'petits-dabord': 'Les petits d’abord', 'nuit-calme': 'La nuit, on dort', salut: 'On se salue', 'qui-cueille': 'Qui cueille', partage: 'On partage',
+    'ouverture-festin': 'Le rite du festin', 'salut-du-soir': 'Le salut du soir', naissance: 'Le chant du petit', 'chant-naissance': 'Le chant du petit',
+    pluie: 'La fête de la pluie', 'premiere-pluie': 'La fête de la pluie', lune: 'La danse de la lune', 'pleine-lune': 'La danse de la lune', reconciliation: 'Le pardon', conte: 'Le conte',
+  };
+  function imageRegle(cle, v) {
+    const O = { 'anciens-dabord': ['ancien', '>', 'adulte'], 'par-famille': ['famille', '>', 'famille', '>', 'famille'], apport: ['cueilleur', '>', 'adulte'], apporteurs: ['cueilleur', '>', 'adulte'],
+      couples: ['coeur', '>', 'adulte'], 'petits-adultes': ['adulte', '>', 'ancien'], 'tous-ensemble': ['rite', '>', 'famille'] };
+    if (cle === 'ordre-bauge') return O[v] || ['bauge'];
+    if (cle === 'petits-dabord') return v ? ['juvenile', '>', 'adulte'] : ['juvenile', '+', 'adulte'];
+    if (cle === 'nuit-calme') return v ? ['nuit', 'dodo'] : ['nuit', 'joueur'];
+    if (cle === 'salut') return v ? ['salut'] : ['salut', 'non'];
+    if (cle === 'qui-cueille') return v === 'les-cueilleurs' ? ['cueilleur', 'fruit'] : ['famille', 'fruit'];
+    if (typeof v === 'boolean') return v ? ['regle'] : ['regle', 'non'];
+    return ['regle'];
+  }
+  function tuiles(l, petit) {
     const ui = RF.ui;
+    return `<div class="tuiles${petit ? ' petites' : ''}">${l.map((x) => x === '>' ? `<i class="sep">${ui.picto('retour').replace('class="pi', 'style="transform:scaleX(-1)" class="pi')}</i>` : x === '+' ? `<i class="sep">${ui.picto('plus')}</i>` : x === 'non' ? '<span class="non" aria-label="non"></span>' : `<span>${ui.picto(x)}</span>`).join('')}</div>`;
+  }
+  function coutumes(m) {
+    if (!m.coutumes.length || m.village === 'refuge') return vide('coutume', m.village === 'refuge' ? 'Au refuge, pas de règles : c’est la maison.' : 'Le village n’a pas encore de coutumes.');
+    const ui = RF.ui;
+    const phrase = (c, v) => {
+      if (c.genre === 'rite') return (RF.culture && typeof RF.culture.decrire === 'function' && !RF.culture._bouchon) ? RF.culture.decrire(v) : '';
+      return (RF.societe && typeof RF.societe.texteRegle === 'function' && !RF.societe._bouchon) ? RF.societe.texteRegle(c.cle, v) : valeurRegle(c.cle, v);
+    };
     return m.coutumes.map((c) => {
       const rite = c.genre === 'rite';
       const info = rite ? RITES[c.cle] : REGLES[c.cle];
-      let titre = info ? info[0] : (c.nom || String(c.cle).replace(/-/g, ' '));
-      titre = titre.charAt(0).toUpperCase() + titre.slice(1);
+      const titre = COURT[c.cle] || (info ? info[0] : (c.nom || String(c.cle).replace(/-/g, ' ')));
       const picto = info ? info[1] : (rite ? 'rite' : 'regle');
-      const hist = (c.histoire || []).slice(-4);
-      const texteRegle = (v) => (RF.societe && typeof RF.societe.texteRegle === 'function' && !RF.societe._bouchon) ? RF.societe.texteRegle(c.cle, v) : valeurRegle(c.cle, v);
-      const corps = rite ? pasRite(c.valeur) : `<div>${ui.echapper(texteRegle(c.valeur))}</div>`;
-      const histoire = hist.length > 1 ? `<div class="histoire">${hist.map((h) => ui.echapper(h.texte || `Jour ${h.jour || 1} : ${rite ? (Array.isArray(h.valeur) ? h.valeur.length + ' pas' : '') : texteRegle(h.valeur)}`)).join('<br>')}</div>` : '';
-      return `<div class="coutume"><span class="picto">${ui.picto(picto)}</span><div style="flex:1;min-width:0"><h3>${ui.echapper(titre)}</h3>${force(c.force)}${corps}${histoire}</div></div>`;
+      const dessin = rite ? pasRite(c.valeur) : tuiles(imageRegle(c.cle, c.valeur));
+      const hist = (c.histoire || []).slice(0, -1).slice(-3);
+      const avant = hist.length ? `<div class="avant" title="${ui.echapper(hist.map((h) => h.texte || '').join(' '))}">${ui.picto('souvenir')}${hist.map((h, i) => `<div class="version"><b>${h.generation != null ? 'G' + (h.generation + 1) : 'J' + (h.jour || 1)}</b>${rite ? pasRite(h.valeur, true) : tuiles(imageRegle(c.cle, h.valeur), true)}</div>`).join('')}</div>` : '';
+      const p = phrase(c, c.valeur);
+      return `<div class="coutume" title="${ui.echapper(p)}" aria-label="${ui.echapper(titre + '. ' + p)}"><div class="coutume-tete"><span class="picto">${ui.picto(picto)}</span><h3>${ui.echapper(titre)}</h3>${force(c.force)}</div>${dessin}${avant}</div>`;
     }).join('');
   }
   function decouvertes(m) {

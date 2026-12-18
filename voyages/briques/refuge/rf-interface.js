@@ -194,6 +194,11 @@
   <button class="rond" id="rf-realisateur" aria-pressed="false" aria-label="La caméra se promène toute seule">${ui.picto('film')}</button>
 </div>
 
+<div id="rf-outils" class="ui" hidden>
+  <button class="rond" id="rf-o-fruit" hidden aria-label="Mets un fruit dans la bauge">${ui.picto('fruit')}</button>
+  <button class="rond" id="rf-o-pluie" aria-label="Fais pleuvoir">${ui.picto('pluie')}</button>
+  <button class="rond" id="rf-o-lucioles" hidden aria-label="Des lucioles">${ui.picto('etoile')}</button>
+</div>
 <div id="rf-fiche" class="ui" hidden role="dialog" aria-label="Une créature"></div>
 
 <nav class="barre-bas ui" id="rf-bas" hidden>
@@ -212,7 +217,8 @@
 <section id="rf-accueil" class="ui"></section>
 <section id="rf-carnet" class="ui" hidden></section>
 <section id="rf-grands" class="ui" hidden></section>
-<div id="rf-voile" class="voile ui" hidden></div>`;
+<div id="rf-voile" class="voile ui" hidden></div>
+<div id="rf-attente" class="ui" hidden aria-label="Ça arrive…"><span class="attente-boule pastille"></span><span class="attente-ombre"></span></div>`;
     lierBoutons();
   }
 
@@ -281,7 +287,8 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
 
   function choisirVillage(v) {
     const r = RF.etat.racine;
-    if (r.mondes[v] || v === 'refuge') { entrer(v); return; }
+    if (r.mondes[v]) { entrer(v); return; }
+    if (v === 'refuge') { entrer('refuge', 2); return; } // Nouk et Lumi
     // nouveau village : combien d'habitants ?
     const amas = (n, k) => { let s = ''; const g = RF.PCG(n); for (let i = 0; i < k; i++) s += `<circle cx="${8 + g.suivant() * 48}" cy="${10 + g.suivant() * 28}" r="${3.2 + g.suivant() * 2}" fill="currentColor" opacity="${.55 + g.suivant() * .45}"/>`; return `<svg class="amas" viewBox="0 0 64 46" aria-hidden="true">${s}</svg>`; };
     const voile = $('#rf-voile');
@@ -316,7 +323,15 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
     }
   }
 
+  // Entrer : on montre d'abord l'écran d'attente (une boule qui rebondit), puis on construit le décor au tour suivant.
   function entrer(v, habitants) {
+    if (S.entree) return;
+    S.entree = true;
+    const att = $('#rf-attente'); att.hidden = false;
+    att.querySelector('.attente-boule').setAttribute('style', ui.stylePastille({ profil: v === 'desert' ? { root: '#6b3a1c', mid: '#c9844a', tip: '#f6d29a' } : v === 'foret' ? { root: '#3b2a1c', mid: '#7d5a3a', tip: '#c9a77c' } : { root: '#67331e', mid: '#b96734', tip: '#f7bf77' } }));
+    requestAnimationFrame(() => setTimeout(() => { try { entrerVraiment(v, habitants); } finally { S.entree = false; att.hidden = true; } }, 30));
+  }
+  function entrerVraiment(v, habitants) {
     const monde = RF.etat.ouvrir(v, habitants);
     if (RF.langue && !RF.langue._bouchon) appeler(RF.langue, 'initialiser', monde);
     monde.temps.vitesse = reglages().vitesse || 1;
@@ -325,6 +340,11 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
     RF.decor = S.decor;
     RF.etat.placer(monde, S.decor);
     try { m.chargerDecor && m.chargerDecor(S.decor, monde); } catch (e) { console.error('[RF] chargerDecor', e); }
+    // un village neuf s'ouvre déjà vivant : quelques jours simulés d'un coup (sans son ni évènement)
+    if (v !== 'refuge' && !monde.chaudFait && RF.societe && !RF.societe._bouchon && typeof RF.societe.chaud === 'function') {
+      monde.chaudFait = true;
+      try { RF.societe.chaud(monde, S.decor, 1); } catch (e) { console.error('[RF] societe.chaud', e); }
+    }
     document.body.dataset.village = v;
     $('#rf-accueil').hidden = true;
     $('#rf-haut').hidden = $('#rf-bas').hidden = false;
@@ -390,13 +410,22 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
     });
     $('#rf-pause').addEventListener('click', () => { ui.clic(); basculerPause(); });
     $('#rf-b-village').addEventListener('click', () => { ui.clic(); fermerFiche(); changerVue('village'); });
-    $('#rf-b-dedans').addEventListener('click', () => { ui.clic(); changerVue(S.vue === 'coupe' || S.vue === 'famille' ? 'village' : 'coupe'); });
+    $('#rf-b-dedans').addEventListener('click', () => { ui.clic(); fermerFiche(); changerVue(S.vue === 'coupe' || S.vue === 'famille' ? 'village' : 'coupe'); });
     $('#rf-b-bauge').addEventListener('click', () => { ui.clic(); fermerFiche(); changerVue('bauge', { position: S.decor && S.decor.bauge && S.decor.bauge.centre }); });
     $('#rf-b-nid').addEventListener('click', () => { ui.clic(); fermerFiche(); changerVue('refuge'); });
     $('#rf-b-carnet').addEventListener('click', () => { ui.clic('ouvrir'); fermerFiche(); if (RF.carnet) RF.carnet.ouvrir(); });
     $('#rf-suivi').addEventListener('click', (e) => { if (e.target.closest('#rf-suivi-fin')) return; if (S.cible) { ui.clic(); selectionner(S.cible); } });
     $('#rf-suivi-fin').addEventListener('click', () => { ui.clic('fermer'); changerVue(RF.monde && RF.monde.village === 'refuge' ? 'refuge' : 'village'); });
     $('#rf-regarde-bouton').addEventListener('click', () => { ui.clic('regarde'); const mo = S.momentAffiche; if (mo) allerVoir(mo); });
+    const outil = (id, type, picto) => $(id).addEventListener('click', (e) => {
+      ui.clic(); demarrerAudio();
+      const b = e.currentTarget; if (b.disabled) return;
+      appeler(RF.societe, 'action', RF.monde, S.decor, type, {});
+      RF.emit('enfant:' + type, {});
+      const r = b.getBoundingClientRect(); onde(r.left + r.width / 2, r.top + r.height / 2);
+      if (type !== 'fruit-bauge') { b.disabled = true; b.style.opacity = '.4'; setTimeout(() => { b.disabled = false; b.style.opacity = ''; }, type === 'pluie' ? 60000 : 15000); }
+    });
+    outil('#rf-o-fruit', 'fruit-bauge'); outil('#rf-o-pluie', 'pluie'); outil('#rf-o-lucioles', 'lucioles');
     $('#rf-realisateur').addEventListener('click', () => { ui.clic(); basculerRealisateur(!S.realisateur); });
     lierToucher($('#rf-scene'));
     window.addEventListener('resize', () => appeler(S.moteur, 'redimensionner'));
@@ -483,7 +512,11 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
       for (const c of proches) if (Math.hypot(c.x - ch.sol.x, c.z - ch.sol.z) < 4) appeler(RF.esprit, 'toucher', c, 'appel', { lieu: ch.sol });
       return;
     }
-    if (ch && (ch.agres || ch.source)) { onde(pt.x, pt.y); RF.emit(ch.source ? 'enfant:secouer' : 'enfant:agres', { cible: ch.source || ch.agres }); }
+    if (ch && (ch.agres || ch.source)) {
+      onde(pt.x, pt.y); ui.clic();
+      if (ch.source) appeler(RF.societe, 'action', RF.monde, S.decor, 'secouer', { source: ch.source });
+      RF.emit(ch.source ? 'enfant:secouer' : 'enfant:agres', { cible: ch.source || ch.agres });
+    }
   }
 
   let derniereCaresse = 0;
@@ -548,6 +581,18 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
     if (c.fusion) for (const id of c.fusion.membres) { const a = ui.trouver(id); if (a) l.push([a, 'fusion', 'avant']); }
     for (const x of m.creatures) if (x.parent === c.id) l.push([x, 'juvenile', 'petit']);
     if (c.parent) for (const x of m.creatures) if (x.parent === c.parent && x.id !== c.id) l.push([x, 'famille', 'frere']);
+    const soc = RF.societe && !RF.societe._bouchon && typeof RF.societe.relations === 'function' ? appeler(RF.societe, 'relations', m, c) : null;
+    if (Array.isArray(soc)) {
+      const MARQUE = { amour: 'coeur', ami: 'amitie', 'copain-de-jeu': 'joueur', maitre: 'passeur', eleve: 'passeur', 'frere-soeur': 'famille', parent: 'naissance', petit: 'juvenile', 'rival-de-jeu': 'rebond' };
+      for (const r of soc.slice().sort((a, b) => (b.force || 0) - (a.force || 0))) {
+        if (l.some(([y]) => y.id === r.id)) continue;
+        const x = RF.etat.creature(r.id); if (!x) continue;
+        const e = (r.etiquettes || []).find((k) => MARQUE[k]); if (!e) continue;
+        l.push([x, MARQUE[e], e]);
+        if (l.length > 10) break;
+      }
+      return l;
+    }
     const rel = c.relations || {};
     const autres = Object.entries(rel).map(([id, r]) => [id, typeof r === 'number' ? { amitie: r } : (r || {})])
       .filter(([id]) => !l.some(([y]) => y.id === id))
@@ -562,6 +607,8 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
   }
   function selectionner(id) {
     S.selection = id;
+    if (RF.monde) RF.monde.selection = id;
+    appeler(S.moteur, 'selectionner', id);
     const c = RF.etat.creature(id); if (!c) return fermerFiche();
     const f = $('#rf-fiche');
     const [ps, ls] = stadeDe(c), [ph, lh] = humeurDe(c);
@@ -569,6 +616,7 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
     const liens = liensDe(c);
     f.innerHTML = `<div class="fiche-tete">${ui.pastille(c)}<h2>${ui.echapper(c.nom)}</h2>
   <button class="rond" id="rf-fiche-fermer" aria-label="Fermer">${ui.picto('fermer')}</button></div>
+${(() => { const it = RF.esprit && !RF.esprit._bouchon ? appeler(RF.esprit, 'intention', c) : null; return it && it.libelle ? `<p class="fiche-pense">${ui.echapper(it.libelle)}</p>` : ''; })()}
 <div class="fiche-signes"><span class="signe">${ui.picto(ps)}${ls}</span><span class="signe" id="rf-fiche-humeur">${ui.picto(ph)}${lh}</span><span class="signe">${ui.picto(sp[0])}${sp[1]}</span></div>
 ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button class="lien" data-id="${x.id}" aria-label="${ui.echapper(x.nom)}">${ui.pastille(x)}<span class="marque">${ui.picto(marque)}</span>${ui.echapper(x.nom)}</button>`).join('')}</div>` : ''}
 <div class="fiche-actions">
@@ -600,6 +648,7 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
       const fam = RF.monde.familles.find((f) => f.id === c.famille);
       const cel = fam && S.decor && S.decor.cellules ? S.decor.cellules[fam.cellule % Math.max(1, S.decor.cellules.length)] : null;
       changerVue(RF.monde.village === 'refuge' ? 'refuge' : 'famille', { cible: c.id, cellule: cel ? cel.id : null, position: cel ? (cel.centre || cel.entree) : null });
+      replierFiche();
     }
   }
   function indiceCaresse() {
@@ -612,7 +661,7 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   }
   // La fiche se replie quand on suit : il reste la pastille du haut (toucher = rouvrir la fiche).
   function replierFiche() { const f = $('#rf-fiche'); if (f) f.hidden = true; }
-  function fermerFiche() { S.selection = null; const f = $('#rf-fiche'); if (f) f.hidden = true; const r = $('#rf-repere'); if (r) r.hidden = true; }
+  function fermerFiche() { S.selection = null; if (RF.monde) RF.monde.selection = null; if (S.moteur && S.moteur.selectionner) appeler(S.moteur, 'selectionner', null); const f = $('#rf-fiche'); if (f) f.hidden = true; const r = $('#rf-repere'); if (r) r.hidden = true; }
 
   // ---------------------------------------------------------------- « Regarde ! » et réalisateur
   const MOMENTS = { 'bauge:pleine': 'festin', 'festin:debut': 'festin', 'fusion:debut': 'fusion', fusion: 'fusion', naissance: 'naissance', rite: 'rite', decouverte: 'etoile', farce: 'farce', 'voyage:arrivee': 'voyage', 'voyage:depart': 'voyage', amour: 'coeur', 'coutume:change': 'coutume', meteo: 'pluie', reconciliation: 'amitie' };
@@ -702,6 +751,16 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
       : `<circle cx="${x}" cy="${y}" r="7" fill="#ffd36a"/><circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#ffd36a" stroke-opacity=".35" stroke-width="2"/>`;
     $('#rf-vitesse').innerHTML = ui.picto({ .5: 'tortue', 1: 'boule', 3: 'lievre' }[reglages().vitesse] || 'boule');
   }
+  let outilsDernier = '';
+  function majOutils() {
+    const m = RF.monde; if (!m) return;
+    const village = m.village !== 'refuge', fiche = !$('#rf-fiche').hidden;
+    const cle = [village, fiche, S.vue, estNuit(m)].join();
+    if (cle === outilsDernier) return; outilsDernier = cle;
+    $('#rf-outils').hidden = !village || fiche;
+    $('#rf-o-fruit').hidden = S.vue !== 'bauge';
+    $('#rf-o-lucioles').hidden = !estNuit(m);
+  }
   let baugeDernier = -1;
   function majBauge() {
     const m = RF.monde; if (!m || m.village === 'refuge') return;
@@ -774,7 +833,7 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
     if (S.moteur) { try { S.moteur.image(S.pause ? 0 : dt, m); } catch (e) { if (!S.erreurs.image) console.error('[RF] image', e); S.erreurs.image = (S.erreurs.image || 0) + 1; } }
     if (RF.voix && typeof RF.voix.pas === 'function' && !RF.voix._bouchon) { try { RF.voix.pas(m.creatures); } catch (e) { if (!S.erreurs.voix) console.error('[RF] voix.pas', e); S.erreurs.voix = 1; } }
     if ((S.minuterieSon = (S.minuterieSon || 0) + dt) > .1) { S.minuterieSon = 0; ambiance(); }
-    majCadran(); majBauge(); majRepere(); majParoles(); realisateur();
+    majCadran(); majBauge(); majRepere(); majParoles(); realisateur(); majOutils();
     if ((compteurSauvegarde += dt) > 15) { compteurSauvegarde = 0; RF.etat.sauver(); majRegarde(); }
   }
 

@@ -95,10 +95,15 @@
   }
 
   // ---------- créatures ----------
-  function stadeDe(age) { return age < 6 ? 'juvenile' : age < 30 ? 'adulte' : 'ancien'; }
+  // Seuils d'âge et taille : ceux de la société (RF.societe.AGE_ADULTE, AGE_ANCIEN ; elle les recalcule à chaque pas).
+  const AGE_A = () => (RF.societe && RF.societe.AGE_ADULTE) || 12, AGE_V = () => (RF.societe && RF.societe.AGE_ANCIEN) || 60;
+  function stadeDe(age) { return age < AGE_A() ? 'juvenile' : age < AGE_V() ? 'adulte' : 'ancien'; }
   function tailleDe(c) {
-    const base = c.stade === 'juvenile' ? .45 + .55 * clamp(c.age / 6) * .6 : c.stade === 'ancien' ? 1.1 : 1;
-    return base * (c.fusion ? 1 + .22 * Math.min(4, c.fusion.membres.length) : 1) * (c.profil.size || 1);
+    const A = AGE_A();
+    const croissance = c.stade === 'juvenile' ? .5 + .42 * clamp(c.age / A) : c.stade === 'ancien' ? 1.06 : .95 + .05 * clamp((c.age - A) / 10);
+    const m = c.fusion ? (c.fusion.membres || []).length : 0;
+    const fus = c.fusion ? Math.min(1.7, 1 + .25 * (Math.max(2, m) - 1)) : 1;
+    return croissance * fus * clamp((c.profil && c.profil.size) || 1, .72, 1.31);
   }
 
   // Ajoute les champs transitoires attendus par le rendu (formes, contacts, ressort, brosses) et répare les absents.
@@ -137,7 +142,7 @@
       p.furType = g.entier(8); p.pattern = g.entier(6);
       return p;
     })();
-    const age = Number.isFinite(o.age) ? o.age : 8 + g.suivant() * 18;
+    const age = Number.isFinite(o.age) ? o.age : AGE_A() + 2 + g.suivant() * (AGE_V() - AGE_A()) * .6;
     const c = {
       id: 'c' + monde.prochainId++,
       nom: o.nom || nommer(monde, g),
@@ -179,19 +184,19 @@
       monde.familles.push(famille);
       if (reste >= 2 && g.suivant() < .8) {
         const membres = ['ancetre-' + monde.prochainId, 'ancetre-' + (monde.prochainId + 1)];
-        const parent = nouvelleCreature(monde, { famille: idF, fusion: { membres }, age: 14 + g.suivant() * 20, alea: g });
+        const parent = nouvelleCreature(monde, { famille: idF, fusion: { membres }, age: 20 + g.suivant() * 30, alea: g });
         monde.creatures.push(parent); famille.membres.push(parent.id);
         const petits = Math.min(reste - 1, 1 + g.entier(3));
         for (let i = 0; i < petits; i++) {
-          const p = nouvelleCreature(monde, { famille: idF, parent: parent.id, age: g.suivant() * 10, alea: g });
+          const p = nouvelleCreature(monde, { famille: idF, parent: parent.id, age: g.suivant() * 14, alea: g });
           monde.creatures.push(p); famille.membres.push(p.id);
         }
         if (monde.creatures.length < n && g.suivant() < .3) {
-          const a = nouvelleCreature(monde, { famille: idF, age: 31 + g.suivant() * 20, alea: g });
+          const a = nouvelleCreature(monde, { famille: idF, age: 62 + g.suivant() * 20, alea: g });
           monde.creatures.push(a); famille.membres.push(a.id);
         }
       } else {
-        const solo = nouvelleCreature(monde, { famille: idF, age: 7 + g.suivant() * 12, alea: g });
+        const solo = nouvelleCreature(monde, { famille: idF, age: 13 + g.suivant() * 20, alea: g });
         monde.creatures.push(solo); famille.membres.push(solo.id);
       }
     }
@@ -217,7 +222,7 @@
       const k = Math.max(2, Math.min(12, n || 2));
       for (let i = 0; i < k; i++) {
         const src = RF.PROFILS[ALIGNEMENT_ANCIEN[i]] || RF.PROFILS[i % RF.PROFILS.length];
-        m.creatures.push(nouvelleCreature(m, { nom: NOMS_FONDATEURS[i] || src.nom, profil: src.profil, age: 10 + i }));
+        m.creatures.push(nouvelleCreature(m, { nom: NOMS_FONDATEURS[i] || src.nom, profil: src.profil, age: AGE_A() + 8 + i * 3 }));
       }
       m.familles.push({ id: 'f1', cellule: 0, membres: m.creatures.map((c) => c.id) });
       m.creatures.forEach((c) => (c.famille = 'f1'));
@@ -305,7 +310,7 @@
     for (let i = 0; i < n && i < d.profiles.length; i++) {
       const base = (RF.PROFILS[ALIGNEMENT_ANCIEN[i]] || RF.PROFILS[0]).profil;
       const s = membres[i] || {};
-      const age = Number.isFinite(s.days) ? clamp(s.days, 0, 200) : 10;
+      const age = AGE_A() + 4 + (Number.isFinite(s.days) ? clamp(s.days, 0, 200) : 6); // les créatures de l'enfant restent des grands
       m.creatures.push(nouvelleCreature(m, { nom: NOMS_FONDATEURS[i], profil: nettoyerProfil(d.profiles[i], base), age }));
     }
     m.familles.push({ id: 'f1', cellule: 0, membres: m.creatures.map((c) => c.id) });

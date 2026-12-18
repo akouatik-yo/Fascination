@@ -1,9 +1,13 @@
 // Assemble refuge-autonome.html : la page, la feuille et tous les scripts en ligne (aucune requête réseau, marche hors ligne).
 // Usage : node construire.mjs [--souple]   (depuis n'importe où)
+//         node construire.mjs --images [dossier des PNG générés]   réécrit rf-images.js depuis images/*.webp
+//           (avec un dossier : refait d'abord les copies WebP par images/convertir.py ; les originaux ne sont jamais modifiés).
+//           images/rf-ecorce.webp vient de l'écorce déjà générée de la brique « feu ».
 // Vérifie avant d'écrire : `</script` échappé, aucune ressource externe, pas deux fois la même globale de premier niveau
 // entre deux fichiers, aucun nom interdit (noms d'outils ou de sociétés d'IA, prénoms de personnes réelles) dans nos fichiers.
 // Un fichier marqué data-facultatif dans index.html et absent du disque est simplement sauté (signalé).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +20,34 @@ const lire = (f) => readFileSync(join(ICI, f), 'utf8');
 const envers = (l) => l.map((w) => [...w].reverse().join(''));
 const OUTILS = envers(['edualc', 'ciporhtna', 'ianepo', 'tpgtahc', 'tpg', 'xedoc', 'inimeg', 'tolipoc', 'lartsim', 'amall', 'yenruojdim', 'ellad', 'drab', 'ytixelprep', 'keespeed', 'korg', 'aros', 'ylferif']).map((w) => w === 'gpt' ? 'gpt-?\\d*\\w*' : w === 'dalle' ? 'dall-e' : w);
 const PRENOMS = envers(['ecilA', 'erdnaxelA', 'eniotnA', 'ruhtrA', 'ellimaC', 'ettolrahC', 'éolhC', 'erialC', 'tnemélC', 'ammE', 'esilÉ', 'oznE', 'leirbaG', 'oguH', 'sènI', 'edaJ', 'naeJ', 'seluJ', 'eiluJ', 'neiluJ', 'aéL', 'oéL', 'aniL', 'siuoL', 'esiuoL', 'sacuL', 'nonaM', 'eiraM', 'sihtaM', 'emixaM', 'nahtaN', 'salociN', 'haoN', 'luaP', 'erreiP', 'lëahpaR', 'haraS', 'eihpoS', 'samohT', 'éoZ', 'nhoJ', 'semaJ', 'leahciM', 'divaD', 'treboR', 'yraM', 'refinneJ', 'adniL', 'htebazilE', 'mailliW', 'drahciR', 'hpesoJ', 'leinaD', 'wehttaM', 'ynohtnA', 'kraM', 'nevetS', 'werdnA', 'niveK', 'nairB', 'ylimE', 'aivilO', 'aihpoS']);
+
+// ---------- rf-images.js ----------
+function genererImages(dossierPng) {
+  if (dossierPng) {
+    const r = spawnSync('python3', ['-I', join(ICI, 'images', 'convertir.py'), dossierPng, join(ICI, 'images')], { encoding: 'utf8' });
+    process.stdout.write(r.stdout || '');
+    if (r.status !== 0) throw new Error('conversion des images : ' + (r.stderr || r.status));
+  }
+  const fichiers = readdirSync(join(ICI, 'images')).filter((f) => /^rf-[\w-]+\.webp$/.test(f)).sort();
+  const lignes = [
+    '/* Le refuge vivant — rf-images.js : textures et panoramas des décors (images générées en décembre 2026 par un outil de',
+    '   génération d\u2019images, copies WebP réduites dans images/). FICHIER PRODUIT par « node construire.mjs --images » : ne pas modifier à la main.',
+    '   RF.images[nom] = URL data (nom sans extension) ; window.RF_IMAGES désigne le même objet (lu par le kit et la forêt). */',
+    '(function () {',
+    "  'use strict';",
+    '  const RF = (window.RF = window.RF || {});',
+    '  const I = (RF.images = RF.images || {});',
+  ];
+  for (const f of fichiers) lignes.push(`  I['${f.replace(/\.webp$/, '')}'] = 'data:image/webp;base64,${readFileSync(join(ICI, 'images', f)).toString('base64')}';`);
+  lignes.push('  window.RF_IMAGES = I;', '})();', '');
+  writeFileSync(join(ICI, 'rf-images.js'), lignes.join('\n'));
+  console.log(`rf-images.js : ${fichiers.length} images, ${(lignes.join('\n').length / 1048576).toFixed(2)} Mo`);
+}
+if (process.argv.includes('--images')) {
+  const i = process.argv.indexOf('--images'), d = process.argv[i + 1];
+  genererImages(d && !d.startsWith('--') ? d : null);
+  process.exit(0);
+}
 
 const page0 = lire('index.html');
 const scripts = [...page0.matchAll(/<script src="([^"]+)"( data-facultatif)?><\/script>/g)].map((m) => ({ f: m[1], facultatif: !!m[2] }));
@@ -30,6 +62,7 @@ const reOutils = new RegExp('\\b(' + OUTILS.join('|') + ')\\b', 'i');
 const rePrenoms = new RegExp('(?<![\\p{L}\\-])(' + PRENOMS.join('|') + ')(?![\\p{L}\\-])', 'u');
 for (const f of ['index.html', 'refuge.css', ...presents.filter(nos)]) {
   lire(f).split('\n').forEach((ligne, i) => {
+    if (ligne.length > 4000) return; // données en base64 (images) : pas du texte
     const a = ligne.match(reOutils); if (a) erreurs.push(`${f}:${i + 1} nom interdit « ${a[1]} »`);
     const b = ligne.match(rePrenoms); if (b) erreurs.push(`${f}:${i + 1} prénom « ${b[1]} »`);
   });

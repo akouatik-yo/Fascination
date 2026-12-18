@@ -94,6 +94,10 @@ body.photo .ui { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #rf-regarde-bouton { animation: none; } }
 body.reduit #rf-regarde-bouton { animation: none; }
 
+#rf-outils { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: calc(var(--bas) + 96px); z-index: 11; display: flex; flex-direction: column-reverse; gap: 10px; }
+#rf-outils .rond { width: 60px; height: 60px; }
+#rf-outils #rf-o-fruit { background: var(--creme); color: #c94f3d; }
+.fiche-pense { margin: 8px 2px 0; font-size: 17px; font-weight: 650; opacity: .92; }
 #rf-suivi { cursor: pointer; position: absolute; top: calc(var(--haut) + 62px); left: 50%; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 8px; border-radius: 999px; background: var(--verre); border: 1px solid var(--trait); font-weight: 750; font-size: 18px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 #rf-suivi[hidden] { display: none; }
 #rf-suivi .rond { width: 42px; height: 42px; box-shadow: none; }
@@ -151,17 +155,31 @@ button.pastille { display: inline-block; }
 .famille { background: #efe2c4; border-radius: 22px; padding: 10px; margin-bottom: 12px; border: 1px solid var(--papier-ombre); }
 .famille svg.tresse { width: 100%; height: auto; display: block; }
 .famille .noms { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 15px; font-weight: 700; margin-top: 4px; }
-.coutume { display: flex; gap: 12px; padding: 12px; margin-bottom: 10px; border-radius: 20px; background: #efe2c4; border: 1px solid var(--papier-ombre); }
+.coutume { padding: 12px; margin-bottom: 12px; border-radius: 22px; background: #efe2c4; border: 1px solid var(--papier-ombre); }
+.coutume-tete { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .coutume .picto { flex: none; width: 56px; height: 56px; border-radius: 18px; background: var(--encre); color: var(--papier); display: grid; place-items: center; }
 .coutume .picto svg.pi { width: 36px; height: 36px; }
-.coutume h3 { margin: 0 0 4px; font-size: 19px; }
-.coutume .force { display: flex; gap: 4px; margin: 4px 0; }
+.coutume h3 { margin: 0; font-size: 20px; flex: 1; min-width: 0; }
+.coutume .force { display: flex; gap: 4px; flex: none; }
 .coutume .force i { width: 12px; height: 12px; border-radius: 50%; background: var(--papier-ombre); }
 .coutume .force i.plein { background: #8a5a2a; }
-.coutume .histoire { font-size: 15px; opacity: .8; line-height: 1.4; }
-.pas-rite { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
-.pas-rite span { width: 38px; height: 38px; border-radius: 12px; background: #e2cfa6; display: grid; place-items: center; }
-.pas-rite span svg.pi { width: 26px; height: 26px; }
+.tuiles, .pas-rite { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tuiles span, .pas-rite span { width: 58px; height: 58px; border-radius: 16px; background: #e2cfa6; display: grid; place-items: center; position: relative; }
+.tuiles span svg.pi, .pas-rite span svg.pi { width: 40px; height: 40px; }
+.tuiles .sep svg.pi { width: 22px; height: 22px; opacity: .55; }
+.tuiles span.non { width: 58px; background: none; }
+.tuiles span.non::before, .tuiles span.non::after { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: #b8452f; transform: rotate(45deg); }
+.tuiles span.non::after { transform: rotate(-45deg); }
+.tuiles.petites span, .pas-rite.petites span { width: 30px; height: 30px; border-radius: 9px; }
+.tuiles.petites span svg.pi, .pas-rite.petites span svg.pi { width: 20px; height: 20px; }
+.tuiles.petites .sep svg.pi { width: 14px; height: 14px; }
+.tuiles.petites span.non { width: 30px; }
+.tuiles.petites span.non::before, .tuiles.petites span.non::after { height: 3px; margin-top: -1.5px; }
+.pas-rite.petites b { font-size: 11px !important; }
+.avant { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--papier-ombre); opacity: .75; }
+.avant > svg.pi { width: 22px; height: 22px; }
+.version { display: flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 10px; background: rgba(43, 36, 24, .06); }
+.version b { font-size: 12px; }
 .grille-dec { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .decouverte { border-radius: 20px; padding: 12px; background: #efe2c4; border: 1px solid var(--papier-ombre); text-align: center; }
 .decouverte svg.pi { width: 44px; height: 44px; }
@@ -219,3 +237,10 @@ input[type="color"] { width: 48px; height: 40px; border: 0; background: none; pa
   #rf-fiche { bottom: calc(var(--bas) + 72px); max-height: calc(100% - 140px); overflow-y: auto; }
   #rf-regarde { bottom: calc(var(--bas) + 80px); }
 }
+
+/* écran d'attente pendant la construction d'un village : une boule de poils qui rebondit */
+#rf-attente { position: absolute; inset: 0; z-index: 45; display: grid; place-items: center; background: radial-gradient(120% 80% at 50% 0%, #3c4f33 0%, #1d2a1f 60%, #141d16 100%); }
+#rf-attente .attente-boule { width: 84px; height: 84px; animation: rf-rebond .8s cubic-bezier(.3, 0, .5, 1) infinite alternate; grid-area: 1 / 1; }
+#rf-attente .attente-ombre { width: 70px; height: 14px; border-radius: 50%; background: rgba(0, 0, 0, .35); grid-area: 1 / 1; transform: translateY(62px); }
+@keyframes rf-rebond { from { transform: translateY(20px) scale(1.12, .88); } to { transform: translateY(-70px) scale(.95, 1.05); } }
+@media (prefers-reduced-motion: reduce) { #rf-attente .attente-boule { animation: none; } }

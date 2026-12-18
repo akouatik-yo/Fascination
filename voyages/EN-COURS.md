@@ -14,6 +14,7 @@ maj : 18/12/2026 23:44 (Paris)
 - 18/12 16 h : Aquarêve et Arachnofolies livrés ; aucun agent en cours. Attendre les retours du commanditaire (exploration en profondeur des deux modules) et le prochain module.
 - **Refuge vivant livré** (18/12 23 h 25) : autonome 8,2 Mo poussé (553b024) ; aucun agent en cours.
 - 18/12 23 h 45 : Refuge vivant livré, premiers essais du commanditaire très positifs ; aucun agent en cours. Attendre ses retours et le prochain module.
+- **La boutique** (18/12 23 h 50, mission importante) : écrin point and click de l'application + APK. Agents en cours : C conception (Opus élevé) = a4bb6e2b69b1e5d0a ; M moteur, sertissage, chaîne APK (Sonnet élevé) = afd7c2138bbddf75d. Briefs : scratchpad `boutique/` (MISSION, COMMUN, BRIEF-CONCEPTION, BRIEF-MOTEUR). Suite prévue : je valide la bible et la file, puis agent G images (Sonnet, génération de toute la file en une fois + post-traitement), agent A animation des décors (Sonnet), M branche les scènes et assemble ; je signe l'APK avec la clé d'essai (hors dépôt, /root/.voyages-cle/). Budget Claude : rester sous les 22 % hebdomadaires restants.
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état

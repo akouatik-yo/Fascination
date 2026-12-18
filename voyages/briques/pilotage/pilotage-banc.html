@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pilotage — banc d'essai</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #04121c; color: #d8f4f6; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+  #vue { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #bandeau { position: fixed; left: 12px; right: 130px; top: 10px; pointer-events: none; text-shadow: 0 1px 6px #000; }
+  #bandeau b { font: 600 15px system-ui; display: block; }
+  #mesure { font: 12px ui-monospace, monospace; color: #8fe9e4; margin-top: 4px; white-space: pre-wrap; }
+  #mode { position: fixed; right: 12px; top: 10px; z-index: 2; min-height: 40px; padding: 0 14px; border: 1px solid #4a8d97; border-radius: 20px; background: #071c28cc; color: inherit; font: inherit; }
+  /* les disques : l'hôte met en forme (style: false aurait pu servir) */
+</style>
+</head>
+<body>
+<canvas id="vue"></canvas>
+<div id="bandeau"><b>Pilotage — banc d'essai</b>Toucher une sphère : la suivre ; la retoucher : s'en approcher ; glisser : tourner autour ; pincer ou molette : la distance ; toucher le vide : la relâcher. En vol libre : disque gauche (avance, côté), disque droit (cap, hauteur) ; ZQSD / flèches / R, X au clavier.
+<div id="mesure"></div></div>
+<button id="mode">Vol libre</button>
+<script src="manettes.js"></script>
+<script src="suivi.js"></script>
+<script>
+'use strict';
+// ───── un monde minuscule : douze sphères sur un cercle, une grille au sol, projetées à la main ─────
+const toile = document.getElementById('vue'), g = toile.getContext('2d');
+const cibles = Array.from({ length: 12 }, (_, i) => ({ id: i, position: [Math.cos(i * 0.52) * (5 + (i % 4) * 2), Math.sin(i * 1.3) * 1.2, -4 - i * 1.6], r: 0.4 + (i % 3) * 0.18, teinte: 170 + i * 15 }));
+const vol = { P: [0, 0, 6], lacet: 0, tangage: 0 };          // position et cap du vol libre
+const cam = SUIVI.camera({ distMin: 1.2, distMax: 14, distAller: 4.5, distProche: 1.8 });
+let suivie = null, mode = 'libre', dernier = performance.now(), nbToucher = 0, nbGlisser = 0, nbPince = 0;
+const stick = [[0, 0], [0, 0]], touches = new Set();
+const manettes = MANETTES.creer({ hote: document.body, manettes: [{ id: 'g', etiquette: 'Dérive · Gaz' }, { id: 'd', etiquette: 'Cap · Haut.' }], sortie: stick, touches });
+manettes.disques[0].style.left = '5%'; manettes.disques[1].style.right = '5%';
+for (const e of manettes.disques) { e.style.bottom = '12%'; e.style.setProperty('--taille', 'clamp(100px,24vw,180px)'); }
+
+function vue() {   // la position et le regard de la caméra courante
+  if (suivie) return { P: cam.position, F: cam.regard };
+  const cp = Math.cos(vol.tangage); return { P: vol.P, F: [Math.sin(vol.lacet) * cp, Math.sin(vol.tangage), -Math.cos(vol.lacet) * cp] };
+}
+function projeter(p, V, W, H) {
+  const d = [p[0] - V.P[0], p[1] - V.P[1], p[2] - V.P[2]], F = V.F;
+  const R = (() => { const l = Math.hypot(F[2], F[0]) || 1; return [-F[2] / l, 0, F[0] / l]; })();
+  const U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
+  const z = d[0] * F[0] + d[1] * F[1] + d[2] * F[2]; if (z < 0.15) return null;
+  const x = d[0] * R[0] + d[1] * R[1] + d[2] * R[2], y = -(d[0] * U[0] + d[1] * U[1] + d[2] * U[2]);   // R×F = haut (repère main droite)
+  const f = 0.5 * H / Math.tan(0.4);
+  return [W / 2 + x / z * f, H / 2 - y / z * f * -1, z, f / z];
+}
+function dessiner() {
+  const W = toile.width, H = toile.height, V = vue();
+  g.fillStyle = '#04121c'; g.fillRect(0, 0, W, H);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a2a3c'); gr.addColorStop(1, '#03080e'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#1b5565'; g.lineWidth = 1;
+  for (let i = -12; i <= 12; i += 2) for (const [a, b] of [[[i, -3, -40], [i, -3, 10]], [[-12, -3, i * 2 - 14], [12, -3, i * 2 - 14]]]) {
+    const p = projeter(a, V, W, H), q = projeter(b, V, W, H); if (p && q) { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
+  }
+  const lis = cibles.map((c) => ({ c, s: projeter(c.position, V, W, H) })).filter((o) => o.s).sort((a, b) => b.s[2] - a.s[2]);
+  for (const { c, s } of lis) {
+    const r = Math.max(3, c.r * s[3]);
+    g.fillStyle = 'hsl(' + c.teinte + ',70%,' + (c === suivie ? 68 : 50) + '%)'; g.beginPath(); g.arc(s[0], s[1], r, 0, 7); g.fill();
+    if (c === suivie) { g.strokeStyle = '#ffd27a'; g.lineWidth = 2; g.beginPath(); g.arc(s[0], s[1], r + 6, 0, 7); g.stroke(); }
+    c.ecran = s;
+  }
+}
+function pick(x, y) {
+  let m = null, md = 1e9; for (const c of cibles) { const s = c.ecran; if (!s) continue; const d = Math.hypot(s[0] - x, s[1] - y), r = Math.max(24, c.r * s[3]); if (d < r && s[2] < md) { md = s[2]; m = c; } }
+  return m;
+}
+function taille() { toile.width = innerWidth; toile.height = innerHeight; }
+addEventListener('resize', taille); taille();
+
+const gestes = SUIVI.gestes(toile, {
+  toucher(x, y) {
+    nbToucher++;
+    const c = pick(x, y);
+    if (c) { if (suivie === c) cam.basculerApproche(); else { suivie = c; const V = vue(); cam.suivre(c, V.P.slice()); } }
+    else if (suivie) { suivie = null; vol.P = cam.position.slice(); vol.lacet = Math.atan2(cam.regard[0], -cam.regard[2]); vol.tangage = Math.asin(cam.regard[1]); cam.relacher(); }
+  },
+  glisser(dx, dy) { nbGlisser++; if (suivie) cam.tourner(dx, dy, 0.0063); else { vol.lacet -= dx * 0.0045; vol.tangage = Math.max(-1.2, Math.min(1.2, vol.tangage + dy * 0.0045)); } },
+  debutPincer: () => ({ d: cam.distCible }),
+  pincer(r, p) { nbPince++; if (suivie) { cam.distCible = Math.max(cam.distMin, Math.min(cam.distMax, p.depart.d * r)); } },
+  molette(r) { if (suivie) cam.distance(r); }
+});
+addEventListener('keydown', (e) => { if (manettes.touche(e, true)) e.preventDefault(); });
+addEventListener('keyup', (e) => manettes.touche(e, false));
+document.getElementById('mode').onclick = () => { suivie = null; cam.relacher(); document.getElementById('mode').textContent = 'Vol libre'; };
+
+function boucle(now) {
+  const dt = Math.min(0.05, (now - dernier) / 1000); dernier = now;
+  const ax = MANETTES.axesDuClavier(touches);
+  const gx = Math.max(-1, Math.min(1, stick[0][0] + ax[0][0])), gy = Math.max(-1, Math.min(1, stick[0][1] + ax[0][1]));
+  const dx = Math.max(-1, Math.min(1, stick[1][0] + ax[1][0])), dy = Math.max(-1, Math.min(1, stick[1][1] + ax[1][1]));
+  if (suivie) cam.maj(dt, suivie.position);
+  else {
+    vol.lacet += dx * 0.7 * dt; const c = Math.cos(vol.lacet), s = Math.sin(vol.lacet);
+    vol.P[0] += (s * -gy + c * gx) * 3 * dt; vol.P[2] += (-c * -gy + s * gx) * 3 * dt; vol.P[1] -= dy * 2 * dt;
+  }
+  dessiner();
+  document.getElementById('mesure').textContent = (suivie ? 'suit la sphère ' + suivie.id + ' · distance ' + cam.dist.toFixed(1) + ' (cible ' + cam.distCible.toFixed(1) + ')' : 'vol libre · cap ' + (vol.lacet * 57.3).toFixed(0) + '°') +
+    '\nmanettes ' + stick.map((a) => a.map((v) => v.toFixed(2)).join(',')).join(' | ') + ' · touchers ' + nbToucher + ' · glissés ' + nbGlisser + ' · pincements ' + nbPince;
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+window.__banc = { cam, vol, stick, touches, manettes, gestes, cibles, get suivie() { return suivie; }, pick };
+</script>
+</body>
+</html>

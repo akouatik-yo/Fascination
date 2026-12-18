@@ -13,20 +13,48 @@ function direction(a,t){
  return v3.norm([.39*cos(tt*.87)+.18*sin(tt*1.6),.9,.26+.36*sin(tt*.72)]);
 }
 
-function legInfo(n){
- let j=wrap(n,22);
- return j<7?{i:realRoute[j],k:0}:{i:j<14?8:9,k:j<14?j-7:j-14}
+// Une espèce retirée ou fondue avec une autre (les deux Benthocodon) : on prend celle qui existe encore.
+const FUSIONS={bentho:'benthocodon',benthocodon:'bentho'};
+function known(id){
+ if(byId[id])return id;
+ const a=(typeof FAUNE!=='undefined'&&FAUNE.alias&&FAUNE.alias[id])||FUSIONS[id];
+ return a&&byId[a]?a:null
 }
-let firstSet=0,spawnClock=0,serial=0,nearby=null,rideEnd=22,curtain=0;
+// La distribution des escales proposée par la faune (FAUNE.escales : rencontres du lieu et rendez-vous [seconde, espèce]) :
+// appliquée aux lieux et à la route, en ne gardant que les espèces qui ont une fiche.
+function appliquerFaune(){
+ const E=typeof FAUNE!=='undefined'&&FAUNE.escales;if(!E)return;
+ const lieu={noir:3,saumure:11,baleine:12,eponges:13,fosse:14};
+ for(const [nom,e] of Object.entries(E)){
+  const i=lieu[nom];if(i===undefined)continue;
+  const shots=(e.shots||[]).map(l=>l.split(' ').map(known).filter(Boolean).join(' ')).filter(Boolean);
+  if(shots.length)sites[i].shots=shots;
+  planFaune[nom]=(e.rdv||[]).map(([t,id])=>[t,known(id)]).filter(r=>r[1]);
+ }
+ for(const [nom,rdv] of Object.entries(planFaune)){
+  const s=nom==='noir'?2:setByName[nom];
+  for(const e of route)if(e.s===s&&!e.compose)e.rdv=rdv.map(r=>r.slice());
+ }
+ planifier()
+}
+appliquerFaune();
+// legInfo, routeSet et la route elle-même sont dans abysses-itineraire.js.
+let firstSet=0,spawnClock=0,serial=0,nearby=null,rideEnd=route.length,curtain=0,accueil=true;
 function queueSite(i,k=0,id=null){
  if(id&&!single)bookmark={i:site.i,k:shot,rail,t:routeTime,end:rideEnd,start:rideStart,p:cam.P.slice(),heading,manual,elapsed,holdSite,illumManual,lampU,yaw:cam.offYaw,pitch:cam.offPitch,zoom:cam.zoom};
  i=wrap(i,10);
- install(i,k,id,!id&&i>=8?14*(i===9)+7*(i===8)+k:-1)
+ install(i,k,id,id?-1:legOf(i,k))
 }
 function board(n=0){let a=legInfo(n);speed=1;illumManual=false;lampU=1;install(a.i,a.k,null,n)}
-function install(i,k=0,id=null,n=(!id&&i>=8?(i===8?7:14)+k:-1),offset=0){
+// Position, dans la route, de la première escale d'un lieu (les jardins, les escales du rail seul) ; −1 : lieu d'exploration libre.
+function legOf(i,k=0){return i<8?-1:route.findIndex(e=>e.i===i&&e.k===k)}
+function install(i,k=0,id=null,n=undefined,offset=0){
+ // L'accueil : le premier lieu installé au chargement est la Traversée (descente comprise) ; ?scene=… garde l'exploration.
+ if(accueil){accueil=false;if(n===undefined&&!id&&i===0&&!params.get('scene')){n=0}}
+ if(n===undefined)n=id?-1:legOf(i,k);
+ if(n>=0&&!id){let a=legInfo(n);i=a.i;k=a.k}
  closePanel();paused=false;syncPlay();manual=false;trim=1;auto=true;holdSite=false;resetInput();
- rail=n>=0;leg=firstSet=rideStart=n;rideEnd=22;routeTime=n*64+offset;
+ rail=n>=0;leg=firstSet=rideStart=n;rideEnd=route.length;routeTime=n*ESCALE+offset;
  elapsed=offset;shot=k;site=sites[i];single=!!id;serial=0;fish.age=-1;foam.length=0;foamBudget=0;spawnClock=4;pod=[];nearby=null;
  time=Math.max(time,.01);cam.P=[0,0,rail?-pathAt(routeTime):-(single&&site.dream?2:i)*AIR];cam.F=[0,0,-1];cam.follow=null;
  cam.offYaw=cam.offPitch=heading=turn=SUB.panX=SUB.panY=0;SUB.aim=false;velocity=[0,0,0];cam.zoom=cam.zoomGoal=1;
@@ -47,6 +75,7 @@ function install(i,k=0,id=null,n=(!id&&i>=8?(i===8?7:14)+k:-1),offset=0){
  nearby=cast[0];focused(cam.follow);hud(true);touchUI();scheduleMusic=0;pads()
 }
 function arrive(id,j=-1){
+ id=known(id);if(!id)return;
  let a=actor(id);if(a.alive)return;
  let ord=serial++,sg=j===0?1:ord%2?-1:1,phase=ord*2.39+time*.15;
  let d=j===0?Math.max(2.45,a.guide*1.08):j>0?Math.max(5.1+j*2.9,a.guide*1.6):20.8;
@@ -77,37 +106,39 @@ function encounter(){
  else for(let j of site.shots)for(let id of j.split(' '))all.add(id);
  let spare=site.dream||site.i===2?['fleur','dream-nacrelune','aile','velum','dream-astere','dream-spirale','dream-voile','graines','cor','dream-lampion','lumen']:['beroe','aequorea','crossota','aglanthe','botrynema','solmissus','halitrephes','bentho','stella','paraphyllina','pelagia','atolla','geryonia'];
  let pool=[...all,...spare.slice(serial%spare.length),...spare];
- if(rail&&!site.dream)pool=pool.filter(id=>!itinerary.has(id)||wrap(routeTime,1408)>itinerary.get(id)+60);
+ if(rail&&!site.dream)pool=pool.filter(id=>!itinerary.has(id)||wrap(routeTime,annexe.duree)>itinerary.get(id)+60);
  let available=pool.find(id=>!memo[id]?.alive&&(!rail||id!==meeting(leg+1)));
  if(available)arrive(available)
 }
 function direct(dt){
+ if(typeof compo!=='undefined'&&compo.on)compo.comp.maj(dt);
  if(rail){
   routeTime+=dt;
-  let m=Math.floor(routeTime/64);
+  let m=Math.floor(routeTime/ESCALE);
   if(m!==leg){
    leg=m;let {i,k}=legInfo(m);site=sites[i];shot=k;focused();
-   if(m===rideEnd){rideStart=m;rideEnd+=22;if(!mode)toast("Fin de la traversée  ·  Nouveau départ")}
+   if(m===rideEnd){rideStart=m;rideEnd+=route.length;if(!mode)toast("Fin de la traversée  ·  Nouveau départ")}
   }
-  elapsed=routeTime-leg*64;
+  elapsed=routeTime-leg*ESCALE;
  }else if(!single){
   elapsed+=dt;
   let b=biome(cam.P[2]);
   if(b!==site.i){site=sites[b];shot=0;elapsed=0;focused(cam.follow)}
   if(elapsed>=shotLen()){shot=wrap(shot+1,site.shots.length);elapsed=0}
  }
- let progress=rail?elapsed/64:wrap(-cam.P[2]+10,AIR)/AIR;
- let nextSite=rail?legInfo(leg+1).i:wrap(site.i+1,8);
- let targetDepth=site.depth+(single?0:sstep(.44,1,progress))*(sites[nextSite].depth-site.depth);
- dir.depth=ease(dir.depth,targetDepth-cam.P[1]*1.3,1.24,dt);
+ let progress=rail?elapsed/ESCALE:wrap(-cam.P[2]+10,AIR)/AIR;
+ let nextSite=rail?legInfo(leg+1).i:wrap(site.i+1,8),ramp=site.ramp||[.44,1];
+ let targetDepth=site.depth+(single?0:sstep(ramp[0],ramp[1],progress))*(sites[nextSite].depth-site.depth);
+ dir.depth=ease(dir.depth,targetDepth-cam.P[1]*1.3,site.ramp?3.2:1.24,dt);
  let low=site.i===3?.025:site.dream?score[stamp()].light:1,t=elapsed;
+ low=scenario(low,t,progress,dt);
  if(site.dream&&rail){
   let peak=score[stamp()].peak;
   let dip=sstep(peak-7,peak-2,t)*sstep(peak+9,peak+3,t);
   low*=1-.88*dip
  }
- if(rail)entrances(dt);
- if([1,2,4,6].includes(site.i))low*=1-.96*sstep(19,24,t)*(1-sstep(30,34,t));
+ live.t+=dt;if(rail)entrances(dt);
+ if([1,2,4,6,11,14].includes(site.i))low*=1-.96*sstep(19,24,t)*(1-sstep(30,34,t));
  dir.lampAuto=ease(dir.lampAuto,(illumManual||single||manual)?1:low,1.16,dt);
  dir.sparkRate=site.dream||site.i===2?3.3:site.i===3?4:.67;
  if(!single){
@@ -166,6 +197,36 @@ function direct(dt){
  if(target!==nearby){nearby=target;if(!cam.follow)focused()}
  if(site.dream&&!single)shoal.update(dt);gardensAlong();fish.update(dt)
 }
+// Scénarios des escales : la descente (le jour s'éteint, les phares s'allument) et le noir habité (compte à rebours, œil qui s'habitue,
+// plancton du sillage, siphonophore, alarme de l'Atolla). Rend le niveau des phares ; appelle les contrats de R (DECOR.exposition) et de F (FAUNE.sillage).
+let compteA=0,noirTir=0,noirT0=-1;
+function appelDe(o,f,...a){try{if(typeof o!=='undefined'&&o&&o[f])o[f](...a)}catch(e){console.error(e.stack)}}
+function compte(n,texte){const e=$('count');if(!e)return;if(n<=0){if(compteA){e.className='';compteA=0}return}
+ if(compteA!==n){compteA=n;e.innerHTML='<b>'+n+'</b><span>'+texte+'</span>';e.className='';void e.offsetWidth;e.className='on'}}
+function scenario(low,t,progress,dt){
+ let sill=null,expo=1;
+ if(site.i===3&&!single){
+  // Le noir habité : sur le rail, le scénario dure l'escale (64 s) et les phares reviennent à la fin ; en plongée libre, on arrive, le compte à rebours
+  // part, puis les phares restent éteints.
+  let tt=rail?t:(noirT0<0?(noirT0=time,0):time-noirT0),fin=rail?sstep(56,63.5,t):0;
+  if(tt<8.5){low=1;compte(tt>=4?Math.ceil(8.5-tt):0,'Les phares s’éteignent')}
+  else{compte(0);low=.02+.98*fin;expo=1-.85*sstep(8.5,10,tt)*(1-sstep(11,31,tt))}
+  sill=sstep(9,22,tt)*(1-(rail?sstep(57,63,t):0));
+  if(tt<4)noirTir=0;
+  if(tt>=8.5&&noirTir<1){noirTir=1;sparkBurst(.9)}
+  if(tt>=33&&noirTir<2){noirTir=2;let a=typeof memo!=='undefined'&&memo.sipho;if(a&&a.alive)a.stim()}
+  if(tt>=52&&noirTir<3){noirTir=3;let a=typeof memo!=='undefined'&&memo.atolla;if(a&&a.alive){a.stim();answer()}}
+ }else{
+  noirTir=0;noirT0=-1;if(compteA)compte(0);
+  if(site.i===3){sill=1}   // la fiche d'une espèce vue de près dans le noir habité
+  else if(site.i===10&&rail&&!single)low=sstep(.3,.85,progress);
+ }
+ appelDe(typeof DECOR!=='undefined'?DECOR:null,'exposition',expo);
+ appelDe(typeof FAUNE!=='undefined'?FAUNE:null,'sillage',sill);
+ return low
+}
+// Une pluie de lueurs sur tout le champ (le plancton s'allume d'un coup quand on éteint).
+function sparkBurst(a){for(let n=0;n<26;n++){let d=rnd(2.2,12),w=d*cam.tanH*1.1;spark(rayPoint(innerWidth*rnd(.1,.9),innerHeight*rnd(.15,.85),d),1+(Math.random()<.4?rnd(2,5)|0:0),.1)}}
 function stageZ(){return -pathAt(leg*64+32)}
 glowHooks.push(()=>{
  if(rail)return;
@@ -244,11 +305,26 @@ glowHooks.push(dt=>{
 
 glowHooks.push(()=>{if(fish.show)for(let q of fish.halo)pushGlow(...q)});
 
+// La chorégraphie du pic d'un jardin (partition) : une figure m, au temps t, d'intensité w, entre deux couleurs, autour du point (x0, Y, Z).
 function choreo(){
- if(!site.dream||single||!rail)return;
+ if(live.on)liveFigures();
+ if(!site.dream||single||!rail||live.on)return;
  let m=stamp(),t=elapsed,s=score[m],w=sstep(s.peak-17,s.peak-4,t)*sstep(Math.min(63,s.peak+19),s.peak+5,t);
  if(!w||m===10)return;
- const x0=.34*cos(leg*2.7),Y=.25*sin(leg*1.6),Z=-pathAt(leg*64+s.peak)-5.8;
+ figure(m,t,w,s.a,s.b,.34*cos(leg*2.7),.25*sin(leg*1.6),-pathAt(leg*64+s.peak)-5.8)
+}
+// Les figures jouées en direct par la régie (abysses-regie.js) : chacune devant le hublot, à son niveau.
+const live={on:false,etat:null,info:{general:1,noir:false,groupes:{}},t:0};
+function liveFigures(){
+ let fs=live.etat&&live.etat.figures;if(!fs)return;
+ for(let f of fs){
+  if(!(f.niveau>.01))continue;
+  if(f.fig===10)lunes(f.niveau,live.t,cam.P[2]-5.2);
+  else figure(f.fig,live.t,f.niveau,f.a,f.b,0,0,cam.P[2]-6.2,3,1.8)
+ }
+}
+function figure(m,t,w,ca,cb,x0,Y,Z,gain=1,taille=1){
+ let s=score[m];
  let n=cheapPass()?290:540;
  for(let k=0;k<n;k++){
   let u=(k+.5)/n,a=k*2.399963,phase=t*.33+k%3*TAU/3,r=sqrt(u),j=k%s.n,v=wrap(u+t*.018,1),ang=j*TAU/s.n;
@@ -285,26 +361,27 @@ function choreo(){
     intensity*=sin(PI*u);break
    }
   }
-  let col=v3.lerp(s.a,s.b,.5+.48*sin(ang+t*.39+u*8));
-  pushGlow(x0+x,Y+y,Z+z,...col,intensity*w,.008+.021*pow(.5+.5*sin(a),4))
+  let col=v3.lerp(ca,cb,.5+.48*sin(ang+t*.39+u*8));
+  pushGlow(x0+x,Y+y,Z+z,...col,intensity*w*gain,(.008+.021*pow(.5+.5*sin(a),4))*taille)
  }
 }
 glowHooks.push(choreo);
 
 function entrances(dt){
- let u=wrap(routeTime,1408);
+ let u=wrap(routeTime,annexe.duree);
  for(let i=0;i<appointments.length;i++){
   const [beat,id]=appointments[i],open=beat-32;
   if(u>=open&&u-dt<open)sendGuest(id,leg+(i%2),routeTime-u+beat,i)
  }
- let index=wrap(leg,22);
- if(index>=6&&elapsed>=57&&elapsed-dt<57)sendGuest(meeting(leg+1),leg+1,(leg+1)*64+25,leg+1)
+ let index=wrap(leg,route.length);
+ if(index>=annexe.reel&&elapsed>=57&&elapsed-dt<57){let g=meeting(leg+1);if(g)sendGuest(g,leg+1,(leg+1)*ESCALE+25,leg+1)}
 }
 function meeting(index){
  let info=legInfo(index),ids=sites[info.i].shots[info.k].split(' ');
- return ids[0]
+ return known(ids[0])||ids[1]
 }
 function sendGuest(id,index,arrival,seat){
+ id=known(id);if(!id)return;
  if(memo[id]?.alive)return;
  let a=actor(id),side=seat%2?1:-1,d=a.guide,delay=32;
  let D=clamp(1.06*d,a.kind==='beroe'?3.57:4.2,8.35),centreZ=-pathAt(arrival)-D;
@@ -323,7 +400,7 @@ function gardensAlong(){
  let origin=Math.floor(-cam.P[2]/4);
  for(let m=origin;m<origin+4;m++){
   let f=kelp[wrap(m,4)],z=-4*m-2,info=legInfo(Math.floor((-z-4.1)/6.784));
-  if(info.i<8)continue;
+  if(!sites[info.i].dream)continue;
   f.pos=[0,-2.46+.33*sin(m),z];f.seed=m*1.41;f.amber=info.i===9;
   f.vis=1-sstep(9.4,13.3,cam.P[2]-z);
   if(f.vis<.002||cam.P[2]-z<.38)continue;
@@ -333,6 +410,21 @@ function gardensAlong(){
 glowHooks.push(()=>{for(let a of liveKelp)for(let q of a.halo)pushGlow(q[0],q[1],q[2],q[3],q[4],q[5],q[6]*a.vis,q[7])});
 
 glowHooks.push(()=>{if(site.dream&&!single&&stamp()%3!==1)for(let q of shoal.halo)pushGlow(...q)});
+// La couronne de sept lunes : intensité f, temps t, profondeur du centre z0.
+function lunes(f,t,z0){
+   for(let k=0;k<7;k++){
+    let a=k*TAU/7+t*.18,r=1.38+.25*cos(t*.3),z=z0+.63*sin(a+.37*t);
+    let x=r*cos(a),y=.71*r*sin(a),p=.5+.5*cos(t*1.63-k*.9);
+    for(let i=0;i<78;i++){
+     let u=i/77,l=u*TAU,rr=.025+(.08+.041*p)*pow(sin(l*.5),.44),an=i*2.39996+t*.61;
+     pushGlow(x+rr*cos(an),y+rr*sin(an),z+.23*(u-.5),1-.76*k/7,.57+.31*p,.26+.74*k/7,(.34+p)*f,.023);
+    }
+    for(let i=0;i<44;i++){
+     let u=i/44,th=a-u*.49;
+     pushGlow(r*cos(th),.71*r*sin(th),z+.04*u*sin(i*.6+t),.37,.68,1,.6*f*(1-u),.021)
+    }
+   }
+}
 // Couronne de sept lunes et reprise de leur motif dans le dernier tableau.
 glowHooks.push(()=>{
  if(!site.dream||single)return;
@@ -347,18 +439,7 @@ glowHooks.push(()=>{
  if(j===10||j===14){
    let f=sstep(0,12,t)*(1-sstep(53,64,t));
    if(j===14)f=sstep(20,46,t)*(1-sstep(60,64,t));
-   for(let k=0;k<7;k++){
-    let a=k*TAU/7+t*.18,r=1.38+.25*cos(t*.3),z=stageZ()-4.5+.63*sin(a+.37*t);
-    let x=r*cos(a),y=.71*r*sin(a),p=.5+.5*cos(t*1.63-k*.9);
-    for(let i=0;i<78;i++){
-     let u=i/77,l=u*TAU,rr=.025+(.08+.041*p)*pow(sin(l*.5),.44),an=i*2.39996+t*.61;
-     pushGlow(x+rr*cos(an),y+rr*sin(an),z+.23*(u-.5),1-.76*k/7,.57+.31*p,.26+.74*k/7,(.34+p)*f,.023);
-    }
-    for(let i=0;i<44;i++){
-     let u=i/44,th=a-u*.49;
-     pushGlow(r*cos(th),.71*r*sin(th),z+.04*u*sin(i*.6+t),.37,.68,1,.6*f*(1-u),.021)
-    }
-   }
+   lunes(f,t,stageZ()-4.5)
  }
  if(j===14){
   let intensity=sstep(28,57,t)*(1-sstep(60,64,t));

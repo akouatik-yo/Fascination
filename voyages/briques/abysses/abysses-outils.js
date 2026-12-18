@@ -1,6 +1,6 @@
 // Abysses — outils : raccourcis ($, sin, clamp, sstep, rnd, ease, f32), vecteurs (v3), matrices (perspective, lookAt, mul4),
 // message d'erreur (fail), courant ambiant à divergence nulle (flow), chaînes souples « follow-the-leader » (chainStep),
-// filtre One Euro pour le toucher (OneEuro).
+// (le filtre One Euro du toucher est dans ../pilotage/suivi.js).
 // Dépend de : rien.
 'use strict';
 
@@ -28,7 +28,6 @@ function lookAt(o,e,c,up){
 }
 function mul4(o,a,b){for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];}
 function fail(m){const e=$('err');e.textContent=m;e.style.display='block';}
-window.addEventListener('error',e=>fail('Erreur : '+e.message));
 // Micro-courant ambiant, à divergence nulle (chaque composante ignore sa propre coordonnée)
 const FL=[0,0,0];
 function flow(x,y,z,t,o){
@@ -65,17 +64,5 @@ function chainStep(P,off,count,seg,stiff,bend,flowAmt,t,baseX,baseY,baseZ,ax,ay,
     nx=px+ex*ll;ny=py+ey*ll;nz=pz+ez*ll;
     P[i]=nx;P[i+1]=ny;P[i+2]=nz;
     dx=ex*ll/seg;dy=ey*ll/seg;dz=ez*ll/seg;px=nx;py=ny;pz=nz;
-  }
-}
-// Filtre 1 € (Casiez, Roussel & Vogel 2012) : lisse à basse vitesse, réactif à haute vitesse
-class OneEuro{
-  constructor(mc,beta){this.mc=mc;this.beta=beta;this.x=null;this.dx=0;this.t=0;}
-  reset(){this.x=null;}
-  f(x,t){
-    if(this.x===null){this.x=x;this.dx=0;this.t=t;return x;}
-    const dt=Math.max(1e-3,t-this.t);this.t=t;
-    const al=c=>1/(1+1/(TAU*c*dt));
-    const dx=(x-this.x)/dt;this.dx+=al(1)*(dx-this.dx);
-    this.x+=al(this.mc+this.beta*Math.abs(this.dx))*(x-this.x);return this.x;
   }
 }

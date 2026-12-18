@@ -45,7 +45,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Le bac à sable et le compositeur (feux d'artifice) sont des briques génériques à réutiliser dans toute l'application.
 
 ## 5. Sous-agents
-- Jusqu'à 4 agents en parallèle, jamais sur les mêmes fichiers (le commanditaire a ponctuellement accepté un 5e).
+- Jusqu'à 6 agents en parallèle (depuis le 18/12), jamais sur les mêmes fichiers.
 - Choisir modèle et effort selon la difficulté réelle, et le dire à chaque lancement :
   - relevés, inventaires, recherches : modèle léger ou effort moyen ;
   - retouches ciblées de code existant, intégration, assemblage : Sonnet effort élevé ;

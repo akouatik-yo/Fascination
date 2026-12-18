@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d2a1f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Nouk &amp; Lumi · Le refuge vivant</title>
+    <!-- Le refuge vivant (Voyages). Sources séparées, scripts classiques : s'ouvre aussi en file://.
+         Le fichier autonome refuge-autonome.html se reconstruit par « node construire.mjs ».
+         Un module absent est remplacé par son bouchon (rf-etat.js) : la page marche toujours. -->
+    <link rel="stylesheet" href="refuge.css" />
+  </head>
+  <body>
+    <div id="rf-app"></div>
+    <script src="vendor/three.min.js"></script>
+    <script src="../pilotage/suivi.js"></script>
+    <script src="../inclinaison/inclinaison.js"></script>
+    <script src="../son/sortie.js"></script>
+    <script src="../son/nappe.js"></script>
+    <script src="rf-outils.js"></script>
+    <script src="rf-etat.js"></script>
+    <script src="rf-images.js" data-facultatif></script>
+    <script src="rf-fourrure.js" data-facultatif></script>
+    <script src="rf-corps.js" data-facultatif></script>
+    <script src="rf-rendu.js" data-facultatif></script>
+    <script src="rf-kit-decor.js" data-facultatif></script>
+    <script src="rf-decor-desert.js" data-facultatif></script>
+    <script src="rf-decor-foret.js" data-facultatif></script>
+    <script src="rf-mouvement.js" data-facultatif></script>
+    <script src="rf-esprit.js" data-facultatif></script>
+    <script src="rf-societe.js" data-facultatif></script>
+    <script src="rf-culture.js" data-facultatif></script>
+    <script src="rf-langue.js" data-facultatif></script>
+    <script src="rf-voix.js" data-facultatif></script>
+    <script src="rf-son.js" data-facultatif></script>
+    <script src="rf-carnet.js"></script>
+    <script src="rf-interface.js"></script>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+// Abysses — moteur : état de la boucle (broken, last, avg, ns, check, stable, showFPS), image (step, frame), démarrage (start),
+// paramètre d'adresse ?scene=… et lancement une fois les décors décodés. Dernier script exécuté.
+// Dépend de : tous les fichiers précédents.
+'use strict';
+
+let broken=false,last=0,avg=0,ns=0,check=0,stable=0,showFPS=0;
+
+function step(raw){
+ if(raw<=0||document.hidden||broken)return;
+ const dt=Math.min(.14,raw)*speed;
+ if(!paused){
+  if(raw<3){avg+=Math.min(.4,raw);ns++}
+  if(avg>2){showFPS=ns/avg;
+   if(quality==='auto'){
+    if(showFPS<25){rs=Math.max(RSMIN,rs*.83);stable=0}
+    else if(showFPS>48&&++stable>=3){rs=Math.min(rsCap,rs*1.1);stable=0}
+   }avg=0;ns=0;
+  }
+  time+=dt;clock+=dt;
+  direct(dt);lampUs=ease(lampUs,lampU,3,dt);lampEff=lampUs*dir.lampAuto;
+  camUpdate(dt);snowUpdate(dt);glowsUpdate(dt);music();
+ }
+ render();hud(false);
+}
+function frame(now){
+ let raw=(now-last)/1000;
+ if(!broken)requestAnimationFrame(frame);
+ if(quality==='eco'&&raw<.031)return;
+ last=now;
+ if(paused&&T.scene?.w===canvas.width&&Math.abs(cam.aspect-innerWidth/innerHeight)<.01)return;
+ try{resize();step(raw)}catch(e){console.error(e.stack);broken=true;fail('Une erreur a interrompu la plongée. '+e.message)}
+}
+const params=new URLSearchParams(location.search);
+function start(){
+ resize();const n=({dream:8,lantern:9,atolla:4,prism:2,beroe:1,smoker:6,vent:6,lostcity:5,sediment:7,dark:3})[params.get('scene')]||0;
+ install(n);step(.016);last=performance.now();requestAnimationFrame(frame);
+}
+Promise.all(Object.values(pictures).map(img=>img.decode())).then(start).catch(e=>{console.error(e.stack);fail(String(e))});

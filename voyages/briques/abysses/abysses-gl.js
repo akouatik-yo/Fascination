@@ -2,6 +2,8 @@
 // (FSH, PSRD = psrdnoise 2-D, tissus VS_T/FS_T, points VS_P/FS_P, plein écran VS_Q), lumières vivantes (lights, giveLight, lightField),
 // halo (FS_B), brume des faisceaux (pHaze, mistPass), composition finale (FS_C, bindBackdrop), programmes pT pP pB pC,
 // définition adaptative et cibles (DPR, rs, rsCap, RSMIN, T, resize).
+// WebGL 2 (LUX, étape P1) : cibles demi-flottantes, profondeur native, seconde sortie « lumière émise » ; halo à 13 lectures, persistance,
+// tirage (FS_DOWN, FS_UP, FS_EMIS, FS_PERS, FS_CL, LUXP, LUMIERE_ABYSSES), brume à pas décalés lissée dans le temps. Sans WebGL 2 : rendu d'origine, au bit près.
 // Dépend de : abysses-amorce.js (gl, canvas), abysses-outils.js. Lit à l'exécution l'état de abysses-etat.js (quality, cam, velocity…).
 'use strict';
 
@@ -13,34 +15,48 @@ function program(vs,fs,attr){const p=gl.createProgram();gl.attachShader(p,shader
   const u={};return {p,loc:n=>(n in u)?u[n]:(u[n]=gl.getUniformLocation(p,n))};}
 function attribs(n){for(let i=0;i<6;i++){if(i<n)gl.enableVertexAttribArray(i);else gl.disableVertexAttribArray(i);}}
 const depthExtension=gl.getExtension('WEBGL_depth_texture');
-function makeTarget(w,h,depth){
+// WebGL 2 : texture de profondeur native et cibles flottantes (demi-flottants) pour la lumière à grande dynamique (LUX).
+// Sans WebGL 2 (ou sans cibles flottantes), tout le rendu reste celui d'origine, en 8 bits.
+const GL2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;
+let LUX=GL2&&!!gl.getExtension('EXT_color_buffer_float');
+function colorTex(w,h,hdr){
   const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  if(hdr)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
+  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  return tex;
+}
+// hdr : demi-flottants (LUX seulement) ; mrt : seconde sortie de couleur (la lumière émise, pour la persistance)
+function makeTarget(w,h,depth,hdr,mrt){
+  hdr=!!(hdr&&LUX);
+  const tex=colorTex(w,h,hdr);
   const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
-  let z=null,rb=null;
- if(depth&&depthExtension){
+  let z=null,rb=null,tex2=null;
+  if(mrt&&LUX){tex2=colorTex(w,h,true);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,tex2,0);}
+ if(depth&&(depthExtension||GL2)){
   z=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,z);
   for(let k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   for(let k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_SHORT,null);
+  gl.texImage2D(gl.TEXTURE_2D,0,GL2?gl.DEPTH_COMPONENT16:gl.DEPTH_COMPONENT,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_SHORT,null);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,z,0);
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){gl.deleteTexture(z);z=null}
  }
  if(depth&&!z){rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);
     gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);}
+  if(tex2)gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);
-  return {tex,fb,rb,w,h,z};
+  return {tex,fb,rb,w,h,z,tex2,hdr};
 }
-function freeTarget(t){if(!t)return;gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb);if(t.z)gl.deleteTexture(t.z);}
+function freeTarget(t){if(!t)return;gl.deleteTexture(t.tex);if(t.tex2)gl.deleteTexture(t.tex2);gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb);if(t.z)gl.deleteTexture(t.z);}
 const FSH=`#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
 float sst(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.0,1.0); return t*t*(3.0-2.0*t); }
+#define EMIS(x)
 `;
 // psrdnoise (c) Stefan Gustavson and Ian McEwan, ver. 2021-12-02, published under the MIT license:
 // https://github.com/stegu/psrdnoise/   — version 2-D « min », reproduite sans modification.
@@ -303,7 +319,7 @@ void main(){
   }
   vec3 emc=uEmisCol*(vEmis*em)*exp(-uAbs*dCam*0.6)*cut;
   if(pt==9){opa=clamp(opa*1.72,0.,.93);tex*=1.53;} float alpha=opa*cut;
-  if(uEmisOnly>0.5){ gl_FragColor=vec4(emc,alpha)*uVisibility*smoothstep(.072,.255,dCam); return; }
+  if(uEmisOnly>0.5){ gl_FragColor=vec4(emc,alpha)*uVisibility*smoothstep(.072,.255,dCam); EMIS(gl_FragColor) return; }
   // ── Matière gélatineuse : l'essentiel de l'effet vient d'ici ──
   vec3 L; float tr=1.0-opa;
   vec3 a0=lampAt(uLampPos[0],uLampCol[0],dCam,L); float ndl0=dot(Nf,L);
@@ -357,6 +373,7 @@ void main(){
 
   col=max(col,0.0);
   gl_FragColor=vec4(col*alpha+emc,alpha)*uVisibility*smoothstep(.072,.255,dCam);
+  EMIS(vec4(emc,alpha)*uVisibility*smoothstep(.072,.255,dCam))
 }
 `;
 // — Particules : neige marine (éclairée, avec flou de mise au point) et points lumineux (émissifs) —
@@ -392,7 +409,12 @@ void main(){
  }
  float stre=length(line);vPS=vec4(line,min(1.,blur/(s+1.)),aSize);
  gl_PointSize=min(uMaxPt,dia*(1.+stre));
- if(aCol.r<0.)c=aCol.rgb;
+ if(aCol.r<0.){
+  // fumée des fumeurs noirs (C7) : particules minérales qui diffusent la lumière des phares et des organismes proches
+  float litS=(lobe(aPos-uLampPos[0])+lobe(aPos-uLampPos[1]))*.5*min(1.,uLampCol[0].g)*exp(-d*.12);
+  for(int j=0;j<3;j++){vec3 dq=aPos-rad[j].xyz;litS+=rad[j].w*.25/(.6+dot(dq,dq));}
+  c=vec3(-1.,litS,0.);
+ }
  vC=vec4(c,a*min(1.,20./dia)/(1.+stre*.46));
 }`;
 const FS_P=FSH+`
@@ -408,8 +430,8 @@ void main(){
  }
  if(vC.r<0.){
    float m=vC.a*exp(-q*2.7)*smoothstep(1.,.51,q);
-   gl_FragColor=vec4(vec3(.018,.021,.029)*m,m);
- }else gl_FragColor=vec4(vC.rgb*vC.a*light,0.);
+   gl_FragColor=vec4((vec3(.018,.021,.029)+vec3(.42,.36,.3)*vC.g)*m,m);EMIS(vec4(0.,0.,0.,m))
+ }else{gl_FragColor=vec4(vC.rgb*vC.a*light,0.);EMIS(gl_FragColor*uEmissive)}
 }`;
 const VS_Q=`attribute vec2 aP; varying vec2 vUv; void main(){ vUv=aP*0.5+0.5; gl_Position=vec4(aP,0.0,1.0); }`;
 // Trois organismes proches et l'écho mettent les reliefs et les flocons en lumière.
@@ -465,10 +487,10 @@ void main(){
  gl_FragColor=vec4(g*.25,1.);
 }`;
 // Intégration de la rétrodiffusion vers la caméra sur une grille à résolution réduite.
-const pHaze=program(VS_Q,FSH+`
+const HAZE_SRC=`
 varying vec2 vUv;
 uniform sampler2D depthTex,noiseTex;
-uniform vec3 F,R,U,eye,D,L[2];uniform float lit,t,hasDepth;
+uniform vec3 F,R,U,eye,D,L[2],sunCol;uniform float lit,t,hasDepth,sunK;uniform vec2 sunUV;
 `+lightField+`
 void main(){
  vec2 uv=2.*vUv-1.;
@@ -487,8 +509,23 @@ void main(){
   float atten=(1.-smoothstep(limit-.7,limit+.25,d))*rho*exp(-.21*d)*u;
   sum+=atten*(c/(.63+.123*d*d)+sparkLight(p)*.129);
  }
+ if(sunK>0.){
+  // rayons du soleil (descente, sites peu profonds) : on remonte vers le soleil à l'écran ; ce qui a une profondeur (décor) fait de l'ombre
+  vec2 dv=(sunUV-vUv)/12.;float shaft=0.;vec2 q=vUv+dv*jitter;float wsum=0.;
+  for(int n=0;n<12;n++){float open=hasDepth>.5?step(.99995,texture2D(depthTex,q).r):1.;float w=1.-float(n)/14.;shaft+=open*w;wsum+=w;q+=dv;}
+  shaft/=wsum;
+  vec2 dd=vUv-sunUV;float ang=atan(dd.x,-dd.y);
+  float rays=.35+.65*pow(texture2D(noiseTex,vec2(ang*.9+t*.004,.31)).r*1.25,3.)+.5*pow(texture2D(noiseTex,vec2(ang*2.3-t*.006,.71)).r,4.);
+  float fall=exp(-1.6*length(dd));
+  sum+=sunCol*shaft*rays*fall*sunK;
+ }
  gl_FragColor=vec4(sum*1.73,1.);
-}`,['aP']);
+}`;
+// WebGL 2 (B6) : moins de pas, décalés d'une image à l'autre (frameJ), lissés dans le temps par le mélange (voir mistPass).
+const HAZE_LUX=HAZE_SRC.replace('uniform float lit,t,hasDepth,sunK;','uniform float lit,t,hasDepth,sunK,frameJ,nPas;')
+ .replace('fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));','fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+frameJ);')
+ .replace('for(int n=0;n<11;n++){\n','for(int n=0;n<11;n++){\n  if(float(n)>=nPas)break;\n').replace('/11.;','/nPas;').replace('gl_FragColor=vec4(sum*1.73,1.);','gl_FragColor=vec4(sum*1.73*11./nPas,1.);');
+const pHaze=program(VS_Q,FSH+(LUX?HAZE_LUX:HAZE_SRC),['aP']);
 function mistPass(){
  let l=pHaze.loc;gl.useProgram(pHaze.p);attribs(1);giveLight(l);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,T.scene.z||stoneTex);
@@ -497,12 +534,23 @@ function mistPass(){
  gl.uniform1f(l('hasDepth'),T.scene.z?1:0);gl.uniform1f(l('t'),time);gl.uniform1f(l('lit'),lampEff);
  gl.uniform3fv(l('eye'),cam.P);gl.uniform3fv(l('F'),cam.F);
  gl.uniform3fv(l('R'),v3.mul(cam.R,cam.aspect*cam.tanH));gl.uniform3fv(l('U'),v3.mul(cam.U,cam.tanH));
- gl.uniform3fv(l('D'),lampAim);gl.uniform3fv(l('L'),lampPos);blit(T.emis)
+ gl.uniform3fv(l('D'),lampAim);gl.uniform3fv(l('L'),lampPos);
+ const sun=typeof DECOR!=='undefined'&&DECOR.soleil?DECOR.soleil():null;
+ gl.uniform1f(l('sunK'),sun?sun.k:0);if(sun){gl.uniform2fv(l('sunUV'),sun.uv);gl.uniform3fv(l('sunCol'),sun.col);}
+ // WebGL 2 (B6) : 7 pas au lieu de 11, décalés à chaque image, et lissage temporel par le mélange (55 % de l'image précédente)
+ if(LUX&&!paused){
+  gl.uniform1f(l('nPas'),7);gl.uniform1f(l('frameJ'),(hazeFrame++*.618034)%1);
+  if(hazeFrame>1){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.45);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);}
+  blit(T.emis);gl.disable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  return;
+ }
+ gl.uniform1f(l('nPas'),11);gl.uniform1f(l('frameJ'),0);
+ blit(T.emis)
 }
 const FS_C=FSH+`
 varying vec2 vUv;
 uniform sampler2D uScene,uBloom,haze,field;
-uniform float uTime,uAspect,uLamp,uGain,uTan,uScatter,swim;
+uniform float uTime,uAspect,uLamp,uGain,uTan,uScatter,swim,uExpo;
 uniform vec2 uTexel,uBeam;
 void main(){
  vec2 xy=(vUv*2.-1.)*vec2(uAspect,1.);float t=uTime;
@@ -516,21 +564,142 @@ void main(){
  vec3 volume=texture2D(haze,uv).rgb*.4+
    .15*(texture2D(haze,uv+px).rgb+texture2D(haze,uv-px).rgb+texture2D(haze,uv+vec2(-px.x,px.y)).rgb+texture2D(haze,uv+vec2(px.x,-px.y)).rgb);
  c=c*1.045+(glow*uGain+volume*uScatter)*max(vec3(0.),1.-c);
+ c*=uExpo;
  c*=1.-.46*dot(vUv-.5,vUv-.5);
  c+=.006*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5);
  gl_FragColor=vec4(max(c,0.),1.);
 }`;
 function bindBackdrop(){
  gl.uniform1f(pC.loc('uGain'),bloom*.27);gl.uniform1f(pC.loc('swim'),v3.len(velocity));
- gl.uniform1f(pC.loc('uTan'),cam.tanH);gl.uniform1f(pC.loc('uScatter'),scatter);
+ gl.uniform1f(pC.loc('uTan'),cam.tanH);gl.uniform1f(pC.loc('uScatter'),scatter);gl.uniform1f(pC.loc('uExpo'),expoNow());
  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,T.emis.tex);gl.uniform1i(pC.loc('haze'),2);
  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,stoneTex);gl.uniform1i(pC.loc('field'),3);
 }
 function cheapPass(){return quality==='eco'||rs<.77}
+// ── Lumière commune (LUX, WebGL 2) : d'après nos briques ──
+// halo : réduction 2:1 à 13 lectures (Jimenez 2014), moyenne de Karis au premier palier, remontée en tente 3×3 (brique feu) ;
+// persistance : deux tampons, τ ≈ 0,085 s et 0,5 s, nourris par la seule lumière émise (brique artifice) ; seule la traînée
+// (ce qui dépasse l'image présente) est ajoutée, si bien qu'une lueur immobile garde son éclat d'origine ;
+// tirage : épaule neutre au-dessus de 0,53 (le bas de l'image reste celui d'origine), dérive vers le blanc des très hautes
+// lumières, part d'AgX réglable (nimbus-lumiere.js ; AgX : approximation adaptée de three.js, MIT).
+const FS_DOWN=FSH+`
+varying vec2 vUv; uniform sampler2D uT; uniform vec2 uTx; uniform float uFirst;
+float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
+vec3 rd(vec2 uv){ vec3 c=clamp(texture2D(uT,uv).rgb,0.,32.);
+ return uFirst>.5?c*smoothstep(.19,.89,max(c.r,max(c.g,c.b))):c; }
+vec3 kw(vec3 a,vec3 b,vec3 c,vec3 d){ float wa=1./(1.+lum(a)),wb=1./(1.+lum(b)),wc=1./(1.+lum(c)),wd=1./(1.+lum(d)); return (a*wa+b*wb+c*wc+d*wd)/(wa+wb+wc+wd); }
+void main(){ vec2 t=uTx;
+ vec3 A=rd(vUv+t*vec2(-2.,2.)),B=rd(vUv+t*vec2(0.,2.)),C=rd(vUv+t*vec2(2.,2.));
+ vec3 D=rd(vUv+t*vec2(-1.,1.)),E=rd(vUv+t*vec2(1.,1.));
+ vec3 F=rd(vUv+t*vec2(-2.,0.)),G=rd(vUv),H=rd(vUv+t*vec2(2.,0.));
+ vec3 I=rd(vUv+t*vec2(-1.,-1.)),J=rd(vUv+t*vec2(1.,-1.));
+ vec3 K=rd(vUv+t*vec2(-2.,-2.)),L=rd(vUv+t*vec2(0.,-2.)),M=rd(vUv+t*vec2(2.,-2.));
+ vec3 c=uFirst>.5
+  ? kw(D,E,I,J)*.5+kw(A,B,F,G)*.125+kw(B,C,G,H)*.125+kw(F,G,K,L)*.125+kw(G,H,L,M)*.125
+  : (D+E+I+J)*.125+(A+C+K+M)*.03125+(B+F+H+L)*.0625+G*.125;
+ gl_FragColor=vec4(c,1.); }`;
+const FS_UP=FSH+`
+varying vec2 vUv; uniform sampler2D uSmall,uCur; uniform vec2 uTx; uniform float uW,uK;
+void main(){ vec2 t=uTx;
+ vec3 s=texture2D(uSmall,vUv).rgb*4.;
+ s+=(texture2D(uSmall,vUv+vec2(t.x,0.)).rgb+texture2D(uSmall,vUv-vec2(t.x,0.)).rgb+texture2D(uSmall,vUv+vec2(0.,t.y)).rgb+texture2D(uSmall,vUv-vec2(0.,t.y)).rgb)*2.;
+ s+=texture2D(uSmall,vUv+t).rgb+texture2D(uSmall,vUv-t).rgb+texture2D(uSmall,vUv+vec2(t.x,-t.y)).rgb+texture2D(uSmall,vUv+vec2(-t.x,t.y)).rgb;
+ gl_FragColor=vec4(texture2D(uCur,vUv).rgb*uW+uK*s/16.,1.); }`;
+// la lumière émise ramenée à la définition des persistances (moyenne de 4 lectures bilinéaires : rien ne clignote)
+const FS_EMIS=FSH+`
+varying vec2 vUv; uniform sampler2D uT; uniform vec2 uTx;
+void main(){ vec2 t=uTx*.5;
+ vec3 c=texture2D(uT,vUv+t).rgb+texture2D(uT,vUv-t).rgb+texture2D(uT,vUv+vec2(t.x,-t.y)).rgb+texture2D(uT,vUv+vec2(-t.x,t.y)).rgb;
+ gl_FragColor=vec4(min(c*.25,vec3(32.)),1.); }`;
+// p ← p·e^(−dt/τ) + e·(1 − e^(−dt/τ)) ; le −ε éteint ce qui traîne
+const FS_PERS=FSH+`
+varying vec2 vUv; uniform sampler2D uE,uP; uniform float uA;
+void main(){ vec3 p=texture2D(uP,vUv).rgb*uA+texture2D(uE,vUv).rgb*(1.-uA); gl_FragColor=vec4(max(p-.0015,0.),1.); }`;
+const TIRAGE=`
+uniform float uKnee,uBlanc,uAgx;
+vec3 agx(vec3 v){
+ const mat3 to2020=mat3(0.6274,0.0691,0.0164,0.3293,0.9195,0.0880,0.0433,0.0113,0.8956);
+ const mat3 toSRGB=mat3(1.6605,-0.1246,-0.0182,-0.5876,1.1329,-0.1006,-0.0728,-0.0083,1.1187);
+ const mat3 inset=mat3(0.856627,0.137319,0.111898,0.095121,0.761242,0.076799,0.048252,0.101439,0.811302);
+ const mat3 outset=mat3(1.127101,-0.141330,-0.141330,-0.110607,1.157824,-0.110607,-0.016494,-0.016494,1.251936);
+ vec3 x=inset*to2020*v;
+ x=clamp((log2(max(x,vec3(0.00001)))+12.47393)/16.5,0.,1.);
+ vec3 q=x*x,r=q*q;
+ vec3 s=15.5*r*q-40.14*r*x+31.96*r-6.868*q*x+0.4298*q+0.1191*x-0.00232;
+ vec3 y=toSRGB*pow(max(vec3(0.),outset*s),vec3(2.2));
+ float l=dot(y,vec3(0.2126,0.7152,0.0722));
+ return max(vec3(0.),mix(vec3(l),y,1.16));
+}
+// c : valeur d'affichage (comme le rendu d'origine), qui peut dépasser 1. Épaule par canal au-dessus de uKnee (le bas de l'image
+// est inchangé ; les lumières très vives blanchissent comme un film au lieu d'être écrêtées) ; uBlanc mêle une épaule qui garde la teinte.
+vec3 epaule(vec3 x){ vec3 o=max(x-uKnee,0.); return x-o+o/(1.+o/(1.-uKnee)); }
+vec3 tirage(vec3 c){
+ c=max(c,vec3(0.));
+ vec3 n=epaule(c);
+ if(uBlanc>.001){ float peak=max(1e-6,max(c.r,max(c.g,c.b))); n=mix(n,c*(epaule(vec3(peak)).x/peak),uBlanc); }
+ if(uAgx>.001){ vec3 a=pow(agx(pow(c,vec3(2.2))*1.6),vec3(1./2.2)); n=mix(n,a,uAgx); }
+ return n;
+}
+`;
+// composition (LUX) : scène + halo + brume + traînées, exposition, tirage, vignette, tramage
+const FS_CL=FSH+`
+varying vec2 vUv;
+uniform sampler2D uScene,uBloom,haze,field,uEh,uP1,uP2;
+uniform float uTime,uAspect,uLamp,uGain,uTan,uScatter,swim,uPers,uExpo,uChaud,uSharp;
+uniform vec2 uTexel,uBeam;
+`+TIRAGE+`
+void main(){
+ vec2 xy=(vUv*2.-1.)*vec2(uAspect,1.);float t=uTime;
+ vec2 r=xy*vec2(.24,.23);
+ vec2 w=texture2D(field,r+vec2(.013,-.009)*t).rg-.5;
+ vec2 f=texture2D(field,r*.34+vec2(-.008,.016)*t).gb-.5;
+ vec2 uv=vUv+vec2(1./uAspect,1.)*(w*.00131+f*.0021)*uScatter*(.88+.34*swim);
+ if(uChaud>0.){
+  // frémissement de l'eau chaude au-dessus des cheminées (bas de l'image)
+  vec2 h=texture2D(field,vec2(uv.x*1.7,uv.y*1.1-t*.21)).rg-.5;
+  uv+=h*.0065*uChaud*smoothstep(.95,.25,vUv.y);
+ }
+ vec3 c=texture2D(uScene,uv).rgb;
+ if(uSharp>0.){
+  // netteté adaptative (C8) : quand l'image est calculée plus petite que l'écran, un léger masque flou avant l'agrandissement
+  vec3 b=texture2D(uScene,uv+vec2(uTexel.x,0.)).rgb+texture2D(uScene,uv-vec2(uTexel.x,0.)).rgb+texture2D(uScene,uv+vec2(0.,uTexel.y)).rgb+texture2D(uScene,uv-vec2(0.,uTexel.y)).rgb;
+  c=max(c+uSharp*(c-b*.25),c*.5);
+ }
+ vec3 glow=texture2D(uBloom,uv).rgb;
+ vec2 px=uTexel*2.6;
+ vec3 volume=texture2D(haze,uv).rgb*.4+
+   .15*(texture2D(haze,uv+px).rgb+texture2D(haze,uv-px).rgb+texture2D(haze,uv+vec2(-px.x,px.y)).rgb+texture2D(haze,uv+vec2(px.x,-px.y)).rgb);
+ vec3 e=texture2D(uEh,uv).rgb;
+ vec3 trail=max(texture2D(uP1,uv).rgb-e,0.)*.55+max(texture2D(uP2,uv).rgb-e,0.)*.22;
+ // comme à l'origine, le halo et la brume s'ajoutent « en écran » (ils n'éclaircissent pas ce qui est déjà clair)
+ c=c*1.045;
+ c=(c+(glow*uGain+volume*uScatter)*max(vec3(0.),1.-c)+trail*uPers)*uExpo;
+ c=tirage(c);
+ c*=1.-.46*dot(vUv-.5,vUv-.5);
+ c+=.006*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5);
+ gl_FragColor=vec4(clamp(c,0.,1.),1.);
+}`;
+const LUXP={};let hazeFrame=0;
+if(LUX){try{
+ LUXP.down=program(VS_Q,FS_DOWN,['aP']);LUXP.up=program(VS_Q,FS_UP,['aP']);LUXP.emis=program(VS_Q,FS_EMIS,['aP']);
+ LUXP.pers=program(VS_Q,FS_PERS,['aP']);LUXP.comp=program(VS_Q,FS_CL,['aP']);
+}catch(e){console.warn('Lumière WebGL 2 indisponible, rendu d’origine',e);LUX=false;}}
+// Réglages de la lumière (LUX) : poids des paliers du halo (1/4 … 1/64), tirage, persistance (×), exposition, netteté adaptative.
+const LUMIERE_ABYSSES={halo:[.42,.62,.62,.46,.34],knee:.85,blanc:0,agx:0,pers:4,expo:1,nettete:1};
+
+// Variante GLSL ES 3.00 (LUX) : mêmes calculs, deux sorties : la couleur, et la lumière émise seule (EMIS) qui nourrit la persistance.
+function es3(src,frag){
+  src=src.replace(/\battribute\b/g,'in').replace(/\bvarying\b/g,frag?'in':'out');
+  if(frag)src=src.replace('#define EMIS(x)\n','#define EMIS(x) o1=(x);\nlayout(location=0) out vec4 o0;\nlayout(location=1) out vec4 o1;\nuniform float uEmissive;\n')
+    .replace(/\btexture2D\b/g,'texture').replace(/\bgl_FragColor\b/g,'o0');
+  return '#version 300 es\n'+src;
+}
 let pT,pP,pB,pC;
 try{
-  pT=program(VS_T,FS_T,['aPos','aNrm','aEmis','aUv','aCol','aOpa']);
-  pP=program(VS_P,FS_P,['aPos','aCol','aSize']);
+  if(LUX)try{
+    pT=program(es3(VS_T),es3(FS_T,1),['aPos','aNrm','aEmis','aUv','aCol','aOpa']);pP=program(es3(VS_P),es3(FS_P,1),['aPos','aCol','aSize']);
+  }catch(e){console.warn('Nuanceurs WebGL 2 refusés, rendu d’origine',e);LUX=false;}
+  if(!LUX){pT=program(VS_T,FS_T,['aPos','aNrm','aEmis','aUv','aCol','aOpa']);pP=program(VS_P,FS_P,['aPos','aCol','aSize']);}
   pB=program(VS_Q,FS_B,['aP']);
   pC=program(VS_Q,FS_C,['aP']);
 }catch(e){console.error(e);fallback();window.stop();}
@@ -540,7 +709,18 @@ const ABS=[0.061,0.029,0.021];           // absorption de l'eau par unité (1 un
 // Cibles de rendu, résolution adaptative
 const DPR=Math.min(window.devicePixelRatio||1,2);
 let rs=Math.min(DPR,1.25), rsCap=Math.min(DPR,1.5); const RSMIN=0.52;
-const T={scene:null,emis:null,b:[]};
+const T={scene:null,emis:null,b:[],Q:[],U:[],Eh:null,P1:null,P2:null,S:null};
+// LUX : pyramide du halo (Q : réductions, U : remontées), lumière émise et persistances au tiers de la définition
+function luxTargets(w,h){
+  [...T.Q,...T.U,T.Eh,T.P1,T.P2,T.S].forEach(freeTarget);T.Q=[];T.U=[];
+  // premier palier au quart (la réduction lit la scène avec un pas double), puis 1/8 … 1/64
+  let qw=Math.max(2,w>>1),qh=Math.max(2,h>>1);
+  for(let i=0;i<5;i++){qw=Math.max(2,qw>>1);qh=Math.max(2,qh>>1);T.Q.push(makeTarget(qw,qh,false,true));T.U.push(makeTarget(qw,qh,false,true));}
+  const pw=Math.max(16,Math.round(w/3)),ph=Math.max(16,Math.round(h/3));
+  T.Eh=makeTarget(pw,ph,false,true);T.P1=makeTarget(pw,ph,false,true);T.P2=makeTarget(pw,ph,false,true);T.S=makeTarget(pw,ph,false,true);
+  for(const t of [T.P1,T.P2]){gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
 function resize(){
   const cw=canvas.clientWidth||innerWidth, ch=canvas.clientHeight||innerHeight;
   const budget=quality==='auto'?2200000:quality==='eco'?580000:4500000;
@@ -548,9 +728,10 @@ function resize(){
   if(T.scene&&T.scene.w===w&&T.scene.h===h)return;
   canvas.width=w;canvas.height=h;
   freeTarget(T.scene);freeTarget(T.emis);T.b.forEach(freeTarget);T.b=[];
-  T.scene=makeTarget(w,h,true);
+  T.scene=makeTarget(w,h,true,LUX,LUX);
   let bx=cheapPass()?5:3,bw=Math.max(32,w/bx|0),bh=Math.max(32,h/bx|0);
-  T.emis=makeTarget(bw,bh,false);
+  T.emis=makeTarget(bw,bh,false,true);hazeFrame=0;
   for(let i=0;i<4;i++){bw=Math.max(8,bw>>1);bh=Math.max(8,bh>>1);T.b.push(makeTarget(bw,bh,false));}
+  if(LUX)luxTargets(w,h);
   cam.aspect=w/h;
 }

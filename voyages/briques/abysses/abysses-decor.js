@@ -1,6 +1,8 @@
 // Abysses — décor : runSeed, couleur de l'eau (ambience, seaColor, drawSea), cachalots lointains (whales, modelPod, drawPod),
 // relief en tuiles procédurales (rockNoise, buildTile, drawTerrain : roches, tours de Lost City, cheminées, colonies),
-// trouées peintes du rail (setColors, inkFor, cellUV, stageMesh, pStage, drawStage), aides de dessin (texture, buffer, fields, drawWorld).
+// trouées peintes du rail (setColors, inkFor, cellUV, stageMesh, drawStage : brique briques/trouee/trouee.js), aides de dessin (texture, buffer, fields, drawWorld).
+// Étape P1 : descente (fond de la surface vue d'en dessous, rayons du soleil), noir habité en exploration, créatures imaginaires dans la trouée
+// de leur jardin, palette des songes pour la Plaine psychédélique, fumeurs noirs, exposition. Contrat : DECOR (trouee, fond, exposition, soleil).
 // Dépend de : abysses-gl.js, abysses-etat.js, abysses-itineraire.js (sets), abysses-faune-reelle.js (ordre des tirages).
 'use strict';
 
@@ -11,17 +13,23 @@ const ambience=[
  [.009,.118,.185],[.006,.095,.171],[.078,.027,.154],[.002,.012,.026],
  [.009,.048,.095],[.009,.122,.151],[.014,.055,.092],[.023,.074,.122],[.062,.085,.202],[.009,.115,.126]];
 let fog=[0,0,0],psy=0;
+// Tableau (indice de sets) de l'escale n de la route : la route peut ne pas suivre l'ordre de sets (routeSet, abysses-itineraire.js).
+function setOf(n){return typeof routeSet==='function'?routeSet(n):wrap(n,sets.length)}
 function seaColor(){
  let b=rail?routeTime/64:(-cam.P[2]+10)/AIR,n=Math.floor(b);
  let ids=i=>rail?legInfo(i).i:wrap(i,8),u=sstep(.65,1,b-n);
- fog=rail?v3.lerp(setColors[wrap(n,22)],setColors[wrap(n+1,22)],sstep(.22,1,b-n)):v3.lerp(ambience[ids(n)],ambience[ids(n+1)],u);
+ fog=rail?v3.lerp(setColors[setOf(n)],setColors[setOf(n+1)],sstep(.22,1,b-n)):v3.lerp(ambience[ids(n)],ambience[ids(n+1)],u);
+ if(backdrop.set>=0)fog=setColors[backdrop.set];
  psy=(ids(n)===2?1-u:0)+(ids(n+1)===2?u:0);
+ if(backdrop.set>=0)psy=0;
 }
 const pSea=program(VS_Q,FSH+`
 varying vec2 vUv;
 uniform vec3 F,R,U,C;
-uniform float time,water,magic;
-uniform sampler2D shadows;
+uniform float time,water,magic,surfK,surfP;
+uniform vec3 pa,pb;
+uniform vec4 surfR;
+uniform sampler2D shadows,surf;
 void main(){
  vec3 ray=normalize(F+R*(vUv.x*2.-1.)+U*(vUv.y*2.-1.));
  float lum=dot(ray,normalize(vec3(-.41,.64,-.77)));
@@ -30,10 +38,20 @@ void main(){
  float f=.5+.24*sin(x*39.+time*.25)+.16*sin(x*97.-time*.16)+.09*sin(183.*x+time*.21);
  vec3 c=C*(.77+.53*ray.y+g*(.89+2.6*f*water));
  c+=C.zyx*vec3(.11,.45,.65)*g*water;
- c+=magic*.048*(1.+cos(vec3(0.,3.8,1.9)+x*9.+time*.22+sin(9.*ray.y+time*.12)));
+ // Plaine psychédélique : les deux couleurs de la partition en cours au lieu de l'arc-en-ciel (C6)
+ c+=magic*.096*mix(pa,pb,.5+.5*cos(x*9.+time*.22+sin(9.*ray.y+time*.12)));
  vec2 e=vec2(.0031,.0055);
  float shadow=texture2D(shadows,vUv).r*2.+texture2D(shadows,vUv+e).r+texture2D(shadows,vUv-e).r+texture2D(shadows,vUv+vec2(e.x,-e.y)).r+texture2D(shadows,vUv+vec2(-e.x,e.y)).r;
  c*=1.-shadow/6.;
+ if(surfK>0.){
+  // la surface vue d'en dessous (descente) : le tableau en fond, qui monte et s'éteint (le rouge d'abord) à mesure qu'on descend
+  vec2 q=surfR.xy+vUv*surfR.zw;q.y=1.-q.y;
+  q+=vec2(.004*sin(time*.4+q.y*9.),.003*sin(time*.33+q.x*7.));
+  vec3 img=texture2D(surf,clamp(q,.001,.999)).rgb;
+  float d=surfP;
+  img*=exp(-vec3(3.2,1.25,.75)*d)*(1.-.5*d);
+  c=mix(c,img,surfK*smoothstep(1.,.82,q.y));
+ }
  gl_FragColor=vec4(c,1.);
 }`,['aP']);
 let pod=[];
@@ -56,6 +74,15 @@ function drawSea(){
  const l=pSea.loc;
  gl.uniform3fv(l('C'),fog);gl.uniform3fv(l('R'),v3.mul(cam.R,cam.aspect*cam.tanH));gl.uniform3fv(l('U'),v3.mul(cam.U,cam.tanH));gl.uniform3fv(l('F'),cam.F);
  gl.uniform1f(l('time'),time);gl.uniform1f(l('magic'),psy);gl.uniform1f(l('water'),scatter);
+ gl.uniform3fv(l('pa'),palette.a);gl.uniform3fv(l('pb'),palette.b);
+ gl.uniform1f(l('surfK'),descent.k);
+ if(descent.k>0){
+  const key=cam.aspect<1&&pictures.surfaceh?'surfaceh':'surface',img=pictures[key];
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,inkFor(key));gl.uniform1i(l('surf'),1);gl.activeTexture(gl.TEXTURE0);
+  // cadrage « couvrir », puis le tableau glisse vers le haut pendant la descente
+  const ia=img.naturalWidth/img.naturalHeight,ca=cam.aspect;let sw=1,sh=1;if(ca>ia)sh=ia/ca;else sw=ca/ia;
+  gl.uniform4f(l('surfR'),(1-sw)/2,(1-sh)/2+(.1-descent.p*.65)*sh,sw,sh);gl.uniform1f(l('surfP'),descent.p);
+ }
  blit(T.scene)
 }
 function texture(img){
@@ -72,8 +99,9 @@ function fields(layout){
  layout.forEach((n,j)=>{gl.vertexAttribPointer(j,n,gl.FLOAT,false,size,i);i+=n*4})
 }
 function drawWorld(){
+ backdropUpdate();descentUpdate();paletteUpdate();heatUpdate();
  drawSea();
- if(rail)drawStage();else drawTerrain();
+ if(rail)drawStage();else if(backdrop.set>=0)drawStage(backdrop);else{drawTerrain();const n=noirStages();if(n)drawStage(n)}
  gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
 }
 // Silhouettes volumétriques, projetées à faible résolution dans la brume.
@@ -139,7 +167,7 @@ void main(){
  }
  gl_Position=vp*vec4(P,1.);
 }`,FSH+`
-uniform float t,lamp,magic;uniform vec3 fog,eye,L[2],D;
+uniform float t,lamp,magic;uniform vec3 fog,eye,L[2],D,pa,pb;
 `+lightField+`
 uniform sampler2D rock,marl,basalt,ooze,sulfur;
 vec3 patina(vec3 pos,vec3 norm,vec3 g){
@@ -187,7 +215,10 @@ void main(){
  if(magic>.001||K.x>2.5){
   float h=length(vec2(P.x,P.z*.65))+sin(1.7*P.z+sin(2.4*P.x+t*.27))+sin(P.x*1.25+t*.32+P.y);
   float q=h*4.4-t*1.13+grain.r*2.4;
-  vec3 iris=pow(.5+.5*cos(vec3(.4,2.52,4.52)+h*1.52-t*.54+P.y*2.8),vec3(1.6));
+  // les deux couleurs de la partition en cours (C6), l'arc-en-ciel ne revient qu'un instant dans l'anneau du sonar
+  float ph=.5+.5*cos(h*1.52-t*.54+P.y*2.8);
+  vec3 iris=pow(mix(pa,pb,ph)*(.45+.55*ph),vec3(1.6))*.78;
+  if(echo.w<27.)iris=mix(iris,pow(.5+.5*cos(vec3(.4,2.52,4.52)+h*1.52-t*.54+P.y*2.8),vec3(1.6)),exp(-3.*abs(length(P-echo.xyz)-echo.w))*(1.-smoothstep(6.,26.,echo.w)));
   float sparks=pow(max(0.,sin(q*3.)),14.);
   color+=iris*magic*(.083+pow(.5+.5*cos(q),7.)*.6+sparks*.16)*mottling;
   if(K.x>2.5){
@@ -197,6 +228,17 @@ void main(){
     color*=.47;
     color+=iris*(.16+.38*K.y+.19*sin(q)+.29*threads+.31*rim)+rim*vec3(.08,.31,.47)+.32*threads*vec3(.46,.19,.28);
   }
+ }
+ if(K.x<1.5&&K.y>1.5){
+  // fumeurs noirs (C7) : bouche incandescente au sommet, veines chaudes qui descendent le long de la cheminée
+  float v=K.y-2.;
+  float flick=.7+.3*sin(t*6.3+P.x*11.+P.z*7.)*sin(t*3.7+P.y*13.);
+  float crack=smoothstep(.045,.0,abs(fine.r-.5)+.02*sin(P.y*31.))*smoothstep(.55,.97,v);
+  float rim=smoothstep(.9,.985,v);
+  float ember=pow(smoothstep(.35,.85,.55*fine.g+.55*grain.r),2.);
+  color*=1.-.55*smoothstep(.8,.95,v);                                   // croûte de sulfures noircie près du sommet
+  color+=vec3(1.,.28,.04)*(rim*(.25+1.3*ember)+crack*.7)*flick;         // braises du cratère et fentes chaudes
+  color+=vec3(1.,.55,.18)*pow(rim,6.)*ember*flick*.9;
  }
  color+=sparkLight(P)*(.1+albedo)*(.28+face);float mist=smoothstep(3.,25.,d);
  vec3 water=fog*(.77+.53*(P.y-eye.y)/d);
@@ -258,8 +300,9 @@ function buildTile(I,J){
   let seed=r(1,21),tower=b===5||b===6;
   surface(tower?(w<.65?7:12):9,tower?(w<.65?9:14):7,(u,v)=>{
    let a=u*TAU,o=1+.13*cos(a*3+seed+v*4)+.09*sin(7*a+v*6)+.1*cos(28*v+seed+a*2);
-   let rad=w*(tower?(.21+.82*pow(1-v,1.65)+.19*pow(.5+.5*sin(v*23+seed),6))*(1-sstep(.94,1,v)):sqrt(1.001-v*v))*o;
-   return [x+rad*cos(a)+.11*w*sin(seed+v*5),y+h*v*(1+.073*sin(3*a+seed+v*6)*(1-v)),z+rad*sin(a),v3.mul(c,.64+.35*v+.12*sin(v*23+seed)+r(-.12,.12))]
+   // fumeurs noirs : la cheminée reste ouverte au sommet (un cratère d'où sort le panache) au lieu de se fermer en pointe
+   let rad=w*(tower?(.21+.82*pow(1-v,1.65)+.19*pow(.5+.5*sin(v*23+seed),6))*(b===6?1-.45*sstep(.9,1,v):1-sstep(.94,1,v)):sqrt(1.001-v*v))*o;
+   return [x+rad*cos(a)+.11*w*sin(seed+v*5),y+h*v*(1+.073*sin(3*a+seed+v*6)*(1-v)),z+rad*sin(a),v3.mul(c,.64+.35*v+.12*sin(v*23+seed)+r(-.12,.12)),b===6&&tower?2+v:0]
   },1);
   if(w>.32)rocks.push([x,y,z,w,h,tower]);
  }
@@ -296,7 +339,7 @@ function buildTile(I,J){
    continue
   }
   if(b===7)w*=.37;
-  let h=tower?w*r(2.73,6.7):w*r(.61,1.94);
+  let h=(tower?w*r(2.73,6.7):w*r(.61,1.94))*(b===6?1.45:1);   // fumeurs noirs : cheminées plus hautes (C7)
   let c=b===5?[.59,.78,.72]:b===6?[.19,.166,.14]:[.17,.202,.24];
   rock(x,y,z,w,h,b,c);
   if(tower){
@@ -393,7 +436,7 @@ function safe(p,prev){
 function drawTerrain(){
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.useProgram(pRock.p);const l=pRock.loc;giveLight(l);
  gl.uniformMatrix4fv(l('vp'),false,cam.VP);gl.uniform3fv(l('eye'),cam.P);
- gl.uniform1f(l('t'),time);gl.uniform1f(l('magic'),psy);gl.uniform3fv(l('fog'),fog);
+ gl.uniform1f(l('t'),time);gl.uniform1f(l('magic'),psy);gl.uniform3fv(l('fog'),fog);gl.uniform3fv(l('pa'),palette.a);gl.uniform3fv(l('pb'),palette.b);
  gl.uniform1f(l('lamp'),lampEff);gl.uniform3fv(l('L'),lampPos);gl.uniform3fv(l('D'),lampAim);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,stoneTex);
  let channel=1;
@@ -416,12 +459,65 @@ function drawTerrain(){
  }
 }
 
+// Le profil d'une trouée appartient à son tableau : TROUEES (abysses-images-decors.js) règle les escales qui portent un tableau ajouté.
+if(typeof TROUEES!=='undefined')for(const r of sets){const t=TROUEES[r[0]];if(t&&r[1]===-1){r[2]=t.centre[0];r[3]=t.centre[1];r[4]=t.profil.slice();r[5]=t.vivacite;r[6]=t.eau;}}
 const setColors=sets.map(a=>tint(a[6]));
+// La descente (C12) : escale dont le tableau est « surface ». k : part du fond peint ; p : avancée dans l'escale (0 → 1).
+const descent={k:0,p:0,sun:0};
+function descentUpdate(){
+ descent.k=0;descent.sun=0;
+ if(rail&&!single){
+  const n=Math.floor(routeTime/64),j=setOf(n),p=routeTime/64-n;
+  if(sets[j]&&sets[j][0]==='surface'){descent.p=p;descent.k=1-sstep(.38,.9,p);descent.sun=1-sstep(.15,.85,p)}
+  else if(sets[setOf(n+1)]&&sets[setOf(n+1)][0]==='surface'&&p>.8){descent.p=0;descent.k=sstep(.8,1,p);descent.sun=descent.k}
+  else{const k=sets[j]&&sets[j][0];descent.sun=(k==='reef'?.3:0)*(sstep(0,.15,p))}
+ }else if(!rail&&!single&&site.i<=1)descent.sun=.22;
+}
+// Plaine psychédélique : deux couleurs d'une partition des songes, qui changent lentement (fondu de 6 s toutes les 24 s)
+const palette={a:[0,0,0],b:[0,0,0]};
+function paletteUpdate(){
+ const u=time/24,n=Math.floor(u),f=sstep(.75,1,u-n),s0=score[wrap(n,score.length)],s1=score[wrap(n+1,score.length)];
+ palette.a=v3.lerp(s0.a,s1.a,f);palette.b=v3.lerp(s0.b,s1.b,f);
+}
+// Le noir habité en exploration (biome 3, eau libre sans fond) : la trouée de son tableau, répétée tous les 6,8 m le long du chemin,
+// pour que l'eau noire soit habitée de lueurs ; elle s'efface quand on tourne le dos au chemin et aux bords du biome.
+function noirStages(){
+ if(rail||single||!TR)return null;
+ const j0=sets.findIndex(r=>r[0]==='noir'),j=j0>=0?j0:2,cz=cam.P[2],zs=[];
+ const zIn=10-3*AIR,zOut=10-4*AIR;   // le biome 3 : de z = −170 à −230
+ if(cz>zIn+14||cz<zOut-4)return null;
+ const face=sstep(.35,.8,-cam.F[2]);if(face<=0)return null;
+ const k0=Math.max(0,Math.ceil((zIn+2-cz-9.5)/6.8)),k1=Math.floor((zIn+2-cz+7)/6.8);
+ for(let k=k0;k<=k1;k++){
+  const z=zIn+2-6.8*k;if(z-12.9<zOut)continue;
+  zs.push([z,face*sstep(zIn+2,zIn-6,z-8)*sstep(zOut,zOut+8,z-12.9)]);
+ }
+ zs.sort((a,b)=>a[0]-b[0]);
+ return zs.length?{set:j,zs}:null;
+}
+// Fond imposé hors du rail : une créature imaginaire seule (atlas) est montrée dans la trouée de son jardin (C6).
+const backdrop={set:-1,z:0,fade:1,force:null};
+function gardenSet(id){for(let n=0;n<songs.length;n++)if(songs[n].split(' ').includes(id))return 7+n;return 7}
+function backdropUpdate(){
+ let a=single&&cast[0],j=-1;
+ if(backdrop.force!=null)j=backdrop.force;
+ else if(a&&a.data&&a.data.fiction&&!rail)j=gardenSet(a.id);
+ backdrop.set=j;if(j<0)return;
+ let p=a?a.pos:cam.P;backdrop.z=p[2]+7.6;
+ // de face, la trouée ; en tournant autour de l'animal, elle s'efface dans l'eau de son jardin
+ backdrop.fade=sstep(.35,.8,-cam.F[2]);
+}
 const inkCache={},stageCache=[];
 function inkFor(k){return inkCache[k]||(inkCache[k]=texture(pictures[k]))}
 function cellUV(q){return q===-1?[0,0,1,1]:[(q&1)*.5+.003,(q>>1)*.5+.004,.494,.492]}
+// La trouée peinte est la brique générique briques/trouee/trouee.js (TROUEE), chargée avant ce fichier. Elle reçoit les lumières d'Abysses
+// (faisceaux, lueurs vivantes, écho du sonar : lightField) et le compilateur du module.
+const TR=typeof TROUEE!=='undefined'?TROUEE.creer(gl,{lumiere:lightField,entete:FSH,programme:program}):null;
 function stageMesh(i){
  let mesh=stageCache[i];if(mesh)return mesh;
+ if(TR){const [key,cell,cx,cy,profile]=sets[i];return stageCache[i]={...TR.maillage({centre:[cx,cy],profil:profile,graine:i}),tex:inkFor(key),uv:cellUV(cell)}}
+ // ── REPLI-TROUEE (début) : l'ancien code de la trouée, gardé tant que index.html ne charge pas ../trouee/trouee.js ; identique à la
+ // brique (vérifié au bit), sans l'« éclat ». À retirer, avec le bloc de même nom plus bas, dès que la brique est chargée. ──
  let [key,cell,cx,cy,profile,motion]=sets[i],vs=[],idx=[],n=0;
  const N=128,W=5;
  // Huit secteurs par niveau, six niveaux creusés dans le relief.
@@ -447,7 +543,7 @@ function stageMesh(i){
  }
  return stageCache[i]={v:buffer(new Float32Array(vs)),ix:buffer(new Uint16Array(idx),gl.ELEMENT_ARRAY_BUFFER),n:idx.length,tex:inkFor(key),uv:cellUV(cell)}
 }
-const pStage=program(`
+const pStage=TR?null:program(`
 attribute vec2 uv;attribute vec3 shape,band;
 uniform mat4 vp;uniform float z,t,drift,life;
 varying vec2 coord;varying vec4 Q;varying vec3 world;
@@ -460,7 +556,7 @@ void main(){
 }`,FSH+`
 uniform sampler2D ink;
 uniform vec4 crop;
-uniform float t,lamp,life,id,scatter,phase,depthOnly;
+uniform float t,lamp,life,id,scatter,phase,depthOnly,ouvert,fade;
 uniform vec3 fog,eye,L[2],D;
 varying vec2 coord;varying vec4 Q;varying vec3 world;
 `+lightField+`
@@ -484,8 +580,8 @@ void main(){
  float clear=1.-smoothstep(.2,.76,hot);
  a*=1.-clear*.83*smoothstep(10.,15.,d);
  a*=1.-smoothstep(10.,17.2,d);a*=1.-.8*smoothstep(.71,1.,Q.z)*smoothstep(9.,14.,d);
- if((id==0.||id==4.||id==5.||id==6.)&&coord.y<.39)a*=smoothstep(.02,.37,coord.y)+.8*smoothstep(.22,.6,hot);
- a=min(a,1.);
+ if(ouvert>.5&&coord.y<.39)a*=smoothstep(.02,.37,coord.y)+.8*smoothstep(.22,.6,hot);
+ a=min(a,1.)*fade;
  if(depthOnly>.5){
    if(a<.48)discard;
    gl_FragColor=vec4(0.);return;
@@ -502,7 +598,23 @@ void main(){
  c=mix(c,fog,.83*smoothstep(9.8,20.,d));
  gl_FragColor=vec4(a*c,a);
 }`,['uv','shape','band']);
-function drawStage(){
+// Décors ouverts par le haut (eau libre au-dessus d'un fond) : le haut du tableau s'efface au lieu de former un anneau.
+const OPEN_TOP=['reef','city','vent','plain'];
+function drawStage(only){
+ if(TR){
+  const index=Math.floor(routeTime/64),lo=only?0:Math.max(firstSet,index-2),hi=only?0:index+2,liste=[];
+  const item=(j,z,drift,fade)=>{const m=stageMesh(j),t=typeof TROUEES!=='undefined'&&TROUEES[sets[j][0]];
+   return {maillage:m,texture:m.tex,crop:m.uv,z,drift,vivacite:sets[j][5],id:j,ouvert:OPEN_TOP.includes(sets[j][0]),fade,eclat:t&&t.eclat||0}};
+  if(only&&only.zs)for(const [z,f] of only.zs)liste.push(item(only.set,z,0,f));
+  else for(let i=hi;i>=lo;i--){
+   const j=only?only.set:setOf(i);
+   if(!only&&sets[j][0]==='surface')continue;   // la surface vue d'en dessous est un fond, pas une trouée (descente)
+   liste.push(item(j,only?only.z:-pathAt(64*i),only?0:.31*sin(i*3.6),only?only.fade:1));
+  }
+  TR.dessiner({vp:cam.VP,t:time,lamp:lampEff,scatter,fog,D:lampAim,L:lampPos,eye:cam.P,phase:festival,uniformes:giveLight},liste);
+  return;
+ }
+ // REPLI-TROUEE (suite) : dessin par l'ancien programme
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(pStage.p);
  gl.activeTexture(gl.TEXTURE0);let l=pStage.loc;
@@ -513,14 +625,58 @@ function drawStage(){
  for(let pass=0;pass<2;pass++){
  gl.uniform1f(l('depthOnly'),pass);
  gl.depthMask(pass===1);gl.colorMask(!pass,!pass,!pass,!pass);
- for(let i=index+2;i>=Math.max(firstSet,index-2);i--){
-  let j=wrap(i,22),mesh=stageMesh(j);
+ const lo=only?0:Math.max(firstSet,index-2),hi=only?0:index+2;
+ for(let i=hi;i>=lo;i--){
+  let j=only?only.set:setOf(i),mesh=stageMesh(j);
+  if(!only&&sets[j][0]==='surface')continue;   // la surface vue d'en dessous est un fond, pas une trouée (descente)
   gl.bindTexture(gl.TEXTURE_2D,mesh.tex);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.v);fields([2,3,3]);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.ix);
   gl.uniform4fv(l('crop'),mesh.uv);gl.uniform1f(l('phase'),festival);
-  gl.uniform1f(l('z'),-pathAt(64*i));gl.uniform1f(l('life'),sets[j][5]);
-  gl.uniform1f(l('drift'),.31*sin(i*3.6));gl.uniform1f(l('id'),j);
+  gl.uniform1f(l('z'),only?only.z:-pathAt(64*i));gl.uniform1f(l('life'),sets[j][5]);
+  gl.uniform1f(l('drift'),only?0:.31*sin(i*3.6));gl.uniform1f(l('id'),j);gl.uniform1f(l('ouvert'),OPEN_TOP.includes(sets[j][0])?1:0);
+  gl.uniform1f(l('fade'),only?only.fade:1);
   gl.drawElements(gl.TRIANGLES,mesh.n,gl.UNSIGNED_SHORT,0)
  }
  }
  gl.colorMask(true,true,true,true)
+}
+// ── REPLI-TROUEE (fin) ──
+
+// ── Contrats du décor (DECOR) ──
+// DECOR.trouee(i) : la trouée de l'escale i de la route (ou d'un tableau, par sa clé) : { set, cle, case, centre, profil, vivacite, eau }.
+// DECOR.fond(j) : impose la trouée j (indice de sets) comme fond hors du rail ; DECOR.fond(null) rend la main (créatures imaginaires seules : automatique).
+// DECOR.exposition(k) : exposition voulue (1 : celle d'origine ; 0,15 : l'œil vient de plonger dans le noir et ne voit que les lumières vives).
+//   Suivie en douceur (≈ 0,3 s). En plus, phares éteints, l'œil s'habitue de lui-même : l'exposition remonte en ≈ 20 s (jusqu'à × 1,7).
+const expo={k:1,goal:1,adapt:1,t:-1};
+const DECOR={
+ trouee(i){
+  const j=typeof i==='string'?sets.findIndex(r=>r[0]===i):setOf(i);if(j<0)return null;
+  const [cle,cell,cx,cy,profil,vivacite,eau]=sets[j];
+  return {set:j,cle,case:cell,centre:[cx,cy],profil:profil.slice(),vivacite,eau};
+ },
+ fond(j){backdrop.force=j==null?null:j},
+ exposition(k){expo.goal=clamp(+k||0,0,4)},
+ // lus par le rendu, une fois par image
+ expoNow(){
+  const dt=expo.t<0?0:clamp(time-expo.t,0,.25);expo.t=time;
+  expo.k=ease(expo.k,Math.max(.15,expo.goal),3.2,dt);
+  const dark=LUX&&!single?1-sstep(.12,.5,lampEff):0;
+  expo.adapt=ease(expo.adapt,1+.7*dark,dark>expo.adapt-1?.15:1.6,dt);
+  return expo.k*expo.adapt;
+ },
+ chaudNow(){return heat},
+ // soleil des rayons (B5) : position à l'écran (au-dessus du cadre), couleur, force
+ soleil(){
+  if(descent.sun<=0)return null;
+  const d=v3.norm([.18,1,-.42]),f=v3.dot(d,cam.F),x=v3.dot(d,cam.R)/(cam.tanH*cam.aspect*Math.max(.25,f)),y=v3.dot(d,cam.U)/(cam.tanH*Math.max(.25,f));
+  const deep=descent.k>0?descent.p:1;
+  return {uv:[.5+.5*clamp(x,-3,3),.5+.5*clamp(y,1.05,4)],col:v3.lerp([.5,.95,1],[.12,.42,.62],sstep(0,.8,deep)),k:descent.sun*(rail?1:.6)};
+ }
+};
+// Frémissement de l'eau chaude (fumeurs noirs) : près des cheminées en exploration, et dans l'escale des fumeurs.
+let heat=0,heatT=0;
+function heatUpdate(){
+ let h=0;
+ if(rail){const j=setOf(Math.floor((routeTime+20)/64));h=sets[j]&&sets[j][0]==='vent'?1:0}
+ else if(!single){for(const c of chunks.values())for(const [x,y,z,b] of c.plumes){if(b!==6)continue;const d=Math.hypot(x-cam.P[0],z-cam.P[2]);h=Math.max(h,1-sstep(4,16,d))}}
+ const dt=clamp(time-heatT,0,.25);heatT=time;heat=ease(heat,h,1.5,dt);
 }

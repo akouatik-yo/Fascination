@@ -384,7 +384,7 @@ vec3 rfTriN(sampler2D t, vec3 p, vec3 n, vec3 w, float s, float k){
      o.coulures     { texture?, couleur, force, echelle }  vernis du désert sur les faces verticales
      o.dissolution  true : peau avant ; uniformes o.coupe (KIT.uniforme(0)) et o.cadre (vec4 x0, x1, y0, y1)
      o.trous        [{x, y, rx, ry}] : ellipses (plan XY) rejetées (entrées percées dans la peau)
-     o.emissif, o.lueur (couleur émise la nuit, × KIT.u.nuit) */
+     o.emissif, o.lueur (couleur émise la nuit, × KIT.u.nuit), o.interieur { couleur, jour, nuit } (lumière douce du dedans × couleur de sommet) */
   KIT.materiau = function (o) {
     const THREE = T(); o = o || {};
     const tA = texDe(o.texture || 'rf-galets');
@@ -392,6 +392,7 @@ vec3 rfTriN(sampler2D t, vec3 p, vec3 n, vec3 w, float s, float k){
     const U = {
       tRfA: { value: tA.couleur }, tRfAN: { value: tA.normale }, uRfEch: { value: 1 / (o.echelle || 2) }, uRfNk: { value: o.normaleForce ?? 1 },
       uRfNuit: KIT.u.nuit, uRfLueur: { value: coul(o.lueur ?? 0x000000) },
+      uRfInt: { value: new THREE.Vector3(...(o.interieur ? coul(o.interieur.couleur ?? 0xffb070).toArray() : [0, 0, 0])) }, uRfIntK: { value: new THREE.Vector2(o.interieur ? o.interieur.jour ?? .3 : 0, o.interieur ? o.interieur.nuit ?? .5 : 0) },
     };
     const tri = o.projection !== 'xy';
     let frag = '';
@@ -452,6 +453,8 @@ vec3 rfTriN(sampler2D t, vec3 p, vec3 n, vec3 w, float s, float k){
   diffuseColor.rgb *= rfAlb;
   #ifdef USE_COLOR
     totalEmissiveRadiance += uRfLueur * uRfNuit * vColor.rgb * vColor.rgb;
+    // intérieur qui luit doucement (niches, terriers, refuge) : la couleur du matériau, éclairée du dedans, plus fort au fond et au sol
+    totalEmissiveRadiance += diffuseColor.rgb * uRfInt * mix(uRfIntK.x, uRfIntK.y, uRfNuit) * vColor.r * vColor.r;
   #else
     totalEmissiveRadiance += uRfLueur * uRfNuit;
   #endif`;
@@ -469,7 +472,7 @@ ${VS_POS}
   #endif
     vRfN = normalize(mat3(modelMatrix) * rfn); }
   ${mel ? 'vRfM = aMelange;' : ''}`);
-      let decl = declRejet(o) + 'varying vec3 vRfN;\nuniform sampler2D tRfA, tRfAN; uniform float uRfEch, uRfNk, uRfNuit; uniform vec3 uRfLueur;\n';
+      let decl = declRejet(o) + 'varying vec3 vRfN;\nuniform sampler2D tRfA, tRfAN; uniform float uRfEch, uRfNk, uRfNuit; uniform vec3 uRfLueur, uRfInt; uniform vec2 uRfIntK;\n';
       if (mel) decl += 'varying float vRfM; uniform sampler2D tRfB, tRfBN; uniform float uRfEchB; uniform vec3 uRfTeB;\n';
       if (des) decl += 'uniform sampler2D tRfD, tRfDN; uniform float uRfEchD; uniform vec3 uRfTeD, uRfSeuilD;\n';
       if (cou) decl += 'uniform vec3 uRfCou; uniform vec2 uRfCouK;\n' + (U.tRfV ? 'uniform sampler2D tRfV;\n' : '');
@@ -761,10 +764,10 @@ ${VS_POS}
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCase, aEcrase; varying float vEcr;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv = vec2(mod(aCase, 3.), 2. - floor(aCase / 3.)) / 3. + clamp(uv, .03, .97) / 3.;\n#endif\n vEcr = aEcrase;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y *= 1. - aEcrase * .72; transformed.xz *= 1. + aEcrase * .55; transformed.y -= aEcrase * .25;');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n { float e = aEcrase; vec3 n0 = normalize(position); float bosse = sin(n0.x * 9. + n0.z * 7.) * sin(n0.y * 8. + n0.x * 5.); transformed *= 1. - e * .38; transformed.y *= 1. - e * .45; transformed += n0 * bosse * e * .12; transformed.y -= e * .35; }');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEcr;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .18, vEcr);')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(1., .78, vEcr);');
+        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(1., .7, vEcr);');
     };
     mat.customProgramCacheKey = () => 'rffruit';
     const mesh = new THREE.InstancedMesh(g, mat, max); mesh.count = 0; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
@@ -806,14 +809,38 @@ ${VS_POS}
     const THREE = T(); o = o || {};
     const C = o.centre || { x: 0, y: 0, z: 0 }, R = o.rayon || 1.6, prof = o.profondeur || .45, cap = o.capacite || 40;
     const groupe = new THREE.Group(); groupe.name = 'bauge';
-    const VIS = o.visuel || 4, MV = cap * VIS;   // instances visibles par fruit compté
+    const VIS = o.visuel || 5, MV = cap * VIS;   // instances visibles par fruit compté
     const fruits = KIT.creerFruits({ max: MV + 8, detail: 1 }); groupe.add(fruits.mesh);
-    // purée : disque au fond qui monte, brillant
+    // la cuvette d'argile creusée : fond en creux, bord en bourrelet, raccord en pente douce au sol (o.cuvette = { materiau })
+    const fondA = (r) => prof * Math.pow(Math.min(1, r / R), 2.2) * .95;
+    if (o.cuvette) {
+      const NA = 64, NR = 18, pos = [], col = [], idx = [];
+      for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
+        const a = i / NA * Math.PI * 2, t = j / NR; const rr = t * (R + .6); const x = C.x + Math.cos(a) * rr, z = C.z + Math.sin(a) * rr;
+        const bruit = KIT.bruit2(Math.cos(a) * 3 + rr, Math.sin(a) * 3) * .025;
+        let y;
+        if (rr <= R) y = C.y + fondA(rr);
+        else { const u = (rr - R) / .6; const sol = o.hauteur ? o.hauteur(x, z) : C.y + prof; const crete = C.y + prof + .09; y = u < .3 ? mix(C.y + prof, crete, u / .3) : mix(crete, sol - .015, lisse(.3, 1, u)); }
+        pos.push(x, y + (j < NR ? bruit : 0), z);
+        const hum = rr < R ? .62 + .38 * (rr / R) : .9 + .1 * Math.min(1, (rr - R) / .3); col.push(hum, hum * .96, hum * .93);
+      }
+      for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a0 = j * (NA + 1) + i, b0 = a0 + 1, c0 = a0 + NA + 1, d0 = c0 + 1; idx.push(a0, b0, c0, b0, d0, c0); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const mc = new THREE.Mesh(g, o.cuvette.materiau); mc.receiveShadow = true; mc.name = 'cuvette'; groupe.add(mc);
+    }
+    // purée : surface bosselée, opaque et brillante, qui monte dans la cuvette
     const tp = KIT.texture('rf-puree');
-    const gP = new THREE.CircleGeometry(1, 48); gP.rotateX(-Math.PI / 2);
-    const mP = new THREE.MeshStandardMaterial({ map: tp.couleur, normalMap: tp.normale, roughness: .16, metalness: 0, transparent: true, opacity: 0, depthWrite: false });
-    mP.normalScale.set(.6, .6); tp.couleur.repeat && tp.couleur.repeat.set(1, 1);
-    const puree = new THREE.Mesh(gP, mP); puree.receiveShadow = true; puree.renderOrder = 2; groupe.add(puree);
+    const gP = (() => { const NA = 48, NR = 10, pos = [], uv = [], idx = []; for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) { const a = i / NA * Math.PI * 2, t = j / NR; const x = Math.cos(a) * t, z = Math.sin(a) * t; const b = (KIT.bruit2(x * 5, z * 5) * .5 + KIT.bruit2(x * 13, z * 13) * .25) * (1 - t * t); pos.push(x, b, z); uv.push(.5 + x * .5, .5 + z * .5); } for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a0 = j * (NA + 1) + i, b0 = a0 + 1, c0 = a0 + NA + 1, d0 = c0 + 1; idx.push(a0, b0, c0, b0, d0, c0); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; })();
+    const mP = new THREE.MeshStandardMaterial({ map: tp.couleur, normalMap: tp.normale, roughness: .22, metalness: 0 });
+    mP.normalScale.set(.8, .8);
+    const puree = new THREE.Mesh(gP, mP); puree.receiveShadow = true; puree.visible = false; groupe.add(puree);
+    // le tas : un dôme de fruits mêlés qui remplit la cuvette par le fond (il ne déborde jamais : il s'arrête là où la paroi le rejoint)
+    const gT = gP.clone(); const baseT = gT.attributes.position.array.slice();
+    { const uvT = gT.attributes.uv; for (let k = 0; k < uvT.count; k++) uvT.setXY(k, uvT.getX(k) * 2.5, uvT.getY(k) * 2.5); }
+    const mT = new THREE.MeshStandardMaterial({ map: tp.couleur, normalMap: tp.normale, roughness: .55, metalness: 0, color: 0xa88878 });
+    const tas = new THREE.Mesh(gT, mT); tas.receiveShadow = true; tas.castShadow = true; tas.visible = false; groupe.add(tas);
+    const niveauY = (nv) => C.y + prof * .78 * Math.pow(clamp(nv), .8);
+    const bordA = (yL) => R * Math.pow(clamp((yL - C.y) / (prof * .95)), 1 / 2.2);
     // éclaboussures : points recyclés
     const NE = 220, eP = new Float32Array(NE * 3), eV = new Float32Array(NE * 3), eT = new Float32Array(NE), eC = new Float32Array(NE * 3);
     const gE = new THREE.BufferGeometry(); gE.setAttribute('position', new THREE.BufferAttribute(eP, 3)); gE.setAttribute('color', new THREE.BufferAttribute(eC, 3));
@@ -832,43 +859,53 @@ ${VS_POS}
         const n = Math.round(clamp(k) * cap);
         while (B.n < n) B.ajouter(B.types[B.n % B.types.length], true);
         while (B.n > n) { B.n--; for (let v = 0; v < VIS; v++) { const i = B.fruits.pop(); if (i !== undefined) fruits.retirer(i); } }
-        B.niveau = B.n / cap; B._majPuree();
+        B.niveau = B.n / cap; B._placer(); B._majPuree();
       },
-      ajouter(type) {
+      ajouter(type, silencieux) {
         if (B.n >= cap) return B.n;
         for (let v = 0; v < VIS; v++) {
           const q = B.fruits.length; const t = v === 0 ? type : B.types[(q * 7 + v) % B.types.length];
-          // en tas : spirale dorée, la couche monte avec le nombre
-          const a = q * 2.39996, couche = q / MV, rr = (R - .14) * Math.sqrt(((q * 37) % MV) / MV) * (1 - couche * .45);
-          const x = C.x + Math.cos(a) * rr, z = C.z + Math.sin(a) * rr;
-          const y = C.y + B.fondA(rr) + couche * prof * 1.1 * (1 - (rr / R) ** 2 * .6);
-          const i = fruits.ajouter(t, x, y, z, .9 + Math.random() * .3); if (i >= 0) { B.fruits.push(i); if (B.ecrase > 0) fruits.ecraser(i, 0); }
+          const i = fruits.ajouter(t, C.x, C.y, C.z, 1.35 + Math.random() * .45); if (i >= 0) { B.fruits.push(i); B._param[i] = [q * 2.39996 + Math.random() * .4, Math.sqrt(Math.random())]; if (B.ecrase > 0) fruits.ecraser(i, 0); }
         }
-        B.n++; B.niveau = B.n / cap; B._majPuree(); return B.n;
+        B.n++; B.niveau = B.n / cap; if (!silencieux) B._placer(); B._majPuree(); return B.n;
       },
-      fondA(r) { return prof * (r / R) * (r / R) * .9; },
+      _param: {},
+      // hauteur du dessus du tas à la distance r du centre
+      dessusTas(r) { const yL = niveauY(B.niveau), rb = bordA(yL); if (r > rb || B.niveau <= 0) return null; const dome = (.06 + .14 * B.niveau) * (1 - B.ecrase * .85); return yL + dome * (1 - (r / Math.max(rb, .01)) ** 2); },
+      _placer() {
+        const yL = niveauY(B.niveau), rb = bordA(yL);
+        // dôme du tas
+        if (B.niveau > .01) { const pa = gT.attributes.position; const dome = (.06 + .14 * B.niveau) * (1 - B.ecrase * .85);
+          for (let k = 0; k < pa.count; k++) { const x = baseT[k * 3], bz = baseT[k * 3 + 2], t = Math.hypot(x, bz); pa.setXYZ(k, C.x + x * rb, yL + dome * (1 - t * t) + baseT[k * 3 + 1] * .05 * (1 - t), C.z + bz * rb); }
+          pa.needsUpdate = true; gT.computeVertexNormals(); gT.computeBoundingSphere(); tas.visible = B.ecrase < .7; } else tas.visible = false;
+        // les fruits posés dessus
+        for (const i of B.fruits) { const pr = B._param[i]; if (!pr) continue; const r = pr[1] * rb * .94; const x = C.x + Math.cos(pr[0]) * r, z = C.z + Math.sin(pr[0]) * r; const y = (B.dessusTas(r) ?? (C.y + fondA(r))) - .02; fruits.placer(i, x, y, z); }
+      },
+      fondA,
       // les juvéniles rebondissent : k = fraction écrasée ; la purée monte, les fruits s'aplatissent et s'enfoncent
       ecraser(k) {
         B.ecrase = clamp(k);
         B.fruits.forEach((i, q) => { const seuil = (q * 0.618) % 1; fruits.ecraser(i, clamp((B.ecrase - seuil * .6) / .4)); });
-        B._majPuree();
+        B._placer(); B._majPuree();
       },
       // la bauge se vide (k = fraction restante) : fruits et purée descendent
       vider(k) {
         k = clamp(k ?? 0); const n = Math.round(B.n * k);
         while (B.n > n) { B.n--; for (let v = 0; v < VIS; v++) { const i = B.fruits.pop(); if (i !== undefined) fruits.retirer(i); } }
         B.ecrase *= k; if (k <= 0) B.ecrase = 0;
-        B.niveau = B.n / cap; B._majPuree();
+        B.niveau = B.n / cap; B._placer(); B._majPuree();
       },
       _majPuree() {
         // couleur moyenne des fruits présents
         if (B.fruits.length) { const c = new THREE.Color(0, 0, 0); for (const i of B.fruits) c.add(new THREE.Color(KIT.FRUITS[fruits.type(i)]?.puree || '#b83a3a')); c.multiplyScalar(1 / B.fruits.length); B.couleurPuree.copy(c); }
-        const vol = B.ecrase * Math.max(B.niveau, .25);
-        const y = C.y + .02 + vol * prof * .85; const r = Math.sqrt(Math.max(.05, (y - C.y) / (prof * .9))) * R * .98;
-        puree.position.set(C.x, y, C.z); puree.scale.set(Math.min(R, r), 1, Math.min(R, r)); mP.opacity = clamp(B.ecrase * 2.2) * .96; mP.color.copy(B.couleurPuree).lerp(new THREE.Color(1, 1, 1), .45);
-        puree.visible = mP.opacity > .01;
+        // la purée monte au niveau du tas quand les petits l'écrasent ; elle reste dans la cuvette
+        const yP = B.niveau > .01 ? niveauY(B.niveau) + (.06 + .14 * B.niveau) * (1 - B.ecrase * .85) * .35 * (1 - B.ecrase) + .012 : C.y + .015;
+        const r = bordA(yP) * .995;
+        puree.position.set(C.x, yP, C.z); puree.scale.set(Math.max(.05, r), .05 + .08 * B.ecrase, Math.max(.05, r)); mP.color.copy(B.couleurPuree).lerp(new THREE.Color(1, 1, 1), .5);
+        mT.color.copy(B.couleurPuree).lerp(new THREE.Color(.55, .45, .4), .55);
+        puree.visible = B.ecrase > .12;
       },
-      surface(x, z) { const r = Math.hypot(x - C.x, z - C.z); if (r > R) return o.hauteur ? o.hauteur(x, z) : C.y + prof; const base = C.y + B.fondA(r); const tas = B.niveau * prof * 1.25 * (1 - B.ecrase * .7) * (1 - (r / R) ** 2 * .5); return Math.max(base, B.ecrase > 0 ? puree.position.y : base, base + tas * .8); },
+      surface(x, z) { const r = Math.hypot(x - C.x, z - C.z); if (r > R) return o.hauteur ? o.hauteur(x, z) : C.y + prof; const base = C.y + fondA(r); const t = B.dessusTas(r); return Math.max(base, t ?? base, puree.visible ? puree.position.y : base); },
       eclabousser(x, z, force) {
         force = force ?? 1; const n = Math.round(10 + force * 16); const c = B.couleurPuree;
         for (let q = 0; q < n; q++) { const i = eI++ % NE; const a = Math.random() * 6.283, v = (.8 + Math.random() * 1.6) * force;

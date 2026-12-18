@@ -28,7 +28,7 @@
   const CADRE = { x0: -15, x1: 15, y0: -2, y1: 8.4 };   // fenêtre de la peau avant (dissoluble)
   const H0 = 10;                 // hauteur de la falaise au droit des niches
   const S0 = 16, RA = 11, SMAX = 32;   // partie droite puis ailes en arc (rayon RA)
-  const BAUGE = { x: 0, z: 1.4, r: 1.45, prof: .42 };
+  const BAUGE = { x: 0, z: 1.4, r: 1.45, prof: .42, fond: .04 };
   const MARE = { x: -3.8, z: ZC + 1.75, r: .95 };
 
   // ─── les niches (cellules familiales) ───
@@ -232,12 +232,13 @@
       // dans la roche : plus bas que les planchers
       if (p.sd < 0 && p.sd > -12 && Math.abs(p.s) < SMAX - 1) h -= lisse(0, -.7, p.sd) * .7;
       // talus de sable à gauche (rampe vers la corniche de l'étage 1)
-      { const dx = x + 16.6, dz = z - (ZC + 1.1); const r = Math.hypot(dx * .8, dz * 1.1); if (r < 4.6) h = Math.max(h, 2.62 * Math.pow(clamp(1 - r / 4.6), 1.05) + fbm2(x, z, 2) * .05); }
+      { const dx = x + 15.7, dz = z - (ZC + 1.0); const r = Math.hypot(dx / (dx > 0 ? 1.6 : 4.4), dz / 3.8); if (r < 1) h = Math.max(h, 2.62 * Math.pow(clamp(1 - r), 1.05) + fbm2(x, z, 2) * .05); }
       // coulée de sable à droite (de la corniche de l'étage 1 au sol)
       { const ax = 15.4, az = ZC + 1.0, bx = 20.4, bz = -.2; const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz; const t = clamp(((x - ax) * vx + (z - az) * vz) / L2); const qx = ax + vx * t, qz = az + vz * t; const lat = Math.hypot(x - qx, z - qz);
         const top = mix(2.6, .1, Math.pow(t, .85)); const prof = Math.exp(-(lat * lat) / 1.3) * top - (lat < .5 ? .1 * (1 - lat / .5) * Math.sin(Math.PI * t) : 0); if (t > 0 && t < 1) h = Math.max(h, prof + .05); }
       // cuvette de la bauge et son bourrelet
-      { const r = Math.hypot(x - BAUGE.x, z - BAUGE.z); if (r < BAUGE.r + .9) { const fond = .04, bord = .3; const cu = r < BAUGE.r ? fond + BAUGE.prof * (r / BAUGE.r) ** 2 * .9 : bord + .06 * Math.exp(-((r - BAUGE.r - .12) ** 2) / .03); const w = lisse(BAUGE.r + .9, BAUGE.r + .25, r); h = mix(h, Math.min(cu, h + .08), w); } }
+      // (le sol passe juste sous la cuvette d'argile modelée par le kit)
+      { const r = Math.hypot(x - BAUGE.x, z - BAUGE.z); if (r < BAUGE.r + .8) { const cu = r < BAUGE.r ? BAUGE.fond + BAUGE.prof * Math.pow(r / BAUGE.r, 2.2) * .95 : BAUGE.fond + BAUGE.prof + .04; h = mix(h, cu - .05, lisse(BAUGE.r + .78, BAUGE.r + .56, r)); } }
       // mare de la source
       { const r = Math.hypot(x - MARE.x, z - MARE.z); if (r < MARE.r + .5) h = mix(h, -.12 + .22 * (r / MARE.r) ** 2, lisse(MARE.r + .5, MARE.r - .1, r)); }
       return h;
@@ -263,8 +264,8 @@
       dessus: { texture: 'rf-sable-sol', echelle: 2.6, seuil: .74, douceur: .1, bruit: .2 }, melange: { texture: 'rf-gres-alveoles', echelle: 1.6 },
       dissolution: true, coupe: uCoupe, cadre: new THREE.Vector4(CADRE.x0, CADRE.x1, CADRE.y0, CADRE.y1), trous });
     const matRoche = KIT.materiau({ texture: 'rf-gres-paroi', echelle: 2.4, strates: strGres, dessus: { texture: 'rf-sable-sol', echelle: 2.2, seuil: .7, douceur: .12, bruit: .25 }, coulures: { couleur: '#4a2c1c', force: .35 } });
-    const matCoupe = KIT.materiau({ texture: 'rf-gres-coupe', echelle: 2.8, projection: 'xy', strates: { couleurs: ['#ffffff', '#f4dcc8', '#ecc8aa', '#fff4e4'], periode: .37, inclinaison: [.025, 0], force: .2, ondulation: .05 }, rugosite: .96, couleursSommets: false });
-    const matCavite = KIT.materiau({ texture: 'rf-gres-paroi', echelle: 2.2, strates: strGres, dessus: { texture: 'rf-litiere-nid', echelle: 1.4, seuil: .82, douceur: .07, bruit: .12, teinte: '#fff2d6', rugosite: 1 }, lueur: '#4a220c', emissif: '#1e1006' });
+    const matCoupe = KIT.materiau({ texture: 'rf-gres-coupe', echelle: 2.8, projection: 'xy', strates: { couleurs: ['#ffffff', '#f8e8d8', '#f2dcc6', '#fff8ee'], periode: .9, inclinaison: [.02, 0], force: .08, ondulation: .05 }, rugosite: .96, couleursSommets: false, teinte: '#fff4ea' });
+    const matCavite = KIT.materiau({ texture: 'rf-gres-paroi', echelle: 2.2, teinte: '#f4dcc4', dessus: { texture: 'rf-litiere-nid', echelle: 1.4, seuil: .8, douceur: .07, bruit: .12, teinte: '#fff2d6', rugosite: 1 }, interieur: { couleur: '#ffb070', jour: .26, nuit: .6 } });
     const matSol = KIT.materiau({ texture: 'rf-sable-sol', echelle: 2.2, macro: { echelle: 26, force: .6 }, melange: { texture: 'rf-argile-craquelee', echelle: 2.4, rugosite: .9 }, rugosite: .97, normaleForce: 1.4 });
     for (const m of [matFalaise, matRoche, matCoupe, matCavite, matSol]) jetables.push(m);
 
@@ -338,46 +339,76 @@
     etape('falaise');
     // ─── la tranche des niches : champ de distance des creux ───
     const toutes = NICHES.concat([SALLE]);
-    const prims = [];
+    const prims = []; let meshCorniches = null, matChaud = null;
     // une niche peut être agrandie par ses creuseurs (creuse 0..4) : plus large, plus haute, plus profonde
-    const dimNiche = (n) => { const c = n.creuse || 0; return { rx: n.w / 2 * (1 + .065 * c), ry: n.h * (1 + .05 * c), rz: 1.55 * (1 + .07 * c) }; };
+    const dimNiche = (n) => { const c = n.creuse || 0; return { rx: n.w / 2 * (1 + .065 * c), ry: n.h * (1 + .05 * c), rz: 1.35 * (1 + .08 * c) }; };
     toutes.forEach((n, k) => { const sol = N_SOL[n.e]; const d = dimNiche(n); const p = { t: 'niche', k, n, x: n.x, sol, rx: d.rx, ry: d.ry, rz: d.rz, zc: ZC + .15, bb: [n.x - d.rx - .3, n.x + d.rx + .3, sol - .3, sol + d.ry + .3] }; n._prim = p; prims.push(p); });
     const nicheDe = (id) => (id === 'salle' ? SALLE : NICHES[id]);
     for (const c of CHEMINEES) { const A = nicheDe(c.a), B = nicheDe(c.b); const ya = N_SOL[A.e] + A.h * .55, yb = N_SOL[B.e] + .32; prims.push({ t: 'cap', a: [c.xa, ya, ZC + .02], b: [c.xb, yb, ZC + .02], r: .34, bb: [Math.min(c.xa, c.xb) - .6, Math.max(c.xa, c.xb) + .6, ya - .6, yb + .6] }); }
     for (const p of PASSAGES) { const A = NICHES[p.a], B = NICHES[p.b]; const y = N_SOL[A.e] + .3; const xa = A.x + A.w / 2 - .4, xb = B.x - B.w / 2 + .4; prims.push({ t: 'cap', a: [xa, y, ZC + .02], b: [xb, y, ZC + .02], r: .3, plancher: N_SOL[A.e] + .02, bb: [xa - .5, xb + .5, y - .5, y + .5] }); }
     const seaux = new Map(); for (let q = 0; q < prims.length; q++) { const b = prims[q].bb; for (let xi = Math.floor(b[0]); xi <= Math.floor(b[1]); xi++) { if (!seaux.has(xi)) seaux.set(xi, []); seaux.get(xi).push(q); } }
     const { sd } = KIT;
+    function nicheA(x, y) { const l = seaux.get(Math.floor(x)); if (!l) return null; for (const q of l) { const p = prims[q]; if (p.t === 'niche' && Math.abs(x - p.x) < p.rx + .2 && y > p.sol - .2 && y < p.sol + p.ry * 1.2) return p; } return null; }
     function creux(x, y, z) {
       const l = seaux.get(Math.floor(x)); if (!l) return .6; let d = .6;
       for (const q of l) {
         const p = prims[q]; const b = p.bb; if (x < b[0] || x > b[1] || y < b[2] || y > b[3]) continue; let e;
         if (p.t === 'niche') {
-          e = sd.ellipsoide(x - p.x, y - p.sol, z - p.zc, p.rx, p.ry, p.rz);
-          if (e < .35) e += KIT.fbm3(x * 1.3, y * 1.3, z * 1.3, 2) * .13;
-          e = sd.umax(e, p.sol - y, .12);
+          // une petite pièce : sol plat, fond presque plat, plafond voûté, angles arrondis (maison de poupée creusée dans le grès)
+          const hy = p.ry / 2, cz = ZC + .9 - (p.rz + .9) / 2, hz = (p.rz + .9) / 2;
+          e = sd.boite(x - p.x, y - (p.sol + hy), z - cz, p.rx, hy, hz, Math.min(.42, hy * .7));
+          e = sd.umin(e, sd.ellipsoide(x - p.x, y - (p.sol + p.ry * .62), z - cz, p.rx * .96, p.ry * .5, hz), .1);
+          if (e < .35) e += KIT.fbm3(x * 1.3, y * 1.3, z * 1.3, 2) * .09;
+          e = sd.umax(e, p.sol - y, .08);
         } else { e = sd.capsule(x, y, z, p.a[0], p.a[1], p.a[2], p.b[0], p.b[1], p.b[2], p.r); if (p.plancher !== undefined) e = Math.max(e, p.plancher - y); if (e < .3) e += KIT.fbm3(x * 2, y * 2, z * 2, 1) * .06; }
         d = Math.min(d, e);
       }
       return d;
     }
     etape('prims');
-    let meshCreux = null, meshFace = null;
+    let meshCreux = null, meshFace = null, meshTrait = null;
     function construireCreux() {
       const g = KIT.mailler(creux, [CADRE.x0 - .2, -.4, ZC - 2.05], [CADRE.x1 + .2, 8.55, ZC + .13], .11, {
-        aoPortee: .85, aoForce: 1.7, serrer: (x, y, z) => [x, y, Math.min(z, ZC - .003)],
-        couleur: (x, y, z, nx, ny, nz, ao) => { const fond = lisse(ZC - .1, ZC - 1.3, z); const plafond = lisse(.1, -.8, ny); const sol = lisse(.6, .9, ny); const t = (.25 + .75 * Math.pow(ao, 1.2)) * (1 - fond * .4) * (1 - plafond * .62) * (1 + sol * .25); return [t * 1.03, t * .94, t * .84]; },
+        aoPortee: .6, aoForce: 1.2, serrer: (x, y, z) => [x, y, Math.min(z, ZC - .003)],
+        // éclairage cuit : le fond et le sol sont clairs (la lumière douce vient du dedans), le plafond et les joues près de la coupe plus sombres
+        couleur: (x, y, z, nx, ny, nz, ao) => {
+          const fond = lisse(ZC - .2, ZC - 1.15, z); const plafond = lisse(.15, -.8, ny); const sol = lisse(.55, .9, ny);
+          // vignette : le fond de la pièce est éclairé au milieu, en bas (là où est le nid), les coins et le haut s'assombrissent
+          let vig = 1; const pr = nicheA(x, y); if (pr) { const u = (x - pr.x) / pr.rx, v = (y - pr.sol) / pr.ry; vig = 1 - .5 * lisse(.45, 1.05, Math.hypot(u * .95, (v - .25) * 1.15)); }
+          const t = (.3 + .7 * Math.pow(ao, 1.3)) * (1 - plafond * .55) * (.62 + .45 * fond) * (1 + sol * .2) * vig; return [Math.min(1, t * 1.05), t * .94, t * .82]; },
       });
       if (meshCreux) { meshCreux.geometry.dispose(); meshCreux.geometry = g; }
-      else { meshCreux = ajouter(new THREE.Mesh(g, matCavite), 'niches'); meshCreux.castShadow = true; meshCreux.receiveShadow = true; }
+      else { meshCreux = ajouter(new THREE.Mesh(g, matCavite), 'niches'); meshCreux.castShadow = true; meshCreux.receiveShadow = true; }   // l'ombre des bords de la coupe dans la pièce donne la profondeur ; la lueur du dedans l'adoucit
       // face coupée : contour de la fenêtre, trous = section des creux au plan z = ZC (un peu plus petits)
       // la face descend sous le sol : en vue Coupe, le rendu écarte le premier plan, on voit alors la tranche du sous-sol
-      const ex = [[CADRE.x0 - .05, -7], [CADRE.x1 + .05, -7], [CADRE.x1 + .05, 8.45], [CADRE.x0 - .05, 8.45]];
+      const ex = [[CADRE.x0 - .05, -.7], [CADRE.x1 + .05, -.7], [CADRE.x1 + .05, 8.45], [CADRE.x0 - .05, 8.45]];
       const tr = KIT.contours((x, y) => creux(x, y, ZC) + .03, CADRE.x0, -.7, CADRE.x1, 8.42, .05, .012).filter((b) => b.length > 3);
       const gf = KIT.facePlane(ex, tr, ZC);
+      // le bord de la coupe, souligné d'un trait brun qui s'estompe : on lit tout de suite l'ouverture de chaque pièce
+      { const pos = [], col = [], idx = []; const W = .09;
+        for (const b of tr) { const n = b.length; const o0 = pos.length / 3;
+          for (let i = 0; i < n; i++) { const a = b[(i - 1 + n) % n], c = b[(i + 1) % n], p = b[i]; let dx = c[0] - a[0], dy = c[1] - a[1]; const L = Math.hypot(dx, dy) || 1; let nx = dy / L, ny = -dx / L;
+            if (creux(p[0] + nx * .05, p[1] + ny * .05, ZC) < creux(p[0] - nx * .05, p[1] - ny * .05, ZC)) { nx = -nx; ny = -ny; }
+            pos.push(p[0], p[1], ZC + .004, p[0] + nx * W, p[1] + ny * W, ZC + .004); col.push(.22, .12, .07, .75, .3, .18, .1, 0); }
+          for (let i = 0; i < n; i++) { const a = o0 + i * 2, c = o0 + ((i + 1) % n) * 2; idx.push(a, a + 1, c, a + 1, c + 1, c, a, c, a + 1, a + 1, c, c + 1); } }
+        const gb = new THREE.BufferGeometry(); gb.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gb.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); gb.setIndex(idx);
+        if (meshTrait) { meshTrait.geometry.dispose(); meshTrait.geometry = gb; }
+        else { meshTrait = ajouter(new THREE.Mesh(gb, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })), 'trait-coupe'); meshTrait.renderOrder = 1; jetables.push(meshTrait.material); } }
       if (meshFace) { meshFace.geometry.dispose(); meshFace.geometry = gf; }
-      else { meshFace = ajouter(new THREE.Mesh(gf, matCoupe), 'face-coupee'); meshFace.receiveShadow = true; meshFace.castShadow = true; }
+      else { meshFace = ajouter(new THREE.Mesh(gf, matCoupe), 'face-coupee'); meshFace.receiveShadow = false; meshFace.castShadow = true; }
     }
     construireCreux();
+    // sous la face coupée : le sous-sol (sable tassé, lits d'argile, grès à la base) jusqu'à y = −3 et au-delà
+    {
+      const matSous = KIT.materiau({ texture: 'rf-sable-sol', echelle: 2.2, projection: 'xy', melange: { texture: 'rf-gres-coupe', echelle: 2.8 }, strates: { couleurs: ['#ffffff', '#e8d0b0', '#d8b894', '#f4e4cc'], periode: .32, inclinaison: [.015, 0], force: .25, ondulation: .08 }, rugosite: 1 });
+      jetables.push(matSous);
+      const gs = KIT.grille(24, 10, (u, v) => [mix(CADRE.x0 - .05, CADRE.x1 + .05, u), mix(-7, -.68, v), ZC], { inverse: true });
+      const pp = gs.attributes.position, mel = new Float32Array(pp.count), cs = new Float32Array(pp.count * 3);
+      for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); mel[i] = lisse(-1.6, -3.4, y); const t = .7 + .3 * lisse(-6, -.7, y); cs[i * 3] = t; cs[i * 3 + 1] = t * .97; cs[i * 3 + 2] = t * .94; }
+      gs.setAttribute('aMelange', new THREE.BufferAttribute(mel, 1)); gs.setAttribute('color', new THREE.BufferAttribute(cs, 3));
+      const ns = gs.attributes.normal; for (let i = 0; i < ns.count; i++) ns.setXYZ(i, 0, 0, 1);
+      ajouter(new THREE.Mesh(gs, matSous), 'sous-sol');
+    }
 
     etape('niches');
     // ─── corniches (strates dures en saillie) ───
@@ -394,7 +425,7 @@
         };
         geos.push(KIT.mailler(f, [xa - .35, sol - 1.0, ZC - .05], [xb + .35, sol + .12, zf + .5], .115, { inverse: true, aoPortee: .5, couleur: (x, y, z, nx, ny, nz, ao) => { const t = (.8 + .2 * ao) * (ny < -.3 ? .75 : 1); return [t, t, t]; } }));
       }
-      const m = ajouter(new THREE.Mesh(KIT.fusionner(geos), matRoche), 'corniches'); m.castShadow = true; m.receiveShadow = true;
+      const m = ajouter(new THREE.Mesh(KIT.fusionner(geos), matRoche), 'corniches'); m.castShadow = true; m.receiveShadow = true; meshCorniches = m;
     }
 
     etape('corniches');
@@ -433,17 +464,10 @@
 
     etape('rochers');
     // ─── la bauge ───
-    const yFond = hauteur(BAUGE.x, BAUGE.z);
-    const bauge = KIT.creerBauge({ centre: { x: BAUGE.x, y: yFond, z: BAUGE.z }, rayon: BAUGE.r, profondeur: BAUGE.prof, capacite: 40, types: ['datte', 'figue', 'melon', 'datte'], hauteur, places: 90 });
+    const yFond = BAUGE.fond;
+    const matArg = KIT.materiau({ texture: 'rf-argile-craquelee', echelle: 1.5, rugosite: .88, teinte: '#f0d8c6', normaleForce: 1.3 }); jetables.push(matArg);
+    const bauge = KIT.creerBauge({ centre: { x: BAUGE.x, y: yFond, z: BAUGE.z }, rayon: BAUGE.r, profondeur: BAUGE.prof, capacite: 40, types: ['datte', 'figue', 'datte', 'figue', 'merise'], hauteur, places: 90, cuvette: { materiau: matArg } });
     ajouter(bauge.groupe, 'bauge'); bauge.groupe.userData.bauge = true;
-    {
-      // bourrelet d'argile modelé (anneau irrégulier)
-      const g = KIT.tube(Array.from({ length: 65 }, (_, i) => { const a = i / 64 * Math.PI * 2; const rr = BAUGE.r + .12 + KIT.bruit2(Math.cos(a) * 2, Math.sin(a) * 2) * .06; const x = BAUGE.x + Math.cos(a) * rr, z = BAUGE.z + Math.sin(a) * rr; return { x, y: hauteur(x, z) + .01, z }; }), (f) => .17 + .04 * Math.sin(f * 37), 7);
-      { const pp = g.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), y0 = hauteur(x, z); pp.setY(i, y0 - .03 + (pp.getY(i) - y0) * .45); } g.computeVertexNormals(); }
-      KIT.teinter(g, (x, y, z, nx, ny) => { const t = .8 + .2 * ny; return [t, t, t]; });
-      const matArg = KIT.materiau({ texture: 'rf-argile-craquelee', echelle: 1.6, rugosite: .9, teinte: '#e8d0c0' }); jetables.push(matArg);
-      const m = ajouter(new THREE.Mesh(g, matArg), 'bourrelet'); m.castShadow = true; m.receiveShadow = true;
-    }
 
     etape('bauge');
     // ─── la source : suintement, mare, joncs ───
@@ -476,7 +500,7 @@
     const fruits = KIT.creerFruits({ max: 280, detail: 1 }); ajouter(fruits.mesh, 'fruits');
 
     // ─── dattiers ───
-    const sources = []; let troncPenche = null; const premierPlan = [];
+    const sources = []; let troncPenche = null; const premierPlan = [], ombrantes = [];
     {
       const tPalme = cartePalme(THREE); const tE = KIT.texture('rf-ecorce-palmier');
       const matT = new THREE.MeshStandardMaterial({ map: tE.couleur, normalMap: tE.normale, roughness: .95 }); const matP = KIT.materiauVegetal({ carte: tPalme, souplesse: .05, translucide: .5, couleursSommets: true, alphaTest: .4 });
@@ -526,7 +550,7 @@
         if (!lt.length) continue; const grp = new THREE.Group(); ajouter(grp, 'dattiers' + nom);
         const mT = new THREE.Mesh(KIT.fusionner(lt), matT); mT.castShadow = true; mT.receiveShadow = true; grp.add(mT);
         const mP = new THREE.Mesh(KIT.fusionner(lp), matP); mP.castShadow = true; mP.receiveShadow = true; mP.customDepthMaterial = dPalme; grp.add(mP);
-        if (nom) premierPlan.push(grp);
+        if (nom) premierPlan.push(grp); ombrantes.push(mT, mP);
       }
     }
     etape('dattiers');
@@ -700,20 +724,25 @@
     });
     // nids de fibres au fond des niches, et quelques dattes en réserve
     {
-      const matNid = KIT.materiau({ texture: 'rf-litiere-nid', echelle: .9, rugosite: 1, teinte: '#f6e2c0' }); jetables.push(matNid);
+      const matNid = KIT.materiau({ texture: 'rf-litiere-nid', echelle: .9, rugosite: 1, teinte: '#ffe8b8', interieur: { couleur: '#ffc890', jour: .3, nuit: .6 } }); jetables.push(matNid);
       const gN = []; const rN = KIT.alea(31);
       toutes.forEach((n, k) => {
         const sol = N_SOL[n.e]; const nb = n.salle ? 0 : 1 + (n.w > 2.9 ? 1 : 0);
         for (let q = 0; q < nb; q++) {
-          const cx = n.x + (nb > 1 ? (q - .5) * n.w * .42 : rN.entre(-.3, .3)), cz = ZC - .78 + rN.entre(-.1, .1), R = rN.entre(.36, .46);
+          const cx = n.x + (nb > 1 ? (q - .5) * n.w * .44 : rN.entre(-.3, .3)), cz = ZC - .62 + rN.entre(-.08, .08), R = rN.entre(.42, .52);
           const pts = Array.from({ length: 29 }, (_, i) => { const a = i / 28 * Math.PI * 2; const rr = R * (1 + KIT.bruit2(Math.cos(a) * 2 + k, Math.sin(a) * 2) * .12); return { x: cx + Math.cos(a) * rr, y: sol + .05, z: cz + Math.sin(a) * rr * .8 }; });
-          const g = KIT.tube(pts, (f) => .085 + .02 * Math.sin(f * 41), 6); const pp = g.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, sol + Math.max(0, (pp.getY(i) - sol)) * .55 + .005);
+          const g = KIT.tube(pts, (f) => .11 + .025 * Math.sin(f * 41), 7); const pp = g.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, sol + Math.max(0, (pp.getY(i) - sol)) * .75 + .005);
           g.computeVertexNormals(); KIT.teinter(g, (x, y) => { const t = .7 + .3 * clamp((y - sol) / .1); return [t, t, t]; }); gN.push(g);
           const disque = new THREE.CircleGeometry(R * .95, 18); disque.rotateX(-Math.PI / 2); disque.scale(1, 1, .8); disque.translate(cx, sol + .012, cz); KIT.teinter(disque, () => [.78, .78, .78]); gN.push(disque);
         }
-        if (!n.salle && k % 3 === 1) for (let q = 0; q < 3; q++) fruits.ajouter('datte', n.x + n.w * .3 - q * .09, sol + .03, ZC - .7 + (q % 2) * .08, .95);
+        if (!n.salle) for (let q = 0; q < 2 + (k % 3); q++) fruits.ajouter('datte', n.x + n.w * .3 - q * .09, sol + .03, ZC - .7 + (q % 2) * .08, .95);
       });
-      const mN = ajouter(new THREE.Mesh(KIT.fusionner(gN), matNid), 'nids'); mN.receiveShadow = true;
+      const mN = ajouter(new THREE.Mesh(KIT.fusionner(gN), matNid), 'nids'); mN.receiveShadow = false;
+      // une pierre chaude dans chaque niche : elle luit doucement le jour, plus fort la nuit (la maison est habitée)
+      const gPc = KIT.rocher({ graine: 77, sx: 1, sy: .7, sz: .85, rugosite: .12, facettes: 3, niveau: 1 }); const lPc = [];
+      toutes.forEach((n, k) => { if (n.salle) return; const sol = N_SOL[n.e]; lPc.push(KIT.matrice(n.x - n.w * .36, sol + .02, ZC - .95, rN() * 6, .085)); lPc.push(KIT.matrice(n.x - n.w * .3, sol + .02, ZC - 1.0, rN() * 6, .06)); });
+      matChaud = new THREE.MeshStandardMaterial({ color: 0xd08048, roughness: .55, emissive: 0xff8a3a, emissiveIntensity: .4 }); jetables.push(matChaud);
+      ajouter(KIT.instances(gPc, matChaud, lPc, { ombre: false }), 'pierres-chaudes');
     }
     // corniches : un point devant chaque porte de l'étage, et aux bouts
     const ptsCorniche = [];
@@ -822,7 +851,7 @@
       dt = Math.min(dt || 0, .1); temps = t ?? temps + dt; KIT.u.temps.value = temps;
       if (!KIT.u.vent.value) KIT.u.vent.value = new THREE.Vector2(.6, .25);
       const raf = .45 + .35 * Math.sin(temps * .21) + .2 * Math.sin(temps * .73); KIT.u.vent.value.set(.7 * raf, .25 * raf);
-      if (h !== undefined) { const a = ambiance(h); ciel.regler(a); KIT.u.nuit.value = a.nuit; }
+      if (h !== undefined) { const a = ambiance(h); ciel.regler(a); KIT.u.nuit.value = a.nuit; if (matChaud) matChaud.emissiveIntensity = .35 + .9 * a.nuit + .05 * Math.sin(temps * 1.1); }
       bauge.animer(dt);
       for (const ag of agres) if (ag.type === 'balancoire' || ag.type === 'tourbillon' || ag.type === 'chanteuse') ag.animer(temps);
       for (const s of sources) { if (!s._tomber) continue; s._t += dt; if (s._t > s._repousse) { s._t = 0; s._tomber(); } }
@@ -843,7 +872,7 @@
       clearTimeout(creuserEnAttente); creuserEnAttente = setTimeout(construireCreux, 30);   // hors de l'image en cours
       return true;
     }
-    function coupe(k) { uCoupe.value = clamp(k); for (const g of premierPlan) g.visible = k < .5; }
+    function coupe(k) { uCoupe.value = clamp(k); for (const g of premierPlan) g.visible = k < .5; if (meshCorniches) meshCorniches.castShadow = k < .5; for (const m of ombrantes) m.castShadow = k < .5; }   // en coupe, plus de grandes ombres noires des corniches sur la face
 
     // repos des agrès
     for (const ag of agres) ag.animer(0);
@@ -869,65 +898,117 @@
 
   RF.decors.desert = { creer, nom: 'Le village des grès', ZC };
 
-  // ═════════ Le refuge : le coin intime (un nid, un sol doux, un abri de grès ; éclairage « studio » la nuit) ═════════
+  // ═════════ Le refuge : le coin intime ═════════
+  // Une grotte de grès chaude et douce : un grand nid tressé garni de duvet, un tapis de fibres, des pierres chaudes qui
+  // luisent dans de petites niches (plus fort la nuit), des bouquets d'herbes sèches, des palmes posées contre la paroi,
+  // une vasque où l'eau goutte, une coupelle de fruits. La lumière vient d'en haut à gauche, comme un rayon par une fente.
   function creerRefuge(THREE, KIT, graine) {
     KIT = KIT && KIT.materiau ? KIT : RF.kit; KIT.init(THREE); textures(KIT);
     const r = KIT.alea(graine ?? 3); const racine = new THREE.Group(); racine.name = 'refuge'; const jetables = [];
     const ajouter = (m, nom) => { if (nom) m.name = nom; racine.add(m); return m; };
-    const hauteur = (x, z) => { const d = Math.hypot(x, z + .4); return .03 * KIT.fbm2(x * .8, z * .8, 2) - .1 * lisse(3.4, 5.5, d) * 0 + (d < 1 ? -.06 * (1 - d * d) : 0); };
-    // sol : sable doux, litière vers le nid
-    const matSol = KIT.materiau({ texture: 'rf-sable-sol', echelle: 2.4, normaleForce: .7, melange: { texture: 'rf-litiere-nid', echelle: 1.1, rugosite: 1, teinte: '#f4e2c4' }, rugosite: .97 });
+    const NID = { x: 0, z: -.35, r: 1.05 };
+    const hauteur = (x, z) => { const d = Math.hypot(x - NID.x, z - NID.z); return .025 * KIT.fbm2(x * .9, z * .9, 2) + (d < NID.r * .8 ? -.05 * (1 - (d / (NID.r * .8)) ** 2) : 0); };
+    // ─ la grotte : une coquille de grès creusée, avec trois petites niches dans la paroi
+    const strG = { couleurs: ['#ffffff', '#f8dcc4', '#e6ae8a', '#fff2e0'], periode: .45, inclinaison: [.03, .04], force: .32, ondulation: .25 };
+    const matRoche = KIT.materiau({ texture: 'rf-gres-alveoles', echelle: 1.5, strates: strG, teinte: '#fff2e4', normaleForce: 1.2, dessus: { texture: 'rf-litiere-nid', echelle: 1.2, seuil: .8, douceur: .1, bruit: .2, teinte: '#fff0d4' }, interieur: { couleur: '#ffb27a', jour: .22, nuit: .5 } });
+    const PETITES = [[-1.65, .95, -2.05, .42, .3], [1.55, 1.15, -2.0, .4, .3], [.35, 1.75, -2.25, .32, .24]];
+    const fG = (x, y, z) => {
+      let d = KIT.sd.ellipsoide(x, y - .9, z + 2.1, 4.4, 3.4, 2.7) + KIT.fbm3(x * .8, y * .8, z * .8, 3) * .28;
+      let creux = KIT.sd.ellipsoide(x, y - .15, z + .25, 2.9, 2.5, 2.45) + KIT.fbm3(x * 1.4 + 3, y * 1.4, z * 1.4, 2) * .12;
+      for (const [px, py, pz, rx, ry] of PETITES) creux = KIT.sd.umin(creux, KIT.sd.ellipsoide(x - px, y - py, z - pz, rx, ry, .45), .08);
+      d = Math.max(d, -creux); return Math.max(d, -.12 - y);
+    };
+    const ga = KIT.mailler(fG, [-4.6, -.25, -5], [4.6, 4.4, 1.6], .11, { inverse: true, aoPortee: .8, aoForce: 1.6,
+      couleur: (x, y, z, nx, ny, nz, ao) => { const t = (.35 + .65 * ao) * (1 - lisse(.1, -.8, ny) * .35) * (1 - lisse(2.4, 3.6, y) * .3); return [Math.min(1, t * 1.05), t * .95, t * .85]; } });
+    const ma = ajouter(new THREE.Mesh(ga, matRoche), 'grotte'); ma.castShadow = false; ma.receiveShadow = true;   // la voûte ne fait pas d'ombre sur le nid : le rayon de lumière y entre toujours
+    // ─ le sol : sable doux, tapis de fibres sous le nid, qui s'assombrit vers les bords
+    const matSol = KIT.materiau({ texture: 'rf-sable-sol', echelle: 2.6, normaleForce: .6, melange: { texture: 'rf-litiere-nid', echelle: 1.0, rugosite: 1, teinte: '#f8e6c6' }, rugosite: .97 });
     const g = KIT.grille(90, 90, (u, v) => { const x = (u - .5) * 14, z = (v - .5) * 14; return [x, hauteur(x, z), z]; });
-    const p = g.attributes.position, mel = new Float32Array(p.count); for (let i = 0; i < p.count; i++) mel[i] = lisse(3.4, 1.2, Math.hypot(p.getX(i), p.getZ(i) + .4) + KIT.fbm2(p.getX(i) * 1.3, p.getZ(i) * 1.3, 2) * .8);
+    const p = g.attributes.position, mel = new Float32Array(p.count); for (let i = 0; i < p.count; i++) mel[i] = lisse(3.0, 1.3, Math.hypot(p.getX(i) - NID.x, (p.getZ(i) - NID.z) * 1.15) + KIT.fbm2(p.getX(i) * 1.6, p.getZ(i) * 1.6, 2) * .7);
     g.setAttribute('aMelange', new THREE.BufferAttribute(mel, 1));
-    KIT.teinter(g, (x, y, z) => { const t = .55 + .45 * lisse(6.5, 1.5, Math.hypot(x, z)); return [t, t * .97, t * .93]; });
+    KIT.teinter(g, (x, y, z) => { const t = .5 + .5 * lisse(6.5, 1.8, Math.hypot(x, z - .3)); return [t, t * .96, t * .9]; });
     ajouter(new THREE.Mesh(g, matSol), 'sol').receiveShadow = true;
-    // abri : un rocher de grès creusé en demi-coquille derrière le nid
-    const matRoche = KIT.materiau({ texture: 'rf-gres-paroi', echelle: 2.2, strates: { couleurs: ['#ffffff', '#f6d6bc', '#dc9f7c', '#fff0d8'], periode: .5, inclinaison: [.03, .04], force: .4, ondulation: .3 }, dessus: { texture: 'rf-sable-sol', echelle: 1.8, seuil: .72, douceur: .12, bruit: .25 } });
-    const f = (x, y, z) => { let d = KIT.sd.ellipsoide(x, y - .2, z + 1.6, 3.4, 2.4, 2.0) + KIT.fbm3(x * .9, y * .9, z * .9, 3) * .25; const creux = KIT.sd.ellipsoide(x, y - .1, z + .4, 2.5, 1.9, 2.0); d = Math.max(d, -creux); return Math.max(d, -.15 - y); };
-    const ga = KIT.mailler(f, [-4, -.3, -4.2], [4, 2.9, 1.2], .12, { inverse: true, aoPortee: .7 });
-    const ma = ajouter(new THREE.Mesh(ga, matRoche), 'abri'); ma.castShadow = true; ma.receiveShadow = true;
-    // le nid
-    const matNid = KIT.materiau({ texture: 'rf-litiere-nid', echelle: .9, rugosite: 1, teinte: '#f6e2c0' });
-    const pts = Array.from({ length: 41 }, (_, i) => { const a = i / 40 * Math.PI * 2; const rr = 1.05 * (1 + KIT.bruit2(Math.cos(a) * 2, Math.sin(a) * 2) * .1); return { x: Math.cos(a) * rr, y: .02, z: -.4 + Math.sin(a) * rr * .85 }; });
-    const gn = KIT.tube(pts, (q) => .2 + .04 * Math.sin(q * 53), 8); const pn = gn.attributes.position; for (let i = 0; i < pn.count; i++) pn.setY(i, Math.max(0, pn.getY(i)) * .85);
-    gn.computeVertexNormals(); KIT.teinter(gn, (x, y) => { const t = .7 + .3 * clamp(y / .15); return [t, t, t]; });
-    const mn = ajouter(new THREE.Mesh(gn, matNid), 'nid'); mn.castShadow = true; mn.receiveShadow = true;
-    // cailloux, touffes, quelques dattes
+    // ─ le nid : trois brins tressés en couronne, un duvet bombé au milieu
+    const matNid = KIT.materiau({ texture: 'rf-litiere-nid', echelle: .8, rugosite: 1, teinte: '#ffe6b4', interieur: { couleur: '#ffc890', jour: .18, nuit: .4 } });
+    const gNid = [];
+    for (let b = 0; b < 3; b++) {
+      const pts = Array.from({ length: 121 }, (_, i) => { const a = i / 120 * Math.PI * 2, tw = a * 9 + b * 2.094; const rr = NID.r * (1 + KIT.bruit2(Math.cos(a) * 2, Math.sin(a) * 2) * .07) + Math.cos(tw) * .07; return { x: NID.x + Math.cos(a) * rr, y: .13 + Math.sin(tw) * .07, z: NID.z + Math.sin(a) * rr * .88 }; });
+      gNid.push(KIT.tube(pts, (q) => .1 + .02 * Math.sin(q * 71 + b), 7));
+    }
+    { const NA = 40, NR = 8, pos = [], idx = []; for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) { const a = i / NA * Math.PI * 2, t = j / NR; pos.push(NID.x + Math.cos(a) * t * NID.r * .95, .05 + .1 * (1 - t * t) + KIT.bruit2(Math.cos(a) * t * 4, Math.sin(a) * t * 4) * .02, NID.z + Math.sin(a) * t * NID.r * .84); }
+      for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a0 = j * (NA + 1) + i, b0 = a0 + 1, c0 = a0 + NA + 1, d0 = c0 + 1; idx.push(a0, b0, c0, b0, d0, c0); }
+      const gd = new THREE.BufferGeometry(); gd.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gd.setIndex(idx); gd.computeVertexNormals(); gNid.push(gd); }
+    const gN = KIT.fusionner(gNid); KIT.teinter(gN, (x, y) => { const t = .72 + .28 * clamp(y / .22); return [t, t, t]; });
+    const mn = ajouter(new THREE.Mesh(gN, matNid), 'nid'); mn.castShadow = true; mn.receiveShadow = true;
+    // ─ pierres chaudes : elles gardent la chaleur du jour et luisent doucement (plus fort la nuit)
+    const matChaud = new THREE.MeshStandardMaterial({ color: 0xd08048, roughness: .55, emissive: 0xff8a3a, emissiveIntensity: .35 }); jetables.push(matChaud);
+    const gPc = KIT.rocher({ graine: 77, sx: 1, sy: .7, sz: .85, rugosite: .12, facettes: 3, niveau: 2 }); const lPc = [];
+    for (const [px, py, pz] of PETITES) for (let q = 0; q < 3; q++) lPc.push(KIT.matrice(px + (q - 1) * .13, py - .27, pz + .12 + (q % 2) * .06, r() * 6, .07 + r() * .03));
+    for (let q = 0; q < 5; q++) { const a = 2.2 + q * .55; lPc.push(KIT.matrice(NID.x + Math.cos(a) * 1.45, .02, NID.z + Math.sin(a) * 1.25, r() * 6, .08 + r() * .04)); }
+    const mPc = ajouter(KIT.instances(gPc, matChaud, lPc, { ombre: false }), 'pierres-chaudes');
+    // ─ cailloux, bouquets d'herbes sèches, fleurs de sable
     const gC = KIT.rocher({ graine: 5, sx: 1, sy: .6, sz: .85, rugosite: .15, facettes: 3, niveau: 1 }); const lc = [];
-    for (let q = 0; q < 40; q++) { const a = r() * 6.28, d = r.entre(1.8, 5.5); const x = Math.cos(a) * d, z = Math.sin(a) * d; const sc = r.entre(.04, .16); lc.push(KIT.matrice(x, hauteur(x, z) - sc * .2, z, r() * 6.28, sc, sc * r.entre(.6, 1))); }
+    for (let q = 0; q < 46; q++) { const a = r() * 6.28, d = r.entre(1.9, 5.5); const x = Math.cos(a) * d, z = Math.sin(a) * d; const sc = r.entre(.04, .14); lc.push(KIT.matrice(x, hauteur(x, z) - sc * .2, z, r() * 6.28, sc, sc * r.entre(.6, 1))); }
     ajouter(KIT.instances(gC, matRoche, lc, { ombre: false }), 'cailloux');
-    const cH = KIT.carteBrins({ brins: 36, couleurs: ['#9a8050', '#ecd8a0'], largeur: 2.4, courbure: .9, graine: 21 });
-    const ph = []; for (let q = 0; q < 46; q++) { const a = r() * 6.28, d = r.entre(2.2, 6); const x = Math.cos(a) * d, z = Math.sin(a) * d; if (z < -1.5 && Math.abs(x) < 3.2) continue; ph.push({ x, y: hauteur(x, z) - .02, z, s: r.entre(.6, 1.2), r: r() * 6.28 }); }
-    ajouter(KIT.creerTouffes({ carte: cH, positions: ph, largeur: .7, hauteur: .5, souplesse: .8, nom: 'herbes' }));
-    const fruits = KIT.creerFruits({ max: 60, detail: 2 }); ajouter(fruits.mesh, 'fruits');
-    const bauge = KIT.creerBauge({ centre: { x: 2.1, y: .02, z: .9 }, rayon: .5, profondeur: .12, capacite: 10, types: ['datte', 'figue'], hauteur, places: 12, visuel: 2 });
-    ajouter(bauge.groupe, 'coupelle'); bauge.groupe.userData.bauge = true;
-    { const gb = KIT.tube(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283; return { x: 2.1 + Math.cos(a) * .55, y: .04, z: .9 + Math.sin(a) * .55 }; }), .07, 6); ajouter(new THREE.Mesh(gb, matRoche), 'bord-coupelle').castShadow = true; }
+    const cH = KIT.carteBrins({ brins: 40, couleurs: ['#a88a54', '#f2dca4'], largeur: 2.4, courbure: .7, epis: '#e8c27a', graine: 21 });
+    const ph = []; for (let q = 0; q < 26; q++) { const a = Math.PI * (1.1 + r() * .8), d = r.entre(2.1, 2.7); const x = Math.cos(a) * d * 1.05, z = -.25 + Math.sin(a) * d * .8; ph.push({ x, y: hauteur(x, z) - .02, z, s: r.entre(.8, 1.4), r: r() * 6.28 }); }
+    for (let q = 0; q < 18; q++) { const a = r() * 6.28, d = r.entre(3, 6); const x = Math.cos(a) * d, z = Math.sin(a) * d + 1; if (z < -.8) continue; ph.push({ x, y: hauteur(x, z) - .02, z, s: r.entre(.6, 1.1), r: r() * 6.28 }); }
+    ajouter(KIT.creerTouffes({ carte: cH, positions: ph, largeur: .75, hauteur: .6, souplesse: .5, nom: 'herbes-seches' }));
+    // ─ palmes posées contre la paroi, de chaque côté
+    { const tPal = cartePalme(THREE); const matP = KIT.materiauVegetal({ carte: tPal, souplesse: .02, translucide: .5, alphaTest: .4 }); jetables.push(matP); const gp = [];
+      for (const [x0, z0, phi, L] of [[-2.35, -1.2, 2.2, 1.9], [-2.0, -1.55, 1.9, 1.6], [2.3, -1.25, .95, 1.9], [2.05, -1.6, 1.2, 1.5]]) {
+        const pos = [], uv = [], idx = []; const n = 10; let px = x0, py = .02, pz = z0, e = 1.25;
+        for (let i = 0; i <= n; i++) { const f = i / n, w = .5 * Math.sin(Math.PI * Math.min(1, f * 1.1 + .05)); const sx = -Math.sin(phi), sz = Math.cos(phi);
+          for (const sg of [-1, 0, 1]) { pos.push(px + sx * w * sg, py + Math.abs(sg) * w * .25, pz + sz * w * sg); uv.push(.5 + sg * .5, f); }
+          px += Math.cos(e) * Math.cos(phi) * L / n; py += Math.sin(e) * L / n; pz += Math.cos(e) * Math.sin(phi) * L / n; e -= .09; }
+        for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) { const a = i * 3 + c; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
+        const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); gp.push(gg); }
+      const mp = ajouter(new THREE.Mesh(KIT.fusionner(gp), matP), 'palmes'); mp.castShadow = true; }
+    // ─ la vasque : un creux de pierre où l'eau goutte de la paroi
+    const VA = { x: -1.75, z: .55 };
+    { const gv = KIT.tube(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283; return { x: VA.x + Math.cos(a) * .42, y: .05, z: VA.z + Math.sin(a) * .36 }; }), (q) => .08 + .02 * Math.sin(q * 23), 7);
+      ajouter(new THREE.Mesh(gv, matRoche), 'vasque').castShadow = true;
+      const ge = new THREE.CircleGeometry(1, 28); ge.rotateX(-Math.PI / 2); ge.scale(.4, 1, .34); ge.translate(VA.x, .07, VA.z);
+      ajouter(KIT.creerEau({ geometrie: ge, couleur: 0x4a6a68, couleurFond: 0x8a6a4a, opacite: .75 }), 'eau'); }
+    const gouttes = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshStandardMaterial({ color: 0xbcd8e0, roughness: .05, transparent: true, opacity: .8 })); ajouter(gouttes, 'goutte');
+    // ─ fruits : dattes dans les niches, coupelle au bord du tapis
+    const fruits = KIT.creerFruits({ max: 80, detail: 2 }); ajouter(fruits.mesh, 'fruits');
+    for (const [px, py, pz] of PETITES.slice(0, 2)) for (let q = 0; q < 4; q++) fruits.ajouter(q % 2 ? 'datte' : 'figue', px + (q - 1.5) * .09 + .15, py - .28, pz + .02, 1.3);
+    const matArg = KIT.materiau({ texture: 'rf-argile-craquelee', echelle: .9, rugosite: .85, teinte: '#f0d4c0' }); jetables.push(matArg);
+    const bauge = KIT.creerBauge({ centre: { x: 1.85, y: .02, z: .85 }, rayon: .45, profondeur: .14, capacite: 10, types: ['datte', 'figue'], hauteur, places: 12, visuel: 3, cuvette: { materiau: matArg } });
+    ajouter(bauge.groupe, 'coupelle'); bauge.groupe.userData.bauge = true; bauge.remplir(.6);
     const ciel = KIT.creerCiel({}); ajouter(ciel.mesh);
     // places sur le nid, petit graphe
-    const places = []; for (let q = 0; q < 8; q++) { const a = q / 8 * 6.283; places.push({ x: Math.cos(a) * .55, y: .04, z: -.4 + Math.sin(a) * .45 }); } places.push({ x: 0, y: .02, z: -.4 });
-    const nav = KIT.creerGraphe(); const c0 = nav.point({ x: 0, y: .02, z: .9 }, 'porte');
-    const anneau = []; for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283 + .3; const x = Math.cos(a) * 2.6, z = .2 + Math.sin(a) * 2.2; anneau.push(nav.point({ x, y: hauteur(x, z), z }, 'sol')); }
+    const places = []; for (let q = 0; q < 8; q++) { const a = q / 8 * 6.283; places.push({ x: NID.x + Math.cos(a) * .55, y: .12, z: NID.z + Math.sin(a) * .45 }); } places.push({ x: NID.x, y: .14, z: NID.z });
+    const nav = KIT.creerGraphe(); const c0 = nav.point({ x: 0, y: .02, z: 1.0 }, 'porte');
+    const anneau = []; for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283 + .3; const x = Math.cos(a) * 2.2, z = .5 + Math.sin(a) * 1.5; anneau.push(nav.point({ x, y: hauteur(x, z), z }, 'sol')); }
     anneau.forEach((id, q) => { nav.relier(id, anneau[(q + 1) % 6], 'walk'); if (q % 2 === 0) nav.relier(id, c0, 'walk'); });
     const tableAmb = KIT.ambiances([
-      { h: 0.0, soleilCouleur: '#ffd6a8', soleilIntensite: 1.7, cielHaut: '#3a2e2c', cielZenith: '#120d0b', cielHorizon: '#2a1e18', cielBas: '#3a2a20', hemiIntensite: .22, brumeCouleur: '#140f0c', brumeDensite: .02, expo: 1.1, nuit: 1 },
-      { h: 0.25, soleilCouleur: '#ffcfa0', soleilIntensite: 1.8, cielHaut: '#8a7a70', cielZenith: '#4a3a34', cielHorizon: '#a08070', cielBas: '#806048', hemiIntensite: .5, brumeCouleur: '#6a5040', brumeDensite: .015, expo: 1, nuit: .3 },
-      { h: 0.5, soleilCouleur: '#fff0dc', soleilIntensite: 2.4, cielHaut: '#b0a498', cielZenith: '#6a5a50', cielHorizon: '#c0a890', cielBas: '#a08060', hemiIntensite: .62, brumeCouleur: '#9a8470', brumeDensite: .012, expo: .95, nuit: 0 },
-      { h: 0.78, soleilCouleur: '#ffbf80', soleilIntensite: 2.0, cielHaut: '#8a6e60', cielZenith: '#4a3430', cielHorizon: '#b07858', cielBas: '#7a5440', hemiIntensite: .45, brumeCouleur: '#6a4838', brumeDensite: .015, expo: 1, nuit: .2 },
+      { h: 0.0, soleilCouleur: '#ffc890', soleilIntensite: 1.05, cielHaut: '#4a3426', cielZenith: '#140d0a', cielHorizon: '#2e1e16', cielBas: '#4a3020', hemiIntensite: .24, brumeCouleur: '#1a110c', brumeDensite: .02, expo: 1.15, nuit: 1 },
+      { h: 0.25, soleilCouleur: '#ffcf9a', soleilIntensite: 1.9, cielHaut: '#9a826e', cielZenith: '#4a3a34', cielHorizon: '#b08870', cielBas: '#8a6448', hemiIntensite: .55, brumeCouleur: '#6a5040', brumeDensite: .014, expo: 1.02, nuit: .3 },
+      { h: 0.5, soleilCouleur: '#fff0dc', soleilIntensite: 2.4, cielHaut: '#c0ab98', cielZenith: '#6a5a50', cielHorizon: '#c8a890', cielBas: '#a88060', hemiIntensite: .62, brumeCouleur: '#9a8470', brumeDensite: .012, expo: .96, nuit: 0 },
+      { h: 0.78, soleilCouleur: '#ffb874', soleilIntensite: 2.1, cielHaut: '#9a7462', cielZenith: '#4a3430', cielHorizon: '#b87858', cielBas: '#8a5a40', hemiIntensite: .48, brumeCouleur: '#6a4838', brumeDensite: .014, expo: 1, nuit: .2 },
     ]);
-    // la lumière vient toujours d'en haut à gauche, devant (le projecteur du coin)
-    const dir = new THREE.Vector3(-.45, .8, .55).normalize();
+    const dir = new THREE.Vector3(-.5, .78, .45).normalize();
     function ambiance(h) { const a = tableAmb(h); a.soleilDir = dir.clone(); return a; }
-    let temps = 0;
+    let temps = 0, tg = 0;
     return {
-      racine, village: 'refuge', nom: 'Le refuge', hauteur, bornes: { x0: -3.6, x1: 3.6, z0: -1.4, z1: 3.2 }, obstacles: [{ x: 2.1, z: .9, r: .6 }],
-      nav, cellules: [{ id: 'nid', nom: 'Le nid', etage: 0, famille: null, entree: c0, centre: { x: 0, y: .3, z: -.4 }, rayon: 1.15, sol: .02, places, capacite: places.length, bornes: { x0: -1, x1: 1, y0: 0, y1: 1, z0: -1.2, z1: .4 } }],
+      racine, village: 'refuge', nom: 'Le refuge', hauteur, bornes: { x0: -2.6, x1: 2.6, z0: -1.4, z1: 2.4 }, obstacles: [{ x: 1.85, z: .85, r: .55 }, { x: VA.x, z: VA.z, r: .5 }],
+      nav, cellules: [{ id: 'nid', nom: 'Le nid', etage: 0, famille: null, entree: c0, centre: { x: NID.x, y: .35, z: NID.z }, rayon: 1.15, sol: .1, places, capacite: places.length, bornes: { x0: -1, x1: 1, y0: 0, y1: 1, z0: -1.2, z1: .5 } }],
       bauge, agres: [], sources: [], fruits, coupe() {}, plan: null,
-      cameras: { village: { position: { x: 0, y: 3.2, z: 7.5 }, cible: { x: 0, y: .3, z: 0 }, fov: 34 }, bauge: { position: { x: 2.6, y: 1.8, z: 3.6 }, cible: { x: 2.1, y: 0, z: .9 }, fov: 34 } },
-      ombre: { centre: { x: 0, y: .5, z: 0 }, rayon: 6 }, ambiance, ciel, accent: '#c8814a',
-      animer(dt, t, h) { temps = t ?? temps + (dt || 0); KIT.u.temps.value = temps; if (!KIT.u.vent.value) KIT.u.vent.value = new THREE.Vector2(.2, .1); KIT.u.vent.value.set(.15 + .1 * Math.sin(temps * .3), .08); if (h !== undefined) { const a = ambiance(h); ciel.regler(a); KIT.u.nuit.value = a.nuit; } bauge.animer(Math.min(dt || 0, .1)); },
-      detruire() { racine.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); racine.removeFromParent(); },
+      cameras: { village: { position: { x: 0, y: 2.6, z: 6.8 }, cible: { x: 0, y: .5, z: -.3 }, fov: 36 }, bauge: { position: { x: 2.4, y: 1.6, z: 3.2 }, cible: { x: 1.85, y: 0, z: .85 }, fov: 34 } },
+      ombre: { centre: { x: 0, y: .6, z: -.3 }, rayon: 5 }, ambiance, ciel, accent: '#c8814a',
+      lumiere: { lueurs: [{ x: NID.x, y: .7, z: NID.z + .3, portee: 2.6, couleur: [1, .66, .36] }, { x: -1.6, y: 1.0, z: -1.6, portee: 1.6, couleur: [1, .58, .3] }, { x: 1.5, y: 1.2, z: -1.6, portee: 1.6, couleur: [1, .58, .3] }] },
+      animer(dt, t, h) {
+        dt = Math.min(dt || 0, .1); temps = t ?? temps + dt; KIT.u.temps.value = temps;
+        if (!KIT.u.vent.value) KIT.u.vent.value = new THREE.Vector2(.1, .05); KIT.u.vent.value.set(.08 + .05 * Math.sin(temps * .3), .04);
+        let nuit = 0; if (h !== undefined) { const a = ambiance(h); ciel.regler(a); KIT.u.nuit.value = a.nuit; nuit = a.nuit; }
+        matChaud.emissiveIntensity = .3 + .9 * nuit + .06 * Math.sin(temps * 1.3);
+        // une goutte tombe de la paroi dans la vasque, toutes les trois secondes
+        tg = (tg + dt) % 3; const f = Math.min(1, tg / .55); gouttes.position.set(VA.x - .05, 1.05 - f * f * 1.0, VA.z - .3); gouttes.visible = tg < .55;
+        bauge.animer(dt);
+      },
+      detruire() { racine.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const m of jetables) m.dispose && m.dispose(); racine.removeFromParent(); },
     };
   }
   RF.decors.refuge = { creer: creerRefuge, nom: 'Le refuge' };

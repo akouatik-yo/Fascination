@@ -13,6 +13,7 @@ maj : 18/12/2026 23:44 (Paris)
 - **Aquarêve livré** (18/12 13 h 30) : autonome 2,27 Mo poussé ; briques `aquarelle/` et `inclinaison/`.
 - 18/12 16 h : Aquarêve et Arachnofolies livrés ; aucun agent en cours. Attendre les retours du commanditaire (exploration en profondeur des deux modules) et le prochain module.
 - **Refuge vivant livré** (18/12 23 h 25) : autonome 8,2 Mo poussé (553b024) ; aucun agent en cours.
+- 18/12 23 h 45 : Refuge vivant livré, premiers essais du commanditaire très positifs ; aucun agent en cours. Attendre ses retours et le prochain module.
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état

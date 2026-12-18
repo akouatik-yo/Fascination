@@ -56,6 +56,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Les agents ne lisent pas le profil du commanditaire.
 - Le commanditaire suit lui-même le budget.
 - Tâches en arrière-plan : 2 heures au plus ; une attente plus longue (ex. levée de quota) se programme moins de 2 h avant l'heure visée.
+- Gros module reconstruit (ex. Refuge vivant) : analyse, puis vague 1 (6 agents sur bouchons et contrats), vague 2 (intégration), vague 3 (finitions), assemblage final par l'agent interface. Reprendre les mêmes agents à chaque vague ; relire chaque planche et renvoyer aussitôt ce qui ne va pas.
 - Après une limite d'utilisation, relancer chaque agent interrompu par SendMessage : il reprend où il s'était arrêté.
 
 ## 6. Génération d'images (Codex, compte ChatGPT du commanditaire)

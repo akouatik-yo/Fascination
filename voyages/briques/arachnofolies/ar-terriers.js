@@ -57,17 +57,17 @@ const TERRIERS = (() => {
       this.S = [x0, g0 - 3, 0];
       // terrier oblique et un peu sinueux (15 à 25 cm), qui s'élargit en chambre au fond
       this.sousP = [this.S, [x0 + 3, g0 - 48, 0], [x0 + 22, g0 - 108, 0], [x0 + 26, g0 - 172, 0]];
-      this.rT = 5.6;
+      this.rT = 5.6; this.rS = 6.0; // rayons (mm) : terrier ≈ 11 mm, chaussette ≈ 12 mm de diamètre
       // chaussette : couchée sur le sol vers le haut de la pente, puis appuyée contre la base d'une touffe
       this.touffe = [x0 - 66, 0, 4]; this.touffe[1] = this.yg(this.touffe[0]);
       this.aer = []; this.nCouche = 20;
       for (let i = 0; i <= 30; i++) {
         const u = i / 30;
-        if (i <= this.nCouche) { const x = x0 - 5 - 52 * (u / (this.nCouche / 30)); this.aer.push([x, this.yg(x) + this.rT * 0.62 + Math.sin(u * 7) * 0.6, 2]); }
-        else { const k = (i - this.nCouche) / (30 - this.nCouche), b = this.aer[this.nCouche], x = b[0] - 9 * k - 2 * k * k, y = b[1] + 26 * Math.sin(k * PI / 2) + 2 * k; this.aer.push([x, y, 2 + k * 3]); }
+        if (i <= this.nCouche) { const x = x0 - 5 - 62 * (u / (this.nCouche / 30)); this.aer.push([x, this.yg(x) + this.rT * 0.62 + Math.sin(u * 7) * 0.6, 2]); }
+        else { const k = (i - this.nCouche) / (30 - this.nCouche), b = this.aer[this.nCouche], x = b[0] - 11 * k - 5 * k * k, y = b[1] + 19 * Math.sin(k * PI * 0.62); this.aer.push([x, y, 2 + k * 3]); } // relevée contre la touffe, le bout retombe
       }
       // grains de terre et débris collés sur la chaussette
-      this.grains = []; for (let i = 0; i < 620; i++) this.grains.push([R(), (R() - 0.5) * 2, 0.3 + R() * R() * 1.4, R() < 0.12 ? 2 : R() < 0.5 ? 1 : 0, R() * TAU]);
+      this.grains = []; for (let i = 0; i < 1500; i++) this.grains.push([R(), (R() - 0.5) * 2, 0.12 + R() * R() * R() * 1.3, 0, R() * TAU]);
       // herbe et mousse au sommet du talus ; touffe contre laquelle s'appuie la chaussette
       this.herbes = []; for (let i = 0; i < 70; i++) { const x = -190 + R() * 330; if (Math.abs(x - this.touffe[0]) < 8) continue; this.herbes.push({ x, z: (R() - 0.5) * 30, h: 12 + R() * 45, a: (R() - 0.5) * 0.7, k: 0.6 + R() * 0.6, ep: 0.7 + R() * 0.9 }); }
       for (let i = 0; i < 16; i++) this.herbes.push({ x: this.touffe[0] + (R() - 0.5) * 7, z: -3 + R() * 10, h: 35 + R() * 45, a: (R() - 0.5) * 0.9, k: 0.5 + R() * 0.5, ep: 1.1 + R() * 0.9, base: true });
@@ -110,7 +110,7 @@ const TERRIERS = (() => {
     }
     surChaussette(x) { const xa = this.aer[0][0], xb = this.aer[this.nCouche][0]; return x <= xa + 2 && x >= xb - 2; } // partie couchée
     // hauteur où marche une proie : le sol, ou le dessus de la chaussette
-    marche(x) { if (this.surChaussette(x)) { let best = this.aer[0]; for (const a of this.aer.slice(0, this.nCouche + 1)) if (Math.abs(a[0] - x) < Math.abs(best[0] - x)) best = a; return best[1] + this.rT * 0.95; } return this.yg(x); }
+    marche(x) { if (this.surChaussette(x)) { let best = this.aer[0]; for (const a of this.aer.slice(0, this.nCouche + 1)) if (Math.abs(a[0] - x) < Math.abs(best[0] - x)) best = a; return best[1] + this.rS * 0.8; } return this.yg(x); }
     toucher(sx, sy) {
       const d = this.cam.rayon(sx, sy), p = this.cam.p, t = -p[2] / (d[2] || 1e-6), x = p[0] + d[0] * t, y = p[1] + d[1] * t;
       if (Math.abs(y - this.marche(x)) > 30) return;
@@ -230,19 +230,25 @@ const TERRIERS = (() => {
         ARN.fondPlan(g, cam, im, { cx: M.x0, haut: this.yg(M.x0) - M.pente * 0 + M.sol * H, z: 0, largeur: M.largeur }, this.dpr);
       }
       if (nuit) { g.fillStyle = 'rgba(4,8,22,0.55)'; g.fillRect(0, 0, w, h); }
-      // cavité du terrier, vue en coupe, tapissée de soie
-      const gauche = [], droite = [];
-      for (let i = 0; i <= 40; i++) { const s = i / 40, c = this.chemin(s), n = [-c.T[1], c.T[0], 0]; cam.proj(...V.madd(c.c, n, c.r), o); cam.proj(...V.madd(c.c, n, -c.r), q); gauche.push([o.x, o.y]); droite.push([q.x, q.y]); }
-      g.beginPath(); gauche.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); for (let i = droite.length - 1; i >= 0; i--) g.lineTo(droite[i][0], droite[i][1]); g.closePath();
-      { // la coupe passe par l'axe du tube : on voit la paroi de soie du fond, feutrée, ombrée sur les bords
-        const c0 = cam.proj(...this.chemin(0.5).c, {}), n0 = this.chemin(0.5), nn = [-n0.T[1], n0.T[0], 0], e = cam.proj(...V.madd(n0.c, nn, n0.r), {});
+      // cavité du terrier, vue en coupe : parois irrégulières, soie brune collée de terre (pas un tube lisse)
+      const gauche = [], droite = [], NS = 60;
+      for (let i = 0; i <= NS; i++) { const s = i / NS, c = this.chemin(s), n = [-c.T[1], c.T[0], 0], kg = 1 + 0.2 * bruit2(s * 14, 1.7) + 0.06 * bruit2(s * 60, 4), kd = 1 + 0.2 * bruit2(s * 14, 6.3) + 0.06 * bruit2(s * 60, 8);
+        cam.proj(...V.madd(c.c, n, c.r * kg), o); cam.proj(...V.madd(c.c, n, -c.r * kd), q); gauche.push([o.x, o.y]); droite.push([q.x, q.y]); }
+      const tracerCavite = () => { g.beginPath(); gauche.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); for (let i = droite.length - 1; i >= 0; i--) g.lineTo(droite[i][0], droite[i][1]); g.closePath(); };
+      tracerCavite();
+      { const c0 = cam.proj(...this.chemin(0.5).c, {}), n0 = this.chemin(0.5), nn = [-n0.T[1], n0.T[0], 0], e = cam.proj(...V.madd(n0.c, nn, n0.r), {});
         const gx = g.createLinearGradient(e.x, e.y, 2 * c0.x - e.x, 2 * c0.y - e.y);
-        gx.addColorStop(0, nuit ? '#141418' : '#2e2218'); gx.addColorStop(0.2, nuit ? '#3a3c46' : '#6e6252'); gx.addColorStop(0.5, nuit ? '#4c505c' : '#8e8370'); gx.addColorStop(0.8, nuit ? '#3a3c46' : '#6a5e4e'); gx.addColorStop(1, nuit ? '#141418' : '#2c2016');
+        gx.addColorStop(0, nuit ? '#0c0c10' : '#1c130c'); gx.addColorStop(0.3, nuit ? '#262830' : '#3e3024'); gx.addColorStop(0.5, nuit ? '#30333c' : '#56463a'); gx.addColorStop(0.7, nuit ? '#262830' : '#3c2e22'); gx.addColorStop(1, nuit ? '#0c0c10' : '#1a120b');
         g.fillStyle = gx; g.fill(); }
-      g.save(); g.clip(); const R2 = alea(31); g.strokeStyle = nuit ? 'rgba(170,180,210,0.25)' : 'rgba(245,238,222,0.3)'; g.lineWidth = 0.5; g.beginPath();
-      for (let i = 0; i < 260; i++) { const s = R2(), c = this.chemin(s), n = [-c.T[1], c.T[0], 0], a = (R2() - 0.5) * 2, p0 = V.madd(c.c, n, a * c.r), p1 = V.madd(V.madd(c.c, c.T, 4 + R2() * 8), n, (a + (R2() - 0.5) * 0.6) * c.r); cam.proj(...p0, o); cam.proj(...p1, q); g.moveTo(o.x, o.y); g.lineTo(q.x, q.y); }
+      g.save(); g.clip(); const R2 = alea(31);
+      // grains de terre pris dans la soie de la paroi, voile de soie brunâtre, quelques fils
+      for (let i = 0; i < 520; i++) { const s = R2(), c = this.chemin(s), n = [-c.T[1], c.T[0], 0], p0 = V.madd(c.c, n, (R2() - 0.5) * 2.1 * c.r); cam.proj(...p0, o); const r = Math.max(0.4, (0.15 + R2() * R2() * 0.7) * o.s);
+        g.fillStyle = R2() < 0.55 ? 'rgba(14,9,5,0.5)' : 'rgba(' + (110 + 50 * R2() | 0) + ',' + (84 + 40 * R2() | 0) + ',' + (56 + 30 * R2() | 0) + ',0.55)'; g.beginPath(); g.ellipse(o.x, o.y, r, r * 0.7, R2() * 3, 0, TAU); g.fill(); }
+      g.strokeStyle = nuit ? 'rgba(170,180,210,0.14)' : 'rgba(220,206,180,0.16)'; g.lineWidth = 0.5; g.beginPath();
+      for (let i = 0; i < 180; i++) { const s = R2(), c = this.chemin(s), n = [-c.T[1], c.T[0], 0], a = (R2() - 0.5) * 2, p0 = V.madd(c.c, n, a * c.r), p1 = V.madd(V.madd(c.c, c.T, 3 + R2() * 7), n, (a + (R2() - 0.5) * 0.7) * c.r); cam.proj(...p0, o); cam.proj(...p1, q); g.moveTo(o.x, o.y); g.lineTo(q.x, q.y); }
       g.stroke(); g.restore();
-      for (const side of [gauche, droite]) for (let k = 0; k < 4; k++) { g.beginPath(); side.forEach((p, i) => { const j = (h2(i, k) - 0.5) * 1.4; i ? g.lineTo(p[0] + j, p[1]) : g.moveTo(p[0] + j, p[1]); }); g.strokeStyle = nuit ? 'rgba(170,180,210,0.35)' : 'rgba(236,226,206,' + (0.5 - k * 0.1) + ')'; g.lineWidth = 0.6; g.stroke(); }
+      // la soie coupée : un liseré brun pâle, irrégulier, de chaque côté
+      for (const side of [gauche, droite]) for (let k = 0; k < 3; k++) { g.beginPath(); side.forEach((p, i) => { const j = (h2(i, k + 7) - 0.5) * 1.2; i ? g.lineTo(p[0] + j, p[1] + j * 0.3) : g.moveTo(p[0] + j, p[1]); }); g.strokeStyle = nuit ? 'rgba(150,160,190,0.25)' : 'rgba(196,176,146,' + (0.38 - k * 0.1) + ')'; g.lineWidth = 0.6; g.stroke(); }
       // herbe du sommet du talus (premier plan)
       // la touffe contre laquelle s'appuie la chaussette est derrière elle ; le reste de l'herbe passe devant
       const herbe = (g, hb) => { const y = this.yg(hb.x), p = P(hb.x, y, hb.z), t = P(hb.x + Math.sin(hb.a) * hb.h, y + Math.cos(hb.a) * hb.h, hb.z);
@@ -255,40 +261,65 @@ const TERRIERS = (() => {
         g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(lerp(p.x, t.x, 0.3), lerp(p.y, t.y, 0.6), t.x, t.y); g.stroke(); }
     }
     dessinerChaussette(ctx) {
-      const cam = this.cam, nuit = this.reg.nuit, o = {}, q = {}, A = this.aer;
-      const pts = [this.S, ...A], haut = [], bas = [];
-      for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], T = V.norm(V.sub(b, a)), n = [-T[1], T[0], 0], fin = pts.length - 1 - i, r = this.rT * (fin === 0 ? 0.3 : fin === 1 ? 0.62 : fin === 2 ? 0.82 : fin === 3 ? 0.94 : 1);
-        cam.proj(...V.madd(pts[i], n, r), o); cam.proj(...V.madd(pts[i], n, -r), q); haut.push([o.x, o.y]); bas.push([q.x, q.y]); }
-      const end = cam.proj(...A[A.length - 1], {});
-      // ombre portée sur le talus
-      ctx.beginPath(); bas.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] + 2) : ctx.moveTo(p[0], p[1] + 2)); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 4; ctx.stroke();
-      ctx.beginPath(); haut.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));  for (let i = bas.length - 1; i >= 0; i--) ctx.lineTo(bas[i][0], bas[i][1]); ctx.closePath();
-      const c0 = cam.proj(...this.S, {}), gr = ctx.createLinearGradient(0, c0.y - this.rT * c0.s, 0, c0.y + this.rT * c0.s);
-      gr.addColorStop(0, nuit ? 'rgba(90,96,110,0.82)' : 'rgba(150,126,94,0.86)'); gr.addColorStop(0.28, nuit ? 'rgba(110,116,130,0.82)' : 'rgba(178,156,120,0.86)'); gr.addColorStop(0.6, nuit ? 'rgba(60,60,70,0.82)' : 'rgba(112,88,60,0.88)'); gr.addColorStop(1, nuit ? 'rgba(24,24,30,0.9)' : 'rgba(54,40,26,0.92)');
+      // chaussette : tube de soie souple, un peu affaissé, plus large que l'araignée, couvert de grains de terre et de débris
+      // végétaux qui la camouflent ; elle sort du terrier sans rupture (son pied commence dans la cavité).
+      const cam = this.cam, nuit = this.reg.nuit, o = {}, q = {}, A = this.aer, rS = this.rS;
+      const brut = [this.chemin(0.07).c, this.chemin(0.025).c, this.S, ...A], pts = [];
+      for (let i = 0; i < brut.length - 1; i++) for (let k = 0; k < 2; k++) pts.push(V.lerp(brut[i], brut[i + 1], k / 2)); pts.push(brut[brut.length - 1]);
+      const n = pts.length, haut = [], bas = [], cadre = [];
+      for (let i = 0; i < n; i++) {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], T = V.norm(V.sub(b, a)); let nn = [-T[1], T[0], 0]; if (nn[1] < 0) nn = [-nn[0], -nn[1], 0];
+        const fin = n - 1 - i, kf = fin < 6 ? [0.25, 0.55, 0.75, 0.88, 0.95, 0.99][fin] : 1, pied = i < 6 ? 0.82 + 0.03 * i : 1;
+        const couche = Math.abs(T[1]) < 0.6, kb = 1 + 0.14 * bruit2(i * 0.31, 2.2) + 0.05 * bruit2(i * 1.7, 5), kh = (couche ? 0.78 : 1) * (1 + 0.14 * bruit2(i * 0.31, 7.4) + 0.05 * bruit2(i * 1.9, 9));
+        const P1 = V.madd(pts[i], nn, rS * kf * pied * kh), P2 = V.madd(pts[i], nn, -rS * kf * pied * kb);
+        cam.proj(...P1, o); cam.proj(...P2, q); haut.push([o.x, o.y]); bas.push([q.x, q.y]); cadre.push({ p: pts[i], T, nn, r: rS * kf * pied });
+      }
+      this._chaussette = cadre;
+      const contour = () => { ctx.beginPath(); haut.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); for (let i = n - 1; i >= 0; i--) ctx.lineTo(bas[i][0], bas[i][1]); ctx.closePath(); };
+      // ombre de contact sur le sol
+      ctx.beginPath(); bas.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] + 1.5) : ctx.moveTo(p[0], p[1] + 1.5)); ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 3; ctx.stroke();
+      contour();
+      const c0 = cam.proj(...this.S, {}), gr = ctx.createLinearGradient(0, c0.y - rS * c0.s, 0, c0.y + rS * c0.s);
+      if (nuit) { gr.addColorStop(0, 'rgba(70,72,82,0.96)'); gr.addColorStop(0.5, 'rgba(42,42,50,0.97)'); gr.addColorStop(1, 'rgba(18,18,22,0.98)'); }
+      else { gr.addColorStop(0, 'rgb(104,80,58)'); gr.addColorStop(0.35, 'rgb(84,62,44)'); gr.addColorStop(0.75, 'rgb(56,40,28)'); gr.addColorStop(1, 'rgb(36,25,17)'); }
       ctx.fillStyle = gr; ctx.fill();
-      ctx.save(); ctx.clip();
-      // grains de terre et débris collés sur la soie
-      for (const g of this.grains) { const i = g[0] * (pts.length - 1), k = i | 0, u = i - k, a = pts[k], b = pts[Math.min(pts.length - 1, k + 1)], p = V.lerp(a, b, u), T = V.norm(V.sub(b, a)), n = [-T[1], T[0], 0];
-        cam.proj(...V.madd(p, n, g[1] * this.rT * 0.95), o); const r = g[2] * o.s * 0.7;
-        ctx.fillStyle = g[3] === 2 ? (nuit ? 'rgba(80,90,80,0.8)' : 'rgba(96,110,60,0.85)') : g[3] === 1 ? (nuit ? 'rgba(60,56,52,0.8)' : 'rgba(92,70,46,0.85)') : (nuit ? 'rgba(120,120,130,0.7)' : 'rgba(170,150,120,0.8)');
-        ctx.beginPath(); ctx.ellipse(o.x, o.y, r, r * 0.7, g[4], 0, TAU); ctx.fill(); }
-      // fibres de soie visibles entre les grains
-      ctx.strokeStyle = nuit ? 'rgba(180,190,220,0.18)' : 'rgba(240,232,214,0.22)'; ctx.lineWidth = 0.5; ctx.beginPath();
-      for (let i = 0; i < 160; i++) { const u0 = h2(i, 1), k = (u0 * (pts.length - 2)) | 0, a = pts[k], b = pts[k + 1], T = V.norm(V.sub(b, a)), n = [-T[1], T[0], 0], v = (h2(i, 2) - 0.5) * 1.8;
-        cam.proj(...V.madd(a, n, v * this.rT), o); cam.proj(...V.madd(V.madd(a, T, 6 + h2(i, 3) * 8), n, (v + (h2(i, 4) - 0.5) * 0.5) * this.rT), q); ctx.moveTo(o.x, o.y); ctx.lineTo(q.x, q.y); }
-      ctx.stroke();
-      ctx.restore();
-      // liseré clair sur le dessus (soie mise à nu)
-      ctx.beginPath(); haut.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = nuit ? 'rgba(170,180,210,0.3)' : 'rgba(240,226,196,0.45)'; ctx.lineWidth = 0.8; ctx.stroke();
+      // grains : terre de la photo (bruns, ocres), quelques graviers gris, brins de mousse ; ils débordent un peu du contour
+      const pal = nuit ? [[40, 40, 46], [60, 60, 68], [80, 80, 90], [30, 30, 34]] : [[38, 26, 18], [52, 36, 24], [66, 47, 32], [84, 61, 41], [104, 78, 54], [58, 40, 27], [128, 104, 78], [70, 72, 44]];
+      const grain = (u, v, r, cl, rot) => { const f = u * (n - 1), k = Math.min(n - 2, f | 0), m = f - k, c = cadre[k], p = V.lerp(c.p, cadre[k + 1].p, m);
+        cam.proj(...V.madd(p, c.nn, v * c.r), o); const rr = Math.max(0.4, r * o.s); ctx.fillStyle = cl; ctx.beginPath(); ctx.ellipse(o.x, o.y, rr, rr * 0.72, rot, 0, TAU); ctx.fill(); return o; };
+      ctx.save(); contour(); ctx.clip();
+      for (const gq of this.grains) { const cl = pal[(gq[4] * 997 | 0) % pal.length]; grain(gq[0], gq[1] * 0.98, gq[2], 'rgba(' + cl.join(',') + ',0.9)', gq[4]); }
+      // moucheture fine (texture de terre) : points d'un pixel
+      for (let i = 0; i < 1800; i++) { const f = h2(i, 51) * (n - 1), k = Math.min(n - 2, f | 0), c = cadre[k]; cam.proj(...V.madd(V.lerp(c.p, cadre[k + 1].p, f - k), c.nn, (h2(i, 52) - 0.5) * 2 * c.r), o);
+        ctx.fillStyle = h2(i, 53) < 0.5 ? 'rgba(20,13,8,0.5)' : 'rgba(150,120,86,0.4)'; ctx.fillRect(o.x, o.y, 1, 1); }
+      // modelé : dessus éclairé, dessous dans l'ombre
+      ctx.globalCompositeOperation = 'multiply'; ctx.strokeStyle = nuit ? 'rgba(10,10,14,0.5)' : 'rgba(30,20,12,0.45)'; ctx.lineWidth = rS * c0.s * 0.7;
+      ctx.beginPath(); bas.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+      // soie à nu par endroits : voile gris clair fibreux
+      ctx.strokeStyle = nuit ? 'rgba(170,180,210,0.16)' : 'rgba(214,202,182,0.2)'; ctx.lineWidth = 0.5; ctx.beginPath();
+      for (let i = 0; i < 70; i++) { const u0 = h2(i, 1) * 0.95, k = (u0 * (n - 2)) | 0, c = cadre[k], v = (h2(i, 2) - 0.5) * 1.6;
+        cam.proj(...V.madd(c.p, c.nn, v * c.r), o); cam.proj(...V.madd(V.madd(c.p, c.T, 2 + h2(i, 3) * 5), c.nn, (v + (h2(i, 4) - 0.5) * 0.4) * c.r), q); ctx.moveTo(o.x, o.y); ctx.lineTo(q.x, q.y); }
+      ctx.stroke(); ctx.restore();
+      // grains en saillie sur le bord (silhouette irrégulière) et débris végétaux collés (brins secs, mousse)
+      for (let i = 0; i < 220; i++) { const u = h2(i, 21), v = (h2(i, 22) < 0.5 ? -1 : 1) * (0.9 + 0.12 * h2(i, 23)), cl = pal[(i * 7) % pal.length]; grain(u, v, 0.2 + 0.45 * h2(i, 24) * h2(i, 25), 'rgba(' + cl.join(',') + ',0.95)', i); }
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 18; i++) { const u = h2(i, 31) * 0.96, f = u * (n - 1), k = Math.min(n - 2, f | 0), c = cadre[k], v = (h2(i, 32) - 0.5) * 1.9, a = h2(i, 33) * PI, L = 2.5 + 5 * h2(i, 34);
+        const p = V.madd(c.p, c.nn, v * c.r), d = [Math.cos(a) * c.T[0] - Math.sin(a) * c.nn[0], Math.cos(a) * c.T[1] - Math.sin(a) * c.nn[1], 0];
+        cam.proj(...V.madd(p, d, -L / 2), o); cam.proj(...V.madd(p, d, L / 2), q); const t = h2(i, 35);
+        ctx.strokeStyle = nuit ? 'rgba(80,84,90,0.8)' : t < 0.4 ? 'rgba(142,122,84,0.85)' : t < 0.7 ? 'rgba(100,76,50,0.9)' : 'rgba(82,92,44,0.9)'; ctx.lineWidth = Math.max(0.6, (0.3 + 0.4 * h2(i, 36)) * o.s);
+        ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+    }
+    dessinerFente(ctx) {
+      const cam = this.cam, rS = this.rS;
       // fente découpée pour faire entrer la proie
-      if (this.fente) { const c = this.chemin(this.fente.s), n = this.haut(c), l = this.fente.l, a = cam.proj(...V.madd(V.madd(c.c, n, this.rT * 0.9), c.T, -l / 2), {}), b = cam.proj(...V.madd(V.madd(c.c, n, this.rT * 0.9), c.T, l / 2), {});
+      if (this.fente) { const c = this.chemin(this.fente.s), n = this.haut(c), l = this.fente.l, a = cam.proj(...V.madd(V.madd(c.c, n, rS * 0.72), c.T, -l / 2), {}), b = cam.proj(...V.madd(V.madd(c.c, n, rS * 0.72), c.T, l / 2), {});
         ctx.strokeStyle = 'rgba(15,10,6,0.9)'; ctx.lineWidth = Math.max(1, 0.9 * a.s); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
     }
     dessinerCrocs(ctx) {
       if (this.crocs <= 0.02 || this.s >= 0) return;
       const c = this.chemin(this.s), n = this.haut(c), cam = this.cam;
       for (const sd of [-1.2, 1.2]) {
-        const base = V.madd(V.madd(c.c, n, this.rT * 0.6), c.T, sd), tip = V.madd(base, n, 3.2 * this.crocs + 1), mid = V.madd(V.madd(base, n, 2 * this.crocs), c.T, sd * 0.6);
+        const base = V.madd(V.madd(c.c, n, this.rT * 0.55), c.T, sd), tip = V.madd(base, n, 3.4 * this.crocs + 1.6), mid = V.madd(V.madd(base, n, 2 * this.crocs), c.T, sd * 0.6);
         const a = cam.proj(...base, {}), m = cam.proj(...mid, {}), b = cam.proj(...tip, {});
         ctx.strokeStyle = '#1a0e08'; ctx.lineWidth = Math.max(1.2, 1.0 * a.s); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(m.x, m.y, b.x, b.y); ctx.stroke();
         ctx.strokeStyle = 'rgba(200,120,90,0.5)'; ctx.lineWidth = Math.max(0.5, 0.3 * a.s); ctx.stroke();
@@ -306,7 +337,8 @@ const TERRIERS = (() => {
       for (const p of this.proies) if (p.dedans && (this.s >= 0 || !dans)) dessinerProie(p);
       if (!dans) tracerAraignee();
       if (dans) { for (const p of this.proies) if (p.dedans) dessinerProie(p); tracerAraignee(); }
-      this.dessinerChaussette(ctx);
+      if (this.chausVer !== this._ver) { this.dessinerChaussette(this.couche('chaussette')); this.chausVer = this._ver; }
+      this.poser(ctx, 'chaussette'); this.dessinerFente(ctx);
       if (dans) { ctx.globalAlpha = 0.18; tracerAraignee(); ctx.globalAlpha = 1; } // silhouette devinée à travers la soie
       this.dessinerCrocs(ctx);
       for (const p of this.proies) if (!p.dedans) dessinerProie(p);
@@ -324,7 +356,7 @@ const TERRIERS = (() => {
       super(opts, { rosee: 0.08, vent: 0.05 });
       this.nom = 'Théridion des maisons'; this.latin = 'Parasteatoda tepidariorum'; this.cle = 'theridion';
       this.actions = [{ id: 'insecte', nom: 'Fourmi' }, { id: 'cloporte', nom: 'Cloporte' }, { id: 'effleurer', nom: 'Effleurer' }];
-      this.modes = ['insecte', 'cloporte', 'effleurer']; this.filGain = 1.4; this.tailleRoseeFil = 0.18;
+      this.modes = ['insecte', 'cloporte', 'effleurer']; this.filGain = 2.1; this.tailleRoseeFil = 0.18; this.largeurFil = 0.8;
       this.mem = { hauteur: () => 0, vitesse: () => 0, energie: 0 };
       this.lumiere(); this.batir();
       this.gestes = new Gestes(this.cam, { lmin: -0.6, lmax: 0.6, tmin: -0.05, tmax: 0.7, dmin: 60, dmax: 520 }, (x, y) => this.toucher(x, y));
@@ -333,7 +365,7 @@ const TERRIERS = (() => {
       this.pos = this.repos.slice(); this.etat = 'repos'; this.te = 0; this.jets = [];
       this.majAraignee(0); this.araignee.placer();
     }
-    lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([-0.2, 0.7, 0.6], true) : Lumiere.creer([-0.55, 0.5, 0.67], false); }
+    lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([-0.2, 0.7, 0.6], true) : Lumiere.creer([-0.6, 0.55, 0.58], false); }
     cadrer() {
       const portrait = this.h > this.w, v = portrait ? { lacet: 0.22, tangage: 0.12, dist: 250 } : { lacet: 0.25, tangage: 0.1, dist: 380 };
       if (!this._cadre) { this.cam.orbite([-8, portrait ? 58 : 80, 118], v.lacet, v.tangage, v.dist, portrait ? 46 : 38); this.gestes.viser(v.lacet, v.tangage, v.dist); this._cadre = true; }
@@ -456,6 +488,12 @@ const TERRIERS = (() => {
       }
       if (!photo) ARN.fondProvisoire(g, w, h, nuit ? { ciel: ['#0a0e16', '#10141c', '#0c0e12'], taches: ['rgba(120,140,190,A)'] } : { ciel: ['#5c5246', '#4a4238', '#3a332a', '#2a251f'], taches: ['rgba(255,220,160,A)', 'rgba(160,130,100,A)'] }, 41);
       if (nuit) { g.fillStyle = 'rgba(4,8,20,0.5)'; g.fillRect(0, 0, w, h); }
+      // pénombre de la grange : fond assombri et vignetage, pour que la soie ressorte
+      { const vg = g.createRadialGradient(w * 0.5, h * 0.4, Math.min(w, h) * 0.45, w * 0.5, h * 0.42, Math.max(w, h) * 0.72);
+        vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,5,2,0.45)'); g.fillStyle = vg; g.fillRect(0, 0, w, h); }
+      // derrière le fouillis, un léger voile sombre pour que la soie claire se détache du bois flou
+      { const c = P(this.retraite[0], 105, this.retraite[2]), r = 150 * c.s, vg = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+        vg.addColorStop(0, 'rgba(16,10,5,0.32)'); vg.addColorStop(1, 'rgba(16,10,5,0)'); g.fillStyle = vg; g.fillRect(0, 0, w, h); }
       // rai de lumière de la lucarne
       if (!nuit && !photo) { const a = P(-260, 260, 160), b = P(60, 0, 40), c = P(160, 0, 60), d = P(-160, 260, 170);
         const gr = g.createLinearGradient(a.x, a.y, (b.x + c.x) / 2, (b.y + c.y) / 2); gr.addColorStop(0, 'rgba(255,230,170,0.22)'); gr.addColorStop(1, 'rgba(255,220,160,0.04)');
@@ -509,6 +547,11 @@ const TERRIERS = (() => {
       for (const f of this.fourmis) if (f.etat === 'marche') { cam.proj(f.x, 0.5, f.z, o); const d = cam.proj(f.x + Math.cos(f.ang), 0.5, f.z + Math.sin(f.ang), {}); insecte(ctx, f.type, o.x, o.y, o.s, Math.atan2(d.y - o.y, d.x - o.x), this.t, { marche: 1 }); }
       this.gouttes.vider();
       this.dessinerFils(ctx);
+      // fils plus épais près de la retraite (soie renforcée, souvent poussiéreuse), qui accrochent la lumière de la lucarne
+      if (!this.filsEpais) this.filsEpais = this.fils.filter(f => f.role !== 'ressort' && V.dist(V.lerp(f.A, f.B, 0.5), this.retraite) < 38);
+      ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter'; ctx.beginPath();
+      for (const f of this.filsEpais) { const a = cam.proj(...f.A, {}), b = cam.proj(...f.B, {}); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.strokeStyle = nuit ? 'rgba(150,170,220,0.22)' : 'rgba(255,214,150,0.3)'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
       // jets de soie gluante
       if (this.jets.length && this.proie) { // soie gluante lancée des filières vers la proie, avec ses perles de glu
         const A = this.araignee, f = this.proie, src = V.madd(A.pos, A.f, -A.m.abdo[0] - 0.5), a = cam.proj(...src, {});

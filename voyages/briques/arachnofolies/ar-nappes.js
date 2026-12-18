@@ -944,12 +944,12 @@ const NAPPES = (() => {
             if (gt[j + 2] > ros * 1.1) continue;
             this.pointFil(f, gt[j], P1); cam.proj(P1[0], P1[1], P1[2], b); if (!b.ok) continue;
             let vx = cp[0] - P1[0], vy = cp[1] - P1[1], vz = cp[2] - P1[2]; const lv = Math.hypot(vx, vy, vz); vx /= lv; vy /= lv; vz /= lv;
-            const r = kr * gt[j + 1] * (0.5 + ros) * b.s, th = gt[j + 2] * 40 + Math.sin(this.t * 2 + f.ph) * 0.15 * this.reg.vent + f.sec * Math.sin(this.t * 30);
+            const r = (f.glu ? 0.3 : kr * (0.5 + ros)) * gt[j + 1] * b.s, /* perles de glu des fils à ressort : visibles même sans rosée */ th = gt[j + 2] * 40 + Math.sin(this.t * 2 + f.ph) * 0.15 * this.reg.vent + f.sec * Math.sin(this.t * 30);
             G.ajouter(b.x, b.y + r * 0.3, r, 0.7 + 0.5 * Math.max(0, -(Lm[0] * vx + Lm[1] * vy + Lm[2] * vz)), scintille(Math.sin(th) * 0.7, 0.3, Math.cos(th) * 0.7, Lm, vx, vy, vz, this.seuilEclat), this.flou ? this.flou(b.s) : 0);
           }
         }
       }
-      LT.tracer(ctx, i => col(i, 12), i => 0.1 + i * 0.06, 0.55, 9);
+      LT.tracer(ctx, i => col(i, 12), i => 0.1 + i * 0.06, this.largeurFil || 0.55, 9);
     }
     rayonNappe(sx, sy) {
       const d = this.cam.rayon(sx, sy), p = this.cam.p; let tPrev = 0, fPrev = p[1] - this.hauteur(p[0], p[2]);

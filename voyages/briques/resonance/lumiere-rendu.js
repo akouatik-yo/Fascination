@@ -197,6 +197,7 @@ function cadrer(lieu, orient, l, h, img, base) {
         // pour l'interface : logique ↔ fraction de l'écran (0–1)
         versEcran: (x, y) => ({ u: (x * ax + bx) / l, v: (y * ay + by) / h }),
         versScene: (u, v) => ({ x: (u * l - bx) / ax, y: (v * h - by) / ay }),
+        depuisEcran: (u, v) => ({ x: (u * l - bx) / ax, y: (v * h - by) / ay }),
     };
 }
 // salle de base d'un lieu (géométrie logique : plafond et sol)
@@ -419,7 +420,7 @@ function drawScan(s, r, col, air, surface, src, target, power, cad, k) {
     const text = program.type;
     const plot = new Path2D(), tipPath = new Path2D();
     let tip;
-    const tx = (target.x * cad.ax + cad.bx) * k, ty = (target.y * cad.ay + cad.by) * k, e = Math.min(cad.iso, cad.ax) * k * scale;
+    const tx = (target.x * cad.ax + cad.bx) * k, ty = (target.y * cad.ay + cad.by) * k, e = Math.min(cad.iso, cad.ax, (cad.l * 1.15) / W) * k * scale;   // en portrait, le dessin garde sa part de la largeur
     const spatial = (p) => ({ x: tx + e * p.x, y: ty + e * p.y });
     const S = { x: (src.x * cad.ax + cad.bx) * k, y: (src.y * cad.ay + cad.by) * k };
     const beams = new Path2D(), glints = new Path2D();
@@ -532,9 +533,9 @@ function drawScan(s, r, col, air, surface, src, target, power, cad, k) {
         surface.globalAlpha = 0.9 * a;
         surface.stroke(path);
     }
-    surface.lineWidth = unit * 0.6;
+    surface.lineWidth = unit * 0.5;
     surface.strokeStyle = '#fff8ff';
-    surface.globalAlpha = a * 0.3;
+    surface.globalAlpha = a * 0.18;
     surface.stroke(plot);
     surface.strokeStyle = '#ffffff';
     surface.globalAlpha = 0.9 * a;
@@ -601,6 +602,9 @@ function drive(r, t, frame) {
     }
     if (r.motion === 'breathe')
         fade *= 0.6 + 0.4 * Math.cos(f * 2);
+    // au tempo : un coup de lumière sur chaque temps, qui retombe (tempo de l'image, ou celui porté par les appareils)
+    if (r.motion === 'temps')
+        fade *= 0.22 + 0.78 * Math.exp(-frac(t * (frame.bpm || frame.rigs.bpm || 120) / 60) * 4.5);
     if (kind === 'mirror')
         end.x += Math.sin(t * (0.7 + p.speed * 7)) * p.scan * 585;
     if (kind === 'roller')
@@ -693,6 +697,9 @@ class Production {
         if (v.rapide > 240) { v.echelle = Math.min(1, v.echelle * 1.15); v.rapide = 0; }
     }
     render(t, frame) {
+        // un hôte peut laisser l'effet de plateau et le tempo sur le tableau des appareils (spectacles en données)
+        if (frame.fall === undefined && frame.rigs && frame.rigs.fall !== undefined)
+            frame = { ...frame, fall: frame.rigs.fall, density: frame.rigs.density ?? frame.density, bpm: frame.bpm || frame.rigs.bpm };
         const clock = frame.clock ?? t;
         const now = performance.now();
         const dt = this.stageTime ? now - this.stageTime : 16;
@@ -733,10 +740,13 @@ class Production {
             foule: ready(C.foule) ? C.foule : null, fouleRect: foule.rect, fouleA: foule.a, fouleB: foule.b,
             brume: env.haze, houle: env.turbulence ?? 0.8, panache: env.plumePulse ?? 0, trouee: env.gapMode ?? 0, club: baseDe(frame.room) === 'club',
             amb: (lieuDef.amb ?? 0.3) * (frame.demo ? 0.55 + 0.6 * clamp(info.total / 6) : 0.75 + 0.35 * clamp(info.total / 5)),
-            eclaire: (lieuDef.eclaire ?? 2.2) * 0.9, surfG: 1.5, lumG: 0.55, faisG: 1.1, laserG: 0.9, gainLaser: 1.7,
+            eclaire: (lieuDef.eclaire ?? 2.2) * 0.9, surfG: 1.5, lumG: 0.55, faisG: 1.1, laserG: 0.75, gainLaser: 1.05,
             noir: frame.blackout ? 1 : shade, persistance: 1,
+            // traînée longue : à faible cadence elle ferait des copies séparées au lieu d'un sillage, on l'atténue
+            traine: 0.3 * Math.min(1, 0.035 / Math.max(dtS, 0.001)),
             eau: !!(lieuDef[orient] || {}).eau, ligneEau: (lieuDef[orient] || {}).eau || 9999,
-            ciel: !!ciel, horizon: ciel ? ciel.horizon : h * 0.5, lune: ciel ? ciel.lune : null,
+            ciel: ciel ? (ciel.coupole ? 2 : 1) : 0, horizon: ciel ? ciel.horizon : h * 0.5, lune: ciel ? ciel.lune : null,
+            ecran: frame.ecran || null, ecranRect: frame.ecran ? (frame.ecranRect || lieuDef.ecran) : null, ecranGain: frame.ecranGain,
             expo: 1.0, halo: 0.05,
         });
     }

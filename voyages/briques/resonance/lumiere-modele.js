@@ -2,7 +2,8 @@
  * Généré à partir des sources TypeScript d'origine (src/…), maintenu à la main ensuite.
  */
 Lumiere.definir('modele', function (interne) {
-const { LASER_PATTERNS } = interne.lasers;
+const { LASER_PATTERNS, MOTIF_ANCIEN } = interne.lasers;
+const motif = (ancien) => MOTIF_ANCIEN[ancien];   // numéros d'origine des motifs laser → numérotation sans doublons
 const ex = interne.donnees.exemples;
 const { easeCubicIn, easeCubicOut, easeSinInOut, easeLinear } = interne.bibliotheques;
 
@@ -23,7 +24,7 @@ const CT = {
     zoom: { key: 'zoom', label: 'Zoom (serré → large)', min: 0, max: 1, step: 0.01 },
     iris: { key: 'iris', label: 'Iris (ouverture)', min: 0, max: 1, step: 0.01 },
     frost: { key: 'frost', label: 'Frost (diffusion)', min: 0, max: 1, step: 0.01 },
-    gobo: { key: 'gobo', label: 'Gobo / motif (0 = aucun)', min: 0, max: 8, step: 1 },
+    gobo: { key: 'gobo', label: 'Gobo / motif (0 = aucun)', min: 0, max: 16, step: 1 },
     goboRot: { key: 'goboRot', label: 'Rotation du gobo', min: -1, max: 1, step: 0.01 },
     prism: { key: 'prism', label: 'Prisme (0 = off, 1 = 3×, 2 = 5×)', min: 0, max: 2, step: 1 },
     strobe: { key: 'strobe', label: 'Stroboscope (verrouillé par défaut)', min: 0, max: 1, step: 0.01 },
@@ -37,16 +38,25 @@ const CT = {
     persistence: { key: 'persistence', label: 'Persistance du tracé', min: 0.18, max: 1, step: 0.01 },
     colorMode: { key: 'colorMode', label: 'Mode couleur laser', min: 0, max: 3, step: 1 },
 };
+// Gobos : la planche générée (4 × 4) ; les huit premiers gardent le rôle des gobos d'origine (voir GOBO_PLANCHE du rendu)
 const GOBO_NAMES = [
     'Aucun',
     'Étoile',
-    'Barres (breakup)',
+    'Brisures (vitrail)',
     'Anneaux',
     'Feuillage',
     'Matrice de points',
     'Vortex',
-    'Triangles',
+    'Éclats',
     'Fenêtre',
+    'Nuages',
+    'Rayons',
+    'Vagues',
+    'Flocons',
+    'Branches',
+    'Briques',
+    'Flammes',
+    'Rosace',
 ];
 const LASER_COLOR_MODES = ['Monochrome', 'Bicolore', 'Spectre RGB', 'Blanc pur'];
 const LASER_DIRECTIONS = {
@@ -98,7 +108,7 @@ const PROFILES = [
     {
         id: 'ellipsoidal', name: 'Découpe ellipsoïdale 750 W', oflRef: 'ETC Source Four LED Lustr (OFL)',
         family: 'fixe', kind: 'ellipsoidal', color: 'white',
-        narrow: 14, wide: 34, soft: 0.06, lumen: 0.92, gobos: 8, prism: false, strobe: false,
+        narrow: 14, wide: 34, soft: 0.06, lumen: 0.92, gobos: 16, prism: false, strobe: false,
         defaults: { temp: 0.38, zoom: 0.45, gobo: 1, goboRot: 0.15 },
         controls: ['dim', 'temp', 'zoom', 'iris', 'gobo', 'goboRot', 'frost'],
         signature: 'Bord au rasoir qui découpe une forme nette ; le gobo strie la brume et se grave au sol.',
@@ -138,7 +148,7 @@ const PROFILES = [
     {
         id: 'lyre_7r', name: 'Lyre Beam 7R (type Sharpy)', oflRef: 'Clay Paky Sharpy 0–3.8° (OFL)',
         family: 'motorise', kind: 'beam', color: 'rgb',
-        narrow: 2.0, wide: 4.5, soft: 0.04, lumen: 1.12, gobos: 8, prism: true, strobe: false,
+        narrow: 2.0, wide: 4.5, soft: 0.04, lumen: 1.12, gobos: 16, prism: true, strobe: false,
         defaults: { zoom: 0.35, hue: 195, sat: 0, pan: 0, tilt: 0 },
         controls: ['dim', 'hue', 'sat', 'pan', 'tilt', 'zoom', 'iris', 'gobo', 'goboRot', 'prism'],
         signature: 'Colonne ultra-serrée et dense qui tranche la brume sur toute la salle ; prisme 3× ou 5×.',
@@ -153,7 +163,7 @@ const PROFILES = [
     },
     {
         id: 'moving_spot', name: 'Spot motorisé 350 W', family: 'motorise', kind: 'spot', color: 'white',
-        narrow: 9, wide: 26, soft: 0.2, lumen: 0.96, gobos: 8, prism: true, strobe: false,
+        narrow: 9, wide: 26, soft: 0.2, lumen: 0.96, gobos: 16, prism: true, strobe: false,
         defaults: { temp: 0.45, zoom: 0.45, gobo: 3, goboRot: 0.2 },
         controls: ['dim', 'temp', 'pan', 'tilt', 'zoom', 'iris', 'gobo', 'goboRot', 'frost', 'prism'],
         signature: 'Cône moyen articulé qui découpe la brume en faisceaux de gobo et tourne avec son prisme.',
@@ -170,7 +180,7 @@ const PROFILES = [
     },
     {
         id: 'moving_profile', name: 'Profile motorisé 575 W', family: 'motorise', kind: 'profile', color: 'white',
-        narrow: 10, wide: 34, soft: 0.08, lumen: 1.0, gobos: 8, prism: false, strobe: false,
+        narrow: 10, wide: 34, soft: 0.08, lumen: 1.0, gobos: 16, prism: false, strobe: false,
         defaults: { temp: 0.42, zoom: 0.45, gobo: 8, goboRot: 0.1 },
         controls: ['dim', 'temp', 'pan', 'tilt', 'zoom', 'iris', 'gobo', 'goboRot', 'frost'],
         signature: 'Découpe motorisée au contour franc : projections architecturales mobiles et précises.',
@@ -178,7 +188,7 @@ const PROFILES = [
     },
     {
         id: 'hybrid', name: 'Hybride Beam/Spot/Wash 380 W', family: 'motorise', kind: 'hybrid', color: 'rgb',
-        narrow: 3, wide: 36, soft: 0.42, lumen: 0.96, gobos: 8, prism: true, strobe: false,
+        narrow: 3, wide: 36, soft: 0.42, lumen: 0.96, gobos: 16, prism: true, strobe: false,
         defaults: { zoom: 0.35, sat: 0.9, hue: 330 },
         controls: ['dim', 'hue', 'sat', 'pan', 'tilt', 'zoom', 'gobo', 'goboRot', 'prism', 'frost'],
         signature: 'Cœur net de beam serti d’un halo wash : passe du rayon serré au bain de scène par le zoom.',
@@ -265,7 +275,7 @@ const PROFILES = [
         id: 'laser_sim', name: 'Laser vectoriel RGB', family: 'effet', kind: 'laser', color: 'rgb',
         narrow: 0.6, wide: 0.6, soft: 0, lumen: 1.05, gobos: 0, prism: false, strobe: false,
         defaults: {
-            hue: 130, sat: 1, speed: 0.45, scan: 0.72, pattern: 12,
+            hue: 130, sat: 1, speed: 0.45, scan: 0.72, pattern: motif(12),
             direction: 1, evolution: 0.72, persistence: 1.0, colorMode: 0,
         },
         controls: [
@@ -473,36 +483,39 @@ const pad = (i) => String(i).padStart(2, '0');
 // Cadrage (voir lumiere-rendu.js, cadrer) : u0 axe de la scène, uw largeur des 1600 unités, vc ligne des accroches,
 // vf ligne du sol, en fractions de la photo ; fu, fv : centre du recadrage. amb : ambiance de la photo ; eclaire : force
 // du ré-éclairage ; ciel : ciel réel dans la couche « ciel » du masque ; eau : y logique de la ligne d'eau (reflets) ;
+// ecran : rectangle logique [x0, y0, x1, y1] de l'écran LED du fond de scène (la vision de Sillage y passe, frame.ecran) ;
 // foule : hauteur du calque de foule de premier plan (fraction de l'écran), assise (seules les têtes dépassent), saut, bras.
 const LIEUX = {
-    concert: { nom: 'Concert', base: 'concert', amb: 0.3, eclaire: 2.2,
+    concert: { nom: 'Concert', ecran: [540, 255, 1060, 470], base: 'concert', amb: 0.4, eclaire: 2.2,
         paysage: { u0: 0.5, uw: 1, vc: 171 / 900, vf: 671 / 900 },
         portrait: { u0: 0.47, uw: 1.55, vc: 0.2, vf: 0.8 },
         foule: { paysage: { h: 0.2, bas: 0.03 }, portrait: { h: 0.15, bas: 0.02 } } },
-    club: { nom: 'Club', base: 'club', amb: 0.3, eclaire: 2.2,
+    club: { nom: 'Club', ecran: [600, 300, 1000, 455], base: 'club', amb: 0.45, eclaire: 2.2,
         paysage: { u0: 0.5, uw: 1, vc: 264 / 900, vf: 780 / 900 },
         portrait: { u0: 0.525, uw: 1.64, vc: 0.28, vf: 0.86 },
         foule: { paysage: { h: 0.2, bas: 0.05 }, portrait: { h: 0.12, bas: 0.03 } } },
-    theatre: { nom: 'Théâtre', base: 'concert', amb: 0.16, eclaire: 1.5,
+    theatre: { nom: 'Théâtre', ecran: [470, 215, 1130, 500], base: 'concert', amb: 0.16, eclaire: 1.5,
         paysage: { u0: 0.505, uw: 0.54, vc: 0.35, vf: 0.71 },
         portrait: { u0: 0.485, uw: 0.97, vc: 0.43, vf: 0.82 },
         foule: { paysage: { h: 0.17, bas: 0.06, assise: 0.38, saut: 0.25, bras: 0.4 }, portrait: { h: 0.12, bas: 0.05, assise: 0.38, saut: 0.25, bras: 0.4 } } },
-    pleinair: { nom: 'Plein air', base: 'concert', amb: 0.4, eclaire: 2.4, ciel: true,
+    pleinair: { nom: 'Plein air', ecran: [470, 230, 1130, 505], base: 'concert', amb: 0.4, eclaire: 2.4, ciel: true,
         paysage: { u0: 0.37, uw: 0.73, vc: 0.27, vf: 0.61, horizon: 0.47, eau: 597 },
         portrait: { u0: 0.35, uw: 0.96, vc: 0.43, vf: 0.645, horizon: 0.52, eau: 450, fu: 0.42 },
         foule: { paysage: { h: 0.15, bas: 0.03 }, portrait: { h: 0.12, bas: 0.02 } } },
-    cathedrale: { nom: 'Cathédrale', base: 'concert', amb: 0.13, eclaire: 1.5,
+    cathedrale: { nom: 'Cathédrale', ecran: [580, 210, 1020, 470], base: 'concert', amb: 0.13, eclaire: 1.5,
         paysage: { u0: 0.5, uw: 0.58, vc: 0.3, vf: 0.78 },
         portrait: { u0: 0.5, uw: 0.65, vc: 0.32, vf: 0.7 },
         foule: { paysage: { h: 0.15, bas: 0.05, assise: 0.4, saut: 0.15, bras: 0.5 }, portrait: { h: 0.11, bas: 0.04, assise: 0.4, saut: 0.15, bras: 0.5 } } },
-    etang: { nom: 'Étang', base: 'concert', amb: 0.4, eclaire: 2.2, ciel: true,
+    etang: { nom: 'Étang', ecran: [580, 300, 1020, 560], base: 'concert', amb: 0.4, eclaire: 2.2, ciel: true,
         paysage: { u0: 0.63, uw: 0.68, vc: 0.31, vf: 0.57, horizon: 0.24, eau: 730, fu: 0.6 },
         portrait: { u0: 0.5, uw: 1, vc: 0.51, vf: 0.665, horizon: 0.42, eau: 784 } },
-    dome: { nom: 'Dôme', base: 'concert', amb: 0.24, eclaire: 2,
-        paysage: { u0: 0.5, uw: 0.6, vc: 0.5, vf: 0.72 },
-        portrait: { u0: 0.5, uw: 1.3, vc: 0.63, vf: 0.87 },
+    dome: { nom: 'Dôme', ecran: [250, -420, 1350, 120], base: 'concert', amb: 0.24, eclaire: 2, ciel: 'coupole',
+        paysage: { u0: 0.5, uw: 0.6, vc: 0.5, vf: 0.72, horizon: 0.53 },
+        portrait: { u0: 0.5, uw: 1.3, vc: 0.63, vf: 0.87, horizon: 0.66 },
         foule: { paysage: { h: 0.13, bas: 0.06, assise: 0.4, saut: 0.3, bras: 0.6 }, portrait: { h: 0.1, bas: 0.05, assise: 0.4, saut: 0.3, bras: 0.6 } } },
 };
+// Mouvements d'un appareil (rig.motion), avec leur nom affiché
+const MOUVEMENTS = { still: 'Immobile', wave: 'Vague', circle: 'Cercle', breathe: 'Respiration', cross: 'Croisement', sweep: 'Synchrone', temps: 'Au tempo' };
 const baseOf = (room) => (LIEUX[room] ? LIEUX[room].base : room === 'club' ? 'club' : 'concert');
 const roomName = (room) => (LIEUX[room] ? LIEUX[room].nom : 'Concert');
 const ceiling = (room) => (baseOf(room) === 'concert' ? 171 : 264);
@@ -573,7 +586,7 @@ function fixture(look, pr, mount = 'hang', atX, atY) {
                 : PROFILE_MAP[pr].gobos > 0 && kind !== 'beam'
                     ? 380
                     : floor(look.room);
-    const p = laser ? { hue: 324, sat: 1, speed: 0.42, scan: 0.64, pattern: 12 } : {};
+    const p = laser ? { hue: 324, sat: 1, speed: 0.42, scan: 0.64, pattern: motif(12) } : {};
     const r = makeRig(id(), pr, x, y, targetX, targetY, 'custom', p, mount === 'ground' ? 0.6 : 0.42, laser ? 0.04 : 0.48);
     return {
         ...r,
@@ -671,7 +684,7 @@ function exampleProject() {
     const b = design('club', 'Club azur', 'AZUR', 181, 217, 164);
     const c = design('concert', 'Aurore', 'AURORE', 348, 27, 41);
     b.rigs[0].laserMode = 'pattern';
-    b.rigs[0].p.pattern = 35;
+    b.rigs[0].p.pattern = motif(35);
     b.rigs.push(fixture(b, 'mirror_ball', 'hang', 790, 196));
     b.rigs.at(-1).groupId = b.groups[3].id;
     const intro = { ...a, groups: a.groups.map((g, i) => ({ ...g, level: [1, 0.18, 0.48, 0.35][i] })) };
@@ -686,9 +699,9 @@ function exampleProject() {
     const d = design('club', 'Jardin de verre', 'ÉCLOSION', 164, 206, 310);
     const e = design('concert', 'Éclipse', 'ÉCLIPSE', 260, 320, 26);
     d.rigs[0].laserMode = 'pattern';
-    d.rigs[0].p.pattern = 68;
+    d.rigs[0].p.pattern = motif(68);
     e.rigs[0].laserMode = 'pattern';
-    e.rigs[0].p.pattern = 46;
+    e.rigs[0].p.pattern = motif(46);
     const scenes = [a, b, c, d, e, ...ex.scenes];
     const voyage = createSequence('Les marées de lumière', [a, e, d, b, d, c, a, e, b, c, d, e, c, a, d, b, c, e].map((l, i) => ({
         ...cue(l, [6, 9, 12, 8][i % 4], [3, 2, 4][i % 3]), name: ['Veille', 'Umbra', 'Éclosion', 'Reflets', 'Écume', 'Aube', 'Dérive', 'Pénombre', 'Azur', 'Rivage', 'Jade', 'Totalité', 'Feu', 'Sillage', 'Corail', 'Ressac', 'Retour', 'Dernier rayon'][i],
@@ -696,9 +709,10 @@ function exampleProject() {
     })));
     voyage.music = 'club_nebuleuse';
     voyage.cues.forEach((v, i) => { v.fall = ['flies', 'none', 'snow', 'none', 'paper', 'gold'][i % 6]; });
-    return { version: 3, scenes, draft: a, shows: [show, voyage, ex.show], showId: show.id };
+    return { version: 4, scenes, draft: a, shows: [show, voyage, ex.show], showId: show.id };
 }
-const storeKey = 'lumiere-studio-v3';
+// v4 : motifs laser sans doublons (lot 7) ; l'ancienne clé est relue une fois et convertie
+const storeKey = 'lumiere-studio-v4', ancienneCle = 'lumiere-studio-v3';
 function readProject(json) {
     if (json.length > 9000000)
         throw Error('Fichier trop volumineux');
@@ -706,7 +720,14 @@ function readProject(json) {
     const valid = (text) => typeof text === 'string' && text.length <= 200;
     const named = (x) => x && valid(x.id) && valid(x.name);
     const unit = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
-    if (p.version !== 3 ||
+    if (p.version === 3) {
+        const conv = (look) => { if (look && Array.isArray(look.rigs)) for (const r of look.rigs) if (r && r.profileId === 'laser_sim' && r.p && Number.isInteger(r.p.pattern)) r.p.pattern = MOTIF_ANCIEN[r.p.pattern] ?? 0; };
+        conv(p.draft);
+        (p.scenes || []).forEach(conv);
+        for (const show of p.shows || []) for (const step of show.cues || []) conv(step.look);
+        p.version = 4;
+    }
+    if (p.version !== 4 ||
         !Array.isArray(p.shows) ||
         !p.shows.length ||
         !Array.isArray(p.scenes) ||
@@ -756,7 +777,7 @@ function readProject(json) {
             if (!named(step) ||
                 !Number.isFinite(step.hold) ||
                 !Number.isFinite(step.fade) ||
-                step.hold < 0.5 || step.hold > 3600 || step.fade > 180 ||
+                step.hold < 0 || step.hold > 3600 || step.fade > 180 ||
                 (step.speed != null && (!Number.isFinite(step.speed) || step.speed < 0 || step.speed > 4)) ||
                 (step.fall != null && !EFFETS_PLATEAU[step.fall]) ||
                 (step.density != null && !unit(step.density)) ||
@@ -772,7 +793,7 @@ function readProject(json) {
 }
 function loadProject() {
     try {
-        const content = localStorage.getItem(storeKey);
+        const content = localStorage.getItem(storeKey) || localStorage.getItem(ancienneCle);
         if (content)
             return readProject(content);
     }
@@ -936,6 +957,7 @@ function sequenceFrame(show, s, at, opt) {
 
 return {
   LIEUX,
+  MOUVEMENTS,
   baseOf,
   EFFETS_PLATEAU,
   clamp,

@@ -1320,7 +1320,16 @@ for (const item of PATTERNS) {
         } });
 }
 
+// Doublons retirés (lot 7) : quinze motifs presque identiques à un autre ; on garde le plus beau de chaque paire.
+// ancien numéro → numéro gardé (dans l'ancienne numérotation), puis renumérotation continue (MOTIF_ANCIEN : ancien → nouveau).
+const DOUBLONS = { 4: 41, 13: 65, 15: 66, 18: 46, 20: 48, 35: 81, 37: 85, 40: 0, 42: 3, 55: 10, 63: 12, 64: 14, 73: 30, 79: 32, 80: 33 };
+const gardes = LASER_PATTERNS.filter((p) => !(p.id in DOUBLONS));
+const MOTIF_ANCIEN = LASER_PATTERNS.map((p) => gardes.indexOf(LASER_PATTERNS[p.id in DOUBLONS ? DOUBLONS[p.id] : p.id]));
+LASER_PATTERNS.length = 0;
+gardes.forEach((p, i) => { p.id = i; LASER_PATTERNS.push(p); });
+
 return {
+  MOTIF_ANCIEN,
   LASER_PATTERNS,
   sampleLaserSegments,
   LASER_CATEGORY_LABEL,

@@ -32,6 +32,11 @@ function references() {
         p: { ...r.p, ...(i === 2 ? { zoom: 0.85 } : {}) },
     }));
 }
+// photo de l'appareil refaite au même éclairage (fond transparent) si elle existe, sinon la vignette d'origine
+function Photo({ profile }) {
+    const src = (interne.donnees.images.appareilsParProfil || {})[profile];
+    return src ? h("img", { src, alt: "", draggable: false, className: "gear", style: { objectFit: 'contain' } }) : h(Gear, { profile });
+}
 function Catalog({ studio: s }) {
     const [rigs, update] = useState([]), [idx, select] = useState(0);
     const [white, allWhite] = useState(false), [sweep, setAuto] = useState(false);
@@ -115,7 +120,7 @@ function Catalog({ studio: s }) {
                         "Modifier ",
                         idx === 0 ? 'à droite' : 'à gauche')))),
                 h("div", { className: "facts" },
-                    h(Gear, { profile: r.profileId }),
+                    h(Photo, { profile: r.profileId }),
                     h("div", null,
                         h("h3", null, model.name),
                         h("p", null, model.signature),

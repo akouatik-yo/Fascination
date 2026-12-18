@@ -319,6 +319,7 @@ void main(){
 }`,
   // composition de la scène en lumière linéaire
   scene: TETE + AGX + `
+uniform sampler2D uEcran; uniform vec4 uEcranR; uniform float uEcranG;
 uniform sampler2D uPhoto, uMasque, uAir, uFond, uLum, uSurf, uSortie, uMat, uLaser, uPers, uPers2, uBrumeT, uFoule, uLuneT;
 uniform float uTraine;
 uniform vec2 uRes;
@@ -330,7 +331,7 @@ uniform float uEau, uLigneEau;           // reflets : y logique de la ligne d'ea
 uniform vec4 uFouleR;       // foule : rectangle (x, y, l, h) en pixels ; l = 0 : pas de foule
 uniform vec4 uFouleA;       // saut (amplitude, phase du temps), bras levés, densité, éclairage de face
 uniform vec4 uFouleB;       // tuile (largeur relative), décalage, ligne des épaules, assise
-uniform float uCiel;        // 1 : ciel réel dans la couche « ciel » du masque
+uniform float uCiel;        // 1 : ciel réel dans la couche « ciel » du masque ; 2 : coupole de planétarium
 uniform vec3 uLune; uniform vec4 uLuneA; uniform vec3 uLuneX, uLuneY, uLuneZ, uLuneC;
 uniform vec4 uPl[5]; uniform vec3 uPlC[5];
 uniform float uHorizon;     // y (pixels) de l'horizon du ciel, pour l'étagement des étoiles
@@ -389,27 +390,44 @@ void main(){
   vec2 qc = clamp(q, vec2(0.), vec2(1.));
   vec3 ph = lin(texture(uPhoto, qc).rgb);
   vec4 m = texture(uMasque, qc);
-  float trans = m.r, ciel = m.g * uCiel, eau = m.b;
+  float trans = m.r, ciel = m.g * min(uCiel, 1.), eau = m.b;
   vec2 hz = texture(uBrumeT, uv).rg; float hzN = hz.r, hzF = hz.g;
   vec3 lum = texture(uLum, uv).rgb;
   vec3 surf = texture(uSurf, uv).rgb;
   vec3 air = texture(uAir, uv).rgb, fond = texture(uFond, uv).rgb;
   vec3 laser = texture(uLaser, uv).rgb * uLaserG;
   // la photo ré-éclairée : ambiance + lumière de salle et surfaces (multipliées, donc colorées)
-  vec3 lr = lum * (.35 + .65 * hzN) + surf * .6;
+  // l'écran LED du fond de scène : la vision diffusée, et sa lumière (couleur moyenne) sur la salle
+  vec3 ecranLum = vec3(0.), ecranVu = vec3(0.);
+  if (uEcranG > 0.) {
+    vec3 moy = textureLod(uEcran, vec2(.5), 12.).rgb;
+    moy = pow(moy, vec3(2.2));
+    vec2 ce = (uEcranR.xy + uEcranR.zw) * .5, de = (uEcranR.zw - uEcranR.xy) * .5;
+    vec2 qe = (L - uEcranR.xy) / (uEcranR.zw - uEcranR.xy);
+    if (qe.x > 0. && qe.y > 0. && qe.x < 1. && qe.y < 1.) {
+      ecranVu = pow(texture(uEcran, vec2(qe.x, 1. - qe.y)).rgb, vec3(2.2)) * uEcranG;
+      vec2 bord = min(qe, 1. - qe) * (uEcranR.zw - uEcranR.xy);
+      ecranVu *= smoothstep(0., 6., min(bord.x, bord.y));        // un liseré net
+    }
+    float dist = length((L - ce) / (de * vec2(2.2, 3.)));
+    ecranLum = moy * uEcranG * .55 / (1. + dist * dist * 2.);
+  }
+  vec3 lr = lum * (.35 + .65 * hzN) + surf * .6 + ecranLum;
   vec3 base = ph * (uAmb + uEclaire * lr / (1. + .6 * lr));
   // le ciel réel remplace le ciel noir de la photo
   if (ciel > .001) {
     float hy = clamp((uHorizon - px.y) / uRes.y, 0., 1.);
     vec3 nuitC = mix(vec3(.004, .007, .018), vec3(.0008, .0012, .004), smoothstep(0., .6, hy));
     vec3 cs = nuitC + etoiles(px, hy) * smoothstep(uLune.z * 3., uLune.z * 9., length(px - uLune.xy)) + luneCiel(px) + planetes(px);
+    if (uCiel > 1.5) cs = vec3(.002, .003, .008) + etoiles(px * 1.3 + vec2(uT * 2., 0.), .4) * 2.2;   // étoiles qui tournent lentement sur la coupole
     base = mix(base, cs + ph * .15, ciel);
   }
   vec3 c = base;
+  c += (ecranVu + ecranLum * hzN * .25) * trans;
   // lumière dans l'air : faisceaux pris dans la brume, cachés par les silhouettes (transmission)
   vec3 faisceaux = (air * hzN + fond * hzF + laser * (.4 + .6 * hzN)) * uFaisG;
   c += (surf * uSurfG + lum * hzN * uLumG + faisceaux) * trans;
-  c += air * hzN * uFaisG * .11;
+  c += air * hzN * uFaisG * .05;   // une part des faisceaux passe devant tout (près de l'œil)
   // boîtiers et matière posée (confettis, corps des appareils)
   vec4 mt = texture(uMat, uv);
   c = c * (1. - mt.a) + mt.rgb * (uAmb * .5 + (lum + surf) / (1. + lum + surf) * 3.);
@@ -673,12 +691,11 @@ function creerSur(canvas) {
     const prof = typeof window !== 'undefined' && window.__profil;
     let t0 = performance.now();
     const etape = (n) => { if (!prof) return; gl.finish(); const t = performance.now(); prof[n] = (prof[n] || 0) + t - t0; t0 = t; };
-    const sans = (typeof window !== 'undefined' && window.__sans) || {};
     textures(r);
     gl.disable(gl.DEPTH_TEST);
     etape('textures');
-    dessinerListe(sans.fais ? null : r.listes.air, C.air, cad);
-    dessinerListe(sans.fais ? null : r.listes.fond, C.fond, cad);
+    dessinerListe(r.listes.air, C.air, cad);
+    dessinerListe(r.listes.fond, C.fond, cad);
     etape('faisceaux');
     dessinerListe(r.listes.lum, C.lum, cad);
     dessinerListe(r.listes.surf, C.surf, cad);
@@ -696,7 +713,7 @@ function creerSur(canvas) {
     }
     etape('laser');
     const dt = Math.max(0, Math.min(0.1, r.dt || 0));
-    if (!sans.pers) for (const [p, tau] of [[C.p1, 0.06], [C.p2, 0.4 * (r.persistance ?? 1)]]) {
+    for (const [p, tau] of [[C.p1, 0.045], [C.p2, 0.22 * (r.persistance ?? 1)]]) {
       const k = Math.exp(-dt / Math.max(0.01, tau));
       gl.enable(gl.BLEND);
       gl.blendEquation(gl.FUNC_ADD);
@@ -716,20 +733,35 @@ function creerSur(canvas) {
       u('uNuage', decor.nuage || noir); u('uRes', [W, H]); u('uCadre', [cad.ax, cad.bx, cad.ay, cad.by]);
       u('uT', r.t); u('uBrume', r.brume); u('uHoule', r.houle); u('uPanache', r.panache); u('uTrouee', r.trouee); u('uClub', r.club ? 1 : 0);
     });
+    // l'écran LED : la vision de l'hôte (canevas) envoyée à chaque image, avec ses niveaux de détail (lumière moyenne)
+    let ecranG = 0;
+    if (r.ecran && r.ecranRect) {
+      try {
+        gl.bindTexture(gl.TEXTURE_2D, texEcran);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, r.ecran);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        ecranG = r.ecranGain ?? 1.4;
+      } catch (e) { ecranG = 0; }
+    }
     // composition
     const pr = r.photoRect, fr = r.fouleRect || [0, 0, 0, 0], L = r.lune || {};
-    if (!sans.scene) passe(P.scene, C.scene, (u) => {
+    passe(P.scene, C.scene, (u) => {
       u('uPhoto', tex(r.photo) || noir); u('uMasque', tex(r.masque, true) || blanc);
       u('uAir', C.air); u('uFond', C.fond); u('uLum', C.lum); u('uSurf', C.surf); u('uSortie', C.sortie); u('uMat', C.mat);
-      u('uLaser', r.laser ? texLaserAir : noir); u('uPers', C.p1); u('uPers2', C.p2); u('uTraine', r.traine ?? 0.5); u('uBrumeT', C.brume);
+      u('uLaser', r.laser ? texLaserAir : noir); u('uPers', C.p1); u('uPers2', C.p2); u('uTraine', r.traine ?? 0.3); u('uBrumeT', C.brume);
       u('uFoule', tex(r.foule, true, true) || noir); u('uLuneT', decor.lune || noir);
+      u('uEcran', ecranG ? texEcran : noir); u('uEcranR', r.ecranRect || [0, 0, 1, 1]); u('uEcranG', ecranG);
       u('uRes', [W, H]); u('uPhotoR', pr); u('uCadre', [cad.ax, cad.bx, cad.ay, cad.by]);
       u('uT', r.t);
       u('uAmb', r.amb); u('uEclaire', r.eclaire); u('uSurfG', r.surfG); u('uLumG', r.lumG); u('uFaisG', r.faisG); u('uLaserG', r.laserG ?? 1);
       u('uNiveau', r.niveau ?? 1); u('uNoir', r.noir ?? 0);
       u('uEau', r.eau ? 1 : 0); u('uLigneEau', r.ligneEau ?? 9999);
       u('uFouleR', fr); u('uFouleA', r.fouleA || [0, 0, 0, 0]); u('uFouleB', r.fouleB || [1, 0, 0.4, 0]);
-      u('uCiel', r.ciel ? 1 : 0); u('uHorizon', r.horizon ?? H * 0.5);
+      u('uCiel', r.ciel || 0); u('uHorizon', r.horizon ?? H * 0.5);
       u('uLune', L.xyr || [-1e4, -1e4, 0]); u('uLuneA', L.S || [0, 0, 1, 0]);
       const M = L.M || [1, 0, 0, 0, 1, 0, 0, 0, 1];
       u('uLuneX', [M[0], M[1], M[2]]); u('uLuneY', [M[3], M[4], M[5]]); u('uLuneZ', [M[6], M[7], M[8]]); u('uLuneC', L.C || [0, 0, 0]);
@@ -741,13 +773,13 @@ function creerSur(canvas) {
     etape('composition');
     // halo en pyramide
     let src = C.scene;
-    if (!sans.halo) for (let i = 0; i < NIV; i++) {
+    for (let i = 0; i < NIV; i++) {
       const d = pyr[i];
       passe(P.bas, d, (u) => { u('uT', src); u('uTx', [1 / src.w, 1 / src.h]); u('uPremier', i === 0 ? 1 : 0); });
       src = d;
     }
     let petit = pyr[NIV - 1];
-    if (!sans.halo) for (let i = NIV - 2; i >= 0; i--) {
+    for (let i = NIV - 2; i >= 0; i--) {
       const d = pyrH[i];
       passe(P.haut, d, (u) => { u('uPetit', petit); u('uCur', pyr[i]); u('uTx', [1 / petit.w, 1 / petit.h]); });
       petit = d;
@@ -756,7 +788,7 @@ function creerSur(canvas) {
     passe(P.tirage, null, (u) => { u('uS', C.scene); u('uH', pyrH[0]); u('uExpo', r.expo ?? 1); u('uHalo', r.halo ?? 0.06); u('uT', r.t); });
     etape('tirage');
   }
-  const texLaserAir = gl.createTexture();
+  const texLaserAir = gl.createTexture(), texEcran = gl.createTexture();
   return { gl, taille, rendre, effacer, get W() { return W; }, get H() { return H; } };
 }
 
@@ -1027,8 +1059,8 @@ function ciel(cad, lieu, orient) {
   const def = lieu[orient] || lieu.paysage;
   const l = cad.l, h = cad.h;
   const horizon = cad.photo[1] + cad.photo[3] * (def.horizon ?? 0.45);
-  const res = { horizon, lune: null };
-  if (!cielEtat) return res;
+  const res = { horizon, lune: null, coupole: lieu.ciel === 'coupole' };
+  if (!cielEtat || res.coupole) return res;   // planétarium : des étoiles projetées sur la coupole, sans Lune
   const E = cielEtat, Lu = E.lune;
   const R = Math.max(7, Math.min(l, h) * 0.034);
   const place = (alt, az) => {

@@ -8,13 +8,13 @@
  * Ordre de chargement :
  *   preact.min.js, lumiere-socle.js,
  *   données : lumiere-traces.js, lumiere-images.js, lumiere-notices.js, lumiere-exemples.js,
- *   groupes : bibliotheques, icones, lasers, modele, moteur-v1, rendu, moteur-v2, volume, affichage, programmes,
+ *   groupes : bibliotheques, icones, lasers, modele, rendu, volume, affichage, programmes (base, un, deux, programmes),
  *             interface, atelier, dialogues, laser, conduite, console, catalogue, spectacles, monter.
- * Chaque groupe a un fichier lumiere-<nom>.js (moteur-v1 pour moteurV1, programmes-*.js pour les programmes).
+ * Chaque groupe a un fichier lumiere-<nom>.js (programmes-base, -un, -deux : les données des spectacles).
  *
- * Le rendu de la scène tourne dans un Worker (OffscreenCanvas). Comme les scripts classiques ne se relisent pas
- * en file://, le code du Worker est reconstitué à partir du texte des fabriques (Function.prototype.toString) :
- * les groupes marqués « Worker » ne doivent donc toucher ni au DOM ni à Lumiere au chargement.
+ * Le rendu de la scène tourne sur le fil principal (le gros du travail est sur le GPU, groupe « volume »).
+ * creerWorker reste disponible : il reconstitue un Worker à partir du texte des fabriques (Function.prototype.toString),
+ * les scripts classiques ne se relisant pas en file://.
  */
 (function () {
   'use strict';

@@ -46,25 +46,45 @@ const TERRIERS = (() => {
     }
     lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([-0.3, 0.8, -0.4], true) : Lumiere.creer([0.5, 0.75, -0.3], false); }
     cadrer() {
-      const portrait = this.h > this.w, g = this.yg(8);
-      if (!this._cadre) { this.cam.orbite([8, g - (portrait ? 70 : 75), 0], 0, 0, portrait ? 190 : 370, 40); this.gestes.viser(0, 0, portrait ? 190 : 370); this._cadre = true; }
+      const portrait = this.h > this.w, g = this.yg(-12);
+      if (!this._cadre) { this.cam.orbite([-12, g - (portrait ? 62 : 75), 0], 0, 0, portrait ? 190 : 370, 40); this.gestes.viser(0, 0, portrait ? 190 : 370); this._cadre = true; }
       else this.cam.orbite(this.cam.cible, this.cam.lacet, this.cam.tangage, this.cam.dist, 40);
     }
     yg(x) { return 20 + this.imgMonde.pente * x + 3 * Math.sin(x * 0.045 + 1) + 1.2 * Math.sin(x * 0.13); } // ligne du sol du talus
     batir() {
-      const R = this.R, x0 = 38, g0 = this.yg(x0);
+      const R = this.R, x0 = 22, g0 = this.yg(x0);
       this.S = [x0, g0 - 3, 0];
-      this.sousP = [this.S, [x0 + 4, g0 - 60, 0], [x0 - 9, g0 - 125, 0], [x0 - 2, g0 - 190, 0]];
+      // terrier oblique et un peu sinueux (15 à 25 cm), qui s'élargit en chambre au fond
+      this.sousP = [this.S, [x0 + 3, g0 - 48, 0], [x0 + 22, g0 - 108, 0], [x0 + 26, g0 - 172, 0]];
       this.rT = 5.6;
-      // partie aérienne : couchée sur le talus, vers le haut de la pente
-      this.aer = []; for (let i = 0; i <= 30; i++) { const u = i / 30, x = x0 - 6 - 92 * u; this.aer.push([x, this.yg(x) + this.rT * 0.7 + Math.sin(u * 5) * 0.8, 2]); }
-      // grains de terre collés sur la chaussette
-      this.grains = []; for (let i = 0; i < 520; i++) this.grains.push([R(), (R() - 0.5) * 2, 0.3 + R() * R() * 1.4, R() < 0.12 ? 2 : R() < 0.5 ? 1 : 0, R() * TAU]);
-      // herbe et mousse au sommet du talus
-      this.herbes = []; for (let i = 0; i < 70; i++) { const x = -190 + R() * 330; this.herbes.push({ x, z: (R() - 0.5) * 30, h: 12 + R() * 45, a: (R() - 0.5) * 0.7, k: 0.6 + R() * 0.6, ep: 0.7 + R() * 0.9 }); }
-      this.cailloux = []; for (let i = 0; i < 60 && this.cailloux.length < 24; i++) { const x = -180 + R() * 320, y = this.yg(x) - 15 - R() * 220, r = 3 + R() * R() * 16;
-        let libre = true; for (let k = 0; k <= 20; k++) { const c = bez(this.sousP, k / 20).c; if (Math.hypot(c[0] - x, c[1] - y) < r + this.rT + 4) libre = false; } if (libre) this.cailloux.push([x, y, r, 0.5 + R() * 0.5, R() * TAU, R()]); }
-      this.racines = []; for (let i = 0; i < 18; i++) { let x = -180 + R() * 320, y = this.yg(x) - 3; const pts = [[x, y]]; let a = -PI / 2 + (R() - 0.5); for (let k = 0; k < 14; k++) { a += (R() - 0.5) * 0.6; x += Math.cos(a) * 9; y += Math.sin(a) * 9; pts.push([x, y]); } this.racines.push({ pts, ep: 0.4 + R() * 1.2 }); }
+      // chaussette : couchée sur le sol vers le haut de la pente, puis appuyée contre la base d'une touffe
+      this.touffe = [x0 - 66, 0, 4]; this.touffe[1] = this.yg(this.touffe[0]);
+      this.aer = []; this.nCouche = 20;
+      for (let i = 0; i <= 30; i++) {
+        const u = i / 30;
+        if (i <= this.nCouche) { const x = x0 - 5 - 52 * (u / (this.nCouche / 30)); this.aer.push([x, this.yg(x) + this.rT * 0.62 + Math.sin(u * 7) * 0.6, 2]); }
+        else { const k = (i - this.nCouche) / (30 - this.nCouche), b = this.aer[this.nCouche], x = b[0] - 9 * k - 2 * k * k, y = b[1] + 26 * Math.sin(k * PI / 2) + 2 * k; this.aer.push([x, y, 2 + k * 3]); }
+      }
+      // grains de terre et débris collés sur la chaussette
+      this.grains = []; for (let i = 0; i < 620; i++) this.grains.push([R(), (R() - 0.5) * 2, 0.3 + R() * R() * 1.4, R() < 0.12 ? 2 : R() < 0.5 ? 1 : 0, R() * TAU]);
+      // herbe et mousse au sommet du talus ; touffe contre laquelle s'appuie la chaussette
+      this.herbes = []; for (let i = 0; i < 70; i++) { const x = -190 + R() * 330; if (Math.abs(x - this.touffe[0]) < 8) continue; this.herbes.push({ x, z: (R() - 0.5) * 30, h: 12 + R() * 45, a: (R() - 0.5) * 0.7, k: 0.6 + R() * 0.6, ep: 0.7 + R() * 0.9 }); }
+      for (let i = 0; i < 16; i++) this.herbes.push({ x: this.touffe[0] + (R() - 0.5) * 7, z: -3 + R() * 10, h: 35 + R() * 45, a: (R() - 0.5) * 0.9, k: 0.5 + R() * 0.5, ep: 1.1 + R() * 0.9, base: true });
+      this.mousse = []; for (let i = 0; i < 140; i++) { const x = -220 + R() * 440; this.mousse.push([x, R(), 0.8 + R() * 2.2, R()]); }
+      // cailloux irréguliers (pas sur le terrier)
+      this.cailloux = []; for (let i = 0; i < 120 && this.cailloux.length < 30; i++) { const x = -220 + R() * 440, y = this.yg(x) - 12 - R() * 260, r = 2 + R() * R() * 15;
+        let libre = true; for (let k = 0; k <= 20; k++) { const c = bez(this.sousP, k / 20).c; if (Math.hypot(c[0] - x, c[1] - y) < r + this.rT + 3) libre = false; } for (const c of this.cailloux) if (Math.hypot(c[0] - x, c[1] - y) < r + c[2]) libre = false;
+        if (libre) { const pts = []; const n = 7 + (R() * 5 | 0); for (let k = 0; k < n; k++) pts.push(r * (0.72 + 0.32 * R())); this.cailloux.push([x, y, r, 0.55 + R() * 0.4, R() * TAU, R(), pts]); } }
+      // racines et radicelles : quelques racines brunes, beaucoup de radicelles fines qui se ramifient
+      this.racines = [];
+      const pousser = (x, y, a, L, ep, gen) => { const pts = [[x, y]]; const n = Math.max(3, L / 5 | 0);
+        for (let k = 0; k < n; k++) { a += (R() - 0.5) * 0.5 + (-PI / 2 - a) * 0.04; x += Math.cos(a) * 5; y += Math.sin(a) * 5; pts.push([x, y]);
+          if (gen < 2 && R() < 0.18) pousser(x, y, a + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.7), L * (0.3 + R() * 0.3), ep * 0.5, gen + 1); }
+        this.racines.push({ pts, ep, gen }); };
+      for (let i = 0; i < 9; i++) { const x = -200 + R() * 400; pousser(x, this.yg(x) - 2, -PI / 2 + (R() - 0.5) * 0.8, 70 + R() * 110, 0.8 + R() * 1.2, 0); }
+      for (let i = 0; i < 70; i++) { const x = -210 + R() * 420; pousser(x, this.yg(x) - 1, -PI / 2 + (R() - 0.5) * 1.2, 15 + R() * 50, 0.18 + R() * 0.25, 1); }
+      // limites des horizons du sol (ondulées) : litière, horizon humifère, horizon d'altération, cailloutis
+      this.horizons = [[0, '#2a1d12', '#3b2a1a'], [22, '#4a3420', '#5a3f26'], [70, '#7a5634', '#8a6238'], [165, '#8e7250', '#9a8060']];
     }
     // chemin de l'araignée : s ≥ 0 dans le terrier (0 = sortie au sol, 1 = chambre du fond) ; s < 0 dans la chaussette (-1 = bout fermé)
     chemin(s) {
@@ -87,9 +107,9 @@ const TERRIERS = (() => {
       A.pos = c.c.slice(); A.pos[2] = -1; A.repere(f, [0, 0, -1]);
       if (dt) A.pas(dt, vit || 0); else A.ik();
     }
-    surChaussette(x) { const xa = this.aer[0][0], xb = this.aer[this.aer.length - 1][0]; return x <= xa + 2 && x >= xb - 4; }
+    surChaussette(x) { const xa = this.aer[0][0], xb = this.aer[this.nCouche][0]; return x <= xa + 2 && x >= xb - 2; } // partie couchée
     // hauteur où marche une proie : le sol, ou le dessus de la chaussette
-    marche(x) { if (this.surChaussette(x)) { let best = this.aer[0]; for (const a of this.aer) if (Math.abs(a[0] - x) < Math.abs(best[0] - x)) best = a; return best[1] + this.rT * 0.95; } return this.yg(x); }
+    marche(x) { if (this.surChaussette(x)) { let best = this.aer[0]; for (const a of this.aer.slice(0, this.nCouche + 1)) if (Math.abs(a[0] - x) < Math.abs(best[0] - x)) best = a; return best[1] + this.rT * 0.95; } return this.yg(x); }
     toucher(sx, sy) {
       const d = this.cam.rayon(sx, sy), p = this.cam.p, t = -p[2] / (d[2] || 1e-6), x = p[0] + d[0] * t, y = p[1] + d[1] * t;
       if (Math.abs(y - this.marche(x)) > 30) return;
@@ -101,7 +121,7 @@ const TERRIERS = (() => {
       this.proies.push({ type: types[(R() * 3) | 0], x, y: this.marche(x), v: (8 + R() * 8) * (x > this.S[0] - 46 ? -1 : 1), etat: 'marche', t: 0, pause: 0 });
     }
     // position x d'une proie -> paramètre s dans la chaussette
-    sDe(x) { let bi = 0; for (let i = 0; i < this.aer.length; i++) if (Math.abs(this.aer[i][0] - x) < Math.abs(this.aer[bi][0] - x)) bi = i; return -bi / (this.aer.length - 1) - 0.0; }
+    sDe(x) { let bi = 0; for (let i = 0; i <= this.nCouche; i++) if (Math.abs(this.aer[i][0] - x) < Math.abs(this.aer[bi][0] - x)) bi = i; return -bi / (this.aer.length - 1) - 0.0; }
     alerte(x, proie) { if (this.etat === 'attente') { this.etat = 'monte'; this.te = 0; this.cibleS = Math.min(-0.04, this.sDe(x)); this.alerteProie = proie; } }
     pas(dt) {
       dt = Math.min(dt, 0.05); this.t += dt; const R = this.R; this.gestes.pas(dt); this.te += dt;
@@ -155,17 +175,54 @@ const TERRIERS = (() => {
       const P = (x, y, z) => cam.proj(x, y, z || 0, {});
       const im = this.fond, photo = im && im.naturalWidth;
       {
-        // coupe provisoire : ciel, terre en strates, cailloux, racines
-        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, nuit ? '#0b1422' : '#a9b39a'); gr.addColorStop(1, nuit ? '#0a0c12' : '#5d6a4c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        g.beginPath(); for (let x = -460; x <= 460; x += 4) { const p = P(x, this.yg(x)); x === -460 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); }
-        const bas = P(460, -400), bas2 = P(-460, -400); g.lineTo(bas.x, bas.y); g.lineTo(bas2.x, bas2.y); g.closePath();
-        const sol = g.createLinearGradient(0, P(0, this.yg(0)).y, 0, P(0, this.yg(0) - 260).y);
-        sol.addColorStop(0, '#3a2a1c'); sol.addColorStop(0.15, '#5a4128'); sol.addColorStop(0.55, '#7a5a36'); sol.addColorStop(1, '#8a6a42'); g.fillStyle = sol; g.fill();
-        g.save(); g.clip(); const R = alea(13);
-        for (let i = 0; i < 2600; i++) { const x = -460 + R() * 920, y = this.yg(x) - R() * 280, p = P(x, y); g.fillStyle = R() < 0.5 ? 'rgba(30,20,12,0.25)' : 'rgba(170,140,100,0.18)'; g.fillRect(p.x, p.y, 1 + R() * 2 * p.s, 1 + R() * 1.5 * p.s); }
-        for (const r of this.racines) { g.beginPath(); r.pts.forEach((pt, i) => { const p = P(pt[0], pt[1]); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); g.strokeStyle = 'rgba(200,170,130,0.55)'; g.lineWidth = r.ep * P(0, 0).s; g.stroke(); }
-        for (const c of this.cailloux) { const p = P(c[0], c[1]); const gg = g.createRadialGradient(p.x - c[2] * 0.3 * p.s, p.y - c[2] * 0.3 * p.s, 0, p.x, p.y, c[2] * p.s); gg.addColorStop(0, '#b8aa96'); gg.addColorStop(1, '#5e5446'); g.fillStyle = gg; g.beginPath(); g.ellipse(p.x, p.y, c[2] * p.s, c[2] * c[3] * p.s, c[4], 0, TAU); g.fill(); }
+        // coupe provisoire : ciel ; horizons du sol en strates ondulées ; grains ; radicelles ; cailloux ombrés
+        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, nuit ? '#0b1422' : '#b4bca2'); gr.addColorStop(1, nuit ? '#0a0c12' : '#6a7656'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        const X0 = -480, X1 = 480, prof = (x, d) => this.yg(x) - d - (d > 0 ? 6 * bruit2(x * 0.02, d * 0.1) + 3 * Math.sin(x * 0.07 + d) : 0);
+        const s0 = P(0, 0).s;
+        this.horizons.forEach((hz, k) => {
+          const d0 = hz[0], d1 = k + 1 < this.horizons.length ? this.horizons[k + 1][0] : 600;
+          g.beginPath(); for (let x = X0; x <= X1; x += 6) { const p = P(x, prof(x, d0)); x === X0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); }
+          for (let x = X1; x >= X0; x -= 6) { const p = P(x, prof(x, d1)); g.lineTo(p.x, p.y); } g.closePath();
+          const a = P(0, this.yg(0) - d0), b = P(0, this.yg(0) - Math.min(d1, d0 + 120)), gg = g.createLinearGradient(0, a.y, 0, b.y); gg.addColorStop(0, hz[1]); gg.addColorStop(1, hz[2]); g.fillStyle = gg; g.fill();
+        });
+        // masque du sol
+        g.save(); g.beginPath(); for (let x = X0; x <= X1; x += 4) { const p = P(x, this.yg(x)); x === X0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); } { const a = P(X1, -600), b = P(X0, -600); g.lineTo(a.x, a.y); g.lineTo(b.x, b.y); } g.closePath(); g.clip();
+        const R = alea(13);
+        // marbrures et taches d'oxydation dans l'horizon d'altération
+        for (let i = 0; i < 90; i++) { const x = X0 + R() * (X1 - X0), d = 60 + R() * 200, p = P(x, this.yg(x) - d), r = (3 + R() * 12) * p.s, gg = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          gg.addColorStop(0, R() < 0.5 ? 'rgba(150,90,40,0.25)' : 'rgba(60,40,26,0.25)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gg; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r); }
+        // grains : sables sombres et clairs, quelques grains de quartz qui accrochent la lumière
+        for (let i = 0; i < 7000; i++) { const x = X0 + R() * (X1 - X0), d = Math.pow(R(), 1.3) * 300, p = P(x, this.yg(x) - d), z = R(), r = Math.max(0.4, (0.15 + z * z * 0.9) * p.s);
+          g.fillStyle = z < 0.45 ? 'rgba(20,12,6,' + (0.25 + 0.3 * R()) + ')' : z < 0.85 ? 'rgba(' + (140 + 60 * R() | 0) + ',' + (110 + 40 * R() | 0) + ',' + (70 + 30 * R() | 0) + ',0.35)' : 'rgba(235,225,205,0.6)';
+          g.beginPath(); g.ellipse(p.x, p.y, r, r * (0.6 + 0.4 * R()), R() * 3, 0, TAU); g.fill(); }
+        // petits pores et galeries de lombric
+        for (let i = 0; i < 160; i++) { const x = X0 + R() * (X1 - X0), d = 10 + R() * 200, p = P(x, this.yg(x) - d); g.fillStyle = 'rgba(12,8,4,0.55)'; g.beginPath(); g.ellipse(p.x, p.y, (0.4 + R()) * p.s, (0.3 + R() * 0.6) * p.s, R() * 3, 0, TAU); g.fill(); }
+        // racines et radicelles : brun pâle, bord sombre, s'affinent
+        for (const r of this.racines) {
+          const pts = r.pts.map(pt => P(pt[0], pt[1]));
+          for (let k = 0; k < pts.length - 1; k++) { const t = k / (pts.length - 1), w = Math.max(0.35, r.ep * (1 - t * 0.7) * s0);
+            g.strokeStyle = 'rgba(40,26,14,0.45)'; g.lineWidth = w + 0.8; g.beginPath(); g.moveTo(pts[k].x, pts[k].y); g.lineTo(pts[k + 1].x, pts[k + 1].y); g.stroke();
+            g.strokeStyle = r.gen ? 'rgba(214,192,156,0.75)' : 'rgba(176,138,96,0.95)'; g.lineWidth = w; g.stroke(); }
+        }
+        // cailloux : contour irrégulier, ombre portée, modelé, fissures et grain
+        for (const c of this.cailloux) {
+          const p = P(c[0], c[1]), n = c[6].length, sc = p.s;
+          const forme = (dx, dy, k) => { g.beginPath(); c[6].forEach((r, i) => { const a = c[4] + i / n * TAU; g.lineTo(p.x + dx + Math.cos(a) * r * sc * k, p.y + dy + Math.sin(a) * r * c[3] * sc * k); }); g.closePath(); };
+          forme(c[2] * 0.2 * sc, c[2] * 0.25 * sc, 1.08); g.fillStyle = 'rgba(15,10,5,0.35)'; g.fill();
+          const t = c[5], base = t < 0.33 ? [168, 160, 146] : t < 0.66 ? [190, 176, 150] : [130, 120, 110];
+          forme(0, 0, 1); const gg = g.createLinearGradient(p.x - c[2] * sc, p.y - c[2] * sc, p.x + c[2] * sc, p.y + c[2] * sc);
+          gg.addColorStop(0, 'rgb(' + base.map(v => Math.min(255, v + 45)).join(',') + ')'); gg.addColorStop(0.5, 'rgb(' + base.join(',') + ')'); gg.addColorStop(1, 'rgb(' + base.map(v => v * 0.45 | 0).join(',') + ')');
+          g.fillStyle = gg; g.fill(); g.strokeStyle = 'rgba(30,22,14,0.55)'; g.lineWidth = 0.7; g.stroke();
+          g.save(); forme(0, 0, 1); g.clip();
+          for (let k = 0; k < 30; k++) { g.fillStyle = R() < 0.5 ? 'rgba(40,34,26,0.25)' : 'rgba(250,245,235,0.25)'; g.fillRect(p.x + (R() - 0.5) * 2 * c[2] * sc, p.y + (R() - 0.5) * 2 * c[2] * c[3] * sc, 0.8, 0.8); }
+          if (c[2] > 6) { g.strokeStyle = 'rgba(40,30,20,0.4)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(p.x - c[2] * 0.6 * sc, p.y - c[2] * 0.1 * sc); g.quadraticCurveTo(p.x, p.y + c[2] * 0.2 * sc, p.x + c[2] * 0.5 * sc, p.y - c[2] * 0.3 * sc); g.stroke(); }
+          g.restore();
+        }
+        // ombrage d'ensemble : la coupe est éclairée d'en haut à gauche, plus sombre en profondeur
+        const og = g.createLinearGradient(0, P(0, this.yg(0)).y, 0, P(0, this.yg(0) - 300).y); og.addColorStop(0, 'rgba(0,0,0,0)'); og.addColorStop(1, 'rgba(0,0,0,0.28)'); g.fillStyle = og; g.fillRect(0, 0, w, h);
         g.restore();
+        // litière et mousse le long de la surface
+        for (const m of this.mousse) { const p = P(m[0], this.yg(m[0]) + 0.5); g.fillStyle = m[3] < 0.5 ? 'rgba(70,90,40,0.85)' : m[3] < 0.8 ? 'rgba(96,76,46,0.85)' : 'rgba(130,120,70,0.8)'; g.beginPath(); g.ellipse(p.x, p.y, m[2] * p.s, m[2] * 0.5 * p.s, m[1] * 0.4, 0, TAU); g.fill(); }
       }
       if (photo) { // photo posée dans le plan de coupe : elle suit la caméra comme le terrier
         const M = this.imgMonde, W = M.largeur, H = W * im.naturalHeight / im.naturalWidth, top = this.yg(M.x0) + M.sol * H;
@@ -179,28 +236,37 @@ const TERRIERS = (() => {
       const gauche = [], droite = [];
       for (let i = 0; i <= 40; i++) { const s = i / 40, c = this.chemin(s), n = [-c.T[1], c.T[0], 0]; cam.proj(...V.madd(c.c, n, c.r), o); cam.proj(...V.madd(c.c, n, -c.r), q); gauche.push([o.x, o.y]); droite.push([q.x, q.y]); }
       g.beginPath(); gauche.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); for (let i = droite.length - 1; i >= 0; i--) g.lineTo(droite[i][0], droite[i][1]); g.closePath();
-      g.fillStyle = nuit ? '#0d0a08' : '#21170f'; g.fill();
-      g.save(); g.clip(); const R2 = alea(31); g.strokeStyle = nuit ? 'rgba(140,150,180,0.12)' : 'rgba(230,220,200,0.12)'; g.lineWidth = 0.5; g.beginPath();
+      { // la coupe passe par l'axe du tube : on voit la paroi de soie du fond, feutrée, ombrée sur les bords
+        const c0 = cam.proj(...this.chemin(0.5).c, {}), n0 = this.chemin(0.5), nn = [-n0.T[1], n0.T[0], 0], e = cam.proj(...V.madd(n0.c, nn, n0.r), {});
+        const gx = g.createLinearGradient(e.x, e.y, 2 * c0.x - e.x, 2 * c0.y - e.y);
+        gx.addColorStop(0, nuit ? '#141418' : '#2e2218'); gx.addColorStop(0.2, nuit ? '#3a3c46' : '#6e6252'); gx.addColorStop(0.5, nuit ? '#4c505c' : '#8e8370'); gx.addColorStop(0.8, nuit ? '#3a3c46' : '#6a5e4e'); gx.addColorStop(1, nuit ? '#141418' : '#2c2016');
+        g.fillStyle = gx; g.fill(); }
+      g.save(); g.clip(); const R2 = alea(31); g.strokeStyle = nuit ? 'rgba(170,180,210,0.25)' : 'rgba(245,238,222,0.3)'; g.lineWidth = 0.5; g.beginPath();
       for (let i = 0; i < 260; i++) { const s = R2(), c = this.chemin(s), n = [-c.T[1], c.T[0], 0], a = (R2() - 0.5) * 2, p0 = V.madd(c.c, n, a * c.r), p1 = V.madd(V.madd(c.c, c.T, 4 + R2() * 8), n, (a + (R2() - 0.5) * 0.6) * c.r); cam.proj(...p0, o); cam.proj(...p1, q); g.moveTo(o.x, o.y); g.lineTo(q.x, q.y); }
       g.stroke(); g.restore();
       for (const side of [gauche, droite]) for (let k = 0; k < 4; k++) { g.beginPath(); side.forEach((p, i) => { const j = (h2(i, k) - 0.5) * 1.4; i ? g.lineTo(p[0] + j, p[1]) : g.moveTo(p[0] + j, p[1]); }); g.strokeStyle = nuit ? 'rgba(170,180,210,0.35)' : 'rgba(236,226,206,' + (0.5 - k * 0.1) + ')'; g.lineWidth = 0.6; g.stroke(); }
       // herbe du sommet du talus (premier plan)
+      // la touffe contre laquelle s'appuie la chaussette est derrière elle ; le reste de l'herbe passe devant
+      const herbe = (g, hb) => { const y = this.yg(hb.x), p = P(hb.x, y, hb.z), t = P(hb.x + Math.sin(hb.a) * hb.h, y + Math.cos(hb.a) * hb.h, hb.z);
+        g.strokeStyle = nuit ? 'rgba(40,60,70,0.9)' : 'rgb(' + Math.round(80 * hb.k) + ',' + Math.round(110 * hb.k) + ',' + Math.round(50 * hb.k) + ')'; g.lineWidth = hb.ep * p.s; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(lerp(p.x, t.x, 0.3), lerp(p.y, t.y, 0.6), t.x, t.y); g.stroke(); };
+      for (const hb of this.herbes) if (hb.base) herbe(g, hb);
       g = this.couche('haut');
-      for (const hb of this.herbes) { const y = this.yg(hb.x), p = P(hb.x, y, hb.z), t = P(hb.x + Math.sin(hb.a) * hb.h, y + Math.cos(hb.a) * hb.h, hb.z);
+      for (const hb of this.herbes) if (!hb.base) { const y = this.yg(hb.x), p = P(hb.x, y, hb.z), t = P(hb.x + Math.sin(hb.a) * hb.h, y + Math.cos(hb.a) * hb.h, hb.z);
         g.strokeStyle = nuit ? 'rgba(40,60,70,0.9)' : 'rgb(' + Math.round(80 * hb.k) + ',' + Math.round(110 * hb.k) + ',' + Math.round(50 * hb.k) + ')'; g.lineWidth = hb.ep * p.s; g.lineCap = 'round';
         g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(lerp(p.x, t.x, 0.3), lerp(p.y, t.y, 0.6), t.x, t.y); g.stroke(); }
     }
     dessinerChaussette(ctx) {
       const cam = this.cam, nuit = this.reg.nuit, o = {}, q = {}, A = this.aer;
       const pts = [this.S, ...A], haut = [], bas = [];
-      for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], T = V.norm(V.sub(b, a)), n = [-T[1], T[0], 0], r = this.rT * (i === pts.length - 1 ? 0.5 : 1);
+      for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], T = V.norm(V.sub(b, a)), n = [-T[1], T[0], 0], fin = pts.length - 1 - i, r = this.rT * (fin === 0 ? 0.3 : fin === 1 ? 0.62 : fin === 2 ? 0.82 : fin === 3 ? 0.94 : 1);
         cam.proj(...V.madd(pts[i], n, r), o); cam.proj(...V.madd(pts[i], n, -r), q); haut.push([o.x, o.y]); bas.push([q.x, q.y]); }
       const end = cam.proj(...A[A.length - 1], {});
       // ombre portée sur le talus
       ctx.beginPath(); bas.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] + 2) : ctx.moveTo(p[0], p[1] + 2)); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 4; ctx.stroke();
-      ctx.beginPath(); haut.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.arc(end.x, end.y, this.rT * 0.5 * end.s, -PI / 2, PI / 2, true); for (let i = bas.length - 1; i >= 0; i--) ctx.lineTo(bas[i][0], bas[i][1]); ctx.closePath();
+      ctx.beginPath(); haut.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));  for (let i = bas.length - 1; i >= 0; i--) ctx.lineTo(bas[i][0], bas[i][1]); ctx.closePath();
       const c0 = cam.proj(...this.S, {}), gr = ctx.createLinearGradient(0, c0.y - this.rT * c0.s, 0, c0.y + this.rT * c0.s);
-      gr.addColorStop(0, nuit ? 'rgba(90,96,110,0.82)' : 'rgba(176,152,116,0.84)'); gr.addColorStop(0.28, nuit ? 'rgba(110,116,130,0.82)' : 'rgba(206,184,146,0.84)'); gr.addColorStop(0.6, nuit ? 'rgba(60,60,70,0.82)' : 'rgba(134,106,74,0.86)'); gr.addColorStop(1, nuit ? 'rgba(24,24,30,0.9)' : 'rgba(62,46,30,0.92)');
+      gr.addColorStop(0, nuit ? 'rgba(90,96,110,0.82)' : 'rgba(150,126,94,0.86)'); gr.addColorStop(0.28, nuit ? 'rgba(110,116,130,0.82)' : 'rgba(178,156,120,0.86)'); gr.addColorStop(0.6, nuit ? 'rgba(60,60,70,0.82)' : 'rgba(112,88,60,0.88)'); gr.addColorStop(1, nuit ? 'rgba(24,24,30,0.9)' : 'rgba(54,40,26,0.92)');
       ctx.fillStyle = gr; ctx.fill();
       ctx.save(); ctx.clip();
       // grains de terre et débris collés sur la soie
@@ -461,23 +527,27 @@ const TERRIERS = (() => {
       super(opts, { rosee: 0, vent: 0.1 });
       this.nom = 'Argyronète, l’araignée d’eau'; this.latin = 'Argyroneta aquatica'; this.cle = 'argyronete';
       this.actions = [{ id: 'insecte', nom: 'Aselle' }, { id: 'larve', nom: 'Larve' }, { id: 'effleurer', nom: 'Effleurer' }];
-      this.modes = ['insecte', 'larve', 'effleurer']; this.filGain = 0.75;
+      this.modes = ['insecte', 'larve', 'effleurer']; this.filGain = 1.7;
       this.mem = { hauteur: () => 0, vitesse: () => 0, energie: 0 };
       this.lumiere(); this.batir();
       this.gestes = new Gestes(this.cam, { lmin: -0.6, lmax: 0.6, tmin: -0.25, tmax: 0.45, dmin: 50, dmax: 420 }, (x, y) => this.toucher(x, y));
       this.araignee = new Araignee('argyronete'); this.araignee.haut = 1.5;
       this.araignee.sol = (x, y, z) => this.surCloche([x, y, z]);
-      this.vol = 0.45; this.pos = V.madd(this.Bc, [0, 1, 0], 0); this.etat = 'cloche'; this.te = 0; this.bulle = 0; this.proies = []; this.prochaine = 6; this.cycle = 2;
+      this.vol = 0.6; this.pos = V.madd(this.Bc, [0, 1, 0], 0); this.etat = 'cloche'; this.te = 0; this.bulle = 0; this.proies = []; this.prochaine = 6; this.cycle = 2;
       this.majAraignee(0); this.araignee.placer();
     }
     lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([0.1, 0.95, 0.3], true) : Lumiere.creer([0.25, 0.92, 0.3], false); }
     cadrer() {
-      const portrait = this.h > this.w, v = portrait ? { lacet: 0.15, tangage: -0.06, dist: 215 } : { lacet: 0.2, tangage: -0.05, dist: 380 };
-      if (!this._cadre) { this.cam.orbite([4, 78, 62], v.lacet, v.tangage, v.dist, portrait ? 48 : 40); this.gestes.viser(v.lacet, v.tangage, v.dist); this._cadre = true; }
+      const portrait = this.h > this.w, v = portrait ? { lacet: 0.15, tangage: 0.02, dist: 170 } : { lacet: 0.2, tangage: 0.02, dist: 330 };
+      if (!this._cadre) { this.cam.orbite([6, 80, 62], v.lacet, v.tangage, v.dist, portrait ? 48 : 40); this.gestes.viser(v.lacet, v.tangage, v.dist); this._cadre = true; }
       else this.cam.orbite(this.cam.cible, this.cam.lacet, this.cam.tangage, this.cam.dist, portrait ? 48 : 40);
     }
     dedans() { return false; }
-    rb() { return 4 + 8 * Math.sqrt(this.vol); } // rayon de la cloche (mm), croît avec l'air apporté
+    rb() { return 4 + 8 * Math.sqrt(this.vol); } // taille de la cloche (mm), croît avec l'air apporté
+    // dôme d'air aplati et irrégulier : rayon horizontal selon l'angle, hauteur ; Bc = centre du ménisque (interface plate)
+    domeR(th) { const g = 1 + 0.05 * (this.gonfle || 0) * Math.sin(this.t * 30); return this.rb() * 1.25 * g * (1 + 0.09 * Math.sin(2 * th + 1) + 0.07 * bruit2(Math.cos(th) * 1.5 + 3, Math.sin(th) * 1.5) + 0.04 * Math.sin(5 * th + 2)); }
+    domeH() { return this.rb() * 0.82 * (1 + 0.04 * (this.gonfle || 0) * Math.sin(this.t * 30 + 1)); }
+    domeP(th, ph, k) { const R = this.domeR(th) * (k || 1), H = this.domeH() * (k || 1), c = Math.cos(ph); return [this.Bc[0] + Math.cos(th) * R * c, this.Bc[1] + H * Math.sin(ph), this.Bc[2] + Math.sin(th) * R * c]; }
     batir() {
       const R = this.R; this.surf = 165; this.fondY = -30; this.Bc = [6, 52, 64];
       // tiges de myriophylle : verticales souples, verticilles de feuilles fines
@@ -494,15 +564,19 @@ const TERRIERS = (() => {
       this.feuilles = []; for (const t of this.tiges) for (let k = 1; k < 26; k++) { const s = k / 26; for (let j = 0; j < 5; j++) this.feuilles.push({ t, s, a: j / 5 * TAU + k * 0.7, l: 7 + R() * 6 }); }
     }
     // pied posé sur la paroi intérieure de la cloche (quand elle y est)
-    surCloche(p) { if (this.etat !== 'cloche' && this.etat !== 'pond') return p; const d = V.sub(p, this.Bc), l = V.len(d) || 1; return V.madd(this.Bc, d, this.rb() * 0.92 / l); }
+    surCloche(p) { // pattes posées sur la soie, à l'intérieur du dôme
+      if (this.etat !== 'cloche' && this.etat !== 'repas') return p;
+      const d = V.sub(p, this.Bc), th = Math.atan2(d[2], d[0]), R = this.domeR(th), H = this.domeH(), h = Math.hypot(d[0], d[2]) / R, v = Math.max(0, d[1]) / H, l = Math.hypot(h, v) || 1;
+      return this.domeP(th, Math.atan2(v / l, h / l), 0.93);
+    }
     // l'amarre se tend depuis le bord de la cloche, qui grossit
-    pointFil(f, t, out) { if (f.dir) f.A = V.madd(this.Bc, f.dir, this.rb()); return NAPPES.Nappe.prototype.pointFil.call(this, f, t, out); }
+    pointFil(f, t, out) { if (f.dir) { const th = Math.atan2(f.dir[2], f.dir[0]); f.A = this.domeP(th, Math.max(0, Math.asin(clamp(f.dir[1], -1, 1))), 1); } return NAPPES.Nappe.prototype.pointFil.call(this, f, t, out); }
     majAraignee(dt, vit) {
       const A = this.araignee; A.pos = this.pos.slice();
       const nage = this.etat !== 'cloche' && this.etat !== 'repas';
       const tgt = this.cibleP || V.add(this.pos, [0, -1, 0.3]), d = V.sub(tgt, this.pos);
       if (nage) { const f = V.norm(V.len(d) > 0.01 ? d : [1, 0, 0]); A.repere(f, Math.abs(f[1]) < 0.9 ? [0, 1, 0] : [0, 0, -1]); }
-      else A.repere([0.4, -1, 0.3], [0.9, 0.1, -0.4]);
+      else A.repere([0.9, -0.15, 0.4], [0, -1, 0]); // dans la cloche : suspendue sous le plafond de soie, dos vers le bas
       A.argent = this.reg.nuit ? 0.5 : (nage ? 0.95 : 0.35);
       for (const p of A.pattes) {
         p.libre = nage;
@@ -543,7 +617,7 @@ const TERRIERS = (() => {
     }
     comportement(dt) {
       this.te += dt; let vit = 0; const aller = (q, v) => { const d = V.sub(q, this.pos), l = V.len(d); this.cibleP = q; if (l < 0.6) return l; const k = Math.min(l, v * dt); this.pos = V.madd(this.pos, d, k / l); vit = v; return l; };
-      const coeur = V.madd(this.Bc, [0, -1, 0], this.rb() * 0.15), surface = [this.Bc[0] + 26, this.surf - 2, this.Bc[2] - 14];
+      const coeur = V.madd(this.Bc, [0, 1, 0], this.domeH() * 0.62), surface = [this.Bc[0] + 26, this.surf - 2, this.Bc[2] - 14];
       switch (this.etat) {
         case 'cloche': {
           this.txt = this.vol < 0.98 ? 'Dans sa cloche d’air, elle se repose' : 'Cloche pleine : une branchie qui respire pour elle';
@@ -553,7 +627,7 @@ const TERRIERS = (() => {
         }
         case 'monte': this.txt = 'Elle monte chercher de l’air à la surface'; if (aller(surface, 45) < 1) { this.etat = 'surface'; this.te = 0; } break;
         case 'surface': this.txt = 'L’abdomen et les pattes arrière percent la surface : une bulle reste piégée dans les poils'; this.bulle = Math.min(1, this.te / 0.8); if (this.te > 1.3) { this.etat = 'plonge'; this.te = 0; } break;
-        case 'plonge': this.txt = 'Elle redescend, sa bulle d’argent entre les pattes'; if (aller(V.madd(this.Bc, [0, -1, 0], this.rb() + 3), 40) < 1) { this.etat = 'libere'; this.te = 0; } break;
+        case 'plonge': this.txt = 'Elle redescend, sa bulle d’argent entre les pattes'; if (aller(V.madd(this.Bc, [0, -1, 0], 4), 40) < 1) { this.etat = 'libere'; this.te = 0; } break;
         case 'libere': {
           this.txt = 'Elle lâche la bulle sous la nappe : la cloche gonfle'; this.bulle = Math.max(0, 1 - this.te / 0.6);
           if (this.te > 0.6) { this.vol = Math.min(1, this.vol + 0.09); this.gonfle = 1; this.etat = 'cloche'; this.cycle = 1.2 + this.R() * 1.5; this.signaler('bulle', { volume: this.vol }); }
@@ -629,34 +703,45 @@ const TERRIERS = (() => {
       ctx.stroke();
     }
     dessinerCloche(ctx, partie) {
-      // la cloche : un dôme d'air sous une nappe de soie ; l'air, vu de l'eau, a l'éclat d'un miroir d'argent
-      const cam = this.cam, nuit = this.reg.nuit, r = this.rb() * (1 + 0.05 * (this.gonfle || 0) * Math.sin(this.t * 30)), c = cam.proj(...this.Bc, {});
-      const R = r * c.s, ry = R * 0.92;
-      if (partie === 'fond') {
-        ctx.save(); ctx.translate(c.x, c.y);
-        const g = ctx.createRadialGradient(-R * 0.25, -ry * 0.35, R * 0.1, 0, 0, R);
-        g.addColorStop(0, nuit ? 'rgba(150,180,220,0.35)' : 'rgba(235,250,248,0.4)'); g.addColorStop(0.7, nuit ? 'rgba(90,120,170,0.35)' : 'rgba(180,215,210,0.35)'); g.addColorStop(1, nuit ? 'rgba(200,220,255,0.75)' : 'rgba(250,255,255,0.85)');
-        ctx.beginPath(); ctx.ellipse(0, 0, R, ry, 0, PI * 1.02, PI * 1.98 + PI, false); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.restore();
-        return;
-      }
-      ctx.save(); ctx.translate(c.x, c.y);
-      // l'air renvoie l'eau comme un miroir : bande sombre (reflet du fond) et bande claire (reflet de la surface)
-      ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, R, ry, 0, 0, TAU); ctx.clip();
-      const mg = ctx.createLinearGradient(0, -ry, 0, ry);
-      mg.addColorStop(0, nuit ? 'rgba(170,190,230,0.35)' : 'rgba(240,252,250,0.42)'); mg.addColorStop(0.35, 'rgba(255,255,255,0.05)'); mg.addColorStop(0.62, nuit ? 'rgba(10,20,30,0.25)' : 'rgba(20,50,45,0.22)'); mg.addColorStop(1, nuit ? 'rgba(120,150,200,0.3)' : 'rgba(200,235,230,0.35)');
-      ctx.fillStyle = mg; ctx.fillRect(-R, -ry, 2 * R, 2 * ry);
-      const rg = ctx.createRadialGradient(0, 0, R * 0.6, 0, 0, R); rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(1, nuit ? 'rgba(200,220,255,0.5)' : 'rgba(245,255,252,0.6)'); ctx.fillStyle = rg; ctx.fillRect(-R, -ry, 2 * R, 2 * ry);
+      // la cloche : un dôme d'air aplati, irrégulier, sous une nappe de soie accrochée aux tiges. Vu de l'eau, l'air
+      // renvoie la lumière comme un miroir (réflexion totale) : argent, reflets du fond et de la surface, ménisque doux.
+      if (partie === 'fond') return;
+      const cam = this.cam, nuit = this.reg.nuit, o = {}, N = 40, TH = [];
+      for (let i = 0; i < N; i++) TH.push(i / N * TAU);
+      // silhouette : union de tranches horizontales du dôme (garde le contour irrégulier)
+      const chemin = (k) => { ctx.beginPath(); for (const ph of [0, 0.35, 0.7, 1.05, 1.35]) { TH.forEach((th, i) => { cam.proj(...this.domeP(th, ph, k), o); i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y); }); ctx.closePath(); } };
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const th of TH) for (const ph of [0, 0.7, 1.5]) { cam.proj(...this.domeP(th, ph), o); x0 = Math.min(x0, o.x); x1 = Math.max(x1, o.x); y0 = Math.min(y0, o.y); y1 = Math.max(y1, o.y); }
+      const cx = (x0 + x1) / 2, hh = Math.max(4, y1 - y0), ww = Math.max(4, x1 - x0);
+      ctx.save(); chemin(1); ctx.clip('nonzero');
+      // miroir : haut acier (reflet du fond sombre), bande claire (reflet de la surface lumineuse), bas plus clair près du ménisque
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      if (nuit) { g.addColorStop(0, 'rgba(70,90,120,0.78)'); g.addColorStop(0.35, 'rgba(150,170,205,0.8)'); g.addColorStop(0.62, 'rgba(40,55,80,0.78)'); g.addColorStop(1, 'rgba(170,190,225,0.82)'); }
+      else { g.addColorStop(0, 'rgba(120,150,146,0.62)'); g.addColorStop(0.3, 'rgba(214,230,226,0.7)'); g.addColorStop(0.45, 'rgba(238,246,242,0.78)'); g.addColorStop(0.66, 'rgba(84,112,104,0.55)'); g.addColorStop(0.9, 'rgba(200,222,216,0.7)'); g.addColorStop(1, 'rgba(236,246,242,0.8)'); }
+      ctx.fillStyle = g; ctx.fillRect(x0 - 2, y0 - 2, ww + 4, hh + 4);
+      // reflets déformés des tiges et des rais : traînées verticales qui suivent la courbure
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = nuit ? 'rgba(30,40,60,0.35)' : 'rgba(60,90,70,0.28)';
+      for (let k = 0; k < 5; k++) { const u = h2(k, 41), xx = x0 + u * ww, w2 = ww * (0.03 + 0.04 * h2(k, 42)); ctx.beginPath(); ctx.ellipse(xx, y0 + hh * 0.55, w2, hh * 0.35, (u - 0.5) * 0.6, 0, TAU); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over';
+      // bord sombre et doux (Fresnel) : le dôme fondu dans l'eau, sans contour dessiné
+      const rg = ctx.createRadialGradient(cx, y1, Math.min(ww, hh) * 0.2, cx, y1 - hh * 0.2, Math.max(ww, hh) * 0.75);
+      rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(0.8, 'rgba(255,255,255,0)'); rg.addColorStop(1, nuit ? 'rgba(10,20,40,0.35)' : 'rgba(20,50,45,0.3)');
+      ctx.fillStyle = rg; ctx.fillRect(x0 - 2, y0 - 2, ww + 4, hh + 4);
+      // point de soleil et filet clair sur l'épaule tournée vers la lumière
+      const hx = cx - ww * 0.22, hy = y0 + hh * 0.28, hl = ctx.createRadialGradient(hx, hy, 0, hx, hy, ww * 0.18);
+      hl.addColorStop(0, nuit ? 'rgba(230,240,255,0.8)' : 'rgba(255,255,255,0.95)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = hl; ctx.fillRect(x0, y0, ww, hh);
       ctx.restore();
-      // bord argenté épais (réflexion totale) et interface plate en bas
-      ctx.beginPath(); ctx.ellipse(0, 0, R, ry, 0, 0, TAU); ctx.strokeStyle = nuit ? 'rgba(210,225,255,0.65)' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1, R * 0.12); ctx.stroke();
-      ctx.lineWidth = Math.max(0.5, R * 0.04); ctx.strokeStyle = nuit ? 'rgba(60,80,120,0.6)' : 'rgba(40,70,70,0.5)'; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.9, ry * 0.9, 0, 0, TAU); ctx.stroke();
-      const bas = ry * 0.55; ctx.beginPath(); ctx.ellipse(0, bas, R * 0.82, R * 0.16, 0, 0, TAU); ctx.fillStyle = nuit ? 'rgba(190,210,250,0.35)' : 'rgba(255,255,255,0.45)'; ctx.fill();
-      const hl = ctx.createRadialGradient(-R * 0.35, -ry * 0.45, 0, -R * 0.35, -ry * 0.45, R * 0.35); hl.addColorStop(0, 'rgba(255,255,255,0.95)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = hl; ctx.beginPath(); ctx.arc(-R * 0.35, -ry * 0.45, R * 0.35, 0, TAU); ctx.fill();
-      // nappe de soie tendue sur le dôme
-      ctx.strokeStyle = nuit ? 'rgba(200,215,255,0.35)' : 'rgba(255,255,250,0.45)'; ctx.lineWidth = 0.5; ctx.beginPath();
-      for (let i = 0; i < 70; i++) { const a = h2(i, 7) * PI + PI, b = a + (h2(i, 8) - 0.5) * 1.4, k1 = 0.5 + 0.5 * h2(i, 9), k2 = 0.5 + 0.5 * h2(i, 10);
-        ctx.moveTo(Math.cos(a) * R * k1, Math.sin(a) * ry * k1 * 1.02); ctx.quadraticCurveTo(0, -ry * 1.05 * Math.min(k1, k2), Math.cos(b + PI) * R * k2, Math.sin(b) * ry * k2 * 1.02); }
-      ctx.stroke(); ctx.restore();
+      // ménisque : l'interface air-eau, plate, lumineuse et douce sur le devant
+      ctx.save(); ctx.beginPath(); TH.forEach((th, i) => { cam.proj(...this.domeP(th, 0, 0.98), o); i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y); }); ctx.closePath();
+      const mg = ctx.createLinearGradient(x0, 0, x1, 0); mg.addColorStop(0, 'rgba(255,255,255,0)'); mg.addColorStop(0.3, nuit ? 'rgba(200,215,245,0.3)' : 'rgba(250,255,252,0.38)'); mg.addColorStop(0.7, nuit ? 'rgba(200,215,245,0.25)' : 'rgba(250,255,252,0.3)'); mg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = mg; ctx.fill(); ctx.restore();
+      // nappe de soie tissée sur le dôme : fils qui le parcourent, se croisent, et débordent au bord
+      ctx.strokeStyle = nuit ? 'rgba(200,215,255,0.28)' : 'rgba(255,255,248,0.34)'; ctx.lineWidth = 0.5; ctx.beginPath();
+      for (let i = 0; i < 90; i++) {
+        const a = h2(i, 7) * TAU, b = a + PI * (0.4 + 0.8 * h2(i, 8)), top = 0.5 + 0.9 * h2(i, 9);
+        for (let k = 0; k <= 8; k++) { const t = k / 8, th = lerp(a, b, t), ph = Math.sin(t * PI) * top + 0.03; cam.proj(...this.domeP(th, ph, 1.01), o); k ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y); }
+      }
+      for (let i = 0; i < 40; i++) { const th = h2(i, 11) * TAU, l = 1.08 + 0.25 * h2(i, 12); cam.proj(...this.domeP(th, 0.05, 1), o); ctx.moveTo(o.x, o.y); cam.proj(...this.domeP(th + 0.1, -0.15, l), o); ctx.lineTo(o.x, o.y); }
+      ctx.stroke();
     }
     dessiner(ctx) {
       const cam = this.cam, nuit = this.reg.nuit, A = this.araignee, o = {};
@@ -676,8 +761,9 @@ const TERRIERS = (() => {
         A.sombre = nuit ? 0.35 : 0; A.dessiner(ctx, cam, this.lum, { amb: nuit ? 0.7 : 1.05 });
         // bulle d'air portée entre les pattes arrière
         if (this.bulle > 0.02 || this.etat === 'libere') { const q0 = V.madd(V.madd(A.pos, A.f, -A.m.abdo[0] - 1), A.u, -1), k = this.etat === 'libere' ? Math.min(1, this.te / 0.6) : 0;
-          const q = V.lerp(q0, this.Bc, k * k), b = cam.proj(...q, {}), r = 2.4 * (this.etat === 'libere' ? 1 - k * 0.5 : this.bulle) * b.s;
-          const g = ctx.createRadialGradient(b.x - r * 0.3, b.y - r * 0.3, 0, b.x, b.y, r); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.6, 'rgba(210,230,240,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0.9)');
+          const q = V.lerp(q0, V.madd(this.Bc, [0, 1, 0], this.domeH() * 0.3), k * k), b = cam.proj(...q, {}), r = 2.4 * (this.etat === 'libere' ? 1 - k * 0.5 : this.bulle) * b.s;
+          // bulle : petit miroir d'argent (haut sombre, bande claire, bas lumineux), sans contour
+          const g = ctx.createLinearGradient(b.x, b.y - r, b.x, b.y + r); g.addColorStop(0, 'rgba(120,150,150,0.85)'); g.addColorStop(0.4, 'rgba(240,248,246,0.95)'); g.addColorStop(0.65, 'rgba(90,120,115,0.8)'); g.addColorStop(1, 'rgba(240,250,248,0.9)');
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, TAU); ctx.fill(); }
       };
       for (const p of this.proies) { cam.proj(...p.p, o); insecte(ctx, p.type === 'larve' ? 'larve' : 'aselle', o.x, o.y, o.s, p.type === 'larve' ? PI / 2 : -PI / 2, this.t, { marche: p.etat === 'marche' ? 1 : 0 }); }

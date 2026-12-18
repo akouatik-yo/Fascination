@@ -480,9 +480,12 @@ const ARN = (() => {
         if (dos > -0.35) { ctx.save(); ctx.globalAlpha *= clamp((dos + 0.35) / 0.4, 0, 1); this._motif(ctx, e, isAbdo, col, amb, k); ctx.restore(); }
         if (this.argent > 0.01 && isAbdo) { // manteau d'air (argyronète sous l'eau)
           ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot);
-          const g2 = ctx.createRadialGradient(-e.rx * 0.2, -e.ry * 0.3, 0, 0, 0, e.rx * 1.25);
-          g2.addColorStop(0, 'rgba(255,255,255,' + 0.9 * this.argent + ')'); g2.addColorStop(0.5, 'rgba(210,225,240,' + 0.6 * this.argent + ')'); g2.addColorStop(1, 'rgba(120,150,180,' + 0.35 * this.argent + ')');
-          ctx.beginPath(); ctx.ellipse(0, 0, e.rx * 1.12, e.ry * 1.14, 0, 0, TAU); ctx.fillStyle = g2; ctx.fill(); ctx.restore();
+          // pellicule d'air retenue par les poils : un miroir d'argent (bande claire, ventre sombre, bord lumineux doux)
+          const a = this.argent, g2 = ctx.createLinearGradient(0, -e.ry * 1.15, 0, e.ry * 1.15);
+          g2.addColorStop(0, 'rgba(150,175,180,' + 0.7 * a + ')'); g2.addColorStop(0.35, 'rgba(240,248,250,' + 0.85 * a + ')'); g2.addColorStop(0.6, 'rgba(70,95,100,' + 0.6 * a + ')'); g2.addColorStop(1, 'rgba(225,240,242,' + 0.75 * a + ')');
+          ctx.beginPath(); ctx.ellipse(0, 0, e.rx * 1.1, e.ry * 1.13, 0, 0, TAU); ctx.fillStyle = g2; ctx.fill();
+          const g3 = ctx.createRadialGradient(-e.rx * 0.35, -e.ry * 0.4, 0, -e.rx * 0.35, -e.ry * 0.4, e.rx * 0.45); g3.addColorStop(0, 'rgba(255,255,255,' + 0.9 * a + ')'); g3.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = g3; ctx.fill(); ctx.restore();
         }
         // liseré de contre-jour (poils fins)
         if (!lum.nuit && e.rx > 2) {

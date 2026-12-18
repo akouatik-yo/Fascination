@@ -44,8 +44,9 @@ point du soleil) qui scintillent quand le fil bouge.
   de rabattage au-dessus, fils sous la nappe ; rosée lourde par défaut (9 000 micro-perles, colliers réguliers sur les
   fils) ; nappes voisines perlées dans la prairie floue, brume qui dérive. L'araignée est dessous, tête en bas ; elle
   court sous la nappe, mord à travers, tire la proie à travers (un trou se forme), mange au centre puis reprise le trou.
-- **Atype** (décor portrait `ar-atype-coupe.png`) : coupe du talus ; terrier tapissé de soie (~19 cm) et chaussette
-  couchée sur la pente, fermée, couverte de grains. Une proie (carabe, fourmi, cloporte) marche sur la chaussette :
+- **Atype** (décor portrait `ar-atype-coupe.png`) : coupe du talus (horizons ondulés, grains, radicelles, cailloux irréguliers
+  ombrés) ; terrier oblique tapissé de soie (~19 cm, on voit la paroi de soie du fond) et chaussette couchée sur le sol,
+  appuyée au bout contre la base d'une touffe, fermée, couverte de grains. Une proie (carabe, fourmi, cloporte) marche sur la chaussette :
   l'atype accourt dessous, la transperce de ses chélicères à travers la soie, découpe une fente, la tire dedans, recoud,
   descend manger dans la chambre du fond. On devine sa silhouette à travers la chaussette.
 - **Théridion des maisons** (décor `ar-theridion.png`) : fouillis 3D sous une poutre autour d'une retraite (feuille
@@ -53,7 +54,8 @@ point du soleil) qui scintillent quand le fil bouge.
   décroche et la soulève ; l'araignée descend, lui jette de la soie gluante (peigne des pattes IV), mord, la hisse,
   mange suspendue ; le fil est retendu ensuite. Poussière dans le rai de lumière de la lucarne.
 - **Argyronète** (décor `ar-argyronete.png`) : sous l'eau, surface en miroir, rais de lumière, myriophylles ; cloche
-  d'air sous une nappe de soie amarrée aux tiges. L'araignée monte à la surface, en rapporte une bulle entre ses pattes
+  d'air : dôme aplati et irrégulier, miroir d'argent (réflexion totale), ménisque doux, nappe de soie tissée dessus,
+  amarrée aux tiges ; l'araignée y pend dos en bas ; pellicule d'air argentée sur l'abdomen quand elle nage. L'araignée monte à la surface, en rapporte une bulle entre ses pattes
   arrière et son abdomen argenté, la lâche sous la nappe : la cloche gonfle. Une aselle ou une larve frôle un fil
   d'amarrage : elle sort, la saisit, la mange au sec dans la cloche.
 

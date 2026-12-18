@@ -60,7 +60,9 @@
   // Teintes par village pour les pelages tirés au hasard (le désert plus ocre, la forêt plus brune et verte).
   const TEINTES = {
     desert: [['#6b3a1c', '#c9844a', '#f6d29a'], ['#7a4b2a', '#d6a15e', '#fbe3b4'], ['#5e3324', '#b8673f', '#f2b989'], ['#80604a', '#cdb08a', '#fff1d2'], ['#4d2c1c', '#a35a2e', '#e9a866'], ['#8a6a54', '#e0c39c', '#fff8e6']],
-    foret: [['#3b2a1c', '#7d5a3a', '#c9a77c'], ['#2f3a25', '#6d7d4d', '#c9c58e'], ['#4a2f27', '#8f5d4c', '#e2b49a'], ['#26303a', '#56708a', '#b4c6d2'], ['#3a3226', '#857256', '#e6d5b3'], ['#40262f', '#86566a', '#d9a6b8']],
+    // forêt : robes naturelles et franches, racine sombre (lisibles de loin) — roux, fauve, châtaigne, crème, gris souris, brun, mousse, miel, prune
+    foret: [['#4a1f0e', '#a4481e', '#eb9a5c'], ['#4f3216', '#a9773c', '#e8c48a'], ['#3a1c10', '#7c3b1e', '#c97e4c'], ['#6b5236', '#cdb28a', '#fbefd6'],
+      ['#2e2a28', '#6e6662', '#bdb4aa'], ['#2a1a10', '#5c3b22', '#a87c52'], ['#26301a', '#5f6e34', '#b9b56e'], ['#5a3610', '#c48a2e', '#f4d27e'], ['#2c1424', '#6a3050', '#b77a92']],
     refuge: P.map(([, p]) => [p.root, p.mid, p.tip]),
   };
 
@@ -140,6 +142,8 @@
       for (const [k, lo, hi] of APPARENCE) p[k] = clamp(p[k] + (g.suivant() - .5) * (hi - lo) * .25, lo, hi);
       for (const k of TRAITS_ANCIENS) p[k] = clamp(p[k] + (g.suivant() - .5) * .4);
       p.furType = g.entier(8); p.pattern = g.entier(6);
+      // quelques robes tachetées en forêt (taches mêlées dans la toison, couleur crème ou brun sombre)
+      if (monde.village === 'foret' && g.suivant() < .18) { p.marking = 3; p.twoTone = true; p.otherColor = g.suivant() < .5 ? '#f3e6cc' : '#2b1c12'; }
       return p;
     })();
     const age = Number.isFinite(o.age) ? o.age : AGE_A() + 2 + g.suivant() * (AGE_V() - AGE_A()) * .6;

@@ -1227,9 +1227,13 @@
       if (surSentier(x, z) < 0.45 + alea() * 0.3) return null;
       if (Math.abs(x - 4.6) < 0.9 && z > lit(4.6) - w - 2 && z < lit(4.6)) return null;
       const rive = dz < w + 0.9;
-      const pres = Math.hypot(x, z - 2) < 12;
-      const h = (rive ? 0.55 : 0.32) * (0.6 + alea() * 0.8) * (pres ? 0.8 : 1.15);
-      const fleur = !rive && alea() < 0.09;
+      // herbe rase (plus basse qu'un petit) sur la place, autour de la bauge, le long des chemins et devant les terriers ;
+      // herbe haute seulement au bord du ruisseau, au loin et en lisière
+      const place = Math.abs(x) < 22 && z < lit(x) - w - 0.8;
+      const pres = surSentier(x, z) < 1.6 || Math.hypot(x - BAUGE.x, z - BAUGE.z) < BAUGE.r + 2.5 || z < ZC + PEAU + 2;
+      const loin = Math.abs(x) > 22 || z > 15;
+      const h = rive ? 0.5 * (0.6 + alea() * 0.8) : place || pres ? 0.07 + alea() * 0.07 : loin ? 0.3 * (0.7 + alea() * 0.8) : 0.12 + alea() * 0.1;
+      const fleur = !rive && !(place && pres) && alea() < 0.09;
       return { x, y: hauteurSol(x, z) - 0.02, z, r: alea() * TAU, l: h * (fleur ? 0.9 : 1.2), h, col: fleur ? 2 + (alea() < 0.5 ? 1 : 0) : (alea() < 0.5 ? 0 : 1), t: teinte(alea() < 0.15) };
     });
     // talus (se dissolvent avec la peau)

@@ -182,6 +182,11 @@
     let niveau = 'equilibree', mode = 'auto';
     let largeur = 1, hauteur = 1;
     let temps = 0, nbImages = 0;
+    // départ prudent sur tablette et téléphone (écran tactile, petit écran ou peu de mémoire) : la qualité monte ensuite seule
+    let niveauDepart = (() => { try {
+      const tactile = (navigator.maxTouchPoints || 0) > 0, petit = Math.min(screen.width, screen.height) < 820, mem = navigator.deviceMemory || 8;
+      return mem <= 3 ? 'reduite' : tactile && petit ? 'legere' : tactile ? 'equilibree' : 'equilibree';
+    } catch (e) { return 'equilibree'; } })();
     let mouvementReduit = false, forceLOD = opts.niveauDetail || null; // banc d'essai : 'P' | 'M' | 'L'
     try { mouvementReduit = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
     let silhouettesOn = true, coupeForcee = null, coupeK = 0, coupeAppliquee = -1;
@@ -229,7 +234,7 @@
         const P0 = sug.position, T0 = sug.cible;
         const dx = P0.x - T0.x, dy = P0.y - T0.y, dz = P0.z - T0.z, dh = Math.hypot(dx, dz), d0 = Math.hypot(dx, dy, dz);
         cam.cfov = sug.fov || 30; cam.ctangage = Math.atan2(dy, dh); cam.clacet = Math.atan2(dx, dz);
-        cam.cd = d0 * cam.zoom * (portrait ? (v === 'bauge' ? 1.25 : 1.12) : 1);
+        cam.cd = d0 * cam.zoom * (portrait ? (v === 'bauge' ? 1.15 : 0.88) : 1); // en portrait, plus près : les créatures restent lisibles, on glisse pour voir le reste
         if (cam.position) cam.ct.set(cam.position.x, cam.position.y != null ? cam.position.y : T0.y, cam.position.z);
         else cam.ct.set(T0.x, T0.y, T0.z);
         return;
@@ -276,8 +281,9 @@
           cam.ct.set(cre.x, cre.y + 0.25, cre.z); cam.ctangage = 0.2; cam.cd = 3.2 * cam.zoom;
         }
       } else if (v === 'suivre') {
-        cam.cfov = 26; cam.ctangage = 0.36;
-        cam.cd = (1.15 + 1.6 * C.rayon(trouverCreature(cam.cible) || { taille: 1 }) / 0.25) * (portrait ? 1.35 : 1) * cam.zoom;
+        cam.cfov = 26; cam.ctangage = 0.44;
+        // assez loin pour voir la créature dans son coin du village (et ceux qui l'entourent), plus près avec « pres »
+        cam.cd = (1.6 + 2.2 * C.rayon(trouverCreature(cam.cible) || { taille: 1 }) / 0.25) * (portrait ? 1.3 : 1) * cam.zoom;
       } else if (v === 'bauge') {
         cam.cfov = 26; cam.ctangage = 0.62; cam.clacet = 0;
         const b = decor && decor.bauge ? decor.bauge : { centre: { x: 0, y: 0, z: 2 }, rayon: 1.5 };
@@ -324,6 +330,7 @@
       foret: { soleil: [1, 0.93, 0.8], i: 2.7, ciel: [0.48, 0.64, 0.88], sol: [0.32, 0.4, 0.2], brume: [0.72, 0.8, 0.82], dens: 0.003 },
       refuge: { soleil: [1, 0.9, 0.78], i: 2.6, ciel: [0.5, 0.55, 0.65], sol: [0.4, 0.33, 0.26], brume: [0.15, 0.15, 0.17], dens: 0 },
     };
+    const ECLAIREMENT_CIBLE = 1.0; let eclairement = 0, expoAuto = 1;
     const cSoleil = new THREE.Color(), cCiel = new THREE.Color(), cSol = new THREE.Color(), cBrume = new THREE.Color();
     function majLumiere(heure, dt) {
       const vil = (decor && decor.village) || (monde && monde.village) || 'foret';
@@ -338,7 +345,11 @@
           if (U.uSoleilDir.value.y < 0.08) { U.uSoleilDir.value.y = 0.08; U.uSoleilDir.value.normalize(); }
           const iS = Number.isFinite(amb.soleilIntensite) ? amb.soleilIntensite : 2.8, iH = Number.isFinite(amb.hemiIntensite) ? amb.hemiIntensite : 1;
           U.uSoleilCoul.value.copy(couleurDe(THREE, amb.soleilCouleur, '#fff2dd')).multiplyScalar(iS);
-          U.uCielHaut.value.copy(couleurDe(THREE, amb.cielHaut || amb.cielHorizon, '#8fb0d8')).multiplyScalar(iH);
+          // lumière du ciel sur la fourrure : la couleur du zénith est trop saturée pour un éclairage (une boule orange
+          // y devient grise) ; on la mêle à l'horizon et on la désature à moitié, à luminance égale
+          { const zc = couleurDe(THREE, amb.cielHaut || amb.cielHorizon, '#8fb0d8'), hz = couleurDe(THREE, amb.cielHorizon || amb.cielHaut, '#c8d4dc');
+            zc.lerp(hz, 0.35); const l = 0.2126 * zc.r + 0.7152 * zc.g + 0.0722 * zc.b; zc.lerp(new THREE.Color(l, l, l), 0.5);
+            U.uCielHaut.value.copy(zc).multiplyScalar(iH * 1.15); }
           U.uCielBas.value.copy(couleurDe(THREE, amb.cielBas, '#6a5a40')).multiplyScalar(iH);
           U.uNuit.value = nuit;
           soleil.color.copy(couleurDe(THREE, amb.soleilCouleur, '#fff2dd')); soleil.intensity = iS;
@@ -347,7 +358,12 @@
           const bc = couleurDe(THREE, amb.brumeCouleur, '#c8c0b0');
           U.uBrume.value.set(bc.r, bc.g, bc.b, dens);
           if (dens > 0) { if (!scene.fog) scene.fog = new THREE.FogExp2(0xffffff, dens); scene.fog.color.copy(bc); scene.fog.density = dens; } else scene.fog = null;
-          renderer.toneMappingExposure = Number.isFinite(amb.expo) ? amb.expo : 1;
+          // exposition douce : on compense en partie un village plus sombre que l'autre (forêt sous les arbres), de jour
+          const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+          eclairement = lum(couleurDe(THREE, amb.soleilCouleur, '#fff2dd')) * iS * Math.max(0.15, U.uSoleilDir.value.y) + lum(couleurDe(THREE, amb.cielHaut || amb.cielHorizon, '#8fb0d8')) * iH * 0.9;
+          const comp = Math.pow(clamp(ECLAIREMENT_CIBLE / Math.max(0.05, eclairement), 0.75, 1.7), 0.5);
+          expoAuto = damp(expoAuto, mix(comp, 1, nuit), 1.5, dt || 0.016);
+          renderer.toneMappingExposure = (Number.isFinite(amb.expo) ? amb.expo : 1) * expoAuto;
           // nuit lisible pour un enfant : un clair de lune minimal, bleuté
           if (nuit > 0) {
             const lune = new THREE.Color(0.42, 0.52, 0.85).multiplyScalar(0.9 * nuit);
@@ -444,10 +460,12 @@
       const cy = proche ? cam.t.y : (bornes.y0 + bornes.y1) / 2;
       const rx = proche ? Math.max(3, cam.d * 0.7) : (bornes.x1 - bornes.x0) / 2 + 1, rz = proche ? Math.max(3, cam.d * 0.7) : (bornes.z1 - bornes.z0) / 2 + 1;
       const ry = proche ? 3 : (bornes.y1 - bornes.y0) / 2 + 2;
-      const rayonB = Math.hypot(rx, ry, rz);
+      let rayonB = Math.hypot(rx, ry, rz);
+      let ox = cx, oy = cy, oz = cz;
+      if (!proche && decor && decor.ombre && decor.ombre.centre && decor.ombre.rayon) { ox = decor.ombre.centre.x; oy = decor.ombre.centre.y; oz = decor.ombre.centre.z; rayonB = decor.ombre.rayon; }
       const dir = U.uSoleilDir.value;
-      soleil.target.position.set(cx, cy, cz);
-      soleil.position.set(cx + dir.x * rayonB * 2, cy + dir.y * rayonB * 2, cz + dir.z * rayonB * 2);
+      soleil.target.position.set(ox, oy, oz);
+      soleil.position.set(ox + dir.x * rayonB * 2, oy + dir.y * rayonB * 2, oz + dir.z * rayonB * 2);
       soleil.target.updateMatrixWorld(); soleil.updateMatrixWorld();
       const sc = soleil.shadow.camera;
       sc.left = -rayonB; sc.right = rayonB; sc.top = rayonB; sc.bottom = -rayonB; sc.near = 0.1; sc.far = rayonB * 4;
@@ -460,8 +478,9 @@
       if (decor && decor.racine && decor.racine.parent === scene) scene.remove(decor.racine);
       while (repli.children.length) { const o = repli.children.pop(); o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }
       decor = d || null; if (m) monde = m;
-      coupeAppliquee = -1;
+      coupeAppliquee = -1; envNuit = -1;
       cellulesBoite = null;
+      scene.environment = null;
       if (!decor) return;
       if (decor.racine) {
         scene.add(decor.racine);
@@ -509,6 +528,23 @@
         const b = new THREE.Mesh(new THREE.CylinderGeometry(d.bauge.rayon, d.bauge.rayon * 0.8, 0.12, 40), new THREE.MeshStandardMaterial({ color: 0x5a3b22, roughness: 0.8 }));
         b.position.set(d.bauge.centre.x, 0.0, d.bauge.centre.z); b.receiveShadow = true; repli.add(b);
       }
+    }
+    // Reflets : un environnement tiré du ciel du décor (eau, purée), refait quand la lumière du jour a changé
+    let pmrem = null, envRT = null, envNuit = -1, envT = -99;
+    function majEnvironnement() {
+      const mesh = decor && decor.ciel && decor.ciel.mesh;
+      if (!mesh || !mesh.parent) return;
+      if (Math.abs(U.uNuit.value - envNuit) < 0.12 && temps - envT < 60) return;
+      envNuit = U.uNuit.value; envT = temps;
+      try {
+        if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
+        const parent = mesh.parent, pos = mesh.position.clone(), sc = new THREE.Scene();
+        sc.add(mesh); mesh.position.set(0, 0, 0); mesh.updateMatrixWorld(true);
+        const rt = pmrem.fromScene(sc, 0.04, 0.1, 5000);
+        parent.add(mesh); mesh.position.copy(pos); mesh.updateMatrixWorld(true);
+        if (envRT) envRT.dispose(); envRT = rt;
+        scene.environment = rt.texture; scene.environmentIntensity = 0.35;
+      } catch (e) { console.warn('[rendu] environnement', e); }
     }
     function majCoupe(dt) {
       const auto = cam.vue === 'coupe' || cam.vue === 'famille' ? 1 : 0;
@@ -618,6 +654,34 @@
       }
       return ajout || liste;
     }
+    const profilsVus = new Map();   // id → profil (pour le pelage mêlé d'un fusionné dont les membres ont disparu)
+    const finsFusion = [];          // { cle, x, y, z, r, t, membres }
+    function pelagesDe(c) {
+      if (!c.fusion) return [];
+      if (Array.isArray(c.fusion.pelages)) return c.fusion.pelages.filter(Boolean);
+      if (c._pelages && c._pelages.n === (c.fusion.membres || []).length) return c._pelages.l;
+      const l = [];
+      for (const id of c.fusion.membres || []) {
+        let p = profilsVus.get(id);
+        if (!p && monde && Array.isArray(monde.anciens)) { const a = monde.anciens.find((o) => o.id === id); if (a) p = a.profil; }
+        if (p) l.push(p);
+      }
+      c._pelages = { n: (c.fusion.membres || []).length, l };
+      return l;
+    }
+    function arriveeFusion(c, st) {
+      if (st.vuFusion) return; st.vuFusion = true;
+      if (!c.fusion) return;
+      // l'individu fusionné apparaît : il part du rayon de la masse affichée et rejoint sa taille en 1,6 s
+      for (let i = finsFusion.length - 1; i >= 0; i--) {
+        const f = finsFusion[i];
+        if (temps - f.t > 2.5) continue;
+        if ((f.x - c.x) ** 2 + (f.z - c.z) ** 2 > 1.2) continue;
+        const r = C.rayon(c);
+        if (Math.abs(f.r - r) > 0.004) st.grandir = { r0: f.r, t0: temps };
+        finsFusion.splice(i, 1); return;
+      }
+    }
     function glissementNaissance(c, st) {
       if (st.glisse || st.dejaVu || !c.parent) { st.dejaVu = true; return; }
       st.dejaVu = true;
@@ -656,7 +720,10 @@
         if (e.type === 0) {
           let sx = 0, sy = 0, sz = 0, sw = 0, s3 = 0, rm = 0;
           for (const o of pos) { const w = o.r ** 3; sx += o.x * w; sy += o.y * w; sz += o.z * w; sw += w; s3 += w; rm += o.r; }
-          rm /= pos.length; const Rf = Math.cbrt(s3);
+          rm /= pos.length;
+          let Rf = Math.cbrt(s3);
+          const tf = e.membres[0].fusionEnCours && Number.isFinite(e.membres[0].fusionEnCours.taille) ? e.membres[0].fusionEnCours.taille : null;
+          if (tf) Rf = C.ECHELLE * tf;
           const cxF = sx / sw, czF = sz / sw, cyF = Math.min(...pos.map((o) => o.y - o.r)) + Rf * 0.94;
           const ea = lisse(0, 1, p), eb = ea * ea;
           k = rm * (0.06 + 0.5 * lisse(0, 0.45, p) * (1 - 0.82 * lisse(0.8, 1, p)));
@@ -673,8 +740,17 @@
         pos.forEach((o, j) => { U.uMorphC.value[ie * 6 + j].set(o.x, o.y, o.z, o.r); affiche.set(e.membres[j], { cx: o.x, cy: o.y, cz: o.z, r: o.r, e: ie, j, phase: p, type: e.type }); });
         ie++;
       }
+      for (const e of evts.values()) if (e.type === 0 && e.phase > 0.85) {
+        const a0 = affiche.get(e.membres[0]);
+        if (a0) {
+          let f = finsFusion.find((o) => o.cle === e.id);
+          if (!f) { f = { cle: e.id }; finsFusion.push(f); if (finsFusion.length > 8) finsFusion.shift(); }
+          Object.assign(f, { x: a0.cx, y: a0.cy, z: a0.cz, r: a0.r, t: temps });
+        }
+      }
       // visibilité et taille apparente
       for (const c of liste) {
+        if (c && c.id != null && c.profil && !c._fantome) profilsVus.set(c.id, c.profil);
         if (!c || c._absent || c.visible === false) continue;
         const a = affiche.get(c);
         const r = a ? a.r : C.rayon(c);
@@ -693,7 +769,10 @@
         if (o.px < 0) { H.push(o); continue; }
         if (forceLOD) { (forceLOD === 'P' && P.length < 4 ? P : forceLOD === 'L' ? Lv : M).push(o); continue; }
         const seuil = o.c.id === cam.cible || (o.c.brosses && o.c.brosses.length) ? Math.min(60, q.pxP) : q.pxP;
-        if ((P.length < q.p || (P.length < 4 && o.c.id === cam.cible)) && o.px >= seuil) P.push(o);
+        // vues intimes (refuge, famille, suivre) : les mèches aimées pour les plus proches, même un peu plus petites
+        const intime = cam.vue === 'refuge' || cam.vue === 'famille' || cam.vue === 'suivre';
+        const maxP = intime ? Math.min(4, q.p + 1) : q.p;
+        if ((P.length < maxP || (P.length < 4 && o.c.id === cam.cible)) && o.px >= (intime ? Math.min(seuil, 70) : seuil)) P.push(o);
         else if (o.px >= q.pxM) M.push(o);
         else Lv.push(o);
       }
@@ -716,11 +795,13 @@
         eCre.set(c.tangage || 0, c.lacet || 0, c.roulis || 0, 'YXZ'); qCre.setFromEuler(eCre);
         C.demiAxes(c, ax);
         let cx = a ? a.cx : c.x, cz = a ? a.cz : c.z; const cy = o.cy, r = o.r;
-        if (!c._fantome) glissementNaissance(c, st);
+        if (!c._fantome) { glissementNaissance(c, st); arriveeFusion(c, st); }
         if (st.glisse) { const w = 1 - lisse(0, 0.8, temps - st.glisse.t0); if (w <= 0) st.glisse = null; else { cx += st.glisse.dx * w; cz += st.glisse.dz * w; } }
         brosses(c, st, qCre, ax, cx, cy, cz, dt);
         const D = donnees;
-        D[base] = cx; D[base + 1] = cy; D[base + 2] = cz; D[base + 3] = r;
+        let rr = r, cyy = cy;
+        if (st.grandir) { const w = 1 - lisse(0, 1.6, temps - st.grandir.t0); if (w <= 0) st.grandir = null; else { rr = mix(r, st.grandir.r0, w); cyy = cy + (rr - r) * 0.9; } }
+        D[base] = cx; D[base + 1] = cyy; D[base + 2] = cz; D[base + 3] = rr;
         D[base + 4] = qCre.x; D[base + 5] = qCre.y; D[base + 6] = qCre.z; D[base + 7] = qCre.w;
         const f = c.formes || [];
         const attenue = a ? 1 - lisse(0, 0.25, a.type === 0 ? a.phase : 1 - a.phase) : 1;
@@ -738,7 +819,7 @@
         D[base + 44] = Number.isFinite(p.wave) ? p.wave : 0.3; D[base + 45] = Number.isFinite(p.tuft) ? p.tuft : 0.4; D[base + 46] = Number.isFinite(p.gradient) ? p.gradient : 0.5; D[base + 47] = Number.isFinite(p.pattern) ? p.pattern : 0;
         D[base + 48] = Number.isFinite(p.furType) ? p.furType : 1; D[base + 49] = Number.isFinite(p.furOther) ? p.furOther : 1; D[base + 50] = Number.isFinite(p.marking) ? p.marking : 0;
         D[base + 51] = (p.twoTone ? 1 : 0) + (p.twoTexture ? 2 : 0);
-        const pel = c.fusion && Array.isArray(c.fusion.pelages) ? c.fusion.pelages.filter(Boolean) : [];
+        const pel = pelagesDe(c);
         ecrireCouleur(base + 52, p.root, '#5a3a24', clamp(+c.enduit || 0));
         ecrireCouleur(base + 56, p.mid, '#b07a4a', st.decal);
         ecrireCouleur(base + 60, p.tip, '#f2d2a0', pel.length >= 2 ? Math.min(3, pel.length) : 0);
@@ -753,6 +834,9 @@
         D[base + 84] = sB.n[0]; D[base + 85] = sB.n[1]; D[base + 86] = sB.n[2];
         D[base + 88] = sB.d[0]; D[base + 89] = sB.d[1]; D[base + 90] = sB.d[2];
         D[base + 120] = Math.max(0, o.px);
+        // silhouette à travers la roche : seulement pour qui est derrière le plan de coupe (dans sa niche, son terrier)
+        const zPlan = decor && decor.plan && Number.isFinite(decor.plan.z) ? decor.plan.z : (cellulesBoite ? cellulesBoite.z + 0.5 : -1e9);
+        D[base + 121] = c.z < zPlan + 0.2 ? 1 : 0;
         if (a) { D[base + 92] = a.e; D[base + 93] = a.j; D[base + 94] = a.phase; D[base + 95] = a.type; }
         else D[base + 92] = -1;
         if (pel.length >= 2) {
@@ -797,7 +881,7 @@
       geoOmbre.instanceCount = ordre.length; matOmbre.uniforms.uBase.value = 0;
       const loin = cam.vue === 'village' || cam.vue === 'coupe' || cam.vue === 'bauge';
       geoSil.instanceCount = silhouettesOn && loin ? P.length + M.length + Lv.length : 0;
-      matSil.uniforms.uForce.value = (1 - coupeK) * 0.55 + 0.25;
+      matSil.uniforms.uForce.value = (1 - coupeK) * 0.5;
       return ordre.length;
     }
     function solSous(c) {
@@ -815,23 +899,37 @@
         for (const p of proches) p.meches.geometry = geoMeches;
       }
       redimensionner();
+      if (decor && typeof decor.qualite === 'function') { try { decor.qualite(n); } catch (e) {} }
       RF.emit && RF.emit('rendu:qualite', { niveau: n });
     }
     function qualite(qn) {
       mode = qn === 'auto' || !NIVEAUX[qn] ? 'auto' : qn;
-      appliquerNiveau(mode === 'auto' ? (niveau || 'equilibree') : mode);
+      appliquerNiveau(mode === 'auto' ? (niveauDepart || niveau || 'equilibree') : mode);
+      niveauDepart = null;
       stats.length = 0; prochaineMesure = temps + 3;
     }
-    function mesurer(dt) {
-      if (dt > 0 && dt < 0.5) stats.push(dt);
+    // Qualité automatique : durées réelles des images (horloge du navigateur, pas le pas de jeu), médiane et 86ᵉ centile.
+    // On descend vite, on remonte prudemment (jamais dans les 20 s qui suivent une descente) ; tout en bas, la résolution
+    // baisse encore par paliers (échelle 1 → 0,6) pour garantir une image fluide sur une petite tablette.
+    let horloge = 0, bloqueMontee = 0, echelleRes = 1;
+    function mesurer() {
+      const maintenant = performance.now() / 1000;
+      const d = horloge ? maintenant - horloge : 0; horloge = maintenant;
+      if (d > 0 && d < 2) stats.push(Math.min(d, 0.5)); // une image très lente compte (onglet caché exclu plus bas)
       if (stats.length > 150) stats.shift();
       if (stats.length >= 12) { const s = stats.slice(-60).sort((a, b) => a - b); dernierIps = 1 / s[Math.floor(s.length / 2)]; }
-      if (mode !== 'auto' || temps < prochaineMesure || stats.length < 20) return;
+      if (mode !== 'auto' || temps < prochaineMesure || stats.length < 20 || document.hidden) return;
       const s = stats.slice(-64).sort((a, b) => a - b);
       const med = s[Math.floor(s.length * 0.5)], lent = s[Math.floor(s.length * 0.86)];
       const i = ORDRE.indexOf(niveau);
-      if ((med > 0.038 || lent > 0.066) && i > 0) appliquerNiveau(ORDRE[i - 1]);
-      else if (med < 0.0178 && lent < 0.0215 && i < ORDRE.length - 1 && temps > 8) appliquerNiveau(ORDRE[i + 1]);
+      if (med > 0.038 || lent > 0.066) {
+        if (i > 0) appliquerNiveau(ORDRE[i - 1]);
+        else if (echelleRes > 0.62) { echelleRes = Math.max(0.6, echelleRes * 0.85); redimensionner(); }
+        bloqueMontee = temps + 20;
+      } else if (med < 0.0178 && lent < 0.0215 && temps > 8 && temps > bloqueMontee) {
+        if (echelleRes < 1) { echelleRes = Math.min(1, echelleRes / 0.85); redimensionner(); }
+        else if (i < ORDRE.length - 1) appliquerNiveau(ORDRE[i + 1]);
+      }
       prochaineMesure = temps + 4; stats.length = 0;
     }
     function redimensionner() {
@@ -839,13 +937,14 @@
       hauteur = Math.max(1, canvas.clientHeight || canvas.height || 1);
       const q = NIVEAUX[niveau];
       const budget = Math.sqrt(q.budget / (largeur * hauteur));
-      renderer.setPixelRatio(Math.max(0.5, Math.min(window.devicePixelRatio || 1, q.dpr, budget)));
+      renderer.setPixelRatio(Math.max(0.4, Math.min(window.devicePixelRatio || 1, q.dpr, budget) * (typeof echelleRes === 'number' ? echelleRes : 1)));
       renderer.setSize(largeur, hauteur, false);
       camera.aspect = largeur / hauteur; camera.updateProjectionMatrix();
     }
 
     /* ── Image ── */
     let selection = null, avertiAnimer = false;
+    const chrono = { prep: 0, decor: 0, rendu: 0 };
     function image(dt, m) {
       dt = clamp(+dt || 0, 0, 0.1);
       if (m) monde = m;
@@ -856,17 +955,24 @@
       majCoupe(dt);
       majLumiere(monde && monde.temps ? monde.temps.heure : 0.42, dt);
       cadrerOmbre();
+      if (nbImages % 30 === 2) majEnvironnement();
+      if (nbImages % 600 === 0 && profilsVus.size > 800) profilsVus.clear();
       if (monde && monde.selection !== undefined) selection = monde.selection;
+      const tp0 = performance.now();
       preparer(dt);
+      const tp1 = performance.now();
       if (decor && decor.agres) for (const a of decor.agres) if (typeof a.animer === 'function') { try { a.animer(temps, a.etat || null); } catch (e) {} }
       if (decor && typeof decor.animer === 'function') { try { decor.animer(dt, temps, monde && monde.temps ? monde.temps.heure : 0.42); } catch (e) { if (!avertiAnimer) { avertiAnimer = true; console.warn('[rendu] decor.animer', e); } } }
+      const tr0 = performance.now();
       renderer.render(scene, camera);
+      const tr1 = performance.now();
+      chrono.prep = mix(chrono.prep, tp1 - tp0, 0.1); chrono.decor = mix(chrono.decor, tr0 - tp1, 0.1); chrono.rendu = mix(chrono.rendu, tr1 - tr0, 0.1);
       U.uOmbreOn.value = soleil.castShadow && soleil.shadow.map ? 1 : 0;
       if (soleil.shadow.map && soleil.shadow.map.depthTexture) { U.uOmbreCarte.value = soleil.shadow.map.depthTexture; U.uOmbreMat.value.copy(soleil.shadow.matrix); }
       else U.uOmbreCarte.value = null;
       // nettoyage des états de créatures disparues
       if (nbImages % 300 === 0) for (const [id, st] of etatCreature) if (nbImages - st.vu > 300) etatCreature.delete(id);
-      mesurer(dt);
+      mesurer();
     }
 
     /* ── Sélection au doigt et projections ── */
@@ -948,7 +1054,7 @@
     function vue(nom, o) {
       o = o || {};
       if (!['village', 'coupe', 'famille', 'suivre', 'bauge', 'refuge'].includes(nom)) nom = 'village';
-      if (nom !== cam.vue || o.pres) cam.zoom = o.pres ? 0.55 : 1; // pres : tout près (caresser, écouter)
+      if (nom !== cam.vue || o.pres) cam.zoom = o.pres ? 0.5 : 1; // pres : tout près (caresser, écouter)
       cam.vue = nom; cam.cible = o.cible != null ? o.cible : (nom === 'suivre' || nom === 'famille' ? cam.cible : null);
       cam.cellule = o.cellule != null ? o.cellule : null; cam.position = o.position || null;
       if (nom === 'village' && !o.position) cam.position = null;
@@ -995,7 +1101,8 @@
       selectionner(id) { selection = id; },
       mesures() {
         const i = renderer.info.render;
-        return { ips: Math.round(dernierIps * 10) / 10, qualite: mode, niveau, appels: i.calls, triangles: i.triangles, creatures: listeTri.length, coupe: coupeK, vue: cam.vue };
+        return { ips: Math.round(dernierIps * 10) / 10, qualite: mode, niveau, appels: i.calls, triangles: i.triangles, creatures: listeTri.length, coupe: coupeK, vue: cam.vue, eclairement: +eclairement.toFixed(2), expo: +renderer.toneMappingExposure.toFixed(2),
+          ms: { creatures: +chrono.prep.toFixed(2), decor: +chrono.decor.toFixed(2), rendu: +chrono.rendu.toFixed(2) }, echelle: echelleRes };
       },
       get vueActuelle() { return cam.vue; },
     };

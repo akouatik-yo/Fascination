@@ -209,7 +209,7 @@ void main(){
   if(rfVisibleMorph(vPw)<.5) discard;
   vec3 n=normalize(vRoot), N=normalize(vNw), V=normalize(cameraPosition-vPw);
 #ifdef RF_LOIN
-  vec3 c=rfPigment(n,.3,.15)*.9;
+  vec3 c=rfPigment(n,.2,.15)*.82;
 #else
   vec3 d=vec3(n.x*1.1+n.y*1.82-n.z*.29,n.z*1.4+n.x*.65,n.y*.9+n.z*.82);
   float broad=sin(d.z*21.+cos(d.x*14.)+sin(d.y*11.))*.5+.5;
@@ -223,7 +223,7 @@ void main(){
   float fine_=fine;
 #endif
   float enduit=rEnduit;
-  c=mix(c,rEnduitC*.75,enduit*.85);
+  c=mix(c,rEnduitC*.7,enduit*.5);
   float sh=rfOmbre(vPw,N);
   vec3 T=normalize(cross(N,vec3(0.,0.,1.))+vec3(0.,-.3,0.));
   vec3 col=rfEclairer(c,N,T,V,.24+enduit*.3,vPw,sh,enduit);
@@ -356,7 +356,7 @@ void main(){
   float variation=(vFiber.z-.5)*.89+(fiber-.5)*.42;
   vec3 c=rfPigment(normalize(vRoot),.17+f*.79,variation);
   float enduit=rEnduit;
-  c=mix(c,rEnduitC*(.75+.3*vFiber.z),enduit*(.55+.4*f));
+  c=mix(c,rEnduitC*(.62+.25*vFiber.z),enduit*(.3+.28*f));
   float silk=1.-smoothstep(.0,.49,abs(rP3.x-6.));
   float sh=rfOmbre(vPw,N);
   vec3 color=rfEclairer(c,N,T,V,f,vPw,sh,enduit*1.5+silk*.6)*(.80+.27*vFiber.z+.15*fiber);
@@ -441,7 +441,7 @@ void main(){
   float tuftH=.42+.58*rfBruit(qt)+tuft*.35*(rfBruit(qt*2.1)-.5);
   // un brin fait environ 2,5 pixels quelle que soit la taille à l'écran (texel 30.x : rayon apparent en pixels)
   float px=rfT(vRow,30).x;
-  float freq=(px>1.?clamp(px*.4,14.,78.):uFrequence)*(1.-enduit*.45)/max(fiber.z,.6);
+  float freq=(px>1.?clamp(px*.3,14.,60.):uFrequence)*(1.-enduit*.45)/max(fiber.z,.6);
   vec3 q=n*freq; vec3 cell=floor(q); vec3 fr=fract(q)-.5;
   float r1=rfH13(cell), r2=rfH13(cell+17.31), r3=rfH13(cell-9.7);
   vec3 off=vec3(r1,r2,r3)-.5;
@@ -469,11 +469,11 @@ void main(){
   vec3 N=normalize(vNw), V=normalize(cameraPosition-vPw), T=normalize(vTw);
   float variation=(r3-.5)*.8;
 #ifdef RF_LOIN
-  vec3 c=rfPigment(n,.1+h*.38,variation*.4);
+  vec3 c=rfPigment(n,.06+h*.3,variation*.4)*(.82+.18*h);   // au loin : la couleur du milieu du poil, pas les pointes claires
 #else
   vec3 c=rfPigment(n,.15+h*.74,variation*(1.-lointain*.6));
 #endif
-  c=mix(c,rEnduitC*(.75+.3*r1),enduit*(.55+.4*h));
+  c=mix(c,rEnduitC*(.62+.25*r1),enduit*(.3+.28*h));
   float silk=1.-smoothstep(.0,.49,abs(rP3.x-6.));
   float sh=rfOmbre(vPw,N);
   vec3 col=rfEclairer(c,N,T,V,h,vPw,sh,enduit*1.5+silk*.6)*(.85+.25*r1);
@@ -505,6 +505,7 @@ flat varying int vRow;
 varying vec3 vNw, vPw;
 void main(){
   int row=int(uBase+.5)+gl_InstanceID; vRow=row;
+  if(rfT(row,30).y<.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
   rfCharger(row);
   vec3 n=normalize(position);
   vec3 p=rfForme(n,0.)*.84;   // plus petite que le corps : jamais sous le sol, jamais sur sa propre toison
@@ -520,8 +521,9 @@ void main(){
   vec3 mid=rfT(vRow,14).rgb, tip=rfT(vRow,15).rgb; float sel=rfT(vRow,16).w;
   vec3 V=normalize(cameraPosition-vPw);
   float rim=pow(1.-abs(dot(normalize(vNw),V)),1.5);
-  vec3 c=mix(mid,tip,.5)*1.4+.08;
-  gl_FragColor=vec4(pow(c,vec3(1./2.2)),(.18+.5*rim+.3*sel)*uForce);
+  // fantôme discret de la créature dans la terre ou la roche : sa couleur, un liseré, presque pas de remplissage
+  vec3 c=mix(mid,tip,.35)*1.1;
+  gl_FragColor=vec4(pow(c,vec3(1./2.2)),(.06+.5*rim*rim+.3*sel)*uForce);
 }`;
 
   /* ── Géométrie des mèches (l'ancienne, 6 sections au lieu de 5 pour des courbes plus souples) ── */

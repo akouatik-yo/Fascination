@@ -77,7 +77,7 @@
   const { ESPACES, EspaceEclairer, EspaceJouer, changerEspace, eveil } = R; // espaces
   const IMAGES = R.IMAGES || {};
   // pochettes générées des musiques de l'appareil
-  const POCHETTES = { orbites: "orbites", aube: "aube", pluie: "pluie", impacts: "matieres", voix: "voix", piece: "vide" };
+  const POCHETTES = { orbites: "orbites", aube: "aube", pluie: "pluie", impacts: "matieres", voix: "voix", piece: "vide", emergence: "emergence", clairobscur: "clairobscur", cathedrale: "cathedrale", traversee: "traversee", pression: "pression", nebuleuse: "nebuleuse" };
   // noms affichés des trois modes de la scène (les valeurs gardées restent celles d'origine)
   const MODES = [["Sillage", "Visions"], ["Fusion", "Fusion"], ["Lumière", "Scène"]];
 

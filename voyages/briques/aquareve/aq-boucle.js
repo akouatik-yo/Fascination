@@ -1,0 +1,122 @@
+'use strict';
+// aq-boucle.js — boucle d'image `frame`, repli sans WebGL, `boot()` (création du moteur, branchements).
+// Script classique (pas de module, pas d'IIFE) : les déclarations de premier niveau sont partagées entre tous les fichiers.
+// Dépend de : tous les fichiers précédents (appelé à la fin par aq-demarrage.js)
+// ============================================================================
+//  8. BOUCLE & DÉMARRAGE
+// ============================================================================
+let lastNow = performance.now(), lastDiag = 0, probeT = 0, sleepCount = 0, cUiT = 0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - lastNow) / 1000, 0.12); lastNow = now;if(!engine||$('guide').open||$('confirmPage').open||document.hidden||!state.opened||!$("c-cover").classList.contains("closed")) return;
+  if(dt > 0) state.fps += ((1 / dt) - state.fps) * 0.06;
+  if(chutes.open){
+    const e = chutes.engine;
+    if(e && e.simW){
+      e.advance(dt, false);
+      if(e.dirty) e.prepareFrame();
+      e.render(null, e.resW, e.resH, 0);
+    }
+    return;
+  }
+  if(!engine) return;
+  if(CARNET.compare.active){
+    if(!state.paused){engine.advance(dt,false);CARNET.compare.eng.advance(dt,false)}
+    if(engine.dirty) engine.prepareFrame();
+    engine.render(null, engine.resW, engine.resH, 0);
+    const e2 = CARNET.compare.eng;
+    if(e2 && e2.simW){
+      e2.tiltX=-engine.tiltX;e2.tiltY=engine.tiltY;
+      if(e2.dirty) e2.prepareFrame();
+      e2.render(null, e2.resW, e2.resH, 0);
+    }
+    return;
+  }
+  if(engine.sleeping&&!engine.queue.length&&!state.study?.active&&!CARNET.contemplation&&!CARNET.active?.startsWith("p")&&!state.cycle&&!Psy.active&&mode==='idle'&&engine.lastView===[engine.zoom,engine.panX,engine.panY,engine.resW,engine.resH,state.userTiltX,state.userTiltY].join())return;
+  engine.lastView=[engine.zoom,engine.panX,engine.panY,engine.resW,engine.resH,state.userTiltX,state.userTiltY].join();
+  if(state._prevDry !== state.drying){ state._prevDry = state.drying; engine.wake(); }
+  const activeStudy = !!(state.study && state.study.active && !state.study.paused);
+  const tx = activeStudy ? state.studyTiltX : state.userTiltX;
+  const ty = activeStudy ? state.studyTiltY : state.userTiltY;
+  const ease = 1 - Math.exp(-dt * (tiltDrag ? 26 : 6));
+  engine.tiltX += (tx - engine.tiltX) * ease; engine.tiltY += (ty - engine.tiltY) * ease;
+  if(Math.abs(tx - engine.tiltX) + Math.abs(ty - engine.tiltY) > 0.01) engine.wake();
+  updateBead();
+  if(mode === 'idle' && !activeStudy && engine.zoom < 1){
+    engine.zoom += (1 - engine.zoom) * (1 - Math.exp(-dt * 12));
+    if(engine.zoom > 0.998) engine.zoom = 1;
+    engine.clampView();
+  }
+  if(!state.paused){
+    if(state.study && state.study.active && !state.study.paused){
+      state.study.update(dt, now);
+      if(!state.study.active&&CARNET.active){cProgress(1);cStatus("<b>"+state.study.name+"</b> · achevé");}if(!state.study.active && state.study.hold !== undefined) state.cycleWait = state.study.hold/1000;
+    } else if(state.cycle && !state.study?.active){
+      state.cycleWait -= dt;
+      if(state.cycleWait <= 0) startNextCycle();
+    }
+    if(!(state.study && state.study.active)) engine.dryMul = state.drying ? 7.5 : 1;
+    if(CARNET.active&&state.study&&!state.study.active&&!engine.queue.length&&!state.study.archived&&!touched){state.study.archived=true;rememberPlate(state.study.name)}
+    if(CARNET.active && CARNET.contemplation && state.study && !state.study.active && !engine.queue.length){
+      if(!state.study.doneAt) state.study.doneAt = now;
+      else if(now - state.study.doneAt > 12000) { state.study.doneAt = null; startNextCarnet(); }
+    }
+    if(Psy.active) Psy.update(dt*Number($("psy-speed").value)/100);
+  }
+  engine.advance(dt, state.paused);
+  if(engine.dirty) engine.prepareFrame();
+  if(Psy.active&&!(Psy.show&&Psy.paused)) engine.renderPsy(Psy.uniforms());
+  else if(CARNET.active?.startsWith('p')&&!state.study.paused)engine.renderPsy(prism());
+  else engine.render(null, engine.resW, engine.resH, 0);
+  probeT += dt;
+  if(probeT > 1.0 && !state.paused){
+    probeT = 0;
+    const pr = engine.probe();
+    if(pr){
+      state.lastProbe = pr;
+      const busy = activeStudy || engine.queue.length > 0 || Math.abs(tx) + Math.abs(ty) > 0.02;
+      if(pr.maxWS < 0.0013 && !busy){ if(++sleepCount >= 3) engine.sleeping = true; } else sleepCount = 0;
+    }
+  }
+  cUiT += dt;
+  if(cUiT > 0.3 && CARNET.active){ cUiT = 0; updateCarnetUI(); }
+  if(now - lastDiag > 600 && !$('notes-bg').classList.contains('hidden')){ lastDiag = now; updateDiag(); }
+}
+
+function showFallback(err){
+  $('fallback-msg').textContent = 'La boîte en fer ne peut pas s’ouvrir ici : ' + (err && err.message ? err.message : err);
+  $('fallback').classList.add('show'); $('lid').style.display = 'none';
+}
+function boot(){
+  buildBox();
+  try {
+    engine = new Engine($('sheet'), { maxUndo: IS_MOBILE ? 2 : 3, maxDim: maxDimFor() });
+  } catch(err){ showFallback(err); return; }
+  sound = new Sound();
+  engine.initSheet(sheetOptions());
+  syncSlider('water'); syncSlider('pig'); syncSlider('size'); syncSeg('seg-paper', state.paper); syncSeg('seg-qual', state.quality);
+  refreshUI(); updateBead();
+  $('act-chutes').addEventListener('click', openChutes);
+  $('act-view').addEventListener('click', () => { engine.resetView(); closeMenus(); toast('Vue recentrée sur la feuille entière.', null, 1500); });
+  $('btn-rinse').addEventListener('click', () => {
+    state.dirtAmt = 0; state.dirt = new Array(12).fill(0);
+    state.tool = state.tool === 'pipette' ? 'pipette' : 'brush';
+    selectWater(); sound.unlock(); sound.drop(0.25); vibrate(6);
+    toast('Pinceau rincé : eau claire, pointe propre.', null, 1600);
+  });
+  $('lid-open').addEventListener('click', () => {
+    $('lid').classList.add('open'); sound.unlock(); sound.clack(); state.opened = true;
+    startStudy('blue', true);
+    setTimeout(() => { const l = $('lid'); if(l) l.style.display = 'none'; }, 950);
+  });
+  $('lid-leaves').addEventListener('click', () => {
+    $('lid').classList.add('open'); sound.unlock(); sound.clack(); state.opened = true;
+    startStudy('leaves', true);
+    setTimeout(() => { const l = $('lid'); if(l) l.style.display = 'none'; }, 950);
+  });
+  window.addEventListener('resize', () => { if(chutes.open && chutes.engine) chutes.engine.resizeCanvas(); else if(engine) engine.resizeCanvas(); });
+  window.addEventListener('orientationchange', () => { setTimeout(() => { if(engine && !chutes.open) engine.resizeCanvas(); }, 240); });
+  initCarnet();
+  initPsy();front();
+  requestAnimationFrame(frame);
+}

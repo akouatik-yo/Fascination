@@ -95,3 +95,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 18/12/2026 21:03 CET | Refuge : les individus déjà fusionnés peuvent fusionner de nouveau après un délai de repos (précision du commanditaire) ; transmis à l'agent E avec l'objectif d'un tiers de juvéniles en régime établi. |
 | 18/12/2026 22:12 CET | Refuge, vague 2 terminée et commitée (logis habités, un tiers de petits, refusion, langue qui dérive, créatures opaques en forêt). Vague 3 (finitions) lancée : R, F, D, L ; brief refuge/BRIEF-V3.md. Ensuite : assemblage final et vérification complète par I. |
 | 18/12/2026 23:20 CET | Refuge vivant livré : autonome 8,2 Mo poussé (553b024) et envoyé avec les planches. Non vérifié : tablette, son, festin complet en image (rebonds et roulade). |
+| 18/12/2026 23:44 CET | Premiers essais du Refuge par le commanditaire : « vraiment super chouette ». Point de sauvegarde avant compactage. |

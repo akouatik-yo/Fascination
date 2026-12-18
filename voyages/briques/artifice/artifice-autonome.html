@@ -251,7 +251,7 @@
     <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="fine">fin</button></div></div>
     <h3>Spectacle</h3>
     <div class="actions"><button class="btn" id="bFinal">Aller au final</button><button class="btn" id="bAutre">Autre programme</button><button class="btn" id="bPause">Pause</button><button class="btn" id="bPlein">Plein écran</button></div>
-    <p class="note">Touchez le ciel pour tirer la pièce choisie ; gardez le doigt pour une salve. Touches : 1, 2, 3 les espaces, espace pause, N final, S son, F plein écran.</p>
+    <p class="note">Touche le ciel pour tirer la pièce choisie ; garde le doigt pour une salve. Touches : 1, 2, 3 les espaces, espace pause, N final, S son, F plein écran.</p>
   </div>
 </section>
 
@@ -263,8 +263,8 @@
     <h3>Le décor</h3>
     <p class="note">La photographie de l’étang (forêt, barques, ponton et sa lanterne) est une <b>image générée par IA lors d’un duel sur la plateforme arena.ai</b> — crédit : <b>arena.ai</b>. Ses étoiles ont été remplacées par un ciel animé ; des masques tirés de l’image disent où sont le ciel, les arbres, l’eau et le premier plan, pour que les feux passent derrière la forêt, se reflètent dans l’eau et éclairent la scène.</p>
     <p class="note">La baie (une petite ville de l’autre côté de l’eau, dans Réglages, « Décor ») et le sable de la plage du bac à sable sont des <b>images générées par l’outil de génération d’images d’OpenAI</b> (décembre 2026), étalonnées pour la nuit ; la baie a les mêmes masques (ciel, eau) : les bombes montent de derrière les collines, la ville et ses lumières se reflètent dans la baie.</p>
-    <h3>Les trois espaces</h3>
-    <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : posez les pièces sur la plage, reliez-les par des mèches, allumez-les ; les étincelles et les souffles allument les voisines. <b>Compositeur</b> : écrivez votre spectacle sur une frise du temps — chaque pièce à sa place sur l’étang, calée sur son allumage ou sur son éclat ; salves, sections, tempo, musique de l’appareil ; enregistrez, exportez, rejouez en plein écran.</p>
+    <h3>Les cinq espaces</h3>
+    <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : pose les pièces sur la plage, relie-les par des mèches, allume-les ; les étincelles et les souffles allument les voisines. <b>Compositeur</b> : écris ton spectacle sur une frise du temps — chaque pièce à sa place sur l’étang, calée sur son allumage ou sur son éclat ; salves, sections, tempo, musique de l’appareil ; enregistre, exporte, rejoue en plein écran ; ou laisse-le te proposer un feu sur une musique de ton appareil, et envoie-le comme un seul fichier qui se rejoue (« Copie HTML avec mon programme »). <b>Régie</b> : des pads qui tirent des pièces ou des salves, au doigt, au clavier ou avec un contrôleur MIDI ; « Prise » note ce que tu joues et le donne au compositeur : joue ton feu au doigt, puis retouche-le.</p>
     <h3>Crédits</h3>
     <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Une seule bibliothèque tierce, pour le Soleil, la Lune et les planètes : <b>Astronomy Engine 2.1.19</b> (© 2019-2023 Don Cross, licence MIT ; texte dans <code>LICENCE-astronomy-engine-MIT.txt</code> et en tête de <code>astronomy.min.js</code>). Carte de la Lune : Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ (réduite à 512 × 256 px et passée en niveaux de gris). Le calcul se fait sur l’appareil, pour un lieu par défaut (centre de la France), sans jamais demander la position. Détail : <code>voyages/CREDITS.md</code>.</p>
   </div>
@@ -2134,6 +2134,62 @@ void main(){
     lune: (t) => { const a = Math.PI * 0.25 + t * Math.PI * 1.5; if (t < 0.5) { const b = Math.PI * 0.25 + t * 2 * Math.PI * 1.5; return [Math.cos(b), Math.sin(b)]; } const b = Math.PI * 1.75 - (t - 0.5) * 2 * Math.PI * 1.5; return [0.45 + Math.cos(b) * 0.75, Math.sin(b) * 0.75]; },
   };
 
+  // ───── figures tirées de tracés (des polylignes, comme les dessins laser de Lumière) ─────
+  // la courbe parcourt les traits à vitesse constante : les étoiles s'y posent à intervalles égaux, sans trait de liaison
+  function courbeDeTraces(traces) {
+    const segs = []; let L = 0;
+    for (const pl of traces || []) for (let i = 1; i < pl.length; i++) {
+      const [ax, ay] = pl[i - 1], [bx, by] = pl[i], l = Math.hypot(bx - ax, by - ay);
+      if (l > 1e-6) { segs.push([ax, ay, bx, by, L, l]); L += l; }
+    }
+    if (!segs.length) return FIGURES.coeur;
+    return (t) => {
+      const s = (((t % 1) + 1) % 1) * L; let a = 0, b = segs.length - 1;
+      while (a < b) { const c = (a + b + 1) >> 1; if (segs[c][4] <= s) a = c; else b = c - 1; }
+      const q = segs[a], f = Math.min(1, (s - q[4]) / q[5]); return [q[0] + (q[2] - q[0]) * f, q[1] + (q[3] - q[1]) * f];
+    };
+  }
+  const poly = (n, r, rot, f) => { const p = []; for (let i = 0; i <= n; i++) { const a = (rot || 0) + i / n * TAU; const rr = f ? f(a) : r; p.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return p; };
+  const etoileT = (n, int, rot) => { const p = []; for (let i = 0; i <= n * 2; i++) { const r = i % 2 ? int : 1, a = (rot || 0) + i / (n * 2) * TAU; p.push([Math.cos(a) * r, Math.sin(a) * r]); } return p; };
+  // dessins d'après les familles des motifs laser de Lumière (tracés écrits ici)
+  const TRACES = {
+    'etoile-6': () => [etoileT(6, 0.5, 0)],
+    'etoile-8': () => [etoileT(8, 0.55, Math.PI / 8), poly(8, 0.3, 0)],
+    rosace: () => [poly(240, 0, 0, (a) => Math.cos(3 * a))],
+    fleur: () => [poly(200, 0, 0, (a) => 0.62 + 0.38 * Math.cos(5 * a)), poly(24, 0.22, 0)],
+    infini: () => { const p = []; for (let i = 0; i <= 160; i++) { const a = i / 160 * TAU, d = 1 + Math.sin(a) * Math.sin(a); p.push([Math.cos(a) / d, Math.sin(a) * Math.cos(a) / d * 1.25]); } return [p]; },
+    lissajous: () => { const p = []; for (let i = 0; i <= 220; i++) { const a = i / 220 * TAU; p.push([Math.sin(3 * a + Math.PI / 2) * 0.95, Math.sin(2 * a) * 0.8]); } return [p]; },
+    atome: () => [0, 1, 2].map((k) => { const r = k * Math.PI / 3, p = []; for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, x = Math.cos(a), y = Math.sin(a) * 0.34; p.push([x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]); } return p; }).concat([poly(10, 0.08, 0)]),
+    'soleil-rayons': () => [poly(36, 0.42, 0)].concat(Array.from({ length: 12 }, (_, k) => { const a = k * TAU / 12; return [[Math.cos(a) * 0.58, Math.sin(a) * 0.58], [Math.cos(a), Math.sin(a)]]; })),
+    note: () => [poly(28, 0, 0, () => 0).map(([x, y], i, l) => { const a = i / (l.length - 1) * TAU; return [-0.32 + Math.cos(a) * 0.3, -0.62 + Math.sin(a) * 0.2]; }), [[-0.04, -0.6], [-0.04, 0.85], [0.42, 0.55], [0.42, 0.3]]],
+    chevrons: () => [0, 0.32, 0.64].map((o) => [[-0.9 + o * 0.25, -0.7 + o], [0, 0.05 + o], [0.9 - o * 0.25, -0.7 + o]]),
+    fleche: () => [[[-1, 0.22], [0.15, 0.22], [0.15, 0.7], [1, 0], [0.15, -0.7], [0.15, -0.22], [-1, -0.22], [-1, 0.22]]],
+    vagues: () => [-0.5, 0, 0.5].map((o) => { const p = []; for (let i = 0; i <= 60; i++) { const x = -1 + i / 30; p.push([x, o + Math.sin(x * Math.PI * 2) * 0.16]); } return p; }),
+  };
+  for (const k in TRACES) FIGURES[k] = courbeDeTraces(TRACES[k]());
+
+  // ───── le texte en étoiles : une petite police à traits (lettres sur une grille de 4 × 6, y vers le haut) ─────
+  const POLICE = {
+    A: '0,0 0,4 2,6 4,4 4,0|0,3 4,3', B: '0,0 0,6 3,6 4,5 3,3 0,3|3,3 4,2 4,1 3,0 0,0', C: '4,1 3,0 1,0 0,1 0,5 1,6 3,6 4,5', D: '0,0 0,6 2,6 4,4 4,2 2,0 0,0',
+    E: '4,0 0,0 0,6 4,6|0,3 3,3', F: '0,0 0,6 4,6|0,3 3,3', G: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,3 2,3', H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '1,0 3,0|2,0 2,6|1,6 3,6',
+    J: '0,1 1,0 3,0 4,1 4,6', K: '0,0 0,6|4,6 0,2|1,3 4,0', L: '0,6 0,0 4,0', M: '0,0 0,6 2,3 4,6 4,0', N: '0,0 0,6 4,0 4,6', O: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0',
+    P: '0,0 0,6 3,6 4,5 4,4 3,3 0,3', Q: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|2,2 4,0', R: '0,0 0,6 3,6 4,5 4,4 3,3 0,3|2,3 4,0', S: '4,5 3,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 1,0 0,1',
+    T: '0,6 4,6|2,6 2,0', U: '0,6 0,1 1,0 3,0 4,1 4,6', V: '0,6 2,0 4,6', W: '0,6 1,0 2,3 3,0 4,6', X: '0,0 4,6|0,6 4,0', Y: '0,6 2,3 4,6|2,3 2,0', Z: '0,6 4,6 0,0 4,0',
+    0: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|0,1 4,5', 1: '1,5 2,6 2,0|1,0 3,0', 2: '0,5 1,6 3,6 4,5 4,4 0,0 4,0', 3: '0,5 1,6 3,6 4,5 4,4 3,3 1,3|3,3 4,2 4,1 3,0 1,0 0,1',
+    4: '3,0 3,6 0,2 4,2', 5: '4,6 0,6 0,3 3,3 4,2 4,1 3,0 0,0', 6: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,2 3,3 0,3', 7: '0,6 4,6 1,0', 8: '1,3 0,4 0,5 1,6 3,6 4,5 4,4 3,3 1,3 0,2 0,1 1,0 3,0 4,1 4,2 3,3', 9: '0,1 1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,4 1,3 4,3',
+    '!': '2,6 2,2|2,0.4 2,0', '?': '0,5 1,6 3,6 4,5 4,4 2,3 2,2|2,0.4 2,0', '-': '1,3 3,3', '.': '2,0 2,0.4', "'": '2,6 2,4', '+': '0,3 4,3|2,1 2,5',
+    '♥': '2,0 0,3 0,5 1,6 2,5 3,6 4,5 4,3 2,0', '&': '4,0 1,4 1,5 2,6 3,5 3,4 0,2 0,1 1,0 2,0 4,2',
+  };
+  function traitsTexte(texte) {
+    const t = String(texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 16) || '♥';
+    const glyphes = [...t], pas = 5.6, larg = glyphes.length * pas - 1.6, ech = Math.min(1.9 / larg, 0.95 / 6), x0 = -larg * ech / 2, y0 = -3 * ech, traits = [];
+    glyphes.forEach((g, i) => {
+      const def = POLICE[g]; if (!def) return;
+      for (const tr of def.split('|')) traits.push(tr.split(' ').map((p) => { const [a, b] = p.split(',').map(Number); return [x0 + (i * pas + a) * ech, y0 + b * ech]; }));
+    });
+    return traits;
+  }
+
   // ───── recettes ─────
   function preparer(S) {
     C = window.ARTIFICE_COULEURS;
@@ -2211,7 +2267,7 @@ void main(){
   // une figure plane tournée vers l'œil (±20°)
   function figure(S, x, y, z, g, p, courbe) {
     const n = Math.max(16, Math.round(p.n * Math.min(1, S.densite * 1.2)));
-    const tilt = ra(-0.35, 0.35), roul = p.roulis != null ? p.roulis : ra(-0.2, 0.2), rec = S.rec(p.rec);
+    const tilt = p.tilt != null ? p.tilt : ra(-0.35, 0.35), roul = p.roulis != null ? p.roulis : ra(-0.2, 0.2), rec = S.rec(p.rec);
     const ct = Math.cos(tilt), st = Math.sin(tilt), cr = Math.cos(roul), sr = Math.sin(roul), cs = Array.isArray(p.c[0]) ? p.c : [p.c];
     for (let i = 0; i < n; i++) {
       const [a, b] = courbe(i / n);
@@ -2273,8 +2329,11 @@ void main(){
       const nb = cc.nb || 1, az = rnd() * TAU;
       for (let j = 0; j < nb; j++) anneau(S, x, y, z, g, Object.assign({}, base, { n: Math.round((cc.n || 64) * Math.min(1.5, Math.sqrt(k)) * (o.densite || 1)), incl: cc.incl != null ? cc.incl : (nb > 1 ? 0.75 : null), azim: nb > 1 ? az + j * Math.PI / nb : cc.azim, c: nb > 1 && Array.isArray(base.c[0]) ? base.c[j % base.c.length] : base.c }));
     } else if (eff === 'figure') {
-      const f = FIGURES[cc.figure] || FIGURES.coeur;
-      figure(S, x, y, z, g, Object.assign({}, base, { n: Math.round((cc.n || 80) * (o.densite || 1)), v: base.v * 0.85 }), f);
+      // une figure du magasin, des tracés donnés (cc.traces), ou un texte (cc.texte : celui du placement, sinon de la pièce)
+      let f = FIGURES[cc.figure] || FIGURES.coeur, nf = cc.n || 80;
+      if (cc.traces) f = courbeDeTraces(cc.traces);
+      else if (cc.texte) { const tx = (o && o.texte) || piece.texte || 'VOYAGES', tr = traitsTexte(tx); f = courbeDeTraces(tr); nf = Math.min(560, Math.max(nf, 30 * [...String(tx)].length)); }
+      figure(S, x, y, z, g, Object.assign({}, base, { n: Math.round(nf * (o.densite || 1)), v: base.v * 0.85, roulis: cc.texte ? 0 : undefined, tilt: cc.texte ? ra(-0.1, 0.1) : undefined }), f);
     } else if (eff === 'palmier') {
       const nb = Math.round((cc.n || 9) + 2 * k), rec = S.rec('palmier'), c = cc.couleur != null && nomC !== 'or' ? rgb(nomC) : col('or');
       for (let i = 0; i < nb; i++) {
@@ -2410,7 +2469,7 @@ void main(){
     const pose = () => (o.pose ? o.pose() : { x: o.x || 0, y: o.y0 || 0, z: o.z || 400, axe: o.axe || [0, 1, 0], lacet: o.lacet || 0 });
     const rap = (evt) => { if (o.rapport) o.rapport(evt); };
     const retard = (o.meche ? piece.meche.retard : 0) + (o.retard || 0);
-    const ctx = { ech: 1, densite: (o.densite || 1) * (piece.densite || 1), R: null, eclat: o.eclat || 1 };
+    const ctx = { ech: 1, densite: (o.densite || 1) * (piece.densite || 1), R: null, eclat: o.eclat || 1, texte: o.texte };
     const differe = aEclat(P);       // le premier effet est un éclat en l'air (bombe, fusée, batterie de bombettes…)
     const go = () => { try { lancer(S, P, o, E, k, cs, pose, rap, ctx); if (!differe) premier(S, o, ctx); } catch (e) { console.warn('pièce', piece.id, e && e.message); } };
     if (retard > 0) S.plusTard(retard, go); else go();
@@ -2699,7 +2758,7 @@ void main(){
 
   window.ARTIFICE_PIECES = {
     version: 1, preparer, normaliser, tirer, duree, premierEffet, hEff, volFusee, tVol, hauteur, echelle, vEject, directions, repere, dirDans, angleMotif,
-    ETOILES, EFFETS, TYPES, MOTIFS, FIGURES, VIVES, ARC, teintes,
+    ETOILES, EFFETS, TYPES, MOTIFS, FIGURES, VIVES, ARC, teintes, TRACES, courbeDeTraces, traitsTexte, POLICE,
     // aides exposées pour d'autres pièces écrites à la main
     sphere, anneau, figure, charge, fumeeEclat,
   };
@@ -2814,11 +2873,11 @@ void main(){
     couches: [{ effet: 'anneau', n: 64, couleur: 0 }, { effet: 'sphere', etoile: 'paillettes', n: 40, couleur: 1, vitesse: 0.35 }] });
   p('figures', { id: 'saturne', nom: 'Saturne', motif: 'saturne', type: 'bombe', calibre: 100, couleurs: ['citron', 'bleu'], choix: 2, desc: 'Une planète d’étoiles et son anneau incliné.',
     couches: [{ effet: 'sphere', etoile: 'nette', n: 60, couleur: 0, vitesse: 0.43, jit: 0.02 }, { effet: 'anneau', n: 70, couleur: 1, vitesse: 1.03, incl: 0.95 }] });
-  p('figures', { id: 'coeur', nom: 'Cœur', motif: 'coeur', type: 'bombe', calibre: 100, couleurs: ['rouge'], choix: 1, desc: 'Un cœur dessiné dans la nuit, tourné vers vous.',
+  p('figures', { id: 'coeur', nom: 'Cœur', motif: 'coeur', type: 'bombe', calibre: 100, couleurs: ['rouge'], choix: 1, desc: 'Un cœur dessiné dans la nuit, tourné vers toi.',
     couches: [{ effet: 'figure', figure: 'coeur', n: 80 }] });
   p('figures', { id: 'coeur-double', nom: 'Cœur double', motif: 'coeur', type: 'bombe', calibre: 125, couleurs: ['rose', 'rouge'], choix: 2, desc: 'Deux cœurs emboîtés de deux couleurs.',
     couches: [{ effet: 'figure', figure: 'coeur', n: 80, couleur: 0 }, { effet: 'figure', figure: 'coeur', n: 50, couleur: 1, vitesse: 0.55 }] });
-  p('figures', { id: 'etoile', nom: 'Étoile', motif: 'etoile', type: 'bombe', calibre: 100, couleurs: ['citron'], choix: 1, desc: 'Une étoile à cinq branches, tournée vers vous.',
+  p('figures', { id: 'etoile', nom: 'Étoile', motif: 'etoile', type: 'bombe', calibre: 100, couleurs: ['citron'], choix: 1, desc: 'Une étoile à cinq branches, tournée vers toi.',
     couches: [{ effet: 'figure', figure: 'etoile', n: 90 }] });
   p('figures', { id: 'smiley', nom: 'Visage souriant', motif: 'smiley', type: 'bombe', calibre: 100, couleurs: ['jaune'], choix: 1, desc: 'Un sourire et deux yeux dans le ciel.',
     couches: [{ effet: 'figure', figure: 'smiley', n: 100 }] });
@@ -2832,6 +2891,25 @@ void main(){
     couches: [{ effet: 'figure', figure: 'carre', n: 80 }] });
   p('figures', { id: 'lune', nom: 'Croissant de lune', motif: 'lune', type: 'bombe', calibre: 100, couleurs: ['citron'], choix: 1, desc: 'Un croissant tracé en étoiles.',
     couches: [{ effet: 'figure', figure: 'lune', n: 80 }] });
+  // [Lot 7] des figures tirées des dessins laser de Lumière (tracés écrits ici), et le texte en étoiles
+  p('figures', { id: 'etoile-8', nom: 'Étoile à huit branches', motif: 'etoile', type: 'bombe', calibre: 125, couleurs: ['argent', 'bleu'], choix: 2, desc: 'Huit branches et un octogone au cœur, comme un dessin laser.',
+    couches: [{ effet: 'figure', figure: 'etoile-8', n: 150, couleur: 'melange' }] });
+  p('figures', { id: 'rosace', nom: 'Rosace', motif: 'trefle', type: 'bombe', calibre: 125, couleurs: ['rose'], choix: 1, desc: 'Une rose à trois pétales, tracée d’un seul trait.',
+    couches: [{ effet: 'figure', figure: 'rosace', n: 130 }] });
+  p('figures', { id: 'fleur', nom: 'Fleur', motif: 'trefle', type: 'bombe', calibre: 125, couleurs: ['violet', 'citron'], choix: 2, desc: 'Cinq pétales autour d’un petit cœur.',
+    couches: [{ effet: 'figure', figure: 'fleur', n: 140, couleur: 'melange' }] });
+  p('figures', { id: 'infini', nom: 'Infini', motif: 'spirale', type: 'bombe', calibre: 125, couleurs: ['turquoise'], choix: 1, desc: 'Le signe de l’infini, en étoiles.',
+    couches: [{ effet: 'figure', figure: 'infini', n: 110 }] });
+  p('figures', { id: 'lissajous', nom: 'Courbe de Lissajous', motif: 'spirale', type: 'bombe', calibre: 125, couleurs: ['vert'], choix: 1, desc: 'La boucle d’un oscilloscope, le motif laser par excellence.',
+    couches: [{ effet: 'figure', figure: 'lissajous', n: 140 }] });
+  p('figures', { id: 'atome', nom: 'Atome', motif: 'saturne', type: 'bombe', calibre: 125, couleurs: ['bleu', 'blanc'], choix: 2, desc: 'Trois orbites croisées et leur noyau.',
+    couches: [{ effet: 'figure', figure: 'atome', n: 160, couleur: 'melange' }] });
+  p('figures', { id: 'soleil-rayons', nom: 'Soleil rayonnant', motif: 'etoile', type: 'bombe', calibre: 125, couleurs: ['or'], choix: 1, desc: 'Un disque et douze rayons.',
+    couches: [{ effet: 'figure', figure: 'soleil-rayons', n: 150 }] });
+  p('figures', { id: 'note', nom: 'Note de musique', motif: 'smiley', type: 'bombe', calibre: 125, couleurs: ['citron'], choix: 1, desc: 'Une croche dans le ciel, pour un feu en musique.',
+    couches: [{ effet: 'figure', figure: 'note', n: 110 }] });
+  p('figures', { id: 'texte-etoiles', nom: 'Ton texte en étoiles', motif: 'etoile', type: 'bombe', calibre: 200, couleurs: ['or'], choix: 1, texte: 'VOYAGES', desc: 'Un mot, un prénom (jusqu’à 16 lettres) écrit en étoiles dans le ciel. Écris-le dans la fiche.',
+    couches: [{ effet: 'figure', texte: true, n: 220 }] });
 
   // ─── Effets spéciaux ───
   p('effets', { id: 'strobe', nom: 'Strobes blancs', motif: 'strobe', type: 'bombe', calibre: 100, couleurs: ['blanc'], choix: 0, desc: 'Une grappe d’étoiles blanches qui clignotent sans fin.',
@@ -4232,6 +4310,7 @@ window.ARTIFICE_IMAGES = {
    bac.outil(nom, options)   nom : 'choisir' | 'poser' | 'meche' | 'briquet' | 'forme' | 'ordre'
    bac.poser(donnees, x, z, o), .dupliquer(), .supprimer(), .empiler(), .disposer(forme, p), .pivoter(deg), .incliner(deg)
    bac.selection(ids?), .tout(), .rien(), .relier(a, b, o), .allumer(ids, { intervalle }), .allumerTout({ souffle })
+   bac.miroir({ axe? }) (copie symétrique de la sélection, mèches comprises), .palette(valeurs, ecrire(donnees, valeur, i, n) → donnees)
    bac.evenement({ type: 'explosion'|'depart'|'coup'|'fin', x, y, z, energie, dir }, obj)   (l'hôte le rapporte)
    bac.maj(dt, { chaleur(x, z, r) })        à chaque image : mèches, propagation, physique, dessin du calque
    bac.annuler(), .refaire(), .remettre() (l'état d'avant la mise à feu), .vider(), .sauver(nom), .charger(nom), .sauvegardes(),
@@ -4325,6 +4404,31 @@ window.ARTIFICE_IMAGES = {
       for (const o of src) { const n = nouvel(o.donnees, clamp(o.x + dx, lim.x[0], lim.x[1]), o.z, { lacet: o.lacet, incl: o.incl, azim: o.azim, y: o.y }); map[o.id] = n.id; nv.push(n); }
       for (const n of nv) { const o = src[nv.indexOf(n)]; n.support = o.support && map[o.support] ? map[o.support] : 0; if (!n.support) n.y = 0; }
       B.objets.push(...nv); B.selection(nv.map((n) => n.id)); notifier('dupliquer'); return nv;
+    };
+    // le miroir (d'après « Composer » de Lumière) : une copie symétrique de la sélection de l'autre côté d'un axe
+    // vertical — le milieu de la plage (x = 0), ou, si la sélection y est déjà centrée, son bord droit
+    B.miroir = function (o) {
+      const src = choisis(); if (!src.length) return [];
+      const c = centre(src), r = rayonGroupe(src, c);
+      let axe = o && o.axe != null ? o.axe : 0;
+      if (o == null || o.axe == null) { if (Math.abs(c.x - axe) < Math.max(0.6, r * 0.35)) axe = Math.max(...src.map((q) => q.x + q.r)) + 0.6; }
+      memoriser();
+      const map = {}, nv = [];
+      for (const q of src) {
+        const n = nouvel(q.donnees, clamp(2 * axe - q.x, lim.x[0], lim.x[1]), q.z, { lacet: -q.lacet, incl: q.incl, azim: Math.PI - q.azim, y: q.y });
+        map[q.id] = n.id; nv.push(n);
+      }
+      nv.forEach((n, i) => { const q = src[i]; n.support = q.support && map[q.support] ? map[q.support] : 0; if (!n.support) n.y = 0; });
+      // les mèches entre deux pièces choisies, en miroir elles aussi
+      for (const m of B.meches.slice()) if (map[m.de] && map[m.vers]) B.meches.push(Object.assign(JSON.parse(JSON.stringify(m)), { id: idSuiv++, de: map[m.de], vers: map[m.vers], points: (m.points || []).map(([x, z]) => [2 * axe - x, z]), etat: 'eteinte', avance: 0 }));
+      B.objets.push(...nv); B.selection(src.map((q) => q.id).concat(nv.map((n) => n.id))); notifier('miroir'); return nv;
+    };
+    // une palette sur la sélection, rangée de gauche à droite : l'hôte écrit chaque valeur dans ses données
+    B.palette = function (valeurs, ecrire) {
+      const l = choisis().sort((a, b) => a.x - b.x || a.z - b.z); if (!l.length || !valeurs || !valeurs.length) return;
+      memoriser();
+      l.forEach((q, i) => { const d = ecrire(JSON.parse(JSON.stringify(q.donnees)), valeurs[i % valeurs.length], i, l.length); if (d) q.donnees = d; });
+      notifier('palette');
     };
     B.supprimer = function () {
       const ids = new Set(B.sel); if (!ids.size) return;
@@ -5297,7 +5401,7 @@ window.ARTIFICE_IMAGES = {
 
    const regie = REGIE.creer({
      hote,                                   // élément qui reçoit l'interface
-     etats() → [{ id, nom, couleur?, etat | etat(), declencher?() }],   // les pads (etat : un état ; declencher : une action)
+     etats() → [{ id, nom, couleur?, sous?, etat | etat(), declencher?() }],   // les pads (etat : un état ; declencher : une action ; sous : petit texte)
      capturer() → etat,                      // l'état que montre l'hôte en ce moment (départ, prise)
      appliquer(etat, info),                  // l'hôte montre cet état ; info : { general, noir, groupes: { id: 0..1 }, pad, k, b, ab }
      melanger(a, b, k, style) → etat,        // facultatif : ETATS.transition(a, b, k, style, regles) par défaut
@@ -5850,7 +5954,7 @@ window.ARTIFICE_IMAGES = {
       pads.forEach((p, i) => {
         const touche = toucheDe(i);
         const b = el('button', { class: 'rg-pad' + (estAction(p) ? ' rg-action' : ''), 'data-pad': p.id, 'data-cible': 'pad:' + p.id, style: { '--rg-c': p.couleur || '#8a8f9c' }, title: (estAction(p) ? 'Déclencher' : 'Appeler') + ' « ' + p.nom + ' »' + (touche ? ' (' + touche + ')' : '') + (estAction(p) ? '' : ' · appui long : choisir comme scène B') },
-          [el('b', { texte: p.nom }), el('small', null, [el('span', { texte: estAction(p) ? 'action' : '' }), touche ? el('kbd', { texte: touche }) : null]), el('i', { class: 'rg-jauge' })]);
+          [el('b', { texte: p.nom }), el('small', null, [el('span', { texte: p.sous != null ? p.sous : estAction(p) ? 'action' : '' }), touche ? el('kbd', { texte: touche }) : null]), el('i', { class: 'rg-jauge' })]);
         let long = 0, longFait = false;
         b.addEventListener('pointerdown', (e) => {
           if (viser('pad:' + p.id, e)) { e.preventDefault(); longFait = true; return; }
@@ -6944,7 +7048,7 @@ window.ARTIFICE_IMAGES = {
    const seq = MUSIQUES.sequenceur(contexte, destination)
      seq.jouer({ style, bpm, couches(s) → { kick, snare, hat, bass, pad, arp, stab, energy }, boucle, depart })
      seq.jouerSpectacle(id, depart?)  seq.aller(t)  seq.pause(on)  seq.arreter()  seq.temps()  seq.enLecture()
-   MUSIQUES.rendre({ style | spectacle, bpm, couches, boucle, duree, frequence }) → Promise<AudioBuffer>
+   MUSIQUES.rendre({ style | spectacle, bpm, couches, boucle, duree, frequence, depart }) → Promise<AudioBuffer>
    MUSIQUES.demo(id) → Promise<AudioBuffer>     (id : 'aube' | 'pluie' | 'impacts' | 'voix' | 'piece' | 'orbites' | un spectacle)
    const clavier = MUSIQUES.clavier(contexte, destination)
      clavier.timbre(i)  .appuyer(cle, midi, force?)  .relacher(cle)  .toutRelacher()  .improviser(on, { gamme, octave })  .actives()
@@ -7135,13 +7239,16 @@ window.ARTIFICE_IMAGES = {
   }
 
   // Hors ligne : la même partition rendue d'un coup (pour l'analyser, la caler dans le compositeur…).
+  // depart (s) : ne rendre qu'un morceau, de depart à depart + duree (plus 1,2 s de queue) ; les morceaux
+  // posés bout à bout, queues superposées, redonnent le rendu d'un seul tenant (les voix s'additionnent)
   async function rendre(c) {
     const cfg = configDe(c || {}), fe = c.frequence || 44100;
     const duree = c.duree || (cfg.couches ? cfg.boucle : 32);
     const ctx = new OfflineAudioContext(2, Math.ceil((duree + 1.2) * fe), fe);
     const sortie = ctx.createGain(); sortie.gain.value = 0.48; sortie.connect(ctx.destination);
     const v = voix(ctx, sortie), dur = 60 / cfg.bpm / 4, hasard = hasardGraine(11);
-    for (let pas = 0, t = 0.02; t < duree; pas++, t += dur) jouerPas(v, cfg, pas, t, dur, hasard);
+    const depart = Math.max(0, c.depart || 0), pas0 = Math.ceil(depart / dur - 1e-6);
+    for (let pas = pas0, t = 0.02 + pas0 * dur - depart; t < duree; pas++, t += dur) jouerPas(v, cfg, pas, t, dur, hasard);
     return ctx.startRendering();
   }
 
@@ -8398,12 +8505,12 @@ window.ARTIFICE_IMAGES = {
       const q = nettoyer(j);
       if (!(o && o.sansMemo)) memoriser();
       P = q; idSuiv = 1; for (const e of P.elements) idSuiv = Math.max(idSuiv, e.id + 1);
-      if (sigMus(P.musique) !== mus.sig) { musiqueStop(); mus.buffer = null; mus.pics = null; mus.nom = null; mus.sig = null; mus.analyse = null; poserPochette(null); }
+      if (sigMus(P.musique) !== mus.sig) oublierSon();
       sel.clear(); file = null; tete = 0; zone = null; dispo();
       if (lecture) pause();
       ajusterVue(); notifier('importer'); majActions(); majBarre();
       if (opt.surSelection) opt.surSelection([]);
-      if (P.musique && !mus.buffer && !P.musique.appareil) restaurerMusique();      // une musique fabriquée attend la lecture
+      if (P.musique && mus.pret !== sigMus(P.musique) && !P.musique.appareil) restaurerMusique();      // une musique fabriquée attend la lecture
       return P;
     }
     function nouveau(titre) { importer({ titre: titre || 'Nouveau programme', elements: [] }); }
@@ -8538,7 +8645,7 @@ window.ARTIFICE_IMAGES = {
       if (zoneLue && zone) tete = zone.a;
       lecture = true; preparerFile(tete);
       opt.aller(tete, actifsA(tete));
-      if (P.musique && (!mus.buffer || mus.sig !== sigMus(P.musique))) restaurerMusique();     // elle partira dès qu'elle est prête
+      if (P.musique && mus.pret !== sigMus(P.musique)) restaurerMusique();     // elle partira dès qu'elle est prête
       musiqueJouer(tete);
       majBarre(); if (opt.surLecture) opt.surLecture('lecture'); sale = true;
     }
@@ -8569,7 +8676,7 @@ window.ARTIFICE_IMAGES = {
       tete = t1;
       if (!zoneLue && !boucleOn && tete > dureeTotale() + 2) { pause(); if (opt.surLecture) opt.surLecture('fin'); return; }
       // la musique va à l'heure de l'appareil, la frise à celle de la simulation : si elles s'écartent (appareil lent), on recale la musique
-      if (mus.src && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 0.3 && tete + decalMusique() > 0) musiqueJouer(tete);
+      if (mus.srcs.length && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 0.3 && tete + decalMusique() > 0) musiqueJouer(tete);
       suivreTete(false); sale = true;
       if (opt.surTemps) opt.surTemps(tete);
     }
@@ -8582,16 +8689,27 @@ window.ARTIFICE_IMAGES = {
     // ───── musique : un fichier de l'appareil (copie gardée en IndexedDB, aucun réseau) ou une musique fabriquée
     //       sur place (son/musiques.js) ; analyse (son/analyse-son.js) : tempo, vrais temps, sections ; métronome ─────
     let ac = null, sortieAudio = null;
-    const mus = { buffer: null, pics: null, rate: 40, src: null, gain: null, vol: 0.8, sig: null, nom: null, octets: null, type: '', pochette: null, image: null, analyse: null, enAnalyse: null, progres: null, prepa: null };
+    // morceaux : [{ a (s, temps de la musique), buf }] — un seul pour un fichier, plusieurs pour une musique fabriquée
+    const mus = { buffer: null, morceaux: [], duree: 0, pics: null, brut: null, rate: 40, srcs: [], gain: null, vol: 0.8, sig: null, pret: null, nom: null, octets: null, type: '', pochette: null, image: null, analyse: null, enAnalyse: null, progres: null, prepa: null };
+    function oublierSon() { musiqueStop(); mus.buffer = null; mus.morceaux = []; mus.duree = 0; mus.pics = null; mus.brut = null; mus.nom = null; mus.sig = null; mus.pret = null; mus.analyse = null; poserPochette(null); }
     const metro = { on: false };
     const sigMus = (m) => (m ? m.cle || (m.appareil ? 'appareil:' + JSON.stringify(m.appareil) : '') || 'nom:' + m.nom : null);
+    // pas de son avant le premier geste (le navigateur le refuse) : la musique partira au premier toucher
+    const gesteFait = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
+    let attenteGeste = false;
+    function attendreGeste() {
+      if (attenteGeste) return; attenteGeste = true;
+      const f = () => { if (!gesteFait()) return; attenteGeste = false; for (const t of ['pointerup', 'keydown', 'click']) document.removeEventListener(t, f, true); if (lecture) musiqueJouer(tete); };
+      for (const t of ['pointerup', 'keydown', 'click']) document.addEventListener(t, f, true);
+    }
     function audio() {
+      if (!ac && !gesteFait()) { attendreGeste(); return null; }
       if (!ac) {
         let h = null; try { h = opt.audio ? opt.audio() : null; } catch (e) { h = null; }
         if (h && h.contexte) { ac = h.contexte; sortieAudio = h.destination || null; }
         else { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
       }
-      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      if (ac && ac.state === 'suspended' && gesteFait()) ac.resume().catch(() => {});
       return ac;
     }
     const versSortie = () => sortieAudio || ac.destination;
@@ -8605,16 +8723,30 @@ window.ARTIFICE_IMAGES = {
       mus.pochette = blob || null; mus.image = null;
       if (blob) { const im = new Image(); im.onload = () => { sale = true; planifierListe(); }; im.src = URL.createObjectURL(blob); mus.image = im; }
     }
+    // la forme d'onde d'un tampon posé à l'instant a de la musique (efficace par 1/40 s)
+    function enveloppe(buf, a) {
+      const ch = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c));
+      const pas = Math.max(1, Math.floor(buf.sampleRate / mus.rate)), i0 = Math.round(a * mus.rate), n = Math.ceil(buf.duration * mus.rate);
+      for (let i = 0; i < n && i0 + i < mus.brut.length; i++) { let s = 0; const a0 = i * pas, a1 = Math.min(ch[0].length, a0 + pas); for (let k = a0; k < a1; k += 4) { let v = 0; for (const c of ch) v += c[k]; s += v * v; } const r = Math.sqrt(s / Math.max(1, (a1 - a0) / 4)); if (i0 + i >= 0) mus.brut[i0 + i] = Math.max(mus.brut[i0 + i], r); }
+      let mx = 1e-6; for (const v of mus.brut) mx = Math.max(mx, v);
+      const p = mus.pics && mus.pics.length === mus.brut.length ? mus.pics : new Float32Array(mus.brut.length);
+      for (let i = 0; i < p.length; i++) p[i] = mus.brut[i] / mx;
+      mus.pics = p;
+    }
     function poserBuffer(buf, nom, sig) {
-      mus.buffer = buf; mus.nom = nom; mus.sig = sig; mus.analyse = null;
-      const n = Math.ceil(buf.duration * mus.rate), pics = new Float32Array(n), ch = [];
-      for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c));
-      const pas = Math.max(1, Math.floor(buf.sampleRate / mus.rate));
-      let mx = 1e-6;
-      for (let i = 0; i < n; i++) { let s = 0; const a0 = i * pas, a1 = Math.min(ch[0].length, a0 + pas); for (let k = a0; k < a1; k += 4) { let v = 0; for (const c of ch) v += c[k]; s += v * v; } pics[i] = Math.sqrt(s / Math.max(1, (a1 - a0) / 4)); mx = Math.max(mx, pics[i]); }
-      for (let i = 0; i < n; i++) pics[i] /= mx;
-      mus.pics = pics; dispo(); sale = true;
+      musiqueStop();
+      mus.buffer = buf; mus.morceaux = [{ a: 0, buf }]; mus.duree = buf.duration; mus.nom = nom; mus.sig = sig; mus.pret = sig; mus.analyse = null;
+      mus.brut = new Float32Array(Math.ceil(buf.duration * mus.rate)); mus.pics = null; enveloppe(buf, 0);
+      dispo(); sale = true;
       if (lecture) musiqueJouer(tete);
+    }
+    // une musique fabriquée arrive par morceaux : chacun s'ajoute (et se joue tout de suite si la lecture est en cours)
+    function poserMorceau(a, buf, total, sig, nom) {
+      if (mus.sig !== sig) { musiqueStop(); mus.buffer = null; mus.morceaux = []; mus.duree = total; mus.nom = nom; mus.sig = sig; mus.pret = null; mus.analyse = null; mus.brut = new Float32Array(Math.ceil((total + 1.5) * mus.rate)); mus.pics = null; }
+      const m = { a, buf }; mus.morceaux.push(m); mus.morceaux.sort((x, y) => x.a - y.a);
+      enveloppe(buf, a); dispo(); sale = true;
+      if (lecture && ac && mus.srcs.length) { const mNow = mus.m0 + (ac.currentTime - mus.c0); planifierMorceau(m, mNow); }
+      else if (lecture) musiqueJouer(tete);
     }
     async function chargerMusique(fichier, o) {
       o = o || {};
@@ -8662,30 +8794,43 @@ window.ARTIFICE_IMAGES = {
     const fabriques = new Map();
     async function fabriquer(a, sig) {
       if (!window.MUSIQUES) return false;
-      let buf = fabriques.get(sig + '|' + JSON.stringify(P.sections.map((s) => [s.debut, s.fin, s.genre])));
-      if (!buf) {
-        if (a.demo) buf = await window.MUSIQUES.demo(a.demo);
-        else {
-          const cfg = Object.assign({ frequence: 32000 }, a);
-          if (!a.spectacle && P.sections.length) { cfg.couches = couchesDesSections(); cfg.boucle = (a.duree || 240) + 30; }
-          buf = await window.MUSIQUES.rendre(cfg);
-        }
-        fabriques.set(sig + '|' + JSON.stringify(P.sections.map((s) => [s.debut, s.fin, s.genre])), buf);
+      const cleCache = sig + '|' + JSON.stringify(P.sections.map((x) => [x.debut, x.fin, x.genre])), nom = P.musique.nom;
+      const st = window.MUSIQUES.STYLES.find((x) => x.id === a.style) || {}, bpm = a.bpm || st.bpm || 100;
+      const exacte = () => { if (a.demo || a.spectacle) return; const b = 60 / bpm, temps = []; for (let t = 0.02; t < mus.duree; t += b) temps.push(+t.toFixed(4)); mus.analyse = { duree: mus.duree, bpm, confiance: 1, temps, sections: [], forts: [], enveloppe: [], exacte: true }; };
+      if (a.demo || a.spectacle) {
+        let buf = fabriques.get(cleCache);
+        if (!buf) { buf = a.demo ? await window.MUSIQUES.demo(a.demo) : await window.MUSIQUES.rendre(Object.assign({ frequence: 32000 }, a)); fabriques.set(cleCache, buf); }
+        if (sigMus(P.musique) !== sig) return false;
+        mus.octets = null; mus.type = ''; poserPochette(null); poserBuffer(buf, nom, sig); analyserMusique({});
+        return true;
       }
-      if (sigMus(P.musique) !== sig) return false;
+      // par morceaux de ≈ 16 s (des mesures entières), en commençant là où est la tête : la musique part vite
+      const total = Math.max(4, a.duree || 60), mesure = 60 / bpm * 4, L = mesure * Math.max(1, Math.round(16 / mesure)), n = Math.ceil(total / L);
+      const cfg = Object.assign({ frequence: 32000 }, a); delete cfg.duree;
+      if (P.sections.length) { cfg.couches = couchesDesSections(); cfg.boucle = total + 60; }
+      const deja = fabriques.get(cleCache);
       mus.octets = null; mus.type = ''; poserPochette(null);
-      poserBuffer(buf, P.musique.nom, sig);
-      // le tempo de la musique fabriquée est connu : ses temps sont exacts (pas besoin de l'analyser)
-      const bpm = a.bpm || (window.MUSIQUES.STYLES.find((x) => x.id === a.style) || {}).bpm;
-      if (bpm && !a.demo) { const b = 60 / bpm, temps = []; for (let t = 0.02; t < buf.duration; t += b) temps.push(+t.toFixed(4)); mus.analyse = { duree: buf.duration, bpm, confiance: 1, temps, sections: [], forts: [], enveloppe: [], exacte: true }; }
-      else analyserMusique({});
+      if (deja) { for (const m of deja) poserMorceau(m.a, m.buf, total, sig, nom); exacte(); mus.pret = sig; return true; }
+      const i0 = clamp(Math.floor(Math.max(0, tete + decalMusique()) / L), 0, n - 1), ordre = [];
+      for (let i = i0; i < n; i++) ordre.push(i); for (let i = 0; i < i0; i++) ordre.push(i);
+      const faits = [];
+      for (const i of ordre) {
+        // pendant la lecture, on ne fabrique que ce qui sera entendu dans les 40 s : le calcul ne gêne pas l'image
+        while (lecture && sigMus(P.musique) === sig && (i * L > tete + decalMusique() + 40 || i * L + L < tete + decalMusique() - 2)) await new Promise((r) => setTimeout(r, 400));
+        if (sigMus(P.musique) !== sig) return false;
+        const buf = await window.MUSIQUES.rendre(Object.assign({}, cfg, { depart: i * L, duree: Math.min(L, total - i * L) }));
+        if (sigMus(P.musique) !== sig) return false;
+        faits.push({ a: i * L, buf }); poserMorceau(i * L, buf, total, sig, nom);
+        if (faits.length === 1) exacte();
+      }
+      fabriques.set(cleCache, faits); mus.pret = sig;
       return true;
     }
     function base64VersOctets(b64) { const s = atob(b64), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o.buffer; }
     // retrouver la musique du programme : copie embarquée dans le fichier, copie locale, ou fabrication
     function restaurerMusique() {
       const m = P.musique; if (!m) return Promise.resolve(false);
-      const sig = sigMus(m); if (mus.buffer && mus.sig === sig) return Promise.resolve(true);
+      const sig = sigMus(m); if (mus.pret === sig) return Promise.resolve(true);
       if (mus.prepa && mus.prepa.sig === sig) return mus.prepa.p;
       const p = (async () => {
         if (m.appareil) return fabriquer(m.appareil, sig);
@@ -8775,14 +8920,22 @@ window.ARTIFICE_IMAGES = {
     // ou sur le bruit (la musique retardée du trajet du son : les détonations tombent sur le temps)
     const decalMusique = () => (P.musique ? (P.musique.decalage || 0) + (P.musique.calage === 'bruit' ? -(+opt.retardSon() || 0) : 0) : 0);
     function musiqueJouer(t) {
-      musiqueStop(); if (!mus.buffer || !P.musique || mus.sig !== sigMus(P.musique)) return; const a = audio(); if (!a) return;
+      musiqueStop(); if (!mus.morceaux.length || !P.musique || mus.sig !== sigMus(P.musique)) return; const a = audio(); if (!a) return;
       const m = t + decalMusique();
-      const src = a.createBufferSource(); src.buffer = mus.buffer;
-      const g = a.createGain(); g.gain.value = mus.vol; src.connect(g); g.connect(versSortie());
-      if (m >= 0) { if (m < mus.buffer.duration) src.start(0, m); } else src.start(a.currentTime - m, 0);
-      mus.src = src; mus.gain = g; mus.m0 = m; mus.c0 = a.currentTime;
+      mus.gain = a.createGain(); mus.gain.gain.value = mus.vol; mus.gain.connect(versSortie());
+      mus.m0 = m; mus.c0 = a.currentTime;
+      for (const q of mus.morceaux) planifierMorceau(q, m);
+      if (!mus.srcs.length) mus.srcs.push({ stop() {}, disconnect() {} });       // rien à jouer d'ici : on garde la place (recalage)
     }
-    function musiqueStop() { if (mus.src) { try { mus.src.stop(); } catch (e) { /* déjà fini */ } mus.src.disconnect(); mus.src = null; } }
+    // un morceau, à l'heure : mNow est le temps de la musique entendu en ce moment
+    function planifierMorceau(q, mNow) {
+      const a = ac; if (!a || !mus.gain) return;
+      const fin = q.a + q.buf.duration; if (mNow >= fin) return;
+      const src = a.createBufferSource(); src.buffer = q.buf; src.connect(mus.gain);
+      if (mNow >= q.a) src.start(0, mNow - q.a); else src.start(a.currentTime + (q.a - mNow), 0);
+      mus.srcs.push(src);
+    }
+    function musiqueStop() { for (const s of mus.srcs) { try { s.stop(); } catch (e) { /* déjà fini */ } try { s.disconnect(); } catch (e) { /* rien */ } } mus.srcs = []; if (mus.gain) { try { mus.gain.disconnect(); } catch (e) { /* rien */ } mus.gain = null; } }
     function clicsEntre(t0, t1) {
       const a = audio(); if (!a) return;
       const b = 60 / P.tempo.bpm, k0 = Math.ceil((t0 - P.tempo.decalage) / b - 1e-9), k1 = Math.floor((t1 - P.tempo.decalage) / b - 1e-9);
@@ -9396,7 +9549,7 @@ window.ARTIFICE_IMAGES = {
         const lm = ligne(c, 'Métronome', '<input type="checkbox">'); const cm = lm.querySelector('input'); cm.checked = metro.on; cm.onchange = () => { metro.on = cm.checked; if (metro.on) audio(); };
         const lf = ligne(c, 'Musique', '<button class="cp-btn">Choisir un fichier…</button>'); const bf = lf.querySelector('button');
         if (P.musique) {
-          const s = document.createElement('span'); s.className = 'cp-info'; s.textContent = (P.musique.titre ? P.musique.titre + (P.musique.artiste ? ' — ' + P.musique.artiste : '') : P.musique.nom) + (mus.buffer ? '' : mus.prepa ? ' (préparation…)' : ' (à rouvrir)'); lf.appendChild(s);
+          const s = document.createElement('span'); s.className = 'cp-info'; s.textContent = (P.musique.titre ? P.musique.titre + (P.musique.artiste ? ' — ' + P.musique.artiste : '') : P.musique.nom) + (mus.pics ? '' : mus.prepa ? ' (préparation…)' : ' (à rouvrir)'); lf.appendChild(s);
           if (mus.image) { const im = document.createElement('img'); im.className = 'cp-pochette'; im.alt = ''; im.src = mus.image.src; lf.insertBefore(im, lf.children[1]); }
         }
         const lg = ligne(c, '', '<button class="cp-btn">Musiques gardées…</button>'); lg.querySelector('button').onclick = dlgGardees;
@@ -9420,7 +9573,7 @@ window.ARTIFICE_IMAGES = {
           const n2 = document.createElement('p'); n2.textContent = 'Le bruit d’un éclat lointain arrive ≈ ' + virg((+opt.retardSon() || 0).toFixed(1)) + ' s après la lumière : calée sur la détonation, la musique est retardée d’autant.'; c.appendChild(n2);
           curseur(c, 'Décalage', -10, 10, 0.05, P.musique.decalage || 0, (v) => virg(v.toFixed(2)) + ' s', (v) => { P.musique.decalage = v; sale = true; });
           curseur(c, 'Volume', 0, 1, 0.05, mus.vol, (v) => Math.round(v * 100) + ' %', (v) => { mus.vol = v; if (mus.gain) mus.gain.gain.value = v; });
-          const lr = ligne(c, '', '<button class="cp-btn cp-fort">Retirer la musique</button>'); lr.querySelector('button').onclick = () => { memoriser(); P.musique = null; mus.buffer = null; mus.pics = null; musiqueStop(); notifier('musique'); dispo(); fermerDialogue(); };
+          const lr = ligne(c, '', '<button class="cp-btn cp-fort">Retirer la musique</button>'); lr.querySelector('button').onclick = () => { memoriser(); P.musique = null; oublierSon(); notifier('musique'); dispo(); fermerDialogue(); };
         }
         const lsans = ligne(c, '', '<button class="cp-btn">Sans tempo</button>'); lsans.querySelector('button').onclick = () => { tempo(null); fermerDialogue(); };
       }, () => { tempo(t); }, 'Appliquer le tempo');
@@ -9461,7 +9614,7 @@ window.ARTIFICE_IMAGES = {
     function dlgEnregistrer() { demanderTexte('Enregistrer sous', P.titre, (v) => { if (v) { sauver(v); if (opt.bulle) opt.bulle('Enregistré : « ' + v + ' »'); } }); }
     function dlgTexte() {
       dialogue('Le programme en texte (JSON)', (c) => {
-        const p = document.createElement('p'); p.textContent = 'Copiez ce texte pour le garder ou le partager ; collez-en un autre puis « Ouvrir ce texte ».'; c.appendChild(p);
+        const p = document.createElement('p'); p.textContent = 'Copie ce texte pour le garder ou le partager ; colles-en un autre puis « Ouvrir ce texte ».'; c.appendChild(p);
         const ta = document.createElement('textarea'); ta.value = JSON.stringify(exporter()); c.appendChild(ta);
       }, (c) => { try { importer(JSON.parse(c.querySelector('textarea').value)); } catch (e) { alerte('Texte illisible : ' + (e && e.message)); } }, 'Ouvrir ce texte');
     }
@@ -9786,7 +9939,7 @@ window.ARTIFICE_IMAGES = {
         if (presse.length) btn('Coller ici', () => coller(), '', false, 'Coller à la tête de lecture');
         for (const h of hoteA.filter((x) => !x.avant)) btn(h.label, h.fn, h.classe, h.dis, h.titre);
         if (P.elements.length) btn('Tout choisir', () => selection(P.elements.map((e) => e.id)));
-        info(P.elements.length ? P.elements.length + ' ' + L2.elements + ' · ' + fmtT(dureeTotale()) : 'Double-touchez une piste pour ajouter');
+        info(P.elements.length ? P.elements.length + ' ' + L2.elements + ' · ' + fmtT(dureeTotale()) : 'Double-touche une piste pour ajouter');
       }
     }
     function clavier(e) {
@@ -9830,14 +9983,14 @@ window.ARTIFICE_IMAGES = {
       estEtat, nom: nomEl, duree: dureeEl,
       copieHTML, telechargerHTML, embarque: () => embarque,
       // musique (A8, A4)
-      musique: () => ({ nom: mus.nom, buffer: mus.buffer, analyse: mus.analyse, pochette: mus.pochette, enPreparation: !!mus.prepa, enAnalyse: !!mus.enAnalyse }),
+      musique: () => ({ nom: mus.nom, buffer: mus.buffer, duree: mus.duree, morceaux: mus.morceaux.length, pret: mus.pret === sigMus(P.musique), analyse: mus.analyse, pochette: mus.pochette, enPreparation: !!mus.prepa, enAnalyse: !!mus.enAnalyse }),
       restaurerMusique, analyserMusique, appliquerAnalyse, musiqueAppareil, sectionsAnalyse, tempsVrais: () => { const T = tempsVrais(); return T ? T.map((x) => x - decalVisuel()) : null; },
       ecouter(t) { if (t == null) musiqueStop(); else musiqueJouer(t); },
       audio, musiquesGardees: baseListe, oublierMusique: baseOublier,
     };
     return api;
   }
-  window.COMPOSITEUR = { creer, FORMAT, VERSION, GENRES, fmtT };
+  window.COMPOSITEUR = { creer, FORMAT, VERSION, GENRES, fmtT, lireID3, compacter };
 })();
 
 </script>
@@ -10003,6 +10156,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     function ajouterPiece(id, o) {
       const c = page.cfg(id), piste = o.piste && !(AERIENS[PZ.normaliser(MAG.PAR_ID[id]).type] && (o.piste === 'barge' || o.piste === 'barque')) ? o.piste : posteParDefaut(id);
       const placement = { u: +(o.u != null ? o.u : 0).toFixed(3), couleurs: c.couleurs.slice(), calibre: c.calibre };
+      if (c.texte) placement.texte = c.texte;
       if (o.hauteur) placement.hauteur = Math.round(o.hauteur);
       if (piste === 'ciel') placement.z = Math.round(o.z || 560 + Math.random() * 60);
       if (o.z && piste === 'libre') placement.z = o.z;
@@ -10035,7 +10189,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
       if (!ids.length) {
         h.textContent = 'Composer';
         const b = bloc();
-        b.innerHTML = '<p class="note">Touchez une pièce de la frise pour la régler. <b>Double-touchez</b> une piste pour y ajouter la pièce choisie, ou <b>touchez le ciel</b> de la scène : elle y éclatera, à l’instant de la tête de lecture.</p><p class="note">Glissez une pièce : vers la droite, plus tard ; en hauteur dans sa piste, de gauche à droite sur l’étang ; vers une autre piste, un autre poste. Deux doigts : zoom. Appui long sur la règle : une zone à boucler.</p>';
+        b.innerHTML = '<p class="note">Touche une pièce de la frise pour la régler. <b>Double-touche</b> une piste pour y ajouter la pièce choisie, ou <b>touche le ciel</b> de la scène : elle y éclatera, à l’instant de la tête de lecture.</p><p class="note">Glisse une pièce : vers la droite, plus tard ; en hauteur dans sa piste, de gauche à droite sur l’étang ; vers une autre piste, un autre poste. Deux doigts : zoom. Appui long sur la règle : une zone à boucler.</p>';
         return;
       }
       if (!el) {
@@ -10077,7 +10231,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
       const bpo = bloc('Poste de tir');
       bpo.appendChild(segPostes(el, (p) => comp.modifier(el.id, (e) => { const pl2 = Object.assign({}, e.d.placement); if (p === 'ciel' && !pl2.z) pl2.z = 580; if (p === 'libre' && !pl2.z) pl2.z = ae ? 450 : 50; return { piste: p, d: Object.assign({}, e.d, { placement: pl2 }) }; })));
       const plan = document.createElement('canvas'); plan.className = 'ci-plan'; plan.width = 560; plan.height = 230; bpo.appendChild(plan); planCv = plan; brancherPlan(plan);
-      const leg = document.createElement('p'); leg.className = 'note'; leg.textContent = 'Vue de plan : l’œil en bas, l’étang, la forêt, le ciel des bombes. Glissez le point, ou touchez la scène au-dessus.'; bpo.appendChild(leg);
+      const leg = document.createElement('p'); leg.className = 'note'; leg.textContent = 'Vue de plan : l’œil en bas, l’étang, la forêt, le ciel des bombes. Glisse le point, ou touche la scène au-dessus.'; bpo.appendChild(leg);
       bpo.appendChild(curseur('Gauche · droite', -1, 1, 0.01, pl.u || 0, (v) => (v < -0.05 ? 'gauche ' : v > 0.05 ? 'droite ' : 'centre ') + Math.round(Math.abs(v) * 100) + ' %', (v) => regler(el, { u: v }, false, true)));
       if (ae) {
         const h0 = PZ.hauteur(cal), hv = pl.hauteur || h0;
@@ -10095,6 +10249,15 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
           const cs = (pl.couleurs || P0.couleurs).slice();
           bc.appendChild(teintes(cs[k] || cs[0], (nom) => { const c2 = ((el.d.placement || {}).couleurs || P0.couleurs).slice(); while (c2.length <= k) c2.push(c2[0]); c2[k] = nom; regler(el, { couleurs: c2 }, true); }));
         }
+      }
+      // le texte écrit en étoiles
+      if (P0.texte != null) {
+        const bt = bloc('Texte'), l = document.createElement('div'); l.className = 'ligne';
+        l.innerHTML = '<input type="text" maxlength="16" autocomplete="off" style="flex:1;min-width:0;font:inherit;font-size:15px;color:var(--encre);background:rgba(255,255,255,.07);border:1px solid var(--bord);border-radius:10px;padding:8px 10px"><button class="cp-btn cp-plein">Écrire</button>';
+        const inp = l.querySelector('input'); inp.value = pl.texte || P0.texte;
+        const ok = () => regler(el, { texte: inp.value.trim().slice(0, 16) || P0.texte }, true);
+        l.querySelector('button').onclick = ok; inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+        bt.appendChild(l);
       }
       // le calibre
       const cals = MAG.PALETTE.calibres[n.type] || [cal];
@@ -10263,7 +10426,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
       if (gs.bouge) return;
       const sel = comp.selection();
       if (sel.length === 1) { placerDepuisEcran(comp.parId(sel[0]), p.x, p.y); apercu(sel); return; }
-      if (sel.length > 1) { page.bulle('Choisissez une seule pièce pour la placer, ou touchez le vide de la frise'); return; }
+      if (sel.length > 1) { page.bulle('Choisis une seule pièce pour la placer, ou touche le vide de la frise'); return; }
       // rien de choisi : la pièce courante éclate là, à l'instant de la tête
       const ae = !!AERIENS[PZ.normaliser(MAG.PAR_ID[pieceCour]).type];
       const nv = ajouterPiece(pieceCour, { u: 0 });
@@ -10279,7 +10442,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     function depuisBac() {
       let j = null;
       try { j = AB && AB.bac ? AB.bac.exporter() : null; if ((!j || !j.o.length)) { const s = localStorage.getItem('voyages-artifice-bac:auto'); if (s) j = JSON.parse(s); } } catch (e) { j = null; }
-      if (!j || !j.o || !j.o.length) { page.bulle('Le bac à sable est vide : posez-y des pièces d’abord'); return; }
+      if (!j || !j.o || !j.o.length) { page.bulle('Le bac à sable est vide : pose-y des pièces d’abord'); return; }
       const objs = j.o, temps = new Map();
       const longueur = (pts) => { let L = 0; for (let i = 1; i < (pts || []).length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
       if (j.ordre && j.ordre.length) j.ordre.forEach((id, i) => temps.set(id, i * 1.2));
@@ -10485,7 +10648,8 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     function montrerMini() { if (!plein) return; mini.classList.remove('efface'); clearTimeout(tMini); tMini = setTimeout(() => { if (comp.enLecture()) mini.classList.add('efface'); }, 2600); majMini(); }
     function lancerPlein(depuis) {
       plein = true; document.body.classList.add('compo-plein'); panneau.hidden = true; mini.hidden = false;
-      try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* refusé */ }
+      const geste = !navigator.userActivation || navigator.userActivation.isActive;      // sans geste, le navigateur refuse (une copie qui s'ouvre et se rejoue)
+      try { if (geste && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* refusé */ }
       cadrer();
       comp.lire(depuis != null ? depuis : (comp.temps() > comp.dureeTotale() - 1 ? 0 : comp.temps()));
       montrerMini();
@@ -10631,7 +10795,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     panneau.append(barre, corps);
     const regie = window.REGIE.creer({
       hote: corps, cle: CLE, clavier: true, midi: true, horloge: 'propre', general: false, compacte: true,
-      etats: () => padsDef().map((p) => ({ id: p.id, nom: p.nom, couleur: coul(p), declencher: () => tirer(p.id) })),
+      etats: () => padsDef().map((p) => ({ id: p.id, nom: p.nom, couleur: coul(p), sous: p.salve ? (p.salve.ordre === 'barques' ? 'barques' : 'salve × ' + p.salve.n) : posteDe(p.piece) === 'ciel' ? 'bombe' : 'au sol', declencher: () => tirer(p.id) })),
       capturer: () => ({}), appliquer() {},
       surPrise: (programme) => versCompositeur(programme),
     });
@@ -10753,10 +10917,10 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
   let espace = 'spectacle';
 
   // ───── réglages d'une pièce (couleurs, calibre, hauteur relative, densité), mémorisés ─────
-  const cfg = (id) => Object.assign({ couleurs: MAG.PAR_ID[id].couleurs.slice(), calibre: MAG.PAR_ID[id].calibre || PZ.normaliser(MAG.PAR_ID[id]).calibre, hauteur: 1, densite: 1 }, memo.cfg[id] || {});
+  const cfg = (id) => Object.assign({ couleurs: MAG.PAR_ID[id].couleurs.slice(), calibre: MAG.PAR_ID[id].calibre || PZ.normaliser(MAG.PAR_ID[id]).calibre, hauteur: 1, densite: 1 }, MAG.PAR_ID[id].texte != null ? { texte: MAG.PAR_ID[id].texte } : {}, memo.cfg[id] || {});
   const placementDe = (id, o) => {
     const c = cfg(id), p = PZ.normaliser(MAG.PAR_ID[id]);
-    const q = Object.assign({ couleurs: c.couleurs, calibre: c.calibre, densite: c.densite, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined }, o || {}, { _type: p.type });
+    const q = Object.assign({ couleurs: c.couleurs, calibre: c.calibre, densite: c.densite, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined, texte: c.texte }, o || {}, { _type: p.type });
     // dans le magasin, les essais évitent la feuille : à gauche d'elle en paysage, plus haut au-dessus d'elle en portrait
     if (espace === 'magasin' && !$('magasin').hidden && q.u != null && q.x == null) {
       const large = innerWidth > innerHeight && innerWidth > 700;
@@ -10973,7 +11137,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     b.onclick = () => {
       if (multi) { if (choisis.has(p.id)) choisis.delete(p.id); else choisis.add(p.id); b.setAttribute('aria-pressed', choisis.has(p.id)); majBarreChoix(); return; }
       if (pourFn) { const f = pourFn; fermerMagasin(); f(p.id); bulle('« ' + p.nom + ' » choisie'); return; }
-      if (pourBac) { AB.bac.outil('poser', { donnees: donneesBac(p.id) }); memo.pieceBac = p.id; garder(); fermerMagasin(); majOutilsBac(); bulle('Touchez la plage pour poser « ' + p.nom + ' »'); return; }
+      if (pourBac) { AB.bac.outil('poser', { donnees: donneesBac(p.id) }); memo.pieceBac = p.id; garder(); fermerMagasin(); majOutilsBac(); bulle('Touche la plage pour poser « ' + p.nom + ' »'); return; }
       choisir(p.id); essai(p.id); ouvrirFiche(p.id);
     };
     V.demander(p.id, cv);
@@ -10985,10 +11149,10 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     for (const p of MAG.PIECES) if (p.famille === famille) g.appendChild(carte(p));
     majBarreChoix();
   }
-  $('bChoixMulti').onclick = () => { multi = !multi; $('bChoixMulti').setAttribute('aria-pressed', multi); if (!multi) choisis.clear(); fermerFiche(); remplirGrille(); bulle(multi ? 'Touchez plusieurs pièces, puis tirez-les ensemble ou à la suite' : 'Une pièce à la fois'); };
+  $('bChoixMulti').onclick = () => { multi = !multi; $('bChoixMulti').setAttribute('aria-pressed', multi); if (!multi) choisis.clear(); fermerFiche(); remplirGrille(); bulle(multi ? 'Touche plusieurs pièces, puis tire-les ensemble ou à la suite' : 'Une pièce à la fois'); };
   function majBarreChoix() {
     $('barreChoix').hidden = !multi;
-    const n = choisis.size; $('compteChoix').textContent = n ? n + ' pièce' + (n > 1 ? 's' : '') + ' choisie' + (n > 1 ? 's' : '') : 'Touchez des pièces';
+    const n = choisis.size; $('compteChoix').textContent = n ? n + ' pièce' + (n > 1 ? 's' : '') + ' choisie' + (n > 1 ? 's' : '') : 'Touche des pièces';
     for (const id of ['bEnsemble', 'bEnchainer', 'bVersBac']) $(id).disabled = !n;
   }
   // essais de groupe : ensemble (réparties sur la largeur) ou enchaînées
@@ -11040,6 +11204,15 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
         r.appendChild(l); f.appendChild(r);
       }
     }
+    // le texte écrit en étoiles
+    if (p.texte != null) {
+      const r = document.createElement('div'); r.className = 'reglage';
+      r.innerHTML = '<h4>Ton texte</h4><div class="ligne"><input type="text" maxlength="16" autocomplete="off" style="flex:1;min-width:0;font:inherit;font-size:16px;color:var(--encre);background:rgba(255,255,255,.07);border:1px solid var(--bord);border-radius:10px;padding:9px 10px"><button class="btn plein">Écrire</button></div><p class="note">Lettres, chiffres, ♥ : jusqu’à 16 signes. Plus c’est court, plus c’est grand.</p>';
+      const inp = r.querySelector('input'); inp.value = c.texte || '';
+      const ok = () => { regler(id, { texte: inp.value.trim().slice(0, 16) || p.texte }); essai(id); };
+      r.querySelector('button').onclick = ok; inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+      f.appendChild(r);
+    }
     // calibre
     const cals = MAG.PALETTE.calibres[n.type] || [n.calibre];
     const rc = document.createElement('div'); rc.className = 'reglage'; rc.innerHTML = '<h4>Calibre</h4>';
@@ -11074,7 +11247,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
   function essai(id) { M.tirerPiece(id, placementDe(id, { u: 0 })); }
   function aide() {
     const p = MAG.PAR_ID[pieceCour];
-    $('aide').textContent = aerien(pieceCour) ? 'Touchez le ciel : « ' + p.nom + ' » y éclate · gardez le doigt pour une salve' : 'Touchez l’écran : « ' + p.nom + ' » part de la barque ou de la barge la plus proche';
+    $('aide').textContent = aerien(pieceCour) ? 'Touche le ciel : « ' + p.nom + ' » y éclate · garde le doigt pour une salve' : 'Touche l’écran : « ' + p.nom + ' » part de la barque ou de la barge la plus proche';
   }
   $('bPiece').onclick = () => allerA('magasin');
 
@@ -11088,12 +11261,12 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
   };
   const FORMES = [['ligne', 'Ligne'], ['arc', 'Arc'], ['cercle', 'Cercle'], ['grille', 'Grille'], ['V', 'V'], ['coeur', 'Cœur'], ['trace', 'Tracé libre']];
   const AIDES = {
-    choisir: 'Touchez une pièce pour la choisir, glissez pour la déplacer ; tracez un lasso dans le vide ; deux doigts pour pivoter',
-    poser: 'Touchez la plage pour poser la pièce ; touchez « Poser » à nouveau pour en changer',
-    meche: 'Tracez une mèche d’une pièce à une autre (ou depuis le sable jusqu’à une pièce)',
-    briquet: 'Passez le briquet sur une pièce ou un bout de mèche pour l’allumer',
-    forme: 'Tracez la forme sur la plage : les pièces choisies s’y rangent, ou la pièce à poser la remplit',
-    ordre: 'Touchez les pièces dans l’ordre de mise à feu, puis « Allumer dans l’ordre »',
+    choisir: 'Touche une pièce pour la choisir, glisse pour la déplacer ; trace un lasso dans le vide ; deux doigts pour pivoter',
+    poser: 'Touche la plage pour poser la pièce ; touche « Poser » à nouveau pour en changer',
+    meche: 'Trace une mèche d’une pièce à une autre (ou depuis le sable jusqu’à une pièce)',
+    briquet: 'Passe le briquet sur une pièce ou un bout de mèche pour l’allumer',
+    forme: 'Trace la forme sur la plage : les pièces choisies s’y rangent, ou la pièce à poser la remplit',
+    ordre: 'Touche les pièces dans l’ordre de mise à feu, puis « Allumer dans l’ordre »',
   };
   function majOutilsBac() {
     const o = $('outilsBac'); o.innerHTML = '';
@@ -11118,7 +11291,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
   }
   function menuFormes(ancre) {
     const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
-    for (const [k, nom] of FORMES) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; if (AB.bac.forme === k) b.classList.add('plein'); b.onclick = () => { AB.bac.forme = k; fermerMenu(); majOutilsBac(); bulle('Tracez « ' + nom.toLowerCase() + ' » sur la plage'); }; m.appendChild(b); }
+    for (const [k, nom] of FORMES) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; if (AB.bac.forme === k) b.classList.add('plein'); b.onclick = () => { AB.bac.forme = k; fermerMenu(); majOutilsBac(); bulle('Trace « ' + nom.toLowerCase() + ' » sur la plage'); }; m.appendChild(b); }
     const esp = document.createElement('div'); esp.className = 'ligne'; esp.style.width = '100%';
     esp.innerHTML = `<label>Espacement</label><input type="range" min="0.8" max="4" step="0.2" value="${AB.bac.espacement}"><output>${AB.bac.espacement.toFixed(1)} m</output>`;
     const inp = esp.querySelector('input'); inp.oninput = () => { AB.bac.espacement = +inp.value; esp.querySelector('output').textContent = (+inp.value).toFixed(1).replace('.', ',') + ' m'; };
@@ -11140,7 +11313,9 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     if (n) {
       btn('Allumer', () => { B.allumer(); bulle('La mèche brûle…'); }, 'plein');
       btn('Dupliquer', () => B.dupliquer());
-      if (n > 1) btn('En tas', () => { B.empiler(); bulle('Un tas : allumez-en une, le reste suivra peut-être'); });
+      if (n > 1) btn('En tas', () => { B.empiler(); bulle('Un tas : allumes-en une, le reste suivra peut-être'); });
+      btn('Miroir', () => { const nv = B.miroir(); if (nv.length) bulle('Une copie en miroir : ' + nv.length + ' pièce' + (nv.length > 1 ? 's' : '')); });
+      btn('Palette', (e) => menuPalette(e.currentTarget));
       btn('Pivoter', () => B.pivoter(30));
       btn('Incliner', (e) => menuIncliner(e.currentTarget));
       btn('Supprimer', () => B.supprimer());
@@ -11159,7 +11334,20 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
   function menuIncliner(ancre) {
     const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
     for (const [d, nom] of [[0, 'Droite'], [20, '20°'], [40, '40°'], [65, '65°'], [90, 'Couchée']]) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; b.onclick = () => { AB.bac.incliner(d, 0); fermerMenu(); }; m.appendChild(b); }
-    const n = document.createElement('p'); n.className = 'note'; n.style.width = '100%'; n.textContent = 'Ou tirez la poignée au-dessus de la pièce. Une pièce couchée tire de travers.'; m.appendChild(n);
+    const n = document.createElement('p'); n.className = 'note'; n.style.width = '100%'; n.textContent = 'Ou tire la poignée au-dessus de la pièce. Une pièce couchée tire de travers.'; m.appendChild(n);
+    placerMenu(ancre);
+  }
+  // les palettes de « Composer » (Lumière), en sels : appliquées à la sélection de gauche à droite
+  const PALETTES_BAC = [['Lagune', ['bleu', 'turquoise', 'violet']], ['Brasier', ['rouge', 'orange', 'or']], ['Velours', ['rose', 'pourpre', 'violet']], ['Crépuscule', ['or', 'lilas', 'bleu']], ['Glacier', ['argent', 'bleu', 'turquoise']], ['Prairie', ['vert', 'citron', 'or']]];
+  function menuPalette(ancre) {
+    const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+    for (const [nom, sels] of PALETTES_BAC) {
+      const b = document.createElement('button'); b.className = 'btn';
+      b.innerHTML = '<span style="display:inline-flex;gap:3px;margin-right:6px">' + sels.map((k) => '<i style="width:12px;height:12px;border-radius:50%;display:inline-block;background:' + (window.ARTIFICE_COULEURS.SELS[k] || {}).css + '"></i>').join('') + '</span>';
+      b.appendChild(document.createTextNode(nom));
+      b.onclick = () => { AB.bac.palette(sels, (d, v) => { const c = cfg(d.id); const n = Math.max(1, (MAG.PAR_ID[d.id] || {}).choix || 1); const l = (d.couleurs || c.couleurs).slice(0, n); l[0] = v; if (n > 1) l[1] = sels[(sels.indexOf(v) + 1) % sels.length]; d.couleurs = l; return d; }); fermerMenu(); bulle('Palette « ' + nom + ' » sur ' + AB.bac.sel.size + ' pièce' + (AB.bac.sel.size > 1 ? 's' : '')); };
+      m.appendChild(b);
+    }
     placerMenu(ancre);
   }
   function menuPlus(ancre) {
@@ -11182,14 +11370,14 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
     if (nom === 'tas') {
       const l = ['batterie-z', 'fontaine', 'mine', 'chandelle', 'petard-gros', 'compact-final', 'fontaine-crepitante', 'batterie', 'chapelet', 'fusee', 'mine-crepitante', 'chandelle-crepitante'].map((id, i) => P(id, (i % 4) * 0.4, 54 + Math.floor(i / 4) * 0.4));
       B.selection(l.map((o) => o.id)); B.empiler(); B.rien();
-      bulle('Un tas de douze pièces : passez le briquet sur une seule');
+      bulle('Un tas de douze pièces : passe le briquet sur une seule');
     } else if (nom === 'ligne') {
       for (let i = 0; i < 12; i++) P(i % 4 === 3 ? 'mine-crepitante' : 'fontaine-crepitante', -10.5 + i * 1.9, 50 + Math.sin(i * 0.6) * 0.6);
-      bulle('Douze pièces serrées : allumez la première, les étincelles allument la suivante');
+      bulle('Douze pièces serrées : allume la première, les étincelles allument la suivante');
     } else {
       const a = P('batterie-w', -10, 58), b = P('fontaine-argent', -4, 52), c = P('soleil', 2, 55), d = P('batterie-z', 8, 58), e = P('mine-comete', 0, 64);
       B.relier(a.id, b.id); B.relier(b.id, c.id); B.relier(c.id, d.id); B.relier(d.id, e.id);
-      B.selection([]); bulle('Cinq pièces reliées par une mèche : allumez la première');
+      B.selection([]); bulle('Cinq pièces reliées par une mèche : allume la première');
     }
     B.outil('choisir'); majOutilsBac(); majActionsBac();
   }
@@ -11334,7 +11522,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
   // ───── chapitre du spectacle ─────
   setInterval(() => {
     let t = '';
-    if (espace === 'spectacle') { const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null; t = ch ? ch.nom : 'à vous de tirer'; }
+    if (espace === 'spectacle') { const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null; t = ch ? ch.nom : 'à toi de tirer'; }
     else if (espace === 'magasin') t = MAG.PIECES.length + ' pièces · ' + MAG.FAMILLES.length + ' familles';
     else if (espace === 'compositeur') { const P = AC.comp.programme; t = P.titre + ' · ' + P.elements.length + ' pièces'; }
     else if (espace === 'regie') { const r = AR.regie.etat(); t = r.prise ? 'prise en cours' : 'joue au doigt · ' + AR.pads().length + ' pads'; }

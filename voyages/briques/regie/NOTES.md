@@ -117,3 +117,11 @@ Un hôte factice : douze formes (ronds, carrés, losanges) en trois groupes, un 
 - Pas de « suivi » partiel (un état fixe tout ce qu'il contient) : un hôte qui veut des états partiels ne met dans le pad que les clés concernées et fusionne lui-même dans `melanger`.
 - Les chorégraphies sont appliquées par l'hôte (dans sa boucle) ; la régie ne les choisit pas encore par pad (à ajouter quand Lumière l'intégrera : un champ `choregraphie` dans le pad, transmis dans `info`).
 - Les courbes de la prise sont rejouées par la régie (`jouerElement`) ; le compositeur ne les dessine pas encore (A3).
+
+## Corrections (lot 7, second temps, pour les feux d'artifice)
+
+- `compacte: true`, ou des pads qui sont tous des actions : ni fondu, ni style, ni A/B, ni « Suivant » ; le titre « Scènes » devient « Pads ».
+- `general: false` : ni « Noir général » ni niveau général (l'hôte n'en a pas l'usage).
+- Un pad peut porter `sous` (le petit texte sous son nom, « action » par défaut pour une action) : les feux y mettent « bombe », « au sol », « salve × 5 ».
+- Les feux d'artifice (`briques/artifice/artifice-regie.js`) : 19 pads-actions qui tirent des pièces ou des salves ; la prise est convertie en programme du compositeur par l'hôte (il note ce qui part à chaque appel et l'apparie aux éléments `action` de la prise, dans l'ordre).
+

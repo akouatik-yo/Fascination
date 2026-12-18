@@ -343,12 +343,12 @@
       const q = nettoyer(j);
       if (!(o && o.sansMemo)) memoriser();
       P = q; idSuiv = 1; for (const e of P.elements) idSuiv = Math.max(idSuiv, e.id + 1);
-      if (sigMus(P.musique) !== mus.sig) { musiqueStop(); mus.buffer = null; mus.pics = null; mus.nom = null; mus.sig = null; mus.analyse = null; poserPochette(null); }
+      if (sigMus(P.musique) !== mus.sig) oublierSon();
       sel.clear(); file = null; tete = 0; zone = null; dispo();
       if (lecture) pause();
       ajusterVue(); notifier('importer'); majActions(); majBarre();
       if (opt.surSelection) opt.surSelection([]);
-      if (P.musique && !mus.buffer && !P.musique.appareil) restaurerMusique();      // une musique fabriquée attend la lecture
+      if (P.musique && mus.pret !== sigMus(P.musique) && !P.musique.appareil) restaurerMusique();      // une musique fabriquée attend la lecture
       return P;
     }
     function nouveau(titre) { importer({ titre: titre || 'Nouveau programme', elements: [] }); }
@@ -483,7 +483,7 @@
       if (zoneLue && zone) tete = zone.a;
       lecture = true; preparerFile(tete);
       opt.aller(tete, actifsA(tete));
-      if (P.musique && (!mus.buffer || mus.sig !== sigMus(P.musique))) restaurerMusique();     // elle partira dès qu'elle est prête
+      if (P.musique && mus.pret !== sigMus(P.musique)) restaurerMusique();     // elle partira dès qu'elle est prête
       musiqueJouer(tete);
       majBarre(); if (opt.surLecture) opt.surLecture('lecture'); sale = true;
     }
@@ -514,7 +514,7 @@
       tete = t1;
       if (!zoneLue && !boucleOn && tete > dureeTotale() + 2) { pause(); if (opt.surLecture) opt.surLecture('fin'); return; }
       // la musique va à l'heure de l'appareil, la frise à celle de la simulation : si elles s'écartent (appareil lent), on recale la musique
-      if (mus.src && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 0.3 && tete + decalMusique() > 0) musiqueJouer(tete);
+      if (mus.srcs.length && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 0.3 && tete + decalMusique() > 0) musiqueJouer(tete);
       suivreTete(false); sale = true;
       if (opt.surTemps) opt.surTemps(tete);
     }
@@ -527,16 +527,27 @@
     // ───── musique : un fichier de l'appareil (copie gardée en IndexedDB, aucun réseau) ou une musique fabriquée
     //       sur place (son/musiques.js) ; analyse (son/analyse-son.js) : tempo, vrais temps, sections ; métronome ─────
     let ac = null, sortieAudio = null;
-    const mus = { buffer: null, pics: null, rate: 40, src: null, gain: null, vol: 0.8, sig: null, nom: null, octets: null, type: '', pochette: null, image: null, analyse: null, enAnalyse: null, progres: null, prepa: null };
+    // morceaux : [{ a (s, temps de la musique), buf }] — un seul pour un fichier, plusieurs pour une musique fabriquée
+    const mus = { buffer: null, morceaux: [], duree: 0, pics: null, brut: null, rate: 40, srcs: [], gain: null, vol: 0.8, sig: null, pret: null, nom: null, octets: null, type: '', pochette: null, image: null, analyse: null, enAnalyse: null, progres: null, prepa: null };
+    function oublierSon() { musiqueStop(); mus.buffer = null; mus.morceaux = []; mus.duree = 0; mus.pics = null; mus.brut = null; mus.nom = null; mus.sig = null; mus.pret = null; mus.analyse = null; poserPochette(null); }
     const metro = { on: false };
     const sigMus = (m) => (m ? m.cle || (m.appareil ? 'appareil:' + JSON.stringify(m.appareil) : '') || 'nom:' + m.nom : null);
+    // pas de son avant le premier geste (le navigateur le refuse) : la musique partira au premier toucher
+    const gesteFait = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
+    let attenteGeste = false;
+    function attendreGeste() {
+      if (attenteGeste) return; attenteGeste = true;
+      const f = () => { if (!gesteFait()) return; attenteGeste = false; for (const t of ['pointerup', 'keydown', 'click']) document.removeEventListener(t, f, true); if (lecture) musiqueJouer(tete); };
+      for (const t of ['pointerup', 'keydown', 'click']) document.addEventListener(t, f, true);
+    }
     function audio() {
+      if (!ac && !gesteFait()) { attendreGeste(); return null; }
       if (!ac) {
         let h = null; try { h = opt.audio ? opt.audio() : null; } catch (e) { h = null; }
         if (h && h.contexte) { ac = h.contexte; sortieAudio = h.destination || null; }
         else { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
       }
-      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      if (ac && ac.state === 'suspended' && gesteFait()) ac.resume().catch(() => {});
       return ac;
     }
     const versSortie = () => sortieAudio || ac.destination;
@@ -550,16 +561,30 @@
       mus.pochette = blob || null; mus.image = null;
       if (blob) { const im = new Image(); im.onload = () => { sale = true; planifierListe(); }; im.src = URL.createObjectURL(blob); mus.image = im; }
     }
+    // la forme d'onde d'un tampon posé à l'instant a de la musique (efficace par 1/40 s)
+    function enveloppe(buf, a) {
+      const ch = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c));
+      const pas = Math.max(1, Math.floor(buf.sampleRate / mus.rate)), i0 = Math.round(a * mus.rate), n = Math.ceil(buf.duration * mus.rate);
+      for (let i = 0; i < n && i0 + i < mus.brut.length; i++) { let s = 0; const a0 = i * pas, a1 = Math.min(ch[0].length, a0 + pas); for (let k = a0; k < a1; k += 4) { let v = 0; for (const c of ch) v += c[k]; s += v * v; } const r = Math.sqrt(s / Math.max(1, (a1 - a0) / 4)); if (i0 + i >= 0) mus.brut[i0 + i] = Math.max(mus.brut[i0 + i], r); }
+      let mx = 1e-6; for (const v of mus.brut) mx = Math.max(mx, v);
+      const p = mus.pics && mus.pics.length === mus.brut.length ? mus.pics : new Float32Array(mus.brut.length);
+      for (let i = 0; i < p.length; i++) p[i] = mus.brut[i] / mx;
+      mus.pics = p;
+    }
     function poserBuffer(buf, nom, sig) {
-      mus.buffer = buf; mus.nom = nom; mus.sig = sig; mus.analyse = null;
-      const n = Math.ceil(buf.duration * mus.rate), pics = new Float32Array(n), ch = [];
-      for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c));
-      const pas = Math.max(1, Math.floor(buf.sampleRate / mus.rate));
-      let mx = 1e-6;
-      for (let i = 0; i < n; i++) { let s = 0; const a0 = i * pas, a1 = Math.min(ch[0].length, a0 + pas); for (let k = a0; k < a1; k += 4) { let v = 0; for (const c of ch) v += c[k]; s += v * v; } pics[i] = Math.sqrt(s / Math.max(1, (a1 - a0) / 4)); mx = Math.max(mx, pics[i]); }
-      for (let i = 0; i < n; i++) pics[i] /= mx;
-      mus.pics = pics; dispo(); sale = true;
+      musiqueStop();
+      mus.buffer = buf; mus.morceaux = [{ a: 0, buf }]; mus.duree = buf.duration; mus.nom = nom; mus.sig = sig; mus.pret = sig; mus.analyse = null;
+      mus.brut = new Float32Array(Math.ceil(buf.duration * mus.rate)); mus.pics = null; enveloppe(buf, 0);
+      dispo(); sale = true;
       if (lecture) musiqueJouer(tete);
+    }
+    // une musique fabriquée arrive par morceaux : chacun s'ajoute (et se joue tout de suite si la lecture est en cours)
+    function poserMorceau(a, buf, total, sig, nom) {
+      if (mus.sig !== sig) { musiqueStop(); mus.buffer = null; mus.morceaux = []; mus.duree = total; mus.nom = nom; mus.sig = sig; mus.pret = null; mus.analyse = null; mus.brut = new Float32Array(Math.ceil((total + 1.5) * mus.rate)); mus.pics = null; }
+      const m = { a, buf }; mus.morceaux.push(m); mus.morceaux.sort((x, y) => x.a - y.a);
+      enveloppe(buf, a); dispo(); sale = true;
+      if (lecture && ac && mus.srcs.length) { const mNow = mus.m0 + (ac.currentTime - mus.c0); planifierMorceau(m, mNow); }
+      else if (lecture) musiqueJouer(tete);
     }
     async function chargerMusique(fichier, o) {
       o = o || {};
@@ -607,30 +632,43 @@
     const fabriques = new Map();
     async function fabriquer(a, sig) {
       if (!window.MUSIQUES) return false;
-      let buf = fabriques.get(sig + '|' + JSON.stringify(P.sections.map((s) => [s.debut, s.fin, s.genre])));
-      if (!buf) {
-        if (a.demo) buf = await window.MUSIQUES.demo(a.demo);
-        else {
-          const cfg = Object.assign({ frequence: 32000 }, a);
-          if (!a.spectacle && P.sections.length) { cfg.couches = couchesDesSections(); cfg.boucle = (a.duree || 240) + 30; }
-          buf = await window.MUSIQUES.rendre(cfg);
-        }
-        fabriques.set(sig + '|' + JSON.stringify(P.sections.map((s) => [s.debut, s.fin, s.genre])), buf);
+      const cleCache = sig + '|' + JSON.stringify(P.sections.map((x) => [x.debut, x.fin, x.genre])), nom = P.musique.nom;
+      const st = window.MUSIQUES.STYLES.find((x) => x.id === a.style) || {}, bpm = a.bpm || st.bpm || 100;
+      const exacte = () => { if (a.demo || a.spectacle) return; const b = 60 / bpm, temps = []; for (let t = 0.02; t < mus.duree; t += b) temps.push(+t.toFixed(4)); mus.analyse = { duree: mus.duree, bpm, confiance: 1, temps, sections: [], forts: [], enveloppe: [], exacte: true }; };
+      if (a.demo || a.spectacle) {
+        let buf = fabriques.get(cleCache);
+        if (!buf) { buf = a.demo ? await window.MUSIQUES.demo(a.demo) : await window.MUSIQUES.rendre(Object.assign({ frequence: 32000 }, a)); fabriques.set(cleCache, buf); }
+        if (sigMus(P.musique) !== sig) return false;
+        mus.octets = null; mus.type = ''; poserPochette(null); poserBuffer(buf, nom, sig); analyserMusique({});
+        return true;
       }
-      if (sigMus(P.musique) !== sig) return false;
+      // par morceaux de ≈ 16 s (des mesures entières), en commençant là où est la tête : la musique part vite
+      const total = Math.max(4, a.duree || 60), mesure = 60 / bpm * 4, L = mesure * Math.max(1, Math.round(16 / mesure)), n = Math.ceil(total / L);
+      const cfg = Object.assign({ frequence: 32000 }, a); delete cfg.duree;
+      if (P.sections.length) { cfg.couches = couchesDesSections(); cfg.boucle = total + 60; }
+      const deja = fabriques.get(cleCache);
       mus.octets = null; mus.type = ''; poserPochette(null);
-      poserBuffer(buf, P.musique.nom, sig);
-      // le tempo de la musique fabriquée est connu : ses temps sont exacts (pas besoin de l'analyser)
-      const bpm = a.bpm || (window.MUSIQUES.STYLES.find((x) => x.id === a.style) || {}).bpm;
-      if (bpm && !a.demo) { const b = 60 / bpm, temps = []; for (let t = 0.02; t < buf.duration; t += b) temps.push(+t.toFixed(4)); mus.analyse = { duree: buf.duration, bpm, confiance: 1, temps, sections: [], forts: [], enveloppe: [], exacte: true }; }
-      else analyserMusique({});
+      if (deja) { for (const m of deja) poserMorceau(m.a, m.buf, total, sig, nom); exacte(); mus.pret = sig; return true; }
+      const i0 = clamp(Math.floor(Math.max(0, tete + decalMusique()) / L), 0, n - 1), ordre = [];
+      for (let i = i0; i < n; i++) ordre.push(i); for (let i = 0; i < i0; i++) ordre.push(i);
+      const faits = [];
+      for (const i of ordre) {
+        // pendant la lecture, on ne fabrique que ce qui sera entendu dans les 40 s : le calcul ne gêne pas l'image
+        while (lecture && sigMus(P.musique) === sig && (i * L > tete + decalMusique() + 40 || i * L + L < tete + decalMusique() - 2)) await new Promise((r) => setTimeout(r, 400));
+        if (sigMus(P.musique) !== sig) return false;
+        const buf = await window.MUSIQUES.rendre(Object.assign({}, cfg, { depart: i * L, duree: Math.min(L, total - i * L) }));
+        if (sigMus(P.musique) !== sig) return false;
+        faits.push({ a: i * L, buf }); poserMorceau(i * L, buf, total, sig, nom);
+        if (faits.length === 1) exacte();
+      }
+      fabriques.set(cleCache, faits); mus.pret = sig;
       return true;
     }
     function base64VersOctets(b64) { const s = atob(b64), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o.buffer; }
     // retrouver la musique du programme : copie embarquée dans le fichier, copie locale, ou fabrication
     function restaurerMusique() {
       const m = P.musique; if (!m) return Promise.resolve(false);
-      const sig = sigMus(m); if (mus.buffer && mus.sig === sig) return Promise.resolve(true);
+      const sig = sigMus(m); if (mus.pret === sig) return Promise.resolve(true);
       if (mus.prepa && mus.prepa.sig === sig) return mus.prepa.p;
       const p = (async () => {
         if (m.appareil) return fabriquer(m.appareil, sig);
@@ -720,14 +758,22 @@
     // ou sur le bruit (la musique retardée du trajet du son : les détonations tombent sur le temps)
     const decalMusique = () => (P.musique ? (P.musique.decalage || 0) + (P.musique.calage === 'bruit' ? -(+opt.retardSon() || 0) : 0) : 0);
     function musiqueJouer(t) {
-      musiqueStop(); if (!mus.buffer || !P.musique || mus.sig !== sigMus(P.musique)) return; const a = audio(); if (!a) return;
+      musiqueStop(); if (!mus.morceaux.length || !P.musique || mus.sig !== sigMus(P.musique)) return; const a = audio(); if (!a) return;
       const m = t + decalMusique();
-      const src = a.createBufferSource(); src.buffer = mus.buffer;
-      const g = a.createGain(); g.gain.value = mus.vol; src.connect(g); g.connect(versSortie());
-      if (m >= 0) { if (m < mus.buffer.duration) src.start(0, m); } else src.start(a.currentTime - m, 0);
-      mus.src = src; mus.gain = g; mus.m0 = m; mus.c0 = a.currentTime;
+      mus.gain = a.createGain(); mus.gain.gain.value = mus.vol; mus.gain.connect(versSortie());
+      mus.m0 = m; mus.c0 = a.currentTime;
+      for (const q of mus.morceaux) planifierMorceau(q, m);
+      if (!mus.srcs.length) mus.srcs.push({ stop() {}, disconnect() {} });       // rien à jouer d'ici : on garde la place (recalage)
     }
-    function musiqueStop() { if (mus.src) { try { mus.src.stop(); } catch (e) { /* déjà fini */ } mus.src.disconnect(); mus.src = null; } }
+    // un morceau, à l'heure : mNow est le temps de la musique entendu en ce moment
+    function planifierMorceau(q, mNow) {
+      const a = ac; if (!a || !mus.gain) return;
+      const fin = q.a + q.buf.duration; if (mNow >= fin) return;
+      const src = a.createBufferSource(); src.buffer = q.buf; src.connect(mus.gain);
+      if (mNow >= q.a) src.start(0, mNow - q.a); else src.start(a.currentTime + (q.a - mNow), 0);
+      mus.srcs.push(src);
+    }
+    function musiqueStop() { for (const s of mus.srcs) { try { s.stop(); } catch (e) { /* déjà fini */ } try { s.disconnect(); } catch (e) { /* rien */ } } mus.srcs = []; if (mus.gain) { try { mus.gain.disconnect(); } catch (e) { /* rien */ } mus.gain = null; } }
     function clicsEntre(t0, t1) {
       const a = audio(); if (!a) return;
       const b = 60 / P.tempo.bpm, k0 = Math.ceil((t0 - P.tempo.decalage) / b - 1e-9), k1 = Math.floor((t1 - P.tempo.decalage) / b - 1e-9);
@@ -1341,7 +1387,7 @@
         const lm = ligne(c, 'Métronome', '<input type="checkbox">'); const cm = lm.querySelector('input'); cm.checked = metro.on; cm.onchange = () => { metro.on = cm.checked; if (metro.on) audio(); };
         const lf = ligne(c, 'Musique', '<button class="cp-btn">Choisir un fichier…</button>'); const bf = lf.querySelector('button');
         if (P.musique) {
-          const s = document.createElement('span'); s.className = 'cp-info'; s.textContent = (P.musique.titre ? P.musique.titre + (P.musique.artiste ? ' — ' + P.musique.artiste : '') : P.musique.nom) + (mus.buffer ? '' : mus.prepa ? ' (préparation…)' : ' (à rouvrir)'); lf.appendChild(s);
+          const s = document.createElement('span'); s.className = 'cp-info'; s.textContent = (P.musique.titre ? P.musique.titre + (P.musique.artiste ? ' — ' + P.musique.artiste : '') : P.musique.nom) + (mus.pics ? '' : mus.prepa ? ' (préparation…)' : ' (à rouvrir)'); lf.appendChild(s);
           if (mus.image) { const im = document.createElement('img'); im.className = 'cp-pochette'; im.alt = ''; im.src = mus.image.src; lf.insertBefore(im, lf.children[1]); }
         }
         const lg = ligne(c, '', '<button class="cp-btn">Musiques gardées…</button>'); lg.querySelector('button').onclick = dlgGardees;
@@ -1365,7 +1411,7 @@
           const n2 = document.createElement('p'); n2.textContent = 'Le bruit d’un éclat lointain arrive ≈ ' + virg((+opt.retardSon() || 0).toFixed(1)) + ' s après la lumière : calée sur la détonation, la musique est retardée d’autant.'; c.appendChild(n2);
           curseur(c, 'Décalage', -10, 10, 0.05, P.musique.decalage || 0, (v) => virg(v.toFixed(2)) + ' s', (v) => { P.musique.decalage = v; sale = true; });
           curseur(c, 'Volume', 0, 1, 0.05, mus.vol, (v) => Math.round(v * 100) + ' %', (v) => { mus.vol = v; if (mus.gain) mus.gain.gain.value = v; });
-          const lr = ligne(c, '', '<button class="cp-btn cp-fort">Retirer la musique</button>'); lr.querySelector('button').onclick = () => { memoriser(); P.musique = null; mus.buffer = null; mus.pics = null; musiqueStop(); notifier('musique'); dispo(); fermerDialogue(); };
+          const lr = ligne(c, '', '<button class="cp-btn cp-fort">Retirer la musique</button>'); lr.querySelector('button').onclick = () => { memoriser(); P.musique = null; oublierSon(); notifier('musique'); dispo(); fermerDialogue(); };
         }
         const lsans = ligne(c, '', '<button class="cp-btn">Sans tempo</button>'); lsans.querySelector('button').onclick = () => { tempo(null); fermerDialogue(); };
       }, () => { tempo(t); }, 'Appliquer le tempo');
@@ -1406,7 +1452,7 @@
     function dlgEnregistrer() { demanderTexte('Enregistrer sous', P.titre, (v) => { if (v) { sauver(v); if (opt.bulle) opt.bulle('Enregistré : « ' + v + ' »'); } }); }
     function dlgTexte() {
       dialogue('Le programme en texte (JSON)', (c) => {
-        const p = document.createElement('p'); p.textContent = 'Copiez ce texte pour le garder ou le partager ; collez-en un autre puis « Ouvrir ce texte ».'; c.appendChild(p);
+        const p = document.createElement('p'); p.textContent = 'Copie ce texte pour le garder ou le partager ; colles-en un autre puis « Ouvrir ce texte ».'; c.appendChild(p);
         const ta = document.createElement('textarea'); ta.value = JSON.stringify(exporter()); c.appendChild(ta);
       }, (c) => { try { importer(JSON.parse(c.querySelector('textarea').value)); } catch (e) { alerte('Texte illisible : ' + (e && e.message)); } }, 'Ouvrir ce texte');
     }
@@ -1731,7 +1777,7 @@
         if (presse.length) btn('Coller ici', () => coller(), '', false, 'Coller à la tête de lecture');
         for (const h of hoteA.filter((x) => !x.avant)) btn(h.label, h.fn, h.classe, h.dis, h.titre);
         if (P.elements.length) btn('Tout choisir', () => selection(P.elements.map((e) => e.id)));
-        info(P.elements.length ? P.elements.length + ' ' + L2.elements + ' · ' + fmtT(dureeTotale()) : 'Double-touchez une piste pour ajouter');
+        info(P.elements.length ? P.elements.length + ' ' + L2.elements + ' · ' + fmtT(dureeTotale()) : 'Double-touche une piste pour ajouter');
       }
     }
     function clavier(e) {
@@ -1775,7 +1821,7 @@
       estEtat, nom: nomEl, duree: dureeEl,
       copieHTML, telechargerHTML, embarque: () => embarque,
       // musique (A8, A4)
-      musique: () => ({ nom: mus.nom, buffer: mus.buffer, analyse: mus.analyse, pochette: mus.pochette, enPreparation: !!mus.prepa, enAnalyse: !!mus.enAnalyse }),
+      musique: () => ({ nom: mus.nom, buffer: mus.buffer, duree: mus.duree, morceaux: mus.morceaux.length, pret: mus.pret === sigMus(P.musique), analyse: mus.analyse, pochette: mus.pochette, enPreparation: !!mus.prepa, enAnalyse: !!mus.enAnalyse }),
       restaurerMusique, analyserMusique, appliquerAnalyse, musiqueAppareil, sectionsAnalyse, tempsVrais: () => { const T = tempsVrais(); return T ? T.map((x) => x - decalVisuel()) : null; },
       ecouter(t) { if (t == null) musiqueStop(); else musiqueJouer(t); },
       audio, musiquesGardees: baseListe, oublierMusique: baseOublier,

@@ -28,10 +28,10 @@
   let espace = 'spectacle';
 
   // ───── réglages d'une pièce (couleurs, calibre, hauteur relative, densité), mémorisés ─────
-  const cfg = (id) => Object.assign({ couleurs: MAG.PAR_ID[id].couleurs.slice(), calibre: MAG.PAR_ID[id].calibre || PZ.normaliser(MAG.PAR_ID[id]).calibre, hauteur: 1, densite: 1 }, memo.cfg[id] || {});
+  const cfg = (id) => Object.assign({ couleurs: MAG.PAR_ID[id].couleurs.slice(), calibre: MAG.PAR_ID[id].calibre || PZ.normaliser(MAG.PAR_ID[id]).calibre, hauteur: 1, densite: 1 }, MAG.PAR_ID[id].texte != null ? { texte: MAG.PAR_ID[id].texte } : {}, memo.cfg[id] || {});
   const placementDe = (id, o) => {
     const c = cfg(id), p = PZ.normaliser(MAG.PAR_ID[id]);
-    const q = Object.assign({ couleurs: c.couleurs, calibre: c.calibre, densite: c.densite, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined }, o || {}, { _type: p.type });
+    const q = Object.assign({ couleurs: c.couleurs, calibre: c.calibre, densite: c.densite, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined, texte: c.texte }, o || {}, { _type: p.type });
     // dans le magasin, les essais évitent la feuille : à gauche d'elle en paysage, plus haut au-dessus d'elle en portrait
     if (espace === 'magasin' && !$('magasin').hidden && q.u != null && q.x == null) {
       const large = innerWidth > innerHeight && innerWidth > 700;
@@ -248,7 +248,7 @@
     b.onclick = () => {
       if (multi) { if (choisis.has(p.id)) choisis.delete(p.id); else choisis.add(p.id); b.setAttribute('aria-pressed', choisis.has(p.id)); majBarreChoix(); return; }
       if (pourFn) { const f = pourFn; fermerMagasin(); f(p.id); bulle('« ' + p.nom + ' » choisie'); return; }
-      if (pourBac) { AB.bac.outil('poser', { donnees: donneesBac(p.id) }); memo.pieceBac = p.id; garder(); fermerMagasin(); majOutilsBac(); bulle('Touchez la plage pour poser « ' + p.nom + ' »'); return; }
+      if (pourBac) { AB.bac.outil('poser', { donnees: donneesBac(p.id) }); memo.pieceBac = p.id; garder(); fermerMagasin(); majOutilsBac(); bulle('Touche la plage pour poser « ' + p.nom + ' »'); return; }
       choisir(p.id); essai(p.id); ouvrirFiche(p.id);
     };
     V.demander(p.id, cv);
@@ -260,10 +260,10 @@
     for (const p of MAG.PIECES) if (p.famille === famille) g.appendChild(carte(p));
     majBarreChoix();
   }
-  $('bChoixMulti').onclick = () => { multi = !multi; $('bChoixMulti').setAttribute('aria-pressed', multi); if (!multi) choisis.clear(); fermerFiche(); remplirGrille(); bulle(multi ? 'Touchez plusieurs pièces, puis tirez-les ensemble ou à la suite' : 'Une pièce à la fois'); };
+  $('bChoixMulti').onclick = () => { multi = !multi; $('bChoixMulti').setAttribute('aria-pressed', multi); if (!multi) choisis.clear(); fermerFiche(); remplirGrille(); bulle(multi ? 'Touche plusieurs pièces, puis tire-les ensemble ou à la suite' : 'Une pièce à la fois'); };
   function majBarreChoix() {
     $('barreChoix').hidden = !multi;
-    const n = choisis.size; $('compteChoix').textContent = n ? n + ' pièce' + (n > 1 ? 's' : '') + ' choisie' + (n > 1 ? 's' : '') : 'Touchez des pièces';
+    const n = choisis.size; $('compteChoix').textContent = n ? n + ' pièce' + (n > 1 ? 's' : '') + ' choisie' + (n > 1 ? 's' : '') : 'Touche des pièces';
     for (const id of ['bEnsemble', 'bEnchainer', 'bVersBac']) $(id).disabled = !n;
   }
   // essais de groupe : ensemble (réparties sur la largeur) ou enchaînées
@@ -315,6 +315,15 @@
         r.appendChild(l); f.appendChild(r);
       }
     }
+    // le texte écrit en étoiles
+    if (p.texte != null) {
+      const r = document.createElement('div'); r.className = 'reglage';
+      r.innerHTML = '<h4>Ton texte</h4><div class="ligne"><input type="text" maxlength="16" autocomplete="off" style="flex:1;min-width:0;font:inherit;font-size:16px;color:var(--encre);background:rgba(255,255,255,.07);border:1px solid var(--bord);border-radius:10px;padding:9px 10px"><button class="btn plein">Écrire</button></div><p class="note">Lettres, chiffres, ♥ : jusqu’à 16 signes. Plus c’est court, plus c’est grand.</p>';
+      const inp = r.querySelector('input'); inp.value = c.texte || '';
+      const ok = () => { regler(id, { texte: inp.value.trim().slice(0, 16) || p.texte }); essai(id); };
+      r.querySelector('button').onclick = ok; inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+      f.appendChild(r);
+    }
     // calibre
     const cals = MAG.PALETTE.calibres[n.type] || [n.calibre];
     const rc = document.createElement('div'); rc.className = 'reglage'; rc.innerHTML = '<h4>Calibre</h4>';
@@ -349,7 +358,7 @@
   function essai(id) { M.tirerPiece(id, placementDe(id, { u: 0 })); }
   function aide() {
     const p = MAG.PAR_ID[pieceCour];
-    $('aide').textContent = aerien(pieceCour) ? 'Touchez le ciel : « ' + p.nom + ' » y éclate · gardez le doigt pour une salve' : 'Touchez l’écran : « ' + p.nom + ' » part de la barque ou de la barge la plus proche';
+    $('aide').textContent = aerien(pieceCour) ? 'Touche le ciel : « ' + p.nom + ' » y éclate · garde le doigt pour une salve' : 'Touche l’écran : « ' + p.nom + ' » part de la barque ou de la barge la plus proche';
   }
   $('bPiece').onclick = () => allerA('magasin');
 
@@ -363,12 +372,12 @@
   };
   const FORMES = [['ligne', 'Ligne'], ['arc', 'Arc'], ['cercle', 'Cercle'], ['grille', 'Grille'], ['V', 'V'], ['coeur', 'Cœur'], ['trace', 'Tracé libre']];
   const AIDES = {
-    choisir: 'Touchez une pièce pour la choisir, glissez pour la déplacer ; tracez un lasso dans le vide ; deux doigts pour pivoter',
-    poser: 'Touchez la plage pour poser la pièce ; touchez « Poser » à nouveau pour en changer',
-    meche: 'Tracez une mèche d’une pièce à une autre (ou depuis le sable jusqu’à une pièce)',
-    briquet: 'Passez le briquet sur une pièce ou un bout de mèche pour l’allumer',
-    forme: 'Tracez la forme sur la plage : les pièces choisies s’y rangent, ou la pièce à poser la remplit',
-    ordre: 'Touchez les pièces dans l’ordre de mise à feu, puis « Allumer dans l’ordre »',
+    choisir: 'Touche une pièce pour la choisir, glisse pour la déplacer ; trace un lasso dans le vide ; deux doigts pour pivoter',
+    poser: 'Touche la plage pour poser la pièce ; touche « Poser » à nouveau pour en changer',
+    meche: 'Trace une mèche d’une pièce à une autre (ou depuis le sable jusqu’à une pièce)',
+    briquet: 'Passe le briquet sur une pièce ou un bout de mèche pour l’allumer',
+    forme: 'Trace la forme sur la plage : les pièces choisies s’y rangent, ou la pièce à poser la remplit',
+    ordre: 'Touche les pièces dans l’ordre de mise à feu, puis « Allumer dans l’ordre »',
   };
   function majOutilsBac() {
     const o = $('outilsBac'); o.innerHTML = '';
@@ -393,7 +402,7 @@
   }
   function menuFormes(ancre) {
     const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
-    for (const [k, nom] of FORMES) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; if (AB.bac.forme === k) b.classList.add('plein'); b.onclick = () => { AB.bac.forme = k; fermerMenu(); majOutilsBac(); bulle('Tracez « ' + nom.toLowerCase() + ' » sur la plage'); }; m.appendChild(b); }
+    for (const [k, nom] of FORMES) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; if (AB.bac.forme === k) b.classList.add('plein'); b.onclick = () => { AB.bac.forme = k; fermerMenu(); majOutilsBac(); bulle('Trace « ' + nom.toLowerCase() + ' » sur la plage'); }; m.appendChild(b); }
     const esp = document.createElement('div'); esp.className = 'ligne'; esp.style.width = '100%';
     esp.innerHTML = `<label>Espacement</label><input type="range" min="0.8" max="4" step="0.2" value="${AB.bac.espacement}"><output>${AB.bac.espacement.toFixed(1)} m</output>`;
     const inp = esp.querySelector('input'); inp.oninput = () => { AB.bac.espacement = +inp.value; esp.querySelector('output').textContent = (+inp.value).toFixed(1).replace('.', ',') + ' m'; };
@@ -415,7 +424,9 @@
     if (n) {
       btn('Allumer', () => { B.allumer(); bulle('La mèche brûle…'); }, 'plein');
       btn('Dupliquer', () => B.dupliquer());
-      if (n > 1) btn('En tas', () => { B.empiler(); bulle('Un tas : allumez-en une, le reste suivra peut-être'); });
+      if (n > 1) btn('En tas', () => { B.empiler(); bulle('Un tas : allumes-en une, le reste suivra peut-être'); });
+      btn('Miroir', () => { const nv = B.miroir(); if (nv.length) bulle('Une copie en miroir : ' + nv.length + ' pièce' + (nv.length > 1 ? 's' : '')); });
+      btn('Palette', (e) => menuPalette(e.currentTarget));
       btn('Pivoter', () => B.pivoter(30));
       btn('Incliner', (e) => menuIncliner(e.currentTarget));
       btn('Supprimer', () => B.supprimer());
@@ -434,7 +445,20 @@
   function menuIncliner(ancre) {
     const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
     for (const [d, nom] of [[0, 'Droite'], [20, '20°'], [40, '40°'], [65, '65°'], [90, 'Couchée']]) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; b.onclick = () => { AB.bac.incliner(d, 0); fermerMenu(); }; m.appendChild(b); }
-    const n = document.createElement('p'); n.className = 'note'; n.style.width = '100%'; n.textContent = 'Ou tirez la poignée au-dessus de la pièce. Une pièce couchée tire de travers.'; m.appendChild(n);
+    const n = document.createElement('p'); n.className = 'note'; n.style.width = '100%'; n.textContent = 'Ou tire la poignée au-dessus de la pièce. Une pièce couchée tire de travers.'; m.appendChild(n);
+    placerMenu(ancre);
+  }
+  // les palettes de « Composer » (Lumière), en sels : appliquées à la sélection de gauche à droite
+  const PALETTES_BAC = [['Lagune', ['bleu', 'turquoise', 'violet']], ['Brasier', ['rouge', 'orange', 'or']], ['Velours', ['rose', 'pourpre', 'violet']], ['Crépuscule', ['or', 'lilas', 'bleu']], ['Glacier', ['argent', 'bleu', 'turquoise']], ['Prairie', ['vert', 'citron', 'or']]];
+  function menuPalette(ancre) {
+    const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+    for (const [nom, sels] of PALETTES_BAC) {
+      const b = document.createElement('button'); b.className = 'btn';
+      b.innerHTML = '<span style="display:inline-flex;gap:3px;margin-right:6px">' + sels.map((k) => '<i style="width:12px;height:12px;border-radius:50%;display:inline-block;background:' + (window.ARTIFICE_COULEURS.SELS[k] || {}).css + '"></i>').join('') + '</span>';
+      b.appendChild(document.createTextNode(nom));
+      b.onclick = () => { AB.bac.palette(sels, (d, v) => { const c = cfg(d.id); const n = Math.max(1, (MAG.PAR_ID[d.id] || {}).choix || 1); const l = (d.couleurs || c.couleurs).slice(0, n); l[0] = v; if (n > 1) l[1] = sels[(sels.indexOf(v) + 1) % sels.length]; d.couleurs = l; return d; }); fermerMenu(); bulle('Palette « ' + nom + ' » sur ' + AB.bac.sel.size + ' pièce' + (AB.bac.sel.size > 1 ? 's' : '')); };
+      m.appendChild(b);
+    }
     placerMenu(ancre);
   }
   function menuPlus(ancre) {
@@ -457,14 +481,14 @@
     if (nom === 'tas') {
       const l = ['batterie-z', 'fontaine', 'mine', 'chandelle', 'petard-gros', 'compact-final', 'fontaine-crepitante', 'batterie', 'chapelet', 'fusee', 'mine-crepitante', 'chandelle-crepitante'].map((id, i) => P(id, (i % 4) * 0.4, 54 + Math.floor(i / 4) * 0.4));
       B.selection(l.map((o) => o.id)); B.empiler(); B.rien();
-      bulle('Un tas de douze pièces : passez le briquet sur une seule');
+      bulle('Un tas de douze pièces : passe le briquet sur une seule');
     } else if (nom === 'ligne') {
       for (let i = 0; i < 12; i++) P(i % 4 === 3 ? 'mine-crepitante' : 'fontaine-crepitante', -10.5 + i * 1.9, 50 + Math.sin(i * 0.6) * 0.6);
-      bulle('Douze pièces serrées : allumez la première, les étincelles allument la suivante');
+      bulle('Douze pièces serrées : allume la première, les étincelles allument la suivante');
     } else {
       const a = P('batterie-w', -10, 58), b = P('fontaine-argent', -4, 52), c = P('soleil', 2, 55), d = P('batterie-z', 8, 58), e = P('mine-comete', 0, 64);
       B.relier(a.id, b.id); B.relier(b.id, c.id); B.relier(c.id, d.id); B.relier(d.id, e.id);
-      B.selection([]); bulle('Cinq pièces reliées par une mèche : allumez la première');
+      B.selection([]); bulle('Cinq pièces reliées par une mèche : allume la première');
     }
     B.outil('choisir'); majOutilsBac(); majActionsBac();
   }
@@ -609,7 +633,7 @@
   // ───── chapitre du spectacle ─────
   setInterval(() => {
     let t = '';
-    if (espace === 'spectacle') { const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null; t = ch ? ch.nom : 'à vous de tirer'; }
+    if (espace === 'spectacle') { const ch = M.spectacle && M.reglages().spectacle ? M.spectacle.chapitre() : null; t = ch ? ch.nom : 'à toi de tirer'; }
     else if (espace === 'magasin') t = MAG.PIECES.length + ' pièces · ' + MAG.FAMILLES.length + ' familles';
     else if (espace === 'compositeur') { const P = AC.comp.programme; t = P.titre + ' · ' + P.elements.length + ' pièces'; }
     else if (espace === 'regie') { const r = AR.regie.etat(); t = r.prise ? 'prise en cours' : 'joue au doigt · ' + AR.pads().length + ' pads'; }

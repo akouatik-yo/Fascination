@@ -131,3 +131,10 @@ Aucune valeur non numérique dans les rendus, zéro erreur console, zéro requê
 - **Fabrication** des spectacles hors ligne lente sous SwiftShader (4,5 à 13,5 s pour 70 s de musique : des milliers de nœuds Web Audio) ; à mesurer sur tablette, ou à rendre par morceaux.
 - Les spectacles de Lumière sont doux (−27 à −31 LUFS, crêtes −10 dBFS) : c'est le gain de 0,48 d'origine ; la sortie les nivelle.
 - Le son lui-même (timbres, équilibre, réverbérations) **n'a pas été écouté**.
+
+## Ajouts (lot 7, second temps)
+
+- `MUSIQUES.rendre({ …, depart })` : ne rend qu'un morceau, de `depart` à `depart + duree` (plus 1,2 s de queue). Posés bout à bout, queues superposées, les morceaux redonnent le rendu d'un seul tenant (écart −24 dB, dû aux charlestons et caisses claires tirés au hasard ; aucun saut à la jointure). Le compositeur s'en sert pour fabriquer la musique d'un exemple par morceaux de ≈ 16 s : le premier est prêt en ≈ 0,5 s, quand le rendu d'un seul tenant de 252 s demandait 93 s sous SwiftShader (le rendu hors ligne ralentit beaucoup avec le nombre de nœuds planifiés).
+- `sortie.js` sert aux feux d'artifice (détonations et musique du compositeur ensemble) : crête −0,55 dBFS, aucun échantillon écrêté, pour un marron, douze éclats et une musique à 0 dBFS (sans elle : +3,6 dBFS, 241 écrêtés).
+- `analyse-son.js` sert au compositeur (tempo, vrais temps, sections, attaques fortes, enveloppe ; résumé gardé avec la musique en IndexedDB).
+

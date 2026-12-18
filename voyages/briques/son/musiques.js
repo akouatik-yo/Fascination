@@ -14,7 +14,7 @@
    const seq = MUSIQUES.sequenceur(contexte, destination)
      seq.jouer({ style, bpm, couches(s) → { kick, snare, hat, bass, pad, arp, stab, energy }, boucle, depart })
      seq.jouerSpectacle(id, depart?)  seq.aller(t)  seq.pause(on)  seq.arreter()  seq.temps()  seq.enLecture()
-   MUSIQUES.rendre({ style | spectacle, bpm, couches, boucle, duree, frequence }) → Promise<AudioBuffer>
+   MUSIQUES.rendre({ style | spectacle, bpm, couches, boucle, duree, frequence, depart }) → Promise<AudioBuffer>
    MUSIQUES.demo(id) → Promise<AudioBuffer>     (id : 'aube' | 'pluie' | 'impacts' | 'voix' | 'piece' | 'orbites' | un spectacle)
    const clavier = MUSIQUES.clavier(contexte, destination)
      clavier.timbre(i)  .appuyer(cle, midi, force?)  .relacher(cle)  .toutRelacher()  .improviser(on, { gamme, octave })  .actives()
@@ -205,13 +205,16 @@
   }
 
   // Hors ligne : la même partition rendue d'un coup (pour l'analyser, la caler dans le compositeur…).
+  // depart (s) : ne rendre qu'un morceau, de depart à depart + duree (plus 1,2 s de queue) ; les morceaux
+  // posés bout à bout, queues superposées, redonnent le rendu d'un seul tenant (les voix s'additionnent)
   async function rendre(c) {
     const cfg = configDe(c || {}), fe = c.frequence || 44100;
     const duree = c.duree || (cfg.couches ? cfg.boucle : 32);
     const ctx = new OfflineAudioContext(2, Math.ceil((duree + 1.2) * fe), fe);
     const sortie = ctx.createGain(); sortie.gain.value = 0.48; sortie.connect(ctx.destination);
     const v = voix(ctx, sortie), dur = 60 / cfg.bpm / 4, hasard = hasardGraine(11);
-    for (let pas = 0, t = 0.02; t < duree; pas++, t += dur) jouerPas(v, cfg, pas, t, dur, hasard);
+    const depart = Math.max(0, c.depart || 0), pas0 = Math.ceil(depart / dur - 1e-6);
+    for (let pas = pas0, t = 0.02 + pas0 * dur - depart; t < duree; pas++, t += dur) jouerPas(v, cfg, pas, t, dur, hasard);
     return ctx.startRendering();
   }
 

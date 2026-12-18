@@ -121,6 +121,62 @@
     lune: (t) => { const a = Math.PI * 0.25 + t * Math.PI * 1.5; if (t < 0.5) { const b = Math.PI * 0.25 + t * 2 * Math.PI * 1.5; return [Math.cos(b), Math.sin(b)]; } const b = Math.PI * 1.75 - (t - 0.5) * 2 * Math.PI * 1.5; return [0.45 + Math.cos(b) * 0.75, Math.sin(b) * 0.75]; },
   };
 
+  // ───── figures tirées de tracés (des polylignes, comme les dessins laser de Lumière) ─────
+  // la courbe parcourt les traits à vitesse constante : les étoiles s'y posent à intervalles égaux, sans trait de liaison
+  function courbeDeTraces(traces) {
+    const segs = []; let L = 0;
+    for (const pl of traces || []) for (let i = 1; i < pl.length; i++) {
+      const [ax, ay] = pl[i - 1], [bx, by] = pl[i], l = Math.hypot(bx - ax, by - ay);
+      if (l > 1e-6) { segs.push([ax, ay, bx, by, L, l]); L += l; }
+    }
+    if (!segs.length) return FIGURES.coeur;
+    return (t) => {
+      const s = (((t % 1) + 1) % 1) * L; let a = 0, b = segs.length - 1;
+      while (a < b) { const c = (a + b + 1) >> 1; if (segs[c][4] <= s) a = c; else b = c - 1; }
+      const q = segs[a], f = Math.min(1, (s - q[4]) / q[5]); return [q[0] + (q[2] - q[0]) * f, q[1] + (q[3] - q[1]) * f];
+    };
+  }
+  const poly = (n, r, rot, f) => { const p = []; for (let i = 0; i <= n; i++) { const a = (rot || 0) + i / n * TAU; const rr = f ? f(a) : r; p.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return p; };
+  const etoileT = (n, int, rot) => { const p = []; for (let i = 0; i <= n * 2; i++) { const r = i % 2 ? int : 1, a = (rot || 0) + i / (n * 2) * TAU; p.push([Math.cos(a) * r, Math.sin(a) * r]); } return p; };
+  // dessins d'après les familles des motifs laser de Lumière (tracés écrits ici)
+  const TRACES = {
+    'etoile-6': () => [etoileT(6, 0.5, 0)],
+    'etoile-8': () => [etoileT(8, 0.55, Math.PI / 8), poly(8, 0.3, 0)],
+    rosace: () => [poly(240, 0, 0, (a) => Math.cos(3 * a))],
+    fleur: () => [poly(200, 0, 0, (a) => 0.62 + 0.38 * Math.cos(5 * a)), poly(24, 0.22, 0)],
+    infini: () => { const p = []; for (let i = 0; i <= 160; i++) { const a = i / 160 * TAU, d = 1 + Math.sin(a) * Math.sin(a); p.push([Math.cos(a) / d, Math.sin(a) * Math.cos(a) / d * 1.25]); } return [p]; },
+    lissajous: () => { const p = []; for (let i = 0; i <= 220; i++) { const a = i / 220 * TAU; p.push([Math.sin(3 * a + Math.PI / 2) * 0.95, Math.sin(2 * a) * 0.8]); } return [p]; },
+    atome: () => [0, 1, 2].map((k) => { const r = k * Math.PI / 3, p = []; for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, x = Math.cos(a), y = Math.sin(a) * 0.34; p.push([x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]); } return p; }).concat([poly(10, 0.08, 0)]),
+    'soleil-rayons': () => [poly(36, 0.42, 0)].concat(Array.from({ length: 12 }, (_, k) => { const a = k * TAU / 12; return [[Math.cos(a) * 0.58, Math.sin(a) * 0.58], [Math.cos(a), Math.sin(a)]]; })),
+    note: () => [poly(28, 0, 0, () => 0).map(([x, y], i, l) => { const a = i / (l.length - 1) * TAU; return [-0.32 + Math.cos(a) * 0.3, -0.62 + Math.sin(a) * 0.2]; }), [[-0.04, -0.6], [-0.04, 0.85], [0.42, 0.55], [0.42, 0.3]]],
+    chevrons: () => [0, 0.32, 0.64].map((o) => [[-0.9 + o * 0.25, -0.7 + o], [0, 0.05 + o], [0.9 - o * 0.25, -0.7 + o]]),
+    fleche: () => [[[-1, 0.22], [0.15, 0.22], [0.15, 0.7], [1, 0], [0.15, -0.7], [0.15, -0.22], [-1, -0.22], [-1, 0.22]]],
+    vagues: () => [-0.5, 0, 0.5].map((o) => { const p = []; for (let i = 0; i <= 60; i++) { const x = -1 + i / 30; p.push([x, o + Math.sin(x * Math.PI * 2) * 0.16]); } return p; }),
+  };
+  for (const k in TRACES) FIGURES[k] = courbeDeTraces(TRACES[k]());
+
+  // ───── le texte en étoiles : une petite police à traits (lettres sur une grille de 4 × 6, y vers le haut) ─────
+  const POLICE = {
+    A: '0,0 0,4 2,6 4,4 4,0|0,3 4,3', B: '0,0 0,6 3,6 4,5 3,3 0,3|3,3 4,2 4,1 3,0 0,0', C: '4,1 3,0 1,0 0,1 0,5 1,6 3,6 4,5', D: '0,0 0,6 2,6 4,4 4,2 2,0 0,0',
+    E: '4,0 0,0 0,6 4,6|0,3 3,3', F: '0,0 0,6 4,6|0,3 3,3', G: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,3 2,3', H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '1,0 3,0|2,0 2,6|1,6 3,6',
+    J: '0,1 1,0 3,0 4,1 4,6', K: '0,0 0,6|4,6 0,2|1,3 4,0', L: '0,6 0,0 4,0', M: '0,0 0,6 2,3 4,6 4,0', N: '0,0 0,6 4,0 4,6', O: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0',
+    P: '0,0 0,6 3,6 4,5 4,4 3,3 0,3', Q: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|2,2 4,0', R: '0,0 0,6 3,6 4,5 4,4 3,3 0,3|2,3 4,0', S: '4,5 3,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 1,0 0,1',
+    T: '0,6 4,6|2,6 2,0', U: '0,6 0,1 1,0 3,0 4,1 4,6', V: '0,6 2,0 4,6', W: '0,6 1,0 2,3 3,0 4,6', X: '0,0 4,6|0,6 4,0', Y: '0,6 2,3 4,6|2,3 2,0', Z: '0,6 4,6 0,0 4,0',
+    0: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|0,1 4,5', 1: '1,5 2,6 2,0|1,0 3,0', 2: '0,5 1,6 3,6 4,5 4,4 0,0 4,0', 3: '0,5 1,6 3,6 4,5 4,4 3,3 1,3|3,3 4,2 4,1 3,0 1,0 0,1',
+    4: '3,0 3,6 0,2 4,2', 5: '4,6 0,6 0,3 3,3 4,2 4,1 3,0 0,0', 6: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,2 3,3 0,3', 7: '0,6 4,6 1,0', 8: '1,3 0,4 0,5 1,6 3,6 4,5 4,4 3,3 1,3 0,2 0,1 1,0 3,0 4,1 4,2 3,3', 9: '0,1 1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,4 1,3 4,3',
+    '!': '2,6 2,2|2,0.4 2,0', '?': '0,5 1,6 3,6 4,5 4,4 2,3 2,2|2,0.4 2,0', '-': '1,3 3,3', '.': '2,0 2,0.4', "'": '2,6 2,4', '+': '0,3 4,3|2,1 2,5',
+    '♥': '2,0 0,3 0,5 1,6 2,5 3,6 4,5 4,3 2,0', '&': '4,0 1,4 1,5 2,6 3,5 3,4 0,2 0,1 1,0 2,0 4,2',
+  };
+  function traitsTexte(texte) {
+    const t = String(texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 16) || '♥';
+    const glyphes = [...t], pas = 5.6, larg = glyphes.length * pas - 1.6, ech = Math.min(1.9 / larg, 0.95 / 6), x0 = -larg * ech / 2, y0 = -3 * ech, traits = [];
+    glyphes.forEach((g, i) => {
+      const def = POLICE[g]; if (!def) return;
+      for (const tr of def.split('|')) traits.push(tr.split(' ').map((p) => { const [a, b] = p.split(',').map(Number); return [x0 + (i * pas + a) * ech, y0 + b * ech]; }));
+    });
+    return traits;
+  }
+
   // ───── recettes ─────
   function preparer(S) {
     C = window.ARTIFICE_COULEURS;
@@ -198,7 +254,7 @@
   // une figure plane tournée vers l'œil (±20°)
   function figure(S, x, y, z, g, p, courbe) {
     const n = Math.max(16, Math.round(p.n * Math.min(1, S.densite * 1.2)));
-    const tilt = ra(-0.35, 0.35), roul = p.roulis != null ? p.roulis : ra(-0.2, 0.2), rec = S.rec(p.rec);
+    const tilt = p.tilt != null ? p.tilt : ra(-0.35, 0.35), roul = p.roulis != null ? p.roulis : ra(-0.2, 0.2), rec = S.rec(p.rec);
     const ct = Math.cos(tilt), st = Math.sin(tilt), cr = Math.cos(roul), sr = Math.sin(roul), cs = Array.isArray(p.c[0]) ? p.c : [p.c];
     for (let i = 0; i < n; i++) {
       const [a, b] = courbe(i / n);
@@ -260,8 +316,11 @@
       const nb = cc.nb || 1, az = rnd() * TAU;
       for (let j = 0; j < nb; j++) anneau(S, x, y, z, g, Object.assign({}, base, { n: Math.round((cc.n || 64) * Math.min(1.5, Math.sqrt(k)) * (o.densite || 1)), incl: cc.incl != null ? cc.incl : (nb > 1 ? 0.75 : null), azim: nb > 1 ? az + j * Math.PI / nb : cc.azim, c: nb > 1 && Array.isArray(base.c[0]) ? base.c[j % base.c.length] : base.c }));
     } else if (eff === 'figure') {
-      const f = FIGURES[cc.figure] || FIGURES.coeur;
-      figure(S, x, y, z, g, Object.assign({}, base, { n: Math.round((cc.n || 80) * (o.densite || 1)), v: base.v * 0.85 }), f);
+      // une figure du magasin, des tracés donnés (cc.traces), ou un texte (cc.texte : celui du placement, sinon de la pièce)
+      let f = FIGURES[cc.figure] || FIGURES.coeur, nf = cc.n || 80;
+      if (cc.traces) f = courbeDeTraces(cc.traces);
+      else if (cc.texte) { const tx = (o && o.texte) || piece.texte || 'VOYAGES', tr = traitsTexte(tx); f = courbeDeTraces(tr); nf = Math.min(560, Math.max(nf, 30 * [...String(tx)].length)); }
+      figure(S, x, y, z, g, Object.assign({}, base, { n: Math.round(nf * (o.densite || 1)), v: base.v * 0.85, roulis: cc.texte ? 0 : undefined, tilt: cc.texte ? ra(-0.1, 0.1) : undefined }), f);
     } else if (eff === 'palmier') {
       const nb = Math.round((cc.n || 9) + 2 * k), rec = S.rec('palmier'), c = cc.couleur != null && nomC !== 'or' ? rgb(nomC) : col('or');
       for (let i = 0; i < nb; i++) {
@@ -397,7 +456,7 @@
     const pose = () => (o.pose ? o.pose() : { x: o.x || 0, y: o.y0 || 0, z: o.z || 400, axe: o.axe || [0, 1, 0], lacet: o.lacet || 0 });
     const rap = (evt) => { if (o.rapport) o.rapport(evt); };
     const retard = (o.meche ? piece.meche.retard : 0) + (o.retard || 0);
-    const ctx = { ech: 1, densite: (o.densite || 1) * (piece.densite || 1), R: null, eclat: o.eclat || 1 };
+    const ctx = { ech: 1, densite: (o.densite || 1) * (piece.densite || 1), R: null, eclat: o.eclat || 1, texte: o.texte };
     const differe = aEclat(P);       // le premier effet est un éclat en l'air (bombe, fusée, batterie de bombettes…)
     const go = () => { try { lancer(S, P, o, E, k, cs, pose, rap, ctx); if (!differe) premier(S, o, ctx); } catch (e) { console.warn('pièce', piece.id, e && e.message); } };
     if (retard > 0) S.plusTard(retard, go); else go();
@@ -686,7 +745,7 @@
 
   window.ARTIFICE_PIECES = {
     version: 1, preparer, normaliser, tirer, duree, premierEffet, hEff, volFusee, tVol, hauteur, echelle, vEject, directions, repere, dirDans, angleMotif,
-    ETOILES, EFFETS, TYPES, MOTIFS, FIGURES, VIVES, ARC, teintes,
+    ETOILES, EFFETS, TYPES, MOTIFS, FIGURES, VIVES, ARC, teintes, TRACES, courbeDeTraces, traitsTexte, POLICE,
     // aides exposées pour d'autres pièces écrites à la main
     sphere, anneau, figure, charge, fumeeEclat,
   };

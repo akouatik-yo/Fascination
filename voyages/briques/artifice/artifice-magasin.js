@@ -105,11 +105,11 @@
     couches: [{ effet: 'anneau', n: 64, couleur: 0 }, { effet: 'sphere', etoile: 'paillettes', n: 40, couleur: 1, vitesse: 0.35 }] });
   p('figures', { id: 'saturne', nom: 'Saturne', motif: 'saturne', type: 'bombe', calibre: 100, couleurs: ['citron', 'bleu'], choix: 2, desc: 'Une planète d’étoiles et son anneau incliné.',
     couches: [{ effet: 'sphere', etoile: 'nette', n: 60, couleur: 0, vitesse: 0.43, jit: 0.02 }, { effet: 'anneau', n: 70, couleur: 1, vitesse: 1.03, incl: 0.95 }] });
-  p('figures', { id: 'coeur', nom: 'Cœur', motif: 'coeur', type: 'bombe', calibre: 100, couleurs: ['rouge'], choix: 1, desc: 'Un cœur dessiné dans la nuit, tourné vers vous.',
+  p('figures', { id: 'coeur', nom: 'Cœur', motif: 'coeur', type: 'bombe', calibre: 100, couleurs: ['rouge'], choix: 1, desc: 'Un cœur dessiné dans la nuit, tourné vers toi.',
     couches: [{ effet: 'figure', figure: 'coeur', n: 80 }] });
   p('figures', { id: 'coeur-double', nom: 'Cœur double', motif: 'coeur', type: 'bombe', calibre: 125, couleurs: ['rose', 'rouge'], choix: 2, desc: 'Deux cœurs emboîtés de deux couleurs.',
     couches: [{ effet: 'figure', figure: 'coeur', n: 80, couleur: 0 }, { effet: 'figure', figure: 'coeur', n: 50, couleur: 1, vitesse: 0.55 }] });
-  p('figures', { id: 'etoile', nom: 'Étoile', motif: 'etoile', type: 'bombe', calibre: 100, couleurs: ['citron'], choix: 1, desc: 'Une étoile à cinq branches, tournée vers vous.',
+  p('figures', { id: 'etoile', nom: 'Étoile', motif: 'etoile', type: 'bombe', calibre: 100, couleurs: ['citron'], choix: 1, desc: 'Une étoile à cinq branches, tournée vers toi.',
     couches: [{ effet: 'figure', figure: 'etoile', n: 90 }] });
   p('figures', { id: 'smiley', nom: 'Visage souriant', motif: 'smiley', type: 'bombe', calibre: 100, couleurs: ['jaune'], choix: 1, desc: 'Un sourire et deux yeux dans le ciel.',
     couches: [{ effet: 'figure', figure: 'smiley', n: 100 }] });
@@ -123,6 +123,25 @@
     couches: [{ effet: 'figure', figure: 'carre', n: 80 }] });
   p('figures', { id: 'lune', nom: 'Croissant de lune', motif: 'lune', type: 'bombe', calibre: 100, couleurs: ['citron'], choix: 1, desc: 'Un croissant tracé en étoiles.',
     couches: [{ effet: 'figure', figure: 'lune', n: 80 }] });
+  // [Lot 7] des figures tirées des dessins laser de Lumière (tracés écrits ici), et le texte en étoiles
+  p('figures', { id: 'etoile-8', nom: 'Étoile à huit branches', motif: 'etoile', type: 'bombe', calibre: 125, couleurs: ['argent', 'bleu'], choix: 2, desc: 'Huit branches et un octogone au cœur, comme un dessin laser.',
+    couches: [{ effet: 'figure', figure: 'etoile-8', n: 150, couleur: 'melange' }] });
+  p('figures', { id: 'rosace', nom: 'Rosace', motif: 'trefle', type: 'bombe', calibre: 125, couleurs: ['rose'], choix: 1, desc: 'Une rose à trois pétales, tracée d’un seul trait.',
+    couches: [{ effet: 'figure', figure: 'rosace', n: 130 }] });
+  p('figures', { id: 'fleur', nom: 'Fleur', motif: 'trefle', type: 'bombe', calibre: 125, couleurs: ['violet', 'citron'], choix: 2, desc: 'Cinq pétales autour d’un petit cœur.',
+    couches: [{ effet: 'figure', figure: 'fleur', n: 140, couleur: 'melange' }] });
+  p('figures', { id: 'infini', nom: 'Infini', motif: 'spirale', type: 'bombe', calibre: 125, couleurs: ['turquoise'], choix: 1, desc: 'Le signe de l’infini, en étoiles.',
+    couches: [{ effet: 'figure', figure: 'infini', n: 110 }] });
+  p('figures', { id: 'lissajous', nom: 'Courbe de Lissajous', motif: 'spirale', type: 'bombe', calibre: 125, couleurs: ['vert'], choix: 1, desc: 'La boucle d’un oscilloscope, le motif laser par excellence.',
+    couches: [{ effet: 'figure', figure: 'lissajous', n: 140 }] });
+  p('figures', { id: 'atome', nom: 'Atome', motif: 'saturne', type: 'bombe', calibre: 125, couleurs: ['bleu', 'blanc'], choix: 2, desc: 'Trois orbites croisées et leur noyau.',
+    couches: [{ effet: 'figure', figure: 'atome', n: 160, couleur: 'melange' }] });
+  p('figures', { id: 'soleil-rayons', nom: 'Soleil rayonnant', motif: 'etoile', type: 'bombe', calibre: 125, couleurs: ['or'], choix: 1, desc: 'Un disque et douze rayons.',
+    couches: [{ effet: 'figure', figure: 'soleil-rayons', n: 150 }] });
+  p('figures', { id: 'note', nom: 'Note de musique', motif: 'smiley', type: 'bombe', calibre: 125, couleurs: ['citron'], choix: 1, desc: 'Une croche dans le ciel, pour un feu en musique.',
+    couches: [{ effet: 'figure', figure: 'note', n: 110 }] });
+  p('figures', { id: 'texte-etoiles', nom: 'Ton texte en étoiles', motif: 'etoile', type: 'bombe', calibre: 200, couleurs: ['or'], choix: 1, texte: 'VOYAGES', desc: 'Un mot, un prénom (jusqu’à 16 lettres) écrit en étoiles dans le ciel. Écris-le dans la fiche.',
+    couches: [{ effet: 'figure', texte: true, n: 220 }] });
 
   // ─── Effets spéciaux ───
   p('effets', { id: 'strobe', nom: 'Strobes blancs', motif: 'strobe', type: 'bombe', calibre: 100, couleurs: ['blanc'], choix: 0, desc: 'Une grappe d’étoiles blanches qui clignotent sans fin.',

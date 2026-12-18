@@ -150,6 +150,7 @@
     function ajouterPiece(id, o) {
       const c = page.cfg(id), piste = o.piste && !(AERIENS[PZ.normaliser(MAG.PAR_ID[id]).type] && (o.piste === 'barge' || o.piste === 'barque')) ? o.piste : posteParDefaut(id);
       const placement = { u: +(o.u != null ? o.u : 0).toFixed(3), couleurs: c.couleurs.slice(), calibre: c.calibre };
+      if (c.texte) placement.texte = c.texte;
       if (o.hauteur) placement.hauteur = Math.round(o.hauteur);
       if (piste === 'ciel') placement.z = Math.round(o.z || 560 + Math.random() * 60);
       if (o.z && piste === 'libre') placement.z = o.z;
@@ -182,7 +183,7 @@
       if (!ids.length) {
         h.textContent = 'Composer';
         const b = bloc();
-        b.innerHTML = '<p class="note">Touchez une pièce de la frise pour la régler. <b>Double-touchez</b> une piste pour y ajouter la pièce choisie, ou <b>touchez le ciel</b> de la scène : elle y éclatera, à l’instant de la tête de lecture.</p><p class="note">Glissez une pièce : vers la droite, plus tard ; en hauteur dans sa piste, de gauche à droite sur l’étang ; vers une autre piste, un autre poste. Deux doigts : zoom. Appui long sur la règle : une zone à boucler.</p>';
+        b.innerHTML = '<p class="note">Touche une pièce de la frise pour la régler. <b>Double-touche</b> une piste pour y ajouter la pièce choisie, ou <b>touche le ciel</b> de la scène : elle y éclatera, à l’instant de la tête de lecture.</p><p class="note">Glisse une pièce : vers la droite, plus tard ; en hauteur dans sa piste, de gauche à droite sur l’étang ; vers une autre piste, un autre poste. Deux doigts : zoom. Appui long sur la règle : une zone à boucler.</p>';
         return;
       }
       if (!el) {
@@ -224,7 +225,7 @@
       const bpo = bloc('Poste de tir');
       bpo.appendChild(segPostes(el, (p) => comp.modifier(el.id, (e) => { const pl2 = Object.assign({}, e.d.placement); if (p === 'ciel' && !pl2.z) pl2.z = 580; if (p === 'libre' && !pl2.z) pl2.z = ae ? 450 : 50; return { piste: p, d: Object.assign({}, e.d, { placement: pl2 }) }; })));
       const plan = document.createElement('canvas'); plan.className = 'ci-plan'; plan.width = 560; plan.height = 230; bpo.appendChild(plan); planCv = plan; brancherPlan(plan);
-      const leg = document.createElement('p'); leg.className = 'note'; leg.textContent = 'Vue de plan : l’œil en bas, l’étang, la forêt, le ciel des bombes. Glissez le point, ou touchez la scène au-dessus.'; bpo.appendChild(leg);
+      const leg = document.createElement('p'); leg.className = 'note'; leg.textContent = 'Vue de plan : l’œil en bas, l’étang, la forêt, le ciel des bombes. Glisse le point, ou touche la scène au-dessus.'; bpo.appendChild(leg);
       bpo.appendChild(curseur('Gauche · droite', -1, 1, 0.01, pl.u || 0, (v) => (v < -0.05 ? 'gauche ' : v > 0.05 ? 'droite ' : 'centre ') + Math.round(Math.abs(v) * 100) + ' %', (v) => regler(el, { u: v }, false, true)));
       if (ae) {
         const h0 = PZ.hauteur(cal), hv = pl.hauteur || h0;
@@ -242,6 +243,15 @@
           const cs = (pl.couleurs || P0.couleurs).slice();
           bc.appendChild(teintes(cs[k] || cs[0], (nom) => { const c2 = ((el.d.placement || {}).couleurs || P0.couleurs).slice(); while (c2.length <= k) c2.push(c2[0]); c2[k] = nom; regler(el, { couleurs: c2 }, true); }));
         }
+      }
+      // le texte écrit en étoiles
+      if (P0.texte != null) {
+        const bt = bloc('Texte'), l = document.createElement('div'); l.className = 'ligne';
+        l.innerHTML = '<input type="text" maxlength="16" autocomplete="off" style="flex:1;min-width:0;font:inherit;font-size:15px;color:var(--encre);background:rgba(255,255,255,.07);border:1px solid var(--bord);border-radius:10px;padding:8px 10px"><button class="cp-btn cp-plein">Écrire</button>';
+        const inp = l.querySelector('input'); inp.value = pl.texte || P0.texte;
+        const ok = () => regler(el, { texte: inp.value.trim().slice(0, 16) || P0.texte }, true);
+        l.querySelector('button').onclick = ok; inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+        bt.appendChild(l);
       }
       // le calibre
       const cals = MAG.PALETTE.calibres[n.type] || [cal];
@@ -410,7 +420,7 @@
       if (gs.bouge) return;
       const sel = comp.selection();
       if (sel.length === 1) { placerDepuisEcran(comp.parId(sel[0]), p.x, p.y); apercu(sel); return; }
-      if (sel.length > 1) { page.bulle('Choisissez une seule pièce pour la placer, ou touchez le vide de la frise'); return; }
+      if (sel.length > 1) { page.bulle('Choisis une seule pièce pour la placer, ou touche le vide de la frise'); return; }
       // rien de choisi : la pièce courante éclate là, à l'instant de la tête
       const ae = !!AERIENS[PZ.normaliser(MAG.PAR_ID[pieceCour]).type];
       const nv = ajouterPiece(pieceCour, { u: 0 });
@@ -426,7 +436,7 @@
     function depuisBac() {
       let j = null;
       try { j = AB && AB.bac ? AB.bac.exporter() : null; if ((!j || !j.o.length)) { const s = localStorage.getItem('voyages-artifice-bac:auto'); if (s) j = JSON.parse(s); } } catch (e) { j = null; }
-      if (!j || !j.o || !j.o.length) { page.bulle('Le bac à sable est vide : posez-y des pièces d’abord'); return; }
+      if (!j || !j.o || !j.o.length) { page.bulle('Le bac à sable est vide : pose-y des pièces d’abord'); return; }
       const objs = j.o, temps = new Map();
       const longueur = (pts) => { let L = 0; for (let i = 1; i < (pts || []).length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
       if (j.ordre && j.ordre.length) j.ordre.forEach((id, i) => temps.set(id, i * 1.2));
@@ -632,7 +642,8 @@
     function montrerMini() { if (!plein) return; mini.classList.remove('efface'); clearTimeout(tMini); tMini = setTimeout(() => { if (comp.enLecture()) mini.classList.add('efface'); }, 2600); majMini(); }
     function lancerPlein(depuis) {
       plein = true; document.body.classList.add('compo-plein'); panneau.hidden = true; mini.hidden = false;
-      try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* refusé */ }
+      const geste = !navigator.userActivation || navigator.userActivation.isActive;      // sans geste, le navigateur refuse (une copie qui s'ouvre et se rejoue)
+      try { if (geste && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* refusé */ }
       cadrer();
       comp.lire(depuis != null ? depuis : (comp.temps() > comp.dureeTotale() - 1 ? 0 : comp.temps()));
       montrerMini();

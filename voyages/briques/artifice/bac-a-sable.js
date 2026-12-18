@@ -19,6 +19,7 @@
    bac.outil(nom, options)   nom : 'choisir' | 'poser' | 'meche' | 'briquet' | 'forme' | 'ordre'
    bac.poser(donnees, x, z, o), .dupliquer(), .supprimer(), .empiler(), .disposer(forme, p), .pivoter(deg), .incliner(deg)
    bac.selection(ids?), .tout(), .rien(), .relier(a, b, o), .allumer(ids, { intervalle }), .allumerTout({ souffle })
+   bac.miroir({ axe? }) (copie symétrique de la sélection, mèches comprises), .palette(valeurs, ecrire(donnees, valeur, i, n) → donnees)
    bac.evenement({ type: 'explosion'|'depart'|'coup'|'fin', x, y, z, energie, dir }, obj)   (l'hôte le rapporte)
    bac.maj(dt, { chaleur(x, z, r) })        à chaque image : mèches, propagation, physique, dessin du calque
    bac.annuler(), .refaire(), .remettre() (l'état d'avant la mise à feu), .vider(), .sauver(nom), .charger(nom), .sauvegardes(),
@@ -112,6 +113,31 @@
       for (const o of src) { const n = nouvel(o.donnees, clamp(o.x + dx, lim.x[0], lim.x[1]), o.z, { lacet: o.lacet, incl: o.incl, azim: o.azim, y: o.y }); map[o.id] = n.id; nv.push(n); }
       for (const n of nv) { const o = src[nv.indexOf(n)]; n.support = o.support && map[o.support] ? map[o.support] : 0; if (!n.support) n.y = 0; }
       B.objets.push(...nv); B.selection(nv.map((n) => n.id)); notifier('dupliquer'); return nv;
+    };
+    // le miroir (d'après « Composer » de Lumière) : une copie symétrique de la sélection de l'autre côté d'un axe
+    // vertical — le milieu de la plage (x = 0), ou, si la sélection y est déjà centrée, son bord droit
+    B.miroir = function (o) {
+      const src = choisis(); if (!src.length) return [];
+      const c = centre(src), r = rayonGroupe(src, c);
+      let axe = o && o.axe != null ? o.axe : 0;
+      if (o == null || o.axe == null) { if (Math.abs(c.x - axe) < Math.max(0.6, r * 0.35)) axe = Math.max(...src.map((q) => q.x + q.r)) + 0.6; }
+      memoriser();
+      const map = {}, nv = [];
+      for (const q of src) {
+        const n = nouvel(q.donnees, clamp(2 * axe - q.x, lim.x[0], lim.x[1]), q.z, { lacet: -q.lacet, incl: q.incl, azim: Math.PI - q.azim, y: q.y });
+        map[q.id] = n.id; nv.push(n);
+      }
+      nv.forEach((n, i) => { const q = src[i]; n.support = q.support && map[q.support] ? map[q.support] : 0; if (!n.support) n.y = 0; });
+      // les mèches entre deux pièces choisies, en miroir elles aussi
+      for (const m of B.meches.slice()) if (map[m.de] && map[m.vers]) B.meches.push(Object.assign(JSON.parse(JSON.stringify(m)), { id: idSuiv++, de: map[m.de], vers: map[m.vers], points: (m.points || []).map(([x, z]) => [2 * axe - x, z]), etat: 'eteinte', avance: 0 }));
+      B.objets.push(...nv); B.selection(src.map((q) => q.id).concat(nv.map((n) => n.id))); notifier('miroir'); return nv;
+    };
+    // une palette sur la sélection, rangée de gauche à droite : l'hôte écrit chaque valeur dans ses données
+    B.palette = function (valeurs, ecrire) {
+      const l = choisis().sort((a, b) => a.x - b.x || a.z - b.z); if (!l.length || !valeurs || !valeurs.length) return;
+      memoriser();
+      l.forEach((q, i) => { const d = ecrire(JSON.parse(JSON.stringify(q.donnees)), valeurs[i % valeurs.length], i, l.length); if (d) q.donnees = d; });
+      notifier('palette');
     };
     B.supprimer = function () {
       const ids = new Set(B.sel); if (!ids.size) return;

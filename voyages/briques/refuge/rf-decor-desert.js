@@ -41,7 +41,7 @@
     // étage 2
     { e: 2, x: -10.2, w: 3.0, h: 1.3 }, { e: 2, x: -3.6, w: 3.0, h: 1.25 }, { e: 2, x: 3.6, w: 3.0, h: 1.25 }, { e: 2, x: 10.2, w: 3.0, h: 1.3 },
     // étage 3 (sous le rebord)
-    { e: 3, x: -6.0, w: 2.6, h: 1.05 }, { e: 3, x: 6.0, w: 2.6, h: 1.05 },
+    { e: 3, x: -6.0, w: 2.6, h: .92 }, { e: 3, x: 6.0, w: 2.6, h: .92 },
   ];
   const SALLE = { e: 0, x: 0, w: 4.4, h: 1.75, salle: true };
   // cheminées (verticales : saut) et passages (tubes) entre niches, en coordonnées de bas et de haut
@@ -264,8 +264,9 @@
       dessus: { texture: 'rf-sable-sol', echelle: 2.6, seuil: .74, douceur: .1, bruit: .2 }, melange: { texture: 'rf-gres-alveoles', echelle: 1.6 },
       dissolution: true, coupe: uCoupe, cadre: new THREE.Vector4(CADRE.x0, CADRE.x1, CADRE.y0, CADRE.y1), trous });
     const matRoche = KIT.materiau({ texture: 'rf-gres-paroi', echelle: 2.4, strates: strGres, dessus: { texture: 'rf-sable-sol', echelle: 2.2, seuil: .7, douceur: .12, bruit: .25 }, coulures: { couleur: '#4a2c1c', force: .35 } });
-    const matCoupe = KIT.materiau({ texture: 'rf-gres-coupe', echelle: 2.8, projection: 'xy', strates: { couleurs: ['#ffffff', '#f8e8d8', '#f2dcc6', '#fff8ee'], periode: .9, inclinaison: [.02, 0], force: .08, ondulation: .05 }, rugosite: .96, couleursSommets: false, teinte: '#fff4ea' });
-    const matCavite = KIT.materiau({ texture: 'rf-gres-paroi', echelle: 2.2, teinte: '#f4dcc4', dessus: { texture: 'rf-litiere-nid', echelle: 1.4, seuil: .8, douceur: .07, bruit: .12, teinte: '#fff2d6', rugosite: 1 }, interieur: { couleur: '#ffb070', jour: .26, nuit: .6 } });
+    const matCoupe = KIT.materiau({ texture: 'rf-gres-coupe', echelle: 2.8, projection: 'xy', strates: { couleurs: ['#ffffff', '#f8e8d8', '#f2dcc6', '#fff8ee'], periode: .9, inclinaison: [.02, 0], force: .08, ondulation: .05 }, rugosite: .96, couleursSommets: false, teinte: '#f2d4b8' });
+    // même grès que la face coupée (on creuse dans la même roche), un peu plus sombre ; la lueur du dedans reste discrète le jour
+    const matCavite = KIT.materiau({ texture: 'rf-gres-coupe', echelle: 2.8, teinte: '#e6c4a6', strates: { couleurs: ['#ffffff', '#f8e8d8', '#f2dcc6', '#fff8ee'], periode: .9, inclinaison: [.02, 0], force: .08, ondulation: .05 }, dessus: { texture: 'rf-litiere-nid', echelle: 1.4, seuil: .8, douceur: .07, bruit: .12, teinte: '#fff2d6', rugosite: 1 }, interieur: { couleur: '#ffb070', jour: .1, nuit: .6 } });
     const matSol = KIT.materiau({ texture: 'rf-sable-sol', echelle: 2.2, macro: { echelle: 26, force: .6 }, melange: { texture: 'rf-argile-craquelee', echelle: 2.4, rugosite: .9 }, rugosite: .97, normaleForce: 1.4 });
     for (const m of [matFalaise, matRoche, matCoupe, matCavite, matSol]) jetables.push(m);
 
@@ -342,7 +343,7 @@
     const prims = []; let meshCorniches = null, matChaud = null;
     // une niche peut être agrandie par ses creuseurs (creuse 0..4) : plus large, plus haute, plus profonde
     const dimNiche = (n) => { const c = n.creuse || 0; return { rx: n.w / 2 * (1 + .065 * c), ry: n.h * (1 + .05 * c), rz: 1.35 * (1 + .08 * c) }; };
-    toutes.forEach((n, k) => { const sol = N_SOL[n.e]; const d = dimNiche(n); const p = { t: 'niche', k, n, x: n.x, sol, rx: d.rx, ry: d.ry, rz: d.rz, zc: ZC + .15, bb: [n.x - d.rx - .3, n.x + d.rx + .3, sol - .3, sol + d.ry + .3] }; n._prim = p; prims.push(p); });
+    toutes.forEach((n, k) => { const sol = N_SOL[n.e]; const d = dimNiche(n); const p = { t: 'niche', k, n, x: n.x, sol, rx: d.rx, ry: d.ry, rz: d.rz, zc: ZC + .15, bb: [n.x - d.rx - .55, n.x + d.rx + .55, sol - .3, sol + d.ry * 1.15 + .45] }; n._prim = p; prims.push(p); });
     const nicheDe = (id) => (id === 'salle' ? SALLE : NICHES[id]);
     for (const c of CHEMINEES) { const A = nicheDe(c.a), B = nicheDe(c.b); const ya = N_SOL[A.e] + A.h * .55, yb = N_SOL[B.e] + .32; prims.push({ t: 'cap', a: [c.xa, ya, ZC + .02], b: [c.xb, yb, ZC + .02], r: .34, bb: [Math.min(c.xa, c.xb) - .6, Math.max(c.xa, c.xb) + .6, ya - .6, yb + .6] }); }
     for (const p of PASSAGES) { const A = NICHES[p.a], B = NICHES[p.b]; const y = N_SOL[A.e] + .3; const xa = A.x + A.w / 2 - .4, xb = B.x - B.w / 2 + .4; prims.push({ t: 'cap', a: [xa, y, ZC + .02], b: [xb, y, ZC + .02], r: .3, plancher: N_SOL[A.e] + .02, bb: [xa - .5, xb + .5, y - .5, y + .5] }); }
@@ -358,11 +359,13 @@
           const hy = p.ry / 2, cz = ZC + .9 - (p.rz + .9) / 2, hz = (p.rz + .9) / 2;
           e = sd.boite(x - p.x, y - (p.sol + hy), z - cz, p.rx, hy, hz, Math.min(.42, hy * .7));
           e = sd.umin(e, sd.ellipsoide(x - p.x, y - (p.sol + p.ry * .62), z - cz, p.rx * .96, p.ry * .5, hz), .1);
-          if (e < .35) e += KIT.fbm3(x * 1.3, y * 1.3, z * 1.3, 2) * .09;
+          if (e < .45) { const nb = KIT.fbm3(x * .8 + p.k, y * .8, z * .8, 2) * .22 + KIT.fbm3(x * 3.1, y * 3.1, z * 3.1, 2) * .06; e += y > p.sol + p.ry * .8 ? Math.max(0, nb) : nb; }   // pas de bosse vers le haut : les pièces restent sous la crête de la fenêtre   // creusée à la main : parois bosselées, irrégulières
           e = sd.umax(e, p.sol - y, .08);
-        } else { e = sd.capsule(x, y, z, p.a[0], p.a[1], p.a[2], p.b[0], p.b[1], p.b[2], p.r); if (p.plancher !== undefined) e = Math.max(e, p.plancher - y); if (e < .3) e += KIT.fbm3(x * 2, y * 2, z * 2, 1) * .06; }
-        d = Math.min(d, e);
+        } else { e = sd.capsule(x, y, z, p.a[0], p.a[1], p.a[2], p.b[0], p.b[1], p.b[2], p.r); if (p.plancher !== undefined) e = Math.max(e, p.plancher - y); if (e < .4) e += KIT.fbm3(x * 1.4, y * 1.4, z * 1.4, 2) * .14 + KIT.fbm3(x * 4, y * 4, z * 4, 1) * .04; }
+        d = sd.umin(d, e, .22);   // les boyaux s'évasent en entrant dans les pièces
       }
+      // bord taillé : l'ouverture s'évase sur les 30 derniers centimètres avant la coupe (on voit l'épaisseur du grès)
+      if (z > ZC - .32 && d < .5) d -= .14 * lisse(ZC - .32, ZC, z) * (1 - lisse(7.9, 8.3, y));
       return d;
     }
     etape('prims');
@@ -381,19 +384,20 @@
       else { meshCreux = ajouter(new THREE.Mesh(g, matCavite), 'niches'); meshCreux.castShadow = true; meshCreux.receiveShadow = true; }   // l'ombre des bords de la coupe dans la pièce donne la profondeur ; la lueur du dedans l'adoucit
       // face coupée : contour de la fenêtre, trous = section des creux au plan z = ZC (un peu plus petits)
       // la face descend sous le sol : en vue Coupe, le rendu écarte le premier plan, on voit alors la tranche du sous-sol
-      const ex = [[CADRE.x0 - .05, -.7], [CADRE.x1 + .05, -.7], [CADRE.x1 + .05, 8.45], [CADRE.x0 - .05, 8.45]];
+      // la face monte jusque sous la crête (8,8) : si le plan proche de la vue Coupe rogne la peau du haut, on voit encore la roche, pas le ciel
+      const ex = [[CADRE.x0 - .05, -.7], [CADRE.x1 + .05, -.7], [CADRE.x1 + .05, 8.8], [CADRE.x0 - .05, 8.8]];
       const tr = KIT.contours((x, y) => creux(x, y, ZC) + .03, CADRE.x0, -.7, CADRE.x1, 8.42, .05, .012).filter((b) => b.length > 3);
       const gf = KIT.facePlane(ex, tr, ZC);
       // le bord de la coupe, souligné d'un trait brun qui s'estompe : on lit tout de suite l'ouverture de chaque pièce
-      { const pos = [], col = [], idx = []; const W = .09;
+      { const pos = [], col = [], idx = []; const W = .34;
         for (const b of tr) { const n = b.length; const o0 = pos.length / 3;
           for (let i = 0; i < n; i++) { const a = b[(i - 1 + n) % n], c = b[(i + 1) % n], p = b[i]; let dx = c[0] - a[0], dy = c[1] - a[1]; const L = Math.hypot(dx, dy) || 1; let nx = dy / L, ny = -dx / L;
             if (creux(p[0] + nx * .05, p[1] + ny * .05, ZC) < creux(p[0] - nx * .05, p[1] - ny * .05, ZC)) { nx = -nx; ny = -ny; }
-            pos.push(p[0], p[1], ZC + .004, p[0] + nx * W, p[1] + ny * W, ZC + .004); col.push(.22, .12, .07, .75, .3, .18, .1, 0); }
+            pos.push(p[0], p[1], ZC + .004, p[0] + nx * W, p[1] + ny * W, ZC + .004); col.push(.6, .54, .5, 1, 1, 1); }   // multiplie la couleur de la face : un léger assombrissement autour de chaque ouverture, de jour comme de nuit
           for (let i = 0; i < n; i++) { const a = o0 + i * 2, c = o0 + ((i + 1) % n) * 2; idx.push(a, a + 1, c, a + 1, c + 1, c, a, c, a + 1, a + 1, c, c + 1); } }
-        const gb = new THREE.BufferGeometry(); gb.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gb.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); gb.setIndex(idx);
+        const gb = new THREE.BufferGeometry(); gb.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gb.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gb.setIndex(idx);
         if (meshTrait) { meshTrait.geometry.dispose(); meshTrait.geometry = gb; }
-        else { meshTrait = ajouter(new THREE.Mesh(gb, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })), 'trait-coupe'); meshTrait.renderOrder = 1; jetables.push(meshTrait.material); } }
+        else { meshTrait = ajouter(new THREE.Mesh(gb, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor })), 'trait-coupe'); meshTrait.renderOrder = 1; jetables.push(meshTrait.material); } }
       if (meshFace) { meshFace.geometry.dispose(); meshFace.geometry = gf; }
       else { meshFace = ajouter(new THREE.Mesh(gf, matCoupe), 'face-coupee'); meshFace.receiveShadow = false; meshFace.castShadow = true; }
     }
@@ -862,7 +866,7 @@
     function creuser(id, niveau) {
       const n = toutes.find((q) => q._cel && q._cel.id === id); if (!n) return false;
       const c = Math.max(0, Math.min(4, Math.round(niveau ?? ((n.creuse || 0) + 1)))); if (c === (n.creuse || 0)) return false;
-      n.creuse = c; const d = dimNiche(n); Object.assign(n._prim, { rx: d.rx, ry: d.ry, rz: d.rz, bb: [n.x - d.rx - .3, n.x + d.rx + .3, n._prim.sol - .3, n._prim.sol + d.ry + .3] });
+      n.creuse = c; const d = dimNiche(n); Object.assign(n._prim, { rx: d.rx, ry: d.ry, rz: d.rz, bb: [n.x - d.rx - .55, n.x + d.rx + .55, n._prim.sol - .3, n._prim.sol + d.ry * 1.15 + .45] });
       for (let xi = Math.floor(n._prim.bb[0]); xi <= Math.floor(n._prim.bb[1]); xi++) { if (!seaux.has(xi)) seaux.set(xi, []); const l = seaux.get(xi); if (l.indexOf(prims.indexOf(n._prim)) < 0) l.push(prims.indexOf(n._prim)); }
       const cel = n._cel; const sol = N_SOL[n.e]; const larg = d.rx * 2;
       cel.places.length = 0; const nx = Math.max(2, Math.floor((larg - .7) / .55) + 1);

@@ -615,6 +615,21 @@ const ARN = (() => {
     const dw = iw * k, dh = ih * k, x = clamp(w * 0.5 - dw * (fx == null ? 0.5 : fx), w - dw, 0), y = clamp(h * 0.5 - dh * (fy == null ? 0.5 : fy), h - dh, 0);
     ctx.drawImage(img, x, y, dw, dh); return true;
   }
+  // photo posée sur un plan vertical du monde (face à la caméra par défaut) : elle suit la caméra avec la scène.
+  // plan = { cx (mm, centre horizontal), haut (y du bord supérieur), z, largeur (mm) } ; ctx est en pixels CSS × dpr
+  function fondPlan(ctx, cam, img, plan, dpr) {
+    if (!img || !img.naturalWidth) return false;
+    const W = plan.largeur, H = W * img.naturalHeight / img.naturalWidth, z = plan.z || 0;
+    const a = cam.proj(plan.cx - W / 2, plan.haut, z, {}), b = cam.proj(plan.cx + W / 2, plan.haut, z, {}), c = cam.proj(plan.cx - W / 2, plan.haut - H, z, {});
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.transform((b.x - a.x) / img.naturalWidth, (b.y - a.y) / img.naturalWidth, (c.x - a.x) / img.naturalHeight, (c.y - a.y) / img.naturalHeight, a.x, a.y);
+    ctx.drawImage(img, 0, 0); ctx.restore(); return true;
+  }
+  // point d'intérêt d'un décor : IMAGES_AR.focus[id] (assemblage) s'il existe, sinon la valeur de la scène
+  function focus(id, fx, fy) {
+    try { const I = (typeof IMAGES_AR !== 'undefined' && IMAGES_AR) || window.IMAGES_AR; const f = I && I.focus && I.focus[id]; if (f) return f; } catch (e) {}
+    return [fx, fy];
+  }
   // fond provisoire : dégradé d'aube + bokeh flou (en attendant les décors)
   function fondProvisoire(ctx, w, h, pal, seed) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -718,7 +733,7 @@ const ARN = (() => {
   }
 
   return { TAU, PI, clamp, lerp, smooth, alea, gauss, bruit2, h2, vent, V, Camera, Gestes, Lumiere, eclatFil, LotFils, couleurSoie, LotGouttes, scintille,
-    preparerSprites, sprites, Membrane, Araignee, MORPHOS, insecte, fondImage, fondProvisoire, halo, coucheFloue, toile, bruyere, herbe, dessinerPlante, chargerImage };
+    preparerSprites, sprites, Membrane, Araignee, MORPHOS, insecte, fondImage, fondPlan, focus, fondProvisoire, halo, coucheFloue, toile, bruyere, herbe, dessinerPlante, chargerImage };
 })();
 
 // ── Scène de base commune aux scènes N (nappes et terriers) ────────
@@ -1241,7 +1256,8 @@ const NAPPES = (() => {
       Lumiere.ecran(this.lum, cam); pal.lisere = lisere(this.lum, w, h, nuit);
       // fond : décor ou fond provisoire, puis végétation lointaine floue
       let g = this.couche('fond');
-      if (!ARN.fondImage(g, this.fond, w, h, 0.5, 0.45)) ARN.fondProvisoire(g, w, h, nuit ? { ciel: ['#050b18', '#0b1628', '#101c22'], taches: ['rgba(120,150,210,A)', 'rgba(60,90,130,A)'] }
+      const fo = ARN.focus('agelene', 0.5, 0.45);
+      if (!ARN.fondImage(g, this.fond, w, h, fo[0], fo[1])) ARN.fondProvisoire(g, w, h, nuit ? { ciel: ['#050b18', '#0b1628', '#101c22'], taches: ['rgba(120,150,210,A)', 'rgba(60,90,130,A)'] }
         : { ciel: ['#5a5232', '#3e3e24', '#2c3019', '#1d2213'], taches: ['rgba(255,226,160,A)', 'rgba(190,160,90,A)', 'rgba(110,120,60,A)', 'rgba(200,120,160,A)'] }, 11);
       if (nuit) { g.fillStyle = 'rgba(4,10,26,0.55)'; g.fillRect(0, 0, w, h); }
       ARN.halo(g, w, h, this.lum.sx, this.lum.sy, nuit, nuit ? 0.5 : 0.75);
@@ -1396,7 +1412,7 @@ const NAPPES = (() => {
       this.etat = 'attente'; this.te = 0; this.px = this.C[0]; this.pz = this.C[2]; this.cap = 0.6; this.proie = null;
       this.majAraignee(0); this.araignee.placer();
     }
-    lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([0.3, 0.6, 0.74], true) : Lumiere.creer([-0.32, 0.17, 0.93], false); }
+    lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([0.3, 0.6, 0.74], true) : Lumiere.creer([0.34, 0.2, 0.92], false); }
     cadrer() {
       const portrait = this.h > this.w;
       const v = portrait ? { lacet: -0.1, tangage: 0.42, dist: 330 } : { lacet: -0.12, tangage: 0.34, dist: 420 };
@@ -1559,7 +1575,8 @@ const NAPPES = (() => {
       const cam = this.cam, w = this.w, h = this.h, nuit = this.reg.nuit, pal = this.pal();
       Lumiere.ecran(this.lum, cam); pal.lisere = lisere(this.lum, w, h, nuit);
       let g = this.couche('fond');
-      if (!ARN.fondImage(g, this.fond, w, h, 0.5, 0.42)) ARN.fondProvisoire(g, w, h, nuit ? { ciel: ['#0a1426', '#0e1a2c', '#101a20'], taches: ['rgba(140,170,220,A)', 'rgba(70,100,140,A)'] }
+      const fo = ARN.focus('linyphie', 0.5, 0.42);
+      if (!ARN.fondImage(g, this.fond, w, h, fo[0], fo[1])) ARN.fondProvisoire(g, w, h, nuit ? { ciel: ['#0a1426', '#0e1a2c', '#101a20'], taches: ['rgba(140,170,220,A)', 'rgba(70,100,140,A)'] }
         : { ciel: ['#7c7c68', '#59604c', '#3a4232', '#20271c'], taches: ['rgba(255,240,200,A)', 'rgba(220,220,200,A)', 'rgba(140,150,100,A)'] }, 23);
       if (nuit) { g.fillStyle = 'rgba(4,10,26,0.5)'; g.fillRect(0, 0, w, h); }
       ARN.halo(g, w, h, this.lum.sx, this.lum.sy, nuit, nuit ? 0.45 : 0.6);

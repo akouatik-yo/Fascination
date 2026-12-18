@@ -36,9 +36,10 @@ const TERRIERS = (() => {
       this.lum = Lumiere.creer([0.5, 0.75, -0.3], false);
       // la photo de coupe est ancrée dans le plan de coupe (mm) : largeur, et hauteur relative de la ligne du sol dans l'image
       // pente : pente moyenne du talus (la ligne du sol de la photo doit la suivre)
-      this.imgMonde = Object.assign({ largeur: 460, sol: 0.22, x0: 8, pente: -0.16 }, (opts && opts.imageCoupe) || {});
+      // calé sur ar-atype-coupe (1024×1536) : surface du sol à 25,5 % de la hauteur au centre, montant un peu vers la droite
+      this.imgMonde = Object.assign({ largeur: 340, sol: 0.255, x0: -12, pente: 0.13 }, (opts && opts.imageCoupe) || {});
       this.batir();
-      this.gestes = new Gestes(this.cam, { lmin: -0.35, lmax: 0.35, tmin: -0.15, tmax: 0.3, dmin: 50, dmax: 480 }, (x, y) => this.toucher(x, y));
+      this.gestes = new Gestes(this.cam, { lmin: -0.35, lmax: 0.35, tmin: -0.15, tmax: 0.3, dmin: 50, dmax: 300 }, (x, y) => this.toucher(x, y));
       this.araignee = new Araignee('atype'); this.araignee.etal = 0.42; this.araignee.haut = 2.2;
       this.araignee.sol = (x, y, z) => this.paroi([x, y, z]);
       this.s = 0.14; this.etat = 'attente'; this.te = 0; this.proies = []; this.prochaine = 3; this.fente = null; this.crocs = 0; this.dir = 1;
@@ -47,7 +48,7 @@ const TERRIERS = (() => {
     lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([-0.3, 0.8, -0.4], true) : Lumiere.creer([0.5, 0.75, -0.3], false); }
     cadrer() {
       const portrait = this.h > this.w, g = this.yg(-12);
-      if (!this._cadre) { this.cam.orbite([-12, g - (portrait ? 62 : 75), 0], 0, 0, portrait ? 190 : 370, 40); this.gestes.viser(0, 0, portrait ? 190 : 370); this._cadre = true; }
+      if (!this._cadre) { this.cam.orbite([-12, g - (portrait ? 62 : 55), 0], 0, 0, portrait ? 190 : 240, 40); this.gestes.viser(0, 0, portrait ? 190 : 240); this._cadre = true; }
       else this.cam.orbite(this.cam.cible, this.cam.lacet, this.cam.tangage, this.cam.dist, 40);
     }
     yg(x) { return 20 + this.imgMonde.pente * x + 3 * Math.sin(x * 0.045 + 1) + 1.2 * Math.sin(x * 0.13); } // ligne du sol du talus
@@ -222,14 +223,11 @@ const TERRIERS = (() => {
         const og = g.createLinearGradient(0, P(0, this.yg(0)).y, 0, P(0, this.yg(0) - 300).y); og.addColorStop(0, 'rgba(0,0,0,0)'); og.addColorStop(1, 'rgba(0,0,0,0.28)'); g.fillStyle = og; g.fillRect(0, 0, w, h);
         g.restore();
         // litière et mousse le long de la surface
-        for (const m of this.mousse) { const p = P(m[0], this.yg(m[0]) + 0.5); g.fillStyle = m[3] < 0.5 ? 'rgba(70,90,40,0.85)' : m[3] < 0.8 ? 'rgba(96,76,46,0.85)' : 'rgba(130,120,70,0.8)'; g.beginPath(); g.ellipse(p.x, p.y, m[2] * p.s, m[2] * 0.5 * p.s, m[1] * 0.4, 0, TAU); g.fill(); }
+        if (!photo) for (const m of this.mousse) { const p = P(m[0], this.yg(m[0]) + 0.5); g.fillStyle = m[3] < 0.5 ? 'rgba(70,90,40,0.85)' : m[3] < 0.8 ? 'rgba(96,76,46,0.85)' : 'rgba(130,120,70,0.8)'; g.beginPath(); g.ellipse(p.x, p.y, m[2] * p.s, m[2] * 0.5 * p.s, m[1] * 0.4, 0, TAU); g.fill(); }
       }
       if (photo) { // photo posée dans le plan de coupe : elle suit la caméra comme le terrier
-        const M = this.imgMonde, W = M.largeur, H = W * im.naturalHeight / im.naturalWidth, top = this.yg(M.x0) + M.sol * H;
-        const a = P(M.x0 - W / 2, top), b = P(M.x0 + W / 2, top), c = P(M.x0 - W / 2, top - H);
-        g.save(); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-        g.transform((b.x - a.x) / im.naturalWidth, (b.y - a.y) / im.naturalWidth, (c.x - a.x) / im.naturalHeight, (c.y - a.y) / im.naturalHeight, a.x, a.y);
-        g.drawImage(im, 0, 0); g.restore();
+        const M = this.imgMonde, H = M.largeur * im.naturalHeight / im.naturalWidth;
+        ARN.fondPlan(g, cam, im, { cx: M.x0, haut: this.yg(M.x0) - M.pente * 0 + M.sol * H, z: 0, largeur: M.largeur }, this.dpr);
       }
       if (nuit) { g.fillStyle = 'rgba(4,8,22,0.55)'; g.fillRect(0, 0, w, h); }
       // cavité du terrier, vue en coupe, tapissée de soie
@@ -250,9 +248,9 @@ const TERRIERS = (() => {
       const herbe = (g, hb) => { const y = this.yg(hb.x), p = P(hb.x, y, hb.z), t = P(hb.x + Math.sin(hb.a) * hb.h, y + Math.cos(hb.a) * hb.h, hb.z);
         g.strokeStyle = nuit ? 'rgba(40,60,70,0.9)' : 'rgb(' + Math.round(80 * hb.k) + ',' + Math.round(110 * hb.k) + ',' + Math.round(50 * hb.k) + ')'; g.lineWidth = hb.ep * p.s; g.lineCap = 'round';
         g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(lerp(p.x, t.x, 0.3), lerp(p.y, t.y, 0.6), t.x, t.y); g.stroke(); };
-      for (const hb of this.herbes) if (hb.base) herbe(g, hb);
+      if (!photo) for (const hb of this.herbes) if (hb.base) herbe(g, hb);
       g = this.couche('haut');
-      for (const hb of this.herbes) if (!hb.base) { const y = this.yg(hb.x), p = P(hb.x, y, hb.z), t = P(hb.x + Math.sin(hb.a) * hb.h, y + Math.cos(hb.a) * hb.h, hb.z);
+      if (!photo) for (const hb of this.herbes) if (!hb.base) { const y = this.yg(hb.x), p = P(hb.x, y, hb.z), t = P(hb.x + Math.sin(hb.a) * hb.h, y + Math.cos(hb.a) * hb.h, hb.z);
         g.strokeStyle = nuit ? 'rgba(40,60,70,0.9)' : 'rgb(' + Math.round(80 * hb.k) + ',' + Math.round(110 * hb.k) + ',' + Math.round(50 * hb.k) + ')'; g.lineWidth = hb.ep * p.s; g.lineCap = 'round';
         g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(lerp(p.x, t.x, 0.3), lerp(p.y, t.y, 0.6), t.x, t.y); g.stroke(); }
     }
@@ -337,19 +335,21 @@ const TERRIERS = (() => {
     }
     lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([-0.2, 0.7, 0.6], true) : Lumiere.creer([-0.55, 0.5, 0.67], false); }
     cadrer() {
-      const portrait = this.h > this.w, v = portrait ? { lacet: 0.3, tangage: 0.14, dist: 250 } : { lacet: 0.3, tangage: 0.12, dist: 400 };
-      if (!this._cadre) { this.cam.orbite([-8, 80, 88], v.lacet, v.tangage, v.dist, portrait ? 46 : 38); this.gestes.viser(v.lacet, v.tangage, v.dist); this._cadre = true; }
+      const portrait = this.h > this.w, v = portrait ? { lacet: 0.22, tangage: 0.12, dist: 250 } : { lacet: 0.25, tangage: 0.1, dist: 380 };
+      if (!this._cadre) { this.cam.orbite([-8, portrait ? 58 : 80, 118], v.lacet, v.tangage, v.dist, portrait ? 46 : 38); this.gestes.viser(v.lacet, v.tangage, v.dist); this._cadre = true; }
       else this.cam.orbite(this.cam.cible, this.cam.lacet, this.cam.tangage, this.cam.dist, portrait ? 46 : 38);
     }
     dedans() { return false; }
     batir() {
       const R = this.R; this.yPoutre = 150; this.zMur = 170;
-      this.repos = [-8, 128, 92]; this.retraite = [-12, 141, 94];
+      // décor ar-theridion : poutre en haut (dessous à 13,5 % de la hauteur au centre, en pente vers la droite), plan de la photo à z = zMur
+      this.plan = Object.assign({ largeur: 1000, cx: -8, dessous: 0.135, pente: 0.16 }, (this.opts && this.opts.imagePoutre) || {});
+      this.repos = [-8, 128, 128]; this.retraite = [-12, 141, 134];
       // nœuds du fouillis : denses près de la retraite, plus lâches en bas
       const N = []; for (let i = 0; i < 95; i++) { const k = R(); N.push([this.retraite[0] + gauss(R) * (25 + 45 * k), lerp(146, 62, Math.pow(R(), 0.8)), this.retraite[2] + gauss(R) * (18 + 35 * k)]); }
       N.forEach(p => { p[1] = Math.min(p[1], this.yPoutre - 1); p[2] = Math.min(p[2], this.zMur - 1); });
       // attaches à la poutre et au mur
-      const att = []; for (let i = 0; i < 30; i++) att.push([this.retraite[0] + (R() - 0.5) * 200, this.yPoutre, 40 + R() * 100]);
+      const att = []; for (let i = 0; i < 30; i++) { const x = this.retraite[0] + (R() - 0.5) * 200; att.push([x, this.dessousPoutre(x), 120 + R() * 48]); }
       for (let i = 0; i < 16; i++) att.push([this.retraite[0] + (R() - 0.5) * 200, 70 + R() * 80, this.zMur]);
       this.noeuds = N;
       for (let i = 0; i < 260; i++) { const a = N[R() * N.length | 0]; let b = null; for (let j = 0; j < 30; j++) { const c = N[R() * N.length | 0], d = V.dist(a, c); if (d > 8 && d < 60) { b = c; break; } } if (b) this.ajouterFil(a, b, false, 0.004, 'fouillis'); }
@@ -370,6 +370,8 @@ const TERRIERS = (() => {
       this.fourmis = []; this.prochaine = 2; this.poussiere = []; for (let i = 0; i < 90; i++) this.poussiere.push([(R() - 0.5) * 300, R() * 220, R() * 220, R() * TAU, 0.3 + R() * 0.8]);
       this.debris = []; for (let i = 0; i < 12; i++) this.debris.push([this.retraite[0] + gauss(R) * 9, this.retraite[1] - 4 - R() * 10, this.retraite[2] + gauss(R) * 8, R(), R() * TAU]);
     }
+    // dessous de la poutre : celle de la photo (en pente) si elle est là, sinon la poutre dessinée
+    dessousPoutre(x) { const P = this.plan, H = P.largeur * 2 / 3; return this.yPoutre - P.pente * H * (x - P.cx) / P.largeur; }
     surFils(p) {
       let best = null, bd = 1e9;
       for (const s of this.segs) { const q = procheSeg(p, s[0], s[1]), d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2; if (d < bd) { bd = d; best = q; } }
@@ -447,11 +449,15 @@ const TERRIERS = (() => {
       const cam = this.cam, w = this.w, h = this.h, nuit = this.reg.nuit, o = {}, P = (x, y, z) => cam.proj(x, y, z, {});
       Lumiere.ecran(this.lum, cam);
       let g = this.couche('fond');
-      const photo = ARN.fondImage(g, this.fond, w, h, 0.5, 0.45);
+      const im = this.fond, Pl = this.plan, photo = !!(im && im.naturalWidth);
+      if (photo) { // fond (bord de l'image) puis photo posée sur le plan du mur, sa poutre au-dessus de la toile
+        g.fillStyle = '#2a2018'; g.fillRect(0, 0, w, h);
+        const H = Pl.largeur * im.naturalHeight / im.naturalWidth; ARN.fondPlan(g, cam, im, { cx: Pl.cx, haut: this.yPoutre + Pl.dessous * H, z: this.zMur, largeur: Pl.largeur }, this.dpr);
+      }
       if (!photo) ARN.fondProvisoire(g, w, h, nuit ? { ciel: ['#0a0e16', '#10141c', '#0c0e12'], taches: ['rgba(120,140,190,A)'] } : { ciel: ['#5c5246', '#4a4238', '#3a332a', '#2a251f'], taches: ['rgba(255,220,160,A)', 'rgba(160,130,100,A)'] }, 41);
       if (nuit) { g.fillStyle = 'rgba(4,8,20,0.5)'; g.fillRect(0, 0, w, h); }
       // rai de lumière de la lucarne
-      if (!nuit) { const a = P(-260, 260, 160), b = P(60, 0, 40), c = P(160, 0, 60), d = P(-160, 260, 170);
+      if (!nuit && !photo) { const a = P(-260, 260, 160), b = P(60, 0, 40), c = P(160, 0, 60), d = P(-160, 260, 170);
         const gr = g.createLinearGradient(a.x, a.y, (b.x + c.x) / 2, (b.y + c.y) / 2); gr.addColorStop(0, 'rgba(255,230,170,0.22)'); gr.addColorStop(1, 'rgba(255,220,160,0.04)');
         g.fillStyle = gr; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.fill(); }
       // sol de pierre (dalle) en perspective
@@ -463,7 +469,7 @@ const TERRIERS = (() => {
       g.save(); g.clip(); const R = alea(17);
       for (let i = 0; i < 2200; i++) { const x = -320 + R() * 640, z = -120 + R() * (this.zMur + 120); cam.proj(x, 0, z, o); if (!o.ok) continue; g.fillStyle = R() < 0.5 ? 'rgba(20,16,12,0.22)' : 'rgba(200,186,160,0.14)'; g.fillRect(o.x, o.y, Math.max(0.6, R() * 2.4 * o.s), Math.max(0.5, R() * 1.2 * o.s)); }
       g.strokeStyle = nuit ? 'rgba(0,0,0,0.4)' : 'rgba(30,24,18,0.45)'; g.lineWidth = 1.2;
-      for (const zz of [10, 95]) { const a = P(-320, 0, zz), b = P(320, 0, zz + 8); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+      if (!photo) for (const zz of [10, 95]) { const a = P(-320, 0, zz), b = P(320, 0, zz + 8); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
       g.restore();
       // mur du fond (pierre) et poutre au-dessus
       const mur = [[-320, 0, this.zMur], [320, 0, this.zMur], [320, 300, this.zMur], [-320, 300, this.zMur]].map(p => P(...p));
@@ -476,7 +482,7 @@ const TERRIERS = (() => {
         f.forEach((fa, k) => { const pts = fa.map(p => P(...p)); g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); g.fillStyle = c[k]; g.fill();
           g.save(); g.clip(); g.strokeStyle = 'rgba(30,18,10,0.35)'; g.lineWidth = 0.8; for (let i = 0; i < 26; i++) { const t = i / 26, a = P(x0, lerp(y0, y1, k ? 0 : t), lerp(z0, z1, k ? t : 0)), b = P(x1, lerp(y0, y1, k ? 0 : t) + (k ? 0 : Math.sin(i) * 0.6), lerp(z0, z1, k ? t : 0)); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); } g.restore(); });
       };
-      boite(-320, 320, this.yPoutre, this.yPoutre + 34, 30, this.zMur, nuit ? ['#1a1612', '#141210'] : ['#6e5236', '#4e3a26']);
+      if (!photo) boite(-320, 320, this.yPoutre, this.yPoutre + 34, 30, this.zMur, nuit ? ['#1a1612', '#141210'] : ['#6e5236', '#4e3a26']);
       // retraite : feuille morte roulée et débris pris dans la soie
       const rt = P(...this.retraite);
       g.save(); g.translate(rt.x, rt.y); g.rotate(-0.5); const rr = 6 * rt.s;
@@ -649,7 +655,7 @@ const TERRIERS = (() => {
     construireCouches() {
       const cam = this.cam, w = this.w, h = this.h, nuit = this.reg.nuit;
       let g = this.couche('fond');
-      const photo = ARN.fondImage(g, this.fond, w, h, 0.5, 0.5); this.photo = photo;
+      const fo = ARN.focus('argyronete', 0.5, 0.5), photo = ARN.fondImage(g, this.fond, w, h, fo[0], fo[1]); this.photo = photo;
       if (!photo) {
         const gr = g.createLinearGradient(0, 0, 0, h);
         if (nuit) { gr.addColorStop(0, '#0e1c2a'); gr.addColorStop(1, '#03070a'); } else { gr.addColorStop(0, '#6fa09a'); gr.addColorStop(0.45, '#2f5e58'); gr.addColorStop(1, '#0b201c'); }
@@ -681,7 +687,7 @@ const TERRIERS = (() => {
       for (let k = 0; k < 9; k++) { const z = -20 + k * 32; first = true; for (let x = -400; x <= 400; x += 12) { const y = this.surf - 0.5 + Math.sin(x * 0.07 + k * 1.7 + this.t * 1.1) * 1.2; cam.proj(x, y, z, o); if (!o.ok) continue; first ? ctx.moveTo(o.x, o.y) : ctx.lineTo(o.x, o.y); first = false; } }
       ctx.stroke();
       // rais de lumière qui descendent dans l'eau
-      if (!nuit) { ctx.globalCompositeOperation = 'lighter';
+      if (!nuit && !this.photo) { ctx.globalCompositeOperation = 'lighter';
         for (let k = 0; k < 7; k++) { const x = -160 + k * 55 + Math.sin(this.t * 0.3 + k) * 12, top = cam.proj(x, this.surf, 120, {}), bot = cam.proj(x + 50, this.fondY, 140, {}); if (!top.ok || !bot.ok) continue;
           const wdt = (10 + (k % 3) * 8) * top.s, gg = ctx.createLinearGradient(top.x, top.y, bot.x, bot.y); gg.addColorStop(0, 'rgba(220,255,230,' + (0.14 + 0.08 * Math.sin(this.t * 0.7 + k)) + ')'); gg.addColorStop(1, 'rgba(220,255,230,0)');
           ctx.fillStyle = gg; for (const k2 of [1, 0.6, 0.3]) { ctx.globalAlpha = 0.4; ctx.beginPath(); ctx.moveTo(top.x - wdt * k2, top.y); ctx.lineTo(top.x + wdt * k2, top.y); ctx.lineTo(bot.x + wdt * 2 * k2, bot.y); ctx.lineTo(bot.x - wdt * 2 * k2, bot.y); ctx.closePath(); ctx.fill(); } ctx.globalAlpha = 1; }

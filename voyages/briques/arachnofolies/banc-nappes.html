@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Banc des nappes</title>
 <!-- Banc autonome des toiles non orbiculaires (agélène, linyphie, atype, théridion, argyronète).
-     Paramètres d'adresse : ?scene=agelene|linyphie|atype|theridion|argyronete&img=<dossier des décors>&nuit=1&masquer=1&rosee=0.6&q=0|1|2 -->
+     Paramètres d'adresse : ?scene=agelene|linyphie|atype|theridion|argyronete&img=<dossier des décors, défaut images/>&ext=webp|png&nuit=1&masquer=1&rosee=0.6&q=0|1|2 -->
 <style>
 :root{--fond:#0b0f0a;--encre:#f3ead6;--doux:rgba(243,234,214,.62);--verre:rgba(14,18,12,.62);--bord:rgba(243,234,214,.16);--or:#e8c27a}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--fond:#0b0f0a}}
@@ -35,13 +35,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 'use strict';
 (() => {
   const Q = new URLSearchParams(location.search);
-  const IMG = Q.get('img') || 'images/';
+  const IMG = Q.get('img') || 'images/', EXT = Q.get('ext') || 'webp';
   const SCENES = [
-    { id: 'agelene', nom: 'Agélène', fab: () => NAPPES.Agelene, img: 'ar-agelene.png' },
-    { id: 'linyphie', nom: 'Linyphie', fab: () => NAPPES.Linyphie, img: 'ar-linyphie.png' },
-    { id: 'atype', nom: 'Atype', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Atype, img: 'ar-atype-coupe.png' },
-    { id: 'theridion', nom: 'Théridion', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Theridion, img: 'ar-theridion.png' },
-    { id: 'argyronete', nom: 'Argyronète', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Argyronete, img: 'ar-argyronete.png' },
+    { id: 'agelene', nom: 'Agélène', fab: () => NAPPES.Agelene, img: 'ar-agelene.' },
+    { id: 'linyphie', nom: 'Linyphie', fab: () => NAPPES.Linyphie, img: 'ar-linyphie.' },
+    { id: 'atype', nom: 'Atype', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Atype, img: 'ar-atype-coupe.' },
+    { id: 'theridion', nom: 'Théridion', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Theridion, img: 'ar-theridion.' },
+    { id: 'argyronete', nom: 'Argyronète', fab: () => typeof TERRIERS !== 'undefined' && TERRIERS.Argyronete, img: 'ar-argyronete.' },
   ];
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   let scene = null, courant = null, W = 1, H = 1, dpr = 1;
@@ -56,7 +56,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   function ouvrir(id) {
     const s = SCENES.find(x => x.id === id) || SCENES[0], C = s.fab(); if (!C) return;
     if (scene) scene.detruire();
-    scene = new C({ fond: IMG + s.img, graine: 1234, reglages: Object.assign({}, reg), auto: Q.get('auto') !== '0' }); courant = s;
+    scene = new C({ fond: IMG + s.img + EXT, graine: 1234, reglages: Object.assign({}, reg), auto: Q.get('auto') !== '0' }); courant = s;
     taille();
     [...haut.children].forEach(b => b.classList.toggle('on', b.dataset.id === s.id));
     document.getElementById('titre').textContent = scene.nom + ' — ' + scene.latin;

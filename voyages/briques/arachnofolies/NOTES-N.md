@@ -67,14 +67,16 @@ les remplace par une petite lueur, les toiles restent.
 
 ## Décors
 
-Les scènes cherchent `fond` (l'hôte passe `IMAGES_AR.fonds[id]`) : `agelene`, `linyphie`, `atype`, `theridion`,
-`argyronete`. Le banc lit `?img=<dossier>` + `ar-<id>.png` (`ar-atype-coupe.png` pour l'atype).
-- Nappes, théridion, argyronète : photo en « cover » derrière la scène. Quand elle est là, les éléments provisoires
-  qui la masqueraient disparaissent (bruyère et herbes lointaines, mur du théridion, fond vaseux et tiges lointaines de
-  l'argyronète) ; le sol du théridion se fond vers la photo. Restent dessinés nets : les appuis (rameaux, herbes, poutre).
-- Atype : la photo de coupe est **ancrée dans le plan de coupe** (elle suit la caméra comme le terrier). Réglage par
-  `new Atype({ imageCoupe: { largeur: 460 (mm), sol: 0.22 (hauteur relative de la ligne du sol dans l'image, au centre),
-  x0: 8, pente: -0.16 (pente moyenne du talus) } })` : à accorder sur la photo réelle (non vue au moment d'écrire).
+Branchés par l'assemblage : `IMAGES_AR.fonds[id]` (ar-images.js, depuis `images/ar-*.webp`), passé par l'hôte en `fond`.
+Le banc lit `images/ar-<id>.webp` (`?img=<dossier>&ext=png` pour d'autres fichiers ; `ar-atype-coupe` pour l'atype).
+- Agélène, linyphie, argyronète : photo en « cover » derrière la scène (point d'intérêt `IMAGES_AR.focus[id]` s'il existe).
+  Les éléments provisoires qui doubleraient la photo disparaissent (végétation lointaine, fond vaseux, rais de lumière
+  dessinés) ; restent nets les appuis (rameaux, herbes, tiges). Soleil de la linyphie en haut à droite, comme sur la photo.
+- Atype : photo **ancrée dans le plan de coupe** (`ARN.fondPlan`), calée sur ar-atype-coupe : `imageCoupe = { largeur: 340,
+  sol: 0.255, x0: -12, pente: 0.13 }` (ligne du sol à 25,5 % de la hauteur, montant vers la droite) ; avec la photo,
+  l'herbe et la mousse dessinées sont retirées (la chaussette s'appuie sur l'herbe de la photo).
+- Théridion : photo ancrée sur le plan du mur (`imagePoutre = { largeur: 1000, cx: -8, dessous: 0.135, pente: 0.16 }`) :
+  sa poutre remplace la poutre dessinée, et les amarres du fouillis suivent le dessous de cette poutre (en pente).
 
 ## Banc
 

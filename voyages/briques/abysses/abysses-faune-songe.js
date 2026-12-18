@@ -1,5 +1,6 @@
 // Abysses — faune des songes : arbre-lanterne (LanternTree), voile (Veil), cœur (Heart), formes de songe (Mirage, RibbonFish, Urchin)
-// et leurs aides (grid, xyz, send, enrich), fabrique des acteurs (memo, actor), bancs (School/fish, Shoal/shoal), frondes (Fronds/kelp).
+// et leurs aides (grid, xyz, send, enrich), fabrique des acteurs (memo, actor, ALIAS, REELS), bancs (School/fish, Shoal/shoal), frondes (Fronds/kelp),
+// et l'objet FAUNE (contrat du lot P1) : FAUNE.acteur(id), FAUNE.sillage(intensité), FAUNE.escales, FAUNE.groupes.
 // School, les quatre Fronds et Shoal sont créés au chargement, dans cet ordre (après runSeed de abysses-decor.js).
 // Dépend de : abysses-faune-reelle.js, abysses-maillages.js, abysses-etat.js, abysses-especes.js (à l'exécution).
 'use strict';
@@ -152,10 +153,9 @@ function enrich(a){
 class Mirage extends Animal{
  constructor(id){
   super();this.id=id;this.flash=0;this.alive=true;this.kind=id;this.name=byId[id].latin;
-  this.pickR=id==='ombre'?2.7:id==='sipho'?1.65:1.02;this.viewD=this.pickR*5;this.minD=this.pickR*1.65;this.maxD=this.viewD*3;
+  this.pickR=1.02;this.viewD=this.pickR*5;this.minD=this.pickR*1.65;this.maxD=this.viewD*3;
   const g=byId[id].glow;
   if(id==='aile')this.meshes.push(grid(64,24,false,16,[.38,.68,.96],.35,g));
-  if(id==='ombre'||id==='sipho')this.meshes.push(grid(24,128,true,id==='ombre'?16:4,[.23,.56,.81],id==='ombre'?.86:.33,g));
   if(id==='fleur')for(let k=0;k<3;k++)this.meshes.push(grid(120,12,true,14,[1,.32+.21*k,.5],.26,k%2?[.95,.19,.54]:[1,.61,.12]));
   this.stars=[];
  }
@@ -175,19 +175,6 @@ class Mirage extends Animal{
    }
    for(let k=0;k<85;k++){let s=k/84;this.stars.push([X+.13*sin(9*s-2*t)*s,Y-.21-.46*s+.09*sin(s*9-t)*s,Z+.8+1.6*s,.25,.68,1,1-s,.024]);}
    send(g);
-  }else if(id==='ombre'||id==='sipho'){
-   let levi=id==='ombre',L=levi?10:4.4;
-   for(let j=0;j<=128;j++){
-    let v=j/128,x=(.5-v)*L,y=L*(.055*sin(7*v-t*.56)+.055*cos(4*v+t*.36)),z=L*.055*sin(7*v-t*.31);
-    let wave=pow(.5+.5*sin(v*32+t*2.2),7);
-    let r=levi?.85*pow(sin(v*PI),.45)*pow(1.-v,.93)+.012:.018+.044*pow(.5+.5*cos(31*TAU*v),2);
-    for(let i=0;i<=24;i++){
-     let th=i/24*TAU,fin=levi?pow(abs(cos(th)),12)*(.79*pow(sin(PI*v),2)+.32*sin(4*PI*v)):.0;
-     xyz(g,j*25+i,X+x,Y+y+r*sin(th)+fin*sin(t*.81+5*v),Z+z+(r+fin)*cos(th),.07+.55*wave+F);
-    }
-    if(j%2===0)this.stars.push([X+x,Y+y+r,Z+z,.24,.89,1,.48+1.6*wave,levi?.052:.028]);
-    if(!levi&&j%4===0)for(let k=0;k<12;k++)this.stars.push([X+x+.04*sin(k*.41+t+j),Y+y-.025*k,Z+z,.33,.72,1,(1-k/13)*(.4+wave),.016]);
-   }send(g);
   }else if(id==='fleur'){
    this.meshes.forEach((g,k)=>{
     for(let i=0;i<=120;i++){
@@ -307,10 +294,18 @@ class Urchin extends Animal{
  }
 }
 const memo={};
+// Fiches fondues : l'ancien identifiant mène à l'espèce qui reste.
+const ALIAS={bentho:'benthocodon'};
+// Machines de la faune réelle ajoutée au lot P1 (abysses-faune-reelle.js), créées à la première rencontre.
+const REELS={sipho:()=>new Praya(),vampyro:()=>new Vampyro(),tomopteris:()=>new Tomopteris(),enypniastes:()=>new Enypniastes(),amphipodes:()=>new Amphipodes(),
+ limace:()=>new Poisson('limace'),myxine:()=>new Poisson('myxine'),anguille:()=>new Poisson('anguille'),grenadier:()=>new Poisson('grenadier')};
 function actor(id){
+ id=ALIAS[id]||id;
  if(memo[id])return memo[id];
  let a,sp=byId[id];
  if(id==='atolla'||id==='beroe')a=pool[id][0];
+ else if(ATOLLAS[id]){a=new Atolla(ATOLLAS[id]);animals.push(a);}
+ else if(REELS[id]){a=REELS[id]();animals.push(a);}
  else if(id==='lampo'){
   a=pool.beroe[1];a.red=true;
   for(let k=0;k<a.inn.n;k++){a.inn.stat[k*6+2]=.87;a.inn.stat[k*6+3]=.019;a.inn.stat[k*6+4]=.035;a.inn.stat[k*6+5]=.88;}a.inn.commit();
@@ -321,8 +316,11 @@ function actor(id){
   animals.push(a);
  }
  a.id=id;a.data=sp;a.track=true;a.name=sp.latin;a.alive=false;
- a.guide=a instanceof Gel?Math.max(2.4,a.W*(id==='stygiomedusa'?9:6.25)):({atolla:4.7,lampo:2.55,beroe:2.22,velum:4.6,lumen:5.3,cor:3.85,sipho:6.7,ombre:12.8}[id]||a.viewD);
- a.viewD=a.guide;a.maxD=Math.max(a.maxD,a.viewD*2);return memo[id]=a;
+ a.guide=a instanceof Gel?Math.max(2.4,a.W*(id==='stygiomedusa'?5.2:6.25)):({atolla:4.7,atollavanhoeffeni:3.7,atollaparva:3.0,lampo:2.55,beroe:2.22,velum:4.6,lumen:5.3,cor:3.85,sipho:6.7,ombre:12.8,
+  vampyro:3.0,tomopteris:1.9,enypniastes:2.6,amphipodes:2.1,limace:2.4,myxine:2.5,anguille:2.8,grenadier:2.9}[id]||a.viewD);
+ // Stygiomedusa : vue seule, la caméra part de la cloche et recule lentement jusqu'à découvrir les bras (de, à, durée)
+ if(id==='stygiomedusa')a.recul=[a.W*2.7,a.W*8.5,46];
+ a.viewD=a.guide;a.maxD=Math.max(a.maxD,a.viewD*2,a.recul?a.recul[1]*1.2:0);return memo[id]=a;
 }
 
 // Petits poissons-lanternes. Une passe de voisinage à fréquence réduite
@@ -460,3 +458,23 @@ const kelp=Array.from({length:4},()=>new Fronds());
 let liveKelp=[];
 
 const shoal=new Shoal;
+
+// ═══════════════ Contrat FAUNE (lot P1) ═══════════════
+// acteur(id) : l'animal d'une fiche (créé à la première demande, identifiants fondus compris).
+// sillage(k) : intensité du plancton qui s'allume dans le sillage du bathyscaphe, des animaux et sous le doigt (0 : rien, 1 : le noir habité ;
+//   null rend la main au réglage automatique). À appeler à chaque image ou à chaque changement de lieu.
+// escales : distribution proposée pour les escales du rail (plans de rencontres et rendez-vous [seconde de l'escale, espèce]).
+// groupes : ordre des groupes de l'atlas (pour les filtres).
+const FAUNE={
+ acteur:id=>actor(id),
+ sillage(k){SILLAGE.k=k===null||k===undefined?null:clamp(+k||0,0,1.5);},
+ groupes:GROUPES,
+ alias:ALIAS,
+ escales:{
+  noir:{shots:['sipho atolla vampyro','atolla tomopteris sipho beroe','vampyro tomopteris atollavanhoeffeni'],rdv:[[10,'tomopteris'],[25,'sipho'],[38,'vampyro'],[50,'atolla']]},
+  saumure:{shots:['anguille benthocodon crossota','anguille solmissus benthocodon'],rdv:[[14,'anguille'],[34,'benthocodon'],[52,'solmissus']]},
+  baleine:{shots:['myxine grenadier benthocodon','myxine crossota grenadier'],rdv:[[12,'myxine'],[30,'grenadier'],[50,'atollaparva']]},
+  eponges:{shots:['grenadier vampyro periphylla','tomopteris colobonema grenadier'],rdv:[[16,'halitrephes'],[34,'vampyro'],[50,'colobonema']]},
+  fosse:{shots:['limace enypniastes amphipodes','amphipodes enypniastes limace'],rdv:[[12,'amphipodes'],[28,'enypniastes'],[46,'limace']]}
+ }
+};

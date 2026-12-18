@@ -1,6 +1,7 @@
 // Abysses — état global : horloge et phares (time, lampU…), caméra (cam, camUpdate, follow, release, pick, project, relPt, relDir),
 // pilotage (SUB, dir, keys, stick, pathAt), neige marine (snowUpdate), lueurs et étincelles (glow, spark, pushGlow, glowsUpdate, glowHooks),
-// réponse à l'eau (touchWater, answer) et état du voyage (site, shot, elapsed, quality, speed, bloom, mode… ; bookmark, recall ; stamp, shotLen).
+// sillage lumineux du plancton (SILLAGE, sillageUpdate : piloté par FAUNE.sillage), réponse à l'eau (touchWater, answer)
+// et état du voyage (site, shot, elapsed, quality, speed, bloom, mode… ; bookmark, recall ; stamp, shotLen).
 // Dépend de : abysses-itineraire.js (sites), abysses-gl.js (gl), abysses-outils.js.
 'use strict';
 
@@ -18,6 +19,7 @@ const pathAt=t=>t*.106+.24*sin(t*.042)+.24*sin(t*.021);
 const AIR=60;
 function follow(a){
  if(rail){stimulate(a);return}
+ cam.recul=null;
  let v=v3.sub(a.pos,cam.P);
  cam.follow=a;cam.dist=v3.len(v);cam.distGoal=a.guide;cam.yaw=Math.atan2(v[0],-v[2]);cam.pitch=Math.asin(clamp(v[1]/Math.max(.01,cam.dist),-.99,.99));
  cam.offPitch=cam.offYaw=0;cam.zoomGoal=1;focused(a);pads();
@@ -42,6 +44,10 @@ function camUpdate(dt){
   yaw=.05*sin(.047*t)+.026*sin(.107*t)-f*sg*.085;pitch=.044*sin(t*.094)-.006-.045*f*cos(leg*2);bank=.015*sin(.13*t)+.014*sg*f;
  }else if(a){
   cam.distGoal=clamp(cam.distGoal-SUB.thr*dt*1.6,a.minD,a.maxD);
+  // recul lent (Stygiomedusa vue seule) : il s'arrête dès que l'on règle soi-même la distance
+  if(a.recul&&single){const R=cam.recul;
+   if(!R||R.a!==a){cam.recul={a,t:0,last:a.recul[0],stop:false};cam.distGoal=cam.dist=a.recul[0];}
+   else if(!R.stop){if(Math.abs(cam.distGoal-R.last)>1e-4)R.stop=true;else{R.t+=dt;cam.distGoal=R.last=a.recul[0]+(a.recul[1]-a.recul[0])*sstep(3,a.recul[2],R.t);}}}
   cam.dist=ease(cam.dist,cam.distGoal,.86,dt);
   let desired=v3.sub(a.pos,v3.mul(headingVec(cam.yaw,cam.pitch),cam.dist));
   let move=v3.sub(desired,P),d=v3.len(move);
@@ -159,6 +165,35 @@ function glowsUpdate(dt){
     pushGlow(o.x,o.y,o.z,o.r,o.g,o.b,e*o.a,o.s);
   }
   for(const h of glowHooks)h(dt);
+  sillageUpdate(dt);
+}
+// Sillage lumineux : le plancton (dinoflagellés) s'allume quand l'eau est remuée — devant et sur les flancs du bathyscaphe,
+// dans le remous des animaux qui nagent, et autour du doigt. k : intensité voulue (FAUNE.sillage) ; null : réglage automatique
+// (fort dans le noir habité, faible ailleurs dans les sites sombres, absent des songes et des fiches).
+const SILLAGE={k:null,v:0,acc:0,accA:0,last:new Map()};
+const SILC=[[0.3,0.72,1],[0.22,0.85,0.95],[0.42,0.8,1],[0.3,0.95,0.85]];
+function sillageUpdate(dt){
+ const S=SILLAGE,auto=single||site.dream?0:site.i===3?1:lampEff<0.35?0.5:site.depth>800?0.16:0.06;
+ S.v=ease(S.v,S.k===null?auto:S.k,2,dt);const k=S.v;if(k<0.01||dt<=0)return;
+ const vis=1-0.6*Math.min(1,lampEff);           // sous les phares, les éclairs se voient moins
+ // 1. le bathyscaphe : l'eau poussée par la coque, devant et sur les flancs
+ const sp=v3.len(velocity)+abs(turn)*1.5+(rail?0.12:0);
+ S.acc+=dt*k*(16+120*Math.min(1.5,sp));
+ while(S.acc>1){S.acc-=1;const d=0.7+3.8*Math.pow(Math.random(),1.6),w=d*cam.tanH*1.25,sx=rnd(-1,1)*w*cam.aspect,sy=rnd(-1,1)*w,side=Math.abs(sx)>w*cam.aspect*0.55?1:0.6;
+  const c=SILC[(Math.random()*4)|0],p=[cam.P[0]+cam.F[0]*d+cam.R[0]*sx+cam.U[0]*sy,cam.P[1]+cam.F[1]*d+cam.R[1]*sx+cam.U[1]*sy,cam.P[2]+cam.F[2]*d+cam.R[2]*sx+cam.U[2]*sy];
+  glow({x:p[0],y:p[1],z:p[2],vx:-velocity[0]*0.15+rnd(-.05,.05),vy:rnd(-.05,.05),vz:-velocity[2]*0.15+rnd(-.05,.05),life:rnd(0.6,2.2),s:rnd(0.008,0.022),r:c[0],g:c[1],b:c[2],k:0,a:rnd(0.45,1.2)*side*vis*Math.min(1,k*1.2)});}
+ // 2. les animaux : chaque nageur laisse derrière lui une traînée d'éclairs, proportionnelle à son allure
+ S.accA+=dt;if(S.accA>=0.05){const step=S.accA;S.accA=0;
+  for(const a of cast){if(!a.draw||a.decor)continue;const L=S.last.get(a),P=a.pos;S.last.set(a,P.slice());if(!L)continue;
+   const v=Math.hypot(P[0]-L[0],P[1]-L[1],P[2]-L[2])/step+(a.speed||0)*0.6+(a.flashT>0||a.flash>0.5?0.4:0);
+   let n=k*(3+26*Math.min(1,v))*step*(a.pickR>1.5?2:1);const R=Math.min(1.2,0.25+a.pickR*0.45);
+   while(n>0){if(n<1&&Math.random()>n)break;n-=1;const c=SILC[(Math.random()*4)|0];
+    glow({x:P[0]+rnd(-R,R),y:P[1]+rnd(-R,R)*0.7,z:P[2]+rnd(-R,R),vx:rnd(-.03,.03),vy:rnd(-.03,.03),vz:rnd(-.03,.03),life:rnd(0.5,1.8),s:rnd(0.008,0.018),r:c[0],g:c[1],b:c[2],k:0,a:rnd(0.3,0.9)*vis*Math.min(1,k*1.2)});}}
+  if(S.last.size>60)S.last.clear();}
+ // 3. le doigt : l'impulsion se propage de proche en proche, un anneau de plancton qui s'allume
+ if(impulse&&time-impulse.t<1.4){const u=(time-impulse.t)/1.4,r=0.15+1.6*u,n=k*dt*140*(1-u);
+  for(let i=0;i<n;i++){const a=rnd(0,TAU),b=rnd(-1,1),q=Math.sqrt(1-b*b),c=SILC[(Math.random()*4)|0];
+   glow({x:impulse.p[0]+r*q*Math.cos(a),y:impulse.p[1]+r*b,z:impulse.p[2]+r*q*Math.sin(a),vx:0,vy:0,vz:0,life:rnd(0.5,1.4),s:rnd(0.007,0.016),r:c[0],g:c[1],b:c[2],k:0,a:rnd(0.4,1)*vis});}}
 }
 function touchWater(x,y,big){
   const pos=rayPoint(x,y,4.2);impulse={p:pos,t:time};

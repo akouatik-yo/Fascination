@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 17/12/2026 23:30 (Paris)
+maj : 18/12/2026 16:11 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -55,6 +55,8 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Les agents ne doivent jamais utiliser `send_message` (il part vers une autre session) ; ils répondent par leur compte rendu.
 - Les agents ne lisent pas le profil du commanditaire.
 - Le commanditaire suit lui-même le budget.
+- Tâches en arrière-plan : 2 heures au plus ; une attente plus longue (ex. levée de quota) se programme moins de 2 h avant l'heure visée.
+- Après une limite d'utilisation, relancer chaque agent interrompu par SendMessage : il reprend où il s'était arrêté.
 
 ## 6. Génération d'images (Codex, compte ChatGPT du commanditaire)
 - Accès propre à l'atelier (pas par l'atelier d'illustration). Mode d'emploi : `voyages/IMAGES-GENEREES.md`.

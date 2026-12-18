@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 18/12/2026 07:50 (Paris)
+maj : 18/12/2026 16:11 (Paris)
 
 ## 1. En cours maintenant
 - **Lot 7** (17/12 soir) : Lumière, Sillage, Résonance (fusion des deux). Analyse faite (`lot7/PLAN.md` au scratchpad). Choix : un seul module `briques/resonance`, identité de Sillage, Observatoire, plan complet d'une traite. Étape P0 (découpage à rendu identique) lancée le 18/12 vers 0 h 20 : agents L (Lumière), S (Sillage), R (coquille), G (briques génériques `regie/` et `son/`) ; brief `lot7/BRIEF-P0.md`. P0 terminée et commitée (609796c ; autonome 4,9 Mo non poussé). Second temps : agents 1, 2, 4 terminés et commités (7afa3b1) ; agent 3 relancé vers 2 h 35 pour l'intégration finale (demandes des agents 1 et 2). Images en attente du quota (3 h 41) : FILE-agent1 (23 photos d'appareils), FILE-agent2 (fonds espace, orage), FILE-agent3 (6 pochettes) dans le scratchpad `codex/images/lot7b/` ; outils d'intégration : `lot7/p2/1/outils/detourer.py` + `ecrire-images.js`, `lot7/p2/2/outils/integrer-fonds.sh`. Lancement initial du second temps le 18/12 vers 1 h 10 : agent 1 scène de Lumière (Opus élevé), 2 visions (Opus élevé), 3 coquille et interface (Opus moyen), 4 compositeur et feux (Opus moyen) ; brief `lot7/BRIEF-P2.md` (copie dans `voyages/file-images/lot7/`). 25 images du lot 7 générées (25 générations). Pilotage en direct et éditeur de spectacle à rendre génériques.
@@ -11,7 +11,7 @@ maj : 18/12/2026 07:50 (Paris)
 - **Abysses livrée** (e1c71ab, 18/12 vers 7 h 55) : autonome 9,1 Mo poussé et envoyé avec les planches.
 - **Arachnofolies livré** (18/12 16 h) : autonome 5,5 Mo poussé.
 - **Aquarêve livré** (18/12 13 h 30) : autonome 2,27 Mo poussé ; briques `aquarelle/` et `inclinaison/`.
-- Nuit en autonomie terminée : attendre les retours du commanditaire (choix par défaut d'Abysses à confirmer).
+- 18/12 16 h : Aquarêve et Arachnofolies livrés ; aucun agent en cours. Attendre les retours du commanditaire (exploration en profondeur des deux modules) et le prochain module.
 - **Connexion Codex** ouverte jusqu'au 20/12 vers 18 h 55, puis `codex logout`.
 
 ## 2. Modules — état

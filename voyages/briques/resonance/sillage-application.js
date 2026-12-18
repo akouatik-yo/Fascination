@@ -243,7 +243,7 @@
             return;
           }
           E(false);
-          J("La synthèse de cette démonstration a échoué. Essayez une autre source.", "error");
+          J("La synthèse de cette démonstration a échoué. Essaie une autre source.", "error");
           console.error(Ke);
         }
       },
@@ -301,7 +301,7 @@
           }
           E(false);
           J(
-            "Le navigateur n’a pas su décoder ce fichier. Essayez un WAV, MP3 ou M4A selon les codecs disponibles.",
+            "Le navigateur n’a pas su décoder ce fichier. Essaie un WAV, MP3 ou M4A selon les codecs disponibles.",
             "error",
           );
           console.error(ht);
@@ -329,11 +329,11 @@
           L(0);
           R([]);
           k(false);
-          J("Micro ouvert. Parlez, laissez une pièce respirer, faites tomber un objet.");
+          J("Micro ouvert. Parle, laisse une pièce respirer, fais tomber un objet.");
         } catch (Ce) {
           console.error(Ce);
           J(
-            "Le micro n’est pas accessible. Vérifiez l’autorisation du navigateur et un contexte HTTPS (ou un fichier local selon la plateforme).",
+            "Le micro n’est pas accessible. Vérifie l’autorisation du navigateur et un contexte HTTPS (ou un fichier local selon la plateforme).",
             "error",
           );
         }
@@ -361,7 +361,7 @@
           await Re.toggle();
         } catch (Ce) {
           console.error(Ce);
-          J("La lecture n’a pas pu démarrer. Touchez à nouveau la commande de lecture.", "error");
+          J("La lecture n’a pas pu démarrer. Touche à nouveau la commande de lecture.", "error");
         }
       }
     }, [J, u.kind]);
@@ -753,7 +753,7 @@
                 {
                   className: "font-display text-[24px] tracking-[-0.03em] text-[#f1eee2]",
                 },
-                "Déposez le son",
+                "Dépose le son",
               ),
               elem(
                 "p",

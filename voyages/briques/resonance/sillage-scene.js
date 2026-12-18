@@ -24,6 +24,11 @@
   // Renvoie { choisir(id), dessiner(), redimensionner(), detruire(), canevas, vision() }.
   // Les visions qui déclarent `lumiere` passent par la chaîne commune (sillage-lumiere.js) : halo, persistance, AgX,
   // fond peint ; les autres dessinent directement en 2D, comme avant.
+  // Canevas dans la page : la chaîne dessine dans un calque WebGL posé juste par-dessus (même classe, même place),
+  // montré seulement pendant une vision éclairée ; le canevas 2D d'origine garde les autres, sans aucun surcoût.
+  // Canevas hors écran (ou hôte qui donne `taille`) : la chaîne prend le canevas lui-même (WebGL 2) et y copie
+  // aussi les visions 2D ;
+  // `sortie()` rend le canevas qui porte l'image.
   function creerVisions(canvas, analyse, options = {}) {
     const moteur = analyse;
     const boucleAuto = options.boucle !== false;
@@ -34,30 +39,52 @@
     let arreter = null;
     let imageSuivante = null;
     let redim = null;
-    let chaine = undefined; // chaîne de lumière, créée à la première vision qui la demande (null : indisponible)
+    let chaine = undefined; // chaîne de lumière (null : indisponible)
+    let calque = null; // canevas WebGL posé par-dessus le canevas de la page
+    let calqueVisible = false;
     const normalisation = interne.creerNormalisation ? interne.creerNormalisation() : null;
     const obtenirPreset = options.obtenirPreset ?? (() => trouverPreset(idCourant, options.variation));
     const obtenirIntensite = options.obtenirIntensite ?? (() => options.intensite ?? 0.72);
     const resoudre = (id) => interne.ALIAS_VISIONS?.[id] ?? id;
-    // La chaîne de lumière dessine directement dans le canevas (WebGL 2) : une vision sans lumière y est copiée
-    // telle quelle depuis un calque 2D. Sans WebGL 2 (ou options.lumiere === false), tout se dessine en 2D.
     function obtenirChaine() {
       if (chaine === undefined) {
         chaine = null;
         if (LV && options.lumiere !== false) {
           try {
-            chaine = LV.creer(canvas);
+            // (un hôte qui fixe lui-même la taille, comme l'écran LED de la scène, garde un seul canevas)
+            if (canvas.isConnected && canvas.parentNode && !options.taille && options.calque !== false) {
+              calque = canvas.cloneNode(false);
+              calque.removeAttribute("id");
+              calque.setAttribute("aria-hidden", "true");
+              calque.style.pointerEvents = "none";
+              calque.style.opacity = "0";
+              canvas.after(calque);
+              chaine = LV.creer(calque);
+              if (!chaine) { calque.remove(); calque = null; }
+            } else {
+              chaine = LV.creer(canvas);
+            }
           } catch (e) {
             console.warn("Sillage : lumière des visions indisponible", e.message);
+            chaine = null;
           }
         }
       }
       return chaine;
     }
+    // montre le calque éclairé ou le canevas 2D (seulement au changement)
+    function montrerCalque(oui) {
+      if (!calque || oui === calqueVisible) return;
+      calqueVisible = oui;
+      calque.style.opacity = oui ? "1" : "0";
+      canvas.style.opacity = oui ? "0" : "";
+    }
     function demarrer() {
       const lumGl = obtenirChaine();
-      const C = lumGl ? lumGl.ctx2d : canvas.getContext("2d", { alpha: false });
+      const surCalque = !!calque; // sinon, la chaîne (s'il y en a une) occupe le canevas lui-même
+      const C = lumGl && !surCalque ? lumGl.ctx2d : canvas.getContext("2d", { alpha: false });
       if (!C) return;
+      if (idCourant === "milkdrop") montrerCalque(false);
       if (idCourant !== "milkdrop" && canvas.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         canvas.animate([{ opacity: 0.18 }, { opacity: 1 }], { duration: 540, easing: "ease-out" });
       }
@@ -88,6 +115,8 @@
           lw = r.width;
           lh = r.height;
         }
+        if (!Number.isFinite(lw)) lw = 0;
+        if (!Number.isFinite(lh)) lh = 0;
         const ecran = options.densite ?? Math.min(2, window.devicePixelRatio || 1);
         const d = Math.min(ecran, Math.sqrt(2350000 / Math.max(1, lw * lh))) * qualite;
         const tw = Math.max(1, Math.round(lw));
@@ -96,7 +125,7 @@
           largeur = tw;
           hauteur = th;
           densite = d;
-          if (!lumGl) {
+          if (!lumGl || surCalque) {
             canvas.width = Math.round(largeur * densite);
             canvas.height = Math.round(hauteur * densite);
           }
@@ -187,10 +216,13 @@
             const lum = vision.lumiere ? lumGl : null;
             const reglages = lum ? { ...vision.lumiere, dt } : null;
             let cx = C;
-            if (lumGl) lumGl.debut(!!lum);
+            if (lum) lum.debut(true);
+            else if (lumGl && !surCalque) lumGl.debut(false);
+            if (surCalque) montrerCalque(!!lum);
             if (lum) {
               cx = lum.ctx;
-              cx.toutEmission = !!vision.toutEmission;
+              // une vision éclairée dessine tout en lumière, sauf si elle déclare dessiner aussi de la matière
+              cx.toutEmission = !!vision.toutEmission || !vision.lumiere.matiere;
               cx.fondPeint = false;
             }
             else C.setTransform(densite, 0, 0, densite, 0, 0);
@@ -212,7 +244,7 @@
               lumiere: reglages,
             };
             if (lum && vision.fondPeint) cx.fondPeint = interne.poserFond(o, vision.fondPeint, { derive: 0.04, ancreY: 0.85 });
-            if (lum && vision.toutEmission) cx.emission();
+            if (lum && cx.toutEmission) cx.emission();
             cx.save();
             vision.draw(o);
             cx.restore();
@@ -232,7 +264,7 @@
               C.restore();
             }
             if (lum) lum.rendre(reglages);
-            else lumGl?.rendreDirect();
+            else if (lumGl && !surCalque) lumGl.rendreDirect();
           }
         }
         const t2 = performance.now();
@@ -263,9 +295,18 @@
       detruire() {
         arreter?.();
         arreter = null;
+        if (calque) {
+          calque.remove();
+          canvas.style.opacity = "";
+          calque = null;
+          chaine = undefined;
+          calqueVisible = false;
+        }
       },
       vision: () => idCourant,
       canevas: canvas,
+      // le canevas qui porte l'image en ce moment (calque éclairé ou canevas 2D), pour un écran LED ou un reflet
+      sortie: () => (calque && calqueVisible ? calque : canvas),
     };
   }
 

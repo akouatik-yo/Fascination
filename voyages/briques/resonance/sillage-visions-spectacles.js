@@ -8,7 +8,13 @@
   // depuis sillage-visions-commun.js
   const { DEUX_PI, etiquette, fondDegrade, hexVersRgba, indexHistorique, melanger, rgba, spectreHistorique, spectreN, vif } = interne;
   // depuis sillage-lumiere.js (fond peint, éclairé par la chaîne de lumière)
-  const poserFond = (...a) => interne.poserFond(...a);
+  // (sans sillage-lumiere.js, un fond uni)
+  const poserFond = (o, ...a) => {
+    if (interne.poserFond) return interne.poserFond(o, ...a);
+    o.ctx.fillStyle = "#04060a";
+    o.ctx.fillRect(0, 0, o.w, o.h);
+    return false;
+  };
 
   // Les spectacles ne portent plus de légende sur l'image : le titre et la fiche sont dans la scène.
   function legendeBasseDouce() {}
@@ -113,15 +119,17 @@
               const dx = x / r - pos;
               vague += w.force * Math.exp(-dx * dx * 60) * Math.exp(-(u - w.t0) * 0.9);
             }
-            const haut = hautMax * (0.22 + niv * 0.7 + vague * 0.35) * (0.55 + 0.45 * pan) * (0.8 + 0.2 * scint);
+            // hauteur propre à chaque rayon (sinon le rideau a l'air découpé en blocs)
+            const propre = 0.55 + 0.45 * bruit(j * 0.27 + k * 13, u * 0.35);
+            const haut = hautMax * (0.22 + niv * 0.7 + vague * 0.35) * (0.55 + 0.45 * pan) * propre * (0.85 + 0.15 * scint);
             const alpha = Math.min(1, (0.1 + niv * 0.75 + vague * 0.9 + nrj * 0.25) * scint * (0.15 + pan) * (1 - loin * 0.4) * (0.55 + A * 0.6) * calme) * 0.2;
             if (alpha < 0.01) continue;
             m.globalAlpha = alpha;
             m.drawImage(sprites[(j + k) % 3], x, y - haut, largeur, haut * 1.04);
             // voile large et doux autour des rayons les plus vifs : le volume du rideau
             if (j % 4 === 0) {
-              m.globalAlpha = alpha * 0.12;
-              m.drawImage(sprites[0], x - pas * 4, y - haut * 0.9, pas * 9, haut * 0.98);
+              m.globalAlpha = alpha * 0.07;
+              m.drawImage(sprites[0], x - pas * 4, y - haut * 0.8, pas * 9, haut * 0.88);
             }
           }
         }
@@ -457,14 +465,14 @@
         };
         for (const f of attaques(e)) nouveau(f, f < 0.1);
         // sur une musique calme, de fines fêlures naissent quand même au rythme de l'énergie
-        fines += dt * nrj * 2.2;
+        fines += dt * (0.25 + nrj * 3.5);
         if (fines > 1) { fines = 0; nouveau(0.2, true); }
         b.globalCompositeOperation = "lighter";
         b.lineCap = "round";
         for (let n = impacts.length - 1; n >= 0; n--) {
           const im = impacts[n];
           const age = t - im.t0;
-          const vie = im.petit ? 4 : 9;
+          const vie = im.petit ? 5 : 12;
           if (age > vie) { impacts.splice(n, 1); continue; }
           const pousse = Math.min(1, age / 0.22);
           const gueri = Math.pow(1 - age / vie, 1.6);

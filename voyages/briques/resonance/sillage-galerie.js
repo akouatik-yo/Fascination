@@ -172,7 +172,7 @@
       hint: "Chaque île est un état sonore ; un voyageur glisse, bifurque ou revient.",
       reveals: "Les états traversés : passages progressifs, bifurcations franches, retours à un état déjà entendu.",
       driver:
-        "Regroupement des fenêtres de 0,5 s (MFCC Meyda, sonie, planéité, attaques, hauteur), transitions comptées.",
+        "Regroupement des fenêtres de 0,5 s (MFCC, sonie, planéité, attaques, hauteur), transitions comptées.",
       contrastCue: "A et B habitent deux îles différentes, même à volume égal.",
     },
     {
@@ -452,10 +452,10 @@
     {
       id: "exode",
       name: "Exode",
-      hint: "Les fréquences sculptent un paysage. Les attaques se propagent vers vous comme des vagues.",
-      driver: "Les fréquences sculptent un paysage. Les attaques se propagent vers vous comme des vagues.",
-      contrastCue: "Les fréquences sculptent un paysage. Les attaques se propagent vers vous comme des vagues.",
-      reveals: "Les fréquences sculptent un paysage. Les attaques se propagent vers vous comme des vagues.",
+      hint: "Les fréquences sculptent un paysage. Les attaques se propagent vers toi comme des vagues.",
+      driver: "Les fréquences sculptent un paysage. Les attaques se propagent vers toi comme des vagues.",
+      contrastCue: "Les fréquences sculptent un paysage. Les attaques se propagent vers toi comme des vagues.",
+      reveals: "Les fréquences sculptent un paysage. Les attaques se propagent vers toi comme des vagues.",
       family: "voyage",
       number: "V2",
       eyebrow: "Voyage",
@@ -720,7 +720,7 @@
   }
   // Visions plus anciennes passées par la chaîne de lumière (sillage-lumiere.js) sans réécriture : leurs traits
   // deviennent de la lumière (halo, persistance, AgX), sur un fond peint éclairé par eux.
-  const L_TRAITS = { gainE: 0.14, persistance: 0.6, amb: 0.7, portee: 0.55, halo: 0.5, expo: 1, taus: [0.1, 0.65], budget: 4.2e5, saturation: 1.15, vignette: 0.4 };
+  const L_TRAITS = { gainE: 0.14, persistance: 0.6, amb: 0.7, portee: 0.55, halo: 0.5, expo: 1, taus: [0.1, 0.65], budget: 3.2e5, saturation: 1.15, vignette: 0.4 };
   const LUMIERE_PAR_VISION = {
     fresque: { lumiere: { ...L_TRAITS, amb: 0.5, gainE: 0.12 }, fond: "papier", toutEmission: true },
     lac: { lumiere: { ...L_TRAITS }, fond: { portrait: "aurorePortrait", paysage: "aurorePaysage" }, toutEmission: true },
@@ -788,6 +788,8 @@
     bvitesses: "vitesses",
   };
   const dansLeVoyage = (v) => v.family !== "observatoire" && v.id !== "milkdrop";
+  // repère lu par les hôtes (Résonance) : v.observatoire
+  for (const v of VISIONS) if (v.family === "observatoire") v.observatoire = true;
   const VISIONS_ORDONNEES = Object.keys(FAMILLES).flatMap((i) => VISIONS.filter((f) => f.family === i));
   function BarreGalerie({
     active: i,

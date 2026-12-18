@@ -1289,7 +1289,7 @@
                                   className: "pt-1 text-[7.5px] leading-4 text-[#dfe4d7]/26",
                                 },
                                 y.note,
-                                ". Règles acoustiques transparentes (MFCC Meyda, clarté McLeod, modulation syllabique), pas de modèle neuronal.",
+                                ". Règles acoustiques transparentes (MFCC, clarté McLeod, modulation syllabique), pas de modèle neuronal.",
                               )
                             : null,
                         ),

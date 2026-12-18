@@ -25,7 +25,13 @@
     spectreN,
   } = interne;
   // depuis sillage-lumiere.js (fond peint, éclairé par la chaîne de lumière)
-  const poserFond = (...a) => interne.poserFond(...a);
+  // (sans sillage-lumiere.js, un fond uni)
+  const poserFond = (o, ...a) => {
+    if (interne.poserFond) return interne.poserFond(o, ...a);
+    o.ctx.fillStyle = "#04060a";
+    o.ctx.fillRect(0, 0, o.w, o.h);
+    return false;
+  };
 
   function chromaHistorique(i, f) {
     const l = indexHistorique(i, Math.min(f, Math.max(0, i.count - 1)));
@@ -1227,17 +1233,31 @@
             if (lueurs.length > 6) lueurs.shift();
           }
         }
+        // l'orage couve : des lueurs dans les nuées, d'autant plus fréquentes que la musique est forte
+        if (Math.random() < (0.012 + (agc ? agc.rms : b.rms) * 0.06) * (l.dt * 60)) {
+          lueurs.push({ x: W * Math.random(), y: H * (0.05 + Math.random() * 0.4), t0: t, f: 0.35 + Math.random() * 0.4, r: Math.min(W, H) * (0.2 + Math.random() * 0.35) });
+          if (lueurs.length > 6) lueurs.shift();
+        }
         eclairs = eclairs.filter((z) => t - z.t0 < z.vie);
         lueurs = lueurs.filter((z) => t - z.t0 < 0.7);
         s.globalCompositeOperation = "lighter";
+        // une lueur = quelques nappes aplaties qui palpitent (la lumière diffusée dans la nuée)
         for (const z of lueurs) {
           const k = t - z.t0;
-          const a = Math.exp(-k * 6) * (0.5 + 0.5 * Math.sin(k * 40)) * z.f * 0.35;
-          const g = s.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.r);
-          g.addColorStop(0, `rgba(190,205,255,${a})`);
-          g.addColorStop(1, "rgba(120,140,220,0)");
-          s.fillStyle = g;
-          s.fillRect(z.x - z.r, z.y - z.r, z.r * 2, z.r * 2);
+          const a = Math.exp(-k * 6) * (0.5 + 0.5 * Math.sin(k * 40)) * z.f * 0.16;
+          for (let q = 0; q < 4; q++) {
+            const dx = Math.sin(q * 2.1 + z.x) * z.r * 0.5, dy = Math.cos(q * 1.7 + z.y) * z.r * 0.15;
+            const rr = z.r * (0.45 + 0.15 * q);
+            s.save();
+            s.translate(z.x + dx, z.y + dy);
+            s.scale(1, 0.45);
+            const g = s.createRadialGradient(0, 0, 0, 0, 0, rr);
+            g.addColorStop(0, `rgba(190,205,255,${a})`);
+            g.addColorStop(1, "rgba(120,140,220,0)");
+            s.fillStyle = g;
+            s.fillRect(-rr, -rr, rr * 2, rr * 2);
+            s.restore();
+          }
         }
         s.lineCap = "round";
         for (const z of eclairs) {
@@ -1267,7 +1287,7 @@
   // le passé s'éloigne et s'assombrit ; les notes tenues forment des bras de lumière.
   function creerSpiralePolaire() {
     return {
-      lumiere: { gainE: 0.55, amb: 0.6, portee: 0.35, halo: 0.35, expo: 1, taus: [0.08, 0.6], budget: 4.5e5, saturation: 1.25, vignette: 0.5 },
+      lumiere: { gainE: 0.32, amb: 0.6, portee: 0.3, halo: 0.3, expo: 1, taus: [0.08, 0.6], budget: 4.5e5, saturation: 1.25, vignette: 0.5 },
       draw(i) {
         const { ctx: f, w: W, h: H, time: r, look: b, history: h, agc, intensity: u, frame: m } = i;
         poserFond(i, "nacre", { derive: 0.05, repli: "#05050a" });
@@ -1301,7 +1321,7 @@
           f.stroke();
         }
         const g = f.createRadialGradient(cx, cy - R * 0.12, 0, cx, cy - R * 0.12, R * 0.18);
-        g.addColorStop(0, `rgba(255,240,220,${0.25 + (agc ? agc.rms : m.rms) * 0.6})`);
+        g.addColorStop(0, `rgba(255,240,220,${0.08 + (agc ? agc.rms : m.rms) * 0.25})`);
         g.addColorStop(1, "rgba(255,200,160,0)");
         f.fillStyle = g;
         f.fillRect(cx - R * 0.2, cy - R * 0.32, R * 0.4, R * 0.4);

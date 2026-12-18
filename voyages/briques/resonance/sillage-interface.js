@@ -245,7 +245,7 @@
                 {
                   className: "mb-2.5 text-[8px] uppercase tracking-[0.19em] text-[#dfe4d7]/37",
                 },
-                "Votre son",
+                "Ton son",
               ),
               elem(
                 "button",
@@ -351,7 +351,7 @@
                       },
                       b
                         ? "Une voix, une pièce, une pluie. Le son n’est jamais enregistré ni transmis."
-                        : "Autorisez l’accès pour analyser l’instant présent. Un direct ne produit pas de lecture d’ensemble.",
+                        : "Autorise l’accès pour analyser l’instant présent. Un direct ne produit pas de lecture d’ensemble.",
                     ),
                     elem(
                       "button",
@@ -420,7 +420,7 @@
                 {
                   className: "text-[8px] leading-[1.7] text-[#dfe4d7]/26",
                 },
-                "Tout le décodage, l’analyse et le rendu se font dans l’application. Aucun fichier, aucune voix ne part vers un serveur. Les cinq démonstrations sont synthétisées au moment où vous les ouvrez.",
+                "Tout le décodage, l’analyse et le rendu se font dans l’application. Aucun fichier, aucune voix ne part vers un serveur. Les cinq démonstrations sont synthétisées au moment où tu les ouvres.",
               ),
             ),
           ),

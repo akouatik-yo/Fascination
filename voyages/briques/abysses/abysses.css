@@ -165,3 +165,8 @@ body.show-on #hud,body.show-on #cab,body.show-on #ring,body.show-on #shade,body.
 #showFoot:not(:empty){padding:8px 12px;border-top:1px solid var(--bord)}#showFoot .cta{width:auto;margin:0;padding:8px 14px}
 @media(min-aspect-ratio:11/10){body{--feuille:0px}#show{left:auto;width:min(420px,38vw);top:0;height:auto;border-top:0;border-left:1px solid #4d8995a8}body.show-on #c{width:calc(100% - min(420px,38vw));height:100%}
  #compo{height:min(46vh,420px)}body.compo-on #c{height:calc(100% - min(46vh,420px))}}
+
+/* Bloc d'identité : une colonne, les noms longs passent à la ligne sans chevaucher le bouton */
+#story{display:flex;flex-direction:column;align-items:flex-start}
+#identity{white-space:normal;text-align:left;height:auto;line-height:1.25}
+#explore{flex:none}

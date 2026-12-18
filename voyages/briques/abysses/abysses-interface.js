@@ -139,13 +139,13 @@ function atlas(){
   $('results').innerHTML=arr.map(x=>'<button class="row" data-id="'+x.id+'"><img loading="lazy" src="'+portraits[x.id]+'" alt=""><span>'+x.fr+'<small>'+x.latin+'</small></span></button>').join('')||'<p>Aucune rencontre avec ces critères.</p>';
   document.querySelectorAll('[data-id]').forEach(e=>e.onclick=()=>detail(byId[e.dataset.id]));
  }
- for(let f of ['Tout','Au hublot','Méduses','Cténophores','Siphonophores',bio,'Songe']){
+ for(let f of ['Tout','Au hublot',...FAUNE.groupes.filter(g=>catalog.some(x=>x.group===g)),bio]){
   let b=document.createElement('button');b.textContent=f;b.className=f===filter?'on':'';b.onclick=()=>{filter=f;$('groups').querySelector('.on').className='';b.className='on';list()};$('groups').append(b)
  }
  $('find').oninput=e=>{query=e.target.value;list()};list()
 }
 function detail(sp){
- panel(sp.fr,'<img alt="" id="plate" src="'+portraits[sp.id]+'"><small>'+sp.group+'</small><h2>'+sp.latin+'</h2><p><em>'+sp.doc+'</em>'+(sp.d&&!sp.fiction?' · '+sp.d[0]+' à '+metres(sp.d[1]):'')+'</p><p>'+sp.note.replaceAll(' ; ','. ')+'</p><p>'+(sp.fiction?'Cette forme de vie a été inventée pour les jardins du songe.':sp.doc===interpret?'La réponse lumineuse de cette espèce est une hypothèse artistique.':sp.doc===reflect?'Cette simulation lui prête uniquement la lumière des phares.':'Le rythme et les couleurs des émissions sont interprétés.')+'</p><button class="cta" id="watch">'+icon('eye')+'Observer en 3D</button><button class="row" id="return">'+icon('back')+'Atlas du vivant</button><button class="row" id="resume">'+icon('play')+'Reprendre la plongée</button>','detail');
+ panel(sp.fr,'<img alt="" id="plate" src="'+portraits[sp.id]+'"><small>'+sp.group+'</small><h2>'+sp.latin+'</h2><p><em>'+sp.doc+'</em>'+(sp.d&&!sp.fiction?' · '+sp.d[0]+' à '+metres(sp.d[1]):'')+'</p><p>'+sp.note+'</p><p>'+(sp.fiction?'Cette forme de vie a été inventée pour les jardins du songe.':sp.doc===interpret?'La réponse lumineuse de cette espèce est une hypothèse artistique.':sp.doc===reflect?'Cette simulation lui prête uniquement la lumière des phares.':'Le rythme et les couleurs des émissions sont interprétés.')+'</p><button class="cta" id="watch">'+icon('eye')+'Observer en 3D</button><button class="row" id="return">'+icon('back')+'Atlas du vivant</button><button class="row" id="resume">'+icon('play')+'Reprendre la plongée</button>','detail');
  $('watch').onclick=()=>queueSite(pickSite(sp.id),0,sp.id);$('return').onclick=atlas;$('resume').onclick=resume;
 }
 function slider(id,label,n,min,max,unit=' %'){return '<label for="'+id+'">'+label+'<small id="'+id+'Val">'+Math.round(n)+unit+'</small></label><input id="'+id+'" type="range" min="'+min+'" max="'+max+'" value="'+Math.round(n)+'">'}

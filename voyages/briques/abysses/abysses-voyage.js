@@ -5,7 +5,11 @@
 'use strict';
 
 function pickSite(id){if(byId[id].fiction)return ['lumen','cor','ombre','graines','dream-spirale'].includes(id)?9:8;
- return ({atolla:4,prism:2,beroe:1,lampo:1,sipho:3,benthocodon:7,bentho:7,crossota:6})[id]??sites.find(s=>s.shots.some(g=>g.split(' ').includes(id)))?.i??0}
+ let k=({atolla:4,prism:2,beroe:1,lampo:1,sipho:3,benthocodon:7,bentho:7,crossota:6})[id];
+ if(k!==undefined)return k;
+ // Le premier lieu d'exploration qui la rencontre ; sinon l'escale du rail seul qui l'accueille (lac, chute, éponges, fosse), vue depuis son lieu libre le plus proche.
+ let s=sites.find(s=>!s.rail&&s.shots.some(g=>g.split(' ').includes(id)))||sites.find(s=>s.rail&&s.shots.some(g=>g.split(' ').includes(id)));
+ return s?(s.rail?libreDe(s.i):s.i):0}
 function direction(a,t){
  let f=a.phase,tt=t*.13+f;
  if(a.id==='beroe'||a.id==='lampo')return v3.norm([.62*cos(tt*.75),.68,.7*sin(tt*.9)]);

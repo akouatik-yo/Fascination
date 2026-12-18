@@ -41,7 +41,7 @@ window.addEventListener('error',function(e){if(/ResizeObserver loop/.test(e.mess
 // les scripts suivants de s'exécuter (ils supposent tous que gl existe).
 const canvas=document.getElementById('c');
 const glOpt={antialias:false,alpha:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'high-performance'};
-const gl=canvas.getContext('webgl',glOpt)||canvas.getContext('experimental-webgl',glOpt);
+const gl=canvas.getContext('webgl2',glOpt)||canvas.getContext('webgl',glOpt)||canvas.getContext('experimental-webgl',glOpt);
 if(!gl){fallback();window.stop();}
 canvas.addEventListener("webglcontextrestored",()=>location.reload());
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('Contexte graphique perdu — recharge la page.');});

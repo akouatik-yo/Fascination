@@ -512,92 +512,11 @@ function inkFor(k){return inkCache[k]||(inkCache[k]=texture(pictures[k]))}
 function cellUV(q){return q===-1?[0,0,1,1]:[(q&1)*.5+.003,(q>>1)*.5+.004,.494,.492]}
 // La trouée peinte est la brique générique briques/trouee/trouee.js (TROUEE), chargée avant ce fichier. Elle reçoit les lumières d'Abysses
 // (faisceaux, lueurs vivantes, écho du sonar : lightField) et le compilateur du module.
-const TR=typeof TROUEE!=='undefined'?TROUEE.creer(gl,{lumiere:lightField,entete:FSH,programme:program}):null;
+const TR=TROUEE.creer(gl,{lumiere:lightField,entete:FSH,programme:program});
 function stageMesh(i){
  let mesh=stageCache[i];if(mesh)return mesh;
  if(TR){const [key,cell,cx,cy,profile]=sets[i];return stageCache[i]={...TR.maillage({centre:[cx,cy],profil:profile,graine:i}),tex:inkFor(key),uv:cellUV(cell)}}
- // ── REPLI-TROUEE (début) : l'ancien code de la trouée, gardé tant que index.html ne charge pas ../trouee/trouee.js ; identique à la
- // brique (vérifié au bit), sans l'« éclat ». À retirer, avec le bloc de même nom plus bas, dès que la brique est chargée. ──
- let [key,cell,cx,cy,profile,motion]=sets[i],vs=[],idx=[],n=0;
- const N=128,W=5;
- // Huit secteurs par niveau, six niveaux creusés dans le relief.
- for(let l=0;l<6;l++){
-  let first=n;
-  for(let k=0;k<=N;k++){
-   let f=k/N,a=f*TAU,dx=cos(a),dy=sin(a),at=8*f,h=at|0,b=sstep(0,1,at-h);
-   let inner=profile[h%8]*(1-b)+profile[(h+1)%8]*b;
-   let edge=Math.min(abs((dx>0?1-cx:cx)/(dx||.00001)),abs((dy>0?1-cy:cy)/(dy||.00001)));
-   let organic=.044*sin(7*a+i*3)+.023*sin(13*a-i*2)+.014*cos(21*a+i);
-   inner=clamp(inner*(1+organic),.165,.975);
-   for(let j=0;j<=W;j++){
-    let u=j/W,mask=(u*1.65-.325),v=(l+mask)/6;
-    let r=inner+(1-inner)*v+.065*(1-inner)*sin(v*PI)*sin(a*5+i+v*2);
-    let x=cx+dx*edge*r,y=cy+dy*edge*r;
-    let depth=12.9-4.4*(l+.5)/6-.21*mask+.23*sin(a*3+v*2+i)+.1*cos(9*a-i*.5);
-    let outerBend=1+.39*sstep(.70,1,v);let sx=(x-cx)*(depth-1.9)*1.62*outerBend,sy=(cy-y)*(depth-1.9)*.95*outerBend;depth+=.48*sstep(.76,1,v);
-    vs.push(x,y,sx,sy,-depth,mask,v,l);
-    if(k*j)idx.push(n-W-2,n-1,n,n-W-2,n,n-W-1);
-    n++
-   }
-  }
- }
- return stageCache[i]={v:buffer(new Float32Array(vs)),ix:buffer(new Uint16Array(idx),gl.ELEMENT_ARRAY_BUFFER),n:idx.length,tex:inkFor(key),uv:cellUV(cell)}
 }
-const pStage=TR?null:program(`
-attribute vec2 uv;attribute vec3 shape,band;
-uniform mat4 vp;uniform float z,t,drift,life;
-varying vec2 coord;varying vec4 Q;varying vec3 world;
-void main(){
- float w=sin(t*.72+uv.x*22.+uv.y*7.+z)+.65*sin(t*.43-uv.y*15.);
- float wind=w*life*(.032+.024*band.y)*(1.-.72*uv.y);
- vec3 p=shape+vec3(wind+drift,wind*.5,z+wind*.62);
- world=p;gl_Position=vp*vec4(p,1.);
- coord=uv;Q=vec4(gl_Position.w,band);
-}`,FSH+`
-uniform sampler2D ink;
-uniform vec4 crop;
-uniform float t,lamp,life,id,scatter,phase,depthOnly,ouvert,fade;
-uniform vec3 fog,eye,L[2],D;
-varying vec2 coord;varying vec4 Q;varying vec3 world;
-`+lightField+`
-void main(){
- float d=Q.x;
- vec2 p=coord;
- float wave=sin(p.x*53.+sin(p.y*18.-t*.56)+t*.83)+.6*sin(p.y*46.+t*.42);
- p+=vec2(.00062,.00041)*wave*scatter*(1.+life);
- vec3 c=texture2D(ink,crop.xy+crop.zw*clamp(p,.001,.999)).rgb;
- float hot=max(c.r,max(c.g,c.b));
- float rim=.06*wave+.19*(hot-.2);
- float a=smoothstep(-.33,.065,Q.y+rim)*smoothstep(1.33,.94,Q.y+rim);
- if(Q.w<.5)a*=smoothstep(-.055,.084,Q.z+rim*.06);
- if(Q.w>4.5)a*=smoothstep(1.02,.92,Q.z);
- vec2 borders=min(coord,1.-coord);
- float outer=min(borders.x,borders.y);
- float margin=.066+.223*smoothstep(8.,15.,d);
- float strand=.014*sin(18.*coord.x+id)+.009*sin(25.*coord.y+id*3.);
- a*=smoothstep(.002,margin+strand,outer);
- a*=1.-smoothstep(.66+strand,.98,Q.z)*smoothstep(7.,10.6,d)*.78;
- float clear=1.-smoothstep(.2,.76,hot);
- a*=1.-clear*.83*smoothstep(10.,15.,d);
- a*=1.-smoothstep(10.,17.2,d);a*=1.-.8*smoothstep(.71,1.,Q.z)*smoothstep(9.,14.,d);
- if(ouvert>.5&&coord.y<.39)a*=smoothstep(.02,.37,coord.y)+.8*smoothstep(.22,.6,hot);
- a=min(a,1.)*fade;
- if(depthOnly>.5){
-   if(a<.48)discard;
-   gl_FragColor=vec4(0.);return;
- }
- if(a<.009)discard;
- float beam=beamAt(world,L[0],D)+beamAt(world,L[1],D);
- float gleam=.5+.5*sin(p.x*24.+p.y*6.+t*.74+sin(p.y*12.+t*.48)+id);
- float glint=pow(.5+.5*cos(p.y*28.+sin(p.x*7.+t*.26)-t*1.48),6.);
- float glow=smoothstep(.22,.91,hot)*(1.12*life+.1);
- float lit=lamp*(.24+.56*beam)*exp(-.038*d);
- c*=.26+.19*life+.71*lit+glow*(.26+.32*gleam+.22*glint);
- c+=c.bgr*phase*gleam*glow*.23;
- c+=sparkLight(world)*(.13+.49*c);c=c/(1.+.44*max(c-.69,vec3(0.)));
- c=mix(c,fog,.83*smoothstep(9.8,20.,d));
- gl_FragColor=vec4(a*c,a);
-}`,['uv','shape','band']);
 // Décors ouverts par le haut (eau libre au-dessus d'un fond) : le haut du tableau s'efface au lieu de former un anneau.
 const OPEN_TOP=['reef','city','vent','plain'];
 function drawStage(only){
@@ -614,32 +533,7 @@ function drawStage(only){
   TR.dessiner({vp:cam.VP,t:time,lamp:lampEff,scatter,fog,D:lampAim,L:lampPos,eye:cam.P,phase:festival,uniformes:giveLight},liste);
   return;
  }
- // REPLI-TROUEE (suite) : dessin par l'ancien programme
- gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
- gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(pStage.p);
- gl.activeTexture(gl.TEXTURE0);let l=pStage.loc;
- gl.uniformMatrix4fv(l('vp'),false,cam.VP);gl.uniform1f(l('t'),time);gl.uniform1f(l('lamp'),lampEff);
- gl.uniform1f(l('scatter'),scatter);gl.uniform3fv(l('fog'),fog);gl.uniform3fv(l('D'),lampAim);
- gl.uniform3fv(l('L'),lampPos);gl.uniform3fv(l('eye'),cam.P);giveLight(l);
- let index=Math.floor(routeTime/64);
- for(let pass=0;pass<2;pass++){
- gl.uniform1f(l('depthOnly'),pass);
- gl.depthMask(pass===1);gl.colorMask(!pass,!pass,!pass,!pass);
- const lo=only?0:Math.max(firstSet,index-2),hi=only?0:index+2;
- for(let i=hi;i>=lo;i--){
-  let j=only?only.set:setOf(i),mesh=stageMesh(j);
-  if(!only&&sets[j][0]==='surface')continue;   // la surface vue d'en dessous est un fond, pas une trouée (descente)
-  gl.bindTexture(gl.TEXTURE_2D,mesh.tex);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.v);fields([2,3,3]);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.ix);
-  gl.uniform4fv(l('crop'),mesh.uv);gl.uniform1f(l('phase'),festival);
-  gl.uniform1f(l('z'),only?only.z:-pathAt(64*i));gl.uniform1f(l('life'),sets[j][5]);
-  gl.uniform1f(l('drift'),only?0:.31*sin(i*3.6));gl.uniform1f(l('id'),j);gl.uniform1f(l('ouvert'),OPEN_TOP.includes(sets[j][0])?1:0);
-  gl.uniform1f(l('fade'),only?only.fade:1);
-  gl.drawElements(gl.TRIANGLES,mesh.n,gl.UNSIGNED_SHORT,0)
- }
- }
- gl.colorMask(true,true,true,true)
 }
-// ── REPLI-TROUEE (fin) ──
 
 // ── Contrats du décor (DECOR) ──
 // DECOR.trouee(i) : la trouée de l'escale i de la route (ou d'un tableau, par sa clé) : { set, cle, case, centre, profil, vivacite, eau }.

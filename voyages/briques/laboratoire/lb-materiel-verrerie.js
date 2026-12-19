@@ -37,7 +37,7 @@
   def('flacon-carre-fou', 'Flacon carré', 'flacon', 13, 500, { bouchon: true, flacon: true, pose: 'f' });
   // maison
   def('verre', 'Verre', 'verre', 10, 250, { pose: 'm' });
-  def('bol', 'Bol', 'verre', 8, 500, { verre: false, pose: 'm', etiq: true });
+  def('bol', 'Bol', 'verre', 5.5, 500, { verre: false, pose: 'm', etiq: true });
   def('bouteille', 'Bouteille', 'verre', 22, 500, { bouchon: true, pose: 'm', etiq: true });
   def('bocal-maison', 'Bocal', 'verre', 12, 450, { img: 'materiel/bocal-etiquette', bouchon: true, pose: 'm', etiq: true });
   def('pince', 'Pince', 'outil', 14, 0, { img: 'materiel/spatule', verre: false, outil: 'spatule', pose: 'sf' });

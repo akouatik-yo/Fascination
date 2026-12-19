@@ -42,28 +42,34 @@
     LB.fiche(h); $('#fiche').querySelectorAll('.exp').forEach(function (b) { b.onclick = function () { $('#fiche').close(); LB.guide.lancer(l[+b.dataset.i]); }; });
   }
 
-  var cur = null, etape = 0, journal = [], tVer = 0;
+  var cur = null, etape = 0, journal = [], tVer = 0, replie = true;
   LB.guide = {
     courante: function () { return cur; },
     noter: function (r) { if (!r) return; [].concat(r).forEach(function (x) { if (x && journal.indexOf(x) < 0) journal.push(x); }); },
     fermer: function () { cur = null; $('#guide').hidden = true; },
     lancer: function (x) {
-      cur = x; etape = 0; journal = []; LB.annul.noter(); var d = LB.decors[LB.mode]; if (x.categorie !== LB.mode && LB.mode) { /* même mode en principe */ }
+      cur = x; etape = 0; journal = []; replie = true; LB.annul.noter(); var d = LB.decors[LB.mode]; if (x.categorie !== LB.mode && LB.mode) { /* même mode en principe */ }
       // matériel : on installe ce qui manque
       (x.materiel || []).forEach(function (m) {
         if (m.indexOf('reactif:') === 0) { var id = m.slice(8), R = (window.LB_REACTIFS || {})[id]; if (R && !S.objs.some(function (o) { return o.reactif === id; })) S.ajouter(flaconPour(R), { reactif: id }); }
         else if (T[m] && !T[m].appareil && !S.objs.some(function (o) { return o.type === m; })) S.ajouter(m);
         else if (T[m] && T[m].appareil && !S.objs.some(function (o) { return o.type === m; })) S.ajouter(m);
       });
-      S.dirty = true; dessiner(); if (x.simulation_seule) LB.toast('Cette expérience n\'existe que dans l\'écran : ne la reproduis jamais.', 4200);
+      S.ranger_flacons(); S.dirty = true; dessiner(); if (x.simulation_seule) LB.toast('Cette expérience n\'existe que dans l\'écran : ne la reproduis jamais.', 4200);
     },
     fiche: function () { if (cur) fiche(cur); }
   };
   function dessiner() {
-    var g = $('#guide'); if (!cur) { g.hidden = true; return; } g.hidden = false;
-    var h = '<h3>' + esc(cur.titre) + '</h3><ol>'; cur.etapes.forEach(function (e, i) { h += '<li class="' + (i < etape ? 'fait' : i === etape ? 'cur' : '') + '">' + esc(e.texte) + '</li>'; }); h += '</ol><div class="rang"><button class="lb-btn fort" id="g-suiv">' + (etape >= cur.etapes.length ? 'Terminé' : 'Étape suivante') + '</button><button class="lb-btn" id="g-fiche">Fiche</button><button class="lb-btn" id="g-x">Fermer</button></div>';
-    g.innerHTML = h; $('#g-suiv', g).onclick = function () { if (etape >= cur.etapes.length) { fiche(cur, true); LB.guide.fermer(); } else { etape++; dessiner(); } };
-    $('#g-fiche', g).onclick = function () { fiche(cur); }; $('#g-x', g).onclick = LB.guide.fermer; var c = g.querySelector('li.cur'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' });
+    var g = $('#guide'); if (!cur) { g.hidden = true; return; } g.hidden = false; g.className = replie ? 'replie' : '';
+    var fin = etape >= cur.etapes.length, txt = fin ? 'Expérience terminée' : cur.etapes[etape].texte;
+    if (replie) {
+      g.innerHTML = '<div class="une"><span><b>' + (etape + 1 > cur.etapes.length ? cur.etapes.length : etape + 1) + '/' + cur.etapes.length + '</b> ' + esc(txt) + '</span><button class="lb-btn" id="g-ouvre" aria-label="Déplier">&#9662;</button><button class="lb-btn fort" id="g-suiv">' + (fin ? 'OK' : '&#8250;') + '</button></div>';
+      $('#g-ouvre', g).onclick = function () { replie = false; dessiner(); };
+    } else {
+      var h = '<h3>' + esc(cur.titre) + '</h3><ol>'; cur.etapes.forEach(function (e, i) { h += '<li class="' + (i < etape ? 'fait' : i === etape ? 'cur' : '') + '">' + esc(e.texte) + '</li>'; }); h += '</ol><div class="rang"><button class="lb-btn fort" id="g-suiv">' + (fin ? 'Terminé' : 'Étape suivante') + '</button><button class="lb-btn" id="g-fiche">Fiche</button><button class="lb-btn" id="g-ouvre">Replier</button><button class="lb-btn" id="g-x">Fermer</button></div>';
+      g.innerHTML = h; $('#g-ouvre', g).onclick = function () { replie = true; dessiner(); }; $('#g-fiche', g).onclick = function () { fiche(cur); }; $('#g-x', g).onclick = LB.guide.fermer;
+    }
+    $('#g-suiv', g).onclick = function () { if (fin) { fiche(cur, true); LB.guide.fermer(); } else { etape++; dessiner(); } };
   }
   function fiche(x, fin) {
     var h = '<h2>' + esc(x.titre) + '</h2><p>' + esc(x.resume || '') + '</p>';

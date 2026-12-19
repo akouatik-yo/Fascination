@@ -14,7 +14,7 @@
     recs = {}; sigs = {}; hBec = {}; acc = 0;
     fx.sur('son', function (e) { var n = SON[e.type]; if (n) LB.son.jouer(n, Math.min(1, e.intensite == null ? 0.6 : e.intensite)); });
     fx.sur('secousse', function (e) { var el = document.getElementById('scene'); if (!el || !el.animate) return; var a = Math.min(18, e.amplitude || 6); el.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(' + a + 'px,' + (-a / 2) + 'px)' }, { transform: 'translate(' + (-a) + 'px,' + a / 2 + 'px)' }, { transform: 'translate(' + a / 2 + 'px,0)' }, { transform: 'translate(0,0)' }], { duration: Math.max(180, (e.duree || 0.4) * 1000) }); });
-    fx.sur('deborde', function (e) { var o = S.trouver(e.id); if (o) { LB.contenu.prelever(o, e.volume || 0); S.dirty = true; } });
+    fx.sur('deborde', function (e) { var o = S.trouver(e.id); if (o) { LB.contenu.prelever(o, (e.volume || 0) / (o._fac || 1)); S.dirty = true; } });
     return pont.api;
   };
   pont.fermer = function () { if (fx && fx.detruire) { try { fx.detruire(); } catch (e) { /* rien */ } } fx = null; };
@@ -31,6 +31,7 @@
   }
   /* contenu de l'objet → description déclarative du moteur */
   function description(o) {
+    var C0 = window.LBCHIMIE; if (C0 && C0.contenuFX) { try { var ag = o.agite || 0, f = C0.contenuFX(o.contenu, { agite: ag > 0.1, barreau: false, ferme: o.bouche ? 'bouchon' : null }); f.agite = ag; var Vl = f.liquides.reduce(function (s, l) { return s + l.volume; }, 0); f.solides.forEach(function (s) { if (s.type === 'precipite') { s.masse = Math.min(s.masse, 0.015 * Vl + 0.2); if (s.id === 'pbi2') s.paillettes = true; } }); f.barreau = !!(o.sur && S.trouver(o.sur) && T[S.trouver(o.sur).type].appareil === 'agitateur' && f.liquides.length); f.bouche = !!o.bouche; return f; } catch (e) { /* repli */ } }
     var c = o.contenu, d = { liquides: [], solides: [], T: c.T, agite: o.agite || 0, barreau: !!(o.sur && S.trouver(o.sur) && T[S.trouver(o.sur).type].appareil === 'agitateur') && T[o.type].vol > 0 && !!c.liquides.length, bouche: !!o.bouche };
     var C = window.LBCHIMIE, asp = null; if (C && C.aspectDe && c.liquides.length) { try { asp = C.aspectDe(c); } catch (e) { asp = null; } }
     var V = LB.contenu.volume(c);
@@ -60,7 +61,7 @@
       S.objs.forEach(function (o) {
         var t = T[o.type];
         if (t.appareil === 'bunsen') { // flamme du bec, continue
-          var A = o.etat; if (A.allume && !hBec[o.id]) hBec[o.id] = fx.effet('bec', { x: o.x, y: S.geom(o).y0 + 2, gaz: 0.7, air: A.air, intensite: 1 }); if (hBec[o.id]) { if (!A.allume) { hBec[o.id].arreter(); delete hBec[o.id]; } else hBec[o.id].regler({ x: o.x, y: S.geom(o).y0 + 2, air: A.air, sel: S.selDansFlamme ? S.selDansFlamme(o) : null }); }
+          var A = o.etat; if (A.allume && !hBec[o.id]) hBec[o.id] = fx.effet('bec', { x: o.x, y: S.geom(o).y0 + 2, gaz: 1, air: A.air, intensite: 1 }); if (hBec[o.id]) { if (!A.allume) { hBec[o.id].arreter(); delete hBec[o.id]; } else { var sl = S.selDansFlamme ? S.selDansFlamme(o) : null; if (sl && !o.zoomCible && S.zoomer) S.zoomer(o, 1.7, 8); hBec[o.id].regler({ x: o.x, y: S.geom(o).y0 + 2, air: A.air, sel: sl }); } }
           return;
         }
         if (t.appareil === 'tesla') {
@@ -73,7 +74,7 @@
         if (!recs[o.id] && !pose(o)) return;
         var g = S.geom(o), r = recs[o.id]; r.echelle = g.h / (LB.profil(o.type).h || LB.img(t.img).naturalHeight);
         fx.majRecipient(o.id, { x: o.x, y: o.y, echelle: r.echelle, angle: o.angle || 0 });
-        if (maj || S.dirty || r.neuf !== true) { var sg = signature(o); if (sg !== sigs[o.id]) { sigs[o.id] = sg; fx.contenu(o.id, description(o), o._depuis ? { depuis: o._depuis } : { depuis: 'partout' }); o._depuis = null; } r.neuf = true; }
+        if (maj || S.dirty || r.neuf !== true) { var sg = signature(o); if (sg !== sigs[o.id]) { sigs[o.id] = sg; var dsc = description(o); o._fac = 1; var cap = T[o.type].vol, Vt = dsc.liquides.reduce(function (s, l) { return s + l.volume; }, 0); if (Vt > 0 && cap > 100 && Vt < 0.15 * cap && !o.tenu) { o._fac = Math.min(3, 0.3 * cap / Vt); dsc.liquides.forEach(function (l) { l.volume *= o._fac; }); dsc.solides.forEach(function (s) { if (s.masse) s.masse *= o._fac; }); } var dsc0 = dsc, pr = dsc.solides.some(function (s) { return s.type === 'precipite'; }); fx.contenu(o.id, dsc, o._depuis && !(pr && !o._pr) ? { depuis: o._depuis } : pr && !o._pr ? { depuis: 'surface' } : { depuis: 'partout' }); o._pr = pr; if (window.__dbgFX) console.log('CT ' + S.t.toFixed(1) + ' ' + JSON.stringify(dsc).slice(0, 500)); o._depuis = null; } r.neuf = true; }
       });
       S.dirty = false; fx.etape(dt);
     },

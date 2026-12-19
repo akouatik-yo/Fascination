@@ -8,7 +8,7 @@
     accessoires: [],
     // le matériel présent au départ (x : fraction de la largeur ; l'appareil se place sur la paillasse)
     depart: [{ type: 'agitateur', x: 0.2, prof: 0.08 }, { type: 'bunsen', x: 0.42, prof: 0.08 }, { type: 'balance', x: 0.74, prof: 0.08 }],
-    departP: [{ type: 'agitateur', x: 0.27, prof: 0.05 }, { type: 'bunsen', x: 0.78, prof: 0.05 }],
+    departP: [{ type: 'bunsen', x: 0.82, prof: 0.05 }],
     ambiance: function (g, L, t) { g.save(); g.globalAlpha = 0.04 + 0.01 * Math.sin(t * 100); g.fillStyle = '#fff'; g.fillRect(0, 0, L.w, L.yb * 0.15); g.restore(); }
   };
 })();

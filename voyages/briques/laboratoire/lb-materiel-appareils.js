@@ -6,9 +6,9 @@
   function app(id, nom, comp, hCm, dessus, o) { T[id] = Object.assign({ id: id, nom: nom, famille: 'appareil', img: 'materiel/' + id, hCm: hCm, vol: 0, verre: false, appareil: comp, dessus: dessus, pose: 'sfm', fixe: false }, o || {}); }
   app('bunsen', 'Bec Bunsen', 'bunsen', 10.5, { y: 0.0, x0: 0.2, x1: 0.8 }, { pose: 's' });
   app('bunsen-fou', 'Bec bricolé', 'bunsen', 11, { y: 0.0, x0: 0.2, x1: 0.8 }, { pose: 'f' });
-  app('agitateur', 'Agitateur chauffant', 'agitateur', 9, { y: 0.16, x0: 0.15, x1: 0.85 }, { pose: 's' });
+  app('agitateur', 'Agitateur chauffant', 'agitateur', 9, { y: 0.2, x0: 0.15, x1: 0.85 }, { pose: 's' });
   app('agitateur-fou', 'Machine à remuer', 'agitateur', 16, { y: 0.1, x0: 0.25, x1: 0.75 }, { pose: 'f' });
-  app('balance', 'Balance', 'balance', 12, { y: 0.45, x0: 0.25, x1: 0.75 }, { pose: 'sf' });
+  app('balance', 'Balance', 'balance', 12, { y: 0.5, x0: 0.25, x1: 0.75 }, { pose: 'sf' });
   app('centrifugeuse', 'Centrifugeuse', 'centrifugeuse', 18, { y: 0.3, x0: 0.25, x1: 0.75 }, { pose: 'sf', tubes: 2 });
   app('bobine-tesla', 'Bobine de Tesla', 'tesla', 34, null, { pose: 'f', img: 'decor/bobine-tesla' });
   LB.APPAREILS = {

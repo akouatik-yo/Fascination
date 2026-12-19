@@ -15,12 +15,12 @@
     [cF, cV].forEach(function (c) { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); });
     var d = LB.decors[LB.mode] || {}, paysage = w > h * 1.1;
     S.L = { w: w, h: h, paysage: paysage, yb: h * (paysage ? (d.banc || 0.72) : (d.bancP || d.banc || 0.7)), prof: h * (paysage ? 0.17 : 0.15) };
-    S.L.pxCm = Math.min(w / (paysage ? 76 : 38), S.L.yb * 0.9 / 26);
+    S.L.pxCm = Math.min(w / (paysage ? 64 : 28), S.L.yb * 0.9 / 24);
     if (LB.fx && LB.fx.taille) LB.fx.taille(w, h, DPR);
   };
   S.geom = function (o) {
     var L = S.L, t = T[o.type], p = (t.appareil ? null : LB.profil(o.type)), im = LB.img(t.img), r = im.naturalWidth ? im.naturalHeight / im.naturalWidth : (p ? p.r : 1.2);
-    var k = 1 + (o.prof || 0) * 0.2, hp = Math.min(t.hCm * L.pxCm, L.yb * 0.78) * k, wp = hp / r;
+    var k = (1 + (o.prof || 0) * 0.2) * (o.zoom || 1), hp = Math.min(t.hCm * L.pxCm * (!L.paysage && (t.flacon || (t.etiq && o.reactif)) ? 0.78 : 1), L.yb * 0.78) * k, wp = hp / r;
     var base = o.y; return { w: wp, h: hp, x: o.x, yb: base, x0: o.x - wp / 2, y0: base - hp, k: k, r: r };
   };
   S.bancY = function (prof) { return S.L.yb + (prof || 0) * S.L.prof; };
@@ -28,15 +28,15 @@
   /* ---------- objets ---------- */
   S.ajouter = function (type, o) {
     var t = T[type]; if (!t) return null; o = o || {};
-    var pl = o.x == null ? S.placeLibre(type) : null; var ob = { id: 'o' + (suiv++), type: type, x: pl ? pl.x : o.x, prof: pl ? pl.prof : (o.prof || 0), y: 0, angle: 0, contenu: LB.contenu.neuf(), bouche: false, sur: null, etat: t.appareil ? LB.APPAREILS[t.appareil].neuf() : null, reactif: o.reactif || null, sous: null };
+    var pl = o.x == null ? S.placeLibre(type, o.reactif) : null; var ob = { id: 'o' + (suiv++), type: type, x: pl ? pl.x : o.x, prof: pl ? pl.prof : (o.prof || 0), y: 0, angle: 0, contenu: LB.contenu.neuf(), bouche: false, sur: null, etat: t.appareil ? LB.APPAREILS[t.appareil].neuf() : null, reactif: o.reactif || null, sous: null };
     ob.y = S.bancY(ob.prof); if (o.reactif) S.remplirFlacon(ob, o.reactif, o.quantite);
     if (o.contenu) ob.contenu = o.contenu; if (o.bouche) ob.bouche = true;
     S.objs.push(ob); LB.img(t.img, function () { S.sale = true; }); S.sale = true; return ob;
   };
   S.remplirFlacon = function (ob, id, q) { var R = LB.contenu.reactif(id), t = T[ob.type], sol = R.etat === 'solide' || R.etat === 'poudre'; q = q || (sol ? 60 : t.vol * 0.8); if (sol) ob.contenu.solides = [{ id: id, masse: q }]; else ob.contenu.liquides = [{ id: id, volume: q }]; ob.reactif = id; ob.bouche = true; };
-  S.placeLibre = function (type) { // renvoie { x, prof } : la plus grande place libre, sur l'une des deux rangées
+  S.placeLibre = function (type, reactif) { // renvoie { x, prof } : la plus grande place libre, sur l'une des deux rangées
     var L = S.L, w = S.geom({ type: type, x: 0, y: S.bancY(0), prof: 0 }).w, best = { x: L.w * 0.5, prof: 0.15 }, bd = -1e9;
-    [0.12, 0.75].forEach(function (pr) { for (var x = w / 2 + 6; x < L.w - w / 2 - 6; x += L.w * 0.02) { var d = 1e9; S.objs.forEach(function (o) { if (o.tenu || Math.abs(o.prof - pr) > 0.45) return; d = Math.min(d, Math.abs(o.x - x) - (S.geom(o).w + w) / 2 * 0.85); }); d -= pr * 4; if (d > bd) { bd = d; best = { x: x, prof: pr }; } } });
+    (T[type].flacon || (T[type].etiq && reactif) ? [0.05, 0.4] : [0.85, 0.5]).forEach(function (pr) { for (var x = w / 2 + 6; x < L.w - w / 2 - 6; x += L.w * 0.02) { var d = 1e9; S.objs.forEach(function (o) { if (o.tenu || Math.abs(o.prof - pr) > 0.45) return; d = Math.min(d, Math.abs(o.x - x) - (S.geom(o).w + w) / 2 * 0.85); }); d -= pr * 4; if (d > bd) { bd = d; best = { x: x, prof: pr }; } } });
     return best;
   };
   S.retirer = function (o) { var i = S.objs.indexOf(o); if (i >= 0) S.objs.splice(i, 1); S.objs.forEach(function (x) { if (x.sur === o.id) x.sur = null; if (x.sous === o.id) x.sous = null; }); if (LB.fx && LB.fx.oublier) LB.fx.oublier(o.id); if (S.sel === o) S.choisir(null); };
@@ -127,6 +127,18 @@
   /* la pièce s'éteint pour les luminescences : le moteur assombrit sa couche, nous la nôtre */
   var tLum = 0;
   S.assombrir = function (v, duree) { S.lumiere = v; var c = $('#c-verre'); c.style.transition = 'filter 1.2s'; c.style.filter = 'brightness(' + (0.25 + v * 0.75) + ')'; if (LB.fx && LB.fx.lumiere) LB.fx.lumiere(v); clearTimeout(tLum); tLum = setTimeout(function () { S.lumiere = 1; c.style.filter = ''; if (LB.fx && LB.fx.lumiere) LB.fx.lumiere(1); }, (duree || 20) * 1000); };
+  /* le récipient où ça se passe grossit un instant (portrait) : les effets, qui suivent son échelle, remplissent l'écran */
+  S.zoomer = function (o, v, duree) { var g = S.geom(o), h0 = g.h / (o.zoom || 1); v = Math.min(v, Math.max(1, S.L.h * (S.L.paysage ? 0.5 : 0.4) / h0)); if (S.L.paysage) v = Math.min(v, 1.4); o.zoomCible = v; o.zoomFin = S.t + duree; };
+  function zooms(dt) { S.objs.forEach(function (o) { if (o.zoomCible == null) return; if (S.t > o.zoomFin) o.zoomCible = 1; o.zoom = (o.zoom || 1) + (o.zoomCible - (o.zoom || 1)) * Math.min(1, dt * 3); if (o.zoomCible === 1 && Math.abs(o.zoom - 1) < 0.01) { o.zoom = 1; o.zoomCible = null; } }); }
+  /* flacons de réactifs : tous entiers, sur une ou deux rangées à l'arrière, rétrécis au besoin */
+  S.ranger_flacons = function () {
+    var L = S.L, fl = S.objs.filter(function (o) { return o.reactif && !o.tenu && !o.sur; }); if (!fl.length) return;
+    var par = L.paysage ? 8 : 4, cols = Math.min(par, fl.length), rows = Math.ceil(fl.length / par), slot = (L.w - 12) / cols;
+    fl.forEach(function (o, i) { var r = Math.floor(i / par), c = i % par, n = Math.min(par, fl.length - r * par), sl = (L.w - 12) / n; o.zoom = 1; var w = S.geom(o).w; o.zoom = Math.min(1, sl * 0.94 / w); o.prof = rows > 1 ? (r ? 0.45 : 0.02) : 0.05; o.y = S.bancY(o.prof); o.x = 6 + sl * (c + 0.5); });
+    var au = S.objs.filter(function (o) { var t = T[o.type]; return !o.reactif && t.vol && !t.appareil && !t.outil && !t.pipette && !o.sur && !o.tenu; });
+    au.forEach(function (o, i) { o.zoom = 1; o.prof = 0.85; o.y = S.bancY(0.85); o.x = L.w * (i + 1) / (au.length + 1); });
+    S.dirty = true;
+  };
   S.file = [];
   /* les effets de la chimie arrivent avec un délai (s) ; ceux que le moteur ne connaît pas sous ce nom sont traduits ici */
   var TRAD = { lueur: 'luminescence', cristaux: 'cristallisation', oscille: 'oscillation', virage: 'transition', ebullition: null, precipite: null };
@@ -135,10 +147,15 @@
   function jouerFile() { for (var i = S.file.length - 1; i >= 0; i--) { var f = S.file[i]; if (S.t >= f.t) { S.file.splice(i, 1); if (S.objs.indexOf(f.o) >= 0) S.effet(f.o, f.e); } } }
   S.effet = function (o, e) {
     var g = S.geom(o), type = e.type, p = Object.assign({}, e.params || {});
-    if (type === 'precipite') { (o._precip = o._precip || {})[p.produit] = S.t; S.dirty = true; if (e.son) LB.son.jouer(e.son, .6); return; }
+    if (type === 'precipite') { S.zoomer(o, 1.5, 14); (o._precip = o._precip || {})[p.produit] = S.t; S.dirty = true; if (e.son) LB.son.jouer(e.son, .6); return; }
     if (TRAD.hasOwnProperty(type)) { type = TRAD[type]; if (!type) return; }
+    if (/^(mousse|explosion|flamme|etincelles|fumee|cristallisation|luminescence)$/.test(type) && T[o.type].vol) S.zoomer(o, 1.7, (p.duree || 12) + 8);
     if (type === 'luminescence') S.assombrir(0.12, (p.duree || 25) + (p.montee || 2));
-    if (LB.fx && LB.fx.effet) LB.fx.effet(type, Object.assign({ id: o.id, cible: o.id }, p));
+    if (LB.fx && LB.fx.effet) {
+      if (LB.fx.infos && !LB.fx.infos(o.id) && (e._essais = (e._essais || 0) + 1) < 12) { S.file.push({ t: S.t + 0.25, o: o, e: e }); return; } // le moteur n'a pas encore posé le récipient
+      var h = LB.fx.effet(type, Object.assign({ id: o.id, cible: o.id }, p));
+      if (h && h.fini && (e._essais = (e._essais || 0) + 1) < 5) { S.file.push({ t: S.t + 0.4, o: o, e: e }); return; }
+    }
     var SONS = { petillement: 'bulle', pschitt: 'sss', pop: 'pop', boum: 'boum', sss: 'sss' }; if (e.son) LB.son.jouer(SONS[e.son] || (/^(bulle|sss|pop|boum|tink|zzz|allume|verse|tic)$/.test(e.son) ? e.son : 'bulle'), .55);
     S.dirty = true;
   };
@@ -216,7 +233,7 @@
     // qualité adaptative : si le rendu est lent, on baisse la résolution
     if (dt > 0.034) lent++; else lent = Math.max(0, lent - 1); if (lent > 40 && qual > 0.6) { qual = 0.7; lent = 0; S.mise(); if (LB.fx && LB.fx.qualite) LB.fx.qualite(qual); }
     if (LB.gestes && LB.gestes.pas) LB.gestes.pas(dt);
-    jouerFile(); physique(dt); if (LB.fx && LB.fx.pas) LB.fx.pas(dt, S);
+    jouerFile(); zooms(dt); physique(dt); if (LB.fx && LB.fx.pas) LB.fx.pas(dt, S);
     S.dessiner(dt); if (LB.fx && LB.fx.dessiner) LB.fx.dessiner(S);
   }
   window.addEventListener('resize', function () { if (!$('#paillasse').hidden) S.mise(); });

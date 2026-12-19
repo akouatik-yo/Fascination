@@ -53,3 +53,11 @@ dialog .liste { display:grid; gap:8px; }
 #toast { position:absolute; left:50%; top:calc(env(safe-area-inset-top) + 70px); transform:translate(-50%,-8px); background:#e9edf0; color:#101418; padding:10px 16px; border-radius:20px; opacity:0; transition:opacity .25s,transform .25s; pointer-events:none; z-index:20; max-width:92%; text-align:center; font-weight:600; }
 #toast.on { opacity:1; transform:translate(-50%,0); }
 .mal { color:#ffb4b4; }
+
+#guide { background:rgba(16,20,24,.72); backdrop-filter:blur(3px); }
+#guide.replie { top:8px; padding:4px 6px; border-radius:14px; }
+#guide .une { display:flex; align-items:center; gap:6px; font-size:14px; }
+#guide .une span { flex:1; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+#guide .une .lb-btn { min-height:40px; min-width:40px; padding:0 10px; }
+#infos { top:auto; bottom:8px; left:8px; max-width:55%; background:rgba(16,20,24,.6); font-size:13px; }
+@media (max-width:700px) { #actions { left:auto; right:6px; bottom:8px; flex-direction:column; align-items:flex-end; width:auto; gap:5px; } #actions .lb-btn { min-height:40px; padding:0 12px; font-size:14px; background:rgba(16,20,24,.7); } }

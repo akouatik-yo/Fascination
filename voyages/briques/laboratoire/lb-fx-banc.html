@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banc des réactions</title>
+<style>
+  :root { --fond: #111; --texte: #eee; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font: 14px system-ui, sans-serif; overflow: hidden; }
+  #scene { position: absolute; inset: 0; }
+  #scene > * { position: absolute; left: 0; top: 0; }
+  #fx { width: 100%; height: 100%; }
+  #verres { width: 100%; height: 100%; pointer-events: none; }
+  #verres img { position: absolute; left: 0; top: 0; transform-origin: 0 0; mix-blend-mode: multiply; }
+  #barre { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 5; }
+  #barre button { font: inherit; padding: 10px 12px; border-radius: 10px; border: 0; background: rgba(20, 24, 28, .8); color: #fff; }
+  body.planche #barre { display: none; }
+</style>
+</head>
+<body>
+<div id="scene"><canvas id="fx"></canvas><div id="verres"></div></div>
+<div id="barre"></div>
+<script src="lb-profils.js"></script>
+<script src="lb-fx-glsl.js"></script>
+<script src="lb-fx-spectre.js"></script>
+<script src="lb-fx-recipient.js"></script>
+<script src="lb-fx-fluide.js"></script>
+<script src="lb-fx-particules.js"></script>
+<script src="lb-fx-moteur.js"></script>
+<script>
+'use strict';
+/* Banc d'essai du moteur des effets : décor et verrerie de l'atelier, une scène par famille d'effets.
+   ?s=<scène> ouvre une scène ; ?planche=1 masque les commandes (captures). */
+const Q = new URLSearchParams(location.search);
+if (Q.get('planche')) document.body.classList.add('planche');
+const HCM = { becher: 9.5, erlenmeyer: 13, 'ballon-rond': 15, 'tube-essai': 15, eprouvette: 22, 'fiole-jaugee': 18, entonnoir: 11 };
+const IMG = {};
+function charger(src) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
+const scene = document.getElementById('scene'), cv = document.getElementById('fx'), verres = document.getElementById('verres');
+let fx = null, W = 0, H = 0, SOL = 0, objs = {}, labo = 'serieux';
+
+function profil(type) {
+  const p = window.LB.PROFILS[type], rows = [];
+  for (let i = p.haut; i <= p.bas; i++) if (p.g[i] >= 0 && p.d[i] >= 0) rows.push({ y: (i / p.n) * p.h, xg: p.g[i] * p.w, xd: p.d[i] * p.w });
+  return { W: p.w, H: p.h, rows };
+}
+function pose(id, type, x, hPx, angle, y) {
+  const pp = profil(type), ech = hPx / pp.H;
+  fx.poserRecipient(id, { image: { l: pp.W, h: pp.H }, profil: pp.rows, pivot: { x: pp.W / 2, y: pp.H }, x, y: y == null ? SOL : y, echelle: ech, angle: angle || 0, cmParPx: HCM[type] / pp.H, forme: type, verre: 'clair' });
+  const im = document.createElement('img'); im.src = 'images/materiel/' + type + '.webp'; verres.appendChild(im);
+  objs[id] = { im, type, x, y: y == null ? SOL : y, ech, angle: angle || 0 };
+  majVerre(id);
+}
+function majVerre(id) { const o = objs[id]; fx.majRecipient(id, { x: o.x, y: o.y, echelle: o.ech, angle: o.angle }); o.im.style.transform = fx.transformCSS(id); }
+const L = (volume, couleur, o) => Object.assign({ volume, couleur }, o || {});
+
+async function decor() {
+  W = scene.clientWidth; H = scene.clientHeight;
+  const fond = await charger('images/decor/fond-' + (labo === 'fou' ? 'fou' : 'serieux') + '.webp');
+  const d = document.createElement('canvas'); d.width = W * 2; d.height = H * 2; const g = d.getContext('2d');
+  if (fond) { const s = Math.max(d.width / fond.width, d.height / fond.height); g.drawImage(fond, (d.width - fond.width * s) / 2, (d.height - fond.height * s) * 0.65, fond.width * s, fond.height * s); }
+  SOL = H * 0.83;
+  fx.ambiance({ labo, decor: d, decorRect: { x: 0, y: 0, l: W, h: H }, sol: SOL, lumiere: 1, hotte: { x: W * 0.05, y: H * 0.1, l: W * 0.36, h: H * 0.35, aspiration: 0.8 } });
+}
+
+const SCENES = {
+  // liquides : teintes par Beer-Lambert, couches, filet qui verse, goutte d'encre
+  liquides(t, dt) {
+    if (t === 0) {
+      pose('a', 'becher', W * 0.12, H * 0.3); fx.contenu('a', { liquides: [L(180, '#2f7fd8')] });
+      pose('b', 'erlenmeyer', W * 0.3, H * 0.34); fx.contenu('b', { liquides: [L(150, '#7a1f9a')] });
+      pose('c', 'eprouvette', W * 0.45, H * 0.5); fx.contenu('c', { liquides: [L(20, '#c8862a', { phase: 'miel', densite: 1.42, visqueux: 0.9 }), L(20, '#3a9a3a', { phase: 'vaisselle', densite: 1.06 }), L(25, '#ffffff'), L(20, '#e8c84a', { phase: 'huile', densite: 0.92 })] });
+      pose('d', 'becher', W * 0.62, H * 0.3); fx.contenu('d', { liquides: [L(170, '#f4f1e8', { opacite: 1 })] });
+      pose('e', 'tube-essai', W * 0.75, H * 0.36); fx.contenu('e', { liquides: [L(12, '#f8d34a')] });
+      pose('s', 'becher', W * 0.74, H * 0.26, 0, SOL - H * 0.33); fx.contenu('s', { liquides: [L(200, '#d8352a')] });
+      pose('r', 'becher', W * 0.9, H * 0.3); fx.contenu('r', { liquides: [L(60, '#ffffff')] });
+    }
+    const o = objs.s; o.angle = Math.min(1.5, t * 0.9); majVerre('s');
+    const inf = fx.infos('s');
+    if (inf && inf.debitVersable > 0) { const r = fx.verser('s', 'r', inf.debitVersable); SCENES._v = (SCENES._v == null ? 200 : SCENES._v) - inf.debitVersable * dt; SCENES._w = (SCENES._w == null ? 60 : SCENES._w) + (r.cible === 'r' ? inf.debitVersable * dt : 0);
+      fx.contenu('s', { liquides: [L(Math.max(0, SCENES._v), '#d8352a')] }); fx.contenu('r', { liquides: [L(60, '#ffffff'), L(SCENES._w - 60, '#d8352a')] }, { depuis: 'versement' }); }
+    if (Math.abs(t - 1.0) < dt / 2) fx.goutte(null, 'a', { couleur: '#101010' });
+    if (Math.abs(t - 1.25) < dt / 2) fx.contenu('a', { liquides: [L(180, '#2f7fd8'), L(0.6, '#050505')] }, { depuis: 'goutte' });
+  },
+  precipites(t, dt) {
+    if (t === 0) {
+      pose('a', 'becher', W * 0.15, H * 0.32); fx.contenu('a', { liquides: [L(180, '#ffffff')] });
+      pose('b', 'becher', W * 0.38, H * 0.32); fx.contenu('b', { liquides: [L(180, '#5aa0e0')] });
+      pose('c', 'erlenmeyer', W * 0.6, H * 0.36); fx.contenu('c', { liquides: [L(160, '#ffffff')] });
+      pose('d', 'tube-essai', W * 0.78, H * 0.4); fx.contenu('d', { liquides: [L(14, '#f2e9a0')] });
+      pose('e', 'tube-essai', W * 0.86, H * 0.4); fx.contenu('e', { liquides: [L(14, '#ffffff')] });
+    }
+    if (Math.abs(t - 0.3) < dt / 2) {
+      fx.contenu('a', { liquides: [L(200, '#f2efd0')], solides: [{ type: 'precipite', masse: 1.5, couleur: '#ffd21a', paillettes: true, sedimente: 40 }] }, { depuis: 'surface' });
+      fx.contenu('b', { liquides: [L(200, '#9cc8ee')], solides: [{ type: 'precipite', masse: 2, couleur: '#3f8fe0', sedimente: 18 }] }, { depuis: 'surface' });
+      fx.contenu('c', { liquides: [L(180, '#ffffff')], solides: [{ type: 'precipite', masse: 2, couleur: '#f6f6f2', sedimente: 10 }] }, { depuis: 'surface' });
+      fx.contenu('d', { liquides: [L(16, '#e6ecc0')], solides: [{ type: 'precipite', masse: 0.4, couleur: '#1b3fa0', sedimente: 30 }] }, { depuis: 'surface' });
+      fx.contenu('e', { liquides: [L(16, '#ffffff')], solides: [{ type: 'precipite', masse: 0.4, couleur: '#b84a1a', sedimente: 6 }] }, { depuis: 'surface' });
+    }
+  },
+  mousse(t, dt) {
+    if (t === 0) {
+      pose('a', 'erlenmeyer', W * 0.3, H * 0.36); fx.contenu('a', { liquides: [L(80, '#f0f0f0', { opacite: 0.2 })] });
+      pose('b', 'becher', W * 0.7, H * 0.28); fx.contenu('b', { liquides: [], solides: [{ type: 'poudre', masse: 40, couleur: '#f8f6f0' }] });
+      fx.effet('mousse', { cible: 'a', volume: 1500, duree: 3, couleur: '#f6f3ea', rayures: ['#d83a3a', '#2a7ad8', '#f2c22a'], tenue: 25 });
+    }
+    if (Math.abs(t - 0.5) < dt / 2) { fx.contenu('b', { liquides: [L(15, '#2a1a10')], solides: [{ type: 'poudre', masse: 20, couleur: '#3a2a20' }] }); fx.effet('mousse', { cible: 'b', volume: 500, duree: 5, couleur: '#1c1814', rigide: true, vapeur: true }); }
+  },
+  flammes(t, dt) {
+    if (t === 0) {
+      const sels = [null, 'Na', 'K', 'Li', 'Sr', 'Ca', 'Cu', 'B'];
+      sels.forEach((s, i) => fx.effet('bec', { x: W * (0.08 + i * 0.12), y: SOL, gaz: 0.8, air: i === 0 && false ? 0 : 1, sel: s }));
+      pose('a', 'becher', W * 0.9, H * 0.2); fx.contenu('a', { liquides: [L(60, '#ffffff')] });
+      fx.effet('flamme', { cible: 'a', sorte: 'surface', taille: 0.8 });
+    }
+  },
+  explosions(t, dt) {
+    if (t === 0) { fx.effet('etincelles', { x: W * 0.2, y: SOL - 4, sorte: 'fontaine', nombre: 900, duree: 6, vitesse: 520, ouverture: 0.6 }); fx.effet('etincelles', { x: W * 0.8, y: SOL - H * 0.3, sorte: 'pluie', direction: Math.PI / 2, ouverture: 0.8, nombre: 600, duree: 6, vitesse: 120, temperature: 2900 }); fx.effet('etincelles', { x: W * 0.62, y: SOL - H * 0.12, sorte: 'cierge', duree: 6 }); }
+    if (Math.abs(t - 0.3) < dt / 2) fx.effet('explosion', { x: W * 0.45, y: SOL - 20, puissance: 0.8 });
+  },
+  fumees(t, dt) {
+    if (t === 0) {
+      pose('a', 'erlenmeyer', W * 0.2, H * 0.3, 0, SOL - H * 0.36); fx.contenu('a', { liquides: [L(80, '#a8d0a0')] }); fx.effet('fumee', { cible: 'a', sorte: 'gaz', couleur: '#b5561a', debit: 1 });
+      pose('b', 'becher', W * 0.5, H * 0.3); fx.contenu('b', { liquides: [L(150, '#ffffff')], T: 101 });
+      pose('c', 'becher', W * 0.78, H * 0.3); fx.contenu('c', { liquides: [L(150, '#ffffff')] }); fx.effet('fumee', { cible: 'c', sorte: 'brouillard', debit: 1.2 }); fx.effet('bulles', { cible: 'c', debit: 1, taille: 'grosses' });
+    }
+  },
+  fou(t, dt) {
+    if (t === 0) {
+      fx.ambiance({ lumiere: 0.12 });
+      fx.effet('tesla', { x: W * 0.2, y: H * 0.3, rayon: 34, cibles: [{ x: W * 0.32, y: SOL - 10 }], intensite: 1 });
+      pose('a', 'ballon-rond', W * 0.55, H * 0.36); fx.contenu('a', { liquides: [L(200, '#e8f0ff', { fluo: '#3a8cff', fluoForce: 1.2 })] }); fx.effet('luminescence', { cible: 'a', couleur: '#2f8cff', intensite: 1.2 });
+      pose('b', 'erlenmeyer', W * 0.8, H * 0.32); fx.contenu('b', { liquides: [L(100, '#e8ffe0', { fluo: '#40ff60', fluoForce: 1 })] });
+    }
+    if (Math.abs(t - 1.2) < dt / 2) fx.effet('eclair', { de: { x: W * 0.2, y: H * 0.3 }, vers: { x: W * 0.55, y: SOL - H * 0.36 }, duree: 0.35 });
+  },
+  cristaux(t, dt) {
+    if (t === 0) {
+      pose('a', 'becher', W * 0.14, H * 0.3); fx.contenu('a', { liquides: [L(150, '#ffffff')] }); fx.effet('cristallisation', { cible: 'a', motif: 'aiguilles', duree: 2.5, depart: 'point' });
+      pose('b', 'becher', W * 0.36, H * 0.3); fx.contenu('b', { liquides: [L(160, '#ffffff')], solides: [{ type: 'cristaux', motif: 'arbre', masse: 6, couleur: '#d8dcdc' }] });
+      pose('c', 'becher', W * 0.58, H * 0.3); fx.contenu('c', { liquides: [L(150, '#3f86d8')], solides: [{ type: 'cristaux', motif: 'prismes', masse: 8, couleur: '#2a6fd0' }] });
+      pose('d', 'erlenmeyer', W * 0.8, H * 0.34); fx.contenu('d', { liquides: [L(160, '#ffffff')] });
+      fx.effet('oscillation', { cible: 'd', couleurs: ['#fbfaf4', '#e2a22a', '#101830'], periode: 5 });
+    }
+  },
+  petri(t, dt) {
+    if (t === 0) {
+      [['p1', 0.3, ['#c83a3a', '#2a4ad0']], ['p2', 0.7, ['#f0e8d0', '#3a2a8a']]].forEach(([id, fx0, cs]) => {
+        const rows = []; for (let i = 0; i <= 24; i++) { const y = i * 100 / 24, u = i / 24 * 2 - 1, w = Math.sqrt(Math.max(0, 1 - u * u)) * 50; rows.push({ y, xg: 50 - w, xd: 50 + w }); }
+        fx.poserRecipient(id, { image: { l: 100, h: 100 }, profil: rows, pivot: { x: 50, y: 100 }, x: W * fx0, y: H * 0.75, echelle: H * 0.0055, angle: 0, cmParPx: 0.09, vueDessus: true });
+        fx.contenu(id, { liquides: [L(15, cs[0])] }); fx.effet('oscillation', { cible: id, couleurs: cs, periode: 2.5, front: 'ondes' });
+      });
+    }
+  },
+  // passe 2 : scènes cadrées de près (portrait 390 × 844)
+  v2explosion(t, dt) { if (t === 0) { pose('a', 'becher', W * 0.5, H * 0.26); fx.contenu('a', { liquides: [L(120, '#c8e0a0')] }); } if (Math.abs(t - 0.25) < dt / 2) { fx.effet('explosion', { cible: 'a', puissance: 0.9 }); fx.retirerRecipient('a'); objs.a.im.remove(); delete objs.a; } },
+  v2thermite(t, dt) { if (t === 0) { pose('a', 'ballon-rond', W * 0.5, H * 0.3, 0, SOL - H * 0.12); fx.contenu('a', { liquides: [], solides: [{ type: 'poudre', masse: 40, couleur: '#5a4a40' }] }); fx.effet('thermite', { cible: 'a', duree: 5 }); } },
+  v2mousse(t, dt) { if (t === 0) { pose('a', 'erlenmeyer', W * 0.5, H * 0.3); fx.contenu('a', { liquides: [L(80, '#f0f0f0', { opacite: 0.2 })] }); fx.effet('mousse', { cible: 'a', volume: 2000, duree: 5, couleur: '#f7f4ec', rayures: ['#d83a3a', '#2a7ad8', '#f2c22a'], tenue: 25 }); } },
+  v2serpent(t, dt) { if (t === 0) { pose('a', 'becher', W * 0.5, H * 0.2); fx.contenu('a', { liquides: [L(10, '#2a1a10')], solides: [{ type: 'poudre', masse: 25, couleur: '#3a2a20' }] }); fx.effet('mousse', { cible: 'a', volume: 700, duree: 6, couleur: '#1a1510', rigide: true, vapeur: true }); } },
+  v2bz(t, dt) {
+    if (t === 0) {
+      const rows = []; for (let i = 0; i <= 64; i++) { const y = i * 100 / 64, u = i / 64 * 2 - 1, w = Math.sqrt(Math.max(0, 1 - u * u)) * 50; rows.push({ y, xg: 50 - w, xd: 50 + w }); }
+      fx.poserRecipient('p', { image: { l: 100, h: 100 }, profil: rows, pivot: { x: 50, y: 50 }, x: W * 0.5, y: H * 0.55, echelle: W * 0.0094, angle: 0, cmParPx: 0.09, vueDessus: true });
+      fx.contenu('p', { liquides: [L(15, '#e8642e')] }); fx.effet('oscillation', { cible: 'p', couleurs: ['#e8642e', '#1e3fc8'], periode: 4, front: 'ondes' });
+    }
+  },
+  v2glace(t, dt) { if (t === 0) { pose('a', 'becher', W * 0.5, H * 0.3); fx.contenu('a', { liquides: [L(170, '#fbfbf6')] }); } if (Math.abs(t - 0.3) < dt / 2) fx.effet('cristallisation', { cible: 'a', motif: 'aiguilles', duree: 4, depart: 'point' }); },
+  v2tesla(t, dt) { if (t === 0) { fx.ambiance({ lumiere: 0.3 }); fx.effet('tesla', { x: W * 0.93, y: H * 0.4, rayon: 70, cibles: [] }); } },
+  agitation(t, dt) {
+    if (t === 0) { pose('a', 'becher', W * 0.3, H * 0.32); fx.contenu('a', { liquides: [L(180, '#ffffff')], agite: 0.8, barreau: true });
+      pose('b', 'becher', W * 0.65, H * 0.32); fx.contenu('b', { liquides: [L(180, '#ffffff')], solides: [{ type: 'cristaux', motif: 'prismes', masse: 1, couleur: '#5a1080' }] }); fx.effet('dissolution', { cible: 'b', couleur: '#6a1490', duree: 10 }); }
+    if (Math.abs(t - 0.5) < dt / 2) fx.contenu('a', { liquides: [L(180, '#ffffff'), L(4, '#d02a90')], agite: 0.8, barreau: true }, { depuis: 'surface' });
+  }
+};
+
+let sc = Q.get('s') || 'liquides', T = 0, enMarche = true;
+async function lancer(nom) {
+  sc = nom; T = 0; Object.keys(objs).forEach((k) => { fx.retirerRecipient(k); objs[k].im.remove(); }); objs = {}; SCENES._v = SCENES._w = null;
+  labo = nom === 'fou' || nom === 'v2tesla' ? 'fou' : 'serieux'; await decor();
+}
+async function demarrer() {
+  fx = LBFX.creer(cv, { qualite: Q.get('q') || 'auto', labo: 'serieux' });
+  window.banc = { fx, SCENES, lancer, avancer };
+  const barre = document.getElementById('barre');
+  Object.keys(SCENES).forEach((k) => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => lancer(k); barre.appendChild(b); });
+  await lancer(sc);
+  if (Q.get('planche')) { enMarche = false; window.pret = true; return; }
+  let t0 = performance.now();
+  (function boucle(now) { const dt = Math.min(0.05, (now - t0) / 1000); t0 = now; if (enMarche) avancer(dt, true); requestAnimationFrame(boucle); })(t0);
+}
+// avance la scène de dt (secondes) ; « dessin » : rendre l'image
+function avancer(dt, dessin) { SCENES[sc](T, dt); fx.etape(dt); T += dt; if (dessin !== false) fx.dessiner(); }
+demarrer();
+</script>
+</body>
+</html>

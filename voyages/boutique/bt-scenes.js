@@ -96,7 +96,7 @@
     }
     // les notes manuscrites ; une entrée `ouvre` réveille un module endormi par les seules données (futur:microscopes → microcosmes)
     out.notes = window.BT_NOTES || {};
-    for (const m of out.modules) { const n = out.notes[m.id]; if (n && n.ouvre && m.futur) { const [chemin, hash] = String(n.ouvre).split('#'); Object.assign(m, { futur: false, chemin, hash: hash || '', ouvre: n.ouvre }); } }
+    for (const m of out.modules) { const n = out.notes[m.id]; if (n && n.ouvre && m.futur) { const [chemin, hash] = String(n.ouvre).split('#'); Object.assign(m, { futur: false, chemin, hash: hash || '', ouvre: n.ouvre }, n.retour ? { retour: n.retour } : {}); } }
     const modDe = (id) => out.modules.find((m) => m.id === id);
 
     function points(src, W, H, lieuId, calques, extraLieux, ctx) {

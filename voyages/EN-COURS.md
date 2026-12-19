@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 19/12/2026 19:41 (Paris)
+maj : 19/12/2026 22:10 (Paris)
 
 ## 1. En cours maintenant
+- **19/12/2026 22:10 : Le Hérisson liquide (ferrofluide) livré**, repris par moi sans agent (décor du labo généré : 3 images ; onglets ; tutoiement ; scènes Couronne, Hérisson géant, Damier ; éveillé dans la boutique, retour en haut à gauche). Pas d'APK ce soir (consigne) : seulement les HTML autonomes. Le commanditaire continue de reprendre des modules jusqu'à la limite de son quota (7 % restants à 22 h).
 - **19/12 19 h : APK v3 livré** (trois passes faites dans l'ordre demandé). Aucun agent en cours ; attendre les essais du commanditaire.. Avant : (scratchpad `chimie/`, BRIEF.md) : A coquille/décors/gestes = a041b0a1ae170783b ; B moteur des réactions (Opus) = a875410e9ac8cab82 ; C chimie/expériences = a077263a2557c88ef. Ensuite si quota : passe photoréalisme des moisissures ; APK sur demande.
 - **19/12 14 h 15 : module Cultures commité** (1ba60d3), en attente de l'avis du commanditaire sur une passe de plus aux moisissures ; agents A et B terminés. Avant : (scratchpad `moisissures/`, BRIEF.md) : A moisissures + coquille = ac23028fb1914e2f0, B cellules + bactéries + pont = ae9737beeada367f9. Ensuite : le petit chimiste (prochain module), puis APK sur demande. Budget annoncé : 12 % hebdomadaires.
 - **19/12 13 h 25 : Microcosmes livré** (sources ; autonome 20,6 Mo non poussé). Aucun agent en cours. APK à reconstruire seulement sur demande.
@@ -39,6 +40,7 @@ maj : 19/12/2026 19:41 (Paris)
 | Boutique (écrin) | `boutique/` + `outils/app/` | 12 lieux peints, 31 recoins, ~330 détails, animations, carnet, clé étoile, porte à 7 serrures ; toucher un module = zoom + note manuscrite + bouton Entrer ; 14 entrées + Microcosmes, Cultures, Laboratoire éveillés ; 16 futurs endormis ; APK v3 (112 Mo, clé d'essai /root/.voyages-cle/) | non essayé sur appareil ; mémoire pire cas à remesurer ; son non écouté |
 | Cultures | `briques/cultures` | moisissures sur 8 supports (12 espèces, rendu photoréaliste en 3 passes), cellules vivantes (cicatrisation, neurones, cœur, levures), bactéries sur gélose (stries, antibiogramme), pont échantillon | moisissures encore loin d'une photo (tiges trop régulières, auréoles discrètes) ; non essayé sur tablette |
 | Laboratoire | `briques/laboratoire` | labo sérieux, savant fou, cuisine ; gestes au doigt ; 118 réactifs, 71 règles, 46 expériences dont 15 à la maison ; moteur des réactions (lb-fx) ; lames et ensemencements vers Microcosmes et Cultures | non essayé sur tablette ; mousse stylisée ; serpent grisâtre après 9 s ; gestes réels et passage entre modules non vérifiés |
+| Hérisson liquide (ferrofluide) | `briques/ferrofluide` | nappe WebGL 2 (Rosensweig), Table et Ballet (8 chorégraphies), 8 scènes, décor du labo (nuit, matin) en reflets, établi en chêne, onglets | non essayé sur tablette ; son non écouté ; matin très chromé ; bord de coupelle un peu coupé en portrait étroit |
 | Astéria II (lot 6) | `briques/asteria` | livré : 29 destinations, interface unique, cadres et instruments générés, cartes de Nyx, nébuleuses préservées, 14,6 Mo | non essayé sur tablette ; son non écouté ; tirage commun adopté par aucune scène |
 
 ## 3. Attendu du commanditaire

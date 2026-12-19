@@ -57,7 +57,10 @@
     "texte": "De petites boules de poils vivent ici, dans deux villages. Regarde-les jouer, se faire des amis, se régaler au grand festin et inventer leurs coutumes. Écoute bien : elles se parlent."
   },
   "futur:ferrofluide": {
-    "texte": "Il dort encore… Quelque chose de noir se tient très tranquille sous l'aimant."
+    "texte": "Un liquide noir, plein de poussière d'aimant, qui se hérisse de pointes dès qu'un aimant s'approche. Tes doigts deviennent des aimants : fais pousser une forêt de piquants, creuse des cratères, ou laisse danser le Ballet.",
+    "ouvre": "ferrofluide",
+    "titre": "Le Hérisson liquide",
+    "retour": "haut-gauche"
   },
   "futur:microscopes": {
     "texte": "Une loupe, deux microscopes à lumière et deux géants électroniques pour voir l'invisible, et même les atomes au-delà. Tourne les molettes, change d'objectif, et regarde nager les êtres minuscules à leur vraie vitesse.",

@@ -1,0 +1,11 @@
+// Assemble le fichier autonome du Hérisson liquide : les images de images/ sont intégrées en data: URI.
+// Usage : node construire.mjs  →  ferrofluide-autonome.html (hors ligne, aucune requête réseau)
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+let h = fs.readFileSync(path.join(ICI, 'index.html'), 'utf8');
+let n = 0;
+h = h.replace(/"images\/([\w.-]+\.webp)"/g, (m, f) => { n++; return '"data:image/webp;base64,' + fs.readFileSync(path.join(ICI, 'images', f)).toString('base64') + '"'; });
+const interdits = [/https?:\/\//i, /cdn-cgi/i];
+for (const r of interdits) { const m = h.match(r); if (m && !/xmlns|w3\.org/.test(h.slice(m.index - 40, m.index + 40))) console.warn('  ! à vérifier :', h.slice(m.index - 30, m.index + 50)); }
+fs.writeFileSync(path.join(ICI, 'ferrofluide-autonome.html'), h);
+console.log(`ferrofluide-autonome.html : ${n} images intégrées, ${(h.length / 1048576).toFixed(2)} Mo`);

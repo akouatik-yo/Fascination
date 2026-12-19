@@ -340,3 +340,8 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Construit par l'atelier ; 10 essais de duels arena.ai lus pour les idées (mousse colorée, cristaux, luminescence, listes d'expériences), aucun code repris (crédit arena.ai pour l'inspiration).
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 46 (décors des labos sérieux et du savant fou, paillasses, verrerie et appareils, objets et fond de la cuisine), détourées, profils intérieurs calculés, WebP.
 - Couleurs des tests de flamme calculées depuis les raies d'émission des éléments ; méthodes publiées reprises : advection de fluide (brique feu), loi de Beer-Lambert pour la couleur des liquides, réaction de Belousov-Jabotinsky en réaction-diffusion.
+
+## Le Hérisson liquide, ferrofluide (19/12/2026)
+- Module d'origine (« Le Hérisson liquide ») issu de duels arena.ai : crédit arena.ai dans l'application (aide, section Crédits). WebGL 2 écrit à la main, sans bibliothèque.
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 3 générations — labo caché de nuit et au matin (panoramas servant aux reflets du liquide et de la coupelle), plateau d'établi en chêne sombre. Post-traitement de l'atelier : raccord des bords, WebP (qualité 82-84). Originaux gardés au scratchpad.
+- Script de mesure Cloudflare présent dans le fichier reçu (trace de la page d'export) : retiré.

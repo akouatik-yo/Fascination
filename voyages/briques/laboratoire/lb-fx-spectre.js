@@ -101,7 +101,8 @@
   const CS = [[455.5, 1, 1], [459.3, 0.6, 1], [852, 1, 1], [600, 0.1, 80]];
   const RB = [[780, 1, 1], [795, 0.8, 1], [420.2, 0.6, 1], [421.6, 0.5, 1], [620, 0.08, 80]];
   const BLEU = [[431, 0.5, 4], [470, 0.6, 30], [516, 0.35, 4], [563, 0.25, 4]];   // flamme de gaz : CH*, C₂ (bandes de Swan)
-  const TS = { Na: raies(NA, 0.3, 2400), K: raies(K, 0.12), Li: raies(LI, 0.05), Sr: raies(SR, 0.1), Ca: raies(CA, 0.2), Ba: raies(BA, 0.14),
+  const TS = { Na: raies(NA.concat([[572, 1.1, 26]]), 0.12, 2600),   // doublet D + continuum des particules chaudes : le jaune que voit l’œil
+    K: raies(K, 0.12), Li: raies(LI, 0.05), Sr: raies(SR, 0.1), Ca: raies(CA, 0.2), Ba: raies(BA, 0.14),
     Cu: raies(CU, 0.08), CuCl: raies(CUCL, 0.04), B: raies(B, 0.08), Cs: raies(CS, 0.08), Rb: raies(RB, 0.1), bleu: raies(BLEU, 0.02) };
   const ECLAT = { Na: 1.3, K: 0.7, Li: 1.0, Sr: 1.1, Ca: 0.9, Ba: 0.9, Cu: 1.0, CuCl: 1.4, B: 1.0, Cs: 0.8, Rb: 0.7, bleu: 0.6 };
   const css = (c) => '#' + c.map((v) => Math.round(255 * Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');

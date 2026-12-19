@@ -214,9 +214,16 @@ void main(){
   col = bg * Tr + diff;
   // paillettes (pluie d'or) : des facettes qui accrochent la lumière en tournant
   if (uPaillettes > 0.){
-    vec2 cel = floor(vImg * .7 + vec2(0., uT * 1.2)); float h = alea(cel), ph = alea(cel + 7.3);
-    float gl = pow(max(sin(uT * (2. + 3. * h) + ph * 40.), 0.), 30.) * step(.55, h) * min(pr * 3., 1.);
-    col += uPrecC * L * gl * uPaillettes * 2.5;
+    // paillettes : de petites facettes qui tournent en descendant et renvoient la lumière par éclairs (deux tailles)
+    float prb = max(B.r, 0.);
+    for (int k2 = 0; k2 < 2; k2++){
+      float sc = k2 == 0 ? .45 : 1.1;
+      vec2 cel = floor(vImg * sc + vec2(uT * .15 * float(k2 * 2 - 1), uT * (.5 + .4 * float(k2)))); float h = alea(cel), ph = alea(cel + 7.3);
+      vec2 fp = fract(vImg * sc + vec2(uT * .15 * float(k2 * 2 - 1), uT * (.5 + .4 * float(k2)))) - vec2(.3 + .4 * ph, .3 + .4 * h);
+      float pt = exp(-dot(fp, fp) * (k2 == 0 ? 60. : 30.));
+      float gl = pow(max(sin(uT * (3. + 4. * h) + ph * 40.), 0.), 12.) * step(.35, h) * pt;
+      float dn = min(prb * 12., 1.); col += uPrecC * L * gl * uPaillettes * step(1. - dn, alea(cel + 3.7)) * 4. + uPrecC * L * pt * step(.35, h) * dn * uPaillettes * .25;
+    }
   }
   col += (uFluoC * uFluoK + uFlu[k].rgb * max(flu, 0.)) * (1. - exp(-tt * .9)) * .8;
   // solides peints (tas de poudre, cristaux, barreau, sédiment), vus à travers la moitié du liquide

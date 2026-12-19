@@ -192,10 +192,10 @@
     }
     if (!sol.length && ancSol.length) diminue = true;
     if (diminue && (!opts.depuis || opts.depuis === 'partout')) this.sourceForcee = 'solides';
-    this.paillettes = pai; this.sedimente = sed;
+    this.paillettes = pai; this.sedimente = pai ? Math.max(sed, 60) : sed;
     if (precC) this.precC = precC;
     var dP = prec - this.precTotal;
-    if (dP > 0.001) this.naitrePrecipite(dP, opts.depuis, fx);
+    if (dP > 0.001) { this.naitrePrecipite(dP, opts.depuis, fx); if (pai) this.tourbillon = 4; }
     else if (dP < -0.001) { var k2 = this.precTotal > 0 ? prec / this.precTotal : 0; for (i = 0; i < this.n; i++) this.pr[i] *= k2; this.precSusp *= k2; }
     this.precTotal = prec;
     this.solides = sol; this.solSale = true; this.actif = 2;
@@ -251,9 +251,10 @@
   };
 
   P.naitrePrecipite = function (dP, depuis, fx) {
+    if (this.paillettes) { depuis = 'partout'; this.sedimente = Math.max(this.sedimente, 60); }   // pluie d'or : le nuage occupe tout le liquide et descend très lentement
     var z = this.zoneSource(depuis || (this.dernierImpact && this.t - this.dernierImpact.t < 2 ? 'versement' : 'surface'), fx);
-    var dens = 2.5 * dP / Math.max(this.vol, 1) * 30;   // un nuage lisible
-    if (!z) { for (var i = 0; i < this.n; i++) if (this.masque[i]) this.pr[i] += dens; }
+    var dens = clamp(1.4 * dP / Math.max(this.vol, 1), 0.02, this.paillettes ? 0.05 : 0.22);   // un nuage translucide : on doit voir les paillettes tourbillonner
+    if (!z) { for (var i = 0; i < this.n; i++) if (this.masque[i]) this.pr[i] += dens * (0.6 + 0.8 * Math.random()) * (this.paillettes ? 0.5 + (1 - (i / this.GW | 0) / this.GH) : 1); }
     else {
       var W = 0, tot = 0; for (i = 0; i < z.length; i += 2) W += z[i + 1]; for (i = 0; i < this.n; i++) if (this.masque[i]) tot++;
       var k = Math.min(tot / Math.max(W, 1e-3), 6);
@@ -349,6 +350,7 @@
   // fluide 2D incompressible sur la grille du récipient (repère du dessin)
   P.simuler = function (dt, bouillir, fremir, agitMvt) {
     var GW = this.GW, GH = this.GH, n = this.n, m = this.masque, u = this.u, v = this.v, i, x, y;
+    if (this.tourbillon > 0) this.tourbillon = Math.max(0, this.tourbillon - dt * 0.5);
     var act = this.actif; if (act <= 0 && !bouillir && !fremir && !this.agitation && !this.debitBulles && !this.bulles.length && !this.fondu && !this.osc && this.precSusp < 0.001) return;
     var bz = this.spec.vueDessus && this.osc && this.osc.front === 'ondes';
     var sub = bz ? 0 : dt > 0.03 ? 2 : 1, h = dt / Math.max(1, sub);
@@ -360,6 +362,7 @@
         v[i] += this.rho[i] * 40 * h;
         if (bouillir || fremir) { var cxn = (x + 0.5) / GW - 0.5; v[i] += (Math.abs(cxn) < 0.18 ? -1 : 0.4) * (bouillir ? 30 : 8) * h * (y / GH); }
         if (A > 0) { u[i] += A * 26 * Math.sin(6.283 * (y / GH * 1.3 + t * 0.9)) * h; v[i] += A * 10 * Math.cos(6.283 * (x / GW + t * 0.7)) * h; }
+        if (this.tourbillon > 0) { var cx2 = (x + 0.5) / GW - 0.5, cy2 = (y + 0.5) / GH - 0.55; u[i] += -cy2 * 30 * this.tourbillon * h; v[i] += cx2 * 30 * this.tourbillon * h; }
         if (agitMvt > 0) { u[i] += agitMvt * 40 * (Math.random() - 0.5) * h; v[i] += agitMvt * 40 * (Math.random() - 0.5) * h; }
         u[i] *= 0.985; v[i] *= 0.985;
       }
@@ -453,7 +456,7 @@
     }
   };
   P.sedimenter = function (dt) {
-    var GW = this.GW, GH = this.GH, m = this.masque, pr = this.pr, vs = GH / Math.max(0.3, this.sedimente) * dt * (this.agitation > 0.2 ? 0.1 : 1), x, y, i, depot = 0, tot = 0;
+    var GW = this.GW, GH = this.GH, m = this.masque, pr = this.pr, vs = GH / Math.max(0.3, this.sedimente) * dt * (this.agitation > 0.2 || this.tourbillon > 1 ? 0.1 : 1), x, y, i, depot = 0, tot = 0;
     for (y = GH - 1; y >= 0; y--) for (x = 0; x < GW; x++) {
       i = y * GW + x; if (!m[i] || pr[i] <= 0) continue;
       var mv = pr[i] * Math.min(1, vs);

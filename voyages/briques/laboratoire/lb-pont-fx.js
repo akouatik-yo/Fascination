@@ -17,6 +17,7 @@
     fx.sur('deborde', function (e) { var o = S.trouver(e.id); if (o) { LB.contenu.prelever(o, (e.volume || 0) / (o._fac || 1)); S.dirty = true; } });
     return pont.api;
   };
+  pont.moteur = function () { return fx; };   // accès au moteur (essais)
   pont.fermer = function () { if (fx && fx.detruire) { try { fx.detruire(); } catch (e) { /* rien */ } } fx = null; };
 
   function profilPx(o) {
@@ -31,7 +32,7 @@
   }
   /* contenu de l'objet → description déclarative du moteur */
   function description(o) {
-    var C0 = window.LBCHIMIE; if (C0 && C0.contenuFX) { try { var ag = o.agite || 0, f = C0.contenuFX(o.contenu, { agite: ag > 0.1, barreau: false, ferme: o.bouche ? 'bouchon' : null }); f.agite = ag; var Vl = f.liquides.reduce(function (s, l) { return s + l.volume; }, 0); f.solides.forEach(function (s) { if (s.type === 'precipite') { s.masse = Math.min(s.masse, 0.015 * Vl + 0.2); if (s.id === 'pbi2') s.paillettes = true; } }); f.barreau = !!(o.sur && S.trouver(o.sur) && T[S.trouver(o.sur).type].appareil === 'agitateur' && f.liquides.length); f.bouche = !!o.bouche; return f; } catch (e) { /* repli */ } }
+    var C0 = window.LBCHIMIE; if (C0 && C0.contenuFX) { try { var ag = o.agite || 0, f = C0.contenuFX(o.contenu, { agite: ag > 0.1, barreau: false, ferme: o.bouche ? 'bouchon' : null }); f.agite = ag; var Vl = f.liquides.reduce(function (s, l) { return s + l.volume; }, 0); f.solides.forEach(function (s) { if (s.type === 'precipite') { s.masse = Math.min(s.masse, 0.015 * Vl + 0.2); if (s.id === 'pbi2') s.paillettes = true; } }); f.barreau = !!(o.sur && S.trouver(o.sur) && T[S.trouver(o.sur).type].appareil === 'agitateur' && f.liquides.length); f.bouche = !!o.bouche; if (o._serpent) f.solides = f.solides.filter(function (s) { return s.id !== 'carbone'; }); return f; } catch (e) { /* repli */ } }
     var c = o.contenu, d = { liquides: [], solides: [], T: c.T, agite: o.agite || 0, barreau: !!(o.sur && S.trouver(o.sur) && T[S.trouver(o.sur).type].appareil === 'agitateur') && T[o.type].vol > 0 && !!c.liquides.length, bouche: !!o.bouche };
     var C = window.LBCHIMIE, asp = null; if (C && C.aspectDe && c.liquides.length) { try { asp = C.aspectDe(c); } catch (e) { asp = null; } }
     var V = LB.contenu.volume(c);
@@ -41,6 +42,7 @@
     // solides : ceux qui ne sont pas dissous (C les distingue dans l'aspect) ; les précipités naissent en nuage puis sédimentent
     var sols = asp ? asp.solides.map(function (s) { return { id: s.id, masse: s.dose * 10, couleur: s.couleur }; }) : c.solides.map(function (s) { return { id: s.id, masse: s.masse, couleur: LB.contenu.reactif(s.id).couleur }; });
     if (!asp) sols = c.solides.map(function (s) { return { id: s.id, masse: s.masse, couleur: LB.contenu.reactif(s.id).couleur }; });
+    if (o._serpent) sols = sols.filter(function (s) { return s.id !== 'carbone'; });   // B : le carbone est la colonne du serpent
     sols.forEach(function (s) { var R = LB.contenu.reactif(s.id), pr = o._precip && o._precip[s.id] != null && S.t - o._precip[s.id] < 200; d.solides.push(Object.assign({ id: s.id, type: pr ? 'precipite' : (R.etat === 'metal' ? 'morceau' : 'poudre'), couleur: s.couleur || R.couleur || '#eeeeee', masse: s.masse }, pr ? { sedimente: 25, paillettes: s.id === 'pbi2' } : {}, R.fx || {})); });
     if (!asp && !c.liquides.length && !c.solides.length) { /* vide */ }
     return d;
@@ -61,7 +63,7 @@
       S.objs.forEach(function (o) {
         var t = T[o.type];
         if (t.appareil === 'bunsen') { // flamme du bec, continue
-          var A = o.etat; if (A.allume && !hBec[o.id]) hBec[o.id] = fx.effet('bec', { x: o.x, y: S.geom(o).y0 + 2, gaz: 1, air: A.air, intensite: 1 }); if (hBec[o.id]) { if (!A.allume) { hBec[o.id].arreter(); delete hBec[o.id]; } else { var sl = S.selDansFlamme ? S.selDansFlamme(o) : null; if (sl && !o.zoomCible && S.zoomer) S.zoomer(o, 1.7, 8); hBec[o.id].regler({ x: o.x, y: S.geom(o).y0 + 2, air: A.air, sel: sl }); } }
+          var A = o.etat; if (A.allume && !hBec[o.id]) hBec[o.id] = fx.effet('bec', { x: o.x, y: S.geom(o).y0 + 2, gaz: 1, air: A.air, intensite: 1, ppc: S.L.pxCm * S.geom(o).k }); if (hBec[o.id]) { if (!A.allume) { hBec[o.id].arreter(); delete hBec[o.id]; } else { var sl = S.selDansFlamme ? S.selDansFlamme(o) : null; if (sl && !o.zoomCible && S.zoomer) S.zoomer(o, 1.7, 8); hBec[o.id].regler({ x: o.x, y: S.geom(o).y0 + 2, air: A.air, sel: sl, ppc: S.L.pxCm * S.geom(o).k }); } }
           return;
         }
         if (t.appareil === 'tesla') {
@@ -79,7 +81,16 @@
       S.dirty = false; fx.etape(dt);
     },
     dessiner: function () { fx.dessiner(); },
-    effet: function (type, p) { p = Object.assign({}, p); if (p.id && !p.cible) { p.cible = p.id; } delete p.id; return fx.effet(type, p); },
+    effet: function (type, p) {
+      p = Object.assign({}, p); if (p.id && !p.cible) { p.cible = p.id; } delete p.id;
+      // B : l'éclat qui accompagne une aluminothermie devient l'effet « thermite » (foyer, fer qui coule) ; le serpent de carbone remplace le tas de charbon
+      var o = p.cible != null ? S.trouver(p.cible) : null, ids = o ? o.contenu.solides.concat(o.contenu.liquides).map(function (x) { return x.id; }) : [];
+      if (type === 'flash' && ids.some(function (i) { return /^(thermite|fe_fondu)$/.test(i); })) { type = 'thermite'; p.duree = Math.max(8, p.duree || 0); }
+      if (type === 'fumee' && ids.some(function (i) { return /^(thermite|fe_fondu)$/.test(i); })) p.debit = Math.min(p.debit == null ? 0.6 : p.debit, 0.12);   // la fumée ne doit pas noyer l'éclat
+      if (type === 'mousse' && p.rigide && o) { o._serpent = true; sigs[o.id] = null; }
+      if (type === 'fumee' && o && o._serpent) p.debit = Math.min(p.debit == null ? 0.6 : p.debit, 0.1);
+      return fx.effet(type, p);
+    },
     infos: function (id) { return recs[id] ? fx.infos(id) : null; },
     verser: function (a, b, q) { return fx.verser(a, b, q); },
     goutte: function (a, b, o) { return fx.goutte(a, b, o); },

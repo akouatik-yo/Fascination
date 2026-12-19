@@ -318,7 +318,7 @@
         var r = rec(p.cible); if (!r) return null;
         if (!p.rigide) return mousseCorde(p, r);
         var id = ++E.uidMousse || (E.uidMousse = 1);
-        var vol = p.volume || 600, duree = p.duree || 3, rCm = clamp(0.3 + vol / 6000, 0.3, 0.6), ppc = r.pxParCm(), rPx = rCm * ppc;
+        var vol = p.volume || 600, duree = Math.min(p.duree || 3, 10), rCm = clamp(0.3 + vol / 6000, 0.3, 0.6), ppc = r.pxParCm(), rPx = rCm * ppc;
         // vue de côté : la mousse d'un volume V couvre à peu près V^(2/3) cm² à l'écran (un tas en 3D vu en projection)
         var aire = 2.2 * Math.pow(vol, 2 / 3), total = Math.min(900, aire / (Math.PI * rCm * rCm)), vP = vol / total, fait = 0, coul = S.lin(p.couleur || '#f4f2ea'), ray = (p.rayures || []).map(S.lin);
         var o = { src: id, push: { dx: 0, dy: 0 } };
@@ -366,7 +366,7 @@
               for (q = 0; q < nM; q++) if (MM.src[q] === id && MM.sortie[q] && MM.y[q] < yb && MM.y[q] > yb - 6 * lc && MM.age[q] < duree + 1) { MM.vx[q] = MM.vx[q] * 0.85 + (axe - MM.x[q]) * 0.02 / Math.max(dt, 0.01) * 0.05; }
             }
             if (p.rigide) { o.push.dy = t < duree ? (vol / Math.max(duree, 0.5)) / (3.14 * Math.pow((r.gx1 - r.gx0) * r.cm / 2, 2)) * ppc * 0.8 : 0; o.push.dx = o.push.dy * lean * 0.3; o.push.amp = o.push.dy * 0.9; o.push.w = 0.9; o.push.ph = o.push.ph || rnd(0, 6.28); }
-            if (p.vapeur || p.rigide) { var top = mousse.plusHaut(id); if (top && t < duree + 4) src({ x: top[0], y: top[1] - rPx, r: rPx * 2, sorte: 0, vy: -40, fumee: 0.35, chaleur: 0.8, couleur: [0.92, 0.92, 0.92] }); }
+            if (p.vapeur && !p.rigide) { var top = mousse.plusHaut(id); if (top && t < duree + 4) src({ x: top[0], y: top[1] - rPx, r: rPx * 2, sorte: 0, vy: -40, fumee: 0.35, chaleur: 0.8, couleur: [0.92, 0.92, 0.92] }); }
             if (t < duree) son('pschitt', 0.7, null, 0.4);
             return t < duree + (p.tenue || 18) + 8 || mousse.compte(id) > 0;
           }
@@ -417,12 +417,13 @@
       bec: function (p) {
         var st = Object.assign({ x: 0, y: 0, gaz: 0.7, air: 1, sel: null, intensite: 1 }, p);
         var o = { bec: st, maj: function (dt, e) {
-          var ppc = E.pxParCm, H = (st.air > 0.5 ? 7 : 11) * ppc * (0.5 + st.gaz * 0.7), sc = st.sel ? S.sel(st.sel) : null;
-          o.dessin = { x: st.x, y: st.y, H: H, W: 1.3 * ppc * (1 + (1 - st.air) * 0.5), gaz: st.gaz * st.intensite, air: clamp(st.air, 0, 1), sel: sc || [0, 0, 0], selK: sc ? S.eclat(st.sel) * 0.9 : 0 };
+          var ppc = st.ppc || E.pxParCm, sc = st.sel ? S.sel(st.sel) : null, H = (st.air > 0.5 ? 7 : 11) * ppc * (0.5 + st.gaz * 0.7) * (sc ? 1.9 : 1);
+          o.dessin = { x: st.x, y: st.y, H: H, W: 1.3 * ppc * (1 + (1 - st.air) * 0.5) * (sc ? 2.4 : 1), gaz: st.gaz * st.intensite, air: clamp(st.air, 0, 1), sel: sc || [0, 0, 0], selK: sc ? S.eclat(st.sel) * 1.3 : 0 };
+          if (sc) { E.extraAdd.push([st.x, st.y - H * 0.45, H * 0.16, 4, 0, H * 0.3, sc[0], sc[1], sc[2], 0.3]); E.ebloui += 0.08; }
           src({ x: st.x, y: st.y - H * 0.9, r: Math.max(4, ppc * 1.2), sorte: 2, vy: -60, chaleur: 1.4 * st.gaz });
           var c = sc ? sc : st.air > 0.5 ? [0.35, 0.5, 1] : [1, 0.6, 0.22];
-          lum(st.x, st.y - H * 0.5, 9 * ppc, c, (st.air > 0.5 && !sc ? 0.35 : 1.1) * st.gaz);
-          if (sc && Math.random() < dt * 25) parts.ajouter({ x: st.x + rnd(-0.4, 0.4) * ppc, y: st.y - H * rnd(0.2, 0.7), vx: rnd(-10, 10), vy: -rnd(60, 140), vie: rnd(0.08, 0.2), taille: 1.2, sorte: 0, c: sc, k: 2.5, grav: -0.05 });
+          lum(st.x, st.y - H * 0.5, (sc ? 12 : 9) * ppc, c, (st.air > 0.5 && !sc ? 0.35 : sc ? 1.4 : 1.1) * st.gaz);
+          if (sc && Math.random() < dt * 40) parts.ajouter({ x: st.x + rnd(-0.5, 0.5) * ppc, y: st.y - H * rnd(0.15, 0.75), vx: rnd(-10, 10), vy: -rnd(80, 180), vie: rnd(0.1, 0.25), taille: 1.6, sorte: 0, c: sc, k: 3.5, grav: -0.05 });
           son('souffle', 0.12 * st.gaz, st.x, 2.5);
           return true;
         }, regler: function (q) { Object.assign(st, q); } };
@@ -493,17 +494,18 @@
             for (var i = 0, n = Math.floor(dt * 420 * k + Math.random()); i < n; i++) { var a = -Math.PI / 2 + rnd(-0.7, 0.7), v = rnd(0.4, 1) * 600 * ppc / 10; parts.ajouter({ x: l.x + rnd(-0.3, 0.3) * (l.w || 20), y: l.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vie: rnd(0.6, 1.6), taille: rnd(1.3, 2.3), sorte: 0, k: 2.6, temp: rnd(2800, 3400), refroid: 600, frein: 0.4, grav: 0.8, rebond: 0.4 }); }
             // gouttes de fer fondu (lueurs épaisses qui tombent et refroidissent lentement)
             for (i = 0, n = Math.floor(dt * 40 * k + Math.random()); i < n; i++) parts.ajouter({ x: f.x + rnd(-0.4, 0.4) * ppc, y: f.y + 2, vx: rnd(-15, 15), vy: rnd(20, 80), vie: rnd(1.5, 3), taille: rnd(0.25, 0.45) * ppc, sorte: 0, temp: 3000, refroid: 160, frein: 0.2, grav: 1, rebond: 0.05, etire: 0.4 });
-            src({ x: l.x, y: l.y - 0.5 * ppc, r: (l.w || 2 * ppc) * 0.5, sorte: 4, vy: -140 * ppc / 10, chaleur: 6 * k, combustible: 0, fumee: 16 * k, couleur: [0.85, 0.84, 0.82] });
+            src({ x: l.x, y: l.y - 0.5 * ppc, r: (l.w || 2 * ppc) * 0.4, sorte: 4, vy: -140 * ppc / 10, chaleur: 6 * k, combustible: 0, fumee: 2 * k, couleur: [0.85, 0.84, 0.82] });
             if (l.r) l.r.lumi = { c: [1, 0.75, 0.45], k: 5 * k * env, montee: 0.01, descente: 1, t: 1, env: 1 };
             if (E.sol != null) { flaq = flaq || { x: f.x, r: 0.5 * ppc, T: 3000 }; flaq.r = Math.min(4 * ppc, flaq.r + dt * 0.5 * ppc); flaq.T = 3000; }
             son('crepite', 0.9, l.x, 0.12);
           }
           if (flaq) { flaq.T = Math.max(900, flaq.T - dt * (on ? 0 : 150)); var cc = [0, 0, 0]; LBFX._corpsNoir(flaq.T, cc); E.extraAdd.push([flaq.x, E.sol - 1, flaq.r * 0.22, 4, flaq.r * 1.6, 0, cc[0], cc[1], cc[2], 1.4]); }
           // le foyer : un cœur blanc éblouissant dans la poudre, au fond
-          var fy = f.y - 1.2 * ppc;
-          E.extraAdd.push([f.x, fy, 1.6 * ppc, 4, 0, 0, 1, 0.92, 0.8, 14 * env * k]); E.extraAdd.push([f.x, fy, 4.5 * ppc, 4, 0, 0, 1, 0.6, 0.25, 1.5 * env * k]);
-          lum(f.x, fy, 30 * ppc, [1, 0.82, 0.6], 8 * env * k);
-          E.ebloui += 1.6 * env * k;   // l'œil (la caméra) se ferme : le reste de la pièce s'assombrit
+          var opaque = l.r && (l.r.spec.verre === 'opaque' || (l.r.H - l.r.y1) < 0 || (l.r.y1 - l.r.y0) * l.r.cm < 4), fx0 = opaque ? l.x : f.x, fy = opaque ? l.y - 0.9 * ppc : f.y - 1.2 * ppc;
+          E.extraAdd.push([fx0, fy, 2 * ppc, 4, 0, 0, 1, 0.92, 0.8, 16 * env * k]); E.extraAdd.push([fx0, fy, 6 * ppc, 4, 0, 0, 1, 0.6, 0.25, 1.8 * env * k]);
+          lum(fx0, fy, 30 * ppc, [1, 0.82, 0.6], 8 * env * k);
+          if (on) E.flash = Math.max(E.flash, 0.12 * Math.random() * env);
+          E.ebloui += 2 * env * k;   // l'œil (la caméra) se ferme : le reste de la pièce s'assombrit
           if (!on && l.r) l.r.lumi = null;
           return t < d + 8;
         } };

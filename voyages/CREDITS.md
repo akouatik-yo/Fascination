@@ -326,3 +326,8 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 18-19/12/2026) : 177 images embarquées (167 en style peint pour la boutique, 10 photos de maquettes pour les entrées de modules en diorama), 3 reprises, et 14 essais de style non embarqués. Post-traitement de l'atelier : agrandissement ×2 des plaques, détourage, WebP. Originaux gardés au scratchpad.
 - Modules sertis : crédits propres à chaque module (sections ci-dessus), dont arena.ai pour les modules issus de duels.
 - Police manuscrite des notes : Patrick Hand (Patrick Wagesreiter), SIL Open Font License 1.1, sous-ensemble latin embarqué (`boutique/polices/`, licence `LICENCE-PatrickHand-OFL.txt`).
+
+## Microcosmes (19/12/2026)
+- Module d'origine (« Laboratoire de l'infiniment petit ») issu de duels arena.ai : crédit arena.ai dans l'application.
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 58 générations (5 appareils, 11 êtres vivants, 30 lames et 2 fonds, 6 sujets de loupe, 4 objets du tiroir), détourées et converties en WebP. Photos de l'archive d'origine gardées pour les vues non refaites ; 38 liens vers des photos sous droits retirés.
+- Notices relues (90) ; cellules HeLa : nom de la donneuse gardé avec une phrase de contexte.

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#14110d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Microcosmes</title>
+    <!-- Microcosmes (Voyages). Sources séparées, scripts classiques : s'ouvre aussi en file://.
+         Le fichier autonome microcosmes-autonome.html se reconstruit par « node construire.mjs ».
+         Les fichiers marqués data-facultatif (échantillons, vivants, images) peuvent manquer : le poste marche avec les scènes d'essai. -->
+    <link rel="stylesheet" href="mc.css" />
+  </head>
+  <body>
+    <div id="mc">
+      <div id="salle"></div>
+      <div id="poste" hidden>
+        <div class="barre">
+          <button class="btn rond" id="b-retour" aria-label="Retour aux appareils">&#8592;</button>
+          <div class="titre" id="t-titre"></div>
+          <button class="btn" id="b-fiche">Fiche</button>
+          <button class="btn rond" id="b-son" aria-label="Son" aria-pressed="true">&#9835;</button>
+        </div>
+        <div class="zone-champ">
+          <div id="oculaire"><canvas id="gpu"></canvas><canvas id="viv"></canvas><canvas id="trait"></canvas><div class="coin hg" id="c-hg"></div><div class="coin hd" id="c-hd"></div></div>
+          <div class="note" id="note" hidden></div>
+          <div class="outils-champ" id="outils-champ">
+            <button class="btn" id="b-lent" hidden>Vrai &#9656; ralenti</button>
+            <button class="btn" id="b-mesure">Mesurer</button>
+            <button class="btn" id="b-photo">Photo</button>
+          </div>
+        </div>
+        <section id="appareil"></section>
+        <div id="tiroir"><div class="titre-t">Tiroir</div><div id="lames"></div></div>
+      </div>
+      <dialog id="fiche"></dialog>
+    </div>
+    <script src="../son/sortie.js"></script>
+    <script src="mc-glsl.js"></script>
+    <script src="mc-optique.js"></script>
+    <script src="mc-son.js"></script>
+    <script src="mc-pieces.js"></script>
+    <script src="../echantillon/echantillon.js" data-facultatif></script>
+    <script src="../echantillon/especes.js" data-facultatif></script>
+    <script src="mc-vivant.js" data-facultatif></script>
+    <script src="mc-scenes.js" data-facultatif></script>
+    <script src="mc-audela.js" data-facultatif></script>
+    <script src="mc-images.js" data-facultatif></script>
+    <script src="mc-appareils.js" data-facultatif></script>
+    <script src="mc-essai.js"></script>
+    <script src="mc-coquille.js"></script>
+    <script src="mc-stereo.js"></script>
+    <script src="mc-droit.js"></script>
+    <script src="mc-inverse.js"></script>
+    <script src="mc-meb.js"></script>
+    <script src="mc-met.js"></script>
+    <script src="mc-modeles.js" data-facultatif></script>
+    <script src="mc-demarrer.js"></script>
+  </body>
+</html>

@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 18/12/2026 23:44 (Paris)
+maj : 19/12/2026 19:41 (Paris)
 
 ## 1. En cours maintenant
 - **19/12 19 h : APK v3 livré** (trois passes faites dans l'ordre demandé). Aucun agent en cours ; attendre les essais du commanditaire.. Avant : (scratchpad `chimie/`, BRIEF.md) : A coquille/décors/gestes = a041b0a1ae170783b ; B moteur des réactions (Opus) = a875410e9ac8cab82 ; C chimie/expériences = a077263a2557c88ef. Ensuite si quota : passe photoréalisme des moisissures ; APK sur demande.
@@ -36,6 +36,9 @@ maj : 18/12/2026 23:44 (Paris)
 | Aquarêve | `briques/aquareve` | 27 pages peintes en direct, Prisme (lumière, régie, musique), motifs, Mon tableau, peintre qui parle, rivière | non essayé sur tablette ; son non écouté ; capteur et MIDI non essayés |
 | Refuge vivant | `briques/refuge` | deux villages 3D en coupe (grès, terriers) + Refuge ; fourrure 3 niveaux ; fusion N → 1 + N − 1 petits ; société, rites, découvertes ; langue écoutée seulement ; interface enfant | non essayé sur tablette ; son non écouté ; festin (rebonds, roulade) jamais vu en image ; écran noir une fois en 1280 (non reproduit) ; création d'un village ~5 s en rendu logiciel |
 | Microcosmes | `briques/microcosmes` + `briques/echantillon` | 6 postes (loupe, droit, inversé, MEB, MET, Au-delà), optique physique unique, pièces manipulables, vivants à vraie vitesse + ralenti, fluo réelle, 47 scènes, 90 notices | non essayé sur tablette ; son non écouté ; cultures fixes (futur module cultures) ; pas de voyage automatique ni de carnet |
+| Boutique (écrin) | `boutique/` + `outils/app/` | 12 lieux peints, 31 recoins, ~330 détails, animations, carnet, clé étoile, porte à 7 serrures ; toucher un module = zoom + note manuscrite + bouton Entrer ; 14 entrées + Microcosmes, Cultures, Laboratoire éveillés ; 16 futurs endormis ; APK v3 (112 Mo, clé d'essai /root/.voyages-cle/) | non essayé sur appareil ; mémoire pire cas à remesurer ; son non écouté |
+| Cultures | `briques/cultures` | moisissures sur 8 supports (12 espèces, rendu photoréaliste en 3 passes), cellules vivantes (cicatrisation, neurones, cœur, levures), bactéries sur gélose (stries, antibiogramme), pont échantillon | moisissures encore loin d'une photo (tiges trop régulières, auréoles discrètes) ; non essayé sur tablette |
+| Laboratoire | `briques/laboratoire` | labo sérieux, savant fou, cuisine ; gestes au doigt ; 118 réactifs, 71 règles, 46 expériences dont 15 à la maison ; moteur des réactions (lb-fx) ; lames et ensemencements vers Microcosmes et Cultures | non essayé sur tablette ; mousse stylisée ; serpent grisâtre après 9 s ; gestes réels et passage entre modules non vérifiés |
 | Astéria II (lot 6) | `briques/asteria` | livré : 29 destinations, interface unique, cadres et instruments générés, cartes de Nyx, nébuleuses préservées, 14,6 Mo | non essayé sur tablette ; son non écouté ; tirage commun adopté par aucune scène |
 
 ## 3. Attendu du commanditaire

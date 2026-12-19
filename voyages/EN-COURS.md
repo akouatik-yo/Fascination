@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 20/12/2026 00:01 (Paris)
+maj : 20/12/2026 00:36 (Paris)
 
 ## 1. En cours maintenant
+- **20/12/2026 00:36 : Fourmilière, réalisation lancée** (`briques/fourmiliere/`, brief `fourmis/BRIEF-REAL.md`, plan `fourmis/PLAN.md`) : agent 1 moteur et rendu (Opus élevé) = a729049ad7ea1cb97 ; agent 2 coquille, scènes, atlas, son, intégration (Sonnet élevé) = a523438df9af6b50b. Choix : anatomie v0 + noir lustré v1 ; jour doré par défaut, nuit des phéromones et néon (v7, refait) gardés ; terrains européen + tropical + « rencontres » mélangé. 23 images en cours (10 planches + 13 seules ; `codex/images/fourmis/`, sortie `images/fourmis/`).
 - **20/12/2026 00:01 : Fourmis reçues** (10 archives v0–v9 au scratchpad `fourmis/zips/` et `extrait/`). Demande : unifier le meilleur de chaque version et de Fascinations (`app/js/machines/s-fourmis.js` sur main, dont le grand terrain extérieur : recherche de nourriture, rencontres entre espèces) ; garder les fourmis de la première manche ; refaire décors et rendus au niveau d'Arachnofolies ; vues de dessus et en coupe. Analyse lancée (Sonnet élevé, brief `fourmis/BRIEF-ANALYSE.md`, agent adbe0b94a91a2ee78).
 - **19/12/2026 23:48 : Mycélium jugé « somptueux » par le commanditaire** ; APK du module seul livré (`le-mycelium.apk`, 1 Mo, identifiant app.voyages.mycelium, s'installe à côté de Voyages). Aucun agent en cours. Prochain : le module suivant, après compactage.
 - **19/12/2026 23:39 : Le Mycélium livré** (autonome 0,74 Mo poussé ; moteur d'Opus, interface et scènes de Sonnet ; bords droits corrigés ; texture de hêtre spalté générée). Aucun agent en cours. Pas d'APK (consigne du soir).

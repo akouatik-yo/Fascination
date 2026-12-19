@@ -345,3 +345,9 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Module d'origine (« Le Hérisson liquide ») issu de duels arena.ai : crédit arena.ai dans l'application (aide, section Crédits). WebGL 2 écrit à la main, sans bibliothèque.
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 3 générations — labo caché de nuit et au matin (panoramas servant aux reflets du liquide et de la coupelle), plateau d'établi en chêne sombre. Post-traitement de l'atelier : raccord des bords, WebP (qualité 82-84). Originaux gardés au scratchpad.
 - Script de mesure Cloudflare présent dans le fichier reçu (trace de la page d'export) : retiré.
+
+## Le Mycélium (19/12/2026)
+- Hyphes : moteur de l'atelier d'après le mycélium de la page d'accueil de legeekdesbois.fr (même auteur que le commanditaire, GPL v3) ; ronds de sorcières, forêt souterraine et `fk.js` repris du module de Fascinations, avec leurs références (Fleming 1928, Simard et coll. 1997, Kiers et coll. 2011, Karst et coll. 2023).
+- Huit archives de duels arena.ai et leur unification « Mycorhize » (faite par un autre outil) : Souche, décor de la clairière, spectacle de la Rêverie, expériences des ronds, comportements et palettes de la Dentelle vivante, et six images de lieux générées lors des duels (crédit arena.ai dans l'application, aide du module).
+- Image générée par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 1 génération, texture de hêtre spalté de la Souche. Post-traitement : raccord des bords, WebP (qualité 84). Original gardé au scratchpad.
+- Aucune bibliothèque tierce.

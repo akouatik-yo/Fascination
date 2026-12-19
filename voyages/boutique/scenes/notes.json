@@ -81,7 +81,10 @@
     "texte": "Il dort encore… Le stand est fermé, mais les cibles ont l'air impatientes."
   },
   "futur:mycelium": {
-    "texte": "Il dort encore… Sous la terre, de longs fils blancs se cherchent déjà."
+    "texte": "Une spore germe dans le noir, et ses fils se ramifient, se rejoignent, se disputent le terrain. Passe en plein écran, pose l'appareil et reviens dans dix minutes : l'écran a moisi. Il y a aussi des ronds de sorcières, une forêt souterraine, une souche et une clairière de rêve.",
+    "ouvre": "mycelium",
+    "titre": "Le Mycélium",
+    "retour": "haut-gauche"
   },
   "futur:fourmiliere": {
     "texte": "Il dort encore… Chut ! On entend des petits pas dans le noir."

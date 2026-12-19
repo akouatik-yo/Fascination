@@ -491,3 +491,8 @@ Simulateur de créatures à fourrure sans organes ni membres, en micro-société
 - **Langue et son** (`rf-langue.js`, `rf-voix.js`, `rf-son.js`) : langue de couinements, soupirs, ronrons et grognements, 42 mots, grammaire minimale, dérive cumulative par village ; voix à la taille ; ambiances ; branché sur `son/sortie.js`. Aucune traduction affichée.
 - **Interface** (`index.html`, `rf-interface.js`, `rf-carnet.js`, `rf-etat.js`, `rf-outils.js`) : interface enfant à pictogrammes, carnet (chronique, arbre des fusions, coutumes en images, trouvailles), coin des grands, sauvegarde v4 avec migration.
 - Assemblage : `node construire.mjs` (et `--images` pour régénérer `rf-images.js`).
+
+## Le Mycélium (`briques/mycelium/`, 19/12/2026)
+- `moteur/` : moteur de colonisation réutilisable (`window.MYC` : `creer`, `pas`, `dessiner`, `semer`, `nourrir`, `tracer`, `gratter`, `onde`, `regler`, `etat`, `redimensionner`, `photo`, `exporter`/`importer`, événements). Pointes simulées sur le processeur, accumulation persistante en flottant 16 bits + âge par pixel, courbe de couverture `cible(t)` (plein écran à `duree`), coût par image constant (mesuré de 1 à 20 min en rendu logiciel), bords en miroir, trois ambiances. Banc : `moteur/myc-banc.html`.
+- Scènes 2D à interface commune `(env) → {frame, down, move, up, ui}` (ronds de sorcières, forêt souterraine, souche spaltée avec placages, rêverie et son spectacle de 13 min 30) ; `construire.mjs --brancher` produit l'autonome.
+- Réutilisable : le moteur pour Cultures (moisissures), la boutique (mur moisi), toute expérience de croissance ; le décor de clairière et son spectacle.

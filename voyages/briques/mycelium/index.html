@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Le Mycélium</title>
+<!--
+  LE MYCÉLIUM — six lieux, un même noir.
+  Colonisation (l'écran qui moisit), combat des champignons, ronds de sorcières, forêt souterraine, souche, rêverie.
+  Fichier sans réseau, ouvrable en file://. Le moteur (dossier moteur/) dessine la colonisation, le combat et la rêverie ;
+  les scènes scene-*.js sont des machines 2D à l'interface commune (voir NOTES.md).
+  Inspiration : la page d'accueil de legeekdesbois.fr pour les hyphes ; Fascinations pour les ronds et la forêt.
+-->
+<style>
+  :root{
+    --bg:#000; --panel:rgba(8,13,9,.76); --panel-border:rgba(190,227,58,.14);
+    --text:#eef3e6; --dim:#9fb097; --faint:#5f6e5a;
+    --accent:#bee33a; --accent2:#7fd35a; --danger:#ff8f6b;
+    --radius:18px; --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);overscroll-behavior:none;
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif}
+  #stage{position:fixed;inset:0;touch-action:none;cursor:crosshair;background:#000}
+  #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #decor{display:none}
+  body.avec-decor #decor{display:block}
+  body.avec-decor #stage canvas.myc{mix-blend-mode:screen}
+  #s2d{display:none}
+  body.mode-2d #s2d{display:block}
+  /* vitre d'écran (option) : reflet, poussière, trame fine, par-dessus tout */
+  #vitre{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;
+    background:radial-gradient(ellipse 60% 40% at 18% 12%,rgba(180,210,255,.07),transparent 70%),
+      repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),
+      radial-gradient(ellipse 130% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.5) 100%)}
+  body.vitre #vitre{display:block}
+  #vitre::after{content:"";position:absolute;inset:0;opacity:.5;
+    background:radial-gradient(circle at 70% 78%,rgba(255,255,255,.05) 0 1.5px,transparent 2px),radial-gradient(circle at 32% 64%,rgba(255,255,255,.04) 0 1px,transparent 2px),radial-gradient(ellipse 14% 6% at 80% 85%,rgba(255,255,255,.05),transparent)}
+
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:flex-start;justify-content:space-between;
+    padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;pointer-events:none;transition:opacity .5s,transform .5s}
+  #brand{pointer-events:auto}
+  #brand h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+  #brand h1 .thin{font-weight:300;color:var(--dim)}
+  #brand p{margin:3px 0 0;font-size:11.5px;color:var(--dim);letter-spacing:.05em}
+  #pill{display:none;align-items:center;gap:8px;margin-top:8px;padding:6px 12px;border-radius:99px;background:var(--panel);
+    border:1px solid var(--panel-border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;font-variant-numeric:tabular-nums}
+  body.mode-myc #pill{display:inline-flex}
+  #pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+  #topRight{pointer-events:auto;display:flex;gap:8px;margin-left:auto}
+  body:not(.embarque) #topLeftSpacer{display:none}
+  .iconBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--panel-border);background:var(--panel);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--text);font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit}
+  .iconBtn:active{transform:scale(.93)}
+  body.embarque #btnFull, body.embarque #brand{display:none}
+  body.embarque #topbar{padding-left:64px}  /* le bouton retour de la boutique est en haut à gauche */
+  #topInfo{display:flex;flex-direction:column;align-items:flex-start}
+
+  #panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--safe-b));z-index:10;width:min(1060px,calc(100vw - 20px));
+    background:var(--panel);border:1px solid var(--panel-border);border-radius:var(--radius);backdrop-filter:blur(20px) saturate(1.2);-webkit-backdrop-filter:blur(20px) saturate(1.2);
+    padding:10px 14px 12px;transition:opacity .5s,transform .5s;max-height:50vh;overflow-y:auto}
+  #tabs{display:flex;gap:4px;flex-wrap:wrap}
+  #tabs button{border:0;background:transparent;color:var(--dim);padding:10px 14px;font-size:13.5px;font-family:inherit;cursor:pointer;min-height:44px;border-radius:12px;letter-spacing:.02em}
+  #tabs button.active{color:var(--text);background:rgba(190,227,58,.12)}
+  body.panel-ferme #tabs button.active{background:transparent;color:var(--dim)}
+  .tabPage{display:none}
+  .tabPage.on{display:block;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
+  body.panel-ferme .tabPage.on{display:none}
+  .groupLabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);margin:2px 0 7px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+  .chip{border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--dim);border-radius:99px;padding:9px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:40px}
+  .chip.active{color:#0a1204;background:var(--accent);border-color:var(--accent);font-weight:600}
+  .chip:active{transform:scale(.96)}
+  .smallBtn{border:1px solid var(--panel-border);background:rgba(255,255,255,.05);color:var(--text);border-radius:12px;padding:10px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:44px}
+  .smallBtn.hot{border-color:var(--accent);color:var(--accent);box-shadow:0 0 14px rgba(190,227,58,.25)}
+  .smallBtn:active{transform:scale(.96)}
+  .btnRow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .tgl{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;min-height:44px;padding:4px 2px;border:0;background:none;color:var(--text);font-family:inherit;font-size:13px;text-align:left}
+  .tgl .sw{width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.13);position:relative;transition:background .2s;flex:none}
+  .tgl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+  .tgl.on .sw{background:var(--accent)}
+  .tgl.on .sw::after{left:23px}
+  .opts2{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 22px}
+  .ctl{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+  .ctl label{font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--dim);display:flex;justify-content:space-between;gap:8px}
+  .ctl label output{color:var(--text);letter-spacing:0;text-transform:none;font-size:11px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent),rgba(255,255,255,.18))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.35);margin-top:-10px}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.35)}
+  .note{font-size:12px;line-height:1.5;color:var(--dim);margin:2px 0 10px;max-width:70ch}
+  .secLab{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:8px 0 6px}
+  .barUi{margin-bottom:8px}.barUi .h{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-bottom:3px}
+  .barUi .tr{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.barUi .tr div{height:100%}
+  #lieux{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+  .carte{position:relative;border:1px solid var(--panel-border);border-radius:14px;overflow:hidden;min-height:96px;cursor:pointer;background:#000 center/cover;color:var(--text);font-family:inherit;text-align:left;padding:0}
+  .carte::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.82))}
+  .carte span{position:absolute;left:10px;right:8px;bottom:8px;font-size:13px;font-weight:600;line-height:1.2}
+  .carte small{display:block;font-weight:400;font-size:11px;color:var(--dim);margin-top:2px}
+  .carte.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  #showPanel{position:fixed;right:14px;bottom:calc(14px + var(--safe-b));z-index:11;display:none}
+  body.ui-hidden #topbar, body.ui-hidden #panel{opacity:0;pointer-events:none}
+  body.ui-hidden #showPanel{display:flex;opacity:.35}
+  #hint{position:fixed;left:50%;bottom:calc(170px + var(--safe-b));transform:translateX(-50%);z-index:9;background:rgba(5,9,6,.74);border:1px solid var(--panel-border);color:var(--text);
+    padding:9px 16px;border-radius:99px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .5s;max-width:92vw;text-align:center}
+  #hint.show{opacity:1}
+  #diag{position:fixed;left:10px;top:70px;z-index:12;font:11px/1.5 ui-monospace,Menlo,monospace;color:#bee33a;background:rgba(0,0,0,.6);padding:6px 9px;border-radius:8px;display:none;white-space:pre-wrap;max-width:90vw}
+  body.diag #diag{display:block}
+  #help{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:16px}
+  #help.show{display:flex}
+  #helpCard{max-width:640px;max-height:88vh;overflow-y:auto;background:#0a100b;border:1px solid var(--panel-border);border-radius:20px;padding:22px 24px;font-size:14px;line-height:1.55}
+  #helpCard h2{margin:0 0 8px;font-size:20px;letter-spacing:.06em}#helpCard h3{margin:18px 0 4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+  #helpCard ul{margin:4px 0;padding-left:20px}#helpCard p{margin:6px 0}.closeRow{margin-top:16px;text-align:right}
+  @media (max-width:760px){ #panel{padding:8px 10px 10px} .tabPage.on{max-height:none} }
+</style>
+</head>
+<body class="mode-myc">
+<div id="stage">
+  <canvas id="decor"></canvas>
+  <canvas id="s2d"></canvas>
+</div>
+<div id="vitre"></div>
+
+<header id="topbar">
+  <div id="topInfo">
+    <div id="brand"><h1>Le <span class="thin">Mycélium</span></h1><p id="lieuNom">La colonisation</p></div>
+    <div id="pill"><i class="dot"></i><span id="pillTxt">0 % · 0 s</span></div>
+  </div>
+  <div id="topRight">
+    <button class="iconBtn" id="btnHelp" title="Aide" aria-label="Aide">?</button>
+    <button class="iconBtn" id="btnFull" title="Plein écran" aria-label="Plein écran"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+</header>
+
+<section id="panel" aria-label="Panneau de contrôle">
+  <div id="tabs" role="tablist">
+    <button data-tab="colonie" class="active">Colonie</button>
+    <button data-tab="lieux">Lieux</button>
+    <button data-tab="couleurs">Couleurs</button>
+    <button data-tab="options">Options</button>
+  </div>
+  <div class="tabPage" data-page="colonie" id="pgColonie">
+    <div id="outilsBox"><div class="groupLabel">Geste</div><div class="chips" id="outilsChips"></div></div>
+    <div id="especesBox"><div class="groupLabel">Champignon à semer</div><div class="chips" id="especesChips"></div></div>
+    <div class="btnRow" id="actionsRow"></div>
+    <div id="sceneUi"></div>
+  </div>
+  <div class="tabPage" data-page="lieux"><div id="lieux"></div></div>
+  <div class="tabPage" data-page="couleurs" id="pgCouleurs">
+    <div id="ambBox"><div class="groupLabel">Ambiance</div><div class="chips" id="ambChips">
+      <button class="chip" data-amb="foret">Forêt</button><button class="chip" data-amb="naturel">Naturel</button><button class="chip" data-amb="reverie">Rêverie</button></div></div>
+    <div id="tempsBox"><div class="groupLabel">Vitesse du temps</div><div class="chips" id="vitChips">
+      <button class="chip" data-vit="0.5">×½</button><button class="chip active" data-vit="1">×1</button><button class="chip" data-vit="4">×4</button><button class="chip" data-vit="16">×16</button></div>
+    <div class="groupLabel">Durée de la colonisation complète</div><div class="chips" id="durChips">
+      <button class="chip" data-dur="180">3 min</button><button class="chip active" data-dur="600">10 min</button><button class="chip" data-dur="1800">30 min</button></div></div>
+    <button class="tgl" id="tVitre"><span class="sw"></span><span>Vitre d’écran (reflet, poussière)</span></button>
+    <p class="note" id="ambNote"></p>
+  </div>
+  <div class="tabPage" data-page="options">
+    <button class="tgl" id="tSound"><span class="sw"></span><span>Son</span></button>
+    <button class="tgl" id="tVeille"><span class="sw"></span><span>Garder l’écran allumé (veille)</span></button>
+    <div class="groupLabel">Qualité graphique</div>
+    <div class="chips" id="qualChips"><button class="chip active" data-q="auto">Auto</button><button class="chip" data-q="haute">Haute</button><button class="chip" data-q="moyenne">Moyenne</button><button class="chip" data-q="basse">Basse</button></div>
+    <div class="btnRow"><button class="smallBtn" id="btnPhoto">Prendre une photo</button><button class="smallBtn" id="btnFull2">Plein écran</button><button class="smallBtn" id="btnRenaissance">Renaissance</button></div>
+    <button class="tgl" id="tDiag"><span class="sw"></span><span>Diagnostic (cadence, erreurs)</span></button>
+    <p class="note">Le plein écran est fait pour ça : lance-le, pose l’appareil et reviens dix minutes plus tard. L’interface s’efface après quelques secondes ; touche l’écran pour la faire revenir.</p>
+    <button class="smallBtn" id="btnAbout">À propos et crédits</button>
+  </div>
+</section>
+<button class="iconBtn" id="showPanel" title="Afficher l'interface" aria-label="Afficher l'interface">☰</button>
+<div id="hint"></div>
+<div id="diag"></div>
+
+<div id="help" role="dialog" aria-modal="true" aria-label="Aide">
+  <div id="helpCard">
+    <h2>Le Mycélium</h2>
+    <p>Sous nos pieds, des champignons tissent des réseaux de filaments minuscules, les <strong>hyphes</strong>. Leur ensemble s’appelle un <strong>mycélium</strong> : c’est le vrai corps du champignon, le chapeau que l’on cueille n’en est que le fruit. Ici, tu le regardes grandir, se battre, s’associer et vieillir.</p>
+    <h3>Les lieux</h3>
+    <ul>
+      <li><strong>La colonisation</strong> : une spore germe, les filaments se ramifient, se rejoignent et finissent par couvrir tout l’écran en une dizaine de minutes. Ensuite il reste moisi et continue de vieillir : le vert vire à l’ocre, au brun, avec des taches et de la poudre de spores. Aucune remise à zéro automatique : le bouton « Renaissance » (Options) repart d’une spore.</li>
+      <li><strong>Le combat</strong> : quatre champignons se disputent le terrain. Le Mucor s’arrête au contact ; le Laccaria échange avec ses voisins ; le Penicillium fuit et diffuse son antibiotique (c’est ce qui a mené à la pénicilline, Fleming, 1928) ; le Fusarium attaque les autres.</li>
+      <li><strong>Les ronds de sorcières</strong> : une prairie vue du ciel, en années accélérées. Le champignon s’étale en cercle depuis une spore, épuise le sol derrière lui et laisse un anneau.</li>
+      <li><strong>La forêt souterraine</strong> : des arbres reliés par leur champignon, qui leur apporte phosphore et azote contre du sucre (Simard 1997 ; Kiers 2011 ; Karst 2023).</li>
+      <li><strong>La souche</strong> : une coupe dans le bois, où deux champignons tracent des lignes noires aux frontières de leurs territoires.</li>
+      <li><strong>La rêverie</strong> : une clairière nocturne où le mycélium devient lumière. Un spectacle de 13 min 30 en onze chapitres y est proposé.</li>
+    </ul>
+    <h3>Les gestes</h3>
+    <ul>
+      <li><strong>Semer</strong> : touche pour poser une spore. <strong>Nourrir</strong> : une goutte de nourriture. <strong>Tracer</strong> : un sillon que les filaments ne traversent pas. <strong>Gratter</strong> : efface le mycélium sous ton doigt. <strong>Onde</strong> : une impulsion lumineuse qui court le long des filaments.</li>
+      <li>Les autres lieux ont leurs gestes propres, expliqués dans l’onglet Colonie.</li>
+      <li>Touche l’onglet ouvert pour replier le panneau.</li>
+    </ul>
+    <h3>Petit glossaire</h3>
+    <ul><li><strong>Hyphe</strong> : un filament de champignon, plus fin qu’un cheveu. <strong>Anastomose</strong> : deux hyphes qui se rejoignent et fusionnent. <strong>Sporulation</strong> : la fabrication de spores, les « graines » du champignon.</li></ul>
+    <h3>Crédits</h3>
+    <p>Hyphes d’après le mycélium de la page d’accueil de legeekdesbois.fr. Ronds de sorcières et forêt souterraine repris du module de Fascinations. Expériences, Souche, Rêverie et images des lieux issues de duels sur arena.ai, reprises et enrichies par l’atelier de Voyages ; texture du bois de la Souche générée par IA.
+       Références : Fleming (1928), Simard et coll. (1997), Kiers et coll. (2011), Karst et coll. (2023).</p>
+    <div class="closeRow"><button class="smallBtn" id="btnCloseHelp">Fermer</button></div>
+  </div>
+</div>
+
+<!--MOTEUR-->
+<script src="moteur/myc-glsl.js"></script>
+<script src="moteur/myc-sim.js"></script>
+<script src="moteur/myc-rendu.js"></script>
+<!--/MOTEUR-->
+<script src="fk.js"></script>
+<script src="scene-ronds.js"></script>
+<script src="scene-reseau.js"></script>
+<script src="scene-souche.js"></script>
+<script src="scene-reverie.js"></script>
+<script>
+(function () {
+'use strict';
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const EMBARQUE = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+if (EMBARQUE) document.body.classList.add('embarque');
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* rien */ } } };
+
+/* ───────── les lieux ───────── */
+const OUTILS = { semer: 'Semer', nourrir: 'Nourrir', tracer: 'Tracer', gratter: 'Gratter', onde: 'Onde', arroser: 'Arroser', ombrer: 'Ombrer' };
+const AIDE = { semer: 'Touche pour poser une spore.', nourrir: 'Touche pour verser de la nourriture.', tracer: 'Glisse pour tracer un sillon que les filaments ne traversent pas.', gratter: 'Glisse pour effacer le mycélium sous ton doigt.', onde: 'Touche le réseau pour lancer une impulsion lumineuse.', arroser: 'Touche pour faire pleuvoir.', ombrer: 'Touche un arbre pour le mettre à l’ombre.' };
+const LIEUX = {
+  colonisation: { nom: 'La colonisation', court: 'Colonisation', img: 'dentelle', type: 'myc', mode: 'colonisation', amb: 'foret', duree: 600, outils: ['semer', 'nourrir', 'tracer', 'gratter', 'onde'], sous: 'l’écran qui moisit',
+    texte: 'Une spore germe, les filaments se ramifient et finissent par couvrir tout l’écran. Passe en plein écran et reviens dans dix minutes.' },
+  combat: { nom: 'Le combat', court: 'Combat', img: 'humus', type: 'myc', mode: 'combat', amb: 'naturel', duree: 600, outils: ['semer', 'nourrir', 'tracer', 'gratter', 'onde'], especes: true, sous: 'quatre champignons, un terrain',
+    texte: 'Choisis un champignon, sème-le près des autres et regarde qui gagne le terrain. Un sillon tracé arrête les filaments.' },
+  prairie: { nom: 'Les ronds de sorcières', court: 'Prairie', img: 'prairie', type: '2d', fab: 'ronds', outils: ['semer', 'nourrir', 'tracer', 'gratter', 'arroser'], sous: 'une prairie, des années accélérées' },
+  foret: { nom: 'La forêt souterraine', court: 'Forêt', img: 'foret', type: '2d', fab: 'reseau', outils: ['semer', 'nourrir', 'tracer', 'ombrer', 'arroser'], sous: 'sucre contre minéraux' },
+  souche: { nom: 'La souche', court: 'Souche', img: 'bois', type: '2d', fab: 'souche', outils: [], sous: 'les lignes noires du bois' },
+  reverie: { nom: 'La rêverie', court: 'Rêverie', img: 'reve', type: 'myc', mode: 'colonisation', amb: 'reverie', duree: 420, decor: true, outils: ['semer', 'nourrir', 'onde'], sous: 'la clairière des songes',
+    texte: 'Une clairière de nuit où le mycélium devient lumière. Lance le spectacle (13 min 30) ou joue librement.' },
+};
+const ESPECES = [['Mucor', 'blanche'], ['Laccaria', 'orange'], ['Penicillium', 'bleue'], ['Fusarium', 'rose']];
+const AMB_NOTE = { foret: 'Forêt : les verts lumineux de la page d’accueil, qui virent à l’ocre et au brun avec l’âge.', naturel: 'Naturel : blanc, ambre, bleu-vert et rose, les quatre champignons du combat.', reverie: 'Rêverie : cyan lunaire, améthyste, or solaire ; les couleurs dérivent avec l’âge.' };
+const img = {}; img.bois = new Image(); img.bois.src = "images/souche-bois.webp";
+const IMGS = { dentelle: "images/lieu-dentelle.webp", humus: "images/lieu-humus.webp", prairie: "images/lieu-prairie.webp", foret: "images/lieu-foret.webp", bois: "images/lieu-bois.webp", reve: "images/lieu-reve.webp" };
+
+const S = { lieu: null, amb: 'foret', duree: 600, vit: 1, qual: 'auto', esp: 0, outil: 'semer', son: false, diag: false, vitre: false, veille: true, fin: false, premier: 0 };
+const stage = $('#stage'), cDecor = $('#decor'), c2d = $('#s2d');
+const DPR = () => Math.min(window.devicePixelRatio || 1, S.qual === 'basse' ? 1 : 1.5);
+let m = null, mCv = null, K = 1, sim = null, env = null, rev = null, audio = null, sauve = {}, erreurs = [];
+let W = 0, H = 0;
+const taille = () => { W = Math.max(1, stage.clientWidth); H = Math.max(1, stage.clientHeight); };
+
+function hint(t, ms) { const h = $('#hint'); h.textContent = t; h.classList.add('show'); clearTimeout(hint._t); hint._t = setTimeout(() => h.classList.remove('show'), ms || 3200); }
+window.addEventListener('error', (e) => { erreurs.push(String(e.message || e).slice(0, 160)); if (erreurs.length > 4) erreurs.shift(); });
+
+/* ───────── cycle de vie d'un lieu ───────── */
+function arreterLieu() {
+  if (m) { try { if (LIEUX[S.lieu] && LIEUX[S.lieu].mode === 'colonisation' && !LIEUX[S.lieu].decor) sauve[S.lieu] = m.exporter && m.exporter(); } catch (e) { /* rien */ } try { m.detruire(); } catch (e) { /* rien */ } m = null; }
+  if (mCv) { mCv.remove(); mCv = null; }
+  if (sim) { try { sim.dispose && sim.dispose(); } catch (e) { /* rien */ } sim = null; }
+  if (rev) { rev.arreter(); }
+  if (audio && audio.clearWaiting) audio.clearWaiting();
+}
+function demarrerMyc(L) {
+  taille(); const d = DPR();
+  mCv = document.createElement('canvas'); mCv.className = 'myc'; mCv.width = Math.round(W * d); mCv.height = Math.round(H * d);
+  K = mCv.width / W; stage.insertBefore(mCv, c2d);
+  try {
+    m = MYC.creer(mCv, { qualite: S.qual, ambiance: S.amb, mode: L.mode, duree: S.duree, graine: (Math.random() * 1e9) | 0 });
+  } catch (e) { erreurs.push('moteur : ' + e.message); hint('Le moteur n’a pas pu démarrer sur cet appareil.', 6000); return; }
+  m.regler('vitesse', S.vit); if (m.regler) m.regler('son', S.son);
+  m.sur && m.sur('fin', () => { S.fin = true; hint('Entièrement colonisé. L’écran reste moisi et vieillit ; « Renaissance » (Options) repart d’une spore.', 7000); $('#btnRenaissance').classList.add('hot'); });
+  if (sauve[S.lieu]) { try { m.importer(sauve[S.lieu]); } catch (e) { /* rien */ } }
+  S.fin = false; S.premier = 0; $('#btnRenaissance').classList.remove('hot');
+}
+function demarrer2d(L) {
+  taille(); const d = DPR();
+  c2d.width = Math.round(W * d); c2d.height = Math.round(H * d);
+  const ctx = c2d.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!audio) { try { audio = new FK.SoundKit(); } catch (e) { audio = null; } }
+  if (audio) audio.setOn(S.son);
+  env = { ctx, canvas: c2d, w: W, h: H, dpr: d, t: 0, audio, images: img, get tool() { return S.outil; }, get view() { return { x0: 0, x1: W }; } };
+  env.cw = W; env.ch = H;
+  const fab = FK_MYCE[L.fab];
+  try { sim = fab(env, {}); } catch (e) { erreurs.push(L.fab + ' : ' + e.message); sim = null; hint('Ce lieu n’a pas pu se construire.', 5000); }
+}
+function ouvrir(id, premiere) {
+  const L = LIEUX[id]; if (!L) return;
+  arreterLieu(); S.lieu = id;
+  document.body.classList.toggle('mode-2d', L.type === '2d'); document.body.classList.toggle('mode-myc', L.type === 'myc');
+  document.body.classList.toggle('avec-decor', !!L.decor);
+  if (L.type === 'myc') { S.amb = L.amb; S.duree = L.duree; demarrerMyc(L); } else demarrer2d(L);
+  if (L.decor && !rev) rev = REVERIE.creer();
+  S.outil = id === 'foret' ? 'nourrir' : L.outils[0] || 'semer';
+  $('#lieuNom').textContent = L.nom;
+  $$('.carte').forEach((c) => c.classList.toggle('active', c.dataset.lieu === id));
+  try { history.replaceState(null, '', '#' + id); } catch (e) { /* cadre isolé */ }
+  rebatir();
+  if (!premiere) hint(L.nom + ' · ' + L.sous, 2500);
+}
+
+/* ───────── panneau ───────── */
+function rebatir() {
+  const L = LIEUX[S.lieu], myc = L.type === 'myc';
+  $('#outilsBox').style.display = L.outils.length ? '' : 'none';
+  const oc = $('#outilsChips'); oc.textContent = '';
+  L.outils.forEach((o) => { const b = document.createElement('button'); b.className = 'chip' + (S.outil === o ? ' active' : ''); b.textContent = OUTILS[o]; b.title = AIDE[o]; b.onclick = () => { S.outil = o; $$('#outilsChips .chip').forEach((x) => x.classList.toggle('active', x === b)); hint(AIDE[o], 2800); }; oc.append(b); });
+  $('#especesBox').style.display = L.especes ? '' : 'none';
+  const ec = $('#especesChips'); ec.textContent = '';
+  ESPECES.forEach((e, i) => { const b = document.createElement('button'); b.className = 'chip' + (S.esp === i ? ' active' : ''); b.textContent = e[0] + ' (' + e[1] + ')'; b.onclick = () => { S.esp = i; $$('#especesChips .chip').forEach((x) => x.classList.toggle('active', x === b)); }; ec.append(b); });
+  const ar = $('#actionsRow'); ar.textContent = '';
+  if (L.decor) { const b = document.createElement('button'); b.className = 'smallBtn'; b.id = 'btnShow'; b.onclick = () => { if (rev.spectacle) { rev.arreter(); } else { rev.demarrer(); hint('Le spectacle commence : onze chapitres, 13 min 30.', 4000); } majShow(); }; ar.append(b); majShow(); }
+  $('#ambBox').style.display = myc ? '' : 'none'; $('#tempsBox').style.display = myc ? '' : 'none';
+  $('#btnRenaissance').style.display = myc ? '' : 'none';
+  $('#btnPhoto').style.display = '';
+  majCouleurs();
+  const nt = document.createElement('p'); nt.className = 'note'; nt.textContent = L.texte || ''; nt.style.display = L.texte ? '' : 'none';
+  $('#sceneUi').textContent = ''; $('#sceneUi').append(nt); ui.sig = ''; ui.cur = [];
+  rendreUi();
+}
+function majShow() { const b = $('#btnShow'); if (b) b.textContent = rev && rev.spectacle ? 'Arrêter le spectacle' : 'Lancer le spectacle (13 min 30)'; }
+function majCouleurs() {
+  $$('#ambChips .chip').forEach((c) => c.classList.toggle('active', c.dataset.amb === S.amb));
+  $$('#vitChips .chip').forEach((c) => c.classList.toggle('active', +c.dataset.vit === S.vit));
+  $$('#durChips .chip').forEach((c) => c.classList.toggle('active', +c.dataset.dur === S.duree));
+  $('#ambNote').textContent = LIEUX[S.lieu].type === 'myc' ? AMB_NOTE[S.amb] : 'Ces réglages concernent la colonisation, le combat et la rêverie.';
+  $('#tVitre').classList.toggle('on', S.vitre); $('#tSound').classList.toggle('on', S.son); $('#tVeille').classList.toggle('on', S.veille); $('#tDiag').classList.toggle('on', S.diag);
+  $$('#qualChips .chip').forEach((c) => c.classList.toggle('active', c.dataset.q === S.qual));
+}
+$('#ambChips').onclick = (e) => { const b = e.target.closest('[data-amb]'); if (!b) return; S.amb = b.dataset.amb; if (m) m.regler('ambiance', S.amb); majCouleurs(); };
+$('#vitChips').onclick = (e) => { const b = e.target.closest('[data-vit]'); if (!b) return; S.vit = +b.dataset.vit; if (m) m.regler('vitesse', S.vit); majCouleurs(); };
+$('#durChips').onclick = (e) => { const b = e.target.closest('[data-dur]'); if (!b) return; S.duree = +b.dataset.dur; if (m) m.regler('duree', S.duree); majCouleurs(); hint('Colonisation complète en ' + Math.round(S.duree / 60) + ' min environ.'); };
+$('#qualChips').onclick = (e) => { const b = e.target.closest('[data-q]'); if (!b) return; S.qual = b.dataset.q; majCouleurs(); ouvrir(S.lieu, true); };
+const bascule = (id, f) => { $(id).onclick = () => { f(); majCouleurs(); }; };
+bascule('#tVitre', () => { S.vitre = !S.vitre; document.body.classList.toggle('vitre', S.vitre); });
+bascule('#tDiag', () => { S.diag = !S.diag; document.body.classList.toggle('diag', S.diag); });
+bascule('#tVeille', () => { S.veille = !S.veille; veille(); });
+bascule('#tSound', () => { S.son = !S.son; if (!audio) { try { audio = new FK.SoundKit(); } catch (e) { /* rien */ } } if (audio) audio.setOn(S.son); if (m && m.regler) m.regler('son', S.son); });
+$('#btnRenaissance').onclick = () => { delete sauve[S.lieu]; ouvrir(S.lieu, true); hint('Une nouvelle spore germe.'); };
+$('#btnPhoto').onclick = async () => {
+  try {
+    let blob;
+    if (m) { const c = document.createElement('canvas'); c.width = mCv.width; c.height = mCv.height; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); if (LIEUX[S.lieu].decor) g.drawImage(cDecor, 0, 0, c.width, c.height); const b0 = await m.photo(); if (b0) { const bm = await createImageBitmap(b0); g.globalCompositeOperation = 'screen'; g.drawImage(bm, 0, 0, c.width, c.height); } blob = await new Promise((ok) => c.toBlob(ok, 'image/png')); }
+    else blob = await new Promise((ok) => c2d.toBlob(ok, 'image/png'));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mycelium-' + S.lieu + '.png'; document.body.append(a); a.click(); a.remove(); hint('Photo enregistrée.');
+  } catch (e) { hint('La photo n’a pas pu être enregistrée ici.'); }
+};
+
+/* commandes propres aux scènes 2D (sim.ui) : reconstruites si leur structure change, sinon mises à jour sur place */
+const ui = { sig: '', cur: [], items: [] };
+function mk(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function rendreUi() {
+  const box = $('#sceneUi'); let list = [];
+  if (sim && sim.ui) { try { list = sim.ui() || []; } catch (e) { list = []; } }
+  const sig = list.map((c) => c.type + (c.options ? ':' + c.options.map((o) => o.id).join(',') : '') + (c.items ? ':' + c.items.length : '')).join('|');
+  if (sig !== ui.sig) {
+    ui.sig = sig; [...box.children].forEach((c, i) => { if (i > 0) c.remove(); });
+    ui.items = list.map((c, i) => construire(c, i)); ui.items.forEach((it) => box.append(it.el));
+  }
+  ui.cur = list; list.forEach((c, i) => ui.items[i] && ui.items[i].upd(c));
+}
+function construire(c, i) {
+  const live = () => ui.cur[i] || c, rafr = () => setTimeout(rendreUi, 0);
+  switch (c.type) {
+    case 'section': { const el = mk('div', 'secLab'); return { el, upd: (c2) => { el.textContent = c2.label || ''; } }; }
+    case 'note': { const el = mk('p', 'note'); return { el, upd: (c2) => { el.textContent = c2.text || ''; } }; }
+    case 'bar': { const fill = mk('div'), v = mk('span'), l = mk('span'); const el = mk('div', 'barUi'); const h = mk('div', 'h'); h.append(l, v); const tr = mk('div', 'tr'); tr.append(fill); el.append(h, tr); return { el, upd: (c2) => { l.textContent = c2.label || ''; v.textContent = c2.txt || ''; fill.style.background = c2.color || 'var(--accent)'; fill.style.width = (Math.max(0, Math.min(1, c2.value || 0)) * 100).toFixed(1) + '%'; } }; }
+    case 'slider': {
+      const lab = mk('span'), out = mk('output'), inp = mk('input'); inp.type = 'range'; inp.setAttribute('aria-label', c.label || '');
+      inp.addEventListener('input', () => { const x = parseFloat(inp.value), cc = live(); if (!isNaN(x) && cc.set) { cc.set(x); out.textContent = cc.fmt ? cc.fmt(x) : String(x); rafr(); } });
+      const el = mk('div', 'ctl'); const lb = mk('label'); lb.append(lab, out); el.append(lb, inp);
+      return { el, upd: (c2) => { lab.textContent = c2.label || ''; inp.min = c2.min; inp.max = c2.max; inp.step = c2.step || 0.01; if (document.activeElement !== inp) inp.value = c2.value; out.textContent = c2.fmt ? c2.fmt(c2.value) : String(c2.value); } };
+    }
+    case 'toggle': { const el = mk('button', 'tgl'); el.append(mk('span', 'sw'), mk('span')); el.onclick = () => { const cc = live(); cc.set(!cc.value); rafr(); }; return { el, upd: (c2) => { el.children[1].textContent = c2.label || ''; el.classList.toggle('on', !!c2.value); } }; }
+    case 'choice': {
+      const lab = mk('div', 'groupLabel'), opts = mk('div', 'chips');
+      const bs = (c.options || []).map((op) => { const b = mk('button', 'chip'); b.onclick = () => { live().set(op.id); rafr(); }; opts.append(b); return b; });
+      const el = mk('div'); el.append(lab, opts);
+      return { el, upd: (c2) => { lab.textContent = c2.label || ''; (c2.options || []).forEach((op, j) => { if (bs[j]) { bs[j].textContent = op.label; bs[j].classList.toggle('active', op.id === c2.value); } }); } };
+    }
+    case 'buttons': {
+      const el = mk('div', 'btnRow'); const bs = (c.items || []).map((it, j) => { const b = mk('button', 'smallBtn'); b.onclick = () => { const x = live().items[j]; if (x && x.act) x.act(); rafr(); }; el.append(b); return b; });
+      return { el, upd: (c2) => { (c2.items || []).forEach((it, j) => { if (bs[j]) bs[j].textContent = it.label; }); } };
+    }
+    default: return { el: mk('div'), upd() {} };
+  }
+}
+/* cartes des lieux */
+(function () {
+  const g = $('#lieux');
+  Object.keys(LIEUX).forEach((id) => { const L = LIEUX[id], b = mk('button', 'carte'); b.dataset.lieu = id; b.style.backgroundImage = 'url("' + IMGS[L.img] + '")'; const s = mk('span', null, L.nom); s.append(mk('small', null, L.sous)); b.append(s); b.onclick = () => { if (id !== S.lieu) ouvrir(id); if (innerWidth < 760) document.body.classList.add('panel-ferme'); }; g.append(b); });
+})();
+
+/* onglets : un seul ouvert ; toucher l'onglet ouvert replie le panneau */
+function ouvrirOnglet(nom) {
+  const deja = $('#tabs button.active')?.dataset.tab === nom && !document.body.classList.contains('panel-ferme');
+  $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === nom));
+  $$('.tabPage').forEach((p) => p.classList.toggle('on', p.dataset.page === nom));
+  document.body.classList.toggle('panel-ferme', deja);
+}
+$('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) ouvrirOnglet(b.dataset.tab); };
+ouvrirOnglet('colonie'); if (innerWidth < 760 || innerHeight > innerWidth) document.body.classList.add('panel-ferme');
+$('#btnHelp').onclick = () => $('#help').classList.add('show'); $('#btnCloseHelp').onclick = () => $('#help').classList.remove('show');
+$('#btnAbout').onclick = () => { $('#help').classList.add('show'); $('#helpCard').scrollTop = 1e5; };
+$('#showPanel').onclick = () => { document.body.classList.remove('ui-hidden'); reveil(); };
+
+/* ───────── plein écran, interface qui s'efface, veille ───────── */
+function plein() { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (el.requestFullscreen) el.requestFullscreen().catch(() => hint('Plein écran refusé par le navigateur.')); else hint('Le plein écran n’est pas disponible ici.'); }
+$('#btnFull').onclick = plein; $('#btnFull2').onclick = plein;
+document.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') plein(); });
+let idleT = 0, lastAct = performance.now();
+const enPlein = () => !!document.fullscreenElement;
+function reveil() { lastAct = performance.now(); if (document.body.classList.contains('ui-hidden') && !enPlein()) document.body.classList.remove('ui-hidden'); }
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('fs', enPlein()); if (!enPlein()) document.body.classList.remove('ui-hidden'); lastAct = performance.now(); if (enPlein() && S.veille) veille(); });
+let wl = null;
+async function veille() { try { if (S.veille && 'wakeLock' in navigator) { if (!wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } else if (wl) { await wl.release(); wl = null; } } catch (e) { wl = null; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.veille) veille(); });
+
+/* ───────── entrées ───────── */
+let ptr = null, trace = [];
+const pos = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+stage.addEventListener('pointerdown', (e) => {
+  const cachee = document.body.classList.contains('ui-hidden'); reveil(); if (cachee) { return; }
+  stage.setPointerCapture(e.pointerId); const p = pos(e); ptr = { x: p.x, y: p.y, id: e.pointerId, d: 0 };
+  const L = LIEUX[S.lieu];
+  if (L.type === '2d') { if (sim && sim.down) { try { sim.down({ x: p.x, y: p.y, dx: 0, dy: 0, down: true }); } catch (er) { erreurs.push(er.message); } } return; }
+  if (!m) return;
+  const o = S.outil, x = p.x * K, y = p.y * K;
+  trace = [{ x, y }];
+  if (o === 'semer') m.semer(x, y, L.especes ? S.esp : undefined);
+  else if (o === 'nourrir') m.nourrir(x, y, 40 * K);
+  else if (o === 'onde') m.onde(x, y);
+  else if (o === 'gratter') m.gratter(trace.slice());
+});
+stage.addEventListener('pointermove', (e) => {
+  reveil(); if (!ptr || e.pointerId !== ptr.id) return; const p = pos(e), dx = p.x - ptr.x, dy = p.y - ptr.y; ptr.d += Math.hypot(dx, dy); ptr.x = p.x; ptr.y = p.y;
+  const L = LIEUX[S.lieu];
+  if (L.type === '2d') { if (sim && sim.move) { try { sim.move({ x: p.x, y: p.y, dx, dy, down: true }); } catch (er) { erreurs.push(er.message); } } return; }
+  if (!m) return; const q = { x: p.x * K, y: p.y * K };
+  if (S.outil === 'tracer' || S.outil === 'gratter') { trace.push(q); const seg = trace.slice(-2); if (S.outil === 'tracer') m.tracer(seg); else m.gratter(seg); }
+  else if (S.outil === 'nourrir' && ptr.d > 24) { ptr.d = 0; m.nourrir(q.x, q.y, 40 * K); }
+  else if (S.outil === 'semer' && ptr.d > 90) { ptr.d = 0; m.semer(q.x, q.y, L.especes ? S.esp : undefined); }
+});
+const fin = (e) => { if (!ptr || e.pointerId !== ptr.id) return; if (LIEUX[S.lieu].type === '2d' && sim && sim.up) { try { sim.up({ x: ptr.x, y: ptr.y }); } catch (er) { erreurs.push(er.message); } } ptr = null; trace = []; };
+stage.addEventListener('pointerup', fin); stage.addEventListener('pointercancel', fin);
+
+/* ───────── redimensionnement ───────── */
+let rsT = 0;
+window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(adapter, 200); });
+function adapter() {
+  const w0 = W, h0 = H; taille(); if (Math.abs(W - w0) < 2 && Math.abs(H - h0) < 2) return;
+  const L = LIEUX[S.lieu]; if (!L) return;
+  if (L.type === 'myc' && m) { const d = DPR(); mCv.width = Math.round(W * d); mCv.height = Math.round(H * d); K = mCv.width / W; /* le moteur recopie la colonie à la nouvelle taille */ m.redimensionner(mCv.width, mCv.height); }
+  else if (L.type === '2d') { const ra = (W / H) / (w0 / h0), rs = Math.max(W / w0, w0 / W, H / h0, h0 / H); if (Math.abs(ra - 1) > 0.12 || rs > 1.25) demarrer2d(L); }
+}
+
+/* ───────── boucle ───────── */
+let last = performance.now(), tt = 0, hudT = 0, fps = 60, fpsAcc = 0, fpsN = 0;
+function boucle(now) {
+  requestAnimationFrame(boucle);
+  const dtr = Math.min(0.1, (now - last) / 1000); last = now; tt += dtr;
+  if (document.hidden) return;
+  fpsAcc += dtr; fpsN++; if (fpsAcc > 1) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  const L = LIEUX[S.lieu]; if (!L) return;
+  try {
+    if (L.type === 'myc') {
+      if (L.decor) {
+        const d = DPR(); if (cDecor.width !== Math.round(W * 0.6) || cDecor.height !== Math.round(H * 0.6)) { cDecor.width = Math.round(W * 0.6); cDecor.height = Math.round(H * 0.6); }
+        const g = cDecor.getContext('2d');
+        rev.frame(g, cDecor.width, cDecor.height, tt, dtr, { semer: (x, y, e) => m && m.semer(x / cDecor.width * mCv.width, y / cDecor.height * mCv.height, e), onde: (x, y) => m && m.onde(x / cDecor.width * mCv.width, y / cDecor.height * mCv.height), chapitre: (t) => hint('Chapitre : ' + t, 4500), fin: () => { hint('Fin du spectacle.'); majShow(); } });
+      }
+      if (m) {
+        m.pas(dtr); m.dessiner();
+        if (!S.premier && tt > 0 && m.etat().t > 1.5 && m.etat().pointes === 0) { S.premier = 1; m.semer(mCv.width * (0.3 + Math.random() * 0.4), mCv.height * (0.3 + Math.random() * 0.4)); }
+        else if (!S.premier && m.etat().pointes > 0) S.premier = 1;
+      }
+    } else if (sim && sim.frame) {
+      env.t = tt; let rem = Math.min(dtr, 0.12), k = 0; while (rem > 1e-5 && k < 4) { const h = Math.min(rem, 0.034); sim.frame(tt, h); rem -= h; k++; }
+    }
+  } catch (er) { erreurs.push(er.message); if (erreurs.length > 4) erreurs.shift(); }
+  hudT -= dtr;
+  if (hudT <= 0) {
+    hudT = 0.3;
+    if (L.type === 'myc' && m) { const e = m.etat(), s = Math.round(e.t), mn = Math.floor(s / 60); $('#pillTxt').textContent = Math.round(e.couverture * 100) + ' % · ' + (mn ? mn + ' min ' : '') + (s % 60) + ' s' + (rev && rev.spectacle ? ' · ' + rev.chapitre : ''); }
+    if (L.type === '2d') rendreUi();
+    if (S.diag) $('#diag').textContent = (m ? JSON.stringify(m.etat()) + '\n' : '') + Math.round(fps) + ' i/s' + (erreurs.length ? '\n' + erreurs.join('\n') : '');
+    if (enPlein() && !document.body.classList.contains('ui-hidden') && performance.now() - lastAct > 4000 && !$('#help').classList.contains('show')) document.body.classList.add('ui-hidden');
+  }
+}
+
+/* ───────── démarrage ───────── */
+taille();
+const h0 = (location.hash || '').slice(1);
+ouvrir(LIEUX[h0] ? h0 : 'colonisation', true);
+requestAnimationFrame(boucle);
+window.__MYC = { ouvrir, S, get m() { return m; }, get sim() { return sim; }, erreurs };
+})();
+</script>
+</body>
+</html>

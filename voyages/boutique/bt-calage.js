@@ -26,12 +26,12 @@
     C.bPoints = b('Points', () => C.regler('points')); C.bCalques = b('Calques', () => C.regler('calques'));
     l = ligne(); info = el('span', 'cal-info', l, 'Touche une boîte.');
     l = ligne(); b('◀', () => C.pousser(-1, 0)); b('▲', () => C.pousser(0, -1)); b('▼', () => C.pousser(0, 1)); b('▶', () => C.pousser(1, 0)); b('−', () => C.taille(-1)); b('+', () => C.taille(1));
-    l = ligne(); b('Exporter', C.exporter); b('Remise à zéro', () => { BT.stock.ecrire('calage', null); location.reload(); });
+    l = ligne(); b('Ratio image', C.ratio); b('Exporter', C.exporter); b('Remise à zéro', () => { BT.stock.ecrire('calage', null); location.reload(); });
     document.addEventListener('keydown', (e) => {
       if (!C.sel || /input|textarea|select/i.test((e.target.tagName || ''))) return; const k = e.shiftKey ? 10 : 1;
       const m = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, -k], ArrowDown: [0, k] }[e.key]; if (m) { C.pousser(m[0], m[1]); e.preventDefault(); } else if (e.key === '+') C.taille(1); else if (e.key === '-') C.taille(-1);
     });
-    BT.surLieu = ((ancien) => (l2) => { ancien && ancien(l2); C.sel = null; setTimeout(C.rafraichir, 0); sel.value = l2.id; })(BT.surLieu);
+    BT.ecouteursLieu.push((l2) => { C.sel = null; setTimeout(C.rafraichir, 0); sel.value = l2.id; });
     C.regler('points');
   };
 
@@ -42,16 +42,17 @@
     const V = BT.vue, W = V.W, H = V.H, res = [];
     if (C.mode === 'points') for (const p of V.points) {
       const s = p.def._src; if (!s) continue;
-      res.push({ id: p.id, rect: p.rect, W: p.def._W, H: p.def._H, type: s.type, maj(r) {
+      const ob = V.calques.find((q) => q.id === 'obj-' + p.id);
+      res.push({ id: p.id, rect: p.rect, W: p.def._W, H: p.def._H, type: s.type, ratio: ob && ob.def.imgRatio, maj(r) {
         p.rect = r.slice(); p.cx = r[0] + r[2] / 2; p.cy = r[1] + r[3] / 2; p.aire = r[2] * r[3]; p.def.zone = r.slice(); if (p.def.zoneObjet) p.def.zoneObjet = r.slice();
         const z = [arrondi(r[0] / p.def._W), arrondi(r[1] / p.def._H), arrondi(r[2] / p.def._W), arrondi(r[3] / p.def._H)];
-        s.zone = z; if (s.placement) for (const k of Object.keys(s.placement)) s.placement[k] = z.slice();
+        s.zone = z; if (s.placement) for (const k of Object.keys(s.placement)) if (k === 'tous' || k === 'endormi') s.placement[k] = z.slice();
         const ob = V.calques.find((q) => q.id === 'obj-' + p.id); if (ob) placerCalque(ob, r);
       } });
     }
     else for (const k of V.calques) {
       const s = k.def._src; if (!s || !s.zone) continue;
-      res.push({ id: k.id, rect: [k.def.x, k.def.y, k.def.l, k.def.h], W, H, type: k.def.role, maj(r) { k.def.x = r[0]; k.def.y = r[1]; k.def.l = r[2]; k.def.h = r[3]; placerCalque(k, r); s.zone = [arrondi(r[0] / W), arrondi(r[1] / H), arrondi(r[2] / W), arrondi(r[3] / H)]; } });
+      res.push({ id: k.id, rect: [k.def.x, k.def.y, k.def.l, k.def.h], W, H, type: k.def.role, ratio: k.def.imgRatio, maj(r) { k.def.x = r[0]; k.def.y = r[1]; k.def.l = r[2]; k.def.h = r[3]; placerCalque(k, r); s.zone = [arrondi(r[0] / W), arrondi(r[1] / H), arrondi(r[2] / W), arrondi(r[3] / H)]; } });
     }
     return res;
   }
@@ -67,11 +68,13 @@
     }
     info.textContent = C.sel ? `${C.sel} · ${fmt(boites.find((b) => b.id === C.sel))}` : `${boites.length} ${C.mode === 'points' ? 'points' : 'calques'} — touche une boîte`;
   };
-  const fmt = (e) => (e ? `[${[e.rect[0] / e.W, e.rect[1] / e.H, e.rect[2] / e.W, e.rect[3] / e.H].map((x) => x.toFixed(3)).join(', ')}]` : '');
+  const fmt = (e) => (e ? `[${[e.rect[0] / e.W, e.rect[1] / e.H, e.rect[2] / e.W, e.rect[3] / e.H].map((x) => x.toFixed(3)).join(', ')}]` + (e.ratio ? ` · image ${e.ratio.toFixed(2)}, boîte ${(e.rect[2] / e.rect[3]).toFixed(2)}` : '') : '');
   function place(e) { e.el.style.left = e.rect[0] + 'px'; e.el.style.top = e.rect[1] + 'px'; e.el.style.width = e.rect[2] + 'px'; e.el.style.height = e.rect[3] + 'px'; }
   const cour = () => boites.find((b) => b.id === C.sel);
   function sauver() { BT.stock.ecrire('calage', BT.source); }
   C.pousser = (dx, dy) => { const e = cour(); if (!e) return; const k = 0.001; e.rect = [e.rect[0] + dx * k * e.W, e.rect[1] + dy * k * e.H, e.rect[2], e.rect[3]]; e.maj(e.rect); place(e); info.textContent = `${e.id} · ${fmt(e)}`; sauver(); };
+  // remet la boîte aux proportions de son image (la hauteur suit la largeur) : un objet ne doit jamais être étiré
+  C.ratio = () => { const e = cour(); if (!e || !e.ratio) { info.textContent = 'pas d’image liée'; return; } e.rect = [e.rect[0], e.rect[1], e.rect[2], e.rect[2] / e.ratio]; e.maj(e.rect); place(e); info.textContent = `${e.id} · ${fmt(e)}`; sauver(); };
   C.taille = (s) => { const e = cour(); if (!e) return; const k = 0.002 * s; e.rect = [e.rect[0] - k * e.W / 2, e.rect[1] - k * e.H / 2, Math.max(4, e.rect[2] + k * e.W), Math.max(4, e.rect[3] + k * e.H)]; e.maj(e.rect); place(e); info.textContent = `${e.id} · ${fmt(e)}`; sauver(); };
 
   /* choix par toucher : la plus petite boîte sous le doigt */

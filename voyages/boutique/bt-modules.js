@@ -43,16 +43,20 @@
     let fini; const pret = new Promise((r) => (fini = r));
     iframe.addEventListener('load', () => { try { iframe.contentWindow.focus(); } catch (e) { /* */ } fini(true); });
     const ctx = M.courant = {
-      entree: m, pt, iframe, pret: Promise.race([pret, BT.attendre(6000)]), conteneur, vue: BT.vue,
+      entree: m, pt, iframe, pret: null, conteneur, vue: BT.vue,
       camAvant: { x: BT.vue.cam.x, y: BT.vue.cam.y, s: BT.vue.cam.s },
       get rect() { return BT.vue.rectEcran(pt); },
       voile: (a, ms, c) => BT.vue.voile(a, ms, c), camVers: (c, ms, f) => BT.vue.camVers(c, ms, f), attendre: BT.attendre,
       montrer() { conteneur.classList.add('ouvert'); conteneur.style.clipPath = ''; },
-      cacherBoutique() { racineScene.style.display = 'none'; $('#interface').classList.add('masque'); BT.pause('module'); BT.son.suspendre(true); },
+      cacherBoutique() { racineScene.style.display = 'none'; $('#interface').classList.add('masque'); BT.pause('module'); BT.son.suspendre(true); BT.vue.suspendre(); }, // la boutique libère ses images pendant que le module vit
     };
     conteneur.textContent = ''; conteneur.appendChild(iframe); conteneur.classList.remove('ouvert');
-    iframe.src = M.url(m);
     const hook = ctx.hook = M.crochet(m, pt);
+    // la page du module se charge d'un coup (scripts, décodage) : avec les étapes de la conception, on attend que l'image de plongée couvre l'écran
+    // (ctx.charger() est appelé par l'étape) pour que le travelling reste fluide ; avec les autres crochets, on charge tout de suite
+    let lance = false, pretOk; ctx.pret = new Promise((r) => (pretOk = r));
+    ctx.charger = () => { if (lance) return; lance = true; iframe.src = M.url(m); Promise.race([pret, BT.attendre(20000)]).then(pretOk); };
+    if (hook !== BT.entrees.etapes) ctx.charger();
     try { await hook.entrer(ctx); } catch (e) { console.error(e); ctx.montrer(); }
     ctx.cacherBoutique(); conteneur.classList.add('ouvert'); conteneur.style.clipPath = '';
     bouton.className = 'visible ' + (m.retour || 'haut-centre'); bouton.setAttribute('aria-label', 'Retour à la boutique');
@@ -65,7 +69,7 @@
     const ctx = M.courant; if (!ctx || ctx.ferme) return; ctx.ferme = true;
     bouton.className = '';
     BT.vue.occupe = true;
-    racineScene.style.display = ''; $('#interface').classList.remove('masque'); BT.vue.mesurer();
+    racineScene.style.display = ''; $('#interface').classList.remove('masque'); BT.vue.mesurer(); await BT.vue.reprendre();
     BT.reprise('module'); BT.son.suspendre(false);
     const hook = ctx.hook;
     try { await hook.sortir(ctx); } catch (e) { console.error(e); }

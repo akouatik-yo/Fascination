@@ -15,16 +15,23 @@
   BT.icones = IC;
 
   I.init = () => {
-    const bar = $('#interface');
-    const b = (classe, icone, label, clic) => { const x = el('button', 'bouton ' + classe, bar); x.type = 'button'; x.setAttribute('aria-label', label); x.appendChild(svg(icone)); x.addEventListener('click', (e) => { e.stopPropagation(); BT.son.eveiller(); clic(x); }); return x; };
-    I.retour = b('b-retour', IC.retour, 'Retour', () => BT.vue.retour());
-    I.reveler = b('b-reveler', IC.oeil, 'Révéler les objets', () => BT.vue.reveler());
-    I.planBtn = b('b-plan', IC.plan, 'Plan de la boutique', () => I.ouvrirPlan());
+    const bar = $('#interface'), img = (f) => { const i = document.createElement('img'); i.alt = ''; i.draggable = false; i.src = ((BT.D && BT.D.images) || 'images/') + 'ui/' + f; i.className = 'peint'; return i; };
+    // un bouton : l'image peinte de la conception quand elle existe (sinon le pictogramme), toujours dans un rond de verre d'au moins 56 px
+    const b = (classe, icone, label, clic, peinte) => {
+      const x = el('button', 'bouton ' + classe, bar); x.type = 'button'; x.setAttribute('aria-label', label);
+      const ico = svg(icone); x.appendChild(ico);
+      if (peinte) { const i = img(peinte); i.addEventListener('load', () => { ico.remove(); x.appendChild(i); }); }
+      x.addEventListener('click', (e) => { e.stopPropagation(); BT.son.eveiller(); clic(x); }); return x;
+    };
+    I.retour = b('b-retour', IC.retour, 'Retour', () => BT.vue.retour(), 'ui-main.webp');
+    I.reveler = b('b-reveler', IC.oeil, 'Révéler les objets', () => BT.vue.reveler(), 'ui-lanterne.webp');
+    I.planBtn = b('b-plan', IC.plan, 'Plan de la boutique', () => { if (!BT.interface.ouvrirPlanPeint || !BT.interface.ouvrirPlanPeint()) I.ouvrirPlan(); }, 'ui-carte.webp');
+    I.carnetBtn = b('b-carnet', IC.plan, 'Carnet', () => BT.carnet && BT.carnet.ouvrir(), 'ui-carnet-ferme.webp');
     I.son = b('b-son', BT.son.actif ? IC.son : IC.muet, 'Son', (x) => { const on = BT.son.basculer(); x.replaceChildren(svg(on ? IC.son : IC.muet)); x.classList.toggle('coupe', !on); });
     I.son.classList.toggle('coupe', !BT.son.actif);
     BT.surNav = I.majNav;
-    BT.bloque = () => I.plan || $('#carte').classList.contains('visible');
-    I.majNav();
+    BT.bloque = () => I.plan || (BT.carnet && BT.carnet.ouvert) || $('#carte').classList.contains('visible');
+    I.majNav(); if (BT.carnet) BT.carnet.pastille();
   };
   I.majNav = () => { const V = BT.vue; I.retour.classList.toggle('visible', !!(V.recoin || V.histoire.length)); };
 
@@ -56,11 +63,12 @@
     fond.addEventListener('click', (e) => { if (e.target === fond) I.fermerPlan(); }, { once: true });
     BT.son.jouer('tic', { niveau: 0.3 });
   };
-  I.fermerPlan = () => { I.plan = false; $('#plan').classList.remove('visible'); };
+  I.fermerPlan = () => { I.plan = false; $('#plan').classList.remove('visible', 'peint'); };
 
   /* le retour d'Android (et la touche Échap) : un seul point d'entrée, appelé par l'application */
   window.voyagesRetour = () => {
     if (BT.modules.retourAndroid()) return true;
+    if (BT.carnet && BT.carnet.ouvert) { BT.carnet.fermer(); return true; }
     if (I.plan) { I.fermerPlan(); return true; }
     const c = $('#carte'); if (c.classList.contains('visible')) { c.classList.remove('visible'); return true; }
     const V = BT.vue; if (V.occupe) return true;

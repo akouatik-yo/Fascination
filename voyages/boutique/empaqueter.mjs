@@ -36,6 +36,14 @@ if (fs.existsSync(fScenes)) {
   conception = 'window.BT_SCENES = ' + JSON.stringify(S) + ';\n';
   console.log(`SCENES.json : ${S.lieux.length} lieux, ${S.lieux.reduce((n, l) => n + (l.recoins || []).length, 0)} recoins, ${Object.keys(S.modules).length} modules`);
 }
+// l'inventaire des images (dimensions, alpha, cadrage) : le moteur en tire le mode de fusion, les proportions et la mémoire décodée
+let inventaire = '';
+const fInv = path.join(ici, 'images', 'INVENTAIRE.json');
+if (fs.existsSync(fInv)) {
+  const I = JSON.parse(fs.readFileSync(fInv, 'utf8')), compact = {};
+  for (const [k, v] of Object.entries(I)) compact[k] = [v.largeur, v.hauteur, v.alpha ? 1 : 0, v.cadrage];
+  inventaire = 'window.BT_INVENTAIRE = ' + JSON.stringify(compact) + ';\n';
+}
 const texte = '/* Produit par empaqueter.mjs depuis scenes/*.json — ne pas modifier à la main. */\n' + conception + 'window.BT_DONNEES = ' + JSON.stringify({ depart: monde.depart, lieux, modules }) + ';\n';
 fs.writeFileSync(path.join(ici, 'donnees.js'), texte);
 console.log(`donnees.js : ${lieux.length} lieux, ${lieux.reduce((n, l) => n + (l.points || []).length, 0)} objets, ${modules.length} modules au catalogue (${modules.filter((m) => m.futur).length} endormis), ${(texte.length / 1024).toFixed(1)} Ko`);

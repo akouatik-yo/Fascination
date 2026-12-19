@@ -54,7 +54,7 @@
 
   /* ciel : étoiles qui scintillent, étoiles filantes rares, nuages lents : { zone, etoiles, filantes, nuages, eclairs } */
   E.ciel = (p, m) => {
-    const z = zoneDe(p.zone, m), R = R0(19), N = p.etoiles === false ? 0 : Math.min(60, p.etoiles || 30);
+    const z = zoneDe(p.zone, m), R = R0(19), N = (p.etoiles === false || p.etoiles === 0 || p.etoiles == null && false) ? 0 : Math.min(60, typeof p.etoiles === 'number' ? p.etoiles : 30);
     const S = []; for (let i = 0; i < N; i++) S.push({ x: z[0] + R() * z[2], y: z[1] + R() * z[3] * 0.7, per: 2 + R() * 4, ph: R() * 6, s: 1 + R() * 1.5 });
     const nu = []; for (let i = 0; i < (p.nuages ? 4 : 0); i++) nu.push({ x: z[0] + R() * z[2], y: z[1] + R() * z[3] * 0.5, v: 4 + R() * 6, w: z[2] * (0.18 + R() * 0.2) });
     let f = null, prochaine = 8 + R() * 10, eclair = 0, tEcl = 12 + R() * 20;
@@ -65,7 +65,7 @@
       if (p.eclairs && t > tEcl) { eclair = 0.35; tEcl = t + 14 + R() * 30; } if (eclair > 0) eclair -= dt;
     }, dessiner(c, t) {
       c.globalCompositeOperation = 'lighter';
-      const n = nombre(S.length); for (let i = 0; i < n; i++) { const q = S[i]; halo(c, '#fff6d8', q.x, q.y, q.s * 3, 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 6.283 / q.per + q.ph))); }
+      const n = S.length ? nombre(S.length) : 0; for (let i = 0; i < n; i++) { const q = S[i]; halo(c, '#fff6d8', q.x, q.y, q.s * 3, 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 6.283 / q.per + q.ph))); }
       for (const q of nu) halo(c, '#9aa8c8', q.x, q.y, q.w, 0.06);
       if (f) { const k = (t - f.t0) / 0.9, x = f.x + k * z[2] * 0.12, y = f.y + k * z[3] * 0.1; c.globalAlpha = Math.sin(k * Math.PI); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - z[2] * 0.04, y - z[3] * 0.033); c.stroke(); halo(c, '#fff', x, y, 8, 0.9); }
       if (eclair > 0) halo(c, '#dfe8ff', z[0] + z[2] * 0.6, z[1] + z[3] * 0.25, z[2] * 0.35, Math.min(1, eclair * 2.5) * 0.45);
@@ -91,5 +91,18 @@
       else if (p.calque && BT.vue.joue) BT.vue.joue(p.calque, a === 'respiration' ? 'gonfle' : a === 'sprite' ? 'saut' : 'bascule');
       else A.jaillir('onde', cx, cy, { couleur: '#ffe6a0', rayon: Math.max(z[2], z[3]) });
     }, dessiner() {} };
+  };
+
+  /* gouttes qui ruissellent sur une vitre : { zone, n, couleur } — de petites perles fixes, et quelques-unes qui glissent en laissant une traînée */
+  E.vitre = (p, m) => {
+    const z = zoneDe(p.zone, m), N = Math.min(40, p.n || 26), R = R0(29), col = p.couleur || '#dfeaff';
+    const P = []; for (let i = 0; i < N; i++) P.push({ x: z[0] + R() * z[2], y: z[1] + R() * z[3], r: 1.6 + R() * 3.2, glisse: R() < 0.35, v: 0, att: R() * 8, traj: 0 });
+    return {
+      maj(dt, t) { for (const q of P) { if (!q.glisse) continue; q.att -= dt; if (q.att > 0) continue; q.v = Math.min(70, q.v + 90 * dt * (0.4 + R())); q.y += q.v * dt; q.traj += q.v * dt; if (q.y > z[1] + z[3]) { q.y = z[1] + R() * z[3] * 0.2; q.x = z[0] + R() * z[2]; q.v = 0; q.traj = 0; q.att = 3 + R() * 9; } else if (R() < dt * 0.9) q.v *= 0.2; } },
+      dessiner(c) {
+        c.globalCompositeOperation = 'lighter'; const n = nombre(P.length);
+        for (let i = 0; i < n; i++) { const q = P[i]; if (q.glisse && q.traj > 2) { c.globalAlpha = 0.18; c.strokeStyle = col; c.lineWidth = q.r * 0.5; c.beginPath(); c.moveTo(q.x, q.y - Math.min(q.traj, 60)); c.lineTo(q.x, q.y); c.stroke(); } halo(c, col, q.x, q.y, q.r * 2.6, 0.55); c.globalAlpha = 0.9; c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x - q.r * 0.3, q.y - q.r * 0.3, Math.max(0.6, q.r * 0.28), 0, 6.283); c.fill(); }
+      },
+    };
   };
 })();

@@ -8,6 +8,7 @@
      apksig (com.android.tools.build:apksig) pour signer (schéma v2) et vérifier.
    Il faut Java (javac), node, python3, unzip et zip.
    Usage :
+     node voyages/outils/app/construire-apk.mjs --non-signe     (aucune clé : produit voyages-non-signe.apk)
      VOYAGES_KEYSTORE=/chemin/hors/du/depot/cle.p12 VOYAGES_KEYSTORE_PASS_FILE=/chemin/mot-de-passe.txt node voyages/outils/app/construire-apk.mjs
      VOYAGES_KEY_ALIAS (facultatif) : alias de la clé, « voyages » par défaut.
    Le dossier d'application voyages/app/www/ doit exister (node voyages/outils/app/assembler-app.mjs) ; s'il manque, il est assemblé.
@@ -40,7 +41,9 @@ const log = (s) => console.log('· ' + s);
 const run = (cmd, args, opt = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28, ...opt }).toString();
 
 /* 0. la clé de signature, vérifiée avant tout le reste pour ne rien construire en vain */
+const NON_SIGNE = process.argv.includes('--non-signe'); // construit seulement l'APK aligné, sans clé : voyages/app/dist/voyages-non-signe.apk
 const KEY = { file: process.env.VOYAGES_KEYSTORE || '', passFile: process.env.VOYAGES_KEYSTORE_PASS_FILE || '', alias: process.env.VOYAGES_KEY_ALIAS || 'voyages' };
+if (!NON_SIGNE) {
 if (!KEY.file) stop('VOYAGES_KEYSTORE manque : donnez le chemin de la clé de signature (hors du dépôt).');
 if (!KEY.passFile) stop('VOYAGES_KEYSTORE_PASS_FILE manque : donnez le chemin d’un fichier qui contient le mot de passe de la clé.');
 if (!fs.existsSync(KEY.file)) stop(`clé introuvable : ${KEY.file} (le script ne crée jamais de clé).`);
@@ -51,6 +54,7 @@ if (!fs.existsSync(KEY.passFile)) stop(`fichier du mot de passe introuvable : ${
     const rel = path.relative(racine, fs.realpathSync(path.resolve(f)));
     if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) stop(`${path.basename(f)} est dans le dépôt (${rel}) : déplacez-le hors de ${racine}.`);
   }
+}
 }
 
 /* 1. les outils */
@@ -99,6 +103,7 @@ run('zip', ['-q', '-j', UNSIGNED, path.join(DEX, 'classes.dex')]);
 /* 5. alignement sur 4 octets des fichiers non compressés puis signature (schéma v2, suffisant dès Android 7) */
 const ALIGNED = path.join(W, 'aligned.apk');
 run('python3', ['-I', path.join(ICI, 'alignement.py'), UNSIGNED, ALIGNED]);
+if (NON_SIGNE) { const sortie = path.join(path.dirname(OUT), 'voyages-non-signe.apk'); fs.mkdirSync(path.dirname(sortie), { recursive: true }); fs.copyFileSync(ALIGNED, sortie); log(`${path.relative(ROOT, sortie)} : ${(fs.statSync(sortie).size / 1048576).toFixed(2)} Mo (aligné, NON signé : à signer avec apksigner ou en relançant sans --non-signe)`); fs.rmSync(W, { recursive: true, force: true }); process.exit(0); }
 log('signature (apksig, schéma v2)');
 const SIGNER = path.join(W, 'sign'); fs.mkdirSync(SIGNER);
 fs.writeFileSync(path.join(SIGNER, 'Sign.java'), `

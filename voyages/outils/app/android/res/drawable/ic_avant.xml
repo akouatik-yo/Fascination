@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- icône provisoire : une porte entrouverte, sa lumière et une étoile -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFE9B85A" android:pathData="M38,84 L38,44 Q38,30 54,30 Q70,30 70,44 L70,84 Z" />
-    <path android:fillColor="#FF2A1D45" android:pathData="M42,84 L42,46 Q42,34 54,34 Q61,34 61,46 L61,84 Z" />
-    <path android:fillColor="#FFFFF4D0" android:pathData="M78,26 L80,32 L86,34 L80,36 L78,42 L76,36 L70,34 L76,32 Z" />
-    <path android:fillColor="#FFE9B85A" android:pathData="M30,84 L78,84 L78,88 L30,88 Z" />
-</vector>

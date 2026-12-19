@@ -9,7 +9,7 @@
   const V = (BT.vue = {
     donnees: null, lieu: null, lieuId: null, W: 1000, H: 1000, vw: 390, vh: 844, cam: { x: 500, y: 500, s: 1 }, base: 1,
     calques: [], points: [], recoin: null, histoire: [], occupe: false, vitesse: { x: 0, y: 0 }, sale: true, inclinaison: { x: 0, y: 0, cx: 0, cy: 0 },
-    revele: 0, dernierGeste: 0, drapeaux: new Set(BT.stock.lire('drapeaux', [])), eveilles: new Set(BT.stock.lire('eveilles', [])), endormis: new Set(BT.stock.lire('endormis', [])), visites: new Set(BT.stock.lire('lieux', [])), ouverts: new Set(BT.stock.lire('objets', [])),
+    revele: 0, dernierGeste: 0, drapeaux: new Set(BT.stock.lire('drapeaux', [])), eveilles: new Set(BT.stock.lire('eveilles', [])), endormis: new Set(BT.stock.lire('endormis', [])), merveilles: new Set(BT.stock.lire('merveilles', [])), visites: new Set(BT.stock.lire('lieux', [])), ouverts: new Set(BT.stock.lire('objets', [])),
   });
   const MIN_CIBLE = 48; // taille minimale d'une cible tactile, en pixels d'écran
   let racine, monde, fx, voile, legende, bulle, carte;
@@ -36,11 +36,9 @@
     if (V.recoin) { V.cam = cadrer(V.recoin.cadre); } else { V.cam.s = V.base; bornes(); }
     V.sale = true; return avant !== V.base;
   };
-  // portrait : la hauteur entre, on glisse en largeur ; paysage : le lieu entier est cadré
-  function echelleBase() {
-    if (V.vw < V.vh) return V.vh / V.H;
-    return Math.min(V.vw / V.W, V.vh / V.H);
-  }
+  // Jamais de bande : une vue remplit toujours l'écran (échelle « cover »). Elle remplit la hauteur et se fait glisser en largeur quand elle est plus large
+  // (portrait comme paysage, panorama 32:9 compris) ; si l'écran est plus large que la plaque (rare), c'est la largeur qui remplit et la vue glisse en hauteur.
+  function echelleBase() { return Math.max(V.vw / V.W, V.vh / V.H); }
   function bornes() {
     const s = V.cam.s, hw = V.vw / (2 * s), hh = V.vh / (2 * s);
     V.cam.x = V.W <= hw * 2 ? V.W / 2 : clamp(V.cam.x, hw, V.W - hw);
@@ -59,11 +57,45 @@
   V.decalage = (p) => [(V.cam.x + derive.x - V.W / 2) * p, (V.cam.y + derive.y - V.H / 2) * p * 0.6];
 
   /* ---------- chargement d'un lieu ---------- */
-  const images = new Map(); // préchargement : src → Image
+  /* Mémoire des images. Une plaque ×2 décodée pèse 3344 × 1882 × 4 ≈ 25 Mo : la grande salle (deux plaques) en pèse 50.
+     On ne garde décodés que le lieu courant, le lieu d'où l'on vient (s'il s'agit d'un recoin) et ses voisins, tant que leur total
+     reste sous un budget (selon la mémoire de l'appareil) ; tout le reste est libéré (src vidée). Pendant l'ouverture d'un module,
+     toute la boutique est libérée (V.suspendre) puis redécodée au retour (V.reprendre). */
+  const images = new Map(); // src → Image gardée (décodée)
+  const octets = (src) => { const v = BT.inv && BT.inv(src); return v ? v.l * v.h * 4 : 2e6; };
+  const dm = navigator.deviceMemory || 4;
+  BT.memoire = { budget: (dm >= 6 ? 240 : dm >= 4 ? 170 : 110) * 1048576, courant: 0, pic: 0,
+    estimer() { let n = 0; for (const src of images.keys()) n += octets(src); return n; } };
   const decoder = (src) => {
     let im = images.get(src);
     if (!im) { im = new Image(); im.decoding = 'async'; im.src = src; images.set(src, im); }
     return im.decode ? im.decode().catch(() => {}) : new Promise((r) => { im.onload = im.onerror = r; });
+  };
+  const srcsDe = (lieu) => { const r = []; for (const c of lieu.calques || []) { if (c.src) r.push(c.src); if (c.etats) r.push(...Object.values(c.etats)); } return r; };
+  const lieuDe = (id) => V.donnees.lieux.find((l) => l.id === id);
+  const voisins = (lieu) => { // les lieux atteignables d'ici (liens), plus le parent d'une vue de recoin
+    const ids = []; if (lieu.vue) ids.push(lieu.parent);
+    for (const p of lieu.points || []) if (p.action && p.action.type === 'lieu' && !ids.includes(p.action.vers)) ids.push(p.action.vers);
+    return ids.map(lieuDe).filter(Boolean);
+  };
+  V.liberer = (garder) => { for (const [src, im] of Array.from(images)) if (!garder.has(src)) { im.src = ''; images.delete(src); } };
+  function precharger(lieu) {
+    const garder = new Set(srcsDe(lieu)); let total = 0; for (const s of garder) total += octets(s);
+    const parent = lieu.vue ? lieuDe(lieu.parent) : null; if (parent) for (const s of srcsDe(parent)) { if (!garder.has(s)) total += octets(s); garder.add(s); }
+    const aCharger = [];
+    for (const v of voisins(lieu)) {
+      if (v === parent) continue; const liste = srcsDe(v).filter((s) => !garder.has(s)), cout = liste.reduce((n, s) => n + octets(s), 0);
+      if (total + cout > BT.memoire.budget) continue; // pas de place : ce voisin se chargera derrière le voile, à l'arrivée
+      total += cout; for (const s of liste) { garder.add(s); aCharger.push(s); }
+    }
+    V.liberer(garder); BT.memoire.courant = total; BT.memoire.pic = Math.max(BT.memoire.pic, total);
+    // un voisin à la fois, sans gêner l'animation en cours
+    (async () => { for (const s of aCharger) { if (V.lieu !== lieu) return; while (V.occupe || V.glisse) await BT.attendre(500); await decoder(s); await BT.attendre(60); } })();
+  }
+  V.suspendre = () => { for (const im of monde.querySelectorAll('img')) { if (im.getAttribute('src')) { im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); } } V.liberer(new Set()); };
+  V.reprendre = async () => {
+    const att = []; for (const im of monde.querySelectorAll('img[data-src]')) { im.src = im.dataset.src; delete im.dataset.src; if (im.decode) att.push(im.decode().catch(() => {})); }
+    await Promise.race([Promise.all(att), BT.attendre(3000)]);
   };
 
   function creerCalque(d) {
@@ -71,11 +103,21 @@
     c.style.left = (d.x || 0) + 'px'; c.style.top = (d.y || 0) + 'px'; c.style.width = (d.l || V.W) + 'px'; c.style.height = (d.h || V.H) + 'px';
     if (d.id) c.dataset.id = d.id;
     if (d.opacite != null) c.style.opacity = d.opacite;
+    if (d.bord) { const b = d.bord + 'px', m = `linear-gradient(90deg,transparent,#000 ${b},#000 calc(100% - ${b}),transparent),linear-gradient(180deg,transparent,#000 ${b},#000 calc(100% - ${b}),transparent)`; corps.style.webkitMaskImage = corps.style.maskImage = m; corps.style.webkitMaskComposite = 'source-in'; corps.style.maskComposite = 'intersect'; }
     if (d.mode === 'add') c.style.mixBlendMode = 'screen';
     if (d.cache) { c.classList.add('cache'); c.style.opacity = 0; }
-    if (d.src) { const im = el('img', '', corps); im.alt = ''; im.draggable = false; im.decoding = 'async'; im.src = d.src; im.addEventListener('error', () => manque(im, corps, d)); }
+    if (d.src && !d.sprite) {
+      const im = el('img', '', corps); im.alt = ''; im.draggable = false; im.decoding = 'async'; im.src = d.src; im.addEventListener('error', () => manque(im, corps, d));
+      if (d.decoupe) { // seule la partie [x, y, l, h] (normalisée) de l'image source est montrée, agrandie pour remplir la boîte du calque
+        const q = d.decoupe; corps.style.overflow = 'hidden'; im.style.position = 'absolute'; im.style.maxWidth = 'none';
+        im.style.width = (100 / q[2]) + '%'; im.style.height = (100 / q[3]) + '%'; im.style.left = (-100 * q[0] / q[2]) + '%'; im.style.top = (-100 * q[1] / q[3]) + '%';
+      }
+    }
     if (d.etats) { // un objet à plusieurs images (endormi, éveillé, réaction) superposées : on montre celle de l'état courant
-      for (const [nom, src] of Object.entries(d.etats)) { const im = el('img', 'etat etat-' + nom, corps); im.alt = ''; im.draggable = false; im.decoding = 'async'; im.src = src; im.style.opacity = nom === 'endormi' ? 1 : 0; im.addEventListener('error', () => im.remove()); }
+      for (const [nom, src] of Object.entries(d.etats)) { const im = el('img', 'etat etat-' + nom, corps); im.alt = ''; im.draggable = false; im.decoding = 'async'; im.src = src; im.style.opacity = nom === 'endormi' ? 1 : 0;
+      const er = d.etatsRect && d.etatsRect[nom]; if (er) { im.style.position = 'absolute'; im.style.left = er[0] * 100 + '%'; im.style.top = er[1] * 100 + '%'; im.style.width = er[2] * 100 + '%'; im.style.height = er[3] * 100 + '%'; }
+      else if (nom !== 'endormi') { im.style.position = 'absolute'; im.style.inset = 0; im.style.objectFit = 'contain'; im.style.objectPosition = '50% 100%'; } // sans zone propre : ses proportions, ancrée en bas au centre
+      if (d.etatsAdd && d.etatsAdd[nom]) im.style.mixBlendMode = 'screen'; im.addEventListener('error', () => im.remove()); }
     }
     if (d.degrade) {
       const stops = d.degrade.join(','); corps.style.background = d.radial ? `radial-gradient(${d.radial}, ${stops})` : `linear-gradient(${d.angle == null ? 180 : d.angle}deg, ${stops})`;
@@ -89,6 +131,7 @@
       sprite(corps, sp);
     }
     if (d.animSrc) animer(corps, d.animSrc);
+    if (d.scintille) corps.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 0.9 }, { opacity: 0.1 }, { opacity: 1 }, { opacity: 0.5 }], { duration: 900, iterations: Infinity, easing: 'steps(1)', delay: -Math.random() * 900 });
     const a = d.anim;
     if (a) {
       corps.classList.add('a-' + a.type);
@@ -111,10 +154,12 @@
     if (a.type === 'rot') corps.animate([{ transform: `rotate(${-a.amp}deg)` }, { transform: `rotate(${a.amp}deg)` }], { ...o, duration: d });
     else if (a.type === 'x' || a.type === 'y') corps.animate([{ transform: `translate${a.type.toUpperCase()}(${-a.amp}px)` }, { transform: `translate${a.type.toUpperCase()}(${a.amp}px)` }], { ...o, duration: d });
     else if (a.type === 'tour') corps.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 360 / Math.max(1, a.vitesse) * 1000, iterations: Infinity, easing: 'linear' });
+    else if (a.type === 'tourv') corps.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(-1)' }], { ...o, easing: 'ease-in-out', duration: d / 2 });
+    else if (a.type === 'eclair') corps.animate([{ opacity: 1 }, { opacity: 0.15 }, { opacity: 0.9 }, { opacity: 0.1 }, { opacity: 0.8 }, { opacity: 0 }, { opacity: 0 }], { duration: 1600 + a.periode * 120, iterations: Infinity, easing: 'steps(1)', delay: -Math.random() * 1500 });
     else if (a.type === 'resp') corps.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + a.amp / 100})` }], { ...o, duration: d });
-    else if (a.type === 'trajet' && a.chemin.length > 1) {
+    else if (a.type === 'trajet' && a.chemin.length > 1) { // le centre du calque suit le chemin, attend, repart ; hors champ pendant l'attente
       const n = a.chemin.length, kf = a.chemin.map((q, i) => ({ transform: `translate(${q[0]}px,${q[1]}px)`, offset: i / (n - 1) }));
-      corps.animate(kf, { duration: d, iterations: Infinity, easing: 'ease-in-out', delay: (a.attente || 0) * 1000, endDelay: a.rare ? d * 2 : 0 });
+      corps.animate(kf, { duration: d, iterations: Infinity, easing: 'ease-in-out', delay: (a.attente || 0) * 1000, endDelay: a.rare ? d * 2 : (a.attente || 0) * 1000, fill: 'both' });
     }
   }
   // un sprite se joue sur l'horloge commune (un changement de position de fond par case)
@@ -127,11 +172,11 @@
     o = o || {};
     const lieu = V.donnees.lieux.find((l) => l.id === id); if (!lieu) throw new Error('lieu inconnu : ' + id);
     // les images du nouveau lieu sont prêtes avant qu'il apparaisse
-    const srcs = (lieu.calques || []).filter((c) => c.src).map((c) => c.src);
-    await Promise.race([Promise.all(srcs.map(decoder)), BT.attendre(4000)]);
-    // et l'ancien lieu est démonté (ses images libérées)
+    const srcs = srcsDe(lieu);
+    await Promise.race([Promise.all(srcs.map(decoder)), BT.attendre(5000)]);
+    // et l'ancien lieu est démonté : ses images sont détachées, puis seules celles du lieu courant, de son parent et de ses voisins restent décodées
+    for (const im of monde.querySelectorAll('img')) im.removeAttribute('src');
     monde.textContent = ''; V.calques = [];
-    for (const src of Array.from(images.keys())) if (!srcs.includes(src) && !(o.garder || []).includes(src)) { images.get(src).src = ''; images.delete(src); }
     V.lieu = lieu; V.lieuId = id; V.W = lieu.largeur || 2400; V.H = lieu.hauteur || 1350; V.recoin = null;
     monde.style.width = V.W + 'px'; monde.style.height = V.H + 'px';
     const fond = lieu.fond || '#07060b'; racine.style.background = fond; monde.style.background = fond;
@@ -149,14 +194,11 @@
     }
     V.visites.add(id); BT.stock.ecrire('lieux', Array.from(V.visites)); if (!lieu.vue) BT.stock.ecrire('dernier', id);
     if (BT.surLieu) BT.surLieu(lieu);
-    // les voisins s'y préparent en arrière-plan
-    setTimeout(() => precharger(lieu), 1200);
+    for (const f of BT.ecouteursLieu) { try { f(lieu); } catch (e) { console.error(e); } }
+    // les voisins s'y préparent en arrière-plan, dans la limite du budget mémoire
+    setTimeout(() => { if (V.lieu === lieu) precharger(lieu); }, 1200);
     return lieu;
   };
-  function precharger(lieu) {
-    for (const p of lieu.points || []) if (p.action && p.action.type === 'lieu') { const v = V.donnees.lieux.find((l) => l.id === p.action.vers); if (v) (v.calques || []).filter((c) => c.src).slice(0, 8).forEach((c) => decoder(c.src)); }
-  }
-
   function normaliser(d) {
     const p = { def: d, id: d.id, dans: d.dans || null, plan: d.plan || 0 };
     if (d.poly) { p.poly = d.poly; const xs = d.poly.map((q) => q[0]), ys = d.poly.map((q) => q[1]); p.rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; }
@@ -183,7 +225,7 @@
     if (V.bulleSuit) V.bulleSuit();
   }
   function appliquer() {
-    V.sale = false; const c = V.cam; if (V.calage) monde.style.setProperty('--s', c.s);
+    V.sale = false; const c = V.cam; if (c.s !== V.sPose) { V.sPose = c.s; monde.style.setProperty('--s', c.s); } // lue par les flèches et le calage
     monde.style.transform = `translate3d(${V.vw / 2 - c.x * c.s}px,${V.vh / 2 - c.y * c.s}px,0) scale(${c.s})`;
     for (const k of V.calques) if (k.p) { const [dx, dy] = V.decalage(k.p); k.el.style.transform = `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0)`; }
   }
@@ -296,6 +338,7 @@
       V.vitesse = { x: 0, y: 0 }; V.dernierGeste = performance.now(); BT.son.eveiller(); try { racine.setPointerCapture(id); } catch (er) { /* */ }
     });
     racine.addEventListener('pointermove', (e) => {
+      V.pointeur = [e.clientX, e.clientY];
       if (V.calage && V.calage.geste('move', e)) return;
       if (e.pointerId !== id) return;
       if (!bouge && Math.hypot(e.clientX - x0, e.clientY - y0) > 9) { bouge = true; V.glisse = true; bulle.classList.remove('visible'); V.bulleSuit = null; }
@@ -343,10 +386,13 @@
     V.activer(pt, wx, wy);
   };
 
+  V.poserDrapeau = (nom) => { if (V.drapeaux.has(nom)) return; V.drapeaux.add(nom); BT.stock.ecrire('drapeaux', Array.from(V.drapeaux)); if (BT.surDrapeau) BT.surDrapeau(nom); };
   V.activer = (pt, wx, wy) => {
     const d = pt.def; pulse.push({ x: pt.cx, y: pt.cy, plan: pt.plan, age: 0, r: Math.max(40, Math.min(pt.rect[2], pt.rect[3]) * 0.55) });
     V.ouverts.add(pt.id); reagir(pt, wx == null ? pt.cx : wx, wy == null ? pt.cy : wy);
-    if (d.drapeau && !V.drapeaux.has(d.drapeau)) { V.drapeaux.add(d.drapeau); BT.stock.ecrire('drapeaux', Array.from(V.drapeaux)); if (BT.surDrapeau) BT.surDrapeau(d.drapeau); }
+    if (d.drapeau) V.poserDrapeau(d.drapeau);
+    if (pt.id === 'carte' && !V.drapeaux.has('carte-grenier')) V.poserDrapeau('carte-grenier'); // le jeu de piste : la carte du grenier montre une croix rouge
+    if (d._src && d._src.type === 'detail' && !V.merveilles.has(pt.id + '@' + (V.lieuId || ''))) { V.merveilles.add(pt.id + '@' + V.lieuId); BT.stock.ecrire('merveilles', Array.from(V.merveilles)); if (BT.carnet) BT.carnet.pastille(); }
     if (d.futur) { V.endormis.add(pt.id); BT.stock.ecrire('endormis', Array.from(V.endormis)); }
     const a = d.action; if (!a) return;
     const go = () => {
@@ -389,6 +435,7 @@
     if (type === 'aucun') return;
     const k = calqueSous(pt), A = BT.ambiance, cx = pt.cx, cy = pt.cy, r = Math.max(pt.rect[2], pt.rect[3]);
     if (k && (type === 'etat' || k.def.role === 'etat')) { montre(k.id, true); setTimeout(() => montre(k.id, false), 3600); return; }
+    if (k && BT.vie && BT.vie.anim(type, k, pt)) return;
     if (k && PRESETS[type]) { joue(k.id, PRESETS[type]); return; }
     if (k && (type === 'rotation' || type === 'pivot')) { k.el.firstChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 900, easing: 'ease-in-out' }); return; }
     switch (type) {
@@ -404,8 +451,17 @@
   }
   // l'état d'un objet à plusieurs images : endormi, éveillé, réaction
   V.etat = (id, nom, ms) => {
-    const k = V.calques.find((q) => q.id === id); if (!k) return;
-    for (const im of k.el.querySelectorAll('img.etat')) { im.style.transition = `opacity ${(ms == null ? 600 : ms) / 1000}s`; im.style.opacity = im.classList.contains('etat-' + nom) ? 1 : 0; }
+    const k = V.calques.find((q) => q.id === id); if (!k) return; ms = ms == null ? 600 : ms;
+    const ims = k.el.querySelectorAll('img.etat'); if (!ims.length) return;
+    const cible = k.el.querySelector('img.etat-' + nom); if (!cible) return;
+    for (const im of ims) {
+      const entre = im === cible, deja = im.style.opacity === (entre ? '1' : '0'); if (deja) continue;
+      // les deux images ne se recouvrent pas toujours : l'ancienne se dissout dans un flou lumineux, la nouvelle s'en dégage
+      im.style.transition = ms ? `opacity ${ms / 1000}s ease-in-out, filter ${ms / 1000}s ease-in-out` : 'none';
+      im.style.filter = entre ? 'none' : (ms ? 'blur(6px) brightness(1.7)' : 'none'); im.style.opacity = entre ? 1 : 0;
+      if (entre && ms) { im.animate([{ filter: 'blur(8px) brightness(1.8)', transform: 'scale(1.04)' }, { filter: 'none', transform: 'scale(1)' }], { duration: ms, easing: 'ease-out' }); }
+    }
+    if (ms >= 150) { const d = k.def; BT.ambiance.jaillir('onde', d.x + d.l / 2, d.y + d.h / 2, { couleur: nom === 'eveille' ? '#ffd890' : '#cfe4ff', rayon: Math.max(d.l, d.h) * 0.7 }); if (nom === 'eveille') BT.ambiance.jaillir('etincelles', d.x + d.l / 2, d.y + d.h * 0.4, { couleur: '#ffe6a0' }); }
   };
   function joue(id, preset) {
     const k = V.calques.find((q) => q.id === id); if (!k) return;
@@ -414,18 +470,19 @@
     c.addEventListener('animationend', () => c.classList.remove('joue-' + nom), { once: true });
   }
   function montre(id, oui) { const k = V.calques.find((q) => q.id === id); if (!k) return; k.el.style.transition = 'opacity .5s'; k.el.style.opacity = oui ? (k.def.opacite == null ? 1 : k.def.opacite) : 0; }
-  V.joue = joue; V.montre = montre; V.calqueSous = calqueSous;
+  V.joue = joue; V.montre = montre; V.calqueSous = calqueSous; V.actifs = actifs;
 
   /* ---------- indices discrets : « révéler », halo lent d'un objet pas encore touché, retour de touche ---------- */
   const pulse = [];
   let vedette = null, vedetteT = 0;
-  V.reveler = () => { V.revele = 3.4; BT.son.jouer('tintement', { niveau: 0.25 }); BT.horloge.demarrer(); };
+  V.reveler = () => { V.revele = 3.4; document.body.classList.add('revele'); setTimeout(() => document.body.classList.remove('revele'), 3400); BT.son.jouer('tintement', { niveau: 0.25 }); BT.horloge.demarrer(); };
     function indices(c, t, dt) {
     const liste = actifs(), repos = (performance.now() - V.dernierGeste) / 1000;
     // un objet pas encore touché brille doucement de temps en temps, quand rien ne se passe
     if (repos > 7 && !V.occupe && !V.revele) {
       vedetteT -= dt;
-      if (vedetteT <= 0) { const nouveaux = liste.filter((p) => !V.ouverts.has(p.id) && !p.def.discret); const ch = nouveaux.length ? nouveaux : liste; vedette = ch.length ? ch[Math.floor(Math.random() * ch.length)] : null; vedetteT = 4.5; vedette && (vedette.depart = t); }
+      if (vedetteT <= 0 && V.drapeaux.has('carte-grenier') && !V.drapeaux.has('cle-etoile') && liste.some((p) => p.id === 'coffre')) { vedette = liste.find((p) => p.id === 'coffre'); vedette.depart = t; vedetteT = 3.5; }
+      else if (vedetteT <= 0) { const nouveaux = liste.filter((p) => !V.ouverts.has(p.id) && !p.def.discret); const ch = nouveaux.length ? nouveaux : liste; vedette = ch.length ? ch[Math.floor(Math.random() * ch.length)] : null; vedetteT = 4.5; vedette && (vedette.depart = t); }
     } else if (repos <= 7) vedette = null;
     c.globalCompositeOperation = 'lighter';
     if (vedette && !V.occupe) {

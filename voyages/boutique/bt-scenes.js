@@ -51,9 +51,9 @@
       case 'flamme': { const n = a.nombre || 1, pts = a.points ? a.points.map((q) => [q[0] * W, q[1] * H]) : Array.from({ length: n }, (_, i) => [z[0] + z[2] * (n === 1 ? 0.5 : i / (n - 1)), z[1] + z[3] * 0.7]); return pts.map((q) => ({ type: 'flamme', x: q[0], y: q[1], r: Math.max(24, (a.taille || 0.006) * R * 5), hauteur: Math.max(18, (a.taille || 0.006) * R * 6), couleur: '#ffb050', braises: 0 })); }
       case 'ondulation': return [{ type: 'ondulation', zone: z, couleur: a.couleur, caustiques: !!a.caustiques, nombre: a.gouttes ? 6 : 4 }];
       case 'gouttes': return [{ type: 'gouttes', zone: z, periode: a.periode || 3 }];
-      case 'pluie': return [{ type: 'pluie', zone: [0, 0, W, H], n: 140, angle: a.angle, intensite: a.intensite || 1 }];
+      case 'pluie': if (a.surVitre) return [{ type: 'vitre', zone: z, n: Math.round(26 * (a.intensite || 1) * 1.4) }]; return [{ type: 'pluie', zone: [0, 0, W, H], n: 140, angle: a.angle, intensite: a.intensite || 1 }];
       case 'reflet': return [{ type: 'reflet', zone: z, periode: a.periode }];
-      case 'ciel': return [{ type: 'ciel', zone: z, etoiles: a.etoiles === false ? false : 30, filantes: !!a.filantes, nuages: !!a.nuages, eclairs: !!a.eclairs }];
+      case 'ciel': return [{ type: 'ciel', zone: z, etoiles: a.etoiles === false ? false : (typeof a.etoiles === 'number' ? a.etoiles : 30), filantes: !!a.filantes, nuages: !!a.nuages, eclairs: !!a.eclairs }];
       case 'brume': return [{ type: 'brume', zone: z, couleur: a.couleur, vitesse: a.vitesse }];
       case 'vapeur': return [{ type: 'vapeur', x: cx, y: z[1] + z[3], l: z[2], n: 8, couleur: a.couleur || '#e8e4f0', hauteur: Math.max(120, z[3] * 2), opacite: a.lente ? 0.1 : 0.16 }];
       case 'scintillement': return [{ type: 'scintillement', zone: z, n: Math.min(24, a.nombre || 10), couleur: a.couleur || '#fff6d6', taille: 10 }];
@@ -74,20 +74,25 @@
       case 'oscillation': return { type: a.axe === 'x' || a.axe === 'y' ? a.axe : 'rot', amp: a.axe === 'x' || a.axe === 'y' ? Math.min(14, a.amplitude > 1 ? a.amplitude : (a.amplitude || 0.01) * 400) : (a.amplitude || 3), periode: per, origine, salves: a.salves };
       case 'rotation': return { type: 'tour', vitesse: a.vitesse || 20, origine };
       case 'respiration': return { type: 'resp', amp: (a.amplitude || 0.02) * 100, periode: per };
-      case 'trajet': return { type: 'trajet', chemin: (a.chemin || []).map((q) => [(q[0] - (a.chemin[0][0])) * W, (q[1] - (a.chemin[0][1])) * H]), periode: per, attente: a.attente || 0, rare: !!a.rare };
+      case 'trajet': { const cx = z[0] + z[2] / 2, cy = z[1] + z[3] / 2; return { type: 'trajet', chemin: (a.chemin || []).map((q) => [(q[0] - cx) * W, (q[1] - cy) * H]), periode: per, attente: a.attente || 0, rare: !!a.rare }; }
+      case 'tour-vertical': return { type: 'tourv', periode: Math.max(1, 360 / (a.vitesse || 40)), origine: '50% 50%' };
+      case 'eclair': return { type: 'eclair', periode: per };
       default: return null;
     }
   }
 
   BT.adapter = function (S) {
-    const IMG = S.racineImages || 'images/', img = (f) => (f ? IMG + f : null);
+    const IMG = S.racineImages || 'images/', img = (f) => (f ? IMG + f : null), INV = window.BT_INVENTAIRE || {};
+    BT.inv = (src) => { const v = src && INV[src.replace(IMG, '')]; return v ? { l: v[0], h: v[1], alpha: !!v[2], cadrage: v[3] } : null; };
+    // un élément lumineux (peint sur fond noir, sans transparence) se pose en fusion additive
+    const lumineux = (f) => { const v = INV[f]; return !!v && v[3] === 'lumineux'; };
     const out = { depart: S.depart, lieux: [], modules: [], source: S, drapeaux: S.drapeaux || [], interface: S.interface || {}, plan: S.planBoutique || {}, porte: S.porteMysterieuse || null, images: IMG };
 
     // catalogue des modules : la clé du module (lave, egide, futur:blob…) → page de la brique
     for (const [id, m] of Object.entries(S.modules || {})) {
       if (id.startsWith('futur:')) { out.modules.push({ id, nom: m.nom || id, futur: true, veille: '', diorama: !!m.diorama }); continue; }
       const [chemin, hash] = String(m.ouvre || id).split('#');
-      out.modules.push({ id, nom: m.nom || id, chemin, hash: hash || '', diorama: !!m.diorama });
+      out.modules.push({ id, nom: m.nom || id, chemin, hash: hash || '', diorama: !!m.diorama, ouvre: m.ouvre || id });
     }
     const modDe = (id) => out.modules.find((m) => m.id === id);
 
@@ -106,12 +111,18 @@
           case 'secret-declencheur': d.drapeau = p.drapeau; break;
           case 'detail': break;
           case 'module': case 'porte': case 'futur': {
-            d.action = { type: 'module', module: p.module }; d.objet = p.objet; d.images = p.images ? Object.fromEntries(Object.entries(p.images).map(([k, v]) => [k, img(v)])) : null; d.diorama = !!p.diorama; d.entree = p.entree; d.retourDef = p.retour; d.resteEveille = !!p.resteEveille; d.appel = p.appel; d.sceau = p.sceau; d.futur = p.type === 'futur'; d.z = 2;
+            // la porte d'un module (Égide, Lumière, Sillage) a son propre élément du catalogue : on le retrouve par `ouvre` (nimbus#egide…)
+            const modId = (out.modules.find((m) => m.ouvre === p.ouvre && !m.futur) || { id: p.module }).id;
+            { const cat = modDe(modId); if (cat && p.objet && p.objet.endormi) { cat.vignette = img(p.objet.endormi); cat.lieu = lieuId.split('/')[0]; } }
+            d.action = { type: 'module', module: modId }; d.objet = p.objet; d.images = p.images ? Object.fromEntries(Object.entries(p.images).map(([k, v]) => [k, img(v)])) : null; d.diorama = !!p.diorama; d.entree = p.entree; d.retourDef = p.retour; d.resteEveille = !!p.resteEveille; d.appel = p.appel; d.sceau = p.sceau; d.futur = p.type === 'futur'; d.z = 2;
             const place = Z((p.placement && (p.placement.tous || p.placement.endormi)) || p.zone, W, H);
             d.zone = place; d.zoneObjet = place;
             if (p.objet && p.objet.endormi) {
               const etats = { endormi: img(p.objet.endormi) }; if (p.objet.eveille) etats.eveille = img(p.objet.eveille); if (p.objet.reaction) etats.reaction = img(p.objet.reaction);
-              calques.push({ id: 'obj-' + p.id, x: place[0], y: place[1], l: place[2], h: place[3], etats, objet: p.id, role: 'objet', _src: null });
+              const add = {}; for (const [n, f] of Object.entries(p.objet)) if (typeof f === 'string' && lumineux(f)) add[n] = true;
+              // l'image éveillée peut avoir sa propre zone (le grand feu n'a pas les proportions des braises) : rectangle relatif à la boîte de l'endormi
+              const etatsRect = {}; if (p.placement && p.placement.eveille && (p.placement.endormi || p.placement.tous)) { const e = Z(p.placement.eveille, W, H); etatsRect.eveille = [(e[0] - place[0]) / place[2], (e[1] - place[1]) / place[3], e[2] / place[2], e[3] / place[3]]; }
+              calques.push({ id: 'obj-' + p.id, x: place[0], y: place[1], l: place[2], h: place[3], etats, etatsAdd: add, etatsRect, bord: 3, objet: p.id, role: 'objet', _src: null, imgRatio: (BT.inv(etats.endormi) || {}).l / ((BT.inv(etats.endormi) || {}).h || 1) || null });
               if (p.objet.chiffon) calques.push({ id: 'chiffon-' + p.id, src: img(p.objet.chiffon), x: place[0], y: place[1], l: place[2], h: place[3], role: 'chiffon' });
             }
             if (p.appel) ctx.appels.push({ type: 'appel', zone: place, periode: p.appel.periode, anim: p.appel.anim, calque: 'obj-' + p.id });
@@ -128,15 +139,22 @@
       const anims = (l.animations || []).filter((a) => a.calque);
       for (const k of l.calques || []) {
         const z = Z(k.zone, W, H);
-        const c = { id: k.id, src: img(k.fichier), x: z[0], y: z[1], l: z[2], h: z[3], profondeur: 1 - (k.parallaxe || 1), role: k.role, _src: k };
-        if (k.detourage === 'additif' || k.role === 'lueur') c.mode = 'add';
+        const c = { id: k.id, src: img(k.fichier), x: z[0], y: z[1], l: z[2], h: z[3], profondeur: 1 - (k.parallaxe || 1), role: k.role, _src: k, imgRatio: (BT.inv(img(k.fichier)) || {}).l / ((BT.inv(img(k.fichier)) || {}).h || 1) || null };
+        if (k.detourage === 'additif' || k.role === 'lueur' || lumineux(k.fichier)) c.mode = 'add';
+        if (k.role === 'sprite' && c.mode === 'add') c.scintille = true; // un arc électrique : il crépite
         if (k.role === 'etat' || k.role === 'derriere') { if (k.role === 'etat') { c.cache = true; } }
-        const a = anims.find((q) => q.calque === k.id); if (a) c.animSrc = animCalque(a, { zone: k.zone }, W, H);
+        const a = anims.find((q) => q.calque === k.id && q.type !== 'sprite' && q.type !== 'etincelles'); if (a) c.animSrc = animCalque(a, { zone: k.zone }, W, H);
+        const sp = anims.find((q) => q.calque === k.id && q.type === 'sprite' && (q.images || q.cols)); if (sp) c.sprite = { src: img(k.fichier), cols: sp.cols || sp.images, images: sp.images || sp.cols, cadence: sp.cadence || 6 };
+        if (k.opacite != null) c.opacite = k.opacite;
+        if (k.decoupe) { c.decoupe = k.decoupe; c.bord = k.bord; } // une partie de l'image source, posée à l'endroit exact où la plaque peint déjà l'objet
+        if (k.bord != null) c.bord = k.bord;
         if (k.role === 'fond') c.fond = true;
         calques.push(c);
       }
       const pts = points(l.points, W, H, l.id, calques, null, ctx);
       const ambiance = (l.animations || []).flatMap((a) => effets(a, W, H, calques)).concat(ctx.appels);
+      // il pleut dehors et il y a une vitrine (le reflet qui glisse dessus) : la pluie perle aussi sur la vitre
+      if ((l.animations || []).some((a) => a.type === 'pluie' && !a.surVitre)) for (const a of l.animations) if (a.type === 'reflet' && /vitr/i.test(a.note || '')) ambiance.push({ type: 'vitre', zone: Z(a.zone, W, H), n: 34 });
       const lieu = { id: l.id, nom: l.nom, court: (l.nom || '').replace(/^(La|Le|Les|L’|L')\s*/i, ''), largeur: W, hauteur: H, fond: '#0b0710', calques, points: pts, ambiance, son: ambianceSon(l.son && l.son.note), _src: l, recoins: [] };
       out.lieux.push(lieu);
       // un recoin = une vue à part (une image 16:9 + ses points), atteinte par un zoom depuis la zone « depuis » du lieu
@@ -144,7 +162,9 @@
         const rc = [{ id: 'fond-' + r.id, src: img(r.fichier), x: 0, y: 0, l: LW, h: LH, role: 'fond', fond: true }];
         const rctx = { recoins: [], appels: [] };
         const rp = points(r.points, LW, LH, l.id + '/' + r.id, rc, null, rctx);
-        out.lieux.push({ id: l.id + '/' + r.id, nom: r.nom, vue: true, parent: l.id, largeur: LW, hauteur: LH, fond: '#0b0710', calques: rc, points: rp, ambiance: [{ type: 'poussiere', zone: [0, 0, LW, LH], n: 24, couleur: '#ffe6b0', taille: 1.6 }].concat(rctx.appels), son: null, _src: r });
+        // les animations écrites pour le recoin (coordonnées normalisées sur son image), sinon un peu de poussière
+        const ra = (r.animations || []).flatMap((a) => effets(a, LW, LH, rc));
+        out.lieux.push({ id: l.id + '/' + r.id, nom: r.nom, vue: true, parent: l.id, largeur: LW, hauteur: LH, fond: '#0b0710', calques: rc, points: rp, ambiance: (ra.length ? ra : [{ type: 'poussiere', zone: [0, 0, LW, LH], n: 24, couleur: '#ffe6b0', taille: 1.6 }]).concat(rctx.appels), son: null, _src: r });
       }
     }
     return out;

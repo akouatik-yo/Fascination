@@ -58,16 +58,16 @@
       case 'geste': return geste(ctx, v);
       case 'iris': return iris(ctx, v, duree, false);
       case 'masque': return iris(ctx, v, duree, true);
-      case 'plongee': { const d = preparer(ctx, v.image, v, false); await BT.attendre(20); return vers(NET, 1, duree); }
+      case 'plongee': { const d = preparer(ctx, v.image, v, false); await BT.attendre(20); await vers(NET, 1, duree); ctx.charger(); return; }
       case 'sortie': return null; // joué par le retour (la plongée à l'envers)
-      case 'ouvrir': { await ctx.pret; ctx.montrer(); ctx.cacherBoutique && 0; tout(); plongeeEl.style.transition = 'opacity .5s'; plongeeEl.style.opacity = 0; irisEl.style.transition = 'opacity .5s'; irisEl.style.opacity = 0; await BT.attendre(520); plongeeEl.className = ''; irisEl.className = ''; return; }
+      case 'ouvrir': { ctx.charger(); await ctx.pret; ctx.montrer(); ctx.cacherBoutique && 0; tout(); plongeeEl.style.transition = 'opacity .5s'; plongeeEl.style.opacity = 0; irisEl.style.transition = 'opacity .5s'; irisEl.style.opacity = 0; await BT.attendre(520); plongeeEl.className = ''; irisEl.className = ''; return; }
       default: console.warn('étape inconnue', k);
     }
   }
 
   function teinte(couleur, force, ms) { tout(); teinteEl.style.background = couleur || '#ff8a30'; teinteEl.style.transition = `opacity ${ms}ms ease-in-out`; teinteEl.style.opacity = Math.min(0.7, (force == null ? 0.3 : force) * 1.4); }
   BT.teinteFin = (garder) => { tout(); teinteEl.style.transition = 'opacity 1.4s'; teinteEl.style.opacity = garder ? 0.14 : 0; };
-  BT.surLieu = () => BT.surLieuEtapes();
+  BT.ecouteursLieu.push(() => BT.surLieuEtapes());
   BT.surLieuEtapes = () => { tout(); teinteEl.style.transition = 'opacity .6s'; teinteEl.style.opacity = 0; };
 
   async function animer(ctx, a, ms) {
@@ -101,7 +101,7 @@
     return BT.tween({ duree: ms, facilite: 'douce', pas: (e) => irisEl.style.setProperty('--r', (de + (a - de) * e).toFixed(1) + 'px'), fin: () => { if (ouvre) { irisEl.className = ''; } } });
   }
 
-  async function jouer(ctx, liste) { for (const st of liste || []) await etape(ctx, st); }
+  async function jouer(ctx, liste) { for (const st of liste || []) { await etape(ctx, st); if (st.iris || st.masque || st.voile) ctx.charger && ctx.charger(); } }
 
   BT.entrees.etapes = {
     async entrer(ctx) { await jouer(ctx, ctx.pt.def.entree && ctx.pt.def.entree.etapes); if (!ctx.conteneur.classList.contains('ouvert')) await etape(ctx, { ouvrir: true }); },

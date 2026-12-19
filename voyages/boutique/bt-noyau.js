@@ -5,6 +5,7 @@
   const BT = (window.BT = window.BT || {});
   BT.version = 1;
   BT.entrees = {};   // crochets d'entrée dans un module   : BT.entrees.nom = { entrer(ctx), sortir(ctx) }
+  BT.ecouteursLieu = []; // fonctions appelées à chaque lieu chargé : (lieu) => {}
   BT.reactions = {}; // petites réactions au toucher        : BT.reactions.nom = (ctx) => {}
   BT.effets = {};    // fabriques d'effets d'ambiance       : BT.effets.nom = (params, monde) => effet
 

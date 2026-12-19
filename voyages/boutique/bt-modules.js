@@ -32,7 +32,8 @@
   };
   M.url = (m) => M.racine + m.chemin + '/index.html' + (m.hash ? '#' + m.hash : '');
 
-  M.ouvrir = async (id, pt) => {
+  M.ouvrir = async (id, pt, opts) => {
+    opts = opts || {};
     const m = M.catalogue.get(id);
     if (!m) { console.warn('module inconnu', id); BT.vue.bulle('…', pt.cx, pt.rect[1]); return; }
     if (m.futur) return endormi(m, pt);
@@ -44,7 +45,7 @@
     iframe.addEventListener('load', () => { try { iframe.contentWindow.focus(); } catch (e) { /* */ } fini(true); });
     const ctx = M.courant = {
       entree: m, pt, iframe, pret: null, conteneur, vue: BT.vue,
-      camAvant: { x: BT.vue.cam.x, y: BT.vue.cam.y, s: BT.vue.cam.s },
+      camAvant: opts.camAvant || { x: BT.vue.cam.x, y: BT.vue.cam.y, s: BT.vue.cam.s }, camZoom: opts.camAvant ? { x: BT.vue.cam.x, y: BT.vue.cam.y, s: BT.vue.cam.s } : null,
       get rect() { return BT.vue.rectEcran(pt); },
       voile: (a, ms, c) => BT.vue.voile(a, ms, c), camVers: (c, ms, f) => BT.vue.camVers(c, ms, f), attendre: BT.attendre,
       montrer() { conteneur.classList.add('ouvert'); conteneur.style.clipPath = ''; },
@@ -94,6 +95,69 @@
     return false;
   };
 
+  /* ---------- la note manuscrite ----------
+     Toucher un objet de module ne l'ouvre plus : la caméra s'approche de l'objet, sans entrer, et une note posée à côté dit ce qu'on peut y faire,
+     avec un bouton « Entrer » (qui joue l'entrée du module, depuis ce cadrage). Pour un module endormi : une note courte et mystérieuse, sans bouton.
+     Toucher ailleurs, le bouton retour ou le retour d'Android : la caméra recule. Les textes sont dans scenes/notes.json (BT.D.notes). */
+  M.present = null;
+  M.presenter = async (id, pt) => {
+    const V = BT.vue, m = M.catalogue.get(id); if (!m || M.courant || M.present || V.occupe) return;
+    const note = (BT.D && BT.D.notes && BT.D.notes[id]) || null;
+    if (!note || !note.texte) { if (m.futur) return endormi(m, pt); return M.ouvrir(id, pt); } // pas de note écrite : comme avant
+    V.occupe = true; const camAvant = { x: V.cam.x, y: V.cam.y, s: V.cam.s };
+    const cible = cadrerNote(pt); M.present = { id, pt, m, camAvant, note }; V.fige = true;
+    if (BT.surNav) BT.surNav();
+    if (m.futur) endormi(m, pt);
+    await V.camVers(cible.cam, 700, 'douce');
+    afficherNote(M.present, cible); V.occupe = false;
+  };
+  // le cadrage : l'objet d'un côté (en haut en portrait), la place de la note de l'autre
+  function cadrerNote(pt) {
+    const V = BT.vue, vw = V.vw, vh = V.vh, r = pt.rect, portrait = vw < vh;
+    const maxW = portrait ? vw * 0.74 : vw * 0.36, maxH = portrait ? vh * 0.32 : vh * 0.6;
+    const s = Math.max(V.base * 1.12, Math.min(maxW / r[2], maxH / r[3], V.base * 4.5));
+    const cote = pt.cx < V.W / 2 ? 'gauche' : 'droite'; // en paysage l'objet reste de son côté, la note vient de l'autre
+    const px = portrait ? vw / 2 : (cote === 'gauche' ? vw * 0.27 : vw * 0.73), py = portrait ? vh * 0.3 : vh * 0.5;
+    const cam = V.limites({ x: pt.cx - (px - vw / 2) / s, y: pt.cy - (py - vh / 2) / s, s });
+    const ox = vw / 2 + (pt.cx - cam.x) * s, oy = vh / 2 + (pt.cy - cam.y) * s; // où l'objet tombe vraiment (la caméra reste dans le lieu)
+    return { cam, ox, oy, lo: r[2] * s, ho: r[3] * s, portrait };
+  }
+  function afficherNote(P, c) {
+    const V = BT.vue, vw = V.vw, vh = V.vh, el0 = $('#note'), n = P.note;
+    el0.textContent = ''; el0.className = 'visible';
+    const f = el('div', 'note-papier' + (P.m.futur ? ' dort' : ''), el0);
+    el('i', 'epingle', f);
+    if (n.titre) el('h3', '', f, n.titre);
+    el('p', '', f, n.texte);
+    if (P.m.futur) { const sc = el('img', 'note-sceau', f); sc.alt = ''; sc.src = ((BT.D && BT.D.images) || 'images/') + 'ui/ui-sceau.webp'; sc.addEventListener('error', () => sc.remove()); }
+    else { const b = el('button', 'note-entrer', f, 'Entrer'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); BT.son.eveiller(); BT.son.jouer('tintement', { niveau: 0.25 }); M.entrer(); }); }
+    // la place : sous l'objet en portrait ; en paysage du côté vide, à hauteur de l'objet, sans passer sous les boutons de droite
+    const marge = 12; let largeur, gauche, haut;
+    if (c.portrait) largeur = Math.min(vw - 2 * marge - 8, 340); else largeur = Math.min(340, vw * 0.4);
+    f.style.width = largeur + 'px'; const h = f.offsetHeight;
+    if (c.portrait) { // sous l'objet s'il est dans la moitié haute de l'écran, au-dessus sinon (la caméra ne sort pas du lieu)
+      gauche = (vw - largeur) / 2; haut = c.oy < vh * 0.5 ? c.oy + c.ho / 2 + 16 : c.oy - c.ho / 2 - 16 - h;
+    } else { gauche = c.ox < vw / 2 ? Math.min(vw - largeur - 84, vw * 0.55) : Math.max(vw * 0.06, vw * 0.45 - largeur); haut = c.oy - h / 2; }
+    haut = Math.max(66, Math.min(haut, vh - h - 14));
+    el0.style.left = gauche + 'px'; el0.style.top = haut + 'px';
+    f.style.transform = `rotate(${c.ox < vw / 2 ? 1.6 : -1.6}deg)`;
+    f.animate([{ opacity: 0, transform: `translateY(18px) rotate(${c.ox < vw / 2 ? 5 : -5}deg) scale(.94)` }, { opacity: 1, transform: f.style.transform }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    BT.son.jouer('froisse', { niveau: 0.3 });
+  }
+  M.fermerNote = async () => {
+    const P = M.present; if (!P || P.ferme) return; P.ferme = true; const V = BT.vue; V.occupe = true;
+    const f = $('#note .note-papier'); if (f) { f.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 220, fill: 'forwards' }); }
+    await V.camVers(P.camAvant, 620, 'douce'); $('#note').className = ''; $('#note').textContent = '';
+    M.present = null; V.fige = false; V.occupe = false; if (BT.surNav) BT.surNav();
+  };
+  M.entrer = async () => {
+    const P = M.present; if (!P || P.ferme) return; P.ferme = true;
+    const f = $('#note .note-papier'); if (f) f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    await BT.attendre(180); $('#note').className = ''; $('#note').textContent = '';
+    M.present = null; BT.vue.fige = false; BT.vue.occupe = false;
+    await M.ouvrir(P.id, P.pt, { camAvant: P.camAvant });
+  };
+
   /* un module qui dort : on le sent sous le chiffon, il ne s'ouvre pas */
   function endormi(m, pt) {
     const V = BT.vue, r = m.reaction || {};
@@ -113,7 +177,7 @@
   E.zoom = {
     async entrer(ctx) {
       const r = ctx.pt.rect, f = ctx.vue.cadreSur([r[0] - r[2] * 0.6, r[1] - r[3] * 0.4, r[2] * 2.2, r[3] * 1.8], 1);
-      ctx.vue.camVers({ x: f.x, y: f.y, s: Math.max(f.s, ctx.camAvant.s * 1.4) }, 760, 'entree');
+      ctx.vue.camVers({ x: f.x, y: f.y, s: Math.max(f.s, (ctx.camZoom || ctx.camAvant).s * (ctx.camZoom ? 1.1 : 1.4)) }, 760, 'entree');
       await ctx.attendre(520); const lueur = $('#eclat'); lueur.style.setProperty('--x', ctx.rect.cx + 'px'); lueur.style.setProperty('--y', ctx.rect.cy + 'px'); lueur.classList.add('vif');
       await ctx.attendre(260); await ctx.voile(1, 260, '#0a0710'); lueur.classList.remove('vif');
       await ctx.pret; ctx.montrer(); await ctx.voile(0, 420);
@@ -149,7 +213,7 @@
   // Plongée : on s'enfonce dans le noir bleuté (objets liquides ou profonds).
   E.plongee = {
     async entrer(ctx) {
-      ctx.vue.camVers({ x: ctx.pt.cx, y: ctx.pt.cy, s: ctx.camAvant.s * 1.8 }, 1100, 'entree');
+      ctx.vue.camVers({ x: ctx.pt.cx, y: ctx.pt.cy, s: (ctx.camZoom || ctx.camAvant).s * (ctx.camZoom ? 1.2 : 1.8) }, 1100, 'entree');
       document.body.classList.add('plonge'); await ctx.voile(1, 1000, '#03101c'); await ctx.pret; ctx.montrer(); document.body.classList.remove('plonge'); await ctx.voile(0, 900);
     },
     async sortir(ctx) { await ctx.voile(1, 400, '#03101c'); ctx.conteneur.classList.remove('ouvert'); await ctx.camVers(ctx.camAvant, 1, 'lin'); await ctx.voile(0, 900); },

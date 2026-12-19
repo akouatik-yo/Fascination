@@ -48,7 +48,7 @@
     const V = BT.vue, k = Object.keys(st).find((c) => c !== 'duree');
     const v = st[k], duree = sec(typeof v === 'object' && v && v.duree != null ? v.duree : st.duree, 0.6);
     switch (k) {
-      case 'zoom': { const r = ctx.pt.rect, f = V.cadreSur([r[0] - r[2] * 0.5, r[1] - r[3] * 0.4, r[2] * 2, r[3] * 1.8], 1); const s = Math.min(Math.max(ctx.camAvant.s * (v.echelle || 1.8), ctx.camAvant.s), f.s * 1.2); return V.camVers({ x: f.x, y: f.y, s }, duree, 'douce'); }
+      case 'zoom': { const r = ctx.pt.rect, f = V.cadreSur([r[0] - r[2] * 0.5, r[1] - r[3] * 0.4, r[2] * 2, r[3] * 1.8], 1); const base = ctx.camZoom || ctx.camAvant, s = Math.max(base.s, Math.min(base.s * (v.echelle || 1.8), f.s * 1.2)); return V.camVers({ x: f.x, y: f.y, s }, duree, 'douce'); }
       case 'dezoom': return V.camVers(ctx.camAvant, duree, 'sortie');
       case 'son': { const n = typeof v === 'string' ? v : v && v.id; BT.son.jouer(BT.nomSon(n) || 'pop', { niveau: 0.45, hauteur: BT.hauteurSon(n || '') }); return BT.attendre(120); }
       case 'etat': { const nom = typeof v === 'string' ? v : 'eveille'; const id = 'obj-' + ctx.pt.id; V.etat(id, nom, duree); if (nom === 'eveille') { V.eveilles.add(ctx.pt.id); BT.stock.ecrire('eveilles', Array.from(V.eveilles)); const ch = V.calques.find((q) => q.id === 'chiffon-' + ctx.pt.id); if (ch) { ch.el.style.transition = 'opacity .8s'; ch.el.style.opacity = 0; } } return BT.attendre(duree); }

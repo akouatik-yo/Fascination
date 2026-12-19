@@ -33,7 +33,7 @@
     BT.bloque = () => I.plan || (BT.carnet && BT.carnet.ouvert) || $('#carte').classList.contains('visible');
     I.majNav(); if (BT.carnet) BT.carnet.pastille();
   };
-  I.majNav = () => { const V = BT.vue; I.retour.classList.toggle('visible', !!(V.recoin || V.histoire.length)); };
+  I.majNav = () => { const V = BT.vue; I.retour.classList.toggle('visible', !!(V.recoin || V.histoire.length || BT.modules.present)); };
 
   /* le plan : un schéma des lieux déjà visités, reliés par leurs portes ; on touche un lieu pour y aller */
   I.ouvrirPlan = () => {
@@ -68,6 +68,7 @@
   /* le retour d'Android (et la touche Échap) : un seul point d'entrée, appelé par l'application */
   window.voyagesRetour = () => {
     if (BT.modules.retourAndroid()) return true;
+    if (BT.modules.present) { BT.modules.fermerNote(); return true; }
     if (BT.carnet && BT.carnet.ouvert) { BT.carnet.fermer(); return true; }
     if (I.plan) { I.fermerPlan(); return true; }
     const c = $('#carte'); if (c.classList.contains('visible')) { c.classList.remove('visible'); return true; }

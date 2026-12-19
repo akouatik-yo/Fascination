@@ -94,6 +94,9 @@
       const [chemin, hash] = String(m.ouvre || id).split('#');
       out.modules.push({ id, nom: m.nom || id, chemin, hash: hash || '', diorama: !!m.diorama, ouvre: m.ouvre || id });
     }
+    // les notes manuscrites ; une entrée `ouvre` réveille un module endormi par les seules données (futur:microscopes → microcosmes)
+    out.notes = window.BT_NOTES || {};
+    for (const m of out.modules) { const n = out.notes[m.id]; if (n && n.ouvre && m.futur) { const [chemin, hash] = String(n.ouvre).split('#'); Object.assign(m, { futur: false, chemin, hash: hash || '', ouvre: n.ouvre }); } }
     const modDe = (id) => out.modules.find((m) => m.id === id);
 
     function points(src, W, H, lieuId, calques, extraLieux, ctx) {
@@ -114,7 +117,7 @@
             // la porte d'un module (Égide, Lumière, Sillage) a son propre élément du catalogue : on le retrouve par `ouvre` (nimbus#egide…)
             const modId = (out.modules.find((m) => m.ouvre === p.ouvre && !m.futur) || { id: p.module }).id;
             { const cat = modDe(modId); if (cat && p.objet && p.objet.endormi) { cat.vignette = img(p.objet.endormi); cat.lieu = lieuId.split('/')[0]; } }
-            d.action = { type: 'module', module: modId }; d.objet = p.objet; d.images = p.images ? Object.fromEntries(Object.entries(p.images).map(([k, v]) => [k, img(v)])) : null; d.diorama = !!p.diorama; d.entree = p.entree; d.retourDef = p.retour; d.resteEveille = !!p.resteEveille; d.appel = p.appel; d.sceau = p.sceau; d.futur = p.type === 'futur'; d.z = 2;
+            d.action = { type: 'module', module: modId }; d.objet = p.objet; d.images = p.images ? Object.fromEntries(Object.entries(p.images).map(([k, v]) => [k, img(v)])) : null; d.diorama = !!p.diorama; d.entree = p.entree; d.retourDef = p.retour; d.resteEveille = !!p.resteEveille; d.appel = p.appel; d.sceau = p.sceau; d.futur = !!(modDe(p.module) && modDe(p.module).futur) && p.type === 'futur'; d.z = 2;
             const place = Z((p.placement && (p.placement.tous || p.placement.endormi)) || p.zone, W, H);
             d.zone = place; d.zoneObjet = place;
             if (p.objet && p.objet.endormi) {

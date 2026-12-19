@@ -166,3 +166,18 @@ body.revele .fleche:not(.cache){opacity:1}
 @keyframes bt-ici{from{background:rgba(255,200,110,0)}to{background:rgba(255,200,110,.18)}}
 .plan-defil{overflow-x:auto;overflow-y:hidden;touch-action:pan-x;-webkit-overflow-scrolling:touch;border-radius:8px}
 .plan-defil .plan-maison{width:max(100%,780px)}
+
+/* la note manuscrite posée à côté de l'objet */
+#note{position:fixed;left:0;top:0;z-index:13;display:none;pointer-events:none}
+#note.visible{display:block}
+.note-papier{position:relative;box-sizing:border-box;padding:26px 20px 18px;background:#f1e2bd url('images/ui/tx-papier.webp') center/cover;color:#3a2410;font-family:'Patrick Hand','Comic Sans MS',cursive;font-size:clamp(19px,4.9vw,23px);line-height:1.28;border-radius:3px 8px 4px 9px;box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 10px 26px rgba(0,0,0,.6),0 2px 3px rgba(0,0,0,.5);pointer-events:auto;-webkit-user-select:none;user-select:none}
+.note-papier::before{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 26px rgba(120,80,30,.35);pointer-events:none}
+.note-papier h3{margin:0 0 6px;font-weight:400;font-size:1.2em;color:#7a3b10}
+.note-papier p{margin:0 0 10px}
+.note-papier .epingle{position:absolute;left:50%;top:-9px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9a8a,#c0281c 55%,#6a0e08);box-shadow:0 3px 4px rgba(0,0,0,.6)}
+.note-entrer{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px auto 0;min-height:56px;min-width:150px;padding:0 26px;border:2px solid #5a3a10;border-radius:30px;background:linear-gradient(180deg,#ffe29a,#d89a2a 55%,#a86a14);color:#3a2008;font:inherit;font-size:1.15em;box-shadow:0 3px 0 #6a4510,0 6px 12px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation}
+.note-entrer::after{content:'›';font-size:1.5em;line-height:1;margin-top:-2px}
+.note-entrer:active{transform:translateY(2px);box-shadow:0 1px 0 #6a4510}
+.note-papier.dort{background-color:#d9d6e0;color:#2c2a40;font-style:italic}
+.note-papier.dort .epingle{background:radial-gradient(circle at 35% 30%,#b8c8ff,#3a4fa8 55%,#141c4a)}
+.note-sceau{position:absolute;right:-14px;bottom:-18px;width:62px;transform:rotate(14deg);filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}

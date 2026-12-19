@@ -1,0 +1,116 @@
+{
+  "doc": "Notes manuscrites de la boutique : une par élément du catalogue (clé = clé de SCENES.json « modules »). `texte` : 2 à 4 phrases au tutoiement. `titre` : facultatif. Une clé `futur:…` n'a pas de bouton (module endormi). POUR RÉVEILLER UN MODULE par les seules données : ajouter à son entrée `ouvre` (« dossier » ou « dossier#ancre ») et, si on veut, un nouveau `texte` ; le bouton « Entrer » apparaît et le module s'ouvre. Exemple : \"futur:microscopes\": { \"ouvre\": \"microcosmes\", \"texte\": \"…\" }.",
+  "lave": {
+    "titre": "La lampe à lave",
+    "texte": "Regarde la cire danser dans la lumière chaude. Glisse ton doigt pour la pousser, la pincer, la séparer en gouttes. Tu peux aussi changer les couleurs et prendre une photo."
+  },
+  "feu": {
+    "titre": "Le feu",
+    "texte": "Trois feux à regarder : un foyer de bûches, un front de flammes qui avance, une boule de feu. Attise-les du doigt et regarde danser les flammes, les braises et les étincelles."
+  },
+  "sable": {
+    "titre": "Le sable",
+    "texte": "Des dunes qui changent avec la lumière du jour. Trace des chemins du doigt et regarde le sable couler. Il y a aussi un archipel suspendu au-dessus des nuages !"
+  },
+  "artifice": {
+    "titre": "Les feux d'artifice",
+    "texte": "Choisis tes fusées dans le magasin et allume-les une à une. Tu peux même composer ton propre spectacle, avec de la musique, et le regarder éclater dans le ciel."
+  },
+  "nimbus": {
+    "titre": "Nimbus",
+    "texte": "Le ciel, tout entier, avec ses nuages, ses orages et ses éclairs. Change l'heure, le lieu ou la saison, et attends la foudre. Elle arrive toujours quand on ne l'attend plus."
+  },
+  "egide": {
+    "titre": "La cour aux éclairs",
+    "texte": "Des salles pleines d'électricité : sphères à plasma, éclairs en bouteille, orages en miniature. Approche le doigt et regarde la foudre te suivre. Certaines salles cachent des surprises."
+  },
+  "asteria": {
+    "titre": "Astéria",
+    "texte": "Un voyage dans l'espace, de notre Lune jusqu'aux galaxies lointaines. Choisis une destination et laisse-toi porter. Chaque monde a son histoire à raconter."
+  },
+  "resonance": {
+    "titre": "Résonance",
+    "texte": "Ici, la musique devient lumière. Écoute un morceau, joue sur le clavier, ou chante : les couleurs et les formes te répondent. Tu peux aussi diriger tout un spectacle."
+  },
+  "lumiere": {
+    "titre": "Le petit théâtre de lumière",
+    "texte": "Tu es le maître des projecteurs ! Allume les spots, dessine avec les lasers, choisis les couleurs et compose ton propre spectacle de scène."
+  },
+  "sillage": {
+    "titre": "L'atelier d'écoute",
+    "texte": "Pose un morceau ou ouvre le micro, et regarde ta musique dessiner de grandes volutes colorées. Chaque vision raconte le son à sa façon."
+  },
+  "abysses": {
+    "titre": "Les abysses",
+    "texte": "Descends, descends, jusqu'au fond de l'océan, là où la lumière s'éteint. Rencontre des poissons lumineux, des méduses, et peut-être une baleine. Garde les yeux grands ouverts."
+  },
+  "aquareve": {
+    "titre": "Aquarêve",
+    "texte": "Peins avec des couleurs d'eau qui coulent et se mélangent toutes seules. Trace un trait du doigt, laisse les teintes s'étaler, et crée ton propre tableau."
+  },
+  "arachnofolies": {
+    "titre": "Arachnofolies",
+    "texte": "Observe les araignées au travail : elles tissent leur toile, couvertes de rosée. Fais vibrer les fils comme une harpe, et découvre qui habite chaque toile."
+  },
+  "refuge": {
+    "titre": "Le refuge de Nouk et Lumi",
+    "texte": "De petites boules de poils vivent ici, dans deux villages. Regarde-les jouer, se faire des amis, se régaler au grand festin et inventer leurs coutumes. Écoute bien : elles se parlent."
+  },
+  "futur:ferrofluide": {
+    "texte": "Il dort encore… Quelque chose de noir se tient très tranquille sous l'aimant."
+  },
+  "futur:microscopes": {
+    "texte": "Il dort encore… Mais pose l'œil près de la lentille : on dirait qu'un tout petit monde se réveille."
+  },
+  "futur:chimiste": {
+    "texte": "Il dort encore… Les fioles tintent doucement, elles attendent leur heure."
+  },
+  "futur:moisissures": {
+    "texte": "Il dort encore… Dans l'ombre des boîtes, quelque chose pousse, tout doucement."
+  },
+  "futur:arcade": {
+    "texte": "Il dort encore… Le stand est fermé, mais les cibles ont l'air impatientes."
+  },
+  "futur:mycelium": {
+    "texte": "Il dort encore… Sous la terre, de longs fils blancs se cherchent déjà."
+  },
+  "futur:fourmiliere": {
+    "texte": "Il dort encore… Chut ! On entend des petits pas dans le noir."
+  },
+  "futur:instruments": {
+    "texte": "Il dort encore… Sous le drap, des instruments très étranges retiennent leur souffle."
+  },
+  "futur:biotope": {
+    "texte": "Il dort encore… Chaque page cache un petit coin de nature, qui attend qu'on le regarde longtemps."
+  },
+  "futur:marche": {
+    "texte": "Il dort encore… Le petit mannequin ne sait pas encore marcher. Il apprendra."
+  },
+  "futur:ombres": {
+    "texte": "Il dort encore… Derrière le drap, des ombres s'étirent et se demandent qui les fera jouer."
+  },
+  "futur:perspectives": {
+    "texte": "Il dort encore… Dans le miroir, les lignes se croisent et se perdent."
+  },
+  "futur:kaleidoscope": {
+    "texte": "Il dort encore… Un éclat de verre brille. Il rêve d'être une cathédrale."
+  },
+  "futur:lucioles": {
+    "texte": "Il dort encore… Les lucioles font semblant d'être éteintes, mais l'une d'elles a cligné."
+  },
+  "futur:vagues": {
+    "texte": "Il dort encore… L'eau est calme, trop calme. Elle prépare quelque chose."
+  },
+  "futur:bulles": {
+    "texte": "Il dort encore… La machine ronronne tout bas. Bientôt, des bulles par milliers."
+  },
+  "futur:blob": {
+    "texte": "Il dort encore… Ne le réveille pas trop vite. Il est affamé."
+  },
+  "futur:cristallisation": {
+    "texte": "Il dort encore… Sous la cloche, un cristal tinte en grandissant, très lentement."
+  },
+  "futur:murmurations": {
+    "texte": "Il dort encore… Les oiseaux de fer-blanc rêvent de voler tous ensemble."
+  }
+}

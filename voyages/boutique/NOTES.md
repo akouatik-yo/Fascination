@@ -25,6 +25,11 @@
 - **Icône** : `voyages/outils/app/icone.py` (à relancer si ui-icone change) → mipmaps carrés, ronds et calque adaptatif pour 5 densités + fond.
 - Les portes d'Égide, Lumière et Sillage ouvrent bien `nimbus#egide`, `resonance#lumiere`, `#sillage` : l'élément du catalogue est retrouvé par `ouvre` (le champ `module` de ces points vaut « nimbus » ou « resonance »).
 
+## Les notes manuscrites (19/12)
+- Toucher un objet de module : la caméra s'approche **sans entrer** (objet d'un côté, note de l'autre ; en portrait sous l'objet, ou au-dessus s'il est bas dans le lieu), une note de papier épinglée (police Patrick Hand, OFL, embarquée dans `polices.css`) dit ce qu'on peut faire, avec un bouton « Entrer » qui joue l'entrée habituelle depuis ce cadrage. Toucher ailleurs, bouton retour, retour d'Android : la caméra recule. Module endormi : note courte et mystérieuse sous un sceau de lune, sans bouton.
+- Les textes : `scenes/notes.json` (clé = clé de `modules` dans SCENES.json), empaquetés en `window.BT_NOTES`. Pas de note pour un module : comportement d'avant (ouverture directe).
+- **Réveiller un module endormi par les seules données** : dans `notes.json`, ajouter à son entrée `"ouvre": "dossier"` (ou `"dossier#ancre"`), par exemple `"futur:microscopes": { "ouvre": "microcosmes", "texte": "…" }` ; le bouton apparaît, l'assembleur embarque `briques/microcosmes/` (avertit si le dossier n'existe pas). Le catalogue est rempli par `bt-scenes.js`.
+
 ## Fragile / non vérifié
 - Pas de `tic` (aiguilles) ; la déformation des plongées est un filtre CSS (flou, teinte, échelle, masque), pas une vraie lentille.
 - Le son n'a pas été écouté. Les performances sont mesurées en rendu logiciel seulement (16,7 ms par image, effets compris, boutique provisoire).

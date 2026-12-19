@@ -37,6 +37,16 @@ if (fs.existsSync(fScenes)) {
   console.log(`SCENES.json : ${S.lieux.length} lieux, ${S.lieux.reduce((n, l) => n + (l.recoins || []).length, 0)} recoins, ${Object.keys(S.modules).length} modules`);
 }
 // l'inventaire des images (dimensions, alpha, cadrage) : le moteur en tire le mode de fusion, les proportions et la mémoire décodée
+// les notes manuscrites (une par module ; une entrée `ouvre` réveille un module endormi par les seules données)
+let notes = '';
+const fNotes = path.join(dir, 'notes.json');
+if (fs.existsSync(fNotes)) {
+  const N = JSON.parse(fs.readFileSync(fNotes, 'utf8')); delete N.doc;
+  const ids = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'SCENES.json'), 'utf8')).modules));
+  for (const k of Object.keys(N)) if (!ids.has(k)) { console.error('notes.json : clé inconnue ' + k); process.exit(1); }
+  for (const k of ids) if (!N[k] || !N[k].texte) console.warn('  ! pas de note pour ' + k);
+  notes = 'window.BT_NOTES = ' + JSON.stringify(N) + ';\n';
+}
 let inventaire = '';
 const fInv = path.join(ici, 'images', 'INVENTAIRE.json');
 if (fs.existsSync(fInv)) {
@@ -44,6 +54,6 @@ if (fs.existsSync(fInv)) {
   for (const [k, v] of Object.entries(I)) compact[k] = [v.largeur, v.hauteur, v.alpha ? 1 : 0, v.cadrage];
   inventaire = 'window.BT_INVENTAIRE = ' + JSON.stringify(compact) + ';\n';
 }
-const texte = '/* Produit par empaqueter.mjs depuis scenes/*.json — ne pas modifier à la main. */\n' + conception + 'window.BT_DONNEES = ' + JSON.stringify({ depart: monde.depart, lieux, modules }) + ';\n';
+const texte = '/* Produit par empaqueter.mjs depuis scenes/*.json — ne pas modifier à la main. */\n' + conception + notes + inventaire + 'window.BT_DONNEES = ' + JSON.stringify({ depart: monde.depart, lieux, modules }) + ';\n';
 fs.writeFileSync(path.join(ici, 'donnees.js'), texte);
 console.log(`donnees.js : ${lieux.length} lieux, ${lieux.reduce((n, l) => n + (l.points || []).length, 0)} objets, ${modules.length} modules au catalogue (${modules.filter((m) => m.futur).length} endormis), ${(texte.length / 1024).toFixed(1)} Ko`);

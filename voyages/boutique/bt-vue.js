@@ -78,6 +78,7 @@
     for (const p of lieu.points || []) if (p.action && p.action.type === 'lieu' && !ids.includes(p.action.vers)) ids.push(p.action.vers);
     return ids.map(lieuDe).filter(Boolean);
   };
+  V.limites = (cam) => { const hw = V.vw / (2 * cam.s), hh = V.vh / (2 * cam.s); return { x: V.W <= hw * 2 ? V.W / 2 : clamp(cam.x, hw, V.W - hw), y: V.H <= hh * 2 ? V.H / 2 : clamp(cam.y, hh, V.H - hh), s: cam.s }; };
   V.liberer = (garder) => { for (const [src, im] of Array.from(images)) if (!garder.has(src)) { im.src = ''; images.delete(src); } };
   function precharger(lieu) {
     const garder = new Set(srcsDe(lieu)); let total = 0; for (const s of garder) total += octets(s);
@@ -303,7 +304,8 @@
     await p; V.occupe = false; montrerLegende(V.lieu.nom);
   };
 
-  V.retour = async () => { // un pas en arrière : recoin, puis lieu précédent. Rend true si quelque chose a été fait
+  V.retour = async () => { // un pas en arrière : note, recoin, puis lieu précédent. Rend true si quelque chose a été fait
+    if (BT.modules.present) { BT.modules.fermerNote(); return true; }
     if (V.occupe) return true;
     if (V.recoin) { await V.sortirRecoin(); return true; }
     const h = V.histoire.pop(); if (!h) return false;
@@ -345,7 +347,7 @@
       if (!bouge) return;
       const dx = e.clientX - xl, dy = e.clientY - yl, dt = Math.max(1, e.timeStamp - tl) / 1000; xl = e.clientX; yl = e.clientY; tl = e.timeStamp;
       V.dernierGeste = performance.now();
-      if (V.occupe || V.recoin) return;
+      if (V.occupe || V.recoin || V.fige) return;
       V.cam.x -= dx / V.cam.s; V.cam.y -= dy / V.cam.s; bornes();
       V.vitesse.x = lerp(V.vitesse.x, -dx / V.cam.s / dt, 0.5); V.vitesse.y = lerp(V.vitesse.y, -dy / V.cam.s / dt, 0.5); V.sale = true;
     });
@@ -381,6 +383,7 @@
 
   V.toucher = (px, py) => {
     if (V.calage) { V.calage.choisir(px, py); return; }
+    if (BT.modules.present) { if (V.trouver(px, py) !== BT.modules.present.pt) BT.modules.fermerNote(); return; } // la note est ouverte : toucher ailleurs, c'est dézoomer
     if (V.occupe || BT.bloque && BT.bloque()) return;
     const [wx, wy] = versMonde(px, py), pt = V.trouver(px, py);
     if (!pt) { if (V.recoin) { V.sortirRecoin(); return; } BT.ambiance.jaillir('poussiere', wx, wy, { couleur: '#ffe6b8' }); return; }
@@ -399,7 +402,7 @@
     const go = () => {
       if (a.type === 'lieu') V.aller(a.vers, { transition: a.transition || 'fondu', depuis: pt, depuisRect: a.depuis, arrivee: a.arrivee });
       else if (a.type === 'recoin') V.entrerRecoin(a.vers);
-      else if (a.type === 'module') BT.modules.ouvrir(a.module, pt);
+      else if (a.type === 'module') BT.modules.presenter(a.module, pt);
       else if (a.type === 'retour') V.retour();
     };
     setTimeout(go, a.type === 'module' || a.type === 'lieu' ? 160 : 0);

@@ -61,6 +61,8 @@ console.log('· scènes empaquetées');
 execFileSync('node', [path.join(BOUT, 'empaqueter.mjs')], { stdio: 'inherit' });
 const modules = JSON.parse(fs.readFileSync(path.join(BOUT, 'scenes', 'modules.json'), 'utf8'));
 const vivants = [...new Set(modules.filter((m) => !m.futur).map((m) => m.chemin))];
+// un module endormi réveillé par les données (scenes/notes.json, champ `ouvre`) fait partie de l'application
+try { const N = JSON.parse(fs.readFileSync(path.join(BOUT, 'scenes', 'notes.json'), 'utf8')); for (const n of Object.values(N)) if (n && n.ouvre) { const d = String(n.ouvre).split('#')[0]; if (fs.existsSync(path.join(BRIQ, d, 'index.html'))) { if (!vivants.includes(d)) vivants.push(d); } else console.warn(`  ! notes.json : ${n.ouvre} n'existe pas dans briques/ (le module restera endormi dans l'application)`); } } catch (e) { /* pas de notes */ }
 for (const m of vivants) if (!fs.existsSync(path.join(BRIQ, m, 'index.html'))) { console.error('✗ module sans index.html : ' + m); process.exit(1); }
 
 /* ---- 1. la liste des fichiers retenus ---- */
@@ -125,6 +127,8 @@ for (const d of dossiersSources) for (const f of fs.readdirSync(path.join(BRIQ, 
     licences.get(h).modules.add(d);
   }
 }
+// la licence de la police manuscrite de la boutique
+for (const f of fs.existsSync(path.join(BOUT, 'polices')) ? fs.readdirSync(path.join(BOUT, 'polices')) : []) if (/^LICENCE/i.test(f)) { const b = fs.readFileSync(path.join(BOUT, 'polices', f)), h = sha(b); if (!licences.has(h)) licences.set(h, { nom: f, b, modules: new Set() }); licences.get(h).modules.add('boutique'); }
 fs.mkdirSync(path.join(OUT, 'licences'), { recursive: true });
 let index = 'Licences des bibliothèques et ressources embarquées (un exemplaire de chaque texte).\n\n';
 for (const l of licences.values()) { fs.writeFileSync(path.join(OUT, 'licences', l.nom), l.b); index += `${l.nom} — ${[...l.modules].sort().join(', ')}\n`; }

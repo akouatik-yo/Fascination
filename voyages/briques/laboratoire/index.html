@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#101418" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Laboratoire</title>
+    <!-- Laboratoire (Voyages). Sources séparées, scripts classiques : s'ouvre aussi en file://.
+         Le fichier autonome laboratoire-autonome.html se reconstruit par « node construire.mjs ».
+         Les fichiers marqués data-facultatif peuvent manquer. -->
+    <link rel="stylesheet" href="lb.css" />
+  </head>
+  <body>
+    <div id="lb">
+      <div id="accueil"></div>
+      <div id="paillasse" hidden>
+        <div class="barre">
+          <button class="lb-btn rond" id="b-retour" aria-label="Retour à l'accueil">&#8592;</button>
+          <div class="titre"></div>
+          <button class="lb-btn rond" id="b-annuler" aria-label="Annuler le dernier geste">&#8630;</button>
+          <button class="lb-btn" id="b-fiche">Fiche</button>
+          <button class="lb-btn rond" id="b-son" aria-label="Son" aria-pressed="true">&#9835;</button>
+        </div>
+        <div class="scene" id="scene">
+          <canvas id="c-fond"></canvas>
+          <canvas id="c-fx"></canvas>
+          <canvas id="c-verre"></canvas>
+          <div id="infos" hidden></div>
+          <div id="actions" hidden></div>
+        </div>
+        <div class="bas">
+          <button class="lb-btn" id="b-materiel">Matériel</button>
+          <button class="lb-btn" id="b-experiences">Expériences</button>
+          <button class="lb-btn" id="b-ranger">Tout ranger</button>
+        </div>
+        <div id="tiroir" hidden></div>
+        <div id="guide" hidden></div>
+      </div>
+      <dialog id="fiche"></dialog>
+      <div id="toast" role="status"></div>
+    </div>
+    <script src="../son/sortie.js" data-facultatif></script>
+    <script src="../echantillon/echantillon.js" data-facultatif></script>
+    <script src="../echantillon/especes.js" data-facultatif></script>
+    <script src="lb-coquille.js"></script>
+    <script src="lb-profils.js" data-facultatif></script>
+    <script src="lb-materiel-dessin.js"></script>
+    <script src="lb-materiel-verrerie.js"></script>
+    <script src="lb-materiel-appareils.js"></script>
+    <script src="lb-decor-serieux.js"></script>
+    <script src="lb-decor-fou.js"></script>
+    <script src="lb-decor-maison.js"></script>
+    <!-- C:debut -->
+    <script src="lb-chimie-reactifs.js" data-facultatif></script>
+    <script src="lb-chimie-regles.js" data-facultatif></script>
+    <script src="lb-chimie-api.js" data-facultatif></script>
+    <script src="lb-experiences.js" data-facultatif></script>
+    <!-- C:fin -->
+    <!-- B:debut -->
+    <script src="lb-fx-glsl.js" data-facultatif></script>
+    <script src="lb-fx-spectre.js" data-facultatif></script>
+    <script src="lb-fx-recipient.js" data-facultatif></script>
+    <script src="lb-fx-fluide.js" data-facultatif></script>
+    <script src="lb-fx-particules.js" data-facultatif></script>
+    <script src="lb-fx-moteur.js" data-facultatif></script>
+    <!-- B:fin -->
+    <script src="lb-pont-fx.js"></script>
+    <script src="lb-scene.js"></script>
+    <script src="lb-gestes-base.js"></script>
+    <script src="lb-gestes-versement.js"></script>
+    <script src="lb-gestes-outils.js"></script>
+    <script src="lb-echange.js"></script>
+    <script src="lb-interface.js"></script>
+    <script src="lb-demarrer.js"></script>
+  </body>
+</html>

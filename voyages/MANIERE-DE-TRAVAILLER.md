@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 19/12/2026 19:41 (Paris)
+maj : 19/12/2026 23:48 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -61,6 +61,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Après une limite d'utilisation, relancer chaque agent interrompu par SendMessage : il reprend où il s'était arrêté.
 
 ## 5 bis. Application (APK)
+- APK d'un seul module (sur demande) : copier l'autonome en `index.html` dans un dossier du scratchpad, puis `VOYAGES_WWW=<dossier> VOYAGES_APK_OUT=<fichier.apk> VOYAGES_APP_ID=app.voyages.<module> VOYAGES_APP_NOM="<Nom>"` avec les deux variables de la clé d'essai, `node voyages/outils/app/construire-apk.mjs`. Identifiant distinct : il s'installe à côté de Voyages.
 - Ne reconstruire l'APK que lorsque le commanditaire le demande, à chaque fois (consigne du 19/12). Commandes : `node voyages/outils/app/assembler-app.mjs`, puis signature avec la clé d'essai (voir EN-COURS).
 
 ## 6. Génération d'images (Codex, compte ChatGPT du commanditaire)

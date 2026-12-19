@@ -23,8 +23,11 @@ import crypto from 'node:crypto';
 const ICI = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(ICI, '..', '..', '..');
 const AND = path.join(ICI, 'android');
-const WWW = path.join(ROOT, 'voyages', 'app', 'www');
-const OUT = path.join(ROOT, 'voyages', 'app', 'dist', 'voyages.apk');
+/* Variante « un seul module » (facultatif) : VOYAGES_WWW (dossier web), VOYAGES_APK_OUT (fichier produit),
+   VOYAGES_APP_ID (identifiant distinct, pour s'installer à côté de Voyages), VOYAGES_APP_NOM (nom sous l'icône). */
+const WWW = process.env.VOYAGES_WWW ? path.resolve(process.env.VOYAGES_WWW) : path.join(ROOT, 'voyages', 'app', 'www');
+const OUT = process.env.VOYAGES_APK_OUT ? path.resolve(process.env.VOYAGES_APK_OUT) : path.join(ROOT, 'voyages', 'app', 'dist', 'voyages.apk');
+const APP_ID = process.env.VOYAGES_APP_ID || '', APP_NOM = process.env.VOYAGES_APP_NOM || '';
 const CACHE = path.join(os.homedir(), '.cache', 'voyages-apk');
 const W = path.join(os.tmpdir(), 'voyages-apk-build');
 const M = 'https://repo1.maven.org/maven2';
@@ -85,7 +88,9 @@ const FLAT = path.join(W, 'res.zip');
 run(AAPT2, ['compile', '--dir', path.join(AND, 'res'), '-o', FLAT]);
 const UNSIGNED = path.join(W, 'base.apk');
 const nb = commits();
-run(AAPT2, ['link', '-o', UNSIGNED, '-I', FRAMEWORK, '--manifest', path.join(AND, 'AndroidManifest.xml'), '-A', ASSETS,
+let MANIF = path.join(AND, 'AndroidManifest.xml');
+if (APP_NOM) { const t = path.join(W, 'AndroidManifest.xml'); fs.writeFileSync(t, fs.readFileSync(MANIF, 'utf8').replace('android:label="Voyages"', 'android:label="' + APP_NOM.replace(/[<>&"]/g, '') + '"')); MANIF = t; }
+run(AAPT2, ['link', '-o', UNSIGNED, '-I', FRAMEWORK, '--manifest', MANIF, '-A', ASSETS, ...(APP_ID ? ['--rename-manifest-package', APP_ID] : []),
   '--min-sdk-version', String(MIN_SDK), '--target-sdk-version', String(TARGET_SDK), '--version-code', String(nb), '--version-name', '0.1.' + nb,
   // les images, sons et bibliothèques déjà compressés restent tels quels : la WebView les lit directement
   '-0', 'webp', '-0', 'png', '-0', 'jpg', '-0', 'woff2', '-0', 'mp3', '-0', 'ogg', FLAT]);

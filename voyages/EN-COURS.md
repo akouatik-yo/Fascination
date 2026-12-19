@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 19/12/2026 22:10 (Paris)
+maj : 19/12/2026 23:48 (Paris)
 
 ## 1. En cours maintenant
+- **19/12/2026 23:48 : Mycélium jugé « somptueux » par le commanditaire** ; APK du module seul livré (`le-mycelium.apk`, 1 Mo, identifiant app.voyages.mycelium, s'installe à côté de Voyages). Aucun agent en cours. Prochain : le module suivant, après compactage.
 - **19/12/2026 23:39 : Le Mycélium livré** (autonome 0,74 Mo poussé ; moteur d'Opus, interface et scènes de Sonnet ; bords droits corrigés ; texture de hêtre spalté générée). Aucun agent en cours. Pas d'APK (consigne du soir).
 - **19/12/2026 22:49 : Mycélium, réalisation lancée** (brief `myc/BRIEF-REAL.md`, plan `myc/PLAN.md`) : agent 1 moteur et rendu (Opus élevé) = a3ae4dd955cc0ac89 ; agent 2 interface, scènes (Prairie, Forêt de Fascinations, Souche de v5, Rêverie), intégration (Sonnet élevé) = a9b86c18ce6b53624. Choix : fond noir pur (vitre en option), ambiance Forêt aux couleurs du site, l'écran reste moisi et vieillit (bouton Renaissance). Pas d'APK.
 - **19/12/2026 22:32 : Mycélium reçu** (8 archives au scratchpad `myc/zips/`, références : page d'accueil de legeekdesbois.fr = `myc/site/index.html`, GPL v3, en-tête avec prénom à ne pas recopier ; moteur de Fascinations `app/js/machines/s-myce*.js` sur main). But : plein écran, écran entièrement colonisé, « moisi », au bout de 10 min. Analyse lancée (agent Sonnet élevé, brief `myc/BRIEF-ANALYSE.md`).

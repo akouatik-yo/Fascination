@@ -38,6 +38,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Garder le meilleur de chaque version, sans imposer de pile technique ; reprendre les briques de Fascinations quand une machine existe déjà.
 - Variantes en double : on prend le meilleur de chacune pour n'en garder qu'une ; si une variante est déjà meilleure partout, elle reste seule et les autres sont supprimées (pas de « grenier »). Valable pour tous les modules.
 - Registre des interfaces : tutoiement.
+- Public de l'application : adultes et grands adolescents néophytes (précisé le 19/12) ; pas un public enfant, mais des textes clairs, sans jargon non expliqué.
 - Archives de duels multi-modèles : créditer uniquement arena.ai dans l'application.
 - Images générées par IA présentes dans les archives : utilisables comme le reste, à condition de créditer arena.ai dans l'application finale.
 - Poids : pas d'objectif chiffré ; la qualité et le nombre d'expériences priment, on n'allège que sans perte visible.

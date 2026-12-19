@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#14110d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Cultures</title>
+    <!-- Cultures (Voyages). Sources séparées, scripts classiques : s'ouvre aussi en file://.
+         Le fichier autonome cultures-autonome.html se reconstruit par « node construire.mjs ».
+         Les fichiers marqués data-facultatif peuvent manquer. -->
+    <link rel="stylesheet" href="cu.css" />
+  </head>
+  <body>
+    <div id="cu">
+      <div id="accueil"></div>
+      <div id="station" hidden>
+        <div class="barre">
+          <button class="cu-btn rond" id="b-retour" aria-label="Retour à l'accueil">&#8592;</button>
+          <div class="titre"></div>
+          <button class="cu-btn" id="b-fiche">Fiche</button>
+          <button class="cu-btn rond" id="b-son" aria-label="Son" aria-pressed="true">&#9835;</button>
+        </div>
+        <div class="cu-hote"></div>
+      </div>
+      <dialog id="fiche"></dialog>
+      <div id="toast" role="status"></div>
+    </div>
+    <script src="../son/sortie.js" data-facultatif></script>
+    <script src="../echantillon/echantillon.js" data-facultatif></script>
+    <script src="../echantillon/especes.js" data-facultatif></script>
+    <script src="cu-coquille.js"></script>
+    <!-- B:debut -->
+    <script src="cu-echange.js" data-facultatif></script>
+    <script src="cu-cellules-sim.js" data-facultatif></script>
+    <script src="cu-cellules-rendu.js" data-facultatif></script>
+    <script src="cu-cellules-station.js" data-facultatif></script>
+    <script src="cu-bacteries-sim.js" data-facultatif></script>
+    <script src="cu-bacteries-rendu.js" data-facultatif></script>
+    <script src="cu-bacteries-station.js" data-facultatif></script>
+    <!-- B:fin -->
+    <script src="cu-glsl.js" data-facultatif></script>
+    <script src="cu-moisi-especes.js"></script>
+    <script src="cu-moisi-sim.js"></script>
+    <script src="cu-rendu.js"></script>
+    <script src="cu-moisi-station.js"></script>
+    <script src="cu-demarrer.js"></script>
+  </body>
+</html>

@@ -1,0 +1,4 @@
+../microcosmes/images/lames/la-fibroblastes.webp
+../microcosmes/images/lames/la-cicatrisation.webp
+../microcosmes/images/lames/la-neurones.webp
+../microcosmes/images/lames/la-cardiaque.webp

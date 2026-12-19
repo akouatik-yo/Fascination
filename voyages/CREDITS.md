@@ -331,3 +331,7 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Module d'origine (« Laboratoire de l'infiniment petit ») issu de duels arena.ai : crédit arena.ai dans l'application.
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 67 générations (5 appareils, 11 êtres vivants, 30 lames et 2 fonds, 6 sujets de loupe, 4 objets du tiroir, 9 images de fluorescence des cultures), détourées et converties en WebP. Photos de l'archive d'origine gardées pour les vues non refaites ; 38 liens vers des photos sous droits retirés.
 - Notices relues (90) ; cellules HeLa : nom de la donneuse gardé avec une phrase de contexte.
+
+## Cultures : moisissures, bactéries, cellules (19/12/2026)
+- Construit par l'atelier ; 7 essais de duels arena.ai lus, aucun code repris (crédit arena.ai pour l'inspiration).
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 46 embarquées (8 supports, 24 textures de moisissures jeunes et sporulées, duvet, gouttes ; 4 géloses, 4 textures de colonies, flasque, incubateur, plaque, paillasse) et 3 références de comparaison non embarquées. Réutilise des images de Microcosmes sans les dupliquer.

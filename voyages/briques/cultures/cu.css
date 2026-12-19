@@ -1,0 +1,70 @@
+/* Cultures — cu.css : la coquille et la station des moisissures. Portrait 390×844 d'abord, paysage ensuite. */
+:root{--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ecrit:"Segoe Print","Bradley Hand","Comic Sans MS","Marker Felt",cursive;
+  --fond:#14110d;--panneau:#221b13;--panneau2:#17120c;--accent:#e2b65a;--texte:#f1e8d6;--etiq:#c9b78e;--trait:#5b4a2e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0a08;color:var(--texte);font:15px/1.35 var(--ui);overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+#cu{position:fixed;inset:0}
+#accueil{position:absolute;inset:0;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 28px;background:radial-gradient(ellipse at 50% -10%,#3a2c1b,#17120c 60%,#0b0a08)}
+#accueil h1{margin:6px 0 2px;font:600 30px/1.05 Georgia,"Times New Roman",serif;color:#f3e3b8}
+#accueil .sous{margin:0 0 16px;color:var(--etiq);font-size:14px}
+#accueil .etagere{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.carte{position:relative;display:flex;flex-direction:column;text-align:left;border:1px solid #ffffff1c;border-radius:16px;padding:0;overflow:hidden;min-height:196px;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:0 8px 24px #0008;transition:transform .15s}
+.carte:active{transform:scale(.97)}
+.carte .vitrine{flex:1;display:grid;place-items:center;min-height:112px;background:radial-gradient(circle at 50% 40%,#ffffff22,transparent 68%);overflow:hidden}
+.carte .vitrine img{width:100%;height:100%;object-fit:cover;max-height:140px}
+.carte .nom{padding:8px 12px 3px;font:600 17px Georgia,serif;color:var(--t)}
+.carte .epoque{padding:0 12px 11px;font-size:12.5px;color:var(--t);opacity:.78}
+#station{position:absolute;inset:0;display:grid;grid-template-rows:48px minmax(0,1fr);background:var(--fond);padding-bottom:env(safe-area-inset-bottom)}
+.barre{display:flex;align-items:center;gap:8px;padding:0 8px;padding-top:env(safe-area-inset-top);background:linear-gradient(#0000004d,#0000)}
+.barre .titre{flex:1;min-width:0;font:600 17px Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barre .titre small{display:block;font:12px var(--ui);opacity:.65}
+.cu-hote{position:relative;overflow:hidden;min-height:0;background:var(--fond)}
+.cu-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#f1e8d6;min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--trait);border-radius:12px;background:#ffffff0d;font-weight:600;font-size:14px}
+.cu-btn:active{background:#ffffff22}.cu-btn.on{border-color:var(--accent);color:var(--accent);background:#ffffff14}
+.cu-btn.rond{padding:0;border-radius:50%;width:44px}.cu-btn.coupe,#b-son.coupe{opacity:.45}
+.cu-ic{flex:none}
+.cu-rang{display:flex;gap:6px;flex-wrap:nowrap}.cu-rang .seg{flex:1;padding:0 8px;min-width:0}
+.cu-curseur{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--etiq)}.cu-curseur input{flex:1;accent-color:var(--accent)}
+.cu-feuille{position:absolute;left:0;right:0;bottom:0;z-index:20;max-height:70%;overflow:auto;background:var(--panneau);border-top:1px solid var(--trait);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px #000a;padding:8px 12px 14px}
+.cu-feuille .tete{display:flex;align-items:center;justify-content:space-between;font:600 16px Georgia,serif}
+/* régie */
+.cu-regie{display:flex;flex-direction:column;gap:4px;padding:4px 10px}
+.cu-regie .rang{display:flex;align-items:center;gap:8px}.cu-regie .lab{flex:1;text-align:right;font:600 15px ui-monospace,Menlo,monospace;color:var(--accent);white-space:nowrap}
+.cu-regie .frise{width:100%;accent-color:var(--accent);height:26px;margin:0}
+/* fiche, toast, flash */
+dialog#fiche{border:1px solid var(--trait);border-radius:18px;background:var(--panneau);color:var(--texte);padding:0;max-width:min(92vw,520px);max-height:84dvh;overflow:auto}
+dialog#fiche::backdrop{background:#000a}
+.cu-fiche{padding:16px 18px 18px}.cu-fiche h2{margin:0 0 8px;font:600 22px Georgia,serif;color:#f3e3b8}.cu-fiche .texte{font-size:15px;line-height:1.45}.cu-fiche .texte p{margin:0 0 9px}.cu-fiche .cu-btn{margin-top:8px;width:100%}
+#toast{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:50;max-width:88vw;background:#000c;border:1px solid var(--trait);border-radius:14px;padding:10px 16px;opacity:0;pointer-events:none;transition:.25s;text-align:center;font-size:14px}
+#toast.vu{opacity:1;transform:translate(-50%,0)}
+.cu-flash{position:absolute;inset:0;background:#fff;z-index:60;animation:fl .38s ease-out forwards;pointer-events:none}@keyframes fl{from{opacity:.85}to{opacity:0}}
+/* ---------- station moisissures ---------- */
+.mo{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.mo .vue{position:relative;width:min(100vw,52dvh);aspect-ratio:1;margin:0 auto;touch-action:none;background:#0b0a08;box-shadow:0 0 0 1px #000,0 10px 30px #000c;overflow:hidden}
+.mo .vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mo .vue .coin{position:absolute;z-index:4}
+.mo .vue .hg{left:8px;top:8px}.mo .vue .hd{right:8px;top:8px}.mo .vue .bg{left:8px;bottom:8px}.mo .vue .bd{right:8px;bottom:8px}
+.mo .vue .cu-btn{background:#000a;backdrop-filter:blur(3px)}
+.mo .echelle{position:absolute;right:12px;bottom:12px;text-align:right;z-index:3;font:600 11px ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+.mo .echelle i{display:block;margin-left:auto;height:4px;border:2px solid #fff;border-top:0;margin-bottom:2px;box-shadow:0 1px 2px #000}
+.mo .carte-id{position:absolute;z-index:5;left:50%;top:50%;width:min(86%,300px);transform:translate(-50%,-50%);padding:12px 14px;border-radius:14px;background:#14110df0;border:1px solid var(--trait);box-shadow:0 10px 30px #000c}
+.mo .carte-id h3{margin:0 0 4px;font:600 18px Georgia,serif;color:#f3e3b8}.mo .carte-id p{margin:0 0 8px;font-size:13.5px}.mo .carte-id .cu-rang{margin-top:6px}
+.mo .bas{overflow:auto;padding:6px 10px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.mo .groupe{display:flex;flex-direction:column;gap:6px}.mo .groupe>.lib{font:600 12px var(--ui);letter-spacing:.4px;text-transform:uppercase;color:var(--etiq)}
+.mo .cond{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mo .cond .cu-rang .seg{font-size:12.5px;flex-direction:column;gap:0;padding:2px 2px;min-height:48px}
+.mo .rail{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.mo .rail .pastille{flex:none;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:3px;width:74px;padding:6px 4px;border:1px solid var(--trait);border-radius:12px;background:#ffffff0a;font-size:11.5px;text-align:center;line-height:1.15}
+.mo .rail .pastille.on{border-color:var(--accent);background:#ffffff18}
+.mo .rail .pastille .pt{width:44px;height:44px;border-radius:10px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px #0008}
+.mo .rail .pastille .pt.rond{border-radius:50%}
+.mo .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mo .note{font:15px/1.25 var(--ecrit);color:#f3e3b8;opacity:.9}
+@media (orientation:landscape) and (min-width:760px){
+  .mo{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .mo .gauche{display:flex;flex-direction:column;justify-content:center;width:min(100dvh - 140px,56vw)}
+  .mo .vue{width:min(100dvh - 140px,56vw)}
+  .mo .bas{padding-top:10px}
+}

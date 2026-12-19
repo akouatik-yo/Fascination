@@ -35,7 +35,7 @@ window.CUM_SIM = (function () {
         else r = 0.95 + 0.05 * n1;
         base[c] = m ? clamp(r * sup.nut / Math.max(sup.nut, 0.001) * (0.7 + 0.3 * sup.nut + 0.3), 0, 1.2) : 0; if (m) base[c] = clamp(r, 0.15, 1);
         nut[c] = m ? base[c] : 0; peau[c] = m ? 1 : 0;
-        vig[c] = 0.55 + 0.9 * (0.6 * bruit(i / 22, j / 22, g + 3) + 0.4 * bruit(i / 7, j / 7, g + 5));
+        vig[c] = 0.3 + 1.35 * (0.55 * bruit(i / 34, j / 34, g + 3) + 0.45 * bruit(i / 9, j / 9, g + 5));
       }
       if (sup.type === 'agrume' || sup.type === 'fruit') { // blessures et pores : les moisissures commencent là
         for (var k = 0; k < 7; k++) { var cx = (0.25 + 0.5 * rnd()) * N, cy = (0.25 + 0.5 * rnd()) * N, rr = 2 + rnd() * 3; for (var y = Math.floor(cy - rr - 1); y <= cy + rr + 1; y++) for (var x = Math.floor(cx - rr - 1); x <= cx + rr + 1; x++) { if (x < 0 || y < 0 || x >= N || y >= N) continue; var cc = y * N + x; if (!base[cc]) continue; var dd = Math.hypot(x - cx, y - cy); if (dd < rr) { base[cc] = Math.min(1, base[cc] + 0.55); nut[cc] = base[cc]; } } }

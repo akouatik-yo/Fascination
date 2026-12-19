@@ -35,7 +35,7 @@ window.CUR_RENDU = (function () {
     gl.attachShader(prog, compiler(gl, gl.VERTEX_SHADER, '#version 300 es\nout vec2 vUv; void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1.,0.,1.); }'));
     gl.attachShader(prog, compiler(gl, gl.FRAGMENT_SHADER, window.CU_GLSL));
     gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-    gl.useProgram(prog); var U = {}; ['uSup', 'uSp', 'uF1', 'uF2', 'uTex', 'uView', 'uN', 'uT', 'uMm', 'uCond', 'uLitDuv', 'uAsp', 'uL', 'uStain', 'uSel', 'uF3', 'uLite'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+    gl.useProgram(prog); var U = {}; ['uSup', 'uSp', 'uF1', 'uF2', 'uTex', 'uView', 'uN', 'uT', 'uMm', 'uCond', 'uLitDuv', 'uAsp', 'uL', 'uStain', 'uSel', 'uF3', 'uLite', 'uDry'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
     U.A = gl.getUniformLocation(prog, 'uSpA'); U.B = gl.getUniformLocation(prog, 'uSpB'); U.C = gl.getUniformLocation(prog, 'uSpC'); U.D = gl.getUniformLocation(prog, 'uDuv'); U.H = gl.getUniformLocation(prog, 'uHalo');
     var vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     function tex2(unit, filtre, mip) { var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : filtre); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filtre); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
@@ -81,7 +81,7 @@ window.CUR_RENDU = (function () {
     R.dimensionner = function (cssW, cssH, q) { var dpr = Math.min(window.devicePixelRatio || 1, 2) * (q || 1); var w = Math.max(64, Math.round(cssW * dpr)), h = Math.max(64, Math.round(cssH * dpr)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
     R.dessiner = function (tMs, sup) {
       gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(prog); gl.bindVertexArray(vao);
-      gl.uniform1i(U.uSup, 0); gl.uniform1i(U.uSp, 1); gl.uniform1i(U.uF1, 2); gl.uniform1i(U.uF2, 3); gl.uniform1i(U.uTex, 4); gl.uniform1i(U.uF3, 5); gl.uniform1f(U.uLite, R.lite || 0);
+      gl.uniform1i(U.uSup, 0); gl.uniform1i(U.uSp, 1); gl.uniform1i(U.uF1, 2); gl.uniform1i(U.uF2, 3); gl.uniform1i(U.uTex, 4); gl.uniform1i(U.uF3, 5); gl.uniform1f(U.uLite, R.lite || 0); gl.uniform1f(U.uDry, R.dry || 0);
       gl.uniform3f(U.uView, R.vue.cx, R.vue.cy, R.vue.demi * 2); gl.uniform1f(U.uN, N); gl.uniform1f(U.uT, tMs / 1000); gl.uniform1f(U.uMm, sup.taille_mm); gl.uniform1f(U.uCond, R.cond); gl.uniform1f(U.uLitDuv, R.duvet); gl.uniform1f(U.uAsp, canvas.width / canvas.height);
       var L = R.lumiere, sw = 0.05 * Math.sin(tMs / 9000); gl.uniform3f(U.uL, L[0] + sw, L[1], L[2]); gl.uniform3f(U.uStain, 0.8, 0.68, 0.45); gl.uniform2f(U.uSel, R.sel[0], R.sel[1]);
       gl.uniform4fv(U.A, A); gl.uniform4fv(U.B, B); gl.uniform3fv(U.C, C); gl.uniform3fv(U.D, D); gl.uniform3fv(U.H, H);

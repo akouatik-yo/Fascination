@@ -86,7 +86,7 @@
       function dessiner(force) {
         if (!rendu) return; var w = vue.clientWidth, h = vue.clientHeight; rendu.dimensionner(w, h, etat.q);
         if (S.sale) { S.emballer(); rendu.majSim(S); }
-        rendu.vue.cx = V.cx; rendu.vue.cy = V.cy; rendu.vue.demi = V.demi; rendu.dessiner(performance.now(), sup); etat.sale = false;
+        rendu.dry = clamp((1 - S.eau) * Math.min(1, r.tH / 120), 0, 1); rendu.lite = etat.q < 0.7 ? 1 : 0; rendu.vue.cx = V.cx; rendu.vue.cy = V.cy; rendu.vue.demi = V.demi; rendu.dessiner(performance.now(), sup); etat.sale = false;
         var b = S.bilan(); barre.textContent = Math.round(b.couverture * 100) + ' % de la surface · ×' + (0.5 / V.demi).toFixed(V.demi < 0.3 ? 1 : 0);
         // échelle
         var mm = sup.taille_mm * V.demi * 2, pxPerMm = w / mm, ch = [0.5, 1, 2, 5, 10, 20, 50], v = 10; for (var i = 0; i < ch.length; i++) if (ch[i] * pxPerMm >= 45) { v = ch[i]; break; }

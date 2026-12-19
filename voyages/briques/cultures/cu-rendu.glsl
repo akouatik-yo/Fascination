@@ -11,7 +11,7 @@ uniform vec4 uSpA[13];       // couche jeune, couche sporulée, échelle de text
 uniform vec4 uSpB[13];       // brillance, exsudat, relief, -
 uniform vec3 uSpC[13];       // couleur moyenne de spore ; uDuv : couleur du duvet
 uniform vec3 uDuv[13];
-uniform vec2 uSel; uniform sampler2D uF3; uniform float uLite; uniform vec3 uHalo[13];
+uniform vec2 uSel; uniform sampler2D uF3; uniform float uLite, uDry; uniform vec3 uHalo[13];
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 vec2 h22(vec2 p){ float a=h21(p); return vec2(a,h21(p+a*17.3)); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
@@ -35,31 +35,45 @@ vec4 gouttes(vec2 q, float seuil, float rs){
   }
   return best;
 }
+// sporanges : tête noire + tige fine ; taille minimale d'un point d'écran
+vec4 sporan(vec2 q, float seuil, float rs, vec2 dir, out float tige){
+  vec2 i=floor(q), f=fract(q); vec4 best=vec4(0); tige=0.;
+  for(int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++){
+    vec2 g=vec2(dx,dy), id=i+g; vec2 r=h22(id); float h3=h21(id+7.1); float rad=(0.07+0.07*h3)*rs;
+    vec2 c=g+0.15+0.7*r-f; float pres=step(h21(id+3.3),seuil);
+    if(pres<0.5) continue;
+    float d=length(c)/rad; if(d<1.){ float hz=sqrt(1.-d*d); if(hz>best.w) best=vec4(1.,-c.x/rad,-c.y/rad,hz); }
+    float ang=(h3-0.5)*1.1; vec2 dj=mat2(cos(ang),sin(ang),-sin(ang),cos(ang))*dir; vec2 a=c, bb=c-dj*(0.5+0.9*h3); vec2 pa=-a, ba=bb-a; float hh=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); float dl=length(pa-ba*hh);
+    tige=max(tige,smoothstep(0.03*rs+0.012,0.006,dl)*(1.-0.3*hh));
+  }
+  return best;
+}
 void main(){
   vec2 uv = uView.xy + (vUv-0.5)*vec2(uAsp,1.)*uView.z*vec2(1.,-1.);
   float N=uN; float magn=1./uView.z;
   vec3 sup = texture(uSup, uv).rgb;
   sup *= 1.0 + (vn(uv*N*8.)-0.5)*0.05*clamp(magn,0.,6.)/3. + (fbm(uv*N*2.)-0.5)*0.05;
-  vec2 w = (vec2(fbm(uv*N*0.33),fbm(uv*N*0.33+9.))-0.5)*(2.2/N);
+  vec2 w = (vec2(fbm(uv*N*0.2),fbm(uv*N*0.2+9.))-0.5)*(4.2/N);
   vec2 p = uv + w;
   vec2 dd=dFdx(uv), ee=dFdy(uv); float lodB = 0.5*log2(max(max(dot(dd,dd),dot(ee,ee)),1e-12));
-  vec2 g = p*N-0.5; ivec2 i0=ivec2(floor(g)); vec2 f=fract(g); int Ni=int(N);
+  vec2 g = p*N-0.5; float BL=2.; vec2 gb=g/BL; ivec2 i0=ivec2(floor(gb)*BL); vec2 f=fract(gb); int Ni=int(N);
   int s[4]; float b[4]; float so[4]; float ae[4]; float wt[4];
   wt[0]=(1.-f.x)*(1.-f.y); wt[1]=f.x*(1.-f.y); wt[2]=(1.-f.x)*f.y; wt[3]=f.x*f.y;
   float D=0.;
   for(int k=0;k<4;k++){
-    ivec2 c=clamp(i0+ivec2(k&1,k>>1),ivec2(0),ivec2(Ni-1));
+    ivec2 c=clamp(i0+ivec2(k&1,k>>1)*int(BL),ivec2(0),ivec2(Ni-1));
     s[k]=int(texelFetch(uSp,c,0).r*255.+.5); vec4 a=texelFetch(uF1,c,0); b[k]=a.r; so[k]=a.g; ae[k]=a.b;
     if(b[k]<0.1) b[k]=0.;
     D+=wt[k]*b[k];
   }
+  D=max(D*0.0,texture(uF1,p).r*step(0.0,1.));
   vec4 F3=texture(uF3,p); float ageH=F3.b*480.; float hueV=F3.a; float phi=atan(F3.g-.5,F3.r-.5);
   float nz = fbm(p*N*1.3+3.); float nz2 = fbm(p*N*3.1+11.);
   // bord : hyphes en plumes, rayonnant depuis la colonie
   float e2=2.5/N; vec2 gD=vec2(texture(uF1,p+vec2(e2,0)).r-texture(uF1,p-vec2(e2,0)).r, texture(uF1,p+vec2(0,e2)).r-texture(uF1,p-vec2(0,e2)).r);
   float gl2=length(gD); vec2 rad=gl2>1e-4?gD/gl2:vec2(1.,0.); vec2 tg=vec2(-rad.y,rad.x);
-  float streak=vn(vec2(dot(uv,tg)*N*1.9,dot(uv,rad)*N*0.2))*0.6+vn(vec2(dot(uv,tg)*N*4.6,dot(uv,rad)*N*0.5+7.))*0.4;
-  float edgy=1.-smoothstep(0.5,0.95,D);
+  float streak=vn(vec2(dot(uv,tg)*N*1.6,dot(uv,rad)*N*0.09))*0.6+vn(vec2(dot(uv,tg)*N*4.2,dot(uv,rad)*N*0.22+7.))*0.4;
+  float edgy=1.-smoothstep(0.35,0.95,D);
   float cov = smoothstep(0.05,0.62,D + (nz-0.5)*0.30 + (nz2-0.5)*0.16 + (streak-0.5)*0.5*edgy);
   float mAT = smoothstep(0.3,0.7,fbm(p*N*0.21+4.));
   vec3 col=vec3(0); float wsum=0.; float spoM=0.,aerM=0.,glM=0.,exM=0.,fibM=0.; float domW=0.; int dom=1;
@@ -87,8 +101,9 @@ void main(){
   col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.+0.3*spoM*(1.-0.5*old));
   float young=smoothstep(6.,70.,ageH);
   { float yw=pow(1.-smoothstep(8.,200.,ageH+(nz2-0.5)*70.),1.6)*(1.-glM*0.8); vec3 wh=uDuv[dom]*(1.0+0.3*fbm(p*N*0.8)); col=mix(col,wh,yw*0.92); }
-  col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,0.8);
-  float alpha=cov*0.93*mix(mix(0.6,1.,fibM),1.,young)*(1.-0.22*(1.-young)*(0.5+0.5*sin(phi*1.0+nz*3.)));
+  { float lm=dot(col,vec3(.3,.59,.11)); col=mix(vec3(lm),col,0.58+0.25*glM); col=mix(col,vec3(lm)*vec3(0.95,1.0,0.88),0.12); if(glM>0.4&&glM<0.7){ col=mix(col,uSpC[dom]*clamp(lm*2.2,0.5,1.3),0.55); } }
+  float opac=mix(0.55,1.,smoothstep(30.,260.,ageH));
+  float alpha=cov*0.95*mix(mix(0.5,1.,fibM),1.,young)*mix(opac,1.,0.35*fibM)*(1.-0.22*(1.-young)*(0.5+0.5*sin(phi*1.0+nz*3.)));
   // relief
   float e=1.1/N; float H=hgt(p);
   float K=5.0; vec3 n=normalize(vec3(-(hgt(p+vec2(e,0))-hgt(p-vec2(e,0)))*K, (hgt(p+vec2(0,e))-hgt(p-vec2(0,e)))*K, 1.));
@@ -104,13 +119,14 @@ void main(){
   float lit=(0.52*ao+0.78*diff)*mix(1.,shade,0.9);
   float epais=smoothstep(0.45,1.,D);
   float sl2=dot(sup,vec3(.3,.59,.11));
-  vec3 cl=col*(0.35+0.85*lit)*mix(clamp(sl2/0.62,0.55,1.35),1.,0.55+0.45*epais);
+  vec3 cl=col*(0.35+0.85*lit)*mix(clamp(sl2/0.62,0.5,1.4),1.,0.35+0.65*smoothstep(0.,1.,epais*opac));
   vec3 hv=normalize(L+vec3(0,0,1)); float ndh=clamp(dot(n,hv),0.,1.);
   cl += pow(ndh,36.)*glM*(0.5+0.5*spoM)*0.8 + pow(ndh,10.)*0.04;
   cl += pow(1.-n.z,2.)*0.16*fibM*(0.4+aerM);   // reflet velouté
   // duvet : coquilles décalées en parallaxe (touffes hautes pour Mucor et Rhizopus)
   if(aerM>0.03){
     vec3 dc=uDuv[dom]; float dens=clamp(aerM*1.5,0.,1.); float hi=smoothstep(0.6,0.95,uSpB[dom].w);
+    cl=mix(cl,dc*(0.55+0.3*lit),0.3*dens*hi);
     int nsh=(uLite>0.5)?3:(hi>0.5?7:4);
     for(int k=1;k<=7;k++){
       if(k>nsh) break; float fk=float(k);
@@ -120,12 +136,13 @@ void main(){
       vec3 sc=dc*(0.34+0.06*fk+0.03*hi*fk)*(0.62+0.5*(diff*0.7+0.3))*mix(vec3(1.),vec3(1.05,1.02,0.95),old);
       cl=mix(cl,sc,al*(0.5+0.15*hi));
     }
-    // sporanges noirs au bout de tiges (Mucor, Rhizopus), visibles à la loupe
-    if(hi>0.5 && spoM>0.3){
-      float vis=smoothstep(1.6,3.4,magn);
-      if(vis>0.01){ vec4 sg=gouttes(uv*uMm/0.8+vec2(5.3,1.9),0.6*spoM*vis,0.8);
-        if(sg.x>0.){ vec3 nn=normalize(vec3(sg.y,-sg.z,sg.w)); float df=clamp(dot(nn,L),0.,1.); float sp3=pow(clamp(dot(nn,normalize(L+vec3(0,0,1))),0.,1.),50.);
-          cl=mix(cl,vec3(0.035,0.035,0.04)*(0.8+0.8*df)+sp3*0.8,0.93*smoothstep(0.0,0.2,sg.w)); } }
+    // sporanges noirs au bout de tiges fines (Mucor, Rhizopus) : visibles à toutes les échelles
+    if(hi>0.5 && spoM>0.25){
+      float foot=exp2(lodB)*uMm/0.8; float rs2=max(0.8,1.0*foot);
+      float tg2; vec4 sg=sporan(uv*uMm/0.7+vec2(5.3,1.9),0.55*spoM,rs2,normalize(vec2(0.35,-0.65)),tg2);
+      cl=mix(cl,vec3(0.78,0.76,0.72)*(0.6+0.4*lit),tg2*0.8*smoothstep(0.,0.4,aerM));
+      if(sg.x>0.){ vec3 nn=normalize(vec3(sg.y,-sg.z,sg.w)); float df=clamp(dot(nn,L),0.,1.); float sp3=pow(clamp(dot(nn,normalize(L+vec3(0,0,1))),0.,1.),50.);
+        cl=mix(cl,vec3(0.04,0.04,0.045)*(0.8+0.8*df)+sp3*0.7,0.92*smoothstep(0.0,0.2,sg.w)); }
     }
   }
   // exsudat : quelques gouttes irrégulières, brillantes, au cœur des colonies mûres
@@ -139,18 +156,20 @@ void main(){
   }
   // le pain réagit : auréole colorée, humide et luisante, autour et sous les colonies
   float st=texture(uF2,p).r, inhv=texture(uF2,p).g; float hs=0.;
-  for(int k=0;k<8;k++){ float a=float(k)*0.785398; vec2 o=vec2(cos(a),sin(a)); hs+=texture(uF2,p+o*5./N).r+texture(uF2,p+o*11./N).r; }
-  hs/=16.; float halo=clamp(max(st,hs*1.7),0.,1.);
+  for(int k=0;k<8;k++){ float a=float(k)*0.785398; vec2 o=vec2(cos(a),sin(a)); hs+=texture(uF2,p+o*5./N).r+texture(uF2,p+o*12./N).r+texture(uF2,p+o*22./N).r; }
+  hs/=24.; float halo=clamp(max(st,hs*2.6),0.,1.);
   ivec2 hc=clamp(ivec2(floor(p*N)),ivec2(0),ivec2(Ni-1));
   float hsp=0.; for(int k=0;k<5;k++){ ivec2 q=clamp(hc+ivec2((k-2)*3,((k*2)%5-2)*3),ivec2(0),ivec2(Ni-1)); float v=texelFetch(uF2,q,0).b; if(v>0.5) hsp=v; }
   vec3 ht=(hsp>0.5)?uHalo[int(hsp*255.+0.5)]:uStain; 
-  vec3 su=mix(sup,sup*(ht*0.6+0.5),clamp(halo*0.85,0.,0.85));
-  su*=1.-0.05*halo; su+=pow(ndh,30.)*0.05*halo;
+  vec3 su=mix(sup,sup*(ht*0.95+0.1),clamp(halo*0.95,0.,0.9));
+  { float wr=fbm(uv*N*0.7)*0.6+fbm(uv*N*1.9+3.)*0.4; su*=1.-uDry*(0.16*smoothstep(0.35,0.75,wr)*(1.-halo)+0.05); su=mix(su,vec3(dot(su,vec3(.33)))*vec3(1.04,1.0,0.9),0.1*uDry*(1.-halo)); }
+  su*=1.-0.09*halo*(1.-cov); su+=pow(ndh,30.)*0.05*halo;
   float casse=hgt(p+vec2(ld.x,-ld.y)*0.014)-0.02;
   su*=(0.86+0.18*clamp(L.z,0.,1.))*(1.-0.3*clamp(casse*3.,0.,1.)*(1.-cov));
   su*=1.-0.18*cov;
   // frange de mycélium qui déborde, en plumes
-  float fa=clamp(uSpA[dom].w*1.3,0.,1.); float fr=smoothstep(0.012,0.3,D+(nz-0.5)*0.1+(streak-0.5)*0.3)*(1.-cov)*fa;
+  float Df=0.; for(int k=0;k<6;k++){ float a=float(k)*1.0472; vec2 o=vec2(cos(a),sin(a)); Df+=texture(uF1,p+o*6./N).r+texture(uF1,p+o*13./N).r; } Df/=12.;
+  float fa=clamp(uSpA[dom].w*1.3,0.,1.); float fr=smoothstep(0.012,0.22,max(D,Df*1.8)+(nz-0.5)*0.1+(streak-0.5)*0.35)*(1.-cov)*fa;
   if(fr>0.01){ float d=smp(uSpA[0].w,vec2(dot(uv,tg),dot(uv,rad)*0.35)*24.,max(lodB+log2(512.*24.),0.),mAT).r; su=mix(su,uDuv[dom]*(0.95+0.2*lit),fr*smoothstep(0.28,0.72,d+(streak-0.5)*0.4)*0.85); }
   vec3 res=mix(su,cl,alpha);
   // spores dormantes : petits points colorés

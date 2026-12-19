@@ -109,3 +109,5 @@ dialog p{margin:6px 0;line-height:1.5}
 }
 @media (max-width:370px){.p-touche{min-width:56px;padding-right:6px}.rangee{gap:4px 8px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.note.fondu{opacity:0;transition:opacity .9s}.note.petit{bottom:4px;width:auto;max-width:78%;padding:4px 12px 5px;font-size:14px;transform:translateX(-50%);background:#f7e7a6d9;animation:none}

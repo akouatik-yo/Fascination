@@ -19,7 +19,7 @@
       const sc = () => poste.scene, ob = () => OBJ[S.obj];
       // -------- pièces --------
       const rev = P.revolver({ objectifs: OBJ.map((o) => ({ id: o.id, etiq: o.etiq, couleur: o.couleur, long: o.long })), valeur: S.obj, matiere: 'laiton', taille: 196,
-        surChange(i) { S.obj = i; if (OBJ[i].g !== 100) S.huile = false; maj(); poste.note('Objectif ' + OBJ[i].etiq + ' : regarde si l\u2019image reste nette, sinon retouche la petite molette.'); },
+        surChange(i) { S.obj = i; if (OBJ[i].g !== 100) S.huile = false; maj(); poste.note(OBJ[i].g < 40 && sc() && sc().vivants ? 'Passe \u00E0 \u00D740 pour voir les nageurs de pr\u00E8s.' : 'Objectif ' + OBJ[i].etiq + ' : si l\u2019image est floue, retouche la petite molette.'); },
         surTransit(t) { S.transit = t; poste.sale(); } });
       const macro = P.molette({ taille: 84, valeur: S.macro, min: 0, max: 20000, parTour: 2000, cran: 250, matiere: 'laiton', etiquette: 'Grosse molette', surChange(v) { S.macro = v; limiter(); poste.sale(); } });
       const micro = P.molette({ taille: 72, valeur: S.micro, min: 0, max: 400, parTour: 100, cran: 10, matiere: 'laiton', dents: 36, etiquette: 'Petite molette', texte: (v) => (v | 0) + ' \u00B5m', surChange(v) { S.micro = v; limiter(); poste.sale(); } });
@@ -39,6 +39,7 @@
       const ret = P.touches({ options: [{ id: 'r', etiq: 'Micro-r\u00E8gle' }], valeur: {}, multiple: true, surChange(v) { S.reticule = !!v.r; poste.sale(); } });
       const info = document.createElement('div'); info.className = 'aide';
       const derChamp = () => PH.champ_um(ob().g, 20);
+      const derChampDe = (o) => PH.champ_um(o.g, 20);
       function zS() { return ZF + ob().off + (sc() ? sc().z0_um || 0 : 0); }
       function limiter() {
         const o = ob(), max = zS() + o.wd * .6;
@@ -82,7 +83,10 @@
           for (let i = -40; i <= 40; i++) { const x = cx + i * pas; if (Math.abs(x - cx) > n * .4) continue; const L = i % 10 === 0 ? n * .018 : i % 5 === 0 ? n * .012 : n * .007; c.beginPath(); c.moveTo(x, cy - L); c.lineTo(x, cy + L); c.stroke(); }
           c.font = Math.round(n / 40) + 'px ui-monospace,monospace'; c.textAlign = 'center'; c.fillText('1 division = ' + PH.texteLongueur(pas / px), cx, cy - n * .035); c.restore();
         },
-        surScene() { S.huile = false; limiter(); micro.regler(S.micro, true); macro.regler(S.macro, true); maj(); },
+        surScene() {
+          const s0 = sc(), w = s0 ? s0.niveaux[0].w_um : 1000;
+          let i = 1; if (!(s0 && s0.vivants)) { i = OBJ.length - 1; for (let k = 0; k < OBJ.length; k++) if (derChampDe(OBJ[k]) >= w * .9) i = k; }
+          S.obj = i; rev.regler(i, true); S.macro = zS() - S.micro - 20; S.huile = false; limiter(); micro.regler(S.micro, true); macro.regler(S.macro, true); maj(); },
         lecture() {
           const o = ob(), res = PH.resolution(o.ON * (1 + S.ouv) / 2), pdc = PH.profondeurChamp(o.ON * (1 + S.ouv) / 2, o.g === 100 ? 1.515 : 1), mag = o.g * OCULAIRE;
           return { titre: o.etiq + ' \u00B7 champ ' + PH.texteLongueur(derChamp()), grands: [

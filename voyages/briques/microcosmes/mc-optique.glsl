@@ -81,12 +81,14 @@ vec3 fluor(vec2 P, float sig){
   bool a0 = uHas.y > .5, a1 = uHas.w > .5;
   if(f < .999 && a0) c += (1.-f) * lisse(2, 0., P, sig).rgb;
   if(f > .001 && a1) c += f * lisse(2, 1., P, sig).rgb;
-  if(!((f < .5) ? a0 : a1)){          // pas de couche de fluorescence : noyaux sombres → DAPI, structures colorées → GFP
-    vec3 a = alb(P, sig), b = alb(P, sig * 3. + (uNiv.y / uSz.x) * 4.);
-    float sat = max(a.r, max(a.g, a.b)) - min(a.r, min(a.g, a.b));
-    c = vec3(smoothstep(.12, .38, L(b) - L(a)) * .9 + smoothstep(.55, .25, L(b)) * .3, smoothstep(.1, .45, L(b) - L(a)) * .55 * smoothstep(.1, .3, sat), smoothstep(.15, .6, abs(L(a) - L(b)) * 3.) * .5);
-  }
-  return c;
+  bool present = (f < .5) ? a0 : a1;
+  // marquage dérivé de l'image : noyaux sombres et compacts → DAPI ; cytoplasme et prolongements (structure fine) → GFP ; contours → RFP
+  vec3 a = alb(P, sig), b = alb(P, sig * 3. + (uNiv.y / uSz.x) * 4.);
+  float sat = max(a.r, max(a.g, a.b)) - min(a.r, min(a.g, a.b));
+  float struc = clamp(abs(L(a) - L(b)) * 5., 0., 1.);
+  vec3 d = vec3(smoothstep(.12, .38, L(b) - L(a)) * .9 + smoothstep(.55, .25, L(b)) * .3, smoothstep(.2, .6, struc) * .75 + smoothstep(.1, .3, sat) * .3, smoothstep(.3, .8, struc) * .4);
+  if(!present) return d;
+  return vec3(c.r, max(c.g, d.g * .8), max(c.b, d.b * .8));
 }
 // ---- masques du poste : diaphragme de champ, œilleton, poussières, grille ----
 float ouvert(vec2 s){
@@ -256,8 +258,8 @@ void main(){
   } else if(uMode == 3 && uType != 7){     // contraste de phase : phase ≈ épaisseur, halo clair au bord, centre sombre ; anneau mal assorti = image terne
     float ph = (.62 - lumA) * 1.2 + (h0 - .5) * .5;
     float pb = (.62 - L(alb(Pp, sig * 3.5 + uChamp * .006))) * 1.2;
-    float v = .62 - (ph - pb) * 1.35 * (.25 + .75 * uPhaseOK) - ph * .35 * uPhaseOK;
-    float halo = smoothstep(.0, .25, pb - ph + .06 * abs(lumA - L(alb(Pp, sig * 2.)))) * .22 * uPhaseOK;
+    float v = .62 - (ph - pb) * 3.2 * (.25 + .75 * uPhaseOK) - ph * .6 * uPhaseOK;
+    float halo = smoothstep(.0, .2, pb - ph + .08 * abs(lumA - L(alb(Pp, sig * 2.)))) * .3 * uPhaseOK;
     float vv = v + halo - (1. - uPhaseOK) * .08;
     c = vec3(vv) * vec3(1.02, 1.0, .96) + a * (.04) ;
   } else if(uMode == 4 && uType != 7){     // polarisation : amidon, cristaux = croix de Malte ; sans analyseur on voit le champ clair
@@ -272,7 +274,7 @@ void main(){
       c = vec3(.01, .012, .018) + mich * inten * 1.1;
     } else c = a;
   } else if(uMode == 5 && uType != 7){     // épifluorescence : fond noir, seul ce qui est marqué brille ; s'éteint avec la lumière reçue
-    vec3 f = pow(fluor(Pp, sig), vec3(.55)) * 2.2;     // les couches de marquage sont peu lumineuses : on relève comme le ferait la caméra
+    vec3 f = pow(max(fluor(Pp, sig) - .012, 0.), vec3(.6)) * 2.9;     // les couches de marquage sont peu lumineuses : on relève comme le ferait la caméra
     float cube = uFluo.x;
     vec3 em = cube < 1.5 ? vec3(.2, .4, 1.) * f.r : cube < 2.5 ? vec3(.25, 1., .35) * f.g : cube < 3.5 ? vec3(1., .22, .18) * f.b : vec3(.2, .4, 1.) * f.r + vec3(.25, 1., .35) * f.g + vec3(1., .22, .18) * f.b;
     if(cube < .5) em = vec3(0.);

@@ -77,7 +77,7 @@
       rangee(...kids) { const r = h('div', { class: 'rangee' }); for (const k of kids) if (k) r.append(k.el || k); root.append(r); return r; },
       aide(txt) { return h('div', { class: 'aide' }, txt); },
       sale() { E.sale = true; },
-      note(txt, ms) { const n = $('#note'); n.onclick = () => { n.hidden = true; }; n.textContent = txt || ''; n.hidden = !txt; clearTimeout(noteMinuteur); if (txt) noteMinuteur = setTimeout(() => { n.hidden = true; }, ms || 9000); },
+      note(txt, ms, petit) { const n = $('#note'); n.classList.toggle('petit', !!petit); n.classList.remove('fondu'); n.onclick = () => { n.hidden = true; }; n.textContent = txt || ''; n.hidden = !txt; clearTimeout(noteMinuteur); if (txt) noteMinuteur = setTimeout(() => { n.classList.add('fondu'); setTimeout(() => { if (n.classList.contains('fondu')) n.hidden = true; }, 900); }, ms || 9000); },
       deplacer(dx, dy) { deplacer(dx, dy); },
       centrer() { E.cx = E.cy = 0; E.sale = true; },
       get scene() { return E.scene; },
@@ -114,7 +114,7 @@
         const r = o.getBoundingClientRect(), V = E.vue;
         const x = V.cx + ((e.clientX - r.left) / r.width - .5) * V.champ_um, y = V.cy + ((e.clientY - r.top) / r.height - .5) * V.champ_um;
         let d = null; try { d = E.scene.toucher(x, y); } catch (er) { d = null; }
-        if (d && poste) { let c = ''; try { const k = E.scene.compteur(); c = '  (' + k.trouvees + '/' + k.total + ')'; } catch (er) { /* rien */ } poste.note((d.nouvelle ? 'Trouv\u00E9 ! ' : '') + d.titre + ' \u2014 ' + d.texte + c, 9000); if (window.MCSON && d.nouvelle) MCSON.bip(1175, .18); }
+        if (d && poste) { let c = ''; try { const k = E.scene.compteur(); c = '  (' + k.trouvees + '/' + k.total + ')'; } catch (er) { /* rien */ } memoriser(d); poste.note((d.nouvelle ? 'Trouv\u00E9 ! ' : '') + d.titre + c, 4500, true); if (window.MCSON && d.nouvelle) MCSON.bip(1175, .18); }
       }
       actif = null; o.classList.remove('tenu');
     };
@@ -141,7 +141,7 @@
     document.querySelectorAll('.lame').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
     Promise.resolve(f.creer(id, app)).then((sc) => {
       if (E.app !== app || !inst) return;
-      E.scene = sc; E.cx = E.cy = 0; E.mesure = null; opt.scene(sc);
+      E.scene = sc; E.cx = E.cy = 0; E.mesure = null; E.trouvailles = {}; opt.scene(sc);
       $('#b-lent').hidden = !(sc.vivants && inst.vivants !== false);
       if (inst.surScene) inst.surScene(sc);
       if (sc.compat && sc.compat.niveau && sc.compat.niveau !== 'ok' && sc.compat.raisons && sc.compat.raisons.length) poste.note(sc.compat.raisons.join(' '), 12000);
@@ -180,11 +180,11 @@
     const n = gpu().width;
     ctxV.clearRect(0, 0, n, n);
     const pxum = n / R.champ, ON0 = R.ON || .25;
-    const vue = { cx: R.cx, cy: R.cy, champ_um: R.champ, px_par_um: pxum, z_um: R.z || 0, pdc_um: MCOPT.physique.profondeurChamp(ON0, R.n || 1), ON: ON0, mode: R.modeNom || 'clair', appareil: E.app, vitesse: E.vitesse, flou: R.flou || 0, largeur_px: n, hauteur_px: n, t_s: E.t };
+    const vue = { cx: R.cx, cy: R.cy, champ_um: R.champ, px_par_um: pxum, z_um: (R.z || 0) - (R.z0 || 0), pdc_um: MCOPT.physique.profondeurChamp(ON0, R.n || 1), ON: ON0, mode: R.modeNom || 'clair', appareil: E.app, vitesse: E.vitesse, flou: R.flou || 0, largeur_px: n, hauteur_px: n, t_s: E.t };
     if (R.vueExtra) { Object.assign(vue, R.vueExtra); if (sc.regler && (vue.accel != null || vue.temperature_C != null)) { try { sc.regler({ accel: vue.accel, temperature_C: vue.temperature_C }); } catch (e) { /* rien */ } } }
     E.vue = vue;
     if (sc.pas) { try { sc.pas(dt * E.vitesse, vue); } catch (e) { /* rien */ } }
-    if (sc.dernieresDecouvertes && poste) { try { const d = sc.dernieresDecouvertes(); if (d && d.length) { poste.note('Trouv\u00E9 ! ' + d[0].titre + ' \u2014 ' + d[0].texte, 9000); if (window.MCSON) MCSON.bip(1175, .18); } } catch (e) { /* rien */ } }
+    if (sc.dernieresDecouvertes && poste) { try { const d = sc.dernieresDecouvertes(); if (d && d.length) { memoriser(d[0]); poste.note('Trouv\u00E9 ! ' + d[0].titre, 4500, true); if (window.MCSON) MCSON.bip(1175, .18); } } catch (e) { /* rien */ } }
     if (vivantsOn) { try { sc.vivants.pas(dt * E.vitesse, vue); sc.vivants.dessiner(ctxV, vue); } catch (e) { /* un vivant ne doit jamais arrêter le poste */ } }
     surimpression(R, n);
     const c = inst.lecture ? inst.lecture() : null; if (c) $('#c-hg').textContent = c.titre || '';
@@ -216,6 +216,7 @@
     } else if (E.mesurer) { c.save(); c.font = '700 ' + Math.round(n / 26) + 'px ui-monospace,monospace'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000'; c.strokeText('Touche le premier point', n / 2, n * .12); c.fillStyle = '#ffd36a'; c.fillText('Touche le premier point', n / 2, n * .12); c.restore(); }
   }
 
+  const memoriser = (d) => { E.trouvailles = E.trouvailles || {}; E.trouvailles[(E.scene ? E.scene.id : '') + d.titre] = d; };
   // ---------------- fiche, photo, boutons ----------------
   function fiche() {
     const d = $('#fiche'), sc = E.scene, def = MC.appareils[E.app]; if (!def) return;
@@ -223,6 +224,7 @@
     d.innerHTML = '';
     d.append(h('h2', {}, sc ? sc.nom : def.nom), h('h3', {}, def.nom), h('p', {}, (sc && sc.info && sc.info.notice) || ''));
     if (inst && inst.aideAppareil) d.append(h('h3', {}, 'Comment ça marche'), h('p', {}, inst.aideAppareil()));
+    const tr = Object.values(E.trouvailles || {}); if (tr.length) { d.append(h('h3', {}, 'Tes trouvailles')); for (const q of tr) d.append(h('p', {}, q.titre + ' \u2014 ' + q.texte)); }
     if (l && l.grands) { d.append(h('h3', {}, 'Le coin des grands')); const dl = h('dl', { class: 'grands' }); for (const [k, v] of l.grands) dl.append(h('dt', {}, k), h('dd', {}, v)); d.append(dl); }
     const b = h('button', { class: 'btn', style: 'margin-top:16px;width:100%' }, 'Fermer'); b.onclick = () => d.close(); d.append(b);
     if (d.showModal) d.showModal();

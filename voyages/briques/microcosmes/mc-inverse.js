@@ -67,7 +67,7 @@
           R.vueExtra = { temperature_C: S.temp, accel: S.accel, fluo: R.mode === 5 ? S.cube : null };
           return R;
         },
-        surScene() { S.blanch = 0; S.z = zS() - 18 - S.fin; foc.regler(S.z, true); fin.regler(S.fin, true); maj(); },
+        surScene() { const s0 = sc(), w = s0 ? s0.niveaux[0].w_um : 500; let k = OBJ.length - 1; for (let j = 0; j < OBJ.length; j++) if (PH.champ_um(OBJ[j].g, 20) >= w * .9) k = j; S.obj = k; rev.regler(k, true); S.blanch = 0; S.z = zS() - 18 - S.fin; foc.regler(S.z, true); fin.regler(S.fin, true); maj(); },
         lecture() { const o = ob(); return { titre: o.etiq + ' \u00B7 ' + ({ clair: 'champ clair', phase: 'phase Ph' + S.anneau, relief: 'relief', fluo: 'fluorescence' }[S.mode]) + ' \u00B7 ' + PH.texteLongueur(champ()), grands: [
           ['Grossissement', '\u00D7' + o.g + ' (cam\u00E9ra : image sur \u00E9cran)'], ['Champ', PH.texteLongueur(champ())], ['Ouverture num\u00E9rique', String(o.ON).replace('.', ',')], ['Plus petit d\u00E9tail', PH.texteLongueur(PH.resolution(o.ON))], ['Profondeur nette', PH.texteLongueur(PH.profondeurChamp(o.ON, 1))], ['Temp\u00E9rature', S.temp.toFixed(1).replace('.', ',') + ' \u00B0C'], ['Photoblanchiment', Math.round(S.blanch * 100) + ' %']] }; },
         aideAppareil: () => 'Ici, l\u2019objectif regarde la bo\u00EEte par en dessous : on peut observer des cellules vivantes sans les d\u00E9ranger. Elles sont presque transparentes, alors le contraste de phase transforme les retards de la lumi\u00E8re en clair et en sombre. En fluorescence, une lumi\u00E8re bleue fait briller seulement ce qui a \u00E9t\u00E9 marqu\u00E9.',

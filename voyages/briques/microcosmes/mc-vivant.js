@@ -71,7 +71,7 @@
   };
 
   function nouvelAgent(cle, r, L) {
-    var p = ESP(cle), a = { cle: cle, modele: p.modele || 'brownien', x: (r() * 2 - 1) * L, y: (r() * 2 - 1) * L, cap: r() * TAU, z: (r() - 0.5) * 60, taille_um: p.taille_um || 50, v: p.vitesse_um_s || 0,
+    var p = ESP(cle), a = { cle: cle, modele: p.modele || 'brownien', x: (r() * 2 - 1) * L, y: (r() * 2 - 1) * L, cap: r() * TAU, z: r() < 0.35 ? (r() - 0.5) * 6 : (r() - 0.5) * 80, taille_um: p.taille_um || 50, v: p.vitesse_um_s || 0,
       t: r() * 20, ph: r() * TAU, roll: r() * TAU, spin: r() * TAU, mode: 'nage', tm: 1 + r() * 5, k: 1, f: {}, deploie: p.deploiement_s || 3 };
     if (a.modele === 'pedoncule' || a.modele === 'trompette') { a.modele = 'pedoncule'; a.mode = 'tendu'; a.tm = 2 + r() * 12; a.deploie = p.deploiement_s || 4; if (cle === 'stentor') a.v = 0; }
     if (a.modele === 'marche') a.mode = r() < .5 ? 'pause' : 'nage';

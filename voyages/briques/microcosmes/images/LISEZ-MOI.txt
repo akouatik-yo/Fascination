@@ -1,3 +1,4 @@
 Images de Microcosmes : 58 générations (19/12/2026), outil de génération d’images, consignes courtes sans marque ni personne ; détourage, rotation (tête à droite) et conversion WebP faits sur place.
 appareils/ (5, RGBA 1024 px) : droit, inverse, meb, met, stereo.  vivants/ (11, RGBA 768 px, tête vers +x).  lames/ (30 + 2 fonds, 1536 px).  stereo/ (6).  tiroir/ (4, RGBA 512 px).
 Originaux (PNG 1536 à 2048 px) : hors dépôt, dans le dossier de travail de l'atelier.
+Fluo: 9 générations de plus (fl-*.webp 1280 px)

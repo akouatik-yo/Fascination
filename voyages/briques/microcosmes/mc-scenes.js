@@ -8,8 +8,8 @@
   'use strict';
   var R = function () { return g.ESPECES_REF; }, E = function () { return g.ECHANTILLON; };
   var NAGEURS = ['paramecie', 'euglene', 'volvox', 'rotifere', 'tardigrade', 'vorticelle', 'amibe', 'stentor', 'daphnie', 'nematode'];
-  var RHO = { paramecie: 3, euglene: 8, volvox: 0.8, rotifere: 1.5, tardigrade: 1, vorticelle: 3, amibe: 1.2, stentor: 0.8, daphnie: 0.9, nematode: 1.5 };
-  var DENS = { paramecie: [30, 40], euglene: [60, 60], volvox: [8, 10], rotifere: [10, 16], tardigrade: [5, 8], vorticelle: [24, 30], amibe: [8, 12], stentor: [6, 10], daphnie: [7, 10], nematode: [12, 16] };
+  var RHO = { paramecie: 12, euglene: 30, volvox: 2.5, rotifere: 5, tardigrade: 2.5, vorticelle: 10, amibe: 4, stentor: 2.5, daphnie: 2.5, nematode: 5 };
+  var DENS = { paramecie: [60, 60], euglene: [100, 100], volvox: [10, 12], rotifere: [20, 24], tardigrade: [8, 10], vorticelle: [40, 40], amibe: [14, 16], stentor: [10, 12], daphnie: [10, 12], nematode: [24, 28] };
   var RELIEF = { elodee: 25, oignon: 15, stomates: 15, spirogyre: 30, 'sang-grenouille': 4, gecko: 60, diatomee: 20, morpho: 15, lotus: 15, pollen: 30, requin: 40, radiolaire: 40, mouche: 60, coccolithophore: 6, bois: 40, nacre: 3, chloroplaste: 0.07, muscle: 0.07, mitochondrie: 0.07,
     'tete-mouche': 3000, 'aile-papillon': 800, etamine: 2500, sable: 1500, sel: 1500, plume: 2000 };
   var UNIQUE = ['diatomee', 'pollen', 'radiolaire', 'coccolithophore', 'chloroplaste', 'mitochondrie', 'sang-grenouille', 'tete-mouche', 'etamine', 'mouche'];
@@ -48,6 +48,16 @@
     return out;
   }
 
+  function fondu(img, noir) { // bords fondus vers la couleur moyenne : plus de miroir visible, la lame finit proprement
+    var w = Math.min(img.width || 1024, 1536), c = document.createElement('canvas'); c.width = c.height = w; var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, w);
+    var col = '#000'; if (!noir) { try { var t = document.createElement('canvas'); t.width = t.height = 8; var q = t.getContext('2d'); q.drawImage(img, 0, 0, 8, 8); var d = q.getImageData(0, 0, 8, 8).data, r = 0, gg = 0, b = 0, i; for (i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } var n = d.length / 4; col = 'rgb(' + Math.round(r / n) + ',' + Math.round(gg / n) + ',' + Math.round(b / n) + ')'; } catch (e) { col = '#888'; } }
+    var f = w * 0.07;
+    [[0, 0, 0, f, 0, 0, w, f], [0, w, 0, w - f, 0, w - f, w, f], [0, 0, f, 0, 0, 0, f, w], [w, 0, w - f, 0, w - f, 0, f, w]].forEach(function (a) { var gr = x.createLinearGradient(a[0], a[1], a[2], a[3]); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(a[4], a[5], a[6], a[7]); });
+    return c;
+  }
+  function canauxFluo(img) { // image RGB (bleu = noyaux, vert, rouge) → R = DAPI, G = GFP, B = RFP
+    var c = fondu(img, true), x = c.getContext('2d'); try { var d = x.getImageData(0, 0, c.width, c.height), p = d.data, i, t; for (i = 0; i < p.length; i += 4) { t = p[i]; p[i] = Math.min(255, p[i + 2] * 1.25); p[i + 2] = Math.min(255, t * 1.1); } x.putImageData(d, 0, 0); } catch (e) { return null; } return c;
+  }
   function canalGris(img, fort) { var w = 1024, c = document.createElement('canvas'); c.width = c.height = w; var x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(' + (fort || 1.3) + ')'; x.drawImage(img, 0, 0, w, w); return c; }
   function fluoDe(img) { // noyaux (zones les plus sombres) → canal DAPI ; GFP et RFP vides
     var w = 512, c = document.createElement('canvas'); c.width = c.height = w; var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, w);
@@ -67,9 +77,10 @@
     if (app === 'stereo' && s.appareil !== 'stereo' && !pre) w_um = Math.max(w_um, 2000);
     if (app === 'stereo' && pre) w_um = 12000;
     var P = [cyc ? Promise.resolve(null) : g.MCIMAGES.charger(urlAlbedo, function () { return g.MCIMAGES.repli(app === 'inverse' ? 'phase' : app === 'meb' ? 'meb' : app === 'met' ? 'met' : app === 'stereo' ? 'stereo' : 'clair', 512, cle.length * 31); }),
-      vivUrl ? g.MCIMAGES.charger(vivUrl, function () { return null; }) : Promise.resolve(null)];
+      vivUrl ? g.MCIMAGES.charger(vivUrl, function () { return null; }) : Promise.resolve(null),
+      (app === 'inverse' && !pre && cle !== 'yaourt') ? g.MCIMAGES.charger('images/fluo/fl-' + cle + '.webp', function () { return null; }) : Promise.resolve(null)];
     return Promise.all(P).then(function (res) {
-      var alb = res[0], sprite = res[1], cy = null, t0 = e.vivant ? e.vivant.depuis : 0;
+      var alb = res[0], sprite = res[1], fl = res[2], cy = null, t0 = e.vivant ? e.vivant.depuis : 0;
       if (cyc) { cy = g.MCVIVANT.cyclose({ graine: 101 }); alb = cy.albedo; w_um = cy.w_um; }
       if (alb && !cyc && (app === 'meb' || app === 'met') && s.appareil !== app) alb = canalGris(alb, app === 'met' ? 1.1 : 1.4);
       var sc = { id: e.id, nom: e.nom || s.nom, espece: cle, appareil: app, echantillon: e, compat: compat, effets: compat.effets, repete: UNIQUE.indexOf(cle) < 0 || pre,
@@ -77,7 +88,8 @@
       if (cle === 'sang-grenouille') sc.repete = false;
       sc.z0_um = sc.relief_um / 2;
       var hauteur = cyc ? cy.hauteur : null, niv = { albedo: alb, hauteur: hauteur, fluo: null, bire: null, w_um: w_um };
-      if (app === 'inverse' && !pre && cle !== 'yaourt' && alb && alb.width) niv.fluo = fluoDe(alb);
+      if (!pre && !cyc && alb && alb.width && UNIQUE.indexOf(cle) < 0) { niv.albedo = alb = fondu(alb, false); sc.repete = false; }
+      if (app === 'inverse' && !pre && cle !== 'yaourt' && alb && alb.width) niv.fluo = (fl && fl.width ? canauxFluo(fl) : null) || fluoDe(alb);
       sc.niveaux = [niv];
       var det = Math.max(RESO[app], w_um / 1536 * 1.5); if (app === 'meb' || app === 'met' || pre) det = Math.max(RESO[app], w_um / 1536 * 1.2);
       sc.optique = { detailMin_um: det, absorbance: (e.colorations[0] && e.colorations[0].couleur) || null, polarisable: false, indice: app === 'droit' && e.preparation.huile ? 1.515 : 1 };

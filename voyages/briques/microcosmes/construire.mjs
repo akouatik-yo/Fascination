@@ -83,7 +83,7 @@ let page = page0.replace(/<link rel="stylesheet" href="mc.css" \/>/, () => '<sty
 function donneesImages() {
   const l = ['window.MC_IMG = window.MC_IMG || {};'], base = join(ICI, 'images');
   let n = 0, oct = 0;
-  for (const dos of ['lames', 'vivants', 'stereo', 'tiroir']) {
+  for (const dos of ['lames', 'vivants', 'stereo', 'tiroir', 'fluo']) {
     const d = join(base, dos); if (!existsSync(d)) continue;
     for (const f of readdirSync(d).filter((x) => /\.webp$/.test(x)).sort()) { const b = readFileSync(join(d, f)); oct += b.length; n++; l.push(`MC_IMG['images/${dos}/${f}'] = 'data:image/webp;base64,${b.toString('base64')}';`); }
   }

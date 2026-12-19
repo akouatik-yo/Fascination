@@ -59,6 +59,9 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Gros module reconstruit (ex. Refuge vivant) : analyse, puis vague 1 (6 agents sur bouchons et contrats), vague 2 (intégration), vague 3 (finitions), assemblage final par l'agent interface. Reprendre les mêmes agents à chaque vague ; relire chaque planche et renvoyer aussitôt ce qui ne va pas.
 - Après une limite d'utilisation, relancer chaque agent interrompu par SendMessage : il reprend où il s'était arrêté.
 
+## 5 bis. Application (APK)
+- Ne reconstruire l'APK que lorsque le commanditaire le demande, à chaque fois (consigne du 19/12). Commandes : `node voyages/outils/app/assembler-app.mjs`, puis signature avec la clé d'essai (voir EN-COURS).
+
 ## 6. Génération d'images (Codex, compte ChatGPT du commanditaire)
 - Accès propre à l'atelier (pas par l'atelier d'illustration). Mode d'emploi : `voyages/IMAGES-GENEREES.md`.
 - Connexion par code d'appareil : je lance `codex login --device-auth`, je donne le lien et le code ; le commanditaire valide. Durée convenue la première fois : 72 heures (jusqu'au 20/12 vers 18 h 55), puis `codex logout`.

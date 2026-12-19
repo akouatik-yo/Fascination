@@ -6,6 +6,7 @@ Historique détaillé des décisions : `voyages/decisions.md`. État court : `vo
 maj : 19/12/2026 22:10 (Paris)
 
 ## 1. En cours maintenant
+- **19/12/2026 22:32 : Mycélium reçu** (8 archives au scratchpad `myc/zips/`, références : page d'accueil de legeekdesbois.fr = `myc/site/index.html`, GPL v3, en-tête avec prénom à ne pas recopier ; moteur de Fascinations `app/js/machines/s-myce*.js` sur main). But : plein écran, écran entièrement colonisé, « moisi », au bout de 10 min. Analyse lancée (agent Sonnet élevé, brief `myc/BRIEF-ANALYSE.md`).
 - **19/12/2026 22:10 : Le Hérisson liquide (ferrofluide) livré**, repris par moi sans agent (décor du labo généré : 3 images ; onglets ; tutoiement ; scènes Couronne, Hérisson géant, Damier ; éveillé dans la boutique, retour en haut à gauche). Pas d'APK ce soir (consigne) : seulement les HTML autonomes. Le commanditaire continue de reprendre des modules jusqu'à la limite de son quota (7 % restants à 22 h).
 - **19/12 19 h : APK v3 livré** (trois passes faites dans l'ordre demandé). Aucun agent en cours ; attendre les essais du commanditaire.. Avant : (scratchpad `chimie/`, BRIEF.md) : A coquille/décors/gestes = a041b0a1ae170783b ; B moteur des réactions (Opus) = a875410e9ac8cab82 ; C chimie/expériences = a077263a2557c88ef. Ensuite si quota : passe photoréalisme des moisissures ; APK sur demande.
 - **19/12 14 h 15 : module Cultures commité** (1ba60d3), en attente de l'avis du commanditaire sur une passe de plus aux moisissures ; agents A et B terminés. Avant : (scratchpad `moisissures/`, BRIEF.md) : A moisissures + coquille = ac23028fb1914e2f0, B cellules + bactéries + pont = ae9737beeada367f9. Ensuite : le petit chimiste (prochain module), puis APK sur demande. Budget annoncé : 12 % hebdomadaires.
@@ -51,6 +52,7 @@ maj : 19/12/2026 22:10 (Paris)
 - Prochains modules (il en a « plein »).
 
 ## 4. Idées et pistes pour plus tard
+- **Hérisson liquide** : le nom est validé et on peut en jouer ; idée du commanditaire : un vrai hérisson de ferrofluide qui se matérialise depuis une flaque, « en mode Terminator », dans l'application (boutique ou module).
 - **Astéria, reportées** : apports A4 (transition « en hublot ») pour un futur menu commun de Voyages ; B5 (ciel de Nimbus pour l'éclipse vue du sol) ; C12 (son des pulsars, transit d'une planète, fusion de deux trous noirs) ; élagage d'Astronomy Engine (−116 Ko possibles par brique).
 - **Nimbus, reportées** : B8 compositeur d'orage, B9 bac à sable de la foudre, C10 relier les orages d'Égide au ciel, A4–A8 ; autres expériences C11 (rayon vert, gloire, bobine Tesla, orage volcanique lié à la lave).
 - **Éclipses de Nimbus** : sobres ; zoomer davantage si le commanditaire le souhaite.

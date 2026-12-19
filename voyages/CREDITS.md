@@ -335,3 +335,8 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 ## Cultures : moisissures, bactéries, cellules (19/12/2026)
 - Construit par l'atelier ; 7 essais de duels arena.ai lus, aucun code repris (crédit arena.ai pour l'inspiration).
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 46 embarquées (8 supports, 24 textures de moisissures jeunes et sporulées, duvet, gouttes ; 4 géloses, 4 textures de colonies, flasque, incubateur, plaque, paillasse) et 3 références de comparaison non embarquées. Réutilise des images de Microcosmes sans les dupliquer.
+
+## Laboratoire (19/12/2026)
+- Construit par l'atelier ; 10 essais de duels arena.ai lus pour les idées (mousse colorée, cristaux, luminescence, listes d'expériences), aucun code repris (crédit arena.ai pour l'inspiration).
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 19/12/2026) : 46 (décors des labos sérieux et du savant fou, paillasses, verrerie et appareils, objets et fond de la cuisine), détourées, profils intérieurs calculés, WebP.
+- Couleurs des tests de flamme calculées depuis les raies d'émission des éléments ; méthodes publiées reprises : advection de fluide (brique feu), loi de Beer-Lambert pour la couleur des liquides, réaction de Belousov-Jabotinsky en réaction-diffusion.

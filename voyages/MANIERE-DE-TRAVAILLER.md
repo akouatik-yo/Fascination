@@ -69,6 +69,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Connexion par code d'appareil : je lance `codex login --device-auth`, je donne le lien et le code ; le commanditaire valide. Durée convenue la première fois : 72 heures (jusqu'au 20/12 vers 18 h 55), puis `codex logout`.
 - Les agents utilisent la connexion sans jamais se connecter, se déconnecter ni lire le jeton.
 - Quota limité : préparer des files d'attente d'images (`voyages/file-images/` et le scratchpad) et les lancer à la réinitialisation du quota, avant que le commanditaire ne reprenne ses propres usages. Compter et annoncer les générations consommées.
+- Objets et éléments isolés : les regrouper en **planches de 20 à 30 objets** par génération (consigne du 20/12 ; chaque appel coûte cher en quota) : fond uni neutre sans ombre portée, grille régulière, même éclairage, vue précisée, liste numérotée des objets ; détourage chez nous (`lot7/p2/1/outils/detourer.py` au scratchpad, à copier dans `voyages/outils/` si réutilisé). Gardent une génération à part : les textures raccordables et les décors de fond.
 - Garder les originaux ; le post-traitement se fait chez nous (l'outil retouche parfois lui-même).
 - Chaque image intégrée est créditée dans `CREDITS.md`.
 

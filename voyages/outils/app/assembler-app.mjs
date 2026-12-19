@@ -29,6 +29,11 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const octets = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : (n / 1024).toFixed(0) + ' Ko');
 const dossierTaille = (d) => { let n = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); n += e.isDirectory() ? dossierTaille(p) : fs.statSync(p).size; } return n; };
 const liste = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? liste(path.join(d, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)]));
+/* modules qui chargent leurs images WebP à la demande depuis un script (Microcosmes, Cultures, Laboratoire) : tout leur dossier images/ en .webp */
+for (const m of ['microcosmes', 'cultures', 'laboratoire']) {
+  const d = path.join(BRIQ, m, 'images');
+  if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join(m, 'images', f));
+}
 const ext = (url) => !/^(https?:|data:|blob:|about:|mailto:|#|javascript:)/i.test(url) && url.trim() !== '';
 const sansRequete = (u) => decodeURIComponent(u.split('#')[0].split('?')[0]);
 

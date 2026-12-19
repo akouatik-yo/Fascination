@@ -65,10 +65,14 @@
     "titre": "Microcosmes"
   },
   "futur:chimiste": {
-    "texte": "Il dort encore… Les fioles tintent doucement, elles attendent leur heure."
+    "texte": "Deux laboratoires, un sérieux et un complètement fou, et une cuisine. Verse, chauffe, mélange : mousses, flammes colorées, pluies d'or et explosions, sans rien casser. Et quinze expériences à refaire chez toi.",
+    "ouvre": "laboratoire",
+    "titre": "Le laboratoire"
   },
   "futur:moisissures": {
-    "texte": "Il dort encore… Dans l'ombre des boîtes, quelque chose pousse, tout doucement."
+    "texte": "Laisse moisir une tranche de pain, une orange ou une boîte de gélose, et regarde les colonies dessiner leur tableau jour après jour. À côté, des cellules vivantes se divisent, cicatrisent et battent dans l'incubateur.",
+    "ouvre": "cultures",
+    "titre": "Cultures"
   },
   "futur:arcade": {
     "texte": "Il dort encore… Le stand est fermé, mais les cibles ont l'air impatientes."

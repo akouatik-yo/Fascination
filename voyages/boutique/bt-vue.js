@@ -375,7 +375,8 @@
     const [wx, wy] = versMonde(px, py), liste = actifs();
     let hit = liste.filter((p) => dans(p, wx, wy, 0)); if (!hit.length) hit = liste.filter((p) => dans(p, wx, wy, 10 / V.cam.s));
     if (!hit.length) return null;
-    return hit.sort((a, b) => (b.def.z || 0) - (a.def.z || 0) || a.aire - b.aire)[0];
+    // la plus petite zone l'emporte (un détail posé sur un recoin ou un module reste jouable) ; le type ne départage qu'à aire égale
+    return hit.sort((a, b) => a.aire - b.aire || (b.def.z || 0) - (a.def.z || 0))[0];
   };
 
   V.toucher = (px, py) => {

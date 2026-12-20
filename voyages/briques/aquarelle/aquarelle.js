@@ -1209,7 +1209,7 @@ class Engine {
   resizeCanvas(){
     const rect = this.canvas.getBoundingClientRect();
     let dpr = Math.min(window.devicePixelRatio || 1, this.aux ? 1.25 : 1.6);
-    const maxPix = this.opts.maxPix ?? (this.aux ? 650000 : 1480000);
+    const maxPix = this._maxPix();
     while(rect.width * rect.height * dpr * dpr > maxPix && dpr > 0.4) dpr *= 0.9;
     this.dpr = dpr;
     this.resW = Math.max(1, Math.round(rect.width * dpr)); this.resH = Math.max(1, Math.round(rect.height * dpr));
@@ -1296,7 +1296,16 @@ class Engine {
   }
 
   // ---------- geste ----------
-  enqueue(cmd){ if(cmd.at && this.queue.length && this.queue.at(-1).at>cmd.at){let i=this.queue.length;while(i&&this.queue[i-1].at>cmd.at)i--;this.queue.splice(i,0,cmd)}else this.queue.push(cmd); if(!cmd.auto && this.opts.surGeste) this.opts.surGeste(cmd);this.sleeping = false; }
+  enqueue(cmd){ if(cmd.at && this.queue.length && this.queue.at(-1).at>cmd.at){let i=this.queue.length;while(i&&this.queue[i-1].at>cmd.at)i--;this.queue.splice(i,0,cmd)}else this.queue.push(cmd); if(!cmd.auto) this._surGeste(cmd);this.sleeping = false; }
+  // crochets d'hôte (surchargeables par une classe fille : voir aquareve/aq-moteur.js ; par défaut, les options du constructeur)
+  _surGeste(cmd){ if(this.opts.surGeste) this.opts.surGeste(cmd); }
+  _protege(){ return this.protege; }
+  _maxPix(){ return this.opts.maxPix ?? (this.aux ? 650000 : 1480000); }
+  _pasParImage(){ return this.opts.pasParImage ?? 2; }
+  _exportMax(){ return this.opts.exportMax ?? 1920; }
+  _surInstantane(snap){}
+  _surRestauration(snap){}
+  _avantRestauration(){ if(this.opts.avantRestauration) this.opts.avantRestauration(); }
   wake(){ this.sleeping = false; }
   stampBrush(cmd){
     const gl = this.gl, p = this.progs.brush;
@@ -1313,7 +1322,7 @@ class Engine {
       uLoad0: L.slice(0, 4), uLoad1: L.slice(4, 8), uLoad2: L.slice(8, 12),
       uFill0: F.slice(0, 4), uFill1: F.slice(4, 8), uFill2: F.slice(8, 12),
       uFillW: cmd.fillW ?? 0, uFillWRate: cmd.fillWRate ?? 0, uFillPRate: cmd.fillPRate ?? 0,
-      uRect: cmd.rect || [0, 0, 1, 1], uRectSoft: cmd.rectSoft ?? 0.02, uPart: cmd.part ?? 0,uShield: (cmd.auto && this.shield && this.protege) ? 1 : 0
+      uRect: cmd.rect || [0, 0, 1, 1], uRectSoft: cmd.rectSoft ?? 0.02, uPart: cmd.part ?? 0,uShield: (cmd.auto && this.shield && this._protege()) ? 1 : 0
     });
     this._draw();
     this.water.swap(); this.G[0].swap(); this.G[1].swap(); this.G[2].swap();
@@ -1454,7 +1463,7 @@ class Engine {
     this.accum += dtReal;
     const h = 1 / STEP_HZ;
     let n = 0;
-    while(this.accum >= h && n < (this.opts.pasParImage ?? 2)){
+    while(this.accum >= h && n < this._pasParImage()){
       if(n === 0) this._runBlur();
       this._simStep(); this._grainsStep(); this.accum -= h; n++;
     }
@@ -1513,7 +1522,7 @@ class Engine {
     const gl = this.gl, snap = { w: this._snapTex(), g: [0, 1, 2].map(() => this._snapTex()), dn: [0, 1, 2].map(() => this._snapTex()), doo: [0, 1, 2].map(() => this._snapTex()) };
     this._copy(this.water.c, snap.w);
     for(let i = 0; i < 3; i++){ this._copy(this.G[i].c, snap.g[i]); this._copy(this.Dn[i].c, snap.dn[i]); this._copy(this.Do[i].c, snap.doo[i]); }
-    this.undoStack.push(snap);
+    this._surInstantane(snap);this.undoStack.push(snap);
     while(this.undoStack.length > this.maxUndo){
       const s = this.undoStack.shift();
       this._del(s.w); s.g.forEach(t => this._del(t)); s.dn.forEach(t => this._del(t)); s.doo.forEach(t => this._del(t));
@@ -1521,7 +1530,7 @@ class Engine {
   }
   undo(){
     const s = this.undoStack.pop(); if(!s) return false;
-    this.queue=this.queue.filter(c=>c.auto);this._copy(s.w, this.water.c);
+    this.queue=this.queue.filter(c=>c.auto);this._surRestauration(s);this._copy(s.w, this.water.c);
     for(let i = 0; i < 3; i++){ this._copy(s.g[i], this.G[i].c); this._copy(s.dn[i], this.Dn[i].c); this._copy(s.doo[i], this.Do[i].c); }
     this._clear(this.vel.c); this._clear(this.vel.n);
     this._del(s.w); s.g.forEach(t => this._del(t)); s.dn.forEach(t => this._del(t)); s.doo.forEach(t => this._del(t));
@@ -1589,7 +1598,7 @@ class Engine {
     return { header, arrs };
   }
   restore(header, arrs){
-    if(this.simW===header.simW&&this.simH===header.simH&&this.seed===header.seed){this.clearUndo();this.queue=this.queue.filter(c=>c.auto)}else{if(this.opts.avantRestauration)this.opts.avantRestauration();this.initSheet({ maxDim: header.maxDim, rough: header.rough, satin: header.satin, seed: header.seed, aspect: header.simW / header.simH, stripes: false });}
+    if(this.simW===header.simW&&this.simH===header.simH&&this.seed===header.seed){this.clearUndo();this.queue=this.queue.filter(c=>c.auto)}else{this._avantRestauration();this.initSheet({ maxDim: header.maxDim, rough: header.rough, satin: header.satin, seed: header.seed, aspect: header.simW / header.simH, stripes: false });}
     if(this.simW !== header.simW || this.simH !== header.simH) throw new Error('grille incompatible avec ce navigateur');
     const gl = this.gl, w = this.simW, h = this.simH;
     const put = (t, a) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, a); };
@@ -1604,7 +1613,7 @@ class Engine {
   exportPNG(cb){
     const gl = this.gl;
     this.prepareFrame();
-    const scale = Math.min(5, (this.opts.exportMax ?? 1920) / Math.max(this.simW, this.simH));
+    const scale = Math.min(5, this._exportMax() / Math.max(this.simW, this.simH));
     const ew = Math.round(this.simW * scale), eh = Math.round(this.simH * scale);
     const tex = this._tex(ew, eh, gl.RGBA8, gl.UNSIGNED_BYTE, gl.NEAREST), fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -1739,5 +1748,7 @@ function flouAlpha(d, w, h, r){
   for(let i = 0; i < w * h; i++) d[i * 4 + 3] = A[i];
 }
 
-self.AQUARELLE = { creer, charge, format, ENCRES, PIGMENTS, melangeCss: mixCss, fitK, kmReflect, Moteur: Engine, version: '1.0' };
+// Pour les hôtes qui dessinent eux-mêmes avec les pigments (Aquarêve) : tables dérivées, conversions, constantes de pas.
+const PIGM = { PIGMENTS, PIG_CSS, PIG_CSS_DARK, KM_MATS, PROP, s2l, l2s, kmReflect, fitK, mixCss, STEP_HZ, SIM_RATE, DT_SIM };
+self.AQUARELLE = { creer, charge, format, ENCRES, PIGMENTS, melangeCss: mixCss, fitK, kmReflect, Moteur: Engine, pigments: PIGM, version: '1.1' };
 })();

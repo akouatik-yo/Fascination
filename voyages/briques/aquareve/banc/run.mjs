@@ -72,7 +72,9 @@ cases.push({ k: 'panneaux', name: 'panneaux', run: async (page, cap) => {
   await lancer(page, 'isle'); await tick(page, 100);
   await clic(page, '#versions'); await tick(page, 2); await cap('ab-panneau');
   await clic(page, '#c-save-wet'); await tick(page, 5); await cap('ab-garder');
-  await clic(page, '#c-version-l'); await tick(page, 60); await cap('ab-version-b');
+  await clic(page, '#c-version-l'); await tick(page, 60);
+  await page.waitForFunction(() => CARNET.compare.B && CARNET.compare.B !== CARNET.compare.A, null, { timeout: 20000 }).catch(() => {});   // la version B est enregistrée par une compression asynchrone (temps réel) : on l'attend, sinon la capture dépend de la vitesse de la machine
+  await cap('ab-version-b');
   await clic(page, '#c-compare'); await tick(page, 60); await cap('ab-comparer'); await clic(page, '#dropB'); await tick(page, 40); await cap('ab-goutte');
   await clic(page, '#cmp-quit'); await tick(page, 5);
   await lancer(page, 'fx0'); await tick(page, 40); await clic(page, '#btn-psy'); await tick(page, 5); await cap('prisme-panneau');
@@ -82,7 +84,8 @@ cases.push({ k: 'panneaux', name: 'panneaux', run: async (page, cap) => {
 } });
 
 const [sk, sn] = shard.split('/').map(Number);
-const choisis = cases.filter((c) => (filtre === 'tout' || c.k === filtre) ).filter((_, i) => i % sn === sk);
+const NOMS = process.env.CAS ? process.env.CAS.split(',').map((x) => 'page-' + x) : null;   // CAS=isle,heron,blue,fx0 : seulement ces pages
+const choisis = cases.filter((c) => (filtre === 'tout' || c.k === filtre) && (!NOMS || NOMS.includes(c.name))).filter((_, i) => i % sn === sk);
 mkdirSync(sortie, { recursive: true });
 const browser = await chromium.launch();
 const bilan = [];

@@ -7,7 +7,7 @@ Une **feuille d’aquarelle vivante** en WebGL 2, réutilisable par n’importe 
 | `aquarelle.js` | nuanceurs, douze pigments (Kubelka-Munk), moteur, API d’hôte (feuille, trait, goutte, lavis par masque, pente, sel, vaporisateur, gomme de réserve, partitions minutées, sauvegarde, PNG) | ≈ 96 Ko |
 | `aquarelle-banc.html` | banc : une feuille plein écran, les outils au doigt, une partition de démonstration | 6 Ko |
 
-Tirée du moteur d’**Aquarêve** (`../aquareve/aq-moteur.js`, `aq-nuanceurs.js`, `aq-pigments.js`) : même physique, mêmes pigments, débarrassée de tout ce qui appartient au module (état de l’atelier, carnet, protection des gestes du visiteur, post-traitement Prisme). Aquarêve garde pour l’instant sa propre copie ; une correction du moteur se reporte dans les deux (les nuanceurs sont identiques, à l’exception de `FS_PSY` absent ici).
+Tirée du moteur d’**Aquarêve** (`../aquareve/aq-moteur.js`, `aq-nuanceurs.js`, `aq-pigments.js`) : même physique, mêmes pigments, débarrassée de tout ce qui appartient au module (état de l’atelier, carnet, protection des gestes du visiteur, post-traitement Prisme). **Depuis le 20/12 (vague 3), Aquarêve n’a plus sa copie** : `aq-moteur.js` déclare `class Engine extends AQUARELLE.Moteur`, `aq-pigments.js` lit les pigments dans `AQUARELLE.pigments`, `aq-nuanceurs.js` ne garde que `FS_PSY` (le post-traitement du Prisme, qui reste propre à Aquarêve). Rendu vérifié identique au pixel (voir `../aquareve/NOTES.md`). Une correction du moteur se fait ici, une seule fois.
 
 ## Ce que simule la feuille
 
@@ -58,3 +58,6 @@ Coordonnées : `(u, v)` de 0 à 1, `v` vers le bas. Indices des pigments : 0 out
 ## Licences
 
 psrdnoise2 (Stefan Gustavson, Ian McEwan, 2021) : MIT — texte complet dans `../aquareve/LICENCES.txt`. Méthode d’écoulement adaptée de Wet Edge (lambentLogic, MIT). Modèle à couches et Kubelka-Munk : Curtis et coll., SIGGRAPH 1997.
+
+## Crochets d'hôte (version 1.1)
+Une classe fille peut surcharger ces méthodes (par défaut, elles lisent les options du constructeur, et la feuille de la brique se comporte comme avant) : `_maxPix()`, `_pasParImage()`, `_exportMax()`, `_protege()` (la gomme de repères d'un hôte), `_surGeste(cmd)`, `_surInstantane(snap)` et `_surRestauration(snap)` (données de l'hôte rangées dans chaque photographie d'annulation), `_avantRestauration()`, `halted()`. `AQUARELLE.pigments` : `PIGMENTS, PIG_CSS, PIG_CSS_DARK, KM_MATS, PROP, s2l, l2s, kmReflect, fitK, mixCss, STEP_HZ, SIM_RATE, DT_SIM` pour un hôte qui dessine lui-même ses godets. Exemple complet : `../aquareve/aq-moteur.js`.

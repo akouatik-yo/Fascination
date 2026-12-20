@@ -1,0 +1,86 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Travailleur — démonstration</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0d12;color:#e9e4d8;font:14px system-ui,sans-serif;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;image-rendering:auto}
+#b{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 16px}
+#b button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #fff4;background:#000a;color:inherit;font:inherit}
+#b button[aria-pressed=true]{background:#e9e4d8;color:#0b0d12}
+#s{position:absolute;left:16px;top:10px;right:16px;font:12px/1.5 ui-monospace,monospace;opacity:.85;pointer-events:none}
+</style></head><body>
+<canvas id="c"></canvas><div id="s"></div><div id="b"></div>
+<script src="travailleur.js"></script>
+<script>
+/* Un « noyau » de démonstration : une réaction-diffusion (Gray-Scott) calculée à ~10 images par seconde, bien plus lente que l'affichage.
+   Fabrique sans état global : son texte part dans le worker (TRAVAILLEUR.source), ou elle tourne dans la page en repli. */
+function NOYAU_DEMO() {
+  const N = 96;
+  function boucle(envoyer) {
+    const U = new Float32Array(N * N).fill(1), V = new Float32Array(N * N), U2 = new Float32Array(N * N), V2 = new Float32Array(N * N);
+    for (let j = 40; j < 56; j++) for (let i = 40; i < 56; i++) { V[j * N + i] = 0.5; U[j * N + i] = 0.5; }
+    let pool = [], minuteur = 0, pause = false, n = 0, rng = 1;
+    const alea = () => (rng = (rng * 16807) % 2147483647) / 2147483647;
+    function pas() {
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const k = j * N + i, l = j * N + (i + N - 1) % N, r = j * N + (i + 1) % N, h = ((j + N - 1) % N) * N + i, b = ((j + 1) % N) * N + i;
+        const u = U[k], v = V[k], uvv = u * v * v;
+        U2[k] = u + 0.2097 * (U[l] + U[r] + U[h] + U[b] - 4 * u) - uvv + 0.037 * (1 - u);
+        V2[k] = v + 0.105 * (V[l] + V[r] + V[h] + V[b] - 4 * v) + uvv - (0.037 + 0.06) * v;
+      }
+      U.set(U2); V.set(V2);
+    }
+    function tour() {
+      minuteur = setTimeout(tour, 90);
+      if (pause) return;
+      for (let s = 0; s < 14; s++) pas();
+      const out = pool.pop() || new Float32Array(N * N); out.set(V);
+      envoyer({ kind: 'image', n: n++, N, v: out, neuf: out.length === N * N && pool.length === 0 }, [out.buffer]);
+    }
+    return {
+      handle(m) {
+        if (m.type === 'start') { pause = false; clearTimeout(minuteur); tour(); }
+        else if (m.type === 'set' && m.doigt) { const cx = Math.round(m.doigt.x * N), cy = Math.round(m.doigt.y * N); for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i * i + j * j <= 9) { const k = ((cy + j + N) % N) * N + (cx + i + N) % N; V[k] = 0.6; U[k] = 0.4; } }
+        else if (m.type === 'set' && 'pause' in m) pause = !!m.pause;
+        else if (m.type === 'rendre' && m.v && pool.length < 6) pool.push(m.v);
+      },
+      stop() { clearTimeout(minuteur); },
+    };
+  }
+  return { boucle };
+}
+const P = new URLSearchParams(location.search), N = 96;
+const cv = document.getElementById('c'), cx = cv.getContext('2d'), st = document.getElementById('s'), bar = document.getElementById('b');
+const bas = document.createElement('canvas'); bas.width = bas.height = N; const bx = bas.getContext('2d'), img = bx.createImageData(N, N);
+const mel = TRAVAILLEUR.melange({ ecart: 0.1, min: 0.02, max: 0.5 });
+const E = [new Float32Array(N * N), new Float32Array(N * N)];
+let vus = 0, melanger = !P.has('sec'), filtre = true, run, flux, images = 0, creneau = 0;
+const src = TRAVAILLEUR.source({ fabriques: [NOYAU_DEMO], amorce: 'const B = NOYAU_DEMO().boucle((m, tr) => postMessage(m, tr)); onmessage = (e) => B.handle(e.data);' });
+flux = TRAVAILLEUR.flux({ envoyer: (m, tr) => run.envoyer(m, tr) }, { tampons: ['v'] });
+run = TRAVAILLEUR.coureur((m) => { if (m.kind === 'image' && flux.recevoir(m)) images++; }, { source: src, sans: P.get('sans') === 'worker', repli: (rec) => NOYAU_DEMO().boucle((m) => rec(m)) });
+run.demarrer({ type: 'start' });
+function prendre() { const m = flux.prendre(); if (!m) return; const s = mel.recevoir(performance.now()); E[s].set(m.v); }
+const fx = TRAVAILLEUR.unEuro(1.2, 0.6, 1), fy = TRAVAILLEUR.unEuro(1.2, 0.6, 1);
+const doigt = { actif: false, brut: null, fil: null, trace: [] };
+function pos(e) { const r = cv.getBoundingClientRect(), c = Math.min(r.width, r.height - 80), x0 = (r.width - c) / 2, y0 = 40; return { px: e.clientX - r.left, py: e.clientY - r.top, x: (e.clientX - r.left - x0) / c, y: (e.clientY - r.top - y0) / c }; }
+function bouger(e) { if (!doigt.actif) return; const p = pos(e), t = performance.now() / 1000; const q = { x: fx.filtre(p.x, t), y: fy.filtre(p.y, t) }; doigt.brut = p; doigt.fil = q; doigt.trace.push({ b: p, f: q, t }); run.envoyer({ type: 'set', doigt: filtre ? q : p }); }
+cv.addEventListener('pointerdown', (e) => { doigt.actif = true; fx.reset(); fy.reset(); cv.setPointerCapture(e.pointerId); bouger(e); });
+cv.addEventListener('pointermove', bouger); cv.addEventListener('pointerup', () => { doigt.actif = false; });
+function btn(t, f, on) { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', on === undefined ? 'false' : String(on)); b.onclick = () => { const v = f(); if (on !== undefined) b.setAttribute('aria-pressed', String(v)); }; bar.appendChild(b); }
+btn('Mélange des deux états', () => (melanger = !melanger), melanger); btn('Doigt filtré', () => (filtre = !filtre), filtre);
+btn('Effacer le tracé', () => { doigt.trace.length = 0; });
+function dessiner(now) {
+  prendre();
+  const w = mel.poids(now), d = img.data, a = E[0], b = E[1], k = melanger ? w : (mel.recent === 1 ? 1 : 0);
+  for (let i = 0; i < N * N; i++) { const v = Math.min(1, Math.max(0, (a[i] + (b[i] - a[i]) * k) * 2.2)), o = i * 4; d[o] = 20 + 235 * v * v; d[o + 1] = 25 + 190 * v; d[o + 2] = 40 + 120 * Math.sqrt(v); d[o + 3] = 255; }
+  bx.putImageData(img, 0, 0);
+  const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = Math.min(W, H - 80), x0 = (W - c) / 2, y0 = 40; cx.fillStyle = '#0b0d12'; cx.fillRect(0, 0, W, H);
+  cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; cx.drawImage(bas, x0, y0, c, c);
+  const t = now / 1000; doigt.trace = doigt.trace.filter((p) => t - p.t < 2.5);
+  for (const p of doigt.trace) { const a2 = 1 - (t - p.t) / 2.5; cx.fillStyle = `rgba(255,120,90,${a2})`; cx.fillRect(p.b.px - 1.5, p.b.py - 1.5, 3, 3); cx.fillStyle = `rgba(120,255,200,${a2})`; cx.fillRect(x0 + p.f.x * c - 1.5, y0 + p.f.y * c - 1.5, 3, 3); }
+  st.textContent = `${run.dansLaPage ? 'simulation dans la page (repli)' : 'simulation dans un worker'} · états reçus ${images} · rendus au worker ${flux.rendus} · écart ${(mel.ecart * 1000) | 0} ms · poids ${w.toFixed(2)} · rouge : doigt brut, vert : filtré`;
+  window.__essai = { dansLaPage: run.dansLaPage, images, rendus: flux.rendus, ecart: mel.ecart, nombre: mel.nombre };
+  requestAnimationFrame(dessiner);
+}
+requestAnimationFrame(dessiner);
+</script></body></html>

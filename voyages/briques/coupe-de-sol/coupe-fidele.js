@@ -43,10 +43,17 @@
       c = c || {}; cam = { x: c.x == null ? C.nid.largeur / 2 : c.x, y: c.y == null ? C.nid.profondeur * 0.35 : c.y, zoom: c.zoom || 1 };
       const d = Math.min(g.devicePixelRatio || 1, 2), w = Math.max(1, Math.round((canvas.clientWidth || canvas.width) * d)), h = Math.max(1, Math.round((canvas.clientHeight || canvas.height) * d)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       cam.zoom *= d; vp = [0, 0, w, h];
-      if (C.nid.sale || !texSdf) { C.nid.sale = false; const s = FOU.coupe.construireSdf(C.nid); if (texSdf && sdfW === s.W && sdfH === s.H) { gl.bindTexture(gl.TEXTURE_2D, texSdf); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.W, s.H, gl.RGBA, gl.UNSIGNED_BYTE, s.d); } else { if (texSdf) gl.deleteTexture(texSdf); texSdf = GLU.texture(gl, s.W, s.H, { donnees: s.d }); sdfW = s.W; sdfH = s.H; } }
+      if (C.nid.sale || !texSdf) { C.nid.sale = false; const s = FOU.coupe.construireSdf(C.nid); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        if (texSdf && sdfW === s.W && sdfH === s.H) { gl.bindTexture(gl.TEXTURE_2D, texSdf); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.W, s.H, gl.RED, gl.FLOAT, s.d); }
+        else { // champ flottant R16F lu en bilinéaire (comme la Fourmilière) : bord lisse au pixel, sans paliers en gros plan
+          if (texSdf) gl.deleteTexture(texSdf); texSdf = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texSdf);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, s.W, s.H, 0, gl.RED, gl.FLOAT, s.d); sdfW = s.W; sdfH = s.H; }
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); }
       const nuit = c.nuit || 0, u = pr.u, lerp = O.lerp;
       gl.viewport(0, 0, w, h); gl.useProgram(pr.p);
-      gl.uniform4f(u.uVp, 0, 0, w, h); gl.uniform3f(u.uCam, cam.x, cam.y, cam.zoom); gl.uniform2f(u.uNid, C.nid.largeur, C.nid.profondeur);
+      gl.uniform4f(u.uVp, 0, 0, w, h); gl.uniform3f(u.uCam, cam.x, cam.y, cam.zoom); gl.uniform2f(u.uNid, C.nid.largeur, C.nid.profondeur); gl.uniform1f(u.uSdfK, 1);
       gl.uniform1f(u.uAspectSol, C.aspect); gl.uniform1f(u.uFondOk, 0); gl.uniform1f(u.uLigne, C.photo ? (LIGNE[type] || 0.13) : 0); gl.uniform1f(u.uPhoto, C.photo);
       gl.uniform3f(u.uLum, lerp(0.95, 0.42, nuit), lerp(0.86, 0.5, nuit), lerp(0.72, 0.72, nuit)); gl.uniform3f(u.uAmb, lerp(0.32, 0.08, nuit), lerp(0.3, 0.09, nuit), lerp(0.3, 0.14, nuit));
       gl.uniform1f(u.uNeon, c.neon ? 1 : 0); gl.uniform1f(u.uNuit, nuit); gl.uniform1f(u.uTemps, c.temps || 0); gl.uniform1f(u.uPluie, 0);

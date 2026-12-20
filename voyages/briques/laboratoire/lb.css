@@ -68,3 +68,9 @@ dialog .liste { display:grid; gap:8px; }
 .barre{gap:4px;padding-left:6px;padding-right:6px}
 .barre .lb-btn{min-width:42px;padding:0 10px}
 .barre .lb-btn.rond{width:42px;min-width:42px;padding:0}
+/* la photo ajoute un bouton à la barre : un peu plus serré sur téléphone pour garder le titre lisible */
+@media (max-width:430px){ .barre{gap:3px;padding-left:4px;padding-right:4px} .barre .lb-btn.rond{width:40px;min-width:40px;height:40px;min-height:40px} .barre .lb-btn#b-fiche{padding:0 8px;min-width:0} }
+/* l'atlas (fiches) : couleurs du laboratoire sur la feuille de la brique atlas */
+dialog#atlas{ --e-encre:var(--encre); --e-doux:var(--doux); --e-accent:var(--accent); --e-bord:var(--bord); --e-fond:var(--carte); --e-accent-encre:#06222b; --v-sans:"Voyages Sans",system-ui,sans-serif; --e-serif:"Voyages Sans",system-ui,sans-serif; }
+dialog#atlas .atl h4{ margin:12px 0 2px; color:var(--accent); }
+.atl-alerte{ border-left:4px solid #e5484d; background:#2a1517; padding:8px 10px; border-radius:8px; margin:8px 0 12px; }

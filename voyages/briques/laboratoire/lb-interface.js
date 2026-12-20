@@ -71,14 +71,8 @@
     }
     $('#g-suiv', g).onclick = function () { if (fin) { fiche(cur, true); LB.guide.fermer(); } else { etape++; dessiner(); } };
   }
-  function fiche(x, fin) {
-    var h = '<h2>' + esc(x.titre) + '</h2><p>' + esc(x.resume || '') + '</p>';
-    if (x.mineur_avec_adulte || x.danger >= 1) h += '<div class="alerte"><b>Sécurité.</b> ' + (x.mineur_avec_adulte ? 'Si tu es mineur, fais cette expérience avec un adulte. ' : '') + (x.securite || []).map(esc).join(' ') + '</div>'; else if (x.securite && x.securite.length) h += '<p>' + x.securite.map(esc).join(' ') + '</p>';
-    if (x.liste_courses) h += '<h4>De quoi faire chez toi</h4><p>' + (Array.isArray(x.liste_courses) ? x.liste_courses.map(esc).join(', ') : esc(x.liste_courses)) + '</p>';
-    if (fin || etape >= x.etapes.length - 1) { h += '<h4>Ce que tu vois</h4><p>' + esc(x.observe || '') + '</p><h4>Pourquoi</h4><p>' + esc(x.pourquoi || '') + '</p>'; if (x.histoire) h += '<h4>Le petit plus</h4><p>' + esc(x.histoire) + '</p>'; }
-    else h += '<p style="color:#9aa5ae">Ce que tu verras et l\'explication apparaissent à la fin de l\'expérience.</p>';
-    LB.fiche(h);
-  }
+  // la fiche d'une expérience (planche, sécurité, ce que tu vois, références) : lb-fiches.js
+  function fiche(x, fin) { LB.atlas.fiche(x.id, fin); }
   // vérification automatique des étapes (contenu d'un récipient, règle déclenchée, température)
   setInterval(function () {
     if (!cur || $('#paillasse').hidden || !window.LBCHIMIE || !LBCHIMIE.verifierEtape) return; var e = cur.etapes[etape]; if (!e || !e.verifie) return;

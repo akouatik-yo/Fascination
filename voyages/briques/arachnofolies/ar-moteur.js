@@ -853,7 +853,10 @@ function arRendu(time) {
     ctxStage.restore();
   }
   arAppeler(MOTEUR.crochets.dessus, ctxStage, time);
+  // photo : les couches WebGL ne se lisent que dans la tâche qui vient de les dessiner (pas de preserveDrawingBuffer)
+  if (arApresRendu) { const f = arApresRendu; arApresRendu = null; try { f(); } catch (e) { console.error(e); } }
 }
+let arApresRendu = null;
 
 let arEnPause = false, arRaf = 0;
 function arBoucle(now) {
@@ -864,6 +867,8 @@ function arBoucle(now) {
 
 // ---------- API ----------
 Object.assign(MOTEUR, {
+  // Appelle f juste après le prochain dessin complet des couches (pour la photo).
+  apresRendu(f) { arApresRendu = f; },
   // Crée les quatre couches dans `conteneur` (élément positionné), branche les gestes et lance la boucle.
   // opts : { fond: Image|url, terrain: 'classic'|'narrow'|'asym', debut: 0..1 (avancement du chantier), gestes: true }
   demarrer(conteneur, opts = {}) {

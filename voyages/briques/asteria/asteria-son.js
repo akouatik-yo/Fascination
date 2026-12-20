@@ -42,7 +42,7 @@ class SonNappe {
     const t = this.ctx;
     ((this.master = t.createGain()),
       (this.master.gain.value = 0),
-      this.master.connect(t.destination),
+      this.master.connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(t, { reglages: { ajustement: -0.85 } }).entree : t.destination),
       (this.filter = t.createBiquadFilter()),
       (this.filter.type = "lowpass"),
       (this.filter.frequency.value = 320),

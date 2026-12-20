@@ -44,12 +44,7 @@
       injecterCSS();
       var racine = el('div', 'cuc'); hote.append(racine); var actif = null, vivant = true;
       ctx.titre('Cultures de cellules', 'Incubateur à 37 °C');
-      ctx.surFiche(function () { return ficheGenerale(); });
-
-      function ficheGenerale() {
-        return '<h3>Cultiver des cellules</h3><p>Des cellules de peau, de rein, de cerveau ou de cœur peuvent vivre hors du corps, dans une boîte : un <b>milieu de culture</b> (sucres, acides aminés, vitamines), <b>37 °C</b> et <b>5 % de CO₂</b>. L\'incubateur règle tout cela.</p>' +
-          '<p>Le milieu contient un indicateur coloré, le <b>rouge de phénol</b> : rose quand tout va bien, orange puis jaune quand les cellules l\'ont acidifié. C\'est le signal pour changer le milieu.</p><p>En vrai, on regarde ces cellules avec un <b>microscope inversé</b> (l\'objectif est sous la boîte) en contraste de phase : les cellules sont presque transparentes, la phase fait apparaître leur contour.</p>';
-      }
+      ctx.surFiche(function () { return 'cellules'; });
 
       // ------------------------------------------------ écran 1 : l'incubateur
       function incubateur() {
@@ -174,19 +169,12 @@
         }
         function vignette(c) { var t = document.createElement('canvas'); t.width = 160; t.height = Math.round(160 * c.height / c.width); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/webp', 0.7); }
 
-        ctx.surFiche(function () { return '<h3>' + C.nom + '</h3><p><b>' + C.latin + '</b></p><p>' + ficheTexte(type) + '</p><p class="petit">Division : ' + C.doubl + '.</p>'; });
+        ctx.surFiche(function () { return type; });
         var moi = { arret: function () { reg_.pause && 0; }, rendu: rendu }; actif = moi; maj(); requestAnimationFrame(boucle);
         ctx.son.nappe(true, { grave: .1, niveau: .025 });
       }
-      function ficheTexte(t) {
-        return { fibroblastes: 'Les fibroblastes fabriquent la « colle » de la peau. En boîte, ils rampent à environ 0,4 µm par minute (une dizaine de micromètres par heure), s\'alignent entre voisins et se divisent. Quand ils se touchent, ils s\'arrêtent : c\'est l\'<b>inhibition de contact</b>. Une division dure environ 45 minutes : la cellule s\'arrondit, puis les deux moitiés se séparent.',
-          cicatrisation: 'On gratte un tapis de cellules épithéliales : c\'est une « blessure » miniature. Les cellules du bord avancent (environ 8 µm par heure), poussées et tirées par leurs voisines, jusqu\'à refermer la plaie en un jour ou deux. C\'est le même principe que la cicatrisation de ta peau.',
-          neurones: 'Les neurones d\'un embryon de rat poussent en quelques jours : le prolongement le plus long devient l\'<b>axone</b> (environ 30 µm par heure), les autres des <b>dendrites</b>. Quand ils se touchent, ils forment des synapses et, après une semaine, le réseau s\'active spontanément.',
-          cardiomyocytes: 'Des cellules de cœur obtenues à partir de cellules souches se mettent à battre toutes seules, d\'abord par petits îlots, puis ensemble (une cinquantaine de battements par minute à une centaine). L\'onde de contraction traverse le tapis à quelques centimètres par seconde : en vrai, c\'est trop rapide à voir, d\'où le ralenti.',
-          levures: 'La levure de boulanger se multiplie par <b>bourgeonnement</b> : un bourgeon pousse sur la cellule mère, reçoit un noyau, puis se détache en laissant une cicatrice. À 30 °C avec du sucre, une génération dure environ 90 minutes. Trop froid, elle ralentit ; au-delà de 45 °C, elle meurt.' }[t];
-      }
       incubateur();
-      return { demonter: function () { vivant = false; arreter(); ctx.son.nappe(false); }, redim: function () { if (actif && actif.rendu) { /* le canvas s'adapte en CSS */ } } };
+      return { voir: function (k) { if (CULT[k]) ouvrir(k); }, demonter: function () { vivant = false; arreter(); ctx.son.nappe(false); }, redim: function () { if (actif && actif.rendu) { /* le canvas s'adapte en CSS */ } } };
     }
   });
 })();

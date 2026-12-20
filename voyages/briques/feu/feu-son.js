@@ -22,7 +22,7 @@
       for (let i = 0; i < d.length; i++) { b = (b + 0.035 * (Math.random() * 2 - 1)) / 1.035; d[i] = Math.max(-1, Math.min(1, b * 2.8)); }
       blanc = c.createBuffer(1, sr * 3, sr);
       const w = blanc.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
-      maitre = c.createGain(); maitre.gain.value = 0; maitre.connect(c.destination);
+      maitre = c.createGain(); maitre.gain.value = 0; maitre.connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(c, { reglages: { ajustement: -0.85 } }).entree : c.destination);   // sortie commune (brique son/sortie.js), réglages neutres, ajustement −0,85 dB = le gain de rattrapage du compresseur au repos : niveau inchangé
       const s1 = c.createBufferSource(); s1.buffer = brun; s1.loop = true;
       grF = c.createBiquadFilter(); grF.type = 'lowpass'; grF.frequency.value = 110; grF.Q.value = 0.8;
       gr = c.createGain(); gr.gain.value = 0.2;

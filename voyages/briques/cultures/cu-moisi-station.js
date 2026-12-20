@@ -139,13 +139,8 @@
         ctx.versMicroscope({ nom: e.nom + ' sur ' + sup.nom.toLowerCase(), genre: e.genre, espece: id, support: sup.id === 'gelose' ? 'boite-petri' : 'lame', ageH: Math.max(1, ageH || r.tH), temperature_C: TEMPS.filter(function (x) { return x.id === etat.T; })[0].T, milieu: sup.id === 'gelose' ? 'gelose' : 'pain', taille_mm: 0.5, notes: [e.texte] });
       }
 
-      // ---------- fiche ----------
-      ctx.surFiche(function () {
-        return { titre: 'Moisissures', html: '<p>Une moisissure est un champignon. Ce qu\'on voit à l\'œil nu, c\'est du <b>mycélium</b> (un réseau de filaments qui s\'enfonce dans l\'aliment) puis, plus tard, des <b>spores</b> : de minuscules grains qui donnent leur couleur à la colonie et qui voyagent par l\'air.</p>' +
-          '<p>Les spores restent en attente tant qu\'il fait trop sec ou trop froid. Elles germent quand il y a de l\'eau, de la tiédeur et de quoi manger. Chaque espèce a sa vitesse, sa couleur, son goût du chaud ou du froid.</p>' +
-          '<p>Quand deux colonies se rencontrent, elles se touchent et s\'arrêtent : on voit une frontière. Certaines, comme Penicillium, fabriquent une substance qui gêne les voisines et laissent un anneau vide autour d\'elles.</p>' +
-          '<p><b>Prudence, en vrai :</b> ne goûte pas et ne respire pas de près une moisissure, même belle. Les filaments vont bien plus profond que ce qu\'on voit : un aliment moisi se jette (sauf quelques fromages faits pour ça). Ici, tu regardes sur l\'écran, c\'est le bon endroit.</p><p>Les vitesses, températures et couleurs sont réalistes ; le temps est accéléré.</p>' };
-      });
+      // ---------- fiche : l'espèce choisie, sinon la notion (cu-fiches.js) ----------
+      ctx.surFiche(function () { return etat.esp ? 'moi-' + etat.esp : 'moisissures'; });
 
       // ---------- démarrage ----------
       var garde = null;
@@ -165,7 +160,7 @@
       r.surChangeVitesse(function (v) { ctx.son.nappe(v.hParS > 0, { grave: clamp(v.hParS / 40, 0, 1) * 0.8, niveau: 0.045 }); });
       demarrerRendu(); choisirEsp(null);
       CU.moisi = { etat: etat, V: function () { return V; }, S: function () { return S; }, r: r, rendu: function () { return rendu; }, nouvelle: nouvelle, appliquer: appliquer, dessiner: dessiner, zoomer: zoomer, oubliee: oubliee, toucher: toucher };
-      return { demonter: function () { morte = true; if (garde) { garde.detruire(); garde = null; } try { if (rendu) rendu.detruire(); } catch (e) { /* rien */ } CU.moisi = null; }, redim: function () { etat.sale = true; } };
+      return { voir: function (id) { choisirEsp(id); }, demonter: function () { morte = true; if (garde) { garde.detruire(); garde = null; } try { if (rendu) rendu.detruire(); } catch (e) { /* rien */ } CU.moisi = null; }, redim: function () { etat.sale = true; } };
     }
   });
 })();

@@ -156,6 +156,15 @@ const TRACES_ICONES = {
       },
     ],
   ],
+  camera: [
+    [
+      "path",
+      {
+        d: "M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z",
+      },
+    ],
+    ["circle", { cx: "12", cy: "13", r: "3" }],
+  ],
   "calendar-days": [
     ["path", { d: "M8 2v3" }],
     ["path", { d: "M16 2v3" }],
@@ -1167,6 +1176,18 @@ function reperesCadre(cadre, l, hh) {
   return { bas: 78, scene: 78, haut: 28, cote: 22 };
 }
 
+// Photo de la scène seule (sans l'interface), enregistrée par le socle (SOCLE.exporter)
+function photographier(moteur, id) {
+  const c = moteur && moteur.photo && moteur.photo();
+  if (!c) return;
+  const d = new Date(),
+    z = (n) => String(n).padStart(2, "0"),
+    nom = `voyages-asteria-${id}-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}h${z(d.getMinutes())}.png`;
+  c.toBlob((b) => {
+    if (b && window.SOCLE && SOCLE.exporter) SOCLE.exporter(b, nom, "image/png");
+  }, "image/png");
+}
+
 // ── la console
 function Console() {
   const sortie = etat.sortie,
@@ -1383,6 +1404,11 @@ function Console() {
                           label: "Mode contemplation",
                           click: contempler,
                           children: h(ICONES_UI["eye-off"], {}),
+                        }),
+                        h(BoutonIcone, {
+                          label: "Photo de la scène",
+                          click: () => photographier(moteur, id),
+                          children: h(ICONES_UI.camera, {}),
                         }),
                         document.fullscreenEnabled &&
                           h(BoutonIcone, {

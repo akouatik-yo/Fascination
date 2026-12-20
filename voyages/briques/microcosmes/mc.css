@@ -82,9 +82,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ---------- fiche ---------- */
 dialog{border:1px solid #ffffff26;border-radius:18px;padding:18px 18px 22px;background:#1a1510;color:var(--texte);max-width:min(560px,94vw);max-height:86dvh;overflow:auto}
 dialog::backdrop{background:#000b}
-dialog h2{margin:0 0 6px;font:600 24px 'Voyages Serif',Georgia,serif}dialog h3{margin:14px 0 4px;font:600 12px var(--ui);letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
-dialog p{margin:6px 0;line-height:1.5}
-.grands{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font:13px ui-monospace,Menlo,monospace;margin-top:6px}.grands dt{color:var(--etiq)}.grands dd{margin:0}
 /* ---------- époques ---------- */
 #poste[data-app=stereo]{--fond:#1e2a1d;--panneau:#2d3a29;--panneau2:#1a2318;--accent:#f0c36a;--trait:#58704f;--etiq:#c8d6b4;--cadre1:#6b5232;--cadre2:#3a2a16}
 #poste[data-app=droit]{--fond:#16110c;--panneau:#2b2013;--panneau2:#16100a;--accent:#f0c35f;--trait:#6b4f26;--cadre1:#b08a3c;--cadre2:#4b3714}
@@ -120,3 +117,7 @@ dialog p{margin:6px 0;line-height:1.5}
 #poste .barre{gap:4px}
 #poste .barre .btn{min-width:42px;padding:0 10px}
 #poste .barre .btn.rond{width:42px;min-width:42px;padding:0}
+/* l'atlas (fiches) : couleurs du cabinet sur la feuille de la brique atlas */
+dialog#fiche{ --e-encre:var(--texte); --e-doux:var(--etiq); --e-accent:var(--accent); --e-bord:#ffffff2e; --e-fond:#1a1510; --e-accent-encre:#2a1c06; --v-sans:var(--ui); --e-serif:'Voyages Serif',Georgia,serif; }
+dialog#fiche .atl h4{ margin:14px 0 2px; font:600 12.5px var(--ui); letter-spacing:1.2px; text-transform:uppercase; color:var(--accent); }
+.atlas-salle{margin-top:18px;width:100%}

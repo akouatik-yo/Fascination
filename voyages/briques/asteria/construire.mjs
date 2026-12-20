@@ -10,6 +10,8 @@ const lire = (f) => readFileSync(join(ICI, f), 'utf8');
 export const SCRIPTS = [
   '../socle/retour.js',
   '../socle/exporter.js',
+  '../son/sortie.js',
+  '../voyage/media.js',
   'three.min.js',
   'astronomy.min.js',
   'asteria-images-coeur.js',

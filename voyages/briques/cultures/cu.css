@@ -34,9 +34,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cu-regie .rang{display:flex;align-items:center;gap:8px}.cu-regie .lab{flex:1;text-align:right;font:600 15px ui-monospace,Menlo,monospace;color:var(--accent);white-space:nowrap}
 .cu-regie .frise{width:100%;accent-color:var(--accent);height:26px;margin:0}
 /* fiche, toast, flash */
-dialog#fiche{border:1px solid var(--trait);border-radius:18px;background:var(--panneau);color:var(--texte);padding:0;max-width:min(92vw,520px);max-height:84dvh;overflow:auto}
-dialog#fiche::backdrop{background:#000a}
-.cu-fiche{padding:16px 18px 18px}.cu-fiche h2{margin:0 0 8px;font:600 22px 'Voyages Serif',Georgia,serif;color:#f3e3b8}.cu-fiche .texte{font-size:15px;line-height:1.45}.cu-fiche .texte p{margin:0 0 9px}.cu-fiche .cu-btn{margin-top:8px;width:100%}
+/* l'atlas (fiches) : couleurs de l'atelier sur la feuille de la brique atlas */
+dialog#fiche{ --e-encre:var(--texte); --e-doux:var(--etiq); --e-accent:var(--accent); --e-bord:#ffffff2e; --e-fond:var(--panneau); --e-accent-encre:#2a1c06; --v-sans:var(--ui); --e-serif:'Voyages Serif',Georgia,serif; }
+dialog#fiche .atl h4{ margin:14px 0 2px; font:600 12.5px var(--ui); letter-spacing:1.2px; text-transform:uppercase; color:var(--accent); }
+dialog#fiche .atl .petit{ font-size:12.5px; color:var(--etiq); }
 #toast{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:50;max-width:88vw;background:#000c;border:1px solid var(--trait);border-radius:14px;padding:10px 16px;opacity:0;pointer-events:none;transition:.25s;text-align:center;font-size:14px}
 #toast.vu{opacity:1;transform:translate(-50%,0)}
 .cu-flash{position:absolute;inset:0;background:#fff;z-index:60;animation:fl .38s ease-out forwards;pointer-events:none}@keyframes fl{from{opacity:.85}to{opacity:0}}
@@ -76,3 +77,4 @@ dialog#fiche::backdrop{background:#000a}
 #station .barre{gap:4px}
 #station .barre .cu-btn{min-width:42px;padding:0 10px}
 #station .barre .cu-btn.rond{width:42px;min-width:42px;padding:0}
+.atlas-accueil{margin:18px 0 0;width:100%}

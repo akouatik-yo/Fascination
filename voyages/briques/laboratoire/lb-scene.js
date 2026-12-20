@@ -56,14 +56,35 @@
     S.objs = []; S.sel = null; S.tenu = null; suiv = 1; S.t = 0; LB.mode = mode;
     $('#guide').hidden = true; $('#tiroir').hidden = true; $('#actions').hidden = true; $('#infos').hidden = true;
     S.mise(); var d = LB.decors[mode]; if (d) { var sal = function () { S.plaqueSale = true; }; LB.img('decor/' + d.fond, sal); LB.img('decor/' + d.paillasse, sal); (d.accessoires || []).forEach(function (a) { LB.img(a.img, sal); }); } S.plaqueSale = true;
+    if (S.garde) { S.garde.detruire(); S.garde = null; }
+    // Le moteur des effets perd volontairement son contexte WebGL à la fermeture d'un mode, et un contexte perdu ne se rouvre pas sur le même canevas :
+    // sans cette ligne, entrer une deuxième fois dans un mode laissait la paillasse sans flammes ni liquides (nuanceur refusé). On pose un canevas neuf.
+    if (LB.fx) { var vieux = $('#c-fx'), neuf = vieux.cloneNode(false); vieux.parentNode.replaceChild(neuf, vieux); }
     LB.fx = LB.pont ? LB.pont.ouvrir($('#c-fx'), mode, S) : null; $('#c-fx').style.display = LB.fx ? '' : 'none';
     // Android peut reprendre le contexte WebGL : on rouvre le moteur des effets sur le même canevas, la scène reste telle quelle.
-    if (S.garde) { S.garde.detruire(); S.garde = null; }
     if (LB.fx && window.SOCLE && SOCLE.gardeGL) S.garde = SOCLE.gardeGL($('#c-fx'), { perdu: function () { /* rien à arrêter : les appels GL sont sans effet */ }, restaure: function () {
       LB.fx = LB.pont.ouvrir($('#c-fx'), LB.mode, S, true); $('#c-fx').style.display = LB.fx ? '' : 'none'; S.plaqueSale = true; S.dirty = true; } });
     S.garnir(); lancer();
   };
   S.garnir = function () { var d = LB.decors[LB.mode]; if (!d) return; (S.L.paysage ? d.depart : (d.departP || d.depart) || []).forEach(function (a) { var o = S.ajouter(a.type, { x: S.L.w * a.x, prof: a.prof || 0 }); if (o && a.sur) { /* posé sur un appareil */ } }); };
+
+  /* ---------- photo : la paillasse seule (décor, contenus, verrerie), sans les commandes ni le cadre de sélection ---------- */
+  // La couche WebGL ne se lit que dans la tâche qui vient de la dessiner : on attend la fin de la prochaine image.
+  S.photo = function () {
+    return new Promise(function (ok) {
+      if (!cF) { ok(null); return; }
+      var sel = S.sel, fait = false; S.sel = null; S.dirty = true;
+      function prendre() {
+        if (fait) return; fait = true; S.sel = sel; S.dirty = true;
+        try {
+          var o = document.createElement('canvas'); o.width = cF.width; o.height = cF.height; var q = o.getContext('2d');
+          [cF, $('#c-fx'), cV].forEach(function (c) { if (c && c.width > 8 && c.style.display !== 'none') q.drawImage(c, 0, 0, o.width, o.height); });
+          ok(o);
+        } catch (e) { console.error(e); ok(null); }
+      }
+      S.apresRendu = prendre; setTimeout(prendre, 900);
+    });
+  };
 
   /* ---------- état exportable ---------- */
   S.exporter = function () { return JSON.stringify({ n: suiv, o: S.objs.filter(function (o) { return !o.tenu; }).map(function (o) { var c = Object.assign({}, o); delete c.tenu; delete c._f; return c; }) }); };
@@ -239,6 +260,7 @@
     if (LB.gestes && LB.gestes.pas) LB.gestes.pas(dt);
     jouerFile(); zooms(dt); physique(dt); if (LB.fx && LB.fx.pas) LB.fx.pas(dt, S);
     S.dessiner(dt); if (LB.fx && LB.fx.dessiner) LB.fx.dessiner(S);
+    if (S.apresRendu) { var f = S.apresRendu; S.apresRendu = null; try { f(); } catch (e) { console.error(e); } }
   }
   window.addEventListener('resize', function () { if (!$('#paillasse').hidden) S.mise(); });
   document.addEventListener('visibilitychange', function () { dernier = performance.now(); });

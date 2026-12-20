@@ -7,6 +7,7 @@ let h = fs.readFileSync(path.join(ICI, 'index.html'), 'utf8');
 let n = 0;
 let premier = true;
 h = h.replace(/<script src="\.\.\/socle\/[\w-]+\.js"><\/script>\n?/g, () => { if (!premier) return ''; premier = false; return '<script>/* socle */\n' + jsInline() + '\n</script>\n'; });
+h = h.replace(/<script src="\.\.\/son\/sortie\.js"><\/script>/, () => '<script>/* sortie commune */\n' + fs.readFileSync(path.join(ICI, '../son/sortie.js'), 'utf8').replace(/<\/script/gi, '<\\/script') + '\n</script>');
 h = h.replace('<link rel="stylesheet" href="../socle/polices.css">', () => '<style>\n' + cssInline().replace(/\/\*[\s\S]*?\*\//g, '') + '\n</style>');
 h = h.replace(/"images\/([\w.-]+\.webp)"/g, (m, f) => { n++; return '"data:image/webp;base64,' + fs.readFileSync(path.join(ICI, 'images', f)).toString('base64') + '"'; });
 const interdits = [/https?:\/\//i, /cdn-cgi/i];

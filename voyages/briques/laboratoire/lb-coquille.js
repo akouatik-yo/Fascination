@@ -92,16 +92,23 @@
   }
   LB.accueil = accueil; LB.ouvrir = ouvrir; LB.MODES = MODES;
 
-  /* ---------- fiche (aide + sécurité) ---------- */
+  /* ---------- fenêtre de texte (liste des expériences) ---------- */
   LB.fiche = function (html) { var d = $('#fiche'); d.innerHTML = html + '<p style="text-align:right;margin:12px 0 0"><button class="lb-btn fort" id="f-ok">Fermer</button></p>'; $('#f-ok', d).onclick = function () { d.close(); }; if (!d.open) d.showModal(); };
-  function ficheAide() {
-    LB.fiche('<h2>Comment ça marche</h2><h4>Prendre et poser</h4>Glisse un objet du bout du doigt. Il s\'aimante sur la paillasse et sur les appareils.<h4>Verser</h4>Amène un flacon au-dessus d\'un récipient : il se cale. Écarte ensuite le doigt sur le côté pour l\'incliner, plus tu inclines, plus ça coule. Un double appui verse une petite dose d\'un coup.<h4>Pipette</h4>Appuie sur la poire, plonge la pipette, relâche : elle aspire. Appuie sur la poire au-dessus d\'un récipient : une goutte tombe.<h4>Spatule</h4>Plonge-la dans un pot de poudre, amène-la au-dessus du récipient et incline-la comme pour verser.<h4>Appareils</h4>Touche un appareil pour le régler : bec, agitateur, balance, centrifugeuse. Pose un récipient dessus pour le chauffer ou l\'agiter.<h4>Les petits plus</h4>Touche un objet pour voir ce qu\'il contient et ses actions (boucher, secouer, vider). La flèche en haut annule le dernier geste.' +
-      '<div class="alerte"><b>Sécurité.</b> Dans l\'écran, tu peux tout faire. Dans la vraie vie, pas question de reproduire une réaction marquée « simulation seulement ». Les fiches « À la maison » donnent les consignes : lunettes, aération, ne rien goûter ; si tu es mineur, fais-les avec un adulte.</div>');
-  }
+  // les fiches (aide, sécurité, expériences) sont dans lb-fiches.js, au format de la brique atlas
+  function ficheAide() { LB.atlas.ouvrir('notion'); }
 
   document.addEventListener('DOMContentLoaded', function () {
-    $('#b-retour').onclick = accueil; $('#b-fiche').onclick = function () { if (LB.guide && LB.guide.courante()) LB.guide.fiche(); else ficheAide(); };
+    $('#b-retour').onclick = accueil; $('#b-fiche').onclick = function () { if (LB.guide && LB.guide.courante()) LB.guide.fiche(); else LB.atlas.ouvrir(LB.mode || ''); };
     $('#b-annuler').onclick = LB.annul.defaire;
+    $('#b-photo').onclick = function () {
+      if (!LB.scene || !LB.scene.photo) return;
+      LB.scene.photo().then(function (c) {
+        if (!c) { LB.toast('Impossible de créer l’image.'); return; }
+        var d = new Date(), z = function (n) { return String(n).padStart(2, '0'); };
+        var nom = 'voyages-laboratoire-' + (LB.mode || 'paillasse') + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
+        c.toBlob(function (b) { if (b && window.SOCLE && SOCLE.exporter) SOCLE.exporter(b, nom, 'image/png'); else toast('Photo indisponible ici.'); }, 'image/png');
+      });
+    };
     $('#b-son').onclick = function () { var b = this, v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); b.style.opacity = v ? 1 : .45; LB.son.activer(v); };
     LB.aide = ficheAide;
     // Socle commun : écran gardé allumé, plein écran, retour d'Android.
@@ -109,6 +116,7 @@
       SOCLE.veille.garder(); SOCLE.plein.bouton($('#b-plein'));
       SOCLE.retour.ajouter(function () {
         var d = $('#fiche'); if (d && d.open) { d.close(); return true; }
+        if (LB.atlas && LB.atlas.ouverte()) { LB.atlas.fermer(); return true; }
         if (!$('#tiroir').hidden) { $('#tiroir').hidden = true; return true; }
         if (!$('#paillasse').hidden) { accueil(); return true; }
         return false;

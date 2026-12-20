@@ -27,16 +27,10 @@
   CU.station({
     id: 'bacteries', titre: 'Bactéries sur gélose', sous: 'Stries, colonies, antibiogramme', ordre: 25, couleurs: ['#3b2a1c', '#1a120b'], texte: '#f5e3c4', vignette: 'images/cellules/gel-sang.webp',
     monter: function (hote, ctx) {
-      injecter(); var racine = el('div', 'cub'); hote.append(racine); var actif = null, vivant = true, images = {};
+      injecter(); var racine = el('div', 'cub'); hote.append(racine); var actif = null, vivant = true, images = {}, spDepart = null;
       IMGS.forEach(function (k) { ctx.img(DECOR + k + '.webp').then(function (im) { if (im) images[k] = im; }); });
       ctx.titre('Bactéries sur gélose', 'Choisis une boîte');
-      ctx.surFiche(function () { return ficheGenerale(); });
-      function ficheGenerale() {
-        return '<h3>Des bactéries à l\'œil nu</h3><p>Une bactérie mesure environ 2 µm : invisible. Mais après quelques heures, elle a donné naissance à des millions de descendantes serrées au même endroit : une <b>colonie</b>, visible à l\'œil nu. Chaque espèce fait sa colonie à elle : couleur, relief, bords.</p>' +
-          '<p><b>Strier</b> la gélose avec une öse permet d\'isoler des colonies : la charge diminue le long du trait, jusqu\'à n\'avoir que des colonies bien séparées.</p><p>L\'<b>antibiogramme</b> : un disque imbibé d\'antibiotique diffuse dans la gélose ; là où la bactérie ne supporte pas la dose, elle ne pousse pas (zone claire).</p>' +
-          '<p class="petit">Ne reproduis pas ça avec des boîtes ouvertes à la maison : on ne sait pas ce qui pousse, et certaines bactéries rendent malade.</p>';
-      }
-
+      ctx.surFiche(function () { return 'bacteries'; });
       /* ---------- écran 1 : choisir une boîte ---------- */
       function accueil() {
         arreter(); racine.innerHTML = ''; racine.className = 'cub'; ctx.titre('Bactéries sur gélose', 'Choisis une boîte');
@@ -61,7 +55,7 @@
         var P = B.creer({ graine: (Math.random() * 1e9) | 0, milieu: o.reprise ? o.reprise.etat.milieu : o.milieu, T_C: o.reprise ? o.reprise.etat.T_C : 37 });
         if (o.reprise) P.restaurer(o.reprise.etat);
         var M = B.MILIEUX[P.milieu]; ctx.titre(M.nom, 'Boîte de Petri');
-        var etat = { outil: 'observer', sp: 'ecoli', dil: 2, ab: 'AMP', sale: true, sel: null, trace: null, qual: 1, derniere: 0, premier: !o.reprise };
+        var etat = { outil: 'observer', sp: spDepart || 'ecoli', dil: 2, ab: 'AMP', sale: true, sel: null, trace: null, qual: 1, derniere: 0, premier: !o.reprise };
         var zone = el('div', 'zone'), bx = el('div', 'boite'), cnv = el('canvas'), leg = el('div', 'leg'), carte = el('div', 'carte'); carte.hidden = true;
         var taille = Math.min(900, Math.round(Math.max(520, Math.min(window.devicePixelRatio || 1, 2) * 420))); cnv.width = cnv.height = taille; bx.append(cnv); zone.append(bx, carte); zone.append(leg);
         var rendu = CUB_RENDU.creer(cnv, P, { img: images });
@@ -156,12 +150,12 @@
           if (!vivant || moi.arret) return; requestAnimationFrame(boucle);
           if ((etat.sale || trace) && now - dl > (etat.qual < 1 ? 90 : 50)) { dl = now; var t0 = performance.now(); rendu.dessiner(vue); tracerSel(); etat.sale = false; legende(); var c = performance.now() - t0; etat.cout = etat.cout ? etat.cout * .9 + c * .1 : c; if (etat.cout > 60 && cnv.width > 560) { cnv.width = cnv.height = Math.round(cnv.width * .75); rendu = moi.rendu = CUB_RENDU.creer(cnv, P, { img: images }); etat.qual = .75; etat.cout = 0; } }
         }
-        ctx.surFiche(function () { return ficheGenerale() + '<h3>' + M.nom + '</h3><p>' + M.note + '</p>' + B.ORDRE.map(function (k) { return '<p><b>' + ESP[k].nom + '</b> (' + ESP[k].court + ', Gram ' + ESP[k].gram + ') : ' + ESP[k].fait + '</p>'; }).join(''); });
         requestAnimationFrame(boucle); ctx.son.nappe(true, { grave: .05, niveau: .02 });
         ctx.toast(o.air ? 'Boîte laissée à l\'air libre. Laisse le temps passer !' : 'Dépose des bactéries : strie, goutte ou nappe.', 3500);
       }
       accueil();
-      return { demonter: function () { vivant = false; arreter(); ctx.son.nappe(false); }, redim: function () { } };
+      // « Voir dans la scène » (cu-fiches.js) : une boîte de gélose nutritive, la bactérie choisie prête à être déposée
+      return { demonter: function () { vivant = false; arreter(); ctx.son.nappe(false); }, redim: function () { }, voir: function (k) { if (B.ESP[k]) { spDepart = k; boite({ milieu: 'nutritive' }); } } };
     }
   });
 })();

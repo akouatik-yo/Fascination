@@ -40,6 +40,8 @@
       et.append(b);
     }
     S.append(et);
+    // l'atlas de tous les sujets (mc-fiches.js) : on peut le feuilleter sans entrer dans un appareil
+    if (window.ATLAS && MC.atlas) { const at = h('button', { class: 'btn atlas-salle', type: 'button' }, 'Atlas des sujets'); at.addEventListener('click', () => MC.atlas.ouvrir('')); S.append(at); }
     $('#salle').hidden = false; $('#poste').hidden = true;
   }
   MC.salle = salle;
@@ -135,7 +137,7 @@
     }
   }
   function chargerScene(id) {
-    if (inst && inst.modele) { document.querySelectorAll('.lame').forEach((b) => b.classList.toggle('on', b.dataset.id === id)); E.scene = { id, nom: id, modele: true, niveaux: [] }; inst.charger(id); E.sale = true; return; }
+    if (inst && inst.modele) { document.querySelectorAll('.lame').forEach((b) => b.classList.toggle('on', b.dataset.id === id)); E.scene = { id, nom: id, modele: true, niveaux: [] }; E.trouvailles = {}; inst.charger(id); E.sale = true; return; }
     const f = (window.MCSCENES && E.liste.length && MCSCENES.liste().some((x) => x.id === id)) ? MCSCENES : window.MC_ESSAI;
     const app = E.app;
     document.querySelectorAll('.lame').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
@@ -218,16 +220,10 @@
 
   const memoriser = (d) => { E.trouvailles = E.trouvailles || {}; E.trouvailles[(E.scene ? E.scene.id : '') + d.titre] = d; };
   // ---------------- fiche, photo, boutons ----------------
+  // la fiche du sujet en cours (planche, preuve, références) : mc-fiches.js ; sans sujet, l'atlas de tous les sujets
   function fiche() {
-    const d = $('#fiche'), sc = E.scene, def = MC.appareils[E.app]; if (!def) return;
-    const l = inst && inst.lecture ? inst.lecture() : null;
-    d.innerHTML = '';
-    d.append(h('h2', {}, sc ? sc.nom : def.nom), h('h3', {}, def.nom), h('p', {}, (sc && sc.info && sc.info.notice) || ''));
-    if (inst && inst.aideAppareil) d.append(h('h3', {}, 'Comment ça marche'), h('p', {}, inst.aideAppareil()));
-    const tr = Object.values(E.trouvailles || {}); if (tr.length) { d.append(h('h3', {}, 'Tes trouvailles')); for (const q of tr) d.append(h('p', {}, q.titre + ' \u2014 ' + q.texte)); }
-    if (l && l.grands) { d.append(h('h3', {}, 'Le coin des grands')); const dl = h('dl', { class: 'grands' }); for (const [k, v] of l.grands) dl.append(h('dt', {}, k), h('dd', {}, v)); d.append(dl); }
-    const b = h('button', { class: 'btn', style: 'margin-top:16px;width:100%' }, 'Fermer'); b.onclick = () => d.close(); d.append(b);
-    if (d.showModal) d.showModal();
+    const sc = E.scene, cle = sc ? (sc.espece || (sc.modele ? sc.id : null)) : null;
+    if (cle) MC.atlas.fiche(cle); else MC.atlas.ouvrir('');
   }
   function photo() {
     if (!opt || !E.scene) return; const n = gpu().width; E.sale = true;

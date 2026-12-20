@@ -79,7 +79,9 @@ if (erreurs.length) {
   console.warn('AVERTISSEMENTS (assemblage souple) :\n  ' + erreurs.join('\n  '));
 }
 
-let page = page0.replace(/<link rel="stylesheet" href="mc.css" \/>/, () => '<style>\n' + lire('mc.css') + '\n</style>');
+// feuilles de la brique atlas (référencées dans index.html), mises en ligne à leur place
+const page1 = page0.replace(/<link rel="stylesheet" href="\.\.\/atlas\/([\w-]+\.css)" \/>/g, (m, f) => '<style>\n' + readFileSync(join(ICI, '../atlas', f), 'utf8') + '\n</style>');
+let page = page1.replace(/<link rel="stylesheet" href="mc.css" \/>/, () => '<style>\n' + lire('mc.css') + '\n</style>');
 // Les images WebP (lames, vivants, loupe, tiroir) sont embarquées en URL data dans le fichier autonome ; MCIMAGES.charger les lit d'abord là.
 function donneesImages() {
   const l = ['window.MC_IMG = window.MC_IMG || {};'], base = join(ICI, 'images');

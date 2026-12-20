@@ -1218,14 +1218,18 @@ article small.geste {
 }
 .etroit .marque {
   font-size: 15px;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.14em;
 }
 .etroit .marque svg {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
 }
 .etroit .outils {
   padding: 1px 3px;
+}
+/* cinq boutons (dont la photo) : un peu plus serrés pour tenir à côté de la marque sur un écran de 360 à 390 px */
+.etroit .outils .icone {
+  width: 42px;
 }
 .portrait .lecture {
   left: max(var(--cote, 22px), 16px);

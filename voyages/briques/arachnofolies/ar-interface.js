@@ -50,6 +50,7 @@ const ICONES = {
  muet: 'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6',
  reglages: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
  plein: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+ photo: 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 17a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z',
  fermer: 'M6 6l12 12M18 6L6 18',
  lecture: 'M7 5l12 7-12 7z', pause: 'M8 5v14M16 5v14', debut: 'M6 5v14M19 5l-10 7 10 7z',
  voyage: 'M3 18c4-1 5-9 9-9s5 8 9 9M12 9V4M9 6l3-2 3 2',
@@ -358,6 +359,25 @@ function basculerSon(on) {
  if (moteurPret() && MOTEUR.son && typeof MOTEUR.son.activer === 'function') try { MOTEUR.son.activer(R.son); } catch (e) {}
  toast(R.son ? 'Son activé' : 'Silence');
 }
+// Photo de la scène seule (sans l'interface) : les couches de #ar-scene empilées, enregistrées par le socle (SOCLE.exporter)
+function photographier() {
+ const racine = $('ar-scene'); if (!racine) return;
+ let fait = false;
+ const prendre = () => {
+  if (fait) return; fait = true;
+  try {
+   const couches = [...racine.querySelectorAll('canvas')].filter(c => { const s = getComputedStyle(c); return c.width > 8 && c.height > 8 && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.01; });
+   if (!couches.length) { toast('Pas encore prête : réessaie dans un instant'); return; }
+   const base = couches[couches.length - 1], W = base.width, H = base.height, o = document.createElement('canvas'); o.width = W; o.height = H;
+   const q = o.getContext('2d'); q.fillStyle = '#020807'; q.fillRect(0, 0, W, H);
+   for (const c of couches) { q.globalAlpha = +getComputedStyle(c).opacity; q.drawImage(c, 0, 0, W, H); } q.globalAlpha = 1;
+   const d = new Date(), z = n => String(n).padStart(2, '0');
+   const nom = 'voyages-arachnofolies-' + (scene ? scene.id : 'scene') + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
+   o.toBlob(b => { if (!b) { toast('Impossible de créer l’image'); return; } if (window.SOCLE && SOCLE.exporter) SOCLE.exporter(b, nom, 'image/png'); else toast('Photo indisponible ici.'); }, 'image/png');
+  } catch (e) { console.error(e); toast('Impossible de créer l’image'); }
+ };
+ if (moteurPret() && MOTEUR.apresRendu) { MOTEUR.apresRendu(prendre); setTimeout(prendre, 800); } else prendre();
+}
 async function pleinEcran() { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { toast('Le plein écran n’est pas permis ici.'); } }
 
 // ═══════════ À propos (guide, notes du naturaliste, crédits, licences) ═══════════
@@ -365,7 +385,7 @@ function ouvrirAPropos() {
  panneau('À propos', '<div class="ar-apropos">' +
   '<p>Arachnofolies te fait entrer dans le métier de l’araignée : treize tisseuses, leurs pièges de soie et les gestes qui les fabriquent. Les araignées sont montrées à leur taille réelle ; tu peux les masquer dans les réglages, les toiles restent.</p>' +
   '<h3>Les gestes</h3><p>Tire un fil pour le tendre, gratte la toile pour la faire vibrer, plie une tige, pince pour zoomer, touche deux fois pour revoir la toile entière. Dans le chantier, fais glisser la frise pour remonter le temps et touche le nom de l’étape pour ouvrir sa fiche.</p>' +
-  '<details><summary>Clavier</summary><p>M : menu. A : atlas. R : réglages. V : voyage. S : son. I : interface discrète. F : plein écran. 1 à 5 : modes de la scène. Échap : fermer.</p></details>' +
+  '<details><summary>Clavier</summary><p>M : menu. A : atlas. R : réglages. V : voyage. S : son. I : interface discrète. F : plein écran. P : photo de la scène. 1 à 5 : modes de la scène. Échap : fermer.</p></details>' +
   '<h3>Notes du naturaliste</h3><p>Les formes des toiles, les soies et les comportements suivent la littérature citée dans l’atlas. Les durées sont souvent accélérées, les sons transposent des vibrations et les mesures de l’écoute ne sont pas étalonnées. La décision de l’araignée, dans « Écouter », est un modèle inventé qui ne reçoit que ce que sentent ses huit pattes. Iris et son songe sont imaginaires.</p>' +
   '<h3>Crédits</h3><p>Ce module est issu de duels arena.ai. Les décors des scènes et les planches des fiches sont des images générées pour l’atelier ; les toiles, la rosée, les araignées et les sons sont calculés en direct.</p>' +
   '<details><summary>Sources ouvertes et licences</summary><pre>verlet-js — Copyright 2013 Sub Protocol and other contributors — licence MIT (concepts réécrits en 3D).\npsrdnoise — Copyright (c) 2021 Stefan Gustavson and Ian McEwan — licence MIT.\nOne Euro Filter — Copyright 2012-2019 Géry Casiez, Nicolas Roussel, Daniel Vogel / Inria — licence BSD-3-Clause.\ngoertzeljs — Copyright (c) 2014-2018 Benjamin Titcomb — licence MIT.\nstring-pluck-js — Craig Johnson — licence MIT (profil de pincement, Karplus-Strong avec passe-tout fractionnaire de Jaffe et Smith).\nThe Synthesis ToolKit (STK) — Perry R. Cook et Gary P. Scavone — licence permissive de STK (délai fractionnaire DelayL, modèle Plucked).\n\nTexte de la licence MIT : Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.</pre></details>' +
@@ -374,7 +394,9 @@ function ouvrirAPropos() {
 }
 
 // ═══════════ Voyage automatique (brique régie : ETATS.lireSuite) ═══════════
-const V = { on: false, t: 0, tab: [], idx: -1, dernierTitre: -1, raf: 0, last: 0 };
+const V = { on: false, t: 0, tab: [], idx: -1, dernierTitre: -1, raf: 0, last: 0, pause: false };
+// Écran de verrouillage : titre du tableau, pause, suivant (brique voyage/media.js)
+const mediaV = window.VOYAGE_MEDIA ? VOYAGE_MEDIA.creer({ artiste: 'Arachnofolies', album: 'Voyage', pause: (v) => pauseVoyage(v), suivant: () => voyageSuivant(), arreter: () => arreterVoyage() }) : null;
 const REGLES_V = { scene: 'bascule', mode: 'bascule', lumiere: 'niveau', rosee: 'nombre', vent: 'nombre', nuit: 'nombre' };
 function tableauxVoyage() {
  return SCENES.filter(s => sceneDisponible(s.id)).map(s => {
@@ -397,15 +419,15 @@ function appliquerEtat(e, info) {
 function lancerVoyage() {
  if (!G.ETATS) { toast('Le voyage a besoin de la brique régie.'); return; }
  V.tab = tableauxVoyage(); if (!V.tab.length) return;
- V.on = true; V.t = 0; V.idx = -1; V.dernierTitre = -1; V.last = performance.now(); V.reglagesAvant = { rosee: R.rosee, vent: R.vent, nuit: R.nuit };
- document.body.classList.add('voyage'); fermerAccueil(); fermerPanneau(); $('ar-voyage').classList.remove('ar-cache');
+ V.on = true; V.pause = false; V.t = 0; V.idx = -1; V.dernierTitre = -1; V.last = performance.now(); V.reglagesAvant = { rosee: R.rosee, vent: R.vent, nuit: R.nuit };
+ document.body.classList.add('voyage'); fermerAccueil(); fermerPanneau(); $('ar-voyage').classList.remove('ar-cache'); $('ar-voyage-pause').textContent = 'Pause'; if (mediaV) mediaV.debut();
  if (!V.raf) V.raf = requestAnimationFrame(boucleVoyage);
  toast('Voyage : ' + V.tab.length + ' tableaux, ' + Math.round(ETATS.dureeSuite(V.tab) / 60) + ' minutes. Touche l’écran pour les commandes.', 4200);
 }
 function boucleVoyage(now) {
  V.raf = 0; if (!V.on) return; V.raf = requestAnimationFrame(boucleVoyage);
  const dt = Math.min(1, (now - V.last) / 1000); /* temps réel, même si l'image est lente */ V.last = now; if (document.hidden) return;
- V.t += dt; const total = ETATS.dureeSuite(V.tab);
+ if (!V.pause) V.t += dt; const total = ETATS.dureeSuite(V.tab);
  if (V.t >= total) V.t = 0; // le voyage reboucle
  const r = ETATS.lireSuite(V.tab, V.t, { regles: REGLES_V, depuisNoir: true });
  appliquerEtat(r.etat);
@@ -420,15 +442,17 @@ function titreVoyage(q) {
  const s = sceneDe(q.id), el = $('ar-titre-voyage'); if (!s) return;
  const f = G.FICHES && FICHES.deScene(s.id);
  el.innerHTML = '<b>' + esc(s.nom) + '</b><i>' + esc(s.latin) + '</i><span>' + esc(s.accroche || '') + '</span>';
+ if (mediaV) mediaV.titre(s.nom, s.latin);
  el.classList.add('visible'); clearTimeout(tTitre); tTitre = setTimeout(() => el.classList.remove('visible'), 7500);
  void f;
 }
 function arreterVoyage() {
  if (!V.on) return; V.on = false; document.body.classList.remove('voyage'); $('ar-voyage').classList.add('ar-cache'); $('ar-titre-voyage').classList.remove('visible');
- $('ar-voile').style.opacity = '0';
+ $('ar-voile').style.opacity = '0'; if (mediaV) mediaV.fin();
  if (V.reglagesAvant) { Object.assign(R, V.reglagesAvant); appliquerReglages(); }
  toast('Voyage arrêté');
 }
+function pauseVoyage(v) { if (!V.on) return; V.pause = v === undefined ? !V.pause : !!v; $('ar-voyage-pause').textContent = V.pause ? 'Reprendre' : 'Pause'; if (mediaV) mediaV.etat(V.pause ? 'paused' : 'playing'); }
 function voyageSuivant() { if (!V.on) return; let t = 0; for (let i = 0; i <= V.idx; i++) t += ETATS.dureeTableau(V.tab[i]); V.t = t + .01; }
 
 // ═══════════ Régie en direct (brique REGIE) ═══════════
@@ -460,6 +484,7 @@ function majBoutonsHaut() {
  const h = $('ar-haut'); h.innerHTML = '';
  h.append(bouton(ic(R.son ? 'son' : 'muet'), R.son ? 'Couper le son' : 'Activer le son', () => basculerSon(), 'rond'));
  h.append(bouton(ic('reglages'), 'Réglages', ouvrirReglages, 'rond'));
+ h.append(bouton(ic('photo'), 'Photo de la scène', photographier, 'rond'));
  h.append(bouton(ic('plein'), 'Plein écran', pleinEcran, 'rond'));
 }
 let tReveil = 0;
@@ -473,7 +498,7 @@ function clavier(e) {
  const k = e.key.toLowerCase();
  if (k === 'escape') { if (fermerPanneau() || (scene && fermerAccueil())) e.preventDefault(); else if (V.on) arreterVoyage(); return; }
  if (regie && $('ar-regie') && !$('ar-regie').classList.contains('ar-cache')) return; // la régie a son propre clavier
- const f = { m: () => accueilOuvert() && scene ? fermerAccueil() : ouvrirAccueil(), a: () => G.FICHES && FICHES.atlas(), r: ouvrirReglages, v: () => V.on ? arreterVoyage() : lancerVoyage(), s: () => basculerSon(), i: () => { R.discret = !R.discret; $('ar-ui').classList.toggle('discret', R.discret); sauver(); }, f: pleinEcran }[k];
+ const f = { m: () => accueilOuvert() && scene ? fermerAccueil() : ouvrirAccueil(), a: () => G.FICHES && FICHES.atlas(), r: ouvrirReglages, v: () => V.on ? arreterVoyage() : lancerVoyage(), s: () => basculerSon(), i: () => { R.discret = !R.discret; $('ar-ui').classList.toggle('discret', R.discret); sauver(); }, f: pleinEcran, p: photographier }[k];
  if (f) { e.preventDefault(); f(); return; }
  if (/^[1-6]$/.test(k) && scene) { const b = $('ar-dock').querySelectorAll('button')[+k - 1]; if (b) { e.preventDefault(); b.click(); } }
 }
@@ -484,7 +509,7 @@ function demarrer() {
  if (G.FICHES) FICHES.chargerImages();
  $('ar-feuille-fermer').innerHTML = ic('fermer'); $('ar-feuille-fermer').onclick = fermerPanneau; $('ar-cache-feuille').onclick = fermerPanneau;
  $('ar-medaillon').onclick = ouvrirAccueil;
- $('ar-voyage-quitter').onclick = arreterVoyage; $('ar-voyage-suivant').onclick = voyageSuivant;
+ $('ar-voyage-quitter').onclick = arreterVoyage; $('ar-voyage-suivant').onclick = voyageSuivant; $('ar-voyage-pause').onclick = () => pauseVoyage();
  majBoutonsHaut(); $('ar-ui').classList.toggle('discret', R.discret);
  addEventListener('keydown', clavier);
  addEventListener('pointerdown', reveil, { capture: true, passive: true });

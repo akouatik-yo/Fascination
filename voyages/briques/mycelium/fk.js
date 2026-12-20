@@ -107,7 +107,7 @@
         this.analyser = c.createAnalyser();
         this.analyser.fftSize = 2048;
         this.analyser.smoothingTimeConstant = 0.78;
-        this.master.connect(comp); comp.connect(this.analyser); this.analyser.connect(c.destination);
+        this.master.connect(comp); comp.connect(this.analyser); this.analyser.connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(c, { reglages: { ajustement: -0.85 } }).entree : c.destination);   // sortie commune (brique son/sortie.js), réglages neutres, ajustement −0,85 dB = le gain de rattrapage du compresseur au repos : niveau inchangé
       }
       if (this.ctx.state === 'suspended') this.ctx.resume();
       this.master.gain.setTargetAtTime(this.on ? 0.55 : 0.0001, this.ctx.currentTime, 0.08);

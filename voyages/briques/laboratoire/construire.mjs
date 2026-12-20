@@ -61,7 +61,9 @@ if (erreurs.length) {
   console.warn('AVERTISSEMENTS (assemblage souple) :\n  ' + erreurs.join('\n  '));
 }
 
-let page = page0.replace(/<link rel="stylesheet" href="lb.css" \/>/, () => '<style>\n' + lire('lb.css') + '\n</style>');
+// feuilles de la brique atlas (référencées dans index.html), mises en ligne à leur place
+const page1 = page0.replace(/<link rel="stylesheet" href="\.\.\/atlas\/([\w-]+\.css)" \/>/g, (m, f) => '<style>\n' + readFileSync(join(ICI, '../atlas', f), 'utf8') + '\n</style>');
+let page = page1.replace(/<link rel="stylesheet" href="lb.css" \/>/, () => '<style>\n' + lire('lb.css') + '\n</style>');
 // Les images WebP (supports, textures, cellules…) et celles d'ailleurs listées dans images-externes.txt sont embarquées en URL data (LB_IMG).
 function donneesImages() {
   const l = ['window.LB_IMG = window.LB_IMG || {};'], base = join(ICI, 'images');

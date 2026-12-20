@@ -146,10 +146,8 @@
 
   // ---------- accueil, station, barre haute ----------
   var racine = null, accueilEl = null, stationEl = null, courant = null, surFicheFn = null;
-  var fiche = null, toastEl = null, toastT = 0;
+  var toastEl = null, toastT = 0;
   function toast(t, ms) { if (!toastEl) return; toastEl.textContent = t; toastEl.classList.add('vu'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('vu'); }, ms || 3200); }
-  function ouvrirFiche(titre, html) { fiche.innerHTML = '<div class="cu-fiche"><h2>' + titre + '</h2><div class="texte">' + html + '</div><button class="cu-btn" id="cu-fiche-ok" type="button">Fermer</button></div>'; fiche.querySelector('#cu-fiche-ok').onclick = function () { fermerFiche(); }; if (fiche.showModal) { try { fiche.showModal(); } catch (e) { fiche.setAttribute('open', ''); } } else fiche.setAttribute('open', ''); }
-  function fermerFiche() { if (fiche.close) { try { fiche.close(); } catch (e) { /* rien */ } } fiche.removeAttribute('open'); }
   function flash() { var f = el('div', 'cu-flash'); racine.append(f); setTimeout(function () { f.remove(); }, 380); }
   function photo(canvas, nom) {
     flash(); son.obturateur();
@@ -159,7 +157,7 @@
     var mien = [];
     var c = {
       titre: function (t, sous) { titreEl.innerHTML = t + (sous ? '<small>' + sous + '</small>' : ''); },
-      fiche: ouvrirFiche, surFiche: function (f) { surFicheFn = f; }, toast: toast, photo: photo, son: son, ui: ui, alea: CU.alea, img: CU.img, imgUrl: CU.imgUrl,
+      surFiche: function (f) { surFicheFn = f; }, toast: toast, photo: photo, son: son, ui: ui, alea: CU.alea, img: CU.img, imgUrl: CU.imgUrl,
       regie: function (o) { var r = creerRegie(o); mien.push(r); return r; },
       versMicroscope: function (spec) { if (CU.echange && CU.echange.versMicroscope) return CU.echange.versMicroscope(spec, c); toast('Le passage au microscope arrive bientôt.'); },
       gl: function (canvas, opt) { try { return canvas.getContext('webgl2', Object.assign({ antialias: false, preserveDrawingBuffer: true, alpha: false, powerPreference: 'high-performance' }, opt || {})); } catch (e) { return null; } },
@@ -175,6 +173,8 @@
       var v = el('div', 'vitrine'); if (typeof s.vignette === 'string') { var im = new Image(); im.alt = ''; im.src = CU.imgUrl(s.vignette); im.onerror = function () { im.remove(); }; v.append(im); } else if (typeof s.vignette === 'function') { try { s.vignette(v); } catch (e) { /* vignette facultative */ } }
       b.append(v, el('div', 'nom', s.titre), el('div', 'epoque', s.sous || '')); b.addEventListener('click', function () { son.clic(); CU.ouvrir(s.id); }); et.append(b);
     });
+    // l'atlas de tous les sujets (cu-fiches.js) : on peut le feuilleter sans ouvrir une station
+    if (window.ATLAS && CU.atlas) { var at = el('button', 'cu-btn atlas-accueil'); at.type = 'button'; at.textContent = 'Atlas des sujets'; at.addEventListener('click', function () { son.clic(); CU.atlas.ouvrir(''); }); accueilEl.append(at); }
   }
   CU.stations = [];
   CU.station = function (s) { CU.stations = CU.stations.filter(function (x) { return x.id !== s.id; }); CU.stations.push(s); CU.stations.sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0); }); if (accueilEl && !courant) dessinerAccueil(); };
@@ -186,23 +186,25 @@
     try { courant.h = s.monter(hote, c) || {}; } catch (e) { toast('Cette station a eu un souci : ' + e.message, 6000); if (window.console) console.error(e); }
     try { history.replaceState(null, '', '#' + id); } catch (e) { /* file:// */ }
   };
+  // « Voir dans la scène » : ouvre la station, puis lui demande de se mettre sur le sujet (elle peut ne pas savoir)
+  CU.voir = function (stationId, sujet) { CU.ouvrir(stationId); if (sujet && courant && courant.h && courant.h.voir) { try { courant.h.voir(sujet); } catch (e) { if (window.console) console.error(e); } } };
   CU.fermer = function (silencieux) {
     if (!courant) return; var c = courant; courant = null;
     try { if (c.h && c.h.demonter) c.h.demonter(); } catch (e) { /* rien */ } c.ctx._regies.forEach(function (r) { r.detruire(); }); son.nappe(false);
     stationEl.querySelector('.cu-hote').innerHTML = ''; if (!silencieux) { stationEl.hidden = true; accueilEl.hidden = false; dessinerAccueil(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* rien */ } }
   };
   CU.demarrer = function () {
-    racine = document.getElementById('cu'); accueilEl = document.getElementById('accueil'); stationEl = document.getElementById('station'); fiche = document.getElementById('fiche'); toastEl = document.getElementById('toast');
+    racine = document.getElementById('cu'); accueilEl = document.getElementById('accueil'); stationEl = document.getElementById('station'); toastEl = document.getElementById('toast');
     document.getElementById('b-retour').onclick = function () { son.clic(); CU.fermer(); };
-    document.getElementById('b-fiche').onclick = function () { son.clic(); if (surFicheFn) { var r = surFicheFn(); if (r) ouvrirFiche(r.titre, r.html); } else toast('Pas de fiche ici.'); };
+    // la fiche du sujet en cours (identifiant donné par la station) : cu-fiches.js, au format de la brique atlas
+    document.getElementById('b-fiche').onclick = function () { son.clic(); CU.atlas.fiche(surFicheFn ? surFicheFn() : null); };
     var bs = document.getElementById('b-son'); bs.onclick = function () { son.actif = !son.actif; bs.setAttribute('aria-pressed', son.actif ? 'true' : 'false'); bs.classList.toggle('coupe', !son.actif); if (!son.actif) son.nappe(false); else son.clic(); };
     window.addEventListener('resize', function () { if (courant && courant.h && courant.h.redim) courant.h.redim(); });
-    fiche.addEventListener('click', function (e) { if (e.target === fiche) fermerFiche(); });
     // Socle commun : écran gardé allumé, plein écran, retour d'Android.
     if (window.SOCLE) {
       SOCLE.veille.garder(); SOCLE.plein.bouton(document.getElementById('b-plein'));
       SOCLE.retour.ajouter(function () {
-        if (fiche.open) { fermerFiche(); return true; }
+        if (CU.atlas.ouverte()) { CU.atlas.fermer(); return true; }
         if (courant) { CU.fermer(); return true; }
         return false;
       });

@@ -582,6 +582,7 @@ function creerMoteur(c, t, A) {
         J.setMuted(!I),
         J.lieuCourant(g.id, FAMILLES_SON[DESTINATIONS.find((v) => v.id === g.id)?.group] || "cosmos"),
         J.tint(H / DUREE_VOYAGE, m),
+        majMedia(),
         t({
           blend: m,
           id: g.id,
@@ -612,6 +613,37 @@ function creerMoteur(c, t, A) {
     } catch {
       verrouEveil = null;
     }
+  };
+  // Écran de verrouillage : titre de l'escale du voyage, pause / lecture / suivant (brique voyage/media.js)
+  let titreMedia = "";
+  const media = window.VOYAGE_MEDIA
+    ? VOYAGE_MEDIA.creer({
+        artiste: "Astéria",
+        album: "Voyage dans le cosmos",
+        pause(v) {
+          ((I = !v), (T = 0));
+        },
+        suivant() {
+          const v = escaleA(H);
+          O && v < ITINERAIRE.length - 1 && nt(DEBUTS_ESCALES[v + 1] + 0.01);
+        },
+        arreter() {
+          ((I = false), (T = 0));
+        },
+      })
+    : null;
+  const majMedia = () => {
+    if (!media) return;
+    if (!O) {
+      if (titreMedia) ((titreMedia = ""), media.fin());
+      return;
+    }
+    if (titreMedia !== g.id) {
+      titreMedia = g.id;
+      const dest = DESTINATIONS.find((v) => v.id === g.id);
+      media.titre(dest ? dest.title : g.id, "Astéria");
+    }
+    media.etat(I ? "playing" : "paused");
   };
   const h = () => {
     (I || (p = performance.now() + 850), (W = B + 9), (T = 0), veiller());
@@ -691,8 +723,21 @@ function creerMoteur(c, t, A) {
       sound() {
         (J.active ? J.stop() : J.start(), (T = 0));
       },
+      // photo de la scène seule : on redessine l'image finale et on la copie dans la même tâche (le tampon WebGL n'est pas conservé)
+      photo() {
+        try {
+          n.render(C, y);
+          const cv = n.domElement,
+            o = document.createElement("canvas");
+          ((o.width = cv.width), (o.height = cv.height), o.getContext("2d").drawImage(cv, 0, 0));
+          return o;
+        } catch (e) {
+          return null;
+        }
+      },
       dispose() {
         (cancelAnimationFrame(V),
+          media && media.fin(),
           tt(),
           kt.disconnect(),
           J.stop(),

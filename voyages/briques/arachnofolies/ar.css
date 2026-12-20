@@ -36,6 +36,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;str
 #ar-medaillon i{display:block;font-size:12px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ar-medaillon>span{min-width:0}
 #ar-haut{position:absolute;top:var(--haut);right:10px;display:flex;gap:6px}
+@media (max-width:440px){#ar-haut{gap:4px;right:8px}#ar-haut .rond{width:42px;height:42px;min-height:42px}#ar-medaillon small{letter-spacing:1px;overflow:hidden;text-overflow:ellipsis}}
 .rond{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:#081916d9}
 #ar-dock{position:absolute;left:50%;bottom:var(--bas);transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:30px;background:#081511e6;border:1px solid var(--bord);max-width:calc(100% - 16px);box-shadow:0 6px 24px #0005}
 #ar-dock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px;padding:6px 8px 5px;border:1px solid transparent;border-radius:24px;background:transparent;font-size:12px;line-height:1.1}
@@ -160,7 +161,7 @@ body.voyage.reveil #ar-dock{opacity:1;pointer-events:auto}
 @media (max-width:400px){
   #ar-dock button{min-width:52px;padding:6px 5px 5px;font-size:12px}
   #ar-medaillon b{font-size:15px}
-  #ar-medaillon{max-width:calc(100% - 160px)}
+  #ar-medaillon{max-width:calc(100% - 196px)}
 }
 @media (max-height:460px){
   #ar-dock button{flex-direction:row;gap:5px;min-height:40px;padding:4px 10px}

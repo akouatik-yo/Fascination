@@ -18,3 +18,6 @@ V.demarrer();  V.suivant();  V.pause();  V.arreter();  V.aller(i);  V.enCours();
 Aucun rendu : le module ne fournit que `appliquer(etat)`. Test : `voyage-demo.html` (trois ciels).
 
 **Adopteront** : Arachnofolies (17 min), Fourmilière (25 min), Abysses (« Mon voyage »), Astéria (40 min), puis des voyages de 5 à 10 min pour lave, feu, sable, Microcosmes, Cultures, Laboratoire ; les voyages accélérés du livre des biotopes.
+
+## `media.js` — l'écran de verrouillage sans la barre (vague 3)
+Pour un module qui a déjà son propre affichage de voyage (Arachnofolies, Astéria) : `VOYAGE_MEDIA.creer({ artiste, album, pause(v), suivant(), arreter() })` pose le titre du tableau en cours et les commandes Pause / Lecture / Suivant / Arrêt dans la Media Session du navigateur (écran de verrouillage d'Android). `M.titre(titre, sous)` à chaque tableau, `M.etat('playing' | 'paused')`, `M.fin()` à la fin. Aucun effet sans Media Session. `voyage.js` garde sa propre pose des mêmes commandes (même contrat). Adopté par Arachnofolies (ajout d'un bouton « Pause » à sa barre de voyage) et par Astéria (le moteur annonce l'escale en cours). Note : sur Android, le système n'affiche ces commandes que si la page produit du son ; à vérifier sur appareil.

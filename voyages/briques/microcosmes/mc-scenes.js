@@ -159,7 +159,7 @@
   }
   function sortirPret(id, app) { var l = E().pretsPour(app); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
 
-  var API = { liste: liste, creer: creer };
+  var API = { liste: liste, creer: creer, textes: { PLUS: PLUS, FAITS: FAITS, COLO: COLO } };   // textes : lus par les fiches (mc-fiches.js)
   g.MCSCENES = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 19/12/2026 23:48 (Paris)
+maj : 20/12/2026 20:50 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -46,6 +46,9 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Le bac à sable et le compositeur (feux d'artifice) sont des briques génériques à réutiliser dans toute l'application.
 
 ## 5. Sous-agents
+- Plafond actuel : 4 agents en même temps (consigne de la boutique), Sonnet par défaut, Opus seulement où c'est indispensable (rendu, simulations difficiles, références).
+- Briques communes : les EXTRAIRE des meilleurs modules (indiscernables de la source sur une planche côte à côte), jamais les redessiner en plus pauvre ; une adoption n'est gardée que si l'avant/après est plus beau (ex. fumée du Laboratoire gardée d'origine).
+- Commits pendant que des agents tournent : uniquement par chemins explicites des agents terminés ; autonomes lourds poussés aux étapes marquantes.
 - Jusqu'à 6 agents en parallèle (depuis le 18/12), jamais sur les mêmes fichiers.
 - Choisir modèle et effort selon la difficulté réelle, et le dire à chaque lancement :
   - relevés, inventaires, recherches : modèle léger ou effort moyen ;

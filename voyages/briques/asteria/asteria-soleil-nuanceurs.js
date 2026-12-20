@@ -150,8 +150,11 @@ vec3 gMicro = zoomDetail > 0.04
 : vec3(0.5, 0.3, 0.5);
 float pr = clamp((zoomDetail - 0.9) / 0.3, 0.0, 1.0);
 float gUltra = pr > 0.02 ? sampleTriplanarMap(tex, normalize(pOrg + tangentFlow * sin(t * 0.31 + 1.3) * 0.008), 10.9).r : 0.5;
-float granules = gPrimary.r * (0.56 - 0.26 * pr) + gFine.r * (0.31 + 0.10 * pr) + gMicro.r * (0.13 * zoomDetail + 0.26 * pr) + microW * 0.055 + (gUltra - 0.5) * 0.30 * pr;
-float sharpGranules = smoothstep(0.16 + 0.07 * pr, 0.87 + 0.22 * pr, granules);
+float gHyper = pr > 0.02 ? sampleTriplanarMap(tex, normalize(pOrg + tangentFlow * sin(t * 0.43 + 2.1) * 0.006), 22.7).r : 0.5;
+float granulesLoin = gPrimary.r * 0.56 + gFine.r * 0.31 + gMicro.r * 0.13 * zoomDetail + microW * 0.055;
+float granulesProche = gMicro.r * 0.46 + gFine.r * 0.10 + gUltra * 0.28 + gHyper * 0.16 + microW * 0.04;
+float granules = mix(granulesLoin, granulesProche, pr);
+float sharpGranules = mix(smoothstep(0.16, 0.87, granules), pow(smoothstep(0.06, 0.84, granules), 0.46), pr);
 float filigree = smoothstep(0.60, 0.95, gPrimary.g * 0.46 + gFine.g * 0.42 + gMicro.g * 0.44 * zoomDetail);
 float superFibril = gPrimary.b * 0.60 + gFine.b * 0.40;
 float macroConv = fbm3(pQuiet * 3.25 + swirlSeed * 0.44 + vec3(t * 0.017, -t * 0.013, t * 0.011));
@@ -430,11 +433,12 @@ float is171    = step(2.5, uMode);
 float proche = clamp((uZoom - 1.0) / 0.5, 0.0, 1.0);
 float visible = 1.0 - clamp(isHAlpha + is304 + is171, 0.0, 1.0);
 float baseTemp = 0.66 - 0.22 * proche
-+ (sharpGranules - 0.50) * (0.50 + 0.34 * proche)
++ (sharpGranules - 0.50) * (0.50 - 0.12 * proche)
 + macroConv * 0.12
 + (chromoNet - 0.46) * mix(0.17, 0.05, visible)
 + (superFibril - 0.48) * mix(0.11, 0.04, visible)
-+ filigree * (0.07 + 0.07 * min(uZoom, 1.0)) * (1.0 - 0.4 * proche);
++ filigree * (0.07 + 0.07 * min(uZoom, 1.0) + 0.20 * proche);
+if (proche > 0.001) baseTemp = max(baseTemp, 0.34 * proche * visible);
 if (isHAlpha > 0.5) {
 float mottles = ridged3(pQuiet * 9.6 + swirlSeed * 0.95 + vec3(uTime * 0.032));
 baseTemp = 0.55

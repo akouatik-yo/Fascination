@@ -38,6 +38,7 @@
 
     const api = {};
     const cadre = el('div', 'e-cadre'); racine.appendChild(cadre);
+    if (o.cadreImage) { cadre.style.boxShadow = 'none'; cadre.style.background = 'url("' + o.cadreImage + '") center / ' + (o.cadreAjuste === 'couvrir' ? 'cover' : '100% 100%') + ' no-repeat'; racine.style.setProperty('--e-marge', (o.cadreMarge == null ? 16 : o.cadreMarge) + 'px'); }   // cadre peint : image à centre transparent, comme Astéria et Abysses
     const ui = el('div', 'e-ui'); ui.style.cssText = 'position:absolute;inset:0;pointer-events:none'; racine.appendChild(ui);
     // en-tête médaillon + boutons ronds
     const tete = el('div', 'e-tete'); ui.appendChild(tete);

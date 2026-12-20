@@ -17,7 +17,7 @@ const peaux = ['discrete', 'cadre', 'vitree']; let ecrin;
 function monter(peau) {
   if (ecrin) ecrin.detruire();
   ecrin = ECRIN.creer({
-    hote: document.body, cle: 'demo-ecrin', titre: 'Démonstration', sous: 'Peau « ' + peau + ' »', peau,
+    hote: document.body, cle: 'demo-ecrin', titre: 'Démonstration', sous: 'Peau « ' + peau + ' »', peau, cadreImage: new URLSearchParams(location.search).get('cadre') ? 'images/cadre-portrait.webp' : null, cadreMarge: 18,
     qualite: { defaut: 'auto', change: (v, e) => { ech = e; taille(); } },
     son: { aide: 'Coupe ou rétablit tous les sons.' },
     onglets: [

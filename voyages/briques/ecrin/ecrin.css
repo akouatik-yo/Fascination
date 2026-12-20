@@ -25,7 +25,7 @@
 .ecrin .e-ui{ transition:opacity .8s ease; }
 .ecrin.repos .e-ui{ opacity:0; pointer-events:none; } .ecrin.repos .e-ui *{ pointer-events:none!important; }
 /* en-tête médaillon */
-.e-tete{ position:absolute; top:var(--e-haut); left:12px; right:12px; display:flex; align-items:center; gap:10px; justify-content:space-between; }
+.e-tete{ position:absolute; top:calc(var(--e-haut) + var(--e-marge,0px)); left:calc(12px + var(--e-marge,0px)); right:calc(12px + var(--e-marge,0px)); display:flex; align-items:center; gap:10px; justify-content:space-between; }
 .e-medaillon{ pointer-events:auto; display:flex; align-items:center; gap:10px; min-height:var(--e-cible); padding:4px 16px 4px 6px; background:var(--e-medaillon); border:1px solid var(--e-bord); border-radius:999px; backdrop-filter:blur(var(--e-flou)); -webkit-backdrop-filter:blur(var(--e-flou)); box-shadow:var(--e-ombre); min-width:0; flex:0 1 auto; }
 .e-medaillon .e-sceau{ width:36px; height:36px; border-radius:50%; flex:none; display:grid; place-items:center; background:radial-gradient(circle at 35% 30%,var(--e-accent),#6b4a1c); color:var(--e-accent-encre); font:700 17px var(--e-serif); }
 .e-medaillon b{ display:block; font:700 15px/1.15 var(--e-serif); letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -35,11 +35,11 @@
 .e-rond svg,.e-onglet svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .e-rond[aria-pressed=true],.e-rond.actif{ background:var(--e-accent); color:var(--e-accent-encre); }
 /* dock */
-.e-dock{ position:absolute; left:10px; right:10px; bottom:var(--e-bas); display:flex; gap:4px; justify-content:center; padding:5px; background:var(--e-verre); border:1px solid var(--e-bord); border-radius:calc(var(--e-rayon) + 6px); backdrop-filter:blur(var(--e-flou)); -webkit-backdrop-filter:blur(var(--e-flou)); box-shadow:var(--e-ombre); margin:0 auto; max-width:560px; pointer-events:auto; }
+.e-dock{ position:absolute; left:calc(10px + var(--e-marge,0px)); right:calc(10px + var(--e-marge,0px)); bottom:calc(var(--e-bas) + var(--e-marge,0px)); display:flex; gap:4px; justify-content:center; padding:5px; background:var(--e-verre); border:1px solid var(--e-bord); border-radius:calc(var(--e-rayon) + 6px); backdrop-filter:blur(var(--e-flou)); -webkit-backdrop-filter:blur(var(--e-flou)); box-shadow:var(--e-ombre); margin:0 auto; max-width:560px; pointer-events:auto; }
 .e-onglet{ flex:1 1 0; min-width:var(--e-cible); min-height:var(--e-cible); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:3px 4px; background:transparent; border:0; border-radius:var(--e-rayon); font-size:var(--e-petit); line-height:1.1; color:var(--e-doux); }
 .e-onglet[aria-selected=true]{ background:var(--e-accent); color:var(--e-accent-encre); font-weight:700; }
 /* tiroir (au-dessus du dock) */
-.e-tiroir{ position:absolute; left:10px; right:10px; bottom:calc(var(--e-bas) + var(--e-cible) + 22px); max-height:min(52vh,420px); margin:0 auto; max-width:560px; overflow:auto; padding:14px 16px; background:var(--e-verre2); border:1px solid var(--e-bord); border-radius:calc(var(--e-rayon) + 4px); backdrop-filter:blur(var(--e-flou)); -webkit-backdrop-filter:blur(var(--e-flou)); box-shadow:var(--e-ombre); transform:translateY(16px); opacity:0; visibility:hidden; transition:transform .28s ease,opacity .28s ease,visibility 0s .28s; pointer-events:none; user-select:text; -webkit-user-select:text; }
+.e-tiroir{ position:absolute; left:calc(10px + var(--e-marge,0px)); right:calc(10px + var(--e-marge,0px)); bottom:calc(var(--e-bas) + var(--e-marge,0px) + var(--e-cible) + 22px); max-height:min(52vh,420px); margin:0 auto; max-width:560px; overflow:auto; padding:14px 16px; background:var(--e-verre2); border:1px solid var(--e-bord); border-radius:calc(var(--e-rayon) + 4px); backdrop-filter:blur(var(--e-flou)); -webkit-backdrop-filter:blur(var(--e-flou)); box-shadow:var(--e-ombre); transform:translateY(16px); opacity:0; visibility:hidden; transition:transform .28s ease,opacity .28s ease,visibility 0s .28s; pointer-events:none; user-select:text; -webkit-user-select:text; }
 .e-tiroir.ouvert{ transform:none; opacity:1; visibility:visible; transition:transform .28s ease,opacity .28s ease; pointer-events:auto; }
 .e-tiroir h3,.e-feuille h2{ margin:0 0 8px; font:700 17px/1.2 var(--e-serif); }
 /* feuille (fiche, aide, réglages) */

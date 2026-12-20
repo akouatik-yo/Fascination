@@ -1,0 +1,19 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coupe de sol fidèle — démonstration</title><link rel="stylesheet" href="../socle/polices.css">
+<style>html,body{margin:0;height:100%;background:#120c07;overflow:hidden;color:#f4ecdc;font:14px var(--v-sans,system-ui)}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#b{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 8px}#b button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #fff4;background:#0009;color:inherit;font:inherit}</style></head>
+<body><canvas id="c"></canvas><div id="b"></div>
+<script src="src/fo-outils.js"></script><script src="src/fo-gl.js"></script><script src="src/fo-coupe.js"></script><script src="src/fo-coupe-shader.js"></script><script src="../insectes/src/fo-especes.js"></script><script src="../insectes/src/fo-sprites.js"></script><script src="../insectes/insectes-fidele.js"></script><script src="images/coupe-images.js"></script><script src="coupe-fidele.js"></script>
+<script>
+const cv = document.getElementById('c'), IM = COUPE_IMAGES;
+let sol = 'jardin', C = COUPE_F.creer(cv, { sol, images: IM }), nuit = 0, outil = 0; const bar = document.getElementById('b');
+function btn(t, f) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; bar.appendChild(b); }
+function monter(s, n) { sol = s; C = COUPE_F.creer(cv, { sol: s, nid: COUPE_F.nid(n, 11), images: IM }); }
+btn('Jardin', () => monter('jardin', 'fourmiliere')); btn('Prairie', () => monter('prairie', 'terrier')); btn('Tropical', () => monter('tropical', 'fourmiliere')); btn('Atype', () => monter('atype', 'atype')); btn('Nuit', () => { nuit = nuit ? 0 : 1; });
+cv.addEventListener('pointerdown', (e) => { const r = cv.getBoundingClientRect(), p = C.versMonde(e.clientX - r.left, e.clientY - r.top); if (p.y > 0) C.creuser(p.x, p.y, 22); });
+const fo = INSECTES_F.fourmis('myrmica-rubra', { F: 160 }); let t = 0;
+const ctxUi = document.createElement('canvas'); // fourmis par-dessus (canvas 2D séparé)
+ctxUi.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; document.body.insertBefore(ctxUi, bar); const u2 = ctxUi.getContext('2d');
+(function boucle(ms) { t = ms / 1000; const W = innerWidth, zoom = W / C.nid.largeur * 1.05; C.dessiner({ x: 250, y: sol === 'atype' ? 260 : 190, zoom: W / (sol === 'atype' ? 300 : 230), nuit, temps: t });
+  ctxUi.width = cv.clientWidth; ctxUi.height = cv.clientHeight; C.nid.aretes.slice(0, 3).forEach((a, i) => { const na = C.nid.noeuds[a.a], nb = C.nid.noeuds[a.b], k = .5 + .5 * Math.sin(t / 2.4 + i * 2), x = na.x + (nb.x - na.x) * k, y = na.y + (nb.y - na.y) * k, p = C.versEcran(x, y), ang = Math.atan2(nb.y - na.y, nb.x - na.x) + (Math.cos(t / 2.4 + i * 2) >= 0 ? 0 : Math.PI); u2.save(); u2.translate(p.x, p.y); u2.rotate(ang); fo.dessiner(u2, 0, 0, 22 * p.k, 0, t * 1.5, { vue: 'dessus' }); u2.restore(); });
+  requestAnimationFrame(boucle); })(0);
+</script></body></html>

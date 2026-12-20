@@ -16,3 +16,11 @@ INSECTES.planches.charger('graines', 'images/planche-graines.webp', { grille: [5
 Démonstration : `insectes-demo.html`.
 
 **Adopteront** : atlas (planches d'espèces des fiches), Fourmilière (cuisson), Arachnofolies, `coupe-de-sol`, livre des biotopes (1 m² par page), lucioles et murmurations (silhouettes), Microcosmes.
+
+## Versions fidèles (passe de fidélité) — à utiliser en priorité
+`insectes-fidele.js` n'est **pas un redessin** : fourmis = les sprites cuits de la Fourmilière (`src/fo-sprites.js`, `fo-especes.js`, `fo-outils.js`, copies exactes ; huit phases de marche en trépieds, dessus et profil, relief par normales) éclairés avec le modèle de lumière de `fo-rendu.js` porté en JavaScript (diffus enveloppant, reflet de cuticule selon le lustre de l'espèce, occlusion, liseré) ; araignées = la classe `Spider` d'Arachnofolies (`src/ar-araignee.js`, `ar-outils.js`, `ar-physique.js`, copies exactes : pattes articulées en cinématique inverse 3D, poils, motifs, abdomen articulé), sans toile (pattes libres) tant qu'on ne lui donne pas un monde à arêtes ; planches détournées = vraies images (`images/planche-*.webp` + `planches.json`, rectangles réels de la Fourmilière). Les fonctions plates d'`insectes.js` restent pour les cas sans les gros fichiers (repli).
+```js
+const f = INSECTES_F.fourmis('lasius-niger', { F: 160 }); f.dessiner(ctx, x, y, L, angle, phase01, { vue: 'dessus' | 'profil', lumiere });
+const s = INSECTES_F.araignee('epeire'); s.poser(0, 0, angle); s.maj(dt, t); s.dessiner(ctx, x, y, L);   // morphos : epeire, argiope, zygielle, uloboride, nephile
+```
+Charger dans l'ordre : `src/fo-outils.js`, `src/fo-especes.js`, `src/fo-sprites.js`, `src/ar-outils.js`, `src/ar-physique.js`, `src/ar-araignee.js`, `insectes-fidele.js` (démonstration : `insectes-fidele-demo.html`). Limites : une araignée qui marche vite sans toile traîne ses pattes (l'ancrage au sol est celui des fils) ; l'éclairage est cuit par cap (16 caps) et non recalculé au pixel comme par le nuanceur.

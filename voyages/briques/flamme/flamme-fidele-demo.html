@@ -1,0 +1,9 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flamme fidèle — démonstration</title><link rel="stylesheet" href="../socle/polices.css">
+<style>html,body{margin:0;height:100%;background:#0c0a0a;overflow:hidden;color:#f4ecdc;font:14px var(--v-sans,system-ui)}#h{position:absolute;inset:0}#sels{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 10px}#sels button{min-height:44px;min-width:44px;padding:0 12px;border-radius:22px;border:1px solid #fff4;background:#0008;color:inherit;font:inherit}#sels button[aria-pressed=true]{outline:2px solid #fff}</style></head>
+<body><div id="h"></div><div id="sels"></div>
+<script src="../socle/garde-gl.js"></script><script src="src/feu-spectre.js"></script><script src="src/feu-glsl.js"></script><script src="src/feu-repli.js"></script><script src="src/feu-images.js"></script><script src="src/feu-moteur.js"></script><script src="flamme-fidele.js"></script>
+<script>
+const F = FLAMME_F.creer(document.getElementById('h'), { scene: new URLSearchParams(location.search).get('scene') || 'foyer', intensite: .7 }); window.__F = F; const bar = document.getElementById('sels');
+[[null, 'Naturelle']].concat(Object.entries(FLAMME_F.SELS).map(([k, s]) => [k, s.nom])).forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', String(!k)); b.onclick = () => { F.teinter(k); [...bar.children].forEach((c) => c.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); }; bar.appendChild(b); });
+</script></body></html>

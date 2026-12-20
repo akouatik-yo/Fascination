@@ -1,0 +1,16 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fumée fidèle — démonstration</title><style>html,body{margin:0;height:100%;background:#0a0c14;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}</style></head>
+<body><canvas id="s"></canvas>
+<script src="src/artifice-glsl.js"></script><script src="src/artifice-bruit.js"></script><script src="fumee-fidele.js"></script>
+<script>
+// Un éclat orange à 40 m éclaire la fumée des bouffées qui montent d'un brasier ; la fumée ne s'allume que de ce qu'elle reçoit.
+const cv = document.getElementById('s'); const W = innerWidth, H = innerHeight; const F = FUMEE_F.creer(cv, { f: W * 1.6, cx: W / 2, y0: H * .9, camH: 3 });
+F.ambiance([.05, .06, .09]); F.vent(.6, 0); let t = 0, acc = 0, last = 0;
+(function boucle(ms) { const dt = Math.min(.05, (ms - last) / 1000 || .016); last = ms; t += dt; acc += dt;
+  while (acc > .1) { acc -= .1; F.bouffee((Math.random() - .5) * 2, 1.5, 40, ra(4, 6), ra(16, 22), .34, (Math.random() - .5) * 1.2, 3.4, 0, 1.6, null, 0); }
+  const fl = .8 + .2 * Math.sin(t * 9) * Math.sin(t * 5.3);
+  F.lumieres([{ x: 0, y: 2.5, z: 38, r: 1, g: .55, b: .22, I: 60 * fl, ray: 3 }, { x: 18, y: 30, z: 60, r: .4, g: .6, b: 1, I: 25, ray: 5 }]); F.maj(dt); F.dessiner(t); requestAnimationFrame(boucle); })(0);
+function ra(a, b) { return a + (b - a) * Math.random(); }
+for (let i = 0; i < 140; i++) { F.bouffee((Math.random() - .5) * 2, 1.5, 40, ra(4, 6), ra(16, 22), .34, 0, 3.4, 0, 1.6, null, 0); F.maj(.1); }
+window.__F = F;
+</script></body></html>

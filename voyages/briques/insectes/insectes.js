@@ -139,7 +139,8 @@
     liste: (id) => (PL[id] && PL[id].json.objets) || [],
     objet(c, id, i, x, y, h, angle) {
       const e = PL[id]; if (!e || !e.ok) return false; const j = e.json, gr = j.grille || [1, 1], W = e.im.naturalWidth, H = e.im.naturalHeight;
-      const r = j.rects && j.rects[i] ? j.rects[i] : [(i % gr[0]) * (W / gr[0]), Math.floor(i / gr[0]) * (H / gr[1]), W / gr[0], H / gr[1]], k = h / Math.max(r[2], r[3]);
+      let r = j.rects && j.rects[i] ? j.rects[i] : null; if (r && r.every((v) => v <= 1.0001)) r = [r[0] * W, r[1] * H, (r[2] - r[0]) * W, (r[3] - r[1]) * H];
+      r = r || [(i % gr[0]) * (W / gr[0]), Math.floor(i / gr[0]) * (H / gr[1]), W / gr[0], H / gr[1]]; const k = h / Math.max(r[2], r[3]);
       c.save(); c.translate(x, y); c.rotate(angle || 0); c.drawImage(e.im, r[0], r[1], r[2], r[3], -r[2] * k / 2, -r[3] * k / 2, r[2] * k, r[3] * k); c.restore(); return true;
     }
   };

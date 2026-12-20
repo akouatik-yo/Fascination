@@ -21,3 +21,6 @@ A.ouvrir();  A.fiche('id');  A.courante();
 - Page de démonstration : `atlas-demo.html`.
 
 **Adopteront** : Arachnofolies et Fourmilière (extraire sans toucher : test d'identité de rendu des fiches), Abysses (vignettes et filtres), puis Microcosmes, Cultures, Laboratoire (fiches aujourd'hui en texte seul, sans image, sans preuve) ; Nimbus, Refuge, Mycélium (texte dans l'aide) ; le livre des biotopes.
+
+## Passe de fidélité
+La démonstration utilise de vraies planches : la gravure de fourmi de la Fourmilière, la coupe tropicale, les décors d'Arachnofolies (`images/`). Les fiches d'Arachnofolies dessinent leur planche par le code (parchemin et toile) : `planche` accepte déjà une fonction (canvas, w, h, fiche) pour ce cas.

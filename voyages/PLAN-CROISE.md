@@ -1,5 +1,7 @@
 # Plan d'amélioration croisée de Voyages (20/12/2026)
 
+**État au 20/12/2026 20:44 : vagues 0 à 3 réalisées** (voir `decisions.md` et `BRIQUES.md` § Plan croisé). Écarts : la fumée du Laboratoire garde la fumée d'origine (moitié moins dense), jugée plus belle que la brique ; `travailleur` créée mais pas encore adoptée ; `tirage`, `ciel` et `goutte` non adoptés dans les modules de référence faute de mesure d'identité au pixel ; Nimbus garde son propre régulateur de qualité.
+
 Synthèse de trois relevés en lecture seule (visuel, interface, moteurs) sur les 17 modules, la boutique et les briques communes, mesurés en rendu logiciel à 390×844 (rien sur tablette, rien d'écouté). Rapports complets et planches comparatives : scratchpad `croise/{visuel,interface,moteurs}/` (hors dépôt).
 
 ## Le constat

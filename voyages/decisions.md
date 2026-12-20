@@ -125,3 +125,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 20/12/2026 17:56 CET | Vagues 0 et 1 du plan croisé lancées (accord du commanditaire) ; vague 2 après essai de la vague 0 sur tablette. 4 agents au plus en même temps. | commanditaire |
 | 20/12/2026 17:58 CET | Pas d'APK avant la fin des quatre vagues du plan croisé (0 à 3) : les vagues 2 et 3 s'enchaînent sans attendre d'essai sur tablette. Pendant les tests, le livre du comptoir de la boutique donne accès à tous les modules installés (drapeau ACCES_TEST, à couper plus tard). | commanditaire |
 | 20/12/2026 20:17 CET | Pas d'APK après les quatre vagues non plus : il sera reconstruit après l'intégration de quelques modules de plus, sur signal du commanditaire. | commanditaire |
+| 20/12/2026 20:44 CET | Plan croisé terminé : vagues 0 (défauts réels), 1 (briques communes), 2 (reprises visuelles), 3 (finitions) réalisées et commitées ; autonomes reconstruits et poussés. | atelier |

@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 20/12/2026 21:36 (Paris)
+maj : 20/12/2026 22:09 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -26,6 +26,7 @@ maj : 20/12/2026 21:36 (Paris)
 ## 3. Méthode pour les nouveaux modules (depuis le 17/12)
 Les modules arrivent déjà fusionnés et ébauchés par un autre outil. Pour chacun :
 1. Premier temps (analyse, rien dans le dépôt) : inventaire, homogénéité visuelle de TOUTES les scènes et éléments, menus et interface optimaux sur tout le module, doublons, briques open source (licence et dates), apports croisés, plan en trois listes A (vers nos modules), B (de nos briques vers le module), C (corrections, ajouts, expériences, magnifications), consignes d'images à générer.
+1 bis. L'analyse lit les prompts du module dans le carnet d'atelier du commanditaire (scratchpad `duels/prompts/`, index `duels/INDEX.md`) : comparer l'intention aux résultats reçus et compléter ce qui manque.
 2. Questions de goût : aussi nombreuses que nécessaire, pas de plafond (consigne du 20/12), chacune avec options et recommandation.
 2 bis. Je trie le plan (je tranche ce qui est technique, je demande au commanditaire ce qui est un choix de goût ou de contenu).
 3. Second temps : réalisation, si possible en agents parallèles sur fichiers séparés.

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#efe6d0">
+<title>Ruche</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<link rel="stylesheet" href="ru.css">
+<style>#ru-journal{-webkit-mask-image:none;mask-image:none}#ru-journal .ru-msg{max-height:none}</style>
+</head>
+<body>
+<div id="ru-app">
+  <section id="ru-scene" aria-label="La ruche et son paysage">
+    <canvas id="ru-aq"></canvas>
+    <canvas id="ru-sp"></canvas>
+    <div id="ru-hud">
+      <span id="ru-jour">Jour 1</span>
+      <button id="ru-bug" class="ru-papier" aria-label="Heures de froid">0714</button>
+      <button id="ru-menu" class="ru-papier ru-rond" aria-label="Réglages">☰</button>
+    </div>
+    <button id="ru-fleur" aria-label="La fleur"></button>
+    <div id="ru-annonce" role="status" aria-live="polite"></div>
+  </section>
+  <section id="ru-cote">
+    <div id="ru-monnaies"></div>
+    <div id="ru-etat"></div>
+    <div id="ru-panneau"></div>
+    <div id="ru-journal" role="log" aria-live="polite"></div>
+    <nav id="ru-barre"></nav>
+  </section>
+</div>
+<div id="ru-feuille" class="ru-cache" role="dialog" aria-modal="true" aria-labelledby="ru-feuille-titre"><div class="ru-feuille-carte"><div class="ru-feuille-tete"><h2 id="ru-feuille-titre"></h2><button id="ru-feuille-fermer" class="ru-papier ru-rond" aria-label="Fermer">✕</button></div><div id="ru-feuille-corps"></div><div id="ru-feuille-pied"></div></div></div>
+<div id="ru-ecran" class="ru-cache"></div>
+<div id="ru-toast" role="status" aria-live="polite"></div>
+
+<script src="../socle/garde-gl.js"></script>
+<script src="../socle/veille.js"></script>
+<script src="../socle/retour.js"></script>
+<script src="../socle/exporter.js"></script>
+<script src="../coffre/coffre.js"></script>
+<script src="../son/sortie.js"></script>
+<script src="../ciel/astronomy.min.js"></script>
+<script src="../ciel/ciel-reel.js"></script>
+<script src="../qualite/qualite.js"></script>
+<script src="../aquarelle/aquarelle.js"></script>
+
+<script src="ru-images.js"></script>
+<script src="ru-recit.js"></script>
+<script src="ru-recit-bouchon.js"></script>
+<script src="ru-moteur.js"></script>
+<script src="ru-sprites.js"></script>
+<script src="ru-vols.js"></script>
+<script src="ru-scene.js"></script>
+<script src="ru-son.js"></script>
+<script src="ru-interface.js"></script>
+<script src="ru-dieu.js"></script>
+</body>
+</html>

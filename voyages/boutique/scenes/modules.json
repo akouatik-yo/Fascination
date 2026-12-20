@@ -193,5 +193,11 @@
   "nom": "murmurations",
   "futur": true,
   "veille": "Il dort encore…"
+ },
+ {
+  "id": "ruche",
+  "nom": "Ruche",
+  "chemin": "ruche",
+  "entree": "plongee"
  }
 ]

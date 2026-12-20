@@ -15514,6 +15514,12 @@
    "lieu": "seuil",
    "nom": "Les étourneaux de fer-blanc",
    "diorama": false
+  },
+  "ruche": {
+   "ouvre": "ruche",
+   "lieu": "serre",
+   "nom": "Ruche",
+   "diorama": false
   }
  },
  "drapeaux": [

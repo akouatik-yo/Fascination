@@ -127,5 +127,9 @@
   },
   "futur:murmurations": {
     "texte": "Il dort encore… Les oiseaux de fer-blanc rêvent de voler tous ensemble."
+  },
+  "ruche": {
+    "titre": "Ruche",
+    "texte": "Une ruche de verre, vide. Elle bourdonne quand même. Colle l'oreille à la cloche : une fleur, une abeille, et le reste est une question de calendrier."
   }
 }

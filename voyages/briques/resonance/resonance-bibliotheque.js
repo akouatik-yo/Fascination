@@ -105,21 +105,8 @@
         "#EXTINF:" + Math.round(r.duration || -1) + "," + r.artist + " - " + r.name,
         r.demo ? "resonance:" + r.id : r.filename || r.name,
       );
-    const i = document.createElement("a");
-    ((i.download = (etat.listes.find((r) => r.id === etat.fileActive)?.name || "Résonance") + ".m3u8"),
-      (i.href = URL.createObjectURL(
-        new Blob(
-          [
-            n.join(`
-`),
-          ],
-          { type: "audio/x-mpegurl" },
-        ),
-      )),
-      document.body.appendChild(i),
-      i.click(),
-      i.remove(),
-      setTimeout(() => URL.revokeObjectURL(i.href), 5e3));
+    const nomListe = (etat.listes.find((r) => r.id === etat.fileActive)?.name || "Résonance") + ".m3u8";
+    window.SOCLE.exporter(n.join("\n"), nomListe, "audio/x-mpegurl");
   }
   async function lireListeM3U(fichier) {
     const i = (await fichier.text())
@@ -390,6 +377,18 @@
     return (redessiner(), !0);
   }
   window.backStudio = retourArriere;
+  // le retour (Android, languette de la boutique) : ferme d'abord la boîte de dialogue ou la feuille ouverte, puis le tiroir ou l'expérience
+  window.SOCLE.retour.ajouter(() => {
+    const d = document.querySelector("dialog[open]");
+    if (d) {
+      const f = [...d.querySelectorAll("button")].find((x) => /^(fermer|annuler|retour|ok|terminé)/i.test((x.getAttribute("aria-label") || x.textContent || "").trim()));
+      if (f) f.click(); else { try { d.close(); } catch { d.removeAttribute("open"); } }
+      return true;
+    }
+    const feuille = document.querySelector('[role="dialog"] .sheet-backdrop');
+    if (feuille) { feuille.click(); return true; }
+    return retourArriere() === true;
+  });
   window.playerCommand = (n) => {
     etat.atelier ||
       (n === "next"

@@ -506,10 +506,18 @@ void main(){
 // de la scène reste libre pour le repli Canvas 2D.
 let support = null;
 function creer(canvas) {
-  if (support === null) { const essai = document.createElement('canvas'); essai.width = essai.height = 4; support = !!creerSur(essai); }
+  if (support === null) { const essai = document.createElement('canvas'); essai.width = essai.height = 4; support = !!creerSurBrut(essai); }
   return support ? creerSur(canvas) : null;
 }
+// Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : à son retour, la chaîne est refaite
+// sur le même canevas et celle que le reste de l'application tient en main la suit (SOCLE.gardeGL, socle/garde-gl.js).
 function creerSur(canvas) {
+  let cur = creerSurBrut(canvas);
+  if (!cur || !window.SOCLE || !window.SOCLE.gardeGL) return cur;
+  window.SOCLE.gardeGL(canvas, { restaure() { try { const n = creerSurBrut(canvas); if (n) cur = n; } catch (e) { console.warn(e); } } });
+  return new Proxy({}, { get: (_, k) => cur[k], set: (_, k, v) => { cur[k] = v; return true; }, has: (_, k) => k in cur });
+}
+function creerSurBrut(canvas) {
   let gl = null;
   try { gl = canvas.getContext('webgl2', { alpha: false, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); }
   catch (e) { gl = null; }

@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07050a">
 <title>Lampe à lave</title>
+<link rel="stylesheet" href="../socle/polices.css">
 <style>
   :root {
     --fond: #07050a; --encre: #f2e9dc; --doux: rgba(242, 233, 220, .62); --verre: rgba(22, 16, 20, .58);
     --bord: rgba(242, 233, 220, .14); --accent: #ffb36a;
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Voyages Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font-family: var(--sans); overflow: hidden; }
@@ -18,7 +19,7 @@
   #scene { position: fixed; inset: 0; background: radial-gradient(60% 50% at 50% 55%, #2a1206 0%, #07050a 70%); }
   .titre { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 18px; pointer-events: none; transition: opacity .8s; }
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; }
-  .titre span { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--doux); margin-top: 3px; }
+  .titre span { display: block; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--doux); margin-top: 3px; }
   .titre { max-width: calc(100vw - 224px); }
   .titre span { line-height: 1.35; }
   .barre { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
@@ -27,9 +28,11 @@
   .rond { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
   .rond:hover, .rond:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
   .rond svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .teintes { display: flex; gap: 5px; padding: 0 4px; }
-  .teinte { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; flex: none; }
-  .teinte[aria-pressed="true"] { border-color: var(--encre); }
+  .teintes { display: flex; gap: 0; padding: 0 2px; }
+  .teinte { position: relative; width: 40px; height: 40px; flex: none; }
+  .teinte::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid transparent; background: var(--sw); transition: inset .2s; }
+  .teinte[aria-pressed="true"]::before { border-color: var(--encre); inset: 7px; }
+  .teinte:focus-visible { outline: 1px solid var(--doux); outline-offset: -4px; border-radius: 50%; }
   .sep { width: 1px; height: 22px; background: var(--bord); flex: none; }
   .panneau { position: fixed; right: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto;
     padding: 14px 16px; border-radius: 18px; background: rgba(16, 11, 14, .86); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
@@ -57,7 +60,14 @@
   body.calme .titre, body.calme .barre, body.calme .scenes { opacity: 0; }
   body.calme .barre, body.calme .scenes { pointer-events: none; }
   body.vide #scene { background: #000; }
-  @media (max-width: 420px) { .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; } .teinte { width: 20px; height: 20px; } .rond { width: 36px; height: 36px; } .barre { gap: 3px; } .scenes button { width: 42px; height: 42px; } .seg button { padding: 6px 7px; font-size: 12px; } .ligne { gap: 8px; } }
+  @media (max-width: 420px) { .titre b { font-size: 19px; } .titre span { font-size: 12px; letter-spacing: .06em; } .rond { width: 40px; height: 40px; } .barre { flex-wrap: wrap; justify-content: center; border-radius: 26px; width: max-content; } .teintes { order: -1; width: 100%; justify-content: center; } #sepCadre, .sep:first-of-type { display: none; } .barre { gap: 3px; } .scenes button { width: 42px; height: 42px; } .seg button { padding: 6px 7px; font-size: 12px; } .ligne { gap: 8px; } }
+  /* cibles tactiles d'au moins 40 px (le libellé d'une case à cocher en fait partie) */
+  .seg button, .boutons button, .ligne > button.seg { min-height: 40px; min-width: 40px; }
+  .ligne { margin: 4px 0; }
+  .ligne label { min-height: 40px; display: inline-flex; align-items: center; flex: 1 1 auto; }
+  @media (max-width: 520px) { .panneau { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 122px); max-height: calc(100vh - 210px); } }
+
+  input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
 </style>
 </head>
 <body>
@@ -97,10 +107,12 @@
   <p class="note" data-pour="nappe">La même cire, sans verre, dans une cuve large dont le fond est chauffé par des serpentins qui se promènent : les panaches partent de partout.</p>
   <p class="note" data-pour="boule">Ici la cire chaude ne monte pas : elle s’éloigne d’un cœur chaud, au centre, et la cire refroidie retombe vers lui.</p>
   <p class="note" data-pour="psyche">Des gouttes teintes, sans chaleur ni pesanteur, prises dans des anneaux de courant qui tournent en sens contraires, comme l’huile colorée des projections des années 1970. Le geste du doigt les fait tourner ; l’ambiance monte et redescend sur quelques minutes.</p>
-  <p class="note">Cire : simulation SPH de <a href="https://github.com/cesarvenzac/lava">@cesarvenzac/lava</a> (MIT). Voir NOTES.md.</p>
+  <p class="note">La cire est faite de milliers de gouttelettes qui se poussent et se collent entre elles, d’après la bibliothèque <a href="https://github.com/cesarvenzac/lava">@cesarvenzac/lava</a> (licence MIT). Les crédits complets sont dans le carnet de l’application.</p>
 </div>
 <div class="bulle" id="bulle" style="opacity:0"></div>
 
+<script src="../socle/retour.js"></script>
+<script src="../socle/exporter.js"></script>
 <script src="lave-noyau.js"></script>
 <script src="lave-wasm.js"></script>
 <script src="lave-chaud.js"></script>

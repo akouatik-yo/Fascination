@@ -107,9 +107,28 @@ function boot(){
   } catch(err){ showFallback(err); return; }
   sound = new Sound();
   // chaque goutte posée sur la feuille principale (peintre, pipette, vaporisateur) fait un « plic » dans la rivière
-  const enfiler = engine.enqueue.bind(engine);
-  engine.enqueue = function(cmd){ if(cmd && cmd.mode === 1 && Ambience.bus) Ambience.goutte(Math.min(1, (cmd.radius || 4) / 14)); if(seance.geste) seanceNoter(cmd); return enfiler(cmd); };
+  const brancherGoutte = (e) => {
+    const enfiler = e.enqueue.bind(e);
+    e.enqueue = function(cmd){ if(cmd && cmd.mode === 1 && Ambience.bus) Ambience.goutte(Math.min(1, (cmd.radius || 4) / 14)); if(seance.geste) seanceNoter(cmd); return enfiler(cmd); };
+  };
+  brancherGoutte(engine);
   engine.initSheet(sheetOptions());
+  // Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : l'eau et les pigments vivent sur la carte graphique.
+  // Quand la page se cache, on en garde une photographie (le format du travail enregistré) ; au retour du contexte, le moteur est refait et la rejoue.
+  if(window.SOCLE && window.SOCLE.gardeGL){
+    let instantane = null;
+    const garder = async () => { try { if(engine && state.hasPainted && !engine.gl.isContextLost()) instantane = await engine.saveBlob(headerMeta()); } catch(e){} };
+    document.addEventListener('visibilitychange', () => { if(document.hidden) garder(); });
+    window.SOCLE.gardeGL($('sheet'), { restaure: async () => {
+      try {
+        engine = new Engine($('sheet'), { maxUndo: IS_MOBILE ? 2 : 3, maxDim: maxDimFor() });
+        brancherGoutte(engine);
+        engine.initSheet(sheetOptions());
+        if(instantane){ const { header, arrs } = await engine.readFile(instantane); engine.restore(header, arrs); applyHeader(header); }
+        engine.resizeCanvas(); engine.wake();
+      } catch(e){ console.error(e); toast('L’image n’a pas pu être refaite : recharge la page.', null, 4000); }
+    } });
+  }
   syncSlider('water'); syncSlider('pig'); syncSlider('size'); syncSeg('seg-paper', state.paper); syncSeg('seg-qual', state.quality);
   refreshUI(); updateBead();
   $('act-chutes').addEventListener('click', openChutes);

@@ -161,7 +161,7 @@
 .cp.cp-etroit .cp-b { width: 38px; } .cp.cp-etroit .cp-temps { min-width: 70px; padding: 0 4px; } .cp.cp-etroit .cp-b.cp-large { display: none; }
 .cp .cp-b.cp-lire { background: var(--cp-accent); color: #1a1208; width: 46px; border-radius: 50%; }
 .cp-temps { flex: none; min-width: 88px; padding: 0 8px; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--cp-encre); line-height: 1.1; text-align: left; }
-.cp-temps small { display: block; font-size: 10.5px; color: var(--cp-doux); }
+.cp-temps small { display: block; font-size: 12px; color: var(--cp-doux); }
 .cp-espace { flex: 1; min-width: 4px; }
 .cp-corps { position: relative; flex: 1; min-height: 0; display: flex; }
 .cp-frise { flex: 1; min-width: 0; position: relative; }
@@ -189,7 +189,7 @@
 .cp-dlg .cp-l output { min-width: 58px; text-align: right; font-size: 12.5px; color: var(--cp-doux); font-variant-numeric: tabular-nums; }
 .cp-dlg input[type=range] { flex: 1; min-width: 80px; accent-color: var(--cp-accent); height: 28px; }
 .cp-dlg input[type=text], .cp-dlg input[type=number] { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--cp-encre); background: rgba(255,255,255,.07); border: 1px solid var(--cp-bord); border-radius: 10px; padding: 9px 10px; }
-.cp-dlg textarea { width: 100%; height: 120px; font: 11px ui-monospace, monospace; color: var(--cp-encre); background: rgba(255,255,255,.06); border: 1px solid var(--cp-bord); border-radius: 10px; }
+.cp-dlg textarea { width: 100%; height: 120px; font: 12px ui-monospace, monospace; color: var(--cp-encre); background: rgba(255,255,255,.06); border: 1px solid var(--cp-bord); border-radius: 10px; }
 .cp-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--cp-bord); border-radius: 12px; overflow: hidden; }
 .cp .cp-seg button { padding: 8px 10px; font-size: 13px; min-height: 38px; color: var(--cp-doux); }
 .cp .cp-seg button[aria-pressed="true"] { background: rgba(255,255,255,.15); color: var(--cp-encre); }
@@ -205,13 +205,13 @@
 .cp-lv-l { display: flex; align-items: center; gap: 8px; padding: 5px 8px; min-height: 52px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: pointer; }
 .cp-lv-l[aria-selected="true"] { background: rgba(255,196,107,.1); }
 .cp-lv-l.cp-encours { box-shadow: inset 3px 0 0 #ff6b4a; background: rgba(255,107,74,.07); }
-.cp-lv-n { flex: none; width: 24px; text-align: right; color: var(--cp-doux); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cp-lv-n { flex: none; width: 24px; text-align: right; color: var(--cp-doux); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cp-lv-t { flex: none; width: 58px; font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1.15; }
-.cp-lv-t small { display: block; font-size: 10px; color: var(--cp-doux); }
+.cp-lv-t small { display: block; font-size: 12px; color: var(--cp-doux); }
 .cp-lv-c { flex: none; width: 34px; height: 34px; border-radius: 9px; background: #05070d; border: 1px solid rgba(255,255,255,.18); }
 .cp-lv-x { flex: 1; min-width: 0; }
 .cp-lv-x b { display: block; font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-lv-x small { display: block; font-size: 11px; color: var(--cp-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-lv-x small { display: block; font-size: 12px; color: var(--cp-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp .cp-lv-l > .cp-b { width: 40px; height: 40px; color: var(--cp-encre); }
 .cp-lv-reg { padding: 4px 8px 10px 40px; border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(255,196,107,.05); }
 .cp-lv-reg .cp-l { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
@@ -354,8 +354,9 @@
     function nouveau(titre) { importer({ titre: titre || 'Nouveau programme', elements: [] }); }
     function telecharger(nom) {
       const j = JSON.stringify(exporter(), null, 1), b = new Blob([j], { type: 'application/json' }), u = URL.createObjectURL(b);
-      const a = document.createElement('a'); a.href = u; a.download = (nom || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.json';
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+      const fichier = (nom || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.json';
+      if (window.SOCLE && window.SOCLE.exporter) { window.SOCLE.exporter(j, fichier, 'application/json'); URL.revokeObjectURL(u); }
+      else { const a = document.createElement('a'); a.href = u; a.download = fichier; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
       return j.length;
     }
     function ouvrirFichier() {
@@ -1578,8 +1579,9 @@
     }
     function telechargerHTML(o) {
       const c = copieHTML(o), b = new Blob([c.html], { type: 'text/html;charset=utf-8' }), u = URL.createObjectURL(b);
-      const a = document.createElement('a'); a.href = u; a.download = ((o && o.nom) || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html';
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      const fichier = ((o && o.nom) || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html';
+      if (window.SOCLE && window.SOCLE.exporter) { window.SOCLE.exporter(c.html, fichier, 'text/html'); URL.revokeObjectURL(u); }
+      else { const a = document.createElement('a'); a.href = u; a.download = fichier; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
       return { taille: c.html.length, avecMusique: c.avecMusique, autonome: c.autonome };
     }
     function dlgCopieHTML() {

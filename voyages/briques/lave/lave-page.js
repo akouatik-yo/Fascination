@@ -23,7 +23,7 @@
   for (const [id, p] of Object.entries(window.LAVE.PALETTES)) {
     const b = document.createElement('button');
     b.className = 'teinte'; b.dataset.v = id; b.title = p.nom + ' — ' + p.sous; b.setAttribute('aria-label', p.nom);
-    b.style.background = `radial-gradient(circle at 35% 35%, ${p.swatch[0]}, ${p.swatch[1]})`;
+    b.style.setProperty('--sw', `radial-gradient(circle at 35% 35%, ${p.swatch[0]}, ${p.swatch[1]})`);
     b.onclick = () => regler({ palette: id });
     teintes.appendChild(b);
   }
@@ -75,15 +75,12 @@
   // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
   async function photographier() {
     try {
-      const c = await m.photo(); if (!c) { signaler('Pas encore prête : réessayez dans un instant'); return; }
+      const c = await m.photo(); if (!c) { signaler('Pas encore prête : réessaie dans un instant'); return; }
       const d = new Date(), z = (n) => String(n).padStart(2, '0');
       const nom = 'voyages-lave-' + r.scene + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
       c.toBlob((b) => {
         if (!b) { signaler('Impossible de créer l’image'); return; }
-        const u = URL.createObjectURL(b), a = document.createElement('a');
-        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(u), 30000);
-        signaler('Image enregistrée');
+        SOCLE.exporter(b, nom, 'image/png', { message: false }).then((ok) => { if (ok) signaler('Image enregistrée'); });
       }, 'image/png');
     } catch (e) { signaler('Impossible de créer l’image'); }
   }
@@ -168,4 +165,6 @@
       regler({ scene: ids[i] }); $('scenes').querySelector('[data-v="' + ids[i] + '"]').focus();
     }
   });
+  // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert
+  SOCLE.retour.ajouter(() => { const p = $('panneau'); if (p && !p.hidden) { p.hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); return true; } return false; });
 })();

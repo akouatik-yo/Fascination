@@ -129,7 +129,15 @@ void main(){
   };
 
   // creer(canevas?) : renvoie la chaîne, ou null sans WebGL 2 (la vision dessine alors directement en 2D)
+  // Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : à son retour, la chaîne est refaite
+  // sur le même canevas et celle que le reste de l'application tient en main la suit (SOCLE.gardeGL, socle/garde-gl.js).
   function creer(canvas = document.createElement("canvas")) {
+    let cur = creerBrut(canvas);
+    if (!cur || !window.SOCLE || !window.SOCLE.gardeGL) return cur;
+    window.SOCLE.gardeGL(canvas, { restaure() { try { const n = creerBrut(canvas); if (n) cur = n; } catch (e) { console.warn(e); } } });
+    return new Proxy({}, { get: (_, k) => cur[k], set: (_, k, v) => { cur[k] = v; return true; }, has: (_, k) => k in cur });
+  }
+  function creerBrut(canvas) {
     let gl = null;
     try {
       gl = canvas.getContext("webgl2", { alpha: false, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: false });

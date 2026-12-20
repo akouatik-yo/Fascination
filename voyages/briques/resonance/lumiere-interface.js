@@ -839,7 +839,7 @@ function Help({ credits, exportFiles }) {
         h("p", null, "Dans Spectacles, les deux salles proposent chacune neuf spectacles. Pour les seize productions à projecteurs, le bouton « Décor » passe au rendu volumétrique si WebGL est disponible. « Capturer » enregistre une adaptation de l’instant dans les scènes sans quitter le spectacle. Les deux théâtres graphiques utilisent leur dessin d’origine."),
         h("h3", null, "1. Installer une source"),
         h("p", null, "Ouvre le nom de scène puis « Nouvelle scène ». Choisis Concert ou Club. Touche « Ajouter un appareil », son modèle puis sa position dans le décor. Pour un montage automatique, choisis « Au sol » ou « En hauteur »."),
-        h("p", null, "Faites glisser le boîtier pour le déplacer. Glisse ailleurs pour viser. La mire affiche les repères. La liste permet de sélectionner deux appareils très proches. Les flèches du haut annulent ou rétablissent le dernier geste."),
+        h("p", null, "Fais glisser le boîtier pour le déplacer. Glisse ailleurs pour viser. La mire affiche les repères. La liste permet de sélectionner deux appareils très proches. Les flèches du haut annulent ou rétablissent le dernier geste."),
         h("h3", null, "2. Écrire au laser"),
         h("p", null, "Sélectionne un laser, puis « Texte ». Colle un message, même sur plusieurs lignes. Le visage ouvre les emojis intégrés. Règle la taille, la couleur et la vitesse. Pour voir la pointe écrire le message, réduis « Persistance » dans les réglages du laser."),
         h("h3", null, "3. Organiser les groupes"),

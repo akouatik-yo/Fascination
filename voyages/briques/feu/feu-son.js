@@ -108,7 +108,7 @@
   }
   Souffle.prototype.demarrer = async function () {
     const md = navigator.mediaDevices;
-    if (!md || !md.getUserMedia) return { ok: false, erreur: 'Micro indisponible ici. Le geste « Souffler » reste à votre disposition.' };
+    if (!md || !md.getUserMedia) return { ok: false, erreur: 'Micro indisponible ici. Le geste « Souffler » reste disponible.' };
     try {
       const flux = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
       const A = AC(); if (!A) { flux.getTracks().forEach((t) => t.stop()); return { ok: false, erreur: 'Pas de Web Audio sur ce navigateur.' }; }
@@ -122,8 +122,8 @@
     } catch (e) {
       this.arreter();
       const n = e && e.name;
-      if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return { ok: false, erreur: 'Micro refusé. Le geste « Souffler » reste à votre disposition.' };
-      return { ok: false, erreur: 'Impossible d’ouvrir le micro. Le geste « Souffler » reste à votre disposition.' };
+      if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return { ok: false, erreur: 'Micro refusé. Le geste « Souffler » reste disponible.' };
+      return { ok: false, erreur: 'Impossible d’ouvrir le micro. Le geste « Souffler » reste disponible.' };
     }
   };
   Souffle.prototype.niveau = function (dt) {

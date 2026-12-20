@@ -203,10 +203,7 @@
       const nom = 'voyages-artifice-' + ({ spectacle: 'spectacle', magasin: 'magasin', bac: 'bac-a-sable', compositeur: 'compositeur', regie: 'regie' }[espace] || 'scene') + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
       c.toBlob((b) => {
         if (!b) { bulle('Impossible de créer l’image'); return; }
-        const u = URL.createObjectURL(b), a = document.createElement('a');
-        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(u), 30000);
-        bulle('Image enregistrée');
+        SOCLE.exporter(b, nom, 'image/png', { message: false }).then((ok) => { if (ok) bulle('Image enregistrée'); });
       }, 'image/png');
     } catch (e) { bulle('Impossible de créer l’image'); }
   }
@@ -657,4 +654,11 @@
   if (AC.comp.embarque() && !e0) { allerA('compositeur'); const em = AC.comp.embarque().embarque || {}; if (em.lecture !== false) setTimeout(() => { AC.plein(true); bulle('« ' + AC.comp.programme.titre + ' » — touche l’écran pour les commandes'); }, 400); }
   if (M.etat().mode !== 'gl') bulle('Rendu simplifié : ce navigateur n’offre pas WebGL2');
   window.__artifice = { M, AB, V, AC, AR, allerA, choisir, essai, ouvrirFiche, fermerFiche, exemple, poserAuBac, espace: () => espace, cfg, ouvrirMagasin, remplirGrille };
+  // le retour (Android, languette de la boutique) ferme d'abord ce qui est ouvert, puis revient au spectacle
+  SOCLE.retour.ajouter(() => {
+    if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return true; }
+    if (!$('menuFlottant').hidden) { fermerMenu(); return true; }
+    if (espace !== 'spectacle') { allerA('spectacle'); return true; }
+    return false;
+  });
 })();

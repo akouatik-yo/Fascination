@@ -1,6 +1,6 @@
 #!/bin/sh
 # Voyages — briques/lave · construit le module wasm depuis lave-sph.c, puis lave-wasm.js (le module en base64),
-# puis lampe-a-lave-autonome.html (index.html, ses scripts mis en ligne).
+# puis lampe-a-lave-autonome.html (par construire.mjs : index.html, polices du socle et scripts mis en ligne).
 # Outils : clang et wasm-ld (LLVM 18 ; Apache-2.0 avec exception LLVM), Node pour l'encodage et l'assemblage.
 # Aucune bibliothèque C, aucun paquet npm. Le résultat ne dépend que des sources et de la version de clang.
 set -e
@@ -19,9 +19,6 @@ const tete = "/* Voyages — briques/lave · le cœur SPH en WebAssembly SIMD ("
   " * Portage de @cesarvenzac/lava 1.0.0 (MIT, (c) 2026 César Venzac) : voir LICENCE-lava-MIT.txt. */\n";
 fs.writeFileSync("lave-wasm.js", tete + "window.LAVE_WASM = \"" + b.toString("base64") + "\";\n");
 console.log("lave-wasm.js : " + b.length + " octets de wasm");
-// le fichier autonome : chaque <script src> d'index.html remplacé par son contenu
-let html = fs.readFileSync("index.html", "utf8");
-html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, f) => "<script>\n" + fs.readFileSync(f, "utf8").replace(/<\/script/gi, "<\\/script") + "\n</script>");
-fs.writeFileSync("lampe-a-lave-autonome.html", html);
-console.log("lampe-a-lave-autonome.html : " + Buffer.byteLength(html) + " octets");
 JS
+# le fichier autonome (polices du socle, scripts en ligne) : construire.mjs
+node construire.mjs

@@ -1438,17 +1438,7 @@ SOFTWARE.
     });
     const l = `<!doctype html>
 ${i.outerHTML}`;
-    const s = new Blob([l], {
-      type: "text/html;charset=utf-8",
-    });
-    const m = URL.createObjectURL(s);
-    const r = document.createElement("a");
-    r.href = m;
-    r.download = "sillage-visualiseur-sonore.html";
-    document.body.appendChild(r);
-    r.click();
-    r.remove();
-    setTimeout(() => URL.revokeObjectURL(m), 3000);
+    window.SOCLE.exporter(new Blob([l], { type: "text/html;charset=utf-8" }), "sillage-visualiseur-sonore.html", "text/html");
   }
 
   // exporté pour les autres fichiers de Sillage

@@ -115,7 +115,7 @@ function LaserStudio({ studio: s }) {
                 h(Parameters, { r: r, change: change, strobe: false, custom: true }),
                 h("p", { className: "hint inspector-block" }, pattern
                     ? LASER_PATTERNS[index].transform
-                    : 'Les contours des lettres et des emojis sont balayés sans trait de liaison. Déplace la source ou faites glisser le dessin.')),
+                    : 'Les contours des lettres et des emojis sont balayés sans trait de liaison. Déplace la source ou fais glisser le dessin.')),
             h("div", { className: "inspector-foot actions" }, existing ? (h(Fragment, null,
                 h(IconBtn, { label: "Ajouter un autre laser", onClick: () => s.pick('laser_sim', r.mount, r) },
                     h(Plus, null)),

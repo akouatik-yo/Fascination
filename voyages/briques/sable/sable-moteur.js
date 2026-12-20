@@ -441,6 +441,11 @@
     hote.appendChild(canvas);
     let rendu = null, repli = null, detruit = false, raf = 0;
     try { rendu = Rendu(canvas); } catch (e) { rendu = null; window.__sableErreur = String(e && e.message || e); }
+    // Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : on recrée tout le rendu et on rejoue la dernière image
+    if (rendu && window.SOCLE && window.SOCLE.gardeGL) {
+      window.SOCLE.gardeGL(canvas, { perdu() { /* la boucle saute les images tant que le contexte est perdu */ },
+        restaure() { try { rendu = Rendu(canvas); if (derniere) rendu.champ(derniere); } catch (e) { rendu = null; window.__sableErreur = String(e && e.message || e); } } });
+    }
     const automate = !!navigator.webdriver;
 
     // les images de la simulation

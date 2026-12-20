@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cssInline } from '../socle/fabriquer-inline.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const lire = (f) => readFileSync(join(ICI, f), 'utf8');
@@ -15,7 +16,7 @@ const echapperStyle = (t) => t.replace(/<\/style/gi, '<\\/style');
 export function construire() {
   let page = lire('index.html');
   // 1. feuilles de style, en ligne (celles de Lumière et de Sillage sont circonscrites sous leur conteneur)
-  page = page.replace(/ *<link rel="stylesheet" href="([^"]+)" \/>\n?/g, (_m, fichier) => `    <style>\n${echapperStyle(lire(fichier))}\n    </style>\n`);
+  page = page.replace(/ *<link rel="stylesheet" href="([^"]+)" \/>\n?/g, (_m, fichier) => `    <style>\n${echapperStyle(fichier === '../socle/polices.css' ? cssInline().replace(/\/\*[^]*?\*\//g, '') : lire(fichier))}\n    </style>\n`);
   // 2. scripts : dans l'ordre de index.html, en ligne
   const scripts = [...page.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   const enLigne = scripts.map((f) => `<script>/* ${f} */\n${echapperScript(lire(f))}\n</script>`).join('\n');

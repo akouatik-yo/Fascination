@@ -165,7 +165,7 @@ function Inspector({ studio: s }) {
                 h("button", { className: 'btn plain full' + (s.guides ? ' highlighted' : ''), onClick: () => s.setGuides(!s.guides) },
                     h(Crosshair, null),
                     s.guides ? 'Masquer les repères' : 'Placer et orienter'),
-                h("p", { className: "hint" }, "Faites glisser la source pour la déplacer, ou glisse ailleurs pour viser."))),
+                h("p", { className: "hint" }, "Fais glisser la source pour la déplacer, ou glisse ailleurs pour viser."))),
         h("div", { className: "inspector-foot" },
             h("button", { className: "subtle", onClick: s.duplicate },
                 h(Copy, null),

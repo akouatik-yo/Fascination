@@ -88,7 +88,7 @@
   [data-sillage-racine],
 [data-sillage-racine] {
     --font-sans:
-      ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+      "Voyages Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
       "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     --font-mono:
       ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
@@ -1871,37 +1871,37 @@
     line-height: var(--tw-leading, var(--text-xs--line-height));
   }
   [data-sillage-racine] .text-\[6\.5px\] {
-    font-size: 6.5px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[6px\] {
-    font-size: 6px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[7\.5px\] {
-    font-size: 7.5px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[7px\] {
-    font-size: 7px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[8\.5px\] {
-    font-size: 8.5px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[8px\] {
-    font-size: 8px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[9\.5px\] {
-    font-size: 9.5px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[9px\] {
-    font-size: 9px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[10\.5px\] {
-    font-size: 10.5px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[10px\] {
-    font-size: 10px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[11px\] {
-    font-size: 11px;
+    font-size: 12px;
   }
   [data-sillage-racine] .text-\[18px\] {
     font-size: 18px;
@@ -2976,7 +2976,7 @@
       padding-bottom: calc(var(--spacing) * 5);
     }
     [data-sillage-racine] .sm\:text-\[11px\] {
-      font-size: 11px;
+      font-size: 12px;
     }
     [data-sillage-racine] .sm\:text-\[12px\] {
       font-size: 12px;
@@ -3169,7 +3169,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 10px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
   transition:
     color 0.22s,
@@ -3207,13 +3207,13 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   margin: 0 0 9px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 [data-sillage-racine] .guide-copy {
   color: #dfe4d778;
   margin: 0;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.8;
 }
 [data-sillage-racine] .sheet-backdrop {
@@ -3409,7 +3409,7 @@
   color: #9badae;
   text-transform: uppercase;
   letter-spacing: 2px;
-  font-size: 9px;
+  font-size: 12px;
 }
 [data-sillage-racine] .controls dialog {
   color: #eef3ed;
@@ -3449,7 +3449,7 @@
 [data-sillage-racine] .controls h3 {
   color: #ffbb86;
   margin: 22px 0 10px;
-  font-size: 11px;
+  font-size: 12px;
 }
 [data-sillage-racine] .controls p {
   color: #abc2be;
@@ -3523,7 +3523,7 @@
   width: 6.667%;
   height: 100%;
   padding-bottom: 8px;
-  font-size: 11px;
+  font-size: 12px;
   position: absolute;
   box-shadow: inset 0 -5px #9ea6a2;
 }
@@ -3551,7 +3551,7 @@
 [data-sillage-racine] #stage-view .stagebar :is(select, label, span),
 [data-sillage-racine] .app-shell > header button span,
 [data-sillage-racine] .app-shell > header nav button {
-  font-size: 10px;
+  font-size: 12px;
 }
 [data-sillage-racine] .app-shell > header nav {
   position: static;
@@ -3582,7 +3582,7 @@
   display: none;
 }
 [data-sillage-racine] .layout > div:first-child > div.h-\[48px\] :is(span, p) {
-  font-size: 11px;
+  font-size: 12px;
 }
 [data-sillage-racine] .inspector :is(p, button, span, div)[class*="text-["][class*="px]"] {
   font-size: max(11px, 0.7rem);
@@ -3625,7 +3625,7 @@
 @media (max-width: 760px), (max-width: 1100px) and (min-width: 1024px) {
   [data-sillage-racine] .controls {
     gap: 3px;
-    font-size: 11px;
+    font-size: 12px;
   }
   [data-sillage-racine] .controls button {
     min-width: 32px;
@@ -3652,7 +3652,7 @@
   }
   [data-sillage-racine] .switches {
     gap: 3px;
-    font-size: 10px;
+    font-size: 12px;
   }
   [data-sillage-racine] .switches button,
 [data-sillage-racine] .switches select {
@@ -3670,7 +3670,7 @@
     justify-content: flex-end;
   }
   [data-sillage-racine] #stage-view .stage-hint {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 @media (max-height: 570px) {

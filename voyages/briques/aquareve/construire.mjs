@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
 import { gzipSync } from 'node:zlib';
+import { cssInline } from '../socle/fabriquer-inline.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const lire = (f) => readFileSync(join(ICI, f), 'utf8');
@@ -36,7 +37,7 @@ export function assembler() {
   if (doublons.length) throw new Error('scripts cités deux fois : ' + doublons.join(', '));
   let page = lire('index.html');
   page = page.replace(STYLE, () => ''); // les feuilles passent dans un seul <style>, avant </head>
-  const styles = feuilles.map((f) => lire(f).replace(/<\/style/gi, '<\\/style')).join('\n');
+  const styles = feuilles.map((f) => (f === '../socle/polices.css' ? cssInline().replace(/\/\*[^]*?\*\//g, '') : lire(f)).replace(/<\/style/gi, '<\\/style')).join('\n');
   page = page.replace('</head>', () => '<style>\n' + styles + '\n</style>\n</head>');
   page = page.replace(SCRIPT, () => '');
   const avertissements = [];

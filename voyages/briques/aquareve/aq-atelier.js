@@ -301,6 +301,13 @@ function updateDiag(){
 }
 function openNotes(){ const vide = !state.opened || !state.hasPainted; $('diag').hidden = vide; $('diag').previousElementSibling.hidden = vide; $('notes-bg').classList.remove('hidden'); closeMenus(); sound.unlock(); sound.tick(); updateDiag(); }
 function closeNotes(){ $('notes-bg').classList.add('hidden'); }
+// le retour (Android, languette de la boutique) ferme d'abord la fenêtre, les chutes ou le menu ouvert
+if(window.SOCLE && window.SOCLE.retour) window.SOCLE.retour.ajouter(() => {
+  if(!$('notes-bg').classList.contains('hidden')){ closeNotes(); return true; }
+  if(typeof chutes !== 'undefined' && chutes.open){ closeChutes(); return true; }
+  if(!$('atelier').classList.contains('hidden')){ closeMenus(); return true; }
+  return false;
+});
 $('act-notes').addEventListener('click', openNotes);
 $('notes-x').addEventListener('click', closeNotes); $('notes-ok').addEventListener('click', closeNotes);
 $('notes-bg').addEventListener('click', e => { if(e.target === $('notes-bg')) closeNotes(); });
@@ -341,8 +348,7 @@ async function enregistrerAutonome(){
   if(!html){ toast('Assemblage du fichier autonome…', null, 1400); html = await chargerSources() || await enLigneDepuisSources(); }
   if(!html){ toast('Sources non assemblées : lance « node construire.mjs », ou ouvre aquareve-autonome.html.', null, 4200); return; }
   const dl = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(dl); a.download = 'Aquareve.html';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  download(dl, 'Aquareve.html');
   toast('HTML autonome enregistré (' + (dl.size / 1048576).toFixed(1).replace('.', ',') + ' Mo, il redémarre sur le carnet).', null, 2600);
 }
 $('notes-save').addEventListener('click', enregistrerAutonome);
@@ -360,6 +366,7 @@ $('toast-ok').addEventListener('click', () => { const cb = toastCb; toastCb = nu
 $('toast-no').addEventListener('click', () => { toastCb = null; $('toast').classList.remove('show'); });
 function ask(msg, cb){ toast(msg, cb); }
 function download(blob, name){
+  if(window.SOCLE && window.SOCLE.exporter){ window.SOCLE.exporter(blob, name); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

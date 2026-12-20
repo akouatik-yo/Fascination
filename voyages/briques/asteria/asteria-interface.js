@@ -1853,6 +1853,14 @@ function changer(cle) {
 }
 function demarrer() {
   rendre(h(Console, {}), document.getElementById("root"));
+  // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert, puis sort de la contemplation
+  if (window.SOCLE && window.SOCLE.retour) {
+    window.SOCLE.retour.ajouter(() => {
+      if (etat.panneau) { changer("panneau")(""); return true; }
+      if (etat.contemplation) { changer("contemplation")(false); return true; }
+      return false;
+    });
+  }
   try {
     etat.moteur = creerMoteur(document.querySelector("#stage"), changer("sortie"), () => changer("contemplation")(false));
     // réglages mémorisés

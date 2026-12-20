@@ -10,19 +10,19 @@
   if (prm.get('q')) r.qualite = prm.get('q');
 
   const SCENES = {
-    foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glissez une bûche pour découvrir les braises qui couvaient dessous, touchez-la pour la retourner, ajoutez du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
+    foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glisse une bûche pour découvrir les braises qui couvaient dessous, touche-la pour la retourner, ajoutez du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
     front: { titre: 'Front de feu', sous: 'toute la largeur, sur le noir', voir: 'Un front de flammes qui court sur tout le bas de l’écran, sur fond noir', note: 'Sept foyers mobiles s’intensifient, se creusent et fusionnent d’un bord à l’autre. Chaque outil agit à l’endroit visé.' },
     boule: { titre: 'Boule de feu', sous: 'une coquille de flammes en volume', voir: 'Une boule de feu qui bout et lance des flammes dans toutes les directions, sur fond noir', note: 'Sans pesanteur : l’air chaud fuit le cœur dans toutes les directions. Chaque réaction part dans la direction locale des flammes, même sous la boule.' },
   };
   const OUT = {
-    souffle: 'Souffler · glissez sur le feu pour l’attiser et le coucher',
-    eau: 'Eau · visez puis lâchez : la flamme recule, la vapeur monte',
-    essence: 'Essence · visez puis lâchez : une flambée brève qui court',
+    souffle: 'Souffler · glisse sur le feu pour l’attiser et le coucher',
+    eau: 'Eau · vise puis lâche : la flamme recule, la vapeur monte',
+    essence: 'Essence · vise puis lâche : une flambée brève qui court',
     petard: 'Pétard · la mèche grésille, puis il éclate',
     sels: 'Sels · chaque élément colore la flamme de ses raies',
     lycopode: 'Lycopode · un nuage de spores qui s’embrase en anneau',
     comete: 'Comète · un cœur de magnésium blanc qui sème des étincelles',
-    buches: 'Bûches · glissez pour déplacer, touchez pour retourner',
+    buches: 'Bûches · glisse pour déplacer, touche pour retourner',
   };
   if (!SCENES[r.scene]) r.scene = 'foyer';
 
@@ -56,14 +56,14 @@
       const b = document.createElement('button');
       b.className = 'bouton'; b.setAttribute('aria-pressed', String(micActif));
       b.innerHTML = '<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/></svg>' + (micActif ? 'Micro actif' : 'Souffler au micro');
-      b.title = 'Soufflez vers l’appareil : la flamme se couche. Le navigateur demande d’abord l’autorisation.';
+      b.title = 'Souffle vers l’appareil : la flamme se couche. Le navigateur te demande d’abord l’autorisation du micro.';
       b.onclick = async () => {
         if (micActif) { await m.souffleMicro(false); micActif = false; montrerCtx(); return; }
         b.disabled = true;
         const res = await m.souffleMicro(true, window.FEU_SON && window.FEU_SON.Souffle);
         b.disabled = false;
         micActif = !!res.actif; montrerCtx();
-        if (!res.actif && res.erreur) dire(res.erreur, 4500); else if (res.actif) dire('Soufflez doucement vers l’appareil.', 2500);
+        if (!res.actif && res.erreur) dire(res.erreur, 4500); else if (res.actif) dire('Souffle doucement vers l’appareil.', 2500);
       };
       ajout(b);
     } else if (r.outil === 'buches' && r.scene === 'foyer') {
@@ -119,15 +119,12 @@
   // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
   async function photographier() {
     try {
-      const c = await m.photo(); if (!c) { dire('Pas encore prête : réessayez dans un instant'); return; }
+      const c = await m.photo(); if (!c) { dire('Pas encore prête : réessaie dans un instant'); return; }
       const d = new Date(), z = (n) => String(n).padStart(2, '0');
       const nom = 'voyages-feu-' + r.scene + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
       c.toBlob((b) => {
         if (!b) { dire('Impossible de créer l’image'); return; }
-        const u = URL.createObjectURL(b), a = document.createElement('a');
-        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(u), 30000);
-        dire('Image enregistrée', 2600);
+        SOCLE.exporter(b, nom, 'image/png', { message: false }).then((ok) => { if (ok) dire('Image enregistrée', 2600); });
       }, 'image/png');
     } catch (e) { dire('Impossible de créer l’image'); }
   }
@@ -177,4 +174,6 @@
       regler({ scene: ids[i] }); $('scenes').querySelector('[data-v="' + ids[i] + '"]').focus();
     }
   });
+  // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert
+  SOCLE.retour.ajouter(() => { const p = $('panneau'); if (p && !p.hidden) { p.hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); return true; } return false; });
 })();

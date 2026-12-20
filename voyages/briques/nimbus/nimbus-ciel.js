@@ -3019,6 +3019,14 @@ class SkyRenderer {
     this.frameIndex = 0;
     this.previous = null;
     this.init();
+    // Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : tout ce qui vit côté carte graphique est recréé à son retour
+    if (window.SOCLE && window.SOCLE.gardeGL) window.SOCLE.gardeGL(canvas, { restaure: () => this.restaurer() });
+  }
+
+  restaurer() {
+    for (const k of ['range','special','cotton','lastBank','cloudPass','volume','buffers','polar','forest']) this[k] = null;
+    this.pauseKey = null;
+    this.init();
   }
 
   compile(type, src) {
@@ -3245,7 +3253,7 @@ class SkyRenderer {
 
   render(st) {
     const gl=this.gl;
-    if(gl.isContextLost()) throw Error('Contexte WebGL perdu');
+    if(gl.isContextLost()) return;   // la garde du socle refait les ressources au retour du contexte
     const old=this.previous;
     st.clouds=(st.hCode && st.hCov>0.008)||(st.mCode && st.mCov>0.008)||(st.lCode && st.lCov>0.008)||st.heroStr>0.02;
     if(!app.playing && !app.scrubbing && old){
@@ -4842,7 +4850,7 @@ function renderEphemerisCard() {
       <div class="ephem-row"><span>Coucher</span><b>${ms}</b></div>
       <div class="ephem-row"><span>Phase</span><b>${pct} %</b></div>
     </div>
-    <div style="grid-column:1/-1;font-size:11px;color:var(--muted);text-align:center">${moonPhaseName(e.moonPhaseNoon)} à midi · Heures locales</div>
+    <div style="grid-column:1/-1;font-size:12px;color:var(--muted);text-align:center">${moonPhaseName(e.moonPhaseNoon)} à midi · Heures locales</div>
   `;
 
   // Key moment chips
@@ -5517,11 +5525,7 @@ function toggleDrawer(force,name='scenes') {
 function saveBlob(blob,name) {
   if(blob&&window.NimbusFiles){const reader=new FileReader();reader.onload=()=>NimbusFiles.exportData(reader.result.split(',')[1],blob.type==='image/png');reader.readAsDataURL(blob);return}
   if(!blob){showToast('Impossible de créer le fichier.');return;}
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');
-  link.href=url;link.download=name;
-  document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  SOCLE.exporter(blob,name,blob.type||undefined);
 }
 
 function exportSky(){

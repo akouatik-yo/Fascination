@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060406">
 <title>Le feu</title>
+<link rel="stylesheet" href="../socle/polices.css">
 <style>
   :root {
     --fond: #060406; --encre: #f4eadf; --doux: rgba(244, 234, 223, .64); --verre: rgba(20, 13, 11, .6);
     --bord: rgba(244, 234, 223, .14); --accent: #ffad5c;
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Voyages Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font-family: var(--sans); overflow: hidden; }
@@ -20,7 +21,7 @@
   svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .titre { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 284px); pointer-events: none; transition: opacity .8s; }
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
-  .titre span { display: block; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
+  .titre span { display: block; font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
   .haut { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 6px; transition: opacity .8s; }
   .pilule { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
   .pilule > button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
@@ -46,7 +47,7 @@
   .panneau { position: fixed; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 58px); width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 210px); overflow: auto;
     padding: 14px 16px; border-radius: 18px; background: rgba(16, 10, 9, .88); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
   .panneau h2 { font: 400 17px var(--serif); margin: 0 0 8px; }
-  .panneau h3 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); font-weight: 500; margin: 14px 0 4px; }
+  .panneau h3 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); font-weight: 500; margin: 14px 0 4px; }
   .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 9px 0; }
   .ligne label { color: var(--doux); flex: none; }
   .ligne output { font-size: 12px; color: var(--doux); min-width: 64px; text-align: right; }
@@ -64,7 +65,7 @@
   body.calme .titre, body.calme .haut, body.calme .bas { opacity: 0; }
   body.calme .haut, body.calme .bas { pointer-events: none; }
   @media (max-width: 420px) {
-    .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; }
+    .titre b { font-size: 19px; } .titre span { font-size: 12px; letter-spacing: .1em; }
     .titre { max-width: calc(100vw - 270px); }
     .pilule > button { width: 42px; height: 42px; }
     .outils button { width: 42px; height: 42px; }
@@ -72,6 +73,13 @@
     .ctx .bouton { padding: 0 12px; font-size: 13px; }
   }
   @media (max-width: 360px) { .outils button { width: 38px; height: 40px; } .titre { max-width: calc(100vw - 254px); } }
+  /* cibles tactiles d'au moins 40 px (le libellé d'une case à cocher en fait partie) */
+  .seg button, .boutons button, .ligne > button.seg { min-height: 40px; min-width: 40px; }
+  .ligne { margin: 4px 0; }
+  .ligne label { min-height: 40px; display: inline-flex; align-items: center; flex: 1 1 auto; }
+  @media (max-width: 520px) { .panneau { max-height: calc(100vh - 230px); } }
+
+  input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
 </style>
 </head>
 <body>
@@ -119,10 +127,12 @@
   <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="haute">fin</button></div></div>
   <div class="boutons"><button id="bPause">Pause</button><button id="bPlein">Plein écran</button><button id="bRecom">Rallumer</button></div>
   <p class="note" id="nScene"></p>
-  <p class="note">Un fluide simulé sur la carte graphique : l’air chaud monte et tourbillonne, le bois libère des gaz qui brûlent au contact de l’air, la suie chauffée luit selon la loi de Planck, la base des flammes bleuit. Chaque sel colore la flamme de ses propres raies. Tout est calculé sur l’appareil, sans réseau. Voir NOTES.md pour les crédits.</p>
+  <p class="note">Le feu est un fluide calculé en direct par la carte graphique : l’air chaud monte et tourbillonne, le bois libère des gaz qui brûlent au contact de l’air, la suie chauffée rougeoie comme un métal porté au rouge, et la base des flammes bleuit. Chaque sel colore la flamme à sa façon. Tout se passe sur ton appareil, sans connexion. Les crédits complets sont dans le carnet de l’application.</p>
 </div>
 <div class="bulle" id="bulle" style="opacity:0"></div>
 
+<script src="../socle/retour.js"></script>
+<script src="../socle/exporter.js"></script>
 <script src="feu-spectre.js"></script>
 <script src="feu-glsl.js"></script>
 <script src="feu-son.js"></script>

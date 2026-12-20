@@ -31,6 +31,7 @@ SOFTWARE.
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#e9e2d5">
 <title>Aquarêve</title>
+<link rel="stylesheet" href="../socle/polices.css">
 <link rel="stylesheet" href="aquareve-images.css">
 <link rel="stylesheet" href="aquareve.css">
 </head>
@@ -114,7 +115,7 @@ SOFTWARE.
     <div class="row">
       <div class="wells" id="wells" aria-label="Préparations du couvercle"></div>
       <button id="btn-prep" title="Préparer une teinte dans le couvercle">Préparer</button>
-      <button id="btn-rinse" class="mini" style="height:28px;padding:0 10px;font-size:11px" title="Rincer le pinceau : eau claire, pointe propre">Rincer</button>
+      <button id="btn-rinse" class="mini" style="height:28px;padding:0 10px;font-size:12px" title="Rincer le pinceau : eau claire, pointe propre">Rincer</button>
       <span class="hint">un godet = une part · l’eau dilue</span>
     </div>
     <div class="row">
@@ -260,7 +261,7 @@ SOFTWARE.
 
 <div id="notes-bg" class="modal-bg hidden" role="dialog" aria-modal="true" aria-label="Notes, crédits et diagnostic">
   <div class="modal">
-    <div class="modal-head"><div><h2>Notes de l’atelier</h2><div class="kicker" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#93887a">douze godets · trois papiers · trois couches</div></div><button class="xbtn" id="notes-x" aria-label="Fermer">×</button></div>
+    <div class="modal-head"><div><h2>Notes de l’atelier</h2><div class="kicker" style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#93887a">douze godets · trois papiers · trois couches</div></div><button class="xbtn" id="notes-x" aria-label="Fermer">×</button></div>
     <h3>Diagnostic en direct</h3>
     <div class="diag" id="diag">
       <div><span>Moteur</span><strong id="d-gpu">—</strong></div>
@@ -278,14 +279,14 @@ SOFTWARE.
     <h3>Matière, lumière, glacis</h3>
     <ul>
       <li><strong>Trois couches par pigment :</strong> mobile (dans l’eau), déposée fraîche (Dn), déposée liée (Do). Le pigment qui sèche passe de Dn à Do ; un coup de pinceau mouillé lève Dn, et Do seulement en partie. Les trois couches sont rendues séparément en Kubelka-Munk : un glacis bleu sur un jaune sec n’est pas la même lumière qu’un bleu et un jaune mêlés dans l’eau.</li>
-      <li><strong>Douze canaux réels</strong> dans la grille (3 textures RGBA chacune pour mobile, Dn, Do) : chaque pigment a sa densité, sa granulation, sa mobilité, sa floculation et sa résistance au retrait.</li>
+      <li><strong>Douze pigments distincts</strong> sur la feuille : chaque pigment a sa densité, sa granulation, sa mobilité, sa floculation et sa résistance au retrait.</li>
       <li>Les coefficients d’absorption et de diffusion sont préparés par pigment pour les trois canaux de couleur. Ce modèle réduit limite le coût du mélange. Il peut s’écarter de la couleur d’un véritable glacis.</li>
     </ul>
 
     <h3>Papiers, pinceaux, gestes</h3>
     <ul>
       <li><strong>Papiers :</strong> <em>satiné</em> (peu de relief, encollage fort, absorption lente, les bords se pincent beaucoup), <em>grain fin</em> (coton cold-press équilibré), <em>torchon</em> (relief fort, moins d’encollage, grain de pigment et saut de brosse sèche marqués).</li>
-      <li><strong>Quatre pinceaux :</strong> petit-gris (réserve, pointe qui revient), plat (bande large, bords carrés, tranche nette), fin (branche terminée par un cheveu), brosse sèche (saute les creux, se sépare en mèches). La forme du dépôt, la façon dont l’eau est déposée et la répartition des poils changent réellement dans le shader du pinceau.</li>
+      <li><strong>Quatre pinceaux :</strong> petit-gris (réserve, pointe qui revient), plat (bande large, bords carrés, tranche nette), fin (branche terminée par un cheveu), brosse sèche (saute les creux, se sépare en mèches). La forme du dépôt, la façon dont l’eau est déposée et la répartition des poils changent réellement dans le calcul de chaque pinceau.</li>
       <li><strong>Outils d’intervention :</strong> pipette, pinceau essoré (boit l’excès), doigt (réserve claire), papier absorbant (retrouve la lumière). Leur efficacité dépend de l’eau encore présente : trop tôt, la peinture referme la trace ; trop tard, elle n’a plus prise.</li>
       <li><strong>Technique à découvrir — la réserve au doigt :</strong> sur un lavis encore brillant, le doigt ouvre une rigole qui se referme et se borde d’un liseré sombre ; au stade satiné, la trace reste nette et claire ; sur le papier presque sec, elle ne fait presque rien. L’étude « La réserve au doigt » exécute les trois moments.</li>
       <li><strong>Clavier :</strong> <code>1–9, 0, -, =</code> godets, <code>E</code> eau, <code>B</code> petit-gris, <code>L</code> plat, <code>F</code> fin, <code>S</code> sec, <code>P</code> pipette, <code>D</code> sécher, <code>R</code> à plat, <code>H</code> cacher, <code>Ctrl+Z</code> annuler, <code>Espace</code> pause.</li>
@@ -293,9 +294,9 @@ SOFTWARE.
 
     <h3>Sauvegarde, reprise, limites</h3>
     <ul>
-      <li><strong>.aqm :</strong> en-tête JSON (papier, graine, grille, cadrage, couvercle, godets, réglages) + dix tableaux de flottants (eau, mobile, Dn, Do), compressés gzip par <code>CompressionStream</code> et relus par <code>DecompressionStream</code>. <strong>PNG :</strong> image pleine feuille, sans interface, à plat.</li>
+      <li><strong>Fichier .aqm :</strong> ton tableau encore humide (papier, grille, cadrage, godets, réglages, eau et pigments), compressé, que tu peux rouvrir plus tard. <strong>Image PNG :</strong> la feuille entière, à plat, sans les commandes.</li>
       <li><strong>Ouverture :</strong> le travail enregistré garde l’humidité : rouvre-le, incline la feuille, le pigment mobile repart et le dépôt lié reste.</li>
-      <li><strong>Limites :</strong> le papier de la grille est résolu à environ 0,6 mm par cellule ; le détail fin du grain est ajouté au rendu et dérivé de la même hauteur ; la fixation Dn→Do est un taux unique par cellule (elle ne distingue pas les pigments) ; l’absorption et le détachement sont approchés ; il faut un navigateur WebGL 2 avec cibles flottantes.</li>
+      <li><strong>Limites :</strong> le papier de la grille est résolu à environ 0,6 mm par cellule ; le détail fin du grain est ajouté au rendu et dérivé de la même hauteur ; la fixation Dn→Do est un taux unique par cellule (elle ne distingue pas les pigments) ; l’absorption et le détachement sont approchés ; il faut un navigateur récent, capable de calculs d’image en haute précision.</li>
     </ul>
 
   <h3>Aquarêve · Périgord Vert</h3>
@@ -312,7 +313,7 @@ SOFTWARE.
       <li><strong>Computer-Generated Watercolor</strong> — C. J. Curtis, S. E. Anderson, J. E. Seims, K. W. Fleischer, D. H. Salesin, SIGGRAPH 1997. Modèle à couches, dépôt/désorption, Kubelka-Munk.</li>
       <li><strong>1€ Filter</strong> — G. Casiez, N. Roussel, D. Vogel, CHI 2012 (implémentations de référence BSD). Lissage du tracé.</li>
       <li><strong>arena.ai</strong> — origine du module et de ses images, issus de duels.</li>
-      <li><strong>API natives :</strong> WebGL 2 (<code>EXT_color_buffer_float</code>), Web Audio, Pointer Events, DeviceOrientation, Screen Orientation, Wake Lock, Vibration, Fullscreen, CompressionStream / DecompressionStream. Le martin-pêcheur et les huit outils sont des illustrations générées par IA, issues des duels arena.ai. Les vignettes proviennent de la simulation. Les pictogrammes sont dessinés en SVG. Tout est intégré au fichier.</li>
+      <li><strong>Fonctions du navigateur utilisées :</strong> dessin en trois dimensions, son, toucher, inclinaison, écran allumé, vibration et plein écran. Le martin-pêcheur et les huit outils sont des illustrations générées par IA, issues des duels arena.ai. Les vignettes proviennent de la simulation. Les pictogrammes sont dessinés en SVG. Tout est intégré au fichier.</li>
     </ul>
     <div class="foot"><button class="mact" id="notes-save">Enregistrer ce HTML autonome</button><button class="mact primary" id="notes-ok">Revenir à la feuille</button></div>
   </div>
@@ -335,8 +336,11 @@ SOFTWARE.
   </div>
 </div>
 
-<div id="fallback"><div><h1>Aquarêve</h1><p id="fallback-msg">Ce navigateur ne fournit pas WebGL 2 avec cibles de rendu flottantes.</p></div></div>
+<div id="fallback"><div><h1>Aquarêve</h1><p id="fallback-msg">Ce navigateur ne sait pas faire les calculs d’image dont l’aquarelle a besoin. Essaie avec une version récente de Chrome, Firefox ou Safari.</p></div></div>
 
+<script src="../socle/garde-gl.js"></script>
+<script src="../socle/retour.js"></script>
+<script src="../socle/exporter.js"></script>
 <script src="aq-simplify.js"></script>
 <script src="aq-images.js"></script>
 <script src="aq-nuanceurs.js"></script>

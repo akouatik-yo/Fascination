@@ -707,6 +707,7 @@ window.nimbusBack = () => {
   if (trip) { stopTrip(); wakeHud(); return true; }
   return false;
 };
+window.voyagesBack = window.nimbusBack;   // le contrat commun de la boutique (socle/retour.js)
 window.nimbusSleep = (hidden) => { if (salle) FOUDRE.pause(hidden); else if (audio.enabled && audio.ctx) hidden ? audio.ctx.suspend() : audio.ctx.resume(); };
 if (window.NimbusFiles) $('btnFs').hidden = true;
 window.skyFull = () => { if (!window.NimbusFiles) $('btnFs').click(); };

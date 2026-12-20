@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#03050b">
 <title>Feu d’artifice</title>
+<link rel="stylesheet" href="../socle/polices.css">
 <style>
   :root {
     --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .66); --pale: rgba(243, 238, 230, .42); --verre: rgba(9, 12, 22, .66); --verre2: rgba(8, 10, 18, .9);
     --bord: rgba(243, 238, 230, .14); --accent: #ffc46b; --accent2: rgba(255, 196, 107, .16);
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Voyages Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --haut: max(10px, env(safe-area-inset-top)); --bas: max(10px, env(safe-area-inset-bottom));
   }
   * { box-sizing: border-box; }
@@ -28,7 +29,7 @@
   /* ── en-tête ── */
   .titre { position: fixed; top: calc(var(--haut) + 4px); left: 16px; max-width: calc(100vw - 246px); pointer-events: none; text-shadow: 0 1px 10px #000; }
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
-  .titre span { display: block; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
+  .titre span { display: block; font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
   .outils-haut { position: fixed; top: var(--haut); right: 10px; display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
   .rond { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
   .rond svg { width: 22px; height: 22px; }
@@ -37,7 +38,7 @@
 
   /* ── la navigation entre les espaces ── */
   .nav { position: fixed; left: 50%; bottom: var(--bas); transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 20px; z-index: 5; }
-  .nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 76px; height: 52px; padding: 0 10px; border-radius: 16px; color: var(--doux); font-size: 11.5px; letter-spacing: .02em; }
+  .nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 76px; height: 52px; padding: 0 10px; border-radius: 16px; color: var(--doux); font-size: 12px; letter-spacing: .02em; }
   .nav button svg { width: 22px; height: 22px; }
   .nav button[aria-current="page"] { background: rgba(255, 255, 255, .13); color: var(--encre); }
   .nav button[aria-current="page"] svg { color: var(--accent); }
@@ -69,7 +70,7 @@
   .carte canvas { display: block; width: 100%; aspect-ratio: 1 / 1; background: #020308; }
   .carte .txt { padding: 7px 9px 9px; }
   .carte b { display: block; font-weight: 500; font-size: 13.5px; line-height: 1.2; }
-  .carte span { display: block; font-size: 11px; color: var(--pale); margin-top: 2px; }
+  .carte span { display: block; font-size: 12px; color: var(--pale); margin-top: 2px; }
   .carte[aria-pressed="true"] { border-color: rgba(255, 196, 107, .7); background: var(--accent2); }
   .carte .coche { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .7); background: rgba(0, 0, 0, .4); display: grid; place-items: center; }
   .carte .coche svg { width: 14px; height: 14px; stroke-width: 2.4; opacity: 0; }
@@ -89,8 +90,8 @@
   .fiche h3 { font: 400 22px var(--serif); margin: 0; }
   .fiche p { margin: 0; font-size: 13.5px; color: var(--doux); line-height: 1.45; }
   .tech { display: flex; flex-wrap: wrap; gap: 6px; }
-  .tech span { font-size: 11.5px; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--doux); }
-  .reglage h4 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 4px 0 7px; }
+  .tech span { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--doux); }
+  .reglage h4 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 4px 0 7px; }
   .teintes { display: flex; flex-wrap: wrap; gap: 6px; }
   .teintes button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); position: relative; }
   .teintes button[aria-pressed="true"] { border-color: var(--encre); }
@@ -107,7 +108,7 @@
   /* réglages et informations : une colonne à droite */
   .panneau { right: 10px; top: calc(var(--haut) + 58px); width: min(360px, calc(100vw - 20px)); max-height: calc(100vh - 150px); border-radius: 20px; }
   .panneau .defile { padding-top: 4px; font-size: 14px; }
-  .panneau h3 { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 16px 0 6px; }
+  .panneau h3 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 16px 0 6px; }
   .note { font-size: 12.5px; color: var(--doux); line-height: 1.5; margin: 8px 0 0; }
   .note a { color: var(--accent); }
   /* le compositeur : la frise en bas, la scène en aperçu au-dessus (la scène est raccourcie, voir artifice-compo.js) */
@@ -127,14 +128,14 @@
   .compo-cote { padding: 10px 12px 16px; font-size: 13.5px; }
   .compo-cote .ci-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
   .compo-cote h3 { flex: 1; margin: 0; font: 400 19px var(--serif); }
-  .compo-cote h4 { font-size: 10.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 12px 0 6px; }
+  .compo-cote h4 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 12px 0 6px; }
   .compo .compo-cote .ci-fermer { display: none; }
   .compo .cp-etroit .compo-cote .ci-fermer { display: inline-flex; }
   .compo-cote .ci-piece { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
   .compo-cote .ci-piece canvas { width: 56px; height: 56px; border-radius: 12px; background: #020308; flex: none; }
   .compo-cote .ci-piece div { flex: 1; min-width: 0; }
   .compo-cote .ci-piece b { display: block; font-weight: 500; font-size: 13px; }
-  .compo-cote .ci-piece span { display: block; font-size: 11.5px; color: var(--doux); margin-top: 2px; line-height: 1.35; }
+  .compo-cote .ci-piece span { display: block; font-size: 12px; color: var(--doux); margin-top: 2px; line-height: 1.35; }
   .compo-cote .ci-instant { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .compo-cote .ci-instant h4 { width: 100%; }
   .compo-cote .ci-instant output { min-width: 82px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
@@ -148,14 +149,14 @@
   .compo-mini.efface { opacity: 0; pointer-events: none; }
   .compo-mini .cm-txt { min-width: 0; margin-right: 6px; }
   .compo-mini b { display: block; font: 400 16px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .compo-mini span { display: block; font-size: 11.5px; color: var(--doux); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .compo-mini span { display: block; font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; white-space: nowrap; }
   body.compo-plein .nav, body.compo-plein .outils-haut, body.compo-plein .titre { opacity: 0; pointer-events: none; }
 
   /* ── bac à sable : la barre d'outils, les actions ── */
   .bac-bas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 68px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(760px, calc(100vw - 12px)); z-index: 4; }
   .outils { display: flex; gap: 2px; padding: 4px; border-radius: 18px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .outils::-webkit-scrollbar { display: none; }
-  .outil { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 58px; height: 52px; padding: 0 6px; border-radius: 14px; color: var(--doux); font-size: 11px; }
+  .outil { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 58px; height: 52px; padding: 0 6px; border-radius: 14px; color: var(--doux); font-size: 12px; }
   .outil svg { width: 22px; height: 22px; }
   .outil[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
   .outil[aria-pressed="true"] svg { color: var(--accent); }
@@ -171,15 +172,19 @@
   .bulle { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%); max-width: min(380px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 12px; background: rgba(6, 8, 14, .88); border: 1px solid var(--bord); font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; transition: opacity .4s; z-index: 9; }
   #vignettes { position: fixed; left: -4000px; top: 0; width: 160px; height: 160px; overflow: hidden; }
   @media (max-width: 460px) {
-    .titre b { font-size: 19px; } .titre span { font-size: 10px; letter-spacing: .1em; }
+    .titre b { font-size: 19px; } .titre span { font-size: 12px; letter-spacing: .1em; }
     .titre { max-width: calc(100vw - 210px); }
     .rond { width: 42px; height: 42px; }
-    .nav button { min-width: 0; flex: 1; padding: 0 6px; font-size: 10.5px; }
+    .nav button { min-width: 0; flex: 1; padding: 0 2px; font-size: 12px; white-space: nowrap; letter-spacing: -.01em; }
     .nav { width: calc(100vw - 12px); }
     .grille { grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .carte .txt { padding: 5px 7px 7px; } .carte b { font-size: 12px; } .carte span { display: none; }
-    .outil { min-width: 52px; font-size: 10px; }
+    .outil { min-width: 52px; font-size: 12px; }
   }
+  /* cibles tactiles d'au moins 40 px (le libellé d'une case à cocher en fait partie) */
+  .seg button, .boutons button, .ligne > button.seg { min-height: 40px; min-width: 40px; }
+  .ligne label { min-height: 40px; display: inline-flex; align-items: center; flex: 1 1 auto; }
+  input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
 </style>
 </head>
 <body>
@@ -278,6 +283,8 @@
 <div class="bulle" id="bulle" style="opacity:0"></div>
 <div id="vignettes" aria-hidden="true"></div>
 
+<script src="../socle/retour.js"></script>
+<script src="../socle/exporter.js"></script>
 <script src="astronomy.min.js"></script>
 <script src="lune-carte.js"></script>
 <script src="ciel-reel.js"></script>

@@ -264,7 +264,7 @@
   width: 6.667%;
   height: 100%;
   padding-bottom: 8px;
-  font-size: 11px;
+  font-size: 12px;
   position: absolute;
   box-shadow: inset 0 -5px #9ea6a2;
 }
@@ -282,7 +282,7 @@
 @media (max-width: 510px) {
   :where(.rs-player) .rs-switches {
     gap: 3px;
-    font-size: 10px;
+    font-size: 12px;
   }
   :where(.rs-player) .rs-switches button,
   :where(.rs-player) .rs-switches select {
@@ -713,7 +713,7 @@ body {
   color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-size: 11px;
+  font-size: 12px;
 }
 :where(.rs-player) .rs-drawer p,
 :where(.rs-player) .rs-drawer pre {
@@ -755,7 +755,7 @@ body {
   padding: 14px 8px;
 }
 :where(.rs-player) .rs-bands label {
-  font-size: 11px;
+  font-size: 12px;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -848,14 +848,14 @@ body {
   .rs-player nav button {
     flex-direction: column;
     gap: 1px;
-    font-size: 11px;
+    font-size: 12px;
   }
   :where(.rs-player) .rs-transport {
     gap: 2px;
   }
   :where(.rs-player) .rs-hud .rs-cue {
     max-width: 30%;
-    font-size: 10px;
+    font-size: 12px;
   }
   :where(.rs-player) .rs-brand {
     gap: 5px;
@@ -1098,8 +1098,8 @@ body {
    Une couleur d'accent par espace : doré pour Écouter, rose néon pour Éclairer, menthe pour Jouer.
    ===================================================================================================================== */
 :root {
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
-  --sans: "Helvetica Neue", "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: "Voyages Sans", "Helvetica Neue", "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
 }
 body {
   background: #060807;
@@ -1196,7 +1196,7 @@ body {
   min-width: 0;
   padding: 0 15px;
   border-radius: 999px;
-  font: 500 11px/1 var(--sans);
+  font: 500 12px/1 var(--sans);
   letter-spacing: 0.15em;
   text-transform: uppercase;
   color: #dfe4d7a6;
@@ -1231,7 +1231,7 @@ body {
 }
 .rs-player .rs-tiroirs button,
 .rs-player .rs-outils button {
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #dfe4d7a0;
@@ -1244,7 +1244,7 @@ body {
   border-radius: 999px;
   color: #17130a;
   background: #f1eee2;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -1283,7 +1283,7 @@ body {
     gap: 3px;
     min-height: 48px;
     padding: 4px 2px;
-    font-size: 9.5px;
+    font-size: 12px;
     letter-spacing: 0.1em;
   }
   .rs-player .rs-outils svg {
@@ -1318,12 +1318,12 @@ body {
   font-size: 26px;
 }
 .rs-player .rs-drawer h3 {
-  font: 500 10.5px/1.3 var(--sans);
+  font: 500 12px/1.3 var(--sans);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 .rs-player .rs-modes button {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -1361,7 +1361,7 @@ body {
   color: var(--encre);
 }
 .rs-player .rs-galerie button small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .rs-player .rs-galerie button.rs-on {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
@@ -1388,7 +1388,7 @@ body {
 }
 .rs-surtitre {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--accent);
@@ -1637,7 +1637,7 @@ body {
   margin-left: 4px;
   border-left: 1px solid var(--line);
   border-radius: 0 999px 999px 0;
-  font-size: 10px;
+  font-size: 12px;
   color: #dfe4d7a0;
 }
 @media (max-width: 640px) {
@@ -1649,3 +1649,6 @@ body {
 .rs-app:has(.lumiere-racine .studio.immersive) > .rs-tete {
   display: none;
 }
+
+/* cibles tactiles d'au moins 40 px */
+.rs-app .rs-espaces button, :where(.rs-player) .rs-modes button, .rs-app .rs-marque { min-height: 40px; min-width: 40px; }

@@ -150,6 +150,7 @@ function SettingsForm({ studio: s }) {
             h(ChevronRight, null))));
 }
 function download(data, file) {
+    if (window.SOCLE && window.SOCLE.exporter) { window.SOCLE.exporter(data, file); return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(data);
     a.download = file;

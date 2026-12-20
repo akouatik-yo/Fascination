@@ -18,14 +18,14 @@
     archipel: { titre: 'Archipel', sous: 'des plateaux suspendus, la nuit', voir: 'Cinq plateaux de bronze pendus à des chaînes, les uns sous les autres ; le sable s’y accumule, ils penchent, grincent, puis basculent et se vident en cascade dans une vitrine où le sable écrit des strates', note: 'Chaque plateau pivote sur son anse ; un loquet le retient. Le sable s’accumule, le plateau penche à petits coups, grince, quelques grains filent au bord bas… puis il bascule et se vide sur ceux du dessous, qui peuvent céder à leur tour. Un nuage arrose : le sable mouillé tient en tours, en surplombs, puis s’effondre. La vitrine garde chaque basculement en une couche colorée ; elle se vide lentement par le fond et un tourbillon remonte le sable.', outils: ['pousser', 'arroser', 'sculpter', 'mouiller', 'souffler', 'filet'] },
   };
   const AIDE = {
-    pousser: 'Pousser · touchez un plateau pour appuyer dessus, glissez pour le balancer',
-    arroser: 'Arroser · glissez pour déplacer le nuage ; un toucher lance une averse',
-    sculpter: 'Sculpter · glissez lentement pour creuser un sillon, vite pour balayer la pente',
-    digue: 'Digue · tracez un bourrelet qui retient le sable jusqu’à ce qu’il cède',
-    breche: 'Brèche · touchez une terrasse : sa corniche cède, la cascade descend',
+    pousser: 'Pousser · touche un plateau pour appuyer dessus, glisse pour le balancer',
+    arroser: 'Arroser · glisse pour déplacer le nuage ; un toucher lance une averse',
+    sculpter: 'Sculpter · glisse lentement pour creuser un sillon, vite pour balayer la pente',
+    digue: 'Digue · trace un bourrelet qui retient le sable jusqu’à ce qu’il cède',
+    breche: 'Brèche · touche une terrasse : sa corniche cède, la cascade descend',
     mouiller: 'Mouiller · le sable mouillé tient debout ; en séchant, il s’effondre',
-    souffler: 'Souffler · glissez pour soulever le sable et le pousser',
-    filet: 'Filet · glissez pour déplacer le point de chute',
+    souffler: 'Souffler · glisse pour soulever le sable et le pousser',
+    filet: 'Filet · glisse pour déplacer le point de chute',
   };
   if (!SCENES[r.scene]) r.scene = 'dunes';
   if (!SCENES[r.scene].outils.includes(r.outil)) r.outil = 'sculpter';
@@ -69,14 +69,14 @@
     const bouton = (html, titre, fn, cls) => { const b = document.createElement('button'); b.className = 'bouton' + (cls ? ' ' + cls : ''); b.innerHTML = html; b.title = titre; b.onclick = fn; c.appendChild(b); return b; };
     if (r.outil === 'souffler') {
       const b = bouton('<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/></svg>' + (microActif ? 'Micro actif' : 'Souffler au micro'),
-        'Soufflez vers l’appareil : une rafale soulève le sable. Le navigateur demande d’abord l’autorisation.', async () => {
+        'Souffle vers l’appareil : une rafale soulève le sable. Le navigateur te demande d’abord l’autorisation du micro.', async () => {
           if (microActif) { arreterMicro(); montrerCtx(); return; }
           if (!window.SABLE_SON || !window.SABLE_SON.Souffle) return;
           b.disabled = true;
           micro = new window.SABLE_SON.Souffle();
           const res = await micro.demarrer();
           b.disabled = false;
-          microActif = !!res.ok; if (!res.ok) { micro = null; dire(res.erreur, 4500); } else dire('Soufflez doucement vers l’appareil.', 2500);
+          microActif = !!res.ok; if (!res.ok) { micro = null; dire(res.erreur, 4500); } else dire('Souffle doucement vers l’appareil.', 2500);
           montrerCtx();
         });
       b.setAttribute('aria-pressed', String(microActif));
@@ -93,8 +93,8 @@
     const so = C.soleil, lu = C.lune, dir = (az) => CARD[Math.round(az / 45) % 8];
     const phase = lu.nom + ', ' + Math.round(lu.fraction * 100) + ' % éclairée, ' + (lu.alt > -0.8 ? 'à ' + Math.round(lu.alt) + '° vers le ' + dir(lu.az) : 'sous l’horizon' + (C.leve ? ' (lever à ' + H(C.leve) + ')' : ''));
     if (r.scene === 'archipel') return (r.lunea === 'origine' ? 'Lune d’origine. ' : '') + 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + phase + '.';
-    if (r.lumiere !== 'reelle') return 'Pour l’heure de l’appareil, choisissez « à l’heure » : ' + C.regime + ', Soleil à ' + Math.round(so.alt) + '°.';
-    return 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + C.regime + '. Soleil à ' + Math.round(so.alt) + '° vers le ' + dir(so.az) + '. Lune : ' + phase + '. Les hauteurs sont adoucies pour garder une belle lumière (voir NOTES.md).';
+    if (r.lumiere !== 'reelle') return 'Pour l’heure de l’appareil, choisis « à l’heure » : ' + C.regime + ', Soleil à ' + Math.round(so.alt) + '°.';
+    return 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + C.regime + '. Soleil à ' + Math.round(so.alt) + '° vers le ' + dir(so.az) + '. Lune : ' + phase + '. Les hauteurs sont adoucies pour garder une belle lumière.';
   }
   function montrer() {
     const S = SCENES[r.scene];
@@ -147,15 +147,12 @@
   // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
   async function photographier() {
     try {
-      const c = await m.photo(); if (!c) { dire('Pas encore prête : réessayez dans un instant'); return; }
+      const c = await m.photo(); if (!c) { dire('Pas encore prête : réessaie dans un instant'); return; }
       const d = new Date(), z = (n) => String(n).padStart(2, '0');
       const nom = 'voyages-sable-' + r.scene + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
       c.toBlob((b) => {
         if (!b) { dire('Impossible de créer l’image'); return; }
-        const u = URL.createObjectURL(b), a = document.createElement('a');
-        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(u), 30000);
-        dire('Image enregistrée', 2600);
+        SOCLE.exporter(b, nom, 'image/png', { message: false }).then((ok) => { if (ok) dire('Image enregistrée', 2600); });
       }, 'image/png');
     } catch (e) { dire('Impossible de créer l’image'); }
   }
@@ -217,4 +214,6 @@
   if (!m.rendu && !m.repli) dire('Cet appareil ne peut pas afficher le sable.', 8000);
   else if (!m.rendu) dire('Affichage simplifié : WebGL2 manque sur cet appareil.', 5000);
   montrer(); reveiller();
+  // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert
+  SOCLE.retour.ajouter(() => { const p = $('panneau'); if (p && !p.hidden) { p.hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); return true; } return false; });
 })();

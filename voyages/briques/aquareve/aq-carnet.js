@@ -155,7 +155,7 @@ async function cCompare(){
     $('c-split').classList.add('show'); $('c-compare-ui').classList.add('show');
     cSplit(0.5);
     cStatus('<b>Comparaison</b> · A à gauche, B à droite · même cadrage');
-    toast('A à gauche, B à droite. Faites glisser le séparateur.', null, 2200);
+    toast('A à gauche, B à droite. Fais glisser le séparateur.', null, 2200);
   } catch(e){ toast('Comparaison impossible : ' + (e.message || e), null, 3000); }
 }
 function cSplit(v){

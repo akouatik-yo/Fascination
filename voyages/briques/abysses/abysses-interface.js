@@ -210,13 +210,14 @@ function photographier(){
   render();
   canvas.toBlob(b=>{
    if(!b){toast('Impossible de créer l’image');return}
-   const d=new Date(),z=n=>String(n).padStart(2,'0'),a=document.createElement('a'),u=URL.createObjectURL(b);
-   a.href=u;a.download='voyages-abysses-'+d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'-'+z(d.getHours())+'h'+z(d.getMinutes())+'.png';
-   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('Image enregistrée')
+   const d=new Date(),z=n=>String(n).padStart(2,'0');
+   SOCLE.exporter(b,'voyages-abysses-'+d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'-'+z(d.getHours())+'h'+z(d.getMinutes())+'.png','image/png',{message:false}).then(ok=>{if(ok)toast('Image enregistrée')})
   },'image/png')
  }catch(e){toast('Impossible de créer l’image')}
 }
 window.addEventListener('blur',resetInput);
+// le retour (Android, languette de la boutique) : ferme le panneau, quitte le spectacle ou l'affichage ouvert
+SOCLE.retour.ajouter(()=>{if(panelMode){closePanel();return true}if(live.on){spectacle(false);return true}if(mode){display(0);return true}return false});
 window.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(panelMode)closePanel();else if(live.on)spectacle(false);else if(mode)display(0);else resume();return}
  if(live.on){if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&show.regie&&show.regie.clavier(e))e.preventDefault();return}

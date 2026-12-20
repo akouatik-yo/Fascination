@@ -350,7 +350,7 @@ vec4 bspline(sampler2D t, vec2 uv, vec2 n){
 `;
   // composition des fumées et des flammes dans la scène (alpha prémultiplié)
   F.fumee = HEAD + ECL + BSPLINE + `
-in vec2 vUv; uniform sampler2D uS, uF, uC, uCN; uniform vec2 uN; uniform float uT, uFlam;
+in vec2 vUv; uniform sampler2D uS, uF, uC, uCN; uniform vec2 uN; uniform float uT, uFlam, uSm;
 out vec4 o;
 void main(){
   vec2 px = vec2(vUv.x, 1. - vUv.y) * uRes;
@@ -362,7 +362,7 @@ void main(){
   float det = .35 + 1.3 * fbm(px * .05 + wv * 6. + vec2(0., uT * .5));
   float den = max(S.a, 0.);
   den *= mix(det, 1., smoothstep(2.5, 7., den));   // le cœur dense reste plein, les bords s'effilochent
-  float al = 1. - exp(-den * 1.8);
+  float al = (1. - exp(-den * 1.8)) * uSm;
   vec3 alb = S.a > 1e-4 ? clamp(S.rgb / S.a, 0., 1.) : vec3(.7);
   vec3 L = eclairage(px);
   float heat = max(Fh.r, 0.), fuel = max(Fh.g, 0.);

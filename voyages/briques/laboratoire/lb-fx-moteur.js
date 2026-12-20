@@ -53,6 +53,7 @@
       filets: {}, gouttes: [], flaques: [], suies: [], piece: [0, 0, 0], pieceDec: 5, ebloui: 0, expo: 1, ondes: [], flash: 0, t: 0, pause: false, ecoute: {}, sonT: {}, chromas: [], arcs: [], pxParCm: 10, detruit: false,
       cibles: null, halo: [], mesure: { n: 0, s: 0, t0: 0, baisses: 0, dernier: 0 }
     };
+    var Br = LBFX._Briques ? LBFX._Briques(gl, kit, E, S) : null;   // briques communes flamme et fumee (lb-fx-briques.js), facultatives
     if (opts.qualite && opts.qualite !== 'auto') E.q = Math.max(0, QUAL.findIndex(function (q) { return q.nom === opts.qualite; }));
 
     /* ---------- tailles ---------- */
@@ -721,6 +722,7 @@
       var pd = Math.exp(-dt * E.pieceDec); E.piece = E.piece.map(function (v) { return v * pd; });
       E.suies.forEach(function (q) { q.k *= Math.exp(-dt / 400); });
       E.flaques.forEach(function (f) { f.vol *= Math.exp(-dt / 600); });
+      if (Br) { Br.emettre(E.sources, dt); Br.majFumee(dt); }
       fluide.etape(dt, E.sources.slice(0, 16), { sol: E.sol, hotte: E.hotte, t: E.t });
     }
     function obstacleMousse(x, y, r, ox, oy, rig) {
@@ -828,10 +830,14 @@
       }
       // fumées et flammes
       var FT = fluide.textures();
-      if (!fluide.vide) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); kit.plein(P.fumee, sc, Object.assign({}, base, { uS: FT.S, uF: FT.F, uC: FT.C, uCN: texCN, uN: FT.N, uFlam: 1 })); }
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (Br && Br.fumee) Br.dessinerFumee();   // bouffées de la brique fumee ; le fluide ne garde que les flammes libres et la chaleur
+      if (!fluide.vide) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); kit.plein(P.fumee, sc, Object.assign({}, base, { uS: FT.S, uF: FT.F, uC: FT.C, uCN: texCN, uN: FT.N, uFlam: 1, uSm: Br && Br.fumee ? 0 : 0.5 })); }
       // becs
+      var flammeBrique = false;
+      if (Br && E.effets.some(function (o) { return o.dessin; })) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); flammeBrique = Br.dessinerFlammes(); }   // flamme du bec : brique flamme
       gl.blendFunc(gl.ONE, gl.ONE); kit.lier(sc); gl.bindVertexArray(kit.vao);
-      E.effets.forEach(function (o) { if (!o.dessin) return; var d = o.dessin; kit.utiliser(P.bec, Object.assign({}, base, { uCN: texCN, uGaz: d.gaz, uAir: d.air, uSel: d.sel, uSelK: d.selK, uM: [d.W, 0, 0, -d.H], uTr: [d.x, d.y], uBord: [-1, 0, 1, 1] })); gl.drawArrays(gl.TRIANGLES, 0, 6); });
+      if (!flammeBrique) E.effets.forEach(function (o) { if (!o.dessin) return; var d = o.dessin; kit.utiliser(P.bec, Object.assign({}, base, { uCN: texCN, uGaz: d.gaz, uAir: d.air, uSel: d.sel, uSelK: d.selK, uM: [d.W, 0, 0, -d.H], uTr: [d.x, d.y], uBord: [-1, 0, 1, 1] })); gl.drawArrays(gl.TRIANGLES, 0, 6); });
       // lumière ajoutée : étincelles, arcs, lueurs
       dessinerInstances(inst.add, inst.nAdd, base, true);
       // halo
@@ -900,7 +906,7 @@
     function detruire(garder) {
       E.detruit = true; if (ro) ro.disconnect();
       Object.keys(E.recs).forEach(function (k) { E.recs[k].liberer(); }); E.recs = {};
-      fluide.liberer();
+      fluide.liberer(); if (Br) Br.liberer();
       if (garder === true) return;   // retour du contexte (Android) : on repart de ce contexte, on ne le reperd pas
       try { var ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); } catch (e) { /* rien */ }
     }

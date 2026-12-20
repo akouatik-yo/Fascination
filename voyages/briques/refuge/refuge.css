@@ -17,8 +17,8 @@
   --marge: max(12px, env(safe-area-inset-left));
   --haut: max(10px, env(safe-area-inset-top));
   --bas: max(10px, env(safe-area-inset-bottom));
-  --police: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
-  --titre: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --police: "Voyages Sans", ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --titre: "Voyages Serif", Georgia, "Iowan Old Style", "Palatino Linotype", serif;
 }
 body[data-village="desert"] { --accent: #c8733a; --accent-clair: #f1b57c; --verre: rgba(48, 30, 18, .72); --verre-fort: rgba(40, 24, 14, .9); }
 body[data-village="foret"] { --accent: #6f9440; --accent-clair: #bcd48a; }
@@ -175,7 +175,7 @@ button.pastille { display: inline-block; }
 .tuiles.petites .sep svg.pi { width: 14px; height: 14px; }
 .tuiles.petites span.non { width: 30px; }
 .tuiles.petites span.non::before, .tuiles.petites span.non::after { height: 3px; margin-top: -1.5px; }
-.pas-rite.petites b { font-size: 11px !important; }
+.pas-rite.petites b { font-size: 12px !important; }
 .avant { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--papier-ombre); opacity: .75; }
 .avant > svg.pi { width: 22px; height: 22px; }
 .version { display: flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 10px; background: rgba(43, 36, 24, .06); }
@@ -244,3 +244,9 @@ input[type="color"] { width: 48px; height: 40px; border: 0; background: none; pa
 #rf-attente .attente-ombre { width: 70px; height: 14px; border-radius: 50%; background: rgba(0, 0, 0, .35); grid-area: 1 / 1; transform: translateY(62px); }
 @keyframes rf-rebond { from { transform: translateY(20px) scale(1.12, .88); } to { transform: translateY(-70px) scale(.95, 1.05); } }
 @media (prefers-reduced-motion: reduce) { #rf-attente .attente-boule { animation: none; } }
+
+/* ---- socle : interface qui s'efface après un moment sans geste ; cibles tactiles d'au moins 40 px ---- */
+body.repos .ui { opacity: 0; pointer-events: none; transition: opacity .9s; }
+.ui { transition: opacity .4s; }
+button.rond { min-width: 40px; min-height: 40px; flex: none; }
+.puce, .gros { min-height: 40px; }

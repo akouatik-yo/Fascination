@@ -49,7 +49,8 @@ if (process.argv.includes('--images')) {
   process.exit(0);
 }
 
-const page0 = lire('index.html');
+import { cssInline } from '../socle/fabriquer-inline.mjs';
+const page0 = lire('index.html').replace(/<link rel="stylesheet" href="..\/socle\/polices.css" \/>/, () => '<style>\n' + cssInline().replace(/\/\*[\s\S]*?\*\//g, '') + '\n</style>');
 const scripts = [...page0.matchAll(/<script src="([^"]+)"( data-facultatif)?><\/script>/g)].map((m) => ({ f: m[1], facultatif: !!m[2] }));
 const presents = [], sautes = [];
 for (const s of scripts) (existsSync(join(ICI, s.f)) ? presents : s.facultatif ? sautes : (() => { throw new Error('script obligatoire absent : ' + s.f); })()).push(s.f);

@@ -216,7 +216,7 @@ const QUIZ = {
 function dessinerRuban(ctx) {
  const T = E.trace, w = Math.min(cam.w - 24, 360), x0 = (cam.w - w) / 2, y0 = Math.max(70, cam.h * .1), hL = 11;
  ctx.save(); ctx.fillStyle = 'rgba(6,19,17,.62)'; ctx.fillRect(x0 - 6, y0 - 6, w + 12, hL * 8 + 12);
- ctx.font = '9px system-ui'; ctx.textBaseline = 'middle';
+ ctx.font = '12px "Voyages Sans", system-ui'; ctx.textBaseline = 'middle';
  for (let k = 0; k < 8; k++) {
   const y = y0 + k * hL + hL / 2; ctx.fillStyle = 'rgba(255,244,220,.6)'; ctx.fillText(PATTES[k], x0, y);
   ctx.beginPath(); for (let j = 0; j < T.N; j++) { const idx = (T.i + j) % T.N, v = T.c[k][idx] ? cl(T.e[k][idx] * 28, 0, 1) : 0, x = x0 + 18 + j / T.N * (w - 18); j ? ctx.lineTo(x, y + hL * .45 - v * hL * .9) : ctx.moveTo(x, y + hL * .45 - v * hL * .9); }
@@ -228,7 +228,7 @@ function dessinerLoupe(ctx, r) {
  let k = -1, m = 0; for (let i = 0; i < 8; i++) if (r[i].contact && r[i].energy > m) { m = r[i].energy; k = i; }
  if (k < 0) return; const s = worldToScreen(r[k].x, r[k].y, r[k].z || 0), R = 14 + cl(m * 120, 0, 18);
  ctx.save(); ctx.strokeStyle = 'rgba(255,220,150,.85)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, TOUR); ctx.stroke();
- ctx.fillStyle = 'rgba(255,244,220,.92)'; ctx.font = '11px system-ui'; ctx.fillText('patte ' + PATTES[k], s.x + R + 4, s.y - 4); ctx.restore();
+ ctx.fillStyle = 'rgba(255,244,220,.92)'; ctx.font = '12px "Voyages Sans", system-ui'; ctx.fillText('patte ' + PATTES[k], s.x + R + 4, s.y - 4); ctx.restore();
 }
 function lueurs() {
  if (QUIZ.aveugle() || typeof SOIE === 'undefined' || !SOIE.segment) return;
@@ -296,7 +296,7 @@ function construireTiroir(t) {
  const quiz = bt('Qui a senti le premier ?', 'Le jeu : devine d’où vient la vibration, comme elle', () => QUIZ.phase ? QUIZ.quitter() : QUIZ.lancer());
  const det = document.createElement('details'); det.innerHTML = '<summary><small>Pattes, lésions et terrains</small></summary>';
  const jauges = document.createElement('div'); jauges.className = 'ar-jauges'; jauges.style.cssText = 'display:grid;grid-template-columns:repeat(8,1fr);gap:3px;align-items:end;height:46px;margin:6px 0';
- const barres = PATTES.map(n => { const c = document.createElement('div'); c.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:9px;color:#c9d6cc'; const b = document.createElement('i'); b.style.cssText = 'display:block;width:70%;height:2px;background:#ffc575;border-radius:2px;transition:height .1s'; c.append(b, document.createTextNode(n)); jauges.append(c); return b; });
+ const barres = PATTES.map(n => { const c = document.createElement('div'); c.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px;color:#c9d6cc'; const b = document.createElement('i'); b.style.cssText = 'display:block;width:70%;height:2px;background:#ffc575;border-radius:2px;transition:height .1s'; c.append(b, document.createTextNode(n)); jauges.append(c); return b; });
  const dec = document.createElement('small'); dec.textContent = 'Décision : —';
  const les = [['detendre', 'Détendre un rayon'], ['couper', 'Couper un rayon']].map(([k, n]) => { const b = bt(n, n, () => { E.lesion = E.lesion === k ? null : k; majUI(); if (E.lesion) toast('Touche un rayon'); }, 'petit'); b.dataset.lesion = k; return b; });
  const rep = bt('Réparer', 'Toile neuve', () => { QUIZ.quitter(); EV.vider(); CORPS.reset(); E.esprit.reset(); E.degats.length = 0; builder.rebuild(1); builder.playing = false; spider.snapToCue(builder.cue); toast('Toile réparée'); }, 'petit');

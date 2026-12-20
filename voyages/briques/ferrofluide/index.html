@@ -23,12 +23,13 @@
     3. INTERACTION : multitouch (chaque doigt = un aimant), aimants épinglés
        (double tap / appui long), polarités, caméra orbitale, chorégraphies.
 
-  Physique : modèle hybride assumé — voir NOTES.md pour le bilan honnête
+  Physique : modèle hybride assumé (le bilan honnête est dans les notes de conception)
   des approximations. Références : Cowley & Rosensweig (1967),
   Rosensweig, « Ferrohydrodynamics » (1985), Shao et al., « A Current Loop
   Model for the Fast Simulation of Ferrofluids », IEEE TVCG (2022).
   ═══════════════════════════════════════════════════════════════════════════
 -->
+<link rel="stylesheet" href="../socle/polices.css">
 <style>
   :root{
     --bg:#060708; --panel:rgba(13,15,18,.72); --panel-border:rgba(255,255,255,.09);
@@ -38,7 +39,7 @@
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);
-    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
+    font-family:"Voyages Sans","Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
     color:var(--text); overscroll-behavior:none}
   #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 
@@ -53,10 +54,10 @@
   #brand{pointer-events:auto}
   #brand h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
   #brand h1 .thin{font-weight:300;color:var(--dim)}
-  #brand p{margin:3px 0 0;font-size:11.5px;color:var(--dim);letter-spacing:.05em}
+  #brand p{margin:3px 0 0;font-size:12px;color:var(--dim);letter-spacing:.05em}
   #statusPill{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px;border-radius:99px;
     background:var(--panel);border:1px solid var(--panel-border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    font-size:11.5px;color:var(--text)}
+    font-size:12px;color:var(--text)}
   #statusPill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
     box-shadow:0 0 8px var(--accent);animation:pulse 2.6s ease-in-out infinite}
   @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
@@ -93,16 +94,16 @@
   .row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
   .row + .row{margin-top:11px;padding-top:11px;border-top:1px solid rgba(255,255,255,.06)}
   .ctl{display:flex;flex-direction:column;gap:4px;min-width:128px;flex:1 1 128px;max-width:210px}
-  .ctl label{font-size:10.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);
+  .ctl label{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);
     display:flex;justify-content:space-between}
-  .ctl label output{color:var(--text);letter-spacing:0;text-transform:none;font-size:11px}
+  .ctl label output{color:var(--text);letter-spacing:0;text-transform:none;font-size:12px}
   input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer;margin:0}
   input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent),rgba(255,255,255,.18))}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;
     background:#fff;border:2px solid rgba(0,0,0,.35);margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
   input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
   input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.35)}
-  .groupLabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);width:100%;margin-bottom:-3px}
+  .groupLabel{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);width:100%;margin-bottom:-3px}
   .chips{display:flex;flex-wrap:wrap;gap:7px}
   .chip{border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--dim);
     border-radius:99px;padding:9px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:40px}
@@ -294,10 +295,14 @@
   </div>
 </div>
 
-<div id="fatal"><div><strong>WebGL2 n'est pas disponible sur cet appareil/navigateur.</strong><br>
-Le Hérisson liquide a besoin de WebGL2 (textures flottantes GPU) pour simuler le ferrofluide.<br>
+<div id="fatal"><div><strong>Ton appareil ne peut pas afficher le Hérisson liquide.</strong><br>
+Il lui faut un affichage graphique récent pour simuler le ferrofluide.<br>
 Essaie un navigateur récent (Chrome, Edge ou Firefox à jour).</div></div>
 
+<script src="../socle/garde-gl.js"></script>
+<script src="../socle/veille.js"></script>
+<script src="../socle/retour.js"></script>
+<script src="../socle/exporter.js"></script>
 <script>
 "use strict";
 /* ════════════════════════════════════════════════════════════════════════
@@ -1182,7 +1187,7 @@ let lastTap={t:0,x:0,z:0};
 function togglePin(x,z){
   const i=pinned.findIndex(p=>Math.hypot(p.x-x,p.z-z)<0.17);
   if(i>=0){ pinned.splice(i,1); showHint("Épingle retirée"); }
-  else if(pinned.length<6){ pinned.push({x,z,polarity:P.polarity}); showHint("Aimant épinglé ✦ — touchez-le pour le retirer");
+  else if(pinned.length<6){ pinned.push({x,z,polarity:P.polarity}); showHint("Aimant épinglé ✦ — touche-le pour le retirer");
     Sound.droplet(1); if(navigator.vibrate) navigator.vibrate(12); }
   else showHint("Maximum 6 épingles");
   syncPinMarkers(); updateStatus();
@@ -1366,8 +1371,9 @@ function frame(){
 
   if(capturePending){ capturePending=false;
     canvas.toBlob(b=>{ if(!b) return;
-      const a=document.createElement("a"); a.href=URL.createObjectURL(b);
-      a.download="herisson-liquide-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")+".png";
+      const nom="herisson-liquide-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")+".png";
+      if(window.SOCLE&&SOCLE.exporter){ SOCLE.exporter(b,nom,"image/png").then(()=>showHint("Photo enregistrée")); return; }
+      const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=nom;
       a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
       showHint("Photo enregistrée dans tes téléchargements"); },"image/png"); }
 
@@ -1383,6 +1389,19 @@ function frame(){
   if(fpsTimer>2.5){ const avg=fpsAcc/Math.max(fpsN,1);
     if(avg>1/42 && qualityMode==="auto" && perfScale>0.55){ perfScale=Math.max(0.55,perfScale-0.18); resize(); }
     fpsAcc=0;fpsN=0;fpsTimer=0; }
+}
+/* — socle commun : écran gardé allumé, retour, contexte WebGL — */
+if(window.SOCLE){
+  SOCLE.veille.garder();
+  /* l'interface s'efface au bout de 30 s sans geste (panneau replié, aide fermée) ; un toucher la ramène */
+  SOCLE.effacer({ cible:document.body, classe:"ui-hidden", delai:30, garder:()=>$("#help").classList.contains("open")||!document.body.classList.contains("panel-ferme") });
+  SOCLE.retour.ajouter(()=>{
+    const aide=$("#help"); if(aide.classList.contains("open")){ aide.classList.remove("open"); return true; }
+    if(document.body.classList.contains("ui-hidden")){ document.body.classList.remove("ui-hidden"); return true; }
+    if(!document.body.classList.contains("panel-ferme")){ document.body.classList.add("panel-ferme"); return true; }
+    return false; });
+  /* tout vit dans un seul script : au retour du contexte, on repart d'une page neuve plutôt que de refaire chaque ressource */
+  SOCLE.gardeGL(canvas,{ perdu(){}, restaure(){ location.reload(); } });
 }
 requestAnimationFrame(frame);
 setTimeout(()=>showHint("Touche la flaque : tes doigts sont des aimants",4200),700);

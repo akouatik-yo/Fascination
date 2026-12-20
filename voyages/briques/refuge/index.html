@@ -11,10 +11,15 @@
     <!-- Le refuge vivant (Voyages). Sources séparées, scripts classiques : s'ouvre aussi en file://.
          Le fichier autonome refuge-autonome.html se reconstruit par « node construire.mjs ».
          Un module absent est remplacé par son bouchon (rf-etat.js) : la page marche toujours. -->
+    <link rel="stylesheet" href="../socle/polices.css" />
     <link rel="stylesheet" href="refuge.css" />
   </head>
   <body>
     <div id="rf-app"></div>
+    <script src="../socle/garde-gl.js"></script>
+    <script src="../socle/veille.js"></script>
+    <script src="../socle/retour.js"></script>
+    <script src="../socle/exporter.js"></script>
     <script src="vendor/three.min.js"></script>
     <script src="../pilotage/suivi.js"></script>
     <script src="../inclinaison/inclinaison.js"></script>

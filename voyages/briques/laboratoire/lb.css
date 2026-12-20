@@ -1,6 +1,6 @@
 :root { --fond:#101418; --encre:#e9edf0; --doux:#9aa5ae; --accent:#58c4dd; --fou:#9be564; --maison:#f2b35e; --carte:#1b222a; --bord:#2e3944; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-html,body { margin:0; height:100%; background:var(--fond); color:var(--encre); font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; overscroll-behavior:none; }
+html,body { margin:0; height:100%; background:var(--fond); color:var(--encre); font:16px/1.4 "Voyages Sans",system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; overscroll-behavior:none; }
 #lb { position:fixed; inset:0; }
 #accueil,#paillasse { position:absolute; inset:0; display:flex; flex-direction:column; }
 [hidden] { display:none !important; }
@@ -61,3 +61,10 @@ dialog .liste { display:grid; gap:8px; }
 #guide .une .lb-btn { min-height:40px; min-width:40px; padding:0 10px; }
 #infos { top:auto; bottom:8px; left:8px; max-width:55%; background:rgba(16,20,24,.6); font-size:13px; }
 @media (max-width:700px) { #actions { left:auto; right:6px; bottom:8px; flex-direction:column; align-items:flex-end; width:auto; gap:5px; } #actions .lb-btn { min-height:40px; padding:0 12px; font-size:14px; background:rgba(16,20,24,.7); } }
+
+/* ---- socle : cibles tactiles d'au moins 40 px, plein écran ---- */
+.lb-btn:not(#_){min-height:40px}
+#b-plein.actif{border-color:#9fd3ff}
+.barre{gap:4px;padding-left:6px;padding-right:6px}
+.barre .lb-btn{min-width:42px;padding:0 10px}
+.barre .lb-btn.rond{width:42px;min-width:42px;padding:0}

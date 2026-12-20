@@ -303,7 +303,7 @@ function orbe(c, cx, cy, R, o = {}) {
 }
 function sol(c, w, y, rnd) { trait(c, .35, .7); for (let x = 0; x < w; x += 3 + rnd() * 6) ligne(c, x, y + rnd() * 3, x + 2 + rnd() * 4, y + rnd() * 3); }
 function tige(c, x0, y0, x1, y1, courbe = 12, ep = 2.2) { trait(c, .75, ep); c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2 + courbe, (y0 + y1) / 2, x1, y1); c.stroke(); }
-function legende(c, x, y, t, al = 'left', taille = 11) { c.fillStyle = ENCRE + '.85)'; c.font = 'italic ' + taille + 'px Georgia, serif'; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(t, x, y); }
+function legende(c, x, y, t, al = 'left', taille = 11) { c.fillStyle = ENCRE + '.85)'; c.font = 'italic ' + taille + 'px "Voyages Serif", Georgia, serif'; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(t, x, y); }
 function fleche(c, x0, y0, x1, y1) { trait(c, .55, .6); ligne(c, x0, y0, x1, y1); const a = Math.atan2(y1 - y0, x1 - x0); ligne(c, x1, y1, x1 - 5 * Math.cos(a - .4), y1 - 5 * Math.sin(a - .4)); ligne(c, x1, y1, x1 - 5 * Math.cos(a + .4), y1 - 5 * Math.sin(a + .4)); }
 
 const PLANCHES = {
@@ -405,7 +405,7 @@ const PLANCHES = {
    c.drawImage(img, ox, oy, iw, ih);
    if (cal) { for (const L of GLANDES_LEGENDES) { const x = ox + L.x * iw, y = oy + L.y * ih; trait(c, .7, .6); ligne(c, x, y, ox + L.tx * iw, oy + L.ty * ih); legende(c, ox + L.tx * iw + (L.tx > .5 ? 3 : -3), oy + L.ty * ih, L.nom, L.tx > .5 ? 'left' : 'right', 10); } return; }
    const usages = ['fil de sécurité, cadre, rayons', 'spirale provisoire', 'axe de la spirale collante', 'glu', 'attaches, cément', 'emmaillotage', 'cocon (femelle)'];
-   GLANDES_LEGENDES.slice(0, 7).forEach((L, k) => { const x = etroit ? 8 + (k % 2) * w / 2 : zw + 6, y = etroit ? zh + 14 + Math.floor(k / 2) * (h - zh - 10) / 4 : h * (.1 + k * .125); legende(c, x, y, L.nom, 'left', 11); c.fillStyle = ENCRE + '.6)'; c.font = '10px system-ui, sans-serif'; c.fillText(usages[k], x, y + 12); });
+   GLANDES_LEGENDES.slice(0, 7).forEach((L, k) => { const x = etroit ? 8 + (k % 2) * w / 2 : zw + 6, y = etroit ? zh + 14 + Math.floor(k / 2) * (h - zh - 10) / 4 : h * (.1 + k * .125); legende(c, x, y, L.nom, 'left', 11); c.fillStyle = ENCRE + '.6)'; c.font = '10px "Voyages Sans", system-ui, sans-serif'; c.fillText(usages[k], x, y + 12); });
    return;
   }
   const cx = w * .46, cy = h * .5, ax = w * .3, ay = h * .32; c.fillStyle = 'rgba(236,224,200,.6)'; trait(c, .75, 1.2); c.beginPath(); c.ellipse(cx, cy, ax, ay, 0, 0, 6.2832); c.fill(); c.stroke();
@@ -482,7 +482,7 @@ const PLANCHES = {
   c.fillStyle = ENCRE + '.25)'; trait(c, .7, 1); rond(c, w * .64, cy, 9, true); rond(c, w * .64, cy, 9, false); bestiole(c, w * .7, cy, Math.min(w, h) * .09, -1.5708);
   c.fillStyle = 'rgba(214,170,40,.85)'; const rnd = alea(62); for (let i = 0; i < 14; i++) { const x = cx + (rnd() - .7) * R, y = cy + (rnd() - .5) * R * 1.6; rond(c, x, y, 1.6, true); } legende(c, w * .96, h * .9, 'grains de pollen', 'right', 10);
  },
- 'idees'(c, w, h) { c.fillStyle = ENCRE + '.18)'; c.font = 'italic ' + Math.round(h * .7) + 'px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', w * .5, h * .52); bestiole(c, w * .5, h * .3, Math.min(w, h) * .1, 0); trait(c, .6, .6); ligne(c, w * .5, 0, w * .5, h * .24); },
+ 'idees'(c, w, h) { c.fillStyle = ENCRE + '.18)'; c.font = 'italic ' + Math.round(h * .7) + 'px "Voyages Serif", Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', w * .5, h * .52); bestiole(c, w * .5, h * .3, Math.min(w, h) * .1, 0); trait(c, .6, .6); ligne(c, w * .5, 0, w * .5, h * .24); },
 };
 // Légendes de la planche des glandes (image ar-glandes.png) : x, y = point sur la glande ; tx, ty = position du texte (fractions de l'image).
 // À ajuster une fois l'image reçue : la planche est générée « sans texte ».

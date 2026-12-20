@@ -233,7 +233,7 @@
     if (!opt || !E.scene) return; const n = gpu().width; E.sale = true;
     const o = document.createElement('canvas'); o.width = o.height = n; const c = o.getContext('2d');
     c.fillStyle = '#000'; c.fillRect(0, 0, n, n); c.drawImage(gpu(), 0, 0); c.drawImage(viv(), 0, 0); c.drawImage(trait(), 0, 0);
-    o.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'microcosmes-' + (E.scene.id || 'vue') + '.png'; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }, 'image/png');
+    o.toBlob((b) => { if (!b) return; const nom = 'microcosmes-' + (E.scene.id || 'vue') + '.png'; if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(b, nom, 'image/png'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }, 'image/png');
     if (window.MCSON) MCSON.clic(.8, 3000);
     try { if (E.scene.signaler) E.scene.signaler('photo'); } catch (e) { /* rien */ }
   }
@@ -246,9 +246,20 @@
     $('#b-son').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.style.opacity = on ? 1 : .45; if (window.MCSON) MCSON.muet(!on); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && window.MCSON) { MCSON.pompe(false); MCSON.ventilo(false); MCSON.bourdon(false); MCSON.balayage(false); } else E.sale = true; });
   }
-  MC.entrer = entrer; MC.instance = () => inst;
+  MC.entrer = entrer; MC.instance = () => inst; MC.redessiner = () => { E.sale = true; };
+  // Socle commun : écran gardé allumé, plein écran, retour d'Android.
+  function socle() {
+    const SO = window.SOCLE; if (!SO) return;
+    SO.veille.garder();
+    SO.plein.bouton($('#b-plein'));
+    SO.retour.ajouter(() => {
+      const d = $('#fiche'); if (d && d.open) { d.close(); return true; }
+      if (!$('#poste').hidden) { sortir(false); return true; }
+      return false;
+    });
+  }
   MC.demarrer = function () {
-    boutons(); branchementChamp(); salle();
+    boutons(); branchementChamp(); salle(); socle();
     const m = (location.hash || '').replace('#', ''); if (m && MC.appareils[m]) entrer(m);
   };
 })();

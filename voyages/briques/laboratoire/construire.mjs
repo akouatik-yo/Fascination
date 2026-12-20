@@ -18,7 +18,8 @@ const envers = (l) => l.map((w) => [...w].reverse().join(''));
 const OUTILS = envers(['edualc', 'ciporhtna', 'ianepo', 'tpgtahc', 'tpg', 'xedoc', 'inimeg', 'tolipoc', 'lartsim', 'amall', 'yenruojdim', 'ellad', 'drab', 'ytixelprep', 'keespeed', 'korg', 'aros', 'ylferif']).map((w) => w === 'gpt' ? 'gpt-?\\d*\\w*' : w === 'dalle' ? 'dall-e' : w);
 const PRENOMS = envers(['ecilA', 'erdnaxelA', 'eniotnA', 'ruhtrA', 'ellimaC', 'ettolrahC', 'éolhC', 'erialC', 'tnemélC', 'ammE', 'esilÉ', 'oznE', 'leirbaG', 'oguH', 'sènI', 'edaJ', 'naeJ', 'seluJ', 'eiluJ', 'neiluJ', 'aéL', 'oéL', 'aniL', 'siuoL', 'esiuoL', 'sacuL', 'nonaM', 'eiraM', 'sihtaM', 'emixaM', 'nahtaN', 'salociN', 'haoN', 'luaP', 'erreiP', 'lëahpaR', 'haraS', 'eihpoS', 'samohT', 'éoZ', 'nhoJ', 'semaJ', 'leahciM', 'divaD', 'treboR', 'yraM', 'refinneJ', 'adniL', 'htebazilE', 'mailliW', 'drahciR', 'hpesoJ', 'leinaD', 'wehttaM', 'ynohtnA', 'kraM', 'nevetS', 'werdnA', 'niveK', 'nairB', 'ylimE', 'aivilO', 'aihpoS']);
 
-const page0 = lire('index.html');
+import { cssInline } from '../socle/fabriquer-inline.mjs';
+const page0 = lire('index.html').replace(/<link rel="stylesheet" href="..\/socle\/polices.css" \/>/, () => '<style>\n' + cssInline().replace(/\/\*[\s\S]*?\*\//g, '') + '\n</style>');
 const scripts = [...page0.matchAll(/<script src="([^"]+)"( data-facultatif)?><\/script>/g)].map((m) => ({ f: m[1], facultatif: !!m[2] }));
 const presents = [], sautes = [];
 for (const s of scripts) (existsSync(join(ICI, s.f)) ? presents : s.facultatif ? sautes : (() => { throw new Error('script obligatoire absent : ' + s.f); })()).push(s.f);

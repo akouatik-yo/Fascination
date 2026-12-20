@@ -46,7 +46,9 @@
     options = options || {};
     let gl = null, prog = null, loc = {};
     try { gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }); } catch (e) { gl = null; }
-    if (gl && window.MC_GLSL) {
+    function initGL() {
+      if (!(gl && window.MC_GLSL)) return;
+      o.tex = [];
       try {
         const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
         prog = gl.createProgram();
@@ -63,7 +65,10 @@
         o.ok = true;
       } catch (e) { console.warn('MCOPT : repli 2D', e); gl = null; o.ok = false; }
     }
+    initGL();
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); o.ok = false; });
+    // Android peut reprendre le contexte : on recrée programme et textures, puis on remonte la lame courante.
+    if (window.SOCLE && SOCLE.gardeGL) SOCLE.gardeGL(canvas, { perdu() { o.ok = false; }, restaure() { initGL(); if (o.ok && o.sc) o.scene(o.sc); if (window.MC && MC.redessiner) MC.redessiner(); } });
     const ctx2 = o.ok ? null : canvas.getContext('2d');
 
     function charger(i, source, repete) {

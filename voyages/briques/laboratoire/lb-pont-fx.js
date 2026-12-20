@@ -6,8 +6,8 @@
   var FORME = { becher: 'becher', 'becher-fou': 'becher', erlenmeyer: 'erlenmeyer', 'ballon-rond': 'ballon', 'ballon-tordu': 'ballon', 'tube-essai': 'tube', eprouvette: 'eprouvette', 'eprouvette-torsadee': 'eprouvette', 'fiole-jaugee': 'fiole', 'fiole-serpentin': 'fiole', 'flacon-bulbeux': 'fiole', cristallisoir: 'cristallisoir', 'boite-petri': 'petri', 'flacon-ambre': 'flacon', 'flacon-clair': 'flacon', 'flacon-poudre': 'flacon', 'flacon-carre-fou': 'flacon', pipette: 'pipette', burette: 'burette', entonnoir: 'entonnoir', verre: 'verre', 'bocal-etiquette': 'bocal', 'bocal-maison': 'bocal', bouteille: 'bouteille' };
   var SON = { boum: 'boum', pop: 'pop', pschitt: 'sss', gresil: 'sss', plouf: 'verse', goutte: 'tink', crepite: 'sss', zap: 'zzz', souffle: 'allume', bulles: 'bulle', verre: 'tink' };
 
-  pont.ouvrir = function (canvas, m, scene) {
-    S = scene; mode = m; pont.fermer();
+  pont.ouvrir = function (canvas, m, scene, garder) {
+    S = scene; mode = m; pont.fermer(garder);
     if (!window.LBFX || !window.LBFX.creer) return null;
     try { fx = window.LBFX.creer(canvas, { qualite: 'auto', labo: m }); } catch (e) { fx = null; }
     if (!fx || !fx.ok) { fx = null; return null; }
@@ -18,7 +18,7 @@
     return pont.api;
   };
   pont.moteur = function () { return fx; };   // accès au moteur (essais)
-  pont.fermer = function () { if (fx && fx.detruire) { try { fx.detruire(); } catch (e) { /* rien */ } } fx = null; };
+  pont.fermer = function (garder) { if (fx && fx.detruire) { try { fx.detruire(garder === true); } catch (e) { /* rien */ } } fx = null; };
 
   function profilPx(o) {
     var p = LB.profil(o.type), im = LB.img(T[o.type].img), W = p.w || im.naturalWidth, H = p.h || im.naturalHeight, rows = [];

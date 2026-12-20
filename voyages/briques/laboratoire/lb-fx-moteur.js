@@ -897,10 +897,11 @@
       var i = QUAL.findIndex(function (x) { return x.nom === q; }); if (i >= 0) { E.q = i; E.qAuto = false; cibles(); }
       return QUAL[E.q].nom;
     }
-    function detruire() {
+    function detruire(garder) {
       E.detruit = true; if (ro) ro.disconnect();
       Object.keys(E.recs).forEach(function (k) { E.recs[k].liberer(); }); E.recs = {};
       fluide.liberer();
+      if (garder === true) return;   // retour du contexte (Android) : on repart de ce contexte, on ne le reperd pas
       try { var ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); } catch (e) { /* rien */ }
     }
 

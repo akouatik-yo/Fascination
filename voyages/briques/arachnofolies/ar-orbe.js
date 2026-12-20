@@ -1666,7 +1666,7 @@ function drawSupportOverlay(ctx, world, activeDrag) {
     ctx.strokeStyle = primary ? (val.ok ? '#f0c97d' : '#f09458') : '#9dc2a6';
     ctx.stroke();
     ctx.fillStyle = '#fff8e8';
-    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.font = '600 12px "Voyages Sans", system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, sx, sy);
   };

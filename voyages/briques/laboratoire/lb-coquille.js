@@ -104,5 +104,15 @@
     $('#b-annuler').onclick = LB.annul.defaire;
     $('#b-son').onclick = function () { var b = this, v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); b.style.opacity = v ? 1 : .45; LB.son.activer(v); };
     LB.aide = ficheAide;
+    // Socle commun : écran gardé allumé, plein écran, retour d'Android.
+    if (window.SOCLE) {
+      SOCLE.veille.garder(); SOCLE.plein.bouton($('#b-plein'));
+      SOCLE.retour.ajouter(function () {
+        var d = $('#fiche'); if (d && d.open) { d.close(); return true; }
+        if (!$('#tiroir').hidden) { $('#tiroir').hidden = true; return true; }
+        if (!$('#paillasse').hidden) { accueil(); return true; }
+        return false;
+      });
+    }
   });
 })();

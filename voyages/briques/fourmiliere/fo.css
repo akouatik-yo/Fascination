@@ -3,7 +3,7 @@
    Les variables --encre, --doux, --accent, --bord, --sans reprises par la brique régie sont définies ici. */
 :root{
   --fond:#120c07; --verre:#1c130ae6; --verre2:#241810f2; --encre:#fff4dc; --doux:#c9d6cc; --accent:#f0b458; --accent2:#ffd58f;
-  --bord:#ffffff2a; --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --serif:Georgia,'Times New Roman',serif;
+  --bord:#ffffff2a; --sans:'Voyages Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --serif:'Voyages Serif',Georgia,'Times New Roman',serif;
   --papier-c:#f0e4cb; --papier-e:#3a2c1e; --papier-d:#6b5640; --fo-papier:none;
   --haut:max(10px,env(safe-area-inset-top)); --bas:max(10px,env(safe-area-inset-bottom));
   color-scheme:dark;
@@ -31,14 +31,14 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;str
 #fo-ui.discret.reveil{opacity:1}
 #fo-medaillon{position:absolute;top:var(--haut);left:10px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 170px);padding:4px 14px 4px 4px;border-radius:30px;text-align:left;background:#150e08e6;box-shadow:0 4px 18px #0004}
 #fo-medaillon .fo-vignette{display:block;width:38px;height:38px;border-radius:50%;background:#3a2a14 center/cover;flex:none;box-shadow:inset 0 0 0 1px #ffffff30}
-#fo-medaillon small{display:block;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#f0cf94;white-space:nowrap}
+#fo-medaillon small{display:block;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:#f0cf94;white-space:nowrap}
 #fo-medaillon b{display:block;font:17px/1.15 var(--serif);font-weight:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#fo-medaillon i{display:block;font-size:11px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fo-medaillon i{display:block;font-size:12px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fo-medaillon>span{min-width:0}
 #fo-haut{position:absolute;top:var(--haut);right:10px;display:flex;gap:6px}
 .rond{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:#150e08d9}
 #fo-dock{position:absolute;left:50%;bottom:var(--bas);transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:30px;background:#140d07eb;border:1px solid var(--bord);max-width:calc(100% - 16px);box-shadow:0 6px 24px #0005}
-#fo-dock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px;padding:6px 8px 5px;border:1px solid transparent;border-radius:24px;background:transparent;font-size:11px;line-height:1.1}
+#fo-dock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px;padding:6px 8px 5px;border:1px solid transparent;border-radius:24px;background:transparent;font-size:12px;line-height:1.1}
 #fo-dock button.on{background:#3a2a14;border-color:#f0b45888}
 #fo-tiroir{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bas) + 66px);width:min(640px,calc(100% - 16px));max-height:44dvh;overflow:auto;padding:10px 12px;border-radius:20px;background:var(--verre);border:1px solid var(--bord);box-shadow:0 8px 28px #0006;scrollbfo-width:thin}
 #fo-tiroir:empty{display:none}
@@ -65,7 +65,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;str
 #fo-accueil.ferme{opacity:0;pointer-events:none}
 #fo-accueil .tete{max-width:980px;margin:0 auto 14px;display:flex;align-items:flex-start;gap:12px}
 #fo-accueil h1{font:normal clamp(34px,8vw,58px)/1 var(--serif);margin:6px 0 4px;letter-spacing:.5px}
-#fo-accueil .sous{color:#f0cf94;font-size:11px;letter-spacing:2.4px;text-transform:uppercase}
+#fo-accueil .sous{color:#f0cf94;font-size:12px;letter-spacing:2.4px;text-transform:uppercase}
 #fo-accueil .intro{color:var(--doux);max-width:640px;margin:6px 0 0;font-size:14px}
 #fo-accueil .fermer{margin-left:auto}
 #fo-accueil .actions{max-width:980px;margin:0 auto 16px;display:flex;flex-wrap:wrap;gap:8px}
@@ -77,7 +77,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;str
 .fo-cartes span.vig{margin:0;display:block;width:100%;aspect-ratio:4/3;background:#3a2a14 center/cover;position:relative}
 .fo-cartes .vig::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0000 55%,#150e0899)}
 .fo-cartes b{font:normal 17px/1.15 var(--serif);margin:8px 10px 2px}
-.fo-cartes i{font-size:11.5px;color:#d9c79c;margin:0 10px}
+.fo-cartes i{font-size:12px;color:#d9c79c;margin:0 10px}
 .fo-cartes span{font-size:12px;color:var(--doux);margin:3px 10px 10px;line-height:1.35}
 .fo-cartes .nuit .vig{filter:brightness(.8) saturate(.85) hue-rotate(185deg)}
 .fo-cartes .bientot{opacity:.55}
@@ -114,7 +114,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;str
 .fo-carte small{display:block;font-size:12px;color:var(--papier-d);font-style:italic}
 .fo-carte.notion small{font-style:normal}
 .fo-carte .fo-preuve{position:absolute;right:8px;top:6px}
-.fo-preuve{display:inline-block;font:11px var(--sans);letter-spacing:.6px;text-transform:uppercase;padding:2px 8px;border-radius:10px;border:1px solid currentColor;color:#3f6b3a;margin:4px 0;cursor:help}
+.fo-preuve{display:inline-block;font:12px var(--sans);letter-spacing:.6px;text-transform:uppercase;padding:2px 8px;border-radius:10px;border:1px solid currentColor;color:#3f6b3a;margin:4px 0;cursor:help}
 .fo-preuve.int{color:#8a5a12}.fo-preuve.ima{color:#6a3f9a}
 .fo-planche{margin:2px 0 6px;border-radius:12px;overflow:hidden;background:#fffaf04d;box-shadow:inset 0 0 0 1px #3a2c1e1f}
 .fo-planche canvas{display:block;width:100%}
@@ -139,7 +139,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;str
 .fo-bascule{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-top:1px solid var(--bord);padding:4px 0}
 .fo-bascule input{width:22px;height:22px;accent-color:var(--accent)}
 .fo-apropos h3{font:normal 17px var(--serif);color:#f0cf94;margin:16px 0 4px}
-.fo-apropos pre{white-space:pre-wrap;font-size:11px;color:var(--doux)}
+.fo-apropos pre{white-space:pre-wrap;font-size:12px;color:var(--doux)}
 .fo-apropos details{margin:8px 0;border-top:1px solid var(--bord);padding-top:6px}
 .fo-apropos summary{cursor:pointer;color:#f0cf94;min-height:30px}
 
@@ -159,7 +159,7 @@ body.voyage.reveil #fo-dock{opacity:1;pointer-events:auto}
 @media (orientation:landscape) and (min-width:700px){#fo-regie{left:auto;top:0;width:min(420px,44vw);max-height:none;border-radius:20px 0 0 20px}}
 
 @media (max-width:400px){
-  #fo-dock button{min-width:52px;padding:6px 5px 5px;font-size:10.5px}
+  #fo-dock button{min-width:52px;padding:6px 5px 5px;font-size:12px}
   #fo-medaillon b{font-size:15px}
   #fo-medaillon{max-width:calc(100% - 160px)}
 }
@@ -175,7 +175,7 @@ body.voyage.reveil #fo-dock{opacity:1;pointer-events:auto}
 #fo-scene canvas.fo-sur{pointer-events:none}
 #fo-horloge{position:absolute;top:calc(var(--haut) + 62px);left:14px;font:italic 12.5px/1.2 var(--serif);color:#fff2d6;text-shadow:0 1px 3px #000,0 0 10px #000a;pointer-events:none;max-width:60%}
 #fo-horloge b{font-weight:normal;color:var(--accent2)}
-.fo-cartes .tag{display:inline-block;margin:0 10px;font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--accent)}
+.fo-cartes .tag{display:inline-block;margin:0 10px;font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--accent)}
 .fo-cartes .tag.imag{color:#c9a0ff}
 #fo-accueil .groupe-intro{max-width:980px;margin:-2px auto 10px;color:var(--doux);font-size:13px}
 #fo-fourmi{position:absolute;left:50%;top:calc(var(--haut) + 74px);transform:translateX(-50%);width:min(380px,calc(100% - 20px));padding:10px 12px;border-radius:18px;background:var(--verre2);border:1px solid #f0b45855;box-shadow:0 6px 24px #0007}
@@ -185,7 +185,7 @@ body.voyage.reveil #fo-dock{opacity:1;pointer-events:auto}
 #fo-fourmi .rang{display:flex;gap:6px;flex-wrap:wrap}
 #fo-fourmi button{min-height:34px;padding:4px 12px;font-size:12.5px}
 .fo-outils{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;width:100%}
-#fo-tiroir .fo-outils button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:6px 4px;font-size:11.5px;line-height:1.15;border-radius:16px}
+#fo-tiroir .fo-outils button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:6px 4px;font-size:12px;line-height:1.15;border-radius:16px}
 .fo-aide{margin:8px 2px 2px;font:italic 14px/1.35 var(--serif);color:var(--accent2);width:100%}
 .fo-exps{display:flex;flex-direction:column;gap:6px;width:100%}
 #fo-tiroir .fo-exps button{text-align:left;border-radius:16px;min-height:0;padding:8px 12px}
@@ -194,11 +194,11 @@ body.voyage.reveil #fo-dock{opacity:1;pointer-events:auto}
 .fo-pas{width:100%}
 .fo-pas h3{margin:0 0 2px;font:normal 17px/1.2 var(--serif);color:var(--accent2)}
 .fo-pas p{margin:4px 0 8px;font-size:13.5px;line-height:1.45}
-.fo-pas .nb{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent)}
+.fo-pas .nb{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent)}
 .fo-jauge{position:relative;height:22px;border-radius:11px;background:#ffffff14;overflow:hidden;margin:6px 0}
 .fo-jauge i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#f0b45866,#f0b458cc)}
 .fo-jauge i.b{left:auto;right:0;background:linear-gradient(270deg,#7fc8ff55,#7fc8ffb0)}
-.fo-jauge span{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 10px;font-size:11.5px;text-shadow:0 1px 2px #000}
+.fo-jauge span{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 10px;font-size:12px;text-shadow:0 1px 2px #000}
 .fo-journal{list-style:none;margin:0;padding:0}
 .fo-journal li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--bord);font-size:14px;line-height:1.35}
 .fo-journal li:first-child{border-top:0}
@@ -211,7 +211,19 @@ body.voyage.reveil #fo-dock{opacity:1;pointer-events:auto}
 .fo-planche canvas{display:block;width:100%}
 .fo-cible{display:inline-block;margin:2px 6px 2px 0}
 .fo-lien{background:none!important;border:none!important;padding:0!important;min-height:0!important;color:#7a4a1e!important;text-decoration:underline dotted;text-underline-offset:3px;font:inherit;border-radius:0!important}
-@media (max-width:400px){#fo-horloge{font-size:11.5px}}
+@media (max-width:400px){#fo-horloge{font-size:12px}}
 @media (max-height:460px){#fo-fourmi{top:calc(var(--haut) + 56px)}}
 .fo-bascule>span{display:block}.fo-bascule small{display:block;color:var(--doux);font-size:12px}
 body.voyage #fo-horloge{opacity:0;transition:opacity .6s}body.voyage.reveil #fo-horloge{opacity:1}
+
+/* ---- socle : cibles tactiles d'au moins 40 px (le dessin ne change presque pas, la zone d'appui grandit) ---- */
+button:not(#_){min-height:40px}
+.fo-reglage small,.fo-reglage [id$=V]{font-size:12px}
+button.rond{min-width:40px;flex:none}
+input[type=range]{height:40px}
+.vit,.petit{min-width:40px}
+#fo-tiroir .petit:not(#_),#fo-tiroir button:not(#_){min-height:40px}
+summary:not(#_){padding-block:10px}
+small:not(#_){font-size:12px}
+#fo-regie :is(button,select):not(#_){min-height:40px}
+#fo-regie input[type=range]:not(#_){height:40px}

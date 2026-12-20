@@ -126,6 +126,21 @@
   function brancher() {
     desabo.push(inst.sur('stats', surStats), inst.sur('evenement', surEvenement), inst.sur('choix', surChoix), inst.sur('vue', (d) => { majVueBoutons(d && d.vue); }), inst.sur('fin', (d) => { if (d && d.experience) toast('Expérience terminée.'); }));
   }
+  // Android peut reprendre le contexte WebGL : on refait le moteur sur la même scène, avec la colonie telle qu'elle était.
+  let garde = null;
+  function garderContexte() {
+    if (garde) { garde.detruire(); garde = null; }
+    if (!window.SOCLE || !SOCLE.gardeGL || !cv) return;
+    garde = SOCLE.gardeGL(cv, {
+      perdu() { essayer(() => inst && inst.arreter && inst.arreter()); },
+      restaure() {
+        const id = scene && scene.id, etat = essayer(() => inst.exporter()), vue = etat && etat.vue;
+        if (!id) return;
+        detruireInst(); creerInst(id, vue || undefined);
+        if (etat) essayer(() => inst.importer(etat));
+      },
+    });
+  }
   function creerInst(id, vue) {
     const s = sceneDe(id);
     nouveauxCanevas();
@@ -133,6 +148,7 @@
     brancher(); reglagesVersMoteur(true);
     if (R.garder) reprendreColonie(id);
     inst.demarrer && inst.demarrer();
+    garderContexte();
   }
   function reglagesVersMoteur(depart) {
     if (!inst) return;
@@ -261,7 +277,9 @@
   }
   function photo() {
     const u = essayer(() => inst.photo()); if (!u) { toast('La photo n’est pas possible ici.'); return; }
-    const a = document.createElement('a'); a.href = u; a.download = 'fourmiliere-' + (scene ? scene.id : 'terrain') + '.png'; document.body.append(a); a.click(); a.remove(); toast('Photo enregistrée.');
+    const nom = 'fourmiliere-' + (scene ? scene.id : 'terrain') + '.png';
+    if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(u, nom, 'image/png').then(() => toast('Photo enregistrée.')); return; }
+    const a = document.createElement('a'); a.href = u; a.download = nom; document.body.append(a); a.click(); a.remove(); toast('Photo enregistrée.');
   }
   function majOutilBoutons(id) { $('fo-tiroir').querySelectorAll('[data-outil]').forEach((b) => b.classList.toggle('on', b.dataset.outil === id)); const a = $('fo-tiroir').querySelector('.fo-aide'); if (a && OUTILS[id]) a.textContent = OUTILS[id][1]; }
   function tiroirOutils(t) {
@@ -494,6 +512,16 @@
     addEventListener('pointerdown', () => { if (R.son && FOU.son && !FOU.son.etat().on) FOU.son.activer(true); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) sauverColonie(); });
     setInterval(sauverColonie, 60000);
+    if (window.SOCLE) {   // socle commun : écran gardé allumé (le voyage dure 25 minutes), retour d'Android
+      SOCLE.veille.garder();
+      SOCLE.retour.ajouter(() => {
+        if (fermerPanneau()) return true;
+        if (regie && $('fo-regie') && !$('fo-regie').classList.contains('fo-cache')) { $('fo-regie').classList.add('fo-cache'); essayer(() => regie.activer(false)); return true; }
+        if (scene && fermerAccueil()) return true;
+        if (V.on) { arreterVoyage(); return true; }
+        return false;
+      });
+    }
     const q = new URLSearchParams(location.search), id = q.get('scene');
     if (moteurPret()) {
       const dep = id && sceneDe(id) ? id : 'europe';

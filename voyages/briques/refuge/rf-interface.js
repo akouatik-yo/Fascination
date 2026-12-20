@@ -20,6 +20,7 @@
     pause: '<path d="M9 6v12m6-12v12"/>',
     lecture: '<path d="m9 6 9 6-9 6Z"/>',
     fermer: '<path d="m6 6 12 12m0-12L6 18"/>',
+    plein: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     retour: '<path d="M19 12H5m5-5-5 5 5 5"/>',
     oeil: '<path d="M2 12Q12-2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     village: '<path d="M2 19h20M3 19c2-6 5-9 9-9s7 3 9 9"/><path d="M7.5 17a1.6 1.6 0 0 1 3.2 0ZM13.3 15a1.6 1.6 0 0 1 3.2 0Z"/>',
@@ -182,6 +183,7 @@
     <span class="vitesse" id="rf-vitesse">${ui.picto('boule')}</span>
   </button>
   <span class="espace"></span>
+  <button class="rond" id="rf-plein" aria-label="Plein écran">${ui.picto('plein')}</button>
   <button class="rond" id="rf-son" aria-label="Le son">${ui.picto('son')}</button>
   <button class="rond" id="rf-pause" aria-label="Pause">${ui.picto('pause')}</button>
 </div>
@@ -437,6 +439,22 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) RF.etat.sauver(); });
     window.addEventListener('pagehide', () => RF.etat.sauver());
+    brancherSocle();
+  }
+  // Socle commun : écran gardé allumé, plein écran, interface qui s'efface, retour d'Android.
+  function brancherSocle() {
+    const SO = window.SOCLE; if (!SO) return;
+    SO.veille.garder();
+    SO.plein.bouton($('#rf-plein'));
+    SO.effacer({ cible: document.body, classe: 'repos', delai: 25, garder: () => !!(RF.monde && S.pause) || !$('#rf-grands').hidden || !$('#rf-fiche').hidden || !$('#rf-accueil').hidden || (RF.carnet && RF.carnet.estOuvert()) });
+    SO.retour.ajouter(() => {
+      if (!$('#rf-voile').hidden) { $('#rf-voile').hidden = true; return true; }
+      if (!$('#rf-grands').hidden) { fermerGrands(); return true; }
+      if (RF.carnet && RF.carnet.estOuvert()) { RF.carnet.fermer(); return true; }
+      if (!$('#rf-fiche').hidden) { fermerFiche(); return true; }
+      if ($('#rf-accueil').hidden && RF.monde) { RF.etat.sauver(); accueil(); return true; }
+      return false;
+    });
   }
   function basculerPause(v) {
     S.pause = v === undefined ? !S.pause : v;
@@ -790,6 +808,7 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
       try { url = S.moteur && S.moteur.photo ? S.moteur.photo() : $('#rf-scene').toDataURL('image/png'); } catch (e) { url = null; }
       document.body.classList.remove('photo');
       if (!url) return;
+      if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(url, 'refuge-vivant-' + Date.now() + '.png', 'image/png'); return; }
       const a = ui.el('a', { href: url, download: 'refuge-vivant-' + Date.now() + '.png' }); document.body.appendChild(a); a.click(); a.remove();
     }));
   }
@@ -907,6 +926,7 @@ ${refuge ? `<div class="section"><h3>Atelier des pelages (le refuge)</h3><div cl
     $('#rf-photo').addEventListener('click', () => { fermerGrands(); setTimeout(photo, 100); });
     $('#rf-exporter').addEventListener('click', () => {
       RF.etat.sauver();
+      if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(RF.etat.exporter(), 'refuge-vivant.json', 'application/json'); return; }
       const url = URL.createObjectURL(new Blob([RF.etat.exporter()], { type: 'application/json' }));
       const a = ui.el('a', { href: url, download: 'refuge-vivant.json' }); document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);

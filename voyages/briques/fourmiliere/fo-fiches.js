@@ -220,7 +220,7 @@
 
   function etiquette(c, x, y, t, al, taille) {
     c.save(); let f = taille || 12; const W = c.canvas.width / (c.getTransform().a || 1);
-    c.font = 'italic ' + f + 'px Georgia, serif'; while (f > 8 && c.measureText(t).width > W * .92) { f -= .5; c.font = 'italic ' + f + 'px Georgia, serif'; }
+    c.font = 'italic ' + f + 'px "Voyages Serif", Georgia, serif'; while (f > 8 && c.measureText(t).width > W * .92) { f -= .5; c.font = 'italic ' + f + 'px "Voyages Serif", Georgia, serif'; }
     c.textAlign = al || 'left'; const m = c.measureText(t).width; if (al === 'center') x = Math.min(W - m / 2 - 3, Math.max(m / 2 + 3, x));
     c.fillStyle = 'rgba(255,244,220,.92)'; c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 4; c.fillText(t, x, y); c.restore();
   }
@@ -255,7 +255,7 @@
       for (let i = 0; i < 7; i++) fourmi(c, w * (.32 + i * .06), h * (.64) + (i % 2) * 2, h * .11, i % 2 ? Math.PI : 0, ['#6b4a2a', '#684627', '#5a3c21', '#7a5a38', .5], { phase: i });
       for (let i = 0; i < 2; i++) fourmi(c, w * (.38 + i * .2), h * (.145 + .0), h * .11, 0.05, ['#6b4a2a', '#684627', '#5a3c21', '#7a5a38', .5], { phase: i });
       c.restore();
-      c.font = 'italic ' + Math.max(10, h * .06) + 'px Georgia, serif'; c.fillStyle = 'rgba(58,44,30,.9)'; c.textAlign = 'center';
+      c.font = 'italic ' + Math.max(10, h * .06) + 'px "Voyages Serif", Georgia, serif'; c.fillStyle = 'rgba(58,44,30,.9)'; c.textAlign = 'center';
       c.fillText('nid', nx, ny + h * .17); c.fillText('sucre', sx, sy + h * .15); c.fillText('branche longue', w * .5, h * .06); c.fillText('branche courte', w * .5, h * .84);
     },
     trophallaxie(c, w, h, p, re) {
@@ -313,7 +313,7 @@
       fourmi(c, cx, cy, L, 0, ['#2a211a', '#241c15', '#1f1812', '#3a2f25', .8], { phase: .4 });
       const lab = [['gastre', -.3, -.14, -.32, -.34], ['thorax', .06, -.08, .07, -.34], ['antenne', .5, -.10, .53, -.3], ['pétiole', -.075, .04, -.18, .33], ['patte', .14, .2, .06, .35], ['tête', .285, .09, .3, .27], ['mandibules', .4, .03, .5, .33]];
       if (w < 260) return;
-      c.font = 'italic ' + Math.max(10, h * .06) + 'px Georgia, serif'; c.fillStyle = 'rgba(58,44,30,.95)'; c.textAlign = 'center';
+      c.font = 'italic ' + Math.max(10, h * .06) + 'px "Voyages Serif", Georgia, serif'; c.fillStyle = 'rgba(58,44,30,.95)'; c.textAlign = 'center';
       for (const [t, ax, ay, bx, by] of lab) { c.strokeStyle = 'rgba(58,44,30,.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(cx + ax * L, cy + ay * L); c.lineTo(cx + bx * L, cy + by * L); c.stroke(); c.fillText(t, cx + bx * L, cy + by * L + (by < 0 ? -4 : 12)); }
     },
   };

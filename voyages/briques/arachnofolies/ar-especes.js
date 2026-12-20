@@ -969,7 +969,7 @@ const ESPECES = (() => {
     if (!C.opts.echelle) return; // la règle n'apparaît que sur demande (banc : ?echelle)
     const L = 10 * C.pxmm, x = 18, y = (C.haut || 0) + 16;
     ctx.save(); ctx.strokeStyle = 'rgba(240,236,225,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - 3); ctx.lineTo(x, y + 3); ctx.moveTo(x + L, y - 3); ctx.lineTo(x + L, y + 3); ctx.stroke();
-    ctx.fillStyle = 'rgba(240,236,225,0.65)'; ctx.font = '10px system-ui, sans-serif'; ctx.fillText('1 cm', x + L + 6, y + 3.5); ctx.restore();
+    ctx.fillStyle = 'rgba(240,236,225,0.65)'; ctx.font = '12px "Voyages Sans", system-ui, sans-serif'; ctx.fillText('1 cm', x + L + 6, y + 3.5); ctx.restore();
   }
 
   // feuille vernissée au clair de lune (limbe sombre, nervures, reflet de lune le long de la nervure) ; p0 → p1 = pétiole → pointe

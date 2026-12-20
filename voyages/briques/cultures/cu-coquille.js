@@ -153,7 +153,7 @@
   function flash() { var f = el('div', 'cu-flash'); racine.append(f); setTimeout(function () { f.remove(); }, 380); }
   function photo(canvas, nom) {
     flash(); son.obturateur();
-    try { canvas.toBlob(function (b) { if (!b) { toast('La photo n\'a pas pu être faite.'); return; } var a = el('a'); a.href = URL.createObjectURL(b); a.download = (nom || 'cultures') + '.png'; document.body.append(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Photo enregistrée'); }, 'image/png'); } catch (e) { toast('La photo n\'a pas pu être faite.'); }
+    try { canvas.toBlob(function (b) { if (!b) { toast('La photo n\'a pas pu être faite.'); return; } if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(b, (nom || 'cultures') + '.png', 'image/png'); toast('Photo enregistrée'); return; } var a = el('a'); a.href = URL.createObjectURL(b); a.download = (nom || 'cultures') + '.png'; document.body.append(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Photo enregistrée'); }, 'image/png'); } catch (e) { toast('La photo n\'a pas pu être faite.'); }
   }
   function ctxPour(s, titreEl) {
     var mien = [];
@@ -198,6 +198,15 @@
     var bs = document.getElementById('b-son'); bs.onclick = function () { son.actif = !son.actif; bs.setAttribute('aria-pressed', son.actif ? 'true' : 'false'); bs.classList.toggle('coupe', !son.actif); if (!son.actif) son.nappe(false); else son.clic(); };
     window.addEventListener('resize', function () { if (courant && courant.h && courant.h.redim) courant.h.redim(); });
     fiche.addEventListener('click', function (e) { if (e.target === fiche) fermerFiche(); });
+    // Socle commun : écran gardé allumé, plein écran, retour d'Android.
+    if (window.SOCLE) {
+      SOCLE.veille.garder(); SOCLE.plein.bouton(document.getElementById('b-plein'));
+      SOCLE.retour.ajouter(function () {
+        if (fiche.open) { fermerFiche(); return true; }
+        if (courant) { CU.fermer(); return true; }
+        return false;
+      });
+    }
     dessinerAccueil(); var h = (location.hash || '').slice(1); if (h && CU.stations.some(function (s) { return s.id === h; })) CU.ouvrir(h);
   };
 })();

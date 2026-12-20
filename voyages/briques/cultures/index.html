@@ -10,6 +10,7 @@
     <!-- Cultures (Voyages). Sources séparées, scripts classiques : s'ouvre aussi en file://.
          Le fichier autonome cultures-autonome.html se reconstruit par « node construire.mjs ».
          Les fichiers marqués data-facultatif peuvent manquer. -->
+    <link rel="stylesheet" href="../socle/polices.css" />
     <link rel="stylesheet" href="cu.css" />
   </head>
   <body>
@@ -20,6 +21,7 @@
           <button class="cu-btn rond" id="b-retour" aria-label="Retour à l'accueil">&#8592;</button>
           <div class="titre"></div>
           <button class="cu-btn" id="b-fiche">Fiche</button>
+          <button class="cu-btn rond" id="b-plein" aria-label="Plein écran"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
           <button class="cu-btn rond" id="b-son" aria-label="Son" aria-pressed="true">&#9835;</button>
         </div>
         <div class="cu-hote"></div>
@@ -27,6 +29,10 @@
       <dialog id="fiche"></dialog>
       <div id="toast" role="status"></div>
     </div>
+    <script src="../socle/garde-gl.js"></script>
+    <script src="../socle/veille.js"></script>
+    <script src="../socle/retour.js"></script>
+    <script src="../socle/exporter.js"></script>
     <script src="../son/sortie.js" data-facultatif></script>
     <script src="../echantillon/echantillon.js" data-facultatif></script>
     <script src="../echantillon/especes.js" data-facultatif></script>

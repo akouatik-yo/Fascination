@@ -193,7 +193,7 @@
       if (!plac.length) prelever();
       const pc = plac[plac.length - 1].c, c = document.createElement('canvas'); c.height = OUT; c.width = livre ? OUT * 2 : OUT; const g = c.getContext('2d');
       g.drawImage(pc, 0, 0); if (livre) { g.save(); g.translate(OUT * 2, 0); g.scale(-1, 1); g.drawImage(pc, 0, 0); g.restore(); }
-      c.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'souche-placage-' + plac[plac.length - 1].n + '.png'; document.body.append(a); a.click(); a.remove(); say('Placage exporté en PNG.'); }, 'image/png');
+      c.toBlob((b) => { if (!b) return; const nom = 'souche-placage-' + plac[plac.length - 1].n + '.png'; if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(b, nom, 'image/png').then(() => say('Placage exporté en PNG.')); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.append(a); a.click(); a.remove(); say('Placage exporté en PNG.'); }, 'image/png');
     }
     function applyAt(u, v) {
       const p = planeXYZ(keep.mode, keep.off, u, v), t = keep.tool;
@@ -220,7 +220,7 @@
           ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 24; ctx.fillStyle = '#2a1c10'; ctx.fillRect(lx - 6, ly - 6, 2 * q + 12, q + 12); ctx.restore();
           ctx.drawImage(pc, lx, ly, q, q); ctx.save(); ctx.translate(W / 2 + q, ly); ctx.scale(-1, 1); ctx.drawImage(pc, 0, 0, q, q); ctx.restore();
           const gl = ctx.createLinearGradient(W / 2 - 14, 0, W / 2 + 14, 0); gl.addColorStop(0, 'rgba(0,0,0,0)'); gl.addColorStop(0.5, 'rgba(0,0,0,.55)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gl; ctx.fillRect(W / 2 - 14, ly, 28, q);
-          ctx.fillStyle = 'rgba(233,226,207,.7)'; ctx.font = 'italic 12px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('placage n° ' + plac[plac.length - 1].n + ', ouvert comme un livre', W / 2, ly + q + 22);
+          ctx.fillStyle = 'rgba(233,226,207,.7)'; ctx.font = 'italic 12px "Voyages Serif", Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('placage n° ' + plac[plac.length - 1].n + ', ouvert comme un livre', W / 2, ly + q + 22);
           return;
         }
         ctx.drawImage(cv, x0, y0, s, s);
@@ -235,7 +235,7 @@
           if (keep.mode === 'bout' && Math.abs(marker[2] - keep.off / 95 * (NZ - 1)) < 1.2) { u = marker[0] / (NX - 1); v = marker[1] / (NY - 1); } else if (keep.mode === 'fil' && Math.abs(marker[1] - keep.off / 95 * (NY - 1)) < 1.2) { u = marker[0] / (NX - 1); v = marker[2] / (NZ - 1); }
           if (u >= 0) { const px = x0 + u * s, py = y0 + v * s, pulse = 1 + 0.15 * Math.sin(t * 4); ctx.strokeStyle = 'rgba(255,240,210,.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(px, py, 11 * pulse, 0, TAU); ctx.stroke(); }
         }
-        ctx.fillStyle = 'rgba(233,226,207,.6)'; ctx.font = 'italic 12px Georgia, serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(233,226,207,.6)'; ctx.font = 'italic 12px "Voyages Serif", Georgia, serif'; ctx.textAlign = 'center';
         ctx.fillText('coupe ' + (keep.mode === 'bout' ? 'de bout' : keep.mode === 'fil' ? 'de fil' : 'biaise') + ' · semaine ' + Math.round(tW), W / 2, y0 + s + 22);
       },
       down(p) { if (!inside(p)) return; const [u, v] = uv(p); stroke = { lu: u, lv: v, su: u, sv: v, pm: 0, sx: p.x, sy: p.y }; if (['A', 'B', 'nourrir', 'gratter', 'fente'].includes(keep.tool)) applyAt(u, v); },

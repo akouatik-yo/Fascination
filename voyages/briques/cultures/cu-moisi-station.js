@@ -148,20 +148,24 @@
       });
 
       // ---------- démarrage ----------
-      function demarrerRendu() {
-        var c = cv.getContext ? ctx.gl(cv) : null; if (!c) { ctx.toast('Ton appareil ne sait pas afficher cette scène (WebGL 2 manquant).', 6000); return; }
-        gl = c; try { rendu = CUR_RENDU.creer(cv, gl, N); } catch (e) { ctx.toast('Le rendu n\'a pas démarré : ' + e.message, 8000); if (window.console) console.error(e); return; }
+      var garde = null;
+      function demarrerRendu(garder) {
+        var c = cv.getContext ? ctx.gl(cv) : null; if (!c) { ctx.toast('Ton appareil ne sait pas afficher cette scène.', 6000); return; }
+        gl = c; if (!garde && window.SOCLE && SOCLE.gardeGL) garde = SOCLE.gardeGL(cv, { perdu: function () { etat.sale = false; }, restaure: function () { if (!morte) demarrerRendu(true); } });
+        try { rendu = CUR_RENDU.creer(cv, gl, N); } catch (e) { ctx.toast('Le rendu n\'a pas démarré : ' + e.message, 8000); if (window.console) console.error(e); return; }
         // textures macro : images si présentes, sinon procédurales
         var jobs = []; ESP.forEach(function (e, k) { [0, 1].forEach(function (t) { var nom = 'images/moisi/' + e.tex[t] + '.webp'; rendu.couche(k * 2 + t, rendu.procedurale(e.couleurs[t === 0 ? 0 : 1], 'poudre', k * 2 + t + 1)); jobs.push(CU.img(nom).then(function (im) { if (im && !morte) rendu.couche(k * 2 + t, im); })); }); });
         rendu.couche(rendu.indices.duvet, rendu.procedurale('#ffffff', 'duvet', 77)); rendu.couche(rendu.indices.gouttes, rendu.procedurale('#808080', 'gouttes', 5));
         jobs.push(CU.img('images/moisi/tx-duvet.webp').then(function (im) { if (im && !morte) rendu.couche(rendu.indices.duvet, im); }));
-        nouvelle(); rendu.finirTextures(); etat.sale = true;
+        if (garder && S) { rendu.sel = [-1, -1]; etat.sel = null; rendu.fournirSupport(null, sup); CU.img(sup.photo).then(function (im) { if (morte) return; rendu.fournirSupport(im, sup); etat.sale = true; }); S.sale = true; appliquer(); }
+        else nouvelle();
+        rendu.finirTextures(); etat.sale = true;
         Promise.all(jobs).then(function () { if (morte) return; rendu.finirTextures(); etat.sale = true; });
       }
       r.surChangeVitesse(function (v) { ctx.son.nappe(v.hParS > 0, { grave: clamp(v.hParS / 40, 0, 1) * 0.8, niveau: 0.045 }); });
       demarrerRendu(); choisirEsp(null);
       CU.moisi = { etat: etat, V: function () { return V; }, S: function () { return S; }, r: r, rendu: function () { return rendu; }, nouvelle: nouvelle, appliquer: appliquer, dessiner: dessiner, zoomer: zoomer, oubliee: oubliee, toucher: toucher };
-      return { demonter: function () { morte = true; try { if (rendu) rendu.detruire(); } catch (e) { /* rien */ } CU.moisi = null; }, redim: function () { etat.sale = true; } };
+      return { demonter: function () { morte = true; if (garde) { garde.detruire(); garde = null; } try { if (rendu) rendu.detruire(); } catch (e) { /* rien */ } CU.moisi = null; }, redim: function () { etat.sale = true; } };
     }
   });
 })();

@@ -239,6 +239,8 @@ const SONGE = (() => {
   // Soie d'Iris : le prisme du rêve d'origine (teinte selon l'angle autour du moyeu), greffé sur le nuanceur de soie du moteur.
   // Si les lignes d'ancrage changent, on garde la soie des songes du moteur (cam.magic) : rien ne casse.
   let prisme = null;
+  // Après un retour du contexte WebGL (Android) : les programmes créés à la demande sont à refaire (appelé par ar-socle.js).
+  window.AR_SONGE_RAZ = (quoi) => { if (quoi !== 'soie') { dreamProgram = null; dreamU = {}; } if (quoi !== 'fond') prisme = null; };
   function greffePrisme() {
     if (prisme !== null || !silkGL || !silkGL.ok || typeof SILK_FS !== 'string') return;
     prisme = false;

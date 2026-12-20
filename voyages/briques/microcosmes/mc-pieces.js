@@ -107,7 +107,7 @@
         h('rect', { x: -12, y: 26 + L - 11, width: 24, height: 6, fill: ob.couleur || '#ccc' }),
         h('rect', { x: -7.5, y: 26 + L, width: 15, height: 6, rx: 1.2, fill: '#b9bec3', stroke: '#555', 'stroke-width': .6 }),
         h('circle', { cx: 0, cy: 26 + L + 8.5, r: 3.2, fill: '#bfe9ff', opacity: .85 }),
-        h('text', { x: 0, y: 26 + 14, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#f1ece0', 'font-family': 'ui-monospace,Menlo,monospace' }));
+        h('text', { x: 0, y: 26 + 14, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#f1ece0', 'font-family': 'ui-monospace,Menlo,monospace' }));
       rot.append(g);
     });
     rot.insertBefore(h('circle', { r: 31, fill: fond, stroke: m[2], 'stroke-width': 1.5 }), rot.firstChild);
@@ -241,7 +241,7 @@
     const pos = (x) => { const u = o.log ? Math.log(Math.max(x, o.min) / o.min) / Math.log(o.max / o.min) : (x - o.min) / (o.max - o.min); return A0 + clamp(u, 0, 1) * (A1 - A0); };
     for (let i = 0; i <= ng * 4; i++) { const a = (A0 + (A1 - A0) * i / (ng * 4)) * Math.PI / 180, r1 = i % 4 ? 43 : 38; svg.append(h('line', { x1: Math.sin(a) * 46, y1: -Math.cos(a) * 46, x2: Math.sin(a) * r1, y2: -Math.cos(a) * r1, stroke: m[3], 'stroke-width': i % 4 ? .8 : 1.6 })); }
     if (o.rouge) { const a = pos(o.rouge[0]) * Math.PI / 180, b = pos(o.rouge[1]) * Math.PI / 180, R = 49; svg.append(h('path', { d: 'M' + Math.sin(a) * R + ' ' + -Math.cos(a) * R + ' A' + R + ' ' + R + ' 0 0 1 ' + Math.sin(b) * R + ' ' + -Math.cos(b) * R, fill: 'none', stroke: '#c1453a', 'stroke-width': 3 })); }
-    const txt = h('text', { x: 0, y: 24, 'text-anchor': 'middle', 'font-size': 9, 'font-family': 'monospace', fill: m[3] }); txt.textContent = o.unite || '';
+    const txt = h('text', { x: 0, y: 24, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'monospace', fill: m[3] }); txt.textContent = o.unite || '';
     const ai = h('g'); ai.append(h('line', { x1: 0, y1: 6, x2: 0, y2: -42, stroke: '#a3271f', 'stroke-width': 2, 'stroke-linecap': 'round' })); svg.append(txt, ai, h('circle', { r: 4, fill: m[3] }));
     const el = h('div', { class: 'p-cadran' }, svg, o.etiquette ? etiquette(o.etiquette) : null);
     function dessiner() { ai.setAttribute('transform', 'rotate(' + pos(v).toFixed(1) + ')'); }

@@ -57,6 +57,10 @@
     $('#guide').hidden = true; $('#tiroir').hidden = true; $('#actions').hidden = true; $('#infos').hidden = true;
     S.mise(); var d = LB.decors[mode]; if (d) { var sal = function () { S.plaqueSale = true; }; LB.img('decor/' + d.fond, sal); LB.img('decor/' + d.paillasse, sal); (d.accessoires || []).forEach(function (a) { LB.img(a.img, sal); }); } S.plaqueSale = true;
     LB.fx = LB.pont ? LB.pont.ouvrir($('#c-fx'), mode, S) : null; $('#c-fx').style.display = LB.fx ? '' : 'none';
+    // Android peut reprendre le contexte WebGL : on rouvre le moteur des effets sur le même canevas, la scène reste telle quelle.
+    if (S.garde) { S.garde.detruire(); S.garde = null; }
+    if (LB.fx && window.SOCLE && SOCLE.gardeGL) S.garde = SOCLE.gardeGL($('#c-fx'), { perdu: function () { /* rien à arrêter : les appels GL sont sans effet */ }, restaure: function () {
+      LB.fx = LB.pont.ouvrir($('#c-fx'), LB.mode, S, true); $('#c-fx').style.display = LB.fx ? '' : 'none'; S.plaqueSale = true; S.dirty = true; } });
     S.garnir(); lancer();
   };
   S.garnir = function () { var d = LB.decors[LB.mode]; if (!d) return; (S.L.paysage ? d.depart : (d.departP || d.depart) || []).forEach(function (a) { var o = S.ajouter(a.type, { x: S.L.w * a.x, prof: a.prof || 0 }); if (o && a.sur) { /* posé sur un appareil */ } }); };

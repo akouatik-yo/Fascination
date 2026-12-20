@@ -382,7 +382,7 @@
         L.push({ type: 'toggle', label: 'Voir sous la surface', value: cfg.sous, set: (v) => { cfg.sous = v; paintTint(); } });
         L.push({ type: 'buttons', items: [{ label: 'Une averse', act: () => { rainT = 0.05; rain = 1; } }, { label: 'Une spore au hasard', act: () => { for (let k = 0; k < 30; k++) { const v = V(); if (seed(rnd(v.x1 - 30, v.x0 + 30), rnd(H - 30, 30))) break; } } }] });
         L.push({ type: 'note', text: 'Ce que l’on voit, de l’intérieur vers l’extérieur d’un anneau : l’herbe redevenue normale (le sol est épuisé, le mycélium est mort), une bande vert sombre (l’azote libéré par la digestion), en été une bande jaunie (le feutrage de mycélium empêche l’eau d’entrer), puis le front lui-même. Les champignons sortent sur l’anneau après les pluies d’automne. Sous la surface : le mycélium en blanc, le front qui mange encore en doré, le sol épuisé en sombre.' });
-        L.push({ type: 'note', text: 'Essayez : une allée de gravier (TRACER) coupe l’anneau en arcs ; un tas de feuilles (NOURRIR) l’accélère et l’attire ; deux anneaux qui se rencontrent s’arrêtent net. Les champignons sont dessinés environ 1,6 fois plus grands que nature.' });
+        L.push({ type: 'note', text: 'Essaie : une allée de gravier (TRACER) coupe l’anneau en arcs ; un tas de feuilles (NOURRIR) l’accélère et l’attire ; deux anneaux qui se rencontrent s’arrêtent net. Les champignons sont dessinés environ 1,6 fois plus grands que nature.' });
         return L;
       },
     };

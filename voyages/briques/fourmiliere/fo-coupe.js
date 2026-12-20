@@ -16,94 +16,105 @@ precision highp float;
 uniform vec4 uVp; uniform vec3 uCam; uniform vec2 uNid; // largeur, profondeur
 uniform sampler2D uSol; uniform sampler2D uSdf; uniform sampler2D uFond;
 uniform float uFondOk; uniform vec3 uLum; uniform vec3 uAmb; uniform float uNeon; uniform float uNuit; uniform float uTemps; uniform float uAspectSol; uniform float uPluie;
+uniform float uLigne; uniform float uPhoto;   // fraction de la photo où commence la terre ; 1 = vraie photo (avec herbe et ciel)
 out vec4 o;
 ${GLU.GLSL_BRUIT}
+float lum(vec3 c){ return dot(c, vec3(0.3, 0.55, 0.15)); }
+vec3 photo(vec2 st, float lod) {
+  // la photo couvre la largeur du nid ; au-delà, miroir horizontal (sans couture) ; sous le bas, miroir vertical
+  st.x = abs(mod(st.x + 1.0, 2.0) - 1.0);
+  if (st.y > 1.0) st.y = 2.0 - st.y;
+  return texture(uSol, vec2(st.x, max(st.y, 0.002)), lod).rgb;
+}
 void main(){
   vec2 px = gl_FragCoord.xy - uVp.xy; px.y = uVp.w - px.y;
   vec2 w = uCam.xy + (px - uVp.zw * 0.5) / uCam.z;
-  float L = uNid.x;
-  // terre : la photo de coupe couvre la largeur du nid ; au-delà, elle est répétée en miroir
-  vec2 st = vec2(w.x / L, w.y / (L * uAspectSol) * 0.94 + 0.06);   // le haut de la photo (herbe) reste au-dessus du sol
-  st.x = abs(mod(st.x + 1.0, 2.0) - 1.0);
-  st.y = abs(mod(st.y + 1.0, 2.0) - 1.0);
-  vec3 terre = texture(uSol, st).rgb;
-  float prof = clamp(w.y / uNid.y, 0.0, 1.5);
-  terre *= 1.0 - prof * 0.22;
-  // cavités
-  vec2 su = vec2(w.x / L, w.y / uNid.y);
-  float d = (texture(uSdf, su).r - 0.5) * 16.0;   // mm, négatif dans le vide
-  vec2 e = vec2(1.0 / L, 1.0 / uNid.y) * 1.2;
-  float dx = (texture(uSdf, su + vec2(e.x, 0.0)).r - texture(uSdf, su - vec2(e.x, 0.0)).r);
-  float dy = (texture(uSdf, su + vec2(0.0, e.y)).r - texture(uSdf, su - vec2(0.0, e.y)).r);
-  vec2 n = normalize(vec2(dx, dy) + 1e-5);       // vers l'extérieur de la cavité (dans la terre)
-  bool dansNid = su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0;
-  if (!dansNid) d = 8.0;
-  vec3 c;
+  float L = uNid.x, H = L * uAspectSol;
+  // coordonnées dans la photo : y = 0 (surface du sol) tombe sur la ligne de terre de la photo
+  vec2 st = vec2(w.x / L, uLigne + w.y / H);
+  float pxmm = 1.0 / uCam.z;
+  vec3 terre = photo(st, 0.0);
   float lumF = 0.62 + 0.38 * (1.0 - uNuit);
-  if (w.y < 0.0) {
-    // au-dessus du sol : décor flou (photo du lieu) ou ciel, herbe à contre-jour
+  vec3 lumT = (uAmb + uLum) * lumF;
+  // cavités (champ de distance du nid, en mm ; négatif dans le vide)
+  vec2 su = vec2(w.x / L, w.y / uNid.y);
+  bool dansNid = su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0;
+  float d = dansNid ? (texture(uSdf, su).r - 0.5) * 16.0 : 8.0;
+  // paroi grumeleuse à l'échelle des grains : le bord suit le grain de la photo (les grains clairs débordent dans le vide)
+  float pres = 1.0 - smoothstep(0.0, 3.5, abs(d));
+  d += ((vbruit(w * 0.5) - 0.5) * 0.6 + (lum(photo(st, 2.6)) - 0.42) * 0.9 * uPhoto + (vbruit(w * 3.2) - 0.5) * 0.65 + (vbruit(w * 7.0) - 0.5) * 0.2) * mix(0.5, 1.0, pres);
+  vec2 e = vec2(1.0 / L, 1.0 / uNid.y) * 1.5;   // la pente vient du canal grossier (±40 mm) : pas de paliers au cœur des grandes chambres
+  vec2 g = vec2(texture(uSdf, su + vec2(e.x, 0.0)).g - texture(uSdf, su - vec2(e.x, 0.0)).g, texture(uSdf, su + vec2(0.0, e.y)).g - texture(uSdf, su - vec2(0.0, e.y)).g);
+  vec2 n = normalize(g + 1e-5);       // vers l'extérieur de la cavité ; n.y < 0 au bord supérieur
+  float haut = clamp(-n.y, 0.0, 1.0), bas = clamp(n.y, 0.0, 1.0);
+  vec3 c;
+  if (w.y < 0.0 && uPhoto < 0.5) {
+    // bouchon : ciel et herbe dessinés
     vec3 ciel = mix(vec3(0.95, 0.78, 0.52), vec3(0.42, 0.52, 0.62), clamp(-w.y / 120.0, 0.0, 1.0));
     ciel = mix(ciel, vec3(0.05, 0.07, 0.12), uNuit * 0.85);
-    if (uFondOk > 0.5) { vec2 fu = vec2(fract(w.x / (L * 1.4) + 0.2), clamp(1.0 + w.y / (L * 0.5), 0.02, 0.98)); ciel = mix(ciel, texture(uFond, fu, 2.5).rgb * (1.0 - uNuit * 0.8), 0.85); }
-    // herbe en deux plans : au fond, claire et floue ; devant, sombre et nette, brins penchés de tailles variées
-    float herbeF = 0.0, herbeA = 0.0;
-    for (int k = 0; k < 6; k++) {
-      float f = float(k);
-      float lar = 1.6 + f * 0.9, cel = floor(w.x / lar), u = fract(w.x / lar);
-      float hh = (4.0 + 16.0 * h21(vec2(cel, f * 3.1))) * (k < 3 ? 1.0 : 0.6);
-      float pen = (h21(vec2(cel, f + 9.0)) - 0.5) * 0.9;
-      float y = -w.y; float t = clamp(y / hh, 0.0, 1.0);
-      float centre = 0.5 + pen * t * t * 2.0;
-      float larg = 0.22 * (1.0 - t) + 0.02;
-      float brin = step(abs(u - centre), larg) * step(y, hh);
-      if (k < 3) herbeA = max(herbeA, brin); else herbeF = max(herbeF, brin);
-    }
-    vec3 cFond = mix(ciel, vec3(0.42, 0.48, 0.22) * lumF, 0.45);
-    vec3 cAvant = vec3(0.1, 0.13, 0.05) * lumF + vec3(0.35, 0.3, 0.1) * (1.0 - uNuit) * 0.18;
-    c = mix(ciel, cFond, herbeF);
-    c = mix(c, cAvant, herbeA);
-    float herbe = max(herbeA, herbeF);
-    if (uNeon > 0.5) c = mix(vec3(0.01, 0.012, 0.03), vec3(0.1, 0.6, 0.4) * 0.6, herbe * 0.5);
+    float brin = step(-w.y, (3.0 + 10.0 * vbruit(vec2(w.x * 0.9, 0.0))) * smoothstep(0.35, 0.05, abs(fract(w.x * 0.6) - 0.5)));
+    c = mix(ciel, vec3(0.12, 0.16, 0.06) * lumF, brin);
+  } else if (st.y < 0.0) {
+    // au-dessus de la photo : le décor du lieu, flou, ou un ciel
+    vec3 ciel = mix(vec3(0.96, 0.84, 0.62), vec3(0.6, 0.7, 0.82), clamp(-st.y * 3.0, 0.0, 1.0));
+    if (uFondOk > 0.5) ciel = texture(uFond, vec2(fract(w.x / (L * 1.6) + 0.3), clamp(0.55 + st.y * 1.2, 0.02, 0.98)), 3.0).rgb;
+    c = ciel * (1.0 - uNuit * 0.85) + vec3(0.01, 0.015, 0.03) * uNuit;
   } else {
-    // strates : liseré d'humus sous la surface
-    float hum = 1.0 - smoothstep(0.0, 6.0, w.y);
-    terre = mix(terre, terre * 0.55 + vec3(0.03, 0.02, 0.01), hum * 0.6);
-    vec3 lumT = uAmb + uLum * (0.75 + 0.25 * (1.0 - prof));
-    c = terre * lumT * lumF;
-    // paroi tassée : un liseré net, clair en bas de la cavité (le plancher éclairé d'en haut), plus sombre au plafond
-    float faceHaut = clamp(-n.y, 0.0, 1.0), faceBas = clamp(n.y, 0.0, 1.0);
-    float liser = smoothstep(1.1, 0.25, d) * step(0.0, d);
-    c = mix(c, terre * lumT * lumF * (1.05 + 0.35 * faceBas - 0.25 * faceHaut) * vec3(1.06, 1.0, 0.92), liser * 0.85);
-    c *= 1.0 - smoothstep(5.0, 1.5, d) * step(1.5, d) * 0.18;
-    if (d < 0.0) {
-      // l'intérieur : très sombre, le fond de la galerie à peine visible ; bord intérieur plus noir (épaisseur de la paroi)
-      float fond = smoothstep(0.0, -6.0, d);
-      vec3 arriere = texture(uSol, st * 0.95 + 0.021, 1.2).rgb * vec3(0.95, 0.8, 0.66);
-      vec3 vide = arriere * (0.42 + 0.2 * fond) * (lumT * lumF) + vec3(0.025, 0.017, 0.01) * lumF;
-      vide *= 1.0 - smoothstep(-1.4, 0.0, d) * 0.6;
-      // le plancher : une bande de grains éclairés
-      float pl = smoothstep(-3.0, -0.6, d) * smoothstep(0.2, 0.8, faceBas);
-      vide += terre * pl * 0.35 * lumF * (0.8 + 0.4 * vbruit(w * 3.0));
-      // la voûte : ombre douce
-      vide *= 1.0 - faceHaut * smoothstep(-4.0, 0.0, d) * 0.4;
-      c = vide;
-    }
-    if (uNeon > 0.5) {
-      float l = dot(terre, vec3(0.3, 0.5, 0.2));
-      vec3 b = vec3(0.012, 0.014, 0.028) + vec3(0.03, 0.06, 0.12) * smoothstep(0.35, 0.65, l) * 0.5;
-      float bord = smoothstep(1.4, 0.0, abs(d));
-      b += vec3(0.15, 0.75, 1.0) * bord * 0.9;
-      if (d < 0.0) b = vec3(0.004, 0.006, 0.015) + vec3(0.05, 0.2, 0.4) * smoothstep(-4.0, 0.0, d) * 0.15;
-      c = b;
-    }
-    // ligne de sol
-    c = mix(c, c * 0.6, smoothstep(1.5, 0.0, w.y) * 0.5);
+    // la photo : herbe et racines en haut, strates dessous
+    c = terre * (w.y < 0.0 ? lumF : 1.0) * (w.y < 0.0 ? vec3(1.0) : lumT * 1.05);
+    c *= w.y < 0.0 ? 1.0 : (1.0 - clamp(w.y / uNid.y, 0.0, 1.2) * 0.12);
   }
-  // hors de la coupe : la terre s'assombrit doucement
-  float bordX = smoothstep(-30.0, 10.0, min(w.x, L - w.x));
-  c *= mix(0.45, 1.0, bordX);
+  if (w.y >= 0.0) {
+    // grain fin de la terre (relief tiré de la photo), éclairé d'en haut
+    float eps = max(0.6, pxmm) / H;
+    float gy = lum(photo(st + vec2(0.0, eps), 0.0)) - lum(photo(st - vec2(0.0, eps), 0.0));
+    float gx = lum(photo(st + vec2(eps * uAspectSol, 0.0), 0.0)) - lum(photo(st - vec2(eps * uAspectSol, 0.0), 0.0));
+    c *= 1.0 + clamp(-gy * 2.2 - gx * 0.8, -0.25, 0.25);
+    // la paroi : liseré de terre tassée ; le bord supérieur, à l'air, attrape la lumière
+    float lip = smoothstep(1.6, 0.15, d) * step(0.0, d);
+    vec3 tasse = terre * lumT * vec3(1.08, 1.0, 0.9);
+    c = mix(c, tasse * (1.05 + 0.85 * haut - 0.25 * bas), lip * 0.9);
+    c *= 1.0 - smoothstep(4.0, 1.2, d) * step(1.2, d) * 0.22 * bas;   // la cavité creuse un peu d'ombre sous elle
+    if (d < 0.0) {
+      // l'intérieur : le fond de la galerie, plus loin, décalé (profondeur) et assombri
+      // l'intérieur : la même terre que la photo, plus loin dans l'épaisseur : assombrie et désaturée avec la profondeur
+      float prof = smoothstep(0.0, -7.0, d);
+      vec3 meme = photo(st + vec2(0.0, 1.8 / H), 1.2);
+      float lm = lum(meme);
+      vec3 v = mix(meme, vec3(lm) * vec3(1.0, 0.9, 0.78), 0.45 + 0.35 * prof) * (0.34 - 0.13 * prof) * lumT;
+      v *= 0.74 + 0.46 * bas - 0.28 * haut;   // occlusion vers la voûte, plancher plus clair, sur toute la hauteur
+      // paroi interne haute : dans l'ombre du surplomb
+      float voute = haut * smoothstep(-4.0, -0.2, d);
+      v *= 1.0 - voute * 0.82;
+      // paroi interne basse et plancher : la lumière d'en haut y tombe ; grains et déblais
+      float pl = bas * smoothstep(-3.6, -0.3, d);
+      float grains = vbruit(w * 2.6) * 0.6 + vbruit(w * 6.3) * 0.4;
+      vec3 sol = photo(st, 3.0) * lumT * (0.5 + 0.75 * grains) * vec3(1.08, 0.97, 0.86);
+      v = mix(v, sol * 1.2, pl * 0.95);
+      v *= 1.0 - smoothstep(0.6, 0.85, grains) * pl * 0.35;   // petits creux sombres entre les grains
+      float miettes = bas * smoothstep(-1.8, -0.4, d) * smoothstep(0.55, 0.75, vbruit(w * 4.5));   // déblais granuleux au pied des parois
+      v = mix(v, terre * lumT * 1.25, miettes * 0.6);
+      // l'arête intérieure, juste sous le bord : une ligne d'ombre nette (épaisseur de la paroi)
+      v *= 1.0 - smoothstep(-1.0, 0.0, d) * (0.35 + 0.45 * haut);
+      c = v;
+    }
+  }
+  if (uNeon > 0.5) {
+    float l = lum(terre);
+    vec3 b = vec3(0.012, 0.014, 0.028) + vec3(0.03, 0.06, 0.12) * smoothstep(0.3, 0.7, l) * 0.45;
+    if (w.y < 0.0) b = vec3(0.005, 0.007, 0.018) + vec3(0.1, 0.5, 0.35) * smoothstep(0.3, 0.6, terre.g - terre.r) * 0.4;
+    float bord = smoothstep(1.4, 0.0, abs(d));
+    b += vec3(0.15, 0.75, 1.0) * bord * 0.9;
+    if (d < 0.0) b = vec3(0.004, 0.006, 0.015) + vec3(0.05, 0.2, 0.4) * smoothstep(-4.0, 0.0, d) * 0.15;
+    c = b;
+  }
+  float bordX = smoothstep(-40.0, 10.0, min(w.x, L - w.x));
+  c *= mix(0.55, 1.0, bordX);
   o = vec4(c, 1.0);
 }`;
+
+  // ligne de terre de chaque photo de coupe (fraction de la hauteur) : au-dessus, l'herbe et le ciel de la photo
+  const LIGNE = { jardin: 0.125, prairie: 0.2, tropical: 0.115 };
 
   // ---------- Bouchon de terre en coupe (strates humides) ----------
   function terreBouchon(type) {
@@ -133,7 +144,7 @@ void main(){
   function construireSdf(nid) {
     const Wd = Math.ceil(nid.largeur), Hd = Math.ceil(nid.profondeur);
     const F = nid._sdf && nid._sdf.length === Wd * Hd ? nid._sdf : new Float32Array(Wd * Hd);
-    F.fill(8);
+    F.fill(40);
     const boite = (x0, y0, x1, y1, f) => {
       const i0 = Math.max(0, Math.floor(x0)), i1 = Math.min(Wd - 1, Math.ceil(x1)), j0 = Math.max(0, Math.floor(y0)), j1 = Math.min(Hd - 1, Math.ceil(y1));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const v = f(i + 0.5, j + 0.5); const k = j * Wd + i; if (v < F[k]) F[k] = v; }
@@ -177,7 +188,7 @@ void main(){
     void T;
     nid._sdf = F;
     const out = new Uint8Array(Wd * Hd * 4);
-    for (let k = 0; k < Wd * Hd; k++) { const v = clamp(0.5 + F[k] / 16, 0, 1) * 255; out[k * 4] = v; out[k * 4 + 1] = v; out[k * 4 + 2] = v; out[k * 4 + 3] = 255; }
+    for (let k = 0; k < Wd * Hd; k++) { out[k * 4] = clamp(0.5 + F[k] / 16, 0, 1) * 255; out[k * 4 + 1] = clamp(0.5 + F[k] / 80, 0, 1) * 255; out[k * 4 + 2] = 0; out[k * 4 + 3] = 255; }
     return { W: Wd, H: Hd, d: out };
   }
   // distance au tracé prévu (toutes chambres et galeries, creusées ou non), pour placer le décor
@@ -205,7 +216,7 @@ void main(){
       const s = { tex: GLU.texture(gl, 0, 0, { source: terreBouchon(typeSol), mip: true, repete: false }), aspect: 1.5 };
       C.sols[typeSol] = s;
       const IM = O.images(), src = IM && IM.coupes && IM.coupes[typeSol];
-      if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; const t = GLU.texture(gl, 0, 0, { source: img, mip: true }); gl.deleteTexture(s.tex); s.tex = t; s.aspect = img.height / img.width; });
+      if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; const t = GLU.texture(gl, 0, 0, { source: img, mip: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.aspect = img.height / img.width; s.photo = true; });
     }
     // fond au-dessus du sol : la photo du lieu
     C.fondOk = 0;
@@ -218,7 +229,7 @@ void main(){
     const nid = C.nid, Lg = nid.largeur, Pr = nid.profondeur;
     const essais = [
       { o: [0, 1, 2, 3, 21], n: 9, t: [26, 60], zone: [0.02, 0.35], ang: 1 }, { o: [4, 5, 24, 10], n: 3, t: [30, 55], zone: [0.05, 0.45], ang: 1 },
-      { o: [6, 7, 22, 23], n: 7, t: [8, 22], zone: [0.12, 1.0], ang: 0 }, { o: [8, 17, 18, 12, 20, 13, 14], n: 6, t: [10, 22], zone: [0.1, 0.95], ang: 0 }
+      { o: [6, 7, 22, 23], n: 7, t: [8, 22], zone: [0.12, 1.0], ang: 0 }, { o: [8, 17, 12, 20, 13], n: 4, t: [9, 18], zone: [0.15, 0.95], ang: 0 }
     ];
     for (const g of essais) for (let k = 0; k < g.n * 6 && C.decor.filter(x => x.g === g).length < g.n; k++) {
       const x = Lg * (0.03 + rng() * 0.94), y = Pr * (g.zone[0] + rng() * (g.zone[1] - g.zone[0])), t = g.t[0] + rng() * (g.t[1] - g.t[0]);
@@ -246,7 +257,7 @@ void main(){
     gl.useProgram(pr.p);
     gl.uniform4f(u.uVp, vp.x, vp.y, vp.w, vp.h); gl.uniform3f(u.uCam, camC.x, camC.y, z); gl.uniform2f(u.uNid, nid.largeur, nid.profondeur);
     const sol = C.sols[C.typeSol];
-    gl.uniform1f(u.uAspectSol, sol.aspect || 1.5); gl.uniform1f(u.uFondOk, C.fondOk);
+    gl.uniform1f(u.uAspectSol, sol.aspect || 1.5); gl.uniform1f(u.uFondOk, C.fondOk); gl.uniform1f(u.uLigne, sol.photo ? (LIGNE[C.typeSol] || 0.13) : 0); gl.uniform1f(u.uPhoto, sol.photo ? 1 : 0);
     const nuit = o.nuit;
     gl.uniform3f(u.uLum, lerp(0.95, 0.42, nuit), lerp(0.86, 0.5, nuit), lerp(0.72, 0.72, nuit));
     gl.uniform3f(u.uAmb, lerp(0.32, 0.08, nuit), lerp(0.3, 0.09, nuit), lerp(0.3, 0.14, nuit));
@@ -262,36 +273,48 @@ void main(){
     const neon = o.neon;
     // décor dans la terre
     const pc = R.planche('coupe');
-    for (const d of C.decor) R.poserObjet(lot('kd:coupe'), null, pc, d.objet, d.x, d.y, d.a, d.t, 0, 0.82, 1, 0);
+    const avecPhoto = C.sols[C.typeSol] && C.sols[C.typeSol].photo;
+    for (const d of C.decor) { if (avecPhoto && d.g.ang) continue; R.poserObjet(lot('kd:coupe'), null, pc, d.objet, d.x, d.y, d.a, d.t, 0, avecPhoto ? 0.7 : 0.82, 1, 0); }
     // couvain sur les planchers
     const pv = R.planche('couvain');
     for (const n of nid.noeuds) {
       if (n.etat < 0.6) continue;
       const fy = FOU.nid.plancher(n);
       if (n.type === 'couvain') {
+        // le couvain est posé sur le plancher, en tas : œufs en grappes, larves couchées, cocons alignés
         const types = [[0, 1, 2, 3], [4, 5, 6, 7, 16, 17], [8, 9, 10, 11, 14, 15]];
+        const demi = n.rx * Math.sqrt(Math.max(0.36, n.etat)) * 0.55;
         let k = 0;
-        for (let q = 0; q < 3; q++) {
-          const nb = Math.min(10, Math.round(Math.max(0, n.couvain[q]) * 0.6));
+        for (let q = 2; q >= 0; q--) {
+          const nb = Math.min(9, Math.round(Math.max(0, n.couvain[q]) * 0.55));
           for (let m = 0; m < nb; m++, k++) {
-            const h = O.hash2(n.idx, k, 7), x = n.x + (h - 0.5) * n.rx * 1.5, t = q === 0 ? 3.2 : q === 1 ? 2.6 + O.hash2(k, n.idx, 3) * 1.2 : 3.4;
-            const pile = Math.floor(O.hash2(k, n.idx, 9) * 2.2) * t * 0.45;
-            R.poserObjet(lot('kc:couvain'), null, pv, types[q][k % types[q].length], x, fy - t * 0.4 - pile, (O.hash2(k, 1, n.idx) - 0.5) * 0.5, t, 0, 0.95, 1, 0);
+            const h = O.hash2(n.idx, k, 7), x = n.x + (h - 0.5) * 2 * demi * (0.6 + 0.4 * (q / 2));
+            const t = q === 0 ? 3.0 : q === 1 ? 2.4 + O.hash2(k, n.idx, 3) * 1.0 : 3.3;
+            const ob = types[q][k % types[q].length];
+            const asp = (pv.rects[ob] && pv.rects[ob][4]) || 0.6, larg = asp > 1 ? t / asp : t, haut = larg * asp;
+            const etage = (k % 4 === 3) ? haut * 0.6 : 0;   // quelques-uns posés sur les autres
+            R.poserObjet(lot('kc:couvain'), null, pv, ob, x, fy - haut * 0.48 - etage, (O.hash2(k, 1, n.idx) - 0.5) * 0.25, t, 0, 0.95, 1, 0);
           }
         }
       } else if (n.type === 'jardin' && n.jardin > 0.02) {
+        // le jardin de champignon : des masses posées sur le plancher, qui montent avec les feuilles livrées
         const pj = R.planche('jardin');
-        const nb = Math.min(9, Math.round(n.jardin * 7) + 1);
+        const demi = n.rx * Math.sqrt(Math.max(0.36, n.etat)) * 0.62, ryE = n.ry * Math.sqrt(Math.max(0.36, n.etat));
+        const nb = Math.min(7, Math.round(n.jardin * 5) + 1);
         for (let m = 0; m < nb; m++) {
-          const h = O.hash2(n.idx, m, 5), x = n.x + (h - 0.5) * n.rx * 1.3, t = Math.min(n.rx * 0.6, n.ry * (0.7 + n.jardin * 0.45)) * (0.75 + O.hash2(m, n.idx, 2) * 0.35);
-          R.poserObjet(lot('kj:jardin'), null, pj, [12, 13, 14, 15, 16, 12][m % 6], x, fy - t * 0.3, (h - 0.5) * 0.2, t, 0, 1, 1, 0);
+          const h = (m + 0.5) / nb, x = n.x + (h - 0.5) * 2 * demi;
+          const ob = [12, 13, 14, 15, 16, 14][m % 6];
+          const asp = (pj.rects[ob] && pj.rects[ob][4]) || 0.6;
+          const t = Math.min(demi * 0.9, ryE * (0.8 + n.jardin * 0.5) / Math.max(0.4, asp)) * (0.8 + O.hash2(m, n.idx, 2) * 0.3);
+          const larg = asp > 1 ? t / asp : t, haut = larg * asp;
+          R.poserObjet(lot('kj:jardin'), null, pj, ob, x, fy - haut * 0.46, (O.hash2(n.idx, m, 5) - 0.5) * 0.12, t, 0, 1, 1, 0);
         }
       } else if (n.type === 'dechets') {
         const pj = R.planche('jardin');
-        R.poserObjet(lot('kj:jardin'), null, pj, 17, n.x, fy - n.ry * 0.35, 0, n.ry * 1.6, 0, 0.9, 1, 0);
+        const asp = (pj.rects[17] && pj.rects[17][4]) || 0.6, t = n.rx * 0.9; R.poserObjet(lot('kj:jardin'), null, pj, 17, n.x, fy - t * asp * 0.45, 0, t, 0, 0.9, 1, 0);
       } else if (n.type === 'reserve' && co.reserve > 30) {
         const pg = R.planche('graines'); const nb = Math.min(7, Math.round(co.reserve / 50));
-        for (let m = 0; m < nb; m++) R.poserObjet(lot('kj:graines'), null, pg, [3, 4, 0, 2, 6][m % 5], n.x + (O.hash2(m, n.idx, 4) - 0.5) * n.rx, fy - 1.4, O.hash2(n.idx, m, 1) * 6, 2.8, 0, 1, 1, 0);
+        for (let m = 0; m < nb; m++) R.poserObjet(lot('kj:graines'), null, pg, [3, 4, 0, 2, 6][m % 5], n.x + (O.hash2(m, n.idx, 4) - 0.5) * n.rx, fy - 0.9, O.hash2(n.idx, m, 1) * 6, 2.8, 0, 1, 1, 0);
       }
     }
     // fourmis de profil

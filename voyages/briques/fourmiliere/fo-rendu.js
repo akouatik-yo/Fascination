@@ -25,10 +25,11 @@ layout(location=3) in vec4 iB;   // mode, hauteur, aspect, extra
 uniform vec3 uCam;   // x, y, échelle (px de la cible par mm)
 uniform vec2 uRes;
 uniform vec2 uOmbre; // décalage d'ombre par mm de hauteur
+uniform float uGros;  // agrandissement (décor vu de loin)
 out vec2 vUv; out vec2 vC; out vec4 vT; out vec4 vB; out vec2 vRot; out float vFl; out vec2 vW;
 void main(){
   int id = gl_VertexID; vec2 c = vec2(float(id & 1), float(id >> 1)) - 0.5;
-  float t = iA.w; float fl = t < 0.0 ? -1.0 : 1.0; t = abs(t);
+  float t = iA.w; float fl = t < 0.0 ? -1.0 : 1.0; t = abs(t) * uGros;
   vec2 loc = c * vec2(t, t * iB.z);
   float ca = cos(iA.z), sa = sin(iA.z);
   vec2 w = iA.xy + vec2(loc.x*ca - loc.y*sa, loc.x*sa + loc.y*ca);
@@ -50,6 +51,7 @@ void main(){
   int mode = int(vB.x + 0.5);
   if (mode == 2) { float a = texture(uTex, vUv, vB.w).a; o = vec4(0.0, 0.0, 0.0, a * vT.a); return; }
   if (mode == 3) { float d = length(vC) * 2.0; float a = exp(-d*d*3.2) * (1.0 - smoothstep(0.85, 1.0, d)); o = vec4(vT.rgb * a * vT.a, 0.0); return; }
+  if (mode == 7) { float d = length(vC * vec2(1.0, 2.4)) * 2.0; float a = (1.0 - smoothstep(0.55, 1.0, d)) * vT.a; o = vec4(vT.rgb * a, a); return; }
   if (mode == 6) { float a = (1.0 - abs(vC.x * 2.0)) * smoothstep(-0.5, 0.5, vC.y) * vT.a; o = vec4(vT.rgb * a, a * 0.3); return; }
   if (mode == 5) { // flaque : reflet du ciel, bord humide, ronds de pluie
     float d = length(vC) * 2.0; float n = h21(floor(vW * 0.7)) * 0.08;
@@ -115,6 +117,7 @@ uniform sampler2D uSol1; uniform sampler2D uSol2; uniform sampler2D uUsure; unif
 uniform float uEchelle; uniform float uEchelle2; uniform vec3 uL; uniform vec3 uSoleil; uniform vec3 uAmb;
 uniform float uNuit; uniform float uNeon; uniform float uChimie; uniform float uPluie; uniform float uTemps; uniform float uPont; uniform float uMelange; uniform float uTaches; uniform float uNuages;
 uniform vec3 uCol[6]; uniform vec3 uColN[6]; uniform int uNCol;
+uniform sampler2D uFond; uniform float uFondOk; uniform vec2 uOmbreS;
 uniform vec4 uEntrees[24]; uniform int uNE;
 out vec4 o;
 ${GLU.GLSL_BRUIT}
@@ -159,15 +162,33 @@ void main(){
   float hum = clamp(us.b * 1.4 + uPluie * 0.5, 0.0, 1.0);
   alb *= 1.0 - hum * 0.38;
   alb *= 1.0 - smoothstep(0.1, 0.8, us.a) * 0.45;
-  // le pont : carton beige sur l'eau sombre
+  // le pont : un carton épais posé au-dessus du bassin du décor ; ombre portée sur l'eau, tranche visible
+  float eauPont = 0.0;
   if (uPont > 0.5) {
     float m = texture(uMasque, uu).r;
-    float carton = 1.0 - smoothstep(0.35, 0.65, m);
-    vec3 fib = vec3(0.78, 0.68, 0.52) * (0.9 + 0.12 * vbruit(w * vec2(3.0, 0.6)) + 0.06 * vbruit(w * 9.0));
+    float carton = 1.0 - smoothstep(0.4, 0.6, m);
+    vec2 tP = uOmbreS * 7.0 / uTerrain;                       // le carton est à 7 mm au-dessus de l'eau
+    float mO = texture(uMasque, uu - tP, 1.5).r;
+    float ombreC = (1.0 - smoothstep(0.3, 0.75, mO)) * (1.0 - carton);
+    float mT = texture(uMasque, uu - vec2(0.0, 2.6) / uTerrain).r;   // la tranche : 2,6 mm vers le bas de l'écran
+    float tranche = (1.0 - smoothstep(0.4, 0.6, mT)) * (1.0 - carton);
+    // bassin : la photo du décor (eau sombre, reflets du laboratoire), posée sur le monde ; sinon une eau dessinée
     vec3 eau = vec3(0.05, 0.07, 0.08) + vec3(0.1, 0.12, 0.13) * fbm3(w / 40.0 + uTemps * 0.02);
-    alb = mix(eau, fib, carton);
-    n = carton > 0.5 ? normalize(vec3(0.0, 0.0, 1.0) + vec3(vbruit(w * 5.0) - 0.5, 0.0, 0.0) * 0.15) : vec3(0.0, 0.0, 1.0);
-    hum = carton > 0.5 ? 0.0 : 0.9;
+    // bassin : une seule zone d'eau de la photo du décor, agrandie et très adoucie (aucune répétition), plus un bruit doux et des reflets lents
+    if (uFondOk > 0.5) { vec2 fu = clamp((w - uTerrain * 0.5) / (max(uTerrain.x, uTerrain.y) * 1.6) + 0.5, 0.0, 1.0); fu = vec2(0.36, 0.42) + fu * vec2(0.5, 0.36); eau = texture(uFond, fu, 4.0).rgb * vec3(0.6, 0.64, 0.66); }
+    eau *= 0.9 + 0.16 * fbm3(w / 90.0 + vec2(uTemps * 0.01, 0.0));
+    eau += vec3(0.05, 0.055, 0.06) * smoothstep(0.62, 0.85, fbm3(w / 55.0 + vec2(0.0, uTemps * 0.03))) * (1.0 - uNuit * 0.7);
+    eau *= 1.0 - ombreC * 0.55;
+    // carton : fibres, cannelures en long, légers creux, bord coupé plus clair
+    float fibre = vbruit(w * vec2(4.0, 0.5)) * 0.5 + vbruit(w * 11.0) * 0.3 + vbruit(w * vec2(0.6, 7.0)) * 0.2;
+    vec3 fib = vec3(0.74, 0.63, 0.46) * (0.88 + 0.2 * fibre);
+    float bordC = smoothstep(0.15, 0.45, m) * carton;
+    fib = mix(fib, vec3(0.86, 0.77, 0.6), bordC * 0.6);
+    vec3 trancheC = vec3(0.5, 0.4, 0.28) * (0.8 + 0.3 * vbruit(vec2(w.x * 3.0, w.y * 0.3)));
+    alb = mix(mix(eau, trancheC, tranche), fib, carton);
+    n = carton > 0.5 ? normalize(vec3((vbruit(w * 5.0) - 0.5) * 0.18, (vbruit(w * 5.0 + 3.0) - 0.5) * 0.18, 1.0)) : vec3(0.0, 0.0, 1.0);
+    hum = carton > 0.5 ? 0.0 : 0.7 * (1.0 - tranche);
+    eauPont = (1.0 - carton) * (1.0 - tranche);
   }
   // entrées : cratère sombre, bord éclairé côté soleil
   float trou = 0.0, bordT = 0.0;
@@ -182,6 +203,11 @@ void main(){
     bordT += b * dot(normalize(d + 1e-4), -normalize(uL.xy));
   }
   vec3 L = normalize(uL);
+  // relief de grande échelle : le terrain ondule doucement, ombré par la lumière rasante (surtout visible de loin)
+  float hM0 = fbm3(w / 340.0), hM1 = fbm3((w + vec2(9.0, 0.0)) / 340.0), hM2 = fbm3((w + vec2(0.0, 9.0)) / 340.0);
+  vec3 nM = normalize(vec3(-(hM1 - hM0) * 8.0, -(hM2 - hM0) * 8.0, 1.0));
+  n = normalize(n + (nM - vec3(0.0, 0.0, 1.0)) * (0.35 + 0.4 * clamp(loin, 0.0, 1.0)));
+  alb *= 0.93 + 0.14 * hM0;   // les creux gardent l'humidité : un peu plus sombres
   float sh = clamp(dot(n, L) / max(0.2, L.z), 0.0, 2.2);
   float ombre = 1.0;
   if (uNuages > 0.0) ombre *= 1.0 - uNuages * smoothstep(0.48, 0.72, fbm3(w / 620.0 + vec2(uTemps * 0.006, uTemps * 0.003)));
@@ -189,6 +215,7 @@ void main(){
   vec3 c = alb * (uAmb * 0.45 * (0.7 + 0.3 * n.z) + uSoleil * 0.56 * mix(1.0, sh, 0.65) * ombre);
   c *= 1.0 + bordT * 0.35;
   c = mix(c, c * 0.06 + vec3(0.006, 0.004, 0.003), trou);
+  if (uPont > 0.5) c = mix(c, alb * (0.75 + 0.35 * (1.0 - uNuit)), eauPont);
   // sol mouillé : reflet du soleil
   vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
   c += uSoleil * pow(max(dot(n, H), 0.0), 60.0) * hum * 0.9 * ombre;
@@ -211,7 +238,9 @@ void main(){
   } else if (uNuit > 0.5) {
     c = c * 0.95 + lueur * 0.32 * (0.8 + 0.2 * sin(uTemps * 0.7 + w.x * 0.02)) + vec3(1.0, 0.2, 0.25) * al * 0.35;
   } else if (uChimie < 0.5) {
-    c *= 1.0 - clamp(tot, 0.0, 1.0) * 0.3 * clamp(loin, 0.2, 1.0);   // de jour, les grandes pistes se devinent comme des sentes
+    float fl = clamp(loin, 0.2, 1.0);
+    c *= 1.0 - clamp(tot, 0.0, 1.0) * 0.14 * fl;
+    c += (lueur * 0.5 + vec3(0.55, 0.42, 0.2) * clamp(tot, 0.0, 1.0)) * 0.11 * fl * (1.0 - uNuit);   // pistes en lueur douce   // de jour, les grandes pistes se devinent comme des sentes
   }
   if (uChimie > 0.5 && uNeon < 0.5 && uNuit < 0.5) {
     c = mix(c, c * 0.5 + lueur * 0.6, clamp(tot, 0.0, 0.85)) + uColN[0] * smoothstep(0.05, 0.8, odeurNid) * 0.06 + vec3(0.9, 0.15, 0.2) * al * 0.4;
@@ -390,7 +419,15 @@ void main(){
       if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; const t = GLU.texture(gl, 0, 0, { source: img, mip: true, repete: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.bouchon = false; });
       return s;
     }
-    R.planche = planche; R.sol = sol;
+    const decors = {};
+    function decor(id) {
+      if (decors[id]) return decors[id];
+      const d = { tex: texBlanc, ok: false }; decors[id] = d;
+      const IM = O.images(), src = IM && IM.decors && IM.decors[id];
+      if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; d.tex = GLU.texture(gl, 0, 0, { source: img, mip: true }); d.ok = true; });
+      return d;
+    }
+    R.planche = planche; R.sol = sol; R.decor = decor;
 
     // atlas des fourmis de la scène
     function morphesScene() {
@@ -489,7 +526,7 @@ void main(){
           for (let y = 0; y < B.H; y++) for (let x = 0; x < B.W; x++) { let sm = 0, n = 0; for (let k = -1; k <= 1; k++) { const yy = y + k; if (yy >= 0 && yy < B.H) { sm += g2[yy * B.W + x]; n++; } } f[y * B.W + x] = sm / n; }
         }
         for (let i = 0; i < B.W * B.H; i++) d[i * 4] = Math.round(f[i] * 255);
-        gl.deleteTexture(texMasque); texMasque = GLU.texture(gl, B.W, B.H, { donnees: d });
+        gl.deleteTexture(texMasque); texMasque = GLU.texture(gl, B.W, B.H, { donnees: d, mip: true });
       }
     }
 
@@ -590,6 +627,11 @@ void main(){
       const extra = Math.floor(clamp(P.jabot[i] > 1e-3 ? P.traceur[i] / P.jabot[i] : 0, 0, 1) * (P.traceur[i] > 0.02 ? 255 : 0)) * 256 + Math.floor(clamp(P.jabot[i], 0, 1) * 255);
       const hh = (vol ? P.h[i] : (P.etat[i] === K.E.PERCHEE ? P.h[i] : 0)) + L * 0.18;
       if (lo) poser(lo, px, py, a, larg * fl, uv, 0, 0, 0, (vol ? 0.35 : 0.5) * alpha, 2, hh, 1, Math.min(3.5, 0.8 + hh * 0.3));
+      if (!profil && !neon && boost > 1.05 && !vol) {   // de loin : un point sombre lisible, allongé dans le sens de la marche
+        const lp = L * boost * 0.8, lc = lot('fp');
+        const cc = co.espece === 'lasius-flavus' ? [0.42, 0.3, 0.12] : co.espece === 'atta-cephalotes' || co.espece === 'myrmica-rubra' || co.espece === 'eciton-burchellii' ? [0.22, 0.08, 0.03] : [0.02, 0.015, 0.012];
+        poser(lc, x, y, a, lp, uv, cc[0], cc[1], cc[2], 0.85 * alpha, 7, 0, 0.6, 0);
+      }
       if (neon) { const c = couleurNeon(i); poser(lf, px, py, a, larg * fl, uv, c[0], c[1], c[2], alpha, 4, 0, 1, extra); }
       else poser(lf, px, py, a, larg * fl, uv, co.E.couleurs.lustre, alpha, 0, 0, 1, 0, 1, extra);
       return true;
@@ -626,7 +668,7 @@ void main(){
       const marge = 40;
       const x0 = cam.cx - vp.w / 2 / zx - marge, x1 = cam.cx + vp.w / 2 / zx + marge, y0 = cam.cy - vp.h / 2 / zx - marge, y1 = cam.cy + vp.h / 2 / zx + marge;
       const dedans = (x, y, r) => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
-      for (const k of ['oo', 'ob', 'f', 'fo', 'fm', 'fmo', 'c', 'v', 'vo', 'eau', 'lu', 'vol', 'volo', 'pl']) for (const [kk, l] of lots) if (kk === k || kk.startsWith(k + ':')) l.vider();
+      for (const k of ['oo', 'ob', 'f', 'fo', 'fm', 'fmo', 'fp', 'c', 'v', 'vo', 'eau', 'lu', 'vol', 'volo', 'pl']) for (const [kk, l] of lots) if (kk === k || kk.startsWith(k + ':')) l.vider();
       // objets (nourriture, proies, feuilles, pucerons, eau)
       for (const ob of monde.objets) {
         if (!ob.actif || !dedans(ob.x, ob.y, ob.taille)) continue;
@@ -789,7 +831,7 @@ void main(){
       gl.uniform2f(u.uOmbre, lumiere.ombre[0], lumiere.ombre[1]);
       gl.uniform3fv(u.uL, lumiere.L); gl.uniform3fv(u.uSoleil, lumiere.soleil); gl.uniform3fv(u.uAmb, lumiere.amb);
       gl.uniform1f(u.uNeon, lumiere.neon); gl.uniform1f(u.uNuit, lumiere.nuitVisuelle); gl.uniform1f(u.uTemps, monde.t); gl.uniform1f(u.uPluie, monde.pluie);
-      gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uNrm, 1);
+      gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uNrm, 1); gl.uniform1f(u.uGros, 1);
     }
     R.uniformesSprite = uniformesSprite;
     function tirer(cle, l, additif) {
@@ -836,7 +878,9 @@ void main(){
       const en = new Float32Array(96); let ne = 0;
       for (const co of monde.colonies) { if (co.bivouac) continue; for (const e of co.entrees) { if (ne >= 24) break; en.set([e.x, e.y, Math.max(1.6, co.E.L_mm * 0.75), e.ouverte ? 1 : 0], ne * 4); ne++; } }
       gl.uniform4fv(u.uEntrees, en); gl.uniform1i(u.uNE, ne);
-      const tex = [[u.uSol1, s1.tex], [u.uSol2, s2.tex], [u.uUsure, texUsure], [u.uPhA, texPhA], [u.uPhB, texPhB], [u.uMasque, texMasque]];
+      const fd = decor(monde.sc.fond);
+      gl.uniform1f(u.uFondOk, fd.ok ? 1 : 0); gl.uniform2f(u.uOmbreS, lumiere.ombre[0], lumiere.ombre[1]);
+      const tex = [[u.uSol1, s1.tex], [u.uSol2, s2.tex], [u.uUsure, texUsure], [u.uPhA, texPhA], [u.uPhB, texPhB], [u.uMasque, texMasque], [u.uFond, fd.tex]];
       tex.forEach(([loc, t], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc, k); });
       gl.disable(gl.BLEND);
       gl.bindVertexArray(vaoVide); GLU.pleinEcran(gl);
@@ -852,15 +896,18 @@ void main(){
       uniformesSprite(cam.cx, cam.cy, cam.cz * dpr * rs, vp.w, vp.h);
       gl.enable(gl.BLEND);
       // décor plat, flaques, objets, ombres, fourmis, charges, visiteurs, décor en relief, envol, lueurs
+      const gros = 1 + 0.45 * clamp((1.6 - cam.cz) / 1.2, 0, 1);
+      gl.uniform1f(progSprite.u.uGros, gros);
       tirerPrefixe('do0'); tirerPrefixe('d0');
+      gl.uniform1f(progSprite.u.uGros, 1);
       tirerPrefixe('eau');
       tirerPrefixe('oo'); tirerPrefixe('ob');
-      tirerPrefixe('do1');
       tirerPrefixe('fo'); tirerPrefixe('fmo'); tirerPrefixe('vo');
       tirerPrefixe('f'); tirerPrefixe('fm');
       tirerPrefixe('c');
       tirerPrefixe('v');
-      tirerPrefixe('d1');
+      gl.uniform1f(progSprite.u.uGros, gros); tirerPrefixe('do1'); tirerPrefixe('d1'); gl.uniform1f(progSprite.u.uGros, 1);
+      tirerPrefixe('fp');
       tirerPrefixe('volo'); tirerPrefixe('vol');
       tirerPrefixe('pl', true); tirerPrefixe('lu', true);
       gl.disable(gl.SCISSOR_TEST);
@@ -1028,8 +1075,8 @@ void main(){
     function cadrer(v, d) {
       const co = monde.colonies[monde.coupeCol] || monde.colonies[0];
       if (v === 'terrain' || (v === 'duo' && false)) aller(cam, monde.l / 2, monde.h / 2, zoomTerrain(), d);
-      if (v === 'dessus' || v === 'duo') { const en = co.entrees[0]; const z = monde.pont ? Math.min(zoomTerrain() * 1.0, 6) : clamp(26 / co.E.L_mm, 2.5, 9); aller(cam, monde.pont ? monde.l / 2 : en.x, monde.pont ? monde.h / 2 : en.y, z, d); }
-      if ((v === 'coupe' || v === 'duo') && co.nid) { const zc = zoomCoupe(), hc = vpCss('coupe').h / zc; aller(camC, co.nid.largeur / 2, Math.max(hc * 0.5 - 18, co.nid.profondeur * 0.3), zc, d); }
+      if (v === 'dessus' || v === 'duo') { const en = co.entrees[0]; const z = monde.pont ? Math.min(zoomTerrain() * 0.86, 6) : clamp(26 / co.E.L_mm, 2.5, 9); aller(cam, monde.pont ? monde.l / 2 : en.x, monde.pont ? monde.h / 2 : en.y, z, d); }
+      if ((v === 'coupe' || v === 'duo') && co.nid) { const zc = zoomCoupe(), hc = vpCss('coupe').h / zc; aller(camC, co.nid.largeur / 2, hc * 0.36, zc, d); }
     }
     function changerVue(v, parSuivi) {
       if (!['terrain', 'dessus', 'coupe', 'duo'].includes(v)) return;

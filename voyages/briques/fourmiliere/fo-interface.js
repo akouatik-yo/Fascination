@@ -211,7 +211,7 @@
     if (!opts.garderAmbiance && R.ambiance !== 'jour' && opts.ambiance == null) { /* l'ambiance choisie reste */ }
     if (opts.ambiance) { R.ambiance = opts.ambiance; essayer(() => inst.regler('ambiance', R.ambiance)); }
     legende(''); majMedaillon(); construireDock(); fermerPanneau(); fermerAccueil();
-    mode = ''; changerMode(opts.mode || 'regarder');
+    mode = ''; changerMode(opts.mode || 'regarder', !opts.mode && innerHeight > innerWidth);   // en portrait, le tiroir « Regarder » reste fermé au départ
     try { document.dispatchEvent(new CustomEvent('fourmiliere:scene', { detail: { id } })); } catch (e) { /* ancien navigateur */ }
     return true;
   }
@@ -225,7 +225,7 @@
   function construireDock() {
     const d = $('fo-dock'); d.innerHTML = ''; if (!scene) return;
     for (const m of ['regarder', 'outils', 'experiences', 'ecouter', 'fiche']) {
-      const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); m === 'fiche' ? ouvrirFiche() : changerMode(mode === m && m !== 'regarder' ? 'regarder' : m); });
+      const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); if (m === 'fiche') { ouvrirFiche(); return; } if (m === 'regarder' && mode === 'regarder') { const ouvert = !!$('fo-tiroir').innerHTML; mode = ''; changerMode('regarder', ouvert); return; } changerMode(mode === m ? 'regarder' : m); });
       b.dataset.mode = m; d.append(b);
     }
   }
@@ -235,12 +235,12 @@
     if (mode === 'ecouter' && FOU.son) FOU.son.ecoute(false);
     xp = null; const t = $('fo-tiroir'); t.innerHTML = ''; $('fo-ui').classList.remove('tiroir-ouvert');
   }
-  function changerMode(m) {
+  function changerMode(m, ferme) {
     if (!scene || m === mode) return;
     quitterMode(); mode = m;
     for (const b of $('fo-dock').querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === m);
     const t = $('fo-tiroir');
-    if (m === 'regarder') tiroirRegarder(t); else if (m === 'outils') tiroirOutils(t); else if (m === 'experiences') tiroirExperiences(t); else if (m === 'ecouter') tiroirEcouter(t);
+    if (m === 'regarder') { if (!ferme) tiroirRegarder(t); } else if (m === 'outils') tiroirOutils(t); else if (m === 'experiences') tiroirExperiences(t); else if (m === 'ecouter') tiroirEcouter(t);
     requestAnimationFrame(() => { const h = t.offsetHeight; $('fo-ui').style.setProperty('--h-tiroir', (t.innerHTML ? h + 8 : 0) + 'px'); $('fo-ui').classList.toggle('tiroir-ouvert', !!t.innerHTML); });
   }
   const NOMS_VUES = { terrain: 'Terrain', dessus: 'Dessus', coupe: 'Coupe', duo: 'Duo' };
@@ -498,7 +498,7 @@
     if (moteurPret()) {
       const dep = id && sceneDe(id) ? id : 'europe';
       if (q.get('ambiance') && NOMS_AMB[q.get('ambiance')]) R.ambiance = q.get('ambiance');
-      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); majMedaillon(); construireDock(); mode = ''; changerMode(q.get('mode') || 'regarder');
+      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); majMedaillon(); construireDock(); mode = ''; changerMode(q.get('mode') || 'regarder', !q.get('mode') && innerHeight > innerWidth);
     }
     if (!(id && sceneDe(id))) ouvrirAccueil(); else fermerAccueil();
     if (q.get('voyage')) lancerVoyage();

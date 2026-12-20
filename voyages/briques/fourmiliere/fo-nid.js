@@ -32,7 +32,7 @@
     const ex0 = co.entrees[0].x;
     const k = Math.min(1, (larg * 0.6) / Math.max(1, Math.max(...co.entrees.map(e => Math.abs(e.x - ex0))) * 2 + 1));
     const entreesN = co.entrees.map((e, i) => { const x = clamp(larg / 2 + (e.x - ex0) * k + (i ? (i % 2 ? 1 : -1) * 40 : 0), 30, larg - 30); e.coupeX = x; return N(x, 0, 3.5, 3, 'entree', 1); });
-    const L = esp.L_mm, rC = (a, b) => (a + rng() * (b - a)) * Math.max(1, L / 4);
+    const L = esp.L_mm, rC = (a, b) => (a + rng() * (b - a)) * Math.min(1.25, Math.max(1, L / 4));
     // étages : près de la surface (couvain chaud, réserve), milieu (repos, couvain), fond (reine, déchets)
     const etages = [0.1, 0.24, 0.4, 0.56, 0.72, 0.86];
     const sites = [];
@@ -54,7 +54,15 @@
       return idx % 2 ? 'repos' : 'couvain';
     };
     const ids = sites.map((s, idx) => N(s.x, s.y, rC(17, 28), rC(7, 10.5) * (co.espece === 'atta-cephalotes' ? 1.6 : 1), typer(s, idx), 0));
-    // galeries : entrée → chambre la plus proche de l'étage 0 ; chaque chambre → plus proche de l'étage au-dessus ; quelques boucles
+    // jamais deux chambres fondues l'une dans l'autre : il reste toujours un pilier de terre entre elles
+    for (let it = 0; it < 3; it++) for (let p1 = 0; p1 < ids.length; p1++) for (let p2 = p1 + 1; p2 < ids.length; p2++) {
+      const A = nid.noeuds[ids[p1]], B = nid.noeuds[ids[p2]];
+      const dx = Math.abs(A.x - B.x), dy = Math.abs(A.y - B.y);
+      if (dx >= A.rx + B.rx + 7 || dy >= (A.ry + B.ry) * 1.1 + 5) continue;   // déjà séparées
+      if (dx / (A.rx + B.rx) > dy / (A.ry + B.ry)) { const k = Math.max(0.55, (dx - 7) / (A.rx + B.rx)); A.rx *= k; B.rx *= k; }   // côte à côte : on amincit
+      else { const k = Math.max(0.55, (dy - 5) / ((A.ry + B.ry) * 1.1)); A.ry *= k; B.ry *= k; }                                  // l'une sur l'autre : on aplatit
+    }
+        // galeries : entrée → chambre la plus proche de l'étage 0 ; chaque chambre → plus proche de l'étage au-dessus ; quelques boucles
     const g = Math.max(4.2, L * 1.15);
     entreesN.forEach((en) => {
       let best = -1, bd = 1e9; for (const id of ids) { const n = nid.noeuds[id]; if (sites[ids.indexOf(id)].e > 0) continue; const d = Math.abs(n.x - nid.noeuds[en].x); if (d < bd) { bd = d; best = id; } }
@@ -121,9 +129,10 @@
     return sortie;
   }
   const TMP = { x: 0, y: 0, tx: 0, ty: 0 };
-  function plancher(n) { return n.y + n.ry * 0.82; }
+  // le plancher plat d'une chambre, tel que le dessine le champ de distance de la coupe (ellipse creusée à √état, aplatie à 0,78)
+  function plancher(n) { return n.y + n.ry * Math.sqrt(Math.max(0.36, Math.min(1, n.etat))) * 0.78 - 0.15; }
   // point du plancher courbe d'une chambre à l'abscisse x (et pente)
-  function solChambre(n, x) { const u = clamp((x - n.x) / (n.rx * 0.98), -0.97, 0.97); const r = Math.sqrt(1 - u * u); return { y: Math.min(n.y + n.ry * r * 0.97, n.y + n.ry * 0.9), pente: Math.atan2(-u * n.ry, r * n.rx) * (n.y + n.ry * r * 0.97 > n.y + n.ry * 0.9 ? 0 : 1) }; }
+  function solChambre(n, x) { const e = Math.sqrt(Math.max(0.36, Math.min(1, n.etat))), rx = n.rx * e, ry = n.ry * e; const u = clamp((x - n.x) / (rx * 0.98), -0.97, 0.97); const r = Math.sqrt(1 - u * u); const yc = n.y + ry * r * 0.95, yp = plancher(n); return { y: Math.min(yc, yp), pente: yc < yp ? Math.atan2(-u * ry, r * rx) : 0 }; }
 
   // ---------- Placement et trajets ----------
   function placer(monde, co, i) {

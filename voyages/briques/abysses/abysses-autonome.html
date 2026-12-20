@@ -50,14 +50,14 @@ header{position:absolute;top:7%;left:5.1%;right:5.1%;display:flex;align-items:ce
 #depthline{display:flex;align-items:center;gap:6px;color:#8aaeb9}
 #depthline:before,#depthline:after{content:'';width:1.25vw;height:1px;background:#a4ecf1a3}
 #dock{position:absolute;left:25.8%;right:25.8%;bottom:4.3%;height:8.7%;display:flex;justify-content:center;align-items:center}
-#dock button{height:94%;width:17%;gap:.53vh;flex-direction:column;text-transform:uppercase;font:clamp(10px,.94vw,17px) var(--mono);letter-spacing:.085em;line-height:1;color:#c1d9e0;position:relative}
+#dock button{height:94%;width:17%;gap:.53vh;flex-direction:column;text-transform:uppercase;font:clamp(12px,.94vw,17px) var(--mono);letter-spacing:.085em;line-height:1;color:#c1d9e0;position:relative}
 #dock button+button:before{content:'';width:1px;height:49%;position:absolute;left:0;background:linear-gradient(transparent,#bddff064,transparent)}
 #dock button svg{width:clamp(17px,2.95vh,36px);height:clamp(17px,2.95vh,36px)}
 #dock button.on,#dock button:hover{color:var(--a);text-shadow:0 0 12px #00fdee66}
 #dock button.on svg{filter:drop-shadow(0 0 4px #54f2ff86)}
 #dock #dream{color:var(--b)}
 #story{position:absolute;bottom:22.2%;left:6.25%;max-width:48%;text-shadow:0 1px 5px #010817,0 1px 13px #000;transition:opacity .8s}
-small,.tiny,#eyebrow{font:clamp(10px,.87vw,17px) var(--mono);text-transform:uppercase;letter-spacing:.16em;color:var(--a)}
+small,.tiny,#eyebrow{font:clamp(12px,.87vw,17px) var(--mono);text-transform:uppercase;letter-spacing:.16em;color:var(--a)}
 #eyebrow{display:flex;align-items:center;gap:11px;color:#ffbe80}
 #eyebrow:before{content:'';width:2.6vw;height:1px;background:currentColor}
 #siteName{font:clamp(31px,3.63vw,85px)/1 Garamond,Georgia,serif;letter-spacing:-.03em;margin:1vh 0 .45vh;display:block;text-align:left;background:none;text-shadow:inherit}
@@ -65,7 +65,7 @@ small,.tiny,#eyebrow{font:clamp(10px,.87vw,17px) var(--mono);text-transform:uppe
 #identity svg{width:16px;height:16px;color:var(--a)}
 #flight{position:absolute;right:6.25%;bottom:22.5%;display:flex;align-items:center;gap:10px}
 #flight #pause{color:var(--a);width:clamp(46px,4vw,86px);background:#041c2bbb;border-color:#84e7ee9c}
-#flight small{font-size:clamp(10px,.86vw,16px);text-align:right;color:#c3e3ed;margin-right:5px;text-shadow:0 1px 6px black}
+#flight small{font-size:clamp(12px,.86vw,16px);text-align:right;color:#c3e3ed;margin-right:5px;text-shadow:0 1px 6px black}
 #flight small span{display:block;color:var(--a);margin-top:4px;letter-spacing:.04em}
 #timeline{position:absolute;left:20%;bottom:15.9%;width:60%;height:2px;background:#b9f4f12a}
 #progress{height:2px;background:#9beef3;box-shadow:0 0 8px #6de8ff}
@@ -88,7 +88,7 @@ em{color:var(--b);font-style:normal}
 .card,.row,.cta{border:1px solid var(--line);border-radius:11px;padding:13px;width:100%;margin-top:7px;justify-content:start;text-align:left;background:#03142070;gap:13px}
 .card img{width:26%;aspect-ratio:1.65;object-fit:cover;border-radius:6px}
 .card span,.row span{flex:1;line-height:1.22}.card svg,.row svg{width:17px}
-.card small,.row small{font-size:11px;letter-spacing:.03em;text-transform:none;color:#95b9c9;display:block;margin-top:5px}
+.card small,.row small{font-size:12px;letter-spacing:.03em;text-transform:none;color:#95b9c9;display:block;margin-top:5px}
 .card.active,.row.active,.cta{border-color:#6bf2e89c;background:#12505b77;color:#aefffb}
 .cta{justify-content:center;text-align:center}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:11px 0}
@@ -100,12 +100,12 @@ input[type=checkbox]{width:21px}
 .duo{display:flex;gap:9px}.duo button{min-height:47px}
 #err{display:none;position:fixed;top:23%;left:10%;right:10%;background:#2a1515;padding:18px}
 details{padding:10px 0;font-size:13px;color:#bad7dd;line-height:1.55;overflow-wrap:anywhere}
-summary{cursor:pointer;color:var(--a);margin-bottom:8px}pre{white-space:pre-wrap;font-size:11px}
+summary{cursor:pointer;color:var(--a);margin-bottom:8px}pre{white-space:pre-wrap;font-size:12px}
 #aimMark{position:absolute;width:37px;height:37px;transform:translate(-50%,-50%);display:none;color:var(--b)}
 #aimMark svg{width:100%;height:100%;stroke-width:1}
 @media(max-height:560px),(max-width:950px){
  #dock{left:22%;right:22%;height:11%;bottom:3%;background:linear-gradient(#16212b,#09121b);border:1px solid #49636b;border-radius:9px}
- #dock button{min-height:39px;font-size:11px;letter-spacing:.03em}
+ #dock button{min-height:39px;font-size:12px;letter-spacing:.03em}
  #identity{min-height:28px}#flight small{display:none}
  #tools button,#flight button{width:37px}
  #story{bottom:20%}#flight{bottom:21%}
@@ -115,20 +115,20 @@ summary{cursor:pointer;color:var(--a);margin-bottom:8px}pre{white-space:pre-wrap
 @media(max-aspect-ratio:11/10){
  #compass{display:none}
  #sonar,#sounder{transform:none;bottom:auto;top:17%;width:clamp(100px,26vw,210px);height:auto;aspect-ratio:1.52}
- #sonar{left:4%}#sounder{right:4%;font-size:clamp(11px,2.5vw,17px)}#depth{font-size:clamp(19px,4.8vw,36px)}
+ #sonar{left:4%}#sounder{right:4%;font-size:clamp(12px,2.5vw,17px)}#depth{font-size:clamp(19px,4.8vw,36px)}
  #dock{left:3%;right:3%;height:8%;bottom:4.5%;border:none;background:#07141af0;border-radius:14px}
- #dock button{font-size:clamp(11px,2.3vw,15px);letter-spacing:.03em}
+ #dock button{font-size:clamp(12px,2.3vw,15px);letter-spacing:.03em}
  #story{max-width:86%;bottom:23%}#flight{bottom:16.5%;right:auto;left:5%}#flight small{display:none}
  #timeline{bottom:18.5%;left:48%;width:45%}
  #tools button{width:36px}#brand{gap:6px;letter-spacing:.18em}header{top:6%}
  #identity{font-size:13px}
  aside{bottom:4%;top:4%}
 }
-@media(max-width:365px){#brand svg{display:none}#tools{gap:3px}#dock button{font-size:11px;letter-spacing:0}}
+@media(max-width:365px){#brand svg{display:none}#tools{gap:3px}#dock button{font-size:12px;letter-spacing:0}}
 @media(max-height:365px){#dock button{font-size:0;gap:0}#dock{height:12%;bottom:2%}#story{bottom:19%}#siteName{font-size:26px}}
 .pad{display:none;position:absolute;bottom:22%;--size:clamp(94px,min(16vw,23vh),190px);width:var(--size);height:var(--size);touch-action:none;pointer-events:auto;background:radial-gradient(circle,#68e6ef14 0%,#05172452 55%,#05141c8f 70%),linear-gradient(90deg,transparent 49.4%,#7dc5d66b 50%,transparent 50.6%),linear-gradient(transparent 49.4%,#7dc5d66b 50%,transparent 50.6%);border:1px solid #9cfaff77;border-radius:50%;box-shadow:0 0 0 4px #0f202740,inset 0 0 25px #21627755;user-select:none}
 .pad i{position:absolute;inset:33%;border-radius:50%;background:radial-gradient(circle at 41% 28%,#97dce9b8,#15455ee8 61%,#04121a);border:1px solid #99faffbb;box-shadow:0 4px 10px #0006}
-.pad span{position:absolute;top:106%;width:100%;text-align:center;letter-spacing:.06em;font:11px var(--mono);color:#c6ffff;text-shadow:0 2px 6px #000;white-space:nowrap}
+.pad span{position:absolute;top:106%;width:100%;text-align:center;letter-spacing:.06em;font:12px var(--mono);color:#c6ffff;text-shadow:0 2px 6px #000;white-space:nowrap}
 #pad0{left:6.5%}#pad1{right:6.5%}
 .steer .pad{display:block}.steer #story{display:none}.steer #flight{bottom:22%;right:50%;transform:translateX(50%)}
 #hud.dim .vanish button{pointer-events:none}
@@ -140,7 +140,7 @@ summary{cursor:pointer;color:var(--a);margin-bottom:8px}pre{white-space:pre-wrap
 @media(max-aspect-ratio:1/1){.steer #timeline{display:none}#toast{font-size:13px;width:max-content;max-width:86vw}}
 
 .card canvas{width:29%;border-radius:7px;box-shadow:0 0 0 1px #acd5fa24}
-.card.stop{padding:9px}.card.stop small{color:#86e7df;font:11px var(--mono);letter-spacing:.12em;margin:0 0 5px}
+.card.stop{padding:9px}.card.stop small{color:#86e7df;font:12px var(--mono);letter-spacing:.12em;margin:0 0 5px}
 #results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 #results .row{flex-direction:column;align-items:stretch;gap:8px;padding:0 0 11px;overflow:hidden;margin:0;font-size:15px;justify-content:start}
 #results .row span{padding:0 11px;overflow-wrap:anywhere}
@@ -162,7 +162,7 @@ summary{cursor:pointer;color:var(--a);margin-bottom:8px}pre{white-space:pre-wrap
 @keyframes compte{0%{opacity:0;transform:scale(1.25)}18%{opacity:1;transform:scale(1)}78%{opacity:1}100%{opacity:0}}
 .rub{display:flex;gap:13px;align-items:flex-start;margin:13px 0}.rub svg{margin-top:1px;color:var(--a);width:23px;height:23px}.rub p{margin:0}
 .rub b{display:block;font-weight:500;margin-bottom:2px}
-@media(max-aspect-ratio:11/10){#toast{top:12%}#explore{font-size:11px;padding:6px 10px}}
+@media(max-aspect-ratio:11/10){#toast{top:12%}#explore{font-size:12px;padding:6px 10px}}
 @media(prefers-reduced-motion:reduce){#count.on{animation-duration:.01s}}
 
 /* La régie « Spectacle des songes » : une feuille sous le hublot (portrait) ou une colonne à droite (paysage) ; la scène reste visible. */
@@ -185,6 +185,10 @@ body.show-on #hud,body.show-on #cab,body.show-on #ring,body.show-on #shade,body.
 #story{display:flex;flex-direction:column;align-items:flex-start}
 #identity{white-space:normal;text-align:left;height:auto;line-height:1.25}
 #explore{flex:none}
+/* cibles tactiles : la zone d'appui des petites commandes dépasse leur dessin (≥ 40 px) */
+#bSnd,#bShow,#settings,#help,#full,#prev,#next,#explore,#siteName,#identity,#brand{position:relative}
+#bSnd::after,#bShow::after,#settings::after,#help::after,#full::after,#prev::after,#next::after{content:"";position:absolute;inset:-4px}
+#explore::after,#siteName::after,#identity::after,#brand::after{content:"";position:absolute;inset:-7px -4px}
 
 </style>
 </head>
@@ -510,6 +514,96 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 </pre></template>
+<script>/* ../socle/retour.js */
+/* Voyages · socle · contrat du retour.
+   La boutique (et le bouton retour d'Android) appelle window.voyagesBack() dans la page du module avant de le fermer :
+     - le module ferme son panneau, sa fiche ou son menu ouvert et renvoie true (le retour est consommé) ;
+     - sinon il renvoie false : la boutique ferme le module.
+   SOCLE.retour.ajouter(fn) empile une fermeture (fn() renvoie true si elle a fermé quelque chose) ; les plus récentes passent d'abord.
+   SOCLE.retour.panneau(element, {ouvert(), fermer()}) : raccourci pour un panneau simple (classe « open » par défaut).
+   window.voyagesBack est posé au chargement s'il n'existe pas déjà (un module peut aussi définir le sien). */
+(function (g) {
+  'use strict';
+  const S = (g.SOCLE = g.SOCLE || {});
+  const pile = [];
+  const R = (S.retour = {
+    ajouter(fn) { pile.unshift(fn); return () => { const i = pile.indexOf(fn); if (i >= 0) pile.splice(i, 1); }; },
+    panneau(el, o) {
+      o = o || {};
+      const ouvert = o.ouvert || (() => el && !el.hidden && el.classList.contains('open'));
+      const fermer = o.fermer || (() => { el.classList.remove('open'); });
+      return R.ajouter(() => { if (ouvert()) { fermer(); return true; } return false; });
+    },
+    essayer() { for (const fn of pile.slice()) { try { if (fn() === true) return true; } catch (e) { console.error(e); } } return false; }
+  });
+  if (typeof g.voyagesBack !== 'function') { const f = () => R.essayer(); f.__socle = true; g.voyagesBack = f; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>/* ../socle/exporter.js */
+/* Voyages · socle · exporter : photo, tableau, sauvegarde, texte… vers l'appareil.
+   SOCLE.exporter(donnee, nomFichier, type, opt) → Promise<'android'|'partage'|'telechargement'|false>
+     donnee : Blob, data: URL, canvas, ArrayBuffer/Uint8Array ou texte. type : « image/png »… (déduit du nom si absent).
+   Chemin : 1. application Android : pont Java window.VoyagesAndroid ; 2. navigator.share avec fichiers (téléphone) ; 3. <a download> (ordinateur).
+   opt : { mode:'enregistrer'|'partager' } (dans l'application, « enregistrer » copie dans Téléchargements/Images, « partager » ouvre la feuille d'Android),
+         { telecharger:true } évite la feuille de partage du navigateur, { message:false } n'affiche pas la confirmation.
+   Le pont attend VoyagesAndroid.enregistrer(base64, nom, type) et VoyagesAndroid.partager(base64, nom, type) → true/false. */
+(function (g) {
+  'use strict';
+  const S = (g.SOCLE = g.SOCLE || {});
+  const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', json: 'application/json', txt: 'text/plain', csv: 'text/csv', html: 'text/html', svg: 'image/svg+xml', webm: 'video/webm', mp4: 'video/mp4', wav: 'audio/wav', ogg: 'audio/ogg', mid: 'audio/midi', gif: 'image/gif' };
+  const typeDe = (nom) => TYPES[(String(nom).split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+  function dataUrlEnBlob(u) {
+    const i = u.indexOf(','), m = /^data:([^;,]*)/.exec(u), bin = /;base64/.test(u.slice(0, i)) ? atob(u.slice(i + 1)) : decodeURIComponent(u.slice(i + 1));
+    const a = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
+    return new Blob([a], { type: (m && m[1]) || 'application/octet-stream' });
+  }
+  async function enBlob(donnee, type) {
+    if (donnee instanceof Blob) return donnee;
+    if (donnee && donnee.toBlob) return new Promise((ok) => donnee.toBlob((b) => ok(b), type && /^image\//.test(type) ? type : 'image/png', 0.95));
+    if (donnee instanceof ArrayBuffer || ArrayBuffer.isView(donnee)) return new Blob([donnee], { type });
+    if (typeof donnee === 'string') return /^data:/.test(donnee) ? dataUrlEnBlob(donnee) : new Blob([donnee], { type: type || 'text/plain' });
+    throw new Error('exporter : donnée inconnue');
+  }
+  const blobEnBase64 = (b) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(b); });
+  const pont = () => (g.VoyagesAndroid && (typeof g.VoyagesAndroid.enregistrer === 'function' || typeof g.VoyagesAndroid.partager === 'function')) ? g.VoyagesAndroid : null;
+  function toast(txt) {
+    try {
+      const t = document.createElement('div'); t.textContent = txt; t.setAttribute('role', 'status');
+      t.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483000;max-width:88vw;padding:10px 16px;border-radius:14px;background:rgba(10,8,16,.86);color:#f3ecdc;font:400 14px/1.35 var(--v-sans,system-ui,sans-serif);text-align:center;transition:opacity .5s;pointer-events:none';
+      document.body.appendChild(t); setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.remove(), 600); }, 2200);
+    } catch (e) { /* */ }
+  }
+  async function exporter(donnee, nom, type, opt) {
+    nom = nom || 'voyages'; type = type || typeDe(nom); opt = opt || {};
+    const blob = await enBlob(donnee, type); if (!blob) return false;
+    const typeFinal = blob.type && blob.type !== 'application/octet-stream' ? blob.type : type;
+    const A = pont();
+    if (A) {
+      try {
+        const b64 = await blobEnBase64(blob);
+        const partager = opt.mode === 'partager' && typeof A.partager === 'function';
+        const ok = partager ? A.partager(b64, nom, typeFinal) : (typeof A.enregistrer === 'function' ? A.enregistrer(b64, nom, typeFinal) : A.partager(b64, nom, typeFinal));
+        if (ok !== false) { if (!partager && opt.message !== false) toast('Enregistré : ' + nom); return 'android'; }
+      } catch (e) { console.error(e); }
+    }
+    try {
+      const f = new File([blob], nom, { type: typeFinal });
+      if (!opt.telecharger && navigator.canShare && navigator.canShare({ files: [f] }) && navigator.share) { await navigator.share({ files: [f], title: nom }); return 'partage'; }
+    } catch (e) { if (e && e.name === 'AbortError') return false; }
+    try {
+      const u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = nom; a.rel = 'noopener'; a.style.display = 'none'; document.body.appendChild(a); a.click();
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 4000);
+      return 'telechargement';
+    } catch (e) { console.error(e); return false; }
+  }
+  exporter.estApp = () => !!pont();
+  exporter.typeDe = typeDe;
+  S.exporter = exporter;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
 <script>/* ../pilotage/manettes.js */
 /* Les manettes au pouce — brique générique (indépendante de tout module).
    Deux disques à capture du pointeur, zone morte, courbe de réponse (puissance 1,32), clavier (ZQSD, WASD, flèches, R/X),
@@ -3214,7 +3308,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .cp.cp-etroit .cp-b { width: 38px; } .cp.cp-etroit .cp-temps { min-width: 70px; padding: 0 4px; } .cp.cp-etroit .cp-b.cp-large { display: none; }
 .cp .cp-b.cp-lire { background: var(--cp-accent); color: #1a1208; width: 46px; border-radius: 50%; }
 .cp-temps { flex: none; min-width: 88px; padding: 0 8px; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--cp-encre); line-height: 1.1; text-align: left; }
-.cp-temps small { display: block; font-size: 10.5px; color: var(--cp-doux); }
+.cp-temps small { display: block; font-size: 12px; color: var(--cp-doux); }
 .cp-espace { flex: 1; min-width: 4px; }
 .cp-corps { position: relative; flex: 1; min-height: 0; display: flex; }
 .cp-frise { flex: 1; min-width: 0; position: relative; }
@@ -3242,7 +3336,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .cp-dlg .cp-l output { min-width: 58px; text-align: right; font-size: 12.5px; color: var(--cp-doux); font-variant-numeric: tabular-nums; }
 .cp-dlg input[type=range] { flex: 1; min-width: 80px; accent-color: var(--cp-accent); height: 28px; }
 .cp-dlg input[type=text], .cp-dlg input[type=number] { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--cp-encre); background: rgba(255,255,255,.07); border: 1px solid var(--cp-bord); border-radius: 10px; padding: 9px 10px; }
-.cp-dlg textarea { width: 100%; height: 120px; font: 11px ui-monospace, monospace; color: var(--cp-encre); background: rgba(255,255,255,.06); border: 1px solid var(--cp-bord); border-radius: 10px; }
+.cp-dlg textarea { width: 100%; height: 120px; font: 12px ui-monospace, monospace; color: var(--cp-encre); background: rgba(255,255,255,.06); border: 1px solid var(--cp-bord); border-radius: 10px; }
 .cp-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--cp-bord); border-radius: 12px; overflow: hidden; }
 .cp .cp-seg button { padding: 8px 10px; font-size: 13px; min-height: 38px; color: var(--cp-doux); }
 .cp .cp-seg button[aria-pressed="true"] { background: rgba(255,255,255,.15); color: var(--cp-encre); }
@@ -3258,13 +3352,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .cp-lv-l { display: flex; align-items: center; gap: 8px; padding: 5px 8px; min-height: 52px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: pointer; }
 .cp-lv-l[aria-selected="true"] { background: rgba(255,196,107,.1); }
 .cp-lv-l.cp-encours { box-shadow: inset 3px 0 0 #ff6b4a; background: rgba(255,107,74,.07); }
-.cp-lv-n { flex: none; width: 24px; text-align: right; color: var(--cp-doux); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cp-lv-n { flex: none; width: 24px; text-align: right; color: var(--cp-doux); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cp-lv-t { flex: none; width: 58px; font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1.15; }
-.cp-lv-t small { display: block; font-size: 10px; color: var(--cp-doux); }
+.cp-lv-t small { display: block; font-size: 12px; color: var(--cp-doux); }
 .cp-lv-c { flex: none; width: 34px; height: 34px; border-radius: 9px; background: #05070d; border: 1px solid rgba(255,255,255,.18); }
 .cp-lv-x { flex: 1; min-width: 0; }
 .cp-lv-x b { display: block; font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-lv-x small { display: block; font-size: 11px; color: var(--cp-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-lv-x small { display: block; font-size: 12px; color: var(--cp-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp .cp-lv-l > .cp-b { width: 40px; height: 40px; color: var(--cp-encre); }
 .cp-lv-reg { padding: 4px 8px 10px 40px; border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(255,196,107,.05); }
 .cp-lv-reg .cp-l { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
@@ -3407,8 +3501,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function nouveau(titre) { importer({ titre: titre || 'Nouveau programme', elements: [] }); }
     function telecharger(nom) {
       const j = JSON.stringify(exporter(), null, 1), b = new Blob([j], { type: 'application/json' }), u = URL.createObjectURL(b);
-      const a = document.createElement('a'); a.href = u; a.download = (nom || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.json';
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+      const fichier = (nom || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.json';
+      if (window.SOCLE && window.SOCLE.exporter) { window.SOCLE.exporter(j, fichier, 'application/json'); URL.revokeObjectURL(u); }
+      else { const a = document.createElement('a'); a.href = u; a.download = fichier; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
       return j.length;
     }
     function ouvrirFichier() {
@@ -4631,8 +4726,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     function telechargerHTML(o) {
       const c = copieHTML(o), b = new Blob([c.html], { type: 'text/html;charset=utf-8' }), u = URL.createObjectURL(b);
-      const a = document.createElement('a'); a.href = u; a.download = ((o && o.nom) || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html';
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      const fichier = ((o && o.nom) || P.titre || 'programme').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html';
+      if (window.SOCLE && window.SOCLE.exporter) { window.SOCLE.exporter(c.html, fichier, 'text/html'); URL.revokeObjectURL(u); }
+      else { const a = document.createElement('a'); a.href = u; a.download = fichier; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
       return { taille: c.html.length, avecMusique: c.avecMusique, autonome: c.autonome };
     }
     function dlgCopieHTML() {
@@ -9859,13 +9955,14 @@ function photographier(){
   render();
   canvas.toBlob(b=>{
    if(!b){toast('Impossible de créer l’image');return}
-   const d=new Date(),z=n=>String(n).padStart(2,'0'),a=document.createElement('a'),u=URL.createObjectURL(b);
-   a.href=u;a.download='voyages-abysses-'+d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'-'+z(d.getHours())+'h'+z(d.getMinutes())+'.png';
-   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('Image enregistrée')
+   const d=new Date(),z=n=>String(n).padStart(2,'0');
+   SOCLE.exporter(b,'voyages-abysses-'+d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'-'+z(d.getHours())+'h'+z(d.getMinutes())+'.png','image/png',{message:false}).then(ok=>{if(ok)toast('Image enregistrée')})
   },'image/png')
  }catch(e){toast('Impossible de créer l’image')}
 }
 window.addEventListener('blur',resetInput);
+// le retour (Android, languette de la boutique) : ferme le panneau, quitte le spectacle ou l'affichage ouvert
+SOCLE.retour.ajouter(()=>{if(panelMode){closePanel();return true}if(live.on){spectacle(false);return true}if(mode){display(0);return true}return false});
 window.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(panelMode)closePanel();else if(live.on)spectacle(false);else if(mode)display(0);else resume();return}
  if(live.on){if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&show.regie&&show.regie.clavier(e))e.preventDefault();return}

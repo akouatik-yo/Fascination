@@ -57,16 +57,16 @@ body.plonge #scene{filter:blur(3px) saturate(.8);transition:filter 1s}
 #module{position:fixed;inset:0;z-index:20;visibility:hidden;background:#000}
 #module.ouvert{visibility:visible}
 .module-cadre{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
-#module-retour{position:fixed;z-index:25;display:none;height:44px;width:80px;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+/* languette de retour : la zone d'appui est la languette elle-même (52×24), rien autour ne recouvre les commandes du module */
+#module-retour{position:fixed;z-index:25;display:none;height:24px;width:52px;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 #module-retour.visible{display:block}
-#module-retour::before{content:'';position:absolute;left:50%;top:var(--top,0);width:52px;height:24px;margin-left:-26px;border-radius:0 0 14px 14px;background:rgba(14,10,24,.62);border:1px solid var(--bord);border-top:0;transition:opacity .6s;opacity:.38}
-#module-retour::after{content:'';position:absolute;left:50%;top:calc(var(--top,0px) + 8px);width:9px;height:9px;margin-left:-4px;border-left:2.2px solid var(--creme);border-bottom:2.2px solid var(--creme);transform:rotate(45deg);opacity:.7}
+#module-retour::before{content:'';position:absolute;inset:0;border-radius:0 0 14px 14px;background:rgba(14,10,24,.62);border:1px solid var(--bord);border-top:0;transition:opacity .6s;opacity:.38}
+#module-retour::after{content:'';position:absolute;left:50%;top:8px;width:9px;height:9px;margin-left:-4px;border-left:2.2px solid var(--creme);border-bottom:2.2px solid var(--creme);transform:rotate(45deg);opacity:.7}
 #module-retour.vif::before{opacity:1}
-#module-retour.haut-centre{left:50%;margin-left:-40px;top:var(--s-haut)}
-#module-retour.bas-centre{left:50%;margin-left:-40px;bottom:var(--s-bas);--top:20px;top:auto;transform:scaleY(-1)}
-#module-retour.haut-gauche{left:var(--s-gauche);top:var(--s-haut)}
-#module-retour.haut-droite{right:var(--s-droite);top:var(--s-haut)}
-#module-retour.haut-gauche::before,#module-retour.haut-droite::before{left:50%}
+#module-retour.haut-centre{left:50%;margin-left:-26px;top:var(--s-haut)}
+#module-retour.bas-centre{left:50%;margin-left:-26px;bottom:var(--s-bas);top:auto;transform:scaleY(-1)}
+#module-retour.haut-gauche{left:calc(var(--s-gauche) + 14px);top:var(--s-haut)}
+#module-retour.haut-droite{right:calc(var(--s-droite) + 14px);top:var(--s-haut)}
 /* plan et carte */
 #plan,#carte{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,4,10,.78);z-index:30;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s}
 #plan.visible,#carte.visible{display:grid;opacity:1}
@@ -181,3 +181,14 @@ body.revele .fleche:not(.cache){opacity:1}
 .note-papier.dort{background-color:#d9d6e0;color:#2c2a40;font-style:italic}
 .note-papier.dort .epingle{background:radial-gradient(circle at 35% 30%,#b8c8ff,#3a4fa8 55%,#141c4a)}
 .note-sceau{position:absolute;right:-14px;bottom:-18px;width:62px;transform:rotate(14deg);filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
+/* registre des essais (période de tests) */
+#essais{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,4,10,.8);z-index:31;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#essais.visible{display:grid}
+.essais-livre{position:relative;width:min(94vw,560px);max-height:min(88vh,780px);display:flex;flex-direction:column;border-radius:16px;border:3px solid #5a3a1c;box-shadow:0 0 0 2px #2a1a0c,0 12px 40px rgba(0,0,0,.6);background:#e8d7b0 url(images/ui/tx-papier.webp) center/cover;color:#3a230c;padding:16px 14px 14px;font-family:'Voyages Serif',Georgia,serif}
+.essais-tete{padding-right:56px}.essais-tete h2{margin:0 0 4px;font-size:22px;color:#4a2a0a}.essais-tete p{margin:0 0 10px;font-size:14px;line-height:1.35;color:#5a3a1c}
+.essais-liste{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.essais-ligne{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 8px;border-radius:12px;background:rgba(255,248,230,.55);border:1px solid rgba(90,58,28,.35)}
+.essais-vig{width:44px;height:44px;flex:none;border-radius:8px;object-fit:cover;background:#2a1a0c}.essais-vig.mono{display:grid;place-items:center;color:#f6ead0;font-size:22px}
+.essais-txt{flex:1;min-width:0;display:flex;flex-direction:column;font-size:16px;line-height:1.25}.essais-txt i{font-size:12px;color:#7a5a38}
+.essais-ouvrir{flex:none;min-height:44px;min-width:76px;padding:0 14px;border-radius:22px;border:1px solid #5a3a1c;background:#6a3a0c;color:#f6ead0;font:700 15px 'Voyages Sans',system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#essais .b-fermer{right:10px;top:10px}

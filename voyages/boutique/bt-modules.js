@@ -19,7 +19,7 @@
     for (const m of liste || []) M.catalogue.set(m.id, m);
     const meta = document.querySelector('meta[name="bt-modules"]'); if (meta) M.racine = meta.content;
     conteneur = $('#module'); racineScene = $('#scene');
-    bouton = $('#module-retour'); bouton.addEventListener('click', () => M.fermer());
+    bouton = $('#module-retour'); bouton.addEventListener('click', () => M.retourModule());
     window.addEventListener('message', (e) => { if (e.data === 'voyages:retour' || (e.data && e.data.voyages === 'retour')) M.fermer(); });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && M.courant) M.fermer(); });
   };
@@ -52,7 +52,7 @@
       cacherBoutique() { racineScene.style.display = 'none'; $('#interface').classList.add('masque'); BT.pause('module'); BT.son.suspendre(true); BT.vue.suspendre(); }, // la boutique libère ses images pendant que le module vit
     };
     conteneur.textContent = ''; conteneur.appendChild(iframe); conteneur.classList.remove('ouvert');
-    const hook = ctx.hook = M.crochet(m, pt);
+    const hook = ctx.hook = opts.crochet || M.crochet(m, pt);
     // la page du module se charge d'un coup (scripts, décodage) : avec les étapes de la conception, on attend que l'image de plongée couvre l'écran
     // (ctx.charger() est appelé par l'étape) pour que le travelling reste fluide ; avec les autres crochets, on charge tout de suite
     let lance = false, pretOk; ctx.pret = new Promise((r) => (pretOk = r));
@@ -64,6 +64,14 @@
     bouton.classList.add('vif'); setTimeout(() => bouton.classList.remove('vif'), 2800);
     BT.vue.occupe = false; ctx.ouvertA = performance.now();
     if (BT.surModule) BT.surModule(m, true);
+  };
+
+  /* la languette : comme le retour d'Android, le module referme d'abord son panneau ouvert (voyagesBack), puis la boutique ferme le module */
+  M.retourModule = () => {
+    const ctx = M.courant; if (!ctx || ctx.ferme) return;
+    let pris = false;
+    try { const w = ctx.iframe.contentWindow; if (w && typeof w.voyagesBack === 'function') pris = w.voyagesBack() === true; } catch (e) { /* */ }
+    if (!pris) M.fermer();
   };
 
   M.fermer = async () => {
@@ -87,7 +95,7 @@
     if (ctx) {
       if (!ctx.ferme) {
         let pris = false;
-        try { const w = ctx.iframe.contentWindow; if (w && typeof w.nimbusBack === 'function') pris = w.nimbusBack() === true; } catch (e) { /* page d'une autre origine : on ferme */ }
+        try { const w = ctx.iframe.contentWindow; if (w && typeof w.voyagesBack === 'function') pris = w.voyagesBack() === true; else if (w && typeof w.nimbusBack === 'function') pris = w.nimbusBack() === true; } catch (e) { /* page d'une autre origine : on ferme */ }
         if (!pris && performance.now() - ctx.ouvertA > 350) M.fermer();
       }
       return true;

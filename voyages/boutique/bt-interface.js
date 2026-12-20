@@ -68,6 +68,7 @@
   /* le retour d'Android (et la touche Échap) : un seul point d'entrée, appelé par l'application */
   window.voyagesRetour = () => {
     if (BT.modules.retourAndroid()) return true;
+    if (BT.essais && BT.essais.ouvert) { BT.essais.fermer(); return true; }
     if (BT.modules.present) { BT.modules.fermerNote(); return true; }
     if (BT.carnet && BT.carnet.ouvert) { BT.carnet.fermer(); return true; }
     if (I.plan) { I.fermerPlan(); return true; }

@@ -134,6 +134,8 @@ for (const d of dossiersSources) for (const f of fs.readdirSync(path.join(BRIQ, 
 }
 // la licence de la police manuscrite de la boutique
 for (const f of fs.existsSync(path.join(BOUT, 'polices')) ? fs.readdirSync(path.join(BOUT, 'polices')) : []) if (/^LICENCE/i.test(f)) { const b = fs.readFileSync(path.join(BOUT, 'polices', f)), h = sha(b); if (!licences.has(h)) licences.set(h, { nom: f, b, modules: new Set() }); licences.get(h).modules.add('boutique'); }
+// les licences des polices libres du socle (une seule fois, si le socle est dans l'application)
+if (fs.existsSync(path.join(OUT, 'modules', 'socle'))) for (const f of fs.readdirSync(path.join(BRIQ, 'socle', 'polices'))) if (/^LICENCE/i.test(f)) { const b = fs.readFileSync(path.join(BRIQ, 'socle', 'polices', f)), h = sha(b); if (!licences.has(h)) licences.set(h, { nom: f, b, modules: new Set() }); licences.get(h).modules.add('socle'); }
 fs.mkdirSync(path.join(OUT, 'licences'), { recursive: true });
 let index = 'Licences des bibliothèques et ressources embarquées (un exemplaire de chaque texte).\n\n';
 for (const l of licences.values()) { fs.writeFileSync(path.join(OUT, 'licences', l.nom), l.b); index += `${l.nom} — ${[...l.modules].sort().join(', ')}\n`; }

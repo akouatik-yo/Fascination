@@ -398,6 +398,7 @@
     if (pt.id === 'carte' && !V.drapeaux.has('carte-grenier')) V.poserDrapeau('carte-grenier'); // le jeu de piste : la carte du grenier montre une croix rouge
     if (d._src && d._src.type === 'detail' && !V.merveilles.has(pt.id + '@' + (V.lieuId || ''))) { V.merveilles.add(pt.id + '@' + V.lieuId); BT.stock.ecrire('merveilles', Array.from(V.merveilles)); if (BT.carnet) BT.carnet.pastille(); }
     if (d.futur) { V.endormis.add(pt.id); BT.stock.ecrire('endormis', Array.from(V.endormis)); }
+    if (BT.essais && BT.essais.surPoint(pt)) return; // le registre du comptoir : accès direct à tous les modules (période de tests)
     const a = d.action; if (!a) return;
     const go = () => {
       if (a.type === 'lieu') V.aller(a.vers, { transition: a.transition || 'fondu', depuis: pt, depuisRect: a.depuis, arrivee: a.arrivee });

@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.DownloadListener;
+import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -25,6 +27,7 @@ public class MainActivity extends Activity {
     private static final int DEMANDE_MICRO = 7;
     private WebView web;
     private PermissionRequest enAttente;
+    private PontExport pont;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -58,6 +61,13 @@ public class MainActivity extends Activity {
         appeler(s, "setAllowFileAccessFromFileURLs", true);       // les modules sont des pages de l'APK qui se chargent entre elles
         appeler(s, "setAllowUniversalAccessFromFileURLs", true);
         appeler(s, "setUseWideViewPort", true);
+        // les pages exportent par SOCLE.exporter → VoyagesAndroid.enregistrer / partager (voyages/briques/socle/exporter.js)
+        pont = new PontExport(this);
+        web.addJavascriptInterface(pont, "VoyagesAndroid");
+        // filet de secours : un <a download> qui échappe au pont (data: décodé ici ; blob: relu par la page puis envoyé au pont)
+        web.setDownloadListener(new DownloadListener() {
+            public void onDownloadStart(String url, String ua, String cd, String mime, long len) { telechargement(url, cd, mime); }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             // le micro (souffle, écoute, voix) : demandé à Android au premier besoin, pour les pages de l'application seulement
             public void onPermissionRequest(final PermissionRequest r) {
@@ -81,6 +91,28 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+    }
+
+    private void telechargement(String url, String cd, String mime) {
+        if (url == null) return;
+        String nom = URLUtil.guessFileName(url, cd, mime);
+        if (url.startsWith("data:")) {
+            try {
+                int i = url.indexOf(',');
+                byte[] b = url.substring(0, i).contains(";base64") ? android.util.Base64.decode(url.substring(i + 1), android.util.Base64.DEFAULT) : java.net.URLDecoder.decode(url.substring(i + 1), "UTF-8").getBytes("UTF-8");
+                pont.depuisOctets(b, nom, mime);
+            } catch (Exception e) { /* rien */ }
+        } else if (url.startsWith("blob:")) {
+            String js = "(function(){fetch(" + org_json(url) + ").then(function(r){return r.blob()}).then(function(b){var f=new FileReader();f.onload=function(){VoyagesAndroid.enregistrer(String(f.result).split(',')[1]||'',"
+                + org_json(nom) + "," + org_json(mime == null || mime.length() == 0 ? "application/octet-stream" : mime) + ")};f.readAsDataURL(b)})})()";
+            try { web.getClass().getMethod("evaluateJavascript", String.class, ValueCallback.class).invoke(web, js, null); } catch (Exception e) { /* rien */ }
+        }
+    }
+
+    private static String org_json(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) { char c = s.charAt(i); if (c == '"' || c == '\\') b.append('\\').append(c); else if (c < 32) b.append(' '); else b.append(c); }
+        return b.append('"').toString();
     }
 
     private void recreer() {

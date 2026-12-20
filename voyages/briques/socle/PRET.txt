@@ -1,0 +1,1 @@
+socle prêt : garde-gl.js veille.js retour.js exporter.js polices.css polices-inline.css (voir NOTES.md). Pont Android : window.VoyagesAndroid.enregistrer/partager(base64, nom, type).

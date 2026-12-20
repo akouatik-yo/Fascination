@@ -1,0 +1,23 @@
+/* Voyages · atlas — fiches illustrées. Se pose dans une feuille de l'écrin (variables --e-*, avec repli). */
+.atl{ --a-encre:var(--e-encre,#f4ecdc); --a-doux:var(--e-doux,#c9c2b2); --a-accent:var(--e-accent,#f0b458); --a-bord:var(--e-bord,rgba(255,255,255,.18)); --a-serif:var(--e-serif,Georgia,serif); font-size:var(--e-texte,15px); }
+.atl-recherche{ width:100%; min-height:44px; padding:0 16px; border-radius:999px; border:1px solid var(--a-bord); background:rgba(0,0,0,.3); color:var(--a-encre); font:inherit; user-select:text; -webkit-user-select:text; }
+.atl-filtres{ display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; }
+.atl-filtres button{ min-height:40px; padding:0 14px; border-radius:999px; border:1px solid var(--a-bord); background:transparent; color:var(--a-doux); font:inherit; font-size:var(--e-petit,12.5px); cursor:pointer; }
+.atl-filtres button[aria-pressed=true]{ background:var(--a-accent); color:var(--e-accent-encre,#1c130a); font-weight:700; border-color:transparent; }
+.atl-grille{ display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:10px; }
+.atl-carte{ display:flex; flex-direction:column; padding:0; border:1px solid var(--a-bord); border-radius:14px; overflow:hidden; background:rgba(0,0,0,.25); color:inherit; text-align:left; cursor:pointer; font:inherit; }
+.atl-carte canvas,.atl-carte img{ width:100%; aspect-ratio:4/3; object-fit:cover; display:block; background:#1a1510; }
+.atl-carte span{ padding:8px 10px 10px; line-height:1.25; font-size:var(--e-petit,12.5px); } .atl-carte b{ display:block; font:700 14px/1.2 var(--a-serif); } .atl-carte i{ color:var(--a-doux); }
+.atl-vide{ color:var(--a-doux); padding:18px 0; text-align:center; }
+.atl-planche{ width:100%; aspect-ratio:4/3; border-radius:14px; overflow:hidden; background:#1a1510; border:1px solid var(--a-bord); margin:2px 0 12px; }
+.atl-planche canvas,.atl-planche img{ width:100%; height:100%; display:block; object-fit:cover; }
+.atl h3{ margin:0; font:700 22px/1.15 var(--a-serif); } .atl .atl-latin{ font:italic 400 15px var(--a-serif); color:var(--a-doux); margin:2px 0 8px; }
+.atl-preuve{ display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 12px; border-radius:999px; font-size:var(--e-petit,12.5px); font-weight:700; border:1px solid currentColor; }
+.atl-preuve.doc{ color:#8fd6a0; } .atl-preuve.int{ color:#f0c474; } .atl-preuve.ima{ color:#c4a2ee; }
+.atl-preuve-texte{ color:var(--a-doux); font-size:var(--e-petit,12.5px); margin:6px 0 12px; }
+.atl-faits{ display:grid; gap:2px; margin:0 0 12px; font-size:var(--e-petit,12.5px); color:var(--a-doux); } .atl-faits b{ color:var(--a-encre); }
+.atl p{ margin:0 0 10px; }
+.atl details{ border-top:1px solid var(--a-bord); padding:8px 0; } .atl summary{ min-height:40px; display:flex; align-items:center; cursor:pointer; font-weight:700; }
+.atl-refs{ margin:6px 0 0; padding-left:18px; color:var(--a-doux); font-size:var(--e-petit,12.5px); }
+.atl-actions{ display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+.atl-actions button{ min-height:44px; padding:0 18px; border-radius:999px; border:1px solid var(--a-bord); background:rgba(0,0,0,.3); color:var(--a-encre); font:inherit; cursor:pointer; } .atl-actions .principal{ background:var(--a-accent); color:var(--e-accent-encre,#1c130a); font-weight:700; border-color:transparent; }

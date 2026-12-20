@@ -1,0 +1,13 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banc de durée — essai</title>
+<style>body{margin:0;padding:16px;background:#120c07;color:#eadbc4;font:14px/1.45 system-ui,sans-serif}table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #3a2a1a;padding:3px 8px;text-align:right}th{color:#c9a877}.ok{color:#9be38a}.ko{color:#ff8a7a}</style></head>
+<body><h1>Banc de durée (en page)</h1><p id="etat">…</p><table id="t"><thead><tr><th>min</th><th>tas (Mo)</th><th>pas méd. (ms)</th><th>pas p99</th><th>image méd.</th><th>objets</th></tr></thead><tbody></tbody></table><p id="verdict"></p>
+<script src="banc-duree-page.js"></script>
+<script>
+// Modèle d'emploi : une « simulation » de particules qui avance à pas fixe, sans fuite.
+const P = Array.from({ length: 2000 }, () => ({ x: Math.random(), y: Math.random(), vx: 0, vy: 0 }));
+const heures = +(new URLSearchParams(location.search).get('heures') || 0.5);
+BANC.lancer({ heures, releveChaque: 300, pas: (dt) => { for (const p of P) { p.vx += (Math.random() - .5) * dt; p.vy += (Math.random() - .5) * dt; p.x += p.vx * dt; p.y += p.vy * dt; } }, indicateurs: () => ({ objets: P.length }),
+  surLigne: (l) => { const tr = document.createElement('tr'); tr.innerHTML = '<td>' + l.min + '</td><td>' + l.tas.toFixed(1) + '</td><td>' + l.pasMed.toFixed(2) + '</td><td>' + l.pasP99.toFixed(2) + '</td><td>' + (isNaN(l.imgMed) ? '–' : l.imgMed.toFixed(2)) + '</td><td>' + l.objets + '</td>'; document.querySelector('tbody').appendChild(tr); document.getElementById('etat').textContent = 'Simulé : ' + l.min + ' min'; },
+  surFin: (v) => { document.getElementById('verdict').innerHTML = v.ok ? '<span class="ok">Stable.</span>' : '<span class="ko">' + v.problemes.join(' ; ') + '</span>'; document.title = v.ok ? 'OK' : 'SUSPECT'; } });
+</script></body></html>

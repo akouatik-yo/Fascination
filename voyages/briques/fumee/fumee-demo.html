@@ -1,0 +1,16 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fumée — démonstration</title><link rel="stylesheet" href="../socle/polices.css">
+<style>html,body{margin:0;height:100%;background:#0a0c12;overflow:hidden;color:#f4ecdc;font:14px var(--v-sans,system-ui)}canvas{position:absolute;inset:0;width:100%;height:100%}#f{z-index:2}#t{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;z-index:3}#t button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #fff4;background:#0008;color:inherit;font:inherit}</style></head>
+<body><canvas id="s"></canvas><canvas id="f"></canvas><div id="t"></div>
+<script src="../socle/garde-gl.js"></script><script src="../flamme/flamme.js"></script><script src="fumee.js"></script>
+<script>
+// La fumée monte d'un brasero ; sa flamme (brique « flamme ») l'éclaire par en dessous. Le feu de deux couleurs : celle de la flamme teinte la fumée.
+const cvF = document.getElementById('f'), cvS = document.getElementById('s'); const Fl = FLAMME.creer(cvF), Fu = FUMEE.creer(cvS); let teinte = 'grise', sel = null;
+Fu.ambiance('#1a2030'); let acc = 0, t = 0, last = 0;
+const bar = document.getElementById('t'); [['grise', null], ['noire', null], ['blanche', 'cu']].forEach(([k, s]) => { const b = document.createElement('button'); b.textContent = k + (s ? ' + flamme verte' : ''); b.onclick = () => { teinte = k; sel = s; }; bar.appendChild(b); });
+function boucle(ms) { const dt = Math.min(.05, (ms - last) / 1000 || .016); last = ms; t += dt; acc += dt; const w = cvS.clientWidth, h = cvS.clientHeight, bx = w * .5, by = h * .78;
+  while (acc > .09) { acc -= .09; Fu.bouffee(bx + (Math.random() - .5) * 20, by - h * .16, 16 + Math.random() * 12, { vx: (Math.random() - .5) * 8, vy: -26, vie: 7, opacite: .55, couleur: FUMEE.TEINTES[teinte], croissance: 3.2 }); }
+  const lum = Fl.lumiere({ sel }); Fu.lumiere(0, { x: bx, y: by - h * .18, couleur: '#' + [lum.r, lum.g, lum.b].map((v) => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join(''), force: 2.2, rayon: h * .5 });
+  Fu.maj(dt, { vent: 10 * Math.sin(t * .3), flottabilite: 14 }); Fu.dessiner(t); Fl.image([{ x: bx, y: by, h: h * .2, l: w * .06, sel }], t); requestAnimationFrame(boucle); }
+for (let i = 0; i < 6; i++) { Fu.maj(.5); } requestAnimationFrame(boucle); window.__Fu = Fu;
+</script></body></html>

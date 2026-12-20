@@ -1,0 +1,12 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flamme — démonstration</title><link rel="stylesheet" href="../socle/polices.css">
+<style>html,body{margin:0;height:100%;background:#0c0a0a;overflow:hidden;color:#f4ecdc;font:14px var(--v-sans,system-ui)}canvas{position:absolute;inset:0;width:100%;height:100%}#sels{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 10px}#sels button{min-height:44px;min-width:44px;padding:0 12px;border-radius:22px;border:1px solid #fff4;background:#0008;color:inherit;font:inherit}#sels button[aria-pressed=true]{outline:2px solid #fff}</style></head>
+<body><canvas id="c"></canvas><div id="sels"></div>
+<script src="../socle/garde-gl.js"></script><script src="flamme.js"></script>
+<script>
+const cv = document.getElementById('c'); const F = FLAMME.creer(cv); let sel = null; const sels = document.getElementById('sels');
+[[null, 'Bougie']].concat(Object.entries(FLAMME.SELS).map(([k, s]) => [k, s.nom])).forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', String(k === sel)); b.onclick = () => { sel = k; [...sels.children].forEach((c) => c.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); }; sels.appendChild(b); });
+function boucle(ms) { const w = cv.clientWidth, h = cv.clientHeight, t = ms / 1000;
+  F.image([{ x: w * .5, y: h * .72, h: h * .5, l: w * .2, sel, intensite: 1, vent: Math.sin(t * .6) * .4 }, { x: w * .2, y: h * .8, h: h * .22, l: w * .09, sel: null, vie: .8 }, { x: w * .82, y: h * .78, h: h * .26, l: w * .1, sel: 'cu', vent: -.3 }], t); requestAnimationFrame(boucle); }
+requestAnimationFrame(boucle); window.__F = F;
+</script></body></html>

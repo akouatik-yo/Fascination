@@ -1,0 +1,20 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Voyage — démonstration</title>
+<link rel="stylesheet" href="../socle/polices.css"><link rel="stylesheet" href="../ecrin/ecrin.css"><link rel="stylesheet" href="voyage.css">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#scene{position:absolute;inset:0;width:100%;height:100%}</style></head>
+<body><canvas id="scene"></canvas>
+<script src="../socle/veille.js"></script><script src="../socle/retour.js"></script><script src="../regie/etats.js"></script><script src="../ecrin/ecrin.js"></script><script src="voyage.js"></script>
+<script>
+const cv = document.getElementById('scene'); cv.width = innerWidth; cv.height = innerHeight; const c = cv.getContext('2d');
+// Trois « lieux » : un ciel (deux couleurs) et un nombre d'astres. L'écran montre le mélange calculé par ETATS.
+const lieux = [
+  { id: 'aube', titre: 'L’aube', sous: 'Premières lueurs', etat: { haut: '#243a6b', bas: '#e8a060', astres: 3, niveau: 1 }, fondu: 4, maintien: 6 },
+  { id: 'midi', titre: 'Plein jour', sous: 'Le ciel se vide', etat: { haut: '#3a8ad8', bas: '#bfe3ff', astres: 1, niveau: 1 }, fondu: 4, maintien: 6 },
+  { id: 'nuit', titre: 'La nuit', sous: 'Les étoiles reviennent', etat: { haut: '#050818', bas: '#1a2150', astres: 30, niveau: 1 }, fondu: 4, maintien: 6 }
+];
+function dessiner(e, info) { const g = c.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, e.haut); g.addColorStop(1, e.bas); c.globalAlpha = 1; c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#fff'; const n = Math.round(e.astres); for (let i = 0; i < n; i++) { c.globalAlpha = .75 * e.niveau; c.beginPath(); c.arc(cv.width * ((i * 0.618) % 1), cv.height * (0.08 + ((i * 0.37) % 1) * 0.5), 2 + i % 3, 0, 7); c.fill(); } c.globalAlpha = 1; }
+dessiner(lieux[0].etat);
+const E = ECRIN.creer({ hote: document.body, cle: 'demo-voyage', titre: 'Voyage', sous: 'Trois ciels', peau: 'vitree', onglets: [{ id: 'v', nom: 'Voyage', icone: 'voyage', action: () => V.demarrer() }] });
+const V = VOYAGE.creer({ ecrin: E, tableaux: lieux, appliquer: dessiner, nom: 'Trois ciels' });
+window.__V = V;
+</script></body></html>

@@ -1,0 +1,18 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coffre — démonstration</title>
+<link rel="stylesheet" href="../socle/polices.css"><link rel="stylesheet" href="../ecrin/ecrin.css"><link rel="stylesheet" href="coffre.css">
+<style>html,body{margin:0;height:100%;background:#0e1420;overflow:hidden}#scene{position:absolute;inset:0;width:100%;height:100%}</style></head>
+<body><canvas id="scene"></canvas>
+<script src="../socle/veille.js"></script><script src="../socle/retour.js"></script><script src="../socle/exporter.js"></script><script src="../ecrin/ecrin.js"></script><script src="coffre.js"></script>
+<script>
+// Un « tableau » : des points posés au doigt. Le coffre garde ces points, avec une vignette.
+const cv = document.getElementById('scene'); cv.width = innerWidth; cv.height = innerHeight; const c = cv.getContext('2d');
+let points = [];
+function dessiner() { c.fillStyle = '#16203a'; c.fillRect(0, 0, cv.width, cv.height); points.forEach(([x, y, h]) => { c.fillStyle = 'hsl(' + h + ',70%,62%)'; c.beginPath(); c.arc(x * cv.width, y * cv.height, 16, 0, 7); c.fill(); }); }
+cv.addEventListener('pointerdown', (e) => { points.push([e.clientX / cv.width, e.clientY / cv.height, (points.length * 37) % 360]); dessiner(); });
+dessiner();
+const vignette = () => { const t = document.createElement('canvas'); t.width = 96; t.height = 72; t.getContext('2d').drawImage(cv, 0, 0, 96, 72); return t.toDataURL('image/jpeg', .7); };
+const E = ECRIN.creer({ hote: document.body, cle: 'demo-coffre', titre: 'Coffre', sous: 'Mes créations', peau: 'discrete',
+  onglets: [{ id: 'coffre', nom: 'Mes créations', icone: 'coffre', action: () => K.ouvrirListe(E, { capturer: () => ({ donnees: { points }, nom: 'Tableau de ' + points.length + ' points', vignette: vignette() }), ouvrir: (x) => { points = x.donnees.points; dessiner(); E.toast('« ' + x.nom + ' » rouvert'); } }) }] });
+const K = COFFRE.creer({ cle: 'demo-coffre', version: 1 }); window.__K = K;
+</script></body></html>

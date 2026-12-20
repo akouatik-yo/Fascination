@@ -1,0 +1,23 @@
+# Atlas — fiches illustrées
+
+Le format commun des trois copies actuelles (`abysses-interface`, `ar-fiches`, `fo-fiches`) : liste filtrable avec recherche, fiche avec planche, nom, nom latin, **étiquette de preuve** (documenté · interprété · imaginaire), faits (taille, lieu), texte, « en savoir plus », références, bouton « Voir dans la scène ». Se pose dans une feuille de l'`ecrin`.
+
+```html
+<link rel="stylesheet" href="../atlas/atlas.css"><script src="../atlas/atlas.js"></script>
+```
+```js
+const A = ATLAS.creer({
+  ecrin: E, titre: 'Atlas', recherche: 'Chercher une fourmi…',
+  fiches: [{ id, nom, latin, famille, groupe, preuve: 'doc'|'int'|'ima', preuveTexte?, taille, ou, texte, plus, refs: ['cle'],
+             planche: 'url.webp' | canvas | (canvas, w, h, fiche) => {…}, vignette?, scene? }],   // texte : paragraphes séparés par une ligne vide
+  refs: { cle: 'Référence complète…' },
+  groupes: ['Europe', 'Tropiques'],            // filtres (déduits des fiches par défaut)
+  voir: (fiche) => ouvrirScene(fiche.scene), voirTexte: 'Voir dans la scène'
+});
+A.ouvrir();  A.fiche('id');  A.courante();
+```
+- La planche peut être dessinée par le code (comme celles d'Arachnofolies et de la Fourmilière : fond photographié + objets détourés + espèce dessinée en direct avec `INSECTES`).
+- `ATLAS.PREUVES` : les trois étiquettes et leur phrase.
+- Page de démonstration : `atlas-demo.html`.
+
+**Adopteront** : Arachnofolies et Fourmilière (extraire sans toucher : test d'identité de rendu des fiches), Abysses (vignettes et filtres), puis Microcosmes, Cultures, Laboratoire (fiches aujourd'hui en texte seul, sans image, sans preuve) ; Nimbus, Refuge, Mycélium (texte dans l'aide) ; le livre des biotopes.

@@ -1,0 +1,20 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coupe de sol — démonstration</title><link rel="stylesheet" href="../socle/polices.css">
+<style>html,body{margin:0;height:100%;background:#1a1208;overflow:hidden;color:#f4ecdc;font:14px var(--v-sans,system-ui)}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#b{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 8px}#b button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #fff4;background:#0009;color:inherit;font:inherit}</style></head>
+<body><canvas id="c"></canvas><div id="b"></div>
+<script src="../insectes/insectes.js"></script><script src="coupe-de-sol.js"></script>
+<script>
+const cv = document.getElementById('c'); let C = COUPE.creer(cv, { largeur: 30, profondeur: 44, sol: 'jardin', preset: 'fourmiliere' }); let outil = 'creuser', ph = 0, last = 0; const fourmis = [];
+const bar = document.getElementById('b');
+function bouton(t, f) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; bar.appendChild(b); }
+['fourmiliere', 'terrier', 'atype'].forEach((p) => bouton(p === 'atype' ? 'Tube de l’atype' : p === 'terrier' ? 'Terrier' : 'Fourmilière', () => { C.preset(p); C.regler({ lumiere: null }); }));
+bouton('Lampe', () => C.regler({ lumiere: { x: 20, y: 12, couleur: '#ffcf90', force: 1.2 } }));
+bouton('Creuser / combler', () => { outil = outil === 'creuser' ? 'combler' : 'creuser'; });
+function pointer(e) { if (!e.buttons && e.type !== 'pointerdown') return; const r = cv.getBoundingClientRect(), p = C.versMonde(e.clientX - r.left, e.clientY - r.top); if (p.y < 0) return; outil === 'creuser' ? C.creuser(p.x, p.y, 1.1) : C.combler(p.x, p.y, 1.6); }
+cv.addEventListener('pointerdown', pointer); cv.addEventListener('pointermove', pointer);
+function boucle(ms) { const dt = Math.min(.05, (ms - last) / 1000 || .016); last = ms; ph += dt * 9; C.taille(); C.dessiner(); const ctx = cv.getContext('2d'), d = cv.width / cv.clientWidth;
+  C.galeries.slice(0, 4).forEach((e, i) => { const t = 0.5 + 0.5 * Math.sin(ms / 2200 + i * 1.7), x = e.a.x + (e.b.x - e.a.x) * t, y = e.a.y + (e.b.y - e.a.y) * t, p = C.versEcran(x, y), ang = Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x) * (Math.cos(ms / 2200 + i * 1.7) >= 0 ? 1 : 1) + (Math.cos(ms / 2200 + i * 1.7) >= 0 ? 0 : Math.PI);
+    const L = 1.7 * p.k * d; ctx.save(); ctx.translate(p.x * d, p.y * d); ctx.rotate(ang); INSECTES.fourmi(ctx, 0, 0, L, { espece: 'noire', vue: 'dessus', phase: ph, ombre: false }); ctx.restore(); });
+  requestAnimationFrame(boucle); }
+requestAnimationFrame(boucle); window.__C = C;
+</script></body></html>

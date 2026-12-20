@@ -1,0 +1,23 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bac en surface — démonstration</title>
+<link rel="stylesheet" href="../socle/polices.css"><link rel="stylesheet" href="../ecrin/ecrin.css">
+<style>html,body{margin:0;height:100%;background:#06223a;overflow:hidden;touch-action:none}#hote{position:absolute;inset:0}#eau{position:absolute;inset:0;width:100%;height:100%}</style></head>
+<body><div id="hote"><canvas id="eau" width="390" height="585"></canvas></div>
+<script src="../socle/veille.js"></script><script src="../socle/retour.js"></script><script src="../ecrin/ecrin.js"></script><script src="bac-a-sable.js"></script><script src="bac-surface.js"></script>
+<script>
+// Une mare : on pose des bouées (bac), on creuse le fond au doigt, on souffle des bulles ; chaque bulle qui éclate fait une ride.
+const eau = document.getElementById('eau'), hote = document.getElementById('hote'); eau.width = innerWidth; eau.height = innerHeight;
+const S = BAC_SURFACE.creer({ canvas: eau, largeur: 12, profondeur: 12 * innerHeight / innerWidth, grille: 96 });
+let outil = 'bulle';
+const bac = BAC_A_SABLE.creer(Object.assign({ hote, cle: 'demo-bac-surface', gabarit: () => ({ r: .35, h: .4, masse: .5, expo: .2, meche: .3, empilable: false }), declencher: (obj) => { S.agiter(obj.x, obj.z, 1.6, 1.1); return { duree: 0.6 }; } }, S.pourBac()));
+bac.outil('choisir');
+const E = ECRIN.creer({ hote: document.body, cle: 'demo-bac-surface', titre: 'Mare', sous: 'Bac en surface', peau: 'vitree', outils: [],
+  onglets: [{ id: 'o', nom: 'Bulles', icone: 'voir', action: () => { outil = 'bulle'; bac.outil('choisir'); E.toast('Touche l’eau : une bulle monte'); } }, { id: 'f', nom: 'Fond', icone: 'outils', action: () => { outil = 'fond'; E.toast('Glisse pour creuser le fond'); } }, { id: 'b', nom: 'Bouées', icone: 'carte', action: () => { outil = 'bac'; bac.outil('poser'); E.toast('Touche pour poser, puis allume'); } }] });
+hote.addEventListener('pointerdown', (e) => { const p = S.versSol(e.clientX, e.clientY); if (!p) return; if (outil === 'bulle') { const i = S.bulles.findIndex((b) => Math.hypot(b.x - p.x, b.z - p.z) < b.r * 1.2); if (i >= 0) S.eclater(i); else S.bulle(p.x, p.z, .3 + Math.random() * .4); } });
+hote.addEventListener('pointermove', (e) => { if (outil === 'fond' && e.buttons) { const p = S.versSol(e.clientX, e.clientY); if (p) { S.peindreFond(p.x, p.z, 1, .05); } } });
+let t0 = performance.now(); let acc = 0;
+(function boucle(now) { const dt = (now - t0) / 1000; t0 = now; acc += dt; if (acc > 2.2) { acc = 0; S.agiter((Math.random() - .5) * 8, Math.random() * 8 + 1, .5, .6); } S.maj(dt); bac.maj(dt); S.dessiner(); requestAnimationFrame(boucle); })(t0);
+for (let i = 0; i < 6; i++) S.bulle((Math.random() - .5) * 8, 2 + Math.random() * 9, .3 + Math.random() * .4);
+S.peindreFond(-2, 6, 3, 1.5); S.peindreFond(3, 3, 2.5, -1); S.agiter(0, 5, 1.5, 1);
+window.__S = S; window.__bac = bac;
+</script></body></html>

@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 20/12/2026 22:40 (Paris)
+maj : 20/12/2026 23:43 (Paris)
 
 ## 1. En cours maintenant
+- **20/12/2026 23:43 : Ruche livrée** (533c6d4). Restes : tablette non mesurée (aquarelle ~9 ips pendant la peinture sous rendu logiciel), son non écouté, fin secrète F5 et margesZone non parcourues, danses jugées à l'œil ; éveil de la cloche de la serre gardé en patch (décor gelé). Hélios : intégration dans Astéria en cours (agent a3d4df2cb1bfb75a1) ; BRIQUES.md et CREDITS.md contiennent des lignes Ruche + Hélios non commitées (à commiter avec Hélios).
 - **20/12/2026 22:40** : Ruche, moteur fini ; passe de beauté de la scène (Opus) = abb82fda2115a6b58 (brief `ruche/BRIEF-S.md`) ; retouches journal, durée passive, boutique (catalogue seul, patch d'éveil gardé) par l'agent moteur ad83a20507f65f034. Hélios (Soleil vivant, scratchpad `helios/`) : analyse pour Astéria (Sonnet) = a3d4df2cb1bfb75a1.
 - **20/12/2026 21:51 : Ruche, phase 2** (choix dans scratchpad `ruche/CHOIX.md`) : R écriture (Opus) et M moteur, écran, décor, boutique (Sonnet élevé) en parallèle dans `briques/ruche/` ; 15 images en génération (`codex/images/ruche/`). Je relis, commite, livre l'autonome ; pas d'APK. 20/12/2026 22:13 : récit écrit (ru-recit.js 549 textes, CONTRAT.md v1.1), retouche des accords épicènes en cours ; M branche le vrai récit.
 - **20/12/2026 21:30 : Ruche reçue** (clicker narratif ; scratchpad `ruche/` : MISSION.md, PROMPT-ORIGINE.md, BRIEF-R1.md). Phase 1 conception (agent R, Opus) en cours : CONCEPTION.md + FILE-ruche.md + 3 questions. Ensuite phase 2 : R écrit les textes, agent moteur et décor (Sonnet) en parallèle, dossier `briques/ruche/`.
@@ -59,6 +60,7 @@ maj : 20/12/2026 22:40 (Paris)
 | Le Mycélium | `briques/mycelium` | moteur de colonisation (écran couvert à 100 % vers 10 min, coût constant, vieillit vert → ocre → brun), 6 lieux (colonisation, combat, ronds de sorcières, forêt souterraine, souche spaltée avec placages, rêverie et spectacle 13 min 30), onglets, plein écran, veille | non essayé sur tablette (coût de composition non mesuré) ; son non écouté ; Rêverie peut blanchir dans les faisceaux denses ; lisières parfois presque droites sur 100-150 px ; boîte à musique complète de v5 non reprise (« Jouer la souche » à la place) |
 | Hérisson liquide (ferrofluide) | `briques/ferrofluide` | nappe WebGL 2 (Rosensweig), Table et Ballet (8 chorégraphies), 8 scènes, décor du labo (nuit, matin) en reflets, établi en chêne, onglets | non essayé sur tablette ; son non écouté ; matin très chromé ; bord de coupelle un peu coupé en portrait étroit |
 | La Fourmilière | `briques/fourmiliere` | 3 grands terrains (Europe, tropiques, rencontres imaginaire) + 6 biotopes, dessus/coupe/duo, fourmis de la première manche en noir lustré, néon et nuit des phéromones, 19 expériences, atlas 17 fiches, voyage 25 min, banc de durée 2 h réussi | non essayé sur tablette ; son non écouté ; grand terrain de loin un peu plat ; chiffres biologiques à relire |
+| Ruche | `briques/ruche` | clicker narratif 2-3 h, 613 textes, 4 choix (danse, plan social, partir ou rester, Dernière Fleur), 5 fins, printemps suivant, aquarelle vivante + origamis, vraies danses sur le soleil du jeu, god mode `?gm=1` | non essayé sur tablette ; son non écouté ; F5 non parcourue |
 | Astéria II (lot 6) | `briques/asteria` | livré : 29 destinations, interface unique, cadres et instruments générés, cartes de Nyx, nébuleuses préservées, 14,6 Mo | non essayé sur tablette ; son non écouté ; tirage commun adopté par aucune scène |
 
 ## 3. Attendu du commanditaire

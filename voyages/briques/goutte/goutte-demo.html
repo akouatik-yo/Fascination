@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goutte — démonstration</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+:root{--verre:rgba(14,18,16,.62);--bord:rgba(255,255,255,.18);--encre:#f4f1e8;--doux:#c9c4b5;--accent:#f3d28c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#0b0d0b;color:var(--encre);font:15px/1.4 var(--v-sans,system-ui,sans-serif);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{transition:opacity .8s}
+body.repos .ui{opacity:0;pointer-events:none}
+#haut{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 14px 24px;background:linear-gradient(to bottom,rgba(0,0,0,.45),transparent)}
+h1{margin:0;font:italic 600 24px var(--v-serif,Georgia,serif);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#info{margin:4px 0 0;font-size:13.5px;color:var(--doux);text-shadow:0 1px 4px #000;max-width:520px}
+#bas{position:fixed;left:0;right:0;bottom:0;padding:20px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,.55),transparent);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--bord);background:var(--verre);color:var(--encre);font:inherit;font-size:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+button[aria-pressed="true"]{border-color:var(--accent);background:rgba(243,210,140,.2)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="haut" class="ui"><h1>Goutte</h1><p id="info"></p></div>
+<div id="bas" class="ui">
+  <button id="rosee" aria-pressed="true">Rosée</button>
+  <button id="vitre" aria-pressed="false">Vitre de pluie</button>
+  <button id="nuit" aria-pressed="false">Nuit</button>
+  <button id="plus">Plus d’eau</button>
+</div>
+<script src="../socle/garde-gl.js"></script>
+<script src="../socle/veille.js"></script>
+<script src="../gl/gl.js"></script>
+<script src="../tirage/tirage.js"></script>
+<script src="goutte.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+const TEXTES = {
+  rosee: 'Chaque perle de rosée est une petite lentille : elle montre le jardin à l’envers. Glisse le doigt pour déplacer le soleil ; les perles en contre-jour s’allument.',
+  vitre: 'Les gouttes grossissent, se décrochent, glissent et avalent celles qu’elles croisent. Derrière la vitre floue, chacune montre une image nette, renversée. Touche pour ajouter une goutte, glisse pour essuyer.',
+};
+const etat = { mode: 'rosee', nuit: false, soleil: [0.78, 0.2], t: 0, eau: 1 };
+let C, G, T, P, texFond, texFlou, scene, V;
+const fondNet = document.createElement('canvas'), fondFlou = document.createElement('canvas');
+
+/* ── la scène derrière les gouttes : un jardin au petit matin (ou la nuit), peint au canevas ── */
+function peindre() {
+  const w = Math.round(innerWidth * Math.min(2, devicePixelRatio || 1) * 0.5), h = Math.round(innerHeight * Math.min(2, devicePixelRatio || 1) * 0.5);
+  fondNet.width = w; fondNet.height = h;
+  const g = fondNet.getContext('2d');
+  const n = etat.nuit;
+  let gr = g.createLinearGradient(0, 0, 0, h);
+  if (!n) { gr.addColorStop(0, '#6f8fb3'); gr.addColorStop(0.45, '#d8c7a0'); gr.addColorStop(0.62, '#e9b878'); gr.addColorStop(1, '#2d3a1c'); }
+  else { gr.addColorStop(0, '#070b1c'); gr.addColorStop(0.55, '#16223b'); gr.addColorStop(0.7, '#1c2433'); gr.addColorStop(1, '#05080a'); }
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  // lueur du soleil (ou de la lune)
+  const sx = etat.soleil[0] * w, sy = etat.soleil[1] * h;
+  gr = g.createRadialGradient(sx, sy, 0, sx, sy, h * 0.5);
+  gr.addColorStop(0, n ? 'rgba(200,215,255,.55)' : 'rgba(255,240,200,1)'); gr.addColorStop(0.08, n ? 'rgba(160,180,240,.25)' : 'rgba(255,220,150,.6)'); gr.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  // feuillages flous et taches de lumière (bokeh du jardin)
+  let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < 46; i++) {
+    const x = r() * w, y = h * (0.35 + r() * 0.5), rr = h * (0.02 + r() * 0.07);
+    const c = n ? `rgba(${120 + r() * 80},${170 + r() * 60},${90 + r() * 60},${0.05 + r() * 0.15})` : `rgba(${40 + r() * 60},${70 + r() * 70},${20 + r() * 30},${0.25 + r() * 0.4})`;
+    // disque flou : bord doux, centre à peine plus clair (le bokeh d'un objectif)
+    const gb = g.createRadialGradient(x, y, 0, x, y, rr); gb.addColorStop(0, c); gb.addColorStop(0.82, c); gb.addColorStop(1, c.replace(/[\d.]+\)$/, '0)'));
+    g.fillStyle = gb; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 30; i++) {
+    const x = r() * w, y = h * (0.3 + r() * 0.45), rr = h * (0.006 + r() * 0.018);
+    g.fillStyle = n ? `rgba(220,255,140,${0.25 + r() * 0.5})` : `rgba(255,${220 + r() * 30},${150 + r() * 60},${0.25 + r() * 0.35})`;
+    g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
+  }
+  // herbes et fleurs au premier plan
+  for (let i = 0; i < 140; i++) {
+    const x = r() * w, hh = h * (0.12 + r() * 0.3), c = n ? 8 + r() * 14 : 30 + r() * 40;
+    g.strokeStyle = n ? `rgb(${c * .5},${c},${c * .8})` : `rgb(${c * .7},${c * 1.5},${c * .45})`; g.lineWidth = 1 + r() * 2.5;
+    g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (r() - 0.5) * 40, h - hh * 0.6, x + (r() - 0.5) * 60, h - hh); g.stroke();
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = r() * w, y = h * (0.72 + r() * 0.2), rr = 4 + r() * 8;
+    g.fillStyle = ['#e9c4d8', '#f4e2a1', '#c9d8f2', '#f0a37f'][i % 4]; if (n) g.globalAlpha = 0.35;
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; g.beginPath(); g.arc(x + Math.cos(a) * rr * 0.7, y + Math.sin(a) * rr * 0.7, rr * 0.55, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.fillStyle = '#e8b13a'; g.beginPath(); g.arc(x, y, rr * 0.35, 0, 7); g.fill();
+  }
+  fondFlou.width = w; fondFlou.height = h;
+  const f = fondFlou.getContext('2d'); f.filter = `blur(${Math.round(h * 0.012)}px)`; f.drawImage(fondNet, -10, -10, w + 20, h + 20); f.filter = 'none';
+  if (C) {
+    if (texFond) { C.liberer(texFond); C.liberer(texFlou); }
+    texFond = C.texture(0, 0, { source: fondNet }); texFlou = C.texture(0, 0, { source: fondFlou });
+    G.fond(fondNet, { reduire: 320 });
+  }
+}
+
+/* ── fils de soie (rosée) : chaînettes qui se balancent, perles en collier (une perle tous les ≈ 4,8 rayons) ── */
+const fils = [];
+function poserFils() {
+  fils.length = 0;
+  const W = innerWidth, H = innerHeight;
+  let s = 3; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < 7; i++) {
+    const a = [-20, H * (0.12 + r() * 0.75)], b = [W + 20, H * (0.12 + r() * 0.75)];
+    fils.push({ a, b, fleche: 30 + r() * 70, phase: r() * 6, rp: 1.4 + r() * 1.8, graine: r() * 100 });
+  }
+  // quelques rayons d'une toile, depuis un moyeu
+  const hub = [W * 0.32, H * 0.36];
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.2; fils.push({ a: hub, b: [hub[0] + Math.cos(a) * W, hub[1] + Math.sin(a) * W], fleche: 6, phase: r() * 6, rp: 1.1 + r() * 0.9, graine: r() * 100 }); }
+}
+function point(f, t, temps) {
+  const v = Math.sin(temps * 0.8 + f.phase) * 0.12 + Math.sin(temps * 1.9 + f.phase * 2) * 0.04;
+  const x = f.a[0] + (f.b[0] - f.a[0]) * t, y = f.a[1] + (f.b[1] - f.a[1]) * t;
+  const fl = f.fleche * (1 + v) * 4 * t * (1 - t);
+  return [x + v * 14 * Math.sin(t * 3.1), y + fl, Math.abs(v)];
+}
+
+function init() {
+  C = VGL.creer(canvas, { nom: 'goutte', depth: false, restaure: () => { T.restaurer(); G.restaurer(); P = C.programme(null, FS_FOND, 'fond'); texFond = null; scene = null; peindre(); } });
+  if (!C) { $('info').textContent = 'Ce navigateur ne propose pas WebGL 2.'; return false; }
+  G = GOUTTE.creer(C, { max: 40000 });
+  T = TIRAGE.creer(C, { niveaux: 5 });
+  P = C.programme(null, FS_FOND, 'fond');
+  V = GOUTTE.vitre({ largeur: innerWidth, hauteur: innerHeight, densite: 1, rmax: 15, rmin: 1.4 });
+  return true;
+}
+const FS_FOND = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform float uSombre;
+void main(){ o = vec4(texture(uT, vec2(vUv.x, 1. - vUv.y)).rgb * uSombre, 1.); }`;
+
+let fil2d = null;
+function image(dt) {
+  if (C.perdu) return;
+  etat.t += dt;
+  const t = C.taille({ budget: 2.2e6 }), k = t.k;
+  if (t.change || !scene) { if (scene) C.liberer(scene); T.taille(t.w, t.h); scene = C.cible(t.w, t.h, { format: 'rgba16f' }); }
+  if (!texFond) peindre();
+  const vitreMode = etat.mode === 'vitre';
+  C.passe(P, scene, { uT: vitreMode ? texFlou : texFond, uSombre: vitreMode ? 0.92 : 1 });
+  G.vider();
+  if (!vitreMode) {
+    // les fils (traits fins, dessinés en gouttes minuscules alignées), puis les perles
+    for (const f of fils) {
+      const L = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+      for (let s = 0; s < L; s += 2.2) { const p = point(f, s / L, etat.t); G.ajouter(p[0] * k, p[1] * k, 0.24 * k, { eclat: 0.12, graine: s * 0.37 + f.graine }); }
+      const rp = f.rp * etat.eau, pas = 4.8 * rp;
+      let s = (f.graine % 1) * pas, i = 0;
+      while (s < L) {
+        const gros = ((i * 7919 + f.graine * 13) % 23) < 1.2 * etat.eau;
+        const r = gros ? rp * (2.2 + ((i * 31) % 7) * 0.25) : rp * (0.85 + ((i * 17) % 5) * 0.06);
+        const p = point(f, s / L, etat.t);
+        G.ajouter(p[0] * k, p[1] * k, r * k, { eclat: 1, graine: i * 0.137 + f.graine, balancement: p[2], pendant: gros ? 1 : 0 });
+        if (!gros && rp > 0.9) { const q = point(f, (s + pas * 0.5) / L, etat.t); G.ajouter(q[0] * k, q[1] * k, r * 0.3 * k, { graine: i * 0.71, balancement: q[2] }); }
+        s += pas * (gros ? 1.7 : 1); i++;
+      }
+    }
+  } else {
+    V.pas(dt, [0, 1]);
+    V.pour((g) => G.ajouter(g.x * k, g.y * k, g.r * k, { aplati: 0.85, graine: g.graine, eclat: 0.8, balancement: Math.min(1, Math.hypot(g.vx, g.vy) / 200) }));
+  }
+  G.dessiner(scene, { soleil: etat.soleil, nuit: etat.nuit ? 1 : 0, temps: etat.t, dpr: k });
+  T.composer(scene, null, { courbe: 'epaule', genou: 0.82, blanc: 0.3, halo: 0.45, seuil: [0.8, 1.3], encoder: false, vignette: 0.28, t: etat.t });
+}
+
+/* ── interface ── */
+function mode(m) {
+  etat.mode = m; $('rosee').setAttribute('aria-pressed', String(m === 'rosee')); $('vitre').setAttribute('aria-pressed', String(m === 'vitre'));
+  $('info').textContent = TEXTES[m];
+}
+$('rosee').onclick = () => mode('rosee');
+$('vitre').onclick = () => mode('vitre');
+$('nuit').onclick = () => { etat.nuit = !etat.nuit; $('nuit').setAttribute('aria-pressed', String(etat.nuit)); if (etat.nuit) etat.soleil = [0.25, 0.14]; else etat.soleil = [0.78, 0.2]; peindre(); };
+$('plus').onclick = () => { etat.eau = etat.eau >= 1.6 ? 0.5 : etat.eau + 0.35; V.densite(etat.eau); $('plus').textContent = etat.eau >= 1.6 ? 'Moins d’eau' : 'Plus d’eau'; };
+let tient = null, derniere = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  tient = { x: e.clientX, y: e.clientY, bouge: false }; canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!tient) return;
+  if (Math.hypot(e.clientX - tient.x, e.clientY - tient.y) > 8) tient.bouge = true;
+  if (etat.mode === 'rosee') {
+    etat.soleil = [e.clientX / innerWidth, e.clientY / innerHeight];
+    const t = performance.now(); if (t - derniere > 120) { derniere = t; peindre(); }
+  } else if (tient.bouge) V.essuyer(e.clientX, e.clientY, 34);
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (tient && !tient.bouge && etat.mode === 'vitre') V.toucher(e.clientX, e.clientY);
+  if (etat.mode === 'rosee') peindre();
+  tient = null;
+});
+addEventListener('resize', () => { poserFils(); V.taille(innerWidth, innerHeight); peindre(); });
+if (init()) {
+  poserFils(); mode('rosee'); peindre();
+  if (window.SOCLE && SOCLE.veille) SOCLE.veille.tout({ racine: document.body, delai: 12 });
+  window.__goutte = { C, G, V, etat };
+  VGL.boucle(image);
+}
+</script>
+</body>
+</html>

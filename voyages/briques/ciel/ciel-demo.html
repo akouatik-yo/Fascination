@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ciel — démonstration</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+:root{--verre:rgba(10,14,24,.6);--bord:rgba(255,255,255,.16);--encre:#eef2f8;--doux:#b8c2d3;--accent:#ffd9a0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#000;color:var(--encre);font:15px/1.4 var(--v-sans,system-ui,sans-serif);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{transition:opacity .8s}
+body.repos .ui{opacity:0;pointer-events:none}
+#haut{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 14px 26px;background:linear-gradient(to bottom,rgba(0,0,0,.4),transparent)}
+h1{margin:0;font:italic 600 24px var(--v-serif,Georgia,serif);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#quand{margin:2px 0 0;font-size:15px;text-shadow:0 1px 4px #000}
+#info{margin:2px 0 0;font-size:13px;color:var(--doux);text-shadow:0 1px 4px #000}
+#bas{position:fixed;left:0;right:0;bottom:0;padding:24px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,.6),transparent);display:grid;gap:8px}
+.ligne{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.ligne::-webkit-scrollbar{display:none}
+button{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--bord);background:var(--verre);color:var(--encre);font:inherit;font-size:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+button[aria-pressed="true"]{border-color:var(--accent);background:rgba(255,217,160,.18)}
+label{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--doux)}
+input[type=range]{flex:1;accent-color:var(--accent);height:40px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="haut" class="ui"><h1>Ciel</h1><p id="quand"></p><p id="info"></p></div>
+<div id="bas" class="ui">
+  <label>Heure<input id="heure" type="range" min="0" max="1440" step="1"></label>
+  <div class="ligne">
+    <button id="lecture" aria-pressed="false">Faire tourner</button>
+    <button id="maintenant">Maintenant</button>
+    <button id="lever">Lever</button>
+    <button id="coucher">Coucher</button>
+    <button id="lune">Viser la Lune</button>
+    <button id="pleine">Pleine lune</button>
+    <button id="eclipse">Éclipse</button>
+    <button id="demain">Jour suivant</button>
+  </div>
+</div>
+<script src="../socle/garde-gl.js"></script>
+<script src="../socle/veille.js"></script>
+<script src="../gl/gl.js"></script>
+<script src="astronomy.min.js"></script>
+<script src="lune-carte.js"></script>
+<script src="ciel-reel.js"></script>
+<script src="ciel-gl.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+const vue = { lacet: 200, tangage: 14, champ: 64 };
+let date = CIEL_REEL.instant(), lecture = false, C, S, cible = null;
+// minuit local (heure de Paris) du jour affiché
+function minuit(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function majCurseur() { const m = minuit(date); $('heure').value = Math.round((date - m) / 60000); }
+function viser(az, alt, champ) { vue.lacet = az; vue.tangage = Math.max(-5, Math.min(80, alt)); if (champ) vue.champ = champ; }
+function decrire(e) {
+  const b = e.base;
+  $('quand').textContent = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + CIEL_REEL.heure(date);
+  const so = b.soleil.alt > 0 ? `Soleil à ${Math.round(b.soleil.alt)}° au-dessus de l’horizon` : `Soleil ${Math.round(-b.soleil.alt)}° sous l’horizon`;
+  const lu = b.lune.alt > 0 ? `${b.lune.nom}, éclairée à ${Math.round(b.lune.fraction * 100)} %` : `Lune couchée (${b.lune.nom})`;
+  const vis = b.planetes.filter((p) => p.alt > 3 && p.mag < 1.5 && b.soleil.alt < -6).map((p) => p.nom);
+  $('info').textContent = `${so} · ${lu}${vis.length ? ' · ' + vis.join(', ') + ' visibles' : ''} · ciel du ${CIEL_REEL.LIEU.nom}`;
+}
+function init() {
+  C = VGL.creer(canvas, { nom: 'ciel', depth: false, restaure: () => S.restaurer() });
+  if (!C) { $('info').textContent = 'Ce navigateur ne propose pas WebGL 2.'; return false; }
+  S = CIEL.creer(C);
+  return true;
+}
+let n = 0;
+function image(dt, t) {
+  if (C.perdu) return;
+  if (lecture) { date = new Date(date.valueOf() + dt * 1000 * 600); majCurseur(); }
+  C.taille({ budget: 1.4e6 });
+  const e = CIEL_REEL.etatCiel(date);
+  S.rendre(null, e, { lacet: vue.lacet, tangage: vue.tangage, champ: vue.champ, temps: t, sol: [0.035, 0.045, 0.03], turbidite: 1.15 });
+  if (n++ % 15 === 0) decrire(e);
+}
+/* ── gestes : glisser pour regarder, pincer ou molette pour le champ ── */
+const doigts = new Map(); let pince = null;
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (doigts.size === 2) { const [a, b] = [...doigts.values()]; pince = { d: Math.hypot(a.x - b.x, a.y - b.y), c: vue.champ }; } });
+canvas.addEventListener('pointermove', (e) => {
+  const d = doigts.get(e.pointerId); if (!d) return;
+  if (pince && doigts.size === 2) { d.x = e.clientX; d.y = e.clientY; const [a, b] = [...doigts.values()]; vue.champ = Math.min(100, Math.max(2, pince.c * pince.d / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)))); return; }
+  const k = vue.champ / innerHeight;
+  vue.lacet = (vue.lacet - (e.clientX - d.x) * k + 360) % 360; vue.tangage = Math.max(-8, Math.min(85, vue.tangage + (e.clientY - d.y) * k));
+  d.x = e.clientX; d.y = e.clientY;
+});
+const fin = (e) => { doigts.delete(e.pointerId); if (doigts.size < 2) pince = null; };
+canvas.addEventListener('pointerup', fin); canvas.addEventListener('pointercancel', fin);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); vue.champ = Math.min(100, Math.max(2, vue.champ * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+/* ── commandes ── */
+$('heure').oninput = (e) => { date = new Date(minuit(date).valueOf() + e.target.value * 60000); };
+$('lecture').onclick = () => { lecture = !lecture; $('lecture').setAttribute('aria-pressed', String(lecture)); };
+$('maintenant').onclick = () => { date = new Date(); majCurseur(); };
+$('demain').onclick = () => { date = new Date(date.valueOf() + 864e5); majCurseur(); };
+function versInstant(cle) {
+  const i = CIEL_REEL.instants(new Date(minuit(date).valueOf() + 12 * 3600e3)); if (!i || !i[cle]) return;
+  date = new Date(i[cle].valueOf() + (cle === 'lever' ? 6 : -6) * 60e3); majCurseur();
+  const b = CIEL_REEL.etat(date); viser(b.soleil.az, 8, 60);
+}
+$('lever').onclick = () => versInstant('lever');
+$('coucher').onclick = () => versInstant('coucher');
+$('lune').onclick = () => { const b = CIEL_REEL.etat(date); viser(b.lune.az, b.lune.alt, vue.champ > 10 ? 3.2 : 64); };
+$('pleine').onclick = () => {
+  const A = window.Astronomy; const t = A.SearchMoonPhase(180, A.MakeTime(date), 40); if (!t) return;
+  // le soir de la pleine lune, deux heures après le coucher du Soleil
+  const i = CIEL_REEL.instants(new Date(minuit(t.date).valueOf() + 12 * 3600e3));
+  date = new Date((i && i.coucher ? i.coucher.valueOf() : t.date.valueOf()) + 2 * 3600e3); majCurseur();
+  const b = CIEL_REEL.etat(date); viser(b.lune.az, b.lune.alt, 40);
+};
+$('eclipse').onclick = () => {
+  const x = CIEL_REEL.eclipses(date); if (!x) return;
+  const cand = [x.lune && { d: x.lune.date, astre: 'lune' }, x.soleil && { d: x.soleil.date, astre: 'soleil' }].filter(Boolean).sort((a, b) => a.d - b.d)[0];
+  if (!cand) return;
+  date = new Date(cand.d); majCurseur();
+  const b = CIEL_REEL.etat(date), a = cand.astre === 'lune' ? b.lune : b.soleil; viser(a.az, a.alt, 4);
+};
+if (init()) {
+  majCurseur();
+  const b = CIEL_REEL.etat(date); if (b && b.lune.alt > 5) viser(b.lune.az, Math.min(b.lune.alt, 35), 64); else if (b) viser(b.soleil.az, 12, 64);
+  if (window.SOCLE && SOCLE.veille) SOCLE.veille.tout({ racine: document.body, delai: 15 });
+  window.__ciel = { C, S, vue, get date() { return date; }, set date(d) { date = d; majCurseur(); } };
+  VGL.boucle(image);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ondes — démonstration</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+:root{--verre:rgba(12,20,28,.66);--verre2:rgba(12,20,28,.84);--bord:rgba(255,255,255,.16);--encre:#f1f5f7;--doux:#b9c6cf;--accent:#7fe0d2;--chaud:#ffc48a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#05080b;color:var(--encre);font:15px/1.4 var(--v-sans,system-ui,sans-serif);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{transition:opacity .8s}
+body.repos .ui{opacity:0;pointer-events:none}
+#haut{position:fixed;left:0;right:0;top:0;padding:max(10px,env(safe-area-inset-top)) 12px 18px;background:linear-gradient(to bottom,rgba(5,8,11,.7),transparent);display:grid;gap:8px}
+h1{margin:0;font:italic 600 22px var(--v-serif,Georgia,serif);text-shadow:0 1px 8px rgba(0,0,0,.6);display:flex;align-items:center;gap:10px}
+h1 small{font:13px var(--v-sans,system-ui,sans-serif);color:var(--doux);font-style:normal}
+#scenes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#scenes::-webkit-scrollbar{display:none}
+.puce{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--bord);background:var(--verre);color:var(--encre);font:inherit;font-size:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.puce[aria-pressed="true"]{background:rgba(127,224,210,.22);border-color:var(--accent);color:#e6fffb}
+#bas{position:fixed;left:0;right:0;bottom:0;padding:22px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(5,8,11,.82),rgba(5,8,11,.5) 70%,transparent);display:grid;gap:8px}
+#info{margin:0 4px;font-size:13.5px;color:var(--doux);text-shadow:0 1px 4px #000;min-height:2.8em}
+.rangee{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.outil{min-height:56px;border-radius:14px;border:1px solid var(--bord);background:var(--verre);color:var(--encre);font:inherit;font-size:12.5px;display:grid;place-items:center;gap:2px;padding:6px 2px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.outil svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.outil[aria-pressed="true"]{background:rgba(127,224,210,.2);border-color:var(--accent)}
+.actions{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.actions::-webkit-scrollbar{display:none}
+.actions button{flex:0 0 auto}
+#mesure{margin:0 4px;font-size:12px;color:var(--doux);text-shadow:0 1px 4px #000;opacity:.85}
+#plein{position:fixed;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 26px);width:40px;height:40px;border-radius:12px;border:1px solid var(--bord);background:var(--verre);color:var(--encre);font-size:18px;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="haut" class="ui">
+  <h1>Ondes <small id="sous">eau peu profonde</small></h1>
+  <div id="scenes"></div>
+  <div id="mesure"></div>
+</div>
+<div id="bas" class="ui">
+  <p id="info"></p>
+  <div class="rangee" id="outils"></div>
+  <div class="actions">
+    <button class="puce" id="vague">Lancer une vague</button>
+    <button class="puce" id="batteur" aria-pressed="false">Batteur</button>
+    <button class="puce" id="pluie" aria-pressed="false">Pluie</button>
+    <button class="puce" id="lumiere">Lumière : soir</button>
+    <button class="puce" id="vue">Vue : oblique</button>
+    <button class="puce" id="qualite">Qualité : auto</button>
+    <button class="puce" id="remettre">Remettre</button>
+  </div>
+</div>
+<script src="../socle/garde-gl.js"></script>
+<script src="../socle/veille.js"></script>
+<script src="../gl/gl.js"></script>
+<script src="../tirage/tirage.js"></script>
+<script src="../qualite/qualite.js"></script>
+<script src="ondes.js"></script>
+<script src="ondes-rendu.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+const ICONES = {
+  goutte: '<path d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z"/>',
+  pousser: '<path d="M3 12c3-3 5-3 8 0s5 3 8 0"/><path d="M15 7l4 5-4 5"/>',
+  relever: '<path d="M3 19c4 0 5-9 9-9s5 9 9 9"/><path d="M12 7V2M9.5 4.5 12 2l2.5 2.5"/>',
+  creuser: '<path d="M3 9c4 0 5 9 9 9s5-9 9-9"/><path d="M12 2v5M9.5 4.5 12 7l2.5-2.5"/>',
+  lisser: '<path d="M3 15c3-1 6 1 9 0s6-1 9 0"/><path d="M6 10h12"/>',
+  eau: '<path d="M7 3v5M12 3v8M17 3v5"/><path d="M4 16c3-2 5-2 8 0s5 2 8 0"/>',
+};
+const NOMS = { goutte: 'Goutte', pousser: 'Pousser', relever: 'Relever', creuser: 'Creuser', lisser: 'Lisser', eau: 'Verser' };
+const TEXTES = {
+  bassin: 'Un bassin de 6 m, 30 cm d’eau. Touche l’eau : les ronds s’écartent, rebondissent sur les bords et se croisent sans se gêner.',
+  plage: 'Une plage de 60 m. Au large, le batteur lève des vagues : elles ralentissent, se resserrent et se cambrent en montant sur le sable.',
+  lagon: 'Un atoll de 1,6 km. Lance une vague : elle file au large, ralentit sur le récif, contourne l’île et entre par la passe.',
+  port: 'Une jetée percée d’une passe : derrière elle, les vagues s’ouvrent en éventail. C’est la diffraction.',
+  fentes: 'Deux fentes dans un mur : derrière, les ondes se renforcent ou s’annulent, comme la lumière dans l’expérience de Young.',
+  baie: 'Une baie de 6 km. Lance un tsunami : au large, il file comme un avion, presque plat ; près de la côte, il ralentit, grandit et remonte la vallée.',
+};
+const etat = { outil: 'goutte', lumiere: 'soir', vue: 1, t: 0 };
+const VUES = [[86, 'dessus'], [52, 'oblique'], [26, 'rasante']];
+let C, T, O, R, Q, scene;
+
+function domaine() {
+  const r = innerHeight / innerWidth;
+  return Math.min(1.6, Math.max(0.75, r * 0.72));
+}
+const TAILLES = { eco: 150, normal: 224, beau: 320 };
+const BUDGETS = { eco: 5e5, normal: 9e5, beau: 1.5e6 };
+
+function init() {
+  C = VGL.creer(canvas, { nom: 'ondes', depth: false, restaure: () => { T.restaurer(); O.restaurer(); R.restaurer(); scene = null; } });
+  if (!C) { $('info').textContent = 'Ce navigateur ne propose pas WebGL 2 : les ondes ne peuvent pas s’afficher.'; return false; }
+  Q = QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-ondes', surChange: (n) => { reglerTaille(); majQualite(); } });
+  T = TIRAGE.creer(C, { niveaux: 6 });
+  const nx = TAILLES[Q.niveau];
+  O = ONDES.creer(C, { nx, ny: Math.round(nx * domaine()), scene: 'plage' });
+  R = ONDES.rendu(C, O);
+  R.vue({ tangage: VUES[etat.vue][0], lumiere: etat.lumiere });
+  return true;
+}
+function reglerTaille() { const nx = TAILLES[Q.niveau]; O.redimensionner(nx, Math.round(nx * domaine())); }
+
+/* ── interface ── */
+for (const k of Object.keys(ONDES.SCENES)) {
+  const b = document.createElement('button'); b.className = 'puce'; b.textContent = ONDES.SCENES[k].nom; b.dataset.s = k;
+  b.onclick = () => choisirScene(k); $('scenes').append(b);
+}
+for (const k of Object.keys(NOMS)) {
+  const b = document.createElement('button'); b.className = 'outil'; b.dataset.o = k;
+  b.innerHTML = `<svg viewBox="0 0 24 24">${ICONES[k]}</svg><span>${NOMS[k]}</span>`;
+  b.onclick = () => { etat.outil = k; majOutils(); }; $('outils').append(b);
+}
+function majOutils() { for (const b of $('outils').children) b.setAttribute('aria-pressed', String(b.dataset.o === etat.outil)); }
+function majScenes() { for (const b of $('scenes').children) b.setAttribute('aria-pressed', String(b.dataset.s === O.sceneNom)); }
+function majQualite() { $('qualite').textContent = 'Qualité : ' + (Q.mode() === 'auto' ? 'auto (' + QUALITE.LIBELLES[Q.niveau].toLowerCase() + ')' : QUALITE.LIBELLES[Q.niveau].toLowerCase()); }
+function vitesseLarge() { const s = O.scn; return Math.sqrt(ONDES.G * s.hmax) * 3.6; }
+function choisirScene(k) {
+  O.scene(k); T.effacer();
+  $('info').textContent = TEXTES[k];
+  $('batteur').setAttribute('aria-pressed', String(O.batteurActif));
+  majScenes();
+}
+$('vague').onclick = () => O.toucher({ outil: 'vague' });
+$('batteur').onclick = () => { const on = !O.batteurActif; O.batteur(on ? (O.scn.batteur || { amplitude: O.scn.hmax * 0.06, periode: 5 }) : null); $('batteur').setAttribute('aria-pressed', String(on)); };
+let pluie = false;
+$('pluie').onclick = () => { pluie = !pluie; O.pluie(pluie ? 1 : 0); $('pluie').setAttribute('aria-pressed', String(pluie)); };
+$('lumiere').onclick = () => { const L = ['jour', 'soir', 'nuit']; etat.lumiere = L[(L.indexOf(etat.lumiere) + 1) % 3]; R.vue({ lumiere: etat.lumiere }); $('lumiere').textContent = 'Lumière : ' + etat.lumiere; };
+$('vue').onclick = () => { etat.vue = (etat.vue + 1) % 3; R.vue({ tangage: VUES[etat.vue][0] }); $('vue').textContent = 'Vue : ' + VUES[etat.vue][1]; };
+$('qualite').onclick = () => { const M = ['auto', 'eco', 'normal', 'beau']; Q.mode(M[(M.indexOf(Q.mode()) + 1) % 4]); majQualite(); };
+$('remettre').onclick = () => choisirScene(O.sceneNom);
+
+/* ── le doigt ── */
+const doigts = new Map();
+let pince = null;
+function versBassin(e) {
+  const r = canvas.getBoundingClientRect();
+  return R.rayon((e.clientX - r.left) / r.width * canvas.width, (e.clientY - r.top) / r.height * canvas.height, canvas.width, canvas.height);
+}
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  const p = versBassin(e);
+  doigts.set(e.pointerId, { x: e.clientX, y: e.clientY, p, t: performance.now(), avant: p, dernierGoutte: 0 });
+  if (doigts.size === 2) { const [a, b] = [...doigts.values()]; pince = { d: Math.hypot(a.x - b.x, a.y - b.y), z: R.reglages.zoom }; return; }
+  if (p && p.dedans && etat.outil === 'goutte') O.toucher({ outil: 'goutte', u: p.u, v: p.v, rayon: 0.022 });
+});
+canvas.addEventListener('pointermove', (e) => {
+  const d = doigts.get(e.pointerId); if (!d) return;
+  d.x = e.clientX; d.y = e.clientY;
+  if (pince && doigts.size === 2) { const [a, b] = [...doigts.values()]; R.vue({ zoom: Math.min(3, Math.max(0.7, pince.z * Math.hypot(a.x - b.x, a.y - b.y) / pince.d)) }); return; }
+  const p = versBassin(e); d.p = p;
+});
+const lacher = (e) => { doigts.delete(e.pointerId); if (doigts.size < 2) pince = null; };
+canvas.addEventListener('pointerup', lacher); canvas.addEventListener('pointercancel', lacher);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); R.vue({ zoom: Math.min(3, Math.max(0.7, R.reglages.zoom * Math.exp(-e.deltaY * 0.001))) }); }, { passive: false });
+function gestes(dt) {
+  if (pince) return;
+  for (const d of doigts.values()) {
+    const p = d.p; if (!p || !p.dedans) { d.avant = p; continue; }
+    const o = etat.outil;
+    if (o === 'goutte') {
+      // en glissant, une goutte tous les quelques centimètres d'écran
+      if (d.avant && Math.hypot(p.u - d.avant.u, p.v - d.avant.v) > 0.03) { O.toucher({ outil: 'goutte', u: p.u, v: p.v, rayon: 0.018, force: 0.8 }); d.avant = p; }
+    } else if (o === 'pousser') {
+      if (d.avant) O.toucher({ outil: 'pousser', u: p.u, v: p.v, rayon: 0.05, du: (p.u - d.avant.u) / Math.max(dt, 1e-3), dv: (p.v - d.avant.v) / Math.max(dt, 1e-3) });
+      d.avant = p;
+    } else {
+      O.toucher({ outil: o, u: p.u, v: p.v, rayon: o === 'lisser' ? 0.07 : 0.065, dt: dt * 0.7 });
+      d.avant = p;
+    }
+  }
+}
+
+/* ── boucle ── */
+function image(dt) {
+  if (C.perdu) return;
+  etat.t += dt;
+  const t = C.taille({ budget: BUDGETS[Q.niveau], echelle: Q.echelle });
+  if (t.change || !scene || scene.w !== t.w || scene.h !== t.h) {
+    if (scene) C.liberer(scene);
+    T.taille(t.w, t.h); scene = C.cible(t.w, t.h, { format: 'rgba16f' });
+  }
+  gestes(dt);
+  O.pas(dt);
+  R.dessiner(scene, etat.t);
+  T.composer(scene, null, { courbe: 'agx', halo: 0.5, expo: R.exposition, vignette: 0.32, t: etat.t });
+  Q.image();
+  if ((etat.n = (etat.n || 0) + 1) % 20 === 0) $('mesure').textContent = `${Math.round(Q.ips)} i/s · grille ${O.nx}×${O.ny} · vagues au large ${Math.round(vitesseLarge())} km/h`;
+}
+if (init()) {
+  choisirScene('plage'); majOutils(); majQualite();
+  if (window.SOCLE && SOCLE.veille) SOCLE.veille.tout({ racine: document.body, delai: 12, garder: () => doigts.size > 0 });
+  window.__ondes = { C, O, R, T, Q, etat };
+  VGL.boucle(image);
+}
+</script>
+</body>
+</html>

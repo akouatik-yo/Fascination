@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tirage — essai A/B</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+:root{--fond:#07090d;--verre:rgba(18,22,30,.78);--bord:rgba(255,255,255,.14);--encre:#eef1f5;--doux:#aab3bf;--accent:#ffb46b;--sans:var(--v-sans,system-ui,sans-serif);--serif:var(--v-serif,Georgia,serif)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--fond);color:var(--encre);font:15px/1.4 var(--sans);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#trait{position:fixed;top:0;bottom:0;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none;display:flex;justify-content:center}
+#trait::before{content:"";width:2px;height:100%;background:rgba(255,255,255,.55);box-shadow:0 0 8px rgba(0,0,0,.6)}
+#trait span{position:absolute;top:50%;width:40px;height:40px;margin-top:-20px;border-radius:50%;background:var(--verre);border:1px solid var(--bord);backdrop-filter:blur(8px);display:grid;place-items:center;font-size:16px}
+.etiq{position:fixed;top:max(12px,env(safe-area-inset-top));padding:6px 12px;border-radius:999px;background:var(--verre);border:1px solid var(--bord);font-size:13px;backdrop-filter:blur(8px);max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#etA{left:12px}#etB{right:12px}
+#panneau{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(7,9,13,.92),rgba(7,9,13,.6) 70%,transparent);display:grid;gap:8px}
+h1{position:fixed;left:50%;transform:translateX(-50%);top:max(54px,calc(env(safe-area-inset-top) + 44px));margin:0;font:italic 600 20px var(--serif);text-shadow:0 1px 6px #000;white-space:nowrap}
+.ligne{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cote{flex:1 1 160px;display:flex;gap:6px;align-items:center}
+.cote b{width:22px;font-size:14px;color:var(--accent)}
+select,button{font:inherit;font-size:14px;min-height:42px;border-radius:12px;border:1px solid var(--bord);background:var(--verre);color:var(--encre);padding:0 10px}
+select{flex:1;min-width:0}
+button[aria-pressed="true"]{background:#3a2a17;border-color:var(--accent);color:#ffe2c2}
+label{font-size:13px;color:var(--doux);display:flex;align-items:center;gap:8px;flex:1 1 200px}
+input[type=range]{flex:1;accent-color:var(--accent);height:40px}
+#aide{font-size:13px;color:var(--doux);margin:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="trait" role="slider" aria-label="Partage A / B"><span>⇔</span></div>
+<div class="etiq" id="etA">A</div><div class="etiq" id="etB">B</div>
+<h1>Tirage</h1>
+<div id="panneau">
+  <div class="ligne">
+    <div class="cote"><b>A</b><select id="courbeA"></select><button id="haloA" aria-pressed="false">Halo</button></div>
+    <div class="cote"><b>B</b><select id="courbeB"></select><button id="haloB" aria-pressed="true">Halo</button></div>
+  </div>
+  <div class="ligne">
+    <select id="scene" style="flex:0 1 150px"><option value="0">Lanternes</option><option value="1">Mire</option><option value="2">Crépuscule</option></select>
+    <button id="pers" aria-pressed="true">Traînées</button>
+    <label>Exposition<input id="expo" type="range" min="-4" max="4" step="0.05" value="0"></label>
+  </div>
+  <p id="aide">Glisse le trait pour comparer. À gauche A, à droite B : même image, même lumière ; seule la fin d'image change.</p>
+</div>
+<script src="../socle/garde-gl.js"></script>
+<script src="../gl/gl.js"></script>
+<script src="tirage.js"></script>
+<script>
+'use strict';
+const COURBES = [['aces', 'ACES (modules actuels)'], ['agx', 'AgX'], ['develop', 'Nimbus (jour/nuit)'], ['epaule', 'Épaule (Abysses)'], ['brut', 'Brut (écrêté)']];
+const $ = (id) => document.getElementById(id);
+for (const s of ['courbeA', 'courbeB']) for (const [v, t] of COURBES) $(s).append(new Option(t, v));
+$('courbeA').value = 'aces'; $('courbeB').value = 'develop';
+
+const canvas = $('c');
+let C, T, P, scene, emis;
+const etat = { partage: 0.5, scene: 0, expo: 0, pers: true, haloA: false, haloB: true, t: 0 };
+
+// la scène en lumière linéaire (HDR) : uEmis = 1 ne garde que ce qui émet (pour la persistance)
+const FS_SCENE = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o;
+uniform vec2 uRes; uniform float uT, uEmis; uniform int uScene;
+` + VGL.GLSL.hash + VGL.GLSL.bruit + VGL.GLSL.rampe + `
+float seg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h); }
+vec3 lanterne(vec2 p, vec2 c, float r, vec3 col){ float d = length(p - c); return col * (rampe(r, r * .7, d) + .06 * r * r / (d * d + r * r * .3)); }
+vec3 lanternes(vec2 p, float asp){
+  vec3 c = vec3(0.);
+  float e = uEmis;
+  // ciel du soir et collines (matière : pas d'émission)
+  if (e < .5){
+    float y = p.y;
+    c = mix(vec3(.30, .16, .09), vec3(.012, .02, .055), smoothstep(.0, .75, y)) * .55;
+    c += vec3(.5, .22, .08) * exp(-abs(y - .05) * 18.) * .6;
+    float col1 = .08 + .05 * sin(p.x * 3.1 + 1.) + .03 * sin(p.x * 7.3);
+    if (y < col1) c = vec3(.004, .005, .008) + vec3(.02, .015, .01) * fbm(p * 30.);
+    // eau : reflet assombri
+    if (y < -.12) c *= .4;
+  }
+  // soleil couchant (très vif) derrière la colline
+  c += vec3(1., .62, .3) * 260. * rampe(.022, .019, length(p - vec2(.62 * asp, .085))) * step(.08 + .05 * sin(.62 * asp * 3.1 + 1.) + .03 * sin(.62 * asp * 7.3), p.y);
+  // lanternes : sodium, néon cyan, magenta, bleu profond, vert
+  vec3 L[5]; L[0] = vec3(1., .5, .12) * 9.; L[1] = vec3(.08, .85, 1.) * 6.; L[2] = vec3(1., .08, .55) * 5.; L[3] = vec3(.12, .2, 1.) * 8.; L[4] = vec3(.25, 1., .3) * 4.;
+  for (int i = 0; i < 5; i++){
+    float fi = float(i);
+    vec2 cc = vec2((.12 + fi * .19) * asp, .25 + .12 * sin(fi * 2.1 + uT * .4));
+    c += lanterne(p, cc, .012 + .004 * fi, L[i]);
+    // reflet dans l'eau
+    vec2 rp = vec2(p.x + .004 * sin(p.y * 140. + uT * 2.), -.24 - p.y);
+    if (p.y < -.12) c += lanterne(rp, cc + vec2(0., -.49), .012 + .004 * fi, L[i]) * .35;
+  }
+  // tube de néon (une ligne ondulée)
+  float x = p.x, yn = .52 + .035 * sin(x * 9. + uT * .6);
+  float dn = abs(p.y - yn);
+  c += vec3(1., .25, .65) * (rampe(.004, .0015, dn) * 9. + .02 / (dn * 60. + .2));
+  // lucioles : points vifs et mobiles (ce sont elles qui laissent une traînée)
+  for (int i = 0; i < 18; i++){
+    float fi = float(i);
+    vec2 q = vec2(fract(.13 + fi * .618) * asp, .18 + .22 * fract(fi * .377));
+    q += vec2(sin(uT * (.6 + .07 * fi) + fi) * .08, cos(uT * (.9 + .05 * fi) + fi * 1.7) * .05);
+    float bl = .5 + .5 * sin(uT * (2. + fract(fi * .71) * 3.) + fi * 4.);
+    float d = length(p - q);
+    c += vec3(.75, 1., .25) * 40. * bl * bl * rampe(.0035, .0015, d);
+  }
+  return c;
+}
+vec3 mire(vec2 uv){
+  // sept bandes de teinte (blanc, rouge, orange, jaune, vert, cyan, bleu, magenta) de −6 à +6 diaphragmes
+  float row = floor(uv.y * 8.);
+  float ev = mix(-6., 6., uv.x);
+  vec3 h[8]; h[0] = vec3(1.); h[1] = vec3(1., .02, .02); h[2] = vec3(1., .35, .02); h[3] = vec3(1., .9, .05); h[4] = vec3(.05, 1., .1); h[5] = vec3(.05, .9, 1.); h[6] = vec3(.05, .1, 1.); h[7] = vec3(1., .05, .9);
+  vec3 col = h[int(clamp(row, 0., 7.))];
+  float bord = smoothstep(0., .012, fract(uv.y * 8.)) * rampe(1., .988, fract(uv.y * 8.));
+  vec3 c = col * .18 * exp2(ev) * bord;
+  if (uEmis > .5) c *= 0.;
+  return c;
+}
+vec3 crepuscule(vec2 p, float asp){
+  // ciel de fin de jour pour juger les teintes douces (pas d'émission)
+  float y = p.y;
+  vec3 c = mix(vec3(1.4, .62, .3), vec3(.12, .2, .45), smoothstep(.02, .6, y));
+  c += vec3(2.2, 1.1, .45) * exp(-length((p - vec2(.5 * asp, .03)) * vec2(1., 3.)) * 4.);
+  c += vec3(30., 22., 12.) * rampe(.03, .026, length(p - vec2(.5 * asp, .05)));
+  float n = fbm(vec2(p.x * 3., y * 9.) + uT * .01);
+  float nu = smoothstep(.45, .75, n) * smoothstep(.12, .3, y) * rampe(.7, .4, y);
+  c = mix(c, vec3(1.6, .55, .35) * (.6 + .8 * rampe(.3, .0, abs(p.x - .5 * asp))), nu * .7);
+  if (y < .02) c = vec3(.02, .018, .02) + vec3(.6, .3, .12) * .08 * smoothstep(-.4, .02, y);
+  if (uEmis > .5) c *= 0.;
+  return c;
+}
+void main(){
+  float asp = uRes.x / uRes.y;
+  vec2 p = vec2(vUv.x * asp, vUv.y - .3);
+  vec3 c = uScene == 0 ? lanternes(p, asp) : (uScene == 1 ? mire(vUv) : crepuscule(vec2(vUv.x * asp, vUv.y - .1), asp));
+  o = vec4(c, 1.);
+}`;
+
+function init() {
+  C = VGL.creer(canvas, { nom: 'tirage-essai', depth: false, restaure: () => { T.restaurer(); P = C.programme(null, FS_SCENE, 'scène'); scene = emis = null; } });
+  if (!C) { document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;top:40%;width:100%;text-align:center">Ce navigateur ne propose pas WebGL 2.</p>'); return false; }
+  T = TIRAGE.creer(C, { niveaux: 6 });
+  P = C.programme(null, FS_SCENE, 'scène');
+  return true;
+}
+function taille() {
+  const t = C.taille({ budget: 1.6e6, dprMax: 2 });
+  if (t.change || !scene) {
+    if (scene) { C.liberer(scene); C.liberer(emis); }
+    T.taille(t.w, t.h); scene = T.scene(); emis = C.cible(t.w >> 1, t.h >> 1, { format: 'rgba16f' });
+  }
+  return t;
+}
+function libelle(c) { return COURBES.find((x) => x[0] === c)[1].replace(' (modules actuels)', ''); }
+function image(dt) {
+  if (C.perdu) return;
+  etat.t += dt;
+  const t = taille(), gl = C.gl;
+  C.passe(P, scene, { uRes: [t.w, t.h], uT: etat.t, uEmis: 0, uScene: etat.scene });
+  C.passe(P, emis, { uRes: [t.w, t.h], uT: etat.t, uEmis: 1, uScene: etat.scene });
+  T.persister(emis, dt);
+  const halo = T.halo(scene, { seuil: [0, 0] });
+  const x = Math.round(etat.partage * t.w);
+  const commun = { expo: Math.pow(2, etat.expo), persistance: etat.pers ? 1 : 0, nuit: etat.scene === 0 ? 0.65 : 0, t: etat.t };
+  T.composer(scene, null, Object.assign({}, commun, { courbe: $('courbeA').value, halo: etat.haloA ? .7 : 0, haloCible: etat.haloA ? halo : null, scissor: [0, 0, Math.max(1, x), t.h] }));
+  T.composer(scene, null, Object.assign({}, commun, { courbe: $('courbeB').value, halo: etat.haloB ? .7 : 0, haloCible: etat.haloB ? halo : null, scissor: [x, 0, Math.max(1, t.w - x), t.h] }));
+  $('trait').style.left = (etat.partage * 100) + '%';
+  $('etA').textContent = 'A : ' + libelle($('courbeA').value) + (etat.haloA ? ' + halo' : '');
+  $('etB').textContent = 'B : ' + libelle($('courbeB').value) + (etat.haloB ? ' + halo' : '');
+}
+function bascule(id, cle) { const b = $(id); b.onclick = () => { etat[cle] = !etat[cle]; b.setAttribute('aria-pressed', String(etat[cle])); }; }
+bascule('haloA', 'haloA'); bascule('haloB', 'haloB'); bascule('pers', 'pers');
+$('scene').onchange = (e) => { etat.scene = +e.target.value; T.effacer(); };
+$('expo').oninput = (e) => { etat.expo = +e.target.value; };
+// le trait : glisser n'importe où au-dessus du panneau
+let tient = false;
+const poser = (e) => { etat.partage = Math.min(0.98, Math.max(0.02, e.clientX / innerWidth)); };
+for (const el of [$('trait'), canvas]) el.addEventListener('pointerdown', (e) => { tient = true; el.setPointerCapture(e.pointerId); poser(e); });
+addEventListener('pointermove', (e) => { if (tient) poser(e); });
+addEventListener('pointerup', () => { tient = false; });
+if (init()) {
+  window.__tirage = { etat, C, T };
+  VGL.boucle(image);
+}
+</script>
+</body>
+</html>

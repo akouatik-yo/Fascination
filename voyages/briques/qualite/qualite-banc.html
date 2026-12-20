@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qualité — banc</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+:root{--fond:#0a0d12;--verre:rgba(20,25,34,.82);--bord:rgba(255,255,255,.14);--encre:#eef1f5;--doux:#aab3bf;--accent:#7fd1c4;--chaud:#ffb46b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--fond);color:var(--encre);font:15px/1.45 var(--v-sans,system-ui,sans-serif)}
+main{max-width:720px;margin:0 auto;padding:16px;display:grid;gap:12px}
+h1{margin:4px 0 0;font:italic 600 24px var(--v-serif,Georgia,serif)}
+p{margin:0;color:var(--doux)}
+#scene{width:100%;aspect-ratio:16/10;border-radius:16px;display:block;background:#000}
+#courbe{width:100%;height:150px;border-radius:14px;background:var(--verre);border:1px solid var(--bord);display:block}
+.ligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--bord);background:var(--verre);color:var(--encre)}
+button[aria-pressed="true"]{border-color:var(--accent);background:#173430;color:#d8fff8}
+label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--doux);flex:1 1 260px}
+input[type=range]{flex:1;accent-color:var(--chaud);height:40px}
+#etat{font-variant-numeric:tabular-nums;font-size:14px}
+#journal{font-size:13px;color:var(--doux);max-height:120px;overflow:auto;margin:0;padding-left:18px}
+.leg{display:flex;gap:14px;font-size:13px;color:var(--doux)}.leg i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Qualité</h1>
+<p>Un seul juge pour tous les modules : il mesure le temps réel de chaque image, baisse vite quand ça rame, remonte prudemment quand ça redevient fluide. Fais ramer l'appareil avec le curseur, puis relâche : regarde la courbe.</p>
+<canvas id="scene"></canvas>
+<div class="ligne" id="modes"></div>
+<label>Lenteur ajoutée à chaque image<input id="lent" type="range" min="0" max="60" step="1" value="0"><span id="lentV">0 ms</span></label>
+<div id="etat">—</div>
+<canvas id="courbe"></canvas>
+<div class="leg"><span><i style="background:#9fb3c8"></i>durée d'image</span><span><i style="background:#7fd1c4"></i>niveau</span><span><i style="background:#ffb46b"></i>définition</span></div>
+<ol id="journal"></ol>
+<div class="ligne"><button id="oublier">Oublier la mémoire de l'appareil</button></div>
+</main>
+<script src="../socle/garde-gl.js"></script>
+<script src="../gl/gl.js"></script>
+<script src="qualite.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const canvas = $('scene');
+const ITER = { eco: 24, normal: 70, beau: 160 };
+let lenteur = 0, histoire = [];
+const Q = QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-banc-qualite', surChange: () => montrerJournal() });
+// une scène dont le coût dépend du niveau : un tunnel de fBm
+const C = VGL.creer(canvas, { nom: 'qualite-banc', depth: false, restaure: () => { P = C.programme(null, FS, 'tunnel'); } });
+const FS = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform vec2 uRes; uniform float uT; uniform int uN;
+` + VGL.GLSL.bruit + `
+void main(){
+  vec2 p = (vUv - .5) * vec2(uRes.x / uRes.y, 1.);
+  float r = length(p), a = atan(p.y, p.x);
+  vec2 q = vec2(a * 1.6, .35 / max(r, .02) + uT * .4);
+  float v = 0., w = 1.;
+  for (int i = 0; i < 200; i++){ if (i >= uN) break; v += w * vbruit(q * (1. + float(i) * .13) + float(i) * 3.1); w *= .965; }
+  v /= max(1., float(uN) * .35);
+  vec3 c = mix(vec3(.02, .05, .09), vec3(.35, .85, .8), smoothstep(.2, .9, v)) * smoothstep(0., .45, r);
+  c += vec3(1., .7, .4) * .02 / (r + .02);
+  o = vec4(pow(c, vec3(1. / 2.2)), 1.);
+}`;
+let P = C && C.programme(null, FS, 'tunnel');
+for (const m of ['auto', 'eco', 'normal', 'beau']) {
+  const b = document.createElement('button'); b.textContent = QUALITE.LIBELLES[m]; b.dataset.m = m;
+  b.onclick = () => { Q.mode(m); majModes(); }; $('modes').append(b);
+}
+function majModes() { for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.dataset.m === Q.mode())); }
+majModes();
+$('lent').oninput = (e) => { lenteur = +e.target.value; $('lentV').textContent = lenteur + ' ms'; };
+$('oublier').onclick = () => { Q.oublier(); $('oublier').textContent = 'Mémoire oubliée'; };
+function montrerJournal() {
+  $('journal').innerHTML = Q.journal.slice(-8).reverse().map((j) => `<li>${j.t} s : ${QUALITE.LIBELLES[j.niveau]}${j.echelle < 1 ? ', définition ×' + j.echelle : ''} (${({ lent: 'trop lent', rapide: 'fluide', choix: 'choisi', auto: 'automatique', demande: 'demandé' })[j.raison] || j.raison})</li>`).join('');
+}
+const g = $('courbe').getContext('2d');
+function courbe() {
+  const c = $('courbe'), W = c.width = c.clientWidth * (devicePixelRatio || 1), H = c.height = c.clientHeight * (devicePixelRatio || 1);
+  g.clearRect(0, 0, W, H);
+  const n = histoire.length, x = (i) => (i / 600) * W;
+  // repères 60 et 30 i/s
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
+  for (const ms of [16.7, 33.3]) { const y = H - (ms / 70) * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,.45)'; g.font = `${12 * (devicePixelRatio || 1)}px sans-serif`; g.fillText('60 i/s', 6, H - (16.7 / 70) * H - 4); g.fillText('30 i/s', 6, H - (33.3 / 70) * H - 4);
+  const trace = (k, col, f) => { g.strokeStyle = col; g.lineWidth = 2 * (devicePixelRatio || 1); g.beginPath(); for (let i = 0; i < n; i++) { const y = f(histoire[i][k]); i ? g.lineTo(x(i), y) : g.moveTo(x(i), y); } g.stroke(); };
+  trace(0, '#9fb3c8', (v) => H - Math.min(70, v) / 70 * H);
+  trace(1, '#7fd1c4', (v) => H - (0.15 + v * 0.3) * H);
+  trace(2, '#ffb46b', (v) => H - (0.05 + v * 0.9) * H * 0.25);
+}
+let t = 0, n = 0;
+function boucle(dt) {
+  if (!C || C.perdu) return;
+  t += dt;
+  const T = C.taille({ budget: 9e5, echelle: Q.echelle });
+  C.passe(P, null, { uRes: [T.w, T.h], uT: t, uN: ITER[Q.niveau] });
+  if (lenteur > 0) { const fin = performance.now() + lenteur; while (performance.now() < fin) { /* appareil lent simulé */ } }
+  Q.image();
+  histoire.push([dt * 1000, Q.index, Q.echelle]); if (histoire.length > 600) histoire.shift();
+  if (++n % 6 === 0) {
+    const s = Q.stats();
+    $('etat').textContent = `${Math.round(s.ips)} i/s · niveau ${QUALITE.LIBELLES[s.niveau]}${s.echelle < 1 ? ' · définition ×' + s.echelle.toFixed(2) : ''} · médiane ${s.med ? (s.med * 1000).toFixed(1) : '…'} ms · 86ᵉ centile ${s.lent ? (s.lent * 1000).toFixed(1) : '…'} ms${Q.mode() !== 'auto' ? ' · choix manuel' : ''}`;
+    courbe();
+  }
+}
+if (C) { window.__qualite = { Q, histoire, C }; VGL.boucle(boucle); }
+</script>
+</body>
+</html>

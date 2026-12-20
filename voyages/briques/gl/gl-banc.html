@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Socle WebGL — banc</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+:root{--verre:rgba(12,14,20,.7);--bord:rgba(255,255,255,.15);--encre:#eef0f5;--doux:#aeb5c3;--accent:#9fe3c9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05060a;color:var(--encre);font:15px/1.4 var(--v-sans,system-ui,sans-serif);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#haut{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 14px 20px;background:linear-gradient(to bottom,rgba(0,0,0,.55),transparent)}
+h1{margin:0;font:italic 600 22px var(--v-serif,Georgia,serif)}
+p{margin:4px 0 0;font-size:13.5px;color:var(--doux);max-width:560px}
+#bas{position:fixed;left:0;right:0;bottom:0;padding:16px 12px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;background:linear-gradient(to top,rgba(0,0,0,.6),transparent)}
+button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--bord);background:var(--verre);color:var(--encre);font:inherit;font-size:14px}
+#etat{position:fixed;left:14px;right:14px;bottom:calc(70px + env(safe-area-inset-bottom));font-size:12.5px;color:var(--doux);text-align:center;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="haut"><h1>Socle WebGL</h1><p>Une réaction-diffusion (deux cibles flottantes qui s’échangent) et des milliers de lucioles en instances, sur le socle commun. Touche pour semer ; « Perdre le contexte » simule ce que fait Android quand l’écran s’éteint : tout se reconstruit.</p></div>
+<div id="etat"></div>
+<div id="bas"><button id="perte">Perdre le contexte</button><button id="semer">Semer</button><button id="vider">Vider</button></div>
+<script src="../socle/garde-gl.js"></script>
+<script src="gl.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+const N = 256;
+let C, P = {}, RD = null, L = null, graines = [], pertes = 0, retours = 0;
+const FS_INIT = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o;
+` + VGL.GLSL.hash + `
+void main(){ float b = step(.985, hash12(floor(vUv * 48.))); o = vec4(1., b, 0., 1.); }`;
+// Gray-Scott, paramètres « corail » ; le doigt sème de l'espèce B
+const FS_RD = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o;
+uniform sampler2D uT; uniform vec2 uTx; uniform vec4 uSeme[4]; uniform int uNS; uniform float uF, uK;
+void main(){
+  vec2 c = texture(uT, vUv).rg;
+  vec2 l = (texture(uT, vUv + vec2(uTx.x, 0.)).rg + texture(uT, vUv - vec2(uTx.x, 0.)).rg + texture(uT, vUv + vec2(0., uTx.y)).rg + texture(uT, vUv - vec2(0., uTx.y)).rg) * .2
+         + (texture(uT, vUv + uTx).rg + texture(uT, vUv - uTx).rg + texture(uT, vUv + vec2(uTx.x, -uTx.y)).rg + texture(uT, vUv + vec2(-uTx.x, uTx.y)).rg) * .05 - c;
+  float abb = c.r * c.g * c.g;
+  vec2 n = c + vec2(1. * l.r - abb + uF * (1. - c.r), .5 * l.g + abb - (uK + uF) * c.g);
+  for (int i = 0; i < 4; i++){ if (i >= uNS) break; if (length(vUv - uSeme[i].xy) < uSeme[i].z) n.g = .9; }
+  o = vec4(clamp(n, 0., 1.), 0., 1.);
+}`;
+const FS_VOIR = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o;
+uniform sampler2D uT; uniform vec2 uRes;
+void main(){
+  vec2 uv = vUv; float asp = uRes.x / uRes.y; uv.x = (uv.x - .5) * asp + .5;
+  float b = texture(uT, uv).g, b2 = texture(uT, uv + vec2(.002)).g;
+  float relief = (b - b2) * 8.;
+  vec3 c = mix(vec3(.02, .03, .06), vec3(.12, .55, .5), smoothstep(.1, .35, b)) + vec3(1., .8, .55) * max(relief, 0.) * .6;
+  c = mix(c, vec3(.95, .9, .7), smoothstep(.38, .5, b));
+  o = vec4(pow(c, vec3(.9)), 1.);
+}`;
+// lucioles : une instance par luciole (x, y, phase, taille)
+const VS_LU = `#version 300 es
+layout(location=0) in vec4 aI;
+uniform float uT; uniform vec2 uRes;
+out vec2 vQ; out float vA;
+void main(){
+  vec2 q = vec2(gl_VertexID == 1 || gl_VertexID == 3 ? 1. : -1., gl_VertexID >= 2 ? 1. : -1.);
+  vec2 p = aI.xy + vec2(sin(uT * .7 + aI.z * 9.), cos(uT * .5 + aI.z * 7.)) * .03;
+  float s = aI.w / uRes.y * 2.;
+  gl_Position = vec4((p * 2. - 1.) + q * vec2(s * uRes.y / uRes.x, s), 0., 1.);
+  vQ = q; vA = pow(.5 + .5 * sin(uT * (1.5 + aI.z * 2.) + aI.z * 40.), 3.);
+}`;
+const FS_LU = `#version 300 es
+precision highp float; in vec2 vQ; in float vA; out vec4 o;
+void main(){ float d = dot(vQ, vQ); float a = exp(-d * 9.) * vA + exp(-d * 2.5) * vA * .15; o = vec4(vec3(.85, 1., .45) * a, a); }`;
+
+function ressources() {
+  P = { init: C.programme(null, FS_INIT, 'init'), rd: C.programme(null, FS_RD, 'réaction-diffusion'), voir: C.programme(null, FS_VOIR, 'voir'), lu: C.programme(VS_LU, FS_LU, 'lucioles') };
+  RD = C.double(N, N, { format: 'rgba16f', repete: true });
+  C.passe(P.init, RD, {}); C.passe(P.init, RD, {});
+  L = C.instances(4, [4], 2048);
+  for (let i = 0; i < 1800; i++) { const k = L.place(); L.data.set([Math.random(), Math.random(), Math.random(), 4 + Math.random() * 9], k); }
+  L.envoyer();
+}
+function init() {
+  C = VGL.creer(canvas, { nom: 'gl-banc', depth: false, perdu: () => { pertes++; }, restaure: () => { retours++; ressources(); } });
+  if (!C) { $('etat').textContent = 'Ce navigateur ne propose pas WebGL 2.'; return false; }
+  ressources();
+  return true;
+}
+let t = 0, n = 0;
+function image(dt) {
+  if (C.perdu) return;
+  t += dt;
+  const T = C.taille({ budget: 1.4e6 });
+  const S = new Float32Array(16), ns = Math.min(4, graines.length);
+  graines.slice(0, 4).forEach((g, i) => S.set([g[0], g[1], 0.012, 0], i * 4)); graines = graines.slice(4);
+  for (let i = 0; i < 8; i++) C.passe(P.rd, RD, { uT: RD, uTx: [1 / N, 1 / N], uSeme: S, uNS: i === 0 ? ns : 0, uF: 0.0545, uK: 0.062 });
+  C.passe(P.voir, null, { uT: RD, uRes: [T.w, T.h] });
+  C.melange('add'); C.utiliser(P.lu, { uT: t, uRes: [T.w, T.h] }); L.tirer(); C.melange(null);
+  if (++n % 20 === 0) $('etat').textContent = `${T.w}×${T.h} px · cibles ${RD.format} · flottant 32 bits ${C.caps.cible32 ? 'oui' : 'non'} · ${L.n} lucioles · pertes ${pertes}, retours ${retours}${C.garde ? ' · garde du socle' : ''}`;
+}
+canvas.addEventListener('pointerdown', (e) => { const asp = innerWidth / innerHeight; graines.push([((e.clientX / innerWidth) - 0.5) * asp + 0.5, 1 - e.clientY / innerHeight]); });
+canvas.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { const asp = innerWidth / innerHeight; graines.push([((e.clientX / innerWidth) - 0.5) * asp + 0.5, 1 - e.clientY / innerHeight]); } });
+$('semer').onclick = () => { for (let i = 0; i < 12; i++) graines.push([Math.random(), Math.random()]); };
+$('vider').onclick = () => { C.passe(P.init, RD, {}); C.passe(P.init, RD, {}); };
+$('perte').onclick = () => { if (C.forcerPerte()) setTimeout(() => C.forcerRetour(), 1500); };
+if (init()) { window.__gl = { C, get pertes() { return pertes; }, get retours() { return retours; } }; VGL.boucle(image); }
+</script>
+</body>
+</html>

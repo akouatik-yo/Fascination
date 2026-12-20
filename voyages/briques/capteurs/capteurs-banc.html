@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Capteurs — banc</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+:root{--fond:#0d0f14;--carte:#161a22;--bord:rgba(255,255,255,.1);--encre:#eef0f4;--doux:#a9b0bd;--accent:#8fd3ff;--chaud:#ffb877}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--fond);color:var(--encre);font:15px/1.45 var(--v-sans,system-ui,sans-serif)}
+main{max-width:760px;margin:0 auto;padding:16px;display:grid;gap:12px}
+h1{margin:4px 0 0;font:italic 600 26px var(--v-serif,Georgia,serif)}
+h2{margin:0 0 6px;font:600 17px var(--v-sans,system-ui,sans-serif)}
+p{margin:0;color:var(--doux)}
+.carte{background:var(--carte);border:1px solid var(--bord);border-radius:18px;padding:14px;display:grid;gap:10px}
+.ligne{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:14px;min-height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--bord);background:#202633;color:var(--encre)}
+button[aria-pressed="true"]{border-color:var(--accent);background:#17324a}
+.jauge{height:12px;border-radius:6px;background:#0b0d12;overflow:hidden;flex:1;min-width:120px}
+.jauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--chaud));transition:width .05s}
+.val{font-variant-numeric:tabular-nums;min-width:7em;font-size:14px}
+.etat{font-size:13px;color:var(--doux);min-height:1.3em}
+#pad{width:100%;height:220px;border-radius:14px;background:#0b0d12;touch-action:none;display:block}
+#disque{position:relative;width:110px;height:110px;border-radius:50%;background:#0b0d12;border:1px solid var(--bord);touch-action:none;flex:0 0 auto}
+#bille{position:absolute;left:50%;top:50%;width:24px;height:24px;border-radius:50%;background:var(--chaud);transform:translate(-50%,-50%)}
+#touches{display:flex;height:70px;gap:2px}
+#touches span{flex:1;border-radius:0 0 6px 6px;background:#e9ecf2;transition:background .08s}
+#touches span.noire{background:#1c2029;flex:.7;height:60%}
+#touches span.on{background:var(--accent)!important}
+#mvt{width:100%;height:70px;display:block}
+</style>
+</head>
+<body>
+<main>
+<h1>Capteurs</h1>
+<p>Tout ce que l’appareil sait sentir, réuni pour les modules : le son, la pente, les secousses, la force du doigt, un clavier de musique. Rien ne s’ouvre sans ton geste, et rien ne sort de l’appareil.</p>
+
+<section class="carte">
+  <h2>Micro</h2>
+  <div class="ligne"><button id="micro">Écouter</button><span class="etat" id="microEtat">Arrêté</span></div>
+  <div class="ligne"><span class="val">Niveau</span><div class="jauge"><i id="jNiveau"></i></div></div>
+  <div class="ligne"><span class="val">Souffle</span><div class="jauge"><i id="jSouffle"></i></div></div>
+  <div class="ligne"><span class="val">Note chantée</span><span class="val" id="note">—</span></div>
+</section>
+
+<section class="carte">
+  <h2>Inclinaison</h2>
+  <div class="ligne"><div id="disque"><span id="bille"></span></div>
+    <div style="display:grid;gap:8px"><button id="incli">Capteur</button><span class="val" id="pente">x 0,00 · y 0,00</span><span class="etat" id="incliEtat">Au doigt : glisse la bille</span></div></div>
+</section>
+
+<section class="carte">
+  <h2>Mouvement</h2>
+  <div class="ligne"><button id="mouv">Activer</button><button id="sec">Secouer</button><button id="fra">Frapper</button></div>
+  <canvas id="mvt"></canvas>
+  <span class="etat" id="mouvEtat">Sur ordinateur : S pour secouer, F pour frapper.</span>
+</section>
+
+<section class="carte">
+  <h2>Pression</h2>
+  <p>Dessine : le trait s’épaissit quand tu appuies (stylet), quand le doigt s’écrase, ou quand la souris ralentit.</p>
+  <canvas id="pad"></canvas>
+  <span class="etat" id="presEtat">—</span>
+</section>
+
+<section class="carte">
+  <h2>Clavier et MIDI</h2>
+  <p>Touches Q S D F G H J K L M (blanches) et Z E T Y U O P (noires) ; W et X changent d’octave. Ou branche un clavier MIDI.</p>
+  <div id="touches"></div>
+  <div class="ligne"><button id="midi">Brancher le MIDI</button><span class="etat" id="midiEtat">—</span></div>
+</section>
+</main>
+<script src="../son/analyse-son.js"></script>
+<script src="../inclinaison/inclinaison.js"></script>
+<script src="capteurs.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+/* micro */
+const M = CAPTEURS.micro();
+$('micro').onclick = async () => {
+  if (M.actif) { M.arreter(); $('micro').textContent = 'Écouter'; $('micro').setAttribute('aria-pressed', 'false'); $('microEtat').textContent = 'Arrêté'; return; }
+  const r = await M.demarrer();
+  $('microEtat').textContent = r.ok ? 'À l’écoute (aucun son ne sort)' : r.erreur;
+  if (r.ok) { $('micro').textContent = 'Arrêter'; $('micro').setAttribute('aria-pressed', 'true'); }
+};
+/* inclinaison */
+const I = CAPTEURS.inclinaison({ disque: $('disque'), bille: $('bille'), surChange: (x, y) => { $('pente').textContent = `x ${x.toFixed(2).replace('.', ',')} · y ${y.toFixed(2).replace('.', ',')}`; },
+  surCapteur: (e) => { $('incliEtat').textContent = ({ attente: 'En attente du capteur…', actif: 'Capteur actif : penche l’appareil', absent: 'Pas de capteur : au doigt', refuse: 'Capteur refusé : au doigt', arrete: 'Au doigt : glisse la bille', recalibre: 'À plat' })[e] || e; } });
+$('incli').onclick = async () => { const on = $('incli').getAttribute('aria-pressed') !== 'true'; await I.capteur(on); $('incli').setAttribute('aria-pressed', String(on)); };
+/* mouvement */
+const histo = [];
+let flash = 0, flashTxt = '';
+const MV = CAPTEURS.mouvement({
+  surSecousse: (f) => { flash = 1; flashTxt = 'Secousse ! force ' + Math.round(f * 100) + ' %'; $('mouvEtat').textContent = flashTxt; },
+  surFrappe: (f) => { flash = 1; flashTxt = 'Toc ! force ' + Math.round(f * 100) + ' %'; $('mouvEtat').textContent = flashTxt; },
+});
+$('mouv').onclick = async () => { const r = await MV.demarrer(); $('mouvEtat').textContent = r.ok ? 'Capteur actif : secoue ou tapote l’appareil' : r.erreur; $('mouv').setAttribute('aria-pressed', String(r.ok)); };
+$('sec').onclick = () => MV.secouer(); $('fra').onclick = () => MV.frapper();
+/* pression */
+const pad = $('pad'), g = pad.getContext('2d');
+function taillePad() { const k = devicePixelRatio || 1; pad.width = pad.clientWidth * k; pad.height = pad.clientHeight * k; g.setTransform(k, 0, 0, k, 0, 0); g.lineCap = 'round'; }
+taillePad(); addEventListener('resize', taillePad);
+const derniers = new Map();
+CAPTEURS.pression(pad, { surPointe: (p, phase) => {
+  const r = pad.getBoundingClientRect(), x = p.x - r.left, y = p.y - r.top;
+  const a = derniers.get(p.id);
+  if (phase !== 'debut' && a) {
+    g.strokeStyle = `hsl(${200 - p.pression * 170},85%,${55 + p.pression * 10}%)`; g.lineWidth = 1 + p.pression * 22;
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(x, y); g.stroke();
+  }
+  derniers.set(p.id, [x, y]); if (phase === 'fin') derniers.delete(p.id);
+  $('presEtat').textContent = `pression ${Math.round(p.pression * 100)} % · lue ${({ ecran: 'sur l’écran', contact: 'à la taille du contact', vitesse: 'à la lenteur du geste', defaut: 'par défaut' })[p.source]} · ${p.type}`;
+} });
+pad.addEventListener('dblclick', () => g.clearRect(0, 0, pad.width, pad.height));
+/* clavier et MIDI */
+const touches = $('touches'), ordre = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], NOIRE = [1, 3, 6, 8, 10, 13, 15];
+for (const i of ordre) { const s = document.createElement('span'); if (NOIRE.includes(i)) s.className = 'noire'; s.dataset.i = i; touches.append(s); }
+function allumer(n, on) { const K = CAPTEURS.clavier && clavierObj ? clavierObj.base : 60; const i = n - K; const el = touches.querySelector(`[data-i="${((i % 17) + 17) % 17}"]`); if (el) el.classList.toggle('on', on); }
+let actx = null;
+function bip(n, v) { // un petit son pour entendre la note (oscillateur, très court)
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), gg = actx.createGain();
+    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12); gg.gain.setValueAtTime(0.0001, actx.currentTime); gg.gain.exponentialRampToValueAtTime(0.18 * v + 0.02, actx.currentTime + 0.01); gg.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.6);
+    o.connect(gg).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.65); } catch (e) { /* pas de son */ }
+}
+const surNote = (e) => { allumer(e.note, e.on); if (e.on) { bip(e.note, e.velocite); $('midiEtat').textContent = `${e.nom} · vélocité ${Math.round(e.velocite * 127)}`; } };
+const clavierObj = CAPTEURS.clavier({ surNote });
+const MI = CAPTEURS.midi({ surNote, surControle: (c) => { $('midiEtat').textContent = `contrôleur ${c.numero} : ${Math.round(c.valeur * 127)}`; }, surEntrees: (l) => { $('midiEtat').textContent = l.length ? 'Branché : ' + l.join(', ') : 'MIDI prêt : branche un clavier'; } });
+$('midi').onclick = async () => { const r = await MI.demarrer(); if (!r.ok) $('midiEtat').textContent = r.erreur; else $('midi').setAttribute('aria-pressed', 'true'); };
+/* boucle */
+const mv = $('mvt'), gm = mv.getContext('2d');
+let avant = performance.now();
+function boucle(t) {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(0.1, (t - avant) / 1000); avant = t;
+  if (M.actif) {
+    const n = M.niveau(); $('jNiveau').style.width = Math.max(0, Math.min(100, (n.db + 60) / 60 * 100)) + '%';
+    $('jSouffle').style.width = (M.souffle(dt) * 100) + '%';
+    const h = M.hauteur(); $('note').textContent = h ? `${h.nom} (${Math.round(h.hz)} Hz${h.cents ? ', ' + (h.cents > 0 ? '+' : '') + h.cents + ' cents' : ''})` : '—';
+  }
+  histo.push(MV.energie + flash * 20); if (histo.length > 240) histo.shift(); flash *= Math.exp(-dt * 6);
+  const k = devicePixelRatio || 1; if (mv.width !== mv.clientWidth * k) { mv.width = mv.clientWidth * k; mv.height = mv.clientHeight * k; }
+  gm.clearRect(0, 0, mv.width, mv.height); gm.strokeStyle = '#8fd3ff'; gm.lineWidth = 2 * k; gm.beginPath();
+  histo.forEach((v, i) => { const x = i / 240 * mv.width, y = mv.height - Math.min(1, v / 25) * mv.height * 0.9 - 2; i ? gm.lineTo(x, y) : gm.moveTo(x, y); }); gm.stroke();
+}
+requestAnimationFrame(boucle);
+window.__capteurs = { M, I, MV, MI, clavierObj };
+</script>
+</body>
+</html>

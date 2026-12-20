@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 20/12/2026 15:19 (Paris)
+maj : 20/12/2026 15:41 (Paris)
 
 ## 1. En cours maintenant
+- **20/12/2026 15:41 : vérification croisée de tous les modules** (demande du commanditaire, avant les modules suivants) : 3 agents en lecture seule, brief `croise/BRIEF.md` : visuel (Opus moyen) = a575b2f91ed8b4b14, interface (Sonnet élevé) = abaae834e255ce6ae, moteurs (Sonnet élevé) = aab89d4ca9f44e786. Livrable : plan d'amélioration à soumettre, rien n'est modifié avant validation.
 - **20/12/2026 15:19 : La Fourmilière livrée** (autonome 8,1 Mo poussé ; 23 images générées dont 10 planches de 20-30 objets ; passe de finition : coupe dans la terre de la photo, pont sans miroir, sols). Aucun agent en cours. Restes : grand terrain vu de loin encore un peu plat ; bords de chambres en dents de scie en gros plan ; 4 chiffres biologiques à faire relire par Kurt (reine 28 ans, supercolonie 6 000 km, cou 5 000 fois le poids, phases d'Eciton) ; tablette et son non essayés.
 - **20/12/2026 00:36 : Fourmilière, réalisation lancée** (`briques/fourmiliere/`, brief `fourmis/BRIEF-REAL.md`, plan `fourmis/PLAN.md`) : agent 1 moteur et rendu (Opus élevé) = a729049ad7ea1cb97 ; agent 2 coquille, scènes, atlas, son, intégration (Sonnet élevé) = a523438df9af6b50b. Choix : anatomie v0 + noir lustré v1 ; jour doré par défaut, nuit des phéromones et néon (v7, refait) gardés ; terrains européen + tropical + « rencontres » mélangé. 23 images en cours (10 planches + 13 seules ; `codex/images/fourmis/`, sortie `images/fourmis/`).
 - **20/12/2026 00:01 : Fourmis reçues** (10 archives v0–v9 au scratchpad `fourmis/zips/` et `extrait/`). Demande : unifier le meilleur de chaque version et de Fascinations (`app/js/machines/s-fourmis.js` sur main, dont le grand terrain extérieur : recherche de nourriture, rencontres entre espèces) ; garder les fourmis de la première manche ; refaire décors et rendus au niveau d'Arachnofolies ; vues de dessus et en coupe. Analyse lancée (Sonnet élevé, brief `fourmis/BRIEF-ANALYSE.md`, agent adbe0b94a91a2ee78).

@@ -31,7 +31,7 @@ Les modules arrivent déjà fusionnés et ébauchés par un autre outil. Pour ch
    - Module lisible (non minifié, sans React) : pas d'étape de découpage séparée ; le découpage se fait pendant la réalisation, avec avant/après sur les vues clés.
    - Module minifié ou en React : étape P0 de découpage à rendu identique d'abord.
    - Vérification allégée : 390×844 d'abord, une dizaine de vues représentatives ; parcours complet (deux tailles) une seule fois à la fin. Ce qui ralentit, c'est la vérification sous rendu logiciel, pas le modèle.
-Les améliorations croisées (A et B) se font après ma validation et sous ma supervision.
+Les améliorations croisées (A et B) se font après ma validation et sous ma supervision. Elles doivent être RÉALISÉES à chaque module, pas seulement listées (constat du commanditaire du 20/12 : plusieurs modules livrés sans reprise des éléments plus beaux des autres) ; à chaque livraison, dire lesquelles ont été faites et lesquelles restent.
 
 ## 4. Règles de contenu données par le commanditaire
 - Priorité au beau, au spectaculaire et au fluide, « même si ça ne ressemble pas à une chose possible » (Voyages). Fascinations, elle, exige la justesse scientifique (relecture de Kurt).

@@ -59,8 +59,8 @@ Chacune est d'abord adoptée par les modules récents, puis par les anciens seul
 - Brique `travailleur/` pour supprimer les copies de Lave, Sable, Artifice ; brique `aquarelle/` réellement branchée sur Aquarêve.
 
 ## Organisation proposée
-- Vague 0 : 2 agents Sonnet en parallèle (APK et boutique ; modules), vérification sur l'APK par le commanditaire.
-- Vague 1 : 3 agents (gl+tirage+qualite ; ecrin+atlas+coffre+voyage ; ciel+capteurs+ondes+goutte), Opus seulement pour `tirage` et `ondes`.
-- Vague 2 : 2 agents (Opus pour 1, 6, 7, 8 ; Sonnet pour le reste), avant/après obligatoires.
-- Vague 3 : 1 à 2 agents Sonnet.
+- Vague 0 : 2 agents en parallèle (APK et boutique ; modules), vérification sur l'APK par le commanditaire.
+- Vague 1 : 3 agents (gl+tirage+qualite ; ecrin+atlas+coffre+voyage ; ciel+capteurs+ondes+goutte), le modèle le plus fort seulement pour `tirage` et `ondes`.
+- Vague 2 : 2 agents (le plus fort pour 1, 6, 7, 8), avant/après obligatoires.
+- Vague 3 : 1 à 2 agents.
 - Règle durable (20/12) : à chaque nouveau module, les apports croisés sont réalisés, pas seulement listés.

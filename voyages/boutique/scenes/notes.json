@@ -87,7 +87,10 @@
     "retour": "haut-gauche"
   },
   "futur:fourmiliere": {
-    "texte": "Il dort encore… Chut ! On entend des petits pas dans le noir."
+    "texte": "Des fourmis noires du jardin aux légionnaires de la forêt tropicale : trois grands terrains où elles cherchent à manger, se croisent et se disputent, et six lieux à regarder de près. Suis une goutte de sucre de bouche en bouche, descends dans le nid en coupe, regarde la colonie choisir le chemin le plus court. Rien ne finit : pose l'appareil et regarde longtemps.",
+    "ouvre": "fourmiliere",
+    "titre": "La Fourmilière",
+    "retour": "haut-gauche"
   },
   "futur:instruments": {
     "texte": "Il dort encore… Sous le drap, des instruments très étranges retiennent leur souffle."

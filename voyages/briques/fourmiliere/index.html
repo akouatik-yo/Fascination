@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120c07">
+<title>La Fourmilière · des sociétés à l’échelle du millimètre</title>
+<link rel="stylesheet" href="fo.css">
+</head>
+<body>
+<div id="fo-scene"></div>
+<div id="fo-voile" class="boot" style="opacity:1"></div>
+<div id="fo-ui">
+  <button id="fo-medaillon" aria-label="Menu de la Fourmilière"><i class="fo-vignette" aria-hidden="true"></i><span><small>La Fourmilière ⌄</small><b id="fo-nom">Le jardin</b><i id="fo-latin">Lasius niger</i></span></button>
+  <div id="fo-haut"></div>
+  <div id="fo-horloge" aria-live="off"></div>
+  <div id="fo-fourmi" class="fo-cache" role="status"></div>
+  <div id="fo-legende" aria-live="polite"></div>
+  <div id="fo-tiroir"></div>
+  <nav id="fo-dock" aria-label="Modes de la scène"></nav>
+  <div id="fo-toast" role="status" aria-live="polite"></div>
+</div>
+<div id="fo-voyage" class="fo-cache"><span id="fo-voyage-etat">Voyage</span><button id="fo-voyage-suivant">Suivant</button><button id="fo-voyage-quitter">Quitter</button></div>
+<div id="fo-titre-voyage" aria-live="polite"></div>
+<div id="fo-accueil" role="dialog" aria-modal="true" aria-labelledby="fo-titre"></div>
+<div id="fo-cache-feuille"></div>
+<section id="fo-feuille" class="fo-feuille" role="dialog" aria-modal="true" aria-labelledby="fo-feuille-titre"><div class="fo-feuille-tete"><h2 id="fo-feuille-titre"></h2><button id="fo-feuille-fermer" class="rond" aria-label="Fermer"></button></div><div class="fo-feuille-corps" id="fo-feuille-corps"></div></section>
+
+<script src="../regie/etats.js"></script>
+<script src="../regie/regie.js"></script>
+<script src="../son/sortie.js"></script>
+
+<script src="fo-images.js"></script>
+
+<script src="fo-outils.js"></script>
+<script src="fo-especes.js"></script>
+<script src="fo-gl.js"></script>
+<script src="fo-sprites.js"></script>
+<script src="fo-colonie.js"></script>
+<script src="fo-nid.js"></script>
+<script src="fo-terrain.js"></script>
+<script src="fo-coupe.js"></script>
+<script src="fo-rendu.js"></script>
+<script src="fo-bouchon.js"></script>
+
+<script src="fo-scenes.js"></script>
+<script src="fo-experiences.js"></script>
+<script src="fo-fiches.js"></script>
+<script src="fo-son.js"></script>
+<script src="fo-interface.js"></script>
+</body>
+</html>

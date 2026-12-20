@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fourmilière · banc de durée</title>
+<style>
+  html, body { margin: 0; background: #120c07; color: #eadbc4; font: 14px/1.45 system-ui, sans-serif; }
+  #c { position: fixed; right: 0; top: 0; width: 40vw; height: 40vh; border-left: 1px solid #3a2a1a; border-bottom: 1px solid #3a2a1a; }
+  main { padding: 16px; max-width: 58vw; }
+  h1 { font: 22px Georgia, serif; margin: 0 0 6px; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 10px; }
+  td, th { border-bottom: 1px solid #3a2a1a; padding: 3px 8px; text-align: right; }
+  th { color: #c9a877; font-weight: 600; }
+  .ok { color: #9be38a; } .ko { color: #ff8a7a; }
+  @media (max-width: 700px) { #c { position: static; width: 100%; height: 34vh; } main { max-width: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<main>
+  <h1>Banc de durée</h1>
+  <p>Simule des heures à pas fixe (1/30 s) et relève, toutes les 5 minutes simulées : tas JavaScript, temps de calcul d’un pas (médiane et 99ᵉ centile), temps d’une image, nombre de fourmis, d’objets, de visiteurs, de tuiles de phéromones actives. Échec si une mesure dérive de plus de 10 % entre la première demi-heure (après 10 min de mise en route) et la dernière.</p>
+  <p>Paramètres : <code>?scene=jardin&amp;heures=2&amp;taille=1&amp;rendu=1</code></p>
+  <p id="etat">…</p>
+  <table id="t"><thead><tr><th>min</th><th>tas (Mo)</th><th>pas méd. (ms)</th><th>pas p99</th><th>image méd. (ms)</th><th>image p99</th><th>fourmis</th><th>dehors</th><th>objets</th><th>visiteurs</th><th>tuiles</th><th>heure</th></tr></thead><tbody></tbody></table>
+  <p id="verdict"></p>
+</main>
+<script src="fo-images.js"></script>
+<script src="fo-outils.js"></script>
+<script src="fo-especes.js"></script>
+<script src="fo-gl.js"></script>
+<script src="fo-sprites.js"></script>
+<script src="fo-colonie.js"></script>
+<script src="fo-nid.js"></script>
+<script src="fo-terrain.js"></script>
+<script src="fo-coupe.js"></script>
+<script src="fo-rendu.js"></script>
+<script>
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const scene = q.get('scene') || 'jardin', heures = +(q.get('heures') || 2), taille = +(q.get('taille') || 1), rendu = q.get('rendu') !== '0';
+  const inst = FOU.creer({ canvas: document.getElementById('c') }, { scene, vue: q.get('vue') || 'duo', qualite: 1, graine: 12345, pointeurs: false });
+  inst.regler('taille', taille);
+  const monde = () => inst._monde();
+  const DT = 1 / 30, PAS_5MIN = 5 * 60 * 30;
+  const lignes = [], tb = document.querySelector('#t tbody');
+  let pas = 0, tPas = [], tImg = [];
+  const tas = () => (performance.memory ? performance.memory.usedJSHeapSize / 1048576 : NaN);
+  const quant = (a, p) => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+  function mesure() {
+    if (window.gc) { try { window.gc(); } catch (e) { /* rien */ } }
+    const m = monde(), P = m.P;
+    const types = {}; for (const o of m.objets) types[o.type + (o.cadavre != null ? '-cadavre' : '')] = (types[o.type + (o.cadavre != null ? '-cadavre' : '')] || 0) + 1;
+    let n = 0, dehors = 0; for (let i = 0; i < P.n; i++) { if (P.lieu[i] !== 5) n++; if (P.lieu[i] === 0) dehors++; }
+    const l = { min: Math.round(m.t / 60), tas: tas(), pasMed: quant(tPas, 0.5), pasP99: quant(tPas, 0.99), imgMed: quant(tImg, 0.5), imgP99: quant(tImg, 0.99),
+      fourmis: n, dehors, objets: m.objets.length, visiteurs: m.visiteurs.length, tuiles: m.G.nActives, heure: m.heure.toFixed(1), charges: Object.keys(m.charges).length, types, vis: m.visiteurs.map(v => v.type).join(',') };
+    lignes.push(l); tPas = []; tImg = [];
+    const tr = document.createElement('tr');
+    tr.innerHTML = [l.min, l.tas.toFixed(1), l.pasMed.toFixed(2), l.pasP99.toFixed(2), isNaN(l.imgMed) ? '—' : l.imgMed.toFixed(1), isNaN(l.imgP99) ? '—' : l.imgP99.toFixed(1), l.fourmis, l.dehors, l.objets, l.visiteurs, l.tuiles, l.heure].map(v => '<td>' + v + '</td>').join('');
+    tb.appendChild(tr);
+  }
+  function verdict() {
+    const debut = lignes.filter(l => l.min >= 10 && l.min <= 40), fin = lignes.filter(l => l.min >= heures * 60 - 30);
+    const moy = (a, k) => a.reduce((s, l) => s + (isNaN(l[k]) ? 0 : l[k]), 0) / Math.max(1, a.filter(l => !isNaN(l[k])).length);
+    const res = {};
+    let ok = true;
+    for (const k of ['tas', 'pasMed', 'imgMed', 'objets', 'visiteurs']) {
+      const a = moy(debut, k), b = moy(fin, k);
+      // marge absolue pour les petites valeurs (quelques objets, quelques dixièmes de ms)
+      const marge = k === 'tas' ? 2 : k === 'pasMed' ? 0.15 : k === 'imgMed' ? 2 : 6;
+      const d = a > 0 ? (b - a) / a : 0;
+      const bon = !(isFinite(d) && d > 0.1 && b - a > marge);
+      res[k] = { debut: +a.toFixed(2), fin: +b.toFixed(2), derive: +(d * 100).toFixed(1), bon };
+      if (!bon) ok = false;
+    }
+    window.BANC = { scene, heures, taille, ok, res, lignes };
+    const v = document.getElementById('verdict');
+    v.className = ok ? 'ok' : 'ko';
+    v.textContent = (ok ? 'RÉUSSI' : 'ÉCHEC') + ' — ' + Object.entries(res).map(([k, r]) => k + ' ' + r.debut + ' → ' + r.fin + ' (' + (r.derive > 0 ? '+' : '') + r.derive + ' %)').join(' · ');
+  }
+  function tranche() {
+    const m = monde(); const t0 = performance.now();
+    // environ 1 s de calcul par tranche, puis on rend la main au navigateur
+    while (performance.now() - t0 < 900) {
+      const a = performance.now(); m.pas(DT, DT); tPas.push(performance.now() - a); pas++;
+      if (rendu && pas % 600 === 0) { const b = performance.now(); inst.dessiner(); tImg.push(performance.now() - b); }
+      if (pas % PAS_5MIN === 0) mesure();
+      if (m.t >= heures * 3600) { mesure(); verdict(); document.getElementById('etat').textContent = 'Terminé : ' + heures + ' h simulées.'; return; }
+    }
+    document.getElementById('etat').textContent = 'Simulé : ' + (m.t / 60).toFixed(0) + ' min sur ' + heures * 60 + ' (scène ' + scene + ', taille ×' + taille + ')';
+    setTimeout(tranche, 0);
+  }
+  inst.dessiner(); setTimeout(tranche, 50);
+})();
+</script>
+</body>
+</html>

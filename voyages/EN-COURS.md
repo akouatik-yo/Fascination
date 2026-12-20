@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 20/12/2026 23:45 (Paris)
+maj : 21/12/2026 00:22 (Paris)
 
 ## 1. En cours maintenant
+- **21/12/2026 00:22 : point avant compactage.** Ruche livrée (533c6d4) et Hélios intégré dans Astéria (76acbdb, granules affinés 75c6a96), autonomes envoyés. Aucun agent en cours. Attendre les essais du commanditaire et le module suivant. Décor de la boutique gelé.
 - **20/12/2026 23:45 : Hélios intégré dans Astéria** (commité). Aucun agent en cours. Restes : tablette non mesurée (coupe ~2× plus coûteuse, compilation des nuanceurs à la première image), son non écouté, gros plan un peu mou (sillons larges), repère Terre minuscule.
 - **20/12/2026 23:43 : Ruche livrée** (533c6d4). Restes : tablette non mesurée (aquarelle ~9 ips pendant la peinture sous rendu logiciel), son non écouté, fin secrète F5 et margesZone non parcourues, danses jugées à l'œil ; éveil de la cloche de la serre gardé en patch (décor gelé). Hélios : intégration dans Astéria en cours (agent a3d4df2cb1bfb75a1) ; BRIQUES.md et CREDITS.md contiennent des lignes Ruche + Hélios non commitées (à commiter avec Hélios).
 - **20/12/2026 22:40** : Ruche, moteur fini ; passe de beauté de la scène (Opus) = abb82fda2115a6b58 (brief `ruche/BRIEF-S.md`) ; retouches journal, durée passive, boutique (catalogue seul, patch d'éveil gardé) par l'agent moteur ad83a20507f65f034. Hélios (Soleil vivant, scratchpad `helios/`) : analyse pour Astéria (Sonnet) = a3d4df2cb1bfb75a1.

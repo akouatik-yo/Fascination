@@ -18,6 +18,8 @@ Public : 5 à 10 ans. Tutoiement partout. Rien d'inquiétant : pas de mort, pas 
     - un prénom courant apparaît dans nos fichiers. Les listes de contrôle sont écrites à l'envers et les lignes en base64 sont sautées.
   - `--souple` signale ces problèmes sans bloquer, pour les essais.
 - `node construire.mjs --images [dossier des PNG]` réécrit `rf-images.js` depuis `images/*.webp`.
+  - Il y ajoute les planches **litière** et **végétation** de la Fourmilière, lues à leur place (`../fourmiliere/images`, avec leurs rectangles) : `RF.images['fo-planche-*']` et `RF.planchesFo`. La forêt en tire sa litière au sol (feuilles, brindilles, écorce, mousse, trèfle…).
+- `node vignettes.mjs` refait les vignettes de l'accueil (`images/rf-vignette-<lieu>.webp`) à partir du rendu de la page autonome (interface cachée) ; puis `--images` et un nouvel assemblage. Sans vignette, l'accueil garde ses dessins SVG.
   - Avec un dossier, il refait d'abord les copies WebP par `images/convertir.py` (Pillow). Les originaux ne sont jamais modifiés.
   - Tailles d'origine (textures 1024², panoramas 1536 × 1024), qualité 74, 84 pour les planches détourées.
   - `images/rf-ecorce.webp` vient de l'écorce déjà générée de la brique `feu`.

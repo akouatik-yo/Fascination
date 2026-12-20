@@ -224,7 +224,8 @@
     lierBoutons();
   }
 
-  // ---------------------------------------------------------------- illustrations de l'accueil (SVG, en attendant les vignettes du moteur)
+  // ---------------------------------------------------------------- illustrations de l'accueil : vignettes tirées du rendu du module
+  // (images/rf-vignette-<lieu>.webp, fabriquées par vignettes.mjs) ; repli : ces dessins SVG si une vignette manque
   function boules(liste) {
     return liste.map(([x, y, r, c1, c2, c3], i) => `<defs><radialGradient id="g${x}${y}${i}" cx=".35" cy=".3"><stop offset="0" stop-color="${c3}"/><stop offset=".55" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></radialGradient></defs><ellipse cx="${x}" cy="${y + r * .55}" rx="${r * 1.05}" ry="${r * .28}" fill="rgba(0,0,0,.22)"/><ellipse cx="${x}" cy="${y}" rx="${r * 1.04}" ry="${r * .92}" fill="url(#g${x}${y}${i})"/>`).join('');
   }
@@ -272,7 +273,9 @@ ${boules([[132, 110, 22, '#67331e', '#b96734', '#f7bf77'], [184, 112, 20, '#816b
     const carte = (v, titre) => {
       const m = r.mondes[v];
       const pop = m ? `<span class="pastille-pop">${ui.picto('famille')}${m.creatures.length}</span>` : '';
-      return `<button class="carte" data-village="${v}" aria-label="${titre}">${ILLU[v]()}<span class="nom">${ui.picto(v === 'refuge' ? 'nid' : v)}${titre}${pop}</span></button>`;
+      const vig = RF.images && RF.images['rf-vignette-' + v];
+      const illu = vig ? `<img class="illu" src="${vig}" alt="" draggable="false">` : ILLU[v]();
+      return `<button class="carte${vig ? ' photo' : ''}" data-village="${v}" aria-label="${titre}">${illu}<span class="nom">${ui.picto(v === 'refuge' ? 'nid' : v)}${titre}${pop}</span></button>`;
     };
     const a = $('#rf-accueil');
     a.innerHTML = `<h1>Le refuge vivant<small>Nouk &amp; Lumi</small></h1>

@@ -1545,22 +1545,86 @@
     ajouterAgres('racine-creuse', 'tunnel', 'La racine creuse', [R(tunnelCourbe(0), 'entree'), R(tunnelCourbe(1), 'sortie')], null, null, 'tunnel');
     ajouterAgres('marches', 'marches', 'Les marches de racines', [R(marchesCourbe(0), 'haut'), R(marchesCourbe(1), 'bas')], null, null, 'passage');
 
-    // ---------------------------------------------------------------- feuilles mortes au sol (sous les arbres, au bord des sentiers)
+    // ---------------------------------------------------------------- litière au sol : objets détourés des planches de la Fourmilière
+    // (feuilles mortes de chêne, de hêtre et d'érable, brindilles, écorce, pommes de pin, mousse, lichens, trèfle, pâquerettes…),
+    // posés à plat sous les arbres, au bord des sentiers, au pied du talus et, plus clairsemés, dans la clairière. Un seul maillage
+    // instancié (deux triangles par objet) et un atlas de 8 × 4 cases ; sans les planches, des feuilles dessinées (repli).
     {
-      const tex = texCanvas(THREE, 'feuilles-mortes', 512, () => {});
-      const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xa89a8a, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide, vertexColors: false });
+      const PLF = RF.planchesFo, imgs = window.RF_IMAGES || {};
+      // [planche, objet, zone] ; zones : a = sous les arbres, s = sentiers, o = clairière (ouvert), t = pied du talus
+      const CHOIX = [
+        ['litiere', 7, 'ast'], ['litiere', 8, 'ast'], ['litiere', 9, 'ast'], ['litiere', 18, 'at'], ['litiere', 10, 'as'],
+        ['litiere', 0, 'st'], ['litiere', 1, 'ast'], ['litiere', 2, 'st'], ['litiere', 5, 'ast'], ['litiere', 6, 'as'],
+        ['litiere', 15, 'ast'], ['litiere', 16, 'at'], ['litiere', 17, 's'], ['litiere', 22, 'at'], ['litiere', 23, 'a'], ['litiere', 24, 'at'],
+        ['litiere', 20, 'so'], ['litiere', 21, 'so'],
+        ['vegetation', 3, 'o'], ['vegetation', 4, 'o'], ['vegetation', 5, 'o'], ['vegetation', 10, 'o'], ['vegetation', 12, 'o'],
+        ['vegetation', 14, 'ot'], ['vegetation', 15, 'at'], ['vegetation', 16, 'at'], ['vegetation', 17, 'at'], ['vegetation', 22, 'at'],
+        ['vegetation', 26, 'ao'], ['vegetation', 27, 'at'], ['vegetation', 19, 'o'], ['vegetation', 20, 'so'],
+      ];
+      const NC = 8, NR = 4, CASE = 256;
+      const cv = document.createElement('canvas'); cv.width = NC * CASE; cv.height = NR * CASE;
+      const texL = new THREE.CanvasTexture(cv);
+      texL.colorSpace = THREE.SRGBColorSpace; texL.anisotropy = 4; texL.generateMipmaps = true; texL.minFilter = THREE.LinearMipmapLinearFilter;
+      const mmDe = (pl, k) => (PLF && PLF[pl] && PLF[pl].mm[k]) || 35;
+      const dessinerCases = (planches) => {
+        const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
+        CHOIX.forEach(([pl, k], i) => {
+          const im = planches[pl], r = PLF[pl].rects[k]; if (!im || !r) return;
+          const sx = r[0] * im.width, sy = r[1] * im.height, sw = (r[2] - r[0]) * im.width, sh = (r[3] - r[1]) * im.height;
+          const m = CASE * 0.06, k2 = Math.min((CASE - 2 * m) / sw, (CASE - 2 * m) / sh);
+          const x0 = (i % NC) * CASE + (CASE - sw * k2) / 2, y0 = Math.floor(i / NC) * CASE + (CASE - sh * k2) / 2;
+          c.drawImage(im, sx, sy, sw, sh, x0, y0, sw * k2, sh * k2);
+        });
+        texL.needsUpdate = true;
+      };
+      if (PLF && imgs['fo-planche-litiere'] && imgs['fo-planche-vegetation']) {
+        const planches = {}; let n = 0;
+        for (const pl of ['litiere', 'vegetation']) { const im = new Image(); im.onload = () => { planches[pl] = im; if (++n === 2) dessinerCases(planches); }; im.src = imgs['fo-planche-' + pl]; }
+      } else {
+        // repli : feuilles dessinées (la texture des feuilles mortes de l'agrès), une par case
+        const fm = texCanvas(THREE, 'feuilles-mortes', 512, () => {}); const c = cv.getContext('2d');
+        if (fm.image) for (let i = 0; i < NC * NR; i++) c.drawImage(fm.image, (i % NC) * CASE, Math.floor(i / NC) * CASE, CASE, CASE);
+        texL.needsUpdate = true;
+      }
+      const mat = new THREE.MeshStandardMaterial({ map: texL, alphaTest: 0.5, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
       mat.alphaToCoverage = true;
-      const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = 'attribute float aCase;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+          vMapUv = (vMapUv + vec2(mod(aCase, ${NC.toFixed(1)}), ${(NR - 1).toFixed(1)} - floor(aCase / ${NC.toFixed(1)}))) / vec2(${NC.toFixed(1)}, ${NR.toFixed(1)});`);
+        // un peu de lumière traversante à contre-jour (feuilles minces), comme les touffes
+        sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          #if NUM_DIR_LIGHTS > 0
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.9, 0.6) * directionalLights[0].color * pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.0), 3.0) * 0.12;
+          #endif`);
+      };
+      mat.customProgramCacheKey = () => 'rfLitiereFo';
+      const parZone = { a: [], s: [], o: [], t: [] };
+      CHOIX.forEach(([, , z], i) => { for (const ch of z) parZone[ch].push(i); });
       const pos = [];
-      const autour = (x, z, r, n) => { for (let k = 0; k < n; k++) { const a = alea() * TAU, d = Math.sqrt(alea()) * r; pos.push([x + Math.cos(a) * d, z + Math.sin(a) * d]); } };
-      autour(CHENE.x, CHENE.z, 3.2, 70);
-      for (const s0 of sources) if (s0.arbre) autour(s0.pos.x, s0.pos.z, 2.0, 26);
-      for (let k = 0; k < 160; k++) { const sg = sentiers[Math.floor(alea() * sentiers.length)], i = Math.floor(alea() * (sg.length - 1)), f = alea(); const x = mix(sg[i][0], sg[i + 1][0], f) + (alea() - 0.5) * 1.6, z = mix(sg[i][1], sg[i + 1][1], f) + (alea() - 0.5) * 1.6; pos.push([x, z]); }
-      for (let k = 0; k < 90; k++) pos.push([(alea() * 2 - 1) * 20, ZC + PEAU + 0.3 + alea() * 1.2]); // pied du talus
-      const ok = pos.filter(([x, z]) => Math.abs(z - lit(x)) > largeur(x) + 0.2 && Math.hypot(x - BAUGE.x, z - BAUGE.z) > BAUGE.r + 0.2);
-      const im = new THREE.InstancedMesh(g, mat, ok.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion();
-      ok.forEach(([x, z], k) => { const sc = 0.45 + alea() * 0.5; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), alea() * TAU); mm.compose(new THREE.Vector3(x, hauteurSol(x, z) + 0.012 + k * 0.00002, z), q, new THREE.Vector3(sc, 1, sc)); im.setMatrixAt(k, mm); });
-      im.receiveShadow = true; im.castShadow = false; im.name = 'feuilles-mortes'; racine.add(im);
+      const tirer = (zone) => parZone[zone][Math.floor(alea() * parZone[zone].length)];
+      const autour = (x, z, r, n, zone) => { for (let k = 0; k < n; k++) { const a = alea() * TAU, d = Math.pow(alea(), 0.7) * r; pos.push([x + Math.cos(a) * d, z + Math.sin(a) * d, tirer(alea() < 0.85 ? zone : 'o')]); } };
+      const q0 = (RF.qualiteDecor || 1);
+      autour(CHENE.x, CHENE.z, 3.6, Math.round(150 * q0), 'a');
+      for (const s0 of sources) if (s0.arbre) autour(s0.pos.x, s0.pos.z, 2.2, Math.round(40 * q0), 'a');
+      for (let k = 0; k < Math.round(240 * q0); k++) { const sg = sentiers[Math.floor(alea() * sentiers.length)], i = Math.floor(alea() * (sg.length - 1)), f = alea(); const x = mix(sg[i][0], sg[i + 1][0], f) + (alea() - 0.5) * 1.9, z = mix(sg[i][1], sg[i + 1][1], f) + (alea() - 0.5) * 1.9; pos.push([x, z, tirer('s')]); }
+      for (let k = 0; k < Math.round(140 * q0); k++) pos.push([(alea() * 2 - 1) * 24, ZC + PEAU + 0.25 + Math.pow(alea(), 1.6) * 1.6, tirer('t')]);
+      for (let k = 0; k < Math.round(420 * q0); k++) { const x = (alea() * 2 - 1) * 26, z = ZC + PEAU + 1 + Math.pow(alea(), 1.3) * 18; pos.push([x, z, tirer(alea() < 0.3 ? 'a' : 'o')]); }
+      const ok = pos.filter(([x, z]) => Math.abs(z - lit(x)) > largeur(x) + 0.25 && Math.hypot(x - BAUGE.x, z - BAUGE.z) > BAUGE.r + 0.15 && Math.abs(x) < XM && z < ZF);
+      const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+      const aCase = new Float32Array(ok.length);
+      const im = new THREE.InstancedMesh(g, mat, ok.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), qi = new THREE.Quaternion(), col = new THREE.Color();
+      const AX_Y = new THREE.Vector3(0, 1, 0), AX_X = new THREE.Vector3(1, 0, 0);
+      const K_MM = 0.0125;   // taille au sol : un millimètre de la planche → 1,25 cm du village (une feuille de chêne ≈ une petite créature)
+      ok.forEach(([x, z, i], k) => {
+        const [pl, ob] = CHOIX[i];
+        const tl = mmDe(pl, ob) * K_MM * (pl === 'vegetation' ? 1.6 : 1) * (0.75 + alea() * 0.5), cote = tl / 0.88;   // l'objet occupe 88 % de sa case (carrée)
+        q.setFromAxisAngle(AX_Y, alea() * TAU); qi.setFromAxisAngle(AX_X, (alea() - 0.5) * 0.12); q.multiply(qi);
+        mm.compose(new THREE.Vector3(x, hauteurSol(x, z) + 0.014 + k * 0.00002, z), q, new THREE.Vector3(cote, 1, cote)); im.setMatrixAt(k, mm);
+        const v = 0.82 + alea() * 0.26; col.setRGB(v, v * (0.97 + alea() * 0.05), v * 0.95); im.setColorAt(k, col);
+        aCase[k] = i;
+      });
+      g.setAttribute('aCase', new THREE.InstancedBufferAttribute(aCase, 1));
+      im.receiveShadow = true; im.castShadow = false; im.name = 'litiere-sol'; racine.add(im);
     }
 
     // ---------------------------------------------------------------- fruits portés et sources (cueillette)

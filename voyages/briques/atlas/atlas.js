@@ -21,6 +21,7 @@
 
   function creer(o) {
     const E = o.ecrin; if (!E) throw new Error('ATLAS.creer : l’option « ecrin » est nécessaire (feuille d’interface).');
+    const lib = Object.assign({ taille: 'Taille', ou: 'Où' }, o.libelles || {});   // les deux faits par défaut peuvent être renommés (« Durée », « Matériel »…)
     const fiches = o.fiches || [], refs = o.refs || {}, groupes = o.groupes || [...new Set(fiches.map((f) => f.groupe).filter(Boolean))];
     const etat = { filtre: '', q: '', courant: null };
     const A = {};
@@ -52,8 +53,10 @@
       const racine = el('div', 'atl'); const pl = el('div', 'atl-planche'); racine.appendChild(pl);
       racine.insertAdjacentHTML('beforeend', '<h3>' + esc(f.nom) + '</h3>' + (f.latin ? '<div class="atl-latin">' + esc(f.latin) + (f.famille ? ' · ' + esc(f.famille) : '') + '</div>' : '') +
         (pr ? '<span class="atl-preuve ' + f.preuve + '">' + esc(pr.nom) + '</span><div class="atl-preuve-texte">' + esc(f.preuveTexte || pr.texte) + '</div>' : '') +
-        '<div class="atl-faits">' + (f.taille ? '<span><b>Taille.</b> ' + esc(f.taille) + '</span>' : '') + (f.ou ? '<span><b>Où.</b> ' + esc(f.ou) + '</span>' : '') + '</div>' + para(f.texte) +
-        (f.plus ? '<details><summary>En savoir plus</summary>' + para(f.plus) + '</details>' : ''));
+        '<div class="atl-faits">' + (f.taille ? '<span><b>' + esc(lib.taille) + '.</b> ' + esc(f.taille) + '</span>' : '') + (f.ou ? '<span><b>' + esc(lib.ou) + '.</b> ' + esc(f.ou) + '</span>' : '') +
+        (f.faits || []).map((x) => '<span><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</span>').join('') + '</div>' + para(f.texte) +
+        (f.plus ? '<details><summary>' + esc(o.plusTitre || 'En savoir plus') + '</summary>' + para(f.plus) + '</details>' : ''));
+      if (o.complement) { try { o.complement(f, racine); } catch (e) { console.error(e); } }   // ajouts propres au module (alerte, liste, bouton…), placés dans la fiche avant les références
       const rf = (f.refs || []).map((k) => refs[k] ? '<li>' + esc(refs[k]) + '</li>' : '').join('');
       if (rf) racine.insertAdjacentHTML('beforeend', '<details><summary>Références</summary><ul class="atl-refs">' + rf + '</ul></details>');
       const ac = el('div', 'atl-actions'); racine.appendChild(ac);

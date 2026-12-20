@@ -1,0 +1,21 @@
+/* Voyages · atlas — la <dialog> devenue feuille d'atlas (voir atlas-feuille.js). Chaque module règle ses couleurs sur sa propre <dialog>
+   par les variables --e-encre, --e-doux, --e-accent, --e-bord, --e-fond ; les valeurs ci-dessous sont celles d'un fond brun chaud. */
+dialog.atl-feuille{ --e-encre:#f4ecdc; --e-doux:#c9c2b2; --e-accent:#f0b458; --e-bord:rgba(255,255,255,.18); --e-accent-encre:#1c130a; --e-texte:15px; --e-petit:12.5px; --e-serif:'Voyages Serif',Georgia,serif;
+  padding:0; width:min(560px,94vw); max-width:94vw; max-height:90dvh; overflow:hidden; display:none; flex-direction:column; border-radius:18px; border:1px solid var(--e-bord); background:var(--e-fond,#1a1510); color:var(--e-encre); font:var(--e-texte)/1.5 var(--v-sans,system-ui,sans-serif) }
+dialog.atl-feuille[open]{ display:flex }
+dialog.atl-feuille::backdrop{ background:#000c }
+.atl-feuille .atl-tete{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 8px 0 18px; min-height:48px; flex:none }
+.atl-feuille.atl-sans-titre .atl-tete{ position:absolute; right:0; top:0; z-index:2; padding:8px; min-height:0 }
+.atl-feuille.atl-sans-titre .atl-titre{ display:none }
+.atl-feuille .atl-titre{ font:700 18px/1.2 var(--e-serif); color:var(--e-encre) }
+.atl-feuille .atl-x{ width:44px; height:44px; border-radius:50%; border:1px solid var(--e-bord); background:rgba(0,0,0,.45); color:var(--e-encre); font:400 26px/1 system-ui,sans-serif; cursor:pointer; display:grid; place-items:center; flex:none }
+.atl-feuille .atl-corps{ padding:6px 18px 20px; overflow:auto; overscroll-behavior:contain; flex:1 1 auto }
+.atl-feuille.atl-sans-titre .atl-corps{ padding-top:14px }
+.atl-feuille .atl h3{ text-transform:none; letter-spacing:0; color:var(--e-encre) }
+.atl-feuille .atl p{ line-height:1.55 }
+.atl-feuille .atl-planche{ position:relative }
+.atl-feuille .atl-planche figcaption,.atl-feuille .atl-legende{ font-size:var(--e-petit); color:var(--e-doux) }
+.atl-feuille .atl-plus-bloc{ margin:0 0 10px }
+.atl-feuille .atl-alerte{ border:1px solid #e0786a; background:rgba(224,120,106,.12); border-radius:12px; padding:10px 12px; margin:0 0 12px; font-size:var(--e-texte) }
+.atl-feuille .atl-liste-de{ margin:4px 0 12px; padding-left:18px } .atl-feuille .atl-liste-de li{ margin:2px 0 }
+.atl-feuille .atl-grands{ display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:6px 0 12px; font-size:var(--e-petit) } .atl-feuille .atl-grands dt{ color:var(--e-doux) } .atl-feuille .atl-grands dd{ margin:0; color:var(--e-encre) }

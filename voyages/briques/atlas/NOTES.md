@@ -20,6 +20,8 @@ A.ouvrir();  A.fiche('id');  A.courante();
 - `ATLAS.PREUVES` : les trois étiquettes et leur phrase.
 - Page de démonstration : `atlas-demo.html`.
 
+- Options ajoutées (lot 7, vague 3) : `libelles: { taille, ou }` (renomme les deux faits), `plusTitre` (titre du bloc « en savoir plus »), `faits: [[nom, valeur]]` par fiche, `complement(fiche, racine)` (le module ajoute ses blocs : alerte, liste, bouton), et `atlas-feuille.js/.css` : `ATLAS.hoteDialog(dialog)` fait d'une `<dialog>` l'hôte de l'atlas pour les modules sans écrin (Microcosmes, Cultures, Laboratoire).
+
 **Adopteront** : Arachnofolies et Fourmilière (extraire sans toucher : test d'identité de rendu des fiches), Abysses (vignettes et filtres), puis Microcosmes, Cultures, Laboratoire (fiches aujourd'hui en texte seul, sans image, sans preuve) ; Nimbus, Refuge, Mycélium (texte dans l'aide) ; le livre des biotopes.
 
 ## Passe de fidélité

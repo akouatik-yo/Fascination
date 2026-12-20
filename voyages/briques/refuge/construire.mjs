@@ -39,6 +39,19 @@ function genererImages(dossierPng) {
     '  const I = (RF.images = RF.images || {});',
   ];
   for (const f of fichiers) lignes.push(`  I['${f.replace(/\.webp$/, '')}'] = 'data:image/webp;base64,${readFileSync(join(ICI, 'images', f)).toString('base64')}';`);
+  // planches détourées de la Fourmilière (litière, végétation), lues à leur place (../fourmiliere/images) : le sol de la forêt
+  // en est habillé. RF.planchesFo[nom] = { rects: [[x0, y0, x1, y1] en fractions], mm: [...], objets: [...] }
+  const FO = join(ICI, '..', 'fourmiliere', 'images');
+  if (existsSync(join(FO, 'rects.json'))) {
+    const rects = JSON.parse(readFileSync(join(FO, 'rects.json'), 'utf8')), conf = JSON.parse(readFileSync(join(FO, 'fo-planches.json'), 'utf8')).planches;
+    const pl = {};
+    for (const nom of ['litiere', 'vegetation']) {
+      if (!existsSync(join(FO, `planche-${nom}.webp`)) || !rects[nom]) continue;
+      lignes.push(`  I['fo-planche-${nom}'] = 'data:image/webp;base64,${readFileSync(join(FO, `planche-${nom}.webp`)).toString('base64')}';`);
+      pl[nom] = { rects: rects[nom].rects, mm: conf[nom].mm, objets: conf[nom].objets };
+    }
+    lignes.push(`  RF.planchesFo = ${JSON.stringify(pl)};`);
+  }
   lignes.push('  window.RF_IMAGES = I;', '})();', '');
   writeFileSync(join(ICI, 'rf-images.js'), lignes.join('\n'));
   console.log(`rf-images.js : ${fichiers.length} images, ${(lignes.join('\n').length / 1048576).toFixed(2)} Mo`);

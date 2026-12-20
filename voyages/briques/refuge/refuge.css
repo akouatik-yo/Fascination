@@ -54,6 +54,8 @@ body.photo .ui { display: none !important; }
 .carte { position: relative; display: block; width: 100%; border-radius: 26px; overflow: hidden; background: #2a3527; border: 2px solid rgba(247, 240, 224, .18); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); text-align: left; transition: transform .15s; aspect-ratio: 16 / 8.2; }
 @media (min-width: 760px) { .carte { aspect-ratio: 4 / 4.4; } }
 .carte svg.illu, .carte img.illu { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.carte.photo::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 58%; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .5)); pointer-events: none; z-index: 1; }
+.carte.photo .nom { z-index: 2; }
 .carte .nom { position: absolute; left: 14px; bottom: 12px; right: 14px; display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 750; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
 .carte .nom .pastille-pop { font-size: 14px; font-weight: 650; background: rgba(0, 0, 0, .4); border-radius: 999px; padding: 4px 10px; margin-left: auto; display: inline-flex; gap: 6px; align-items: center; text-shadow: none; }
 .carte .nom .pastille-pop svg.pi { width: 18px; height: 18px; }
@@ -69,9 +71,11 @@ body.photo .ui { display: none !important; }
 .amas circle { stroke: none; }
 
 /* ---------- haut de l'écran ---------- */
-.barre-haut { position: absolute; top: var(--haut); left: var(--marge); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: flex-start; gap: 10px; z-index: 10; pointer-events: none; }
+.barre-haut { position: absolute; top: var(--haut); left: var(--marge); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: flex-start; gap: 10px; z-index: 10; pointer-events: none; z-index: 1; }
+.carte.photo .nom { z-index: 2; }
 .barre-haut > * { pointer-events: auto; }
-.barre-haut .espace { flex: 1; pointer-events: none; }
+.barre-haut .espace { flex: 1; pointer-events: none; z-index: 1; }
+.carte.photo .nom { z-index: 2; }
 #rf-cadran { height: var(--cible-2); border-radius: 999px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 8px; background: var(--verre); border: 1px solid var(--trait); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-weight: 750; font-size: 19px; }
 #rf-cadran .astre { width: 38px; height: 38px; position: relative; }
 #rf-cadran .astre svg { width: 38px; height: 38px; }
@@ -226,7 +230,8 @@ input[type="color"] { width: 48px; height: 40px; border: 0; background: none; pa
 #rf-repere { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; border: 3px dashed rgba(255, 248, 230, .8); pointer-events: none; z-index: 6; animation: rf-tourne 6s linear infinite; }
 #rf-repere[hidden] { display: none; }
 @keyframes rf-tourne { to { transform: rotate(1turn); } }
-#rf-pause-voile { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(0, 0, 0, .25); pointer-events: none; }
+#rf-pause-voile { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(0, 0, 0, .25); pointer-events: none; z-index: 1; }
+.carte.photo .nom { z-index: 2; }
 #rf-pause-voile[hidden] { display: none; }
 #rf-pause-voile svg.pi { width: 90px; height: 90px; opacity: .8; }
 

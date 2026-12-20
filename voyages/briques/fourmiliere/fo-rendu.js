@@ -94,14 +94,27 @@ void main(){
   }
   float lustre = vT.x;
   vec3 L = normalize(uL);
-  float wrapd = clamp((dot(N, L) + 0.25) / 1.25, 0.0, 1.0);
+  float wrapd = clamp((dot(N, L) + 0.3) / 1.3, 0.0, 1.0);
   vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
-  float sp = pow(max(dot(N, H), 0.0), mix(14.0, 64.0, lustre)) * (0.15 + lustre * 1.5);
-  float sp2 = pow(max(dot(N, H), 0.0), 6.0) * 0.12 * lustre;
+  float nh = max(dot(N, H), 0.0);
   float ao = mix(0.45, 1.0, smoothstep(0.0, 0.55, nm.b));
-  vec3 c = al.rgb * (uAmb * ao * 0.6 * (0.55 + 0.45 * N.z) + uSoleil * wrapd * 0.75);
-  c += (uSoleil * (sp + sp2) * (0.6 + 0.4 * gas)) * al.a * ao;
-  c += uSoleil * rim * 0.22 * al.a * (1.0 - nm.a * 0.4);
+  // cuticule : un vernis (diélectrique), pas un métal : reflet large et doux, petit point net et faible, teinté chaud ;
+  // reflet du ciel sur les bords (Fresnel) ; d'après l'araignée d'Arachnofolies (lustre doux, contre-jour ambré)
+  float sheen = pow(nh, mix(10.0, 24.0, lustre)) * (0.04 + 0.12 * lustre);
+  float point = pow(nh, mix(40.0, 110.0, lustre)) * (0.04 + 0.3 * lustre);
+  float fres = pow(1.0 - N.z, 4.0);
+  vec3 c = al.rgb * (uAmb * ao * 0.62 * (0.55 + 0.45 * N.z) + uSoleil * wrapd * 0.8);
+  c += uSoleil * mix(vec3(1.0, 0.9, 0.76), al.rgb * 4.0 + 0.3, 0.25) * (sheen + point) * ao * al.a * (0.7 + 0.3 * gas);
+  c += uAmb * fres * (0.05 + 0.07 * lustre) * al.a;
+  // contre-jour : le bord tourné à l'opposé du soleil laisse passer une lumière ambrée (chitine mince : pattes,
+  // antennes, pétiole, bord du gastre) ; côté soleil, un liseré chaud et fin
+  vec2 nW = normalize(r + 1e-4), lW = normalize(L.xy + 1e-4);
+  float dos = clamp(-dot(nW, lW), 0.0, 1.0), face = clamp(dot(nW, lW), 0.0, 1.0);
+  float mince = 1.0 - smoothstep(0.12, 0.6, nm.b);
+  float trans = pow(1.0 - N.z, 1.5) * dos * (0.3 + 0.7 * mince);
+  vec3 ambre = vec3(0.6, 0.27, 0.08) + al.rgb * 1.5;
+  c += uSoleil * ambre * trans * 0.42 * al.a;
+  c += uSoleil * vec3(1.0, 0.84, 0.6) * pow(1.0 - N.z, 3.0) * face * 0.1 * al.a;
   // jabot plein : le gastre devient ambré, translucide (lumière qui traverse)
   vec3 miel = vec3(0.62, 0.36, 0.09);
   c = mix(c, c + miel * jb * (0.25 + 0.75 * wrapd) * al.a * 0.5 + uSoleil * miel * jb * pow(max(0.0, -dot(N.xy, L.xy)), 2.0) * 0.4 * al.a, gas);
@@ -119,9 +132,11 @@ uniform float uNuit; uniform float uNeon; uniform float uChimie; uniform float u
 uniform vec3 uCol[6]; uniform vec3 uColN[6]; uniform int uNCol;
 uniform sampler2D uFond; uniform float uFondOk; uniform vec2 uOmbreS;
 uniform vec4 uEntrees[24]; uniform int uNE;
+uniform sampler2D uRelief; uniform vec4 uReliefT; uniform float uReliefCell;   // relief : hauteur (mm), écart à la moyenne
 out vec4 o;
 ${GLU.GLSL_BRUIT}
 float lum(vec3 c){ return dot(c, vec3(0.3, 0.55, 0.15)); }
+vec2 rel(vec2 w){ vec2 uv = (w / uReliefT.xy) * (uReliefT.zw - 1.0) / uReliefT.zw + 0.5 / uReliefT.zw; return texture(uRelief, uv).rg; }
 void main(){
   vec2 px = gl_FragCoord.xy - uVp.xy; px.y = uVp.w - px.y;
   vec2 w = uCam.xy + (px - uVp.zw * 0.5) / uCam.z;
@@ -137,6 +152,28 @@ void main(){
   if (p2 > 0.001) { vec3 b = mix(texture(uSol2, w / uEchelle2 + 0.5).rgb, texture(uSol2, t2 * 1.1).rgb, 0.3); alb = mix(alb, b, p2); }
   float macro = fbm3(w / 260.0), macro2 = fbm3(w / 900.0 + 3.0);
   alb *= (0.8 + 0.4 * macro) * (0.86 + 0.28 * macro2);
+  // grain à deux échelles plus fines (×6,1 puis ×31), tournées pour ne jamais s'aligner sur la photo de base ; leur
+  // relief est lu dans la direction du soleil (estampage en lumière rasante) : les grains s'éclairent d'un côté
+  float mag = uCam.z * uEchelle / 1024.0;                // pixels d'écran par texel de la photo de base
+  float fd1 = smoothstep(0.8, 2.4, mag), fd2 = smoothstep(0.8, 2.4, mag / 6.1);
+  float relD = 0.0;
+  vec2 dirS = normalize(uL.xy + 1e-5);
+  if (fd1 > 0.001) {
+    mat2 m1 = mat2(0.6, 0.8, -0.8, 0.6); float e1 = uEchelle / 6.1;
+    vec2 td1 = m1 * w / e1 + vec2(0.21, 0.63);
+    float moy1 = max(0.04, lum(texture(uSol1, td1, 4.0).rgb));
+    float d1 = lum(texture(uSol1, td1).rgb) / moy1, d1s = lum(texture(uSol1, td1 + m1 * dirS * (0.9 / 1024.0) * 2.0).rgb) / moy1;
+    alb *= mix(1.0, clamp(d1, 0.6, 1.45), fd1 * 0.55);
+    relD += clamp(d1 - d1s, -0.5, 0.5) * fd1;
+    if (fd2 > 0.001) {
+      mat2 m2 = mat2(-0.28, 0.96, -0.96, -0.28); float e2 = uEchelle / 31.0;
+      vec2 td2 = m2 * w / e2 + vec2(0.53, 0.17);
+      float moy2 = max(0.04, lum(texture(uSol1, td2, 4.0).rgb));
+      float d2 = lum(texture(uSol1, td2).rgb) / moy2, d2s = lum(texture(uSol1, td2 + m2 * dirS * (0.9 / 1024.0) * 2.0).rgb) / moy2;
+      alb *= mix(1.0, clamp(d2, 0.65, 1.4), fd2 * 0.45);
+      relD += clamp(d2 - d2s, -0.5, 0.5) * fd2 * 0.8;
+    }
+  }
   // relief tiré de la luminance (estompé quand on s'éloigne)
   float eps = max(1.0 / 1024.0, pxmm / uEchelle);
   float hx = lum(texture(uSol1, t1 + vec2(eps, 0.0)).rgb) - lum(texture(uSol1, t1 - vec2(eps, 0.0)).rgb);
@@ -203,16 +240,35 @@ void main(){
     bordT += b * dot(normalize(d + 1e-4), -normalize(uL.xy));
   }
   vec3 L = normalize(uL);
-  // relief de grande échelle : le terrain ondule doucement, ombré par la lumière rasante (surtout visible de loin)
-  float hM0 = fbm3(w / 340.0), hM1 = fbm3((w + vec2(9.0, 0.0)) / 340.0), hM2 = fbm3((w + vec2(0.0, 9.0)) / 340.0);
-  vec3 nM = normalize(vec3(-(hM1 - hM0) * 8.0, -(hM2 - hM0) * 8.0, 1.0));
-  n = normalize(n + (nM - vec3(0.0, 0.0, 1.0)) * (0.35 + 0.4 * clamp(loin, 0.0, 1.0)));
-  alb *= 0.93 + 0.14 * hM0;   // les creux gardent l'humidité : un peu plus sombres
+  // relief de grande échelle (champ de hauteur de la scène) : normale, occlusion des creux, ombre douce portée
+  // par une marche vers le soleil rasant (comme la passe relief de Sable) ; plus appuyé de loin, où il fait le paysage
+  vec2 r0 = rel(w);
+  float ce = uReliefCell;
+  float rx = rel(w + vec2(ce, 0.0)).r - rel(w - vec2(ce, 0.0)).r, ry = rel(w + vec2(0.0, ce)).r - rel(w - vec2(0.0, ce)).r;
+  float kR = 1.3 + 0.9 * clamp(loin, 0.0, 1.0);
+  vec2 pR = vec2(rx, ry) / (2.0 * ce) * kR;
+  n = normalize(vec3(n.xy / n.z - pR, 1.0));
+  float creux = clamp(r0.g / 4.0, -1.0, 1.0);             // < 0 : creux (humides, à l'abri) ; > 0 : bosses (sèches)
+  alb *= mix(vec3(1.0), creux < 0.0 ? vec3(0.8, 0.78, 0.74) : vec3(1.09, 1.07, 1.02), abs(creux));
+  float ombreR = 1.0;
+  if (uPont < 0.5 && uNeon < 0.5) {
+    vec2 dirL = normalize(L.xy + 1e-5); float penteL = L.z / max(0.05, length(L.xy));
+    float pas = ce * 1.5;
+    for (int k = 0; k < 9; k++) {
+      float hp = rel(w + dirL * pas).r;
+      ombreR = min(ombreR, clamp(0.5 + (penteL - (hp - r0.r) / pas) * 5.0 * kR, 0.0, 1.0));
+      pas *= 1.5;
+    }
+    ombreR = smoothstep(0.0, 1.0, ombreR);
+  }
+  float aoR = clamp(1.0 + creux * 0.22, 0.72, 1.08);
   float sh = clamp(dot(n, L) / max(0.2, L.z), 0.0, 2.2);
-  float ombre = 1.0;
+  float ombre = mix(0.42, 1.0, ombreR);
   if (uNuages > 0.0) ombre *= 1.0 - uNuages * smoothstep(0.48, 0.72, fbm3(w / 620.0 + vec2(uTemps * 0.006, uTemps * 0.003)));
   if (uTaches > 0.0) { float tch = smoothstep(0.52, 0.6, fbm3(w / 48.0 + vec2(uTemps * 0.01, 0.0))); ombre *= mix(1.0 - uTaches * 0.55, 1.0 + uTaches * 0.35, tch); }
-  vec3 c = alb * (uAmb * 0.45 * (0.7 + 0.3 * n.z) + uSoleil * 0.56 * mix(1.0, sh, 0.65) * ombre);
+  vec3 c = alb * (uAmb * 0.45 * (0.7 + 0.3 * n.z) * aoR + uSoleil * 0.56 * mix(1.0, sh, 0.8) * ombre);
+  c *= 1.0 + relD * 0.55 * ombre;   // grains en lumière rasante
+  c += alb * uSoleil * vec3(0.32, 0.16, 0.07) * (1.0 - ombreR) * 0.22 * aoR;   // rebond chaud dans l'ombre (Sable)
   c *= 1.0 + bordT * 0.35;
   c = mix(c, c * 0.06 + vec3(0.006, 0.004, 0.003), trou);
   if (uPont > 0.5) c = mix(c, alb * (0.75 + 0.35 * (1.0 - uNuit)), eauPont);
@@ -485,8 +541,45 @@ void main(){
       G.sale.fill(1);
       texUsure = GLU.texture(gl, U.W, U.H, { donnees: U.d });
       U.sale.fill(0);
+      reliefMonde();
       if (!texMasque) texMasque = GLU.texture(gl, 1, 1, { donnees: new Uint8Array(4) });
       masqueVersion = -1;
+    }
+    // relief du terrain (d'après la passe « relief » de Sable) : un champ de hauteur en mm, calculé une fois par scène
+    // (grandes ondulations, bosses, mottes), et son occlusion (creux plus sombres que la moyenne alentour). Le nuanceur
+    // du sol en tire la normale et une ombre douce portée par marche vers le soleil rasant : le terrain ne paraît plus plat.
+    let texRelief = null, reliefCell = 2;
+    function reliefMonde() {
+      const L = monde.l, Hm = monde.h;
+      reliefCell = Math.max(1.5, Math.max(L, Hm) / 384);
+      const W = Math.max(2, Math.ceil(L / reliefCell) + 1), H = Math.max(2, Math.ceil(Hm / reliefCell) + 1);
+      const g = (monde.graine | 0) & 0xffff, f = O.fbm2, plat = monde.pont ? 0 : 1;
+      const trop = monde.T0 && monde.T0.type === 'tropical' ? 1 : 0;
+      const h = new Float32Array(W * H), N = W * H;
+      // trois couches, chacune ramenée à un écart type voulu (mm) : grandes ondulations, bosses (taupinières, racines), mottes
+      const couche = (fn, ecart) => {
+        const a = new Float32Array(N); let m = 0, m2 = 0;
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const v = fn(i * reliefCell, j * reliefCell); a[j * W + i] = v; m += v; m2 += v * v; }
+        m /= N; const sd = Math.sqrt(Math.max(1e-9, m2 / N - m * m));
+        for (let k = 0; k < N; k++) h[k] += plat * (a[k] - m) / sd * ecart;
+      };
+      couche((x, y) => f(x / 520, y / 520, g + 3, 3) + 0.5 * f(x / 260 + 3, y / 260, g + 5, 2), 8 + 3 * trop);
+      couche((x, y) => Math.pow(f(x / 130 + 7, y / 130, g + 11, 3), 2.4), 2.6);
+      couche((x, y) => f(x / 40, y / 40, g + 29, 2), 0.7);
+      // occlusion : écart à la moyenne (flou en boîte, deux passes séparables, rayon ~ 26 mm)
+      const r = Math.max(2, Math.round(26 / reliefCell)), tmp = new Float32Array(W * H), moy = new Float32Array(W * H);
+      for (let j = 0; j < H; j++) { let acc = 0, n = 0; for (let i = -r; i < W + r; i++) { if (i + r < W) { acc += h[j * W + i + r]; n++; } if (i - r - 1 >= 0) { acc -= h[j * W + i - r - 1]; n--; } if (i >= 0 && i < W) tmp[j * W + i] = acc / n; } }
+      for (let i = 0; i < W; i++) { let acc = 0, n = 0; for (let j = -r; j < H + r; j++) { if (j + r < H) { acc += tmp[(j + r) * W + i]; n++; } if (j - r - 1 >= 0) { acc -= tmp[(j - r - 1) * W + i]; n--; } if (j >= 0 && j < H) moy[j * W + i] = acc / n; } }
+      const d = new Float32Array(W * H * 2);
+      for (let k = 0; k < W * H; k++) { d[k * 2] = h[k]; d[k * 2 + 1] = h[k] - moy[k]; }
+      if (texRelief) gl.deleteTexture(texRelief);
+      texRelief = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texRelief);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, H, 0, gl.RG, gl.FLOAT, d);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      texRelief.taille = [(W - 1) * reliefCell, (H - 1) * reliefCell, W, H];
     }
     function envoyerPheromones() {
       const G = monde.G, nc = monde.colonies.length, al = monde.canAlarme;
@@ -880,7 +973,9 @@ void main(){
       gl.uniform4fv(u.uEntrees, en); gl.uniform1i(u.uNE, ne);
       const fd = decor(monde.sc.fond);
       gl.uniform1f(u.uFondOk, fd.ok ? 1 : 0); gl.uniform2f(u.uOmbreS, lumiere.ombre[0], lumiere.ombre[1]);
-      const tex = [[u.uSol1, s1.tex], [u.uSol2, s2.tex], [u.uUsure, texUsure], [u.uPhA, texPhA], [u.uPhB, texPhB], [u.uMasque, texMasque], [u.uFond, fd.tex]];
+      if (!texRelief) reliefMonde();
+      const tr = texRelief.taille; gl.uniform4f(u.uReliefT, tr[0], tr[1], tr[2], tr[3]); gl.uniform1f(u.uReliefCell, reliefCell);
+      const tex = [[u.uSol1, s1.tex], [u.uSol2, s2.tex], [u.uUsure, texUsure], [u.uPhA, texPhA], [u.uPhB, texPhB], [u.uMasque, texMasque], [u.uFond, fd.tex], [u.uRelief, texRelief]];
       tex.forEach(([loc, t], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc, k); });
       gl.disable(gl.BLEND);
       gl.bindVertexArray(vaoVide); GLU.pleinEcran(gl);

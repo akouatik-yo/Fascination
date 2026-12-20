@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 20/12/2026 22:09 (Paris)
+maj : 20/12/2026 22:40 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -64,6 +64,9 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Tâches en arrière-plan : 2 heures au plus ; une attente plus longue (ex. levée de quota) se programme moins de 2 h avant l'heure visée.
 - Gros module reconstruit (ex. Refuge vivant) : analyse, puis vague 1 (6 agents sur bouchons et contrats), vague 2 (intégration), vague 3 (finitions), assemblage final par l'agent interface. Reprendre les mêmes agents à chaque vague ; relire chaque planche et renvoyer aussitôt ce qui ne va pas.
 - Après une limite d'utilisation, relancer chaque agent interrompu par SendMessage : il reprend où il s'était arrêté.
+
+## 4 bis. Décor de l'application
+- Ne pas faire évoluer le décor de la boutique pour l'instant (consigne du 20/12 : le commanditaire a d'autres idées) ; un nouveau module est rendu accessible par le registre des essais (entrée de catalogue seulement).
 
 ## 5 bis. Application (APK)
 - APK d'un seul module (sur demande) : copier l'autonome en `index.html` dans un dossier du scratchpad, puis `VOYAGES_WWW=<dossier> VOYAGES_APK_OUT=<fichier.apk> VOYAGES_APP_ID=app.voyages.<module> VOYAGES_APP_NOM="<Nom>"` avec les deux variables de la clé d'essai, `node voyages/outils/app/construire-apk.mjs`. Identifiant distinct : il s'installe à côté de Voyages.

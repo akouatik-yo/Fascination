@@ -13,6 +13,8 @@ const PROFILS_SON = {
   aurora: { racine: 65.4, filtre: 120, souffle: 1.8, cloches: [6, 8, 9, 12, 16], densite: 1.5, gain: 0.95 },
   eclipse: { racine: 43.7, filtre: -120, souffle: 0.45, cloches: [3, 4.5], densite: 0.25, gain: 0.85 },
   solar: { racine: 58.3, filtre: 40, souffle: 0.9, cloches: [3, 4, 5, 6, 8], densite: 1.2, gain: 1 },
+  // Hélios : une nappe très grave, presque sans cloches (le Soleil ne sonne pas, il gronde doucement)
+  soleil: { racine: 32.7, filtre: -150, souffle: 0.75, cloches: [2, 3, 4], densite: 0.22, gain: 0.95 },
   fiction: { racine: 61.7, filtre: 60, souffle: 0.9, cloches: [3, 4, 4.5, 6, 9], densite: 1.1, gain: 1 },
 };
 class SonNappe {
@@ -159,8 +161,13 @@ class SonNappe {
           u % 2 === 0 && l.frequency.setTargetAtTime(this.baseFreq * (o[i] ?? 1), n, 2.5);
         }
       }),
-      this.filter?.frequency.setTargetAtTime(Math.max(120, 240 + P.filtre + A * 900 + t * 300), n, 3),
-      this.noiseGain?.gain.setTargetAtTime((0.03 + A * 0.06) * P.souffle, n, 3));
+      this.filter?.frequency.setTargetAtTime(Math.max(120, 240 + P.filtre + A * 900 + t * 300 + (this.gonflement || 0) * 520), n, 3),
+      this.noiseGain?.gain.setTargetAtTime((0.03 + A * 0.06 + (this.gonflement || 0) * 0.11) * P.souffle, n, 3));
+  }
+  // gonflement du souffle et du filtre quand la scène le demande (éruption d'Hélios) : v de 0 à 1 ; appliqué par tint(),
+  // dont les constantes de temps (3 s) adoucissent la montée et la retombée
+  gonfler(v) {
+    this.gonflement = Math.max(0, Math.min(1, +v || 0));
   }
   setMuted(t) {
     !this.ctx ||

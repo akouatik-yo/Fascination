@@ -145,7 +145,7 @@ const DESTINATIONS_PRINCIPALES = [
     title: "Le Système solaire",
     shortTitle: "Système solaire",
     subtitle: "Du Soleil aux planètes et à leurs lunes, à la date du jour",
-    gestureHint: "Touche un astre pour l’approcher • Glisse pour orbiter • Pince pour zoomer",
+    gestureHint: "Touche un astre pour l’approcher • Glisse pour orbiter • Pince pour zoomer • Touche le Soleil une seconde fois pour plonger dedans",
     gestureShort: "Touche : visiter",
     accent: "#fcd34d",
     group: "system",
@@ -203,6 +203,8 @@ function creerScenePrincipale(c) {
       return new SceneNebuleuseVolume("helix");
     case "crab":
       return new SceneNebuleuseVolume("crab");
+    case "soleil":
+      return new SOLEIL.SceneSoleil();
     case "solar":
       return new SceneSysteme("solar", "auto");
     case "fiction":
@@ -267,6 +269,21 @@ const DESTINATIONS = FAMILLES_ORDRE.flatMap((c, t) =>
 );
 /* UN SEUL NOM PAR DESTINATION : la table ci-dessous donne le nom affiché partout (titre, atlas, cap suivant,
    instruments, plan de vol) ; `shortTitle` est gardé égal à `title` pour les lecteurs de l'ancien catalogue. */
+/* Destinations secondaires : on y va depuis une autre scène (la plongée dans le Soleil depuis le Système solaire), elles
+   n'ont ni place dans l'atlas ni dans l'itinéraire du Voyage. `parent` : la destination d'où l'on vient et où l'on remonte. */
+const DESTINATIONS_SECONDAIRES = [
+  {
+    id: "soleil",
+    title: "Hélios",
+    shortTitle: "Hélios",
+    subtitle: "Le Soleil à sa vraie taille : 109 Terres de large",
+    gestureHint: "Glisse pour tourner • Pince pour approcher jusqu’aux granules • Double touche : couronne ou globe",
+    gestureShort: "Pince : approcher",
+    accent: "#fbbf24",
+    group: 4,
+    parent: "solar",
+  },
+];
 const NOMS_DESTINATIONS = {
   universe: "L’Univers observable",
   nebula: "La nébuleuse H II",
@@ -359,6 +376,7 @@ function creerMoteur(c, t, A) {
   let P = 0;
   const M = (f) =>
     ({
+      soleil: 0.38,
       solar: 0.41,
       fiction: 0.73,
       lightspeed: 0.76,
@@ -409,6 +427,7 @@ function creerMoteur(c, t, A) {
     };
   }
   function R(f) {
+    f.ctrl.enTransition = !!(d && f === d);
     (n.setRenderTarget(f.rt),
       n.setClearColor(0, 0),
       f.ctrl.update(f.dt ?? 0.001, f.t, n),
@@ -424,6 +443,8 @@ function creerMoteur(c, t, A) {
       (m = 0),
       (U = false),
       g.ctrl.el && (g.ctrl.el.hidden = false),
+      (g.ctrl.enTransition = false),
+      (g.dirty = true),
       u.setSceneMultiplier(g.ctrl.dprMultiplier || 1),
       E(),
       (T = 0));
@@ -434,6 +455,13 @@ function creerMoteur(c, t, A) {
       return;
     }
     (Z(f), (m = 0), (U = true), (!g || ct) && D());
+  }
+  // une scène peut demander d'aller ailleurs (touche sur le Soleil, bouton Plonger, Remonter) : { id, options: [[clé, valeur]…] }
+  function demander(dem) {
+    if (!dem) return;
+    Q(dem.id);
+    const sc = (d || g).ctrl;
+    for (const [k, v] of dem.options || []) sc.setOption(k, v);
   }
   function nt(f) {
     ((H = borne(f, 0, DUREE_VOYAGE)), (O = true), (W = 0), (U = false), (m = 0));
@@ -565,7 +593,7 @@ function creerMoteur(c, t, A) {
       (K.hd.value = g.rt.texture.generateMipmaps ? 1 : 0),
       (K.course.value = capDe(g.id)));
     const Bt = (v) =>
-      ["solar", "fiction", "eclipse", "aurora", "stars", "blackhole"].includes(v)
+      ["solar", "fiction", "eclipse", "aurora", "stars", "blackhole", "soleil"].includes(v)
         ? 1
         : 0;
     if (
@@ -582,6 +610,7 @@ function creerMoteur(c, t, A) {
         J.setMuted(!I),
         J.lieuCourant(g.id, FAMILLES_SON[DESTINATIONS.find((v) => v.id === g.id)?.group] || "cosmos"),
         J.tint(H / DUREE_VOYAGE, m),
+        J.gonfler(g.ctrl.sonEclat || 0),
         majMedia(),
         t({
           blend: m,
@@ -663,6 +692,11 @@ function creerMoteur(c, t, A) {
           return;
         }
         (h(), g.ctrl.onTap?.(f, ct));
+        if (g.ctrl.demande) {
+          const dem = g.ctrl.demande;
+          g.ctrl.demande = null;
+          O || demander(dem);
+        }
       },
       onInteract: h,
     }),
@@ -706,7 +740,13 @@ function creerMoteur(c, t, A) {
           (T = 0));
       },
       cmd(f, ct) {
-        (g.ctrl.setOption(f, ct), h());
+        g.ctrl.setOption(f, ct);
+        h();
+        if (g.ctrl.demande) {
+          const dem = g.ctrl.demande;
+          g.ctrl.demande = null;
+          demander(dem);
+        }
       },
       quality(f) {
         l = f;

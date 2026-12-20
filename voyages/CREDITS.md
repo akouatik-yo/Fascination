@@ -294,6 +294,20 @@ Outil de génération d'images d'OpenAI (Codex, compte de l'atelier), retouches 
 
 Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images des duels arena.ai) sont créditées dans l'onglet Sources du module.
 
+## Lot 8, Hélios, le Soleil vivant, dans Astéria (21/12/2026)
+
+### Provenance de l'élément
+- **Les essais d'origine** : trois manches de duels de la plateforme **arena.ai** (« Le Soleil réaliste », « Au cœur du Soleil », « Le Soleil à son maximum »), crédités à la plateforme seule, comme aux lots précédents. Le module reçu (« HELIOS », un fichier HTML autonome de 2,3 Mo : React, Tailwind, three.js, nuanceurs GLSL, générateur de textures) a été préparé par le commanditaire à partir de ces duels.
+- **Licence du code** : le fichier déclare la licence **MIT** (texte `briques/asteria/LICENCE-helios-MIT.txt`, nom du titulaire remplacé par « Hélios, atelier Voyages » ; aucun nom de personne conservé). Le code est **repris et modifié** : nuanceurs, géométries, données des couches, moteur de coupe et d'éruptions.
+- **Images** : aucune image d'archive ni photographie. Les trois cartes (granulation, couronne, fibres de plasma) sont **générées par un script** (`briques/asteria/soleil-textures.mjs`, MIT, zéro dépendance) ; la granulation a été refaite par l'atelier (granules arrondis, sillons fins). Embarquées en WebP sans perte.
+
+### Briques et références
+- **three.js 0.187.0** (MIT) et **Astronomy Engine 2.1.19** (MIT) : déjà embarqués par Astéria, rien en double. **React, Tailwind, Vite** (MIT) : présents dans le fichier reçu, **non repris**.
+- **webgl-noise** (Ashima Arts, Stefan Gustavson, MIT) : bruit simplex 3D des nuanceurs. **ACES** (approximation analytique de Krzysztof Narkowicz, 2015, formule publiée). Aucun code tiers copié en dehors de ces deux.
+- **NASA / SDO** (raies AIA 304 et 171 Å) et **NSF / DKIST** : cités par le fichier reçu comme inspiration des couleurs et des formes ; **aucune image reprise**.
+- **Méthodes publiées réimplémentées** : angle de position, latitude et longitude de Carrington du disque solaire (Jean Meeus, *Calculs astronomiques*, ch. 29) ; loi de rotation différentielle ω = 14,713 − 2,396 sin²φ − 1,787 sin⁴φ °/jour (Snodgrass et Ulrich 1990) ; proportions du modèle solaire standard (cœur 0,25 R☉, tachocline 0,71 R☉).
+- Les taches, les protubérances et les foyers d'éruption sont **d'illustration** (annoncé dans l'interface).
+
 ## Lot 7, Résonance et apports aux feux d'artifice (décembre 2026)
 - Lumière, Sillage et Résonance : modules issus de duels multi-modèles, crédités à **arena.ai**.
 - Figures d'artifice tirées de tracés (« Ton texte en étoiles », cœur, étoile…) : idée reprise des dessins laser de Lumière (arena.ai) ; tracés et police à traits écrits par l'atelier.
@@ -365,3 +379,10 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - **AgX** (approximation adaptée de three.js, MIT) dans `tirage/` et `ciel/` ; **psrdnoise** (MIT) dans `flamme/src/`.
 - **Méthodes publiées, réécrites** : Bates, Horritt et Fewtrell 2010, de Almeida et coll. 2012 (eau peu profonde), Wei et Kirby 1999 (houle), Jimenez 2014 et Karis (halo), Narkowicz 2015 (ACES), Bruneton et Neyret 2008, Bruneton 2017, Hillaire 2020 (ciel), Gray et Scott (réaction-diffusion), Casiez, Roussel et Vogel 2012 (One Euro).
 - Les autres briques sont du code de ce dépôt (copies ou extraits des modules) ; aucune image nouvelle générée pendant le plan croisé. Les fiches de Microcosmes, Cultures et Laboratoire citent des ouvrages et organismes de référence par thème, à faire relire.
+
+## Ruche (21/12/2026)
+- Module original de l'atelier, d'après le cadre donné par le commanditaire ; inspiration générale de l'esprit des petits jeux d'incrémentation à histoire (rien repris). Textes écrits pour le module.
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 20/12/2026) : 15 générations, soit 13 planches d'objets en origami (ouvrière vue de dessus et en vol, faux-bourdons et reine, bestiaires, fleurs du catalogue, états de la fleur-bouton, pulsatille, ruches et structures, monde vu du ciel en ruines, interface, séquence de pliage) et 2 papiers (washi, kraft). Détourage et découpe : `outils/detourer.py`.
+- Faits d'apiculture et de phénologie employés (danse frétillante : angle à la verticale = direction de la cible par rapport au soleil, durée du frétillement environ 1 s par km, 13 Hz ; danse en rond ; danse tremblante ; signal stop ; débat d'essaim ; vols d'orientation ; heures de froid nécessaires à la levée de dormance) : von Frisch 1967, Seeley 2010 (*Honeybee Democracy*), Nieh 2010, Utah chill model (Richardson et coll. 1974). Aucune donnée copiée.
+- Soleil : Astronomy Engine 2.1.19 (MIT) par la brique `ciel`. Aquarelle : brique `aquarelle`. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
+- Aucune bibliothèque tierce ajoutée.

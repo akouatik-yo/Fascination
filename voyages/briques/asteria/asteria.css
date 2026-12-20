@@ -844,6 +844,36 @@ article b {
   font-size: 12px;
   color: #99c9cf;
 }
+/* Hélios : fiche d'une couche du Soleil dans le guide de la coupe */
+.fiche-couche {
+  --teinte: #ffd06b;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #ffffff1f;
+  border-left: 3px solid var(--teinte);
+  border-radius: 12px;
+  background: #070b139e;
+}
+.fiche-couche b {
+  color: var(--teinte);
+  font-size: 15px;
+}
+.fiche-couche small {
+  display: block;
+  margin: 4px 0 6px;
+  font-size: 12px;
+  color: #99c9cf;
+}
+.fiche-couche p {
+  margin: 6px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #d4e5ef;
+}
+.fiche-couche p.regarde {
+  font-size: 13px;
+  color: #bfd9d9;
+}
 .sources section {
   margin-top: 4px;
 }
@@ -1252,6 +1282,11 @@ article small.geste {
   width: auto;
   transform: none;
   max-height: min(56dvh, calc(100dvh - var(--bas-total) - var(--haut-total) - 120px));
+}
+/* Hélios : la feuille plus basse laisse voir le Soleil pendant qu'on règle la coupe et l'approche */
+.etroit article.instruments.soleil-feuille,
+.portrait article.instruments.soleil-feuille {
+  max-height: min(40dvh, calc(100dvh - var(--bas-total) - var(--haut-total) - 120px));
 }
 .etroit.avec-instruments .lecture,
 .portrait.avec-instruments .lecture,

@@ -334,6 +334,18 @@ const SOURCES_GENERALES = [
     pied: "Cartes réduites ou réencodées en WebP.",
   },
   {
+    titre: "Hélios, le Soleil vivant",
+    lignes: [
+      {
+        nom: "Surface, couronne, protubérances, coupe, halo : code d’Hélios (nuanceurs, géométries, cartes générées par script), MIT",
+        credit: "issu des duels, arena.ai ; repris et adapté par l’atelier (voir LICENCE-helios-MIT.txt)",
+      },
+      { nom: "Bruit simplex 3D (webgl-noise)", credit: "MIT • Ashima Arts, Stefan Gustavson", lien: "github.com/ashima/webgl-noise" },
+      { nom: "ACES (approximation analytique)", credit: "K. Narkowicz, 2015" },
+    ],
+    pied: "Aucune image de la NASA ni de l’ESA n’est reprise : SDO et DKIST ne sont cités que comme inspiration des couleurs et des formes. Les taches et les protubérances sont d’illustration.",
+  },
+  {
     titre: "Images générées",
     lignes: [
       {
@@ -357,7 +369,7 @@ const SOURCES_GENERALES = [
   },
 ];
 const TEXTE_METHODES =
-  "La toile cosmique et Halley sont des compositions procédurales. Les distances, tailles, couleurs et durées sont recomposées pour le voyage ; les relevés et leurs limites sont schématiques. Les systèmes utilisent Astronomy Engine et des orbites simplifiées. Nyx et les sauts hyperspatiaux relèvent de la fiction. Références : Toomre & Toomre (1972), Chandrasekhar (1943), James et al. (2015), Novikov & Thorne (1973), Cardelli, Clayton & Mathis (1989), Wyman, Sloan & Shirley (2013), Planck, Cosmicflows-4, 2MRS, SDSS, BOSS et 2dFGRS. Synthèse sonore Web Audio locale.";
+  "La toile cosmique et Halley sont des compositions procédurales. Les distances, tailles, couleurs et durées sont recomposées pour le voyage ; les relevés et leurs limites sont schématiques. Les systèmes utilisent Astronomy Engine et des orbites simplifiées. Nyx et les sauts hyperspatiaux relèvent de la fiction. Références : Toomre & Toomre (1972), Chandrasekhar (1943), James et al. (2015), Novikov & Thorne (1973), Cardelli, Clayton & Mathis (1989), Wyman, Sloan & Shirley (2013), Planck, Cosmicflows-4, 2MRS, SDSS, BOSS et 2dFGRS. Synthèse sonore Web Audio locale. Hélios : l’orientation du Soleil (angle de l’axe, latitude et longitude de Carrington du centre du disque) vient de la date, d’après Meeus ; la rotation différentielle des régions actives suit la loi de Snodgrass et Ulrich ; le cœur, la zone radiative, la tachocline et la zone convective gardent leurs proportions réelles (0,25 ; 0,71 et 1 rayon solaire), mais les granules, les sauts des photons et les durées sont agrandis et accélérés pour se lire : c’est une simulation perceptuelle, pas un modèle physique. Les taches, les protubérances et les éruptions sont d’illustration.";
 const TEXTE_LICENCES = `three
 The MIT License
 
@@ -479,6 +491,55 @@ SOFTWARE.
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
+
+
+    Hélios (surface, couronne, protubérances, coupe du Soleil)
+    MIT License
+
+    Copyright (c) 2026 Hélios, atelier Voyages
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+
+    webgl-noise (bruit simplex 3D des nuanceurs d'Hélios)
+    MIT License
+
+    Copyright (C) 2011 Ashima Arts. All rights reserved. Authors: Ian McEwan, Ashima Arts. Simplex implementation
+    by Stefan Gustavson.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
 `;
 const CREDITS_PHOTOS = {
   m31: "GALEX · NASA / JPL-Caltech",
@@ -551,7 +612,7 @@ const VIGNETTES = {
 };
 const deuxChiffres = (c) => String(Math.floor(c)).padStart(2, "0");
 const minutesSecondes = (c) => deuxChiffres(c / 60) + ":" + deuxChiffres(c % 60);
-const destination = (c) => DESTINATIONS.find((t) => t.id === c);
+const destination = (c) => DESTINATIONS.find((t) => t.id === c) || DESTINATIONS_SECONDAIRES.find((t) => t.id === c);
 
 // ── réglages mémorisés (le stockage peut manquer ou refuser : tout passe par try)
 const CLE_REGLAGES = "asteria.reglages";
@@ -600,6 +661,54 @@ function Curseur({ label, min = 0, max = 1, pas = 0.002, valeur, onChange, desac
   });
 }
 
+// Hélios : les réglages de la plongée dans le Soleil (modes de lumière, coupe, approche, éruption, guide des couches)
+const PanneauSoleil = ({ s, A }) => {
+  const champ = (cle, libelle, valeur, min = 0, max = 1, pas = 0.002) =>
+    h("label", { className: "champ", key: cle, children: [h("span", { children: libelle }), h(Curseur, { label: libelle, min, max, pas, valeur, onChange: (v) => A(cle, v) })] });
+  const mode = s.modes.find((m) => m.id === s.mode) || s.modes[0];
+  const couche = s.couches.find((l) => l.id === s.couche);
+  const date = new Date(s.dateISO).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return Panneau([
+    Ligne(
+      s.modes.map((m) => h(Puce, { actif: s.mode === m.id, ton: "ambre", onClick: () => A("mode", m.id), children: m.court, titre: m.label, key: m.id })),
+      "groupe",
+    ),
+    h("p", { className: "note", children: [h("b", { children: mode.label }), " · ", mode.longueur, " · ", mode.temperature, h("br", {}), mode.description] }),
+    Ligne([
+      h(Puce, { actif: s.coupe > 0.5, ton: "ambre", onClick: () => A("coupe", true), children: [h(ICONES_UI["sliders-horizontal"], {}), s.coupe > 0.5 ? "Refermer" : "Ouvrir le Soleil"] }),
+      h(Puce, { actif: s.eruption > 0.25, onClick: () => A("eruption", true), children: [h(ICONES_UI["zap"], {}), "Éruption"] }),
+      h(Puce, { actif: s.reperage, onClick: () => A("reticle", !s.reperage), children: [h(ICONES_UI["crosshair"], {}), "Échelle"] }),
+      h(Puce, { icone: true, label: "Recentrer", onClick: () => A("reset", true), children: h(ICONES_UI["rotate-ccw"], {}) }),
+    ]),
+    champ("cut", "Coupe", s.coupe),
+    champ("zoom", "Approche", s.approche),
+    champ("activity", "Activité", s.activite, 0.55, 1.45, 0.01),
+    champ("speed", "Temps", s.vitesse, 0.2, 2.4, 0.01),
+    h("p", { className: "note origine", children: ["Vu de la Terre le ", date, " : axe incliné de ", Math.round(s.p), "°, latitude du centre du disque ", s.b0.toFixed(1).replace(".", ","), "°. Les taches sont d’illustration."] }),
+    Ligne([
+      h(Puce, { actif: s.guide, onClick: () => A("guide", !s.guide), children: [h(ICONES_UI["book-open"], {}), "Guide des couches"] }),
+      h(Puce, { actif: s.flux, onClick: () => A("flows", !s.flux), children: "Flux internes" }),
+    ]),
+    s.guide &&
+      h(Fragment, {
+        children: [
+          Ligne(s.couches.map((l) => h(Puce, { actif: s.couche === l.id, onClick: () => A("layer", l.id), children: l.index + " · " + l.court, key: l.id })), "groupe"),
+          s.couche === "overview"
+            ? h("p", { className: "note", children: "Touche une couche pour l’isoler dans la coupe. Les numéros se lisent sur le Soleil ouvert." })
+            : couche
+            ? h("div", { className: "fiche-couche", style: { "--teinte": couche.couleur }, children: [
+                h("b", { children: couche.titre }),
+                h("small", { className: "chiffres", children: [couche.rayon, " · ", couche.profondeur, " · ", couche.temperature, " · ", couche.mecanisme] }),
+                h("p", { children: couche.resume }),
+                h("p", { className: "regarde", children: couche.regarde }),
+              ] })
+            : SOLEIL_DONNEES.READING_CONVENTIONS.map((c) => h("div", { className: "fiche-couche", key: c.title, children: [h("b", { children: c.title }), h("p", { children: c.text })] })),
+          h(Puce, { actif: !couche, onClick: () => A("layer", "conventions"), children: "Conventions de lecture" }),
+        ],
+      }),
+    h(Puce, { ton: "ambre", actif: true, onClick: () => A("remonter", true), children: [h(ICONES_UI["navigation"], {}), "Remonter vers le Système solaire"] }),
+  ], "soleil");
+};
 // Les réglages propres à chaque destination (légèrement regroupés : une ligne = un geste)
 const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
   const nebuleuses = ["pleiades", "barnard68", "helix", "crab"].includes(c);
@@ -617,6 +726,7 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
   return h("div", {
     className: "reglages-scene",
     children: [
+      c === "soleil" && t.soleil && h(PanneauSoleil, { s: t.soleil, A }),
       c === "universe" &&
         t.universe &&
         Panneau([
@@ -955,6 +1065,15 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
               onClick: () => A("systemView", true),
               children: [h(ICONES_UI["orbit"], {}), "Vue système"],
             }),
+            t.solar.systemId === "solar" &&
+              t.solar.selectedBodyKind === "star" &&
+              h(Puce, {
+                titre: "Plonger dans le Soleil vivant",
+                actif: true,
+                ton: "ambre",
+                onClick: () => A("plonger", true),
+                children: [h(ICONES_UI["zap"], {}), "Plonger dans le Soleil"],
+              }),
             h(Puce, {
               titre: "Changer le mode d’échelle",
               onClick: () => A("scaleMode", t.solar?.scaleMode === "compressed" ? "linear" : "compressed"),
@@ -1200,7 +1319,7 @@ function Console() {
     reglages = etat.reglages,
     id = sortie?.id || "universe",
     dest = destination(id),
-    rang = DESTINATIONS.indexOf(dest),
+    rang = DESTINATIONS.indexOf(dest) >= 0 ? DESTINATIONS.indexOf(dest) : DESTINATIONS.findIndex((x) => x.id === dest.parent),
     voyage = sortie?.travel,
     tele = sortie?.telemetry,
     escale = escaleA(sortie?.time || 0),
@@ -1439,6 +1558,7 @@ function Console() {
                   children: [
                     !voyage &&
                       !panneau &&
+                      !dest.parent &&
                       h("button", {
                         className: "cap-suivant",
                         onClick: () => pas(1),
@@ -1455,7 +1575,9 @@ function Console() {
                         h("small", {
                           children: voyage
                             ? "ITINÉRAIRE   /   " + deuxChiffres(escale + 1) + "   —   " + ITINERAIRE.length
-                            : FAMILLES[dest.group] + "   /   " + deuxChiffres(rang + 1) + "   —   " + DESTINATIONS.length,
+                            : dest.parent
+                              ? FAMILLES[dest.group] + "   /   Plongée"
+                              : FAMILLES[dest.group] + "   /   " + deuxChiffres(rang + 1) + "   —   " + DESTINATIONS.length,
                         }),
                         h("h1", { children: titre }),
                         h("p", { children: sousTitre }),
@@ -1545,7 +1667,7 @@ function Console() {
                     children: [
                       h("div", { className: "ombre " + panneau, onClick: fermer }),
                       h("article", {
-                        className: panneau,
+                        className: panneau + (panneau === "instruments" && id === "soleil" ? " soleil-feuille" : ""),
                         role: "dialog",
                         "aria-label":
                           panneau === "atlas" ? "Atlas de navigation" : panneau === "carnet" ? "Carnet de bord" : dest.title,
@@ -1625,7 +1747,17 @@ function Console() {
                                 ],
                               })
                             : panneau === "instruments"
-                              ? h(PanneauInstruments, { s: sortie, api: moteur })
+                              ? h(PanneauInstruments, {
+                                s: sortie,
+                                api: {
+                                  ...moteur,
+                                  // la plongée quitte le Voyage : on note l'instant pour le reprendre
+                                  cmd: (k, v) => {
+                                    k === "plonger" && voyage && changer("reprise")(sortie.time);
+                                    moteur.cmd(k, v);
+                                  },
+                                },
+                              })
                               : h(Carnet, { sortie, reglages, regler, onglet: etat.carnet, repartir: () => {
                                   changer("reprise")(0);
                                   fermer();
@@ -1883,6 +2015,7 @@ function demarrer() {
   if (window.SOCLE && window.SOCLE.retour) {
     window.SOCLE.retour.ajouter(() => {
       if (etat.panneau) { changer("panneau")(""); return true; }
+      if (etat.sortie && etat.sortie.id === "soleil" && etat.moteur) { etat.moteur.cmd("remonter", true); return true; }
       if (etat.contemplation) { changer("contemplation")(false); return true; }
       return false;
     });

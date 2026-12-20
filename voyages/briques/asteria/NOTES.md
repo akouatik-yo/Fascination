@@ -54,13 +54,17 @@ Le paquet minifié a été dé-minifié et découpé, **sans amélioration** : m
 | `asteria-scenes-nebuleuses.js` | nébuleuse H II, volumes sur textures (Pléiades, Hélice, Crabe), Barnard 68 | 43 Ko |
 | `asteria-scenes-gravite.js` | trou noir, vitesse de la lumière, pulsar | 45 Ko |
 | `asteria-scenes-mondes.js` | fabrique d'astres, Système solaire et Nyx, Berceau, éclipse, aurores, scène diverse (Halley, familles stellaires) | 109 Ko |
+| `asteria-soleil-nuanceurs.js`, `asteria-soleil-donnees.js`, `asteria-scenes-soleil.js` | **Hélios** : nuanceurs GLSL (66 Ko), données et géométries (57 Ko), scène `SceneSoleil` et surface du Soleil du système solaire (66 Ko) | 189 Ko |
+| `asteria-images-soleil.js` | les 3 cartes d'Hélios, WebP sans perte | 832 Ko |
+| `soleil-textures.mjs` | générateur des 3 cartes (Node, zéro dépendance) | 19 Ko |
+| `LICENCE-helios-MIT.txt` | licence du code d'Hélios | 1 Ko |
 | `asteria-son.js` | la nappe sonore | 8 Ko |
 | `asteria-moteur.js` | **contrat de rendu**, catalogue, itinéraire, création des scènes, boucle, voyage, API de l'interface | 28 Ko |
 | `asteria-interface.js` | interface (moteur d'interface, icônes, sources, console) | 78 Ko |
 | `construire.mjs` | assemblage du fichier autonome | 2 Ko |
-| `asteria-autonome.html` | tout ce qui précède dans un seul fichier | 14,6 Mo (10,3 Mo compressé gzip) |
+| `asteria-autonome.html` | tout ce qui précède dans un seul fichier | 15,8 Mo (avec Hélios : +1,03 Mo) |
 
-Ordre de chargement : three, astronomy, images, cœur, scènes, son, moteur, interface (`demarrer()` à la fin de `asteria-interface.js`). Les déclarations de premier niveau sont partagées entre scripts classiques : l'ordre compte pour ce qui s'exécute au chargement (le catalogue du moteur lit les classes des scènes).
+Ordre de chargement : three, astronomy, images (dont `soleil`), cœur, scènes (nuanceurs, données et scène d'Hélios avant `mondes`), son, moteur, interface (`demarrer()` à la fin de `asteria-interface.js`). Les déclarations de premier niveau sont partagées entre scripts classiques : l'ordre compte pour ce qui s'exécute au chargement (le catalogue du moteur lit les classes des scènes).
 
 ## Le contrat de rendu (fixé en P0 ; aucune scène ne l'emploie à ce jour)
 
@@ -185,3 +189,31 @@ Reçu : 18,4 Mo. Maintenant : **14,64 Mo** (10,32 Mo en gzip : les images WebP n
 - Les liens de l'onglet Sources ouvrent des pages externes dans un nouvel onglet (seule fonction qui sort du fichier, sur action explicite).
 - Le petit moteur d'interface ne fait que ce dont la console a besoin (pas de composants à état : l'état est dans `etat`).
 - Le fichier autonome pèse 14,6 Mo : lent à ouvrir sur un téléphone d'entrée de gamme ; les gros postes sont les nébuleuses (4,5 Mo, à préserver), les galaxies (2,2 Mo) et les textures de transition (2,1 Mo, JPEG, partagées avec les nébuleuses).
+
+## Lot 8 — Hélios, le Soleil vivant (21/12/2026)
+
+**Ce qui change.** Le Soleil du système solaire n'est plus une boule orange unie : c'est la surface vivante d'Hélios (granulation, taches bipolaires, assombrissement centre-bord, frange chromosphérique, orientation et rotation réelles). Une **seconde touche sur le Soleil** approché, ou le bouton « Plonger dans le Soleil » des Instruments, ouvre **Hélios** (destination secondaire `soleil`) par la transition en hublot ; « Remonter vers le Système solaire » (ou le retour Android, `voyagesBack`) revient au Soleil sélectionné, à la même date. Hélios n'est ni dans l'atlas ni dans l'itinéraire (le Voyage de 40 minutes ne plonge pas : plongée volontaire).
+
+**Ce que montre Hélios** : le Soleil entier (couronne, spicules, protubérances 3D, éruptions spontanées toutes les 20 à 30 s et au bouton), quatre modes de lumière en pastilles (Solaire, H-α, 304 Å, 171 Å), une approche qui va du globe plein cadre **jusqu'aux granules** (gros plan rasant : voir ci-dessous), la **coupe** en octant (cœur, zone radiative, tachocline, zone convective, raccord exact avec la surface), un guide des couches (fiches tutoyées, conventions de lecture : perceptuel, pas physique), un repère « la Terre à l'échelle (1 : 109) » sur demande, l'axe N/S, et à l'arrivée « Le Soleil à sa vraie taille : 109 Terres de large ». La nappe sonore prend le profil `soleil` (très grave, presque sans cloches) et gonfle à chaque éruption (`SonNappe.gonfler`).
+
+**Contrat avec le moteur** (aucun changement du contrat de rendu) : `SceneSoleil` suit `init / resize / update / dispose / onDrag / onPinch / onTap / setOption / getTelemetry`, dessine dans la cible du moteur (bloom à deux échelles et ACES propres à Hélios, alpha porté par la luminance pour laisser voir le fond du voyage), n'embarque pas three.js ni Astronomy Engine. Nouveautés du moteur : `DESTINATIONS_SECONDAIRES` (`parent` : où l'on remonte), `ctrl.demande = { id, options: [[clé, valeur]…] }` (une scène demande d'aller ailleurs : touche, `cmd`), `ctrl.enTransition` (vrai pour la scène d'arrivée tant que le hublot est ouvert : bloom allégé), `ctrl.sonEclat` (0 à 1, lu par la nappe). L'interface gère les destinations secondaires (`destination()`, rang du parent, pas de « cap suivant »).
+
+**Réglages (Instruments)** : modes, Ouvrir le Soleil / Refermer, Éruption, Échelle, Recentrer ; curseurs Coupe, Approche, Activité, Temps ; guide des couches (fiche par couche, conventions) et Flux internes ; date, axe (P) et latitude du centre du disque (B0) affichés. « Éclats lumineux : limités » atténue les éruptions (×0,62) et le halo ; « mouvement réduit » coupe le balancement et accélère la coupe.
+
+**Orientation et temps.** Angle P, latitude B0 et longitude L0 de Carrington viennent de la date d'Astéria (Meeus ch. 29, Astronomy Engine pour la longitude du Soleil) ; la rotation du globe est la longitude L0 elle-même, le temps avance de 0,1 jour par seconde (comme le système solaire) et ralentit pendant la coupe. Rotation différentielle : seules les 8 régions actives dérivent (loi de Snodgrass et Ulrich, dérive bornée à ±12°) ; la texture, elle, tourne d'un bloc (le cisaillement cumulé rayait la surface dans le fichier reçu). Les taches sont d'illustration.
+
+**Corrections par rapport au fichier reçu.** Granulation : la carte R (cellules de Voronoï à sillons noirs épais) est refaite en granules arrondis à sillons fins (`soleil-textures.mjs`) ; en lumière visible les filaments sombres (qui faisaient des fissures) et le réseau chromosphérique sont atténués (filaments de 0,74 à 0,26, réseau chromosphérique de 0,17 à 0,05), ils restent entiers en H-α et 304 Å. Coupe : zoom à l'ouverture 0,76 (au lieu de 0,50), fils de photons deux fois plus discrets, cœur moins brûlé. Étoiles de fond, export, fenêtre Sources, React et Tailwind : non repris.
+
+**Gros plan (essayé, gardé).** Au-delà du plein cadre (curseur Approche de 66 à 100 %, pincement), la caméra descend de 8,3 à 1,17 rayon : deux octaves de granulation de plus (échelles 5,4 et 10,9) et un contraste plus fort, exposition et halo baissés. Sur capture (`helios/p2/planche/*-06-gros-plan.png`) : une mosaïque de granules dorés à sillons sombres, chaude et profonde ; la texture est de 512² : à la limite de la netteté au dernier pas, d'où un grain de fibres plutôt que des granules nets.
+
+**Essai de la couronne d'Hélios sur l'éclipse (avant / après) : écarté.** Carte de couronne mêlée à la couronne procédurale (0,3 à 1,0) : plus de volume mais moins de rayons fins et de bleu ; pas plus beau que l'existant, retiré (planches `helios/p2/cap/planche-eclipse*.png`).
+
+**Textures (avant / après) : sans perte.** WebP avec perte (q 95 à 100) : granulation 20 dB, fibres de plasma 28 dB, couronne 44 dB, écarts jusqu'à 136 sur 255 (les sillons fins ne passent pas, la chroma est sous-échantillonnée) : refusé, les trois cartes sont en WebP sans perte (0,47 + 0,08 + 0,07 Mo).
+
+**Poids.** +1,03 Mo (14,79 → 15,82 Mo) : code 189 Ko (non minifié, comme le reste d'Astéria), cartes 832 Ko en base64 (623 Ko de WebP sans perte).
+
+**Coût d'une image pendant la transition (risque n° 1).** Sous SwiftShader, 390 × 844, qualité Auto : Système solaire sur le Soleil 65 ms par image ; Hélios 85 ms (187 ms avec la coupe ouverte) ; **pendant le hublot 93 à 98 ms** : pas de doublement (les deux scènes se dessinent, mais la qualité adaptative baisse la définition). Repli prévu et en place : la scène d'arrivée allège son bloom (une passe au lieu de deux ou trois) tant que `enTransition` est vrai ; un rendu une image sur deux de la scène d'arrivée a été essayé puis retiré (aucun gain mesuré, saccade visible). Non mesuré sur tablette.
+
+**Vérifié** (Chromium sans tête, SwiftShader) : les 29 destinations + Hélios, 390 × 844, fichier autonome : 0 erreur, 0 requête réseau ; retour Android depuis Hélios (`voyagesBack` → Système solaire, puis `false`) ; glisser, pincer dans les deux sens, double touche (zoom) ; **écart 0** sur 12 nébuleuses, M31 et l'Univers entre la version précédente et celle-ci (horloge, `requestAnimationFrame` et `Math.random` figés, 140 images chacune) ; planche des moments clés à 390 × 844 et 1280 × 800 dans `helios/p2/planche/` (dossier de travail de la session).
+
+**Fragilités.** Rien n'est mesuré sur un appareil réel (cadence, chaleur, perte de contexte) ; la compilation des ~20 programmes d'Hélios se fait à la première image de la scène (quelques centaines de ms au moins) ; le double touche attend 420 ms entre deux touches, une tablette très chargée peut le manquer ; le repère « la Terre » est un point de 1,4 px au plus petit ; le son n'a pas été écouté (seulement démarré sans erreur) ; la dérive des taches n'est pas reportée sur les protubérances ni les foyers d'éruption (bornée à 12° pour cela) ; les noms de classes GLSL sont ceux du fichier reçu (une partie des commentaires a été retirée des nuanceurs) ; l'overlay SVG (axe, Terre, repères des couches) est positionné en pixels de la scène et se recale à chaque redimensionnement, pas pendant une rotation d'écran en cours.

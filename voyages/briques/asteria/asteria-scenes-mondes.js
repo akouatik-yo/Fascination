@@ -1185,6 +1185,7 @@ class FabriqueAstres {
       (u.scale.setScalar(n),
       (u.userData.bodyId = t.id),
       (u.userData.surface = true),
+      l.userData.reperer?.(u),
       t.id === "phobos" && u.scale.multiply(new THREE.Vector3(1.28, 0.82, 0.94)),
       t.id === "deimos" && u.scale.multiply(new THREE.Vector3(1.18, 0.86, 0.9)),
       A.add(u),
@@ -1448,6 +1449,8 @@ class FabriqueAstres {
     });
   }
   createStarMaterial(t) {
+    // le Soleil : la surface vivante d'Hélios (granulation, taches, limbe), voir asteria-scenes-soleil.js
+    if (t.id === "star-g") return SOLEIL.materiauSoleil();
     const A = new THREE.Color(t.accent),
       n = new THREE.Color(t.color);
     return new THREE.ShaderMaterial({
@@ -1895,13 +1898,18 @@ class SceneSysteme {
       let o = u.object;
       for (; o && !o.userData.bodyId;) o = o.parent;
       if (o?.userData.bodyId) {
-        this.selectBody(String(o.userData.bodyId));
+        const id = String(o.userData.bodyId);
+        // seconde touche sur le Soleil déjà approché : on plonge dedans (Hélios)
+        if (id === "star-g" && this.systemId === "solar" && this.view === "body" && this.selectedId === id)
+          this.demande = { id: "soleil", options: [["date", this.date.toISOString()]] };
+        else this.selectBody(id);
         return;
       }
     }
   }
   setOption(t, A) {
-    if (t === "playing" && typeof A == "boolean") this.playing = A;
+    if (t === "plonger") this.demande = { id: "soleil", options: [["date", this.date.toISOString()]] };
+    else if (t === "playing" && typeof A == "boolean") this.playing = A;
     else if (t === "speed" && typeof A == "number") this.speedDaysPerSecond = borne(A, 0, 1e3);
     else if (t === "resetTime")
       ((this.date = new Date(this.startDate)),

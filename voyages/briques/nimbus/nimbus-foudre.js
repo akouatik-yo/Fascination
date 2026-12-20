@@ -50,7 +50,8 @@ function note(){
  $('foudreNote').textContent=mode==='lab'&&H>W*1.27?'':mode==='fun'?(streak>1?'Enchaînement × '+streak+'   ·   '+['Pluie de boulons','Ça chauffe !','Tonnerre en boîte','Festival de miettes'][streak%4]:'Balaie les jouets. Trois doigts déclenchent la surcharge.') :mode==='ball'?'Pose plusieurs doigts sur le verre, puis rapproche-les.':mode==='iris'?'Glisse pour orienter la corolle. Deux doigts pour l’ouvrir.':['Le canal progresse puis s’illumine. Glisse pour guider le passage.','Deux charges opposées. Déplace la sonde pour lire la direction du champ.','Des filaments se divisent autour des électrodes. Touche pour les réunir.','L’air chaud monte, l’arc s’étire puis se reforme.'][lab]
 }
 function audio(){
- if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});bus=ac.createGain();let limiter=ac.createDynamicsCompressor();bus.connect(limiter).connect(ac.destination)
+ if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});bus=ac.createGain();let limiter=ac.createDynamicsCompressor();bus.connect(limiter).connect(window.SORTIE_AUDIO?SORTIE_AUDIO.creer(ac,{reglages:{ajustement:-0.85}}).entree:ac.destination)   // [vague 3] sortie commune, niveau inchangé
+
  buf=ac.createBuffer(1,ac.sampleRate*1.6,ac.sampleRate);const data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=R()*2-1
  hum=ac.createOscillator();humVol=ac.createGain();hum.type='triangle';humVol.gain.value=0;hum.connect(humVol).connect(bus);hum.start()}
  ac.resume()

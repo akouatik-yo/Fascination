@@ -2864,19 +2864,85 @@ vec3 develop(vec3 lightValue,float solarCore) {
   return pow(max(vec3(0.0),result),vec3(1.0/2.2));
 }
 
+// ───── [vague 2] la mer : houle, mer du vent et reflets brisés du Soleil et de la Lune ─────
+// D'après les reflets d'Artifice (étang et baie : ondes en perspective dont l'amplitude baisse avec la distance, crêtes qui
+// accrochent la lumière, colonne de reflets sous chaque source). Ici la surface est une vraie mer vue d'une falaise :
+// dix trains d'ondes (houle de 70 m venue de l'ouest jusqu'aux vaguelettes d'un mètre, vitesse de la dispersion en eau profonde)
+// et deux octaves de bruit pour le clapot ; chaque train s'efface quand il devient plus fin que l'empreinte du pixel sur l'eau
+// et sa pente non résolue rejoint la rugosité (s2). Le Soleil et la Lune s'y reflètent par une loi statistique des facettes :
+// le chemin de lumière, brisé par la houle et scintillant sur les crêtes, s'élargit vers l'horizon et s'éteint sous les nuages.
+// Seuls les pixels de l'eau passent ici : le ciel est inchangé au pixel près.
+const float MER_H = 14.0;                       // l'œil au-dessus de l'eau (m) : le haut de la falaise ; la rive d'un lac
+vec2 merPente(vec3 rd, out float s2, out vec2 P, out float pied) {
+  float below = max(-rd.y, 0.0005);
+  bool lac = uSiteId > 2.5;
+  float h = lac ? 4.0 : MER_H;
+  float t = h / below;
+  P = rd.xz * t;
+  pied = t * (2.0 * tan(0.5 * uFov) / uRes.y) / below;   // l'empreinte du pixel en profondeur (m)
+  float wnd = (0.35 + 0.85 * uWind) * (lac ? 0.38 : 1.0);   // le lac : des rides, pas de houle
+  float T = uMotion;
+  vec2 g = vec2(0.0);
+  s2 = (0.0022 + 0.0075 * uWind) * (lac ? 0.6 : 1.0);
+  float lam = lac ? 9.0 : 72.0;
+  vec2 gauchi = (texture2D(uNoise, P / 210.0 + vec2(T * 0.002, 0.0)).rg - 0.5) * 3.2;   // les crêtes ne sont jamais tout à fait droites
+  for (int i = 0; i < 10; i++) {
+    float fi = float(i);
+    float k = 6.2832 / lam, w = sqrt(9.81 * k);
+    float a = (lac ? 0.6 : 0.12) + (fract(sin(fi * 12.9898) * 43758.55) - 0.5) * (0.7 + 0.3 * fi);   // vers l'est, éventail qui s'ouvre
+    vec2 d = vec2(cos(a), sin(a));
+    float ak = (fi < 2.5 && !lac ? 0.032 : 0.05 + 0.014 * sin(fi * 3.1)) * wnd;
+    float fade = 1.0 - smoothstep(0.3, 1.1, pied / lam);
+    g += d * (ak * cos(dot(d, P + gauchi * (1.0 + 0.2 * fi)) * k - w * T + fi * 1.913)) * fade;
+    s2 += 0.5 * ak * ak * (1.0 - fade);
+    lam *= 0.66;
+  }
+  // le clapot : deux octaves du bruit, en coordonnées de l'eau, qui dérivent avec le vent
+  float f1 = 1.0 - smoothstep(0.25, 1.0, pied / 3.2), f2 = 1.0 - smoothstep(0.25, 1.0, pied / 0.9);
+  vec2 n1 = texture2D(uNoise, P / 23.0 + vec2(T * 0.011, T * 0.004)).ra - 0.5;
+  vec2 n2 = texture2D(uNoise, P / 6.5 + vec2(-T * 0.023, T * 0.017) + n1 * 0.3).rg - 0.5;
+  g += (n1 * f1 * 0.09 + n2 * f2 * 0.06) * wnd;
+  s2 += (0.0072 * (1.0 - f1) + 0.0032 * (1.0 - f2)) * wnd * wnd;
+  return g;
+}
+// éclat d'une source (direction L, rayon angulaire rho, éclat du disque Lc) vue dans l'eau : facettes qui la renvoient
+vec3 merEclat(vec3 rdV, vec2 s0, float s2, vec3 L, float rho, vec3 Lc) {
+  if (L.y < -0.01) return vec3(0.0);
+  vec3 m = normalize(L - rdV);
+  if (m.y < 0.02) return vec3(0.0);
+  vec2 dd = -m.xz / m.y - s0;
+  float S2 = s2 + rho * rho * 0.25;
+  float F = 0.02 + 0.98 * pow(1.0 - sat(dot(m, -rdV)), 5.0);
+  return Lc * F * exp(-dot(dd, dd) / (2.0 * S2)) * 2.2 * pow(rho * rho * 0.25 / S2, 0.3);
+}
+// l'écran d'une direction (repère du ciel) : pour relire la couche des nuages
+vec2 ecranDe(vec3 d) {
+  vec3 right = vec3(cos(uCam.x), 0.0, sin(uCam.x));
+  vec3 look = worldRay(vec2(0.5));
+  vec3 up = cross(right, look);
+  vec2 q = vec2(dot(d, right) * uRes.y / uRes.x, dot(d, up));
+  return 0.5 + q / (2.0 * tan(0.5 * uFov) * max(0.05, dot(look, d)));
+}
+
 void main() {
   vec3 rd=worldRay(vUv);
   float below=max(0.0,-rd.y);
   bool reflection = rd.y<0.0 && hasWater(rd);
   vec2 layerUV = vUv;
   vec2 wave=vec2(0.0);
+  vec3 rdVue=rd; vec2 merS=vec2(0.0); float merS2=0.0, merPied=0.0; vec2 merP=vec2(0.0);
   if (reflection) {
     wave=waterSlope(atan(rd.x,-rd.z),below);
-    vec2 offset=wave*vec2(0.018,0.17)*(0.26+uWind)*ramp(0.0,0.17,below);
-    rd.y=abs(below+offset.y);
-    rd.xz+=vec2(rd.z,-rd.x)*offset.x;
+    // [vague 2] la normale de la mer (houle résolue) ; le ciel est lu dans la direction réfléchie, la couche des nuages au pixel dont
+    // le miroir est cette direction (le pixel lui-même pour une eau plate)
+    merS=merPente(rdVue,merS2,merP,merPied);
+    // vers l'horizon, le reflet est moins brisé (comme dans Nimbus d'origine) : la rive et les nuages lointains restent lisibles
+    float kR=0.3+0.7*ramp(0.0,0.15,below);
+    vec3 nMer=normalize(vec3(-merS.x*kR,1.0,-merS.y*kR));
+    rd=reflect(rdVue,nMer);
+    rd.y=max(abs(rd.y),0.0015);      // le dos d'une vague (reflet vers le bas) est caché par la crête d'avant, qui renvoie le ciel
     rd=normalize(rd);
-    layerUV-=offset;
+    layerUV=clamp(ecranDe(vec3(rd.x,-rd.y,rd.z)),0.0,1.0);
   }
   vec3 sky=clearSky(rd);
   vec3 horizSky=clearSky(vec3(rd.x,0.012,rd.z));
@@ -2909,7 +2975,7 @@ void main() {
     sky+=renderPlanets(rd)*getTrans(0.05,rd.y)*uNight*(1.0-0.3*uMoonFrac*sat(uMoonDir.y*4.0))*(1.0-moonMask);
   }
   sky+=northernLights(rd);if(uPoem==1.0 || uPoem==2.0)sky+=wandering(rd);
-  sky+=moonCol*(1.0-bank);
+  sky+=moonCol*(1.0-bank)*(reflection?0.0:1.0);
   float cosSun=clamp(dot(rd,uSunDir),-1.0,1.0);
   float sunAng=acos(cosSun);
   vec3 sunT0=getTrans(0.09,max(0.0,uSunDir.y))*ramp(-0.016,0.004,uSunDir.y);
@@ -2920,7 +2986,7 @@ void main() {
   float limb=0.64+0.36*sqrt(max(0.0,1.0-sr*sr));
   float sunCut=1.0;
   if (uSunVis<0.9999) sunCut=ramp(uMoonR*0.97,uMoonR*1.03,acos(clamp(dot(rd,uMoonDir),-1.0,1.0)));   // éclipse de Soleil : la Lune passe devant le disque
-  float core=disc*vis*vis*(1.0-bank)*sunCut;
+  float core=disc*vis*vis*(1.0-bank)*sunCut*(reflection?0.0:1.0);   // dans l'eau, le Soleil passe par ses éclats (merEclat)
   vec3 warm=pow(max(vec3(0.0),sunT0),vec3(0.66));
   float glow=(1.83*exp(-sunAng*51.0)+0.4*exp(-sunAng*9.0))*uSunVis;
   sky+=vec3(1.2,0.97,0.73)*warm*glow*(1.0-bank);
@@ -2951,15 +3017,27 @@ void main() {
   float cDist=999.0;
   vec4 curtain=evalPrecipCurtain(rd,horizSky,cDist);
   col=mix(col,curtain.rgb,curtain.a);
-  vec4 terr=evalTerrain(rd,horizSky,curtain,cDist,cover);
+  // [vague 2] la rive se reflète presque en miroir (la direction réfléchie n'y entre qu'à 20 %) : sans tirets sombres dans la houle
+  vec3 rdTerre=reflection ? normalize(vec3(rd.x,mix(below,rd.y,0.2),rd.z)) : rd;
+  vec4 terr=evalTerrain(rdTerre,horizSky,curtain,cDist,cover);
   col = mix(col, terr.rgb, terr.a);
   col *= uEclDim;
 
   if (reflection) {
-    float f=clamp(0.67-1.46*below+wave.x*0.51+wave.y*0.28,0.09,0.88);
+    // [vague 2] Fresnel de la facette résolue (la houle se lit : faces tournées vers l'œil plus sombres, dos plus clairs)
+    vec3 nMer=normalize(vec3(-merS.x,1.0,-merS.y));
+    float f=clamp(0.02+0.98*pow(1.0-sat(dot(nMer,-rdVue)),5.0),0.05,0.92);
     vec3 daylightReflection=col;
-    col=col*vec3(0.74,0.90,0.99)*f+vec3(0.0005,0.0015,0.0031);
-    col+=vec3(0.008,0.014,0.019)*ramp(-0.12,0.2,uSunDir.y)*(0.65+f);
+    col=col*vec3(0.74,0.90,0.99)*f+vec3(0.0005,0.0015,0.0031)*(1.0-f);
+    col+=vec3(0.008,0.014,0.019)*ramp(-0.12,0.2,uSunDir.y)*(0.65+f)*(0.75+0.5*sat(0.5-dot(merS,normalize(rdVue.xz))*3.0));
+    // les reflets brisés : le chemin du Soleil et celui de la Lune, scintillants sur les crêtes (Artifice)
+    float scint=0.55+0.9*ramp(0.42,0.86,texture2D(uNoise,merP/1.9+vec2(uMotion*0.05,-uMotion*0.032)).g)*(1.0-smoothstep(0.3,1.2,merPied/0.8));
+    vec3 sunC=vec3(23.0,19.2,14.0)*warm*uSunVis*vis*vis*(1.0-bank);
+    vec3 eclats=merEclat(rdVue,merS,merS2,uSunDir,0.0088,sunC);
+    float nightScale=mix(1.0,0.41,ramp(0.05,-0.15,uSunDir.y));
+    vec3 moonC=vec3(0.95,0.92,0.86)*getTrans(0.05,max(uMoonDir.y,0.0))*(0.6+5.0*uMoonFrac)*nightScale*ramp(-0.01,0.03,uMoonDir.y)*vis*(1.0-bank);
+    eclats+=merEclat(rdVue,merS,merS2,uMoonDir,uMoonR,moonC);
+    col+=eclats*scint;
     if(uFair>0.0){
       float az=atan(rd.x,-rd.z)/PI;
       vec2 seaUV=vec2(az*5.0,log(0.04+below)*3.7+0.041*uMotion);
@@ -4260,7 +4338,10 @@ class SkyAudio {
     for(let i=0;i<buf.numberOfChannels;i++){const ch=buf.getChannelData(i);for(let j=0;j<288;j++){ch[j]*=j/288;ch[ch.length-1-j]*=j/288}}
     this.master = ctx.createGain();
     this.master.gain.value = 0;
-    this.guard=ctx.createDynamicsCompressor();this.guard.threshold.value=-9;this.guard.ratio.value=8;this.master.connect(this.guard).connect(ctx.destination);
+    this.guard=ctx.createDynamicsCompressor();this.guard.threshold.value=-9;this.guard.ratio.value=8;
+    // [vague 3] la sortie commune (briques/son/sortie.js) après la garde d'origine : réglages neutres, ajustement −0,85 dB (le rattrapage
+    // du compresseur au repos) : niveau inchangé, plafond strict à −0,3 dBFS
+    this.master.connect(this.guard).connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(ctx, { reglages: { ajustement: -0.85 } }).entree : ctx.destination);
 
     // Wind bed
     const windSrc = ctx.createBufferSource();

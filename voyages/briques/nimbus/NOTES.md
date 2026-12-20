@@ -232,3 +232,22 @@ Sources touchées : `nimbus-ciel.js` (adaptateur, nuanceur, éclipses), `nimbus-
 - Fichier autonome : **1 754 008 → 1 913 312 octets (+159 Ko)** : Astronomy Engine +116 Ko, carte de la Lune +47 Ko, deux vignettes +1 Ko, code des planètes et des éclipses +25 Ko, moins SunCalc (26 Ko) et la texture procédurale de la Lune.
 - Chromium sans tête (SwiftShader) : fichier autonome à 390 × 844 et 1280 × 800, scènes `meteors`, `full_moon_eq`, les deux éclipses (début, maximum, fin) et le mode 2D : **zéro erreur ou avertissement console, zéro requête réseau**. Captures : `apports-asteria/captures/` du bloc-notes (hors dépôt).
 - Non mesuré : la cadence sur tablette (le calcul d'Astronomy Engine est refait à chaque image, environ une demi-milliseconde ; les magnitudes une fois par jour).
+
+## Plan croisé, vagues 2 et 3 (20/12/2026) : la mer, la sortie son commune
+
+Sources touchées : `nimbus-ciel.js` (passe principale, branche de l'eau seulement ; sortie son), `nimbus-foudre.js` (sortie son), `index.html` ; retirés (doublons des briques) : `astronomy.min.js`, `lune-carte.js`, `LICENCE-astronomy-engine-MIT.txt`, lus dans `../ciel/` (mêmes octets) ; nouveau chargement : `../son/sortie.js`. Avant/après : bloc-notes `croise/v2/Y/`.
+
+### La mer (vague 2, n° 9)
+- **Houle et mer du vent** (`merPente`) : l'eau est un plan vu de 14 m (la falaise du cap ; 4 m au bord du lac d'Abisko), dix trains d'ondes de 72 m à 1 m (vitesse de la dispersion en eau profonde, éventail de directions qui s'ouvre vers les petites, crêtes légèrement gauchies) et deux octaves de bruit pour le clapot. Chaque train s'efface quand il devient plus fin que l'empreinte du pixel sur l'eau ; sa pente non résolue rejoint une rugosité. Le lac n'a que des rides (amplitude × 0,38).
+- **Reflets** : le ciel, les nuages, les aurores et la rive sont lus dans la direction réfléchie par la normale résolue (la couche des nuages au pixel dont le miroir est cette direction, exact pour une eau plate) ; le dos des vagues renvoie le ciel de la crête d'avant ; vers l'horizon le reflet est moins brisé, comme dans Nimbus d'origine. La rive (montagnes d'Abisko, côte vue vers l'est) se reflète presque en miroir (la direction réfléchie n'y compte que pour 20 %) : sans cela, la houle la hachait en tirets sombres. Fresnel de la facette : la houle se lit en faces sombres et dos clairs.
+- **Reflets brisés du Soleil et de la Lune** (`merEclat`, d'après les colonnes de reflets et le chemin de lune d'Artifice) : loi statistique des facettes autour de la pente résolue, le chemin s'élargit vers l'horizon, scintille sur les crêtes, s'éteint sous les nuages (la couche des nuages au même pixel) et sous les bancs de brouillard. Le disque du Soleil n'est plus reflété en miroir (il passe par ses éclats).
+- **Les ciels n'ont pas bougé** : temps et hasard figés, mêmes images comptées, scènes `sea`, `rose`, `aurora`, `nuages`, `autumn_rain`, `clear_dawn` à 390 × 844 : **0 pixel différent au-dessus de la rangée de l'horizon** (le premier pixel changé est sur cette rangée) ; même résultat à 1280 × 800 regard à 3° (`sea`, `rose`, `aurora`, `autumn_rain`), `clear_dawn` (sans eau) identique en entier. Le mode « beau temps » (`uFair`, Au fil des nuages) garde sa mer maritime par-dessus.
+
+### Son (vague 3)
+- La nappe (`NimbusAudio`, après sa garde d'origine) et la foudre passent par `SORTIE_AUDIO` (réglages neutres, ajustement −0,85 dB) : écart ≤ 0,05 dB mesuré hors ligne tant que le son direct n'écrête pas ; au-delà, plafond strict à −0,3 dBFS. Le son n'a pas été écouté.
+
+### Qualité
+- Pas d'adoption de `QUALITE` : les deux moteurs de Nimbus ont déjà un juge qui baisse et remonte (fenêtres de 1,6 s, montée après deux fenêtres rapides, budget de pixels) ; le gain n'est pas clair et le risque porte sur les ciels de référence.
+
+### Vérifié
+- Chromium sans tête (SwiftShader), autonome, 390 × 844 et 1280 × 800 : accueil, `sea`, `rose`, `aurora`, `nuages`, `autumn_rain`, foudre : 0 erreur, 0 requête réseau. Nuit de pleine lune vue vers l'est (26/09/2026, 22 h 30) : chemin de lune brisé. Non mesuré sur tablette ; le coût de la mer (dix cosinus et quatre lectures de texture par pixel d'eau) n'a pas été mesuré à part.

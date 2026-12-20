@@ -193,6 +193,22 @@ vec3 voile(vec3 col, vec3 d, float dist){
 }
 `;
 
+  // [vague 2] le ciel de Nimbus (briques/ciel/ciel-gl.js) derrière les Dunes : rendu en lumière linéaire dans uCielT, à la
+  // définition de l'image, avec la caméra des Dunes. Sous l'horizon, ce ciel donne la couleur de l'horizon dans la même
+  // direction : c'est la couleur du voile, si bien que le désert lointain se fond exactement dans le ciel qui le surmonte.
+  // Nuanceurs de pixels seulement (gl_FragCoord) ; sans ciel (uCielK = 0), le voile d'origine.
+  const CIEL_F = `
+uniform sampler2D uCielT; uniform float uCielK; uniform vec2 uPixC;
+vec3 voileF(vec3 col, vec3 d, float dist){
+  if (uCielK <= 0.) return voile(col, d, dist);
+  float f = 1. - exp(-max(dist - 2.5, 0.) * uFogK);
+  f = max(f, smoothstep(42., 84., dist));                 // le bout du désert lointain se fond dans l'horizon
+  vec3 fc = texture(uCielT, gl_FragCoord.xy * uPixC).rgb;
+  fc += uSunCol * .045 * phaseHG(dot(d, uSun), .72) * uHaze;   // la poussière à contre-jour
+  return mix(col, fc, f);
+}
+`;
+
   /* ───────── RELIEF : une texel par case du champ ───────── */
   const FS_RELIEF = TETE + `
 in vec2 vUv;
@@ -268,7 +284,7 @@ void main(){
   gl_Position = uVP * vec4(p, 1.);
 }`;
 
-  const FS_TERRAIN = TETE + OUTILS + SCENE + `
+  const FS_TERRAIN = TETE + OUTILS + SCENE + CIEL_F + `
 in vec3 vW; in vec2 vUv;
 uniform sampler2D uRel, uRel2, uA, uB;
 // bruits pré-calculés (texture répétée, mip-mappée) : r = basse fréquence, g = moyenne, b, a = grain
@@ -396,7 +412,7 @@ void main(){
     col += uCurCol * smoothstep(1., .0, d) * .05 * uCurseur.w;
   }
   float dist = length(uCam - vW);
-  col = voile(col, -V, dist);
+  col = voileF(col, -V, dist);
   o = vec4(col, dist);
 }`;
 
@@ -433,25 +449,39 @@ void main(){
   vW = vec3(xz.x, h, xz.y);
   gl_Position = uVP * vec4(vW, 1.);
 }`;
-  const FS_LOIN = TETE + OUTILS + SCENE + `
+  const FS_LOIN = TETE + OUTILS + SCENE + CIEL_F + `
 in vec3 vW; in vec3 vN; out vec4 o;
 void main(){
   vec3 n = normalize(vN), V = normalize(uCam - vW);
+  // [vague 2] des mégarides sur le désert proche (λ ≈ 2,4 m, gauchies), qui s'effacent quand elles deviennent plus fines qu'un pixel :
+  // sous le ciel clair, le plat entre le champ et les cordons n'est plus une nappe uniforme
+  {
+    vec2 P = vW.xz;
+    float g = texture(uBruit, P / 70.).r * 7. + texture(uBruit, P / 23.).g * 1.6;
+    float ph = (P.x + g) * 2.618;                                  // 2π / 2,4 m
+    float aa = 1. - smoothstep(.25, .9, fwidth(ph));
+    float amp = .16 * aa * (.55 + .45 * texture(uBruit, P / 41.).b);
+    float dr = cos(ph) + .35 * cos(2. * ph + 1.3);
+    n = normalize(n + vec3(-dr * amp, 0., -dr * amp * .25));
+  }
   vec3 alb = mix(uBed, palette(.55), .6) * (.9 + .2 * vnoise(vW.xz * .3));
   float dif = clamp((dot(n, uSun) + .08) / 1.08, 0., 1.);
   float self = smoothstep(-.05, .25, dot(n, uSun));               // les faces à l'ombre de leur propre crête
   vec3 col = alb * uSunCol * dif * self + alb * mix(uSkyLo, uSkyHi, .5 + .5 * n.y) * .9 + alb * uBounce * (1. - .5 * n.y);
   float dist = length(uCam - vW);
-  col = voile(col, -V, dist);
+  col = voileF(col, -V, dist);
   o = vec4(col, dist);
 }`;
 
   /* ───────── CIEL ───────── */
-  const FS_CIEL = TETE + OUTILS + SCENE + `
+  const FS_CIEL = TETE + OUTILS + SCENE + CIEL_F + `
 in vec2 vUv; uniform mat4 uIVP; out vec4 o;
 void main(){
   vec4 a = uIVP * vec4(vUv * 2. - 1., -1., 1.), b = uIVP * vec4(vUv * 2. - 1., 1., 1.);
   vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
+#ifndef ARCHIPEL
+  if (uCielK > 0.) { o = vec4(texture(uCielT, vUv).rgb, 400.); return; }      // [vague 2] le ciel de Nimbus
+#endif
   vec3 c = ciel(d, true);
 #ifdef ARCHIPEL
   {
@@ -627,7 +657,7 @@ void main(){
   /* ───────── COMPO : image + air + halo, profondeur de champ douce, film ───────── */
   const FS_COMPO = TETE + OUTILS + `
 in vec2 vUv;
-uniform sampler2D uScene, uAir, uBl, uFlou; uniform vec2 uRes; uniform float uExpo, uBloom, uVig, uTime, uFocus, uDofK;
+uniform sampler2D uScene, uAir, uBl, uFlou; uniform vec2 uRes; uniform float uExpo, uBloom, uVig, uTime, uFocus, uDofK, uNuit;
 out vec4 o;
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 void main(){
@@ -638,6 +668,8 @@ void main(){
   col = mix(col, texture(uFlou, vUv).rgb, smoothstep(.15, 1., coc) * .85);
   col += texture(uBl, vUv).rgb * uBloom;
   col = aces(col * uExpo);
+  // [vague 2] la nuit sous le ciel de Nimbus : le sable perd ses couleurs vers le bleu (vision de nuit), le ciel garde les siennes
+  if (uNuit > 0.){ float l = dot(col, vec3(.2126, .7152, .0722)); col = mix(col, l * vec3(.78, .9, 1.16), uNuit * .6 * (1. - smoothstep(150., 390., s.a))); }
   vec2 d = vUv - .5; d.x *= uRes.x / uRes.y;
   col *= mix(1., clamp(1. - dot(d, d) * .55, 0., 1.), uVig);
   col = pow(col, vec3(1. / 2.2));

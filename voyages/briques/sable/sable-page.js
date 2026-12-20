@@ -94,7 +94,7 @@
     const phase = lu.nom + ', ' + Math.round(lu.fraction * 100) + ' % éclairée, ' + (lu.alt > -0.8 ? 'à ' + Math.round(lu.alt) + '° vers le ' + dir(lu.az) : 'sous l’horizon' + (C.leve ? ' (lever à ' + H(C.leve) + ')' : ''));
     if (r.scene === 'archipel') return (r.lunea === 'origine' ? 'Lune d’origine. ' : '') + 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + phase + '.';
     if (r.lumiere !== 'reelle') return 'Pour l’heure de l’appareil, choisis « à l’heure » : ' + C.regime + ', Soleil à ' + Math.round(so.alt) + '°.';
-    return 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + C.regime + '. Soleil à ' + Math.round(so.alt) + '° vers le ' + dir(so.az) + '. Lune : ' + phase + '. Les hauteurs sont adoucies pour garder une belle lumière.';
+    return 'Ciel du ' + C.lieu + ' à l’heure de l’appareil : ' + C.regime + '. Soleil à ' + Math.round(so.alt) + '° vers le ' + dir(so.az) + '. Lune : ' + phase + '. Le ciel est celui de Nimbus, à la même heure ; la hauteur du Soleil sur les dunes est adoucie au-dessus de 12° pour garder les ombres longues.';
   }
   function montrer() {
     const S = SCENES[r.scene];

@@ -39,7 +39,9 @@
           d[i] = t; t *= -0.62;
         }
       });
-      maitre = gain(0); maitre.connect(c.destination);
+      // [vague 3] la sortie commune (briques/son/sortie.js), réglages neutres ; ajustement −0,85 dB = le gain de rattrapage du compresseur
+      // au repos : niveau inchangé (mesuré hors ligne, écart ≤ 0,1 dB), mais plus aucun échantillon au-delà de −0,3 dBFS
+      maitre = gain(0); maitre.connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(c, { reglages: { ajustement: -0.85 } }).entree : c.destination);
       filetF = biquad('highpass', 1800, 0.5); filetG = gain(0); boucle(grains, filetF, filetG);
       couleeF = biquad('lowpass', 260, 0.8); couleeG = gain(0); boucle(brun, couleeF, couleeG);
       const fr = biquad('bandpass', 900, 0.6); froisG = gain(0); boucle(grains, fr, froisG);

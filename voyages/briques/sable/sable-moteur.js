@@ -25,6 +25,8 @@
     dunes: {
       titre: 'Dune vivante', pal: ['#E4B98C', '#D79E62', '#D99C84', '#C27A50', '#E2C6A2'], bed: '#C9996A', loin: true, glow: [0, 0, 0],
       cam: { large: { pos: [0.35, 2.35, 6.9], vise: [0, 0.12, -0.8], fov: 32, derive: [0.2, 0.06] }, haut: { pos: [6.4, 3.3, 1.6], vise: [-0.9, 0.15, -0.5], fov: 46, derive: [0.1, 0.05], cote: true } },
+      // [vague 2] sous le ciel de Nimbus : le regard se relève pour lui laisser le haut de l'image (un cinquième environ)
+      camCiel: { large: { pos: [0.35, 2.35, 6.9], vise: [0, 0.85, -0.8], fov: 36, derive: [0.2, 0.06] }, haut: { pos: [6.4, 3.3, 1.6], vise: [-0.9, 0.98, -0.5], fov: 50, derive: [0.1, 0.05], cote: true } },
     },
     archipel: {
       titre: 'Archipel', pal: ['#E6D8C0', '#D2B48C', '#C4A2B8', '#9FB0C8', '#E0C8A4'], bed: '#5E5868', loin: false, glow: mul([1.0, 0.45, 0.16], 0.3), mist: mul([1.0, 0.55, 0.3], 0.07),
@@ -224,6 +226,44 @@
     const lierBruit = (P) => { if (P.u.uBruit) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tBruit); gl.uniform1i(P.u.uBruit, 6); } };
     const RS = window.SABLE_SUSPENDU_RENDU ? window.SABLE_SUSPENDU_RENDU.creer(gl, { G, prog, tex, lineaire, uScene: (P, s) => uScene(P, s), lierBruit }) : null;
 
+    /* ───── [vague 2] le ciel de Nimbus derrière les Dunes (briques/ciel/ciel-gl.js, sur le socle briques/gl/gl.js) ─────
+       Le même contexte WebGL que le sable : VGL.creer() sur ce canevas rend le contexte déjà ouvert. La garde de contexte reste
+       celle du sable (une seule bulle « l'image se reconstruit ») ; le socle suit la perte et le retour de son côté, et le ciel
+       est recréé avec le rendu. Le ciel est rendu en lumière linéaire (uCielT), puis passe par le halo et le tirage du sable. */
+    let VC = null, CS = null, tCiel = null, tMes = null;
+    if (window.VGL && window.CIEL && window.CIEL_REEL && window.CIEL_REEL.etatCiel) {
+      try {
+        VC = canvas.__vgl || null;
+        if (!VC) {
+          const g = window.SOCLE && window.SOCLE.gardeGL;
+          if (g) window.SOCLE.gardeGL = null;
+          try { VC = window.VGL.creer(canvas, { nom: 'sable ciel' }); } finally { if (g) window.SOCLE.gardeGL = g; }
+          canvas.__vgl = VC;
+        }
+        if (VC) { CS = window.CIEL.creer(VC); tMes = VC.cible(8, 8, { format: 'rgba32f' }); }
+      } catch (e) { console.warn('sable : ciel indisponible', e); CS = null; }
+    }
+    // ce que le ciel envoie au sable, lu dans le ciel lui-même (lumière linéaire, exposition 1) : le zénith, l'horizon côté
+    // Soleil et à l'opposé, le disque du Soleil (relevé à 1,2° s'il est couché, pour garder sa teinte au crépuscule)
+    function mesurerCiel(e) {
+      if (!CS || !tMes || VC.perdu || tMes.format !== 'rgba32f') return null;
+      const deg = 180 / Math.PI, az = Math.atan2(e.soleil[0], -e.soleil[2]) * deg, alt = Math.asin(Math.max(-1, Math.min(1, e.soleil[1]))) * deg;
+      const moy = (ee, o) => {
+        CS.rendre(tMes, ee, Object.assign({ expo: 1, hdr: true, temps: 0, etoiles: 0, turbidite: o.turbidite }, o));
+        const px = VC.lire(tMes), c = [0, 0, 0], n = px.length / 4;
+        for (let i = 0; i < px.length; i += 4) { c[0] += px[i]; c[1] += px[i + 1]; c[2] += px[i + 2]; }
+        return c.map((x) => x / n);
+      };
+      const tb = e.turbidite;
+      const Z = moy(e, { lacet: az, tangage: 89, champ: 30, turbidite: tb });
+      const Hs = moy(e, { lacet: az, tangage: 4, champ: 6, turbidite: tb });
+      const Ha = moy(e, { lacet: az + 180, tangage: 4, champ: 6, turbidite: tb });
+      const hs = Math.max(alt, 1.2) / deg, es = Object.assign({}, e, { soleil: [e.soleil[0] / Math.max(1e-6, Math.hypot(e.soleil[0], e.soleil[2])) * Math.cos(hs), Math.sin(hs), e.soleil[2] / Math.max(1e-6, Math.hypot(e.soleil[0], e.soleil[2])) * Math.cos(hs)] });
+      const D = moy(es, { lacet: az, tangage: hs * deg, champ: 0.2, turbidite: tb });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { Z, Hs, Ha, soleil: D.map((x) => x / 23), alt };
+    }
+
     let W = 1, H = 1, cible = null;
     function tailles(w, h) {
       if (cible && w === W && h === H) return;
@@ -246,6 +286,7 @@
         if (bw <= 8 || bh <= 8) break;
       }
       cible = { textures, fbos, prof, tS, fS, tAir, fAir, aw, ah, bas, haut };
+      if (CS) { if (tCiel) VC.liberer(tCiel); tCiel = VC.cible(w, h, { format: 'rgba16f' }); }
     }
 
     let courant = 0, aRecu = false;
@@ -274,6 +315,11 @@
       if (u.uMer) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, IMGS.mer); gl.uniform1i(u.uMer, 9); gl.uniform1f(u.uMerK, IMGS.merOk && s.images !== false ? 1 : 0); }
       if (u.uBronze) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, IMGS.bronze); gl.uniform1i(u.uBronze, 10); gl.uniform1f(u.uBronzeK, IMGS.bronzeOk && s.images !== false ? 1 : 0); }
       if (u.uErg) { gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, IMGS.erg); gl.uniform1i(u.uErg, 11); gl.uniform1f(u.uErgK, IMGS.ergOk && s.images !== false ? 1 : 0); }
+      if (u.uCielK) {       // [vague 2] le ciel de Nimbus (rendu au début de l'image)
+        const ok = !!(s.ciel && tCiel && CS);
+        gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, ok ? tCiel.t : null); gl.uniform1i(u.uCielT, 12);
+        gl.uniform1f(u.uCielK, ok ? 1 : 0); gl.uniform2f(u.uPixC, 1 / W, 1 / H);
+      }
       if (u.uPal) gl.uniform3fv(u.uPal, s.pal); if (u.uBed) gl.uniform3fv(u.uBed, s.bed);
       if (u.uCam) gl.uniform3fv(u.uCam, s.cam); if (u.uTime) gl.uniform1f(u.uTime, s.t);
       if (u.uScene) gl.uniform1f(u.uScene, s.scene === 'archipel' ? 1 : 0);
@@ -302,6 +348,11 @@
       s.W = W; s.H = H;
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
       if (susp) { dessinerSuspendu(s); return; }
+      // 0. [vague 2] le ciel de Nimbus, avec la caméra des Dunes
+      if (s.ciel && CS && tCiel && !VC.perdu && !sans.has('ciel')) {
+        CS.rendre(tCiel, s.ciel.e, s.ciel.o);
+        gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false);
+      }
       // 1. le relief
       gl.bindFramebuffer(gl.FRAMEBUFFER, fRel); gl.viewport(0, 0, NX, NZ);
       let P = progs.relief; gl.useProgram(P.p); gl.bindVertexArray(vaoV);
@@ -372,7 +423,7 @@
       lier(0, cible.tS); lier(1, cible.tAir); lier(2, petit.t); lier(3, cible.bas[1] ? cible.bas[1].t : cible.bas[0].t);
       gl.uniform1i(P.u.uScene, 0); gl.uniform1i(P.u.uAir, 1); gl.uniform1i(P.u.uBl, 2); gl.uniform1i(P.u.uFlou, 3);
       gl.uniform2f(P.u.uRes, W, H); gl.uniform1f(P.u.uExpo, s.expo); gl.uniform1f(P.u.uBloom, s.halo / cible.bas.length); gl.uniform1f(P.u.uVig, 1);
-      gl.uniform1f(P.u.uTime, s.t); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDofK, s.dof);
+      gl.uniform1f(P.u.uTime, s.t); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDofK, s.dof); gl.uniform1f(P.u.uNuit, s.ciel && CS ? CS.nuit(s.ciel.e) : 0);
       if (!sans.has('compo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     // l'Archipel suspendu : plateaux, métal, vitrine, ciel, grains, verre ; puis l'air, le halo et la composition communs
@@ -422,11 +473,11 @@
       lier(0, cible.tS); lier(1, cible.tAir); lier(2, petit.t); lier(3, cible.bas[1] ? cible.bas[1].t : cible.bas[0].t);
       gl.uniform1i(P.u.uScene, 0); gl.uniform1i(P.u.uAir, 1); gl.uniform1i(P.u.uBl, 2); gl.uniform1i(P.u.uFlou, 3);
       gl.uniform2f(P.u.uRes, W, H); gl.uniform1f(P.u.uExpo, s.expo); gl.uniform1f(P.u.uBloom, s.halo / cible.bas.length); gl.uniform1f(P.u.uVig, 1);
-      gl.uniform1f(P.u.uTime, s.t); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDofK, s.dof);
+      gl.uniform1f(P.u.uTime, s.t); gl.uniform1f(P.u.uFocus, s.focus); gl.uniform1f(P.u.uDofK, s.dof); gl.uniform1f(P.u.uNuit, s.ciel && CS ? CS.nuit(s.ciel.e) : 0);
       if (!sans.has('compo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function lire() { const px = new Uint8Array(4 * W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { px, W, H }; }
-    return { gl, champ, dessiner, lire, oublier() { aRecu = false; nG = 0; if (RS) RS.oublier(); }, get suspendu() { return !!RS; }, get lineaire() { return lineaire; }, perdu: () => gl.isContextLost() };
+    return { gl, champ, dessiner, lire, mesurerCiel, get ciel() { return CS; }, oublier() { aRecu = false; nG = 0; if (RS) RS.oublier(); }, get suspendu() { return !!RS; }, get lineaire() { return lineaire; }, perdu: () => gl.isContextLost() };
   }
 
   /* ═══════════════════ le moteur ═══════════════════ */
@@ -496,6 +547,15 @@
 
     // taille et caméra
     let qualite = cfg.qualite, juges = 0, baisses = 0, ips = 60, avant = 0;
+    // [vague 3] le juge commun (briques/qualite/qualite.js) : il baisse ET remonte, mesuré sur la durée réelle des images, avec une
+    // mémoire par appareil. Les niveaux restent ceux du sable (la définition : 1, puis les deux paliers d'origine 0,8 et 0,64) ;
+    // tout en bas, la brique baisse encore la définition jusqu'à ×0,8. Sous automate, pas de jugement (images comparables),
+    // sauf avec ?qualite=essai.
+    const NIV_Q = { eco: 0.64, normal: 0.8, beau: 1 };
+    const jugeQ = !automate || /qualite=essai/.test(location.search);
+    const Q = window.QUALITE && rendu ? window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-sable', depart: jugeQ ? 'auto' : 'beau', echelleMin: 0.8,
+      surChange() { qualite = cfg.qualite * NIV_Q[Q.niveau] * Q.echelle; taille(); } }) : null;
+    if (Q) qualite = cfg.qualite * NIV_Q[Q.niveau] * Q.echelle;
     let dpr = 1, cssW = 1, cssH = 1;
     function taille() {
       cssW = Math.max(1, hote.clientWidth || innerWidth); cssH = Math.max(1, hote.clientHeight || innerHeight);
@@ -507,6 +567,7 @@
     const ro = window.ResizeObserver ? new ResizeObserver(taille) : null;
     if (ro) ro.observe(hote); else addEventListener('resize', taille);
 
+    let camFwd = [0, 0, -1];
     let VP = null, IVP = null, camPos = [0, 0, 0], regX = 0, focus = 8, fovCourant = 0.6, coteX = false;
     // l'Archipel suspendu : la pile entière en portrait ; en paysage, un cadre plus serré qui glisse vers ce qui se tend
     let viseY = 1.0, interet = 1.0;
@@ -539,7 +600,7 @@
     }
     function camera(t) {
       if (cfg.scene === 'archipel' && SU) return cameraSuspendu(t);
-      const S = SCENES[cfg.scene], portrait = cssW < cssH * 0.95, C = portrait ? S.cam.haut : S.cam.large;
+      const S = SCENES[cfg.scene], portrait = cssW < cssH * 0.95, CC = (rendu && rendu.ciel && S.camCiel) || S.cam, C = portrait ? CC.haut : CC.large;
       const src = derniere ? derniere.filet : [0, 0, 7, 0, 0, 0];
       regX += (src[0] * 0.45 - regX) * 0.006;
       const asp = cssW / cssH;
@@ -551,6 +612,7 @@
       const vise = [C.vise[0] + regX * 0.5 * k + Math.sin(t * 0.027) * C.derive[0] * 0.7 * k, C.vise[1], C.vise[2] + Math.sin(t * 0.027) * C.derive[0] * 0.7 * dz];
       const V = regard(camPos, vise), Pm = persp(fov, asp, 0.05, 300);
       VP = mult(Pm, V); IVP = inv(VP); fovCourant = fov;
+      camFwd = nrm([vise[0] - camPos[0], vise[1] - camPos[1], vise[2] - camPos[2]]);
       const fd = Math.hypot(camPos[0] - src[0], camPos[1] - (src[3] + 0.4), camPos[2] - src[1]);
       focus += (fd - focus) * 0.03;
       return { fov };
@@ -787,8 +849,12 @@
     const CR = window.CIEL_REEL, rad = Math.PI / 180;
     const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const mixV = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
-    let cielE = null, cielT = -1e9, cielL = null;
-    function etatCiel() { const t = performance.now(); if (!cielE || t - cielT > 10000) { cielT = t; cielE = CR ? CR.etat() : null; cielL = null; } return cielE; }
+    let cielE = null, cielT = -1e9, cielL = null, cielEC = null;
+    function etatCiel() {
+      const t = performance.now();
+      if (!cielE || t - cielT > 10000) { cielT = t; cielE = CR ? CR.etat() : null; cielEC = cielE && CR.etatCiel ? CR.etatCiel(cielE.date) : null; cielL = null; }
+      return cielE;
+    }
     function dirDe(az, h) {       // x à droite, y en haut, la caméra regarde vers −z ; theta : −39° (à gauche) … +39° (à droite)
       const th = 39 * Math.max(-1, Math.min(1, (180 - az) / 60)) * rad, c = Math.cos(h * rad);
       return [Math.sin(th) * c, Math.sin(h * rad), -Math.cos(th) * c];
@@ -811,6 +877,66 @@
         fogK: N.fogK + (R.fogK + (J.fogK - R.fogK) * w - N.fogK) * wd, haze: N.haze + (R.haze + (J.haze - R.haze) * w - N.haze) * wd,
         expo: N.expo * (1 + 0.25 * (1 - kL)) + (R.expo + (J.expo - R.expo) * w - N.expo) * wd,
       };
+    }
+    /* ───── [vague 2] les Dunes sous le ciel de Nimbus ─────
+       Le monde des Dunes tourne d'un cap psi (cap de la direction −z du monde) : la caméra regarde le ciel réel, et le Soleil
+       (la Lune la nuit) tombe là où le cadrage le voulait (±39°, jamais derrière la caméra). La lumière n'est plus inventée :
+       couleur du Soleil, ciel, horizon et rebond sont lus dans le ciel lui-même (mesurerCiel). La hauteur de la lumière est celle
+       du Soleil jusqu'à 12°, puis s'infléchit vers 25° (les ombres longues des Dunes, sans midi plat ; le Soleil n'est dans le
+       cadre que bas sur l'horizon, où les deux hauteurs se confondent) ; couché, il éclaire encore à ras quelques minutes.
+       Couchant, rasante et lune gardent leur lumière d'origine et reçoivent un ciel accordé (Soleil bas, plus haut, nuit lunaire). */
+    const thetaDe = (az) => 39 * Math.max(-1, Math.min(1, (180 - az) / 60));
+    let psi = null;
+    const versMonde = (v) => { const a = Math.atan2(v[0], -v[2]) - (psi || 0) * rad, r = Math.hypot(v[0], v[2]); return [r * Math.sin(a), v[1], -r * Math.cos(a)]; };
+    const dirCiel = (az, alt) => CR.direction(az, alt);
+    const TURB = 1.25;            // l'air du désert : un peu plus d'aérosols que Nimbus (horizon plus laiteux, couchant plus chaud)
+    const PRESETS_CIEL = {         // ciel accordé aux lumières d'origine : hauteur du Soleil dans le ciel, cap où tombe la lumière
+      couchant: { alt: 1.5, az: 245 }, rasante: { alt: 6.5, az: 232 }, lune: { lune: true, az: 150 },
+    };
+    function lumiereDunesCiel(E, EC) {
+      const so = E.soleil, lu = E.lune, N = LUMIERES.lune;
+      const preset = cfg.lumiere !== 'reelle' ? (LUMIERES[cfg.lumiere] || LUMIERES.couchant) : null;
+      let e = EC, psiC, sunSky = null, L;
+      if (preset) {
+        const pc = PRESETS_CIEL[cfg.lumiere] || PRESETS_CIEL.couchant, sp = preset.sun;
+        const th = Math.atan2(sp[0], -sp[2]) / rad, altL = Math.asin(sp[1]) / rad;
+        psiC = pc.az - th;
+        if (pc.lune) {
+          const m = dirCiel(pc.az, altL), sn = dirCiel(pc.az + 180 + 28, -26);
+          e = Object.assign({}, EC, { lune: m, soleil: sn, fraction: 0.88, ombre: null, soleilVisible: 1 });
+        } else e = Object.assign({}, EC, { soleil: dirCiel(pc.az, pc.alt), ombre: null, soleilVisible: 1 });
+        L = Object.assign({}, preset);
+      } else {
+        const lunaire = so.alt < -6, vL = lisse(-0.8, 6, lu.alt);
+        const ref = lunaire && vL > 0 ? lu : so;
+        psiC = ref.az - thetaDe(ref.az);
+        const base = lumiereDunes(E);
+        const M = rendu && rendu.mesurerCiel(Object.assign({}, EC, { turbidite: TURB }));
+        if (!M) return null;
+        const wd = lisse(-9, -3, so.alt), dayK = lisse(-4, 1, so.alt);
+        const hS = so.alt >= 12 ? 12 + 13 * (1 - Math.exp(-(so.alt - 12) / 13)) : so.alt >= 0 ? 4 + so.alt * 8 / 12 : Math.max(1.5, 4 + so.alt * 0.6);
+        const hL = Math.max(8, lu.alt < 30 ? lu.alt : 30 + 10 * (1 - Math.exp(-(lu.alt - 30) / 10)));
+        sunSky = lunaire ? (vL > 0 ? dirCiel(lu.az, hL) : null) : dirCiel(so.az, hS);
+        const KS = 3.3, kE = rendu.ciel.exposition(EC, 0, 10, 0) / 0.95;      // le ciel vu à l'exposition des Dunes
+        // l'éclat du Soleil bas est relevé (racine de sa luminance) : le couchant garde sa teinte vraie sans éteindre les Dunes
+        const lumS = Math.max(1e-3, 0.2126 * M.soleil[0] + 0.7152 * M.soleil[1] + 0.0722 * M.soleil[2]);
+        const sunJ = M.soleil.map((x) => x * KS * dayK / Math.sqrt(lumS));
+        const amb = { skyHi: M.Z.map((x) => x * kE * 0.58 * (1 + 0.9 * (1 - lisse(2, 12, so.alt)))), hor: M.Hs.map((x) => x * kE * 0.7), skyLo: M.Ha.map((x, i) => (x * 0.09 + M.Hs[i] * 0.16 * (1 - lisse(3, 16, so.alt))) * kE + sunJ[i] * [0.014, 0.009, 0.006][i]) };     // Soleil bas : les ombres reçoivent la lueur de l'horizon
+        amb.bounce = sunJ.map((x, i) => x * [0.03, 0.021, 0.016][i]);
+        L = Object.assign({}, base, {
+          sunCol: lunaire ? base.sunCol.map((x, i) => x * [0.66, 0.74, 0.86][i]) : sunJ,
+          skyHi: mixV(N.skyHi, amb.skyHi, wd), skyLo: mixV(N.skyLo, amb.skyLo, wd), hor: mixV(N.hor, amb.hor, wd), bounce: mixV(N.bounce, amb.bounce, wd),
+          expo: 0.86 + (0.95 - 0.07 * lisse(8, 25, so.alt) - 0.86) * wd,        // la nuit sous le ciel de Nimbus : plus sombre que la nuit d'origine (1,35), toujours lisible
+        });
+        if (!sunSky) L.sun = N.sun;
+        L.mesure = M;
+      }
+      L.fogK = (L.fogK || 0.026) * 0.28;
+      L.haze = (L.haze || 1) * 0.65;               // un voile plus léger : le relief lointain se lit, l'horizon reste laiteux
+      L.sunSky = sunSky || (preset ? null : null);
+      L.cielE = e; L.psi = psiC;
+      if (preset) L.psiFixe = true;
+      return L;
     }
     function lumiereArchipel(E) {
       const A = SCENES.archipel.lumiere, lu = E.lune, vL = lisse(-0.8, 6, lu.alt);
@@ -852,10 +978,30 @@
       return { d, c };
     }
     function cielDuMoment() {
+      if (cfg.scene === 'dunes' && rendu && rendu.ciel && CR && CR.etatCiel) {
+        const E = etatCiel();
+        if (E && cielEC) {
+          if (!cielL || cielL.scene !== 'dunes' || cielL.lum !== cfg.lumiere) { const Lc = lumiereDunesCiel(E, cielEC); if (Lc) cielL = { scene: 'dunes', lum: cfg.lumiere, L: Lc }; }
+          if (cielL && cielL.L.cielE) {
+            const L = cielL.L;
+            if (psi === null || L.psiFixe) psi = L.psi;
+            else { const d = ((L.psi - psi) % 360 + 540) % 360 - 180; psi += Math.max(-0.05, Math.min(0.05, d)); }   // le ciel ne tourne jamais d'un coup
+            if (L.sunSky) L.sun = nrm(versMonde(L.sunSky));
+            if (automate) window.__sableCiel = { L, psi };      // pour les essais
+            return { L, lune: null, planetes: null, cielE: L.cielE };
+          }
+        }
+      }
       const E = (cfg.scene === 'archipel' ? cfg.lunea !== 'origine' : cfg.lumiere === 'reelle') ? etatCiel() : null;
       if (!E) return { L: cfg.scene === 'archipel' ? SCENES.archipel.lumiere : LUMIERES[cfg.lumiere] || LUMIERES.couchant, lune: null };
       if (!cielL || cielL.scene !== cfg.scene) cielL = { scene: cfg.scene, L: cfg.scene === 'archipel' ? lumiereArchipel(E) : lumiereDunes(E) };
       return { L: cielL.L, lune: cfg.scene === 'archipel' ? lunePlacee(E) : null, planetes: cfg.scene === 'archipel' ? planetesPlacees(E) : null };
+    }
+    // [vague 2] la caméra des Dunes dans le repère du ciel (x est, y zénith, z sud) ; l'exposition de Nimbus, ramenée à celle des Dunes
+    function optionsCiel(e, expo) {
+      const lacet = Math.atan2(camFwd[0], -camFwd[2]) / rad + psi, tangage = Math.asin(Math.max(-1, Math.min(1, camFwd[1]))) / rad;
+      const k = rendu.ciel.exposition(e, lacet, tangage, 0) / expo;
+      return { e, o: { lacet, tangage, champ: fovCourant / rad, temps: tAff, turbidite: TURB, expo: k, hdr: true } };
     }
     // la boucle d'affichage
     let tAff = 0, dernierT = performance.now();
@@ -884,11 +1030,13 @@
           filet: [f[0], f[1], f[3], f[4]], curseur: cu, curCol: COUL_OUTIL[cfg.outil] || COUL_OUTIL.sculpter, curseurPl: cu, curK,
           focus, expo: L.expo, halo: 0.1 * cfg.halo, air: cfg.poussiere, poussiere: 0.4 + 0.6 * cfg.poussiere, dof: 2.2 * cfg.profondeur, dofGrain: 0.9 * cfg.profondeur,
           loin: S.loin, eclats: cfg.eclats, px: 1 / (2 * Math.tan(fovCourant / 2)), coteX: coteX,
+          ciel: ciel.cielE ? optionsCiel(ciel.cielE, L.expo) : null,
         });
       } else if (repli) repli.dessiner(derniere, cfg, mix);
       if (photoAttente) { const ok = photoAttente; photoAttente = null; ok(copieToile()); }
       // baisse de définition : tôt, au plus deux fois, jamais sous automate
-      if (!automate && baisses < BAISSES && rendu) {
+      if (Q) { if (jugeQ) Q.image(); }
+      else if (!automate && baisses < BAISSES && rendu) {
         juges++;
         if (juges > JUGE && now - avant > 1500) { avant = now; if (ips < LENT) { qualite *= BAISSE; baisses++; taille(); } juges = 0; }
       }
@@ -920,7 +1068,7 @@
       action(nom) { run.envoyer({ type: 'action', nom }); },
       avance(pas) { run.envoyer({ type: 'avance', pas }); },
       etat() {
-        return { ips, recu, qualite, gen, scene: cfg.scene, t: derniere ? derniere.t : 0, stats: derniere ? derniere.stats : null, ng: derniere ? derniere.ng : 0,
+        return { ips, recu, qualite, niveau: Q ? Q.niveau : null, echelleQ: Q ? Q.echelle : 1, gen, scene: cfg.scene, t: derniere ? derniere.t : 0, stats: derniere ? derniere.stats : null, ng: derniere ? derniere.ng : 0,
           lineaire: rendu ? rendu.lineaire : false, dansLaPage: run.dansLaPage, focus, ecart };
       },
       // [Lot 5] ce que dit le ciel de la page : Soleil et Lune réels, et le régime de lumière retenu pour les Dunes

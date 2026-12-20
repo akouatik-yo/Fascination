@@ -272,3 +272,26 @@ Sources touchées : `sable-glsl.js`, `sable-moteur.js`, `ciel-reel.js` (réécri
 - `sable-autonome.html` : **676 802 → 828 859 octets (+152 Ko)** : Astronomy Engine +116 Ko, carte de la Lune +47 Ko, code +3 Ko, moins SunCalc (19 Ko).
 - Chromium sans tête (SwiftShader), fichier autonome, 390 × 844 et 1280 × 800 : Dunes et Archipel avec `?date=2028-03-28T22:30:00+02:00` (Vénus, Jupiter, croissant) : **zéro erreur ou avertissement console, zéro requête réseau**. Captures avant / après : `apports-asteria/captures/` du bloc-notes (hors dépôt).
 - Non vérifié : la cadence sur tablette ; l'orientation de la face lunaire dans l'hémisphère sud.
+
+## Plan croisé, vagues 2 et 3 (20/12/2026) : le ciel de Nimbus, la sortie son commune, le juge de qualité commun
+
+Sources touchées : `sable-glsl.js`, `sable-moteur.js`, `sable-son.js`, `sable-page.js`, `index.html` ; retirés (doublons des briques) : `astronomy.min.js`, `lune-carte.js`, `ciel-reel.js`, `LICENCE-astronomy-engine-MIT.txt`, désormais lus dans `../ciel/` (mêmes octets, `ciel-reel.js` en est la version augmentée) ; nouveaux chargements : `../gl/gl.js`, `../ciel/ciel-gl.js`, `../qualite/qualite.js`, `../son/sortie.js`. Avant/après : bloc-notes `croise/v2/Y/`.
+
+### Le ciel des Dunes (vague 2, n° 8)
+- **Le voile beige est remplacé par le ciel de Nimbus** (brique `ciel`, `CIEL.creer` sur le même contexte WebGL : `VGL.creer` sur ce canevas rend le contexte déjà ouvert ; une seule garde de perte de contexte, celle du sable). Rendu en lumière linéaire à la définition de l'image, avec la caméra des Dunes, au début de chaque image ; il passe ensuite par le halo, la profondeur de champ et le tirage du sable (ACES), comme le reste. Soleil, Lune (carte, phase, libration), étoiles et planètes réels, à l'heure de l'appareil.
+- **Le regard se relève** (préréglages `camCiel`, utilisés seulement quand le ciel est là) : le ciel occupe le haut de l'image (un cinquième environ) ; sans la brique, l'ancien cadrage.
+- **Orientation** : le monde des Dunes tourne d'un cap `psi` pour que le Soleil (la Lune la nuit) tombe où le cadrage le voulait (±39°, jamais derrière la caméra) ; le ciel ne tourne jamais d'un coup (3° par seconde au plus, par exemple au passage du jour à la nuit lunaire).
+- **La lumière est lue dans le ciel** (`mesurerCiel`, toutes les 10 s : quatre petits rendus 8 × 8 en flottants, zénith, horizon côté Soleil et à l'opposé, disque du Soleil) : couleur du Soleil (racine de sa luminance pour que le couchant garde sa teinte sans éteindre les Dunes), ciel des faces tournées vers le haut, horizon, ombres qui reçoivent la lueur de l'horizon quand le Soleil est bas, rebond chaud. La nuit garde la lumière de lune d'origine, un peu plus bleue et moins exposée (0,86 au lieu de 1,35) ; une vision de nuit désature le sable vers le bleu sans toucher au ciel (`uNuit`, dans la composition).
+- **Hauteur de la lumière** : celle du Soleil vrai jusqu'à 12° (relevée à 4° au ras de l'horizon), puis infléchie vers 25° (les ombres longues sans midi plat) ; le Soleil n'est dans le cadre que bas sur l'horizon, où les deux hauteurs se confondent ; couché, il éclaire encore à ras quelques minutes (jusqu'à −4°).
+- **Le voile** prend la couleur du ciel de Nimbus à l'horizon dans la même direction (`voileF`, lue dans le rendu du ciel au même pixel : sous l'horizon, la brique rend la couleur de l'horizon) ; deux fois et demie moins dense ; le bout du désert lointain (42 à 84 m) s'y fond. Le désert proche reçoit des **mégarides** (λ ≈ 2,4 m, gauchies, effacées sous le pixel) : le plat entre le champ et les cordons n'est plus une nappe uniforme. Air du désert : turbidité 1,25.
+- **Couchant, rasante, lune** gardent leur lumière d'origine et reçoivent un ciel accordé (Soleil à 1,5°, à 6,5°, nuit avec une Lune gibbeuse à la place de la lumière).
+- Coût : un passage plein écran de plus (le ciel), sous SwiftShader 390 × 844 sans écart mesurable sur la cadence (bruit de mesure ±30 %). Non mesuré sur tablette.
+
+### Son (vague 3)
+- `sable-son.js` passe par `SORTIE_AUDIO` (réglages neutres, ajustement −0,85 dB, le rattrapage du compresseur au repos). Mesure hors ligne (bruit rose et sinus de −30 à −4 dB) : **écart ≤ 0,05 dB** tant que le son direct ne dépasse pas 0 dBFS ; au-delà, le limiteur coupe ce qui aurait écrêté (crête +3,8 → −0,6 dBFS, −1,1 dB efficace). Le son n'a pas été écouté.
+
+### Qualité (vague 3)
+- Le juge d'origine (baisse tôt, au plus deux fois, jamais de remontée) est remplacé par `QUALITE` (baisse **et** remonte, mémoire par appareil). Niveaux du sable : définition 1 (beau), 0,8 (normal), 0,64 (éco), puis la brique baisse encore jusqu'à ×0,8. Départ prudent sur téléphone (normal). Sous automate, pas de jugement (`?qualite=essai` le force) : vu descendre de normal à éco puis ×0,8 sous SwiftShader (11 i/s).
+
+### Vérifié
+- Chromium sans tête (SwiftShader), autonome, 390 × 844 et 1280 × 800 : Dunes aux quatre lumières (`?date=2026-12-20T09:25`, `12:45`, `16:45`, `21:30`), les trois préréglages, Archipel, réglages, photo, geste : 0 erreur, 0 requête réseau ; perte de contexte forcée puis retour : le ciel revient.

@@ -6,7 +6,7 @@
   const garder = () => { try { localStorage.setItem('voyages-lave', JSON.stringify(memo)); } catch (e) { /* rien */ } };
   const r = Object.assign({ scene: 'lampe', palette: 'astro', cadrage: 'entiere', vue: 'cire', definition: 'fin', puissance: 1, vitesse: 1, decor: true, outil: 'remuer' }, memo);
 
-  const m = window.LAVE.creer($('scene'), Object.assign({}, r, { quandPret: () => { $('attente').style.opacity = 0; } }));
+  const m = window.LAVE.creer($('scene'), Object.assign({}, r, { banc: /[?&]banc\b/.test(location.search), quandPret: () => { $('attente').style.opacity = 0; } }));
   window.__lave = m; // pour les essais
 
   /* les scènes (le titre, ce que dit le lecteur d'écran, le réglage de la chaleur) */

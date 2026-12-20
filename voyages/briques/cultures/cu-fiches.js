@@ -26,13 +26,14 @@
   const NOTIONS = {
     bacteries: { nom: 'Des bactéries à l’œil nu', groupe: G.notion, station: 'bacteries', image: 'images/cellules/gel-sang.webp', refs: ['microbio2', 'microbio', 'antibio', 'inrs'],
       html: '<p>Une bactérie mesure environ 2 µm : invisible. Mais après quelques heures, elle a donné naissance à des millions de descendantes serrées au même endroit : une <b>colonie</b>, visible à l’œil nu. Chaque espèce fait sa colonie à elle : couleur, relief, bords.</p>' +
-        '<p><b>Strier</b> la gélose avec une öse permet d’isoler des colonies : la charge diminue le long du trait, jusqu’à n’avoir que des colonies bien séparées.</p><p>L’<b>antibiogramme</b> : un disque imbibé d’antibiotique diffuse dans la gélose ; là où la bactérie ne supporte pas la dose, elle ne pousse pas (zone claire).</p>' +
+        '<p>Elles poussent sur une <b>gélose</b> : un gel nutritif, dans une boîte de Petri. Pour <b>strier</b> la gélose, on la balaie avec une anse (un petit fil de métal) chargée de bactéries : la charge diminue le long du trait, jusqu’à n’avoir que des colonies bien séparées.</p><p>L’<b>antibiogramme</b> teste les antibiotiques : un disque imbibé d’antibiotique diffuse dans la gélose ; là où la bactérie ne supporte pas la dose, elle ne pousse pas (zone claire).</p>' +
+        '<p>Les bactéries se rangent en deux grandes familles, <b>Gram +</b> et <b>Gram −</b> (du nom de la coloration de Gram), selon la structure de leur paroi. Leur forme aide aussi à les reconnaître : en <b>bâtonnet</b> ou en <b>coque</b> (une petite boule).</p>' +
         '<p class="petit">Ne reproduis pas ça avec des boîtes ouvertes à la maison : on ne sait pas ce qui pousse, et certaines bactéries rendent malade.</p>' },
     cellules: { nom: 'Cultiver des cellules', groupe: G.notion, station: 'cellules', image: 'images/cellules/incubateur.webp', refs: ['culture', 'cellule'],
       html: '<p>Des cellules de peau, de rein, de cerveau ou de cœur peuvent vivre hors du corps, dans une boîte : un <b>milieu de culture</b> (sucres, acides aminés, vitamines), <b>37 °C</b> et <b>5 % de CO₂</b>. L’incubateur règle tout cela.</p>' +
         '<p>Le milieu contient un indicateur coloré, le <b>rouge de phénol</b> : rose quand tout va bien, orange puis jaune quand les cellules l’ont acidifié. C’est le signal pour changer le milieu.</p><p>En vrai, on regarde ces cellules avec un <b>microscope inversé</b> (l’objectif est sous la boîte) en contraste de phase : les cellules sont presque transparentes, la phase fait apparaître leur contour.</p>' },
     moisissures: { nom: 'Les moisissures', groupe: G.notion, station: 'moisissures', image: 'images/moisi/accueil.webp', refs: ['mycologie', 'spoil', 'inrs'],
-      html: '<p>Une moisissure est un champignon. Ce qu’on voit à l’œil nu, c’est du <b>mycélium</b> (un réseau de filaments qui s’enfonce dans l’aliment) puis, plus tard, des <b>spores</b> : de minuscules grains qui donnent leur couleur à la colonie et qui voyagent par l’air.</p>' +
+      html: '<p>Une moisissure est un champignon. Ce qu’on voit à l’œil nu, c’est du <b>mycélium</b> (un réseau de filaments qui s’enfonce dans l’aliment) puis, plus tard, des <b>spores</b> : de minuscules grains, qui sont comme des graines de champignon, donnent leur couleur à la colonie et voyagent par l’air.</p>' +
         '<p>Les spores restent en attente tant qu’il fait trop sec ou trop froid. Elles germent quand il y a de l’eau, de la tiédeur et de quoi manger. Chaque espèce a sa vitesse, sa couleur, son goût du chaud ou du froid.</p>' +
         '<p>Quand deux colonies se rencontrent, elles se touchent et s’arrêtent : on voit une frontière. Certaines, comme Penicillium, fabriquent une substance qui gêne les voisines et laissent un anneau vide autour d’elles.</p>' +
         '<p><b>Prudence, en vrai :</b> ne goûte pas et ne respire pas de près une moisissure, même belle. Les filaments vont bien plus profond que ce qu’on voit : un aliment moisi se jette (sauf quelques fromages faits pour ça). Ici, tu regardes sur l’écran, c’est le bon endroit.</p><p>Les vitesses, températures et couleurs sont réalistes ; le temps est accéléré.</p>' }
@@ -40,20 +41,22 @@
 
   // ---------- les cultures de cellules : le texte de l'ancienne fiche (nom, souche, explication, division) ----------
   const CELLULES = {
-    fibroblastes: { nom: 'Fibroblastes', court: 'Cellules de peau en fuseau', latin: 'Fibroblastes de peau, lignée en culture', doubl: 'environ 24 h', T: 37, image: '../microcosmes/images/lames/la-fibroblastes.webp', refs: ['culture', 'histo', 'cellule'],
-      html: 'Les fibroblastes fabriquent la « colle » de la peau. En boîte, ils rampent à environ 0,4 µm par minute (une dizaine de micromètres par heure), s’alignent entre voisins et se divisent. Quand ils se touchent, ils s’arrêtent : c’est l’<b>inhibition de contact</b>. Une division dure environ 45 minutes : la cellule s’arrondit, puis les deux moitiés se séparent.' },
-    cicatrisation: { nom: 'Cicatrisation', court: 'Une blessure qui se referme', latin: 'Cellules épithéliales de rein de chien (MDCK)', doubl: 'environ 18 h', T: 37, image: '../microcosmes/images/lames/la-cicatrisation.webp', refs: ['culture', 'histo', 'cellule'],
-      html: 'On gratte un tapis de cellules épithéliales : c’est une « blessure » miniature. Les cellules du bord avancent (environ 8 µm par heure), poussées et tirées par leurs voisines, jusqu’à refermer la plaie en un jour ou deux. C’est le même principe que la cicatrisation de ta peau.' },
+    fibroblastes: { nom: 'Fibroblastes', court: 'Cellules de peau en fuseau', latin: 'Cellules de peau en culture (fibroblastes)', doubl: 'environ 24 h', T: 37, image: '../microcosmes/images/lames/la-fibroblastes.webp', refs: ['culture', 'histo', 'cellule'],
+      html: 'Les fibroblastes sont les cellules qui fabriquent la « colle » de la peau, faite de collagène. En boîte, ils rampent à environ 0,4 µm par minute (une dizaine de micromètres par heure), s’alignent entre voisins et se divisent. Quand ils se touchent, ils s’arrêtent : c’est l’<b>inhibition de contact</b>. Une division dure environ 45 minutes : la cellule s’arrondit, puis les deux moitiés se séparent.' },
+    cicatrisation: { nom: 'Cicatrisation', court: 'Une blessure qui se referme', latin: 'Cellules de rein de chien (lignée MDCK)', doubl: 'environ 18 h', T: 37, image: '../microcosmes/images/lames/la-cicatrisation.webp', refs: ['culture', 'histo', 'cellule'],
+      html: 'On gratte un tapis de cellules « de revêtement » (celles qui tapissent la peau, l’intestin ou le rein, dites épithéliales) : c’est une « blessure » miniature. Les cellules du bord avancent (environ 8 µm par heure), poussées et tirées par leurs voisines, jusqu’à refermer la plaie en un jour ou deux. C’est le même principe que la cicatrisation de ta peau.' },
     neurones: { nom: 'Neurones', court: 'Ils tendent leurs prolongements', latin: 'Neurones d’hippocampe de rat embryonnaire', doubl: 'ne se divisent plus', T: 37, image: '../microcosmes/images/lames/la-neurones.webp', refs: ['culture', 'neuro'],
-      html: 'Les neurones d’un embryon de rat poussent en quelques jours : le prolongement le plus long devient l’<b>axone</b> (environ 30 µm par heure), les autres des <b>dendrites</b>. Quand ils se touchent, ils forment des synapses et, après une semaine, le réseau s’active spontanément.' },
-    cardiomyocytes: { nom: 'Cellules cardiaques', court: 'Un tapis qui se met à battre', latin: 'Cardiomyocytes issus de cellules souches (hiPSC)', doubl: 'ne se divisent plus', T: 37, image: '../microcosmes/images/lames/la-cardiaque.webp', refs: ['culture', 'histo'],
-      html: 'Des cellules de cœur obtenues à partir de cellules souches se mettent à battre toutes seules, d’abord par petits îlots, puis ensemble (une cinquantaine de battements par minute à une centaine). L’onde de contraction traverse le tapis à quelques centimètres par seconde : en vrai, c’est trop rapide à voir, d’où le ralenti.' },
+      html: 'Les neurones d’un embryon de rat poussent en quelques jours : le prolongement le plus long devient l’<b>axone</b> (le « câble » qui envoie le message, environ 30 µm par heure), les autres des <b>dendrites</b> (les branches qui le reçoivent). Quand ils se touchent, ils forment des <b>synapses</b> (les points de contact où passe le message) et, après une semaine, le réseau s’active spontanément.' },
+    cardiomyocytes: { nom: 'Cellules cardiaques', court: 'Un tapis qui se met à battre', latin: 'Cellules de cœur issues de cellules souches (cardiomyocytes)', doubl: 'ne se divisent plus', T: 37, image: '../microcosmes/images/lames/la-cardiaque.webp', refs: ['culture', 'histo'],
+      html: 'Des cellules de cœur obtenues à partir de cellules souches (des cellules capables de devenir presque n’importe quel tissu) se mettent à battre toutes seules, d’abord par petits îlots, puis ensemble (une cinquantaine de battements par minute à une centaine). L’onde de contraction traverse le tapis à quelques centimètres par seconde : en vrai, c’est trop rapide à voir, d’où le ralenti.' },
     levures: { nom: 'Levures', court: 'Elles bourgeonnent', latin: 'Saccharomyces cerevisiae', doubl: '90 min à 30 °C', T: 30, image: '../microcosmes/images/vivants/vi-levures.webp', fond: 'images/cellules/flasque-t75.webp', refs: ['microbio', 'cellule'],
-      html: 'La levure de boulanger se multiplie par <b>bourgeonnement</b> : un bourgeon pousse sur la cellule mère, reçoit un noyau, puis se détache en laissant une cicatrice. À 30 °C avec du sucre, une génération dure environ 90 minutes. Trop froid, elle ralentit ; au-delà de 45 °C, elle meurt.' }
+      html: 'La levure de boulanger se multiplie par <b>bourgeonnement</b> : un bourgeon pousse sur la cellule mère, reçoit un noyau (le centre de la cellule, qui porte l’ADN), puis se détache en laissant une cicatrice. À 30 °C avec du sucre, une génération dure environ 90 minutes. Trop froid, elle ralentit ; au-delà de 45 °C, elle meurt.' }
   };
   const SUP_DE_AFF = { pain: 'pain-mie', complet: 'pain-complet', orange: 'orange', citron: 'citron', fraise: 'fraise', tomate: 'tomate', fromage: 'fromage', gelose: 'gelose' };
 
   // ---------- la planche ----------
+  // « coque » et « bâtonnet » : les deux formes de bactéries, dites avec des mots de tous les jours
+  const formeClaire = (f) => String(f || '').replace(/^bâtonnet$/, 'bâtonnet (allongé)').replace(/^coque en grappes$/, 'petites boules (coques) en grappes').replace(/^coque en chaînettes$/, 'petites boules (coques) en chaînettes').replace(/^coque$/, 'petite boule (coque)');
   function alea(n) { let f = n >>> 0; return () => { f += 1831565813; let l = f; l = Math.imul(l ^ (l >>> 15), l | 1); l ^= l + Math.imul(l ^ (l >>> 7), l | 61); return ((l ^ (l >>> 14)) >>> 0) / 4294967296; }; }
   function couvrir(g, im, x, y, w, h) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height; if (!iw || !ih) return; const k = Math.max(w / iw, h / ih), sw = w / k, sh = h / k; g.drawImage(im, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h); }
   const vignetter = (g, W, H, a) => { const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,' + (a || 0.5) + ')'); g.fillStyle = v; g.fillRect(0, 0, W, H); };
@@ -119,9 +122,9 @@
     if (B) B.ORDRE.forEach((k) => {
       const E = B.ESP[k];
       out.push({
-        id: 'bact-' + k, nom: E.court, latin: E.nom, famille: 'Gram ' + E.gram, groupe: G.bact, preuve: 'doc', station: 'bacteries', suj: k,
+        id: 'bact-' + k, nom: E.court, latin: E.nom, famille: 'Gram ' + E.gram.replace('-', '−'), groupe: G.bact, preuve: 'doc', station: 'bacteries', suj: k,
         preuveTexte: 'Les caractères décrits (forme, Gram, température, rythme de division) viennent d’ouvrages de microbiologie. La boîte est simulée : le temps est accéléré et l’aspect des colonies est interprété.',
-        faits: [['Forme', E.forme], ['Température idéale', E.T[1] + ' °C (de ' + E.T[0] + ' à ' + E.T[2] + ' °C)'], ['Elle se divise toutes les', E.dbl + ' minutes'], ['Sa colonie', E.relief], ['Taille de la colonie', E.taille]],
+        faits: [['Forme', formeClaire(E.forme)], ['Température idéale', E.T[1] + ' °C (de ' + E.T[0] + ' à ' + E.T[2] + ' °C)'], ['Elle se divise toutes les', E.dbl + ' minutes'], ['Sa colonie', E.relief], ['Taille de la colonie', E.taille]],
         texte: E.fait, refs: ['microbio', 'microbio2', 'inrs'], planche: plancheBact(k, E)
       });
     });
@@ -137,7 +140,7 @@
       out.push({
         id: 'moi-' + E.id, nom: E.nom, latin: E.latin, famille: E.genre === 'levures' ? 'Levure' : E.genre === 'bacteries' ? 'Bactérie' : 'Moisissure', groupe: G.moi, preuve: 'doc', station: 'moisissures', suj: E.id,
         preuveTexte: 'Les vitesses, les températures et l’eau nécessaire s’appuient sur des ouvrages de mycologie alimentaire (ordres de grandeur). Dans l’écran, le temps est accéléré.',
-        faits: [['Pousse de', E.vmm + ' mm par jour au mieux'], ['Températures', 'de ' + E.T[0] + ' à ' + E.T[2] + ' °C, idéal ' + E.T[1] + ' °C'], ['Eau nécessaire', 'activité de l’eau d’au moins ' + String(E.awMin).replace('.', ',')]].concat(aime ? [['Se plaît sur', aime]] : []),
+        faits: [['Pousse de', E.vmm + ' mm par jour au mieux'], ['Températures', 'de ' + E.T[0] + ' à ' + E.T[2] + ' °C, idéal ' + E.T[1] + ' °C'], ['Eau nécessaire', 'assez d’eau libre dans l’aliment (« activité de l’eau » d’au moins ' + String(E.awMin).replace('.', ',') + ', sur une échelle de 0 à 1)']].concat(aime ? [['Se plaît sur', aime]] : []),
         texte: E.texte, refs: ['mycologie', 'spoil'], planche: plancheMoisi(E, SUP)
       });
     });

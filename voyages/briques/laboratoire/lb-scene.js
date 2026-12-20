@@ -5,7 +5,7 @@
   'use strict';
   var LB = window.LB, T = LB.TYPES, clamp = LB.clamp, $ = LB.$;
   var S = LB.scene = { objs: [], L: null, sel: null, tenu: null, t: 0 };
-  var cF, cV, gF, gV, DPR = 1, raf = 0, dernier = 0, suiv = 1, qual = 1, lent = 0;
+  var cF, cV, gF, gV, DPR = 1, raf = 0, dernier = 0, suiv = 1, qual = 1, lent = 0, juge = null, jugeIdx = -1, jugeFx = false;
   var cacheTeinte = {};
 
   /* ---------- mise en page ---------- */
@@ -252,11 +252,23 @@
   };
 
   /* ---------- boucle ---------- */
-  function lancer() { if (raf) return; dernier = performance.now(); raf = requestAnimationFrame(boucle); }
+  function lancer() {
+    if (raf) return; dernier = performance.now();
+    // juge de qualité commun (briques/qualite) : baisse ET remonte ; quatre niveaux, ceux du moteur d'effets (minimale à haute)
+    if (!juge && window.QUALITE) { juge = window.QUALITE.creer({ niveaux: ['minimale', 'basse', 'moyenne', 'haute'], cle: 'voyages-laboratoire', echelleMin: 1 }); LB.qualite = juge; }
+    raf = requestAnimationFrame(boucle);
+  }
+  function appliquerQualite() {
+    // niveaux 0-1 : définition réduite (DPR 1,25 au plus) ; l'effet WebGL suit le niveau nommé
+    var q = juge.index <= 1 ? 0.7 : 1;
+    if (jugeIdx !== juge.index) { jugeIdx = juge.index; if (q !== qual) { qual = q; S.mise(); } jugeFx = false; }
+    if (!jugeFx && LB.fx && LB.fx.qualite) { LB.fx.qualite(juge.niveau); jugeFx = true; }
+  }
   function boucle(now) {
     raf = requestAnimationFrame(boucle); if ($('#paillasse').hidden) return; var dt = Math.min(0.05, (now - dernier) / 1000); dernier = now; S.t += dt;
     // qualité adaptative : si le rendu est lent, on baisse la résolution
-    if (dt > 0.034) lent++; else lent = Math.max(0, lent - 1); if (lent > 40 && qual > 0.6) { qual = 0.7; lent = 0; S.mise(); if (LB.fx && LB.fx.qualite) LB.fx.qualite(qual); }
+    if (juge) { juge.image(now); appliquerQualite(); }
+    else if (dt > 0.034) lent++; else lent = Math.max(0, lent - 1); if (!juge && lent > 40 && qual > 0.6) { qual = 0.7; lent = 0; S.mise(); if (LB.fx && LB.fx.qualite) LB.fx.qualite(qual); }
     if (LB.gestes && LB.gestes.pas) LB.gestes.pas(dt);
     jouerFile(); zooms(dt); physique(dt); if (LB.fx && LB.fx.pas) LB.fx.pas(dt, S);
     S.dessiner(dt); if (LB.fx && LB.fx.dessiner) LB.fx.dessiner(S);

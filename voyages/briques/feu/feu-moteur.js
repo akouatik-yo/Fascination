@@ -256,10 +256,14 @@
   /* ════════════════════════════════════════════════════════════════════════ */
   function creer(hote, reglages) {
     const G = window.FEU_GLSL, SP = window.FEU_SPECTRE;
-    const opt = Object.assign({ scene: 'foyer', intensite: 0.65, tirage: 0.06, outil: 'souffle', sel: 'cu', qualite: 'normale', halo: 1, fumee: true, etincelles: true, gravite: 1, oxygene: 21, auto: true, vitesse: 1 }, reglages || {});
+    const opt = Object.assign({ scene: 'foyer', intensite: 0.65, tirage: 0.06, outil: 'souffle', sel: 'cu', qualite: 'auto', halo: 1, fumee: true, etincelles: true, gravite: 1, oxygene: 21, auto: true, vitesse: 1 }, reglages || {});
+    // juge de qualité commun (briques/qualite) : niveaux du plus léger au plus fin ; mode 'auto' tant que la personne n'a pas choisi un niveau
+    const juge = window.QUALITE ? window.QUALITE.creer({ niveaux: ['legere', 'normale', 'haute'], cle: 'voyages-feu', echelleMin: 1,
+      depart: QUAL[opt.qualite] ? opt.qualite : 'auto', mode: QUAL[opt.qualite] ? opt.qualite : 'auto',
+      surChange: (n) => regler({ qualite: n, deJuge: true }) }) : null;
     const cfg = {
       scene: SCENES.includes(opt.scene) ? opt.scene : 'foyer', int: opt.intensite, draft: opt.tirage, tool: opt.outil, sel: opt.sel,
-      q: QUAL[opt.qualite] ? opt.qualite : 'normale', glow: opt.halo, smoke: opt.fumee, sparks: opt.etincelles, g: opt.gravite, o2: opt.oxygene, auto: opt.auto, pause: false, vitesse: opt.vitesse,
+      q: QUAL[opt.qualite] ? opt.qualite : (juge ? juge.niveau : 'normale'), glow: opt.halo, smoke: opt.fumee, sparks: opt.etincelles, g: opt.gravite, o2: opt.oxygene, auto: opt.auto, pause: false, vitesse: opt.vitesse,
     };
     const son = opt.son || null;
     const sonne = (n, a, b) => { try { if (son && son.evenement) son.evenement(n, a, b); } catch (e) { /* rien */ } };
@@ -909,6 +913,8 @@
 
     /* ───────── boucle, cadence, mise en pause ───────── */
     let ips = 60, nImg = 0, baisses = 0, tScene = 0;
+    // juge commun (briques/qualite) : baisse ET remonte entre léger, normal et fin ; un choix explicite de la personne le met en veilleuse.
+    // Sous automate (navigator.webdriver) il ne juge pas, sauf banc (opt.banc) ; sans la brique, l'ancien garde-fou (deux baisses).
     const AUTO = !navigator.webdriver && opt.qualiteAuto !== false;
     function boucle(now) {
       raf = 0;
@@ -927,7 +933,8 @@
           try { son.maj(pw, sDraft, dt, E.reduce((s, e) => s + e.boost, 0)); } catch (e) { /* rien */ }
         }
         // qualité : baisser tôt, au plus deux fois, jamais pendant la contemplation
-        if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 38) {
+        if (juge) { if ((AUTO || opt.banc) && brut > 0) juge.mesurer(brut); }
+        else if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 38) {
           const i = ORDRE_Q.indexOf(cfg.q);
           if (i < ORDRE_Q.length - 1) { baisses++; regler({ qualite: ORDRE_Q[i + 1] }); }
         }
@@ -990,8 +997,11 @@
 
     /* ───────── API ───────── */
     function regler(o) {
-      if (o.qualite && QUAL[o.qualite] && o.qualite !== cfg.q && !repli) {
-        try { const old = R; R = initGL(o.qualite); cfg.q = o.qualite; old.K.free(); peindre(); for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); } bursts = []; imps = []; } catch (e) { console.warn(e); }
+      let qv = o.qualite;
+      if (qv === 'auto') { if (juge) { juge.mode('auto'); qv = juge.niveau; } else qv = null; }
+      else if (qv && QUAL[qv] && juge && !o.deJuge) juge.mode(qv);   // choix explicite : le juge s'arrête à ce niveau (rappelle regler avec deJuge)
+      if (qv && QUAL[qv] && qv !== cfg.q && !repli) {
+        try { const old = R; R = initGL(qv); cfg.q = qv; old.K.free(); peindre(); for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); } bursts = []; imps = []; } catch (e) { console.warn(e); }
       }
       if (o.scene && o.scene !== cfg.scene) { setScene(o.scene); tScene = 0; nImg = 0; }
       if (o.intensite != null) cfg.int = clamp(+o.intensite, 0.15, 1);
@@ -1082,6 +1092,7 @@
       return { actif: false, erreur: r.erreur };
     }
     function detruire() {
+      if (juge) juge.detruire();
       detruit = true; cancelAnimationFrame(raf); raf = 0;
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('resize', onResize);
@@ -1115,7 +1126,7 @@
       ajouterBuche: () => ajouterBuche(false), reinitBuches,
       get etat() {
         return {
-          scene: cfg.scene, outil: cfg.tool, sel: cfg.sel, ips: Math.round(ips), qualite: cfg.q, repli: !!repli, pause: cfg.pause,
+          scene: cfg.scene, outil: cfg.tool, sel: cfg.sel, ips: Math.round(ips), qualite: cfg.q, qualiteAuto: !!juge && juge.mode() === 'auto', juge: juge ? juge.stats() : null, repli: !!repli, pause: cfg.pause,
           grille: R ? [R.GVW, R.GVH, R.GSW, R.GSH] : null, etincelles: R ? R.Q.side * R.Q.side : 0, image: R ? [R.cw, R.ch] : null,
           buches: E.length, projectiles: proj.length, effets: effets.length, impulsions: imps.length, braises: rev.length, souffle: !!blow, micro: micLvl, temps: VT, gen,
           buchesPos: E.map((e) => ({ x: e.x, y: e.y, r: e.r, flip: e.flip, lit: e.lit, wet: e.wet })),

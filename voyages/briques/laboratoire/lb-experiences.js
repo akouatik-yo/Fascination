@@ -26,7 +26,7 @@
     materiel: ['portoir', 'tube-essai', 'pipette', 'reactif:universel', 'reactif:hcl', 'reactif:eau', 'reactif:bicarbonate', 'reactif:naoh'],
     etapes: ['Mets de l’eau dans trois tubes du portoir.', { texte: 'Ajoute à chacun quelques gouttes d’indicateur universel.', verifie: cont('eau', 'universel') }, 'Dans le premier tube, ajoute de l’acide dilué : il vire au rouge.', 'Dans le deuxième, ajoute une pointe de bicarbonate : il vire au bleu-vert.', 'Dans le troisième, ajoute de la soude : il vire au violet.'],
     observe: 'Une palette d’arc-en-ciel : rouge pour les acides, vert au neutre, bleu puis violet pour les bases.',
-    pourquoi: 'L’indicateur est une molécule dont la couleur change quand elle gagne ou perd un ion hydrogène. Plus il y en a (acide), plus c’est rouge.',
+    pourquoi: 'L’indicateur est une molécule dont la couleur change quand elle gagne ou perd un ion hydrogène (une minuscule particule chargée, celle qui fait l’acidité). Plus il y en a (acide), plus c’est rouge.',
     histoire: 'Au XVIIe siècle, le chimiste Boyle remarquait déjà que le jus de violette devient rouge avec un acide et vert avec une base.',
     securite: SEC.base, essai: { items: { eau: 4, universel: .3, hcl: .6 }, attendu: [] } });
   e({ id: 'titrage', titre: 'Le titrage, goutte à goutte', categorie: 'serieux', niveau: 2, danger: 2, duree_min: 8,
@@ -42,7 +42,7 @@
     materiel: ['becher', 'erlenmeyer', 'reactif:pb_no3', 'reactif:ki', 'reactif:eau'],
     etapes: ['Dans un bécher, mets la solution de nitrate de plomb.', { texte: 'Verse doucement la solution d’iodure : un nuage jaune naît.', verifie: { regle: 'pluie_or' } }, 'Laisse reposer : les paillettes sédimentent comme une pluie d’or.'],
     observe: 'Un nuage jaune vif apparaît, puis des paillettes scintillantes tombent au fond.',
-    pourquoi: 'L’iodure de plomb se dissout très mal dans l’eau : dès que les deux ions se rencontrent, ils forment des cristaux solides jaunes.',
+    pourquoi: 'Chaque liquide contient des ions (des atomes chargés électriquement, qui nagent librement). L’iodure de plomb se dissout très mal dans l’eau : dès que les deux ions se rencontrent, ils forment des cristaux solides jaunes.',
     histoire: 'Cette précipitation est un classique des laboratoires depuis le XIXe siècle. On la regarde en simulation : le plomb est toxique.',
     securite: ['Le plomb est toxique : cette expérience n’existe ici qu’en simulation.', 'Ne tente jamais de la reproduire.'], essai: { items: { pb_no3: 1, ki: 2, eau: 3 }, attendu: ['pluie_or'] } });
   e({ id: 'cuivre_ammoniac', titre: 'Du bleu au bleu profond', categorie: 'serieux', niveau: 2, danger: 2, duree_min: 6,
@@ -50,7 +50,7 @@
     materiel: ['becher', 'pipette', 'reactif:cuso4', 'reactif:nh3', 'reactif:eau'],
     etapes: ['Prépare une solution de sulfate de cuivre dans un bécher d’eau : elle est bleu clair.', { texte: 'Ajoute quelques gouttes d’ammoniaque : un précipité bleu pâle se forme.', verifie: { regle: 'cuivre_ammoniac1' } }, { texte: 'Continue : le précipité se redissout en bleu profond.', verifie: { regle: 'cuivre_ammoniac2' } }],
     observe: 'Bleu clair, trouble bleuté, puis un bleu intense et limpide.',
-    pourquoi: 'Au début, le cuivre s’associe à la base pour former un solide. En excès, l’ammoniaque s’accroche autour de chaque ion cuivre : ce « complexe » absorbe la lumière autrement.',
+    pourquoi: 'Au début, le cuivre s’associe à la base pour former un solide. En excès, l’ammoniaque s’accroche tout autour de chaque ion cuivre (on appelle cela un « complexe ») : cet assemblage absorbe la lumière autrement, d’où le bleu intense.',
     histoire: 'Ce bleu a servi de colorant : l’« eau céleste » des peintres du XVIIIe siècle.',
     securite: SEC.base.concat(['L’ammoniaque dégage une odeur piquante : travaille sous la hotte.']), essai: { items: { cuso4: .6, eau: 3, nh3: 2.5 }, attendu: ['cuivre_ammoniac1', 'cuivre_ammoniac2'] } });
   e({ id: 'cuivre_soude', titre: 'Le nuage bleu', categorie: 'serieux', niveau: 1, danger: 2, duree_min: 3,
@@ -58,7 +58,7 @@
     materiel: ['eprouvette', 'becher', 'reactif:cuso4', 'reactif:naoh', 'reactif:eau'],
     etapes: ['Mets de la solution de cuivre dans un bécher.', { texte: 'Verse doucement la soude le long de la paroi.', verifie: { regle: 'cuivre_soude' } }],
     observe: 'Un voile bleu clair se forme à la rencontre des liquides, puis tout le bécher se trouble.',
-    pourquoi: 'Les ions cuivre et hydroxyde forment un solide qui ne se dissout pas : c’est une précipitation.',
+    pourquoi: 'Les ions cuivre et hydroxyde (des particules chargées présentes dans les deux liquides) forment un solide qui ne se dissout pas : c’est une précipitation, et le solide s’appelle un précipité.',
     histoire: 'Cette réaction sert à reconnaître le cuivre dans un échantillon inconnu.',
     securite: SEC.base, essai: { items: { cuso4: .5, eau: 3, naoh: 1.2 }, attendu: ['cuivre_soude'] } });
   e({ id: 'sang_pharaon', titre: 'Le sang du magicien', categorie: 'serieux', niveau: 1, danger: 2, duree_min: 3,
@@ -66,7 +66,7 @@
     materiel: ['becher', 'pipette', 'reactif:fecl3', 'reactif:kscn', 'reactif:eau'],
     etapes: ['Dilue un peu de chlorure de fer dans de l’eau : jaune pâle.', { texte: 'Ajoute quelques gouttes de thiocyanate : rouge sang !', verifie: { regle: 'sang_pharaon' } }],
     observe: 'La couleur apparaît en volutes avant de s’étaler dans tout le bécher.',
-    pourquoi: 'Les ions fer et thiocyanate s’associent en un complexe très coloré, même en minuscule quantité : la réaction sert à détecter le fer.',
+    pourquoi: 'Les ions fer et thiocyanate s’associent en un assemblage très coloré (un « complexe »), même en minuscule quantité : la réaction sert à détecter le fer.',
     histoire: 'Les illusionnistes l’utilisaient pour des tours de « liquide qui devient du sang ».',
     securite: SEC.base, essai: { items: { fecl3: .3, kscn: .3, eau: 3 }, attendu: ['sang_pharaon'] } });
   e({ id: 'tests_flamme', titre: 'Les couleurs du feu', categorie: 'serieux', niveau: 2, danger: 2, duree_min: 6,
@@ -74,7 +74,7 @@
     materiel: ['bunsen', 'spatule', 'verre-montre', 'reactif:sel', 'reactif:kcl', 'reactif:licl', 'reactif:cacl2', 'reactif:srcl2', 'reactif:cuso4'],
     etapes: ['Allume le bec Bunsen et règle l’air pour une flamme bleue.', { texte: 'Prends une pointe de sel sur la spatule et approche-la de la flamme.', verifie: { regle: 'flamme_sodium', ctx: { flamme: true } } }, 'Recommence avec les autres sels : lithium, calcium, strontium, cuivre, potassium.'],
     observe: 'Jaune pour le sodium, carmin pour le lithium, orange pour le calcium, rouge pour le strontium, vert-bleu pour le cuivre, lilas pour le potassium.',
-    pourquoi: 'La chaleur excite les atomes qui réémettent ensuite de la lumière de couleurs bien précises : chaque élément a la sienne.',
+    pourquoi: 'La chaleur donne de l’énergie aux atomes, qui la rendent ensuite sous forme de lumière de couleurs bien précises : chaque élément chimique a la sienne.',
     histoire: 'Bunsen et Kirchhoff ont inventé la spectroscopie avec ce bec en 1859, et ainsi découvert de nouveaux éléments.',
     securite: SEC.base.concat(SEC.flamme), essai: { items: { sel: .3 }, ctx: { flamme: true }, attendu: ['flamme_sodium'] } });
   e({ id: 'metaux_acide', titre: 'Le pop de l’hydrogène', categorie: 'serieux', niveau: 2, danger: 2, duree_min: 6,
@@ -82,7 +82,7 @@
     materiel: ['tube-essai', 'portoir', 'bunsen', 'reactif:zinc', 'reactif:hcl'],
     etapes: ['Mets quelques grenailles de zinc dans un tube.', { texte: 'Ajoute l’acide dilué : le tube bouillonne.', verifie: { regle: 'zinc_hcl' } }, { texte: 'Bouche le tube avec ton pouce, attends un peu, puis approche une flamme : pop !', verifie: { regle: 'hydrogene_pop', ctx: { flamme: true } } }],
     observe: 'Des bulles montent du métal, le tube chauffe, puis un « pop » sec à la flamme.',
-    pourquoi: 'L’acide arrache des électrons au zinc, et le gaz formé est de l’hydrogène, qui explose doucement avec l’oxygène de l’air.',
+    pourquoi: 'L’acide attaque le zinc en lui arrachant des électrons (les minuscules grains d’électricité des atomes), et le gaz formé est de l’hydrogène, qui explose doucement avec l’oxygène de l’air.',
     histoire: 'Henry Cavendish a isolé l’hydrogène en 1766 en plongeant des métaux dans l’acide.',
     securite: SEC.base.concat(SEC.flamme, ['Seulement de petits tubes : l’hydrogène est inflammable.']), essai: { items: { zinc: .5, hcl: 1.2 }, attendu: ['zinc_hcl'] } });
   e({ id: 'depot_cuivre', titre: 'Le clou qui se cuivre', categorie: 'serieux', niveau: 1, danger: 1, duree_min: 5,
@@ -90,7 +90,7 @@
     materiel: ['becher', 'reactif:cuso4', 'reactif:fer', 'reactif:eau'],
     etapes: ['Prépare une solution bleue de sulfate de cuivre.', { texte: 'Plonge de la paille de fer dedans.', verifie: { regle: 'fer_cuivre' } }, 'Attends : le fer se couvre d’un dépôt rouge pendant que le bleu pâlit.'],
     observe: 'Le métal se recouvre d’un manteau rouge cuivré ; la solution devient verdâtre.',
-    pourquoi: 'Le fer cède des électrons plus volontiers que le cuivre : il prend sa place dans la solution et le cuivre se dépose.',
+    pourquoi: 'Le fer cède ses électrons (les minuscules grains d’électricité des atomes) plus volontiers que le cuivre : il prend sa place dans la solution et le cuivre se dépose.',
     histoire: 'Au Moyen Âge, des alchimistes y voyaient une transmutation du fer en cuivre. Ce n’est qu’un échange.',
     securite: SEC.base, essai: { items: { cuso4: .6, fer: .4, eau: 3 }, attendu: ['fer_cuivre'] } });
   e({ id: 'co2_bougie', titre: 'Un gaz qui éteint le feu', categorie: 'serieux', niveau: 2, danger: 2, duree_min: 6,
@@ -130,8 +130,8 @@
     materiel: ['becher', 'reactif:luminol', 'reactif:h2o2_3', 'reactif:k3fe'],
     etapes: ['Éteins la lumière de la pièce.', { texte: 'Mélange le luminol, l’eau oxygénée et le catalyseur.', verifie: { regle: 'luminol' } }],
     observe: 'Un liquide qui brille doucement en bleu pendant près d’une demi-minute.',
-    pourquoi: 'Le luminol s’oxyde et libère son énergie directement sous forme de lumière, sans passer par la chaleur : c’est la chimiluminescence.',
-    histoire: 'Les enquêteurs l’emploient pour révéler d’infimes traces de sang, car le fer du sang sert de catalyseur.',
+    pourquoi: 'Le luminol réagit avec l’oxygène et libère son énergie directement sous forme de lumière, sans passer par la chaleur : c’est la chimiluminescence (de la lumière produite par une réaction chimique).',
+    histoire: 'Les enquêteurs l’emploient pour révéler d’infimes traces de sang, car le fer du sang sert de catalyseur (il accélère la réaction).',
     securite: SEC.base, essai: { items: { luminol: .4, h2o2_3: .4, k3fe: .1 }, attendu: ['luminol'] } });
   e({ id: 'fluorescence', titre: 'Sous la lumière noire', categorie: 'serieux', niveau: 1, danger: 0, duree_min: 3,
     resume: 'Un liquide jaune-vert devient éblouissant sous la lampe ultraviolette.',
@@ -146,7 +146,7 @@
     materiel: ['erlenmeyer', 'cristallisoir', 'reactif:acetate_sursat'],
     etapes: ['Verse doucement la solution sursaturée dans le cristallisoir, sans la secouer.', { texte: 'Touche-la du doigt, ou frappe le bord : elle cristallise.', verifie: { regle: 'acetate_cristal', ctx: { choc: true } } }],
     observe: 'Un front de cristaux blancs s’étend à toute vitesse, comme de la glace, et la masse devient tiède.',
-    pourquoi: 'La solution contient plus de sel que ce qu’elle peut garder : elle est instable. Un germe suffit à déclencher la cristallisation, qui libère de la chaleur.',
+    pourquoi: 'La solution contient plus de sel que ce qu’elle peut normalement dissoudre : elle est dans un équilibre fragile. Un germe suffit à déclencher la cristallisation (la formation des cristaux), qui libère de la chaleur.',
     histoire: 'On l’utilise dans les chaufferettes réutilisables : il suffit de les replonger dans l’eau bouillante.',
     securite: ['Le liquide peut être tiède à chaud : ne le touche qu’une fois cristallisé.'], mineur_avec_adulte: false, essai: { items: { acetate_sursat: 2 }, ctx: { choc: true }, attendu: ['acetate_cristal'] } });
   e({ id: 'acide_dans_eau', titre: 'La règle d’or', categorie: 'serieux', niveau: 2, danger: 3, duree_min: 4,
@@ -163,7 +163,7 @@
     etapes: ['Mélange les trois solutions sur l’agitateur.', { texte: 'Laisse l’agitateur tourner et observe.', verifie: { regle: 'bz', ctx: { agite: true } } }],
     observe: 'La couleur oscille de façon régulière pendant plusieurs minutes, avec des vagues colorées si on laisse reposer.',
     pourquoi: 'Plusieurs réactions se relancent et se freinent mutuellement : comme un thermostat chimique. Le système ne s’arrête pas tout de suite.',
-    histoire: 'Belousov l’a découverte en 1950 ; sa revue a refusé de la publier, car cela semblait contredire la thermodynamique. Elle est devenue célèbre ensuite.',
+    histoire: 'Belousov l’a découverte en 1950 ; sa revue a refusé de la publier, car cela semblait contredire les lois de la physique sur la chaleur et l’énergie (la thermodynamique). Elle est devenue célèbre ensuite.',
     securite: ['Simulation uniquement : le bromate est toxique.'], essai: { items: { bromate: .3, malonique: .3, ferroine: .1 }, ctx: { agite: true }, attendu: ['bz'] } });
 
   /* ================= LABORATOIRE DU SAVANT FOU ================= */
@@ -178,15 +178,15 @@
     histoire: 'On l’appelle aussi le « serpent de Pharaon » dans les salles de classe.', securite: ['Simulation uniquement : l’acide concentré provoque de graves brûlures.'], essai: { items: { sucre: 2, h2so4: .8 }, attendu: ['acide_sucre'] } });
   fou({ id: 'volcan_cendres', titre: 'Le volcan de verre', niveau: 2, duree_min: 3, resume: 'Un tas orange prend feu et se transforme en volcan de cendres vertes.',
     materiel: ['capsule', 'bunsen-fou', 'reactif:dichromate'], etapes: ['Dispose le tas orange en cône sur la capsule.', { texte: 'Approche une flamme du sommet.', verifie: { regle: 'volcan_dichromate', ctx: { flamme: true } } }],
-    observe: 'Un point rougeoie, des étincelles jaillissent, une cendre verte gonfle.', pourquoi: 'La poudre contient à la fois de quoi brûler et de quoi oxyder : une fois lancée, elle s’entretient seule en dégageant de l’azote.',
-    histoire: 'C’est une démonstration historique, aujourd’hui abandonnée en classe, car le produit est cancérogène.', securite: ['Simulation uniquement : le produit de départ est cancérogène.'], essai: { items: { dichromate: 1 }, ctx: { flamme: true }, attendu: ['volcan_dichromate'] } });
+    observe: 'Un point rougeoie, des étincelles jaillissent, une cendre verte gonfle.', pourquoi: 'La poudre contient à la fois de quoi brûler et de quoi fournir l’oxygène : une fois lancée, la réaction s’entretient seule en dégageant de l’azote.',
+    histoire: 'C’est une démonstration historique, aujourd’hui abandonnée en classe, car le produit peut provoquer des cancers.', securite: ['Simulation uniquement : le produit de départ est cancérogène.'], essai: { items: { dichromate: 1 }, ctx: { flamme: true }, attendu: ['volcan_dichromate'] } });
   fou({ id: 'ours_hurleur', titre: 'L’ourson qui hurle', niveau: 2, duree_min: 3, resume: 'Un bonbon gélifié tombe dans un tube chauffé et s’y embrase en sifflant.',
     materiel: ['tube-essai', 'bunsen-fou', 'reactif:chlorate', 'reactif:ours'], etapes: ['Chauffe le tube jusqu’à ce que la poudre fonde.', { texte: 'Laisse tomber le bonbon dedans.', verifie: { regle: 'ours_chlorate', T: { min: 150 } } }],
     observe: 'Un sifflement, une flamme violette, une épaisse fumée blanche.', pourquoi: 'Le sucre brûle en un éclair car la poudre fondue lui fournit tout l’oxygène nécessaire.',
     histoire: 'Cette démonstration porte un nom en anglais : « le bonbon qui hurle ».', securite: ['Simulation uniquement : cette expérience a causé de graves accidents.'], essai: { items: { chlorate: .5, ours: .5 }, T: 200, attendu: ['ours_chlorate'] } });
   fou({ id: 'thermite', titre: 'Le fer qui coule', niveau: 3, duree_min: 4, resume: 'Une poudre grise s’embrase et fait couler du fer incandescent.',
     materiel: ['capsule', 'bunsen-fou', 'reactif:thermite', 'reactif:ruban_mg'], etapes: ['Remplis le creuset de poudre et pose un ruban de magnésium comme mèche.', { texte: 'Allume la mèche et recule.', verifie: { regle: 'thermite_allumage', ctx: { flamme: true } } }],
-    observe: 'Une lumière aveuglante, une pluie d’étincelles, du métal liquide incandescent qui coule au fond.', pourquoi: 'L’aluminium aime tellement l’oxygène qu’il l’arrache à l’oxyde de fer. C’est si énergique que le fer fond.',
+    observe: 'Une lumière aveuglante, une pluie d’étincelles, du métal liquide incandescent qui coule au fond.', pourquoi: 'L’aluminium aime tellement l’oxygène qu’il l’arrache à l’oxyde de fer (de la rouille). C’est si énergique que le fer fond.',
     histoire: 'Hans Goldschmidt l’a inventée en 1893 ; elle sert encore à souder des rails.', securite: ['Simulation uniquement : cette réaction atteint des températures mortelles.'], essai: { items: { thermite: 1, ruban_mg: .2 }, ctx: { flamme: true }, attendu: ['thermite_allumage'] } });
   fou({ id: 'flamme_spontanee', titre: 'Le feu sans allumette', niveau: 2, duree_min: 3, resume: 'On verse un liquide sur de la poudre violette : au bout de quelques secondes, ça s’enflamme tout seul.',
     materiel: ['capsule', 'reactif:kmno4', 'reactif:glycerol'], etapes: ['Fais un petit tas de poudre violette.', { texte: 'Creuse-le et verse un peu de glycérol, puis attends.', verifie: { regle: 'permanganate_glycerol' } }],
@@ -194,7 +194,7 @@
     histoire: 'Les explorateurs l’ont parfois employée pour faire du feu en pleine nature.', securite: ['Simulation uniquement : la flamme apparaît soudainement.'], essai: { items: { kmno4: .6, glycerol: .5 }, attendu: ['permanganate_glycerol'] } });
   fou({ id: 'dentifrice_geant', titre: 'Le dentifrice de l’éléphant géant', niveau: 2, duree_min: 3, resume: 'Une mousse fumante jaillit d’une éprouvette, comme un serpent de pâte dentifrice.',
     materiel: ['eprouvette-torsadee', 'reactif:h2o2_30', 'reactif:liquide_vaisselle', 'reactif:colorant_bleu', 'reactif:ki'], etapes: ['Mélange le liquide vaisselle et un colorant à l’eau oxygénée concentrée.', { texte: 'Ajoute l’iodure et recule.', verifie: { regle: 'elephant_ki' } }],
-    observe: 'Une colonne de mousse chaude et fumante explose vers le haut.', pourquoi: 'L’iodure accélère énormément la décomposition de l’eau oxygénée : l’oxygène libéré est piégé dans le savon et ça mousse.',
+    observe: 'Une colonne de mousse chaude et fumante explose vers le haut.', pourquoi: 'L’iodure joue le rôle de catalyseur : il accélère énormément la décomposition de l’eau oxygénée, sans être consommé. L’oxygène libéré est piégé dans le savon et ça mousse.',
     histoire: 'Cette version de laboratoire du « dentifrice d’éléphant » dégage de la chaleur : la mousse fume.', securite: ['Simulation uniquement : l’eau oxygénée concentrée brûle la peau.'], essai: { items: { h2o2_30: 1, liquide_vaisselle: .3, ki: .2 }, attendu: ['elephant_ki'] } });
   fou({ id: 'fantome_blanc', titre: 'Le fantôme blanc', niveau: 1, duree_min: 3, resume: 'Deux flacons ouverts face à face : un voile blanc apparaît entre eux.',
     materiel: ['flacon-carre-fou', 'flacon-bulbeux', 'reactif:hcl_conc', 'reactif:nh3'], etapes: ['Dispose les flacons à quelques centimètres l’un de l’autre, bouchons ôtés.', { texte: 'Attends que les vapeurs se rencontrent.', verifie: { regle: 'fantome_blanc' } }],
@@ -218,7 +218,7 @@
     histoire: 'Le gaz a servi à gonfler les dirigeables, jusqu’à l’accident du Hindenburg.', securite: ['Simulation uniquement : l’hydrogène forme avec l’air un mélange explosif.'], simulation_seule: true, essai: { items: { zinc: .5, hcl: 1.2, liquide_vaisselle: .2 }, attendu: ['zinc_hcl'] } });
   fou({ id: 'bobine_tesla', titre: 'Les éclairs de la bobine', niveau: 1, duree_min: 2, danger: 1, resume: 'La bobine de Tesla fait jaillir des éclairs et allume un tube sans fil.',
     materiel: ['bobine-tesla', 'tube-essai'], etapes: [{ texte: 'Enclenche l’interrupteur de la bobine.', verifie: { effet: 'eclair' } }, 'Approche un tube fluorescent : il s’allume sans fil.'],
-    observe: 'Des arcs violets crépitent dans l’air et le tube s’éclaire à distance.', pourquoi: 'Un champ électrique très rapide et très intense ionise l’air et excite le gaz du tube, qui émet de la lumière.',
+    observe: 'Des arcs violets crépitent dans l’air et le tube s’éclaire à distance.', pourquoi: 'Un champ électrique très rapide et très intense ionise l’air (il le rend conducteur) et excite le gaz du tube, qui émet de la lumière.',
     histoire: 'Nikola Tesla rêvait de transmettre de l’énergie sans fil à travers le monde.', securite: ['Ne touche jamais une vraie bobine en marche.'], simulation_seule: true, essai: { items: {}, attendu: [] } });
 
   /* ================= À LA MAISON ================= */
@@ -235,14 +235,14 @@
     materiel: ['verre', 'verre', 'verre', 'cuillere', 'reactif:chou_rouge', 'reactif:vinaigre', 'reactif:citron', 'reactif:bicarbonate', 'reactif:eau'],
     liste_courses: ['quelques feuilles de chou rouge', 'de l’eau chaude (adulte)', '3 verres transparents', 'vinaigre, jus de citron, bicarbonate, eau du robinet'],
     etapes: ['Fais tremper des feuilles hachées dans de l’eau chaude : le jus devient violet.', { texte: 'Verse un peu de jus dans trois verres et ajoute dans l’un du vinaigre.', verifie: cont('chou_rouge', 'vinaigre') }, 'Dans le deuxième, du citron. Dans le troisième, du bicarbonate.'],
-    observe: 'Rose vif avec le vinaigre, rose pâle avec le citron, bleu-vert avec le bicarbonate.', pourquoi: 'Le chou rouge contient des anthocyanes, des pigments dont la couleur dépend de l’acidité.',
+    observe: 'Rose vif avec le vinaigre, rose pâle avec le citron, bleu-vert avec le bicarbonate.', pourquoi: 'Le chou rouge contient des anthocyanes, des pigments (des substances colorées) dont la couleur dépend de l’acidité.',
     histoire: 'Le même pigment colore les myrtilles et les violettes.', securite: [ADULTE_CHAUD, 'Ne bois pas les mélanges.'], mineur_avec_adulte: true,
     essai: { items: { chou_rouge: .5, vinaigre: .5, eau: 1 }, attendu: ['chou_rouge_info'] } });
   maison({ id: 'dentifrice_elephant', titre: 'Le dentifrice de l’éléphant', niveau: 1, duree_min: 6, danger: 1, resume: 'Une mousse géante jaillit d’une bouteille : la levure fait un tour de magie.',
     materiel: ['bouteille', 'bol', 'cuillere', 'reactif:h2o2_3', 'reactif:levure', 'reactif:liquide_vaisselle', 'reactif:colorant_bleu', 'reactif:eau_chaude'],
     liste_courses: ['1 petite bouteille en plastique', '1/2 verre d’eau oxygénée à 3 % (pharmacie)', '1 cuillère à soupe de levure sèche', '3 cuillères à soupe d’eau tiède', '1 cuillère à soupe de liquide vaisselle', 'colorant alimentaire', 'un grand bac'],
     etapes: ['Verse l’eau oxygénée, le liquide vaisselle et le colorant dans la bouteille.', 'Dans un bol, dilue la levure dans l’eau tiède.', { texte: 'Verse la levure dans la bouteille.', verifie: { regle: 'elephant' } }],
-    observe: 'Une mousse colorée, tiède, sort de la bouteille comme du dentifrice.', pourquoi: 'La levure contient une enzyme qui casse l’eau oxygénée en eau et en oxygène. Le gaz est piégé par le savon.',
+    observe: 'Une mousse colorée, tiède, sort de la bouteille comme du dentifrice.', pourquoi: 'La levure contient une enzyme (une molécule qui accélère une réaction) qui casse l’eau oxygénée en eau et en oxygène. Le gaz est piégé par le savon.',
     histoire: 'Ce « tour de magie » a été popularisé par Hugh Hunt ; la mousse est inoffensive.', securite: ['Lunettes de protection : l’eau oxygénée picote les yeux.', 'Fais-le avec un adulte si tu es mineur.', 'Ne bois pas le liquide.', 'N’emploie jamais d’eau oxygénée plus concentrée que celle de la pharmacie.'], mineur_avec_adulte: true,
     essai: { items: { h2o2_3: 1.5, levure: .3, liquide_vaisselle: .2, colorant_bleu: .05, eau_chaude: .3 }, attendu: ['elephant'] } });
   maison({ id: 'tour_densite', titre: 'La tour de densité', niveau: 1, duree_min: 8, resume: 'Empile du miel, du liquide vaisselle, de l’eau colorée et de l’huile dans un seul verre.',
@@ -307,7 +307,7 @@
     materiel: ['bol', 'reactif:lait', 'reactif:colorant_rouge', 'reactif:colorant_bleu', 'reactif:colorant_jaune', 'reactif:liquide_vaisselle'],
     liste_courses: ['1 assiette creuse', 'du lait entier', 'colorants alimentaires', '1 coton-tige', 'liquide vaisselle'],
     etapes: ['Verse le lait dans l’assiette et dépose quelques gouttes de colorants.', { texte: 'Touche le lait avec un coton-tige trempé dans du liquide vaisselle.', verifie: { regle: 'lait_magique' } }],
-    observe: 'Les couleurs fuient et tournoient en spirales pendant plusieurs minutes.', pourquoi: 'Le savon casse la tension de surface du lait : le liquide est tiré dans tous les sens et entraîne les colorants.',
+    observe: 'Les couleurs fuient et tournoient en spirales pendant plusieurs minutes.', pourquoi: 'Le savon casse la tension de surface du lait (la « peau » élastique qui tient sa surface) : le liquide est tiré dans tous les sens et entraîne les colorants.',
     histoire: 'La tension de surface est la raison pour laquelle certains insectes marchent sur l’eau.', securite: ['Ne bois pas le lait coloré.'], mineur_avec_adulte: false, essai: { items: { lait: 1.5, colorant_rouge: .05, liquide_vaisselle: .1 }, attendu: ['lait_magique'] } });
   maison({ id: 'raisins_danse', titre: 'Les raisins qui dansent', niveau: 1, duree_min: 5, resume: 'Des raisins secs montent et descendent dans de l’eau gazeuse.',
     materiel: ['verre', 'reactif:eau_gazeuse', 'reactif:raisin'],

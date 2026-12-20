@@ -48,7 +48,7 @@
     gl.bindVertexArray(null);
 
     var E = {
-      W: 1, H: 1, dpr: 1, q: 0, qAuto: (opts.qualite || 'auto') === 'auto', labo: opts.labo || 'serieux', lumiere: 1, sol: null, hotte: null,
+      W: 1, H: 1, dpr: 1, q: 0, qAuto: (opts.qualite || 'auto') === 'auto', externe: !!opts.externe, labo: opts.labo || 'serieux', lumiere: 1, sol: null, hotte: null,
       decor: null, decorTex: null, decorDims: null, decorRect: null, recs: {}, ordre: [], objets: {}, lumieres: {}, effets: [], sources: [], lumDyn: [],
       filets: {}, gouttes: [], flaques: [], suies: [], piece: [0, 0, 0], pieceDec: 5, ebloui: 0, expo: 1, ondes: [], flash: 0, t: 0, pause: false, ecoute: {}, sonT: {}, chromas: [], arcs: [], pxParCm: 10, detruit: false,
       cibles: null, halo: [], mesure: { n: 0, s: 0, t0: 0, baisses: 0, dernier: 0 }
@@ -893,7 +893,7 @@
       var m = E.mesure;
       if (m.dernier) { var d = now - m.dernier; if (d < 250) { m.s += d; m.n++; } }
       m.dernier = now;
-      if (!E.qAuto || m.n < 45) return;
+      if (!E.qAuto || E.externe || m.n < 45) return;   // E.externe : le juge commun (briques/qualite, piloté par la scène) décide
       var moy = m.s / m.n; m.s = 0; m.n = 0;
       if (moy > 42 && E.q < QUAL.length - 1 && m.baisses < 3) { E.q++; m.baisses++; cibles(); }
     }

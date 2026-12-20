@@ -5,9 +5,10 @@
   const memo = (() => { try { return JSON.parse(localStorage.getItem('voyages-feu') || '{}') || {}; } catch (e) { return {}; } })();
   const garder = () => { try { localStorage.setItem('voyages-feu', JSON.stringify(memo)); } catch (e) { /* rien */ } };
   const prm = new URLSearchParams(location.search);
-  const r = Object.assign({ scene: 'foyer', outil: 'souffle', sel: 'cu', intensite: 0.65, tirage: 0.06, auto: true, gravite: 1, oxygene: 21, halo: 1, fumee: true, etincelles: true, qualite: 'normale' }, memo);
+  const r = Object.assign({ scene: 'foyer', outil: 'souffle', sel: 'cu', intensite: 0.65, tirage: 0.06, auto: true, gravite: 1, oxygene: 21, halo: 1, fumee: true, etincelles: true, qualite: 'auto' }, memo);
   if (prm.get('scene')) r.scene = prm.get('scene');
   if (prm.get('q')) r.qualite = prm.get('q');
+  if (prm.has('banc')) r.banc = true;
 
   const SCENES = {
     foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glisse une bûche pour découvrir les braises qui couvaient dessous, touche-la pour la retourner, ajoutez du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
@@ -94,7 +95,7 @@
     $('iGrav').value = r.gravite; const g = +r.gravite; $('oGrav').textContent = g < 0.03 ? 'apesanteur' : Math.abs(g - 1) < 0.03 ? '1 g' : Math.abs(g - 0.17) < 0.03 ? 'Lune' : Math.abs(g - 0.38) < 0.03 ? 'Mars' : g.toFixed(2).replace('.', ',') + ' g';
     $('iO2').value = r.oxygene; $('oO2').textContent = String(r.oxygene).replace('.', ',') + ' %' + (Math.abs(r.oxygene - 21) < 0.3 ? ' air' : r.oxygene < 15 ? ' étouffé' : r.oxygene > 28 ? ' riche' : '');
     $('iHalo').value = r.halo; $('oHalo').textContent = Math.round(r.halo * 100) + ' %';
-    $('segQ').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === (m.etat.qualite || r.qualite))));
+    $('segQ').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === (m.etat.qualiteAuto ? 'auto' : (m.etat.qualite || r.qualite)))));
     montrerCtx();
   }
 

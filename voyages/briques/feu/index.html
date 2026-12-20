@@ -124,13 +124,14 @@
   <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
   <div class="ligne"><label for="iFumee">Fumée</label><input type="checkbox" id="iFumee" checked></div>
   <div class="ligne"><label for="iEtin">Étincelles</label><input type="checkbox" id="iEtin" checked></div>
-  <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="haute">fin</button></div></div>
+  <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="auto">auto</button><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="haute">fin</button></div></div>
   <div class="boutons"><button id="bPause">Pause</button><button id="bPlein">Plein écran</button><button id="bRecom">Rallumer</button></div>
   <p class="note" id="nScene"></p>
   <p class="note">Le feu est un fluide calculé en direct par la carte graphique : l’air chaud monte et tourbillonne, le bois libère des gaz qui brûlent au contact de l’air, la suie chauffée rougeoie comme un métal porté au rouge, et la base des flammes bleuit. Chaque sel colore la flamme à sa façon. Tout se passe sur ton appareil, sans connexion. Les crédits complets sont dans le carnet de l’application.</p>
 </div>
 <div class="bulle" id="bulle" style="opacity:0"></div>
 
+<script src="../qualite/qualite.js"></script>
 <script src="../socle/retour.js"></script>
 <script src="../socle/exporter.js"></script>
 <script src="../son/sortie.js"></script>

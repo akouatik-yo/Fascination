@@ -9,7 +9,7 @@
   pont.ouvrir = function (canvas, m, scene, garder) {
     S = scene; mode = m; pont.fermer(garder);
     if (!window.LBFX || !window.LBFX.creer) return null;
-    try { fx = window.LBFX.creer(canvas, { qualite: 'auto', labo: m }); } catch (e) { fx = null; }
+    try { fx = window.LBFX.creer(canvas, { qualite: 'auto', externe: !!window.QUALITE, labo: m }); } catch (e) { fx = null; }
     if (!fx || !fx.ok) { fx = null; return null; }
     recs = {}; sigs = {}; hBec = {}; acc = 0;
     fx.sur('son', function (e) { var n = SON[e.type]; if (n) LB.son.jouer(n, Math.min(1, e.intensite == null ? 0.6 : e.intensite)); });
@@ -55,7 +55,7 @@
       fx.ambiance({ labo: mode, decor: cv, decorRect: { x: 0, y: 0, l: L.w, h: L.h }, lumiere: S.lumiere == null ? 1 : S.lumiere, sol: L.yb + L.prof * 0.55, hotte: d.hotte && S.rectFond ? { x: S.rectFond.x + d.hotte.x * S.rectFond.w, y: S.rectFond.y + d.hotte.y * S.rectFond.h, l: d.hotte.l * S.rectFond.w, h: d.hotte.h * S.rectFond.h, aspiration: 0.8 } : null });
     },
     taille: function () { /* le moteur suit la taille du canvas tout seul */ },
-    qualite: function (q) { fx.qualite(q < 0.65 ? 'basse' : q < 0.85 ? 'moyenne' : 'auto'); },
+    qualite: function (q) { fx.qualite(typeof q === 'string' ? q : q < 0.65 ? 'basse' : q < 0.85 ? 'moyenne' : 'auto'); },
     oublier: function (id) { if (recs[id]) { fx.retirerRecipient(id); delete recs[id]; delete sigs[id]; } if (hBec[id]) { hBec[id].arreter(); delete hBec[id]; } },
     synchro: function (objs) { Object.keys(recs).forEach(function (id) { fx.retirerRecipient(id); }); recs = {}; sigs = {}; },
     pas: function (dt) {

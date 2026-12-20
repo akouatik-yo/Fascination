@@ -41,7 +41,15 @@ window.MYC = (function () {
   /* ═════════════════════════ WebGL 2 ═════════════════════════ */
   function creerGL(canvas, gl, o) {
     var qualiteAuto = !o.qualite || o.qualite === 'auto';
-    var qualite = qualiteAuto ? (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 ? 'moyenne' : 'haute') : (QUAL[o.qualite] ? o.qualite : 'haute');
+    /* juge commun (briques/qualite) : baisse ET remonte ; ses niveaux vont du plus bas au plus haut, les nôtres du plus haut au plus bas */
+    var juge = null;
+    function creerJuge(depart) {
+      if (!window.QUALITE) return null;
+      return window.QUALITE.creer({ niveaux: NIVEAUX.slice().reverse(), cle: 'voyages-mycelium', depart: depart || 'auto', echelleMin: 1,
+        surChange: function (n, i) { if (n !== qualite) changerQualite(n, i.raison === 'lent' ? 'cadence' : i.raison === 'rapide' ? 'remontee' : 'reglage'); } });
+    }
+    if (qualiteAuto) juge = creerJuge();
+    var qualite = qualiteAuto ? (juge ? juge.niveau : (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 ? 'moyenne' : 'haute')) : (QUAL[o.qualite] ? o.qualite : 'haute');
     var Q = QUAL[qualite];
     var sz = tailleCss(canvas), W = o.largeur || sz[0], H = o.hauteur || sz[1];
     var sim = SIM.creer(W, H, { mode: o.mode, ambiance: o.ambiance, duree: o.duree, graine: o.graine, qualite: qualite, amorce: o.amorce });
@@ -389,10 +397,7 @@ window.MYC = (function () {
         if (d < 250) {
           iS += (1000 / d - iS) * 0.05;
           fenetre.push(d); if (fenetre.length > 120) fenetre.shift();
-          if (qualiteAuto && fenetre.length >= 90 && t1 - dernChangement > 6000) {
-            var moy = fenetre.reduce(function (a, b) { return a + b; }, 0) / fenetre.length;
-            if (moy > 1000 / 21 && qualite !== 'basse') { changerQualite(NIVEAUX[NIVEAUX.indexOf(qualite) + 1], 'cadence'); dernChangement = t1; fenetre.length = 0; }
-          }
+          if (qualiteAuto && juge) juge.mesurer(d / 1000);
         }
       }
       dernierDessin = t1;
@@ -475,7 +480,7 @@ window.MYC = (function () {
         case 'duree': sim.duree = v; break;
         case 'vitesse': vitesse = clamp(+v || 1, 0, 64); break;
         case 'dpr': dprForce = +v || 0; construireCibles({ s: 1, ox: 0, oy: 0, W0: W, H0: H }); break;
-        case 'qualite': if (v === 'auto') { qualiteAuto = true; } else { qualiteAuto = false; if (v !== qualite) changerQualite(v, 'reglage'); } break;
+        case 'qualite': if (v === 'auto') { qualiteAuto = true; if (!juge) juge = creerJuge(qualite); } else { qualiteAuto = false; if (v !== qualite) changerQualite(v, 'reglage'); } break;
         case 'inclinaison': sim.inclinaison = v; break;
         case 'son': son = !!v; break;
         case 'vitre': vitre = v === true ? 1 : clamp(+v || 0, 0, 1); break;
@@ -512,6 +517,7 @@ window.MYC = (function () {
       detruire: function () {
         detruit = true;
         canvas.removeEventListener('webglcontextlost', perte); canvas.removeEventListener('webglcontextrestored', retour);
+        if (juge) juge.detruire();
         libererCibles(); if (acc) { gl.deleteTexture(acc.ta); gl.deleteTexture(acc.tb); gl.deleteFramebuffer(acc.f); } if (grilleTex) gl.deleteTexture(grilleTex);
         for (var k in P) gl.deleteProgram(P[k].p);
         ecouteurs = {};

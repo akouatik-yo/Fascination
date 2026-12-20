@@ -138,6 +138,12 @@
     let champs = 0, recent = 1, arrive = 0, ecart = 1 / 20, temps = 0, cadence = 0, coeur = '';
     let derniersParticules = null;
     let qualite = 1, juges = 0, baisses = 0, ips = 60, avant = 0, index = 0;
+    // juge commun (briques/qualite) : la définition du rendu baisse si les images viennent lentement, et REMONTE quand l'appareil respire ;
+    // à pleine définition (qualite = 1) le rendu est celui d'avant. Sans la brique : l'ancien juge (deux baisses, jamais de retour).
+    // Banc : cfg.banc = true laisse juger même sous automate (navigator.webdriver).
+    const juge = window.QUALITE ? window.QUALITE.creer({ niveaux: ['unique'], cle: 'voyages-lave', echelleMin: BAISSE * BAISSE, pasEchelle: BAISSE,
+      surChange(n, i) { if (!detruit && Math.abs(i.echelle - qualite) > 1e-6) { qualite = i.echelle; if (cam) cadrer(); } } }) : null;
+    if (juge && juge.echelle !== 1 && !navigator.webdriver) qualite = juge.echelle;
     let allume = cfg.allumee ? 1 : 0; // lumière de l'ampoule, qui monte et descend en douceur
     let taille = { w: 1, h: 1, dpr: 1 };
     let cam = null;
@@ -284,7 +290,7 @@
     function image(now, dtSim) {
       if (detruit) return;
       index++;
-      const dt = avant ? Math.min(0.1, (now - avant) / 1000) : 0;
+      const rawDt = avant ? (now - avant) / 1000 : 0, dt = Math.min(0.1, rawDt);
       avant = now;
       if (externe && dtSim !== undefined) {
         // piloté de l'extérieur : la simulation suit le temps qu'on lui donne
@@ -299,7 +305,8 @@
       if (dt > 0 && enMarche && pret) {
         ips += (1 / dt - ips) * 0.05;
         // plus petit, tôt et au plus deux fois, si les images viennent lentement : jamais en pleine contemplation
-        if (++juges === JUGE && baisses < BAISSES && ips < LENT && !navigator.webdriver) {
+        if (juge) { if (!navigator.webdriver || cfg.banc) juge.mesurer(rawDt); }
+        else if (++juges === JUGE && baisses < BAISSES && ips < LENT && !navigator.webdriver) {
           qualite *= BAISSE; baisses++; juges = 0; cadrer();
         }
       }
@@ -470,13 +477,14 @@
       get reglages() { return Object.assign({}, cfg); },
       // pour les essais : le cadrage (pixels de rendu) et le dernier champ reçu
       get sonde() { return { cam: cam && { ox: cam.ox, oy: cam.oy, scale: cam.scale, k: cam.k }, h: taille.h, champ: rendu && rendu.held(recent), boite: rendu && rendu.boite }; },
-      get etat() { return { scene: cfg.scene, mood, ambiance: amb, temps, cadence, coeur, ips: Math.round(ips), qualite, repli: !!repli, pret, dansLaPage: run.dansLaPage, cire: cam ? [cam.ww, cam.wh] : null, image: cam ? [cam.cw, cam.ch] : null }; },
+      get etat() { return { scene: cfg.scene, mood, ambiance: amb, temps, cadence, coeur, ips: Math.round(ips), qualite, juge: juge ? juge.stats() : null, repli: !!repli, pret, dansLaPage: run.dansLaPage, cire: cam ? [cam.ww, cam.wh] : null, image: cam ? [cam.cw, cam.ch] : null }; },
       detruire() {
         if (detruit) return;
         detruit = true;
         if (raf) cancelAnimationFrame(raf);
         if (ro) ro.disconnect(); else window.removeEventListener('resize', mesurer);
         document.removeEventListener('visibilitychange', onVis);
+        if (juge) juge.detruire();
         run.detruire();
         if (rendu) rendu.destroy();
         toile.remove();

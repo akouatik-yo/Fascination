@@ -59,12 +59,16 @@ export function genererImages(dossierPng) {
     process.stdout.write(r.stdout || ''); if (r.status !== 0) throw new Error('conversion des images : ' + (r.stderr || r.status));
   }
   const cache = new Map(); // un même fichier n'est écrit qu'une fois dans le script
-  const dejaVu = [];
+  const dejaVu = [], dejaVuAbs = [];
   const ref = (f) => { if (!cache.has(f)) { cache.set(f, 'IMG_' + cache.size); dejaVu.push(f); } return cache.get(f); };
   const fonds = {}, sources = {};
   for (const [id, nom] of Object.entries(FONDS)) { const f = trouver(nom); if (f) { fonds[id] = ref(f); sources[id] = f; } }
   const portraits = {};
   for (const id of Object.keys(FONDS)) if (existsSync(join(ICI, 'images', 'vignette-' + id + '.webp'))) portraits[id] = ref('vignette-' + id + '.webp');
+  // proies : planches « petits » et « grands » de la brique insectes (référencées, non copiées) + rectangles des objets utilisés
+  const PLJ = JSON.parse(readFileSync(join(ICI, '..', 'insectes', 'images', 'planches.json'), 'utf8'));
+  const planchesProies = {};
+  for (const k of ['petits', 'grands']) { const f = join(ICI, '..', 'insectes', 'images', 'planche-' + k + '.webp'); const id = 'IMG_' + cache.size; cache.set(f, id); dejaVuAbs.push([id, f]); planchesProies[k] = id; }
   const papier = trouver('papier'), glandes = trouver('glandes');
   const refPapier = papier ? ref(papier) : "'data:,'", refGlandes = glandes ? ref(glandes) : "'data:,'"; // sans image : « data:, » (illisible) évite toute requête vers un fichier absent ; les fiches retombent sur leur schéma dessiné
   const lignes = [];
@@ -72,11 +76,13 @@ export function genererImages(dossierPng) {
   lignes.push('// Chaque image n\u2019est écrite qu\u2019une fois ; IMAGES_AR est lu par l\u2019interface, les fiches, les scènes et le songe.');
   lignes.push('// Sources : ' + Object.entries(sources).map(([k, v]) => k + '=' + v).join(', ') + (papier ? ', papier=' + papier : '') + (glandes ? ', glandes=' + glandes : ''));
   for (const f of dejaVu) lignes.push('const ' + cache.get(f) + ' = \'' + dataUrl(f) + '\';');
+  for (const [id, f] of dejaVuAbs) lignes.push('const ' + id + ' = \'data:image/webp;base64,' + readFileSync(f).toString('base64') + '\';');
   const obj = (o) => '{ ' + Object.entries(o).map(([k, v]) => k + ': ' + v).join(', ') + ' }';
   lignes.push('const IMAGES_AR = {');
   lignes.push('  fonds: ' + obj(fonds) + ',');
   lignes.push('  portraits: ' + obj(portraits) + ',');
   lignes.push('  focus: ' + JSON.stringify(FOCUS) + ',');
+  lignes.push('  planches: { images: ' + obj(planchesProies) + ', rects: ' + JSON.stringify({ petits: PLJ.petits.rects, grands: PLJ.grands.rects }) + ' },');
   lignes.push('  papier: ' + refPapier + ',');
   lignes.push('  glandes: ' + refGlandes + ',');
   const cal = join(ICI, 'images', 'glandes-legendes.json');

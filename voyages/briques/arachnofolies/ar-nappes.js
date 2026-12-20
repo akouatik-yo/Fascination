@@ -554,6 +554,8 @@ const ARN = (() => {
   // type : 'mouche', 'moucheron', 'fourmi', 'cloporte', 'carabe', 'aselle', 'larve', 'criquet'
   function insecte(ctx, type, x, y, s, ang, t, o) {
     o = o || {}; const a = o.alpha == null ? 1 : o.alpha; if (a <= 0.01) return;
+    // fourmis cuites et insectes détourés des briques (ar-proies.js) ; le dessin à la main ci-dessous reste le repli (images pas encore décodées, larves, aselles)
+    if (typeof ARPROIES !== 'undefined') { ctx.save(); ctx.globalAlpha *= a; const ok = ARPROIES.dessiner(ctx, type, x, y, s, ang, t, o); ctx.restore(); if (ok) return; }
     ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s); ctx.lineCap = 'round';
     const pat = (n, L, w, ph, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; for (let i = 0; i < n; i++) for (const sd of [-1, 1]) {
       const bx = 0.8 - i * 0.8, sw = Math.sin(t * 18 + i * 2 + (sd > 0 ? PI : 0)) * ph; ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx + 0.4 + sw, sd * L * 0.55); ctx.lineTo(bx + 0.2 + sw * 1.5 - i * 0.5, sd * L); ctx.stroke(); } };

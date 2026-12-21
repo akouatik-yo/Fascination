@@ -1,10 +1,10 @@
 /* L'Eau — coque du module : écrin (médaillon, dock Regarder / Façonner / Mesurer / Lieux / Écouter), choix de l'espace, qualité, coffre, atlas, photo.
-   Le module est UN : quatre espaces (La plage, La côte, Le bassin, Le laboratoire) qui partagent la même coque. Ce fichier est chargé EN PREMIER (il pose
+   Le module est UN : trois espaces (La côte, Le bassin, Le laboratoire) qui partagent la même coque. Ce fichier est chargé EN PREMIER (il pose
    window.EAU) ; il démarre à la fin du chargement de la page, quand tous les espaces se sont inscrits.
 
    Inscrire un espace (chaque fichier d'espace, n'importe où dans l'ordre) :
      (window.EAU_ESPACES = window.EAU_ESPACES || []).push({
-       id: 'plage' | 'cote' | 'bassin' | 'labo', nom: 'La plage', court: 'Plage', icone: 'svg ou nom d'icône de l'écrin', bouchon: false,
+       id: 'cote' | 'bassin' | 'labo', nom: 'La côte', court: 'Côte', icone: 'svg ou nom d'icône de l'écrin', bouchon: false,
        creer(ctx) → instance
      });
    ctx = { hote (div plein cadre où l'espace pose ses canvas), E (écrin), EAU, sous (identifiant du lieu ou de la vue demandé), lumiere() → { alt, az, doree } }.
@@ -84,9 +84,8 @@
   lum.regler = (m) => { lum.mode = m === 'doree' ? 'doree' : 'reel'; ecrire('lumiere', lum.mode); EAU.surLumiere && EAU.surLumiere(); };
 
   // ───────────────────────── le module ─────────────────────────
-  const ORDRE = ['plage', 'cote', 'bassin', 'labo'];
+  const ORDRE = ['cote', 'bassin', 'labo'];
   const ICONE_MESURE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>';
-  const ICONE_PLAGE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/><path d="M2 20c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1" opacity=".55"/><circle cx="17" cy="6" r="2.4"/></svg>';
   let E = null, atlas = null, coffre = null, Q = null, inst = null, espaceId = null, espaceSous = null, scene = null, boucle = null, tiroirs = {};
   const defs = {};
 
@@ -125,13 +124,13 @@
     if (!racine.querySelector('.eau-sect, .eau-rang, .eau-boutons')) racine.appendChild(ui.note(onglet === 'faconner' ? 'Ici, le fond ne se modifie pas : va dans « La côte » pour le sculpter.' : 'Rien à régler ici pour l’instant.'));
   }
 
-  // « Lieux » : les espaces, puis ce que propose l'espace courant (vues du laboratoire, lieux célèbres, rivages…)
+  // « Lieux » : les espaces, puis ce que propose l'espace courant (vues du laboratoire, bassins, rivages…)
   function tiroirLieux(racine) {
     racine.appendChild(h('h3', '', 'Lieux'));
     const s = ui.sect('Où veux-tu aller ?');
     const grille = h('div', 'eau-espaces');
     inscrits().forEach((e) => {
-      const b = h('button', 'eau-espace', '<span class="eau-espace-ico">' + (e.icone || ICONE_PLAGE) + '</span><span><b>' + esc(e.nom) + '</b><small>' + esc(e.resume || '') + (e.bouchon ? ' (en préparation)' : '') + '</small></span>', { type: 'button', 'aria-pressed': String(e.id === espaceId) });
+      const b = h('button', 'eau-espace', '<span class="eau-espace-ico">' + (e.icone || ICONE_MESURE) + '</span><span><b>' + esc(e.nom) + '</b><small>' + esc(e.resume || '') + (e.bouchon ? ' (en préparation)' : '') + '</small></span>', { type: 'button', 'aria-pressed': String(e.id === espaceId) });
       b.addEventListener('click', () => { if (e.id !== espaceId) ouvrir(e.id); else E.tiroir(null); });
       grille.appendChild(b);
     });
@@ -185,10 +184,11 @@
 
 
   // ───────────────────────── lieux : de quel espace dépend un lieu ─────────────────────────
-  const espaceDuLieu = (id) => { const l = g.EAU_LIEUX && g.EAU_LIEUX.lieu(id); return !l ? null : l.espace === 'bassin' ? 'bassin' : 'plage'; };
+  // un « lieu » du voyage : 'cote', 'labo-<vue>' ou l'identifiant d'un bassin
   function allerAuLieu(id) {
-    const esp = espaceDuLieu(id); if (!esp) return;
-    if (esp !== espaceId) ouvrir(esp, id); else if (inst && inst.lieu) inst.lieu(id);
+    if (id === 'cote') { if (espaceId !== 'cote') ouvrir('cote'); return; }
+    if (/^labo-/.test(id)) { const v = id.slice(5); if (espaceId !== 'labo') ouvrir('labo', v); else if (inst && inst.lieu) inst.lieu(v); return; }
+    if (g.EAU_LIEUX && g.EAU_LIEUX.lieu(id)) { if (espaceId !== 'bassin') ouvrir('bassin', id); else if (inst && inst.lieu) inst.lieu(id); }
   }
 
   // ───────────────────────── expériences guidées (EAU_EXPERIENCES) ─────────────────────────
@@ -202,11 +202,11 @@
   function fermerExperience() { exp = null; if (carteExp) carteExp.classList.remove('visible'); }
   function lancerExperience(id) {
     const x = g.EAU_EXPERIENCES.experience(id); if (!x) return;
-    const esp = x.espace === 'baie' ? 'plage' : x.espace; if (esp !== espaceId) ouvrir(esp);
+    if (x.espace !== espaceId) ouvrir(x.espace);
     E.tiroir(null);
     exp = g.EAU_EXPERIENCES.conducteur({
       appliquer(a) {
-        if (a.espace) { const e2 = a.espace === 'baie' ? 'plage' : a.espace; if (e2 !== espaceId) ouvrir(e2); }
+        if (a.espace) { if (a.espace !== espaceId) ouvrir(a.espace); }
         else if (a.lieu) allerAuLieu(a.lieu);
         else if (a.son) basculerSon(true);
         else if (a.veille != null) { if (a.veille) E.racine.classList.add('repos'); }
@@ -245,7 +245,7 @@
     const L = g.EAU_LIEUX; if (!L) return [];
     return L.lieux.filter((l) => l.fiche).map((l) => {
       const f = l.fiche, refs = (f.sources || []).map((s, k) => { const cle = 'src-' + l.id + '-' + k; g.EAU_REFS[cle] = s; return cle; });
-      return { id: 'lieu-' + l.id, nom: l.nom, groupe: l.espace === 'bassin' ? 'Les bassins' : l.espace === 'baie' ? 'Le tsunami' : 'Lieux célèbres', preuve: f.preuve || 'int', preuveTexte: f.avertissement,
+      return { id: 'lieu-' + l.id, nom: l.nom, groupe: 'Les bassins', preuve: f.preuve || 'int', preuveTexte: f.avertissement,
         faits: L.faits(l), texte: f.texte, plus: f.pourLesCurieux, refs, danger: f.danger, planche: l.decor ? (g.EAU_IMAGES_DATA && g.EAU_IMAGES_DATA[l.decor]) || ('images/' + l.decor + '.webp') : null };
     });
   }
@@ -282,9 +282,9 @@
     Q = QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-eau', depart: 'auto', cible: 30,
       surChange: (niveau, info) => { if (E.qualite() === 'auto') applique({ niveau, echelle: info.echelle }); } });
 
-    // l'ouverture : la plage la première fois (si elle existe pour de bon), puis le dernier espace visité
-    const dernier = lire('dernier', null), plage = def('plage');
-    let premier = dernier && def(dernier.espace) ? dernier : { espace: plage && !plage.bouchon ? 'plage' : 'cote', sous: null };
+    // l'ouverture : la côte la première fois, puis le dernier espace visité
+    const dernier = lire('dernier', null);
+    let premier = dernier && def(dernier.espace) ? dernier : { espace: 'cote', sous: null };
     if (!ouvrir(premier.espace, premier.sous)) ouvrir('cote');
 
     boucle = SOCLE.boucle((dt) => { Q.image(); if (inst && inst.image) { try { inst.image(dt); } catch (x) { console.error(x); inst.image = null; } } });
@@ -303,7 +303,7 @@
   }
 
   function aideHtml() {
-    return '<p><b>Regarde.</b> Quatre endroits où l’eau s’admire : la plage (les belles vagues), la côte (une maquette dont tu peux changer le fond), le bassin (une vague vue de profil, comme dans un laboratoire) et le laboratoire.</p>' +
+    return '<p><b>Regarde.</b> Trois endroits où l’eau s’admire : la côte (une maquette dont tu peux changer le fond), le bassin (une vague vue de profil, comme dans un laboratoire) et le laboratoire.</p>' +
       '<p><b>Touche.</b> Un doigt agit sur l’eau, deux doigts déplacent la caméra. Dans « Façonner », ton doigt modèle le fond de la mer : la vague change avec lui.</p>' +
       '<p><b>Compare.</b> Dans « Mesurer », garde un essai, change le fond, relance : les deux courbes se superposent.</p>' +
       '<p><b>Contemple.</b> Laisse l’écran tranquille : après quelques secondes l’interface s’efface et il ne reste que l’eau.</p>';
@@ -311,9 +311,9 @@
   function creditsHtml() {
     return '<p>Les vagues de la côte et du laboratoire viennent du module « L’Eau » reçu de Kaléi (solveur en eau peu profonde, rendu, mare, cuve, goutte, mer croisée, piano), repris et remis dans l’atelier.</p>' +
       '<p>Bruit psrdnoise : Stefan Gustavson et Ian McEwan (MIT). Caustiques réfractées : d’après Evan Wallace, WebGL Water (MIT). Polices : Gelasio et Atkinson Hyperlegible (OFL).</p>' +
-      '<p>Les fonds des lieux célèbres sont des reconstitutions d’après des descriptions publiées, pas des relevés.</p>';
+      '<p>Le bassin est un canal numérique de laboratoire ; les lois qu’il montre (Green, Synolakis, Iribarren) viennent d’articles publiés.</p>';
   }
 
-  Object.assign(EAU, { ouvrir, demarrer, espaces, esc, lire, ecrire, lumiereSoleil: lum.soleil, photo, basculerSon, ICONE_PLAGE });
+  Object.assign(EAU, { ouvrir, demarrer, espaces, esc, lire, ecrire, lumiereSoleil: lum.soleil, photo, basculerSon });
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', () => setTimeout(demarrer, 0)); else setTimeout(demarrer, 0);
 })(typeof window !== 'undefined' ? window : globalThis);

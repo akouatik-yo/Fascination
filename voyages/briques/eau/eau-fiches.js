@@ -1,4 +1,4 @@
-/* L'Eau — fiches « pour les curieux » de la côte et du laboratoire (atlas). Les fiches des lieux célèbres et du bassin sont ajoutées par leurs fichiers
+/* L'Eau — fiches « pour les curieux » de la côte et du laboratoire (atlas). Les fiches des bassins sont ajoutées par eau-interface.js, d'après eau-lieux.js
    (window.EAU_FICHES, window.EAU_REFS). Tutoiement, mots simples ; les équations restent dans « Pour aller plus loin ». */
 (function (g) {
   'use strict';

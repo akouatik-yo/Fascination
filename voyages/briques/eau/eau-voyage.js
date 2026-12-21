@@ -1,47 +1,41 @@
 /*
- * L'Eau — le voyage automatique (agent D). Global `EAU_VOYAGE`. Script classique ; dépend de EAU_LIEUX (et de ../regie/etats.js,
- * ../voyage/voyage.js pour le lire : ce fichier ne fait que fournir les tableaux).
+ * L'Eau — le voyage automatique. Global `EAU_VOYAGE`. Script classique ; lu par ../voyage/voyage.js (ce fichier ne fait que fournir les tableaux).
  *
- * 14 minutes en boucle : le lagon d'ouverture, quelques plages, les géants, le banc de Belharra et ses rayons, Mundaka, une
- * onde dans le bassin, puis un tsunami dans la baie. La marée fait un cycle complet en 10 minutes (basse → haute → basse),
- * visible sur le point de déferlement. Légendes courtes, qui s'effacent, désactivables.
+ * 14 minutes en boucle : la côte en maquette (houle, marée, tsunami), des bassins de laboratoire vus de profil, et quelques vues du laboratoire.
+ * La marée fait un cycle complet (basse, haute, basse) sur la côte ; légendes courtes qui s'effacent, désactivables.
  *
  *   const tab = EAU_VOYAGE.tableaux();                       // pour VOYAGE.creer({ tableaux: () => tab, regles: EAU_VOYAGE.regles, appliquer })
  *   const app = EAU_VOYAGE.pilote(E, { legende: (texte, opacite) => … });   // app(etat, info) = le `appliquer` de VOYAGE
  *
- * État d'un tableau : { lieu, camera, maree (0 = basse, 1 = haute), heure: 'reelle'|'conseillee'|'doree', houle (facteur sur Hs),
- *   vent (facteur), rayons (bool), evenement ('tsunami' | ''), legende }. Le pilote appelle sur E, s'ils existent :
+ * État d'un tableau : { lieu, camera, maree (0 = basse, 1 = haute), heure: 'reelle'|'doree', houle (facteur), vent, rayons, evenement ('tsunami' | ''), legende }.
+ * `lieu` : 'cote', 'labo-<vue>' (mare, cuve, goutte, croisee, piano) ou l'identifiant d'un bassin. Le pilote appelle sur E, s'ils existent :
  *   E.changerLieu(id) · E.camera(id) · E.maree01(k) · E.heure(mode) · E.facteurHoule(f) · E.facteurVent(f) · E.rayons(bool) · E.evenement(id).
  */
 (function (root) {
   'use strict';
-  // [lieu, durée en s, caméra, marée à la fin, heure, houle, rayons, événement (à t local en s)]
+  // [lieu, titre, durée en s, caméra, marée à la fin, heure, houle, légende, événement, instant de l'événement]
   const PLAN = [
-    ['lagon', 100, 'plage', 0.05, 'reelle', 1, false],
-    ['landes', 90, 'plage', 0.3, 'reelle', 1, false],
-    ['teahupoo', 90, 'chenal', 0.6, 'conseillee', 1, false],
-    ['pipeline', 70, 'chenal', 0.85, 'conseillee', 1, false],
-    ['jaws', 90, 'chenal', 1.0, 'conseillee', 1, false],
-    ['nazare', 90, 'promontoire', 0.8, 'conseillee', 1, true],
-    ['belharra', 70, 'bateau', 0.1, 'conseillee', 1, true],
-    ['mundaka', 80, 'plage', 0.1, 'doree', 1, false],
-    ['bassin-pente-20', 60, 'suivi', 0.1, 'conseillee', 1, false],
-    ['baie', 100, 'cap', 0.05, 'reelle', 1, false, 'tsunami', 12]
+    ['cote', 'La côte', 90, 'libre', 0.3, 'reelle', 1, 'Une maquette de côte : la mer arrive du large.'],
+    ['bassin-pente-20', 'Le bassin, plage douce', 80, 'suivi', 0.3, 'reelle', 1, 'La vague gonfle sur la pente, puis monte sur la plage.'],
+    ['cote', 'La côte', 80, 'ras', 0.6, 'reelle', 1.4, 'Une houle plus forte : la vague se lève.'],
+    ['labo-mare', 'La Mare', 70, 'libre', 0.6, 'reelle', 1, 'Chaque goutte envoie des rides en cercles.'],
+    ['cote', 'La côte', 90, 'cap', 1.0, 'doree', 0.8, 'À marée haute, l’eau vient lécher le cap.'],
+    ['bassin-marche', 'Le bassin, récif en marche', 80, 'suivi', 1.0, 'reelle', 1, 'Une marche brutale : la vague plonge.'],
+    ['labo-cuve', 'La Cuve à ondes', 70, 'libre', 1.0, 'reelle', 1, 'La lumière est une onde, la cuve la montre.'],
+    ['cote', 'Un tsunami', 100, 'libre', 0.5, 'reelle', 0.6, 'Un tsunami ne déferle pas : il monte.', 'tsunami', 12],
+    ['bassin-barre', 'Le bassin, barre de sable', 70, 'suivi', 0.5, 'reelle', 1, 'La barre fait casser la vague, qui se reforme derrière.'],
+    ['labo-croisee', 'La Mer croisée', 60, 'libre', 0.5, 'reelle', 1, 'Deux houles qui se croisent dessinent des damiers.'],
+    ['cote', 'La côte', 50, 'libre', 0.05, 'doree', 1, 'La marée redescend, la mer se calme.']
   ];
-  const DUREE_TOTALE = PLAN.reduce((s, p) => s + p[1], 0);       // 840 s = 14 min
+  const DUREE_TOTALE = PLAN.reduce((s, p) => s + p[2], 0);       // 840 s = 14 min
   const FONDU = 8;
 
-  function tableaux(opts) {
-    opts = opts || {};
-    const L = root.EAU_LIEUX;
-    return PLAN.map(p => {
-      const l = L.lieu(p[0]);
-      return {
-        id: 'eau-' + p[0], titre: l.nomCourt === l.nom ? l.nom : l.nom, sous: l.legende,
-        etat: { lieu: p[0], camera: p[2], maree: p[3], heure: p[4], houle: p[5], vent: 1, rayons: p[6], evenement: p[7] || '', evenementA: p[8] || 0, legende: l.legende },
-        fondu: FONDU, maintien: p[1] - FONDU, style: 'velours'
-      };
-    });
+  function tableaux() {
+    return PLAN.map((p, i) => ({
+      id: 'eau-' + i + '-' + p[0], titre: p[1], sous: p[7],
+      etat: { lieu: p[0], camera: p[3], maree: p[4], heure: p[5], houle: p[6], vent: 1, rayons: false, evenement: p[8] || '', evenementA: p[9] || 0, legende: p[7] },
+      fondu: FONDU, maintien: p[2] - FONDU, style: 'velours'
+    }));
   }
   // règles de mélange pour ETATS : la marée et la houle glissent ; le reste bascule au milieu du fondu
   const regles = { maree: 'nombre', houle: 'nombre', vent: 'nombre', lieu: 'bascule', camera: 'bascule', heure: 'bascule', rayons: 'bascule', evenement: 'bascule', evenementA: 'bascule', legende: 'bascule' };
@@ -70,9 +64,6 @@
     return appliquer;
   }
 
-  // Marée : 0 = basse, 1 = haute ; hauteur en m autour du niveau moyen pour un lieu (marnage total).
-  const niveauMaree = (lieu, k) => ((lieu.maree && lieu.maree.marnage) || 0) * (k - 0.5);
-
-  root.EAU_VOYAGE = { tableaux, regles, pilote, opaciteLegende, niveauMaree, DUREE_TOTALE, FONDU };
+  root.EAU_VOYAGE = { tableaux, regles, pilote, opaciteLegende, DUREE_TOTALE, FONDU };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.EAU_VOYAGE;
 })(typeof window !== 'undefined' ? window : globalThis);

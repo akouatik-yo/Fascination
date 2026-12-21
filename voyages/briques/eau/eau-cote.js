@@ -304,6 +304,21 @@
       panneau,
       qualite, lumiere,
       tsunami() { tsunami(); },
+      // ce que le voyage et les expériences guidées appellent
+      evenement(id) { if (id === 'tsunami') tsunami(); },
+      camera(id) { cam({ libre: 'libre', plage: 'libre', dessus: 'dessus', ras: 'ras', cap: 'cap', quai: 'quai' }[id] || 'libre'); },
+      maree01(k) { solver.reglerMaree((k - 0.5) * 0.7); },
+      heure(m) { EAU.lumiere.regler(m === 'doree' ? 'doree' : 'reel'); lumiere(); },
+      facteurHoule(f) { solver.waveEnabled = true; solver.waveAmplitude = bornes(0.2 * f, 0.03, 0.5); },
+      facteurVent() {}, rayons() {},
+      appliquer(a) {
+        if (a.camera) this.camera(a.camera);
+        else if (a.houle) { solver.waveEnabled = true; if (a.houle.Tp) solver.wavePeriod = bornes(a.houle.Tp, 2.5, 9); solver.waveAmplitude = 0.24; }
+        else if (a.forme && FORMES[a.forme]) { solver.appliquerForme(FORMES[a.forme].f((a.x - 0.5) * 64, (a.y - 0.5) * 48), true); renderer.rebuildStaticInstances(); }
+        else if (a.aplatir) { solver.pushUndo(); for (let k = 0; k < 4; k++) solver.sculpt((a.aplatir.x - 0.5) * 64, (a.aplatir.y - 0.5) * 48, a.aplatir.rayon, 'flatten', 0.6, true); renderer.rebuildStaticInstances(); }
+        else if (a.evenement) this.evenement(a.evenement);
+      },
+      lire() { return null },
       fiche: () => 'houle-cote',
       photo: () => { renderer.render(0); return canvas; },
       etat: donneesFond, restaurer: restaurerFond,

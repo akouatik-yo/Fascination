@@ -22,7 +22,8 @@
     const ordre = L.ordre.map((i) => L.lieu(i));
     const lieuxListe = ordre.map((l) => ({ id: l.id, nom: l.nom, court: l.nomCourt, note: l.pays, groupe: l.id === 'baie' ? 'Un tsunami' : 'Plages et vagues célèbres', actif: false }));
     const maree = (l, k) => (((l.maree && l.maree.marnage) || 0) * (k - 0.5));
-    const rendu3D = () => S.lieu && S.lieu.id === 'lagon' && g.EAU_RENDU && g.VGL && g.EAU_CIEL && g.CIEL_REEL && !S.sansGL;
+    const rendu3D = () => S.lieu && g.EAU_RENDU && g.EAU_RENDU.imagesPour && g.VGL && g.EAU_CIEL && g.CIEL_REEL && !S.sansGL;
+    let son = null, enSon = false;
 
     // ───────────── le lieu ─────────────
     function monter(id) {
@@ -37,7 +38,7 @@
       S.camera = rendu3D() ? 'plage' : 'dessus';
       lieuxListe.forEach((l) => { l.actif = l.id === lieu.id; });
       EAU.ecrire('plage', lieu.id);
-      majGL(); H.pause(S.camera !== 'dessus' && S.camera !== 'rayons' && rendu3D() ? true : S.pause);
+      libererGL(); S.camera = rendu3D() ? (S.lieu.cameras.some((c) => c.id === 'plage') ? 'plage' : S.lieu.cameras[0].id) : 'dessus'; majGL(); H.pause(S.pause); ambiance();
     }
 
     // ───────────── le rendu de B (caméras « depuis la plage ») ─────────────
@@ -46,17 +47,33 @@
       const fini = ch.t > 220 || (ch.t > 45 && H.cretes().length > 0);
       if (!fini) { if (!S.vif) { S.vif = true; H.vitesse = 12; } } else { S.chauffe = 0; S.vif = false; H.vitesse = S.vitesse; }
     }
+    function libererGL() {
+      if (!glCv) return;
+      try { R && R.liberer(); } catch (x) { /* rien */ } R = null;
+      try { C && C.garde && C.garde.detruire(); C && C.toutLiberer && C.toutLiberer(); const x = glCv.getContext('webgl2'); x && x.getExtension('WEBGL_lose_context') && x.getExtension('WEBGL_lose_context').loseContext(); } catch (x) { /* rien */ }
+      glCv.remove(); glCv = null; C = null;
+    }
+    function camLieu() {
+      const l = S.lieu, c = l.cameras.find((q) => q.id === S.camera); if (c) return c;
+      // « Au bord de l'eau » : au rivage, l'œil à 1,8 m, face au large
+      const gr = l.grille, z = fondCourant.z, ic = Math.floor(gr.nx / 2); let jr = 0; for (let j = 0; j < gr.ny; j++) if (z[j * gr.nx + ic] < 0) { jr = j; break; }
+      const x = gr.nx * gr.dx * 0.5, y = jr * gr.dx;
+      return { id: 'rivage', nom: 'Au bord de l’eau', pos: [x, y + 2, 1.8], cible: [x + 4, y + 60, 0.6], focale: 28 };
+    }
     function majGL() {
       const veut = rendu3D() && S.camera !== 'dessus';
       if (veut && !glCv) {
         glCv = h('canvas', 'eau-cv eau-plage-gl', '', { 'aria-label': 'Le lagon vu de la plage' }); hote.insertBefore(glCv, cv);
         C = VGL.creer(glCv, { nom: 'eau-plage', restaure: () => { R && R.restaurer(); } });
         if (!C) { glCv.remove(); glCv = null; S.sansGL = true; S.camera = 'dessus'; E.toast('Ce rendu demande WebGL 2 : voici la vue du ciel.'); return majGL(); }
-        const faire = (im) => { if (S.mort || !glCv) return; imgsGL = im; try { R = EAU_RENDU.creer(C, { qualite: S.qualite === 'eco' ? 'eco' : 'beau', images: { decor: im['eau-decor-lagon-lointain'], ecumeFine: im['eau-ecume-fine'], ecumeEpaisse: im['eau-ecume-epaisse'], ecumeTrainees: im['eau-ecume-trainees'], sableRides: im['eau-sable-rides-sous-eau'], corail: im['eau-recif-corail'], sablePlage: im['eau-sable-coquillier'] } }); } catch (x) { console.error(x); S.sansGL = true; S.camera = 'dessus'; majGL(); } };
-        EAU.images(['eau-decor-lagon-lointain', 'eau-ecume-fine', 'eau-ecume-epaisse', 'eau-ecume-trainees', 'eau-sable-rides-sous-eau', 'eau-recif-corail', 'eau-sable-coquillier']).then(faire);
-      } else if (!veut && glCv) { try { R && R.liberer(); } catch (x) { /* rien */ } R = null; try { C && C.garde && C.garde.detruire(); C && C.toutLiberer && C.toutLiberer(); const x = glCv.getContext('webgl2'); x && x.getExtension('WEBGL_lose_context') && x.getExtension('WEBGL_lose_context').loseContext(); } catch (x) { /* rien */ } glCv.remove(); glCv = null; C = null; }
-      cv.style.visibility = veut ? 'hidden' : 'visible';
-      if (H) H.pause(veut ? true : S.pause);
+        const lieu = S.lieu, ids = EAU_RENDU.imagesPour(lieu), cles = Object.keys(ids);
+        const faire = (im) => { if (S.mort || !glCv || lieu !== S.lieu) return; imgsGL = im; const images = {}; cles.forEach((k) => { images[k] = im[ids[k]]; });
+          try { R = EAU_RENDU.creer(C, { qualite: S.qualite === 'eco' ? 'eco' : 'beau', lieu, images }); } catch (x) { console.error(x); S.sansGL = true; S.camera = 'dessus'; majGL(); } };
+        EAU.images(cles.map((k) => ids[k])).then(faire);
+      } else if (!veut && glCv) { libererGL(true); }
+      if (false) { try { R && R.liberer(); } catch (x) { /* rien */ } R = null; try { C && C.garde && C.garde.detruire(); C && C.toutLiberer && C.toutLiberer(); const x = glCv.getContext('webgl2'); x && x.getExtension('WEBGL_lose_context') && x.getExtension('WEBGL_lose_context').loseContext(); } catch (x) { /* rien */ } glCv.remove(); glCv = null; C = null; }
+      cv.style.visibility = veut && glCv ? 'hidden' : 'visible';
+      if (H) H.pause(S.pause);
     }
     function dateCiel() {
       const lieu = S.lieu, ciel = lieu.ciel || { lat: -17.5, lng: -149.8 }, now = new Date();
@@ -68,12 +85,12 @@
     }
     function rendreGL(dt) {
       if (!R) return;
-      const cles = Object.keys(EAU_RENDU.LAGON_P0.cameras), cam = EAU_RENDU.LAGON_P0.cameras[CAM_B[S.camera] || 'plage'] || EAU_RENDU.LAGON_P0.cameras[cles[0]];
-      const e = CIEL_REEL.etatCiel(dateCiel(), S.lieu.ciel || EAU_RENDU.LAGON_P0.lieu);
+      const lieu = S.lieu, e = CIEL_REEL.etatCiel(dateCiel(), lieu.ciel || { lat: -17.5, lng: -149.8 });
       t += dt;
-      // `champs` et `lames` : ce que le noyau sait ; B les lira quand son rendu prendra le FOND et les LAMES (CONTRAT § 2 et 3)
-      R.rendre(dt, { t, e, cam, hauteur: S.lieu.houle.Hs * S.facteurH * 1.4, vent: (S.lieu.vent ? S.lieu.vent.vitesse : 4) * S.facteurV, clarte: S.clarte, champs: H && H.champs(), lames: H && H.cretes() });
+      R.rendre(dt, { t, e, lieu, cam: camLieu(), champs: H.champs(), lames: H.cretes(), fond: fondCourant, clarte: S.clarte, vent: (lieu.vent ? lieu.vent.vitesse : 4) * S.facteurV });
+      if (son && enSon) { const r = R.sons(); son.niveau(r.niveau); son.evenements(r.evenements); } else R.sons();
     }
+    function ambiance() { if (!son || !S.lieu) return; const vie = S.lieu.vie || []; son.ambiance({ vent: (S.lieu.vent ? S.lieu.vent.vitesse : 4) * S.facteurV, oiseaux: vie.indexOf('sternes') >= 0 ? 'sternes' : vie.indexOf('goelands') >= 0 ? 'goelands' : null }); }
 
     // ───────────── la vue du ciel ─────────────
     // Le rivage est horizontal, la terre en bas, la mer en haut. La fenêtre COUVRE l'écran : elle montre moins que le domaine simulé
@@ -82,15 +99,14 @@
     EAU.images(['eau-sable-coquillier']).then((im) => { sable = im['eau-sable-coquillier'] || null; });
     const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
     function fenetre(ch, W2, H2) {
-      const W = ch.nx * ch.dx, Hh = ch.ny * ch.dx, asp = H2 / W2, marge = 0.1;
+      const W = ch.nx * ch.dx, Hh = ch.ny * ch.dx, asp = H2 / W2, marge = 0.1, cad = S.lieu.cadre && S.lieu.cadre.y;
       let wm = W * (1 - 2 * marge), hm = wm * asp;
-      if (hm > Hh) { hm = Hh; wm = hm / asp; }                       // écran très haut : on cadre sur la hauteur du domaine
+      if (cad) { const ext = Math.max(cad[1] - cad[0], 40); if (hm > ext * 1.15) { hm = ext * 1.15; wm = hm / asp; if (wm > W * 0.8) { wm = W * 0.8; hm = wm * asp; } } }   // le cadre de D : on zoome sur ce qui casse
+      if (hm > Hh) { hm = Hh; wm = hm / asp; }
       const x0 = (W - wm) / 2;
-      // le rivage : la première case mouillée en partant de la terre, au milieu du domaine
+      if (cad) { const y0 = Math.max(0, Math.min(Hh - hm, (cad[0] + cad[1]) / 2 - hm / 2)); return { x0, y0, wm, hm }; }
       let jr = 0; const ic = Math.floor(ch.nx / 2); for (let j = 0; j < ch.ny; j++) { if (ch.h[j * ch.nx + ic] > 0.05) { jr = j; break; } }
-      let yr = jr * ch.dx; const lm = H.cretes().filter((l) => l.age >= 0 && l.points.length);
-      if (lm.length) { let sy = 0, n = 0; lm.forEach((l) => l.points.forEach((p) => { sy += p.y; n++; })); const cible = sy / n; S.cy = S.cy == null ? cible : S.cy + (cible - S.cy) * 0.02; yr = Math.max(yr, S.cy - hm * 0.2); } else if (S.cy != null) yr = Math.max(yr, S.cy - hm * 0.2);
-      let y0 = yr - hm * 0.14; y0 = Math.max(0, Math.min(Hh - hm, y0));
+      const yr = jr * ch.dx; let y0 = yr - hm * 0.14; y0 = Math.max(0, Math.min(Hh - hm, y0));
       return { x0, y0, wm, hm };
     }
     function dessiner(ch) {
@@ -171,12 +187,10 @@
       const lieu = S.lieu;
       if (onglet === 'regarder') {
         const v = ui.sect('Caméra');
-        const cams = []; if (rendu3D()) lieu.cameras.filter((c) => CAM_B[c.id] && c.id !== 'drone').forEach((c) => cams.push([c.id, c.nom]));
-        if (rendu3D() && EAU_RENDU.LAGON_P0.cameras.rivage) cams.splice(1, 0, ['rivage', 'Au bord de l’eau']);
+        const cams = []; if (rendu3D()) { const l2 = lieu.cameras.filter((c) => c.id !== 'sous'); const riv = { id: 'rivage', nom: 'Au bord de l’eau' }; l2.splice(Math.min(1, l2.length), 0, riv); l2.forEach((c) => cams.push([c.id, c.id === 'drone' ? 'Large (en l’air)' : c.nom])); }
         cams.push(['dessus', 'Vue du ciel (simulation)']);
         v.appendChild(ui.puces(cams, S.camera, (c) => { S.camera = c; majGL(); }));
-        if (!rendu3D()) v.appendChild(ui.note('Le rendu en trois dimensions de ce lieu n’est pas encore prêt : tu vois la simulation de la houle vue du ciel, qui est la vraie.'));
-        else v.appendChild(ui.note('Depuis la plage, l’image montre une vague de démonstration ; la simulation réelle est dans la vue du ciel.'));
+        v.appendChild(ui.note(rendu3D() ? 'Les vues en 3D montrent la vraie simulation de la houle ; la vue du ciel la montre d’en haut.' : 'Le rendu en trois dimensions n’est pas disponible ici : tu vois la simulation de la houle vue du ciel.'));
         r.appendChild(v);
         const m = ui.sect('Mer et lumière');
         m.appendChild(ui.rang({ nom: 'Houle', min: 0.3, max: 1.6, pas: 0.05, val: S.facteurH, fmt: (x) => '× ' + fr(x, 2) + ' (' + fr(lieu.houle.Hs * x, 1) + ' m)', change: (x) => { S.facteurH = x; facteurHoule(x); } }));
@@ -215,7 +229,7 @@
     }
 
     // ───────────── ce que le voyage et les expériences appellent ─────────────
-    function facteurHoule(f) { S.facteurH = f; if (H && S.lieu.houle) H.batteur({ type: 'houle', H: S.lieu.houle.Hs * f, T: S.lieu.houle.Tp, dir: S.lieu.houle.dir || 0, regularite: S.lieu.houle.regularite, etalement: S.lieu.houle.etalement }); }
+    function facteurHoule(f) { S.facteurH = f; ambiance(); if (H && S.lieu.houle) H.batteur({ type: 'houle', H: S.lieu.houle.Hs * f, T: S.lieu.houle.Tp, dir: S.lieu.houle.dir || 0, regularite: S.lieu.houle.regularite, etalement: S.lieu.houle.etalement }); }
     function maree01(k) { S.maree01 = k; if (H) H.maree(maree(S.lieu, k)); }
     function rayons(b) { S.rayons = !!b; if (b && !rayonsR) recalculerRayons(); if (b && S.camera !== 'dessus' && S.onglet === 'mesurer') { S.camera = 'dessus'; majGL(); } }
     function evenement(id) {
@@ -235,7 +249,7 @@
       else if (a.aplatir) { const gr = S.lieu.grille; H.toucher({ outil: 'aplanir', x: a.aplatir.x * gr.nx * gr.dx, y: a.aplatir.y * gr.ny * gr.dx, rayon: a.aplatir.rayon, force: 1 }); }
       else if (a.evenement) evenement(a.evenement);
     }
-    function camera(id) { const ok = rendu3D() && CAM_B[id] && id !== 'drone'; S.camera = ok ? id : 'dessus'; majGL(); }
+    function camera(id) { const ok = rendu3D() && (id === 'rivage' || S.lieu.cameras.some((c) => c.id === id)); S.camera = ok ? id : 'dessus'; majGL(); }
     const lire = () => ({ cretes: H.cretes(), mesure: H.mesure() });
 
     // ───────────── mon fond ─────────────
@@ -251,15 +265,16 @@
       onglet(id) { S.onglet = id; }, panneau,
       qualite(q) { S.qualite = q.niveau; S.echelle = bornes(q.echelle || 1, 0.5, 1) * (q.niveau === 'eco' ? 0.75 : 1); },
       tsunami() { evenement('tsunami'); },
+      son(actif) { enSon = !!actif; if (!son && g.EAU_SON) { try { son = EAU_SON.creer(); } catch (x) { console.error(x); } } if (son) { son.activer(!!actif); ambiance(); } },
       fiche: () => 'lieu-' + S.id,
       photo: () => (glCv || cv),
       image(dt) {
         if (!H) return;
-        if (glCv && R) { try { rendreGL(dt * S.vitesse); } catch (x) { console.error(x); S.sansGL = true; S.camera = 'dessus'; majGL(); E.toast('Le rendu en 3D ne démarre pas ici : voici la vue du ciel.'); } }
+        if (glCv && R) { const c0 = H.champs(); if (c0) prechauffe(c0); try { rendreGL(dt * S.vitesse); } catch (x) { console.error(x); S.sansGL = true; S.camera = 'dessus'; majGL(); E.toast('Le rendu en 3D ne démarre pas ici : voici la vue du ciel.'); } }
         else if (S.camera === 'dessus') { const ch = H.champs(); if (ch) { prechauffe(ch); dessiner(ch); } }
         tLect += dt; if (tLect > 0.5) { tLect = 0; if (lect && S.onglet === 'mesurer') lect.textContent = lectureTexte(); }
       },
-      detruire() { S.mort = true; try { C && C.garde && C.garde.detruire(); R && R.liberer(); } catch (x) { /* rien */ } try { H && H.detruire(); } catch (x) { /* rien */ } cv.remove(); if (glCv) { try { const x = glCv.getContext('webgl2'); x && x.getExtension('WEBGL_lose_context') && x.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { /* rien */ } glCv.remove(); } },
+      detruire() { S.mort = true; try { son && son.detruire(); } catch (x) { /* rien */ } try { C && C.garde && C.garde.detruire(); R && R.liberer(); } catch (x) { /* rien */ } try { H && H.detruire(); } catch (x) { /* rien */ } cv.remove(); if (glCv) { try { const x = glCv.getContext('webgl2'); x && x.getExtension('WEBGL_lose_context') && x.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { /* rien */ } glCv.remove(); } },
       _H: () => H, _S: S, _R: () => R
     };
   }

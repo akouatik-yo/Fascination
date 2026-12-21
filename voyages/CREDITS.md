@@ -386,3 +386,11 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Faits d'apiculture et de phénologie employés (danse frétillante : angle à la verticale = direction de la cible par rapport au soleil, durée du frétillement environ 1 s par km, 13 Hz ; danse en rond ; danse tremblante ; signal stop ; débat d'essaim ; vols d'orientation ; heures de froid nécessaires à la levée de dormance) : von Frisch 1967, Seeley 2010 (*Honeybee Democracy*), Nieh 2010, Utah chill model (Richardson et coll. 1974). Aucune donnée copiée.
 - Soleil : Astronomy Engine 2.1.19 (MIT) par la brique `ciel`. Aquarelle : brique `aquarelle`. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
 - Aucune bibliothèque tierce ajoutée.
+
+## L'Eau (vagues) — 21/12/2026
+- Module d'origine : produit avec le mode agent d'arena.ai (à créditer : arena.ai). Prénom du commanditaire et script injecté retirés.
+- Côte et laboratoire : solveur et rendu du module reçu ; caustiques d'après WebGL Water (Evan Wallace, 2011, MIT) ; bruit psrdnoise (Gustavson et McEwan, 2021, MIT, `LICENCE-psrdnoise-MIT.txt`) ; filtre One Euro (Casiez, Roussel, Vogel, 2012, BSD-3).
+- Brique `houle` : écrite par l'atelier d'après des méthodes publiées, sans code repris : Green-Naghdi à dispersion améliorée (Bonneton et al.), HLL, reconstruction hydrostatique d'Audusse, déferlement de Tissier ; fenêtre de particules FLIP d'après Zhu et Bridson (2005) ; prévision du déferlement d'après Grilli (1997) ; rubans de déferlante d'après Thürey et al. (2007) ; reflets d'après Cox et Munk (1954).
+- Fiches des lieux : sources citées dans `eau-lieux.js` (certaines marquées « à confirmer »).
+- Images générées (Codex, compte du commanditaire) : 39 générations le 21/12/2026 — 10 planches d'objets (laisse de mer, rochers et récifs, oiseaux en vol et posés, plantes de dune et de lagon, poissons du récif, instruments du bassin, équipements de côte, silhouettes d'échelle, vie du lagon), 19 textures (sables, galets, basalte, granite, corail, dalle, posidonie, vase, laisse de mer, quatre écumes, béton, métal, bois flotté, rides de dune), 10 décors (dunes des Landes, falaise basque, Tahiti, Maui, Nazaré, Californie, estuaire, hall du bassin, lagon et motu, lagon lointain).
+

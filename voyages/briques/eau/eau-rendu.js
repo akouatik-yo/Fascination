@@ -306,7 +306,7 @@ vec2 penteMer(vec2 P, float pied, float prof, out float s2){
     float k = 6.2832 / lam, w = sqrt(9.81 * k * tanh(k * max(prof, .3)));
     float a = 3.1416 + .25 + (fract(sin(fi * 12.9898) * 43758.55) - .5) * (.6 + .3 * fi);   // vers la terre, éventail qui s'ouvre
     vec2 d = vec2(sin(a), cos(a));
-    float ak = (fi < 2.5 ? .03 + .05 * abri * abri : .05 + .014 * sin(fi * 3.1)) * vent * (fi < 3.5 ? abri : mix(.6, 1., abri));
+    float ak = (fi < 2.5 ? .03 + .05 * abri * abri : (.05 + .014 * sin(fi * 3.1)) * (1. + .7 * abri * abri)) * vent * (fi < 3.5 ? abri : mix(.6, 1., abri));
     float fade = 1. - smoothstep(.3, 1.1, pied / lam);
     g += d * (ak * cos(dot(d, P + gauchi * (1. + .2 * fi)) * k - w * uT + fi * 1.913)) * fade;
     s2 += .5 * ak * ak * (1. - fade);
@@ -474,6 +474,8 @@ void main(){
     c = mix(c, ecumeLumiere(n, 1., 1.) * (.65 + .4 * cov), cov * (.3 + .5 * smoothstep(.2, .9, cov)) * smoothstep(.0, .35, ef.x));
   }
   c = mix(c, uCielHor, (1. - exp(-dist / 14000.)) * .7);   // voile de l'horizon
+  if (any(isnan(c)) || any(isinf(c))) c = uCielHor * .2;
+  c = max(c, vec3(0.));
   float a = uNoyau > .5 ? smoothstep(.004, .05, prof) : smoothstep(-.03, .06, prof);   // la lame qui s'étale sur le sable reste transparente
   o = vec4(c * uExpo * a, a);
 }`;

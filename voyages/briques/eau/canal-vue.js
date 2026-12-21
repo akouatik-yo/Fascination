@@ -6,7 +6,9 @@
  * une mini-carte montre tout le canal et l'enveloppe des vagues.
  *
  *   const V = CANAL_VUE.creer(canvas, { fond: FOND (ny = 1), niveau: 0, decor?: Image });
- *   V.dessiner(champs, t, dt)     // à chaque image ; champs : { nx, dx, b, h, ecume?, deferle?, u? } (Float32/64Array, bassin 1D)
+ *   V.dessiner(champs, t, dt, fenetre?)   // à chaque image ; champs : { nx, dx, b, h, ecume?, deferle?, u? } (Float32/64Array, bassin 1D) ;
+ *                                  fenetre : H.etatFenetre() (particules d'A, CONTRAT § 2 ter) — ou champs.fenetre
+ *   Rendu de l'eau : WebGL 2 par la brique `gl` quand elle est chargée (agent B, voir FS_EAU), sinon la peinture 2D ci-dessous.
  *   V.regler({ suivi: true|false, fenetre: 18 (m), centre: x, exag: 'auto'|1..4, res: 0.5 (0,35 à 1 : définition de l'eau) })
  *   V.repere                      // { x2px, z2px, px2x, px2z, x0, x1, z0, z1, sx, sz, rect } : pour les couches
  *   V.couches.push(fn(ctx, V.repere, champs, t))   // couche d'instruments, dessinée après la vitre
@@ -32,6 +34,97 @@
   const KD = [0.28, 0.064, 0.011];
   const SOLEIL_PENTE = 0.35;                       // tan de l'angle du faisceau réfracté avec la verticale
 
+  /* ─── Rendu de l'eau en WebGL (agent B) : l'eau vue de côté à travers la vitre ───
+     Par pixel : la surface du canal 1D (ou, dans la fenêtre de particules d'A, la surface lisse reconstruite depuis la
+     densité : isoligne ≈ 2 particules par case, lèvre qui surplombe et poche d'air comprises) ; l'eau traversée sur la
+     largeur du canal (1 m) assombrit et teinte le hall vu derrière ; la lumière des plafonniers descend en s'éteignant
+     (rouge d'abord, Pope et Fry) et se concentre en rais sous les creux de la surface ; caustiques sur le béton ; ménisque
+     brillant et réflexion totale sous la surface ; écume et eau aérée là où le noyau dit « déferle » et là où la densité
+     des particules baisse (bulles) ; embruns et bulles de la fenêtre dessinés en 2D par-dessus.
+     Repli : la peinture 2D d'origine (D) si WebGL 2 manque. */
+  const FS_EAU = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uCol, uCol2, uDens, uAir, uDecor;
+uniform vec4 uVue;      // x0, x1, z0, z1 (m)
+uniform vec4 uFen;      // x0, z0, cellule, active
+uniform vec2 uFenN, uPx; // cases de la fenêtre ; taille d'un pixel (m) en x et z
+uniform float uT, uDecorOK, uExag;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vb(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y); }
+const vec3 KD = vec3(.30, .066, .022);   // m⁻¹ : absorption (Pope et Fry) avec un peu de diffusion d'eau de bassin
+void main(){
+  float x = mix(uVue.x, uVue.y, vUv.x), z = mix(uVue.z, uVue.w, vUv.y);
+  vec4 cl = texture(uCol, vec2(vUv.x, .5)), c2 = texture(uCol2, vec2(vUv.x, .5));
+  float eta = cl.r, bed = cl.g;
+  // part d'eau du pixel (bord adouci d'un pixel)
+  float w = clamp((eta - z) / uPx.y + .5, 0., 1.);
+  float aere = 0., poche = 0.;
+  if (uFen.w > .5){
+    vec2 q = (vec2(x, z) - uFen.xy) / (uFen.z * uFenN);
+    if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && z > bed){
+      float d = texture(uDens, q).r;
+      float bordX = smoothstep(0., .04, q.x) * smoothstep(1., .96, q.x);
+      float wf = smoothstep(1.3, 2.5, d);
+      poche = texture(uAir, q).r;
+      wf *= 1. - smoothstep(.3, .7, poche);
+      w = mix(w, max(wf, w * (1. - smoothstep(.3, .7, poche))), bordX);   // la masse des particules, et sous le sommet lissé des colonnes (pas de trous dans la mince nappe)
+      aere = smoothstep(2.2, 1.3, d) * smoothstep(.5, 1.1, d) * bordX;   // eau mêlée d'air : de l'écume dans la masse
+    }
+  }
+  vec3 fond = uDecorOK > .5 ? textureLod(uDecor, vec2(vUv.x, 1. - vUv.y), 3.).rgb : vec3(.06, .09, .12);
+  fond = fond * fond * .55;   // le hall sombre, en lumière linéaire
+  vec3 col; float a = 0.;
+  if (z < bed - .01){
+    // coupe de béton : gris chaud, grain, joints tous les 5 m, assombri vers le bas
+    float n1 = vb(vec2(x, z) * 9.) * .6 + vb(vec2(x, z) * 31.) * .4;
+    float joint = abs(mod(x + 2.5, 5.) - 2.5) < .02 ? .55 : 1.;
+    float v = (.30 + .14 * n1) * joint * (1. - clamp((bed - z) * .05, 0., .45));
+    col = vec3(v * .98, v * .96, v * .93); col *= col; a = 1.;
+    if (z > bed - .06) col *= .5;
+  } else if (w > .002){
+    float dd = max(0., eta - z);
+    // la lumière d'en haut, qui s'éteint avec la profondeur ; rais inclinés lus dans la lentille de la surface, plus haut dans le faisceau
+    float lens = texture(uCol2, vec2(vUv.x - .35 * dd / (uVue.y - uVue.x), .5)).r;
+    vec3 Ez = vec3(1.05, 1.0, .95) * exp(-KD * dd * 1.4);
+    float rais = (lens - 1.) * exp(-.18 * dd) * .6 * (1. - aere) * (1. - smoothstep(.1, .5, cl.b + cl.a));
+    // l'eau traversée sur 1 m de largeur : le hall derrière, teinté ; la lumière diffusée vers l'œil, turquoise puis bleue
+    vec2 dec = vec2(c2.g * .02 * exp(-dd * 2.), 0.);
+    vec3 bg = uDecorOK > .5 ? textureLod(uDecor, vec2(vUv.x, 1. - vUv.y) + dec, 5.5).rgb : vec3(.06, .09, .12);
+    bg = bg * bg * .55;
+    vec3 Tw = exp(-KD * 3. - .45);   // 1,5 m d'eau de bassin entre la vitre et le mur du fond : le hall s'y devine à peine
+    vec3 diff = vec3(.05, .46, .56) * .55;
+    col = bg * Tw + diff * Ez * (.8 + .25 * lens + rais) * (1. - Tw) * 1.6 * mix(1., .55, smoothstep(0., 3., dd)) + vec3(.004, .02, .035);
+    // le fond vu en plongée légère : bande de béton clair éclairée par les caustiques
+    float dBed = z - bed;
+    if (dBed < .28){
+      float dprof = max(.05, eta - bed);
+      float ca = pow(clamp(texture(uCol2, vec2(vUv.x - .35 * dprof / (uVue.y - uVue.x), .5)).r, .2, 2.2), 2.2);
+      vec3 sol = vec3(.30, .30, .29) * exp(-KD * dprof * 1.6) * ca * (.9 + .2 * vb(vec2(x * 14., 3.)));
+      col = mix(col, sol + col * .2, (1. - dBed / .28) * .9);
+    }
+    // réflexion totale sous la surface : un liseré clair (dans le canal 1D ; dans la fenêtre, le bord de la masse)
+    float bord = uFen.w > .5 ? 1. - abs(w - .5) * 2. : 0.;
+    col += vec3(.16, .24, .28) * exp(-dd / .04) * step(dd, .3) + vec3(.5, .6, .65) * bord * .5;
+    // écume et eau aérée : le déferlement du noyau (près de la surface), la masse mêlée d'air de la fenêtre, le bord de la poche
+    float f = cl.b, df = cl.a;
+    float nz = vb(vec2(x * 16. + uT * .8, z * 16.)) * .6 + vb(vec2(x * 40., z * 40. - uT)) * .4;
+    float wv = clamp((f * 1.4 + df * .7) * exp(-dd / (.18 + .5 * f)) * (.35 + nz * 1.1), 0., .95);
+    wv = max(wv, aere * (.55 + .5 * nz));
+    wv = max(wv, smoothstep(.2, .5, poche) * (1. - smoothstep(.5, .9, poche)) * .8);
+    col = mix(col, vec3(.86, .9, .92) * (Ez * .7 + .3), wv);
+    a = w;
+    col *= a;
+  } else if (poche > .5){
+    // la poche d'air du tube vue à travers l'eau de la vitre : sombre, bordée de clair
+    col = fond * .6; a = 0.;
+  }
+  // tirage simple (épaule) et retour en sRGB
+  col = col / (1. + col * .6);
+  o = vec4(sqrt(max(col, 0.)), a);
+}`;
+
   function creer(canvas, cfg) {
     cfg = cfg || {};
     const ctx = canvas.getContext('2d');
@@ -42,6 +135,7 @@
     const couches = [];
     let fond = cfg.fond, niveau = cfg.niveau || 0, env = null, lisse = null, tPrec = 0, derniersChamps = null, vitreReflet = null, fondHall = null;
     const decor = cfg.decor || null;
+    let G = null, Gessaye = false, fenetre = null;   // rendu GL de l'eau (B) ; dernière fenêtre de particules
 
     function redimensionner() {
       const r = canvas.getBoundingClientRect();
@@ -221,6 +315,97 @@
       return { eta, bed, foam };
     }
 
+    function initGL() {
+      Gessaye = true;
+      if (!(typeof window !== 'undefined' && window.VGL)) return null;
+      const cv = document.createElement('canvas');
+      const C = VGL.creer(cv, { alpha: true, preserve: true, depth: false, nom: 'bassin' });
+      if (!C) return null;
+      const P = C.programme(null, FS_EAU, 'bassin eau');
+      if (!P) return null;
+      const g = { cv, C, P, nc: 0, col: null, col2: null, tCol: null, tCol2: null, tDens: null, tAir: null, fn: '', tDecor: null, vide: C.texture(1, 1, { format: 'r8', donnees: new Uint8Array([0]) }) };
+      if (decor && decor.complete && decor.naturalWidth) g.tDecor = C.texture(0, 0, { source: decor, mip: true });
+      return g;
+    }
+    function dessinerEauGL(c, t) {
+      const r = rep.rect;
+      const k = Math.min(dpr, Math.sqrt(1.2e6 / Math.max(1, r.w * r.h)));
+      const w = Math.max(64, Math.round(r.w * k)), h = Math.max(48, Math.round(r.h * k));
+      if (G.cv.width !== w || G.cv.height !== h) { G.cv.width = w; G.cv.height = h; }
+      const nc = Math.min(1024, w);
+      if (G.nc !== nc) {
+        G.nc = nc; G.col = new Float32Array(nc * 4); G.col2 = new Float32Array(nc * 4);
+        if (G.tCol) { G.C.liberer(G.tCol); G.C.liberer(G.tCol2); }
+        G.tCol = G.C.texture(nc, 1, { format: 'rgba16f', donnees: G.col }); G.tCol2 = G.C.texture(nc, 1, { format: 'rgba16f', donnees: G.col2 });
+      }
+      const dxm = (rep.x1 - rep.x0) / nc, L = c.nx * c.dx, eta = new Float32Array(nc), foam = new Float32Array(nc);
+      const F = fenetre;
+      for (let q = 0; q < nc; q++) {
+        const x = rep.x0 + (q + 0.5) * dxm;
+        let e = x < 0 || x > L ? niveau : surface(c, x);
+        // dans la fenêtre : le sommet des particules d'eau par colonne (la lèvre qui surplombe est dans la densité)
+        if (F && F.surface && x > F.x0 && x < F.x1) {
+          const i = Math.min(F.nx - 1, Math.max(0, Math.floor((x - F.x0) / F.cellule)));
+          let st = 0, nt = 0; for (let a = -2; a <= 2; a++) { const ii = i + a; if (ii >= 0 && ii < F.nx && F.surface[ii] > 0) { st += F.surface[ii]; nt++; } }
+          const top = F.z0 + (nt ? st / nt : F.surface[i]);
+          const u = (x - F.x0) / (F.x1 - F.x0), bl = Math.min(1, u / 0.04, (1 - u) / 0.04);
+          if (F.surface[i] > 0) e = lerp(e, top, Math.max(0, bl));
+        }
+        eta[q] = e;
+        const o = q * 4;
+        G.col[o] = e; G.col[o + 1] = x < 0 || x > L ? c.b[0] : lit(c.b, x, c.dx, c.nx);
+        foam[q] = G.col[o + 2] = c.ecume ? lit(c.ecume, x, c.dx, c.nx) : 0; G.col[o + 3] = c.deferle ? lit(c.deferle, x, c.dx, c.nx) : 0;
+      }
+      for (let q = 0; q < nc; q++) {
+        const a = Math.max(0, q - 3), b2 = Math.min(nc - 1, q + 3), dx2 = (b2 - a) * dxm;
+        const e2 = (eta[b2] - 2 * eta[q] + eta[a]) / Math.max(1e-6, (dx2 / 2) * (dx2 / 2));
+        const prof = Math.max(0.05, eta[q] - G.col[q * 4 + 1]);
+        G.col2[q * 4] = clamp(1 - Math.min(prof, 4) * 0.9 * e2, 0.25, 2.2);
+        G.col2[q * 4 + 1] = (eta[b2] - eta[a]) / Math.max(1e-6, dx2);
+      }
+      // lentille adoucie (rais réguliers, pas un peigne quand la surface est hachée) ; éteinte là où l'eau est brisée
+      for (let pas = 0; pas < 4; pas++) for (let q = 1; q < nc - 1; q++) G.col2[q * 4] = (G.col2[(q - 1) * 4] + 2 * G.col2[q * 4] + G.col2[(q + 1) * 4]) / 4;
+      for (let q = 0; q < nc; q++) { const br = Math.min(1, G.col[q * 4 + 2] * 2 + G.col[q * 4 + 3]); G.col2[q * 4] = 1 + (G.col2[q * 4] - 1) * (1 - br); }
+      G.C.envoyer(G.tCol, G.col); G.C.envoyer(G.tCol2, G.col2);
+      // la fenêtre de particules : densité et poches d'air
+      let fen = [0, 0, 1, 0], fenN = [1, 1];
+      if (F && F.densite && F.nx && F.nz) {
+        const cle = F.nx + 'x' + F.nz;
+        if (G.fn !== cle) { G.fn = cle; if (G.tDens) { G.C.liberer(G.tDens); G.C.liberer(G.tAir); } G.tDens = G.C.texture(F.nx, F.nz, { format: 'r16f' }); G.tAir = G.C.texture(F.nx, F.nz, { format: 'r8' }); }
+        // densité adoucie (3 × 3) : la surface reconstruite est lisse, sans le grain des particules
+        const nx = F.nx, nz = F.nz, src = F.densite;
+        if (!G.dens || G.dens.length !== nx * nz) G.dens = new Float32Array(nx * nz);
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+          let sm = 0, wt = 0;
+          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue; const k2 = (a === 0 ? 2 : 1) * (b === 0 ? 2 : 1); sm += src[jj * nx + ii] * k2; wt += k2; }
+          G.dens[j * nx + i] = sm / wt;
+        }
+        G.C.envoyer(G.tDens, G.dens);
+        const air = new Uint8Array(F.nx * F.nz); if (F.air) for (let i = 0; i < air.length; i++) air[i] = F.air[i] ? 255 : 0;
+        G.C.envoyer(G.tAir, air);
+        fen = [F.x0, F.z0, F.cellule, 1]; fenN = [F.nx, F.nz];
+      }
+      G.C.passe(G.P, null, { uCol: G.tCol, uCol2: G.tCol2, uDens: G.tDens || G.vide, uAir: G.tAir || G.vide, uDecor: G.tDecor || G.vide,
+        uVue: [rep.x0, rep.x1, rep.z0, rep.z1], uFen: fen, uFenN: fenN, uPx: [(rep.x1 - rep.x0) / w, (rep.z1 - rep.z0) / h], uT: t, uDecorOK: G.tDecor ? 1 : 0, uExag: rep.exag },
+        { effacer: [0, 0, 0, 0] });
+      ctx.drawImage(G.cv, r.x, r.y, r.w, r.h);
+      // embruns et bulles de la fenêtre, par-dessus (points doux)
+      if (F) {
+        ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+        if (F.embrun && F.x) {
+          ctx.fillStyle = 'rgba(240,250,255,0.75)';
+          for (let i = 0; i < F.n; i++) if (F.embrun[i]) { const X = rep.x2px(F.x0 + F.x[i]), Y = rep.z2px(F.z0 + F.z[i]); ctx.fillRect(X - 0.8, Y - 0.8, 1.6, 1.6); }
+        }
+        if (F.bulles && F.bulles.n) {
+          ctx.strokeStyle = 'rgba(230,248,255,0.55)'; ctx.lineWidth = 0.8;
+          for (let i = 0; i < F.bulles.n; i++) { const X = rep.x2px(F.x0 + F.bulles.x[i]), Y = rep.z2px(F.z0 + F.bulles.z[i]), R = Math.max(0.8, F.bulles.r[i] * rep.sx); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); }
+        }
+        if (F.mesure && F.mesure.ralentiConseille && F.mesure.ralentiConseille < 1) texte('ralenti ×' + (F.mesure.ralentiConseille === 0.5 ? '½' : F.mesure.ralentiConseille === 0.25 ? '¼' : '⅛'), r.x + r.w - 8, r.y + 18, { align: 'right', t: 13, gras: true, couleur: 'rgba(255,220,150,0.95)' });
+        ctx.restore();
+      }
+      return { eta, bed: null, foam };
+    }
+
     // surface : ligne brillante et embruns de crête (cercles doux, déterministes)
     function dessinerSurface(c, t, cols) {
       const r = rep.rect, n = cols.eta.length, dxm = (rep.x1 - rep.x0) / n;
@@ -332,16 +517,20 @@
     }
 
     // ─── la boucle de dessin ───
-    function dessiner(champs, t, dt) {
+    function dessiner(champs, t, dt, fen) {
       if (!champs) return;
+      fenetre = fen !== undefined ? fen : (champs.fenetre || null);
       dt = dt != null ? dt : Math.max(0.001, Math.min(0.1, t - tPrec)); tPrec = t; derniersChamps = champs;
       if (!img) redimensionner();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       viser(champs, dt);
       dessinerHall();
-      const cols = dessinerEau(champs, t);
+      if (!Gessaye && cfg.gl !== false) { try { G = initGL(); } catch (x) { G = null; } }
+      let cols;
+      if (G && !G.C.perdu) cols = dessinerEauGL(champs, t);
+      else cols = dessinerEau(champs, t);
       dessinerBatteur(champs, cfg.batteur);
-      dessinerSurface(champs, t, cols);
+      if (!G) dessinerSurface(champs, t, cols);
       dessinerVitre();
       dessinerRegles(champs);
       for (const f of couches) f(ctx, rep, champs, t);
@@ -369,7 +558,7 @@
       },
       fond(f, n) { fond = f; if (n != null) niveau = n; env = null; },
       surToucher(f) { surToucherFns.push(f); }, surCarte(f) { surCarteFns.push(f); },
-      detruire() { canvas.removeEventListener('pointerdown', sousClic); couches.length = 0; }
+      detruire() { canvas.removeEventListener('pointerdown', sousClic); couches.length = 0; if (G) { try { G.C.toutLiberer(); } catch (x) { /* déjà perdu */ } G = null; } }
     };
     return V;
   }

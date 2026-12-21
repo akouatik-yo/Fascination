@@ -87,6 +87,13 @@ void main(){
 #define LEVRE ${levre ? 1 : 0}
 uniform sampler2D uCopie; uniform vec2 uEcran;
 in vec3 vP, vN; in vec4 vD; in vec3 vL; out vec4 o;
+// bosses de l'écume épaisse : bruit de valeur lu sur trois plans (selon la normale), qui roule lentement
+float bosse(vec3 P, vec3 an){
+  vec3 Q = P / 1.6 + vec3(0., uT * .25, 0.);
+  float a = texture(uBruit, Q.zy * .5).r, b = texture(uBruit, Q.xy * .5 + .31).r, c2 = texture(uBruit, Q.xz * .5 + .67).r;
+  float g = texture(uBruit, Q.zy * 1.6).b * an.x + texture(uBruit, Q.xy * 1.6 + .2).b * an.z + texture(uBruit, Q.xz * 1.6 + .5).b * an.y;
+  return (a * an.x + b * an.z + c2 * an.y) * .75 + g * .25;
+}
 const float SC = ${R.crete.toFixed(5)}, SP = ${R.pointe.toFixed(5)}, SD = ${R.dessous.toFixed(5)}, SPA = ${R.paroi.toFixed(5)}, SCR = ${R.creux.toFixed(5)};
 const float SB1 = ${B[1].toFixed(5)}, SB2 = ${B[2].toFixed(5)}, SF1 = ${B[13].toFixed(5)}, SF2 = ${B[14].toFixed(5)};
 void main(){
@@ -147,37 +154,41 @@ void main(){
   q = max(q, .75 * exp(-pow((s - SP) / .035, 2.)) * smoothstep(.22, .45, a2) * (1. - smoothstep(.8, .95, a2)));
   // impact : la nappe blanche part de la pointe et de la paroi, gagne la lèvre (rebond) puis avance devant la vague
   float avant = SCR + .02 + .12 * smoothstep(.75, 1.3, a2);
-  q = max(q, smoothstep(.6, .78, a2) * smoothstep(SP - .12, SP - .03, s) * (1. - smoothstep(avant, avant + .04, s)));
-  q = max(q, smoothstep(.68, .9, a2) * smoothstep(SC - .02, SC + .06, s) * (1. - smoothstep(avant, avant + .04, s)));
-  // ressaut : le rouleau d'écume, et les traînées laissées sur le dos
+  float qi = smoothstep(.6, .78, a2) * smoothstep(SP - .12, SP - .03, s) * (1. - smoothstep(avant, avant + .04, s));
+  qi = max(qi, smoothstep(.68, .9, a2) * smoothstep(SC - .02, SC + .06, s) * (1. - smoothstep(avant, avant + .04, s)));
+  // ressaut : le rouleau d'écume
+  qi = max(qi, smoothstep(.9, 1.05, a2) * smoothstep(SC - .04, SC, s) * (1. - smoothstep(avant, avant + .04, s)));
+  // les traînées laissées sur le dos
   float back = .65 * smoothstep(.95, 1.25, a2) * smoothstep(SC - .3, SC - .02, s) * (1. - smoothstep(SC - .02, SC + .01, s));
   if (back > q){ q = back; trn = .8; }
   // plume au sommet avant le déferlement (vent de terre)
   q = max(q, .3 * uVent.x / 8. * exp(-pow((s - SC) / .02, 2.)) * smoothstep(-.4, -.05, a2) * (1. - smoothstep(.15, .35, a2)));
   q *= .8 + .4 * nb;
+  qi *= 1. - wMer;
   fa = clamp((a2 - .75) / 1.1, 0., 1.);
   // l'écume laissée par les ressauts précédents, comme sur la mer autour
   vec2 ef = ecumeIci(P.xz);
   float covM = ef.x > .015 ? ecumeMotif(P.xz, ef.x, ef.y, 0., uOndeD) * wMer : 0.;
   if (covM > 0.) c = mix(c, ecumeLumiere(n, 1., 1.) * (.65 + .4 * covM), covM * (.5 + .4 * smoothstep(.2, .9, covM)));
   q *= 1. - wMer * .7;
-  if (q > .01){
-    float cov = ecumeMotif(w * vec2(1., .8), q, fa, trn, vec2(0., 1.));
-    // volume : l'écume épaisse a des creux à l'ombre et des bosses au soleil ; ses bords s'effilochent
-    // l'écume épaisse est un volume : de grosses bosses (1 à 2 m) qui roulent, ombrées doucement ; le motif ne sert qu'au détail
-    // et aux bords qui s'effilochent ; une fois la lèvre retombée, c'est une nappe pleine
-    cov *= smoothstep(.0, .35, cov + (texture(uEcumes, w / .7, 1.).r - .5) * .5);
-    cov = smoothstep(.18, .55, cov);
-    cov = max(cov, smoothstep(.55, .9, q) * (.86 + .14 * texture(uEcumes, w / 1.9, 1.5).g));
-    vec2 wb = w / vec2(2.6, 1.7) + vec2(0., -uT * .16);
-    float b0 = texture(uBruit, wb).r, bx = texture(uBruit, wb + vec2(.02, 0.)).r, by = texture(uBruit, wb + vec2(0., .02)).r;
-    vec3 nf = normalize(n - (tl * (bx - b0) + ts * (by - b0)) * 14.);
-    float ao = mix(.7, 1.04, smoothstep(.25, .75, b0)) * (.93 + .1 * texture(uEcumes, w / 1.3, 1.5).g);
-    float mince = 1.;
-    c = mix(c, ecumeLumiere(nf, ouv, mince) * ao, cov);
+  // écume fine (franges, traînées, plume) : le motif, aux bords qui s'effilochent
+  float cov = q > .01 ? smoothstep(.18, .55, ecumeMotif(w * vec2(1., .8), q, fa, trn, vec2(0., 1.))) : 0.;
+  // écume fraîche de l'impact et du rouleau : blanche, opaque, mate ; un volume de grosses bosses en coordonnées du monde
+  // (triplanaire : aucune texture étirée sur le ruban, donc aucune strie), qui roulent vers l'avant, ombrées doucement
+  float plein = smoothstep(.25, .6, qi);
+  cov = max(cov * (1. - plein), plein * smoothstep(-.2, .15, qi - .25 + (texture(uBruit, P.xz / 3.1 + P.y * .2).g - .5) * .5));
+  if (cov > .003){
+    vec3 an = abs(n); an = an * an; an = an * an; an /= an.x + an.y + an.z;   // poids triplanaires resserrés : pas de projection étirée
+    float b0 = bosse(P, an), bx = bosse(P + tl * .18, an), by = bosse(P + ts * .18, an);
+    // l'écume diffuse dans son volume : sa lumière dépend peu de la normale fine du ruban (dont les plis feraient des traits)
+    vec3 nf = normalize(normalize(n + V * .7 + vec3(0., .5, 0.)) - (tl * (bx - b0) + ts * (by - b0)) * 3.2);
+    float ao = mix(.74, 1.05, smoothstep(.3, .75, b0));
+    // l'écume au soleil est d'un blanc mat ; à l'ombre (dans le tube, sous le soleil rasant) d'un gris doux, jamais métallique
+    c = mix(c, ecumeLumiere(nf, ouv, 1.) * ao, cov);
   }
   c = mix(c, uCielHor, (1. - exp(-dist / 14000.)) * .7);
-  o = vec4(c * uExpo, 1.);
+  if (any(isnan(c)) || any(isinf(c))) c = uCielHor * .2;
+  o = vec4(max(c, vec3(0.)) * uExpo, 1.);
 }`;
 
     let P = {}, tP = null, tC = null, vao = null, eb = null, nCorps = 0, nLevre = 0, offLevre = 0;

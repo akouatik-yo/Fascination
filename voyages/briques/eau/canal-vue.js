@@ -49,7 +49,7 @@ uniform sampler2D uCol, uCol2, uDens, uAir, uDecor;
 uniform vec4 uVue;      // x0, x1, z0, z1 (m)
 uniform vec4 uFen;      // x0, z0, cellule, active
 uniform vec2 uFenN, uPx; // cases de la fenêtre ; taille d'un pixel (m) en x et z
-uniform float uT, uDecorOK, uExag;
+uniform float uT, uDecorOK, uExag, uFinX;   // uFinX : abscisse du mur du bout du canal (m)
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vb(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y); }
@@ -60,18 +60,25 @@ void main(){
   float eta = cl.r, bed = cl.g;
   // part d'eau du pixel (bord adouci d'un pixel)
   float w = clamp((eta - z) / uPx.y + .5, 0., 1.);
-  float aere = 0., poche = 0.;
+  float aere = 0., poche = 0., nuage = 0.;
   if (uFen.w > .5){
     vec2 q = (vec2(x, z) - uFen.xy) / (uFen.z * uFenN);
     if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && z > bed){
       float d = texture(uDens, q).r;
-      float bordX = smoothstep(0., .04, q.x) * smoothstep(1., .96, q.x);
-      float wf = smoothstep(1.3, 2.5, d);
-      poche = texture(uAir, q).r;
-      wf *= 1. - smoothstep(.3, .7, poche);
+      // au bout du canal, la nappe qui frappe le mur ne monte pas en jet : on s'en tient à la surface du canal 1D
+      float bordX = smoothstep(0., .04, q.x) * smoothstep(1., .96, q.x) * (1. - smoothstep(uFinX - 1.2, uFinX - .3, x));
+      // l'isoligne ~2 particules par case, adoucie sur un pixel (pas de dents de scie)
+      float fw = max(fwidth(d), .05);
+      float wf = smoothstep(2. - fw, 2. + fw, d);
+      vec3 ab = texture(uAir, q).rgb;
+      poche = ab.r; nuage = ab.g;
+      // le creux sans particules, sous la surface et près d'une poche marquée : la cavité d'air du tube
+      poche = max(poche, ab.b * (1. - smoothstep(1., 2., d)) * step(z, eta - .03));
+      wf *= 1. - smoothstep(.35, .65, poche);
       // la masse des particules ; sous le sommet lissé des colonnes seulement pour une nappe mince (pas de trous), jamais dans un tube
       w = mix(w, max(wf, w * step(eta - bed, .12) * (1. - smoothstep(.3, .7, poche))), bordX);
-      aere = smoothstep(2.2, 1.3, d) * smoothstep(.5, 1.1, d) * bordX;   // eau mêlée d'air : de l'écume dans la masse
+      aere = smoothstep(2.6, 1.6, d) * smoothstep(.7, 1.3, d) * bordX;   // eau mêlée d'air (densité nettement basse, pas le bruit des particules)
+      nuage *= bordX;
     }
   }
   vec3 fond = uDecorOK > .5 ? textureLod(uDecor, vec2(vUv.x, 1. - vUv.y), 3.).rgb : vec3(.06, .09, .12);
@@ -89,7 +96,7 @@ void main(){
     // la lumière d'en haut, qui s'éteint avec la profondeur ; rais inclinés lus dans la lentille de la surface, plus haut dans le faisceau
     float lens = texture(uCol2, vec2(vUv.x - .35 * dd / (uVue.y - uVue.x), .5)).r;
     vec3 Ez = vec3(1.05, 1.0, .95) * exp(-KD * dd * 1.4);
-    float rais = (lens - 1.) * exp(-.18 * dd) * .6 * (1. - aere) * (1. - smoothstep(.1, .5, cl.b + cl.a));
+    float rais = (lens - 1.) * exp(-.18 * dd) * .6 * (1. - aere) * (1. - smoothstep(.1, .5, cl.b + cl.a)) * (1. - uFen.w * .85);
     // l'eau traversée sur 1 m de largeur : le hall derrière, teinté ; la lumière diffusée vers l'œil, turquoise puis bleue
     vec2 dec = vec2(c2.g * .02 * exp(-dd * 2.), 0.);
     vec3 bg = uDecorOK > .5 ? textureLod(uDecor, vec2(vUv.x, 1. - vUv.y) + dec, 5.5).rgb : vec3(.06, .09, .12);
@@ -101,7 +108,7 @@ void main(){
     float dBed = z - bed;
     if (dBed < .28){
       float dprof = max(.05, eta - bed);
-      float ca = pow(clamp(texture(uCol2, vec2(vUv.x - .35 * dprof / (uVue.y - uVue.x), .5)).r, .2, 2.2), 2.2);
+      float ca = pow(clamp(texture(uCol2, vec2(vUv.x - .35 * dprof / (uVue.y - uVue.x), .5)).r, .2, 1.6), 2.) * smoothstep(.02, .15, dprof);
       vec3 sol = vec3(.30, .30, .29) * exp(-KD * dprof * 1.6) * ca * (.9 + .2 * vb(vec2(x * 14., 3.)));
       col = mix(col, sol + col * .2, (1. - dBed / .28) * .9);
     }
@@ -113,19 +120,31 @@ void main(){
     float nz = vb(vec2(x * 16. + uT * .8, z * 16.)) * .6 + vb(vec2(x * 40., z * 40. - uT)) * .4;
     float wv = clamp((f * 1.4 + df * .7) * exp(-dd / (.18 + .5 * f)) * (.35 + nz * 1.1), 0., .95);
     wv = max(wv, aere * (.55 + .5 * nz));
-    wv = max(wv, smoothstep(.2, .5, poche) * (1. - smoothstep(.5, .9, poche)) * .8);
+    // le nuage de bulles : blanc, laiteux, qui s'éteint en montant
+    wv = max(wv, smoothstep(.05, .6, nuage) * .85);
     col = mix(col, vec3(.86, .9, .92) * (Ez * .7 + .3), wv);
+    // la poche d'air : une cavité claire (l'air renvoie la lumière par réflexion totale), bordée d'un liseré lumineux
+    float pc = smoothstep(.35, .65, poche), liser = smoothstep(.12, .4, poche) * (1. - smoothstep(.45, .75, poche));
+    col = mix(col, vec3(.55, .74, .78) * (Ez * .6 + .45), pc * .9) + vec3(.75, .88, .92) * liser * .9;
+    w = max(w, max(pc, liser) * step(z, eta + .05) * step(bed, z));
     a = w;
     col *= a;
-  } else if (poche > .5){
-    // la poche d'air du tube vue à travers l'eau de la vitre : sombre, bordée de clair
-    col = fond * .6; a = 0.;
+  } else if (poche > .2){
+    // la poche d'air, hors de la masse reconstruite : claire, comme dans l'eau
+    col = vec3(.55, .74, .78) * .8; a = smoothstep(.2, .45, poche);
+    col *= a;
   }
   // tirage simple (épaule) et retour en sRGB
   col = col / (1. + col * .6);
   o = vec4(sqrt(max(col, 0.)), a);
 }`;
 
+  // flou binomial 5 × 5 séparable (1 4 6 4 1), bords repliés
+  function flou5(src, tmp, dst, nx, nz) {
+    const K = [1, 4, 6, 4, 1];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let s = 0, w = 0; for (let a = -2; a <= 2; a++) { const ii = i + a; if (ii < 0 || ii >= nx) continue; s += src[j * nx + ii] * K[a + 2]; w += K[a + 2]; } tmp[j * nx + i] = s / w; }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let s = 0, w = 0; for (let b = -2; b <= 2; b++) { const jj = j + b; if (jj < 0 || jj >= nz) continue; s += tmp[jj * nx + i] * K[b + 2]; w += K[b + 2]; } dst[j * nx + i] = s / w; }
+  }
   function creer(canvas, cfg) {
     cfg = cfg || {};
     const ctx = canvas.getContext('2d');
@@ -377,14 +396,15 @@ void main(){
         // dans la fenêtre : le sommet des particules d'eau par colonne (la lèvre qui surplombe est dans la densité)
         if (F && F.surface && x > F.x0 && x < F.x1) {
           const i = Math.min(F.nx - 1, Math.max(0, Math.floor((x - F.x0) / F.cellule)));
-          let st = 0, nt = 0; for (let a = -2; a <= 2; a++) { const ii = i + a; if (ii >= 0 && ii < F.nx && F.surface[ii] > 0) { st += F.surface[ii]; nt++; } }
+          let st = 0, nt = 0; for (let a = -5; a <= 5; a++) { const ii = i + a; if (ii >= 0 && ii < F.nx && F.surface[ii] > 0) { st += F.surface[ii]; nt++; } }
           const top = F.z0 + (nt ? st / nt : F.surface[i]);
           const u = (x - F.x0) / (F.x1 - F.x0), bl = Math.min(1, u / 0.04, (1 - u) / 0.04);
           if (F.surface[i] > 0) e = lerp(e, top, Math.max(0, bl));
         }
         eta[q] = e;
         const o = q * 4;
-        G.col[o] = e; G.col[o + 1] = x < 0 || x > L ? c.b[0] : lit(c.b, x, c.dx, c.nx);
+        G.col[o] = e; G.col[o + 1] = x < 0 ? c.b[0] : lit(c.b, x, c.dx, c.nx);
+        if (x > L) { G.col[o] = -1e3; G.col[o + 1] = -1e3; }   // derrière le mur du bout : le hall, pas d'eau
         foam[q] = G.col[o + 2] = c.ecume ? lit(c.ecume, x, c.dx, c.nx) : 0; G.col[o + 3] = c.deferle ? lit(c.deferle, x, c.dx, c.nx) : 0;
       }
       for (let q = 0; q < nc; q++) {
@@ -396,28 +416,42 @@ void main(){
       }
       // lentille adoucie (rais réguliers, pas un peigne quand la surface est hachée) ; éteinte là où l'eau est brisée
       for (let pas = 0; pas < 4; pas++) for (let q = 1; q < nc - 1; q++) G.col2[q * 4] = (G.col2[(q - 1) * 4] + 2 * G.col2[q * 4] + G.col2[(q + 1) * 4]) / 4;
-      for (let q = 0; q < nc; q++) { const br = Math.min(1, G.col[q * 4 + 2] * 2 + G.col[q * 4 + 3]); G.col2[q * 4] = 1 + (G.col2[q * 4] - 1) * (1 - br); }
+      for (let q = 0; q < nc; q++) {
+        const br = Math.min(1, G.col[q * 4 + 2] * 2 + G.col[q * 4 + 3]);
+        // dans la fenêtre de particules, la surface est brisée : pas de rais réguliers (ils feraient des colonnes dans toute la masse)
+        const x = rep.x0 + (q + 0.5) * dxm, dansF = F && F.densite && x > F.x0 && x < F.x1 ? 1 : 0;
+        G.col2[q * 4] = 1 + (G.col2[q * 4] - 1) * (1 - br) * (1 - 0.9 * dansF);
+        if (dansF) G.col2[q * 4 + 1] *= 0.3;
+      }
       G.C.envoyer(G.tCol, G.col); G.C.envoyer(G.tCol2, G.col2);
       // la fenêtre de particules : densité et poches d'air
       let fen = [0, 0, 1, 0], fenN = [1, 1];
       if (F && F.densite && F.nx && F.nz) {
         const cle = F.nx + 'x' + F.nz;
-        if (G.fn !== cle) { G.fn = cle; if (G.tDens) { G.C.liberer(G.tDens); G.C.liberer(G.tAir); } G.tDens = G.C.texture(F.nx, F.nz, { format: 'r16f' }); G.tAir = G.C.texture(F.nx, F.nz, { format: 'r8' }); }
-        // densité adoucie (3 × 3) : la surface reconstruite est lisse, sans le grain des particules
+        if (G.fn !== cle) { G.fn = cle; if (G.tDens) { G.C.liberer(G.tDens); G.C.liberer(G.tAir); } G.tDens = G.C.texture(F.nx, F.nz, { format: 'r16f' }); G.tAir = G.C.texture(F.nx, F.nz, { format: 'rgba16f' }); }
+        // densité adoucie (5 × 5 binomial, séparable) : ni le grain ni les colonnes des particules, une surface lisse
         const nx = F.nx, nz = F.nz, src = F.densite;
-        if (!G.dens || G.dens.length !== nx * nz) G.dens = new Float32Array(nx * nz);
-        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-          let sm = 0, wt = 0;
-          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue; const k2 = (a === 0 ? 2 : 1) * (b === 0 ? 2 : 1); sm += src[jj * nx + ii] * k2; wt += k2; }
-          G.dens[j * nx + i] = sm / wt;
-        }
+        if (!G.dens || G.dens.length !== nx * nz) { G.dens = new Float32Array(nx * nz); G.tmp = new Float32Array(nx * nz); G.airv = new Float32Array(nx * nz * 4); G.a1 = new Float32Array(nx * nz); G.a2 = new Float32Array(nx * nz); }
+        flou5(src, G.tmp, G.a2, nx, nz); flou5(G.a2, G.tmp, G.dens, nx, nz);   // deux passes : la surface des particules est rugueuse à l'échelle de 3 à 5 cases
         G.C.envoyer(G.tDens, G.dens);
-        const air = new Uint8Array(F.nx * F.nz); if (F.air) for (let i = 0; i < air.length; i++) air[i] = F.air[i] ? 255 : 0;
-        G.C.envoyer(G.tAir, air);
+        // poche d'air (adoucie : une cavité ronde, pas un pavé) et nuage de bulles (chaque bulle déposée sur la grille, puis floutée)
+        const A1 = G.a1, A2 = G.a2; A1.fill(0); A2.fill(0);
+        if (F.air) for (let i = 0; i < A1.length; i++) A1[i] = F.air[i] ? 1 : 0;
+        const pocheF = new Float32Array(nx * nz), pres = new Float32Array(nx * nz); flou5(A1, G.tmp, pocheF, nx, nz);
+        // « près d'une poche » : le creux sans particules autour des cases marquées est aussi la cavité (A n'en marque que le cœur)
+        flou5(pocheF, G.tmp, pres, nx, nz); flou5(pres, G.tmp, G.a2, nx, nz); pres.set(G.a2);
+        A1.fill(0);
+        if (F.bulles && F.bulles.n) for (let i = 0; i < F.bulles.n; i++) {
+          const ii = Math.floor(F.bulles.x[i] / F.cellule), jj = Math.floor(F.bulles.z[i] / F.cellule);
+          if (ii >= 0 && jj >= 0 && ii < nx && jj < nz) A1[jj * nx + ii] += 0.5 + F.bulles.r[i] / F.cellule;
+        }
+        flou5(A1, G.tmp, A2, nx, nz);
+        for (let i = 0; i < nx * nz; i++) { G.airv[i * 4] = Math.min(1, pocheF[i] * 2.4); G.airv[i * 4 + 1] = Math.min(1, A2[i] * 1.6); G.airv[i * 4 + 2] = Math.min(1, pres[i] * 8); G.airv[i * 4 + 3] = 0; }
+        G.C.envoyer(G.tAir, G.airv);
         fen = [F.x0, F.z0, F.cellule, 1]; fenN = [F.nx, F.nz];
       }
       G.C.passe(G.P, null, { uCol: G.tCol, uCol2: G.tCol2, uDens: G.tDens || G.vide, uAir: G.tAir || G.vide, uDecor: G.tDecor || G.vide,
-        uVue: [rep.x0, rep.x1, rep.z0, rep.z1], uFen: fen, uFenN: fenN, uPx: [(rep.x1 - rep.x0) / w, (rep.z1 - rep.z0) / h], uT: t, uDecorOK: G.tDecor ? 1 : 0, uExag: rep.exag },
+        uVue: [rep.x0, rep.x1, rep.z0, rep.z1], uFen: fen, uFenN: fenN, uPx: [(rep.x1 - rep.x0) / w, (rep.z1 - rep.z0) / h], uT: t, uDecorOK: G.tDecor ? 1 : 0, uExag: rep.exag, uFinX: L },
         { effacer: [0, 0, 0, 0] });
       ctx.drawImage(G.cv, r.x, r.y, r.w, r.h);
       // embruns et bulles de la fenêtre, par-dessus (points doux)
@@ -425,11 +459,17 @@ void main(){
         ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
         if (F.embrun && F.x) {
           ctx.fillStyle = 'rgba(240,250,255,0.75)';
-          for (let i = 0; i < F.n; i++) if (F.embrun[i]) { const X = rep.x2px(F.x0 + F.x[i]), Y = rep.z2px(F.z0 + F.z[i]); ctx.fillRect(X - 0.8, Y - 0.8, 1.6, 1.6); }
+          for (let i = 0; i < F.n; i++) if (F.embrun[i] && F.x0 + F.x[i] < L - 1) { const X = rep.x2px(F.x0 + F.x[i]), Y = rep.z2px(F.z0 + F.z[i]); ctx.fillRect(X - 0.8, Y - 0.8, 1.6, 1.6); }
         }
         if (F.bulles && F.bulles.n) {
-          ctx.strokeStyle = 'rgba(230,248,255,0.55)'; ctx.lineWidth = 0.8;
-          for (let i = 0; i < F.bulles.n; i++) { const X = rep.x2px(F.x0 + F.bulles.x[i]), Y = rep.z2px(F.z0 + F.bulles.z[i]), R = Math.max(0.8, F.bulles.r[i] * rep.sx); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); }
+          // bulles blanches qui montent et s'éteignent en approchant de la surface
+          for (let i = 0; i < F.bulles.n; i++) {
+            const xb = F.x0 + F.bulles.x[i], zb = F.z0 + F.bulles.z[i];
+            const sous = surface(c, xb) - zb, al = Math.max(0, Math.min(1, sous / 0.08)) * 0.8;
+            if (al <= 0.02) continue;
+            const X = rep.x2px(xb), Y = rep.z2px(zb), R = Math.max(1.1, F.bulles.r[i] * rep.sx * 1.4);
+            ctx.fillStyle = 'rgba(250,253,255,' + al.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
+          }
         }
         if (F.mesure && F.mesure.ralentiConseille && F.mesure.ralentiConseille < 1) texte('ralenti ×' + (F.mesure.ralentiConseille === 0.5 ? '½' : F.mesure.ralentiConseille === 0.25 ? '¼' : '⅛'), r.x + r.w - 8, r.y + 18, { align: 'right', t: 13, gras: true, couleur: 'rgba(255,220,150,0.95)' });
         ctx.restore();

@@ -36,13 +36,14 @@
     const VS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform mat4 uVP; uniform sampler2D uProfil, uCrete, uBruit, uChamps; uniform int uK; uniform float uT, uNoyau; uniform vec4 uDom; uniform vec2 uDomN;
-out vec3 vP, vN; out vec4 vD; out vec3 vL;
+uniform mat4 uVP; uniform sampler2D uProfil, uCrete, uBruit, uChamps; uniform int uK; uniform float uT, uNoyau, uDl; uniform vec4 uDom; uniform vec2 uDomN;   // uDl : pas entre deux colonnes le long de la crête (m)
+out vec3 vP, vN; out vec4 vD; out vec3 vL; out float vW;
 ` + (opts.CHAMPS || '') + `
 const int NV = ${NV}, NS = ${NS};
 const float A0 = ${TAB.AGE0.toFixed(4)}, A1 = ${TAB.AGE1.toFixed(4)}, NA = ${NA}.;
 const float SP = ${R.pointe.toFixed(5)}, SC = ${R.crete.toFixed(5)}, SCR = ${R.creux.toFixed(5)}, SB2 = ${B[2].toFixed(5)}, SF1 = ${B[13].toFixed(5)};
 float gFam = 0.;   // famille de profils de la colonne (0 plongeant, 1 grosse vague)
+float gW = 1.;     // poids du ruban le long de la crête (0 aux bouts : la surface du noyau)
 vec4 profil(int j, float age){
   float v = (gFam * NA + clamp((age - A0) / (A1 - A0), 0., 1.) * (NA - 1.) + .5) / (NA * ${NF}.);
   return texture(uProfil, vec2((float(j) + .5) / float(NS), v));
@@ -50,12 +51,12 @@ vec4 profil(int j, float age){
 vec3 pos(int i, int j, out vec4 pr, out vec4 c1){
   i = clamp(i, 0, NV - 1); j = clamp(j, 0, NS - 1);
   vec4 c0 = texelFetch(uCrete, ivec2(i, uK * 2), 0); c1 = texelFetch(uCrete, ivec2(i, uK * 2 + 1), 0);
-  gFam = c1.w;
+  gFam = floor(c1.w * .5 + .001); gW = clamp(c1.w - 2. * gFam, 0., 1.);
   pr = profil(j, c1.y);
   // la lèvre n'est jamais une règle : sa pointe avance et recule un peu le long de la crête
   float s = float(j) / float(NS - 1);
   float w = exp(-pow((s - SP) / .07, 2.)) * smoothstep(.15, .45, c1.y) * (1. - smoothstep(.6, .85, c1.y));
-  float l = float(i) * ${((L1 - L0) / (NV - 1)).toFixed(5)};
+  float l = float(i) * uDl;
   pr.x += (texture(uBruit, vec2(l / 9., .37)).r - .5) * .22 * w + (texture(uBruit, vec2(l / 2.7, .71)).g - .5) * .07 * w;
   // le rouleau d'écume n'est pas lisse : des bosses qui roulent vers l'avant
   float rb = smoothstep(.8, 1., c1.y) * smoothstep(SC - .06, SC, s) * (1. - smoothstep(SCR - .02, SCR + .06, s));
@@ -63,7 +64,7 @@ vec3 pos(int i, int j, out vec4 pr, out vec4 c1){
   vec3 P = vec3(c0.x, 0., c0.y) + vec3(c0.z, 0., c0.w) * pr.x * c1.x;
   // aux bouts du profil, le ruban rejoint la surface du noyau (η) : pas de marche au bord du couloir
   float wMid = smoothstep(0., SB2, s) * (1. - smoothstep(SF1, 1., s));
-  P.y = mix(champEta(P.xz), pr.y * c1.x, wMid);
+  P.y = mix(champEta(P.xz), pr.y * c1.x, wMid * (uNoyau > .5 ? gW : 1.));
   return P;
 }
 void main(){
@@ -79,17 +80,17 @@ void main(){
   if (dot(n, n) < 1e-10) n = n2;
   if (dot(n, n2) < 0.) n = -n;
   if (dot(n, n) < 1e-10) n = vec3(0., 1., 0.);
-  vP = P; vN = normalize(n);
+  vP = P; vN = normalize(n); vW = uNoyau > .5 ? gW : 1.;
   float s = float(j) / float(NS - 1);
   vD = vec4(min(pr.z * c1.x, 60.), pr.w, s, c1.y);
-  vL = vec3(float(i) * ${((L1 - L0) / (NV - 1)).toFixed(5)}, s * 14. * max(c1.x, .3), c1.x);
+  vL = vec3(float(i) * uDl, s * 14. * max(c1.x, .3), c1.x);
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
     const FS = (levre) => opts.GLSL + `
 #define LEVRE ${levre ? 1 : 0}
 uniform sampler2D uCopie; uniform vec2 uEcran;
-in vec3 vP, vN; in vec4 vD; in vec3 vL; out vec4 o;
+in vec3 vP, vN; in vec4 vD; in vec3 vL; in float vW; out vec4 o;
 // bosses de l'écume épaisse : bruit de valeur lu sur trois plans (selon la normale), qui roule lentement
 float bosse(vec3 P, vec3 an){
   vec3 Q = P / 1.6 + vec3(0., uT * .25, 0.);
@@ -120,7 +121,7 @@ void main(){
   if (dot(n, V) < .02) n = normalize(n + V * (.02 - dot(n, V)));
   float s2 = .0016 + .004 * uVent.x / 8. * lisse;
   // les bouts plats du profil sont la mer : même normale, même rugosité, même écume (aucune couture au bord du couloir)
-  float wMer = max((1. - smoothstep(SB1, SB2, s)) + smoothstep(SF1, SF2, s), 1. - smoothstep(.15, .5, H));
+  float wMer = max(max((1. - smoothstep(SB1, SB2, s)) + smoothstep(SF1, SF2, s), 1. - smoothstep(.15, .5, H)), 1. - smoothstep(.05, .6, vW));
   wMer = clamp(wMer, 0., 1.);
   float pied = dist * uPix / max(V.y, .015);
   if (wMer > 0.){
@@ -134,6 +135,8 @@ void main(){
 #endif
   // l'épaisseur : celle du profil, bornée par le fond sous le point
   float ep = min(vD.x, max(.05, P.y - fondY(P.xz)) / max(.25, -n.y + 1.));
+  // là où le ruban est redevenu la mer (bouts fondus dans η), c'est une eau profonde, pas une tranche mince vue en transparence
+  ep = mix(ep, max(ep, max(.3, P.y - fondY(P.xz)) * 4.), wMer);
 #if LEVRE
   // la lèvre est une eau chargée de bulles et plus épaisse qu'un trait : elle diffuse davantage
   ep = ep * 1.8 + .12 * H;
@@ -154,7 +157,8 @@ void main(){
   float a2 = age + (nb - .5) * .08;
   float q = 0., fa = 0., trn = 0.;
   // franges à la pointe de la lèvre (le jet se défait en ligaments)
-  q = max(q, .75 * exp(-pow((s - SP) / .035, 2.)) * smoothstep(.22, .45, a2) * (1. - smoothstep(.8, .95, a2)));
+  float kH = clamp(2.6 / max(H, .3), .22, 1.);   // franges et plume : une largeur en mètres, pas en fraction du profil
+  q = max(q, .75 * exp(-pow((s - SP) / (.035 * kH), 2.)) * smoothstep(.22, .45, a2) * (1. - smoothstep(.8, .95, a2)));
   // impact : la nappe blanche part de la pointe et de la paroi, gagne la lèvre (rebond) puis avance devant la vague
   float avant = SCR + .02 + .12 * smoothstep(.75, 1.3, a2);
   float qi = smoothstep(.6, .78, a2) * smoothstep(SP - .12, SP - .03, s) * (1. - smoothstep(avant, avant + .04, s));
@@ -165,7 +169,7 @@ void main(){
   float back = .65 * smoothstep(.95, 1.25, a2) * smoothstep(SC - .3, SC - .02, s) * (1. - smoothstep(SC - .02, SC + .01, s));
   if (back > q){ q = back; trn = .8; }
   // plume au sommet avant le déferlement (vent de terre)
-  q = max(q, .3 * uVent.x / 8. * exp(-pow((s - SC) / .02, 2.)) * smoothstep(-.4, -.05, a2) * (1. - smoothstep(.15, .35, a2)));
+  q = max(q, .3 * uVent.x / 8. * exp(-pow((s - SC) / (.02 * kH), 2.)) * smoothstep(-.4, -.05, a2) * (1. - smoothstep(.15, .35, a2)));
   q *= .8 + .4 * nb;
   qi *= 1. - wMer;
   fa = clamp((a2 - .75) / 1.1, 0., 1.);
@@ -264,7 +268,7 @@ void main(){
         for (let i = 0; i < NV; i++) {
           const o0 = ((r * 2) * NV + i) * 4, o1 = ((r * 2 + 1) * NV + i) * 4;
           donnees[o0] = I.x[i]; donnees[o0 + 1] = I.z[i]; donnees[o0 + 2] = d[0]; donnees[o0 + 3] = d[1];
-          donnees[o1] = I.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, I.age[i])); donnees[o1 + 2] = I.h[i]; donnees[o1 + 3] = 0;
+          donnees[o1] = I.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, I.age[i])); donnees[o1 + 2] = I.h[i]; donnees[o1 + 3] = 0.999;
         }
       }
       C.envoyer(tC, donnees);
@@ -275,57 +279,95 @@ void main(){
     /* ── les crêtes du noyau (LAMES, CONTRAT.md § 3) ── */
     let masque = null, tM = null, mN = '';
     const AGE_S = (H) => 2.7 * Math.sqrt(Math.max(H, 0.4) / 2.2);   // durée du déferlement plongeant (âge 0 → 1) pour une hauteur H
-    function lamesNoyau(lames, ch) {
+    // Une seule vague en ruban : la crête dominante qui casse (celle que la caméra cadre) ; les autres restent dans η avec leur écume.
+    // Le ruban court sur toute la crête ; ses deux bouts (35 % de chaque côté) se fondent dans η : âge ramené au repos,
+    // hauteur prise à la surface du noyau (poids wL, transmis au shader dans la 4e composante : famille·2 + wL).
+    // Hauteur et âge sont lissés dans le temps ; un changement de crête se fait par fondu (wRub), jamais par saut.
+    const suivi = { id: null, wRub: 0, cols: null, perdu: 0 };
+    function choisirLame(lames, idPref) {
+      const ok = (l) => l && l.points && l.points.length >= 3;
+      const ageMax = (l) => l.points.reduce((m, p) => Math.max(m, p.H || 0), 0);
+      const casse = (l) => l.points.some((p) => { const a = (p.age != null ? p.age : l.age) / AGE_S(p.H); return a > -0.5 && a < 2; });
+      let L = (lames || []).find((l) => ok(l) && l.id === idPref && casse(l));
+      if (!L) L = (lames || []).find((l) => ok(l) && l.id === suivi.id && casse(l));
+      if (!L) { let hb = 0; for (const l of lames || []) if (ok(l) && casse(l)) { const h = ageMax(l); if (h > hb) { hb = h; L = l; } } }
+      return L || null;
+    }
+    function colonnes(l) {
+      const pts = l.points, n = pts.length, cum = [0];
+      for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+      const len = cum[n - 1] || 1;
+      const o = { x: new Float32Array(NV), z: new Float32Array(NV), H: new Float32Array(NV), age: new Float32Array(NV), h: new Float32Array(NV), dx: new Float32Array(NV), dz: new Float32Array(NV), w: new Float32Array(NV), len, c: 0, Tb: 0 };
+      let k = 0;
+      for (let i = 0; i < NV; i++) {
+        const u = i / (NV - 1), sv = u * len;
+        while (k < n - 2 && cum[k + 1] < sv) k++;
+        const f = Math.min(1, Math.max(0, (sv - cum[k]) / Math.max(1e-6, cum[k + 1] - cum[k])));
+        const A = pts[k], Bp = pts[k + 1], lerp = (a, b) => a + (b - a) * f;
+        o.x[i] = lerp(A.x, Bp.x); o.z[i] = lerp(A.y, Bp.y);
+        const ddx = lerp(A.dirX, Bp.dirX), ddz = lerp(A.dirY, Bp.dirY), dl = Math.hypot(ddx, ddz) || 1; o.dx[i] = ddx / dl; o.dz[i] = ddz / dl;
+        const Hp = lerp(A.H, Bp.H), Tb = AGE_S(Hp);
+        o.H[i] = Hp; o.h[i] = lerp(A.h, Bp.h);
+        let a = (A.age != null ? lerp(A.age, Bp.age) : l.age) / Tb;
+        if (l.famille === 'ressaut') a = Math.min(1.25, Math.max(a, 1.0));
+        // déversant : pas de tube ; la crête s'arrondit en un rouleau d'écume plafonné (âge 0,9 → 1,15), jamais un pavé
+        else if (l.famille === 'deversant' && a > -0.1) a = 0.9 + 0.25 * sm(0, 1.5, a);
+        else if (l.famille === 'sage' || l.famille === 'gonflant') a = Math.min(a, -0.05);
+        o.age[i] = Math.min(a, 1.45);
+        o.w[i] = sm(0, 0.35, u) * sm(1, 0.65, u);
+        o.c += lerp(A.c || 5, Bp.c || 5) / NV; o.Tb += Tb / NV;
+      }
+      return o;
+    }
+    function lamesNoyau(lames, ch, idPref, dt) {
+      dt = Math.min(0.1, Math.max(0.001, dt || 0.016));
       const nx = ch.nx, ny = ch.ny, dxc = ch.dx, ox = ch.origine ? ch.origine.x : 0, oy = ch.origine ? ch.origine.y : 0;
       if (mN !== nx + 'x' + ny) { mN = nx + 'x' + ny; masque = new Uint8Array(nx * ny); if (tM) C.liberer(tM); tM = C.texture(nx, ny, { format: 'r8', donnees: masque }); }
       masque.fill(0);
-      const choix = (lames || []).filter((l) => l.points && l.points.length >= 3)
-        .map((l) => ({ l, hm: l.points.reduce((m, p) => Math.max(m, p.H || 0), 0) })).sort((a, b) => b.hm - a.hm).slice(0, MAXR).map((o) => o.l);
-      const dessinees = [];
-      choix.forEach((l, r) => {
-        const pts = l.points, n = pts.length, cum = [0];
-        for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
-        const len = cum[n - 1] || 1;
-        const x = new Float32Array(NV), z = new Float32Array(NV), Hh = new Float32Array(NV), age = new Float32Array(NV), h = new Float32Array(NV), dx = new Float32Array(NV), dz = new Float32Array(NV);
-        let k = 0, cMoy = 0, tb = 0;
+      const L = choisirLame(lames, idPref);
+      if (L && L.id !== suivi.id) {
+        // nouvelle crête : on éteint l'ancienne d'abord, puis on allume la nouvelle
+        if (suivi.wRub > 0.05 && suivi.cols) suivi.wRub = Math.max(0, suivi.wRub - dt * 2.5);
+        else { suivi.id = L.id; suivi.cols = colonnes(L); suivi.wRub = 0; }
+      } else if (L) {
+        const nv = colonnes(L), S = suivi.cols, kH = 1 - Math.exp(-dt * 3), kA = 1 - Math.exp(-dt * 5);
         for (let i = 0; i < NV; i++) {
-          const u = i / (NV - 1), sv = u * len;
-          while (k < n - 2 && cum[k + 1] < sv) k++;
-          const f = Math.min(1, Math.max(0, (sv - cum[k]) / Math.max(1e-6, cum[k + 1] - cum[k])));
-          const A = pts[k], Bp = pts[k + 1], lerp = (a, b) => a + (b - a) * f;
-          x[i] = lerp(A.x, Bp.x); z[i] = lerp(A.y, Bp.y);
-          let ddx = lerp(A.dirX, Bp.dirX), ddz = lerp(A.dirY, Bp.dirY); const dl = Math.hypot(ddx, ddz) || 1; dx[i] = ddx / dl; dz[i] = ddz / dl;
-          const Hp = lerp(A.H, Bp.H);
-          const fin = sm(0, 0.12, u) * sm(1, 0.88, u);
-          Hh[i] = Hp * fin; h[i] = lerp(A.h, Bp.h);
-          const Tb = AGE_S(Hp);
-          let a = (A.age != null ? lerp(A.age, Bp.age) : l.age) / Tb;
-          if (l.famille === 'ressaut') a = Math.max(a, 1.05);
-          else if (l.famille === 'deversant' && a > 0) a = a + ((1 + 0.6 * Math.min(a, 1)) - a) * sm(0, 0.3, a);   // déversant : pas de tube, la crête s'effondre aussitôt en rouleau d'écume
-          else if (l.famille === 'sage' || l.famille === 'gonflant') a = Math.min(a, -0.05);
-          age[i] = a; cMoy += lerp(A.c || 5, Bp.c || 5) / NV; tb += Tb / NV;
+          // la position suit le noyau (la crête avance de c·dt entre deux pas du noyau) ; H et l'âge glissent
+          S.x[i] = nv.x[i]; S.z[i] = nv.z[i]; S.dx[i] = nv.dx[i]; S.dz[i] = nv.dz[i]; S.h[i] = nv.h[i]; S.w[i] = nv.w[i];
+          S.H[i] += (nv.H[i] - S.H[i]) * kH;
+          S.age[i] = S.age[i] + dt / Math.max(0.5, nv.Tb) + (nv.age[i] - S.age[i] - dt / Math.max(0.5, nv.Tb)) * kA;
         }
-        // le couloir du ruban sur la grille du noyau (la mer n'y est pas dessinée)
+        S.c = nv.c; S.Tb = nv.Tb; S.len = nv.len;
+        suivi.wRub = Math.min(1, suivi.wRub + dt * 1.25); suivi.perdu = 0;
+      } else if (suivi.cols) {
+        suivi.wRub = Math.max(0, suivi.wRub - dt * 1.5);
+        if (suivi.wRub <= 0) { suivi.cols = null; suivi.id = null; }
+      }
+      const dessinees = [];
+      const S = suivi.cols;
+      if (S && suivi.wRub > 0) {
+        const wr = sm(0, 1, suivi.wRub);
         for (let i = 0; i < NV; i++) {
-          const H5 = 4.7 * Hh[i]; if (H5 < dxc * 0.5) continue;
+          if (S.w[i] * wr < 0.01) continue;
+          const H5 = 4.7 * S.H[i]; if (H5 < dxc * 0.5) continue;
           for (let e = -H5; e <= H5; e += dxc * 0.5) {
-            const qx = x[i] + dx[i] * e, qz = z[i] + dz[i] * e;
+            const qx = S.x[i] + S.dx[i] * e, qz = S.z[i] + S.dz[i] * e;
             const ix = Math.floor((qx - ox) / dxc), iy = Math.floor((qz - oy) / dxc);
             if (ix >= 0 && iy >= 0 && ix < nx && iy < ny) masque[iy * nx + ix] = 255;
           }
         }
-        const hMax = Hh.reduce((m, v) => Math.max(m, v), 0), fam = hMax > 6 ? 1 : 0;
-        dessinees.push({ k: r, id: l.id, x, z, H: Hh, age, h, dx, dz, c: cMoy, Tb: tb, dl: len / (NV - 1), famille: l.famille, fam, table: TAB.parFamille[fam] });
-      });
-      dessinees.forEach((I, r) => {
+        const hMax = S.H.reduce((m, v) => Math.max(m, v), 0), fam = hMax > 6 ? 1 : 0;
+        const ageE = new Float32Array(NV), wE = new Float32Array(NV);
+        for (let i = 0; i < NV; i++) { wE[i] = Math.min(0.999, S.w[i] * wr); ageE[i] = -0.7 + (S.age[i] + 0.7) * wE[i]; }
+        dessinees.push({ k: 0, id: suivi.id, x: S.x, z: S.z, H: S.H, age: ageE, w: wE, h: S.h, dx: S.dx, dz: S.dz, c: S.c, Tb: S.Tb, dl: S.len / (NV - 1), famille: L ? L.famille : '', fam, table: TAB.parFamille[fam] });
         for (let i = 0; i < NV; i++) {
-          const o0 = ((r * 2) * NV + i) * 4, o1 = ((r * 2 + 1) * NV + i) * 4;
-          donnees[o0] = I.x[i]; donnees[o0 + 1] = I.z[i]; donnees[o0 + 2] = I.dx[i]; donnees[o0 + 3] = I.dz[i];
-          donnees[o1] = I.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, I.age[i])); donnees[o1 + 2] = I.h[i]; donnees[o1 + 3] = I.fam;
+          const o0 = i * 4, o1 = (NV + i) * 4;
+          donnees[o0] = S.x[i]; donnees[o0 + 1] = S.z[i]; donnees[o0 + 2] = S.dx[i]; donnees[o0 + 3] = S.dz[i];
+          donnees[o1] = S.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, ageE[i])); donnees[o1 + 2] = S.h[i]; donnees[o1 + 3] = fam * 2 + wE[i];
         }
-      });
+      }
       C.envoyer(tC, donnees); C.envoyer(tM, masque);
-      return { inst: dessinees, dessinees, table: TAB.parFamille[0], NV, noyau: true, d: [0, -1], a: [1, 0] };
+      return { inst: dessinees, dessinees, table: TAB.parFamille[0], NV, noyau: true, d: [0, -1], a: [1, 0], id: suivi.id };
     }
 
     function uniformesMer(L) {
@@ -344,7 +386,7 @@ void main(){
       if (!Pg) return;
       for (let k = 0; k < L.dessinees.length; k++) {
         if (!L.dessinees[k]) continue;
-        C.utiliser(Pg, Object.assign({}, U, U.__onde || {}, { uProfil: tP, uCrete: tC, uK: k }));
+        C.utiliser(Pg, Object.assign({}, U, U.__onde || {}, { uProfil: tP, uCrete: tC, uK: k, uDl: L.dessinees[k].dl || (L1 - L0) / (NV - 1) }));
         gl.bindVertexArray(vao);
         if (part === 'levre') gl.drawElements(gl.TRIANGLES, nLevre, gl.UNSIGNED_INT, offLevre);
         else gl.drawElements(gl.TRIANGLES, nCorps, gl.UNSIGNED_INT, 0);

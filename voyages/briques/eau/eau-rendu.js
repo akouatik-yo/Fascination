@@ -106,7 +106,7 @@
   const MANIERE = { plage: 'plage', dune: 'plage', falaise: 'plage', promontoire: 'plage', motu: 'plage', berge: 'plage', pont: 'plage', cap: 'plage',
     chenal: 'chenal', bateau: 'chenal', ras: 'ras' };
   function cadreur() {
-    let cible = null, pos = null, lameId = null, tPerdu = 0;
+    let cible = null, pos = null, lameId = null, tPerdu = 0, zone = null;
     const lisse = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
     function solA(ch, x, y) {
       const i = Math.max(0, Math.min(ch.nx - 1, Math.floor((x - (ch.origine ? ch.origine.x : 0)) / ch.dx))), j = Math.max(0, Math.min(ch.ny - 1, Math.floor((y - (ch.origine ? ch.origine.y : 0)) / ch.dx)));
@@ -118,10 +118,16 @@
       // la lame à regarder : la même tant qu'elle vit, sinon la plus haute qui casse
       let L = (lames || []).find((l) => l.id === lameId && l.points && l.points.length > 2);
       if (!L) {
+        // la plus belle : haute, plongeante, le tube en train de se former (âge réduit 0 → 1,2) ; même règle que les rubans
         let best = null, hb = 0;
         for (const l of lames || []) {
           if (!l.points || l.points.length < 3) continue;
-          for (const p of l.points) { const a = p.age != null ? p.age : l.age; if (a > -0.6 && a < 6 && p.H > hb) { hb = p.H; best = l; } }
+          for (const p of l.points) {
+            const a = (p.age != null ? p.age : l.age) / (2.7 * Math.sqrt(Math.max(p.H, 0.4) / 2.2));
+            if (a < -0.5 || a > 2) continue;
+            const v = p.H * (l.famille === 'plongeant' ? 1.5 : 1) * (a > 0 && a < 1.2 ? 1.5 : 1);
+            if (v > hb) { hb = v; best = l; }
+          }
         }
         L = best; lameId = best ? best.id : null;
       }
@@ -139,6 +145,27 @@
         tPerdu += dt;
       }
       const a = [-d[1], d[0]];   // le long de la crête
+      // le côté vers lequel la lame court (l'épaule pas encore cassée) : c'est de là qu'on voit dans le tube
+      let sensPeel = 1;
+      if (L) {
+        const pts = L.points, i0 = pts.indexOf(pts.reduce((m, q) => (q.H > m.H ? q : m), pts[0]));
+        const pa = pts[Math.max(0, i0 - 3)], pb = pts[Math.min(pts.length - 1, i0 + 3)];
+        const ag = (q) => (q.age != null ? q.age : L.age);
+        const da = [pb.x - pa.x, pb.y - pa.y], s0 = Math.sign(da[0] * a[0] + da[1] * a[1]) || 1;
+        sensPeel = (ag(pb) < ag(pa) ? 1 : -1) * s0;
+      }
+      // la zone de casse : moyenne glissante (≈ 6 s) des points qui cassent ; la caméra se pose par rapport à elle et ne bouge
+      // presque plus ; seule la visée suit la vague du moment (qui avance de c ≈ 10 m/s vers le rivage)
+      const Pc = P.slice();
+      const aPk = L ? (() => { const pk = L.points.reduce((m, q) => (q.H > m.H ? q : m), L.points[0]); return (pk.age != null ? pk.age : L.age) / (2.7 * Math.sqrt(Math.max(pk.H, 0.4) / 2.2)); })() : 9;
+      if (!zone) zone = { P: P.slice(), d: d.slice(), H, peel: sensPeel, n: 0 };
+      if (L && aPk > -0.2 && aPk < 0.9) {
+        const k = zone.n < 1 ? 1 : 1 - Math.exp(-dt / 6), kH = H > zone.H ? 1 - Math.exp(-dt / 2) : k;
+        zone.P = lisse(zone.P, P, k); zone.d = lisse(zone.d, d, k); zone.H += (H - zone.H) * kH; zone.peel += (sensPeel - zone.peel) * k; zone.n++;
+      }
+      { const dl = Math.hypot(zone.d[0], zone.d[1]) || 1; d = [zone.d[0] / dl, zone.d[1] / dl]; }
+      P = zone.P.slice(); H = zone.H; sensPeel = zone.peel >= 0 ? 1 : -1;
+      a[0] = -d[1]; a[1] = d[0];
       let p, viseY = 0.45 * H, champH;
       if (maniere === 'plage') {
         // depuis la terre : le premier sol émergé dans le sens de la houle (d pointe vers le rivage) ; perché si la caméra du lieu l'est
@@ -146,9 +173,9 @@
         for (; k < 400; k++) { x += d[0] * 4; y += d[1] * 4; if (solA(ch, x, y).b > 0.3) break; }
         const perche = camLieu.pos && camLieu.pos[2] > 6 ? camLieu.pos[2] : 0;
         const s = solA(ch, x, y);
-        // trop loin (lagon) : on s'avance au bord de l'eau, ou sur le récif, à 16 H au plus
+        // trop loin (lagon, récif au large) : on s'avance dans l'eau, à 40 H au plus
         let dist = Math.hypot(x - P[0], y - P[1]);
-        const dmax = perche ? 60 * H : Math.max(45, 16 * H);
+        const dmax = perche ? 60 * H : Math.max(60, 40 * H);   // au téléobjectif depuis le sable, comme les photographes
         if (dist > dmax) { x = P[0] + d[0] * dmax; y = P[1] + d[1] * dmax; dist = dmax; }
         // jamais dans la vague : au moins 9 H (les lames plus petites qui reforment devant ne bouchent pas le téléobjectif)
         const dmin = perche ? 0 : 9 * H;
@@ -156,14 +183,17 @@
         const s2 = solA(ch, x, y);
         // l'œil : 1,7 m au-dessus du sol, ou un peu plus haut (dune, bateau) pour voir par-dessus les mousses du bord
         const yeux = perche ? Math.max(perche, s2.b + 2) : Math.max(s2.b, s2.eta, 0) + Math.max(1.7, 0.3 * H);
-        p = [x + a[0] * dist * 0.18, yeux, y + a[1] * dist * 0.18];
-        champH = 3.6 * H;   // hauteur de scène visible au plan de la vague : la vague ≈ un tiers de l'image
+        // de trois quarts (≈ 25°) : on voit la lèvre courir le long de la crête et l'intérieur du tube
+        p = [x + a[0] * dist * 0.45 * sensPeel, yeux, y + a[1] * dist * 0.45 * sensPeel];
+        // perché (falaise, promontoire) : le point de vue du lieu est choisi sur le terrain ; on le garde, seule la visée suit la casse
+        if (perche) p = [camLieu.pos[0], Math.max(perche, solA(ch, camLieu.pos[0], camLieu.pos[1]).b + 2), camLieu.pos[1]];
+        champH = 2.8 * H;   // hauteur de scène visible au plan de la vague : la vague ≈ 40 % de l’image
       } else if (maniere === 'chenal') {
         // de côté, depuis l'épaule (vers où la lame n'a pas encore cassé), un peu au large, à hauteur d'œil
         let sens = 1;
         if (L) { const i0 = L.points.indexOf(L.points.reduce((m, q) => (q.H > m.H ? q : m), L.points[0])); const pa = L.points[Math.max(0, i0 - 3)], pb = L.points[Math.min(L.points.length - 1, i0 + 3)]; sens = ((pb.age != null ? pb.age : 0) < (pa.age != null ? pa.age : 0)) ? 1 : -1; const da = [pb.x - pa.x, pb.y - pa.y]; if (da[0] * a[0] + da[1] * a[1] < 0) sens = -sens; }
         const D = Math.max(18, 7 * H);
-        const x = P[0] + a[0] * sens * D + d[0] * 1.2 * H, y = P[1] + a[1] * sens * D + d[1] * 1.2 * H;
+        const x = P[0] + a[0] * sens * D + d[0] * 0.8 * H, y = P[1] + a[1] * sens * D + d[1] * 0.8 * H;   // un peu côté rivage de la zone : on voit la face quand elle casse
         p = [x, Math.max(0, solA(ch, x, y).eta) + Math.max(1.5, 0.25 * H), y];
         champH = 2.4 * H;
       } else {
@@ -172,14 +202,28 @@
         p = [x, Math.max(0, solA(ch, x, y).eta) + 0.45, y];
         champH = 3.4 * H;
       }
-      const vise = [P[0], viseY, P[1]];
+      // la visée : entre la zone et la vague du moment (sans quitter la zone de plus de 3 H)
+      const dv = [Pc[0] - P[0], Pc[1] - P[1]], lv = Math.hypot(dv[0], dv[1]), cap = Math.min(1, 3 * H / Math.max(lv, 1e-3));
+      const vise = [P[0] + dv[0] * cap * 0.6, viseY, P[1] + dv[1] * cap * 0.6];
       // lissage : la caméra et la visée glissent (les lames du noyau bougent par à-coups, ~10 fois par seconde)
-      const k = pos ? 1 - Math.exp(-dt * 0.8) : 1;
-      pos = pos ? lisse(pos, p, k) : p; cible = cible ? lisse(cible, vise, k) : vise;
+      const k = pos ? 1 - Math.exp(-dt * 0.5) : 1, kc = pos ? 1 - Math.exp(-dt * 1.5) : 1;
+      pos = pos ? lisse(pos, p, k) : p; cible = cible ? lisse(cible, vise, kc) : vise;
+      // contrainte dure : l'œil jamais sous la surface ni derrière une lame. On échantillonne η le long de la visée ;
+      // si une crête coupe la ligne œil → cible (à 40 cm près), l'œil monte aussitôt (il redescend ensuite en douceur)
+      {
+        const e0 = solA(ch, pos[0], pos[2]);
+        let need = Math.max(e0.eta, e0.b, 0) + (maniere === 'ras' ? 0.45 : 1.2);
+        for (let i = 1; i < 24 && maniere !== 'chenal'; i++) {
+          const f = i / 24 * 0.85, sx = pos[0] + (cible[0] - pos[0]) * f, sz = pos[2] + (cible[2] - pos[2]) * f, q = solA(ch, sx, sz);
+          const haut = Math.max(q.eta, q.b) + 0.4;
+          need = Math.max(need, (haut - cible[1] * f) / (1 - f));
+        }
+        if (pos[1] < need) pos[1] = need;
+      }
       const f = [cible[0] - pos[0], cible[1] - pos[1], cible[2] - pos[2]], dist = Math.hypot(f[0], f[1], f[2]) || 1;
       const D2R = 180 / Math.PI;
-      const champ = Math.min(55, Math.max(6, 2 * Math.atan(champH / 2 / dist) * D2R));
-      return { pos: pos.slice(), lacet: Math.atan2(f[0], f[2]) * D2R, tangage: Math.asin(f[1] / dist) * D2R, champ, hMin: champ * 1.1, auto: maniere, H };
+      const champ = Math.min(55, Math.max(3.5, 2 * Math.atan(champH / 2 / dist) * D2R));
+      return { pos: pos.slice(), lacet: Math.atan2(f[0], f[2]) * D2R, tangage: Math.asin(f[1] / dist) * D2R, champ, hMin: champ * 1.1, auto: maniere, H, lame: lameId };
     };
   }
   function bordRecif(X, xPic) { return 34 + 5 * Math.exp(-Math.pow((X - xPic) / 15, 2)) + 1.2 * Math.sin(X * 0.05 + 1); }
@@ -388,7 +432,7 @@ vec2 penteMer(vec2 P, float pied, float prof, out float s2){
   for (int i = 0; i < 10; i++){
     float fi = float(i);
     if (lam > uLamMin * 1.5){ lam *= .66; continue; }
-    float k = 6.2832 / lam, w = sqrt(9.81 * k * tanh(k * max(prof, .3)));
+    float k = 6.2832 / lam, w = sqrt(9.81 * k * tanh(min(k * max(prof, .3), 9.)));
     float a = 3.1416 + .25 + (fract(sin(fi * 12.9898) * 43758.55) - .5) * (.6 + .3 * fi);   // vers la terre, éventail qui s'ouvre
     vec2 d = vec2(sin(a), cos(a));
     float ak = (fi < 2.5 ? .03 + .05 * abri * abri : (.05 + .014 * sin(fi * 3.1)) * (1. + .7 * abri * abri)) * vent * (fi < 3.5 ? abri : mix(.6, 1., abri));
@@ -417,7 +461,9 @@ vec2 penteSurface(vec2 P, float pied, float prof, out float s2){
 }
 // écume au point q : la carte transportée par le noyau, ou (P0) la nappe des passages
 vec2 ecumeIci(vec2 q){
-  if (uNoyau > .5){ vec4 ch = champs(q); return vec2(clamp(ch.b * 1.4, 0., 1.), clamp(1. - ch.b * 1.2, .1, 1.)); }
+  // la carte du noyau sature vite (0,5 à 1 sur de grandes nappes) : on la ramène à une couverture qui s'effiloche ;
+  // seule l'écume toute neuve (tout près de 1) devient une nappe pleine
+  if (uNoyau > .5){ vec4 ch = champs(q); float e = clamp(ch.b, 0., 1.); return vec2((1. - exp(-e * 1.5)) * 1.05, clamp(1.15 - e * 1.1, .12, 1.)); }
   return ecumePassage(q, bordRecif(q.x));
 }
 `;
@@ -545,6 +591,8 @@ void main(){
   float pied = dist * uPix / max(V.y, .015);
   float s2; vec2 g = penteSurface(P.xz, pied, prof, s2);
   vec3 n = normalize(vec3(-g.x, 1., -g.y));
+  // face raide d'une vague du noyau vue de dos ou en rasant (la normale fuit l'œil) : on la redresse vers l'œil, sinon la réfraction n'existe pas (NaN)
+  if (dot(n, V) < .03) n = normalize(n + V * (.03 - dot(n, V)) * 1.2);
   float tr;
   // le chemin du soleil se brise en paillettes qui scintillent (loi de Nimbus : facettes résolues + rugosité, scintillement sur les crêtes)
   float sc = texture(uBruit, P.xz / 1.3 + vec2(uT * .07, -uT * .05)).g * texture(uBruit, P.xz / .47 - vec2(uT * .11, uT * .04)).a;
@@ -799,7 +847,7 @@ void main(){ o = texture(uS, vUv); }`;
       // la vague : crêtes synthétiques (P0) ; ensuite : HOULE.cretes() (CONTRAT.md § 3)
       const vg = Object.assign({}, SC.vague, { H: o.hauteur || SC.vague.H });
       let lames;
-      if (noyau) { majChamps(o.champs, o.fond); lames = RB.lamesNoyau(o.lames, o.champs); }
+      if (noyau) { majChamps(o.champs, o.fond); lames = RB.lamesNoyau(o.lames, o.champs, camL && camL.lame, dt); }
       else lames = RB.lamesP0(vg, o.t, fondY);
       // clarté : celle du curseur, sinon celle du lieu ; turbidité du lieu (sédiments, matière organique)
       const clar = o.clarte != null ? o.clarte : (lieu && lieu.clarte != null ? lieu.clarte : 1);
@@ -844,7 +892,7 @@ void main(){ o = texture(uS, vUv); }`;
       gl.disable(gl.DEPTH_TEST);
       C.passe(P.copie, copie, { uS: scene });
       C.versCible(scene); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-      RB.dessiner(Object.assign({}, U, { uCopie: copie, uEcran: [W, H] }), lames, 'levre');
+      if (!(o.sauter && o.sauter.levre)) RB.dessiner(Object.assign({}, U, { uCopie: copie, uEcran: [W, H] }), lames, 'levre');
       if (o.diag) o.diag.levre = lireDiag();
       // 5. embruns
       if (o.embruns !== false) {

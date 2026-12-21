@@ -54,6 +54,24 @@ function bassin() {
   bouton('Onde en N', () => H.batteur({ type: 'onde-N', H: 0.15 }));
   bouton('Soulever le fond', () => H.batteur({ type: 'soulevement', x: 15, largeur: 8, hauteur: 0.2, duree: 0.8 }));
   bouton('Calme', () => H.batteur(null));
+  const bf = bouton('Fenêtre de particules', () => {
+    fenOn = !fenOn; bf.classList.toggle('actif', fenOn);
+    if (fenOn) { H.fenetre({ H: 0.3, qualite: q.get('qualite') || 'moyenne' }); H.vitesse = +(q.get('ralenti') || 0.5); } else { H.fenetre(null); H.vitesse = 1; }
+  });
+  if (q.has('fenetre')) setTimeout(() => bf.click(), 200);
+}
+let fenOn = false;
+function dessinerFenetre(F) {
+  // la fenêtre en médaillon, en bas : particules (eau, embruns), poches d'air, bulles
+  const W = C.width, Hh = C.height, y0 = Hh * 0.6, hh = Hh * 0.4 - 6, sx = W / (F.x1 - F.x0), sz = Math.min(sx, hh / (F.z1 - F.z0));
+  X.fillStyle = 'rgba(5,14,20,.92)'; X.fillRect(0, y0, W, hh + 6);
+  const Y = (z) => y0 + hh - z * sz;
+  for (let i = 0; i < F.nx; i++) for (let j = 0; j < F.nz; j++) if (F.air[j * F.nx + i]) { X.fillStyle = 'rgba(255,120,80,.35)'; X.fillRect(i * F.cellule * sx, Y((j + 1) * F.cellule), F.cellule * sx + 1, F.cellule * sz + 1); }
+  for (let p = 0; p < F.n; p++) { X.fillStyle = F.embrun[p] ? '#ffffff' : '#4fb7e0'; X.fillRect(F.x[p] * sx - 1, Y(F.z[p]) - 1, 2, 2); }
+  X.strokeStyle = 'rgba(255,255,255,.9)';
+  for (let k = 0; k < F.bulles.n; k++) { X.beginPath(); X.arc(F.bulles.x[k] * sx, Y(F.bulles.z[k]), Math.max(1.2, F.bulles.r[k] * sz), 0, 7); X.stroke(); }
+  X.fillStyle = '#fff'; X.font = '13px sans-serif';
+  X.fillText(`fenêtre de particules : ${F.n} particules, ${F.bulles.n} bulles · ralenti ×${q.get('ralenti') || 0.5}`, 8, y0 + 16);
 }
 
 function cote() {
@@ -118,11 +136,13 @@ function boucle() {
   H.pas(1 / 60);
   const ch = H.champs();
   if (!ch) return;
-  if (ch.ny === 1) dessinerBassin(ch); else dessinerCote(ch);
+  if (ch.ny === 1) { dessinerBassin(ch); const F = H.etatFenetre && H.etatFenetre(); if (fenOn && F) dessinerFenetre(F); } else dessinerCote(ch);
   const m = H.mesure(), lm = H.cretes().filter((l) => l.age >= 0);
   info.textContent = `t = ${ch.t.toFixed(1)} s · cœur ${H.coeur}${H.dansLaPage ? ' (dans la page)' : ' (worker)'} · ${(m.ms || 0).toFixed(2)} ms par pas de 1/60 s` +
     `\nrun-up max ${((m.runupMax > -1e9 ? m.runupMax : 0) * 100).toFixed(1)} cm · ${lm.length ? 'déferle : ' + lm.map((l) => l.famille + ' (ξ = ' + l.xi.toFixed(2) + ')').join(', ') : 'pas de déferlement'}`;
-  window.__houle = { ch, m, cretes: H.cretes(), coeur: H.coeur, page: H.dansLaPage };
+  const Fm = H.etatFenetre && H.etatFenetre();
+  if (Fm) info.textContent += `\nfenêtre : ${Fm.n} particules, ${(Fm.mesure.msParSeconde || 0).toFixed(0)} ms par seconde simulée, ralenti conseillé ×${Fm.mesure.ralentiConseille}`;
+  window.__houle = { ch, m, cretes: H.cretes(), coeur: H.coeur, page: H.dansLaPage, fenetre: Fm ? { n: Fm.n, bulles: Fm.bulles.n, mesure: Fm.mesure } : null };
 }
 document.getElementById('espaces').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; location.search = '?espace=' + b.dataset.esp; };
 document.querySelectorAll('#espaces button').forEach((b) => b.classList.toggle('actif', b.dataset.esp === esp));

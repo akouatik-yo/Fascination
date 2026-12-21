@@ -57,11 +57,13 @@ function plage(prims, houle, duree, o = {}) {
 {
   const prims = [{ type: 'profil', points: [[0, 2], [40, -1], [300, -10]] }, { type: 'barre', y: 120, angle: 18, hauteur: 2.6, largeur: 34 }];
   const r = plage(prims, { Hs: 1.6, Tp: 12, dir: 0, regularite: 1 }, 100);
-  const peels = r.vues.flatMap((v) => v.l.filter((l) => l.age >= 0 && l.points[0].peel !== 0).map((l) => l.points[0].peel));
+  // lames qui cassent sur la barre (pas le bord de plage), à l'écart des côtés
+  const surBarre = (l) => { const y = l.points.reduce((a, p) => a + p.y, 0) / l.points.length, x = l.points.reduce((a, p) => a + p.x, 0) / l.points.length; return y > 85 && y < 170 && x > 30 && x < 190; };
+  const peels = r.vues.flatMap((v) => v.l.filter((l) => l.age >= 0 && l.points[0].peel !== 0 && surBarre(l)).map((l) => l.points[0].peel));
   const med = peels.map(Math.abs).sort((a, b) => a - b)[Math.floor(peels.length / 2)] || 0;
   const c = Math.sqrt(9.81 * 2.5), attendu = c / Math.tan((18 * Math.PI) / 180);
   note('Barre oblique de 18° : le déferlement court le long de la crête (peel)', peels.length > 3 && med > 0.3 * attendu && med < 3 * attendu,
-    `${peels.length} relevés, vitesse médiane ${fmt(med, 1)} m/s ; ordre attendu c / tan 18° ≈ ${fmt(attendu, 1)} m/s`);
+    `${peels.length} relevés sur la barre, vitesse médiane ${fmt(med, 1)} m/s ; ordre attendu c / tan 18° ≈ ${fmt(attendu, 1)} m/s`);
   images.mundaka = { s: r.s };
 }
 

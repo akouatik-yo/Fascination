@@ -6,6 +6,7 @@
  *   H.champs()               → { t, nx, ny, dx, origine, eta, eta0, poids, h, u, v, b, ecume, deferle, mouille } (Float32Array)
  *   H.cretes()               → LAMES (CONTRAT.md § 3) ; H.mesure() → dernières mesures du worker
  *   H.batteur(b) H.toucher(g) H.fond(FOND) H.maree(m) H.vent(v) H.houle(cfg) H.vitesse H.pause(bool) H.redemarrer()
+ *   H.fenetre('auto' | { x0, x1, H?, cellule?, qualite? } | null)  (bassin : fenêtre de particules au déferlement) ; H.etatFenetre()
  *   H.poserSolitaire(H, x0)  (bassin) ; H.exporter() → Promise<ETAT> ; H.restaurer(ETAT) ; H.surEvenement(fn) ; H.detruire()
  * Dépend de : houle-wasm.js, houle-repli.js, houle-noyau.js, houle-fond.js, briques/travailleur/travailleur.js.
  * Le worker tourne à son rythme, par tranches fixes de 1/60 s simulée (déterministe) ; s'il prend du retard, la simulation
@@ -22,7 +23,9 @@ function HOULE_TRAVAIL(poster, horloge) {
   const TRANCHE = 1 / 60;
   let N = null, s = null, cfg = null, fond = null, vitesse = 1, enPause = false, minuterie = 0, arret = false;
   let tReel = 0, dette = 0, dernierEnvoi = -1e9, periodeEnvoi = 1000 / 30, retard = 0, msPas = 0;
-  let nEnvois = 0, lamesCache = null;   // en 2D, les crêtes sont recalculées un envoi sur trois (~10 par seconde)
+  let nEnvois = 0, lamesCache = null, msFenetre = 0;
+  // ralenti conseillé : la part du temps réel que le calcul peut suivre (1 = temps réel), arrondie à 1, ½, ¼ ou ⅛
+  const ralentiConseille = () => { const r = msFenetre > 0 ? 700 / msFenetre : 1; return r >= 1 ? 1 : r >= 0.5 ? 0.5 : r >= 0.25 ? 0.25 : 0.125; };   // en 2D, les crêtes sont recalculées un envoi sur trois (~10 par seconde)
   const reserve = [];   // tampons rendus par la page
   const prendre = (n) => { for (let k = 0; k < reserve.length; k++) if (reserve[k].length === n) return reserve.splice(k, 1)[0]; return new Float32Array(n); };
   const versF32 = (src, n, f) => { const o = prendre(n); for (let i = 0; i < n; i++) o[i] = f ? f(i) : src[i]; return o; };
@@ -35,7 +38,17 @@ function HOULE_TRAVAIL(poster, horloge) {
       h: versF32(e.h, n), u: versF32(e.u, n), v: e.v ? versF32(e.v, n) : versF32(null, n, () => 0),
       b: versF32(e.b, n), ecume: versF32(e.ecume, n), deferle: versF32(e.deferle, n), mouille: versF32(e.mouille, n),
       cretes: (nEnvois++ % (s.dim === 2 ? 3 : 1) === 0 || !lamesCache) ? (lamesCache = s.cretes()) : lamesCache, mesure: Object.assign(s.mesure(), { retard, ms: msPas, vitesse }) };
-    poster(m, [m.eta.buffer, m.h.buffer, m.u.buffer, m.v.buffer, m.b.buffer, m.ecume.buffer, m.deferle.buffer, m.mouille.buffer]);
+    const tr = [m.eta.buffer, m.h.buffer, m.u.buffer, m.v.buffer, m.b.buffer, m.ecume.buffer, m.deferle.buffer, m.mouille.buffer];
+    // fenêtre de particules (bassin) : copies en Float32, transférées
+    if (s.fenetreEtat) {
+      const F = s.fenetreEtat(true);
+      if (F) {
+        F.mesure.msParSeconde = msFenetre; F.mesure.ralentiConseille = ralentiConseille();
+        m.fenetre = F;
+        for (const a of [F.x, F.z, F.u, F.w, F.embrun, F.densite, F.air, F.surface, F.bulles.x, F.bulles.z, F.bulles.r]) tr.push(a.buffer);
+      }
+    }
+    poster(m, tr);
   }
 
   function tour() {
@@ -48,7 +61,7 @@ function HOULE_TRAVAIL(poster, horloge) {
     const t0 = maintenant();
     let n = 0;
     while (dette >= TRANCHE && maintenant() - t0 < 14) { s.pas(TRANCHE); dette -= TRANCHE; n++; }
-    if (n) msPas = (maintenant() - t0) / n;
+    if (n) { msPas = (maintenant() - t0) / n; if (s.fenetreInfo) msFenetre += (msPas * 60 - msFenetre) * 0.2; }   // ms de calcul par seconde simulée
     if (dette > 4 * TRANCHE) { retard = dette; dette = 0; } else retard = 0;   // trop lent : on ralentit
     if (t - dernierEnvoi >= periodeEnvoi - 2) { dernierEnvoi = t; envoyer(); }
     minuterie = setTimeout(tour, Math.max(1, Math.min(periodeEnvoi, 8)));
@@ -81,6 +94,7 @@ function HOULE_TRAVAIL(poster, horloge) {
       case 'maree': if (s && s.maree) s.maree(m.v); break;
       case 'toucher': if (s && s.toucher) s.toucher(m.g); break;
       case 'tsunami': if (s && s.tsunami) s.tsunami(m.o); break;
+      case 'fenetre': if (s && s.fenetre) { const f = s.fenetre(m.o); msFenetre = 0; poster({ type: 'fenetre', info: f }); } break;
       case 'fond': if (s) { fond = m.fond; s.fond(m.fond.z); } break;
       case 'redemarrer': if (cfg) { s = null; demarrer({ cfg, wasm: m.wasm }); } break;
       case 'exporter': if (s) poster({ type: 'export', id: m.id, etat: s.exporter() }); break;
@@ -111,7 +125,7 @@ function HOULE_TRAVAIL(poster, horloge) {
 
   function creer(cfg) {
     const ecouteurs = [];
-    let dernier = null, avant = null, arrive = 0, pretOk, coeur = '?', mes = {}, exports = new Map(), idExport = 1;
+    let infoFenetre = null, dernier = null, avant = null, arrive = 0, pretOk, coeur = '?', mes = {}, exports = new Map(), idExport = 1;
     const mel = TRAVAILLEUR.melange({ ecart: 1 / 30 });
     const pret = new Promise((r) => { pretOk = r; });
     const c = Object.assign({}, cfg, { fond: copieFond(cfg.fond) });
@@ -119,6 +133,7 @@ function HOULE_TRAVAIL(poster, horloge) {
       if (m.type === 'pret') { coeur = m.coeur; pretOk(coeur); return; }
       if (m.type === 'export') { const f = exports.get(m.id); if (f) { exports.delete(m.id); f(m.etat); } return; }
       if (m.type === 'evenement') { ecouteurs.forEach((f) => f(m.e)); return; }
+      if (m.type === 'fenetre') { infoFenetre = m.info; return; }
       if (m.type !== 'etat') return;
       const t = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (avant) rendre(avant);
@@ -156,6 +171,9 @@ function HOULE_TRAVAIL(poster, horloge) {
       poserSolitaire(Hs, x0, sens) { run.envoyer({ type: 'solitaire', H: Hs, x0, sens }); },
       toucher(geste) { run.envoyer({ type: 'toucher', g: geste }); },
       tsunami(o) { run.envoyer({ type: 'tsunami', o }); },
+      fenetre(o) { run.envoyer({ type: 'fenetre', o: o === undefined ? 'auto' : o }); },
+      etatFenetre() { return dernier && dernier.fenetre ? dernier.fenetre : null; },
+      get infoFenetre() { return infoFenetre; },
       fond(f) { run.envoyer({ type: 'fond', fond: copieFond(f) }); },
       maree(m) { run.envoyer({ type: 'maree', v: m }); },
       param(nom, v) { run.envoyer({ type: 'param', nom, v }); },

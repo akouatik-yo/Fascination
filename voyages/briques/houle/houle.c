@@ -112,6 +112,9 @@ static void *alloue(usize n) {
   return (void *)p;
 }
 static double *tab(int n) { return (double *)alloue((usize)n * sizeof(double)); }
+static int Factif = 0;           /* fenêtre de particules active (voir la fin du fichier) */
+static usize tas_f2 = 0;         /* début de sa mémoire, après celle du canal */
+static void f2_avance(double dt);
 
 /* ───────────── paramètres communs (lus et écrits par houle_param) ───────────── */
 enum {
@@ -176,6 +179,7 @@ __attribute__((export_name("h1_init"))) int h1_init(int n, double dx) {
   gen_type = GEN_RIEN; gen_n = 0; sou_actif = 0;
   for (int k = 0; k < S_NB; k++) S[k] = 0;
   S[S_RUNUP_MAX] = -1e30;
+  Factif = 0; tas_f2 = tas;
   return 1;
 }
 
@@ -698,6 +702,7 @@ __attribute__((export_name("h1_pas"))) int h1_pas(double dt) {
     if (reste - d < 0.2 * d) d = reste;
     un_pas(d);
     apres_pas(d);
+    if (Factif) f2_avance(d);   /* la fenêtre de particules suit le canal, au même temps */
     reste -= d;
     n++;
   }
@@ -780,7 +785,7 @@ static double *Rb, *Rh, *Rhu, *Rhv, *Ru, *Rv, *Reta, *Rdh, *Rdhu, *Rdhv, *Rcible
 static double *Ssh, *Sse, *Ssu, *Ssv, *Th, *Thu, *Thv, *Dh0, *Dhu0, *Dhv0, *Tu, *Tv;
 static float *Rmat, *Rwet, *Rfoam, *RfoamT, *Rbrk, *RmaxEta, *Rrun;
 enum { R_G, R_DX, R_DZ, R_HALFW, R_HALFD, R_ETA0, R_MANNING, R_TEMPS, R_SINA, R_FORCAGE, R_HOULE, R_DECAY, R_DECAY_SEC,
-       R_COSA, R_CELLAREA, R_ECUME_DEFERLE, R_GAMMA_I, R_GAMMA_F, R_COTES, R_NB };
+       R_COSA, R_CELLAREA, R_ECUME_DEFERLE, R_GAMMA_I, R_GAMMA_F, R_COTES, R_HCOTE, R_NB };
 enum { RS_VOL, RS_MAXSPD, RS_BREAKE, RS_BREAKCX, RS_SWASHE, RS_SWASHCX, RS_RECE, RS_RECCX, RS_CLIP, RS_FLUXBORD, RS_NB };
 static double RP[R_NB], RS[RS_NB];
 #define H_EPS 1e-6
@@ -1096,7 +1101,7 @@ __attribute__((export_name("r2_bords"))) void r2_bords(double dt) {
         double q = (double)(bande - k) / bande, damp = q * q * 0.3;
         for (int c = 0; c < 2; c++) {
           int i = c == 0 ? k : nx - 1 - k, idx = row + i;
-          if (b[idx] >= eta0 - 0.05) continue;
+          if (b[idx] >= eta0 - mx(0.05, RP[R_HCOTE])) continue;   /* près du bord, la houle a changé : on ne la force plus */
           double e = waveOn ? RcibleC[(j * 2 + c) * bande + k] : 0;
           double tH = mx(0.0, eta0 + e - b[idx]);
           double cw = rc(g * mx(0.2, tH));
@@ -1249,3 +1254,401 @@ __attribute__((export_name("r2_pas2"))) void r2_pas2(double dt) {
   for (int k = 0; k < N; k++) { Rdh[k] = 0.5 * (Dh0[k] + Rdh[k]); Rdhu[k] = 0.5 * (Dhu0[k] + Rdhu[k]); Rdhv[k] = 0.5 * (Dhv0[k] + Rdhv[k]); }
   r2_maj(dt);
 }
+
+#ifndef SANS_FENETRE
+/* ═════════════════════════════ fenêtre de particules (FLIP 2D) au déferlement, dans le bassin ═════════════════════════════
+ * Une tranche verticale (x, z) du canal, là où la vague casse, simulée en fluide incompressible à surface libre :
+ * méthode FLIP (Zhu et Bridson, SIGGRAPH 2005 ; Brackbill et Ruppel 1986) sur grille décalée (MAC). Écrite ici d'après
+ * la méthode publiée (aucun code repris) :
+ *   particules → grille (poids bilinéaires), gravité, murs et fond (vitesse normale nulle), projection incompressible par
+ *   Gauss-Seidel sur les vitesses (sur-relaxation, compensation de la dérive de densité des particules), vitesses prolongées
+ *   dans l'air, grille → particules (mélange FLIP 0,95 / PIC 0,05), déplacement, rebond sur le fond réel (pas en escalier).
+ * Couture avec le canal 1D : bande à gauche où la grille est ramenée vers la solution de Green-Naghdi (u uniforme sur la
+ * verticale, w linéaire) et où l'eau est ajoutée ou retirée pour suivre la surface du canal ; le bord gauche est un batteur
+ * à vitesse imposée. Poches d'air (cases d'air sans chemin vers le ciel), bulles (nées quand une poche se referme et là où la
+ * lèvre frappe), embruns (particules isolées). */
+static int FX = 0, FZ = 0, Fn = 0, Fnmax = 0, Qn = 0, Qnmax = 0;
+static double Fh = 0.02, Fx0 = 0, Fz0 = 0, Fbande = 0.3, Fflip = 0.95, Frho0 = 4, Fdrift = 1.0, Ft = 0, Fd0 = 0.5;
+static int Fiter = 50;
+static double *FU, *FW, *FUo, *FWo, *FUs, *FWs, *Frho, *Fbot, *Fsurf;
+static u8 *FT, *Fair, *FairAv, *Fpf;
+static double *Fpx, *Fpz, *Fpu, *Fpw, *Qx, *Qz, *Qr, *Qa;
+static int *Fpile, *Fcnt, *Fdeb, *Fidx;
+static unsigned int Fgraine = 12345u;
+static double Fstat[8];   /* 0 ms (non mesuré ici), 1 particules, 2 bulles, 3 cases d'eau, 4 poche d'air (cases), 5 sous-pas, 6 vitesse max, 7 embruns */
+#define FCELL(i, j) ((j) * FX + (i))
+#define FUI(i, j) ((j) * (FX + 1) + (i))
+#define FWI(i, j) ((j) * FX + (i))
+
+static void f_types(void);
+static double f_hasard(void) { Fgraine = Fgraine * 1664525u + 1013904223u; return (Fgraine >> 8) * (1.0 / 16777216.0); }
+/* le canal 1D au point x (m depuis le batteur) : surface, vitesse, fond, pente du fond, dérivée de u */
+static void f_canal(double x, double *eta, double *u, double *b, double *bx, double *ux) {
+  double fi = x / dx1 - 0.5;
+  if (fi < 0) fi = 0;
+  if (fi > N1 - 1.000001) fi = N1 - 1.000001;
+  int i = (int)fi; double t = fi - i;
+  int c = GH + i;
+  double h0 = Hh[c], h1 = Hh[c + 1];
+  *b = B[c] + (B[c + 1] - B[c]) * t;
+  *eta = (h0 > P[P_HSEC] ? h0 + B[c] : B[c]) * (1 - t) + (h1 > P[P_HSEC] ? h1 + B[c + 1] : B[c + 1]) * t;
+  *u = Uu[c] * (1 - t) + Uu[c + 1] * t;
+  *bx = (B[c + 1] - B[c]) / dx1;
+  *ux = (Uu[c + 1] - Uu[c]) / dx1;
+}
+static double f_fond(double xl) { double e, u, b, bx, ux; f_canal(Fx0 + xl, &e, &u, &b, &bx, &ux); return b - Fz0; }
+
+static void f_ajouter(double x, double z, double u, double w) {
+  if (Fn >= Fnmax) return;
+  Fpx[Fn] = x; Fpz[Fn] = z; Fpu[Fn] = u; Fpw[Fn] = w; Fpf[Fn] = 0; Fn++;
+}
+static void f_cible(double xl, double zl, double *ut, double *wt, double *etal) {
+  double e, u, b, bx, ux; f_canal(Fx0 + xl, &e, &u, &b, &bx, &ux);
+  *ut = u; *wt = -((zl + Fz0) - b) * ux - u * bx; *etal = e - Fz0;
+}
+
+/* x0, x1 : étendue dans le canal (m) ; z0, z1 : bas et haut de la fenêtre (m, altitudes) ; h : taille des cases */
+__attribute__((export_name("f2_init"))) int f2_init(double x0, double x1, double z0, double z1, double h, int nmax) {
+  tas = tas_f2;
+  Factif = 0;
+  Fh = h; Fx0 = x0; Fz0 = z0;
+  FX = (int)((x1 - x0) / h); FZ = (int)((z1 - z0) / h);
+  if (FX < 8 || FZ < 4) return 0;
+  int nc = FX * FZ;
+  FU = tab((FX + 1) * FZ); FUo = tab((FX + 1) * FZ); FUs = tab((FX + 1) * FZ);
+  FW = tab(FX * (FZ + 1)); FWo = tab(FX * (FZ + 1)); FWs = tab(FX * (FZ + 1));
+  Frho = tab(nc); Fbot = tab(FX); Fsurf = tab(FX);
+  FT = (u8 *)alloue(nc); Fair = (u8 *)alloue(nc); FairAv = (u8 *)alloue(nc); Fpile = (int *)alloue((usize)nc * 4);
+  Fcnt = (int *)alloue((usize)(nc + 1) * 4); Fdeb = (int *)alloue((usize)(nc + 1) * 4); Fidx = (int *)alloue((usize)nmax * 4);
+  Fnmax = nmax; Fpx = tab(nmax); Fpz = tab(nmax); Fpu = tab(nmax); Fpw = tab(nmax); Fpf = (u8 *)alloue(nmax);
+  Qnmax = 4000; Qx = tab(Qnmax); Qz = tab(Qnmax); Qr = tab(Qnmax); Qa = tab(Qnmax);
+  if (!Qa) return 0;
+  Fn = 0; Qn = 0; Ft = 0; Fgraine = 12345u;
+  Fd0 = mx(0.05, P[P_NIVEAU] - z0);
+  Fbande = mx(4 * h, 0.08 * (x1 - x0));
+  /* remplissage : 2 × 2 particules par case sous la surface du canal, vitesses du canal */
+  for (int i = 0; i < FX; i++) for (int j = 0; j < FZ; j++) {
+    for (int a = 0; a < 2; a++) for (int b2 = 0; b2 < 2; b2++) {
+      double x = (i + 0.25 + 0.5 * a + 0.1 * (f_hasard() - 0.5)) * h, z = (j + 0.25 + 0.5 * b2 + 0.1 * (f_hasard() - 0.5)) * h;
+      double ut, wt, el; f_cible(x, z, &ut, &wt, &el);
+      if (z < el && z > f_fond(x)) f_ajouter(x, z, ut, wt);
+    }
+  }
+  Frho0 = 4;
+  f_types();
+  for (int i = 0; i < FX; i++) Fsurf[i] = Fbot[i] > 0 ? Fbot[i] : 0;
+  for (int p = 0; p < Fn; p++) { int i = (int)(Fpx[p] / Fh); if (i >= 0 && i < FX && Fpz[p] > Fsurf[i]) Fsurf[i] = Fpz[p]; }
+  Factif = 1;
+  return Fn;
+}
+__attribute__((export_name("f2_fin"))) void f2_fin(void) { Factif = 0; }
+static int Fsep = 2;
+__attribute__((export_name("f2_param"))) void f2_param(double flip, int iter, double drift, int sep) { Fflip = flip; Fiter = iter; Fdrift = drift; Fsep = sep; }
+/* 0 x, 1 z, 2 u, 3 w (particules, Float64), 4 drapeaux (octets : 0 eau, 1 embrun), 5 densité par case (Float64, FX·FZ),
+ * 6 poche d'air (octets, FX·FZ), 7 surface par colonne (Float64, FX), 8 bulles x, 9 bulles z, 10 bulles rayon, 11 statistiques */
+__attribute__((export_name("f2_ptr"))) void *f2_ptr(int k) {
+  void *a[] = { Fpx, Fpz, Fpu, Fpw, Fpf, Frho, Fair, Fsurf, Qx, Qz, Qr, Fstat };
+  return (k >= 0 && k < 12) ? a[k] : 0;
+}
+__attribute__((export_name("f2_info"))) double f2_info(int k) {
+  double v[] = { FX, FZ, Fh, Fx0, Fz0, Fn, Qn, Ft, Factif };
+  return (k >= 0 && k < 9) ? v[k] : 0;
+}
+
+static void f_types(void) {
+  int nc = FX * FZ;
+  for (int k = 0; k < nc; k++) { Frho[k] = 0; }
+  for (int i = 0; i < FX; i++) Fbot[i] = f_fond((i + 0.5) * Fh);
+  for (int j = 0; j < FZ; j++) for (int i = 0; i < FX; i++) FT[FCELL(i, j)] = ((j + 0.5) * Fh < Fbot[i]) ? 2 : 0;
+  for (int p = 0; p < Fn; p++) {
+    int i = (int)(Fpx[p] / Fh), j = (int)(Fpz[p] / Fh);
+    if (i < 0 || j < 0 || i >= FX || j >= FZ) continue;
+    int k = FCELL(i, j);
+    Frho[k] += 1;
+    if (FT[k] == 0) FT[k] = 1;
+  }
+  /* trous d'une case dans l'eau (particules mal réparties) : comptés comme de l'eau, pas comme de l'air */
+  for (int j = 1; j < FZ - 1; j++) for (int i = 1; i < FX - 1; i++) {
+    int k = FCELL(i, j);
+    if (FT[k] != 0) continue;
+    int n = (FT[k - 1] != 0) + (FT[k + 1] != 0) + (FT[k - FX] != 0) + (FT[k + FX] != 0);
+    if (n >= 4 || (n == 3 && FT[k + FX] != 0)) FT[k] = 1;
+  }
+}
+/* séparation : les particules trop proches s'écartent (répartition régulière, moins de trous ; Müller, méthode publiée) */
+static void f_separer(int iter) {
+  int nc = FX * FZ;
+  double r = 0.4 * Fh, r2 = r * r, ih = 1.0 / Fh;
+  for (int it = 0; it < iter; it++) {
+    for (int k = 0; k <= nc; k++) Fcnt[k] = 0;
+    for (int p = 0; p < Fn; p++) { int i = (int)(Fpx[p] * ih), j = (int)(Fpz[p] * ih); if (i < 0) i = 0; if (j < 0) j = 0; if (i >= FX) i = FX - 1; if (j >= FZ) j = FZ - 1; Fcnt[FCELL(i, j)]++; }
+    int a = 0; for (int k = 0; k < nc; k++) { Fdeb[k] = a; a += Fcnt[k]; } Fdeb[nc] = a;
+    for (int k = 0; k < nc; k++) Fcnt[k] = 0;
+    for (int p = 0; p < Fn; p++) { int i = (int)(Fpx[p] * ih), j = (int)(Fpz[p] * ih); if (i < 0) i = 0; if (j < 0) j = 0; if (i >= FX) i = FX - 1; if (j >= FZ) j = FZ - 1; int k = FCELL(i, j); Fidx[Fdeb[k] + Fcnt[k]++] = p; }
+    for (int p = 0; p < Fn; p++) {
+      int i0 = (int)(Fpx[p] * ih), j0 = (int)(Fpz[p] * ih);
+      for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) {
+        int i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= FX || j >= FZ) continue;
+        int k = FCELL(i, j);
+        for (int m = Fdeb[k]; m < Fdeb[k + 1]; m++) {
+          int q = Fidx[m]; if (q <= p) continue;
+          double dx_ = Fpx[q] - Fpx[p], dz_ = Fpz[q] - Fpz[p], d2 = dx_ * dx_ + dz_ * dz_;
+          if (d2 >= r2 || d2 < 1e-24) continue;
+          double d = rc(d2), c = 0.5 * (r - d) / d;
+          Fpx[p] -= dx_ * c; Fpz[p] -= dz_ * c; Fpx[q] += dx_ * c; Fpz[q] += dz_ * c;
+        }
+      }
+    }
+  }
+}
+/* particules → grille (u sur les faces verticales, w sur les horizontales) */
+static void f_p2g(void) {
+  int nu = (FX + 1) * FZ, nw = FX * (FZ + 1);
+  for (int k = 0; k < nu; k++) { FU[k] = 0; FUs[k] = 0; }
+  for (int k = 0; k < nw; k++) { FW[k] = 0; FWs[k] = 0; }
+  double ih = 1.0 / Fh;
+  for (int p = 0; p < Fn; p++) {
+    /* u : faces en (i h, (j + ½) h) */
+    double fx = Fpx[p] * ih, fz = Fpz[p] * ih - 0.5;
+    int i = (int)fl(fx), j = (int)fl(fz); double tx = fx - i, tz = fz - j;
+    for (int a = 0; a < 2; a++) for (int b2 = 0; b2 < 2; b2++) {
+      int ii = i + a, jj = j + b2; if (ii < 0 || jj < 0 || ii > FX || jj >= FZ) continue;
+      double w = (a ? tx : 1 - tx) * (b2 ? tz : 1 - tz);
+      FU[FUI(ii, jj)] += w * Fpu[p]; FUs[FUI(ii, jj)] += w;
+    }
+    fx = Fpx[p] * ih - 0.5; fz = Fpz[p] * ih;
+    i = (int)fl(fx); j = (int)fl(fz); tx = fx - i; tz = fz - j;
+    for (int a = 0; a < 2; a++) for (int b2 = 0; b2 < 2; b2++) {
+      int ii = i + a, jj = j + b2; if (ii < 0 || jj < 0 || ii >= FX || jj > FZ) continue;
+      double w = (a ? tx : 1 - tx) * (b2 ? tz : 1 - tz);
+      FW[FWI(ii, jj)] += w * Fpw[p]; FWs[FWI(ii, jj)] += w;
+    }
+  }
+  for (int k = 0; k < nu; k++) if (FUs[k] > 1e-9) FU[k] /= FUs[k];
+  for (int k = 0; k < nw; k++) if (FWs[k] > 1e-9) FW[k] /= FWs[k];
+}
+static inline int f_solide(int i, int j) { return i < 0 || i >= FX || j < 0 || FT[FCELL(i, j)] == 2; }
+static void f_murs(void) {
+  for (int j = 0; j < FZ; j++) for (int i = 1; i <= FX; i++) if (f_solide(i - 1, j) || f_solide(i, j)) FU[FUI(i, j)] = 0;
+  for (int i = 0; i < FX; i++) for (int j = 0; j <= FZ; j++) {
+    if (j == 0 || (j < FZ && f_solide(i, j)) || f_solide(i, j - 1)) { if (j == 0 || f_solide(i, j - 1) || (j < FZ && f_solide(i, j))) FW[FWI(i, j)] = 0; }
+  }
+}
+/* bande de couture : la grille va vers le canal 1D (poids 1 au bord gauche, 0 au bout de la bande) */
+static void f_couture(void) {
+  for (int j = 0; j < FZ; j++) for (int i = 0; i <= FX; i++) {
+    double x = i * Fh; if (x > Fbande) break;
+    double z = (j + 0.5) * Fh, ut, wt, el; f_cible(x, z, &ut, &wt, &el);
+    if (z > el + Fh) continue;
+    double a = 1.0 - x / Fbande; a = a * a;
+    if (i == 0) a = 1;
+    FU[FUI(i, j)] += (ut - FU[FUI(i, j)]) * a;
+  }
+  for (int j = 0; j <= FZ; j++) for (int i = 0; i < FX; i++) {
+    double x = (i + 0.5) * Fh; if (x > Fbande) break;
+    double z = j * Fh, ut, wt, el; f_cible(x, z, &ut, &wt, &el);
+    if (z > el + Fh) continue;
+    double a = 1.0 - x / Fbande; a = a * a;
+    FW[FWI(i, j)] += (wt - FW[FWI(i, j)]) * a;
+  }
+}
+/* projection : Gauss-Seidel sur les vitesses des cases d'eau, faces vers l'air ouvertes (pression nulle à la surface) */
+static void f_projection(void) {
+  for (int it = 0; it < Fiter; it++) {
+    for (int coul = 0; coul < 2; coul++)
+    for (int j = 0; j < FZ; j++) for (int i = 0; i < FX; i++) {
+      if (((i + j) & 1) != coul) continue;
+      int k = FCELL(i, j);
+      if (FT[k] != 1) continue;
+      double sl = (i == 0 || f_solide(i - 1, j)) ? 0 : 1, sr = f_solide(i + 1, j) ? 0 : 1;
+      double sb = f_solide(i, j - 1) ? 0 : 1, st = (j == FZ - 1) ? 1 : (f_solide(i, j + 1) ? 0 : 1);
+      double ss = sl + sr + sb + st;
+      if (ss <= 0) continue;
+      double d = FU[FUI(i + 1, j)] - FU[FUI(i, j)] + FW[FWI(i, j + 1)] - FW[FWI(i, j)];
+      /* compensation de dérive : seulement là où les particules s'entassent nettement (le comptage par case est bruité) */
+      if (Fdrift > 0 && Frho[k] > 1.3 * Frho0) d -= Fdrift * (Frho[k] - 1.3 * Frho0) / Frho0;
+      double pr = -1.9 * d / ss;
+      FU[FUI(i, j)] -= sl * pr; FU[FUI(i + 1, j)] += sr * pr;
+      FW[FWI(i, j)] -= sb * pr; FW[FWI(i, j + 1)] += st * pr;
+    }
+  }
+}
+/* vitesses prolongées dans l'air (deux couches), pour que les particules de surface lisent une vitesse juste */
+static void f_prolonger(void) {
+  for (int pass = 0; pass < 2; pass++) {
+    for (int j = 0; j < FZ; j++) for (int i = 1; i < FX; i++) {
+      int a = FT[FCELL(i - 1, j)], b2 = FT[FCELL(i, j)];
+      if (a == 1 || b2 == 1 || a == 2 || b2 == 2) continue;
+      double s = 0; int n = 0;
+      if (i > 1) { s += FU[FUI(i - 1, j)]; n++; }
+      if (i < FX - 1) { s += FU[FUI(i + 1, j)]; n++; }
+      if (j > 0) { s += FU[FUI(i, j - 1)]; n++; }
+      if (j < FZ - 1) { s += FU[FUI(i, j + 1)]; n++; }
+      if (n) FU[FUI(i, j)] = s / n;
+    }
+    for (int j = 1; j < FZ; j++) for (int i = 0; i < FX; i++) {
+      int a = FT[FCELL(i, j - 1)], b2 = FT[FCELL(i, j)];
+      if (a == 1 || b2 == 1 || a == 2 || b2 == 2) continue;
+      double s = 0; int n = 0;
+      if (i > 0) { s += FW[FWI(i - 1, j)]; n++; }
+      if (i < FX - 1) { s += FW[FWI(i + 1, j)]; n++; }
+      if (j > 1) { s += FW[FWI(i, j - 1)]; n++; }
+      if (j < FZ) { s += FW[FWI(i, j + 1)]; n++; }
+      if (n) FW[FWI(i, j)] = s / n;
+    }
+  }
+}
+static double f_interp(const double *g, int nxg, int nzg, double fx, double fz) {
+  int i = (int)fl(fx), j = (int)fl(fz);
+  if (i < 0) { i = 0; fx = 0; } if (j < 0) { j = 0; fz = 0; }
+  if (i > nxg - 2) { i = nxg - 2; fx = nxg - 1; } if (j > nzg - 2) { j = nzg - 2; fz = nzg - 1; }
+  double tx = fx - i, tz = fz - j;
+  return g[j * nxg + i] * (1 - tx) * (1 - tz) + g[j * nxg + i + 1] * tx * (1 - tz) + g[(j + 1) * nxg + i] * (1 - tx) * tz + g[(j + 1) * nxg + i + 1] * tx * tz;
+}
+static inline double f_u(const double *g, double x, double z) { return f_interp(g, FX + 1, FZ, x / Fh, z / Fh - 0.5); }
+static inline double f_w(const double *g, double x, double z) { return f_interp(g, FX, FZ + 1, x / Fh - 0.5, z / Fh); }
+
+/* poches d'air : air sans chemin vers le haut de la fenêtre (remplissage depuis le ciel) */
+static void f_poches(void) {
+  int nc = FX * FZ, sp = 0, n = 0;
+  for (int k = 0; k < nc; k++) { FairAv[k] = Fair[k]; Fair[k] = FT[k] == 0 ? 1 : 0; }
+  for (int i = 0; i < FX; i++) { int k = FCELL(i, FZ - 1); if (Fair[k] == 1) { Fair[k] = 2; Fpile[sp++] = k; } }
+  while (sp) {
+    int k = Fpile[--sp], i = k % FX, j = k / FX;
+    int v[4] = { i > 0 ? k - 1 : -1, i < FX - 1 ? k + 1 : -1, j > 0 ? k - FX : -1, j < FZ - 1 ? k + FX : -1 };
+    for (int q = 0; q < 4; q++) if (v[q] >= 0 && Fair[v[q]] == 1) { Fair[v[q]] = 2; Fpile[sp++] = v[q]; }
+  }
+  /* une poche d'air vraie fait au moins trois cases ; les trous isolés n'en sont pas */
+  for (int k0 = 0; k0 < nc; k0++) {
+    if (Fair[k0] != 1) continue;
+    int deb = 0, fin = 0; Fpile[fin++] = k0; Fair[k0] = 3;
+    while (deb < fin) {
+      int k = Fpile[deb++], i = k % FX, j = k / FX;
+      int v[4] = { i > 0 ? k - 1 : -1, i < FX - 1 ? k + 1 : -1, j > 0 ? k - FX : -1, j < FZ - 1 ? k + FX : -1 };
+      for (int q = 0; q < 4; q++) if (v[q] >= 0 && Fair[v[q]] == 1) { Fair[v[q]] = 3; Fpile[fin++] = v[q]; }
+    }
+    u8 val = fin >= 3 ? 4 : 0;
+    for (int q = 0; q < fin; q++) Fair[Fpile[q]] = val;
+  }
+  for (int k = 0; k < nc; k++) { Fair[k] = Fair[k] == 4 ? 1 : 0; n += Fair[k]; }
+  Fstat[4] = n;
+}
+static void f_bulle(double x, double z, double r) {
+  if (Qn >= Qnmax) return;
+  Qx[Qn] = x; Qz[Qn] = z; Qr[Qn] = r; Qa[Qn] = 0; Qn++;
+}
+
+static void f2_un_pas(double dt) {
+  double g = P[P_G];
+  f_types();
+  f_p2g();
+  int nu = (FX + 1) * FZ, nw = FX * (FZ + 1);
+  for (int k = 0; k < nu; k++) FUo[k] = FU[k];
+  for (int k = 0; k < nw; k++) FWo[k] = FW[k];
+  for (int k = 0; k < nw; k++) FW[k] -= g * dt;
+  f_couture();
+  f_murs();
+  f_projection();
+  f_prolonger();
+  f_murs();
+  /* grille → particules (FLIP), déplacement, rebond sur le fond réel */
+  double vmax = 0;
+  for (int p = 0; p < Fn; p++) {
+    double x = Fpx[p], z = Fpz[p];
+    double un = f_u(FU, x, z), wn = f_w(FW, x, z);
+    double uo = f_u(FUo, x, z), wo = f_w(FWo, x, z);
+    Fpu[p] = (1 - Fflip) * un + Fflip * (Fpu[p] + un - uo);
+    Fpw[p] = (1 - Fflip) * wn + Fflip * (Fpw[p] + wn - wo);
+    double sp = Fpu[p] * Fpu[p] + Fpw[p] * Fpw[p]; if (sp > vmax) vmax = sp;
+  }
+  for (int p = 0; p < Fn; p++) {
+    double x = Fpx[p] + Fpu[p] * dt, z = Fpz[p] + Fpw[p] * dt;
+    double xmax = FX * Fh - 1e-4 * Fh;
+    if (x > xmax) { x = xmax; if (Fpu[p] > 0) Fpu[p] = 0; }
+    double bf = f_fond(x);
+    if (z < bf + 0.01 * Fh) {
+      double e, u, b, bx, ux; f_canal(Fx0 + x, &e, &u, &b, &bx, &ux);
+      double nn = rc(1 + bx * bx), nx_ = -bx / nn, nz_ = 1 / nn, vn = Fpu[p] * nx_ + Fpw[p] * nz_;
+      if (vn < 0) { Fpu[p] -= vn * nx_; Fpw[p] -= vn * nz_; }
+      z = bf + 0.01 * Fh;
+    }
+    Fpx[p] = x; Fpz[p] = z;
+  }
+  if (Fsep > 0) f_separer(Fsep);
+  /* personne ne sort à gauche par la séparation : l'eau en trop dans la bande s'en va par le haut (couture) */
+  for (int p = 0; p < Fn; p++) { if (Fpx[p] < 0.01 * Fh) Fpx[p] = 0.01 * Fh; double bf = f_fond(Fpx[p]); if (Fpz[p] < bf + 0.01 * Fh) Fpz[p] = bf + 0.01 * Fh; if (Fpx[p] > FX * Fh - 1e-4 * Fh) Fpx[p] = FX * Fh - 1e-4 * Fh; }
+  /* retirer ce qui sort (à gauche, en haut) ; couture : ajouter ou retirer l'eau de la bande pour suivre le canal */
+  int q = 0;
+  for (int p = 0; p < Fn; p++) {
+    double x = Fpx[p], z = Fpz[p];
+    if (x < 0 || z > FZ * Fh || z < 0) continue;
+    if (x < 0.5 * Fbande) { double ut, wt, el; f_cible(x, z, &ut, &wt, &el); if (z > el + Fh) continue; }
+    Fpx[q] = x; Fpz[q] = z; Fpu[q] = Fpu[p]; Fpw[q] = Fpw[p]; q++;
+  }
+  Fn = q;
+  f_types();
+  for (int i = 0; i < FX; i++) {
+    double xc = (i + 0.5) * Fh; if (xc > 0.5 * Fbande) break;
+    for (int j = 0; j < FZ; j++) {
+      int k = FCELL(i, j); if (FT[k] == 2 || Frho[k] >= 3) continue;   /* cases appauvries de la bande seulement */
+      double zc = (j + 0.5) * Fh, ut, wt, el; f_cible(xc, zc, &ut, &wt, &el);
+      if (zc > el - 0.5 * Fh) continue;
+      for (int a = (int)Frho[k]; a < 3; a++) {
+        double x = (i + f_hasard()) * Fh, z = (j + f_hasard()) * Fh; f_cible(x, z, &ut, &wt, &el);
+        if (z < el && z > f_fond(x)) f_ajouter(x, z, ut, wt);
+      }
+    }
+  }
+  /* poches d'air, bulles, embruns */
+  f_types();
+  f_poches();
+  double cimp = 0.7 * rc(g * Fd0);
+  for (int j = 1; j < FZ - 1; j++) for (int i = 1; i < FX - 1; i++) {
+    int k = FCELL(i, j);
+    if (FairAv[k] == 1 && FT[k] == 1) for (int a = 0; a < 2; a++) f_bulle((i + f_hasard()) * Fh, (j + f_hasard()) * Fh, Fh * (0.08 + 0.12 * f_hasard()));
+    /* impact de la lèvre : eau qui descend vite sur de l'eau, de l'air juste au-dessus */
+    if (FT[k] == 1 && FT[k - FX] == 1 && FT[k + FX] == 0 && FW[FWI(i, j)] < -cimp && f_hasard() < 0.05)
+      f_bulle((i + f_hasard()) * Fh, (j + 0.3 * f_hasard()) * Fh, Fh * (0.05 + 0.1 * f_hasard()));
+  }
+  double remonte = 0.25 * rc(Fd0);   /* vitesse de remontée des bulles, à l'échelle du canal */
+  int qb = 0;
+  for (int b2 = 0; b2 < Qn; b2++) {
+    double x = Qx[b2], z = Qz[b2];
+    x += f_u(FU, x, z) * dt; z += (f_w(FW, x, z) + remonte * (0.5 + Qr[b2] / Fh)) * dt;
+    Qa[b2] += dt;
+    int i = (int)(x / Fh), j = (int)(z / Fh);
+    if (i < 0 || j < 0 || i >= FX || j >= FZ || Qa[b2] > 4 || (FT[FCELL(i, j)] == 0 && Fair[FCELL(i, j)] == 0)) continue;
+    if (z < f_fond(x)) z = f_fond(x) + 0.05 * Fh;
+    Qx[qb] = x; Qz[qb] = z; Qr[qb] = Qr[b2]; Qa[qb] = Qa[b2]; qb++;
+  }
+  Qn = qb;
+  int nemb = 0, nfl = 0;
+  for (int k = 0; k < FX * FZ; k++) nfl += FT[k] == 1;
+  for (int p = 0; p < Fn; p++) {
+    int i = (int)(Fpx[p] / Fh), j = (int)(Fpz[p] / Fh); double s = 0;
+    for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) { int ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < FX && jj < FZ) s += Frho[FCELL(ii, jj)]; }
+    Fpf[p] = s <= 4 ? 1 : 0; nemb += Fpf[p];
+  }
+  for (int i = 0; i < FX; i++) { double m = Fbot[i] > 0 ? Fbot[i] : 0; Fsurf[i] = m; }
+  for (int p = 0; p < Fn; p++) if (!Fpf[p]) { int i = (int)(Fpx[p] / Fh); if (i >= 0 && i < FX && Fpz[p] > Fsurf[i]) Fsurf[i] = Fpz[p]; }
+  Fstat[1] = Fn; Fstat[2] = Qn; Fstat[3] = nfl; Fstat[6] = rc(vmax); Fstat[7] = nemb;
+  Ft += dt;
+}
+
+static void f2_avance(double dt) {
+  /* sous-pas : une case au plus par sous-pas pour la particule la plus rapide */
+  double reste = dt; int n = 0;
+  while (reste > 1e-12 && n < 200) {
+    double vm = 0.5 * rc(P[P_G] * Fd0);
+    for (int p = 0; p < Fn; p++) { double v = ab(Fpu[p]) + ab(Fpw[p]); if (v > vm) vm = v; }
+    double d = mn(reste, 0.9 * Fh / vm);
+    if (reste - d < 0.2 * d) d = reste;
+    f2_un_pas(d);
+    reste -= d; n++;
+  }
+  Fstat[5] = n;
+}
+
+#else
+static void f2_avance(double dt) { (void)dt; }   /* repli sans fenêtre : un appareil sans WebAssembly est trop lent pour elle */
+#endif

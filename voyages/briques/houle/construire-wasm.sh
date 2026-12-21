@@ -20,7 +20,11 @@ fs.writeFileSync("houle-wasm.js", tete + "var HOULE_WASM = \"" + b.toString("bas
 console.log("houle-wasm.js : " + b.length + " octets de wasm");
 JS
 if [ -n "$WASM2JS" ] && [ -x "$WASM2JS" ] || [ -n "$WASM2JS" ] && [ -f "$WASM2JS" ]; then
-  node "$WASM2JS" "$tmp/houle.wasm" -o "$tmp/repli.mjs"
+  # le repli n'a pas la fenêtre de particules (SANS_FENETRE) : sans WebAssembly, l'appareil est trop lent pour elle
+  clang --target=wasm32 -O3 -nostdlib -ffp-contract=off -fno-builtin -DSANS_FENETRE -Wno-unused-function \
+    -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -Wl,--initial-memory=1048576 -Wl,--max-memory=268435456 \
+    -o "$tmp/houle-repli.wasm" houle.c
+  node "$WASM2JS" "$tmp/houle-repli.wasm" -o "$tmp/repli.mjs"
   node - "$tmp/repli.mjs" <<'JS'
 const fs = require("fs");
 let src = fs.readFileSync(process.argv[2], "utf8");

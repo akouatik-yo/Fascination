@@ -3,6 +3,7 @@
 Référence commune, tirée de PLAN.md § 8 et des choix du commanditaire (CHOIX.md, qui priment). Chacun code contre ce texte. Tout changement : **une ligne datée en tête de la liste ci-dessous**, avec l'auteur (A houle, B rendu, C coque, D lieux), et un mot dans le compte rendu.
 
 ## Changements
+- 21/12 (A, reprise) : **fenêtre de particules du bassin** (FLIP 2D au déferlement, § 2 ter) : `H.fenetre(...)`, `H.etatFenetre()`, ralenti conseillé ; absente du repli JS (`fenetre()` rend `null` : garder les profils). Plage : le domaine simulé déborde de 20 % de chaque côté (`marge`, en m ; sorties recadrées sur le fond donné) ; `peel` désormais géométrique (c / tan α, α entre crête et isobathe).
 - 21/12 (A) : P1 et P2 livrés (`houle/`). Précisions : au bassin (`ny = 1`) la coordonnée « vers le large » des primitives est x, la distance au batteur (`profil` : points [x, z]) ; `plan` : `pente` > 0 = le fond descend vers le large (z = z0 − pente·y′) ; `chenal` : creusé **jusqu'à** −`profondeur` (absolu, jamais relevé), lecture de D ; `canyon` reste relatif (creuse de `profondeur`). LAMES : famille `sage` en plus pour une crête raide pas encore cassée (`age` < 0). `houle.dir` positif = vers x croissant (comme D). Bassin : zone du batteur par défaut 5 profondeurs (onde solitaire juste sans réglage) ; `H.tsunami({ x, rayon, soulevement, retrait, duree })` y soulève le fond. Côte : la coque peut garder le solveur reçu et l'accélérer par `HOULE_RECU.accelerer(solveur)` (houle-recu.js : mêmes valeurs au bit, écume née du seul déferlement) ; plage : `HOULE.creer({ fond, houle })` en 2D (ordre 2, Saint-Venant, pas encore de dispersion en 2D).
 - 21/12 (D) : `EAU_LIEUX` livré. Extensions au LIEU (§ 4), toutes facultatives pour les lecteurs : `ciel.lat/lng` (0,1°), `maree.periode` (s, marée accélérée du mascaret), `niveau` et `forcage` (mascaret : niveau initial bas + marée d'entrée), `evenements[]` (tsunami de la baie : `appel` = arguments de `H.tsunami`), `profil1D` (bassins : coupe [x, z], le FOND se fait par `EAU_LIEUX.fond1D(lieu)`, pas de primitives), `batteurDefaut`, `sedimentsMobiles` (Mundaka), `reperes[]`, `legende`, `fiche.avertissement/preuve/pourLesCurieux`. `houle.dir` : positif = vers x croissant. `EAU_LIEUX.fond(lieu)` appelle `FOND.creer` + `FOND.construire` (sémantique de `chenal.profondeur` et de `recif` lue comme : profondeur absolue sous le niveau ; polygone en [x, y]).
 - 21/12 (C) : §6 précisé pour la coque. Un espace s'inscrit par `(window.EAU_ESPACES = window.EAU_ESPACES || []).push({ id: 'plage'|'cote'|'bassin'|'labo', nom, court, creer(ctx) → instance })` ; l'instance fournit `image(dt)`, `qualite({niveau, echelle})`, `panneau(onglet, racine, E)` pour les onglets regarder / faconner / mesurer / ecouter, `lieux`/`ouvrirLieu(id)`, `tsunami()`, `photo()`, `detruire()` (en-tête de `eau-interface.js`). Fiches d'atlas : `window.EAU_FICHES.push({...})`, références `window.EAU_REFS`. Les bouchons de `eau-bouchons.js` sont remplacés dès qu'un espace du même `id` s'inscrit.
@@ -104,6 +105,25 @@ BATTEUR := { type: 'houle',      H, T, regularite? }                 // houle r�
          | { type: 'groupe',     H, T, xFoyer, tFoyer }              // groupe focalisé : vague scélérate (NewWave)
          | { type: 'impulsion',  H, duree }                          // un coup de volet
 ```
+
+### 2 ter. Fenêtre de particules (bassin seulement : la vague plongeante de profil)
+```
+H.fenetre('auto' | { H?, x0?, x1?, qualite?: 'haute'|'moyenne'|'eco', cellule?, longueurMax? } | null)
+    // 'auto' : du fond de 1,8 H jusqu'au-delà du rivage (au plus ~30 H de long) ; H = hauteur de la vague (batteur, sinon la plus haute crête)
+    // qualité : 14 (haute), 10 (moyenne, défaut) ou 7 (eco) cases dans la hauteur H ; null ferme la fenêtre
+H.etatFenetre() → null | {
+  x0, x1, z0, z1,              // étendue dans le canal (m, x depuis le batteur ; z altitude) ; les positions ci-dessous sont relatives à (x0, z0)
+  cellule, nx, nz, t, n,       // grille (m, cases), temps de la fenêtre, nombre de particules
+  x, z, u, w: Float32Array(n), // particules : position (m) et vitesse (m/s)
+  embrun: Uint8Array(n),       // 1 = particule isolée (gouttes, gerbe), à dessiner en blanc
+  densite: Float32Array(nx·nz),// particules par case (≈ 4 dans l'eau ; ligne j après ligne j, j = 0 en bas) : surface = isoligne ~2
+  air: Uint8Array(nx·nz),      // 1 = poche d'air enfermée (le tube sous la lèvre)
+  surface: Float32Array(nx),   // sommet des particules d'eau par colonne (m au-dessus de z0 ; une lèvre qui surplombe n'y est pas : voir particules)
+  bulles: { n, x, z, r },      // bulles (m) : nées quand une poche se referme et là où la lèvre frappe ; montent et éclatent en surface
+  mesure: { particules, bulles, casesEau, pocheAir, embruns, vMax, msParSeconde, ralentiConseille } }
+```
+- Couture : à gauche de la fenêtre, une bande suit la surface et les vitesses du canal 1D (Green-Naghdi) ; le canal continue de tourner partout, au même temps. Dans la fenêtre, montrer les particules à la place de la surface 1D.
+- **Ralenti** : la fenêtre coûte (bureau) ~0,4 s de calcul par seconde simulée en « eco », ~0,85 s en « moyenne », ~2 s en « haute ». La vue règle `H.vitesse = mesure.ralentiConseille` (1, ½, ¼ ou ⅛) quand la fenêtre est ouverte, et **l'affiche** (« ralenti ×¼ », comme une caméra rapide de laboratoire). Si `ralentiConseille` vaut ⅛ en « eco », ou si `fenetre()` rend `null` (repli sans WebAssembly), on ferme la fenêtre et on garde les profils de B sur la vague 1D.
 
 ## 3. LAMES — les crêtes qui déferlent (A calcule dans le worker ; B dessine les rubans, les embruns et le son ; D affiche Iribarren)
 ```

@@ -248,8 +248,58 @@ function HOULE_NOYAU(wasmB64, repli) {
       for (let i = 0; i < n; i++) vues.u[i] = vues.h[i] > 1e-6 ? vues.q[i] / vues.h[i] : 0;
     }
 
+    /* ── fenêtre de particules (FLIP 2D) au déferlement : CONTRAT § 2 ter ── */
+    let fen = null;
+    function fenetre(o) {
+      if (!o) { if (X.f2_fin) X.f2_fin(); fen = null; return null; }
+      if (o === 'auto') o = {};
+      if (typeof X.f2_init !== 'function') return null;   // repli JS : pas de fenêtre (les profils dessinent la lame)
+      const qual = { haute: 14, moyenne: 10, eco: 7 }[o.qualite || 'moyenne'] || 10;
+      const v = vues;
+      let x0, x1, H = o.H;
+      if (!H) { // hauteur de vague : batteur, sinon la plus haute crête vue
+        H = batteurCfg && batteurCfg.H ? batteurCfg.H : 0;
+        for (let i = 0; i < n; i++) if (v.h[i] > 1e-4) H = Math.max(H, v.h[i] + v.b[i] - niveau);
+        H = Math.max(H, 0.05 * href);
+      }
+      let rivage = n - 1;
+      for (let i = Math.floor(param('relaxL') / dx); i < n; i++) if (niveau - v.b[i] <= 0) { rivage = i; break; }
+      const xr = (rivage + 0.5) * dx;
+      if (o.x0 !== undefined) { x0 = o.x0; x1 = o.x1; }
+      else {
+        // du fond de 2,2 H (la vague y est encore entière) jusqu'au-delà du rivage, de quoi laisser monter la nappe
+        let ia = rivage; while (ia > 0 && niveau - v.b[ia] < 1.8 * H) ia--;
+        x0 = (ia + 0.5) * dx; x1 = Math.min(n * dx, xr + Math.max(0.5 * H / Math.max(0.01, (niveau - v.b[ia]) / Math.max(dx, xr - x0)), 0.25 * (xr - x0)));
+        const lmax = o.longueurMax || 14 * 2.2 * H;   // au plus ~30 hauteurs de vague : au-delà, trop de particules
+        if (x1 - x0 > lmax) x0 = x1 - lmax;
+        x0 = Math.max(x0, param('relaxL') + dx);
+      }
+      let zmin = Infinity; for (let i = Math.floor(x0 / dx); i < Math.min(n, Math.ceil(x1 / dx)); i++) zmin = Math.min(zmin, v.b[i]);
+      const z0 = zmin - 0.02 * href, z1 = niveau + (o.hauteur || 2.2 * H);
+      const cases = o.cases || 30000;   // budget de cases de la grille
+      let hc = o.cellule || Math.max(H / qual, Math.sqrt((x1 - x0) * (z1 - z0) / cases));   // 7 à 14 cases dans la hauteur de la vague (qualité)
+      const np = X.f2_init(x0, x1, z0, z1, hc, o.particules || 80000);
+      if (!np) { fen = null; return null; }
+      X.f2_param(o.flip === undefined ? 0.95 : o.flip, o.iterations || 50, o.derive === undefined ? 0.5 : o.derive, o.separation === undefined ? 2 : o.separation);
+      fen = { x0, x1, z0, z1, cellule: hc, nx: X.f2_info(0), nz: X.f2_info(1), H };
+      return fen;
+    }
+    function fenetreEtat(copie) {
+      if (!fen || !X.f2_info || !X.f2_info(8)) return null;
+      const buf = X.memory.buffer, np = X.f2_info(5), nq = X.f2_info(6), nx = X.f2_info(0), nz = X.f2_info(1);
+      const F64 = (k, m) => new Float64Array(buf, X.f2_ptr(k), m), U8 = (k, m) => new Uint8Array(buf, X.f2_ptr(k), m);
+      const conv = (a) => (copie ? Float32Array.from(a) : a);
+      const st = F64(11, 8);
+      return { x0: fen.x0, z0: fen.z0, x1: fen.x1, z1: fen.z1, cellule: fen.cellule, nx, nz, t: X.f2_info(7), n: np,
+        x: conv(F64(0, np)), z: conv(F64(1, np)), u: conv(F64(2, np)), w: conv(F64(3, np)), embrun: copie ? U8(4, np).slice() : U8(4, np),
+        densite: conv(F64(5, nx * nz)), air: copie ? U8(6, nx * nz).slice() : U8(6, nx * nz), surface: conv(F64(7, nx)),
+        bulles: { n: nq, x: conv(F64(8, nq)), z: conv(F64(9, nq)), r: conv(F64(10, nq)) },
+        mesure: { particules: st[1], bulles: st[2], casesEau: st[3], pocheAir: st[4], sousPas: st[5], vMax: st[6], embruns: st[7] } };
+    }
+
     const s = {
-      dim: 1, n, dx, niveau, href, coeur,
+      dim: 1, n, dx, niveau, href, coeur, fenetre, fenetreEtat,
+      get fenetreInfo() { return fen; },
       get etat() { return vues; },
       get t() { return param('temps'); },
       pas(dt) { const k = X.h1_pas(dt); if (X.memory.buffer !== vues.h.buffer) lier(); return k; },
@@ -273,22 +323,22 @@ function HOULE_NOYAU(wasmB64, repli) {
    * Le pas est celui du solveur reçu porté en C (r2_flux, r2_bords : HLL, Audusse, estran, Manning), avec l'écume née du
    * seul déferlement (∂η/∂t > γ √(g h)) ; le batteur est ici une houle à composantes (spectre JONSWAP, étalement en direction)
    * calculée en JS et passée aux éponges du large et des côtés. Saint-Venant seul (pas encore de dispersion en 2D). */
-  const R = { G: 0, DX: 1, DZ: 2, HALFW: 3, HALFD: 4, ETA0: 5, MANNING: 6, TEMPS: 7, SINA: 8, FORCAGE: 9, HOULE: 10, DECAY: 11, DECAY_SEC: 12, COSA: 13, CELLAREA: 14, ECUME_DEFERLE: 15, GAMMA_I: 16, GAMMA_F: 17, COTES: 18 };
+  const R = { G: 0, DX: 1, DZ: 2, HALFW: 3, HALFD: 4, ETA0: 5, MANNING: 6, TEMPS: 7, SINA: 8, FORCAGE: 9, HOULE: 10, DECAY: 11, DECAY_SEC: 12, COSA: 13, CELLAREA: 14, ECUME_DEFERLE: 15, GAMMA_I: 16, GAMMA_F: 17, COTES: 18, HCOTE: 19 };
   const RS = { VOL: 0, MAXSPD: 1, BREAKE: 2, BREAKCX: 3, SWASHE: 4, SWASHCX: 5, RECE: 6, RECCX: 7, CLIP: 8, FLUXBORD: 9 };
-  function creer2D(cfg) {
+  function creer2Dbrut(cfg) {
     const X = instancier(), f = cfg.fond, nx = f.nx, ny = f.ny, n = nx * ny, dx = f.dx;
     if (!X.r2_init(nx, ny)) throw new Error('houle : mémoire insuffisante');
     const buf = X.memory.buffer;
     const f64 = (k) => new Float64Array(buf, X.r2_ptr(k), n), f32 = (k) => new Float32Array(buf, X.r2_ptr(k), n);
     const E = { b: f64(0), h: f64(1), q: f64(2), qv: f64(3), u: f64(4), v: f64(5), eta: f64(6), mat: f32(10), mouille: f32(11), ecume: f32(12), deferle: f32(14), etaMax: f32(15) };
     const runup = new Float32Array(buf, X.r2_ptr(16), nx), cibleL = new Float64Array(buf, X.r2_ptr(17), nx), cibleC = new Float64Array(buf, X.r2_ptr(18), ny * 16);
-    const PP = new Float64Array(buf, X.r2_param_ptr(), 19), SS = new Float64Array(buf, X.r2_stat_ptr(), 10);
+    const PP = new Float64Array(buf, X.r2_param_ptr(), 20), SS = new Float64Array(buf, X.r2_stat_ptr(), 10);
     const ordre2 = cfg.ordre !== 1;
     let niveau = (f.niveau || 0) + (cfg.maree || 0), t = 0, comps = [], dirMoy = 0, Tp = 10, Href = 1, cfl = cfg.cfl || 0.42;
     const zmin = f.z.reduce((a, b) => Math.min(a, b), Infinity);
     const yLarge = ny * dx;
     PP[R.G] = G; PP[R.DX] = dx; PP[R.DZ] = dx; PP[R.HALFW] = nx * dx / 2; PP[R.HALFD] = ny * dx / 2; PP[R.CELLAREA] = dx * dx;
-    PP[R.MANNING] = cfg.manning !== undefined ? cfg.manning : 0.022; PP[R.COTES] = cfg.cotes === 'recu' ? 0 : 1; PP[R.ECUME_DEFERLE] = cfg.ecumeDeferlement === false ? 0 : 1;
+    PP[R.MANNING] = cfg.manning !== undefined ? cfg.manning : 0.022; PP[R.COTES] = cfg.cotes === 'recu' ? 0 : 1; PP[R.HCOTE] = 0.5 * Math.max(0.5, (f.niveau || 0) - f.z.reduce((a, b) => Math.min(a, b), Infinity)); PP[R.ECUME_DEFERLE] = cfg.ecumeDeferlement === false ? 0 : 1;
     if (cfg.gammaI) PP[R.GAMMA_I] = cfg.gammaI;
     if (cfg.gammaF) PP[R.GAMMA_F] = cfg.gammaF;
     let fondLocal = null;
@@ -464,7 +514,7 @@ function HOULE_NOYAU(wasmB64, repli) {
         }
         const Hm = points.reduce((a, p) => Math.max(a, p.H / p.h), 0);
         if (!enDef && Hm < 0.45) continue;   // ni cassée ni sur le point de casser
-        sortie.push({ points, enDef, Emax, cx: points.reduce((a, p) => a + p.x, 0) / points.length, cy: points.reduce((a, p) => a + p.y, 0) / points.length });
+        sortie.push({ points, enDef, Emax, dX, dY, cx: points.reduce((a, p) => a + p.x, 0) / points.length, cy: points.reduce((a, p) => a + p.y, 0) / points.length });
       }
       sortie.sort((a, b) => b.Emax - a.Emax || b.points.length - a.points.length);
       const out = [];
@@ -482,8 +532,26 @@ function HOULE_NOYAU(wasmB64, repli) {
         // le point de déferlement : position (le long de la crête) de la frontière entre cassé et sage ; le « peel » est sa vitesse
         let sb = null;
         for (let q = 1; q < sg.points.length; q++) if (sg.points[q].def !== sg.points[q - 1].def) { sb = 0.5 * (sg.points[q].s + sg.points[q - 1].s); break; }
-        const peel = sb !== null && avant && avant.sb !== null && avant.sb !== undefined ? (sb - avant.sb) / dtc : 0;
-        sg.points.forEach((p) => { p.peel = Math.abs(peel) < 50 ? peel : 0; });
+        /* « peel » : la crête avance à c, normale à elle-même ; le point de déferlement suit l'isobathe de casse, qui fait
+         * l'angle α avec la crête : il court le long de la crête à c / tan α (Walker 1974 ; Hutt, Black et Mead 2001).
+         * α est lu sur la pente du fond au point de déferlement ; le sens va vers la partie encore sage. */
+        let peel = 0;
+        if (sb !== null) {
+          let q0 = 1; while (q0 < sg.points.length && sg.points[q0].def === sg.points[q0 - 1].def) q0++;
+          const pa = sg.points[q0 - 1], pb2 = sg.points[Math.min(q0, sg.points.length - 1)];
+          const xm = 0.5 * (pa.x + pb2.x), ym = 0.5 * (pa.y + pb2.y), e2 = 2 * dx;
+          const gx = (ech(E.b, xm + e2, ym) - ech(E.b, xm - e2, ym)) / (2 * e2), gy = (ech(E.b, xm, ym + e2) - ech(E.b, xm, ym - e2)) / (2 * e2);
+          const gm = Math.hypot(gx, gy);
+          if (gm > 1e-4) {
+            const tX = -sg.dY, tY = sg.dX;                             // tangente de la crête (sens du tableau)
+            const isoX = -gy / gm, isoY = gx / gm;                     // tangente de l'isobathe
+            const sinA = Math.abs(tX * isoY - tY * isoX), cosA = Math.abs(tX * isoX + tY * isoY);
+            const tanA = Math.max(Math.tan((5 * Math.PI) / 180), sinA / Math.max(1e-6, cosA));
+            const cb = Math.sqrt(G * Math.max(0.1, (pa.h + pb2.h) / 2 + (pa.H + pb2.H) / 2));
+            peel = Math.min(8 * cb, cb / tanA) * (pb2.def ? -1 : 1);   // vers la partie sage
+          }
+        }
+        sg.points.forEach((p) => { p.peel = peel; });
         const age = sg.points.reduce((a, p) => Math.max(a, p.age), -2);
         const ib = sg.points.reduce((a, p, q) => (p.energie > sg.points[a].energie ? q : a), 0), pb = sg.points[ib];
         const xi = Math.tan(Math.max(1e-4, pb.beta)) / Math.sqrt(Math.max(1e-6, pb.H / L0));
@@ -515,6 +583,39 @@ function HOULE_NOYAU(wasmB64, repli) {
       eta(out) { const o = out || new Float64Array(n); for (let i = 0; i < n; i++) o[i] = E.h[i] > 1e-6 ? E.eta[i] : NaN; return o; },
       exporter() { const tb = {}; champs64.concat(champs32).forEach((k) => { tb[k] = E[k].slice(); }); return { type: 'houle-2d', n, t, niveau, comps: JSON.parse(JSON.stringify(comps)), dirMoy, Tp, Href, tab: tb, runup: runup.slice() }; },
       restaurer(e) { if (e.n !== n) throw new Error('houle : état d’une autre grille'); table = null; champs64.concat(champs32).forEach((k) => E[k].set(e.tab[k])); runup.set(e.runup); t = e.t; niveau = e.niveau; comps = e.comps; dirMoy = e.dirMoy; Tp = e.Tp; Href = e.Href; },
+    };
+  }
+
+  /* plage : le domaine simulé déborde de la vue de chaque côté (`marge`, en m ; 20 % de la largeur par défaut, 0 pour aucune) ;
+   * les bandes où l'on force la houle et les crêtes qui s'y courbent restent hors de la vue. Tout ce qui sort est recadré
+   * sur le fond donné (mêmes nx, ny, mêmes coordonnées). */
+  function creer2D(cfg) {
+    const f = cfg.fond, nx = f.nx, ny = f.ny, dx = f.dx;
+    const m = Math.round((cfg.marge !== undefined ? cfg.marge : 0.2 * nx * dx) / dx);
+    if (m <= 0) return creer2Dbrut(cfg);
+    const NX = nx + 2 * m, z = new Float32Array(NX * ny), mat = new Uint8Array(NX * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < NX; i++) { const s0 = j * nx + Math.max(0, Math.min(nx - 1, i - m)); z[j * NX + i] = f.z[s0]; mat[j * NX + i] = f.mat ? f.mat[s0] : 0; }
+    const ox = (f.origine ? f.origine.x : 0), dX = m * dx;
+    const I = creer2Dbrut(Object.assign({}, cfg, { fond: Object.assign({}, f, { nx: NX, z, mat, fige: null, origine: { x: ox - dX, y: f.origine ? f.origine.y : 0 } }) }));
+    const n = nx * ny;
+    let cache = null, tCache = -1;
+    const rogner = (a) => { const o = new a.constructor(n); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) o[j * nx + i] = a[j * NX + i + m]; return o; };
+    const etat = () => { if (tCache !== I.t || !cache) { const E = I.etat; cache = {}; for (const k in E) cache[k] = rogner(E[k]); tCache = I.t; } return cache; };
+    const decale = (g) => Object.assign({}, g, g.x !== undefined ? { x: g.x + dX } : {});
+    return {
+      dim: 2, n, nx, ny, dx, marge: m, get coeur() { return I.coeur; },
+      get etat() { return etat(); },
+      get t() { return I.t; }, get niveau() { return I.niveau; },
+      pas: (dt) => I.pas(dt),
+      cretes() {
+        return I.cretes().map((l) => Object.assign({}, l, { points: l.points.map((p) => Object.assign({}, p, { x: p.x - dX })).filter((p) => p.x >= ox && p.x <= ox + nx * dx) })).filter((l) => l.points.length >= 2);
+      },
+      mesure() { const r = I.mesure(); r.runup = r.runup.slice(m, m + nx); return r; },
+      toucher: (g) => I.toucher(decale(g)), tsunami: (o) => I.tsunami(decale(o)),
+      houle: (h) => I.houle(h), batteur: (b) => I.batteur(b), maree: (v) => I.maree(v), repos: () => I.repos(), param: (a, b) => I.param(a, b),
+      fond(zz) { const Z = new Float32Array(NX * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < NX; i++) Z[j * NX + i] = zz[j * nx + Math.max(0, Math.min(nx - 1, i - m))]; I.fond(Z); cache = null; },
+      eta(out) { const e = I.eta(), o = out || new Float64Array(n); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) o[j * nx + i] = e[j * NX + i + m]; return o; },
+      exporter: () => I.exporter(), restaurer(e) { I.restaurer(e); cache = null; },
     };
   }
 

@@ -28,7 +28,7 @@
     function monter(id) {
       const lieu = L.lieu(id) && L.lieu(id).espace !== 'bassin' ? L.lieu(id) : L.lieu(L.ouverture);
       if (H) { try { H.detruire(); } catch (x) { /* rien */ } }
-      S.id = lieu.id; S.lieu = lieu; S.pret = false; S.chauffe = null; S.vif = false; S.rayon = Math.max(8, lieu.grille.nx * lieu.grille.dx * 0.03); pile = []; rayonsR = null;
+      S.id = lieu.id; S.lieu = lieu; S.pret = false; S.chauffe = null; S.vif = false; S.cy = null; S.rayon = Math.max(8, lieu.grille.nx * lieu.grille.dx * 0.03); pile = []; rayonsR = null;
       fondInit = L.fond(lieu); fondCourant = FOND.copier(fondInit);
       S.facteurH = 1; S.maree01 = lieu.maree && lieu.maree.phase != null ? 0.5 : 0.5; S.clarte = lieu.clarte != null ? lieu.clarte : 1;
       S.heure = lieu.heure && lieu.heure.doree ? 'doree' : 'conseillee';
@@ -76,50 +76,61 @@
     }
 
     // ───────────── la vue du ciel ─────────────
+    // Le rivage est horizontal, la terre en bas, la mer en haut. La fenêtre COUVRE l'écran : elle montre moins que le domaine simulé
+    // (on retire 10 % de chaque côté, où les crêtes se courbent) et se centre sur le rivage ; la forme de l'écran décide de la hauteur montrée.
+    let sable = null, motifSable = null;
+    EAU.images(['eau-sable-coquillier']).then((im) => { sable = im['eau-sable-coquillier'] || null; });
+    const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    function fenetre(ch, W2, H2) {
+      const W = ch.nx * ch.dx, Hh = ch.ny * ch.dx, asp = H2 / W2, marge = 0.1;
+      let wm = W * (1 - 2 * marge), hm = wm * asp;
+      if (hm > Hh) { hm = Hh; wm = hm / asp; }                       // écran très haut : on cadre sur la hauteur du domaine
+      const x0 = (W - wm) / 2;
+      // le rivage : la première case mouillée en partant de la terre, au milieu du domaine
+      let jr = 0; const ic = Math.floor(ch.nx / 2); for (let j = 0; j < ch.ny; j++) { if (ch.h[j * ch.nx + ic] > 0.05) { jr = j; break; } }
+      let yr = jr * ch.dx; const lm = H.cretes().filter((l) => l.age >= 0 && l.points.length);
+      if (lm.length) { let sy = 0, n = 0; lm.forEach((l) => l.points.forEach((p) => { sy += p.y; n++; })); const cible = sy / n; S.cy = S.cy == null ? cible : S.cy + (cible - S.cy) * 0.02; yr = Math.max(yr, S.cy - hm * 0.2); } else if (S.cy != null) yr = Math.max(yr, S.cy - hm * 0.2);
+      let y0 = yr - hm * 0.14; y0 = Math.max(0, Math.min(Hh - hm, y0));
+      return { x0, y0, wm, hm };
+    }
     function dessiner(ch) {
       const W = ch.nx, Hh = ch.ny;
       if (!img || img.width !== W || img.height !== Hh) { img = c2.createImageData(W, Hh); tmp = document.createElement('canvas'); tmp.width = W; tmp.height = Hh; }
-      const d = img.data, k0 = S.lieu.clarte != null ? S.clarte : 1;
+      const d = img.data, k0 = S.clarte;
+      const PEU = [112, 208, 200], MOY = [30, 160, 188], PROF = [8, 56, 110];
       for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
-        const k = j * W + i, o = ((Hh - 1 - j) * W + i) * 4;
-        if (ch.h[k] < 2e-3) {
-          const z = ch.b[k], gr = ((i * 73856093 ^ j * 19349663) >>> 0) % 100 / 100, s = bornes(0.84 + 0.05 * gr + Math.min(0.14, z * 0.02), 0.6, 1);
-          const m = ch.mouille ? ch.mouille[k] : 0, f = 1 - 0.28 * m;
-          d[o] = 226 * s * f; d[o + 1] = 207 * s * f; d[o + 2] = 163 * s * f;
-        } else {
-          const e = ch.eta0[k] + (ch.eta[k] - ch.eta0[k]) * ch.poids, prof = ch.h[k], p = bornes(prof / (prof < 8 ? 8 : 40), 0, 1);
-          const r = 70 - 55 * p, gg = 200 - 120 * p, b = 205 - 80 * p;
-          const sable = bornes(1 - prof / 3, 0, 1) * 0.55 * k0;
-          let R0 = r + (226 - r) * sable, G0 = gg + (207 - gg) * sable, B0 = b + (163 - b) * sable;
-          const ex = (i < W - 1 && ch.h[k + 1] > 2e-3 ? ch.eta[k + 1] : ch.eta[k]) - (i > 0 && ch.h[k - 1] > 2e-3 ? ch.eta[k - 1] : ch.eta[k]), ey = (j < Hh - 1 && ch.h[k + W] > 2e-3 ? ch.eta[k + W] : ch.eta[k]) - (j > 0 && ch.h[k - W] > 2e-3 ? ch.eta[k - W] : ch.eta[k]);
-          const crete = bornes(e * 0.45, -0.5, 0.5) * 55 + bornes((ex + ey) * 22 / ch.dx * 10, -45, 45);
-          R0 += crete; G0 += crete; B0 += crete;
-          const f = Math.min(1, ch.ecume[k] * 1.1 + (ch.deferle ? ch.deferle[k] * 0.5 : 0));
-          d[o] = R0 + (250 - R0) * f; d[o + 1] = G0 + (252 - G0) * f; d[o + 2] = B0 + (252 - B0) * f;
+        const k = j * W + i, o = ((Hh - 1 - j) * W + i) * 4, prof = ch.h[k];
+        if (prof < 2e-3) {   // terre : transparente (le sable généré est dessous), assombrie par le mouillé
+          const m = ch.mouille ? ch.mouille[k] : 0; d[o] = 70; d[o + 1] = 52; d[o + 2] = 30; d[o + 3] = Math.round(150 * m); continue;
         }
-        d[o + 3] = 255;
+        const e = ch.eta0[k] + (ch.eta[k] - ch.eta0[k]) * ch.poids;
+        const t1 = bornes(1 - Math.exp(-prof / (0.9 + 2.2 * k0)), 0, 1), t2 = bornes((prof - 3) / 28, 0, 1);
+        let c = mixc(mixc(PEU, MOY, t1), PROF, t2);
+        const ex = (i < W - 1 && ch.h[k + 1] > 2e-3 ? ch.eta[k + 1] : ch.eta[k]) - (i > 0 && ch.h[k - 1] > 2e-3 ? ch.eta[k - 1] : ch.eta[k]), ey = (j < Hh - 1 && ch.h[k + W] > 2e-3 ? ch.eta[k + W] : ch.eta[k]) - (j > 0 && ch.h[k - W] > 2e-3 ? ch.eta[k - W] : ch.eta[k]);
+        const luis = bornes(e * 0.5, -0.6, 0.6) * 34 + bornes((ex + ey) * 520 / ch.dx, -55, 55);
+        const f = Math.min(1, ch.ecume[k] * 1.15 + (ch.deferle ? ch.deferle[k] * 0.45 : 0));
+        const r = c[0] + luis, g2 = c[1] + luis, b2 = c[2] + luis;
+        d[o] = r + (248 - r) * f; d[o + 1] = g2 + (251 - g2) * f; d[o + 2] = b2 + (252 - b2) * f; d[o + 3] = 255;
       }
       tmp.getContext('2d').putImageData(img, 0, 0);
       const r = cv.getBoundingClientRect(), W2 = Math.max(2, Math.round(r.width * S.echelle)), H2 = Math.max(2, Math.round(r.height * S.echelle));
       if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
-      c2.imageSmoothingEnabled = true; c2.fillStyle = '#071823'; c2.fillRect(0, 0, W2, H2);
-      const vue = vueRect(W2, H2, ch); c2.drawImage(tmp, vue.x, vue.y, vue.w, vue.h);
-      const sx = vue.w / (W * ch.dx), sy = vue.h / (Hh * ch.dx);
-      if (S.rayons && rayonsR) { c2.save(); c2.strokeStyle = 'rgba(255,240,150,.85)'; c2.lineWidth = Math.max(1.2, S.echelle * 1.4); rayonsR.rayons.forEach((ry) => { c2.beginPath(); for (let n = 0; n < ry.x.length; n++) { const X = vue.x + ry.x[n] * sx, Y = vue.y + vue.h - ry.y[n] * sy; n ? c2.lineTo(X, Y) : c2.moveTo(X, Y); } c2.stroke(); if (ry.casse >= 0) { c2.fillStyle = '#ff9a4a'; c2.beginPath(); c2.arc(vue.x + ry.x[ry.casse] * sx, vue.y + vue.h - ry.y[ry.casse] * sy, 3 * S.echelle, 0, 7); c2.fill(); } }); c2.restore(); }
-      const lames = H.cretes();
-      for (const l of lames) { c2.strokeStyle = l.age >= 0 ? '#ff8c3a' : 'rgba(255,255,255,.75)'; c2.lineWidth = Math.max(1.5, 2 * S.echelle); c2.beginPath(); l.points.forEach((p, n) => { const X = vue.x + p.x * sx, Y = vue.y + vue.h - p.y * sy; n ? c2.lineTo(X, Y) : c2.moveTo(X, Y); }); c2.stroke(); }
-      // règle : 100 m (ou 10 m, 1 km selon l'échelle)
-      const long = [10, 20, 50, 100, 200, 500, 1000, 2000].filter((m) => m * sx > 60 * S.echelle)[0] || 2000;
-      c2.fillStyle = 'rgba(255,255,255,.9)'; c2.fillRect(vue.x + 12, vue.y + vue.h - 28 * S.echelle, long * sx, 3 * S.echelle);
-      c2.font = (13 * S.echelle) + 'px "Voyages Sans", system-ui, sans-serif'; c2.fillText((long >= 1000 ? long / 1000 + ' km' : long + ' m'), vue.x + 12, vue.y + vue.h - 34 * S.echelle);
-      if (S.camera === 'dessus') { c2.fillText('mer ↑', vue.x + vue.w - 62 * S.echelle, vue.y + 20 * S.echelle); }
-      cv._vue = vue; cv._ch = ch;
+      const v = fenetre(ch, W2, H2), pxm = W2 / v.wm;
+      // le sable : l'image générée, une tuile pour environ 24 m
+      c2.setTransform(1, 0, 0, 1, 0, 0); c2.fillStyle = '#d9c7a0'; c2.fillRect(0, 0, W2, H2);
+      if (sable) { if (!motifSable) motifSable = c2.createPattern(sable, 'repeat'); if (motifSable) { const k = (24 * pxm) / (sable.naturalWidth || 1024); c2.save(); c2.scale(k, k); c2.fillStyle = motifSable; c2.fillRect(0, 0, W2 / k, H2 / k); c2.restore(); } }
+      // l'eau et le mouillé : la fenêtre découpée dans la carte (la rangée 0 de la carte est en haut = le large)
+      c2.imageSmoothingEnabled = true; c2.imageSmoothingQuality = 'high';
+      const sx = v.x0 / ch.dx, sw = v.wm / ch.dx, sy = (ch.ny * ch.dx - (v.y0 + v.hm)) / ch.dx, sh = v.hm / ch.dx;
+      c2.drawImage(tmp, sx, sy, sw, sh, 0, 0, W2, H2);
+      const X = (x) => (x - v.x0) * pxm, Y = (y) => H2 - (y - v.y0) * pxm;
+      if (S.rayons && rayonsR) { c2.save(); c2.strokeStyle = 'rgba(255,240,150,.85)'; c2.lineWidth = Math.max(1.2, S.echelle * 1.4); rayonsR.rayons.forEach((ry) => { c2.beginPath(); for (let n = 0; n < ry.x.length; n++) { n ? c2.lineTo(X(ry.x[n]), Y(ry.y[n])) : c2.moveTo(X(ry.x[n]), Y(ry.y[n])); } c2.stroke(); if (ry.casse >= 0) { c2.fillStyle = '#ff9a4a'; c2.beginPath(); c2.arc(X(ry.x[ry.casse]), Y(ry.y[ry.casse]), 3 * S.echelle, 0, 7); c2.fill(); } }); c2.restore(); }
+      if (S.rayons) for (const l of H.cretes()) { c2.strokeStyle = l.age >= 0 ? '#ff8c3a' : 'rgba(255,255,255,.6)'; c2.lineWidth = Math.max(1.5, 2 * S.echelle); c2.beginPath(); l.points.forEach((p, n) => { n ? c2.lineTo(X(p.x), Y(p.y)) : c2.moveTo(X(p.x), Y(p.y)); }); c2.stroke(); }
+      const long = [10, 20, 50, 100, 200, 500, 1000, 2000].filter((m) => m * pxm > 60 * S.echelle)[0] || 2000, k2 = S.echelle;
+      c2.fillStyle = 'rgba(255,255,255,.92)'; c2.fillRect(14 * k2, H2 - 90 * k2, long * pxm, 3 * k2); c2.font = (13 * k2) + 'px "Voyages Sans", system-ui, sans-serif'; c2.fillText(long >= 1000 ? long / 1000 + ' km' : long + ' m', 14 * k2, H2 - 98 * k2);
+      cv._v = v; cv._W2 = W2; cv._H2 = H2;
     }
-    function vueRect(W2, H2, ch) {
-      const rw = ch.nx * ch.dx, rh = ch.ny * ch.dx, k = Math.min(W2 / rw, H2 / rh) * 0.98, w = rw * k, hh = rh * k;
-      return { x: (W2 - w) / 2, y: (H2 - hh) / 2, w, h: hh };
-    }
-    const mondeDe = (e) => { const r = cv.getBoundingClientRect(), vue = cv._vue, ch = cv._ch; if (!vue || !ch) return null; const k = cv.width / Math.max(1, r.width), px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k; return { x: (px - vue.x) / vue.w * ch.nx * ch.dx, y: (vue.y + vue.h - py) / vue.h * ch.ny * ch.dx }; };
+    const mondeDe = (e) => { const r = cv.getBoundingClientRect(), v = cv._v; if (!v) return null; const k = cv.width / Math.max(1, r.width), px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k, pxm = cv._W2 / v.wm; return { x: v.x0 + px / pxm, y: v.y0 + (cv._H2 - py) / pxm }; };
     function recalculerRayons() { if (!g.EAU_RAYONS || !S.lieu.houle) { rayonsR = null; return; } try { rayonsR = EAU_RAYONS.calculer(fondCourant, S.lieu.houle, { n: 60, maree: maree(S.lieu, S.maree01) }); } catch (x) { console.error(x); rayonsR = null; } }
 
     // ───────────── gestes (vue du ciel) ─────────────
@@ -244,7 +255,7 @@
       photo: () => (glCv || cv),
       image(dt) {
         if (!H) return;
-        if (glCv && R) rendreGL(dt * S.vitesse);
+        if (glCv && R) { try { rendreGL(dt * S.vitesse); } catch (x) { console.error(x); S.sansGL = true; S.camera = 'dessus'; majGL(); E.toast('Le rendu en 3D ne démarre pas ici : voici la vue du ciel.'); } }
         else if (S.camera === 'dessus') { const ch = H.champs(); if (ch) { prechauffe(ch); dessiner(ch); } }
         tLect += dt; if (tLect > 0.5) { tLect = 0; if (lect && S.onglet === 'mesurer') lect.textContent = lectureTexte(); }
       },

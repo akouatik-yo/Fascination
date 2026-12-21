@@ -22,7 +22,10 @@
      images: { decor (eau-decor-lagon-lointain : bande avec l'île au-dessus, sans l'île au-dessous), ecumeFine, ecumeEpaisse, ecumeTrainees (ou ecumes déjà rangées),
                sableRides (eau-sable-rides-sous-eau), corail (eau-recif-corail), sablePlage (eau-sable-coquillier) } })
    R.rendre(dt, { t, e (CIEL_REEL.etatCiel), cam: { pos, lacet, tangage, champ, hMin }, hauteur, clarte, vent, embruns, gel })
-   R.mesures → { ms }   R.restaurer()   R.liberer() */
+   R.sons() → { niveau: { deferle, swash, azimut }, evenements: [EVENEMENTS_EAU] }   (pour EAU_SON : S.niveau(r.niveau) ; S.evenements(r.evenements))
+   R.mesures → { ms }   R.restaurer()   R.liberer()
+   Lieux (CONTRAT § 4) : creer(C, { lieu, images }) puis R.rendre(dt, { …, lieu, cam: caméra du LIEU ({ pos, cible, focale }), champs: H.champs(), lames: H.cretes(), fond });
+   EAU_RENDU.imagesPour(lieu) → { decor, ecumeFine, … } : ids d'EAU_IMAGES à charger et à passer tels quels dans `images`. */
 (function () {
   'use strict';
 
@@ -62,6 +65,38 @@
       ras: { nom: 'Au ras de l\'eau', pos: [-1, 0.4, 16], lacet: 4, tangage: 3.4, champ: 30, hMin: 26 },
     },
   };
+  // ce que le rendu ajoute aux LIEUX d'EAU_LIEUX (CONTRAT.md § 4) : direction du large (cap, degrés depuis le nord vers l'est,
+  // pour la lumière du vrai ciel), décor (mode 0 : bande du lagon avec l'île ; 1 : une image de côte en miroir, côté terre),
+  // largeur angulaire d'une image (°), rayon du décor (m). Les lieux sans entrée prennent DEFAUT_LIEU.
+  const SCENES_LIEU = {
+    lagon: { cap: 250, decor: 'eau-decor-lagon-lointain', mode: 0, rep: 27, rayon: 2200 },
+    landes: { cap: 272, decor: 'eau-decor-dunes-landes', mode: 1, rep: 34, rayon: 1500 },
+    teahupoo: { cap: 205, decor: 'eau-decor-montagne-tahiti', mode: 1, rep: 64, rayon: 4500 },
+    pipeline: { cap: 330, decor: 'eau-decor-cote-maui', mode: 1, rep: 44, rayon: 2500 },
+    jaws: { cap: 15, decor: 'eau-decor-cote-maui', mode: 1, rep: 50, rayon: 3000 },
+    nazare: { cap: 282, decor: 'eau-decor-promontoire-nazare', mode: 1, rep: 48, rayon: 3500 },
+    mavericks: { cap: 262, decor: 'eau-decor-cote-californie', mode: 1, rep: 46, rayon: 3500 },
+    belharra: { cap: 315, decor: 'eau-decor-falaise-basque', mode: 1, rep: 50, rayon: 6000 },
+    mundaka: { cap: 350, decor: 'eau-decor-estuaire', mode: 1, rep: 40, rayon: 2500 },
+    mascaret: { cap: 0, decor: 'eau-decor-estuaire', mode: 1, rep: 40, rayon: 1500 },
+    baie: { cap: 270, decor: 'eau-decor-cote-californie', mode: 1, rep: 46, rayon: 12000 },
+  };
+  const DEFAUT_LIEU = { cap: 270, decor: 'eau-decor-dunes-landes', mode: 1, rep: 40, rayon: 2500 };
+  // les images que le rendu attend pour un lieu (ids d'EAU_IMAGES) : la coque les charge et les passe à creer({ images })
+  function imagesPour(lieu) {
+    const sl = (lieu && SCENES_LIEU[lieu.id]) || (lieu ? DEFAUT_LIEU : SCENES_LIEU.lagon);
+    const sable = lieu && (lieu.clarte != null && lieu.clarte < 0.6) ? 'eau-sable-mouille' : 'eau-sable-coquillier';
+    return { decor: sl.decor, ecumeFine: 'eau-ecume-fine', ecumeEpaisse: 'eau-ecume-epaisse', ecumeTrainees: 'eau-ecume-trainees',
+      sableRides: 'eau-sable-rides-sous-eau', corail: lieu && !/lagon|teahupoo|pipeline/.test(lieu.id) ? 'eau-basalte-noir' : 'eau-recif-corail', sablePlage: sable };
+  }
+  // une caméra d'un LIEU ({ pos: [x, y, altitude], cible, focale } en coordonnées de carte) → caméra du rendu
+  function cameraDeLieu(c) {
+    if (!c || !c.cible) return c;
+    const D = 180 / Math.PI, f = [c.cible[0] - c.pos[0], c.cible[2] - c.pos[2], c.cible[1] - c.pos[1]];
+    const l = Math.hypot(f[0], f[1], f[2]) || 1, foc = c.focale || 28;
+    return { pos: [c.pos[0], Math.max(c.pos[2], 0.25), c.pos[1]], lacet: Math.atan2(f[0], f[2]) * D, tangage: Math.asin(f[1] / l) * D,
+      champ: 2 * Math.atan(12 / foc) * D, hMin: 2 * Math.atan(18 / foc) * D * 0.62 };
+  }
   function bordRecif(X, xPic) { return 34 + 5 * Math.exp(-Math.pow((X - xPic) / 15, 2)) + 1.2 * Math.sin(X * 0.05 + 1); }
   // le fond sans ses détails (pour le processeur : profondeur sous les crêtes, embruns)
   function fondY(X, Z, xPic) {
@@ -80,13 +115,31 @@ precision highp float;
 precision highp sampler2D;
 uniform mat4 uVP; uniform vec3 uCamP; uniform float uT, uExpo, uPix, uXPic;
 uniform vec3 uSigA, uSigS; uniform sampler2D uBruit; uniform vec3 uVent;   // uVent.x : vitesse du vent (m/s), de la terre vers le large
+uniform float uNoyau;                       // 1 : la scène vient du noyau (champs, LAMES) ; 0 : le prototype P0 (lagon synthétique)
+uniform sampler2D uChamps, uMasque, uMat;   // champs : (η, fond, écume, mouillé) ; masque des couloirs des rubans ; matériaux du FOND
+uniform vec4 uDom;                          // origine.x, origine.y (Z), dx, marge d'adoucissement (m)
+uniform vec2 uDomN;                         // nx, ny
+uniform vec3 uDecorMode;                    // x : 0 bande avec l'île (lagon), 1 image unique en miroir ; y, z : demi-largeur et fondu (rad) du côté terre (mode 1)
+uniform vec2 uDecorCentre; uniform float uLamMin;
 uniform sampler2D uDecor, uSableRides, uCorail, uSablePlage; uniform vec4 uDecorCyl;   // rayon du cylindre du décor (m), largeur d'une répétition (rad), hauteur (m), azimut de l'île
 `;
-  const FOND = `
+  const CHAMPS = `
+vec2 uvDom(vec2 q){ return (q - uDom.xy) / (uDom.z * uDomN); }
+// adoucissement près des bords du domaine (la mer au-delà est sans houle simulée)
+float fenetreDom(vec2 q){
+  vec2 a = (q - uDom.xy), b = uDom.xy + uDom.z * uDomN - q;
+  return smoothstep(0., uDom.w, a.x) * smoothstep(0., uDom.w, b.x) * smoothstep(0., uDom.w * 1.5, b.y);
+}
+float champEta(vec2 q){ return uNoyau > .5 ? textureLod(uChamps, uvDom(q), 0.).r * fenetreDom(q) : 0.; }
+vec4 champs(vec2 q){ return textureLod(uChamps, uvDom(q), 0.); }
+bool dansDom(vec2 q){ vec2 u = uvDom(q); return uNoyau > .5 && u.x > .002 && u.y > .002 && u.x < .998 && u.y < .998; }
+`;
+  const FOND = CHAMPS + `
 const float IOR = 1.333;
 float bordRecif(float X){ return 34. + 5. * exp(-pow((X - uXPic) / 15., 2.)) + 1.2 * sin(X * .05 + 1.); }
 // altitude du fond (m) : plage, lagon, platier corallien, tombant du récif
 float fondY(vec2 q){
+  if (uNoyau > .5) return champs(q).g;
   float X = q.x, Z = q.y, zr = bordRecif(X);
   float y = -.07 * Z;
   y = mix(y, max(-3.3, -.56 - .2 * (Z - 8.)), smoothstep(5., 11., Z));
@@ -109,8 +162,17 @@ vec3 fondAlbedo(vec2 q, float y){
   sable = mix(vec3(lu), sable, .25) * vec3(1.04, 1.02, .95) * (.85 + .25 * g) * 1.3;
   float patate = smoothstep(.6, .68, texture(uBruit, q / 21.).r) * smoothstep(9., 15., q.y);
   float corail = max(patate, smoothstep(zr - 13., zr - 7., q.y)) * (.75 + .25 * smoothstep(.3, .6, g));
+  float roche = 0.;
+  if (uNoyau > .5){
+    // matériaux du FOND (CONTRAT § 1) : 0 sable, 1 roche, 2 corail, 3 galets, 4 vase, 5 herbier, 6 béton
+    float m = textureLod(uMat, uvDom(q), 0.).r * 255.;
+    corail = (abs(m - 2.) < .5 ? 1. : 0.) * (.75 + .25 * smoothstep(.3, .6, g)) + patate * .3 * step(m, .5) * smoothstep(-1., -3., y);
+    roche = (abs(m - 1.) < .5 || abs(m - 3.) < .5 || abs(m - 6.) < .5) ? 1. : 0.;
+  }
   vec3 cor = lin(texture(uCorail, (q + dq * .5) / 2.3).rgb) * (.75 + .4 * texture(uBruit, q * .13).b);
   vec3 c = mix(sable, cor, corail);
+  c = mix(c, vec3(.11, .11, .12) * (.7 + .6 * texture(uBruit, q * .3).g), roche);
+  if (uNoyau > .5) return c;
   return mix(c, vec3(.2, .22, .22), smoothstep(zr + 2., zr + 14., q.y));
 }
 `;
@@ -178,8 +240,11 @@ vec3 diffusee(vec3 n, vec3 T, float l, float ep, float profMoy, float ouv){
     Is = exp(-st * min(2.2 * ep / cs + .4, 40.)) * max(integ, vec3(0.)) * (1. - fresnel(-sl));   // la lumière a traversé la crête : un trajet plus long que l'épaisseur locale
   }
   vec3 Ls = uSoleilE * ss * phaseEau(dot(Lw, -T)) * Is;   // angle entre la lumière qui avance et la direction vers l'œil
-  vec3 Ed = (ambiance(vec3(0., 1., 0.)) * mix(.4, 1., ouv) + uSoleilE * max(uSoleil.y, 0.) * .9) * exp(-(uSigA + .3 * ss) * profMoy);
-  vec3 La = Ed * .16 * ss / st * (1. - exp(-st * l));
+  // lumière diffuse descendue dans l'eau : elle s'éteint avec la profondeur (Kd) qui croît le long du rayon (cv par mètre) :
+  // intégrale exacte de exp(−st·x)·exp(−Kd·cv·x) sur le trajet (une eau profonde garde ainsi sa couleur de surface)
+  vec3 E0 = ambiance(vec3(0., 1., 0.)) * mix(.4, 1., ouv) + uSoleilE * max(uSoleil.y, 0.) * .9;
+  vec3 Kd = uSigA + .3 * ss, kk = st + Kd * cv;
+  vec3 La = E0 * exp(-Kd * min(profMoy, 30.)) * .16 * ss * (1. - exp(-kk * l)) / kk;
   return Ls + La;
 }
 // éclat du soleil : facettes à pentes gaussiennes (variance s2), disque du Soleil compris
@@ -196,7 +261,7 @@ vec3 eclat(vec3 n, vec3 V, float s2){
   // est vu depuis la caméra (parallaxe vraie, légère à cette distance) ; éclairé par la lumière du moment, voilé par la distance
   const DECOR = `
 vec4 decor(vec3 d, float lod){
-  vec2 c = uCamP.xz, dh = d.xz;
+  vec2 c = uCamP.xz - uDecorCentre, dh = d.xz;
   float A = dot(dh, dh); if (A < 1e-8) return vec4(0.);
   float B = dot(c, dh), Cc = dot(c, c) - uDecorCyl.x * uDecorCyl.x;
   float t = (-B + sqrt(max(0., B * B - A * Cc))) / A;
@@ -204,9 +269,17 @@ vec4 decor(vec3 d, float lod){
   float v = P.y / uDecorCyl.z;
   if (!(v >= -.02 && v <= 1.)) return vec4(0.);
   lod = lod > 0. ? min(lod, 6.) : 0.;
-  float u = (atan(P.x, P.z) - uDecorCyl.w) / uDecorCyl.y + .5;
+  float phi = atan(P.x - uDecorCentre.x, P.z - uDecorCentre.y);
+  float u = (phi - uDecorCyl.w) / uDecorCyl.y + .5;
   float k = floor(u);
-  vec4 tx = textureLod(uDecor, vec2(fract(u), (1. - clamp(v, 0., 1.)) * .5 + (k == 0. ? 0. : .5)), lod);
+  vec4 tx;
+  if (uDecorMode.x < .5) tx = textureLod(uDecor, vec2(fract(u), (1. - clamp(v, 0., 1.)) * .5 + (k == 0. ? 0. : .5)), lod);
+  else {
+    // une image de côte répétée en miroir (raccord continu), seulement du côté de la terre ; le rivage de l'image à 70 % de sa hauteur
+    float fu = fract(u); fu = mod(k, 2.) < .5 ? fu : 1. - fu;
+    float terre = smoothstep(uDecorMode.y - uDecorMode.z, uDecorMode.y + uDecorMode.z, abs(phi));
+    tx = textureLod(uDecor, vec2(fu, .7 * (1. - clamp(v, 0., 1.))), lod) * terre;
+  }
   if (tx.a < .01) return vec4(0.);
   vec3 alb = lin(min(tx.rgb / max(tx.a, .03), vec3(1.)));
   vec3 vh = normalize(vec3(d.x, 0., d.z) + 1e-5);
@@ -219,18 +292,21 @@ vec4 decor(vec3 d, float lod){
   // la mer : pente (gradient de la surface) de la houle lointaine, du clapot et des rides (d'après merPente de Nimbus)
   const MER = `
 vec2 penteMer(vec2 P, float pied, float prof, out float s2){
-  float abri = mix(.28, 1., smoothstep(bordRecif(P.x) - 4., bordRecif(P.x) + 10., P.y));   // le lagon est abrité par le récif
+  // le lagon est abrité par le récif (P0 : derrière le bord du récif ; noyau : là où l'eau est peu profonde)
+  float abri = uNoyau > .5 ? mix(.28, 1., smoothstep(1.5, 9., prof)) : mix(.28, 1., smoothstep(bordRecif(P.x) - 8., bordRecif(P.x) + 40., P.y));
   float vent = .35 + uVent.x / 12.;
   vec2 g = vec2(0.);
-  s2 = (.0018 + .0055 * uVent.x / 8.) * mix(.5, 1., abri);
+  // variance des pentes non dessinées : loi de Cox et Munk (1954) au large, σ² = 0,003 + 0,00512·U ; lagon : presque un miroir
+  s2 = mix(.0012 + .0012 * uVent.x / 8., .6 * (.003 + .00512 * uVent.x), abri * abri);
   float lam = 64.;
   vec2 gauchi = (texture(uBruit, P / 260. + vec2(uT * .002, 0.)).rg - .5) * 3.2;
   for (int i = 0; i < 10; i++){
     float fi = float(i);
+    if (lam > uLamMin * 1.5){ lam *= .66; continue; }
     float k = 6.2832 / lam, w = sqrt(9.81 * k * tanh(k * max(prof, .3)));
     float a = 3.1416 + .25 + (fract(sin(fi * 12.9898) * 43758.55) - .5) * (.6 + .3 * fi);   // vers la terre, éventail qui s'ouvre
     vec2 d = vec2(sin(a), cos(a));
-    float ak = (fi < 2.5 ? .03 : .05 + .014 * sin(fi * 3.1)) * vent * (fi < 3.5 ? abri : mix(.6, 1., abri));
+    float ak = (fi < 2.5 ? .03 + .05 * abri * abri : .05 + .014 * sin(fi * 3.1)) * vent * (fi < 3.5 ? abri : mix(.6, 1., abri));
     float fade = 1. - smoothstep(.3, 1.1, pied / lam);
     g += d * (ak * cos(dot(d, P + gauchi * (1. + .2 * fi)) * k - w * uT + fi * 1.913)) * fade;
     s2 += .5 * ak * ak * (1. - fade);
@@ -245,6 +321,21 @@ vec2 penteMer(vec2 P, float pied, float prof, out float s2){
 }
 `;
   // l'eau vue en un point de surface : réfraction, fond, tranche, diffusion, reflet, éclats
+  const SURFACE = `
+vec2 penteSurface(vec2 P, float pied, float prof, out float s2){
+  vec2 g = penteMer(P, pied, prof, s2);
+  if (uNoyau > .5 && dansDom(P)){
+    float e = uDom.z;
+    g += vec2(champEta(P + vec2(e, 0.)) - champEta(P - vec2(e, 0.)), champEta(P + vec2(0., e)) - champEta(P - vec2(0., e))) / (2. * e);
+  }
+  return g;
+}
+// écume au point q : la carte transportée par le noyau, ou (P0) la nappe des passages
+vec2 ecumeIci(vec2 q){
+  if (uNoyau > .5){ vec4 ch = champs(q); return vec2(clamp(ch.b * 1.4, 0., 1.), clamp(1. - ch.b * 1.2, .1, 1.)); }
+  return ecumePassage(q, bordRecif(q.x));
+}
+`;
   const OMBRER = `
 // ce qu'on voit derrière une tranche d'eau mince (crête vue en transparence) quand rien d'autre n'est donné
 vec3 derriereVue(vec3 d){
@@ -260,7 +351,7 @@ vec3 refletDe(vec3 R, float s2, float ouv){
     return mix(mer, uCielHor * .4, exp(R.y * 12.)) * mix(.3, 1., ouv);
   }
   R.y = max(abs(R.y), .002);   // le dos d'une vague (reflet vers le bas) est caché par la crête d'avant, qui renvoie le ciel
-  R.y += sqrt(s2) * 2.6;        // les pentes trop fines pour être dessinées tournent les facettes vers l'œil : elles renvoient un ciel plus haut
+  R.y += sqrt(s2) * 1.8;        // les pentes trop fines pour être dessinées tournent les facettes vers l'œil : elles renvoient un ciel plus haut
   R = normalize(R);
   float lod = clamp(sqrt(s2) * 18., 0., 4.);
   vec3 c = cielDir(R, lod);
@@ -273,7 +364,7 @@ vec3 refletDe(vec3 R, float s2, float ouv){
 vec3 eauOmbrer(vec3 P, vec3 n, vec3 V, float ep, float ouv, float s2, vec3 derriere, out float trans){
   s2 = s2 > 1e-5 ? min(s2, .5) : 1e-5; ep = ep > 0. ? ep : 0.; ouv = clamp(ouv, 0., 1.);   // jamais de valeur indéfinie dans l'image flottante
   float nv = max(dot(n, V), 0.);
-  float F = fresnel(max(nv, sqrt(s2) * 2.4));   // mer rugueuse : jamais tout à fait rasante
+  float F = fresnel(max(nv, sqrt(s2) * 1.8));   // mer rugueuse : jamais tout à fait rasante
   // la face d'une vague : le ciel ne s'y reflète qu'en incidence rasante (sa surface remuée éparpille le reste)
   if (gCorps > 0.){ float m = 1. - nv, m2 = m * m, m4 = m2 * m2; F = mix(F, .02 + .98 * m4 * m4, gCorps); }
   vec3 T = refract(-V, n, 1. / IOR);
@@ -286,7 +377,7 @@ vec3 eauOmbrer(vec3 P, vec3 n, vec3 V, float ep, float ouv, float s2, vec3 derri
   vec3 Lb = lb <= le ? fondLumiere(B, max(0., -B.y)) : derriere;
   vec3 Tr = exp(-st * l);
   trans = (Tr.g + Tr.b) * .5;
-  vec3 Ld = diffusee(n, T, l, ep, max(0., l * cv * .5 - min(P.y, 0.)), ouv);
+  vec3 Ld = diffusee(n, T, l, ep, max(0., -P.y), ouv);   // profondeur du point de départ sous le niveau (la lumière y est déjà affaiblie)
   // une tranche mince entre l'œil et le soleil s'allume : la lumière la traverse et se diffuse vers l'avant
   // (crête et lèvre à contre-jour ; plusieurs diffusions, d'où un trajet compté une fois et demie)
   if (ep < 6. && uSoleil.y > -.02){
@@ -309,27 +400,41 @@ vec3 eauOmbrer(vec3 P, vec3 n, vec3 V, float ep, float ouv, float s2, vec3 derri
 }
 `;
 
-  const GLSL = ENTETE + VGL.GLSL.hash + EAU_CIEL.GLSL + FOND + OPTIQUE + DECOR + MER + EAU_ECUME.GLSL + OMBRER;
+  const GLSL = ENTETE + VGL.GLSL.hash + EAU_CIEL.GLSL + FOND + OPTIQUE + DECOR + MER + EAU_ECUME.GLSL + EAU_ECUME.GLSL_P0 + EAU_ECUME.GLSL_RIVE + SURFACE + OMBRER;
 
   /* ── la mer : grille polaire autour de la caméra jusqu'à 25 km (pas géométrique, comme l'horizon d'`ondes`) ── */
   const NA_MER = 112, NR_MER = 90;
-  const VS_MER = `#version 300 es
+  // en-tête commun des nuanceurs de sommets qui lisent les champs du noyau
+  const VS_TETE = `#version 300 es
 precision highp float;
-uniform mat4 uVP; uniform vec3 uCamP;
+precision highp sampler2D;
+uniform mat4 uVP; uniform vec3 uCamP; uniform sampler2D uBruit, uChamps; uniform float uXPic, uNoyau; uniform vec4 uDom; uniform vec2 uDomN;
+` + CHAMPS;
+  // mer lointaine : grille polaire autour de la caméra jusqu'à 25 km ; mer du domaine : une case du noyau par sommet, à la hauteur η
+  const VS_MER = VS_TETE + `
+uniform float uGrille;
 out vec3 vP;
 void main(){
-  int ia = gl_VertexID % ${NA_MER + 1}, ir = gl_VertexID / ${NA_MER + 1};
-  float a = float(ia) / ${NA_MER}. * 6.2831853;
-  float r = .6 * (exp(float(ir) * .1185) - 1.);
-  vP = vec3(uCamP.x + r * sin(a), 0., uCamP.z + r * cos(a));
+  if (uGrille > .5){
+    int nx = int(uDomN.x);
+    int i = gl_VertexID % nx, j = gl_VertexID / nx;
+    vec2 q = uDom.xy + (vec2(i, j) + .5) * uDom.z;
+    vP = vec3(q.x, champEta(q), q.y);
+  } else {
+    int ia = gl_VertexID % ${NA_MER + 1}, ir = gl_VertexID / ${NA_MER + 1};
+    float a = float(ia) / ${NA_MER}. * 6.2831853;
+    float r = .6 * (exp(float(ir) * .1185) - 1.);
+    vP = vec3(uCamP.x + r * sin(a), 0., uCamP.z + r * cos(a));
+  }
   gl_Position = uVP * vec4(vP, 1.);
 }`;
-  const FS_MER = GLSL + EAU_ECUME.GLSL_P0 + `
-uniform sampler2D uCrete; uniform vec4 uRub[2]; uniform vec4 uRubA;   // uRub[k] = (Ppk.x, Ppk.z, l0, l1) ; uRubA = (a.x, a.z, d.x, d.z)
-uniform int uNRub; uniform float uNV;
+  const FS_MER = GLSL + `
+uniform sampler2D uCrete; uniform vec4 uRub[2]; uniform vec4 uRubA;   // P0 : uRub[k] = (Ppk.x, Ppk.z, l0, l1) ; uRubA = (a.x, a.z, d.x, d.z)
+uniform int uNRub; uniform float uNV, uGrille;
 in vec3 vP; out vec4 o;
 // le couloir couvert par un ruban (la vague y est dessinée par le ruban) : on n'y dessine pas la mer
 bool dansCouloir(vec2 q){
+  if (uNoyau > .5) return textureLod(uMasque, uvDom(q), 0.).r > .5;
   for (int k = 0; k < 2; k++){
     if (k >= uNRub) break;
     float l = dot(q - uRub[k].xy, uRubA.xy);
@@ -345,13 +450,15 @@ bool dansCouloir(vec2 q){
 }
 void main(){
   vec3 P = vP;
-  float prof = -fondY(P.xz);
+  // la mer lointaine ne recouvre pas le domaine simulé
+  if (uGrille < .5 && dansDom(P.xz)) discard;
+  float prof = P.y - fondY(P.xz);
   if (prof < -.03) discard;
   if (dansCouloir(P.xz)) discard;
   vec3 dv = uCamP - P; float dist = length(dv); vec3 V = dv / dist;
-  if (length(P.xz) > uDecorCyl.x - 2. && decor(-V, 0.).a > .5) discard;   // derrière le motu, plus de lagon
+  if (length(P.xz - uDecorCentre) > uDecorCyl.x - 2. && decor(-V, 0.).a > .5) discard;   // derrière la côte du décor, plus de mer
   float pied = dist * uPix / max(V.y, .015);
-  float s2; vec2 g = penteMer(P.xz, pied, prof, s2);
+  float s2; vec2 g = penteSurface(P.xz, pied, prof, s2);
   vec3 n = normalize(vec3(-g.x, 1., -g.y));
   float tr;
   // le chemin du soleil se brise en paillettes qui scintillent (loi de Nimbus : facettes résolues + rugosité, scintillement sur les crêtes)
@@ -359,51 +466,51 @@ void main(){
   gScint = mix(.12 + 3.2 * smoothstep(.22, .45, sc), 1., smoothstep(.35, 1.4, pied / .8));
   gEclatS2 = .5;
   vec3 c = eauOmbrer(P, n, V, 1e4, 1., s2, vec3(0.), tr);
-  // écume laissée par les ressauts
-  vec2 ef = ecumePassage(P.xz, bordRecif(P.x));
+  // écume : la carte du noyau, ou (P0) la nappe laissée par les ressauts
+  vec2 ef = ecumeIci(P.xz);
   if (ef.x > .015){
     float cov = ecumeMotif(P.xz, ef.x, ef.y, 0., uOndeD);
     cov = mix(cov, ef.x * .45, smoothstep(.06, .6, pied));
     c = mix(c, ecumeLumiere(n, 1., 1.) * (.65 + .4 * cov), cov * (.3 + .5 * smoothstep(.2, .9, cov)) * smoothstep(.0, .35, ef.x));
   }
   c = mix(c, uCielHor, (1. - exp(-dist / 14000.)) * .7);   // voile de l'horizon
-  float a = smoothstep(-.03, .06, prof);                  // la lame qui s'étale sur le sable reste transparente
+  float a = uNoyau > .5 ? smoothstep(.004, .05, prof) : smoothstep(-.03, .06, prof);   // la lame qui s'étale sur le sable reste transparente
   o = vec4(c * uExpo * a, a);
 }`;
 
-  /* ── la plage (au-dessus de l'eau) : maillage du fond ── */
+  /* ── la plage (le fond au-dessus et au bord de l'eau) ── */
   const NX_T = 180, NZ_T = 72;
-  const VS_TERRE = `#version 300 es
-precision highp float;
-precision highp sampler2D;
-uniform mat4 uVP; uniform sampler2D uBruit; uniform float uXPic;
+  const VS_TERRE = VS_TETE + `
+uniform float uGrille;
 out vec3 vP;
-float bordRecif(float X){ return 34. + 5. * exp(-pow((X - uXPic) / 15., 2.)) + 1.2 * sin(X * .05 + 1.); }
-float fondY(vec2 q){
-  float X = q.x, Z = q.y, zr = bordRecif(X);
-  float y = -.07 * Z;
-  return mix(y, -.56 - .06 * (Z - 8.), smoothstep(5., 11., Z));
-}
+float fondP0(vec2 q){ float y = -.07 * q.y; return mix(y, -.56 - .06 * (q.y - 8.), smoothstep(5., 11., q.y)); }
 void main(){
-  int ix = gl_VertexID % ${NX_T + 1}, iz = gl_VertexID / ${NX_T + 1};
-  float u = float(ix) / ${NX_T}., v = float(iz) / ${NZ_T}.;
-  float X = mix(-160., 160., u), Z = mix(-60., 9., pow(v, .8));
-  vP = vec3(X, fondY(vec2(X, Z)) + (texture(uBruit, vec2(X, Z) / 40.).r - .5) * .12 * smoothstep(-1., -8., Z), Z);
+  if (uGrille > .5){
+    int nx = int(uDomN.x);
+    int i = gl_VertexID % nx, j = gl_VertexID / nx;
+    vec2 q = uDom.xy + (vec2(i, j) + .5) * uDom.z;
+    vP = vec3(q.x, champs(q).g, q.y);
+  } else {
+    int ix = gl_VertexID % ${NX_T + 1}, iz = gl_VertexID / ${NX_T + 1};
+    float u = float(ix) / ${NX_T}., v = float(iz) / ${NZ_T}.;
+    float X = mix(-160., 160., u), Z = mix(-60., 9., pow(v, .8));
+    vP = vec3(X, fondP0(vec2(X, Z)) + (texture(uBruit, vec2(X, Z) / 40.).r - .5) * .12 * smoothstep(-1., -8., Z), Z);
+  }
   gl_Position = uVP * vec4(vP, 1.);
 }`;
-  const FS_TERRE = GLSL + EAU_ECUME.GLSL_P0 + EAU_ECUME.GLSL_RIVE + `
+  const FS_TERRE = GLSL + `
 in vec3 vP; out vec4 o;
 void main(){
   vec3 P = vP;
-  if (P.y < -.25) discard;
+  float eauIci = uNoyau > .5 ? champEta(P.xz) - P.y : -P.y;
+  if (eauIci > .25) discard;   // sous l'eau : la mer s'en charge
   vec3 n = normalize(cross(dFdy(P), dFdx(P))); if (n.y < 0.) n = -n;
-  n = normalize(n + vec3((texture(uBruit, P.xz * 1.7).rg - .5) * .25 * smoothstep(.0, .5, P.y), 0.).xzy);
+  n = normalize(n + vec3((texture(uBruit, P.xz * 1.7).rg - .5) * .25 * smoothstep(.0, .5, -eauIci), 0.).xzy);
   vec3 dv = uCamP - P; float dist = length(dv); vec3 V = dv / dist;
-  // sable sec ; sable mouillé près de l'eau (plus sombre, brillant : il reflète le ciel)
   vec3 a = fondAlbedo(P.xz, P.y);
-  // jet de rive : la nappe qui monte, sa frange d'écume, le resac ; le sable mouillé qui sèche
-  vec4 jr = P.z > -9. ? jetDeRive(P.xz) : vec4(0.);
-  float mouille = max(smoothstep(.12, .02, P.y), jr.z * .9);
+  // jet de rive : la nappe qui monte, sa frange d'écume, le resac ; le sable mouillé qui sèche (P0 : synthétique ; noyau : son estran)
+  vec4 jr = uNoyau > .5 ? vec4(0., 0., champs(P.xz).a, 0.) : (P.z > -9. ? jetDeRive(P.xz) : vec4(0.));
+  float mouille = max(smoothstep(-.12, -.02, eauIci), jr.z * .9);
   vec3 alb = mix(a, a * a * vec3(.95, .9, .82), mouille);   // le sable mouillé fonce et se sature (l'eau entre les grains)
   vec3 lum = alb * (uSoleilE * max(dot(n, uSoleil), 0.) + ambiance(n) + uLuneE * max(dot(n, uLune), 0.)) / 3.14159;
   // le sable mouillé (sans nappe) est un miroir doux qui ternit en séchant
@@ -419,12 +526,11 @@ void main(){
     float Fw = fresnel(max(dot(nw, V), 0.));
     vec3 eau = lum * tr * (1. - Fw) + refletDe(reflect(-V, nw), .002, 1.) * Fw + eclat(nw, V, .003) * 1.5;
     lum = mix(lum, eau, smoothstep(.0, .006, jr.x));
-    // frange d'écume au bord de la nappe, dentelle qui se défait au resac
     float cov = ecumeMotif(P.xz * 1.6, jr.y, .2 + .7 * jr.w, .3 * jr.w, vec2(0., 1.));
     lum = mix(lum, ecumeLumiere(nw, 1., 1.), smoothstep(.15, .6, cov) * .9);
   }
-  // la plage lointaine se voile comme la côte de l'image (perspective aérienne)
-  lum = mix(lum, uCielHor * .9, (1. - exp(-dist / 220.)) * .75);
+  // la plage lointaine se voile (perspective aérienne)
+  lum = mix(lum, uCielHor * .9, (1. - exp(-dist / (uNoyau > .5 ? 900. : 220.))) * .75);
   o = vec4(lum * uExpo, 1.);
 }`;
 
@@ -485,10 +591,13 @@ void main(){ o = texture(uS, vUv); }`;
     opts = opts || {};
     const gl = C.gl;
     const SC = opts.scene || LAGON_P0;
+    let lieu = opts.lieu || null;
+    const sceneLieu = () => (lieu && SCENES_LIEU[lieu.id]) || (lieu ? DEFAUT_LIEU : null);
     const Q = { eco: { budget: 0.4e6, face: 48, embruns: 400 }, beau: { budget: 1.6e6, face: 96, embruns: 2400 } };
     const qualite = Q[opts.qualite] || Q.beau;
     const im = opts.images || {};
     let P = {}, tB = null, tx = {}, mer = null, terre = null, T = null, K = null, RB = null, EM = null, copie = null, scene = null, W = 0, H = 0;
+    let tCh = null, tMat = null, dom = null, grilleDom = null, chDonnees = null, fondMat = null;
     const mes = { ms: 0, n: 0 };
     // les trois écumes dans les canaux d'une seule texture (R dentelle, G épaisse, B traînées) : données déjà rangées
     // (images.ecumes) ou les trois images du module (images.ecumeFine, ecumeEpaisse, ecumeTrainees), rangées ici
@@ -522,16 +631,44 @@ void main(){ o = texture(uS, vUv); }`;
       mer = grille(gl, NA_MER, NR_MER); terre = grille(gl, NX_T, NZ_T);
       T = TIRAGE.creer(C, { niveaux: 6 });
       K = EAU_CIEL.creer(C, { face: qualite.face });
-      RB = EAU_RUBANS.creer(C, { GLSL });
+      RB = EAU_RUBANS.creer(C, { GLSL, CHAMPS });
+      tCh = tMat = grilleDom = null; dom = null; fondMat = null;
+      const vide = C.texture(1, 1, { format: 'r8', donnees: new Uint8Array([0]) });
+      tx.vide = vide;
       EM = EAU_EMBRUNS.creer(C, { max: qualite.embruns });
       W = H = 0; scene = copie = null;
     }
     init();
     const cylindre = () => {
-      const D = Math.PI / 180, d = SC.decor, rep = d.repetition * D;
-      const ratio = im.decor ? (im.decor.naturalHeight || im.decor.height) / 2 / (im.decor.naturalWidth || im.decor.width) : 0.1;
-      return [d.rayon, rep, d.rayon * rep * ratio, d.ile * D];
+      const D = Math.PI / 180, sl = sceneLieu();
+      const iw = im.decor ? (im.decor.naturalWidth || im.decor.width) : 1, ih = im.decor ? (im.decor.naturalHeight || im.decor.height) : 1;
+      if (!sl) { const d = SC.decor, rep = d.repetition * D; return [d.rayon, rep, d.rayon * rep * ih / 2 / iw, d.ile * D]; }
+      const rep = sl.rep * D;
+      return sl.mode === 0 ? [sl.rayon, rep, sl.rayon * rep * ih / 2 / iw, 6 * D] : [sl.rayon, rep, sl.rayon * rep * 0.7 * ih / iw, Math.PI];
     };
+    // les champs du noyau dans une texture (η mêlé des deux derniers états, fond, écume, mouillé) ; grille de la mer du domaine
+    function majChamps(ch, fond) {
+      const nx = ch.nx, ny = ch.ny, n = nx * ny;
+      if (!dom || dom.nx !== nx || dom.ny !== ny) {
+        if (tCh) C.liberer(tCh); if (grilleDom) grilleDom.liberer();
+        tCh = C.texture(nx, ny, { format: 'rgba16f' });
+        grilleDom = grille(gl, nx - 1, ny - 1);
+        chDonnees = new Float32Array(n * 4); fondMat = null;
+      }
+      dom = { nx, ny, dx: ch.dx, ox: ch.origine ? ch.origine.x : 0, oy: ch.origine ? ch.origine.y : 0 };
+      const w = ch.poids != null ? ch.poids : 1, e0 = ch.eta0 || ch.eta;
+      for (let i = 0; i < n; i++) {
+        const o = i * 4;
+        chDonnees[o] = e0[i] + (ch.eta[i] - e0[i]) * w; chDonnees[o + 1] = ch.b[i];
+        chDonnees[o + 2] = ch.ecume ? ch.ecume[i] : 0; chDonnees[o + 3] = ch.mouille ? ch.mouille[i] : 0;
+      }
+      C.envoyer(tCh, chDonnees);
+      // matériaux du FOND (une fois par fond)
+      if (fond && fond.mat && fond.mat.length === n && fondMat !== fond.mat) {
+        fondMat = fond.mat; if (tMat) C.liberer(tMat);
+        tMat = C.texture(nx, ny, { format: 'r8', donnees: fond.mat, filtre: 'proche' });
+      }
+    }
 
     function taille() {
       const t = C.taille({ budget: qualite.budget, dprMax: 1.5 });
@@ -550,20 +687,42 @@ void main(){ o = texture(uS, vUv); }`;
       const t0 = performance.now();
       taille();
       const e = o.e;
-      const cam = camera(o.cam, W, H);
-      K.maj(e, SC.cap);
+      if (o.lieu && o.lieu !== lieu) lieu = o.lieu;
+      const noyau = !!(lieu && o.champs && o.champs.eta);
+      const sl = sceneLieu();
+      let camL = cameraDeLieu(o.cam);
+      if (noyau && camL && camL.pos) {
+        // l'œil n'est jamais sous le sol ni dans l'eau : au moins 1,6 m au-dessus d'un sol émergé, 0,3 m au-dessus de l'eau
+        const ch = o.champs, ix = Math.max(0, Math.min(ch.nx - 1, Math.floor((camL.pos[0] - (ch.origine ? ch.origine.x : 0)) / ch.dx))),
+          iy = Math.max(0, Math.min(ch.ny - 1, Math.floor((camL.pos[2] - (ch.origine ? ch.origine.y : 0)) / ch.dx))), b = ch.b[iy * ch.nx + ix];
+        const sol = b > 0.05 ? b + 1.6 : Math.max(0, ch.eta[iy * ch.nx + ix]) + 0.3;
+        if (camL.pos[1] < sol) camL = Object.assign({}, camL, { pos: [camL.pos[0], sol, camL.pos[2]] });
+      }
+      const cam = camera(camL, W, H);
+      K.maj(e, sl ? sl.cap : SC.cap);
       const L = K.lumiere;
       const cc = K.camCiel(cam.f);
       const camC = { lacet: cc.lacet, tangage: cc.tangage, champ: cam.champ };
       const expo = K.exposition(e, camC, o.ev != null ? o.ev : -0.45);
       // la vague : crêtes synthétiques (P0) ; ensuite : HOULE.cretes() (CONTRAT.md § 3)
       const vg = Object.assign({}, SC.vague, { H: o.hauteur || SC.vague.H });
-      const lames = RB.lamesP0(vg, o.t, fondY);
-      const clar = o.clarte != null ? o.clarte : 1;           // 1 cristalline … 0 chargée
+      let lames;
+      if (noyau) { majChamps(o.champs, o.fond); lames = RB.lamesNoyau(o.lames, o.champs); }
+      else lames = RB.lamesP0(vg, o.t, fondY);
+      // clarté : celle du curseur, sinon celle du lieu ; turbidité du lieu (sédiments, matière organique)
+      const clar = o.clarte != null ? o.clarte : (lieu && lieu.clarte != null ? lieu.clarte : 1);
+      const turb = lieu && lieu.eau && lieu.eau.turbidite ? lieu.eau.turbidite : 0;
       const k = 1 + (1 - clar) * 3.5;
+      const sigA = SC.eau.sigA.map((x, i) => x * (i === 0 ? 1 : k) + turb * [0.02, 0.05, 0.16][i]);
+      const sigS = SC.eau.sigS.map((x, i) => x * (1 + (1 - clar) * 6) + turb * [0.5, 0.45, 0.35][i]);
+      const D = noyau ? dom : { nx: 1, ny: 1, dx: 1, ox: 0, oy: 0 };
+      const centre = noyau ? [D.ox + D.nx * D.dx / 2, D.oy + D.ny * D.dx / 2] : [0, 0];
       const U = Object.assign(K.uniformes(), {
         uVP: cam.VP, uCamP: cam.pos, uT: o.t, uExpo: expo, uPix: cam.pix, uXPic: vg.xPic,
-        uSigA: SC.eau.sigA.map((x, i) => x * (i === 0 ? 1 : k)), uSigS: SC.eau.sigS.map((x) => x * (1 + (1 - clar) * 6)),
+        uNoyau: noyau ? 1 : 0, uChamps: noyau ? tCh : tx.vide, uMat: tMat || tx.vide, uMasque: tx.vide,
+        uDom: [D.ox, D.oy, D.dx, Math.min(40, D.dx * 8)], uDomN: [D.nx, D.ny], uLamMin: noyau ? Math.max(8, D.dx * 5) : 1e4,
+        uDecorMode: [sl ? sl.mode : 0, 1.25, 0.35], uDecorCentre: centre,
+        uSigA: sigA, uSigS: sigS,
         uBruit: tB, uVent: [o.vent != null ? o.vent : SC.vent.vitesse, 0, 1],
         uDecor: tx.decor, uDecorCyl: cylindre(), uEcumes: tx.ecumes, uSableRides: tx.rides, uCorail: tx.corail, uSablePlage: tx.plage,
       });
@@ -578,10 +737,13 @@ void main(){ o = texture(uS, vUv); }`;
       if (o.diag) o.diag.fond = lireDiag();
       const UM = RB.uniformesMer(lames);
       U.__onde = { uOnde: UM.uOnde, uOndeD: UM.uOndeD };
-      C.utiliser(P.terre, Object.assign({}, U, U.__onde)); gl.bindVertexArray(terre.vao); gl.drawElements(gl.TRIANGLES, terre.n, gl.UNSIGNED_INT, 0);
+      if (noyau) U.uMasque = UM.uMasque;
+      const Gt = noyau ? grilleDom : terre;
+      C.utiliser(P.terre, Object.assign({}, U, U.__onde, { uGrille: noyau ? 1 : 0 })); gl.bindVertexArray(Gt.vao); gl.drawElements(gl.TRIANGLES, Gt.n, gl.UNSIGNED_INT, 0);
       if (o.diag) o.diag.terre = lireDiag();
       C.melange('premult');
-      C.utiliser(P.mer, Object.assign({}, U, UM)); gl.bindVertexArray(mer.vao); gl.drawElements(gl.TRIANGLES, mer.n, gl.UNSIGNED_INT, 0);
+      C.utiliser(P.mer, Object.assign({}, U, UM, { uGrille: 0 })); gl.bindVertexArray(mer.vao); gl.drawElements(gl.TRIANGLES, mer.n, gl.UNSIGNED_INT, 0);
+      if (noyau) { C.utiliser(P.mer, Object.assign({}, U, UM, { uGrille: 1 })); gl.bindVertexArray(grilleDom.vao); gl.drawElements(gl.TRIANGLES, grilleDom.n, gl.UNSIGNED_INT, 0); }
       if (o.diag) o.diag.mer = lireDiag();
       C.melange(null);
       if (!(o.sauter && o.sauter.corps)) RB.dessiner(U, lames, 'corps');
@@ -604,23 +766,61 @@ void main(){ o = texture(uS, vUv); }`;
       // 6. fin d'image
       T.composer(scene, null, { courbe: o.courbe || 'develop', nuit: L.nuit, halo: 0.14, seuil: [1.6, 4.5], vignette: 0.3, grain: 1.2 / 255, t: o.t });
       mes.ms = mes.ms * 0.9 + (performance.now() - t0) * 0.1; mes.n++;
+      ecouter(lames, cam, o.t);
       return { lames, expo, cam };
     }
+
+    // ce que l'eau fait entendre (CONTRAT.md § 5) : niveaux continus et événements, pour EAU_SON (R.sons() après chaque image)
+    const ouie = { niveau: { deferle: 0, swash: 0, azimut: 0 }, evenements: [] }, agesPrec = new Map(), dernierClaque = new Map();
+    function ecouter(L, cam, t) {
+      let def = 0, sw = 0, az = 0, wAz = 0;
+      const vu = new Set();
+      (L.dessinees || []).forEach((I, r) => {
+        if (!I) return;
+        const cle = I.id != null ? 'n' + I.id : 'p' + I.tRef;
+        vu.add(cle);
+        const prec = agesPrec.get(cle), ages = Float32Array.from(I.age);
+        let iClaque = -1, hMax = 0;
+        for (let i = 0; i < I.age.length; i += 2) {
+          const H = I.H[i]; if (H < 0.3) continue;
+          const dx = I.x[i] - cam.pos[0], dz = I.z[i] - cam.pos[2], d = Math.hypot(dx, dz) + 1;
+          const a = I.age[i];
+          if (a > 0.3 && a < 1.5) {
+            const w = H * H / (d * 0.15 + 1);
+            def += w; const lat = (dx * cam.r[0] + dz * cam.r[2]) / d; az += lat * w; wAz += w;
+            if (I.z[i] - 0 < 12 && a > 1.1) sw += H / (d * 0.05 + 1);
+          }
+          if (prec && prec[i] < 0.75 && a >= 0.75 && H > hMax) { hMax = H; iClaque = i; }
+        }
+        agesPrec.set(cle, ages);
+        const tl = dernierClaque.get(cle) || -1e9;
+        if (iClaque >= 0 && t - tl > 0.3) {
+          dernierClaque.set(cle, t);
+          const dx = I.x[iClaque] - cam.pos[0], dz = I.z[iClaque] - cam.pos[2], d = Math.hypot(dx, dz);
+          ouie.evenements.push({ type: 'claque-levre', x: I.x[iClaque], y: I.z[iClaque], energie: Math.min(1, hMax / 3), distance: d, azimut: (dx * cam.r[0] + dz * cam.r[2]) / Math.max(1, d), t });
+        }
+      });
+      for (const k of Array.from(agesPrec.keys())) if (!vu.has(k)) { agesPrec.delete(k); dernierClaque.delete(k); }
+      ouie.niveau = { deferle: Math.min(1, def / 6), swash: Math.min(1, sw / 2), azimut: wAz > 0 ? az / wAz : 0 };
+      if (ouie.evenements.length > 12) ouie.evenements.splice(0, ouie.evenements.length - 12);
+    }
+    function sons() { const r = { niveau: ouie.niveau, evenements: ouie.evenements.slice() }; ouie.evenements.length = 0; return r; }
 
     // amener les embruns à l'instant t comme s'ils avaient vécu (après un saut du curseur d'âge, pour une photo)
     function prechauffer(t, o, duree) {
       EM.vider();
+      if (lieu) return;
       const vg = Object.assign({}, SC.vague, { H: o.hauteur || SC.vague.H });
       for (let k = Math.round((duree || 1.5) / 0.04); k > 0; k--) EM.avancer(0.04, RB.lamesP0(vg, t - k * 0.04, fondY), { vent: o.vent != null ? o.vent : SC.vent.vitesse, t });
     }
 
     return {
-      rendre, prechauffer, taille, camera: (cam) => camera(cam, W || 1, H || 1), get mesures() { return mes; }, get ciel() { return K; },
-      get rubans() { return RB; }, get embruns() { return EM; }, scene: SC,
+      rendre, prechauffer, sons, taille, camera: (cam) => camera(cam, W || 1, H || 1), get mesures() { return mes; }, get ciel() { return K; },
+      get rubans() { return RB; }, get embruns() { return EM; }, scene: SC, get lieu() { return lieu; },
       restaurer() { init(); },
-      liberer() { for (const k in P) C.liberer(P[k]); C.liberer(tB); for (const k in tx) C.liberer(tx[k]); mer.liberer(); terre.liberer(); T.liberer(); K.liberer(); RB.liberer(); EM.liberer(); C.liberer(scene); C.liberer(copie); },
+      liberer() { for (const k in P) C.liberer(P[k]); C.liberer(tB); for (const k in tx) C.liberer(tx[k]); mer.liberer(); terre.liberer(); T.liberer(); K.liberer(); RB.liberer(); EM.liberer(); C.liberer(scene); C.liberer(copie); if (tCh) C.liberer(tCh); if (tMat) C.liberer(tMat); if (grilleDom) grilleDom.liberer(); },
     };
   }
 
-  window.EAU_RENDU = { creer, LAGON_P0, fondY, bordRecif, camera, get GLSL() { return GLSL; } };
+  window.EAU_RENDU = { creer, LAGON_P0, SCENES_LIEU, imagesPour, cameraDeLieu, fondY, bordRecif, camera, get GLSL() { return GLSL; } };
 })();

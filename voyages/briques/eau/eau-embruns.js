@@ -83,15 +83,15 @@ void main(){
     function avancer(dt, L, o) {
       o = o || {};
       if (dt > 0 && L) {
-        const T = L.table, R = T.reperes, vg = L.vague;
+        const T = L.table, R = T.reperes;
         const vent = o.vent != null ? o.vent : 6;
         const budget = MAX / 2400;
-        const dl = (EAU_RUBANS.L1 - EAU_RUBANS.L0) / (L.NV - 1);
         L.dessinees.forEach((I2, k) => {
           for (let i = 1; i < L.NV - 1; i++) {
             const H = I2.H[i], age = I2.age[i];
             if (H < 0.5) continue;
-            const base = (s, ag) => { const q = EAU_PROFILS.point(T, s, ag); return [I2.x[i] + L.d[0] * q[0] * H, q[1] * H, I2.z[i] + L.d[1] * q[0] * H]; };
+            const D0 = I2.dx[i], D1 = I2.dz[i], cc = I2.c, Tb = I2.Tb, dl = I2.dl;   // direction de propagation, célérité, durée du déferlement, pas le long de la crête
+            const base = (s, ag) => { const q = EAU_PROFILS.point(T, s, ag); return [I2.x[i] + D0 * q[0] * H, q[1] * H, I2.z[i] + D1 * q[0] * H]; };
             const taux = [];
             if (age > 0.22 && age < 0.82) taux.push(['pointe', 40]);
             if (age > 0.68 && age < 0.98) taux.push(['claque', 55]);
@@ -103,24 +103,24 @@ void main(){
               const m = Math.floor(nb); reste[cle] = nb - m;
               for (let e = 0; e < m; e++) {
                 const ag = age + (rnd() - 0.5) * 0.03, lj = (rnd() - 0.5) * dl;
-                const ax = L.a[0] * lj, az = L.a[1] * lj;
+                const ax = -D1 * lj, az = D0 * lj;
                 if (genre === 'pointe') {
                   const a0 = base(R.pointe + (rnd() - 0.6) * 0.02, ag), a1 = base(R.pointe, ag + 0.02);
-                  const k2 = 1 / (0.02 * vg.Tb);
-                  const vx = L.d[0] * vg.c + (a1[0] - a0[0]) * k2 * 0.5, vy = (a1[1] - a0[1]) * k2 * 0.5, vz = L.d[1] * vg.c + (a1[2] - a0[2]) * k2 * 0.5;
+                  const k2 = 1 / (0.02 * Tb);
+                  const vx = D0 * cc + (a1[0] - a0[0]) * k2 * 0.5, vy = (a1[1] - a0[1]) * k2 * 0.5, vz = D1 * cc + (a1[2] - a0[2]) * k2 * 0.5;
                   emettre(a0[0] + ax, a0[1], a0[2] + az, vx + (rnd() - 0.5) * 1.2, vy + rnd() * 1.4, vz + (rnd() - 0.5) * 1.2, 0.5 + rnd() * 0.7, 0.005 + rnd() * 0.01, 0);
                 } else if (genre === 'claque') {
                   const a0 = base(R.pointe, 0.76);
-                  const up = 1.5 + rnd() * rnd() * 6 * Math.min(1.4, H / 2), fw = vg.c * (0.4 + rnd() * 0.6);
-                  emettre(a0[0] + ax + L.d[0] * 0.3, 0.05 + rnd() * 0.3, a0[2] + az + L.d[1] * 0.3, L.d[0] * fw + (rnd() - 0.5) * 2, up, L.d[1] * fw + (rnd() - 0.5) * 2, 0.7 + rnd() * 0.8, 0.006 + rnd() * 0.012, 0);
-                  if (rnd() < 0.35) emettre(a0[0] + ax, 0.3 + rnd() * 0.6, a0[2] + az, L.d[0] * fw * 0.5, up * 0.5, L.d[1] * fw * 0.5, 1.2 + rnd() * 1.4, 0.2 + rnd() * 0.3, 1);
+                  const up = 1.5 + rnd() * rnd() * 6 * Math.min(1.4, H / 2), fw = cc * (0.4 + rnd() * 0.6);
+                  emettre(a0[0] + ax + D0 * 0.3, 0.05 + rnd() * 0.3, a0[2] + az + D1 * 0.3, D0 * fw + (rnd() - 0.5) * 2, up, D1 * fw + (rnd() - 0.5) * 2, 0.7 + rnd() * 0.8, 0.006 + rnd() * 0.012, 0);
+                  if (rnd() < 0.35) emettre(a0[0] + ax, 0.3 + rnd() * 0.6, a0[2] + az, D0 * fw * 0.5, up * 0.5, D1 * fw * 0.5, 1.2 + rnd() * 1.4, 0.2 + rnd() * 0.3, 1);
                 } else if (genre === 'plume') {
                   const a0 = base(R.crete + (rnd() - 0.5) * 0.01, ag);
                   const mist = rnd() < 0.45;
-                  emettre(a0[0] + ax, a0[1] + 0.05, a0[2] + az, L.d[0] * vg.c * 0.7, 1.2 + rnd() * 2.2, L.d[1] * vg.c * 0.7, mist ? 1.4 + rnd() * 1.4 : 0.6 + rnd() * 0.6, mist ? 0.12 + rnd() * 0.22 : 0.004 + rnd() * 0.006, mist ? 1 : 0);
+                  emettre(a0[0] + ax, a0[1] + 0.05, a0[2] + az, D0 * cc * 0.7, 1.2 + rnd() * 2.2, D1 * cc * 0.7, mist ? 1.4 + rnd() * 1.4 : 0.6 + rnd() * 0.6, mist ? 0.12 + rnd() * 0.22 : 0.004 + rnd() * 0.006, mist ? 1 : 0);
                 } else {
                   const a0 = base(R.pointe, Math.min(ag, 1.4));
-                  emettre(a0[0] + ax, a0[1], a0[2] + az, L.d[0] * vg.c, 0.8 + rnd() * 1.6, L.d[1] * vg.c, 0.6 + rnd() * 0.6, rnd() < 0.3 ? 0.3 + rnd() * 0.3 : 0.015, rnd() < 0.3 ? 1 : 0);
+                  emettre(a0[0] + ax, a0[1], a0[2] + az, D0 * cc, 0.8 + rnd() * 1.6, D1 * cc, 0.6 + rnd() * 0.6, rnd() < 0.3 ? 0.3 + rnd() * 0.3 : 0.015, rnd() < 0.3 ? 1 : 0);
                 }
               }
             }

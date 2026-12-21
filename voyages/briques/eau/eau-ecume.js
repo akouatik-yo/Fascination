@@ -40,7 +40,10 @@ vec3 ecumeLumiere(vec3 n, float ouv, float mince){
   float nl = dot(n, uSoleil);
   // l'écume est une couche mince de bulles : à contre-jour, le soleil la traverse et elle s'allume (diffusion vers l'avant)
   vec3 s = uSoleilE * (max(nl, 0.) * .85 + (.35 + .65 * mince) * .6 * max(-nl, 0.)) * mix(.3, 1., ouv);
-  return (s + ambiance(n) * mix(.35, 1., ouv) * 1.1 + uLuneE * max(dot(n, uLune), 0.)) * .92 / 3.14159;
+  // la diffusion multiple dans les bulles mêle tout le ciel : l'ombre de l'écume est grise, à peine bleutée
+  vec3 amb = ambiance(n), ambH = ambiance(vec3(0., 1., 0.));
+  amb = mix(vec3(dot(amb, vec3(.3, .5, .2))), amb, .35) * .6 + mix(vec3(dot(ambH, vec3(.3, .5, .2))), ambH, .35) * .5;
+  return (s + amb * mix(.4, 1., ouv) + uLuneE * max(dot(n, uLune), 0.)) * .92 / 3.14159;
 }
 `;
 

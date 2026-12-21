@@ -69,7 +69,8 @@ void main(){
       float wf = smoothstep(1.3, 2.5, d);
       poche = texture(uAir, q).r;
       wf *= 1. - smoothstep(.3, .7, poche);
-      w = mix(w, max(wf, w * (1. - smoothstep(.3, .7, poche))), bordX);   // la masse des particules, et sous le sommet lissé des colonnes (pas de trous dans la mince nappe)
+      // la masse des particules ; sous le sommet lissé des colonnes seulement pour une nappe mince (pas de trous), jamais dans un tube
+      w = mix(w, max(wf, w * step(eta - bed, .12) * (1. - smoothstep(.3, .7, poche))), bordX);
       aere = smoothstep(2.2, 1.3, d) * smoothstep(.5, 1.1, d) * bordX;   // eau mêlée d'air : de l'écume dans la masse
     }
   }
@@ -327,6 +328,36 @@ void main(){
       if (decor && decor.complete && decor.naturalWidth) g.tDecor = C.texture(0, 0, { source: decor, mip: true });
       return g;
     }
+    // la lèvre plongeante sans fenêtre de particules : le profil de B (EAU_PROFILS) posé sur la crête qui déferle du canal 1D,
+    // mis à l'échelle de sa hauteur et vieilli depuis le début du déferlement ; rempli en pair-impair (le tube reste vide)
+    let suiviLame = null, masqueCv = null;
+    function masqueProfil(c, t) {
+      if (!(typeof window !== 'undefined' && window.EAU_PROFILS) || !c.deferle) return null;
+      let ib = -1, eb = -1e9;
+      for (let i = 1; i < c.nx - 1; i++) if (c.deferle[i] > 0.25 && c.h[i] > 1e-3) { const e = c.b[i] + c.h[i]; if (e > eb) { eb = e; ib = i; } }
+      if (ib < 0) { suiviLame = null; return null; }
+      const x = (ib + 0.5) * c.dx;
+      if (!suiviLame || Math.abs(x - suiviLame.x) > 3) suiviLame = { x, t0: t };
+      suiviLame.x = x;
+      let emin = eb; for (let j = ib; j < Math.min(c.nx, ib + Math.round(3 / c.dx)); j++) if (c.h[j] > 1e-3) emin = Math.min(emin, c.b[j] + c.h[j]);
+      const H = Math.max(0.04, eb - Math.min(emin, niveau));
+      const age = (t - suiviLame.t0) / (2.7 * Math.sqrt(H / 2.2)) + 0.1;
+      if (age > 1.6) return null;
+      const T = EAU_PROFILS.table('plongeant');
+      let bas = 1e9; for (let j = Math.max(0, ib - Math.round(5 * H / c.dx)); j < Math.min(c.nx, ib + Math.round(5 * H / c.dx)); j++) bas = Math.min(bas, c.b[j]);
+      bas -= 0.05;
+      const x0 = x - 5 * H, mw = 10 * H, nx = 256, cel = mw / nx, haut = niveau + 1.4 * H - bas, nz = Math.max(8, Math.min(256, Math.ceil(haut / cel)));
+      if (!masqueCv) masqueCv = document.createElement('canvas');
+      if (masqueCv.width !== nx || masqueCv.height !== nz) { masqueCv.width = nx; masqueCv.height = nz; }
+      const g = masqueCv.getContext('2d', { willReadFrequently: true });
+      g.clearRect(0, 0, nx, nz); g.fillStyle = '#fff'; g.beginPath();
+      const X = (xm) => (xm - x0) / cel, Y = (zm) => nz - (zm - bas) / cel;
+      for (let k = 0; k < T.NS; k++) { const q = EAU_PROFILS.point(T, k / (T.NS - 1), age); const px = X(x + q[0] * H), py = Y(niveau + q[1] * H); k ? g.lineTo(px, py) : g.moveTo(px, py); }
+      g.lineTo(X(x + 5 * H), nz + 2); g.lineTo(X(x0), nz + 2); g.closePath(); g.fill('evenodd');
+      const im = g.getImageData(0, 0, nx, nz).data, densite = new Float32Array(nx * nz);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) densite[j * nx + i] = im[((nz - 1 - j) * nx + i) * 4 + 3] / 255 * 4;
+      return { x0, x1: x0 + mw, z0: bas, cellule: cel, nx, nz, densite, air: null, surface: null, profil: true };
+    }
     function dessinerEauGL(c, t) {
       const r = rep.rect;
       const k = Math.min(dpr, Math.sqrt(1.2e6 / Math.max(1, r.w * r.h)));
@@ -339,7 +370,7 @@ void main(){
         G.tCol = G.C.texture(nc, 1, { format: 'rgba16f', donnees: G.col }); G.tCol2 = G.C.texture(nc, 1, { format: 'rgba16f', donnees: G.col2 });
       }
       const dxm = (rep.x1 - rep.x0) / nc, L = c.nx * c.dx, eta = new Float32Array(nc), foam = new Float32Array(nc);
-      const F = fenetre;
+      const F = fenetre || masqueProfil(c, t);
       for (let q = 0; q < nc; q++) {
         const x = rep.x0 + (q + 0.5) * dxm;
         let e = x < 0 || x > L ? niveau : surface(c, x);
@@ -390,7 +421,7 @@ void main(){
         { effacer: [0, 0, 0, 0] });
       ctx.drawImage(G.cv, r.x, r.y, r.w, r.h);
       // embruns et bulles de la fenêtre, par-dessus (points doux)
-      if (F) {
+      if (F && !F.profil) {
         ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
         if (F.embrun && F.x) {
           ctx.fillStyle = 'rgba(240,250,255,0.75)';

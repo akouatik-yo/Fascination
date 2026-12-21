@@ -26,7 +26,8 @@
 
   function creer(C, opts) {
     const gl = C.gl;
-    const TAB = EAU_PROFILS.table('plongeant');
+    const TAB = EAU_PROFILS.tables();          // toutes les familles empilées (plongeant, grande)
+    const NF = TAB.familles.length;
     const NS = TAB.NS, NA = TAB.NA, B = TAB.bornes, R = TAB.reperes;
     const jDe = (s) => Math.round(s * (NS - 1));
     // la lèvre : du dessus de la lèvre (point 5) au haut de la paroi (point 10)
@@ -41,13 +42,15 @@ out vec3 vP, vN; out vec4 vD; out vec3 vL;
 const int NV = ${NV}, NS = ${NS};
 const float A0 = ${TAB.AGE0.toFixed(4)}, A1 = ${TAB.AGE1.toFixed(4)}, NA = ${NA}.;
 const float SP = ${R.pointe.toFixed(5)}, SC = ${R.crete.toFixed(5)}, SCR = ${R.creux.toFixed(5)}, SB2 = ${B[2].toFixed(5)}, SF1 = ${B[13].toFixed(5)};
+float gFam = 0.;   // famille de profils de la colonne (0 plongeant, 1 grosse vague)
 vec4 profil(int j, float age){
-  float v = (clamp((age - A0) / (A1 - A0), 0., 1.) * (NA - 1.) + .5) / NA;
+  float v = (gFam * NA + clamp((age - A0) / (A1 - A0), 0., 1.) * (NA - 1.) + .5) / (NA * ${NF}.);
   return texture(uProfil, vec2((float(j) + .5) / float(NS), v));
 }
 vec3 pos(int i, int j, out vec4 pr, out vec4 c1){
   i = clamp(i, 0, NV - 1); j = clamp(j, 0, NS - 1);
   vec4 c0 = texelFetch(uCrete, ivec2(i, uK * 2), 0); c1 = texelFetch(uCrete, ivec2(i, uK * 2 + 1), 0);
+  gFam = c1.w;
   pr = profil(j, c1.y);
   // la lèvre n'est jamais une règle : sa pointe avance et recule un peu le long de la crête
   float s = float(j) / float(NS - 1);
@@ -196,7 +199,7 @@ void main(){
 
     function init() {
       P = { corps: C.programme(VS, FS(false), 'eau ruban corps'), levre: C.programme(VS, FS(true), 'eau ruban lèvre') };
-      tP = C.texture(NS, NA, { format: 'rgba16f', donnees: TAB.data });
+      tP = C.texture(NS, NA * NF, { format: 'rgba16f', donnees: TAB.data });
       tC = C.texture(NV, 2 * MAXR, { format: 'rgba32f', filtre: 'proche', donnees: donnees });
       const corps = [], levre = [];
       for (let j = 0; j < NS - 1; j++) for (let i = 0; i < NV - 1; i++) {
@@ -261,11 +264,11 @@ void main(){
         for (let i = 0; i < NV; i++) {
           const o0 = ((r * 2) * NV + i) * 4, o1 = ((r * 2 + 1) * NV + i) * 4;
           donnees[o0] = I.x[i]; donnees[o0 + 1] = I.z[i]; donnees[o0 + 2] = d[0]; donnees[o0 + 3] = d[1];
-          donnees[o1] = I.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, I.age[i])); donnees[o1 + 2] = I.h[i]; donnees[o1 + 3] = I.tRef + tau[i];
+          donnees[o1] = I.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, I.age[i])); donnees[o1 + 2] = I.h[i]; donnees[o1 + 3] = 0;
         }
       }
       C.envoyer(tC, donnees);
-      return { inst, dessinees: [inst[1], inst[2]], table: TAB, NV, vague: vg, d, a };
+      return { inst, dessinees: [inst[1], inst[2]], table: TAB.parFamille[0], NV, vague: vg, d, a };
     }
     const sm = (e0, e1, x) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
 
@@ -311,17 +314,18 @@ void main(){
             if (ix >= 0 && iy >= 0 && ix < nx && iy < ny) masque[iy * nx + ix] = 255;
           }
         }
-        dessinees.push({ k: r, id: l.id, x, z, H: Hh, age, h, dx, dz, c: cMoy, Tb: tb, dl: len / (NV - 1), famille: l.famille });
+        const hMax = Hh.reduce((m, v) => Math.max(m, v), 0), fam = hMax > 6 ? 1 : 0;
+        dessinees.push({ k: r, id: l.id, x, z, H: Hh, age, h, dx, dz, c: cMoy, Tb: tb, dl: len / (NV - 1), famille: l.famille, fam, table: TAB.parFamille[fam] });
       });
       dessinees.forEach((I, r) => {
         for (let i = 0; i < NV; i++) {
           const o0 = ((r * 2) * NV + i) * 4, o1 = ((r * 2 + 1) * NV + i) * 4;
           donnees[o0] = I.x[i]; donnees[o0 + 1] = I.z[i]; donnees[o0 + 2] = I.dx[i]; donnees[o0 + 3] = I.dz[i];
-          donnees[o1] = I.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, I.age[i])); donnees[o1 + 2] = I.h[i]; donnees[o1 + 3] = 0;
+          donnees[o1] = I.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, I.age[i])); donnees[o1 + 2] = I.h[i]; donnees[o1 + 3] = I.fam;
         }
       });
       C.envoyer(tC, donnees); C.envoyer(tM, masque);
-      return { inst: dessinees, dessinees, table: TAB, NV, noyau: true, d: [0, -1], a: [1, 0] };
+      return { inst: dessinees, dessinees, table: TAB.parFamille[0], NV, noyau: true, d: [0, -1], a: [1, 0] };
     }
 
     function uniformesMer(L) {
@@ -349,7 +353,7 @@ void main(){
     }
 
     return {
-      lamesP0, lamesNoyau, uniformesMer, dessiner, table: TAB, NV,
+      lamesP0, lamesNoyau, uniformesMer, dessiner, table: TAB.parFamille[0], NV,
       // l'instant où l'âge vaut `age` à l'abscisse l (m le long de la crête) pour la vague du cycle n (curseur d'âge)
       tempsPourAge(vg, l, age, n) { lamesP0(vg, 0, () => 0); const i = Math.round((l - L0) / (L1 - L0) * (NV - 1)); return 6 + (n || 0) * vg.T + tau[Math.max(0, Math.min(NV - 1, i))] + (age - jit[Math.max(0, Math.min(NV - 1, i))]) * vg.Tb; },
       restaurer() { mN = ''; tM = null; init(); },

@@ -97,6 +97,91 @@
     return { pos: [c.pos[0], Math.max(c.pos[2], 0.25), c.pos[1]], lacet: Math.atan2(f[0], f[2]) * D, tangage: Math.asin(f[1] / l) * D,
       champ: 2 * Math.atan(12 / foc) * D, hMin: 2 * Math.atan(18 / foc) * D * 0.62 };
   }
+  /* ── cadrage sur la casse réelle (CONTRAT § 3 et LIEU.cadre) ──
+     La caméra d'un lieu n'est plus une position fixe : elle se place par rapport à la lame qui casse (la plus haute dont l'âge
+     est entre −0,3 et 1,2), ou, faute de lame, au milieu de la zone de casse `lieu.cadre.y`. Trois manières de regarder :
+     'plage' (depuis la terre, en face, au téléobjectif : la vague occupe environ un tiers de la hauteur de l'image ;
+     en hauteur si la caméra du lieu est perchée : falaise, promontoire), 'chenal' (de côté, à hauteur d'œil, depuis l'épaule
+     encore lisse : on voit dans le tube) et 'ras' (au ras de l'eau, devant la vague). Tout est lissé : la caméra glisse. */
+  const MANIERE = { plage: 'plage', dune: 'plage', falaise: 'plage', promontoire: 'plage', motu: 'plage', berge: 'plage', pont: 'plage', cap: 'plage',
+    chenal: 'chenal', bateau: 'chenal', ras: 'ras' };
+  function cadreur() {
+    let cible = null, pos = null, lameId = null, tPerdu = 0;
+    const lisse = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+    function solA(ch, x, y) {
+      const i = Math.max(0, Math.min(ch.nx - 1, Math.floor((x - (ch.origine ? ch.origine.x : 0)) / ch.dx))), j = Math.max(0, Math.min(ch.ny - 1, Math.floor((y - (ch.origine ? ch.origine.y : 0)) / ch.dx)));
+      return { b: ch.b[j * ch.nx + i], eta: ch.eta[j * ch.nx + i] };
+    }
+    return function cadrer(lieu, camLieu, ch, lames, dt) {
+      const maniere = MANIERE[camLieu && camLieu.id] || null;
+      if (!maniere || !ch) return null;
+      // la lame à regarder : la même tant qu'elle vit, sinon la plus haute qui casse
+      let L = (lames || []).find((l) => l.id === lameId && l.points && l.points.length > 2);
+      if (!L) {
+        let best = null, hb = 0;
+        for (const l of lames || []) {
+          if (!l.points || l.points.length < 3) continue;
+          for (const p of l.points) { const a = p.age != null ? p.age : l.age; if (a > -0.6 && a < 6 && p.H > hb) { hb = p.H; best = l; } }
+        }
+        L = best; lameId = best ? best.id : null;
+      }
+      let P, d, H;
+      if (L) {
+        // le point où ça casse : le plus haut parmi ceux dont l'âge est petit (le tube), sinon le plus haut
+        let pk = L.points[0], sc = -1;
+        for (const p of L.points) { const a = p.age != null ? p.age : L.age; const v = p.H * (a > -0.3 && a < 1.5 ? 1.5 : 1); if (v > sc) { sc = v; pk = p; } }
+        P = [pk.x, pk.y]; d = [pk.dirX || 0, pk.dirY || -1]; H = Math.max(0.8, pk.H);
+        const dl = Math.hypot(d[0], d[1]) || 1; d = [d[0] / dl, d[1] / dl];
+        tPerdu = 0;
+      } else {
+        const cy = lieu.cadre && lieu.cadre.y ? (lieu.cadre.y[0] + lieu.cadre.y[1]) / 2 : (ch.ny * ch.dx) * 0.6;
+        P = [(ch.origine ? ch.origine.x : 0) + ch.nx * ch.dx / 2, cy]; d = [0, -1]; H = Math.max(0.8, (lieu.houle && lieu.houle.Hs) || 1.5);
+        tPerdu += dt;
+      }
+      const a = [-d[1], d[0]];   // le long de la crête
+      let p, viseY = 0.45 * H, champH;
+      if (maniere === 'plage') {
+        // depuis la terre : le premier sol émergé dans le sens de la houle (d pointe vers le rivage) ; perché si la caméra du lieu l'est
+        let x = P[0], y = P[1], k = 0;
+        for (; k < 400; k++) { x += d[0] * 4; y += d[1] * 4; if (solA(ch, x, y).b > 0.3) break; }
+        const perche = camLieu.pos && camLieu.pos[2] > 6 ? camLieu.pos[2] : 0;
+        const s = solA(ch, x, y);
+        // trop loin (lagon) : on s'avance au bord de l'eau, ou sur le récif, à 16 H au plus
+        let dist = Math.hypot(x - P[0], y - P[1]);
+        const dmax = perche ? 60 * H : Math.max(45, 16 * H);
+        if (dist > dmax) { x = P[0] + d[0] * dmax; y = P[1] + d[1] * dmax; dist = dmax; }
+        // jamais dans la vague : au moins 9 H (les lames plus petites qui reforment devant ne bouchent pas le téléobjectif)
+        const dmin = perche ? 0 : 9 * H;
+        if (dist < dmin) { x = P[0] + d[0] * dmin; y = P[1] + d[1] * dmin; dist = dmin; }
+        const s2 = solA(ch, x, y);
+        // l'œil : 1,7 m au-dessus du sol, ou un peu plus haut (dune, bateau) pour voir par-dessus les mousses du bord
+        const yeux = perche ? Math.max(perche, s2.b + 2) : Math.max(s2.b, s2.eta, 0) + Math.max(1.7, 0.3 * H);
+        p = [x + a[0] * dist * 0.18, yeux, y + a[1] * dist * 0.18];
+        champH = 3.6 * H;   // hauteur de scène visible au plan de la vague : la vague ≈ un tiers de l'image
+      } else if (maniere === 'chenal') {
+        // de côté, depuis l'épaule (vers où la lame n'a pas encore cassé), un peu au large, à hauteur d'œil
+        let sens = 1;
+        if (L) { const i0 = L.points.indexOf(L.points.reduce((m, q) => (q.H > m.H ? q : m), L.points[0])); const pa = L.points[Math.max(0, i0 - 3)], pb = L.points[Math.min(L.points.length - 1, i0 + 3)]; sens = ((pb.age != null ? pb.age : 0) < (pa.age != null ? pa.age : 0)) ? 1 : -1; const da = [pb.x - pa.x, pb.y - pa.y]; if (da[0] * a[0] + da[1] * a[1] < 0) sens = -sens; }
+        const D = Math.max(18, 7 * H);
+        const x = P[0] + a[0] * sens * D + d[0] * 1.2 * H, y = P[1] + a[1] * sens * D + d[1] * 1.2 * H;
+        p = [x, Math.max(0, solA(ch, x, y).eta) + Math.max(1.5, 0.25 * H), y];
+        champH = 2.4 * H;
+      } else {
+        // au ras de l'eau, devant la vague
+        const D = Math.max(10, 4.5 * H), x = P[0] + d[0] * D, y = P[1] + d[1] * D;
+        p = [x, Math.max(0, solA(ch, x, y).eta) + 0.45, y];
+        champH = 3.4 * H;
+      }
+      const vise = [P[0], viseY, P[1]];
+      // lissage : la caméra et la visée glissent (les lames du noyau bougent par à-coups, ~10 fois par seconde)
+      const k = pos ? 1 - Math.exp(-dt * 0.8) : 1;
+      pos = pos ? lisse(pos, p, k) : p; cible = cible ? lisse(cible, vise, k) : vise;
+      const f = [cible[0] - pos[0], cible[1] - pos[1], cible[2] - pos[2]], dist = Math.hypot(f[0], f[1], f[2]) || 1;
+      const D2R = 180 / Math.PI;
+      const champ = Math.min(55, Math.max(6, 2 * Math.atan(champH / 2 / dist) * D2R));
+      return { pos: pos.slice(), lacet: Math.atan2(f[0], f[2]) * D2R, tangage: Math.asin(f[1] / dist) * D2R, champ, hMin: champ * 1.1, auto: maniere, H };
+    };
+  }
   function bordRecif(X, xPic) { return 34 + 5 * Math.exp(-Math.pow((X - xPic) / 15, 2)) + 1.2 * Math.sin(X * 0.05 + 1); }
   // le fond sans ses détails (pour le processeur : profondeur sous les crêtes, embruns)
   function fondY(X, Z, xPic) {
@@ -600,6 +685,7 @@ void main(){ o = texture(uS, vUv); }`;
     const im = opts.images || {};
     let P = {}, tB = null, tx = {}, mer = null, terre = null, T = null, K = null, RB = null, EM = null, copie = null, scene = null, W = 0, H = 0;
     let tCh = null, tMat = null, dom = null, grilleDom = null, chDonnees = null, fondMat = null;
+    const cadrer = cadreur();
     const mes = { ms: 0, n: 0 };
     // les trois écumes dans les canaux d'une seule texture (R dentelle, G épaisse, B traînées) : données déjà rangées
     // (images.ecumes) ou les trois images du module (images.ecumeFine, ecumeEpaisse, ecumeTrainees), rangées ici
@@ -685,6 +771,7 @@ void main(){ o = texture(uS, vUv); }`;
 
     // essais : lire l'image flottante en cours (et revenir dessus pour la suite du dessin)
     function lireDiag() { const a = C.lire(scene); C.versCible(scene); return a; }
+    let camVue = null;
     function rendre(dt, o) {
       const t0 = performance.now();
       taille();
@@ -692,14 +779,17 @@ void main(){ o = texture(uS, vUv); }`;
       if (o.lieu && o.lieu !== lieu) lieu = o.lieu;
       const noyau = !!(lieu && o.champs && o.champs.eta);
       const sl = sceneLieu();
-      let camL = cameraDeLieu(o.cam);
-      if (noyau && camL && camL.pos) {
+      let camL = noyau && o.cadrage !== false ? cadrer(lieu, o.cam, o.champs, o.lames, Math.max(0.001, dt || 0.016)) : null;
+      if (!camL) camL = cameraDeLieu(o.cam);
+      else camL.pos[1] = Math.max(camL.pos[1], 0.3);
+      if (noyau && camL && camL.pos && !camL.auto) {
         // l'œil n'est jamais sous le sol ni dans l'eau : au moins 1,6 m au-dessus d'un sol émergé, 0,3 m au-dessus de l'eau
         const ch = o.champs, ix = Math.max(0, Math.min(ch.nx - 1, Math.floor((camL.pos[0] - (ch.origine ? ch.origine.x : 0)) / ch.dx))),
           iy = Math.max(0, Math.min(ch.ny - 1, Math.floor((camL.pos[2] - (ch.origine ? ch.origine.y : 0)) / ch.dx))), b = ch.b[iy * ch.nx + ix];
         const sol = b > 0.05 ? b + 1.6 : Math.max(0, ch.eta[iy * ch.nx + ix]) + 0.3;
         if (camL.pos[1] < sol) camL = Object.assign({}, camL, { pos: [camL.pos[0], sol, camL.pos[2]] });
       }
+      camVue = camL;
       const cam = camera(camL, W, H);
       K.maj(e, sl ? sl.cap : SC.cap);
       const L = K.lumiere;
@@ -817,7 +907,7 @@ void main(){ o = texture(uS, vUv); }`;
     }
 
     return {
-      rendre, prechauffer, sons, taille, camera: (cam) => camera(cam, W || 1, H || 1), get mesures() { return mes; }, get ciel() { return K; },
+      rendre, prechauffer, sons, taille, camera: (cam) => camera(cam, W || 1, H || 1), get mesures() { return mes; }, get camVue() { return camVue; }, get ciel() { return K; },
       get rubans() { return RB; }, get embruns() { return EM; }, scene: SC, get lieu() { return lieu; },
       restaurer() { init(); },
       liberer() { for (const k in P) C.liberer(P[k]); C.liberer(tB); for (const k in tx) C.liberer(tx[k]); mer.liberer(); terre.liberer(); T.liberer(); K.liberer(); RB.liberer(); EM.liberer(); C.liberer(scene); C.liberer(copie); if (tCh) C.liberer(tCh); if (tMat) C.liberer(tMat); if (grilleDom) grilleDom.liberer(); },

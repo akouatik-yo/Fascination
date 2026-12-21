@@ -91,7 +91,8 @@ void main(){
             const H = I2.H[i], age = I2.age[i];
             if (H < 0.5) continue;
             const D0 = I2.dx[i], D1 = I2.dz[i], cc = I2.c, Tb = I2.Tb, dl = I2.dl;   // direction de propagation, célérité, durée du déferlement, pas le long de la crête
-            const base = (s, ag) => { const q = EAU_PROFILS.point(T, s, ag); return [I2.x[i] + D0 * q[0] * H, q[1] * H, I2.z[i] + D1 * q[0] * H]; };
+            const Tf = I2.table || T;
+            const base = (s, ag) => { const q = EAU_PROFILS.point(Tf, s, ag); return [I2.x[i] + D0 * q[0] * H, q[1] * H, I2.z[i] + D1 * q[0] * H]; };
             const taux = [];
             if (age > 0.22 && age < 0.82) taux.push(['pointe', 40]);
             if (age > 0.68 && age < 0.98) taux.push(['claque', 55]);

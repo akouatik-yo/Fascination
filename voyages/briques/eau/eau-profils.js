@@ -64,7 +64,31 @@
     [1.6, [[-5, 0], [-2.7, 0.01], [-1.5, 0.06], [-0.55, 0.16], [0.2, 0.22], [0.7, 0.22], [1.1, 0.19], [1.36, 0.13],
       [1.41, 0.11], [1.45, 0.09], [1.5, 0.07], [1.55, 0.05], [1.62, 0.03], [1.8, 0.0], [2.6, -0.01], [5, 0]]],
   ];
-  const FAMILLES = { plongeant: PLONGEANT };
+  // grosse vague (Jaws, Nazaré, Belharra : 8 à 20 m) : face immense et concave, lèvre proportionnellement courte qui frappe
+  // la face plus bas qu'elle ne se projette au loin, puis avalanche d'écume qui dévale la face (le tube est plus étroit
+  // que la vague : Jaws reste creuse ; Nazaré et Belharra s'effondrent en montagne d'écume)
+  const GRANDE = [
+    [-1.0, bosse(0.4, 1.6, 0)],
+    [-0.45, bosse(0.7, 1.15, -0.1)],
+    [0.0, [[-5, 0], [-3.6, 0.04], [-2.3, 0.24], [-1.1, 0.66], [0, 1.0], [0.1, 0.995], [0.19, 0.965], [0.27, 0.91],
+      [0.33, 0.83], [0.38, 0.72], [0.44, 0.56], [0.54, 0.34], [0.72, 0.1], [1.15, -0.12], [2.4, -0.06], [5, 0]]],
+    [0.25, [[-5, 0], [-3.5, 0.04], [-2.25, 0.25], [-1.05, 0.7], [0, 1.04], [0.14, 1.05], [0.26, 1.02], [0.34, 0.95],
+      [0.32, 0.89], [0.28, 0.82], [0.28, 0.66], [0.33, 0.42], [0.5, 0.12], [1.1, -0.14], [2.3, -0.07], [5, 0]]],
+    [0.5, [[-5, 0], [-3.45, 0.04], [-2.2, 0.25], [-1.0, 0.72], [0, 1.05], [0.22, 1.06], [0.42, 0.96], [0.58, 0.68],
+      [0.53, 0.67], [0.4, 0.86], [0.24, 0.84], [0.17, 0.52], [0.3, 0.12], [1.0, -0.14], [2.2, -0.07], [5, 0]]],
+    [0.72, [[-5, 0], [-3.4, 0.04], [-2.15, 0.24], [-0.95, 0.7], [0.02, 1.02], [0.28, 1.0], [0.52, 0.8], [0.7, 0.28],
+      [0.64, 0.27], [0.5, 0.72], [0.28, 0.8], [0.16, 0.48], [0.3, 0.1], [1.0, -0.12], [2.2, -0.06], [5, 0]]],
+    [0.9, [[-5, 0], [-3.3, 0.04], [-2.0, 0.22], [-0.85, 0.6], [0.1, 0.86], [0.4, 0.85], [0.7, 0.72], [0.95, 0.5],
+      [0.97, 0.44], [0.9, 0.42], [0.75, 0.46], [0.66, 0.34], [0.8, 0.14], [1.3, 0.02], [2.4, -0.04], [5, 0]]],
+    [1.0, [[-5, 0], [-3.2, 0.03], [-1.9, 0.18], [-0.75, 0.5], [0.15, 0.68], [0.6, 0.68], [0.95, 0.6], [1.2, 0.42],
+      [1.25, 0.36], [1.3, 0.3], [1.35, 0.24], [1.42, 0.17], [1.5, 0.1], [1.7, 0.02], [2.6, -0.02], [5, 0]]],
+    [1.25, [[-5, 0], [-3.1, 0.02], [-1.8, 0.13], [-0.7, 0.36], [0.2, 0.47], [0.65, 0.47], [1.0, 0.41], [1.25, 0.29],
+      [1.3, 0.24], [1.35, 0.2], [1.4, 0.16], [1.47, 0.11], [1.55, 0.07], [1.75, 0.01], [2.6, -0.015], [5, 0]]],
+    [1.6, [[-5, 0], [-3.0, 0.01], [-1.7, 0.06], [-0.6, 0.17], [0.2, 0.23], [0.7, 0.23], [1.1, 0.2], [1.36, 0.14],
+      [1.41, 0.12], [1.45, 0.1], [1.5, 0.08], [1.55, 0.05], [1.62, 0.03], [1.8, 0.0], [2.6, -0.01], [5, 0]]],
+  ];
+  const FAMILLES = { plongeant: PLONGEANT, grande: GRANDE };
+  const ORDRE = ['plongeant', 'grande'];   // rangées de la texture des profils
 
   // Catmull-Rom non uniforme (Barry-Goldman) : p0..p3 aux temps t0..t3, valeur en t ∈ [t1, t2]
   function crNU(p0, p1, p2, p3, t0, t1, t2, t3, t) {
@@ -141,7 +165,8 @@
     famille = famille || 'plongeant';
     if (cache[famille]) return cache[famille];
     const cles = FAMILLES[famille] || PLONGEANT;
-    const { u, bornes } = repartition(cles);
+    // une seule répartition pour toutes les familles : les repères (crête, pointe, creux) sont au même s partout
+    const { u, bornes } = repartition(PLONGEANT.concat(GRANDE));
     const data = new Float32Array(NS * NA * 4);
     const xs = new Float64Array(NS), zs = new Float64Array(NS);
     // directions du ciel (dans la section) pour l'ouverture : éventail autour de la normale extérieure
@@ -192,6 +217,12 @@
     return out;
   }
 
-  window.EAU_PROFILS = { table, point, cles: (f) => FAMILLES[f || 'plongeant'], NS, NA, AGE0, AGE1, INDICES: I,
+  // toutes les familles empilées (NA rangées chacune, dans l'ordre ORDRE) : une seule texture pour le rendu
+  function tables() {
+    const T = ORDRE.map(table), d = new Float32Array(NS * NA * 4 * T.length);
+    T.forEach((t, k) => d.set(t.data, k * NS * NA * 4));
+    return { NS, NA, AGE0, AGE1, data: d, familles: ORDRE.slice(), parFamille: T, reperes: T[0].reperes, bornes: T[0].bornes };
+  }
+  window.EAU_PROFILS = { table, tables, point, ORDRE, cles: (f) => FAMILLES[f || 'plongeant'], NS, NA, AGE0, AGE1, INDICES: I,
     get REPERES() { return table('plongeant').reperes; } };
 })();

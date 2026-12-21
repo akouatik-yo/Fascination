@@ -263,7 +263,7 @@
       else { c.x = p.x - Math.cos(p.lacet) * .05; c.z = p.z + Math.sin(p.lacet) * .05; c._yb = p.y + .42 * p.taille * (1 - p.formes[IDX.galette] * .4); m.cap = p.lacet; m.dans = p._m ? p._m.dans : null; m.dy = 0; m.vy = 0; vitesse = p._m ? p._m.vit : 0; }
     } else if (m.tenu) {
       const t = m.tenu;
-      const dc = m.decal; c.x = damp(c.x, t.x + (dc ? dc.x : 0), 8, dt); c.z = damp(c.z, t.z + (dc ? dc.z : 0), 8, dt); c._yb = damp(c._yb ?? t.y, t.y, 8, dt);
+      c.x = damp(c.x, t.x, 8, dt); c.z = damp(c.z, t.z, 8, dt); c._yb = damp(c._yb ?? t.y, t.y, 8, dt);
       if (t.lacet != null) m.cap = t.lacet;
       vitesse = Math.hypot(c.x - x0, c.z - z0) / Math.max(dt, 1e-3);
     } else if (m.segs.length) {
@@ -327,74 +327,88 @@
     for (let i = 0; i < 12; i++) f[i] = damp(f[i], CIBLE[i], i === 11 ? 12 : 4.5, dt);
   }
 
-  // ---------- collisions et contacts (grille) ----------
-  const grille = RF.Grille ? RF.Grille(1.2) : null;
+  // ---------- collisions et contacts ----------
+  // Le scénario (chemins, arêtes, agrès, rites) donne une position « logique » ; les corps affichés en sont écartés juste
+  // assez pour ne jamais se traverser (au pire un recouvrement d'un dixième du plus petit rayon). Une créature libre garde
+  // l'écart (elle a simplement été poussée) ; les autres (sur une arête, tenue) gardent leur chemin : l'écart est à part,
+  // retiré avant le pas suivant (restaurer) puis recalculé.
   function rayon(c) {
-    if (RF.corps && typeof RF.corps.rayonHorizontal === 'function' && !RF.corps._bouchon) { try { const r = RF.corps.rayonHorizontal(c); if (r > 0) return Math.min(r, .5 * (c.taille || 1)) * .95; } catch (e) { /* repli */ } }
-    return .24 * (c.taille || 1);
+    if (RF.corps && typeof RF.corps.rayonHorizontal === 'function' && !RF.corps._bouchon) { try { const r = RF.corps.rayonHorizontal(c); if (r > 0) return Math.min(r, .6 * (c.taille || 1)); } catch (e) { /* repli */ } }
+    return .25 * (c.taille || 1);
   }
+  function restaurer(monde) {
+    for (const c of monde.creatures) {
+      const m = c._m; if (!m || !m.ecart) continue;
+      const e = m.ecart;
+      if (c.x === e.wx && c.z === e.wz) { c.x = e.lx; c.z = e.lz; }   // personne d'autre ne l'a déplacée entre-temps
+      else { e.x = 0; e.z = 0; }
+    }
+  }
+  // fusion et mitose : les corps DOIVENT se mêler ; un petit porté est sur le dos de son parent
+  const seMele = (c) => !!(c._absent || c.morph || c.fusionEnCours || c.mitose || (c._m && c._m.porte));
+  const ECART_MAX = 3, PAS_MAX = .9;
   function collisions(monde, dt) {
-    if (!grille) return;
-    grille.vider();
-    const liste = monde.creatures;
-    for (const c of liste) if (!c._absent) grille.mettre(c, c.x, c.z);
-    for (const c of liste) {
-      if (c._absent) continue;
+    const L = [];
+    for (const c of monde.creatures) {
+      c.contacts = c.contacts || []; c.contacts.length = 0;   // le sol est ajouté d'office par le rendu ; ici les voisines qui touchent
+      if (seMele(c)) { const m = c._m; if (m) m.ecart = null; continue; }
       const m = M(c);
-      c.contacts = c.contacts || [];
-      m.decal = null;
-      c.contacts.length = 0;   // le sol est ajouté d'office par le rendu ; ici les voisines qui touchent
-      const libre = !m.porte && !(m.segs[0] && m.segs[0].t === 'arete') && !m.tenu;
-      const rc = rayon(c);
-      grille.voisins(c.x, c.z, rc + .45, (o) => {
-        if (o === c || o._absent) return;
-        const mo = M(o);
-        if (mo.porte === c.id || m.porte === o.id) return;
-        const dy = (c.y - m.dy) - (o.y - mo.dy);
-        const rcO = rayon(o);
-        if (Math.abs(dy) > Math.max(.35, rc + rcO)) return;   // autre étage : on ne se gêne pas (le seuil suit la taille des corps)
-        const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz) || 1e-4;
-        const rr = rc + rayon(o);
-        if (d >= rr * 1.02) return;
-        // exactement superposées : on choisit une direction stable (propre à la paire) pour les écarter
-        const ah = d < .01 ? (hashId(c.id) % 628) / 100 : 0;
-        const nx = d < .01 ? Math.cos(ah) : dx / d, nz = d < .01 ? Math.sin(ah) : dz / d;
-        if (c.contacts.length < 3) {
-          // plan au point de rencontre, pondéré par la taille (le plus gros cède moins)
-          const k = rayon(o) / rr, px = o.x + nx * rr * k, pz = o.z + nz * rr * k;
-          c.contacts.push([nx, 0, nz, -(nx * px + nz * pz)]);   // n·p + d = 0, n vers la créature (contrat de rf-corps)
-        }
-        if (!libre) {
-          // deux créatures tenues (agrès, rites…) au même endroit : la dernière en id se décale, sans toucher au scénario
-          const oFixe = mo.porte || (mo.segs[0] && mo.segs[0].t === 'arete') || mo.tenu;
-          const deux = m.tenu && mo.tenu;   // deux tenues : chacune cède la moitié ; sinon la dernière en id
-          if (oFixe && !m.porte && d < rr * .9 && (deux || String(c.id) > String(o.id))) {
-            const q = (rr * .95 - d) * (deux ? .5 : 1);
-            m.decal = m.decal || { x: 0, z: 0 }; m.decal.x += nx * q; m.decal.z += nz * q;
-            const L = Math.hypot(m.decal.x, m.decal.z); if (L > .7) { m.decal.x *= .7 / L; m.decal.z *= .7 / L; }
-            if (!m.tenu) { c.x += nx * q; c.z += nz * q; }
-          }
-          return;
-        }
-        const blottis = (c._blotti && o._blotti) ? .9 : 1;   // les blottis se serrent, mais les corps ne se traversent plus (le rendu v2 ne creuse plus la peau)
-        const pousse = (rr * blottis - d); if (pousse <= 0) return;
-        // si l'autre ne peut pas bouger (portée, sur une arête, tenue), c'est celle-ci qui cède en entier
-        const oLibre = !mo.porte && !(mo.segs[0] && mo.segs[0].t === 'arete') && !mo.tenu;
-        const part = oLibre ? (o.taille || 1) / ((c.taille || 1) + (o.taille || 1)) : 1;
-        const s = Math.min(pousse * part, dt * 8 + pousse * .5);
-        c.x += nx * s; c.z += nz * s;
-      });
-      // au sol : on contourne troncs et rochers (on glisse le long)
-      if (libre && m.dans == null && m.decor) {
-        const nav = navigation(m.decor);
-        if (nav && nav.obstacles.length) for (const ob of nav.obstacles) { const dx = c.x - ob.x, dz = c.z - ob.z, d = Math.hypot(dx, dz), lim = ob.r + rc * .8; if (d < lim && d > 1e-4 && c.y - m.dy - solDe(m.decor, c.x, c.z) < .3) { c.x = ob.x + dx / d * lim; c.z = ob.z + dz / d * lim; } }
-      }
-      // dans une cellule, on reste sur son plancher
+      const fixe = !!(m.tenu || (m.segs[0] && m.segs[0].t === 'arete'));
+      const nav = m.decor ? navigation(m.decor) : null;
       const passe = m.segs[0] && (m.segs[0].t === 'sortir' || m.segs[0].t === 'entrer');   // on franchit la porte
-      if (m.dans != null && m.decor && !passe && !m.tenu) {
-        const cel = cellulePar(navigation(m.decor), m.dans);
-        if (cel) { const dx = c.x - cel.centre.x, dz = c.z - cel.centre.z, d = Math.hypot(dx, dz), lim = Math.max(.2, cel.rayon - rc * .5); if (d > lim) { c.x = cel.centre.x + dx / d * lim; c.z = cel.centre.z + dz / d * lim; } }
+      const cel = m.dans != null && nav && !passe && !m.tenu ? cellulePar(nav, m.dans) : null;
+      const r = rayon(c);
+      const auSol = !fixe && m.dans == null && nav && nav.obstacles.length && c.y - m.dy - solDe(m.decor, c.x, c.z) < .3;
+      const lx = c.x, lz = c.z;
+      const e = fixe && m.ecart ? m.ecart : { x: 0, z: 0 };
+      // une créature tenue par le doigt (esprit « pose ») ne bouge presque pas : ce sont les autres qui cèdent
+      const poids = c._tenue > 0 ? 12 : fixe ? 1.5 : (c.taille || 1);
+      L.push({ c, m, r, fixe, cel, obst: auSol ? nav.obstacles : null, lx, lz, x: lx + e.x * .92, z: lz + e.z * .92, y: c.y - m.dy, ex: e.x, ez: e.z, poids });
+    }
+    const paires = [];
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const A = L[i], B = L[j];
+      if (Math.abs(A.y - B.y) > .45) continue;   // autre étage : on ne se gêne pas
+      const rr = A.r + B.r;
+      if (Math.hypot(A.lx - B.lx, A.lz - B.lz) > rr + 2 * ECART_MAX) continue;
+      paires.push([A, B, rr - .08 * Math.min(A.r, B.r)]);
+    }
+    for (let it = 0; it < 160; it++) {
+      // les dernières passes font passer la non-traversée avant les parois du logis
+      const serre = it < 60;
+      let pire = 0;
+      for (const [A, B, min] of paires) {
+        const dx = A.x - B.x, dz = A.z - B.z, d = Math.hypot(dx, dz);
+        if (d >= min) continue;
+        const manque = min - d; if (manque > pire) pire = manque;
+        let nx, nz;
+        if (d < .01) { const a = (((hashId(A.c.id) ^ hashId(B.c.id)) >>> 0) % 628) / 100; nx = Math.cos(a); nz = Math.sin(a); } else { nx = dx / d; nz = dz / d; }
+        const q = manque * 1.02 + .001, pa = B.poids / (A.poids + B.poids);
+        A.x += nx * q * pa; A.z += nz * q * pa; B.x -= nx * q * (1 - pa); B.z -= nz * q * (1 - pa);
       }
+      for (const A of L) {
+        if (A.obst) for (const ob of A.obst) { const dx = A.x - ob.x, dz = A.z - ob.z, d = Math.hypot(dx, dz), lim = ob.r + A.r * .8; if (d < lim && d > 1e-4) { A.x = ob.x + dx / d * lim; A.z = ob.z + dz / d * lim; } }
+        if (A.cel) { const dx = A.x - A.cel.centre.x, dz = A.z - A.cel.centre.z, d = Math.hypot(dx, dz), lim = Math.max(.2, A.cel.rayon - A.r * .5) + (serre ? 0 : A.r * 2); if (d > lim) { A.x = A.cel.centre.x + dx / d * lim; A.z = A.cel.centre.z + dz / d * lim; } }
+      }
+      if (pire < .005) break;
+    }
+    for (const A of L) {
+      const c = A.c, m = A.m;
+      if (!A.fixe) { c.x = A.x; c.z = A.z; m.ecart = null; continue; }
+      let ex = A.x - A.lx, ez = A.z - A.lz;
+      const n = Math.hypot(ex, ez); if (n > ECART_MAX) { ex *= ECART_MAX / n; ez *= ECART_MAX / n; }
+      const ddx = ex - A.ex, ddz = ez - A.ez, dn = Math.hypot(ddx, ddz); if (dn > PAS_MAX) { ex = A.ex + ddx * PAS_MAX / dn; ez = A.ez + ddz * PAS_MAX / dn; }
+      if (Math.hypot(ex, ez) < .002) { c.x = A.lx; c.z = A.lz; m.ecart = null; continue; }
+      c.x = A.lx + ex; c.z = A.lz + ez;
+      m.ecart = { x: ex, z: ez, lx: A.lx, lz: A.lz, wx: c.x, wz: c.z };
+    }
+    // plans de contact (contrat de rf-corps : n·p + d = 0, n vers la créature)
+    for (const [A, B] of paires) {
+      const a = A.c, b = B.c, dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = A.r + B.r;
+      if (d >= rr * 1.02 || d < 1e-4) continue;
+      const nx = dx / d, nz = dz / d, k = B.r / rr, px = b.x + nx * rr * k, pz = b.z + nz * rr * k;
+      if (a.contacts.length < 3) a.contacts.push([nx, 0, nz, -(nx * px + nz * pz)]);
+      if (b.contacts.length < 3) b.contacts.push([-nx, 0, -nz, nx * px + nz * pz]);
     }
   }
 
@@ -419,6 +433,7 @@
     indexCache.clear();
     for (const c of monde.creatures) indexCache.set(c.id, c);
     for (let k = 0; k < n; k++) {
+      restaurer(monde);
       // les porteurs d'abord, pour que les petits portés suivent sans retard
       for (const c of monde.creatures) if (!c._absent && !(c._m && c._m.porte)) avancer(c, h, monde, decor, indexCache);
       for (const c of monde.creatures) if (!c._absent && c._m && c._m.porte) avancer(c, h, monde, decor, indexCache);

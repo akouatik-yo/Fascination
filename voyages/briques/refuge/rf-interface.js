@@ -317,6 +317,7 @@
     S.moments = []; majRegarde();
     S.selection = null; S.cible = null;
     changerVue(refuge ? 'refuge' : 'village');
+    if (!refuge) recadrerSiVide();
     if (refuge && RF.jouet) RF.jouet.demarrer(S.decor, monde);
     ambiance();
     RF.etat.sauver();
@@ -324,8 +325,48 @@
   }
 
   // ---------------------------------------------------------------- vues
+  // Juste après l'entrée, les habitants se mettent en route : si la vue d'ensemble s'est vidée (et que personne ne l'a
+  // encore touchée), on la recentre une fois sur eux.
+  function recadrerSiVide() {
+    const t0 = performance.now(), village = document.body.dataset.village;
+    let change = t0 + 500;
+    const voir = () => {
+      // on ne touche à rien si le doigt, un bouton ou « Regarde ! » a pris la main depuis
+      if (S.vue !== 'village' || document.body.dataset.village !== village || (S.dernierDoigt || 0) > t0 || S.dernierChangement > change) return;
+      const cv = $('#rf-scene'), m = RF.monde; if (!m || !S.moteur) return;
+      const vus = m.creatures.filter((c) => { if (c._absent) return false; const e = appeler(S.moteur, 'versEcran', { x: c.x, y: c.y + .2, z: c.z }); return e && e.visible && e.x > 0 && e.x < cv.clientWidth && e.y > 70 && e.y < cv.clientHeight - 90; }).length;
+      if (vus < Math.min(2, m.creatures.length)) { changerVue('village'); change = performance.now() + 100; }
+    };
+    for (const t of [1500, 4000, 7000]) setTimeout(voir, t);
+  }
+  // Vue d'ensemble d'un village : si le cadrage composé par le décor montre peu de monde, on vise la partie habitée (le
+  // groupe le plus fourni, logis compris), dans les bornes du panorama. La cible du décor reste le repli.
+  function cadreHabite() {
+    const m = RF.monde, cd = S.decor && S.decor.cameras && S.decor.cameras.village;
+    if (!m || m.village === 'refuge' || !cd || !cd.cible) return null;
+    const cv = $('#rf-scene'), aspect = cv && cv.clientHeight ? cv.clientWidth / cv.clientHeight : 1;
+    const h = aspect < 1 ? cd.hauteur || 9 : cd.hauteurPaysage || cd.hauteur || 7;
+    const angle = cd.angle || .52, cos = Math.cos(angle), sin = Math.sin(angle), z = cd.cible.z || 0;
+    const gens = m.creatures.filter((c) => !c._absent).map((c) => ({ x: c.x, v: (c.y + .3) * cos - c.z * sin }));
+    if (!gens.length) return null;
+    const vu = (x, v) => gens.filter((g) => Math.abs(g.x - x) < h * aspect * .4 && Math.abs(g.v - v) < h * .32);
+    const vCible = (cd.cible.y || 0) * cos - z * sin;
+    let best = null, score = -1;
+    for (const g of gens) {
+      const groupe = vu(g.x, g.v);
+      const s = groupe.length - Math.hypot(g.x - cd.cible.x, g.v - vCible) * .01;   // à égalité, au plus près du décor
+      if (s > score) { score = s; best = groupe; }
+    }
+    if (vu(cd.cible.x, vCible).length >= Math.max(2, Math.ceil(best.length * .7))) return null;
+    let x = best.reduce((a, g) => a + g.x, 0) / best.length, v = best.reduce((a, g) => a + g.v, 0) / best.length;
+    const pan = cd.panorama || (S.decor.cameras && S.decor.cameras.panorama) || S.decor.bornes;
+    if (pan && Number.isFinite(pan.x0)) x = clamp(x, pan.x0, pan.x1);
+    const y = clamp((v + z * sin) / cos, .5, Math.max(cd.cible.y || 0, (pan && pan.v1) || 9));
+    return { x, y, z };
+  }
   function changerVue(nom, o) {
     o = o || {};
+    if (nom === 'village' && !o.position) { const p = cadreHabite(); if (p) o = Object.assign({}, o, { position: p }); }
     S.vue = nom; S.cible = o.cible || null;
     try { S.moteur && S.moteur.vue && S.moteur.vue(nom, o); } catch (e) { console.error('[RF] vue', e); }
     for (const b of document.querySelectorAll('.barre-bas [data-vue]')) b.classList.toggle('actif', b.dataset.vue === nom);
@@ -389,6 +430,7 @@
     outil('#rf-o-fruit', 'fruit-bauge'); outil('#rf-o-pluie', 'pluie'); outil('#rf-o-lucioles', 'lucioles');
     $('#rf-realisateur').addEventListener('click', () => { ui.clic(); basculerRealisateur(!S.realisateur); });
     RF.toucher.lier($('#rf-scene'));
+    $('#rf-scene').addEventListener('pointerdown', () => { S.dernierDoigt = performance.now(); });
     window.addEventListener('resize', () => appeler(S.moteur, 'redimensionner'));
     window.addEventListener('keydown', (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;

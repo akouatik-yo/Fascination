@@ -102,3 +102,8 @@ Chaque fichier commence par son contrat détaillé. Les principaux :
 - **Population** : la société garde un équilibre entre fusions, naissances et voyageurs (logique dans `rf-societe.js`). À surveiller sur de longues durées : part de petits, taille du village.
 - **Chronique** : elle est écrite par le carnet pour le monde affiché, et par la société elle-même pour un monde non affiché. Les doublons sont filtrés seulement par texte identique le même jour.
 - **Une forêt déjà sauvegardée garde ses anciennes robes** : la palette plus franche ne s'applique qu'aux nouvelles créatures.
+
+## Contacts entre les corps et vue d'ensemble
+
+- `rf-mouvement.js` : après chaque pas, un solveur écarte les corps (au pire ≈ 10 à 20 % du petit rayon), y compris sur les arêtes, tenus aux agrès ou dans les logis ; sur arête ou tenue, l'écart est à part du chemin (retiré avant le pas suivant). Fusion, mitose et petits portés sont exclus.
+- `rf-interface.js` : en vue d'ensemble d'un village, si la composition du décor montre peu de monde, la vue vise le groupe le plus fourni (dans les bornes du panorama).

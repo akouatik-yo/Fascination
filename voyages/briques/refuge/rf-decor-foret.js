@@ -193,6 +193,14 @@
     lisiere(hor - 8, 110, 0.9, 'rgba(120,160,150,.55)', 1); lisiere(hor + 6, 86, 0.85, 'rgba(92,138,112,.75)', 2.6); lisiere(hor + 26, 70, 0.8, 'rgba(70,116,82,.9)', 4.1);
     c.fillStyle = 'rgba(244,240,200,.4)'; c.fillRect(0, hor - 26, W, 40);
     lisiere(hor + 52, 54, 0.75, '#5a9060', 5.5);
+    // (D) sous-bois : deux rangs de troncs et de houppiers peints (bleuté au loin, plus vert devant), trouées de lumière
+    for (const [n, base, hT, wT, colT, colF, a] of [[46, hor + 40, 220, 7, 'rgba(84,118,112,.75)', 'rgba(104,146,128,.7)', .9], [30, hor + 70, 300, 12, 'rgba(66,84,58,.9)', 'rgba(78,124,70,.85)', 1]]) {
+      for (let i = 0; i < n; i++) { const x = (i + rnd() * .8) / n * W, h = hT * (.7 + rnd() * .5), w = wT * (.7 + rnd() * .6);
+        c.fillStyle = colT; c.beginPath(); c.moveTo(x - w, base); c.lineTo(x - w * .5, base - h); c.lineTo(x + w * .5, base - h); c.lineTo(x + w, base); c.fill();
+        c.fillStyle = colF; for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(x + (rnd() - .5) * w * 9, base - h - rnd() * 60 + 30, 26 + rnd() * 40 * a, 18 + rnd() * 26 * a, 0, 0, TAU); c.fill(); }
+        c.fillStyle = 'rgba(200,226,150,.25)'; c.beginPath(); c.ellipse(x - w * 2, base - h + 10, 14, 9, 0, 0, TAU); c.fill(); }
+    }
+    { const g3 = c.createLinearGradient(0, hor + 40, 0, H); g3.addColorStop(0, 'rgba(110,150,80,.0)'); g3.addColorStop(1, 'rgba(90,130,64,.85)'); c.fillStyle = g3; c.fillRect(0, hor + 40, W, H); }
     for (let i = 0; i < 7; i++) { const x = rnd() * W, g2 = c.createLinearGradient(x, 0, x + 60, H * 0.7); g2.addColorStop(0, 'rgba(255,248,200,.07)'); g2.addColorStop(1, 'rgba(255,248,200,0)'); c.fillStyle = g2; c.beginPath(); c.moveTo(x, H * 0.2); c.lineTo(x + 120, H * 0.2); c.lineTo(x + 300, H * 0.7); c.lineTo(x + 100, H * 0.7); c.closePath(); c.fill(); }
   }
 
@@ -241,12 +249,18 @@
         F({ t: 'v', x: x0 - s * 2.1, y0: yF, hw: 0.48, H: 0.72 });                                              // réserve
         F({ t: 'g', ax: x0 - s * 1.1, ay: yF + 0.3, bx: x0 - s * 1.7, by: yF + 0.3, r: 0.28 });
         c.xt = x0 + s * 1.5; c.yPorte = hautTalus(c.xt) - 1.05;
-        F({ t: 'g', ax: x0 + s * 0.6, ay: yF + 1.2 + 0.34, bx: c.xt, by: c.yPorte + 0.34, r: 0.34 });          // galerie vers le haut du talus
+        c.fGal = F({ t: 'g', ax: x0 + s * 0.6, ay: yF + 1.2 + 0.34, bx: c.xt, by: c.yPorte + 0.34, r: 0.34 });          // galerie vers le haut du talus
         c.reserve = { x: x0 - s * 2.1, y: yF + 0.03, z: ZN };
         sorties.push(c.xt);
       }
       cellules.push(c);
     }));
+    // (D) la porte haute est sur le sol dessiné du plateau (même formule que hautPlateau, encoche comprise) : graphe et sol d'accord
+    for (const c of cellules) if (c.rangee === 1) {
+      const z = ZN, recul = clamp((ZC - z) / 10);
+      c.yPorte = hautTalus(c.xt) - recul * 1.6 + 0.3 * recul * recul + (fb(c.xt * 0.3, z * 0.3, 7) - 0.5) * 0.35 * lisse(0, 1.5, ZC - z) - entaille(c.xt, z);
+      c.fGal.by = c.yPorte + 0.34;
+    }
     for (const f of formes) {
       if (f.t === 'v') { f.xa = f.x - f.hw; f.xb = f.x + f.hw; f.ya = f.y0; f.yb = f.y0 + f.H; }
       else { f.xa = Math.min(f.ax, f.bx) - f.r; f.xb = Math.max(f.ax, f.bx) + f.r; f.ya = Math.min(f.ay, f.by) - f.r; f.yb = Math.max(f.ay, f.by) + f.r; }
@@ -332,12 +346,21 @@
       if (surf.int) { surf.int.geometry.dispose(); surf.int.geometry = geoI; } else { surf.int = new THREE.Mesh(geoI, KIT.materiauLP()); surf.int.name = 'terriers'; surf.int.frustumCulled = false; racine.add(surf.int); }
       // (D) la lèvre de chaque ouverture : un boudin de terre claire, éclairé par le haut (on lit tout de suite chaque terrier)
       const LL = KIT.lot('levres');
-      for (const B of surf.boucles) {
-        if (B.length < 6) continue; const pts = B.map(([x, y]) => ({ x, y, z: ZC + 0.04 })); pts.push(pts[0]);
-        const lis = pts.map((p, i) => { const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length]; return { x: (a.x + 2 * p.x + b.x) / 4, y: (a.y + 2 * p.y + b.y) / 4, z: p.z }; }); lis[lis.length - 1] = lis[0];
-        const g = LP.facettes(tube(lis, (q) => 0.06 + 0.02 * Math.sin(q * 23), 6)); LP.lisser(g, 1);
-        LP.colorer(g, (x, y, z, nx, ny, nz) => { const k = 0.8 + 0.4 * clamp(ny * 0.7 + nz * 0.4 + 0.2) - 0.25 * clamp(-ny); return kC(mixC(C('#9a7048'), C('#d8b080'), clamp(ny * 0.5 + 0.5)), k); });
-        LL.ajouter(g);
+      for (const f of formes) {
+        if (f.t !== 'v') continue;
+        // pourtour de la voûte (côtés et cintre), gardé seulement là où il est sur le vrai bord de la cavité
+        const P = []; const N = 36, ym = f.y0 + f.H * 0.5;
+        for (let i = 0; i <= 6; i++) P.push([f.x + f.hw, f.y0 + 0.06 + (ym - f.y0 - 0.06) * i / 6]);
+        for (let i = 1; i <= N; i++) { const a = Math.PI * i / N; P.push([f.x + f.hw * Math.cos(a), ym + f.H * 0.5 * Math.sin(a)]); }
+        for (let i = 1; i <= 6; i++) P.push([f.x - f.hw, ym - (ym - f.y0 - 0.06) * i / 6]);
+        const runs = []; let run = [];
+        for (const [x, y] of P) { const ok = Math.abs(champ(x, y)) < 0.07 && y > f.y0 + 0.05; if (ok) run.push({ x, y, z: ZC + 0.04 }); else { if (run.length > 3) runs.push(run); run = []; } }
+        if (run.length > 3) runs.push(run);
+        for (const R0 of runs) {
+          const g = LP.facettes(tube(R0, (q) => 0.065 + 0.018 * Math.sin(q * 23), 6)); LP.lisser(g, 1);
+          LP.colorer(g, (x, y, z, nx, ny, nz) => { const k = 0.82 + 0.4 * clamp(ny * 0.7 + nz * 0.4 + 0.2) - 0.25 * clamp(-ny); return kC(mixC(C('#9a7048'), C('#dcb484'), clamp(ny * 0.5 + 0.5)), k); });
+          LP.lueur(g, () => 0.35); LL.ajouter(g);
+        }
       }
       const mL = LL.maillage(KIT.materiauLP({ double: true })); mL.frustumCulled = false;
       if (surf.levres) { surf.levres.geometry.dispose(); surf.levres.geometry = mL.geometry; } else { surf.levres = mL; mL.name = 'levres'; racine.add(mL); }
@@ -366,9 +389,11 @@
       if (z < ZC + PEAU + 0.4) y *= lisse(ZC + PEAU - 0.4, ZC + PEAU + 0.4, z);   // pied du talus : plat
       return y;
     };
+    // (D) trouée : derrière la lisière (au-delà de 2,4 du bord), le plateau descend vers un vallon : la toile de sous-bois se voit au-dessus du talus
+    const trouee = (x, z) => lisse(-9.5, -7.5, x) * (1 - lisse(-1.5, 0.5, x)) * lisse(ZC - 2.4, ZC - 4.2, z) * 14;
     const hautPlateau = (x, z) => {
       const recul = clamp((ZC - z) / 10);
-      return hautTalus(x) - recul * 1.6 + 0.3 * recul * recul + (fb(x * 0.3, z * 0.3, 7) - 0.5) * 0.35 * lisse(0, 1.5, ZC - z) - entaille(x, z);
+      return hautTalus(x) - recul * 1.6 + 0.3 * recul * recul - trouee(x, z) + (fb(x * 0.3, z * 0.3, 7) - 0.5) * 0.35 * lisse(0, 1.5, ZC - z) - entaille(x, z);
     };
     const hauteur = (x, z) => (z < ZC ? hautPlateau(x, z) : hauteurSol(x, z));
     const hautMarche = hauteur;
@@ -538,7 +563,7 @@
     // racines-rampes (tubes obliques au plan de marche) : leurs extrémités sont les points du graphe
     const rampes = [];
     for (const c of cellules) {
-      if (c.rangee === 1) rampes.push([{ x: c.x0 + c.s * 0.1, y: c.yF - 0.1 }, { x: c.x0 + c.s * 0.6, y: c.yF + 1.2 - 0.14 }]);
+      if (c.rangee === 1) rampes.push([{ x: c.x0 + c.s * 0.1, y: c.yF - 0.1 }, { x: c.x0 + c.s * 0.6, y: c.yF + 1.2 - 0.14 }]);   // le graphe monte le long de cette rampe
       else rampes.push([{ x: c.x0 - c.s * 1.05, y: c.yF - 0.1 }, { x: c.x0 - c.s * 1.64, y: c.yF + 0.82 - 0.14 }]);
     }
     rampes.forEach((p, i) => {
@@ -825,6 +850,14 @@
         if (r() < 0.45) { const sz = 0.45 + r() * 0.5; for (let k = 0; k < 3; k++) { const g = LP.galet(Math.floor(r() * 999), sz * (0.8 + r() * 0.3), sz * 0.75, sz * 0.8, 1, 0.2); LP.lisser(g, 0.7); const ox = (k - 1) * sz * 0.7, oy = sz * (0.45 + (k === 1 ? 0.3 : 0)); g.translate(x + ox, y + oy, z + (r() - 0.5) * 0.3);
             LP.colorer(g, (gx, gy, gz) => { const t = clamp((gy - y) / (sz * 1.6)); return kC(mixC(C('#335e2a'), C('#9cc458'), t), 0.75 + 0.35 * t); }); LS.ajouter(g); } }
         else if (r() < 0.6) fougere(x, z, 1.2 + r() * 0.5, r() * TAU); else herbe(x, z, 1.3); }
+      // (D) souches et champignons au bord de la lisière
+      for (const [x, z, h, rr] of [[-8.6, ZC - 0.8, 0.42, 0.32], [-2.4, ZC - 1.1, 0.3, 0.26], [5.2, ZC - 0.9, 0.38, 0.3], [-14.5, ZC - 1.0, 0.34, 0.28]]) {
+        if (sorties.some((xt) => Math.abs(xt - x) < 0.9)) continue; const y = hautPlateau(x, z);
+        const g = LP.prisme(rr, rr * 0.85, h, 8); g.translate(x, y - 0.04, z); LP.colorer(g, (gx, gy, gz, nx, ny) => (ny > 0.7 ? C('#d8b888') : kC(ECORCE, 0.75 + 0.25 * clamp((gy - y) / h)))); lot.ajouter(g);
+        for (let k = 0; k < 3; k++) { const a = r() * TAU, d = rr + 0.12 + r() * 0.15, mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d * 0.6, my = hautPlateau(mx, mz), hs = 0.09 + r() * 0.07;
+          const st = LP.prisme(0.022, 0.018, hs, 5); st.translate(mx, my, mz); LP.colorer(st, () => C('#efe4cc')); lot.ajouter(st);
+          const cap = LP.galet(Math.floor(r() * 99), 0.065, 0.035, 0.065, 1, 0.08); LP.lisser(cap, 0.8); cap.translate(mx, my + hs, mz); LP.colorer(cap, (gx, gy, gz, nx, ny) => (ny > 0 ? (k % 2 ? C('#c8482c') : C('#d89a4a')) : C('#e8dcc0'))); lot.ajouter(cap); }
+      }
       for (const [x, z, sc] of [[-7.2, 3.4, 1.4], [-5.2, 4.1, 1.2], [-2.2, 3.7, 1.2], [-3.9, 4.3, 1.5], [-8.4, 4.8, 1.3], [2.6, 4.2, 1.2], [6.2, 4.0, 1.3], [-11, 4.6, 1.2]]) herbe(x, z, sc);
       ajouter(LS.maillage(KIT.materiauLP({ souple: 1, soupleAttr: true, double: true })), 'premier-plan');
       // deux rais de soleil filtré (un plan additif étroit chacun) : du haut de la lisière vers le parvis
@@ -834,17 +867,20 @@
         fragmentShader: 'uniform float uT, uNuit; varying vec2 vU; void main(){ float b = smoothstep(0., .35, vU.x) * smoothstep(1., .65, vU.x) * smoothstep(0., .3, vU.y) * smoothstep(1., .6, vU.y); float g = .85 + .15 * sin(vU.y * 19. - uT * .6); gl_FragColor = vec4(vec3(1., .88, .58) * b * g * .14 * (1. - uNuit), 1.); }' });
       for (const [x, z, rot] of [[-7.5, 0.2, 0.45], [-1.8, 0.6, 0.4]]) { const gR = new THREE.PlaneGeometry(1.1, 7.5); gR.translate(0, 3.75, 0); const m = new THREE.Mesh(gR, mR); m.position.set(x, 0, z); m.rotation.set(0, 0, rot); m.renderOrder = 6; m.frustumCulled = false; m.name = 'rai'; racine.add(m); }
     }
+    for (const g of lot.liste) { const p = g.attributes.position; let a = g.attributes.aLueur; const arr = a ? a.array : new Float32Array(p.count); let touche = false;
+      for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z < ZC + 0.05 && z > ZC - PROF - 0.2 && champ(p.getX(i), p.getY(i)) < 0.05) { arr[i] = Math.max(arr[i], 0.55); touche = true; } }
+      if (touche && !a) g.setAttribute('aLueur', new THREE.BufferAttribute(arr, 1)); else if (a) a.needsUpdate = true; }
     ajouter(lot.maillage(KIT.materiauLP()), 'decor');
 
     // ================================================================ TOILE DE FOND
     const EL = 0.52;
-    const toile = KIT.creerToile({ px: [2048, 768], largeur: 56, hauteur: 21, decalage: [0, 8], parallaxe: [0.16, 0.1], graine: 29, reference: { cible: { x: 0, y: 2.2, z: 0 }, elevation: EL }, nuit: { teinte: [0.1, 0.15, 0.24], etoiles: true }, peindre: peindreToile });
+    const toile = KIT.creerToile({ px: [2048, 768], largeur: 56, hauteur: 21, decalage: [0, 4.5], parallaxe: [0.16, 0.1], graine: 29, reference: { cible: { x: 0, y: 2.2, z: 0 }, elevation: EL }, nuit: { teinte: [0.1, 0.15, 0.24], etoiles: true }, peindre: peindreToile });
     racine.add(toile.mesh);
 
     // ================================================================ LUMIÈRE
     const tableAmb = KIT.ambiances([
       { h: 0.0, soleilCouleur: '#9fb4e6', soleilIntensite: 0.85, cielHaut: '#16244c', cielZenith: '#101a38', cielHorizon: '#33416a', cielBas: '#1c2a22', hemiIntensite: 0.6, brumeCouleur: '#26324e', brumeDensite: 0, expo: 1, nuit: 1,
-        lpSoleil: '#34406a', lpCiel: '#2a3858', lpSol: '#1a2218', lpContre: '#1c2a48', lpBrume: '#26324e' },
+        lpSoleil: '#46568a', lpCiel: '#3a4c74', lpSol: '#2a3424', lpContre: '#1c2a48', lpBrume: '#26324e' },
       { h: 0.22, soleilCouleur: '#ffc89a', soleilIntensite: 1.5, cielHaut: '#c8b0a0', cielZenith: '#7a90b0', cielHorizon: '#f0c8a8', cielBas: '#55663f', hemiIntensite: 0.55, brumeCouleur: '#dcc4aa', brumeDensite: 0, expo: 1, nuit: 0.35,
         lpSoleil: '#a88468', lpCiel: '#8a8478', lpSol: '#4a4a30', lpContre: '#304060', lpBrume: '#d4c0a4' },
       { h: 0.3, soleilCouleur: '#ffe6bc', soleilIntensite: 2.3, cielHaut: '#b8d0d8', cielZenith: '#8aaed0', cielHorizon: '#eaead0', cielBas: '#6c7e4c', hemiIntensite: 0.75, brumeCouleur: '#d4e0c0', brumeDensite: 0, expo: 1, nuit: 0,
@@ -856,7 +892,7 @@
       { h: 0.8, soleilCouleur: '#ff9e6a', soleilIntensite: 1.6, cielHaut: '#b4847a', cielZenith: '#506a8a', cielHorizon: '#e89a70', cielBas: '#4a4030', hemiIntensite: 0.5, brumeCouleur: '#c08a70', brumeDensite: 0, expo: 1, nuit: 0.3,
         lpSoleil: '#a86848', lpCiel: '#7a7078', lpSol: '#3e3a28', lpContre: '#2a3456', lpBrume: '#b88a70' },
       { h: 0.88, soleilCouleur: '#8aa0e0', soleilIntensite: 0.6, cielHaut: '#26304e', cielZenith: '#121a30', cielHorizon: '#2a3150', cielBas: '#1e2820', hemiIntensite: 0.3, brumeCouleur: '#1a1a28', brumeDensite: 0, expo: 1, nuit: 1,
-        lpSoleil: '#34406a', lpCiel: '#2a3858', lpSol: '#1a2218', lpContre: '#1c2a48', lpBrume: '#26324e' },
+        lpSoleil: '#46568a', lpCiel: '#3a4c74', lpSol: '#2a3424', lpContre: '#1c2a48', lpBrume: '#26324e' },
     ]);
     const dirJour = new THREE.Vector3(-5.4, 8.5, 4.2).normalize(), dirLune = new THREE.Vector3(-0.3, 0.9, 0.35).normalize();
     const GAIN = { lpSoleil: 1.25, lpCiel: 1.1, lpSol: 1.05, lpContre: 0.9, lpBrume: 1 };
@@ -901,12 +937,13 @@
         lier(porte, devant, 'tube');
         pied.push(devant);
       } else {
-        const g1 = cel(c.x0 + c.s * 0.6, yF + 1.2);
+        const g1 = cel(c.x0 + c.s * 0.1, yF + 0.02);            // (D) pied de la racine-rampe, sur le sol de la chambre
         lier(ic, ir, 'tube');
         lier(ic, g1, 'tube');
         porte = pt(c.xt, c.yPorte + 0.02, ZN, 'porte', { cellule: c.id });
         const dehors = pt(c.xt, hautPlateau(c.xt, ZC - 1.9), ZC - 1.9, 'sol');
-        lier(g1, porte, 'tube'); lier(porte, dehors, 'walk');
+        lier(g1, porte, 'tube', { chemin: [nav.points[g1], P3(c.x0 + c.s * 0.6, yF + 1.2, ZN), P3(c.fGal.ax, c.fGal.ay - 0.32, ZN), nav.points[porte]] });
+        { const A = nav.points[porte], B = nav.points[dehors]; const ch = []; for (let i = 0; i <= 6; i++) { const t = i / 6, z = mix(A.z, B.z, t); ch.push(P3(c.xt, i === 0 ? A.y : i === 6 ? B.y : hautPlateau(c.xt, z), z)); } lier(porte, dehors, 'walk', { chemin: ch }); }
         sortiesHautes.push(dehors);
       }
       const places = [];
@@ -929,11 +966,11 @@
     for (let i = 0; i < seqL.length - 1; i++) marcheSol(seqL[i], seqL[i + 1]);
     const tunHaut = pt(tunnelCourbe(0).x, tunnelCourbe(0).y, tunnelCourbe(0).z, 'agres', { agres: 'racine-creuse' });
     const tunBas = ptSol(tunnelCourbe(1).x, tunnelCourbe(1).z, 'agres', { agres: 'racine-creuse' });
-    { const A = nav.points[l0], B = nav.points[tunHaut]; lier(l0, tunHaut, 'walk', { chemin: [P3(A.x, A.y, A.z), P3(mix(A.x, B.x, 0.8), hautPlateau(mix(A.x, B.x, 0.8), ZC - 0.35), ZC - 0.35), P3(B.x, B.y, B.z)] }); }
+    { const B = nav.points[tunHaut]; const bord = pt(B.x, hautPlateau(B.x, ZC - 0.3), ZC - 0.3, 'sol'); marcheSol(l0, bord); lier(bord, tunHaut, 'steps'); }
     lier(tunHaut, tunBas, 'tube', { chemin: echant(tunnelCourbe, 20) });
     const marHaut = pt(marchesCourbe(0).x, marchesCourbe(0).y, marchesCourbe(0).z, 'agres', { agres: 'marches' });
     const marBas = ptSol(marchesCourbe(1).x, marchesCourbe(1).z, 'agres', { agres: 'marches' });
-    { const A = nav.points[l1], B = nav.points[marHaut]; lier(l1, marHaut, 'walk', { chemin: [P3(A.x, A.y, A.z), P3(mix(A.x, B.x, 0.8), hautPlateau(mix(A.x, B.x, 0.8), ZC - 0.35), ZC - 0.35), P3(B.x, B.y, B.z)] }); }
+    { const B = nav.points[marHaut]; const bord = pt(B.x, hautPlateau(B.x, ZC - 0.3), ZC - 0.3, 'sol'); marcheSol(l1, bord); lier(bord, marHaut, 'steps'); }
     lier(marHaut, marBas, 'steps', { chemin: echant(marchesCourbe, 18) });
     ajouterAgres('racine-creuse', 'tunnel', 'La racine creuse', [R_(tunnelCourbe(0), 'entree'), R_(tunnelCourbe(1), 'sortie')], null, null, 'tunnel').ancres.forEach((an, k) => (an.nav = k ? tunBas : tunHaut));
     ajouterAgres('marches', 'marches', 'Les marches de racines', [R_(marchesCourbe(0), 'haut'), R_(marchesCourbe(1), 'bas')], null, null, 'passage').ancres.forEach((an, k) => (an.nav = k ? marBas : marHaut));
@@ -962,7 +999,7 @@
       lier(prec, gueB, 'saut'); }
     ptsSol.push(gueA, gueB);
     const pontA = ptSol(XPONT, zP0 - 0.35, 'agres', { agres: 'pont' }), pontB = ptSol(XPONT, zP1 + 0.35, 'agres', { agres: 'pont' });
-    lier(pontA, pontB, 'walk', { chemin: [nav.points[pontA], ...echant(pontCourbe, 20, 0.02, 0.98), nav.points[pontB]] });
+    lier(pontA, pontB, 'pont', { chemin: [nav.points[pontA], ...echant(pontCourbe, 20, 0.02, 0.98), nav.points[pontB]] });
     { const ag = agres.find((a) => a.id === 'pont'); ag.ancres[0].nav = pontA; ag.ancres[2].nav = pontB; }
     ptsSol.push(pontA, pontB);
     // sources et agrès au sol

@@ -3,7 +3,7 @@
    images générées dès que rf-images.js les fournit), matériaux triplanaires sur MeshStandardMaterial (même
    lumière, mêmes ombres que les créatures), maillage de champs de distance (surface nets), contours par
    marching squares, dalle de coupe à peau dissoute, bauge et fruits, eau, touffes instanciées, graphe de
-   déplacement, ciel. Contrat complet : scratchpad refuge/p1/D/KIT.md.
+   déplacement, ciel. v2 (en fin de fichier) : kit low poly, un seul matériau éclairé par sommet, toile peinte, fruits et bauge low poly.
    Script classique : RF.kit = KIT. Les fonctions prennent THREE dans KIT.THREE (posé par KIT.init) ou window.THREE.
    Méthodes publiées : bruit de gradient (Perlin 2002), bruit cellulaire (Worley 1996), surface nets (Gibson 1998),
    triplanaire à mélange de normales « whiteout » (Golus 2017), occlusion par marche dans un champ de distance
@@ -752,7 +752,7 @@ ${VS_POS}
   // ═════════════════════════ fruits ═════════════════════════
   /* KIT.creerFruits({ max }) → réservoir de fruits instanciés (un appel de dessin) :
      { mesh, ajouter(type, x, y, z, s?) → i, placer(i, x, y, z, ry?), ecraser(i, k 0..1), retirer(i), vider(), type(i), actifs() } */
-  KIT.creerFruits = function (o) {
+  KIT.creerFruitsV1 = function (o) {
     const THREE = T(); o = o || {}; const max = o.max || 160;
     const g = new THREE.IcosahedronGeometry(1, o.detail ?? 2); const p = g.attributes.position; const uv = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); uv[i * 2] = .5 + Math.atan2(z, x) / (Math.PI * 2); uv[i * 2 + 1] = .5 + Math.asin(clamp(y, -1, 1)) / Math.PI; }
@@ -805,7 +805,7 @@ ${VS_POS}
      o = { centre: {x,y,z} (y = fond), rayon, profondeur, capacite (fruits), types: ['figue','datte'], materiauBord, hauteur(x,z) }
      → { groupe, centre, rayon, fond, capacite, places, niveau, fruits, remplir(k), ajouter(type) → n, ecraser(k), vider(k),
          eclabousser(x, z, force), surface(x, z), couleurPuree (THREE.Color), animer(dt) } */
-  KIT.creerBauge = function (o) {
+  KIT.creerBaugeV1 = function (o) {
     const THREE = T(); o = o || {};
     const C = o.centre || { x: 0, y: 0, z: 0 }, R = o.rayon || 1.6, prof = o.profondeur || .45, cap = o.capacite || 40;
     const groupe = new THREE.Group(); groupe.name = 'bauge';
@@ -926,7 +926,7 @@ ${VS_POS}
   // ═════════════════════════ eau ═════════════════════════
   /* KIT.creerEau({ geometrie (plan horizontal, y = surface), couleurFond, couleurProfonde, ecoulement: [dx, dz] (0 = mare), clarte })
      → Mesh (transparent, reflets de l'environnement, rides animées par KIT.u.temps). La profondeur peut venir de l'attribut color.r. */
-  KIT.creerEau = function (o) {
+  KIT.creerEauV1 = function (o) {
     const THREE = T(); o = o || {};
     const m = new THREE.MeshStandardMaterial({ color: coul(o.couleur ?? 0x3e6a66), roughness: .06, metalness: 0, transparent: true, opacity: o.opacite ?? .78, envMapIntensity: 1.3, depthWrite: false });
     const U = { uRfT: KIT.u.temps, uRfFlux: { value: new THREE.Vector2(...(o.ecoulement || [0, 0])) }, uRfFond: { value: coul(o.couleurFond ?? 0x8a7a5a) } };
@@ -963,7 +963,7 @@ ${VS_POS}
   };
   /* KIT.creerTouffes({ carte, positions: [{x,y,z,s,r}], largeur, hauteur, teinte, plans (2 ou 3), souplesse }) → InstancedMesh
      (cartes croisées, normales tournées vers le haut pour une lumière douce) */
-  KIT.creerTouffes = function (o) {
+  KIT.creerTouffesV1 = function (o) {
     const THREE = T(); o = o || {}; const nP = o.plans || 3, L = o.largeur || .5, H = o.hauteur || .45;
     const geos = [];
     for (let k = 0; k < nP; k++) { const g = new THREE.PlaneGeometry(L, H, 1, 3); g.translate(0, H / 2, 0); g.rotateY(k / nP * Math.PI); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); geos.push(g); }
@@ -1068,6 +1068,464 @@ void main(){
       const r = {}; for (const n in a) { if (n === 'h') continue; const va = a[n], vb = b[n]; r[n] = va && va.isColor ? va.clone().lerp(vb, t) : typeof va === 'number' ? mix(va, vb, t) : va; }
       return r;
     };
+  };
+
+
+  // ═════════════════════════════════════════════════════════════════════════════════════════════
+  // ═════════════════════════ v2 : kit LOW POLY (contrat : refuge2/KIT-LOWPOLY.md) ═════════════════════════
+  // Un seul matériau éclairé par sommet (hémisphère + soleil + contre-jour, comme les structures de la version reçue),
+  // couleurs de sommets, facettes, aucune ombre portée, aucune texture de matière ; une toile peinte par décor.
+  // ═════════════════════════════════════════════════════════════════════════════════════════════
+
+  // sRGB → linéaire (les couleurs de sommets sont linéaires, la sortie passe par colorspace_fragment)
+  const s2l = (c) => (c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4));
+  function lin(hex) { const c = parseInt(String(hex).replace('#', ''), 16); return [s2l((c >> 16 & 255) / 255), s2l((c >> 8 & 255) / 255), s2l((c & 255) / 255)]; }
+  const melange3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+  const fois3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+
+  // uniformes partagés du matériau commun (créés au premier besoin : il faut THREE)
+  function assurerU() {
+    const THREE = T(); const u = KIT.u;
+    if (u.soleilDir) return u;
+    u.vent.value = u.vent.value || new THREE.Vector2(.08, .04);
+    Object.assign(u, {
+      soleilDir: { value: new THREE.Vector3(-5.4, 8.5, 4.2).normalize() },
+      soleil: { value: new THREE.Color(0xfff0cd).multiplyScalar(2.12 / Math.PI) },
+      ciel: { value: new THREE.Color(0xfff0d6).multiplyScalar(2.08 / Math.PI) },
+      sol: { value: new THREE.Color(0x767c57).multiplyScalar(2.08 / Math.PI) },
+      contre: { value: new THREE.Color(0x95b6e6).multiplyScalar(.72 / Math.PI) },
+      contreDir: { value: new THREE.Vector3(6, 5, -6.8).normalize() },
+      brume: { value: new THREE.Color(0xe8c89a) },
+      brumeZ: { value: new THREE.Vector3(-4, -14, 0) },
+      lueurChaude: { value: new THREE.Color(1, .55, .22) },
+      lueurs: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 1)) },
+      lueursC: { value: [0, 1, 2, 3].map(() => new THREE.Color(0, 0, 0)) },
+      flaque: { value: new THREE.Vector4(0, 0, 2, 0) },
+    });
+    return u;
+  }
+  KIT.assurerU = assurerU;
+
+  const VS_LP = `
+uniform float uTemps, uNuit, uSouple; uniform vec2 uVent;
+uniform vec3 uSoleilDir, uSoleil, uCiel, uSol, uContre, uContreDir, uBrume, uBrumeZ, uLueurChaude;
+uniform vec4 uLueurs[4]; uniform vec3 uLueursC[4]; uniform vec4 uFlaque;
+attribute float aLueur;
+#ifdef ECRASE
+attribute float aEcrase;
+#endif
+varying vec3 vC; varying float vB;
+#ifdef CARTE
+uniform vec4 uCarteRect; varying vec2 vUvC;
+#endif
+void main(){
+  vec3 p = position;
+#ifdef ECRASE
+  { float e = aEcrase; vec3 n0 = normalize(position); float bosse = sin(n0.x * 9. + n0.z * 7.) * sin(n0.y * 8. + n0.x * 5.);
+    p *= 1. - e * .38; p.y *= 1. - e * .45; p += n0 * bosse * e * .12; p.y -= e * .35; }
+#endif
+  mat4 m = modelMatrix;
+#ifdef USE_INSTANCING
+  m = modelMatrix * instanceMatrix;
+#endif
+  vec4 w = m * vec4(p, 1.);
+#ifdef SOUPLE
+  { float k = uSouple * max(p.y, 0.) * max(p.y, 0.); float ph = uTemps * 1.7 + w.x * 1.3 + w.z * .9;
+    w.xz += uVent * k * (1. + .45 * sin(ph)) + vec2(sin(ph * 1.9), cos(ph * 1.3)) * k * .02; }
+#endif
+  vec3 n = normalize(mat3(m) * normal);
+  vec3 alb = color;
+#ifdef USE_INSTANCING_COLOR
+  alb *= instanceColor;
+#endif
+  vec3 L = mix(uSol, uCiel, n.y * .5 + .5);
+  float d = dot(n, uSoleilDir);
+  L += uSoleil * max(d * .75 + .25, 0.);
+  L += uContre * max(dot(n, uContreDir), 0.);
+  for (int i = 0; i < 4; i++) {
+    vec3 dl = uLueurs[i].xyz - w.xyz; float a = max(0., 1. - length(dl) / uLueurs[i].w);
+    L += uLueursC[i] * a * a * (.35 + .65 * max(dot(n, normalize(dl + 1e-4)), 0.));
+  }
+  vec2 fq = (w.xz - uFlaque.xy) / uFlaque.z; L += uLueurChaude * exp(-dot(fq, fq)) * uFlaque.w;
+  vec3 c = alb * L + uLueurChaude * alb * aLueur * (.12 + .7 * uNuit);
+  vB = clamp((uBrumeZ.x - w.z) / max(.01, uBrumeZ.x - uBrumeZ.y), 0., 1.) * uBrumeZ.z;
+  vC = c;
+#ifdef CARTE
+#ifdef CARTE_XY
+  vUvC = (w.xy - uCarteRect.xy) / (uCarteRect.zw - uCarteRect.xy);
+#else
+  vUvC = (w.xz - uCarteRect.xy) / (uCarteRect.zw - uCarteRect.xy);
+#endif
+#endif
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+  const FS_LP = `
+uniform vec3 uBrume; uniform float uOpacite;
+varying vec3 vC; varying float vB;
+#ifdef CARTE
+uniform sampler2D uCarte; varying vec2 vUvC;
+#endif
+void main(){
+  vec3 c = vC;
+#ifdef CARTE
+  c *= texture2D(uCarte, vUvC).rgb;
+#endif
+  gl_FragColor = vec4(mix(c, uBrume, vB), uOpacite);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+  const cacheMatLP = {};
+  // KIT.materiauLP({ souple, double, transparent, instanceCouleur, ecrase }) → ShaderMaterial partagé
+  KIT.materiauLP = function (o) {
+    const THREE = T(); o = o || {}; const u = assurerU();
+    const cle = [o.souple || 0, o.double ? 1 : 0, o.transparent || 0, o.ecrase ? 1 : 0, o.carte ? o.carte.uuid + (o.carteAxe || '') : 0].join(':');
+    if (cacheMatLP[cle]) return cacheMatLP[cle];
+    const defines = {}; if (o.souple) defines.SOUPLE = 1; if (o.ecrase) defines.ECRASE = 1; if (o.carte) defines.CARTE = 1; if (o.carte && o.carteAxe === 'xy') defines.CARTE_XY = 1;
+    const m = new THREE.ShaderMaterial({
+      defines, vertexColors: true, side: o.double ? THREE.DoubleSide : THREE.FrontSide, fog: false, lights: false,
+      transparent: !!o.transparent, depthWrite: !o.transparent,
+      uniforms: {
+        uTemps: u.temps, uNuit: u.nuit, uVent: u.vent, uSouple: { value: o.souple || 0 },
+        uSoleilDir: u.soleilDir, uSoleil: u.soleil, uCiel: u.ciel, uSol: u.sol, uContre: u.contre, uContreDir: u.contreDir,
+        uBrume: u.brume, uBrumeZ: u.brumeZ, uLueurChaude: u.lueurChaude, uLueurs: u.lueurs, uLueursC: u.lueursC, uFlaque: u.flaque,
+        uOpacite: { value: o.transparent || 1 },
+        uCarte: { value: o.carte || null }, uCarteRect: { value: new THREE.Vector4(...(o.carteRect || [-1, -1, 1, 1])) },
+      },
+      vertexShader: VS_LP, fragmentShader: FS_LP,
+    });
+    m.name = 'rf-lowpoly'; m.userData.lowpoly = true;
+    cacheMatLP[cle] = m; return m;
+  };
+
+  // ─── géométries à facettes (non indexées, normales plates) avec couleurs de sommets ───
+  const LP = {};
+  LP.couleur = lin;
+  // désindexe et met des normales plates (l'aspect « facettes douces » de la version reçue)
+  LP.facettes = function (g) { const h = g.index ? g.toNonIndexed() : g; h.computeVertexNormals(); if (h !== g) g.dispose(); return h; };
+  // couleurs de sommets : fn(x, y, z, nx, ny, nz, i) → [r, g, b] linéaires ; une seule couleur par face si parFace
+  LP.colorer = function (g, fn, parFace) {
+    const THREE = T(); const p = g.attributes.position, n = g.attributes.normal; const c = new Float32Array(p.count * 3);
+    if (parFace && !g.index) {
+      for (let f = 0; f < p.count; f += 3) {
+        const x = (p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3, y = (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3, z = (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3;
+        const v = fn(x, y, z, n ? n.getX(f) : 0, n ? n.getY(f) : 1, n ? n.getZ(f) : 0, f);
+        for (let k = 0; k < 3; k++) { c[(f + k) * 3] = v[0]; c[(f + k) * 3 + 1] = v[1]; c[(f + k) * 3 + 2] = v[2]; }
+      }
+    } else for (let i = 0; i < p.count; i++) { const v = fn(p.getX(i), p.getY(i), p.getZ(i), n ? n.getX(i) : 0, n ? n.getY(i) : 1, n ? n.getZ(i) : 0, i); c[i * 3] = v[0]; c[i * 3 + 1] = v[1]; c[i * 3 + 2] = v[2]; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+  };
+  // lueur intérieure (aLueur 0..1) : fn(x, y, z) → k
+  LP.lueur = function (g, fn) { const THREE = T(); const p = g.attributes.position; const a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = fn(p.getX(i), p.getY(i), p.getZ(i)); g.setAttribute('aLueur', new THREE.BufferAttribute(a, 1)); return g; };
+  // attribut aLueur nul s'il manque (sinon l'attribut désactivé garde une valeur quelconque du pilote)
+  LP.sansLueur = function (g) { if (!g.attributes.aLueur) { const THREE = T(); g.setAttribute('aLueur', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); } return g; };
+  // prisme (cylindre à facettes) de r0 (bas) à r1 (haut), base à y = 0
+  LP.prisme = function (r0, r1, h, cotes, o) { const THREE = T(); o = o || {}; const g = new THREE.CylinderGeometry(r1, r0, h, cotes || 6, o.etages || 1, !!o.ouvert); g.translate(0, h / 2, 0); return LP.facettes(g); };
+  // galet : icosaèdre bosselé (niveau 1 = 80 faces), aplati à la base
+  LP.galet = function (graine, sx, sy, sz, niveau, bosse) {
+    const THREE = T(); const r = alea(graine ?? 5); const g = new THREE.IcosahedronGeometry(1, niveau ?? 1); const p = g.attributes.position; const off = r() * 50;
+    const cache = new Map();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const cle = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+      let k = cache.get(cle); if (k === undefined) { k = 1 + bruit3(x * 1.3 + off, y * 1.3, z * 1.3) * (bosse ?? .22); cache.set(cle, k); }
+      p.setXYZ(i, x * k * (sx ?? 1), Math.max(y * k, -.35) * (sy ?? 1), z * k * (sz ?? 1));
+    }
+    return LP.facettes(g);
+  };
+  LP.tore = function (R, r, segR, segT) { const THREE = T(); const g = new THREE.TorusGeometry(R, r, segT || 6, segR || 12); g.rotateX(-Math.PI / 2); return LP.facettes(g); };
+  // tour (révolution) d'un profil [[r, y], …] de bas en haut
+  LP.tour = function (profil, cotes) { const THREE = T(); const g = new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), cotes || 10); return LP.facettes(g); };
+  // brin : lame effilée (3 triangles) de longueur L, largeur l, courbée vers +x
+  LP.lame = function (L, l, courbe) {
+    const THREE = T(); const c = courbe ?? .25; const pts = [[-l / 2, 0, 0], [l / 2, 0, 0], [-l * .32 + c * .35 * L, L * .55, 0], [l * .32 + c * .35 * L, L * .55, 0], [c * L, L, 0]];
+    const pos = []; const tri = (a, b, d) => pos.push(...pts[a], ...pts[b], ...pts[d]); tri(0, 1, 2); tri(1, 3, 2); tri(2, 3, 4);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, .6, .8);   // éclairée comme une surface tournée vers la caméra
+    return g;
+  };
+  // normales lissées par position partagée (géométrie non indexée) : « low poly doux » ; k ∈ [0,1] mélange plat → lisse
+  LP.lisser = function (g, k) {
+    k = k ?? 1; const p = g.attributes.position; if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.normal; const acc = new Map(); const cle = (i) => `${Math.round(p.getX(i) * 1e3)},${Math.round(p.getY(i) * 1e3)},${Math.round(p.getZ(i) * 1e3)}`;
+    for (let i = 0; i < p.count; i++) { const c = cle(i); let a = acc.get(c); if (!a) acc.set(c, (a = [0, 0, 0])); a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); }
+    for (let i = 0; i < p.count; i++) { const a = acc.get(cle(i)); const L = Math.hypot(a[0], a[1], a[2]) || 1; let x = mix(n.getX(i), a[0] / L, k), y = mix(n.getY(i), a[1] / L, k), z = mix(n.getZ(i), a[2] / L, k); const M = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / M, y / M, z / M); }
+    n.needsUpdate = true; return g;
+  };
+  // terrasses : rabat une partie des hauteurs sur des paliers (corniches de grès)
+  LP.terrasses = function (g, pas, k, y0) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) - (y0 || 0); const q = Math.round(y / pas) * pas; p.setY(i, (y0 || 0) + mix(y, q, k)); } g.computeVertexNormals(); return g; };
+  KIT.lp = LP;
+
+  // ─── lots : tout ce qui est statique sous le matériau commun → un seul maillage ───
+  KIT.lot = function (nom) {
+    const THREE = T(); const liste = [];
+    return {
+      liste,
+      ajouter(g, m) { if (!g) return; let h = m ? g.clone().applyMatrix4(m) : g; if (h.index) h = h.toNonIndexed(); liste.push(h); return h; },
+      maillage(mat) {
+        const noms = ['position', 'normal', 'color', 'aLueur']; const taille = { position: 3, normal: 3, color: 3, aLueur: 1 };
+        let nv = 0; for (const g of liste) nv += g.attributes.position.count;
+        const out = {}; for (const n of noms) out[n] = new Float32Array(nv * taille[n]); out.color.fill(1);
+        let o = 0;
+        for (const g of liste) { const c = g.attributes.position.count; for (const n of noms) { const a = g.attributes[n]; if (a) out[n].set(a.array.subarray(0, c * taille[n]), o * taille[n]); else if (n === 'color') out[n].fill(1, o * 3, (o + c) * 3); } o += c; }
+        const geo = new THREE.BufferGeometry(); for (const n of noms) geo.setAttribute(n, new THREE.BufferAttribute(out[n], taille[n]));
+        geo.computeBoundingSphere(); for (const g of liste) g.dispose(); liste.length = 0;
+        const mesh = new THREE.Mesh(geo, mat || KIT.materiauLP()); mesh.name = nom || 'lot'; mesh.matrixAutoUpdate = false; return mesh;
+      },
+    };
+  };
+  // InstancedMesh au matériau commun ; couleurs: [[r,g,b]] linéaires par instance
+  KIT.instancesLP = function (geo, matrices, o) {
+    const THREE = T(); o = o || {};
+    LP.sansLueur(geo); const im = new THREE.InstancedMesh(geo, o.materiau || KIT.materiauLP({ souple: o.souple, double: o.double }), Math.max(1, matrices.length));
+    matrices.forEach((m, i) => im.setMatrixAt(i, m)); im.count = matrices.length; im.instanceMatrix.needsUpdate = true;
+    if (o.couleurs) { const c = new THREE.Color(); o.couleurs.forEach((v, i) => im.setColorAt(i, c.setRGB(v[0], v[1], v[2], THREE.LinearSRGBColorSpace))); if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    im.computeBoundingSphere(); im.name = o.nom || 'instances'; return im;
+  };
+
+  // ─── toile peinte : plan plein écran qui se cale seul sur la caméra (orthographique ou perspective) ───
+  /* o = { peindre(ctx, w, h, r) (repère : ctx en pixels), px: [w, h] du canevas, largeur, hauteur (unités de vue couvertes),
+         decalage: [dx, dy] (centre de la peinture par rapport au centre de la vue de référence), reference: { cible, elevation, azimut },
+         parallaxe: [px, py] (0 = collée à l'écran comme un ciel infini, 1 = posée dans le monde), nuit: { teinte, etoiles } } */
+  KIT.creerToile = function (o) {
+    const THREE = T(); o = o || {}; const [W, H] = o.px || [1024, 512];
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d', { alpha: false });
+    if (o.peindre) o.peindre(ctx, W, H, alea(o.graine ?? 11));
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const ref = o.reference || { cible: { x: 0, y: 0, z: 0 }, elevation: .46 };
+    const el = ref.elevation ?? .46, ce = Math.cos(el), se = Math.sin(el);
+    const U = {
+      uArt: { value: tex }, uNuit: KIT.u.nuit, uTemps: KIT.u.temps,
+      uProjInv: { value: new THREE.Matrix4() }, uCamM: { value: new THREE.Matrix4() },
+      uRef: { value: new THREE.Vector2(ref.cible.x, ref.cible.y * ce - ref.cible.z * se) },
+      uPar: { value: new THREE.Vector2(...(o.parallaxe || [.25, .25])) },
+      uTaille: { value: new THREE.Vector2(o.largeur || 16, o.hauteur || 8) }, uDecal: { value: new THREE.Vector2(...(o.decalage || [0, 0])) },
+      uNuitTeinte: { value: new THREE.Color(...((o.nuit && o.nuit.teinte) || [.16, .2, .36])) }, uEtoiles: { value: o.nuit && o.nuit.etoiles ? 1 : 0 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: U, depthTest: true, depthWrite: false, fog: false,
+      vertexShader: `uniform mat4 uProjInv, uCamM; uniform vec2 uRef, uPar, uTaille, uDecal; varying vec2 vUv; varying vec2 vP;
+void main(){
+  vec2 ndc = position.xy;
+  vec4 a = uProjInv * vec4(ndc, -1., 1.); a /= a.w; vec4 b = uProjInv * vec4(ndc, 1., 1.); b /= b.w;
+  vec3 dir = b.xyz - a.xyz; float t = (-14. - a.z) / (abs(dir.z) > 1e-5 ? dir.z : -1.); vec3 q = a.xyz + dir * max(t, 0.);
+  vec3 cr = uCamM[0].xyz, cu = uCamM[1].xyz, cp = uCamM[3].xyz;
+  vec2 c = vec2(dot(cp, cr), dot(cp, cu)) - uRef;
+  vP = c * uPar + q.xy - uDecal;
+  vUv = vP / uTaille + .5;
+  gl_Position = vec4(ndc, .99999, 1.);
+}`,
+      fragmentShader: `uniform sampler2D uArt; uniform float uNuit, uTemps, uEtoiles; uniform vec3 uNuitTeinte; varying vec2 vUv; varying vec2 vP;
+float h21(vec2 p){ return fract(sin(dot(p, vec2(41.7, 289.1))) * 43758.5453); }
+void main(){
+  vec3 c = texture2D(uArt, clamp(vUv, vec2(.001), vec2(.999))).rgb;
+  if (uNuit > .001) {
+    float l = dot(c, vec3(.3, .55, .15));
+    vec3 n = uNuitTeinte * (.25 + 1.1 * l) + vec3(.9, .55, .25) * pow(max(c.r - .82, 0.) * 5., 2.) * .25;
+    if (uEtoiles > .5) { vec2 cell = floor(vP * 9.); float s = h21(cell); vec2 f = fract(vP * 9.) - .5;
+      n += vec3(.85, .9, 1.) * step(.985, s) * smoothstep(.22, 0., length(f)) * smoothstep(.45, .8, vUv.y) * (.6 + .4 * sin(uTemps * 2. + s * 40.)); }
+    c = mix(c, n, uNuit);
+  }
+  gl_FragColor = vec4(c, 1.);
+  #include <colorspace_fragment>
+}`,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); mesh.frustumCulled = false; mesh.renderOrder = 1000; mesh.name = 'toile';   // opaque, dessinée en dernier tout au fond : les pixels cachés sont rejetés par la profondeur
+    mesh.onBeforeRender = (r, s, cam) => { cam.updateMatrixWorld(); U.uProjInv.value.copy(cam.projectionMatrixInverse); U.uCamM.value.copy(cam.matrixWorld); };
+    return { mesh, texture: tex, canevas: cv, uniformes: U, detruire() { tex.dispose(); mat.dispose(); mesh.geometry.dispose(); } };
+  };
+
+  // ─── sol : grille à couleurs de sommets ───
+  KIT.creerSol = function (o) {
+    const THREE = T(); o = o || {}; const x0 = o.x0 ?? -10, x1 = o.x1 ?? 10, z0 = o.z0 ?? -8, z1 = o.z1 ?? 12, nx = o.nx || 24, nz = o.nz || 20;
+    const h = o.hauteur || (() => 0), col = o.couleur || (() => [.6, .5, .4]);
+    const g = KIT.grille(nx, nz, (u, v) => { const x = mix(x0, x1, u), z = mix(z0, z1, v); return [x + (o.jitter ? (bruit2(x * 3.1, z * 3.1)) * o.jitter : 0), h(x, z), z + (o.jitter ? bruit2(z * 3.1 + 7, x * 3.1) * o.jitter : 0)]; });
+    const f = LP.facettes(g); LP.colorer(f, (x, y, z) => col(x, z, y), !!o.parFace); LP.sansLueur(f);
+    const m = new THREE.Mesh(f, o.materiau || KIT.materiauLP()); m.name = 'sol'; return m;
+  };
+
+  // ─── fruits (même API qu'en v1) : icosaèdre niveau 1, couleur par instance, un appel de dessin ───
+  KIT.creerFruits = function (o) {
+    const THREE = T(); o = o || {}; const max = o.max || 160;
+    const g = LP.facettes(new THREE.IcosahedronGeometry(1, o.detail ?? 1)); LP.lisser(g, o.lisse ?? .85);
+    // un peu de modelé : épaule plus claire, base plus sombre, petite queue sombre en haut
+    LP.colorer(g, (x, y) => { const t = .78 + .3 * clamp(y * .5 + .5); return y > .96 ? [.3, .24, .12] : [t, t, t]; });
+    const aEcr = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); g.setAttribute('aEcrase', aEcr); LP.sansLueur(g);
+    const mat = KIT.materiauLP({ ecrase: true });
+    const mesh = new THREE.InstancedMesh(g, mat, max); mesh.count = 0; mesh.frustumCulled = false; mesh.name = 'fruits';
+    const col = new THREE.Color(); mesh.setColorAt(0, col.setRGB(1, 1, 1));
+    const etat = []; const libres = []; const m4 = new THREE.Matrix4(); const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    const vP = new THREE.Vector3(), q = new THREE.Quaternion(), eu = new THREE.Euler(), vS = new THREE.Vector3();
+    for (let i = 0; i < max; i++) mesh.setMatrixAt(i, zero);
+    const poser = (i) => {
+      const e = etat[i]; if (!e || !e.actif) mesh.setMatrixAt(i, zero); else {
+        const F = KIT.FRUITS[e.type] || KIT.FRUITS.figue; const s = F.taille * e.s;
+        m4.compose(vP.set(e.x, e.y + s * F.forme[1] * (1 - e.k * .7), e.z), q.setFromEuler(eu.set(e.rx, e.ry, e.rz || 0, 'YXZ')), vS.set(s * F.forme[0], s * F.forme[1], s * F.forme[2]));
+        mesh.setMatrixAt(i, m4);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    const R = {
+      mesh,
+      ajouter(type, x, y, z, s) {
+        const i = libres.length ? libres.pop() : etat.length; if (i >= max) return -1;
+        const F = KIT.FRUITS[type] || KIT.FRUITS.figue;
+        etat[i] = { actif: true, type, x, y, z, s: s || 1, k: 0, ry: Math.random() * 6.28, rx: (Math.random() - .5) * .5, rz: 0 };
+        const c = lin(F.couleur); mesh.setColorAt(i, col.setRGB(c[0] * 1.25, c[1] * 1.25, c[2] * 1.25, THREE.LinearSRGBColorSpace)); mesh.instanceColor.needsUpdate = true;
+        aEcr.setX(i, 0); aEcr.needsUpdate = true;
+        mesh.count = Math.max(mesh.count, i + 1); poser(i); return i;
+      },
+      placer(i, x, y, z, ry, rx, rz) { const e = etat[i]; if (!e) return; e.x = x; e.y = y; e.z = z; if (ry !== undefined) e.ry = ry; if (rx !== undefined) e.rx = rx; if (rz !== undefined) e.rz = rz; poser(i); },
+      ecraser(i, k) { const e = etat[i]; if (!e) return; e.k = clamp(k); aEcr.setX(i, e.k); aEcr.needsUpdate = true; poser(i); },
+      retirer(i) { const e = etat[i]; if (!e || !e.actif) return; e.actif = false; libres.push(i); poser(i); },
+      vider() { for (let i = 0; i < etat.length; i++) if (etat[i] && etat[i].actif) R.retirer(i); },
+      type: (i) => etat[i] && etat[i].type, etat: (i) => etat[i],
+      actifs: () => etat.reduce((n, e) => n + (e && e.actif ? 1 : 0), 0),
+    };
+    return R;
+  };
+
+  // ─── bauge (même API qu'en v1), low poly ───
+  KIT.creerBauge = function (o) {
+    const THREE = T(); o = o || {};
+    const C = o.centre || { x: 0, y: 0, z: 0 }, R = o.rayon || 1.6, prof = o.profondeur || .45, cap = o.capacite || 40;
+    const groupe = new THREE.Group(); groupe.name = 'bauge';
+    const VIS = o.visuel || 4, MV = cap * VIS, ech = o.echelleFruits || 1.35;
+    const fruits = KIT.creerFruits({ max: MV + 8 }); groupe.add(fruits.mesh);
+    const fondA = (r) => prof * Math.pow(Math.min(1, r / R), 2.2) * .95;
+    if (o.cuvette) {
+      // tour à 12 côtés : fond, paroi, bourrelet, raccord au sol
+      const sol = o.hauteur ? o.hauteur(C.x + R + .5, C.z) - C.y : prof;
+      const prof2 = [[0, 0], [R * .45, fondA(R * .45)], [R * .8, fondA(R * .8)], [R, prof * .95], [R + .08, prof + .09], [R + .14, prof + .06], [R + .24, sol - .005]];
+      const g = LP.tour(prof2, 14); g.translate(C.x, C.y, C.z); LP.lisser(g, .7);
+      { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
+      const cc = o.cuvette.couleur ? lin(o.cuvette.couleur) : lin('#b9875c');
+      LP.colorer(g, (x, y, z) => { const r = Math.hypot(x - C.x, z - C.z); const t = r < R ? .62 + .38 * (r / R) : r < R + .1 ? 1.12 : 1; return fois3(cc, t); });
+      LP.sansLueur(g); const mc = new THREE.Mesh(g, KIT.materiauLP({ double: true })); mc.name = 'cuvette'; groupe.add(mc);
+    }
+    // disque à facettes (purée, tas) : 12 côtés × 3 anneaux
+    const disque = () => { const pos = []; const NA = 12, NR = 3; for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
+      const a0 = i / NA * 6.2832, a1 = (i + 1) / NA * 6.2832, r0 = j / NR, r1 = (j + 1) / NR;
+      const P = (a, r) => [Math.cos(a) * r, (1 - r * r) * .5 + bruit2(Math.cos(a) * r * 4, Math.sin(a) * r * 4) * .15 * (1 - r), Math.sin(a) * r];
+      const A = P(a0, r0), B = P(a1, r0), Cc = P(a0, r1), D = P(a1, r1); if (j === 0) pos.push(...A, ...D, ...Cc); else pos.push(...A, ...B, ...Cc, ...B, ...D, ...Cc); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+    const gT = disque(); const baseT = gT.attributes.position.array.slice(); gT.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gT.attributes.position.count * 3).fill(1), 3));
+    const gP = disque(); gP.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gP.attributes.position.count * 3).fill(1), 3));
+    LP.sansLueur(gT); LP.sansLueur(gP); const tas = new THREE.Mesh(gT, KIT.materiauLP()); tas.visible = false; groupe.add(tas);
+    const puree = new THREE.Mesh(gP, KIT.materiauLP()); puree.visible = false; groupe.add(puree);
+    const teindre = (g, c, k) => { const a = g.attributes.color; for (let i = 0; i < a.count; i++) { const t = k * (.85 + .15 * ((i * 7) % 5) / 4); a.setXYZ(i, c[0] * t, c[1] * t, c[2] * t); } a.needsUpdate = true; };
+    const niveauY = (nv) => C.y + prof * .78 * Math.pow(clamp(nv), .8);
+    const bordA = (yL) => R * Math.pow(clamp((yL - C.y) / (prof * .95)), 1 / 2.2);
+    // éclaboussures
+    const NE = 160, eP = new Float32Array(NE * 3), eV = new Float32Array(NE * 3), eT = new Float32Array(NE), eC = new Float32Array(NE * 3);
+    const gE = new THREE.BufferGeometry(); gE.setAttribute('position', new THREE.BufferAttribute(eP, 3)); gE.setAttribute('color', new THREE.BufferAttribute(eC, 3));
+    const mE = new THREE.PointsMaterial({ size: o.tailleGouttes || .06, vertexColors: true, transparent: true, opacity: .95, depthWrite: false, sizeAttenuation: true });
+    const goutt = new THREE.Points(gE, mE); goutt.frustumCulled = false; goutt.visible = false; groupe.add(goutt); let eI = 0;
+    for (let i = 0; i < NE; i++) eP[i * 3 + 1] = -99;
+    const places = []; let rr = R + .55, anneau = 0; const pas = o.pasPlaces || .62;
+    while (places.length < (o.places || 90)) { const n = Math.max(3, Math.floor(2 * Math.PI * rr / pas)); for (let k = 0; k < n && places.length < (o.places || 90); k++) { const a = (k + anneau * .5) / n * Math.PI * 2; const x = C.x + Math.cos(a) * rr, z = C.z + Math.sin(a) * rr; places.push({ x, y: o.hauteur ? o.hauteur(x, z) : C.y + prof, z, anneau }); } rr += pas; anneau++; }
+    const cPuree = new THREE.Color(0xb83a3a);
+    const B = {
+      groupe, centre: { x: C.x, y: C.y, z: C.z }, rayon: R, fond: C.y, profondeur: prof, capacite: cap, places, niveau: 0, ecrase: 0, fruits: [],
+      couleurPuree: cPuree, types: o.types || ['figue', 'datte'], n: 0, _param: {},
+      remplir(k) { const n = Math.round(clamp(k) * cap); while (B.n < n) B.ajouter(B.types[B.n % B.types.length], true); while (B.n > n) { B.n--; for (let v = 0; v < VIS; v++) { const i = B.fruits.pop(); if (i !== undefined) fruits.retirer(i); } } B.niveau = B.n / cap; B._placer(); B._majPuree(); },
+      ajouter(type, silencieux) {
+        if (B.n >= cap) return B.n;
+        for (let v = 0; v < VIS; v++) { const q = B.fruits.length; const t = v === 0 ? type : B.types[(q * 7 + v) % B.types.length];
+          const i = fruits.ajouter(t, C.x, C.y, C.z, ech + Math.random() * .45); if (i >= 0) { B.fruits.push(i); B._param[i] = [q * 2.39996 + Math.random() * .4, Math.sqrt(Math.random())]; } }
+        B.n++; B.niveau = B.n / cap; if (!silencieux) B._placer(); B._majPuree(); return B.n;
+      },
+      dessusTas(r) { const yL = niveauY(B.niveau), rb = bordA(yL); if (r > rb || B.niveau <= 0) return null; const dome = (.06 + .14 * B.niveau) * (1 - B.ecrase * .85) * (R / 1.6); return yL + dome * (1 - (r / Math.max(rb, .01)) ** 2); },
+      _placer() {
+        const yL = niveauY(B.niveau), rb = bordA(yL);
+        if (B.niveau > .01) { const pa = gT.attributes.position; const dome = (.06 + .14 * B.niveau) * (1 - B.ecrase * .85) * (R / 1.6);
+          for (let k = 0; k < pa.count; k++) { const x = baseT[k * 3], bz = baseT[k * 3 + 2], t = Math.hypot(x, bz); pa.setXYZ(k, C.x + x * rb, yL + dome * (1 - t * t) + baseT[k * 3 + 1] * .04 * (1 - t), C.z + bz * rb); }
+          pa.needsUpdate = true; gT.computeVertexNormals(); gT.computeBoundingSphere(); tas.visible = B.ecrase < .7; } else tas.visible = false;
+        for (const i of B.fruits) { const pr = B._param[i]; if (!pr) continue; const r = pr[1] * rb * .94; const x = C.x + Math.cos(pr[0]) * r, z = C.z + Math.sin(pr[0]) * r; const y = (B.dessusTas(r) ?? (C.y + fondA(r))) - .02; fruits.placer(i, x, y, z); }
+      },
+      fondA,
+      ecraser(k) { B.ecrase = clamp(k); B.fruits.forEach((i, q) => { const seuil = (q * .618) % 1; fruits.ecraser(i, clamp((B.ecrase - seuil * .6) / .4)); }); B._placer(); B._majPuree(); },
+      vider(k) { k = clamp(k ?? 0); const n = Math.round(B.n * k); while (B.n > n) { B.n--; for (let v = 0; v < VIS; v++) { const i = B.fruits.pop(); if (i !== undefined) fruits.retirer(i); } } B.ecrase *= k; if (k <= 0) B.ecrase = 0; B.niveau = B.n / cap; B._placer(); B._majPuree(); },
+      _majPuree() {
+        if (B.fruits.length) { const c = [0, 0, 0]; for (const i of B.fruits) { const v = lin(KIT.FRUITS[fruits.type(i)]?.puree || '#b83a3a'); c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; } const k = 1 / B.fruits.length; cPuree.setRGB(c[0] * k, c[1] * k, c[2] * k, THREE.LinearSRGBColorSpace); }
+        const yP = B.niveau > .01 ? niveauY(B.niveau) + (.06 + .14 * B.niveau) * (1 - B.ecrase * .85) * .35 * (1 - B.ecrase) * (R / 1.6) + .012 : C.y + .015;
+        const r = bordA(yP) * .995;
+        puree.position.set(C.x, yP, C.z); puree.scale.set(Math.max(.05, r), .05 + .08 * B.ecrase, Math.max(.05, r));
+        const cp = [cPuree.r, cPuree.g, cPuree.b]; teindre(gP, cp, 1.15); teindre(gT, melange3(cp, lin('#8c7462'), .5), 1);
+        puree.visible = B.ecrase > .12;
+      },
+      surface(x, z) { const r = Math.hypot(x - C.x, z - C.z); if (r > R) return o.hauteur ? o.hauteur(x, z) : C.y + prof; const base = C.y + fondA(r); const t = B.dessusTas(r); return Math.max(base, t ?? base, puree.visible ? puree.position.y : base); },
+      eclabousser(x, z, force) {
+        force = force ?? 1; const n = Math.round(8 + force * 12); const c = cPuree; goutt.visible = true;
+        for (let q = 0; q < n; q++) { const i = eI++ % NE; const a = Math.random() * 6.283, v = (.8 + Math.random() * 1.6) * force * (R / 1.6 + .3);
+          eP[i * 3] = x; eP[i * 3 + 1] = B.surface(x, z) + .05; eP[i * 3 + 2] = z; eV[i * 3] = Math.cos(a) * v * .6; eV[i * 3 + 1] = 1.2 + Math.random() * 2 * force; eV[i * 3 + 2] = Math.sin(a) * v * .6; eT[i] = 1.2;
+          const t = .75 + Math.random() * .4; eC[i * 3] = c.r * t; eC[i * 3 + 1] = c.g * t; eC[i * 3 + 2] = c.b * t; }
+        gE.attributes.color.needsUpdate = true;
+      },
+      animer(dt) {
+        if (!goutt.visible) return; let actif = false;
+        for (let i = 0; i < NE; i++) { if (eT[i] <= 0) continue; actif = true; eT[i] -= dt; eV[i * 3 + 1] -= 9.8 * dt; eP[i * 3] += eV[i * 3] * dt; eP[i * 3 + 1] += eV[i * 3 + 1] * dt; eP[i * 3 + 2] += eV[i * 3 + 2] * dt; const s = B.surface(eP[i * 3], eP[i * 3 + 2]); if (eP[i * 3 + 1] < s) { eP[i * 3 + 1] = s + .005; eV[i * 3] *= .2; eV[i * 3 + 1] = 0; eV[i * 3 + 2] *= .2; } if (eT[i] <= 0) eP[i * 3 + 1] = -99; }
+        gE.attributes.position.needsUpdate = true; if (!actif) goutt.visible = false;
+      },
+      reservoir: fruits,
+    };
+    return B;
+  };
+
+  // ─── eau : surface transparente à rides de couleur (sans reflet d'environnement) ───
+  KIT.creerEau = function (o) {
+    const THREE = T(); o = o || {}; assurerU();
+    const U = { uT: KIT.u.temps, uNuit: KIT.u.nuit, uC: { value: new THREE.Color(o.couleur ?? 0x4a7a74) }, uF: { value: new THREE.Color(o.couleurFond ?? 0x8a7a5a) }, uFlux: { value: new THREE.Vector2(...(o.ecoulement || [0, 0])) }, uO: { value: o.opacite ?? .8 } };
+    const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, fog: false,
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uT, uNuit, uO; uniform vec3 uC, uF; uniform vec2 uFlux; varying vec3 vW;
+void main(){ vec2 p = vW.xz - uFlux * uT; float r = sin(p.x * 7. + sin(p.y * 5. + uT) * 1.3) * sin(p.y * 9. - uT * 1.2 + p.x * 2.);
+  vec3 c = mix(uF, uC, .7) + vec3(.16, .18, .16) * smoothstep(.55, .95, r); c *= mix(1., .3, uNuit);
+  gl_FragColor = vec4(c, uO);
+  #include <colorspace_fragment>
+}` });
+    const mesh = new THREE.Mesh(o.geometrie, m); mesh.renderOrder = 1; mesh.name = 'eau'; return mesh;
+  };
+
+  // ─── touffes : brins en lames (géométrie), instanciées, balancées au vent ───
+  KIT.creerTouffes = function (o) {
+    o = o || {}; if (o.carte) return KIT.creerTouffesV1(o);
+    const THREE = T(); const r = alea(o.graine ?? 9); const nb = o.brins || 6, H = o.hauteur || .45, L = o.largeur || .4;
+    const [c0, c1] = (o.couleurs || ['#8a6a3a', '#e8cf94']).map(lin);
+    const lot = [];
+    for (let i = 0; i < nb; i++) {
+      const a = i / nb * 6.2832 + r() * .6, h = H * (.6 + r() * .5); const g = LP.lame(h, .04 + r() * .03, (r() - .3) * .5);
+      g.rotateY(a); g.translate(Math.cos(a) * L * .12, 0, Math.sin(a) * L * .12);
+      LP.colorer(g, (x, y) => melange3(c0, c1, clamp(y / H)));
+      lot.push(g);
+    }
+    const g = KIT.fusionner(lot);
+    if (o.geometrie) return g;                                   // la touffe seule (à poser soi-même dans un lot)
+    if (o.fusion) {                                              // un seul maillage statique (un appel), teinte par touffe (p.teinte)
+      const L = KIT.lot(o.nom || 'touffes'); const base = g.index ? g.toNonIndexed() : g;
+      for (const p of o.positions || []) { const h = base.clone().applyMatrix4(KIT.matrice(p.x, p.y, p.z, p.r ?? 0, p.s ?? 1)); if (p.teinte) { const c = h.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * p.teinte[0], c.getY(i) * p.teinte[1], c.getZ(i) * p.teinte[2]); } L.ajouter(h); }
+      return L.maillage(KIT.materiauLP({ souple: o.souplesse ?? .6, double: true }));
+    }
+    const mats = (o.positions || []).map((p) => KIT.matrice(p.x, p.y, p.z, p.r ?? 0, p.s ?? 1));
+    const im = KIT.instancesLP(g, mats, { souple: o.souplesse ?? .6, double: true, nom: o.nom || 'touffes' });
+    return im;
+  };
+
+  // mesures d'un décor : triangles, appels (maillages visibles), textures
+  KIT.mesurer = function (racine) {
+    let tri = 0, appels = 0; const tex = new Set();
+    racine.traverse((ob) => {
+      if (!(ob.isMesh || ob.isPoints) || !ob.visible) return; appels++;
+      const g = ob.geometry; const n = g.index ? g.index.count : g.attributes.position.count; if (ob.isMesh) tri += n / 3 * (ob.isInstancedMesh ? ob.count : 1);
+      const u = ob.material && ob.material.uniforms; if (u) for (const k in u) if (u[k].value && u[k].value.isTexture) tex.add(u[k].value.uuid);
+      if (ob.material && ob.material.map) tex.add(ob.material.map.uuid);
+    });
+    return { triangles: Math.round(tri), appels, textures: tex.size };
+  };
+  // règle les uniformes communs depuis une ambiance (sortie de ambiance(h) avec les clés lp*)
+  KIT.reglerLumiere = function (a) {
+    const u = assurerU(); if (!a) return;
+    if (a.soleilDir) u.soleilDir.value.copy(a.soleilDir).normalize();
+    if (a.lpSoleil) u.soleil.value.copy(a.lpSoleil); if (a.lpCiel) u.ciel.value.copy(a.lpCiel); if (a.lpSol) u.sol.value.copy(a.lpSol);
+    if (a.lpContre) u.contre.value.copy(a.lpContre); if (a.lpBrume) u.brume.value.copy(a.lpBrume);
+    u.nuit.value = a.nuit || 0;
   };
 
   RF.kit = KIT;

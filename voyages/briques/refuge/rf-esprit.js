@@ -2,6 +2,7 @@
 
    RF.esprit.pas(dt, monde, decor)       besoins et humeur de chacun, écoute, choix d'activité (chacun réfléchit à son tour)
    RF.esprit.toucher(c, geste, info)     l'enfant : 'caresse' | 'chatouille' | 'appel' (info = point au sol) | 'fruit' | 'reveil'
+                                         | 'pose' (info { lacet } ou { vers }) | 'tiens' | 'tapote' | 'chatouille-vite' | 'masse' | 'retourne'
    RF.esprit.parler(monde, decor, c, acte, o)  un énoncé (o = { cible, objet, lieu, intensite }) : RF.langue.dire, puis
                                           RF.voix.jouer, puis chaque auditeur à portée passe par RF.langue.entendre et
                                           réagit à ce qu'IL a compris (rien s'il n'a pas compris)
@@ -1019,6 +1020,10 @@
         for (let i = 0; i < c._ouie.length; i++) { const h = c._ouie[i]; h.t -= dt; if (h.t <= 0) { c._ouie.splice(i--, 1); reagir(c, x, h); } }
       }
       if (c._regarde) { c._regarde.t -= dt; if (c._regarde.t <= 0) c._regarde = null; }
+      if (c._tenue > 0) {   // le doigt de l'enfant est posé sur elle : elle reste, tournée vers lui
+        c._tenue -= dt; if (c._tenue <= 0 && RF.mouvement) RF.mouvement.arreter(c);
+        formesHumeur(c, dt); continue;
+      }
       if (c._p) { formesHumeur(c, dt); continue; }   // un projet de groupe guide la créature (rf-societe)
       if (c.mitose || c.fusionEnCours) { formesHumeur(c, dt); continue; }
       const a = c._a;
@@ -1039,6 +1044,7 @@
   }
 
   // ---------- l'enfant touche ----------
+  const x_ = (c) => !c.dort;
   function toucher(c, geste, info) {
     const monde = RF.monde; if (!c || !monde) return;
     const t = c.traits || {};
@@ -1067,6 +1073,39 @@
         c.humeur.plaisir = clamp(c.humeur.plaisir + .1); c.confianceEnfant = clamp((c.confianceEnfant || .2) + .05);
         break;
       case 'reveil': if (c.dort) { c.dort = false; c._blotti = false; c._a = null; } break;
+      case 'pose': {   // le doigt se pose : elle se tourne vers lui et s'appuie (effet immédiat, pas de saut tant qu'il reste)
+        if (c.dort) { c.dort = false; c._blotti = false; c._a = null; }
+        c._tenue = .5; c._ronronT = Math.max(c._ronronT || 0, 1.2);
+        c.confianceEnfant = clamp((c.confianceEnfant || .2) + .004);
+        c.humeur.plaisir = clamp(c.humeur.plaisir + .01);
+        c._forme = Object.assign(c._forme || {}, { galette: .18 });
+        if (RF.mouvement && info) {
+          const lacet = info.lacet != null ? info.lacet : (info.vers ? Math.atan2(-(info.vers.z - c.z), info.vers.x - c.x) : null);
+          RF.mouvement.tenir(c, { x: c.x, y: c._yb != null ? c._yb : c.y, z: c.z }, lacet == null ? undefined : lacet);
+        }
+        break;
+      }
+      case 'tiens': c._tenue = .5; c._ronronT = Math.max(c._ronronT || 0, 1); break;
+      case 'tapote': {   // petit coup bref : sursaut, rebond, couinement
+        c._tenue = 0; if (RF.mouvement) RF.mouvement.arreter(c);
+        c.herisse = .5; c.humeur.eveil = clamp(c.humeur.eveil + .12);
+        c.confianceEnfant = clamp((c.confianceEnfant || .2) + .01);
+        c._ronronT = 0;
+        if (RF.mouvement) RF.mouvement.sauter(c, .18 + .08 * (t.energie ?? .5));
+        cri(monde, c, 'surprise', .55);
+        break;
+      }
+      case 'chatouille-vite':
+        c.herisse = .8; c.humeur.eveil = clamp(c.humeur.eveil + .3); c.humeur.plaisir = clamp(c.humeur.plaisir + .08);
+        c._forme = Object.assign(c._forme || {}, { tortillon: .8 }); c._rire = .9; c._ronronT = 0;
+        if (RF.mouvement && x_(c)) RF.mouvement.sauter(c, .14);
+        cri(monde, c, 'rire', .8);
+        break;
+      case 'masse': c._ronronT = 3; c.humeur.plaisir = clamp(c.humeur.plaisir + .03); c._tenue = .6; c._forme = Object.assign(c._forme || {}, { galette: .4 }); break;
+      case 'retourne':   // dessous ou flanc bas : elle se renverse et se roule
+        c._tenue = 1.4; c.roulis = 0; c._forme = Object.assign(c._forme || {}, { galette: .5, tortillon: .5 });
+        c._roule = 1.4; c._ronronT = 2; c.humeur.plaisir = clamp(c.humeur.plaisir + .06); cri(monde, c, 'rire', .5);
+        break;
       default: break;
     }
   }

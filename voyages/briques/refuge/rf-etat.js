@@ -101,10 +101,11 @@
   const AGE_A = () => (RF.societe && RF.societe.AGE_ADULTE) || 28, AGE_V = () => (RF.societe && RF.societe.AGE_ANCIEN) || 85;
   function stadeDe(age) { return age < AGE_A() ? 'juvenile' : age < AGE_V() ? 'adulte' : 'ancien'; }
   function tailleDe(c) {
+    if (c.fusion && Number.isFinite(c.fusion.taille)) return c.fusion.taille;
     const A = AGE_A();
     const croissance = c.stade === 'juvenile' ? .5 + .42 * clamp(c.age / A) : c.stade === 'ancien' ? 1.06 : .95 + .05 * clamp((c.age - A) / 10);
     const m = c.fusion ? (c.fusion.membres || []).length : 0;
-    const fus = c.fusion ? Math.min(1.7, 1 + .25 * (Math.max(2, m) - 1)) : 1;
+    const fus = c.fusion ? Math.cbrt(Math.max(2, m)) : 1;
     return croissance * fus * clamp((c.profil && c.profil.size) || 1, .72, 1.31);
   }
 
@@ -167,6 +168,8 @@
   }
 
   // ---------- mondes ----------
+  const HEURE_DOREE = .4;   // « jour doré » : l'heure à l'ouverture, toujours (la nuit se demande au bouton lune)
+  RF.HEURE_DOREE = HEURE_DOREE;
   function mondeVide(village, graine) {
     return {
       version: 4, village, graine: graine >>> 0,
@@ -223,13 +226,15 @@
     if (RF.langue && !RF.langue._bouchon && typeof RF.langue.initialiser === 'function') { try { RF.langue.initialiser(m); } catch (e) { console.error('[RF] langue.initialiser', e); } }
     if (village === 'refuge') {
       // Le refuge : Nouk et Lumi (et les créatures de l'enfant, après migration).
-      const k = Math.max(2, Math.min(12, n || 2));
+      const k = Math.max(1, Math.min(12, n || 1));
       for (let i = 0; i < k; i++) {
         const src = RF.PROFILS[ALIGNEMENT_ANCIEN[i]] || RF.PROFILS[i % RF.PROFILS.length];
         m.creatures.push(nouvelleCreature(m, { nom: NOMS_FONDATEURS[i] || src.nom, profil: src.profil, age: AGE_A() + 8 + i * 3 }));
       }
       m.familles.push({ id: 'f1', cellule: 0, membres: m.creatures.map((c) => c.id) });
       m.creatures.forEach((c) => (c.famille = 'f1'));
+      m.ouverture = { lumi: k >= 2, caresses: 0, t: 0 };   // Nouk seule au début ; Lumi arrive après quelques minutes ou de longues caresses
+      m.temps.jour = 1 + HEURE_DOREE; m.temps.heure = HEURE_DOREE; m.temps.fige = HEURE_DOREE;
     } else {
       m.coutumes = coutumesParDefaut(village);
       const peupler = RF.societe && !RF.societe._bouchon && RF.societe.peupler;
@@ -256,7 +261,7 @@
   }
 
   // ---------- racine, sérialisation ----------
-  const reglagesParDefaut = () => ({ qualite: 'auto', vitesse: 1, son: true, habitants: 24, mouvementReduit: false, realisateur: false });
+  const reglagesParDefaut = () => ({ qualite: 'auto', vitesse: 1, son: true, habitants: 24, mouvementReduit: false, realisateur: false, photoHD: false, ecranAllume: true });
   function racineVide() {
     return { format: 'refuge-vivant', version: 4, actif: null, mondes: {}, reglages: reglagesParDefaut(), enfant: { vus: {} }, cree: Date.now() };
   }
@@ -280,7 +285,12 @@
     if (Number.isInteger(r.temps.jour) && r.temps.heure) r.temps.jour += r.temps.heure; // anciennes sauvegardes à jour entier
     for (const k of ['creatures', 'familles', 'coutumes', 'decouvertes', 'chronique']) if (!Array.isArray(r[k])) r[k] = [];
     r.creatures = r.creatures.filter((c) => c && typeof c === 'object' && typeof c.id === 'string').map(preparerCreature);
-    r.chronique = r.chronique.slice(-400);
+    r.chronique = r.chronique.slice(-200);
+    if (village === 'refuge') {
+      r.ouverture = Object.assign({ lumi: r.creatures.length >= 2, caresses: 0, t: 0 }, r.ouverture || {});
+      if (r.creatures.length >= 2) r.ouverture.lumi = true;
+    }
+    if (Array.isArray(r.anciens) && r.anciens.length > 60) r.anciens = r.anciens.slice(-60);
     r.bauge = Object.assign({ fruits: 0, capacite: 24 }, r.bauge || {});
     let max = 0; for (const c of r.creatures) max = Math.max(max, parseInt(c.id.slice(1), 10) || 0);
     r.prochainId = Math.max(r.prochainId | 0, max + 1);
@@ -346,6 +356,23 @@
   etat.exporter = () => etat.serialiser();
   etat.importer = function (texte) { const o = JSON.parse(texte); etat.charger(o); etat.sauver(); return etat.racine; };
   etat.oublier = function (village) { delete etat.racine.mondes[village]; if (etat.racine.actif === village) etat.racine.actif = null; etat.sauver(); };
+
+  // Lumi arrive au refuge : elle entre par la porte et vient vers Nouk. Appelée par l'interface (caresses ou minutes écoulées).
+  etat.faireArriverLumi = function (monde, decor) {
+    monde = monde || RF.monde;
+    if (!monde || monde.village !== 'refuge' || (monde.ouverture && monde.ouverture.lumi)) return null;
+    monde.ouverture = Object.assign(monde.ouverture || { caresses: 0, t: 0 }, { lumi: true });
+    const src = RF.PROFILS[ALIGNEMENT_ANCIEN[1]];
+    const c = nouvelleCreature(monde, { nom: NOMS_FONDATEURS[1], profil: Object.assign({}, src.profil), age: AGE_A() + 11 });
+    c.famille = 'f1';
+    const fam = monde.familles.find((f) => f.id === 'f1'); if (fam) fam.membres.push(c.id);
+    const porte = decor && decor.cellules && decor.cellules[0] && decor.cellules[0].entree;
+    const b = decor && decor.bornes;
+    c.x = porte ? porte.x : b ? b.x1 : 2; c.z = porte ? porte.z + .3 : b ? b.z1 : 1.5; c.y = porte && porte.y || 0; c._place = true;
+    monde.creatures.push(c);
+    RF.emit('voyage:arrivee', { acteurs: [c.id], lieu: { x: c.x, y: c.y, z: c.z }, texte: 'Lumi arrive au refuge.' });
+    return c;
+  };
 
   etat.ouvrir = function (village, habitants, graine) {
     if (!etat.racine.mondes[village]) etat.racine.mondes[village] = nouveauMonde(village, habitants || etat.racine.reglages.habitants, graine);

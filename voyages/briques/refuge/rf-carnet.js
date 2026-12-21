@@ -3,13 +3,13 @@
    arbre des fusions et des naissances (une tresse par famille : les fils de ceux qui se sont fondus entrent, le fusionné
    au milieu, les fils de ses petits sortent), coutumes (règles et rites avec leur histoire), découvertes.
    Le carnet raconte les ÉVÈNEMENTS, jamais les mots : aucune traduction de la langue des créatures.
-   La chronique s'écrit ici, à l'écoute du bus (RF.on) ; elle est gardée dans monde.chronique (400 lignes au plus).
+   La chronique s'écrit ici, à l'écoute du bus (RF.on) ; elle est gardée dans monde.chronique (200 lignes au plus).
    RF.carnet = { ouvrir(onglet?), fermer(), estOuvert(), noter(evt) }
 */
 (function () {
   'use strict';
   const RF = window.RF;
-  const MAX = 400;
+  const MAX = 200;
 
   // ---------------------------------------------------------------- phrases de la chronique (récit simple, au passé composé)
   const N = (id) => (RF.ui ? RF.ui.nom(id) : id);

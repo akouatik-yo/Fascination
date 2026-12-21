@@ -1,8 +1,20 @@
 # Le refuge vivant (Nouk & Lumi)
 
-Un simulateur de petites boules de poils vivantes, sans yeux, sans bouche et sans membres. Elles vivent en familles dans deux villages (les grès du désert, les terriers de la forêt) et dans un coin intime, le Refuge. Elles changent de forme, s'aiment, fusionnent, donnent naissance, suivent des règles, inventent des rites, découvrent et se parlent dans leur propre langue. L'enfant regarde, écoute, caresse et donne des fruits. **Aucune traduction de la langue** : on la comprend à force d'écouter.
+Un simulateur de petites boules de poils vivantes, sans yeux, sans bouche et sans membres. Elles vivent en familles dans deux villages (les grès du désert, les terriers de la forêt) et dans un coin intime, le Refuge. Elles changent de forme, s'aiment, fusionnent, donnent naissance, suivent des règles, inventent des rites, découvrent et se parlent dans leur propre langue. On regarde, on écoute, on caresse et on donne des fruits. **Aucune traduction de la langue** : on la comprend à force d'écouter.
 
-Public : 5 à 10 ans. Tutoiement partout. Rien d'inquiétant : pas de mort, pas de prédateur, pas de bagarre. Les voyous sont des farceurs.
+Public : adultes et grands adolescents. Tutoiement, mots simples, libellés sobres (plus de formules d'enfant). Rien d'inquiétant : pas de mort, pas de prédateur, pas de bagarre. Les voyous sont des farceurs.
+
+## Ouverture, toucher, menu (v2)
+
+- **Ouverture** : pas d'accueil. L'application s'ouvre sur le coin intime (le refuge) avec **Nouk seule** et un fruit ; aucun bouton hormis la lune (en haut à droite, discrète), aucun texte. Heure : toujours le **jour doré** (`decor.heureDoree`, 0,40 par défaut) ; dans le refuge l'heure ne bouge pas (`monde.temps.fige`), la lune passe à la nuit (`decor.heureNuit`) et revient. Dans un village on ouvre aussi au jour doré, puis le temps court.
+- **Lumi arrive** (`RF.etat.faireArriverLumi`) après environ 20 s de caresses cumulées (`monde.ouverture.caresses`) ou 4 minutes (`monde.ouverture.t`). Une ancienne sauvegarde à deux créatures garde les deux.
+- **Toucher** (`rf-toucher.js`) : tout effet démarre à `pointerdown`. Doigt posé sur la créature : elle se tourne vers lui et reste (esprit `pose`, `_tenue`), le poil se couche (brosse du rendu, réflexe `appui`), ronron, 6 ms de vibration. Relevé vite : `tapote` (sursaut, rebond, couinement). Glissé lent : caresse ; vif ou aller-retour (3 inversions) : chatouille ; deux doigts : massage ; au sol : l'appel (refuge : tout de suite ; village : au relevé, sinon le glisser déplace le panorama). Un village : toucher une créature la suit.
+- **Appui long** : **2 s immobile** sur la créature (tolérance 10 px cumulés, 14 pour une souris) ; anneau fin de 0,7 s à 2 s ; vibration 18 ms ; **menu radial** (autour du doigt) : Désert / Forêt / Refuge (les deux lieux où l'on n'est pas), Carnet, Famille (dès que Lumi est là), Pelage, Réglages. On peut glisser vers une entrée puis relâcher, ou relâcher puis toucher. Se ferme en touchant ailleurs, au bouton retour, à 8 s d'inaction.
+- **Pelage** (`rf-atelier.js`) : l'atelier de la version reçue (profil de départ, motif, fourrure, robe, trois nuanciers, seconde couleur ou texture, 8 curseurs d'allure, 8 de tempérament et de voix), appliqué tout de suite à la créature.
+- **Réglages** : qualité, photo HD (4 tuiles, JPEG), garder l'écran allumé, son, plein écran, vitesse du temps, nuit/jour, habitants d'un nouveau village (10 à 24), sauvegarde, à propos.
+- **Le fruit** (`rf-jouet.js`) : celui de `decor.jouet` ; il roule sous le doigt, se lance, la créature le pousse ou le mange (esprit `fruit`, réflexe `mange`), déposé dans la coupelle il va dans la bauge ; un autre apparaît ensuite (`decor.remettreJouet()`).
+- **Plafonds de sauvegarde** : `monde.chronique` 200 lignes, `monde.anciens` 60.
+- Banc de mesure : `node banc.mjs --vp 390x844 --lieu refuge --n 1,4,12` (durée médiane d'image, appels, triangles).
 
 ## Ouvrir, assembler
 
@@ -19,7 +31,7 @@ Public : 5 à 10 ans. Tutoiement partout. Rien d'inquiétant : pas de mort, pas 
   - `--souple` signale ces problèmes sans bloquer, pour les essais.
 - `node construire.mjs --images [dossier des PNG]` réécrit `rf-images.js` depuis `images/*.webp`.
   - Il y ajoute les planches **litière** et **végétation** de la Fourmilière, lues à leur place (`../fourmiliere/images`, avec leurs rectangles) : `RF.images['fo-planche-*']` et `RF.planchesFo`. La forêt en tire sa litière au sol (feuilles, brindilles, écorce, mousse, trèfle…).
-- `node vignettes.mjs` refait les vignettes de l'accueil (`images/rf-vignette-<lieu>.webp`) à partir du rendu de la page autonome (interface cachée) ; puis `--images` et un nouvel assemblage. Sans vignette, l'accueil garde ses dessins SVG.
+- `node vignettes.mjs` : **obsolète en v2** (il n'y a plus d'accueil à vignettes) ; à supprimer avec `images/rf-vignette-*` quand `rf-images.js` quittera `index.html` (le désert et la forêt v2 ne lisent plus d'images).
   - Avec un dossier, il refait d'abord les copies WebP par `images/convertir.py` (Pillow). Les originaux ne sont jamais modifiés.
   - Tailles d'origine (textures 1024², panoramas 1536 × 1024), qualité 74, 84 pour les planches détourées.
   - `images/rf-ecorce.webp` vient de l'écorce déjà générée de la brique `feu`.
@@ -32,7 +44,11 @@ Public : 5 à 10 ans. Tutoiement partout. Rien d'inquiétant : pas de mort, pas 
 | `index.html`, `refuge.css` | coquille, styles (une seule couche), pictogrammes SVG maison (dans `rf-interface.js`) | I |
 | `rf-outils.js` | espace `RF`, maths, hasard à graine (`RF.PCG`, sfc32), grille spatiale, bus `RF.on / une / emit / off` | I |
 | `rf-etat.js` | monde sérialisable `RF.monde`, sauvegarde v4, migration `nouk-lumi` v1 à v3, palettes de pelage, liste des modules et bouchons | I |
-| `rf-interface.js` | interface enfant, boucle (pas fixe de 1/60 s), toucher (choisir, appeler, caresser, glisser, pincer), « Regarde ! », réalisateur, fiche, coin des grands, atelier des pelages, photo | I |
+| `rf-interface.js` | ouverture, boucle (pas fixe de 1/60 s), vues, « Regarde ! », réalisateur, fiche, réglages, photo, lune | I |
+| `rf-toucher.js` | toucher de la scène (effets immédiats, appui long de 2 s, anneau, menu radial) | I |
+| `rf-jouet.js` | le fruit du refuge (roule, se mange, nourrit la bauge) | I |
+| `rf-atelier.js` | atelier de pelage (entrée « Pelage » du menu) | I |
+| `banc.mjs` | banc de mesure (images, appels, triangles) | I |
 | `rf-carnet.js` | carnet : chronique illustrée (écrite depuis le bus), arbre des fusions en tresses, coutumes en images, trouvailles | I |
 | `rf-images.js` | images générées en URL data (`RF.images`, même objet que `window.RF_IMAGES`), produit par `construire.mjs --images` | I |
 | `rf-rendu.js` | moteur three.js : caméras (6 plans), lumière commune, ombres, AgX, coupe, silhouettes, sélection, qualité automatique | R |
@@ -75,7 +91,7 @@ Chaque fichier commence par son contrat détaillé. Les principaux :
 ## Sauvegarde
 
 - `localStorage['refuge-vivant.v4']`, enregistrée toutes les 15 s, à la mise en arrière-plan et à la fermeture.
-- Export et import en fichier JSON depuis le coin des grands.
+- Export et import en fichier JSON depuis les réglages.
 - Migration : l'ancienne clé `nouk-lumi.branches.v3` (formats v1 à v3) est lue une fois. Les créatures de l'enfant deviennent les habitants du Refuge et gardent leur pelage. Une créature dont l'ancien nom était homonyme d'une société s'appelle désormais « Sirocco ».
 
 ## Ce qui reste fragile

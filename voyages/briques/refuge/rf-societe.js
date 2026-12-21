@@ -45,7 +45,7 @@
     const direct = !RF.carnet || monde._muet || monde !== RF.monde;
     if (direct) {
       monde.chronique.push({ jour: Math.floor(monde.temps.jour), heure: Math.round(((monde.temps.heure ?? monde.temps.jour % 1)) * 100) / 100, type, acteurs: e.acteurs, texte });
-      if (monde.chronique.length > 400) monde.chronique.splice(0, monde.chronique.length - 400);
+      if (monde.chronique.length > 200) monde.chronique.splice(0, monde.chronique.length - 200);
     }
     if (!monde._muet && (monde === RF.monde || !RF.etat || !RF.etat.racine || !RF.etat.racine.actif)) emettre(type, e);
     return e;
@@ -952,7 +952,7 @@
     for (const c of l) { const r = monde.lignee[c.id]; if (r) r.devenu = f.id; }
     monde.anciens = monde.anciens || [];
     for (const c of l) monde.anciens.push({ id: c.id, nom: c.nom, profil: c.profil, devenu: f.id, generation: c.generation || 0 });
-    if (monde.anciens.length > 300) monde.anciens.splice(0, monde.anciens.length - 300);
+    if (monde.anciens.length > 60) monde.anciens.splice(0, monde.anciens.length - 60);
     monde.lignee[f.id].fusion = l.map((c) => c.id); monde.lignee[f.id].generation = f.generation;
     // remplacement dans la liste (le rendu voit N créatures disparaître et une plus grosse apparaître à leur centre)
     for (const c of l) { c.fusionEnCours = null; c._p = null; c._absent = true; }
@@ -1000,6 +1000,7 @@
       b._p = { type: 'naissant' };
       monde.creatures.push(b); bebes.push(b);
     }
+    if (f.fusion) { const v = Math.pow(f.fusion.taille || f.taille || 1, 3) - bebes.reduce((s, b) => s + Math.pow(b.taille || .5, 3), 0); f.fusion.taille = Math.max(1, Math.cbrt(v)); f.taille = f.fusion.taille; }
     return bebes;
   }
   function naissance(monde, f, bebes) {

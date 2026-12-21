@@ -902,118 +902,426 @@
 
   RF.decors.desert = { creer, nom: 'Le village des grès', ZC };
 
-  // ═════════ Le refuge : le coin intime ═════════
-  // Une grotte de grès chaude et douce : un grand nid tressé garni de duvet, un tapis de fibres, des pierres chaudes qui
-  // luisent dans de petites niches (plus fort la nuit), des bouquets d'herbes sèches, des palmes posées contre la paroi,
-  // une vasque où l'eau goutte, une coupelle de fruits. La lumière vient d'en haut à gauche, comme un rayon par une fente.
-  function creerRefuge(THREE, KIT, graine) {
-    KIT = KIT && KIT.materiau ? KIT : RF.kit; KIT.init(THREE); textures(KIT);
-    const r = KIT.alea(graine ?? 3); const racine = new THREE.Group(); racine.name = 'refuge'; const jetables = [];
-    const ajouter = (m, nom) => { if (nom) m.name = nom; racine.add(m); return m; };
-    const NID = { x: 0, z: -.35, r: 1.05 };
-    const hauteur = (x, z) => { const d = Math.hypot(x - NID.x, z - NID.z); return .025 * KIT.fbm2(x * .9, z * .9, 2) + (d < NID.r * .8 ? -.05 * (1 - (d / (NID.r * .8)) ** 2) : 0); };
-    // ─ la grotte : une coquille de grès creusée, avec trois petites niches dans la paroi
-    const strG = { couleurs: ['#ffffff', '#f8dcc4', '#e6ae8a', '#fff2e0'], periode: .45, inclinaison: [.03, .04], force: .32, ondulation: .25 };
-    const matRoche = KIT.materiau({ texture: 'rf-gres-alveoles', echelle: 1.5, strates: strG, teinte: '#fff2e4', normaleForce: 1.2, dessus: { texture: 'rf-litiere-nid', echelle: 1.2, seuil: .8, douceur: .1, bruit: .2, teinte: '#fff0d4' }, interieur: { couleur: '#ffb27a', jour: .22, nuit: .5 } });
-    const PETITES = [[-1.65, .95, -2.05, .42, .3], [1.55, 1.15, -2.0, .4, .3], [.35, 1.75, -2.25, .32, .24]];
-    const fG = (x, y, z) => {
-      let d = KIT.sd.ellipsoide(x, y - .9, z + 2.1, 4.4, 3.4, 2.7) + KIT.fbm3(x * .8, y * .8, z * .8, 3) * .28;
-      let creux = KIT.sd.ellipsoide(x, y - .15, z + .25, 2.9, 2.5, 2.45) + KIT.fbm3(x * 1.4 + 3, y * 1.4, z * 1.4, 2) * .12;
-      for (const [px, py, pz, rx, ry] of PETITES) creux = KIT.sd.umin(creux, KIT.sd.ellipsoide(x - px, y - py, z - pz, rx, ry, .45), .08);
-      d = Math.max(d, -creux); return Math.max(d, -.12 - y);
-    };
-    const ga = KIT.mailler(fG, [-4.6, -.25, -5], [4.6, 4.4, 1.6], .11, { inverse: true, aoPortee: .8, aoForce: 1.6,
-      couleur: (x, y, z, nx, ny, nz, ao) => { const t = (.35 + .65 * ao) * (1 - lisse(.1, -.8, ny) * .35) * (1 - lisse(2.4, 3.6, y) * .3); return [Math.min(1, t * 1.05), t * .95, t * .85]; } });
-    const ma = ajouter(new THREE.Mesh(ga, matRoche), 'grotte'); ma.castShadow = false; ma.receiveShadow = true;   // la voûte ne fait pas d'ombre sur le nid : le rayon de lumière y entre toujours
-    // ─ le sol : sable doux, tapis de fibres sous le nid, qui s'assombrit vers les bords
-    const matSol = KIT.materiau({ texture: 'rf-sable-sol', echelle: 2.6, normaleForce: .6, melange: { texture: 'rf-litiere-nid', echelle: 1.0, rugosite: 1, teinte: '#f8e6c6' }, rugosite: .97 });
-    const g = KIT.grille(90, 90, (u, v) => { const x = (u - .5) * 14, z = (v - .5) * 14; return [x, hauteur(x, z), z]; });
-    const p = g.attributes.position, mel = new Float32Array(p.count); for (let i = 0; i < p.count; i++) mel[i] = lisse(3.0, 1.3, Math.hypot(p.getX(i) - NID.x, (p.getZ(i) - NID.z) * 1.15) + KIT.fbm2(p.getX(i) * 1.6, p.getZ(i) * 1.6, 2) * .7);
-    g.setAttribute('aMelange', new THREE.BufferAttribute(mel, 1));
-    KIT.teinter(g, (x, y, z) => { const t = .5 + .5 * lisse(6.5, 1.8, Math.hypot(x, z - .3)); return [t, t * .96, t * .9]; });
-    ajouter(new THREE.Mesh(g, matSol), 'sol').receiveShadow = true;
-    // ─ le nid : trois brins tressés en couronne, un duvet bombé au milieu
-    const matNid = KIT.materiau({ texture: 'rf-litiere-nid', echelle: .8, rugosite: 1, teinte: '#ffe6b4', interieur: { couleur: '#ffc890', jour: .18, nuit: .4 } });
-    const gNid = [];
-    for (let b = 0; b < 3; b++) {
-      const pts = Array.from({ length: 121 }, (_, i) => { const a = i / 120 * Math.PI * 2, tw = a * 9 + b * 2.094; const rr = NID.r * (1 + KIT.bruit2(Math.cos(a) * 2, Math.sin(a) * 2) * .07) + Math.cos(tw) * .07; return { x: NID.x + Math.cos(a) * rr, y: .13 + Math.sin(tw) * .07, z: NID.z + Math.sin(a) * rr * .88 }; });
-      gNid.push(KIT.tube(pts, (q) => .1 + .02 * Math.sin(q * 71 + b), 7));
+  // ═════════ Le refuge : le coin intime (v2, low poly doux) ═════════
+  // Une alcôve creusée dans le grès, ouverte vers le spectateur (+z) : voûte en surplomb, lèvre aux arêtes adoucies et
+  // éclairées, intérieur plus chaud et plus sombre au fond. Au creux, un nid de tresses à demi enfoui dans un bourrelet de
+  // sable, du duvet, des brins épars ; un rai de soleil tombe d'une fente de la voûte sur le nid. Au premier plan, des
+  // touffes d'herbes sèches et des plantes grasses qui débordent du cadre ; une palme sèche pend de la voûte. Hors du
+  // champ serré : deux blocs de grès, la coupelle (bauge), des galets ; au loin la toile peinte (ciel doré, mesas, dunes).
+  // Composé pour le cadrage « refuge » : Nouk au centre, hauteur vue ≈ 3 (portrait 390 : Nouk ≈ 35 % de la largeur).
+  // Matériau commun du kit (KIT-LOWPOLY.md), aucune ombre portée : contacts peints dans le sable et cuits aux sommets.
+  // Échelle du monde : rayon d'une créature adulte ≈ 0,25.
+
+  // peinture du sable (canevas 1024², une texture) : fond chaud, taches douces, flaque de soleil, creux et bourrelet du nid,
+  // rides de vent, grains, ombres de contact (liste de taches { x, z, rx, rz, k }) et pied des roches (pres(x, z) < 1)
+  function peindreSable(THREE, R, pres, NID, contacts, rnd) {
+    const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d', { alpha: false });
+    const X = (x) => (x - R[0]) / (R[2] - R[0]) * N, Z = (z) => (R[3] - z) / (R[3] - R[1]) * N, S = N / (R[2] - R[0]);   // flipY : la rangée 0 est z = R[3]
+    c.fillStyle = '#ecd2a6'; c.fillRect(0, 0, N, N);
+    const tache = (x, z, rx, rz, rgb, a, a1 = 0) => { c.save(); c.translate(X(x), Z(z)); c.scale(rx * S, rz * S); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(.55, `rgba(${rgb},${a * .55})`); g.addColorStop(1, `rgba(${rgb},${a1})`); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
+    for (let i = 0; i < 30; i++) tache(R[0] + rnd() * 9, R[1] + rnd() * 9, .4 + rnd() * 1.2, .3 + rnd() * .8, rnd() < .5 ? '248,226,186' : '214,174,128', rnd() < .5 ? .5 : .3);
+    // l'ombre douce de l'alcôve sur le sable du fond, puis la flaque du rai de soleil
+    tache(0, -.9, 1.5, .75, '176,120,84', .45);
+    tache(NID.x - .12, NID.z + .35, 1.15, .8, '255,238,200', .9);
+    tache(NID.x - .05, NID.z + .28, .55, .4, '255,248,226', .7);
+    // pied des roches
+    const im = c.getImageData(0, 0, N, N), d = im.data;
+    for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) {
+      const x = R[0] + (i + 1) / N * (R[2] - R[0]), z = R[3] - (j + 1) / N * (R[3] - R[1]); const p = pres(x, z); if (p > 1.3) continue;
+      const k = 1 - .3 * (1 - Math.min(1, Math.max(0, (p - .88) / .4))) ** 1.7;
+      for (const o of [0, 4, N * 4, N * 4 + 4]) { const q = (j * N + i) * 4 + o; d[q] *= k; d[q + 1] *= k * .96; d[q + 2] *= k * .9; }
     }
-    { const NA = 40, NR = 8, pos = [], idx = []; for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) { const a = i / NA * Math.PI * 2, t = j / NR; pos.push(NID.x + Math.cos(a) * t * NID.r * .95, .05 + .1 * (1 - t * t) + KIT.bruit2(Math.cos(a) * t * 4, Math.sin(a) * t * 4) * .02, NID.z + Math.sin(a) * t * NID.r * .84); }
-      for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a0 = j * (NA + 1) + i, b0 = a0 + 1, c0 = a0 + NA + 1, d0 = c0 + 1; idx.push(a0, b0, c0, b0, d0, c0); }
-      const gd = new THREE.BufferGeometry(); gd.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gd.setIndex(idx); gd.computeVertexNormals(); gNid.push(gd); }
-    const gN = KIT.fusionner(gNid); KIT.teinter(gN, (x, y) => { const t = .72 + .28 * clamp(y / .22); return [t, t, t]; });
-    const mn = ajouter(new THREE.Mesh(gN, matNid), 'nid'); mn.castShadow = true; mn.receiveShadow = true;
-    // ─ pierres chaudes : elles gardent la chaleur du jour et luisent doucement (plus fort la nuit)
-    const matChaud = new THREE.MeshStandardMaterial({ color: 0xd08048, roughness: .55, emissive: 0xff8a3a, emissiveIntensity: .35 }); jetables.push(matChaud);
-    const gPc = KIT.rocher({ graine: 77, sx: 1, sy: .7, sz: .85, rugosite: .12, facettes: 3, niveau: 2 }); const lPc = [];
-    for (const [px, py, pz] of PETITES) for (let q = 0; q < 3; q++) lPc.push(KIT.matrice(px + (q - 1) * .13, py - .27, pz + .12 + (q % 2) * .06, r() * 6, .07 + r() * .03));
-    for (let q = 0; q < 5; q++) { const a = 2.2 + q * .55; lPc.push(KIT.matrice(NID.x + Math.cos(a) * 1.45, .02, NID.z + Math.sin(a) * 1.25, r() * 6, .08 + r() * .04)); }
-    const mPc = ajouter(KIT.instances(gPc, matChaud, lPc, { ombre: false }), 'pierres-chaudes');
-    // ─ cailloux, bouquets d'herbes sèches, fleurs de sable
-    const gC = KIT.rocher({ graine: 5, sx: 1, sy: .6, sz: .85, rugosite: .15, facettes: 3, niveau: 1 }); const lc = [];
-    for (let q = 0; q < 46; q++) { const a = r() * 6.28, d = r.entre(1.9, 5.5); const x = Math.cos(a) * d, z = Math.sin(a) * d; const sc = r.entre(.04, .14); lc.push(KIT.matrice(x, hauteur(x, z) - sc * .2, z, r() * 6.28, sc, sc * r.entre(.6, 1))); }
-    ajouter(KIT.instances(gC, matRoche, lc, { ombre: false }), 'cailloux');
-    const cH = KIT.carteBrins({ brins: 40, couleurs: ['#a88a54', '#f2dca4'], largeur: 2.4, courbure: .7, epis: '#e8c27a', graine: 21 });
-    const ph = []; for (let q = 0; q < 26; q++) { const a = Math.PI * (1.1 + r() * .8), d = r.entre(2.1, 2.7); const x = Math.cos(a) * d * 1.05, z = -.25 + Math.sin(a) * d * .8; ph.push({ x, y: hauteur(x, z) - .02, z, s: r.entre(.8, 1.4), r: r() * 6.28 }); }
-    for (let q = 0; q < 18; q++) { const a = r() * 6.28, d = r.entre(3, 6); const x = Math.cos(a) * d, z = Math.sin(a) * d + 1; if (z < -.8) continue; ph.push({ x, y: hauteur(x, z) - .02, z, s: r.entre(.6, 1.1), r: r() * 6.28 }); }
-    ajouter(KIT.creerTouffes({ carte: cH, positions: ph, largeur: .75, hauteur: .6, souplesse: .5, nom: 'herbes-seches' }));
-    // ─ palmes posées contre la paroi, de chaque côté
-    { const tPal = cartePalme(THREE); const matP = KIT.materiauVegetal({ carte: tPal, souplesse: .02, translucide: .5, alphaTest: .4 }); jetables.push(matP); const gp = [];
-      for (const [x0, z0, phi, L] of [[-2.35, -1.2, 2.2, 1.9], [-2.0, -1.55, 1.9, 1.6], [2.3, -1.25, .95, 1.9], [2.05, -1.6, 1.2, 1.5]]) {
-        const pos = [], uv = [], idx = []; const n = 10; let px = x0, py = .02, pz = z0, e = 1.25;
-        for (let i = 0; i <= n; i++) { const f = i / n, w = .5 * Math.sin(Math.PI * Math.min(1, f * 1.1 + .05)); const sx = -Math.sin(phi), sz = Math.cos(phi);
-          for (const sg of [-1, 0, 1]) { pos.push(px + sx * w * sg, py + Math.abs(sg) * w * .25, pz + sz * w * sg); uv.push(.5 + sg * .5, f); }
-          px += Math.cos(e) * Math.cos(phi) * L / n; py += Math.sin(e) * L / n; pz += Math.cos(e) * Math.sin(phi) * L / n; e -= .09; }
-        for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) { const a = i * 3 + c; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
-        const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); gp.push(gg); }
-      const mp = ajouter(new THREE.Mesh(KIT.fusionner(gp), matP), 'palmes'); mp.castShadow = true; }
-    // ─ la vasque : un creux de pierre où l'eau goutte de la paroi
-    const VA = { x: -1.75, z: .55 };
-    { const gv = KIT.tube(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283; return { x: VA.x + Math.cos(a) * .42, y: .05, z: VA.z + Math.sin(a) * .36 }; }), (q) => .08 + .02 * Math.sin(q * 23), 7);
-      ajouter(new THREE.Mesh(gv, matRoche), 'vasque').castShadow = true;
-      const ge = new THREE.CircleGeometry(1, 28); ge.rotateX(-Math.PI / 2); ge.scale(.4, 1, .34); ge.translate(VA.x, .07, VA.z);
-      ajouter(KIT.creerEau({ geometrie: ge, couleur: 0x4a6a68, couleurFond: 0x8a6a4a, opacite: .75 }), 'eau'); }
-    const gouttes = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshStandardMaterial({ color: 0xbcd8e0, roughness: .05, transparent: true, opacity: .8 })); ajouter(gouttes, 'goutte');
-    // ─ fruits : dattes dans les niches, coupelle au bord du tapis
-    const fruits = KIT.creerFruits({ max: 80, detail: 2 }); ajouter(fruits.mesh, 'fruits');
-    for (const [px, py, pz] of PETITES.slice(0, 2)) for (let q = 0; q < 4; q++) fruits.ajouter(q % 2 ? 'datte' : 'figue', px + (q - 1.5) * .09 + .15, py - .28, pz + .02, 1.3);
-    const matArg = KIT.materiau({ texture: 'rf-argile-craquelee', echelle: .9, rugosite: .85, teinte: '#f0d4c0' }); jetables.push(matArg);
-    const bauge = KIT.creerBauge({ centre: { x: 1.85, y: .02, z: .85 }, rayon: .45, profondeur: .14, capacite: 10, types: ['datte', 'figue'], hauteur, places: 12, visuel: 3, cuvette: { materiau: matArg } });
-    ajouter(bauge.groupe, 'coupelle'); bauge.groupe.userData.bauge = true; bauge.remplir(.6);
-    const ciel = KIT.creerCiel({}); ajouter(ciel.mesh);
-    // places sur le nid, petit graphe
-    const places = []; for (let q = 0; q < 8; q++) { const a = q / 8 * 6.283; places.push({ x: NID.x + Math.cos(a) * .55, y: .12, z: NID.z + Math.sin(a) * .45 }); } places.push({ x: NID.x, y: .14, z: NID.z });
-    const nav = KIT.creerGraphe(); const c0 = nav.point({ x: 0, y: .02, z: 1.0 }, 'porte');
-    const anneau = []; for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283 + .3; const x = Math.cos(a) * 2.2, z = .5 + Math.sin(a) * 1.5; anneau.push(nav.point({ x, y: hauteur(x, z), z }, 'sol')); }
-    anneau.forEach((id, q) => { nav.relier(id, anneau[(q + 1) % 6], 'walk'); if (q % 2 === 0) nav.relier(id, c0, 'walk'); });
+    c.putImageData(im, 0, 0);
+    // rides de vent, plus marquées loin du nid
+    c.lineCap = 'round';
+    for (let i = 0; i < 700; i++) {
+      const x = rnd() * N, y = rnd() * N, L = 14 + rnd() * 44, a = -.2 + (rnd() - .5) * .35, w = 1 + rnd() * 2; const dx = Math.cos(a) * L, dy = Math.sin(a) * L, bend = (rnd() - .5) * 14;
+      c.strokeStyle = 'rgba(255,244,218,.24)'; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + dx / 2, y + dy / 2 + bend, x + dx, y + dy); c.stroke();
+      c.strokeStyle = 'rgba(170,122,82,.14)'; c.lineWidth = w * .8; c.beginPath(); c.moveTo(x, y + w * 1.6); c.quadraticCurveTo(x + dx / 2, y + dy / 2 + bend + w * 1.6, x + dx, y + dy + w * 1.6); c.stroke();
+    }
+    // le nid : creux plus sombre au centre, bourrelet clair autour, ombre de la tresse
+    tache(NID.x, NID.z, NID.r * .95, NID.r * .85, '150,98,62', .45);
+    c.save(); c.translate(X(NID.x), Z(NID.z)); c.scale(1, .88);
+    for (const [rr, w, col] of [[NID.r + .02, .07, 'rgba(120,76,48,.45)'], [NID.r + .14, .11, 'rgba(255,240,210,.4)'], [NID.r + .26, .1, 'rgba(200,150,104,.12)']]) { c.strokeStyle = col; c.lineWidth = w * S; c.beginPath(); c.arc(0, 0, rr * S, 0, 6.283); c.stroke(); }
+    c.restore();
+    // ombres de contact des objets (galets, plantes, coupelle)
+    for (const t of contacts) tache(t.x + .02, t.z + .015, t.rx, t.rz, '110,70,44', t.k);
+    // grains et petits débris
+    for (let i = 0; i < 6400; i++) { c.fillStyle = rnd() < .5 ? `rgba(150,108,72,${.12 + rnd() * .2})` : `rgba(255,248,230,${.2 + rnd() * .3})`; const s = .8 + rnd() * 2; c.fillRect(rnd() * N, rnd() * N, s, s); }
+    for (let i = 0; i < 140; i++) { const x = rnd() * N, y = rnd() * N, s = 2 + rnd() * 5; c.fillStyle = 'rgba(120,80,50,.25)'; c.beginPath(); c.ellipse(x + s * .4, y + s * .4, s, s * .6, 0, 0, 6.283); c.fill(); c.fillStyle = rnd() < .5 ? 'rgba(170,140,110,.7)' : 'rgba(210,186,156,.7)'; c.beginPath(); c.ellipse(x, y, s, s * .7, rnd() * 3, 0, 6.283); c.fill(); c.fillStyle = 'rgba(255,250,235,.45)'; c.beginPath(); c.ellipse(x - s * .25, y - s * .25, s * .4, s * .3, 0, 0, 6.283); c.fill(); }
+    // bords fondus dans la couleur de fond (la carte est étirée au-delà de son rectangle)
+    for (const [x0, y0, x1, y1] of [[0, 0, 60, 0], [N, 0, N - 60, 0], [0, 0, 0, 60], [0, N, 0, N - 60]]) { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(236,210,166,1)'); g.addColorStop(1, 'rgba(236,210,166,0)'); c.fillStyle = g; c.fillRect(0, 0, N, N); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;   // sans mipmaps ni anisotropie : moins cher, la carte est vue à peu près à sa taille
+  }
+  // peinture du grès (canevas 1024 × 512, projetée de face, plan xy) : strates horizontales d'épaisseurs inégales aux
+  // bords ondulés, fines lignes sombres entre les bancs, litages obliques, coulures verticales, mouchetures claires
+  function peindreGres(THREE, R, rnd) {
+    const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { alpha: false });
+    const Y = (y) => H - (y - R[1]) / (R[3] - R[1]) * H;
+    const teintes = ['#f2d2b2', '#f8e2c8', '#eab894', '#f6dcc0', '#e4ad8c', '#f4d8bc', '#edc3a2', '#fae8d2', '#dea080'];
+    let y = R[1], k = 0; const bancs = [];
+    while (y < R[3]) { const e = .07 + rnd() * rnd() * .38; bancs.push([y, y + e, y > .7 && rnd() < .85 ? (rnd() < .5 ? '#f8e6ce' : '#f2dcc0') : teintes[Math.floor(rnd() * teintes.length)]]); y += e; k++; }
+    const bord = (x, y0, ph) => y0 + Math.sin(x * .009 + ph) * 5 + Math.sin(x * .031 + ph * 2) * 2.5 + Math.sin(x * .002 + ph * 3) * 7;
+    for (const [y0, y1, col] of bancs.reverse()) {   // du haut vers le bas : chaque banc couvre ce qui est sous lui
+      const ph = rnd() * 9; c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
+      for (let x = 0; x <= W; x += 8) c.lineTo(x, bord(x, Y(y1), ph)); c.lineTo(W, H); c.closePath(); c.fill();
+      // ligne sombre douce au toit du banc, liseré clair dessous
+      c.strokeStyle = `rgba(150,88,62,${.12 + rnd() * .26})`; c.lineWidth = 1.4 + rnd() * 1.6; c.beginPath(); for (let x = 0; x <= W; x += 8) c.lineTo(x, bord(x, Y(y1), ph)); c.stroke();
+      c.strokeStyle = 'rgba(255,240,220,.25)'; c.lineWidth = 1.6; c.beginPath(); for (let x = 0; x <= W; x += 8) c.lineTo(x, bord(x, Y(y1), ph) + 3); c.stroke();
+      // litages obliques dans les bancs épais
+      if (y1 - y0 > .22) for (let i = 0; i < 14; i++) { const x = rnd() * W, a = Y(y0) - 3, b = Y(y1) + 4; c.strokeStyle = 'rgba(160,104,74,.12)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, a); c.quadraticCurveTo(x + 30, (a + b) / 2, x + 70 + rnd() * 30, b); c.stroke(); }
+    }
+    // coulures et lavis
+    for (let i = 0; i < 40; i++) { const x = rnd() * W, y0 = rnd() * H * .6, L = 40 + rnd() * 160; const g = c.createLinearGradient(0, y0, 0, y0 + L); g.addColorStop(0, 'rgba(140,84,60,.16)'); g.addColorStop(1, 'rgba(140,84,60,0)'); c.fillStyle = g; c.fillRect(x, y0, 3 + rnd() * 9, L); }
+    for (let i = 0; i < 30; i++) { const x = rnd() * W, y0 = rnd() * H; const g = c.createRadialGradient(x, y0, 0, x, y0, 40 + rnd() * 90); const cl = rnd() < .5; g.addColorStop(0, cl ? 'rgba(255,236,210,.22)' : 'rgba(170,110,80,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    for (let i = 0; i < 2600; i++) { c.fillStyle = rnd() < .5 ? `rgba(255,246,228,${.15 + rnd() * .25})` : `rgba(140,90,62,${.08 + rnd() * .14})`; const s = .8 + rnd() * 1.8; c.fillRect(rnd() * W, rnd() * H, s, s); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;   // sans mipmaps ni anisotropie : moins cher, la carte est vue à peu près à sa taille
+  }
+  function creerRefuge(THREE, KIT, graine) {
+    KIT = KIT && KIT.materiauLP ? KIT : RF.kit; KIT.init(THREE); KIT.assurerU();
+    const t0 = performance.now(); const LP = KIT.lp, C = LP.couleur;
+    const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], kC = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+    const r = KIT.alea(graine ?? 3); const racine = new THREE.Group(); racine.name = 'refuge';
+    const ajouter = (m, nom) => { if (nom) m.name = nom; racine.add(m); return m; };
+    // poser des copies d'une géométrie dans un lot (au lieu d'instances : un appel de moins par famille d'objets)
+    const semer = (L, geo, mats, cols) => { const b = geo.index ? geo.toNonIndexed() : geo; mats.forEach((m, i) => { const h = b.clone().applyMatrix4(m); if (cols) { if (!h.attributes.color) LP.colorer(h, () => [1, 1, 1]); const c = h.attributes.color; for (let k = 0; k < c.count; k++) c.setXYZ(k, c.getX(k) * cols[i][0], c.getY(k) * cols[i][1], c.getZ(k) * cols[i][2]); } L.ajouter(h); }); };
+    const NID = { x: 0, z: -.2, r: .4 };
+    const EL = .47;                                      // élévation de la caméra (27°)
+    const ALC = { x: 0, z0: -.02, W: 1.0, H: 1.5, D: .9, lean: .22 };   // l'alcôve (ellipsoïde creusé)
+    // ─ sol : creux du nid, bourrelet de sable autour, dunes douces sur les côtés et au loin
+    const hauteur = (x, z) => {
+      const d = Math.hypot(x - NID.x, (z - NID.z) / .88);
+      const creux = d < NID.r ? -.03 * (1 - (d / NID.r) ** 2) : 0;
+      const bourrelet = .04 * Math.exp(-(((d - NID.r - .12) / .11) ** 2));
+      const dune = lisse(1.8, 4.5, Math.abs(x)) * (.12 + .1 * KIT.bruit2(x * .5, z * .5)) + lisse(2.8, 6, z) * .08 * (1 + KIT.bruit2(x * .7, 3));
+      return creux + bourrelet + dune + .006 * KIT.bruit2(x * 3, z * 3);
+    };
+    // blocs extérieurs (masse de la falaise autour de l'alcôve, et deux blocs détachés)
+    const BLOCS = [
+      { x: 0, y: -.2, z: -2.4, sx: 2.9, sy: 2.4, sz: 1.1, lean: .15, niveau: 3, g: 31 },
+      { x: -2.25, y: -.2, z: -.75, sx: .9, sy: 1.05, sz: .95, lean: .15, niveau: 3, g: 47, ry: .5 },
+      { x: 2.3, y: -.2, z: -.6, sx: .95, sy: .9, sz: 1.0, lean: .1, niveau: 3, g: 59, ry: -.4 },
+    ];
+    const presBloc = (x, z) => { let d = 9; for (const q of BLOCS) d = Math.min(d, Math.hypot((x - q.x) / (q.sx + .2), (z - q.z) / (q.sz + .2))); return d; };
+    // l'alcôve compte comme une roche pour le sable : sa paroi au sol suit une demi-ellipse ouverte vers +z
+    const presAlc = (x, z) => { const dx = x / ALC.W, dz = (z - ALC.z0) / ALC.D; if (dz > -.1) return Math.abs(dx) > .95 ? .9 + Math.max(0, z - ALC.z0) * 2.2 : 9; return Math.max(.6, 2 - Math.hypot(dx, dz)); };
+    const pres = (x, z) => Math.min(presBloc(x, z), presAlc(x, z));
+
+    // couleurs
+    const PAILLE = [C('#d6ad6c'), C('#e8c88e'), C('#c39256'), C('#b8874c')];
+    const lot = KIT.lot('refuge-statique'), lotGres = KIT.lot('gres');
+    const contacts = [];
+
+    // ─ l'alcôve : une demi-coupole creusée (quart d'ellipsoïde), ouverte vers +z ; l'ouverture est une arche
+    //   (demi-ellipse W × H) dont le haut avance en surplomb ; paroi plus sombre et plus chaude au fond
+    const ouvZ = (y) => ALC.z0 + ALC.lean * clamp(y / ALC.H) ** 1.5;          // plan de l'ouverture (penché en surplomb)
+    const O = (s) => { const n = 1 + .05 * KIT.bruit2(s * 3.1, 4); const x = ALC.W * Math.cos(s) * n, y = Math.max(0, ALC.H * Math.sin(s) * n) - .06; return [x, y, ouvZ(y)]; };
+    const NS = 40, NT = 14; const corniches = [];
+    {
+      const P = (i, j) => { const s = Math.PI * i / NS, tau = (j / NT) * Math.PI / 2 * .97; const o = O(s); const n = 1 + .06 * KIT.bruit3(Math.cos(s) * 2, Math.sin(s) * 2, tau * 2);
+        let x = o[0] * Math.cos(tau) * n, y = (o[1] + .06) * Math.cos(tau) * n - .06, z = o[2] - ALC.D * Math.sin(tau) * n;
+        if (y > .15) y = .15 + Math.round((y - .15) / .2) * .2 * .3 + (y - .15) * .7;     // paliers de strates
+        return [x, y, z]; };
+      const pos = [];
+      for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) { const A = P(i, j), B = P(i + 1, j), Cc = P(i, j + 1), D = P(i + 1, j + 1); pos.push(...A, ...Cc, ...B, ...B, ...Cc, ...D); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+      { const n = g.attributes.normal; let sz = 0; for (let i = 0; i < n.count; i++) sz += n.getZ(i); if (sz < 0) { const p = g.attributes.position; for (let i = 0; i < p.count; i += 3) { const a = p.getX(i + 1), b = p.getY(i + 1), cc = p.getZ(i + 1); p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, a, b, cc); } g.computeVertexNormals(); } }
+      LP.lisser(g, .85);
+      LP.colorer(g, (x, y, z, nx, ny) => {
+        const prof = clamp((ouvZ(y) - z) / ALC.D), haut = lisse(.45, 1.1, y);
+        let k = 1.02 - .42 * prof - .3 * haut * (1 - prof * .3) - .12 * clamp(-ny);
+        k *= 1 - .2 * (1 - lisse(0, .22, y));
+        const bande = .94 + .06 * Math.sin(y * 21 + KIT.bruit2(x * 2, z * 2) * 2);
+        return kC(C('#e2b48e'), k * bande);
+      });
+      LP.lueur(g, (x, y, z) => clamp((ouvZ(y) - z) / ALC.D) * .35);
+      lot.ajouter(g);
+    }
+    // la lèvre de l'arche : un boudin lisse, plus clair (le soleil l'accroche)
+    const bord = []; for (let i = 0; i <= NS; i++) { const o = O(Math.PI * i / NS); bord.push({ x: o[0], y: o[1], z: o[2] + .03 }); }
+    {
+      const g0 = KIT.tube(bord, (q) => .07 + .025 * KIT.bruit2(q * 6, 2), 7);
+      const g = LP.facettes(g0); LP.lisser(g, 1);
+      LP.colorer(g, (x, y, z, nx, ny, nz) => { const k = 1.12 + .2 * clamp(nz * .7 + ny * .5) - .2 * clamp(-ny); return [k * 1.03, k * .97, k * .9]; });
+      lotGres.ajouter(g);
+    }
+    // la façade : une couronne de roche autour de l'arche, qui s'évase vers l'extérieur et recule un peu
+    {
+      const NF = 8; const pos = [];
+      const F = (i, t) => { const s = Math.PI * i / NS, p = bord[i]; let dx = Math.cos(s), dy = Math.sin(s) * 1.1; const L = Math.hypot(dx, dy); dx /= L; dy /= L;
+        const w = (.04 + 1.7 * t * t + .5 * t) * (1 + .22 * KIT.bruit2(i * .25, t * 3));
+        return [p.x + dx * w, Math.max(-.08, p.y + dy * w + .06 * KIT.bruit2(i * .5 + 3, t * 4) * t), p.z - .03 - .5 * t * t + .1 * Math.sin(t * 3.1) + .04 * KIT.bruit2(i * .7, t * 5 + 9)]; };
+      for (let i = 0; i < NS; i++) for (let j = 0; j < NF; j++) { const A = F(i, j / NF), B = F(i + 1, j / NF), Cc = F(i, (j + 1) / NF), D = F(i + 1, (j + 1) / NF); pos.push(...A, ...B, ...Cc, ...B, ...D, ...Cc); }
+      const gf = new THREE.BufferGeometry(); gf.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gf.computeVertexNormals();
+      { const n = gf.attributes.normal; let sz = 0; for (let i = 0; i < n.count; i++) sz += n.getZ(i); if (sz < 0) { const p = gf.attributes.position; for (let i = 0; i < p.count; i += 3) { const a = p.getX(i + 1), b = p.getY(i + 1), cc = p.getZ(i + 1); p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, a, b, cc); } gf.computeVertexNormals(); } }
+      LP.terrasses(gf, .24, .25, 0); LP.lisser(gf, .8);
+      { const p = gf.attributes.position, n = gf.attributes.normal; for (let i = 0; i < p.count && corniches.length < 10; i += 37) if (n.getY(i) > .55 && p.getY(i) > 1.55 && p.getY(i) < 3 && Math.abs(p.getX(i)) < 1.4) corniches.push({ x: p.getX(i), y: p.getY(i) - .02, z: p.getZ(i) }); }
+      LP.colorer(gf, (x, y, z, nx, ny, nz) => { const k = (1.08 + .12 * clamp(nz) + .1 * clamp(ny)) * (1 - .22 * (1 - lisse(0, .3, y))) * (1 - .3 * lisse(1.7, 3.2, y)) * (.94 + .1 * KIT.bruit3(x * 2.5, y * 2.5, z * 2.5)); return [k * 1.02, k * .98, k * .93]; });
+      lotGres.ajouter(gf);
+    }
+    // blocs extérieurs : icosphères bosselées en superellipsoïdes, paliers, arêtes adoucies
+    for (const q of BLOCS) {
+      let g = LP.galet(q.g, 1, 1, 1, q.niveau, .15);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        { const L = Math.hypot(x, y, z) || 1, P = 2.7; const k = L / Math.pow(Math.abs(x) ** P + Math.abs(y) ** P + Math.abs(z) ** P, 1 / P); x *= k; y *= k; z *= k; }
+        if (y > .62) y = .62 + (y - .62) * .55 + KIT.bruit2(x * 2.2, z * 2.2) * .04;
+        const h = clamp((y + .35) / 1.35); z += q.lean * h * h; x *= 1 + .12 * Math.sin(y * 3.1 + q.g);
+        p.setXYZ(i, x, y, z);
+      }
+      g.scale(q.sx, q.sy, q.sz); if (q.ry) g.rotateY(q.ry); g.translate(q.x, q.y, q.z);
+      LP.terrasses(g, .26, .45, 0); g = LP.facettes(g); LP.lisser(g, .75);
+      LP.colorer(g, (x, y, z, nx, ny, nz) => { let c = ny > .72 ? [1.2, 1.17, 1.12] : [1.1 + .1 * clamp(nz), 1.06 + .08 * clamp(nz), 1.02 + .05 * clamp(nz)]; c = kC(c, 1 - .3 * clamp(-ny) - .2 * (1 - lisse(.05, .4, y))); return kC(c, .95 + .1 * KIT.bruit3(x * 2.6, y * 2.6, z * 2.6)); });
+      lotGres.ajouter(g);
+    }
+    const RECT_G = [-4.4, -.3, 4.4, 3.7];
+    const matGres = KIT.materiauLP({ carte: peindreGres(THREE, RECT_G, KIT.alea(57)), carteRect: RECT_G, carteAxe: 'xy' });
+
+    // ─ le nid : trois tresses à demi enfouies, duvet bombé, flocons de duvet, brins épars
+    for (let b = 0; b < 3; b++) {
+      const segR = 48, segT = 6, R0 = NID.r, rr = .058; const pos = [];
+      const P = (i, j) => { const a = i / segR * 6.2832, tw = a * 8 + b * 2.094, v = j / segT * 6.2832; const Rb = R0 * (1 + KIT.bruit2(Math.cos(a) * 2, Math.sin(a) * 2) * .05) + Math.cos(tw) * .03;
+        const cx = NID.x + Math.cos(a) * Rb, cz = NID.z + Math.sin(a) * Rb * .88, cy = .035 + Math.sin(tw) * .024;
+        return [cx + Math.cos(a) * Math.cos(v) * rr, cy + Math.sin(v) * rr * .85, cz + Math.sin(a) * Math.cos(v) * rr * .88]; };
+      for (let i = 0; i < segR; i++) for (let j = 0; j < segT; j++) { const A = P(i, j), B = P(i + 1, j), Cc = P(i, j + 1), D = P(i + 1, j + 1); pos.push(...A, ...Cc, ...B, ...B, ...Cc, ...D); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); LP.lisser(g, .9);
+      LP.colorer(g, (x, y, z) => { const a = Math.atan2(z - NID.z, x - NID.x); return kC(mixC(PAILLE[b], PAILLE[(b + 1) % 4], .5 + .5 * Math.sin(a * 26 + b)), (.66 + .42 * clamp((y + .01) / .11)) * (.94 + .08 * Math.sin(a * 71 + b * 3))); });
+      lot.ajouter(g);
+    }
+    { // duvet : disque bombé, crème, plus sombre au bord (dans le creux)
+      const NA = 16, NR = 4, pos = []; const P = (a, t) => [NID.x + Math.cos(a) * t * NID.r * .9, .01 + .05 * (1 - t * t) + KIT.bruit2(Math.cos(a) * t * 3, Math.sin(a) * t * 3) * .012, NID.z + Math.sin(a) * t * NID.r * .8];
+      for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a0 = i / NA * 6.2832, a1 = (i + 1) / NA * 6.2832, t0 = j / NR, t1 = (j + 1) / NR; const A = P(a0, t0), B = P(a1, t0), Cc = P(a0, t1), D = P(a1, t1); if (j === 0) pos.push(...A, ...D, ...Cc); else pos.push(...A, ...D, ...B, ...A, ...Cc, ...D); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); LP.lisser(g, .8);
+      LP.colorer(g, (x, y, z) => { const t = Math.hypot(x - NID.x, (z - NID.z) / .9) / NID.r; return kC(mixC(C('#f6ead4'), C('#d4bc96'), t * t), .95 + .07 * KIT.bruit2(x * 11, z * 11)); });
+      lot.ajouter(g);
+    }
+    { // flocons de duvet accrochés au bord intérieur et quelques-uns envolés sur le sable
+      const g = LP.galet(3, 1, .7, 1, 1, .3); LP.lisser(g, 1); LP.colorer(g, (x, y) => kC(C('#fbf2e2'), .85 + .2 * clamp(y + .5)));
+      const mats = [];
+      for (let q = 0; q < 16; q++) { const a = r() * 6.28, d = q < 11 ? NID.r * r.entre(.62, .9) : NID.r * r.entre(1.3, 2.6); const x = NID.x + Math.cos(a) * d, z = NID.z + Math.sin(a) * d * .88; const s = r.entre(.018, .034); mats.push(KIT.matrice(x, (q < 11 ? .04 : hauteur(x, z)) + s * .4, z, r() * 6, s)); }
+      semer(lot, g, mats);
+    }
+    { // brins de paille épars, couchés sur le sable autour du nid
+      const g = LP.lame(1, .045, .05); g.rotateX(-Math.PI / 2 + .08); const cols = [], mats = [];
+      for (let q = 0; q < 46; q++) { const a = r() * 6.28, d = NID.r + r.entre(.05, .55) * (1 + r() * r() * 2); const x = NID.x + Math.cos(a) * d, z = NID.z + Math.sin(a) * d * .88; const L = r.entre(.08, .2);
+        mats.push(KIT.matrice(x, hauteur(x, z) + .004, z, r() * 6.28, L, L)); cols.push(kC(PAILLE[q % 4], .9 + r() * .2)); }
+      { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); } semer(lot, g, mats, cols);
+    }
+
+    // ─ le rai de soleil : deux plans croisés additifs, d'une fente de la voûte (en haut à gauche) jusqu'au nid
+    const rai = (() => {
+      const H = 1.7, Wb = .42, Wt = .16; const geos = [];
+      for (let k = 0; k < 1; k++) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-Wb / 2, 0, 0, Wb / 2, 0, 0, -Wt / 2, H, 0, Wb / 2, 0, 0, Wt / 2, H, 0, -Wt / 2, H, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1], 2)); g.rotateY(k * Math.PI / 2); geos.push(g); }
+      const g = KIT.fusionner(geos);
+      const U = { uT: KIT.u.temps, uNuit: KIT.u.nuit };
+      const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+        vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: `uniform float uT, uNuit; varying vec2 vU;
+void main(){ float bord = smoothstep(0., .35, vU.x) * smoothstep(1., .65, vU.x); float h = smoothstep(0., .25, vU.y) * smoothstep(1., .7, vU.y);
+  float grain = .85 + .15 * sin(vU.y * 23. - uT * .7 + sin(vU.x * 9. + uT * .4) * 2.);
+  gl_FragColor = vec4(vec3(1., .86, .58) * bord * h * grain * .16 * (1. - uNuit), 1.); }` });
+      const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.name = 'rai';
+      mesh.position.set(NID.x - .08, -.02, NID.z + .05); mesh.rotation.set(0, 0, .36); mesh.rotateX(-.12);
+      return mesh;
+    })();
+    ajouter(rai);
+
+    // ─ galets et cailloux
+    const GALETS = [[-.78, .55, .1, 11], [.82, -.12, .075, 23], [-.42, 1.05, .06, 37], [.78, 2.3, .2, 41], [-1.25, 1.9, .2, 43], [-.62, -.55, .07, 17], [.3, .95, .05, 19]];
+    for (const [x, z, s, gg] of GALETS) {
+      const g = LP.galet(gg, s * 1.25, s * .7, s, 1, .12); LP.lisser(g, .6); g.rotateY(gg); g.translate(x, hauteur(x, z) + s * .15, z);
+      LP.colorer(g, (px, py, pz, nx, ny) => kC(mixC(C('#a89a86'), C('#ddd0b8'), clamp(ny * .5 + .5)), 1 - .25 * (1 - lisse(0, s * .5, py - hauteur(x, z))))); lot.ajouter(g);
+      contacts.push({ x, z, rx: s * 1.7, rz: s * 1.1, k: .5 });
+    }
+    { const g = LP.galet(5, 1, .6, .85, 0, .2); LP.colorer(g, () => [1, 1, 1], true); const mats = [], cols = [];
+      for (let q = 0; q < 90; q++) { const a = r() * 6.28, d = r.entre(.55, 3.8); const x = Math.cos(a) * d * 1.3, z = .3 + Math.sin(a) * d; if (pres(x, z) < .95 || Math.hypot(x - NID.x, z - NID.z) < NID.r + .2) continue; const s = r.entre(.012, .04); mats.push(KIT.matrice(x, hauteur(x, z), z, r() * 6.28, s, s * .7)); cols.push(r() < .5 ? C('#c8a982') : C('#a99a86')); if (s > .028) contacts.push({ x, z, rx: s * 1.6, rz: s, k: .35 }); }
+      semer(lot, g, mats, cols); }
+
+    // ─ végétation : touffes d'herbes sèches (premier plan, débordant du cadre), plantes grasses, fleurs, palme qui pend
+    const ph = [], phG = [];
+    const touffe = (x, z, s) => { ph.push({ x, y: hauteur(x, z) - .01, z, s, r: r() * 6.28 }); contacts.push({ x, z, rx: .16 * s, rz: .1 * s, k: .4 }); };
+    // premier plan (portrait : coins bas ; paysage : bords)
+    for (const [x, z, s] of [[-.62, 1.85, 1.6], [-.85, 2.1, 1.9], [-.45, 2.3, 1.3], [.66, 2.0, 1.7], [.9, 1.75, 1.3], [.5, 2.35, 1.5], [-1.4, 1.1, 1.3], [1.45, 1.0, 1.2], [-1.05, .2, 1.0], [1.1, .25, .9]]) touffe(x, z, s);
+    // au pied des parois de l'alcôve
+    for (let q = 0; q < 240 && ph.length < 30; q++) { const a = -.1 + r() * (Math.PI + .2); const x = Math.cos(a) * ALC.W * .9, z = ALC.z0 - Math.sin(a) * ALC.D * .85; if (Math.hypot(x - NID.x, z - NID.z) < NID.r + .25) continue; touffe(x, z, r.entre(.6, 1)); }
+    // plus loin, épars
+    for (let q = 0; q < 14; q++) { const x = r.entre(-4, 4), z = r.entre(1.2, 4.2); if (Math.abs(x) < 1.6 && z < 2.6) continue; touffe(x, z, r.entre(.7, 1.2)); }
+    const phHaut = [];
+    for (const c of corniches) phHaut.push({ x: c.x, y: c.y, z: c.z, s: r.entre(.6, 1), r: r() * 6.28 });
+    for (const x of [-.85, -.5, -.15, .3, .62, .9]) { const s0 = Math.acos(clamp(x / (ALC.W + .12), -1, 1)); const o = O(s0); const w = .12; phHaut.push({ x: x + Math.cos(s0) * w, y: o[1] + Math.sin(s0) * w + .02, z: o[2] - .02, s: r.entre(.7, 1.1), r: r() * 6.28 }); }
+    { const gT = KIT.creerTouffes({ geometrie: true, couleurs: ['#94723e', '#efd69c'], brins: 9, hauteur: .26, largeur: .32, graine: 21 }); semer(lot, gT, phHaut.map((p) => KIT.matrice(p.x, p.y, p.z, p.r, p.s))); }
+    // herbes plus vertes, plus rares, dans l'ombre de l'alcôve
+    for (const [x, z] of [[-.85, -.35], [.92, -.3], [-.7, .05], [.62, -.62]]) ph.push({ x, y: hauteur(x, z) - .01, z, s: r.entre(.8, 1.1), r: r() * 6.28, teinte: [.72, .92, .55] });
+    ajouter(KIT.creerTouffes({ positions: ph, couleurs: ['#94723e', '#efd69c'], brins: 9, hauteur: .26, largeur: .32, souplesse: 3, graine: 21, nom: 'herbes', fusion: true }));
+    void phG;
+    // plantes grasses : rosettes de feuilles charnues (cônes aplatis), une fleur jaune ou rose au centre
+    {
+      const feuille = LP.prisme(.06, .0, .3, 5); feuille.rotateX(-1.05); feuille.scale(1, .7, 1);
+      const lotR = lot;
+      const ROS = [[-1.0, .95, 1.1], [1.02, .7, 1], [-.95, -.62, .8], [.38, 1.55, .9], [-1.7, .55, 1.2], [1.8, 1.55, 1.3], [-.3, 2.1, 1.2], [-.55, 1.25, .7]];
+      for (const [x, z, s] of ROS) {
+        const y0 = hauteur(x, z); const nF = 9;
+        for (let f = 0; f < nF; f++) { const a = f / nF * 6.283 + r() * .3, sc = s * (f < 3 ? .7 : 1) * r.entre(.85, 1.1); const m = KIT.matrice(x, y0, z, a, sc); const g = feuille.clone().applyMatrix4(new THREE.Matrix4().makeRotationX(f < 3 ? .5 : 0)).applyMatrix4(m);
+          LP.colorer(g, (px, py) => { const t = clamp((py - y0) / (.12 * s)); return kC(mixC(C('#5e7a4c'), C('#a8b878'), t), 1); }); lotR.ajouter(g); }
+        const fl = LP.galet(Math.round(x * 31), .03 * s, .02 * s, .03 * s, 1, .3); fl.translate(x, y0 + .07 * s, z); LP.colorer(fl, () => (x > 0 ? C('#f2b8a8') : C('#f4d46a'))); lotR.ajouter(fl);
+        contacts.push({ x, z, rx: .2 * s, rz: .13 * s, k: .45 });
+      }
+    }
+    // petites fleurs de sable sur tige (instances)
+    { const g = LP.galet(8, 1, .5, 1, 0, .1); LP.colorer(g, () => [1, 1, 1], true); const mats = [], cols = []; const pal = [C('#fff2d0'), C('#f6c6b4'), C('#f8dc80')];
+      for (let q = 0; q < 26; q++) { const base = ph[q % 12]; const x = base.x + r.entre(-.12, .12), z = base.z + r.entre(-.1, .1); const s = r.entre(.014, .022); mats.push(KIT.matrice(x, hauteur(x, z) + .1 + r() * .08, z, r() * 6, s)); cols.push(pal[q % 3]); }
+      semer(lot, g, mats, cols); }
+    // la palme sèche qui pend de la voûte (en haut à gauche) et une seconde plus courte à droite
+    {
+      const lotP = KIT.lot('palmes');
+      const palme = (x0, y0, z0, dirx, L, n, teinte) => {
+        let px = x0, py = y0, pz = z0, e = .2; const pts = [];
+        for (let i = 0; i <= n; i++) { pts.push([px, py, pz]); px += dirx * L / n * Math.cos(e) * .9; py -= L / n * Math.sin(e) * .8; pz += L / n * .3; e = Math.min(1.25, e + .13); }
+        for (let i = 1; i < n; i++) { const [x, y, z] = pts[i], [x2, y2, z2] = pts[i + 1]; const t = i / n;
+          for (const sg of [-1, 1]) { const Lf = .16 * Math.sin(Math.PI * Math.min(1, t * 1.2 + .1)) + .03; const g = LP.lame(Lf, .028, .1);
+            g.rotateZ(sg * (1.1 + t * .3)); g.rotateY(Math.atan2(z2 - z, x2 - x)); g.translate(x, y, z);
+            LP.colorer(g, () => kC(teinte, .85 + .25 * t)); lotP.ajouter(g); } }
+        const tube = KIT.tube(pts.map(([x, y, z]) => ({ x, y, z })), (q) => .012 * (1 - q * .7), 4); const tg = LP.facettes(tube); LP.colorer(tg, () => kC(teinte, .7)); lotP.ajouter(tg);
+      };
+      { const top = (x) => { const s = Math.acos(clamp(x / ALC.W, -1, 1)); const o = O(s); return [x, o[1] + .04, o[2] + .06]; };
+        let q = top(-.62); palme(q[0], q[1], q[2], 1, .6, 10, C('#c9a565'));
+        q = top(.55); palme(q[0], q[1], q[2], -1, .45, 8, C('#b39050'));
+        q = top(-.35); palme(q[0], q[1], q[2], .5, .42, 9, C('#8d9a5a')); }
+      ajouter(lotP.maillage(KIT.materiauLP({ souple: .6, double: true })), 'palmes');
+    }
+
+    // ─ fruits : le fruit de jeu (une figue) près du nid ; la coupelle (bauge) à droite
+    const fruits = KIT.creerFruits({ max: 24, detail: 2 }); ajouter(fruits.mesh, 'fruits');
+    const JOUET0 = { x: .5, z: .3 };
+    const jouet = { type: 'figue', i: -1, pos: { x: JOUET0.x, y: 0, z: JOUET0.z }, rayon: KIT.FRUITS.figue.taille * 1.3,
+      poser(x, z, ry, rx, rz) { if (jouet.i < 0) return; const y = hauteur(x, z); jouet.pos.x = x; jouet.pos.y = y; jouet.pos.z = z; fruits.placer(jouet.i, x, y, z, ry, rx, rz); } };
+    function remettreJouet() { if (jouet.i >= 0 && fruits.etat(jouet.i) && fruits.etat(jouet.i).actif) return jouet.i; jouet.i = fruits.ajouter('figue', JOUET0.x, hauteur(JOUET0.x, JOUET0.z), JOUET0.z, 1.3); jouet.poser(JOUET0.x, JOUET0.z, .6, .25, 0); return jouet.i; }
+    remettreJouet();
+    contacts.push({ x: JOUET0.x, z: JOUET0.z, rx: .1, rz: .06, k: .4 });
+    const BG = { x: 1.3, z: .55 };
+    const bauge = KIT.creerBauge({ centre: { x: BG.x, y: .005, z: BG.z }, rayon: .24, profondeur: .08, capacite: 8, types: ['datte', 'figue'], hauteur, places: 10, visuel: 2, echelleFruits: 1.1, pasPlaces: .5, tailleGouttes: .03, cuvette: { couleur: '#c0906a' } });
+    ajouter(bauge.groupe, 'coupelle'); bauge.groupe.userData.bauge = true; bauge.remplir(.5);
+    contacts.push({ x: BG.x, z: BG.z, rx: .42, rz: .26, k: .45 });
+
+    // ─ le sable peint (avec toutes les ombres de contact) et le sol
+    const RECT = [-4.5, -3.2, 4.5, 5.8];
+    const matSol = KIT.materiauLP({ carte: peindreSable(THREE, RECT, pres, NID, contacts, KIT.alea(91)), carteRect: RECT });
+    const sol = KIT.creerSol({ x0: -14, x1: 14, z0: -3.4, z1: 15, nx: 40, nz: 30, hauteur, materiau: matSol,
+      couleur: (x, z) => { const ao = .88 + .12 * lisse(.9, 1.25, pres(x, z)); return [ao, ao, ao]; } });
+    ajouter(sol, 'sol');
+    ajouter(lot.maillage(KIT.materiauLP()), 'nid');
+    ajouter(lotGres.maillage(matGres), 'gres');
+
+    // ─ grains de poussière dans le rai de lumière (un appel, additif)
+    const poussiere = (() => {
+      const n = 60, pos = new Float32Array(n * 3); const rr = KIT.alea(721);
+      for (let i = 0; i < n; i++) { const t = rr(); pos[i * 3] = NID.x - .1 - t * .65 + rr.entre(-.2, .2); pos[i * 3 + 1] = .1 + t * 1.6; pos[i * 3 + 2] = NID.z + rr.entre(-.3, .4); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const U = { uT: KIT.u.temps, uNuit: KIT.u.nuit, uPx: { value: 60 } };
+      const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        vertexShader: `uniform float uT, uNuit, uPx; varying float vA;
+void main(){ vec3 p = position; float ph = p.x * 5. + p.y * 4.; p.x += .06 * sin(uT * .31 + ph); p.z += .05 * cos(uT * .23 + ph); p.y += .05 * cos(uT * .4 + ph);
+  vA = pow(.5 + .5 * sin(uT * (.7 + .3 * cos(ph)) + ph), 3.) * (1. - uNuit * .7);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); gl_PointSize = clamp(uPx * .012, 1., 7.); }`,
+        fragmentShader: `varying float vA; void main(){ vec2 v = gl_PointCoord - .5; float r = dot(v, v); gl_FragColor = vec4(1., .9, .62, vA * (exp(-r * 60.) + .35 * exp(-r * 12.)) * .9); }` });
+      const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 7; pts.name = 'poussiere';
+      const vt = new THREE.Vector2();
+      pts.onBeforeRender = (rd, s, cam) => { rd.getDrawingBufferSize(vt); const h = cam.isOrthographicCamera ? (cam.top - cam.bottom) / cam.zoom : 2 * Math.tan(cam.fov * Math.PI / 360) * 4; U.uPx.value = vt.y / Math.max(.1, h); };
+      return pts;
+    })();
+    ajouter(poussiere);
+
+    // ─ la toile de fond : ciel doré, soleil voilé, mesas lointaines, dunes (vue quand on recule, et sur les côtés en paysage)
+    const toile = KIT.creerToile({ px: [1024, 512], largeur: 40, hauteur: 11, decalage: [0, 4.3], parallaxe: [.3, .3], graine: 17,
+      reference: { cible: { x: 0, y: .25, z: -.2 }, elevation: EL }, nuit: { teinte: [.14, .17, .3], etoiles: true },
+      peindre(c, W, H, rnd) {
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#e9b98a'); g.addColorStop(.35, '#f6d2a2'); g.addColorStop(.62, '#ffe7bf'); g.addColorStop(.75, '#f3cf9e'); g.addColorStop(1, '#e2b588');
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+        const sol = c.createRadialGradient(W * .28, H * .42, 0, W * .28, H * .42, W * .32); sol.addColorStop(0, 'rgba(255,246,214,.95)'); sol.addColorStop(.12, 'rgba(255,236,190,.6)'); sol.addColorStop(1, 'rgba(255,226,170,0)'); c.fillStyle = sol; c.fillRect(0, 0, W, H);
+        for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(255,${235 + rnd() * 20 | 0},${200 + rnd() * 40 | 0},${.05 + rnd() * .08})`; c.beginPath(); c.ellipse(rnd() * W, H * (.1 + rnd() * .45), 20 + rnd() * 120, 2 + rnd() * 7, 0, 0, 6.283); c.fill(); }
+        const horizon = H * .72;
+        const crete = (base, amp, f, ph, col, plat) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 4) { let y = base - amp * (.55 + .45 * Math.sin(x * f + ph) * Math.cos(x * f * .43 + ph * 2)); if (plat) { const m = Math.sin(x * f * .7 + ph); if (m > .35) y = base - amp * 1.25 - plat * (m - .35); } c.lineTo(x, y + rnd() * 1.2); } c.lineTo(W, H); c.fill(); };
+        crete(horizon - 6, 46, .009, 1.3, 'rgba(203,150,132,.75)', 34);
+        crete(horizon + 2, 26, .014, 4.1, 'rgba(214,160,124,.85)', 0);
+        c.fillStyle = 'rgba(255,232,196,.35)'; c.fillRect(0, horizon - 30, W, 34);
+        crete(horizon + 26, 22, .006, 2.2, '#e3b585', 0); crete(horizon + 54, 18, .0045, .7, '#e8c294', 0); crete(horizon + 92, 14, .0035, 5.2, '#ebc99c', 0);
+        for (let i = 0; i < 260; i++) { const x = rnd() * W, y = horizon + 20 + rnd() * (H - horizon); c.strokeStyle = `rgba(${rnd() < .5 ? '255,236,200' : '190,140,100'},${.06 + rnd() * .08})`; c.lineWidth = 1 + rnd() * 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 20, y - 3, x + 40 + rnd() * 40, y + rnd() * 2); c.stroke(); }
+      } });
+    ajouter(toile.mesh);
+
+    // ─ lumière : jour doré (0,40) → nuit (0,95) ; clés v1 pour le pelage + clés lp* pour le matériau commun
     const tableAmb = KIT.ambiances([
-      { h: 0.0, soleilCouleur: '#ffc890', soleilIntensite: 1.05, cielHaut: '#4a3426', cielZenith: '#140d0a', cielHorizon: '#2e1e16', cielBas: '#4a3020', hemiIntensite: .24, brumeCouleur: '#1a110c', brumeDensite: .02, expo: 1.15, nuit: 1 },
-      { h: 0.25, soleilCouleur: '#ffcf9a', soleilIntensite: 1.9, cielHaut: '#9a826e', cielZenith: '#4a3a34', cielHorizon: '#b08870', cielBas: '#8a6448', hemiIntensite: .55, brumeCouleur: '#6a5040', brumeDensite: .014, expo: 1.02, nuit: .3 },
-      { h: 0.5, soleilCouleur: '#fff0dc', soleilIntensite: 2.4, cielHaut: '#c0ab98', cielZenith: '#6a5a50', cielHorizon: '#c8a890', cielBas: '#a88060', hemiIntensite: .62, brumeCouleur: '#9a8470', brumeDensite: .012, expo: .96, nuit: 0 },
-      { h: 0.78, soleilCouleur: '#ffb874', soleilIntensite: 2.1, cielHaut: '#9a7462', cielZenith: '#4a3430', cielHorizon: '#b87858', cielBas: '#8a5a40', hemiIntensite: .48, brumeCouleur: '#6a4838', brumeDensite: .014, expo: 1, nuit: .2 },
+      { h: 0.0, soleilCouleur: '#8aa0e0', soleilIntensite: .5, cielHaut: '#26304e', cielZenith: '#121a30', cielHorizon: '#2a3150', cielBas: '#2a2018', hemiIntensite: .3, brumeCouleur: '#1a1a28', brumeDensite: 0, expo: 1, nuit: 1,
+        lpSoleil: '#33406a', lpCiel: '#28324e', lpSol: '#1a1510', lpContre: '#1c2a48', lpBrume: '#262c44' },
+      { h: 0.22, soleilCouleur: '#ffc89a', soleilIntensite: 1.6, cielHaut: '#c8a890', cielZenith: '#7a8aa8', cielHorizon: '#f0c4a0', cielBas: '#8a6a50', hemiIntensite: .6, brumeCouleur: '#e8c0a0', brumeDensite: 0, expo: 1, nuit: .35,
+        lpSoleil: '#a47e60', lpCiel: '#8a7a70', lpSol: '#4a3a2a', lpContre: '#304060', lpBrume: '#d8b090' },
+      { h: 0.3, soleilCouleur: '#ffe2b8', soleilIntensite: 2.3, cielHaut: '#f2dcbc', cielZenith: '#9ab4d4', cielHorizon: '#ffe6c0', cielBas: '#a08060', hemiIntensite: .75, brumeCouleur: '#ebc99c', brumeDensite: 0, expo: 1, nuit: 0,
+        lpSoleil: '#c8a888', lpCiel: '#b2a492', lpSol: '#6a5a40', lpContre: '#26324a', lpBrume: '#ebc99c' },
+      { h: 0.4, soleilCouleur: '#ffdcaa', soleilIntensite: 2.35, cielHaut: '#f4d8b0', cielZenith: '#a0b4cc', cielHorizon: '#ffe2b6', cielBas: '#a88462', hemiIntensite: .78, brumeCouleur: '#ebc99c', brumeDensite: 0, expo: 1, nuit: 0,
+        lpSoleil: '#d8b898', lpCiel: '#c0b4a4', lpSol: '#706048', lpContre: '#283452', lpBrume: '#ebc99c' },
+      { h: 0.66, soleilCouleur: '#ffd29a', soleilIntensite: 2.2, cielHaut: '#f0cca0', cielZenith: '#98aac4', cielHorizon: '#ffd8a8', cielBas: '#a07c5a', hemiIntensite: .72, brumeCouleur: '#e8c090', brumeDensite: 0, expo: 1, nuit: 0,
+        lpSoleil: '#cc9c70', lpCiel: '#b09c84', lpSol: '#6a5438', lpContre: '#24304a', lpBrume: '#e8c090' },
+      { h: 0.8, soleilCouleur: '#ff9e6a', soleilIntensite: 1.7, cielHaut: '#b07e74', cielZenith: '#4a4a6a', cielHorizon: '#e89a70', cielBas: '#6a4a3a', hemiIntensite: .5, brumeCouleur: '#c08070', brumeDensite: 0, expo: 1, nuit: .3,
+        lpSoleil: '#a86848', lpCiel: '#7a6670', lpSol: '#3e2c22', lpContre: '#2a3456', lpBrume: '#b07a6a' },
+      { h: 0.88, soleilCouleur: '#8aa0e0', soleilIntensite: .5, cielHaut: '#26304e', cielZenith: '#121a30', cielHorizon: '#2a3150', cielBas: '#2a2018', hemiIntensite: .3, brumeCouleur: '#1a1a28', brumeDensite: 0, expo: 1, nuit: 1,
+        lpSoleil: '#33406a', lpCiel: '#28324e', lpSol: '#1a1510', lpContre: '#1c2a48', lpBrume: '#262c44' },
     ]);
-    const dir = new THREE.Vector3(-.5, .78, .45).normalize();
-    function ambiance(h) { const a = tableAmb(h); a.soleilDir = dir.clone(); return a; }
-    let temps = 0, tg = 0;
-    return {
-      racine, village: 'refuge', nom: 'Le refuge', hauteur, bornes: { x0: -2.6, x1: 2.6, z0: -1.4, z1: 2.4 }, obstacles: [{ x: 1.85, z: .85, r: .55 }, { x: VA.x, z: VA.z, r: .5 }],
-      nav, cellules: [{ id: 'nid', nom: 'Le nid', etage: 0, famille: null, entree: c0, centre: { x: NID.x, y: .35, z: NID.z }, rayon: 1.15, sol: .1, places, capacite: places.length, bornes: { x0: -1, x1: 1, y0: 0, y1: 1, z0: -1.2, z1: .5 } }],
-      bauge, agres: [], sources: [], fruits, coupe() {}, plan: null,
-      cameras: { village: { position: { x: 0, y: 2.6, z: 6.8 }, cible: { x: 0, y: .5, z: -.3 }, fov: 36 }, bauge: { position: { x: 2.4, y: 1.6, z: 3.2 }, cible: { x: 1.85, y: 0, z: .85 }, fov: 34 } },
-      ombre: { centre: { x: 0, y: .6, z: -.3 }, rayon: 5 }, ambiance, ciel, accent: '#c8814a',
-      lumiere: { lueurs: [{ x: NID.x, y: .7, z: NID.z + .3, portee: 2.6, couleur: [1, .66, .36] }, { x: -1.6, y: 1.0, z: -1.6, portee: 1.6, couleur: [1, .58, .3] }, { x: 1.5, y: 1.2, z: -1.6, portee: 1.6, couleur: [1, .58, .3] }] },
+    const dirJour = new THREE.Vector3(-5.4, 8.5, 4.2).normalize(), dirLune = new THREE.Vector3(-.3, .9, .35).normalize();
+    const GAIN = { lpSoleil: 1.25, lpCiel: 1.12, lpSol: 1.0, lpContre: .9, lpBrume: 1 };
+    function ambiance(h) { const a = tableAmb(h); a.soleilDir = dirJour.clone().lerp(dirLune, a.nuit).normalize(); for (const k in GAIN) if (a[k]) a[k].multiplyScalar(GAIN[k]); return a; }
+    const LANTERNE = { x: .1, y: .85, z: .1 };
+    function eclairer(h) {
+      const a = ambiance(h); KIT.reglerLumiere(a); const u = KIT.u, n = a.nuit;
+      u.lueurs.value[0].set(LANTERNE.x, LANTERNE.y, LANTERNE.z, 1.6); u.lueursC.value[0].setRGB(1.05 * n, .62 * n, .3 * n);
+      u.lueurs.value[1].set(NID.x - .3, .5, NID.z + .1, .9); u.lueursC.value[1].setRGB(.35 * (1 - n), .24 * (1 - n), .1 * (1 - n));   // le rai de soleil éclaire un peu le creux
+      for (let k = 2; k < 4; k++) u.lueursC.value[k].setRGB(0, 0, 0);
+      u.flaque.value.set(NID.x, NID.z + .15, .7, .5 * n);
+      u.brume.value.copy(a.lpBrume); u.brumeZ.value.set(-2.8, -3.6, .55);
+      return a;
+    }
+    eclairer(.4);
+
+    // ─ places sur le nid, petit graphe
+    const places = []; for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283; places.push({ x: NID.x + Math.cos(a) * .2, y: .03, z: NID.z + Math.sin(a) * .17 }); } places.push({ x: NID.x, y: .04, z: NID.z });
+    const nav = KIT.creerGraphe(); const c0 = nav.point({ x: 0, y: hauteur(0, .55), z: .55 }, 'porte');
+    const anneau = []; for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283 + .3; const x = Math.cos(a) * 1.0, z = .3 + Math.sin(a) * .65; anneau.push(nav.point({ x, y: hauteur(x, z), z }, 'sol')); }
+    anneau.forEach((id, q) => { nav.relier(id, anneau[(q + 1) % 6], 'walk'); if (q % 2 === 0) nav.relier(id, c0, 'walk'); });
+    const pB = nav.point({ x: BG.x - .05, y: hauteur(BG.x, BG.z + .36), z: BG.z + .36 }, 'bauge'); nav.relier(pB, anneau[0], 'walk'); nav.relier(pB, c0, 'walk');
+
+    const ms = performance.now() - t0;
+    let temps = 0;
+    const decor = {
+      version: 2, style: 'lowpoly',
+      racine, village: 'refuge', nom: 'Le refuge', hauteur,
+      bornes: { x0: -1.4, x1: 1.6, z0: -.75, z1: 1.4, y1: 2 },
+      obstacles: [{ x: BG.x, z: BG.z, r: .32 }, ...GALETS.map(([x, z, s]) => ({ x, z, r: s * 1.3 })), ...BLOCS.map((q) => ({ x: q.x, z: q.z + q.sz * .3, r: Math.min(q.sx, q.sz) * .9 }))],
+      nav, cellules: [{ id: 'nid', nom: 'Le nid', etage: 0, famille: null, entree: c0, centre: { x: NID.x, y: .15, z: NID.z }, rayon: NID.r, sol: .02, places, capacite: places.length, bornes: { x0: -.45, x1: .45, y0: 0, y1: .6, z0: -.6, z1: .2 } }],
+      bauge, agres: [], sources: [], fruits, jouet, remettreJouet, coupe() {}, plan: null,
+      secouer() { return 0; }, creuser() {},
+      cameras: {
+        // hauteur vue visée : 3,0 en portrait (Nouk ≈ 35 % de la largeur à 390), 1,9 en paysage
+        refuge: { cible: { x: NID.x, y: .2, z: NID.z }, hauteur: 3.0, hauteurPaysage: 1.9, angle: EL, elevation: EL },
+        gros: { cible: { x: NID.x, y: .2, z: NID.z }, hauteur: 2.4, hauteurPaysage: 1.5, angle: EL, elevation: EL },
+        village: { cible: { x: 0, y: .4, z: -.3 }, hauteur: 4.2, angle: EL, elevation: EL, position: { x: 0, y: 2.6, z: 6.8 }, fov: 36 },
+        bauge: { cible: { x: BG.x, y: .05, z: BG.z }, hauteur: 1.4, angle: EL, elevation: EL, position: { x: 2.4, y: 1.6, z: 3.2 }, fov: 34 },
+      },
+      heureDoree: .40, heureNuit: .95,
+      ambiance, toile, accent: '#c8814a',
+      lumiere: { fond: '#e9c49a', lueurs: [{ x: LANTERNE.x, y: LANTERNE.y, z: LANTERNE.z, portee: 1.6, couleur: [1, .62, .3] }] },
+      ciel: { mesh: toile.mesh, regler() {} },
+      mesures: { ms: Math.round(ms) },
       animer(dt, t, h) {
         dt = Math.min(dt || 0, .1); temps = t ?? temps + dt; KIT.u.temps.value = temps;
-        if (!KIT.u.vent.value) KIT.u.vent.value = new THREE.Vector2(.1, .05); KIT.u.vent.value.set(.08 + .05 * Math.sin(temps * .3), .04);
-        let nuit = 0; if (h !== undefined) { const a = ambiance(h); ciel.regler(a); KIT.u.nuit.value = a.nuit; nuit = a.nuit; }
-        matChaud.emissiveIntensity = .3 + .9 * nuit + .06 * Math.sin(temps * 1.3);
-        // une goutte tombe de la paroi dans la vasque, toutes les trois secondes
-        tg = (tg + dt) % 3; const f = Math.min(1, tg / .55); gouttes.position.set(VA.x - .05, 1.05 - f * f * 1.0, VA.z - .3); gouttes.visible = tg < .55;
+        KIT.u.vent.value.set(.06 + .05 * Math.sin(temps * .3) + .03 * Math.sin(temps * 1.1), .02);
+        if (h !== undefined && h !== null) eclairer(h);
+        rai.visible = KIT.u.nuit.value < .98;
         bauge.animer(dt);
       },
-      detruire() { racine.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const m of jetables) m.dispose && m.dispose(); racine.removeFromParent(); },
+      detruire() { racine.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.userData.lowpoly && o.material.dispose) o.material.dispose(); }); toile.detruire(); racine.removeFromParent(); },
     };
+    Object.assign(decor.mesures, KIT.mesurer(racine));
+    return decor;
   }
   RF.decors.refuge = { creer: creerRefuge, nom: 'Le refuge' };
 })();

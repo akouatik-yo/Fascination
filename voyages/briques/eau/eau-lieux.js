@@ -43,17 +43,17 @@
   const AVERT = 'Fond simplifié, inspiré de descriptions publiées : ce n\'est pas un relevé. Les chiffres sont des ordres de grandeur.';
 
   function lagon() {
-    const L = 700, grille = { nx: 144, ny: 280, dx: 2.5, origine: { x: 0, y: 0 } };
+    const L = 380, grille = { nx: 130, ny: 190, dx: 2, origine: { x: 0, y: 0 } };
     return {
       id: 'lagon', nom: 'Le lagon', nomCourt: 'Lagon', pays: 'Polynésie française', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', angle: 4, points: depuisLarge(L, [[0, -70], [140, -45], [200, -18], [232, -5], [248, -1.8], [258, -0.5], [272, -0.7], [290, -1.6], [330, -2.3], [430, -2.0], [520, -1.2], [570, -0.35], [596, 0], [612, 0.35], [640, 0.9], [700, 1.4]]) },
-        { type: 'recif', z: -0.6, bord: 10, mat: MAT.corail, points: [[-20, Y(L, 248)], [380, Y(L, 248)], [380, Y(L, 268)], [-20, Y(L, 268)]] },
-        { type: 'chenal', largeur: 30, profondeur: 7, mat: MAT.sable, points: [[90, Y(L, 232)], [92, Y(L, 262)], [95, Y(L, 330)]] },
-        { type: 'recif', z: 1.4, bord: 9, mat: MAT.sable, points: [[222, 262], [250, 254], [278, 262], [282, 272], [250, 286], [224, 278]] }
+        { type: 'profil', angle: 4, lisse: false, points: [[0, 1.2], [14, 0.3], [26, 0], [40, -0.4], [70, -1.2], [110, -1.8], [150, -2.0], [172, -1.5], [182, -0.7], [190, -0.5], [204, -0.6], [225, -2], [255, -5], [300, -14], [380, -32]] },
+        { type: 'recif', z: -0.55, bord: 6, mat: MAT.corail, points: [[-20, 184], [280, 184], [280, 204], [-20, 204]] },
+        { type: 'chenal', largeur: 24, profondeur: 6, mat: MAT.sable, points: [[70, 215], [72, 170], [75, 130]] },
+        { type: 'recif', z: 1.2, bord: 8, mat: MAT.sable, points: [[148, 88], [170, 82], [192, 88], [196, 96], [170, 106], [150, 100]] }
       ],
-      houle: { Hs: 1.6, Tp: 13, dir: 8, etalement: 18, regularite: 0.45 },
+      houle: { Hs: 1.5, Tp: 12, dir: 8, etalement: 18, regularite: 0.45 },
       maree: { marnage: 0.3, phase: 0.25 },
       vent: { vitesse: 4, dir: 0 },
       clarte: 1, eau: { teinte: '#1fbfc4', turbidite: 0 },
@@ -79,17 +79,17 @@
   }
 
   function landes() {
-    const L = 480, grille = { nx: 190, ny: 240, dx: 2, origine: { x: 0, y: 0 } };
+    const L = 360, grille = { nx: 150, ny: 180, dx: 2, origine: { x: 0, y: 0 } };
     return {
       id: 'landes', nom: 'La plage à barres (Landes)', nomCourt: 'Landes', pays: 'France', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', points: [[0, 6], [20, 1.4]].concat(depuisLarge(L, [[0, -14], [150, -9], [240, -6.2], [330, -3.5], [380, -2.0], [420, -0.8], [446, 0]])) },
-        { type: 'barre', y: 215, hauteur: 3.8, largeur: 24, mat: MAT.sable, ondulation: { longueur: 140, amplitude: 14 } },
-        { type: 'barre', y: 125, hauteur: 1.8, largeur: 18, mat: MAT.sable, ondulation: { longueur: 110, amplitude: 9 } },
-        { type: 'chenal', largeur: 26, profondeur: 3.4, mat: MAT.sable, points: [[190, 40], [190, 140], [200, 230]] }
+        { type: 'profil', lisse: false, points: [[0, 6], [16, 1.4], [28, 0], [48, -0.8], [78, -2.0], [118, -3.2], [170, -5.2], [250, -8.5], [360, -12]] },
+        { type: 'barre', y: 165, hauteur: 3.4, largeur: 24, mat: MAT.sable, ondulation: { longueur: 110, amplitude: 11 } },
+        { type: 'barre', y: 95, hauteur: 1.7, largeur: 18, mat: MAT.sable, ondulation: { longueur: 90, amplitude: 7 } },
+        { type: 'chenal', largeur: 24, profondeur: 3.0, mat: MAT.sable, points: [[150, 30], [150, 110], [158, 190]] }
       ],
-      houle: { Hs: 1.6, Tp: 11, dir: 8, etalement: 20, regularite: 0.3 },
+      houle: { Hs: 1.7, Tp: 11, dir: 8, etalement: 20, regularite: 0.3 },
       maree: { marnage: 3.6, phase: 0.1 },
       vent: { vitesse: 3, dir: 0 },
       clarte: 0.35, eau: { teinte: '#4f8f86', turbidite: 0.35 },
@@ -115,16 +115,16 @@
   }
 
   function teahupoo() {
-    const L = 720, grille = { nx: 128, ny: 288, dx: 2.5, origine: { x: 0, y: 0 } };
+    const L = 520, grille = { nx: 130, ny: 260, dx: 2, origine: { x: 0, y: 0 } };
     return {
       id: 'teahupoo', nom: 'Teahupoʻo', nomCourt: 'Teahupoʻo', pays: 'Polynésie française', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', angle: 10, points: [[0, 2.5], [30, 0], [50, -1.5], [80, -5.0], [160, -5.5], [180, -1.7], [220, -1.2], [285, -1.3], [297, -3], [305, -10], [318, -30], [345, -62], [400, -105], [540, -135], [720, -160]] },
-        { type: 'recif', z: -1.2, bord: 8, mat: MAT.corail, points: [[-20, 214], [340, 214], [340, 290], [-20, 290]] },
-        { type: 'chenal', largeur: 45, profondeur: 22, mat: MAT.corail, points: [[285, 260], [290, 330], [292, 420]] }
+        { type: 'profil', angle: 8, lisse: false, points: [[0, 2.5], [24, 0], [40, -1.5], [64, -5.0], [130, -5.5], [150, -1.7], [170, -1.3], [250, -1.3], [272, -3], [300, -8], [330, -16], [365, -35], [420, -80], [520, -135]] },
+        { type: 'recif', z: -1.25, bord: 6, mat: MAT.corail, points: [[-20, 152], [300, 152], [300, 258], [-20, 258]] },
+        { type: 'chenal', largeur: 40, profondeur: 20, mat: MAT.corail, points: [[215, 235], [218, 300], [220, 380]] }
       ],
-      houle: { Hs: 4.5, Tp: 16, dir: 12, etalement: 8, regularite: 0.8 },
+      houle: { Hs: 5, Tp: 14, dir: 10, etalement: 8, regularite: 0.8 },
       maree: { marnage: 0.3, phase: 0.5 },
       vent: { vitesse: 5, dir: 0 },
       clarte: 1, eau: { teinte: '#0fa9b8', turbidite: 0 },
@@ -151,14 +151,14 @@
   }
 
   function jaws() {
-    const L = 1400, grille = { nx: 140, ny: 280, dx: 5, origine: { x: 0, y: 0 } };
+    const L = 1100, grille = { nx: 140, ny: 275, dx: 4, origine: { x: 0, y: 0 } };
     return {
       id: 'jaws', nom: 'Jaws (Peʻahi)', nomCourt: 'Jaws', pays: 'États-Unis (Maui, Hawaï)', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', angle: 14, points: [[0, 35], [60, 10], [140, 0.8], [200, -1], [270, -5], [340, -9], [420, -16], [540, -35], [700, -70], [980, -120], [1400, -150]] },
-        { type: 'crete', x1: 200, y1: 900, x2: 260, y2: 560, largeur: 150, hauteur: 28, mat: MAT.roche },
-        { type: 'canyon', x1: 470, y1: 500, x2: 450, y2: 900, largeur: 120, profondeur: 28 }
+        { type: 'profil', angle: 14, points: [[0, 35], [60, 10], [140, 0.8], [200, -1], [270, -5], [340, -9], [420, -16], [540, -35], [700, -65], [1100, -100]] },
+        { type: 'crete', x1: 150, y1: 740, x2: 210, y2: 470, largeur: 130, hauteur: 26, mat: MAT.roche },
+        { type: 'canyon', x1: 370, y1: 420, x2: 350, y2: 720, largeur: 100, profondeur: 25 }
       ],
       houle: { Hs: 9, Tp: 17, dir: 15, etalement: 10, regularite: 0.8 },
       maree: { marnage: 0.6, phase: 0.3 },
@@ -174,7 +174,7 @@
         { id: 'ras', nom: 'Ras de l\'eau', de: [0.8, 0.55, 0.8], vers: [0.4, 0.38, 6], focale: 35 }
       ]),
       vie: [],
-      echelle: { type: 'surfeur', x: 0.52 * 700, y: 0.36 * 1400 },
+      echelle: { type: 'surfeur', x: 290, y: 520 },
       reperes: ['surfeur', 'jet-ski', 'regle'],
       legende: 'Peʻahi : une houle de plusieurs milliers de kilomètres se concentre sur un haut-fond.',
       fiche: {
@@ -188,15 +188,15 @@
   }
 
   function belharra() {
-    const L = 3600, grille = { nx: 200, ny: 300, dx: 12, origine: { x: 0, y: 0 } };
+    const L = 2600, grille = { nx: 160, ny: 260, dx: 10, origine: { x: 0, y: 0 } };
     return {
       id: 'belharra', nom: 'Belharra', nomCourt: 'Belharra', pays: 'France (Pays basque)', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', points: [[0, 6], [40, 0], [120, -8], [300, -25], [600, -48], [1200, -65], [3600, -70]] },
-        { type: 'gauss', x: 1200, y: 2700, rx: 260, ry: 260, hauteur: 52, mat: MAT.roche }
+        { type: 'profil', points: [[0, 6], [40, 0], [100, -8], [260, -25], [500, -48], [1000, -65], [2600, -70]] },
+        { type: 'gauss', x: 800, y: 1900, rx: 200, ry: 200, hauteur: 62, mat: MAT.roche }
       ],
-      houle: { Hs: 7, Tp: 18, dir: -25, etalement: 8, regularite: 0.85 },
+      houle: { Hs: 7, Tp: 18, dir: -12, etalement: 8, regularite: 0.85 },
       maree: { marnage: 3.2, phase: 0.2 },
       vent: { vitesse: 4, dir: 0 },
       clarte: 0.55, eau: { teinte: '#1c6f86', turbidite: 0.12 },
@@ -210,7 +210,7 @@
         { id: 'ras', nom: 'Ras de l\'eau', de: [0.7, 0.8, 0.8], vers: [0.5, 0.74, 5], focale: 35 }
       ]),
       vie: [],
-      echelle: { type: 'jet-ski', x: 0.52 * 2400, y: 0.72 * 3600 },
+      echelle: { type: 'jet-ski', x: 880, y: 1800 },
       reperes: ['jet-ski', 'regle'],
       legende: 'Belharra : la houle ne casse pas près de la côte, mais sur un banc isolé au large.',
       fiche: {
@@ -224,16 +224,16 @@
   }
 
   function nazare() {
-    const L = 2800, grille = { nx: 180, ny: 280, dx: 10, origine: { x: 0, y: 0 } };
+    const L = 2200, grille = { nx: 140, ny: 220, dx: 10, origine: { x: 0, y: 0 } };
     return {
       id: 'nazare', nom: 'Nazaré', nomCourt: 'Nazaré', pays: 'Portugal', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', points: [[0, 12], [280, 3], [350, 0], [420, -6], [500, -18], [700, -40], [1100, -70], [1900, -100], [2800, -120]] },
-        { type: 'canyon', x1: 900, y1: 2800, x2: 900, y2: 1800, largeur: 700, profondeur: 220 },
-        { type: 'canyon', x1: 900, y1: 1800, x2: 880, y2: 900, largeur: 450, profondeur: 90 },
-        { type: 'canyon', x1: 880, y1: 900, x2: 860, y2: 420, largeur: 260, profondeur: 35 },
-        { type: 'digue', x1: 60, y1: 250, x2: 160, y2: 420, largeur: 120, sommet: 30, mat: MAT.roche }
+        { type: 'profil', points: [[0, 12], [280, 3], [350, 0], [420, -6], [500, -18], [700, -40], [1000, -65], [1500, -90], [2200, -110]] },
+        { type: 'canyon', x1: 700, y1: 2200, x2: 700, y2: 1500, largeur: 560, profondeur: 190 },
+        { type: 'canyon', x1: 700, y1: 1500, x2: 690, y2: 800, largeur: 380, profondeur: 75 },
+        { type: 'canyon', x1: 690, y1: 800, x2: 670, y2: 380, largeur: 220, profondeur: 30 },
+        { type: 'digue', x1: 50, y1: 230, x2: 130, y2: 380, largeur: 100, sommet: 28, mat: MAT.roche }
       ],
       houle: { Hs: 9, Tp: 17, dir: -15, etalement: 12, regularite: 0.75 },
       maree: { marnage: 2.8, phase: 0.4 },
@@ -249,7 +249,7 @@
         { id: 'ras', nom: 'Ras de l\'eau', de: [0.75, 0.4, 0.8], vers: [0.4, 0.2, 6], focale: 35 }
       ]),
       vie: [],
-      echelle: { type: 'surfeur', x: 0.42 * 1800, y: 0.14 * 2800 },
+      echelle: { type: 'surfeur', x: 630, y: 420 },
       reperes: ['surfeur', 'jet-ski', 'regle'],
       legende: 'Nazaré : un canyon sous-marin amène la houle tout près de la falaise.',
       fiche: {
@@ -263,15 +263,15 @@
   }
 
   function pipeline() {
-    const L = 520, grille = { nx: 150, ny: 260, dx: 2, origine: { x: 0, y: 0 } };
+    const L = 400, grille = { nx: 140, ny: 200, dx: 2, origine: { x: 0, y: 0 } };
     return {
       id: 'pipeline', nom: 'Pipeline', nomCourt: 'Pipeline', pays: 'États-Unis (Oʻahu, Hawaï)', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', angle: 6, points: [[0, 2], [32, 0], [48, -0.6], [66, -2.0], [82, -3.0], [98, -1.8], [112, -3.5], [128, -7.0], [154, -7.5], [170, -3.0], [182, -2.2], [198, -3.2], [212, -8], [240, -20], [310, -42], [520, -60]] },
-        { type: 'recif', z: -2.4, bord: 6, mat: MAT.roche, points: [[-10, 178], [310, 178], [310, 200], [-10, 200]] }
+        { type: 'profil', angle: 6, lisse: false, points: [[0, 2], [32, 0], [48, -0.6], [66, -2.0], [82, -3.0], [98, -1.8], [112, -3.5], [128, -7.0], [150, -7.5], [166, -3.0], [178, -2.2], [198, -3.2], [225, -8], [260, -18], [330, -42], [400, -52]] },
+        { type: 'recif', z: -2.6, bord: 6, mat: MAT.roche, points: [[-10, 178], [300, 178], [300, 200], [-10, 200]] }
       ],
-      houle: { Hs: 4, Tp: 15, dir: -10, etalement: 10, regularite: 0.8 },
+      houle: { Hs: 4.2, Tp: 15, dir: -10, etalement: 10, regularite: 0.8 },
       maree: { marnage: 0.5, phase: 0.6 },
       vent: { vitesse: 5, dir: 0 },
       clarte: 0.9, eau: { teinte: '#0fa1c0', turbidite: 0.01 },
@@ -298,16 +298,16 @@
   }
 
   function mavericks() {
-    const L = 1920, grille = { nx: 150, ny: 320, dx: 6, origine: { x: 0, y: 0 } };
+    const L = 1400, grille = { nx: 117, ny: 233, dx: 6, origine: { x: 0, y: 0 } };
     return {
       id: 'mavericks', nom: 'Mavericks', nomCourt: 'Mavericks', pays: 'États-Unis (Californie)', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', angle: -4, points: [[0, 2.5], [160, 0], [220, -2], [280, -6], [360, -12], [470, -26], [920, -36], [1920, -48]] },
-        { type: 'crete', x1: 200, y1: 420, x2: 450, y2: 520, largeur: 90, hauteur: 10, mat: MAT.roche },
-        { type: 'crete', x1: 450, y1: 520, x2: 700, y2: 420, largeur: 90, hauteur: 10, mat: MAT.roche }
+        { type: 'profil', angle: -4, points: [[0, 2.5], [160, 0], [220, -2], [280, -6], [360, -12], [470, -24], [800, -34], [1400, -45]] },
+        { type: 'crete', x1: 150, y1: 330, x2: 350, y2: 430, largeur: 90, hauteur: 18, mat: MAT.roche },
+        { type: 'crete', x1: 350, y1: 430, x2: 550, y2: 330, largeur: 90, hauteur: 18, mat: MAT.roche }
       ],
-      houle: { Hs: 8, Tp: 17, dir: -15, etalement: 12, regularite: 0.8 },
+      houle: { Hs: 9, Tp: 18, dir: -15, etalement: 12, regularite: 0.8 },
       maree: { marnage: 1.6, phase: 0.2 },
       vent: { vitesse: 4, dir: 0 },
       clarte: 0.45, eau: { teinte: '#2c7a86', turbidite: 0.15 },
@@ -321,7 +321,7 @@
         { id: 'ras', nom: 'Ras de l\'eau', de: [0.75, 0.35, 0.8], vers: [0.45, 0.25, 5], focale: 35 }
       ]),
       vie: [],
-      echelle: { type: 'surfeur', x: 0.5 * 900, y: 0.24 * 1920 },
+      echelle: { type: 'surfeur', x: 350, y: 400 },
       reperes: ['surfeur', 'jet-ski', 'regle'],
       legende: 'Mavericks : le fond monte doucement, puis la vague gonfle et casse d\'un seul coup.',
       fiche: {
@@ -335,18 +335,18 @@
   }
 
   function mundaka() {
-    const L = 700, grille = { nx: 200, ny: 280, dx: 2.5, origine: { x: 0, y: 0 } };
+    const L = 560, grille = { nx: 168, ny: 224, dx: 2.5, origine: { x: 0, y: 0 } };
     return {
       id: 'mundaka', nom: 'Mundaka', nomCourt: 'Mundaka', pays: 'Espagne (Pays basque)', espace: 'plage',
       grille,
       fond: [
-        { type: 'profil', angle: 0, points: [[0, 3], [10, 0.5], [20, 0], [60, -1], [140, -3], [230, -5], [340, -8], [500, -12], [700, -16]] },
-        { type: 'crete', x1: 60, y1: 210, x2: 420, y2: 380, largeur: 45, hauteur: 5.2, mat: MAT.sableMobile },
-        { type: 'chenal', largeur: 55, profondeur: 10, mat: MAT.vase, points: [[470, 0], [440, 80], [420, 200], [400, 330]] },
-        { type: 'digue', x1: 500, y1: 40, x2: 500, y2: 190, largeur: 14, sommet: 3 }
+        { type: 'profil', angle: 0, points: [[0, 3], [10, 0.5], [20, 0], [60, -1], [130, -3], [210, -5], [300, -7.5], [430, -10.5], [560, -13]] },
+        { type: 'crete', x1: 50, y1: 170, x2: 330, y2: 300, largeur: 42, hauteur: 4.6, mat: MAT.sableMobile },
+        { type: 'chenal', largeur: 48, profondeur: 8, mat: MAT.vase, points: [[385, 0], [360, 70], [345, 160], [325, 260]] },
+        { type: 'digue', x1: 410, y1: 30, x2: 410, y2: 150, largeur: 12, sommet: 3 }
       ],
       sedimentsMobiles: true,
-      houle: { Hs: 2.3, Tp: 13, dir: 10, etalement: 14, regularite: 0.6 },
+      houle: { Hs: 2.6, Tp: 14, dir: 10, etalement: 14, regularite: 0.6 },
       maree: { marnage: 3.8, phase: 0.55 },
       vent: { vitesse: 3, dir: 0 },
       clarte: 0.5, eau: { teinte: '#3f8a80', turbidite: 0.18 },
@@ -384,7 +384,7 @@
       ],
       niveau: -1.4,
       forcage: { type: 'maree-entree', montee: 1.4, duree: 240 },
-      houle: { Hs: 0.1, Tp: 6, dir: 0, etalement: 5, regularite: 0.5 },
+      houle: { Hs: 2.2, Tp: 90, dir: 0, etalement: 0, regularite: 1 },
       maree: { marnage: 3, phase: 0.75, periode: 900 },
       vent: { vitesse: 2, dir: 0 },
       clarte: 0.12, eau: { teinte: '#8a7a55', turbidite: 1.6 },
@@ -421,7 +421,7 @@
       ],
       evenements: [{
         id: 'tsunami', nom: 'Un tsunami',
-        appel: { x: 2000, y: 5200, rayon: 900, soulevement: 6, retrait: true, duree: 20 }
+        appel: { x: 2000, y: 5100, rayon: 1500, soulevement: 14, retrait: true, duree: 20 }
       }],
       houle: { Hs: 0.4, Tp: 8, dir: 0, etalement: 15, regularite: 0.4 },
       maree: { marnage: 1.2, phase: 0.3 },
@@ -516,6 +516,11 @@
       { id: 'plage', nom: 'Sur la plage', pos: [Lx * 0.85, -8, 0.5], cible: [Lx * 0.85, 0, 0.5], focale: 40 }
     ];
   });
+
+  // Zone à cadrer en vue du ciel (y, m depuis la terre) : là où ça casse, avec un peu de marge ; calée par banc-lieux.mjs.
+  // Facultative : la vue du ciel peut s'en servir pour garder le déferlement à l'écran (sinon elle suit les crêtes cassées).
+  const CADRE = { lagon: [90, 330], landes: [20, 260], teahupoo: [200, 400], pipeline: [90, 300], mundaka: [20, 360], belharra: [1400, 2300], jaws: [330, 900], nazare: [200, 950], mavericks: [150, 600], mascaret: [1200, 1800], baie: [0, 3000] };
+  LIEUX.forEach(l => { if (CADRE[l.id]) l.cadre = { y: CADRE[l.id] }; });
 
   const ORDRE_PLAGE = ['lagon', 'landes', 'teahupoo', 'pipeline', 'mundaka', 'belharra', 'jaws', 'nazare', 'mavericks', 'mascaret'];
 

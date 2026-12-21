@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 21/12/2026 04:26 (Paris)
+maj : 21/12/2026 05:20 (Paris)
 
 ## 1. En cours maintenant
+- **21/12/2026 05:20 : L'Eau.** Bassin : la lèvre se jette (e0d7a37), rendu sans stries (ab3de05). Plage : B passe en mode réalisateur (vagues héros façon P0 pilotées par les statistiques du noyau), 2 h, puis planche. Aucun autre agent en cours. Ensuite : relecture complète, autonome, livraison ; restent sédiments de Mundaka (second temps), dispersion 2D (reportée).
 - **21/12/2026 04:26 : L'Eau, point.** Commités en plus : lieux recalés (7c1a391), plage branchée (6821803), étape 3 rendu + bassin vitré (831e361), fenêtre dans le bassin (028bcba), étape 4 cadreur (730478f). En cours : B simplifie les rubans sur les vraies crêtes (une vague dominante, bouts fondus) pour que chaque lieu ressemble à P0 ; A corrige le bassin (fenêtre 'auto' trop étroite 1,5 m, onde 0,45 → 0,25 m, pente 1/5 qui ne plonge pas → cas plongeant 1/15). Échec actuel : vagues des lieux en blocs, lèvre du bassin jamais vue dans le module.
 - **21/12/2026 03:45 : L'Eau, point.** Commités en plus : plage plein écran (54763ad), fenêtre FLIP du bassin (785da77), rendu par lieu + son (74dc8ba). En cours : B (zone d'impact blanche, Nazaré, Jaws, profils de grosses vagues, eau du bassin sur la fenêtre FLIP, coût) ; C (branchement du rendu par lieu et du son dans eau-plage.js) ; D (calage des 11 lieux pour qu'ils déferlent, banc-lieux.mjs). A terminé ; dispersion 2D (Lannes et Marche) reportée (×5 à ×8 le coût).
 - **21/12/2026 03:05 : L'Eau, point.** Commités : coque, côte, labo (8f879ca), lieux, bassin, voyage, images (89bf071), brique houle (7db2529), rendu étape 1 (86ea8bd), intégration (5f8dfcd). En cours : A fenêtre FLIP du bassin + peel (Opus) ; B lèvre, scène par LIEU sur FOND/LAMES, caméras, son eau-son.js, coût, rendu du bassin (Opus) ; C retouches de la vue du ciel et du décor de la plage (Sonnet). Restes connus : bassin encore aplat bleu (attend B), vagues de la plage = démonstration tant que B ne lit pas LAMES, sédiments de Mundaka (second temps), A/B plage et bassin.

@@ -370,6 +370,138 @@ void main(){
       return { inst: dessinees, dessinees, table: TAB.parFamille[0], NV, noyau: true, d: [0, -1], a: [1, 0], id: suivi.id };
     }
 
+    /* ── MODE RÉALISATEUR ──
+       Le noyau ne pilote plus la géométrie image par image : il donne les STATISTIQUES du lieu, mesurées en continu sur la zone
+       `cadre.y` (hauteur au déferlement, famille, ξ, vitesse du peel et son sens, direction, célérité, période entre séries,
+       position de la casse). Le réalisateur en tire des vagues héros façon P0 : un ruban propre par vague, qui naît, se creuse,
+       se jette et déroule le long de la crête, au rythme des séries. Modeler le fond change les statistiques, donc les vagues. */
+    function statistiques() {
+      const ev = [], vus = new Map();
+      let tPrec = null;
+      const med = (a) => { if (!a.length) return 0; const b = a.slice().sort((u, v) => u - v); return b[b.length >> 1]; };
+      function maj(lames, lieu, t) {
+        const cy = lieu && lieu.cadre && lieu.cadre.y ? lieu.cadre.y : [-1e9, 1e9];
+        for (const l of lames || []) {
+          if (!l.points || l.points.length < 3 || vus.has(l.id)) continue;
+          // la première fois que la crête casse dans le cadre : un « événement »
+          let best = -1, hb = 0;
+          l.points.forEach((p, i) => { const a = (p.age != null ? p.age : l.age) / AGE_S(p.H); if (a > -0.1 && a < 0.8 && p.y > cy[0] && p.y < cy[1] && p.H > hb) { hb = p.H; best = i; } });
+          if (best < 0) continue;
+          vus.set(l.id, t);
+          const p = l.points[best], q = l.points[Math.min(l.points.length - 1, best + 1)], o = l.points[Math.max(0, best - 1)];
+          const ux = q.x - o.x, uy = q.y - o.y, ul = Math.hypot(ux, uy) || 1;
+          ev.push({ t, H: p.H, x: p.x, y: p.y, dx: p.dirX || 0, dy: p.dirY || -1, c: p.c || Math.sqrt(9.81 * 1.6 * p.H),
+            pv: [(p.peel || 0) * ux / ul, (p.peel || 0) * uy / ul], fam: l.famille, xi: l.xi || 0 });
+          if (ev.length > 14) ev.shift();
+        }
+        if (vus.size > 400) { for (const [k, v] of vus) if (t - v > 120 || v > t) vus.delete(k); }
+        tPrec = t;
+      }
+      function etat(lieu, ch) {
+        const hou = (lieu && lieu.houle) || { Hs: 1.5, Tp: 12 };
+        const cy = lieu && lieu.cadre && lieu.cadre.y ? lieu.cadre.y : [0, 200];
+        const X0 = ch ? (ch.origine ? ch.origine.x : 0) + ch.nx * ch.dx / 2 : 0;
+        if (!ev.length) {
+          const H = hou.Hs * 1.3;
+          return { n: 0, H, Hmax: H * 1.3, P: [X0, (cy[0] + cy[1]) / 2], d: [0, -1], c: Math.sqrt(9.81 * 1.6 * H), vp: 3 * Math.sqrt(9.81 * 1.6 * H), sens: 1, fam: 'plongeant', xi: 0.6, T: Math.max(10, hou.Tp) };
+        }
+        const Hs = ev.map((e) => e.H), Hmed = med(Hs), Hmax = Math.max(...Hs);
+        const gros = ev.filter((e) => e.H >= 0.7 * Hmed);
+        let sw = 0, x = 0, y = 0, dx = 0, dy = 0, px = 0, py = 0;
+        for (const e of gros) { const w = e.H; sw += w; x += e.x * w; y += e.y * w; dx += e.dx * w; dy += e.dy * w; px += e.pv[0] * w; py += e.pv[1] * w; }
+        x /= sw; y /= sw; px /= sw; py /= sw;
+        const dl = Math.hypot(dx, dy) || 1, d = [dx / dl, dy / dl], a = [-d[1], d[0]];
+        const c = med(gros.map((e) => e.c)), vpm = med(gros.map((e) => Math.hypot(e.pv[0], e.pv[1])));
+        const sp = px * a[0] + py * a[1];
+        const cnt = {}; for (const e of gros) cnt[e.fam] = (cnt[e.fam] || 0) + 1;
+        // plongeante dès qu'une part notable des casses plonge, ou que ξ le dit (Battjes : ξ > 0,5) ; sinon la famille dominante
+        const xiM = med(gros.map((e) => e.xi));
+        let fam = Object.keys(cnt).sort((u, v) => cnt[v] - cnt[u])[0];
+        if ((cnt.plongeant || 0) >= 0.25 * gros.length || xiM > 0.5) fam = 'plongeant';
+        // période entre les vagues de série (les grosses), sinon la période de la houle
+        const tg = gros.map((e) => e.t), dts = []; for (let i = 1; i < tg.length; i++) if (tg[i] - tg[i - 1] > 3) dts.push(tg[i] - tg[i - 1]);
+        const T = dts.length ? med(dts) : Math.max(10, hou.Tp);
+        return { n: ev.length, H: Hmed, Hmax, P: [x, y], d, c, vp: vpm, sens: sp >= 0 ? 1 : -1, fam, xi: xiM, T, parts: cnt };
+      }
+      return { maj, etat, get n() { return ev.length; } };
+    }
+
+    // les vagues héros : P0 généralisé (crête droite qui avance à c ; le point de déferlement court le long de la crête à vp)
+    const lissH = { st: null };
+    function lamesHeros(st0, t, ch, dt) {
+      // statistiques lissées (un nouvel événement ne fait pas sauter la vague en cours)
+      const now = performance.now(), dtr = Math.min(0.5, Math.max(0, (now - (lissH.t || now)) / 1000)); lissH.t = now;   // temps réel
+      const k = 1 - Math.exp(-dtr / 3);
+      if (lissH.cle !== st0.cle) { lissH.st = null; lissH.cle = st0.cle; }   // un autre lieu : on repart de zéro
+      if (!lissH.st) lissH.st = JSON.parse(JSON.stringify(st0));
+      const S = lissH.st;
+      ['H', 'Hmax', 'c', 'vp', 'T', 'xi'].forEach((q) => { S[q] += (st0[q] - S[q]) * k; });
+      for (let i = 0; i < 2; i++) { S.P[i] += (st0.P[i] - S.P[i]) * k; S.d[i] += (st0.d[i] - S.d[i]) * k; }
+      // le sens du déroulement est une propriété du lieu : fixé dès qu'on a assez de casses (sinon la caméra sauterait d'un côté à l'autre)
+      if (S.sensFixe == null && st0.n >= 6) S.sensFixe = st0.sens;
+      S.sens = S.sensFixe != null ? S.sensFixe : st0.sens; S.fam = (S.xi >= 0.38 || st0.fam === 'plongeant') ? 'plongeant' : st0.fam;   // Battjes : la limite déversant / plongeant est vers ξ ≈ 0,4
+      const dl = Math.hypot(S.d[0], S.d[1]) || 1, d = [S.d[0] / dl, S.d[1] / dl], a = [-d[1], d[0]];
+      const H0 = Math.max(0.6, S.H), c = Math.max(2, S.c || Math.sqrt(9.81 * 1.6 * H0));
+      const vp = Math.min(2.2 * c, Math.max(1.1 * c, S.vp || 1.5 * c));   // un déroulement « surfable », comme P0 (1,25 c) : plus vite, la vague fermerait
+      const T = Math.min(18, Math.max(9, S.T)), Lr = Math.min(48 * H0, 520);
+      const nx = ch.nx, ny = ch.ny, dxc = ch.dx, ox = ch.origine ? ch.origine.x : 0, oy = ch.origine ? ch.origine.y : 0;
+      const prof = (x, y) => { const i = Math.floor((x - ox) / dxc), j = Math.floor((y - oy) / dxc); if (i < 0 || j < 0 || i >= nx || j >= ny) return 50; return -ch.b[j * nx + i]; };
+      const decal = 4, n = Math.floor((t - decal) / T);
+      const hash = (q) => { const v = Math.sin(q * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+      const heros = [];
+      for (const kk of [n, n + 1]) {
+        const tRef = decal + kk * T, Hk = Math.min(S.Hmax || H0 * 1.3, H0 * (0.9 + 0.25 * hash(kk)));
+        const Tb = AGE_S(Hk), dtk = t - tRef;
+        const o = { x: new Float32Array(NV), z: new Float32Array(NV), H: new Float32Array(NV), age: new Float32Array(NV), h: new Float32Array(NV), dx: new Float32Array(NV).fill(d[0]), dz: new Float32Array(NV).fill(d[1]), w: new Float32Array(NV) };
+        for (let i = 0; i < NV; i++) {
+          const u = i / (NV - 1), l = -Lr + 2 * Lr * u, ls = l * S.sens;
+          const tau = ls / vp;   // comme P0 : d'un côté la vague a déjà cassé (elle roule), de l'autre l'épaule attend ; le point de casse court à vp
+          o.x[i] = S.P[0] + a[0] * l + d[0] * c * dtk; o.z[i] = S.P[1] + a[1] * l + d[1] * c * dtk;
+          let ag = (dtk - tau) / Tb + Math.sin(l * 0.11 + kk) * 0.012;
+          const env = 0.62 + 0.38 * Math.exp(-Math.pow(l / (20 * H0), 2));
+          const grow = 0.42 + 0.58 * sm(-2.4, 0, ag), decay = (ag > 1 ? Math.exp(-(ag - 1) * 0.7) : 1) * sm(2.8, 1.9, ag);   // cassée, la vague se fond dans l'écume du noyau (comme P0 sur le lagon)
+          const h = prof(o.x[i], o.z[i]);
+          // la vague meurt sur le sable (ou se reforme en ressaut) : pas de ruban hors de l'eau
+          let Hi = Hk * env * grow * decay * sm(-0.6, 0, h);   // seulement hors de l'eau : sur un récif à 1 m, la vague se jette quand même
+          if (S.fam === 'deversant' && ag > -0.1) ag = 0.9 + 0.25 * sm(0, 1.5, ag);
+          o.H[i] = Hi; o.age[i] = Math.min(ag, 1.45); o.h[i] = Math.max(0, h);
+          o.w[i] = sm(0, 0.35, u) * sm(1, 0.65, u);
+        }
+        heros.push({ cols: o, Hk, Tb, c, dl: 2 * Lr / (NV - 1), tRef, d, a });
+      }
+      // texture et couloirs
+      masque && masque.fill(0);
+      if (mN !== nx + 'x' + ny) { mN = nx + 'x' + ny; masque = new Uint8Array(nx * ny); if (tM) C.liberer(tM); tM = C.texture(nx, ny, { format: 'r8', donnees: masque }); }
+      const dessinees = [];
+      heros.forEach((Hh, r) => {
+        const S2 = Hh.cols, fam = Hh.Hk > 6 ? 1 : 0;
+        for (let i = 0; i < NV; i++) {
+          if (S2.w[i] < 0.01) continue;
+          const H5 = 4.7 * S2.H[i]; if (H5 < dxc * 0.5) continue;
+          // le couloir couvre aussi l'intervalle entre deux colonnes (sinon des bandes de mer passent entre elles)
+          const pas = Hh.dl * 0.5;
+          for (let f = -pas; f <= pas; f += dxc * 0.5) for (let e = -H5; e <= H5; e += dxc * 0.5) {
+            const qx = S2.x[i] + S2.dx[i] * e - S2.dz[i] * f, qz = S2.z[i] + S2.dz[i] * e + S2.dx[i] * f;
+            const ix = Math.floor((qx - ox) / dxc), iy = Math.floor((qz - oy) / dxc);
+            if (ix >= 0 && iy >= 0 && ix < nx && iy < ny) masque[iy * nx + ix] = 255;
+          }
+        }
+        const ageE = new Float32Array(NV);
+        for (let i = 0; i < NV; i++) {
+          const wE = Math.min(0.999, S2.w[i]); ageE[i] = -0.7 + (S2.age[i] + 0.7) * wE;
+          const o0 = ((r * 2) * NV + i) * 4, o1 = ((r * 2 + 1) * NV + i) * 4;
+          donnees[o0] = S2.x[i]; donnees[o0 + 1] = S2.z[i]; donnees[o0 + 2] = S2.dx[i]; donnees[o0 + 3] = S2.dz[i];
+          donnees[o1] = S2.H[i]; donnees[o1 + 1] = Math.max(TAB.AGE0, Math.min(TAB.AGE1, ageE[i])); donnees[o1 + 2] = S2.h[i]; donnees[o1 + 3] = fam * 2 + wE;
+        }
+        dessinees.push({ k: r, id: 'heros' + r, x: S2.x, z: S2.z, H: S2.H, age: ageE, w: S2.w, h: S2.h, dx: S2.dx, dz: S2.dz, c: Hh.c, Tb: Hh.Tb, dl: Hh.dl, famille: S.fam, fam, table: TAB.parFamille[fam] });
+      });
+      C.envoyer(tC, donnees); C.envoyer(tM, masque);
+      const H1 = heros[0];
+      return { inst: dessinees, dessinees, table: TAB.parFamille[0], NV, noyau: true, heros: true, d, a: [a[0], a[1]],
+        // pour la caméra : la vague héros du moment (son pic, sa hauteur, le sens où elle déroule)
+        pic: [S.P[0], S.P[1]], H: H1.Hk, sens: S.sens, c, T, vp, tRef: H1.tRef, Tb: H1.Tb, fam: S.fam, n: st0.n, xi: S.xi, parts: st0.parts };
+    }
+
     function uniformesMer(L) {
       if (L.noyau) return { uCrete: tC, uMasque: tM, uNRub: 0, uNV: NV, uOnde: new Float32Array(12), uOndeD: [0, -1] };
       const rub = new Float32Array(8);
@@ -395,7 +527,7 @@ void main(){
     }
 
     return {
-      lamesP0, lamesNoyau, uniformesMer, dessiner, table: TAB.parFamille[0], NV,
+      lamesP0, lamesNoyau, lamesHeros, statistiques, uniformesMer, dessiner, table: TAB.parFamille[0], NV,
       // l'instant où l'âge vaut `age` à l'abscisse l (m le long de la crête) pour la vague du cycle n (curseur d'âge)
       tempsPourAge(vg, l, age, n) { lamesP0(vg, 0, () => 0); const i = Math.round((l - L0) / (L1 - L0) * (NV - 1)); return 6 + (n || 0) * vg.T + tau[Math.max(0, Math.min(NV - 1, i))] + (age - jit[Math.max(0, Math.min(NV - 1, i))]) * vg.Tb; },
       restaurer() { mN = ''; tM = null; init(); },

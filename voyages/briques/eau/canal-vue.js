@@ -105,15 +105,14 @@ void main(){
     vec3 diff = vec3(.05, .46, .56) * .55;
     col = bg * Tw + diff * Ez * (.8 + .25 * lens + rais) * (1. - Tw) * 1.6 * mix(1., .55, smoothstep(0., 3., dd)) + vec3(.004, .02, .035);
     // le fond vu en plongée légère : bande de béton clair éclairée par les caustiques
-    float dBed = z - bed;
-    if (dBed < .28){
-      float dprof = max(.05, eta - bed);
+    float dBed = z - bed, dprof = max(.05, eta - bed), bande = min(.28, .4 * dprof);   // sur une nappe mince, la bande claire du fond ne prend pas toute l'eau
+    if (dBed < bande){
       float ca = pow(clamp(texture(uCol2, vec2(vUv.x - .35 * dprof / (uVue.y - uVue.x), .5)).r, .2, 1.6), 2.) * smoothstep(.02, .15, dprof);
       vec3 sol = vec3(.30, .30, .29) * exp(-KD * dprof * 1.6) * ca * (.9 + .2 * vb(vec2(x * 14., 3.)));
-      col = mix(col, sol + col * .2, (1. - dBed / .28) * .9);
+      col = mix(col, sol + col * .2, (1. - dBed / bande) * .9);
     }
     // réflexion totale sous la surface : un liseré clair (dans le canal 1D ; dans la fenêtre, le bord de la masse)
-    float bord = uFen.w > .5 ? 1. - abs(w - .5) * 2. : 0.;
+    float bord = uFen.w > .5 ? (1. - abs(w - .5) * 2.) * smoothstep(.04, .15, eta - bed) : 0.;   // pas de liseré sur la nappe mince (il en faisait un pavé blanc)
     col += vec3(.16, .24, .28) * exp(-dd / .04) * step(dd, .3) + vec3(.5, .6, .65) * bord * .5;
     // écume et eau aérée : le déferlement du noyau (près de la surface), la masse mêlée d'air de la fenêtre, le bord de la poche
     float f = cl.b, df = cl.a;
@@ -439,14 +438,14 @@ void main(){
         if (F.air) for (let i = 0; i < A1.length; i++) A1[i] = F.air[i] ? 1 : 0;
         const pocheF = new Float32Array(nx * nz), pres = new Float32Array(nx * nz); flou5(A1, G.tmp, pocheF, nx, nz);
         // « près d'une poche » : le creux sans particules autour des cases marquées est aussi la cavité (A n'en marque que le cœur)
-        flou5(pocheF, G.tmp, pres, nx, nz); flou5(pres, G.tmp, G.a2, nx, nz); pres.set(G.a2);
+        flou5(pocheF, G.tmp, pres, nx, nz); flou5(pres, G.tmp, G.a2, nx, nz); flou5(G.a2, G.tmp, pres, nx, nz);   // trois passes : la cavité entière, pas seulement son cœur marqué
         A1.fill(0);
         if (F.bulles && F.bulles.n) for (let i = 0; i < F.bulles.n; i++) {
           const ii = Math.floor(F.bulles.x[i] / F.cellule), jj = Math.floor(F.bulles.z[i] / F.cellule);
           if (ii >= 0 && jj >= 0 && ii < nx && jj < nz) A1[jj * nx + ii] += 0.5 + F.bulles.r[i] / F.cellule;
         }
         flou5(A1, G.tmp, A2, nx, nz);
-        for (let i = 0; i < nx * nz; i++) { G.airv[i * 4] = Math.min(1, pocheF[i] * 2.4); G.airv[i * 4 + 1] = Math.min(1, A2[i] * 1.6); G.airv[i * 4 + 2] = Math.min(1, pres[i] * 8); G.airv[i * 4 + 3] = 0; }
+        for (let i = 0; i < nx * nz; i++) { G.airv[i * 4] = Math.min(1, pocheF[i] * 2.4); G.airv[i * 4 + 1] = Math.min(1, A2[i] * 1.6); G.airv[i * 4 + 2] = Math.min(1, pres[i] * 25); G.airv[i * 4 + 3] = 0; }
         G.C.envoyer(G.tAir, G.airv);
         fen = [F.x0, F.z0, F.cellule, 1]; fenN = [F.nx, F.nz];
       }

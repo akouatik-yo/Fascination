@@ -259,8 +259,12 @@ float fenetreDom(vec2 q){
   vec2 a = (q - uDom.xy), b = uDom.xy + uDom.z * uDomN - q;
   return smoothstep(0., uDom.w, a.x) * smoothstep(0., uDom.w, b.x) * smoothstep(0., uDom.w * 1.5, b.y);
 }
-float champEta(vec2 q){ return uNoyau > .5 ? textureLod(uChamps, uvDom(q), 0.).r * fenetreDom(q) : 0.; }
-vec4 champs(vec2 q){ return textureLod(uChamps, uvDom(q), 0.); }
+// mode réalisateur (uCalme = 1) : au large du bord, la houle et l'écume du noyau restent en fond, adoucies, pour ne pas se battre
+// avec la vague héros ; le bord (nappe, sable mouillé) est intact
+uniform float uCalme;
+float calme(float fond){ return mix(1., .3, uCalme * smoothstep(.6, 3., -fond)); }
+float champEta(vec2 q){ if (uNoyau < .5) return 0.; vec4 c = textureLod(uChamps, uvDom(q), 0.); return c.r * calme(c.g) * fenetreDom(q); }
+vec4 champs(vec2 q){ vec4 c = textureLod(uChamps, uvDom(q), 0.); c.r *= calme(c.g); c.b *= mix(1., .35, uCalme * smoothstep(.15, .8, -c.g)); return c; }
 bool dansDom(vec2 q){ vec2 u = uvDom(q); return uNoyau > .5 && u.x > .002 && u.y > .002 && u.x < .998 && u.y < .998; }
 `;
   const FOND = CHAMPS + `
@@ -734,6 +738,43 @@ void main(){ o = texture(uS, vUv); }`;
     let P = {}, tB = null, tx = {}, mer = null, terre = null, T = null, K = null, RB = null, EM = null, copie = null, scene = null, W = 0, H = 0;
     let tCh = null, tMat = null, dom = null, grilleDom = null, chDonnees = null, fondMat = null;
     const cadrer = cadreur();
+    // mode réalisateur : statistiques du lieu (mesurées sur le noyau) → vagues héros ; caméras composées comme P0
+    let stats = null, sens0 = 1, statsLieu = null;   // créés avec les rubans (RB)
+    const VERS_P0 = { plage: 'plage', motu: 'plage', berge: 'plage', pont: 'plage', cap: 'plage', dune: 'dune', falaise: 'dune', promontoire: 'dune', chenal: 'chenal', bateau: 'chenal', ras: 'ras', rivage: 'rivage' };
+    let poseH = null;
+    // la caméra P0 de même nom, transportée sur la vague héros : même composition (vague, ciel, horizon), à l'échelle H / H₀ ;
+    // en miroir si la vague du lieu déroule dans l'autre sens. La vue chenal vise donc toujours l'endroit où la lèvre se jette.
+    function cameraHeros(id, LH, ch, dt) {
+      const c0 = LAGON_P0.cameras[VERS_P0[id] || 'plage'], vg = LAGON_P0.vague, th = vg.angle * Math.PI / 180, D = Math.PI / 180;
+      const a0 = [Math.cos(th), Math.sin(th)], d0 = [Math.sin(th), -Math.cos(th)], av0 = vg.c * 0.5 * vg.Tb, P0 = [vg.xPic + d0[0] * av0, bordRecif(vg.xPic, vg.xPic) + vg.marge + d0[1] * av0];
+      const sc = Math.max(0.5, LH.H / vg.H), m = LH.sens * sens0, a = LH.a, d = LH.d;
+      // plus près que P0 (la vague doit occuper une bonne part de l'image), sans téléobjectif : on avance le long du même regard
+      const pres = { plage: 0.55, dune: 0.6, chenal: 0.75, ras: 0.9, rivage: 0.7 }[VERS_P0[id] || 'plage'];
+      const r = [c0.pos[0] - P0[0], c0.pos[2] - P0[1]], ra = (r[0] * a0[0] + r[1] * a0[1]) * sc * m * pres, rd = (r[0] * d0[0] + r[1] * d0[1]) * sc * pres;
+      // l'ancre : la crête au moment où la lèvre se jette (âge 0,5), là où P0 compose aussi son image
+      const avH = LH.c * 0.5 * LH.Tb, Ax = LH.pic[0] + d[0] * avH, Az = LH.pic[1] + d[1] * avH;
+      const x = Ax + a[0] * ra + d[0] * rd, z = Az + a[1] * ra + d[1] * rd;
+      const f0 = [Math.sin(c0.lacet * D), Math.cos(c0.lacet * D)], fa = (f0[0] * a0[0] + f0[1] * a0[1]) * m, fd = f0[0] * d0[0] + f0[1] * d0[1];
+      const f = [a[0] * fa + d[0] * fd, a[1] * fa + d[1] * fd];
+      const ox = ch.origine ? ch.origine.x : 0, oy = ch.origine ? ch.origine.y : 0;
+      const ix = Math.max(0, Math.min(ch.nx - 1, Math.floor((x - ox) / ch.dx))), iy = Math.max(0, Math.min(ch.ny - 1, Math.floor((z - oy) / ch.dx)));
+      const b = ch.b[iy * ch.nx + ix], eta = ch.eta[iy * ch.nx + ix];
+      const y = Math.max(c0.pos[1] * sc * Math.sqrt(pres), b > 0.05 ? b + 1.7 : Math.max(0, eta) + (id === 'ras' ? 0.4 : 1));
+      const cible = { pos: [x, y, z], lacet: Math.atan2(f[0], f[1]) / D };
+      if (!poseH || poseH.id !== id + (lieu && lieu.id)) poseH = { id: id + (lieu && lieu.id), pos: cible.pos.slice(), lacet: cible.lacet, t: performance.now() };
+      else {
+        // lissage en temps réel (le dt reçu peut être celui de la simulation, ralentie ou accélérée)
+        const now = performance.now(), dtr = Math.min(0.5, Math.max(0, (now - (poseH.t || now)) / 1000)); poseH.t = now;
+        const k = 1 - Math.exp(-dtr / 1.5);
+        for (let i = 0; i < 3; i++) poseH.pos[i] += (cible.pos[i] - poseH.pos[i]) * k;
+        let dl = cible.lacet - poseH.lacet; dl = ((dl + 540) % 360) - 180; poseH.lacet += dl * k;
+        poseH.pos[1] = Math.max(poseH.pos[1], y * 0.999);
+      }
+      // le regard vertical : celui de P0 vers sa vague, recalculé pour cette distance et cette hauteur d'œil
+      const dist0 = Math.hypot(r[0], r[1]), vise0 = Math.atan2(0.4 * vg.H - c0.pos[1], dist0) / D;
+      const distH = Math.hypot(Ax - poseH.pos[0], Az - poseH.pos[2]) || 1, viseH = Math.atan2(0.4 * LH.H - poseH.pos[1], distH) / D;
+      return { pos: poseH.pos.slice(), lacet: poseH.lacet, tangage: viseH + (c0.tangage - vise0), champ: c0.champ, hMin: c0.hMin, auto: 'heros', H: LH.H, cible: cible.pos, sc, m };
+    }
     const mes = { ms: 0, n: 0 };
     // les trois écumes dans les canaux d'une seule texture (R dentelle, G épaisse, B traînées) : données déjà rangées
     // (images.ecumes) ou les trois images du module (images.ecumeFine, ecumeEpaisse, ecumeTrainees), rangées ici
@@ -819,7 +860,7 @@ void main(){ o = texture(uS, vUv); }`;
 
     // essais : lire l'image flottante en cours (et revenir dessus pour la suite du dessin)
     function lireDiag() { const a = C.lire(scene); C.versCible(scene); return a; }
-    let camVue = null;
+    let camVue = null, herosVue = null;
     function rendre(dt, o) {
       const t0 = performance.now();
       taille();
@@ -827,7 +868,13 @@ void main(){ o = texture(uS, vUv); }`;
       if (o.lieu && o.lieu !== lieu) lieu = o.lieu;
       const noyau = !!(lieu && o.champs && o.champs.eta);
       const sl = sceneLieu();
-      let camL = noyau && o.cadrage !== false ? cadrer(lieu, o.cam, o.champs, o.lames, Math.max(0.001, dt || 0.016)) : null;
+      // mode réalisateur pour les vues depuis la plage, le chenal, le ras de l'eau ; le drone et les vues de science restent sur le noyau
+      const heros = noyau && o.realisateur !== false && o.cam && VERS_P0[o.cam.id];
+      let lamesH = null;
+      if (heros && (!stats || statsLieu !== lieu.id)) { stats = RB.statistiques(); statsLieu = lieu.id; sens0 = 1; }   // P0 déroule vers +a (le récif bombé et la crête à 32° : τ(l) croît avec l)
+      herosVue = null;
+      if (heros) { stats.maj(o.lames, lieu, o.champs.t); lamesH = RB.lamesHeros(Object.assign(stats.etat(lieu, o.champs), { cle: lieu.id }), o.champs.t, o.champs, Math.max(0.001, dt || 0.016)); herosVue = lamesH; }
+      let camL = heros ? cameraHeros(o.cam.id, lamesH, o.champs, dt) : noyau && o.cadrage !== false ? cadrer(lieu, o.cam, o.champs, o.lames, Math.max(0.001, dt || 0.016)) : null;
       if (!camL) camL = cameraDeLieu(o.cam);
       else camL.pos[1] = Math.max(camL.pos[1], 0.3);
       if (noyau && camL && camL.pos && !camL.auto) {
@@ -847,7 +894,7 @@ void main(){ o = texture(uS, vUv); }`;
       // la vague : crêtes synthétiques (P0) ; ensuite : HOULE.cretes() (CONTRAT.md § 3)
       const vg = Object.assign({}, SC.vague, { H: o.hauteur || SC.vague.H });
       let lames;
-      if (noyau) { majChamps(o.champs, o.fond); lames = RB.lamesNoyau(o.lames, o.champs, camL && camL.lame, dt); }
+      if (noyau) { majChamps(o.champs, o.fond); lames = lamesH || RB.lamesNoyau(o.lames, o.champs, camL && camL.lame, dt); }
       else lames = RB.lamesP0(vg, o.t, fondY);
       // clarté : celle du curseur, sinon celle du lieu ; turbidité du lieu (sédiments, matière organique)
       const clar = o.clarte != null ? o.clarte : (lieu && lieu.clarte != null ? lieu.clarte : 1);
@@ -859,7 +906,7 @@ void main(){ o = texture(uS, vUv); }`;
       const centre = noyau ? [D.ox + D.nx * D.dx / 2, D.oy + D.ny * D.dx / 2] : [0, 0];
       const U = Object.assign(K.uniformes(), {
         uVP: cam.VP, uCamP: cam.pos, uT: o.t, uExpo: expo, uPix: cam.pix, uXPic: vg.xPic,
-        uNoyau: noyau ? 1 : 0, uChamps: noyau ? tCh : tx.vide, uMat: tMat || tx.vide, uMasque: tx.vide,
+        uNoyau: noyau ? 1 : 0, uCalme: lamesH ? 1 : 0, uChamps: noyau ? tCh : tx.vide, uMat: tMat || tx.vide, uMasque: tx.vide,
         uDom: [D.ox, D.oy, D.dx, Math.min(40, D.dx * 8)], uDomN: [D.nx, D.ny], uLamMin: noyau ? Math.max(8, D.dx * 5) : 1e4,
         uDecorMode: [sl ? sl.mode : 0, 1.25, 0.35], uDecorCentre: centre,
         uSigA: sigA, uSigS: sigS,
@@ -955,7 +1002,7 @@ void main(){ o = texture(uS, vUv); }`;
     }
 
     return {
-      rendre, prechauffer, sons, taille, camera: (cam) => camera(cam, W || 1, H || 1), get mesures() { return mes; }, get camVue() { return camVue; }, get ciel() { return K; },
+      rendre, prechauffer, sons, taille, camera: (cam) => camera(cam, W || 1, H || 1), get mesures() { return mes; }, get camVue() { return camVue; }, get heros() { return herosVue; }, get ciel() { return K; },
       get rubans() { return RB; }, get embruns() { return EM; }, scene: SC, get lieu() { return lieu; },
       restaurer() { init(); },
       liberer() { for (const k in P) C.liberer(P[k]); C.liberer(tB); for (const k in tx) C.liberer(tx[k]); mer.liberer(); terre.liberer(); T.liberer(); K.liberer(); RB.liberer(); EM.liberer(); C.liberer(scene); C.liberer(copie); if (tCh) C.liberer(tCh); if (tMat) C.liberer(tMat); if (grilleDom) grilleDom.liberer(); },

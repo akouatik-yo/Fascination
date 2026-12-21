@@ -1111,6 +1111,9 @@ uniform float uTemps, uNuit, uSouple; uniform vec2 uVent;
 uniform vec3 uSoleilDir, uSoleil, uCiel, uSol, uContre, uContreDir, uBrume, uBrumeZ, uLueurChaude;
 uniform vec4 uLueurs[4]; uniform vec3 uLueursC[4]; uniform vec4 uFlaque;
 attribute float aLueur;
+#ifdef SOUPLE_ATTR
+attribute float aSouple;
+#endif
 #ifdef ECRASE
 attribute float aEcrase;
 #endif
@@ -1130,7 +1133,13 @@ void main(){
 #endif
   vec4 w = m * vec4(p, 1.);
 #ifdef SOUPLE
-  { float k = uSouple * max(p.y, 0.) * max(p.y, 0.); float ph = uTemps * 1.7 + w.x * 1.3 + w.z * .9;
+  {
+#ifdef SOUPLE_ATTR
+    float k = uSouple * aSouple;
+#else
+    float k = uSouple * max(p.y, 0.) * max(p.y, 0.);
+#endif
+    float ph = uTemps * 1.7 + w.x * 1.3 + w.z * .9;
     w.xz += uVent * k * (1. + .45 * sin(ph)) + vec2(sin(ph * 1.9), cos(ph * 1.3)) * k * .02; }
 #endif
   vec3 n = normalize(mat3(m) * normal);
@@ -1178,9 +1187,9 @@ void main(){
   // KIT.materiauLP({ souple, double, transparent, instanceCouleur, ecrase }) → ShaderMaterial partagé
   KIT.materiauLP = function (o) {
     const THREE = T(); o = o || {}; const u = assurerU();
-    const cle = [o.souple || 0, o.double ? 1 : 0, o.transparent || 0, o.ecrase ? 1 : 0, o.carte ? o.carte.uuid + (o.carteAxe || '') : 0].join(':');
+    const cle = [o.souple || 0, o.soupleAttr ? 1 : 0, o.double ? 1 : 0, o.transparent || 0, o.ecrase ? 1 : 0, o.carte ? o.carte.uuid + (o.carteAxe || '') : 0].join(':');
     if (cacheMatLP[cle]) return cacheMatLP[cle];
-    const defines = {}; if (o.souple) defines.SOUPLE = 1; if (o.ecrase) defines.ECRASE = 1; if (o.carte) defines.CARTE = 1; if (o.carte && o.carteAxe === 'xy') defines.CARTE_XY = 1;
+    const defines = {}; if (o.souple) defines.SOUPLE = 1; if (o.souple && o.soupleAttr) defines.SOUPLE_ATTR = 1; if (o.ecrase) defines.ECRASE = 1; if (o.carte) defines.CARTE = 1; if (o.carte && o.carteAxe === 'xy') defines.CARTE_XY = 1;
     const m = new THREE.ShaderMaterial({
       defines, vertexColors: true, side: o.double ? THREE.DoubleSide : THREE.FrontSide, fog: false, lights: false,
       transparent: !!o.transparent, depthWrite: !o.transparent,
@@ -1235,6 +1244,8 @@ void main(){
   // tour (révolution) d'un profil [[r, y], …] de bas en haut
   LP.tour = function (profil, cotes) { const THREE = T(); const g = new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), cotes || 10); return LP.facettes(g); };
   // brin : lame effilée (3 triangles) de longueur L, largeur l, courbée vers +x
+  // poids de balancement (attribut aSouple, matériau { souple, soupleAttr: true }) : fn(x, y, z) → déplacement par unité de vent
+  LP.souplesse = function (g, fn) { const THREE = T(); const p = g.attributes.position; const a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = fn(p.getX(i), p.getY(i), p.getZ(i)); g.setAttribute('aSouple', new THREE.BufferAttribute(a, 1)); return g; };
   LP.lame = function (L, l, courbe) {
     const THREE = T(); const c = courbe ?? .25; const pts = [[-l / 2, 0, 0], [l / 2, 0, 0], [-l * .32 + c * .35 * L, L * .55, 0], [l * .32 + c * .35 * L, L * .55, 0], [c * L, L, 0]];
     const pos = []; const tri = (a, b, d) => pos.push(...pts[a], ...pts[b], ...pts[d]); tri(0, 1, 2); tri(1, 3, 2); tri(2, 3, 4);
@@ -1260,7 +1271,7 @@ void main(){
       liste,
       ajouter(g, m) { if (!g) return; let h = m ? g.clone().applyMatrix4(m) : g; if (h.index) h = h.toNonIndexed(); liste.push(h); return h; },
       maillage(mat) {
-        const noms = ['position', 'normal', 'color', 'aLueur']; const taille = { position: 3, normal: 3, color: 3, aLueur: 1 };
+        const noms = ['position', 'normal', 'color', 'aLueur', 'aSouple']; const taille = { position: 3, normal: 3, color: 3, aLueur: 1, aSouple: 1 };
         let nv = 0; for (const g of liste) nv += g.attributes.position.count;
         const out = {}; for (const n of noms) out[n] = new Float32Array(nv * taille[n]); out.color.fill(1);
         let o = 0;

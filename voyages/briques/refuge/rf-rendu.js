@@ -108,6 +108,14 @@
     function camDecor(nom) { return decor && decor.cameras && decor.cameras[nom] ? decor.cameras[nom] : null; }
     const portrait = () => aspect < 0.94;
 
+    // Hauteur de vue d'un plan du décor : portrait → hauteur, paysage → hauteurPaysage ; sans hauteurPaysage, une
+    // hauteur qui garde une créature adulte (≈ 0,65 de diamètre avec sa toison) à ~7 % de la largeur de l'écran.
+    function hauteurDecor(cd, defaut) {
+      const hP = cd && Number.isFinite(cd.hauteur) ? cd.hauteur : defaut;
+      if (portrait()) return hP;
+      if (cd && Number.isFinite(cd.hauteurPaysage)) return cd.hauteurPaysage;
+      return Math.min(hP, 0.65 / 0.07 / aspect);
+    }
     // Le cadre voulu (point visé, hauteur vue, élévation) selon la vue.
     function cadre() {
       const liste = visibles();
@@ -153,13 +161,13 @@
       } else if (v === 'bauge') {
         const cd = camDecor('bauge'), b = decor && decor.bauge;
         const p = (cd && cd.cible) || (b && (b.pos || b)) || { x: 0, y: 0, z: 0 };
-        out.x = p.x || 0; out.y = (p.y || 0) + 0.2; out.z = p.z || 0; out.h = ((cd && cd.hauteur) || 2.4) * cam.zoom; out.angle = (cd && cd.angle) || 0.5;
+        out.x = p.x || 0; out.y = (p.y || 0) + 0.2; out.z = p.z || 0; out.h = hauteurDecor(cd, 2.4) * cam.zoom; out.angle = (cd && cd.angle) || 0.5;
       } else { // village (et coupe)
         const cd = camDecor('village');
         out.angle = cd && Number.isFinite(cd.angle) ? cd.angle : 0.52;
         const p = cam.position || (cd && cd.cible) || { x: 0, y: 0.5, z: 0 };
         out.x = p.x; out.y = p.y != null ? p.y : 0.5; out.z = p.z;
-        out.h = ((cd && cd.hauteur) || 6) * cam.zoom;
+        out.h = hauteurDecor(cd, 6) * cam.zoom;
         out.rate = 6;
       }
       // bornes du décor (panorama)
@@ -194,6 +202,7 @@
     const nuitDe = (h) => 1 - lisse(0.2, 0.28, h) * (1 - lisse(0.8, 0.88, h));
     const teinteJour = new THREE.Color(1, 1, 1), JOUR = new THREE.Color(1.07, 1.0, 0.9), BLANC = new THREE.Color(1, 1, 1);
     let jourDore = 1; // réglable (essais) : 0 = lumière exacte de la reçue
+    let brinsK = 1;   // réglable (essais, qualité) : multiplicateur du nombre de mèches
     function lanterne(c, cy, out) {
       out.set(0, 1, 0, 0);
       const L = decor && decor.lumiere && decor.lumiere.lueurs;
@@ -413,8 +422,11 @@
       }
       for (const s of slots) if (!pris.has(s)) { s.press *= Math.exp(-2.6 * dt); s.id = null; }
     }
+    // Le sol sous la créature (pour son ombre) : le terrain du décor quand elle saute au-dessus, sinon ses propres pieds
+    // (posée dans une niche, sur un agrès, une marche : decor.hauteur ne donne que le terrain, bien plus bas).
     function solSous(c) {
-      if (decor && typeof decor.hauteur === 'function') { try { const h = decor.hauteur(c.x, c.z); if (Number.isFinite(h) && h <= c.y + 0.02 && c.y - h < 1.5) return h; } catch (e) {} }
+      const st = etat.get(c.id), enVol = st && (Math.abs(st.vyPrec) > 0.3 || st.enVol);
+      if (enVol && decor && typeof decor.hauteur === 'function') { try { const h = decor.hauteur(c.x, c.z); if (Number.isFinite(h) && h <= c.y + 0.02 && c.y - h < 1.5) return h; } catch (e) {} }
       return c.y;
     }
 
@@ -436,6 +448,29 @@
       return v;
     }
     function liberer(v) { v.libre = true; v.groupe.visible = false; attribution.delete(v.id); v.id = null; }
+
+    /* ── Contact entre corps : deux créatures qui se touchent se pressent l'une contre l'autre au lieu de
+       s'interpénétrer (plan de partage pondéré par la taille ; la peau s'aplatit, le poil s'y tasse). Pendant une
+       fusion ou une mitose, pas de contact entre participants (la masse commune s'en charge). ── */
+    const FOUR = 0.28;   // épaisseur relative de la toison (rayon visible ≈ rayon × (1 + 0,28 × longueur))
+    function contacts(liste) {
+      for (const o of liste) { o.plans = null; const L = o.c.profil && Number.isFinite(o.c.profil.length) ? o.c.profil.length : 1; o.R = o.r * (1 + FOUR * L); }
+      for (let i = 0; i < liste.length; i++) {
+        const A = liste[i];
+        for (let j = i + 1; j < liste.length; j++) {
+          const B = liste[j];
+          if (A.a && B.a) continue;
+          const dx = B.cx - A.cx, dy = B.cy - A.cy, dz = B.cz - A.cz, d = Math.hypot(dx, dy, dz);
+          if (d >= A.R + B.R || d < 1e-4) continue;
+          const ux = dx / d, uy = dy / d, uz = dz / d, tA = d * A.R / (A.R + B.R), tB = d - tA;
+          const pA = tA - 0.5 * (A.R - A.r), pB = tB - 0.5 * (B.R - B.r);
+          (A.plans || (A.plans = [])).push([ux, uy, uz, pA, d]);
+          (B.plans || (B.plans = [])).push([-ux, -uy, -uz, pB, d]);
+        }
+      }
+      for (const o of liste) if (o.plans && o.plans.length > 2) o.plans.sort((p, q) => p[4] - q[4]);
+    }
+    const _n = new THREE.Vector3();
 
     /* ── Préparation d'une image ── */
     const _q = new THREE.Quaternion();
@@ -475,6 +510,7 @@
         if (o.velours) nVel++; else rang++;
       }
       const nPres = nVis - nVel;
+      contacts(dessin);
       const plancher = nVis > PROCHES ? 0.2 : 0.262;
       const A = OMB.a.array, B = OMB.b.array; let no = 0;
       for (const o of dessin) {
@@ -534,6 +570,13 @@
           u['uBrush' + suf].value.set(s.n[0], s.n[1], s.n[2]); u['uDir' + suf].value.set(s.d[0], s.d[1], s.d[2]);
           u.uPress.value.setComponent(j, s.press);
         }
+        // plans de contact en repère local (sphère unité du corps reçu)
+        for (let k = 0; k < 2; k++) {
+          const pl = o.plans && o.plans[k], U4 = u.uContact.value[k];
+          if (!pl || o.a) { U4.set(0, 0, 0, 9); continue; }
+          _n.set(pl[0], pl[1], pl[2]).applyQuaternion(inv.copy(_q).invert());
+          U4.set(_n.x, _n.y, _n.z, pl[3] / Math.max(1e-4, r));
+        }
         u.uWorldView.value.copy(oeil);
         u.uLocalView.value.copy(oeil).applyQuaternion(inv.copy(_q).invert());
         u.uTime.value = temps + st.decal;
@@ -551,10 +594,13 @@
         const proche = forceLOD === 'P' || (c.brosses && c.brosses.length) || st.appui;
         const importance = clamp(o.px / 70, 0.67, 1);
         let fac = proche ? 1 : importance * clamp(2.91 / Math.max(1, nPres + nVel * 0.5), plancher, 0.96);
+        // grande à l'écran (gros plan, cadrage du refuge) : chaque mèche couvre plus de pixels ; on en dessine un peu
+        // moins pour que le coût de remplissage reste celui de la reçue (même nombre de couches de poil par pixel ou presque)
+        fac *= clamp(62 / Math.max(1, o.px), 0.72, 1);
         if (o.velours) fac = 0.09;
         u.uVelours.value = o.velours ? 1 : 0;
         if (v.velours !== o.velours) { v.velours = o.velours; v.peau.geometry = o.velours || !NIVEAUX[niveau].peauFine ? geoPeauBas : geoPeau; }
-        v.brins = Math.floor(q.meches * fac);
+        v.brins = Math.floor(q.meches * fac * brinsK);
         v.immobile = Math.floor(RACINES / Math.max(1, nVis * 0.35));
         // ombre douce sous la créature (décalque)
         if (no < MAXO && !(a && a.type === 0 && a.phase > 0.02 && a.j > 0)) {
@@ -866,7 +912,7 @@
       capacite() { return { creatures: MAXV, proches: PROCHES }; },
       // essais : l'état visuel d'une créature (réflexes en cours)
       etatVisuel(id) { const st = etat.get(id); return st ? { ecrase: +st.sq.toFixed(3), saut: +st.hop.toFixed(3), tortille: +st.tw.toFixed(3), retourne: +st.flip.toFixed(3), appui: st.appui, poil: +st.inertie.toFixed(3), pression: [+st.slots[0].press.toFixed(3), +st.slots[1].press.toFixed(3)] } : null; },
-      reglages(o) { if (o && 'mouvementReduit' in o) mouvementReduit = !!o.mouvementReduit; if (o && Number.isFinite(o.jourDore)) jourDore = clamp(o.jourDore); },
+      reglages(o) { if (o && 'mouvementReduit' in o) mouvementReduit = !!o.mouvementReduit; if (o && Number.isFinite(o.jourDore)) jourDore = clamp(o.jourDore); if (o && Number.isFinite(o.brins)) brinsK = clamp(o.brins, 0.2, 1.5); },
       silhouettes() {},
       niveauDetail(x) { forceLOD = x || null; },
       forcerHeure(h) { heureForcee = Number.isFinite(h) ? ((h % 1) + 1) % 1 : null; },

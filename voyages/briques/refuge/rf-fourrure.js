@@ -79,6 +79,9 @@ float mbPoids(){ return uMorph.w<.5?smoothstep(.0,.35,uMorph.z):1.-smoothstep(.7
 uniform float uTime,uShape,uBend,uTwist,uHeight,uStretch,uBud,uReach,uLarge;
 uniform vec2 uPenche;
 uniform vec4 uForme2;            // goutte, cœur, vague, -
+uniform vec4 uContact[2];        // contact d'une voisine : plan local (normale xyz, distance w) ; w > 5 = aucun
+// La voisine presse le corps : au-delà du plan, la peau s'aplatit (doucement) et gonfle un peu sur les côtés.
+float contactEcart(vec3 p){ float e=-9.; for(int k=0;k<2;k++){ if(uContact[k].w<5.) e=max(e,dot(p,uContact[k].xyz)-uContact[k].w); } return e; }
 float surfaceGrain(vec3 n){
  return sin(n.x*4.2+n.z*3.1)*sin(n.y*4.7-n.z*3.4)*.024
        +cos(n.x*6.2+n.y*3.1+n.z*4.8)*.010;
@@ -116,6 +119,11 @@ vec3 deform(vec3 n,float grain) {
  p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.yz;
  float h=p.y+.9;
  p.x+=uPenche.x*h*.42; p.z+=uPenche.y*h*.42;
+ for(int k=0;k<2;k++){
+  vec4 c=uContact[k]; if(c.w>5.) continue;
+  float s=dot(p,c.xyz)-c.w, e=.5*(s+sqrt(s*s+.004));
+  p-=c.xyz*e*.92; p+=(p-c.xyz*dot(p,c.xyz))*e*.22;
+ }
  return p;
 }
 vec3 normAt(vec3 n){
@@ -324,10 +332,12 @@ varying vec3 vSheen;
 varying vec3 vCA,vCB,vLA,vLB;
 void main() {
  vec3 n=aRoot;
- if(aSeed.w>uDensity||dot(n,uLocalView)<-.49){
+ if(aSeed.w>uDensity||dot(n,uLocalView)<-.28){
   gl_Position=vec4(2.,2.,2.,1.);return;
  }
  vec3 p=deform(n,aGroom.w), g=aGroom.xyz;
+ // contre une voisine, le poil se tasse (il ne traverse pas l'autre toison)
+ float tasse=smoothstep(-.22,.02,contactEcart(p));
  float style=mix(uFurType,uFurOther,coatZone(n)*uTwoTexture);
  vec3 fiber=breed(style);
  float wool=smoothstep(1.,1.65,fiber.y);
@@ -368,6 +378,7 @@ void main() {
  float coat=smoothstep(.03,.65,guard);
  float fringe=smoothstep(.47,1.,fiber.x);
  float tuftPatch=clamp(.60+.40*waves+.26*curl,0.,1.);
+ flattening=max(flattening,tasse*.8);
  float len=uLength*(.120+guard*(.218+shag*.16)+aSeed.z*.074+uTuft*tuftPatch*.157);
  len*=(1.+.21*waves+.12*curl)*(.91+.085*coat+.21*fly);
  len*=(1.+.22*herP)*(1.-.30*uEnduit);
@@ -378,6 +389,7 @@ void main() {
  g+=cross(nF,g)*stray*(.08+.31*fly);
  g=normalize(g+cross(nF,g)*(.26*waves+curl*(.37+shag*.45)+.17*(seed-.5)));
  len*=fiber.x*(.69+.31*smoothstep(-.91,.54,n.y*.65+n.x*.29-n.z*.35));
+ len*=1.-.5*tasse;
  vec3 crossFlow=normalize(cross(nF,g));
  float w=(uWave*(.42+guard*.55)+uTuft*.28*waves)+fiber.y*.36;
  vec3 bunch=crossFlow*(curl*.23*uTuft+sin(f*(5.2+fiber.y*4.)+curl*2.+seed*.65)*w*.41+aField.z*uTuft*.48)
@@ -452,7 +464,9 @@ void main(){ vP=position.xz; vA=aOmbre2.z;
  float c=cos(aOmbre2.y), s=sin(aOmbre2.y);
  vec2 q=vec2(position.x*aOmbre.w*aOmbre2.x, position.z*aOmbre.w);
  q=vec2(c*q.x-s*q.y, s*q.x+c*q.y);
- gl_Position=projectionMatrix*viewMatrix*vec4(aOmbre.x+q.x,aOmbre.y,aOmbre.z+q.y,1.); }`;
+ gl_Position=projectionMatrix*viewMatrix*vec4(aOmbre.x+q.x,aOmbre.y,aOmbre.z+q.y,1.);
+ // le sol low poly s'écarte de decor.hauteur de quelques centimètres : le décalque passe devant (≈ 9 cm vers l'œil)
+ gl_Position.z-=.0015*gl_Position.w; }`;
   const OMBRE_FRAG = /* glsl */ `
 varying vec2 vP; varying float vA; uniform float uNight;
 void main(){ float r=dot(vP,vP); float a=exp(-r*4.8)*vA*(1.-smoothstep(.6,1.,r));
@@ -462,6 +476,9 @@ void main(){ float r=dot(vP,vP); float a=exp(-r*4.8)*vA*(1.-smoothstep(.6,1.,r))
   const PLAN_VERT = /* glsl */ `
 varying vec2 vUv; varying vec3 vWorld;
 void main(){ vUv=uv; vWorld=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
+  const ONDE_VERT = /* glsl */ `
+varying vec2 vUv; varying vec3 vWorld;
+void main(){ vUv=uv; vWorld=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); gl_Position.z-=.0015*gl_Position.w; }`;
   const ONDE_FRAG = /* glsl */ `
 varying vec2 vUv;
 uniform float uAge,uGlow,uNight;
@@ -583,7 +600,7 @@ void main(){
     function visuel(geoMeches, geoPeau) {
       const v = {
         uLamp: new THREE.Vector4(0, 1, 0, 0), uTime: 0, uBud: 0, uReach: 0, uDown: duvet, uShape: 0.5, uBend: 0, uTwist: 0, uHeight: 1, uStretch: 0,
-        uLarge: 1, uPenche: new THREE.Vector2(), uForme2: new THREE.Vector4(),
+        uLarge: 1, uPenche: new THREE.Vector2(), uForme2: new THREE.Vector4(), uContact: [new THREE.Vector4(0, 0, 0, 9), new THREE.Vector4(0, 0, 0, 9)],
         uRoot: new THREE.Color(), uMid: new THREE.Color(), uTip: new THREE.Color(), uOtherColor: new THREE.Color(), uOtherColor2: new THREE.Color(),
         uPattern: 0, uGradient: 0, uNight: 0, uSpot: 1, uFurType: 1, uFurOther: 1, uMarking: 0, uTwoTone: 0, uTwoTexture: 0,
         uDetail: 0, uLength: 1, uDensity: 1, uSoftness: 0.7, uWave: 0.3, uTuft: 0.4, uInertia: 0,
@@ -647,7 +664,7 @@ void main(){
         return { mesh: m, a, b, g };
       },
       onde(geoPlan) {
-        const m = new THREE.Mesh(geoPlan, new THREE.ShaderMaterial({ uniforms: { uAge: { value: 0 }, uGlow: { value: 0 }, uNight: { value: 0 } }, vertexShader: PLAN_VERT, fragmentShader: ONDE_FRAG, transparent: true, depthWrite: false,
+        const m = new THREE.Mesh(geoPlan, new THREE.ShaderMaterial({ uniforms: { uAge: { value: 0 }, uGlow: { value: 0 }, uNight: { value: 0 } }, vertexShader: ONDE_VERT, fragmentShader: ONDE_FRAG, transparent: true, depthWrite: false,
           polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
         m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.visible = false; m.frustumCulled = false; m.name = 'onde';
         return m;

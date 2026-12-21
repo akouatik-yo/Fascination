@@ -263,7 +263,7 @@
       else { c.x = p.x - Math.cos(p.lacet) * .05; c.z = p.z + Math.sin(p.lacet) * .05; c._yb = p.y + .42 * p.taille * (1 - p.formes[IDX.galette] * .4); m.cap = p.lacet; m.dans = p._m ? p._m.dans : null; m.dy = 0; m.vy = 0; vitesse = p._m ? p._m.vit : 0; }
     } else if (m.tenu) {
       const t = m.tenu;
-      c.x = damp(c.x, t.x, 8, dt); c.z = damp(c.z, t.z, 8, dt); c._yb = damp(c._yb ?? t.y, t.y, 8, dt);
+      const dc = m.decal; c.x = damp(c.x, t.x + (dc ? dc.x : 0), 8, dt); c.z = damp(c.z, t.z + (dc ? dc.z : 0), 8, dt); c._yb = damp(c._yb ?? t.y, t.y, 8, dt);
       if (t.lacet != null) m.cap = t.lacet;
       vitesse = Math.hypot(c.x - x0, c.z - z0) / Math.max(dt, 1e-3);
     } else if (m.segs.length) {
@@ -342,6 +342,7 @@
       if (c._absent) continue;
       const m = M(c);
       c.contacts = c.contacts || [];
+      m.decal = null;
       c.contacts.length = 0;   // le sol est ajouté d'office par le rendu ; ici les voisines qui touchent
       const libre = !m.porte && !(m.segs[0] && m.segs[0].t === 'arete') && !m.tenu;
       const rc = rayon(c);
@@ -350,21 +351,37 @@
         const mo = M(o);
         if (mo.porte === c.id || m.porte === o.id) return;
         const dy = (c.y - m.dy) - (o.y - mo.dy);
-        if (Math.abs(dy) > .35) return;
+        const rcO = rayon(o);
+        if (Math.abs(dy) > Math.max(.35, rc + rcO)) return;   // autre étage : on ne se gêne pas (le seuil suit la taille des corps)
         const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz) || 1e-4;
         const rr = rc + rayon(o);
         if (d >= rr * 1.02) return;
-        const nx = dx / d, nz = dz / d;
+        // exactement superposées : on choisit une direction stable (propre à la paire) pour les écarter
+        const ah = d < .01 ? (hashId(c.id) % 628) / 100 : 0;
+        const nx = d < .01 ? Math.cos(ah) : dx / d, nz = d < .01 ? Math.sin(ah) : dz / d;
         if (c.contacts.length < 3) {
           // plan au point de rencontre, pondéré par la taille (le plus gros cède moins)
           const k = rayon(o) / rr, px = o.x + nx * rr * k, pz = o.z + nz * rr * k;
           c.contacts.push([nx, 0, nz, -(nx * px + nz * pz)]);   // n·p + d = 0, n vers la créature (contrat de rf-corps)
         }
-        if (!libre) return;
-        const blottis = (c._blotti && o._blotti) ? .55 : 1;   // les blottis acceptent de se serrer
+        if (!libre) {
+          // deux créatures tenues (agrès, rites…) au même endroit : la dernière en id se décale, sans toucher au scénario
+          const oFixe = mo.porte || (mo.segs[0] && mo.segs[0].t === 'arete') || mo.tenu;
+          const deux = m.tenu && mo.tenu;   // deux tenues : chacune cède la moitié ; sinon la dernière en id
+          if (oFixe && !m.porte && d < rr * .9 && (deux || String(c.id) > String(o.id))) {
+            const q = (rr * .95 - d) * (deux ? .5 : 1);
+            m.decal = m.decal || { x: 0, z: 0 }; m.decal.x += nx * q; m.decal.z += nz * q;
+            const L = Math.hypot(m.decal.x, m.decal.z); if (L > .7) { m.decal.x *= .7 / L; m.decal.z *= .7 / L; }
+            if (!m.tenu) { c.x += nx * q; c.z += nz * q; }
+          }
+          return;
+        }
+        const blottis = (c._blotti && o._blotti) ? .9 : 1;   // les blottis se serrent, mais les corps ne se traversent plus (le rendu v2 ne creuse plus la peau)
         const pousse = (rr * blottis - d); if (pousse <= 0) return;
-        const part = (o.taille || 1) / ((c.taille || 1) + (o.taille || 1));
-        const s = Math.min(pousse * part, dt * 3);
+        // si l'autre ne peut pas bouger (portée, sur une arête, tenue), c'est celle-ci qui cède en entier
+        const oLibre = !mo.porte && !(mo.segs[0] && mo.segs[0].t === 'arete') && !mo.tenu;
+        const part = oLibre ? (o.taille || 1) / ((c.taille || 1) + (o.taille || 1)) : 1;
+        const s = Math.min(pousse * part, dt * 8 + pousse * .5);
         c.x += nx * s; c.z += nz * s;
       });
       // au sol : on contourne troncs et rochers (on glisse le long)

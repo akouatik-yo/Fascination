@@ -736,12 +736,11 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   }
   // L'ouverture : Nouk seule dans le refuge ; Lumi arrive après de longues caresses (≈ 20 s au total) ou quelques minutes.
   function ouverture(m, dt) {
-    const o = m.village === 'refuge' && m.ouverture; if (!o || o.lumi) return;
-    o.t += dt;
-    if (o.caresses >= 20 || o.t >= 240) {
-      const c = RF.etat.faireArriverLumi(m, S.decor);
-      if (c) { appeler(RF.esprit, 'invalider', m); ui.clic('regarde'); }
-    }
+    const o = m.village === 'refuge' && m.ouverture; if (!o) return;
+    let arrive = null;
+    if (!o.lumi) { o.t += dt; if (o.caresses >= 20 || o.t >= 240) arrive = RF.etat.faireArriverLumi(m, S.decor); }
+    else if (o.reserve && o.reserve.length) { o.t2 = (o.t2 || 0) + dt; if (o.t2 >= 240) arrive = RF.etat.faireArriverLumi(m, S.decor); }
+    if (arrive) { appeler(RF.esprit, 'invalider', m); ui.clic('regarde'); }
   }
   function boucle(ts) {
     requestAnimationFrame(boucle);

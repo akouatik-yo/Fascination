@@ -2,7 +2,7 @@
 // et un niveau de qualité donnés (rendu logiciel : seuls les rapports comptent, comparer à la version de référence dans les mêmes conditions).
 // Usage : node banc.mjs [--vp 390x844] [--lieu refuge|desert|foret] [--n 1,4,12] [--qualite equilibree,legere] [--secondes 10] [--page refuge-autonome.html]
 // Sortie : une ligne JSON par mesure (stdout) ; ajoute aussi la ligne à banc-mesures.jsonl (ignoré par git si on l'y met).
-// Le lieu « refuge » s'ouvre tout seul (Nouk) ; « desert » et « foret » passent par le menu comme un joueur (12 habitants au départ).
+// Le lieu « refuge » s'ouvre tout seul (Nouk) ; « desert » et « foret » passent par le menu comme un joueur (au plus 24 habitants au départ, le plus grand n demandé).
 // La population est tronquée à n après l'entrée (le décor reste celui d'un village plein) : c'est le protocole du comparatif de décembre.
 // Playwright est cherché dans node_modules, PLAYWRIGHT_DIR ou /opt/node-tools.
 import { appendFileSync } from 'node:fs';
@@ -37,9 +37,10 @@ const t0 = Date.now();
 await p.goto('file://' + PAGE + '#essai');
 await p.waitForFunction(() => window.refugeTest && window.refugeTest.RF.monde && window.refugeTest.S.moteur, null, { timeout: 180000 });
 if (LIEU !== 'refuge') {
-  await p.evaluate(([l]) => { window.refugeTest.RF.etat.racine.reglages.habitants = 12; window.refugeTest.allerA(l); }, [LIEU]);
-  await p.waitForSelector('[data-n="12"]', { timeout: 10000 });
-  await p.click('[data-n="12"]');
+  const BTN = Math.max(...NS) >= 24 ? 24 : Math.max(...NS) > 12 ? 18 : 12;   // le plus grand village demandé
+  await p.evaluate(([l, n]) => { window.refugeTest.RF.etat.racine.reglages.habitants = n; window.refugeTest.allerA(l); }, [LIEU, BTN]);
+  await p.waitForSelector(`[data-n="${BTN}"]`, { timeout: 10000 });
+  await p.click(`[data-n="${BTN}"]`);
   await p.waitForFunction((l) => window.refugeTest.RF.monde.village === l, LIEU, { timeout: 180000 });
 }
 const entreeMs = Date.now() - t0;
@@ -50,7 +51,7 @@ await p.evaluate(() => {
   (function boucle(t) { window.__ft.push(t - dernier); dernier = t; requestAnimationFrame(boucle); })(dernier);
 });
 const q = (a, f) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * f))] : null; };
-for (const n of NS) {
+for (const n of [...NS].sort((a, b) => b - a)) {
   await p.evaluate((n) => { const m = window.refugeTest.RF.monde; if (m.creatures.length > n) m.creatures.length = n; }, n);
   for (const qu of QS) {
     await p.evaluate((qu) => window.refugeTest.S.moteur.qualite(qu), qu);

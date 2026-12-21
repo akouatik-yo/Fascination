@@ -153,7 +153,7 @@
               case 'sautille': if (Math.floor((t - s.t0) / .6) !== c._rb) { c._rb = Math.floor((t - s.t0) / .6); MV().sauter(c, .12); } break;
               case 'tourne': haut = (c._lacet0 ?? (c._lacet0 = c.lacet)) + u * Math.PI * 2 * s.p.n; f.tortillon = .4; break;
               case 'balance': ang += Math.sin(u * Math.PI * 2 * s.p.n) * .12; break;
-              case 'frotte': rr *= 1 - .45 * Math.sin(u * Math.PI); c._blotti = true; break;
+              case 'frotte': rr *= 1 - .15 * Math.sin(u * Math.PI); c._blotti = true; break;
               case 'silence': break;
               case 'souffle': f.galette = .5 * Math.sin(u * Math.PI); break;
               case 'chant': f.colonne = Math.max(f.colonne || 0, .3); break;

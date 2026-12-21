@@ -51,3 +51,15 @@ canvas.eau-coupe{display:block;width:100%;height:auto;aspect-ratio:640/220;backg
 /* peau vitrée : un verre plus sombre que celui de Nimbus, pour rester lisible sur le sable clair et l'eau d'un lagon */
 .ecrin[data-peau="vitree"]{--e-verre:rgba(8,24,36,.62);--e-verre2:rgba(9,25,37,.88);--e-bord:rgba(255,255,255,.34);--e-medaillon:rgba(8,24,36,.62)}
 .ecrin .e-medaillon b,.ecrin .e-onglet,.ecrin .e-rond{text-shadow:0 1px 2px rgba(0,0,0,.4)}
+/* expériences guidées, légende du voyage, danger des fiches */
+.eau-exp{position:fixed;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 70px);transform:translate(-50%,12px);width:min(94%,520px);padding:12px 16px;background:rgba(8,24,36,.86);border:1px solid rgba(255,255,255,.34);border-radius:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#eaf3f6;z-index:30;opacity:0;visibility:hidden;transition:opacity .3s,transform .3s;font:14.5px/1.45 var(--v-sans,'Voyages Sans',system-ui,sans-serif)}
+.eau-exp.visible{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.eau-exp-texte{margin:0 0 10px;user-select:text}
+.eau-exp-bt{display:flex;gap:8px;justify-content:flex-end}
+.eau-exp-bt button{min-height:42px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.34);background:transparent;color:inherit;font:inherit;font-size:13.5px}
+.eau-exp-bt button.principal{background:#9fd8ff;color:#06121c;font-weight:700;border-color:transparent}
+.eau-exp-bt button:disabled{opacity:.4}
+.eau-legende-voyage{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 72px);transform:translateX(-50%);max-width:min(88%,520px);padding:8px 16px;text-align:center;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6);font:italic 600 17px/1.35 var(--v-serif,'Voyages Serif',Georgia,serif);pointer-events:none;z-index:25;opacity:0;transition:opacity .5s}
+.eau-danger{margin:10px 0 0;padding:8px 12px;border-left:3px solid #f0b458;background:rgba(240,180,88,.1);font-size:13.5px;line-height:1.45}
+canvas.eau-bassin{background:#050d14}
+canvas.eau-bassin{top:54px;height:calc(100% - 54px)}

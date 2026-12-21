@@ -27,7 +27,7 @@
       const ecouteur = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); bientot.push(() => el.removeEventListener(ev, fn, o)); };
       const aud = () => moteurSon();
       if (aud() && aud().setScene) aud().setScene(id);
-      const base = { canvas, detruire() { bientot.forEach((f) => f()); try { const gl = canvas.getContext && canvas.__gl; void gl; } catch (x) { /* rien */ } canvas.remove(); } };
+      const base = { canvas, detruire() { bientot.slice().reverse().forEach((f) => f()); try { const gl = canvas.getContext && canvas.__gl; void gl; } catch (x) { /* rien */ } canvas.remove(); } };
 
       // ─────────── la Mare ───────────
       if (id === 'mare') {

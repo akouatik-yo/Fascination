@@ -29,7 +29,9 @@
     const canvas = h('canvas', 'eau-cv', '', { 'aria-label': 'Maquette de côte : la mer, la plage, un cap rocheux et un quai' });
     hote.appendChild(canvas);
     const etiquettes = h('div', 'eau-etiquettes', '', { 'aria-hidden': 'true' }); hote.appendChild(etiquettes);
-    const solver = new ShallowWaterSolver(128, 96, 64.0, 48.0);
+    // le pas du solveur reçu passe en wasm (briques/houle/houle-recu.js) : mêmes résultats au bit, environ 6 fois plus vite ; l'écume ne naît plus que du déferlement
+    const neuf = (nx, nz, w, d) => { const s = new ShallowWaterSolver(nx, nz, w, d); if (g.HOULE_RECU) { try { s.__acc = HOULE_RECU.accelerer(s, { ecumeDeferlement: true }); } catch (x) { console.warn(x); } } return s; };
+    const solver = neuf(128, 96, 64.0, 48.0);
     for (let k = 0; k < 140; k++) solver.stepFixed(0.025);   // la mer est déjà en mouvement à l'ouverture
     let renderer = new CoastalRenderer(canvas, solver);
     renderer.clarte = 0.9;
@@ -117,7 +119,7 @@
     const DUREE_AB = 16.0, PAS_AB = 0.025;
     const AB = { A: null, B: null, t: 0, etat: 'Garde d’abord un essai A avec le fond actuel.' };
     function essai(snap, reg) {
-      const sim = new ShallowWaterSolver(solver.nx, solver.nz, solver.width, solver.depth);
+      const sim = neuf(solver.nx, solver.nz, solver.width, solver.depth);
       sim.importBathymetry(snap); sim.eta0 = solver.eta0; sim.setSeed(reg.seed); sim.regime = reg.regime; sim.waveEnabled = reg.waveEnabled; sim.waveDirDeg = reg.waveDirDeg;
       sim.wavePeriod = reg.wavePeriod; sim.waveAmplitude = reg.waveAmplitude; sim.waveRegularity = reg.waveRegularity; sim.buoys = solver.buoys.map((b) => ({ ...b }));
       sim.resetWaterToRest(); if (reg.impulsion) sim.triggerImpulse(reg.waveDirDeg, 0.56);
@@ -252,23 +254,23 @@
 
     function verifications() {
       const L = [];
-      const s1 = new ShallowWaterSolver(128, 96, 64, 48); s1.waveEnabled = false; s1.resetWaterToRest(); for (let k = 0; k < 100; k++) s1.stepFixed(0.025);
+      const s1 = neuf(128, 96, 64, 48); s1.waveEnabled = false; s1.resetWaterToRest(); for (let k = 0; k < 100; k++) s1.stepFixed(0.025);
       let e1 = 0; for (let i = 0; i < s1.N; i++) if (s1.h[i] > 1e-6) e1 = Math.max(e1, Math.abs(s1.eta[i]));
       L.push('1. Lac au repos : écart ' + e1.toExponential(1) + ' m — ' + (e1 < 1e-12 ? 'bon' : 'à revoir'));
-      const s2 = new ShallowWaterSolver(128, 96, 64, 48), H = 1.8; s2.buildFlatBasin(H); s2.waveEnabled = false; s2.manning = 0;
+      const s2 = neuf(128, 96, 64, 48), H = 1.8; s2.buildFlatBasin(H); s2.waveEnabled = false; s2.manning = 0;
       for (let j = 0; j < s2.nz; j++) { const z = s2.cellToWorldZ(j), bump = 0.06 * Math.exp(-((z - 8) ** 2) / 3.2); for (let i = 0; i < s2.nx; i++) { const id = j * s2.nx + i; s2.h[id] = H + bump; s2.eta[id] = s2.b[id] + s2.h[id]; } }
       for (let k = 0; k < 80; k++) s2.stepFixed(0.025);
       let bz = 8, ba = -1; for (let j = 10; j < s2.nz - 10; j++) { const z = s2.cellToWorldZ(j); if (z < 7 && s2.eta[j * s2.nx + 64] > ba) { ba = s2.eta[j * s2.nx + 64]; bz = z; } }
       L.push('2. Vitesse de l’onde (1,8 m de fond) : ' + fr(Math.abs(8 - bz) / 2, 2) + ' m/s mesurés pour ' + fr(Math.sqrt(9.81 * H), 2) + ' m/s attendus');
-      const s3 = new ShallowWaterSolver(128, 96, 64, 48); s3.buildFlatBasin(1.5); s3.waveEnabled = false; s3.addBreakwater(-32, 0, 32, 0, 1.4, 2.0); s3.resetWaterToRest();
+      const s3 = neuf(128, 96, 64, 48); s3.buildFlatBasin(1.5); s3.waveEnabled = false; s3.addBreakwater(-32, 0, 32, 0, 1.4, 2.0); s3.resetWaterToRest();
       for (let j = 0; j < s3.nz; j++) { const z = s3.cellToWorldZ(j); if (z > 3) { const bu = 0.12 * Math.exp(-((z - 8) ** 2) / 2.2); for (let i = 0; i < s3.nx; i++) { const id = j * s3.nx + i; s3.h[id] += bu; s3.eta[id] = s3.b[id] + s3.h[id]; } } }
       for (let k = 0; k < 100; k++) s3.stepFixed(0.025);
       let fuite = 0; for (let j = 0; j < s3.nz; j++) if (s3.cellToWorldZ(j) < -3) for (let i = 20; i < 108; i++) fuite = Math.max(fuite, Math.abs(s3.eta[j * s3.nx + i]));
       L.push('3. Digue étanche : fuite ' + fuite.toExponential(1) + ' m — ' + (fuite < 1e-6 ? 'bon' : 'à revoir'));
-      const snap = new ShallowWaterSolver(128, 96, 64, 48).exportBathymetry(), r = reglages(), a1 = essai(snap, r), a2 = essai(snap, r); let dAA = 0;
+      const snap = neuf(128, 96, 64, 48).exportBathymetry(), r = reglages(), a1 = essai(snap, r), a2 = essai(snap, r); let dAA = 0;
       a1.trace.forEach((q, i) => q.forEach((v, b) => { dAA = Math.max(dAA, Math.abs(v - a2.trace[i][b])); }));
       L.push('4. Même vague, même fond, deux fois : écart ' + dAA.toExponential(1) + ' m — ' + (dAA === 0 ? 'bon' : 'à revoir'));
-      const sR = new ShallowWaterSolver(128, 96, 64, 48); sR.applySubmergedReef(1.0); const rB = essai(sR.exportBathymetry(), r); let dAB = 0; a1.trace.forEach((q, i) => { dAB = Math.max(dAB, Math.abs(q[0] - rB.trace[i][0])); });
+      const sR = neuf(128, 96, 64, 48); sR.applySubmergedReef(1.0); const rB = essai(sR.exportBathymetry(), r); let dAB = 0; a1.trace.forEach((q, i) => { dAB = Math.max(dAB, Math.abs(q[0] - rB.trace[i][0])); });
       L.push('5. Le récif caché change la houle à la bouée 1 de ' + fr(dAB, 3) + ' m — ' + (dAB > 0.02 ? 'bon' : 'faible'));
       return L.join('\n');
     }
@@ -321,7 +323,7 @@
         tLum += dt; if (tLum > 30) { tLum = 0; lumiere(); }
       },
       detruire() { garde && garde.detruire(); try { son && son.setEnabled(false); } catch (x) { /* rien */ } renderer.liberer(); canvas.remove(); etiquettes.remove(); },
-      _solver: solver, _renderer: () => renderer, _etat: S
+      _solver: solver, _coeur: () => (solver.__acc && solver.__acc.coeur) || 'js', _renderer: () => renderer, _etat: S
     };
   }
 

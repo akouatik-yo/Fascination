@@ -68,6 +68,10 @@
     lecture(id, texte) { const p = h('p', 'eau-lecture', texte || ''); if (id) p.id = id; p.setAttribute('aria-live', 'polite'); return p; }
   });
 
+  // Les images générées (WebP de D) : données incorporées dans l'autonome (EAU_IMAGES_DATA), sinon le dossier images/
+  EAU.images = (ids) => Promise.all(ids.map((id) => new Promise((ok) => { const im = new Image(); im.onload = () => ok([id, im]); im.onerror = () => ok([id, null]); im.src = (g.EAU_IMAGES_DATA && g.EAU_IMAGES_DATA[id]) || ('images/' + id + '.webp'); })))
+    .then((a) => { const o = {}; a.forEach(([i, im]) => { if (im) o[i] = im; }); return o; });
+
   // ───────────────────────── lumière commune : heure réelle + bouton « heure dorée » ─────────────────────────
   // Repère de la maquette : le nord est du côté de la terre (−z), l'est à droite. Altitude et azimut en degrés (azimut du rendu : 0 = le Soleil derrière la caméra).
   const lum = (EAU.lumiere = { mode: lire('lumiere', 'reel') === 'doree' ? 'doree' : 'reel' });
@@ -147,6 +151,12 @@
       });
       racine.appendChild(l);
     }
+    if (g.EAU_EXPERIENCES) {
+      const x = ui.sect('Expériences guidées', 'Quelques minutes, un fil à suivre, une chose à comprendre.');
+      const liste = h('div', 'eau-lieux');
+      g.EAU_EXPERIENCES.liste.forEach((ex) => { const b = h('button', 'eau-lieu', '<b>' + esc(ex.titre) + '</b><small>' + esc(ex.duree + ' · ' + ex.resume) + '</small>', { type: 'button' }); b.addEventListener('click', () => lancerExperience(ex.id)); liste.appendChild(b); });
+      x.appendChild(liste); racine.appendChild(x);
+    }
     const f = ui.sect(); f.appendChild(ui.boutons([['Fiches pour les curieux', () => atlas && atlas.ouvrir()], ...(inst && inst.fiche ? [['La fiche d’ici', () => { const id = inst.fiche(); id && atlas && atlas.fiche(id); }]] : [])]));
     racine.appendChild(f);
   }
@@ -159,6 +169,7 @@
     if (inst && inst.panneau) { try { inst.panneau('ecouter', racine, E); } catch (x) { console.error(x); } }
     if (EAU.voyage && EAU.voyage.demarrer) {
       const v = ui.sect('Voyage', 'Un spectacle d’une quinzaine de minutes, en boucle : les lieux défilent, la marée monte et descend, quelques mots s’affichent puis s’effacent.');
+      v.appendChild(ui.bascule('Légendes courtes', EAU.voyage.legendes ? EAU.voyage.legendes() : true, (x) => EAU.voyage.regler && EAU.voyage.regler(x)));
       v.appendChild(ui.boutons([[EAU.voyage.actif && EAU.voyage.actif() ? 'Arrêter le voyage' : 'Lancer le voyage', () => { EAU.voyage.actif && EAU.voyage.actif() ? EAU.voyage.arreter() : EAU.voyage.demarrer(); E.tiroir(null); }, true]]));
       racine.appendChild(v);
     }
@@ -172,9 +183,77 @@
     return sonActif;
   }
 
+
+  // ───────────────────────── lieux : de quel espace dépend un lieu ─────────────────────────
+  const espaceDuLieu = (id) => { const l = g.EAU_LIEUX && g.EAU_LIEUX.lieu(id); return !l ? null : l.espace === 'bassin' ? 'bassin' : 'plage'; };
+  function allerAuLieu(id) {
+    const esp = espaceDuLieu(id); if (!esp) return;
+    if (esp !== espaceId) ouvrir(esp, id); else if (inst && inst.lieu) inst.lieu(id);
+  }
+
+  // ───────────────────────── expériences guidées (EAU_EXPERIENCES) ─────────────────────────
+  let exp = null, carteExp = null;
+  function carte(texte, fin) {
+    if (!carteExp) { carteExp = h('div', 'eau-exp', '<p class="eau-exp-texte"></p><div class="eau-exp-bt"><button type="button" data-a="pre">‹ Avant</button><button type="button" data-a="suiv" class="principal">Suite ›</button><button type="button" data-a="fin">Quitter</button></div>', { role: 'status', 'aria-live': 'polite' }); d.body.appendChild(carteExp);
+      carteExp.addEventListener('click', (e) => { const a = e.target.closest('button'); if (!a || !exp) return; const k = a.dataset.a; if (k === 'pre') exp.precedent(); else if (k === 'suiv') { const r = exp.suivant(); if (r && r.fin) { fermerExperience(); } } else fermerExperience(); majCarte(); }); }
+    carteExp.querySelector('.eau-exp-texte').textContent = texte; carteExp.classList.add('visible');
+  }
+  function majCarte() { if (!carteExp || !exp) return; const i = exp.etape(), n = exp.experience.etapes.length; carteExp.querySelector('[data-a=pre]').disabled = i <= 0; carteExp.querySelector('[data-a=suiv]').textContent = i >= n - 1 ? 'Terminer ›' : 'Suite ›'; carteExp.dataset.etape = (i + 1) + '/' + n; }
+  function fermerExperience() { exp = null; if (carteExp) carteExp.classList.remove('visible'); }
+  function lancerExperience(id) {
+    const x = g.EAU_EXPERIENCES.experience(id); if (!x) return;
+    const esp = x.espace === 'baie' ? 'plage' : x.espace; if (esp !== espaceId) ouvrir(esp);
+    E.tiroir(null);
+    exp = g.EAU_EXPERIENCES.conducteur({
+      appliquer(a) {
+        if (a.espace) { const e2 = a.espace === 'baie' ? 'plage' : a.espace; if (e2 !== espaceId) ouvrir(e2); }
+        else if (a.lieu) allerAuLieu(a.lieu);
+        else if (a.son) basculerSon(true);
+        else if (a.veille != null) { if (a.veille) E.racine.classList.add('repos'); }
+        else if (inst && inst.appliquer) inst.appliquer(a);
+      },
+      dire(t) { carte(t); majCarte(); },
+      lire() { return inst && inst.lire ? inst.lire() : null }
+    }, id);
+    exp.demarrer(); majCarte();
+  }
+
+  // ───────────────────────── le voyage (EAU_VOYAGE + brique voyage) ─────────────────────────
+  let voyage = null, legendeEl = null, legendes = true;
+  const Ec = {
+    changerLieu: allerAuLieu,
+    camera(c) { inst && inst.camera && inst.camera(c); },
+    maree01(k) { inst && inst.maree01 && inst.maree01(k); },
+    heure(m) { inst && inst.heure && inst.heure(m); },
+    facteurHoule(f) { inst && inst.facteurHoule && inst.facteurHoule(f); },
+    facteurVent(f) { inst && inst.facteurVent && inst.facteurVent(f); },
+    rayons(b) { inst && inst.rayons && inst.rayons(b); },
+    evenement(id) { inst && (inst.evenement ? inst.evenement(id) : id === 'tsunami' && inst.tsunami && inst.tsunami()); }
+  };
+  function monterVoyage() {
+    if (voyage || !g.VOYAGE || !g.ETATS || !g.EAU_VOYAGE) return;
+    legendeEl = h('div', 'eau-legende-voyage', '', { 'aria-live': 'off' }); d.body.appendChild(legendeEl);
+    const pilote = g.EAU_VOYAGE.pilote(Ec, { legende(texte, op) { legendeEl.textContent = texte || ''; legendeEl.style.opacity = texte ? String(op) : '0'; } });
+    voyage = g.VOYAGE.creer({ ecrin: E, nom: 'L’Eau', album: 'Le voyage', tableaux: () => g.EAU_VOYAGE.tableaux(), regles: g.EAU_VOYAGE.regles, appliquer: pilote, boucle: true, depuisNoir: false, dureeTitre: 5200,
+      surDebut() { if (inst && inst.onglet) inst.onglet(null); }, surFin() { if (legendeEl) legendeEl.style.opacity = '0'; } });
+    voyage.legendes = (v) => { legendes = !!v; pilote.legendes(v); };
+    EAU.voyage = { demarrer: () => voyage.demarrer(), arreter: () => voyage.arreter(), actif: () => voyage.enCours(), legendes: () => legendes, regler: (v) => voyage.legendes(v), duree: () => voyage.dureeTexte() };
+  }
+
+  // ───────────────────────── fiches des lieux dans l'atlas ─────────────────────────
+  function fichesLieux() {
+    const L = g.EAU_LIEUX; if (!L) return [];
+    return L.lieux.filter((l) => l.fiche).map((l) => {
+      const f = l.fiche, refs = (f.sources || []).map((s, k) => { const cle = 'src-' + l.id + '-' + k; g.EAU_REFS[cle] = s; return cle; });
+      return { id: 'lieu-' + l.id, nom: l.nom, groupe: l.espace === 'bassin' ? 'Les bassins' : l.espace === 'baie' ? 'Le tsunami' : 'Lieux célèbres', preuve: f.preuve || 'int', preuveTexte: f.avertissement,
+        faits: L.faits(l), texte: f.texte, plus: f.pourLesCurieux, refs, danger: f.danger, planche: l.decor ? (g.EAU_IMAGES_DATA && g.EAU_IMAGES_DATA[l.decor]) || ('images/' + l.decor + '.webp') : null };
+    });
+  }
+
   // ───────────────────────── démarrage ─────────────────────────
   function demarrer() {
     scene = d.getElementById('eau-scene');
+    fichesLieux().forEach((f) => { if (!g.EAU_FICHES.some((x) => x.id === f.id)) g.EAU_FICHES.push(f); });
     const listeFiches = (EAU.fiches ? EAU.fiches() : []).concat(g.EAU_FICHES);
     const onglets = [
       { id: 'regarder', nom: 'Regarder', icone: 'voir' }, { id: 'faconner', nom: 'Façonner', icone: 'outils' }, { id: 'mesurer', nom: 'Mesurer', icone: ICONE_MESURE },
@@ -194,10 +273,11 @@
     d.querySelector('.e-outils').insertBefore(d.querySelector('.e-rond[data-id="photo"]'), d.querySelector('.e-rond[data-id="plein"]'));
     d.querySelector('.e-outils').insertBefore(d.querySelector('.e-rond[data-id="son"]'), d.querySelector('.e-rond[data-id="plein"]'));
 
-    atlas = ATLAS.creer({ ecrin: E, titre: 'Fiches pour les curieux', recherche: 'Chercher une vague, un mot…', fiches: listeFiches, refs: g.EAU_REFS, libelles: { taille: 'Ordre de grandeur', ou: 'Où le voir' }, plusTitre: 'Pour aller plus loin' });
+    atlas = ATLAS.creer({ ecrin: E, titre: 'Fiches pour les curieux', recherche: 'Chercher une vague, un mot…', fiches: listeFiches, refs: g.EAU_REFS, libelles: { taille: 'Ordre de grandeur', ou: 'Où le voir' }, plusTitre: 'Pour aller plus loin', complement: (f, r) => { if (f.danger) r.insertAdjacentHTML('beforeend', '<p class="eau-danger"><b>Danger.</b> ' + esc(f.danger) + '</p>'); } });
     EAU.atlas = atlas; EAU.fichesListe = listeFiches;
     try { coffre = COFFRE.creer({ cle: 'eau', version: 1 }); } catch (x) { coffre = null; }
     EAU.coffre = coffre;
+    monterVoyage();
 
     Q = QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-eau', depart: 'auto', cible: 30,
       surChange: (niveau, info) => { if (E.qualite() === 'auto') applique({ niveau, echelle: info.echelle }); } });
@@ -211,7 +291,7 @@
     boucle.demarrer();
     EAU.surLumiere = () => { inst && inst.lumiere && inst.lumiere(); };
     // l'interface qui s'efface laisse la mer seule ; un toucher sur la mer la rappelle (géré par l'écrin)
-    g.__EAU__ = { E, ouvrir, espace: () => espaceId, instance: () => inst, qualite: Q, atlas, basculerSon, espaces };
+    g.__EAU__ = { E, ouvrir, allerAuLieu, lancerExperience, Ec, voyage: () => voyage, espace: () => espaceId, instance: () => inst, qualite: Q, atlas, basculerSon, espaces };
   }
 
   function photo() {

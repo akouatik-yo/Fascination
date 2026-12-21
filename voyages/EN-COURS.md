@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 21/12/2026 00:55 (Paris)
+maj : 21/12/2026 01:45 (Paris)
 
 ## 1. En cours maintenant
+- **21/12/2026 01:45 : L'Eau, réalisation lancée** (choix : scratchpad `eau/CHOIX.md` ; brief `eau/BRIEF-REAL.md` ; plan `eau/PLAN.md`). Agents : A houle, noyau wasm 1D/2D, `briques/houle/` + CONTRAT.md (Opus élevé) = a150160f3b433b71e ; B rendu de l'eau, rubans de déferlante, P0 d'abord puis arrêt pour jugement (Opus élevé) = a82ada9c191a4d035 ; C coque, côte, laboratoire, catalogue boutique (Sonnet élevé) = ab9cb3c285d747f01 ; D lieux, bassin et instruments, voyage, images (Sonnet élevé) = a46a8820bc154ca34. Images : 38 générations en cours (`codex/images/eau/`, run.log). Je relis, commite, livre l'autonome ; pas d'APK.
 - **21/12/2026 00:55 : L'Eau (vagues) reçue** (agent d'arena.ai, pas un duel ; scratchpad `eau/` : recu/, extrait/ sources et versions v1-v2, BRIEF-ANALYSE.md). Demande : garder la base (houle, réfraction, tsunamis, fond modelable), l'améliorer par nos briques et inversement ; ajouter une plage aux belles vagues réalistes (tubes, écume, resac), le fond modelable qui change leur forme, des vagues célèbres (Teahupo'o, Jaws, Belharra…), un très long bassin de laboratoire vu de profil ; eau transparente et magnifique ; ne rien recréer d'existant. Analyse lancée (Sonnet élevé). Le reçu contient le prénom du commanditaire (solver.js) : à retirer.
 - **21/12/2026 00:22 : point avant compactage.** Ruche livrée (533c6d4) et Hélios intégré dans Astéria (76acbdb, granules affinés 75c6a96), autonomes envoyés. Aucun agent en cours. Attendre les essais du commanditaire et le module suivant. Décor de la boutique gelé.
 - **20/12/2026 23:45 : Hélios intégré dans Astéria** (commité). Aucun agent en cours. Restes : tablette non mesurée (coupe ~2× plus coûteuse, compilation des nuanceurs à la première image), son non écouté, gros plan un peu mou (sillons larges), repère Terre minuscule.

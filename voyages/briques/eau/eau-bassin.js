@@ -14,7 +14,7 @@
     const canvas = h('canvas', 'eau-cv eau-bassin', '', { 'aria-label': 'Un canal de laboratoire vu de profil, avec une vague' });
     hote.appendChild(canvas);
     const surTaille = () => { if (V) V.redimensionner(); }; window.addEventListener('resize', surTaille);
-    const S = { id: null, lieu: null, bat: { type: 'houle', H: 0.3, T: 6 }, pause: false, vitesse: 1, tSeul: 0, camera: 'suivi', pret: false, mort: false };
+    const S = { id: null, lieu: null, bat: { type: 'houle', H: 0.3, T: 6 }, pause: false, vitesse: 1, ralenti: true, vEff: 1, tSeul: 0, camera: 'suivi', pret: false, mort: false };
     let H = null, V = null, I = null, fond = null, cfgV = null, hall = null, lect = null, tLect = 0, echelle = 1, tNoyau = 0, derniers = null, tAttente = 0;
     const ids = L.bassins;
 
@@ -36,7 +36,7 @@
         I.etat.t = 0;
       }
       // le noyau est la source ; `noyau` des instruments pointe sur le nouveau pilote
-      H.pret.then(() => { if (S.mort) return; H.batteur(S.bat); S.pret = true; });
+      H.pret.then(() => { if (S.mort) return; if (S.ralenti) H.fenetre('auto'); H.batteur(S.bat); S.pret = true; });
       S.pret = false; tAttente = 0; S.camera = 'suivi'; V.regler({ suivi: true });
       lieuxListe.forEach((l) => { l.actif = l.id === lieu.id; });
       EAU.ecrire('bassin', lieu.id);
@@ -65,7 +65,9 @@
         v.appendChild(ui.rang({ nom: 'Définition de l’eau', min: 0.35, max: 1, pas: 0.05, val: V.etat.res, fmt: (x) => Math.round(x * 100) + ' %', change: (x) => V.regler({ res: x }) }));
         r.appendChild(v);
         const t = ui.sect('Temps');
-        t.appendChild(ui.puces([[0.25, '× 0,25'], [0.5, '× 0,5'], [1, 'normal'], [2, '× 2']], S.vitesse, (x) => { S.vitesse = x; H.vitesse = x; }));
+        t.appendChild(ui.puces([[0.25, '× 0,25'], [0.5, '× 0,5'], [1, 'normal'], [2, '× 2']], S.vitesse, (x) => { S.vitesse = x; }));
+        t.appendChild(ui.boutons([[S.ralenti ? 'Vitesse réelle' : 'Au ralenti', (b) => { S.ralenti = !S.ralenti; H.fenetre(S.ralenti ? 'auto' : null); b.textContent = S.ralenti ? 'Vitesse réelle' : 'Au ralenti'; }]]));
+        t.appendChild(ui.note('Au ralenti, une fenêtre de particules montre la lèvre qui se jette, comme une caméra rapide de laboratoire. Si ton appareil ne suit pas, passe en vitesse réelle : la vague est alors dessinée sans cette fenêtre.'));
         t.appendChild(ui.boutons([[S.pause ? 'Reprendre' : 'Pause', (b) => { S.pause = !S.pause; H.pause(S.pause); b.textContent = S.pause ? 'Reprendre' : 'Pause'; }], ['Remettre au repos', () => { H.redemarrer(); H.batteur(S.bat.H ? S.bat : null); I.effacer(); }]]));
         r.appendChild(t);
         const e = ui.sect('Tsunami', 'Les laboratoires fabriquent un tsunami en soulevant le fond d’un coup. Regarde la surface se lever, puis la vague très longue avancer.');
@@ -132,7 +134,9 @@
         H.pas(dt); const ch = H.champs(); if (!ch) return;
         derniers = ch;
         if (!S.pause) { I.enregistrer(ch, ch.t, dt); }
-        V.dessiner(ch, ch.t, dt);
+        const fen = S.ralenti ? H.etatFenetre() : null, m = H.mesure() || {}, rc = (fen && fen.mesure && fen.mesure.ralentiConseille) || 1, ve = S.vitesse * (fen ? rc : 1);
+        if (Math.abs(ve - S.vEff) > 1e-6) { S.vEff = ve; H.vitesse = ve; }
+        V.dessiner(ch, ch.t, dt, fen);
         // les ondes uniques s'éteignent : on les relance de temps en temps pour que le bassin reste vivant
         tAttente += dt; if (!S.pause && S.bat.H && S.bat.type !== 'houle' && S.bat.type !== 'groupe' && tAttente > 55) { tAttente = 0; H.redemarrer(); H.batteur(S.bat); I.effacer(); }
         tLect += dt; if (tLect > 0.4) { tLect = 0; lecture(); }

@@ -12160,9 +12160,10 @@
      "entreeFuture": "La lumière court dans les fils et nous entraîne sous l'écorce, dans le réseau."
     },
     {
-     "id": "futur-vagues",
-     "type": "futur",
-     "module": "futur:vagues",
+     "id": "module-eau",
+     "type": "module",
+     "module": "eau",
+     "ouvre": "eau",
      "zone": [
       0.724,
       0.463,
@@ -12171,6 +12172,7 @@
      ],
      "objet": {
       "endormi": "modules/fu-vagues-endormi.webp",
+      "eveille": "modules/fu-vagues-endormi.webp",
       "reaction": "modules/fu-vagues-reaction.webp"
      },
      "reaction": {
@@ -15520,6 +15522,12 @@
    "lieu": "serre",
    "nom": "Ruche",
    "diorama": false
+  },
+  "eau": {
+   "ouvre": "eau",
+   "lieu": "cave",
+   "nom": "L'Eau",
+   "diorama": true
   }
  },
  "drapeaux": [

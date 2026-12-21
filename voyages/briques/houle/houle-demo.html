@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Houle — démonstration du noyau</title>
+<style>
+  :root { --fond: #f4f1ea; --encre: #1d2a33; --eau: #2b7fa3; --sable: #cdb88f; --trait: #8a9aa5; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #10181e; --encre: #e4ecf0; --eau: #4aa6cc; --sable: #8f7c58; --trait: #4d5c66; } }
+  html, body { margin: 0; background: var(--fond); color: var(--encre); font: 15px/1.4 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
+  h1 { font-size: 20px; margin: 4px 0 2px; } p { margin: 4px 0 10px; font-size: 14px; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 8px; background: #0b1820; touch-action: none; }
+  .barre { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  button { font: inherit; font-size: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--trait); background: transparent; color: var(--encre); }
+  button.actif { background: var(--eau); color: #fff; border-color: var(--eau); }
+  #info { font-size: 13px; opacity: .85; min-height: 3em; white-space: pre-line; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Houle : le noyau, vu de profil</h1>
+  <p>Bassin : 60 m de profil (hauteurs exagérées ×4) ; lance une onde solitaire, une houle, ou soulève le fond comme dans les laboratoires de tsunamis. Côte : une plage de 220 × 300 m vue de dessus, une barre de sable en biais ; les traits orange sont les lames qui cassent.</p>
+  <div class="barre" id="espaces">
+    <button data-esp="bassin" class="actif">Bassin (1D)</button>
+    <button data-esp="cote">Plage (2D)</button>
+  </div>
+  <canvas id="c" width="1100" height="420"></canvas>
+  <div class="barre" id="actions"></div>
+  <div id="info"></div>
+</main>
+<script src="../travailleur/travailleur.js"></script>
+<script src="houle-wasm.js"></script>
+<script src="houle-repli.js"></script>
+<script src="houle-noyau.js"></script>
+<script src="houle-fond.js"></script>
+<script src="houle.js"></script>
+<script>
+'use strict';
+const C = document.getElementById('c'), X = C.getContext('2d'), info = document.getElementById('info'), actions = document.getElementById('actions');
+const q = new URLSearchParams(location.search);
+let H = null, esp = q.get('espace') || 'bassin', lignes = [];
+
+function bouton(txt, f) { const b = document.createElement('button'); b.textContent = txt; b.onclick = f; actions.appendChild(b); return b; }
+
+function bassin() {
+  const L = 60, dx = 0.05, d = 1;
+  const f = FOND.construire({ nx: Math.round(L / dx), ny: 1, dx }, [{ type: 'profil', points: [[0, -d], [38, -d], [58, 0.4]], lisse: false }]);
+  H = HOULE.creer({ fond: f, zoneBatteur: 4, sansWorker: q.has('page') });
+  actions.textContent = '';
+  bouton('Onde solitaire', () => H.batteur({ type: 'solitaire', H: 0.3 }));
+  bouton('Houle douce', () => H.batteur({ type: 'houle', H: 0.12, T: 2.5 }));
+  bouton('Houle forte', () => H.batteur({ type: 'houle', H: 0.25, T: 3 }));
+  bouton('Onde en N', () => H.batteur({ type: 'onde-N', H: 0.15 }));
+  bouton('Soulever le fond', () => H.batteur({ type: 'soulevement', x: 15, largeur: 8, hauteur: 0.2, duree: 0.8 }));
+  bouton('Calme', () => H.batteur(null));
+}
+
+function cote() {
+  const f = FOND.construire({ nx: 110, ny: 150, dx: 2 }, [
+    { type: 'profil', points: [[0, 2.5], [30, 0], [100, -2.5], [300, -9]] },
+    { type: 'barre', y: 120, angle: 14, hauteur: 2.2, largeur: 32 }]);
+  H = HOULE.creer({ fond: f, houle: { Hs: 1.6, Tp: 11, dir: 0, regularite: 0.8 }, sansWorker: q.has('page') });
+  actions.textContent = '';
+  bouton('Houle moyenne', () => H.batteur({ type: 'houle', H: 1.2, T: 10 }));
+  bouton('Grosse houle', () => H.batteur({ type: 'houle', H: 2.4, T: 14 }));
+  bouton('Houle de biais', () => H.batteur({ type: 'houle', H: 1.6, T: 11, dir: 20 }));
+  bouton('Tsunami', () => H.tsunami({ x: 110, y: 250, rayon: 30, soulevement: 1.5, duree: 3 }));
+  bouton('Calme', () => H.batteur(null));
+  C.width = 440; C.height = 600; C.style.maxWidth = '440px';
+}
+let img = null;
+function dessinerCote(ch) {
+  const W = ch.nx, Hh = ch.ny;
+  if (!img || img.width !== W) img = X.createImageData(W, Hh);
+  const d = img.data;
+  for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i, o = ((Hh - 1 - j) * W + i) * 4;
+    if (ch.h[k] < 1e-3) { d[o] = 216; d[o + 1] = 199; d[o + 2] = 159; }
+    else { const e = ch.eta0[k] + (ch.eta[k] - ch.eta0[k]) * ch.poids, f = Math.min(1, ch.ecume[k]), pr = Math.min(1, ch.h[k] / 9);
+      const r = 40 + 60 * (1 - pr) + 50 * e, g = 140 + 50 * (1 - pr) + 50 * e, b = 170 + 40 * (1 - pr) + 40 * e;
+      d[o] = r + (255 - r) * f; d[o + 1] = g + (255 - g) * f; d[o + 2] = b + (255 - b) * f; }
+    d[o + 3] = 255;
+  }
+  const tmp = dessinerCote.c || (dessinerCote.c = document.createElement('canvas'));
+  tmp.width = W; tmp.height = Hh; tmp.getContext('2d').putImageData(img, 0, 0);
+  X.imageSmoothingEnabled = true; X.drawImage(tmp, 0, 0, C.width, C.height);
+  const sx = C.width / (W * ch.dx), sy = C.height / (Hh * ch.dx);
+  for (const l of H.cretes()) { X.strokeStyle = l.age >= 0 ? '#ff8c3a' : 'rgba(255,255,255,.8)'; X.lineWidth = 2; X.beginPath(); l.points.forEach((p, n) => (n ? X.lineTo : X.moveTo).call(X, p.x * sx, C.height - p.y * sy)); X.stroke(); }
+}
+
+function dessinerBassin(ch) {
+  const W = C.width, Hh = C.height, n = ch.nx, L = n * ch.dx;
+  const ex = 4, y0 = Hh * 0.5, sy = (Hh * 0.33) / 1.2;
+  const Y = (z) => y0 - z * sy * (z > 0 ? ex : 1) * 1, Xp = (x) => (x / L) * W;
+  X.fillStyle = '#0b1820'; X.fillRect(0, 0, W, Hh);
+  // eau
+  X.beginPath(); X.moveTo(0, Hh);
+  for (let i = 0; i < n; i++) { const e = ch.eta0[i] + (ch.eta[i] - ch.eta0[i]) * ch.poids; X.lineTo(Xp((i + 0.5) * ch.dx), y0 - (ch.h[i] > 1e-4 ? e * sy * ex : ch.b[i] * sy * (ch.b[i] > 0 ? ex : 1))); }
+  X.lineTo(W, Hh); X.closePath();
+  const gr = X.createLinearGradient(0, y0 - 40, 0, Hh); gr.addColorStop(0, '#5fc3e0'); gr.addColorStop(1, '#0d4a66'); X.fillStyle = gr; X.fill();
+  // écume
+  for (let i = 0; i < n; i++) if (ch.ecume[i] > 0.02) { X.fillStyle = `rgba(255,255,255,${Math.min(1, ch.ecume[i])})`; const e = ch.eta[i]; X.fillRect(Xp(i * ch.dx), y0 - e * sy * ex - 3, Math.max(1, W / n), 4); }
+  // fond
+  X.beginPath(); X.moveTo(0, Hh);
+  for (let i = 0; i < n; i++) X.lineTo(Xp((i + 0.5) * ch.dx), y0 - ch.b[i] * sy * (ch.b[i] > 0 ? ex : 1));
+  X.lineTo(W, Hh); X.closePath(); X.fillStyle = '#cdb88f'; X.fill();
+  // déferlement
+  for (const l of H.cretes()) for (const p of l.points) {
+    X.fillStyle = l.age >= 0 ? '#ffb347' : 'rgba(255,255,255,.5)';
+    X.beginPath(); X.arc(Xp(p.x), y0 - (p.h * 0 + (ch.eta[Math.min(n - 1, Math.round(p.x / ch.dx - 0.5))])) * sy * ex - 10, 4, 0, 7); X.fill();
+  }
+}
+
+function boucle() {
+  requestAnimationFrame(boucle);
+  if (!H) return;
+  H.pas(1 / 60);
+  const ch = H.champs();
+  if (!ch) return;
+  if (ch.ny === 1) dessinerBassin(ch); else dessinerCote(ch);
+  const m = H.mesure(), lm = H.cretes().filter((l) => l.age >= 0);
+  info.textContent = `t = ${ch.t.toFixed(1)} s · cœur ${H.coeur}${H.dansLaPage ? ' (dans la page)' : ' (worker)'} · ${(m.ms || 0).toFixed(2)} ms par pas de 1/60 s` +
+    `\nrun-up max ${((m.runupMax > -1e9 ? m.runupMax : 0) * 100).toFixed(1)} cm · ${lm.length ? 'déferle : ' + lm.map((l) => l.famille + ' (ξ = ' + l.xi.toFixed(2) + ')').join(', ') : 'pas de déferlement'}`;
+  window.__houle = { ch, m, cretes: H.cretes(), coeur: H.coeur, page: H.dansLaPage };
+}
+document.getElementById('espaces').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; location.search = '?espace=' + b.dataset.esp; };
+document.querySelectorAll('#espaces button').forEach((b) => b.classList.toggle('actif', b.dataset.esp === esp));
+if (esp === 'bassin') bassin(); else cote();
+requestAnimationFrame(boucle);
+if (q.has('auto') && esp === 'bassin') setTimeout(() => H.batteur({ type: q.get('auto') === 'houle' ? 'houle' : 'solitaire', H: q.get('auto') === 'houle' ? 0.2 : 0.3, T: 2.5 }), 300);
+</script>
+</body>
+</html>

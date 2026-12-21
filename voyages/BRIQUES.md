@@ -516,3 +516,10 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Briques employées** : `aquarelle` (telle quelle), `ciel` (`CIEL_REEL` : azimut et hauteur du soleil à la date et à l'heure du jeu, latitude du centre de la France), `coffre`, `socle` (retour, exporter, polices), `son/sortie`, `qualite` (grille de l'aquarelle), `outils/detourer.py`.
 - **À reprendre ailleurs** (apports de Ruche) : l'interpréteur de conditions et d'effets en données (futur module narratif `recit`), les sprites en deux pièces corps + ailes et les danses (futur `vols` : lucioles, murmurations, Fourmilière), le pliage animé par planche de séquence (futur `origami`).
 - Boutique : entrée de catalogue seulement (le registre des essais du comptoir ouvre Ruche) ; le décor de la serre n'est pas modifié.
+
+## houle (21/12/2026)
+- `briques/houle/` : noyau de houle générique en C compilé en WebAssembly (`houle.c`, `houle-wasm.js`), repli JS identique au bit (`houle-repli.js`, produit par wasm2js), pilote en travailleur (`houle.js`), fond marin commun (`houle-fond.js` : formes prêtes, pinceaux, éboulement, coupe 1D, export).
+- 1D (bassin) : Green-Naghdi à dispersion améliorée, HLL, reconstruction d'Audusse ordre 2, estran, déferlement de Tissier ; batteurs (houle, spectre, groupe focalisé, solitaire, onde en N, impulsion, soulèvement). Banc `banc/banc-1d.mjs` 27/27 (onde solitaire, Airy, Green, Synolakis, Favre, familles de déferlement).
+- 2D (plage) : eaux peu profondes ordre 2, houle JONSWAP étalée, suivi des crêtes (LAMES : H, h, pente, âge, peel, famille) ; pas de dispersion en 2D (à faire : Lannes et Marche 2015).
+- `houle-recu.js` : accélère le solveur de la côte reçue (écart nul, pas 6× plus rapide).
+- Utilisé par : `eau` (côte, plage, bassin). À réutiliser : mer de Nimbus, baie des feux d'artifice, futurs îles de la casserole, phare.

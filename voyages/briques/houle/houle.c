@@ -702,10 +702,11 @@ __attribute__((export_name("h1_pas"))) int h1_pas(double dt) {
     if (reste - d < 0.2 * d) d = reste;
     un_pas(d);
     apres_pas(d);
-    if (Factif) f2_avance(d);   /* la fenêtre de particules suit le canal, au même temps */
     reste -= d;
     n++;
   }
+  /* la fenêtre de particules suit le canal, au même temps, avec ses propres sous-pas (souvent plus longs que ceux du canal) */
+  if (Factif) f2_avance(dt);
   S[S_SOUSPAS] = n;
   S[S_DT] = n ? dt / n : 0;
   return n;
@@ -1639,7 +1640,7 @@ static void f2_avance(double dt) {
   /* sous-pas : une case au plus par sous-pas pour la particule la plus rapide */
   double reste = dt; int n = 0;
   while (reste > 1e-12 && n < 200) {
-    double vm = 0.5 * rc(P[P_G] * Fd0);
+    double vm = rc(P[P_G] * Fd0);   /* au moins la célérité des ondes : la couture et la surface restent calmes */
     for (int p = 0; p < Fn; p++) { double v = ab(Fpu[p]) + ab(Fpw[p]); if (v > vm) vm = v; }
     double d = mn(reste, 0.9 * Fh / vm);
     if (reste - d < 0.2 * d) d = reste;

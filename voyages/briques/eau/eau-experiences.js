@@ -35,7 +35,7 @@
     E('fabrique-ton-tube', 'Fabrique ton tube', 'bassin', '5 min', 'La pente et la cambrure décident du type de vague.',
       [
         { texte: 'Dans le bassin, lance une houle sur une plage douce. La vague s\'éboule doucement : c\'est un déferlement déversant.', action: [{ lieu: 'bassin-pente-50' }, { batteur: { type: 'houle', H: 0.5, T: 6 } }] },
-        { texte: 'Passe sur la pente raide, ou sur la marche. Regarde la lèvre sortir et plonger.', action: [{ lieu: 'bassin-marche' }, { batteur: { type: 'houle', H: 0.6, T: 7 } }] },
+        { texte: 'Passe sur la plage de 1 pour 15 et lance une onde haute. Au ralenti, regarde la lèvre sortir, plonger et enfermer une poche d\'air.', action: [{ lieu: 'bassin-plongeante' }, { batteur: { type: 'solitaire', H: 1.1 } }] },
         { texte: 'Regarde le nombre ξ affiché en bas à gauche : plus le fond est raide, plus ξ est grand.', action: [{ observer: 'xi' }] }
       ],
       'Un déferlement s\'éboule si ξ est petit, plonge s\'il est moyen, et gonfle s\'il est grand. Teahupoʻo se trouve du côté de la marche.',

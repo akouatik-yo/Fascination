@@ -23,7 +23,7 @@ function HOULE_TRAVAIL(poster, horloge) {
   const TRANCHE = 1 / 60;
   let N = null, s = null, cfg = null, fond = null, vitesse = 1, enPause = false, minuterie = 0, arret = false;
   let tReel = 0, dette = 0, dernierEnvoi = -1e9, periodeEnvoi = 1000 / 30, retard = 0, msPas = 0;
-  let nEnvois = 0, lamesCache = null, msFenetre = 0;
+  let nEnvois = 0, lamesCache = null, msFenetre = 0, fenetreVoulue = null;
   // ralenti conseillé : la part du temps réel que le calcul peut suivre (1 = temps réel), arrondie à 1, ½, ¼ ou ⅛
   const ralentiConseille = () => { const r = msFenetre > 0 ? 700 / msFenetre : 1; return r >= 1 ? 1 : r >= 0.5 ? 0.5 : r >= 0.25 ? 0.25 : 0.125; };   // en 2D, les crêtes sont recalculées un envoi sur trois (~10 par seconde)
   const reserve = [];   // tampons rendus par la page
@@ -94,9 +94,9 @@ function HOULE_TRAVAIL(poster, horloge) {
       case 'maree': if (s && s.maree) s.maree(m.v); break;
       case 'toucher': if (s && s.toucher) s.toucher(m.g); break;
       case 'tsunami': if (s && s.tsunami) s.tsunami(m.o); break;
-      case 'fenetre': if (s && s.fenetre) { const f = s.fenetre(m.o); msFenetre = 0; poster({ type: 'fenetre', info: f }); } break;
+      case 'fenetre': fenetreVoulue = m.o; if (s && s.fenetre) { const f = s.fenetre(m.o); msFenetre = 0; poster({ type: 'fenetre', info: f }); } break;
       case 'fond': if (s) { fond = m.fond; s.fond(m.fond.z); } break;
-      case 'redemarrer': if (cfg) { s = null; demarrer({ cfg, wasm: m.wasm }); } break;
+      case 'redemarrer': if (cfg) { s = null; demarrer({ cfg, wasm: m.wasm }); if (fenetreVoulue && s.fenetre) s.fenetre(fenetreVoulue); } break;   // la fenêtre (auto) survit au redémarrage
       case 'exporter': if (s) poster({ type: 'export', id: m.id, etat: s.exporter() }); break;
       case 'restaurer': if (s) { s.restaurer(m.etat); envoyer(); } break;
       case 'pas':   // repli dans la page sans minuterie : avance d'un pas fixe à la demande

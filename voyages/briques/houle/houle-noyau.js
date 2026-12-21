@@ -108,7 +108,9 @@ function HOULE_NOYAU(wasmB64, repli) {
     if (cfg.termesFond !== undefined) param('termesFond', cfg.termesFond ? 1 : 0);
     param('ecumeVie', cfg.ecumeVie || Math.max(3, 4 * Math.sqrt(href)));
     // zone du batteur (relaxation) : par défaut 5 profondeurs, au plus 15 % du canal ; 0 = batteur au bord seul (moins fidèle)
-    param('relaxL', cfg.zoneBatteur !== undefined ? cfg.zoneBatteur : Math.min(0.15 * n * dx, 5 * Math.max(0.05, niveau - f.z[0])));
+    // (une zone plus courte que 4 profondeurs affaiblit l'onde lancée : on la rallonge, sauf 0 = batteur au bord demandé)
+    { const d0 = Math.max(0.05, niveau - f.z[0]), zb = cfg.zoneBatteur;
+      param('relaxL', zb === 0 ? 0 : Math.min(0.15 * n * dx, Math.max(zb || 0, (zb ? 4 : 5) * d0))); }
     param('absL', cfg.zoneAbsorbante || 0);
     for (let i = 0; i < n; i++) {
       vues.b[i] = f.z[i];
@@ -250,10 +252,80 @@ function HOULE_NOYAU(wasmB64, repli) {
 
     /* ── fenêtre de particules (FLIP 2D) au déferlement : CONTRAT § 2 ter ── */
     let fen = null;
+    /* 'auto' (ou { auto: true, qualite }) : la fenêtre se place d'elle-même devant chaque vague qui arrive, là où elle va
+     * casser (hauteur prévue par la loi de Green jusqu'à H = 0,8 h), et s'ouvre avant que la crête n'y entre */
+    let fenAuto = null, tAuto = 0, fenOuverte = 0, fenVu = 0;
     function fenetre(o) {
-      if (!o) { if (X.f2_fin) X.f2_fin(); fen = null; return null; }
-      if (o === 'auto') o = {};
+      if (!o) { if (X.f2_fin) X.f2_fin(); fen = null; fenAuto = null; return null; }
       if (typeof X.f2_init !== 'function') return null;   // repli JS : pas de fenêtre (les profils dessinent la lame)
+      if (o === 'auto' || o.auto) {
+        fenAuto = o === 'auto' ? {} : Object.assign({}, o); tAuto = -1;
+        if (X.f2_fin) X.f2_fin(); fen = null;
+        surveiller(true);
+        return fen || { auto: true, enAttente: true };
+      }
+      return placer(o);
+    }
+    /* prévision du déferlement de la crête la plus haute qui avance vers la plage.
+     * Houle : loi de Green jusqu'à H = 0,78 h. Onde isolée (solitaire, onde en N, impulsion, soulèvement) : elle casse bien
+     * plus près du bord, H_b/h_b = 0,841 exp(6,421 S0), S0 = 1,521 s / √(H/h) (Grilli, Svendsen et Subramanya 1997). */
+    function prevoir() {
+      const v = vues, ls = cretes().filter((l) => l.points[0].dirX > 0);
+      let best = null;
+      // une vague encore entière (profondeur au moins 1,5 H), pas la langue d'eau qui remonte la plage
+      for (const l of ls) { const p = l.points[0]; if (p.H > 0.03 * href && p.h > 1.5 * p.H && (!best || p.H > best.H)) best = p; }
+      if (!best) return null;
+      let rivage = n - 1;
+      for (let i = Math.floor(best.x / dx); i < n; i++) if (niveau - v.b[i] <= 0) { rivage = i; break; }
+      const xr = (rivage + 0.5) * dx;
+      const isolee = !batteurCfg || ['solitaire', 'onde-N', 'impulsion', 'soulevement'].includes(batteurCfg.type);
+      let kap = 0.78;
+      if (isolee) {
+        // pente moyenne entre la profondeur H et le rivage
+        let ia = rivage; while (ia > 0 && niveau - v.b[ia] < best.H) ia--;
+        const pente = Math.max(1e-3, best.H / Math.max(dx, xr - (ia + 0.5) * dx));
+        const S0 = 1.521 * pente / Math.sqrt(Math.max(1e-4, best.H / best.h));
+        kap = S0 < 0.37 ? Math.min(3, 0.841 * Math.exp(6.421 * S0)) : 3;   // au-delà de 0,37 : elle ne casse pas, elle monte (nappe)
+      }
+      let hb = isolee ? best.H * Math.pow(best.h, 0.25) : Math.pow(best.H * Math.pow(best.h, 0.25) / kap, 0.8);
+      if (isolee) { // H(h) = H_c (h_c/h)^¼ = κ h  →  h^(5/4) = H_c h_c^¼ / κ
+        hb = Math.pow(best.H * Math.pow(best.h, 0.25) / kap, 0.8);
+      }
+      if (hb > best.h) hb = best.h;
+      let ib = -1;
+      for (let i = Math.max(0, Math.floor(best.x / dx)); i < n; i++) if (niveau - v.b[i] <= hb) { ib = i; break; }
+      if (ib < 0) return null;
+      return { xc: best.x, Hc: best.H, hc: best.h, c: best.c, xb: (ib + 0.5) * dx, hb, Hb: kap * hb, xr, isolee };
+    }
+    function surveiller(force) {
+      if (!fenAuto) return;
+      const t = param('temps');
+      if (!force && t - tAuto < 0.2) return;
+      tAuto = t;
+      const pr = prevoir();
+      // la vague a fini de monter et de redescendre, aucune autre n'arrive : on ferme (le canal repart à vitesse normale)
+      if (fen && t - fenVu > (fenAuto.garde || 7)) { X.f2_fin(); fen = null; }
+      if (!pr) return;
+      if (fen && pr.xb > fen.x0 && pr.xb < fen.x1) fenVu = t;
+      // déjà ouverte et la casse prévue tombe dedans : on garde (houle régulière : toutes les vagues cassent au même endroit)
+      if (fen && pr.xb > fen.x0 + 0.15 * (fen.x1 - fen.x0) && pr.xb < fen.x1) return;
+      if (fen && (t - fenOuverte < 4 || pr.Hc < 0.5 * (fen.Hc || 0))) return;   // laisser finir la vague en cours ; ignorer les petites
+      const v = vues, xr = pr.xr;
+      // début : là où la face commence à se redresser (profondeur ~ 2 h_b, au plus celle de la crête), avec de l'eau devant la couture
+      const dDeb = Math.min(pr.hc, Math.max(2 * pr.hb, 0.8 * pr.Hc));
+      let ia = Math.floor(pr.xb / dx); while (ia > 0 && niveau - v.b[ia] < dDeb) ia--;
+      let x0 = (ia + 0.5) * dx - pr.hb;
+      // fin : le rivage plus la nappe qui remonte (au moins 40 % de la partie mouillée de la fenêtre)
+      let x1 = Math.min(n * dx - dx, xr + Math.max(0.5 * (xr - x0), 4 * pr.Hc));
+      if (x1 - x0 < Math.max(4 * pr.Hc, 2 * href)) x0 = x1 - Math.max(4 * pr.Hc, 2 * href);
+      x0 = Math.max(param('relaxL') + dx, x0);
+      if (x0 - pr.xc > pr.c * 2.5) return;          // la crête est encore loin : on attend
+      if (pr.xc > x0 - 2 * pr.hc) x0 = Math.max(param('relaxL') + dx, pr.xc - 2 * pr.hc);   // déjà entrée : on la prend avec de l'eau derrière
+      placer(Object.assign({ qualite: 'moyenne' }, fenAuto, { x0, x1, H: Math.max(pr.Hc, 0.6 * pr.Hb) }));
+      if (fen) fen.Hc = pr.Hc;
+      fenOuverte = t; fenVu = t;
+    }
+    function placer(o) {
       const qual = { haute: 14, moyenne: 10, eco: 7 }[o.qualite || 'moyenne'] || 10;
       const v = vues;
       let x0, x1, H = o.H;
@@ -279,6 +351,7 @@ function HOULE_NOYAU(wasmB64, repli) {
       const cases = o.cases || 30000;   // budget de cases de la grille
       let hc = o.cellule || Math.max(H / qual, Math.sqrt((x1 - x0) * (z1 - z0) / cases));   // 7 à 14 cases dans la hauteur de la vague (qualité)
       const np = X.f2_init(x0, x1, z0, z1, hc, o.particules || 80000);
+      if (X.memory.buffer !== vues.h.buffer) lier();
       if (!np) { fen = null; return null; }
       X.f2_param(o.flip === undefined ? 0.95 : o.flip, o.iterations || 50, o.derive === undefined ? 0.5 : o.derive, o.separation === undefined ? 2 : o.separation);
       fen = { x0, x1, z0, z1, cellule: hc, nx: X.f2_info(0), nz: X.f2_info(1), H };
@@ -302,7 +375,8 @@ function HOULE_NOYAU(wasmB64, repli) {
       get fenetreInfo() { return fen; },
       get etat() { return vues; },
       get t() { return param('temps'); },
-      pas(dt) { const k = X.h1_pas(dt); if (X.memory.buffer !== vues.h.buffer) lier(); return k; },
+      pas(dt) { const k = X.h1_pas(dt); if (X.memory.buffer !== vues.h.buffer) lier(); if (fenAuto) { surveiller(false); if (X.memory.buffer !== vues.h.buffer) lier(); } return k; },
+      get fenetreAuto() { return !!fenAuto; },
       eta(out) { const o = out || new Float64Array(n); for (let i = 0; i < n; i++) o[i] = vues.h[i] > param('hSec') ? vues.h[i] + vues.b[i] : NaN; return o; },
       param, batteur, poserSolitaire, poserMarche, cretes, mesure, exporter, restaurer,
       remettreMax() { X.h1_ralentir(); },

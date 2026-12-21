@@ -23,7 +23,7 @@
       const lieu = L.lieu(ids.indexOf(id) >= 0 ? id : ids[1]);
       if (H) { try { H.detruire(); } catch (x) { /* rien */ } }
       S.id = lieu.id; S.lieu = lieu; fond = L.fond1D(lieu);
-      H = HOULE.creer({ fond, zoneBatteur: 4, qualite: 'auto' });
+      H = HOULE.creer({ fond, qualite: 'auto' });   // zone du batteur : celle du noyau (5 profondeurs ; 4 m affaiblissait l'onde de moitié)
       H.vitesse = S.vitesse;
       S.bat = batteurPar(lieu);
       if (!V) {
@@ -118,7 +118,7 @@
     const lire = (cle) => { void cle; return I.mesures(); };
 
     const lieuxListe = ids.map((id) => { const l = L.lieu(id); return { id, nom: l.nom, court: l.nomCourt, note: l.legende, groupe: 'Les sept bassins', actif: false }; });
-    const lancee = EAU.images(['eau-decor-hall-canal']).then((im) => { hall = im['eau-decor-hall-canal'] || null; if (S.mort) return; monter(S.voulu || ctx.sous || EAU.lire('bassin', 'bassin-pente-20')); S.pret = true; if (S.camVoulue) camera(S.camVoulue); });
+    const lancee = EAU.images(['eau-decor-hall-canal']).then((im) => { hall = im['eau-decor-hall-canal'] || null; if (S.mort) return; monter(S.voulu || ctx.sous || EAU.lire('bassin', 'bassin-plongeante')); S.pret = true; if (S.camVoulue) camera(S.camVoulue); });
     return {
       titreLieux: 'Les bassins', lieux: lieuxListe,
       ouvrirLieu(id) { if (!V) { S.voulu = id; return; } monter(id); E.toast(L.lieu(id).nom + '.'); },

@@ -417,3 +417,9 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Module original de l'atelier, d'après trois missions écrites par le commanditaire pour des duels arena.ai (aucun fichier reçu d'un duel). Point de départ scientifique : la scène des cymatiques de Fascinations (code du commanditaire, GPL v3).
 - Images générées par l'atelier (compte du commanditaire, 22/12/2026) : noyer, laiton, ardoise, acier, cuivre, converties en WebP ; originaux gardés au scratchpad.
 - Aucune bibliothèque tierce. « Hash without Sine » (David Hoskins, MIT). Méthodes et références : `briques/cymatique/LICENCES.txt`. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
+
+## L'Aquarium des lois minuscules (22/12/2026)
+- Module original de l'atelier, d'après trois missions écrites par le commanditaire.
+- **Lenia** : méthode de Bert Wang-Chak Chan (Complex Systems 28-3, 2019 ; ALIFE 2020). Paramètres et champs de départ des espèces repris de `github.com/Chakazul/Lenia`, révision adfc542, licence MIT, © 2018 Bert Chan.
+- **Automates** : Conway (1970), HighLife (N. Thompson, 1994), Brian's Brain et WireWorld (B. Silverman). Motifs d'après LifeWiki (conwaylife.com/wiki) et copy.sh/life, auteurs nommés dans `lo-motifs.js` ; circuits classiques d'après l'article « Wireworld » de Wikipédia. Détail : `briques/lois/ORIGINES.md` et `LICENCES.txt`.
+- Aucune bibliothèque tierce. Les vignettes du carnet sont des images du module lui-même (`vignettes.mjs`). Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).

@@ -15543,6 +15543,12 @@
    "nom": "Le Graveur à deux mains",
    "diorama": false
   },
+  "lois": {
+   "ouvre": "lois",
+   "lieu": "grande-salle",
+   "nom": "L'Aquarium des lois minuscules",
+   "diorama": false
+  },
   "cymatique": {
    "ouvre": "cymatique",
    "lieu": "grande-salle",

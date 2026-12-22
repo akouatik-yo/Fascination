@@ -148,5 +148,9 @@
   "cymatique": {
     "titre": "La Note qu'on peut ramasser",
     "texte": "Frotte le bord d'un verre et la même note court sur la table : le sable dessine, l'eau se plisse, les flammes se creusent. Trace toi-même une plaque, regarde-la se découper puis chanter. Quand une figure te plaît, garde le doigt dessus : elle se soulève et rejoint ton carnet. Le son reste coupé tant que tu n'as rien touché."
+  },
+  "lois": {
+    "titre": "L'Aquarium des lois minuscules",
+    "texte": "Une poche d'eau noire où tout obéit à une seule petite règle. Touche, soulève le couvercle et vois la règle agir à l'endroit même où tu as mis le doigt. Copie l'aquarium, change une seule cellule, et regarde les deux histoires se séparer. Tu y trouveras aussi un jardin, une ville de cuivre qui compte et un spectacle de nuit."
   }
 }

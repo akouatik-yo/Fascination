@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 22/12/2026 11:05 (Paris)
+maj : 22/12/2026 16:04 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -102,3 +102,9 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Un rendu se juge sur planche côte à côte avec la référence ; renvoyer aussitôt ce qui n'est pas au niveau (décors du Refuge, chambre du kaléidoscope : 2 à 3 passes ont suffi).
 - Quand le commanditaire dort et délègue les choix de goût, les noter dans un CHOIX.md et lui en faire la liste au réveil.
 - Contrôle automatique d'un voyage long : mesurer par seconde (part de noir/vide, mémoire, erreurs) ET vérifier que les scènes évoluent (deux images à 30 s d'écart doivent différer).
+
+## Leçons du 22/12 (trois créations en parallèle)
+- Module créé de zéro : trois agents (rendu 1, rendu 2, coquille) avec un contrat de « banc » commun écrit d'avance ; points de contrôle P0 (image phare), P1 (défauts, coût), assemblage. Une journée pour trois modules.
+- Avant toute livraison, faire MOI-MÊME le parcours d'un nouveau venu au vrai toucher (`touchscreen.tap`), dans l'ordre naturel, puis attendre 10 à 20 s sans rien faire : trois défauts bloquants trouvés ainsi, invisibles aux bancs des agents (feuille qui disparaît caméra posée, poignée effacée qui couvre les onglets, instruments ternes en arrivant d'un autre). Outil : `outils/commun/verif-doigt.cjs`.
+- Mesurer un coût quand la machine est calme, avant et après en alternance : la charge des autres agents multiplie les temps par 2 à 4.
+- Source sans licence (dessin d'auteur sur un site) : la remplacer par la nôtre avant tout commit, le dépôt est public.

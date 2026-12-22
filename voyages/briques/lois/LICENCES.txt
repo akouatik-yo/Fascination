@@ -1,0 +1,36 @@
+L'Aquarium des lois minuscules : sources et licences
+
+Code du module : écrit pour Voyages (GPL-3.0, comme le reste du dépôt). Aucune bibliothèque tierce n'est embarquée.
+
+Briques communes du dépôt (voyages/briques/) : socle, gl, tirage, qualite, ecrin, coffre, regie (états), voyage, son.
+
+Polices (brique socle)
+  Gelasio, The Gelasio Project Authors, SIL Open Font License 1.1 (socle/polices/LICENCE-Gelasio-OFL.txt)
+  Atkinson Hyperlegible, Braille Institute of America, SIL Open Font License 1.1 (socle/polices/LICENCE-Atkinson-OFL.txt)
+
+Lenia (ménagerie)
+  Méthode : Bert Wang-Chak Chan, « Lenia, Biology of Artificial Life », Complex Systems 28-3, 2019 ; « Lenia and Expanded
+  Universe », ALIFE 2020.
+  Paramètres et champs de départ des espèces (lo-especes.js) : collection « animals.json », dépôt github.com/Chakazul/Lenia,
+  révision adfc542, licence MIT, Copyright (c) 2018 Bert Chan. Conventions de calcul reprises du même dépôt.
+  Texte de la licence MIT :
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+    files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+    modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice
+    shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY
+    OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+    PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+    THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Automates (jardin, damier, destins)
+  Règles : jeu de la vie, John Conway, 1970 ; HighLife, Nathan Thompson, 1994 ; Brian's Brain et WireWorld, Brian Silverman.
+  Day and Night, Seeds, Star Wars, Diamoeba, Labyrinthe et Corail sont des notations publiques, documentées par LifeWiki
+  (https://conwaylife.com/wiki).
+  Motifs (lo-motifs.js) : découvertes de leurs auteurs, nommés dans le fichier quand ils sont connus (dont le canon à
+  planeurs de Bill Gosper, 1970), telles que les documentent LifeWiki et la collection d'exemples de copy.sh/life
+  (https://copy.sh/life). Seuls les faits et les dessins des motifs sont repris.
+  Format RLE : convention des collections du jeu de la vie et du logiciel Golly (aucun code repris).
+  Circuits WireWorld : diode, porte OU et porte OU exclusif sont des dessins classiques (article « Wireworld » de
+  Wikipédia) ; les autres montages sont composés ou trouvés pour ce module. Détail : ORIGINES.md.

@@ -542,3 +542,12 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Écoute** (`cy-ecoute.js`) : micro, fichier ou sons de nature synthétisés, ramenés à quelques composantes suivies d'une image à l'autre.
 - **Gestes rejoués** (`cy-console.js`) : événements de pointeur enregistrés en fractions de la scène et renvoyés au banc ; le spectacle s'en sert pour dessiner une plaque sous les yeux.
 - **Plaques de forme libre** (`cy-plaque-modes.js`) : modes propres calculés pour un contour tracé au doigt. **Ondes de Faraday** (`cy-cuve-solveur.js`) et **verres à pied en cristal** (`cy-verre-rendu.js`) : reprises possibles dans `eau`, `goutte`, `kaleidoscope`.
+
+## L'Aquarium des lois minuscules (`briques/lois/`, 22/12/2026)
+- **Moteur Lenia sur carte graphique** (`lo-lenia.js`, `lo-verre.js`) : plusieurs canaux et plusieurs lois, anneaux pondérés, relecture et instantanés exacts ; matière « verre et gelée » tirée du champ. Reprise : créatures, matières vivantes.
+- **Automates exacts au bit** (`lo-automate.js`, `lo-automate-gl.js`) : 32 cellules par texel en entiers, référence JavaScript jumelle, RLE (`lo-rle.js`). Reprise : tout jeu sur grille.
+- **Traces et âge sans toucher au calcul** (`lo-matieres.js`) : la mémoire du dessin vit à part du moteur ; phosphorescence, verre, encre, broderie, microscope.
+- **Banc des deux destins** (`lo-destins.js`) : un monde et sa copie, une seule différence, l'écart calculé et montré en lueur. Reprise : tout module déterministe (« et si ? »).
+- **Le couvercle** (`lo-interface.js`) : soulever pour voir la règle à l'endroit même où elle agit, avec les vraies valeurs. Reprise : `regie`, tous les modules à une loi simple.
+- **Veilleur d'image et vue de secours** (`lo-interface.js`, `lo-noyau.js`) : une image noire alors que le monde vit, ou un nuanceur refusé, donne une vue simple et un avis au lieu d'un écran muet. Reprise : tous les modules WebGL ; à faire entrer dans `socle`.
+- **Historique à rejeu exact** (`lo-noyau.js`) : points de contrôle en mémoire bornée, gestes compris. Reprise : tout calcul déterministe.

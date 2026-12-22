@@ -223,5 +223,11 @@
   "nom": "La Note qu'on peut ramasser",
   "chemin": "cymatique",
   "entree": "zoom"
+ },
+ {
+  "id": "lois",
+  "nom": "L'Aquarium des lois minuscules",
+  "chemin": "lois",
+  "entree": "plongee"
  }
 ]

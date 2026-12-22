@@ -74,6 +74,8 @@ uniform float uEchT, uEchelle; // codage des cibles (1 en virgule flottante ; r�
 uniform sampler2D uVerre;   // verre coulé (image générée, niveaux de gris raccordables) : stries, martelage, bulles
 uniform sampler2D uAtlas;   // planche de l'artisan (24 objets détourés)
 uniform float uAtlasOK;
+uniform float uLampe;       // 0 : passe en cache (profondeur optique + lumière qui ne dépend pas de la lampe) ; 1 : reflets de la lampe seuls
+uniform float uChaud;       // tiroir du doreur : une source chaude derrière l'or (bord de lumière, reflets plus chauds)
 flat in int vId;
 in vec2 vL;
 layout(location = 0) out vec4 o;    // profondeur optique (rgb) et « profondeur de couverture » (a) : on les additionne
@@ -146,11 +148,19 @@ void main(){
     vec3 col = pow(im.rgb, vec3(2.2)), Ls0 = kcSource(xc);
     float tr = t5.w;
     vec3 Tro = min(vec3(1.), tr * pow(col, vec3(.75)) * 1.25);
-    o = vec4(-log(max(mix(vec3(1.), Tro, c2), vec3(1e-4))), -log(max(1. - c2, 1e-4))) * uEchT;
     float metal = t3.w > 1.5 ? 1. : 0.;     // t3.w : 2 = métal (reflets qui tournent avec la lampe)
-    float sh = .7 + .6 * max(dot(normalize(p + 1e-6), lum), 0.) * metal;
-    vec3 add = col * (uFond > .5 ? .8 : .3) * (1. - .55 * tr) * sh + Ls0 * col * tr * noir0 * .12;
-    add += vec3(1., .95, .85) * metal * pow(max(dot(normalize(p + 1e-6), lum), 0.), 12.) * smoothstep(.3, 1., length(p) / t0.w) * (uFond > .5 ? 1.2 : .7);
+    float dl = max(dot(normalize(p + 1e-6), lum), 0.);
+    if (uLampe > .5){
+      vec3 sp = col * metal * .5 * dl * (uFond > .5 ? 1. : .8) + vec3(1., .95, .85) * metal * pow(dl, 12.) * smoothstep(.3, 1., length(p) / t0.w) * (uFond > .5 ? 1.2 : .9);
+      o = vec4(sp * c2 / uEchelle, 1.); oA = vec4(0.);
+      return;
+    }
+    o = vec4(-log(max(mix(vec3(1.), Tro, c2), vec3(1e-4))), -log(max(1. - c2, 1e-4))) * uEchT;
+    vec3 chaud = mix(vec3(1.), vec3(1., .82, .6), uChaud);
+    vec3 add = col * chaud * (uFond > .5 ? .8 : .3 + .22 * uChaud) * (1. - .55 * tr) * (.7 + .3 * metal) + Ls0 * col * tr * noir0 * .12;
+    // derrière l'objet opaque, la source chaude déborde sur son bord (contre-jour)
+    float bordA = clamp(4. * im.a * (1. - im.a), 0., 1.);
+    add += noir0 * Ls0 * mix(col, vec3(1.), .4) * bordA * (.25 + .45 * uChaud);
     oA = vec4(add * c2 / uEchelle, 1.);
     return;
   }
@@ -192,7 +202,7 @@ void main(){
   if (opaque) Tr = vec3(0.);
   else if (nat == 6){ // feuille d'or : transmet un vert sourd, froissée
     float f = bruit(p * 140. + graine * 20.) * .7 + bruit(p * 420.) * .3;
-    Tr = exp(-sig * (.5 + 1.2 * f)) * .3;
+    Tr = mix(exp(-sig * (.5 + 1.2 * f)) * .3, vec3(.62, .44, .16) * (.35 + .5 * f), uChaud * (1. - uFond));
   } else {
     Tr = exp(-sig * hv);
     // le biseau dévie la lumière : bord sombre, trois longueurs d'onde (dispersion)
@@ -209,22 +219,28 @@ void main(){
   // Beer-Lambert : les transmissions se multiplient, donc leurs logarithmes s'additionnent (une seule passe, mélange additif)
   o = vec4(-log(max(mix(vec3(1.), Tr, cov), vec3(1e-4))), -log(max(1. - cov, 1e-4))) * uEchT;
   // ---- ajouts ----
-  vec3 add = vec3(0.);
+  vec3 add = vec3(0.), spec = vec3(0.);
   float noir = 1. - uFond;
   float face = max(dot(-grad, lum), 0.);                       // biseau tourné vers la lampe
   if (opaque || nat == 6){
     vec3 metal = t5.rgb;
     float rim = pow(1. - u, 3.);
-    float fr = nat == 6 ? .35 + .65 * bruit(p * 160. + graine * 7.) : .5 + .5 * face;
-    add = metal * (uFond > .5 ? .6 : .32) * (.35 + .65 * fr) + metal * rim * face * (uFond > .5 ? 1.4 : .9);
-    if (nat == 6) add = vec3(1., .74, .3) * (uFond > .5 ? .75 : .42) * (.3 + .9 * fr) + vec3(1., .9, .6) * pow(fr, 6.) * pow(face, 2.) * .8; // or battu froissé
+    float fr = nat == 6 ? .35 + .65 * bruit(p * 160. + graine * 7.) : .6;
+    vec3 chaud = mix(vec3(1.), vec3(1., .84, .62), uChaud);
+    add = metal * chaud * (uFond > .5 ? .6 : .32 + .2 * uChaud) * (.35 + .65 * fr);
+    add += noir * Ls * metal * exp(-u * 7.) * (.15 + .4 * uChaud);              // contre-jour sur la tranche
+    spec = metal * rim * face * (uFond > .5 ? 1.4 : 1.);
+    if (nat == 6) {                                                              // or battu froissé
+      add = vec3(1., .74, .3) * (uFond > .5 ? .75 : .42 + .25 * uChaud) * (.3 + .9 * fr) + noir * Ls * vec3(1., .7, .3) * exp(-u * 5.) * .3 * uChaud;
+      spec = vec3(1., .9, .6) * pow(fr, 6.) * (pow(face, 2.) + .5 * max(dot(normalize(vec2(fr - .5, .3)), lum), 0.)) * 1.2;
+    }
   } else {
-    // petite concentration de lumière au pied du biseau (côté opposé à la lampe) et dans les bulles
-    float caus = exp(-pow((u - .85) / .12, 2.)) * min(pente, 1.2) * (.3 + .7 * max(dot(grad, lum), 0.)) * (1. - .7 * step(.001, t3.x));
+    // petite concentration de lumière au pied du biseau et dans les bulles
+    float caus = exp(-pow((u - .85) / .12, 2.)) * min(pente, 1.2) * .6 * (1. - .7 * step(.001, t3.x));
     add += Ls * sqrt(Tr) * caus * (.25 + .4 * noir);
     add += Ls * exp(-sig * hv * .3) * (bulle * bulle * .12 + poire * poire * (.45 + .9 * noir)) * (1. - .5 * anneau);
-    // reflet de la lampe sur les biseaux
-    add += vec3(1., .96, .9) * (pow(face, 24.) * 3. + pow(face, 6.) * .3) * min(pente, 1.5) * step(u, .99) * (uFond > .5 ? 1. : .8);
+    // reflet de la lampe sur les biseaux (passe de la lampe)
+    spec += vec3(1., .96, .9) * (pow(face, 24.) * 3. + pow(face, 6.) * .3) * min(pente, 1.5) * step(u, .99) * (uFond > .5 ? 1. : .8);
     // dans le noir, la tranche du verre diffuse la lumière (liseré) et le cœur rayonne un peu
     float coeur2 = smoothstep(0., t0.w * .42, -sd);
     add += noir * Ls * mix(sqrt(Tr), vec3(1.), .2) * (exp(-u * 6.) * .38 + exp(-pow((u - .5) / .25, 2.)) * .06);
@@ -234,18 +250,19 @@ void main(){
       float pouls = .78 + .22 * sin(uTemps * .4 + graine * 40.);
       float a2 = graine * 9.; vec2 dir = vec2(cos(a2), sin(a2));
       float trait = exp(-pow(dot(p, vec2(-dir.y, dir.x)) / (t0.w * .035), 2.)) * smoothstep(t0.w * .7, 0., abs(dot(p, dir))) * step(.45, h11(graine * 3.));
-      add += (c * (.06 + 1.5 * exp(-u * 5.) + 1.6 * exp(-u * 20.)) + vec3(.85, 1., 1.) * trait * .8) * pouls;
+      add += (c * (.012 + 1.4 * exp(-u * 6.) + 1.7 * exp(-u * 22.)) + vec3(.85, 1., 1.) * trait * .8) * pouls;
     }
   }
+  if (uLampe > .5){ o = vec4(spec * cov / uEchelle, 1.); oA = vec4(0.); return; }
   oA = vec4(add * cov / uEchelle, 1.);
 }`;
 
   /* ---------- assemblage ---------- */
   const FS_COMP = `#version 300 es
 ${COMMUN}
-uniform sampler2D uT1, uT2, uH;
+uniform sampler2D uT1, uT2, uH, uS;
 uniform vec2 uTaille;
-uniform float uEchelle, uEchT, uHuile;
+uniform float uEchelle, uEchT, uHuile, uSEch;
 out vec4 o;
 vec3 compo(vec2 uv){
   vec2 x = (uv * 2. - 1.) * uE;
@@ -254,7 +271,7 @@ vec3 compo(vec2 uv){
 }
 void main(){
   vec2 uv = gl_FragCoord.xy / uTaille, x = (uv * 2. - 1.) * uE;
-  vec3 c = compo(uv);
+  vec3 c = compo(uv) + texture(uS, uv * uSEch).rgb * uEchelle;   // reflets de la lampe (refaits seuls quand le tube tourne)
   if (uHuile > .5){
     // l'huile : la somme des champs des gouttes ; au-dessus du seuil, une lentille molle. Deux gouttes proches se rejoignent
     vec4 h = texture(uH, uv);
@@ -383,6 +400,69 @@ void main(){
   o = vec4(col / uEchelle, alpha);
 }`.replace('  vec2 rot(vec2 q);\n', '');
 
+  /* ---------- grains (couche décorative) : petits éclats, perles minuscules, paillettes, plancton ---------- */
+  const VS_GRAIN = `#version 300 es
+${COMMUN}
+uniform highp sampler2D uDG;
+flat out int vId;
+out vec2 vL;
+void main(){
+  vec4 g0 = texelFetch(uDG, ivec2(0, gl_InstanceID), 0);
+  vec2 q = vec2(gl_VertexID == 1 || gl_VertexID == 2 || gl_VertexID == 4 ? 1. : -1., gl_VertexID >= 2 && gl_VertexID != 3 ? 1. : -1.);
+  vec2 l = q * (g0.w + 2. * uPx);
+  float ca = cos(g0.z), sa = sin(g0.z);
+  vL = vec2(ca * l.x + sa * l.y, -sa * l.x + ca * l.y); vId = gl_InstanceID;
+  gl_Position = vec4((g0.xy + l) / uE, 0., 1.);
+}`;
+  const FS_GRAIN = `#version 300 es
+${COMMUN}
+uniform highp sampler2D uDG;
+uniform float uEchT, uEchelle, uLampe, uChaud;
+flat in int vId;
+in vec2 vL;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 oA;
+void main(){
+  vec4 g0 = texelFetch(uDG, ivec2(0, vId), 0), g1 = texelFetch(uDG, ivec2(1, vId), 0), g2 = texelFetch(uDG, ivec2(2, vId), 0);
+  float r = g0.w; vec2 p = vL / r; int ty = int(g1.w + .5);
+  float sd;
+  if (ty == 0){ // éclat : trois à cinq demi-plans
+    int k = 3 + int(h11(g2.x * 7.) * 2.99); sd = -1e3;
+    for (int i = 0; i < 5; i++){ if (i >= k) break; float a = 6.2832 * (float(i) + .35 * h11(g2.x * 13. + float(i))) / float(k);
+      sd = max(sd, dot(p, vec2(cos(a), sin(a))) - (.5 + .45 * h11(g2.x * 3. + float(i)))); }
+  } else sd = length(p) - (ty == 3 ? 1. : .85);
+  float cov = clamp(.5 - sd * r / uPx, 0., 1.);
+  if (cov <= 0.) discard;
+  float ca = cos(g0.z), sa = sin(g0.z);
+  vec2 lum = vec2(ca * uLum.x + sa * uLum.y, -sa * uLum.x + ca * uLum.y);
+  vec3 c = g1.rgb, Ls = kcSource(g0.xy), Tr = vec3(1.), add = vec3(0.), spec = vec3(0.);
+  float noir = 1. - uFond;
+  if (ty == 0){
+    float u = clamp(-sd / .3, 0., 1.);
+    Tr = mix(c, sqrt(c), .5) * mix(.55, 1., u);
+    add = noir * Ls * mix(sqrt(c), vec3(1.), .3) * (exp(-u * 4.) * .5 + .12);
+    spec = vec3(1.) * pow(max(dot(normalize(p + 1e-5), lum), 0.), 16.) * (1. - u) * 1.2;
+  } else if (ty == 1){ // perle minuscule : opaque, éclairée de face, bord lumineux à contre-jour
+    float z = sqrt(max(1. - dot(p, p) / .72, 0.));
+    Tr = vec3(0.);
+    add = c * (uFond > .5 ? .8 : .2) * (.4 + .6 * z) + noir * Ls * c * pow(1. - z, 2.) * .6;
+    spec = vec3(1.) * pow(max(dot(vec3(p / .85, z), normalize(vec3(lum * .6, 1.))), 0.), 30.) * (uFond > .5 ? 1.2 : .9);
+  } else if (ty == 2){ // paillette : petit miroir incliné, percé ; elle s'allume quand elle fait face à la lampe
+    cov *= 1. - .9 * step(length(p), .24);
+    Tr = vec3(0.);
+    add = c * (uFond > .5 ? .55 : .2 + .2 * uChaud) + noir * Ls * c * (.12 + .2 * uChaud) * exp(-max(sd, -1.) * -4.);
+    float gl2 = max(dot(normalize(vec3(g2.yz, 1.)), normalize(vec3(lum * .8, 1.))), 0.);
+    spec = mix(c, vec3(1.), .5) * pow(gl2, 50.) * 3.5;
+  } else { // plancton lumineux (phosphore)
+    float d2 = dot(p, p); if (d2 > 1.) discard;
+    add = c * exp(-d2 * 3.) * 1.4 * (.65 + .35 * sin(uTemps * .7 + g2.x * 50.));
+    cov = 1.;
+  }
+  if (uLampe > .5){ o = vec4(spec * cov / uEchelle, 1.); oA = vec4(0.); return; }
+  o = ty == 3 ? vec4(0.) : vec4(-log(max(mix(vec3(1.), Tr, cov), vec3(1e-4))), -log(max(1. - cov, 1e-4))) * uEchT;
+  oA = vec4(add * cov / uEchelle, 1.);
+}`;
+
   /* ---------- huile : champ de chaque goutte (additif) ---------- */
   const VS_HUILE = VS_LENT.replace('float rb = t0.w * (int(texelFetch(uDon, ivec2(2, id), 0).x + .5) == 11 ? 2.2 : 1.) + 3. * uPx;', 'float rb = t0.w * 1.6 + 2. * uPx;');
   const FS_HUILE = `#version 300 es
@@ -446,7 +526,9 @@ void main(){
   /* ---------- état GL ---------- */
   let gl = null, HDR = false, P = {}, donnees = null, tampon = new Float32Array(LARG * 4 * MAXP);
   let verre = null, echT = 1, atlas = null, atlasOK = false;
-  let cibles = null, N = 0, cleVue = '', echelleTex = 1, nPlat = 0, nLent = 0, nHuile = 0, Ecour = 1, temps = 0;
+  const MAXG = 512, LG = 3; let donneesG = null, tamponG = new Float32Array(LG * 4 * MAXG), nG = 0;
+  let cleBase = '', cleLampe = '', angleAvant = null, tFixe = 0, tAvant = 0, sEch = 1;
+  let cibles = null, N = 0, cleVue = 0, echelleTex = 1, nPlat = 0, nLent = 0, nHuile = 0, Ecour = 1, temps = 0;
 
   function compiler(src, type) {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -496,11 +578,12 @@ void main(){
   function allouer(n) {
     libererCibles();
     const fmt = HDR ? 'f16' : 'u8';
-    cibles = { t1: cibleDouble(n, n, fmt), d: cible(n, n, fmt), h: cible(n >> 1, n >> 1, fmt) };
-    if (!cibles.t1 || !cibles.d || !cibles.h) {
+    cibles = { t1: cibleDouble(n, n, fmt), d: cible(n, n, fmt), h: cible(n >> 1, n >> 1, fmt), s: cible(n, n, fmt) };
+    if (!cibles.t1 || !cibles.d || !cibles.h || !cibles.s) {
       libererCibles(); HDR = false;
-      cibles = { t1: cibleDouble(n, n, 'u8'), d: cible(n, n, 'u8'), h: cible(n >> 1, n >> 1, 'u8') };
+      cibles = { t1: cibleDouble(n, n, 'u8'), d: cible(n, n, 'u8'), h: cible(n >> 1, n >> 1, 'u8'), s: cible(n, n, 'u8') };
     }
+    cleBase = cleLampe = '';
     echelleTex = HDR ? 1 : 4; echT = HDR ? 1 : 1 / 12;
     N = n;
   }
@@ -543,6 +626,29 @@ void main(){
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LARG, MAXP, gl.RGBA, gl.FLOAT, tampon);
   }
 
+  function remplirGrains(E) {
+    const G = (KC.pieces && KC.pieces.grains) || [];
+    tamponG.fill(0); nG = 0;
+    for (const g of G) {
+      if (nG >= MAXG) break;
+      const h = g.h, c = Math.cos(h.a), s = Math.sin(h.a);
+      const x = h.x + c * g.lx - s * g.ly, y = h.y + s * g.lx + c * g.ly;
+      if (Math.abs(x) > E + 0.03 || Math.abs(y) > E + 0.03 || x * x + y * y > 0.995) continue;
+      const o = nG * LG * 4;
+      tamponG.set([x, y, h.a + g.la, g.r, g.c[0], g.c[1], g.c[2], g.t, g.g, g.tx, g.ty, 0], o);
+      nG++;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, donneesG);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LG, MAXG, gl.RGBA, gl.FLOAT, tamponG);
+  }
+  function dessinerGrains(E, lampe) {
+    if (!nG) return;
+    gl.useProgram(P.grain.p); communs(P.grain, E);
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, donneesG); gl.uniform1i(P.grain.u.uDG, 6);
+    gl.uniform1f(P.grain.u.uLampe, lampe ? 1 : 0);
+    if (lampe && sEch !== 1) gl.uniform1f(P.grain.u.uPx, (2 * E) / (N * sEch));
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nG);
+  }
   function communs(pr, E) {
     const u = pr.u, e = KC.etat || {};
     if (u.uDon) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, donnees); gl.uniform1i(u.uDon, 3); }
@@ -553,7 +659,10 @@ void main(){
     if (u.uTemps) gl.uniform1f(u.uTemps, temps);
     if (u.uEchelle) gl.uniform1f(u.uEchelle, echelleTex);
     if (u.uEchT) gl.uniform1f(u.uEchT, echT);
-    if (u.uSource) gl.uniform1f(u.uSource, KC.pieces && KC.pieces.reglage && KC.pieces.reglage.charge === 'phosphore' ? 0.04 : 1);
+    const ch = KC.pieces && KC.pieces.reglage ? KC.pieces.reglage.charge : '';
+    if (u.uSource) gl.uniform1f(u.uSource, ch === 'phosphore' ? 0 : 1);
+    if (u.uChaud) gl.uniform1f(u.uChaud, ch === 'doreur' ? 1 : 0);
+    if (u.uLampe) gl.uniform1f(u.uLampe, 0);
     if (u.uAtlas) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1i(u.uAtlas, 5); gl.uniform1f(u.uAtlasOK, atlasOK ? 1 : 0); }
     // la lampe qui donne les reflets est attachée au tube (en haut à gauche de la chambre) : la texture ne change
     // pas quand seul le tube tourne, on ne la refait que si une pièce bouge
@@ -561,17 +670,29 @@ void main(){
     if (u.uLum) gl.uniform2f(u.uLum, Math.cos(a), Math.sin(a));
   }
 
-  function rendreDans(E) {
-    const e = KC.etat || {};
-    remplir(E);
+  function rendreDans(E, tout) {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null);
-    gl.viewport(0, 0, N, N);
-    // 1. une seule passe : profondeur optique (cible 0) et lumière ajoutée (cible 1), toutes deux additives
-    gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.t1.fbo);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
-    gl.useProgram(P.piece.p); communs(P.piece, E); gl.uniform1i(P.piece.u.uBase, 0);
+    if (tout) {
+      remplir(E); remplirGrains(E);
+      gl.viewport(0, 0, N, N);
+      // 1. passe en cache : profondeur optique (cible 0) et lumière ajoutée hors lampe (cible 1), additives ; pièces puis grains
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.t1.fbo);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(P.piece.p); communs(P.piece, E); gl.uniform1i(P.piece.u.uBase, 0);
+      if (nPlat) gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nPlat);
+      dessinerGrains(E, false);
+    }
+    // 1 bis. reflets de la lampe seuls (à demi-définition pendant que le tube tourne, pleine au repos)
+    const sN = Math.max(64, Math.round(N * sEch));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.s.fbo); gl.viewport(0, 0, sN, sN);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(P.piece.p); communs(P.piece, E); gl.uniform1i(P.piece.u.uBase, 0); gl.uniform1f(P.piece.u.uLampe, 1);
+    if (sEch !== 1) gl.uniform1f(P.piece.u.uPx, (2 * E) / sN);
     if (nPlat) gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nPlat);
+    dessinerGrains(E, true);
+    gl.viewport(0, 0, N, N);
+    if (!tout) { gl.disable(gl.BLEND); return assembler(E); }
     // 2. huile : champ des gouttes, à demi-définition (il est doux)
     if (nHuile) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.h.fbo); gl.viewport(0, 0, N >> 1, N >> 1);
@@ -580,8 +701,12 @@ void main(){
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nHuile);
       gl.viewport(0, 0, N, N);
     }
-    // 3. assemblage
     gl.disable(gl.BLEND);
+    assembler(E);
+  }
+  function assembler(E) {
+    // 3. assemblage
+    gl.disable(gl.BLEND); gl.viewport(0, 0, N, N);
     gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.d.fbo);
     gl.useProgram(P.comp.p); communs(P.comp, E);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cibles.t1.t); gl.uniform1i(P.comp.u.uT1, 0);
@@ -589,6 +714,8 @@ void main(){
     gl.uniform2f(P.comp.u.uTaille, N, N);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, cibles.h.t); gl.uniform1i(P.comp.u.uH, 2);
     gl.uniform1f(P.comp.u.uHuile, nHuile ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, cibles.s.t); gl.uniform1i(P.comp.u.uS, 3);
+    gl.uniform1f(P.comp.u.uSEch, (Math.max(64, Math.round(N * sEch))) / N);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // 4. lentilles
     if (nLent) {
@@ -610,12 +737,12 @@ void main(){
   }
 
   const C = (KC.cellule = {
-    etendue: 1,
+    etendue: 1, stats: { n: 0, tout: 0, lampe: 0 },
     get hdr() { return HDR; },
     get echelleTexture() { return echelleTex; },  // la texture vaut lumière / échelle (1 en HDR, 4 sinon)
     get taille() { return N; },
     init(g) {
-      gl = g; cibles = null; N = 0; cleVue = '';
+      gl = g; cibles = null; N = 0; cleVue++;
       HDR = !!gl.getExtension('EXT_color_buffer_float');
       gl.getExtension('OES_texture_float_linear');
       donnees = texture(LARG, MAXP, 'f32');
@@ -624,6 +751,8 @@ void main(){
       P.lent = programme(VS_LENT, FS_LENT);
       P.ouvert = programme(VS_QUAD, FS_OUVERT);
       P.huile = programme(VS_HUILE, FS_HUILE);
+      P.grain = programme(VS_GRAIN, FS_GRAIN);
+      donneesG = texture(LG, MAXG, 'f32');
       // verre coulé : gris neutre en attendant l'image (ou si elle manque)
       verre = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, verre);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([140, 140, 140, 255]));
@@ -638,7 +767,7 @@ void main(){
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.bindTexture(gl.TEXTURE_2D, null);
-        atlasOK = true; cleVue = '';
+        atlasOK = true; cleVue++;
       });
       if (KC.image) KC.image('kc-verre-coule').then((img) => {
         if (!img || gl !== g0) return;
@@ -648,10 +777,10 @@ void main(){
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
         gl.bindTexture(gl.TEXTURE_2D, null);
-        cleVue = '';
+        cleVue++;
       });
     },
-    redim() { cleVue = ''; },
+    redim() { cleVue++; },
     /* met à jour la texture ; ne fait rien si rien n'a changé (ni pièces, ni vue, ni fond, ni montage) */
     rendre(force) {
       if (!gl) return;
@@ -669,10 +798,18 @@ void main(){
       if (n !== N || !cibles) allouer(n);
       temps = (KC.temps !== undefined ? KC.temps : performance.now() / 1000);
       const phos = KC.pieces && KC.pieces.liste && KC.pieces.liste.some((p) => p.matiere === 'phosphore');
-      const cle = [KC.pieces ? KC.pieces.version : 0, e.fond, e.montage, E.toFixed(5), N, Math.round((e.angle || 0) * 250), phos ? Math.floor(temps * 20) : 0].join('|');
-      if (!force && cle === cleVue) return;
-      cleVue = cle; Ecour = E; C.etendue = E;
-      rendreDans(E);
+      // repos ou rotation : pendant que le tube tourne, les reflets se refont à demi-définition ; 0,4 s après, en pleine
+      const maintenant = performance.now() / 1000, a = e.angle || 0;
+      if (angleAvant === null || Math.abs(a - angleAvant) > 1e-5) tFixe = 0; else tFixe += Math.min(0.1, maintenant - tAvant);
+      angleAvant = a; tAvant = maintenant;
+      sEch = tFixe < 0.4 ? 0.5 : 1;
+      const base = [KC.pieces ? KC.pieces.version : 0, e.fond, e.montage, E.toFixed(5), N, phos ? Math.floor(temps * 20) : 0, atlasOK, cleVue].join('|');
+      const lampe = [Math.round(a * 250), sEch].join('|');
+      if (!force && base === cleBase && lampe === cleLampe) return;
+      const tout = force || base !== cleBase;
+      cleBase = base; cleLampe = lampe; Ecour = E; C.etendue = E;
+      rendreDans(E, tout);
+      C.stats.n++; if (tout) C.stats.tout++; else C.stats.lampe++;
     },
     texture: () => (cibles ? cibles.d.t : null),
     /* chambre ouverte, vue de face (vue.R = rayon de la cellule en px) : même état, même instant */

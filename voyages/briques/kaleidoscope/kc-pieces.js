@@ -218,6 +218,33 @@
     return L;
   }
 
+  /* ---------- les grains : une couche décorative sans contacts ----------
+     petits éclats, perles minuscules, paillettes, plancton lumineux. Chaque grain est posé près d'une pièce (son « hôte »,
+     tiré au hasard, donc indépendant des positions) et suit son mouvement : il roule et tombe avec elle, sans coût physique.
+     t : 0 éclat (verre), 1 perle minuscule, 2 paillette (petit miroir incliné), 3 plancton (lueur) */
+  const NB_GRAINS = { eclats: 500, perles: 470, doreur: 490, huile: 220, phosphore: 510 };
+  function fabriquerGrains(charge, palette, graine, L) {
+    const nb = NB_GRAINS[charge] || 0;
+    if (L.length < 4 || !nb) return [];
+    const al = KC.alea ? KC.alea(((graine >>> 0) || 1) ^ 0x6a5c) : Math.random;
+    const cols = couleurs(palette, charge), G = [];
+    const OR = [[1.0, 0.72, 0.3], [0.95, 0.55, 0.32], [0.86, 0.86, 0.9], [1.0, 0.82, 0.45]];
+    for (let i = 0; i < nb; i++) {
+      const h = L[Math.floor(al() * L.length)], rb = rayonBord(h) || h.r || 0.05;
+      const ang = al() * TAU, d = rb * (0.7 + 0.65 * al()), r = 0.007 + al() * al() * 0.024;   // autour de l'hôte, souvent dans les interstices
+      let t = 0, c = doux(cols[Math.floor(al() * cols.length)], 0.8);
+      const x = al();
+      if (charge === 'eclats') t = x < 0.72 ? 0 : x < 0.86 ? 1 : 2;
+      else if (charge === 'perles') { t = x < 0.6 ? 1 : x < 0.8 ? 2 : 0; if (t === 1 && al() < 0.4) c = [0.9, 0.86, 0.8]; }
+      else if (charge === 'doreur') { t = x < 0.6 ? 2 : x < 0.85 ? 0 : 1; c = t === 0 ? doux(lin(['#e0a030', '#c9761a', '#f1c25a'][Math.floor(al() * 3)]), 1) : OR[Math.floor(al() * OR.length)]; }
+      else if (charge === 'huile') t = x < 0.7 ? 0 : 1;
+      else t = 3;
+      if (t === 2 && charge !== 'doreur' && al() < 0.6) c = OR[Math.floor(al() * OR.length)];
+      G.push({ h, lx: Math.cos(ang) * d, ly: Math.sin(ang) * d, la: al() * TAU, r: t === 3 ? r * 1.6 : r, t, c, g: al(), tx: (al() - 0.5) * 1.6, ty: (al() - 0.5) * 1.6 });
+    }
+    return G;
+  }
+
   /* placement de départ : tirage sans trop de chevauchement dans le haut, puis la chute fait le reste */
   function placer(L, al, charge) {
     const tri = [...L].sort((a, b) => (b.r || 0.1) - (a.r || 0.1));
@@ -247,12 +274,13 @@
 
   /* ---------- API du contrat ---------- */
   const P = (KC.pieces = {
-    N, liste: [], version: 0,
+    N, liste: [], grains: [], version: 0,
     peupler(o) {
       o = Object.assign({ charge: 'eclats', palette: 'vitrail', nombre: 46, graine: 1 }, o || {});
       P.reglage = { charge: o.charge, palette: o.palette, nombre: o.nombre, graine: o.graine };
       const L = fabriquer(o);
       P.liste = L;
+      P.grains = fabriquerGrains(o.charge, o.palette, o.graine, L);
       for (const p of L) if (KC.physique && KC.physique.preparer) KC.physique.preparer(p, p.densite);
       for (const p of L) if (!p.r) p.r = rayonBord(p);
       P.version++;
@@ -299,8 +327,8 @@
       return best;
     },
     /* retire / remet une pièce (chambre ouverte) */
-    retirer(p) { const i = P.liste.indexOf(p); if (i >= 0) { P.liste.splice(i, 1); P.version++; } },
-    remettre(p) { if (!P.liste.includes(p)) { P.liste.push(p); P.version++; } },
+    retirer(p) { const i = P.liste.indexOf(p); if (i >= 0) { P.liste.splice(i, 1); P._retires = (P._retires || []).concat(P.grains.filter((g) => g.h === p)); P.grains = P.grains.filter((g) => g.h !== p); P.version++; } },
+    remettre(p) { if (!P.liste.includes(p)) { P.liste.push(p); const r = (P._retires || []).filter((g) => g.h === p); P.grains = P.grains.concat(r); P._retires = (P._retires || []).filter((g) => g.h !== p); P.version++; } },
     exporter() {
       const r4 = (v) => Math.round(v * 1e5) / 1e5;
       return {
@@ -314,6 +342,7 @@
       P.peupler(Object.assign({}, o.reglage, { sansChute: true }));
       const par = new Map(o.pieces.map((q) => [q.id, q]));
       P.liste = P.liste.filter((p) => par.has(p.id));
+      P.grains = P.grains.filter((g) => par.has(g.h.id));
       for (const p of P.liste) {
         const q = par.get(p.id);
         p.x = q.x; p.y = q.y; p.a = q.a; p.couche = q.couche; p.epingle = q.epingle; p.vx = p.vy = p.w = 0;
@@ -342,6 +371,7 @@
       const c = cols[Math.floor(al() * cols.length)];
       p.couleur = p.nature === N.bille ? doux(c, 0.6) : p.nature === N.cabochon ? doux(c, 0.5) : p.nature === N.goutte ? doux(c, 0.7) : p.matiere === 'phosphore' ? c : doux(c, 0.9);
     }
+    P.grains = fabriquerGrains(P.reglage.charge, palette, P.reglage.graine, P.liste);
     P.reglage.palette = palette;
     P.version++;
   }

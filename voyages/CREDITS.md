@@ -395,3 +395,12 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Fiches des bassins : sources citées dans `eau-lieux.js`. (Plage et lieux célèbres retirés le 21/12.)
 - Images générées (Codex, compte du commanditaire) : 39 générations le 21/12/2026 ; après le retrait de la plage (21/12), seules restent dans le module le décor du hall du bassin, le béton et le métal brossé ; liste d'origine — 10 planches d'objets (laisse de mer, rochers et récifs, oiseaux en vol et posés, plantes de dune et de lagon, poissons du récif, instruments du bassin, équipements de côte, silhouettes d'échelle, vie du lagon), 19 textures (sables, galets, basalte, granite, corail, dalle, posidonie, vase, laisse de mer, quatre écumes, béton, métal, bois flotté, rides de dune), 10 décors (dunes des Landes, falaise basque, Tahiti, Maui, Nazaré, Californie, estuaire, hall du bassin, lagon et motu, lagon lointain).
 
+
+## L'Herbier de l'infini, fractales (22/12/2026, en cours)
+- Module d'origine issu de duels arena.ai : crédit arena.ai dans l'application.
+- Méthodes : perturbation avec orbite de référence en haute précision et rebasage (méthodes publiées par K. I. Martin, Pauldelbrot, Zhuoran, Claude Heiland-Allen) ; distance estimée ; points de Misiurewicz par la méthode de Newton. Détail et licences dans `briques/herbier/NOTES.md` et `LICENCES.txt`.
+
+## La Cathédrale de poche, kaléidoscope (22/12/2026)
+- Module d'origine issu de duels arena.ai : crédit arena.ai dans l'application.
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 22/12/2026) : 6 générations (planche de 24 petits objets, verre coulé, pierre calcaire, dallage, laiton et cuir, fond de chœur), détourées et converties en WebP ; originaux gardés au scratchpad.
+- Méthodes : marbrure d'après Jaffer, puis Lu et coauteurs ; « Hash without Sine » (MIT) ; autres méthodes et licences dans `briques/kaleidoscope/NOTES.md` et `LICENCES.txt`.

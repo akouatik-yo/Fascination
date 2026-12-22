@@ -13,10 +13,10 @@
     const garde = window.SOCLE && window.SOCLE.gardeGL ? window.SOCLE.gardeGL(toile.canvas, { perdu() { rendu = null; }, restaure() { rendu = IL.rendu.creer(gl, { qualite: ctx.qualite }); rendu.taille(W, HH); } }) : null;
     const reg = { heure: 21, alim: 1, fluide: 1, froid: 1, vent: 7, mer: 0, feu: 1, vue: 'large', vitesse: 1 };
     const cam = { cible: [0, 20, 0], dist: 1000, azimut: -0.3, elev: 0.05, fov: 0.72, decale: 0 };
-    let c, L, alea, ts, ta, tVue, reste, jets, etinc, cendre, panaches, bouches, boucheTap, dernierGeste = -99, tJet, tRepos, tVap, vigueur, haut, seme = 7, scenario = 'naissance', fini;
+    let c, L, alea, ts, ta, tVue, reste, jets, etinc, cendre, panaches, bouches, boucheTap, dernierGeste = -99, tJet, tRepos, tVap, vigueur, haut, seme = 7, scenario = 'naissance', fini, reserve = 0;
 
     function neuf(graine, depart) {
-      seme = graine || 7; alea = N.alea(seme + 100); c = IL.terrain.mont(seme, { sommet: -20 }); c.an = 0; ts = 0; ta = 0; reste = 0; tJet = 0; tRepos = 0; tVap = 0; vigueur = 0; fini = false; haut = -20;
+      seme = graine || 7; alea = N.alea(seme + 100); c = IL.terrain.mont(seme, { sommet: -20 }); c.an = 0; ts = 0; ta = 0; reste = 0; tJet = 0; tRepos = 0; tVap = 0; vigueur = 0; reserve = 0; fini = false; haut = -20;
       L = IL.lave.creer(c, { dt: 1, p: { froid: FROID, Tsol: 880, eau: 9 } }); etinc = IL.rendu.eclats(2600, 5); cendre = IL.rendu.eclats(1500, 9); panaches = []; boucheTap = [];
       bouches = [];   // { x, z, debit, de, a, coulee } : ouvertures dans le temps de la scène
       const cote = (az, r) => [Math.sin(az) * r, Math.cos(az) * r];
@@ -40,10 +40,10 @@
       /* la phase des jets : l'eau de mer dans la cheminée fait exploser la lave ; elle cesse quand le cône isole la bouche */
       const force = scenario === 'naissance' ? D(6, 11, ts) * (1 - D(34, 42, ts)) * reg.alim : 0; vigueur = force;
       if (force > 0.01) {
-        const repris = IL.terrain.deblayer(c, 0, 0, 82, B(haut * 0.22, -14, 26)) + IL.terrain.deblayer(c, -210, -130, 46, B(haut * 0.4, -10, 60)) + [120, 190, 260, 330].reduce((s, r) => s + IL.terrain.deblayer(c, Math.sin(BRECHE) * r, Math.cos(BRECHE) * r, 52, 17 - r * 0.045), 0), nb = Math.max(1, Math.round(3.4 * force)), azB = Math.PI / 2 - BRECHE; for (let q = 0; q < nb; q++) {
+        reserve += IL.terrain.deblayer(c, 0, 0, 82, B(haut * 0.22, -14, 26)) + IL.terrain.deblayer(c, -210, -130, 46, B(haut * 0.4, -10, 60)) + [120, 190, 260, 330].reduce((s, r) => s + IL.terrain.deblayer(c, Math.sin(BRECHE) * r, Math.cos(BRECHE) * r, 52, 17 - r * 0.045), 0); const nb = Math.max(1, Math.round(3.4 * force)), azB = Math.PI / 2 - BRECHE; for (let q = 0; q < nb; q++) {
           /* la lave qui sort par la brèche emporte la cendre tombée devant elle : ce côté reste ouvert */
           let az = alea() * 6.2832; if (Math.abs(Math.atan2(Math.sin(az - azB), Math.cos(az - azB))) < 0.62 && alea() < 0.93) az += Math.PI * (0.6 + 0.8 * alea());
-          const pres = alea() < 0.10, b2 = alea() < 0.24, gros = alea() < 0.05; IL.terrain.jet(c, b2 ? -210 : 0, b2 ? -130 : 0, (46000 * (0.5 + alea()) * (pres ? 0.8 : 1) + repris / nb) * (gros ? 2.4 : 1), pres ? 30 : 40 + 32 * alea(), pres ? 0.05 + 0.3 * alea() : 0.62 + 0.5 * alea(), az, [v[0] * 1.6, v[1] * 1.6], pres ? 34 : gros ? 15 : 20 + 16 * alea()); }
+          const rendu1 = Math.min(reserve, 55000); reserve -= rendu1; const pres = alea() < 0.10, b2 = alea() < 0.24, gros = alea() < 0.05; IL.terrain.jet(c, b2 ? -210 : 0, b2 ? -130 : 0, (46000 * (0.5 + alea()) * (pres ? 0.8 : 1) ) * (gros ? 2.2 : 1) + rendu1, pres ? 30 : 40 + 32 * alea(), pres ? 0.05 + 0.3 * alea() : 0.62 + 0.5 * alea(), az, [v[0] * 1.6, v[1] * 1.6], pres ? 34 : gros ? 15 : 20 + 16 * alea()); }
         tRepos += dt; if (tRepos > 0.2) { tRepos = 0; IL.terrain.eboulis(c, 0.66, 2, IL.terrain.fenetre(c, 1300)); }
         /* les doigts noirs des jets, avec leur traîne de vapeur */
         tJet -= dt; if (tJet <= 0) { tJet = 0.16 + 0.42 * alea(); const b = alea() < 0.7 ? [0, 0] : [-210, -130], az = alea() * 6.2832, y = Math.max(0, solEn(b[0], b[1])), vit = (40 + 44 * alea()) * (0.6 + 0.4 * force), inc = 0.10 + 0.62 * alea(), sec = D(0, 60, haut);
@@ -82,16 +82,17 @@
       return { coupe: plan, sousMer: reg.vue === 'plongee', champ: c, lave: L, cam: camera(dt), heure: reg.heure, t, dt, couv: 0.31, voile: 0.55, graine: 0.62, vent: vents(), panaches: pl, foyers, etincelles: etinc.liste, cendres: cendre.liste, houle: 0.65, brume: 1.25, feu: reg.feu, courant: 1, trouble: [0, 0, 0] };
     }
     /* la caméra recule et monte à mesure que l'île grandit, puis tourne lentement ; un geste la prend, elle attend 25 s avant de repartir */
-    const VUES = { large: { dist: 1080, elev: 0.092, y: 70 }, pres: { dist: 620, elev: 0.10, y: 30 }, eau: { dist: 900, elev: 0.018, y: 45 }, ciel: { dist: 1500, elev: 0.95, y: 10 }, plongee: { dist: 95, elev: 0.16, y: -26, lave: 1 }, coupe: { dist: 1500, elev: 0.16, y: -70 } };
+    const VUES = { large: { dist: 1080, elev: 0.092, y: 70 }, pres: { dist: 620, elev: 0.10, y: 30 }, eau: { dist: 520, elev: 0.020, y: 26 }, ciel: { dist: 1500, elev: 0.95, y: 10 }, plongee: { dist: 48, elev: 0.13, y: -26, lave: 1 }, coupe: { dist: 1500, elev: 0.16, y: -70 } };
     /* la lave qui travaille sous l'eau, face au regard : où plonger */
     let sm = null, tSm = -9;
-    function sousMarine() { if (sm && ts - tSm < 4) return sm; tSm = ts; let x = 0, z = 0, w = 0, y = 0; const F = c.plus.fenetre, a = Math.sin(cam.azimut), b = Math.cos(cam.azimut); for (let j = F[1]; j <= F[3]; j += 2) for (let i = F[0]; i <= F[2]; i += 2) { const k = j * c.l + i; if (c.lave[k] < 0.3) continue; const h = N.altitude(c, k) - c.mer; if (h > -6 || h < -70) continue; const X = c.x0 + i * c.cote, Z = c.z0 + j * c.cote, g = c.lave[k] * Math.max(0, X * a + Z * b); x += g * X; z += g * Z; y += g * h; w += g; } sm = w > 0 ? [x / w, z / w] : sm || [a * 420, b * 420]; VUES.plongee.y = w > 0 ? c.mer + Math.min(-14, y / w + 4) : -20; return sm; }
+    function sousMarine() { if (sm && ts - tSm < 4) return sm; tSm = ts; let m = 0, P = null; const F = c.plus.fenetre, a = Math.sin(cam.azimut), b = Math.cos(cam.azimut); for (let j = F[1]; j <= F[3]; j += 2) for (let i = F[0]; i <= F[2]; i += 2) { const k = j * c.l + i; if (c.lave[k] < 0.3) continue; const h = N.altitude(c, k) - c.mer; if (h > -7 || h < -60) continue; const X = c.x0 + i * c.cote, Z = c.z0 + j * c.cote, g = Math.min(4, c.lave[k]) * (L.ouvert[k] + 0.1) * Math.max(0, X * a + Z * b) / (12 - h); if (g > m) { m = g; P = [X, Z, h]; } } if (P && (!sm || Math.hypot(P[0] - sm[0], P[1] - sm[1]) > 60)) sm = P; if (!sm) sm = [a * 420, b * 420, -24]; VUES.plongee.y = c.mer + Math.max(-40, Math.min(-13, sm[2] + 2)); return sm; }
     let camAuto = true; const AZ = -0.3;
     function camera(dt) {
       if (camAuto && ts - dernierGeste > 25 && !orb.touche()) {
-        const g = scenario === 'naissance' ? D(6, 46, ts) : 1, v = VUES[reg.vue] || VUES.large, etroit = B(1.15 / Math.max(0.35, W / HH), 1, 1.75), k = 1 - Math.exp(-Math.min(0.1, dt || 0.016) * (dernierGeste < 0 ? 40 : 0.5));
+        const g = scenario === 'naissance' ? D(6, 46, ts) : 1, v = VUES[reg.vue] || VUES.large, etroit = B(1.15 / Math.max(0.35, W / HH), 1, 1.75), k = 1 - Math.exp(-Math.min(0.6, dt || 0.016) * (dernierGeste < 0 ? 40 : 0.5));
         const vis = { dist: (reg.vue === 'plongee' ? v.dist : 720 + (v.dist - 720) * g) * (1 + (etroit - 1) * 0.42), elev: 0.045 + (v.elev - 0.045) * g, y: 26 + (v.y - 26) * g };
-        cam.dist += (vis.dist - cam.dist) * k; cam.elev += (vis.elev - cam.elev) * k; cam.cible[1] += (vis.y - cam.cible[1]) * k; { const q = v.lave ? sousMarine() : [0, 0]; cam.cible[0] += (q[0] - cam.cible[0]) * k; cam.cible[2] += (q[1] - cam.cible[2]) * k; } if (!ctx.reduit) { const T = (inst.tt || 0) - 60; if (T > 0) { const u = T % 44; if (u < 16) cam.azimut += (dt || 0) * 0.016 * Math.sin(u / 16 * Math.PI) * (Math.floor(T / 44) % 2 ? -1 : 1); } }   // la caméra avance par moments, puis se pose : l'image gardée sert alors
+        cam.dist += (vis.dist - cam.dist) * k; cam.elev += (vis.elev - cam.elev) * k; cam.cible[1] += (vis.y - cam.cible[1]) * k; { const q = v.lave ? sousMarine() : [0, 0]; cam.cible[0] += (q[0] - cam.cible[0]) * k; cam.cible[2] += (q[1] - cam.cible[2]) * k; } { const v2 = vis; if (Math.abs(v2.dist - cam.dist) < 0.8 && Math.abs(v2.elev - cam.elev) < 0.0006) { cam.dist = v2.dist; cam.elev = v2.elev; if (Math.abs(vis.y - cam.cible[1]) < 0.8) cam.cible[1] = vis.y; if (!v.lave && Math.hypot(cam.cible[0], cam.cible[2]) < 0.8) cam.cible[0] = cam.cible[2] = 0; } }   // arrivée : la caméra se pose pour de bon
+        if (!ctx.reduit) { const T = (inst.tt || 0) - 60; if (T > 0) { const u = T % 44; if (u < 16) cam.azimut += (dt || 0) * 0.016 * Math.sin(u / 16 * Math.PI) * (Math.floor(T / 44) % 2 ? -1 : 1); } }   // la caméra avance par moments, puis se pose : l'image gardée sert alors
       }
       const m = ctx.marges(); cam.decale = B((m.bas - m.haut) / HH * 0.6, -0.2, 0.2) - (W < HH ? 0.10 : 0.02);
       return cam;
@@ -115,12 +116,14 @@
       { id: 'couchant', nom: 'Le premier couchant', phrase: 'L’île neuve, dans la lumière du soir.' },
       { id: 'aube', nom: 'L’aube noire', phrase: 'Vapeur et basalte au lever du jour.' }
     ];
+    const horloge = IL.rendu.horloge(); let surplus = 0;
     let cadre = null; const sourd = ctx.qualite.ecouter(() => { if (cadre && !mort) inst.taille(...cadre); });
     const inst = {
       taille(l, h, dpr) { cadre = [l, h, dpr]; const q = toile.tailler(l, h, dpr, ctx.qualite.echelle); W = q.w; HH = q.h; if (rendu) rendu.taille(W, HH); },
       image(t, dt) {
-        if (!eveille || mort) return; dt = Math.min(0.1, dt || 0);
-        if (!pause) { let r = dt, n = 0; while (r > 1e-4 && n++ < 4) { const p = Math.min(H, r); pas(p); r -= p; } inst.tt = (inst.tt || 0) + dt; }
+        if (!eveille || mort) return; dt = horloge(t, dt);
+        /* pas fixe de 1/30 s, autant qu'il en faut : le rythme ne dépend pas de la cadence. Garde-fou : 150 ms de calcul par image */
+        if (!pause) { const fin = performance.now() + 150; surplus += dt; while (surplus >= H) { pas(H); surplus -= H; if (performance.now() > fin) { surplus = 0; break; } } inst.tt = (inst.tt || 0) + dt; }
         if (rendu && !(garde && garde.estPerdu())) rendu.dessiner(scene(inst.tt || 0, dt));
       },
       pause(o) { pause = !!o; }, enPause: () => pause, avancer(s) { avancer(s); },
@@ -137,11 +140,11 @@
       ],
       prereglages: () => PRE,
       appliquer(id) { reg.alim = reg.fluide = reg.froid = reg.feu = reg.vitesse = 1; reg.mer = 0; reg.vue = 'large'; dernierGeste = -99; reg.heure = { naissance: 21, coulees: 22.5, couchant: 18.25, aube: 6.35 }[id] || 21; neuf(id === 'naissance' ? 7 : 7 + PRE.findIndex((p) => p.id === id), id === 'naissance' ? 5 : 75); ctx.emettre('neuf'); ctx.emettre('reglages'); },
-      legende: () => (ts < 45 && scenario === 'naissance' ? 'Naissance résumée : des mois en une minute' : 'Lave accélérée ' + Math.round(ACCEL * reg.vitesse) + ' fois, refroidissement ' + Math.round(ACCEL * FROID * reg.froid * reg.vitesse) + ' fois'),
+      legende: () => (reg.vue === 'coupe' ? 'En coupe : les couches sont les vrais dépôts ; conduits et chambre de magma sont un schéma' : (ts < 45 && scenario === 'naissance' ? 'Naissance résumée : des mois en une minute' : 'Lave accélérée ' + Math.round(ACCEL * reg.vitesse) + ' fois, refroidissement ' + Math.round(ACCEL * FROID * reg.froid * reg.vitesse) + ' fois')),
       etat: () => ({ v: 1, banc: 'ile', reg: Object.assign({}, reg), cam: JSON.parse(JSON.stringify(cam)), ts, relief: serrer(), t0: L.t, bilan: L.bilan, plusBilan: c.plus.bilan, bouches, boucheTap, seme }),
       restaurer(e) { if (!e) return; Object.assign(reg, e.reg || {}); if (e.cam) { Object.assign(cam, e.cam); dernierGeste = e.ts || 0; } if (e.relief) { neuf(e.seme); desserrer(e.relief); L.t = e.t0; Object.assign(L.bilan, e.bilan); Object.assign(c.plus.bilan, e.plusBilan || {}); L.reprendre(); ts = e.ts; bouches = e.bouches.map((b) => Object.assign({}, b, { a: b.a == null ? 1e9 : b.a })); boucheTap = e.boucheTap || []; altis = null; pas(H); } ctx.emettre('neuf'); },
       actif(o) { eveille = !!o; },
-      async photo(largeur) { const w0 = W, h0 = HH, w = Math.min(4096, largeur || 2048), h = Math.round(w * h0 / w0); toile.canvas.width = w; toile.canvas.height = h; W = w; HH = h; rendu.taille(w, h); rendu.dessiner(scene(inst.tt || 0, 0)); const k = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').drawImage(toile.canvas, 0, 0); toile.canvas.width = w0; toile.canvas.height = h0; W = w0; HH = h0; rendu.taille(w0, h0); rendu.dessiner(scene(inst.tt || 0, 0)); return k; },
+      async photo(largeur) { const w0 = W, h0 = HH, w = Math.min(4096, largeur || 2048), h = Math.round(w * h0 / w0); toile.canvas.width = w; toile.canvas.height = h; W = w; HH = h; rendu.taille(w, h, 2); rendu.dessiner(Object.assign(scene(inst.tt || 0, 0), { finesse: 'posee' })); const k = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').drawImage(toile.canvas, 0, 0); toile.canvas.width = w0; toile.canvas.height = h0; W = w0; HH = h0; rendu.taille(w0, h0); rendu.dessiner(scene(inst.tt || 0, 0)); return k; },
       detruire() { mort = true; sourd && sourd(); orb.retirer(); if (garde) garde.detruire(); if (rendu) rendu.detruire(); toile.canvas.remove(); },
       get champ() { return c; }, get lave() { return L; }, cam, get rendu() { return rendu; }, get temps() { return ts; }, get panaches() { return panaches; }
     };

@@ -32,7 +32,7 @@
   const AIDE = '<p>La même chaleur qui fait tourner l’eau d’une casserole fait naître des îles. Ici on change d’échelle : de la main à la planète, de la seconde au million d’années.</p>' +
     '<p><b>L’île</b> : la lave entre dans la mer. <b>Le temps</b> : la même île vieillit. <b>Archipel</b> : une plaque glisse sur un point chaud, et tu peux dessiner son voyage. <b>La Terre</b> en coupe, puis <b>la casserole</b>.</p>' +
     '<p>Ce sont des <b>modèles séparés et simplifiés</b>. Le manteau de la Terre est solide : il se déforme très lentement, il ne coule pas comme de l’eau.</p>';
-  const CREDITS = '<p>Plaque et point chaud : J. Tuzo Wilson (1963), W. Jason Morgan (1971). Atolls : Charles Darwin (1842).</p><p>Polices : Gelasio et Atkinson Hyperlegible (SIL OFL 1.1). Le détail est dans le fichier LICENCES.txt.</p>';
+  const CREDITS = '<p>Plaque et point chaud : J. Tuzo Wilson (1963), W. Jason Morgan (1971). Atolls : Charles Darwin (1842).</p><p>Terre : « Blue Marble Next Generation with Topography and Bathymetry », juillet 2004, R. Stöckli, NASA Earth Observatory ; relief « Topography », J. Allen, données GEBCO. Lune : d’après Solar System Scope (CC BY 4.0).</p><p>Polices : Gelasio et Atkinson Hyperlegible (SIL OFL 1.1). Le détail est dans le fichier LICENCES.txt.</p>';
 
   function bouchon(id, texte) {
     return {
@@ -100,7 +100,7 @@
         a.pausePeinte = p;
       }
       if (IL.spectacle) bouton(barre, IC.voyage, 'Le grand voyage des îles', () => IL.spectacle.lancer(app), window.innerWidth > 600 ? 'Voyage' : '');
-      bouton(barre, IC.plus, 'Plus', menu, 'Plus');
+      bouton(barre, IC.plus, 'Plus', menu, window.innerWidth > 500 ? 'Plus' : '');
       for (const t of i.outils ? i.outils() : []) {
         bouton(outils, t.icone, t.nom, () => { i.outil(t.id); majBarre(); }, t.actif ? t.nom : '').setAttribute('aria-pressed', String(!!t.actif));
       }
@@ -110,7 +110,8 @@
       const item = (icone, nom, fn) => bouton(boite, icone, nom, fn, nom, 'il-item');
       if (IL.spectacle) item(IC.voyage, 'Le grand voyage des îles', () => { E.fermerFeuille(); IL.spectacle.lancer(app); });
       for (const id of ['benard', 'orgues']) if (IL.bancs[id]) item(IC[id], COURTS[id], () => { E.fermerFeuille(); ouvrir(id); });
-      if (IL.fiches) item(IC.aide, 'Ce que tu regardes', () => IL.fiches.ouvrir(app));
+      if (IL.fiches) item(IC.carnet, 'Ce que tu regardes', () => IL.fiches.ouvrir(app));
+      item(IC.aide, 'Comment ça marche, crédits', () => E.feuille('Les Îles de la casserole', AIDE + CREDITS));
       if (IL.carnet) item(IC.carnet, 'Carnet : garder, rouvrir', () => { E.fermerFeuille(); IL.carnet.ouvrir(app); });
       item(IC.photo, 'Photo', async () => {
         E.fermerFeuille();
@@ -194,7 +195,7 @@
     let majT = 0, prec = 0, erreurs = 0;
     function boucle(t) {
       requestAnimationFrame(boucle);
-      const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t;
+      const dt = N.ecoule(t, prec); prec = t;
       if (document.hidden) return;
       const a = actuel();
       try { a.inst.image(t / 1000, dt); erreurs = 0; }

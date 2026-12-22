@@ -40,12 +40,13 @@ uniform sampler2D uKS, uTexB; uniform float uTexOK;   // forêt, sable meuble, r
 #define NB(p, t) textureLod(uBruit, (p) / t, FINE(t))
 // une image lue sans que sa répétition se voie : deux tirages décalés, choisis par un bruit lent ; un seul là où il suffit
 vec4 libre(sampler2D s, vec2 p, float t, float pied){ vec2 u = p / t; float k = textureLod(uBruit, u * .083, 0.).a * 11., i = floor(k), w = smoothstep(.3, .7, k - i), l = FINE(t); vec4 a = w < 1. ? textureLod(s, u + sin(vec2(3., 7.) * i), l) : vec4(0.), b = w > 0. ? textureLod(s, u + sin(vec2(3., 7.) * (i + 1.)), l) : vec4(0.); return a * (1. - w) + b * w; }
-struct Sol { vec3 alb; vec3 n; float rug; vec3 em; float f; float ao; float trans; };
+struct Sol { vec2 gd; vec3 alb; vec3 n; float rug; vec3 em; float f; float ao; float trans; };
 float lic(vec2 p, vec2 d, float pas, float pied){ float s = 0., l = log2(max(pied, .002) * 800. / 137.); for (int i = -2; i <= 2; i++) s += textureLod(uBruit, (p + d * float(i) * pas) / 137., l).a; return s * .2; }
 vec4 canopee2(vec2 p, float pied, out vec2 dec){ float k = textureLod(uBruit, p / 1150., 0.).a * 9., i = floor(k), w = smoothstep(.3, .7, k - i), l = log2(max(pied, .002) * 800. / 104.); vec2 u = p / 104., A = sin(vec2(3., 7.) * i), B = sin(vec2(3., 7.) * (i + 1.)); dec = w > .5 ? B : A; vec4 a = w < 1. ? textureLod(uTexB, u + A, l) : vec4(0.), b = w > 0. ? textureLod(uTexB, u + B, l) : vec4(0.); return a * (1. - w) + b * w; }
 vec3 lit(vec3 c){ return c * c * (c * .3 + .7); }
-Sol matiere(vec3 P, vec4 kn, float pied, bool eau){
-  Sol o; vec2 uv = domUV(P.xz); vec4 S = texture(uKS, uv), L = texture(uKL, uv), V = texture(uKV, uv);
+// ce qui ne bouge pas : roche, cendre, sable, corail, herbe, forêt. Cuit une fois par terrain dans deux images, relues au loin
+Sol socle(vec3 P, vec4 kn, float pied){ const bool eau = false;
+  Sol o; vec2 uv = domUV(P.xz); vec4 S = texture(uKS, uv), V = texture(uKV, uv);
   vec2 g = kn.xy * uExag; float pente = length(g), alt = P.y - uMer; vec2 dir = pente > 1e-3 ? g / pente : vec2(0., 1.);
   float fin = 1. - rampe(3., 22., pied), tres = 1. - rampe(.6, 5., pied);
   vec4 b1 = NB(P.xz, 733.), b2 = libre(uBruit, mat2(.8, .6, -.6, .8) * P.xz, 211., pied), b3 = pied < 14. ? libre(uBruit, P.xz, 53., pied) : vec4(.5), b4 = pied < 4. ? NB(P.xz, 13.) : vec4(.5);
@@ -76,16 +77,30 @@ Sol matiere(vec3 P, vec4 kn, float pied, bool eau){
     float fc = 1. - rampe(5., 30., pied); float cote = rampe(.55, 1.05, pente); vec2 pc = P.xz; if (cote > .5) pc = abs(dir.x) > abs(dir.y) ? vec2(P.z, P.y * 1.25 + P.x * .3) : vec2(P.x, P.y * 1.25 + P.z * .3); vec2 dc; vec4 cc = canopee2(pc, pied, dc); vec2 gc = vec2(0.); if (fc > .01){ float e = max(.35, pied * .6), l = FINE(104.); vec2 uc = pc / 104. + dc; float h0 = textureLod(uTexB, uc, l).a; gc = clamp((vec2(textureLod(uTexB, uc + vec2(e / 104., 0.), l).a, textureLod(uTexB, uc + vec2(0., e / 104.), l).a) - h0) / e * 11., -2.2, 2.2); }
     vec3 vf = cc.rgb * cc.rgb * (.35 + .65 * cc.rgb); vf = mix(vec3(lum(vf)), vf, .86) * vec3(1.05, .90, .80); float te = b1.r * .55 + b2.a * .45; float t2 = NB(P.zx + (b1.ra - .5) * 90., 143.).r; vf *= mix(vec3(.42, .60, .50), vec3(1.25, 1.05, .66), te); vf = mix(vf, lum(vf) * vec3(1.5, 1.2, .40), rampe(.62, .80, t2) * .40); vf = mix(vf, lum(vf) * vec3(.60, 1.12, .72), rampe(.40, .22, t2) * .45); vf = vf * 1.25 + .003;
     float creux = rampe(.05, .55, cc.a); fo *= 1. - rampe(.15, .5, V.a); float a = fo * mix(1., rampe(.0, .25, cc.a + fo * .35), .7); c = mix(c, vf, a); gd = mix(gd, gc * .85 * fc, a); o.ao = mix(1., mix(.72, .25 + .75 * creux, fc), a); o.trans = a; rug = mix(rug, .62, a); }
+  o.alb = c; o.rug = rug; o.em = vec3(0.); o.f = fo; o.gd = gd; return o; }
+`;
+  /* ce qui bouge : cascades, roche mouillée, lave ; puis la normale */
+  G.vif = `
+uniform float uLaveOn, uCascOn;
+void vif(inout Sol o, vec3 P, vec4 kn, float pied){
+  vec2 uv = domUV(P.xz), g = kn.xy * uExag; float pente = length(g), alt = P.y - uMer; vec2 dir = pente > 1e-3 ? g / pente : vec2(0., 1.); vec3 c = o.alb; vec2 gd = o.gd; float rug = o.rug;
   // cascade : l'eau blanche tombe le long de la marche
-  if (V.a > .12 && !eau){ float u = dot(P.xz, vec2(-dir.y, dir.x)); float n = texture(uBruit, vec2(u / 21., (P.y + uTemps * 11.) / 90.)).a * .6 + texture(uBruit, vec2(u / 8., (P.y + uTemps * 15.) / 38.)).r * .4; float k = rampe(.62, .95, V.a + (n - .5) * .55); c = mix(c, vec3(.03, .035, .035), rampe(.12, .5, V.a) * .7); c = mix(c, vec3(.62, .68, .72) * (.55 + .8 * n), k * rampe(.35, .8, pente)); gd *= 1. - k; rug = mix(rug, .3, k); }
+  if (uCascOn > .5){ float V = texture(uKV, uv).a; if (V > .12){ float u = dot(P.xz, vec2(-dir.y, dir.x)); float n = textureLod(uBruit, vec2(u / 21., (P.y + uTemps * 11.) / 90.), FINE(40.)).a * .6 + textureLod(uBruit, vec2(u / 8., (P.y + uTemps * 15.) / 38.), FINE(20.)).r * .4; float k = rampe(.62, .95, V + (n - .5) * .55); c = mix(c, vec3(.03, .035, .035), rampe(.12, .5, V) * .7); c = mix(c, vec3(.62, .68, .72) * (.55 + .8 * n), k * rampe(.35, .8, pente)); gd *= 1. - k; rug = mix(rug, .3, k); } }
   // le bord de l'eau : roche mouillée, plus sombre et luisante
-  float mouille = rampe(3.4, .3, alt + (b2.r - .5) * 2.) * (1. - fo); c *= mix(1., .48, mouille); rug = mix(rug, .24, mouille * (1. - .4 * pl));
+  if (alt < 5.){ float mouille = rampe(3.4, .3, alt + (NB(mat2(.8, .6, -.6, .8) * P.xz, 211.).r - .5) * 2.) * (1. - o.f); c *= mix(1., .48, mouille); rug = mix(rug, .24, mouille * .75); }
   // la lave et ses fentes : le bord de la coulée se découpe en lobes, son flanc s'arrondit
-  float reste = V.z;
-  if (L.x + reste > .02 || (!eau && textureLod(uKL, uv, 0.).x > 0.)){ vec2 gl = (b3.ra - .5) * 15. + (b2.ra - .5) * 12.; vec2 ul = domUV(P.xz + gl * (1. - rampe(4., 20., pied))); L = texture(uKL, ul); V = texture(uKV, ul); reste = V.z;
+  if (uLaveOn > .5){ vec4 L = texture(uKL, uv), V = texture(uKV, uv); if (L.x + V.z > .012){ vec4 b2 = libre(uBruit, mat2(.8, .6, -.6, .8) * P.xz, 211., pied), b3 = libre(uBruit, P.xz, 53., pied); vec2 gl = (b3.ra - .5) * 15. + (b2.ra - .5) * 12.; vec2 ul = domUV(P.xz + gl * (1. - rampe(4., 20., pied))); L = texture(uKL, ul); V = texture(uKV, ul); float reste = V.z;
     float hl = L.x; float lv = max(rampe(.22, .55, hl), rampe(.10, .26, reste)); if (lv > .003){ Lave q = lave(P.xz, L, V, pied, reste); vec2 ed = vec2(7., 0.) * uDom.zw; vec2 gb = vec2(texture(uKL, ul + ed.xy).x - hl, texture(uKL, ul + ed.yx * uDom.wz / uDom.zw).x - hl) / 7.; gb *= 2.6 * (1. - rampe(1.5, 3.5, hl));
-      c = mix(c, mix(vec3(.013, .013, .016), vec3(.042, .040, .043), b3.a) * q.ton * 1.5, lv); em = q.em * lv; gd = mix(gd, q.g + clamp(gb, -1.6, 1.6), lv); rug = mix(rug, q.rug, lv); } }
-  o.alb = c; o.rug = rug; o.em = em; o.f = fo; vec3 n = normalize(vec3(-g.x, 1., -g.y)); vec3 t = normalize(cross(vec3(0., 0., 1.), n)), bi = cross(n, t); o.n = normalize(n - t * gd.x - bi * gd.y); return o; }
+      c = mix(c, mix(vec3(.013, .013, .016), vec3(.042, .040, .043), b3.a) * q.ton * 1.5, lv); o.em = q.em * lv; gd = mix(gd, q.g + clamp(gb, -1.6, 1.6), lv); rug = mix(rug, q.rug, lv); } } }
+  o.alb = c; o.rug = rug; vec3 n = normalize(vec3(-g.x, 1., -g.y)); vec3 t = normalize(cross(vec3(0., 0., 1.), n)), bi = cross(n, t); o.n = normalize(n - t * gd.x - bi * gd.y); }
+`;
+  /* la cuisson : deux images de la fenêtre où vit l'île (teinte et feuillage ; relief fin, rugosité, creux) */
+  R.fsCuire = () => G.tete + G.base + `in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform sampler2D uBruit, uKN, uKV, uTexA; uniform vec4 uDom, uFen; uniform float uExag, uMer, uTexel; vec2 domUV(vec2 p){ return (p - uDom.xy) * uDom.zw; }
+` + G.matiere + `
+void main(){ vec2 p = uFen.xy + vUv * uFen.zw; vec4 kn = texture(uKN, domUV(p)); Sol s = socle(vec3(p.x, (kn.z - uMer) * uExag + uMer, p.y), kn, uTexel); o0 = vec4(sqrt(clamp(s.alb, 0., 1.)), s.trans); o1 = vec4(clamp(s.gd / 4.4 + .5, 0., 1.), s.rug, s.ao); }`;
+  G.cuit = `
+uniform sampler2D uCuitA, uCuitB; uniform vec4 uFen;
+Sol relire(vec3 P){ vec2 u = (P.xz - uFen.xy) / uFen.zw; vec4 a = texture(uCuitA, u), b = texture(uCuitB, u); Sol o; o.alb = a.rgb * a.rgb; o.trans = a.a; o.f = a.a; o.gd = (b.xy - .5) * 4.4; o.rug = b.z; o.ao = b.a; o.em = vec3(0.); return o; }
 `;
   /* le fond vu à travers l'eau : version légère de `matiere` (la mer couvre tout l'écran, elle doit rester bon marché) */
   G.fondMarin = `
@@ -97,23 +112,23 @@ Fond fondMarin(vec3 P, float pied){ Fond o; vec2 uv = domUV(P.xz); vec4 S = text
 `;
   /* sous la surface : l'eau mange le rouge, puis renvoie son bleu ; rais de lumière */
   G.sousEau = `
-vec3 immerger(vec3 c, float t, float prof, vec3 d){ vec3 k = vec3(.060, .013, .008); vec3 j = (uSolC * max(uSol.y, .08) / PI + ambiant(vec3(0., 1., 0.))) * exp(min(prof, 0.) * vec3(.09, .025, .014)); float ray = .75 + .5 * texture(uBruit, vec2(atan(d.x, -d.z) * 1.6 + uTemps * .004, d.y * .25)).a * sat(d.y + .6); vec3 b = j * vec3(.010, .085, .125) * (.35 + .9 * sat(.5 + .5 * d.y)) * ray; return c * exp(-k * t) + b * (1. - exp(-k * t * 1.3)); }
+vec3 immerger(vec3 c, float t, float prof, vec3 d){ vec3 k = mix(vec3(.060, .013, .008), vec3(.0065, .014, .018), uNuit); /* la nuit, seule la lave éclaire : le rouge est gardé (écart voulu, l'eau réelle le verdirait) */ vec3 j = (uSolC * max(uSol.y, .08) / PI + ambiant(vec3(0., 1., 0.))) * exp(min(prof, 0.) * vec3(.09, .025, .014)); float ray = .75 + .5 * texture(uBruit, vec2(atan(d.x, -d.z) * 1.6 + uTemps * .004, d.y * .25)).a * sat(d.y + .6); vec3 b = j * vec3(.010, .085, .125) * (.35 + .9 * sat(.5 + .5 * d.y)) * ray; return c * exp(-k * t) + b * (1. - exp(-k * t * 1.3)); }
 `;
-  const EN = () => G.tete + G.base + G.ciel + G.brume + G.relief + G.lumiere + G.lave + G.matiere + G.sousEau;
+  const EN = () => G.tete + G.base + G.ciel + G.brume + G.relief + G.lumiere + G.lave + G.matiere + G.vif + G.sousEau;
 
-  R.fsSol = () => EN() + `
+  R.fsSol = (loin) => (loin ? G.tete + G.base + G.ciel + G.brume + G.relief + G.lumiere + G.lave + G.matiere + G.vif + G.cuit + G.sousEau : EN()) + `
 in vec3 vP; in float vFin; out vec4 o; uniform vec3 uOeil, uAmb; uniform float uPixel, uMiroir, uFeuK, uSousEau; uniform vec4 uCoupe;
 void main(){ if (uMiroir > .5 && vP.y < uMer - .3) discard; if (uCoupe.w > .5 && dot(vP.xz, uCoupe.xy) > uCoupe.z) discard;
   vec3 d = vP - uOeil; if (uMiroir > .5) d.y = (2. * uMer - vP.y) - uOeil.y; float t = length(d); d /= t; vec3 dv = d; if (uMiroir > .5) dv.y = -d.y; float pied = t * uPixel / max(.18, abs(d.y) * .6 + .4);
-  vec2 uv = domUV(vP.xz); vec4 kn = texture(uKN, uv), ko = texture(uKO, uv); Sol s = matiere(vP, kn, pied, false);
+  vec2 uv = domUV(vP.xz); vec4 kn = texture(uKN, uv), ko = texture(uKO, uv); ` + (loin ? 'Sol s = relire(vP);' : 'Sol s = socle(vP, kn, pied);') + ` vif(s, vP, kn, pied);
   float nl = dot(s.n, uSol.xyz), ng = dot(normalize(vec3(-kn.x * uExag, 1., -kn.y * uExag)), uSol.xyz); float om = ko.r; float dif = sat(mix(nl, nl * .8 + .2, s.trans * .6)) * om * rampe(-.05, .22, ng + s.trans * .04);
   vec3 h = normalize(uSol.xyz - dv); float a = s.rug * s.rug, nh = sat(dot(s.n, h)), dd = nh * nh * (a * a - 1.) + 1.; float spec = a * a / (PI * dd * dd) * .25 / max(.12, sat(nl) + .1) * (.04 + .96 * pow(1. - sat(dot(h, -dv)), 5.));
   vec3 am = ambiant(s.n) * uAmb, c = s.alb / PI * uSolC * dif + s.alb * am * ko.g * s.ao; c += uSolC * spec * om * sat(nl) * (1. - s.trans * .97);
   c += s.trans * uSolC * om * s.alb * .10 * rampe(-.25, .3, ng) * pow(sat(dot(dv, uSol.xyz)), 3.) * (.4 + s.ao);                                   // feuillage à contre-jour
-  vec3 r = reflect(dv, s.n); r.y = abs(r.y); c += pano(normalize(r), 5.5).rgb * (.03 + .5 * pow(1. - sat(dot(s.n, -dv)), 5.)) * (1. - s.rug) * ko.g * (1. - .94 * s.trans);
-  c += lueurLave(vP.xz, s.n, vP.y) * uFeuK * (s.alb * .85 + .0012) * (.4 + .6 * s.ao);
-  c += s.em * uFeuK * (vP.y < uMer ? exp((vP.y - uMer) * .25) : 1.);
-  if (uSousEau > .5){ float pr = uMer - vP.y; if (pr > 0.){ vec2 q = vP.xz / 13.; float cau = pow(1. - abs(texture(uBruit, q + uTemps * .012).r - texture(uBruit, q * 1.13 - uTemps * .014).r) * 2., 9.) * exp(-pr * .06); c = c * exp(-vec3(.30, .045, .028) * pr * .6) * (.8 + 1.6 * cau * sat(uSol.y * 2.)); } c = immerger(c, t, uOeil.y - uMer, d); }
+  if (s.trans < .9 && s.rug < .8){ vec3 r = reflect(dv, s.n); r.y = abs(r.y); c += pano(normalize(r), 5.5).rgb * (.03 + .5 * pow(1. - sat(dot(s.n, -dv)), 5.)) * (1. - s.rug) * ko.g * (1. - .94 * s.trans); }
+  if (uLaveOn > .5) c += lueurLave(vP.xz, s.n, vP.y) * uFeuK * (s.alb * .85 + .0012) * (.4 + .6 * s.ao);
+  c += s.em * uFeuK * (vP.y < uMer ? exp((vP.y - uMer) * mix(.25, -.02, uSousEau)) : 1.);
+  if (uSousEau > .5){ float pr = uMer - vP.y; if (pr > 0.){ vec2 q = vP.xz / 13.; float cau = pow(1. - abs(texture(uBruit, q + uTemps * .012).r - texture(uBruit, q * 1.13 - uTemps * .014).r) * 2., 9.) * exp(-pr * .06); c = c * exp(-vec3(.30, .045, .028) * pr * .6 * (1. - uNuit)) * (.8 + 1.6 * cau * sat(uSol.y * 2.)); } c = immerger(c, t, uOeil.y - uMer, d); }
   else c = brumer(c, uOeil, dv, t);
   o = vec4(max(c, 0.), uMiroir > .5 ? 1. : t); }`;
 
@@ -121,15 +136,20 @@ void main(){ if (uMiroir > .5 && vP.y < uMer - .3) discard; if (uCoupe.w > .5 &&
   G.houle = `
 vec3 vagues(vec2 P, float t, float calme){ float h = 0., lam = 118.; vec2 d2 = vec2(0.); for (int i = 0; i < 5; i++){ float fi = float(i), k = 6.2831853 / lam, w = sqrt(9.81 * k), a = 2.55 + (fract(sin(fi * 12.9898) * 43758.55) - .5) * (.55 + .34 * fi); vec2 d = vec2(cos(a), sin(a)); float ak = (fi < 3. ? .034 : .050) * uHoule * (fi < 3. ? calme : mix(.55, 1., calme)); float ph = dot(d, P) * k - w * t + fi * 1.913; h += ak / k * sin(ph); d2 += d * ak / k * cos(ph) * .7; lam *= .60; } return vec3(d2.x, h, d2.y); }
 // le rouleau : distance au haut-fond (m), rang de vagues qui avance vers lui ; x : hauteur 0..1, y : écume laissée derrière
-vec2 rouleau(float d, vec2 P, float t){ if (d > 95.) return vec2(0.); float e = textureLod(uBruit, P / 520., 0.).r * 2.6, u = d / 46. + t * .105 + e, k = fract(u), n = floor(u); float large = smoothstep(.34, .62, textureLod(uBruit, P / 260. + n * .37, 0.).a); float env = smoothstep(92., 34., d) * smoothstep(-6., 8., d); float crete = smoothstep(0., .16, k) * smoothstep(.46, .16, k); float tr = smoothstep(.10, .20, k) * smoothstep(1., .22, k); return vec2(crete, tr) * env * large; }
+vec2 rouleau(float d, vec2 P, float t, float pe){ if (d > 95.) return vec2(0.); float e = textureLod(uBruit, P / 520., log2(max(pe, .002) * 1.5)).r * 2.6, u = d / 46. + t * .105 + e, k = fract(u), n = floor(u); float large = smoothstep(.34, .62, textureLod(uBruit, P / 260. + n * .37, log2(max(pe, .002) * 3.)).a); float env = smoothstep(92., 34., d) * smoothstep(-6., 8., d); float crete = smoothstep(0., .16, k) * smoothstep(.46, .16, k); float tr = smoothstep(.10, .20, k) * smoothstep(1., .22, k); return mix(vec2(crete, tr), vec2(.3, .8), smoothstep(8., 30., pe)) * env * large; }
 `;
   R.VS_MER = `
 layout(location=0) in vec2 aP; uniform mat4 uVP; uniform vec3 uOeil; uniform float uMer0, uHoule, uTemps; uniform sampler2D uCote, uBruit; uniform vec4 uDom; out vec3 vP; ` + G.houle + `
 void main(){ float a = aP.x * 3.14159265, r = aP.y * max(1., abs(uOeil.y - uMer0) * .12); vec2 p = uOeil.xz + vec2(sin(a), cos(a)) * r; float pr = smoothstep(420., 60., r); vec3 w = vec3(p.x, uMer0, p.y);
-  if (pr > 0.){ vec2 u = (p - uDom.xy) * uDom.zw; vec4 c = textureLod(uCote, u, 0.); float dom = step(0., min(min(u.x, u.y), min(1. - u.x, 1. - u.y))); float calme = mix(1., mix(.10, 1., c.g) * mix(.2, 1., smoothstep(4., 60., c.b)), dom); vec3 v = vagues(p, uTemps, calme); w += v * pr; w.y += dom * rouleau(c.b, p, uTemps).x * 1.7 * uHoule * mix(.25, 1., c.g) * pr; }
+  if (pr > 0.){ vec2 u = (p - uDom.xy) * uDom.zw; vec4 c = textureLod(uCote, u, 0.); float dom = step(0., min(min(u.x, u.y), min(1. - u.x, 1. - u.y))); float calme = mix(1., mix(.10, 1., c.g) * mix(.2, 1., smoothstep(4., 60., c.b)), dom); vec3 v = vagues(p, uTemps, calme); w += v * pr; w.y += dom * rouleau(c.b, p, uTemps, .1).x * 1.7 * uHoule * mix(.25, 1., c.g) * pr; }
   vP = w; gl_Position = uVP * vec4(w, 1.); }`;
-  R.fsMer = () => EN() + `
-in vec3 vP; out vec4 o; uniform vec3 uOeil, uDx, uDy, uDz, uLune; uniform vec2 uTaille; uniform int uFin; uniform float uSousEau, uLaveOn; uniform float uPixel, uFeuK, uHoule; uniform sampler2D uReflet; uniform sampler2D uCote; uniform mat4 uVPm; uniform vec4 uFoyers[8]; uniform vec4 uCoupe; uniform vec3 uTurb;
+  const EM = () => G.tete + G.base + G.ciel + G.brume + G.relief + G.lumiere + G.lave + `
+uniform sampler2D uKS; uniform float uLaveOn;
+#define FINE(t) log2(max(pied, .002) * 800. / (t))
+#define NB(p, t) textureLod(uBruit, (p) / t, FINE(t))
+` + G.sousEau;
+  R.fsMer = () => EM() + `
+in vec3 vP; out vec4 o; uniform vec3 uOeil, uDx, uDy, uDz, uLune; uniform vec2 uTaille; uniform int uFin; uniform float uSousEau; uniform sampler2D uCache; uniform float uCacheOn; uniform float uPixel, uFeuK, uHoule; uniform sampler2D uReflet; uniform sampler2D uCote; uniform mat4 uVPm; uniform vec4 uFoyers[8]; uniform vec4 uCoupe; uniform vec3 uTurb;
 ` + G.houle + G.fondMarin + `
 vec2 pente(vec2 P, float pied, float calme, out float s2){ vec2 g = vec2(0.); s2 = .0008 + .0014 * uHoule; float lam = 118.; vec2 gau = (texture(uBruit, P / 610. + uTemps * .0012).ra - .5) * 26.;
   for (int i = 0; i < 9; i++){ float fi = float(i), k = 6.2831853 / lam, w = sqrt(9.81 * k), a = 2.55 + (fract(sin(fi * 12.9898) * 43758.55) - .5) * (.55 + .34 * fi); vec2 d = vec2(cos(a), sin(a)); float ak = (fi < 3. ? .034 : .050) * uHoule * (fi < 3. ? calme : mix(.55, 1., calme)); float fade = 1. - smoothstep(.25, 1.1, pied / lam); if (fade < .01){ s2 += .5 * ak * ak; lam *= .60; continue; }
@@ -139,12 +159,14 @@ vec2 pente(vec2 P, float pied, float calme, out float s2){ vec2 g = vec2(0.); s2
   g += (n0 * .13 * f0 + n1 * .17 * f1 + n2 * .13 * f2) * uHoule * vent * mix(.45, 1., calme); s2 += (.0016 * (1. - f0) + .0026 * (1. - f1) + .0022 * (1. - f2)) * uHoule * uHoule; return g; }
 vec3 eclat(vec3 d, vec2 s0, float s2, vec3 L, float rho, vec3 Lc){ if (L.y < -.01) return vec3(0.); vec3 m = normalize(L - d); if (m.y < .02) return vec3(0.); vec2 q = -m.xz / m.y - s0; float S = s2 + rho * rho * .25, F = .02 + .98 * pow(1. - sat(dot(m, -d)), 5.); return Lc * F * exp(-dot(q, q) / (2. * S)) / (6.283 * S) * .25 / max(.06, abs(d.y) + L.y * .5); }
 vec3 refleter(vec3 P, vec3 d, vec3 n, float t, float loin){ vec3 r = reflect(d, n); r.y = max(abs(r.y), .002); r = normalize(r); float D = clamp(loin * 1.25 + 14., 16., 2600.); vec4 q = uVPm * vec4(P + r * D, 1.); vec2 u = q.xy / q.w * .5 + .5;
-  vec3 ciel = pano(r, 1.5 + 2. * rampe(300., 6000., t)).rgb; if (q.w <= 0.) return ciel; vec4 m = texture(uReflet, clamp(u, .002, .998)); float b = rampe(0., .06, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)) + .02); return ciel * (1. - m.a * b) + m.rgb * b; }
+  vec3 ciel = pano(r, 1.5 + 2. * rampe(300., 6000., t)).rgb; if (q.w <= 0.) return ciel; vec4 m = texture(uReflet, clamp(u, .002, .998)); float b = rampe(0., .06, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)) + .02) * (uFin > 0 ? 1. : mix(.62, 1., uNuit)); return ciel * (1. - m.a * b) + m.rgb * b; }
 // la surface vue d'en dessous : la fenêtre de Snell, puis le reflet du bleu
 vec3 dessous(vec3 P, vec3 d, float t){ float s2; vec2 s = pente(P.xz, t * uPixel, 1., s2); vec3 n = normalize(vec3(s.x * 1.6, -1., s.y * 1.6)); vec3 r = refract(d, n, 1.333); float F = r == vec3(0.) ? 1. : .03 + .97 * pow(1. - sat(-dot(d, n)), 5.); vec3 c = r == vec3(0.) ? vec3(0.) : pano(normalize(vec3(r.x, max(r.y, .02), r.z)), 1.).rgb; vec3 j = uSolC * max(uSol.y, .06) / PI + ambiant(vec3(0., 1., 0.)); return c * (1. - F) * .8 + j * vec3(.006, .055, .085) * (F + .25); }
 void main(){ vec3 P = vP; vec3 d = P - uOeil; float t = length(d); d /= t;
-  if (uSousEau > .5){ o = vec4(immerger(dessous(P, d, t), t, uOeil.y - uMer, d), min(t, 6e4)); return; } if (d.y > -.0002) discard;
+  if (uSousEau > .5){ o = vec4(immerger(dessous(P, d, t), t, uOeil.y - uMer, d), uCacheOn > .5 ? 1. : min(t, 6e4)); return; } if (d.y > -.0002) discard;
   if (uCoupe.w > .5 && dot(P.xz, uCoupe.xy) > uCoupe.z) discard;
+  // mer dessinée en petit : ce que le relief cache tout autour n'est pas calculé
+  if (uCacheOn > .5){ vec2 q = gl_FragCoord.xy / uTaille, e = 1.2 / uTaille; float m = max(max(texture(uCache, q + e).a, texture(uCache, q - e).a), max(texture(uCache, q + e * vec2(1., -1.)).a, texture(uCache, q + e * vec2(-1., 1.)).a)); if (m < t * .995 - 2.) discard; }
   float pied = t * uPixel / max(-d.y, .02) , pf = t * uPixel; vec2 uv = domUV(P.xz); bool dom = all(greaterThan(uv, vec2(.004))) && all(lessThan(uv, vec2(.996)));
   vec4 kc = dom ? texture(uCote, uv) : vec4(900., 1., 900., 1.); float cote = kc.r; vec4 kn = texture(uKN, uv); float h = dom ? kn.z : -400.; float prof = P.y - h; float recif = dom ? texture(uKS, uv).b : 0.;
   float abri = kc.g; float calme = mix(.10, 1., abri) * mix(.35, 1., rampe(0., 14., prof));
@@ -174,12 +196,14 @@ void main(){ vec3 P = vP; vec3 d = P - uOeil; float t = length(d); d /= t;
   float fr = rampe(4.6, .1, prof) * exp1 * (.30 + .75 * pow(tr, 3.)); fr = max(fr, rampe(.55, .0, prof) * .85 * mix(.4, 1., exp1)); mous = rampe(1. - fr, 1.12 - fr * .55, 1. - dent * .85 + .12 * b2.r);
   float rc = recif * rampe(4.5, .8, prof) * abri; mous = max(mous, rampe(.35, .75, rc * (1.15 - dent * .8) + .3 * tr * rc));
   float mt = rampe(.70, .92, texture(uBruit, P.xz / 260. + uTemps * .004).a) * rampe(.11, .19, length(s)) * calme * uHoule; mous = max(mous, mt * rampe(.42, .10, texture(uBruit, P.xz / 11. + uTemps * .006).g * .6 + texture(uBruit, P.zx / 4.7).a * .4) * .6 * (1. - rampe(500., 2200., t)));
-  if (dom && kc.b < 95.){ vec2 ro = rouleau(kc.b, P.xz, uTemps) * mix(.3, 1., abri); mous = max(mous, rampe(.25, .8, ro.y * (1.25 - dent * .9) + ro.x * .55)); c *= 1. - .35 * ro.x * (1. - ro.y); }
-  for (int i = 0; i < 8; i++){ vec4 q = uFoyers[i]; if (q.w <= 0.) continue; vec2 e = P.xz - q.xy; float r = length(e) * (.72 + .56 * b1.a); float bou = exp(-r * r / (q.z * q.z)) * q.w; mous = max(mous, rampe(.2, .9, bou * (1.5 - dent * .9) + bou * .5 * (b2.a - .5))); }
-  mous = sat(mous) * mix(1., .55, rampe(1500., 7000., t)); vec3 ce = vec3(.74, .78, .80) * (uSolC * max(uSol.y + .12, 0.) / PI * ombre * 1. + ambiant(vec3(0., 1., 0.)) * .95) + lv * .20; c = mix(c, ce, mous * .88);
+  if (dom && kc.b < 95.){ vec2 ro = rouleau(kc.b, P.xz, uTemps, sqrt(pied * pf)) * mix(.3, 1., abri); float la = .34 * rampe(1.2, 7., pf); /* au loin, l'écume se fond au lieu de se découper en pavés */ mous = max(mous, rampe(.25 - la, .8 + la, ro.y * (1.25 - dent * .9) + ro.x * .55)); c *= 1. - .35 * ro.x * (1. - ro.y); }
+  for (int i = 0; i < 8; i++){ vec4 q = uFoyers[i]; if (q.w <= 0.) continue; vec2 e = P.xz - q.xy; float r = length(e) * (.72 + .56 * b1.a); float bou = exp(-r * r / (q.z * q.z)) * q.w; mous = max(mous, rampe(.42, 1.15, bou * (1.55 - dent * 1.25) + bou * .7 * (b2.a - .5))); }
+  mous = sat(mous) * mix(1., .55, rampe(1500., 7000., t)); vec3 ce = vec3(.74, .78, .80) * (uSolC * max(uSol.y + .12, 0.) / PI * ombre * 1. + ambiant(vec3(0., 1., 0.)) * .95) + lv * .13; c = mix(c, ce, mous * .88);
   c = brumer(c, uOeil, d, t);
-  o = vec4(max(c, 0.), min(t, 6e4)); }`;
+  o = vec4(max(c, 0.), uCacheOn > .5 ? 1. : min(t, 6e4)); }`;
 
+  /* la mer posée en pleine définition à partir de l'image réduite : le maillage garde des bords nets contre le relief */
+  R.FS_POSER = `in vec3 vP; out vec4 o; uniform sampler2D uFlot; uniform vec2 uTaille; uniform vec3 uOeil; void main(){ vec4 c = texture(uFlot, gl_FragCoord.xy / uTaille); if (c.a < (distance(vP, uOeil) > 3000. ? .02 : .5)) discard; /* à l'horizon, pas de rangée laissée vide */ o = vec4(c.rgb / c.a, min(distance(vP, uOeil), 6e4)); }`;
   /* la face d'une coupe : couches de coulées, cendres, corail, eau ; conduits et chambre : schéma annoncé, non calculé */
   R.VS_COUPE = `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aC; uniform mat4 uVP; uniform float uExag, uMer; out vec3 vP, vC; void main(){ vP = aP; vC = aC; gl_Position = uVP * vec4(aP.x, (aP.y - uMer) * uExag + uMer, aP.z, 1.); }`;

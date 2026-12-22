@@ -3,9 +3,14 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 22/12/2026 23:42 (Paris)
+maj : 22/12/2026 23:48 (Paris)
 
 ## 1. En cours maintenant
+- **22/12/2026 23:48 : limite atteinte (99 %), le commanditaire dort ; reprise programmée à 2 h 05.**
+  - **iles : A et C FINIS.** Reconstruit ; mon parcours fait à 0 et 300 ms en 390×844 (`decembre/iles/K/planche.png`) : aucune erreur, tout avance, très beau. RESTE : `verif-doigt.cjs`, paysage, passages du voyage, entrée de catalogue (texte ci-dessous), CREDITS, BRIQUES, envoi de l'autonome.
+  - **auberge : A, C et D FINIS** (matières en texture, vue des distances refaite, lumière cuite ; `decembre/auberge/A/planche-finitions.png`, à regarder). RESTE : LICENCES (carte de la Lune, Solar System Scope, CC BY 4.0), reconstruire, `banc.mjs`, `verif-3d.mjs --ensemble`, mon parcours à 0 et 300 ms, catalogue, CREDITS, BRIQUES, envoi.
+  - **sirop C** (a5764e17d731ee4e1) et **Fractales** (a1a4927d69549c955) : à relancer s'ils ont été coupés.
+  - Ensuite : journal d'essai (brique du socle).
 - **22/12/2026 23:42 : Fractales, symptômes précis du commanditaire (tablette, HTML dans deux navigateurs et APK : identiques)** : 40 s figées, puis plongée fluide mais peu nette, coupée d'écrans noirs partiels ou totaux. Ce n'est pas l'APK ; calcul des clés trop lent (piste : écran ou WebView à 30 images/s, dt = 33 ms en permanence, budget écrasé sans charge réelle) et pixels sans donnée affichés en noir. Critères donnés à l'agent : départ avant 2 s, zéro noir imprévu, grossissement d'une couche de 2 au plus.
 - **22/12/2026 23:37 : îles C FINI** (tout réassemblé, cadence, touchers, pertes de contexte, carnet ; vieilles îles ramenées dans les repères d'Hawaï ; planche `decembre/iles/C/planche-11-passages.png`). Reste A (ae610089c0f29b18b, allégement), puis reconstruire, mon parcours, commit et livraison. Entrées de catalogue proposées : `iles`, lieu `labo`, texte de la note : « La nuit, la lave entre dans la mer et une île naît sous tes yeux. Regarde-la vieillir jusqu'à l'atoll, dessine le voyage d'une plaque qui sème un archipel, ouvre la Terre, fais tourner l'eau d'une casserole avec ton doigt. Un grand voyage de douze minutes relie le tout : la même chaleur, à toutes les échelles. »
 - Fractales : le gel a eu lieu en APK sur la même tablette que le Tisserand fluide. Ancien HTML envoyé au commanditaire pour comparer (réponse attendue : plonge ou figé ?).

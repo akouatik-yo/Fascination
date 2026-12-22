@@ -6,11 +6,11 @@
   const R = (IL.rendu = IL.rendu || {});
   const VS_ARBRE = `
 layout(location=0) in vec4 aA;   // x, z, hauteur, image + hasard
-uniform sampler2D uBruit; uniform vec4 uDom; uniform mat4 uVP; uniform vec3 uOeil; uniform vec2 uVentA; uniform float uTempsA, uPixel; uniform sampler2D uKS; out vec2 vT; out vec3 vP; flat out float vI; out float vH;
+uniform sampler2D uBruit; uniform vec4 uDom; uniform mat4 uVP; uniform vec3 uOeil; uniform vec2 uVentA; uniform float uTempsA, uPixel, uPxMin; uniform sampler2D uKS; out vec2 vT; out vec3 vP; flat out float vI; out float vH;
 ` ;
   const VS_ARBRE2 = `
 void main(){ vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float im = floor(aA.w), al = fract(aA.w); vec3 b = vec3(aA.x, (hLisse(aA.xy) - uMer) * uExag + uMer - .6, aA.y); float f = texture(uKS, (aA.xy - uDom.xy) * uDom.zw).r; float vit = smoothstep(.10 + al * .35, .30 + al * .45, f); if (b.y < uMer + .4) vit = 0.;
-  vec2 d = normalize(uOeil.xz - b.xz); vec3 dr = vec3(d.y, 0., -d.x); float pxl = aA.z / distance(uOeil, b) / uPixel; if (pxl < 5. && fract(al * 7.13) > pxl / 5.) vit = 0.; float H = aA.z * vit, m = (al > .5 ? 1. : -1.) * (c.x - .5); vP = b + dr * m * H + vec3(0., c.y * H, 0.); vP += vec3(uVentA.x, 0., uVentA.y) * c.y * c.y * H * .010 * sin(uTempsA * 1.7 + aA.x * .05 + al * 9.);
+  vec2 d = normalize(uOeil.xz - b.xz); vec3 dr = vec3(d.y, 0., -d.x); float pxl = aA.z / distance(uOeil, b) / uPixel; if (pxl < uPxMin && fract(al * 7.13) > pow(pxl / uPxMin, 2.)) vit = 0.; float H = aA.z * vit, m = (al > .5 ? 1. : -1.) * (c.x - .5); vP = b + dr * m * H + vec3(0., c.y * H, 0.); vP += vec3(uVentA.x, 0., uVentA.y) * c.y * c.y * H * .010 * sin(uTempsA * 1.7 + aA.x * .05 + al * 9.);
   vT = (vec2(mod(im, 4.), floor(im / 4.)) + vec2(c.x, 1. - c.y) * .984 + .008) / vec2(4., 3.); vI = al; vH = c.y; gl_Position = vit < .02 ? vec4(2., 2., 2., 1.) : uVP * vec4(vP, 1.); }`;
   const FS_ARBRE = `
 in vec2 vT; in vec3 vP; flat in float vI; in float vH; out vec4 o; uniform sampler2D uArbres; uniform vec3 uOeil; uniform vec4 uCoupe;
@@ -46,9 +46,9 @@ in vec2 vT; in vec3 vP; out vec4 o; uniform sampler2D uOiseaux; uniform vec3 uOe
     const vols = []; { const A = IL.noyau.alea(19); for (let q = 0; q < 46; q++) { const g = q < 18 ? 0 : q < 38 ? 1 : 2; vols.push({ g, a: A() * 6.28, r: 12 + 46 * A(), s: (A() < 0.5 ? -1 : 1) * (g === 2 ? 0.10 : 0.17) * (0.7 + 0.6 * A()), h: (g === 2 ? 34 : 8) + 40 * A(), e: 0.45 + 0.5 * A(), p: A() * 9, bat: g === 2 ? 0 : 5 + 3 * A(), t: (g === 2 ? 2.3 : g ? 1.15 : 1.35) * 1.7, d: A() }); } }
     return {
       pret: () => (arbres ? 1 : 0),
-      arbres(o, f) {
-        const c = o.champ, max = o.arbres == null ? 15000 : o.arbres; const lier = () => { gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); };
-        if (max && arbres && c.plus.semis) { planter(c, max); lier(); gl.depthMask(true); gl.disable(gl.BLEND); C.utiliser(P.a, Object.assign({}, f.U, { uVP: f.cam.vp, uArbres: arbres, uVentA: o.vent || [-4, -2], uTempsA: o.t || 0 })); I.tirer(4); }
+      arbres(o, f, niv) {
+        const c = o.champ, max = o.arbres == null ? niv.arbres : o.arbres; const lier = () => { gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); };
+        if (max && arbres && c.plus.semis) { planter(c, max); lier(); gl.depthMask(true); gl.disable(gl.BLEND); C.utiliser(P.a, Object.assign({}, f.U, { uVP: f.cam.vp, uArbres: arbres, uVentA: o.vent || [-4, -2], uTempsA: o.t || 0, uPxMin: niv.arbre })); I.tirer(4); }
       },
       oiseaux(scene, o, f) {
         const c = o.champ, lier = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, scene.f); gl.viewport(0, 0, scene.w, scene.h); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); };

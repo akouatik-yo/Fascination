@@ -352,6 +352,19 @@
     }
     c.version++;
   };
+  /* des rivières sur un relief déjà fait (la maquette de l'archipel) : même loi que `pas`, sans mer ni corail ; plus la roche est vieille, plus elle creuse.
+     o : { K, tours, exag, age(k) → 0..1 } ; ne retire que de la roche, jamais sous la mer */
+  T.raviner = function (c, o) {
+    const A = atelier(c), n = c.l * c.h, E = o.exag || 1, { z, ordre, aval, dist, aire } = A;
+    for (let t = 0; t < (o.tours || 2); t++) {
+      N().altitudes(c, z); const pl = c.plus.pluie; c.plus.pluie = null; drainer(c, A); ruisseler(c, A); if (pl) c.plus.pluie = pl;
+      for (let q = 0; q < A.no; q++) {
+        const k = ordre[q], r = aval[k]; if (r < 0) continue; const zr = Math.max(z[r], c.mer); if (z[k] <= zr) continue; const F = o.K / c.cote * Math.sqrt(aire[k]) / dist[k] * (o.age ? o.age(k) : 1); let nz = (z[k] + F * zr) / (1 + F);
+        const lim = zr + 1.5 / E * c.cote * dist[k]; if (nz > lim) nz = lim; const d = Math.min(z[k] - nz, c.roche[k], z[k] - c.mer - 0.05); if (d > 0) { z[k] -= d; c.roche[k] -= d; }
+      }
+    }
+    c.version++;
+  };
   /* les cascades : là où une rivière déjà forte franchit une marche ; on suit l'eau du haut de la marche jusqu'au replat.
      Rend champ.plus.riviere (0..1) et la liste des chutes { x, z, haut, bas } (m) */
   T.cascades = function (c, nb) {

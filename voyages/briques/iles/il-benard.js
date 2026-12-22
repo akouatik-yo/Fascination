@@ -26,8 +26,9 @@ vec3 pied(vec3 p, vec3 d, vec3 n){ return metal(p, d, n, vec3(.92, .62, .28), 2.
 // plaque : cuivre rougi si elle chauffe, acier givré si elle refroidit ; y est mesuré depuis la face mouillée
 vec3 plaque(vec3 p, vec3 q, vec3 d, vec3 n, float chaud, float force, float y){ float g = fbm3(p.xy * vec2(9., 60.) + p.z * 7.), k = exp(-y / .045);
   if (chaud > .5){ vec3 c = metal(p, d, n, vec3(.80, .36, .17), 2.6) * (.62 + .5 * g); return c + vec3(3.0, .62, .07) * k * (.30 + .5 * g) * force + vec3(.7, .09, .008) * exp(-y / .11) * .35 * force; }
-  float gr = vbruit(p.xy * 150. + p.z * 60.) * .5 + vbruit(p.xy * vec2(46., 88.) + p.z * 20.) * .3 + vbruit(p.xy * vec2(13., 30.)) * .2, gi = smoothstep(.30, .80, gr * .75 + k * .55 + .5 * exp(-y / .02) * gr);
-  vec3 c = metal(p, d, n, vec3(.34, .42, .48), 3.) * (.72 + .3 * g); float ecl = .45 + .6 * max(0., dot(n, normalize(vec3(-.3, .8, .5)))); c = mix(c, vec3(.36, .50, .62) * ecl * (.75 + .5 * gr), gi * .7); return c + vec3(.03, .17, .32) * k * force; }
+  // acier froid, brossé, avec un voile de givre lisse qui s'épaissit vers la face mouillée
+  float br = fbm3(p.xy * vec2(3., 170.) + p.z * vec2(2., 90.)), ecl = .42 + .62 * max(0., dot(n, normalize(vec3(-.3, .8, .5)))); vec3 c = metal(p, d, n, vec3(.42, .50, .56), 2.6) * (.86 + .22 * br) + vec3(.030, .042, .055) * ecl;
+  float giv = clamp(.14 + .80 * exp(-y / .040), 0., 1.); c = mix(c, vec3(.50, .64, .76) * ecl * (.96 + .08 * br), giv * .80); return c + vec3(.03, .17, .32) * k * force; }
 vec3 loin(vec3 p, vec3 d){ return ciel(d, 1.4); }
 bool trace(vec3 p, vec3 d, inout float t, out vec3 c, float lod){ bool ok = false; vec3 n; c = vec3(0.);
   for (int b = 0; b < 2; b++){ vec3 o3 = uBa[b].xyz; float x0 = t; 
@@ -104,7 +105,7 @@ void main(){ int i = gl_InstanceID, k = gl_VertexID; vec4 p = texelFetch(uX, ive
     const inst = {
       taille(l, h, dpr) { css = [l, h]; taille = toile.tailler(l, h, dpr, ctx.qualite.echelle); if (!C.perdu) tampons(taille.w, taille.h); },
       image(t, dt) { if (dort || !C || C.perdu) return; tampons(taille.w, taille.h); temps = t % 3600;
-        if (avance > 0) { const k = Math.min(avance, inst.lot || 8); S.avancer(k); avance -= k; } else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, 0.05); const p = 1 / 60; let n = 0; while (retard >= p && n < 3) { retard -= p; n++; } if (n) S.avancer(n); }
+        if (avance > 0) { const k = Math.min(avance, inst.lot || 8); S.avancer(k); avance -= k; } else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, 0.14); const p = 1 / 60; let n = 0; while (retard >= p && n < 8) { retard -= p; n++; } if (n) S.avancer(n); }
         if (t - nuT > 2.5 && !enPause) { nuT = t; S.nusselt(); } if (t - garde > 30 && !S.doigt) { garde = t; sauvegarde = S.etat(); }
         dessiner(taille.w, taille.h, null, taille.k); },
       pause(o) { enPause = !!o; }, enPause: () => enPause,

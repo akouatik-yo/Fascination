@@ -40,6 +40,11 @@
       else if (genre === 'mecanisme') for (let i = 0; i < 4; i++) souffle(2600, 9, i * 0.055, 0.035, 0.5 * f);
       else if (genre === 'papier') { souffle(3200, 0.8, 0, 0.22, 0.25 * f); souffle(5200, 1.2, 0.06, 0.14, 0.18 * f); }
       else if (genre === 'pas') souffle(220, 3, 0, 0.11, 0.8 * f);
+      else if (genre === 'marche') {
+        /* note de Shepard : la même note à sept octaves, dosées par une cloche fixe sur l'échelle des hauteurs.
+           `hauteur` (0..1) fait monter le demi-ton ; arrivée en haut, la gamme est retombée sans qu'on l'entende. */
+        for (let o = 0; o < 7; o++) { const q = (o + h) / 7, poids = Math.exp(-Math.pow((q - 0.5) * 4.2, 2)); if (poids > 0.02) note(32.703 * Math.pow(2, o + h), 0, 0.5, 0.17 * f * poids, 'sine', p); }
+      }
       else if (genre === 'revele') [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => note(n, i * 0.09, 1.1 - i * 0.1, 0.11 * f, 'sine', p));
     }
   };

@@ -125,6 +125,10 @@
     f.fbm = (x, y, oct = 5) => { let s = 0, a = 0.5, n = 0; for (let o = 0; o < oct; o++) { s += a * f(x, y); n += a; a *= 0.5; const t = x * 1.6 - y * 1.2 + 17.1; y = x * 1.2 + y * 1.6 + 5.3; x = t; } return s / n; };
     return f;
   };
+  /* le temps vrai écoulé depuis l'image précédente (s) : à trois images par seconde tout avance au même rythme qu'à soixante.
+     Plafonné à une demi-seconde ; après une absence (plus d'une seconde et demie) on ne rattrape rien. Les calculs à pas fixe
+     font plusieurs pas, sans jamais allonger leur pas. */
+  N.ecoule = (t, prec) => { if (!prec) return 0.016; const d = (t - prec) / 1000; return d > 1.5 ? 0.05 : Math.min(0.5, Math.max(0, d)); };
   N.borne = (v, a, b) => (v < a ? a : v > b ? b : v);
   N.doux = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -195,7 +199,7 @@
       if (o.actif && !o.actif()) return;
       doigts.set(e.pointerId, [e.clientX, e.clientY]);
       try { hote.setPointerCapture(e.pointerId); } catch (_) {}
-      if (doigts.size === 1) depart = { x: e.clientX, y: e.clientY, t: performance.now(), bouge: false };
+      if (doigts.size === 1) depart = { x: e.clientX, y: e.clientY, t: e.timeStamp, bouge: false };
       else { depart = null; const p = [...doigts.values()]; ecart = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); }
     };
     const bouge = (e) => {
@@ -208,7 +212,7 @@
     };
     const fin = (e) => {
       if (!doigts.delete(e.pointerId)) return;
-      if (e.type === 'pointerup' && depart && !depart.bouge && performance.now() - depart.t < 400 && o.tap) { const r = hote.getBoundingClientRect(); o.tap(e.clientX - r.left, e.clientY - r.top); }
+      if (e.type === 'pointerup' && depart && !depart.bouge && e.timeStamp - depart.t < 650 && o.tap) { const r = hote.getBoundingClientRect(); o.tap(e.clientX - r.left, e.clientY - r.top); }
       depart = null;
     };
     const roue = (e) => { if (o.actif && !o.actif()) return; e.preventDefault(); cam.dist = N.borne(cam.dist * Math.exp(e.deltaY * 0.001), d[0], d[1]); o.touche && o.touche(cam); };
@@ -341,7 +345,7 @@
     g.addEventListener('resize', tailler);
     let prec = 0;
     function boucle(t) {
-      const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t;
+      const dt = N.ecoule(t, prec); prec = t;
       inst.image(t / 1000, dt);
       requestAnimationFrame(boucle);
     }

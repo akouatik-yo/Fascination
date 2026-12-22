@@ -97,9 +97,9 @@
       const S = () => etats[id] || (etats[id] = ill().creer());
       const salir = () => { sale = true; peindre = true; };
       /* chaque image arrivée refait le mur ; le tableau, lui, attend qu'elles soient toutes là */
-      AU.charger(Object.keys(AU.images).filter((n) => /^(au-tx-|gal-cadre-|obj-)/.test(n)), () => { mur = null; sale = true; }).then(() => { mur = null; for (const n in vignettes) { vignettes[n].fait = false; if (!aVoir.includes(n)) aVoir.push(n); } salir(); });
+      AU.charger(Object.keys(AU.images).filter((n) => /^(au-tx-|gal-cadre-|obj-)/.test(n)), () => { mur = null; sale = true; }).then(() => { mur = null; chauffes.clear(); for (const n in vignettes) { vignettes[n].fait = false; if (!aVoir.includes(n)) aVoir.push(n); } salir(); });
       const finEcoute = AU.huile.ecouter(() => salir());        // une peinture vient de sécher
-      let vignettes = {}, aVoir = [], calme = 0, chauffes = new Set();
+      let vignettes = {}, aVoir = [], calme = 0, chauffes = new Set(), lumiere = 1;
       if (document.fonts) document.fonts.load('20px "Voyages Serif"').then(() => { sale = true; }, () => {});
 
       function mesures(n) {
@@ -113,25 +113,27 @@
         return { x: Math.round(x0 + (w - l - md + mg) / 2), y: Math.round(y0 + lum + mt + (h - mt - mb - lum - pl - ht) / 2), l, h: ht, F, pl, mt, mb };
       }
       function cadrer() {
-        R = mesures(ill().cadre || 0); const l = R.l, ht = R.h; chauffes.clear(); calme = 0;
+        R = mesures(ill().cadre || 0); const l = R.l, ht = R.h; chauffes.clear(); calme = 0; if (voile) prechauffer();
         if (tab.width !== l || tab.height !== ht) { tab.width = l; tab.height = ht; }
         mur = null; regle = null; gab = null; prises = []; salir();
       }
       /* pendant qu'on regarde, les deux tableaux voisins sèchent en réserve */
       function prechauffer() {
-        const i = AU.ordre.indexOf(id), n = [1, -1].map((d) => AU.ordre[(i + d + AU.ordre.length) % AU.ordre.length]).find((q) => !chauffes.has(q)); if (!n) return;
+        const i = AU.ordre.indexOf(id), n = (voile ? [0, 1, -1] : [1, -1]).map((d) => AU.ordre[(i + d + AU.ordre.length) % AU.ordre.length]).find((q) => !chauffes.has(q)); if (!n) return;
         chauffes.add(n); const q = AU.illusions[n]; if (!q.huile) return;
-        const r = mesures(q.cadre || 0), t = toile(r.l, r.h); q.dessiner(t.getContext('2d'), r.l, r.h, q.creer(), 0, 0);
+        const r = mesures(q.cadre || 0), t = toile(r.l, r.h), h = AU.huile.humide; q.dessiner(t.getContext('2d'), r.l, r.h, q.creer(), 0, 0); AU.huile.humide = h;
       }
       function vignette(n) {
         const v = vignettes[n], g = v.getContext('2d'), i = AU.illusions[n]; v.fait = true; AU.huile.mode = 'esquisse';
         try { if (i.mouvement) rideau(g, 216, 270, ['voilé']); else i.dessiner(g, 216, 270, i.creer(), 0, 0); } finally { AU.huile.mode = ''; }
       }
       function peindreTableau() {
-        ct.clearRect(0, 0, R.l, R.h); ct.save(); ct.globalAlpha = 1;
+        AU.huile.humide = false; ct.clearRect(0, 0, R.l, R.h); ct.save(); ct.globalAlpha = 1;
         if (voile) rideau(ct, R.l, R.h, ['Ce tableau est voilé', 'Il semble bouger tout seul.', 'Touche le rideau pour le découvrir']);
         else ill().dessiner(ct, R.l, R.h, ctx.reduit && id === 'derive' ? Object.assign({}, S(), { suite: 'muette' }) : S(), rev, temps);
         ct.restore();
+        /* tableau encore frais : il reste dans la pénombre, puis la bougie s'approche en une seconde */
+        if (AU.huile.humide) lumiere = 0; AU.huile.eclairage = lumiere < 1;
       }
       const pixel = (x, y) => { const d = ct.getImageData(clamp(x | 0, 0, R.l - 1), clamp(y | 0, 0, R.h - 1), 1, 1).data; return [d[0], d[1], d[2]]; };
 
@@ -190,6 +192,11 @@
         }
         c.restore();
       }
+      function penombre() {
+        const e = lumiere * lumiere * (3 - 2 * lumiere), x = R.x + R.l / 2, y = R.y - R.F * 0.4, D = Math.hypot(R.l, R.h) * 1.15, r = D * (0.42 + 1.1 * e), a = 0.86 * (1 - e);
+        const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(24,10,2,' + a * 0.35 + ')'); g.addColorStop(0.55, 'rgba(18,8,3,' + a * 0.8 + ')'); g.addColorStop(1, 'rgba(12,6,4,' + a + ')');
+        c.fillStyle = g; c.fillRect(R.x, R.y, R.l, R.h);
+      }
       function composer() {
         if (!mur) {
           mur = toile(W, H); const m = mur.getContext('2d');
@@ -202,6 +209,7 @@
         }
         c.drawImage(mur, 0, 0);
         c.drawImage(tab, R.x, R.y);
+        if (lumiere < 1) penombre();
         if (instrument && !voile) instruments();
         plaque();
       }
@@ -221,9 +229,10 @@
       }
       function choisir(n) {
         if (!AU.illusions[n]) return;
-        id = n; cible = rev = 0; prises = []; instrument = null; message = ''; geste = null; temps = 0;
+        id = n; lumiere = 1; AU.huile.eclairage = false; cible = rev = 0; prises = []; instrument = null; message = ''; geste = null; temps = 0;
         if (W > 20) cadrer();
-        voiler(); salir(); ctx.emettre('reglages');
+        voiler(); if (voile && R.l > 20) prechauffer();      // la peinture sèche derrière le rideau
+        salir(); ctx.emettre('reglages');
       }
       function voisin(d) { const i = AU.ordre.indexOf(id); choisir(AU.ordre[(i + d + AU.ordre.length) % AU.ordre.length]); ctx.son.jouer('papier'); }
 
@@ -289,7 +298,8 @@
           if (ill().anime && !voile && !ctx.reduit && !(ill().arret && ill().arret(S()))) { temps += Math.min(0.05, dt); salir(); }
           if (rev !== cible) { rev = ctx.reduit ? cible : clamp(rev + Math.sign(cible - rev) * dt / 0.7, 0, 1); salir(); }
           if (aVoir.length) vignette(aVoir.shift());
-          if (!sale) { if (AU.huile.sec() && (calme += dt) > 0.8 && !aVoir.length && (!ill().anime || voile)) { calme = 0.4; prechauffer(); } return; }
+          if (lumiere < 1 && !AU.huile.humide) { lumiere = Math.min(1, lumiere + Math.min(0.1, dt)); if (lumiere === 1) AU.huile.eclairage = false; sale = true; }
+          if (!sale) { if (AU.huile.sec() && (calme += dt) > (voile ? 0.05 : 0.8) && !aVoir.length && (!ill().anime || voile)) { calme = 0.4; prechauffer(); } return; }
           calme = 0;
           if (peindre) peindreTableau();
           composer(); sale = peindre = false;

@@ -98,3 +98,7 @@ body.au-en-bal .au-inviter,body.au-en-bal .ecrin .e-tete{display:none!important}
 .au-bal .voy-titre{top:6px;bottom:auto;padding:0 12px}
 .au-bal .voy-titre b{font-size:19px}
 .au-bal .voy-titre small{font-size:13px;margin-top:2px}
+/* « .ecrin button », « .au-puce » (inline-flex) l’emporteraient sur l’attribut hidden : un élément caché le reste, partout */
+[hidden]{display:none!important}
+/* les pièces riches en boutons (la table aux miroirs) : rangée de contexte un peu plus serrée sur téléphone */
+@media (max-width:460px){.ecrin .au-zone button.au-puce{font-size:13.5px;padding:3px 9px}.au-zone .au-rang{gap:5px}}

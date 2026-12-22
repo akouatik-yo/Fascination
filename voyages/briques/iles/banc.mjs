@@ -78,6 +78,12 @@ dire((await voir('archipel-relief')) > 3, 'l’archipel en relief est dessiné')
 await presser('Retour à la carte');
 await dodo(800);
 dire((await voir('archipel-retour-carte')) > 3, 'et la carte revient');
+await p.evaluate(() => { window.__il.ouvrir('ile'); window.__il.ecrin.reveiller(); IL.spectacle.lancer(window.__il.app); });
+await dodo(3500);
+dire((await voir('voyage-depart')) > 2 && (await p.evaluate(() => IL.spectacle.enCours.voyage.enCours())), 'le grand voyage démarre');
+await p.evaluate(() => IL.spectacle.enCours.fermer());
+await dodo(1500);
+dire(await p.evaluate(() => !document.querySelector('.il-spectacle') && !IL.spectacle.enCours && window.__il.banc === 'ile' && !window.__il.ecrin.racine.classList.contains('voyage')), 'et se quitte proprement');
 dire(!erreurs.length, 'aucune erreur' + (erreurs.length ? ' : ' + erreurs.slice(0, 3).join(' | ') : ''));
 dire(!requetes.length, 'aucune requête réseau');
 await b.close();

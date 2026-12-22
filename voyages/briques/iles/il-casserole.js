@@ -49,7 +49,7 @@
       const e = ctx.qualite.niveau === 'beau' ? 0.62 : 0.5; volume(Math.max(8, Math.round(w * e)), Math.max(8, Math.round(h * e)));
     }
     function monter() {
-      C = window.VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'casserole', perdu() {}, restaure() { vol = etages = null; vao = null; construire(sauvegarde); } });
+      C = window.VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'casserole', perdu() {}, restaure() { vol = etages = null; vao = null; pose = poseV = ''; halo = null; nappeA = -1; fixes = 0; construire(sauvegarde); } });   // les couches gardées sont perdues aussi
       if (!C) throw new Error('WebGL 2 absent'); gl = C.gl; construire(null);
     }
     function construire(e) {
@@ -177,7 +177,7 @@
         temps = t % 3600;
         if (but) { const a = 1 - Math.exp(-dt * 3.2); cam.azimut += (but.azimut - cam.azimut) * a; cam.elev += (but.elev - cam.elev) * a; zoom += (but.zoom - zoom) * a; if (Math.abs(but.elev - cam.elev) + Math.abs(but.azimut - cam.azimut) + Math.abs(but.zoom - zoom) < 0.002) but = null; }
         if (prechauffe > 0) { const k = Math.min(prechauffe, inst.lotPrechauffe || 6); for (let i = 0; i < k; i++) { promener(); S.avancer(1); } prechauffe -= k; }
-        else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, S.pas * 2.2); while (retard >= S.pas) { if (geste && geste.genre === 'encre' && geste.p) S.encrer(geste.p[0], geste.p[1], S.haut * 0.86, 0.085, ENCRES[couleur % 3].map((v) => v * 0.8)); promener(); S.avancer(1); retard -= S.pas; } }
+        else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, S.pas * 6.2); while (retard >= S.pas) { if (geste && geste.genre === 'encre' && geste.p) S.encrer(geste.p[0], geste.p[1], S.haut * 0.86, 0.085, ENCRES[couleur % 3].map((v) => v * 0.8)); promener(); S.avancer(1); retard -= S.pas; } }
         if (!S.sain) { S.sain = true; console.warn('casserole : calcul relancé'); if (sauvegarde) S.restaurer(sauvegarde); else appliquer(R.depart); }   // garde-fou : un champ abîmé ne reste jamais à l'écran
         dessiner(taille.w, taille.h, null, taille.k);
         if (t - garde > 20 && !prechauffe && !geste) { garde = t; sauvegarde = S.etat(); }

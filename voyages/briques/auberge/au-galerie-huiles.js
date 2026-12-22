@@ -91,7 +91,7 @@
     const x = Math.round(L * bx), y = Math.round(H * by), u = Math.min(L, H); c.save(); c.globalAlpha = k; c.shadowColor = 'rgba(8,3,0,.75)'; c.shadowBlur = u * 0.04; c.shadowOffsetX = u * 0.008; c.shadowOffsetY = u * 0.018; ton(c, x, y, L - 2 * x, H - 2 * y, rgb(NEUTRE)); c.restore();
   }
 
-  AU.pinceau = { ciel, colline, bois, toit, fenetre, maison, fumee, fruit, feuille, lueur, coins, poser, voile, sous, tx };
+  AU.pinceau = { OBJ, carton: (...a) => carton(...a), drap: (...a) => drap(...a), flamme: (...a) => flamme(...a), ciel, colline, bois, toit, fenetre, maison, fumee, fruit, feuille, lueur, coins, poser, voile, sous, tx };
 
   /* ══════════ gris : Kanizsa, « les trois lunes » ══════════ */
   const NUIT = '#1d2a52';
@@ -469,7 +469,7 @@
     dessiner(c, L, H, s, k) {
       if (!s.init) { s.init = true; if (L < H) { s.vx = 0.5; s.vy = 0.3; s.lx = 0.5; s.ly = 0.7; } else { s.vx = 0.3; s.vy = 0.5; s.lx = 0.7; s.ly = 0.5; } }
       const V = voisins(L, H, s), R = V.R;
-      poser(c, 'table', L, H, tableGrise, { graine: 41 });
+      poser(c, 'table', L, H, tableGrise, { graine: 41, relief: 0.5 });
       if (k > 0) carton(c, L, H, k, L < H ? 0.12 : 0.1, L < H ? 0.1 : 0.13);
       c.globalAlpha = 1 - k;
       for (const [p, f] of [[V.velours, coussin], [V.lin, napperon]]) { ombre(c, p[0] + R * 0.05, p[1] + R * 0.09, R * (f === coussin ? 1.06 : 1.02), R * (f === coussin ? 1.06 : 1.02), f === coussin ? 0.75 : 0.45); c.drawImage(f(R), Math.round(p[0] - R), Math.round(p[1] - R)); }
@@ -580,7 +580,7 @@
     creer: () => ({ a: 34 }),
     dessiner(c, L, H, s, k) {
       const u = Math.min(L, H), n = L < H ? 5 : 7, dx = L / n, a = s.a * Math.PI / 180, l = dx * 0.45, w = Math.max(2.2, u * 0.0115);
-      poser(c, 'moisson', L, H, moisson, { graine: 61, sens: (x, y) => (y > 0.6 ? 1.45 : 0.1) });
+      poser(c, 'moisson', L, H, moisson, { graine: 61, relief: 0.75, sens: (x, y) => (y > 0.6 ? 1.45 : 0.1) });
       c.lineCap = 'round';
       for (let i = 0; i < n; i++) {
         const x = Math.round((i + 0.5) * dx), sens = i & 1 ? 1 : -1;
@@ -634,7 +634,7 @@
     creer: () => ({ face: 0 }),
     dessiner(c, L, H, s, k) {
       const G = cage(L, H), ep = G.ep, u = G.u;
-      poser(c, 'serinette', L, H, chambreDuSerin, { graine: 71, sens: () => 1.4 });
+      poser(c, 'serinette', L, H, chambreDuSerin, { graine: 71, relief: 0.5, sens: () => 1.4 });
       c.lineCap = 'round';
       const n = Math.round(u * 0.17); c.drawImage(serin(n), Math.round(G.cx - n / 2), Math.round(G.cy - n * 0.62));
       if (k > 0) { c.globalAlpha = 0.72 * k; poly(c, s.face ? G.B : G.F, '#7a4a86'); c.globalAlpha = 1; }

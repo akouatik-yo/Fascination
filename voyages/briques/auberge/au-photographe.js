@@ -119,7 +119,7 @@
       const choisir = (id) => { if (!ACC[id]) return; acc = id; dist = 1; if (S) apres(48); ctx.emettre('reglages'); };
       const inst = {
         moteur: M, pres: null, taille: (l, h, d) => M.taille(l, h, d),
-        image(t, dt) { RG.image(dt); const ok = M.image(t, dt); if (ok && M.cuite && M.cuite.finie && aPeindre && !saisie && vue !== 'objectif') { aPeindre = 0; M.capturer({ oeil: O, cible: [0, 4.6, 1.32], tx: 0.36, ty: 0.36 }, 512, 512); } CQ.image(acc + dist + G[acc] + (M.cuite && M.cuite.finie)); },
+        image(t, dt) { dt = M.pas(t, dt); RG.image(dt); const ok = M.image(t, dt); if (ok && M.cuite && M.cuite.finie && aPeindre && !saisie && vue !== 'objectif') { aPeindre = 0; M.capturer({ oeil: O, cible: [0, 4.6, 1.32], tx: 0.36, ty: 0.36 }, 512, 512); } CQ.image(acc + dist + G[acc] + (M.cuite && M.cuite.finie)); },
         reglages: () => [{ cle: 'dist', nom: 'Distance de l’accessoire', type: 'curseur', min: 20, max: 90, pas: 1, valeur: Math.round(100 * V.len(V.sub(G[acc], O)) / ECH * dist), unite: 'cm', groupe: 'scène' }, { cle: 'focale', nom: 'Focale', type: 'curseur', min: 24, max: 85, pas: 1, valeur: Math.round(focale), unite: 'mm', groupe: 'objectif' }],
         regler(k, v) { if (k === 'dist') { dist = v / (100 * V.len(V.sub(G[acc], O)) / ECH); if (S) apres(16); } if (k === 'focale') { focale = v; if (vue === 'objectif') RG.poser(VUES().objectif); } },
         prereglages: () => [{ id: 'tasse', nom: 'La tasse géante', phrase: 'Aussi haute que la porte.' }, { id: 'lune', nom: 'Le porteur de lune', phrase: 'Il la tient à bout de bras. Vraiment ?' }, { id: 'cloche', nom: 'La grande sonnette', phrase: 'Celle du comptoir, en plus grand.' }],

@@ -37,7 +37,7 @@
     B.objet(2); const el = (c, r, col, m) => { B.mat(m || 'laque').teinte(...col); B.grille(16, 10, (i, j) => { const a = i / 16 * 6.283185, b = (j / 10 - 0.5) * Math.PI, n = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]; return { p: [c[0] + n[0] * r[0], c[1] + n[1] * r[1], c[2] + n[2] * r[2]], n: V.norm([n[0] / r[0], n[1] / r[1], n[2] / r[2]]), u: 0, v: 0 }; }); }; el([0, 0, 0.003], [0.0052, 0.0062, 0.0044], [0.80, 0.10, 0.06]); el([0, -0.0062, 0.0028], [0.0032, 0.0026, 0.0026], [0.1, 0.08, 0.08]); for (const [x, y] of [[0.0026, 0.002], [-0.0026, 0.002], [0.003, -0.0018], [-0.003, -0.0018], [0, 0.0045]]) el([x, y, 0.0066 - 90 * (x * x + y * y)], [0.0011, 0.0011, 0.0007], [0.08, 0.06, 0.06]); B.teinte().objet(0);
     /* lampe de la pièce */
     lum.push({ pts: [[-0.5, -0.9, 1.75]], couleur: CB.map((c) => c * 1.5), groupe: 2, n: 20, rayon: [0.12, 0.06], axe: [0, 0, -1], th: 1.75 }); lum.push({ pts: [[1.3, 1.0, 1.5]], couleur: CB.map((c) => c * 0.9), groupe: 2, n: 12, rayon: [0.1, 0.06], axe: [0, 0, -1], th: 2.2 });
-    return { lumieres: lum, flammes: fl, boite: [[-LX, Y0, SOL], [LX, Y1, ZH]], centre: [0, -0.02, 0.16], echelle: 0.35, loin: 6, rebonds: [90, 40], expo: 1.45, eMoy: 1.1, mobile: true, amesN: 0, cube: 256, plaqueFeuille: pf, miroir: { mat: 'argent', feuilleMat: 'feuille', feuille: F0, lm: [0, 0, 0, 0], table: [0, -0.12, 0.80] } };
+    return { lumieres: lum, flammes: fl, boite: [[-LX, Y0, SOL], [LX, Y1, ZH]], centre: [0, -0.02, 0.16], echelle: 0.35, loin: 6, rebonds: [90, 40], expo: 1.45, eMoy: 1.1, mobile: true, amesN: 0, cube: 256, lune: [0.235, 0.935, 0.265, 0.034], plaqueFeuille: pf, miroir: { mat: 'argent', feuilleMat: 'feuille', feuille: F0, lm: [0, 0, 0, 0], table: [0, -0.12, 0.80] } };
   }
 
   /* étalement de l'image sur la planche : un filet de points (u, v) → Q */
@@ -108,6 +108,7 @@ precision highp float; in vec2 q; uniform sampler2D uT; out vec4 o; void main(){
       const inst = {
         moteur: M, trajet: (u, v) => trajet(u, v), envers, cap: 0, get oeil() { return E0; }, image2d: img, traits: () => traits, taille: (l, h, d) => M.taille(l, h, d),
         image(t, dt) {
+          dt = M.pas(t, dt);
           RG.image(dt); if (M.pret && aRefaire) { aRefaire = false; etaler(); }
           if (M.pret && M.cuite && M.cuite.finie) { let n = 0; if (Math.abs(leveBut - leve) > 1e-3) { leve = doux ? leveBut : leve + Math.sign(leveBut - leve) * Math.min(Math.abs(leveBut - leve), dt / 1.1); n = Math.abs(leveBut - leve) > 1e-3 ? 4 : 48; } if (n) rl(n); else if (marche > 0 && !dessin) { marche -= dt; bete = (bete + dt * 0.022) % 1; poserBete(); M.sale(); if (marche <= 0) rl(48); } }
           M.image(t, dt); CQ.image(R + zo + (suit ? 1 : 0));

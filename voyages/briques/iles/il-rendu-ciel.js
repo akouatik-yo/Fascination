@@ -121,7 +121,7 @@ void main(){ float v = max(0., (vUv.y - .5 * uPanoT.y) / (1. - uPanoT.y)), y = s
   R.tables = function (C) {
     const gl = C.gl, G = R.G, o = {};
     const P = C.programme(null, G.tete + G.base + FS_BRUIT, 'bruit'), P3 = C.programme(null, G.tete + G.base + FS_B3, 'bruit 3D');
-    const plan = (quoi, n) => { const c = C.cible(n, n, { format: 'rgba8', repete: true, mip: true, aniso: true }); C.passe(P, c, { uQuoi: quoi }); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.generateMipmap(gl.TEXTURE_2D); return c; };
+    const plan = (quoi, n) => { const c = C.cible(n, n, { format: 'rgba8', repete: true, mip: true }); C.passe(P, c, { uQuoi: quoi }); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.generateMipmap(gl.TEXTURE_2D); return c; };
     o.bruit = plan(0, 1024); o.cimes = plan(1, 1024);
     const n = 64, t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 5, gl.RGBA8, n, n, n);
     for (const [k, v] of [['TEXTURE_MIN_FILTER', gl.LINEAR_MIPMAP_LINEAR], ['TEXTURE_MAG_FILTER', gl.LINEAR], ['TEXTURE_WRAP_S', gl.REPEAT], ['TEXTURE_WRAP_T', gl.REPEAT], ['TEXTURE_WRAP_R', gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_3D, gl[k], v);
@@ -133,21 +133,19 @@ void main(){ float v = max(0., (vUv.y - .5 * uPanoT.y) / (1. - uPanoT.y)), y = s
   };
   R.ciel = function (C, tables) {
     const gl = C.gl, G = R.G, pro = (f, n) => C.programme(null, G.tete + G.base + f, n), P = { clair: pro(FS_CLAIR, 'ciel nu'), nues: pro(FS_NUES, 'nuages'), pano: pro(FS_PANO, 'panorama') };
-    let W = 0, jeu = null, autre = null, file = null, attente = null; const w = 1024, h = 320;
+    let W = 0, jeu = null, autre = null, file = null, attente = null; const w = 1024, h = 320, PETIT = 1024;
     const fait = (N) => { const f = { format: 'rgba16f', mip: true }, j = { N, nues: C.cible(N, N * h / w, { format: 'rgba8', mip: true }), clair: C.cible(w, h, { format: 'rgba16f' }), pano: C.cible(w, h, f), max: 24 }; for (const c of [j.nues, j.clair, j.pano]) { gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); } return j; };
     const jeter = (j) => { if (j) for (const k of ['nues', 'clair', 'pano']) C.liberer(j[k]); };
+    function lancer(o, N) { if (!autre || autre.N !== N) { jeter(autre); autre = fait(N); } file = { o, i: 0, N }; }
     const S = {
       pano: null, clair: null, nues: null, max: 24, T: [1 / w, 1 / h], astres: null,
       /* finesse voulue des nuages (px d'un tour d'horizon) : le ciel en place reste, le suivant sera plus fin */
-      taille(N) { W = N; if (S.voulu && S.astres) { const o = S.voulu; file = null; S.demander(o); } },
-      /* demande un ciel ; il se cuit par tuiles : avancer(n) en fait n, tout() le finit. Le tout premier est d'abord fait en petit, d'un coup */
-      demander(o) {
-        if (file && S.astres) { attente = o; return; }   // un ciel en route se finit d'abord : le curseur des heures reste suivi
-        S.voulu = o; const N = S.astres ? W : 1024; if (!autre || autre.N !== N) { jeter(autre); autre = fait(N); } file = { o, i: 0 };
-        if (!S.astres) { S.avancer(1e3); if (W > 1024) S.demander(o); }
-      },
-      avancer(n) {
-        if (!file) return false; const tx = 16, ty = 5, nt = tx * ty, o = file.o, heure = o.heure != null ? o.heure : 18.5, A = R.heure(heure), j = autre, H = j.nues.h, L = j.N;
+      taille(N) { W = N; if (S.voulu && S.astres && jeu.N !== W && !file) lancer(S.voulu, W); },
+      /* demande un ciel : d'abord en petit et vite (le curseur des heures reste suivi), puis repris en fin, par tuiles.
+         avancer(n) en fait n, tout() finit tout. Lumière, exposition et ciel changent ensemble : lire S.astres. */
+      demander(o) { S.voulu = o; if (file && file.N <= PETIT && S.astres) { attente = o; return; } lancer(o, Math.min(PETIT, W)); if (!S.astres) S.avancer(1e3, true); },
+      avancer(n, un) {
+        if (!file) return false; if (file.N <= PETIT) n = Math.max(n * 9, 9); const tx = 16, ty = 5, nt = tx * ty, o = file.o, heure = o.heure != null ? o.heure : 18.5, A = R.heure(heure), j = autre, H = j.nues.h, L = j.N;
         const cl = A.elev > 0 ? [0.55, 0.75, 1.15].map((v) => v * (0.25 + 1.5 * Math.sin(A.elev))) : [0, 0, 0], sun = A.couleur, max = A.nuit > 0.5 ? 0.8 : 24;
         const fonce = [0, 1, 2].map((q) => cl[q] * 0.9 + (A.nuit < 0.5 ? sun[q] * 0.012 : 0) + A.crep * [0.0050, 0.0072, 0.0120][q] + 0.06 * (1 - A.nuit) * [0.6, 0.55, 0.8][q]);
         const u = { uB3: tables.b3, uSoleil: A.soleil, uLune: A.lune, uNuit: A.nuit, uCouv: o.couv != null ? o.couv : 0.5, uGraine: o.graine || 0.3, uVoile: o.voile != null ? o.voile : 0.7, uPanoT: S.T, uFonce: fonce, uMax: max };
@@ -155,7 +153,7 @@ void main(){ float v = max(0., (vUv.y - .5 * uPanoT.y) / (1. - uPanoT.y)), y = s
           if (file.i < nt) { const x = file.i % tx, y = (file.i / tx) | 0, a = Math.floor(L * x / tx), b = Math.floor(H * y / ty); gl.enable(gl.SCISSOR_TEST); gl.scissor(a, b, Math.floor(L * (x + 1) / tx) - a, Math.floor(H * (y + 1) / ty) - b); C.passe(P.nues, j.nues, Object.assign({}, u, { uPanoT: [1 / L, 1 / H] })); gl.disable(gl.SCISSOR_TEST); file.i++; continue; }
           if (file.i < nt + 4) { const y = file.i - nt; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, h * y / 4, w, h / 4); C.passe(P.clair, j.clair, u); gl.disable(gl.SCISSOR_TEST); file.i++; continue; }
           gl.bindTexture(gl.TEXTURE_2D, j.nues.t); gl.generateMipmap(gl.TEXTURE_2D); C.passe(P.pano, j.pano, { uClair: j.clair, uNues: j.nues, uMax: max, uPanoT: S.T }); gl.bindTexture(gl.TEXTURE_2D, j.pano.t); gl.generateMipmap(gl.TEXTURE_2D);
-          j.max = max; autre = jeu; jeu = j; S.pano = j.pano; S.clair = j.clair; S.nues = j.nues; S.max = max; S.astres = A; file = null; if (attente) { const o2 = attente; attente = null; S.demander(o2); if (n > 900) S.avancer(n); } return true;
+          j.max = max; autre = jeu; jeu = j; S.pano = j.pano; S.clair = j.clair; S.nues = j.nues; S.max = max; S.astres = A; file = null; if (attente) { const o2 = attente; attente = null; lancer(o2, Math.min(PETIT, W)); } else if (j.N !== W) lancer(o, W); if (n > 900 && !un && file) S.avancer(n); return true;
         }
         return false;
       },

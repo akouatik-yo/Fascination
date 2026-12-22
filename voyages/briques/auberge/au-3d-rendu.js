@@ -5,7 +5,14 @@
   'use strict';
   const m3 = (AU.m3 = AU.m3 || {}), V = m3.V, X = m3.X, N = AU.noyau;
   const TETE = '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray; precision highp samplerCube;\n';
-  const NM = 40;
+  /* Limites. Les matières de toutes les pièces réunies vivent dans une petite texture (une ligne par matière) : leur nombre ne coûte
+     aucun uniforme, alors qu'une carte modeste n'en garantit que 224 par nuanceur. Objets et flammes restent des uniformes. */
+  const MAX = (m3.MAX = { matieres: 256, objets: 16, flammes: 32 });
+  function verifierLimites(id, S, sc) {
+    let ob = 0; for (const m of [S.vol, S.pla]) for (let i = 1; i < m.ids.length; i += 4) if (m.ids[i] > ob) ob = m.ids[i];
+    const dit = (n, max, quoi) => { if (n > max) throw new Error('Auberge, pièce « ' + id + ' » : ' + n + ' ' + quoi + ', le moteur en accepte ' + max + ' (voir AU.m3.MAX dans au-3d-rendu.js)'); };
+    dit(m3.MATIERES.length, MAX.matieres, 'matières déclarées, toutes pièces réunies'); dit(ob + 1, MAX.objets, 'objets mobiles'); dit((sc.flammes || []).length, MAX.flammes, 'flammes');
+  }
 
   const VS = (volume) => TETE + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aCol; layout(location=4) in uvec4 aIds;
@@ -20,51 +27,66 @@ ${groupes ? 'layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; lay
 in vec3 vP, vN; in vec2 vUv; in vec3 vCol; flat in int vM; flat in int vO;
 ${volume ? 'in vec3 vE0, vE1, vE2; in vec4 vDi; uniform sampler2D uL0, uL1, uL2;' : 'in vec2 vLm; uniform sampler2D uL0, uL1, uL2, uL3;'}
 uniform sampler2DArray uTx; uniform samplerCube uCube; uniform sampler2D uTab;
-uniform vec4 uMa[${NM}], uMb[${NM}], uMc[${NM}];      // a : teinte, couche ; b : rugosité, métal, relief, 1/taille ; c : émission, uniforme, cire, -
-uniform vec3 uOeil, uPoids, uBMin, uBMax, uBCentre; uniform float uEnv, uEMoy; uniform int uMir; uniform vec4 uBete, uFeu, uFeuLm; uniform vec3 uFeuT, uTable; uniform vec4 uBrume; uniform vec2 uBrumeZ; uniform float uLodM; uniform vec4 uAlla; // objet touché : halo
-uniform vec2 uSt[12]; // clarté moyenne et contraste de chaque texture
+uniform sampler2D uMat; // une ligne par matière ; a : teinte, couche ; b : rugosité, métal, relief, 1/taille ; c : émission, uniforme, cire (ou neige, négative), vitre ; d : clarté moyenne et contraste de la texture
+uniform vec3 uOeil, uPoids, uBMin, uBMax, uBCentre; uniform float uEnv, uEMoy; uniform int uMir; uniform vec4 uBete, uFeu, uFeuLm; uniform vec3 uFeuT, uTable; uniform sampler2D uLune; uniform vec4 uLuneD; uniform vec4 uBrume; uniform vec2 uBrumeZ; uniform float uLodM; uniform vec4 uAlla; // objet touché : halo
 float haut(vec3 c, vec2 s){ return s.y > 0. ? clamp(.5 + (dot(sqrt(max(c, 0.)), vec3(.3, .55, .15)) - s.x) / s.y * .165, 0., 1.) : .5; }
+float bv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float ggx(float nh, float a){ float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; return a2 / (3.14159 * d * d); }
 void main(){
-  vec4 A = uMa[vM], B = uMb[vM], K = uMc[vM]; vec2 uv = vUv * B.w; vec3 n = normalize(vN), v = normalize(uOeil - vP);
+  vec4 A = texelFetch(uMat, ivec2(0, vM), 0), B = texelFetch(uMat, ivec2(1, vM), 0), K = texelFetch(uMat, ivec2(2, vM), 0); vec2 uv = vUv * B.w; vec3 n = normalize(vN), v = normalize(uOeil - vP);
   if (dot(n, v) < 0.) n = -n;
   vec4 tx;
   if (K.w > 0.){
     /* une vitre : le dehors est à l'infini, il dépend de la direction du regard ; chaque carreau, soufflé, le tord un peu */
     vec3 d = -v; vec2 f = floor(vUv + .001), q = vUv - f; float g1 = fract(sin(dot(f, vec2(12.7, 78.2))) * 4375.5), g2 = fract(sin(dot(f, vec2(39.3, 11.1))) * 2745.3);
     vec2 on = vec2(sin(q.y * 9. + g1 * 6.3 + q.x * 3.), sin(q.x * 8. + g2 * 6.3 - q.y * 4.)) * .0032 + vec2(g1 - .5, g2 - .5) * .010 + (q - .5) * (g1 - .4) * .02;
-    vec2 e = vec2(atan(d.x, d.y) * K.w * .15915, clamp(.42 + d.z / max(length(d.xy), .05) * K.w * .15915, .01, .99)) + on;
-    tx = vec4(texture(uTx, vec3(e, A.w)).rgb, .5);
+    if (A.w > 90.) on = vec2(0.);
+    vec2 e = vec2(atan(d.x, d.y) * K.w * .15915, clamp(.42 + d.z / max(length(d.xy), .02) * K.w * .15915 * (A.w > 90. ? 4. : 1.), .004, .99)) + on;
+    /* au raccord du tour d'horizon, atan saute : on choisit le palier de flou sans lui */
+    vec2 g1x = dFdx(e), g1y = dFdy(e); g1x.x -= floor(g1x.x + .5); g1y.x -= floor(g1y.x + .5);
+    tx = vec4(A.w > 90. ? textureGrad(uTab, e, g1x, g1y).rgb : textureGrad(uTx, vec3(e, A.w), g1x, g1y).rgb, .5);
+    /* étoiles, puis la Lune : son vrai disque, dans une direction fixe du monde */
+    vec3 dd = normalize(vec3(d.xy, d.z) + (A.w > 90. ? vec3(0.) : vec3(on.x, 0., on.y) * .9)); float ciel = smoothstep(.03, .22, dd.z);
+    vec3 c3 = floor(dd * 95.), f3 = fract(dd * 95.) - .5; float h3 = fract(sin(dot(c3, vec3(12.99, 78.23, 37.72))) * 43758.5), h4 = fract(h3 * 971.3); tx.rgb += vec3(.75, .86, 1.) * smoothstep(.30, .0, length(f3 - (vec3(h4, fract(h4 * 57.), fract(h4 * 91.)) - .5) * .5)) * step(.955, h3) * (.15 + 1.1 * h4 * h4) * ciel;
+    vec3 lx = normalize(cross(uLuneD.xyz, vec3(0., 0., 1.))), ly = cross(lx, uLuneD.xyz); vec2 lp = vec2(dot(dd, lx), dot(dd, ly)) / uLuneD.w; float lr = length(lp), av = step(0., dot(dd, uLuneD.xyz)), bo = max(fwidth(lr), .004);
+    tx.rgb += vec3(.62, .72, .92) * (exp(-max(lr - 1., 0.) * 1.1) * .30 + exp(-max(lr - 1., 0.) * .28) * .10) * av; tx.rgb = mix(tx.rgb, texture(uLune, lp * .497 + .5).rgb * vec3(6.2, 6., 5.6), smoothstep(1. + bo, 1. - bo, lr) * av);
   } else tx = A.w > 90. ? vec4(texture(uTab, vUv).rgb, .5) : texture(uTx, vec3(uv, A.w));
-  vec2 st = A.w > 90. ? vec2(0.) : uSt[int(A.w)]; tx.a = haut(tx.rgb, st);
+  vec2 st = texelFetch(uMat, ivec2(3, vM), 0).xy; tx.a = haut(tx.rgb, st);
   vec3 alb = tx.rgb * A.rgb * vCol;
-  vec3 m = n;
-  if (B.z > 0.){
+  vec3 m = n; float rug = B.x, relief = B.z;
+  /* neige : là où la surface regarde le ciel, en plaques, avec un bourrelet doux ; mousse au creux des murs */
+  if (K.z < 0.){
+    float q = bv(vP.xy * 7. + vP.z * 5.) * .6 + bv(vP.xy * 19. + vP.z * 13.) * .3 + bv(vP.xy * 53.) * .1, s = smoothstep(.42, .60, n.z + (q - .5) * .75) * -K.z, mo = smoothstep(.45, .8, bv(vec2(vP.x + vP.y, vP.z) * 3.1) * .7 + bv(vec2(vP.x + vP.y, vP.z) * 11.) * .5) * (1. - s) * smoothstep(-.2, .3, n.z + .2) * .75;
+    alb = mix(alb, vec3(.045, .070, .022) * (.6 + q), mo * min(1., -K.z)); alb = mix(alb, vec3(.74, .80, .88) * (.86 + .22 * q), s); rug = mix(rug, .72, s); relief *= 1. - s * .85;
+    vec2 g2 = vec2(bv(vP.xy * 19. + vec2(.3, 0.)) - bv(vP.xy * 19. - vec2(.3, 0.)), bv(vP.xy * 19. + vec2(0., .3)) - bv(vP.xy * 19. - vec2(0., .3))); m = normalize(n - vec3(g2, 0.) * .32 * s);
+  }
+  vec3 nb = m;
+  if (relief > 0.){
     /* relief tiré de la texture (Mikkelsen 2010) */
     vec3 px = dFdx(vP), py = dFdy(vP); vec2 ux = dFdx(uv), uy = dFdy(uv);
     /* vu de loin, le relief ne se dessine plus : il ne ferait que scintiller */
-    float rel = B.z * smoothstep(3.2, .6, log2(max(length(ux), length(uy)) * 1024. + 1e-6));
+    float rel = relief * smoothstep(3.2, .6, log2(max(length(ux), length(uy)) * 1024. + 1e-6));
     float hx = (haut(texture(uTx, vec3(uv + ux, A.w)).rgb, st) - tx.a) * rel, hy = (haut(texture(uTx, vec3(uv + uy, A.w)).rgb, st) - tx.a) * rel;
     vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2);
-    m = normalize(abs(det) * n - gr);
+    m = normalize(abs(det) * nb - gr);
   }
   ${volume ? 'vec3 E0 = vE0, E1 = vE1, E2 = vE2; vec4 di = vDi;' : 'vec3 E0 = texture(uL0, vLm).rgb, E1 = texture(uL1, vLm).rgb, E2 = texture(uL2, vLm).rgb; vec4 di = texture(uL3, vLm);'}
-  float dl = length(di.xyz), a = clamp(dl / max(di.w, 1e-6), 0., 1.); vec3 l = di.xyz / max(dl, 1e-6);
+  E0 = max(E0, 0.); E1 = max(E1, 0.); E2 = max(E2, 0.); di.w = max(di.w, 0.); float dl = length(di.xyz), a = clamp(dl / max(di.w, 1e-6), 0., 1.); vec3 l = di.xyz / max(dl, 1e-6);
   float nl0 = max(dot(n, l), .12), nl = max(dot(m, l), 0.), k = mix(1., clamp(nl / nl0, .15, 2.2), a * .92);
   vec3 F0 = mix(vec3(.04), alb, B.y), dif = alb * (1. - B.y) / 3.14159 * k;
-  float rg = clamp(B.x + (1. - a) * .35 + (tx.a - .5) * .18 * (1. - B.y), mix(.34, .12, B.y), 1.); { vec3 q1 = dFdx(m), q2 = dFdy(m); rg = min(1., sqrt(rg * rg + min(.3, 1.2 * (dot(q1, q1) + dot(q2, q2))))); } float ar = rg * rg; vec3 h = normalize(l + v); float nv = max(dot(m, v), .04);
+  float rg = clamp(rug + (1. - a) * .35 + (tx.a - .5) * .18 * (1. - B.y), mix(.34, .12, B.y), 1.); { vec3 q1 = dFdx(m), q2 = dFdy(m); rg = min(1., sqrt(rg * rg + min(.3, 1.2 * (dot(q1, q1) + dot(q2, q2))))); } float ar = rg * rg; vec3 h = normalize(l + v); float nv = max(dot(m, v), .04);
   float nh = max(dot(m, h), 0.), vh = max(dot(v, h), 0.), g = 1. / mix(4. * nl * nv, 2., .5 * ar + .25);
   vec3 F = F0 + (1. - F0) * pow(1. - vh, 5.);
   vec3 sp = F * ggx(nh, ar) * min(g, 6.) * nl * min(a / nl0, 3.);
   vec3 f = dif + min(sp, mix(vec3(.6), vec3(12.), B.y));
   /* cire : la lumière traverse */
-  f += K.z * alb * .12;
+  f += max(K.z, 0.) * alb * .12;
   vec3 e0 = E0 * f, e1 = E1 * f, e2 = E2 * f;
   if (uEnv > 0.){
     vec3 r = reflect(-v, m);
     /* le reflet part du bon endroit : on recoupe la boîte de la pièce (parallaxe corrigée) */
     vec3 q1 = (uBMax - vP) / r, q2 = (uBMin - vP) / r, q = max(q1, q2); float t = min(min(q.x, q.y), q.z); vec3 rr = vP + r * max(t, 0.) - uBCentre;
-    float rgb2 = B.x; vec3 env = textureLod(uCube, rr, rgb2 * uLodM).rgb;
+    float rgb2 = rug; vec3 env = textureLod(uCube, rr, rgb2 * uLodM).rgb;
     vec4 c0 = vec4(-1., -.0275, -.572, .022), c1 = vec4(1., .0425, 1.04, -.04), rq = rgb2 * c0 + c1; float a4 = min(rq.x * rq.x, exp2(-9.28 * nv)) * rq.x + rq.y; vec2 ab = vec2(-1.04, 1.04) * a4 + rq.zw;
     float et = dot(E0 + E1 + E2, vec3(.3, .55, .15)), oc = clamp(sqrt(et / uEMoy), 0., 1.);
     vec3 s = env * (F0 * ab.x + ab.y) * oc * uEnv, p = vec3(dot(E0, vec3(1.)), dot(E1, vec3(1.)), dot(E2, vec3(1.))) + 1e-5; p /= p.x + p.y + p.z;
@@ -89,7 +111,7 @@ ${volume ? `
 }`;
 
   /* une flamme de bougie : face à la caméra, debout ; uF = position et hauteur ; iB = graine, force */
-  const VS_FL = TETE + `uniform mat4 uVP; uniform vec3 uOeil; uniform float uHalo; uniform vec4 uFl[32]; uniform vec4 uFc[32]; out vec2 q; flat out vec4 fc;
+  const VS_FL = TETE + `uniform mat4 uVP; uniform vec3 uOeil; uniform float uHalo; uniform vec4 uFl[${MAX.flammes}]; uniform vec4 uFc[${MAX.flammes}]; out vec2 q; flat out vec4 fc;
 void main(){ vec4 f = uFl[gl_InstanceID]; fc = uFc[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); vec3 z = normalize(uOeil - f.xyz), x = normalize(cross(vec3(0., 0., 1.), z)), y = uHalo > .5 ? cross(z, x) : vec3(0., 0., 1.);
   if (uHalo > .5){ q = c * 2. - 1.; vec3 p = f.xyz + vec3(0., 0., f.w * .45) + (x * q.x + y * q.y) * f.w * 5.; gl_Position = uVP * vec4(p, 1.); }
   else { q = vec2((c.x * 2. - 1.) * .5, c.y * 1.2 - .08); vec3 p = f.xyz + (x * q.x + y * q.y) * f.w + z * f.w * .12; gl_Position = uVP * vec4(p, 1.); } }`;
@@ -108,6 +130,13 @@ void main(){
   vec3 bl = vec3(.12, .3, 1.) * smoothstep(1.15, .5, d) * smoothstep(.2, .02, y) * smoothstep(-.06, .02, y) * 1.6;
   float me = smoothstep(.022, .012, abs(q.x)) * smoothstep(.16, .12, q.y);
   o = vec4((col * lu * mix(.12, 1., smoothstep(.02, .22, y)) + bl) * (1. - me * .8) * fc.y, clamp(c * .5, 0., 1.)); }`;
+
+  /* nappes de brume : de grands voiles couchés qui dérivent, redessinés à chaque image par-dessus la scène posée */
+  const VS_NA = TETE + `uniform mat4 uVP; uniform vec4 uNa[12]; uniform float uT; out vec2 q; out vec3 p; flat out float g;
+void main(){ vec4 n = uNa[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; g = float(gl_InstanceID); q = c; float a = uT * .021 + g * 1.7; p = n.xyz + vec3(c * n.w, 0.) + vec3(sin(a) * 1.6, cos(a * .8) * 1.2, .06 * sin(a * 2.3)); gl_Position = uVP * vec4(p, 1.); }`;
+  const FS_NA = TETE + `in vec2 q; in vec3 p; flat in float g; uniform float uT; uniform vec4 uTeinte; uniform vec3 uOeil; out vec4 o;
+float b2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+void main(){ float r = length(q); if (r > 1.) discard; vec2 u = p.xy * .55 + vec2(uT * .035, -uT * .02) + g * 7.3; float n = b2(u) * .5 + b2(u * 2.1 + uT * .03) * .28 + b2(u * 4.3 - uT * .04) * .15 + b2(u * 9.) * .07; float ras = clamp(abs(normalize(uOeil - p).z) * 3., .0, 1.); float a = smoothstep(1., .25, r) * smoothstep(.36, .80, n) * uTeinte.w * ras; o = vec4(uTeinte.rgb * a, a); }`;
 
   const FS_ASS = `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uG0, uG1, uG2; uniform vec3 uPoids;
@@ -132,6 +161,8 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
 
   /* ── le foyer : une seule toile et un seul contexte pour toutes les pièces ; il garde textures, nuanceurs et cibles.
      Les pièces quittées restent sur la carte graphique tant qu'il y a de la place (deux), puis leur lumière est mise en boîte. ── */
+  /* direction et rayon apparent de la Lune, communs aux fenêtres (une scène peut donner la sienne) */
+  const LUNE = (() => { const a = -14.5 * Math.PI / 180, e = 8.6 * Math.PI / 180; return [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e), 0.034]; })();
   let foyer = null;
   const GARDEES = 2;
   function allumerFoyer() {
@@ -147,12 +178,13 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     if (F0.tex) return F0.tex;
     return (F0.tex = (async () => {
       const C = F0.C, gl = C.gl, gen = F0.generation, P = F0.P, n = m3.COUCHES.length;
-      const im = await Promise.all(m3.COUCHES.map((nom) => (nom === 'uni' ? null : nom === 'nuit' ? m3.nuit(1024) : N.image('au-tx-' + nom)))); if (gen !== F0.generation) throw new Error('contexte changé');
+      const im = await Promise.all(m3.COUCHES.map((nom) => (nom === 'uni' ? null : nom === 'nuit' ? N.image('au-nuit') : N.image('au-tx-' + nom)))), il = await N.image('au-lune'); if (gen !== F0.generation) throw new Error('contexte changé');
       P.v = C.programme(VS(1), FS(1, 0), 'volumes'); P.p = C.programme(VS(0), FS(0, 0), 'plaques'); P.vg = C.programme(VS(1), FS(1, 1), 'volumes groupes'); P.pg = C.programme(VS(0), FS(0, 1), 'plaques groupes');
-      P.fl = C.programme(VS_FL, FS_FL, 'flammes'); P.ass = C.programme(null, FS_ASS, 'dosage'); P.fin = C.programme(null, FS_FIN(), 'image finale');
+      P.fl = C.programme(VS_FL, FS_FL, 'flammes'); P.na = C.programme(VS_NA, FS_NA, 'nappes'); P.ass = C.programme(null, FS_ASS, 'dosage'); P.fin = C.programme(null, FS_FIN(), 'image finale');
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.SRGB8_ALPHA8, 1024, 1024, n);
       im.forEach((x, i) => { if (x && (x.naturalWidth || x.width) === 1024) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, x); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(1024 * 1024 * 4).fill(255)); });
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (C._an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, C._an.TEXTURE_MAX_ANISOTROPY_EXT, C.caps.aniso);
+      F0.lune = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, F0.lune); if (il) gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, il); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([160, 160, 150, 255])); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
       return t;
     })());
   }
@@ -182,12 +214,12 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     /* mettre la pièce sur la carte graphique : formes, puis lumière (mémoire de la visite, boîte livrée, ou calcul) */
     I.charger = () => charge || (charge = monter().catch((e) => { if (!I.detruit && !C.perdu) console.error(e); }).then(() => { charge = null; }));
     async function monter() {
-      const h0 = performance.now(); tex.a = await equiper(F0); const lu = N.image('au-cuit-' + I.id); if (I.detruit || C.perdu) return; P = F0.P; const h1 = performance.now();
-      const etatS = S && { m: S.matrices, a: S.ames }; const B = m3.Maillage(); I.scene = o.batir(B); const h2 = performance.now(); S = B.finir(); const h3 = performance.now();
+      const h0 = performance.now(); tex.a = await equiper(F0); const lu = N.image('au-cuit-' + I.id), fond = o.fond ? await N.image(o.fond) : null; if (I.detruit || C.perdu) return; P = F0.P; const h1 = performance.now();
+      const etatS = S && { m: S.matrices, a: S.ames }; const B = m3.Maillage(); I.scene = o.batir(B); const h2 = performance.now(); S = B.finir(); verifierLimites(I.id, S, I.scene); const h3 = performance.now();
       S.matrices = new Float32Array(256); for (let i = 0; i < 16; i++) S.matrices.set(X.un(), i * 16); S.ames = I.scene.ames ? I.scene.ames.slice() : [0, 0, 0, 0]; S.amesK = I.scene.amesK || 1; S.amesN = I.scene.amesN == null ? 1 : I.scene.amesN;
       if (etatS) S.matrices.set(etatS.m); I.S = S; if (I.scene.placer) I.scene.placer(I);
-      const sc = I.scene, tb = o.tableau ? o.tableau() : null; tex.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex.t);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); if (tb) gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, tb); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      const sc = I.scene, tb = fond || (o.tableau ? o.tableau() : null); tex.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex.t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !fond); if (tb) gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, tb); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (C._an) gl.texParameterf(gl.TEXTURE_2D, C._an.TEXTURE_MAX_ANISOTROPY_EXT, C.caps.aniso);
       const vv = monterVao(S.vol), pp = monterVao(S.pla), nb = (m, q) => (m[q] || m.idxOmbre).length; vao = { v: vv.idx, p: pp.idx, vv, pp }; nIdx = { v: S.vol.idx.length, p: S.pla.idx.length };
       const no = [nb(S.pla, 'idxOmbre'), nb(S.vol, 'idxOmbre'), nb(S.pla, 'idxRebond'), nb(S.vol, 'idxRebond')];
@@ -206,16 +238,26 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     /* la signature dit si une boîte de lumière correspond à ces formes, à ces lampes et à ces réglages */
     const signature = I.signature = () => { let s = 0; const q = S.vol.pos, r = S.pla.pos; for (let i = 0; i < q.length; i += 7) s = (s * 31 + Math.round(q[i] * 500)) | 0; for (const v of r) s = (s * 31 + Math.round(v * 500)) | 0; for (const v of S.ames) s = (s * 31 + Math.round(v * 1000)) | 0; for (const l of I.scene.lumieres) for (const v of [...l.couleur, ...(l.o || l.pts.flat())]) s = (s * 31 + Math.round(v * 200)) | 0; return S.H + '-' + S.nVol + '-' + (s >>> 0).toString(36); };
     function ouvrir(source) {
-      const sc = I.scene; cuite.decoder(source, !!sc.mobile); if (sc.mobile) cuite.depuisRebonds(sc.lumieres); else cuite.toutPret(sc.lumieres); eMoy = sc.eMoy || 1;
+      const sc = I.scene; cuite.decoder(source); cuite.toutPret(sc.lumieres); if (sc.mobile) cuite.separer(); eMoy = sc.eMoy || 1;
     }
     function relancer() { if (!cuite) return; cuite.demarrer(I.scene.lumieres, { rebonds: I.scene.rebonds }); I.boite = null; cubeFait = false; eMoy = I.scene.eMoy || 1; I.sale(); }
     I.relancer = relancer;
+    /* lampes ou formes changées à la main : la lumière directe est refaite tout de suite, avec tous ses points ; les rebonds gardés
+       (faibles et diffus) restent ceux d'avant. Pas de noir, pas d'attente. */
+    I.changer = () => { if (!cuite) return; if (I.scene.mobile && cuite.finie) { cuite.sources(I.scene.lumieres); cuite.relumiere(48); I.boite = null; cubeFait = false; I.sale(); } else relancer(); };
     /* garder la lumière calculée le temps de la visite */
-    I.mettreEnBoite = () => { if (!cuite || !cuite.finie || C.perdu) return null; return (I.boite = { signe: signature(), d: cuite.coder(!!I.scene.mobile), L: S.L, H: S.H }); };
-    I.oublier = () => { I.pret = false; cuite = I.cuite = null; cube = null; tampons = []; ci = null; TI = null; W = H = 0; };
-    I.decharger = () => { if (!I.pret) return; if (!I.boite) I.mettreEnBoite(); if (cuite) cuite.detruire(); for (const v of [...Object.values(vao.vv), ...Object.values(vao.pp)]) gl.deleteVertexArray(v); tampons.forEach((b) => gl.deleteBuffer(b)); if (!tex.prete) gl.deleteTexture(tex.t); tex.prete = false; if (cube) { gl.deleteTexture(cube.t); gl.deleteFramebuffer(cube.f); gl.deleteRenderbuffer(cube.r); } F0.pieces = F0.pieces.filter((p) => p !== I); I.oublier(); };
+    I.mettreEnBoite = () => { if (!cuite || !cuite.finie || C.perdu) return null; return (I.boite = { signe: signature(), d: cuite.coder(), L: S.L, H: S.H }); };
+    I.oublier = () => { I.pret = false; cuite = I.cuite = null; cube = null; matT = null; mm = null; tampons = []; ci = null; TI = null; W = H = 0; };
+    I.decharger = () => { if (!I.pret) return; if (!I.boite) I.mettreEnBoite(); if (cuite) cuite.detruire(); for (const v of [...Object.values(vao.vv), ...Object.values(vao.pp)]) gl.deleteVertexArray(v); tampons.forEach((b) => gl.deleteBuffer(b)); if (!tex.prete) gl.deleteTexture(tex.t); tex.prete = false; if (cube) { gl.deleteTexture(cube.t); gl.deleteFramebuffer(cube.f); gl.deleteRenderbuffer(cube.r); } if (matT) gl.deleteTexture(matT); F0.pieces = F0.pieces.filter((p) => p !== I); I.oublier(); };
 
-    const mats = () => { const a = new Float32Array(NM * 4), b = new Float32Array(NM * 4), c = new Float32Array(NM * 4); m3.MATIERES.forEach((m, i) => { const t = (o.matieres && o.matieres[m.nom] && Object.assign({}, m, o.matieres[m.nom])) || m; a.set([...t.teinte, t.couche === 'tableau' ? 99 : m3.COUCHES.indexOf(t.couche)], i * 4); b.set([t.rug, t.metal, t.relief, 1 / t.taille], i * 4); c.set([t.emission * (t.lueur || 1), t.uniforme * (I.eclatTableau || 1), t.cire || 0, t.vitre || 0], i * 4); }); return { uMa: a, uMb: b, uMc: c, uSt: new Float32Array(24).map((_, i) => { const k = MESURES[m3.COUCHES[i >> 1]]; return k ? k[1 + (i & 1)] : 0; }) }; };
+    /* la planche des matières : quatre valeurs par matière, refaite quand la pièce change les siennes */
+    let matT = null; const mats = () => {
+      const n = m3.MATIERES.length, d = new Float32Array(n * 16);
+      m3.MATIERES.forEach((m, i) => { const t = (o.matieres && o.matieres[m.nom] && Object.assign({}, m, o.matieres[m.nom])) || m, tb = t.couche === 'tableau', k = (!tb && MESURES[t.couche]) || [0, 0, 0]; d.set([...t.teinte, tb ? 99 : m3.COUCHES.indexOf(t.couche), t.rug, t.metal, t.relief, 1 / t.taille, t.emission * (t.lueur || 1), t.uniforme * (I.eclatTableau || 1), t.neige ? -t.neige : t.cire || 0, t.vitre || 0, k[1], k[2], 0, 0], i * 16); });
+      if (!matT) matT = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, matT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, n, 0, gl.RGBA, gl.FLOAT, d);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      return n;
+    };
     let mm = null; I.majMatieres = () => { mm = null; I.sale(); };
 
     /* ── cibles (au foyer) ── */
@@ -257,7 +299,7 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     }
 
     function dessiner(VP, oeil, groupes, env) {
-      mm = mm || mats(); const sc = I.scene, u = Object.assign({ uVP: VP, uOeil: oeil, uPoids: I.poids, uBMin: sc.boite[0], uBMax: sc.boite[1], uBCentre: sc.centre, uEnv: env ? (sc.env || 1) : 0, uEMoy: eMoy, uAlla: I.alla || [0, 0, 0, -1], uTable: sc.miroir ? sc.miroir.table : [0, 0, 0], uMir: sc.miroir ? m3.MAT[sc.miroir.mat] : -1, uBete: I.bete || [0, 0, 0, 0], uFeu: sc.miroir ? sc.miroir.feuille : [0, 0, 1, 1], uFeuLm: sc.miroir ? sc.miroir.lm : [0, 0, 0, 0], uFeuT: sc.miroir ? m3.MATIERES[m3.MAT[sc.miroir.feuilleMat]].teinte : [1, 1, 1], uBrume: sc.brume || [0, 0, 0, 0], uBrumeZ: sc.brumeZ || [0, 0], uLodM: 6.5 + Math.log2((sc.cube || 128) / 128), uObj: S.matrices, uAmes: S.ames, uAmesK: S.amesK, uAmesN: S.amesN, uL0: cuite.A.t[0], uL1: cuite.A.t[1], uL2: cuite.A.t[2], uL3: cuite.A.t[3], uTx: tex.a, uTab: tex.t }, mm);
+      if (mm !== m3.MATIERES.length) mm = mats(); const sc = I.scene, u = { uVP: VP, uMat: matT, uOeil: oeil, uPoids: I.poids, uBMin: sc.boite[0], uBMax: sc.boite[1], uBCentre: sc.centre, uEnv: env ? (sc.env || 1) : 0, uEMoy: eMoy, uAlla: I.alla || [0, 0, 0, -1], uLune: F0.lune, uLuneD: sc.lune || LUNE, uTable: sc.miroir ? sc.miroir.table : [0, 0, 0], uMir: sc.miroir ? m3.MAT[sc.miroir.mat] : -1, uBete: I.bete || [0, 0, 0, 0], uFeu: sc.miroir ? sc.miroir.feuille : [0, 0, 1, 1], uFeuLm: sc.miroir ? sc.miroir.lm : [0, 0, 0, 0], uFeuT: sc.miroir ? m3.MATIERES[m3.MAT[sc.miroir.feuilleMat]].teinte : [1, 1, 1], uBrume: sc.brume || [0, 0, 0, 0], uBrumeZ: sc.brumeZ || [0, 0], uLodM: 6.5 + Math.log2((sc.cube || 128) / 128), uObj: S.matrices, uAmes: S.ames, uAmesK: S.amesK, uAmesN: S.amesN, uL0: cuite.A.t[0], uL1: cuite.A.t[1], uL2: cuite.A.t[2], uL3: cuite.A.t[3], uTx: tex.a, uTab: tex.t };
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); if (sc.dos) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
       for (const k of ['p', 'v']) {
         const p = P[k + (groupes ? 'g' : '')]; C.utiliser(p, u);
@@ -269,12 +311,17 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     function cubeNoir() { if (!F0.noir) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); for (let i = 0; i < 6; i++) gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.NEAREST); F0.noir = t; } return F0.noir; }
     function flammes(VP, oeil, t, halo) {
       const fl = I.scene.flammes; if (!fl || !fl.length) return;
-      const a = new Float32Array(128), b = new Float32Array(128); let n = 0;
-      for (const f of fl) { if (n >= 32) break; if (f.eteinte || f.vie === 0) continue; a.set([f.p[0], f.p[1], f.p[2], f.h || 0.055], n * 4); b.set([f.graine || n * 1.37, (f.f || 1) * (f.vie == null ? 1 : f.vie), fige ? 0 : 1, 0], n * 4); n++; }
+      const a = new Float32Array(MAX.flammes * 4), b = new Float32Array(MAX.flammes * 4); let n = 0;
+      for (const f of fl) { if (n >= MAX.flammes) break; if (f.eteinte || f.vie === 0) continue; a.set([f.p[0], f.p[1], f.p[2], f.h || 0.055], n * 4); b.set([f.graine || n * 1.37, (f.f || 1) * (f.vie == null ? 1 : f.vie), fige ? 0 : 1, 0], n * 4); n++; }
       gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       C.utiliser(P.fl, { uVP: VP, uOeil: oeil, uHalo: 0, uT: t, uFl: a, uFc: b }); gl.bindVertexArray(C._vide || (C._vide = gl.createVertexArray())); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       if (halo) { gl.uniform1f(P.fl.u.uHalo, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
       gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
+    }
+    function nappes(VP, oeil, t) {
+      const na = I.scene.nappes; if (!na) return; const a = new Float32Array(48); na.liste.forEach((n, i) => a.set(n, i * 4));
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); C.utiliser(P.na, { uVP: VP, uT: t, uTeinte: na.teinte, uOeil: oeil, uNa: a });
+      gl.bindVertexArray(C._vide || (C._vide = gl.createVertexArray())); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, na.liste.length); gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.depthMask(true);
     }
     /* reflets : la pièce vue de son centre, floutée par paliers */
     function faireCube() {
@@ -292,6 +339,12 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
     I.sale = () => { sale = true; };
+    /* temps réellement écoulé depuis l'image précédente : la coquille borne le sien à un dixième de seconde, et une carte lente ferait
+       durer trois fois plus longtemps chaque vol. Au-delà de trois secondes (onglet caché, pause), on reprend son pas. */
+    let tPrec = null; I.pas = (t, dt) => { const d = tPrec == null ? -1 : t - tPrec; tPrec = t; return dt === 0 ? 0 : d > 0 && d < 3 ? Math.min(0.5, d) : dt; };
+    /* ouverture longue : on le dit, au lieu de laisser un écran muet */
+    let dit = null, t0Att = 0; function attendre() { const m = performance.now(); if (!t0Att) t0Att = m; if (dit || m - t0Att < 450) return; dit = document.createElement('div'); dit.setAttribute('role', 'status'); dit.className = 'au-seul'; dit.textContent = 'On allume les lampes…'; dit.style.cssText = "position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);padding:10px 20px;border-radius:22px;background:rgba(24,14,9,.82);border:1px solid rgba(226,186,116,.6);color:#f6e8cc;font:italic 17px 'Voyages Serif',Georgia,serif;pointer-events:none;white-space:nowrap"; hote.appendChild(dit); }
+    const pretEnfin = () => { t0Att = 0; if (dit) { dit.remove(); dit = null; } };
     I.fige = (x) => { fige = x; };
     I.taille = function (l, h, dpr) { dims = [l, h, dpr || 1, dims[3] || 1]; if (I.pret && F0.moi === I) cibles(); };
     if (ctx.qualite.ecouter) ctx.qualite.ecouter(() => { if (I.pret && F0.moi === I) cibles(); });
@@ -307,9 +360,9 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     I.part = [0, 0, 0]; I.rallumer = () => { allume = 0; I._allumee = false; };
     /* renvoie faux si rien n'est encore visible */
     I.image = function (t, dt) {
-      prendre(); if (C.perdu) return false; if (!I.pret) { I.charger(); return false; } if (!cam) return false; if (!ci || ci !== F0.ci) cibles();
+      prendre(); if (C.perdu) return false; if (!I.pret) { attendre(); I.charger(); return false; } if (t0Att) pretEnfin(); if (!cam) return false; if (!ci || ci !== F0.ci) cibles();
       const debut = performance.now();
-      if (!cuite.finie) { const av = cuite.faits, fini = I.parImage ? cuite.avancer(I.parImage) : cuite.auRythme(12); if (cuite.faits !== av || fini) sale = true; if (fini) faireCube(); else if (!cubeFait && cuite.faits > cuite.total * 0.3) faireCube(); } else if (!cubeFait) faireCube();
+      if (!cuite.finie) { const av = cuite.faits, fini = I.parImage ? cuite.avancer(I.parImage) : cuite.auRythme(12); if (cuite.faits !== av || fini) sale = true; if (fini) faireCube(); else if (!cubeFait && cuite.faits > cuite.total * 0.3) faireCube(); } else { if (!cubeFait) faireCube(); /* pièces mobiles : les rebonds se séparent de la lumière directe en coulisse, pendant qu'on regarde */ if (cuite.aSeparer) { if (I.parImage) cuite.separerTout(); else cuite.separerUnPeu(8); } }
       allumer(dt);
       const ms = fige ? 0 : t; const nz = (x) => { const i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f), h = (k) => { const v = Math.sin(k * 127.1) * 43758.5; return v - Math.floor(v); }; return h(i) * (1 - s) + h(i + 1) * s - 0.5; };
       if (sale) { acc = 0; sale = false; mvt = 1; } else mvt = 0;
@@ -329,7 +382,7 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
         gl.bindFramebuffer(gl.FRAMEBUFFER, ci.fm); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); dessiner(VP, cam.oeil, false, cubeFait);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ci.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, ci.fs); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       } else C.passe(P.ass, { _type: 'cible', f: ci.fs, w: W, h: H }, { uG0: ci.tg[0], uG1: ci.tg[1], uG2: ci.tg[2], uPoids: I.poids });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ci.fs); gl.viewport(0, 0, W, H); flammes(VP, cam.oeil, ms, true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ci.fs); gl.viewport(0, 0, W, H); nappes(VP, cam.oeil, ms); flammes(VP, cam.oeil, ms, true);
       const hb = TI.halo({ _type: 'cible', t: ci.ts, w: W, h: H }, {});
       C.passe(P.fin, null, { uS: ci.ts, uB: hb, uExpo: I.expo * (I.scene.expo || 1), uHalo: I.halo / 6, uT: fige ? 0 : t, uVig: I.vignette, uSat: I.sat, uFondu: I.fondu == null ? 1 : I.fondu });
       I.dureeCpu = performance.now() - debut; return true;
@@ -362,7 +415,7 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
       for (let i = 0; i < NACC + 2; i++) { sale = false; I.image(dernier > 0 ? dernier + 0.001 : 0, 0); }
       const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(canvas, 0, 0); I._photo = false; F0.W = 0; cibles(); I.image(0, 0); return c;
     };
-    I.detruire = function () { I.detruit = true; if (I.pret) { I.boite = I.boite || {}; I.decharger(); } if (canvas.parentNode === hote) canvas.remove(); if (F0.moi === I) F0.moi = null; };
+    I.detruire = function () { I.detruit = true; pretEnfin(); if (I.pret) { I.boite = I.boite || {}; I.decharger(); } if (canvas.parentNode === hote) canvas.remove(); if (F0.moi === I) F0.moi = null; };
     F0.moi = I; prendre(); I.charger();
     return I;
   };

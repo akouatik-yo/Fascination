@@ -63,9 +63,9 @@
         suivre() {
           if (!actif || !ac) return;
           const m = performance.now(); if (m - dernier < 120) return; dernier = m;
-          for (const nom in couches) { const c = cibles[nom], v = c && m - c.t < 600 ? c.f * NAPPES[nom].g : 0; couches[nom].gain.setTargetAtTime(v, ac.currentTime, 0.6); }
+          for (const nom in couches) { const c = cibles[nom], v = c && m - c.t < 1600 ? c.f * NAPPES[nom].g : 0; couches[nom].gain.setTargetAtTime(v, ac.currentTime, 0.6); }
           const o = cibles.oiseaux;
-          if (o && m - o.t < 600 && o.f > 0 && m > prochainOiseau) { prochainOiseau = m + 700 + Math.random() * 3500 / (o.f + 0.1); S.jouer('oiseau', { force: o.f, hauteur: Math.random(), pan: Math.random() * 1.6 - 0.8 }); }
+          if (o && m - o.t < 1600 && o.f > 0 && m > prochainOiseau) { prochainOiseau = m + 700 + Math.random() * 3500 / (o.f + 0.1); S.jouer('oiseau', { force: o.f, hauteur: Math.random(), pan: Math.random() * 1.6 - 0.8 }); }
         }
       };
       return S;

@@ -92,18 +92,25 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
       entrer(i) { regler(i, 'vue', 'plongee'); },
       jouer(i, t, s) { if (t > 18) unefois(s, 'coupe', () => regler(i, 'vue', 'coupe')); },
       legendes: [[2, 'On plonge sous l’île', 'Une dizaine de mètres sous la surface'], [20, 'L’île, coupée en deux', 'Les conduits mènent la roche fondue vers le haut']] },
-    { id: 'terre', acte: 'II', banc: 'terre', matiere: 'fissure', duree: 92,
+    { id: 'terre', acte: 'II', banc: 'terre', matiere: 'fissure', duree: 86,
       entrer(i) { i.appliquer('ouverture'); regler(i, 'ouverture', 0); },
       jouer(i, t) { regler(i, 'ouverture', Math.round(72 * D(4, 30, t))); },
       rattraper(i, t) { regler(i, 'ouverture', Math.round(72 * D(4, 30, t))); },
       legendes: [[3, 'La Terre s’ouvre', '6 371 kilomètres jusqu’au centre'], [32, 'La roche est solide, et pourtant elle coule', 'Une seconde ici : des millions d’années'], [64, 'D’où vient la chaleur d’une île', 'De grandes colonnes montent du fond']] },
-    { id: 'casserole', acte: 'III', banc: 'casserole', matiere: 'panache', duree: 108,
+    { id: 'casserole', acte: 'III', banc: 'casserole', matiere: 'panache', duree: 96,
       entrer(i) { i.appliquer('ouverture'); regler(i, 'vue', 'table'); },
-      jouer(i, t, s) { if (t > 62) unefois(s, 'coupe', () => regler(i, 'vue', 'coupe')); },
-      legendes: [[3, 'La même chaleur, dans une casserole', 'Vingt centimètres · quelques secondes'], [28, 'L’étoile se laisse porter', 'L’eau chaude monte, s’étale, redescend'], [66, 'Le courant, coupé en deux', 'Ce qui met une seconde ici en met des millions sous nos pieds']] },
-    { id: 'orgues', acte: 'IV', banc: 'orgues', matiere: 'fissure', duree: 62,
-      entrer(i) { const p = i.prereglages(); if (p.length) i.appliquer(p[0].id); },
-      legendes: [[3, 'La lave refroidit et se fend', 'Des colonnes de quelques dizaines de centimètres de large']] },
+      jouer(i, t, s) { if (t > 56) unefois(s, 'coupe', () => regler(i, 'vue', 'coupe')); },
+      legendes: [[3, 'La même chaleur, dans une casserole', 'Vingt centimètres · quelques secondes'], [28, 'L’étoile se laisse porter', 'L’eau chaude monte, s’étale, redescend'], [60, 'Le courant, coupé en deux', 'Ce qui met une seconde ici en met des millions sous nos pieds']] },
+    { id: 'orgues', acte: 'IV', banc: 'orgues', matiere: 'fissure', duree: 72,
+      /* la coulée se fend par le haut et par le bas, puis la mer la dégage */
+      entrer(i) { i.appliquer('naissance'); regler(i, 'age', 0.06); },
+      age: (t) => (t < 4 ? 0.06 : t < 36 ? 0.06 + 0.94 * D(4, 36, t) : 1 + D(38, 58, t)),
+      jouer(i, t, s) {
+        if (t <= 60) regler(i, 'age', +this.age(t).toFixed(3));
+        else unefois(s, 'falaise', () => i.appliquer('falaise'));
+      },
+      rattraper(i, t) { this.jouer(i, t, {}); },
+      legendes: [[3, 'La lave refroidit et se fend', 'Une coulée de 25 mètres · des années'], [24, 'Les fissures suivent le froid', 'Des colonnes d’un mètre et demi de large'], [40, 'La mer dégage la falaise', 'Des milliers d’années'], [58, 'Le palais des orgues', 'Des colonnes par milliers']] },
     { id: 'vieillir', acte: 'V', banc: 'temps', matiere: 'ecume', duree: 162,
       entrer(i) { i.appliquer('noire'); },
       age: (t) => (t < 18 ? 0 : t < 55 ? 0.75 * D(18, 55, t) : t < 95 ? 0.75 + 0.65 * D(60, 92, t) : 1.4 + 3.1 * D(98, 148, t)),
@@ -124,7 +131,8 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
       legendes: [[3, 'On s’élève', 'Des dizaines de kilomètres'], [30, 'D’autres îles, en file', 'La plus jeune au-dessus de la source, les vieilles au loin'], [56, 'Le chemin de la plaque', 'Quelques centimètres par an, pendant des millions d’années']],
       quitter(i) { if (i.survol) i.survol(null); } },
     { id: 'retour', acte: 'VI', banc: 'ile', matiere: 'nuit', duree: 30, finNoire: true,
-      entrer(i) { i.appliquer('naissance'); },
+      entrer(i) { i.appliquer('naissance'); regler(i, 'alim', 0); },       // la source se tait : la mer reste noire
+      quitter(i) { i.appliquer('naissance'); },
       legendes: [[4, 'La mer noire', 'Quelque part, une autre île commence']] }
   ];
 
@@ -171,7 +179,9 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
       if (cle !== montree) { montree = cle; if (l) { lTitre.textContent = l[1]; lEchelle.textContent = l[2]; } leg.classList.toggle('visible', !!l); }
     }
 
-    V = window.VOYAGE.creer({
+    /* l'horloge du spectacle est celle de la brique voyage : temps réel, à une demi-seconde par image au plus (donc juste
+       dès deux images par seconde). Les légendes et les voiles se calent sur elle. */
+    const options = {
       ecrin: app.E, nom: 'Le grand voyage des îles', boucle: false, vitesse: o.vitesse || 1,
       tableaux: () => parties.map((p) => ({ id: p.id, titre: '', etat: { p: p.id }, fondu: 0, maintien: p.duree, style: 'velours' })),
       appliquer(_, info) {
@@ -184,7 +194,8 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
         legende(p);
       },
       surFin() { fermer(); }
-    });
+    };
+    V = window.VOYAGE.creer(options);
     function fermer() {
       if (!enCours) return false;
       enCours = null; IL.spectacle.enCours = false;

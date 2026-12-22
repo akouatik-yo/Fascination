@@ -45,7 +45,7 @@
     for (const s of [-1, 1]) B.tube(Array.from({ length: 18 }, (_, i) => { const a = -PI / 2 + s * i / 17 * 0.62; return [0.279 * Math.cos(a), 0.004, ZM + 0.357 * Math.sin(a)]; }), (t) => 0.0085 - 0.003 * t, 8);
     const mq = m3.masque(); B.mat('moulage'); B.avec(X.repere([0, 0.035, ZM], [K, 0, 0], [0, K, 0], [0, 0, K]), () => B.poser(mq)); B.objet(0);
     /* bougies, sur la marche basse */
-    B.pas(0.05); const bz2 = []; for (const [x, y, h] of [[-0.25, -0.53, 0.10], [-0.35, -0.44, 0.16], [0.31, -0.50, 0.12]]) { B.objet(2 + bz2.length); B.avec(X.pos(x, y, -0.28), () => { B.mat('laiton').tour([[0.046, 0], [0.05, 0.005], [0.044, 0.01], [0.022, 0.006], [0.018, 0.018], [0.0155, 0.02, 0]], 22); B.avec(X.pos(0, 0, 0.006), () => bz2.push(F.bougie(B, h, fl, x < 0 ? 0 : 1, { r: 0.0145, fl: 0.06 }))); }); } B.objet(0);
+    B.pas(0.05); const bz2 = []; for (const [x, y, h] of [[-0.25, -0.38, 0.10], [-0.35, -0.29, 0.16], [0.31, -0.35, 0.12]]) { B.objet(2 + bz2.length); B.avec(X.pos(x, y, -0.28), () => { B.mat('laiton').tour([[0.046, 0], [0.05, 0.005], [0.044, 0.01], [0.022, 0.006], [0.018, 0.018], [0.0155, 0.02, 0]], 22); B.avec(X.pos(0, 0, 0.006), () => bz2.push(F.bougie(B, h, fl, x < 0 ? 0 : 1, { r: 0.0145, fl: 0.06 }))); }); } B.objet(0);
     return { flammes: fl, bougies: bz2, boite: [[-L, -4, Z0], [L, 0.1, Z1]], centre: [0, -0.7, 0.35], echelle: 0.5, loin: 7, rebonds: [100, 50], expo: 1.3, eMoy: 1.4, mobile: true, amesN: 0, lumieres: [] };
   }
 
@@ -63,7 +63,7 @@
         sc.flammes.forEach((f) => { f.eteinte = !k; }); sc.lumieres = L;
       }
       function placer() { S = M.S; if (!S) return; S.matrices.set(X.tourZ(angle, [0, YM, 0]), 16); for (let i = 0; i < 3; i++) { S.matrices.set(X.pos(glisse[i], 0, 0), (2 + i) * 16); sc.flammes[i].p = V.add(sc.bougies[i], [glisse[i], 0, 0]); } }
-      const VUES = { face: { oeil: [0, -2.25, ZM + 0.05], cible: [0, 0, ZM + 0.03], tx: 0.235, ty: 0.46 }, profil: { oeil: [-1.72, -0.42, ZM + 0.1], cible: [0, YM - 0.02, ZM + 0.02], tx: 0.21, ty: 0.26 } };
+      const VUES = { face: { oeil: [0, -2.25, ZM + 0.02], cible: [0, 0, 0.29], tx: 0.235, ty: 0.345, droit: 1 }, profil: { oeil: [-1.72, -0.42, ZM + 0.1], cible: [0, YM - 0.02, ZM + 0.02], tx: 0.21, ty: 0.26 } };
       const RG = m3.regard(M, { bornes: { dist: [0.8, 2.9], haut: [-0.55, 0.75], tour: [-1.5, 1.5] } }); RG.poser(VUES.face);
       const G = m3.gestes(hote, { debut() { bal = undefined; },
         /* prendre une bougie : la lumière bouge pour de vrai, et le visage creux semble éclairé à l'envers */
@@ -83,6 +83,7 @@
       const inst = {
         moteur: M, taille: (l, h, d) => M.taille(l, h, d),
         image(t, dt) {
+          dt = M.pas(t, dt);
           RG.image(dt);
           if (S && M.cuite && M.cuite.finie) {
             /* un seul passage lent devant le masque, à l'arrivée */
@@ -93,15 +94,15 @@
           M.image(t, dt); CQ.image(angle);
         },
         reglages: () => [{ cle: 'lum', nom: 'Éclairage', type: 'choix', valeur: lum, options: Object.entries(LUM).map(([id, nom]) => ({ id, nom })), groupe: 'lumière' }],
-        regler(k, v) { if (k === 'lum' && LUM[v]) { lum = v; if (S) { eclairer(); M.relancer(); } } }, prereglages: () => [], appliquer() {},
+        regler(k, v) { if (k === 'lum' && LUM[v]) { lum = v; if (S) { eclairer(); M.changer(); } } }, prereglages: () => [], appliquer() {},
         vues: () => [['face', 'De face'], ['profil', 'Profil et coupe']].map(([id, nom]) => ({ id, nom, actif: vue === id })),
         vue(id) { if (!VUES[id]) return; bal = undefined; vue = id; RG.aller(VUES[id], doux ? 0 : 2); CQ.montrer(id === 'profil'); if (id === 'profil') { revele = true; ctx.emettre('decouvert'); } ctx.emettre('reglages'); },
         actions: () => [{ id: 'tourner', nom: 'Retourner', actif: !!tourne }, { id: 'passer', nom: 'Passer devant' }],
         agir(id) { if (id === 'tourner' && !tourne && S) { bal = undefined; if (doux) { angle += Math.PI; rl(48); } else tourne = { t: 0, de: angle }; revele = true; ctx.emettre('decouvert'); ctx.son.jouer('mecanisme', { force: 0.5 }); } if (id === 'passer') { vue = 'face'; CQ.montrer(false); RG.poser(VUES.face); bal = 0; } },
         reveler(o) { inst.vue(o ? 'profil' : 'face'); }, revele: () => vue === 'profil',
-        recommencer() { angle = Math.PI; tourne = null; lum = 'dessous'; glisse = [0, 0, 0]; if (S) { placer(); eclairer(); M.relancer(); } inst.vue('face'); },
+        recommencer() { angle = Math.PI; tourne = null; lum = 'dessous'; glisse = [0, 0, 0]; if (S) { placer(); eclairer(); M.changer(); } inst.vue('face'); },
         legende: () => (revele ? { titre: 'Le masque creux', texte: 'Tu regardais l’intérieur d’un moulage. Le nez s’enfonce au lieu de sortir. Mais on n’a jamais rencontré de visage creux : le cerveau préfère souvent voir un visage normal, éclairé d’ailleurs, et qui tourne la tête pour te suivre. L’effet dépend des personnes ; de près et avec les deux yeux, il faiblit.' } : null),
-        etat: () => ({ v: 1, angle, lum, glisse, vue: vue === 'libre' ? 'face' : vue }), restaurer(e) { if (!e) return; if (e.angle != null) angle = e.angle; if (LUM[e.lum]) lum = e.lum; if (e.glisse) glisse = e.glisse.slice(); if (S) { placer(); eclairer(); M.relancer(); } if (VUES[e.vue]) { vue = e.vue; RG.poser(VUES[vue]); CQ.montrer(vue === 'profil'); } bal = undefined; },
+        etat: () => ({ v: 1, angle, lum, glisse, vue: vue === 'libre' ? 'face' : vue }), restaurer(e) { if (!e) return; if (e.angle != null) angle = e.angle; if (LUM[e.lum]) lum = e.lum; if (e.glisse) glisse = e.glisse.slice(); if (S) { placer(); eclairer(); M.changer(); } if (VUES[e.vue]) { vue = e.vue; RG.poser(VUES[vue]); CQ.montrer(vue === 'profil'); } bal = undefined; },
         actif() {}, doux(o) { doux = o; M.fige(o); if (o) bal = undefined; }, photo: (l) => M.photo(l), detruire() { G.detruire(); CQ.detruire(); M.detruire(); }
       };
       return inst;

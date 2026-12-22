@@ -10,3 +10,13 @@ Principes repris (aucun code copié) : point chaud fixe et plaque mobile (J. T. 
 récif frangeant, récif-barrière, atoll par enfoncement (C. Darwin, 1842) ; bicubique par quatre lectures
 (C. Sigg et M. Hadwiger, GPU Gems 2, 2005).
 Érosion par les rivières : loi en puissance du débit et de la pente (A. D. Howard, 1994).
+
+Images de la Terre (il-convection-images.js ; détail en tête de ce fichier) :
+  « Blue Marble Next Generation with Topography and Bathymetry », juillet 2004, R. Stöckli, NASA Earth Observatory ;
+  relief « Topography », J. Allen, données GEBCO (British Oceanographic Data Centre).
+  Page : science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry
+  Toutes deux réduites.
+Carte de la Lune (../ciel/lune-carte.js) : d'après la carte de Solar System Scope, CC BY 4.0,
+  solarsystemscope.com/textures ; réduite et passée en niveaux de gris.
+Briques communes employées aussi par le spectacle : regie (états), voyage ; ciel (lune).
+Colonnes de basalte, principes : L. Goehring et S. W. Morris (2005) ; L. Goehring, L. Mahadevan et S. W. Morris (2009).

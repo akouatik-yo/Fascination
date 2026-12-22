@@ -22,6 +22,7 @@
   const AFF_AGE = 520, AFF_MAX = 2900;       // la plaque qui refroidit continue de s'affaisser (m par Ma, puis borne)
   const TAU_ERO = 2.4;                        // érosion diffuse au-dessus de l'eau
   const K_RIV = 0.085;                        // incision des rivières (loi en puissance du débit)
+  const PLUIE = 9, PLUIE_BAS = 600, PLUIE_HAUT = 1800;   // usure accrue des hauts sommets éteints
   const CRETE = 3600;                         // au-delà (m), la plaque plie davantage sous le poids
   const CORAIL = 1400;                        // m par Ma
 
@@ -206,7 +207,9 @@
         const px = m.ox + i * C, pz = m.oz + j * C;
         let alt = altDe(k, px, pz);
         if (alt > -25) {
-          const ret = Math.min(roche[k], Math.max(0, alt + 25) * Math.min(1, eroK * faiblesse(k, px, pz)) + (alt < 40 ? 5.6 : 0));
+          /* les hauts sommets arrêtent les nuages : il y pleut davantage, et ils s'usent plus vite (dès que le volcan s'est tu) */
+          const pluie = alt > PLUIE_BAS ? 1 + PLUIE * N.doux(PLUIE_BAS, PLUIE_HAUT, alt) * N.doux(0.4, 1.4, t - ne[k]) : 1;
+          const ret = Math.min(roche[k], Math.max(0, alt + 25) * Math.min(1, eroK * pluie * faiblesse(k, px, pz)) + (alt < 40 ? 5.6 : 0));
           if (ret > 0) {
             roche[k] -= ret; alt -= ret; m.bilan.erode += ret * c2km;
             const a = br(px / 7, pz / 7) * 12.57, d = 2 + 4 * br2(px / 3 + m.k, pz / 3);

@@ -25,5 +25,20 @@ Contrôles : `node verif-plaque.mjs` ; `node banc.mjs 390x844 <dossier>` après 
   à l'île découpée puis aux récifs en quelques Ma, bien plus vite que dans la nature.
 - L'état contient un point de contrôle du modèle (0,6 à 1 Mo) : reprise immédiate et exacte.
 
+## Coquille et spectacle
+- Au repos, l'image seule. La frise de l'archipel est en bas et se replie (repliée d'office en relief).
+- Au plus quatre mondes ouverts à la fois ; les autres sont refermés, leur état gardé.
+- « Le grand voyage des îles » (il-spectacle.js, environ 12 min) conduit les bancs par appliquer et regler, derrière un
+  voile de matière. Essais : `IL.spectacle.lancer(app).porter(t)` place à la seconde t.
+
+## Vieillissement et repères
+Les hauts sommets éteints s'usent plus vite (pluie d'altitude, règle réglée pour tenir les repères d'Hawaï écrits dans
+`verif-plaque.mjs` : aucun édifice de 4 Ma ou plus au-dessus de 1 600 m). Vers 3 Ma un édifice peut encore atteindre 2 500 m,
+plus haut qu'Oahu au même âge : non borné.
+
+## Cadence
+dt = temps vrai (IL.noyau.ecoule, 0,5 s au plus) ; calculs à pas fixe rattrapés par plusieurs pas plafonnés ; le voyage
+suit la brique voyage (juste dès 2 images par seconde). Un toucher est daté par l'événement (650 ms au plus).
+
 ## Reste à faire
-Spectacle « Le grand voyage des îles » (après l'assemblage), relais `ctx.partage` entre `ile` et `temps`, essai du son à l'oreille.
+Essai sur tablette, son à l'oreille.

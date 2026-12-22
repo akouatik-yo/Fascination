@@ -41,6 +41,7 @@ await p.evaluate(() => __au.aller('vestibule'));
 dire(true, 'entrée ouverte : ' + (await piece()).texte.trim().slice(0, 45));
 await p.evaluate(() => __au.aller('galerie')); await dodo(800); await voir('galerie');
 dire((await piece()).toile, 'la galerie a sa toile');
+dire(await p.evaluate(() => { const b = document.querySelector('.au-inviter'); return !b || !b.getClientRects().length; }), 'le bouton du bal ne reste pas sur les pièces');
 let petits = await p.evaluate(() => [...document.querySelectorAll('.au-bas button, .au-retour')].filter((e) => e.getClientRects().length).filter((e) => { const r = e.getBoundingClientRect(); return r.width < 40 || r.height < 40 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; }).length);
 dire(!petits, 'commandes assez grandes et dans l’écran');
 await doigt('.au-bas button', 'Tableau suivant');

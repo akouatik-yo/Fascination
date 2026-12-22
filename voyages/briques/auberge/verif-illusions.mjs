@@ -20,7 +20,8 @@ await p.goto('file://' + path.join(ICI, 'auberge-autonome.html') + '#galerie');
 await p.waitForTimeout(900);
 /* une peinture à l'huile sèche une seule fois, à l'ouverture : on attend qu'elle soit finie, puis plus rien ne doit changer */
 const attendre = async () => { await p.waitForTimeout(250); await p.waitForFunction(() => AU.huile.sec()); await p.waitForTimeout(80); };
-const aller = async (id) => { await p.evaluate((id) => __au.instance.appliquer(id), id); await attendre(); };
+let souris = 0;      // la coquille s'efface après trente secondes sans geste : on la tient éveillée
+const aller = async (id) => { await p.evaluate((id) => __au.instance.appliquer(id), id); await attendre(); await p.mouse.move(4 + (souris ^= 3), 4); await p.waitForTimeout(60); };
 /* place du tableau à l'écran, en px CSS */
 const cadre = () => p.evaluate(() => { const T = __au.instance.tableau(), c = document.querySelector('.au-toile'), r = c.getBoundingClientRect(), k = c.width / r.width; return { x: r.left + T.rect.x / k, y: r.top + T.rect.y / k, l: T.rect.l / k, h: T.rect.h / k }; });
 const cdp = await p.context().newCDPSession(p);

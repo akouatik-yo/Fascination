@@ -14,7 +14,7 @@
     { id: 'coude', vignette: 'images/arch-coude.webp', nom: 'Le coude', phrase: 'La plaque change de cap en route : la chaîne se plie. Histoire inventée.', script: [[190, 2, 80, 1, 0], [160, 286, 75, 1, 0]] },
     { id: 'retour', vignette: 'images/arch-retour.webp', nom: 'Le demi-tour', phrase: 'La plaque repart en arrière et repasse sur ses propres îles.', script: [[230, 332, 75, 1, 0], [170, 152, 75, 1, 0]] },
     { id: 'caprices', vignette: 'images/arch-caprices.webp', nom: 'La source capricieuse', phrase: 'La source faiblit et s’emballe : des îles de toutes les tailles.', script: [[320, 325, 70, 1.1, 0.9]] },
-    { id: 'engloutis', vignette: 'images/arch-engloutis.webp', nom: 'Les monts engloutis', phrase: 'Une source faible et une plaque rapide : des monts qui n’atteignent presque jamais l’air.', script: [[280, 332, 100, 0.22, 0.3]] }
+    { id: 'engloutis', vignette: 'images/arch-engloutis.webp', nom: 'Les monts noyés', phrase: 'Douze millions d’années et une source faible : les plus vieux ne sont plus que des récifs, sans sommet.', script: [[600, 332, 45, 0.4, 0.3]] }
   ];
 
   IL.bancs.archipel = {
@@ -259,7 +259,7 @@
         try { hote.setPointerCapture(e.pointerId); } catch (_) {}
         if (doigts.size === 2) { const q = [...doigts.values()]; ecart = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); trace = null; }
         else {
-          const [x, y] = pos(e); appui = { x, y, t: performance.now(), bouge: false };
+          const [x, y] = pos(e); appui = { x, y, t: e.timeStamp, bouge: false };
           if (outil === 'tracer' && !(frise && y >= frise.y && x >= frise.x0 && x <= frise.x0 + frise.large)) { ctx.emettre('geste'); trace = [monde(x, y)]; }
         }
         if (doigts.size === 2) appui = null;
@@ -281,7 +281,7 @@
       };
       const fin = (e) => {
         if (!doigts.delete(e.pointerId)) return;
-        if (appui && e.type === 'pointerup' && !appui.bouge && performance.now() - appui.t < 450) { if (!toucherFrise(appui.x, appui.y)) toucher(appui.x, appui.y); }
+        if (appui && e.type === 'pointerup' && !appui.bouge && e.timeStamp - appui.t < 650) { if (!toucherFrise(appui.x, appui.y)) toucher(appui.x, appui.y); }
         appui = null;
         if (!trace) return;
         if (e.type === 'pointerup' && trace.length > 2) {
@@ -365,7 +365,7 @@
           if (!vivant) return;
           T = t;
           if (!pause) {
-            reste = Math.min(reste + dt * rythme / IL.plaque.DT, 3);
+            reste = Math.min(reste + dt * rythme / IL.plaque.DT, 6);   // à pas fixe : on rattrape, plafonné
             if (reste >= 1) { const n = Math.floor(reste); reste -= n; H.pas(n); sale = true; }
           }
           if (sale || !champ) extraire();
@@ -471,7 +471,7 @@
         detruire() {
           vivant = false;
           for (const [n, f] of [['pointerdown', bas], ['pointermove', bouge], ['pointerup', fin], ['pointercancel', fin]]) hote.removeEventListener(n, f);
-          hote.removeEventListener('wheel', roue); carte.detruire(); toile.canvas.remove(); surface.remove(); if (troisD) troisD.detruire(); garde && garde.detacher && garde.detacher();
+          hote.removeEventListener('wheel', roue); if (garde && garde.detruire) garde.detruire(); carte.detruire(); toile.canvas.remove(); surface.remove(); if (troisD) troisD.detruire();
         }
       };
       return api;

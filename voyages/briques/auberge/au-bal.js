@@ -10,44 +10,45 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const doux = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const PORTES = ['voyageurs', 'masque', 'photographe', 'miroir', 'escalier', 'silhouettes', 'oubli', 'atelier'];
-  /* pièces encore à l'ouvrage : leur étape est sautée ; vider la liste quand elles sont rendues */
-  const EN_ATTENTE = ['photographe', 'escalier', 'miroir'];
+  /* une pièce encore à l'ouvrage se met ici : son étape est alors sautée */
+  const EN_ATTENTE = [];
 
   const agir = (i, id) => i.agir && i.agir(id);
   const actif = (i, id) => !!(i.actions && (i.actions().find((a) => a.id === id) || {}).actif);
   const lancerAnnonce = () => { const b = document.querySelector('.au-annonce:not(.au-en-cours) .au-fort'); b && b.click(); };
-  const tableau = (id) => ({ banc: 'galerie', pret: () => !!AU.illusions[id], entree: (i) => { i.appliquer(id); i.reveler(false); } });
+  /* un tableau mouvant a été annoncé au départ du bal : son voile se lève derrière le cadre */
+  const tableau = (id) => ({ banc: 'galerie', pret: () => !!AU.illusions[id], entree: (i) => { i.appliquer(id); lancerAnnonce(); i.reveler(false); } });
 
   /* les étapes : durée en secondes, et les gestes faits à la place du visiteur (secondes après l'ouverture) */
   const ETAPES = [
-    { id: 'soir', titre: 'Le soir tombe', sous: 'Une à une, les fenêtres de l’auberge s’allument', duree: 30, banc: 'vestibule', soir: true },
-    { id: 'entree', titre: 'Le vestibule', sous: 'Ce tableau est immobile. Regarde autour de lui.', duree: 36, banc: 'vestibule',
+    { id: 'soir', titre: 'Le soir tombe', sous: 'Une à une, les fenêtres de l’auberge s’allument', duree: 26, banc: 'vestibule', soir: true },
+    { id: 'entree', titre: 'Le vestibule', sous: 'Ce tableau est immobile. Regarde autour de lui.', duree: 30, banc: 'vestibule',
       entree: (i) => { i.vue('hall'); i.moteur && i.moteur.rallumer && i.moteur.rallumer(); },
-      actes: [[13, (i) => i.vue('tableau')], [30, (i) => i.vue('hall')]] },
-    { id: 'voyageurs', titre: 'La chambre aux deux voyageurs', sous: 'Ils ont la même taille', duree: 74, banc: 'voyageurs',
+      actes: [[11, (i) => i.vue('tableau')], [24, (i) => i.vue('hall')]] },
+    { id: 'voyageurs', titre: 'La chambre aux deux voyageurs', sous: 'Ils ont la même taille', duree: 60, banc: 'voyageurs',
       entree: (i) => { i.reveler(false); },
-      actes: [[9, (i) => agir(i, 'echanger')], [24, (i) => agir(i, 'echanger')], [36, (i) => i.reveler(true)], [46, (i) => { if (!actif(i, 'etalons')) agir(i, 'etalons'); }], [60, (i) => { if (actif(i, 'etalons')) agir(i, 'etalons'); i.reveler(false); }]] },
-    Object.assign({ id: 'echiquier', titre: 'L’échiquier à la chandelle', sous: 'A et B : lequel est le plus sombre ?', duree: 48, actes: [[20, (i) => i.reveler(true)], [38, (i) => i.reveler(false)]] }, tableau('echiquier')),
-    Object.assign({ id: 'kanizsa', titre: 'Les trois lunes', sous: 'Une forme que personne n’a peinte', duree: 40, actes: [[20, (i) => i.reveler(true)], [32, (i) => i.reveler(false)]] }, tableau('kanizsa')),
-    { id: 'silhouettes', titre: 'Le théâtre des points', sous: 'Treize lanternes. Qui marche ?', duree: 52, banc: 'silhouettes',
+      actes: [[7, (i) => agir(i, 'echanger')], [19, (i) => agir(i, 'echanger')], [29, (i) => i.reveler(true)], [37, (i) => { if (!actif(i, 'etalons')) agir(i, 'etalons'); }], [49, (i) => { if (actif(i, 'etalons')) agir(i, 'etalons'); i.reveler(false); }]] },
+    Object.assign({ id: 'echiquier', titre: 'L’échiquier à la chandelle', sous: 'A et B : lequel est le plus sombre ?', duree: 38, actes: [[16, (i) => i.reveler(true)], [30, (i) => i.reveler(false)]] }, tableau('echiquier')),
+    Object.assign({ id: 'kanizsa', titre: 'Les trois lunes', sous: 'Une forme que personne n’a peinte', duree: 32, actes: [[16, (i) => i.reveler(true)], [26, (i) => i.reveler(false)]] }, tableau('kanizsa')),
+    { id: 'silhouettes', titre: 'Le théâtre des points', sous: 'Treize lanternes. Qui marche ?', duree: 44, banc: 'silhouettes',
       entree: (i) => { i.recommencer(); i.appliquer('danse'); },
-      actes: [[9, (i) => agir(i, 'jouer')], [27, (i) => i.reveler(true)], [38, (i) => agir(i, 'desync')], [46, (i) => agir(i, 'desync')]], sortie: (i) => i.recommencer(), mouvement: true },
-    Object.assign({ id: 'girouette', titre: 'La girouette indécise', sous: 'Dans quel sens tourne-t-elle ?', duree: 36, mouvement: true, actes: [[3, lancerAnnonce], [22, (i) => i.reveler(true)]] }, tableau('girouette')),
-    Object.assign({ id: 'roseraie', titre: 'La roseraie', sous: 'Promène ton regard : rien ne bouge', duree: 32, mouvement: true, actes: [[3, lancerAnnonce], [20, (i) => i.reveler(true)]] }, tableau('derive')),
-    { id: 'oubli', titre: 'La galerie qui oublie', sous: 'Un rideau passe : qu’est-ce qui a changé ?', duree: 48, banc: 'oubli',
+      actes: [[7, (i) => agir(i, 'jouer')], [22, (i) => i.reveler(true)], [32, (i) => agir(i, 'desync')], [39, (i) => agir(i, 'desync')]], sortie: (i) => i.recommencer(), mouvement: true },
+    Object.assign({ id: 'girouette', titre: 'La girouette indécise', sous: 'Dans quel sens tourne-t-elle ?', duree: 32, mouvement: true, actes: [[20, (i) => i.reveler(true)]] }, tableau('girouette')),
+    Object.assign({ id: 'roseraie', titre: 'La roseraie', sous: 'Promène ton regard : rien ne bouge', duree: 28, mouvement: true, actes: [[18, (i) => i.reveler(true)]] }, tableau('derive')),
+    { id: 'oubli', titre: 'La galerie qui oublie', sous: 'Un rideau passe : qu’est-ce qui a changé ?', duree: 42, banc: 'oubli',
       entree: (i) => { i.restaurer({ sc: 'buffet', niveau: 'moyen', graine: 1 + (Date.now() % 900), phase: 'voir' }); },
-      actes: [[12, (i) => agir(i, 'rideau')], [30, (i) => i.reveler(true)]] },
-    { id: 'photographe', titre: 'Le monde du photographe', sous: 'Une tasse aussi grande qu’une porte', duree: 52, banc: 'photographe', actes: [[24, (i) => i.reveler(true)], [42, (i) => i.reveler(false)]] },
-    { id: 'escalier', titre: 'L’escalier que personne ne descend', sous: 'Il monte, et revient à son départ', duree: 52, banc: 'escalier', actes: [[6, (i) => agir(i, 'monter')], [30, (i) => i.reveler(true)], [44, (i) => i.reveler(false)]] },
-    { id: 'miroir', titre: 'La table aux miroirs', sous: 'La tache se recompose', duree: 44, banc: 'miroir', actes: [[24, (i) => i.reveler(true)], [36, (i) => i.reveler(false)]] },
-    { id: 'atelier', titre: 'La photographie truquée', sous: 'La tasse et le buste', duree: 36, banc: 'atelier',
+      actes: [[11, (i) => agir(i, 'rideau')], [27, (i) => i.reveler(true)]] },
+    { id: 'photographe', titre: 'Le monde du photographe', sous: 'Une tasse aussi grande qu’une porte', duree: 44, banc: 'photographe', entree: (i) => i.recommencer(), actes: [[18, (i) => i.reveler(true)], [34, (i) => i.reveler(false)]] },
+    { id: 'escalier', titre: 'L’escalier que personne ne descend', sous: 'Il monte, et revient à son départ', duree: 44, banc: 'escalier', entree: (i) => i.recommencer(), actes: [[5, (i) => agir(i, 'monter')], [24, (i) => i.reveler(true)], [37, (i) => i.reveler(false)]] },
+    { id: 'miroir', titre: 'La table aux miroirs', sous: 'La tache se recompose', duree: 40, banc: 'miroir', entree: (i) => i.recommencer(), sortie: (i) => i.recommencer(), actes: [[16, (i) => i.reveler(true)], [22, (i) => agir(i, 'rayons')], [31, (i) => { agir(i, 'rayons'); i.reveler(false); }]] },
+    { id: 'atelier', titre: 'La photographie truquée', sous: 'La tasse et le buste', duree: 30, banc: 'atelier',
       entree: (i) => i.appliquer('t-geant'),
-      actes: [[18, (i) => i.restaurer(Object.assign(i.etat(), { mode: 'preuve', vote: 1, preuve: 'vue' }))]], sortie: (i) => i.recommencer() },
-    { id: 'masque', titre: 'Le masque te regarde', sous: 'Puis les bougies s’éteignent', duree: 82, banc: 'masque',
+      actes: [[15, (i) => i.restaurer(Object.assign(i.etat(), { mode: 'preuve', vote: 1, preuve: 'vue' }))]], sortie: (i) => i.recommencer() },
+    { id: 'masque', titre: 'Le masque te regarde', sous: 'Puis les bougies s’éteignent', duree: 72, banc: 'masque',
       entree: (i) => i.recommencer(),
-      actes: [[8, (i) => agir(i, 'passer')], [22, (i) => agir(i, 'passer')], [36, (i) => agir(i, 'tourner')], [46, (i) => agir(i, 'tourner')]],
-      suit: (i, t) => eteindre(i, (t - 54) / 8), sortie: (i) => { eteindre(i, -1); i.recommencer(); } },
-    { id: 'nuit', titre: 'Bonne nuit', sous: 'Demain, tu te méfieras un peu de tes yeux', duree: 22, banc: 'vestibule', entree: (i) => { i.vue('hall'); i.moteur && i.moteur.rallumer && i.moteur.rallumer(); }, actes: [[6, (i) => i.vue('tableau')]] }
+      actes: [[7, (i) => agir(i, 'passer')], [19, (i) => agir(i, 'passer')], [30, (i) => agir(i, 'tourner')], [39, (i) => agir(i, 'tourner')]],
+      suit: (i, t) => eteindre(i, (t - 47) / 7), sortie: (i) => { eteindre(i, -1); i.recommencer(); } },
+    { id: 'nuit', titre: 'Bonne nuit', sous: 'Demain, tu te méfieras un peu de tes yeux', duree: 18, banc: 'vestibule', entree: (i) => { i.vue('hall'); i.moteur && i.moteur.rallumer && i.moteur.rallumer(); }, actes: [[6, (i) => i.vue('tableau')]] }
   ];
 
   /* les bougies du masque, une à une (la dernière reste) ; n < 0 : tout rallumer */
@@ -211,7 +212,7 @@
           if (enPlace()) s.k = Math.max(0, s.k - dt / 1.6);
           return;
         }
-        s.t += dt;
+        if (s.viser && s.viser.i === s.index) { s.t = s.viser.t; s.viser = null; } else s.t += dt;
         while (e.actes && s.fait < e.actes.length && s.t >= e.actes[s.fait][0] * f) { try { e.actes[s.fait][1](s.inst); } catch (x) { console.warn(x); s.journal.push(e.id + ' : ' + x.message); } s.fait++; }
         if (e.suit) e.suit(s.inst, s.t / f);
       }
@@ -240,6 +241,11 @@
         V.detruire(); boite.remove(); document.body.classList.remove('au-en-bal');
         app.aller('vestibule'); app.recadrer();
       }
+      /* aller droit à la seconde T du bal (contrôles) : les gestes déjà dus sont faits à l'ouverture de la pièce */
+      s.sauter = (T) => {
+        let a = 0, i = 0; while (i < liste.length - 1 && a + liste[i].duree * f <= T) a += liste[i++].duree * f;
+        V.demarrer(T); s.viser = { i, t: T - a }; return liste[i].id;
+      };
       s.fermer = fermer; s.voyage = V;
       s.raf = requestAnimationFrame(image);
       app.recadrer();

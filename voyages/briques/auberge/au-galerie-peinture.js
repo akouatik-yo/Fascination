@@ -104,7 +104,7 @@
         let da = angle(x + dx * lg * 0.7, y + dy * lg * 0.7) - angle(x - dx * lg * 0.7, y - dy * lg * 0.7); da -= Math.PI * Math.round(da / Math.PI);
         const courbe = clamp(da, -1, 1) * 0.35 * lg / (1.4), br = brosses[(al() * NB) | 0], rev = al() < 0.5 ? -1 : 1, larg = w * (0.85 + 0.3 * al());
         const jl = 1 + (al() - 0.5) * (ic < 2 ? 0.12 : 0.06), jc = (al() - 0.5) * (ic < 2 ? 9 : 4), lum = (0.3 * cr + 0.59 * cv + 0.11 * cb) / 255;
-        const cR = cr * jl + jc, cV = cv * jl, cB = cb * jl - jc, op = ic ? 0.94 : 1, pate = (0.35 + 0.9 * lum) * (0.55 + 0.45 * w / couches[0][0]);
+        const cR = cr * jl + jc, cV = cv * jl, cB = cb * jl - jc, op = ic ? 0.94 : 1, pate = (0.35 + 0.9 * lum) * (ic ? 0.55 + 0.45 * w / couches[0][0] : 0.72);
         const bx = Math.abs(dx) * lg + Math.abs(dy) * (larg + Math.abs(courbe)) + 1, by = Math.abs(dy) * lg + Math.abs(dx) * (larg + Math.abs(courbe)) + 1;
         const x0 = Math.max(0, Math.floor(x - bx)), x1 = Math.min(l - 1, Math.ceil(x + bx)), Y0 = Math.max(0, Math.floor(y - by)), Y1 = Math.min(h - 1, Math.ceil(y + by));
         const marge = 1 + Math.abs(courbe) / larg;
@@ -188,12 +188,12 @@
   function peindre(cle, L, H, scene, o) {
     o = o || {}; L = Math.round(L); H = Math.round(H);
     const mode = AU.huile.mode, k = cle + ':' + L + 'x' + H, vu = mode === 'esquisse' ? null : memoire.get(k);
-    if (vu && (vu.t || mode !== 'direct')) { memoire.delete(k); memoire.set(k, vu); return vu.t || vu.s; }
+    if (vu && (vu.t || mode !== 'direct')) { memoire.delete(k); memoire.set(k, vu); if (!vu.t) AU.huile.humide = true; return vu.t || vu.s; }
     const s = toile(L, H), c = s.getContext('2d'); c.lineJoin = 'round'; scene(c, L, H);
     if (mode === 'esquisse' || !(o.images || []).every((n) => !AU.images[n] || (AU.pretes || {})[n])) return s;
     const j = { k, L, H, o, s, t: null, l: 0, h: 0 };
     if (mode === 'direct' || !embaucher()) { const r = relever(s, L, H, o); j.t = reporter(touches(r), r.l, r.h, L, H); j.s = null; if (mode !== 'direct') memoire.set(k, j); return j.t; }
-    memoire.set(k, j); file.push(j); elaguer(); suivant();
+    memoire.set(k, j); file.push(j); elaguer(); suivant(); AU.huile.humide = true;
     return s;
   }
 
@@ -220,5 +220,5 @@
     c.save(); c.translate(x, y - h / 2); if (o.angle) c.rotate(o.angle); if (o.miroir) c.scale(-1, 1); c.globalAlpha *= o.alpha == null ? 1 : o.alpha; if (o.couche) { c.shadowColor = 'rgba(8,3,0,.7)'; c.shadowBlur = h * 0.08; c.shadowOffsetX = h * 0.03; c.shadowOffsetY = h * 0.06; } c.drawImage(t, -w / 2, -h / 2, w, h); c.restore();
   }
 
-  AU.huile = { peindre, piece, champ, bruit, fbm, gamme, hexa, clamp, mix, pas, toile, oublier: () => memoire.clear(), mode: '', ecouter(f) { ecoute.add(f); return () => ecoute.delete(f); }, sec: () => !occupe && !file.length };
+  AU.huile = { peindre, piece, champ, bruit, fbm, gamme, hexa, clamp, mix, pas, toile, oublier: () => memoire.clear(), mode: '', ecouter(f) { ecoute.add(f); return () => ecoute.delete(f); }, humide: false, eclairage: false, sec: () => !occupe && !file.length && !AU.huile.eclairage };
 })(window.AU);

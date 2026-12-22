@@ -171,6 +171,7 @@
         moteur: M, entrer: (id) => entrer(PORTES.findIndex((p) => p.id === id)),
         taille(l, h, d) { M.taille(l, h, d); },
         image(t, dt) {
+          dt = M.pas(t, dt);
           /* arrivée : on entre de quelques pas pendant que les bougies s'allument */
           if (M.pret && vue === 'hall' && !depart && arrivee < 1 && !doux) { arrivee = Math.min(1, arrivee + dt / 6); const e = 1 - Math.pow(1 - arrivee, 3), v = regard(); v.oeil = [0, v.oeil[1] - 0.42 * (1 - e), v.oeil[2]]; RG.poser(v); }
           if (M.pret && !noms && (arrivee >= 1 || doux) && M.cuite && M.cuite.finie) { noms = 1; CQ.montrer(true); }

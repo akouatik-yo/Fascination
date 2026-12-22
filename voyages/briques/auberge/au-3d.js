@@ -63,7 +63,7 @@
   m3.matiere('porcelaine', { teinte: [1, 1, 1], rug: 0.16 });
   m3.matiere('mat', { teinte: [1, 1, 1], rug: 0.9 });
   m3.matiere('lueur', { teinte: [1, 1, 1], rug: 1, emission: 1 });
-  m3.matiere('vitre', { couche: 'nuit', teinte: [0.26, 0.28, 0.33], rug: 0.08, emission: 1, vitre: 7 });
+  m3.matiere('vitre', { couche: 'nuit', teinte: [0.40, 0.43, 0.52], rug: 0.08, emission: 1, vitre: 7 });
   m3.matiere('tableau', { couche: 'tableau', teinte: [1, 1, 1], rug: 0.9, uniforme: 0.2 });
 
   /* ── le maillage ── */

@@ -133,7 +133,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
     }
     function basculer() { marbrer(false); envoyer(false); pret = false; frac = 0; dtM = M.dt; if (demande) { M.tache(demande[0], demande[1], 0.075, demande[2]); } }
 
-    function cadrer(w, h) { const a = w / h, m = ctx.marges ? ctx.marges() : { haut: 0, bas: 64 }, ty = Math.tan(cam.fov / 2); const plat = R.ouverture > 88; const dl = (a < 1 ? (plat ? 1.06 : 0.84) : 1.12) / (ty * a), dh = 1.10 / (ty * Math.max(0.6, 1 - (m.bas + m.haut) / css[1])); cam.dist = Math.sqrt(1 + Math.max(dl, dh) ** 2) / zoom; cam.decale = (m.bas - m.haut) / css[1] * 0.8; return N.camera(cam, a); }
+    function cadrer(w, h) { const a = w / h, m = ctx.marges ? ctx.marges() : { haut: 0, bas: 64 }, ty = Math.tan(cam.fov / 2); const plat = R.ouverture > 88; const dl = (a < 1 ? (plat ? 1.06 : 0.84) : 1.12) / (ty * a), dh = 1.10 / (ty * Math.max(0.6, 1 - (m.bas + m.haut) / css[1])); cam.dist = Math.sqrt(1 + Math.max(dl, dh) ** 2) / zoom; cam.decale = (m.bas - m.haut) / css[1] * 0.8 + (noms && a < 1 ? 0.17 : 0); return N.camera(cam, a); }
     const PENCHE = 0.26, R3 = (() => { const c = Math.cos(PENCHE), s = Math.sin(PENCHE); return new Float32Array([c, -s, 0, s, c, 0, 0, 0, 1]); })();
     const versObjet = (v) => [R3[0] * v[0] + R3[3] * v[1] + R3[6] * v[2], R3[1] * v[0] + R3[4] * v[1] + R3[7] * v[2], v[2]];
     function dessiner(w, h, sortie) {
@@ -144,18 +144,18 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
     }
 
     /* noms des couches, à la demande : posés sur la face la mieux vue, rayons exacts */
-    const COUCHES = [['La croûte', '7 km sous la mer, 35 km sous les terres', 0.997, 62], ['Le manteau supérieur', 'roche solide qui flue, jusqu’à 660 km', 0.945, 80], ['Le manteau inférieur', 'plus raide, jusqu’à 2 891 km', 0.735, 98], ['Le noyau liquide', 'fer fondu ; représenté, pas calculé', 0.40, 116], ['La graine', 'fer solide, 1 221 km de rayon', 0.10, 134]];
-    let noms = null;
-    function etiqueter(oui) {
+    const COUCHES = [['La croûte', '7 km sous la mer, 35 km sous les terres', 0.997, 58], ['Le manteau supérieur', 'roche solide qui flue, jusqu’à 660 km', 0.945, 76], ['Le manteau inférieur', 'plus raide, jusqu’à 2 891 km', 0.76, 98], ['Le noyau liquide', 'fer fondu ; représenté, pas calculé', 0.40, 122], ['La graine', 'fer solide, 1 221 km de rayon', 0.12, 90]];
+    let noms = null; const PASTILLE = 'width:22px;height:22px;border-radius:50%;background:rgba(18,10,6,.78);border:1.5px solid #ffe9c9;color:#fff6e6;font:700 13px/22px var(--v-sans,system-ui,sans-serif);text-align:center;box-sizing:content-box;';
+    function etiqueter(oui) { // un numéro sur la planète, la liste à côté : rien ne se chevauche
       if (!oui) { if (noms) noms.remove(); noms = null; return; } if (noms) return;
       noms = document.createElement('div'); noms.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2';
-      for (const [n, t] of COUCHES) { const e = document.createElement('div'); e.style.cssText = 'position:absolute;left:0;top:0;transition:opacity .4s;will-change:transform;font:400 14px/1.25 var(--v-sans,system-ui,sans-serif);color:#fff6e6;text-shadow:0 0 3px #000,0 1px 8px #000,0 0 14px #000c'; e.innerHTML = '<i style="position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff6e6;box-shadow:0 0 0 2px #0008"></i><span style="position:absolute;top:-9px;white-space:nowrap"><b style="font:700 15px/1.2 var(--v-serif,Georgia,serif)">' + n + '</b><br>' + t + '</span>'; noms.appendChild(e); }
-      hote.appendChild(noms);
+      COUCHES.forEach((c, i) => { const e = document.createElement('i'); e.style.cssText = 'position:absolute;left:-12px;top:-12px;font-style:normal;will-change:transform;' + PASTILLE; e.textContent = i + 1; noms.appendChild(e); });
+      const l = document.createElement('div'); l.style.cssText = 'position:absolute;display:grid;gap:7px;color:#fff6e6;font:400 14px/1.25 var(--v-sans,system-ui,sans-serif);text-shadow:0 1px 6px #000'; l.innerHTML = COUCHES.map(([n, t], i) => '<div style="display:flex;gap:10px;align-items:center"><span style="flex:none;' + PASTILLE + '">' + (i + 1) + '</span><span><b style="font:700 15px/1.2 var(--v-serif,Georgia,serif)">' + n + '</b><br>' + t + '</span></div>').join(''); noms.appendChild(l); hote.appendChild(noms);
     }
     function placerNoms(c) {
-      if (!noms) return; const W = css[0], H = css[1], phi = R.ouverture * Math.PI / 180, ferme = R.ouverture < 12, oc = versObjet(c.oeil), cote = [-1, 1].map((i) => N.mat.vec.scal(oc, [-i * Math.cos(phi), 0, i * Math.sin(phi)])), i = cote[1] > cote[0] ? 1 : -1;
-      [...noms.children].forEach((e, k) => { const L = COUCHES[k], al = L[3] * Math.PI / 180, r = L[2], ro = Math.sin(al) * r, q = [Math.sin(i * phi) * ro, Math.cos(al) * r, Math.cos(phi) * ro], v = [R3[0] * q[0] + R3[1] * q[1] + R3[2] * q[2], R3[3] * q[0] + R3[4] * q[1] + R3[5] * q[2], q[2]], m = c.vp, w = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15], x = ((m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12]) / w * .5 + .5) * W, y = (.5 - (m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13]) / w * .5) * H;
-        const s = e.lastChild, l = s.offsetWidth || 150, d = x + 14 + l < W - 8; s.style.left = d ? '14px' : Math.max(-x + 8, Math.min(W - 8 - l - x, -l - 14)) + 'px'; s.style.top = d || -l - 14 > -x + 8 ? '-9px' : '10px'; e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; e.style.opacity = ferme || x < 4 || x > W - 4 || y < 4 || y > H - 60 ? 0 : 1; });
+      if (!noms) return; const W = css[0], H = css[1], mg = ctx.marges ? ctx.marges() : { haut: 0, bas: 64 }, phi = R.ouverture * Math.PI / 180, oc = versObjet(c.oeil), cote = [-1, 1].map((i) => N.mat.vec.scal(oc, [-i * Math.cos(phi), 0, i * Math.sin(phi)])), i = cote[1] > cote[0] ? 1 : -1, m = c.vp;
+      COUCHES.forEach((L, k) => { const al = L[3] * Math.PI / 180, r = L[2], ro = Math.sin(al) * r, q = [Math.sin(i * phi) * ro, Math.cos(al) * r, Math.cos(phi) * ro], v = [R3[0] * q[0] + R3[1] * q[1] + R3[2] * q[2], R3[3] * q[0] + R3[4] * q[1] + R3[5] * q[2], q[2]], w = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15], x = ((m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12]) / w * .5 + .5) * W, y = (.5 - (m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13]) / w * .5) * H, e = noms.children[k]; e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; e.style.visibility = R.ouverture < 12 ? 'hidden' : 'visible'; });
+      const l = noms.lastChild; l.style.left = Math.max(16, W * 0.03) + 'px'; l.style.bottom = (W < H ? mg.bas + 14 : Math.max(mg.bas + 14, H * 0.5 - 110)) + 'px'; { const rp = 0.5 * H / (Math.tan(cam.fov / 2) * Math.sqrt(Math.max(0.01, cam.dist * cam.dist - 1))), g = Math.max(16, W * 0.03); l.style.maxWidth = (W < H ? W - 32 : Math.max(170, W * 0.5 - rp - g - 18)) + 'px'; }   // en paysage, la liste s'arrête avant le bord du globe
     }
 
     /* gestes : un doigt tourne la planète ; sur la roche ouverte, l'outil chaud ou froid agit sous le doigt */

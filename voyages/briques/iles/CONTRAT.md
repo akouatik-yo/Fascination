@@ -57,18 +57,23 @@ r.dessiner({ champ, cam, heure, t, dt,
              fixe: false })          // vrai : caméra et champ immobiles, les couches gardées peuvent servir
 r.detruire()
 ```
+Options ajoutées par A (toutes facultatives) : `lave` (moteur IL.lave), `panaches [{x,y,z,q,r,h,rouge,noir}]`, `foyers [{x,z,r,q}]` (bouillonnement), `etincelles`, `cendres`,
+`oiseaux` 0..1, `arbres` (nombre), `couv`, `voile`, `graine` (ciel), `houle`, `brume`, `vallee`, `expo`, `sousMer`, `coupe: { normale, d, conduits, plancher }`, `tuiles` (vitesse de cuisson du ciel).
+Champs lus : `champ.plus.fenetre [i0,j0,i1,j1]` (seule zone à recharger), `champ.plus.semis` (texte ; plante les arbres, change quand l'île change d'âge), `champ.plus.riviere` (cascades, 0..1).
+Le ciel d'une nouvelle heure se cuit en quelques images, puis s'affine : lumière et ciel changent ensemble. Caméra posée, relief et arbres sont gardés d'une image à l'autre : bouger la caméra par moments plutôt que sans cesse.
+Trois finesses, choisies seules : 0 pendant un geste (définition abaissée), 1 en mouvement lent, 2 caméra posée depuis 0,6 s (mer plus fine, pleine définition). `finesse: 'geste' | 'pleine' | 'posee'` en force une (photo, contrôle). Table `NIV` dans il-rendu.js.
+La roche de l'île est cuite en deux textures (par pavés, au fil des images) et seulement relue au loin ; photo : `r.taille(w, h, 2)` puis `finesse: 'posee'` n'alloue qu'un jeu de cibles ; `rendu.cuire()` finit la cuisson tout de suite (photo, contrôle). `IL.rendu.horloge()` donne le temps vrai entre deux images : ne pas compter les images.
+La Lune vraie demande `../ciel/lune-carte.js` dans la page (sinon disque gris).
 Le rendu ne modifie jamais le champ. En attendant, C dessine un relief provisoire et la carte.
 `IL.terrain` (A) : fabrique d'îles. C attend au minimum `IL.terrain.neuve(graine) → champ` et, si possible, `IL.terrain.vieillir(champ, annees)` ; facultatifs pour les autres.
 
-**Défaut connu, à corriger par A (il-rendu*.js)** : au tout premier `dessiner()`, le ciel cuit d'un coup (`ciel.tout()` quand
-`!ciel.astres`) sort **noir** au-dessus de l'horizon (vu depuis l'archipel en relief, page autonome, portrait, heure 9,6).
-Il redevient juste dès que le ciel est recuit (autre heure, ou `rendu.oublier()`). Contournement chez C : `rendu.oublier()`
-à la 3e image (il-archipel3d.js), à retirer une fois corrigé. Cause non établie.
+Ciel noir au premier `dessiner()` : corrigé (ciel rapide en 1024, puis affiné).
 
 ## 5. Banc (contrat de COMMUN, précisé)
 ```js
 IL.bancs[id] = { id, nom, phrase, creer(hote, ctx) → instance }   // ids : ile, temps, archipel, terre, casserole, benard, orgues
 instance.taille(l, h, dpr)   image(t, dt)            // boucle UNIQUE de la coquille ; jamais de rAF à soi
+                                                     // dt = temps vrai (IL.noyau.ecoule, ≤ 0,5 s) ; calcul à pas fixe : plusieurs pas, plafonnés
 instance.pause(oui)  enPause()                       // facultatif : sans eux, pas de bouton Pause
 instance.regler(cle, v)  reglages()  prereglages()  appliquer(id)  etat()  restaurer(e)
 instance.actif(oui)  photo(largeur) → Promise<canvas>  detruire()

@@ -61,7 +61,8 @@ void main(){ float r = dot(vC, vC); if (r > 1.) discard;
     }
     function lier(cible) { gl.bindFramebuffer(gl.FRAMEBUFFER, cible.f); gl.viewport(0, 0, cible.w, cible.h); }
     return {
-      taille(w, h, n) { niv = n; if (bas) { C.liberer(bas); C.liberer(basR); } bas = C.cible(Math.ceil(w / n.vapeur), Math.ceil(h / n.vapeur), { format: 'rgba16f' }); basR = C.cible(Math.ceil(w / n.vapeur / 2), Math.ceil(h / n.vapeur / 2), { format: 'rgba16f' }); },
+      cibles: (w, h, n) => [C.cible(Math.ceil(w / n.vapeur), Math.ceil(h / n.vapeur), { format: 'rgba16f' }), C.cible(Math.ceil(w / n.vapeur / 2), Math.ceil(h / n.vapeur / 2), { format: 'rgba16f' })],
+      prendre(c, n) { bas = c[0]; basR = c[1]; niv = n; },
       dansReflet(refl, o, f) {
         const s = sources(o); if (!s) return; volume(basR, s, f, o, true, null, niv.pas * 0.6);
         lier(refl); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); C.utiliser(P.pose, { uT: basR, uE: [1 / basR.w, 1 / basR.h] }); C.plein(); gl.disable(gl.BLEND);

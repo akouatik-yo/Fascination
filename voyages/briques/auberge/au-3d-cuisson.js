@@ -143,6 +143,9 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
       for (let g = 0; g < 3; g++) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + g); r[g] = new Float32Array(NC * NC * 4); gl.readPixels(0, 0, NC, NC, gl.RGBA, gl.FLOAT, r[g]); }
       gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return r;
     }
+    let retrait = null;
+    /* points de la lumière directe, toujours les mêmes pour un même n (rien ne grésille quand une pièce bouge) */
+    function directs(n) { const g = AU.noyau.alea(11), q = []; for (const s of sources) q.push(...points(s, Math.min(Math.max(s.n || 12, s.fin || 0), Math.max(s.pts ? s.pts.length : 1, n || 4)), g)); return q; }
     let avant = null;
     function rebond(n) {
       const r = lire(), K = NC * NC, w = new Float64Array(K), c = []; let W = 0;
@@ -166,8 +169,8 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
     const M = {
       A, tP, tN,
       /* lumieres : liste de sources ; r : { rebonds: [n1, n2] } */
-      demarrer(lumieres, r, garderF) {
-        sources = lumieres; etape = 0; avant = null; vider(A); if (F && !garderF) vider(F); r = r || {}; prets = r.rebonds || [96, 48];
+      demarrer(lumieres, r) {
+        sources = lumieres; etape = 0; retrait = null; avant = null; vider(A); if (F) vider(F); r = r || {}; prets = r.rebonds || [96, 48];
         const parS = lumieres.map((s) => points(s, s.n || 12, al)); file = [];
         for (let i = 0, reste = true; reste; i++) { reste = false; for (const p of parS) if (i < p.length) { file.push(p[i]); reste = true; } }
         M.total = file.length + prets[0] + prets[1]; M.faits = 0; tour++;
@@ -187,18 +190,23 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
          tenir dans `ms` (12 par défaut) */
       auRythme(ms) {
         ms = ms || 12; const t = performance.now();
-        if (jeton) { const e = gl.clientWaitSync(jeton.s, gl.SYNC_FLUSH_COMMANDS_BIT, 0); if (e === gl.TIMEOUT_EXPIRED) return false; gl.deleteSync(jeton.s); const d = t - jeton.t; M.dose = Math.max(1, Math.min(LOT * 2, M.dose * (d > ms * 1.6 ? 0.6 : d < ms ? 1.5 : 1))); jeton = null; }
+        if (jeton) { const e = gl.clientWaitSync(jeton.s, gl.SYNC_FLUSH_COMMANDS_BIT, 0); if (e === gl.TIMEOUT_EXPIRED) return false; gl.deleteSync(jeton.s); const d = t - jeton.t; M.dose = Math.max(4, Math.min(LOT * 2, M.dose * (d > ms * 1.6 ? 0.6 : d < ms ? 1.5 : 1))); jeton = null; }
         if (etape > 2) return true; const n = Math.round(M.dose); M.avancer(n); jeton = { s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t }; gl.flush(); return etape > 2;
       },
-      dose: 2,
+      dose: 4,
       /* relumière rapide : rebonds gardés, sources recalculées avec peu de points (pièces en mouvement) */
       relumiere(n) {
-        if (!F || etape < 3) return false;
-        copier(F, A); const g = AU.noyau.alea(11), q = []; for (const s of sources) q.push(...points(s, Math.min(Math.max(s.n || 12, s.fin || 0), Math.max(s.pts ? s.pts.length : 1, n || 4)), g));
-        for (let i = 0; i < q.length; i += LOT) lot(q.slice(i, i + LOT), omD, A);
+        if (!F || etape < 3) return false; M.separerTout();
+        copier(F, A); const q = directs(n); for (let i = 0; i < q.length; i += LOT) lot(q.slice(i, i + LOT), omD, A);
         return true;
       },
-      mobile: !!F, sources(l) { sources = l; },
+      /* la boîte contient toute la lumière. Pour qu'une pièce puisse bouger, il faut les rebonds seuls : on les retrouve en
+         retirant la lumière directe, avec exactement les points que relumiere(48) remettra : rien ne change à l'écran */
+      separer() { copier(A, F); retrait = directs(48).map((p) => (p.C = p.C.map((c) => c.map((x) => -x)), p)); },
+      get aSeparer() { return !!(retrait && retrait.length); },
+      separerTout() { while (retrait && retrait.length) lot(retrait.splice(0, LOT), omD, F); },
+      separerUnPeu(ms) { const t = performance.now(); if (jeton) { if (gl.clientWaitSync(jeton.s, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(jeton.s); const d = t - jeton.t; M.dose = Math.max(2, Math.min(LOT, M.dose * (d > ms * 2 ? 0.6 : d < ms ? 1.5 : 1))); jeton = null; } lot(retrait.splice(0, Math.round(M.dose)), omD, F); jeton = { s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t }; gl.flush(); },
+      mobile: !!F, sources(l) { M.separerTout(); sources = l; },
       /* boîte : image 8 bits L × 9H de la lumière (jeu A, ou F : rebonds seuls) */
       coder(rebonds) {
         const j = rebonds ? F : A, b = C.cible(L, H * 9, { format: 'rgba8', filtre: 'proche' }); C.passe(pCoder, b, { uL0: j.t[0], uL1: j.t[1], uL2: j.t[2], uL3: j.t[3], uH: H }); const d = C.lire(b); C.liberer(b); return d;
@@ -210,8 +218,6 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
         gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); near();
         const j = rebonds ? F : A; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); C.passe(pDecoder, { _type: 'cible', f: j.f, w: L, h: H }, { uT: t, uH: H }); gl.deleteTexture(t);
       },
-      /* rebonds déjà là : il ne reste que les sources, vues directement */
-      depuisRebonds(lumieres) { M.demarrer(lumieres, { rebonds: [0, 0] }, true); copier(F, A); etape = 2; },
       /* la lumière est déjà là (boîte) : il n'y a rien à calculer */
       toutPret(lumieres) { sources = lumieres; etape = 3; M.faits = M.total = 1; },
       detruire() { if (jeton) gl.deleteSync(jeton.s); for (const j of [A, F, jLire]) if (j) { j.t.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(j.f); } [tP, tN, tQui].forEach((t) => gl.deleteTexture(t)); }

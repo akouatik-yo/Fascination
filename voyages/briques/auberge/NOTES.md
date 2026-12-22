@@ -11,7 +11,9 @@ node verif-3d.mjs              # pièces en trois dimensions (s'il est présent)
 
 ## État : P1 de l'agent C (hors bal)
 - Galerie : vingt-cinq tableaux, chacun dans un cadre découpé (douze cadres, étirés en 5 × 5 morceaux), sur papier peint à la bougie.
-  `au-galerie-tableaux.js` (dix premiers), `au-galerie-suite.js` (les autres, dont les animés, tous sous voile annoncé).
+  Décors peints à l'huile : `au-galerie-peinture.js` (la touche, dans un travailleur, une fois par taille), puis `au-galerie-tableaux.js`,
+  `au-galerie-huiles.js`, `au-galerie-huiles-suite.js` (les animés, tous sous voile annoncé). Ce qu'on compare et ce qui bouge est redessiné par-dessus, exact.
+  `AU.huile.sec()` : vrai quand plus rien ne sèche ni ne s'éclaire (à attendre avant une capture).
 - `au-oubli.js` : trois décors, trois planches de trente objets ; manche = (scène, difficulté, numéro), reproductible.
 - `au-silhouettes.js` : huit gestes calculés, treize points, désaccord des phases.
 - `au-atelier.js` : cinq familles (longueurs, couleurs, mouvement, contours, perspective forcée), défi à deux ou seul, carnet exportable.
@@ -29,8 +31,8 @@ node verif-3d.mjs              # pièces en trois dimensions (s'il est présent)
 ## Le bal des apparences (`au-bal.js`)
 Bouton au vestibule, feuille de départ (tableaux, trois durées, sans mouvement), brique `voyage` + `regie/etats.js`.
 Il conduit les vraies pièces par leur contrat ; passages par la caméra du vestibule puis un grand cadre doré ; un toucher
-suspend (le temps des pièces s'arrête, les gestes restent). Étapes `photographe`, `escalier`, `miroir` écrites mais sautées :
-vider `AU.bal.EN_ATTENTE` quand ces pièces sont rendues. Le final éteint les bougies du masque par `inst.moteur`
+suspend (le temps des pièces s’arrête, les gestes restent). Toutes les pièces y sont (environ 9 min 40 en durée normale) ;
+`AU.bal.EN_ATTENTE` permet d’en sauter une. Le final éteint les bougies du masque par `inst.moteur`
 (`scene.flammes[i].eteinte`, `dose`) : à revoir si le moteur 3D change.
 
 ## Choix de fabrication

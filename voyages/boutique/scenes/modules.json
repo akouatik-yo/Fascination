@@ -211,5 +211,11 @@
   "nom": "L'Herbier de l'infini",
   "chemin": "herbier",
   "entree": "plongee"
+ },
+ {
+  "id": "graveur",
+  "nom": "Le Graveur à deux mains",
+  "chemin": "graveur",
+  "entree": "zoom"
  }
 ]

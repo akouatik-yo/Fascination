@@ -15536,6 +15536,12 @@
    "lieu": "grande-salle",
    "nom": "L'Herbier de l'infini",
    "diorama": false
+  },
+  "graveur": {
+   "ouvre": "graveur",
+   "lieu": "grande-salle",
+   "nom": "Le Graveur à deux mains",
+   "diorama": false
   }
  },
  "drapeaux": [

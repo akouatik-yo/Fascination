@@ -1,0 +1,38 @@
+Le Graveur à deux mains — licences, bibliothèques et références
+
+CODE
+Écrit pour ce module (dépôt sous GPL-3.0). Aucune bibliothèque tierce embarquée.
+
+Briques communes du dépôt, employées telles quelles (voyages/briques/) :
+  socle (garde du contexte graphique, veille, retour, export, polices), gl, tirage, ecrin, coffre, son/sortie, qualite,
+  voyage, regie/etats.
+La brique « tirage » porte une approximation de la courbe AgX adaptée de three.js (licence MIT, © three.js authors).
+La page autonome graveur-autonome.html embarque ces briques et les polices.
+
+POLICES
+Gelasio (The Gelasio Project Authors) et Atkinson Hyperlegible (Braille Institute of America, Inc.), SIL Open Font License 1.1.
+Textes des licences : voyages/briques/socle/polices/.
+
+IMAGES ET SONS
+images/mt-*.webp : matières fabriquées pour ce module (noyer, ronce, chêne, laiton, acier, enduit, feutre, grain du papier,
+tarlatane). Les reflets, la pièce, la fenêtre et les papiers sont calculés.
+Sons : synthétisés dans le navigateur, aucun enregistrement.
+
+ÉQUATIONS ET MÉTHODES (réécrites, aucun code repris)
+Mécanique
+  - Pendule amorti aux petits angles : x'' + 2δx' + ω0²x = 0, ω = √(ω0² − δ²) ; longueur utile L = g / ω0².
+  - Harmonographe latéral : la plume est à l'intersection de deux cercles (les bielles) ; feuille balancée par un levier.
+    D'après les machines du XIXe siècle : H. Blackburn (vers 1844), S. C. Tisley (1873), J. Goodwin (table mobile).
+  - Compas à roues : roulement sans glissement au rayon primitif, hypotrochoïdes et épitrochoïdes ; la figure se referme
+    après r / pgcd(R, r) tours (en tenant compte du train de roues). Dents en développante de cercle (20°).
+  - Petit train : deux roues qui engrènent, deux manetons, deux bielles (intersection de deux cercles).
+  - Table aux deux fils : intersection de deux cercles de rayon « longueur utile de corde » ; les deux cordes restent
+    tendues (tensions d'équilibre positives d'une pointe pesante).
+Trait, papier, cuivre
+  - Dépôt d'un pinceau le long d'un segment : intégrale exacte d'une rampe douce (les segments successifs se télescopent).
+  - Simplification des tracés SVG : Douglas et Peucker (1973).
+  - Sillons du cuivre : statistique des pentes « LEAN mapping » (M. Olano et D. Baker, 2010).
+  - Presse : roulement sans glissement du plateau sous le cylindre ; feuille et lange en surfaces développables.
+Rendu
+  - Reflets à microfacettes GGX (Walter et coll., 2007), Fresnel de Schlick (1994) ; ombres par cartes filtrées.
+  - Lissage des bords d'après FXAA (T. Lottes, 2009), version courte.

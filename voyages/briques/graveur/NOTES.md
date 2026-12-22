@@ -1,0 +1,33 @@
+# Le Graveur à deux mains — notes
+
+Atelier de dessin mécanique d'un autre siècle : harmonographe, compas à roues et petit train, table aux deux fils, cuivre et presse, carnet, et « Le bal des machines ». Le contrat entre les fichiers est `CONTRAT.md`, les licences et références `LICENCES.txt`, ce qui doit être reporté ailleurs `A-AJOUTER.md`.
+
+## Ouvrir, assembler, contrôler
+- `index.html` (développement, charge les briques voisines) ; `banc-<id>.html` : un banc seul.
+- `node construire.mjs` → `graveur-autonome.html` (≈ 2,2 Mo, 1,4 Mo compressés, aucune requête réseau ; ignoré par git). Refuse un fichier absent, oublié ou inutilisé, une référence réseau, un prénom ou un nom d'outil d'IA. `--sortie f.html`, `--tolerant`.
+- `node banc.mjs <dossier> [--autonome | --page f.html] [--court] [--sans-bal]` : parcours et captures (390×844, 1280×800, 844×390).
+- `node verif-cinematique.mjs`, `node verif-tirage.mjs` : trajectoires et tirage.
+
+## Fichiers
+- `gv-noyau.js` œuvre (points recalculés des réglages), passes superposées, gestes à deux manivelles et prises rangées en deux courbes, tracé 2D.
+- `gv-cinematique.js` la seule source des trajectoires (fonctions pures).
+- `gv-reglages.js` 24 accords de pendules, 24 compositions de roues, 8 trains, 8 montages de cordes ; choisis à l'œil ; rien n'est dessiné à la main.
+- `gv-machines*.js`, `gv-matieres.js`, `gv-camera.js` les trois machines en volume.
+- `gv-trait.js`, `gv-papier.js` le trait et les papiers ; `gv-cuivre*.js`, `gv-presse.js` le cuivre et la presse.
+- `gv-interface.js` la coquille (au repos l'image seule ; au toucher trois actions nommées et six onglets ; panneau « Machine »).
+- `gv-deux.js` enregistrer ses poignées, rejouer en boucle, improviser avec l'autre. `gv-comparer.js` deux feuilles à un réglage près.
+- `gv-bal.js` six actes, 11 min 50, fondu enchaîné entre les actes ; signature : « La rosace des veilleurs ».
+- `gv-carnet.js` pages qui se tournent ; image PNG, SVG, fichier réimportable. `gv-son.js` bruits fabriqués à la volée (accord des pendules en option).
+
+## Choix
+Ouverture sur l'harmonographe en plein tracé ; encre sur ivoire ; atelier en fin de jour ; pas de jeux (ni missions, ni défi, ni devinette de réglage).
+
+## Ce qui a été essayé (Chromium sans tête, rendu logiciel)
+Le bal en entier en horloge accélérée (deux images à 30 s d'écart par acte, mémoire et objets graphiques stables d'un tour à l'autre) ; deux pointeurs simultanés sur la vraie table aux fils ; rotation pendant le tracé, l'enregistrement, le carnet, la comparaison et le bal ; contexte graphique repris puis rendu sur chaque banc ; export, import et refus d'un fichier étranger.
+
+## Limites
+- Jamais essayé sur une tablette : fluidité, chaleur, mémoire réelle, gestes au doigt.
+- Le son n'a jamais été écouté.
+- Le bal n'a pas été regardé en temps réel.
+- Sur les vues « feuille » éloignées, un trait fin et isolé reste pâle.
+- La boutique n'a pas d'entrée pour ce module (texte proposé dans `A-AJOUTER.md`).

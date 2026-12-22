@@ -523,3 +523,12 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - 2D (plage) : eaux peu profondes ordre 2, houle JONSWAP étalée, suivi des crêtes (LAMES : H, h, pente, âge, peel, famille) ; pas de dispersion en 2D (à faire : Lannes et Marche 2015).
 - `houle-recu.js` : accélère le solveur de la côte reçue (écart nul, pas 6× plus rapide).
 - Utilisé par : `eau` (côte, plage, bassin). À réutiliser : mer de Nimbus, baie des feux d'artifice, futurs îles de la casserole, phare.
+
+## Le Graveur à deux mains (`briques/graveur/`)
+- **Matières d'atelier** (`gv-matieres.js`) : un seul nuanceur pour noyer verni (bois et vernis), laiton poli ou brossé (reflet étiré dans le sens du tour), acier, papier, plancher et mur ; la pièce cuite dans un cube de reflets, un soleil bas découpé par une fenêtre à petits bois. Reprise : `microcosmes` (laiton des appareils), `refuge`, `capteurs`, tout meuble ou instrument.
+- **Pièces en volume** (`gv-machines.js`) : formes tournées et moulurées, dalles, roues à dents en développante, corps rigides placés par une matrice, ombres douces. `gv-camera.js` : vues nommées, main qui tourne autour, promenade lente.
+- **Trait** (`gv-trait.js`, `gv-papier.js`) : encre sans perle ni couture (intégrale exacte du pinceau le long du segment), accumulation aux croisements, cinq rendus (ivoire, lumière sur noir, cuivre, aquarelle, gravure), SVG, photo haute définition par tuiles ; papiers calculés fibre par fibre. Reprise : `aquarelle`, `sable`, tout module qui trace.
+- **Cuivre et presse** (`gv-cuivre.js`, `gv-presse.js`, `gv-cuivre-banc.js`) : sillons dont le reflet file dans les tailles (LEAN), encrage, essuyage au doigt, feuille et lange développables, feuille qu'on soulève. Reprise : monnaies, sceaux, reliure, estampes.
+- **Œuvre recalculable** (`gv-noyau.js`, `gv-cinematique.js`) : une feuille gardée pèse moins d'un kilo-octet (hors vignette) parce que la trajectoire se recalcule de ses réglages.
+- **Deux mains rejouées** (`gv-deux.js`, contrat § 9) : enregistrer deux commandes, boucler un passage, improviser avec l'autre ; vaut pour tout module à deux commandes.
+- **Comparer à un réglage près** (`gv-comparer.js`) et **spectacle par le contrat des bancs** avec fondu enchaîné, sans noir entre les actes (`gv-bal.js`, sur la brique `voyage`).

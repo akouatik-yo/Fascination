@@ -140,5 +140,9 @@
   "herbier": {
     "titre": "L'Herbier de l'infini",
     "texte": "Un voyage de quinze minutes au fond des fractales, sans fin et sans couture : spirales, Julia, flammes, fougère et romanesco. Pose le doigt pour dévier la route, ou ouvre les ateliers pour cueillir tes propres spécimens."
+  },
+  "graveur": {
+    "titre": "Le Graveur à deux mains",
+    "texte": "Regarde les pendules dessiner, puis attrape un poids : c'est toi qui conduis la plume. Fais tourner les roues, tire les cordes à deux mains, et grave ta plus belle feuille sur le cuivre. Quand tu la soulèves de la presse, elle apparaît à l'envers."
   }
 }

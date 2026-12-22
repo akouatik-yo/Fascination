@@ -153,12 +153,6 @@
   "veille": "Il dort encore…"
  },
  {
-  "id": "futur:kaleidoscope",
-  "nom": "kaleidoscope",
-  "futur": true,
-  "veille": "Il dort encore…"
- },
- {
   "id": "futur:lucioles",
   "nom": "lucioles",
   "futur": true,
@@ -204,6 +198,18 @@
   "id": "eau",
   "nom": "L'Eau",
   "chemin": "eau",
+  "entree": "plongee"
+ },
+ {
+  "id": "kaleidoscope",
+  "nom": "La Cathédrale de poche",
+  "chemin": "kaleidoscope",
+  "entree": "plongee"
+ },
+ {
+  "id": "herbier",
+  "nom": "L'Herbier de l'infini",
+  "chemin": "herbier",
   "entree": "plongee"
  }
 ]

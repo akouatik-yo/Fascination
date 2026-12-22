@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 21/12/2026 11:56 (Paris)
+maj : 22/12/2026 07:31 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -96,3 +96,9 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 ## 8. Rythme
 - Relire `MANIERE-DE-TRAVAILLER.md` et `EN-COURS.md` à chaque réveil et après chaque compactage.
 - Les mettre à jour au fil de l'eau, au plus tard avant chaque compactage.
+
+## Leçons du 21-22/12
+- Mesurer avant de juger un rendu reçu : le Refuge reçu (pelage « trop lourd » sur le papier) était en réalité plus beau et plus fluide que notre reconstruction ; garder le moteur d'un module reçu quand il est meilleur, et y greffer le reste.
+- Un rendu se juge sur planche côte à côte avec la référence ; renvoyer aussitôt ce qui n'est pas au niveau (décors du Refuge, chambre du kaléidoscope : 2 à 3 passes ont suffi).
+- Quand le commanditaire dort et délègue les choix de goût, les noter dans un CHOIX.md et lui en faire la liste au réveil.
+- Contrôle automatique d'un voyage long : mesurer par seconde (part de noir/vide, mémoire, erreurs) ET vérifier que les scènes évoluent (deux images à 30 s d'écart doivent différer).

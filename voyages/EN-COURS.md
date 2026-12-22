@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 21/12/2026 13:39 (Paris)
+maj : 22/12/2026 07:31 (Paris)
 
 ## 1. En cours maintenant
+- **22/12/2026 07:31 : point avant compactage.** APK v5 livré (voyages/app/dist/voyages.apk, 124 Mo, 21 modules, clé d'essai inchangée). Livrés cette nuit : Refuge v2 corrigé, L'Herbier de l'infini (fractales), La Cathédrale de poche (kaléidoscope ; choix tranchés par Kaléi à faire valider : scratchpad kaleido/CHOIX.md). L'herbier n'a pas d'objet propre dans la boutique (décor gelé) : il s'ouvre par le registre des essais. Aucun agent en cours ; attendre les essais du commanditaire.
 - **22/12/2026 05:19 : nuit du 22/12, livrés** : Fractales « L'Herbier de l'infini » (briques/herbier, voyage de 15 min, ateliers, manche 3) et Kaléidoscope « La Cathédrale de poche » (briques/kaleidoscope ; choix tranchés par Kaléi dans scratchpad kaleido/CHOIX.md, à faire valider). Refuge v2 corrigé livré (APK « Nouk v2 »). Aucun agent en cours. Restes : tablette jamais essayée pour ces trois modules, son jamais écouté, grain du kaléidoscope un peu en dessous de la v5, ~1 min de vues entières dans le voyage fractal.
 - **22/12/2026 01:46 : Kaléidoscope reçu** (« La Cathédrale de poche », 7 versions, scratchpad `kaleido/`) : analyse faite (PLAN.md) ; choix tranchés par Kaléi (`kaleido/CHOIX.md`) ; réalisation lancée (A chambre Opus, B vitrail Opus, C interface Sonnet ; D après P1 ; 6 images). Le commanditaire dort : Kaléi tranche les questions de goût, six agents au plus. En parallèle, fractales : MV moteur et voyage (Opus) en cours, C a livré ateliers, manche 3 et plongée dans le romanesco.
 - **22/12/2026 00:30 : Fractales reçues** (« L'Herbier de l'infini », 5 versions, scratchpad `fractales/`) : analyse faite (PLAN.md, prototype de zoom profond net jusqu'à 1e-45) ; choix `fractales/CHOIX.md` ; réalisation lancée (`fractales/BRIEF-REAL.md`) : MV moteur et voyage Opus élevé, C interface et ateliers Sonnet élevé ; demandes : cibles intéressantes, zoom profond net, voyage de 15 min sans transition. En parallèle, Refuge v2 : passe de correction (D forêt/lisière, I arêtes/vues).

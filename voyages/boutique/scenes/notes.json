@@ -107,9 +107,6 @@
   "futur:perspectives": {
     "texte": "Il dort encore… Dans le miroir, les lignes se croisent et se perdent."
   },
-  "futur:kaleidoscope": {
-    "texte": "Il dort encore… Un éclat de verre brille. Il rêve d'être une cathédrale."
-  },
   "futur:lucioles": {
     "texte": "Il dort encore… Les lucioles font semblant d'être éteintes, mais l'une d'elles a cligné."
   },
@@ -135,5 +132,13 @@
   "eau": {
     "titre": "L'Eau",
     "texte": "Une maquette de côte et un long bassin de verre. Change le fond de la mer du bout du doigt et regarde la vague se lever, déferler ou monter comme un tsunami ; la mare, la cuve à ondes et le piano des marées sont dans le laboratoire."
+  },
+  "kaleidoscope": {
+    "titre": "La Cathédrale de poche",
+    "texte": "Un kaléidoscope de laiton, ses miroirs et ses éclats. Tourne-le, change de verres et de montage, puis recule : ton éclat devient la rose d'une cathédrale, et le soleil de midi le pose sur les dalles. La nuit, l'orgue et la lanterne attendent derrière."
+  },
+  "herbier": {
+    "titre": "L'Herbier de l'infini",
+    "texte": "Un voyage de quinze minutes au fond des fractales, sans fin et sans couture : spirales, Julia, flammes, fougère et romanesco. Pose le doigt pour dévier la route, ou ouvre les ateliers pour cueillir tes propres spécimens."
   }
 }

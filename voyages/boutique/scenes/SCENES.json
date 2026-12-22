@@ -287,9 +287,10 @@
      "note": "Petit système solaire de laiton"
     },
     {
-     "id": "futur-kaleidoscope",
-     "type": "futur",
-     "module": "futur:kaleidoscope",
+     "id": "module-kaleidoscope",
+     "type": "module",
+     "module": "kaleidoscope",
+     "ouvre": "kaleidoscope",
      "zone": [
       0.3176,
       0.465,
@@ -297,7 +298,8 @@
       0.2
      ],
      "objet": {
-      "endormi": "modules/fu-kaleidoscope-endormi.webp"
+      "endormi": "modules/fu-kaleidoscope-endormi.webp",
+      "eveille": "modules/fu-kaleidoscope-endormi.webp"
      },
      "reaction": {
       "anim": "scintillement",
@@ -15475,10 +15477,10 @@
    "nom": "Le miroir des perspectives",
    "diorama": false
   },
-  "futur:kaleidoscope": {
-   "ouvre": null,
+  "kaleidoscope": {
+   "ouvre": "kaleidoscope",
    "lieu": "seuil",
-   "nom": "Le kaléidoscope de la vitrine",
+   "nom": "La Cathédrale de poche",
    "diorama": false
   },
   "futur:lucioles": {
@@ -15528,6 +15530,12 @@
    "lieu": "cave",
    "nom": "L'Eau",
    "diorama": true
+  },
+  "herbier": {
+   "ouvre": "herbier",
+   "lieu": "grande-salle",
+   "nom": "L'Herbier de l'infini",
+   "diorama": false
   }
  },
  "drapeaux": [

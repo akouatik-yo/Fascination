@@ -423,3 +423,8 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - **Lenia** : méthode de Bert Wang-Chak Chan (Complex Systems 28-3, 2019 ; ALIFE 2020). Paramètres et champs de départ des espèces repris de `github.com/Chakazul/Lenia`, révision adfc542, licence MIT, © 2018 Bert Chan.
 - **Automates** : Conway (1970), HighLife (N. Thompson, 1994), Brian's Brain et WireWorld (B. Silverman). Motifs d'après LifeWiki (conwaylife.com/wiki) et copy.sh/life, auteurs nommés dans `lo-motifs.js` ; circuits classiques d'après l'article « Wireworld » de Wikipédia. Détail : `briques/lois/ORIGINES.md` et `LICENCES.txt`.
 - Aucune bibliothèque tierce. Les vignettes du carnet sont des images du module lui-même (`vignettes.mjs`). Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
+
+## Le Tisserand du chaos (22/12/2026)
+- Module original de l'atelier, d'après trois missions écrites par le commanditaire (aucun fichier reçu d'un duel).
+- Équations publiées : Lorenz, Aizawa, Thomas, Halvorsen, Dadras et autres systèmes (`ch-systemes.js`) ; cartes itérées de la dentelle (dont Gumowski et Mira) ; Gray-Scott ; Schnakenberg. Références : `briques/chaos/LICENCES.txt`.
+- Aucune bibliothèque tierce, aucune image générée : les vignettes du carnet sont des images du module lui-même (`vignettes.mjs`). Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).

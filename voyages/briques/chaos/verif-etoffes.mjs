@@ -54,7 +54,7 @@ dire(r.hors === 0, 'u et v restent entre 0 et 1 sans écrêtage');
 dire(r.memes, 'état rendu puis restauré : même suite au bit près');
 for (const [k, v] of Object.entries(r.vie)) dire(v > 0.03, 'régime ' + k + ' vivant (écart type de v ' + v.toFixed(3) + ')');
 dire(!erreurs.length, 'aucune erreur ' + erreurs.slice(0, 3).join(' | '));
-/* les autres bancs : Turing, les traversées, le couplage, la sonde */
+/* la sonde sur des règles variables, et la chambre de Turing (les traversées et le couplage ont leurs propres contrôles) */
 const q = await b.newPage({ viewport: { width: 390, height: 844 } });
 q.on('pageerror', (e) => erreurs.push(e.message)); q.on('console', (m) => { if (m.type() === 'error' || /Feedback loop|INVALID/.test(m.text())) erreurs.push(m.text()); });
 await q.goto('file://' + path.join(ICI, 'index.html#tailleur'));
@@ -70,36 +70,11 @@ const s = await q.evaluate(() => {
   const prevu = [cel[0] + m.loi.Du * lap[0] - uvv + f * (1 - cel[0]), cel[1] + m.loi.Dv * lap[1] + uvv - (f + k) * cel[1]];
   m.pas(1); const vu = m.cellule(x, y); r.zones = Math.max(Math.abs(vu[0] - prevu[0]), Math.abs(vu[1] - prevu[1]));
   c.ouvrir('turing'); i = c.instance; i.pause(true); i.avancer(3000);
-  r.turing = [...document.querySelectorAll('.ch-turing span')].map((e) => parseFloat(e.textContent.split(':')[1].replace(',', '.')));
+  r.turing = i.mesures().map((x) => Math.round(x * 1000) / 1000);
   r.seuil = CH.schnakenberg.seuil();
-  c.ouvrir('traversees'); i = c.instance; i.pause(true);
-  const fe = i._.f(), S = CH.systemes.lorenz, p = S.defauts(), e = S.depart.slice(), a = CH.noyau.monde(S, e), st = [0, 0];
-  let n = 0, pire = 0;
-  for (let k2 = 0; k2 < 40000; k2++) {
-    const avant = a.slice(), ea = e.slice(); S.pas(e, S.dt, p); CH.noyau.monde(S, e, a);
-    if (!fe.traverse(avant, a, st)) continue;
-    n++;
-    /* référence : la même traversée retrouvée par dichotomie avec des pas de plus en plus courts */
-    let lo = 0, hi = S.dt;
-    for (let j = 0; j < 30; j++) { const mi = (lo + hi) / 2, t = ea.slice(); S.pas(t, mi, p); const w = CH.noyau.monde(S, t); const d = (w[0] - fe.c[0]) * fe.n[0] + (w[1] - fe.c[1]) * fe.n[1] + (w[2] - fe.c[2]) * fe.n[2]; if (fe.sens > 0 ? d < 0 : d > 0) lo = mi; else hi = mi; }
-    const t = ea.slice(); S.pas(t, lo, p); const w = CH.noyau.monde(S, t), pt = fe.point(st[0], st[1]);
-    pire = Math.max(pire, Math.hypot(w[0] - pt[0], w[1] - pt[1], w[2] - pt[2]));
-  }
-  r.sections = { n, pire, total: i._.total };
-  c.ouvrir('couplage'); i = c.instance; i.pause(true);
-  const jouer = (injecter) => { i.regler('injecter', injecter); i.recommencer(); i.avancer(120); return { m: i._.M.lire(), j: i._.J.lire(), n: i._.passages }; };
-  const u = jouer(true), v = jouer(true), w = jouer(false);
-  r.couplage = { memes: u.m.every((x2, k2) => x2 === v.m[k2]) && u.n === v.n, agit: u.m.some((x2, k2) => x2 !== u.j[k2]), coupe: w.m.every((x2, k2) => x2 === w.j[k2]), n: u.n };
-  i.regler('injecter', true); i.regler('retro', true); i.recommencer(); i.avancer(400);
-  r.retro = i._.coefficient();
   return r;
 });
 dire(s.zones < 2e-6, 'règles variables : le calcul à la main d’une cellule redonne le pas de la carte graphique (' + s.zones.toExponential(1) + ')');
 dire(s.turing[0] > 0.3 && s.turing[1] < 0.005, 'Turing : la première cuve se couvre (' + s.turing[0] + '), la seconde reste unie (' + s.turing[1] + '), seuil Dv/Du ' + s.seuil.toFixed(2));
-dire(s.sections.n > 20 && s.sections.pire < 1e-3, 'traversées : ' + s.sections.n + ' passages, écart au point exact ' + s.sections.pire.toExponential(1) + ' (rayon de l’attracteur = 1)');
-dire(s.couplage.memes, 'couplage : deux départs identiques, même champ et mêmes passages (' + s.couplage.n + ')');
-dire(s.couplage.agit, 'couplage : avec les gouttes, l’étoffe diffère de sa jumelle');
-dire(s.couplage.coupe, 'couplage coupé : l’étoffe reste identique à la jumelle');
-dire(s.retro >= 24 && s.retro <= 32 && s.retro !== 28, 'rétroaction bornée : ρ = ' + s.retro.toFixed(3));
 dire(!erreurs.length, 'aucune erreur sur les autres bancs ' + erreurs.slice(0, 3).join(' | ').slice(0, 500));
 await b.close(); process.exit(echecs ? 1 : 0);

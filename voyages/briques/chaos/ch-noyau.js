@@ -195,7 +195,7 @@
       regler(niveau, echelle) { if (niveau === qualite.niveau && echelle === qualite.echelle) return; qualite.niveau = niveau; qualite.echelle = echelle; ecoutes.forEach((f) => f(qualite)); }
     };
     return {
-      noyau: N, qualite,
+      noyau: N, qualite,     // `reduit` : la coquille le relie ensuite au réglage « Mouvement doux »
       marges: o.marges || (() => ({ haut: 0, bas: 64 })),
       son: o.son || { jouer() {}, mesure() {} },
       reduit: !!(g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches),
@@ -304,7 +304,7 @@
     g.addEventListener('resize', tailler);
     let prec = 0;
     function boucle(t) {
-      const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t;
+      const dt = prec ? Math.min(0.5, (t - prec) / 1000) : 0.016; prec = t;
       if (!document.hidden) inst.image(t / 1000, dt);
       requestAnimationFrame(boucle);
     }

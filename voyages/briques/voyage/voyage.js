@@ -24,7 +24,7 @@
     }
     function pas(now) {
       raf = 0; if (!on) return; raf = requestAnimationFrame(pas);
-      const dt = prec ? Math.min(0.1, (now - prec) / 1000) : 0; prec = now; if (!pause) t += dt * (o.vitesse || 1);
+      const dt = prec ? Math.min(0.5, (now - prec) / 1000) : 0; prec = now; if (!pause) t += dt * (o.vitesse || 1);
       const T = total(); if (t >= T) { if (o.boucle === false) { V.arreter(true); return; } t = 0; dernierTitre = -2; }
       const r = ETATS.lireSuite(tab, t, { regles: o.regles, transformer: o.transformer, depuisNoir: o.depuisNoir });
       const tb = tab[r.index]; o.appliquer && o.appliquer(r.etat, { index: r.index, k: r.k, local: r.local, tableau: tb, t, total: T, voile: o.depuisNoir === false ? 0 : (r.index === 0 ? 1 - r.k : 0) });

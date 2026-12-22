@@ -25,8 +25,8 @@
     { id: 'broche', nom: 'Le triskèle brodé', phrase: 'trois bras de fil dessinent la même spirale ; l’or la recopie et la déborde', systeme: 'halvorsen', plan: { az: 135 * D, el: TROIS, c: [0], demi: 1.3 }, f: 0.029, k: 0.057, Du: 0.34, pas: 3, matiere: 'soie', rayon: 4, repos: 1200, verni: 0.5, ambiance: 0.6, eclat: 1, coef: ['a', 0.12],
       lueur: 0.28,
       table: { tour: 135 * D, haut: 0.6, debord: 1.12, portrait: { tour: 135 * D, haut: 0.9, debord: 1 } } },
-    { id: 'mitose', nom: 'La lanterne aux trois étages', phrase: 'trois étoffes coupent la même sphère ; sur chacune, des cercles de cellules se divisent', systeme: 'aizawa', plan: { az: 0, el: 90 * D, c: [-0.5, 0.02, 0.52], demi: 1.02 }, f: 0.0367, k: 0.0649, Du: 0.5, pas: 5, matiere: 'marin', rayon: 4, repos: 900, verni: 0.8, ambiance: 0.95, voile: 0.3, coef: ['a', 0.05],
-      vue: { azimut: 0.5, elevation: 0.42, debord: 1, portrait: { azimut: 0.5, elevation: 0.5, debord: 0.86 } } }
+    { id: 'mitose', nom: 'La lanterne aux trois étages', phrase: 'trois étoffes coupent la même sphère ; sur chacune, des cercles de cellules se divisent', systeme: 'aizawa', plan: { az: 0, el: 90 * D, c: [-0.5, 0.02, 0.52], demi: 1.02 }, f: 0.0367, k: 0.0649, Du: 0.5, tailles: [0.8, 0.5, 0.36], pas: 5, matiere: 'marin', rayon: 4, repos: 900, verni: 0.8, ambiance: 0.95, etages: [0.6, 0.8, 1.05], voile: 0.3, ourlet: 0.9, coef: ['a', 0.05],
+      vue: { azimut: 0.5, elevation: 0.42, debord: 1.1, portrait: { azimut: 0.5, elevation: 0.5, debord: 1.13 } } }
   ];
 
   CH.bancs.couplage = {
@@ -60,7 +60,7 @@
       /* une composition donne sa vue, ou la place de l'oeil par rapport à la feuille (vue comme une table) */
       function vueDe(c) { if (!c.table) return c.vue; const n = feuilles[0].n, a = c.table, b = a.portrait; return Object.assign(S.vueSur(n, a.haut, a.tour, { debord: a.debord }), { portrait: S.vueSur(n, b.haut, b.tour, { debord: b.debord }) }); }
       const nu = new Float32Array(COTE * COTE * 2); for (let i = 0; i < COTE * COTE; i++) nu[2 * i] = 1;
-      function regler(m) { m.loi.f = comp.f; m.loi.k = comp.k; m.loi.Du = comp.Du || 1; m.loi.Dv = m.loi.Du / 2; }
+      function regler(m) { const i = comp.tailles ? feuilles.findIndex((f) => f.M === m) : -1; m.loi.f = comp.f; m.loi.k = comp.k; m.loi.Du = i >= 0 ? comp.tailles[i] : comp.Du || 1; m.loi.Dv = m.loi.Du / 2; }      // diffusions plus faibles : motif plus fin, mêmes formes
       /* le coeur : la règle de l'étoffe y change en douceur, sur une douzaine de mailles */
       function battement() {
         const f = feuilles[feuilles.length >> 1]; for (const g of feuilles) if (g !== f || !retro) g.M.zones(null); if (!retro) return; const [cx, cy] = cellule(f, ...(comp.sonde || [0, 0]));
@@ -141,7 +141,7 @@
               C.versCible(miroir); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); const b = dessus ? [f.niveau, Math.min(9, f.niveau + 0.9)] : [Math.max(-9, f.niveau - 0.9), f.niveau];
               F.accumuler(V.miroir(cam, f), Object.assign({}, o, { tranche: [...b, 0], tolerance: 1.4, part: 0.7, gain: 2.2 }), miroir); mir = miroir;
             }
-            V.peindre(cam, i, f, { cible, w: dim.w, h: dim.h, cle: f.cle, fen: f.fen, t, miroir: mir, verni: comp.verni, ambiance: comp.ambiance, jumelle: jumelle && i === (nf >> 1), apparait, voile: comp.voile });
+            V.peindre(cam, i, f, { cible, w: dim.w, h: dim.h, cle: f.cle, fen: f.fen, t, miroir: mir, verni: comp.verni, ambiance: comp.ambiance * (comp.etages ? comp.etages[i] : 1), ourlet: comp.ourlet, jumelle: jumelle && i === (nf >> 1), apparait, voile: comp.voile });
           }
         }
       }

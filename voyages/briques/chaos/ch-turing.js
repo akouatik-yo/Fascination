@@ -79,11 +79,15 @@ void main(){
       const champ = (i) => Object.assign({ tex: M[i].tex, l: M[i].l, h: M[i].h }, bornes);
       const place = (i) => (H >= L ? [0, i * H / 2, L, H / 2 - 1] : [i * L / 2, 0, L / 2 - 1, H]);
       const zoom = () => { const [, , w, h] = place(0); return Math.max(w / M[0].l, h / M[0].h) * 1.02; };
-      function depart() {
+      /* on arrive quand les premiers motifs pointent (la naissance se revoit avec « Recommencer ») : des pas calculés d'un
+         trait sur une grille petite, jusqu'à ce que l'écart à l'uni de la première cuve soit visible */
+      function depart(naissance) {
         const [, , w, h] = place(0), a = w / h, long = 176, l = a >= 1 ? long : Math.round(long * a / 8) * 8, hh = a >= 1 ? Math.round(long / a / 8) * 8 : long;
         if (!M || M[0].l !== l || M[0].h !== hh) { if (M) M.forEach((m) => m.detruire()); M = [0, 1].map(() => CH.schnakenberg.creer(gl, { l, h: hh })); }
         M.forEach((m, i) => { m.loi.rapport = rapports[i]; m.loi.gamma = gamma; m.semer(3); });
-        courbes = [[], []]; mesurer(); M.forEach((m) => m.pas(1100)); R.forEach((r) => r.oublier()); champSale = sale = true; secours = null; mesurer();
+        courbes = [[], []]; mesurer();
+        if (!naissance) while (M[0].generation < 3000) { M.forEach((m) => m.pas(200)); mesurer(); if (mesures[0] > 0.3) break; }
+        R.forEach((r) => r.oublier()); champSale = sale = true; secours = null;
       }
       function mesurer() {
         for (let i = 0; i < 2; i++) { mesures[i] = M[i].ecart(); courbes[i].push([M[i].generation, mesures[i]]); if (courbes[i].length > 160) courbes[i] = courbes[i].filter((_, k) => k % 2 === 0); }
@@ -96,12 +100,12 @@ void main(){
         tracer(); ctx.son.mesure('turing', { activite: mesures[0] });
       }
       function tracer() {
-        const w = graphe.width = 300, h = graphe.height = 120, c = graphe.getContext('2d');
+        const w = graphe.width = 352, h = graphe.height = 144, c = graphe.getContext('2d');
         c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(12,13,26,.74)'; c.fillRect(0, 0, w, h);
         const gmax = Math.max(1, M[0].generation), vmax = Math.max(0.05, ...courbes[0].map((p) => p[1]), ...courbes[1].map((p) => p[1]));
         c.lineWidth = 2.5;
-        ['#f0c479', '#6fd8ff'].forEach((col, i) => { c.strokeStyle = col; c.beginPath(); courbes[i].forEach(([g, v], k) => { const x = 8 + (w - 16) * g / gmax, y = h - 8 - (h - 34) * v / vmax; k ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
-        c.fillStyle = '#f1ecdf'; c.font = '17px system-ui, sans-serif'; c.fillText('les motifs grandissent', 8, 20);
+        ['#f0c479', '#6fd8ff'].forEach((col, i) => { c.strokeStyle = col; c.beginPath(); courbes[i].forEach(([g, v], k) => { const x = 8 + (w - 16) * g / gmax, y = h - 8 - (h - 46) * v / vmax; k ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
+        c.fillStyle = '#f1ecdf'; c.font = '24px system-ui, sans-serif'; c.fillText('les motifs grandissent', 12, 28);
       }
       function dessiner(cible) {
         const k = dim.w / L;
@@ -151,7 +155,9 @@ void main(){
           if (sale) { dessiner(null); sale = false; }
         },
         pause(o) { pause = !!o; }, enPause: () => pause,
-        recommencer() { depart(); },
+        recommencer() { depart(true); },
+        revoir: 'Recommencer : revoir la naissance des motifs',
+        mesures: () => mesures.slice(),                 // écart à l'uni de chaque cuve
         avancer(n) { M.forEach((m) => m.pas(n)); champSale = sale = true; mesurer(); },
         regler(c, v) {
           if (c === 'matiere') { matiere = v; sale = true; }
@@ -172,7 +178,7 @@ void main(){
         action() {
           const q = (z) => N.nombre(z, 0.001), seuil = N.nombre(CH.schnakenberg.seuil(), 0.01);
           ctx.feuille('Les chiffres', N.el('div', 'ch-sonde', '<table><tr><th></th><th>première cuve</th><th>seconde cuve</th></tr>' +
-            '<tr><td>rapport Dv / Du</td><td>' + q(rapports[0]) + '</td><td>' + q(rapports[1]) + '</td></tr>' +
+            '<tr><td>rapport Dv / Du</td><td>' + q(rapports[0]).replace(/,?0+$/, (z) => (z[0] === ',' ? '' : z)) + '</td><td>' + q(rapports[1]).replace(/,?0+$/, (z) => (z[0] === ',' ? '' : z)) + '</td></tr>' +
             '<tr><td>écart à l’uni (écart type de u)</td><td>' + q(mesures[0]) + '</td><td>' + q(mesures[1]) + '</td></tr></table>' +
             '<p>Modèle de Schnakenberg, a = 0,1 et b = 0,9. Des motifs ne peuvent naître que si Dv / Du dépasse ' + seuil + ' (condition de Turing).</p>'));
         },

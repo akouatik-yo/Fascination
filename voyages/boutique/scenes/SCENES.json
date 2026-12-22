@@ -15543,6 +15543,12 @@
    "nom": "Le Graveur à deux mains",
    "diorama": false
   },
+  "chaos": {
+   "ouvre": "chaos",
+   "lieu": "grande-salle",
+   "nom": "Le Tisserand du chaos",
+   "diorama": false
+  },
   "lois": {
    "ouvre": "lois",
    "lieu": "grande-salle",

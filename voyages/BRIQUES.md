@@ -551,3 +551,8 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Le couvercle** (`lo-interface.js`) : soulever pour voir la règle à l'endroit même où elle agit, avec les vraies valeurs. Reprise : `regie`, tous les modules à une loi simple.
 - **Veilleur d'image et vue de secours** (`lo-interface.js`, `lo-noyau.js`) : une image noire alors que le monde vit, ou un nuanceur refusé, donne une vue simple et un avis au lieu d'un écran muet. Reprise : tous les modules WebGL ; à faire entrer dans `socle`.
 - **Historique à rejeu exact** (`lo-noyau.js`) : points de contrôle en mémoire bornée, gestes compris. Reprise : tout calcul déterministe.
+
+## Le Tisserand du chaos (`briques/chaos/`, 22/12/2026)
+- Trois familles : les fils (deux fils, volière d'attracteurs, dentelle), la feuille (traversées, couplage), les étoffes (tailleur, deux cuves, carte des règles, jumelles, vase). Spectacle « Le défilé des matières », 12 min.
+- Réutilisable : `ch-fils.js` (rubans de milliers de fils, cinq matières), `ch-dentelle.js` (accumulation de millions de points), `ch-tailleur.js` et `ch-etoffes.js` (réaction-diffusion et matières de tissu ou d'émail), `ch-vase.js` (motif enroulé sur un objet de révolution, tracé rayon par rayon).
+- Brique `voyage` : l'horloge des spectacles rattrape jusqu'à 0,5 s par image (0,1 s avant), pour ne plus prendre de retard sur un appareil lent.

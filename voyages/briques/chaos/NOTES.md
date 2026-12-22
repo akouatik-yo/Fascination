@@ -1,12 +1,11 @@
 # Le Tisserand du chaos : notes
 
 Voir `CONTRAT.md`. Assemblage : `node construire.mjs` (écrit `index.html` et `chaos-autonome.html`).
-Contrôles : `node verif-etoffes.mjs` (calculs), `node banc.mjs [390x844] [dossier]` (coquille, au doigt ; après assemblage,
-une douzaine de minutes en rendu logiciel), `node verif-chaos.mjs` (systèmes et fils).
+Contrôles : `node verif-etoffes.mjs` (calculs des étoffes), `node banc.mjs [360x640] [dossier] [--bancs=a,b]` (coquille, au doigt,
+environ une minute si la machine est libre), `node banc-long.mjs` (boucle vivante), `node verif-chaos.mjs`, `node verif-fils.mjs`.
 
 ## Coquille (`ch-interface.js`)
-Trois familles en bas (les fils, la feuille, les étoffes), les bancs de la famille au-dessus, puis les commandes ; les outils
-en colonne à droite. `index.html#tailleur` ouvre un banc donné. Qualité : brique `qualite` (Auto par défaut). Son coupé au départ.
+Trois familles en bas. `index.html#tailleur` ouvre un banc donné. Qualité : brique `qualite` (Auto par défaut). Son coupé au départ.
 Les bancs tailleur, turing, traversées et couplage partagent une toile GL (`CH.noyau.partage`).
 
 ## Le tailleur
@@ -18,13 +17,31 @@ Jumelles : même état, écart de k ; greffe d'un disque de l'une à l'autre. So
 La matière (`ch-etoffes.js`) ne fait que lire le champ.
 
 ## Deux cuves (`ch-turing.js`)
-Schnakenberg a = 0,1, b = 0,9 ; Dv = 1, Du = Dv / rapport ; seuil de Turing 8,57. 1100 pas avant la première image.
+Schnakenberg a = 0,1, b = 0,9 ; Dv = 1, Du = Dv / rapport ; seuil de Turing 8,57. on arrive quand l'écart à l'uni dépasse 0,3 (3000 pas au plus) ; « Recommencer » repart de l'uni.
+
+## Le vase (`ch-vase.js`, mode « Sur un vase » du tailleur)
+Champ à plat de 448 × 192 (tore), enroulé sur une surface de révolution tracée rayon par rayon : un tour = la largeur du champ,
+donc sans couture ; le motif est un peu resserré là où le vase est étroit. Quatre décors (cloisonné, bleu et blanc, laque et or,
+terre cuite) suivent le choix « Matière ».
+
+## Mouvement doux
+Le réglage de l'écrin (qui suit le système) pilote `ctx.reduit` : vues immobiles, pas de dérive ni de voyage, pas de
+rapprochements dans le défilé, fondus sans glissement, vase arrêté. La houle de `ch-nappe.js` n'en tient pas encore compte.
 
 ## Traversées et couplage
-Changement de signe de la distance au plan entre deux pas RK4, interpolation linéaire. Trajectoires dessinées, plus 64 de relevé
-(chacune a son propre départ). Couplage : battements de 1/30 s, au plus 10 gouttes par battement, coefficient borné.
-Feuille → fil : moyenne de v au centre, lue tous les 15 battements.
+Voir `CONTRAT.md` (ch-traversees.js, ch-couplage.js, ch-nappe.js).
+
+## Commandes
+Au repos, l'image seule (les étiquettes des bancs s'effacent aussi). Au toucher : une rangée (banc ▾, outil, Départs ou
+sortie du mode, Régler, pause) et la barre des trois familles. La feuille « banc ▾ » donne les autres bancs et les modes
+(carte, jumelles…). La légende reste 3 s, en bas. En haut : défilé et carnet.
+
+## Carnet (`ch-carnet.js`)
+Douze compositions (recettes recalculées ; vignettes cuites par `node vignettes.mjs`) et « Mes créations » (brique `coffre`).
+
+## Défilé (`ch-spectacle.js`, brique `voyage`)
+17 plans, 12 min : deux fils, sculptures, dentelle, traversées, étoffe, couplage, fil seul. Fondu : photo de l'image
+sortante posée par-dessus, effacée en 1,5 s (deux bancs vivants à la fois coûteraient le double).
 
 ## Reste à faire
-Spectacle « Le défilé des matières » ; douze compositions préparées du carnet ; matières sur supports 3D ; image étirée contre
-domaine agrandi ; réglage « mouvement réduit » ; essais sur appareil réel.
+Image étirée contre domaine agrandi ; houle de la nappe en mouvement doux ; essais sur appareil réel.

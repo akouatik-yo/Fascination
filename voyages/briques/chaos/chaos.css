@@ -50,9 +50,10 @@ body.ch-page { font: 15px/1.45 var(--ch-sans); }
 .ch-scene > .ch-hote[hidden] { display: none; }
 .ch-bas { position: absolute; left: 0; right: 0; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; padding: 0 6px; transition: opacity .8s, visibility .8s; }
 .ch-rang { display: flex; justify-content: center; align-items: center; gap: 5px; max-width: 100%; }
-.ch-rang .ch-puce { pointer-events: auto; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 0 11px; font-size: 13.5px; }
+.ch-rang .ch-puce { min-width: 40px; pointer-events: auto; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 0 11px; font-size: 13.5px; }
 .ch-rang .ch-puce i { font-style: normal; color: var(--ch-or); }
-.ch-rang .ch-puce.ch-outil, .ch-rang .ch-puce.ch-pause { padding: 0; width: 44px; }
+.ch-rang .ch-puce.ch-outil, .ch-rang .ch-puce.ch-pause { padding: 0; width: 42px; }
+@media (max-width: 379px) { .ch-rang { gap: 3px; } .ch-rang .ch-puce { padding: 0 8px; font-size: 13px; } }
 .ch-rang .ch-puce.ch-banc { font-family: var(--ch-serif); font-weight: 700; }
 .ch-choix-outil { flex-wrap: wrap; }
 .ch-choix-outil .ch-puce { flex-direction: column; gap: 1px; min-height: 48px; padding: 3px 9px; font-size: 12.5px; border-radius: 16px; }
@@ -102,7 +103,7 @@ body.ch-page { font: 15px/1.45 var(--ch-sans); }
 .ch-turing span b { display: block; font-family: var(--ch-serif); }
 .ch-turing.ch-pile span:first-child { margin-top: 66px; }
 .ch-turing.ch-cote span { margin-top: 66px; }
-.ch-turing-courbe { position: absolute; right: 8px; width: 150px; height: 60px; border-radius: 10px; border: 1px solid var(--ch-bord); }
+.ch-turing-courbe { position: absolute; right: 8px; width: 176px; height: 72px; border-radius: 10px; border: 1px solid var(--ch-bord); }
 .ch-plat { position: absolute; border-radius: 14px; border: 1px solid var(--ch-bord); pointer-events: none; }
 .ch-plat-nom { position: absolute; pointer-events: none; font: 12.5px var(--ch-sans); color: var(--ch-doux); padding: 6px 10px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
 .ch-liens { position: absolute; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; font: 12.5px var(--ch-sans); font-variant-numeric: tabular-nums; }
@@ -114,10 +115,16 @@ body.ch-page { font: 15px/1.45 var(--ch-sans); }
 /* au repos, puis pendant le défilé : l'image seule */
 body.ch-repos .ch-turing span, body.ch-repos .ch-turing-courbe, body.ch-repos .ch-voile span, body.ch-repos .ch-liens, body.ch-repos .ch-plat-nom,
 body.ch-voyage .ch-turing span, body.ch-voyage .ch-turing-courbe, body.ch-voyage .ch-voile span, body.ch-voyage .ch-liens, body.ch-voyage .ch-plat-nom { opacity: 0; }
+body:has(.ch-legende.visible) .ch-turing-courbe { opacity: 0; }   /* la légende passe d'abord */
 .ch-turing span, .ch-turing-courbe, .ch-voile span, .ch-liens, .ch-plat-nom { transition: opacity .8s; }
 .ecrin.voyage .ch-bas { display: none; }
 /* le fondu du défilé : l'image sortante, posée par-dessus, s'efface en se rapprochant */
 .ch-fondu { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; opacity: 0; visibility: hidden; z-index: 4; }
 .ch-fondu.la { opacity: 1; visibility: visible; }
-.ch-fondu.part { opacity: 0; visibility: hidden; transform: scale(1.07); transition: opacity 4s ease-in-out, transform 4.5s ease-out, visibility 4s; }
+/* l'image sortante est une photographie : le fondu est bref, pour qu'on ne la voie pas figée (deux bancs vivants à la fois
+   coûteraient le double sur une tablette) */
+.ch-fondu.part { opacity: 0; visibility: hidden; transform: scale(1.03); transition: opacity 1.5s ease-in-out, transform 1.6s ease-out, visibility 1.5s; }
+.ch-fondu.calme.part { transform: none; }
+/* mouvement doux : rien ne glisse ni ne palpite dans l'interface */
+body.ch-doux .ch-bas, body.ch-doux .ch-legende, body.ch-doux .ch-bouchon i { transition: none; animation: none; }
 .ch-carnet > .ch-puce { width: 100%; margin-bottom: 12px; border-color: var(--ch-or); }

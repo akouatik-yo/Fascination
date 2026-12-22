@@ -308,7 +308,7 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
         }],
         ...['pointerup', 'pointercancel'].map((n) => [n, (e) => {
           if (!doigts.delete(e.pointerId)) return; e.stopImmediatePropagation(); pince = null;
-          if (voirV === 'feuille') { if (depart && n === 'pointerup') { const m = performance.now(); if (m - tape < 340) { plat.x = plat.y = 0; plat.z = 1; vider(); tape = 0; } else tape = m; } } else if (!doigts.size) { encadrer(); ctx.emettre('action'); ctx.emettre('reglages'); }
+          if (voirV === 'feuille') { if (depart && n === 'pointerup') { const m = e.timeStamp; if (m - tape < 340) { plat.x = plat.y = 0; plat.z = 1; vider(); tape = 0; } else tape = m; } } else if (!doigts.size) { encadrer(); ctx.emettre('action'); ctx.emettre('reglages'); }
         }]),
         ['wheel', (e) => { if (voirV !== 'feuille') return; e.stopImmediatePropagation(); e.preventDefault(); zoomer(Math.exp(-e.deltaY * 0.0014), local(e)); }]
       ];

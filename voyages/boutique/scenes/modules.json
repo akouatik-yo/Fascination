@@ -229,5 +229,11 @@
   "nom": "L'Aquarium des lois minuscules",
   "chemin": "lois",
   "entree": "plongee"
+ },
+ {
+  "id": "chaos",
+  "nom": "Le Tisserand du chaos",
+  "chemin": "chaos",
+  "entree": "plongee"
  }
 ]

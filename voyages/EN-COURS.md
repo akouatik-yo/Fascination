@@ -3,9 +3,16 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 22/12/2026 22:34 (Paris)
+maj : 22/12/2026 23:00 (Paris)
 
 ## 1. En cours maintenant
+- **22/12/2026 23:00 : limite de session proche, REPRISE PROGRAMMÉE À 2 H 05** (demande du commanditaire ; rappel dans cette session). À la reprise : regarder qui a fini, relancer chaque agent interrompu par message.
+  - **chaos : commité** (mon parcours fait : trois cadences 0/120/300 ms sans gel, menus, 17 plans du défilé, boutons sains ; corrigé par moi : horloge bornée à 0,5 s au lieu de 0,1 s, touchers sur e.timeStamp, courbe sous la légende, « 40,000 »). Entrée de catalogue, CREDITS et BRIQUES faits. Livraison de l'autonome : voir si l'envoi a eu lieu.
+  - **Fractales** : a1a4927d69549c955, toujours en réparation, PRIORITÉ.
+  - **sirop** : B fini, C (a5764e17d731ee4e1) en assemblage et spectacle.
+  - **auberge** : D FINI (25 tableaux repeints) ; C FINI (bal de 15 étapes, `decembre/auberge/C/planche-bal.png`) ; A (a70fc97806c9dfa87) corrige NM = 40 trop petit (pièces 3D éteintes dans la page assemblée), la vue des vraies distances presque noire, les finitions. Ensuite : reconstruire, `banc.mjs`, mon parcours, livraison.
+  - **iles** : A (ae610089c0f29b18b) allégement, C (a1101a7e769f1ea56) assemblage.
+  - File des navigateurs : `decembre/pw.sh` sert maintenant dans l'ordre d'arrivée ; `decembre/pwk.sh` = place réservée à mes contrôles de livraison.
 - **22/12/2026 22:34 : sirop B FINI** (rivières, champignons, obstacles, nacre ; planches `decembre/sirop/B/P1-*.png` validées). Sirop C (a5764e17d731ee4e1, Sonnet) relancé : assemblage final, spectacle de 10 min, essais à 120 et 300 ms ; seul propriétaire de `briques/sirop/`.
 - **22/12/2026 22:30 : reprise après compactage.** Gel des Fractales REPRODUIT dans notre navigateur (scratchpad `decembre/gel.cjs`, `gel-planche.png` : image à la même échelle de 6 à 24 s) ; cause toujours à prouver, preuve transmise à l'agent. Les huit agents tournent toujours.
 - **22/12/2026 22:20 : point avant compactage.** PREMIER ESSAI RÉEL du commanditaire : Fractales (APK) reste FIGÉ sur la première image, menus fonctionnels, pas de plongée. Cause probable lue dans le code (à prouver) : budget de calcul qui tombe au plancher quand l'affichage dépasse 25 ms (`fr-moteur.js`, image()), vitesse de plongée liée aux clés d'avance (`fr-voyage.js`). Agent de correction lancé (Opus élevé) a1a4927d69549c955, brief scratchpad `fractales/gel/BRIEF.md`. À la fin : relire, commiter `briques/herbier`, renvoyer le HTML et un nouvel APK Fractales (app.voyages.herbier, `apk-huit/faire.sh`) puisque c'est la réparation d'un APK livré, puis vérifier la liste des autres modules qui ont le même piège et les corriger. LEÇON : aucun comportement ne doit dépendre de la cadence ; essayer chaque module avec un affichage ralenti à 120 et 300 ms par image avant de livrer.

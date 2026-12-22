@@ -171,7 +171,7 @@ void main(){ vec4 s = texture(uD, vUv); float t = log(1. + s.x * uN * uExpo) / l
     const ptrs = new Map(); let prec = null, dernierTape = 0, depuis = null;
     const bary = () => { const a = [...ptrs.values()], n = a.length, x = a.reduce((s, p) => s + p.x, 0) / n, y = a.reduce((s, p) => s + p.y, 0) / n; return { n, x, y, d: n > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0, a: n > 1 ? Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x) : 0 }; };
     const versPlan = (dx, dy) => { const g = geometrie(), k = g.k; return [(g.uCos * dx - g.uSin * dy) / k, (-g.uSin * dx - g.uCos * dy) / k]; };      // px d'écran → plan
-    const bas = (e) => { try { hote.setPointerCapture(e.pointerId); } catch (x) { /* simulé */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); prec = bary(); depuis = ptrs.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; };
+    const bas = (e) => { try { hote.setPointerCapture(e.pointerId); } catch (x) { /* simulé */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); prec = bary(); depuis = ptrs.size === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; };
     const bouge = (e) => {
       const p = ptrs.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; const b = bary(); if (!prec || prec.n !== b.n) { prec = b; return; }
       if (depuis && Math.hypot(b.x - depuis.x, b.y - depuis.y) > 8) depuis = null; if (depuis) return;
@@ -189,7 +189,7 @@ void main(){ vec4 s = texture(uD, vUv); float t = log(1. + s.x * uN * uExpo) / l
     const borne = (R, i, x) => Math.max(-R.borne, Math.min(R.borne, x)); let bougeP = 0;
     const fin = (e) => {
       if (!ptrs.delete(e.pointerId)) return;
-      if (depuis && e.type === 'pointerup') { const n = performance.now(); if (n - dernierTape < 340) { vue.x = vue.y = vue.a = 0; vue.zoom = 1; vider(); dernierTape = 0; } else dernierTape = n; }
+      if (depuis && e.type === 'pointerup') { const n = e.timeStamp; if (n - dernierTape < 340) { vue.x = vue.y = vue.a = 0; vue.zoom = 1; vider(); dernierTape = 0; } else dernierTape = n; }
       if (G.outil === 'petrir' && !depuis) { cadrer(true); ctx.emettre('action'); ctx.emettre('reglages'); } depuis = null; prec = ptrs.size ? bary() : null;
     };
     const molette = (e) => { e.preventDefault(); vue.zoom = Math.max(0.5, Math.min(60, vue.zoom * Math.exp(-e.deltaY * 0.0012))); vider(); };

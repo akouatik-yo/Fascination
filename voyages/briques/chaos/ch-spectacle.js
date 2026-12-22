@@ -7,27 +7,28 @@
   const N = CH.noyau;
   const essayer = (f) => { try { f(); } catch (e) { console.warn('défilé : ' + e.message); } };
   const regl = (i, ...l) => l.forEach(([c, v]) => essayer(() => i.regler(c, v)));
-  const vers = (i, q, d) => essayer(() => i._ && i._.regard && i._.regard.aller(q, d));
+  let calme = false;                                       // mouvement réduit : ni rapprochements, ni voyages, ni dérive
+  const vers = (i, q, d) => calme || essayer(() => i._ && i._.regard && i._.regard.aller(q, d));
   const doux = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
   /* plan : banc, durée (s), titre et sous-titre (au début d'un acte), entrer(inst), pendant(inst, k 0..1) */
   const PLANS = [
     { banc: 'deux-fils', duree: 62, titre: 'I · Deux fils dans la nuit', sous: 'Ils partent presque du même point.', entrer: (i) => { i.appliquer('orage'); regl(i, ['matiere', 'soie'], ['courbe', false], ['renouveler', false], ['voile', true]); } },
     { banc: 'deux-fils', duree: 38, suite: true, entrer: (i) => vers(i, { zoom: 0.52 }, 30) },
-    { banc: 'voliere', duree: 40, titre: 'II · Sculptures', sous: 'Verre, or, écume : les mêmes équations.', entrer: (i) => { i.appliquer('lorenz'); regl(i, ['matiere', 'meduse']); vers(i, { zoom: 0.72 }, 34); } },
+    { banc: 'voliere', duree: 40, titre: 'II · Sculptures', sous: 'Verre, or, écume : les mêmes équations.', entrer: (i) => { i.appliquer('dadras'); regl(i, ['matiere', 'meduse']); vers(i, { zoom: 0.8 }, 34); } },
     { banc: 'voliere', duree: 36, entrer: (i) => { i.appliquer('halvorsen'); regl(i, ['matiere', 'or']); vers(i, { zoom: 0.75 }, 32); } },
     { banc: 'voliere', duree: 32, entrer: (i) => { i.appliquer('aizawa'); regl(i, ['matiere', 'ecume']); vers(i, { zoom: 0.7 }, 30); } },
-    { banc: 'voliere', duree: 32, entrer: (i) => { i.appliquer('thomas'); regl(i, ['matiere', 'soie'], ['voyage', 'traversee']); } },
+    { banc: 'voliere', duree: 32, entrer: (i) => { i.appliquer('thomas'); regl(i, ['matiere', 'soie'], ['voyage', calme ? 'libre' : 'traversee']); } },
     { banc: 'dentelle', duree: 32, titre: 'III · Dentelle', sous: 'Une règle d’une ligne, des millions de fois.', entrer: (i) => i.appliquer('coquille') },
     { banc: 'dentelle', duree: 30, entrer: (i) => i.appliquer('agate') },
-    { banc: 'dentelle', duree: 30, entrer: (i) => { i.appliquer('anemone'); regl(i, ['derive', true], ['vitesse', 0.5]); } },
-    { banc: 'traversees', duree: 55, titre: 'IV · La feuille', sous: 'Chaque passage laisse un point.', entrer: (i) => { i.appliquer('lorenz'); regl(i, ['vue', 'deux']); } },
-    { banc: 'traversees', duree: 45, entrer: (i) => { i.appliquer('thomas'); regl(i, ['vue', 'deux']); } },
+    { banc: 'dentelle', duree: 30, entrer: (i) => { i.appliquer('anemone'); regl(i, ['expo', 0.55], ['derive', false]); } },   // posée : la dérive brouille le feuilletage
+    { banc: 'traversees', duree: 55, titre: 'IV · La feuille', sous: 'Chaque passage laisse un point.', entrer: (i) => { i.appliquer('lorenz'); regl(i, ['vue', 'volume']); } },
+    { banc: 'traversees', duree: 45, entrer: (i) => { i.appliquer('thomas'); regl(i, ['vue', 'volume']); } },
     { banc: 'tailleur', duree: 48, titre: 'V · L’étoffe', sous: 'Ici les taches deviennent rayures.', entrer: (i) => { i.appliquer('metamorphose'); regl(i, ['matiere', 'email']); }, pendant: (i, k) => i.regarder({ z: 1 + 0.25 * doux(k), x: 0.5, y: 0.5 }) },
     { banc: 'tailleur', duree: 36, suite: true, pendant: (i, k) => i.regarder({ z: 1.25 + 2.2 * doux(k), x: 0.5, y: 0.5 - 0.06 * doux(k) }) },
     { banc: 'tailleur', duree: 30, entrer: (i) => { regl(i, ['matiere', 'velours']); i.regarder({ z: 2.6 }); }, pendant: (i, k) => i.regarder({ z: 2.6 - 1.2 * doux(k), x: 0.5, y: 0.44 + 0.2 * doux(k) }) },
     { banc: 'tailleur', duree: 30, entrer: (i) => { regl(i, ['matiere', 'soie']); i.regarder({ z: 1.4 }); }, pendant: (i, k) => i.regarder({ z: 1.4 + 1.1 * doux(k), x: 0.5 + 0.1 * doux(k), y: 0.64 }) },
-    /* VI : le couplage du fil et de l'étoffe, tel que le banc `couplage` le montre (sa grande image est en préparation) */
+    /* VI : le couplage du fil et de l’étoffe (la nappe vivante dans le volume, banc `couplage`) */
     { banc: 'couplage', duree: 90, titre: 'VI · La graine d’orage', sous: 'Les passages du fil fécondent l’étoffe.', entrer: (i) => i.appliquer('corail') },
     { banc: 'deux-fils', duree: 56, titre: 'Le fil seul', sous: 'Même départ : les deux n’en font qu’un.', entrer: (i) => { i.appliquer('jumeaux'); regl(i, ['courbe', false], ['matiere', 'soie']); vers(i, { zoom: 1.25 }, 50); } }
   ];
@@ -86,7 +87,7 @@
     let enPause = false;
     V.pause = (v) => { enPause = v === undefined ? !enPause : !!v; pauser(enPause); const i = app.instance(); if (i && i.pause) i.pause(enPause); };
     return {
-      demarrer(depuisSeconde) { enPause = false; const i = app.instance(); pauseAvant = !!(i && i.enPause && i.enPause()); return V.demarrer(depuisSeconde); },
+      demarrer(depuisSeconde) { calme = !!ctx.reduit; calque.classList.toggle('calme', calme); enPause = false; const i = app.instance(); pauseAvant = !!(i && i.enPause && i.enPause()); return V.demarrer(depuisSeconde); },
       arreter: () => V.arreter(), suivant: () => V.suivant(), aller: (k) => V.aller(k), enCours: () => V.enCours(), temps: () => V.temps(),
       duree: () => PLANS.reduce((a, p) => a + p.duree, 0), plans: PLANS, get plan() { return plan; }, get occupe() { return occupe; }, V
     };

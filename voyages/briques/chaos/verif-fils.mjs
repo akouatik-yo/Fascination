@@ -7,11 +7,12 @@ import path from 'node:path';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright'); }
 const ICI = path.dirname(new URL(import.meta.url).pathname), b = await pw.chromium.launch(); let bon = 0, mauvais = 0; const err = [];
 const ok = (v, t) => { v ? bon++ : mauvais++; console.log((v ? '  ok  ' : 'ÉCHEC ') + t); };
+const veut = (id) => !process.argv[2] || process.argv[2].split(',').includes(id);      // node verif-fils.mjs couplage,traversees : seulement ces bancs
 async function ouvrir(id, l, h) { const p = await b.newPage({ viewport: { width: l, height: h }, hasTouch: true }); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels/.test(m.text()) && err.push(id + ' ' + m.text().slice(0, 300))); p.on('pageerror', (e) => err.push(id + ' ' + e.message)); await p.goto('file://' + ICI + '/banc-' + id + '.html'); await p.waitForTimeout(600); return p; }
 const lum = 'CH.noyau.lumiere(document.querySelector(".ch-hote"))';
 const pincer = async (p, a, z) => { const c = await p.context().newCDPSession(p), t = (d) => [{ x: a.x - d, y: a.y, id: 1 }, { x: a.x + d, y: a.y, id: 2 }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: t(40) }); for (let i = 1; i <= 6; i++) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: t(40 + (40 * z - 40) * i / 6) }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 
-{ const p = await ouvrir('deux-fils', 390, 844);
+if (veut('deux-fils')) { const p = await ouvrir('deux-fils', 390, 844);
   ok(await p.evaluate(() => { const I = __ch.instance; I.pause(true); const e = JSON.parse(JSON.stringify(I.etat())), a = JSON.stringify(I._.etats().map((x) => [...x])); I._.avancer(5); I.restaurer(e); return JSON.stringify(I._.etats().map((x) => [...x])) === a; }), 'deux fils : restaurer(etat()) redonne les mêmes états, au bit près');
   ok(await p.evaluate(() => { const I = __ch.instance; I.appliquer('jumeaux'); I._.avancer(60); return I._.ecart() === 0; }), 'vrais jumeaux : écart nul après 60 s');
   const r = await p.evaluate(() => { const I = __ch.instance; I.appliquer('orage'); I.regler('courbe', true); I._.avancer(30); I.image(1, 0.016); I._.choisir(150); I.image(1, 0.016); const [n, a, c, e] = I._.instant(), S = CH.systemes.lorenz; return { n, e, d: Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]) * S.rayon }; });
@@ -19,7 +20,7 @@ const pincer = async (p, a, z) => { const c = await p.context().newCDPSession(p)
   await p.evaluate(() => __ch.instance.pause(false)); await p.mouse.click(200, 700); await p.waitForTimeout(200); ok(await p.evaluate(() => __ch.instance._.instant()[0] >= 0 && __ch.instance.enPause()), 'toucher la courbe choisit un instant et suspend le temps');
   const g = await p.evaluate(async () => { const gl = document.querySelector('canvas').getContext('webgl2'), x = gl.getExtension('WEBGL_lose_context'); x.loseContext(); await new Promise((r) => setTimeout(r, 300)); x.restoreContext(); await new Promise((r) => setTimeout(r, 900)); __ch.instance.image(1, 0.01); return CH.noyau.lumiere(document.querySelector('.ch-hote')).max; }); ok(g > 80, 'deux fils : l’image revient après une perte de contexte (' + g.toFixed(0) + ')');
   await p.close(); }
-{ const p = await ouvrir('voliere', 390, 844), z = () => p.evaluate(() => __ch.instance.etat().vue);
+if (veut('voliere')) { const p = await ouvrir('voliere', 390, 844), z = () => p.evaluate(() => __ch.instance.etat().vue);
   const v0 = await z(); await pincer(p, { x: 195, y: 380 }, 2.2); await p.waitForTimeout(900); const v1 = await z(); ok(v1.zoom < v0.zoom * 0.7, `pincer rapproche (${v0.zoom.toFixed(2)} → ${v1.zoom.toFixed(2)})`);
   await p.mouse.move(150, 380); await p.mouse.down(); await p.mouse.move(250, 400, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(500); ok(Math.abs((await z()).azimut - v1.azimut) > 0.1, 'glisser fait tourner');
   await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(700); const l = await p.evaluate(() => { __ch.instance.image(1, 0.01); return [CH.noyau.lumiere(document.querySelector('.ch-hote')).max, document.querySelector('canvas').width / document.querySelector('canvas').height]; }); ok(l[0] > 60 && Math.abs(l[1] - 844 / 390) < 0.02, 'rotation de l’écran : image présente, toile à la bonne taille'); await p.setViewportSize({ width: 390, height: 844 });
@@ -29,7 +30,7 @@ const pincer = async (p, a, z) => { const c = await p.context().newCDPSession(p)
   const c = await p.evaluate(() => { const I = __ch.instance; I.appliquer('halvorsen'); I._.clair(); I.regler('tourne', false); I.pause(true); const cv = document.querySelector('canvas'), lire = () => { const d = document.createElement('canvas'); d.width = cv.width; d.height = cv.height; const x = d.getContext('2d'); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, d.width, d.height).data; }; for (let i = 0; i < 400 && !(i > 60 && I._.F.stats.repris); i++) { I._.muet = i < 60; I.image(1, i < 60 ? 0.1 : 0.004); } const e = lire(), r1 = I._.F.stats.repris; I._.sansMemoire = true; I.image(1, 1e-6); const a = lire(), r0 = I._.F.stats.repris; I._.sansMemoire = false; let s = 0, mx = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - e[i]); s += d; if (d > mx) mx = d; } return { r0, r1, moy: s / a.length, mx }; }); ok(!c.r0 && c.r1 && c.moy < 0.6, `mémoire de pose : active, écart moyen ${c.moy.toFixed(2)} niveau (pire ${c.mx})`);
   await p.evaluate(() => { const I = __ch.instance; I.regler('tourne', true); I.pause(false); I.appliquer('lorenz'); }); await p.waitForTimeout(20000); const f = await p.evaluate(() => { __ch.instance.image(1, 0.016); const v = __ch.instance.etat().vue; return { l: CH.noyau.lumiere(document.querySelector('.ch-hote')).max, ok: Object.values(v).flat().every(Number.isFinite) }; }); ok(f.ok && f.l > 60, '20 s sans rien toucher : vue saine, image présente');
   const ph = await p.evaluate(async () => { const c = await __ch.instance.photo(1600); return [c.width, c.height]; }); ok(ph[0] === 1600 || ph[1] === 3200, 'photo ' + ph.join(' × ')); await p.close(); }
-{ const p = await ouvrir('dentelle', 420, 420);
+if (veut('dentelle')) { const p = await ouvrir('dentelle', 420, 420);
   for (const id of ['masque', 'coquille', 'anneau']) {
     const r = await p.evaluate((id) => { const I = __ch.instance; I.pause(true); I.appliquer(id); I._.mur(40); const { d, w, h, g } = I._.densite(), n = 24, A = new Float64Array(n * n), B = new Float64Array(n * n), G = I._.G, al = CH.noyau.alea(3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) A[((y * n / h) | 0) * n + ((x * n / w) | 0)] += d[(y * w + x) * 4];
       for (let i = 0; i < 400; i++) { const e = [al() * 4 - 2, al() * 4 - 2]; for (let k = 0; k < 40; k++) I._.saut(G.regle, G.p, e); for (let k = 0; k < 2500; k++) { I._.saut(G.regle, G.p, e); const u = e[0] - g.uC[0], v = e[1] - g.uC[1], X = ((g.uCos * u - g.uSin * v) * g.uE[0] * 0.5 + 0.5) * n | 0, Y = ((g.uSin * u + g.uCos * v) * g.uE[1] * 0.5 + 0.5) * n | 0; if (X >= 0 && Y >= 0 && X < n && Y < n) B[Y * n + X]++; } }
@@ -38,7 +39,7 @@ const pincer = async (p, a, z) => { const c = await p.context().newCDPSession(p)
   }
   const d = await p.evaluate(() => { const I = __ch.instance; I.pause(false); I.appliquer('masque'); I.regler('derive', true); const a = I._.G.p.slice(); for (let i = 0; i < 60; i++) I.image(1, 0.05); return { d: Math.hypot(...I._.G.p.map((x, i) => x - a[i])), l: CH.noyau.lumiere(document.querySelector('.ch-hote')).ecart }; }); ok(d.d > 0.01 && d.l > 5, 'variation lente : la règle glisse (' + d.d.toFixed(3) + '), la dentelle reste visible');
   await p.close(); }
-{ const p = await ouvrir('traversees', 420, 420);
+if (veut('traversees')) { const p = await ouvrir('traversees', 420, 420);
   const g = await p.evaluate(() => { const r = {}; for (const id in CH.systemes) { const S = CH.systemes[id]; if (!S.glsl) continue; const p = S.defauts(), e = S.depart.slice(), d = [0, 0, 0]; let pire = 0; const f = new Function('x', 'y', 'z', 'p', 'sin', 'const vec3 = (...a) => a; return ' + S.glsl + ';'); for (let i = 0; i < 500; i++) { for (let k = 0; k < 7; k++) S.pas(e); S.derivee(e, p, d); const q = f(e[0], e[1], e[2], p, Math.sin); pire = Math.max(pire, Math.hypot(q[0] - d[0], q[1] - d[1], q[2] - d[2]) / (1 + Math.hypot(...d))); } r[id] = pire; } return r; }); ok(Object.values(g).every((x) => x < 1e-12) && Object.keys(g).length >= 8, 'dérivées pour la carte graphique : les mêmes que la référence (' + Object.keys(g).length + ' systèmes)');
   for (const id of ['lorenz', 'halvorsen', 'jetstream']) {
     const r = await p.evaluate((id) => { const I = __ch.instance; I.pause(true); I.appliquer(id); I._.vider(); I._.mur(80); const Q = I._.Q, C = CH.noyau.vgl(CH.noyau.partage().gl), d = C.lire(Q.D), w = Q.D.w, h = Q.D.h, n = 20, A = new Float64Array(n * n), B = new Float64Array(n * n), f = I._.f(), S = CH.systemes[id], T = CH.section.troupe(S, 40, 77, S.defauts());
@@ -47,10 +48,24 @@ const pincer = async (p, a, z) => { const c = await p.context().newCDPSession(p)
       const sa = A.reduce((s, x) => s + x, 0), sb = B.reduce((s, x) => s + x, 0); let e = 0; for (let i = 0; i < n * n; i++) e += Math.abs(A[i] / sa - B[i] / sb); return { e: e / 2, sa, nb }; }, id);
     ok(r.e < 0.06, `traversées « ${id} » : relevé de la carte graphique (${Math.round(r.sa)} passages) contre double précision (${r.nb}) : ${(r.e * 100).toFixed(1)} % d'écart de répartition`);
   }
+  /* un passage calculé au vol contre la même traversée retrouvée par dichotomie, avec des pas de plus en plus courts */
+  const x = await p.evaluate(() => {
+    const I = __ch.instance; I.pause(true); I.appliquer('lorenz'); const f = I._.f(), S = CH.systemes.lorenz, p = S.defauts(), e = S.depart.slice(), a = CH.noyau.monde(S, e), st = [0, 0]; let n = 0, pire = 0;
+    const cote = (w) => (w[0] - f.c[0]) * f.n[0] + (w[1] - f.c[1]) * f.n[1] + (w[2] - f.c[2]) * f.n[2];
+    for (let k = 0; k < 40000; k++) {
+      const avant = a.slice(), ea = e.slice(); S.pas(e, S.dt, p); CH.noyau.monde(S, e, a); if (!f.traverse(avant, a, st)) continue; n++;
+      const d0 = cote(avant); let lo = 0, hi = S.dt; for (let j = 0; j < 30; j++) { const m = (lo + hi) / 2, t = ea.slice(); S.pas(t, m, p); if (cote(CH.noyau.monde(S, t)) * d0 > 0) lo = m; else hi = m; }
+      const t = ea.slice(); S.pas(t, lo, p); const w = CH.noyau.monde(S, t), q = f.point(st[0], st[1]); pire = Math.max(pire, Math.hypot(w[0] - q[0], w[1] - q[1], w[2] - q[2]));
+    }
+    return { n, pire };
+  });
+  ok(x.n > 20 && x.pire < 1e-3, `traversées : ${x.n} passages, écart au point exact ${x.pire.toExponential(1)} (rayon de l’attracteur = 1)`);
   const z = await p.evaluate(() => { const I = __ch.instance; I.regler('vue', 'feuille'); I._.zoomer(5, [210, 210]); I._.mur(10); I.image(1, 0.016); return I._.plat.z; }); ok(z === 5, 'traversées : à plat, le zoom compte de nouveau'); await p.close(); }
-{ const p = await ouvrir('couplage', 390, 700);
+if (veut('couplage')) { const p = await ouvrir('couplage', 390, 700);
   const r = await p.evaluate(() => { const I = __ch.instance, egal = (a, b) => a.every((x, i) => x === b[i]); I.pause(true); I.recommencer(); I.avancer(150); const nue = egal(I._.J.lire().filter((x, i) => i % 2), new Float32Array(512 * 512)); const e = JSON.parse(JSON.stringify(I.etat())); I.avancer(90); const a = I._.M.lire(), n = I._.passages; I.restaurer(e); I.avancer(90); const b = I._.M.lire(); return { nue, meme: egal(a, b), n, n2: I._.passages, ko: Math.round(JSON.stringify(e).length / 1024) }; });
   ok(r.nue, 'couplage : sans le fil, l’étoffe reste nue'); ok(r.meme && r.n === r.n2, `couplage : état rendu puis restauré, même suite au bit près (${r.n} passages, ${r.ko} Ko)`);
+  const u = await p.evaluate(() => { const I = __ch.instance, jouer = (v) => { I.regler('injecter', v); I.recommencer(); I.avancer(120); return { m: I._.M.lire(), j: I._.J.lire(), n: I._.passages }; }, a = jouer(true), b = jouer(true), c = jouer(false); I.regler('injecter', true); I.recommencer(); const egal = (x, y) => x.every((v, i) => v === y[i]); return { memes: egal(a.m, b.m) && a.n === b.n, agit: !egal(a.m, a.j), coupe: egal(c.m, c.j), n: a.n }; });
+  ok(u.memes, `couplage : deux départs identiques, même champ et mêmes passages (${u.n})`); ok(u.agit && u.coupe, 'couplage : les gouttes changent l’étoffe ; coupées, elle reste identique à sa jumelle');
   await p.evaluate(() => { const I = __ch.instance; I.outil('semer'); I._.clair(); I.image(1, 0.016); }); await p.mouse.move(200, 420); await p.mouse.down(); await p.mouse.move(240, 440, { steps: 3 }); await p.mouse.up();
   ok(await p.evaluate(() => { const v = __ch.instance._.J.lire(); for (let i = 1; i < v.length; i += 2) if (v[i] > 0.1) return true; return false; }), 'couplage : semer au doigt touche l’étoffe et sa jumelle');
   const c = await p.evaluate(() => { const I = __ch.instance; I.outil('regarder'); I.recommencer(); I.regler('retro', true); const s = []; I.avancer(500); for (let i = 0; i < 40; i++) { I.avancer(12); s.push(I._.coefficient()); } let tours = 0; for (let i = 2; i < s.length; i++) if ((s[i] - s[i - 1]) * (s[i - 1] - s[i - 2]) < 0) tours++; return { min: Math.min(...s), max: Math.max(...s), tours }; });

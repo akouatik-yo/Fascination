@@ -289,12 +289,12 @@ void main(){
         const bas = Math.max(0, tete - o.long, dernier + 2 - W); let b0 = Math.floor(bas / BLOC), b1 = Math.floor(tete / BLOC); const finis = Math.floor(dernier / BLOC);
         if (o.depuis) b0 = Math.max(b0, o.depuis[i]); if (o.jusqua) b1 = Math.min(b1, o.jusqua[i] - 1);
         for (let b = b0; b <= b1; b++) {
-          let niveau = 2;
-          if (b < finis) {
-            const q = (i * NB + b % NB) * 5, x = boule[q], y = boule[q + 1], z = boule[q + 2], r = boule[q + 3] + marge;
-            if (T) { const d = pl[0] * x + pl[1] * y + pl[2] * z - pl[3]; if (d + r < T[0] || d - r > T[1]) { ecartes++; continue; } }
+          let niveau = 2; const fini = b < finis;
+          if (fini || b > 0) {               // un tronçon en cours prend le détail du précédent, et n'est jamais écarté
+            const q = (i * NB + (fini ? b : finis - 1) % NB) * 5, x = boule[q], y = boule[q + 1], z = boule[q + 2], r = boule[q + 3] + marge;
+            if (T && fini) { const d = pl[0] * x + pl[1] * y + pl[2] * z - pl[3]; if (d + r < T[0] || d - r > T[1]) { ecartes++; continue; } }
             const cw = v[3] * x + v[7] * y + v[11] * z + v[15];
-            if (cw + r < 0.03 || Math.abs(v[0] * x + v[4] * y + v[8] * z + v[12]) - cw > r * kx || Math.abs(v[1] * x + v[5] * y + v[9] * z + v[13]) - cw > r * ky) { ecartes++; continue; }
+            if (fini && (cw + r < 0.03 || Math.abs(v[0] * x + v[4] * y + v[8] * z + v[12]) - cw > r * kx || Math.abs(v[1] * x + v[5] * y + v[9] * z + v[13]) - cw > r * ky)) { ecartes++; continue; }
             const pres = Math.max(cw - r, 0.03), flou = ouv * Math.abs(1 / Math.max(cw, 0.05) - 1 / foyer);
             // l'écart à la corde croît comme le carré du pas ; un fil flou en supporte davantage
             const t = Math.max(tol, 0.12 * flou) * pres / Math.max(boule[q + 4], 1e-9);

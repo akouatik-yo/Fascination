@@ -46,6 +46,7 @@ const voir = async (nom) => {
 };
 /* au vrai doigt : le bouton doit être sous le doigt */
 const taper = async (debut) => {
+  await p.waitForTimeout(100);
   const v = await p.evaluate((debut) => {
     const e = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && ((x.getAttribute('aria-label') || '').startsWith(debut) || x.textContent.trim().startsWith(debut)) && !x.closest('.e-feuille:not(.ouvert)'));
     if (!e) return null;
@@ -54,7 +55,7 @@ const taper = async (debut) => {
     return { x, y, lui: e === h || e.contains(h), dessus: h ? (h.className + ' ' + h.tagName + ' | ' + document.querySelector('.ecrin').className) : 'rien' };
   }, debut);
   if (!v || !v.lui) { dire(false, 'au doigt : « ' + debut + ' » ' + (v ? 'couvert par ' + v.dessus : 'introuvable')); return false; }
-  await p.touchscreen.tap(v.x, v.y); await p.waitForTimeout(LONG ? 400 : 120); return true;
+  await p.touchscreen.tap(v.x, v.y); await p.waitForTimeout(550); return true;   // le temps qu'une feuille finisse de glisser
 };
 const reveiller = async () => { await p.mouse.move(2, H / 2); await p.mouse.move(3, H / 2 + 2); await p.evaluate(() => window.__ch.E.reveiller()); await p.waitForTimeout(150); };
 /* les commandes tiennent en une rangée, dans l'écran */
@@ -88,18 +89,31 @@ if (BANCS.includes('tailleur')) {
   await taper('Outil'); await taper('Effacer'); dire(await uneRangee() && await p.evaluate(() => window.__ch.instance.outils().find((o) => o.actif).id === 'effacer'), 'outil choisi au doigt');
   await taper('Régler'); dire(await p.evaluate(() => !!document.querySelector('.e-feuille.ouvert .ch-regler')), 'la feuille « Régler » s’ouvre');
   await p.evaluate(() => window.__ch.E.fermerFeuille());
-  for (const mode of ['La carte', 'Cuves jumelles']) {
+  for (const mode of ['La carte', 'Cuves jumelles', 'Sur un vase']) {
     await reveiller(); await taper('Changer d’expérience'); await taper(mode);
     dire(await voir('mode-' + mode.replace(/ /g, '-')) > 4, mode + ' : ouvert au doigt'); await reveiller(); await taper('✕');
     dire(await p.evaluate(() => !window.__ch.instance.actions().some((a) => a.actif)), mode + ' : refermé au doigt');
   }
   await p.evaluate(() => window.__ch.instance.restaurer({ moteur: window.__ch.instance.moteur.etat() }));
-  await reveiller(); await taper('Le carnet'); await taper('Mes créations'); await p.waitForTimeout(500);
+  await reveiller(); await taper('Le carnet'); await taper('Mes créations');
+  const bouton = (t) => p.waitForFunction((t) => [...document.querySelectorAll('.e-feuille.ouvert button')].some((b) => b.textContent.trim().startsWith(t)), t, { timeout: 60000 }).catch(() => {});
+  await bouton('Garder cette création');
   await taper('Garder cette création'); await p.waitForTimeout(800);
-  await p.evaluate(() => { window.__ch.E.fermerFeuille(); window.__ch.instance.appliquer('corail'); window.__ch.ouvrir('turing'); window.__ch.carnet.mesCreations(); }); await p.waitForTimeout(1000);
+  await p.evaluate(() => { window.__ch.E.fermerFeuille(); window.__ch.instance.appliquer('corail'); window.__ch.ouvrir('turing'); window.__ch.carnet.mesCreations(); });
+  await bouton('Ouvrir');
   await taper('Ouvrir'); await p.waitForTimeout(500);
   dire(await p.evaluate((champ) => window.__ch.id === 'tailleur' && window.__ch.instance.moteur.cellule(50, 50).join() !== '' && champ.length > 0, champ), 'carnet : la création gardée rouvre le tailleur');
 }
+await p.evaluate(() => window.__ch.E.fermerFeuille()); /* les deux cuves : on arrive sur des motifs, « Recommencer » ramène à l'uni */
+if (BANCS.includes('turing')) {
+  await p.evaluate(() => { window.__ch.ouvrir('turing'); window.__ch.instance.pause(true); }); await reveiller();
+  const avant2 = await p.evaluate(() => window.__ch.instance.mesures()); await taper('Recommencer'); const apres = await p.evaluate(() => window.__ch.instance.mesures());
+  dire(avant2[0] > 0.2 && apres[0] < 0.05, 'deux cuves : arrivée sur des motifs (' + avant2[0].toFixed(2) + '), « Recommencer » ramène à l’uni (' + apres[0].toFixed(3) + ')');
+}
+/* mouvement doux : la vue de la volière ne tourne plus */
+await p.evaluate(() => { window.__ch.ouvrir('voliere'); window.__ch.E.ouvrirReglages(); [...document.querySelectorAll('.e-feuille .e-rang')].find((r) => r.textContent.startsWith('Mouvement doux')).querySelector('button').click(); window.__ch.E.fermerFeuille(); });
+dire(await p.evaluate(() => window.__ch.ctx.reduit && window.__ch.instance.reglages().find((r) => r.cle === 'tourne').valeur === false && document.body.classList.contains('ch-doux')), 'mouvement doux : plus de rotation');
+await p.evaluate(() => { window.__ch.E.ouvrirReglages(); [...document.querySelectorAll('.e-feuille .e-rang')].find((r) => r.textContent.startsWith('Mouvement doux')).querySelector('button').click(); window.__ch.E.fermerFeuille(); });
 await reveiller(); await taper('Le carnet'); dire(await p.evaluate(() => document.querySelectorAll('.e-feuille.ouvert .ch-depart img').length === 12 && [...document.querySelectorAll('.ch-depart img')].every((i) => i.naturalWidth > 100)), 'douze compositions avec leur vignette');
 await voir('carnet'); await p.evaluate(() => window.__ch.E.fermerFeuille());
 for (const c of await p.evaluate((long) => CH.compositions.filter((c, k) => long || k === 0 || k === 7).map((c) => c.id), LONG)) {

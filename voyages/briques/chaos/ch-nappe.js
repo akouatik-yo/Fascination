@@ -23,12 +23,13 @@ void main(){
   const FS = TETE + `
 in vec2 vQ, vCel; in vec3 vP; out vec4 o;
 uniform sampler2D uTuile, uTuileJ, uRelief, uReliefJ, uLumiere, uGouttes, uMiroir;
-uniform vec4 uFen; uniform vec3 uOeil, uN, uE1, uE2; uniform vec2 uEcran, uTexel; uniform float uJumelle, uParUnite, uEt, uAmb, uVerni, uApparait, uMir, uDos, uVoile; uniform float uT; uniform vec3 uCle;
+uniform vec4 uFen; uniform vec3 uOeil, uN, uE1, uE2; uniform vec2 uEcran, uTexel; uniform float uJumelle, uParUnite, uEt, uAmb, uVerni, uApparait, uMir, uDos, uVoile, uOurlet; uniform float uT; uniform vec3 uCle;
 vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
 void main(){
   vec2 ecran = gl_FragCoord.xy / uEcran; bool j = uJumelle > .5 && ecran.x > .5;
   float r = length(vQ), an = atan(vQ.y, vQ.x), fr = fract(sin(floor(an * 210.) * 12.9898) * 43758.5453), bord = 1. - smoothstep(.66, .97, r + .04 * sin(an * 5. + 1.) + .055 * (fr - .5) * smoothstep(.55, .9, r));      // le bord s'effile en franges
-   if (bord <= .002) discard;
+  if (uOurlet > 0.) { float fw = max(fwidth(length(vQ)), .004); bord = 1. - smoothstep(.876 - 1.6 * fw, .876, r); }      // un étage de lanterne : bord net, cousu d'un fil d'or
+  if (bord <= .002) discard;
   /* la matière, prise dans la fenêtre dessinée : uFen = coin (px), côté de la fenêtre, côté de l'étoffe entière */
   vec2 t = (vec2(vCel.x, 1. - vCel.y) * uFen.w - uFen.xy) / uFen.z;
   vec3 A; vec3 h; vec2 e = uTexel * 1.2;
@@ -55,7 +56,9 @@ void main(){
   c += g * (.22 + .55 * smoothstep(.0, .6, h.x)) + A * g * 1.8;
   c = mix(c * vec3(.42, .5, .72), c, .45 + .55 * uDos * (cote > 0. ? 1. : .55));
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
-  float a = bord * mix(uVoile, .985, smoothstep(.05, .5, h.x + dot(g, vec3(.3)))) * uApparait;
+  float couvert = j ? 0. : smoothstep(.04, .22, textureLod(uRelief, vCel, 5.5).r);        // nue, l'étoffe est un voile ; couverte, elle cache ce qui est dessous
+  float a = bord * mix(mix(uVoile, .97, couvert), .985, smoothstep(.05, .5, h.x + dot(g, vec3(.3)))) * uApparait;
+  if (uOurlet > 0.) { float fil = exp(-pow((r - .862) / max(.0055, .9 * fwidth(length(vQ))), 2.)) * uOurlet * uApparait; c = mix(c, vec3(.86, .5, .2) * (.45 + .3 * sin(an * 420.) + 1.1 * L), min(1., fil)); a = max(a, fil * bord); }
   o = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)) * a, a);
   if (uJumelle > .5) o.rgb += vec3(.94, .77, .47) * .55 * bord * smoothstep(1.4, .3, abs(gl_FragCoord.x - uEcran.x * .5));
 }`;
@@ -122,7 +125,7 @@ void main(){
         const r = rel.get(o.cle), q = tuiles.get(o.cle), rj = rel.get('jumelle'), qj = tuiles.get('jumelle'), ju = o.jumelle && rj && qj;
         gl.bindFramebuffer(gl.FRAMEBUFFER, o.cible || null); gl.viewport(0, 0, o.w, o.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); C.melange('premult'); gl.bindVertexArray(vao);
         C.utiliser(P, { uVP: cam.vp, uC: f.c, uE1: f.e1, uE2: f.e2, uN: f.n, uEt: f.etendue, uParUnite: f.parUnite, uT: o.t, uHaut: o.relief === undefined ? 0.006 : o.relief, uTuile: q, uRelief: r, uTuileJ: ju ? qj : q, uReliefJ: ju ? rj : r, uLumiere: lum[k], uGouttes: gou[k], uMiroir: o.miroir || vide,
-          uFen: [o.fen.x, o.fen.y, o.fen.T, o.fen.V], uOeil: cam.oeil, uEcran: [o.w, o.h], uTexel: [1 / r.w, 1 / r.h], uJumelle: ju ? 1 : 0, uAmb: o.ambiance === undefined ? 0.55 : o.ambiance, uVerni: o.verni === undefined ? 0.6 : o.verni, uApparait: o.apparait === undefined ? 1 : o.apparait, uMir: o.miroir ? 1 : 0, uDos: 1, uT: o.t, uCle: CH.noyau.vec.unit([0, 1, 2].map((i) => -0.5 * cam.droite[i] + 0.8 * cam.haut[i] - 0.45 * cam.avant[i])), uVoile: o.voile === undefined ? 0.86 : o.voile });
+          uFen: [o.fen.x, o.fen.y, o.fen.T, o.fen.V], uOeil: cam.oeil, uEcran: [o.w, o.h], uTexel: [1 / r.w, 1 / r.h], uJumelle: ju ? 1 : 0, uAmb: o.ambiance === undefined ? 0.55 : o.ambiance, uVerni: o.verni === undefined ? 0.6 : o.verni, uApparait: o.apparait === undefined ? 1 : o.apparait, uMir: o.miroir ? 1 : 0, uDos: 1, uT: o.t, uCle: CH.noyau.vec.unit([0, 1, 2].map((i) => -0.5 * cam.droite[i] + 0.8 * cam.haut[i] - 0.45 * cam.avant[i])), uVoile: o.voile === undefined ? 0.86 : o.voile, uOurlet: o.ourlet || 0 });
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (BANDE + 1), BANDE); gl.bindVertexArray(null); C.melange(null);
       },
       /* la même caméra, vue dans le miroir de la feuille */

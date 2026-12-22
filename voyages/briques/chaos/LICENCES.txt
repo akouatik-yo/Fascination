@@ -1,7 +1,7 @@
 Le Tisserand du chaos : ce qui est employé
 
 Aucune bibliothèque extérieure. Code du module écrit pour ce projet, à partir des équations publiées.
-Briques communes du projet : socle, gl, tirage, qualite, ecrin, coffre, son/sortie (voyages/briques/).
+Briques communes du projet : socle, gl, tirage, qualite, ecrin, coffre, son/sortie, regie, voyage (voyages/briques/).
 Polices : Gelasio (The Gelasio Project Authors) et Atkinson Hyperlegible (Braille Institute of America), SIL OFL 1.1 ;
 textes dans voyages/briques/socle/polices/.
 

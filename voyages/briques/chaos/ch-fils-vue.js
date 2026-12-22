@@ -50,7 +50,7 @@
     function bary() { let x = 0, y = 0; for (const p of ptrs.values()) { x += p.x; y += p.y; } const n = ptrs.size; x /= n; y /= n; let d = 0; for (const p of ptrs.values()) d += Math.hypot(p.x - x, p.y - y); return { x, y, d: d / n, n }; }
     function prendre() { if (voyage) { recopier(); voyage = null; o.pris && o.pris(); } trajet = null; R.touche = 6; }
     function recopier() { if (!derniere) return; v.az = but.az = derniere.azimut; v.el = but.el = derniere.elevation; v.ro = derniere.roulis || 0; v.c = derniere.cible.map((x, i) => x - centre[i]); but.c = v.c.slice(); v.zoom = but.zoom = derniere.distance / base; }
-    const enBas = (e) => { try { hote.setPointerCapture(e.pointerId); } catch (x) { /* pointeur simulé */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); prec = bary(); inertie = [0, 0]; R.touche = Math.max(R.touche, 3); tape = ptrs.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; };
+    const enBas = (e) => { try { hote.setPointerCapture(e.pointerId); } catch (x) { /* pointeur simulé */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); prec = bary(); inertie = [0, 0]; R.touche = Math.max(R.touche, 3); tape = ptrs.size === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; };
     const bouge = (e) => {
       const p = ptrs.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
       const b = bary(); if (!prec || prec.n !== b.n) { prec = b; return; }
@@ -69,8 +69,8 @@
     };
     const fin = (e) => {
       if (!ptrs.delete(e.pointerId)) return;
-      if (tape && e.type === 'pointerup' && performance.now() - tape.t < 350) {
-        const n = performance.now(), b = hote.getBoundingClientRect(), deux = n - dernierTape < 340;
+      if (tape && e.type === 'pointerup' && e.timeStamp - tape.t < 350) {
+        const n = e.timeStamp, b = hote.getBoundingClientRect(), deux = n - dernierTape < 340;
         surTape && surTape(tape.x - b.left, tape.y - b.top, deux); dernierTape = deux ? 0 : n;
       }
       if (e.type !== 'pointerup') inertie = [0, 0];

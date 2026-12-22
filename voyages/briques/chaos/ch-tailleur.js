@@ -197,7 +197,7 @@ void main(){
     creer(hote, ctx) {
       const P = N.partage(), gl = P.gl, cv = P.canvas, R = CH.matieres.etoffe.creer(gl);
       P.prendre(hote);
-      let M = null, B = null, RB = null, atlas = null, voile = null;
+      let M = null, B = null, RB = null, atlas = null, vase = null, voile = null;
       let regime = 'metamorphose', matiere = 'email', outil = 'semer', brosse = 9, vitesse = 480, incline = 0.34, voir = 'matiere', ecart = 0.0015;
       let pause = false, eveil = true, sale = true, champSale = true, t = 0, reste = 0, secours = null, photoEnCours = false, aTisser = 0, bloc = 24;
       let L = 2, H = 2, dim = { w: 2, h: 2, k: 1 };
@@ -290,7 +290,17 @@ void main(){
         voile.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;background-size:' + w / atlas.nc + 'px ' + h / atlas.nr + 'px';
         voile.innerHTML = '<b>apport f : de haut en bas, il augmente</b><i>retrait k →</i>';
       }
+      /* ── le vase : une cuve à sa mesure, qui se tisse pendant qu'il tourne ── */
+      function ouvrirVase() {
+        quitter();
+        const V = CH.vase, m = CH.grayscott.creer(gl, { l: V.largeur, h: V.hauteur });
+        m.zones((x, y) => V.zones(x, y)); m.semer({ graine: 7, taches: 150 }); m.pas(900);
+        vase = { m, r: V.creer(gl), tour: 0.1, reste: 3300 }; sale = true;
+      }
+      const margesToile = () => { const mg = ctx.marges(), k = dim.w / L; return { haut: mg.haut * k * 0.8, bas: mg.bas * k * 0.8 }; };
+      const viserVase = (p) => { const k = dim.w / L; return vase.r.viser(p[0] * k, p[1] * k, dim.w, dim.h, margesToile(), vase.tour); };
       function quitter() {
+        if (vase) { vase.m.detruire(); vase.r.detruire(); vase = null; champSale = true; }
         if (B) { B.detruire(); RB.detruire(); B = RB = null; champSale = true; }
         if (atlas) { atlas.m.detruire(); atlas.r.detruire(); atlas = null; }
         if (voile) { voile.remove(); voile = null; }
@@ -310,6 +320,11 @@ void main(){
       }
       function dessiner(cible) {
         const k = dim.w / L;
+        if (vase) {
+          vase.r.lire(vase.m);
+          vase.r.dessiner({ cible, vue: [dim.w, dim.h], marges: margesToile(), tour: vase.tour, style: matiere, t });
+          return;
+        }
         if (atlas) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, cible || null); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0.012, 0.016, 0.04, 1); gl.clear(gl.COLOR_BUFFER_BIT);
           const [x, y, w, h] = atlas.rect, ch = champ(atlas.m);
@@ -346,8 +361,15 @@ void main(){
       /* ── gestes ── */
       const doigts = new Map(); let pince = null, trait = null, dernierSon = 0;
       const local = (e) => { const r = hote.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      let prise = null;
       const bas = (e) => {
         if (atlas) return;
+        if (vase) {
+          try { cv.setPointerCapture(e.pointerId); } catch (x) { /* pointeur factice */ }
+          const p = local(e), c = outil === 'main' ? null : viserVase(p); prise = { id: e.pointerId, p, c };
+          if (c) vase.m.trait(c[0], c[1], c[0], c[1], outil === 'effacer' ? 11 : 5, outil === 'effacer' ? 'effacer' : 'semer', 1);
+          sale = true; return;
+        }
         try { cv.setPointerCapture(e.pointerId); } catch (x) { /* pointeur factice */ }
         const p = local(e); doigts.set(e.pointerId, p);
         if (doigts.size === 1) { trait = outil === 'main' ? null : { c: cellule(p[0], p[1]), p, parti: false }; }   // rien avant que le doigt glisse ou se lève : le second doigt d’un pincement ne laisse pas de trace
@@ -361,6 +383,13 @@ void main(){
         if (t - dernierSon > 0.12) { dernierSon = t; ctx.son.jouer(outil === 'effacer' ? 'efface' : 'caresse', { force: 0.4 }); }
       };
       const bouge = (e) => {
+        if (vase) {
+          if (!prise || prise.id !== e.pointerId) return;
+          const p = local(e), c = prise.c ? viserVase(p) : null;
+          if (c) { if (Math.abs(c[0] - prise.c[0]) < CH.vase.largeur / 2) vase.m.trait(prise.c[0], prise.c[1], c[0], c[1], outil === 'effacer' ? 11 : 5, outil === 'effacer' ? 'effacer' : 'semer', 1); prise.c = c; }
+          else if (!prise.c) vase.tour -= (p[0] - prise.p[0]) / (L * 1.4);
+          prise.p = p; sale = true; return;
+        }
         if (!doigts.has(e.pointerId)) return;
         const avant = doigts.get(e.pointerId), p = local(e); doigts.set(e.pointerId, p);
         if (pince && doigts.size >= 2) {
@@ -371,6 +400,7 @@ void main(){
         else if (!pince) { const a = cellule(avant[0], avant[1]), b = cellule(p[0], p[1]); vue.cx += a[0] - b[0]; vue.cy += a[1] - b[1]; sale = true; }
       };
       const haut = (e) => {
+        if (vase) { prise = null; return; }
         if (atlas) {
           if (e.type !== 'pointerup') return;
           const p = local(e), [x, y, w, h] = atlas.rect, i = Math.floor((p[0] - x) / w * atlas.nc), j = Math.floor((p[1] - y) / h * atlas.nr);
@@ -391,7 +421,7 @@ void main(){
         } else if (doigts.size < 2) { pince = null; trait = null; }
       };
       const roue = (e) => {
-        e.preventDefault(); if (atlas) return;
+        e.preventDefault(); if (atlas || vase) return;
         const p = local(e), c0 = cellule(p[0], p[1]);
         vue.z = Math.max(0.7, Math.min(16, vue.z * Math.exp(-e.deltaY * 0.0012)));
         const c1 = cellule(p[0], p[1]); vue.cx += c0[0] - c1[0]; vue.cy += c0[1] - c1[1]; sale = true;
@@ -430,7 +460,14 @@ void main(){
         image(temps, dt) {
           if (!eveil || photoEnCours || !M) return;
           t = temps;
-          if (atlas) { if (atlas.reste > 0) { atlas.reste = tisser(atlas.m, atlas.reste, dt); sale = true; } }
+          if (vase) {
+            if (!pause) {
+              if (vase.reste > 0) vase.reste = tisser(vase.m, vase.reste, dt); else vase.m.pas(4);
+              if (!ctx.reduit && !prise) vase.tour += dt * 0.022;
+              sale = true;
+            }
+          }
+          else if (atlas) { if (atlas.reste > 0) { atlas.reste = tisser(atlas.m, atlas.reste, dt); sale = true; } }
           else if (!pause) {
             if (aTisser > 0) { aTisser = tisser(M, aTisser, dt); champSale = sale = true; }
             else {
@@ -445,7 +482,7 @@ void main(){
         pause(o) { pause = !!o; }, enPause: () => pause,
         recommencer() { cuire(regime); },
         avancer(n) { M.pas(n); if (B) B.pas(n); champSale = sale = true; },
-        finir() { if (aTisser > 0) { M.pas(aTisser); aTisser = 0; champSale = sale = true; } if (atlas && atlas.reste > 0) { atlas.m.pas(atlas.reste); atlas.reste = 0; sale = true; } },
+        finir() { if (vase && vase.reste > 0) { vase.m.pas(vase.reste); vase.reste = 0; sale = true; } if (aTisser > 0) { M.pas(aTisser); aTisser = 0; champSale = sale = true; } if (atlas && atlas.reste > 0) { atlas.m.pas(atlas.reste); atlas.reste = 0; sale = true; } },
         regler(cle, v) {
           if (cle === 'matiere') matiere = v;
           else if (cle === 'voir') { voir = v; champSale = true; }
@@ -471,21 +508,23 @@ void main(){
         ],
         prereglages: () => REGIMES.map((r) => ({ id: r.id, nom: r.nom, phrase: r.phrase })),
         appliquer(id) { cuire(id); vue.cx = M.l / 2; vue.cy = M.h / 2; vue.z = 1; voir = 'matiere'; ctx.emettre('neuf'); ctx.emettre('reglages'); },
-        actions: () => [{ id: 'carte', nom: 'La carte des règles', court: 'Carte', phrase: 'Toutes les règles côte à côte : touche un carré.', actif: !!atlas }, { id: 'jumelles', nom: 'Cuves jumelles', court: 'Jumelles', phrase: 'La même étoffe sous deux règles à peine différentes.', actif: !!B }],
+        actions: () => [{ id: 'carte', nom: 'La carte des règles', court: 'Carte', phrase: 'Toutes les règles côte à côte : touche un carré.', actif: !!atlas }, { id: 'jumelles', nom: 'Cuves jumelles', court: 'Jumelles', phrase: 'La même étoffe sous deux règles à peine différentes.', actif: !!B }, { id: 'vase', nom: 'Sur un vase', court: 'Vase', phrase: 'Le motif habille un vase et s’y tisse pendant qu’il tourne.', actif: !!vase }],
         action(id) {
-          if (id === 'carte') { if (atlas) quitter(); else ouvrirCarte(); }
+          if (id === 'vase') { if (vase) quitter(); else { ouvrirVase(); if (outil === 'sonde' || outil === 'greffe') outil = 'main'; } }
+          else if (id === 'carte') { if (atlas) quitter(); else ouvrirCarte(); }
           else if (B) { quitter(); if (outil === 'greffe') outil = 'semer'; } else jumeler();
           champSale = true; ctx.emettre('reglages'); ctx.emettre('neuf');
         },
         outils: () => {
           const o = [['main', 'Regarder'], ['semer', 'Caresser'], ['effacer', 'Effacer'], ['sonde', 'Sonder']];
           if (B) o.push(['greffe', 'Greffer']);
-          return atlas ? [] : o.map(([id, nom]) => ({ id, nom, icone: IC[id], actif: id === outil }));
+          return atlas ? [] : (vase ? o.slice(0, 3) : o).map(([id, nom]) => ({ id, nom, icone: IC[id], actif: id === outil }));
         },
         outil(id) { outil = id; },
         /* le regard seul (défilé, carnet) : centre en fractions de la grille, z en multiple du cadrage */
         regarder(q) { if (q.z) vue.z = q.z; if (q.x != null) vue.cx = q.x * M.l; if (q.y != null) vue.cy = q.y * M.h; sale = true; },
         legende() {
+          if (vase) return { titre: 'Sur un vase', texte: 'Des taches en haut, des rayures en bas : le motif se tisse sur la panse. Glisse à côté pour le tourner.' };
           if (atlas) return { titre: 'La carte des règles', texte: 'Même départ, même durée, une règle par carré.' };
           if (B) return { titre: 'Cuves jumelles', texte: 'La même étoffe, deux règles à peine différentes. Tes gestes touchent les deux.' };
           const r = def(); if (!r) return { titre: 'Ta règle', texte: 'f = ' + N.nombre(M.loi.f, 0.0001) + ', k = ' + N.nombre(M.loi.k, 0.0001) + '.' };

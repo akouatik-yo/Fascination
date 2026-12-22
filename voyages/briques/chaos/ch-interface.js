@@ -70,9 +70,27 @@
       outils: [{ id: 'voyage', icone: 'voyage', titre: 'Le défilé des matières', action: () => spectacle && spectacle.demarrer() }, { id: 'carnet', icone: 'coffre', titre: 'Le carnet', action: () => carnet && carnet.ouvrir() }],
       cbCache: () => son && son.suspendre(), cbVisible: () => son && son.reprendre(),
       onglets: FAMILLES.map((f) => ({ id: f.id, nom: f.nom, icone: IC[f.id], action: () => ouvrir(vus['f:' + f.id] || f.bancs.find(existe) || f.bancs[0]) })),
+      doux: () => apaiser(),
       aide: { html: AIDE }, credits: { html: CREDITS }
     });
     E.racine.classList.add('ch-ecrin');
+    Object.defineProperty(ctx, 'reduit', { configurable: true, get: () => !!(E && E.doux()) });
+    /* mouvement réduit : les vues ne tournent plus, rien ne dérive, pas de voyage de caméra ni d'arrivée en vol */
+    function apaiser() {
+      const calme = ctx.reduit;
+      document.body.classList.toggle('ch-doux', calme);
+      Object.values(vus).forEach((v) => v && v.inst && apaiserUn(v.inst, calme));
+    }
+    function apaiserUn(i, calme) {
+      try {
+        const cles = (i.reglages() || []).map((r) => r.cle);
+        if (cles.includes('tourne')) i.regler('tourne', !calme);
+        if (calme && cles.includes('derive')) i.regler('derive', false);
+        if (calme && cles.includes('voyage')) i.regler('voyage', 'libre');
+        if (calme && i._ && i._.regard) i._.regard.aller({}, 0.01);
+      } catch (e) { console.warn('mouvement doux : ' + e.message); }
+    }
+    document.body.classList.toggle('ch-doux', ctx.reduit);
     const app = { E, ctx, instance: () => courant && courant.inst, hote: () => courant && courant.hote, banc: () => id, ouvrir: (b) => ouvrir(b), relire: () => { choixOutil = false; commandes(); legende(); }, scene };
     carnet = CH.carnet ? CH.carnet(E, app) : null;
     spectacle = CH.spectacle ? CH.spectacle(app) : null;
@@ -122,7 +140,8 @@
       const t = outils.find((x) => x.actif);
       if (t) bouton(rang, t.icone || esc(t.nom), () => { choixOutil = true; commandes(); }, { 'aria-label': 'Outil : ' + t.nom, title: t.nom }).classList.add('ch-outil');
       const mode = (i.actions ? i.actions() : []).find((a) => a.actif);
-      if (mode) bouton(rang, '✕ ' + esc(mode.court || mode.nom), () => { i.action(mode.id); commandes(); legende(); }, { 'aria-pressed': 'true' });
+      if (i.revoir && i.recommencer) bouton(rang, '↻', () => { i.recommencer(); ctx.toast('Deux étoffes unies : regarde les motifs naître.'); }, { 'aria-label': i.revoir, title: i.revoir }).classList.add('ch-pause');
+      if (mode) bouton(rang, '✕ ' + esc(mode.court || (mode.id === 'plat' ? 'À plat' : mode.nom)), () => { i.action(mode.id); commandes(); legende(); }, { 'aria-pressed': 'true' });
       else if (i.prereglages().length) bouton(rang, 'Départs', () => E.feuille('Départs', N.departs(i, () => { E.fermerFeuille(); commandes(); legende(); })));
       if (i.reglages().length) bouton(rang, 'Régler', reglages);
       if (i.pause) { const b = bouton(rang, i.enPause() ? '▶' : '❚❚', () => { i.pause(!i.enPause()); commandes(); }); b.setAttribute('aria-label', i.enPause() ? 'Reprendre' : 'Pause'); b.classList.add('ch-pause'); }
@@ -146,12 +165,12 @@
         vus[id] = { hote, inst };
       }
       courant = vus[id]; courant.hote.hidden = false; courant.inst.actif(true);
-      tailler(courant); marquer(); commandes(); legende();
+      tailler(courant); if (ctx.reduit && !courant.apaise) apaiserUn(courant.inst, true); courant.apaise = true; marquer(); commandes(); legende();
     }
     window.addEventListener('resize', () => courant && tailler(courant));
     let prec = 0;
     function boucle(t) {
-      const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t;
+      const dt = prec ? Math.min(0.5, (t - prec) / 1000) : 0.016; prec = t;
       if (!document.hidden && courant && !gele) { courant.inst.image(t / 1000, dt); if (juge && !(spectacle && spectacle.enCours())) juge.image(); }
       requestAnimationFrame(boucle);
     }

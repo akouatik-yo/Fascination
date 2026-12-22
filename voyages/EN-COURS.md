@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 22/12/2026 22:20 (Paris)
+maj : 22/12/2026 22:30 (Paris)
 
 ## 1. En cours maintenant
+- **22/12/2026 22:30 : reprise après compactage.** Gel des Fractales REPRODUIT dans notre navigateur (scratchpad `decembre/gel.cjs`, `gel-planche.png` : image à la même échelle de 6 à 24 s) ; cause toujours à prouver, preuve transmise à l'agent. Les huit agents tournent toujours.
 - **22/12/2026 22:20 : point avant compactage.** PREMIER ESSAI RÉEL du commanditaire : Fractales (APK) reste FIGÉ sur la première image, menus fonctionnels, pas de plongée. Cause probable lue dans le code (à prouver) : budget de calcul qui tombe au plancher quand l'affichage dépasse 25 ms (`fr-moteur.js`, image()), vitesse de plongée liée aux clés d'avance (`fr-voyage.js`). Agent de correction lancé (Opus élevé) a1a4927d69549c955, brief scratchpad `fractales/gel/BRIEF.md`. À la fin : relire, commiter `briques/herbier`, renvoyer le HTML et un nouvel APK Fractales (app.voyages.herbier, `apk-huit/faire.sh`) puisque c'est la réparation d'un APK livré, puis vérifier la liste des autres modules qui ont le même piège et les corriger. LEÇON : aucun comportement ne doit dépendre de la cadence ; essayer chaque module avec un affichage ralenti à 120 et 300 ms par image avant de livrer.
   APK renvoyés ce soir : Kaléidoscope, Nouk et Lumi, La Note, Graveur, Aquarium (pas encore essayés).
   QUATRE MACHINES DE DÉCEMBRE (scratchpad `decembre/`, planches montrées au fil de l'eau) :

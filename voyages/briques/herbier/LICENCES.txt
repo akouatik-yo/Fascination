@@ -1,0 +1,15 @@
+L'Herbier de l'infini — provenance et crédits
+
+Code du dépôt : GPL-3.0.
+Point de départ : résultats d'un duel sur arena.ai (« L'Herbier de l'infini »), dont des idées, préréglages et formules
+ont été repris et réécrits (fougère, papeterie, flammes, réseau de fleurons sur un cône).
+
+Méthodes (aucun code tiers embarqué pour elles) :
+- Système de fonctions itérées et fougère : Michael Barnsley.
+- Flammes fractales : Scott Draves et Erik Reckase, « The Fractal Flame Algorithm ».
+- Grammaires de réécriture et tortue : Aristid Lindenmayer ; dragon : John Heighway ; Helge von Koch ; David Hilbert.
+- Phyllotaxie à l'angle d'or : Helmut Vogel (1979).
+- Cyanotype : John Herschel (1842), Anna Atkins.
+- Perturbation : K. I. Martin ; rebasage : Zhuoran ; itérations remises à l'échelle : Pauldelbrot, Claude Heiland-Allen.
+
+Polices (brique « socle ») : Gelasio et Atkinson Hyperlegible, SIL OFL 1.1 (textes dans ../socle/polices/).

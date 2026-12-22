@@ -100,6 +100,8 @@ void main(){ vec4 s = texture(uD, vUv); float t = log(1. + s.x * uN * uExpo) / l
     let P = {}, S, B, D, lueur, tirage, w = 0, h = 0, L = 1, H = 1, dpr = 1, pause = false, actif = true, tour = 0, recolte = 0, neuf = true, fondu = 0, reste = 2, vao, ech = 1;
     const G = { planche: 'masque', regle: 'dejong', p: PLANCHES[0].p.slice(), tirage: 'nuit', etire: 1, derive: false, vitesse: 1, expo: 1, outil: 'regarder' };
     const vue = { x: 0, y: 0, zoom: 1, a: 0 }, J = CH.fils.juge(); let cadre = { x: 0, y: 0, l: 4, h: 4, saut: 2, a: 0 }, vise = null, q = J.lire(ctx, 0), derive = null, calme = 0;
+    /* respiration (défilé) : la vue tourne et s'approche très lentement, la règle ondule à peine ; tout est recompté sur moins d'une demi-seconde de mémoire, donc net */
+    let souffle = null, memoire = 0.9;
 
     function gpu() {
       const prog = (n, v, f) => (P[n] = C.programme(v, f, 'dentelle ' + n)); P = {};
@@ -146,7 +148,7 @@ void main(){ vec4 s = texture(uD, vUv); float t = log(1. + s.x * uN * uExpo) / l
         C.passe(P.saut, S, Object.assign({ uS: S, uTour: tour, uVie: R.vie, uNeuf: neuf ? 1 : 0, uDep: R.depart }, loi)); tour++; if (neuf) { neuf = false; continue; }
         C.versCible(B); C.melange('add'); C.utiliser(P.point, { uS: S.lire, uL: LS, uTour: tour, uTaille: [w, h], uC: g.uC, uE: g.uE, uCos: g.uCos, uSin: g.uSin, uEtire: G.etire }); gl.bindVertexArray(vao); gl.drawArrays(gl.POINTS, 0, TOTAL); gl.bindVertexArray(null); C.melange(null);
       }
-      const garde = G.derive || vise ? 0.9 : 1; C.passe(P.verser, D, { uA: recolte ? D.lire : B, uB: B, uGarde: recolte ? garde : 0 }); recolte = (recolte ? recolte * garde : 0) + n * TOTAL;
+      const garde = souffle ? memoire : G.derive || vise ? 0.9 : 1; C.passe(P.verser, D, { uA: recolte ? D.lire : B, uB: B, uGarde: recolte ? garde : 0 }); recolte = (recolte ? recolte * garde : 0) + n * TOTAL;
     }
     function tirer(cible, a, b, t) {
       const T = TIRAGES[G.tirage], g = geometrie(), pal = T.c.map(hexLin).flat(), u = { uD: D.lire, uN: 1 / Math.max(1, recolte) * (w * h) * 0.9 / Math.min(1, Math.max(0.05, 1 / (vue.zoom * vue.zoom))), uExpo: G.expo * 6, uSaut: cadre.saut, uC: pal };
@@ -204,18 +206,20 @@ void main(){ vec4 s = texture(uD, vUv); float t = log(1. + s.x * uN * uExpo) / l
         if (!actif || C.perdu) return; J.image(); q = J.lire(ctx, dt); if (q.echelle !== ech) { ech = q.echelle; echelle(); }
         if (fondu < 1) calme = 0; fondu = Math.min(1, fondu + dt * 1.6); let bouge = false;
         if (!pause) {
-          if (G.derive) { deriver(dt); bouge = true; }
+          if (souffle) { const s = souffle, u = (s.t += dt), R = REGLES[G.regle]; G.p = s.p.map((x, i) => (R.id === 3 ? x : x + s.regle * Math.sin(u * (0.21 + 0.05 * i)))); vue.a = s.tour * Math.sin(u * 0.04); vue.zoom = 1 + s.approche * (1 - Math.cos(u * 0.09)) / 2; memoire = Math.max(0.35, Math.exp(-dt * 2.5)); bouge = true; }
+          else if (G.derive) { deriver(dt); bouge = true; }
           if (bougeP > 0) { bougeP -= dt; bouge = true; if (Math.random() < 0.2) cadrer(true); }
           if (vise) { const s = 1 - Math.exp(-dt * 1.6); for (const k of ['x', 'y', 'l', 'h', 'saut']) cadre[k] += (vise[k] - cadre[k]) * s; if (Math.abs(vise.l - cadre.l) + Math.abs(vise.x - cadre.x) + Math.abs(vise.y - cadre.y) < 0.002 * cadre.l) vise = null; }
           if (bouge) { recolte = Math.max(recolte, 1); }
           const plein = 900 * w * h;                         // une planche est mûre à 900 points par pixel : on arrête de compter
-          if (recolte < plein) { calme = 0; semer(Math.max(3, Math.round((bouge || vise ? 9 : 7) * Math.max(0.5, q.part)))); } else calme += dt;
+          if (recolte < plein) { calme = 0; semer(Math.max(3, Math.round((souffle ? 13 : bouge || vise ? 9 : 7) * Math.max(0.5, q.part)))); } else calme += dt;
         }
         if (calme < 0.5) tirer(null, w, h, t);              // planche mûre : l'image reste affichée, plus rien à calculer
         ctx.son.mesure && ctx.son.mesure('dentelle', { mure: Math.min(1, recolte / (900 * w * h)) });
       },
       pause(o) { pause = !!o; }, enPause: () => pause, recommencer() { neuf = true; vider(); fondu = 0; },
       regler(c, v) {
+        if (c === 'souffle') { souffle = v ? Object.assign({ t: 0, p: G.p.slice(), regle: 0.05, tour: 0.5, approche: 0.3 }, v) : null; if (v) { G.derive = false; derive = null; vider(); } calme = 0; return; }
         if (c === 'planche') choisir(v);
         else if (c === 'regle') { const x = PLANCHES.find((k) => k.regle === v); choisir(x.id); }
         else if (c === 'derive') { G.derive = !!v; derive = null; if (!v) { cadrer(true); } }
@@ -231,7 +235,7 @@ void main(){ vec4 s = texture(uD, vUv); float t = log(1. + s.x * uN * uExpo) / l
         { cle: 'regle', nom: 'Règle', type: 'choix', options: Object.keys(REGLES).map((id) => ({ id, nom: REGLES[id].nom })), valeur: G.regle, groupe: 'loi' },
         ...R.cles.map((k, i) => (R.id === 3 && i ? { cle: 'p' + i, nom: k, type: 'curseur', min: i === 1 ? 0.9 : 0, max: i === 1 ? 1 : 0.02, pas: 0.001, valeur: G.p[i], groupe: 'loi' } : { cle: 'p' + i, nom: k, type: 'curseur', min: -R.borne, max: R.borne, pas: 0.01, valeur: G.p[i], groupe: 'loi' }))
       ]; },
-      prereglages: () => PLANCHES.map((x) => ({ id: x.id, nom: x.nom, phrase: x.phrase })), appliquer(id) { G.derive = false; choisir(id); ctx.emettre('reglages'); ctx.emettre('neuf'); },
+      prereglages: () => PLANCHES.map((x) => ({ id: x.id, nom: x.nom, phrase: x.phrase })), appliquer(id) { if (souffle) { souffle = null; vue.x = vue.y = vue.a = 0; vue.zoom = 1; } G.derive = false; choisir(id); ctx.emettre('reglages'); ctx.emettre('neuf'); },
       outils: () => [{ id: 'regarder', nom: 'Regarder', icone: '<svg viewBox="0 0 24 24"><path d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0z"/><circle cx="12" cy="12" r="3"/></svg>', actif: G.outil === 'regarder' }, { id: 'petrir', nom: 'Pétrir', icone: '<svg viewBox="0 0 24 24"><path d="M4 15c3-8 5 3 8-3s4 4 8-4M4 19h16"/></svg>', actif: G.outil === 'petrir' }],
       outil(id) { G.outil = id; ctx.emettre('reglages'); },
       legende: () => { const x = PLANCHES.find((k) => k.id === G.planche); return G.outil === 'petrir' ? { titre: 'Pétrir la règle', texte: 'Glisse un doigt : tu changes deux nombres de la règle, et la dentelle se recompte.' } : { titre: x.nom, texte: x.phrase }; },

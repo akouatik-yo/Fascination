@@ -9,6 +9,7 @@
   const regl = (i, ...l) => l.forEach(([c, v]) => essayer(() => i.regler(c, v)));
   let calme = false;                                       // mouvement réduit : ni rapprochements, ni voyages, ni dérive
   const vers = (i, q, d) => calme || essayer(() => i._ && i._.regard && i._.regard.aller(q, d));
+  const respirer = (i, o) => calme || regl(i, ['souffle', o]);   // dentelle : jamais une image fixe
   const doux = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
   /* plan : banc, durée (s), titre et sous-titre (au début d'un acte), entrer(inst), pendant(inst, k 0..1) */
@@ -19,9 +20,9 @@
     { banc: 'voliere', duree: 36, entrer: (i) => { i.appliquer('halvorsen'); regl(i, ['matiere', 'or']); vers(i, { zoom: 0.75 }, 32); } },
     { banc: 'voliere', duree: 32, entrer: (i) => { i.appliquer('aizawa'); regl(i, ['matiere', 'ecume']); vers(i, { zoom: 0.7 }, 30); } },
     { banc: 'voliere', duree: 32, entrer: (i) => { i.appliquer('thomas'); regl(i, ['matiere', 'soie'], ['voyage', calme ? 'libre' : 'traversee']); } },
-    { banc: 'dentelle', duree: 32, titre: 'III · Dentelle', sous: 'Une règle d’une ligne, des millions de fois.', entrer: (i) => i.appliquer('coquille') },
-    { banc: 'dentelle', duree: 30, entrer: (i) => i.appliquer('agate') },
-    { banc: 'dentelle', duree: 30, entrer: (i) => { i.appliquer('anemone'); regl(i, ['expo', 0.55], ['derive', false]); } },   // posée : la dérive brouille le feuilletage
+    { banc: 'dentelle', duree: 32, titre: 'III · Dentelle', sous: 'Une règle d’une ligne, des millions de fois.', entrer: (i) => { i.appliquer('coquille'); respirer(i, { regle: 0.06 }); } },
+    { banc: 'dentelle', duree: 30, entrer: (i) => { i.appliquer('agate'); respirer(i, { regle: 0.05, tour: -0.5 }); } },
+    { banc: 'dentelle', duree: 30, entrer: (i) => { i.appliquer('anemone'); regl(i, ['expo', 0.55]); respirer(i, { tour: 0.7, approche: 0.5 }); } },   // la règle ne bouge pas : la dérive brouillerait le feuilletage
     { banc: 'traversees', duree: 55, titre: 'IV · La feuille', sous: 'Chaque passage laisse un point.', entrer: (i) => { i.appliquer('lorenz'); regl(i, ['vue', 'volume']); } },
     { banc: 'traversees', duree: 45, entrer: (i) => { i.appliquer('thomas'); regl(i, ['vue', 'volume']); } },
     { banc: 'tailleur', duree: 48, titre: 'V · L’étoffe', sous: 'Ici les taches deviennent rayures.', entrer: (i) => { i.appliquer('metamorphose'); regl(i, ['matiere', 'email']); }, pendant: (i, k) => i.regarder({ z: 1 + 0.25 * doux(k), x: 0.5, y: 0.5 }) },
@@ -80,6 +81,7 @@
       surFin() {
         document.body.classList.remove('ch-voyage'); calque.classList.remove('la', 'part');
         const i = app.instance(); if (i && i.pause) i.pause(pauseAvant); if (i && app.banc() === 'voliere') essayer(() => i.regler('voyage', 'libre'));
+        if (i && app.banc() === 'dentelle') essayer(() => i.regler('souffle', null));
         plan = -1; app.relire(); E.reveiller();
       }
     });

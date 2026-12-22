@@ -3,9 +3,11 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 22/12/2026 23:00 (Paris)
+maj : 22/12/2026 23:24 (Paris)
 
 ## 1. En cours maintenant
+- **22/12/2026 23:24 : essai du Tisserand par le commanditaire (HTML, tablette) : « sublime », aucun problème de fluidité, télévision en direct à côté.** Défaut signalé : les trois plans de dentelle du défilé (7e à 9e) étaient figés ; corrigé (réglage `souffle` de `ch-dentelle.js` : vue qui tourne et s'approche, règle qui ondule, mémoire en secondes). Conséquence pour Fractales : la tablette n'est PAS lente, chercher une cause propre à la WebView ou au GPU mobile (transmis à l'agent).
+- **À FAIRE, demandé par le commanditaire : JOURNAL D'ESSAI dans le prochain APK complet.** Brique commune du `socle`, chargée par la boutique et tous les modules, active seulement dans les versions d'essai. Relever par module : images par seconde et à-coups, gels, image fixe alors que le module est censé bouger (aurait vu les dentelles et Fractales), image noire ou vide, erreurs, perte de contexte WebGL, mémoire, qualité choisie, GPU, écran, rotation ; touchers (cible, délai de réponse, appuis sans effet) ; captures réduites au moment d'une anomalie ; bouton « Signaler » avec capture et note. Tout reste sur l'appareil ; export en un fichier que le commanditaire envoie lui-même ; jamais dans le dépôt public. Coût à mesurer : le relevé ne doit pas ralentir ce qu'il mesure. APK seulement sur demande.
 - **22/12/2026 23:00 : limite de session proche, REPRISE PROGRAMMÉE À 2 H 05** (demande du commanditaire ; rappel dans cette session). À la reprise : regarder qui a fini, relancer chaque agent interrompu par message.
   - **chaos : commité** (mon parcours fait : trois cadences 0/120/300 ms sans gel, menus, 17 plans du défilé, boutons sains ; corrigé par moi : horloge bornée à 0,5 s au lieu de 0,1 s, touchers sur e.timeStamp, courbe sous la légende, « 40,000 »). Entrée de catalogue, CREDITS et BRIQUES faits. Livraison de l'autonome : voir si l'envoi a eu lieu.
   - **Fractales** : a1a4927d69549c955, toujours en réparation, PRIORITÉ.

@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 22/12/2026 16:04 (Paris)
+maj : 22/12/2026 22:20 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -108,3 +108,9 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Avant toute livraison, faire MOI-MÊME le parcours d'un nouveau venu au vrai toucher (`touchscreen.tap`), dans l'ordre naturel, puis attendre 10 à 20 s sans rien faire : trois défauts bloquants trouvés ainsi, invisibles aux bancs des agents (feuille qui disparaît caméra posée, poignée effacée qui couvre les onglets, instruments ternes en arrivant d'un autre). Outil : `outils/commun/verif-doigt.cjs`.
 - Mesurer un coût quand la machine est calme, avant et après en alternance : la charge des autres agents multiplie les temps par 2 à 4.
 - Source sans licence (dessin d'auteur sur un site) : la remplacer par la nôtre avant tout commit, le dépôt est public.
+
+## Leçons du 22/12 au soir (premier essai sur un vrai appareil)
+- Fractales figées sur l'appareil : nos appareils cibles sont plus lents qu'espéré. Aucun comportement (temps, plongée, naissance, légendes, gestes) ne doit dépendre de la cadence ; jamais de budget ou de vitesse qui s'effondre quand l'affichage est lent ; jamais de gel muet. Essai obligatoire avant livraison : affichage ralenti artificiellement à 120 et 300 ms par image.
+- Un seuil de contrôle ne se relève pas pour faire passer une mesure : corriger la cause, ou remplacer le critère par un repère réel et sourcé. Demander aux agents la liste des seuils modifiés.
+- Quand deux agents se partagent un module, réserver les noms globaux dans le contrat (conflit SI.cuve).
+- Limite d'utilisation de 5 heures : une dizaine d'agents la vident en trois heures environ ; profiter de l'arrêt pour commiter une sauvegarde de travail, puis relancer chaque agent par message.

@@ -1,0 +1,29 @@
+La Cathédrale de poche — licences et crédits
+
+Code du module (kc-*.js, feuille, assemblage) : écrit pour Voyages, licence du dépôt (GPL-3.0).
+Briques communes reprises : socle, qualité, coffre, sortie son (Voyages, GPL-3.0).
+Polices : Gelasio (The Gelasio Project Authors) et Atkinson Hyperlegible (Braille Institute of America, Inc.),
+  licence SIL OFL 1.1 ; textes dans ../socle/polices/.
+Images (images/kc-*.webp) : six images générées en décembre 2026 pour l'atelier à partir de descriptions écrites par lui.
+Sons : entièrement calculés sur l'appareil.
+Aucune bibliothèque tierce.
+
+Méthodes et formules reprises de leurs auteurs :
+- Marbrure (bain) : transformations exactes d'après Aubrey Jaffer, puis S. Lu, A. Jaffer, X. Jin, H. Zhao et X. Mao,
+  « Mathematical Marbling » (IEEE Computer Graphics and Applications, 2012).
+- Contacts : impulsions séquentielles (méthode popularisée par E. Catto, Box2D), frottement de Coulomb.
+- Absorption du verre : loi de Beer-Lambert.
+- Courbe de développement « ACES » approchée (nef, lanterne) : ajustement de K. Narkowicz.
+- Grain anti-marches (nef, lanterne) : bruit à gradient entrelacé de J. Jimenez.
+- Distances aux segments et aux polygones : formules publiées par I. Quilez (licence MIT).
+- Tirage à graine : « mulberry32 » de T. Ettinger (domaine public).
+- Bruit sans sinus : « Hash without Sine » de D. Hoskins, sous licence MIT :
+  Copyright (c) 2014 David Hoskins. Permission is hereby granted, free of charge, to any person obtaining a copy of this
+  software and associated documentation files (the "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+  Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The
+  above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+  TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE.

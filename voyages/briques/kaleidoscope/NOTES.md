@@ -1,0 +1,24 @@
+# La Cathédrale de poche : notes
+
+Kaléidoscope réécrit en modules (contrat : `CONTRAT.md`). `node construire.mjs` → `kaleidoscope-autonome.html` (un fichier, aucune requête réseau, file://).
+`node construire.mjs --images <dossier des PNG>` refait les copies WebP et `kc-images.js`. `node banc.mjs <dossier>` : captures et parcours (portrait, paysage).
+
+## Fait (noyau, interface, son, assemblage)
+- Noyau : état unique, bus, neuf montages en trois familles, cinq charges, qualité adaptative, perte de contexte, recul tube ↔ nef réversible (9 s).
+- Interface : lunette de laiton (double toucher = plein écran), menu Tube · Nef · Lanterne · Nuit · Bain · Néon, verrerie, miroirs avec vignettes,
+  chambre ouverte avec le domaine des miroirs tracé, poignée de cuivre, pincement, tout s'efface après 7 s.
+- Son : muet jusqu'au premier toucher ; chocs de verre par matière, nappe après 12 s, réverbération qui grandit avec le recul.
+- Sauvegarde : reprise automatique (l'ouverture reste noire, au tube), « Mes compositions », export et import.
+- Images : planche détourée (24 objets, rectangles dans `images/planche.json`), dallage, laiton et cuir raccordés.
+
+## Les autres parties
+- Chambre et miroirs (`kc-pieces`, `kc-physique`, `kc-cellule`, `kc-miroirs`) : pièces procédurales, contacts par impulsions, verre en lumière linéaire, neuf montages, promenade.
+- Vitrail et cathédrale (`kc-vitrail`, `kc-lumiere`, `kc-nef`, `kc-neon`, `kc-ecorche`) : plombs par champ de distance, nef rastérisée, soleil projeté, néon, écorché.
+- Nuit et jeux (`kc-nuit`, `kc-orgue`, `kc-bain`) : Nuit des verriers en cinq mouvements (1 min 30, 2 min 10, 2 min 10, 2 min 30, 1 min 40 : 10 min), lanterne, orgue, bain marbré.
+Le détail de chaque méthode est en tête de fichier ; les crédits sont dans `LICENCES.txt`.
+
+## Remplaçants
+`kc-bouchons.js` ne sert que si le vrai fichier manque (chambre, physique, miroirs, nef rudimentaires). Il disparaît de fait quand tout est là.
+
+## Non vérifié
+Son à l'oreille ; tablette réelle (toucher à plusieurs doigts, vitesse) ; export et partage dans l'application.

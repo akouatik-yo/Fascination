@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>La Cathédrale de poche</title>
+    <!-- La Cathédrale de poche (Voyages). Scripts classiques : s'ouvre aussi en file://.
+         Le fichier autonome kaleidoscope-autonome.html se reconstruit par « node construire.mjs ».
+         Contrat entre les fichiers : CONTRAT.md. -->
+    <link rel="stylesheet" href="../socle/polices.css" />
+    <link rel="stylesheet" href="kaleidoscope.css" />
+  </head>
+  <body>
+    <canvas id="kc-toile" aria-label="Oculaire du kaléidoscope"></canvas>
+    <div id="kc-couche"></div>
+    <div id="kc-sans-gl" hidden>Ce module a besoin de WebGL 2, que ce navigateur ne propose pas.</div>
+    <script src="../socle/garde-gl.js"></script>
+    <script src="../socle/veille.js"></script>
+    <script src="../socle/retour.js"></script>
+    <script src="../socle/exporter.js"></script>
+    <script src="../qualite/qualite.js"></script>
+    <script src="../coffre/coffre.js"></script>
+    <script src="../son/sortie.js"></script>
+    <script src="kc-noyau.js"></script>
+    <script src="kc-images.js" data-facultatif></script>
+    <script src="kc-pieces.js" data-facultatif></script>
+    <script src="kc-physique.js" data-facultatif></script>
+    <script src="kc-cellule.js" data-facultatif></script>
+    <script src="kc-miroirs.js" data-facultatif></script>
+    <script src="kc-vitrail.js" data-facultatif></script>
+    <script src="kc-lumiere.js" data-facultatif></script>
+    <script src="kc-nef.js" data-facultatif></script>
+    <script src="kc-neon.js" data-facultatif></script>
+    <script src="kc-ecorche.js" data-facultatif></script>
+    <script src="kc-bain.js" data-facultatif></script>
+    <script src="kc-orgue.js" data-facultatif></script>
+    <script src="kc-nuit.js" data-facultatif></script>
+    <script src="kc-bouchons.js"></script>
+    <script src="kc-son.js"></script>
+    <script src="kc-sauvegarde.js"></script>
+    <script src="kc-interface.js"></script>
+    <script src="kc-demarrage.js"></script>
+  </body>
+</html>

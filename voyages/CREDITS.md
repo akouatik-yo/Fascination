@@ -404,3 +404,6 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Module d'origine issu de duels arena.ai : crédit arena.ai dans l'application.
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 22/12/2026) : 6 générations (planche de 24 petits objets, verre coulé, pierre calcaire, dallage, laiton et cuir, fond de chœur), détourées et converties en WebP ; originaux gardés au scratchpad.
 - Méthodes : marbrure d'après Jaffer, puis Lu et coauteurs ; « Hash without Sine » (MIT) ; autres méthodes et licences dans `briques/kaleidoscope/NOTES.md` et `LICENCES.txt`.
+
+## Icônes des applications séparées (22/12/2026)
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 22/12/2026) : 3 générations, soit 24 vignettes (`outils/app/icones/`), une par module ; originaux gardés au scratchpad.

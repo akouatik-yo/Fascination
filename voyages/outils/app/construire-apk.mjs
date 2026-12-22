@@ -24,10 +24,12 @@ const ICI = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(ICI, '..', '..', '..');
 const AND = path.join(ICI, 'android');
 /* Variante « un seul module » (facultatif) : VOYAGES_WWW (dossier web), VOYAGES_APK_OUT (fichier produit),
-   VOYAGES_APP_ID (identifiant distinct, pour s'installer à côté de Voyages), VOYAGES_APP_NOM (nom sous l'icône). */
+   VOYAGES_APP_ID (identifiant distinct, pour s'installer à côté de Voyages), VOYAGES_APP_NOM (nom sous l'icône),
+   VOYAGES_RES (dossier de ressources produit par icone-module.py, pour une icône propre au module). */
 const WWW = process.env.VOYAGES_WWW ? path.resolve(process.env.VOYAGES_WWW) : path.join(ROOT, 'voyages', 'app', 'www');
 const OUT = process.env.VOYAGES_APK_OUT ? path.resolve(process.env.VOYAGES_APK_OUT) : path.join(ROOT, 'voyages', 'app', 'dist', 'voyages.apk');
 const APP_ID = process.env.VOYAGES_APP_ID || '', APP_NOM = process.env.VOYAGES_APP_NOM || '';
+const RES = process.env.VOYAGES_RES ? path.resolve(process.env.VOYAGES_RES) : '';
 const CACHE = path.join(os.homedir(), '.cache', 'voyages-apk');
 const W = path.join(os.tmpdir(), 'voyages-apk-build');
 const M = 'https://repo1.maven.org/maven2';
@@ -85,7 +87,7 @@ fs.symlinkSync(WWW, path.join(ASSETS, 'www'), 'dir');
 /* 3. ressources et manifeste */
 log('ressources (aapt2)');
 const FLAT = path.join(W, 'res.zip');
-run(AAPT2, ['compile', '--dir', path.join(AND, 'res'), '-o', FLAT]);
+run(AAPT2, ['compile', '--dir', RES || path.join(AND, 'res'), '-o', FLAT]);
 const UNSIGNED = path.join(W, 'base.apk');
 const nb = commits();
 let MANIF = path.join(AND, 'AndroidManifest.xml');

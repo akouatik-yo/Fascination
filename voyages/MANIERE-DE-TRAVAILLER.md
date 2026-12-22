@@ -70,7 +70,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 
 ## 5 bis. Application (APK)
 - Leçon de l'Eau (21/12) : quand un rendu ne converge pas après deux ou trois points d'étape, montrer l'état au commanditaire tôt plutôt que d'enchaîner des passes coûteuses ; il peut préférer supprimer la partie (cas de la plage).
-- APK d'un seul module (sur demande) : copier l'autonome en `index.html` dans un dossier du scratchpad, puis `VOYAGES_WWW=<dossier> VOYAGES_APK_OUT=<fichier.apk> VOYAGES_APP_ID=app.voyages.<module> VOYAGES_APP_NOM="<Nom>"` avec les deux variables de la clé d'essai, `node voyages/outils/app/construire-apk.mjs`. Identifiant distinct : il s'installe à côté de Voyages.
+- APK d'un seul module (sur demande) : copier l'autonome en `index.html` dans un dossier du scratchpad, puis `VOYAGES_WWW=<dossier> VOYAGES_APK_OUT=<fichier.apk> VOYAGES_APP_ID=app.voyages.<module> VOYAGES_APP_NOM="<Nom>"` avec les deux variables de la clé d'essai, `node voyages/outils/app/construire-apk.mjs`. Identifiant distinct : il s'installe à côté de Voyages. Icône propre : `python3 -I voyages/outils/app/icone-module.py voyages/outils/app/icones/<module>.webp <dossier res>` puis `VOYAGES_RES=<dossier res>` (24 vignettes prêtes, dont les trois modules de Noël). Garder les identifiants déjà livrés : `app.voyages.<module>`, sauf le Refuge = `app.voyages.refuge.v2`.
 - Ne reconstruire l'APK que lorsque le commanditaire le demande, à chaque fois (consigne du 19/12). Commandes : `node voyages/outils/app/assembler-app.mjs`, puis signature avec la clé d'essai (voir EN-COURS).
 
 ## 6. Génération d'images (Codex, compte ChatGPT du commanditaire)

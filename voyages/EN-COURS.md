@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 22/12/2026 23:37 (Paris)
+maj : 22/12/2026 23:42 (Paris)
 
 ## 1. En cours maintenant
+- **22/12/2026 23:42 : Fractales, symptômes précis du commanditaire (tablette, HTML dans deux navigateurs et APK : identiques)** : 40 s figées, puis plongée fluide mais peu nette, coupée d'écrans noirs partiels ou totaux. Ce n'est pas l'APK ; calcul des clés trop lent (piste : écran ou WebView à 30 images/s, dt = 33 ms en permanence, budget écrasé sans charge réelle) et pixels sans donnée affichés en noir. Critères donnés à l'agent : départ avant 2 s, zéro noir imprévu, grossissement d'une couche de 2 au plus.
 - **22/12/2026 23:37 : îles C FINI** (tout réassemblé, cadence, touchers, pertes de contexte, carnet ; vieilles îles ramenées dans les repères d'Hawaï ; planche `decembre/iles/C/planche-11-passages.png`). Reste A (ae610089c0f29b18b, allégement), puis reconstruire, mon parcours, commit et livraison. Entrées de catalogue proposées : `iles`, lieu `labo`, texte de la note : « La nuit, la lave entre dans la mer et une île naît sous tes yeux. Regarde-la vieillir jusqu'à l'atoll, dessine le voyage d'une plaque qui sème un archipel, ouvre la Terre, fais tourner l'eau d'une casserole avec ton doigt. Un grand voyage de douze minutes relie le tout : la même chaleur, à toutes les échelles. »
 - Fractales : le gel a eu lieu en APK sur la même tablette que le Tisserand fluide. Ancien HTML envoyé au commanditaire pour comparer (réponse attendue : plonge ou figé ?).
 - **22/12/2026 23:24 : essai du Tisserand par le commanditaire (HTML, tablette) : « sublime », aucun problème de fluidité, télévision en direct à côté.** Défaut signalé : les trois plans de dentelle du défilé (7e à 9e) étaient figés ; corrigé (réglage `souffle` de `ch-dentelle.js` : vue qui tourne et s'approche, règle qui ondule, mémoire en secondes). Conséquence pour Fractales : la tablette n'est PAS lente, chercher une cause propre à la WebView ou au GPU mobile (transmis à l'agent).

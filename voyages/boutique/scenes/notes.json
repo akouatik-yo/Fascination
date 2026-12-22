@@ -144,5 +144,9 @@
   "graveur": {
     "titre": "Le Graveur à deux mains",
     "texte": "Regarde les pendules dessiner, puis attrape un poids : c'est toi qui conduis la plume. Fais tourner les roues, tire les cordes à deux mains, et grave ta plus belle feuille sur le cuivre. Quand tu la soulèves de la presse, elle apparaît à l'envers."
+  },
+  "cymatique": {
+    "titre": "La Note qu'on peut ramasser",
+    "texte": "Frotte le bord d'un verre et la même note court sur la table : le sable dessine, l'eau se plisse, les flammes se creusent. Trace toi-même une plaque, regarde-la se découper puis chanter. Quand une figure te plaît, garde le doigt dessus : elle se soulève et rejoint ton carnet. Le son reste coupé tant que tu n'as rien touché."
   }
 }

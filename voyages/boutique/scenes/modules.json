@@ -217,5 +217,11 @@
   "nom": "Le Graveur à deux mains",
   "chemin": "graveur",
   "entree": "zoom"
+ },
+ {
+  "id": "cymatique",
+  "nom": "La Note qu'on peut ramasser",
+  "chemin": "cymatique",
+  "entree": "zoom"
  }
 ]

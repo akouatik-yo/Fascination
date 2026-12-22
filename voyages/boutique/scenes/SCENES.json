@@ -15542,6 +15542,12 @@
    "lieu": "grande-salle",
    "nom": "Le Graveur à deux mains",
    "diorama": false
+  },
+  "cymatique": {
+   "ouvre": "cymatique",
+   "lieu": "grande-salle",
+   "nom": "La Note qu'on peut ramasser",
+   "diorama": false
   }
  },
  "drapeaux": [

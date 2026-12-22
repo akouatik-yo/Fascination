@@ -532,3 +532,13 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Œuvre recalculable** (`gv-noyau.js`, `gv-cinematique.js`) : une feuille gardée pèse moins d'un kilo-octet (hors vignette) parce que la trajectoire se recalcule de ses réglages.
 - **Deux mains rejouées** (`gv-deux.js`, contrat § 9) : enregistrer deux commandes, boucler un passage, improviser avec l'autre ; vaut pour tout module à deux commandes.
 - **Comparer à un réglage près** (`gv-comparer.js`) et **spectacle par le contrat des bancs** avec fondu enchaîné, sans noir entre les actes (`gv-bal.js`, sur la brique `voyage`).
+
+## La Note qu'on peut ramasser (`briques/cymatique/`, 22/12/2026)
+- **Une note commune à plusieurs expériences** (`cy-noyau.js`, `CONTRAT.md`) : composantes, transposition par octaves exactes dite à l'écran, retard par instrument, banc seul prêt à l'emploi (`CY.seul`). Reprise : tout module à plusieurs instruments pilotés ensemble.
+- **Molette de note** (`cy-interface.js`) : échelle logarithmique avec courbe de réponse, crans doux aux résonances, élan. Reprise : lutherie, pendules, tout réglage continu à valeurs remarquables.
+- **Rideau de feu et laiton poli** (`cy-flammes.js`) : flammes qui fondent entre voisines, métal qui ne montre que ce qu'il reflète, rendu détouré. Reprise : `feu`, `refuge`, appareils de laboratoire.
+- **Empreinte qu'on soulève** (`cy-carnet.js`, brique `coffre`) : appui long, feuille qui s'envole vers un carnet, état serré (gzip), planche exportable qui rouvre l'expérience. Reprise : tous les modules à « garder ce que je vois ».
+- **Salle commune** (`cy-salle.js`, `cy-concert.js`) : des instruments détourés posés sur une table peinte en 2D, lumière partagée, vague qui court de l'un à l'autre.
+- **Écoute** (`cy-ecoute.js`) : micro, fichier ou sons de nature synthétisés, ramenés à quelques composantes suivies d'une image à l'autre.
+- **Gestes rejoués** (`cy-console.js`) : événements de pointeur enregistrés en fractions de la scène et renvoyés au banc ; le spectacle s'en sert pour dessiner une plaque sous les yeux.
+- **Plaques de forme libre** (`cy-plaque-modes.js`) : modes propres calculés pour un contour tracé au doigt. **Ondes de Faraday** (`cy-cuve-solveur.js`) et **verres à pied en cristal** (`cy-verre-rendu.js`) : reprises possibles dans `eau`, `goutte`, `kaleidoscope`.

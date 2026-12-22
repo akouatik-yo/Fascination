@@ -412,3 +412,8 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Module original de l'atelier, d'après trois missions écrites par le commanditaire pour des duels arena.ai (aucun fichier reçu d'un duel). Idées reprises de l'harmonographe de Fascinations (code du commanditaire, GPL v3).
 - Images générées par l'atelier (compte du commanditaire, 22/12/2026) : 9 matières (noyer, ronce, chêne, laiton, acier, enduit, feutre, grain de papier, tarlatane), converties en WebP ; originaux gardés au scratchpad.
 - Méthodes et références : `briques/graveur/LICENCES.txt`. AgX (adapté de three.js, MIT) par la brique `tirage` ; polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1). Aucune bibliothèque tierce ajoutée.
+
+## La Note qu'on peut ramasser, cymatique (22/12/2026)
+- Module original de l'atelier, d'après trois missions écrites par le commanditaire pour des duels arena.ai (aucun fichier reçu d'un duel). Point de départ scientifique : la scène des cymatiques de Fascinations (code du commanditaire, GPL v3).
+- Images générées par l'atelier (compte du commanditaire, 22/12/2026) : noyer, laiton, ardoise, acier, cuivre, converties en WebP ; originaux gardés au scratchpad.
+- Aucune bibliothèque tierce. « Hash without Sine » (David Hoskins, MIT). Méthodes et références : `briques/cymatique/LICENCES.txt`. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).

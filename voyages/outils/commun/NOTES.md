@@ -19,3 +19,6 @@ Relève toutes les `--pas` secondes (après une chauffe de 8 s) : tas JavaScript
 
 ## `banc-duree-page.js` — simulation à pas fixe, dans la page
 `BANC.lancer({ pas, image, indicateurs, heures, dt, releveChaque, limites, surLigne, surFin })` : simule des heures en tranches de 12 ms, relève tous les `releveChaque` secondes simulées le temps médian et p99 d'un pas et d'une image, le tas et les indicateurs du module ; verdict sur la croissance du tas et le p99. Page d'essai : `banc-duree-page.html`. Reprend `fourmiliere/banc-duree.html`, qui pourra l'utiliser.
+
+## verif-doigt.cjs
+`node voyages/outils/commun/verif-doigt.cjs <chemin absolu d'un module autonome>` : éveille l'interface par un vrai toucher, puis vérifie que chaque bouton visible est bien sous le doigt à son centre, onglet par onglet, à deux tailles. Écrit après l'Aquarium (une poignée effacée couvrait les onglets, invisible aux tests qui cliquent par `.click()`). « COUVERTS » est normal pour une liste qui défile ou l'arrière d'une feuille ouverte.

@@ -1,0 +1,196 @@
+/* La Note qu'on peut ramasser — la coquille : une nuit, du laiton, et l'interface qui s'efface. */
+:root{--cy-nuit:#07080c;--cy-encre:#f2e6cf;--cy-doux:#b9ac94;--cy-or:#e9b96a;--cy-verre:rgba(18,16,20,.66);--cy-bord:rgba(233,185,106,.2)}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--cy-nuit);overscroll-behavior:none}
+body.cy{color:var(--cy-encre);font:15px/1.4 var(--v-sans,system-ui,sans-serif);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#cy-app{position:fixed;inset:0;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--cy-or);outline-offset:2px}
+
+.cy-scene{position:absolute;inset:0;z-index:0;isolation:isolate}      /* les plans du concert restent sous le pupitre et le tiroir */
+.cy-hote{position:absolute;inset:0;touch-action:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+.cy-hote.on{opacity:1;visibility:visible;transition:opacity .6s}
+
+.cy-ui{transition:opacity .7s,transform .7s}
+.cy-repos .cy-ui{opacity:0;pointer-events:none}
+.cy-repos .cy-pupitre{transform:translateY(14px)}
+.cy-repos .cy-pupitre *{pointer-events:none}
+.cy-geste .cy-ui{opacity:0;pointer-events:none;transition-duration:.25s}
+.cy-repos{cursor:none}
+
+.cy-bandeau{position:absolute;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 16px 28px;text-align:center;pointer-events:none;background:linear-gradient(rgba(5,6,9,.62),transparent)}
+.cy-bandeau h1{margin:0;font:400 19px/1.2 var(--v-serif,Georgia,serif);letter-spacing:.04em}
+.cy-bandeau p{margin:2px 0 0;font-size:12.5px;color:var(--cy-doux)}
+
+.cy-pupitre{position:absolute;left:0;right:0;bottom:0;padding:26px 8px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:4px;
+  background:linear-gradient(transparent,rgba(5,6,9,.7) 34%,rgba(5,6,9,.9));pointer-events:none}
+.cy-pupitre>*{pointer-events:auto}
+
+.cy-direct{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;align-items:center;max-width:100%;padding:2px 4px 4px}
+.cy-plus{position:absolute;z-index:2;top:max(10px,env(safe-area-inset-top));right:10px;color:var(--cy-doux)}
+.cy-direct .cy-choix{display:flex;gap:2px;padding:2px;border-radius:22px;border:1px solid var(--cy-bord);background:var(--cy-verre)}
+.cy-direct .cy-choix button{border:0;background:none;min-height:34px;padding:4px 10px;font-size:13.5px}
+.cy-bouton{display:inline-flex;align-items:center;gap:6px;justify-content:center;min-height:40px;padding:6px 14px;border-radius:22px;border:1px solid var(--cy-bord);background:var(--cy-verre);white-space:nowrap;font-size:14px}
+.cy-bouton[aria-pressed=true],.cy-direct .cy-choix button[aria-pressed=true]{background:rgba(233,185,106,.22);border-color:var(--cy-or);color:#ffedc8}
+.cy-bouton svg{width:18px;height:18px}
+
+.cy-lecture{display:flex;align-items:center;justify-content:center;gap:6px}
+.cy-afficheur{min-width:190px;text-align:center}
+.cy-afficheur strong{font:400 34px/1 var(--v-serif,Georgia,serif);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.cy-unite{margin-left:4px;color:var(--cy-doux);font-size:14px}
+.cy-nom{margin-left:10px;color:var(--cy-or);font:italic 400 19px var(--v-serif,Georgia,serif)}
+.cy-mention{display:block;min-height:16px;font-size:12.5px;line-height:16px;color:var(--cy-or);opacity:.9}
+
+.cy-molette{width:100%;max-width:640px}
+.cy-molette canvas{display:block;width:100%;height:58px;touch-action:none;cursor:ew-resize}
+
+.cy-instruments{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;max-width:640px}
+.cy-onglets{display:flex;flex:1;justify-content:space-around;min-width:0}
+.cy-onglet{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:48px;min-height:48px;padding:5px 2px 3px;border:0;border-radius:16px;background:none;color:var(--cy-doux);font-size:12px}
+.cy-onglet[aria-selected=true]{color:var(--cy-or);background:rgba(233,185,106,.11)}
+.cy-rond{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;flex:none;padding:0;border-radius:50%;border:1px solid var(--cy-bord);background:var(--cy-verre)}
+.cy-petit{width:40px;height:40px;border-color:transparent;background:none;color:var(--cy-doux)}
+.cy-marche[aria-pressed=true]{color:var(--cy-or);border-color:rgba(233,185,106,.55)}
+
+.cy-tiroir{position:absolute;z-index:4;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-height:72%;display:flex;flex-direction:column;border-radius:20px;border:1px solid var(--cy-bord);background:#141116;box-shadow:0 20px 60px #000a}
+.cy-avec-tiroir .cy-pupitre,.cy-avec-carnet .cy-pupitre{visibility:hidden}
+.cy-tiroir[hidden]{display:none}
+.cy-tiroir header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 12px 8px 18px}
+.cy-tiroir h2{margin:0;font:400 20px var(--v-serif,Georgia,serif)}
+.cy-tiroir header p{margin:2px 0 0;font-size:13px;color:var(--cy-doux)}
+.cy-contenu{overflow:auto;padding:0 14px 16px;touch-action:pan-y;overscroll-behavior:contain}
+.cy-tiroir h3{width:100%;margin:14px 0 4px;font:700 12px var(--v-sans,system-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--cy-or)}
+.cy-prereglages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cy-phare{width:100%;min-height:52px;margin:0 0 10px;border-color:var(--cy-or);background:rgba(233,185,106,.16);font:400 17px var(--v-serif,Georgia,serif)}
+.cy-pre{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--cy-bord);background:rgba(255,255,255,.035)}
+.cy-pre img,.cy-pre canvas{width:100%;border-radius:8px}
+.cy-pre strong{font:400 15px var(--v-serif,Georgia,serif)}
+.cy-pre small{font-size:12px;line-height:1.3;color:var(--cy-doux)}
+.cy-groupe{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cy-groupe .cy-choix{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.cy-groupe .cy-etiquette{width:100%;font-size:13px;color:var(--cy-doux)}
+.cy-curseur{display:grid;grid-template-columns:1fr auto;width:100%;gap:0 8px}
+.cy-curseur .cy-etiquette{width:auto}
+.cy-curseur input{grid-column:1/3;width:100%;height:32px;accent-color:var(--cy-or)}
+.cy-valeur{font-variant-numeric:tabular-nums;font-size:13px}
+.cy-aide p{margin:4px 0;font-size:13.5px;color:var(--cy-doux)}
+
+.cy-bulle{position:absolute;z-index:5;left:50%;top:max(64px,9%);transform:translateX(-50%);max-width:86vw;width:max-content;padding:8px 14px;border-radius:16px;background:rgba(12,10,14,.86);border:1px solid var(--cy-bord);font-size:14px;text-align:center;opacity:0;pointer-events:none;transition:opacity .4s}
+.cy-bulle.on{opacity:1}
+
+.cy-bouchon{position:absolute;inset:0;padding-bottom:30%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--cy-doux);background:radial-gradient(circle at 50% 42%,rgba(233,185,106,.08),transparent 45%),var(--cy-nuit)}
+.cy-bouchon svg{width:96px;height:96px;stroke-width:.7;color:var(--cy-or);opacity:.55}
+.cy-bouchon strong{font:400 22px var(--v-serif,Georgia,serif);color:var(--cy-encre)}
+.cy-bouchon p{margin:0;font-size:14px}
+
+/* l'empreinte : l'anneau sous le doigt, la feuille qui se soulève, le carnet */
+.cy-carnet-bouton{position:absolute;z-index:2;top:max(10px,env(safe-area-inset-top));left:10px;color:var(--cy-doux)}
+.cy-carnet-bouton i{position:absolute;right:-2px;top:-2px;min-width:18px;height:18px;border-radius:9px;background:var(--cy-or);color:#1a1208;font:700 11px/18px var(--v-sans,system-ui);font-style:normal;text-align:center}
+.cy-carnet-bouton i:empty{display:none}
+.cy-anneau{position:absolute;z-index:3;width:88px;height:88px;margin:-44px 0 0 -44px;pointer-events:none;opacity:0;transition:opacity .15s}
+.cy-anneau svg{width:88px;height:88px;transform:rotate(-90deg)}
+.cy-anneau circle{stroke:#ffe3ad;stroke-width:1.6;stroke-dasharray:120;stroke-dashoffset:120;filter:drop-shadow(0 0 4px #000)}
+.cy-anneau.on{opacity:1}
+.cy-anneau.on circle{stroke-dashoffset:0;transition:stroke-dashoffset .52s linear}
+.cy-pris{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;pointer-events:none;perspective:1100px}
+.cy-pris figure{margin:0;padding:10px 10px 0;background:#f1e9d6;color:#2b2115;border-radius:3px;max-width:86%;display:flex;flex-direction:column;align-items:center;transform-origin:50% 50%}
+.cy-pris img{display:block;max-width:100%;max-height:64vh;border:1px solid #50401e66}
+.cy-pris figcaption,.cy-detail figcaption{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px 12px;text-align:center}
+.cy-pris strong{font:400 17px var(--v-serif,Georgia,serif)}
+.cy-pris span{font-size:12.5px;color:#6b5a40}
+.cy-ramasser svg{color:var(--cy-or)}
+.cy-carnet{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;background:radial-gradient(120% 70% at 50% 0,#211a15,#0b0a0d 70%)}
+.cy-carnet[hidden]{display:none}
+.cy-carnet header{display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 12px 8px}
+.cy-carnet h2{margin:0;font:400 21px var(--v-serif,Georgia,serif)}
+.cy-corps{flex:1;overflow:auto;padding:4px 14px 20px;touch-action:pan-y;overscroll-behavior:contain}
+.cy-vide{max-width:30em;margin:12vh auto;text-align:center;color:var(--cy-doux)}
+.cy-planches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;max-width:1100px;margin:0 auto}
+.cy-planche{display:flex;flex-direction:column;gap:6px;padding:7px 7px 8px;border:0;border-radius:3px;background:#f1e9d6;color:#2b2115;box-shadow:0 8px 22px #000a}
+.cy-planche img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#000}
+.cy-planche span{font:400 13px/1.25 var(--v-serif,Georgia,serif)}
+.cy-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+.cy-detail{display:flex;flex-direction:column;align-items:center}
+.cy-detail figure{margin:0;padding:10px 10px 0;background:#f1e9d6;color:#2b2115;border-radius:3px;box-shadow:0 14px 40px #000b;max-width:100%}
+.cy-detail img{display:block;max-width:100%;max-height:56vh;margin:0 auto}
+.cy-detail strong{font:400 16px var(--v-serif,Georgia,serif)}
+.cy-detail span{font-size:12.5px;color:#6b5a40}
+.cy-detail input{width:100%;max-width:460px;margin-top:14px;padding:10px 14px;border-radius:12px;border:1px solid var(--cy-bord);background:#0008;color:var(--cy-encre);font:italic 15px var(--v-serif,Georgia,serif);user-select:text;-webkit-user-select:text}
+
+/* le concert : quatre matières dans la même pièce ; leurs bords fondent dans l'ombre */
+.cy-salle{background:#0b0809}
+.cy-salle-fond{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cy-salle-voile{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;mix-blend-mode:screen}
+/* les bords des cases ne doivent jamais se deviner : fondu large, en ovale (le tube, lui, garde sa largeur) */
+.cy-hote.cy-tuile{-webkit-mask-image:radial-gradient(ellipse 70% 72% at 50% 50%,#000 60%,transparent 98%);mask-image:radial-gradient(ellipse 70% 72% at 50% 50%,#000 60%,transparent 98%)}
+.cy-hote.cy-tuile[data-banc=flammes]{-webkit-mask-image:radial-gradient(ellipse 90% 66% at 50% 62%,#000 55%,transparent 80%);mask-image:radial-gradient(ellipse 90% 66% at 50% 62%,#000 55%,transparent 80%)}
+/* au concert, debout : « Ramasser » monte sous le carnet, pour laisser le bas aux verres et à leur nom */
+@media (orientation:portrait){
+  .cy-au-concert .cy-ramasser{position:fixed;left:10px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);width:46px;height:46px;min-height:46px;padding:0;border-radius:50%}
+  .cy-au-concert .cy-ramasser span{display:none}
+}
+.cy-au-concert.cy-repos .cy-ramasser,.cy-au-concert.cy-geste .cy-ramasser{visibility:hidden}
+.cy-calque{position:absolute;inset:0;z-index:6;pointer-events:none}
+.cy-tuile-zone{position:absolute;pointer-events:auto;background:none;border:0;border-radius:30%;padding:0;touch-action:none}
+.cy-tuile-zone[hidden]{display:none}
+.cy-tuile-nom{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 10px #000;line-height:1.2;transition:opacity .7s}
+.cy-tuile-nom strong{font:400 14px var(--v-serif,Georgia,serif);pointer-events:auto;cursor:pointer}
+.cy-tuile-nom small{font-size:11px;color:var(--cy-or);white-space:pre-line;text-align:center}
+.cy-tuile-entrer{display:none;pointer-events:auto;margin-top:4px;padding:3px 12px;border-radius:12px;border:1px solid var(--cy-bord);background:var(--cy-verre);font-size:12px}
+.cy-tuile-nom.proche .cy-tuile-entrer{display:block}
+.cy-repos .cy-tuile-nom,.cy-geste .cy-tuile-nom{opacity:0;pointer-events:none}
+.cy-repos .cy-tuile-nom *,.cy-geste .cy-tuile-nom *{pointer-events:none}
+
+/* l'écoute, l'enregistrement : une puce toujours visible, avec son arrêt */
+.cy-puce{position:absolute;z-index:5;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 54px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:94vw;width:max-content;padding:6px 6px 6px 14px;border-radius:26px;background:#171115;border:1px solid rgba(233,185,106,.4);font-size:13px;line-height:1.25}
+.cy-puce[hidden]{display:none}
+.cy-puce i{width:10px;height:10px;border-radius:50%;background:var(--cy-or);flex:none;animation:cy-bat 1.6s ease-in-out infinite}
+.cy-puce.micro i,.cy-puce.cy-rec i{background:#ff5b4d}
+.cy-puce>div{display:flex;flex-direction:column;min-width:0}
+.cy-puce span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cy-puce small{font-size:11px;color:var(--cy-doux);white-space:nowrap}
+.cy-puce button{min-height:36px;padding:4px 14px;border-radius:20px;border:1px solid var(--cy-bord);background:rgba(233,185,106,.18)}
+.cy-puce.cy-rec{top:auto;bottom:calc(100% - max(10px,env(safe-area-inset-top)) - 108px)}
+@keyframes cy-bat{50%{opacity:.35}}
+/* la console et le spectacle */
+.cy-console h3{margin:18px 0 6px;font:700 12px var(--v-sans,system-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--cy-or)}
+.cy-console .cy-corps{max-width:640px;width:100%;margin:0 auto;box-sizing:border-box}
+.cy-console .cy-vide{margin:8px 0;font-size:13.5px}
+.cy-grand{width:100%;min-height:52px;border-color:var(--cy-or);font:400 17px var(--v-serif,Georgia,serif)}
+.cy-etapes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cy-etapes li{display:flex;align-items:center;gap:2px;padding:4px 4px 4px 10px;border:1px solid var(--cy-bord);border-radius:14px;background:#ffffff08}
+.cy-etape-nom{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:none;padding:4px 0}
+.cy-etape-nom strong{font:400 14px var(--v-serif,Georgia,serif)}
+.cy-etape-nom small{font-size:11.5px;color:var(--cy-doux)}
+.cy-etapes .cy-rond{width:34px;height:34px;border-color:transparent}
+.cy-duree{min-width:34px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums}
+.cy-spectacle .cy-pupitre,.cy-spectacle .cy-bandeau,.cy-spectacle .cy-plus,.cy-spectacle .cy-tuile-zone,.cy-spectacle .cy-tuile-entrer{display:none}
+.cy-spectacle .voy-barre,.cy-spectacle .cy-carnet-bouton{transition:opacity .8s}
+.cy-spectacle.cy-repos .voy-barre{opacity:0;pointer-events:none}
+.voy-barre{--e-accent:#e9b96a;--e-encre:#f2e6cf;--e-verre2:#171115f0;--e-serif:var(--v-serif,Georgia,serif);--e-sans:var(--v-sans,system-ui,sans-serif)}
+.voy-titre{--e-encre:#f2e6cf;--e-serif:var(--v-serif,Georgia,serif)}
+
+/* grand écran couché : le pupitre tient sur deux rangs */
+@media (min-width:900px) and (orientation:landscape){
+  .cy-pupitre{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(280px,520px) minmax(max-content,1fr);grid-template-areas:"g lecture d" "nav molette direct";align-items:center;column-gap:14px;row-gap:0;padding-left:14px;padding-right:14px}
+  .cy-lecture{grid-area:lecture}
+  .cy-molette{grid-area:molette;justify-self:center}
+  .cy-instruments{width:auto}
+  .cy-instruments{grid-area:nav;justify-content:flex-start}
+  .cy-onglets{flex:0 0 auto;gap:2px}
+  .cy-onglet{min-width:52px;padding-left:4px;padding-right:4px}
+  .cy-pupitre{grid-template-columns:minmax(max-content,1fr) minmax(240px,520px) minmax(max-content,1fr)}
+  .cy-direct{grid-area:direct;justify-self:end;justify-content:flex-end}
+}
+/* écran couché et bas (téléphone) */
+@media (orientation:landscape) and (max-height:500px){
+  .cy-bandeau p{display:none}
+  .cy-pupitre{padding-top:8px;gap:0}
+  .cy-afficheur strong{font-size:24px}
+  .cy-mention{min-height:13px;line-height:13px;font-size:11px}
+  .cy-molette canvas{height:46px}
+  .cy-onglet span{display:none}
+  .cy-onglet{min-height:40px;min-width:42px}
+  .cy-direct{position:absolute;right:8px;bottom:100%;flex-wrap:nowrap}
+}
+@media (prefers-reduced-motion:reduce){.cy-ui,.cy-hote,.cy-hote.on,.cy-bulle{transition-duration:.01s}.cy-repos .cy-pupitre{transform:none}}

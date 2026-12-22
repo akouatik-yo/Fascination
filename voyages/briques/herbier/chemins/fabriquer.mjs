@@ -79,9 +79,9 @@ function decalages(seg, nom) {
   const la = Math.log2(seg.ha), lb = Math.log2(seg.hb), pas = 0.5 * Math.sign(lb - la), niveaux = [];
   for (let l = la; pas < 0 ? l > lb + 1e-9 : l < lb - 1e-9; l += pas) niveaux.push(l);
   niveaux.push(lb);
-  const U = 50, FW = 190, FH = 214;                     // 50 px par unité (petit côté), champ 3,8 × 4,3 unités
+  const U = 50, FW = 320, FH = 320;                     // 50 px par unité (petit côté), champ 6,4 × 6,4 unités
   // écarts permis : la destination peut sortir un moment de l'écran aux échelles intermédiaires, elle y revient
-  const G = [-1.05, -0.8, -0.6, -0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42, 0.6, 0.8, 1.05];
+  const G = seg.large ? [-1.8, -1.4, -1.05, -0.8, -0.6, -0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42, 0.6, 0.8, 1.05, 1.4, 1.8] : [-1.05, -0.8, -0.6, -0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42, 0.6, 0.8, 1.05];
   const couts = [];
   for (const l of niveaux) {
     const h = 2 ** l, f = (h - seg.hb) / (seg.ha - seg.hb), F = BigInt(Math.round(Math.max(0, Math.min(1, f)) * 2 ** 48));
@@ -91,9 +91,9 @@ function decalages(seg, nom) {
     const c = [];
     for (const ox of G) for (const oy of G) {
       const cxp = FW / 2 + ox * U, cyp = FH / 2 - oy * U;
-      const P = parts(fld, cxp, cyp, U, U * 2.17, ang), L = parts(fld, cxp, cyp, U * 1.6, U, ang);
+      const P = parts(fld, cxp, cyp, U, U * 2.17, ang + Math.PI / 2), L = parts(fld, cxp, cyp, U * 1.6, U, ang);   // en hauteur, le voyage tourne d'un quart de tour
       const pire = Math.max(P.interieur, L.interieur);
-      c.push({ ox, oy, pire, vide: P.vide, cout: 8 * Math.max(0, pire - 0.1) + pire + (seg.poidsVide || 0.3) * P.vide + 0.12 * (ox * ox + oy * oy) });
+      c.push({ ox, oy, pire, vide: P.vide, cout: 8 * Math.max(0, pire - 0.1) + 40 * Math.max(0, pire - 0.135) + pire + (seg.poidsVide || 0.3) * P.vide + 0.12 * (ox * ox + oy * oy) });
     }
     couts.push(c);
     process.stdout.write('.');
@@ -191,37 +191,38 @@ function controleMorphe(cs, nom) {
   const b = 80, out = [];
   for (let i = 0; i + 1 < cs.length; i++) for (let k = 0; k < 6; k++) {
     const t = k / 6, cr = +cs[i][0] + (cs[i + 1][0] - cs[i][0]) * t, ci = +cs[i][1] + (cs[i + 1][1] - cs[i][1]) * t;
-    const f = champ({ fam: 'J', x: 0n, y: 0n, b, cr: hp.lire(cr.toFixed(17), b), ci: hp.lire(ci.toFixed(17), b), h: 3.3, W: 64, H: 138, maxIt: 1200, angle: 0 });
-    out.push(parts(f, 32, 69, 64, 138).interieur);
+    const f = champ({ fam: 'J', x: 0n, y: 0n, b, cr: hp.lire(cr.toFixed(17), b), ci: hp.lire(ci.toFixed(17), b), h: HJ * 1.6, W: 160, H: 160, maxIt: 1200, angle: 0 });
+    out.push(Math.max(parts(f, 80, 80, 100, 217, Math.PI / 2).interieur, parts(f, 80, 80, 160, 100, 0).interieur));
   }
-  console.log(`${nom} : intérieur max ${Math.max(...out).toFixed(3)}`);
+  console.log(`${nom} : intérieur max ${Math.max(...out).toFixed(3)} (${out.map((v) => v.toFixed(2)).join(' ')})`);
   return Math.max(...out);
 }
 
 // ================= le voyage =================
 const C0 = ['-0.77568376800905381', '0.13646736829469011'];   // M(24,1), spirale de la vallée des hippocampes
 const C1 = ['-0.10109636384562219', '0.95628651080914151'];   // M(4,1), l'étoile de mer
-const C2 = ['-1.7694299319098599', '0.056668103475341874'];   // M(14,4), dans l'antenne
-const GRAINE = { cx: '-0.62', cy: '0', h: 3.1 };
-const L1 = FR.pilote.lambda({ r: +C1[0], i: +C1[1] }, 4, 1), L2 = FR.pilote.lambda({ r: +C2[0], i: +C2[1] }, 14, 4);
+const C2 = ['-0.55825331012858570', '0.63449333373288075'];   // M(26,1), spirale de la vallée du haut
+const GRAINE = { cx: '-0.62', cy: '0', h: 2.6 };
+const HJ = 2.6;   // Julia entière : cadre serré
+const L1 = FR.pilote.lambda({ r: +C1[0], i: +C1[1] }, 4, 1), L2 = FR.pilote.lambda({ r: +C2[0], i: +C2[1] }, 26, 1);
 const HS = 3e-7;
 
-const d1 = decalages({ fam: 'M', a: [GRAINE.cx, GRAINE.cy], b: C0, ha: GRAINE.h, hb: HS, angle: [0, 0.35] }, 'S1');
-const morphe1 = [C0, ['-0.7453', '0.1127'], ['-0.62', '0.43'], ['-0.39', '0.6'], ['-0.17', '0.78'], C1];
+const d1 = decalages({ fam: 'M', a: [GRAINE.cx, GRAINE.cy], b: C0, ha: GRAINE.h, hb: HS, angle: [0, 0.35], large: true }, 'S1');
+const morphe1 = [C0, ['-0.7453', '0.1127'], ['-0.66', '0.45'], ['-0.39', '0.61'], ['-0.17', '0.79'], C1];
 controleMorphe(morphe1, 'morphe1');
-const d4 = decalages({ fam: 'J', c: C1, a: ['0', '0'], b: C1, ha: 3.3, hb: HS * L1.module, angle: [0, L1.angle] }, 'S4');
+const d4 = decalages({ fam: 'J', c: C1, a: ['0', '0'], b: C1, ha: HJ, hb: HS * L1.module, angle: [0, L1.angle] }, 'S4');
 const p5 = pilote('P5', C1, HS, 1e-29);
 const mb = miniBrot('MB5', p5.at(-1).x, p5.at(-1).y, p5.at(-1).h);
 const hFin5 = mb.taille * 7;
 const d5 = decalages({ fam: 'M', a: C1, b: [mb.x, mb.y], ha: HS, hb: hFin5, angle: [0, 2.2] }, 'S5');
-const morphe7 = [['-0.8', '0.156'], ['-0.7269', '0.1889'], ['-0.835', '0.2321'], ['-1.25', '0.12'], ['-1.62', '0.09'], C2];
+const morphe7 = [['-0.8', '0.156'], ['-0.7269', '0.1889'], ['-0.66', '0.45'], C2];
 controleMorphe(morphe7, 'morphe7');
-const d8 = decalages({ fam: 'J', c: C2, a: ['0', '0'], b: C2, ha: 3.3, hb: HS * L2.module, angle: [0, L2.angle] }, 'S8');
+const d8 = decalages({ fam: 'J', c: C2, a: ['0', '0'], b: C2, ha: HJ, hb: HS * L2.module, angle: [0, L2.angle] }, 'S8');
 const p9 = pilote('P9', C2, HS, 3e-22);
 const fin9 = p9.at(-1);
 const d9 = decalages({ fam: 'M', a: C2, b: [fin9.x, fin9.y], ha: HS, hb: fin9.h, angle: [0, -1.4] }, 'S9');
-const d10 = decalages({ fam: 'M', a: [fin9.x, fin9.y], b: [GRAINE.cx, GRAINE.cy], ha: fin9.h, hb: GRAINE.h, angle: [-1.4, -6.2832], poidsVide: 1.4 }, 'S10');
-const d2 = decalages({ fam: 'J', c: C0, a: C0, b: ['0', '0'], ha: HS * FR.pilote.lambda({ r: +C0[0], i: +C0[1] }, 24, 1).module, hb: 3.3 }, 'S2');
+const d10 = decalages({ fam: 'M', a: [fin9.x, fin9.y], b: [GRAINE.cx, GRAINE.cy], ha: fin9.h, hb: GRAINE.h, angle: [-1.4, -6.2832], poidsVide: 1.4, large: true }, 'S10');
+const d2 = decalages({ fam: 'J', c: C0, a: C0, b: ['0', '0'], ha: HS * FR.pilote.lambda({ r: +C0[0], i: +C0[1] }, 24, 1).module, hb: HJ }, 'S2');
 
 // ---------- écriture ----------
 const seg = (o) => JSON.stringify(o);
@@ -239,15 +240,15 @@ const lignes = [
   '  FR.CHEMINS = {',
   '    voyage: [',
   `      { type: 'plonge', fam: 'M', duree: 38, de: ${seg(GRAINE)}, vers: { cx: C0[0], cy: C0[1], h: ${HS} }, angle: [0, 0.35], houle: 2, amplitude: 0.45, doux: [true, true], matiere: 'joyaux', raccord: { c0: C0, k: 24, p: 1 }, dec: ${seg(d1)} },`,
-  `      { type: 'plonge', fam: 'J', duree: 24, c: C0, de: { cx: C0[0], cy: C0[1], h: 1e-6 }, vers: { cx: '0', cy: '0', h: 3.3 }, angle: [0, 0], houle: 1, amplitude: 0.3, doux: [true, true], matiere: 'emaux', dec: ${seg(d2)} },`,
-  `      { type: 'morphe', duree: 26, centre: ['0', '0'], h: 3.3, angle: 0, matiere: 'emaux', cs: ${seg(morphe1)} },`,
-  `      { type: 'plonge', fam: 'J', duree: 28, c: C1, de: { cx: '0', cy: '0', h: 3.3 }, vers: { cx: C1[0], cy: C1[1], h: ${HS * L1.module} }, angle: [0, ${(L1.angle).toFixed(4)}], houle: 1, amplitude: 0.35, doux: [true, true], matiere: 'verre', raccord: { c0: C1, k: 4, p: 1 }, dec: ${seg(d4)} },`,
+  `      { type: 'plonge', fam: 'J', duree: 24, c: C0, de: { cx: C0[0], cy: C0[1], h: 1e-6 }, vers: { cx: '0', cy: '0', h: ${HJ} }, angle: [0, 0], houle: 1, amplitude: 0.3, doux: [true, true], matiere: 'emaux', dec: ${seg(d2)} },`,
+  `      { type: 'morphe', duree: 26, centre: ['0', '0'], h: ${HJ}, angle: 0, matiere: 'emaux', cs: ${seg(morphe1)} },`,
+  `      { type: 'plonge', fam: 'J', duree: 28, c: C1, de: { cx: '0', cy: '0', h: ${HJ} }, vers: { cx: C1[0], cy: C1[1], h: ${HS * L1.module} }, angle: [0, ${(L1.angle).toFixed(4)}], houle: 1, amplitude: 0.35, doux: [true, true], matiere: 'verre', raccord: { c0: C1, k: 4, p: 1 }, dec: ${seg(d4)} },`,
   `      { type: 'plonge', fam: 'M', duree: 152, de: { cx: C1[0], cy: C1[1], h: ${HS} }, vers: { cx: '${mb.x}', cy: '${mb.y}', h: ${hFin5} }, angle: [0, 2.2], houle: 6, amplitude: 0.45, doux: [true, true], matiere: 'joyaux', dec: ${seg(d5)} },`,
   `      { type: 'scene', scene: 'flammes', duree: 112, matiere: 'psyche', fondu: 7 },`,
   `      { type: 'scene', scene: 'fougere', duree: 100, matiere: 'phospho', fondu: 7 },`,
   `      { type: 'scene', scene: 'chou', duree: 110, matiere: 'herbier', fondu: 7 },`,
-  `      { type: 'morphe', duree: 42, centre: ['0', '0'], h: 3.3, angle: 0, matiere: 'psyche', cs: ${seg(morphe7)}, entreeFondu: 7 },`,
-  `      { type: 'plonge', fam: 'J', duree: 30, c: C2, de: { cx: '0', cy: '0', h: 3.3 }, vers: { cx: C2[0], cy: C2[1], h: ${HS * L2.module} }, angle: [0, ${(L2.angle).toFixed(4)}], houle: 1, amplitude: 0.35, doux: [true, true], matiere: 'phospho', raccord: { c0: C2, k: 14, p: 4 }, dec: ${seg(d8)} },`,
+  `      { type: 'morphe', duree: 42, centre: ['0', '0'], h: ${HJ}, angle: 0, matiere: 'psyche', cs: ${seg(morphe7)}, entreeFondu: 7 },`,
+  `      { type: 'plonge', fam: 'J', duree: 30, c: C2, de: { cx: '0', cy: '0', h: ${HJ} }, vers: { cx: C2[0], cy: C2[1], h: ${HS * L2.module} }, angle: [0, ${(L2.angle).toFixed(4)}], houle: 1, amplitude: 0.35, doux: [true, true], matiere: 'phospho', raccord: { c0: C2, k: 26, p: 1 }, dec: ${seg(d8)} },`,
   `      { type: 'plonge', fam: 'M', duree: 96, de: { cx: C2[0], cy: C2[1], h: ${HS} }, vers: { cx: '${fin9.x}', cy: '${fin9.y}', h: ${fin9.h} }, angle: [0, -1.4], houle: 4, amplitude: 0.45, doux: [true, true], matiere: 'joyaux', dec: ${seg(d9)} },`,
   `      { type: 'plonge', fam: 'M', duree: 112, de: { cx: '${fin9.x}', cy: '${fin9.y}', h: ${fin9.h} }, vers: ${seg(GRAINE)}, angle: [-1.4, -6.2832], houle: 4, amplitude: 0.4, doux: [true, true], matiere: 'emaux', dec: ${seg(d10)} },`,
   `      { type: 'souffle', fam: 'M', duree: 30, vue: ${seg(GRAINE)}, matiere: 'joyaux' }`,

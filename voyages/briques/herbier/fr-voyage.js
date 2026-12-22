@@ -24,7 +24,7 @@
     { id: 'braise', titre: 'La braise', sous: 'flammes fractales', type: 'flammes', debut: 268, fin: 380, matiere: 'psyche' },
     { id: 'jardin', titre: 'Le jardin', sous: 'fougères', type: 'fougere', debut: 380, fin: 480, matiere: 'phospho' },
     { id: 'romanesco', titre: 'Le romanesco', sous: 'plongée dans les bourgeons', type: 'chou', debut: 480, fin: 590, matiere: 'herbier' },
-    { id: 'metamorphoses', titre: 'Les métamorphoses', sous: 'Julia, puis l\u2019antenne', type: 'fractale', debut: 590, fin: 758, matiere: 'psyche' },
+    { id: 'metamorphoses', titre: 'Les métamorphoses', sous: 'Julia, puis la vallée du haut', type: 'fractale', debut: 590, fin: 758, matiere: 'psyche' },
     { id: 'retour', titre: 'Le retour', sous: 'vers la graine', type: 'fractale', debut: 758, fin: 900, matiere: 'joyaux' }
   ];
   const HORIZON = 12, MEMOIRE = 90e6;
@@ -96,6 +96,9 @@
     }
 
     // ---------- vues ----------
+    // écran en hauteur : tout le voyage tourne d'un quart de tour, la graine et les Julia (plus larges que hautes) emplissent
+    // la longueur de l'écran au lieu d'y flotter (les chemins sont contrôlés dans les deux sens par fabriquer.mjs)
+    const pivot = () => (I.H > I.W * 1.15 ? Math.PI / 2 : 0);
     function loi(s, u) {
       const m = s.houle || 0, A = s.amplitude == null ? 0.4 : s.amplitude;
       let e = m ? u - A * Math.sin(2 * Math.PI * m * u) / (2 * Math.PI * m) : u;
@@ -124,7 +127,7 @@
       const [ox, oy] = ecart(s, l);
       const wdev = s.la > s.lb ? f : 1 - f;          // la déviation est portée par le bout grossier : elle s'éteint au bout fin
       x = hp().ajouter(x, s.b, ox * h + s.devx * wdev); y = hp().ajouter(y, s.b, oy * h + s.devy * wdev);
-      const angle = s.angle[0] + (s.angle[1] - s.angle[0]) * doux(u);
+      const angle = s.angle[0] + (s.angle[1] - s.angle[0]) * doux(u) + pivot();
       return { fam: s.fam, b: s.b, x, y, h, angle, c: s.c ? { x: s.c.x, y: s.c.y } : null, l };
     }
     function vueMorphe(s, u) {
@@ -132,11 +135,11 @@
       const cr = Number(P[i][0]) + (Number(P[i + 1][0]) - Number(P[i][0])) * f, ci = Number(P[i][1]) + (Number(P[i + 1][1]) - Number(P[i][1])) * f;
       const b = hp().bits(s.h);
       const c = u <= 0 ? { x: String(P[0][0]), y: String(P[0][1]) } : u >= 1 ? { x: String(P[n][0]), y: String(P[n][1]) } : { x: cr.toPrecision(17), y: ci.toPrecision(17) };
-      return { fam: 'J', b, x: hp().lire(s.centre[0], b), y: hp().lire(s.centre[1], b), h: s.h, angle: s.angle || 0, c, vive: u > 0 && u < 1 };
+      return { fam: 'J', b, x: hp().lire(s.centre[0], b), y: hp().lire(s.centre[1], b), h: s.h, angle: (s.angle || 0) + pivot(), c, vive: u > 0 && u < 1 };
     }
     function vueSouffle(s, u) {
       const h = s.vue.h * (1 + 0.06 * Math.sin(Math.PI * u) ** 2);
-      return { fam: 'M', b: s.b, x: s.x, y: s.y, h, angle: 0, c: null, l: Math.log2(h) };
+      return { fam: 'M', b: s.b, x: s.x, y: s.y, h, angle: pivot(), c: null, l: Math.log2(h) };
     }
     function vueDe(s, u) {
       if (s.type === 'plonge') return vuePlonge(s, u);

@@ -37,7 +37,7 @@ void main() {
     a = mod(a, w); a = min(a, w - a);
     f = r * vec2(cos(a + uMiroirA), sin(a + uMiroirA));
   }
-  vec4 acc = vec4(.5, .5, .72, 0.);
+  vec4 acc = vec4(.5, .5, .6, 0.);
 `;
     for (let i = 0; i < NC; i++) s += `  if (uN > ${i}) acc = couche(uK${i}, uA${i}, uB${i}, uF${i}, uD${i}, f, acc);\n`;
     s += `  o = vec4(matiere(acc), 1.);

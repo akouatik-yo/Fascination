@@ -88,7 +88,7 @@ out vec4 o;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
   vec4 a = floor(texelFetch(uB0, c, 0) * 255. + .5);
-  if (a.a > 254.5) { o = vec4(.5, .5, .5, 1.); return; }
+  if (a.a > 254.5) { o = vec4(.5, .5, .6, 1.); return; }
   vec4 b = floor(texelFetch(uB1, c, 0) * 255. + .5);
   float n = (a.r * 65536. + a.g * 256. + a.b) / 256. + uNBase;
   float deS = exp2(a.a / 12. - 10.) / uDens;                 // distance estimée en pixels d'écran
@@ -102,7 +102,7 @@ void main() {
   float sh = (dot(vec2(cos(an), sin(an)), vec2(-.6, .8)) + 1.5) / 2.5;
   float net = smoothstep(.25, 1.5, deS);
   float loin = 1. - smoothstep(3., 8., log2(deS));             // loin de toute frontière : ni relief ni rayures
-  sh = mix(.72, sh, net * loin * uRelief);
+  sh = mix(.6, sh, net * loin * uRelief);                   // 0,6 : la moyenne de l'éclairage, effacer le relief ne change pas la luminosité
   float st = mix(1., .72 + .56 * (b.g / 255.), uFiligrane * net * loin);
   float prox = clamp((9. - log2(deS)) / 16., 0., .94);
   o = vec4(v * .5 + .5, clamp(sh * st, 0., 1.), prox);
@@ -134,7 +134,7 @@ vec3 matiere(vec4 s) {
   float mag = length(v);
   float lde = 9. - min(s.a, .94) * 16.;                       // log2 distance à la frontière (px d'écran)
   vec3 lab = palette(atan(v.y, v.x) * .15915494 + uPhase);
-  lab.x *= clamp(s.b / .72, .25, 1.35);                       // modelé : relief et filigrane (neutre à 0,72)
+  lab.x *= clamp(s.b / .6, .3, 1.6);                          // modelé : relief et filigrane (neutre à 0,6)
   float E = mix(1., .06 + .94 * exp2(-max(lde - 1.5, 0.) * .5), uNuit);   // la nuit, loin des filaments
   lab.x *= E; lab.yz *= pow(E, .6);
   float rim = exp(-(lde - .6) * (lde - .6) / 1.8);           // liseré lumineux le long de la frontière
@@ -146,7 +146,7 @@ vec3 matiere(vec4 s) {
   lab.yz = mat2(ct, stn, -stn, ct) * lab.yz * uSat;
   lab.x *= uEclat;
   vec3 c = labVersRgb(lab);
-  vec3 fond = labVersRgb(vec3(uFond.x * (.9 + .2 * s.b) * uEclat, uFond.yz));
+  vec3 fond = labVersRgb(vec3(uFond.x * (.88 + .2 * s.b) * uEclat, uFond.yz));
   return mix(c, fond, smoothstep(.955, .99, s.a));
 }`;
 

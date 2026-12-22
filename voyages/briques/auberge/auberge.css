@@ -1,0 +1,100 @@
+/* L'Auberge des témoins incompatibles */
+html,body{margin:0;height:100%;overflow:hidden;background:#140c08;color:#f1e4cd;font-family:'EB Garamond','Cormorant Garamond',Georgia,serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.au-hote{position:fixed;inset:0;overflow:hidden;touch-action:none}
+.au-toile{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;display:block}
+.au-puce{font:inherit;font-size:15px;min-height:42px;padding:6px 14px;border-radius:21px;border:1px solid rgba(214,170,98,.45);background:rgba(30,18,11,.86);color:#f1e4cd;cursor:pointer;display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+.au-puce[aria-pressed=true]{background:#d8a95a;color:#24140a;border-color:#f0d49a}
+.au-puce.au-fort{background:#d8a95a;color:#24140a;border-color:#f0d49a}
+.au-puce svg{width:20px;height:20px}
+.au-barre.au-seul{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;overflow-x:auto;z-index:5}
+.au-feuille-seul{position:fixed;left:8px;right:8px;bottom:66px;max-height:60%;overflow:auto;background:rgba(30,18,11,.96);border:1px solid rgba(214,170,98,.45);border-radius:14px;padding:12px;z-index:6}
+.au-feuille-seul header{display:flex;justify-content:space-between;align-items:center}
+.au-reglage{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:10px 0}
+.au-reglage-nom{flex:1}
+.au-reglage input[type=range]{width:100%;height:34px;accent-color:#d8a95a}
+.au-choix{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.au-departs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.au-depart{font:inherit;text-align:left;color:inherit;background:rgba(255,235,200,.06);border:1px solid rgba(214,170,98,.3);border-radius:10px;padding:6px;cursor:pointer}
+.au-depart img,.au-depart canvas{width:100%;border-radius:6px;display:block}
+.au-depart b{display:block;font-weight:600}
+.au-depart small{display:block;opacity:.75;font-size:13px}
+.au-annonce{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 64px);margin:auto;max-width:520px;display:flex;gap:8px;align-items:center;padding:8px 8px 8px 16px;border-radius:28px;background:rgba(30,18,11,.95);border:1px solid rgba(214,170,98,.55);z-index:40;font-size:15px;line-height:1.25}
+.au-annonce span{flex:1}
+.au-annonce.au-en-cours{left:auto;right:8px;width:max-content;background:rgba(30,18,11,.85)}
+.au-annonce.au-en-cours span{display:none}
+.au-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;background:rgba(30,18,11,.95);border:1px solid rgba(214,170,98,.45);padding:9px 16px;border-radius:20px;z-index:50;white-space:nowrap}
+
+/* ── la coquille ── */
+:root{--au-serif:var(--v-serif,Georgia,serif)}
+body{font-family:var(--au-serif)}
+.au-scene{position:fixed;inset:0}
+.au-hote[hidden]{display:none}
+.ecrin[data-peau=cadre]{--e-accent:#d8a95a}
+.ecrin .e-tete{justify-content:flex-start}
+.ecrin .e-outils{margin-left:auto}
+.ecrin .au-retour{pointer-events:auto;font-size:14px;padding:4px 12px}
+.ecrin .au-retour[hidden]{display:none}
+.au-retour span{display:none}
+.au-titre{font:italic 16px/1.15 var(--au-serif);color:#f4dfae;text-shadow:0 1px 6px #000;min-width:0;flex:1 1 0;pointer-events:none}
+.ecrin .au-titre:empty{display:block}
+@media (min-width:600px){.au-retour span{display:inline}.au-titre{font-size:20px}}
+.au-bas{position:absolute;left:0;right:0;bottom:var(--e-bas);display:flex;flex-direction:column;gap:6px;align-items:center;padding:0 6px;pointer-events:none}
+.au-rang{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:100%}
+.ecrin .au-bas button.au-puce{pointer-events:auto;font-family:var(--au-serif);color:#f1e4cd;font-size:14.5px;padding:4px 11px;min-width:42px;justify-content:center}
+.ecrin .au-bas button.au-puce[aria-pressed=true]{color:#24140a}
+.ecrin .au-bas button.au-fleche{font-size:24px;line-height:1;padding:2px 14px}
+.ecrin .au-bas button.au-reveler{border-color:#e8c170}
+.ecrin .au-bas button.au-pourquoi{background:#f0dcae;color:#2a170a}
+.ecrin.repos .au-bas button.au-puce,.ecrin.repos .au-retour{pointer-events:none!important}
+@media (orientation:landscape){.au-bas{flex-direction:row-reverse;justify-content:center;flex-wrap:wrap}.au-zone{flex:0 0 auto}}
+.e-feuille .au-departs{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.e-feuille .au-depart{font-family:var(--au-serif);color:#f1e4cd}
+.e-feuille .au-puce{font-family:var(--au-serif)}
+.au-entree{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:74px 20px 30px;background:radial-gradient(circle at 50% 18%,#5a3320,#1a0d07 70%);text-align:center}
+.au-entree h1{font:400 27px/1.2 var(--au-serif);color:#f4dfae;margin:0;max-width:16em}
+.au-entree p{font-style:italic;margin:0 0 8px;opacity:.85}
+.au-porte{font:16px var(--au-serif);color:#f1e4cd;background:linear-gradient(#4a2b17,#2c180c);border:1px solid rgba(222,176,100,.55);border-radius:10px;min-height:50px;width:min(100%,360px);flex:none;display:flex;align-items:center;gap:12px;padding:6px 16px;cursor:pointer;text-align:left}
+.au-porte svg{width:22px;height:22px;flex:none;color:#e8c170}
+.ecrin .au-bas button.au-puce{gap:5px}
+.au-annonce.au-en-cours{left:58px;right:auto;top:calc(env(safe-area-inset-top,0px) + 6px);padding:2px 4px;background:none;border:0}
+
+/* rangée de contexte : instruments, validation, explication, annonce ; elle garde sa place pour que rien ne saute */
+.au-zone{display:flex;gap:6px;justify-content:center;align-items:center;min-height:44px;max-width:100%}
+.au-zone .au-rang{flex-wrap:wrap}
+.au-zone .au-annonce{position:static;margin:0;max-width:none}
+.au-zone .au-annonce.au-en-cours{background:none;border:0;padding:0;width:auto}
+.au-zone .au-annonce.au-en-cours [aria-label=Fermer]{display:none}
+.ecrin .au-zone button{pointer-events:auto}
+.ecrin.repos .au-zone button{pointer-events:none!important}
+.ecrin .au-bas button.au-puce.au-fort{background:#d8a95a;color:#24140a}
+@media (max-width:430px){.ecrin .au-base button.au-puce{font-size:13.5px;padding:4px 9px}.au-zone .au-annonce{font-size:13.5px;padding-left:12px}}
+@media (max-width:460px){.ecrin .au-base{gap:5px;flex-wrap:nowrap}.ecrin .au-base button.au-puce{padding:4px 8px;font-size:14px}.ecrin .au-base button.au-puce svg{width:18px;height:18px}.ecrin .au-base button.au-fleche{padding:2px 0;width:42px}
+.ecrin .au-base button.au-puce[aria-label=Instruments] svg,.ecrin .au-base button.au-puce[aria-label="Tous les tableaux"] svg{display:none}}
+.au-carnet{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.au-carnet h3{width:100%;margin:8px 0 0;font:600 16px var(--au-serif);color:#f4dfae}
+.au-carnet input,.au-carnet textarea{font:15px var(--au-serif);background:#1c100a;color:#f1e4cd;border:1px solid rgba(214,170,98,.45);border-radius:10px;padding:9px 11px;user-select:text;-webkit-user-select:text}
+.au-carnet input{flex:1;min-width:150px}.au-carnet textarea{width:100%;font-size:12px}
+.au-tour{display:flex;gap:6px}
+.ecrin .au-carnet button{font-family:var(--au-serif)}
+
+/* ── le bal ── */
+.au-bal{position:fixed;inset:0;z-index:15;pointer-events:none}
+.au-bal canvas{position:absolute;inset:0;width:100%;height:100%}
+.au-bal-toucher{position:absolute;inset:64px 0 0 0;pointer-events:auto;touch-action:none}
+.au-bal.au-suspendu .au-bal-toucher{pointer-events:none}
+.au-bal .voy-barre{z-index:2;font-family:var(--au-serif);--e-accent:#d8a95a}
+.au-bal .voy-titre{z-index:1}
+body.au-en-bal .au-bas,body.au-en-bal .au-retour,body.au-en-bal .au-titre{display:none}
+.ecrin button.au-inviter{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--e-bas);white-space:nowrap}
+.au-bal-choix{display:flex;flex-direction:column;gap:10px}
+.au-bal-liste,.au-bal-rang{display:flex;flex-wrap:wrap;gap:6px}
+.au-bal-avis{font-style:italic;color:#e8c170}
+.ecrin .au-bal-choix button{font-family:var(--au-serif);color:#f1e4cd}
+.ecrin .au-bal-choix button[aria-pressed=true],.ecrin .au-bal-choix button.au-fort{color:#24140a}
+.ecrin .au-bal-choix button[aria-pressed=false]{opacity:.6}
+body.au-en-bal .au-inviter,body.au-en-bal .ecrin .e-tete{display:none!important}
+.au-bal .voy-barre{transition:opacity 1.2s}
+.au-bal.au-calme .voy-barre{opacity:.22}
+.au-bal .voy-titre{top:6px;bottom:auto;padding:0 12px}
+.au-bal .voy-titre b{font-size:19px}
+.au-bal .voy-titre small{font-size:13px;margin-top:2px}

@@ -1,0 +1,123 @@
+/* Le Tisserand du chaos : la nuit, un métier qu'on ne voit pas, une coquille presque absente. */
+:root {
+  --ch-nuit: #03040a;
+  --ch-encre: #f1ecdf;
+  --ch-doux: #a8a5b8;
+  --ch-or: #f0c479;
+  --ch-glace: #6fd8ff;
+  --ch-verre: rgba(12, 13, 26, .72);
+  --ch-bord: rgba(240, 196, 121, .22);
+  --ch-sans: var(--v-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --ch-serif: var(--v-serif, Georgia, serif);
+}
+html, body { margin: 0; height: 100%; background: var(--ch-nuit); color: var(--ch-encre); overflow: hidden; overscroll-behavior: none; }
+body.ch-page { font: 15px/1.45 var(--ch-sans); }
+.ch-hote { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ch-toile { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* boutons communs */
+.ch-puce { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; min-width: 42px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--ch-bord); background: var(--ch-verre); color: var(--ch-encre); font: 14px/1.1 var(--ch-sans); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; white-space: nowrap; flex: none; }
+.ch-puce[aria-pressed="true"] { background: var(--ch-or); border-color: transparent; color: #04141a; font-weight: 700; }
+.ch-puce svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ch-puce:disabled { opacity: .38; }
+
+/* réglages et départs (dans une feuille) */
+.ch-reglages { display: grid; gap: 14px; }
+.ch-reglage { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.ch-reglage-nom { font-size: 14px; }
+.ch-reglage output { font-variant-numeric: tabular-nums; color: var(--ch-or); font-size: 14px; }
+.ch-reglage input[type=range] { grid-column: 1 / -1; width: 100%; height: 40px; margin: 0; accent-color: var(--ch-or); background: transparent; touch-action: pan-y; }
+.ch-reglage > button { justify-self: end; }
+.ch-choix { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-departs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ch-depart { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 16px; border: 1px solid var(--ch-bord); background: rgba(0, 0, 0, .3); color: var(--ch-encre); text-align: left; font: 14px/1.35 var(--ch-sans); cursor: pointer; }
+.ch-depart img, .ch-depart canvas, .ch-depart-vide { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; background: radial-gradient(circle at 40% 45%, #2a1f4a, #03040a 70%); }
+.ch-depart b { display: block; font-family: var(--ch-serif); }
+.ch-depart small { display: block; color: var(--ch-doux); font-size: 12.5px; }
+
+/* page d'un banc seul */
+.ch-barre-seul { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 6px; padding: 0 8px; overflow-x: auto; z-index: 5; align-items: center; }
+.ch-gen { font: 13px var(--ch-sans); color: var(--ch-doux); padding: 0 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ch-feuille-seul { position: fixed; left: 0; right: 0; bottom: 0; max-height: 72%; overflow: auto; z-index: 8; padding: 12px 14px 18px; background: #0c0d1af2; border-top: 1px solid var(--ch-bord); border-radius: 20px 20px 0 0; }
+.ch-feuille-seul header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.ch-toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 40; padding: 9px 16px; border-radius: 999px; background: var(--ch-verre); border: 1px solid var(--ch-bord); font: 13.5px var(--ch-sans); pointer-events: none; white-space: nowrap; }
+
+
+/* ── la coquille ── */
+.ecrin.ch-ecrin { --e-encre: var(--ch-encre); --e-doux: var(--ch-doux); --e-accent: var(--ch-or); --e-accent-encre: #1c1204; --e-verre: var(--ch-verre); --e-verre2: rgba(12, 13, 26, .96); --e-bord: var(--ch-bord); }
+.ch-scene { position: fixed; inset: 0; }
+.ch-scene > .ch-hote { position: absolute; }
+.ch-scene > .ch-hote[hidden] { display: none; }
+.ch-bas { position: absolute; left: 0; right: 0; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; padding: 0 6px; transition: opacity .8s, visibility .8s; }
+.ch-rang { display: flex; justify-content: center; align-items: center; gap: 5px; max-width: 100%; }
+.ch-rang .ch-puce { pointer-events: auto; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 0 11px; font-size: 13.5px; }
+.ch-rang .ch-puce i { font-style: normal; color: var(--ch-or); }
+.ch-rang .ch-puce.ch-outil, .ch-rang .ch-puce.ch-pause { padding: 0; width: 44px; }
+.ch-rang .ch-puce.ch-banc { font-family: var(--ch-serif); font-weight: 700; }
+.ch-choix-outil { flex-wrap: wrap; }
+.ch-choix-outil .ch-puce { flex-direction: column; gap: 1px; min-height: 48px; padding: 3px 9px; font-size: 12.5px; border-radius: 16px; }
+.ch-legende { max-width: min(430px, 100%); padding: 8px 14px; border-radius: 16px; background: var(--ch-verre); text-align: center; pointer-events: none; opacity: 0; transition: opacity .6s; }
+.ch-legende[hidden] { display: none; }
+.ch-legende.visible { opacity: 1; }
+.ch-legende b { display: block; font: 700 16px var(--ch-serif); }
+.ch-legende span { display: block; font: 13px/1.35 var(--ch-sans); }
+/* les feuilles */
+.ch-liste { display: grid; gap: 8px; }
+.ch-liste .ch-ligne { display: block; width: 100%; min-height: 54px; padding: 9px 14px; border-radius: 16px; border: 1px solid var(--ch-bord); background: rgba(0, 0, 0, .28); color: var(--ch-encre); text-align: left; font: 14px/1.35 var(--ch-sans); cursor: pointer; }
+.ch-liste .ch-ligne[aria-pressed="true"] { border-color: var(--ch-or); background: rgba(240, 196, 121, .16); }
+.ch-ligne b { display: block; font: 700 16px var(--ch-serif); }
+.ch-ligne small { display: block; color: var(--ch-doux); font-size: 13px; }
+.ch-regler h3 { margin: 6px 0 10px; font: 700 16px var(--ch-serif); color: var(--ch-or); }
+.ch-regler h3 + div { margin-bottom: 16px; }
+/* au repos, plus rien sous le doigt */
+.ecrin.repos .ch-bas { opacity: 0; visibility: hidden; }
+.ecrin.repos .ch-bas button { pointer-events: none; }
+
+/* bouchon d'un banc pas encore là */
+.ch-bouchon { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px; text-align: center; background: radial-gradient(90% 60% at 50% 42%, #151238, #03040a 72%); }
+.ch-bouchon i { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff0d0 0, #f0a04a55 22%, #3a2a7a33 55%, transparent 70%); animation: ch-pouls 4.5s ease-in-out infinite; }
+.ch-bouchon b { font: 700 20px var(--ch-serif); }
+.ch-bouchon p { margin: 0; color: var(--ch-doux); max-width: 30ch; }
+@keyframes ch-pouls { 50% { transform: scale(1.14); opacity: .75; } }
+
+/* posés par les bancs sur leur hôte, sans jamais prendre le doigt */
+.ch-commune { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ch-voile { position: absolute; inset: 0; pointer-events: none; display: grid; font: 13px var(--ch-sans); text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.ch-voile.ch-pile { grid-template-rows: 1fr 1fr; }
+.ch-voile.ch-cote { grid-template-columns: 1fr 1fr; }
+.ch-voile span { align-self: start; justify-self: start; margin: 8px 12px; padding: 3px 10px; border-radius: 999px; background: var(--ch-verre); }
+.ch-voile.ch-pile span:first-child { margin-top: 66px; }
+.ch-voile > span + span { border-top: 0; }
+.ch-carte-grille { position: absolute; pointer-events: none; background-image: linear-gradient(#f0c47955 1px, transparent 1px), linear-gradient(90deg, #f0c47955 1px, transparent 1px); outline: 1px solid #f0c47955; }
+.ch-carte-grille b, .ch-carte-grille i { position: absolute; bottom: 100%; margin-bottom: 4px; font: 12.5px var(--ch-sans); color: var(--ch-doux); white-space: nowrap; }
+.ch-carte-grille b { left: 0; font-weight: 400; }
+.ch-carte-grille i { right: 0; font-style: normal; }
+.ch-sonde table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+.ch-sonde td, .ch-sonde th { padding: 5px 4px; border-bottom: 1px solid var(--ch-bord); text-align: right; }
+.ch-sonde td:first-child, .ch-sonde th:first-child { text-align: left; }
+.ch-turing { position: absolute; inset: 0; pointer-events: none; display: grid; font: 13px var(--ch-sans); }
+.ch-turing.ch-pile { grid-template-rows: 1fr 1fr; }
+.ch-turing.ch-cote { grid-template-columns: 1fr 1fr; }
+.ch-turing span { max-width: 240px; line-height: 1.35; align-self: start; justify-self: start; margin: 8px 10px; padding: 4px 11px; border-radius: 12px; background: var(--ch-verre); }
+.ch-turing span b { display: block; font-family: var(--ch-serif); }
+.ch-turing.ch-pile span:first-child { margin-top: 66px; }
+.ch-turing.ch-cote span { margin-top: 66px; }
+.ch-turing-courbe { position: absolute; right: 8px; width: 150px; height: 60px; border-radius: 10px; border: 1px solid var(--ch-bord); }
+.ch-plat { position: absolute; border-radius: 14px; border: 1px solid var(--ch-bord); pointer-events: none; }
+.ch-plat-nom { position: absolute; pointer-events: none; font: 12.5px var(--ch-sans); color: var(--ch-doux); padding: 6px 10px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ch-liens { position: absolute; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; font: 12.5px var(--ch-sans); font-variant-numeric: tabular-nums; }
+.ch-liens span { padding: 4px 10px; border-radius: 999px; background: var(--ch-verre); border: 1px solid var(--ch-bord); }
+.ch-liens b { color: var(--ch-or); margin-right: 4px; }
+.ch-liens .coupe { opacity: .5; }
+.ch-plat-nom.ch-jum { color: var(--ch-encre); text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+
+/* au repos, puis pendant le défilé : l'image seule */
+body.ch-repos .ch-turing span, body.ch-repos .ch-turing-courbe, body.ch-repos .ch-voile span, body.ch-repos .ch-liens, body.ch-repos .ch-plat-nom,
+body.ch-voyage .ch-turing span, body.ch-voyage .ch-turing-courbe, body.ch-voyage .ch-voile span, body.ch-voyage .ch-liens, body.ch-voyage .ch-plat-nom { opacity: 0; }
+.ch-turing span, .ch-turing-courbe, .ch-voile span, .ch-liens, .ch-plat-nom { transition: opacity .8s; }
+.ecrin.voyage .ch-bas { display: none; }
+/* le fondu du défilé : l'image sortante, posée par-dessus, s'efface en se rapprochant */
+.ch-fondu { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; opacity: 0; visibility: hidden; z-index: 4; }
+.ch-fondu.la { opacity: 1; visibility: visible; }
+.ch-fondu.part { opacity: 0; visibility: hidden; transform: scale(1.07); transition: opacity 4s ease-in-out, transform 4.5s ease-out, visibility 4s; }
+.ch-carnet > .ch-puce { width: 100%; margin-bottom: 12px; border-color: var(--ch-or); }

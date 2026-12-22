@@ -1,0 +1,62 @@
+/* Les Îles de la casserole : nuit volcanique, encre chaude, braise et lagon */
+:root{--il-nuit:#04060b;--il-encre:#f6ede1;--il-doux:#c2b3a3;--il-braise:#ffb062;--il-lagon:#7fd9cf;--il-verre:rgba(18,13,14,.72);--il-bord:rgba(255,214,170,.2);
+  --il-sans:var(--v-sans,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif);--il-serif:var(--v-serif,Georgia,serif)}
+html,body{margin:0;height:100%;background:var(--il-nuit);color:var(--il-encre);overflow:hidden;overscroll-behavior:none}
+body{font:15px/1.45 var(--il-sans)}
+.il-hote{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.il-toile{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.il-puce{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid var(--il-bord);background:var(--il-verre);color:var(--il-encre);font:14px/1.1 var(--il-sans);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;white-space:nowrap;flex:none}
+.il-puce[aria-pressed="true"]{background:var(--il-braise);border-color:transparent;color:#1d0f04;font-weight:700}
+.il-puce svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.il-puce:disabled{opacity:.38}
+.il-reglages{display:grid;gap:14px}
+.il-reglage{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.il-reglage-nom{font-size:14px}
+.il-reglage output{font-variant-numeric:tabular-nums;color:var(--il-braise);font-size:14px}
+.il-reglage input[type=range]{grid-column:1/-1;width:100%;height:40px;margin:0;accent-color:var(--il-braise);background:transparent;touch-action:pan-y}
+.il-reglage>button{justify-self:end}
+.il-choix{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.il-departs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.il-depart{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:16px;border:1px solid var(--il-bord);background:rgba(0,0,0,.3);color:var(--il-encre);text-align:left;font:14px/1.35 var(--il-sans);cursor:pointer}
+.il-depart img,.il-depart canvas,.il-depart-vide{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block;background:radial-gradient(circle at 45% 60%,#5a2a14,#04060b 70%)}
+.il-depart b{display:block;font-family:var(--il-serif)}
+.il-depart small{display:block;color:var(--il-doux);font-size:12.5px}
+.il-barre{display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:2px;scrollbar-width:none}
+.il-barre::-webkit-scrollbar{display:none}
+.il-barre-seul{position:fixed;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));padding:0 8px;z-index:5;align-items:center}
+.il-feuille-seul{position:fixed;left:0;right:0;bottom:0;max-height:72%;overflow:auto;z-index:8;padding:12px 14px 18px;background:#140e0ff2;border-top:1px solid var(--il-bord);border-radius:20px 20px 0 0}
+.il-feuille-seul[hidden]{display:none}
+.il-feuille-seul header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.il-toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;padding:9px 16px;border-radius:999px;background:var(--il-verre);border:1px solid var(--il-bord);font:13.5px var(--il-sans);pointer-events:none;white-space:nowrap}
+
+/* ── la coquille ── */
+.ecrin.il-ecrin{--e-encre:var(--il-encre);--e-doux:var(--il-doux);--e-accent:var(--il-braise);--e-accent-encre:#1d0f04;--e-verre:var(--il-verre);--e-verre2:rgba(22,15,16,.96);--e-bord:var(--il-bord);--e-ombre:0 8px 30px rgba(0,0,0,.5)}
+.il-scene{position:fixed;inset:0}
+.il-scene>.il-hote{position:absolute}
+.il-scene>.il-hote[hidden]{display:none}
+.il-haut{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:flex;justify-content:center;pointer-events:none}
+.il-legende{padding:7px 14px;border-radius:999px;background:var(--il-verre);border:1px solid var(--il-bord);font:13px/1.3 var(--il-sans);text-align:center;font-variant-numeric:tabular-nums}
+.il-legende[hidden]{display:none}
+.il-bas{position:absolute;left:0;right:0;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;padding:0 6px}
+.il-bas .il-barre{pointer-events:auto}
+.il-barre .il-puce{padding:0 11px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.il-outils:empty{display:none}
+.il-outils .il-puce{padding:0 9px;font-size:13px}
+.ecrin.voyage .il-bas,.ecrin.voyage .il-haut{display:none}
+.il-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.il-item{justify-content:flex-start!important;border-radius:14px!important;min-height:50px!important;background:rgba(0,0,0,.28)!important;white-space:normal!important;text-align:left}
+.il-titre{font:700 15px var(--il-serif);margin:16px 0 8px;color:var(--il-braise)}
+.il-bouchon{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;background:radial-gradient(90% 60% at 50% 46%,#33160c,#04060b 72%)}
+.il-bouchon i{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 50% 60%,#ffd9a8 0,#ff6a1e55 24%,#7a240933 55%,transparent 70%);animation:il-pouls 4.5s ease-in-out infinite}
+.il-bouchon b{font:700 20px var(--il-serif)}
+.il-bouchon p{margin:0;color:var(--il-doux);max-width:30ch}
+@keyframes il-pouls{50%{transform:scale(1.14);opacity:.75}}
+@media (prefers-reduced-motion:reduce){.il-bouchon i{animation:none}}
+
+/* ── le spectacle : un voile de matière sous les commandes, une légende d'échelle ── */
+.il-spectacle{position:fixed;inset:0;pointer-events:none;z-index:15}
+.il-sp-voile{position:absolute;inset:0;width:100%;height:100%}
+.il-sp-legende{position:absolute;left:0;right:0;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 108px);padding:0 22px;text-align:center;opacity:0;transition:opacity 1.6s;text-shadow:0 1px 3px rgba(0,0,0,.95),0 2px 18px rgba(0,0,0,.85)}
+.il-sp-legende.visible{opacity:1}
+.il-sp-legende b{display:block;font:700 23px/1.2 var(--il-serif);color:#fff6ea;text-wrap:balance}
+.il-sp-legende span{display:block;margin-top:5px;font:14.5px/1.35 var(--il-sans);color:#ffdcb4;text-wrap:balance}

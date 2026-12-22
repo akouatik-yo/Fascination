@@ -1,0 +1,12 @@
+Les Îles de la casserole : licences
+
+Code du module : écrit pour ce projet. Aucune bibliothèque tierce.
+Briques communes du dépôt : socle, gl, qualite, ecrin, coffre, son.
+
+Polices (brique socle) : Gelasio (The Gelasio Project Authors) et Atkinson Hyperlegible (Braille Institute of America),
+SIL Open Font License 1.1. Textes des licences dans briques/socle/polices/.
+
+Principes repris (aucun code copié) : point chaud fixe et plaque mobile (J. T. Wilson, 1963 ; W. J. Morgan, 1971) ;
+récif frangeant, récif-barrière, atoll par enfoncement (C. Darwin, 1842) ; bicubique par quatre lectures
+(C. Sigg et M. Hadwiger, GPU Gems 2, 2005).
+Érosion par les rivières : loi en puissance du débit et de la pente (A. D. Howard, 1994).

@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 22/12/2026 07:31 (Paris)
+maj : 22/12/2026 11:05 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -48,10 +48,10 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Le bac à sable et le compositeur (feux d'artifice) sont des briques génériques à réutiliser dans toute l'application.
 
 ## 5. Sous-agents
-- Plafond actuel : 4 agents en même temps (consigne de la boutique), Sonnet par défaut, Opus seulement où c'est indispensable (rendu, simulations difficiles, références).
+- Plafond actuel : 10 agents en même temps (consigne du 22/12, surcroît de quota à utiliser avant le 25/12), modèle et effort toujours choisis de façon raisonnée ; agents Opus : la version la plus récente (l'agent hérite du modèle de la session quand aucun n'est précisé). La machine n'a que 4 cœurs : limiter les navigateurs de contrôle à 3 à la fois (scratchpad `noel/pw.sh`).
 - Briques communes : les EXTRAIRE des meilleurs modules (indiscernables de la source sur une planche côte à côte), jamais les redessiner en plus pauvre ; une adoption n'est gardée que si l'avant/après est plus beau (ex. fumée du Laboratoire gardée d'origine).
 - Commits pendant que des agents tournent : uniquement par chemins explicites des agents terminés ; autonomes lourds poussés aux étapes marquantes.
-- Jusqu'à 6 agents en parallèle (depuis le 18/12), jamais sur les mêmes fichiers.
+- Jamais deux agents sur les mêmes fichiers.
 - Choisir modèle et effort selon la difficulté réelle, et le dire à chaque lancement :
   - relevés, inventaires, recherches : modèle léger ou effort moyen ;
   - retouches ciblées de code existant, intégration, assemblage : Sonnet effort élevé ;

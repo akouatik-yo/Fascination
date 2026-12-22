@@ -17,7 +17,7 @@ Module fractales de Voyages. Le moteur et le voyage de quinze minutes (`FR`) son
 | `fr-livre.js` | livre des planches : pages, sommaire, retour au monde d'un motif, cahier exporté et réimporté |
 | `fr-jeux.js` | la branche qui manque ; le spécimen sans étiquette |
 | `fr-chou.js` | romanesco en volume |
-| `fr-scenes.js` | chapitres flammes et fougère du voyage (contrat § 7) |
+| `fr-scenes.js` | chapitres flammes et fougère du voyage (contrat § 7) : flamme qui passe d'un génome au suivant en tournant (17 s), fougère qui pousse (20 s) puis se métamorphose (22 s) ; la densité ancienne s'efface (×0,9 à 30 i/s) ; tout suit le temps du voyage |
 | `fr-son.js` | nappe, notes du moteur, bruits d'atelier, musique de l'appareil en option |
 
 ## Choix

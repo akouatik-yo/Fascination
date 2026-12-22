@@ -110,21 +110,29 @@
     return t;
   }
 
-  function tirer(s, etat, F, R, nuage, n) {
+  /* vivant (facultatif, chapitre du voyage) : {angle, symB, u} tourne l'attracteur et passe d'une symétrie à l'autre
+     en tirant au sort la part des points qui suit la nouvelle */
+  function tirer(s, etat, F, R, nuage, n, vivant) {
     const W = nuage.w, Ht = nuage.h, c = etat.cadre;
     /* sur un écran haut, la flamme est couchée d'un quart de tour si elle y tient mieux */
     const e0 = Math.min(W / (2 * c[2]), Ht / (2 * c[3])), e1 = Math.min(W / (2 * c[3]), Ht / (2 * c[2]));
-    const couche = etat.sym === 1 && e1 > e0 * 1.15;
-    const k = (couche ? e1 : e0) * 0.94 * etat.zoom;
+    const couche = !vivant && etat.sym === 1 && e1 > e0 * 1.15;
+    /* quand l'attracteur tourne, l'échelle vient de son rayon moyen, pas de sa boîte */
+    const k = vivant ? (W * 0.5 + Ht * 0.2) / (c[2] + c[3]) * etat.zoom : (couche ? e1 : e0) * 0.94 * etat.zoom;
+    const ca = vivant ? Math.cos(vivant.angle) : 1, sa = vivant ? Math.sin(vivant.angle) : 0;
     const ox = W / 2 + etat.decale[0] * W, oy = Ht / 2 + etat.decale[1] * Ht;
     const sym = etat.sym, cs = [], sn = [];
     for (let i = 0; i < sym; i++) { cs.push(Math.cos(TAU * i / sym)); sn.push(Math.sin(TAU * i / sym)); }
     const rng = s.rng;
+    const symB = vivant ? vivant.symB : sym, csB = [], snB = [];
+    for (let i = 0; i < symB; i++) { csB.push(Math.cos(TAU * i / symB)); snB.push(Math.sin(TAU * i / symB)); }
     for (let q = 0; q < n; q++) {
       if (!pas(s, F) || s.ordre < 24) continue;
       let x = s.x, y = s.y;
-      if (sym > 1) { const j = (rng() * sym) | 0, tx = x * cs[j] - y * sn[j]; y = x * sn[j] + y * cs[j]; x = tx; }
+      const neuf = vivant && rng() < vivant.u, ns = neuf ? symB : sym;
+      if (ns > 1) { const C = neuf ? csB : cs, S = neuf ? snB : sn, j = (rng() * ns) | 0, tx = x * C[j] - y * S[j]; y = x * S[j] + y * C[j]; x = tx; }
       let dx = (x - c[0]) * k, dy = (y - c[1]) * k;
+      if (vivant) { const t = dx * ca - dy * sa; dy = dx * sa + dy * ca; dx = t; }
       if (couche) { const t = dx; dx = -dy; dy = t; }
       /* léger tremblé d'un demi-pixel : lisse les arêtes sans suréchantillonnage */
       const px = (ox + dx + rng() - 0.5) | 0, py = (oy + dy + rng() - 0.5) | 0;

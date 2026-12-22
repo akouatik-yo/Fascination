@@ -1,0 +1,260 @@
+// L'Herbier de l'infini — chemins/fabriquer.mjs : calcule les chemins du voyage et écrit chemins/fr-chemins.js.
+// Usage : node voyages/briques/herbier/chemins/fabriquer.mjs   (quelques minutes ; résultats intermédiaires dans chemins/.cache.json)
+// Tout est calculé au CPU en double précision (perturbation autour d'orbites en BigInt) :
+//  - décalages des plongées : à chaque demi-octave, le centre s'écarte un peu de la ligne droite (la destination reste à l'écran)
+//    pour que l'intérieur noir ne dépasse jamais ~15 % de l'écran, en portrait comme en paysage ;
+//  - chemins des métamorphoses de c (Julia), contrôlés : peu d'intérieur ;
+//  - plongées profondes : pilote (bord riche, jamais l'intérieur ni le vide) puis, au fond, un mini-Mandelbrot trouvé par
+//    sa période (domaine d'atome) et Newton en BigInt, avec l'estimation de sa taille.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ICI = dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+require(join(ICI, '..', 'fr-orbite.js'));
+require(join(ICI, '..', 'fr-pilote.js'));
+const FR = globalThis.FR, hp = FR.hp;
+const CACHE = join(ICI, '.cache.json');
+const cache = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, 'utf8')) : {};
+const garder = () => writeFileSync(CACHE, JSON.stringify(cache));
+
+// ---------- orbites et champ au CPU ----------
+function orbite64(fam, x0, y0, cr, ci, b, N) {
+  const B = BigInt(b), Z = new Float64Array(2 * (N + 1));
+  let x = fam === 'J' ? x0 : 0n, y = fam === 'J' ? y0 : 0n; if (fam !== 'J') { cr = x0; ci = y0; }
+  let n = 0;
+  for (; n <= N; n++) {
+    const a = hp.nombre(x, b), c = hp.nombre(y, b); Z[2 * n] = a; Z[2 * n + 1] = c;
+    if (a * a + c * c > 1e8) { n++; break; }
+    const nx = ((x * x - y * y) >> B) + cr; y = ((x * y) >> (B - 1n)) + ci; x = nx;
+  }
+  return { Z, len: Math.min(n, N + 1) };
+}
+// o : { fam, x, y, b (BigInt), cr, ci (BigInt, Julia), h (petit côté), angle, W, H, maxIt } → { n (−1 intérieur), de (px) }
+function champ(o) {
+  const N = o.maxIt, W = o.W, H = o.H, px = o.h / Math.min(W, H), J = o.fam === 'J';
+  const A = J ? orbite64('J', o.x, o.y, o.cr, o.ci, o.b, N) : orbite64('M', o.x, o.y, 0n, 0n, o.b, N);
+  const Bo = J ? orbite64('M', o.cr, o.ci, 0n, 0n, o.b, N) : A;
+  const n = new Float32Array(W * H), de = new Float32Array(W * H), ca = Math.cos(o.angle || 0), sa = Math.sin(o.angle || 0);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const fx = (i + 0.5 - W / 2) * px, fy = (H / 2 - j - 0.5) * px, dcr = ca * fx - sa * fy, dci = sa * fx + ca * fy;
+    let dr = J ? dcr : 0, di = J ? dci : 0, zr0 = 0, zi0 = 0, ddr = J ? 1 : 0, ddi = 0, m = 0, O = A, k = j * W + i, it = -1, d = 0;
+    for (let t = 0; t < N; t++) {
+      const zr = O.Z[2 * m] + dr, zi = O.Z[2 * m + 1] + di, mag = zr * zr + zi * zi;
+      if (mag > 1e4) { const l = Math.log(mag) / 2; it = t + 1 - Math.log2(l) + (J ? 1 : 0); d = Math.sqrt(mag) * l / Math.hypot(ddr, ddi) / px; break; }
+      if (mag < dr * dr + di * di || m >= O.len - 1) { dr = zr; di = zi; m = 0; O = Bo; }
+      const t2 = 2 * (zr * ddr - zi * ddi) + (J ? 0 : 1); ddi = 2 * (zr * ddi + zi * ddr); ddr = t2;
+      const ar = 2 * O.Z[2 * m] + dr, ai = 2 * O.Z[2 * m + 1] + di;
+      const nr = ar * dr - ai * di + (J ? 0 : dcr); di = ar * di + ai * dr + (J ? 0 : dci); dr = nr; m++;
+    }
+    n[k] = it; de[k] = d;
+    void zr0; void zi0;
+  }
+  return { n, de, W, H };
+}
+const itPour = (h) => Math.round(Math.min(60000, Math.max(1500, 600 + 400 * Math.log10(Math.max(4 / h, 1)))));
+
+// part d'intérieur et de vide d'une sous-fenêtre (ox, oy en px du champ, w × h px)
+function parts(f, cx, cy, w, h, ang) {
+  let tot = 0, inter = 0, vide = 0;
+  const c = Math.cos(ang || 0), s = Math.sin(ang || 0), nx = 36, ny = Math.round(36 * h / w);
+  for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
+    const u = ((a + 0.5) / nx - 0.5) * w, v = ((b + 0.5) / ny - 0.5) * h;
+    const i = Math.floor(cx + c * u - s * v), j = Math.floor(cy - (s * u + c * v));
+    if (i < 0 || j < 0 || i >= f.W || j >= f.H) continue;
+    const k = j * f.W + i; tot++;
+    if (f.n[k] < 0) inter++; else if (f.de[k] > 24 * (f.W / 140)) vide++;
+  }
+  return { interieur: inter / Math.max(1, tot), vide: vide / Math.max(1, tot) };
+}
+
+// ---------- décalages d'une plongée : programmation dynamique sur une grille d'écarts ----------
+// seg : { fam, a: [cx, cy], b: [cx, cy], ha, hb, c? } ; renvoie [[log2 h, ox, oy]] (écarts en unités de h, repère du plan)
+function decalages(seg, nom) {
+  if (cache[nom]) return cache[nom];
+  const b = hp.bits(Math.min(seg.ha, seg.hb)) + 16;
+  const ax = hp.lire(seg.a[0], b), ay = hp.lire(seg.a[1], b), bx = hp.lire(seg.b[0], b), by = hp.lire(seg.b[1], b);
+  const cr = seg.c ? hp.lire(seg.c[0], b) : 0n, ci = seg.c ? hp.lire(seg.c[1], b) : 0n;
+  const la = Math.log2(seg.ha), lb = Math.log2(seg.hb), pas = 0.5 * Math.sign(lb - la), niveaux = [];
+  for (let l = la; pas < 0 ? l > lb + 1e-9 : l < lb - 1e-9; l += pas) niveaux.push(l);
+  niveaux.push(lb);
+  const U = 50, FW = 190, FH = 214;                     // 50 px par unité (petit côté), champ 3,8 × 4,3 unités
+  // écarts permis : la destination peut sortir un moment de l'écran aux échelles intermédiaires, elle y revient
+  const G = [-1.05, -0.8, -0.6, -0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42, 0.6, 0.8, 1.05];
+  const couts = [];
+  for (const l of niveaux) {
+    const h = 2 ** l, f = (h - seg.hb) / (seg.ha - seg.hb), F = BigInt(Math.round(Math.max(0, Math.min(1, f)) * 2 ** 48));
+    const x = bx + ((ax - bx) * F >> 48n), y = by + ((ay - by) * F >> 48n);
+    const fld = champ({ fam: seg.fam, x, y, b, cr, ci, h: h * FW / U, W: FW, H: FH, maxIt: itPour(h), angle: 0 });
+    const ang = (seg.angle || [0, 0])[0] + ((seg.angle || [0, 0])[1] - (seg.angle || [0, 0])[0]) * (l - la) / (lb - la || 1);
+    const c = [];
+    for (const ox of G) for (const oy of G) {
+      const cxp = FW / 2 + ox * U, cyp = FH / 2 - oy * U;
+      const P = parts(fld, cxp, cyp, U, U * 2.17, ang), L = parts(fld, cxp, cyp, U * 1.6, U, ang);
+      const pire = Math.max(P.interieur, L.interieur);
+      c.push({ ox, oy, pire, vide: P.vide, cout: 8 * Math.max(0, pire - 0.1) + pire + (seg.poidsVide || 0.3) * P.vide + 0.12 * (ox * ox + oy * oy) });
+    }
+    couts.push(c);
+    process.stdout.write('.');
+  }
+  // les deux bouts sont fixés à zéro (raccords exacts) ; transitions douces
+  const n = niveaux.length, D = [], P = [];
+  for (let i = 0; i < n; i++) {
+    D.push([]); P.push([]);
+    for (let s = 0; s < couts[i].length; s++) {
+      const c = couts[i][s];
+      if ((i === 0 || i === n - 1) && (c.ox || c.oy)) { D[i].push(1e9); P[i].push(-1); continue; }
+      if (i === 0) { D[i].push(c.cout); P[i].push(-1); continue; }
+      let best = 1e18, arg = -1;
+      for (let r = 0; r < couts[i - 1].length; r++) {
+        const p = couts[i - 1][r], t = D[i - 1][r] + 8 * ((p.ox - c.ox) ** 2 + (p.oy - c.oy) ** 2);
+        if (t < best) { best = t; arg = r; }
+      }
+      D[i].push(best + c.cout); P[i].push(arg);
+    }
+  }
+  let s = D[n - 1].indexOf(Math.min(...D[n - 1]));
+  const res = [];
+  for (let i = n - 1; i >= 0; i--) { const c = couts[i][s]; res.unshift([+niveaux[i].toFixed(3), c.ox, c.oy, +c.pire.toFixed(3)]); s = P[i][s]; }
+  console.log(`\n${nom} : vide moyen ${(res.reduce((a, r, i) => a + couts[i].find((c) => c.ox === r[1] && c.oy === r[2]).vide, 0) / res.length).toFixed(2)}, intérieur max ${Math.max(...res.map((r) => r[3])).toFixed(3)} (sans décalage : ${Math.max(...couts.map((c) => c[Math.floor(c.length / 2)].pire)).toFixed(3)})`);
+  cache[nom] = res; garder();
+  return res;
+}
+
+// ---------- pilote vers le fond, puis mini-Mandelbrot ----------
+function pilote(nom, depart, hDepart, hFin) {
+  if (cache[nom]) return cache[nom];
+  let b = hp.bits(hFin) + 32, x = hp.lire(depart[0], b), y = hp.lire(depart[1], b), h = hDepart;
+  const pts = [];
+  while (h > hFin) {
+    const W = 96, f = champ({ fam: 'M', x, y, b, h, W, H: W, maxIt: itPour(h) * 2, angle: 0 });
+    const best = FR.pilote.choisir(f, { R: 12, pas: 2 });
+    if (!best) { console.log('pilote : aucun point à', h); break; }
+    const p = h / W;
+    x = hp.ajouter(x, b, (best.x + 0.5 - W / 2) * p); y = hp.ajouter(y, b, (W / 2 - best.y - 0.5) * p); h /= 4;
+    pts.push({ h, x: hp.texte(x, b, hp.chiffres(h * 1e-4)), y: hp.texte(y, b, hp.chiffres(h * 1e-4)), interieur: +best.interieur.toFixed(3) });
+    process.stdout.write('+');
+  }
+  console.log(`\n${nom} : ${pts.length} pas jusqu'à ${h.toExponential(1)}`);
+  cache[nom] = pts; garder();
+  return pts;
+}
+// période (domaine d'atome) puis noyau par Newton en BigInt, et taille estimée
+function miniBrot(nom, cx, cy, h) {
+  if (cache[nom]) return cache[nom];
+  const b = hp.bits(h) + 96, B = BigInt(b), N = itPour(h) * 6;
+  let x = hp.lire(cx, b), y = hp.lire(cy, b);
+  // période : itération où |z| atteint son plus petit
+  let zx = 0n, zy = 0n, min = Infinity, p = 1;
+  for (let n = 1; n <= N; n++) {
+    const nx = ((zx * zx - zy * zy) >> B) + x; zy = ((zx * zy) >> (B - 1n)) + y; zx = nx;
+    const m = Math.hypot(hp.nombre(zx, b), hp.nombre(zy, b));
+    if (m > 1e4) break;
+    if (m < min) { min = m; p = n; }
+  }
+  // Newton : c ← c − z_p(c) / z_p'(c)
+  const UN = 1n << B;
+  for (let it = 0; it < 60; it++) {
+    let ar = 0n, ai = 0n, dr = 0n, di = 0n;
+    for (let n = 0; n < p; n++) {
+      const ndr = (((ar * dr - ai * di) >> B) << 1n) + UN; di = ((ar * di + ai * dr) >> B) << 1n; dr = ndr;
+      const nar = ((ar * ar - ai * ai) >> B) + x; ai = ((ar * ai) >> (B - 1n)) + y; ar = nar;
+    }
+    const d2 = (dr * dr + di * di) >> B; if (d2 === 0n) break;
+    const qr = ((ar * dr + ai * di) << B) / (d2 << B) , qi = ((ai * dr - ar * di) << B) / (d2 << B);
+    x -= qr; y -= qi;
+    const pasR = Math.hypot(hp.nombre(qr, b), hp.nombre(qi, b));
+    if (pasR < h * 1e-12) break;
+  }
+  // taille : 1 / |β λ²|, λ = Π 2 z_j, β = Σ 1 / Π_{i≤j} 2 z_i  (en log pour ne pas déborder)
+  let zr = 0, zi = 0, lr = 1, li = 0, le = 0, br = 0, bi = 0;
+  zx = 0n; zy = 0n;
+  for (let n = 1; n < p; n++) {
+    const nx = ((zx * zx - zy * zy) >> B) + x; zy = ((zx * zy) >> (B - 1n)) + y; zx = nx;
+    zr = 2 * hp.nombre(zx, b); zi = 2 * hp.nombre(zy, b);
+    const nr = lr * zr - li * zi; li = lr * zi + li * zr; lr = nr;
+    const s = Math.hypot(lr, li); if (s > 1e100 || s < 1e-100) { lr /= s; li /= s; le += Math.log10(s); }
+    // β += 1/λ_n  (λ_n = (lr, li) · 10^le)
+    const q = lr * lr + li * li, ex = 10 ** (-le);
+    br += lr / q * ex; bi += -li / q * ex;
+  }
+  const lmod = Math.log10(Math.hypot(lr, li)) + le, taille = 10 ** (-(Math.log10(Math.hypot(br, bi)) + 2 * lmod));
+  const res = { p, x: hp.texte(x, b, hp.chiffres(taille * 1e-6)), y: hp.texte(y, b, hp.chiffres(taille * 1e-6)), taille };
+  console.log(`${nom} : période ${p}, taille ${taille.toExponential(2)}`);
+  cache[nom] = res; garder();
+  return res;
+}
+
+// ---------- métamorphoses : part d'intérieur de la Julia entière ----------
+function controleMorphe(cs, nom) {
+  const b = 80, out = [];
+  for (let i = 0; i + 1 < cs.length; i++) for (let k = 0; k < 6; k++) {
+    const t = k / 6, cr = +cs[i][0] + (cs[i + 1][0] - cs[i][0]) * t, ci = +cs[i][1] + (cs[i + 1][1] - cs[i][1]) * t;
+    const f = champ({ fam: 'J', x: 0n, y: 0n, b, cr: hp.lire(cr.toFixed(17), b), ci: hp.lire(ci.toFixed(17), b), h: 3.3, W: 64, H: 138, maxIt: 1200, angle: 0 });
+    out.push(parts(f, 32, 69, 64, 138).interieur);
+  }
+  console.log(`${nom} : intérieur max ${Math.max(...out).toFixed(3)}`);
+  return Math.max(...out);
+}
+
+// ================= le voyage =================
+const C0 = ['-0.77568376800905381', '0.13646736829469011'];   // M(24,1), spirale de la vallée des hippocampes
+const C1 = ['-0.10109636384562219', '0.95628651080914151'];   // M(4,1), l'étoile de mer
+const C2 = ['-1.7694299319098599', '0.056668103475341874'];   // M(14,4), dans l'antenne
+const GRAINE = { cx: '-0.62', cy: '0', h: 3.1 };
+const L1 = FR.pilote.lambda({ r: +C1[0], i: +C1[1] }, 4, 1), L2 = FR.pilote.lambda({ r: +C2[0], i: +C2[1] }, 14, 4);
+const HS = 3e-7;
+
+const d1 = decalages({ fam: 'M', a: [GRAINE.cx, GRAINE.cy], b: C0, ha: GRAINE.h, hb: HS, angle: [0, 0.35] }, 'S1');
+const morphe1 = [C0, ['-0.7453', '0.1127'], ['-0.62', '0.43'], ['-0.39', '0.6'], ['-0.17', '0.78'], C1];
+controleMorphe(morphe1, 'morphe1');
+const d4 = decalages({ fam: 'J', c: C1, a: ['0', '0'], b: C1, ha: 3.3, hb: HS * L1.module, angle: [0, L1.angle] }, 'S4');
+const p5 = pilote('P5', C1, HS, 1e-29);
+const mb = miniBrot('MB5', p5.at(-1).x, p5.at(-1).y, p5.at(-1).h);
+const hFin5 = mb.taille * 7;
+const d5 = decalages({ fam: 'M', a: C1, b: [mb.x, mb.y], ha: HS, hb: hFin5, angle: [0, 2.2] }, 'S5');
+const morphe7 = [['-0.8', '0.156'], ['-0.7269', '0.1889'], ['-0.835', '0.2321'], ['-1.25', '0.12'], ['-1.62', '0.09'], C2];
+controleMorphe(morphe7, 'morphe7');
+const d8 = decalages({ fam: 'J', c: C2, a: ['0', '0'], b: C2, ha: 3.3, hb: HS * L2.module, angle: [0, L2.angle] }, 'S8');
+const p9 = pilote('P9', C2, HS, 3e-22);
+const fin9 = p9.at(-1);
+const d9 = decalages({ fam: 'M', a: C2, b: [fin9.x, fin9.y], ha: HS, hb: fin9.h, angle: [0, -1.4] }, 'S9');
+const d10 = decalages({ fam: 'M', a: [fin9.x, fin9.y], b: [GRAINE.cx, GRAINE.cy], ha: fin9.h, hb: GRAINE.h, angle: [-1.4, -6.2832], poidsVide: 1.4 }, 'S10');
+const d2 = decalages({ fam: 'J', c: C0, a: C0, b: ['0', '0'], ha: HS * FR.pilote.lambda({ r: +C0[0], i: +C0[1] }, 24, 1).module, hb: 3.3 }, 'S2');
+
+// ---------- écriture ----------
+const seg = (o) => JSON.stringify(o);
+const lignes = [
+  '/* L\u2019Herbier de l\u2019infini — chemins/fr-chemins.js : le rail du voyage de 15 min (données lues par fr-voyage.js).',
+  '   FICHIER PRODUIT par « node chemins/fabriquer.mjs » : ne pas modifier à la main (sauf durées et matières, puis relancer).',
+  '   Segments : « plonge » (de → vers ; dec = écarts du centre par demi-octave, en unités de h, pour tenir l\u2019intérieur noir sous',
+  '   ~15 % de l\u2019écran ; raccord = finit sur un point de Misiurewicz, le segment suivant part dans l\u2019autre famille), « morphe »',
+  '   (Julia entière, c suit un chemin), « scene » (flammes, fougère, romanesco : rendues par l\u2019interface, en fondu).',
+  `   Mini-Mandelbrot du fond de la grande plongée : période ${mb.p}, taille ${mb.taille.toExponential(2)}. */`,
+  '(function (g) {',
+  "  'use strict';",
+  '  const FR = (g.FR = g.FR || {});',
+  `  const C0 = ${seg(C0)}, C1 = ${seg(C1)}, C2 = ${seg(C2)};`,
+  '  FR.CHEMINS = {',
+  '    voyage: [',
+  `      { type: 'plonge', fam: 'M', duree: 38, de: ${seg(GRAINE)}, vers: { cx: C0[0], cy: C0[1], h: ${HS} }, angle: [0, 0.35], houle: 2, amplitude: 0.45, doux: [true, true], matiere: 'joyaux', raccord: { c0: C0, k: 24, p: 1 }, dec: ${seg(d1)} },`,
+  `      { type: 'plonge', fam: 'J', duree: 24, c: C0, de: { cx: C0[0], cy: C0[1], h: 1e-6 }, vers: { cx: '0', cy: '0', h: 3.3 }, angle: [0, 0], houle: 1, amplitude: 0.3, doux: [true, true], matiere: 'emaux', dec: ${seg(d2)} },`,
+  `      { type: 'morphe', duree: 26, centre: ['0', '0'], h: 3.3, angle: 0, matiere: 'emaux', cs: ${seg(morphe1)} },`,
+  `      { type: 'plonge', fam: 'J', duree: 28, c: C1, de: { cx: '0', cy: '0', h: 3.3 }, vers: { cx: C1[0], cy: C1[1], h: ${HS * L1.module} }, angle: [0, ${(L1.angle).toFixed(4)}], houle: 1, amplitude: 0.35, doux: [true, true], matiere: 'verre', raccord: { c0: C1, k: 4, p: 1 }, dec: ${seg(d4)} },`,
+  `      { type: 'plonge', fam: 'M', duree: 152, de: { cx: C1[0], cy: C1[1], h: ${HS} }, vers: { cx: '${mb.x}', cy: '${mb.y}', h: ${hFin5} }, angle: [0, 2.2], houle: 6, amplitude: 0.45, doux: [true, true], matiere: 'joyaux', dec: ${seg(d5)} },`,
+  `      { type: 'scene', scene: 'flammes', duree: 112, matiere: 'psyche', fondu: 7 },`,
+  `      { type: 'scene', scene: 'fougere', duree: 100, matiere: 'phospho', fondu: 7 },`,
+  `      { type: 'scene', scene: 'chou', duree: 110, matiere: 'herbier', fondu: 7 },`,
+  `      { type: 'morphe', duree: 42, centre: ['0', '0'], h: 3.3, angle: 0, matiere: 'psyche', cs: ${seg(morphe7)}, entreeFondu: 7 },`,
+  `      { type: 'plonge', fam: 'J', duree: 30, c: C2, de: { cx: '0', cy: '0', h: 3.3 }, vers: { cx: C2[0], cy: C2[1], h: ${HS * L2.module} }, angle: [0, ${(L2.angle).toFixed(4)}], houle: 1, amplitude: 0.35, doux: [true, true], matiere: 'phospho', raccord: { c0: C2, k: 14, p: 4 }, dec: ${seg(d8)} },`,
+  `      { type: 'plonge', fam: 'M', duree: 96, de: { cx: C2[0], cy: C2[1], h: ${HS} }, vers: { cx: '${fin9.x}', cy: '${fin9.y}', h: ${fin9.h} }, angle: [0, -1.4], houle: 4, amplitude: 0.45, doux: [true, true], matiere: 'joyaux', dec: ${seg(d9)} },`,
+  `      { type: 'plonge', fam: 'M', duree: 112, de: { cx: '${fin9.x}', cy: '${fin9.y}', h: ${fin9.h} }, vers: ${seg(GRAINE)}, angle: [-1.4, -6.2832], houle: 4, amplitude: 0.4, doux: [true, true], matiere: 'emaux', dec: ${seg(d10)} },`,
+  `      { type: 'souffle', fam: 'M', duree: 30, vue: ${seg(GRAINE)}, matiere: 'joyaux' }`,
+  '    ]',
+  '  };',
+  '})(typeof window !== \'undefined\' ? window : globalThis);',
+  ''
+];
+writeFileSync(join(ICI, 'fr-chemins.js'), lignes.join('\n'));
+console.log('fr-chemins.js écrit');

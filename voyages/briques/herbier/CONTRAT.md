@@ -137,7 +137,7 @@ M.sur(nom, fn) ; M.hors(nom, fn) ; M.detruire()
 | `allure` | `{ vitesse (octaves/s), houle 0..1, intensite 0..1 }` | ~4 fois/s : houle = phase de l'ondulation (le son et le mouvement respirent ensemble) ; intensite = montée vers le psychédélique |
 | `note` | `{ midi, force 0..1, duree (s), pan -1..1, source: 'orbite' }` | notes tirées de l'orbite de référence au centre de la vue (période, module, angle), sur la pulsation de l'allure |
 | `raccord` | `{ de: 'M', vers: 'J' }` (ou l'inverse) | bascule invisible entre les deux familles (accent sonore discret possible) |
-| `transition` | `{ vers: 'flammes' \| 'fougere' \| 'fractale', duree }` | début d'un fondu vers un chapitre rendu par C |
+| `transition` | `{ vers: 'flammes' \| 'fougere' \| 'chou' \| 'fractale', duree }` | début d'un fondu vers un chapitre rendu par C |
 | `stats` | `M.stats` | 2 fois/s |
 
 Le son (`fr-son.js`) n'a besoin que de `note`, `allure`, `chapitre`, `raccord`, `transition`. Muet par défaut au lancement.
@@ -174,5 +174,6 @@ Le moteur règle lui-même l'opacité de son canevas pendant les fondus (`fondu`
 
 ## 9. Changements
 Toute évolution de ce contrat est notée ici, datée. L'interface ne lit rien d'autre que ce qui est décrit.
+- 22/12 (point 2) : le voyage complet (15 min, boucle exacte). Chapitres : graine (0-116 s), profondeurs (116-268, plongée jusqu'à 1e-40 vers un mini-Mandelbrot), braise (268-380, `FR.scenes.flammes`), jardin (380-480, `fougere`), romanesco (480-590, `chou`), métamorphoses (590-758), retour (758-900). Chaque scène : `entrer` à son début (instantané, filaments, palette), `dessiner(dt, { fondu, t, houle, intensite, allure })` à chaque image, fondu d'entrée de 7 s pendant que la fractale s'efface, fondu de sortie de 7 s enchaîné avec l'entrée suivante, puis `liberer`. Le moteur règle l'opacité de son canevas. `transition` peut valoir `chou`. Le doigt dévie : au lâcher, le chemin restant est recalculé et rejoint la destination (rien à faire côté interface). Chemins produits par `chemins/fabriquer.mjs` (cache `chemins/.cache.json`).
 - 22/12 : chapitre « Le romanesco » (type `chou`, scène `FR.scenes.chou`), raccordé par fondu comme flammes et fougère (réalisé au point de contrôle 2).
 - 22/12 : ajout de `FR.LIEUX` / `FR.lieux` (§ 5). Confirmé : `M.voyage.demarrer({ a: t })` reprend le voyage à t après une exploration ; un atelier qui s'ouvre appelle `M.voyage.pause()` et `M.gestes(false)`, l'inverse à sa fermeture (le moteur garde la main sur son canevas, rien d'autre à faire).

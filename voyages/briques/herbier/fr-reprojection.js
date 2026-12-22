@@ -17,15 +17,18 @@ uniform vec2 uRes;
 uniform int uN, uMiroir;
 uniform float uMiroirA, uFeather;
 `;
-    for (let i = 0; i < NC; i++) s += `uniform sampler2D uK${i}; uniform mat2 uA${i}; uniform vec2 uB${i}; uniform vec3 uF${i};\n`;
+    for (let i = 0; i < NC; i++) s += `uniform sampler2D uK${i}; uniform mat2 uA${i}; uniform vec2 uB${i}; uniform vec3 uF${i}; uniform float uD${i};\n`;
     s += FR.couleur.GLSL_MATIERE + `
 out vec4 o;
-vec4 couche(sampler2D t, mat2 A, vec2 B, vec3 F, vec2 f, vec4 acc) {
+vec4 couche(sampler2D t, mat2 A, vec2 B, vec3 F, float D, vec2 f, vec4 acc) {
   vec2 uv = A * f + B;
   vec2 bord = min(uv, 1. - uv) * F.yz;                 // distance au bord, en fraction de la plus petite dimension
   float a = smoothstep(0., uFeather, min(bord.x, bord.y)) * F.x;
   if (a <= 0.) return acc;
-  return mix(acc, texture(t, uv), a);
+  vec4 c = texture(t, uv);
+  // la proximité est cuite pour l'échelle de la clé à sa création : on la ramène à l'échelle affichée (pas de couture)
+  if (c.a < .95) c.a = clamp(c.a + D, 0., .94);
+  return mix(acc, c, a);
 }
 void main() {
   vec2 f = gl_FragCoord.xy - .5 * uRes;
@@ -36,7 +39,7 @@ void main() {
   }
   vec4 acc = vec4(.5, .5, .72, 0.);
 `;
-    for (let i = 0; i < NC; i++) s += `  if (uN > ${i}) acc = couche(uK${i}, uA${i}, uB${i}, uF${i}, f, acc);\n`;
+    for (let i = 0; i < NC; i++) s += `  if (uN > ${i}) acc = couche(uK${i}, uA${i}, uB${i}, uF${i}, uD${i}, f, acc);\n`;
     s += `  o = vec4(matiere(acc), 1.);
 }`;
     return s;
@@ -113,6 +116,7 @@ void main() {
         gl.uniformMatrix2fv(u['uA' + i], false, p.A);
         gl.uniform2f(u['uB' + i], p.B[0], p.B[1]);
         gl.uniform3f(u['uF' + i], c.fondu == null ? 1 : c.fondu, c.cle.W / m, c.cle.H / m);
+        gl.uniform1f(u['uD' + i], (Math.log2(p.echelle) - Math.log2(c.cle.dens || 1)) / 16);
       }
       FR.couleur.poserAffichage(gl, u, etatC, o.eclat);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -52,7 +52,7 @@
     const pret = new Promise((ok) => (pretResolu = ok));
     let anim = null;                          // vol en cours (allerA, zoom animé)
     let derniereVue = 0, derniersStats = 0, actifGestes = true, detruit = false;
-    let vive = null;                          // clé « vive » (Julia dont c bouge : recalculée à chaque image)
+    let vive = null, opacite = 1;                          // clé « vive » (Julia dont c bouge : recalculée à chaque image)
     let cStable = 0;
 
     function versInterne(v) {
@@ -298,7 +298,7 @@
       else if (anim) anim(dt);
       if (reglages.phaseAnimee) reglages.phase = (reglages.phase + dt * 0.01) % 1;
       reBits(vue);
-      if (mode === 'voyage' && voyage) { voyage.planifier(); if (!vue.vive) ebauche(); }
+      if (mode === 'voyage' && voyage) { voyage.planifier(); if (!vue.vive && voyage.opacite > 0) ebauche(); }
       else if (vue.fam === 'J' && maintenant() - cStable < 250) cleVive();
       else planExploration();
       if (!horlogeVirtuelle) travailler(budget, false);
@@ -317,6 +317,7 @@
     }
     function dessiner() {
       const now = maintenant();
+      if (opacite <= 0 && mode === 'voyage') { if (now - derniersStats > 500) { derniersStats = now; emettre('stats', stats); } return; }
       const L = couches();
       const liste = [];
       for (const k of L) {
@@ -324,6 +325,11 @@
         k.vu = now;
         k.fondu = k.vive ? 1 : Math.min(1, (now - k.vuPremier) / 350) * (k.fonduForce == null ? 1 : k.fonduForce);
         liste.push({ cle: k, fondu: k.fondu });
+      }
+      // jamais de trou : si aucune couche pleinement opaque ne couvre l'écran, la plus fine qui le couvre s'affiche entière
+      const va = vueAffichee();
+      if (!liste.some((c) => c.fondu >= 1 && FR.reproj.couvre(c.cle, va, 0))) {
+        for (let i = liste.length - 1; i >= 0; i--) if (FR.reproj.couvre(liste[i].cle, va, 0)) { liste[i].fondu = 1; liste[i].cle.fondu = 1; liste[i].cle.vuPremier = now - 400; break; }
       }
       const e = Object.assign({}, couleurVoyage || couleurEtat);
       e.phase = (e.phase || 0) + reglages.phase;
@@ -395,7 +401,7 @@
       vue.x = hp().ajouter(vue.x, vue.b, ox - nx); vue.y = hp().ajouter(vue.y, vue.b, oy - ny);
       vue.angle -= a;
     }
-    function versExplore() { if (mode !== 'explorer') { if (voyage) voyage.quitter(); mode = 'explorer'; couleurVoyage = null; raccord = null; emettre('mode', { mode }); } }
+    function versExplore() { if (mode !== 'explorer') { if (voyage) voyage.quitter(); mode = 'explorer'; couleurVoyage = null; raccord = null; vue.vive = false; emettre('mode', { mode }); } }
     function pos(e) { const r = canvas.getBoundingClientRect(), k = kpx(); return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; }
     function bas(e) {
       if (!actifGestes) return;
@@ -438,7 +444,7 @@
           zoomAnime(4, p.x, p.y, 0.7); dernierToucher = 0;
         } else { dernierToucher = now; dernierToucherXY = p; }
       }
-      if (doigts.size === 0) geste = null;
+      if (doigts.size === 0) { geste = null; if (mode === 'voyage' && voyage) voyage.lacher(); }
     }
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', bas);
@@ -526,11 +532,29 @@
       });
     }
 
+    // points de la frontière (distance estimée < 1,5 px), en px CSS : les scènes de l'interface naissent le long des filaments
+    function filaments() {
+      const r = canvas.getBoundingClientRect(), cw = r.width || W, ch = r.height || H, w = 96, h = Math.max(24, Math.round(96 * H / W));
+      const v = versExterne(vue);
+      return M.calculerCle({ fam: v.fam, cx: v.cx, cy: v.cy, h: v.h * Math.min(w, h) / Math.min(w, h), angle: v.angle, c: v.c, largeur: w, hauteur: h }).then((k) => {
+        const f = k.brut(); k.liberer();
+        const pts = [];
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const q = j * w + i; if (f.n[q] < 0 || f.de[q] > 1.5) continue;
+          pts.push((i + 0.5) / w * cw, (1 - (j + 0.5) / h) * ch, Math.min(1, 1.5 - f.de[q]));
+        }
+        return new Float32Array(pts);
+      });
+    }
+
     // ---------- voyage ----------
     const I = {                                   // ce que voit le voyage
       get vue() { return vue; }, set vue(v) { vue = v; vue.W = W; vue.H = H; },
       get raccord() { return raccord; }, set raccord(r) { raccord = r; },
       set couleur(e) { couleurVoyage = e; },
+      set opacite(o) { if (o !== opacite) { opacite = o; canvas.style.opacity = o >= 1 ? '' : String(o); } },
+      instantane: () => M.instantane(Math.round(W / 2), Math.round(H / 2)),
+      filaments,
       get W() { return W; }, get H() { return H; }, pv, densCle, demanderCle, oublier, cles, maintenant, emettre, reglages,
       get virtuel() { return horlogeVirtuelle; }, terminer, versInterne, versExterne, juliaC: () => juliaC, cleVive
     };
@@ -606,6 +630,13 @@
           dernier = tVirtuel;
           dessiner();
         },
+        mesurerAffichage(n) {                     // temps de l'affichage seul (synchronisé), en ms par image
+          const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          const t0 = performance.now();
+          for (let i = 0; i < (n || 10); i++) { dessiner(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+          return (performance.now() - t0) / (n || 10);
+        },
+        get opacite() { return opacite; },
         get K() { return K; }, get cles() { return cles; }, get vue() { return vue; }, set vue(v) { vue = versInterne(v); },
         get raccord() { return raccord; }, couches, terminer, rendreHorsEcran, get budget() { return budget; }, set budget(v) { budget = v; }, get voyage() { return voyage; }
       }
@@ -614,7 +645,7 @@
     async function surprendre() {
       versExplore();
       // pilote : quelques pas de ×4 dans des champs 128×128 calculés sur le GPU, puis un vol jusqu'au point choisi
-      let v = versExterne(vue), pas = 3 + Math.floor(Math.random() * 6);
+      let v = versExterne(vue), pas = 5 + Math.floor(Math.random() * 12);   // de ×1 000 à ×4 milliards
       const hasard = Math.random;
       for (let i = 0; i < pas; i++) {
         const r = await M.calculerCle({ fam: v.fam, cx: v.cx, cy: v.cy, h: v.h, angle: 0, c: v.c, largeur: 128, hauteur: 128 });

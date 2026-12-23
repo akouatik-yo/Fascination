@@ -173,3 +173,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 23/12/2026 10:43 CET | Le Cristal, choix : ouverture sur un flocon qui pousse ; cabane et rebord de fenêtre comme lien ; velours bleu nuit ; forêt enneigée à l'aube ; enquête gardée, discrète ; améthyste d'abord ; quartz réaliste à éclats irisés ; ajouts bismuth, jardin de cristaux, fluorite et pyrite. | commanditaire |
 | 23/12/2026 10:50 CET | Traiter maintenant toutes les réserves émises à la livraison des modules : liste dans `RESERVES.md`, sept lots. | commanditaire |
 | 23/12/2026 12:05 CET | Prochain APK : parcours d'essais automatiques de 10 minutes au plus chacun (ouverture des modules et des scènes, captures, images par seconde, résolutions et vitesses de geste variées). | commanditaire |
+| 23/12/2026 12:18 CET | Fractales, essai sur tablette : plongée à ralentir, surtout au début ; supprimer les saccades et les moments flous. | commanditaire |

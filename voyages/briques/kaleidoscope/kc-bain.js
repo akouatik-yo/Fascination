@@ -411,6 +411,7 @@ void main(){
   }
 
   KC.bain = {
+    sources: () => [[VS, FS, 'bain'], [VS, fsPli(), 'bain']],
     init(g) {
       gl = g; prog = progPli = null; tex = null; texN = 0; texEmp = null; sale = true;
       if (!this.branche) { this.branche = true; KC.bus.on('etat', (e) => { if (e.cles.includes('espace')) suivre(); }); }

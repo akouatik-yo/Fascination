@@ -460,19 +460,21 @@
         const nrj = agc ? agc.rms : p.rms;
         const nouveau = (f, petit) => {
           const m = Math.min(W, H);
-          impacts.push(fendre(W * (0.12 + Math.random() * 0.76), H * (0.12 + Math.random() * 0.76), m * (petit ? 0.14 : 0.3 + f * 0.35), petit ? 6 : 10 + Math.round(f * 6), t, Math.max(0.35, f), petit));
-          if (impacts.length > 18) impacts.shift();
+          impacts.push(fendre(W * (0.12 + Math.random() * 0.76), H * (0.12 + Math.random() * 0.76), m * (petit ? 0.22 : 0.34 + f * 0.38), petit ? 6 : 10 + Math.round(f * 6), t, Math.max(0.35, f), petit));
+          if (impacts.length > 34) impacts.shift();
         };
         for (const f of attaques(e)) nouveau(f, f < 0.1);
+        // jamais une vitre presque vide : quelques frappes d'avance
+        if (impacts.length < 5) { nouveau(0.45, false); impacts[impacts.length - 1].t0 = t - 0.25 - impacts.length * 1.3; }
         // sur une musique calme, de fines fêlures naissent quand même au rythme de l'énergie
-        fines += dt * (0.25 + nrj * 3.5);
+        fines += dt * (0.9 + nrj * 4.5);
         if (fines > 1) { fines = 0; nouveau(0.2, true); }
         b.globalCompositeOperation = "lighter";
         b.lineCap = "round";
         for (let n = impacts.length - 1; n >= 0; n--) {
           const im = impacts[n];
           const age = t - im.t0;
-          const vie = im.petit ? 5 : 12;
+          const vie = im.petit ? 8 : 14;
           if (age > vie) { impacts.splice(n, 1); continue; }
           const pousse = Math.min(1, age / 0.22);
           const gueri = Math.pow(1 - age / vie, 1.6);

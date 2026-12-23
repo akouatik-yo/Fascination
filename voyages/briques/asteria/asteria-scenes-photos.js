@@ -244,6 +244,9 @@ class ScenePhotoVolume {
     ((J.renderOrder = 8), I.add(J), (this.field = I));
 
   }
+  prete() {
+    return !!this.image?.image;
+  }
   onDrag(t, A) {
     ((this.yaw = borne(this.yaw + t * 0.003, -0.83, 0.83)),
       (this.tilt = borne(this.tilt + A * 0.003, -0.7, 0.7)));

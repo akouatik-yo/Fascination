@@ -25,19 +25,7 @@
       return OG.caps;
     },
     programme(gl, vs, fs, nom) {
-      const p = gl.createProgram();
-      const faire = (type, src) => {
-        const s = gl.createShader(type);
-        gl.shaderSource(s, src); gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-          const num = src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n');
-          throw new Error('[' + nom + '] ' + gl.getShaderInfoLog(s) + '\n' + num);
-        }
-        gl.attachShader(p, s); return s;
-      };
-      faire(gl.VERTEX_SHADER, vs); faire(gl.FRAGMENT_SHADER, fs);
-      gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('[' + nom + '] ' + gl.getProgramInfoLog(p));
+      const p = KC.programme(gl, vs, fs, nom);
       const lieux = new Map();
       p.u = (n) => { if (!lieux.has(n)) lieux.set(n, gl.getUniformLocation(p, n)); return lieux.get(n); };
       return p;
@@ -515,6 +503,7 @@ void main(){
   }
 
   KC.vitrail = {
+    sources: () => [[VS_CEL_PLOMB, FS_CEL_PLOMB, 'vitrail-cellule'], [KC.vitrail.gl.VS_PLEIN, fsRosePlomb(), 'vitrail-rose'], [KC.vitrail.gl.VS_PLEIN, FS_LUM, 'vitrail-lumiere']],
     gl: OG,
     GLSL_REMPLAGE,
     init,

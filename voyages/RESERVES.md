@@ -24,15 +24,15 @@ Relevé fait sur tous les messages de livraison et les notes des modules. État 
 - ☑ Hérisson liquide : éclairage du matin trop chromé ; bord de la coupelle coupé en portrait étroit.
 - ☑ Lave : geste rapide environ 10 % plus doux qu'à l'origine.
 ## Lot 6 — Astéria, Résonance, Kaléidoscope, Fractales
-- ☐ Astéria : bref noir pendant le chargement des photos en volume ; étoiles carrées de Barnard 68 ; Soleil un peu doux au dernier zoom.
-- ☐ Résonance : Orbites fige l'écran environ 3 s ; vision « L'éclat » clairsemée ; régie plein écran et MilkDrop lents.
-- ☐ Kaléidoscope : pièce d'ambre au centre à l'ouverture ; tube moins fin que la meilleure version reçue ; nuit de 10 min jamais jouée d'une traite.
-- ☐ Fractales : image molle au plus profond (vers 200 s) ; zones sombres à arêtes droites dans le romanesco ; une minute de fractale entière au début et à la fin.
+- ◐ Astéria (reste : Soleil au dernier zoom, ouverture encore bloquante) : bref noir pendant le chargement des photos en volume ; étoiles carrées de Barnard 68 ; Soleil un peu doux au dernier zoom.
+- ◐ Résonance (reste : ouverture de la régie, plein écran et MilkDrop lents) : Orbites fige l'écran environ 3 s ; vision « L'éclat » clairsemée ; régie plein écran et MilkDrop lents.
+- ◐ Kaléidoscope (reste : finesse du tube) : pièce d'ambre au centre à l'ouverture ; tube moins fin que la meilleure version reçue ; nuit de 10 min jamais jouée d'une traite.
+- ◐ Fractales (reste : romanesco ; début et fin à juger) : image molle au plus profond (vers 200 s) ; zones sombres à arêtes droites dans le romanesco ; une minute de fractale entière au début et à la fin.
 ## Lot 7 — les sept machines de décembre
 - ◐ La Note : cuve pauvre loin des résonances (reste) ; plaque discrète au concert sur téléphone (fait).
 - ☐ Graveur : trait trop pâle aux fils, vu de loin ; dessins aux cordes maigres ; spectacle jamais joué en temps réel.
 - ☐ Aquarium : microscope discret quand les cellules sont isolées ; circuits sombres de loin.
-- ☐ Tisserand : défilé jamais joué d'une traite.
+- ◐ Tisserand (16 plans sur 17 vus) : défilé jamais joué d'une traite.
 - ☐ Sirop : passage aux paillettes gris ; spectacle jamais joué d'une traite ; tolérance de vitesse des champignons à justifier.
 - ☑ Auberge : export d'image depuis la coquille ; vignettes des tableaux animés.
 - ☐ Îles : éruption et plongée sous l'île lourdes.

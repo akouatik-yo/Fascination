@@ -530,15 +530,8 @@ void main(){
   let cleBase = '', cleLampe = '', angleAvant = null, tFixe = 0, tAvant = 0, sEch = 1;
   let cibles = null, N = 0, cleVue = 0, echelleTex = 1, nPlat = 0, nLent = 0, nHuile = 0, Ecour = 1, temps = 0;
 
-  function compiler(src, type) {
-    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('cellule : ' + gl.getShaderInfoLog(s));
-    return s;
-  }
-  function programme(vs, fs) {
-    const p = gl.createProgram();
-    gl.attachShader(p, compiler(vs, gl.VERTEX_SHADER)); gl.attachShader(p, compiler(fs, gl.FRAGMENT_SHADER)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('cellule : ' + gl.getProgramInfoLog(p));
+  function programme(vs, fs, nom) {
+    const p = KC.programme(gl, vs, fs, nom || 'cellule');
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), nom = a.name.replace(/\[0\]$/, ''); u[nom] = gl.getUniformLocation(p, a.name); }
     return { p, u };
@@ -741,6 +734,7 @@ void main(){
     get hdr() { return HDR; },
     get echelleTexture() { return echelleTex; },  // la texture vaut lumière / échelle (1 en HDR, 4 sinon)
     get taille() { return N; },
+    sources: () => [[VS_PIECE, FS_PIECE], [VS_QUAD, FS_COMP], [VS_LENT, FS_LENT], [VS_QUAD, FS_OUVERT], [VS_HUILE, FS_HUILE], [VS_GRAIN, FS_GRAIN]].map((s) => [...s, 'cellule']),
     init(g) {
       gl = g; cibles = null; N = 0; cleVue++;
       HDR = !!gl.getExtension('EXT_color_buffer_float');

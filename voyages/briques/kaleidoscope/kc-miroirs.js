@@ -256,17 +256,7 @@ void main(){
 
   let gl = null, prog = null, loc = {}, halo = null, HDR = false;
   const P2 = {};
-  function compiler(g, src, type) {
-    const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s);
-    if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error('miroirs : ' + g.getShaderInfoLog(s));
-    return s;
-  }
-  function programme(g, fs) {
-    const p = g.createProgram();
-    g.attachShader(p, compiler(g, VS, g.VERTEX_SHADER)); g.attachShader(p, compiler(g, fs, g.FRAGMENT_SHADER)); g.linkProgram(p);
-    if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error('miroirs : ' + g.getProgramInfoLog(p));
-    return p;
-  }
+  const programme = (g, fs) => KC.programme(g, VS, fs, 'miroirs');
 
   function prog2(fs) {
     const p = programme(gl, fs), u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -298,6 +288,7 @@ void main(){
     glsl: GLSL, replier: (x, y) => replier(x, y), copies: (x, y, r) => copies(x, y, r), geo,
     echelle: () => geo().K,
     rayonBoule: R_BOULE,
+    sources: () => [FS, FS_REDUIRE, FS_FLOU, FS_FINAL].map((f) => [VS, f, 'miroirs']),
     init(g) { gl = g; prog = null; halo = null; HDR = !!gl.getExtension('EXT_color_buffer_float'); for (const k in P2) delete P2[k]; },
     halo: true,
     uniformes(p) {

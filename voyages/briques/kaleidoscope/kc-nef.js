@@ -1132,6 +1132,7 @@ void main(){
   }
 
   KC.nef = {
+    sources: () => [[VS_NEF, fsNef(), 'nef'], [VS_ROSE, fsRose(), 'nef-rose'], [KC.vitrail.gl.VS_PLEIN, FS_TON, 'nef-ton'], [VS_RAI, FS_RAI, 'nef-rai']],
     SC, REGARDS, init, dessiner, geste, calque, dessinerNef,
     get calqueActif() { return calqueActif(); },
     allerA, enquete, rayon,

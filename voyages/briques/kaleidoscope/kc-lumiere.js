@@ -212,6 +212,7 @@ vec3 kcRaiAir(vec3 X){
   }
 
   KC.lumiere = {
+    sources: () => [[VS_OMBRE, FS_OMBRE, 'lumiere-ombre']],
     init, pas, ombres, poser, soleil, GLSL, etat,
     /* JS : point de la nef → point de la rose (uv) traversé par le rayon de soleil, ou null */
     versRose(P, rose) {

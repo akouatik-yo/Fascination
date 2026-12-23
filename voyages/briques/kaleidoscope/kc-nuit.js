@@ -1113,6 +1113,7 @@ void main(){
   }
 
   KC.nuit = {
+    sources: () => [[VS, FS_NEF, 'nuit'], [VS_ROSE, fsRose(), 'nuit-rose'], [KC.vitrail.gl.VS_PLEIN, FS_TON, 'nuit-ton'], ['#version 300 es\nlayout(location=0) in vec3 aP; uniform mat4 uM; void main(){ gl_Position = uM * vec4(aP, 1.); }', '#version 300 es\nprecision mediump float; void main(){}', 'nuit-ombre'], [KC.vitrail.gl.VS_PLEIN, fsPliNef(), 'nuit-pli'], [KC.vitrail.gl.VS_PLEIN, FS_PIECE, 'nuit-piece']],
     init, pas, demarrer, arreter, MOUVEMENTS,
     get actif() { return actif; },
     redim() { lacher(cible); cible = null; cleOmbre = ''; },

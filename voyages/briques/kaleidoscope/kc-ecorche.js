@@ -209,5 +209,5 @@ void main(){
     return false;
   }
 
-  KC.ecorche = { init, dessiner, geste, redim() { cleGrav = ''; } };
+  KC.ecorche = { sources: () => [[KC.vitrail.gl.VS_PLEIN, fs(), 'ecorche']], init, dessiner, geste, redim() { cleGrav = ''; } };
 })();

@@ -18,7 +18,57 @@
     })),
   ];
   const ficheDemo = (id) => CATALOGUE_DEMOS.find((d) => d.id === id) ?? CATALOGUE_DEMOS[0];
-  const genererDemo = (id) => M.demo(id);
+  // Orbites se calcule échantillon par échantillon : même calcul que la brique, par tranches, pour ne pas figer l'écran.
+  function hasardGraine(i) {
+    let f = i >>> 0;
+    return () => {
+      f += 1831565813;
+      let l = f;
+      return (
+        (l = Math.imul(l ^ (l >>> 15), l | 1)),
+        (l ^= l + Math.imul(l ^ (l >>> 7), l | 61)),
+        ((l ^ (l >>> 14)) >>> 0) / 4294967296
+      );
+    };
+  }
+  async function orbites(frequence) {
+    let tranche = performance.now();
+    const fe = frequence || 44100, n = Math.round(96 * fe), TAU = 2 * Math.PI, sin = Math.sin;
+    const buf = new AudioBuffer({ length: n, sampleRate: fe, numberOfChannels: 2 });
+    const BASSES = [38, 34, 41, 36, 38, 34, 36, 33], ARPEGE = [12, 19, 24, 31, 26, 24, 19, 36];
+    const THEME = [69, 72, 74, 77, 76, 72, 69, 67, 65, 69, 72, 74, 72, 69, 64, 67];
+    const echo = Math.round(0.375 * fe);
+    for (let c = 0; c < 2; c++) {
+      const s = buf.getChannelData(c), h = hasardGraine(120 + c);
+      for (let i = 0; i < n; i++) {
+        if (!(i & 2047) && performance.now() - tranche > 40) { await new Promise((ok) => setTimeout(ok, 0)); tranche = performance.now(); }
+        const t = i / fe, croche = Math.floor(t * 4), mesure = croche >> 3;
+        const tNoire = t % 0.5, tCroche = t % 0.25, tBlanche = t % 2;
+        const note = BASSES[mesure % 8], w = 440 * 2 ** ((note - 69) / 12) * TAU;
+        const rythme = (mesure >= 4 && mesure < 23) || (mesure >= 28 && mesure < 46);
+        const theme = (mesure >= 12 && mesure < 20) || (mesure >= 28 && mesure < 44);
+        // nappe
+        let x = (sin(w * t * 2) + sin(w * t * 3.001) + sin(w * t * (note === 38 ? 2.3784 : 2.51984) + c * 0.6) + sin(w * t * 4.006)) * 0.052 * Math.min(1, tBlanche * 5, (2 - tBlanche) * 4);
+        if (rythme) {
+          x += 0.45 * sin(288 * tNoire + 23 * (1 - Math.exp(-45 * tNoire))) * Math.exp(-12 * tNoire);                                  // grosse caisse
+          x += 0.22 * Math.tanh(1.7 * sin(w * (croche % 8 === 7 ? 2 : 1) * tCroche)) * Math.min(1, tCroche * 44, (0.25 - tCroche) * 28) * Math.min(1, tNoire * 12);  // basse
+          x += (h() - 0.5) * (0.16 * Math.exp(-62 * tCroche) + (croche % 4 === 2 ? 0.37 * Math.exp(-23 * tCroche) : 0));             // charleston, caisse claire
+        }
+        if (mesure > 1 && mesure < 46) {                                                                                                // arpège
+          const wa = w * 2 ** (ARPEGE[(croche + (theme ? 3 : 0)) % 8] / 12);
+          x += (sin(wa * tCroche + c * 0.3) + 0.29 * sin(2.01 * wa * tCroche)) * 0.142 * Math.exp(-9 * tCroche) * Math.min(1, tCroche * 250, (0.25 - tCroche) * 100);
+        }
+        if (theme) {                                                                                                                    // thème
+          const tn = t % 1, wt = TAU * 440 * 2 ** ((THEME[Math.floor(t) % 16] - 69) / 12);
+          x += 0.12 * (sin(wt * tn + 0.8 * sin(34 * tn)) + sin(wt * tn * (1.003 - c * 0.006))) * Math.min(1, tn * 27, (1 - tn) * 6) * Math.exp(-1.5 * tn);
+        }
+        s[i] = (x + (i > echo ? s[i - echo] * 0.26 : 0)) * Math.min(1, t * 0.7, (96 - t) * 0.48) * 0.89;
+      }
+    }
+    return buf;
+  }
+  let orbitesPrete = null;
+  const genererDemo = (id) => (id === "orbites" ? (orbitesPrete ||= orbites()) : M.demo(id));
 
   // ----- analyse d'un morceau (hors ligne), sur le fil principal par tranches -----
   function analyserMorceau(tampon, progression, signal) {

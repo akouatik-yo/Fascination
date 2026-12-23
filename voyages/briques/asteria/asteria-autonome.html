@@ -1549,6 +1549,13 @@ article small.geste {
   // Réponse impulsionnelle calculée : bruit décorrélé par canal, décroissance de 60 dB sur `duree`, aigus qui
   // s'éteignent plus vite que les graves (filtre passe-bas qui se referme), premières réflexions.
   function reponse(ctx, id) {
+    const entiere = reponseEntiere(ctx, id), n = Math.round(DUREE_MODESTE * ctx.sampleRate);
+    if (!MODESTE || typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext) || entiere.length <= n) return entiere;
+    const court = ctx.createBuffer(2, n, ctx.sampleRate), m = n * 0.55;      // le début est gardé tel quel, la fin s'éteint en douceur
+    for (let c = 0; c < 2; c++) { const s = entiere.getChannelData(c), d = court.getChannelData(c); for (let i = 0; i < n; i++) d[i] = s[i] * (i < m ? 1 : Math.pow(Math.cos((i - m) / (n - m) * Math.PI / 2), 2)); }
+    return court;
+  }
+  function reponseEntiere(ctx, id) {
     const S = SALLES.find((x) => x.id === id) || SALLES[1];
     const fe = ctx.sampleRate, pre = Math.floor(fe * (S.predelai || 0)), n = Math.floor(fe * S.duree) + pre, buf = ctx.createBuffer(2, n, fe);
     for (let c = 0; c < 2; c++) {
@@ -1624,34 +1631,92 @@ article small.geste {
     return c;
   }
 
+  // un appareil modeste : téléphone, tablette, ou peu de mémoire. La réverbération y est raccourcie (son coût suit sa durée).
+  const MODESTE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.deviceMemory || 8) <= 4);
+  const DUREE_MODESTE = 1.1;
+
+  // ───── la garde d'un contexte : reprise s'il s'arrête sans qu'on l'ait demandé, compte des sources, débranchement, allègement ─────
+  const gardes = new WeakMap();
+  function garder(ctx, voixMax) {
+    if (gardes.has(ctx)) return gardes.get(ctx);
+    const G = { vives: 0, pic: 0, retenues: 0, retards: 0, retardMs: 0, reprises: 0, allegements: 0, alleger: [], journal: [] }; gardes.set(ctx, G);
+    if (typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext)) return G;      // rendu hors ligne : rien à garder
+    const max = voixMax == null ? (MODESTE ? 32 : 72) : voixMax, noter = (q) => { G.journal.push([Math.round(performance.now()), q]); if (G.journal.length > 40) G.journal.shift(); };
+    // le module qui suspend son contexte (muet) le veut : on ne le relance pas ; close : on ne garde plus rien
+    let voulu = false, partie = ctx.state === 'running', essai = 0, minuterie = 0;
+    const proto = AudioContext.prototype;
+    ctx.suspend = function () { voulu = true; return proto.suspend.call(ctx); };
+    ctx.resume = function () { voulu = false; return proto.resume.call(ctx); };
+    const relancer = () => { minuterie = 0; if (voulu || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return; proto.resume.call(ctx).catch(() => {}); if (essai++ < 30) minuterie = setTimeout(relancer, Math.min(4000, 400 * essai)); };
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'running') { if (partie && essai) { G.reprises++; noter('son reparti'); } partie = true; essai = 0; } else if (partie && !voulu && ctx.state !== 'closed') { noter('son arrêté (' + ctx.state + ')'); if (!minuterie) minuterie = setTimeout(relancer, 120); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && partie) { essai = 0; if (!minuterie) relancer(); } });
+    addEventListener('pointerdown', () => { if (partie && ctx.state !== 'running') { essai = 0; relancer(); } }, true);
+    // les bruits brefs en trop sont tus (joués vides : leur fin est annoncée comme d'habitude) ; les nappes continues ne comptent pas
+    const compter = (src) => { G.vives++; if (G.vives > G.pic) G.pic = G.vives; src.__compte = true; };
+    const suivre = (src) => { src.addEventListener('ended', () => { if (src.__compte) G.vives--; try { src.disconnect(); } catch (e) { /* déjà débranché */ } }); return src; };
+    if (max > 0) {
+      ctx.createBufferSource = function () {
+        const src = suivre(proto.createBufferSource.call(ctx)), start = src.start;
+        src.start = function (t, a, d) {
+          if (!src.loop && src.buffer && src.buffer.duration < 12) { if (G.vives >= max) { G.retenues++; start.call(src, 0); src.stop(0); src.stop = () => {}; return undefined; } compter(src); }
+          return start.apply(src, arguments);
+        };
+        return src;
+      };
+      ctx.createOscillator = function () {
+        const src = suivre(proto.createOscillator.call(ctx)), stop = src.stop, ne = performance.now();
+        src.stop = function (t) {
+          if (!src.__compte && t - ctx.currentTime < 12 && performance.now() - ne < 30) { if (G.vives >= max) { G.retenues++; src.stop = () => {}; return stop.call(src, 0); } compter(src); }
+          return stop.apply(src, arguments);
+        };
+        return src;
+      };
+    }
+    // retards : le compteur du navigateur. Plus de 15 ms de trous en deux secondes : on retire le plus cher (réverbération, puis égaliseur)
+    let vu = null, ct = -1, fige = 0;
+    const tic = setInterval(() => {
+      if (ctx.state === 'closed') { clearInterval(tic); return; } if (ctx.state !== 'running' || document.hidden) { vu = null; ct = -1; fige = 0; publier(); return; }
+      if (ctx.currentTime === ct) { if (++fige === 2) { noter('son figé'); proto.suspend.call(ctx).then(() => proto.resume.call(ctx)).then(() => { G.reprises++; }, () => {}); } } else fige = 0; ct = ctx.currentTime;
+      const q = ctx.playbackStats, r = q && q.underrunDuration != null ? q.underrunDuration : null;
+      if (r != null) { if (vu != null && r > vu + 0.0005) { G.retards++; G.retardMs += Math.round((r - vu) * 1000); if (r - vu > 0.015 && G.alleger.length) { G.allegements++; noter('allégé : ' + Math.round((r - vu) * 1000) + ' ms de retard'); G.alleger.shift()(); } } vu = r; }
+      publier();
+    }, 2000);
+    const publier = () => { if (window.MOTEUR_SON && window.VOYAGES_SON_MESURES) return; window.VOYAGES_SON_MESURES = { etat: ctx.state, voix: G.vives, voixPic: G.pic, voixMax: max, refusees: G.retenues, retards: G.retards, retardMs: G.retardMs, reprises: G.reprises, allegements: G.allegements, latenceMs: Math.round(1000 * Math.max(ctx.outputLatency || 0, ctx.baseLatency || 0)), taux: ctx.sampleRate, compteur: ctx.playbackStats ? 'navigateur' : 'aucun', journal: G.journal.slice() }; };
+    return G;
+  }
+
   function creer(ctx, options) {
-    const o = options || {};
+    const o = options || {}, garde = garder(ctx, o.voixMax);
     const gain = (v) => { const g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; };
     const entree = gain(1), pre = gain(1);
-    const basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95;
-    entree.connect(pre).connect(basses);
-    let dernier = basses;
-    const eq = BANDES.map((f, i) => {
-      const b = ctx.createBiquadFilter();
-      b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking';
-      b.frequency.value = f; b.Q.value = 1.36;
-      dernier.connect(b); dernier = b;
-      return b;
-    });
-    // largeur : matrice gauche/droite (g→g, d→g, g→d, d→d)
-    const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2);
-    dernier.channelCountMode = 'explicit'; dernier.channelCount = 2; dernier.connect(separe);
-    const matrice = [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; });
+    // les étages facultatifs (basses, égaliseur, largeur, écho, réverbération) ne sont construits que si un réglage les demande :
+    // au repos ils ne changeaient rien au son, mais coûtaient sans arrêt près de deux fois le reste de la chaîne
     const bus = gain(1);
-    fusion.connect(bus);
-    // écho : retard réinjecté, adouci à chaque passage
-    const retard = ctx.createDelay(2), reinjection = gain(0.32), douceur = ctx.createBiquadFilter(), echo = gain(0);
-    douceur.type = 'lowpass'; douceur.frequency.value = 3800;
-    fusion.connect(retard); retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
-    // réverbération
-    const reverb = ctx.createConvolver(), espace = gain(0);
-    let salle = null;
-    fusion.connect(reverb).connect(espace).connect(bus);
+    let basses = null, eq = null, matrice = null, retard = null, echo = null, reverb = null, espace = null, salle = null, sansEspace = false, sansCouleur = false;
+    entree.connect(pre); pre.connect(bus);
+    function relier() {      // pre → (couleur) → (largeur) → bus, avec écho et réverbération en dérivation
+      pre.disconnect(); let n = pre;
+      if (basses && !sansCouleur) { n.connect(basses); basses.disconnect(); let d = basses; for (const b of eq) { d.disconnect(); d.connect(b); d = b; } d.disconnect(); n = d; }
+      if (matrice && !sansCouleur) { n.connect(matrice.separe); n = matrice.fusion; n.disconnect(); }
+      n.connect(bus);
+      if (echo && !sansEspace) n.connect(retard);
+      if (reverb && !sansEspace) n.connect(reverb);
+    }
+    function faireCouleur() {
+      basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95; basses.gain.value = 0;
+      eq = BANDES.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.36; b.gain.value = 0; return b; });
+    }
+    function faireLargeur() {      // matrice gauche/droite (g→g, d→g, g→d, d→d)
+      const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2), adapte = gain(1); adapte.channelCountMode = 'explicit'; adapte.channelCount = 2; adapte.connect(separe);
+      matrice = { separe: adapte, fusion, g: [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; }) };
+    }
+    function faireEcho() {      // retard réinjecté, adouci à chaque passage
+      retard = ctx.createDelay(2); echo = gain(0); const reinjection = gain(0.32), douceur = ctx.createBiquadFilter(); douceur.type = 'lowpass'; douceur.frequency.value = 3800;
+      retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
+    }
+    function faireEspace() { reverb = ctx.createConvolver(); espace = gain(0); reverb.connect(espace).connect(bus); }
+    garde.alleger.push(() => { sansEspace = true; relier(); }, () => { sansCouleur = true; relier(); });
     // dynamique
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = 0; comp.ratio.value = 3; comp.knee.value = 6; comp.attack.value = 0.01; comp.release.value = 0.2;
@@ -1669,13 +1734,17 @@ article small.geste {
       const lisse = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.028);
       // réserve : on retire la moitié de la plus forte remontée d'égaliseur pour ne pas saturer
       lisse(pre.gain, Math.pow(10, (R.pre + (R.ajustement || 0) - 0.5 * Math.max(0, R.basses, ...R.eq)) / 20));
-      lisse(basses.gain, R.basses);
-      eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0));
-      const L = clamp(R.largeur, 0, 200) / 100;
-      matrice.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
-      lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
-      lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
-      lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
+      let neuf = false; const L = clamp(R.largeur, 0, 200) / 100;
+      if (!basses && (R.basses || R.eq.some((v) => v))) { faireCouleur(); neuf = true; }
+      if (!matrice && L !== 1) { faireLargeur(); neuf = true; }
+      if (!echo && R.echo > 0) { faireEcho(); neuf = true; }
+      if (!reverb && R.espace > 0) { faireEspace(); neuf = true; }
+      if (neuf) relier();
+      if (basses) { lisse(basses.gain, R.basses); eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0)); }
+      if (matrice) matrice.g.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
+      if (echo) lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
+      if (echo) lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
+      if (espace) lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
       if (R.salle !== salle && R.espace > 0) { salle = R.salle; reverb.buffer = reponse(ctx, salle); }
       const c = clamp(R.compresseur, 0, 100);
       lisse(comp.threshold, -c * 0.3);
@@ -1694,11 +1763,11 @@ article small.geste {
         return aj;
       },
       detruire() { try { entree.disconnect(); plafond.disconnect(); } catch (e) { /* déjà débranché */ } },
-      noeuds: { pre, basses, eq, comp, lim, plafond, reverb },
+      noeuds: { pre, comp, lim, plafond }, garde,
     };
   }
 
-  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo };
+  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo, garder, MODESTE };
   if (typeof window !== 'undefined') window.SORTIE_AUDIO = SORTIE_AUDIO;
 })();
 
@@ -7204,6 +7273,9 @@ class ScenePhotoVolume {
     ((J.renderOrder = 8), I.add(J), (this.field = I));
 
   }
+  prete() {
+    return !!this.image?.image;
+  }
   onDrag(t, A) {
     ((this.yaw = borne(this.yaw + t * 0.003, -0.83, 0.83)),
       (this.tilt = borne(this.tilt + A * 0.003, -0.7, 0.7)));
@@ -10235,7 +10307,7 @@ class SceneNebuleuseVolume {
             gl_Position=projectionMatrix*mv;
             if(l<.004){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;vCol=vec3(0.);return;}
             float px=uRes/800.;
-            float s=clamp((1.1+1.5*sqrt(l))*px,1.,8.*px);
+            float s=max(3.2,clamp((1.1+1.5*sqrt(l))*px,1.,8.*px)*1.25);
             gl_PointSize=s;
             vCol=c/(.62*s*s);
           }`,
@@ -10244,7 +10316,7 @@ class SceneNebuleuseVolume {
           void main(){
             vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;
             vec3 c=vCol*(exp(-d*4.5)+.06*exp(-d*2.))*1.15;
-            gl_FragColor=vec4(1.-exp(-c*1.5),1.);
+            gl_FragColor=vec4((1.-exp(-c*1.5))*(1.-smoothstep(.3,1.,d)),1.);
           }`,
         });
         const pts = new THREE.Points(g, mat);
@@ -19148,7 +19220,7 @@ class SonNappe {
     if (this.enabled) return;
     try {
       const g = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new g();
+      this.ctx = new g({ latencyHint: 0.1 });
     } catch {
       return;
     }
@@ -19763,12 +19835,14 @@ function creerMoteur(c, t, A) {
       E(),
       (T = 0));
   }
+  // une photo pas encore décodée laisserait l’écran noir : l’ancienne scène reste affichée en attendant
+  const scenePrete = (s) => !s?.ctrl.prete || s.ctrl.prete();
   function Q(f, ct = false) {
     if (((O = false), (I = true), (b = 1), (W = 0), g?.id === f)) {
       ((T = 0), g.ctrl.onHoldChange(false), d?.dispose(), (d = null), (U = false), (m = 0));
       return;
     }
-    (Z(f), (m = 0), (U = true), (!g || ct) && D());
+    (Z(f), (m = 0), (U = true), (!g || (ct && scenePrete(d))) && D());
   }
   // une scène peut demander d'aller ailleurs (touche sur le Soleil, bouton Plonger, Remonter) : { id, options: [[clé, valeur]…] }
   function demander(dem) {
@@ -19878,7 +19952,7 @@ function creerMoteur(c, t, A) {
         ITINERAIRE[v + 1] === "collision" && Dt > 0.21 && Dt < 0.67 && lancerCalculCollision(),
         v < ITINERAIRE.length - 1 && Dt > 0.7 && Z(ITINERAIRE[v + 1]),
         (m = v === ITINERAIRE.length - 1 ? 0 : lisseEntre(1 - Math.min(0.27, 12 / Zt), 1, Dt)));
-    } else U && I && ((m += Math.min(0.14, ct) * 1.12), m >= 1 && D());
+    } else U && I && scenePrete(d) && ((m += Math.min(0.14, ct) * 1.12), m >= 1 && D());
     ((g.t += st),
       (g.dt = I ? st : 0.04),
       (I || f < p || !g.shown || T === 0 || g.dirty) && (R(g), (g.shown = true), (g.dirty = false)),

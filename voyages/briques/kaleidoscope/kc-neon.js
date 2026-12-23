@@ -131,5 +131,5 @@ void main(){
 
   KC.bus && KC.bus.on && KC.bus.on('etat', (e) => { if (e.cles.includes('espace') && KC.etat.espace !== 'neon') entre = false; });
 
-  KC.neon = { init, dessiner, geste, exporter: () => ({ teinte }), importer(o) { if (o && typeof o.teinte === 'number') teinte = o.teinte; } };
+  KC.neon = { sources: () => [[KC.vitrail.gl.VS_PLEIN, fs(), 'neon'], [KC.vitrail.gl.VS_PLEIN, FS_FLOU, 'neon-flou']], init, dessiner, geste, exporter: () => ({ teinte }), importer(o) { if (o && typeof o.teinte === 'number') teinte = o.teinte; } };
 })();

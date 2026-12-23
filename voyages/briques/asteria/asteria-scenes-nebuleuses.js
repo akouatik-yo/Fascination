@@ -675,7 +675,7 @@ class SceneNebuleuseVolume {
             gl_Position=projectionMatrix*mv;
             if(l<.004){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;vCol=vec3(0.);return;}
             float px=uRes/800.;
-            float s=clamp((1.1+1.5*sqrt(l))*px,1.,8.*px);
+            float s=max(3.2,clamp((1.1+1.5*sqrt(l))*px,1.,8.*px)*1.25);
             gl_PointSize=s;
             vCol=c/(.62*s*s);
           }`,
@@ -684,7 +684,7 @@ class SceneNebuleuseVolume {
           void main(){
             vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;
             vec3 c=vCol*(exp(-d*4.5)+.06*exp(-d*2.))*1.15;
-            gl_FragColor=vec4(1.-exp(-c*1.5),1.);
+            gl_FragColor=vec4((1.-exp(-c*1.5))*(1.-smoothstep(.3,1.,d)),1.);
           }`,
         });
         const pts = new THREE.Points(g, mat);

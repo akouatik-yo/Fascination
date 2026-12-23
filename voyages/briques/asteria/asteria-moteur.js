@@ -449,12 +449,14 @@ function creerMoteur(c, t, A) {
       E(),
       (T = 0));
   }
+  // une photo pas encore décodée laisserait l’écran noir : l’ancienne scène reste affichée en attendant
+  const scenePrete = (s) => !s?.ctrl.prete || s.ctrl.prete();
   function Q(f, ct = false) {
     if (((O = false), (I = true), (b = 1), (W = 0), g?.id === f)) {
       ((T = 0), g.ctrl.onHoldChange(false), d?.dispose(), (d = null), (U = false), (m = 0));
       return;
     }
-    (Z(f), (m = 0), (U = true), (!g || ct) && D());
+    (Z(f), (m = 0), (U = true), (!g || (ct && scenePrete(d))) && D());
   }
   // une scène peut demander d'aller ailleurs (touche sur le Soleil, bouton Plonger, Remonter) : { id, options: [[clé, valeur]…] }
   function demander(dem) {
@@ -564,7 +566,7 @@ function creerMoteur(c, t, A) {
         ITINERAIRE[v + 1] === "collision" && Dt > 0.21 && Dt < 0.67 && lancerCalculCollision(),
         v < ITINERAIRE.length - 1 && Dt > 0.7 && Z(ITINERAIRE[v + 1]),
         (m = v === ITINERAIRE.length - 1 ? 0 : lisseEntre(1 - Math.min(0.27, 12 / Zt), 1, Dt)));
-    } else U && I && ((m += Math.min(0.14, ct) * 1.12), m >= 1 && D());
+    } else U && I && scenePrete(d) && ((m += Math.min(0.14, ct) * 1.12), m >= 1 && D());
     ((g.t += st),
       (g.dt = I ? st : 0.04),
       (I || f < p || !g.shown || T === 0 || g.dirty) && (R(g), (g.shown = true), (g.dirty = false)),

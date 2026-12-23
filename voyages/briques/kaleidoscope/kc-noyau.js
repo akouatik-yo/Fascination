@@ -9,7 +9,7 @@
     espace: 'tube', recul: 0, angle: 0, main: false, zoom: 1,
     montage: 'd30', charge: 'eclats', palette: 'vitrail', nombre: 46,
     fond: 'noir', perte: 0.06, promenade: true, plein: false, ouvert: false,
-    heure: 12, graine: 20260301, vivant: false
+    heure: 12, graine: 88, vivant: false
   };
   const ecouteurs = new Map();
   KC.bus = {
@@ -118,6 +118,36 @@
       if (!vues.has(cle)) { vues.add(cle); KC.erreurs.push(cle); console.error('[' + nom + ']', e); }
     }
   }
+  /* ---------- programmes compilés d'avance (brique gl) : chaque module déclare sources(), l'ancienne scène reste à l'écran pendant ce temps ---------- */
+  const travaux = {};
+  let socle = null;
+  KC.programme = function (gl, vs, fs, nom) {
+    if (!socle || socle.gl !== gl) socle = window.VGL.creer(gl.canvas, { nom: 'kc' });
+    const P = socle.programme(vs, fs, nom);
+    if (!P) throw new Error('[' + nom + '] programme refusé');
+    return P.p;
+  };
+  const GROUPES = { base: ['cellule', 'miroirs'], nef: ['vitrail', 'lumiere', 'nef'], neon: ['neon'], bain: ['bain'], nuit: ['vitrail', 'lumiere', 'nef', 'nuit'], ecorche: ['ecorche'] };
+  function preparation(g, urgent) {
+    let w = travaux[g];
+    if (!w) {
+      const liste = [];
+      for (const n of GROUPES[g]) { const m = KC[n]; if (m && m.sources) sur(n, () => liste.push(...m.sources())); }
+      w = travaux[g] = window.VGL.preparer(KC.gl, liste, { urgent, calme: () => !KC.etat.main, lot: 9000 });
+    } else if (urgent && !w.fini) w.presser();
+    return w;
+  }
+  KC.prete = (g) => preparation(g, true).fini;
+  function auRepos() { for (const g of ['nef', 'neon', 'bain', 'ecorche', 'nuit']) preparation(g, false); }
+  /* le groupe que demande la scène voulue */
+  function groupe() {
+    const e = KC.etat;
+    if (KC.nuit && KC.nuit.actif) return 'nuit';
+    if (e.espace === 'bain' || e.espace === 'neon') return e.espace;
+    if (e.ouvert) return e.ouvert === 'ecorche' ? 'ecorche' : null;
+    return e.recul > 0 || e.espace === 'lanterne' || (KC.recul.cible || 0) > 0 ? 'nef' : null;
+  }
+
   const chacun = (methode, arg) => { for (const n of ORDRE) { const m = KC[n]; if (m && m[methode]) sur(n, () => m[methode](arg)); } };
   const captures = [];
   KC.capturer = (cb) => captures.push(cb); // cb(toile) juste après le dessin, avant que le navigateur ne la vide
@@ -127,7 +157,8 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, KC.vue.w, KC.vue.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   }
   function dessiner(dt) {
-    const e = KC.etat;
+    const e = KC.etat, g = groupe();
+    if (g && !KC.prete(g)) { effacer(); return sur('miroirs', () => KC.miroirs.dessiner(null, KC.vueTube())); }   // en attendant : le tube, vivant
     if (KC.nuit && KC.nuit.actif && KC.nuit.dessiner) return sur('nuit', () => KC.nuit.dessiner(dt));
     if (e.espace === 'bain' && KC.bain) return sur('bain', () => KC.bain.dessiner(dt, KC.vueTube()));
     if (e.espace === 'neon' && KC.neon) return sur('neon', () => KC.neon.dessiner(dt, KC.vueTube()));
@@ -144,9 +175,10 @@
   /* avance la simulation sans dessiner (sert aussi aux essais : __kc.pas(1/60) en boucle) */
   KC.pas = function (dt) {
     const e = KC.etat;
-    if (KC.nuit && KC.nuit.pas) sur('nuit', () => KC.nuit.pas(dt));
+    const attend = travaux.base && groupe() && !KC.prete(groupe());
+    if (KC.nuit && KC.nuit.pas && !attend) sur('nuit', () => KC.nuit.pas(dt));
     if (KC.orgue && KC.orgue.pas) sur('orgue', () => KC.orgue.pas(dt));
-    avancerRecul(dt);
+    if (!attend) avancerRecul(dt);
     KC.gel = e.espace === 'neon' || e.espace === 'bain' || ((e.recul > 0 || e.espace !== 'tube') && !e.vivant && !(KC.nuit && KC.nuit.actif));
     if (KC.interface && KC.interface.pas) sur('interface', () => KC.interface.pas(dt));
     if (!KC.gel && KC.physique) sur('physique', () => KC.physique.pas(dt));
@@ -159,7 +191,7 @@
     const dt = dernier ? Math.min(0.5, Math.max(0, (t - dernier) / 1000)) : 1 / 60;
     dernier = t;
     if (perdu) return;
-    if (Q) Q.image();
+    if (Q && !window.VGL.enTravail()) Q.image();
     KC.pas(dt);
     dessiner(dt);
     if (captures.length) for (const cb of captures.splice(0)) sur('capture', () => cb(KC.canvas));
@@ -181,11 +213,14 @@
     window.addEventListener('resize', () => { mesurer(); redim(); });
     if (window.SOCLE && SOCLE.gardeGL) SOCLE.gardeGL(c, { perdu() { perdu = true; }, restaure() { perdu = false; chacun('init', gl); redim(); } });
     if (/[?&]nue\b/.test(location.search)) KC.etat.promenade = false;
-    if (KC.pieces) sur('pieces', () => KC.pieces.peupler({ charge: KC.etat.charge, palette: KC.etat.palette, nombre: KC.etat.nombre, graine: KC.etat.graine }));
-    chacun('init', gl);
-    KC.bus.emettre('pret');
-    idBoucle = requestAnimationFrame(image);
-    if (window.SOCLE && SOCLE.pause) SOCLE.pause(() => { cancelAnimationFrame(idBoucle); KC.bus.emettre('cache'); }, () => { dernier = 0; idBoucle = requestAnimationFrame(image); KC.bus.emettre('visible'); });
     window.__kc = KC;
+    return preparation('base', true).promesse.then(() => {
+      if (KC.pieces) sur('pieces', () => KC.pieces.peupler({ charge: KC.etat.charge, palette: KC.etat.palette, nombre: KC.etat.nombre, graine: KC.etat.graine }));
+      chacun('init', gl);
+      KC.bus.emettre('pret');
+      idBoucle = requestAnimationFrame(image);
+      if (window.SOCLE && SOCLE.pause) SOCLE.pause(() => { cancelAnimationFrame(idBoucle); KC.bus.emettre('cache'); }, () => { dernier = 0; idBoucle = requestAnimationFrame(image); KC.bus.emettre('visible'); });
+      setTimeout(auRepos, 1200);
+    });
   };
 })();

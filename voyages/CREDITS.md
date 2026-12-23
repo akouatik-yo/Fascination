@@ -462,3 +462,6 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - **Planck.js 1.4.2** (Ali Shakiba, d'après Box2D d'Erin Catto), MIT : corps, articulations, contacts. **three.js** (déjà présent au Refuge), MIT : rendu. Textes de licence dans `briques/maladroits/vendor/` et `LICENCES.txt`.
 - Méthodes : archive de diversité inspirée de MAP-Elites (Mouret et Clune, 2015), écrite pour l'occasion.
 - Images (4 planches et fonds) générées pour le module avec Codex (OpenAI).
+
+## Écrans d’attente (`briques/attente/`)
+- 27 décors et 3 planches de coureurs générés par l’atelier (outil de génération d’images d’OpenAI, compte du commanditaire, 23/12/2026). Personnages originaux.

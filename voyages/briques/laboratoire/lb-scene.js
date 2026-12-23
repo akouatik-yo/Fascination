@@ -16,6 +16,7 @@
     var d = LB.decors[LB.mode] || {}, paysage = w > h * 1.1;
     S.L = { w: w, h: h, paysage: paysage, yb: h * (paysage ? (d.banc || 0.72) : (d.bancP || d.banc || 0.7)), prof: h * (paysage ? 0.17 : 0.15) };
     S.L.pxCm = Math.min(w / (paysage ? 64 : 28), S.L.yb * 0.9 / 24);
+    if (paysage && window.innerHeight <= 480) S.L.pxCm = Math.min(w / 60, S.L.yb * 0.9 / 20);   // téléphone couché : la verrerie en plus grand
     if (LB.fx && LB.fx.taille) LB.fx.taille(w, h, DPR);
   };
   S.geom = function (o) {
@@ -29,6 +30,7 @@
   S.ajouter = function (type, o) {
     var t = T[type]; if (!t) return null; o = o || {};
     var pl = o.x == null ? S.placeLibre(type, o.reactif) : null; var ob = { id: 'o' + (suiv++), type: type, x: pl ? pl.x : o.x, prof: pl ? pl.prof : (o.prof || 0), y: 0, angle: 0, contenu: LB.contenu.neuf(), bouche: false, sur: null, etat: t.appareil ? LB.APPAREILS[t.appareil].neuf() : null, reactif: o.reactif || null, sous: null };
+    if (window.innerHeight <= 480 && S.L.paysage) { var demi = S.geom(ob).w / 2 + 4; ob.x = clamp(ob.x, demi, Math.max(demi, S.L.w - demi)); }   // la verrerie agrandie reste entière au bord
     ob.y = S.bancY(ob.prof); if (o.reactif) S.remplirFlacon(ob, o.reactif, o.quantite);
     if (o.contenu) ob.contenu = o.contenu; if (o.bouche) ob.bouche = true;
     S.objs.push(ob); LB.img(t.img, function () { S.sale = true; }); S.sale = true; return ob;

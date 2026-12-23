@@ -13,7 +13,7 @@
   MC.appareils = MC.appareils || {};
   MC.enregistrer = (id, def) => { def.id = id; MC.appareils[id] = def; };
   const enVoyage = () => document.body.classList.contains('mc-voyage');
-  let inst = null, poste = null, opt = null, ctxV = null, ctxT = null, budget = 900, moyenne = 16, comptes = 0, dernier = 0, tempsEcoule = 0, noteMinuteur = 0;
+  let inst = null, poste = null, opt = null, ctxV = null, ctxT = null, budget = matchMedia('(max-height:480px)').matches ? 800 : 900, moyenne = 16, comptes = 0, dernier = 0, tempsEcoule = 0, noteMinuteur = 0;
   Object.assign(MC, { rejouer, releve, vueActuelle: () => derR });
   const gpu = () => $('#gpu'), viv = () => $('#viv'), trait = () => $('#trait'), oc = () => $('#oculaire');
   const fournisseur = () => window.MCSCENES || window.MC_ESSAI;
@@ -73,7 +73,7 @@
   }
   function sortir(silence) {
     if (inst && inst.detruire) { try { inst.detruire(); } catch (e) { /* rien */ } }
-    inst = null; poste = null; if (window.MCSON) { MCSON.pompe(false); MCSON.bourdon(false); MCSON.ventilo(false); MCSON.balayage(false); }
+    inst = null; poste = null; clearTimeout(noteMinuteur); $('#note').hidden = true; if (window.MCSON) { MCSON.pompe(false); MCSON.bourdon(false); MCSON.ventilo(false); MCSON.balayage(false); }
     if (!silence) { E.app = null; salle(); if (history.replaceState) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ } } }
   }
   let pieces = [];                       // toutes les commandes du poste, dans l'ordre de fabrication : le carnet relit et rejoue leurs valeurs

@@ -138,3 +138,49 @@ dialog#fiche .atl h4{ margin:14px 0 2px; font:600 12.5px var(--ui); letter-spaci
 .mc-voyage .zone-champ{grid-row:2;padding-bottom:128px}.mc-voyage #oculaire{width:min(100vw - 28px,calc(100dvh - 220px))}
 .mc-voyage .voy-barre{z-index:8;bottom:max(12px,env(safe-area-inset-bottom))}.mc-voyage .voy-titre{z-index:7;bottom:112px}.mc-voyage .voy-titre b{color:#f8eed8}.mc-voyage .voy-titre small{color:#d8ccb4}.voy-barre{color:#f4ecdc}
 @media (orientation:landscape){.mc-voyage #poste{grid-template-columns:1fr}.mc-voyage .zone-champ{grid-column:1;grid-row:2}}
+
+/* ---------- téléphone couché : l'oculaire prend toute la hauteur, les commandes à droite (tablette et portrait inchangés) ---------- */
+@media (max-height:480px) and (orientation:landscape){
+  :root{--d:calc(100dvh - 36px);--col:calc(var(--d) + 64px)}
+  /* la salle : un écran, titre en une ligne, les appareils côte à côte */
+  #salle{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) calc(env(safe-area-inset-left) + 30px)}
+  #salle h1{margin:0;font-size:22px}
+  #salle .sous{margin:0;font-size:12px;line-height:1.25;max-width:22em}
+  #salle .portes{grid-column:3;grid-row:1;display:flex;gap:8px;margin:0}
+  #salle .porte{min-height:48px;padding:4px 12px;border-radius:12px;font-size:15px}#salle .porte small{font-size:12px;margin-top:1px}
+  #salle .atlas-salle{grid-column:4;grid-row:1;width:auto;margin:0;min-height:48px}
+  #salle .etagere{grid-column:1/-1;grid-row:2;align-self:stretch;min-height:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(122px,1fr);grid-template-rows:minmax(0,1fr);gap:8px;overflow-x:auto;overflow-y:hidden}
+  #salle .carte{min-height:0;background:linear-gradient(172deg,var(--c1) 45%,var(--c2) 135%)}
+  #salle .carte .epoque{opacity:.95}
+  #poste .titre{font-size:15px}
+  #salle .carte .vitrine{flex:1 1 0;min-height:0;position:relative;padding:0}
+  #salle .carte .vitrine img,#salle .carte .vitrine svg{position:absolute;left:8px;top:8px;width:calc(100% - 16px);height:calc(100% - 16px);max-height:none;max-width:none}
+  #salle .carte .nom{padding:4px 8px 2px;font-size:14px;line-height:1.15}
+  #salle .carte .epoque{padding:0 8px 8px;font-size:12px;line-height:1.2}
+  /* le poste : colonne du champ sur toute la hauteur ; à droite la barre, les commandes, le tiroir */
+  #poste{grid-template-columns:var(--col) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) 56px}
+  #poste .barre{grid-column:2;grid-row:1;border-left:1px solid var(--trait);padding-right:max(6px,env(safe-area-inset-right))}
+  #poste .zone-champ{grid-column:1;grid-row:1/4;padding:0 0 0 env(safe-area-inset-left)}
+  #poste #oculaire{width:var(--d)}
+  #poste #appareil{grid-column:2;grid-row:2;padding:6px 8px}
+  #tiroir{grid-column:2;grid-row:3;padding:4px 6px;gap:6px;border-left:1px solid var(--trait)}
+  #tiroir .titre-t{display:none}
+  #lames{padding:2px 2px 2px}
+  .lame:not(#_){flex-direction:row;width:auto;max-width:132px;min-height:44px;height:44px;gap:5px;padding:3px 7px 3px 3px;text-align:left;line-height:1.1;font-size:12px}
+  .lame img,.lame .vign{width:36px;height:36px;flex:none}
+  .lame.on{transform:none}
+  /* Mesurer, Photo, ralenti : dans les coins libres, plus sur l'image */
+  .outils-champ{inset:6px}
+  .outils-champ .btn{min-height:44px}
+  #b-mesure{left:0;top:0}#b-photo{left:0;right:auto;top:auto;bottom:0}#b-lent{right:0;top:0;bottom:auto}
+  /* la note : en bas des commandes, à droite, jamais sur le champ */
+  .zone-champ .note,.zone-champ .note.petit{position:fixed;left:calc(var(--col) + 8px);right:8px;bottom:62px;width:auto;max-width:none;margin:0;transform:none;animation:none}
+  /* les commandes, un peu plus serrées */
+  .rangee{gap:6px 8px;margin:2px 0 6px}
+  /* le voyage : le champ à gauche sur toute la hauteur, le titre et la barre à droite */
+  .mc-voyage #poste{grid-template-columns:var(--col) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .mc-voyage #poste .zone-champ{grid-column:1;grid-row:1;padding-bottom:0}
+  .mc-voyage #poste #oculaire{width:var(--d)}
+  .mc-voyage .voy-barre{left:var(--col);right:max(10px,env(safe-area-inset-right))}
+  .mc-voyage .voy-titre{left:var(--col);right:0;bottom:calc(50% - 30px)}
+}

@@ -34,6 +34,10 @@
       var rCou = ctx.ui.rang([{ id: 'air', texte: 'À l\'air', icone: 'air' }, { id: 'couvert', texte: 'Couvert', icone: 'couvert' }], 'air', function (v) { etat.couvert = v === 'couvert'; appliquer(); });
       var rTem = ctx.ui.rang(TEMPS.map(function (t) { return { id: t.id, texte: t.texte, icone: t.id === 'froid' ? 'flocon' : t.id === 'chaud' ? 'flamme' : null, titre: t.titre }; }), etat.T, function (v) { etat.T = v; appliquer(); });
       cond.append(rEau, rLum, rCou, rTem);
+      // téléphone couché : les conditions se replient sur une ligne qui les résume (sur les autres écrans, rien ne change)
+      var bRep = el('button'); bRep.type = 'button'; bRep.className = 'repli'; bRep.setAttribute('aria-expanded', 'false'); gc.insertBefore(bRep, cond);
+      function resumer() { bRep.textContent = 'Conditions : ' + [etat.eau === 'sec' ? 'sec' : 'humide', etat.lumiere ? 'lumière' : 'noir', etat.couvert ? 'couvert' : 'à l\u2019air', TEMPS.filter(function (x) { return x.id === etat.T; })[0].texte].join(' · '); }
+      bRep.onclick = function () { ctx.son.clic(); bRep.setAttribute('aria-expanded', String(gc.classList.toggle('ouvert'))); };
       var gs = groupe('Sur quoi ?'), railS = el('div'); railS.className = 'rail'; gs.append(railS);
       SUP.forEach(function (s) { var b = el('button'); b.className = 'pastille'; b.type = 'button'; b.dataset.id = s.id; b.innerHTML = '<span class="pt" style="background-image:url(' + CU.imgUrl(s.photo) + ');background-color:' + s.couleur + '"></span>' + s.court; b.onclick = function () { ctx.son.clic(); etat.supId = s.id; nouvelle(); }; railS.append(b); });
       var gp = groupe('Une pincée de spores'), railE = el('div'); railE.className = 'rail'; gp.append(railE);
@@ -54,6 +58,7 @@
       // ---------- la simulation ----------
       function appliquer() {
         var t = TEMPS.filter(function (x) { return x.id === etat.T; })[0].T;
+        resumer();
         S.cond = { eau: etat.eau, T: t, lumiere: etat.lumiere, couvert: etat.couvert }; rendu.cond = (etat.couvert && etat.eau === 'humide') ? 0.8 : (etat.couvert ? 0.35 : 0); etat.sale = true;
       }
       // on ne dessine qu'avec la photo du support et les textures en place : la toile reste telle quelle le temps de quelques images

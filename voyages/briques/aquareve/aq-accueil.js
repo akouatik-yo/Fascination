@@ -75,7 +75,7 @@ const marksSVG={
 }
 const ico=k=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+marksSVG[k]+'"/></svg>'
 function stopCountdown(){clearInterval(autoClock);clearTimeout(autoStart);$('countdown').hidden=true}
-function startCountdown(){stopCountdown();let n=15;const dire=()=>{$('countdown').innerHTML='<i style="--reste:'+(n/15)+'"></i><span>Le carnet se feuillette tout seul dans <b>'+n+' s</b></span><u>Rester ici</u>'};dire();$('countdown').hidden=false;autoClock=setInterval(()=>{if(document.hidden)return;if(--n<=0){stopCountdown();launch('isle',true)}else dire()},1000)}
+function startCountdown(){stopCountdown();let n=5;const dire=()=>{$('countdown').innerHTML='<i style="--reste:'+(n/5)+'"></i><span>Le carnet se feuillette tout seul dans <b>'+n+' s</b></span><u>Rester ici</u>'};dire();$('countdown').hidden=false;autoClock=setInterval(()=>{if(document.hidden)return;if(--n<=0){stopCountdown();launch('isle',true)}else dire()},1000)}
 function tab(i){
  stopCountdown()
  $('chapter').textContent=['Au fil de l’Isle','Les secrets de l’eau','La couleur en liberté','D’après le motif'][i]
@@ -218,7 +218,7 @@ function edition(){
  on('btn-hide',fold);on('btn-rinse',()=>{fold();syncDock()})
  on('btn-sound',syncDock);on('btn-dry',syncDock);on('btn-pause',syncDock)
  $('boite').addEventListener('input',syncDock)
- $('sheet').addEventListener('pointerdown',()=>{fold();$('tilt').classList.remove('expanded');$('c-panel').classList.remove('show');psyReplier(true)},true)
+ $('sheet').addEventListener('pointerdown',()=>{fold();if(matchMedia('(max-height:480px) and (orientation:landscape)').matches&&!$('boite').classList.contains('small')){$('boite').classList.add('small');$('shrink').innerHTML=ico('up')}$('tilt').classList.remove('expanded');$('c-panel').classList.remove('show');psyReplier(true)},true)
  for(let id of ['btn-studies','btn-atelier','versions','btn-psy','btn-carnet'])on(id,()=>{fold();$('tilt').classList.remove('expanded')})
  $('c-panel').prepend($('c-close-panel'));$('c-close-panel').textContent='×';$('c-close-panel').setAttribute('aria-label','Fermer')
  $('psy-panel').prepend($('psy-close'));$('psy-close').textContent='×';$('psy-close').setAttribute('aria-label','Fermer')

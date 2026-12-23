@@ -868,3 +868,19 @@ body.painting #motif-ref{opacity:.15;pointer-events:none}
 
 /* cibles tactiles d'au moins 40 px */
 #c-contemplate, #c-open-blank, #versions, #btn-hide, #toolPick, #btn-undo, #btn-pause, #btn-dry, #shrink, .tool, .seg button { min-height: 40px; min-width: 40px; }
+
+/* ---------- téléphone couché : le carnet tient en un écran, le décompte est posé sur la couverture (tablette et portrait inchangés) ---------- */
+@media (max-height:480px) and (orientation:landscape){
+ #c-cover{padding:6px 10px}
+ #c-cover #book{height:calc(100dvh - 14px);max-height:none;width:calc(100vw - 24px);max-width:none}
+ #c-cover #countdown{position:fixed;right:max(116px,12.5vw);top:12px;margin:0;z-index:3;width:max-content;max-width:31vw;min-height:40px;padding:4px 10px 6px;background:rgba(30,44,40,.9);font-size:12px}
+ #c-cover .foliohead h2{font-size:20px;margin:0}
+ #c-cover #contents{padding:6px 14px}
+ #c-cover #tabs{margin:4px 0}#c-cover #tabs button{min-height:36px;height:36px}
+ #c-cover #list{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;grid-auto-rows:max-content;align-content:start;overflow-y:auto;min-height:0;flex:1 1 0}
+ #c-cover #list button{min-width:0;height:auto;min-height:56px;padding:4px 0;gap:8px}
+ #c-cover #intro{font-size:12px;line-height:1.3;margin:2px 0}
+ #c-cover #list i{width:64px;height:46px;flex:none}
+ #c-cover #list button>svg{display:none}
+ #c-cover #list span{font-size:14px;line-height:1.15}#c-cover #list small{font-size:12px;line-height:1.2}
+}

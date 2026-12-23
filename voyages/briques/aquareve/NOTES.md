@@ -178,3 +178,5 @@ Mesuré hors ligne (`node banc/son.mjs`, 14 s, `OfflineAudioContext`) : Isle −
 - `aq-nuanceurs.js` : seulement `FS_PSY` ;
 - `aq-pigments.js` : `$`, `OneEuro`, port de perfect-freehand ; les godets viennent de `AQUARELLE.pigments`.
 Avant/après (banc déterministe, graine 777, `CAS=isle,heron,blue,fx0 node banc/run.mjs new <m|t> <dossier> pages`, puis `comparer.py`) : 4 pages peintes (Isle, Héron, Bleu, Prisme 0) à 6 s et 20 s, en 390×844 et 1280×800, soit 16 captures : **16 identiques au pixel**, empreintes du canvas identiques, 0 message console. Variable `CAS` : n'exécute que les pages listées. Les globales `VERT`, `FS_*`, `PIG_RAW`, `cssLin`, `hexLin` ne sont plus déclarées : aucun autre fichier ne les utilisait.
+
+Téléphone couché (`max-height:480px`, paysage) : carnet sur un écran (liste en deux colonnes), décompte posé dans l'en-tête, couleurs repliées dès qu'on touche la feuille (chevron pour les rouvrir). Décompte avant le peintre : 5 s (au lieu de 15), « Rester ici » l'annule.

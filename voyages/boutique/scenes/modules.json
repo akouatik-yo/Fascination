@@ -247,5 +247,11 @@
   "nom": "Les Îles de la casserole",
   "chemin": "iles",
   "entree": "plongee"
+ },
+ {
+  "id": "sirop",
+  "nom": "La Lettre dans le sirop",
+  "chemin": "sirop",
+  "entree": "plongee"
  }
 ]

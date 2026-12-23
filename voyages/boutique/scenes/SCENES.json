@@ -15555,6 +15555,12 @@
    "nom": "Les Îles de la casserole",
    "diorama": false
   },
+  "sirop": {
+   "ouvre": "sirop",
+   "lieu": "labo",
+   "nom": "La Lettre dans le sirop",
+   "diorama": false
+  },
   "chaos": {
    "ouvre": "chaos",
    "lieu": "grande-salle",

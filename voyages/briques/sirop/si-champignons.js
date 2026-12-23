@@ -29,7 +29,7 @@ void enc(vec2 s, out vec4 a, out vec4 b){
       encore: { nom: 'Deux fois le jardin', phrase: 'Les deux cuves sont instables : deux jardins cousins.', sens: [1, 1], encres: 'violet', visc: 0.18 },
       sepia: { nom: 'À l’encre brune', phrase: 'Les jumelles, sans couleur.', sens: [1, -1], encres: 'sepia', visc: 0.26 }
     };
-    function regler(F, G, q) { Q = q; F.pese = true; F.relire = Q.pas > 0.03 ? 3 : 6; F.jacobien = 0; F.glisse = true; F.coupe = Q.cloison; F.frein = 0.04; F.voile = 0.5; F.voileTemps = 0.5; lois(F); }
+    function regler(F, G, q) { Q = q; F.pese = true; F.relire = Q.pas > 0.03 ? 3 : 6; F.jacobien = 0; F.plein = true; F.coupe = Q.cloison; F.frein = 0.04; F.voile = 0.5; F.voileTemps = 0.5; lois(F); }
     function partir(F) {
       const c = Q.cloison, d = DEPARTS[R.depart]; sens = vers = 1; depuis = 0; tours = 0; lois(F);
       // la paroi entre les deux cuves, vraie pour le calcul ; l'image la remplace par le verre et l'intervalle
@@ -39,7 +39,7 @@ void enc(vec2 s, out vec4 a, out vec4 b){
       chauffe = Math.round(1.1 / Q.pas);
     }
     Q = SI.bassin.creer({
-      hote, ctx, id: 'champignons', bac: true, cases: 66000, bords: [0, 0, 0, 0], adherent: false, regler, partir,
+      hote, ctx, id: 'champignons', bac: true, cases: 56000, bords: [0, 0, 0, 0], adherent: true, regler, partir,
       cloison: (l, h) => (l > h * 1.05 ? [0, 40] : [1, 66]), vortEchelle: () => 8,
       avancer(F, dt) {
         depuis += dt;
@@ -58,7 +58,7 @@ void enc(vec2 s, out vec4 a, out vec4 b){
       long(x, y) { if (ctx.expliquer) ctx.expliquer('Les deux cuves ont la même encre et la même frontière. Dans l’une, le dessus est plus lourd que le dessous. Retourne-les pour échanger leurs rôles.', x, y); }
     });
     const inst = Object.assign(Q.base(R, (c, v, F) => { if (c === 'encres') Q.recommencer(); else lois(F); }), {
-      image(t, dt) { if (neuve) { neuve = false; Q.recommencer(); } if (chauffe && Q.F) for (; chauffe > 0; chauffe--) Q.un(Q.pas); Q.avancer(dt); Q.dessiner(t); },
+      image(t, dt) { if (neuve) { neuve = false; Q.recommencer(); } if (chauffe > 0 && Q.F && !Q.enPause()) for (let i = Math.min(8, chauffe); i > 0; i--, chauffe--) Q.un(Q.pas); if (!(chauffe > 0)) Q.avancer(dt); Q.dessiner(t); },
       reglages: () => [
         Q.regard(),
         { cle: 'encres', nom: 'Encres', type: 'choix', valeur: R.encres, options: [{ id: 'violet', nom: 'Violet et or' }, { id: 'sepia', nom: 'Sépia' }], groupe: 'matiere' },
@@ -71,14 +71,13 @@ void enc(vec2 s, out vec4 a, out vec4 b){
       appliquer(id) { const d = DEPARTS[id]; if (!d) return; Object.assign(R, { depart: id, encres: d.encres, viscosite: d.visc, penche: 0 }); Q.recommencer(); ctx.emettre('neuf'); },
       remettre() { inst.appliquer(R.depart); },
       outils: () => [['main', 'Main', 'main'], ['retourner', 'Retourner', 'retourner'], ['sonde', 'Perle', 'perle']].map(([id, nom, i]) => ({ id, nom, icone: Q.icones[i], actif: outil === id })),
-      outil(id) { if (id === 'retourner') { vers = -vers; depuis = -20; ctx.emettre('action'); } else outil = id; ctx.emettre('reglages'); },
+      outil(id) { if (id === 'retourner') { Q.marquer(); vers = -vers; depuis = -20; ctx.emettre('action'); } else outil = id; ctx.emettre('reglages'); },
       preparer() { while (chauffe > 0) { Q.un(Q.pas); chauffe--; } }, vivre(dt) { inst.preparer(); Q.vivre(dt); }, jouer: Q.jouer,
       titre: () => 'Champignons d’encre, ' + DEPARTS[R.depart].nom.toLowerCase(),
       etat: () => Object.assign(Q.etat(), { r: Object.assign({}, R), graine, sens: vers, cloison: Q.cloison }),
       restaurer(e) {
         if (!e) return; if (e.r) Object.assign(R, e.r); if (e.graine) graine = e.graine; Q.recommencer();
-        // une planche prise dans l'autre orientation d'écran : on repart de la même frontière, les cuves n'ont plus la même place
-        if (e.cloison && e.cloison[0] !== Q.cloison[0]) return;
+        Q.adopter(e.grille, e.cloison);      // une planche prise écran tourné retrouve ses cuves telles qu'elles étaient
         const mur = Q.F.formes; if (Q.restaurer(e)) { chauffe = 0; Q.F.formes = mur; Q.F.solides(); sens = vers = e.sens || 1; lois(Q.F); }
       },
       detruire() { gestes.retirer(); Q.detruire(); }

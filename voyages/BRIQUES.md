@@ -569,3 +569,10 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Érosion et plaque** (`il-plaque.js`, `il-temps-ages.js`) : âges et altitudes calés sur Hawaï.
 - **Convection** (`il-convection*.js`) : la même physique pour la casserole, les cellules et le manteau.
 - **Passages de matière** (`il-spectacle.js`) : lave, vapeur, écume entre deux scènes, sans coupure. Reprise : spectacles, portes de la boutique.
+
+## La Lettre dans le sirop (`briques/sirop/`, 23/12/2026)
+- La lettre qui se défait et revient, deux lettres, quatre cuves (sillage, rivières, champignons, aquarium), presse et petit livre ; « Le grand spectacle des encres », 10 min.
+- **Eau en direct** (`si-fluide*.js`) : fluide 2D avec obstacles posés ou dessinés, encres soustractives très fines, nacre ; paliers de qualité, un pas pour deux images. Reprise : toute eau vue à plat, fumées, marbrures.
+- **État compressé fidèle** (`si-fluide-codec.js`) : une cuve entière en 0,5 Mo environ, encre à moins de 5 % d'écart. Reprise : carnets et coffre.
+- **Écoulement réversible** (`si-taylor.js`, `si-lettre.js`) et **tracés de calligraphie** (`si-plume*.js`).
+- **Presse et monotype** (`si-presse*.js`, `si-livre.js`) : l'image devient une feuille qu'on lève et qu'on range. Reprise : photo des autres modules.

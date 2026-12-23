@@ -179,7 +179,10 @@ void main(){
       // portrait : le courant descend l'écran ; s (le long) = 1 - v, t (en travers) = u : même sens de rotation des tourbillons
       G.axes = g.port ? [0, -1, 1, 0] : [1, 0, 0, 1];
       const n = F ? F.n : g.n, m = F ? F.m : g.m, vis = m * g.asp / n, ma = o.marge || [0, 0], a = (1 - vis) * (ma[0] / ((ma[0] + ma[1]) || 1));
-      if (o.bac) { const z = zone(); G.zone = z; G.base = [-z.x / z.w, -(H - z.y - z.h) / z.h, L / z.w, H / z.h]; }
+      if (o.bac) {   // le bac garde ses proportions : écran tourné, il rapetisse au lieu de s'étirer
+        let z = zone(); const r = n / m; let w = z.w, h = z.h; if (w / h > r) w = h * r; else h = w / r;
+        z = { x: z.x + (z.w - w) / 2, y: z.y + (z.h - h) / 2, w, h }; G.zone = z; G.base = [-z.x / z.w, -(H - z.y - z.h) / z.h, L / z.w, H / z.h];
+      }
       else if (!o.orientee) { G.base = m * g.asp <= n ? [(1 - vis) / 2, 0, vis, 1] : [0, 0, 1, n / g.asp / m]; }
       else if (vis <= 1) G.base = g.port ? [0, 1 - a - vis, 1, vis] : [a, 0, vis, 1];
       else G.base = g.port ? [(1 - 1 / vis) / 2, 0, 1 / vis, 1] : [0, (1 - 1 / vis) / 2, 1, 1 / vis];
@@ -199,13 +202,22 @@ void main(){
     Q.vecteur = function (dx, dy) { const c = cadre(), a = G.axes, u = dx / L * c[2], v = -dy / H * c[3]; return [(a[0] * u + a[1] * v) * F.n, (a[2] * u + a[3] * v) * F.m]; };
 
     let clo = [0, 0], niveauFait = '';
-    function neuf(g) {
+    function neuf(g, cloison) {
       Kna = null; const p = palier(); niveauFait = p; Q.pas = p.pas; Q.unite = Math.min(g.n, g.m) / 160;
       const f = SI.fluide.creer(C, { n: g.n, m: g.m, encre: p.fin, bords: o.bords, adherent: o.adherent, cycles: o.cycles });
-      f.voileFin = p.voile; f.fond = p.fond; const c = o.cloison && o.cloison(zone().w, zone().h); clo = c ? [c[0], c[1] / (c[0] ? zone().h : zone().w)] : [0, 0]; Q.cloison = clo;
+      f.voileFin = p.voile; f.fond = p.fond; const c = cloison || (o.cloison && o.cloison(zone().w, zone().h)); clo = cloison ? c : c ? [c[0], c[1] / (c[0] ? zone().h : zone().w)] : [0, 0]; Q.cloison = clo;
       return f;
     }
-    function monter() { Q.oterSonde(); if (F) F.detruire(); F = neuf(geometrie()); cadrer(); o.regler(F, G, Q); o.partir(F, G, Q); reste = 0; sale = true; }
+    function monter(g, cloison) { Q.oterSonde(); if (F) F.detruire(); F = neuf(g || geometrie(), cloison); cadrer(); o.regler(F, G, Q); o.partir(F, G, Q); reste = 0; sale = true; }
+    /* ce que la personne a fait dans un bac ne s'efface pas quand l'écran tourne */
+    let touche = false, prevenu = false;
+    Q.marquer = () => { touche = true; };
+    /* rouvrir un état pris sur un bac d'une autre forme (écran tourné) : on refait ce bac-là */
+    Q.adopter = (grille, cloison) => {
+      if (!o.bac || !F || !grille) return;
+      if (Math.abs((grille[0] / grille[1]) / (F.n / F.m) - 1) > 0.03 || (cloison && Q.cloison && cloison[0] !== Q.cloison[0])) monter({ n: grille[0], m: grille[1] }, cloison);
+      touche = true;
+    };
     /* autre grille, même histoire : vitesses, encres et solides passent d'un solveur à l'autre sur la carte graphique */
     function migrer(g) {
       const A = F, rx = g.n / A.n, ry = g.m / A.m; F = neuf(g);
@@ -214,7 +226,7 @@ void main(){
       cadrer(); o.regler(F, G, Q); F.solides(); F.reprendre(A); if (o.migre) o.migre(F, rx, ry); if (perle) { perle.x *= rx; perle.y *= ry; }
       A.detruire(); sale = true;
     }
-    Q.recommencer = () => { if (L) monter(); };
+    Q.recommencer = () => { touche = prevenu = false; if (L) monter(); };
     Q.sale = () => { sale = true; };
     const oterEcoute = ctx.qualite && ctx.qualite.ecouter ? ctx.qualite.ecouter(() => { if (!F || perdu) return; if (L) { const t = toile.tailler(L, H, dpr, ctx.qualite.echelle); G.l = t.w; G.h = t.h; G.k = t.k; } if (palier() !== niveauFait) migrer(geometrie()); sale = true; }) : null;
 
@@ -223,7 +235,13 @@ void main(){
       L = Math.max(1, l); H = Math.max(1, h); dpr = d || 1;
       const t = toile.tailler(L, H, dpr, ctx.qualite ? ctx.qualite.echelle : 1); G.l = t.w; G.h = t.h; G.k = t.k;
       if (!F) monter();
-      else { const g = geometrie(); if ((g.n !== F.n || g.m !== F.m) && !(o.orientee && Math.abs(avant - g.asp) < 0.02)) { if (o.cloison) monter(); else migrer(g); } else cadrer(); }
+      else {
+        const g = geometrie(), autre = g.n !== F.n || g.m !== F.m;
+        if (o.bac) {
+          if (autre && !touche) monter();
+          else { cadrer(); if (autre && !prevenu) { prevenu = true; ctx.toast('La cuve garde sa forme : rien n’est effacé.'); } }
+        } else if (autre && !(o.orientee && Math.abs(avant - g.asp) < 0.02)) migrer(g); else cadrer();
+      }
       Q.borner(); sale = true;
     };
 
@@ -310,7 +328,7 @@ void main(){
 
     /* champ : concentrations, vitesses, tourbillons, solides, vus de l'écran (origine en haut à gauche) */
     Q.champ = function (op) {
-      const l = Math.max(16, Math.round((op && op.largeur) || 512)), h = Math.max(16, Math.round(l * H / L)), b = G.base, a = G.axes;
+      const l = Math.max(16, Math.round((op && op.largeur) || 512)), h = Math.max(16, Math.round(o.bac ? l * F.m / F.n : l * H / L)), b = o.bac ? [0, 0, 1, 1] : G.base, a = G.axes;
       const e = F.montrer(l, h, b, a), n = l * h, c = new Float32Array(n * 5), vit = new Float32Array(n * 2), vort = new Float32Array(n), solide = new Uint8Array(n), A = new Float32Array(n * 4), B = new Float32Array(n * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, e.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, A);
       gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, B); gl.readBuffer(gl.COLOR_ATTACHMENT0);
@@ -358,12 +376,12 @@ void main(){
       if (F.doigts.length < 10) F.doigts.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], vx: v[0] * 45 * e, vy: v[1] * 45 * e, r: r || 8 * Q.unite, k: k || 0.55 });
     };
     Q.jouer = function (a) {
-      if (!F || !a) return; const p = Q.versCases((a.x || 0) * L, (a.y || 0) * H);
+      if (!F || !a) return; touche = true; const p = Q.versCases((a.x || 0) * L, (a.y || 0) * H);
       if (a.type === 'remuer') { const v = Q.vecteur(a.dx * L, a.dy * H); F.doigts.push({ x0: p[0], y0: p[1], x1: p[0] + v[0], y1: p[1] + v[1], vx: v[0] * 20, vy: v[1] * 20, r: 8 * Q.unite, k: 0.5 }); }
       else if (a.type === 'perturber') F.doigts.push({ x0: p[0], y0: p[1], x1: p[0] + 0.1, y1: p[1], vx: 0, vy: 110 * Q.unite * (a.force || 1), r: 9 * Q.unite, k: 0.7 });
     };
     Q.icones = ICONES;
-    Q.detruire = function () { if (oterEcoute) oterEcoute(); document.removeEventListener('visibilitychange', cacher); Q.oterSonde(); if (F) F.detruire(); if (encres) encres.detruire(); const x = gl.getExtension('WEBGL_lose_context'); if (x && !perdu) x.loseContext(); canvas.remove(); };
+    Q.detruire = function () { if (oterEcoute) oterEcoute(); document.removeEventListener('visibilitychange', cacher); Q.oterSonde(); if (F) F.detruire(); if (encres) encres.detruire(); const x = gl.getExtension('WEBGL_lose_context'); if (C.garde && C.garde.detruire) C.garde.detruire(); if (x && !perdu) x.loseContext(); canvas.remove(); };
     /* Android reprend le contexte quand l'application passe derrière : on garde l'état au moment où l'écran se cache */
     cacher = () => { if (document.hidden && F && !perdu && F.pasFaits) garde = Q.etat(); }; document.addEventListener('visibilitychange', cacher);
     return Q;
@@ -390,12 +408,13 @@ void main(){
     const bas = (e) => {
       if (e.target.closest && e.target.closest('button,input,a')) return;
       try { hote.setPointerCapture(e.pointerId); } catch (x) { /* pointeur simulé */ }
-      const [x, y] = pos(e); pts.set(e.pointerId, { x, y, x0: x, y0: y, t: performance.now(), bouge: false });
+      const [x, y] = pos(e); pts.set(e.pointerId, { x, y, x0: x, y0: y, t: e.timeStamp, bouge: false });
+      if (Q.marquer) Q.marquer();
       if (pts.size === 2) {
         finLong(); for (const id of pts.keys()) if (id !== e.pointerId) g.annuler && g.annuler(id);
         const [a, b] = [...pts.values()]; pince = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
       } else if (pts.size === 1) {
-        g.debut(e.pointerId, x, y); long = setTimeout(() => { const p = pts.get(e.pointerId); if (p && !p.bouge && g.long) g.long(p.x, p.y); }, 620);
+        g.debut(e.pointerId, x, y); long = setTimeout(() => requestAnimationFrame(() => setTimeout(() => { const p = pts.get(e.pointerId); if (p && !p.bouge && g.long) g.long(p.x, p.y); }, 0)), 620);
       }
     };
     const mvt = (e) => {

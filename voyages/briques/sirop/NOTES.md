@@ -1,24 +1,41 @@
 # La Lettre dans le sirop : notes
 
-Contrat entre les fichiers : `CONTRAT.md`. Crédits : `LICENCES.txt`.
+Contrat entre les fichiers : `CONTRAT.md`. Crédits : `LICENCES.txt` (et `LICENCE-Ballet-OFL.txt`).
 
 ## Ouvrir, assembler, contrôler
-- `banc-<id>.html` : un banc seul ; `index.html` : le tout (`node construire.mjs`, qui écrit aussi `sirop-autonome.html`).
-- Les images ne passent pas dans WebGL depuis un fichier local : ouvrir `sirop-autonome.html`, ou servir `voyages/briques/`.
-- `node banc.mjs <dossier> [--taille 1280x800] [--autonome]` : parcours de la coquille, de la presse et du livre.
+- `node construire.mjs` écrit `index.html` et `sirop-autonome.html` (un seul fichier, environ 1,9 Mo, aucune requête réseau).
+  Il refuse : fichier absent, syntaxe, référence réseau, prénom ou nom d'outil, image inutilisée, deux fichiers posant le même `SI.x`.
+- `banc-<id>.html` : un banc seul. Les images ne passent pas dans WebGL depuis un fichier local : ouvrir la page autonome, ou servir `voyages/briques/`.
+- `node banc.mjs <dossier> [--autonome]` : parcours de la coquille, de la presse et du livre.
+- `node verif-fluide.mjs` (solveur) ; `node verif-fluide.mjs etats` (chaque cuve rouverte sur une instance neuve, puis eau vivante,
+  une dizaine de minutes en rendu logiciel) ; `node verif-taylor.mjs` (les deux cylindres) ;
+  `node voyages/outils/commun/verif-doigt.cjs <chemin de sirop-autonome.html>`.
 
-## Coquille, presse, livre, son (agent C)
-- `si-noyau.js` globale, encres, lumières, états, `ctx`, banc seul. `si-interface.js` coquille (`SI.demarrer`), bouchons.
-- `si-presse.js`, `si-presse-gl.js` : technique choisie avant de poser ; la cuve est lue à l'image suivante puis la page
-  s'imprime en 6 bandes pendant que la feuille repose. Une fois retournée : Retoucher (tourner, miroir, image, force),
-  Garder, Une autre (et Superposer après être revenu à un instant). Toucher une volute rouvre la cuve ; appui long : loupe.
-- `si-essai.js` champ d'essai de la presse (allée de Kármán analytique) : sert sans cuve. Ce n'est pas un solveur.
-- `si-livre.js` le petit livre (reliure de toile, pages tournées au doigt, réouverture, différences ou volet ; `coffre`,
-  36 planches au plus, état compressé). `si-son.js` le son, muet au départ.
+## Fichiers
+- `si-noyau.js`, `si-interface.js` (coquille), `si-spectacle.js`, `si-son.js`, `si-livre.js`, `si-presse*.js`, `si-essai.js`.
+- La lettre : `si-taylor.js`, `si-cuve.js`, `si-lettre.js`, `si-deuxlettres.js`, `si-plume*.js`, `si-verre*.js`, `si-encres.js`.
+- Les cuves : `si-fluide*.js`, `si-sillage.js`, `si-rivieres.js`, `si-champignons.js`, `si-aquarium.js`.
 
-## Reste à faire
-Deux vents et passages sur les vraies cuves (quand le solveur est fini), Deux lettres (A), le spectacle.
+## Le grand spectacle des encres (10 min)
+Lettre (1 min 58), galet (1 min 38, avec une courte respiration nacrée), deux rivières (1 min 30), champignons (1 min 32),
+bouquet (1 min 44), presse et loupe (44 s), lettre retrouvée (54 s). Il a ses propres cuves : les dessins de la personne ne sont pas
+touchés. Il suit l'horloge ; toucher l'eau ne l'arrête pas ; « Légendes » et « Quitter » apparaissent au toucher. Fondus entre les actes ;
+quand la manivelle s'arrête, elle respire et la caméra s'approche : aucun plan fixe.
+
+## Choix à connaître
+- Un bac (aquarium, champignons) touché garde ses proportions quand l'écran tourne (il rapetisse, et le dit) ; non touché, il est refait.
+- La presse ne calcule l'état d'une cuve (jusqu'à plusieurs secondes en rendu logiciel) qu'au moment de « Garder », après l'avoir annoncé.
+- Deux lettres : la loupe et le couplage ne sont plus dans la barre (deux doigts ; réglage). En écran bas, la lumière est dans « Plus ».
+- État des champignons : vitesses gardées à demi-finesse ; écart à la réouverture 5,8 % (seuil de `verif-fluide etats` : 8 % pour eux,
+  3 % pour les autres ; encre : 5 % pour tous).
 
 ## Limites
-- Essayé seulement en rendu logiciel : aucune mesure sur tablette ; le son n'a jamais été écouté (crêtes mesurées hors ligne).
-- La marge d'une planche se règle dans les réglages de la presse (banc seul) : la coquille ne les montre pas.
+- Essayé seulement en rendu logiciel : rien de mesuré sur tablette ni sur téléphone ; le son n'a jamais été écouté.
+- Perte de contexte non rejouée depuis l'assemblage.
+- La première ouverture d'une cuve bloque le temps de compiler et de remplir (la coquille le dit avant).
+- La marge d'une planche se règle dans les réglages du banc `presse` seul.
+
+## Entrée de boutique (note manuscrite, à reporter)
+« Écris un mot dans le sirop, tourne la manivelle jusqu'à ne plus rien lire, puis reviens en arrière : il est toujours là.
+À côté, des cuves où un galet, deux courants ou une seule goutte dessinent tout seuls. Quand une volute te plaît, pose une feuille
+dessus et garde-la dans ton petit livre. »

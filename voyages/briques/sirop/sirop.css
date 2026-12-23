@@ -114,3 +114,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f3efe6;color:#2a211a;
 .si-choix-planches{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;width:100%}
 .si-choix-planches button{font:inherit;color:inherit;background:rgba(255,255,255,.55);border:1px solid rgba(60,42,24,.25);border-radius:10px;padding:8px;cursor:pointer}
 .si-choix-planches img{width:100%;height:170px;object-fit:contain}
+
+/* ── le grand spectacle ── */
+.si-spectacle{position:fixed;inset:0;z-index:25;overflow:hidden;background:#f3efe6;transition:opacity 1.4s ease}
+.si-spec-scene{position:absolute;inset:0}
+.si-spec-hote{position:absolute;inset:0}
+.si-spec-presse{pointer-events:none}
+.si-spec-presse .si-presse-bas,.si-spec-presse .si-presse-dit{display:none}
+.si-spec-voile{position:absolute;inset:0;z-index:3;background:#f6f0e2;opacity:0;pointer-events:none}
+.si-legende{position:absolute;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));z-index:4;width:max-content;max-width:min(92%,560px);padding:10px 20px;border-radius:999px;background:rgba(40,23,12,.82);color:#f8efdc;font:italic 16px/1.4 var(--v-serif,Georgia,serif);text-align:center;pointer-events:none;opacity:0;transition:opacity .9s ease}
+.si-legende.vue{opacity:1}
+.si-spec-commandes{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));z-index:5;display:flex;gap:6px}
+.si-spec-commandes[hidden]{display:none}
+.si-spec-commandes .si-puce{background:rgba(40,23,12,.86);color:#f8efdc;border-color:rgba(233,183,102,.4)}
+.ecrin.si-en-spectacle{display:none}
+/* écran bas (paysage) : une seule rangée de commandes */
+@media (max-height:499px){.si-bas{flex-direction:row;justify-content:center;gap:10px;bottom:calc(var(--e-bas) + 66px)}.si-bas[hidden]{display:none}.si-bas .si-outils{flex-wrap:nowrap}}

@@ -65,6 +65,13 @@ float forme(int k, vec2 p){
   return dx > 0. ? length(vec2(dx, max(abs(q.y) - .35, 0.))) : (dy > 0. ? dy * .92 : max(dy, -40.));
 }
 `;
+  /* le poids des encres entre au moment de la pression, dans la divergence et dans la correction : au repos les deux
+     s'annulent exactement, paroi ou pas (ajouté plus tôt, le frottement des parois en mangeait une part et créait un courant) */
+  const POIDS = `
+uniform sampler2D uRho; uniform vec2 uG0;
+float rh(ivec2 e){ e.x = uPer > .5 ? (e.x + N.x) % N.x : clamp(e.x, 0, N.x - 1); return texelFetch(uRho, ivec2(e.x, clamp(e.y, 0, N.y - 1)), 0).x; }
+vec2 poids(ivec2 tu, ivec2 tv){ if (uG0.x == 0. && uG0.y == 0.) return vec2(0.); return .5 * uG0 * vec2(rh(tu) + rh(tu - ivec2(1, 0)), rh(tv) + rh(tv - ivec2(0, 1))); }
+`;
   const FS = {
     /* distance aux solides, à la finesse de l'encre ; les murs dessinés s'ajoutent ensuite par minimum */
     phi: TETE + FORMES + `out vec4 o;
@@ -129,18 +136,15 @@ void main(){
   o = vec4(lu(qu, 0), lu(qv, 1), 0., 1.);
 }`,
     /* forces : poids des encres, doigts, frottement du verre ; viscosité explicite quand elle est faible */
-    forces: TETE + `uniform sampler2D uVel, uS, uRho; uniform vec2 uG0; uniform float uDt, uNu, uFrein, uAdh, uBruit; uniform int uND; uniform vec4 uDa[10]; uniform vec4 uDb[10]; uniform vec4 uEntree; uniform vec3 uEponge; uniform float uGlisse; out vec4 o;
+    forces: TETE + `uniform sampler2D uVel, uS; uniform float uDt, uNu, uFrein, uAdh, uBruit; uniform int uND; uniform vec4 uDa[10]; uniform vec4 uDb[10]; uniform vec4 uEntree; uniform vec3 uEponge; out vec4 o;
 ivec2 pr(ivec2 e, int c){ ivec2 l = c == 0 ? ivec2(N.x, N.y - 1) : ivec2(N.x - 1, N.y); return ivec2(uPer > .5 ? (e.x + 2 * N.x) % N.x : clamp(e.x, 0, l.x), clamp(e.y, 0, l.y)); }
 float V(ivec2 e, int c){ return texelFetch(uVel, pr(e, c), 0)[c]; }
 float lap(ivec2 t, int c, float m){
   float h = V(t + ivec2(0, 1), c), b = V(t - ivec2(0, 1), c), d = V(t + ivec2(1, 0), c), g = V(t - ivec2(1, 0), c);
   if (c == 0){ if (t.y == 0) b = m * uAdh; if (t.y >= N.y - 1) h = m * uAdh; }
   else if (uPer < .5){ if (t.x == 0) g = m * uAdh; if (t.x >= N.x - 1) d = m * uAdh; }
-  if (uGlisse > .5){   // solides glissants : une face prise dans le solide ne freine pas sa voisine
-    if (texelFetch(uS, t + ivec2(0, 1), 0)[c] < .05) h = m; if (texelFetch(uS, max(t - ivec2(0, 1), ivec2(0)), 0)[c] < .05) b = m; if (texelFetch(uS, min(t + ivec2(1, 0), N), 0)[c] < .05) d = m; if (texelFetch(uS, max(t - ivec2(1, 0), ivec2(0)), 0)[c] < .05) g = m; }
   return h + b + d + g - 4. * m;
 }
-float R(ivec2 e){ e.x = uPer > .5 ? (e.x + N.x) % N.x : clamp(e.x, 0, N.x - 1); return texelFetch(uRho, ivec2(e.x, clamp(e.y, 0, N.y - 1)), 0).x; }
 void main(){
   ivec2 t = ivec2(gl_FragCoord.xy), tu = ivec2(t.x, min(t.y, N.y - 1)), tv = ivec2(uPer > .5 ? t.x : min(t.x, N.x - 1), t.y);
   vec4 S = texelFetch(uS, t, 0); vec2 v = texelFetch(uVel, t, 0).xy;
@@ -156,8 +160,6 @@ void main(){
   if (uEponge.y > 0.){ vec2 w = 1. - exp(-uDt * uEponge.y * smoothstep(vec2(uEponge.x), vec2(1.), vec2(pu.x, pv.x) / uN.x)); v = mix(v, vec2(uEntree.x + uEntree.y * tanh((pu.y / uN.y - uEntree.z) / (uEntree.w * 3.)), 0.), w); if (t.x == N.x) v.x = max(v.x, 0.); }
   vec2 ch = vec2(1.) - smoothstep(vec2(.15), vec2(.75), S.xy);
   v = mix(v, S.zw, ch);
-  // le poids vient après la paroi : au repos, la pression l'équilibre exactement, même dans une case à moitié bouchée
-  v += uDt * uG0 * vec2(.5 * (R(tu) + R(tu - ivec2(1, 0))), .5 * (R(tv) + R(tv - ivec2(0, 1))));
   o = vec4(v, 0., 1.);
 }`,
     /* viscosité forte : implicite, quelques tours de Jacobi */
@@ -170,8 +172,8 @@ float som(ivec2 t, int c){ float m = V(t, c), h = V(t + ivec2(0, 1), c), b = V(t
 void main(){ ivec2 t = ivec2(gl_FragCoord.xy), tu = ivec2(t.x, min(t.y, N.y - 1)), tv = ivec2(uPer > .5 ? t.x : min(t.x, N.x - 1), t.y);
   vec4 S = texelFetch(uS, t, 0); vec2 v = (texelFetch(uB0, t, 0).xy + uAl * vec2(som(tu, 0), som(tv, 1))) / (1. + 4. * uAl);
   o = vec4(mix(v, S.zw, vec2(1.) - smoothstep(vec2(.15), vec2(.75), S.xy)), 0., 1.); }`,
-    div: TETE + `uniform sampler2D uVel, uS; out vec4 o;
-vec2 F(ivec2 t){ vec4 S = texelFetch(uS, t, 0); return mix(S.zw, texelFetch(uVel, t, 0).xy, min(S.xy, 1.)); }
+    div: TETE + POIDS + `uniform sampler2D uVel, uS; out vec4 o;
+vec2 F(ivec2 t){ vec4 S = texelFetch(uS, t, 0); return mix(S.zw, texelFetch(uVel, t, 0).xy + poids(t, t), min(S.xy, 1.)); }
 void main(){ ivec2 t = ivec2(gl_FragCoord.xy); vec2 a = F(t);
   int xd = uPer > .5 ? (t.x + 1) % N.x : t.x + 1;
   o = vec4(F(ivec2(xd, t.y)).x - a.x + F(t + ivec2(0, 1)).y - a.y, 0., 0., 1.); }`,
@@ -185,6 +187,7 @@ void main(){ ivec2 t = ivec2(gl_FragCoord.xy); float c = uZero > .5 ? 0. : texel
     else { float s = 0.; if (uZero < .5) s = A.x * P(t - ivec2(1, 0)) + A.y * P(t - ivec2(0, 1)) + texelFetch(uA, t + ivec2(1, 0), 0).x * P(t + ivec2(1, 0)) + texelFetch(uA, t + ivec2(0, 1), 0).y * P(t + ivec2(0, 1));
       c = mix(c, (s - texelFetch(uB0, t, 0).x) / A.z, uSor); }
   }
+  if (!(abs(c) < 1e6)) c = 0.;
   o = vec4(c, 0., 0., 1.); }`,
     residu: TETE + `uniform sampler2D uP, uB0, uA; out vec4 o;   // uN : grille fine ; la cible est la grille grossière
 float P(ivec2 e){ if (uPer > .5) e.x = (e.x + N.x) % N.x; return e.x < 0 || e.y < 0 || e.x >= N.x || e.y >= N.y ? 0. : texelFetch(uP, e, 0).x; }
@@ -199,14 +202,17 @@ void main(){ ivec2 t = ivec2(gl_FragCoord.xy), g = t >> 1, s = ivec2((t.x & 1) *
       w += q; v += q * texelFetch(uQ, e, 0).x; }
     if (w > 0.) p += v / w; }
   o = vec4(p, 0., 0., 1.); }`,
-    gradient: TETE + `uniform sampler2D uVel, uS, uP; out vec4 o;
+    gradient: TETE + POIDS + `uniform sampler2D uVel, uS, uP; uniform float uMax; out vec4 o;
 float P(ivec2 e){ if (uPer > .5) e.x = (e.x + N.x) % N.x; return e.x < 0 || e.y < 0 || e.x >= N.x || e.y >= N.y ? 0. : texelFetch(uP, e, 0).x; }
 void main(){ ivec2 t = ivec2(gl_FragCoord.xy); 
   ivec2 tu = ivec2(t.x, min(t.y, N.y - 1)), tv = ivec2(uPer > .5 ? t.x : min(t.x, N.x - 1), t.y);
-  vec4 Su = texelFetch(uS, tu, 0), Sv = texelFetch(uS, tv, 0); vec2 v = vec2(texelFetch(uVel, tu, 0).x, texelFetch(uVel, tv, 0).y);
+  vec4 Su = texelFetch(uS, tu, 0), Sv = texelFetch(uS, tv, 0); vec2 v = vec2(texelFetch(uVel, tu, 0).x, texelFetch(uVel, tv, 0).y) + poids(tu, tv);
   float ku = Su.x > 1.5 ? 2. : 1., kv = Sv.y > 1.5 ? 2. : 1.;
   v.x = Su.x > 0. ? v.x - ku * (P(tu) - P(tu - ivec2(1, 0))) : Su.z;
   v.y = Sv.y > 0. ? v.y - kv * (P(tv) - P(tv - ivec2(0, 1))) : Sv.w;
+  // garde-fou : une vitesse folle est bornée, une valeur perdue repart de zéro ; la cuve ne meurt jamais
+  v = clamp(v, -uMax, uMax);
+  if (isnan(v.x) || isinf(v.x)) v.x = 0.; if (isnan(v.y) || isinf(v.y)) v.y = 0.;
   o = vec4(v, 0., 1.); }`,
     tourbillon: TETE + `uniform sampler2D uVel, uS; out vec4 o;
 void main(){ ivec2 t = ivec2(gl_FragCoord.xy); ivec2 g = t - ivec2(1, 0), b = t - ivec2(0, 1);
@@ -282,9 +288,10 @@ void main(){ vec2 t = floor(gl_FragCoord.xy), pu = vec2(t.x, min(t.y, uN.y - 1.)
   o = vec4((texture(uT, pu / uTT).r * 2. - 1.) * uEch, (texture(uT, pv / uTT).g * 2. - 1.) * uEch, 0., 1.); }`,
     /* l'encre en 8 bits, à pleine finesse : quatre encres par image */
     tasser: TETE + CARTE + `uniform vec4 uM0, uM1, uZ0, uZ1; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
-void main(){ vec2 q = provenance(vUv * uN) / uN * uTC; o0 = net(uC0, q) * uM0 + uZ0; o1 = net(uC1, q) * uM1 + uZ1; }`,
+void main(){ vec2 q = provenance(vUv * uN) / uN * uTC; vec4 b = net(uC1, q) * uM1 + uZ1;   // racine : les voiles pâles gardent leurs nuances ; la densité, signée, reste droite
+  o0 = sqrt(max(net(uC0, q) * uM0, 0.)); o1 = vec4(sqrt(max(b.x, 0.)), b.yzw); }`,
     detasser: TETE + CARTE + `uniform sampler2D uT0, uT1; uniform vec2 uTT; uniform vec4 uM0, uM1, uZ0, uZ1; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
-void main(){ vec2 q = vUv * uTT; bool un = all(lessThan(abs(uTT - uTC), vec2(.5))); o0 = ((un ? texture(uT0, vUv) : cub(uT0, q, uTT)) - uZ0) * uM0; o1 = ((un ? texture(uT1, vUv) : cub(uT1, q, uTT)) - uZ1) * uM1; }`,
+void main(){ vec2 q = vUv * uTT; bool un = all(lessThan(abs(uTT - uTC), vec2(.5))); vec4 a = max(un ? texture(uT0, vUv) : cub(uT0, q, uTT), 0.), b = un ? texture(uT1, vUv) : cub(uT1, q, uTT); o0 = a * a * uM0; b.x = max(b.x, 0.); o1 = vec4(b.x * b.x, b.yzw - uZ1.yzw) * uM1; }`,
     /* une autre grille reprend le mouvement là où il en est (qualité changée, écran tourné) */
     reprise: TETE + VIT + `uniform vec2 uNb; out vec4 o;   // uN : ancienne grille, uNb : nouvelle
 void main(){ vec2 t = floor(gl_FragCoord.xy), k = uNb / uN; vec2 pu = vec2(t.x, min(t.y, uNb.y - 1.) + .5), pv = vec2(min(t.x, uNb.x - 1.) + .5, t.y); o = vec4(vitesse(pu / k).x * k.x, vitesse(pv / k).y * k.y, 0., 1.); }`,
@@ -345,7 +352,7 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
     const F = {
       n, m, fin, C, bords, wE, hE,
       nu: 0.1, frein: 0, gravite: [0, 0], entree: 0, relire: o.relire || 10, cycles: o.cycles || 1, garde: 1, gardeD: 1, xRateau: 0,
-      fond: 4, jacobien: 1, fane: 0, voile: 0, voileTemps: 0.3, voileFin: 2, temps: 0, pasFaits: 0, formes: [], murs: [], polys: [], rayonMur: 1.6, doigts: [], pese: false,
+      vmax: 900, fond: 4, jacobien: 1, fane: 0, voile: 0, voileTemps: 0.3, voileFin: 2, temps: 0, pasFaits: 0, formes: [], murs: [], polys: [], rayonMur: 1.6, doigts: [], pese: false,
       get vitesse() { return vel.lire; }, get tourbillon() { return W; }, get phi() { return phi; }, get carte() { return D.lire; }, get reference() { return ref; }, get rho() { return rho; }
     };
     let depuis = 0, solidesSales = true;
@@ -400,18 +407,19 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
       passe('monte', L.P, { uN: [L.n, L.m], uP: L.P, uQ: G.P, uA: L.A, uAg: G.A });
       lisser(L, 1);
     }
-    F.projeter = function (fois) {
-      passe('div', niveaux[0].B, { uVel: vel, uS: S });
+    F.projeter = function (fois, dt) {
+      const g = F.pese && dt ? [F.gravite[0] * dt, F.gravite[1] * dt] : [0, 0];
+      passe('div', niveaux[0].B, { uVel: vel, uS: S, uRho: rho, uG0: g });
       for (let i = 0; i < (fois || F.cycles); i++) cycle(0);
-      passe('gradient', vel, { uVel: vel, uS: S, uP: niveaux[0].P });
+      passe('gradient', vel, { uVel: vel, uS: S, uP: niveaux[0].P, uRho: rho, uG0: g, uMax: F.vmax });
     };
 
     const uEncre = () => ({ uD: D, uC0: ref.t0, uC1: ref.t1, uTC: [wE, hE] });
     F.relireEncre = function () {
       if (solidesSales) poserSolides();
-      passe('encre', autre, Object.assign(uEncre(), { uPhi: phi, uRat: rateau, uCadre: [0, 0, 1, 1], uAxes: [1, 0, 0, 1], uRef: 1, uSur: 0, uAv: 0, uJac: F.jacobien, uVide: F.glisse ? 999 : 1.2, uXr: F.xRateau, uGarde: F.garde, uGardeD: F.gardeD }));
+      passe('encre', autre, Object.assign(uEncre(), { uPhi: phi, uRat: rateau, uCadre: [0, 0, 1, 1], uAxes: [1, 0, 0, 1], uRef: 1, uSur: 0, uAv: 0, uJac: F.jacobien, uVide: F.plein ? 999 : 1.2, uXr: F.xRateau, uGarde: F.garde, uGardeD: F.gardeD }));
       const x = ref; ref = autre; autre = x; vider(D); depuis = 0; F.garde = F.gardeD = 1;
-      if (!ferme) return;
+      if (!ferme || F.plein) return;   // (deux cuves dans une grille : rien à rendre de l'une à l'autre)
       /* cuve fermée : l'encre n'a nulle part où aller. Une fois par seconde, on pèse et on rend l'écart de calcul (quelques pour mille) */
       if (F.fane > 0) { const f = Math.exp(-(F.temps - vu) / F.fane); F.garde *= f; F.gardeD *= f; du *= f; dd *= f; } vu = F.temps;
       if (F.temps - pesee < 1 && F.temps >= pesee) return; pesee = F.temps;
@@ -436,13 +444,13 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
       const da = new Float32Array(40), db = new Float32Array(40), nd = Math.min(10, F.doigts.length);
       for (let i = 0; i < nd; i++) { const q = F.doigts[i]; da.set([q.x0, q.y0, q.x1, q.y1], i * 4); db.set([q.vx, q.vy, q.r, q.k == null ? 0.6 : q.k], i * 4); }
       const al = F.nu * dt, faible = al < 0.2, adh = o.adherent ? -1 : 1;
-      passe('forces', vel, { uVel: vel, uS: S, uRho: rho, uG0: F.pese ? F.gravite : [0, 0], uDt: dt, uEntree: entree(), uGlisse: F.glisse ? 1 : 0, uEponge: F.eponge || [1, 0, 0], uNu: faible ? F.nu : 0, uFrein: F.frein, uAdh: adh, uND: nd, uDa: da, uDb: db });
+      passe('forces', vel, { uVel: vel, uS: S, uDt: dt, uEntree: entree(), uEponge: F.eponge || [1, 0, 0], uNu: faible ? F.nu : 0, uFrein: F.frein, uAdh: adh, uND: nd, uDa: da, uDb: db });
       if (!faible) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, vel.lire.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, base.f); gl.blitFramebuffer(0, 0, n + 1, m + 1, 0, 0, n + 1, m + 1, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         const t = Math.min(16, 4 + Math.ceil(al * 4));
         for (let i = 0; i < t; i++) passe('visqueux', vel, { uX: vel, uB0: base, uS: S, uAl: al, uAdh: adh });
       }
-      F.projeter();
+      F.projeter(0, dt);
       F.doigts.length = 0;
       F.temps += dt; F.pasFaits++;
       if (++depuis >= F.relire) F.relireEncre();
@@ -486,7 +494,7 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
       if (solidesSales) poserSolides();
       passe('poser', vel, { uT: T, uTT: [k.l, k.h], uR: m / k.h, uEch: k.max * echelle, uCentre: centre || 0 }); C.liberer(T);
       for (const L of niveaux) vider(L.P);
-      passe('forces', vel, { uVel: vel, uS: S, uRho: rho, uG0: [0, 0], uEponge: [1, 0, 0], uDt: 0, uNu: 0, uFrein: 0, uAdh: 1, uND: 0 });
+      passe('forces', vel, { uVel: vel, uS: S, uEponge: [1, 0, 0], uDt: 0, uNu: 0, uFrein: 0, uAdh: 1, uND: 0 });
       F.projeter(5);
     };
     F.garderVitesse = function (r, echelle) {   // moyenne r × r, 8 bits
@@ -500,7 +508,7 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
     /* l'encre en petit : [A, B] deux tableaux RGBA (y vers le haut), et retour */
     F.garderEncre = function (l) {
       const h = Math.max(8, Math.round(l * m / n)), K = paire(l, h), A = new Float32Array(l * h * 4), B = new Float32Array(l * h * 4);
-      passe('encre', K, Object.assign(uEncre(), { uPhi: phi, uRat: rateau, uCadre: [0, 0, 1, 1], uAxes: [1, 0, 0, 1], uRef: 0, uXr: -1, uGarde: 1, uAv: 0, uSur: wE / l > 1.35 ? 1 : 0 }));
+      passe('encre', K, Object.assign(uEncre(), { uPhi: phi, uRat: rateau, uCadre: [0, 0, 1, 1], uAxes: [1, 0, 0, 1], uRef: 0, uXr: -1, uGarde: 1, uGardeD: 1, uAv: 0, uJac: 0, uVide: F.plein ? 999 : 1.2, uCoupe: F.coupe || [0, 0], uSur: wE / l > 1.35 ? 1 : 0 }));
       gl.bindFramebuffer(gl.FRAMEBUFFER, K.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, A); gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, B);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); jeter(K); return { l, h, A, B };
     };
@@ -512,8 +520,9 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
       passe('tasser', K, Object.assign(uEncre(), { uM0: ku.slice(0, 4), uM1: ku.slice(4), uZ0: zu.slice(0, 4), uZ1: zu.slice(4) }));
       const lots = [0, 1].map((i) => { if (!bornes.some((q) => (q.c >> 2) === i)) return null; const v = new Uint8Array(wE * hE * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, K.f); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.pixelStorei(gl.PACK_ALIGNMENT, 1); gl.readPixels(0, 0, wE, hE, gl.RGBA, gl.UNSIGNED_BYTE, v); return v; });
       gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(K.f); f8.forEach((t) => C.liberer(t));
-      const plans = bornes.map((q) => ({ v: lots[q.c >> 2], d: q.c & 3, s: 4, zero: q.z })); let pas = 5, o = SI.serrer(plans, wE, hE, pas);
-      while (o.length > place && pas < 60) { pas = Math.ceil(pas * Math.max(1.25, o.length / place)); o = SI.serrer(plans, wE, hE, pas); }
+      const plans = bornes.map((q) => ({ v: lots[q.c >> 2], d: q.c & 3, s: 4, zero: q.z })); let pas = 3, o = null;
+      for (let k = 0; k < 5; k++) { const p = SI.serrer(plans, wE, hE, pas, 5).length * 5 * 0.97; if (p <= place) break; pas = Math.min(60, Math.ceil(pas * Math.max(1.15, Math.pow(p / place, 1.25)))); }
+      while ((o = SI.serrer(plans, wE, hE, pas)).length > place * 1.08 && pas < 60) pas = Math.ceil(pas * 1.3);
       return { l: wE, h: hE, pas, bornes, o };
     };
     F.desserrerEncre = function (e) {
@@ -578,7 +587,7 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
       return [(u(0, 0) * (1 - fx) + u(1, 0) * fx), (w(0, 0) * (1 - fy) + w(0, 1) * fy), .5 * (w(1, 0) - w(-1, 0) + w(1, 1) - w(-1, 1)) * .5 - .25 * (u(0, 1) - u(0, -1) + u(1, 1) - u(1, -1))];
     };
     F.residu = function () {   // plus grande divergence et vitesse maximale, pour les essais
-      passe('div', niveaux[0].B, { uVel: vel, uS: S });
+      passe('div', niveaux[0].B, { uVel: vel, uS: S, uRho: rho, uG0: [0, 0] });
       const d = C.lire(niveaux[0].B), v = C.lire(vel.lire), k = d.length / (n * m), A = C.lire(niveaux[0].A), r = { max: 0, moy: 0, vmax: 0 };
       for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { if (A[(j * (n + 1) + i) * 4 + 2] < 1e-3) continue; const e = Math.abs(d[(j * n + i) * k]); r.max = Math.max(r.max, e); r.moy += e / (n * m); }
       for (let i = 0; i < v.length; i++) if (i % (v.length / ((n + 1) * (m + 1))) < 2) r.vmax = Math.max(r.vmax, Math.abs(v[i]));

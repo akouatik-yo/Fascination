@@ -30,12 +30,13 @@ const phase = () => p.evaluate(() => window.__si.instance.phase && window.__si.i
 const attendre = async (ph) => { for (let i = 0; i < 400; i++) { if ((await phase()) === ph) return; await pause(200); } console.log('jamais arrivé à', ph); };
 
 await pause(3500); await reveil(); await vue('ouverture');
-await reveil(); await p.getByRole('button', { name: 'Plus de commandes' }).click(); await pause(600); await vue('plus');
+await reveil(); await p.getByRole('button', { name: 'Plus de commandes' }).click({ timeout: 120000 }); await pause(600); await vue('plus');
 await p.evaluate(() => window.__si.app.E.fermerFeuille()); await pause(400);
 await onglet(1); await pause(1800); await vue('deux-lettres');
 await onglet(2); await pause(900); await vue('choix-cuves');
 await p.locator('.si-cuve').first().click({ timeout: 180000 }); await pause(5000); await reveil(); await vue('sillage');
-await reveil(); await p.getByRole('button', { name: 'Tirer une feuille de cet instant' }).click({ timeout: 180000 }); await pause(3000); await vue('presse-cuve');
+await p.evaluate(() => window.__si.app.tirer());      // (par le code : en rendu lent l'interface se rendort avant le clic)
+ await pause(3000); await vue('presse-cuve');
 await p.evaluate(() => window.__si.instance.poserFeuille()); await attendre('posee'); await pause(600);
 await p.evaluate(() => window.__si.instance.plier(0.45)); await pause(900); await vue('presse-levee');
 await p.evaluate(() => window.__si.instance.lever()); await attendre('feuille'); await pause(900); await vue('presse-planche');

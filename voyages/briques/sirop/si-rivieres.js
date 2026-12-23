@@ -61,7 +61,7 @@
       annuler(id) { doigts.delete(id); },
       long(x, y) { if (ctx.expliquer) ctx.expliquer(R.stratification > 0.25 ? 'L’eau du dessous est plus lourde : elle rappelle chaque vague à sa place. Baisse la stratification pour voir la frontière céder.' : 'La couche rapide tire la crête de chaque vague, la lente retient son creux : la vague s’enroule.', x, y); }
     });
-    const chauffer = (dt) => { elan = dt > 0.024 ? Math.max(2, elan - 1) : Math.min(9, elan + 1); for (let i = Math.min(elan, chauffe); i > 0; i--, chauffe--) Q.un(Q.pas); };
+    const chauffer = (dt) => { elan = dt > 0.024 ? Math.max(4, elan - 1) : Math.min(9, elan + 1); for (let i = Math.min(elan, chauffe); i > 0; i--, chauffe--) Q.un(Q.pas); };
     const inst = Object.assign(Q.base(R, (c, v, F) => { if (c === 'encres') profil(F); lois(F); }), {
       image(t, dt) {
         if (chauffe > 0 && Q.F && !Q.enPause() && Q.eveille()) { chauffer(dt); Q.dessiner(t); return; }

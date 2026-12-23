@@ -24,11 +24,12 @@
       brut() { R = R >>> 1; let b = 0; if (c >= R) { c = (c - R) >>> 0; b = 1; } suis(); return b; } }; }
   const bande = (i) => (i < 1 ? 0 : i < 3 ? 1 : i < 6 ? 2 : i < 10 ? 3 : i < 15 ? 4 : i < 21 ? 5 : i < 36 ? 6 : 7);
 
-  SI.serrer = function (plans, l, h, pas) {
+  SI.serrer = function (plans, l, h, pas, saut) {   // saut : une rangée de blocs sur `saut`, pour estimer le poids
+    saut = saut || 1;
     const W = poids(pas), E = Ecrire(1 << 18), B = new Float32Array(64), T = new Float32Array(64), q = new Int32Array(64), bl = Math.ceil(l / 8), bh = Math.ceil(h / 8);
     for (const P of plans) {
       const m = modeles(), haut = new Uint8Array(bl);
-      for (let j = 0; j < bh; j++) { let g = 0;
+      for (let j = 0; j < bh; j += saut) { let g = 0;
         for (let i = 0; i < bl; i++) {
           let plein = 0;
           for (let y = 0; y < 8; y++) { const L = Math.min(h - 1, j * 8 + y) * l; for (let x = 0; x < 8; x++) { const v = P.v[(L + Math.min(l - 1, i * 8 + x)) * P.s + P.d] - P.zero; B[y * 8 + x] = v; plein |= v; } }

@@ -60,6 +60,7 @@
     const reduit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const actuel = () => vivants[courant];
     const qualites = [];
+    const spectacle = () => !!(SI.spectacle && SI.spectacle.actif());
 
     const bas = el('div', 'si-bas');
     const outils = el('div', 'si-outils', '', { role: 'toolbar', 'aria-label': 'Outils' });
@@ -68,7 +69,7 @@
     const bulle = el('div', 'si-bulle'); bulle.hidden = true;
     let bulleT = 0, btnPause = null, pauseVue = null;
 
-    const marges = () => (courant === 'presse' ? { haut: 12, bas: 84 } : window.innerHeight < 500 ? { haut: 8, bas: 74 } : { haut: 16, bas: 142 });
+    const marges = () => (courant === 'presse' ? { haut: 12, bas: 84 } : window.innerHeight < 500 ? { haut: 8, bas: 124 } : { haut: 16, bas: 142 });
     const bouton = (ou, icone, nom, fn, texte, cls) => {
       const b = el('button', 'si-puce' + (cls ? ' ' + cls : ''), icone + (texte ? '<span>' + esc(texte) + '</span>' : ''), { type: 'button', 'aria-label': nom, title: nom });
       b.addEventListener('click', () => fn(b)); ou.appendChild(b); return b;
@@ -92,10 +93,7 @@
       barre.innerHTML = ''; outils.innerHTML = ''; btnPause = null;
       bas.hidden = courant === 'presse';
       if (bas.hidden) return;
-      bouton(barre, IC.lumiere, 'Changer la lumière', () => {
-        const k = (N.LUMIERES.findIndex((x) => x.id === lumiere) + 1) % N.LUMIERES.length;
-        eclairer(N.LUMIERES[k].id); E.toast(N.LUMIERES[k].nom);
-      });
+      if (window.innerHeight >= 500) bouton(barre, IC.lumiere, 'Changer la lumière', changerLumiere);
       btnPause = bouton(barre, IC.pause, 'Pause', () => { i.pause(!i.enPause()); majPause(true); }); majPause(true);
       if (i.annuler) bouton(barre, IC.annuler, 'Annuler le dernier geste', () => i.annuler());
       const presser = bouton(barre, IC.feuille, 'Tirer une feuille de cet instant', () => tirer(), 'Tirer', 'si-tirer'); presser.disabled = !i.champ;
@@ -103,9 +101,14 @@
       const liste = i.outils ? i.outils() : [];
       if (liste.length > 1) liste.forEach((o) => bouton(outils, o.icone || esc(o.nom), o.nom, () => { i.outil(o.id); majBarre(); }, o.icone ? '' : null).setAttribute('aria-pressed', String(!!o.actif)));
     }
+    function changerLumiere() {
+      const k = (N.LUMIERES.findIndex((x) => x.id === lumiere) + 1) % N.LUMIERES.length;
+      eclairer(N.LUMIERES[k].id); E.toast(N.LUMIERES[k].nom);
+    }
     function menu() {
       const a = actuel(), i = a.inst, boite = el('div', 'si-menu');
       const item = (icone, nom, fn) => bouton(boite, icone, nom, fn, nom, 'si-item');
+      if (window.innerHeight < 500) item(IC.lumiere, 'Changer la lumière', () => { E.fermerFeuille(); changerLumiere(); });
       if (i.prereglages().length) item(IC.departs, 'Départs', () => E.feuille('Départs', N.departs(i, () => { E.fermerFeuille(); majBarre(); })));
       if (i.reglages().length) item(IC.reglages, 'Réglages de cette cuve', () => E.feuille('Réglages de cette cuve', N.panneau(i)));
       if (i.remettre) item(IC.remettre, 'Recommencer ce départ', () => { i.remettre(); E.fermerFeuille(); });
@@ -120,7 +123,7 @@
       const boite = el('div', 'si-departs');
       for (const id of CUVES) {
         const b = el('button', 'si-depart si-cuve si-cuve-' + id, '<i></i><span><b>' + esc(NOMS[id][0]) + '</b><small>' + esc(NOMS[id][1]) + '</small></span>', { type: 'button', 'aria-pressed': String(id === courant) });
-        b.addEventListener('click', () => { E.fermerFeuille(); ouvrir(id); });
+        b.addEventListener('click', () => { E.fermerFeuille(); ouvrirDoux(id); });
         boite.appendChild(b);
       }
       E.feuille('Les quatre cuves', boite);
@@ -133,7 +136,7 @@
       const ctx = N.creerCtx({
         son: { jouer: (g2, o) => son && son.jouer(g2, o), continu: (g2, o) => son && son.continu(g2, o) }, marges,
         emettre(type, d) { if (type === 'reglages' && courant === id && v.inst) majBarre(); if (type === 'retour' && son) son.jouer('retour', { force: d && d.qualite }); },
-        toast: (t) => E.toast(t, 3600),
+        toast: (t) => { if (!spectacle()) E.toast(t, 3600); },
         feuille: (t, n) => E.feuille(t, n), fermerFeuille: () => E.fermerFeuille(),
         expliquer(texte, px, py) {
           bulle.textContent = texte; bulle.hidden = false;
@@ -150,17 +153,25 @@
       return v;
     }
     function tailler() { const a = actuel(); if (a) a.inst.taille(a.hote.clientWidth || window.innerWidth, a.hote.clientHeight || window.innerHeight, window.devicePixelRatio || 1); }
-    function ouvrir(id) {
+    function ouvrir(id, o) {
       if (!bancs[id]) return null;
       bulle.hidden = true;
       if (id === courant) return actuel();
       const avant = actuel();
-      if (avant) { avant.inst.actif(false); avant.hote.hidden = true; }
+      /* fondu (spectacle) : l'ancienne image reste à l'écran, figée, le temps que la nouvelle apparaisse dessous */
+      if (avant) { avant.inst.actif(false); if (!(o && o.garder)) avant.hote.hidden = true; }
       courant = id;
       if (CUVES.includes(id)) dernierCuve = id;
       const v = vivants[id] || creerBanc(id);
-      v.hote.hidden = false; v.inst.actif(true); tailler(); majBarre(); majOnglets();
+      v.hote.hidden = false; v.hote.style.opacity = ''; v.hote.style.zIndex = ''; v.inst.actif(true); tailler(); majBarre(); majOnglets();
       return v;
+    }
+    /* au premier passage une cuve met un moment à se remplir : on le dit avant de bloquer */
+    function ouvrirDoux(id) {
+      if (vivants[id] || !bancs[id] || bancs[id].bouchon) return ouvrir(id);
+      E.toast('La cuve se remplit…', 1800);
+      requestAnimationFrame(() => setTimeout(() => ouvrir(id), 30));
+      return null;
     }
     /* la presse reçoit le banc en cours : son champ, son titre, son état ; `vivre` le fait avancer hors de vue */
     function sourceDe(id) {
@@ -175,9 +186,9 @@
           .map((r) => r.nom.toLowerCase() + ' ' + (r.type === 'curseur' ? N.nombre(r.valeur, r.pas) + (r.unite ? ' ' + r.unite : '') : String(((r.options || []).find((o) => o.id === r.valeur) || {}).nom || r.valeur).toLowerCase())).join(' · ')
       };
     }
-    function tirer() {
+    function tirer(o) {
       if (courant !== 'presse') source = sourceDe(courant);
-      const v = ouvrir('presse');
+      const v = ouvrir('presse', o);
       if (v && v.inst.poser) v.inst.poser(source);
     }
 
@@ -185,9 +196,9 @@
     const onglet = () => (CUVES.includes(courant) ? 'cuves' : courant);
     const majOnglets = () => E.racine.querySelectorAll('.e-onglet').forEach((b, i) => b.setAttribute('aria-selected', String(TABS[i] === onglet())));
     const onglets = [
-      { id: 'lettre', nom: 'La lettre', icone: IC.lettre, action: () => ouvrir('lettre') },
-      { id: 'deux-lettres', nom: 'Deux lettres', icone: IC.deux, action: () => ouvrir('deux-lettres') },
-      { id: 'cuves', nom: 'Cuves', icone: IC.cuves, action: () => { if (!CUVES.includes(courant)) { ouvrir(dernierCuve); } choisirCuve(); } },
+      { id: 'lettre', nom: 'La lettre', icone: IC.lettre, action: () => ouvrirDoux('lettre') },
+      { id: 'deux-lettres', nom: 'Deux lettres', icone: IC.deux, action: () => ouvrirDoux('deux-lettres') },
+      { id: 'cuves', nom: 'Cuves', icone: IC.cuves, action: () => { if (!CUVES.includes(courant)) ouvrirDoux(dernierCuve); choisirCuve(); } },
       { id: 'presse', nom: 'Presse', icone: IC.presse, action: () => tirer() },
       { id: 'livre', nom: 'Livre', icone: IC.livre, action: () => { if (SI.livre) SI.livre.ouvrir(app); else E.feuille('Le petit livre des courants', el('p', '', 'La reliure attend ses premières planches.')); } }
     ];
@@ -213,7 +224,7 @@
 
     const app = {
       E, reduit, instance: () => actuel().inst, banc: () => courant, def: (id) => bancs[id], noms: NOMS,
-      ouvrir: (id) => ouvrir(id), tirer, reprise: null, son: { jouer: (g2, o) => son && son.jouer(g2, o) },
+      ouvrir: (id, o) => ouvrir(id, o), tirer, reprise: null, son: { jouer: (g2, o) => son && son.jouer(g2, o), continu: (g2, o) => son && son.continu(g2, o) },
       /* revenir à l'instant d'une planche : la vraie cuve, dans l'état gardé */
       rouvrir(pl) {
         if (!pl || !pl.banc || !pl.etat) return false;
@@ -224,6 +235,7 @@
         E.toast('La cuve, à l’instant de la feuille. Change un détail, puis tire à nouveau.', 4200);
         return true;
       }, toast: (t, ms) => E.toast(t, ms), majBarre: () => majBarre(), lumiere: (id) => (id ? eclairer(id) : lumiere),
+      hote: (id) => vivants[id] && vivants[id].hote, instanceDe: (id) => vivants[id] && vivants[id].inst, tailler: () => tailler(),
       endormir(oui) { endormi = !!oui; const a = actuel(); if (a) { a.inst.actif(!oui); a.hote.hidden = !!oui; if (!oui) tailler(); } }
     };
     SI.app = app;
@@ -234,8 +246,10 @@
     let prec = 0;
     function boucle(t) {
       requestAnimationFrame(boucle);
-      const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t;
-      if (endormi || document.hidden) return;
+      const dt = prec ? Math.min(0.5, (t - prec) / 1000) : 0.016; prec = t;
+      if (document.hidden) return;
+      if (spectacle()) { try { SI.spectacle.image(); } catch (e) { console.warn(e); } return; }
+      if (endormi) return;
       const a = actuel();
       try { a.inst.image(t / 1000, dt); } catch (e) { console.warn(e); }
       majPause();

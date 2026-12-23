@@ -134,3 +134,10 @@ Budget de pixels : `SI.noyau.toile(hote)`. Perte de contexte : `SOCLE.gardeGL`. 
   garde l'état compressé (gzip).
 - Son (`si-son.js`, muet au départ) : les bancs envoient des MESURES. `ctx.son.continu('manivelle'|'courant', {force, hauteur})` avec force =
   vitesse réelle ; `continu('sonde', {force: |vorticité| 0..1, hauteur: 0,5 + signe × valeur})` pour une sonde posée.
+
+## 11. Spectacle et temps (assemblage)
+- `lettre.piloter(phi, zoom)` : le spectacle tient la manivelle et la caméra ; `piloter(null)` les rend.
+- `SI.spectacle` crée ses propres instances des bancs (celles de la personne dorment, intactes).
+- La coquille donne `dt` = temps réel écoulé, au plus 0,5 s. La manivelle, le spectacle et la presse suivent l'horloge ; les cuves
+  rattrapent par pas fixes, au plus trois par image (elles ralentissent, elles ne s'arrêtent pas).
+- La durée d'un toucher se lit sur `e.timeStamp` ; un appui long attend que les évènements en retard soient passés.

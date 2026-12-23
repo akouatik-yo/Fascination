@@ -38,7 +38,7 @@
       aile: { nom: 'L’aile', phrase: 'Tire le bout de l’aile pour l’incliner : le courant décroche.', rateau: 'duo', nombre: 64, visc: 0.09, formes: (m, k) => [{ genre: 'aile', x: (0.28 + 0.40 * k) * m, y: 0.5 * m, taille: 0.20 * k * m, angle: -0.34, minceur: 0.14 }] },
       calme: { nom: 'L’eau lente', phrase: 'Trop visqueux pour tourbillonner : tout se referme.', rateau: 'calme', nombre: 51, visc: 1.1, formes: (m, k) => [{ genre: 'galet', x: (0.24 + 0.38 * k) * m, y: 0.5 * m, taille: 0.09 * k * m, angle: 0.5 }] }
     };
-    function regler(F, G, q) { Q = q; F.entree = U(); F.nu = nuDe(F); F.xRateau = 0.45; F.relire = Q.pas > 0.03 ? 4 : 8; F.jacobien = 0; F.voile = 0.3; F.voileTemps = 0.16; ouvert = R.debit !== 'ferme'; profil(F); }
+    function regler(F, G, q) { Q = q; F.entree = U(); F.nu = nuDe(F); F.xRateau = 0.45; F.relire = Q.pas > 0.03 ? 4 : 8; F.jacobien = 0; F.ecart = 0; F.eponge = [0.90, 8, 0]; F.vmax = 6 * Math.max(40, U()); F.voile = 0.3; F.voileTemps = 0.16; ouvert = R.debit !== 'ferme'; profil(F); }
     function partir(F) {
       const d = DEPARTS[R.depart]; choisi = null; passe.length = 0;
       F.formes = d.formes(F.m, Math.min(1, F.n / F.m / 2.4)).map((f) => Object.assign({ vx: 0, vy: 0 }, f)); F.murs = []; F.polys = []; F.nu = nuDe(F); F.solides();
@@ -50,7 +50,7 @@
       F.filer();
       chauffe = Math.round((k ? 1.12 : R.depart === 'calme' ? 1.7 : 1.9) * F.n / Math.max(20, U()) / Q.pas);
     }
-    function chauffer(dt) { elan = dt > 0.024 ? Math.max(2, elan - 1) : Math.min(9, elan + 1); for (let i = Math.min(elan, chauffe); i > 0; i--, chauffe--) Q.un(Q.pas); }
+    function chauffer(dt) { elan = dt > 0.024 ? Math.max(4, elan - 1) : Math.min(9, elan + 1); for (let i = Math.min(elan, chauffe); i > 0; i--, chauffe--) Q.un(Q.pas); }
 
     Q = SI.bassin.creer({
       hote, ctx, id: 'sillage', orientee: true, marge: [0.05, 0.09], cases: 62000, bords: [SI.fluide.ENTREE, SI.fluide.SORTIE, SI.fluide.PAROI, SI.fluide.PAROI], regler, partir,
@@ -120,7 +120,7 @@
     });
 
     const inst = Object.assign(Q.base(R, (c, v, f) => {
-      if (c === 'vitesse' || c === 'viscosite') { f.entree = U(); f.nu = nuDe(f); f.solides(); }
+      if (c === 'vitesse' || c === 'viscosite') { f.entree = U(); f.vmax = 6 * Math.max(40, U()); f.nu = nuDe(f); f.solides(); }
       if (c === 'debit') ouvert = v !== 'ferme';
       if (c === 'rateau' || c === 'debit' || c === 'nombre') profil(f);
       if (c === 'orientation' && choisi) { choisi.angle = v * Math.PI / 180; f.solides(); }

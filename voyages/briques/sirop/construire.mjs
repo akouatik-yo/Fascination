@@ -37,16 +37,19 @@ for (const f of [...BRIQUES, ...FEUILLES.slice(1), ...scripts]) {
 const cites = new Set([...scripts, 'sirop.css'].flatMap((f) => [...fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(/["'(](images\/[\w.-]+\.(?:webp|png|jpg|svg))(?=["')])/g)].map((m) => m[1])));
 for (const f of cites) if (!fs.existsSync(path.join(ICI, f))) fautes.push(f + ' : image citée mais absente');
 if (fs.existsSync(path.join(ICI, 'images'))) for (const f of fs.readdirSync(path.join(ICI, 'images'))) if (!cites.has('images/' + f)) fautes.push('images/' + f + ' : aucune ligne ne s’en sert');
-for (const f of ['NOTES.md', 'LICENCES.txt', 'CONTRAT.md', 'banc.mjs', ...PAGES])
+for (const f of ['NOTES.md', 'LICENCES.txt', 'CONTRAT.md', 'banc.mjs', 'verif-fluide.mjs', 'verif-taylor.mjs', ...PAGES])
   if (fs.existsSync(path.join(ICI, f))) controler(f, fs.readFileSync(path.join(ICI, f), 'utf8'), false);
 /* deux fichiers qui posent le même nom sous SI s'écrasent sans bruit : on le crie */
 const poses = {};
 for (const f of scripts) for (const m of fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(/^\s*SI\.(\w+) = \{/gm)) (poses[m[1]] || (poses[m[1]] = new Set())).add(f);
-for (const k in poses) if (poses[k].size > 1) console.warn('ATTENTION : SI.' + k + ' est posé par ' + [...poses[k]].join(' et ') + ' : le second efface le premier.');
+for (const k in poses) if (poses[k].size > 1) fautes.push('SI.' + k + ' est posé par ' + [...poses[k]].join(' et ') + ' : le second efface le premier');
+if (!fs.existsSync(path.join(ICI, 'LICENCE-Ballet-OFL.txt'))) fautes.push('LICENCE-Ballet-OFL.txt : texte de licence absent (calligraphies)');
 if (fautes.length) { console.error('Assemblage refusé :\n  ' + fautes.join('\n  ')); process.exit(1); }
 
 const tete = '<!doctype html>\n<html lang="fr">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n<meta name="theme-color" content="#3a2414">\n<title>La Lettre dans le sirop</title>\n';
 const lire = (f) => fs.readFileSync(path.join(ICI, f), 'utf8');
+/* le texte de la licence des calligraphies voyage avec la page */
+const licence = '<!--\n' + lire('LICENCE-Ballet-OFL.txt').replace(/--+/g, '—') + '\n-->\n';
 fs.writeFileSync(path.join(ICI, 'index.html'), tete +
   FEUILLES.map((f) => `<link rel="stylesheet" href="${f}">`).join('\n') + '\n<body>\n' +
   [...BRIQUES, ...scripts].map((f) => `<script src="${f}"></script>`).join('\n') + '\n<script>SI.demarrer();</script>\n');
@@ -55,7 +58,7 @@ const inclure = (s) => s.replace(/(["'(])(images\/[\w.-]+\.(webp|png|jpg|svg))(?
   fs.existsSync(path.join(ICI, f)) ? q + 'data:' + TYPES[ext] + ';base64,' + fs.readFileSync(path.join(ICI, f)).toString('base64') : tout);
 const css = [cssInline(), ...FEUILLES.slice(1).map(lire)].join('\n');
 const js = [...BRIQUES, ...scripts].map((f) => '<script>\n' + inclure(lire(f)).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n');
-const page = tete + '<style>\n' + inclure(css) + '\n</style>\n<body>\n' + js + '\n<script>SI.demarrer();</script>\n';
+const page = tete + licence + '<style>\n' + inclure(css) + '\n</style>\n<body>\n' + js + '\n<script>SI.demarrer();</script>\n';
 fs.writeFileSync(path.join(ICI, 'sirop-autonome.html'), page);
 console.log('index.html : ' + scripts.length + ' scripts (' + scripts.join(', ') + ')');
 console.log('sirop-autonome.html : ' + (page.length / 1024).toFixed(0) + ' Ko (' + (gzipSync(page).length / 1024).toFixed(0) + ' Ko compressés)');

@@ -64,7 +64,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
     let garde = null, gardeOk = false, gardeCle = '', E = [], couche = null, L = null, taille = { w: 0, h: 0, k: 1 };
 
     const S = { lumiere: 'blanc', regard: 'encre', outil: 'main', encre: 3, goutte: 0.035, diffusion: 0, grossissement: 5, droite: false, zoom: 1, cx: 0, cy: 0, couple: true, comparer: 'deux', volet: 0 };
-    let pause = false, sale = true, vif = true, signature = '', auto = { t: 0, phase: 'attente' }, touche = false, tp = 0, dernier = -1, actif = 0, reperes = [], ecart = null, tEcart = 0, cale = null;
+    let pilote = null, pause = false, sale = true, vif = true, signature = '', auto = { t: 0, phase: 'attente' }, touche = false, tp = 0, dernier = -1, actif = 0, reperes = [], ecart = null, tEcart = 0, cale = null;
     const loupe = { active: false, x: 0.02, y: 0.70, r: 0.34, z: 0.55 };
     const seule = () => duo && S.comparer !== 'deux';      // une seule cuve à l'écran : volet ou carte
     const centre = (i) => (seule() || !duo ? [0, 0] : v.centres[i]);
@@ -150,8 +150,8 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
       else if (A.phase === 'aller') c = -TAU * TOURS * doux(x);
       else if (A.phase === 'retour') c = -TAU * TOURS * (1 - doux(x));
       else if (A.phase === 'geste') {      // un doigt invisible dérange la deuxième cuve, une fois ; un repère montre où
-        c = -TAU * TOURS; const n = 7, k = Math.floor(borne((x - 0.18) / 0.55, 0, 1) * n); reperes = [{ i: 1, x: DEFAIT[0], y: DEFAIT[1], r: 0.22, force: Math.sin(Math.PI * borne(x, 0, 1)) }];
-        while ((A.k || 0) < k) { const j = A.k || 0; const b = j * 0.9; deranger(1, DEFAIT[0] + 0.05 * Math.cos(b), DEFAIT[1] + 0.05 * Math.sin(b), 0.055 * Math.cos(b + 2.2), 0.062 * Math.sin(b + 2.2), 0.20, j === 0); A.k = j + 1; }
+        c = -TAU * TOURS; const n = 12, k = Math.floor(borne((x - 0.18) / 0.55, 0, 1) * n); reperes = [{ i: 1, x: DEFAIT[0], y: DEFAIT[1], r: 0.32, force: Math.sin(Math.PI * borne(x, 0, 1)) }];
+        while ((A.k || 0) < k) { const j = A.k || 0; const b = j * 0.9; deranger(1, DEFAIT[0] + 0.09 * Math.cos(b), DEFAIT[1] + 0.06 * Math.sin(b), 0.10 * Math.cos(b + 2.2), 0.095 * Math.sin(b + 2.2), 0.31, j === 0); A.k = j + 1; }
       } else if (A.phase === 'offre') { const f = (d) => { const y = (A.t - d) / 1.5; return y > 0 && y < 1 ? Math.sin(Math.PI * y) ** 2 : 0; }; c = ctx.reduit ? 0 : -0.13 * (f(3) + f(10)); }
       cuves.forEach((q) => { q.cible = q.m.phi = c; });
       if (x >= 1) {
@@ -162,7 +162,8 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
     }
     function avancer(dt) {
       const av = cuves.map((c) => c.m.phi);
-      if (auto) promener(dt);
+      if (pilote != null) { auto = null; cuves.forEach((c) => { c.cible = c.m.phi = pilote; c.elan = 0; }); }
+      else if (auto) promener(dt);
       else {
         if (cale) { cale.t += dt; const x = doux(cale.t / cale.duree), c = cuves[1]; c.cible = c.m.phi = cale.de + (cuves[0].m.phi + cale.n * TAU - cale.de) * x; if (cale.t >= cale.duree) cale = null; }
         cuves.forEach((c, i) => {
@@ -197,9 +198,9 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
       if (loupe.active) { const c = v.versEcran(loupe.x, loupe.y, loupe.z), r = v.versEcran(loupe.x + loupe.r, loupe.y, loupe.z)[0] - c[0]; if (Math.hypot(p[0] - c[0], p[1] - c[1]) < r * 1.15) { const q = v.versPlan(p[0], p[1], loupe.z); prise = { id: e.pointerId, loupe: true, dx: loupe.x - q[0], dy: loupe.y - q[1] }; return; } }
       const q = v.versPlan(p[0], p[1]), i = proche(q), c = centre(i), [a, r] = angle(p, i), x = q[0] - c[0], y = q[1] - c[1], rq = Math.hypot(x, y); actif = i;
       if (seule() && S.comparer === 'volet' && r > 0.415 && (S.outil === 'main' || Math.abs(p[0] - voletX()) < 16 * taille.k)) { prise = { id: e.pointerId, volet: true, dx: S.volet - q[0] }; return; }
-      if (r < 0.415 || S.outil === 'main') prise = { id: e.pointerId, i, a, t: performance.now() };
+      if (r < 0.415 || S.outil === 'main') prise = { id: e.pointerId, i, a, t: e.timeStamp };
       else if (rq < 1.02) { ctx.emettre('geste'); trait = { id: e.pointerId, i, outil: S.outil, p: [x, y], l: [x, y], r: S.goutte * 0.35, premier: true }; }
-      if (rq > 0.41 && rq < 1) { const p0 = p, id = e.pointerId; attente = setTimeout(() => { const d = doigts.get(id); if (d && doigts.size === 1 && Math.hypot(d[0] - p0[0], d[1] - p0[1]) < 7 * taille.k && !(trait && !trait.premier)) { trait = null; raconter(i, x, y, e); } }, 560); }
+      if (rq > 0.41 && rq < 1) { const p0 = p, id = e.pointerId; attente = setTimeout(() => requestAnimationFrame(() => setTimeout(() => { const d = doigts.get(id); if (d && doigts.size === 1 && Math.hypot(d[0] - p0[0], d[1] - p0[1]) < 7 * taille.k && !(trait && !trait.premier)) { trait = null; raconter(i, x, y, e); } }, 0)), 560); }
     }
     /* appui long : ce que le sirop a fait ici, et d'où vient cette goutte de liquide */
     function raconter(i, x, y, e) {
@@ -219,7 +220,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
         if (prise.loupe) { const q = v.versPlan(p[0], p[1], loupe.z), bx = duo && v.paysage ? 2.6 : 1.2, by = duo && !v.paysage ? 2.6 : 1.3; loupe.x = borne(q[0] + prise.dx, -bx, bx); loupe.y = borne(q[1] + prise.dy, -by, by); vif = true; return; }
         if (prise.volet) { S.volet = borne(v.versPlan(p[0], p[1])[0] + prise.dx, -1.05, 1.05); vif = true; return; }
         const [a, r] = angle(p, prise.i); let d = a - prise.a; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; prise.a = a; if (r < 0.05) return;
-        d = borne(d, -0.9, 0.9); const t = performance.now(), dt = Math.max(4, t - prise.t) / 1000; prise.t = t; prise.somme = (prise.somme || 0) + Math.abs(d); if (prise.somme > 0.06) { clearTimeout(attente); }
+        d = borne(d, -0.9, 0.9); const t = e.timeStamp, dt = Math.max(4, t - prise.t) / 1000; prise.t = t; prise.somme = (prise.somme || 0) + Math.abs(d); if (prise.somme > 0.06) { clearTimeout(attente); }
         suivi(prise.i).forEach((c) => { c.cible += d; c.elan += (borne(d / dt, -14, 14) - c.elan) * 0.35; }); return;
       }
       if (trait && trait.id === e.pointerId) { const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], c = centre(trait.i); for (const x of ev.length ? ev : [e]) { const u = local(x), q = v.versPlan(u[0], u[1]); tracer([q[0] - c[0], q[1] - c[1]]); } }
@@ -241,7 +242,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
     function haut(e) {
       const annule = e.type === 'pointercancel'; doigts.delete(e.pointerId); clearTimeout(attente);
       if (pince) { if (doigts.size < 2) { pince = null; prise = null; if (S.zoom < 1.04) { S.zoom = 1; S.cx = S.cy = 0; cadrer(); } } return; }
-      if (prise && prise.id === e.pointerId) { if (!prise.loupe && !prise.volet && (annule || performance.now() - prise.t > 90)) cuves.forEach((c) => { c.elan = 0; }); prise = null; }
+      if (prise && prise.id === e.pointerId) { if (!prise.loupe && !prise.volet && (annule || e.timeStamp - prise.t > 90)) cuves.forEach((c) => { c.elan = 0; }); prise = null; }
       if (trait && trait.id === e.pointerId) finTrait(annule);
     }
     cv.addEventListener('pointerdown', bas); cv.addEventListener('pointermove', bouge); cv.addEventListener('pointerup', haut); cv.addEventListener('pointercancel', haut);
@@ -263,14 +264,14 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
       reprendre(); S.couple = true; const de = cuves.map((x) => x.m.phi), d = cuves.map((x) => c.phi - x.m.phi); auto = { phase: 'tourner', t: 0, de, d, duree: 1 + Math.abs(d[1]) / 3.5 }; auto.fin = () => { reperes = [0, 1].map((i) => ({ i, x: c.x, y: c.y, r: 0.13, vie: 5 })); };
     }
 
-    if (window.SOCLE && SOCLE.gardeGL) SOCLE.gardeGL(cv, { perdu() {}, restaure() { E = []; garde = null; couche = L = masqueTx = null; programmes(); v.restaurerContexte(); sirop.restaurerContexte(); cuves.forEach((c) => c.K.restaurerContexte()); if (taille.w) { cibles(); cadrer(); } } });
+    let gardien = null; if (window.SOCLE && SOCLE.gardeGL) gardien = SOCLE.gardeGL(cv, { perdu() {}, restaure() { E = []; garde = null; couche = L = masqueTx = null; programmes(); v.restaurerContexte(); sirop.restaurerContexte(); cuves.forEach((c) => c.K.restaurerContexte()); if (taille.w) { cibles(); cadrer(); } } });
 
     const id = duo ? 'deux-lettres' : 'lettre';
     const I = {
       moteur: cuves[0].m, verre: v, cuves,
       taille: dimension,
       image(t, dt) {
-        if (C.perdu || !taille.w) return; dt = Math.min(dt, 0.05);
+        if (C.perdu || !taille.w) return; dt = Math.min(dt, 0.5);      // la manivelle suit l'horloge, même si l'écran traîne
         if (!pause || prise) avancer(dt);
         if (!pause && !ctx.reduit) tp += dt;
         if (reperes.length && !auto) { reperes = reperes.filter((r) => (r.vie -= dt) > 0); reperes.forEach((r) => { r.force = Math.min(1, r.vie); }); vif = true; }
@@ -278,6 +279,11 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
         if (sale || vif || s !== signature || !v.pret() || bougeSirop) { dernier = tp; vif = false; dessiner(false); if (v.neuf) { v.neuf = false; vif = true; } }
       },
       pause(oui) { pause = !!oui; if (pause) cuves.forEach((c) => { c.elan = 0; }); }, enPause: () => pause,
+      /* le spectacle tient la manivelle (angle en radians, negatif : sens de l'aller) ; null la rend */
+      piloter(phi, zoom) {
+        pilote = phi == null ? null : phi; if (pilote != null) { touche = true; pause = false; }
+        if (zoom != null && Math.abs(zoom - S.zoom) > 0.002) { S.zoom = zoom; cadrer(); }      // la caméra du spectacle s'approche
+      },
       regler(cle, x) {
         if (cle === 'lumiere' && !['blanc', 'noir', 'atelier'].includes(x)) return; if (cle === 'revoir') { if (x) revoir(); return; } if (!(cle in S)) return;
         if (cle === 'couple') { reprendre(); coupler(x); } else S[cle] = x; vif = true; if (cle === 'lumiere' && seule()) sale = true;
@@ -300,9 +306,9 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
         { id: 'main', nom: 'Tourner', icone: IC('<circle cx="12" cy="12" r="8"/><path d="M12 12h6"/><circle cx="18.500" cy="12" r="2.200" fill="currentColor"/>'), actif: S.outil === 'main' },
         { id: 'encre', nom: 'Encre', icone: IC('<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>'), actif: S.outil === 'encre' },
         { id: 'deranger', nom: 'Déranger', icone: IC('<path d="M3 9c4-4 6 4 10 0s5-2 8 0M3 16c4-4 6 4 10 0s5-2 8 0"/>'), actif: S.outil === 'deranger' },
-        { id: 'loupe', nom: 'Loupe', icone: IC('<circle cx="10" cy="10" r="6.500"/><path d="M15 15l6 6"/>'), actif: loupe.active },
+        !duo && { id: 'loupe', nom: 'Loupe', icone: IC('<circle cx="10" cy="10" r="6.500"/><path d="M15 15l6 6"/>'), actif: loupe.active },
         duo && { id: 'comparer', nom: S.comparer === 'deux' ? 'Comparer' : S.comparer === 'volet' ? 'Volet' : 'Écart', icone: IC('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'), actif: S.comparer !== 'deux' },
-        duo && { id: 'coupler', nom: S.couple ? 'Couplées' : 'Libres', icone: IC('<circle cx="5" cy="12" r="3"/><circle cx="19" cy="12" r="3"/>' + (S.couple ? '<path d="M8 12h8"/>' : '<path d="M8 12h2M14 12h2"/>')), actif: S.couple },
+        false && { id: 'coupler', nom: S.couple ? 'Couplées' : 'Libres', icone: IC('<circle cx="5" cy="12" r="3"/><circle cx="19" cy="12" r="3"/>' + (S.couple ? '<path d="M8 12h8"/>' : '<path d="M8 12h2M14 12h2"/>')), actif: S.couple },
         !duo && { id: 'mot', nom: 'Ton mot', icone: IC('<path d="M4 20c6-1 12-7 15-15-8 2-13 8-13 13"/><path d="M4 20l5-5"/>'), actif: false },
       ].filter(Boolean),
       outil(x) {
@@ -338,7 +344,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
         cibles(); cadrer(); dessiner(true); const s = document.createElement('canvas'); s.width = w; s.height = h; s.getContext('2d').drawImage(cv, 0, 0);
         dimension(w0.l, w0.hh, w0.dpr); dessiner(false); return s;
       },
-      detruire() { clearTimeout(attente); cuves.forEach((c) => c.K.detruire()); v.detruire(); sirop.detruire(); encres.detruire(); encresL.detruire(); cv.remove(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); },
+      detruire() { clearTimeout(attente); cuves.forEach((c) => c.K.detruire()); v.detruire(); sirop.detruire(); encres.detruire(); encresL.detruire(); cv.remove(); if (gardien) gardien.detruire(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); },
       essai: { temps(s) { for (let i = 0; i < s * 20; i++) avancer(0.05); vif = true; }, aller(ph, i) { auto = null; reperes = []; cuves.forEach((c, k) => { if (i == null || i === k) { c.m.phi = c.cible = ph; c.elan = 0; } }); sale = true; }, loupe, S, cadrer, finir() { dessiner(true); }, get auto() { return auto; }, get ecart() { return ecart; } },
     };
     partir(duo ? 'reviens' : 'souviens');

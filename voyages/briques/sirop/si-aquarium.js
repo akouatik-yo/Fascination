@@ -93,7 +93,7 @@
       annuler(id) { if (filet && filet.id === id) filet = null; doigts.delete(id); }
     });
     const inst = Object.assign(Q.base(R, (c, v, F) => { eau(F); if (c === 'encre' && outil !== 'filet') { outil = 'goutte'; ctx.emettre('reglages'); } }), {
-      image(t, dt) { if (chauffe && Q.F) for (; chauffe > 0; chauffe--) Q.un(Q.pas); Q.avancer(dt); Q.dessiner(t); },
+      image(t, dt) { if (chauffe > 0 && Q.F && !Q.enPause()) for (let i = Math.min(8, chauffe); i > 0; i--, chauffe--) Q.un(Q.pas); if (!(chauffe > 0)) Q.avancer(dt); Q.dessiner(t); },
       reglages: () => [
         Q.regard(),
         { cle: 'encre', nom: 'Encre', type: 'choix', valeur: R.encre, options: NY.ENCRES.map((e, i) => ({ id: i, nom: e.nom })), groupe: 'outil' },
@@ -117,7 +117,7 @@
         else Q.jouer(a);
       },
       etat: () => Object.assign(Q.etat(), { r: Object.assign({}, R), attente }),
-      restaurer(e) { if (!e) return; if (e.r) Object.assign(R, e.r); Q.recommencer(); if (Q.restaurer(e)) { chauffe = 0; traines = []; attente = (e.attente || []).map((b) => Object.assign({}, b)); eau(Q.F); prochaine = Q.F.temps + 6; } },
+      restaurer(e) { if (!e) return; if (e.r) Object.assign(R, e.r); Q.recommencer(); Q.adopter(e.grille); if (Q.restaurer(e)) { chauffe = 0; traines = []; attente = (e.attente || []).map((b) => Object.assign({}, b)); eau(Q.F); prochaine = Q.F.temps + 6; } },
       detruire() { G.retirer(); Q.detruire(); }
     });
     return inst;

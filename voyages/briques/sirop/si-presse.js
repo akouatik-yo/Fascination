@@ -148,9 +148,11 @@
       }
       prise.vmax = vmax || 1; prise.temps = ch.temps || 0;
       titreInstant = s.titre ? s.titre() : 'Cuve';
-      etatPris = s.etat ? s.etat() : null;
+      etatPris = null;
       resumePris = s.resume ? s.resume() : '';
     }
+    /* calculer l'état d'une cuve prend parfois une seconde : on ne le fait qu'à la demande, après l'avoir dit */
+    const etatDe = () => etatPris || (etatPris = src().etat ? src().etat() : null);
     const instant = () => (prise ? 't = ' + N.nombre(prise.temps, .1) + ' s' : '');
 
     function dimsPage() {
@@ -214,11 +216,15 @@
       trace = C.cible(lw, lh, { format: 'rgba16f' });
       C.versCible(trace); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       const r = N.alea(1234), n = ctx.qualite.niveau === 'eco' ? 700 : 1100, p = new Float32Array(n * 2), col = new Float32Array(n * 3);
+      /* le sens du courant, mesuré : les grains du râteau partent d'amont, en long du courant (écran debout : vers le bas) */
+      let mx = 0, my = 0; for (let i = 0; i < ch.l * ch.h; i++) { mx += ch.vit[i * 2]; my += ch.vit[i * 2 + 1]; }
+      const bas = Math.abs(my) > Math.abs(mx), signe = (bas ? my : mx) >= 0 ? 1 : -1;
+      const placer = (i, long, travers) => { const u = signe > 0 ? long : 1 - long; p[i * 2] = bas ? travers : u; p[i * 2 + 1] = bas ? u : travers; };
       const E = N.ENCRES, encre = (a, ka, b, kb) => [0, 1, 2].map((j) => E[a].A[j] * ka + E[b].A[j] * kb);
       for (let i = 0; i < n; i++) {
         /* un grain sur trois au râteau, les autres là où le courant se tord */
         const rateau = i % 3 === 0;
-        p[i * 2] = rateau ? (i % 2 ? r() * .12 : r() * .5) : .15 + r() * .8; p[i * 2 + 1] = rateau ? (Math.floor(r() * 23) + .5) / 23 : .5 + (r() - .5) * (r() + .25) * .42;
+        placer(i, rateau ? (i % 2 ? r() * .12 : r()) : r(), rateau ? (Math.floor(r() * 23) + .5) / 23 : .5 + (r() - .5) * (r() + .25) * .5);
         const c = i % 7 === 0 ? encre(1, .9, 2, .15) : i % 3 === 0 ? encre(2, .65, 3, .12) : encre(3, .7, 2, .3);
         col.set(c.map((x) => x * (rateau ? .26 : .24)), i * 3);
       }
@@ -227,7 +233,7 @@
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 20, 8);
       gl.bindVertexArray(null);
-      passages = { n, p, col, data, vb, a, t: 0, longueur: 0, w: lw, h: lh };
+      passages = { n, p, col, data, vb, a, t: 0, longueur: 0, w: lw, h: lh, placer };
       phase = 'pose'; commandes();
       return true;
     }
@@ -241,7 +247,7 @@
         return (v[k] * (1 - a) + v[k + 2] * a) * (1 - b) + (v[k + l * 2] * (1 - a) + v[k + l * 2 + 2] * a) * b;
       };
       let m = 0;
-      const d = q.data, sub = 4, ds = pas / sub;
+      const d = q.data, sub = Math.max(2, Math.ceil(pas / .02)), ds = pas / sub;
       const tirer = () => {
         gl.bindBuffer(gl.ARRAY_BUFFER, q.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, m);
         C.versCible(trace); C.utiliser(P.trait, {}); C.melange('add'); gl.disable(gl.DEPTH_TEST);
@@ -254,7 +260,7 @@
           let x = q.p[i * 2], y = q.p[i * 2 + 1];
           const mx = x + lire(x, y, 0) / l * ds * .5, my = y + lire(x, y, 1) / h * ds * .5;
           const nx = x + lire(mx, my, 0) / l * ds, ny = y + lire(mx, my, 1) / h * ds;
-          if (nx > 1 || nx < -.01 || ny < 0 || ny > 1) { q.p[i * 2] = 0; q.p[i * 2 + 1] = (i * .6180339) % 1; continue; }
+          if (nx > 1.005 || nx < -.005 || ny < -.005 || ny > 1.005) { q.placer(i, .002, (i * .6180339) % 1); continue; }
           d[m] = x; d[m + 1] = y; d[m + 2] = q.col[i * 3]; d[m + 3] = q.col[i * 3 + 1]; d[m + 4] = q.col[i * 3 + 2];
           d[m + 5] = nx; d[m + 6] = ny; d[m + 7] = q.col[i * 3]; d[m + 8] = q.col[i * 3 + 1]; d[m + 9] = q.col[i * 3 + 2];
           m += 10; q.p[i * 2] = nx; q.p[i * 2 + 1] = ny;
@@ -271,7 +277,7 @@
 
     /* ───── les gestes de la presse ───── */
     const BANDES = 6;
-    let gardee = null;
+    let gardee = null, enCours = false;
     let bande = BANDES, rendues = 0;
     function descendre() {
       phase = 'descente'; tps = 0; vol = 1; pli = 0; poseK = 0; mouille = 0;
@@ -298,23 +304,29 @@
       if (phase !== 'feuille' || !prise) return null;
       const cv = photoPage(820);
       return {
-        titre: titreInstant, technique, instant: prise.temps, banc: source ? source.banc : null, etat: etatPris, image: cv.toDataURL('image/jpeg', .84),
+        titre: titreInstant, technique, instant: prise.temps, banc: source ? source.banc : null, etat: etatDe(), image: cv.toDataURL('image/jpeg', .84),
         cadre: page.d.cadre.slice(), tour: tourner, miroir, rot, resume: resumePris, reglages: { seuil, force, tourner, miroir, taille }, date: Date.now()
       };
     }
     const reprise = () => (SI.app && SI.app.reprise && source && SI.app.reprise.banc === source.banc ? SI.app.reprise : null);
     function garder() {
-      if (gardee) { ctx.toast('Cette feuille est déjà dans le livre.'); return; }
-      const pl = planche(); if (!pl) return;
+      if (gardee || enCours) { ctx.toast('Cette feuille est déjà dans le livre.'); return; }
+      if (phase !== 'feuille' || !prise) return;
+      /* on le dit d'abord, on range après une image affichée */
+      enCours = true; ctx.toast('La feuille est prise : elle va dans le livre.');
+      setTimeout(ranger, 80);
+    }
+    function ranger() {
+      enCours = false; const pl = planche(); if (!pl) return;
       gardee = pl;
       const r = reprise(); if (r) pl.parent = r.id || null;
       planches.push(pl); if (planches.length > 12) planches.shift();
-      if (SI.livre && SI.livre.ajouter) SI.livre.ajouter(pl).then((id) => { if (id) ctx.toast('La planche est rangée dans le petit livre.'); });
+      if (SI.livre && SI.livre.ajouter) SI.livre.ajouter(pl);
       ctx.emettre('action', { planche: pl });
     }
     function superposer() { const a = reprise(), b = planche(); if (a && b && SI.livre) SI.livre.superposer(a, b); }
     function retrouver() {
-      if (!etatPris) return;
+      if (!source || !source.banc) { if (!etatDe()) return; }
       try { localStorage.setItem('sirop:volute', '1'); } catch (e) { /* sans stockage */ }
       voluteVue = true;
       if (source && source.banc && SI.app) SI.app.rouvrir(gardee || planche());
@@ -393,7 +405,7 @@
       doigt = e.pointerId; try { t.canvas.setPointerCapture(e.pointerId); } catch (x) { /* */ }
       const [x, y] = point(e);
       if (phase === 'posee') { tire = { y, pli }; autoLever = false; ctx.son.jouer('feuille', { force: .4 }); }
-      else if (phase === 'feuille') { appui = { x, y, x0: x, y0: y, ouverte: !!loupe, loupe: false }; loupe = null; appui.minuteur = setTimeout(ouvrirLoupe, 330); }
+      else if (phase === 'feuille') { appui = { x, y, x0: x, y0: y, t: e.timeStamp, ouverte: !!loupe, loupe: false }; loupe = null; const a = appui; a.minuteur = setTimeout(() => requestAnimationFrame(() => setTimeout(() => { if (appui === a) ouvrirLoupe(); }, 0)), 330); }
     });
     t.canvas.addEventListener('pointermove', (e) => {
       if (e.pointerId !== doigt) return;
@@ -411,6 +423,8 @@
       if (appui) {
         clearTimeout(appui.minuteur);
         /* loupe ouverte : elle reste ; un toucher la referme ; sinon le toucher d'une volute y retourne */
+        const bref = e.timeStamp - appui.t < 330 && Math.hypot(appui.x - appui.x0, appui.y - appui.y0) <= 10;
+        if (bref && appui.loupe) { appui.loupe = false; loupe = null; }
         if (e.type === 'pointerup' && !appui.loupe && !appui.ouverte && phase === 'feuille' && dansImage(surFeuille(appui.x, appui.y))) {
           rond = { t: 0 }; const b = el('i', 'si-onde'); b.style.left = appui.x + 'px'; b.style.top = appui.y + 'px'; hote.appendChild(b);
           setTimeout(() => { b.remove(); if (phase === 'feuille') retrouver(); }, 420);
@@ -521,10 +535,10 @@
     }
 
     function avancer(dt) {
-      const now = performance.now(), reel = avant ? Math.min(.25, (now - avant) / 1000) : dt; avant = now;
+      const now = performance.now(), reel = avant ? Math.min(.6, (now - avant) / 1000) : dt; avant = now;
       tps += reel;
       const s = src();
-      if (phase === 'pose') { poserPassages(Math.min(.08, reel * 1.6)); return; }
+      if (phase === 'pose') { poserPassages(Math.min(.2, reel * 1.3)); return; }
       if (phase === 'cuve') {
         if (!enPause) s.vivre(dt);
         vueQuand -= reel;
@@ -593,9 +607,9 @@
         dessiner(); const c = document.createElement('canvas'); c.width = largeur || t.canvas.width; c.height = Math.round(c.width * t.canvas.height / t.canvas.width);
         c.getContext('2d').drawImage(t.canvas, 0, 0, c.width, c.height); return Promise.resolve(c);
       },
-      detruire() { actif = false; C.toutLiberer(); Object.values(maille).forEach(libererMaille); t.canvas.remove(); dit.remove(); pan.remove(); },
+      detruire() { actif = false; C.toutLiberer(); Object.values(maille).forEach(libererMaille); const x = gl.getExtension('WEBGL_lose_context'); if (garde && garde.detruire) garde.detruire(); if (x) x.loseContext(); t.canvas.remove(); dit.remove(); pan.remove(); },
       /* essais */
-      phase: () => phase, poserFeuille, lever, garder, planche, pret: () => revele, retoucher(o) { retouche = o; commandes(); }, plier(v) { if (phase === 'posee') { pli = v; tire = { y: 0, pli: v }; } }, loupe(x, y) { loupe = { x, y }; }
+      phase: () => phase, poserFeuille, lever, garder, technique(t) { changerTechnique(t); }, planche, pret: () => revele, retoucher(o) { retouche = o; commandes(); }, plier(v) { if (phase === 'posee') { pli = v; tire = { y: 0, pli: v }; } }, loupe(x, y) { loupe = { x, y }; }
     };
     commandes();
     return inst;

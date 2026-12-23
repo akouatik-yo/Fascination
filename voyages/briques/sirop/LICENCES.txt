@@ -7,6 +7,10 @@ Sons : fabriqués à la volée par Web Audio, aucun enregistrement.
 Polices : Gelasio (The Gelasio Project Authors) et Atkinson Hyperlegible (Braille Institute of America, Inc.),
 SIL Open Font License 1.1 ; textes des licences dans voyages/briques/socle/polices/.
 
+Calligraphies (si-plume.js, si-plume-lettres.js) : contours de la police Ballet, version 1.100, convertis en tracés.
+Copyright 2020 The Ballet Project Authors (https://github.com/Omnibus-Type/Ballet), SIL Open Font License 1.1
+(https://scripts.sil.org/OFL). Le texte complet de la licence est dans LICENCE-Ballet-OFL.txt, et en tête de la page autonome.
+
 Images du dossier images/ (noyer, chêne, papier, laiton, toile de reliure) : textures générées pour l'atelier,
 converties en WebP.
 

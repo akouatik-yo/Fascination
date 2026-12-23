@@ -3,9 +3,13 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 13:13 (Paris)
+maj : 23/12/2026 13:54 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 13:54 : POINT DE REPRISE. Les dix agents du matin ont tous fini et tout est commité** (Cristal A, D, F ; réserves lots 1, 3 et moitié du 5 ; son des feux d'artifice ; Fractales ; Îles et boutique sans gel ; robot d'essais). Les tableaux plus bas sont périmés.
+  - **Cinq agents en cours (Sonnet, effort moyen), à rendre pour 14 h 20**, brief scratchpad `reserves/LOT-SUIVANT.md` : a17c5fba9641d2253 (Tisserand, Sirop, Aquarium), a4ea40c24ac592902 (La Note, Graveur, Auberge), a24357e4be47c8dcc (Kaléidoscope, Résonance, Astéria), a5081c318e8688185 (Artifice, Hérisson, Lave), a8206fcbac7398693 (lanterne du Cristal).
+  - **APK** : scratchpad `apk7/faire.sh 0 <sortie.apk>` le construit en 17 s depuis le dernier COMMIT (copie `apk7/wt`) avec journal et robot. Un APK de secours est prêt (`apk7/secours.apk`, versionCode 346). Après le lot : relire, commiter, `faire.sh`, `verif-app.cjs`, `verif-son.cjs`, rejouer les parcours 2, 4, 6, 12 (`blanc`), livrer.
+  - Après l'APK : spectacle « Un hiver » du Cristal (`cristal/C/SUITE.md`, y ajouter les licences), « dedans » de la géode, son des autres modules, puis les corrections tirées des parcours du commanditaire.
 - **23/12/2026 13:13 : PLAFOND RAMENÉ À 7 AGENTS** (sans interrompre les dix en cours : aucun lancement tant qu'il en reste 7 ou plus). Le quota hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi. Modèle et effort au plus juste : Sonnet effort moyen par défaut, Opus réservé aux rendus et simulations difficiles.
   - **GEL DU CODE À 13 h 45 pour l'APK v7** (scratchpad `GEL-V7.md`, envoyé aux dix agents), livraison visée vers 14 h 30, avant la limite de session (réinitialisation à 16 h 30). J'assemble moi-même le Cristal et l'application. Reportés à la v8 : réserves lots 6 et 7, refonte du son hors feux d'artifice, lanterne (G) et spectacle « Un hiver » (C) si non prêts, fluorite et pyrite.
   - Cristal inscrit au catalogue (modules, SCENES, notes, BRIQUES, CREDITS). `plaque()` livrée par A et D. Mots refusés du Cristal : liste hors dépôt, scratchpad `mots-refuses.txt`, par `VOYAGES_MOTS_REFUSES`.

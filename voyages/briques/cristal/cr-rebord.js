@@ -18,20 +18,22 @@
     { id: 'bouilloire', img: 'bouilloire', x: 214, y: 880, h: 228 },
     { id: 'sapin', img: 'sapin', x: 408, y: 872, h: 62, plat: 1.9 },
     { id: 'glands', img: 'glands', x: 760, y: 884, h: 52 },
-    { id: 'fluorite', img: 'caillou-gris', x: 262, y: 984, h: 122, banc: 'pierre', cible: 'fluorite', nom: 'Le caillou gris' },
-    { id: 'geode', img: 'geode', x: 472, y: 976, h: 158, banc: 'pierre', cible: 'geode', nom: 'La géode' },
-    { id: 'cailloux', img: 'cailloux', x: 668, y: 992, h: 92, banc: 'pierre', cible: 'caillou', nom: 'Les cailloux' },
-    { id: 'flocon', img: 'coffret', x: 862, y: 990, h: 128, banc: 'flocon', cible: 'flocon', nom: 'Le flocon' },
-    { id: 'chaufferette', img: 'chaufferette', x: 1110, y: 994, h: 118, banc: 'cuve', cible: 'chaufferette', nom: 'La chaufferette' },
+    { id: 'fluorite', img: 'caillou-gris', x: 232, y: 984, h: 122, banc: 'pierre', cible: 'fluorite', nom: 'Le caillou gris' },
+    { id: 'geode', img: 'geode', x: 410, y: 976, h: 158, banc: 'pierre', cible: 'geode', nom: 'La géode' },
+    { id: 'cailloux', img: 'cailloux', x: 582, y: 994, h: 78, banc: 'pierre', cible: 'caillou', nom: 'Les cailloux' },
+    { id: 'noire', img: 'pierre-noire', x: 720, y: 990, h: 88, banc: 'pierre', cible: 'noire', nom: 'La roche noire', dessus: true },
+    { id: 'blanche', img: 'pierre-blanche', x: 808, y: 986, h: 98, banc: 'pierre', cible: 'blanche', nom: 'La roche blanche' },
+    { id: 'flocon', img: 'coffret', x: 948, y: 990, h: 120, banc: 'flocon', cible: 'flocon', nom: 'Le flocon' },
+    { id: 'chaufferette', img: 'chaufferette', x: 1146, y: 994, h: 118, banc: 'cuve', cible: 'chaufferette', nom: 'La chaufferette' },
     { id: 'plaques', img: 'boite-plaques', x: 1376, y: 982, h: 142, action: 'plaques', nom: 'Les plaques' },
     { id: 'pomme', img: 'pomme-pin', x: 1512, y: 996, h: 76 },
-    { id: 'loupe', img: 'loupe', x: 968, y: 1004, h: 62, plat: 1.5 },
-    { id: 'plume', img: 'plume', x: 1236, y: 1006, h: 50, plat: 2.2 },
+    { id: 'loupe', img: 'loupe', x: 1482, y: 1004, h: 62, plat: 1.5 },
+    { id: 'plume', img: 'plume', x: 1282, y: 1006, h: 50, plat: 2.2 },
     { id: 'carnet', img: 'carnet', x: 1652, y: 994, h: 104, action: 'atlas', nom: 'Le carnet' },
     { id: 'tasse', img: 'tasse', x: 1820, y: 986, h: 116 }
   ];
   /* rapport largeur / hauteur de secours, tant que l'image manque */
-  const RAPPORTS = { bougie: 0.55, lanterne: 1.05, verres: 1.35, cuve: 1.55, creuset: 1.15, bouilloire: 1.0, sapin: 2.6, 'caillou-gris': 1.3, geode: 1.15, cailloux: 2.2, coffret: 1.45, chaufferette: 2.0, 'boite-plaques': 1.35, 'pomme-pin': 1.1, glands: 1.05, loupe: 0.75, plume: 0.73, carnet: 1.7, tasse: 1.05 };
+  const RAPPORTS = { bougie: 0.55, lanterne: 1.05, verres: 1.35, cuve: 1.55, creuset: 1.15, bouilloire: 1.0, sapin: 2.6, 'caillou-gris': 1.3, geode: 1.15, cailloux: 2.2, 'pierre-noire': 1.05, 'pierre-blanche': 1.1, coffret: 1.45, chaufferette: 2.0, 'boite-plaques': 1.35, 'pomme-pin': 1.1, glands: 1.05, loupe: 0.75, plume: 0.73, carnet: 1.7, tasse: 1.05 };
 
   /* ── sprites de secours (provisoires) : des silhouettes peintes, lisibles en attendant les photos ── */
   function secours(nom, r) {
@@ -298,12 +300,14 @@
       const boite = (o) => { const w = o.h * o.r; return [o.x - w / 2, o.y - o.h, w, o.h]; };
       function sous(x, y) {
         const v = vue(), u = (x - v.dx) / v.k, w = (y - v.dy) / v.k, marge = 12 / v.k;
-        let pris = null;
-        for (const o of objets) {                                   // le dernier dessiné est devant
+        let pris = null, mieux = 1e9;
+        for (const o of objets) {
           if (!o.banc && !o.action) continue;
           const [bx, by, bl, bh] = boite(o);
-          if (u > bx - marge && u < bx + bl + marge && w > by - marge && w < by + bh + marge) pris = o;
+          const d = Math.max(bx - u, u - bx - bl, by - w, w - by - bh, 0) + (u > bx + bl * 0.2 && u < bx + bl * 0.8 ? 0 : 0.01); // dedans, puis au plus près ; à égalité, le dernier dessiné est devant
+          if (d < marge && (!pris || d <= mieux)) { pris = o; mieux = d; }
         }
+        if (!pris) for (const { o, e } of noms) { if (e.style.display === 'none') continue; const r = e.getBoundingClientRect(), q = hote.getBoundingClientRect(); if (x + q.left > r.left && x + q.left < r.right && y + q.top > r.top - 4 && y + q.top < r.bottom + 4) return o; } // l'étiquette aussi se touche
         if (!pris && u > FEN[0] && u < FEN[0] + FEN[2] && w > FEN[1] && w < FEN[1] + FEN[3]) return { id: 'fenetre', banc: 'vitre', cible: 'fenetre', x: Math.max(FEN[0] + 300, Math.min(FEN[0] + FEN[2] - 300, u)), y: FEN[1] + FEN[3] / 2 + 1, h: 2 };
         return pris;
       }
@@ -453,7 +457,7 @@
           const vu = !cache && x > 24 && x < l - 24;
           e.style.display = vu ? '' : 'none';
           if (vu) {
-            const py = o.y > 920 ? y + 5 : (o.y - o.h) * v.k + v.dy - 22;
+            const py = o.y > 920 && !o.dessus ? y + 5 : (o.y - o.h) * v.k + v.dy - 22;
             e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + py.toFixed(1) + 'px) translateX(-50%)';
           }
         }

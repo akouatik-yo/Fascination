@@ -3,9 +3,13 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 10:38 (Paris)
+maj : 23/12/2026 10:43 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 10:43 : LE CRISTAL, sept agents lancés jusqu'au P0** (`briques/cristal/`, `cr-`, `CR` ; briefs scratchpad `cristal/` COMMUN, CHOIX, BRIEF ; planches `cristal/<lettre>/`).
+  - A flocon ad8ff95e067de5049 (Opus), B vitre a4e0f2174945bfd33 (Opus), C coquille et rebord acf4c168fd0ee4dd9 (Sonnet), D pierres a60de38696de029a1 (Opus), E bismuth et jardin a7d2e4266dc0f3ce5 (Opus), F cuve et chaufferette a00f62ac333767914 (Sonnet), G lanterne a002bc1cc1f112e3f (Sonnet). Tous en effort élevé.
+  - Images : 11 (scratchpad `codex/images/cristal/`, sortie `images/cristal/`).
+  - Ensuite : relire chaque planche, renvoyer ce qui n'est pas au niveau, P1, assemblage, mon parcours au doigt, contrôles de cadence et d'éclairs.
 - **23/12/2026 10:38 : LE CRISTAL (flocons, givre, surfusion, géode, lanterne) reçu.** Un fichier de 3 883 lignes, lisible, sans bibliothèque. Scratchpad `cristal/` (recu/, etat/planche-recu.png, fascinations/s-cristal.js). Consigne : supprimer la partie sur le filon de quartz local ; dans tout Voyages, aucun lieu plus précis que « le Périgord » (Nimbus et Aquarêve corrigés, fichiers autonomes reconstruits ; l'APK v6 déjà livré contient encore les anciens textes). Suite : questions de goût, puis agents.
 - **23/12/2026 10:20 : APK COMPLET v6 LIVRÉ, point avant compactage.** `voyages/app/dist/voyages.apk` (144 Mo, versionCode 312, clé d'essai inchangée), 28 modules dont les quatre machines de décembre, avec le JOURNAL D'ESSAI (pastille orange, bord gauche). Aucun agent en cours.
   - Journal : suivi de navigation ajouté à la demande du commanditaire (temps par module et par expérience, parcours pas à pas, boutons utilisés). Il exportera un fichier HTML (Téléchargements/Voyages) et l'enverra ici : le lire en priorité, le garder HORS du dépôt (public), en tirer les corrections. À vérifier au premier retour : IndexedDB et export dans la WebView, `relectureMs`.

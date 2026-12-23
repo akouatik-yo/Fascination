@@ -128,11 +128,11 @@
   function corpsLanterne() {
     const f = new Forme();
     /* le coffre */
-    f.sous(tr(0, 0.155, -0.035), (g) => g.boite(0.166, 0.19, 0.226, 0.018, 1));
+    f.sous(tr(0, 0.155, -0.035), (g) => g.boite(0.166, 0.19, 0.226, 0.018, 2));
     /* semelle et corniche */
     f.sous(tr(0, 0.064, -0.035), (g) => g.boite(0.186, 0.018, 0.246, 0.006, 0));
     f.sous(tr(0, 0.247, -0.035), (g) => g.boite(0.182, 0.014, 0.242, 0.005, 0));
-    f.sous(tr(0, 0.257, -0.035), (g) => g.boite(0.14, 0.01, 0.19, 0.004, 1));
+    f.sous(tr(0, 0.257, -0.035), (g) => g.boite(0.14, 0.01, 0.19, 0.004, 2));
     /* les deux flancs : moulure, rivets, ouïes */
     for (const s of [-1, 1]) {
       const x = s * 0.0845, cadre = [[x, 0.088, -0.135], [x, 0.228, -0.135], [x, 0.228, 0.065], [x, 0.088, 0.065], [x, 0.088, -0.135]];
@@ -148,13 +148,14 @@
     });
     f.tube([[-0.089, 0.158, -0.092], [-0.099, 0.158, -0.092], [-0.102, 0.146, -0.092]], 0.0036, 8, 0);
     /* la porte de derrière, ses charnières */
-    f.sous(tr(0, 0.152, -0.15), (g) => g.boite(0.122, 0.15, 0.008, 0.004, 1));
+    f.sous(tr(0, 0.152, -0.15), (g) => g.boite(0.122, 0.15, 0.008, 0.004, 2));
     for (const y of [0.11, 0.195]) f.sous(tr(-0.063, y, -0.152), (g) => g.tour([[0, -0.016], [0.0055, -0.016], [0.0055, 0.016], [0, 0.016]], 10, 0));
     f.bille([0.036, 0.155, -0.162], 0.009, 0);
     /* la cheminée et sa couronne */
     f.sous(tr(0, 0.258, -0.055), (g) => {
       g.tour([[0.052, 0], [0.052, 0.008], [0.043, 0.013], [0.036, 0.016]], 32, 0);
-      g.tour([[0.034, 0.012], [0.031, 0.08]], 32, 2);
+      g.tour([[0.034, 0.012], [0.031, 0.08]], 32, 12);
+      for (let i = 0; i < 14; i++) { const a = i * 0.4488; g.tube([[Math.cos(a) * 0.0322, 0.052, Math.sin(a) * 0.0322], [Math.cos(a) * 0.0312, 0.074, Math.sin(a) * 0.0312]], 0.0026, 5, 10); }
       g.tour([[0.032, 0.038], [0.0368, 0.041], [0.0368, 0.047], [0.0315, 0.05]], 32, 0);
       g.tour([[0.031, 0.077], [0.046, 0.082], [0.046, 0.088], [0.03, 0.09]], 32, 0);
       g.tour([[0.022, 0.085], [0.022, 0.11]], 20, 6);
@@ -166,10 +167,12 @@
     const anse = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; anse.push([Math.cos(a) * 0.052, 0.262 + Math.sin(a) * 0.03, -0.122]); }
     f.tube(anse, 0.0048, 8, 12);
     /* la façade et la coulisse des plaques */
-    f.sous(tr(0, 0.155, 0.086), (g) => g.boite(0.19, 0.2, 0.014, 0.005, 0));
-    f.sous(tr(0, 0.155, 0.1315), (g) => g.boite(0.18, 0.17, 0.009, 0.004, 12));
+    f.sous(tr(0, 0.155, 0.086), (g) => g.boite(0.19, 0.2, 0.014, 0.005, 2));
+    f.sous(tr(0, 0.155, 0.1315), (g) => g.boite(0.18, 0.17, 0.009, 0.004, 2));
     for (const y of [0.094, 0.216]) f.sous(tr(0, y, 0.11), (g) => g.boite(0.192, 0.012, 0.036, 0.003, 0));
     for (const x of [-0.084, 0.084]) for (const y of [0.075, 0.236]) f.bille([x, y, 0.094], 0.0055, 12);
+    for (const x of [-0.095, 0.095]) f.tube([[x, 0.055, 0.094], [x, 0.255, 0.094]], 0.0035, 8, 12);
+    for (const y of [0.055, 0.255]) f.tube([[-0.095, y, 0.094], [0.095, y, 0.094]], 0.0035, 8, 12);
     /* le tube du condenseur puis l'objectif */
     f.sous(chaine(tr(0, 0.158, 0.135), AXE_Z), (g) => {
       g.tour([[0.072, 0], [0.072, 0.008], [0.062, 0.012]], 40, 0);
@@ -193,7 +196,7 @@
   /* la planche de noyer, les pieds, la charnière et les vis de hausse : dépendent du tangage */
   function socleLanterne(pose) {
     const f = new Forme(), t = pose.tangage;
-    f.sous(tr(0, 0.022, -0.005), (g) => g.boite(0.218, 0.026, 0.37, 0.006, 3));
+    f.sous(tr(0, 0.022, -0.005), (g) => g.boite(0.218, 0.026, 0.37, 0.006, 2));
     for (const x of [-0.088, 0.088]) for (const z of [-0.165, 0.155]) {
       f.sous(tr(x, 0, z), (g) => g.tour([[0.011, 0], [0.015, 0.004], [0.011, 0.01]], 14, 12));
       f.sous(tr(x, 0.0352, z), (g) => g.tour([[0.009, 0], [0.008, 0.002], [0, 0.0035]], 14, 0));
@@ -269,23 +272,6 @@
     f.tour([[0.049, 0.01], [0.034, 0.017], [0.015, 0.018], [0, 0.0175]], 28, 11);
     return f;
   }
-  /* le quartz : prisme à six pans, pointe en pyramide (faces alternées), axe +z, normales franches */
-  function quartz() {
-    const f = new Forme(), R = 0.021, z0 = -0.036, z1 = 0.014, z2 = 0.041;
-    const hex = (i, r, z) => [Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r, z];
-    const face = (pts, mat) => {
-      const n = unit(croix(moins(pts[1], pts[0]), moins(pts[2], pts[0])));
-      for (let i = 2; i < pts.length; i++) f.tri([pts[0], n, [pts[0][0], pts[0][2]]], [pts[i - 1], n, [pts[i - 1][0], pts[i - 1][2]]], [pts[i], n, [pts[i][0], pts[i][2]]], mat);
-    };
-    const epaule = [0, 1, 2, 3, 4, 5].map((i) => hex(i, R, z1 + (i % 2 ? 0.006 : -0.002)));
-    for (let i = 0; i < 6; i++) {
-      const j = (i + 1) % 6;
-      face([hex(i, R, z0), hex(j, R, z0), epaule[j], epaule[i]], 0);
-      face([epaule[i], epaule[j], [0, 0, z2]], 1);
-      face([hex(j, R, z0), hex(i, R, z0), [0, 0, z0 - 0.009]], 2);
-    }
-    return f;
-  }
   /* le bras de fil de laiton qui porte le quartz devant l'objectif, dans le repère du coffre */
   function bras() {
     const f = new Forme(), c = [0, 0.158, 0.335];
@@ -329,7 +315,7 @@ void main(){ vec4 p = uM * vec4(aPos, 1.); vP = p.xyz; vN = mat3(uM) * aNor; vO 
   const FS_DIST = T + `in vec3 vP; uniform vec3 uOeil; uniform float uModeOmbre; uniform mat4 uVPL; out vec4 o;
 void main(){ o = vec4(uModeOmbre > .5 ? (uVPL * vec4(vP, 1.)).z * .5 + .5 : distance(vP, uOeil), 0., 0., 1.); }`;
   const FS_M = T + BRUIT + PIECE + `in vec3 vP, vN, vO; in vec2 vUv; flat in int vMat; out vec4 o;
-uniform vec3 uOeil, uHublot, uCouronne, uLent; uniform sampler2D uNoyer, uLaiton, uVerre, uOmbre; uniform mat4 uVPL; uniform mat4 uSocleInv; uniform vec4 uRatelier; uniform float uAllume;
+uniform vec3 uOeil, uHublot, uCouronne, uLent; uniform sampler2D uChene, uNoyer, uLaiton, uVerre, uOmbre; uniform mat4 uVPL; uniform mat4 uSocleInv; uniform vec4 uRatelier; uniform float uAllume;
 const vec3 LCLE = vec3(-.585, .672, .452);
 float ombre(vec3 p){ vec4 q = uVPL * vec4(p, 1.); vec3 c = q.xyz * .5 + .5; if (any(lessThan(c, vec3(0.))) || any(greaterThan(c, vec3(1.)))) return 1.;
   float s = 0.; for (int i = 0; i < 12; i++){ float a = float(i) * 2.39996, r = sqrt((float(i) + .5) / 12.) * 7. / 1024.; s += step(c.z - .0045, texture(uOmbre, c.xy + vec2(cos(a), sin(a)) * r).r); } return s / 12.; }
@@ -344,17 +330,17 @@ void main(){
   vec3 n = normalize(vN), v = normalize(uOeil - vP); if (dot(n, v) < -.12) n = -n;
   int m = vMat; vec3 alb = vec3(.5), emis = vec3(0.); float met = 0., rug = .5;
   float tache = b3(vP * 31.) * .6 + b3(vP * 97.) * .4;
-  if (m == 0){ alb = vec3(.86, .62, .27); met = 1.; rug = .15 + .12 * smoothstep(.35, .8, tache); alb *= mix(1., .72, smoothstep(.55, .85, b3(vP * 17. + 3.))); }
+  if (m == 0){ alb = vec3(.66, .47, .20); met = 1.; rug = .24 + .14 * smoothstep(.35, .8, tache); alb *= mix(1., .72, smoothstep(.55, .85, b3(vP * 17. + 3.))); }
   else if (m == 1){ vec3 t = texture(uLaiton, vUv * 4.6).rgb; float g = dot(t, vec3(.33)); alb = vec3(.80, .56, .235) * (.62 + .85 * g); met = 1.; rug = .27 + .2 * (g - .45) + .1 * smoothstep(.4, .8, tache);
     alb *= mix(1., .66, smoothstep(.52, .86, b3(vP * 14. + 9.))); }
-  else if (m == 2){ alb = vec3(.020, .018, .017) * (.6 + tache); met = .35; rug = .34 + .2 * tache; }
+  else if (m == 2){ alb = vec3(.022, .021, .020) * (.55 + .9 * tache); float usure = smoothstep(.8, .95, b3(vP * 150.)) * smoothstep(.45, .7, b3(vP * 23.)); alb = mix(alb, vec3(.30, .21, .09), usure); met = .3 + .6 * usure; rug = .36 + .2 * tache; }
   else if (m == 3){ vec3 t = texture(uNoyer, vUv.yx * vec2(2.3, 1.7) + .13).rgb; alb = pow(t, vec3(2.2)) * .85; rug = .24; }
   else if (m == 4){ alb = vec3(.012, .018, .03); rug = .04; }
-  else if (m == 5){ float r = length(vP - uHublot); float fl = b3(vec3(vP.y * 90., vP.z * 90., 3.)); emis = vec3(1., .085, .012) * (1.7 * exp(-r * r * 2600.) + .34) * (.82 + .36 * fl) * uAllume; alb = vec3(.08, .004, .002); rug = .06; }
+  else if (m == 5){ float r = length(vP - uHublot); float fl = b3(vec3(vP.y * 90., vP.z * 90., 3.)); emis = vec3(1., .24, .03) * (.8 * exp(-r * r * 2600.) + .12) * (.82 + .36 * fl) * uAllume; alb = vec3(.08, .004, .002); rug = .06; }
   else if (m == 6){ emis = vec3(1., .42, .09) * 3.4 * uAllume * (.75 + .5 * b3(vP * 120.)); alb = vec3(0.); }
   else if (m == 7){ vec4 t = texture(uVerre, vUv); emis = t.rgb * vec3(.55, .5, .46); alb = vec3(.012); rug = .03; }
-  else if (m == 8){ vec3 t = texture(uNoyer, vUv * vec2(5., 7.) + .41).rgb; alb = pow(t, vec3(2.2)) * vec3(1.7, .95, .8); rug = .28; }
-  else if (m == 9){ vec3 t = texture(uNoyer, vec2(vUv.y, vUv.x) * vec2(.9, .75)).rgb; alb = pow(t, vec3(2.2)) * vec3(.74, .98, 1.05); rug = .30 + .18 * smoothstep(.4, .75, b3(vP * 6.)); }
+  else if (m == 8){ vec3 t = texture(uNoyer, vUv * vec2(5., 7.) + .41).rgb; alb = pow(t, vec3(2.2)) * vec3(1.15, .9, .75); rug = .28; }
+  else if (m == 9){ vec3 t = texture(uChene, vP.xz * vec2(.62, .74) + vec2(.13, .31)).rgb; alb = pow(t, vec3(2.2)) * vec3(.66, .43, .27) * (.85 + .3 * b3(vP * 2.3)); rug = .48 + .2 * smoothstep(.4, .75, b3(vP * 6.)); }
   else if (m == 10){ alb = vec3(.002); rug = .9; }
   else if (m == 11){ alb = vec3(.010, .018, .055) * (.7 + .6 * b3(vP * 600.)); rug = .85; }
   else { alb = vec3(.55, .37, .155) * (.6 + .7 * tache); met = 1.; rug = .36; }
@@ -379,7 +365,7 @@ void main(){
   vec3 rr = reflect(-v, n); float nv = max(dot(n, v), 0.);
   vec3 Fe = f0 + (max(vec3(1. - rug), f0) - f0) * pow(clamp(1. - nv, 0., 1.), 5.);
   float oc = ao * mix(.6, 1., om) * (rr.y < -.05 && vP.y < .09 && m != 9 ? .45 : 1.);
-  c += piece(rr, rug) * Fe * oc * (m == 9 ? .5 : m == 11 || m == 10 ? .05 : 1.);
+  c += piece(rr, rug) * Fe * oc * (m == 9 ? .22 : m == 11 || m == 10 ? .05 : 1.);
   c += dif * piece(n, 1.) * .9 * ao;
   if (m == 4) c += vec3(1., .72, .42) * pow(clamp(1. - nv, 0., 1.), 2.) * .5 * uAllume + vec3(.10, .06, .2) * smoothstep(.2, .9, nv);
   if (m == 7){ c += piece(rr, .03) * .25; }
@@ -387,7 +373,7 @@ void main(){
 }`;
 
   /* la plaque : de la carte (épaisseur, orientation, âge) à la couleur que le verre laisse passer */
-  const FS_VERRE = T + BRUIT + `in vec2 vUv; out vec4 o; uniform sampler2D uC; uniform float uType, uAge, uTexel;
+  const FS_VERRE = T + BRUIT + `in vec2 vUv; out vec4 o; uniform sampler2D uC; uniform float uType, uAge, uTexel, uGain;
 float ep(vec2 q){ vec3 c = textureLod(uC, q, 0.).rgb; return c.r * step(c.b, uAge + .002); }
 void main(){
   vec2 q = vec2(vUv.x, 1. - vUv.y); float t = uTexel;
@@ -396,7 +382,7 @@ void main(){
   /* le verre : bleu nuit peint, poussières, une rayure, deux bulles */
   vec2 p = vUv * 2. - 1.;
   float g = b3(vec3(vUv * 7., 1.)) * .6 + b3(vec3(vUv * 29., 2.)) * .4;
-  vec3 fond = vec3(.014, .050, .170) * (.72 + .6 * g);
+  vec3 fond = vec3(.016, .042, .120) * (.72 + .6 * g);
   fond += vec3(.05, .08, .15) * step(.986, b3(vec3(vUv * 260., 4.))) * b3(vec3(vUv * 90., 8.));
   fond += vec3(.04, .06, .10) * smoothstep(.0022, .0, abs(p.y - .31 * p.x - .46 - .02 * sin(p.x * 9.))) * smoothstep(.7, .1, abs(p.x - .2));
   for (int i = 0; i < 3; i++){ vec2 b = vec2(.62, -.34); float r = .016; if (i == 1){ b = vec2(-.55, .6); r = .010; } if (i == 2){ b = vec2(-.71, -.28); r = .007; }
@@ -409,9 +395,9 @@ void main(){
     float crete = smoothstep(.004, .085, h - loin) * dedans, creux = smoothstep(.006, .09, loin - h) * dedans;
     float bord = smoothstep(.07, .46, grad);
     float anneau = .86 + .14 * sin(c.b * 46. + b3(vec3(vUv * 40., 3.)) * 1.4);
-    vec3 glace = vec3(.14, .42, .86) * dedans * (.10 + .80 * h * h) * anneau;
-    glace += vec3(.55, .82, 1.) * bord * .62 + vec3(.92, .96, 1.) * crete * .95;
-    col = fond * (1. - .45 * dedans) + glace * (1. - .55 * creux);
+    vec3 glace = vec3(.30, .60, 1.0) * dedans * (.30 + .80 * h * h) * anneau;
+    glace += vec3(.66, .88, 1.) * bord * .80 + vec3(1.0, .98, .95) * crete * 1.35;
+    col = fond * (1. - .45 * dedans) + glace * (1. - .25 * creux);
   } else {
     float face = floor(c.g * 15. + .5);
     float k = fract(sin(face * 37.13) * 4375.85);
@@ -419,12 +405,12 @@ void main(){
     float arete = smoothstep(.01, .05, abs(a1 - a2) + abs(a3 - a4)) * dedans;
     float voile = smoothstep(.45, .95, b3(vec3(vUv * vec2(46., 22.), 5.)) * .6 + b3(vec3(vUv * 120., 6.)) * .4);
     float stries = .84 + .16 * sin(c.b * 260. + k * 9.) * step(face, 6.5);
-    vec3 verre = mix(vec3(.30, .55, .75), vec3(.95, .93, 1.0), k) * (.09 + .72 * k * k) * stries * (.55 + .45 * h);
+    vec3 verre = mix(vec3(.45, .20, .85), vec3(.82, .66, 1.0), k) * (.16 + .80 * k * k) * stries * (.55 + .45 * h);
     verre += vec3(.55, .60, .70) * voile * (1. - smoothstep(.05, .55, c.b)) * .55;
     vec3 liser = vec3(smoothstep(.02, .3, abs(ep(q + vec2(2.5 * t, 0.)) - w)), smoothstep(.02, .3, abs(e - w)), smoothstep(.02, .3, abs(e - ep(q - vec2(2.5 * t, 0.)))));
     col = mix(fond, verre, dedans) + vec3(.95, .97, 1.) * arete * .8 + liser * .42;
   }
-  o = vec4(col, dedans);
+  o = vec4(mix(fond, col, mix(1., uGain, dedans)), dedans);
 }`;
 
   /* l'optique : la plaque dans son cercle, le condenseur, la mise au point (disque), le quartz (images par faces) */
@@ -455,11 +441,11 @@ void main(){
       if (uN == 0 && k != 1) continue;
       float disp = k == 0 ? uDisp.x : k == 1 ? uDisp.y : uDisp.z;
       /* à travers la pointe, chaque face donne sa propre image, plus petite, écartée des autres */
-      vec2 base = (q - d * disp * uQ) / mix(1., .60, uQ);
+      vec2 base = (q - d * disp * uQ) / mix(1., .50, uQ);
       vec3 a = vec3(0.);
       for (int i = 0; i < n; i++){
         float r = n == 1 ? 0. : sqrt((float(i) + .5) / float(n)) * uFlou, t = float(i) * 2.39996;
-        vec2 p = base + vec2(cos(t), sin(t)) * r / mix(1., .60, uQ);
+        vec2 p = base + vec2(cos(t), sin(t)) * r / mix(1., .50, uQ);
         if (uN == 0){
           /* aberration chromatique d'un objectif simple : le rouge et le bleu ne grandissent pas pareil */
           vec3 c = prise(p, lod); c.r = prise(p * .9962, lod).r; c.b = prise(p * 1.0045, lod).b; a += c;
@@ -469,7 +455,7 @@ void main(){
       if (uN == 0) s += a * w; else if (k == 0) s.r += a.r * w; else if (k == 1) s.g += a.g * w; else s.b += a.b * w;
     }
   }
-  if (uN > 0) s *= mix(1., 2.1, uQ);
+  if (uN > 0) s *= mix(1., 1.35, uQ);
   o = vec4(max(s, 0.), 1.);
 }`;
 
@@ -547,11 +533,13 @@ void main(){
     }
     float incid = max(dot(n, l), 0.);
     float i2 = uD0 * uD0 / (s * s);
-    /* le vieux chêne ciré : mat presque partout, un léger lustre sur le fil */
-    vec3 h = normalize(l + v); float sp = pow(max(dot(n, h), 0.), 26.) * .05 * (.4 + al.a);
-    vec3 albP = mix(alb, vec3(dot(alb, vec3(.3, .55, .15))), .5) * 1.5 + .016;
-    lp = (img + egare) * uLampe * i2 * (albP * pow(incid, 1.7) * 1.25 + sp) * ombreP * mix(.35, 1., creux) * (1. - .85 * plafond);
-  }
+      /* de la lumière posée sur le bois : elle prend sa couleur et son veinage, le relief ne la module qu'à peine */
+      vec3 h = normalize(l + v); float sp = pow(max(dot(n, h), 0.), 26.) * .05 * (.4 + al.a);
+      float fil = pow(max(dot(alb, vec3(.3, .55, .15)), .002) / .028, .35);
+      vec3 albP = alb * 2.6 + vec3(.085, .072, .058) * fil;
+      float relief = mix(1., clamp(incid / max(l.z, .3), 0., 1.3), .3);
+      lp = (img * 1.25 + egare) * uLampe * i2 * (albP * relief + sp) * mix(1., ombreP, .45) * mix(.55, 1., creux) * (1. - .85 * plafond);
+    }
   oA = vec4(amb, 1.); oP = vec4(lp, 1.);
 }`;
 
@@ -580,12 +568,12 @@ void main(){
     vec3 d = X - uL; float w_ = uL.z - X.z; if (w_ < .012) continue;
     vec2 p = (uL.xy + d.xy * (uL.z / w_) - uC) / uRr;
     float r = length(p), s = max(length(d), .02);
-    vec3 img = textureLod(uProj, p / (2. * uDom) + .5, 2.6).rgb;
+    vec3 img = textureLod(uProj, p / (2. * uDom) + .5, 4.2).rgb;
     vec3 w = X * 6.5 + vec3(uT * .03, -uT * .055, uT * .02);
     float fum = b3(w + b3(w * 1.7) * 1.3) * .65 + b3(w * 3.1 - vec3(0., uT * .09, 0.)) * .35;
-    float bord = smoothstep(1.25, .75, r);
+    float bord = smoothstep(1.3, .3, r);
     float inten = min(uD0 * uD0 / (s * s), 11.);
-    S += (img + vec3(.020, .016, .012)) * bord * inten * (.12 + 2.2 * fum * fum * fum) * dt;
+    S += (img + vec3(.020, .016, .012)) * bord * inten * (.24 + .42 * fum * fum) * dt;
   }
   o = vec4(S * uLampe * .037, 1.);
 }`;
@@ -627,27 +615,30 @@ void main(){ q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec4 c = uVP
   const FS_LUEUR = T + `in vec2 q; out vec4 o; uniform vec3 uCoul;
 void main(){ float r = length(q); float g = (exp(-r * r * 14.) * .7 + exp(-r * 4.5) * .3) * smoothstep(1., .55, r); o = vec4(uCoul * g, 0.); }`;
 
-  /* le quartz tenu dans le faisceau : on voit à travers, il renvoie la pièce, ses faces s'allument de la lampe */
-  const FS_Q = T + PIECE + `in vec3 vP, vN, vO; flat in int vMat; out vec4 o; uniform sampler2D uFond, uProf; uniform vec2 uTaille; uniform vec3 uOeil, uAx, uCam0, uCam1; uniform float uAllume, uArriere, uPose;
+  /* le quartz tenu dans le faisceau : la matière des pierres (cr-quartz-matiere.js), vraies faces et trajet du rayon */
+  const VS_Q = T + `layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in float aFace;
+uniform mat4 uVP, uM; out vec3 vP, vL, vN; flat out int vF;
+void main(){ vec4 p = uM * vec4(aPos, 1.); vP = p.xyz; vL = aPos; vN = aNor; vF = int(aFace + .5); gl_Position = uVP * p; }`;
+  const FS_Q = (G) => T + PIECE + `in vec3 vP, vL, vN; flat in int vF; out vec4 o; uniform sampler2D uFond, uProf; uniform vec2 uTaille; uniform vec3 uOeil, uAx, uCam0, uCam1; uniform float uAllume, uPose; uniform mat4 uM;
+vec2 gSc; vec3 gRd;
+vec3 quartzDehors(vec3 p, vec3 d){
+  vec3 w = normalize(mat3(uM) * d), e = w - gRd;
+  vec3 piecee = piece(w, .03) * 3.2 + vec3(.05, .062, .085) * (.6 + .8 * max(w.y, 0.)) + vec3(.10, .055, .028) * max(-w.y, 0.);
+  vec3 derriere = texture(uFond, clamp(gSc + vec2(dot(e, uCam0), dot(e, uCam1)) * .07, vec2(.002), vec2(.998))).rgb * 1.25;
+  vec3 c = mix(piecee, derriere + piecee * .25, smoothstep(.1, .85, dot(w, gRd)));
+  return c + vec3(1., .80, .55) * uAllume * uPose * pow(max(dot(w, uAx), 0.), 3.) * .45;
+}
+` + G + `
 void main(){
-  vec2 sc = gl_FragCoord.xy / uTaille; float pr = texture(uProf, sc).r, dist = distance(vP, uOeil); if (pr > 0. && pr < dist - .002) discard;
-  vec3 n = normalize(vN), v = normalize(uOeil - vP); if (dot(n, v) < 0.) n = -n;
-  vec2 nv = vec2(dot(n, uCam0), dot(n, uCam1));
-  float face = 1. - max(dot(n, v), 0.);
-  vec3 fond;
-  fond.r = texture(uFond, sc - nv * .030).r; fond.g = texture(uFond, sc - nv * .034).g; fond.b = texture(uFond, sc - nv * .039).b;
-  float voile = smoothstep(.0, -.04, vO.z) * .5 + .5 * smoothstep(.55, .9, fract(sin(dot(floor(vO * 420.), vec3(12.9, 78.2, 37.7))) * 4375.5));
-  /* la lumière de l'objectif entre par le culot et ressort par les faces de la pointe */
-  float sortie = max(dot(n, uAx) * -1., 0.) * .4 + pow(abs(dot(n, uCam0)), 3.) * .6 + pow(abs(dot(n, uCam1)), 4.) * .5;
-  vec3 lampe = vec3(1., .80, .55) * uAllume * uPose * (.05 + (vMat == 1 ? .55 : .18) * sortie + .06 * voile);
-  vec3 refl = piece(reflect(-v, n), .04);
-  float F = .045 + .955 * pow(clamp(face, 0., 1.), 5.);
-  vec3 c = fond * vec3(.86, .92, .97) * (1. - F) + refl * (F + .09 + .12 * (1. - uPose)) + lampe + vec3(.020, .028, .045) * (face + .35) * (1. + 1.5 * (1. - uPose));
-  /* stries en travers du prisme, et l'éclat de la fenêtre qui saute d'une face à l'autre */
-  float strie = vMat == 0 ? smoothstep(.55, .95, sin(vO.z * 1500. + 4. * sin(vO.z * 390.))) : 0.;
-  c += vec3(.55, .70, 1.) * (strie * .022 * (1. - .6 * uPose) + pow(max(dot(reflect(-v, n), vec3(-.585, .672, .452)), 0.), 6.) * .55 + .035 * max(n.y, 0.) * (1. - uPose));
-  if (uArriere > .5) c = fond * .9 + refl * .10 + lampe * .7;
-  o = vec4(c, 1.);
+  gSc = gl_FragCoord.xy / uTaille; float pr = texture(uProf, gSc).r, dist = distance(vP, uOeil); if (pr > 0. && pr < dist - .002) discard;
+  gRd = normalize(vP - uOeil);
+  mat3 R = mat3(uM); vec3 d = normalize(transpose(R) * gRd), n = normalize(vN);
+  if (dot(n, d) >= 0.) discard;
+  vec3 c = quartzPointe(vL, d, n, vF);
+  c += vec3(1., .80, .55) * uAllume * uPose * .035;
+  /* posé : la fenêtre froide s'accroche au pied laiteux et aux arêtes */
+  c += vec3(.08, .11, .17) * (1. - uPose) * (smoothstep(.01, -.035, vL.z) * .7 + pow(clamp(1. + dot(n, d), 0., 1.), 2.));
+  o = vec4(max(c, 0.), 1.);
 }`;
 
   /* ═══ le moteur ═══ */
@@ -671,16 +662,23 @@ void main(){
     }
     const jeter = (m) => { if (m) { gl.deleteBuffer(m.b); gl.deleteVertexArray(m.vao); } };
 
+    const Q = CR.quartzMatiere({ graine: 3, longueur: 0.077, largeur: 0.021, base: 0.036, matiere: 'roche', lait: 0.5 });
+    const SOURCES = [[VS_M, FS_M, 'décor'], [VS_M, FS_DIST, 'distance'], [VS_Q, FS_Q(Q.GLSL), 'quartz'], [null, FS_VERRE, 'plaque'], [null, FS_OPT, 'optique'], [null, FS_CUIRE, 'planches'],
+      [null, FS_MUR, 'mur'], [null, FS_FAISCEAU, 'faisceau'], [null, FS_COMP, 'composition'], [null, FS_COPIE, 'copie'], [VS_POUSS, FS_POUSS, 'poussières'], [VS_LUEUR, FS_LUEUR, 'lueur']];
+
+    function mailleQuartz() {
+      const v = Q.sommets, vao = gl.createVertexArray(), b = gl.createBuffer();
+      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      [[0, 3, 0], [1, 3, 3], [2, 1, 6]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 28, o * 4); });
+      gl.bindVertexArray(null);
+      return { vao, b, n: Q.n };
+    }
     function construire() {
-      P = {
-        decor: C.programme(VS_M, FS_M, 'décor'), dist: C.programme(VS_M, FS_DIST, 'distance'), quartz: C.programme(VS_M, FS_Q, 'quartz'),
-        verre: C.programme(null, FS_VERRE, 'plaque'), optique: C.programme(null, FS_OPT, 'optique'), cuire: C.programme(null, FS_CUIRE, 'planches'),
-        mur: C.programme(null, FS_MUR, 'mur'), faisceau: C.programme(null, FS_FAISCEAU, 'faisceau'), comp: C.programme(null, FS_COMP, 'composition'), copie: C.programme(null, FS_COPIE, 'copie'),
-        pouss: C.programme(VS_POUSS, FS_POUSS, 'poussières'), lueur: C.programme(VS_LUEUR, FS_LUEUR, 'lueur')
-      };
+      const noms = ['decor', 'dist', 'quartz', 'verre', 'optique', 'cuire', 'mur', 'faisceau', 'comp', 'copie', 'pouss', 'lueur'];
+      P = {}; SOURCES.forEach((x, i) => { P[noms[i]] = C.programme(x[0], x[1], x[2]); });
       for (const k in P) if (!P[k]) throw new Error('lanterne : nuanceur ' + k);
       maillages = { corps: maillage(corpsLanterne()), socle: null, table: maillage(table()), cadre: maillage(cadrePlaque()), verre: maillage(verrePlaque()), coulisse: maillage(coulisse()),
-        ratelier: maillage(ratelier()), coussin: maillage(coussin()), quartz: maillage(quartz()), bras: maillage(bras()) };
+        ratelier: maillage(ratelier()), coussin: maillage(coussin()), quartz: mailleQuartz(), bras: maillage(bras()) };
       TIR = window.TIRAGE.creer(C, { niveaux: 5 });
       instances = C.instances(6, [4, 2], NP);
       tx.ombre = C.cible(1024, 1024, { format: 'rgba16f', profondeur: true, filtre: 'proche' });
@@ -688,6 +686,7 @@ void main(){
       tx.verre = C.cible(1024, 1024, { format: 'rgba16f', mip: true });
       tx.verre2 = C.cible(1024, 1024, { format: 'rgba16f', mip: true });
       tx.noir = C.texture(1, 1, { donnees: new Uint8Array([0, 0, 0, 255]) });
+      R.pret = true;
       for (const k in images) chargerImage(k, images[k]);
       for (const id in R.plaques) preparerPlaque(id, R.plaques[id].source);
       R.pret = true; R.decorSale = R.murSale = R.optiqueSale = true;
@@ -697,6 +696,7 @@ void main(){
     /* ── images : le noyer, le laiton, les planches ── */
     function chargerImage(nom, source) {
       images[nom] = source;
+      if (!R.pret) return;
       if (nom === 'mur') cuireMur(source);
       else { if (tx[nom]) C.liberer(tx[nom]); tx[nom] = C.texture(0, 0, { source, mip: true, repete: true, aniso: true }); }
       R.decorSale = R.murSale = true;
@@ -717,21 +717,23 @@ void main(){
 
     /* ── plaques : la carte, puis la vignette qui sert au râtelier ── */
     function preparerPlaque(id, source) {
+      if (!R.pret) { R.plaques[id] = { source }; return; }
       const c = CR.noyau.plaqueLire(source);
       const carte = C.texture(c.l, c.h, { format: 'rgba8', donnees: rgba(c) });
       const vignette = C.cible(256, 256, { format: 'rgba16f', mip: true });
-      R.plaques[id] = { source, carte, vignette, type: source.type === 'quartz' ? 1 : 0 };
+      R.plaques[id] = { source, carte, vignette, type: source.type === 'quartz' ? 1 : 0, gain: source.type === 'givre' ? 0.42 : 0.86 };
       transmettre(R.plaques[id], vignette, 1);
       R.decorSale = true;
     }
     function rgba(c) { const o = new Uint8Array(c.l * c.h * 4); for (let i = 0; i < c.l * c.h; i++) { o[i * 4] = c.rvb[i * 3]; o[i * 4 + 1] = c.rvb[i * 3 + 1]; o[i * 4 + 2] = c.rvb[i * 3 + 2]; o[i * 4 + 3] = 255; } return o; }
     function transmettre(p, cible, age) {
-      C.passe(P.verre, cible, { uC: p.carte, uType: p.type, uAge: age, uTexel: 1 / Math.max(64, p.carte.w) });
+      C.passe(P.verre, cible, { uC: p.carte, uType: p.type, uGain: p.gain, uAge: age, uTexel: 1 / Math.max(64, p.carte.w) });
       gl.bindTexture(gl.TEXTURE_2D, cible.t); gl.generateMipmap(gl.TEXTURE_2D);
     }
     R.plaque = function (id, source) { if (!R.plaques[id] || R.plaques[id].source !== source) preparerPlaque(id, source); };
 
     function taille(w, h) {
+      if (!R.pret) { W = w; H = h; return; }
       if (w === W && h === H && K.a) return;
       W = w; H = h;
       for (const k in K) { const v = K[k]; if (v && v._type) C.liberer(v); }
@@ -812,7 +814,7 @@ void main(){
       const inv = inverse(m.pose.socle), rat = m.ratelierPos;
       for (const [ma, mat, id] of liste) {
         const pl = id && R.plaques[id];
-        dessiner(P.decor, ma, mat, { uVP: cam.vp, uVPL: vpl, uOeil: cam.oeil, uHublot: m.pose.hublot, uCouronne: m.pose.couronne, uLent: m.pose.L, uNoyer: tx.noyer || tx.noir, uLaiton: tx.laiton || tx.noir,
+        dessiner(P.decor, ma, mat, { uVP: cam.vp, uVPL: vpl, uOeil: cam.oeil, uHublot: m.pose.hublot, uCouronne: m.pose.couronne, uLent: m.pose.L, uNoyer: tx.noyer || tx.noir, uChene: tx.chene || tx.noyer || tx.noir, uLaiton: tx.laiton || tx.noir,
           uVerre: pl ? pl.vignette : tx.noir, uOmbre: tx.ombre, uSocleInv: inv, uRatelier: [rat[0], rat[1], Math.cos(rat[2]), Math.sin(rat[2])], uAllume: 1, uRebond: m.rebond });
       }
       if (K.fbMsaa) {
@@ -886,11 +888,9 @@ void main(){
       /* le quartz */
       if (m.quartzM) {
         C.versCible(K.fin);
-        gl.enable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
-        const u = { uVP: cam.vp, uOeil: cam.oeil, uFond: K.base, uProf: K.prof, uTaille: [W, H], uAx: m.pose.a, uCam0: cam.droite, uCam1: cam.haut, uAllume: fl, uPose: m.quartzPose, uRebond: m.rebond };
-        gl.cullFace(gl.FRONT); dessiner(P.quartz, maillages.quartz, m.quartzM, Object.assign({ uArriere: 1 }, u));
-        gl.cullFace(gl.BACK); dessiner(P.quartz, maillages.quartz, m.quartzM, Object.assign({ uArriere: 0 }, u));
-        gl.disable(gl.CULL_FACE); gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+        dessiner(P.quartz, maillages.quartz, m.quartzM, Object.assign({ uVP: cam.vp, uOeil: cam.oeil, uFond: K.base, uProf: K.prof, uTaille: [W, H], uAx: m.pose.a, uCam0: cam.droite, uCam1: cam.haut, uAllume: fl, uPose: m.quartzPose, uRebond: m.rebond }, Q.uniformes));
+        gl.bindVertexArray(null);
         vider();
       }
       /* poussières et lueurs, en addition */
@@ -906,9 +906,14 @@ void main(){
       gl.disable(gl.BLEND);
       TIR.composer(K.fin, null, { courbe: 'aces', expo: 1.0, halo: 0.75, seuil: [0.55, 1.6], vignette: 0.55, grain: 1.6 / 255, t });
     };
-    R.liberer = function () { for (const k in maillages) jeter(maillages[k]); if (TIR) TIR.liberer(); C.toutLiberer(); R.pret = false; };
+    R.liberer = function () { R.jete = true; for (const k in maillages) jeter(maillages[k]); if (TIR) TIR.liberer(); C.toutLiberer(); R.pret = false; };
 
-    construire();
+    /* les programmes se compilent d'avance, sans bloquer l'image ; si cela échoue, chemin ordinaire */
+    if (window.VGL.preparer) window.VGL.preparer(gl, SOURCES, { urgent: true }).promesse.then(() => {
+      if (R.jete || C.perdu) return;
+      try { construire(); R.surPret && R.surPret(); } catch (e) { console.error(e); }
+    });
+    else construire();
     return R;
   };
 })(window.CR);

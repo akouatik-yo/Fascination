@@ -11,7 +11,7 @@
   const DEG = Math.PI / 180;
 
   const CADRES = {
-    portrait: { oeil: [0.522, 1.18, 3.7], vise: [0.011, 0.593, 0.5], fov: 46.5 * DEG, cible: [0.007, 0.985, 0], rayon: 0.51, base: [-0.037, 0, 1.384], ratelier: [0.366, 1.55], coussin: [0.287, 1.105] },
+    portrait: { oeil: [0.522, 1.18, 3.7], vise: [0.011, 0.593, 0.5], fov: 46.5 * DEG, cible: [0.007, 0.9, 0], rayon: 0.64, base: [-0.037, 0, 1.384], ratelier: [0.366, 1.55], coussin: [0.287, 1.105] },
     paysage: { oeil: [0.51, 0.8, 3.16], vise: [-0.02, 0.49, 0.45], fov: 40 * DEG, cible: [0.5, 0.8, 0], rayon: 0.55, base: [-0.56, 0, 1.5], ratelier: [1.0, 1.15], coussin: [0.55, 1.17] }
   };
 
@@ -22,7 +22,9 @@
     creer(hote, ctx) {
       const N = ctx.noyau, O = CR.lanterneOptique, Rd = CR.lanterneRendu, m = Rd.math;
       const toile = N.el('canvas', 'cr-toile');
-      toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;display:block';
+      toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;display:block;opacity:0;transition:opacity .45s';
+      hote.style.background = '#120b07';
+      N.image('lanterne-mur').then((i) => { if (i) hote.style.background = 'linear-gradient(rgba(6,5,9,.78),rgba(6,5,9,.78)),url("' + i.src + '") center/cover #120b07'; });
       hote.appendChild(toile);
       const etiquette = N.el('div', 'cr-etiquette cr-lanterne-etiquette');
       etiquette.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;font:500 14px/1.3 system-ui,sans-serif;color:#e9eef7;background:rgba(7,11,24,.66);padding:7px 14px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .5s';
@@ -52,7 +54,9 @@
       function preparer(id) {
         const x = laquelle(id);
         if (!x || !R) return false;
-        try { R.plaque(id, x.essai ? O.essai(id) : x.p); return true; } catch (e) { console.warn('plaque illisible', e); return false; }
+        const p = x.essai ? O.essai(id) : x.p;
+        if (!p) return false;
+        try { R.plaque(id, p); return true; } catch (e) { console.warn('plaque illisible', e); return false; }
       }
       /* le râtelier : les trois plaques à portée de main, hors celle de la lanterne */
       function auRatelier() {
@@ -111,7 +115,7 @@
         monde.quartzPos = p; monde.quartzPose = k;
         monde.bras = E.quartz || quartzA > 0.02;
         monde.lueurs = [
-          { p: m.plus(po.hublot, m.fois(m.unit(m.appliquer(po.corps, [-1, 0, 0], 0)), 0.012)), r: 0.085, c: [0.40, 0.045, 0.006] },
+          { p: m.plus(po.hublot, m.fois(m.unit(m.appliquer(po.corps, [-1, 0, 0], 0)), 0.012)), r: 0.085, c: [0.20, 0.075, 0.012] },
           { p: po.couronne, r: 0.11, c: [0.20, 0.085, 0.018] },
           { p: m.plus(po.L, m.fois(po.a, 0.012)), r: 0.17, c: [0.16, 0.125, 0.078] }
         ];
@@ -267,12 +271,14 @@
         if (!R) return;
         N.image('lanterne-mur').then((i) => { R.image('mur', i || planchesDeRepli()); images++; });
         N.image('lanterne-noyer').then((i) => { if (i) R.image('noyer', i); images++; });
+        N.image('cuve-chene').then((i) => { if (i) R.image('chene', i); images++; });
         N.image('lanterne-laiton').then((i) => { if (i) R.image('laiton', i); images++; });
       }
 
       poser();
       chargerImages();
-      preparer(E.plaque);
+      let lues = false;
+      O.charger().then(() => { lues = true; preparer(E.plaque); mondeSale = true; if (R) R.optiqueSale = true; });
       if (R) R.surRetour = () => { monde.optique.verreSale = true; chargerImages(); poser(); };
       let oublier = null;
       if (CR.plaques && CR.plaques.ecouter) oublier = CR.plaques.ecouter(() => { if (R) R.decorSale = true; aRevoir = true; ctx.emettre('reglages'); });
@@ -280,12 +286,13 @@
 
       /* ── une image ── */
       function image(t, dt) {
-        if (!actif || !R) return;
+        if (!actif || !R || !R.pret) return;
+        if (toile.style.opacity !== '1' && monde.pose) toile.style.opacity = '1';
         dt = Math.min(0.5, Math.max(0, dt || 0));
         temps = t;
         if (vite > 0 && --vite === 0) R.optiqueSale = true; /* le geste fini, on reprend l'image avec plus de prises */
         /* les plaques du râtelier se préparent l'une après l'autre, sans retenir la première image */
-        if (aPreparer.length && images >= 1) { preparer(aPreparer.shift()); mondeSale = true; }
+        if (aPreparer.length && lues && images >= 1) { preparer(aPreparer.shift()); mondeSale = true; }
         else if (aRevoir && !aPreparer.length) { aRevoir = false; for (const x of auRatelier()) preparer(x.id); mondeSale = true; }
         /* transitions */
         const vk = E.vue === 'mur' ? 1 : 0;
@@ -401,7 +408,7 @@
         reperes() {
           if (!cam) return null;
           const s = (p) => R.projeter(cam, p, l, h).slice(0, 2);
-          return { compteurs: Object.assign({}, R.compteurs), quartz: s(monde.quartzPos), plaques: monde.plaques.filter((p) => p.i !== undefined).map((p) => ({ id: p.id, xy: s(m.appliquer(p.m, [0, 0, 0])) })), mur: s(K.cible), pret: images >= 3 && !aPreparer.length && !insertion };
+          return { compteurs: Object.assign({}, R.compteurs), quartz: s(monde.quartzPos), plaques: monde.plaques.filter((p) => p.i !== undefined).map((p) => ({ id: p.id, xy: s(m.appliquer(p.m, [0, 0, 0])) })), mur: s(K.cible), pret: R.pret && lues && images >= 4 && !aPreparer.length && !insertion };
         },
         detruire() {
           actif = false; if (oublier) oublier();

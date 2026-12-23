@@ -456,3 +456,9 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 ## Égide, Lumière et Sillage, versions indépendantes (23/12/2026)
 - Fichiers reçus du commanditaire le 17/12/2026, issus de duels (arena) fusionnés avec ChatGPT ; remis dans la boutique presque sans changement (voir les `NOTES.md` de `briques/egide`, `briques/lumiere` et `briques/sillage`).
 - Leurs bibliothèques et textes de licence sont dans les fichiers eux-mêmes et, pour les parties reprises, dans les sections Nimbus et Résonance ci-dessus.
+
+## Les maladroits (23/12/2026)
+- Module recréé de zéro ; idées et noms de pensionnaires issus des duels (arena.ai) apportés par le commanditaire. Code, physique du mouvement et textes : atelier des briques, avec Claude.
+- **Planck.js 1.4.2** (Ali Shakiba, d'après Box2D d'Erin Catto), MIT : corps, articulations, contacts. **three.js** (déjà présent au Refuge), MIT : rendu. Textes de licence dans `briques/maladroits/vendor/` et `LICENCES.txt`.
+- Méthodes : archive de diversité inspirée de MAP-Elites (Mouret et Clune, 2015), écrite pour l'occasion.
+- Images (4 planches et fonds) générées pour le module avec Codex (OpenAI).

@@ -585,3 +585,9 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Croissance du flocon** (`cr-flocon-sim.js`) : forme selon température et humidité. **Givre** (`cr-vitre-sim.js`) : même état de départ, mêmes fougères ; deux vitres jumelles comparables au pixel près. Reprise : vitres de la boutique, hiver de Nimbus.
 - **Cristaux en concurrence** (`cr-pierre-croissance.js`) : les germes mal orientés sont étouffés ; coupe libre au doigt. **Quartz** (`cr-quartz-*.js`) : absorption, voiles et dispersion. Reprise : Kaléidoscope, boutique.
 - **Bismuth et sels** (`cr-bismuth*.js`, `cr-jardin*.js`) : trémies, irisation par couche mince. Reprise : métaux de Ferrofluide.
+
+## Les maladroits (`briques/maladroits/`, 23/12/2026)
+- **Yeux autocollants** (`ml-yeux.js`, utilisable seul) : capsule bombée, pastille libre simulée à pas fixe, paupière de feutre ; donne un regard à n'importe quel objet. **Où la réutiliser** : objets de la boutique, Refuge, tout module qui veut une présence sans personnage complet.
+- **Créatures de profil, rendu en relief** (`ml-monde.js`, `ml-figurines.js`) : un même plan JSON pour la physique et l'image ; toute photo détourée devient un volume, tout dessin fermé devient du feutre rembourré et cousu.
+- **Apprentissage par générations** (`ml-lignee.js`) : reproductible au bit près entre travailleur et page, archive de diversité, arbre familial, relecture. **Où la réutiliser** : essaims (murmurations), insectes, tout ce qui doit apprendre à bouger.
+- **Cadreur** (`ML.cadreur`, dans `ml-arbre.js`) : garde les vedettes entières à l'écran, anticipe leur course, sinon coupe franchement de l'une à l'autre. **Où le réutiliser** : tous les spectacles automatiques.

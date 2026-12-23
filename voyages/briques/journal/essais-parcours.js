@@ -44,6 +44,10 @@
         { t: 'Regarder', cle: 'regarder', g: 'tout', qualites: true }, { t: 'Façonner', cle: 'faconner' }, { t: 'Lieux', cle: 'lieux', bonus: true }, { t: 'Mesurer', cle: 'mesurer', bonus: true } ] },
       { m: 'ruche', titre: 'Ruche', son: { t: 'Son', avant: [{ s: '#ru-ecran .ru-btn', max: 12000 }] }, scenes: [
         { t: 'La fleur', cle: 'fleur', g: 'tout', avant: [{ s: '#ru-ecran .ru-btn', vite: true }] }, { s: '[data-k=fleurs]', nom: 'Fleurs', cle: 'fleurs', g: 'rien' }, { t: 'Heures de froid', cle: 'froid', bonus: true } ] } ] },
+    { titre: 'Les maladroits', modules: [
+      { m: 'maladroits', titre: 'Les maladroits', son: { t: 'Muet' }, scenes: [
+        { ici: true, nom: 'le galet seul', cle: 'galet', g: 'leger', repos: 14 }, { t: 'Voir sa fratrie', nom: 'la fratrie', cle: 'fratrie', g: 'tout', qualites: true, repos: 14 }, { t: 'L’atelier', cle: 'atelier', g: 'tout' }, { t: 'Le salon', cle: 'salon', g: 'tout', qualites: true, repos: 14 },
+        { t: 'Les cousines', cle: 'cousines', g: 'tout' }, { spectacle: { t: 'Le cinéma' }, suivant: { t: 'Numéro suivant' }, quitter: null, n: 4, nom: 'le petit cinéma', cle: 'cinema' } ] } ] },
     { titre: 'La boutique et le refuge', modules: [
       { m: 'boutique', titre: 'La boutique', son: { t: 'Son' }, scenes: [
         { op: 'lieu', lieu: 'seuil', nom: 'la rue', cle: 'rue', g: 'leger' }, { op: 'lieu', lieu: 'grande-salle', nom: 'la grande salle', cle: 'salle', g: 'tout' }, { op: 'point', point: 'recoin-gs-cheminee', nom: 'la cheminée', cle: 'recoin', g: 'rien' },

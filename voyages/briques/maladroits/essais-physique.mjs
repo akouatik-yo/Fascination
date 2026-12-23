@@ -55,6 +55,24 @@ ML.brique('acquis', function (ML) {
 `);
   console.log('ml-acquis.js écrit', Math.round(fs.statSync(path.join(ici, 'ml-acquis.js')).size / 1024) + ' Ko');
 }
+if (moi && mode === 'ouverture') { // node essais-physique.mjs ouverture 1356/g1-4 : remplace le seul solo d'ouverture dans ml-acquis.js (un individu d'une vraie lignée)
+  const ML = charger(), [g, qui] = process.argv[3].split('/'), pl = ML.pensionnaire('galet').plan, L = ML.lignee(pl, { graine: +g }); while (!L.individu(qui)) L.generationIci();
+  const i = L.individu(qui), m = ML.essayer(pl, i.commande, { duree: 26 }).mesures, f = path.join(ici, 'ml-acquis.js'), t = fs.readFileSync(f, 'utf8');
+  const deb = t.indexOf('const A = ML.acquis = ') + 22, fin = t.indexOf(';\n  for (const id in A)', deb), A = JSON.parse(t.slice(deb, fin));
+  A.galet.ouverture = { commande: i.commande, note: R1(i.note), gen: i.gen, id: qui, graine: +g, duree: 26, chutes: m.chutes, releves: m.releves, tenue: R1(m.tenueMax), distance: R1(m.distance) };
+  fs.writeFileSync(f, t.slice(0, deb) + JSON.stringify(A) + t.slice(fin)); console.log('ouverture', qui, 'graine', g, A.galet.ouverture);
+}
+if (moi && mode === 'cousines') { // node essais-physique.mjs cousines : refait les deux « cousines célèbres » (vraies lignées, parties du premier essai d'ouverture) et les range dans ml-acquis.js
+  const ML = charger(), pl = ML.pensionnaire('galet').plan, f = path.join(ici, 'ml-acquis.js'), t = fs.readFileSync(f, 'utf8');
+  const deb = t.indexOf('const A = ML.acquis = ') + 22, fin = t.indexOf(';\n  for (const id in A)', deb), A = JSON.parse(t.slice(deb, fin)), origine = A.galet.ouverture.commande;
+  const familles = [['Les Grandes Dames', 7012], ['Les Culbutos', 7006]].map(([nom, graine]) => {
+    const L = ML.lignee(pl, { graine, base: origine, nom }); for (let g = 0; g < 70; g++) L.generationIci();
+    const i = L.record, m = ML.essayer(pl, i.commande, { duree: 16 }).mesures; console.log(nom, i.allure.nom, 'note', R1(i.note), '16 s :', R1(m.distance), 'cm, dressée', R1(100 * m.dresse / 16), '%, tours', R1(Math.abs(m.rotation) / 6.283));
+    return { nom, graine, generations: 70, distance: R1(m.distance), dressee: R1(m.dresse / 16), tours: R1(Math.abs(m.rotation) / 6.283), lignee: L.exporter() };
+  });
+  A.cousines = { id: 'galet', origine, phrase: 'Parties du même premier essai, soixante-dix générations plus tard : l’une marche la tête haute, l’autre a découvert la culbute.', familles };
+  fs.writeFileSync(f, t.slice(0, deb) + JSON.stringify(A) + t.slice(fin)); console.log('ml-acquis.js', Math.round(fs.statSync(f).size / 1024), 'Ko');
+}
 if (moi && !mode) { // ————— contrôles
   const ML = charger(); let rates = 0; const dit = (ok, t) => { if (!ok) rates++; console.log((ok ? 'oui  ' : 'NON  ') + t); }, J = JSON.stringify;
   let e = 0; for (let i = 0; i < 30000; i++) { const x = (i - 15000) * 0.0137; e = Math.max(e, Math.abs(ML.m.sin(x) - Math.sin(x)), Math.abs(ML.m.cos(x) - Math.cos(x)), Math.abs(ML.m.atan2(x, 9 - i * 0.001) - Math.atan2(x, 9 - i * 0.001))); } dit(e < 1e-14, 'trigonométrie reproductible, écart au plus ' + e.toExponential(1));
@@ -73,5 +91,7 @@ if (moi && !mode) { // ————— contrôles
   { const L = ML.lignee(G.plan, { graine: 5 }), K = ML.lignee(G.plan, { graine: 5 }); await L.generation(); K.generationIci(); dit(J(L.individus) === J(K.individus), 'calcul par tranches, sans travailleur : même résultat'); const q = L.generation().then(() => 'fini', (e) => e.message); L.annuler(); dit((await q) === 'annule' && L.gen === 1, 'génération annulée proprement'); }
   for (const p of ML.pensionnaires) { if (!p.etapes) { dit(false, p.id + ' : rien d’acquis'); continue; } for (const [q, n] of [['idee', p.notes.idee.note], ['championne', p.notes.championne.note]]) { const r = ML.essayer(p.plan, p.etapes[q]); if (Math.abs(r.note - n) > 0.051) dit(false, p.id + ' ' + q + ' rejouée : ' + r.note + ' au lieu de ' + n); } }
   for (const p of ML.pensionnaires) { const M = ML.monde(null, 1, { leger: true }); M.poser(p.plan, (p.etapes && p.etapes.championne) || ML.commande.neuve(p.plan, 3)); const t = performance.now(); for (let i = 0; i < 2400; i++) M.pas(); const us = (performance.now() - t) / 2.4; console.log('     ' + p.id.padEnd(14) + p.plan.pieces.length + ' pièces  ' + us.toFixed(0) + ' µs/pas  ' + Math.round(1e6 / us) + ' pas/s  génération ' + ((us * 1440 * 8) / 1000).toFixed(0) + ' ms' + (p.notes ? '   notes ' + Math.max(...p.notes.premiere) + ' > ' + p.notes.idee.note + ' (g' + p.notes.idee.gen + ') > ' + p.notes.championne.note + ' (g' + p.notes.championne.gen + ')  ' + p.notes.championne.distance + ' cm' : '')); }
+  { const o = G.notes && G.notes.ouverture; if (o && o.gen === 1) { const i = ML.lignee(G.plan, { graine: o.graine }).naitre().nes[+o.id.split('-')[1] - 1]; dit(J(i.commande) === J(o.commande) && Math.abs(ML.essayer(G.plan, i.commande).note - o.note) < 0.051, 'solo d’ouverture : bien un premier essai (graine ' + o.graine + ', ' + o.id + ')'); } }
+  { const co = ML.acquis && ML.acquis.cousines; if (co) for (const f of co.familles) { const i = f.lignee.gardes.find((q) => q.id === f.lignee.ids.record), r = ML.essayer(G.plan, i.commande, { duree: 16 }).mesures; dit(Math.abs(r.distance - f.distance) < 0.06, 'cousines célèbres, ' + f.nom + ' : rejouée à ' + r.distance.toFixed(1) + ' cm'); } }
   console.log(rates ? rates + ' contrôle(s) raté(s)' : 'Tout est bon.'); process.exit(rates ? 1 : 0);
 }

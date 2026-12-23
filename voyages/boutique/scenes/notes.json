@@ -99,7 +99,9 @@
     "texte": "Il dort encore… Chaque page cache un petit coin de nature, qui attend qu'on le regarde longtemps."
   },
   "futur:marche": {
-    "texte": "Il dort encore… Le petit mannequin ne sait pas encore marcher. Il apprendra."
+    "titre": "Les maladroits",
+    "ouvre": "maladroits",
+    "texte": "Le petit mannequin s'est enfin levé, et il n'est pas tout seul. Un galet, une chaussette, une théière : colle-leur deux yeux et ils essaient de marcher. Ils tombent, recommencent, et leurs petits apprennent un peu mieux qu'eux."
   },
   "futur:ombres": {
     "texte": "Il dort encore… Derrière le drap, des ombres s'étirent et se demandent qui les fera jouer."

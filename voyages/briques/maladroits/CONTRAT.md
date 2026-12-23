@@ -73,3 +73,4 @@ Densité et frottement viennent de `ML.matieres[matiere]`, pas du plan. Les yeux
 - `ml-arbre.js` (à charger avant `ml-cousines.js`) : `ML.mini.enregistrer/petit/toile/animer` (miniatures animées en 2D, vraies images et vraie pastille), `ML.arbre.branche/bascules/nomLien/changements/dessiner`.
 - Le cinéma se sert, s'ils sont chargés, de `ml-obstacles.js`, `ml-decor-salon.js` et `ml-acquis-salon.js` : les deux traversées réussies deviennent deux numéros (47 s et 91 s).
 - `ml-acquis-salon.js` doit donc figurer dans `index.html` et dans l'assemblage (après `ml-acquis.js`).
+- Cadrages (agent C) : `ML.cadreur(scene)` (dans `ml-arbre.js`) garde ce qu'il montre entier dans la zone libre ; le cinéma a désormais besoin de `ml-arbre.js`, chargé avant lui.

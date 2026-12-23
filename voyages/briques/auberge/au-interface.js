@@ -11,6 +11,7 @@
     outils: P('<path d="M14.5 6.5a4 4 0 0 0-5 5L3 18l3 3 6.5-6.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/>'),
     reglages: P('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>'),
     encore: P('<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/>'),
+    image: P('<path d="M12 3v11M7.5 10l4.5 4.5 4.5-4.5M5 20h14"/>'),
     pipette: P('<path d="M4 20l1-4 9-9 3 3-9 9zM13 6l2-2a2.1 2.1 0 0 1 3 3l-2 2"/>'),
     regle: P('<path d="M3 16l13-13 5 5L8 21zM8 11l2 2M11 8l2 2M14 5l2 2"/>'),
     gabarit: P('<circle cx="12" cy="12" r="8"/><path d="M12 9v6M9 12h6M18 18l3 3"/>'),
@@ -83,6 +84,13 @@
       try { history.replaceState(null, '', '#' + id); } catch (e) { /* page en file:// */ }
     }
 
+    // l'image de la pièce, telle qu'on la voit, rangée sur l'appareil
+    let enImage = false;
+    async function emporter(inst) {
+      if (enImage) return; enImage = true;
+      try { const c = await inst.photo(2000); if (c) await G.SOCLE.exporter(c, 'auberge-' + courant.id + '.png', 'image/png'); }
+      catch (e) { console.error(e); } finally { enImage = false; }
+    }
     function barre() {
       if (!courant || !bas) return;
       const inst = courant.inst;
@@ -105,6 +113,7 @@
       const action = (r, a) => bouton(r, (IC[a.icone || a.id] || '') + '<span>' + esc(a.nom) + '</span>', () => { inst.agir(a.id); }, { presse: a.vif ? null : a.actif, cls: a.vif ? 'au-fort' : '' });
       const commun = (r, noms) => {
         if (reglages) bouton(r, IC.reglages + (noms ? '<span>Réglages</span>' : ''), () => E.feuille('Réglages', N.panneau(inst, () => barre())), { aide: 'Réglages de la pièce' });
+        if (inst.photo && G.SOCLE && G.SOCLE.exporter) bouton(r, IC.image + (noms ? '<span>Image</span>' : ''), () => emporter(inst), { aide: 'Garder une image de la pièce' });
         if (inst.recommencer) bouton(r, IC.encore + (noms ? '<span>Recommencer</span>' : ''), () => inst.recommencer(), { aide: 'Recommencer' });
       };
       const pourquoi = (r) => { if (l) bouton(r, IC.pourquoi + '<span>Pourquoi ?</span>', () => E.feuille(l.titre, el('p', '', esc(l.texte))), { cls: 'au-pourquoi', aide: 'Pourquoi ?' }); };

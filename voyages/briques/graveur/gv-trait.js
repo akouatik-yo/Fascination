@@ -473,6 +473,7 @@ void main(){ o = texture(uT, vUv); }`;
     return new Float32Array(P);
   }
 
-  GV.trait = { creer, pinceau, RENDUS, essai, hexa, absorbance, simplifier, contexte, oublier, couleurA, lumiere: (h) => hexa(h).map(lin), outils: { feuilleMip, enPixels, vider, segmenter },
+  const programmes = (C) => { C.programme(VS, FS_DEPOT, 'dépôt'); C.programme(VS, FS_SILLON, 'sillon'); C.programme(null, FS_REDUIRE, 'réduction'); for (const k in RENDUS) C.programme(null, FS_RENDU(RENDUS[k].glsl), 'rendu ' + k); };
+  GV.trait = { programmes, creer, pinceau, RENDUS, essai, hexa, absorbance, simplifier, contexte, oublier, couleurA, lumiere: (h) => hexa(h).map(lin), outils: { feuilleMip, enPixels, vider, segmenter },
     rendus: () => Object.keys(RENDUS).map((id) => ({ id, nom: RENDUS[id].nom, couleur: RENDUS[id].defaut })) };
 })();

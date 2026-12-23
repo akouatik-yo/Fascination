@@ -50,7 +50,7 @@
   /* ═════════ le banc ═════════ */
   const ICO = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   function creer(hote, ctx) {
-    ctx = ctx || {}; const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
+    ctx = ctx || {}; const cv = ctx.toile || document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
     const C = GV.cine, K = C.MONTAGE, { X } = GV.machines, dire = (nom, d) => { if (ctx.evenement && pret) ctx.evenement(nom, d); }, N = ctx.noyau || GV.noyau;
     let pret = false, A, B, tr = null, l = 1, h = 1, dpr = 1, e, flux, p, t = 0, tv = 0, cadence = 1.6, pause = false, phase = 'trace', tPhase = 0, lit = null, points = [], total = 0, id = null, outil = { largeur: .32, couleur: '#1d2a5a' }, support = { rendu: 'ivoire', largeur: 240, hauteur: 240 }, mort = false, actif = true, avant = null, leveV = 0, nomOeuvre = '', seul = true;
     const mains = new Map(), plumeV = [0, 0];

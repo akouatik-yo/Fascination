@@ -274,5 +274,5 @@ void main(){
     };
     return G_;
   }
-  CY.grains = { creer, POUDRES, G };
+  CY.grains = { creer, POUDRES, G, programmes };
 })();

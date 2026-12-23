@@ -64,6 +64,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); int h = int(uH); vec3 e[3]; for (
   const FS_LIRE = TETE + `layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, ivec2(gl_FragCoord.xy), 0).xy; ivec2 t = ivec2(q); o0 = texelFetch(uL0, t, 0); o1 = texelFetch(uL1, t, 0); o2 = texelFetch(uL2, t, 0); }`;
 
+  const programmes = (C) => ({ pOmbre: C.programme(VS_OMBRE, FS_OMBRE, 'ombre'), pCuire: C.programme(VS_PLEIN, FS_CUIRE, 'cuisson'), pLire: C.programme(VS_PLEIN, FS_LIRE, 'candidats'), pCoder: C.programme(VS_PLEIN, FS_CODER, 'mise en boîte'), pDecoder: C.programme(VS_PLEIN, FS_DECODER, 'ouverture') });
   function communs(C) {
     const gl = C.gl;
     const carte = (c) => {
@@ -73,12 +74,13 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
       const f = []; for (let i = 0; i < LOT; i++) { f[i] = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f[i]); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, t, 0, i); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { t, f, c };
     };
-    return { omD: carte(768), omR: carte(384), pOmbre: C.programme(VS_OMBRE, FS_OMBRE, 'ombre'), pCuire: C.programme(VS_PLEIN, FS_CUIRE, 'cuisson'), pLire: C.programme(VS_PLEIN, FS_LIRE, 'candidats'), pCoder: C.programme(VS_PLEIN, FS_CODER, 'mise en boîte'), pDecoder: C.programme(VS_PLEIN, FS_DECODER, 'ouverture') };
+    return { omD: carte(768), omR: carte(384), ...programmes(C) };
   }
   const NC = 64;   // 64 × 64 candidats pour les rebonds
   const lum = (r, g, b) => 0.3 * r + 0.55 * g + 0.15 * b;
 
   /* C : enveloppe VGL ; S : scène montée (tampons) ; o : { echelle (m : taille typique, pour les biais), loin, albedos, ombre, ombreRebond } */
+  m3.programmesCuisson = programmes;
   m3.cuisson = function (C, S, o) {
     const gl = C.gl, L = S.L, H = S.H, al = AU.noyau.alea(o.graine || 7), ech = o.echelle || 1;
     const p32 = (d) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, L, H); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, L, H, gl.RGBA, gl.FLOAT, d); near(); return t; };

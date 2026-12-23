@@ -454,9 +454,15 @@ void main(){
     return (alea(i, j) * (1 - a) + alea(i + 1, j) * a) * (1 - b) + (alea(i, j + 1) * (1 - a) + alea(i + 1, j + 1) * a) * b;
   }
 
+  const lesProgrammes = (C) => ({
+    decor: C.programme(null, FS_DECOR, 'cy-flammes décor'),
+    flamme: C.programme(VS_FLAMME, FS_FLAMME, 'cy-flammes feu'),
+    grains: C.programme(VS_GRAINS, FS_GRAINS, 'cy-flammes gaz'),
+    salle: C.programme(null, FS_SALLE, 'cy-flammes salle'),
+  });
   function creer(hote, ctx) {
     const noyau = ctx.noyau;
-    const canvas = document.createElement('canvas');
+    const canvas = ctx.toile || document.createElement('canvas');
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
     const etiquette = document.createElement('div');
     etiquette.style.cssText = 'position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:5px 11px;border-radius:14px;background:rgba(10,9,12,.78);border:1px solid rgba(233,185,106,.35);color:#f2e6cf;font:500 13px/1.3 system-ui,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s';
@@ -496,12 +502,7 @@ void main(){
       return boite;
     }
     function monter() {
-      P = {
-        decor: C.programme(null, FS_DECOR, 'cy-flammes décor'),
-        flamme: C.programme(VS_FLAMME, FS_FLAMME, 'cy-flammes feu'),
-        grains: C.programme(VS_GRAINS, FS_GRAINS, 'cy-flammes gaz'),
-        salle: C.programme(null, FS_SALLE, 'cy-flammes salle'),
-      };
+      P = lesProgrammes(C);
       D = C.texture(N, 3, { format: 'rgba32f', filtre: 'proche' });
       TL = textureImage('laiton', [172, 140, 76, 255]);
       TB = textureImage('noyer', [88, 38, 14, 255]);
@@ -835,5 +836,5 @@ void main(){
     return instance;
   }
 
-  CY.bancs.flammes = { id: 'flammes', nom: 'Les flammes', phrase: 'Le feu dessine la vague cachée.', creer, modele: { champ, reponseDe, resonancesDe, hauteurDe, GAZ, BOUTS, PLAGE } };
+  CY.bancs.flammes = { id: 'flammes', nom: 'Les flammes', phrase: 'Le feu dessine la vague cachée.', creer, profondeur: true, programmes(C) { lesProgrammes(C); }, modele: { champ, reponseDe, resonancesDe, hauteurDe, GAZ, BOUTS, PLAGE } };
 })();

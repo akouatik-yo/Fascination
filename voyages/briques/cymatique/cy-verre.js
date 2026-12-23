@@ -22,7 +22,7 @@
   ];
 
   function creer(hote, ctx) {
-    const noyau = ctx.noyau, cv = document.createElement('canvas');
+    const noyau = ctx.noyau, cv = ctx.toile || document.createElement('canvas');
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
     const M = CY.VERRE_MODELE(), R = { vue: 'table', choisi: 0, vin: 'eau', lumiere: 'lanternes', grossi: 1, auto: false };
     const vs = M.VERRES.map((_, i) => { const v = M.creer(i); v.px = v.V.x; v.pz = v.V.z; return v; }); const auto = { angle: 0, v: 0 };
@@ -174,5 +174,6 @@
       detruire() { vivant = false; if (rendu) rendu.liberer(); cv.remove(); },
       calculer(s) { for (let t = 0; t < s; t += 1 / 60) { noyau.avancer(1 / 60); tVue += 1 / 60; calcul(1 / 60); } }, vs, ecran: (p) => ecran(camera(), p), get rendu() { return rendu; } };
   }
-  CY.bancs.verre = { id: 'verre', nom: 'Les verres', phrase: 'Un doigt sur le bord, et le cristal chante.', creer };
+  CY.bancs.verre = { id: 'verre', nom: 'Les verres', phrase: 'Un doigt sur le bord, et le cristal chante.', creer,
+    profondeur: false, programmes(C) { CY.VERRE_RENDU.programmes(C); } };
 })();

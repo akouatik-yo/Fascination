@@ -193,7 +193,7 @@ void main(){ vec2 p = vUv * 2. - 1.; o = vec4(piece(normalize(uC + uA * p.x + uB
 
   // le cube de reflets : 6 faces × 6 niveaux, chaque niveau calculé pour sa rugosité
   function cuire(C, taille) {
-    const gl = C.gl, P = C.programme(null, FS_CUBE, 'pièce'), n = 6, t = taille || 128, tex = gl.createTexture(), f = gl.createFramebuffer();
+    const gl = C.gl, P = pCube(C), n = 6, t = taille || 128, tex = gl.createTexture(), f = gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, tex); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, n, gl.RGBA16F, t, t);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     const F = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]];
@@ -240,5 +240,6 @@ void main(){ vec2 p = vUv * 2. - 1.; o = vec4(piece(normalize(uC + uA * p.x + uB
     NOMS.forEach((n, i) => { const m = M[n]; T.set([...m.t, m.c], i * 4); N.set([m.m, m.r, m.v, m.a], i * 4); P.set([m.e, 0, 0, 0], i * 4); });
     return { uTeinte: T, uNature: N, uPlus: P };
   }
-  GV.matieres = { LAMPE, M, NOMS, COUCHES, SOLEIL, SU, SV, VS, FS, GLSL_PIECE, GLSL_GABARIT, GLSL_OMBRE, cuire, couches, photo, adresse, tables };
+  const pCube = (C) => C.programme(null, FS_CUBE, 'pièce');
+  GV.matieres = { programmes: pCube, LAMPE, M, NOMS, COUCHES, SOLEIL, SU, SV, VS, FS, GLSL_PIECE, GLSL_GABARIT, GLSL_OMBRE, cuire, couches, photo, adresse, tables };
 })();

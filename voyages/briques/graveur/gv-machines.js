@@ -269,6 +269,7 @@ void main(){ float i = float(gl_VertexID); vec3 b = vec3(1500., 1500., 1500.); v
   const FS_GRAIN = `#version 300 es
 precision highp float; in float vI; out vec4 o; void main(){ vec2 p = gl_PointCoord * 2. - 1.; o = vec4(vec3(.42, .27, .13) * vI * smoothstep(1., 0., dot(p, p)), 0.); }`;
 
+  const lesProgrammes = (C, MT = GV.matieres) => ({ corps: C.programme(MT.VS, MT.FS, 'atelier'), ombre: C.programme(VS_OMBRE, FS_RIEN, 'ombre'), moments: C.programme(VS_OMBRE, FS_MOMENTS, 'ciel'), flou: C.programme(null, FS_FLOU, 'flou'), rayons: C.programme(null, fsRayons(), 'rayons'), pose: C.programme(null, fsPose(), 'pose'), demi: C.programme(null, FS_DEMI, 'demi'), tirage: C.programme(null, fsTirage(), 'tirage'), grain: C.programme(VS_GRAIN(), FS_GRAIN, 'poussière'), lueur: C.programme(VS_LUEUR, FS_LUEUR, 'lueur') });
   /* L'atelier. Les corps se rangent d'eux-mêmes : ceux qui n'ont pas bougé depuis quelques images rejoignent la couche immobile
      (sauf vif: true, comme la feuille dont le dessin change), les autres sont redessinés. Caméra en mouvement : tout est tiré
      directement, sans couche. A.haute : lissage ×4 et ombre mobile à chaque image. */
@@ -283,7 +284,7 @@ precision highp float; in float vI; out vec4 o; void main(){ vec2 p = gl_PointCo
       const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tx, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); return { t: tx, f, w: t };
     }
     function installer() {
-      P = { corps: C.programme(MT.VS, MT.FS, 'atelier'), ombre: C.programme(VS_OMBRE, FS_RIEN, 'ombre'), moments: C.programme(VS_OMBRE, FS_MOMENTS, 'ciel'), flou: C.programme(null, FS_FLOU, 'flou'), rayons: C.programme(null, fsRayons(), 'rayons'), pose: C.programme(null, fsPose(), 'pose'), demi: C.programme(null, FS_DEMI, 'demi'), tirage: C.programme(null, fsTirage(), 'tirage'), grain: C.programme(VS_GRAIN(), FS_GRAIN, 'poussière'), lueur: C.programme(VS_LUEUR, FS_LUEUR, 'lueur') };
+      P = lesProgrammes(C);
       piece = MT.cuire(C, 128); couches = MT.couches(C, o.tailleMat || 1024); A.pret = couches.pret.then(() => { etat.version++; }); T = TIRAGE.creer(C, { niveaux: 4 }); blanc = C.texture(1, 1, { donnees: new Uint8Array([236, 226, 204, 255]) }); vide = gl.createVertexArray();
       ombre = carte(2048); ombreV = carte(1024); ciel = C.cible(256, 256, { format: 'rg16f', profondeur: true }); ciel2 = C.cible(256, 256, { format: 'rg16f' });
       K = null; W = H = 0; etat.version++; etat.fixes = -1; etat.vapeur = -99; etat.ombreV = -9; for (const c of corps) envoyer(c);
@@ -390,7 +391,7 @@ precision highp float; in float vI; out vec4 o; void main(){ vec2 p = gl_PointCo
      o : { vues, trajet, vue, mecanique(dt), placer(dt), viser(x, y) → cible | null, prendre(m) (false : laisse la caméra), mener(m, dt),
      lacher(m, annule), toucher(m), restaure() }. Rend S : l'atelier, la caméra, les mains, la feuille et le contrat commun. */
   function socle(hote, ctx, o) {
-    const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
+    const cv = ctx.toile || document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
     const N = ctx.noyau || GV.noyau, S = { cv, mains: new Map(), outil: { largeur: .3, couleur: '#1d2a5a' }, support: { rendu: 'ivoire', largeur: 240, hauteur: 240 }, morceaux: [], tr: null, pret: false, tv: 0, l: 2, h: 2, dpr: 1, touche: 0 }; let mort = false, actif = true, tap = { t: 0, x: 0, y: 0 };
     S.dire = (nom, d) => { if (ctx.evenement && S.pret) ctx.evenement(nom, d); };
     const niveau = () => (ctx.qualite && ctx.qualite.niveau) || 'auto', preparer = () => { S.tr = (GV.trait || N.traitSimple).creer(GV.trait ? S.A.C : S.A.gl, { taille: niveau() === 'eco' || niveau() === 'moyenne' ? 2048 : Math.min(S.l, S.h) * S.dpr > 1300 ? 4096 : 2048, support: S.support, outil: S.outil }); };
@@ -424,5 +425,7 @@ precision highp float; in float vI; out vec4 o; void main(){ vec2 p = gl_PointCo
   // le même contrat, sans rien (pas de WebGL 2)
   function vide() { const f = () => {}; return { taille: f, image: f, regler: f, reglages: () => [], prereglages: () => [], appliquer: f, etat: () => null, restaurer: f, actif: f, photo: () => Promise.resolve(document.createElement('canvas')), detruire: f }; }
 
-  GV.machines = { vide, socle, pieces: P, X, Maille, Atelier, decor, sub, dot, cx, n3 };
+  /* tout ce que l'atelier compile à l'ouverture, pour le préparer d'avance (VGL.preparer) */
+  const programmes = (C) => { lesProgrammes(C); GV.matieres.programmes(C); if (GV.trait) GV.trait.programmes(C); };
+  GV.machines = { programmes, vide, socle, pieces: P, X, Maille, Atelier, decor, sub, dot, cx, n3 };
 })();

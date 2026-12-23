@@ -29,12 +29,12 @@ Relevé fait sur tous les messages de livraison et les notes des modules. État 
 - ☐ Kaléidoscope : pièce d'ambre au centre à l'ouverture ; tube moins fin que la meilleure version reçue ; nuit de 10 min jamais jouée d'une traite.
 - ☐ Fractales : image molle au plus profond (vers 200 s) ; zones sombres à arêtes droites dans le romanesco ; une minute de fractale entière au début et à la fin.
 ## Lot 7 — les sept machines de décembre
-- ☐ La Note : cuve pauvre loin des résonances ; plaque discrète au concert sur téléphone.
+- ◐ La Note : cuve pauvre loin des résonances (reste) ; plaque discrète au concert sur téléphone (fait).
 - ☐ Graveur : trait trop pâle aux fils, vu de loin ; dessins aux cordes maigres ; spectacle jamais joué en temps réel.
 - ☐ Aquarium : microscope discret quand les cellules sont isolées ; circuits sombres de loin.
 - ☐ Tisserand : défilé jamais joué d'une traite.
 - ☐ Sirop : passage aux paillettes gris ; spectacle jamais joué d'une traite ; tolérance de vitesse des champignons à justifier.
-- ☐ Auberge : export d'image depuis la coquille ; vignettes des tableaux animés.
+- ☑ Auberge : export d'image depuis la coquille ; vignettes des tableaux animés.
 - ☐ Îles : éruption et plongée sous l'île lourdes.
 ## Hors de portée ici
 - Son (jamais écouté), fluidité réelle, capteurs, micro, MIDI, enregistrement du journal : essais sur appareil. Le journal d'essai doit y répondre.

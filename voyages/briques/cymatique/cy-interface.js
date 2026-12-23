@@ -102,7 +102,7 @@
     noyau.poser({ freq: courant.inst.noteInitiale() }); ouverture.freq = noyau.molette.freq; molette.recoller();
   }
   // ce que le concert demande à la coquille : la scène, et qu'on lui prête les instruments
-  const apiSalle = { scene, marges, ouvrir: (id) => ouvrir(id), dire: (t, d) => dire(t, d), noteChoisie: () => { moletteTouchee = true; molette.recoller(); },
+  const apiSalle = { scene, marges, ouvrir: (id) => choisir(id), dire: (t, d) => dire(t, d), noteChoisie: () => { moletteTouchee = true; molette.recoller(); },
     glisser: (f, m, apres) => glisser(f, m, apres), choisie: (id) => choisie[id], noteCuve: (i) => noteCuve(i), reamorcer: (i) => reamorcer(i), noteLibre: () => noteLibre(), instanceDe: (id) => instances[id] || creerBanc(INSTRUMENTS.find((i) => i.id === id)) };
   // ───── les réglages repris d'une visite à l'autre (pas la note : on rouvre sur une figure qui se forme) ─────
   const MEMOIRE = 'voyages-cymatique:reglages';
@@ -192,10 +192,41 @@
   // la personne a la main sur la note
   function laMain() { mainA = performance.now(); glissade = null; accueil = null; }
 
+  // ───── les programmes d'un instrument se compilent avant qu'on le monte : l'ancien reste affiché et vivant ─────
+  const preps = {}; let voulu = null;
+  const calme = () => performance.now() - dernierGeste > 3000 && !voulu;
+  function preparation(id, urgent) {
+    const def = CY.bancs[id];
+    if (instances[id] || !def || !def.programmes || !(window.VGL && window.VGL.preparer) || !window.TIRAGE) return null;
+    let p = preps[id];
+    if (p) { if (urgent) p.w.presser(); return p; }
+    const toile = document.createElement('canvas');
+    const gl = toile.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: def.profondeur, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    if (!gl) return null;
+    try {
+      const liste = [], faux = { gl: { createVertexArray: () => null }, programme: (...a) => { liste.push(a); return null; }, texture: () => null, liberer() {} };
+      def.programmes(faux); window.TIRAGE.creer(faux, { niveaux: 6 });
+      return (preps[id] = { toile, gl, w: window.VGL.preparer(gl, liste, { urgent, calme }) });
+    } catch (e) { console.warn(e); return null; }
+  }
+  // l'image tout de suite, pour qu'aucune toile neuve ne reste vide le temps d'une trame
+  function peindre() { try { courant.inst.image(t, 1 / 60); } catch (e) { console.error(e); } }
+  // un choix fait du doigt : on ne bascule que quand le nouvel instrument est prêt
+  function choisir(id) {
+    if (manuel) return ouvrir(id);
+    const liste = (id === 'concert' ? INSTRUMENTS.map((i) => i.id) : [id]).map((i) => preparation(i, true)).filter(Boolean);
+    for (const b of onglets.children) b.setAttribute('aria-busy', String(liste.length > 0 && b.dataset.banc === id));
+    voulu = null;
+    if (!liste.length) return ouvrir(id);
+    const jeton = (voulu = { id });
+    Promise.all(liste.map((p) => p.w.promesse.then(() => window.VGL.apres(p.gl, 1500)))).then(() => { if (voulu === jeton) { ouvrir(id); peindre(); } });
+    if (courant) dire('L’instrument se prépare…', 1800);
+  }
   function creerBanc(info) {
     let def = CY.bancs[info.id] || bouchon(info);
     const hote = el('div', 'cy-hote'); hote.dataset.banc = info.id; scene.appendChild(hote);
-    const ctx = { noyau, son: CY.son, qualite: CY.qualite, reduit: CY.reduit(), compact: false, marges };
+    const ctx = { noyau, son: CY.son, qualite: CY.qualite, reduit: CY.reduit(), compact: false, marges, toile: preps[info.id] && preps[info.id].toile };
+    delete preps[info.id];
     if (info.id === 'concert') ctx.app = apiSalle;
     let inst;
     try { inst = def.creer(hote, ctx); }
@@ -210,6 +241,7 @@
   }
   function ouvrir(id) {
     const info = INSTRUMENTS.find((i) => i.id === id) || INSTRUMENTS[0];
+    voulu = null; for (const b of onglets.children) b.removeAttribute('aria-busy');
     if (courant && courant.info.id === info.id) return;
     if (courant) { courant.inst.actif(false); courant.hote.classList.remove('on'); noyau.toutRetirer(0.6); }
     courant = instances[info.id] || creerBanc(info);
@@ -232,7 +264,7 @@
   for (const info of INSTRUMENTS) {
     const b = el('button', 'cy-onglet'); b.type = 'button'; b.dataset.banc = info.id; b.setAttribute('role', 'tab');
     b.innerHTML = svg(info.icone) + '<span></span>'; b.querySelector('span').textContent = info.nom;
-    b.onclick = () => ouvrir(info.id);
+    b.onclick = () => choisir(info.id);
     onglets.appendChild(b);
   }
 
@@ -249,6 +281,7 @@
 
   // ───── le tiroir ─────
   function ouvrirTiroir(oui) {
+    if (!courant) return;
     tiroir.hidden = !oui;
     app.classList.toggle('cy-avec-tiroir', oui);      // rien ne doit se lire à travers le panneau
     if (oui) remplirTiroir();
@@ -593,7 +626,7 @@
     const dt = dernier == null ? 1 / 60 : Math.min(0.5, (ms - dernier) / 1000);
     dernier = ms;
     pas(dt);
-    if (juge) juge.image();
+    if (juge && !(window.VGL && window.VGL.enTravail && window.VGL.enTravail())) juge.image();
   }
 
   // le pupitre change de hauteur (commandes qui passent à la ligne, grille élargie) : la molette et le sujet suivent
@@ -602,12 +635,12 @@
     new ResizeObserver(() => {
       const c = $('.cy-molette canvas');
       if (c.clientWidth && Math.abs(c.clientWidth - lVu) > 1) { lVu = c.clientWidth; molette.taille(); }
-      if (pupitre.offsetHeight && Math.abs(pupitre.offsetHeight - hVu) > 6) { hVu = pupitre.offsetHeight; tailler(); }
+      if (pupitre.offsetHeight && Math.abs(pupitre.offsetHeight - hVu) > 6) { hVu = pupitre.offsetHeight; tailler(); if (courant) peindre(); }
     }).observe(pupitre);
     new ResizeObserver(() => molette.taille()).observe($('.cy-molette canvas'));
   }
   let tempsTaille = 0;
-  function redimensionner() { molette.taille(); tailler(); }
+  function redimensionner() { molette.taille(); tailler(); if (courant) peindre(); }
   addEventListener('resize', () => { redimensionner(); clearTimeout(tempsTaille); tempsTaille = setTimeout(redimensionner, 250); });
   doc.addEventListener('visibilitychange', () => {
     if (doc.hidden) { cancelAnimationFrame(raf); if (courant) courant.inst.actif(false); CY.son.actif(false); }
@@ -641,8 +674,11 @@
   if (CY.ecoute) ecoute = CY.ecoute(api);
   if (CY.console) pupitreSuites = CY.console(api);
   communs();
-  ouvrir(depart);
-  molette.recoller();
+  // à la première ouverture aussi : la page reste vivante pendant que la carte travaille ; puis les voisins, au repos
+  const premiere = () => { ouvrir(depart); molette.recoller(); if (!manuel) setTimeout(() => { for (const i of INSTRUMENTS) preparation(i.id, false); }, 2500); };
+  const pA = manuel ? null : preparation(depart, true);
+  if (pA) pA.w.promesse.then(() => window.VGL.apres(pA.gl, 1500)).then(() => { if (!courant) { premiere(); peindre(); } });
+  else premiere();
   if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(redimensionner);
   if (!manuel) raf = requestAnimationFrame(boucle);
 
@@ -657,7 +693,7 @@
   };
   window.__cy = {
     noyau, app: CY.app,
-    get instance() { return courant.inst; },
+    get instance() { return courant && courant.inst; },
     avancer(s, h = 1 / 60) { const n = Math.max(1, Math.round(s / h)); for (let i = 0; i < n; i++) pas(h); },
     figer() { cancelAnimationFrame(raf); },
   };

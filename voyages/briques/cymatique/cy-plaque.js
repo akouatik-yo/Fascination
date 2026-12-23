@@ -80,11 +80,13 @@ precision highp float; in float vF; out vec4 o; void main(){ vec2 q = gl_PointCo
   const FS_DETOUR = `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uS;` + TIRAGE.GLSL.aces + `
 void main(){ vec4 s = texture(uS, vUv); float a = clamp(s.a, 0., 1.); vec3 c = pow(max(aces(s.rgb / max(a, .02) * 1.05), 0.), vec3(1. / 2.2)); o = vec4(c * a, a); }`;
+  const lesProgrammes = (C) => ({ decor: C.programme(null, CY.metal.FS_DECOR, 'plaque decor'), couches: C.programme(null, CY.metal.FS_COUCHES, 'plaque couches'), compo: C.programme(null, CY.metal.FS_COMPO, 'plaque compo'), loupe: C.programme(null, FS_LOUPE(CY.metal), 'plaque loupe'), etin: C.programme(VS_ETIN, FS_ETIN, 'plaque etincelles'), detour: C.programme(null, FS_DETOUR, 'plaque detouree') });
   const T_COUPE = 2.8;   // durée d'un tour de la tête de coupe (s)
 
   function creer(hote, ctx) {
     const noyau = ctx.noyau, el = (c, css) => { const e = document.createElement(c); e.style.cssText = css; hote.appendChild(e); return e; };
-    const canvas = el('canvas', 'position:absolute;inset:0;width:100%;height:100%;display:block'), petit = () => !!ctx.compact, detoure = () => !!(ctx.compact || ctx.detoure);     // la salle de concert change ctx.compact en route : à relire à chaque fois
+    const canvas = ctx.toile || document.createElement('canvas'); canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; hote.appendChild(canvas);
+    const petit = () => !!ctx.compact, detoure = () => !!(ctx.compact || ctx.detoure);     // la salle de concert change ctx.compact en route : à relire à chaque fois
     const niveau = () => borne(ctx.qualite ? ctx.qualite.index : 2, 0, 2), quantite = () => (petit() ? 30000 : [44000, 80000, 130000][niveau()]), grosseur = () => (petit() ? .8 : [.70, .58, .50][niveau()]);
     const A0 = { forme: 'carre', ratio: 1.35, taille: 300, matiere: 'ardoise', vis: false, source: [0, 0], dessin: null }, B0 = Object.assign({}, A0);
     const R = { poudre: 'or', outil: 'balayer', vue: 'dessus', loupe: false, onduler: false, allure: 1, lampe: 1, bord: false, grossissement: 1, lam: 471, comparer: 'non', forme2: 'disque', matiere2: 'acier' };
@@ -97,7 +99,7 @@ void main(){ vec4 s = texture(uS, vUv); float a = clamp(s.a, 0., 1.); vec3 c = p
       const faire = (nom, repli) => { const t = C.texture(1, 1, { donnees: new Uint8Array(repli), repete: true }); tx[nom] = t; const src = CY.images && CY.images[nom]; if (!src) return; const im = new Image(); im.onload = () => { if (mort || C.perdu) return; tx[nom] = C.texture(0, 0, { source: im, repete: true, mip: true, aniso: true }); C.liberer(t); tx.pretes = (tx.pretes || 0) + 1; }; im.src = src; };
       faire('plaque-ardoise', [40, 46, 50, 255]); faire('plaque-acier', [180, 180, 178, 255]); faire('plaque-cuivre', [205, 128, 92, 255]); faire('plaque-noyer', [80, 40, 22, 255]);
     }
-    function ressources() { P = { decor: C.programme(null, CY.metal.FS_DECOR, 'plaque decor'), couches: C.programme(null, CY.metal.FS_COUCHES, 'plaque couches'), compo: C.programme(null, CY.metal.FS_COMPO, 'plaque compo'), loupe: C.programme(null, FS_LOUPE(CY.metal), 'plaque loupe'), etin: C.programme(VS_ETIN, FS_ETIN, 'plaque etincelles'), detour: C.programme(null, FS_DETOUR, 'plaque detouree') }; images(); etin = C.instances(4, [4], 256); C.gl.bindVertexArray(etin.vao); C.gl.vertexAttribDivisor(0, 0); C.gl.bindVertexArray(null); oLoupe = sLoupe = scene = null; base = baseL = fond = halo = null; }
+    function ressources() { P = lesProgrammes(C); images(); etin = C.instances(4, [4], 256); C.gl.bindVertexArray(etin.vao); C.gl.vertexAttribDivisor(0, 0); C.gl.bindVertexArray(null); oLoupe = sLoupe = scene = null; base = baseL = fond = halo = null; }
     C = VGL.creer(canvas, { alpha: true, antialias: false, depth: false, nom: 'plaque', restaure() {
       C._cyGrains = null; ressources(); T.restaurer(); for (const p of pl) { p.restaurerGL(); p.ombre = null; p.semer(quantite() / pl.length, 7); p.poser(); } if (dernier) dernier.forEach((g, i) => pl[i] && pl[i].reprendre(g)); L && taille(L, H, dprVu); } });
     if (!C) { hote.appendChild(Object.assign(document.createElement('p'), { textContent: 'Cet appareil ne sait pas dessiner la plaque (WebGL 2 manque).', style: 'position:absolute;inset:40% 20px auto;text-align:center' })); return muet(); }
@@ -117,7 +119,7 @@ void main(){ vec4 s = texture(uS, vUv); float a = clamp(s.a, 0., 1.); vec3 c = p
       if (H >= L) { const y = Math.round(m.haut + (H - m.haut - m.bas) / 2); return [{ x: 0, y: 0, l: L, h: y, m: { haut: m.haut, bas: 0, gauche: 0, droite: 0 } }, { x: 0, y, l: L, h: H - y, m: { haut: 0, bas: m.bas, gauche: 0, droite: 0 } }]; }
       const x = Math.round(L / 2); return [{ x: 0, y: 0, l: x, h: H, m: { haut: m.haut, bas: m.bas, gauche: 0, droite: 0 } }, { x, y: 0, l: L - x, h: H, m: { haut: m.haut, bas: m.bas, gauche: 0, droite: 0 } }];
     }
-    const FOV = .50, SALLE = { incl: .92, az: .36, zoom: 1 }, VUES = { dessus: [0, 0], perspective: [.98, .42] };
+    const FOV = .50, SALLE = { incl: .78, az: .30, zoom: 1.06 }, VUES = { dessus: [0, 0], perspective: [.98, .42] };
     function cadrer(p, q, dt) {   // recule jusqu'à ce que la plaque tienne dans la zone libre, puis la centre ; en douceur
       const f = p.S.f, t = p.S.T, pts = [], m = q.m, r = p.K.forme === 'rectangle' ? p.K.ratio : 1, tole = trace && p === pl[0];
       if (tole) { const h = trace.demi; for (const x of [-h, h]) for (const y of [-h, h]) pts.push([x - p.dec[0], y - p.dec[1], 0]); } else if (f.type === 'rect') for (const x of [-.5, .5]) for (const y of [-r / 2, r / 2]) pts.push([x * t, y * t, 0]); else for (let i = 0; i < 720; i += 24) { const a = i / 720 * TAU; pts.push([f.rayons[i] * Math.cos(a) * t, f.rayons[i] * Math.sin(a) * t, 0]); }
@@ -140,7 +142,7 @@ void main(){ vec4 s = texture(uS, vUv); float a = clamp(s.a, 0., 1.); vec3 c = p
       placerNoms();
     }
     function faireLoupe() { const c = Math.round(Math.min(W, Hp) * .60); sLoupe = C.cible(c, c, { format: 'rgba16f', profondeur: true }); baseL = jeter(baseL); loupe.neuve = true; if (!oLoupe) oLoupe = C.cible(640, 640, { format: 'r16f' }); }
-    const lum = () => ({ uLampe: R.lampe * (R.poudre === 'lueur' ? .34 : 1), uFenetre: R.poudre === 'lueur' ? .8 : 1 });
+    const lum = () => ({ uLampe: R.lampe * (R.poudre === 'lueur' ? .34 : detoure() ? 1.45 : 1), uFenetre: R.poudre === 'lueur' ? .8 : 1 });
     /* L'image coûte surtout par sa matière (métal, bois, reflets), qui ne change que si la caméra, la lampe ou la plaque changent.
        – caméra posée : la matière est gardée en deux couches (éclairée droit, éclairée par la pièce) ; chaque image n'y repose que les ombres ;
        – figure posée : la plaque et les grains qui dorment sont gardés dans « fond », refait dix fois par seconde ; seuls les grains éveillés sont redessinés ;
@@ -354,5 +356,6 @@ void main(){ vec4 s = texture(uS, vUv); float a = clamp(s.a, 0., 1.); vec3 c = p
     return inst;
   }
   function muet() { return { taille() {}, image() {}, reglages: () => [], regler() {}, prereglages: () => [], appliquer() {}, etat: () => ({ v: 1 }), restaurer() {}, actif() {}, photo: async () => document.createElement('canvas'), detruire() {} }; }
-  CY.bancs.plaque = { id: 'plaque', nom: 'La plaque', phrase: 'Le sable dessine la note.', creer };
+  CY.bancs.plaque = { id: 'plaque', nom: 'La plaque', phrase: 'Le sable dessine la note.', creer,
+    profondeur: false, programmes(C) { lesProgrammes(C); CY.grains.programmes(C); } };
 })();

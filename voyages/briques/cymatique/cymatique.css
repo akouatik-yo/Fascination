@@ -194,3 +194,5 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
   .cy-direct{position:absolute;right:8px;bottom:100%;flex-wrap:nowrap}
 }
 @media (prefers-reduced-motion:reduce){.cy-ui,.cy-hote,.cy-hote.on,.cy-bulle{transition-duration:.01s}.cy-repos .cy-pupitre{transform:none}}
+.cy-onglet[aria-busy=true]{color:var(--cy-or);animation:cy-attend .8s ease-in-out infinite alternate}
+@keyframes cy-attend{from{opacity:.35}to{opacity:1}}

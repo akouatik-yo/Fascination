@@ -163,7 +163,7 @@
       qualite: { defaut: 'auto', change: (v, ech) => { qualite.niveau = v; qualite.echelle = v === 'auto' && Q ? Q.echelle : ech; if (E) mesurer(); } },
       son: son ? { change: (actif) => son.muet(!actif), aide: 'Les bruits de l’atelier : plume, dents, cordes, presse.' } : null,
       reglages: son ? [{ id: 'accord', nom: 'Entendre l’accord', aide: 'Deux notes douces au rapport des deux pendules.', type: 'bascule', valeur: false, change: (v) => son.ecouterAccord(v) }] : [],
-      onglets: BANCS.map(([id, nom]) => ({ id, nom, icone: ICONES[id], action: () => aller(id) })).concat([
+      onglets: BANCS.map(([id, nom]) => ({ id, nom, icone: ICONES[id], action: () => choisir(id) })).concat([
         { id: 'machine', nom: 'Machine', icone: ICONES.machineP, remplir: () => {}, ouvrir: (t) => { tiroirMachine = t; remplirPanneau(t); setTimeout(() => mesurer(), 0); }, fermer: () => { tiroirMachine = null; setTimeout(() => mesurer(), 0); } },
         { id: 'carnet', nom: 'Carnet', icone: ICONES.carnet, action: () => { E.tiroir(null); carnet && carnet.ouvrir(); } },
       ]),
@@ -263,11 +263,35 @@
     }
 
     /* ── les bancs ── */
+    /* les nuanceurs d'un atelier se compilent avant qu'on le monte : la page reste vivante, l'ancien banc continue */
+    const preps = {}; let voulu = null;
+    function preparation(id, urgent) {
+      if (insts[id] || id === 'cuivre' || !GV.bancs[id] || !(window.VGL && VGL.preparer && window.TIRAGE && GV.machines && GV.machines.programmes)) return null;
+      let p = preps[id];
+      if (p) { if (urgent) p.w.presser(); return p; }
+      const toile = document.createElement('canvas');
+      const gl = toile.getContext('webgl2', { alpha: false, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+      if (!gl) return null;
+      try {
+        const liste = [], faux = { gl: {}, programme: (...a) => { liste.push(a); return null; }, texture: () => null, liberer() {} };
+        GV.machines.programmes(faux); TIRAGE.creer(faux, { niveaux: 4 });
+        return (preps[id] = { toile, gl, w: VGL.preparer(gl, liste, { urgent }) });
+      } catch (e) { console.warn(e); return null; }
+    }
+    function choisir(id) {
+      const p = preparation(id, true); voulu = null;
+      for (const k in onglets) onglets[k].removeAttribute('aria-busy');
+      if (!p) return aller(id);
+      const jeton = (voulu = {});
+      if (onglets[id]) onglets[id].setAttribute('aria-busy', 'true');
+      if (inst()) E.toast('L’atelier se prépare…', 1800);
+      p.w.promesse.then(() => VGL.apres(p.gl, 1500)).then(() => { if (voulu === jeton) aller(id); });
+    }
     function creerBanc(id) {
       const B = GV.bancs[id] || bouchon(id);
       const hote = el('div', 'gv-hote actif'); hote.dataset.banc = id; scene.appendChild(hote); hotes[id] = hote;
       const ctx = {
-        qualite, son, reduit, noyau: N(), marges, ouverture: id === GV.reglages.ouverture.banc,
+        toile: preps[id] && preps[id].toile, qualite, son, reduit, noyau: N(), marges, ouverture: id === GV.reglages.ouverture.banc,
         evenement(nom, det) {
           if (courant !== id) return;
           if (nom === 'etat') { majOutils(); }
@@ -276,12 +300,14 @@
           else if (nom === 'graver') graver(det);
         },
       };
+      delete preps[id];
       try { insts[id] = B.creer(hote, ctx); if (!insts[id]) throw new Error('banc vide'); }
       catch (e) { console.error('GV : banc « ' + id + ' » en échec', e); hote.textContent = ''; insts[id] = bouchon(id).creer(hote, ctx); }
       return insts[id];
     }
     function presetOeuvre(machine, pid) { const r = GV.reglages.trouver(machine, pid) || GV.reglages[machine][0]; return GV.reglages.oeuvre(machine, r); }
     function aller(id, opt = {}) {
+      voulu = null; for (const k in onglets) onglets[k].removeAttribute('aria-busy');
       const avant = inst();
       if (avant && courant !== id) {
         const oe = oeuvreCourante(); if (oe) derniereOeuvre = oe;
@@ -447,10 +473,10 @@
       t0 += dt;
       if (!(enSpectacle() && bal.sceneSeule())) a.image(t0, dt);
       for (const f of parImage) f(dt, a);
-      if (Q) Q.image();
+      if (Q && !(window.VGL && VGL.enTravail && VGL.enTravail())) Q.image();
     });
     document.addEventListener('visibilitychange', () => { const a = inst(); if (document.hidden) { boucle.arreter(); a && a.actif && a.actif(false); } else { a && a.actif && a.actif(true); boucle.demarrer(); } });
-    aller(GV.reglages.ouverture.banc);
+    choisir(GV.reglages.ouverture.banc);
     boucle.demarrer();
     return (globalThis.__gv = { E, aller, insts, inst, carnet, garder, graver, boucle, marges, qualite, mesurer, deux, comparer, bal, atelier, get courant() { return courant; }, get enAttente() { return file.length + (enCours ? 1 : 0); } });
   }

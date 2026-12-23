@@ -162,3 +162,5 @@ input.gv-titre { border-bottom-color: rgba(90, 60, 25, .35); }
 .gv-bal-legende small { font: italic 14px var(--v-serif, Georgia, serif); color: #cbb793; }
 .ecrin .voy-titre { text-shadow: 0 0 14px rgba(0, 0, 0, .95), 0 1px 3px #000; }
 .ecrin.gv.gv-paysage .voy-titre { left: 16px; right: auto; bottom: auto; top: 42%; max-width: 24vw; padding: 0; text-align: left; }
+.gv .e-onglet[aria-busy=true] { animation: gv-attend .8s ease-in-out infinite alternate; }
+@keyframes gv-attend { from { opacity: .35; } to { opacity: 1; } }

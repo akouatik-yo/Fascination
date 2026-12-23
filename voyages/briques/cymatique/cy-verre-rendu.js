@@ -151,11 +151,12 @@ void main(){ vec3 m = texture(uT,vUv).rgb; if (uDet > .5){ vec2 b = min(vUv,1.-v
   vec2 D = vec2(-((a+b)-(c+d)), (a+c)-(b+d)); float r = max((a+b+c+d)*.03,.008), k = 1./(min(abs(D.x),abs(D.y))+r); D = clamp(D*k,-7.,7.)*uPx;
   vec3 A = .5*(texture(uT,vUv+D*(1./3.-.5)).rgb+texture(uT,vUv+D*(2./3.-.5)).rgb), B = A*.5+.25*(texture(uT,vUv-D*.5).rgb+texture(uT,vUv+D*.5).rgb); float L = lu(B); o = vec4(L<mi||L>ma?A:B,opa); }`;
 
+  const lesProgrammes = (C) => ({ carte: C.programme(null, D.FS_CARTE, 'carte'), verre: C.programme(VS_VERRE, FS_VERRE.replace('@@TABLE@@', TABLE), 'verre'), scene: C.programme(null, FS_SCENE, 'scène'), photon: C.programme(VS_PHOTON, FS_PHOTON, 'photons'), flou: C.programme(null, FS_FLOU, 'flou'), net: C.programme(null, FS_NET, 'bords nets'), fondre: C.programme(null, V3 + 'in vec2 vUv; out vec4 o; uniform sampler2D uT, uP; uniform float uK; void main(){ ivec2 i = ivec2(gl_FragCoord.xy); o = mix(texelFetch(uP,i,0), min(texelFetch(uT,i,0),vec4(24.)), uK); }', 'fondu'), copie: C.programme(null, V3 + 'in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); }', 'reprise') });
   function RENDU(C, T) {
     const gl = C.gl; let P = {}, tir = null, carte = null, loin_ = null, net = null, ldr = null, tmp = null, bois = null, ms = null, vaoVide = null, carteCle = '', echant = 4;
     const TO = 256; let derniere = null, expoVu = 1, passe_ = null, lien = false, tic = 0, fond_ = null, cleAvant = '', garde = -1, affine = false; const copier = (a, b) => C.passe(P.copie, b, { uT: a }); let verres = [];
     function monter() {
-      P = { carte: C.programme(null, D.FS_CARTE, 'carte'), verre: C.programme(VS_VERRE, FS_VERRE.replace('@@TABLE@@', TABLE), 'verre'), scene: C.programme(null, FS_SCENE, 'scène'), photon: C.programme(VS_PHOTON, FS_PHOTON, 'photons'), flou: C.programme(null, FS_FLOU, 'flou'), net: C.programme(null, FS_NET, 'bords nets'), fondre: C.programme(null, V3 + 'in vec2 vUv; out vec4 o; uniform sampler2D uT, uP; uniform float uK; void main(){ ivec2 i = ivec2(gl_FragCoord.xy); o = mix(texelFetch(uP,i,0), min(texelFetch(uT,i,0),vec4(24.)), uK); }', 'fondu'), copie: C.programme(null, V3 + 'in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); }', 'reprise') };
+      P = lesProgrammes(C);
       tir = T.creer(C, { niveaux: 6 }); bois = D.textureImage(C, 'cuve-noyer'); vaoVide = gl.createVertexArray(); carte = loin_ = ldr = tmp = fond_ = passe_ = derniere = null; lien = false; cleAvant = ''; garde = -1; affine = false; carteCle = ''; ms = null;
     }
     // la carte du ciel, avec mipmaps
@@ -262,5 +263,5 @@ void main(){ vec3 m = texture(uT,vUv).rgb; if (uDet > .5){ vec2 b = min(vUv,1.-v
       restaurer() { monter(); }, liberer() { if (ms) ms.liberer(); C.toutLiberer(); },
     };
   }
-  CY.VERRE_RENDU = RENDU;
+  CY.VERRE_RENDU = RENDU; RENDU.programmes = lesProgrammes;
 })();

@@ -174,13 +174,22 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
       restaure() { if (H0.moi) H0.moi.charger(); } });
     return H0;
   }
+  function lesProgrammes(C, P) {
+    P.v = C.programme(VS(1), FS(1, 0), 'volumes'); P.p = C.programme(VS(0), FS(0, 0), 'plaques'); P.vg = C.programme(VS(1), FS(1, 1), 'volumes groupes'); P.pg = C.programme(VS(0), FS(0, 1), 'plaques groupes');
+    P.fl = C.programme(VS_FL, FS_FL, 'flammes'); P.na = C.programme(VS_NA, FS_NA, 'nappes'); P.ass = C.programme(null, FS_ASS, 'dosage'); P.fin = C.programme(null, FS_FIN(), 'image finale');
+  }
   async function equiper(F0) {
     if (F0.tex) return F0.tex;
     return (F0.tex = (async () => {
       const C = F0.C, gl = C.gl, gen = F0.generation, P = F0.P, n = m3.COUCHES.length;
       const im = await Promise.all(m3.COUCHES.map((nom) => (nom === 'uni' ? null : nom === 'nuit' ? N.image('au-nuit') : N.image('au-tx-' + nom)))), il = await N.image('au-lune'); if (gen !== F0.generation) throw new Error('contexte changé');
-      P.v = C.programme(VS(1), FS(1, 0), 'volumes'); P.p = C.programme(VS(0), FS(0, 0), 'plaques'); P.vg = C.programme(VS(1), FS(1, 1), 'volumes groupes'); P.pg = C.programme(VS(0), FS(0, 1), 'plaques groupes');
-      P.fl = C.programme(VS_FL, FS_FL, 'flammes'); P.na = C.programme(VS_NA, FS_NA, 'nappes'); P.ass = C.programme(null, FS_ASS, 'dosage'); P.fin = C.programme(null, FS_FIN(), 'image finale');
+      /* compilés sans attendre avant d'être demandés : la page reste vivante pendant que la carte travaille */
+      if (g.VGL.preparer) {
+        const liste = [], faux = { programme: (...a) => { liste.push(a); return null; } };
+        lesProgrammes(faux, {}); m3.programmesCuisson(faux);
+        await g.VGL.preparer(gl, liste, { urgent: true }).promesse; await g.VGL.apres(gl, 1500); if (gen !== F0.generation) throw new Error('contexte changé');
+      }
+      lesProgrammes(C, P);
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.SRGB8_ALPHA8, 1024, 1024, n);
       im.forEach((x, i) => { if (x && (x.naturalWidth || x.width) === 1024) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, x); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(1024 * 1024 * 4).fill(255)); });
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (C._an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, C._an.TEXTURE_MAX_ANISOTROPY_EXT, C.caps.aniso);

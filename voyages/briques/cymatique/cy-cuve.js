@@ -27,7 +27,7 @@
   function germe(id, c) { const g = CY.cuveGermes && CY.cuveGermes[id]; return g ? { g, c } : null; }
 
   function creer(hote, ctx) {
-    const noyau = ctx.noyau, cv = document.createElement('canvas');
+    const noyau = ctx.noyau, cv = ctx.toile || document.createElement('canvas');
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
     hote.appendChild(cv);
     const PLAGE = { min: 24, max: 48 }; // vivante : suit le registre
@@ -259,5 +259,6 @@
       calculer(s) { for (let i = 0; i < 40; i++) noyau.avancer(1 / 60); for (let t = 0; t < s; t++) demander(60, 1 / 60); }, get rendu() { return rendu; }, get contexte() { return C; }, get dernier() { return dernier; },
     };
   }
-  CY.bancs.cuve = { id: 'cuve', nom: 'La cuve', phrase: 'L’eau se plisse en mandalas.', creer };
+  CY.bancs.cuve = { id: 'cuve', nom: 'La cuve', phrase: 'L’eau se plisse en mandalas.', creer,
+    profondeur: false, programmes(C) { CY.CUVE_RENDU.programmes(C); } };
 })();

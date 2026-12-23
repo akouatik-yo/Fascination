@@ -164,13 +164,14 @@ void main(){ vec2 n = vUv*2.-1.-uDec; vec3 d = normalize(uAv + uX*n.x + uY*n.y);
     laque: { nom: 'Laque noire', a: [0.004, 0.004, 0.006], b: [0.002, 0.002, 0.003], c: [0.02, 0, 0], metal: 0, teinte: [0.4, 0.15, 0.1] },
   };
 
+  const lesProgrammes = (C) => ({ poser: C.programme(null, FS_POSER, 'poser'), haut: C.programme(null, FS_HAUT, 'hauteur'), pente: C.programme(null, FS_PENTE, 'pente'), caus: C.programme(VS_CAUS, FS_CAUS, 'caustiques'), eau: C.programme(VS_EAU, FS_EAU, 'eau'), bassin: C.programme(VS_BASSIN, FS_BASSIN, 'bassin'), table: C.programme(VS_LOIN, FS_TABLE, 'table'), sol: C.programme(null, FS_SOL, 'fond du bassin'), detour: C.programme(null, FS_DETOUR, 'détourage'), carte: C.programme(null, D.FS_CARTE, 'carte du ciel') });
   function RENDU(C, T) {
     const gl = C.gl; let P = {}, tir = null, S = 512, tA = null, tZ = null, champs = null, haut = null, pente = null, cau = null, ms = null, bois = null;
     let ldr = null, solT = null, cE = null, cB = null, cL = null, gE = null, gB = null, forme = '', ax = [1, 1], recu = 0, W = 0, H = 0, echant = 4, dispersion = true, nvx = 0;
     const EXT = 1.0;
     const ext = () => (forme === 'disque' ? 1.0 : Math.max(ax[0], ax[1]));
     function programmes() {
-      P = { poser: C.programme(null, FS_POSER, 'poser'), haut: C.programme(null, FS_HAUT, 'hauteur'), pente: C.programme(null, FS_PENTE, 'pente'), caus: C.programme(VS_CAUS, FS_CAUS, 'caustiques'), eau: C.programme(VS_EAU, FS_EAU, 'eau'), bassin: C.programme(VS_BASSIN, FS_BASSIN, 'bassin'), table: C.programme(VS_LOIN, FS_TABLE, 'table'), sol: C.programme(null, FS_SOL, 'fond du bassin'), detour: C.programme(null, FS_DETOUR, 'détourage'), carte: C.programme(null, D.FS_CARTE, 'carte du ciel') };
+      P = lesProgrammes(C);
       cE = D.carteCiel(C, P.carte); cB = D.carteCiel(C, P.carte); cL = D.carteCiel(C, P.carte);
       tir = T.creer(C, { niveaux: 6 }); bois = D.textureImage(C, 'cuve-noyer');
       gE = grille(224, 120); forme = '';
@@ -264,5 +265,5 @@ void main(){ vec2 n = vUv*2.-1.-uDec; vec3 d = normalize(uAv + uX*n.x + uY*n.y);
       liberer() { if (gB) gB.liberer(); if (gE) gE.liberer(); if (ms) ms.liberer(); C.toutLiberer(); },
     };
   }
-  CY.CUVE_RENDU = RENDU;
+  CY.CUVE_RENDU = RENDU; RENDU.programmes = lesProgrammes;
 })();

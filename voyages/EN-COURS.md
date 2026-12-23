@@ -9,6 +9,7 @@ maj : 23/12/2026 23:43 (Paris)
 - **Dix agents jusqu'au 24/12 à 8 h**, sept ensuite. **Connexion aux images ouverte jusqu'au dimanche 27/12 à minuit**, puis `codex logout`.
 - Fracas : F1 moteur, F2 rendu, F3 machine et jeu, F4 niveaux (d'abord le dossier `NIVEAUX.md`, à RELIRE avant la construction). Première étape : la preuve, « L'aquarium de tante Odette ». Puis 15 niveaux, puis atelier, décors, cinéma, Armageddon.
 - Lutherie : L1 son, L2 Arche et Verres, L3 capteurs, coquille, orchestre. Première étape : la preuve sur deux instruments ; puis les huit autres. L'APK aura besoin de la permission caméra.
+- **La Grimace**, 11e instrument (idée du commanditaire, 24/12) : joué avec le visage ; faisabilité prouvée (scratchpad `lutherie/visage/`, détails en fin de `lutherie/CHOIX.md`). Prioritaire dès qu'une place d'agent se libère : il voudrait y jouer en famille à Noël.
 - Attente : W1 brique et branchement, W2 module, W3 devinettes.
 - Images : scratchpad `codex/images/duo/` puis `duo2/` (31 images), sorties dans `images/{fracas,lutherie,cherche,attente2}/`.
 - Le commanditaire dort : livrer en HTML au matin, pas d'APK sans demande. Il teste la v8 le 24/12.

@@ -605,5 +605,6 @@ void main(){ vec2 u = uCadre.xy + vUv * uCadre.zw; vec2 s = vec2(dot(uAxes.xy, u
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vb(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y); }
 `;
-  SI.fluide = { creer, PAROI, ENTREE, SORTIE, PERIO, GLSL_BRUIT, FORMES };
+  const programmes = () => Object.keys(FS).map((k) => [null, FS[k], 'fluide ' + k]);
+  SI.fluide = { programmes, creer, PAROI, ENTREE, SORTIE, PERIO, GLSL_BRUIT, FORMES };
 })(window.SI);

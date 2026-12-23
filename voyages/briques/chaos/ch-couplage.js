@@ -30,6 +30,7 @@
   ];
 
   CH.bancs.couplage = {
+    partagee: true, programmes: () => [...CH.fils.programmes(), ...CH.nappe.programmes(), ...CH.grayscott.programmes(), ...CH.matieres.etoffe.programmes()],
     id: 'couplage', nom: 'Le couplage', phrase: 'les passages du fil fécondent l’étoffe',
     creer(hote, ctx) {
       const P = N.partage(), gl = P.gl, cv = P.canvas, S = CH.section; P.prendre(hote);

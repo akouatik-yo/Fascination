@@ -163,6 +163,8 @@ void main(){
   const bases = (n) => { const r = []; while (n >= 4) { r.push(4); n /= 4; } if (n === 2) r.push(2); return r; };
   const copieLois = (L) => ({ R: L.R, dt: L.dt, gn: L.gn, bord: L.bord, canaux: L.canaux, noms: L.noms ? L.noms.slice() : undefined,
     noyaux: L.noyaux.map((k) => ({ b: k.b.slice(), m: k.m, s: k.s, h: k.h == null ? 1 : k.h, r: k.r == null ? 1 : k.r, c: (k.c || [0, 0]).slice(), kn: k.kn || 1 })) });
+  /* ce que le moteur compile pour un monde à une couche (mêmes textes), pour le préparer sans attendre */
+  LO.programmesLenia = () => [FS_FFT(4), FS_FFT(2), FS_PRODUIT, FS_PLIE, FS_PRODUIT_PLIE, FS_DIRECT, FS_PINCEAU, FS_CROIT(1, false), FS_CROIT(1, true)].map((f) => [null, f, 'lenia']);
   const ORBIUM = { R: 13, dt: 0.1, gn: 1, bord: 'tore', canaux: 1, noyaux: [{ b: [1], m: 0.15, s: 0.015, c: [0, 0] }] };
 
   /* un bloc : quatre canaux au plus. `rang` lui réserve ses tampons de potentiels parmi les blocs d'un même moteur */

@@ -64,5 +64,6 @@ void main(){ vec3 h = uLab * vec3(vUv * 2. - 1., 1.); vec2 p = h.xy / h.z - uR.x
     S.detruire = () => { for (const k in P) C.liberer(P[k]); if (B) { gl.deleteBuffer(B.b); gl.deleteVertexArray(B.vao); } P = {}; };
     monter(); return S;
   }
-  SI.sirop = { creer };
+  const programmes = () => [[VS_BULLE, FS_BULLE, 'bulles', ['aB']], [null, FS_NAPPE, 'nappe'], [null, FS_REPERE, 'repère']];
+  SI.sirop = { programmes, creer };
 })(window.SI);

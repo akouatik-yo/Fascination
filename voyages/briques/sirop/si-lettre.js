@@ -53,6 +53,8 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
   ];
   const IC = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
 
+  const FS_REPRISE = '#version 300 es\nprecision mediump float; uniform sampler2D uT; out vec4 o; void main(){ o = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); }';
+  const FS_MASQUE = '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform mat3 uLab; void main(){ vec3 h = uLab * vec3(vUv * 2. - 1., 1.); float r = length(h.xy / h.z); o = vec4(r < .402 || r > .998 ? 1. : 0.); }';
   function creer(hote, ctx, duo) {
     const T = N.toile(hote, { budget: 2.4e6 }), cv = T.canvas; cv.style.touchAction = 'none';
     const gl = cv.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' });
@@ -60,7 +62,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
     const C = N.vgl(gl), eco = ctx.qualite.niveau === 'eco', nb = duo ? 2 : 1, grain = eco ? { W: 2048, H: 448, eco } : duo ? { W: 3072, H: 512 } : { W: 4096, H: 640 };
     const cuves = []; for (let i = 0; i < nb; i++) { const K = SI.cuve.creer(C, grain); cuves.push({ K, m: K.m, cible: 0, elan: 0, vPhi: 0 }); }
     const v = SI.verre.creer(C, { duo: duo ? ['témoin', 'dérangée'] : null }), sirop = SI.sirop.creer(C, v);
-    let encres, encresL, P; const programmes = () => { encres = SI.encres.rendu(gl); encresL = SI.encres.rendu(gl); P = { lentille: C.programme(null, FS_LENTILLE, 'lentille'), copie: C.programme(null, '#version 300 es\nprecision mediump float; uniform sampler2D uT; out vec4 o; void main(){ o = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); }', 'copie'), couche: C.programme(null, FS_COUCHE, 'nacre'), ecart: duo && C.programme(null, FS_ECART, 'écart'), volet: duo && C.programme(null, FS_VOLET, 'volet') }; }; programmes();
+    let encres, encresL, P; const programmes = () => { encres = SI.encres.rendu(gl); encresL = SI.encres.rendu(gl); P = { lentille: C.programme(null, FS_LENTILLE, 'lentille'), copie: C.programme(null, FS_REPRISE, 'copie'), couche: C.programme(null, FS_COUCHE, 'nacre'), ecart: duo && C.programme(null, FS_ECART, 'écart'), volet: duo && C.programme(null, FS_VOLET, 'volet') }; }; programmes();
     let garde = null, gardeOk = false, gardeCle = '', E = [], couche = null, L = null, taille = { w: 0, h: 0, k: 1 };
 
     const S = { lumiere: 'blanc', regard: 'encre', outil: 'main', encre: 3, goutte: 0.035, diffusion: 0, grossissement: 5, droite: false, zoom: 1, cx: 0, cy: 0, couple: true, comparer: 'deux', volet: 0 };
@@ -124,7 +126,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
       if (loupe.active) lentille();
     }
     /* hors de la couronne, la nacre laisse voir le décor */
-    let masqueTx = null, cleMasque = ''; const FS_MASQUE = '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform mat3 uLab; void main(){ vec3 h = uLab * vec3(vUv * 2. - 1., 1.); float r = length(h.xy / h.z); o = vec4(r < .402 || r > .998 ? 1. : 0.); }';
+    let masqueTx = null, cleMasque = '';
     function masqueNacre() {
       const c = [taille.w, taille.h, S.zoom, S.cx, S.cy, S.droite, seule()].join(); if (masqueTx && c === cleMasque) return masqueTx; cleMasque = c; if (!P.masque) P.masque = C.programme(null, FS_MASQUE, 'masque');
       C.liberer(masqueTx); masqueTx = C.cible(taille.w, taille.h, { format: 'rgba8' }); C.versCible(masqueTx); gl.enable(gl.BLEND); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendEquation(gl.MIN); gl.disable(gl.DEPTH_TEST);
@@ -351,6 +353,9 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
     return I;
   }
 
-  SI.couronne = { creer, DEPARTS };
-  SI.bancs.lettre = { id: 'lettre', nom: 'La lettre dans le sirop', phrase: 'Un dessin d’encre entre deux cylindres : tourne, il se défait ; reviens, il renaît.', creer: (hote, ctx) => creer(hote, ctx, false) };
+  /* tout ce que la couronne compile (mêmes textes), pour le préparer sans attendre */
+  const programmes = (duo) => [...SI.taylor.programmes(), ...SI.verre.programmes(), ...SI.sirop.programmes(), ...SI.encres.programmes(),
+    [null, FS_LENTILLE, 'lentille'], [null, FS_REPRISE, 'copie'], [null, FS_COUCHE, 'nacre'], [null, FS_MASQUE, 'masque'], ...(duo ? [[null, FS_ECART, 'écart'], [null, FS_VOLET, 'volet']] : [])];
+  SI.couronne = { programmes, creer, DEPARTS };
+  SI.bancs.lettre = { programmes: () => programmes(false), toile: { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }, id: 'lettre', nom: 'La lettre dans le sirop', phrase: 'Un dessin d’encre entre deux cylindres : tourne, il se défait ; reviens, il renaît.', creer: (hote, ctx) => creer(hote, ctx, false) };
 })(window.SI);

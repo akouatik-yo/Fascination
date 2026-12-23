@@ -84,5 +84,5 @@ void enc(vec2 s, out vec4 a, out vec4 b){
     });
     return inst;
   }
-  SI.bancs.champignons = { id: 'champignons', nom: 'Les champignons d’encre', phrase: 'Une encre lourde sur une eau légère : elle descend en champignons.', creer };
+  SI.bancs.champignons = { programmes: () => SI.bassin.programmes(true), toile: { alpha: false, antialias: false, depth: false, premultipliedAlpha: true, preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, id: 'champignons', nom: 'Les champignons d’encre', phrase: 'Une encre lourde sur une eau légère : elle descend en champignons.', creer };
 })(window.SI);

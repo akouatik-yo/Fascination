@@ -439,5 +439,6 @@ void main(){
     return { retirer() { hote.removeEventListener('pointerdown', bas); hote.removeEventListener('pointermove', mvt); hote.removeEventListener('pointerup', fin); hote.removeEventListener('pointercancel', fin); hote.removeEventListener('wheel', roue); finLong(); } };
   }
 
-  SI.bassin = { creer, gestes };
+  const programmes = (bac) => [...SI.fluide.programmes(), ...SI.encres.programmes(), [null, FS_SOLIDES(), 'solides'], ...(bac ? [[null, FS_BAC, 'bac']] : []), [null, FS_NACRE_A, 'paillettes : trajets'], [null, FS_NACRE_B(), 'paillettes']];
+  SI.bassin = { programmes, creer, gestes };
 })(window.SI);

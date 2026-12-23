@@ -91,7 +91,7 @@
       } catch (e) { console.warn('mouvement doux : ' + e.message); }
     }
     document.body.classList.toggle('ch-doux', ctx.reduit);
-    const app = { E, ctx, instance: () => courant && courant.inst, hote: () => courant && courant.hote, banc: () => id, ouvrir: (b) => ouvrir(b), relire: () => { choixOutil = false; commandes(); legende(); }, scene };
+    const app = { E, ctx, instance: () => courant && courant.inst, hote: () => courant && courant.hote, banc: () => id, ouvrir: (b) => ouvrir(b, true), relire: () => { choixOutil = false; commandes(); legende(); }, scene };
     carnet = CH.carnet ? CH.carnet(E, app) : null;
     spectacle = CH.spectacle ? CH.spectacle(app) : null;
     /* au repos, les étiquettes posées par les bancs s'effacent avec le reste */
@@ -152,20 +152,58 @@
       vus['f:' + f.id] = id;
     }
     function tailler(v) { v.inst.taille(v.hote.clientWidth, v.hote.clientHeight, window.devicePixelRatio || 1); v.l = v.hote.clientWidth; v.h = v.hote.clientHeight; }
-    function ouvrir(nouveau) {
-      if (nouveau === id) return;
-      E.fermerFeuille(); choixOutil = false;
-      if (courant) { courant.inst.actif(false); courant.hote.hidden = true; son && son.silence(); }
-      id = nouveau;
-      if (!vus[id]) {
-        const hote = el('div', 'ch-hote'); hote.dataset.banc = id; scene.appendChild(hote);
-        let inst;
-        try { inst = (CH.bancs[id] || bouchon(id)).creer(hote, ctx); }
-        catch (e) { console.error(e); hote.innerHTML = ''; inst = bouchon(id).creer(hote, ctx); ctx.toast('Cette expérience n’a pas pu s’ouvrir sur cet appareil.'); }
-        vus[id] = { hote, inst };
-      }
-      courant = vus[id]; courant.hote.hidden = false; courant.inst.actif(true);
-      tailler(courant); if (ctx.reduit && !courant.apaise) apaiserUn(courant.inst, true); courant.apaise = true; marquer(); commandes(); legende();
+    /* ── ouvrir sans geler : les programmes du métier se compilent d'abord (VGL.preparer), pendant que le précédent reste vivant ── */
+    const prets = {}; let voulu = null;
+    function preparation(b, urgent) {
+      const def = CH.bancs[b]; let p = prets[b];
+      if (p) { if (urgent && p.w) p.w.presser(); return p; }
+      p = prets[b] = { hote: el('div', 'ch-hote'), w: null, fini: true, promesse: Promise.resolve() }; p.hote.dataset.banc = b;
+      try {
+        if (def && def.programmes && window.VGL && window.VGL.preparer) {
+          let gl;
+          if (def.partagee) gl = N.partage().gl;
+          else { const c = document.createElement('canvas'); gl = c.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: false }); if (gl) p.hote.toilePrete = c; }
+          if (gl) {
+            p.fini = false; p.w = window.VGL.preparer(gl, def.programmes(), { urgent, calme: () => !document.hidden && !(spectacle && spectacle.enCours()) });
+            p.promesse = p.w.promesse.then(() => window.VGL.apres(gl, 1500)).then(() => { p.fini = true; });
+          }
+        }
+      } catch (e) { console.warn(e); p.fini = true; }
+      return p;
+    }
+    let repos = 0;
+    function preparerVoisins() {
+      clearTimeout(repos);
+      repos = setTimeout(() => {
+        const f = famille(); if (!f || voulu !== id) return;
+        const suite = [...f.bancs, ...FAMILLES.map((x) => vus['f:' + x.id] || x.bancs[0])].find((b) => existe(b) && !vus[b] && !prets[b]);
+        if (suite) preparation(suite, false).promesse.then(preparerVoisins);
+      }, 2500);
+    }
+    function montrer() {
+      if (courant) courant.hote.hidden = false;
+      tailler(courant); if (ctx.reduit && !courant.apaise) apaiserUn(courant.inst, true); courant.apaise = true; marquer(); commandes(); legende(); preparerVoisins();
+    }
+    function ouvrir(nouveau, deSuite) {   // deSuite : le défilé et le carnet se servent de l’instance aussitôt
+      if (nouveau === voulu && (!deSuite || id === nouveau)) return;
+      E.fermerFeuille(); choixOutil = false; voulu = nouveau;
+      const installer = () => {
+        if (voulu !== nouveau) return;
+        if (courant) { courant.inst.actif(false); courant.hote.hidden = true; son && son.silence(); }
+        id = nouveau;
+        if (!vus[id]) {
+          let hote = (prets[id] || {}).hote || el('div', 'ch-hote'); hote.dataset.banc = id; scene.appendChild(hote); delete prets[id];
+          let inst;
+          try { inst = (CH.bancs[id] || bouchon(id)).creer(hote, ctx); }
+          catch (e) { console.error(e); hote.innerHTML = ''; inst = bouchon(id).creer(hote, ctx); ctx.toast('Cette expérience n’a pas pu s’ouvrir sur cet appareil.'); }
+          vus[id] = { hote, inst };
+        }
+        courant = vus[id]; courant.hote.hidden = false; courant.inst.actif(true); montrer();
+      };
+      if (nouveau === id) { installer(); return; }
+      if (vus[nouveau] || deSuite) { installer(); return; }
+      const p = preparation(nouveau, true);
+      if (p.fini) installer(); else { if (courant) ctx.toast('On monte le métier…'); p.promesse.then(installer); }
     }
     window.addEventListener('resize', () => courant && tailler(courant));
     let prec = 0;

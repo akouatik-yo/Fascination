@@ -67,6 +67,7 @@ void main(){
   };
 
   CH.bancs.turing = {
+    partagee: true, programmes: () => [[null, FS, 'schnakenberg'], ...CH.matieres.etoffe.programmes()],
     id: 'turing', nom: 'Deux cuves', phrase: 'le même départ : une seule se couvre de motifs',
     creer(hote, ctx) {
       const P = N.partage(), gl = P.gl, cv = P.canvas; P.prendre(hote);

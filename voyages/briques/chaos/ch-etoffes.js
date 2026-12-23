@@ -254,7 +254,9 @@ void main(){
   o = vec4(col, 1.);
 }`;
 
+  const programmesEtoffe = () => [[null, FS_COPIE, 'etoffe-copie'], [null, FS_VUE, 'etoffe-vue']];
   CH.matieres.etoffe = {
+    programmes: programmesEtoffe,
     styles: STYLES,
     creer(gl) {
       const C = N.vgl(gl);

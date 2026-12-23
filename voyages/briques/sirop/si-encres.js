@@ -214,5 +214,6 @@ void main(){
     return 'rgb(' + v.map(s).join(',') + ')';
   }
 
-  SI.encres = { GLSL, PROF, LUEUR, rendu, css };
+  const programmes = () => [[null, FS_PETIT, 'encres : réduction'], [null, FS_FLOU, 'encres : flou'], [null, FS_IMAGE, 'encres : image']];
+  SI.encres = { programmes, GLSL, PROF, LUEUR, rendu, css };
 })(window.SI);

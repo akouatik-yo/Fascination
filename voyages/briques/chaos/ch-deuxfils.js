@@ -181,5 +181,5 @@
     return I;
   }
 
-  CH.bancs['deux-fils'] = { id: 'deux-fils', nom: 'Les deux fils de l’orage', phrase: 'Partis presque du même point, ils ne finiront pas ensemble.', creer };
+  CH.bancs['deux-fils'] = { id: 'deux-fils', programmes: () => CH.fils.programmes(), nom: 'Les deux fils de l’orage', phrase: 'Partis presque du même point, ils ne finiront pas ensemble.', creer };
 })(window.CH);

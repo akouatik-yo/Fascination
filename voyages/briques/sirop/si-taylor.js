@@ -168,6 +168,9 @@ void main(){
 }`,
   };
 
+  const VS_TRAIT = `#version 300 es
+in vec4 aBoite, aSeg, aRay, aEncre; out vec2 vUv; flat out vec4 vSeg, vEncre, vRay;
+void main(){ vUv = mix(aBoite.xy, aBoite.zw, vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1))); vSeg = aSeg; vRay = aRay; vEncre = aEncre; gl_Position = vec4(vUv * 2. - 1., 0., 1.); }`;
   function creer(C, o) {
     o = o || {};
     const gl = C.gl, W = o.W || 4096, H = o.H || 640;
@@ -177,9 +180,6 @@ void main(){
     const m = { W, H, R1, R2, w, dw, phi: 0, D: 0, version: 0, charge: 1 };
     const fmt = { repete: true };
 
-    const VS_TRAIT = `#version 300 es
-in vec4 aBoite, aSeg, aRay, aEncre; out vec2 vUv; flat out vec4 vSeg, vEncre, vRay;
-void main(){ vUv = mix(aBoite.xy, aBoite.zw, vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1))); vSeg = aSeg; vRay = aRay; vEncre = aEncre; gl_Position = vec4(vUv * 2. - 1., 0., 1.); }`;
     let lot = null;
     function programmes() { P = {}; for (const k in FS) P[k] = k === 'trait' ? C.programme(VS_TRAIT, FS[k], 'taylor : trait', ['aBoite', 'aSeg', 'aRay', 'aEncre']) : C.programme(null, FS[k], 'taylor : ' + k); lot = C.instances(16, [4, 4, 4, 4], 256, 4); }
     function plan() {   // un plan = quatre encres
@@ -362,5 +362,6 @@ void main(){ vec4 s = vec4(0.); for (int j = -1; j <= 1; j++){ float r = mix(R1,
     return m;
   }
 
-  SI.taylor = { creer, R1, R2, w, dw };
+  const programmes = () => Object.keys(FS).map((k) => (k === 'trait' ? [VS_TRAIT, FS[k], 'taylor : trait', ['aBoite', 'aSeg', 'aRay', 'aEncre']] : [null, FS[k], 'taylor : ' + k]));
+  SI.taylor = { programmes, creer, R1, R2, w, dw };
 })(window.SI);

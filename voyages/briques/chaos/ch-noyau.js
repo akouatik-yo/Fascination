@@ -136,9 +136,12 @@
     }
     return C;
   };
+  /* les programmes de la brique `tirage`, relevés sans rien compiler (pour VGL.preparer) */
+  N.tirages = function () { const l = []; if (g.TIRAGE) g.TIRAGE.creer({ gl: {}, programme: (...a) => { l.push(a); return null; }, texture: () => null, liberer() {} }, {}); return l; };
   N.toile = function (hote, o) {
     o = o || {};
-    const canvas = document.createElement('canvas');
+    const canvas = hote.toilePrete || document.createElement('canvas');   // déjà là, ses programmes compilés d'avance
+    hote.toilePrete = null;
     canvas.className = 'ch-toile';
     hote.appendChild(canvas);
     return {

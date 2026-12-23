@@ -92,7 +92,8 @@
   };
   N.toile = function (hote, o) {
     o = o || {};
-    const canvas = document.createElement('canvas');
+    const canvas = hote.toilePrete || document.createElement('canvas');   // déjà là, ses programmes compilés d'avance
+    hote.toilePrete = null;
     canvas.className = 'si-toile';
     hote.appendChild(canvas);
     return {

@@ -156,5 +156,5 @@
     });
     return inst;
   }
-  SI.bancs.sillage = { id: 'sillage', nom: 'L’allée de tourbillons', phrase: 'Un galet dans le courant : les tourbillons naissent un à un.', creer };
+  SI.bancs.sillage = { programmes: () => SI.bassin.programmes(false), toile: { alpha: false, antialias: false, depth: false, premultipliedAlpha: true, preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, id: 'sillage', nom: 'L’allée de tourbillons', phrase: 'Un galet dans le courant : les tourbillons naissent un à un.', creer };
 })(window.SI);

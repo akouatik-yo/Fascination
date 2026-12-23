@@ -122,5 +122,5 @@
     });
     return inst;
   }
-  SI.bancs.aquarium = { id: 'aquarium', nom: 'L’aquarium des encres', phrase: 'Une goutte plus lourde que l’eau tombe et fleurit.', creer };
+  SI.bancs.aquarium = { programmes: () => SI.bassin.programmes(true), toile: { alpha: false, antialias: false, depth: false, premultipliedAlpha: true, preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, id: 'aquarium', nom: 'L’aquarium des encres', phrase: 'Une goutte plus lourde que l’eau tombe et fleurit.', creer };
 })(window.SI);

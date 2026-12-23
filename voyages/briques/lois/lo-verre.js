@@ -426,7 +426,11 @@ void main(){
       detruire() { liberer(); for (const x of [eau, scene, trame]) if (x) C.liberer(x); TI.liberer(); for (const k in P) C.liberer(P[k]); gl.deleteVertexArray(vao); },
     };
   }
-  LO.matieres.lenia = { styles: STYLES, teintes: TEINTES, creer,
+  /* les programmes de la brique `tirage`, relevés sans rien compiler */
+  const tirages = () => { const l = []; TIRAGE.creer({ gl: {}, programme: (...a) => { l.push(a); return null; }, texture: () => null, liberer() {} }, {}); return l; };
+  const programmes = () => [FS_CHAMPS, FS_MELE, FS_LISSE, FS_TENSEUR, FS_ALLURE, FS_NAPPE(1), FS_PRESSION, FS_GRAINS, FS_PEAU, FS_EAU, T + 'uniform sampler2D uS; void main(){ o = texture(uS, vUv); }', fsFin()].map((f) => [null, f, 'verre'])
+    .concat([[VS_TUILES, FS_GELEE, 'gelee'], [VS_POINTS, FS_POINT, 'points'], [VS_PRES, FS_POINT, 'pres']]).concat(tirages());
+  LO.matieres.lenia = { programmes, styles: STYLES, teintes: TEINTES, creer,
     /* à montrer dans la fiche : ce qui est calculé, ce qui est ajouté */
     note: 'La silhouette, les côtes, les nervures et la nage viennent du calcul. Les fibres et les petits grains de la gelée sont ajoutés au dessin. Pour voir les seules valeurs, choisis « Le champ, tel quel ».' };
 })(window.LO);

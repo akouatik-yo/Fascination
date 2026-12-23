@@ -131,5 +131,5 @@
     };
     return banc;
   }
-  CH.bancs.voliere = { id: 'voliere', nom: 'La volière des trajectoires', phrase: 'Huit systèmes d’équations, huit étoffes qui se tissent seules.', creer };
+  CH.bancs.voliere = { id: 'voliere', programmes: () => CH.fils.programmes(), nom: 'La volière des trajectoires', phrase: 'Huit systèmes d’équations, huit étoffes qui se tissent seules.', creer };
 })(window.CH);

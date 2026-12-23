@@ -226,7 +226,11 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
   const ORDRE = ['jetstream', 'lorenz', 'halvorsen', 'thomas', 'aizawa', 'rossler'];
   const NT = 84, POINTS = 320, IMAGE = 768;
 
+  const FS_IMAGE = PREC + TIRE + 'in vec2 vUv; out vec4 o; void main(){ ivec2 g = ivec2(gl_FragCoord.xy); vec4 s = vec4(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) s += texelFetch(uD, clamp(g + ivec2(i, j), ivec2(0), ivec2(uTD) - 1), 0) * .4; o = vec4(encre(s), 1.); }';
   CH.bancs.traversees = {
+    partagee: true,
+    programmes: () => { const s = CH.systemes.jetstream; return [...CH.fils.programmes(), [VS, FS, 'feuille'], [VS_POSE, FS_POSE, 'traversées : pose'], [null, FS_VERSE, 'traversées : compte'], [null, FS_CRETE, 'traversées : crête'],
+      [null, fsPas(s.glsl), 'traversées : ' + s.id], [null, FS_PLAT, 'feuille à plat'], [null, FS_LUEUR, 'feuille : lueur'], [VS_FEUILLE, FS_FEUILLE, 'feuille dans le volume'], [null, FS_IMAGE, 'feuille : image']]; },
     id: 'traversees', nom: 'Les traversées', phrase: 'une feuille garde la trace de chaque passage',
     creer(hote, ctx) {
       const P = N.partage(), gl = P.gl, cv = P.canvas, C = N.vgl(gl), hexLin = CH.fils.hexLin; P.prendre(hote);
@@ -238,7 +242,7 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
       const COUL = { retour: 0, sens: 1, unie: 2 };
       function monter() {
         PP = C.programme(null, FS_PLAT, 'feuille à plat'); PL = C.programme(null, FS_LUEUR, 'feuille : lueur'); PF = C.programme(VS_FEUILLE, FS_FEUILLE, 'feuille dans le volume');
-        PI = C.programme(null, PREC + TIRE + 'in vec2 vUv; out vec4 o; void main(){ ivec2 g = ivec2(gl_FragCoord.xy); vec4 s = vec4(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) s += texelFetch(uD, clamp(g + ivec2(i, j), ivec2(0), ivec2(uTD) - 1), 0) * .4; o = vec4(encre(s), 1.); }', 'feuille : image'); vao = gl.createVertexArray(); lueur = image = lum = null;
+        PI = C.programme(null, FS_IMAGE, 'feuille : image'); vao = gl.createVertexArray(); lueur = image = lum = null;
       }
       monter();
       const noter = (s, u, r) => { total++; if (r > 0 && r < 1e5) { rN++; rS += r; rS2 += r * r; } vifs.push(s, u, t); };

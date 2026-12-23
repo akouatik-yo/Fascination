@@ -252,5 +252,6 @@ void main(){ vec4 s = texture(uD, vUv); float t = log(1. + s.x * uN * uExpo) / l
     };
     return I;
   }
-  CH.bancs.dentelle = { id: 'dentelle', nom: 'La dentelle des points', phrase: 'Une règle d’une ligne, répétée des millions de fois.', creer };
+  CH.bancs.dentelle = {
+    programmes: () => [['saut', null, FS_SAUT], ['point', VS_POINT, FS_POINT], ['verser', null, FS_VERSER], ['tirage', null, FS_TIRAGE], ['lueur', null, FS_LUEUR]].map(([n, v, f]) => [v, f, 'dentelle ' + n]).concat(CH.noyau.tirages()), id: 'dentelle', nom: 'La dentelle des points', phrase: 'Une règle d’une ligne, répétée des millions de fois.', creer };
 })(window.CH);

@@ -142,6 +142,7 @@ void main(){
 }`;
 
   CH.vase = {
+    programmes: () => [[null, FS_COPIE, 'vase-copie'], [null, FS, 'vase']],
     largeur: LARGE, hauteur: HAUT, profil, Y0, Y1,
     styles: { email: 0, marin: 1, soie: 2, velours: 3 },           // le choix « Matière » du tailleur donne le décor
     /* la règle : des taches en haut du vase, des rayures en bas */

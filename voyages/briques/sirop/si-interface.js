@@ -129,8 +129,9 @@
       E.feuille('Les quatre cuves', boite);
     }
 
+    const prets = {}; let voulu = 'lettre';
     function creerBanc(id) {
-      const hote = el('div', 'si-hote'); scene.appendChild(hote);
+      const hote = (prets[id] && prets[id].hote) || el('div', 'si-hote'); delete prets[id]; scene.appendChild(hote);
       const v = { hote, inst: null };
       vivants[id] = v;
       const ctx = N.creerCtx({
@@ -156,6 +157,7 @@
     function ouvrir(id, o) {
       if (!bancs[id]) return null;
       bulle.hidden = true;
+      voulu = id;
       if (id === courant) return actuel();
       const avant = actuel();
       /* fondu (spectacle) : l'ancienne image reste à l'écran, figée, le temps que la nouvelle apparaisse dessous */
@@ -168,10 +170,37 @@
     }
     /* au premier passage une cuve met un moment à se remplir : on le dit avant de bloquer */
     function ouvrirDoux(id) {
+      voulu = id;
       if (vivants[id] || !bancs[id] || bancs[id].bouchon) return ouvrir(id);
-      E.toast('La cuve se remplit…', 1800);
-      requestAnimationFrame(() => setTimeout(() => ouvrir(id), 30));
+      if (!bancs[id].programmes) { E.toast('La cuve se remplit…', 1800); requestAnimationFrame(() => setTimeout(() => ouvrir(id), 30)); return null; }
+      const p = preparation(id, true);
+      if (p.fini) return ouvrir(id);
+      if (courant) E.toast('La cuve se remplit…', 1800);
+      p.promesse.then(() => { if (voulu === id) { ouvrir(id); preparerVoisins(); } });
       return null;
+    }
+    /* les programmes d'une cuve compilés d'avance (VGL.preparer) : la précédente reste vivante, les voisines au repos */
+    function preparation(id, urgent) {
+      const def = bancs[id]; let p = prets[id];
+      if (p) { if (urgent && p.w) p.w.presser(); return p; }
+      p = prets[id] = { hote: el('div', 'si-hote'), w: null, fini: true, promesse: Promise.resolve() };
+      try {
+        const c = document.createElement('canvas'), gl = window.VGL && window.VGL.preparer && c.getContext('webgl2', def.toile);
+        if (gl) {
+          p.hote.toilePrete = c; p.fini = false;
+          p.w = window.VGL.preparer(gl, def.programmes(), { urgent, calme: () => !document.hidden && !spectacle() });
+          p.promesse = p.w.promesse.then(() => window.VGL.apres(gl, 1500)).then(() => { p.fini = true; });
+        }
+      } catch (e) { console.warn(e); p.fini = true; }
+      return p;
+    }
+    let repos = 0;
+    function preparerVoisins() {
+      clearTimeout(repos);
+      repos = setTimeout(() => {
+        const suite = [dernierCuve, 'deux-lettres', 'lettre'].find((x) => bancs[x] && bancs[x].programmes && !vivants[x] && !prets[x]);
+        if (suite) preparation(suite, false).promesse.then(preparerVoisins);
+      }, 2500);
     }
     /* la presse reçoit le banc en cours : son champ, son titre, son état ; `vivre` le fait avancer hors de vue */
     function sourceDe(id) {
@@ -242,7 +271,7 @@
     if (SI.son) son = SI.son.creer(app);
     window.addEventListener('resize', tailler);
     document.body.dataset.lumiere = lumiere;
-    ouvrir('lettre');
+    ouvrirDoux('lettre');
     let prec = 0;
     function boucle(t) {
       requestAnimationFrame(boucle);
@@ -250,12 +279,12 @@
       if (document.hidden) return;
       if (spectacle()) { try { SI.spectacle.image(); } catch (e) { console.warn(e); } return; }
       if (endormi) return;
-      const a = actuel();
+      const a = actuel(); if (!a) return;
       try { a.inst.image(t / 1000, dt); } catch (e) { console.warn(e); }
       majPause();
     }
     requestAnimationFrame(boucle);
-    window.__si = { app, get instance() { return actuel().inst; } };
+    window.__si = { app, get instance() { return actuel() && actuel().inst; } };
     return app;
   };
 })(window.SI);

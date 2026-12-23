@@ -87,5 +87,5 @@
     });
     return inst;
   }
-  SI.bancs.rivieres = { id: 'rivieres', nom: 'Les deux rivières', phrase: 'Deux courants glissent l’un sur l’autre : leur frontière s’enroule.', creer };
+  SI.bancs.rivieres = { programmes: () => SI.bassin.programmes(false), toile: { alpha: false, antialias: false, depth: false, premultipliedAlpha: true, preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, id: 'rivieres', nom: 'Les deux rivières', phrase: 'Deux courants glissent l’un sur l’autre : leur frontière s’enroule.', creer };
 })(window.SI);

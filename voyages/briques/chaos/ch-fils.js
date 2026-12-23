@@ -450,6 +450,8 @@ void main(){
     return F;
   }
   /* photo : le même dessin, à la largeur voulue, sans interface */
+  /* ce que les fils compilent (mêmes textes), pour le préparer sans attendre */
+  FI.programmes = () => [[VS, FS, 'fils'], [VS_TETE, FS_TETE, 'lanternes'], [null, FS_FIN, 'tirage des fils'], [null, FS_COPIE, 'reprise'], [VS_LUMIERE, FS_LUMIERE, 'lumière des fils'], ...CH.noyau.tirages()];
   FI.photo = function (canvas, F, large, L, H, dessiner, camera, remettre) {
     const k = Math.min((large || 2048) / L, 3200 / Math.max(L, H)), w = Math.round(L * k), h = Math.round(H * k);      // largeur voulue, grand côté borné à 3200
     canvas.width = w; canvas.height = h; F.taille(w, h); dessiner(camera());

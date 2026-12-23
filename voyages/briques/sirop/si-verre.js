@@ -408,5 +408,6 @@ void main(){
     return v;
   }
 
-  SI.verre = { creer, Z, ZA, RK, rouleaux };
+  const programmes = () => [[null, FS_FIXE, 'verre'], [VS_OBJ, FS_OBJ, 'objets', ['aP', 'aN', 'aM']], [null, FS_OMBRE, 'ombre']];
+  SI.verre = { programmes, creer, Z, ZA, RK, rouleaux };
 })(window.SI);

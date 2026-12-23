@@ -68,6 +68,7 @@ void main(){
   const VS_GOUTTE = TETE + 'layout(location=0) in vec4 aG; uniform float uTaille; uniform float uGros; out float vA, vF; void main(){ gl_Position = vec4(aG.xy, 0., 1.); vA = aG.z; vF = aG.w; gl_PointSize = clamp(uGros * uTaille * (vF > 1.5 ? 2.4 : 1.), 3., 64.); }';
   const FS_GOUTTE = TETE + 'in float vA, vF; uniform vec3 uCoul; out vec4 o; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard; float a = 1. - vA, k = (r - vA * .92) * 9.; o = vec4((exp(-r * r * 26.) * a * a * 1.1 + exp(-k * k) * a * a * .30 * (1. - r) + exp(-r * r * 5.) * a * a * .16 * (1. - r)) * uCoul * min(vF, 2.), 1.); }';
 
+  const programmesNappe = () => [[VS, FS, 'nappe'], [null, FS_RELIEF, 'relief'], [VS_GOUTTE, FS_GOUTTE, 'gouttes']];
   CH.nappe = function (gl) {
     const C = CH.noyau.vgl(gl); let P, PR, PG, vao, vaoG, buf, lum, gou, vide, rel = new Map(), tuiles = new Map();
     const TL = 96, TG = 512; let cap = 0;
@@ -140,4 +141,5 @@ void main(){
     };
     return N;
   };
+  CH.nappe.programmes = programmesNappe;
 })(window.CH);

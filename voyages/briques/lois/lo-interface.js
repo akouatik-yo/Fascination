@@ -461,8 +461,10 @@
       E.feuille('Plus', boite);
     }
 
+    let toilePrete = null;
     function creerBanc(id) {
       const hote = el('div', 'lo-hote'); hote.hidden = true; scene.appendChild(hote);
+      if (id === 'menagerie' && toilePrete) { hote.toilePrete = toilePrete; toilePrete = null; }
       const v = { hote, inst: null, histo: null, dessin: false, veille: { quand: 0, noirs: 0, erreurs: 0, secours: null, averti: false } };
       vivants[id] = v;
       const ctx = N.creerCtx({
@@ -601,7 +603,9 @@
     if (window.QUALITE) juge = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-lois', surChange(n, i) { autoNiveau = n; autoEchelle = i.echelle; appliquerQualite(); } });
     if (juge) { autoNiveau = juge.niveau; autoEchelle = juge.echelle; }
 
-    ouvrir('menagerie');
+    /* le premier monde s'ouvre quand ses programmes sont compilés (VGL.preparer) : la page reste vivante pendant ce temps */
+    const lancer = () => {
+    if (!courant) ouvrir('menagerie');
     appliquerQualite();
     /* à l'ouverture : le monde seul, et une poignée discrète. Le premier toucher réveille l'interface. */
     E.racine.classList.add('repos');
@@ -631,6 +635,14 @@
       ouvrir, copier, couvercle: C, ecrin: E, app, son, dessiner,
       get banc() { return courant; }, get instance() { return actuel().inst; }, get historique() { return actuel().histo; }
     };
-    return window.__lo;
+    };
+    let w = null, gl = null;
+    try {
+      const c = document.createElement('canvas');
+      gl = window.VGL && window.VGL.preparer && c.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
+      if (gl) { toilePrete = c; w = window.VGL.preparer(gl, [...LO.programmesLenia(), ...LO.matieres.lenia.programmes()], { urgent: true }); }
+    } catch (e) { console.warn(e); }
+    if (w) w.promesse.then(() => window.VGL.apres(gl, 1500)).then(lancer); else lancer();
+    return app;
   };
 })(window.LO);

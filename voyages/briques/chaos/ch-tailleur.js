@@ -57,6 +57,7 @@ void main(){
 }`;
 
   CH.grayscott = {
+    programmes: () => [[null, FS_PAS, 'gs-pas'], [null, FS_TRAIT, 'gs-trait'], [null, FS_GREFFE, 'gs-greffe']],
     creer(gl, o) {
       o = o || {};
       const l = o.l || 320, h = o.h || 320, loi = Object.assign({ f: 0.0545, k: 0.062, Du: 1, Dv: 0.5 }, o.loi);
@@ -193,6 +194,7 @@ void main(){
   const TUILE = 48;
 
   CH.bancs.tailleur = {
+    partagee: true, programmes: () => [...CH.grayscott.programmes(), ...CH.matieres.etoffe.programmes()],
     id: 'tailleur', nom: 'Le tailleur', phrase: 'deux substances brodent seules une étoffe',
     creer(hote, ctx) {
       const P = N.partage(), gl = P.gl, cv = P.canvas, R = CH.matieres.etoffe.creer(gl);

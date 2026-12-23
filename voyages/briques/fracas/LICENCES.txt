@@ -1,0 +1,6 @@
+Fracas : licences des briques ajoutées
+
+vendor/rapier3d.js
+  Rapier 3D 0.19.3 (paquet @dimforge/rapier3d-compat), moteur physique.
+  Droits : Dimforge EURL. Licence Apache-2.0, texte entier : vendor/RAPIER-LICENSE.txt
+  Seul changement : enveloppe en script classique, une globale RAPIER.

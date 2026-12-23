@@ -1,0 +1,401 @@
+/* Fracas — fc-jeu.js : la boucle à pas fixe, le niveau courant, l'annulation, les étoiles, le carnet, l'habillage.
+ *  FC.jeu.demarrer()  ; pour les essais : FC.jeu.{ m, s, M, charger(i|id), tirer(reglages), annuler(), etat() } */
+(function (g) {
+  'use strict';
+  const FC = (g.FC = g.FC || {});
+  const PAS = 1 / 60, CLE = 'voyages.fracas.';
+  const borne = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const lire = (k, d) => { try { const v = localStorage.getItem(CLE + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const garder = (k, v) => { try { localStorage.setItem(CLE + k, JSON.stringify(v)); } catch (e) { /* mémoire fermée : on joue quand même */ } };
+  const el = (balise, classe, texte, parent) => { const e = document.createElement(balise); if (classe) e.className = classe; if (texte != null) e.textContent = texte; if (parent) parent.appendChild(e); return e; };
+  const hasard = (l) => l[(Math.random() * l.length) | 0];
+
+  const RATES = ['Le canon fait semblant de n’avoir rien vu.', 'C’était presque ça. Presque, vu de très loin.', 'Plus une seule boule. Le décor, lui, va très bien.', 'Belle tentative. Surtout le bruit.', 'Le nain de jardin note quelque chose dans son carnet.', 'Techniquement, tu as touché quelque chose.', 'Les boules sont parties. La dignité avec.'];
+  const GAGNES = ['Personne n’a compris comment. Même pas toi.', 'Propre. Enfin, façon de parler.', 'Le canon bombe le torse.', 'On efface les traces et on dit que c’était prévu.', 'Magnifique désastre.'];
+  const BULLES = { curieux: ['Hmm ?', 'Qu’est-ce que c’est ?'], peur: ['Oh non.', 'Pas par ici !', 'Je le sens mal.'], trempe: ['Merci pour la douche.', 'Je suis trempé !'], brule: ['Aïe aïe aïe !', 'Ça chauffe !'], gele: ['Brrrr.', 'J’ai le bec gelé.'], electrise: ['Bzzz ?!', 'Ça picote !'], content: ['Bravo !', 'Encore !', 'Splendide !'], sonne: ['Qui a fait ça ?', 'Je vois des étoiles.'], vexe: ['Très drôle.', 'C’est petit.'] };
+
+  const J = (FC.jeu = { m: null, s: null, M: null, C: null, niveau: null, index: 0 });
+  let racine, toile, ui = {}, pile = [], fin = null, ralenti = false, acc = 0, avant = 0, temps = 0, bulle = null, derniereBulle = 0, dernierTir = -1e9, calmeDepuis = 0, finDepuis = 0, pause = false, vuMonde = 0, gagneVu = false;
+  const progres = Object.assign({ etoiles: {}, courant: null }, lire('progression', {}));
+
+  const niveaux = () => (FC.niveaux || []);
+  const nbEtoiles = (e) => (typeof e === 'number' ? e : Array.isArray(e) ? e.filter(Boolean).length : e && typeof e === 'object' ? e.n || 0 : 0);
+  const total = (st) => Object.values(st || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
+
+  /* ───── l'habillage ───── */
+  function bouton(parent, classe, titre, html, f) {
+    const b = el('button', 'fc-btn ' + classe, null, parent); b.type = 'button'; b.title = titre; b.setAttribute('aria-label', titre); b.innerHTML = html;
+    b.addEventListener('click', (e) => { e.preventDefault(); allumerSon(); f(b); });
+    return b;
+  }
+  const ICONES = {
+    niveaux: '<svg viewBox="0 0 24 24"><path d="M3 4h7v7H3zM14 4h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>',
+    carnet: '<svg viewBox="0 0 24 24"><path d="M5 3h13a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM5 19a2 2 0 0 1 2-2h13M9 7h7M9 11h5" fill="none" stroke-width="2.2"/></svg>',
+    son: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path d="M16 8c2 2 2 6 0 8M19 5c4 4 4 10 0 14" fill="none" stroke-width="2.2"/></svg>',
+    coupe: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke-width="2.4"/></svg>',
+    refaire: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.5-5.4M17 2v5h-5" fill="none" stroke-width="2.6"/></svg>',
+  };
+  function habiller() {
+    const u = el('div', 'fc-ui', null, racine);
+    const titre = el('div', 'fc-titre', null, u);
+    const l1 = el('div', 'fc-titre-ligne', null, titre);
+    ui.num = el('b', null, '01', l1); ui.nom = el('span', null, '', l1);
+    ui.phrase = el('small', null, '', titre);
+    ui.buts = el('ul', 'fc-buts', null, u);
+    const barre = el('div', 'fc-barre', null, u); ui.barre = barre;
+    bouton(barre, 'fc-b-niveaux', 'Les niveaux', ICONES.niveaux, choisirNiveau);
+    bouton(barre, 'fc-b-carnet', 'Le carnet', ICONES.carnet, () => J.C.ouvrir());
+    ui.son = bouton(barre, 'fc-b-son', 'Le son', ICONES.son, () => { const v = !FC.son.voulu(); FC.son.allumer(v); garder('son', v); ui.son.innerHTML = v ? ICONES.son : ICONES.coupe; });
+    bouton(barre, 'fc-b-refaire', 'Recommencer', ICONES.refaire, () => charger(J.index));
+    ui.message = el('div', 'fc-message', null, u);
+    ui.u = u;
+    const portrait = el('div', 'fc-portrait', null, racine); el('div', 'fc-tourne', '⟲', portrait); el('p', null, 'Tourne l’écran : le canon a besoin de place.', portrait);
+  }
+  let messageT = 0;
+  function dire(texte, duree) { ui.message.textContent = texte; ui.message.classList.add('fc-vu'); clearTimeout(messageT); messageT = setTimeout(() => ui.message.classList.remove('fc-vu'), duree || 2600); }
+
+  let butsCle = '';
+  function majButs() {
+    const b = J.m && J.m.but; if (!b) return;
+    const liste = b.liste && b.liste.length ? b.liste : [{ texte: b.texte, fait: b.gagne, progres: b.total ? b.fait / b.total : 0 }];
+    const cle = liste.map((x) => x.texte + (x.fait === true || x.fait === 1 ? '1' : '0') + Math.round((x.progres || 0) * 10)).join('|');
+    if (cle === butsCle) return; butsCle = cle;
+    ui.buts.textContent = '';
+    for (const x of liste) {
+      if (!x.texte) continue;
+      const li = el('li', x.fait === true || x.fait === 1 ? 'fc-fait' : null, null, ui.buts);
+      el('i', null, x.fait === true || x.fait === 1 ? '✔' : '', li); el('span', null, x.texte, li);
+    }
+  }
+
+  function choisirNiveau() {
+    if (ui.choix) return;
+    const v = el('div', 'fc-voile', null, racine); ui.choix = v;
+    const b = el('div', 'fc-livre', null, v);
+    const t = el('header', null, null, b); el('h2', null, 'Les niveaux', t);
+    el('span', null, Object.values(progres.etoiles).reduce((a, x) => a + x, 0) + ' ★', t);
+    const x = el('button', 'fc-btn', '✕', t); x.setAttribute('aria-label', 'Fermer');
+    const fermer = () => { v.remove(); ui.choix = null; };
+    x.onclick = fermer; v.addEventListener('pointerdown', (e) => { if (e.target === v) fermer(); });
+    const gr = el('div', 'fc-niveaux', null, b);
+    niveaux().forEach((n, i) => {
+      const c = el('button', 'fc-carte' + (i === J.index ? ' fc-ici' : ''), null, gr); c.type = 'button';
+      el('b', null, String(i + 1).padStart(2, '0'), c); el('span', null, n.nom || n.id, c);
+      el('em', null, '★★★'.slice(0, progres.etoiles[n.id] || 0) + '☆☆☆'.slice(0, 3 - (progres.etoiles[n.id] || 0)), c);
+      c.onclick = () => { fermer(); charger(i); };
+    });
+  }
+
+  /* ───── la fin d'un niveau ───── */
+  function textesEtoiles(n) {
+    return (n.etoiles || []).map((c) => c.texte || (c.tirs != null ? 'en ' + c.tirs + ' tir' + (c.tirs > 1 ? 's' : '') : c.intacts ? 'sans rien abîmer de précieux' : c.temps != null ? 'en moins de ' + c.temps + ' s' : c.sansFusion ? 'sans fusion' : c.decouvertes != null ? c.decouvertes + ' découvertes' : ''));
+  }
+  function fermerFin() { if (fin) { fin.remove(); fin = null; } }
+  function panneau(gagne) {
+    fermerFin();
+    const n = J.niveau;
+    fin = el('div', 'fc-fin ' + (gagne ? 'fc-gagne' : 'fc-rate'), null, racine);
+    el('h2', null, gagne ? 'GAGNÉ !' : 'RATÉ !', fin);
+    const rangee = el('div', 'fc-rangee', null, fin);
+    const actions = el('div', 'fc-actions', null, fin);
+    const act = (texte, classe, f) => { const b = el('button', 'fc-btn fc-large ' + classe, texte, actions); b.type = 'button'; b.onclick = () => { allumerSon(); f(); }; return b; };
+    if (gagne) {
+      const nb = borne(nbEtoiles(J.m.etoiles) || 1, 1, 3);
+      for (let i = 0; i < 3; i++) { const e = el('i', 'fc-etoile' + (i < nb ? ' fc-pleine' : ''), '★', rangee); e.style.animationDelay = 0.25 + i * 0.22 + 's'; }
+      const t = textesEtoiles(n).filter(Boolean);
+      el('p', 'fc-blague', n.bravo || hasard(GAGNES), fin);
+      if (t.length) el('p', 'fc-petit', 'Étoiles : ' + t.join(' · '), fin);
+      if (nb > (progres.etoiles[n.id] || 0)) { progres.etoiles[n.id] = nb; garder('progression', progres); }
+      act('↻ Rejouer', '', () => charger(J.index));
+      if (J.index + 1 < niveaux().length) act('Suivant ▶', 'fc-fort', () => charger(J.index + 1));
+      else act('Niveaux', 'fc-fort', () => { fermerFin(); choisirNiveau(); });
+      FC.son.commande('gagne');
+    } else {
+      rangee.remove();
+      el('p', 'fc-blague', blague(n, J.m.but), fin);
+      if (pile.length) act('↶ Annuler le dernier tir', 'fc-fort', annuler);
+      act('↻ Recommencer', pile.length ? '' : 'fc-fort', () => charger(J.index));
+      FC.son.commande('perdu');
+    }
+    const x = el('button', 'fc-btn fc-croix', '✕', fin); x.setAttribute('aria-label', 'Regarder encore'); x.onclick = fermerFin;
+  }
+
+  const RAISONS = { sec: 'Le poisson aurait aimé de l’eau. Juste un peu.', vu: 'Tante Odette a tout vu.', penche: 'Ça penche. Ça penche beaucoup trop.', casse: 'Il y avait marqué FRAGILE.', brule: 'Ça sent le roussi.', trempe: 'Trempé. Personne n’avait demandé.', gele: 'Surgelé, sans son accord.', renverse: 'Sens dessus dessous.', abime: 'Un peu cabossé. Beaucoup, même.', electrise: 'Décoiffé à vie.', tombe: 'Par-dessus bord.', temps: 'Trop tard. L’horloge ne plaisante pas.', bruit: 'Chut, on avait dit.' };
+  function blague(n, b) {
+    const r = b && b.raison;
+    if (n.echecs && r && n.echecs[r]) return hasard([].concat(n.echecs[r]));
+    // « plus de boules » ou une raison sans blague à elle : les blagues du niveau
+    const l = [].concat(n.echec || n.blague || n.blagues || []);
+    if (l.length) return hasard(l);
+    return (r && RAISONS[r]) || (typeof r === 'string' && r.includes(' ') ? r : hasard(RATES));
+  }
+
+  /* ───── les niveaux à minuteur : une horloge dans la scène ; les niveaux à bruit : des « Z » ───── */
+  let horloge = null, zz = null;
+  function preparerHorloge(n) {
+    const T = g.THREE;
+    if (horloge) { J.s.scene3D.remove(horloge.g); horloge = null; }
+    if (zz) { zz.remove(); zz = null; }
+    if (J.m.bruitSeuil != null || n.bruit || n.seuilBruit) { zz = el('div', 'fc-z', null, ui.u); for (let i = 0; i < 7; i++) el('i', null, 'Z', zz).style.fontSize = 70 + i * 9 + '%'; }
+    if (!n.minuteur || !T || !FC.encre) return;
+    const G = new T.Group(), ta = J.m.table || { z0: -4 };
+    const p = n.horloge || [-3.6, 4.6, ta.z0 + 0.3];
+    G.position.set(p[0], p[1], p[2]);
+    const corps = new T.Group(); G.add(corps);
+    const M = (geo, c, mat, x, y, z) => { const m = FC.maille(geo, { couleur: c, matiere: mat }, [x || 0, y || 0, z || 0]); corps.add(m); return m; };
+    const disque = FC.geo.cylindre(0.72, 0.22, 36, 0.04); const socle = M(disque, '#d8202c', 'lisse'); socle.rotation.x = Math.PI / 2;
+    M(FC.geo.tore(0.7, 0.07), '#e9b53c', 'metal', 0, 0, 0.11);
+    for (const s of [-1, 1]) { M(FC.geo.boule(0.24, 0.2, 0.18, 18), '#e9b53c', 'metal', s * 0.46, 0.68, 0); M(FC.geo.cylindre(0.05, 0.22, 10, 0.01), '#9fb0bf', 'metal', s * 0.4, 0.55, 0); M(FC.geo.boule(0.1, 0.14, 0.1, 10), '#25222c', 'lisse', s * 0.4, -0.72, 0); }
+    FC.encrer(corps);
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const tex = new T.CanvasTexture(c);
+    const mat = new T.ShaderMaterial({ uniforms: { map: { value: tex } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform sampler2D map; varying vec2 vU; void main(){ gl_FragColor = vec4(texture2D(map, vU).rgb, 1.0); }' });
+    mat.toneMapped = false;
+    const cadran = new T.Mesh(new T.CircleGeometry(0.63, 40), mat); cadran.position.z = 0.125; G.add(cadran);
+    J.s.scene3D.add(G);
+    horloge = { g: G, c, tex, total: n.minuteur, vu: -1 };
+  }
+  function majHorloge() {
+    if (zz) { const b = borne(J.m.bruit || 0, 0, 1), seuil = J.m.bruitSeuil || 0.82, k = Math.round(b * 7); [...zz.children].forEach((e, i) => { e.className = i < k ? (b > seuil * 0.8 ? 'fc-trop' : 'fc-allume') : ''; }); zz.style.top = (ui.buts.offsetTop + ui.buts.offsetHeight + 4) + 'px'; }
+    if (!horloge) return;
+    const reste = Math.max(0, J.m.minuteur != null ? J.m.minuteur : horloge.total - (J.m.temps || 0)), q = Math.round(reste * 4);
+    horloge.g.rotation.z = reste < 10 && reste > 0 && !pause ? Math.sin(temps * 38) * 0.06 : 0;
+    if (q === horloge.vu) return; horloge.vu = q;
+    const x = horloge.c.getContext('2d'), R = 128, part = reste / horloge.total;
+    x.fillStyle = '#fff3d0'; x.fillRect(0, 0, 256, 256);
+    x.fillStyle = reste < 10 ? '#ff7a5a' : '#f6cf63'; x.beginPath(); x.moveTo(R, R); x.arc(R, R, 112, -Math.PI / 2, -Math.PI / 2 + part * Math.PI * 2); x.closePath(); x.fill();
+    x.strokeStyle = '#241a22'; x.lineCap = 'round';
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; x.lineWidth = i % 3 ? 4 : 9; x.beginPath(); x.moveTo(R + Math.cos(a) * 118, R + Math.sin(a) * 118); x.lineTo(R + Math.cos(a) * (i % 3 ? 104 : 96), R + Math.sin(a) * (i % 3 ? 104 : 96)); x.stroke(); }
+    const a = -Math.PI / 2 + part * Math.PI * 2; x.lineWidth = 9; x.beginPath(); x.moveTo(R, R); x.lineTo(R + Math.cos(a) * 96, R + Math.sin(a) * 96); x.stroke();
+    x.font = '76px "Bangers","Arial Black",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.strokeStyle = '#fff3d0'; x.strokeText(Math.ceil(reste), R, R + 52); x.fillStyle = '#241a22'; x.fillText(Math.ceil(reste), R, R + 52);
+    horloge.tex.needsUpdate = true;
+  }
+
+  // un mélange est-il utile ici ? (pour faire clignoter les berceaux tant qu'on n'a jamais fondu)
+  const melangeUtile = (n) => !!(n.indiceFusion || n.fusionUtile || (n.solutions || []).some((so) => (so.tirs || []).some((t) => String(t.munition).includes('+'))));
+
+  /* le cadrage : tout ce qui est posé tient entre le titre, le pupitre et le rail (sauf si le niveau donne sa `vue`) */
+  function cadrer(n) {
+    if (!J.s.camera) return;
+    let x0 = -2.5, x1 = 2.5, y1 = 3.2;
+    for (const o of J.m.objets) {
+      if (o.debris || o.projectile || Math.abs(o.x) > 7) continue;
+      const ex = o.ex || (o.taille ? o.taille[0] / 2 : .4), ey = o.ey || (o.taille ? o.taille[1] / 2 : .4);
+      x0 = Math.min(x0, o.x - ex); x1 = Math.max(x1, o.x + ex); y1 = Math.max(y1, o.y + ey);
+    }
+    // jamais plus près que le cadrage ordinaire : le canon et son rail doivent rester dans l'image
+    const h = borne(y1 + 0.45, 5, 9), v = { x: borne((x0 + x1) / 2, -1.5, 1.5), y: h / 2 - 0.2, z: 0, l: borne(x1 - x0 + 0.5, 9.4, 14), h, coupe: true };
+    J.s.camera(Object.assign(v, n.vue || {}));
+  }
+
+  /* ───── le niveau ───── */
+  function charger(quoi) {
+    const L = niveaux(); if (!L.length) return false;
+    let i = typeof quoi === 'number' ? quoi : L.findIndex((n) => n.id === quoi);
+    if (i < 0 || i >= L.length) i = 0;
+    const n = L[i];
+    fermerFin(); pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
+    if (J.m && J.m.liberer) J.m.liberer();
+    J.index = i; J.niveau = n; progres.courant = n.id; garder('progression', progres);
+    J.m = FC.monde(n, n.graine || 1);
+    J.m.strict = true;
+    J.s.monde(J.m, n);
+    cadrer(n);
+    J.M.niveau(n, J.m);
+    majStock(true);
+    ui.num.textContent = String(i + 1).padStart(2, '0'); ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
+    J.M.annulable(false); J.M.pret(true);
+    J.M.indiceCreuset(!!n.creuset || (melangeUtile(n) && !lire('fondu', false)));
+    preparerHorloge(n);
+    traiter(); majButs(); majHorloge();
+    FC.son.taire();
+    return true;
+  }
+  // le moteur tient le stock ; la machine le montre
+  function majStock(neuf) {
+    const st = J.m.stock || (J.m.stock = Object.assign({}, J.niveau.munitions));
+    const ordre = Object.keys(J.niveau.munitions || {}).concat(Object.keys(st)).filter((x, i, l) => l.indexOf(x) === i);
+    J.M.stock(st, ordre.filter((id) => (J.niveau.munitions || {})[id] != null || st[id] > 0));
+    if (neuf || !(st[J.M.charge] > 0)) {
+      const id = ordre.find((x) => st[x] > 0);
+      if (id) J.M.charger(id); else J.M.charger(null);
+    }
+  }
+  const instantane = () => ({ photo: J.m.photo ? J.m.photo() : null, stock: Object.assign({}, J.m.stock), charge: J.M.charge });
+  function empiler(p) { if (!p.photo) return; pile.push(p); if (pile.length > 12) pile.shift(); J.M.annulable(true); }
+
+  function tirer(r) {
+    if (!J.m || !J.M.charge && !(r && r.munition)) return false;
+    const ordreTir = Object.assign({ munition: J.M.charge }, J.M.valeurs, r);
+    if (!(J.m.stock[ordreTir.munition] > 0) && !String(ordreTir.munition).includes('+')) { dire('Plus une seule de celles-là.'); FC.son.commande('non'); return false; }
+    const p = instantane();
+    const o = J.m.tirer(ordreTir);
+    if (o === null) { FC.son.commande('non'); return false; }
+    empiler(p);
+    fermerFin(); finDepuis = 0; calmeDepuis = 0; dernierTir = temps; enFin = null;
+    J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35;
+    traiter(); majStock(false);
+    return true;
+  }
+  let rearmer = 0, enFin = null;
+  function annuler() {
+    const p = pile.pop(); if (!p) return false;
+    fermerFin(); J.m.restaurer(p.photo);
+    const st = J.m.stock; for (const k of Object.keys(st)) if (p.stock[k] == null) delete st[k]; Object.assign(st, p.stock);
+    if (J.m.evenements) J.m.evenements.length = 0;
+    if (J.s.effets && J.s.effets.vider) J.s.effets.vider();
+    finDepuis = 0; calmeDepuis = 0; dernierTir = -1e9; enFin = null; gagneVu = false; butsCle = '';
+    majStock(false); if (p.charge && st[p.charge] > 0) J.M.charger(p.charge);
+    J.M.annulable(pile.length > 0); J.M.pret(true);
+    if (horloge) horloge.vu = -1;
+    majButs(); majHorloge(); dire('Hop. Comme si de rien n’était.', 1600);
+    return true;
+  }
+  function fusionner(a, b) {
+    const p = instantane();
+    const id = J.m.fusionner ? J.m.fusionner(a, b) : null;
+    if (!id) {
+      const pourquoi = (FC.fusionRatee && FC.fusionRatee(a, b)) || 'Elles refusent de se mélanger. Reprends-les.';
+      dire(pourquoi, 4200); FC.son.commande('rate'); majStock(false); return false;
+    }
+    empiler(p);
+    FC.son.commande('fusion'); majStock(false); J.M.charger(id); majStock(false);
+    garder('fondu', true); J.M.indiceCreuset(false);
+    const mu = FC.munitions && FC.munitions[id];
+    if (mu) { dire(mu.nom + ' ! ' + (mu.effet || ''), 4200); J.C.recette(id); }
+    return true;
+  }
+
+  /* ───── les évènements du monde ───── */
+  function traiter() {
+    const m = J.m, ev = m.evenements; if (!ev || !ev.length) return;
+    for (const e of ev) {
+      J.s.evenement(e);
+      FC.son.evenement(e, m);
+      if (e.type === 'tic' && e.reste <= 10) FC.son.commande('cran', { nom: 'tic', v: 0 });
+      if (e.type === 'decouverte') { if (J.C.decouvre(e.regle || e.id)) FC.son.commande('page'); }
+      else if (e.type === 'humeur') parler(e);
+    }
+    ev.length = 0;
+  }
+  function parler(e) {
+    const l = BULLES[e.humeur]; if (!l || temps - derniereBulle < 2.6 || !J.s.ecran) return;
+    const o = J.m.objets.find((x) => x.id === e.id); if (!o) return;
+    derniereBulle = temps;
+    if (bulle) bulle.e.remove();
+    bulle = { e: el('div', 'fc-bulle', hasard(l), ui.u), id: e.id, fin: temps + 2.2 };
+    placerBulle();
+  }
+  function placerBulle() {
+    if (!bulle) return;
+    const o = J.m.objets.find((x) => x.id === bulle.id);
+    if (!o || temps > bulle.fin) { bulle.e.remove(); bulle = null; return; }
+    const p = J.s.ecran(o.x, o.y + ((o.taille && o.taille[1]) || 0.8) / 2 + 0.25, o.z);
+    bulle.e.style.transform = 'translate(' + Math.round(borne(p.x, 90, innerWidth - 90)) + 'px,' + Math.round(borne(p.y, 90, innerHeight - 40)) + 'px) translate(-30%,-100%)';
+  }
+
+  function juger() {
+    const m = J.m, b = m.but; if (!b || enFin) return;
+    if (b.gagne) {
+      if (!gagneVu) { gagneVu = true; finDepuis = temps; }
+      if (temps - finDepuis > 3.6 || (temps - finDepuis > 1.5 && m.calme)) { enFin = 'gagne'; panneau(true); }
+      return;
+    }
+    const plusRien = total(m.stock) === 0 && m.tirs > 0;
+    if (b.rate || plusRien) {
+      if (!finDepuis) finDepuis = temps;
+      if (m.calme) { if (!calmeDepuis) calmeDepuis = temps; } else calmeDepuis = 0;
+      // on laisse les chaînes aller au bout : le calme, ou quatorze secondes
+      if ((calmeDepuis && temps - calmeDepuis > 1) || temps - finDepuis > 14 || (b.rate && !plusRien && temps - finDepuis > 3)) { enFin = 'rate'; panneau(false); }
+    } else { finDepuis = 0; calmeDepuis = 0; }
+  }
+
+  /* ───── la boucle ───── */
+  function boucle(t) {
+    requestAnimationFrame(boucle);
+    const dt = Math.min(0.25, Math.max(0, (t - avant) / 1000)); avant = t;
+    if (!J.m || document.hidden) return;
+    // à minuteur : tant qu'on tient une commande, le monde avance au quart (l'horloge aussi)
+    const vit = pause ? 0 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
+    acc += dt * vit; temps += dt;
+    const t0 = performance.now();
+    let n = 0;
+    while (acc >= PAS && n < 16) {
+      J.m.pas(); acc -= PAS; n++;
+      traiter();
+      if (performance.now() - t0 > 24) break;
+    }
+    if (acc > PAS * 2) acc = PAS * 2;          // trop lent : le temps du jeu ralentit plutôt que de s'emballer
+    if (rearmer && temps >= rearmer) { rearmer = 0; J.M.pret(true); }
+    let fait = false;
+    J.s.avantRendu = () => { fait = true; J.M.maj(dt * (ralenti ? 0.35 : 1), temps); };
+    J.s.dessiner(borne(acc / PAS, 0, 1), dt * vit);
+    if (!fait) J.M.maj(dt * (ralenti ? 0.35 : 1), temps);
+    FC.son.image(J.m, dt);
+    placerBulle();
+    majHorloge();
+    if ((vuMonde += dt) > 0.15) { vuMonde = 0; majButs(); juger(); }
+  }
+
+  let sonAllume = false;
+  function allumerSon() { if (sonAllume) return; sonAllume = true; FC.son.allumer(lire('son', true)); }
+  function tailler() {
+    const l = innerWidth, h = innerHeight;
+    if (!J.s) return;
+    J.s.taille(l, h);
+    J.M.taille(l, h);
+    const m = J.M.marges();
+    ui.u.style.setProperty('--pupitre', m.droite + 'px');
+  }
+
+  const souffler = () => new Promise((f) => setTimeout(f, 0));
+  J.demarrer = async function () {
+    racine = document.body;
+    const prep = (fait) => { g.VOYAGES_PREPARE = fait == null ? null : { scene: 'fracas', fait, total: 4 }; };
+    prep(0);
+    toile = document.getElementById('fc-toile') || el('canvas', null, null, racine); toile.id = 'fc-toile';
+    habiller();
+    const attente = el('div', 'fc-attente', 'On huile le canon…', racine);
+    ui.son.innerHTML = lire('son', true) ? ICONES.son : ICONES.coupe;
+    J.C = FC.carnet(racine, { connues: lire('carnet', []), surChange: (l) => garder('carnet', l) });
+    try {
+      if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('32px Bangers'), document.fonts.load('20px "Lilita One"')]), new Promise((f) => setTimeout(f, 1500))]);
+      if (FC.pret) await FC.pret;
+      prep(1); await souffler();
+      J.s = FC.scene(toile);
+      J.M = FC.machine(J.s);
+      J.M.brancher(toile);
+      J.M.surSon = (n, p) => FC.son.commande(n, p);
+      J.M.surTir = (r) => tirer(r);
+      J.M.surAnnuler = annuler;
+      J.M.surChoisir = () => {};
+      J.M.surFusion = fusionner;
+      J.M.surRalenti = (b) => { ralenti = b; dire(b ? 'Tortue : tout au ralenti.' : 'Lièvre : à vitesse normale.', 1400); };
+      tailler();
+      prep(2); await souffler();
+      const voulu = location.hash.slice(1);
+      if (!charger(voulu || progres.courant || 0)) throw new Error('aucun niveau');
+      tailler();
+      prep(3); await souffler();
+      // une image pour que la machine soit posée avant de compiler
+      J.M.maj(0, 0); J.s.dessiner(1, 0); J.M.maj(0, 0);
+      if (J.s.preparer) await Promise.race([J.s.preparer(), new Promise((f) => setTimeout(f, 6000))]);
+    } catch (e) {
+      console.error(e); attente.textContent = 'Le canon s’est coincé : ' + (e && e.message); prep(null); return;
+    }
+    attente.remove(); prep(null);
+    addEventListener('resize', () => { tailler(); });
+    addEventListener('pointerdown', allumerSon, { capture: true, once: true });
+    addEventListener('keydown', allumerSon, { once: true });
+    // toucher la scène pendant le vol : la grappe se sépare
+    toile.addEventListener('pointerup', (e) => { if (J.m && J.m.eclater && temps - dernierTir < 3 && e.clientX < innerWidth - J.M.marges().droite) J.m.eclater(); });
+    document.addEventListener('visibilitychange', () => { avant = performance.now(); });
+    avant = performance.now(); requestAnimationFrame(boucle);
+    J.pret = true;
+  };
+  J.charger = charger; J.tirer = tirer; J.annuler = annuler; J.fusionner = fusionner;
+  J.pause = (b) => { pause = b; };
+  J.etat = () => ({ niveau: J.niveau && J.niveau.id, tirs: J.m && J.m.tirs, stock: J.m && Object.assign({}, J.m.stock), but: J.m && J.m.but, fin: enFin, pile: pile.length, valeurs: J.M && Object.assign({}, J.M.valeurs), charge: J.M && J.M.charge, scene: J.s && J.s.mesures });
+  // avancer le monde sans dessiner (essais)
+  J.avancer = (s) => { const n = Math.round(s / PAS); for (let i = 0; i < n; i++) { J.m.pas(); traiter(); } temps += s; majButs(); juger(); return J.etat(); };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,61 @@
+/* Fracas · les objets propres aux quinze niveaux (même forme que FC.types de fc-matieres.js). Sans DOM. */
+(function () {
+  'use strict';
+  var FC = globalThis.FC = globalThis.FC || {}, T = FC.types;
+  function B(x, y, z, l, h, p) { return { f: 'boite', x: x, y: y, z: z, t: [l, h, p] }; }
+  function type(id, nom, matiere, forme, taille, plus) { var t = { nom: nom, matiere: matiere, forme: forme, taille: taille }; for (var k in plus || {}) t[k] = plus[k]; T[id] = t; }
+  FC.niveaux = FC.niveaux || [];
+  /* 3 · L'aquarium de tante Odette */
+  /* une planche cirée (au fond) et sa gouttière (devant) ; la gouttière est percée près du bout droit : l'eau tombe là */
+  type('etagere-ciree', 'étagère cirée à gouttière', 'bois', 'compose', [7, .3, 2.2], { frottement: .15, solidite: 400, masse: 5, etanche: true, feutre: true, gouttiere: { x0: .31, x1: .436 },
+    parts: [B(0, -.3, -.25, 1, .4, .5), B(-.095, -.3, .25, .81, .4, .5), B(-.025, .05, .485, .95, .9, .03), B(.443, .05, .25, .014, .9, .5), B(0, 0, -.49, 1, .6, .02), B(-.095, .05, 0, .81, .55, .02)] });
+  type('carton-vaisselle', 'carton « FRAGILE »', 'carton', 'boite', [1.1, 1.3, 1.1], { masse: 4, dedans: { type: 'pile-assiettes', vie: 1, solidite: 9 } });
+  type('aquarium-odette', 'aquarium', 'verre', 'bac', [2.4, 1.15, .95], { paroi: .06, solidite: 6.8, frottement: .2, contenu: { eau: .8 }, litres: 170, masse: 5, masseContenu: 40 });
+  type('coffre-ressort', 'coffre à ressort', 'or', 'boite', [1.2, .85, 1.4], { role: 'coffre', masse: 24, solidite: 200, ressort: 9, fixe: true });
+  type('pare-feu', 'pare-feu', 'metal', 'compose', [2.1, 1.5, 2.3], { fixe: true, solidite: Infinity, laissePasser: false, parts: [B(.48, 0, 0, .04, 1, 1), B(0, 0, -.48, 1, 1, .04), B(0, -.3, .48, 1, .4, .04)] });
+  type('pied-fer', 'pied de fer', 'metal', 'boite', [.2, 3.2, .8], { fixe: true, solidite: Infinity });
+  type('brasero-haut', 'brasero', 'metal', 'cylindre', [.95, .9, .95], { role: 'foyer', feu: 1, combustible: Infinity, solidite: 300, masse: 26, ardeur: 8 });
+  /* 2 · Un accident */
+  type('cheminee', 'cheminée de marbre', 'pierre', 'boite', [4, 2.2, 1.5], { fixe: true, solidite: Infinity });
+  type('vase-affreux', 'vase affreux', 'ceramique', 'cylindre', [.6, 1.1, .6], { solidite: 10, masse: 2.2 });
+  type('carton-chapeau', 'carton à chapeau', 'carton', 'boite', [1, .34, 1], { masse: .8, solidite: 60 });
+  type('coucou', 'pendule à coucou', 'bois', 'boite', [.9, 1.5, .8], { role: 'levier', fixe: true, solidite: Infinity });
+  type('oiseau-coucou', 'coucou', 'tissu', 'boite', [.55, .34, .34], { role: 'ascenseur', fixe: true, ouvre: [2.4, 0, 0], duree: 1.2, verrou: false, solidite: Infinity });
+  type('etagere-rail', 'étagère penchée', 'bois', 'compose', [3.4, .2, .8], { fixe: true, solidite: Infinity, parts: [B(0, -.25, 0, 1, .5, 1), B(0, .2, -.32, 1, .6, .1), B(0, .2, .32, 1, .6, .1)] });
+  type('globe', 'globe terrestre', 'pierre', 'boule', [.66, .66, .66], { masse: 5, solidite: Infinity, frottement: .5, rebond: .1 });
+  type('serre-livres', 'serre-livres éléphant', 'bois', 'boite', [.55, .8, .95], { masse: 2, solidite: Infinity, frottement: .95 });
+  type('carafe', 'carafe', 'verre', 'cylindre', [.75, .95, .75], { solidite: 3, masse: .8, contenu: { eau: 1 }, litres: 60, masseContenu: 3 });
+  type('console', 'console', 'bois', 'boite', [.9, .12, .9], { fixe: true, solidite: Infinity, consoles: true });
+  type('portrait', 'portrait de tante Odette', 'bois', 'boite', [1.7, 2.1, .14], { temoin: true, masse: 5, solidite: Infinity, oeil: [0, .15, .5] });
+  /* 4 · Le canard surgelé */
+  type('plaque-fonte', 'plaque de fonte', 'metal', 'boite', [2, .16, 1.15], { masse: 30, solidite: Infinity, etanche: true });
+  type('pilier-brique', 'pilier de briques', 'pierre', 'boite', [.3, 1.2, 1.1], { fixe: true, solidite: Infinity });
+  type('baignoire', 'baignoire', 'ceramique', 'bac', [3.2, 1, 2], { fixe: true, solidite: Infinity, paroi: .1, contenu: { eau: .75 }, litres: 160, masseContenu: 60, chaude: 45 });
+  type('bucher', 'bûches et journaux', 'bois', 'cylindre', [1.5, .5, 1.5], { role: 'foyer', fixe: true, feu: 0, ardeur: 2, combustible: Infinity, solidite: Infinity });
+  type('mur-carrele', 'mur carrelé', 'ceramique', 'boite', [4.4, 3, .25], { fixe: true, solidite: Infinity });
+  type('canard-glace', 'canard pris dans la glace', 'glace', 'boite', [.95, .95, .95], { masse: 14, solidite: 34, prison: { type: 'canard', id: 'canard', libre: .5 } });
+  /* 6 · La balance ment */
+  type('fleau', 'fléau', 'bois', 'compose', [5, 1.5, .4], { masse: 5, mesure: 'angle', calmant: 1, solidite: Infinity, parts: [B(0, .42, 0, .1, .16, 1), B(0, 0, 0, .05, .9, .6), B(0, -.44, 0, 1, .12, .7)] });
+  type('pied-balance', 'pied de la balance', 'pierre', 'boite', [.5, 4, .5], { fixe: true, solidite: Infinity });
+  type('passoire', 'plateau-passoire', 'metal', 'bac', [2, .5, 2], { rond: true, paroi: .06, masse: 4, calmant: 3, solidite: Infinity, perce: 60, litres: 60, masseContenu: .1 });
+  /* plateau de gauche : une grille basse, l'oie d'or vissée au fond (24 kg en tout) ; plateau de droite : passoire creuse, un poids de 12 kg accroché dessous (16 kg en tout) */
+  type('plateau-oie', 'plateau à l’oie d’or', 'or', 'compose', [2, 1.1, 2], { masse: 24, calmant: 3, perce: 60, solidite: Infinity, montre: 20, parts: [B(0, -.45, 0, 1, .1, 1), B(0, 0, -.27, .3, .8, .3), B(-.48, -.38, 0, .04, .12, 1), B(.48, -.38, 0, .04, .12, 1), B(0, -.38, -.48, 1, .12, .04), B(0, -.38, .48, 1, .12, .04)] });
+  type('plateau-poids', 'plateau au poids de 12 kg', 'metal', 'bac', [2, .5, 2], { rond: true, paroi: .06, masse: 16, calmant: 3, solidite: Infinity, perce: 60, litres: 60, masseContenu: .1, montre: 12 });
+  type('eponge-seche', 'éponge sèche', 'eponge', 'boite', [.85, .26, .75], { masse: .5, boitKg: 12, montre: 1 });
+  type('glacon-16', 'glaçon de 16 kg', 'glace', 'boite', [.5, .5, .5], { masse: 16, solidite: 200, montre: 1 });
+  /* 10 · Le piano de Damoclès */
+  type('auge', 'auge en V', 'ceramique', 'bac', [2.4, .6, .8], { fixe: true, solidite: Infinity, paroi: .08, contenu: { eau: .9 }, litres: 90, masseContenu: 20 });
+  type('contact', 'contact de cuivre', 'or', 'boite', [.16, .5, .5], { fixe: true, solidite: Infinity });
+  type('electroaimant-grue', 'électroaimant de grue', 'metal', 'cylindre', [1.3, .45, 1.3], { role: 'aimant', fixe: true, force: 460, portee: 1.2, solidite: Infinity });
+  type('piano-queue', 'piano à queue', 'bois', 'boite', [1.9, 1, 1.4], { masse: 28, solidite: 60, role: 'piano' });
+  type('ferrure', 'ferrure du piano', 'metal', 'boite', [.8, .12, .8], { masse: 6, solidite: Infinity });
+  type('coupe-cristal', 'coupe de cristal', 'verre', 'cylindre', [.5, .5, .5], { solidite: 2.6, masse: .5 });
+  type('plateau-verre', 'plateau de verre', 'verre', 'boite', [1, .05, .5], { solidite: 6, masse: .5 });
+  /* 12 · Le chevalier de mauvaise foi */
+  type('chevalier', 'chevalier', 'metal', 'boite', [1, 2, .7], { fixe: true, solidite: Infinity, role: 'chevalier', aimante: 0 });
+  type('bouclier', 'bouclier', 'metal', 'boite', [1.8, 1.7, .12], { masse: 14, solidite: 240 });
+  type('tromblon', 'tromblon du nain', 'metal', 'cylindre', [1.1, 1.2, 1.1], { fixe: true, solidite: Infinity, role: 'tromblon', bouche: { r: .8, incl: 35, vitesse: 13 } });
+  type('petite-cage', 'petite cage', 'metal', 'compose', [.7, .8, .7], { masse: 3, role: 'cage', ajouree: true, solidite: 60, parts: T.cage.parts });
+})();
+/* réglages de munitions demandés par les niveaux (à reprendre dans fc-munitions.js) */
+(function () { var m = globalThis.FC.munitions && globalThis.FC.munitions['braise+souffle']; if (m && m.vent) { m.vent.elan = 50; } })();

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#160d08">
+<title>Cherche et trouve</title>
+<link rel="stylesheet" href="ct.css">
+</head>
+<body>
+<main id="livre" hidden></main>
+<section id="tableau" hidden></section>
+<div class="couche-portrait">Couche l’écran : le livre ne s’ouvre qu’à l’italienne.</div>
+<script src="ct-noyau.js"></script>
+<script src="ct-camera.js"></script>
+<script src="ct-donnees.js"></script>
+<script src="../son/moteur-son.js"></script>
+<script src="ct-son.js"></script>
+<script src="ct-tableau.js"></script>
+<script src="ct-livre.js"></script>
+<script src="ct-demarrage.js"></script>
+<script>'use strict'; CT.demarrer();</script>
+</body>
+</html>

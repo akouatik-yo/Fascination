@@ -2,7 +2,7 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 23/12/2026 23:43 (Paris)
+maj : 24/12/2026 00:27 (Paris)
 
 ## 1. EN COURS (nuit du 23 au 24/12) : trois chantiers, dix agents
 **23/12/2026 23:43** : lancés : écrans d'attente et module « cherche et trouve » (`briques/attente/`, `briques/cherche/`), La Lutherie impossible (`briques/lutherie/`), Fracas (`briques/fracas/`). Règles, choix, briefs : scratchpad `essai-duo/REGLES.md`, `fracas/{CHOIX,BRIEF}.md`, `lutherie/{CHOIX,BRIEF}.md`, `cherche/BRIEF.md` ; contrats dans chaque module.
@@ -12,7 +12,9 @@ maj : 23/12/2026 23:43 (Paris)
 - **NOM : le module des instruments est « L'Orchestre impossible »** (dossier `lutherie`, globale `LU`).
 - **Autorisations** : brique commune `briques/autorisations/` (agent L3) : une demande à la fois, à la première utilisation, avec sa raison. À BRANCHER ENSUITE dans Feu, Sable, Aquarêve, Résonance, Sillage, La Note, `capteurs`. Le micro marche déjà sur appareil réel (il a soufflé sur le Feu après avoir accordé l'accès) : il manque l'explication, pas la demande.
 - **La Grimace**, 11e instrument (idée du commanditaire, 24/12) : joué avec le visage ; faisabilité prouvée (scratchpad `lutherie/visage/`, détails en fin de `lutherie/CHOIX.md`). Prioritaire dès qu'une place d'agent se libère : livrée avec Voyages, pas d'APK à part.
-- Attente : W1 brique et branchement, W2 module, W3 devinettes.
+- Attente : W1 brique et branchement EN COURS. **Cherche et trouve FINI et livré en HTML** (0 h 35) : `briques/cherche/`, 43 tableaux, 386 devinettes. RESTE : ligne à ajouter dans `outils/app/assembler-app.mjs` (garder `attente/images/at-*.webp`), entrée `cherche` dans `boutique/scenes/modules.json` + `notes.json` + point dans la salle des jouets (`SCENES.json`, zone [0.045,0.775,0.12,0.15]), objet peint en cours (scratchpad `images/objets/livre-instruments.png`), parcours du robot.
+- F1 (moteur) FINI ; ensuite Armageddon à porter. L4 = Grimace, L5 = billes et boîte à musique, L6 = cailloux et Grognon ; restent sans agent : Chœur des ombres, Carillon, Manège, Méduses.
+- Fichiers fabriqués non commités : `fracas/fc-images*.js`, `lutherie/lu-modeles.js`, `lutherie/vendor/visage` (décider au moment de l'APK : ignorés + refaits par `faire.sh`, ou commités).
 - Images : scratchpad `codex/images/duo/` puis `duo2/` (31 images), sorties dans `images/{fracas,lutherie,cherche,attente2}/`.
 - Le commanditaire dort : livrer en HTML au matin, pas d'APK sans demande. Il teste la v8 le 24/12.
 

@@ -59,8 +59,9 @@
 
     /* ---------- tailles ---------- */
     function cibles() {
-      var cw = canvas.clientWidth || canvas.width || 300, ch = canvas.clientHeight || canvas.height || 150, Q = QUAL[E.q];
-      var dpr = Math.min(window.devicePixelRatio || 1, Q.dpr);
+      var Q = QUAL[E.q], dpr = Math.min(window.devicePixelRatio || 1, Q.dpr);
+      /* toile cachée (clientWidth nul) : sa taille reste celle qu'elle a, sans la multiplier encore par la densité (elle doublait à chaque appel) */
+      var cw = canvas.clientWidth || (E.cibles ? canvas.width / E.dpr : canvas.width) || 300, ch = canvas.clientHeight || (E.cibles ? canvas.height / E.dpr : canvas.height) || 150;
       var w = Math.max(1, Math.round(cw * dpr)), h = Math.max(1, Math.round(ch * dpr));
       if (E.cibles && E.cibles.w === w && E.cibles.h === h && E.cibles.q === E.q) return;
       if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;

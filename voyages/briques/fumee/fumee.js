@@ -85,7 +85,7 @@ void main(){
         }
       },
       dessiner(t) {
-        if (perdu) return; const d = Math.min(g.devicePixelRatio || 1, 2), w = Math.max(1, Math.round((canvas.clientWidth || canvas.width) * d)), h = Math.max(1, Math.round((canvas.clientHeight || canvas.height) * d)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        if (perdu) return; const d = Math.min(g.devicePixelRatio || 1, 2), w = canvas.clientWidth ? Math.max(1, Math.round(canvas.clientWidth * d)) : canvas.width, h = canvas.clientHeight ? Math.max(1, Math.round(canvas.clientHeight * d)) : canvas.height; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (!P.length) return;
         const D = new Float32Array(P.length * 8); P.forEach((p, i) => { const k = p.age / p.vie, a = p.op * Math.min(1, p.age * 2.5) * (1 - k * k); D.set([p.x * d, p.y * d, p.r * d, a, p.c[0], p.c[1], p.c[2], p.s], i * 8); });
         const LP = new Float32Array(16), LC = new Float32Array(16); lights.forEach((l, i) => { if (!l) return; LP.set([l.x * d, l.y * d, l.r * d, 0], i * 4); LC.set([l.c[0], l.c[1], l.c[2], l.k], i * 4); });

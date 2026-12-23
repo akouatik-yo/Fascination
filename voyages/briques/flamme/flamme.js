@@ -81,7 +81,7 @@ void main(){
     const garde = g.SOCLE && g.SOCLE.gardeGL ? g.SOCLE.gardeGL(canvas, { perdu() { perdu = true; }, restaure() { monter(); perdu = false; } }) : null;
     const F = {
       canvas, garde,
-      taille() { const d = Math.min(g.devicePixelRatio || 1, 2) * (opt.qualite || 1), w = Math.max(1, Math.round((canvas.clientWidth || canvas.width) * d)), h = Math.max(1, Math.round((canvas.clientHeight || canvas.height) * d)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } return d; },
+      taille() { const d = Math.min(g.devicePixelRatio || 1, 2) * (opt.qualite || 1), w = canvas.clientWidth ? Math.max(1, Math.round(canvas.clientWidth * d)) : canvas.width, h = canvas.clientHeight ? Math.max(1, Math.round(canvas.clientHeight * d)) : canvas.height; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } return d; },
       image(flammes, t) {
         if (perdu) return; const d = F.taille(); const n = Math.min(MAX, flammes.length), A = new Float32Array(MAX * 4), B = new Float32Array(MAX * 4), C = new Float32Array(MAX * 4);
         for (let i = 0; i < n; i++) {

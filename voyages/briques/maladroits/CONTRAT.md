@@ -74,3 +74,10 @@ Densité et frottement viennent de `ML.matieres[matiere]`, pas du plan. Les yeux
 - Le cinéma se sert, s'ils sont chargés, de `ml-obstacles.js`, `ml-decor-salon.js` et `ml-acquis-salon.js` : les deux traversées réussies deviennent deux numéros (47 s et 91 s).
 - `ml-acquis-salon.js` doit donc figurer dans `index.html` et dans l'assemblage (après `ml-acquis.js`).
 - Cadrages (agent C) : `ML.cadreur(scene)` (dans `ml-arbre.js`) garde ce qu'il montre entier dans la zone libre ; le cinéma a désormais besoin de `ml-arbre.js`, chargé avant lui.
+(agent S, 23/12 : le salon)
+- Fichiers et ordre : `ml-obstacles.js` après `ml-monde.js` ; `ml-acquis-salon.js` après `ml-acquis.js` ; `ml-decor-salon.js` après `ml-decor-table.js` ; `../bac/bac-a-sable.js` puis `ml-salon.js` après la coquille. Contrôles : `node essais-salon.mjs`.
+- `ML.parcours` : `decouverte()`, `terrain(parcours)`, `approche(parcours, idMeuble, { avant, apres, but })`, `essai(tache)`, `suivi(terrain)`, `classer(resumes)`, `meubles` (catalogue). Un parcours = `{ v:1, nom, depart, arrivee, meubles:[{ id, sorte, x, miroir?, h? }] }`.
+- `ML.essai` reconnaît un terrain du salon (il a des `passages`) et note alors la traversée : 1 point par centimètre gagné, bonus d'arrivée. Sur la table, rien ne change.
+- `ML.salon.theatre(scene, { parcours | terrain, coureurs:[{ plan, commande, nom, index? }], son? })` : la course seule, sans boutons, pour le petit cinéma. Poser d'abord `scene.decor('salon')` et attendre sa promesse. À chaque image : `H.avancer(dt)` (ou `H.rejouer(t)`), `H.image(dt)`, `H.camera({ mode:'suivre'|'tous'|'entiere'|'cote', qui, dt })`, puis `scene.image`. `H.moments` : `franchi`, `chute`, `releve`, `pont`, `arrivee`, `abandon`, avec leur seconde. `H.detruire()` à la fin.
+- `ML.salon.champions()` : ceux qui finissent vraiment le parcours. `ML.ancetreSalon` : lequel des huit fondateurs sert d'ancêtre (celui du galet bat sa descendance sur le crayon).
+- La vue accepte `ctx.aller('salon', { plan, commande, nom })`, `{ coureurs:[…] }` ou `{ parcours }`.

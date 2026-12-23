@@ -86,7 +86,7 @@
         voir(por ? -5 : -7, 0, z1 + 1); voir(por ? 9 : 10, 0, z0);
         const prof = z1 - z0, utile = Math.max(0.5, (h - (but.bas || 0) - (but.dessus || 0)) / h);
         const lV = (v1 - v0) * asp / utile * (por ? 1.02 : 0.98), lU = u1 - u0 + 1;
-        const lMax = Math.max(lV, por ? 30 : 96);
+        const lMax = Math.max(lV, por ? 42 : 96);
         if (but.large == null) w.large = Math.max(lV, Math.min(lMax, lU));
         let uc = (u0 + u1) / 2, vc = (v0 + v1) / 2; if (lU > w.large) uc = Math.min(u1 - w.large / 2 + 0.5, Math.max(uc, tete + 6 - w.large / 2));
         const ty = but.y == null ? 2.0 : but.y, bb = (ty * cth - vc) / sth + prof * 0.03;
@@ -94,7 +94,7 @@
         if (but.z == null) w.z = -uc * sph + bb * cph;
         w.y = ty; w.haut = th; w.cote = ph; zA = z1; zB = z0; fov = por ? 22 : 17;
       }
-      else if (por && c_defaut(but)) { w.large = 12.4; w.y = 3.6; w.haut = 10; }
+      else if (por && c_defaut(but)) { w.large = 16.4; w.y = 3.6; w.haut = 10; }
       if (w.cote == null) w.cote = -7; if (w.z == null) w.z = 0; if (w.large == null) w.large = 19.5; if (w.y == null) w.y = 4.1; if (w.haut == null) w.haut = 7;
       const k = premiere ? 1 : 1 - Math.exp(-dt * raide); for (const q of ['x', 'y', 'z', 'large', 'haut', 'cote']) act[q] += (w[q] - act[q]) * k; premiere = false;
       cam.fov = fov; cam.aspect = asp; const d = act.large / 2 / Math.tan(cam.fov * RAD / 2) / asp;

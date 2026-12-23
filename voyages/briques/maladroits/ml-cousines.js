@@ -22,6 +22,7 @@
   .mc-nom.seule{border-color:var(--c);background:#3a1e0ee0}
   .mc-gen{font-size:13px;color:#d9c3a0;padding-left:12px;text-shadow:0 1px 4px #000}
   .mc-mot{position:absolute;left:50%;transform:translateX(-50%);bottom:132px;width:max-content;max-width:calc(100% - 24px);text-align:center;font-style:italic;padding:6px 14px;border-radius:14px;background:#1d0f07c4;pointer-events:none!important}
+  @media (max-width:600px){.mc-mot{bottom:176px}}
   .mc-mot:empty{display:none}
   .mc-dessus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none!important}
   .mc-feuille{position:absolute;left:8px;right:8px;top:64px;max-height:calc(100% - 200px);overflow:auto;border-radius:18px;background:#1c0f08ee;border:1px solid #d9b98a55;box-shadow:0 14px 40px #000b;padding:10px 12px;z-index:4;overscroll-behavior:contain;touch-action:pan-y}

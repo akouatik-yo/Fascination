@@ -2,10 +2,10 @@
 
 À relire à chaque reprise ; tenir COURT (moins de 12 Ko) : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. L'historique complet jusqu'au 23/12 : `archives/en-cours-jusqu-au-23-12.md` (à consulter par grep, ne pas relire en entier).
 
-maj : 23/12/2026 16:14 (Paris)
+maj : 23/12/2026 17:15 (Paris)
 
 ## 1. Où j'en suis
-- **Les maladroits** (`briques/maladroits/`, lancé le 23/12/2026 15:20) : module RECRÉÉ de zéro, les huit versions reçues étant en panne ou trop pauvres. Vague 1 faite et jugée réussie (physique, apprentissage, figurines, yeux). Vague 2 lancée le 23/12/2026 16:14 : A atelier, S salon, C cousines et cinéma, I coquille, table, son et assemblage (brief : scratchpad `maladroits/BRIEF-2.md`). Documents : scratchpad `maladroits/` (CHOIX, COMMUN, BRIEF), `CONTRAT.md` dans le module. Dans la boutique, il remplacera `futur:marche` (le petit mannequin de bois).
+- **Les maladroits** (`briques/maladroits/`) : module recréé de zéro, livré en HTML le 23/12/2026 17:15, réveillé dans la boutique par le petit mannequin (`futur:marche`) et ajouté au robot (parcours à part), PAS encore dans un APK. Reste : essais sur tablette (fluidité, son jamais entendu) ; « course entière » du salon lourde (350 appels, 400 000 triangles) ; le vent sans son ; entraînement local d'un obstacle lointain mal transmis ; accordéon non contrôlé en fratrie paysage. Documents : scratchpad `maladroits/`.
 - **APK v7 livré le 23/12 à 14 h 47** (versionCode 360, commit d9f8467, 156 Mo, même signature que la v6). Tout ce lot est commité et poussé.
 - **Attendu 1 : les fichiers des parcours automatiques** du commanditaire (12 parcours ; tablette avec questions, téléphone sans), après 16 h 30. À lire en premier dès leur arrivée : ils décident des corrections. Lecture : scratchpad `journal/recus/lire.py <motif> <module>` ; les fichiers restent HORS du dépôt.
 - Quota : sept agents au plus, Sonnet effort moyen par défaut, Opus pour les rendus difficiles ; le quota hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.
@@ -18,8 +18,8 @@ maj : 23/12/2026 16:14 (Paris)
 4. **Beauté** : Astéria (Soleil au dernier zoom), Kaléidoscope (finesse du tube), Graveur (dessins très fins), Mycélium (arbres de la forêt : images demandées, scratchpad `reserves/L1/DEMANDES-IMAGES.md`), Cristal (passage orange plat d'« Un hiver », lettres peu lisibles sur la vitre givrée, tranche de pyrite trop lisse), romanesco (zones sombres).
 Le détail des réserves, point par point : `RESERVES.md`.
 
-## 3. Modules dans l'application (32 pages)
-Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance, Abysses, Aquarêve, Arachnofolies, Refuge vivant (Nouk et Lumi), Ruche, L'Eau, Cathédrale de poche (`kaleidoscope`), Herbier de l'infini (Fractales, `herbier`), Graveur, La Note (`cymatique`), Aquarium des lois (`lois`), Tisserand (`chaos`), Auberge, Îles, Sirop, Le Cristal, Mycélium, Hérisson liquide (`ferrofluide`), Fourmilière, Microcosmes, Cultures, Laboratoire ; et depuis le 23/12 les versions indépendantes d'origine : Égide, Lumière, Sillage. Chaque module a son `NOTES.md`. Boutique : `boutique/`, décor gelé (entrée de catalogue seulement : `scenes/modules.json`, `SCENES.json`, `notes.json`, puis `node boutique/empaqueter.mjs`).
+## 3. Modules dans l'application (32 pages dans la v7, plus Les maladroits)
+Les maladroits, Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance, Abysses, Aquarêve, Arachnofolies, Refuge vivant (Nouk et Lumi), Ruche, L'Eau, Cathédrale de poche (`kaleidoscope`), Herbier de l'infini (Fractales, `herbier`), Graveur, La Note (`cymatique`), Aquarium des lois (`lois`), Tisserand (`chaos`), Auberge, Îles, Sirop, Le Cristal, Mycélium, Hérisson liquide (`ferrofluide`), Fourmilière, Microcosmes, Cultures, Laboratoire ; et depuis le 23/12 les versions indépendantes d'origine : Égide, Lumière, Sillage. Chaque module a son `NOTES.md`. Boutique : `boutique/`, décor gelé (entrée de catalogue seulement : `scenes/modules.json`, `SCENES.json`, `notes.json`, puis `node boutique/empaqueter.mjs`).
 
 ## 4. Construire et contrôler
 - APK avec journal et robot, depuis le dernier COMMIT : scratchpad `apk7/faire.sh 0 <sortie.apk>` (17 s ; clé d'essai `/root/.voyages-cle/`, jamais lue ni affichée). Seulement quand le commanditaire le demande.

@@ -6,6 +6,7 @@ Historique détaillé des décisions : `voyages/decisions.md`. État court : `vo
 maj : 23/12/2026 12:42 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 12:56 : Cristal B (vitre) FINI et commité** ; D (pierres) relancé en P1. Ouvertures sans gel lancé : agent aa6dfe0edae831ece (Opus, Îles et boutique). Prochaines places : lots 6 (sans Fractales) et 7 des réserves, puis G et C du Cristal. Serpentinite (roche verte, en tranche et sous polariseurs) proposée au commanditaire, réponse attendue.
 - **23/12/2026 12:45 : Cristal E (bismuth, jardin) FINI et commité.** Agent du son lancé : aa53f4515bc96620b (Opus), s'arrête après les feux d'artifice pour relecture. Prochaines places : `tablette/BRIEF-ILES.md`, lots 6 et 7, puis G et C du Cristal (`cristal/G/SUITE.md`, `cristal/C/SUITE.md`).
 - **23/12/2026 12:42 : LE SON EST MAUVAIS SUR LA TABLETTE** (retour du commanditaire) : grésille, crachote puis se coupe dès que les sons se superposent, surtout dans les feux d'artifice ; aucun souci sur un PC puissant. Lecture : tampon le plus court, jusqu'à 70 voix de plusieurs nœuds, réverbération en direct, aucune reprise. PREMIÈRE PLACE LIBRE : brief scratchpad `son/BRIEF.md` (Opus élevé), moteur commun puis tous les modules. À inclure dans l'APK v7.
   - Il fera aussi les essais sur son téléphone : parcours « sans questions » au choix.

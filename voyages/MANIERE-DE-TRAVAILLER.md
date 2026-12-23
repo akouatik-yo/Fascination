@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 23/12/2026 10:38 (Paris)
+maj : 23/12/2026 13:01 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -121,3 +121,11 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Avant de livrer un APK complet : ouvrir CHAQUE page assemblée et relever les fichiers manquants (`requestfailed`) ; plusieurs APK sont partis avec des images absentes.
 - Le journal d'essai exporté par le commanditaire reste hors du dépôt public.
 
+## Leçons du 23/12 (premières mesures sur la tablette)
+- Appareil réel : Android 12, WebView récente, 8 cœurs modestes, 4 Go, puce Mali-G76, 2000×1200. Les chiffres relevés l'ont été dans les meilleures conditions (tablette redémarrée, seule application) : prévoir une marge.
+- Ouvrir une scène peut geler 1 à 5 s (compilation des nuanceurs attendue dans le fil principal) : compiler sans attendre, garder l'ancienne scène à l'écran, préparer les voisines au repos.
+- La qualité automatique doit pouvoir REMONTER, par scène, et ne pas compter les secondes de compilation.
+- Son : jamais de synthèse en direct par voix sur tablette ; tampons fabriqués d'avance, 16 à 24 voix, un seul contexte, tampon de sortie solide, reprise automatique.
+- Le commanditaire ne vide pas le journal : séparer les séances par les dates.
+- L'outil d'images retouche parfois lui-même les fichiers et peut les abîmer : contrôler chaque image ; les originaux sont dans `~/.codex/generated_images/` (ne jamais toucher au jeton voisin).
+- Un module reçu peut contenir un script ajouté par la plateforme de duel en fin de page : le retirer.

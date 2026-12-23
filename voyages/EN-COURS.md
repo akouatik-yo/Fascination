@@ -3,9 +3,30 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 12:42 (Paris)
+maj : 23/12/2026 13:00 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 13:00 : POINT DE REPRISE (avant compactage). À lire en premier ; les lignes suivantes en donnent le détail.**
+  - **But : APK v7, un seul, quand TOUT est fini** (le commanditaire a arrêté ses essais et l'attend). Puis il jouera les parcours automatiques sur sa tablette (avec questions) et sur son téléphone (sans questions).
+  - **Dix agents en cours (plafond atteint), tous en effort élevé :**
+    | Agent | Mission | Brief (scratchpad) |
+    |---|---|---|
+    | ad8ff95e067de5049 | Cristal A, flocon : corrections, P1, `plaque()` | cristal/BRIEF.md |
+    | a60de38696de029a1 | Cristal D, pierres : coût, « dedans », `plaque()`, fluorite, pyrite, « La roche noire » et « La roche blanche » | cristal/BRIEF.md, CHOIX.md |
+    | a00f62ac333767914 | Cristal F, cuve et chaufferette : matière, P1 (Sonnet) | cristal/BRIEF.md |
+    | a5957a1ecc70ed411 | Réserves lot 1 : Cultures, Mycélium, Microcosmes | reserves/BRIEF.md |
+    | a370c7d135e0e5403 | Réserves lot 3 : Eau, Nimbus, Sable | reserves/BRIEF.md |
+    | a84fa1c119c11ae9c | Réserves lot 5 : Feu, Laboratoire, Artifice, Hérisson, Lave (pas le son) | reserves/BRIEF.md |
+    | ae3bde75dcbef752e | Robot d'essais, questions, étoiles, pont natif | essais/BRIEF.md |
+    | a7e5ccbdc2c8cc6b6 | Fractales : vitesse, netteté, saccades | reserves/L6/BRIEF-FRACTALES.md |
+    | aa53f4515bc96620b | Son : moteur commun, feux d'artifice, puis ARRÊT pour ma relecture, puis tous les modules | son/BRIEF.md |
+    | aa6dfe0edae831ece | Ouvertures sans gel : Îles, boutique, brique gl | tablette/BRIEF-ILES.md |
+  - **À lancer dès qu'une place se libère, dans l'ordre :** (1) Cristal G, lanterne a002bc1cc1f112e3f, dès que A et D ont livré `plaque()` : cristal/G/SUITE.md ; (2) réserves lot 6 sans Fractales (Astéria, Résonance, Kaléidoscope ; Opus) ; (3) lot 7, les sept machines de décembre (Sonnet) ; (4) autres modules qui gèlent à l'ouverture, d'après la liste de aa6dfe0edae831ece ; (5) Cristal C, assemblage et spectacle « Un hiver » acf4c168fd0ee4dd9, en dernier : cristal/C/SUITE.md.
+  - **Finis et commités :** Cristal B (vitre) et E (bismuth, jardin) ; premières étapes de A, C, D, F, G ; réserves lots 2 et 4 ; lieux corrigés.
+  - **À chaque retour :** relire la planche, renvoyer ce qui n'est pas au niveau, rouvrir l'autonome au doigt (`reserves/K/ouvrir.cjs <modules>` par `decembre/pwk.sh`), cocher `RESERVES.md`, commiter par chemins, montrer la planche au commanditaire.
+  - **Avant l'APK v7 :** relire `briques/journal/essais-questions.js` ; mon parcours au doigt du Cristal (0 et 300 ms), CREDITS, BRIQUES, entrée de catalogue du Cristal (décor gelé) ; assembler avec journal, ouvrir chaque page (`verif-app.cjs`), jouer un parcours du robot ; versionCode supérieur à 312 ; clé d'essai habituelle.
+  - **Lieux :** seuls les deux NOMS de cailloux sont permis ; aucune origine, aucune explication, nulle part.
+  - Codex : 11 générations aujourd'hui ; `codex logout` le 24/12 vers 18 h 55 sauf prolongation. Surcroît de quota à utiliser au plus tard le 25/12. À la prochaine limite : relancer chaque agent par message.
 - **23/12/2026 12:56 : Cristal B (vitre) FINI et commité** ; D (pierres) relancé en P1. Ouvertures sans gel lancé : agent aa6dfe0edae831ece (Opus, Îles et boutique). Prochaines places : lots 6 (sans Fractales) et 7 des réserves, puis G et C du Cristal. Serpentinite (roche verte, en tranche et sous polariseurs) proposée au commanditaire, réponse attendue.
 - **23/12/2026 12:45 : Cristal E (bismuth, jardin) FINI et commité.** Agent du son lancé : aa53f4515bc96620b (Opus), s'arrête après les feux d'artifice pour relecture. Prochaines places : `tablette/BRIEF-ILES.md`, lots 6 et 7, puis G et C du Cristal (`cristal/G/SUITE.md`, `cristal/C/SUITE.md`).
 - **23/12/2026 12:42 : LE SON EST MAUVAIS SUR LA TABLETTE** (retour du commanditaire) : grésille, crachote puis se coupe dès que les sons se superposent, surtout dans les feux d'artifice ; aucun souci sur un PC puissant. Lecture : tampon le plus court, jusqu'à 70 voix de plusieurs nœuds, réverbération en direct, aucune reprise. PREMIÈRE PLACE LIBRE : brief scratchpad `son/BRIEF.md` (Opus élevé), moteur commun puis tous les modules. À inclure dans l'APK v7.

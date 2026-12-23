@@ -23,3 +23,8 @@ leur écart au gris ; coffret reteint en velours bleu nuit).
 
 ## Reste à faire
 Spectacle « Un hiver » (`cr-spectacle.js`, P1). Essais sur appareil réel.
+
+## Le spectacle « Un hiver » (`cr-spectacle.js`)
+Treize tableaux, 11 min 16, horloge de la brique `voyage`. La coquille lui prête `aller` et `preparer` (lieu suivant monté
+caché 18 s avant la fin du courant). Passages : givre, lumière, buée, peints sur une toile 2D. Toucher : pause et reprise.
+Ajouté pour lui : `declencher()` (cuve et chaufferette). Essais : `CR.spectacle.vitesse`, `CR.spectacle.voyage.aller(i)`.

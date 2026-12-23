@@ -446,6 +446,7 @@
         const g = id === 'un' ? [[0.5, 0.52, 0.2]] : [[0.28, 0.74, 0.21], [0.72, 0.5, 0.78], [0.33, 0.22, 0.52]];
         for (const [u, v, a] of g) semer(germe(u, v, a));
       },
+      declencher() { if (poche && reg.scene === 'poche') poche.declencher(); },
       ouvrirSur(cible) {
         if (cible === 'chaufferette') aller('poche');
         else if (reg.scene !== 'cuve') aller('cuve');

@@ -669,6 +669,7 @@ void main(){
 
     return {
       taille, image, bas, bouge, haut,
+      declencher: clic,
       actif(oui) { actif = !!oui; if (!oui) { ctx.son.continu('crepite', 0); doigt.id = null; etiquette.hidden = true; ici.hidden = true; sonde = null; } },
       attendre(s) { repos += s; depuisPrise += s; },
       recommencer: liquide,

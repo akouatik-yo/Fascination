@@ -26,14 +26,14 @@ fs.writeFileSync(path.join(ICI, 'cr-images.js'), im + '})(window.CR);\n');
 if (process.argv.includes('--images')) { console.log('cr-images.js : ' + (im.length / 1024).toFixed(0) + ' Ko'); process.exit(0); }
 
 const { cssInline } = await import('../socle/fabriquer-inline.mjs');
-const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../gl/gl.js', '../ecrin/ecrin.js', '../coffre/coffre.js', '../son/sortie.js'];
+const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../gl/gl.js', '../ecrin/ecrin.js', '../coffre/coffre.js', '../son/sortie.js', '../regie/etats.js', '../voyage/voyage.js'];
 const pages = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).sort();
 const desPages = (re) => pages.flatMap((f) => [...lire(f).matchAll(re)].map((m) => m[1]));
 const BRIQUES = [...new Set([...BASE, ...desPages(/src="(\.\.\/[^"]+\.js)"/g)])];
 const tous = fs.readdirSync(ICI).filter((f) => /^cr-.*\.js$/.test(f)).sort();
 const FIN = ['cr-interface.js'];
 const scripts = [...new Set(['cr-noyau.js', 'cr-images.js', ...desPages(/src="(cr-[^"]+\.js)"/g), ...tous])].filter((f) => tous.includes(f) && !FIN.includes(f)).concat(FIN.filter((f) => tous.includes(f)));
-const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../coffre/coffre.css', 'cristal.css', ...fs.readdirSync(ICI).filter((f) => /^cr-.*\.css$/.test(f)).sort()];
+const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../coffre/coffre.css', '../voyage/voyage.css', 'cristal.css', ...fs.readdirSync(ICI).filter((f) => /^cr-.*\.css$/.test(f)).sort()];
 
 /* les mots interdits sont écrits en morceaux, pour que ce fichier ne se déclare pas lui-même */
 const INTERDITS = new RegExp('\\b(' + ['cla' + 'ude', 'anthro' + 'pic', 'op' + 'us', 'son' + 'net', 'hai' + 'ku', 'g' + 'pt', 'chatg' + 'pt', 'open' + 'ai', 'co' + 'dex', 'gem' + 'ini', 'co' + 'pilot', 'mid' + 'journey', 'dall-e', 'yo' + 'ann', 'ku' + 'rt'].join('|') + ')\\b', 'i');

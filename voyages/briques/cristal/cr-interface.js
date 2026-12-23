@@ -171,6 +171,12 @@
       if (ctx.reduit && inst.doux) essayer(() => inst.doux(true));
       return (vus[nouveau] = { hote, inst });
     }
+    /* « Un hiver » : monter un lieu à l'avance, caché mais à sa taille, pour qu'il se prépare */
+    function preparer(nouveau) {
+      if (vus[nouveau]) return vus[nouveau].inst;
+      const v = monter(nouveau); v.hote.style.visibility = 'hidden'; tailler(v);
+      return v.inst;
+    }
     function changer(d) {
       const avant = id;
       E.fermerFeuille(); choixOutil = false;
@@ -180,7 +186,7 @@
         son && son.silence();
       }
       id = d.id;
-      courant = monter(id); courant.hote.hidden = false;
+      courant = monter(id); courant.hote.hidden = false; courant.hote.style.visibility = '';
       essayer(() => courant.inst.actif && courant.inst.actif(true));
       tailler(courant);
       if (d.cible) dernieresCibles[id] = d.cible;
@@ -259,6 +265,7 @@
     changer({ id: LIEU[h] ? h : 'flocon' });
     requestAnimationFrame(boucle);
     juger(E.qualite());
+    if (CR.spectacle) essayer(() => CR.spectacle.brancher({ E, ctx, aller, preparer, id: () => id, instance: () => courant && courant.inst, occupe: () => occupe || !!demande }));
     window.__cr = {
       aller, ctx, E, get id() { return id; }, get instance() { return courant && courant.inst; }, get occupe() { return occupe || !!demande; },
       geler(v) { gele = !!v; }, dessiner(dt) { if (courant) courant.inst.image(performance.now() / 1000, dt || 0.016); if (demande && !occupe) { const d = demande; demande = null; passer(d); } },

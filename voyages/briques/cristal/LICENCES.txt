@@ -6,6 +6,17 @@ Chaos, Solitons & Fractals 23, 2005 ; noyau adapté de evoluteur/snowflake-growe
 Champ de phase : R. Kobayashi, Physica D 63, 1993. Diagramme des formes : U. Nakaya, 1954 ; K. G. Libbrecht.
 
 Images de la cabane (boiserie, objets du rebord, forêt) : images composées pour ce module.
+Givre de la vitre : réseau d'aiguilles dendritiques, principe de D. Tourret et A. Karma, « Multiscale dendritic needle network
+model of alloy solidification », Acta Materialia 61, 6474-6491, 2013 ; code écrit pour ce module, sans reprise.
+Couleurs entre polariseurs : biréfringence de la glace (Δn = 0,0014), courbes de l'œil d'après C. Wyman, P.-P. Sloan et
+P. Shirley, « Simple analytic approximations to the CIE XYZ color matching functions », JCGT 2(2), 2013.
+Croissance des cristaux : J. Gravner et D. Griffeath, 2006 ; voir aussi arXiv 1710.04815.
+Bismuth, couleurs d'interférence de l'oxyde et indices : P. J. Bacon et J. M. Titterton, Z. Kristallogr. 141, 330, 1975.
+Indices optiques : H.-J. Hagemann, W. Gudat et C. Kunz, J. Opt. Soc. Am. 65, 742, 1975 (table CC0, refractiveindex.info).
+
+Textures et images de la lanterne, du mur, du jardin, de la vitre (forêt à l'aube, bêtes, bois) et des pierres : images
+générées ou composées pour ce module.
+
 Sons : entièrement synthétisés. Polices : Gelasio et Atkinson Hyperlegible, SIL OFL 1.1 (voir socle/polices).
 
 ----- snowflake-grower -----

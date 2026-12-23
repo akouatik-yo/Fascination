@@ -26,7 +26,7 @@
     { titre: 'Le Cristal et le sirop', modules: [
       { m: 'cristal', titre: 'Le Cristal', son: { rang: 'Son', avant: [{ s: '[data-id=reglages]' }] }, scenes: [
         { t: 'Flocon', s: ONGLET, cle: 'flocon', g: 'tout', qualites: true }, { t: 'Vitre', s: ONGLET, cle: 'vitre', g: 'tout' }, { t: 'Cuve', s: ONGLET, cle: 'cuve' }, { t: 'Pierres', s: ONGLET, cle: 'pierres' }, { t: 'Jardin', s: ONGLET, cle: 'jardin' },
-        { t: 'Lanterne', s: ONGLET, cle: 'lanterne' }, { t: 'Cabane', s: ONGLET, cle: 'cabane', g: 'rien', bonus: true } ] },
+        { t: 'Lanterne', s: ONGLET, cle: 'lanterne' }, { t: 'Cabane', s: ONGLET, cle: 'cabane', g: 'rien', bonus: true }, { spectacle: { t: 'Un hiver' }, n: 3, nom: 'Un hiver', cle: 'hiver', bonus: true } ] },
       { m: 'sirop', titre: 'La Lettre dans le sirop', son: { t: 'Son :', avant: [{ t: 'Plus de commandes' }] }, scenes: [
         { t: 'La lettre', s: ONGLET, cle: 'lettre', g: 'tout', qualites: true }, { t: 'Deux lettres', cle: 'deux' }, { t: 'Cuves', cle: 'cuves', g: 'tout' }, { t: 'Presse', cle: 'presse' }, { t: 'Livre', cle: 'livre', bonus: true } ] } ] },
     { titre: 'L’Auberge, le Tisserand, les lois', modules: [

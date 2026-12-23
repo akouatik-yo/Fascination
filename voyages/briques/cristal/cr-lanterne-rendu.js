@@ -125,33 +125,33 @@
      7 verre de la plaque · 8 acajou · 9 table · 10 creux · 11 velours · 12 laiton patiné */
   const AXE_Z = rx(Math.PI / 2); /* l'axe du tour (y) devient +z */
 
-  function corpsLanterne() {
+  function* corpsLanterne() {   // une partie à la fois (0,3 s d'un coup sur un téléphone)
     const f = new Forme();
-    /* le coffre */
+    yield; /* le coffre */
     f.sous(tr(0, 0.155, -0.035), (g) => g.boite(0.166, 0.19, 0.226, 0.018, 2));
-    /* semelle et corniche */
+    yield; /* semelle et corniche */
     f.sous(tr(0, 0.064, -0.035), (g) => g.boite(0.186, 0.018, 0.246, 0.006, 0));
     f.sous(tr(0, 0.247, -0.035), (g) => g.boite(0.182, 0.014, 0.242, 0.005, 0));
     f.sous(tr(0, 0.257, -0.035), (g) => g.boite(0.14, 0.01, 0.19, 0.004, 2));
-    /* les deux flancs : moulure, rivets, ouïes */
+    yield; /* les deux flancs : moulure, rivets, ouïes */
     for (const s of [-1, 1]) {
       const x = s * 0.0845, cadre = [[x, 0.088, -0.135], [x, 0.228, -0.135], [x, 0.228, 0.065], [x, 0.088, 0.065], [x, 0.088, -0.135]];
       for (let i = 0; i < 4; i++) f.tube([cadre[i], cadre[i + 1]], 0.0042, 8, 0);
       for (const p of cadre.slice(0, 4)) f.bille([p[0] + s * 0.003, p[1], p[2]], 0.0062, 0);
       for (let i = 0; i < 5; i++) f.sous(tr(s * 0.0838, 0.103, 0.0 + i * 0.011), (g) => g.boite(0.003, 0.032, 0.0042, 0.0015, 10));
     }
-    /* le hublot : verre rouge serti, loquet */
+    yield; /* le hublot : verre rouge serti, loquet */
     f.sous(chaine(tr(-0.087, 0.158, -0.05), rz(Math.PI / 2)), (g) => {
       g.tore(0.033, 0.0075, 28, 0);
       g.tour([[0.031, -0.002], [0.031, 0.003], [0.016, 0.0062], [0, 0.0072]], 28, 5);
       for (let i = 0; i < 6; i++) g.bille([Math.cos(i * 1.047) * 0.033, 0.0065, Math.sin(i * 1.047) * 0.033], 0.0035, 12);
     });
     f.tube([[-0.089, 0.158, -0.092], [-0.099, 0.158, -0.092], [-0.102, 0.146, -0.092]], 0.0036, 8, 0);
-    /* la porte de derrière, ses charnières */
+    yield; /* la porte de derrière, ses charnières */
     f.sous(tr(0, 0.152, -0.15), (g) => g.boite(0.122, 0.15, 0.008, 0.004, 2));
     for (const y of [0.11, 0.195]) f.sous(tr(-0.063, y, -0.152), (g) => g.tour([[0, -0.016], [0.0055, -0.016], [0.0055, 0.016], [0, 0.016]], 10, 0));
     f.bille([0.036, 0.155, -0.162], 0.009, 0);
-    /* la cheminée et sa couronne */
+    yield; /* la cheminée et sa couronne */
     f.sous(tr(0, 0.258, -0.055), (g) => {
       g.tour([[0.052, 0], [0.052, 0.008], [0.043, 0.013], [0.036, 0.016]], 32, 0);
       g.tour([[0.034, 0.012], [0.031, 0.08]], 32, 12);
@@ -163,17 +163,17 @@
       g.tour([[0.012, 0.106], [0.056, 0.11], [0.056, 0.116], [0.048, 0.122], [0.032, 0.134], [0.014, 0.142], [0.008, 0.144], [0.006, 0.152]], 32, 0);
       g.bille([0, 0.159, 0], 0.0095, 0);
     });
-    /* l'anse de cuivre sur le dessus, derrière la cheminée */
+    yield; /* l'anse de cuivre sur le dessus, derrière la cheminée */
     const anse = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; anse.push([Math.cos(a) * 0.052, 0.262 + Math.sin(a) * 0.03, -0.122]); }
     f.tube(anse, 0.0048, 8, 12);
-    /* la façade et la coulisse des plaques */
+    yield; /* la façade et la coulisse des plaques */
     f.sous(tr(0, 0.155, 0.086), (g) => g.boite(0.19, 0.2, 0.014, 0.005, 2));
     f.sous(tr(0, 0.155, 0.1315), (g) => g.boite(0.18, 0.17, 0.009, 0.004, 2));
     for (const y of [0.094, 0.216]) f.sous(tr(0, y, 0.11), (g) => g.boite(0.192, 0.012, 0.036, 0.003, 0));
     for (const x of [-0.084, 0.084]) for (const y of [0.075, 0.236]) f.bille([x, y, 0.094], 0.0055, 12);
     for (const x of [-0.095, 0.095]) f.tube([[x, 0.055, 0.094], [x, 0.255, 0.094]], 0.0035, 8, 12);
     for (const y of [0.055, 0.255]) f.tube([[-0.095, y, 0.094], [0.095, y, 0.094]], 0.0035, 8, 12);
-    /* le tube du condenseur puis l'objectif */
+    yield; /* le tube du condenseur puis l'objectif */
     f.sous(chaine(tr(0, 0.158, 0.135), AXE_Z), (g) => {
       g.tour([[0.072, 0], [0.072, 0.008], [0.062, 0.012]], 40, 0);
       g.tour([[0.058, 0.01], [0.058, 0.05]], 40, 2);
@@ -184,7 +184,7 @@
       g.tour([[0.041, 0.128], [0.047, 0.132], [0.05, 0.152], [0.047, 0.155], [0.041, 0.153], [0.038, 0.14]], 40, 0);
       g.tour([[0.038, 0.14], [0.026, 0.147], [0, 0.15]], 40, 4);
     });
-    /* la molette de mise au point, moletée */
+    yield; /* la molette de mise au point, moletée */
     f.sous(chaine(tr(-0.055, 0.15, 0.215), rz(Math.PI / 2)), (g) => {
       g.tour([[0.008, -0.01], [0.008, 0.008]], 14, 12);
       g.tour([[0.008, 0.006], [0.022, 0.009], [0.022, 0.02], [0.012, 0.023], [0.006, 0.027], [0, 0.028]], 28, 0);
@@ -643,7 +643,7 @@ void main(){
 
   /* ═══ le moteur ═══ */
   M.creer = function (canvas) {
-    const C = window.VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'lanterne', perdu() { R.pret = false; }, restaure() { construire(); R.surRetour && R.surRetour(); } });
+    const C = CR.noyau.differer(window.VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'lanterne', perdu() { R.pret = false; }, restaure() { R.jamais = false; construire(); R.surRetour && R.surRetour(); } }));
     if (!C) return null;
     const gl = C.gl;
     let P = {}, maillages = {}, TIR = null, W = 0, H = 0, K = {}, tx = {}, instances = null;
@@ -673,30 +673,35 @@ void main(){
       gl.bindVertexArray(null);
       return { vao, b, n: Q.n };
     }
-    function construire() {
+    const construire = () => { const g = construirePeuAPeu(); while (!g.next().done); };
+    function* construirePeuAPeu() {
       const noms = ['decor', 'dist', 'quartz', 'verre', 'optique', 'cuire', 'mur', 'faisceau', 'comp', 'copie', 'pouss', 'lueur'];
       P = {}; SOURCES.forEach((x, i) => { P[noms[i]] = C.programme(x[0], x[1], x[2]); });
       for (const k in P) if (!P[k]) throw new Error('lanterne : nuanceur ' + k);
-      maillages = { corps: maillage(corpsLanterne()), socle: null, table: maillage(table()), cadre: maillage(cadrePlaque()), verre: maillage(verrePlaque()), coulisse: maillage(coulisse()),
-        ratelier: maillage(ratelier()), coussin: maillage(coussin()), quartz: mailleQuartz(), bras: maillage(bras()) };
-      TIR = window.TIRAGE.creer(C, { niveaux: 5 });
+      const corps = yield* corpsLanterne(); yield;
+      maillages = { corps: maillage(corps), socle: null }; yield;
+      for (const [k, f] of [['table', table], ['cadre', cadrePlaque], ['verre', verrePlaque], ['coulisse', coulisse], ['ratelier', ratelier], ['coussin', coussin], ['bras', bras]]) { maillages[k] = maillage(f()); yield; }
+      maillages.quartz = mailleQuartz(); yield;
+      { const e = CR.noyau.ecart; CR.noyau.ecart = !!R.jamais; TIR = window.TIRAGE.creer(C, { niveaux: 5 }); CR.noyau.ecart = e; }   // la première fois, ses programmes se compilent à l'écart
+      yield;
       instances = C.instances(6, [4, 2], NP);
       tx.ombre = C.cible(1024, 1024, { format: 'rgba16f', profondeur: true, filtre: 'proche' });
       tx.proj = C.cible(768, 768, { format: 'rgba16f', mip: true });
       tx.verre = C.cible(1024, 1024, { format: 'rgba16f', mip: true });
       tx.verre2 = C.cible(1024, 1024, { format: 'rgba16f', mip: true });
-      tx.noir = C.texture(1, 1, { donnees: new Uint8Array([0, 0, 0, 255]) });
-      R.pret = true;
-      for (const k in images) chargerImage(k, images[k]);
-      for (const id in R.plaques) preparerPlaque(id, R.plaques[id].source);
+      tx.noir = C.texture(1, 1, { donnees: new Uint8Array([0, 0, 0, 255]) }); yield;
+      /* prêt seulement une fois les images et les plaques lues, celles arrivées en route comprises : une image peut passer entre deux */
+      for (const id in R.plaques) R.plaques[id] = { source: R.plaques[id].source };   // après une perte de contexte, tout est à refaire
+      const faites = new Map(), reste = () => { for (const k in images) if (faites.get(k) !== images[k]) return ['i', k]; for (const id in R.plaques) if (!R.plaques[id].carte) return ['p', id]; return null; };
+      for (let x; (x = reste());) { if (x[0] === 'i') { faites.set(x[1], images[x[1]]); chargerImage(x[1], images[x[1]], true); } else preparerPlaque(x[1], R.plaques[x[1]].source, true); yield; }
       R.pret = true; R.decorSale = R.murSale = R.optiqueSale = true;
       if (W) { const w = W, h = H; W = H = 0; K = {}; taille(w, h); }
     }
 
     /* ── images : le noyer, le laiton, les planches ── */
-    function chargerImage(nom, source) {
+    function chargerImage(nom, source, force) {
       images[nom] = source;
-      if (!R.pret) return;
+      if (!R.pret && !force) return;
       if (nom === 'mur') cuireMur(source);
       else { if (tx[nom]) C.liberer(tx[nom]); tx[nom] = C.texture(0, 0, { source, mip: true, repete: true, aniso: true }); }
       R.decorSale = R.murSale = true;
@@ -713,11 +718,11 @@ void main(){
       for (const k of ['alb', 'nor']) { gl.bindTexture(gl.TEXTURE_2D, tx[k].t); gl.generateMipmap(gl.TEXTURE_2D); }
       C.liberer(src);
     }
-    R.image = chargerImage;
+    R.image = (nom, source) => chargerImage(nom, source);
 
     /* ── plaques : la carte, puis la vignette qui sert au râtelier ── */
-    function preparerPlaque(id, source) {
-      if (!R.pret) { R.plaques[id] = { source }; return; }
+    function preparerPlaque(id, source, force) {
+      if (!R.pret && !force) { R.plaques[id] = { source }; return; }
       const c = CR.noyau.plaqueLire(source);
       const carte = C.texture(c.l, c.h, { format: 'rgba8', donnees: rgba(c) });
       const vignette = C.cible(256, 256, { format: 'rgba16f', mip: true });
@@ -909,9 +914,10 @@ void main(){
     R.liberer = function () { R.jete = true; for (const k in maillages) jeter(maillages[k]); if (TIR) TIR.liberer(); C.toutLiberer(); R.pret = false; };
 
     /* les programmes se compilent d'avance, sans bloquer l'image ; si cela échoue, chemin ordinaire */
-    if (window.VGL.preparer) window.VGL.preparer(gl, SOURCES, { urgent: true }).promesse.then(() => {
+    R.jamais = true; R.mure = Promise.resolve();
+    if (window.VGL.preparer) R.mure = window.VGL.preparer(gl, SOURCES, { urgent: true }).promesse.then(async () => {
       if (R.jete || C.perdu) return;
-      try { construire(); R.surPret && R.surPret(); } catch (e) { console.error(e); }
+      try { await CR.noyau.parTranches(construirePeuAPeu()); await CR.noyau.compiles(); R.jamais = false; if (R.jete) return; R.surPret && R.surPret(); } catch (e) { console.error(e); }
     });
     else construire();
     return R;

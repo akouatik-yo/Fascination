@@ -79,6 +79,7 @@ await presser('Retour à la carte');
 await dodo(800);
 dire((await voir('archipel-retour-carte')) > 3, 'et la carte revient');
 await p.evaluate(() => { window.__il.ouvrir('ile'); window.__il.ecrin.reveiller(); IL.spectacle.lancer(window.__il.app); });
+await p.waitForFunction(() => IL.spectacle.enCours, null, { timeout: 30000 });   // le premier monde se prépare avant le lever de rideau
 await dodo(3500);
 dire((await voir('voyage-depart')) > 2 && (await p.evaluate(() => IL.spectacle.enCours.voyage.enCours())), 'le grand voyage démarre');
 await p.evaluate(() => IL.spectacle.enCours.fermer());

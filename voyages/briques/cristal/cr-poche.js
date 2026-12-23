@@ -559,7 +559,8 @@ void main(){
       depuisPrise = phase === 'solide' ? depuisPrise + dt : 0;
       if (auto && phase === 'solide' && depuisPrise > 14 && repos > 40) recharger();
       if ((tMes += dt) > 0.3 && phase !== 'liquide') {
-        const m = sim.mesurer();
+        const m = sim.mesurerBientot();
+        if (m) {
         solide = m.solide;
         const v = Math.max(0, solide - solideAvant) / tMes; solideAvant = solide;
         cible = 20 + 34 * Math.max(0, Math.min(1.04, m.T / 0.95));
@@ -570,6 +571,7 @@ void main(){
         else if (phase === 'recharge' && solide < 0.004 && m.T > 1.3) { phase = 'refroidit'; tPhase = 0; }
         else if (phase === 'refroidit' && m.T < 0.05) liquide();
         tMes = 0;
+        }
       }
       temp += (cible - temp) * Math.min(1, dt / 0.9);
       declic += ((phase === 'prise' || phase === 'solide' ? 1 : 0) - declic) * Math.min(1, dt * 26);
@@ -734,5 +736,7 @@ void main(){
     };
   }
 
-  CR.poche = { creer };
+  /* pour les compiler d'avance (ceux du calcul sont déjà là : la cuve a le même) */
+  const programmes = () => [[null, FS_FORME(), 'poche-forme'], [null, FS_AIG(), 'poche-aiguilles'], [null, FS_VUE(), 'poche-vue']];
+  CR.poche = { creer, programmes };
 })(window.CR);

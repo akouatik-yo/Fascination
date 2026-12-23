@@ -259,7 +259,7 @@ void main(){ float m = 0.;
     LUMIERES,
     creer(canvas, K, surPerte) {
       const N = K.N;
-      let X = VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'flocon', perdu() { surPerte && surPerte(true); }, restaure() { construire(); surPerte && surPerte(false); } });
+      let X = CR.noyau.differer(VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'flocon', perdu() { surPerte && surPerte(true); }, restaure() { construire(); surPerte && surPerte(false); } }));
       if (!X) return null;
       let gl = X.gl, P = {}, T = null, tV = null, sc = null, net = null, g1 = null, g2 = null, W = 0, H = 0, D = 0, choix = [2, -1], imgV = null, bas = 0, finesse = 1.15e6;
       const sujet = () => ({ cel: null, rayon: 0, neuf: true, vues: [] }), S = [sujet(), sujet()];

@@ -20,7 +20,6 @@
    uMorph = (évènement 0|1 ou -1, rang du participant, phase, type 0 fusion | 1 mitose). */
 uniform vec4 uMorphC[12];
 uniform vec2 uMorphK, uMorphN;
-uniform vec4 uMorph;
 float mbH(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float mbBruit(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
  return mix(mix(mix(mbH(i),mbH(i+vec3(1,0,0)),f.x),mix(mbH(i+vec3(0,1,0)),mbH(i+vec3(1,1,0)),f.x),f.y),
@@ -28,14 +27,14 @@ float mbBruit(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
 // Champ lisse : k·log Σ exp(−(|p−c|−r)/k) ; > 0 dedans. Gradient analytique.
 float mbChamp(vec3 p, int e, float k, int nb, out vec3 g){
  float s=0.; g=vec3(0.);
- for(int j=0;j<6;j++){ if(j>=nb) break; vec4 c=uMorphC[e*6+j]; vec3 d=p-c.xyz; float l=max(length(d),1e-4);
+ for(int j=0;j<nb;j++){ vec4 c=uMorphC[e*6+j]; vec3 d=p-c.xyz; float l=max(length(d),1e-4);
   float w=exp(-(l-c.w)/k); s+=w; g+=w*d/l; }
  g=-g/max(s,1e-6);
  return k*log(max(s,1e-12));
 }
 vec3 mbCentre(){
  int e=int(uMorph.x+.5), nb=int(e==0?uMorphN.x:uMorphN.y);
- vec3 c0=vec3(0.); for(int j=0;j<6;j++){ if(j>=nb) break; c0+=uMorphC[e*6+j].xyz; } return c0/float(max(nb,1));
+ vec3 c0=vec3(0.); for(int j=0;j<nb;j++){ c0+=uMorphC[e*6+j].xyz; } return c0/float(max(nb,1));
 }
 // Projette le point p (monde) sur la surface commune, le long de sa direction propre. Le rayon part du centre du
 // participant quand les corps sont séparés, puis du centre de la masse quand ils se fondent : chaque pelage couvre
@@ -58,10 +57,10 @@ float mbDomine(vec3 p){
  int e=int(uMorph.x+.5), soi=int(uMorph.y+.5);
  float k=max(e==0?uMorphK.x:uMorphK.y,1e-4); int nb=int(e==0?uMorphN.x:uMorphN.y);
  float amp=uMorph.w>.5?.12:.1+2.3*uMorph.z*uMorph.z;
- vec3 c0=vec3(0.); for(int j=0;j<6;j++){ if(j>=nb) break; c0+=uMorphC[e*6+j].xyz; } c0/=float(max(nb,1));
+ vec3 c0=vec3(0.); for(int j=0;j<nb;j++){ c0+=uMorphC[e*6+j].xyz; } c0/=float(max(nb,1));
  vec3 q=normalize(p-c0+1e-5);
  float mine=-1e9, best=-1e9;
- for(int j=0;j<6;j++){ if(j>=nb) break; vec4 mc=uMorphC[e*6+j];
+ for(int j=0;j<nb;j++){ vec4 mc=uMorphC[e*6+j];
   float s=-(length(p-mc.xyz)-mc.w)/k+amp*(mbBruit(q*2.3+vec3(float(j)*3.7,1.3,float(j)*1.9))+.5*mbBruit(q*5.1+float(j)*5.3)+.25*mbBruit(q*11.+float(j)*2.1))*3.;
   if(j==soi) mine=s; else best=max(best,s); }
  return mine-best;
@@ -133,27 +132,36 @@ vec3 normAt(vec3 n){
  vec3 d=deform(n,surfaceGrain(n));
  return normalize(cross(deform(s,surfaceGrain(s))-d,deform(r,surfaceGrain(r))-d));
 }
+uniform vec4 uMorph;
+#ifdef FUSION
 ${MORPH}
+#endif
 `;
 
   /* ── Robe (zones, races de poil) ── */
   const ROBE = /* glsl */ `
 uniform float uFurType,uFurOther,uMarking,uTwoTone,uTwoTexture,uVolute,uVolN;
+#ifdef VOLUTES
 float vH(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float vBruit(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
  return mix(mix(mix(vH(i),vH(i+vec3(1,0,0)),f.x),mix(vH(i+vec3(0,1,0)),vH(i+vec3(1,1,0)),f.x),f.y),
             mix(mix(vH(i+vec3(0,0,1)),vH(i+vec3(1,0,1)),f.x),mix(vH(i+vec3(0,1,1)),vH(i+vec3(1,1,1)),f.x),f.y),f.z); }
+#endif
 // même bruit que la frontière des métaboules (mbDomine) : le fusionné garde les volutes de sa fusion
 float gVolJ=1.;
+#ifdef VOLUTES
 float voluteN(vec3 q,float j){ return vBruit(q*2.3+vec3(j*3.7,1.3,j*1.9))+.5*vBruit(q*5.1+j*5.3)+.25*vBruit(q*11.+j*2.1); }
+#endif
 float coatZone(vec3 p){
  float field;
  if(uMarking<.5)return 0.;
+ #ifdef VOLUTES
  if(uMarking>4.5){ // volutes d'un individu fusionné : la robe du membre dont le bruit l'emporte
   float c=cos(uVolute), s=sin(uVolute); vec3 q=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);
-  float best=-9.; gVolJ=1.; for(int j=1;j<6;j++){ if(float(j)>=uVolN) break; float v=voluteN(q,float(j)); if(v>best){ best=v; gVolJ=float(j); } }
+  float best=-9.; gVolJ=1.; for(int j=1;float(j)<uVolN;j++){ float v=voluteN(q,float(j)); if(v>best){ best=v; gVolJ=float(j); } }
   return smoothstep(-.035,.035,best-voluteN(q,0.));
  }
+ #endif
  if(uMarking<1.5)field=.31-abs(p.x+.18*p.y);
  else if(uMarking<2.5)field=-p.y+.16*sin(p.x*4.+p.z*3.)-.10;
  else if(uMarking<3.5)field=sin(p.x*6.8+p.z*2.7)*cos(p.y*6.1+p.z*5.7)+.21*sin(p.z*8.0)-.16;
@@ -289,17 +297,24 @@ void main(){
  vec3 p=deform(n,surfaceGrain(n)-.021+uVelours*(.03+.08*uLength));
  vRoot=n; vNormalW=normalize(mat3(modelMatrix)*normAt(n));
  vec4 pw=modelMatrix*vec4(p,1.);
+ #ifdef FUSION
  if(uMorph.x>-.5){ pw.xyz=mbProjeter(pw.xyz); vNormalW=normalize(mix(vNormalW,mbNormale(pw.xyz),mbPoids())); }
+ #endif
  vPw=pw.xyz;
  gl_Position=projectionMatrix*viewMatrix*pw;
 }`;
   const PEAU_FRAG = /* glsl */ `
+uniform vec4 uMorph;
+#ifdef FUSION
 ${MORPH}
+#endif
 ${COULEUR}
 varying vec3 vRoot,vNormalW,vPw;
 uniform float uDensity,uVelours;uniform sampler2D uDown;
 void main(){
+ #ifdef FUSION
  if(uMorph.x>-.5&&mbDomine(vPw)<-.02) discard;
+ #endif
  vec3 n=normalize(vRoot), eye=uWorldView;
  vec3 d=vec3(n.x*1.1+n.y*1.82-n.z*.29,n.z*1.4+n.x*.65,n.y*.9+n.z*.82);
  float broad=sin(d.z*21.+cos(d.x*14.)+sin(d.y*11.))*.5+.5;
@@ -347,7 +362,11 @@ void main() {
  vec3 normal=normalize(vec3(n.x/((1.+uShape*.20+uStretch)*uLarge)-uBend*n.x*n.y*.93,
                     n.y/max(.5,uHeight*(.94-uShape*.09)),n.z/((.96-uShape*.055-uStretch*.28)*uLarge)));
  // fusion, mitose : racine projetée sur la masse commune ; seules les racines du participant qui domine poussent
- vec3 mbDecal=vec3(0.), nF=n, mbN=vec3(0.); float mbW=0.; bool mbOn=uMorph.x>-.5;
+ vec3 mbDecal=vec3(0.), nF=n, mbN=vec3(0.); float mbW=0.;
+ #ifndef FUSION
+ const bool mbOn=false;
+ #else
+ bool mbOn=uMorph.x>-.5;
  if(mbOn){
   vec3 rw=(modelMatrix*vec4(p,1.)).xyz, pr=mbProjeter(rw);
   if(mbDomine(pr)<-.02){ gl_Position=vec4(2.,2.,2.,1.); return; }
@@ -358,6 +377,7 @@ void main() {
   // le poil se couche le long de la masse commune, pas le long du corps d'origine
   nF=normal; g=normalize(g-nF*dot(g,nF)+vec3(1e-5));
  }
+ #endif
  float f=uv.x, side=uv.y; float seed=aSeed.x;
  float land=uInertia;
  float flutter=abs(land)>.012?sin(uTime*(2.5+seed*3.)+seed*10.)*land:0.;
@@ -530,35 +550,47 @@ void main(){
 
   /* ── Géométrie des mèches (36 000 racines, 5 sections, 245 guides pour les touffes) ── */
   function graine(s) { let n = s >>> 0; return () => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return n / 4294967296; }; }
-  function geometrieMeches(THREE, count, seed) {
-    const rand = graine(seed), sections = 5;
-    const roots = new Float32Array(count * 3), seeds = new Float32Array(count * 4);
-    const grooming = new Float32Array(count * 4), fields = new Float32Array(count * 4);
-    const geo = new THREE.InstancedBufferGeometry();
-    const direction = () => { const y = rand() * 2 - 1, a = rand() * TAU, r = Math.sqrt(1 - y * y); return new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)); };
-    const guides = Array.from({ length: 245 }, () => { const n = direction(), t = new THREE.Vector3(0, 0, 1).cross(n).normalize(), b = n.clone().cross(t); return { n, t, b }; });
-    const root = new THREE.Vector3(), guideOffset = new THREE.Vector3(), flow = new THREE.Vector3(), cross = new THREE.Vector3();
-    for (let i = 0; i < count; i++) {
-      const clustered = rand() < 0.48;
-      let guard = rand() ** 3.8;
-      if (clustered) {
-        const { n, t, b } = guides[Math.floor(rand() * guides.length)];
-        const a = rand() * TAU, r = Math.sqrt(rand()) * (0.052 + rand() * 0.064);
-        root.copy(n).addScaledVector(t, Math.cos(a) * r).addScaledVector(b, Math.sin(a) * r).normalize();
-        guideOffset.copy(n).sub(root);
-        guard = 0.17 + guard * 0.83;
-      } else { root.copy(direction()); guideOffset.set(0, 0, 0); }
-      const { x, y, z } = root;
-      roots[i * 3] = x; roots[i * 3 + 1] = y; roots[i * 3 + 2] = z;
-      flow.set(0.47 + Math.cos(z * 5 + y * 3) * 0.34, -0.72 + Math.sin(x * 5 - z * 4) * 0.35, 0.24 + Math.sin(y * 6 + x * 4) * 0.37);
-      flow.addScaledVector(root, -flow.dot(root)).normalize();
-      cross.copy(root).cross(flow).normalize();
-      const grain = Math.sin(x * 4.2 + z * 3.1) * Math.sin(y * 4.7 - z * 3.4) * 0.024 + Math.cos(x * 6.2 + y * 3.1 + z * 4.8) * 0.010;
-      grooming.set([flow.x, flow.y, flow.z, grain], i * 4);
-      fields.set([Math.sin(x * 8 + y * 6 + z * 8) * Math.cos(z * 8.2 - y * 6.3), Math.sin(x * 13 + z * 9) * Math.sin(y * 14 + z * 7),
-        guideOffset.dot(cross) * 5, guideOffset.dot(flow) * 5], i * 4);
-      seeds.set([rand(), guard, rand(), rand()], i * 4);
+  function* racinesMeches(count, seed, T4) {
+    const rand = graine(seed), sin = Math.sin, cos = Math.cos;
+    const { roots, seeds, grooming, fields } = T4;
+    const D = [0, 0, 0];
+    const direction = () => { const y = rand() * 2 - 1, a = rand() * TAU, r = Math.sqrt(1 - y * y); D[0] = r * cos(a); D[1] = y; D[2] = r * sin(a); };
+    const G = new Float64Array(245 * 9);
+    for (let i = 0; i < 245; i++) {
+      direction(); const [nx, ny, nz] = D; let tx = 0 * nz - 1 * ny, ty = 1 * nx - 0 * nz, tz = 0 * ny - 0 * nx; const k = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1); tx *= k; ty *= k; tz *= k;
+      G.set([nx, ny, nz, tx, ty, tz, ny * tz - nz * ty, nz * tx - nx * tz, nx * ty - ny * tx], i * 9);
     }
+    for (let i = 0; i < count; i++) {
+      if (!(i & 255)) yield;
+      const clustered = rand() < 0.48;
+      let guard = rand() ** 3.8, x, y, z, ox = 0, oy = 0, oz = 0;
+      if (clustered) {
+        const g = Math.floor(rand() * 245) * 9;
+        const a = rand() * TAU, r = Math.sqrt(rand()) * (0.052 + rand() * 0.064), ca = cos(a) * r, sa = sin(a) * r;
+        x = G[g] + G[g + 3] * ca; y = G[g + 1] + G[g + 4] * ca; z = G[g + 2] + G[g + 5] * ca; x += G[g + 6] * sa; y += G[g + 7] * sa; z += G[g + 8] * sa;
+        const k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); x *= k; y *= k; z *= k;
+        ox = G[g] - x; oy = G[g + 1] - y; oz = G[g + 2] - z;
+        guard = 0.17 + guard * 0.83;
+      } else { direction(); x = D[0]; y = D[1]; z = D[2]; }
+      const i3 = i * 3, i4 = i * 4;
+      roots[i3] = x; roots[i3 + 1] = y; roots[i3 + 2] = z;
+      let fx = 0.47 + cos(z * 5 + y * 3) * 0.34, fy = -0.72 + sin(x * 5 - z * 4) * 0.35, fz = 0.24 + sin(y * 6 + x * 4) * 0.37;
+      const d = -(fx * x + fy * y + fz * z); fx += x * d; fy += y * d; fz += z * d;
+      { const k = 1 / (Math.sqrt(fx * fx + fy * fy + fz * fz) || 1); fx *= k; fy *= k; fz *= k; }
+      let cx = y * fz - z * fy, cy = z * fx - x * fz, cz = x * fy - y * fx;
+      { const k = 1 / (Math.sqrt(cx * cx + cy * cy + cz * cz) || 1); cx *= k; cy *= k; cz *= k; }
+      grooming[i4] = fx; grooming[i4 + 1] = fy; grooming[i4 + 2] = fz;
+      grooming[i4 + 3] = sin(x * 4.2 + z * 3.1) * sin(y * 4.7 - z * 3.4) * 0.024 + cos(x * 6.2 + y * 3.1 + z * 4.8) * 0.010;
+      fields[i4] = sin(x * 8 + y * 6 + z * 8) * cos(z * 8.2 - y * 6.3); fields[i4 + 1] = sin(x * 13 + z * 9) * sin(y * 14 + z * 7);
+      fields[i4 + 2] = (ox * cx + oy * cy + oz * cz) * 5; fields[i4 + 3] = (ox * fx + oy * fy + oz * fz) * 5;
+      seeds[i4] = rand(); seeds[i4 + 1] = guard; seeds[i4 + 2] = rand(); seeds[i4 + 3] = rand();
+    }
+  }
+  function geometrieMeches(THREE, count, seed) {
+    const sections = 5, geo = new THREE.InstancedBufferGeometry();
+    const roots = new Float32Array(count * 3), seeds = new Float32Array(count * 4), grooming = new Float32Array(count * 4), fields = new Float32Array(count * 4);
+    // les racines se calculent ensuite, par tranches (rf-rendu.js) : geo.userData.remplir est un générateur
+    geo.userData.remplir = racinesMeches(count, seed, { roots, seeds, grooming, fields });
     const uv = new Float32Array(sections * 4), indices = [];
     for (let k = 0; k < sections; k++) {
       const v = k * 2, f = k / (sections - 1);
@@ -576,8 +608,9 @@ void main(){
     return geo;
   }
 
-  // Sous-poil : 38 000 traits peints sur un canevas 512² (une fois).
-  function sousPoil(THREE) {
+  // Sous-poil : 38 000 traits peints sur un canevas 512², cuit au chantier (cuire-duvet.mjs → rf-duvet.js) ; peint ici si le fichier manque.
+  function sousPoil(THREE, image) {
+    if (image) { const t = new THREE.Texture(image); t.flipY = false; t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
     const rand = graine(4821), cn = document.createElement('canvas'); cn.width = cn.height = 512;
     const ctx = cn.getContext('2d'); ctx.fillStyle = '#777'; ctx.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 38000; i++) {
@@ -588,10 +621,12 @@ void main(){
     const t = new THREE.CanvasTexture(cn); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
   }
 
+  const VARIANTES = [{}, { VOLUTES: 1 }, { VOLUTES: 1, FUSION: 1 }];
+
   /* ── Fabrique ── */
-  function creer(THREE, partages) {
-    partages = partages || {};
-    const duvet = sousPoil(THREE);
+  function creer(THREE, partages, pretes) {
+    partages = partages || {}; pretes = pretes || {};
+    const duvet = sousPoil(THREE, pretes.duvet);
     const morphC = partages.uMorphC || { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -100, 0, 0.01)) };
     const morphK = partages.uMorphK || { value: new THREE.Vector2(0.05, 0.05) };
     const morphN = partages.uMorphN || { value: new THREE.Vector2(0, 0) };
@@ -611,13 +646,18 @@ void main(){
       };
       const uniforms = Object.fromEntries(Object.entries(v).map(([k, value]) => [k, { value }]));
       uniforms.uMorphC = morphC; uniforms.uMorphK = morphK; uniforms.uMorphN = morphN;
-      const peau = new THREE.Mesh(geoPeau, new THREE.ShaderMaterial({ uniforms, vertexShader: PEAU_VERT, fragmentShader: PEAU_FRAG, alphaToCoverage: true }));
-      const meches = new THREE.Mesh(geoMeches, new THREE.ShaderMaterial({ uniforms, vertexShader: MECHES_VERT, fragmentShader: MECHES_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }));
+      // trois variantes du même code : 0 courante, 1 volutes (individu fusionné), 2 fusion ou mitose en cours. Le code lourd n'est compilé qu'à part.
+      const mats = VARIANTES.map((defines) => ({ defines, peau: null, meches: null }));
+      const matiere = (k) => { const m = mats[k]; if (!m.peau) {
+        m.peau = new THREE.ShaderMaterial({ uniforms, defines: m.defines, vertexShader: PEAU_VERT, fragmentShader: PEAU_FRAG, alphaToCoverage: true });
+        m.meches = new THREE.ShaderMaterial({ uniforms, defines: m.defines, vertexShader: MECHES_VERT, fragmentShader: MECHES_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true });
+      } return m; };
+      const peau = new THREE.Mesh(geoPeau, matiere(0).peau), meches = new THREE.Mesh(geoMeches, matiere(0).meches);
       const groupe = new THREE.Group();
       groupe.add(peau, meches);
       peau.frustumCulled = meches.frustumCulled = false;
       peau.name = 'peau'; meches.name = 'meches';
-      return { groupe, peau, meches, u: uniforms, profilVu: null, cle: '' };
+      return { groupe, peau, meches, u: uniforms, profilVu: null, cle: '', variante: 0, matiere, varier(k) { if (this.variante === k) return; this.variante = k; const m = matiere(k); peau.material = m.peau; meches.material = m.meches; } };
     }
 
     const moyenne = (a, b) => { try { const x = new THREE.Color(a), y = new THREE.Color(b); return '#' + x.lerp(y, 0.45).getHexString(); } catch (e) { return a; } };
@@ -678,5 +718,11 @@ void main(){
     };
   }
 
-  RF.fourrure = { creer };
+  // L'image du sous-poil, décodée à côté avant creer(THREE, partages, { duvet }).
+  async function preparer() {
+    const P = { duvet: null };
+    { try { const b = new Blob([Uint8Array.from(atob(RF.DUVET), (c) => c.charCodeAt(0))], { type: 'image/webp' }); P.duvet = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch (e) { P.duvet = null; } }
+    return P;
+  }
+  RF.fourrure = { creer, preparer };
 })();

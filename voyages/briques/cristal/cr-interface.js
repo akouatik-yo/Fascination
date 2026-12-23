@@ -62,7 +62,6 @@
     o = o || {};
     document.body.classList.add('cr-page');
     const scene = el('div', 'cr-scene'); document.body.appendChild(scene);
-    const fondu = el('canvas', 'cr-fondu', null, { 'aria-hidden': 'true' }); document.body.appendChild(fondu);
     const vus = {}, dernieresCibles = { vitre: 'fenetre' };
     let rang = null, id = null, courant = null, E = null, legendeT = 0, demande = null, occupe = false, gele = false, choixOutil = false, mode = 'auto', venuDuRebord = false;
     const son = CR.son ? CR.son.creer() : null;
@@ -159,7 +158,7 @@
       bouton(rang, IC.regler, tiroir, { 'aria-label': 'Réglages et départs', title: 'Réglages et départs' }).classList.add('cr-ronde');
       if (i.pause) { const p = i.enPause(); bouton(rang, p ? IC.lire : IC.pause, () => { i.pause(!i.enPause()); commandes(); }, { 'aria-label': p ? 'Reprendre' : 'Pause' }).classList.add('cr-ronde'); }
     }
-    function marquer() { E.racine.querySelectorAll('.e-onglet').forEach((b, k) => b.setAttribute('aria-selected', String(LIEUX[k].id === id))); }
+    function marquer(vise) { E.racine.querySelectorAll('.e-onglet').forEach((b, k) => { b.setAttribute('aria-selected', String(LIEUX[k].id === (vise || id))); b.classList.toggle('cr-attend', LIEUX[k].id === vise); }); }
     function tailler(v) { essayer(() => v.inst.taille(v.hote.clientWidth, v.hote.clientHeight, window.devicePixelRatio || 1)); v.l = v.hote.clientWidth; v.h = v.hote.clientHeight; }
 
     function monter(nouveau) {
@@ -171,22 +170,35 @@
       if (ctx.reduit && inst.doux) essayer(() => inst.doux(true));
       return (vus[nouveau] = { hote, inst });
     }
-    /* « Un hiver » : monter un lieu à l'avance, caché mais à sa taille, pour qu'il se prépare */
-    function preparer(nouveau) {
-      if (vus[nouveau]) return vus[nouveau].inst;
-      const v = monter(nouveau); v.hote.style.visibility = 'hidden'; tailler(v);
-      return v.inst;
+    /* Un lieu jamais vu se prépare à l'écart, caché mais à sa taille, pendant que le lieu présent continue de vivre : ses programmes
+       (un par un), ses images et ses longs calculs (`inst.pretes()`), puis quelques images pour rien, le temps que tout soit sur la carte.
+       Sert aux onglets, au rebord et à « Un hiver ». */
+    let enChantier = 0;
+    const chantiers = {}, uneImage = () => new Promise((ok) => { let vu = false; const f = () => { if (!vu) { vu = true; ok(); } }; requestAnimationFrame(f); setTimeout(f, 150); });
+    function apprete(nouveau) {
+      if (chantiers[nouveau]) return chantiers[nouveau];
+      return (chantiers[nouveau] = (async () => {
+        enChantier++; await uneImage(); N.ecart = true;
+        let v; try { v = monter(nouveau); v.hote.style.visibility = 'hidden'; tailler(v); } finally { N.ecart = false; }
+        const i = v.inst; await N.compiles();
+        if (i.pretes) { try { await Promise.race([i.pretes(), new Promise((ok) => setTimeout(ok, 9000))]); } catch (e) { console.warn(e); } await N.compiles(); }
+        const gls = () => [...v.hote.querySelectorAll('canvas')].map((c) => { try { return c.getContext('webgl2'); } catch (e) { return null; } }).filter(Boolean);
+        N.ecart = true;   // un programme demandé à la première image attend lui aussi son tour
+        for (let n = 0; n < 5; n++) { await uneImage(); N.ecart = true; essayer(() => i.image(performance.now() / 1000, 0.016)); N.ecart = false; await N.compiles(); for (const g of gls()) await window.VGL.apres(g, 1500); }
+        if (courant !== v) essayer(() => i.actif && i.actif(false));
+        v.prete = true; return v;
+      })().finally(() => { enChantier--; J.remettre(); }));
     }
     function changer(d) {
       const avant = id;
       E.fermerFeuille(); choixOutil = false;
       if (courant) {
         if (avant === 'rebord' && courant.inst.memoriser) courant.inst.memoriser();
-        essayer(() => courant.inst.actif && courant.inst.actif(false)); courant.hote.hidden = true;
+        essayer(() => courant.inst.actif && courant.inst.actif(false));
         son && son.silence();
       }
       id = d.id;
-      courant = monter(id); courant.hote.hidden = false; courant.hote.style.visibility = '';
+      courant = monter(id); clearTimeout(courant.partT); courant.hote.classList.remove('cr-quitte', 'cr-part'); courant.hote.hidden = false; courant.hote.style.visibility = '';
       essayer(() => courant.inst.actif && courant.inst.actif(true));
       tailler(courant);
       if (d.cible) dernieresCibles[id] = d.cible;
@@ -204,51 +216,34 @@
       if (vers === id) { const i = courant.inst; if (cible && i.ouvrirSur) { essayer(() => i.ouvrirSur(cible, donnees)); commandes(); } return; }
       demande = { id: vers, cible, donnees };
     }
-    /* l'image quittée : copiée juste après son dessin ; si la toile est déjà vidée, on lui demande une photo */
-    function copier() {
-      const l = window.innerWidth, h = window.innerHeight, k = Math.min(1.5, window.devicePixelRatio || 1);
-      fondu.width = Math.round(l * k); fondu.height = Math.round(h * k);
-      const g = fondu.getContext('2d');
-      g.fillStyle = '#070b18'; g.fillRect(0, 0, fondu.width, fondu.height);
-      for (const c of courant.hote.querySelectorAll('canvas')) {
-        if (!c.offsetWidth || !c.width) continue;
-        const r = c.getBoundingClientRect();
-        try { g.drawImage(c, r.left * k, r.top * k, r.width * k, r.height * k); } catch (e) { /* */ }
-      }
-      const t = document.createElement('canvas'); t.width = t.height = 24;
-      const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(fondu, 0, 0, 24, 24);
-      const d = x.getImageData(0, 0, 24, 24).data;
-      let max = 0; for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2] - 14);
-      return max > 16;
-    }
+    /* le lieu quitté reste vivant jusqu'à ce que l'autre soit prêt ; sa dernière image s'efface alors par-dessus lui */
     async function passer(d) {
       occupe = true;
-      fondu.classList.remove('cr-part');
-      let vu = false;
-      try { vu = courant.inst.bouchon ? false : copier(); } catch (e) { console.warn(e); }
-      if (!vu && !courant.inst.bouchon && courant.inst.photo) {
-        try {
-          const c = await Promise.race([courant.inst.photo(Math.min(900, window.innerWidth)), new Promise((ok) => setTimeout(() => ok(null), 900))]);
-          if (c && c.width > 1) { fondu.getContext('2d').drawImage(c, 0, 0, fondu.width, fondu.height); vu = true; }
-        } catch (e) { console.warn(e); }
-      }
-      fondu.classList.add('cr-la');
+      const pret = vus[d.id] && (!chantiers[d.id] || vus[d.id].prete);
+      if (!pret) { marquer(d.id); try { await apprete(d.id); } catch (e) { console.error(e); } }
+      const avant = courant;
+      avant.hote.classList.remove('cr-part'); avant.hote.classList.add('cr-quitte');
       try { changer(d); } catch (e) { console.error(e); }
-      /* deux images sous le voile avant de le lever : le nouveau lieu est déjà peint */
+      /* deux images dessous avant qu'elle parte : le nouveau lieu est déjà peint */
       let n = 0;
-      const lever = () => { if (++n < 3) { requestAnimationFrame(lever); return; } fondu.classList.remove('cr-la'); fondu.classList.add('cr-part'); occupe = false; setTimeout(() => { if (!occupe) fondu.classList.remove('cr-part'); }, 950); };
+      const lever = () => {
+        if (++n < 3) { requestAnimationFrame(lever); return; }
+        avant.hote.classList.add('cr-part'); occupe = false;
+        avant.partT = setTimeout(() => { avant.hote.classList.remove('cr-quitte', 'cr-part'); if (courant !== avant) avant.hote.hidden = true; }, 950);
+      };
       requestAnimationFrame(lever);
     }
 
     window.addEventListener('resize', () => courant && tailler(courant));
-    let prec = 0;
+    let prec = 0, tourImage = false;
     function boucle(t) {
       requestAnimationFrame(boucle);
+      if (enChantier && courant && (tourImage = !tourImage)) return;   // un autre lieu se prépare : une image sur deux, la carte lui est laissée
       const dt = prec ? Math.min(0.5, (t - prec) / 1000) : 0.016; prec = t;
       if (document.hidden || !courant || gele) return;
       const t0 = performance.now();
       try { courant.inst.image(t / 1000, dt); } catch (e) { if (!courant.faute) { courant.faute = true; console.error(e); } }
-      if (mode === 'auto' && !occupe) J.mesurer(dt, performance.now() - t0);
+      if (mode === 'auto' && !occupe && !enChantier) J.mesurer(dt, performance.now() - t0);
       if (demande && !occupe) { const d = demande; demande = null; passer(d); }
     }
     /* retour d'Android : d'un objet, on revient à la cabane par le même chemin */
@@ -258,14 +253,13 @@
       return false;
     });
 
-    /* les photos de la cabane sont lues dès maintenant : le premier retour est déjà peint */
-    Object.keys(CR.images).filter((n) => n.startsWith('rebord-')).forEach((n) => N.image(n));
     CR.plaques && CR.plaques.charger();
     const h = location.hash.slice(1);
-    changer({ id: LIEU[h] ? h : 'flocon' });
+    const premier = LIEU[h] ? h : 'flocon';
+    apprete(premier).then(() => changer({ id: premier }));
     requestAnimationFrame(boucle);
     juger(E.qualite());
-    if (CR.spectacle) essayer(() => CR.spectacle.brancher({ E, ctx, aller, preparer, id: () => id, instance: () => courant && courant.inst, occupe: () => occupe || !!demande }));
+    if (CR.spectacle) essayer(() => CR.spectacle.brancher({ E, ctx, aller, apprete, id: () => id, instance: () => courant && courant.inst, occupe: () => occupe || !!demande }));
     window.__cr = {
       aller, ctx, E, get id() { return id; }, get instance() { return courant && courant.inst; }, get occupe() { return occupe || !!demande; },
       geler(v) { gele = !!v; }, dessiner(dt) { if (courant) courant.inst.image(performance.now() / 1000, dt || 0.016); if (demande && !occupe) { const d = demande; demande = null; passer(d); } },

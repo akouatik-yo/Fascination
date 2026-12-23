@@ -1111,6 +1111,36 @@ function cumulusMap(limit=4096,photo=false){
   return maps.cumulus;
 }
 
+/* Les cartes calculées (bruits, relief, aurore, bancs de nuages…) se font dans des travailleurs, dès l'ouverture : mêmes fonctions, recopiées
+   par leur texte, donc mêmes octets. carte(nom) rend la carte, ou null tant qu'elle n'est pas là. Sans travailleur, elle est calculée sur place. */
+const Cartes=(()=>{
+  const FONCTIONS=[clamp,lerp,makeRng,hash2i,hash2xy,tileValueNoise,tileFbm,tileWorley,buildNoiseTexture,buildSpecialTexture,buildTransmittanceLUT,perm289,simplexCorner,simplex,ease,buildVolume,buildRange,cubic,buildPolar,rangeMap,polarMap,cumulusMap];
+  const FAIRE={bruit:()=>({data:buildNoiseTexture(256)}),air:()=>({data:buildTransmittanceLUT(256,64)}),special:()=>({data:buildSpecialTexture(256)}),volume:()=>({data:buildVolume()}),range:(o)=>rangeMap(o.limite),polar:(o)=>polarMap(o.limite),cumulus:(o)=>cumulusMap(o.limite,o.photo)};
+  const pretes={},demandees={};let ouvriers=null,tour=0,limite=4096;
+  function ouvrir(){
+    if(ouvriers)return;ouvriers=[];
+    const texte='const DEG=Math.PI/180;const maps={};let dream=false,seed=12;const modestDevice='+modestDevice+';\n'+FONCTIONS.map(String).join('\n')+'\nconst FAIRE={'+Object.keys(FAIRE).map(k=>k+':'+FAIRE[k]).join(',')+'};\nonmessage=(e)=>{const o=e.data;dream=o.dream;seed=o.seed;if(o.nom==="cumulus")maps.cumulus=null;const c=FAIRE[o.nom](o),d=new Uint8Array(c.data);postMessage({nom:o.nom,cle:o.cle,w:c.w,h:c.h,data:d},[d.buffer])};';
+    try{
+      const url=URL.createObjectURL(new Blob([texte],{type:'text/javascript'}));
+      for(let i=0;i<2;i++){const w=new Worker(url);w.onmessage=(e)=>recevoir(e.data);w.onerror=(e)=>{if(e.preventDefault)e.preventDefault();console.warn('cartes : calcul dans la page',e.message);abandonner();};ouvriers.push(w);}
+    }catch(e){abandonner();}
+  }
+  function abandonner(){if(ouvriers)ouvriers.forEach(w=>w.terminate());ouvriers=[];}
+  function recevoir(m){if(demandees[m.nom]!==m.cle)return;pretes[m.nom]={cle:m.cle,carte:{w:m.w,h:m.h,data:m.data}};if(m.nom==='range'||m.nom==='polar')maps[m.nom]=pretes[m.nom].carte;}
+  const cle=(nom,photo)=>nom==='cumulus'?[nom,!!photo,dream,dream?seed:0].join():nom;
+  function carte(nom,photo){
+    const k=cle(nom,photo);if(pretes[nom]&&pretes[nom].cle===k)return pretes[nom].carte;
+    if(demandees[nom]!==k){
+      demandees[nom]=k;ouvrir();const o={nom,cle:k,limite,photo:!!photo,dream,seed};
+      if(ouvriers.length)ouvriers[tour++%ouvriers.length].postMessage(o);
+    }
+    if(ouvriers.length)return null;
+    if(nom==='cumulus')maps.cumulus=null;const c=FAIRE[nom](o2(photo));pretes[nom]={cle:k,carte:c};return c;
+  }
+  const o2=(photo)=>({limite,photo:!!photo});
+  return {carte,limiter(n){limite=n;},oublier(nom){delete demandees[nom];delete pretes[nom];}};
+})();
+
 function onlySea(s,aspect){
   if(s.siteIdx!==1 || Math.sin(s.yawRad)>=0)return false;
   const y=Math.tan(s.fovRad/2), x=y*aspect;
@@ -3080,6 +3110,51 @@ void main() {
   gl_FragColor = vec4(sat3(col), 1.0);
 }
 `;
+/* Le ciel et ses nuages tiennent dans deux très gros nuanceurs (deux secondes de compilation sur un téléphone). Chacun est découpé en
+   parts : une part que la scène n'emploie pas est remplacée par le résultat neutre qu'elle rendrait de toute façon (mêmes seuils que ses
+   gardes), donc l'image est la même. PARTS[genre][nom] = [bit, { fonction : corps neutre }]. */
+const ZERO3='return vec3(0.0);',ZERO4='return vec4(0.0);';
+const PARTS={
+  ciel:{
+    nuit:[1,{renderStars:ZERO3,renderPlanets:ZERO3,shoreLights:ZERO3}],
+    lune:[2,{renderMoon:'moonMask=0.0; return vec3(0.0);'}],
+    aurore:[4,{evalAurora:ZERO3,northernLights:ZERO3}],
+    poeme:[8,{wandering:ZERO3}],
+    pluie:[16,{evalPrecipCurtain:'curtainDist=999.0; return vec4(0.0);'}],
+    halos:[32,{evalOptics:ZERO3}],
+    mer:[64,{hasWater:'return false;',waterSlope:'return vec2(0.0);',merPente:'s2=0.0; P=vec2(0.0); pied=0.0; return vec2(0.0);',merEclat:ZERO3}],
+    coton:[128,{fairClouds:ZERO4}],
+    large:[256,{maritimeSky:'return sky;'}],
+  },
+  nuages:{
+    haut:[1,{evalHighClouds:'csHaloAmt=0.0; return vec4(0.0);'}],
+    moyen:[2,{evalMidClouds:'midTrans=1.0; asFrost=0.0; acCorona=0.0; return vec4(0.0);'}],
+    bas:[4,{sampleLowField:'mam=0.0; return 0.0;'}],
+    geant:[8,{sampleHeroCb:'isAnvil=0.0; mam=0.0; return 0.0;'}],
+    mer:[16,{hasWater:'return false;'}],
+  },
+};
+function sansCorps(src,fonction,corps){
+  const m=new RegExp('^(?:float|vec[234]|bool) '+fonction+'\\([^)]*\\) *\\{','m').exec(src);
+  if(!m)throw Error('nuanceur : '+fonction+' introuvable');
+  let i=m.index+m[0].length,n=1;while(n){const c=src[i++];if(c==='{')n++;else if(c==='}')n--;}
+  return src.slice(0,m.index+m[0].length)+' '+corps+' }'+src.slice(i);
+}
+function variante(genre,source,masque){
+  for(const [bit,corps] of Object.values(PARTS[genre]))if(!(masque&bit))for(const k in corps)source=sansCorps(source,k,corps[k]);
+  if(genre==='nuages'&&!(masque&12))source=sansCorps(source,'evalLowClouds','lowTrans=1.0; return vec4(0.0);');
+  return source;
+}
+const eauDe=(st)=>(st.siteIdx>2.5&&st.siteIdx<3.5)||(st.siteIdx>.5&&st.siteIdx<1.5);
+function partsDuCiel(st){
+  let m=0;const g=st.lFeat&8||st.mFeat&8,vive=(st.clouds||st.pIdx);
+  if(st.night>0)m|=1;if(st.moonDir[1]>=-.05)m|=2;if(st.aurora>=.001)m|=4;if((st.poem===1||st.poem===2)&&st.night>=.001)m|=8;
+  if(st.pIdx>.5||g)m|=16;if(st.pIdx>.5||st.hCode>2.5||(st.mCode===1&&vive))m|=32;
+  if(eauDe(st))m|=64;if(st.clouds&&st.cotton)m|=128;if(st.fairDay>0)m|=256;return m;
+}
+function partsDesNuages(st){
+  let m=0;if(st.hCode&&st.hCov>=.01)m|=1;if(st.mCode&&st.mCov>=.01)m|=2;if(st.lCode&&st.lCov>=.01)m|=4;if(st.heroStr>=.02)m|=8;if(eauDe(st))m|=16;return m;
+}
 /* ============================================================================
    5. WEBGL SKY RENDERER (WebGL1, adaptive DPR, zero external assets)
    ============================================================================ */
@@ -3087,7 +3162,8 @@ class SkyRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     const opts = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
-    this.gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
+    // WebGL 2 d'abord (mêmes nuanceurs) : ses clôtures disent sans bloquer quand la carte a fini de compiler
+    this.gl = canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
     if (!this.gl) throw new Error('WebGL indisponible sur cet appareil.');
     this.dprScale = modestDevice ? 0.80 : 1;
     this.quality = 'auto';
@@ -3096,22 +3172,26 @@ class SkyRenderer {
     this.sampleFrames = 0;
     this.frameIndex = 0;
     this.previous = null;
+    this.saut = true;        // la scène vient de changer : on attend qu'elle soit complète avant de la montrer
     this.init();
     // Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : tout ce qui vit côté carte graphique est recréé à son retour
     if (window.SOCLE && window.SOCLE.gardeGL) window.SOCLE.gardeGL(canvas, { restaure: () => this.restaurer() });
   }
 
   restaurer() {
-    for (const k of ['range','special','cotton','lastBank','cloudPass','volume','buffers','polar','forest']) this[k] = null;
+    for (const k of ['fondBruit','fondAir','range','special','cotton','lastBank','volume','buffers','polar','forest']) this[k] = null;
+    this.saut = true;
     this.pauseKey = null;
     this.init();
   }
 
+  // All the ramps in these shaders are scalar, including descending ones.
+  traduire(src) { return src.replace(/[^\x09\x0a\x0d\x20-\x7e]/g,' ').replace(/\bsmoothstep\(/g,'ramp('); }
+
   compile(type, src) {
     const gl = this.gl;
     const sh = gl.createShader(type);
-    // All the ramps in these shaders are scalar, including descending ones.
-    gl.shaderSource(sh,src.replace(/[^\x09\x0a\x0d\x20-\x7e]/g,' ').replace(/\bsmoothstep\(/g,'ramp('));
+    gl.shaderSource(sh,this.traduire(src));
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
       const log = gl.getShaderInfoLog(sh) || 'Erreur shader inconnue';
@@ -3169,18 +3249,28 @@ class SkyRenderer {
     return tex;
   }
 
-  makeProgram(source) {
-    const gl = this.gl;
-    const fs = this.compile(gl.FRAGMENT_SHADER,source);
-    const prog = gl.createProgram();
+  // Un programme lancé, sans rien demander à la carte ; finir() l'interroge quand elle a fini.
+  lancer(source) {
+    const gl = this.gl, sh=gl.createShader(gl.FRAGMENT_SHADER), prog = gl.createProgram();
+    gl.shaderSource(sh,this.traduire(source));gl.compileShader(sh);
     gl.attachShader(prog, this.vs);
-    gl.attachShader(prog, fs);
+    gl.attachShader(prog, sh);
     gl.bindAttribLocation(prog,0,'aPos');
-    gl.linkProgram(prog);
+    gl.linkProgram(prog);gl.flush();
+    return {prog,sh,source,cloture:gl.fenceSync?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null,images:0};
+  }
+  fini(L) {
+    const gl=this.gl;L.images++;
+    if(!L.cloture)return L.images>10;
+    if(gl.getSyncParameter(L.cloture,gl.SYNC_STATUS)!==gl.SIGNALED)return false;
+    gl.deleteSync(L.cloture);return true;
+  }
+  finir({prog,sh,source}) {
+    const gl = this.gl;
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      throw new Error('Program link error: ' + gl.getProgramInfoLog(prog));
+      throw new Error('Program link error: ' + gl.getProgramInfoLog(prog)+'\n'+(gl.getShaderInfoLog(sh)||''));
     }
-    gl.deleteShader(fs);
+    gl.deleteShader(sh);
     gl.useProgram(prog);
     const u={};
     for (const match of source.matchAll(/uniform\s+\w+\s+(u\w+)\s*;/g)) {
@@ -3189,6 +3279,24 @@ class SkyRenderer {
     const samplers={uNoise:0,uSpecial:1,uTrans:2,uMoonTex:3,uSkyView:4,uCloudLayer:5,uVolume:6,uPolar:6,uRange:7};
     for (const [name,unit] of Object.entries(samplers)) if(u[name]) gl.uniform1i(u[name],unit);
     return {prog,u};
+  }
+  /* Le programme du genre ('air' | 'ciel' | 'nuages') qui a au moins les parts du masque ; null s'il se compile encore. Un seul à la fois. */
+  programme(genre,masque) {
+    const cat=this.catalogue[genre];let mieux=null;
+    for(const [m,P] of cat)if(P.u&&(m&masque)===masque&&(!mieux||m<mieux[0]))mieux=[m,P];
+    if(mieux)return mieux[1];
+    if(!cat.has(masque)){const P={genre,masque};cat.set(masque,P);this.aCompiler.push(P);}
+    return null;
+  }
+  /* à défaut : celui qui a le plus de parts en commun */
+  approche(genre,masque) {
+    let mieux=null,n=-1;for(const [m,P] of this.catalogue[genre])if(P.u){let k=0;for(let b=m&masque;b;b&=b-1)k++;if(k>n){n=k;mieux=P;}}
+    return mieux;
+  }
+  battre() {
+    if(this.enCours){if(!this.fini(this.enCours.L))return;const P=this.enCours;this.enCours=null;Object.assign(P,this.finir(P.L));P.L=null;}
+    const P=this.aCompiler.shift();if(!P)return;
+    P.L=this.lancer(P.genre==='air'?SKY_LUT_GLSL:variante(P.genre,P.genre==='ciel'?FRAG_SRC:CLOUD_GLSL,P.masque));this.enCours=P;
   }
 
   bind(unit,tex) {
@@ -3212,8 +3320,8 @@ class SkyRenderer {
     const gl=this.gl;
     if (!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision) throw Error('Précision GPU insuffisante');
     this.vs=this.compile(gl.VERTEX_SHADER,VERT_SRC);
-    this.atmosphere=this.makeProgram(SKY_LUT_GLSL);
-    this.camera=this.makeProgram(FRAG_SRC);
+    this.catalogue={air:new Map(),ciel:new Map(),nuages:new Map()};this.aCompiler=[];this.enCours=null;
+    this.programme('air',0);this.battre();
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
@@ -3222,8 +3330,7 @@ class SkyRenderer {
     gl.disable(gl.DITHER);
 
     this.textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.uploadTex(0, 256, 256, buildNoiseTexture(256), true, true);
-    this.uploadTex(2, 256, 64,  buildTransmittanceLUT(256, 64), false, false);
+    Cartes.limiter(this.textureLimit);Cartes.carte('bruit');Cartes.carte('air');
     this.moonTexture(3);
     this.empty=this.uploadTex(5,1,1,new Uint8Array(4),false,false);
     this.bind(1,this.empty);
@@ -3322,11 +3429,6 @@ class SkyRenderer {
     gl.uniform4f(u.uGround, st.gWet, st.gSnow, st.gIce, st.gHail);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if(!pass.checked){
-      const error=gl.getError();
-      if(error!==gl.NO_ERROR)throw new Error(`Premier rendu WebGL : ${error}`);
-      pass.checked=true;
-    }
   }
 
   render(st) {
@@ -3340,33 +3442,25 @@ class SkyRenderer {
       this.pauseKey=key;
       if(this.held>(st.clouds && !st.cotton?14:0) && !app.capture && !needsMeter())return;
     }else this.pauseKey=null;
+    const P=this.reunir(st);if(!P)return false;   // la scène se prépare : l'image d'avant reste
     if(!old || Math.abs(st.sunDir[1]-this.skyElevation)>0.00009 || Math.abs(st.turb-this.skyTurb)>0.005) {
       this.bind(4,this.empty);
       this.bind(5,this.empty);
-      this.draw(this.atmosphere,this.lut,st);
+      this.draw(P.air,this.lut,st);
       this.skyElevation=st.sunDir[1]; this.skyTurb=st.turb;
     }
     this.bind(4,this.lut.tex);
-    if(!onlySea(st,this.canvas.width/this.canvas.height) && !this.range){
-      const terrain=rangeMap(this.textureLimit);
-      this.range=this.uploadTex(7,terrain.w,terrain.h,terrain.data,false,false);
-    }
-    if(!this.special && ((st.clouds && !st.cotton) || st.pIdx || (st.mFeat&8) || (st.lFeat&8))){
-      this.special=this.uploadTex(1,256,256,buildSpecialTexture(256),true,true);
-    }
     let cloudImage=this.empty;
     if(st.clouds && st.cotton){
-      const map=cumulusMap(this.textureLimit,this.quality==='high');
-      if(this.lastBank!==map){this.lastBank=map;
+      const map=P.banc;
+      if(map && this.lastBank!==map){this.lastBank=map;
         if(this.cotton)gl.deleteTexture(this.cotton);
         this.cotton=this.uploadTex(5,map.w,map.h,map.data,true,false);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
         this.cloudWidth=map.w;
       }
-      cloudImage=this.cotton;
-    } else if(st.clouds) {
-      if(!this.cloudPass)this.cloudPass=this.makeProgram(CLOUD_GLSL);
-      if(!this.volume && (st.lCode || st.heroStr || st.mCode===1))this.volume=this.uploadTex(6,528,528,buildVolume(),false,false);
+      cloudImage=this.cotton||this.empty;
+    } else if(st.clouds && P.nuages) {
       if(this.needsCloudResize) {
         if(this.buffers) for(const {tex,fb} of this.buffers) {
           gl.deleteFramebuffer(fb); gl.deleteTexture(tex);
@@ -3384,22 +3478,45 @@ class SkyRenderer {
       this.bind(5,this.buffers[0].tex);
       // en définition réduite, un lissage plus long (moins de pas par image, plus d'images moyennées)
       const low=this.quality==='low' || this.dprScale<0.68;
-      this.draw(this.cloudPass,this.buffers[1],st,still ? (low?0.86:0.77):0);
+      this.draw(P.nuages,this.buffers[1],st,still ? (low?0.86:0.77):0);
       this.buffers.reverse();
       cloudImage=this.buffers[0].tex;
       this.frameIndex++;
     }
     this.bind(5,cloudImage);
-    if(!this.polar && st.aurora>0){
-      const polar=polarMap(this.textureLimit);
-      this.polar=this.uploadTex(6,polar.w,polar.h,polar.data,false,false);
-    }
     if(st.siteIdx===5){
       if(!this.forest)this.forest=this.uploadTex(6,...forestTexture(this.textureLimit),true,false);
       this.bind(6,this.forest);
     }else this.bind(6,this.polar||this.empty);
-    this.draw(this.camera,null,st);
+    this.draw(P.ciel,null,st);
     this.previous=st;
+  }
+  /* Tout ce que demande cette image : programmes et cartes. Après un changement de scène, null tant qu'il manque quelque chose ; en cours
+     de route (la nuit qui tombe, un nuage ajouté), on dessine avec ce qu'on a et la suite arrive toute seule. */
+  reunir(st) {
+    let envois=0;const manque=[];
+    const carte=(cle,nom,poser,photo)=>{if(this[cle])return;const c=Cartes.carte(nom,photo);if(!c){manque.push(nom);return;}if(envois++){manque.push(nom);return;}this[cle]=poser(c)||true;};
+    carte('fondBruit','bruit',c=>this.uploadTex(0,256,256,c.data,true,true));
+    carte('fondAir','air',c=>this.uploadTex(2,256,64,c.data,false,false));
+    const volumes=st.clouds&&!st.cotton,air=this.programme('air',0),ciel=this.programme('ciel',partsDuCiel(st)),nuages=volumes?this.programme('nuages',partsDesNuages(st)):null;
+    if(!onlySea(st,this.canvas.width/this.canvas.height))carte('range','range',c=>this.uploadTex(7,c.w,c.h,c.data,false,false));
+    if(volumes || st.pIdx || (st.mFeat&8) || (st.lFeat&8))carte('special','special',c=>this.uploadTex(1,256,256,c.data,true,true));
+    if(volumes&&(st.lCode || st.heroStr || st.mCode===1))carte('volume','volume',c=>this.uploadTex(6,528,528,c.data,false,false));
+    if(st.aurora>0)carte('polar','polar',c=>this.uploadTex(6,c.w,c.h,c.data,false,false));
+    let banc=null;if(st.clouds&&st.cotton){banc=Cartes.carte('cumulus',this.quality==='high');if(!banc&&!this.cotton||!banc&&dream)manque.push('cumulus');}
+    this.battre();
+    const essentiel=this.fondBruit&&this.fondAir&&air;
+    if(!essentiel)return null;
+    if(this.saut&&(manque.length||!ciel||volumes&&!nuages))return null;
+    const P={air,ciel:ciel||this.approche('ciel',partsDuCiel(st)),nuages:nuages||(volumes?this.approche('nuages',partsDesNuages(st)):null),banc};
+    if(!P.ciel)return null;
+    if(!this.saut)this.prevoir();
+    this.saut=false;return P;
+  }
+  /* au calme, les cartes des autres scènes : le changement suivant ne les attendra pas */
+  prevoir() {
+    if(this.prevues||(this.nbPrevoir=(this.nbPrevoir||0)+1)<90)return;
+    for(const n of ['special','volume','range','polar'])Cartes.carte(n);this.prevues=true;
   }
 }
 
@@ -4770,6 +4887,7 @@ function applyPreset(id, instant) {
   if(app.compareSaved)setPlaying(app.compareSaved.playing);
   $('eventToast').classList.remove('show');
   app.activePreset = id;
+  if(renderer)renderer.saut=true;
   performanceMode=theatre.some(s=>s[0]===id)?id:'';
   stormOn=ORAGES.includes(id);
   stageFX.reset();updateStorm();
@@ -6047,6 +6165,8 @@ function updateGround(dt, pType, effInt) {
   }
 }
 
+let voile=true;
+function voiler(v){if(v===voile)return;voile=v;$('attente').classList.toggle('la',v);}
 function frame(now,initial=false) {
   requestAnimationFrame(frame);
   if(document.hidden && !initial){lastFrame=now;return;}
@@ -6169,10 +6289,13 @@ function frame(now,initial=false) {
   };
 
   if(live && !initial)renderer.adaptQuality(elapsed);
-  try {renderer.render(renderState);} catch(err){
+  let montre=true;
+  try {montre=renderer.render(renderState)!==false;} catch(err){
     if(renderer instanceof SkyRenderer){useSoftware(err);$('look').disabled=true;$('look').value='0';renderer.render(renderState);}
     else throw err;
   }
+  voiler(!montre);
+  if(!montre)return;
   $('guess').hidden=!dream||!cotton||trip;
   const impacts=sk.pDist==='here' && !['none','diamond_dust'].includes(sk.precip);
   const showForeground=app.showFg && !app.compareSaved && (impacts || Math.max(...Object.values(app.ground))>0.03);
@@ -6261,7 +6384,7 @@ function lookFor(){
  $('clue').textContent='Un indice';
 }
 $('nextForm').onclick=()=>{shape=(shape+1)%6;lookFor()};
-$('anew').onclick=()=>{seed=Math.floor(Math.random()*2147483647);maps.cumulus=null;lookFor()};
+$('anew').onclick=()=>{seed=Math.floor(Math.random()*2147483647);maps.cumulus=null;if(renderer)renderer.saut=true;lookFor()};
 window.exportSky=exportSky;
 function forestTexture(limit){
  const w=Math.min(limit,4096),h=w/8,c=document.createElement('canvas');

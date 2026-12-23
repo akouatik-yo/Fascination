@@ -267,18 +267,19 @@
         }
         return c;
       }
+      const imagesLues = [];
       function chargerImages() {
         if (!R) return;
-        N.image('lanterne-mur').then((i) => { R.image('mur', i || planchesDeRepli()); images++; });
-        N.image('lanterne-noyer').then((i) => { if (i) R.image('noyer', i); images++; });
-        N.image('cuve-chene').then((i) => { if (i) R.image('chene', i); images++; });
-        N.image('lanterne-laiton').then((i) => { if (i) R.image('laiton', i); images++; });
+        imagesLues[imagesLues.length] = N.image('lanterne-mur').then((i) => { R.image('mur', i || planchesDeRepli()); images++; });
+        imagesLues[imagesLues.length] = N.image('lanterne-noyer').then((i) => { if (i) R.image('noyer', i); images++; });
+        imagesLues[imagesLues.length] = N.image('cuve-chene').then((i) => { if (i) R.image('chene', i); images++; });
+        imagesLues[imagesLues.length] = N.image('lanterne-laiton').then((i) => { if (i) R.image('laiton', i); images++; });
       }
 
       poser();
       chargerImages();
       let lues = false;
-      O.charger().then(() => { lues = true; preparer(E.plaque); mondeSale = true; if (R) R.optiqueSale = true; });
+      const plaquesLues = O.charger().then(() => { lues = true; preparer(E.plaque); mondeSale = true; if (R) R.optiqueSale = true; });
       if (R) R.surRetour = () => { monde.optique.verreSale = true; chargerImages(); poser(); };
       let oublier = null;
       if (CR.plaques && CR.plaques.ecouter) oublier = CR.plaques.ecouter(() => { if (R) R.decorSale = true; aRevoir = true; ctx.emettre('reglages'); });
@@ -355,6 +356,7 @@
 
       return {
         taille, image, photo,
+        pretes: () => Promise.all([R && R.mure, plaquesLues, ...imagesLues]),
         actif(oui) { actif = !!oui; if (!actif) { doigts.clear(); pince = null; } else if (R) R.decorSale = R.murSale = R.optiqueSale = true; },
         regler(cle, v) { regler(cle, v); ctx.emettre('action'); },
         reglages() {

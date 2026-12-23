@@ -67,12 +67,13 @@
       const vao = gl.createVertexArray(), b = gl.createBuffer(), e = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(ix), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: ix.length }; })();
 
     /* textures photographiques */
+    const souffle = () => new Promise((ok) => setTimeout(ok, 20));
     let texA = C.texture(1, 1, { donnees: new Uint8Array([110, 110, 110, 255]) }), texB = C.texture(1, 1, { donnees: new Uint8Array([70, 98, 40, 128]) }), texOK = 0;
-    const pretes = Promise.all([R.image('basalte'), R.image('cordee'), R.image('canopee')]).then(([a, b, c]) => {
+    const pretes = Promise.all([R.image('basalte'), R.image('cordee'), R.image('canopee')]).then(async ([a, b, c]) => {   // un travail par image : lecture, mélange, envois
       if (mort || !a || !b || !c) return; const n = 768, k = document.createElement('canvas'); k.width = k.height = n; const x = k.getContext('2d', { willReadFrequently: true });
-      x.drawImage(a, 0, 0, n, n); const da = x.getImageData(0, 0, n, n); x.drawImage(b, 0, 0, n, n); const db = x.getImageData(0, 0, n, n).data; for (let i = 0; i < db.length; i += 4) da.data[i + 1] = db[i];
-      C.liberer(texA); texA = C.texture(n, n, { donnees: new Uint8Array(da.data.buffer), repete: true, mip: true });
-      C.liberer(texB); texB = C.texture(0, 0, { source: c, repete: true, mip: true }); texOK = 1; r.images = true;
+      x.drawImage(a, 0, 0, n, n); const da = x.getImageData(0, 0, n, n); await souffle(); x.drawImage(b, 0, 0, n, n); const db = x.getImageData(0, 0, n, n).data; for (let i = 0; i < db.length; i += 4) da.data[i + 1] = db[i];
+      await souffle(); if (mort) return; C.liberer(texA); texA = C.texture(n, n, { donnees: new Uint8Array(da.data.buffer), repete: true, mip: true });
+      await souffle(); if (mort) return; C.liberer(texB); texB = C.texture(0, 0, { source: c, repete: true, mip: true }); texOK = 1; r.images = true;
     });
 
     /* cibles de cuisson, selon la taille du champ */

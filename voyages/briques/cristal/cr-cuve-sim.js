@@ -129,10 +129,19 @@ void main(){
   function creer(C, o) {
     const l = o.l | 0, h = o.h | 0;
     const pQ = C.programme(null, FS_Q, 'cuve-q'), pP = C.programme(null, FS_PAS, 'cuve-pas'), pM = C.programme(null, FS_MES, 'cuve-mesure');
+    if (CR.noyau && CR.noyau.ecart) C.programme(null, FS_CUIT, 'cuve-cuit');   // demandé d'avance avec les autres (voir cuit)
     let etat = C.double(l, h, { format: 'rgba32f', filtre: 'proche' });
     let q = C.cible(l, h, { format: 'rgba32f', filtre: 'proche' });
     const MX = 16, MY = 22;
     const mes = C.cible(MX, MY, { format: 'rgba32f', filtre: 'proche' });
+    let demande = null, tampon = null;
+    const oublier = () => { if (demande && demande.s) C.gl.deleteSync(demande.s); demande = null; };
+    const bilan = (d) => {
+      let s = 0, t = 0, n = 0;
+      const k = d instanceof Uint8Array ? 1 / 255 : 1;
+      for (let i = 0; i < d.length; i += 4) { s += d[i] * k; t += d[i + 1] * k; n += d[i + 2] * k; }
+      return n > 0 ? { solide: s / n, T: t / n } : { solide: 0, T: p.bain };
+    };
     const uEv = new Float32Array(N_EV * 4), uEv2 = new Float32Array(N_EV * 4);
     const p = { rappelSol: 0, isole: 0, symetrie: 6, delta: 0.04, K: 1.6, eps: 0.01, dt: 0.0002, bain: 0, rappel: 0.03, fonte: 0, bruit: 0.01, radial: null };
     const boite = o.boite ? [o.boite.cx, o.boite.cy, o.boite.hx, o.boite.hy] : [0, 0, 0, 0];
@@ -145,14 +154,14 @@ void main(){
         const d = new Float32Array(l * h * 4);
         for (let i = 0; i < l * h; i++) { d[i * 4 + 1] = T0; d[i * 4 + 3] = -1; }
         for (const c of [etat.lire, etat.ecrire]) C.envoyer({ t: c.t, w: l, h, format: c.format }, d);
-        S.pas = 0; S.evenements.length = 0; S.curseur = 0;
+        oublier(); S.pas = 0; S.evenements.length = 0; S.curseur = 0;
       },
       /* un départ calculé d'avance (image), à la place de pas calculés sur l'appareil */
       cuit(tex, pas, ori) {
         const pc = C.programme(null, FS_CUIT, 'cuve-cuit');
         for (let i = 0; i < 2; i++) C.passe(pc, etat, { uD: tex, uN: [l, h], uPasD: pas, uOri: ori });
         C.liberer(pc);
-        S.pas = pas;
+        oublier(); S.pas = pas;
       },
       /* e : { r (cases), x, y, ori, germe: true } ou { x, y, r, chaleur } ; daté du prochain pas */
       evenement(e) { e.s = S.pas; S.evenements.push(e); },
@@ -178,11 +187,23 @@ void main(){
       /* part solide et température moyenne (lecture d'une petite cible : à espacer) */
       mesurer() {
         C.passe(pM, mes, { uS: etat.lire, uN: [MX, MY], uBoite: boite, uCoin: coin });
-        const d = C.lire(mes);
-        let s = 0, t = 0, n = 0;
-        const k = d instanceof Uint8Array ? 1 / 255 : 1;
-        for (let i = 0; i < d.length; i += 4) { s += d[i] * k; t += d[i + 1] * k; n += d[i + 2] * k; }
-        return n > 0 ? { solide: s / n, T: t / n } : { solide: 0, T: p.bain };
+        return bilan(C.lire(mes));
+      },
+      /* la même, sans attendre la carte : demandée à une image, rendue quelques images plus tard (null d'ici là ; à la dixième demande, on attend) */
+      mesurerBientot() {
+        const gl = C.gl; if (gl.isContextLost()) { demande = null; return null; }
+        if (!demande) {
+          C.passe(pM, mes, { uS: etat.lire, uN: [MX, MY], uBoite: boite, uCoin: coin });
+          const reel = !(mes.format && /8/.test(mes.format)), o = mes.w * mes.h * 4 * (reel ? 4 : 1);
+          if (!tampon) { tampon = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, tampon); gl.bufferData(gl.PIXEL_PACK_BUFFER, o, gl.STREAM_READ); } else gl.bindBuffer(gl.PIXEL_PACK_BUFFER, tampon);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, mes.f); gl.readPixels(0, 0, mes.w, mes.h, gl.RGBA, reel ? gl.FLOAT : gl.UNSIGNED_BYTE, 0);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+          demande = { s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), n: 0, d: reel ? new Float32Array(o / 4) : new Uint8Array(o) }; gl.flush(); return null;
+        }
+        if (demande.s && gl.getSyncParameter(demande.s, gl.SYNC_STATUS) !== gl.SIGNALED && ++demande.n < 10) return null;
+        const d = demande.d; if (demande.s) gl.deleteSync(demande.s); demande = null;
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, tampon); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        return bilan(d);
       },
       /* une case : { phi, T, ori, ne } */
       sonder(x, y) {

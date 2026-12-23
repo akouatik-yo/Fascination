@@ -76,6 +76,8 @@ for (const [objet, banc] of OBJETS) {
   await p.touchscreen.tap(q.x, q.y);
   const ok = await arrive(banc);
   await p.waitForTimeout(1300);
+  /* le lieu s'ouvre avant que la carte ait tout digéré (rendu logiciel : un nuanceur du jardin y prend 35 s) : on attend qu'elle ait fini */
+  await p.evaluate(async () => { for (const t of document.querySelectorAll('canvas.cr-toile')) { const g = t.getContext('webgl2'); if (g) await VGL.apres(g, 90000); } for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
   const vu = ok ? await voir('10-' + objet) : 0;
   dire(ok && vu > 2, objet + ' → ' + banc + (await p.evaluate(() => (window.__cr.instance.bouchon ? ' (bouchon)' : ''))));
   await p.evaluate(() => window.voyagesBack());

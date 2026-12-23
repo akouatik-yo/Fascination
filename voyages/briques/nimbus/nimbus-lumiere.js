@@ -215,16 +215,28 @@ void main(){
       const p = gl.createProgram();
       for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
         const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
-        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error('LUMIERE : ' + gl.getShaderInfoLog(sh));
         gl.attachShader(p, sh);
       }
       gl.bindAttribLocation(p, 0, 'aP'); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error('LUMIERE : ' + gl.getProgramInfoLog(p));
+      return { p, u: null };
+    }
+    function lire(pr) {
+      const p = pr.p; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error('LUMIERE : ' + gl.getProgramInfoLog(p) + gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s) || '').join(' '));
       const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
       for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
-      return { p, u };
+      pr.u = u;
     }
-    const P = {}; for (const k in FS) if (opts.photo ? k !== 'ciel' : k !== 'photo' && k !== 'decor') P[k] = prog(FS[k]);
+    const P = {}; for (const k in FS) if (opts.photo ? k !== 'ciel' : k !== 'photo' && k !== 'decor') P[k] = null;
+    /* les programmes se compilent l'un après l'autre, sans interroger la carte avant qu'elle ait fini (clôture) ; rendre() attend qu'ils soient tous là */
+    const aFaire = Object.keys(P); let enCours = null, clot = null, tousPrets = false, casse = false;
+    function avancerProgrammes() {
+      if (tousPrets || casse || gl.isContextLost()) return tousPrets;
+      if (enCours) { if (gl.getSyncParameter(clot, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(clot); try { if (enCours === 'lumieres') lireLumieres(); else lire(P[enCours]); } catch (e) { casse = true; console.warn(e); return false; } enCours = null; }
+      const k = aFaire.shift(); if (!k) return (tousPrets = true);
+      if (k === 'lumieres') lancerLumieres(); else P[k] = prog(FS[k]);
+      enCours = k; clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return false;
+    }
+    aFaire.push('lumieres'); { const t = setInterval(() => { if (avancerProgrammes() || casse) clearInterval(t); }, 30); }
     function tex(w, h, f, data = null) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       if (f === 'h') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -239,10 +251,15 @@ void main(){
     }
     /* ── lueurs et traits du GPU ── */
     const N = 12; let don = new Float32Array(N * 2048), nL = 0, cercle = [0, 0, 0, 0], glaces = null;
-    const pL = gl.createProgram();
-    for (const [t, sr] of [[gl.VERTEX_SHADER, VS_LUM], [gl.FRAGMENT_SHADER, FS_LUM]]) { const sh = gl.createShader(t); gl.shaderSource(sh, sr); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error('LUMIERE : ' + gl.getShaderInfoLog(sh)); gl.attachShader(pL, sh); }
-    ['aS', 'aC', 'aG'].forEach((n, i) => gl.bindAttribLocation(pL, i, n)); gl.linkProgram(pL);
-    const uL = { res: gl.getUniformLocation(pL, 'uRes'), cercle: gl.getUniformLocation(pL, 'uCercle') };
+    const pL = gl.createProgram(); let uL = null;
+    function lancerLumieres() {
+      for (const [t, sr] of [[gl.VERTEX_SHADER, VS_LUM], [gl.FRAGMENT_SHADER, FS_LUM]]) { const sh = gl.createShader(t); gl.shaderSource(sh, sr); gl.compileShader(sh); gl.attachShader(pL, sh); }
+      ['aS', 'aC', 'aG'].forEach((n, i) => gl.bindAttribLocation(pL, i, n)); gl.linkProgram(pL);
+    }
+    function lireLumieres() {
+      if (!gl.getProgramParameter(pL, gl.LINK_STATUS)) throw Error('LUMIERE : ' + gl.getProgramInfoLog(pL) + gl.getAttachedShaders(pL).map((s) => gl.getShaderInfoLog(s) || '').join(' '));
+      uL = { res: gl.getUniformLocation(pL, 'uRes'), cercle: gl.getUniformLocation(pL, 'uCercle') };
+    }
     const bufL = gl.createBuffer(), vaoL = gl.createVertexArray(); let capL = 0;
     gl.bindVertexArray(vaoL); gl.bindBuffer(gl.ARRAY_BUFFER, bufL);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, N * 4, i * 16); gl.vertexAttribDivisor(i, 1); }
@@ -337,6 +354,7 @@ void main(){
     // r : { dt, expo, nuit, halo, persistance, horizon (0–1 depuis le haut, ou 1 sans sol), eau, portee, teinte, jour,
     //       photo : { rect:[x,y,w,h] en px CSS }, amb, fond }
     function rendre(r) {
+      if (!tousPrets && !avancerProgrammes()) return;
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       if (cE.sale) { gl.bindTexture(gl.TEXTURE_2D, tE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cE); }
       if (opts.photo && !garde && (ctx.sale || aEnvoyee)) { gl.bindTexture(gl.TEXTURE_2D, tA); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cA); aEnvoyee = ctx.sale; }

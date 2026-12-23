@@ -234,7 +234,8 @@
   }
 
   /* le paysage, préparé une fois : net, flou de mise au point, et lumière diffuse très douce */
-  function paysage(img) {
+  const paysage = (img) => { const g = paysagePeuAPeu(img); let e; do e = g.next(); while (!e.done); return e.value; };
+  function* paysagePeuAPeu(img) {
     const toile = (l, h) => { const c = document.createElement('canvas'); c.width = l; c.height = h; return c; };
     let src = img;
     if (!src) {                                        // repli dessiné : aube et troncs
@@ -248,11 +249,11 @@
       if ('filter' in y) { y.filter = 'blur(' + flou + 'px)'; const m = flou * 2; y.drawImage(a, -m, -m, l + 2 * m, h + 2 * m); y.filter = 'none'; return b; }
       let f = Math.max(2, flou), k = toile(Math.max(2, l / f | 0), Math.max(2, h / f | 0)), z = k.getContext('2d'); z.imageSmoothingQuality = 'high'; z.drawImage(a, 0, 0, k.width, k.height); y.imageSmoothingQuality = 'high'; y.drawImage(k, 0, 0, l, h); return b;
     };
-    const net = toile(1920, 1080), n = net.getContext('2d'); n.drawImage(src, 0, 0, 1920, 1080);
-    return { net, mi: reduit(960, 540, 2.2), flou: reduit(640, 360, 3.8), lum: reduit(160, 90, 8) };
+    let net = src; if (src.width !== 1920 || src.height !== 1080) { net = toile(1920, 1080); net.getContext('2d').drawImage(src, 0, 0, 1920, 1080); }
+    const mi = (yield, reduit(960, 540, 2.2)), flou = (yield, reduit(640, 360, 3.8)), lum = (yield, reduit(160, 90, 8)); return { net, mi, flou, lum };
   }
   let commun = null, attente = null;
-  const pret = () => attente || (attente = Promise.all([CR.noyau.image('vitre-foret'), CR.noyau.image('vitre-bois'), CR.noyau.image('vitre-betes')]).then(([f, b, a]) => (commun = { p: paysage(f), bois: b, betes: a })));
+  const pret = () => attente || (attente = Promise.all([CR.noyau.image('vitre-foret'), CR.noyau.image('vitre-bois'), CR.noyau.image('vitre-betes')]).then(async ([f, b, a]) => (commun = { p: await CR.noyau.parTranches(paysagePeuAPeu(f)), bois: b, betes: a })));
 
   /* ── un rendu : une toile GL, une ou plusieurs vitres (couches) ── */
   function creer(gl) {
@@ -276,7 +277,7 @@
       gl.bindVertexArray(vaoT); gl.bindBuffer(gl.ARRAY_BUFFER, tampon); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(i, 1); }
       gl.bindVertexArray(vaoG); gl.bindBuffer(gl.ARRAY_BUFFER, tamponG); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1);
       gl.bindVertexArray(null);
-      spectreT = tex(512, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, spectre()); dispo = null; fond();
+      spectreT = tex(512, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, spectre()); dispo = null; if (!CR.noyau.ecart) fond();   // monté à l'écart : on attend le vrai paysage (pret), le repli peint n'est pas fabriqué pour rien
     };
     function fond() {
       const C = commun; if (dispo && (dispo.vrai || !C)) return dispo;

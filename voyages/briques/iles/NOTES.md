@@ -49,5 +49,7 @@ suit la brique voyage (juste dès 2 images par seconde). Un toucher est daté pa
   Au repos, les autres mondes se préparent un programme à la fois.
 - Un juge de qualité par monde ; ni l'ouverture ni la compilation ne sont jugées. « Normal » : 1,3 million de pixels au plus pour le paysage.
 
+Sans gel (23/12) : le champ de départ de la casserole est étendu dans le travailleur (`IL.champ`, métier `champ`) ; le grand voyage attend que son premier monde et le programme du voile soient prêts avant de commencer.
+
 ## Reste à faire
 Essai sur tablette, son à l'oreille.

@@ -125,7 +125,7 @@
     };
   }
 
-  /* api (fournie par la coquille) : E, ctx, id(), instance(), occupe(), aller(id), preparer(id) → instance */
+  /* api (fournie par la coquille) : E, ctx, id(), instance(), occupe(), aller(id), apprete(id) : le lieu se prépare à l'écart */
   let V = null;
   function brancher(api) {
     const E = api.E;
@@ -136,7 +136,7 @@
     const B = voile(toile);
     const lancer = CR.noyau.el('button', 'cr-sp-lancer', '<i></i>Un hiver', { type: 'button', 'aria-label': 'Lancer le spectacle Un hiver (11 minutes)' });
     E.ui.appendChild(lancer);
-    let rang = -1, entre = false, inst = null, m = {}, faits = 0, images = 0, tPrec = -1, arrete = false, prete = null, chauffe = 0, avant = 'flocon', fige = 0, leve = 0, hPrec = 0;
+    let rang = -1, entre = false, inst = null, m = {}, faits = 0, images = 0, tPrec = -1, arrete = false, prete = false, avant = 'flocon', fige = 0, leve = 0, hPrec = 0;
     const debuts = []; let total = 0; for (const p of PARTIES) { debuts.push(total); total += p.duree; }
 
     function sortir() { if (entre && inst && PARTIES[rang].quitter) essayer(() => PARTIES[rang].quitter(inst, m)); entre = false; }
@@ -144,7 +144,7 @@
     function appliquer(_, info) {
       const i = info.index, p = PARTIES[i]; m.t = info.local;
       const stop = info.t === tPrec; tPrec = info.t;
-      if (i !== rang) { sortir(); rang = i; faits = 0; images = 0; prete = null; fige = 0; inst = null; }
+      if (i !== rang) { sortir(); rang = i; faits = 0; images = 0; prete = false; fige = 0; inst = null; }
       if (stop !== arrete && entre) pauser(stop);
       if (!entre) {
         if (api.id() !== p.banc) api.aller(p.banc);
@@ -160,11 +160,10 @@
         while (faits < actes.length && info.local >= actes[faits][0]) { const f = actes[faits++][1]; essayer(() => f(inst, m)); }
         if (!stop && p.vivre) essayer(() => p.vivre(inst, info.local, m));
       }
-      /* la scène suivante se monte cachée, puis reçoit quelques images au ralenti : la courante reste vivante */
+      /* la scène suivante se prépare à l'écart : la courante reste vivante */
       const s = PARTIES[i + 1];
       if (s && s.banc !== p.banc && entre && info.local > p.duree - 18 && info.local < p.duree - 3) {
-        if (!prete) { prete = api.preparer(s.banc); chauffe = 0; }
-        else if (chauffe < 40 && images % 6 === 0) { chauffe++; essayer(() => prete.image(performance.now() / 1000, 0.016)); if (chauffe === 40) essayer(() => prete.actif(false)); }
+        if (!prete) { prete = true; api.apprete(s.banc); }
       }
       /* le voile suit l'horloge ; il reste fermé tant que la scène n'est pas là */
       let k = 0, genre = p.voile;

@@ -12,6 +12,8 @@
    Unité de longueur : u = grand côté de la vitre / 2048. Pas fixe : 1/30 s. */
 (function (CR) {
   'use strict';
+  /* fabrique sans dépendance : son texte est aussi recopié dans un travailleur (CR.vitreAvance) */
+  function vitreNoyau() {
   const PAS = 1 / 30, G = 8, F = 2, B = 4;          // mailles en u : humidité et chaleur, encombrement, buée
   const NMAX = 1 << 18, VMAX = 7000;
 
@@ -483,6 +485,8 @@
       }
       S.buee = true;
     };
+    /* une buée inégale sur toute la vitre */
+    S.embuer = function (q) { for (let j = 0; j < bh; j++) for (let i = 0; i < bl; i++) { const x = i / bl, y = j / bh, b = Math.sin(x * 9 + S.graine) * Math.sin(y * 7 + x * 3); w[j * bl + i] = q * Math.max(0, Math.min(1.1, 0.55 + 0.45 * b + 0.3 * y)); } S.buee = true; S.avaitBuee = true; };
     S.semer = function (x, y) { if (libre(x, y)) germer({ x, y, genre: 1 }); };
 
     /* ── copie exacte (jumelles, enquête) ── */
@@ -611,5 +615,18 @@
     S.neuf();
     return S;
   }
-  CR.vitreSim = { creer, PAS, serrer, desserrer };
+  return { creer, PAS, serrer, desserrer };
+  }
+  CR.vitreSim = vitreNoyau();
+  /* avance rapide d'une vitre neuve, hors du fil principal : { l, h, graine, p, buee, secondes } → { copie, traits: [Float32Array] } (null sans travailleur).
+     Les tracés sont rendus par paquets, dans l'ordre et aux mêmes coupures que si la page avait fait le calcul : la vitre est la même. */
+  function auLoin(d) {   // ne tourne que dans le travailleur, où V est le noyau
+    const S = V.creer({ l: d.l, h: d.h, graine: d.graine, p: d.p }), traits = [], relever = () => { if (S.nt) traits.push(S.traits.slice(0, S.nt * 12)); S.nt = 0; };
+    if (d.buee) S.embuer(d.buee);
+    const n = Math.round(d.secondes / S.PAS); for (let i = 0; i < n; i++) { S.pas(); if (S.nt > 60000) relever(); } relever();
+    const copie = S.copier(), T = traits.map((t) => t.buffer); for (const o of [copie.a, copie.m, copie.ch]) for (const k in o) T.push(o[k].buffer);
+    return [{ copie, traits }, T];
+  }
+  const fabrique = 'function () { const V = (' + vitreNoyau.toString() + ')(); return ' + auLoin.toString() + '; }';
+  CR.vitreAvance = (d) => CR.noyau.travail(fabrique, d);
 })(window.CR);

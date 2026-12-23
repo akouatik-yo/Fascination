@@ -59,13 +59,18 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
     if (gl) {
       const c = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
       prog = gl.createProgram(); gl.attachShader(prog, c(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, c(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(prog)); prog = null; }
-      else for (const n of ['uRes', 'uK', 'uT', 'uType']) U[n] = gl.getUniformLocation(prog, n);
     }
+    /* l'état du programme ne se demande qu'au premier dessin : la carte a fini depuis longtemps (pret) */
+    let lu = !gl;
+    const lire = () => { lu = true; if (gl.isContextLost()) return;
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(prog)); prog = null; }
+      else for (const n of ['uRes', 'uK', 'uT', 'uType']) U[n] = gl.getUniformLocation(prog, n); };
     return {
+      canvas, pret: gl && window.VGL && window.VGL.apres ? window.VGL.apres(gl, 4000) : null,
       poser(k, type, t) {
         canvas.style.display = k > 0.002 ? '' : 'none';
         if (k <= 0.002) return;
+        if (!lu) lire();
         /* sans carte graphique, ou mouvement réduit : un simple fondu au noir */
         if (!prog || gl.isContextLost()) { canvas.style.background = '#030408'; canvas.style.opacity = k; return; }
         const w = Math.round(canvas.clientWidth * 0.7), h = Math.round(canvas.clientHeight * 0.7);
@@ -136,17 +141,26 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
       legendes: [[4, 'La mer noire', 'Quelque part, une autre île commence']] }
   ];
 
-  let enCours = null;
+  let enCours = null, attente = null;
   function lancer(app, depuis, o) {
     o = o || {};
     if (enCours) return enCours;
+    /* le premier monde se prépare d'abord (programmes, calculs) : celui qu'on regarde continue de vivre */
+    const tete = PARTIES.find((p) => IL.bancs[p.banc]);
+    if (!o.pret && !IL.synchrone && app.appreter && tete) {
+      if (!attente) {
+        const ici = app.banc(), v = voile(N.el('canvas', 'il-sp-voile'), app.reduit);
+        attente = Promise.all([app.appreter(tete.banc, true), v.pret]).then(() => { attente = null; if (app.banc() === ici) lancer(app, depuis, Object.assign({}, o, { pret: v })); else v.detruire(); });
+      }
+      return null;
+    }
     if (!window.VOYAGE || !window.ETATS) { app.toast('Le voyage n’est pas disponible ici.'); return null; }
     const parties = PARTIES.filter((p) => IL.bancs[p.banc]);
     const debuts = []; let total = 0; for (const p of parties) { debuts.push(total); total += p.duree; }
     const retourBanc = app.banc();
-    const couche = N.el('div', 'il-spectacle'); couche.innerHTML = '<canvas class="il-sp-voile"></canvas><div class="il-sp-legende" aria-live="polite"><b></b><span></span></div>';
+    const couche = N.el('div', 'il-spectacle'); couche.innerHTML = '<div class="il-sp-legende" aria-live="polite"><b></b><span></span></div>';
     document.body.appendChild(couche);
-    const V1 = voile(couche.querySelector('canvas'), app.reduit);
+    const V1 = o.pret || voile(N.el('canvas', 'il-sp-voile'), app.reduit); couche.prepend(V1.canvas);
     const leg = couche.querySelector('.il-sp-legende'), lTitre = leg.querySelector('b'), lEchelle = leg.querySelector('span');
     let courant = -1, etat = {}, inst = null, montree = '', local = 0, V = null;
 

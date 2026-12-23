@@ -52,6 +52,7 @@
     /* ── Moteur (pas de tirage tonal, pas d'ombre portée : comme la reçue) ── */
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     renderer.setClearColor(0x24272e, 1);
+    renderer.debug.checkShaderErrors = false;   // chaque question fait attendre la carte : compiler() vérifie lui-même, après coup
     let contextePerdu = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextePerdu = true; console.warn('[rendu] contexte WebGL perdu'); }, false);
     canvas.addEventListener('webglcontextrestored', () => { contextePerdu = false; largeur = -1; durees.length = 0; console.warn('[rendu] contexte WebGL rétabli'); }, false);
@@ -63,9 +64,61 @@
       uMorphK: { value: new THREE.Vector2(0.05, 0.05) }, uMorphN: { value: new THREE.Vector2(0, 0) },
       uNuit: partages.uNuit, uTemps: partages.uTemps, uHeure: partages.uHeure,
     };
-    const FAB = RF.fourrure.creer(THREE, U);
+    const FAB = RF.fourrure.creer(THREE, U, opts.pretes);
     const geoPeau = new THREE.SphereGeometry(1, 48, 32), geoPeauBas = new THREE.SphereGeometry(1, 32, 22);
     const geoMeches = FAB.geometrieMeches(RACINES, 73495);
+
+    /* ── Programmes compilés d'avance : un à la fois, sans interroger la carte avant qu'elle ait fini (clôture) ── */
+    const gl = renderer.getContext(), verifies = new Set(); let chaine = Promise.resolve();
+    function carteFinie() {
+      return new Promise((ok) => {
+        const s = gl.isContextLost() ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); if (s) gl.flush();
+        const f = () => { if (!s || gl.isContextLost() || performance.now() - t0 > 8000 || gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED) { if (s) gl.deleteSync(s); ok(); } else setTimeout(f, 8); };
+        setTimeout(f, 8);
+      });
+    }
+    function compiler(objets, calme, presse) {
+      const faire = async () => {
+        for (const o of objets) {
+          if (contextePerdu) return;
+          while (calme && !calme()) await new Promise((ok) => setTimeout(ok, 400));
+          const n = renderer.info.programs.length; renderer.compile(o, camera, scene);
+          if (renderer.info.programs.length === n) continue;
+          await carteFinie(); if (contextePerdu) return;
+          for (const p of renderer.info.programs) if (!verifies.has(p)) {
+            verifies.add(p);
+            if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('[rendu] programme refusé (' + (o.name || o.material.name || '?') + ') : ' + gl.getProgramInfoLog(p.program));
+            p.getUniforms(); p.getAttributes();
+          }
+        }
+      };
+      const erreur = (e) => console.error('[rendu] compilation', e);
+      return presse ? faire().catch(erreur) : (chaine = chaine.then(faire).catch(erreur));
+    }
+    // la fourrure : [courante, volutes, fusion] ; tant qu'une variante n'est pas prête, on garde la courante
+    const vide = new THREE.BufferGeometry(), videN = new THREE.BufferGeometry(), poilPret = [false, false, false], poilDemande = [null, null, null];
+    for (const g of [vide, videN]) g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)); videN.setAttribute('normal', vide.attributes.position);   // le programme dépend de la présence de ces attributs
+    let modelePoil = null, apparition = false, prechauffe = 0, racinesPretes = null, chutPremier = null;
+    const decorVu = new Promise((ok) => (chutPremier = ok));
+    // les 36 000 racines de poils : par tranches, une fois le décor à l'écran
+    const racines = () => racinesPretes || (racinesPretes = decorVu.then(() => RF.parTranches(geoMeches.userData.remplir)).then(() => { geoMeches.userData.remplir = null; for (const n of ['aRoot', 'aGroom', 'aField', 'aSeed']) geoMeches.attributes[n].needsUpdate = true; }));
+    function compilerPoil(k, calme) {
+      if (!poilDemande[k]) {
+        const v = modelePoil || (modelePoil = FAB.visuel(vide, vide));
+        const m = v.matiere(k), a = new THREE.Mesh(videN, m.peau), b = new THREE.Mesh(vide, m.meches); a.name = 'peau ' + k; b.name = 'mèches ' + k;
+        poilDemande[k] = compiler(k ? [a, b] : [a, b, OMB.mesh], calme).then(() => (k ? null : racines())).then(() => { poilPret[k] = true; if (k === 0) prechauffe = 1; });
+      }
+      return poilDemande[k];
+    }
+    // « chauffer » un maillage : dessiné dans un pixel, juste avant l'image, pour que sa géométrie et sa peinture partent avant qu'on le voie
+    const sas = new THREE.Scene(); sas.matrixWorldAutoUpdate = false; let aChauffer = [], chauffe = null;
+    function chauffer() {
+      const m = aChauffer.shift(), vis = m.visible, fc = m.frustumCulled, enf = m.children;
+      sas.children = [m]; m.visible = true; m.frustumCulled = false; m.children = [];
+      try { renderer.setViewport(0, 0, 1, 1); renderer.render(sas, camera); } finally { m.visible = vis; m.frustumCulled = fc; m.children = enf; sas.children = []; renderer.setViewport(0, 0, largeur, hauteur); }
+      if (!aChauffer.length && chauffe) { const f = chauffe; chauffe = null; f(); }
+    }
+    let poilVu = false;
     const visuels = [];            // pool, créé à la demande
     const attribution = new Map(); // id de créature → visuel
     const groupe = new THREE.Group(); groupe.name = 'creatures'; scene.add(groupe);
@@ -526,6 +579,7 @@
         majEtat(c, st, dt);
         if (!c._fantome) { glissementNaissance(c, st); arriveeFusion(c, st); }
         const u = v.u;
+        { const k = a ? 2 : u.uMarking.value > 4.5 ? 1 : 0; if (poilPret[k]) v.varier(k); else { compilerPoil(k); v.varier(poilPret[2] && k ? 2 : 0); } }
         // profil (atelier de pelage : relu quand l'objet change, ou toutes les 20 images)
         const pel = pelagesDe(c);
         if (v.profilVu !== c.profil || nbImages % 20 === 0) {
@@ -717,18 +771,34 @@
       if (monde && monde.selection !== undefined) selection = monde.selection;
       majCamera(dt);
       const t0 = performance.now();
+      if (apparition) { apparition = false; for (const c of visibles()) etatDe(c).grandir = { r0: 0.02, t0: temps - 0.25 }; }
       preparer(dt);
+      // premier emploi de la fourrure : la peau, puis les mèches, chauffées chacune dans son image ; ensuite les créatures éclosent
+      if (prechauffe && !aChauffer.length && visuels.length) { const v = visuels[0]; if (prechauffe === 1) aChauffer = [v.peau]; else if (prechauffe === 2) aChauffer = [v.meches]; else apparition = true; prechauffe = prechauffe < 3 ? prechauffe + 1 : 0; if (!prechauffe) poilVu = true; }
+      groupe.visible = poilVu;
       majOndes(dt);
       if (decor && decor.agres) for (const a of decor.agres) if (typeof a.animer === 'function') { try { a.animer(temps, a.etat || null); } catch (e) {} }
       if (decor && typeof decor.animer === 'function') { try { decor.animer(dt, temps, h); } catch (e) { if (!avertiAnimer) { avertiAnimer = true; console.warn('[rendu] decor.animer', e); } } }
       const t1 = performance.now();
-      renderer.render(scene, camera);
+      if (aChauffer.length) chauffer();
+      renderer.render(scene, camera); if (chutPremier) { chutPremier(); chutPremier = null; }
       const t2 = performance.now();
       chrono.prep = mix(chrono.prep, t1 - t0, 0.1); chrono.rendu = mix(chrono.rendu, t2 - t1, 0.1);
       mesurer();
     }
 
     /* ── Décor ── */
+    // Avant de montrer un décor : ses programmes, puis (si une scène vit déjà) ses géométries et ses peintures, un maillage par image.
+    async function preparerDecor(d, m, premier) {
+      const L = []; d.racine.updateMatrixWorld(true); d.racine.traverse((o) => { if (o.material) L.push(o); });
+      if (!premier && m && m.creatures.some((c) => c && c.fusion)) await compilerPoil(1);
+      await compiler(L.filter((o) => o.visible), null, true);
+      compiler(L.filter((o) => !o.visible), m && m._calme);
+      if (contextePerdu) return;
+      if (premier) { redimensionner(); let n = 0; for (const o of L) if (o.visible && o.geometry) { if (n++ % 3 === 0) await new Promise((ok) => { let vu = 0; const f = () => { if (!vu++) ok(); }; requestAnimationFrame(f); setTimeout(f, 60); }); aChauffer = [o]; chauffer(); } return; }
+      await new Promise((ok) => { chauffe = ok; aChauffer = L.filter((o) => o.geometry); setTimeout(ok, 6000); });   // (page cachée : on n'attend pas)
+      aChauffer = []; chauffe = null;
+    }
     function chargerDecor(d, m) {
       if (m) monde = m;
       if (decor && decor.racine && decor.racine.parent) decor.racine.parent.remove(decor.racine);
@@ -905,7 +975,7 @@
     return {
       nom: 'three.js ' + THREE.REVISION + ' · pelage du moteur reçu, caméra orthographique',
       renderer, scene, camera, uniformes: U, partages,
-      chargerDecor, image, vue, deplacer, zoomer, choisir, versEcran, taillePx, redimensionner, qualite, photo, detruire, reflexe,
+      chargerDecor, preparerDecor, compiler, compilerPoil, ondesACompiler: () => [ondes[0].mesh], image, vue, deplacer, zoomer, choisir, versEcran, taillePx, redimensionner, qualite, photo, detruire, reflexe,
       tourner() {},
       ecoute() { return { x: cam.aim.x, y: cam.aim.y, z: cam.aim.z, rayon: cam.h * Math.max(1, aspect) * 0.5 }; },
       onde(p, amp) {

@@ -1,7 +1,7 @@
 /* Contrôle du banc « jardin » : calcul (couleur, bilan, reprise d'état) puis vues dans la page.
    node verif-jardin.mjs [dossier de captures] */
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module';
-const ICI = path.dirname(new URL(import.meta.url).pathname), RAC = path.join(ICI, '..'), SORTIE = process.argv[2] || null;
+const ICI = path.dirname(new URL(import.meta.url).pathname), RAC = path.join(ICI, '..'), SORTIE = process.argv[2] || null; if (SORTIE) fs.mkdirSync(SORTIE, { recursive: true });
 const exiger = createRequire(import.meta.url); let pw = null; for (const c of ['playwright', '/opt/node22/lib/node_modules/playwright', '/usr/lib/node_modules/playwright', '/usr/local/lib/node_modules/playwright']) { try { pw = exiger(c); break; } catch (e) { /* suivant */ } }
 let fautes = 0; const dire = (ok, t) => { if (!ok) fautes++; console.log((ok ? 'bon    ' : 'FAUTE  ') + t); };
 const T = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
@@ -29,19 +29,19 @@ const choix = (process.env.VUES || '').split(',').filter(Boolean);
 for (const [nom, l, h, code] of VUES) {
   if (choix.length && !choix.includes(nom)) continue;
   await page.setViewportSize({ width: l, height: h }); await page.waitForTimeout(120);
-  const r = await page.evaluate(async (c) => { const i = __cr.instance; (new Function('i', c))(i); await new Promise((o) => setTimeout(o, 30)); const t0 = performance.now(); for (let k = 0; k < 25; k++) i.image(k / 30, 0.03); i.image(9, 0.2); const t = document.querySelector('.cr-toile'), s = document.createElement('canvas'); s.width = t.width; s.height = t.height; s.getContext('2d').drawImage(t, 0, 0); const d = s.getContext('2d').getImageData(0, 0, s.width, s.height).data; let noir = 0, m = 0; for (let k = 0; k < d.length; k += 4) { const v = Math.max(d[k], d[k + 1], d[k + 2]); if (v === 0) noir++; m += v; } return { noir, m: m / d.length * 4, ms: (performance.now() - t0) / 25, url: s.toDataURL('image/png') }; }, code);
+  const r = await page.evaluate(async (c) => { const i = __cr.instance; (new Function('i', c))(i); await i.pretes(); await new Promise((o) => setTimeout(o, 30)); const t0 = performance.now(); for (let k = 0; k < 25; k++) i.image(k / 30, 0.03); i.image(9, 0.2); const t = document.querySelector('.cr-toile'), s = document.createElement('canvas'); s.width = t.width; s.height = t.height; s.getContext('2d').drawImage(t, 0, 0); const d = s.getContext('2d').getImageData(0, 0, s.width, s.height).data; let noir = 0, m = 0; for (let k = 0; k < d.length; k += 4) { const v = Math.max(d[k], d[k + 1], d[k + 2]); if (v === 0) noir++; m += v; } return { noir, m: m / d.length * 4, ms: (performance.now() - t0) / 25, url: s.toDataURL('image/png') }; }, code);
   dire(r.m > 18 && r.noir < 400, nom + ' : clarté ' + r.m.toFixed(0) + ', pixels tout noirs ' + r.noir + ', ' + r.ms.toFixed(0) + ' ms par image (rendu logiciel)');
   if (SORTIE) fs.writeFileSync(path.join(SORTIE, nom + '.png'), Buffer.from(r.url.split(',')[1], 'base64'));
 }
 if (!choix.length || choix.includes('regles')) {
-  const g = await page.evaluate(() => {
-    const i = __cr.instance, o = {}, B = CR.bismuth; __cr.ctx.qualite.regler('normal', 0.4); i.restaurer({ pres: false, soir: false });
+  const g = await page.evaluate(async () => {
+    const i = __cr.instance, o = {}, B = CR.bismuth; __cr.ctx.qualite.regler('normal', 0.4); i.restaurer({ pres: false, soir: false }); i.appliquer('naissance'); await i.pretes();
     // le temps suit l'horloge, pas le nombre d'images : 6 s de pousse à 16, 33, 120 et 300 ms par image
     o.temps = [16, 33.4, 120, 300].map((ms) => { i.appliquer('naissance'); const a = i.etat().bismuth.n; const E = B.Amas.prototype; let t = 0; while (t < 5999) { i.image(t / 1000, ms / 1000); t += ms; } return (i.etat().bismuth.n - a) / t * 6000; });
     // au repos : l'image est gardée
-    i.appliquer('arcenciel'); let n = 0; const G = document.querySelector('.cr-toile').getContext('webgl2'), d = G.drawArraysInstanced; G.drawArraysInstanced = function () { n++; return d.apply(this, arguments); }; for (let k = 0; k < 40; k++) i.image(k / 10, 0.1); n = 0; for (let k = 0; k < 90; k++) i.image(4 + k / 30, 1 / 30); o.repos = n; i.image(6, 1 / 30); delete G.drawArraysInstanced;
+    i.appliquer('arcenciel'); await i.pretes(); let n = 0; const G = document.querySelector('.cr-toile').getContext('webgl2'), d = G.drawArraysInstanced; G.drawArraysInstanced = function () { n++; return d.apply(this, arguments); }; for (let k = 0; k < 40; k++) i.image(k / 10, 0.1); n = 0; for (let k = 0; k < 90; k++) i.image(4 + k / 30, 1 / 30); o.repos = n; i.image(6, 1 / 30); delete G.drawArraysInstanced;
     // semer d'un toucher
-    i.appliquer('cuivre'); i.image(0, 0.03); i.outil('semer'); const c = document.querySelector('.cr-toile'), q = c.getBoundingClientRect(), a = i.etat().verre.cris.length, ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { pointerId: 5, clientX: x, clientY: y, bubbles: true })); ev('pointerdown', q.width * 0.42, q.height * 0.5); ev('pointerup', q.width * 0.42, q.height * 0.5); i.outil('lampe'); o.semis = i.etat().verre.cris.length - a;
+    i.appliquer('cuivre'); await i.pretes(); i.image(0, 0.03); i.outil('semer'); const c = document.querySelector('.cr-toile'), q = c.getBoundingClientRect(), a = i.etat().verre.cris.length, ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { pointerId: 5, clientX: x, clientY: y, bubbles: true })); ev('pointerdown', q.width * 0.42, q.height * 0.5); ev('pointerup', q.width * 0.42, q.height * 0.5); i.outil('lampe'); o.semis = i.etat().verre.cris.length - a;
     const e1 = i.etat(), s = JSON.stringify(e1); i.restaurer(JSON.parse(s)); o.reprise = JSON.stringify(i.etat().verre) === JSON.stringify(e1.verre); return o;
   });
   const m = Math.max(...g.temps), n = Math.min(...g.temps); dire(n > 0 && (m - n) / m < 0.06, 'temps réel à 16, 33, 120 et 300 ms : ' + g.temps.map((x) => x.toFixed(2)).join(' / ') + ' marches en 6 s'); dire(g.repos > 0 && g.repos < 90 * 8 / 4, 'au repos, dessins du métal en 90 images : ' + g.repos + ' (720 et plus sans la mémoire)'); dire(g.semis === 1, 'un toucher sème un germe'); dire(g.reprise, 'reprise d’état du verre');

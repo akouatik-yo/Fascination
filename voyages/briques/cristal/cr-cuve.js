@@ -28,7 +28,7 @@
     let msPas = 2, tMes = 0, calme = 0, fonte = 0, sansToucher = 0, rappelFort = 0, journalGarde = null, pasGarde = 0;
     const doigts = new Map();
     const germeVu = [0, 0, 0, 0], sondeVue = [0, 0, 0, 0];
-    let sonde = null;
+    let sonde = null; const lues = [];
 
     const etiquette = N.el('div', 'cr-etiquette cr-cuve-etiquette'); etiquette.hidden = true; hote.appendChild(etiquette);
     const echelle = N.el('div', 'cr-etiquette cr-cuve-echelle'); echelle.hidden = true; hote.appendChild(echelle);
@@ -84,7 +84,8 @@
     function premier() {
       const b = bacs[0];
       const e = germe(DEPART.u, DEPART.v, DEPART.ori); e.s = 0;
-      N.image('cuve-depart').then((im) => {
+      lues.push(N.image('cuve-depart').then(async (im) => {
+        await N.compiles();
         if (mort || !C || C.perdu || b.sim.pas > 0 || b.sim.evenements.length) return;
         b.sim.evenements.push(e);
         if (!im) { rattrapage = DEPART.pas; return; }
@@ -93,7 +94,7 @@
         b.sim.curseur = 1;
         C.liberer(t);
         b.sale = true;
-      });
+      }));
     }
 
     /* ── taille, zones, caméras ── */
@@ -199,11 +200,14 @@
       else tous().forEach((b) => { if (b.sim.curseur < b.sim.evenements.length) { b.sim.avancer(1); b.sale = true; } });
       tous().forEach((b) => { if (b.sale) { b.vue.majRelief(); b.sale = false; } });
       if ((tMes += dt) > 0.6) {
-        let v = 0;
-        tous().forEach((b) => { const m = b.sim.mesurer(); b.solide = m.solide; v = Math.max(v, Math.abs(m.solide - b.avant) / tMes); b.avant = m.solide; });
+        let v = 0, L = tous();
+        L.forEach((b) => { b.mesure = b.mesure || b.sim.mesurerBientot(); });
+        if (L.every((b) => b.mesure)) {   // sinon la carte n'a pas encore répondu : on repasse à l'image suivante
+        L.forEach((b) => { const m = b.mesure; b.mesure = null; b.solide = m.solide; v = Math.max(v, Math.abs(m.solide - b.avant) / tMes); b.avant = m.solide; });
         calme = v < 0.002 ? calme + tMes : 0;
         ctx.son.continu('front', Math.min(1, v * 14));
         tMes = 0;
+        }
       }
       uTherm += ((thermique ? 1 : 0) - uTherm) * Math.min(1, dt * 7);
       if (Math.abs(uTherm - (thermique ? 1 : 0)) < 0.01) uTherm = thermique ? 1 : 0;
@@ -320,7 +324,17 @@
     canvas.addEventListener('pointercancel', (e) => fin(e, true));
 
     /* ── passage cuve ↔ chaufferette ── */
+    let pocheT = null;
     function aller(scene) {
+      /* la première fois, la chaufferette compile ses programmes à l'écart : la cuve reste vivante en attendant */
+      if (scene === 'poche' && !poche && CR.poche && CR.poche.programmes && window.VGL.preparer && C && !C.perdu) {
+        if (!pocheT) pocheT = window.VGL.preparer(C.gl, CR.poche.programmes(), { urgent: true }).promesse.then(() => { if (!mort && pocheVoulue) entrer('poche'); });
+        pocheVoulue = true; return;
+      }
+      pocheVoulue = false; entrer(scene);
+    }
+    let pocheVoulue = false;
+    function entrer(scene) {
       reg.scene = scene;
       doigts.clear(); germeVu[3] = 0; sonde = null; sondeVue[3] = 0; etiquette.hidden = true;
       thermique = false; uTherm = 0; echelle.hidden = true; noms.forEach((e) => { e.hidden = true; });
@@ -346,14 +360,14 @@
     function monter() { bacs.length = 0; for (let k = 0; k < nb(); k++) bac(k); }
     function charger() {
       for (const [cle, nom, rep] of [['bois', 'cuve-chene', true], ['foret', 'vitre-foret', false]]) {
-        N.image(nom).then((im) => {
+        lues.push(N.image(nom).then((im) => {
           if (!im || mort || !C || C.perdu) return;
           textures[cle] = C.texture(0, 0, { source: im, repete: rep, mip: true });
           salir();
-        });
+        }));
       }
     }
-    C = VGL.creer(canvas, {
+    C = N.differer(VGL.creer(canvas, {
       nom: 'cr-cuve', depth: false,
       perdu() { bacs.length = 0; textures.bois = textures.foret = null; if (poche) poche.perdu(); },
       restaure() {
@@ -361,7 +375,7 @@
         if (poche) poche.restaure();
         zones = null;
       },
-    });
+    }));
     canvas.addEventListener('webglcontextlost', () => { if (bacs[0]) { journalGarde = sim0().evenements.slice(); pasGarde = sim0().pas; } });
     const oublierQualite = ctx.qualite.ecouter ? ctx.qualite.ecouter(() => { retailler = true; }) : null;
     if (!C) { hote.textContent = 'La cuve a besoin de WebGL 2.'; return { taille() {}, image() {}, actif() {}, regler() {}, reglages: () => [], prereglages: () => [], appliquer() {}, etat: () => ({ v: 1, banc: 'cuve' }), restaurer() {}, photo: () => Promise.resolve(document.createElement('canvas')), detruire() {} }; }
@@ -404,7 +418,7 @@
     const enPause = () => ({ cle: 'pause', nom: 'Arrêter le temps', type: 'bascule', valeur: pause, groupe: 'temps' });
 
     const instance = {
-      taille, image,
+      taille, image, pretes: () => Promise.all(lues),
       actif(oui) { actif = !!oui; if (!oui) { ctx.son.continu('front', 0); doigts.clear(); germeVu[3] = 0; } if (poche && reg.scene === 'poche') poche.actif(oui); },
       doux(oui) { doux = !!oui; },
       recommencer() { if (poche && reg.scene === 'poche') poche.recommencer(); else neuf(); },
@@ -439,7 +453,7 @@
       ],
       appliquer(id) {
         if (id === 'chaufferette') { aller('poche'); return; }
-        if (reg.scene !== 'cuve') aller('cuve');
+        if (reg.scene !== 'cuve' || pocheVoulue) aller('cuve');
         const m = id === 'deux' ? 'deux' : 'glace';
         if (m !== reg.matiere) { reg.matiere = m; for (let k = 0; k < nb(); k++) bac(k); zones = null; }
         neuf();
@@ -449,7 +463,7 @@
       declencher() { if (poche && reg.scene === 'poche') poche.declencher(); },
       ouvrirSur(cible) {
         if (cible === 'chaufferette') aller('poche');
-        else if (reg.scene !== 'cuve') aller('cuve');
+        else if (reg.scene !== 'cuve' || pocheVoulue) aller('cuve');
       },
       /* une seule commande à l'écran : avec la plaque et le tiroir de la coquille, cela fait trois */
       actions() {

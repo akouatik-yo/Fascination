@@ -50,16 +50,40 @@
   });
 
   /* ── images incluses (cr-images.js) : jamais img.src vers un fichier, WebGL le refuse en file:// ── */
+  /* décodées hors du fil principal, en ImageBitmap (l'envoi à la carte ne décode plus rien) ; `src` reste l'adresse incluse.
+     Les objets du rebord et les bêtes sont livrés en alpha prémultiplié : leur texture l'attend, et l'envoi d'un ImageBitmap ne convertit pas. */
   const images = {};
   N.image = function (nom) {
-    if (!images[nom]) images[nom] = new Promise((ok) => {
-      if (!CR.images[nom]) return ok(null);
-      const i = new Image();
-      const delai = setTimeout(() => ok(null), 8000);
-      i.onload = () => { clearTimeout(delai); ok(i); }; i.onerror = () => { clearTimeout(delai); ok(null); }; i.src = CR.images[nom];
-    });
+    if (!images[nom]) images[nom] = (async () => {
+      const src = CR.images[nom]; if (!src) return null;
+      try {
+        const v = src.indexOf(','), b = new Blob([oct(src.slice(v + 1))], { type: src.slice(5, src.indexOf(';')) });
+        const i = await createImageBitmap(b, { premultiplyAlpha: /^rebord-|^vitre-betes/.test(nom) ? 'premultiply' : 'none' });
+        i.src = src; setTimeout(() => { delete images[nom]; }, 20000);   // au-delà, celui qui s'en sert la garde
+        return i;
+      } catch (e) { console.warn('image ' + nom + ' : ' + e.message); return null; }
+    })();
     return images[nom];
   };
+
+  /* ── longs calculs sans gel : par tranches après chaque image, ou dans un travailleur ── */
+  N.parTranches = (gen, part) => new Promise((ok, non) => {
+    const canal = new MessageChannel(); let avant = 0, moy = 16;
+    const suite = () => { let vu = false; const f = (t) => { if (vu) return; vu = true; if (avant && t > avant) moy += (Math.min(50, t - avant) - moy) * 0.2; avant = t; canal.port2.postMessage(0); }; requestAnimationFrame(f); setTimeout(() => f(performance.now()), 120); };
+    canal.port1.onmessage = () => {
+      const fin = performance.now() + (document.hidden ? 40 : Math.max(6, Math.min(22, moy * (part || 0.6))));
+      try { let s; do s = gen.next(); while (!s.done && performance.now() < fin); if (s.done) { canal.port1.close(); ok(s.value); } else suite(); } catch (e) { canal.port1.close(); non(e); }
+    };
+    canal.port2.postMessage(0);
+  });
+  /* un travail d'une seule réponse : `fabrique` est recopiée dans le travailleur, fabrique()(demande) → [réponse, transferts] ; sans travailleur : null */
+  N.travail = (fabrique, demande) => new Promise((ok) => {
+    let w = null, url = ''; const fin = (r) => { clearTimeout(garde); if (w) w.terminate(); if (url) URL.revokeObjectURL(url); ok(r); }, garde = setTimeout(() => fin(null), 15000);
+    try {
+      url = URL.createObjectURL(new Blob(['const F = (' + fabrique.toString() + ')(); onmessage = (e) => { const r = F(e.data); postMessage(r[0], r[1]); };'], { type: 'text/javascript' }));
+      w = new Worker(url); w.onmessage = (e) => fin(e.data); w.onerror = (e) => { if (e.preventDefault) e.preventDefault(); fin(null); }; w.postMessage(demande);
+    } catch (e) { fin(null); }
+  });
 
   /* ── toiles et contextes ── */
   N.toile = function (hote, o) {
@@ -94,7 +118,39 @@
     return gl;
   };
   N.rates = 0;
+  /* ── compilation sans attente ──
+     Pendant qu'un lieu se monte à l'écart (N.ecart vrai), les programmes sont seulement demandés : ils se compilent un par un, sans que la
+     carte soit interrogée, et ne se lisent qu'au premier emploi. N.compiles() : promesse tenue quand il n'en reste plus. */
+  N.ecart = false;
+  const file = []; let enCours = null;
+  function compilerFile() {
+    if (enCours || !file.length) return;
+    enCours = file.shift(); enCours.lancer(); const gl = enCours.gl, un = enCours;
+    window.VGL.apres(gl, 8000).then(() => { enCours = null; un.verifier(); compilerFile(); });
+  }
+  /* t = { gl, lancer(), verifier() } : pour un banc qui compile lui-même */
+  N.compilerPlusTard = (t) => { file.push(t); compilerFile(); };
+  N.compiles = async () => { while (enCours || file.length || (window.VGL && window.VGL.enTravail())) await new Promise((ok) => setTimeout(ok, 16)); };
+  /* C = VGL.creer(…) : C.programme rend aussitôt un programme qui se lira à son premier emploi */
+  N.differer = function (C) {
+    if (!C || !window.VGL.preparer || C.differe) return C; C.differe = true; const vrai = C.programme;
+    C.programme = function (vs, fs, nom, at) {
+      if (!N.ecart) return vrai(vs, fs, nom, at);
+      window.VGL.preparer(C.gl, [[vs, fs, nom, at]], { urgent: true });
+      let P = null; const lire = () => P || (P = vrai(vs, fs, nom, at) || { p: null, u: {}, types: {}, tailles: {} }), o = { nom, _type: 'programme', commun: true };
+      for (const k of ['p', 'u', 'types', 'tailles']) Object.defineProperty(o, k, { get: () => lire()[k] });
+      return o;
+    };
+    return C;
+  };
   N.programme = function (gl, vs, fs) {
+    if (N.ecart && window.VGL && window.VGL.apres) {
+      const p = gl.createProgram(), u = {}, src = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]; let fait = false, vu = false, S = [];
+      const t = { gl, lancer() { if (fait) return; fait = true; S = src.map(([type, x]) => { const s = gl.createShader(type); gl.shaderSource(s, x.trimStart()); gl.compileShader(s); gl.attachShader(p, s); return s; }); gl.linkProgram(p); },
+        verifier() { if (vu || gl.isContextLost()) return; vu = true; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { N.rates++; console.error('liaison : ' + gl.getProgramInfoLog(p) + ' ' + S.map((s) => gl.getShaderInfoLog(s) || '').join(' ')); } } };
+      p.u = (nom) => { if (!(nom in u)) { t.lancer(); u[nom] = gl.getUniformLocation(p, nom); } return u[nom]; };
+      file.push(t); compilerFile(); return p;
+    }
     const un = (type, src) => {
       const s = gl.createShader(type); gl.shaderSource(s, src.trimStart()); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) { N.rates++; console.error('nuanceur : ' + gl.getShaderInfoLog(s)); }

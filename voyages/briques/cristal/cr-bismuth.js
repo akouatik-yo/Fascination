@@ -63,15 +63,17 @@
   }
   const FILM = { l: 256, h: 24, dMax: 320 };
   let filmDonnees = null;
-  function film() {
+  function* filmPeuAPeu() {   // la même table, une ligne à la fois (0,6 s d'un coup sur un téléphone)
     if (filmDonnees) return filmDonnees;
     const o = new Float32Array(FILM.l * FILM.h * 4);
     for (let j = 0; j < FILM.h; j++) for (let i = 0; i < FILM.l; i++) {
+      if (!(i & 31)) yield;
       const v = couleur(i / (FILM.l - 1) * FILM.dMax, Math.max(0.02, (j + 0.5) / FILM.h)), k = (j * FILM.l + i) * 4;
       o[k] = v[0]; o[k + 1] = v[1]; o[k + 2] = v[2]; o[k + 3] = 1;
     }
     return (filmDonnees = o);
   }
+  function film() { const g = filmPeuAPeu(); let s; do s = g.next(); while (!s.done); return s.value; }
 
   /* ── 2. l'oxyde ── J(x) = ∫0..x de la vitesse relative, x = temps / τ, la température passant de 271,5 °C à 20 °C en e^(−x) */
   const T0 = 544.7, TA = 293, QR = 5200;       // kelvins
@@ -240,5 +242,5 @@
     }
   }
 
-  CR.bismuth = { Amas, NC, CREUSET, film, FILM, J, JN, JMAX, KOX, couleur, reflet, epaisseur, indiceBi, indiceOxyde, rot, qAxe, qMul };
+  CR.bismuth = { Amas, NC, CREUSET, film, filmPeuAPeu, FILM, J, JN, JMAX, KOX, couleur, reflet, epaisseur, indiceBi, indiceOxyde, rot, qAxe, qMul };
 })(typeof window !== 'undefined' ? window.CR : globalThis.CR);

@@ -96,6 +96,7 @@ dire(fondu === 1 && reparti && apres.solide > m.solide, 'repos : fonte puis repr
 
 /* 7. chaufferette : un clic, un front, la chaleur, la recharge */
 await ev(() => __cr.instance.appliquer('chaufferette'));
+await p.waitForFunction(() => __cr.instance.mesures().scene === 'poche' && __cr.instance.mesures().poche, null, { timeout: 60000 });   // elle se prépare à l'écart
 m = await images(3, 0.033);
 dire(m.scene === 'poche' && m.poche.phase === 'liquide' && m.poche.pas === 0, 'chaufferette liquide à ' + m.poche.temp + ' °C');
 await p.mouse.click(195, 450);
@@ -110,7 +111,7 @@ await muet(true);
 m = await images(36, 0.12);
 dire(m.poche.solide > 0.15 && m.poche.solide < 0.8 && m.poche.temp > 24, 'front à mi-course après ' + (36 * 0.12).toFixed(1) + ' s : ' + m.poche.solide.toFixed(2) + ', ' + m.poche.temp + ' °C');
 await ev(() => __cr.instance.forcer(2600));
-m = await images(8, 0.12);
+for (let i = 0; i < 8; i++) { m = await images(1, 0.12); await p.waitForTimeout(30); }   // une image à la fois : la mesure revient de la carte entre deux
 dire(m.poche.solide > 0.9 && m.poche.temp > 48 && m.poche.temp < 58, 'prise complète : ' + m.poche.solide.toFixed(2) + ', ' + m.poche.temp + ' °C');
 v = await noirs();
 dire(v.n < 50 && v.moyenne > 15, 'photo de la chaufferette : ' + v.n + ' pixels noirs, clarté ' + v.moyenne.toFixed(0));
@@ -122,6 +123,7 @@ dire(m.poche.phase === 'liquide' && m.poche.temp < 24, 'recharge : ' + vu.join('
 
 /* la poche prise qu'on laisse repart d'elle-même dans l'eau chaude */
 await ev(() => __cr.instance.appliquer('chaufferette'));
+await p.waitForFunction(() => __cr.instance.mesures().scene === 'poche' && __cr.instance.mesures().poche, null, { timeout: 60000 });   // elle se prépare à l'écart
 await images(1, 0.016);
 for (let y = 150; y < 320; y += 16) { await p.mouse.click(195, y); m = await images(1, 0.016); if (m.poche.phase === 'prise') break; }
 await muet(true);

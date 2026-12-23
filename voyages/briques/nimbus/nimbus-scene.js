@@ -335,7 +335,7 @@ const stageFX = (() => {
     return { r, g: gg, b, jour, nuit };
   }
   // images générées (NOTES.md) : le phare détouré, la méduse (luminance), la plaque de glace
-  const DECOR = {}; if (typeof NIMBUS_DECORS === 'object') for (const k in NIMBUS_DECORS) { DECOR[k] = new Image(); DECOR[k].src = NIMBUS_DECORS[k]; }
+  const DECOR = {}; if (typeof NIMBUS_DECORS === 'object') for (const k in NIMBUS_DECORS) { DECOR[k] = new Image(); DECOR[k].src = NIMBUS_DECORS[k]; if (DECOR[k].decode) DECOR[k].decode().catch(() => {}); }
   const pret = (k) => DECOR[k] && DECOR[k].complete && DECOR[k].naturalWidth ? DECOR[k] : null;
   // le phare et la côte prennent la couleur de la lumière du ciel : la photo (peu colorée) multipliée par la teinte du
   // moment (la côte, plus lointaine et voilée, reste plus sombre que la tour)

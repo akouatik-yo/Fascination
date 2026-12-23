@@ -39,17 +39,18 @@
     const BL = CR.pierreBloc;
     Object.assign(SOURCES, { veines: () => [G.PLEIN, G.TETE + BL.FS_VEINES], coupeB1: () => [G.VS_COUPE, G.TETE + G.MONDE + G.PIERRE + G.ROCHE + BL.FS_SERP], coupeB2: () => [G.VS_COUPE, G.TETE + G.MONDE + G.PIERRE + G.ROCHE + BL.FS_MASSE], peauB2: () => [G.VS_SURF, G.TETE + G.MONDE + G.PIERRE + G.ROCHE + BL.FS_PEAU] });
     let lances = {}, P = {};
+    /* l'un après l'autre (la file du noyau) : la carte n'est jamais prise longtemps, et aucun programme n'est interrogé avant d'être fini */
     function lancer(noms) {
       for (const n of noms) {
-        if (lances[n]) continue; const [vs, fs] = SOURCES[n](), v = gl.createShader(gl.VERTEX_SHADER), f = gl.createShader(gl.FRAGMENT_SHADER), p = gl.createProgram();
-        gl.shaderSource(v, vs); gl.compileShader(v); gl.shaderSource(f, fs); gl.compileShader(f); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); lances[n] = { p, v, f, tour, t: performance.now() };
+        if (lances[n]) continue; const L = lances[n] = { p: null, v: null, f: null, fini: false, t: 0 };
+        CR.noyau.compilerPlusTard({ gl, lancer() {
+          if (gl.isContextLost() || lances[n] !== L) return; const [vs, fs] = SOURCES[n](), v = gl.createShader(gl.VERTEX_SHADER), f = gl.createShader(gl.FRAGMENT_SHADER), p = gl.createProgram(); L.t = performance.now();
+          gl.shaderSource(v, vs); gl.compileShader(v); gl.shaderSource(f, fs); gl.compileShader(f); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); L.p = p; L.v = v; L.f = f;
+        }, verifier() { L.fini = !!L.p; } });
       }
     }
-    /* sans l'extension, on laisse au moins quelques images au pilote, puis on n'interroge qu'un programme par image */
-    let unTour = -1;
     function pret(n) {
-      if (P[n]) return P[n]; const L = lances[n]; if (!L) { lancer([n]); return null; } if (L.rate) return null;
-      if (par) { if (!gl.getProgramParameter(L.p, par.COMPLETION_STATUS_KHR)) return null; } else { if (tour - L.tour < 8 || unTour === tour) return null; unTour = tour; }
+      if (P[n]) return P[n]; const L = lances[n]; if (!L) { lancer([n]); return null; } if (L.rate || !L.fini) return null;
       if (!gl.getProgramParameter(L.p, gl.LINK_STATUS)) { if (!gl.isContextLost()) { L.rate = true; console.error('nuanceur ' + n + ' : ' + gl.getProgramInfoLog(L.p) + (gl.getShaderInfoLog(L.v) || '') + (gl.getShaderInfoLog(L.f) || '')); } return null; }
       const u = {}, t = {}, k = gl.getProgramParameter(L.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < k; i++) { const a = gl.getActiveUniform(L.p, i), nom = a.name.replace(/\[0\]$/, ''); u[nom] = gl.getUniformLocation(L.p, a.name); t[nom] = a.type; }
       gl.deleteShader(L.v); gl.deleteShader(L.f); M.compile = Math.round(performance.now() - L.t); return (P[n] = { p: L.p, u, t });

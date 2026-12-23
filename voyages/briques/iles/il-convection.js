@@ -12,6 +12,21 @@
    Pas fixe, aucun hasard hors de la graine de départ.
    Unités : longueur 1 = rayon intérieur du bassin (10 cm), temps en secondes de laboratoire, T = écart à l'air (1 = plaque au maximum).
    Repère de la grille : g = (i, j, k), k vers le haut ; texel = (vx, vz, vy, T). */
+/* Le champ de départ (température et vitesses rangées sur 8 bits) étendu à la grille du calcul : un long calcul (0,25 s sur un téléphone),
+   fait d'avance dans le travailleur (métier « champ »), sinon ici. */
+window.IL.module('champ', function (IL) {
+  'use strict';
+  const dedans = (m) => { const hm = 2 / (m - 4), t = new Uint8Array(m * m); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = (i - (m - 1) / 2) * hm, y = (j - (m - 1) / 2) * hm; t[j * m + i] = x * x + y * y > (1 + 1.2 * hm) ** 2 ? 0 : 1; } return t; };
+  function deranger(g) { const m = g.n, D = dedans(m), b = atob(g.v), v = new Float32Array(m * m * g.nz); let p = 0; for (let k = 0, o4 = 0; k < g.nz; k++) for (let j = 0; j < m; j++) for (let i = 0; i < m; i++, o4++) v[o4] = D[j * m + i] ? g.a + (g.b - g.a) * b.charCodeAt(p++) / 255 : NaN; return { m, mz: g.nz, hm: 2 / (m - 4), v }; }
+  const lire3 = (g, x, y, k, nz) => { let a = x / g.hm + (g.m - 1) / 2, b = y / g.hm + (g.m - 1) / 2, c = Math.min(g.mz - 1.001, Math.max(0, (k + 0.5) * g.mz / nz - 0.5)); const i = a | 0, j = b | 0, l = c | 0; a -= i; b -= j; c -= l; let s = 0, w = 0; for (let q = 0; q < 8; q++) { const z = g.v[((l + (q >> 2)) * g.m + j + (q >> 1 & 1)) * g.m + i + (q & 1)], e = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c); if (z === z) { s += z * e; w += e; } } return w > 0 ? s / w : 0; };
+  IL.champ = function (n, nz, h, tx, ty, d) {
+    const W = n * tx, l = W, t = n * ty, adr = (i, j, k) => ((Math.floor(k / tx) * n + j) * W + (k % tx) * n + i) * 4, S = { h };
+      const g = [d.vx, d.vz, d.vy, d.T].map(deranger), q = new Float32Array(l * t * 4), exact = d.faces && g[0].m === n && g[0].mz === nz && g[3].m === n;
+      for (let k = 0; k < nz; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = (i - (n - 1) / 2) * S.h, Y = (j - (n - 1) / 2) * S.h, r = Math.hypot(X, Y), dans = r <= (n / 2 - 2) * S.h, z = r > 0.99 ? 0.99 / r : 1, o4 = adr(i, j, k), o3 = (k * n + j) * n + i; for (let c = 0; c < 4; c++) q[o4 + c] = dans && exact ? g[c].v[o3] : dans || c === 3 ? lire3(g[c], X * z, Y * z, k, nz) : 0; }
+    return { n, nz, q, exact: !!exact };
+  };
+  IL.metiers.champ = (d) => IL.champ(d.n, d.nz, d.h, d.tx, d.ty, d.etat);
+});
 (function (IL) {
   'use strict';
 
@@ -165,12 +180,12 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
     const nettoyer = (c) => { for (const x of c._type === 'double' ? [c.lire, c.ecrire] : [c]) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } };
 
     /* départ : eau immobile, presque uniforme, avec de minuscules écarts tirés de la graine */
-    S.neuf = function (graine, T) {
+    S.neuf = function (graine, T, suite) {   // suite : un état va être installé juste après, il retendra les filets
       S.dernier = null;
       const r = IL.noyau.alea(graine || 7), d = new Float32Array(W * Ht * 4);
       for (let i = 3; i < d.length; i += 4) d[i] = (T != null ? T : 0.22) + (r() - 0.5) * 0.02;
       C.envoyer(Q.lire, d); C.envoyer(Q.ecrire, d); nettoyer(Pr); nettoyer(Fa); if (E) nettoyer(E); S.encreActive = false; S.temps = 0; S.tour = 0; S.elan = 4; S.moyenne = T != null ? T : 0.22;
-      semer(graine || 7); S.retendre();
+      semer(graine || 7); if (!suite) S.retendre();
     };
     function semer(graine) {
       const r = IL.noyau.alea(graine), d = new Float32Array(cote * cote * 4);
@@ -266,12 +281,9 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
     const dedans = (m) => { const hm = 2 / (m - 4), t = new Uint8Array(m * m); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = (i - (m - 1) / 2) * hm, y = (j - (m - 1) / 2) * hm; t[j * m + i] = x * x + y * y > (1 + 1.2 * hm) ** 2 ? 0 : 1; } return t; };
     const adr = (i, j, k) => ((Math.floor(k / G.tx) * n + j) * W + (k % G.tx) * n + i) * 4;
     function ranger(q, c, a, b) { const D = dedans(n), o8 = []; for (let k = 0; k < nz; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (D[j * n + i]) o8.push(Math.max(0, Math.min(255, Math.round((q[adr(i, j, k) + c] - a) / (b - a) * 255)))); return { n, nz, a, b, v: IL.noyau.coder(Uint8Array.from(o8)).b64 }; }
-    function deranger(g) { const m = g.n, D = dedans(m), b = atob(g.v), v = new Float32Array(m * m * g.nz); let p = 0; for (let k = 0, o4 = 0; k < g.nz; k++) for (let j = 0; j < m; j++) for (let i = 0; i < m; i++, o4++) v[o4] = D[j * m + i] ? g.a + (g.b - g.a) * b.charCodeAt(p++) / 255 : NaN; return { m, mz: g.nz, hm: 2 / (m - 4), v }; }
-    const lire3 = (g, x, y, k) => { let a = x / g.hm + (g.m - 1) / 2, b = y / g.hm + (g.m - 1) / 2, c = Math.min(g.mz - 1.001, Math.max(0, (k + 0.5) * g.mz / nz - 0.5)); const i = a | 0, j = b | 0, l = c | 0; a -= i; b -= j; c -= l; let s = 0, w = 0; for (let q = 0; q < 8; q++) { const z = g.v[((l + (q >> 2)) * g.m + j + (q >> 1 & 1)) * g.m + i + (q & 1)], e = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c); if (z === z) { s += z * e; w += e; } } return w > 0 ? s / w : 0; };
     /* installe un champ rangé : même grille et vitesses aux faces → exact ; sinon interpolé */
     function installer(d) {
-      const g = [d.vx, d.vz, d.vy, d.T].map(deranger), q = new Float32Array(W * Ht * 4), exact = d.faces && g[0].m === n && g[0].mz === nz && g[3].m === n;
-      for (let k = 0; k < nz; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = (i - (n - 1) / 2) * S.h, Y = (j - (n - 1) / 2) * S.h, l = Math.hypot(X, Y), dans = l <= (n / 2 - 2) * S.h, z = l > 0.99 ? 0.99 / l : 1, o4 = adr(i, j, k), o3 = (k * n + j) * n + i; for (let c = 0; c < 4; c++) q[o4 + c] = dans && exact ? g[c].v[o3] : dans || c === 3 ? lire3(g[c], X * z, Y * z, k) : 0; }
+      const pret = d.champ && d.champ.n === n && d.champ.nz === nz ? d.champ : IL.champ(n, nz, G.h, G.tx, G.ty, d), q = pret.q, exact = pret.exact;
       C.envoyer(T1, q); nettoyer(Pr);
       if (exact) { passe('copie', Fa, { uQ: T1 }); passe('centre', Q, { uF: Fa.lire, uN: T1 }); }
       else { passe('copie', Q, { uQ: T1 }); passe('faces', Fa, { uQ: Q.lire, uN: Q.lire, uF: Fa.lire, uIni: 1 }); }
@@ -293,7 +305,7 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
     };
     Object.defineProperties(S, { champ: { get: () => Q.lire }, grains: { get: () => X.lire }, flotteurs: { get: () => F.lire }, filets: { get: () => Fi.lire }, encre: { get: () => (S.encreActive && E ? E.lire : null) } });
     S.detruire = function () { for (const k in P) C.liberer(P[k]); [Q, T1, T2, Fa, Pr, E, X, F, Fi].forEach((x) => x && C.liberer(x)); gl.deleteBuffer(lect.pbo); if (lect.sync) gl.deleteSync(lect.sync); };
-    S.neuf(o.graine || 7);
+    if (!o.sansDepart) S.neuf(o.graine || 7);   // sansDepart : celui qui crée pose aussitôt son propre départ
     return S;
   }
   function programmes(G) { return Object.keys(FS).map((k) => [null, T0 + G.glsl + FS[k], 'convection ' + k, k]); }

@@ -223,6 +223,9 @@ input[type="color"] { width: 48px; height: 40px; border: 0; background: none; pa
 
 /* écran d'attente pendant la construction d'un village : une boule de poils qui rebondit */
 #rf-attente { position: absolute; inset: 0; z-index: 45; display: grid; place-items: center; background: radial-gradient(120% 80% at 50% 0%, #3c4f33 0%, #1d2a1f 60%, #141d16 100%); }
+/* changement de lieu : la scène quittée reste visible et vivante, la boule rebondit dans un coin ; le voile part en fondu */
+#rf-attente.discrete { background: none; pointer-events: none; place-items: end; padding: 0 26px 26px 0; transform-origin: 100% 100%; }
+#rf-attente { transition: opacity .3s; } #rf-attente.part { opacity: 0; pointer-events: none; }
 #rf-attente .attente-boule { width: 84px; height: 84px; animation: rf-rebond .8s cubic-bezier(.3, 0, .5, 1) infinite alternate; grid-area: 1 / 1; }
 #rf-attente .attente-ombre { width: 70px; height: 14px; border-radius: 50%; background: rgba(0, 0, 0, .35); grid-area: 1 / 1; transform: translateY(62px); }
 @keyframes rf-rebond { from { transform: translateY(20px) scale(1.12, .88); } to { transform: translateY(-70px) scale(.95, 1.05); } }

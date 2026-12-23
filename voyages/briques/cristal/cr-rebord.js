@@ -274,15 +274,14 @@
       }
       try { if (CR.vitreVignette) vitre = CR.vitreVignette(768, 356); } catch (e) { console.warn('vitre : ' + e.message); vitre = null; }
       if (!vitre) { vitre = vitreSecours(768, 356); vitreMienne = true; }
-      vitre.image(0, 0.016);
       if (gl) batir();
       const garde = gl && window.SOCLE && SOCLE.gardeGL ? SOCLE.gardeGL(cv, { perdu() {}, restaure() { batir(); } }) : null;
-      N.image('rebord-fond').then((img) => { if (!vivant || !img) return; images.fond = img; if (gl) { texFond = texture(img); fondPret = true; } });
-      for (const nom of [...new Set(objets.map((o) => o.img))]) N.image('rebord-obj-' + nom).then((img) => {
+      const lues = []; lues.push(N.image('rebord-fond').then((img) => { if (!vivant || !img) return; images.fond = img; if (gl) { texFond = texture(img); fondPret = true; } }));
+      for (const nom of [...new Set(objets.map((o) => o.img))]) lues.push(N.image('rebord-obj-' + nom).then((img) => {
         if (!vivant || !img || !gl) return;
         images[nom] = img;
         objets.filter((o) => o.img === nom).forEach((o) => preparerObjet(o, img));
-      });
+      }));
 
       /* ── étiquettes : le nom de chaque chose, tant que l'interface est là ── */
       const noms = objets.filter((o) => o.nom).map((o) => {
@@ -506,6 +505,7 @@
           dessiner(t, v, dims.w, dims.h);
           placerNoms(v);
         },
+        pretes: () => Promise.all([...lues, vitre && vitre.pretes && vitre.pretes()]).then(() => { vitreT = -9; }),
         actif(oui) { actif = !!oui; if (!oui) { touche = null; anim = null; } else { objets.forEach((o) => (o.presse = 0)); dernier = temps; } },
         /* arrivée depuis un banc : on repart de l'objet et l'on recule */
         ouvrirSur(cible, donnees) {

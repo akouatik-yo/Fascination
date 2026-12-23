@@ -43,10 +43,10 @@
 
   // ------------------------------------------------------------------ outils géométriques 2D
   // courbes de niveau d'un champ f(x, y) (négatif dedans) par carrés marchants → boucles fermées [[x, y], …]
-  function contourer(f, x0, x1, y0, y1, pas) {
+  function* contourer(f, x0, x1, y0, y1, pas) {
     const nx = Math.round((x1 - x0) / pas), ny = Math.round((y1 - y0) / pas), W = nx + 1;
     const v = new Float32Array(W * (ny + 1));
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) v[j * W + i] = f(x0 + i * pas, y0 + j * pas);
+    for (let j = 0; j <= ny; j++) { yield; for (let i = 0; i <= nx; i++) v[j * W + i] = f(x0 + i * pas, y0 + j * pas); }
     const pts = new Map(), adj = new Map();
     // arête horizontale (i, j)-(i+1, j) : clé 2(jW+i) ; verticale (i, j)-(i, j+1) : clé 2(jW+i)+1
     const clefH = (i, j) => 2 * (j * W + i), clefV = (i, j) => 2 * (j * W + i) + 1;
@@ -107,9 +107,9 @@
 
   // face coupée : strates (feutre de racines, humus, terre brune, argile ocre) en polygones ondulés, lit de cailloux,
   // poches grises, grain, ombres douces autour des ouvertures (boucles) ; R = [x0, y0, x1, y1] du monde
-  function peindreFace(THREE, R, hT, boucles, rnd, etat) {
+  function* peindreFace(THREE, R, hT, boucles, rnd, etat) {
     const W = 3200, H = 400;
-    if (etat.base) { const c = pinceau(etat.cv); c.drawImage(etat.base, 0, 0); halos(c, R, boucles, W, H); etat.tex.needsUpdate = true; return etat.tex; }
+    if (etat.base) { const c = pinceau(etat.cv); c.drawImage(etat.base, 0, 0); yield* halos(c, R, boucles, W, H); etat.tex.needsUpdate = true; return etat.tex; }
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = pinceau(cv);
     const X = (x) => (x - R[0]) / (R[2] - R[0]) * W, Y = (y) => (R[3] - y) / (R[3] - R[1]) * H, S = W / (R[2] - R[0]);
     const ond = (x, k) => Math.sin(x * 0.22 + 1.3 + k) * 0.2 + 0.07 * Math.sin(x * 1.1 + k * 3) + 0.03 * Math.sin(x * 3.1 + k);
@@ -123,89 +123,89 @@
         c.strokeStyle = 'rgba(40,22,10,.3)'; c.lineWidth = 2.2; c.beginPath(); for (let px = 0; px <= W; px += 4) { const x = R[0] + px / S; const y = Y(hT(x) - d - ond(x, k)); px ? c.lineTo(px, y) : c.moveTo(px, y); } c.stroke(); }
     });
     // lavis : taches claires et sombres douces
-    for (let i = 0; i < 150; i++) { const x = R[0] + rnd() * (R[2] - R[0]), y = R[1] + rnd() * (R[3] - R[1]), g = c.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), (0.4 + rnd() * 0.9) * S); const cl = rnd() < 0.5; g.addColorStop(0, cl ? 'rgba(255,230,190,.16)' : 'rgba(60,34,16,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(X(x) - 90, Y(y) - 90, 180, 180); }
+    for (let i = 0; i < 150; i++) { yield; const x = R[0] + rnd() * (R[2] - R[0]), y = R[1] + rnd() * (R[3] - R[1]), g = c.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), (0.4 + rnd() * 0.9) * S); const cl = rnd() < 0.5; g.addColorStop(0, cl ? 'rgba(255,230,190,.16)' : 'rgba(60,34,16,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(X(x) - 90, Y(y) - 90, 180, 180); }
     // lit de cailloux (bande pointillée vers 2,1 de profondeur) et poches d'argile grise
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 900; i++) { yield;
       const x = R[0] + rnd() * (R[2] - R[0]), y = hT(x) - 2.1 - ond(x, 1) + (rnd() - 0.5) * 0.2; if (y < 0 || y > R[3]) continue;
       c.fillStyle = `rgba(${196 + rnd() * 44 | 0},${176 + rnd() * 34 | 0},${146 + rnd() * 34 | 0},${0.55 + rnd() * 0.35})`; c.beginPath(); c.ellipse(X(x), Y(y), (0.03 + rnd() * 0.07) * S, (0.025 + rnd() * 0.04) * S, rnd() * 3, 0, TAU); c.fill();
     }
-    for (let i = 0; i < 40; i++) { const x = R[0] + rnd() * (R[2] - R[0]), y = rnd() * 3.0, g = c.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), (0.3 + rnd() * 0.5) * S); g.addColorStop(0, 'rgba(176,170,152,.45)'); g.addColorStop(1, 'rgba(176,170,152,0)'); c.fillStyle = g; c.fillRect(X(x) - 80, Y(y) - 60, 160, 120); }
+    for (let i = 0; i < 40; i++) { yield; const x = R[0] + rnd() * (R[2] - R[0]), y = rnd() * 3.0, g = c.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), (0.3 + rnd() * 0.5) * S); g.addColorStop(0, 'rgba(176,170,152,.45)'); g.addColorStop(1, 'rgba(176,170,152,0)'); c.fillStyle = g; c.fillRect(X(x) - 80, Y(y) - 60, 160, 120); }
     // grain
-    for (let i = 0; i < 9000; i++) { c.fillStyle = rnd() < 0.5 ? `rgba(255,236,200,${0.06 + rnd() * 0.12})` : `rgba(40,22,10,${0.08 + rnd() * 0.14})`; const s = 0.8 + rnd() * 2; c.fillRect(rnd() * W, rnd() * H, s, s); }
-    etat.base = document.createElement('canvas'); etat.base.width = W; etat.base.height = H; pinceau(etat.base).drawImage(cv, 0, 0);
-    halos(c, R, boucles, W, H);
+    for (let i = 0; i < 9000; i++) { yield; c.fillStyle = rnd() < 0.5 ? `rgba(255,236,200,${0.06 + rnd() * 0.12})` : `rgba(40,22,10,${0.08 + rnd() * 0.14})`; const s = 0.8 + rnd() * 2; c.fillRect(rnd() * W, rnd() * H, s, s); }
+    etat.base = document.createElement('canvas'); etat.base.width = W; etat.base.height = H; yield; pinceau(etat.base).drawImage(cv, 0, 0); yield;
+    yield* halos(c, R, boucles, W, H);
     etat.cv = cv; etat.tex = texture(THREE, cv); return etat.tex;
   }
   // ombres de contact autour des ouvertures : le contour flou est peint hors du trou
-  function halos(c, R, boucles, W, H) {
+  function* halos(c, R, boucles, W, H) {
     const X = (x) => (x - R[0]) / (R[2] - R[0]) * W, Y = (y) => (R[3] - y) / (R[3] - R[1]) * H, S = W / (R[2] - R[0]);
     c.save(); c.shadowColor = 'rgba(30,16,6,.85)'; c.shadowBlur = 0.22 * S; c.fillStyle = 'rgba(30,16,6,1)';
-    for (const L of boucles) { c.save(); c.translate(-9000, 0); c.shadowOffsetX = 9000; c.beginPath(); L.forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); c.closePath(); c.fill(); c.restore(); }
+    for (const L of boucles) { yield; c.save(); c.translate(-9000, 0); c.shadowOffsetX = 9000; c.beginPath(); L.forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); c.closePath(); c.fill(); c.restore(); }
     c.restore();
   }
 
   // sol : prairie (taches de vert), terre battue des sentiers, galets du ruisseau, boue de la bauge, argile de la glissière,
   // ombres de contact (liste de taches), fleurs et litière ; rect = [x0, z0, x1, z1]
-  function peindreSol(THREE, R, rnd, o) {
+  function* peindreSol(THREE, R, rnd, o) {
     const W = 2048, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = pinceau(cv);
     const X = (x) => (x - R[0]) / (R[2] - R[0]) * W, Z = (z) => (R[3] - z) / (R[3] - R[1]) * H, S = W / (R[2] - R[0]);
     c.fillStyle = '#86a850'; c.fillRect(0, 0, W, H);
     const tache = (x, z, rx, rz, rgb, a) => { c.save(); c.translate(X(x), Z(z)); c.scale(rx * S, rz * S); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.6, `rgba(${rgb},${a * 0.5})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
-    for (let i = 0; i < 260; i++) { const x = R[0] + rnd() * (R[2] - R[0]), z = R[1] + rnd() * (R[3] - R[1]); const k = rnd(); tache(x, z, 0.8 + rnd() * 2.2, 0.6 + rnd() * 1.4, k < 0.4 ? '104,150,64' : k < 0.7 ? '176,200,96' : '140,150,64', 0.2 + rnd() * 0.25); }
+    for (let i = 0; i < 260; i++) { yield; const x = R[0] + rnd() * (R[2] - R[0]), z = R[1] + rnd() * (R[3] - R[1]); const k = rnd(); tache(x, z, 0.8 + rnd() * 2.2, 0.6 + rnd() * 1.4, k < 0.4 ? '104,150,64' : k < 0.7 ? '176,200,96' : '140,150,64', 0.2 + rnd() * 0.25); }
     // pied du talus : terre sèche et mousse
-    { const g = c.createLinearGradient(0, Z(ZC), 0, Z(ZC + PEAU + 1.6)); g.addColorStop(0, 'rgba(96,80,50,.9)'); g.addColorStop(0.5, 'rgba(104,100,56,.4)'); g.addColorStop(1, 'rgba(104,100,56,0)'); c.fillStyle = g; c.fillRect(0, Z(ZC), W, Z(ZC + PEAU + 1.6) - Z(ZC)); }
+    yield; { const g = c.createLinearGradient(0, Z(ZC), 0, Z(ZC + PEAU + 1.6)); g.addColorStop(0, 'rgba(96,80,50,.9)'); g.addColorStop(0.5, 'rgba(104,100,56,.4)'); g.addColorStop(1, 'rgba(104,100,56,0)'); c.fillStyle = g; c.fillRect(0, Z(ZC), W, Z(ZC + PEAU + 1.6) - Z(ZC)); }
     // ruisseau : berges mouillées puis galets, lit sombre
     const bord = (dec, ep, couleur, a) => { c.strokeStyle = couleur; c.globalAlpha = a; c.lineWidth = ep * S; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); for (let x = R[0]; x <= R[2]; x += 0.4) { const z = lit(x) + dec(x), px = X(x), pz = Z(z); if (x === R[0]) c.moveTo(px, pz); else c.lineTo(px, pz); } c.stroke(); c.globalAlpha = 1; };
     bord(() => 0, 2 * 3.1, '#6f7a44', 0.55); bord(() => 0, 2 * 2.5, '#807658', 0.9); bord((x) => 0, 2 * 1.9, '#9a9078', 1);
-    for (let x = R[0]; x <= R[2]; x += 0.08) for (const sg of [-1, 1]) { const w = largeur(x); if (rnd() < 0.6) { c.fillStyle = `rgba(${140 + rnd() * 70 | 0},${130 + rnd() * 60 | 0},${110 + rnd() * 50 | 0},${0.5 + rnd() * 0.4})`; const z = lit(x) + sg * (w * (0.75 + rnd() * 0.5) + rnd() * 0.5); c.beginPath(); c.ellipse(X(x), Z(z), (0.03 + rnd() * 0.07) * S, (0.025 + rnd() * 0.05) * S, rnd() * 3, 0, TAU); c.fill(); } }
-    for (let x = R[0]; x <= R[2]; x += 0.35) { const w = largeur(x), z = lit(x); const g = c.createLinearGradient(0, Z(z + w), 0, Z(z - w)); g.addColorStop(0, 'rgba(46,58,44,0)'); g.addColorStop(0.5, 'rgba(46,58,44,.85)'); g.addColorStop(1, 'rgba(46,58,44,0)'); c.fillStyle = g; c.fillRect(X(x) - 0.2 * S, Z(z + w), 0.4 * S, 2 * w * S); }
+    for (let x = R[0]; x <= R[2]; x += 0.08) for (const sg of [-1, 1]) { yield; const w = largeur(x); if (rnd() < 0.6) { c.fillStyle = `rgba(${140 + rnd() * 70 | 0},${130 + rnd() * 60 | 0},${110 + rnd() * 50 | 0},${0.5 + rnd() * 0.4})`; const z = lit(x) + sg * (w * (0.75 + rnd() * 0.5) + rnd() * 0.5); c.beginPath(); c.ellipse(X(x), Z(z), (0.03 + rnd() * 0.07) * S, (0.025 + rnd() * 0.05) * S, rnd() * 3, 0, TAU); c.fill(); } }
+    for (let x = R[0]; x <= R[2]; x += 0.35) { yield; const w = largeur(x), z = lit(x); const g = c.createLinearGradient(0, Z(z + w), 0, Z(z - w)); g.addColorStop(0, 'rgba(46,58,44,0)'); g.addColorStop(0.5, 'rgba(46,58,44,.85)'); g.addColorStop(1, 'rgba(46,58,44,0)'); c.fillStyle = g; c.fillRect(X(x) - 0.2 * S, Z(z + w), 0.4 * S, 2 * w * S); }
     // sentiers (terre battue), traits doux puis net
     c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const [lw, a, col] of [[1.1, 0.16, '176,148,96'], [0.8, 0.3, '180,152,100'], [0.52, 0.7, '182,156,104']]) {
+    for (const [lw, a, col] of [[1.1, 0.16, '176,148,96'], [0.8, 0.3, '180,152,100'], [0.52, 0.7, '182,156,104']]) { yield;
       c.strokeStyle = `rgba(${col},${a})`; c.lineWidth = lw * S;
-      for (const sg of o.sentiers) { c.beginPath(); sg.forEach((p, i) => (i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1])))); c.stroke(); }
+      for (const sg of o.sentiers) { yield; c.beginPath(); sg.forEach((p, i) => (i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1])))); c.stroke(); }
     }
     // bauge : boue
     tache(BAUGE.x, BAUGE.z, BAUGE.r * 2.2, BAUGE.r * 2.0, '116,86,52', 0.95); tache(BAUGE.x, BAUGE.z, BAUGE.r * 1.35, BAUGE.r * 1.25, '84,58,34', 1);
     // glissière d'argile
-    { const x = 4.6, zr = lit(x) - largeur(x); c.strokeStyle = 'rgba(176,118,72,.95)'; c.lineWidth = 0.9 * S; c.beginPath(); c.moveTo(X(x), Z(zr - 2.0)); c.lineTo(X(x + 0.1), Z(zr + 0.1)); c.stroke(); c.strokeStyle = 'rgba(206,150,98,.8)'; c.lineWidth = 0.4 * S; c.stroke(); }
+    yield; { const x = 4.6, zr = lit(x) - largeur(x); c.strokeStyle = 'rgba(176,118,72,.95)'; c.lineWidth = 0.9 * S; c.beginPath(); c.moveTo(X(x), Z(zr - 2.0)); c.lineTo(X(x + 0.1), Z(zr + 0.1)); c.stroke(); c.strokeStyle = 'rgba(206,150,98,.8)'; c.lineWidth = 0.4 * S; c.stroke(); }
     // litière : feuilles mortes autour du chêne et des arbres, brins
     const feuilles = (x, z, rr, n) => { for (let i = 0; i < n; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * rr; const cc = [[176, 98, 40], [150, 70, 30], [196, 140, 60], [120, 72, 38], [160, 120, 50]][Math.floor(rnd() * 5)]; c.fillStyle = `rgba(${cc},${0.55 + rnd() * 0.35})`; c.save(); c.translate(X(x + Math.cos(a) * d), Z(z + Math.sin(a) * d)); c.rotate(rnd() * 6); c.beginPath(); c.ellipse(0, 0, (0.045 + rnd() * 0.05) * S, (0.02 + rnd() * 0.025) * S, 0, 0, TAU); c.fill(); c.restore(); } };
     feuilles(CHENE.x, CHENE.z, 3.4, 260); for (const a of o.arbres) feuilles(a[0], a[1], 2.2, 90);
-    for (let i = 0; i < 140; i++) feuilles(R[0] + rnd() * (R[2] - R[0]), R[1] + rnd() * (R[3] - R[1]), 0.1, 1);
+    for (let i = 0; i < 140; i++) { yield; feuilles(R[0] + rnd() * (R[2] - R[0]), R[1] + rnd() * (R[3] - R[1]), 0.1, 1); }
     // herbes (traits fins) et fleurs
-    for (let i = 0; i < 7000; i++) { const x = R[0] + rnd() * (R[2] - R[0]), z = R[1] + rnd() * (R[3] - R[1]); c.strokeStyle = rnd() < 0.5 ? `rgba(60,100,40,${0.2 + rnd() * 0.3})` : `rgba(206,226,120,${0.15 + rnd() * 0.3})`; c.lineWidth = 1 + rnd(); c.beginPath(); c.moveTo(X(x), Z(z)); c.lineTo(X(x) + (rnd() - 0.5) * 5, Z(z) - 3 - rnd() * 7); c.stroke(); }
+    for (let i = 0; i < 7000; i++) { yield; const x = R[0] + rnd() * (R[2] - R[0]), z = R[1] + rnd() * (R[3] - R[1]); c.strokeStyle = rnd() < 0.5 ? `rgba(60,100,40,${0.2 + rnd() * 0.3})` : `rgba(206,226,120,${0.15 + rnd() * 0.3})`; c.lineWidth = 1 + rnd(); c.beginPath(); c.moveTo(X(x), Z(z)); c.lineTo(X(x) + (rnd() - 0.5) * 5, Z(z) - 3 - rnd() * 7); c.stroke(); }
     const fl = ['#fff4d8', '#ffe27a', '#f4b4c0', '#b6c8f4', '#ffffff', '#f2954a'];
-    for (let i = 0; i < 900; i++) { const x = R[0] + rnd() * (R[2] - R[0]), z = R[1] + rnd() * (R[3] - R[1]); if (z < ZC + PEAU || Math.abs(z - lit(x)) < largeur(x) + 0.3) continue; c.fillStyle = fl[Math.floor(rnd() * fl.length)]; c.beginPath(); c.arc(X(x), Z(z), 1.6 + rnd() * 1.8, 0, TAU); c.fill(); }
+    for (let i = 0; i < 900; i++) { yield; const x = R[0] + rnd() * (R[2] - R[0]), z = R[1] + rnd() * (R[3] - R[1]); if (z < ZC + PEAU || Math.abs(z - lit(x)) < largeur(x) + 0.3) continue; c.fillStyle = fl[Math.floor(rnd() * fl.length)]; c.beginPath(); c.arc(X(x), Z(z), 1.6 + rnd() * 1.8, 0, TAU); c.fill(); }
     // contacts : ombres douces sous les objets posés
-    for (const t of o.contacts) tache(t.x, t.z, t.rx, t.rz, '28,34,14', t.k);
+    for (const t of o.contacts) { yield; tache(t.x, t.z, t.rx, t.rz, '28,34,14', t.k); }
     return texture(THREE, cv);
   }
 
   // toile de fond : ciel clair, soleil voilé, lisière lointaine en bandes bleu-vert, brume
-  function peindreToile(c, W, H, rnd) {
+  function* peindreToile(c, W, H, rnd) {
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9cc4d8'); g.addColorStop(0.3, '#c8dcd0'); g.addColorStop(0.5, '#f0ecc4'); g.addColorStop(0.62, '#d4e0b0'); g.addColorStop(1, '#7ea060');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     const sol = c.createRadialGradient(W * 0.3, H * 0.36, 0, W * 0.3, H * 0.36, W * 0.3); sol.addColorStop(0, 'rgba(255,250,214,.95)'); sol.addColorStop(0.12, 'rgba(255,244,196,.6)'); sol.addColorStop(1, 'rgba(255,236,180,0)'); c.fillStyle = sol; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,255,248,${0.05 + rnd() * 0.1})`; c.beginPath(); c.ellipse(rnd() * W, H * (0.08 + rnd() * 0.3), 40 + rnd() * 160, 4 + rnd() * 12, 0, 0, TAU); c.fill(); }
+    for (let i = 0; i < 60; i++) { yield; c.fillStyle = `rgba(255,255,248,${0.05 + rnd() * 0.1})`; c.beginPath(); c.ellipse(rnd() * W, H * (0.08 + rnd() * 0.3), 40 + rnd() * 160, 4 + rnd() * 12, 0, 0, TAU); c.fill(); }
     const hor = H * 0.58;
     const lisiere = (base, haut, dens, col, jitter) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); let x = 0; c.lineTo(0, base); while (x < W) { const h = haut * (0.45 + rnd() * 0.75) * (1 + 0.3 * Math.sin(x * 0.004 + jitter)), w = 10 + rnd() * 16; c.lineTo(x, base - h * 0.18); c.lineTo(x + w * 0.5, base - h); c.lineTo(x + w, base - h * 0.18); x += w * dens; } c.lineTo(W, base); c.lineTo(W, H); c.closePath(); c.fill(); };
     lisiere(hor - 8, 110, 0.9, 'rgba(120,160,150,.55)', 1); lisiere(hor + 6, 86, 0.85, 'rgba(92,138,112,.75)', 2.6); lisiere(hor + 26, 70, 0.8, 'rgba(70,116,82,.9)', 4.1);
     c.fillStyle = 'rgba(244,240,200,.4)'; c.fillRect(0, hor - 26, W, 40);
     lisiere(hor + 52, 54, 0.75, '#5a9060', 5.5);
     // (D) sous-bois : deux rangs de troncs et de houppiers peints (bleuté au loin, plus vert devant), trouées de lumière
-    for (const [n, base, hT, wT, colT, colF, a] of [[46, hor + 40, 220, 7, 'rgba(84,118,112,.75)', 'rgba(104,146,128,.7)', .9], [30, hor + 70, 300, 12, 'rgba(66,84,58,.9)', 'rgba(78,124,70,.85)', 1]]) {
-      for (let i = 0; i < n; i++) { const x = (i + rnd() * .8) / n * W, h = hT * (.7 + rnd() * .5), w = wT * (.7 + rnd() * .6);
+    for (const [n, base, hT, wT, colT, colF, a] of [[46, hor + 40, 220, 7, 'rgba(84,118,112,.75)', 'rgba(104,146,128,.7)', .9], [30, hor + 70, 300, 12, 'rgba(66,84,58,.9)', 'rgba(78,124,70,.85)', 1]]) { yield;
+      for (let i = 0; i < n; i++) { yield; const x = (i + rnd() * .8) / n * W, h = hT * (.7 + rnd() * .5), w = wT * (.7 + rnd() * .6);
         c.fillStyle = colT; c.beginPath(); c.moveTo(x - w, base); c.lineTo(x - w * .5, base - h); c.lineTo(x + w * .5, base - h); c.lineTo(x + w, base); c.fill();
         c.fillStyle = colF; for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(x + (rnd() - .5) * w * 9, base - h - rnd() * 60 + 30, 26 + rnd() * 40 * a, 18 + rnd() * 26 * a, 0, 0, TAU); c.fill(); }
         c.fillStyle = 'rgba(200,226,150,.25)'; c.beginPath(); c.ellipse(x - w * 2, base - h + 10, 14, 9, 0, 0, TAU); c.fill(); }
     }
-    { const g3 = c.createLinearGradient(0, hor + 40, 0, H); g3.addColorStop(0, 'rgba(110,150,80,.0)'); g3.addColorStop(1, 'rgba(90,130,64,.85)'); c.fillStyle = g3; c.fillRect(0, hor + 40, W, H); }
-    for (let i = 0; i < 7; i++) { const x = rnd() * W, g2 = c.createLinearGradient(x, 0, x + 60, H * 0.7); g2.addColorStop(0, 'rgba(255,248,200,.07)'); g2.addColorStop(1, 'rgba(255,248,200,0)'); c.fillStyle = g2; c.beginPath(); c.moveTo(x, H * 0.2); c.lineTo(x + 120, H * 0.2); c.lineTo(x + 300, H * 0.7); c.lineTo(x + 100, H * 0.7); c.closePath(); c.fill(); }
+    yield; { const g3 = c.createLinearGradient(0, hor + 40, 0, H); g3.addColorStop(0, 'rgba(110,150,80,.0)'); g3.addColorStop(1, 'rgba(90,130,64,.85)'); c.fillStyle = g3; c.fillRect(0, hor + 40, W, H); }
+    for (let i = 0; i < 7; i++) { yield; const x = rnd() * W, g2 = c.createLinearGradient(x, 0, x + 60, H * 0.7); g2.addColorStop(0, 'rgba(255,248,200,.07)'); g2.addColorStop(1, 'rgba(255,248,200,0)'); c.fillStyle = g2; c.beginPath(); c.moveTo(x, H * 0.2); c.lineTo(x + 120, H * 0.2); c.lineTo(x + 300, H * 0.7); c.lineTo(x + 100, H * 0.7); c.closePath(); c.fill(); }
   }
 
   // ═══════════════════════════════════════════════════════════════════════════════════════════
-  function creer(THREE, KIT, graine) {
+  function* creerG(THREE, KIT, graine) {
     KIT = KIT && KIT.materiauLP ? KIT : RF.kit; KIT.init(THREE); KIT.assurerU();
     const t0 = performance.now(); const LP = KIT.lp, C = LP.couleur;
     const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], kC = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -261,7 +261,7 @@
       c.yPorte = hautTalus(c.xt) - recul * 1.6 + 0.3 * recul * recul + (fb(c.xt * 0.3, z * 0.3, 7) - 0.5) * 0.35 * lisse(0, 1.5, ZC - z) - entaille(c.xt, z);
       c.fGal.by = c.yPorte + 0.34;
     }
-    for (const f of formes) {
+    for (const f of formes) { yield;
       if (f.t === 'v') { f.xa = f.x - f.hw; f.xb = f.x + f.hw; f.ya = f.y0; f.yb = f.y0 + f.H; }
       else { f.xa = Math.min(f.ax, f.bx) - f.r; f.xb = Math.max(f.ax, f.bx) + f.r; f.ya = Math.min(f.ay, f.by) - f.r; f.yb = Math.max(f.ay, f.by) + f.r; }
     }
@@ -279,10 +279,10 @@
     const R_FACE = [-XW, -0.3, XW, 6.8];
     const surf = { mesh: null, int: null, tex: null, boucles: [], peint: {} };
     const TERRE = [C('#5a5430'), C('#5a3c26'), C('#7a5234'), C('#94683f'), C('#a87a4c')];
-    function construireTerriers() {
+    function* construireTerriers() {
       // 1. contours des cavités (carrés marchants sur le champ, puis polygone simplifié)
       const act = [];
-      const boucles = contourer(champ, -XW + 0.5, XW - 0.5, -0.2, 5.4, 0.06).map((L) => (aire(L) < 0 ? L.reverse() : L)).filter((L) => aire(L) > 0.05).map((L) => simplifier(L, 0.035)).filter((L) => L.length >= 6);
+      const boucles = (yield* contourer(champ, -XW + 0.5, XW - 0.5, -0.2, 5.4, 0.06)).map((L) => (aire(L) < 0 ? L.reverse() : L)).filter((L) => aire(L) > 0.05).map((L) => simplifier(L, 0.035)).filter((L) => L.length >= 6);
       void act; surf.boucles = boucles;
       // 2. mur : contour extérieur (haut = lèvre du talus) et trous
       const contour = [[-XW, -0.3], [XW, -0.3]]; for (let x = XW; x >= -XW - 1e-6; x -= 0.4) contour.push([x, hautCoupe(x)]);
@@ -298,9 +298,10 @@
         const b0 = pos.length / 3; for (const p of tous) pv(p[0], p[1], ZC, 1, 1, 1, 0);
         for (const t of tri) { const a = tous[t[0]], b = tous[t[1]], c = tous[t[2]]; const z = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (z > 0) idx.push(b0 + t[0], b0 + t[1], b0 + t[2]); else idx.push(b0 + t[0], b0 + t[2], b0 + t[1]); }
       }
+      yield;
       // 3. intérieurs : anneaux de plus en plus profonds et resserrés, fond lisse
       const S = [0, 0.12, 0.38, 0.72, 1], D = S.map((s) => PROF * Math.sqrt(1 - (1 - s) * (1 - s)));
-      for (const L of boucles) {
+      for (const L of boucles) { yield;
         const n = L.length; const nrm = [], dedans = [], marge = [];
         for (let i = 0; i < n; i++) {
           const p = L[(i + n - 1) % n], q = L[i], u = L[(i + 1) % n];
@@ -337,16 +338,16 @@
       const mk = (P, Cc, Lu, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setAttribute('aLueur', new THREE.Float32BufferAttribute(Lu, 1)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
       return { mur: mk(pos, col, lue, idx), int: mk(posI, colI, lueI, idxI) };
     }
-    function peindreEtMailler() {
-      const { mur: geo, int: geoI } = construireTerriers();
-      surf.tex = peindreFace(THREE, R_FACE, hautCoupe, surf.boucles, KIT.alea(57), surf.peint);
+    function* peindreEtMaillerG() {
+      const { mur: geo, int: geoI } = yield* construireTerriers(); yield;
+      surf.tex = yield* peindreFace(THREE, R_FACE, hautCoupe, surf.boucles, KIT.alea(57), surf.peint);
       if (!surf.mat) surf.mat = KIT.materiauLP({ carte: surf.tex, carteRect: R_FACE, carteAxe: 'xy' });
       surf.mat.uniforms.uCarte.value = surf.tex;
       if (surf.mesh) { surf.mesh.geometry.dispose(); surf.mesh.geometry = geo; } else { surf.mesh = new THREE.Mesh(geo, surf.mat); surf.mesh.name = 'face-coupee'; surf.mesh.frustumCulled = false; racine.add(surf.mesh); }
       if (surf.int) { surf.int.geometry.dispose(); surf.int.geometry = geoI; } else { surf.int = new THREE.Mesh(geoI, KIT.materiauLP()); surf.int.name = 'terriers'; surf.int.frustumCulled = false; racine.add(surf.int); }
       // (D) la lèvre de chaque ouverture : un boudin de terre claire, éclairé par le haut (on lit tout de suite chaque terrier)
       const LL = KIT.lot('levres');
-      for (const f of formes) {
+      for (const f of formes) { yield;
         if (f.t !== 'v') continue;
         // pourtour de la voûte (côtés et cintre), gardé seulement là où il est sur le vrai bord de la cavité
         const P = []; const N = 36, ym = f.y0 + f.H * 0.5;
@@ -365,7 +366,8 @@
       const mL = LL.maillage(KIT.materiauLP({ double: true })); mL.frustumCulled = false;
       if (surf.levres) { surf.levres.geometry.dispose(); surf.levres.geometry = mL.geometry; } else { surf.levres = mL; mL.name = 'levres'; racine.add(mL); }
     }
-    peindreEtMailler();
+    const peindreEtMailler = () => KIT.derouler(peindreEtMaillerG());
+    yield* peindreEtMaillerG();
 
     // ================================================================ SOL : plateau, prairie, ruisseau, bauge
     const profilBauge = (rr) => {                                 // même profil que la cuvette du kit
@@ -437,9 +439,9 @@
     // (la peinture du sol est faite plus bas, quand on connaît les arbres et les contacts)
 
     // ─ plateau de la lisière (dessus du talus) : lèvre de terre puis herbe
-    {
+    yield; {
       const xs = []; for (let x = -XW; x <= XW + 1e-6; x += 1.6) xs.push(x);
-      for (const xt of sorties) for (const dx of [-0.9, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.9]) xs.push(xt + dx);
+      for (const xt of sorties) for (const dx of [-0.9, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.9]) { yield; xs.push(xt + dx); }
       xs.sort((a, b) => a - b);
       const zs = [ZC, ZC - 0.3, ZC - 0.8, ZC - 1.6, ZC - 3, ZC - 5.5, ZC - 9, ZC - 13];
       const g = KIT.grille(xs.length - 1, zs.length - 1, (u, v, i, j) => [xs[i], hautPlateau(xs[i], zs[j]), zs[j]], { inverse: true });
@@ -453,11 +455,11 @@
       });
       LP.sansLueur(g); lot.ajouter(g);
       // buissons bas et rochers de la lisière
-      for (let q = 0; q < 14; q++) { const x = (r() * 2 - 1) * 26, z = ZC - 1.0 - r() * 9; if (Math.abs(z - (ZC - 1.9)) < 0.5) continue; const sz = 0.35 + r() * 0.45; const gb = LP.galet(Math.floor(r() * 999), sz * 1.2, sz * 0.8, sz, 1, 0.18); LP.lisser(gb, 0.6); gb.translate(x, hautPlateau(x, z) + sz * 0.25, z); LP.colorer(gb, (px, py) => kC(mixC(C('#4f7c3a'), C('#92b85a'), clamp((py - hautPlateau(x, z)) / (sz * 1.1))), 0.75 + 0.3 * clamp((py - hautPlateau(x, z)) / sz))); lot.ajouter(gb); }
+      for (let q = 0; q < 14; q++) { yield; const x = (r() * 2 - 1) * 26, z = ZC - 1.0 - r() * 9; if (Math.abs(z - (ZC - 1.9)) < 0.5) continue; const sz = 0.35 + r() * 0.45; const gb = LP.galet(Math.floor(r() * 999), sz * 1.2, sz * 0.8, sz, 1, 0.18); LP.lisser(gb, 0.6); gb.translate(x, hautPlateau(x, z) + sz * 0.25, z); LP.colorer(gb, (px, py) => kC(mixC(C('#4f7c3a'), C('#92b85a'), clamp((py - hautPlateau(x, z)) / (sz * 1.1))), 0.75 + 0.3 * clamp((py - hautPlateau(x, z)) / sz))); lot.ajouter(gb); }
     }
 
     // ================================================================ EAU
-    {
+    yield; {
       const NX = 66, xs = []; for (let i = 0; i <= NX; i++) xs.push(-XW + i * 2 * XW / NX);
       const g = KIT.grille(NX, 4, (u, v, i, j) => { const x = xs[i], w = largeur(x) + 0.6; return [x, NIVEAU_EAU, lit(x) + (v * 2 - 1) * w, 0, 0]; });
       const m = KIT.creerEau({ geometrie: g, couleur: 0x4f8f88, couleurFond: 0x6c7a52, ecoulement: [0.5, 0], opacite: 0.82 }); m.name = 'eau'; racine.add(m);
@@ -491,17 +493,17 @@
     // le vieux chêne de la bauge (et son palier)
     const sources = [];
     const arbresInfo = [];                       // [x, z] pour les contacts peints
-    {
+    yield; {
       const m = modeleArbre(MODELES.chene, 11); lot.ajouter(m.geo, KIT.matrice(CHENE.x, 0, CHENE.z, 0.4, 1)); contacts.push({ x: CHENE.x, z: CHENE.z, rx: 2.0, rz: 1.5, k: 0.5 });
       arbresInfo.push([CHENE.x, CHENE.z]);
     }
     // lisière sur le talus (statique) et arbres lointains devant
-    {
+    yield; {
       const m1 = modeleArbre(MODELES.lisiere, 21), m2 = modeleArbre(MODELES.noisetier, 31);
-      for (let i = 0; i < 7; i++) { const x = -24 + i * 8 + (r() - 0.5) * 2.5, z = ZC - 5 - r() * 3.5; lot.ajouter(i % 3 ? m1.geo : m2.geo, KIT.matrice(x, hautPlateau(x, z) - 0.05, z, r() * TAU, 0.85 + r() * 0.35)); }
+      for (let i = 0; i < 7; i++) { yield; const x = -24 + i * 8 + (r() - 0.5) * 2.5, z = ZC - 5 - r() * 3.5; lot.ajouter(i % 3 ? m1.geo : m2.geo, KIT.matrice(x, hautPlateau(x, z) - 0.05, z, r() * TAU, 0.85 + r() * 0.35)); }
       // (D) lisière proche : troncs et feuillages au bord du talus (ils cadrent le haut de l'écran), noisetiers entre eux
-      for (let i = 0; i < 12; i++) { const x = -25 + i * 4.6 + (r() - 0.5) * 1.6, z = ZC - 1.6 - r() * 1.8; if (sorties.some((xt) => Math.abs(xt - x) < 1.3)) continue; lot.ajouter(i % 2 ? m1.geo : m2.geo, KIT.matrice(x, hautPlateau(x, z) - 0.05, z, r() * TAU, i % 2 ? 0.75 + r() * 0.25 : 1.1 + r() * 0.3)); }
-      for (let i = 0; i < 4; i++) { const x = -26 + i * 17 + (r() - 0.5) * 3; if (Math.abs(x) < 8) continue; const z = 19.5 + r() * 2; lot.ajouter(m1.geo, KIT.matrice(x, hauteurSol(x, z) - 0.05, z, r() * TAU, 0.8 + r() * 0.25)); }
+      for (let i = 0; i < 12; i++) { yield; const x = -25 + i * 4.6 + (r() - 0.5) * 1.6, z = ZC - 1.6 - r() * 1.8; if (sorties.some((xt) => Math.abs(xt - x) < 1.3)) continue; lot.ajouter(i % 2 ? m1.geo : m2.geo, KIT.matrice(x, hautPlateau(x, z) - 0.05, z, r() * TAU, i % 2 ? 0.75 + r() * 0.25 : 1.1 + r() * 0.3)); }
+      for (let i = 0; i < 4; i++) { yield; const x = -26 + i * 17 + (r() - 0.5) * 3; if (Math.abs(x) < 8) continue; const z = 19.5 + r() * 2; lot.ajouter(m1.geo, KIT.matrice(x, hauteurSol(x, z) - 0.05, z, r() * TAU, 0.8 + r() * 0.25)); }
     }
     // l'ancien verger : arbres sources (instanciés pour pouvoir les secouer)
     const fruitiers = [
@@ -509,7 +511,7 @@
       ['pommier', -21, 9.5], ['merisier', 9.5, 13.5, 'prune'], ['pommier', 15, 11.8], ['merisier', 22, 9.8], ['pommier', 5.5, 15.5],
     ];
     const arbresMaillages = {};
-    {
+    yield; {
       const lots = { pommier: [], merisier: [] };
       fruitiers.forEach(([nom, x, z, fr], i) => {
         const id = 'arbre' + i, fruit = fr || (nom === 'pommier' ? 'pomme' : 'merise');
@@ -518,7 +520,7 @@
         obstacles.push({ x, z, r: 0.45 }); contacts.push({ x, z, rx: 1.3, rz: 1.0, k: 0.5 }); arbresInfo.push([x, z]);
         lots[nom].push({ id, x, y, z, s: 0.95 + r() * 0.2, ry: r() * TAU });
       });
-      for (const nom in lots) {
+      for (const nom in lots) { yield;
         const liste = lots[nom]; if (!liste.length) continue;
         const M = modeleArbre(MODELES[nom], nom === 'pommier' ? 41 : 51);
         const mats = liste.map((a) => KIT.matrice(a.x, a.y - 0.05, a.z, a.ry, a.s));
@@ -532,27 +534,27 @@
     const caillou = (graineP, sx, sy, sz, niv = 1) => { const g = LP.galet(graineP, sx, sy, sz, niv, 0.2); LP.lisser(g, 0.6); return g; };
     const colPierre = (g, y0, haut) => LP.colorer(g, (x, y, z, nx, ny, nz) => { const t = clamp(ny * 0.5 + 0.5); const b = mixC(PIERRE[0], PIERRE[1], t * 0.8 + 0.1 * KIT.bruit3(x * 5, y * 5, z * 5)); return kC(b, 1 - 0.35 * (1 - lisse(y0, y0 + haut, y))); });
     // cailloux pris dans la face (hors des trous)
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 64; i++) { yield;
       const x = (r() * 2 - 1) * (XC + 3), y = 0.2 + r() * (hautCoupe(x) - 0.7); if (champ(x, y) < 0.4) continue;
       const s = 0.06 + r() * r() * 0.2; const g = caillou(Math.floor(r() * 999), s * 1.3, s * 0.85, s * 0.6, s > 0.14 ? 1 : 0); g.translate(x, y, ZC + 0.01); colPierre(g, y - s, s * 2); lot.ajouter(g);
     }
     // racines qui pendent du haut de la face (la lèvre du talus) et de longues racines dans les chambres
-    {
+    yield; {
       const tg = [];
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 26; i++) { yield;
         const x = (r() * 2 - 1) * (XC + 3), top = hautCoupe(x) - 0.05, Lr = 0.5 + r() * (r() < 0.3 ? 2.0 : 1.0); const pts = []; let px = x, py = top;
         for (let k = 0; k <= 5; k++) { if (champ(px, py) < 0.12) break; pts.push({ x: px, y: py, z: ZC + 0.035 + 0.02 * Math.sin(k) }); px += (r() - 0.5) * 0.14; py -= Lr / 5; if (py < 0.3) break; }
         if (pts.length > 2) { const g = LP.facettes(tube(pts, (q) => 0.045 * (1 - q * 0.75) + 0.006, 4)); LP.colorer(g, (gx, gy) => kC(C('#d6bd96'), 0.78 + 0.25 * clamp((top - gy) / 1.0))); lot.ajouter(g); tg.push(g); }
       }
       // racines pendant du plafond des chambres (au plan de marche)
-      for (const c of cellules) {
+      for (const c of cellules) { yield;
         const x = c.x0 + c.s * (c.rangee === 1 ? 0.35 : -0.5) + (r() - 0.5) * 0.4, top = c.yF + c.H * 0.92, Lr = 0.5 + r() * 0.4, pts = [];
         for (let k = 0; k <= 4; k++) pts.push({ x: x + (r() - 0.5) * 0.05, y: top - Lr * k / 4, z: ZN - 0.35 - 0.02 * k });
         const g = LP.facettes(tube(pts, (q) => 0.04 * (1 - q * 0.6) + 0.008, 4)); LP.colorer(g, (gx, gy) => kC(C('#cdb48c'), 0.6 + 0.3 * clamp((top - gy) / Lr))); lot.ajouter(g);
       }
     }
     // dans les chambres : couches de paille, galets, tas de provisions dans les réserves ; racines-rampes
-    for (const c of cellules) {
+    for (const c of cellules) { yield;
       const paille = [C('#b8935a'), C('#c8a468'), C('#a8834c')];
       const lit1 = (x, z, sx, sz, k) => { const g = LP.galet(Math.floor(r() * 999), sx, 0.07, sz, 0, 0.2); g.translate(x, c.yF - 0.005, z); LP.colorer(g, (px, py, pz, nx, ny) => kC(paille[k % 3], 0.78 + 0.3 * clamp(ny))); lot.ajouter(g); };
       lit1(c.x0 - c.s * 0.1, ZN - 0.05, 0.58, 0.4, 0); lit1(c.x0 + c.s * 2.15, ZN, 0.42, 0.3, 2);
@@ -562,7 +564,7 @@
     }
     // racines-rampes (tubes obliques au plan de marche) : leurs extrémités sont les points du graphe
     const rampes = [];
-    for (const c of cellules) {
+    for (const c of cellules) { yield;
       if (c.rangee === 1) rampes.push([{ x: c.x0 + c.s * 0.1, y: c.yF - 0.1 }, { x: c.x0 + c.s * 0.6, y: c.yF + 1.2 - 0.14 }]);   // le graphe monte le long de cette rampe
       else rampes.push([{ x: c.x0 - c.s * 1.05, y: c.yF - 0.1 }, { x: c.x0 - c.s * 1.64, y: c.yF + 0.82 - 0.14 }]);
     }
@@ -587,33 +589,33 @@
     const inverser = (g) => { const h = g.index ? g.toNonIndexed() : g; const p = h.attributes.position, n = h.attributes.normal; for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)], b = [p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)]; p.setXYZ(i + 1, ...b); p.setXYZ(i + 2, ...a); } for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); return h; };
     // ─ la branche porteuse du chêne, un palier de planches et une lanterne (les Hautes Branches, coin du village)
     const LIANE = { x: 2.7, y: 4.2, z: 1.05, L: 3.55 };
-    {
+    yield; {
       const br = [{ x: 0.2, y: 4.55, z: 0.9 }, { x: 1.2, y: 4.5, z: 1.0 }, { x: 2.3, y: 4.38, z: 1.05 }, { x: 3.3, y: 4.26, z: 1.1 }];
       const g = LP.facettes(tube(br, (q) => 0.2 - 0.12 * q, 6)); LP.colorer(g, (x, y, z, nx, ny) => kC(mixC(BOIS[1], BOIS[0], clamp(ny * 0.5 + 0.5)), 0.85)); lot.ajouter(g);
       // palier à gauche du tronc (planches rondes + garde-corps de cordes), lanterne qui pend
       const pl = LP.prisme(1.15, 1.1, 0.12, 10); pl.translate(-1.15, 4.05, 0.8); LP.colorer(pl, (x, y, z, nx, ny) => kC(ny > 0.5 ? C('#c9a066') : C('#8a6a44'), 0.9 + 0.15 * Math.sin(Math.atan2(z - 0.8, x + 1.15) * 7))); lot.ajouter(pl);
-      for (let i = 0; i < 9; i++) { const a = Math.PI * 0.5 + i / 8 * Math.PI * 1.2 - 0.2, px = -1.15 + Math.cos(a) * 1.05, pz = 0.8 + Math.sin(a) * 1.05; const po = LP.prisme(0.04, 0.035, 0.5, 4); po.translate(px, 4.1, pz); LP.colorer(po, () => C('#6a4c32')); lot.ajouter(po); }
+      for (let i = 0; i < 9; i++) { yield; const a = Math.PI * 0.5 + i / 8 * Math.PI * 1.2 - 0.2, px = -1.15 + Math.cos(a) * 1.05, pz = 0.8 + Math.sin(a) * 1.05; const po = LP.prisme(0.04, 0.035, 0.5, 4); po.translate(px, 4.1, pz); LP.colorer(po, () => C('#6a4c32')); lot.ajouter(po); }
       { const pts = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * 0.5 + i / 14 * Math.PI * 1.2 - 0.2; pts.push({ x: -1.15 + Math.cos(a) * 1.05, y: 4.58 + 0.04 * Math.sin(i * 1.7), z: 0.8 + Math.sin(a) * 1.05 }); } const cg = LP.facettes(tube(pts, 0.018, 4)); LP.colorer(cg, () => C('#d6c08a')); lot.ajouter(cg); }
       // échelle de corde jusqu'au sol (décor seulement)
-      for (const dx of [-0.2, 0.2]) { const pts = [{ x: -1.9 + dx, y: 4.05, z: 1.7 }, { x: -2.0 + dx, y: 2.0, z: 2.1 }, { x: -2.05 + dx, y: 0.1, z: 2.3 }]; const cg = LP.facettes(tube(pts, 0.016, 4)); LP.colorer(cg, () => C('#d6c08a')); lot.ajouter(cg); }
-      for (let k = 0; k < 9; k++) { const t = k / 8, y = mix(3.8, 0.35, t), x = mix(-1.9, -2.05, t), z = mix(1.76, 2.3, t); const ba = LP.prisme(0.03, 0.03, 0.46, 4); ba.rotateZ(Math.PI / 2); ba.translate(x - 0.23, y, z); LP.colorer(ba, () => C('#8a6a44')); lot.ajouter(ba); }
+      for (const dx of [-0.2, 0.2]) { yield; const pts = [{ x: -1.9 + dx, y: 4.05, z: 1.7 }, { x: -2.0 + dx, y: 2.0, z: 2.1 }, { x: -2.05 + dx, y: 0.1, z: 2.3 }]; const cg = LP.facettes(tube(pts, 0.016, 4)); LP.colorer(cg, () => C('#d6c08a')); lot.ajouter(cg); }
+      for (let k = 0; k < 9; k++) { yield; const t = k / 8, y = mix(3.8, 0.35, t), x = mix(-1.9, -2.05, t), z = mix(1.76, 2.3, t); const ba = LP.prisme(0.03, 0.03, 0.46, 4); ba.rotateZ(Math.PI / 2); ba.translate(x - 0.23, y, z); LP.colorer(ba, () => C('#8a6a44')); lot.ajouter(ba); }
       // lanterne au bout de la branche
       const lan = LP.prisme(0.1, 0.12, 0.2, 6); lan.translate(3.1, 3.4, 1.1); LP.colorer(lan, () => C('#ffd98a')); LP.lueur(lan, () => 1); lot.ajouter(lan);
       const fil = LP.facettes(tube([{ x: 3.1, y: 4.28, z: 1.1 }, { x: 3.1, y: 3.62, z: 1.1 }], 0.012, 3)); LP.colorer(fil, () => C('#4a3a2a')); lot.ajouter(fil);
       // lierre qui pend de la branche
       const feu = LP.prisme(0.05, 0, 0.12, 4); feu.rotateX(Math.PI);
-      for (let k = 0; k < 18; k++) { const x = r.entre(0.4, 3.2), y = 4.5 - (x * 0.04) - r.entre(0, 0.2); const pts = [{ x, y, z: 1.0 }, { x: x + 0.03, y: y - 0.5, z: 1.04 }, { x: x - 0.02, y: y - r.entre(0.7, 1.4), z: 1.02 }]; const tg = LP.facettes(tube(pts, 0.012, 3)); LP.colorer(tg, () => C('#5a7a3a')); lot.ajouter(tg);
+      for (let k = 0; k < 18; k++) { yield; const x = r.entre(0.4, 3.2), y = 4.5 - (x * 0.04) - r.entre(0, 0.2); const pts = [{ x, y, z: 1.0 }, { x: x + 0.03, y: y - 0.5, z: 1.04 }, { x: x - 0.02, y: y - r.entre(0.7, 1.4), z: 1.02 }]; const tg = LP.facettes(tube(pts, 0.012, 3)); LP.colorer(tg, () => C('#5a7a3a')); lot.ajouter(tg);
         const q = pts[2]; const f = feu.clone(); f.translate(q.x, q.y, q.z); LP.colorer(f, () => C(k % 3 ? '#6a9a46' : '#88b058')); lot.ajouter(f); }
     }
     // liane du vieux chêne (balançoire)
-    {
+    yield; {
       const g = new THREE.Group(); g.position.set(LIANE.x, LIANE.y, LIANE.z);
       const pts = []; for (let k = 0; k <= 8; k++) pts.push({ x: Math.sin(k * 1.3) * 0.02, y: -k / 8 * LIANE.L, z: Math.cos(k * 1.1) * 0.02 });
       const v = LP.facettes(tube(pts, 0.04, 4)); LP.colorer(v, () => C('#7a9a52'));
       const boucle = []; for (let k = 0; k <= 12; k++) { const a = k / 12 * TAU; boucle.push({ x: Math.cos(a) * 0.22, y: -LIANE.L + Math.sin(a) * 0.08 - 0.05, z: Math.sin(a) * 0.22 }); }
       const bg = LP.facettes(tube(boucle, 0.055, 4)); LP.colorer(bg, () => C('#8a6a44'));
       const lf = LP.prisme(0.07, 0, 0.14, 4); const parts = [v, bg];
-      for (let k = 0; k < 9; k++) { const f = lf.clone(); f.rotateX(Math.PI / 2); f.rotateY(r() * TAU); f.translate((r() - 0.5) * 0.15, -r() * LIANE.L * 0.85, (r() - 0.5) * 0.15); LP.colorer(f, () => C(k % 2 ? '#6a9a46' : '#88b058')); parts.push(f); }
+      for (let k = 0; k < 9; k++) { yield; const f = lf.clone(); f.rotateX(Math.PI / 2); f.rotateY(r() * TAU); f.translate((r() - 0.5) * 0.15, -r() * LIANE.L * 0.85, (r() - 0.5) * 0.15); LP.colorer(f, () => C(k % 2 ? '#6a9a46' : '#88b058')); parts.push(f); }
       const m = mesh(KIT.fusionner(parts), 'liane', matM); g.add(m); racine.add(g);
       ajouterAgres('liane', 'balancoire', 'La liane du vieux chêne', [[LIANE.x, LIANE.y, LIANE.z, 'accroche'], [LIANE.x, LIANE.y - LIANE.L + 0.05, LIANE.z, 'siege'], R_(surSol(LIANE.x, LIANE.z + 1.2), 'devant')], g, (t, e) => {
         const ang = e && e.angle !== undefined && e.actif !== false && e.angle !== null ? e.angle : 0.06 * Math.sin(t * 1.1);
@@ -621,18 +623,18 @@
       }, 'balance', { angle: null });
     }
     // tronc creux couché (tunnel)
-    {
+    yield; {
       const x = -6.6, z = 2.4, y = hauteurSol(x, z), pts = [];
-      for (let k = 0; k <= 8; k++) pts.push({ x: x - 1.6 + k * 0.4, y: y + 0.42 + Math.sin(k * 0.6) * 0.03, z: z + Math.sin(k * 0.4) * 0.08 });
+      for (let k = 0; k <= 8; k++) { yield; pts.push({ x: x - 1.6 + k * 0.4, y: y + 0.42 + Math.sin(k * 0.6) * 0.03, z: z + Math.sin(k * 0.4) * 0.08 }); }
       const ext = LP.facettes(tube(pts, (q) => 0.48 - q * 0.04, 9, { })); LP.colorer(ext, (px, py, pz, nx, ny) => kC(mixC(ECORCE, C('#b8966c'), clamp(ny * 0.7)), 0.82 + 0.3 * clamp(ny * 0.5 + 0.5) + 0.12 * KIT.bruit3(px * 4, py * 4, pz * 4))); LP.lisser(ext, 0.5);
       const intr = inverser(LP.facettes(tube(pts, (q) => 0.4 - q * 0.04, 9))); LP.colorer(intr, () => C('#4a3322')); LP.lueur(intr, () => 0.6);
       lot.ajouter(ext); lot.ajouter(intr);
-      for (const e of [0, 8]) { const a0 = pts[e]; const an = LP.prisme(0.5, 0.5, 0.02, 9); an.rotateZ(Math.PI / 2); an.translate(a0.x, a0.y, a0.z); LP.colorer(an, () => C('#c9a46e')); lot.ajouter(an); }
+      for (const e of [0, 8]) { yield; const a0 = pts[e]; const an = LP.prisme(0.5, 0.5, 0.02, 9); an.rotateZ(Math.PI / 2); an.translate(a0.x, a0.y, a0.z); LP.colorer(an, () => C('#c9a46e')); lot.ajouter(an); }
       ajouterAgres('tronc', 'tunnel', 'Le tronc creux', [R_(surSol(x - 2.0, z), 'entree'), R_(surSol(x + 2.0, z), 'sortie')], null, null, 'tunnel');
       obstacles.push({ x: x - 0.8, z, r: 0.55 }, { x: x + 0.8, z, r: 0.55 }); contacts.push({ x, z, rx: 1.9, rz: 0.8, k: 0.55 });
     }
     // branche posée sur une pierre (bascule)
-    {
+    yield; {
       const x = 6.6, z = 2.1, y = hauteurSol(x, z);
       { const g = caillou(8, 0.38, 0.3, 0.34, 1); g.translate(x, y + 0.12, z); colPierre(g, y, 0.4); lot.ajouter(g); }
       const g = new THREE.Group(); g.position.set(x, y + 0.5, z);
@@ -643,16 +645,16 @@
       obstacles.push({ x, z, r: 0.45 }); contacts.push({ x, z, rx: 0.6, rz: 0.4, k: 0.5 });
     }
     // souche plate (guet)
-    {
+    yield; {
       const x = -10.4, z = 1.3, y = hauteurSol(x, z);
       const g = LP.prisme(0.64, 0.54, 0.72, 9); LP.colorer(g, (px, py, pz, nx, ny) => (ny > 0.5 ? kC(mixC(C('#d4b078'), C('#b8925e'), clamp(Math.hypot(px - x, pz - z) / 0.5)), 0.9 + 0.12 * Math.sin(Math.hypot(px - x, pz - z) * 26)) : kC(mixC(BOIS[1], ECORCE, 0.5), 0.7 + 0.5 * clamp(py / 0.7)))); g.translate(x, y - 0.02, z);
       lot.ajouter(g);
-      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.3; const rc = LP.prisme(0.18, 0.06, 1.0, 4); rc.rotateZ(1.2); rc.rotateY(a); rc.translate(x + Math.cos(a) * 0.5, y + 0.12, z + Math.sin(a) * 0.5); LP.colorer(rc, () => kC(BOIS[1], 0.85)); lot.ajouter(rc); }
+      for (let k = 0; k < 5; k++) { yield; const a = k / 5 * TAU + 0.3; const rc = LP.prisme(0.18, 0.06, 1.0, 4); rc.rotateZ(1.2); rc.rotateY(a); rc.translate(x + Math.cos(a) * 0.5, y + 0.12, z + Math.sin(a) * 0.5); LP.colorer(rc, () => kC(BOIS[1], 0.85)); lot.ajouter(rc); }
       ajouterAgres('souche', 'guet', 'La souche du guetteur', [[x, y + 0.73, z, 'bout'], R_(surSol(x, z + 1.0), 'pied')], null, null, 'guet');
       obstacles.push({ x, z, r: 0.75 }); contacts.push({ x, z, rx: 1.0, rz: 0.8, k: 0.5 });
     }
     // champignon géant (rebond)
-    {
+    yield; {
       const x = 9.6, z = 3.9, y = hauteurSol(x, z), s = 1.55;
       const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s);
       const pied = LP.prisme(0.22, 0.16, 0.7, 7); LP.colorer(pied, (px, py) => kC(C('#efe4cd'), 0.78 + 0.28 * clamp(py / 0.7)));
@@ -663,36 +665,36 @@
       ajouterAgres('champignon', 'rebond', 'Le grand champignon', [[x, y + s * 0.94, z, 'chapeau'], R_(surSol(x, z + 1.3), 'pied')], g, (t, e) => { const ec = e && Number.isFinite(e.ecrase) ? e.ecrase : 0; g.scale.set(s * (1 + ec * 0.1), s * (1 - ec * 0.24), s * (1 + ec * 0.1)); }, 'rebond', { ecrase: 0 });
     }
     // tas de feuilles mortes
-    {
+    yield; {
       const x = 13.8, z = 2.2, y = hauteurSol(x, z);
       const g = new THREE.Group(); g.position.set(x, y, z);
       const base = LP.galet(12, 1.1, 0.42, 0.95, 1, 0.22); LP.lisser(base, 0.6); const pal = [C('#b0622a'), C('#96461e'), C('#c48c3c'), C('#78482a'), C('#a8742c')];
       LP.colorer(base, (px, py, pz, nx, ny) => kC(pal[Math.abs(Math.floor(px * 6 + pz * 5 + py * 4)) % 5], 0.78 + 0.3 * clamp(ny * 0.5 + 0.5)));
       const parts = [base]; const feu = LP.prisme(0.12, 0, 0.02, 4); feu.scale(1, 1, 1.7);
-      for (let k = 0; k < 18; k++) { const f = feu.clone(); f.rotateY(r() * TAU); const a = r() * TAU, d = Math.sqrt(r()) * 1.1; f.translate(Math.cos(a) * d, 0.02 + r() * 0.05, Math.sin(a) * d * 0.85); LP.colorer(f, () => kC(pal[k % 5], 0.9)); parts.push(f); }
+      for (let k = 0; k < 18; k++) { yield; const f = feu.clone(); f.rotateY(r() * TAU); const a = r() * TAU, d = Math.sqrt(r()) * 1.1; f.translate(Math.cos(a) * d, 0.02 + r() * 0.05, Math.sin(a) * d * 0.85); LP.colorer(f, () => kC(pal[k % 5], 0.9)); parts.push(f); }
       g.add(mesh(KIT.fusionner(parts), 'feuilles', matM)); racine.add(g);
       ajouterAgres('feuilles', 'plongeon', 'Le tas de feuilles', [[x, y + 0.4, z, 'centre'], R_(surSol(x - 1.6, z + 0.4), 'elan')], g, (t, e) => { const ec = e && Number.isFinite(e.ecrase) ? e.ecrase : 0; g.scale.set(1 + ec * 0.15, 1 - ec * 0.5, 1 + ec * 0.15); }, 'plonge', { ecrase: 0 });
       contacts.push({ x, z, rx: 1.4, rz: 1.1, k: 0.35 });
     }
     // glissière d'argile (au bord du ruisseau) : creusée dans le sol et peinte ; ancres seules
-    {
+    yield; {
       const x = 4.6, zr = lit(x) - largeur(x);
       ajouterAgres('glissiere', 'glissade', "La glissière d'argile", [R_(surSol(x, zr - 1.9, 0.02), 'haut'), R_(surSol(x, zr + 0.1, 0.02), 'bas')], null, null, 'glisse', { glisse: 0 });
     }
     // pierres de gué
     const gue = [];
-    {
+    yield; {
       const z0 = lit(XGUE) - largeur(XGUE) - 0.3, z1 = lit(XGUE) + largeur(XGUE) + 0.3;
-      for (let k = 0; k < 5; k++) { const f = (k + 0.5) / 5, z = mix(z0, z1, f), x = XGUE + Math.sin(k * 1.7) * 0.25; const g = caillou(70 + k, 0.4, 0.28, 0.34, 1); g.translate(x, NIVEAU_EAU - 0.1, z); colPierre(g, NIVEAU_EAU - 0.3, 0.5); lot.ajouter(g); gue.push({ x, y: NIVEAU_EAU + 0.2, z }); }
+      for (let k = 0; k < 5; k++) { yield; const f = (k + 0.5) / 5, z = mix(z0, z1, f), x = XGUE + Math.sin(k * 1.7) * 0.25; const g = caillou(70 + k, 0.4, 0.28, 0.34, 1); g.translate(x, NIVEAU_EAU - 0.1, z); colPierre(g, NIVEAU_EAU - 0.3, 0.5); lot.ajouter(g); gue.push({ x, y: NIVEAU_EAU + 0.2, z }); }
       ajouterAgres('gue', 'gue', 'Les pierres du gué', gue.map((p) => R_(p, 'pierre')), null, null, 'sautille');
     }
     // nénuphar qui tourne (mare)
-    {
+    yield; {
       const x = -9.5, z = lit(x) + 0.2;
       const g = new THREE.Group(); g.position.set(x, NIVEAU_EAU + 0.015, z);
       const pad = (rr) => { const p = LP.prisme(rr, rr, 0.015, 11); LP.colorer(p, (px, py, pz) => kC(mixC(C('#3f6a2c'), C('#5e8a3a'), clamp(Math.hypot(px, pz) / rr)), 0.9)); return p; };
       const parts = [pad(0.75)]; for (let k = 0; k < 3; k++) { const p = pad(0.3); p.translate(Math.cos(k * 2.2) * 1.3, 0.004, Math.sin(k * 2.2) * 0.9); parts.push(p); }
-      for (let k = 0; k < 8; k++) { const pe = LP.prisme(0.06, 0, 0.15, 4); pe.scale(1, 1, 1.6); pe.rotateX(0.5); pe.rotateY(k / 8 * TAU); pe.translate(0.35, 0.03, -0.2); LP.colorer(pe, () => C('#f6e6ee')); parts.push(pe); }
+      for (let k = 0; k < 8; k++) { yield; const pe = LP.prisme(0.06, 0, 0.15, 4); pe.scale(1, 1, 1.6); pe.rotateX(0.5); pe.rotateY(k / 8 * TAU); pe.translate(0.35, 0.03, -0.2); LP.colorer(pe, () => C('#f6e6ee')); parts.push(pe); }
       g.add(mesh(KIT.fusionner(parts), 'nenuphar', matM)); racine.add(g);
       let angN = 0, tN = 0;
       ajouterAgres('nenuphar', 'tourbillon', 'Le nénuphar qui tourne', [[x, NIVEAU_EAU + 0.05, z, 'centre'], R_(surSol(x, lit(x) - largeur(x) - 0.5), 'bord')], g, (t, e) => {
@@ -700,7 +702,7 @@
       }, 'tourne', { force: 0 });
     }
     // vesse-de-loup (balle qu'on pousse)
-    {
+    yield; {
       const x = 3.7, z = 5.0, y0 = hauteurSol(x, z);
       const g = new THREE.Group(); g.position.set(x, y0, z);
       const sg = LP.galet(9, 0.32, 0.3, 0.32, 1, 0.06); LP.lisser(sg, 0.8); sg.translate(0, 0.27, 0); LP.colorer(sg, (px, py, pz, nx, ny) => kC(C('#f2ead8'), 0.7 + 0.35 * clamp(ny * 0.5 + 0.5)));
@@ -715,34 +717,34 @@
     const pontCourbe = (f) => ({ x: XPONT + Math.sin(f * Math.PI) * 0.25, y: mix(hauteurSol(XPONT, zP0), hauteurSol(XPONT, zP1), f) + Math.sin(f * Math.PI) * 0.85 + 0.12, z: mix(zP0, zP1, f) });
     const tunnelCourbe = (f) => ({ x: XTUN + Math.sin(f * Math.PI * 2) * 0.35, y: mix(hautCoupe(XTUN) - 0.1, 0.22, f), z: ZC + 0.4 + 0.1 * Math.sin(f * Math.PI) });
     const marchesCourbe = (f) => ({ x: XMAR + mix(-1.7, 1.7, f), y: mix(hautCoupe(XMAR - 1.7) - 0.1, 0.1, f), z: ZC + 0.36 });
-    {
-      for (let b = 0; b < 3; b++) {                              // brins entrelacés
+    yield; {
+      for (let b = 0; b < 3; b++) { yield;                              // brins entrelacés
         const pts = []; for (let k = 0; k <= 16; k++) { const f = k / 16, p = pontCourbe(f), a = f * 9 + b * TAU / 3; pts.push({ x: p.x + Math.cos(a) * 0.12, y: p.y - 0.14 + Math.sin(a) * 0.07, z: p.z }); }
         pts.unshift({ x: pts[0].x - 0.2, y: pts[0].y - 0.35, z: pts[0].z - 0.7 }); pts.push({ x: pts[pts.length - 1].x + 0.2, y: pts[pts.length - 1].y - 0.35, z: pts[pts.length - 1].z + 0.7 });
         const g = LP.facettes(tube(pts, (q, k) => 0.13 + 0.03 * Math.sin(k * 0.7 + b), 5)); LP.colorer(g, (x, y, z, nx, ny) => kC(mixC(BOIS[1], C('#a98862'), clamp(ny * 0.5 + 0.5)), 0.8 + 0.25 * Math.sin(x * 7 + b))); lot.ajouter(g);
       }
       // racine creuse : gouttière ouverte vers le spectateur, collée à la face (on voit passer les créatures)
       const NS = 16, Ra = 0.46, pos = [], idx = [], col = [];
-      for (let k = 0; k <= NS; k++) { const p = tunnelCourbe(k / NS); for (let q = 0; q <= 8; q++) { const phi = (q / 8 * 2 - 1) * 2.0; const rr = Ra + 0.04 * Math.sin(k * 0.9); const ox = Math.sin(phi) * rr, oz = -Math.cos(phi) * rr; pos.push(p.x + ox, p.y + 0.26, p.z + oz + 0.12); const sh = 0.55 + 0.4 * Math.abs(phi) / 2.0; col.push(...kC(mixC(C('#cdb48c'), BOIS[0], clamp(Math.abs(phi) / 2.0)), sh)); } }
-      for (let k = 0; k < NS; k++) for (let q = 0; q < 8; q++) { const A = k * 9 + q, B = A + 1, Cc = A + 9, D = A + 10; idx.push(A, Cc, B, B, Cc, D); }
+      for (let k = 0; k <= NS; k++) { yield; const p = tunnelCourbe(k / NS); for (let q = 0; q <= 8; q++) { const phi = (q / 8 * 2 - 1) * 2.0; const rr = Ra + 0.04 * Math.sin(k * 0.9); const ox = Math.sin(phi) * rr, oz = -Math.cos(phi) * rr; pos.push(p.x + ox, p.y + 0.26, p.z + oz + 0.12); const sh = 0.55 + 0.4 * Math.abs(phi) / 2.0; col.push(...kC(mixC(C('#cdb48c'), BOIS[0], clamp(Math.abs(phi) / 2.0)), sh)); } }
+      for (let k = 0; k < NS; k++) for (let q = 0; q < 8; q++) { yield; const A = k * 9 + q, B = A + 1, Cc = A + 9, D = A + 10; idx.push(A, Cc, B, B, Cc, D); }
       const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gt.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gt.setIndex(idx); gt.computeVertexNormals();
       { const n = gt.attributes.normal; let s = 0; for (let i = 0; i < n.count; i++) s += n.getZ(i); if (s < 0) { const iv = gt.index.array; for (let i = 0; i < iv.length; i += 3) { const t = iv[i + 1]; iv[i + 1] = iv[i + 2]; iv[i + 2] = t; } gt.computeVertexNormals(); } }
       LP.sansLueur(gt); lot.ajouter(gt);
       // marches : troncs travers diagonaux plantés dans la face
-      for (let k = 0; k < 9; k++) { const p = marchesCourbe((k + 0.5) / 9); const g = LP.prisme(0.13, 0.11, 1.4, 6); g.rotateZ(Math.PI / 2); g.translate(p.x, p.y - 0.12, p.z + 0.03); LP.colorer(g, (x, y, z, nx, ny) => kC(mixC(BOIS[1], ECORCE, clamp(ny * 0.5 + 0.5)), 0.85 + 0.1 * Math.sin(k + y * 9))); lot.ajouter(g); }
+      for (let k = 0; k < 9; k++) { yield; const p = marchesCourbe((k + 0.5) / 9); const g = LP.prisme(0.13, 0.11, 1.4, 6); g.rotateZ(Math.PI / 2); g.translate(p.x, p.y - 0.12, p.z + 0.03); LP.colorer(g, (x, y, z, nx, ny) => kC(mixC(BOIS[1], ECORCE, clamp(ny * 0.5 + 0.5)), 0.85 + 0.1 * Math.sin(k + y * 9))); lot.ajouter(g); }
       // un tronc diagonal contre la face, qui porte les marches
       { const g = LP.facettes(tube([{ x: XMAR - 1.8, y: hautCoupe(XMAR - 1.8) + 0.1, z: ZC + 0.14 }, { x: XMAR + 1.8, y: -0.05, z: ZC + 0.14 }], 0.1, 5)); LP.colorer(g, () => kC(BOIS[1], 0.8)); lot.ajouter(g); }
     }
 
     // ─ pierres : berges, prairie, plateau
-    {
-      for (let i = 0; i < 26; i++) { const x = (r() * 2 - 1) * XC * 1.2, side = r() < 0.5 ? -1 : 1, z = lit(x) + side * (largeur(x) + 0.1 + r() * 0.8), s = 0.1 + r() * 0.28; const g = caillou(Math.floor(r() * 999), s, s * 0.7, s * 0.85, s > 0.3 ? 1 : 0); g.rotateY(r() * 6); g.translate(x, hauteurSol(x, z) + s * 0.1, z); colPierre(g, hauteurSol(x, z) - s * 0.3, s); lot.ajouter(g); }
-      for (let i = 0; i < 9; i++) {
+    yield; {
+      for (let i = 0; i < 26; i++) { yield; const x = (r() * 2 - 1) * XC * 1.2, side = r() < 0.5 ? -1 : 1, z = lit(x) + side * (largeur(x) + 0.1 + r() * 0.8), s = 0.1 + r() * 0.28; const g = caillou(Math.floor(r() * 999), s, s * 0.7, s * 0.85, s > 0.3 ? 1 : 0); g.rotateY(r() * 6); g.translate(x, hauteurSol(x, z) + s * 0.1, z); colPierre(g, hauteurSol(x, z) - s * 0.3, s); lot.ajouter(g); }
+      for (let i = 0; i < 9; i++) { yield;
         const x = (r() * 2 - 1) * 24, z = ZC + PEAU + 1.5 + r() * 12; if (Math.abs(z - lit(x)) < largeur(x) + 1.4 || Math.hypot(x - BAUGE.x, z - BAUGE.z) < 3 || surSentier(x, z) < 0.8) continue;
         const s = 0.2 + r() * 0.35; const g = caillou(Math.floor(r() * 999), s * 1.1, s * 0.7, s * 0.9, 1); g.rotateY(r() * 6); g.translate(x, hauteurSol(x, z) + s * 0.1, z); colPierre(g, hauteurSol(x, z) - s * 0.3, s * 1.2); lot.ajouter(g);
         contacts.push({ x, z, rx: s * 1.6, rz: s * 1.2, k: 0.5 }); if (s > 0.3) obstacles.push({ x, z, r: s * 0.9 });
       }
-      for (let i = 0; i < 4; i++) { const x = (r() * 2 - 1) * 24, z = ZC - 2.5 - r() * 5, s = 0.4 + r() * 0.5; const g = caillou(Math.floor(r() * 999), s, s * 0.7, s, 1); g.translate(x, hautPlateau(x, z) - s * 0.2, z); colPierre(g, hautPlateau(x, z) - s * 0.3, s * 1.2); lot.ajouter(g); }
+      for (let i = 0; i < 4; i++) { yield; const x = (r() * 2 - 1) * 24, z = ZC - 2.5 - r() * 5, s = 0.4 + r() * 0.5; const g = caillou(Math.floor(r() * 999), s, s * 0.7, s, 1); g.translate(x, hautPlateau(x, z) - s * 0.2, z); colPierre(g, hautPlateau(x, z) - s * 0.3, s * 1.2); lot.ajouter(g); }
     }
     // buissons de mûres (sources), champignons et un buisson de lisière
     const buissons = [[-11.5, 4.6], [12.6, 5.0], [-20, 1.6], [19.8, 1.8]];
@@ -753,7 +755,7 @@
       sources.push({ id: 'ronce' + i, type: 'ronce', nom: 'Le roncier', fruit: 'mure', pos: { x: bx, y: y0, z: bz }, buisson: true, rayon: 1.1 });
       obstacles.push({ x: bx, z: bz, r: 1.0 }); contacts.push({ x: bx, z: bz, rx: 1.5, rz: 1.2, k: 0.55 });
     });
-    {
+    yield; {
       const pg = LP.prisme(0.2, 0.15, 0.7, 6), cg = LP.galet(2, 0.55, 0.3, 0.55, 1, 0.06); LP.lisser(cg, 0.7);
       [[1.7, 0.2], [2.2, 0.6], [-1.8, 0.45], [-14.8, 2.4], [16.3, 2.2], [1.95, 0.05], [-9.6, 1.9]].forEach(([x, z], i) => {
         const sc = 0.22 + (i * 0.37 % 1) * 0.16, y = hauteurSol(x, z); const ry = i * 1.7;
@@ -767,10 +769,10 @@
     bauge.groupe.userData.bauge = true; ajouter(bauge.groupe, 'bauge');
     obstacles.push({ x: CHENE.x, z: CHENE.z, r: 0.75 });
     const fruits = KIT.creerFruits({ max: 320, detail: 0, lisse: 0.4 }); fruits.mesh.name = 'fruits'; racine.add(fruits.mesh);
-    for (const src of sources) {
+    for (const src of sources) { yield;
       const { x, z } = src.pos, rr = src.buisson ? 1.45 : 0.95;
       src.cueillette = [];
-      for (let q = 0; q < 4; q++) { const a = q / 4 * TAU + 0.5, cx = x + Math.cos(a) * rr, cz = z + Math.sin(a) * rr; if (Math.abs(cz - lit(cx)) < largeur(cx) + 0.3) continue; src.cueillette.push({ x: cx, y: hauteurSol(cx, cz), z: cz }); }
+      for (let q = 0; q < 4; q++) { yield; const a = q / 4 * TAU + 0.5, cx = x + Math.cos(a) * rr, cz = z + Math.sin(a) * rr; if (Math.abs(cz - lit(cx)) < largeur(cx) + 0.3) continue; src.cueillette.push({ x: cx, y: hauteurSol(cx, cz), z: cz }); }
       if (!src.cueillette.length) src.cueillette.push({ x, y: hauteurSol(x, z + 1.2), z: z + 1.2 });
       src.max = src.buisson ? 8 : 6; src.stock = 0; src.au = []; src._t = 0; src._repousse = 12 + r() * 14;
       src._tomber = () => {
@@ -783,19 +785,19 @@
       };
       src.cueillir = () => { const i = src.au.pop(); if (i === undefined) return null; fruits.retirer(i); src.stock = src.au.length; return src.fruit; };
       src.secouer = () => { let n = 0; for (let q = 0; q < 3; q++) if (src._tomber()) n++; const A = arbresMaillages[src.id]; if (A) A.secousse = 1.2; return n; };
-      for (let q = 0; q < (src.buisson ? 5 : 3); q++) src._tomber();
+      for (let q = 0; q < (src.buisson ? 5 : 3); q++) { yield; src._tomber(); }
     }
 
     // ================================================================ HERBES, FLEURS, PETITES VIES
-    {
+    yield; {
       const ph = [];
       const touffe = (x, z, s, teinte) => ph.push({ x, y: hauteurSol(x, z) - 0.01, z, s, r: r() * TAU, teinte });
       // le long du ruisseau (joncs, plus hauts), au pied du talus, autour des arbres et des sentiers
-      for (let i = 0; i < 34; i++) { const x = (r() * 2 - 1) * XC * 1.15, side = r() < 0.5 ? -1 : 1, z = lit(x) + side * (largeur(x) * (0.8 + r() * 0.4) + r() * 0.5); touffe(x, z, 1.5 + r() * 1.2, [0.85, 1.0, 0.8]); }
-      for (let i = 0; i < 24; i++) { const x = (r() * 2 - 1) * XC * 1.15, z = ZC + 0.15 + r() * 0.6; touffe(x, z, 0.8 + r() * 0.6); }
-      for (let i = 0; i < 30; i++) { const x = (r() * 2 - 1) * 25, z = ZC + PEAU + 0.8 + Math.pow(r(), 0.8) * 12; if (Math.abs(z - lit(x)) < largeur(x) + 0.9 || Math.hypot(x - BAUGE.x, z - BAUGE.z) < BAUGE.r + 1.3 || surSentier(x, z) < 0.6) continue; touffe(x, z, 0.7 + r() * 0.8); }
-      for (let i = 0; i < 14; i++) { const x = (r() * 2 - 1) * 27, z = lit(x) + largeur(x) + 1.6 + r() * 9; if (z > 20) continue; touffe(x, z, 0.9 + r() * 0.9); }
-      for (let i = 0; i < 18; i++) { const x = (r() * 2 - 1) * XW, z = ZC - 0.1 - r() * 0.4; touffe(x, hautPlateau(x, z) - hauteurSol(x, z) + 0, 1, null); ph.pop(); ph.push({ x, y: hautPlateau(x, z) - 0.01, z, s: 0.9 + r() * 0.7, r: r() * TAU }); }
+      for (let i = 0; i < 34; i++) { yield; const x = (r() * 2 - 1) * XC * 1.15, side = r() < 0.5 ? -1 : 1, z = lit(x) + side * (largeur(x) * (0.8 + r() * 0.4) + r() * 0.5); touffe(x, z, 1.5 + r() * 1.2, [0.85, 1.0, 0.8]); }
+      for (let i = 0; i < 24; i++) { yield; const x = (r() * 2 - 1) * XC * 1.15, z = ZC + 0.15 + r() * 0.6; touffe(x, z, 0.8 + r() * 0.6); }
+      for (let i = 0; i < 30; i++) { yield; const x = (r() * 2 - 1) * 25, z = ZC + PEAU + 0.8 + Math.pow(r(), 0.8) * 12; if (Math.abs(z - lit(x)) < largeur(x) + 0.9 || Math.hypot(x - BAUGE.x, z - BAUGE.z) < BAUGE.r + 1.3 || surSentier(x, z) < 0.6) continue; touffe(x, z, 0.7 + r() * 0.8); }
+      for (let i = 0; i < 14; i++) { yield; const x = (r() * 2 - 1) * 27, z = lit(x) + largeur(x) + 1.6 + r() * 9; if (z > 20) continue; touffe(x, z, 0.9 + r() * 0.9); }
+      for (let i = 0; i < 18; i++) { yield; const x = (r() * 2 - 1) * XW, z = ZC - 0.1 - r() * 0.4; touffe(x, hautPlateau(x, z) - hauteurSol(x, z) + 0, 1, null); ph.pop(); ph.push({ x, y: hautPlateau(x, z) - 0.01, z, s: 0.9 + r() * 0.7, r: r() * TAU }); }
       const h = KIT.creerTouffes({ positions: ph, couleurs: ['#4f7a30', '#b6d070'], brins: 7, hauteur: 0.3, largeur: 0.36, souplesse: 2.5, graine: 5, nom: 'herbes', fusion: true }); racine.add(h);
       racine.userData.herbes = h;
     }
@@ -825,12 +827,12 @@
     racine.add(papillons.im);
 
     // ================================================================ PEINTURE DU SOL, ASSEMBLAGE
-    {
-      const mat = KIT.materiauLP({ carte: peindreSol(THREE, RECT_S, KIT.alea(91), { sentiers, arbres: arbresInfo, contacts }), carteRect: RECT_S });
+    yield; {
+      const mat = KIT.materiauLP({ carte: yield* peindreSol(THREE, RECT_S, KIT.alea(91), { sentiers, arbres: arbresInfo, contacts }), carteRect: RECT_S });
       const sol = new THREE.Mesh(solGeo, mat); sol.name = 'sol'; sol.frustumCulled = false; racine.add(sol);
     }
     // (D) premier plan : fougères et herbes hautes qui débordent du cadre (coins bas), rais de soleil filtré
-    {
+    yield; {
       const LS = KIT.lot('premier-plan');
       const fougere = (x, z, sc, rot) => { const y0 = hauteur(x, z);
         for (let q = 0; q < 7; q++) { const phi = rot + q / 7 * TAU + r() * 0.3, Lf = (0.9 + r() * 0.5) * sc; let px = x, py = y0 + 0.02, pz = z, e = 1.1 - r() * 0.3; const spn = [];
@@ -844,37 +846,37 @@
       };
       const herbe = (x, z, sc) => { const y0 = hauteur(x, z); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r() * 0.5, h = (0.35 + r() * 0.3) * sc; const g = LP.lame(h, 0.05 * sc, (r() - 0.3) * 0.5); g.rotateY(a); g.translate(x + Math.cos(a) * 0.05, y0, z + Math.sin(a) * 0.05); const n = g.attributes.normal; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, 0.6, 0.8);
         LP.colorer(g, (gx, gy) => mixC(C('#3e6a2a'), C('#b8d070'), clamp((gy - y0) / h))); LP.souplesse(g, (gx, gy) => 0.12 * ((gy - y0) / h) ** 2); LS.ajouter(g); } };
-      for (const [x, z, sc] of [[-6.6, 3.9, 1.5], [-5.9, 4.5, 1.2], [-2.6, 4.4, 1.4], [-3.4, 4.9, 1.1], [-9.5, 4.2, 1.4], [3.8, 4.6, 1.3], [8.5, 4.4, 1.5], [-12.5, 4.0, 1.3], [12.6, 4.2, 1.4]]) fougere(x, z, sc, r() * TAU);
+      for (const [x, z, sc] of [[-6.6, 3.9, 1.5], [-5.9, 4.5, 1.2], [-2.6, 4.4, 1.4], [-3.4, 4.9, 1.1], [-9.5, 4.2, 1.4], [3.8, 4.6, 1.3], [8.5, 4.4, 1.5], [-12.5, 4.0, 1.3], [12.6, 4.2, 1.4]]) { yield; fougere(x, z, sc, r() * TAU); }
       // (D) bord de la lisière : buissons ronds, fougères et herbes sur le plateau, juste derrière la lèvre du talus
-      for (let i = 0; i < 26; i++) { const x = -24 + i * 1.9 + (r() - 0.5) * 1.2, z = ZC - 0.9 - r() * 2.6; if (sorties.some((xt) => Math.abs(xt - x) < 0.9)) continue; const y = hautPlateau(x, z);
+      for (let i = 0; i < 26; i++) { yield; const x = -24 + i * 1.9 + (r() - 0.5) * 1.2, z = ZC - 0.9 - r() * 2.6; if (sorties.some((xt) => Math.abs(xt - x) < 0.9)) continue; const y = hautPlateau(x, z);
         if (r() < 0.45) { const sz = 0.45 + r() * 0.5; for (let k = 0; k < 3; k++) { const g = LP.galet(Math.floor(r() * 999), sz * (0.8 + r() * 0.3), sz * 0.75, sz * 0.8, 1, 0.2); LP.lisser(g, 0.7); const ox = (k - 1) * sz * 0.7, oy = sz * (0.45 + (k === 1 ? 0.3 : 0)); g.translate(x + ox, y + oy, z + (r() - 0.5) * 0.3);
             LP.colorer(g, (gx, gy, gz) => { const t = clamp((gy - y) / (sz * 1.6)); return kC(mixC(C('#335e2a'), C('#9cc458'), t), 0.75 + 0.35 * t); }); LS.ajouter(g); } }
         else if (r() < 0.6) fougere(x, z, 1.2 + r() * 0.5, r() * TAU); else herbe(x, z, 1.3); }
       // (D) souches et champignons au bord de la lisière
-      for (const [x, z, h, rr] of [[-8.6, ZC - 0.8, 0.42, 0.32], [-2.4, ZC - 1.1, 0.3, 0.26], [5.2, ZC - 0.9, 0.38, 0.3], [-14.5, ZC - 1.0, 0.34, 0.28]]) {
+      for (const [x, z, h, rr] of [[-8.6, ZC - 0.8, 0.42, 0.32], [-2.4, ZC - 1.1, 0.3, 0.26], [5.2, ZC - 0.9, 0.38, 0.3], [-14.5, ZC - 1.0, 0.34, 0.28]]) { yield;
         if (sorties.some((xt) => Math.abs(xt - x) < 0.9)) continue; const y = hautPlateau(x, z);
         const g = LP.prisme(rr, rr * 0.85, h, 8); g.translate(x, y - 0.04, z); LP.colorer(g, (gx, gy, gz, nx, ny) => (ny > 0.7 ? C('#d8b888') : kC(ECORCE, 0.75 + 0.25 * clamp((gy - y) / h)))); lot.ajouter(g);
         for (let k = 0; k < 3; k++) { const a = r() * TAU, d = rr + 0.12 + r() * 0.15, mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d * 0.6, my = hautPlateau(mx, mz), hs = 0.09 + r() * 0.07;
           const st = LP.prisme(0.022, 0.018, hs, 5); st.translate(mx, my, mz); LP.colorer(st, () => C('#efe4cc')); lot.ajouter(st);
           const cap = LP.galet(Math.floor(r() * 99), 0.065, 0.035, 0.065, 1, 0.08); LP.lisser(cap, 0.8); cap.translate(mx, my + hs, mz); LP.colorer(cap, (gx, gy, gz, nx, ny) => (ny > 0 ? (k % 2 ? C('#c8482c') : C('#d89a4a')) : C('#e8dcc0'))); lot.ajouter(cap); }
       }
-      for (const [x, z, sc] of [[-7.2, 3.4, 1.4], [-5.2, 4.1, 1.2], [-2.2, 3.7, 1.2], [-3.9, 4.3, 1.5], [-8.4, 4.8, 1.3], [2.6, 4.2, 1.2], [6.2, 4.0, 1.3], [-11, 4.6, 1.2]]) herbe(x, z, sc);
+      for (const [x, z, sc] of [[-7.2, 3.4, 1.4], [-5.2, 4.1, 1.2], [-2.2, 3.7, 1.2], [-3.9, 4.3, 1.5], [-8.4, 4.8, 1.3], [2.6, 4.2, 1.2], [6.2, 4.0, 1.3], [-11, 4.6, 1.2]]) { yield; herbe(x, z, sc); }
       ajouter(LS.maillage(KIT.materiauLP({ souple: 1, soupleAttr: true, double: true })), 'premier-plan');
       // deux rais de soleil filtré (un plan additif étroit chacun) : du haut de la lisière vers le parvis
       const U = { uT: KIT.u.temps, uNuit: KIT.u.nuit };
       const mR = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
         vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: 'uniform float uT, uNuit; varying vec2 vU; void main(){ float b = smoothstep(0., .35, vU.x) * smoothstep(1., .65, vU.x) * smoothstep(0., .3, vU.y) * smoothstep(1., .6, vU.y); float g = .85 + .15 * sin(vU.y * 19. - uT * .6); gl_FragColor = vec4(vec3(1., .88, .58) * b * g * .14 * (1. - uNuit), 1.); }' });
-      for (const [x, z, rot] of [[-7.5, 0.2, 0.45], [-1.8, 0.6, 0.4]]) { const gR = new THREE.PlaneGeometry(1.1, 7.5); gR.translate(0, 3.75, 0); const m = new THREE.Mesh(gR, mR); m.position.set(x, 0, z); m.rotation.set(0, 0, rot); m.renderOrder = 6; m.frustumCulled = false; m.name = 'rai'; racine.add(m); }
+      for (const [x, z, rot] of [[-7.5, 0.2, 0.45], [-1.8, 0.6, 0.4]]) { yield; const gR = new THREE.PlaneGeometry(1.1, 7.5); gR.translate(0, 3.75, 0); const m = new THREE.Mesh(gR, mR); m.position.set(x, 0, z); m.rotation.set(0, 0, rot); m.renderOrder = 6; m.frustumCulled = false; m.name = 'rai'; racine.add(m); }
     }
-    for (const g of lot.liste) { const p = g.attributes.position; let a = g.attributes.aLueur; const arr = a ? a.array : new Float32Array(p.count); let touche = false;
-      for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z < ZC + 0.05 && z > ZC - PROF - 0.2 && champ(p.getX(i), p.getY(i)) < 0.05) { arr[i] = Math.max(arr[i], 0.55); touche = true; } }
+    for (const g of lot.liste) { yield; const p = g.attributes.position; let a = g.attributes.aLueur; const arr = a ? a.array : new Float32Array(p.count); let touche = false;
+      for (let i = 0; i < p.count; i++) { yield; const z = p.getZ(i); if (z < ZC + 0.05 && z > ZC - PROF - 0.2 && champ(p.getX(i), p.getY(i)) < 0.05) { arr[i] = Math.max(arr[i], 0.55); touche = true; } }
       if (touche && !a) g.setAttribute('aLueur', new THREE.BufferAttribute(arr, 1)); else if (a) a.needsUpdate = true; }
-    ajouter(lot.maillage(KIT.materiauLP()), 'decor');
+    yield; ajouter(lot.maillage(KIT.materiauLP()), 'decor');
 
     // ================================================================ TOILE DE FOND
     const EL = 0.52;
-    const toile = KIT.creerToile({ px: [2048, 768], largeur: 56, hauteur: 21, decalage: [0, 4.5], parallaxe: [0.16, 0.1], graine: 29, reference: { cible: { x: 0, y: 2.2, z: 0 }, elevation: EL }, nuit: { teinte: [0.1, 0.15, 0.24], etoiles: true }, peindre: peindreToile });
+    yield; const toile = yield* KIT.creerToileG({ px: [2048, 768], largeur: 56, hauteur: 21, decalage: [0, 4.5], parallaxe: [0.16, 0.1], graine: 29, reference: { cible: { x: 0, y: 2.2, z: 0 }, elevation: EL }, nuit: { teinte: [0.1, 0.15, 0.24], etoiles: true }, peindre: peindreToile });
     racine.add(toile.mesh);
 
     // ================================================================ LUMIÈRE
@@ -963,14 +965,14 @@
     // sentier de la lisière, racine creuse (gauche) et marches (droite)
     const l0 = pt(XTUN + 0.3, hautPlateau(XTUN + 0.3, ZC - 1.9), ZC - 1.9, 'sol'), l1 = pt(XMAR - 2.0, hautPlateau(XMAR - 2.0, ZC - 1.9), ZC - 1.9, 'sol');
     const seqL = [l0, ...sortiesHautes, l1].sort((a, b) => nav.points[a].x - nav.points[b].x);
-    for (let i = 0; i < seqL.length - 1; i++) marcheSol(seqL[i], seqL[i + 1]);
+    for (let i = 0; i < seqL.length - 1; i++) { yield; marcheSol(seqL[i], seqL[i + 1]); }
     const tunHaut = pt(tunnelCourbe(0).x, tunnelCourbe(0).y, tunnelCourbe(0).z, 'agres', { agres: 'racine-creuse' });
     const tunBas = ptSol(tunnelCourbe(1).x, tunnelCourbe(1).z, 'agres', { agres: 'racine-creuse' });
-    { const B = nav.points[tunHaut]; const bord = pt(B.x, hautPlateau(B.x, ZC - 0.3), ZC - 0.3, 'sol'); marcheSol(l0, bord); lier(bord, tunHaut, 'steps'); }
+    yield; { const B = nav.points[tunHaut]; const bord = pt(B.x, hautPlateau(B.x, ZC - 0.3), ZC - 0.3, 'sol'); marcheSol(l0, bord); lier(bord, tunHaut, 'steps'); }
     lier(tunHaut, tunBas, 'tube', { chemin: echant(tunnelCourbe, 20) });
     const marHaut = pt(marchesCourbe(0).x, marchesCourbe(0).y, marchesCourbe(0).z, 'agres', { agres: 'marches' });
     const marBas = ptSol(marchesCourbe(1).x, marchesCourbe(1).z, 'agres', { agres: 'marches' });
-    { const B = nav.points[marHaut]; const bord = pt(B.x, hautPlateau(B.x, ZC - 0.3), ZC - 0.3, 'sol'); marcheSol(l1, bord); lier(bord, marHaut, 'steps'); }
+    yield; { const B = nav.points[marHaut]; const bord = pt(B.x, hautPlateau(B.x, ZC - 0.3), ZC - 0.3, 'sol'); marcheSol(l1, bord); lier(bord, marHaut, 'steps'); }
     lier(marHaut, marBas, 'steps', { chemin: echant(marchesCourbe, 18) });
     ajouterAgres('racine-creuse', 'tunnel', 'La racine creuse', [R_(tunnelCourbe(0), 'entree'), R_(tunnelCourbe(1), 'sortie')], null, null, 'tunnel').ancres.forEach((an, k) => (an.nav = k ? tunBas : tunHaut));
     ajouterAgres('marches', 'marches', 'Les marches de racines', [R_(marchesCourbe(0), 'haut'), R_(marchesCourbe(1), 'bas')], null, null, 'passage').ancres.forEach((an, k) => (an.nav = k ? marBas : marHaut));
@@ -978,36 +980,36 @@
     // pied du talus
     pied.push(tunBas, marBas, ptSol(-19, ZC + PEAU + 0.6), ptSol(19, ZC + PEAU + 0.6), ptSol(0, ZC + PEAU + 0.45));
     pied.sort((a, b) => nav.points[a].x - nav.points[b].x);
-    for (let i = 0; i < pied.length - 1; i++) marcheSol(pied[i], pied[i + 1]);
+    for (let i = 0; i < pied.length - 1; i++) { yield; marcheSol(pied[i], pied[i + 1]); }
     const ptsSol = [...pied];
     // bauge : couronne de points et le fond
     const pBauge = [];
-    for (let q = 0; q < 8; q++) {
+    for (let q = 0; q < 8; q++) { yield;
       const a = q / 8 * TAU + 0.2, x = BAUGE.x + Math.cos(a) * (BAUGE.r + 0.6), z = BAUGE.z + Math.sin(a) * (BAUGE.r + 0.6);
       if (Math.hypot(x - CHENE.x, z - CHENE.z) < 1.1) continue;
       const id = ptSol(x, z, 'bauge'); pBauge.push(id); ptsSol.push(id);
     }
     const pCentre = pt(BAUGE.x, hauteurSol(BAUGE.x, BAUGE.z) + 0.05, BAUGE.z, 'bauge', { dansBauge: true });
     pBauge.forEach((id, q) => { if (q % 2 === 0) lier(id, pCentre, 'walk'); });
-    for (const [x, z] of [[-7, 4.0], [7.5, 3.6], [-13, 3.4], [13, 3.5], [-17, 4.6], [17, 4.8], [-3.5, 1.9], [3.5, 1.8], [-1.5, 5.6], [2, 5.8], [-8, 5.6], [8.5, 5.7], [-15.5, 6.5], [15.5, 6.8], [-11, 1.4], [11, 1.4]]) { if (Math.abs(z - lit(x)) < largeur(x) + 0.6 || obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.2)) continue; ptsSol.push(ptSol(x, z)); }
-    for (const [x, z] of [[-18, 11.5], [-12, 11.4], [-5, 11.8], [0, 11.6], [5.5, 12], [12, 11.4], [17.5, 13], [21, 11.8], [-3, 15], [9, 15.8], [-12, 15], [16, 15.6], [24, 14]]) { if (Math.abs(z - lit(x)) < largeur(x) + 0.6) continue; ptsSol.push(ptSol(x, z)); }
+    for (const [x, z] of [[-7, 4.0], [7.5, 3.6], [-13, 3.4], [13, 3.5], [-17, 4.6], [17, 4.8], [-3.5, 1.9], [3.5, 1.8], [-1.5, 5.6], [2, 5.8], [-8, 5.6], [8.5, 5.7], [-15.5, 6.5], [15.5, 6.8], [-11, 1.4], [11, 1.4]]) { yield; if (Math.abs(z - lit(x)) < largeur(x) + 0.6 || obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.2)) continue; ptsSol.push(ptSol(x, z)); }
+    for (const [x, z] of [[-18, 11.5], [-12, 11.4], [-5, 11.8], [0, 11.6], [5.5, 12], [12, 11.4], [17.5, 13], [21, 11.8], [-3, 15], [9, 15.8], [-12, 15], [16, 15.6], [24, 14]]) { yield; if (Math.abs(z - lit(x)) < largeur(x) + 0.6) continue; ptsSol.push(ptSol(x, z)); }
     const voyage = ptSol(29, 14.5, 'voyage'); ptsSol.push(voyage);
     // gué et pont
     const gueA = ptSol(XGUE, lit(XGUE) - largeur(XGUE) - 0.75), gueB = ptSol(XGUE, lit(XGUE) + largeur(XGUE) + 0.75);
-    { let prec = gueA; const ag = agres.find((a) => a.id === 'gue');
+    yield; { let prec = gueA; const ag = agres.find((a) => a.id === 'gue');
       gue.forEach((p, k) => { const i = pt(p.x, p.y, p.z, 'agres', { agres: 'gue', role: 'pierre' }); ag.ancres[k].nav = i; lier(prec, i, 'saut'); prec = i; });
       lier(prec, gueB, 'saut'); }
     ptsSol.push(gueA, gueB);
     const pontA = ptSol(XPONT, zP0 - 0.35, 'agres', { agres: 'pont' }), pontB = ptSol(XPONT, zP1 + 0.35, 'agres', { agres: 'pont' });
     lier(pontA, pontB, 'pont', { chemin: [nav.points[pontA], ...echant(pontCourbe, 20, 0.02, 0.98), nav.points[pontB]] });
-    { const ag = agres.find((a) => a.id === 'pont'); ag.ancres[0].nav = pontA; ag.ancres[2].nav = pontB; }
+    yield; { const ag = agres.find((a) => a.id === 'pont'); ag.ancres[0].nav = pontA; ag.ancres[2].nav = pontB; }
     ptsSol.push(pontA, pontB);
     // sources et agrès au sol
-    for (const s of sources) { const c = s.cueillette[0]; const id = pt(c.x, c.y, c.z, 'source', { source: s.id }); s.point = id; s.nav = id; ptsSol.push(id); }
+    for (const s of sources) { yield; const c = s.cueillette[0]; const id = pt(c.x, c.y, c.z, 'source', { source: s.id }); s.point = id; s.nav = id; ptsSol.push(id); }
     const sansPoint = new Set(['gue', 'pont', 'racine-creuse', 'marches']);
-    for (const a of agres) {
+    for (const a of agres) { yield;
       if (sansPoint.has(a.id)) { a.point = a.ancres[0].nav ?? null; continue; }
-      for (const an of a.ancres) {
+      for (const an of a.ancres) { yield;
         if (Math.abs(an.y - hauteurSol(an.x, an.z)) > 0.3 || ['pivot', 'accroche', 'sommet', 'chapeau', 'centre', 'siege', 'bout', 'position', 'boutA', 'boutB'].includes(an.role)) continue;
         if (a.id === 'glissiere' && an.role === 'bas') continue;
         const id = pt(an.x, an.y, an.z, 'agres', { agres: a.id, role: an.role }); an.nav = id; ptsSol.push(id);
@@ -1015,12 +1017,12 @@
       }
       if (a.point === undefined) { const an = a.ancres[0]; const id = ptSol(an.x + 0.9, an.z + 0.9, 'agres', { agres: a.id }); a.point = id; ptsSol.push(id); }
     }
-    { const gl = agres.find((a) => a.id === 'glissiere'), h = gl.ancres[0], b = gl.ancres[1];
+    yield; { const gl = agres.find((a) => a.id === 'glissiere'), h = gl.ancres[0], b = gl.ancres[1];
       const bas = ptSol(b.x + 0.5, b.z - 0.55, 'agres', { agres: 'glissiere', role: 'bas' }); b.nav = bas;
       lier(h.nav, bas, 'chute', { sens: 1, chemin: echant((f) => { const x = mix(h.x, b.x, f), z = mix(h.z, b.z, f); return { x, y: hauteurSol(x, z) + 0.02, z }; }, 10) });
       ptsSol.push(bas); }
     // obstacles du ruisseau (sauf au gué et au pont)
-    for (let x = -XC - 4; x <= XC + 4; x += 0.9) { if (Math.abs(x - XGUE) < 0.9 || Math.abs(x - XPONT) < 0.9) continue; obstacles.push({ x, z: lit(x), r: largeur(x) * 0.85 }); }
+    for (let x = -XC - 4; x <= XC + 4; x += 0.9) { yield; if (Math.abs(x - XGUE) < 0.9 || Math.abs(x - XPONT) < 0.9) continue; obstacles.push({ x, z: lit(x), r: largeur(x) * 0.85 }); }
     // liaisons au sol : voisins proches sans traverser l'eau, la bauge ni les obstacles ; puis connexité
     const traverseEau = (A, B) => { for (let k = 0; k <= 14; k++) { const x = mix(A.x, B.x, k / 14), z = mix(A.z, B.z, k / 14); if (Math.abs(z - lit(x)) < largeur(x) + 0.2) return true; } return false; };
     const coupeObstacle = (A, B) => {
@@ -1031,15 +1033,15 @@
     const deja = new Set(nav.aretes.map((e) => Math.min(e.a, e.b) + ':' + Math.max(e.a, e.b)));
     const lierSol = (a, b) => { const k = Math.min(a, b) + ':' + Math.max(a, b); if (deja.has(k) || a === b) return false; deja.add(k); marcheSol(a, b); return true; };
     const uniq = [...new Set(ptsSol)];
-    for (const a of uniq) {
+    for (const a of uniq) { yield;
       const A = nav.points[a];
       const proches = uniq.filter((b) => b !== a).map((b) => [b, Math.hypot(nav.points[b].x - A.x, nav.points[b].z - A.z)]).sort((p, q) => p[1] - q[1]);
       let n = 0;
-      for (const [b, d] of proches) { if (d > 6.5 || n >= 4) break; const B = nav.points[b]; if (traverseEau(A, B) || coupeObstacle(A, B)) continue; lierSol(a, b); n++; }
+      for (const [b, d] of proches) { yield; if (d > 6.5 || n >= 4) break; const B = nav.points[b]; if (traverseEau(A, B) || coupeObstacle(A, B)) continue; lierSol(a, b); n++; }
     }
-    {
+    yield; {
       const comp = () => { const c = new Int32Array(nav.points.length).fill(-1); let k = 0; for (let s0 = 0; s0 < nav.points.length; s0++) { if (c[s0] >= 0) continue; const pile = [s0]; c[s0] = k; while (pile.length) { const u = pile.pop(); for (const v of nav.voisins(u)) if (c[v] < 0) { c[v] = k; pile.push(v); } for (const e of nav.aretes) if (e.b === u && c[e.a] < 0) { c[e.a] = k; pile.push(e.a); } } k++; } return c; };
-      for (let it = 0; it < 16; it++) {
+      for (let it = 0; it < 16; it++) { yield;
         const c = comp(), ref = c[pCentre]; const autres = uniq.filter((p) => c[p] !== ref); if (!autres.length) break;
         let best = null; for (const a of autres) for (const b of uniq) if (c[b] === ref) { const A = nav.points[a], B = nav.points[b]; if (traverseEau(A, B)) continue; const d = Math.hypot(A.x - B.x, A.z - B.z); if (!best || d < best[2]) best = [a, b, d]; }
         if (best) lierSol(best[0], best[1]); else break;
@@ -1116,12 +1118,13 @@
       detruire() { racine.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.userData.lowpoly && o.material.dispose) o.material.dispose(); }); if (surf.tex) surf.tex.dispose(); toile.detruire(); racine.removeFromParent(); },
     };
     decor.coupe(0);
-    for (const ag of agres) ag.animer(0, ag.etat);
+    for (const ag of agres) { yield; ag.animer(0, ag.etat); }
     animer(0, 0, 0.4);
     decor.mesures = { ms: Math.round(performance.now() - t0) };
     Object.assign(decor.mesures, KIT.mesurer(racine));
     return decor;
   }
 
-  RF.decors.foret = { creer, nom: 'Le village des terriers' };
+  const creer = (...a) => RF.kit.derouler(creerG(...a));   // d'un coup ; l'interface avance creerG par tranches
+  RF.decors.foret = { creer, creerG, nom: 'Le village des terriers' };
 })();

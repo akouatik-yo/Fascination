@@ -1281,10 +1281,13 @@
   }
 
   // Quelques jours simulés d'un coup, sans son ni évènements visibles (le village s'ouvre déjà vivant).
-  function chaud(monde, decor, jours) {
-    const muet = monde._muet;
+  // Générateur : entre deux tranches, le bus et le monde actif sont rendus à la scène qui vit encore à l'écran.
+  function* chaudG(monde, decor, jours) {
+    const muet = monde._muet, R = RF.etat && RF.etat.racine, v = monde.village; let emit, actif, dedans = false, fin0 = 0; const reg = MV().reglages;   // pas internes plus longs : on ne regarde pas
+    const entrer = () => { emit = RF.emit; RF.emit = () => ({}); if (R) { actif = R.actif; if (R.mondes[v] === monde) R.actif = v; } fin0 = reg.pas; reg.pas = .1; dedans = true; };
+    const sortir = () => { RF.emit = emit; if (R) R.actif = actif; reg.pas = fin0; dedans = false; };
     Object.defineProperty(monde, '_muet', { value: true, enumerable: false, configurable: true, writable: true });
-    const emit = RF.emit; RF.emit = () => ({});
+    entrer();
     try {
       const fin = monde.temps.t + jours * JOUR();
       const h = .2;
@@ -1292,9 +1295,11 @@
         pas(h, monde, decor); E().pas(h, monde, decor); C().pas(h, monde, decor);
         if (RF.langue && RF.langue.pas && !RF.langue._bouchon) RF.langue.pas(monde, h);
         MV().pas(h, monde, decor);
+        sortir(); yield; entrer();
       }
-    } finally { RF.emit = emit; monde._muet = muet; }
+    } finally { if (dedans) sortir(); monde._muet = muet; }
   }
+  const chaud = (monde, decor, jours) => { const g = chaudG(monde, decor, jours); while (!g.next().done); };
 
-  RF.societe = { AGE_ADULTE, AGE_ANCIEN, signal, peupler, preparer, pas, chaud, deposer, rejoindre, grondé: gronde, gronde, noter, generation, etiquettes, relations, action, completer, nomCompose, regle, texteRegle, ORDRES, NOM_VILLAGE, autreMonde, accueillir };
+  RF.societe = { AGE_ADULTE, AGE_ANCIEN, signal, peupler, preparer, pas, chaud, chaudG, deposer, rejoindre, grondé: gronde, gronde, noter, generation, etiquettes, relations, action, completer, nomCompose, regle, texteRegle, ORDRES, NOM_VILLAGE, autreMonde, accueillir };
 })();

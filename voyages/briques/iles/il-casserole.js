@@ -21,6 +21,12 @@
     return l;
   }
   /* tout ce que le bassin compile, pour le préparer d'avance */
+  /* le champ du premier départ, étendu d'avance dans le travailleur */
+  const champs = {};
+  async function donnees(niveau) {
+    const d = IL.departsB && IL.departsB.ouverture, [n, nz] = IL.convection.TAILLES[niveau] || IL.convection.TAILLES.normal, G = IL.convection.commun(n, nz); if (!d || champs[n]) return;
+    champs[n] = await N.travail('champ', { n, nz, h: G.h, tx: G.tx, ty: G.ty, etat: { vx: d.vx, vy: d.vy, vz: d.vz, T: d.T } });
+  }
   function aPreparer(niveau) { const [n, nz] = IL.convection.TAILLES[niveau] || IL.convection.TAILLES.normal, G = IL.convection.commun(n, nz); return [...IL.convection.programmes(G), ...sources(G.glsl, IL.vueB.YB + nz * G.h), ...N.tirages()].map((x) => x.slice(0, 3)); }
 
   function creer(hote, ctx) {
@@ -57,7 +63,7 @@
       if (!C) throw new Error('WebGL 2 absent'); gl = C.gl; construire(null);
     }
     function construire(e) {
-      gl = C.gl; S = IL.convection.creer(C, { qualite: ctx.qualite.niveau, grains: ctx.qualite.niveau === 'eco' ? 48 : 72 }); programmes(); T = window.TIRAGE.creer(C, { niveaux: 6 }); decors();
+      gl = C.gl; S = IL.convection.creer(C, { qualite: ctx.qualite.niveau, grains: ctx.qualite.niveau === 'eco' ? 48 : 72, sansDepart: !e }); programmes(); T = window.TIRAGE.creer(C, { niveaux: 6 }); decors();
       if (e) S.restaurer(e); else { appliquer(R.depart); }
     }
 
@@ -68,9 +74,9 @@
 
     function appliquer(id) {
       const d = DEPARTS.find((x) => x.id === id); if (!d) return; R.depart = id; R.promenade = id === 'ouverture';
-      S.neuf(7, 0.2); Object.assign(S.loi, d.loi); S.sources = d.sources.map((s) => s.slice()); S.glace = d.glace ? d.glace.slice() : null; S.effacerEncre(); S.voile = R.voile;
       const pret = IL.departsB && IL.departsB[id];
-      if (pret) { S.restaurer({ vx: pret.vx, vy: pret.vy, vz: pret.vz, T: pret.T, temps: pret.temps, moyenne: pret.moyenne, sources: pret.sources }); } else prechauffe = d.prechauffe;
+      S.neuf(7, 0.2, !!pret); Object.assign(S.loi, d.loi); S.sources = d.sources.map((s) => s.slice()); S.glace = d.glace ? d.glace.slice() : null; S.effacerEncre(); S.voile = R.voile;
+      if (pret) { S.restaurer({ champ: id === 'ouverture' ? champs[S.n] : null, vx: pret.vx, vy: pret.vy, vz: pret.vz, T: pret.T, temps: pret.temps, moyenne: pret.moyenne, sources: pret.sources }); } else prechauffe = d.prechauffe;
       S.semer(7); S.poserEtoiles(pret ? pret.etoiles : d.etoiles.map((e) => ({ x: e[0], z: e[1], a: e[2] })));
       sen = 1; ctx.emettre('neuf'); ctx.emettre('reglages');
     }
@@ -222,5 +228,5 @@
     };
     return inst;
   }
-  IL.bancs.casserole = { id: 'casserole', nom: 'La casserole', phrase: 'Déplace la chaleur sous le verre : l’eau se met à tourner.', creer, contexte: { depth: false }, programmes: aPreparer };
+  IL.bancs.casserole = { id: 'casserole', nom: 'La casserole', phrase: 'Déplace la chaleur sous le verre : l’eau se met à tourner.', creer, contexte: { depth: false }, programmes: aPreparer, donnees };
 })(window.IL);

@@ -260,3 +260,6 @@ Conséquence : la sphère, l'iris et le cabinet n'ont plus ni tracé 2D ni envoi
 **Le palais de givre** (`nimbus-glace.js`, global `GLACE`) : dix-sept prismes (colonnes et plaques) calculés par pixel, réfraction et réflexions internes, trois indices (dispersion exagérée environ deux fois), biseaux, gradins de croissance, givre photographié ; les plaques planent à plat, les colonnes tournent. Le halo de 22° est un seul dégradé continu (rien au-dedans, bord rouge net, bleu au-dehors), les parhélies sont sur lui. Sans cibles flottantes : les anciens prismes dessinés.
 **Les ferrailleurs** : l'image photographique était déjà là ; restaient des jouets éclairés en plein jour. Leur planche est mise une fois dans la nuit du décor (couleurs retenues, froid d'en haut, lampes chaudes d'en bas), l'ombre au sol est douce, et les jouets pendus n'ont plus d'ombre ni de reflet en l'air.
 
+Ouverture et scènes sans gel (23/12, `nimbus-ciel.js`) : cartes de bruit, d'air et de volumes calculées par deux travailleurs (`Cartes`) ; les deux gros nuanceurs ont des variantes (`PARTS`) qui ne gardent que ce que la scène demande.
+Un changement de scène attend ses programmes et ses cartes sous le voile de brume `#attente` ; l'ancienne scène reste dessinée jusque-là.
+Une fonction ajoutée au nuanceur du ciel ou des nuages, si elle ne sert qu'à une scène, se déclare dans `PARTS`.

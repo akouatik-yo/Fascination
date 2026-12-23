@@ -21,7 +21,8 @@
     /* l'image de départ, cuite d'avance : la même vue, montrée tant que la carte graphique se prépare */
     const depart = CR.noyau.el('img', 'cr-pierre-depart', null, { alt: '', 'aria-hidden': 'true' }); depart.style.cssText = 'position:absolute;pointer-events:none;transition:opacity .45s;max-width:none'; if (CR.images['pierre-depart']) { depart.src = CR.images['pierre-depart']; hote.appendChild(depart); }
     const noms = ['Quartz', 'Glace'].map((t) => { const e = CR.noyau.el('div', 'cr-etiquette', t); e.style.cssText = 'position:absolute;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .5s'; hote.appendChild(e); return e; });
-    for (const [k, n] of [['roche', 'pierre-roche'], ['decor', 'pierre-decor'], ['bois', 'cuve-chene'], ['agate', 'pierre-agate'], ['voile', 'pierre-voile']]) CR.noyau.image(n).then((i) => (i && window.createImageBitmap ? window.createImageBitmap(i).catch(() => i) : i)).then((i) => { if (i && !mort) { M.image(k, i); remuer(); } });
+    const lues = []; let peauVue = null; const peauPrete = new Promise((ok) => { peauVue = ok; });
+    for (const [k, n] of [['roche', 'pierre-roche'], ['decor', 'pierre-decor'], ['bois', 'cuve-chene'], ['agate', 'pierre-agate'], ['voile', 'pierre-voile']]) lues.push(CR.noyau.image(n).then((i) => { if (i && !mort) { M.image(k, i); remuer(); } }));
 
     /* ── la pierre du moment : sa peau d'abord (le caillou fermé se montre), ses cristaux ensuite ── */
     const recette = (r, a) => { const p = pierreDe(E.pierre); return { mineral: p.mineral, graine: p.graine, retires: r || [], ajoutes: a || [] }; };
@@ -29,9 +30,9 @@
       const p = pierreDe(E.pierre); niveau = 0;      // les nuanceurs de cette pierre-ci sont peut-être encore à faire
       if (p.bloc) {        // les deux roches massives, toujours côte à côte
         const v = pierreDe(p.voisine); A.oublier(demande); G = N1 = null; secret = null; E.compare = false; M.vider(1); M.vider(0); F = P.forme(p.graine); SURF = null; M.fissures(CR.pierreBloc.fissures(p.graine), 0); M.fissures(CR.pierreBloc.fissures(v.graine), 1); hVoisine = P.forme(v.graine);
-        demande = A.peau(p.graine, (x) => { if (!mort && E.pierre === p.id) { M.peau(x, 0); remuer(); fige = false; } }); A.peau(v.graine, (x) => { if (!mort && E.pierre === p.id) { M.peau(x, 1); remuer(); fige = false; } }); return;
+        demande = A.peau(p.graine, (x) => { if (!mort && E.pierre === p.id) { M.peau(x, 0); remuer(); fige = false; peauVue(); } }); A.peau(v.graine, (x) => { if (!mort && E.pierre === p.id) { M.peau(x, 1); remuer(); fige = false; } }); return;
       } A.oublier(demande); G = N1 = null; secret = null; E.compare = false; E.volet = 0; M.vider(1); M.vider(0); F = P.forme(p.graine, P.MINERAUX[p.mineral].forme); SURF = null;
-      demande = A.pousser(recette(), 0, { peau(x) { if (!mort) { M.peau(x, 0); remuer(); } }, corps(x) { if (mort) return; G = x; M.corps(x, 0); choisirSecret(); remuer(); if (E.retires.length || E.ajoutes.length) repousser(false); } });
+      demande = A.pousser(recette(), 0, { peau(x) { if (!mort) { M.peau(x, 0); remuer(); peauVue(); } }, corps(x) { if (mort) return; G = x; M.corps(x, 0); choisirSecret(); remuer(); if (E.retires.length || E.ajoutes.length) repousser(false); } });
     }
     /* la même pierre avec un germe en moins ou en plus : elle repousse à côté de la première, et on compare */
     function repousser(montrer) {
@@ -258,6 +259,7 @@
           if (vue(-1).fermee) { const p = M.part; M.part = 1; M.vif(vue(-1), tirage()); g.drawImage(cv, 0, 0); M.part = p; } else for (let fini = false; !fini && !mort;) { M.pose(vue, tirage(), { brut: true }); if (M.passes() >= 32) { M.remontrer(tirage()); g.drawImage(cv, 0, 0); fini = true; } while (M.occupee()) await new Promise((o) => setTimeout(o, 3)); }
         } finally { if (!mort) { cv.width = w; cv.height = hh; M.taille(w, hh); M.recommencer(); actif = avant; fige = false; remuer(); } } return c;
       },
+      pretes: () => Promise.all([...lues, peauPrete]),
       detruire() { mort = true; clearTimeout(appuiLong); A.detruire(); M.detruire(); depart.remove(); noms.forEach((e) => e.remove()); cv.remove(); },
       _: { E, M, A, cam, tirage, get G() { return G; }, get N1() { return N1; }, get niveau() { return niveau; }, get ouvert() { return ouvert; }, get secret() { return secret; }, get trouve() { return trouve; }, viser, vue, moities, toucher, retirer, planter,
         /* essais : attendre que tout soit prêt, puis dessiner n passes entières sans attendre la boucle */

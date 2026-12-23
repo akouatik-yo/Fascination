@@ -15,8 +15,10 @@
 
   function creer(hote, ctx) {
     const V = window.VGL, toile = CR.noyau.toile(hote, { budget: 1.5e6, dprMax: 1.6 }), canvas = toile.canvas;
-    let C = V.creer(canvas, { alpha: false, antialias: false, depth: false, preserve: true /* au repos, une image sur trois seulement est redessinée : la coquille doit pouvoir copier la toile à tout moment */, nom: 'cristal jardin', perdu() { rb = rj = null; }, restaure() { naitre(); } });
+    let C = CR.noyau.differer(V.creer(canvas, { alpha: false, antialias: false, depth: false, preserve: true /* au repos, une image sur trois seulement est redessinée : la coquille doit pouvoir copier la toile à tout moment */, nom: 'cristal jardin', perdu() { rb = rj = null; }, restaure() { naitre(); } }));
     if (!C) { hote.appendChild(CR.noyau.el('p', 'cr-etiquette', 'Cette vue demande WebGL 2.')); }
+    let mort = false;
+    const lues = Promise.all([CR.noyau.image('vitre-foret'), CR.noyau.image('jardin-bois')]).then(([a, b]) => { foret = a; bois = b; const R = rj || rb; if (R && C && !C.perdu) R.images(a, b); });
     let rb = null, rj = null, foret = null, bois = null, L = 390, H = 844, D = 1, w = 2, h = 2, eveille = true, enPause = false, change = true;
     let mode = 'bismuth', trois = false, pres = false, soir = false, outil = 'lampe', vitesse = 1, expo = 1, flou = 1;
     let amas = null, T = 0, T0 = 0, phase = 'refroid', tp = 0, graine = 3, verres = {}, sel = 'cuivre';
@@ -26,7 +28,19 @@
     function naitre() { if (!C) return; if (mode === 'verre') { rj = new CR.jardinRendu.Rendu(C, niveau()); rj.images(foret, bois); } else { rb = new CR.bismuthRendu.Rendu(C, niveau()); rb.images(foret, bois); } change = true; }
     function lacher() { if (C && !C.perdu && (rb || rj)) C.toutLiberer(); rb = rj = null; change = true; }
     const cadrer = (net) => { const v = VUES[mode === 'verre' ? (trois ? 'trois' : 'verre') : pres ? 'pres' : 'bismuth']; azC = v.az; elC = v.el; zoomC = v.zoom; if (net) { az = azC; el = elC; zoom = zoomC; } };
-    const rendu = () => { if (!C || C.perdu) return null; if (mode === 'verre') { if (!rj) naitre(); return rj; } if (!rb) naitre(); return rb; };
+    /* le dessin du moment ; la première fois il se monte à l'écart (table des couleurs, cristaux, programmes), sans figer l'image : null en attendant */
+    let chantier = null;
+    function rendu() {
+      if (!C || C.perdu) return null; const R = mode === 'verre' ? rj : rb; if (R) return R.enAttente ? null : R;
+      if (!chantier) chantier = (async () => {
+        const N = CR.noyau, m = mode; await lues;
+        if (m === 'verre') await N.parTranches((function* () { for (const x of trois ? ORDRE : [sel]) { unVerre(x); yield; } })()); else await N.parTranches(CR.bismuth.filmPeuAPeu());
+        if (mort || !C || C.perdu || rb || rj || m !== mode) return;
+        N.ecart = true; try { naitre(); } finally { N.ecart = false; }
+        const R2 = rb || rj; R2.enAttente = true; await N.compiles(); R2.enAttente = false; change = true;
+      })().catch((e) => console.error(e)).finally(() => { chantier = null; });
+      return null;
+    }
     const GRAINES = { cuivre: 2, alun: 3, sel: 4 };
     const unVerre = (x) => verres[x] || (verres[x] = (() => { const v = new CR.jardinCroissance.Verre(x, GRAINES[x]); v.avancer(x === 'sel' ? 4 : 5.5); return v; })()), verre = () => unVerre(sel);
     const rangs = () => (L > H * 1.15 ? RANG : TRIANGLE), poses = () => (trois ? ORDRE.map((x, i) => ({ sel: x, verre: unVerre(x), x: rangs()[i][0], z: rangs()[i][1] })) : [{ sel, verre: verre(), x: 0, z: 0 }]);
@@ -110,7 +124,6 @@
     function chauffer(x) { if (mode === 'verre') { const v = verre(); v.T = borne(v.T + x * 12, 8, 45); ctx.emettre('reglages'); } }
     canvas.addEventListener('pointerdown', bas); canvas.addEventListener('pointermove', va); canvas.addEventListener('pointerup', fin); canvas.addEventListener('pointercancel', fin); canvas.addEventListener('wheel', roue, { passive: false });
     const oubli = ctx.qualite && ctx.qualite.ecouter ? ctx.qualite.ecouter(() => { change = true; const R = rb || rj; if (R && R.niveau !== niveau()) lacher(); }) : null;
-    Promise.all([CR.noyau.image('vitre-foret'), CR.noyau.image('jardin-bois')]).then(([a, b]) => { foret = a; bois = b; const R = rj || rb; if (R && C && !C.perdu) R.images(a, b); });
 
     function aller(m) { if (m === mode) return; mode = m; lacher(); pres = false; if (m !== 'verre' && outil === 'chaud') outil = 'lampe'; change = true; cadrer(true); ctx.emettre('reglages'); }
     cadrer(true);
@@ -121,7 +134,7 @@
       { id: 'trois', nom: 'Trois verres', phrase: 'Le cuivre, l’alun, le sel : trois façons de se ranger.' }, { id: 'cuivre', nom: 'Sulfate de cuivre', phrase: 'Un germe bleu au bout d’un fil, en quelques jours.' }, { id: 'alun', nom: 'Alun', phrase: 'Une double pyramide transparente.' }, { id: 'sel', nom: 'Sel de cuisine', phrase: 'Des cubes creusés en escalier, quand l’eau part vite.' }];
     const inst = {
       taille(l, ht, d) { L = l; H = ht; D = d; change = true; if (!w || w < 3) mesurer(); },
-      image, actif(o) { eveille = !!o; }, pause(o) { enPause = !!o; }, enPause: () => enPause, doux(o) { douxM = !!o; },
+      image, pretes: () => { rendu(); return chantier; }, actif(o) { eveille = !!o; }, pause(o) { enPause = !!o; }, enPause: () => enPause, doux(o) { douxM = !!o; },
       recommencer() { if (mode === 'verre') { GRAINES[sel] = GRAINES[sel] % 900 + 1; (verres[sel] = new CR.jardinCroissance.Verre(sel, GRAINES[sel])).avancer(0.4); } else refondre(); ctx.emettre('action'); },
       reglages: () => [{ cle: 'vitesse', nom: 'Vitesse', type: 'curseur', min: 0.25, max: 4, pas: 0.25, valeur: vitesse, unite: '×', groupe: 'temps' }]
         .concat(mode === 'verre' ? [{ cle: 'sel', nom: 'Dans le verre', type: 'choix', options: [{ id: 'cuivre', nom: 'Sulfate de cuivre' }, { id: 'alun', nom: 'Alun' }, { id: 'sel', nom: 'Sel' }], valeur: sel, groupe: 'matiere' }, { cle: 'T', nom: 'Température de l’eau', type: 'curseur', min: 8, max: 45, pas: 1, valeur: Math.round(verre().T), unite: '°C', groupe: 'matiere' }, { cle: 'evap', nom: 'Évaporation', type: 'curseur', min: 0, max: 3, pas: 0.1, valeur: verre().evap, unite: '×', groupe: 'matiere' }] : [])
@@ -175,7 +188,7 @@
         canvas.width = l; canvas.height = ht; R.taille(l, ht); const o = options(); o.repos = false; o.exact = true; R.neuf = true; for (let i = 0; i < (l < 1000 ? 12 : 32); i++) { o.alpha = 1 / (i + 1); R.dessiner(o); }
         s.getContext('2d').drawImage(canvas, 0, 0); change = true; mesurer(); R.taille(w, h); const p = options(); p.repos = false; p.exact = true; for (let i = 0; i < 6; i++) { p.alpha = 1 / (i + 1); R.dessiner(p); } return Promise.resolve(s);
       },
-      detruire() { if (oubli) oubli(); eveille = false; if (C) { C.toutLiberer(); const x = C.gl.getExtension('WEBGL_lose_context'); if (C.garde && C.garde.arreter) C.garde.arreter(); if (x) x.loseContext(); } canvas.remove(); C = null; }
+      detruire() { mort = true; if (oubli) oubli(); eveille = false; if (C) { C.toutLiberer(); const x = C.gl.getExtension('WEBGL_lose_context'); if (C.garde && C.garde.arreter) C.garde.arreter(); if (x) x.loseContext(); } canvas.remove(); C = null; }
     };
     return inst;
   }

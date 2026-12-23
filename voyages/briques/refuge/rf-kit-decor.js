@@ -14,6 +14,8 @@
   const KIT = {};
   const T = () => KIT.THREE || window.THREE;
   KIT.init = function (THREE) { if (THREE) KIT.THREE = THREE; return KIT; };
+  // les décors sont écrits en générateurs (un « yield » entre deux petits travaux) : l'interface les avance par tranches ; ceci les déroule d'un coup
+  KIT.derouler = (g) => { let s; do s = g.next(); while (!s.done); return s.value; };
   KIT.reglages = { tailleTexture: 384, anisotropie: 8 };
   // images générées : RF.images (rf-images.js) ou window.RF_IMAGES, { nom: 'data:image/…' } (nom sans extension)
   const IMG = (nom) => { const a = RF.images || {}, b = window.RF_IMAGES || {}; const v = a[nom] ?? b[nom] ?? a[nom + '.png'] ?? b[nom + '.png']; return typeof v === 'string' ? v : null; };
@@ -1206,8 +1208,21 @@ void main(){
     cacheMatLP[cle] = m; return m;
   };
 
+  // Un maillage vide par programme du refuge : de quoi compiler les matériaux communs avant que le décor soit construit.
+  KIT.modelesLP = function () {
+    const THREE = T(); KIT.assurerU(); const g = new THREE.BufferGeometry(), t = new THREE.Texture(), M = KIT.materiauLP;
+    for (const n of ['position', 'normal']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3), 3));   // three.js choisit le programme selon la présence de ces attributs
+    const inst = new THREE.InstancedMesh(g, M({ ecrase: true }), 1); inst.setColorAt(0, new THREE.Color());
+    return [new THREE.Mesh(g, M({ double: true })), new THREE.Mesh(g, M({ carte: t })), new THREE.Mesh(g, M({ carte: t, carteAxe: 'xy' })), new THREE.Mesh(g, M({ souple: 3, double: true })), inst];
+  };
+  // Décor quitté pour de bon : ses peintures et leurs matériaux partent (les autres matériaux du kit restent partagés).
+  KIT.oublierCartes = function (racine) {
+    racine.traverse((o) => { const m = o.material, c = m && m.userData && m.userData.lowpoly && m.uniforms.uCarte.value; if (!c) return; c.dispose(); m.dispose(); for (const k in cacheMatLP) if (cacheMatLP[k] === m) delete cacheMatLP[k]; });
+  };
+
   // ─── géométries à facettes (non indexées, normales plates) avec couleurs de sommets ───
   const LP = {};
+  const DOUBLES = {};
   LP.couleur = lin;
   // désindexe et met des normales plates (l'aspect « facettes douces » de la version reçue)
   LP.facettes = function (g) { const h = g.index ? g.toNonIndexed() : g; h.computeVertexNormals(); if (h !== g) g.dispose(); return h; };
@@ -1220,7 +1235,7 @@ void main(){
         const v = fn(x, y, z, n ? n.getX(f) : 0, n ? n.getY(f) : 1, n ? n.getZ(f) : 0, f);
         for (let k = 0; k < 3; k++) { c[(f + k) * 3] = v[0]; c[(f + k) * 3 + 1] = v[1]; c[(f + k) * 3 + 2] = v[2]; }
       }
-    } else for (let i = 0; i < p.count; i++) { const v = fn(p.getX(i), p.getY(i), p.getZ(i), n ? n.getX(i) : 0, n ? n.getY(i) : 1, n ? n.getZ(i) : 0, i); c[i * 3] = v[0]; c[i * 3 + 1] = v[1]; c[i * 3 + 2] = v[2]; }
+    } else { const P3 = p.array, N3 = n && n.array; for (let i = 0, j = 0; i < p.count; i++, j += 3) { const v = fn(P3[j], P3[j + 1], P3[j + 2], N3 ? N3[j] : 0, N3 ? N3[j + 1] : 1, N3 ? N3[j + 2] : 0, i); c[j] = v[0]; c[j + 1] = v[1]; c[j + 2] = v[2]; } }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
   };
   // lueur intérieure (aLueur 0..1) : fn(x, y, z) → k
@@ -1232,11 +1247,13 @@ void main(){
   // galet : icosaèdre bosselé (niveau 1 = 80 faces), aplati à la base
   LP.galet = function (graine, sx, sy, sz, niveau, bosse) {
     const THREE = T(); const r = alea(graine ?? 5); const g = new THREE.IcosahedronGeometry(1, niveau ?? 1); const p = g.attributes.position; const off = r() * 50;
-    const cache = new Map();
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const cle = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
-      let k = cache.get(cle); if (k === undefined) { k = 1 + bruit3(x * 1.3 + off, y * 1.3, z * 1.3) * (bosse ?? .22); cache.set(cle, k); }
-      p.setXYZ(i, x * k * (sx ?? 1), Math.max(y * k, -.35) * (sy ?? 1), z * k * (sz ?? 1));
+    // les sommets confondus de l'icosaèdre sont repérés une fois par niveau (premier sommet au même endroit à 1e-4 près)
+    const n = niveau ?? 1; let dbl = DOUBLES[n];
+    if (!dbl) { dbl = DOUBLES[n] = new Int32Array(p.count); const vus = new Map(); for (let i = 0; i < p.count; i++) { const c = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`; if (!vus.has(c)) vus.set(c, i); dbl[i] = vus.get(c); } }
+    const kk = new Float64Array(p.count), A = p.array, ax = sx ?? 1, ay = sy ?? 1, az = sz ?? 1;
+    for (let i = 0, j = 0; i < p.count; i++, j += 3) {
+      const x = A[j], y = A[j + 1], z = A[j + 2]; const k = kk[i] = dbl[i] < i ? kk[dbl[i]] : 1 + bruit3(x * 1.3 + off, y * 1.3, z * 1.3) * (bosse ?? .22);
+      A[j] = x * k * ax; A[j + 1] = Math.max(y * k, -.35) * ay; A[j + 2] = z * k * az;
     }
     return LP.facettes(g);
   };
@@ -1255,9 +1272,16 @@ void main(){
   };
   // normales lissées par position partagée (géométrie non indexée) : « low poly doux » ; k ∈ [0,1] mélange plat → lisse
   LP.lisser = function (g, k) {
-    k = k ?? 1; const p = g.attributes.position; if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.normal; const acc = new Map(); const cle = (i) => `${Math.round(p.getX(i) * 1e3)},${Math.round(p.getY(i) * 1e3)},${Math.round(p.getZ(i) * 1e3)}`;
-    for (let i = 0; i < p.count; i++) { const c = cle(i); let a = acc.get(c); if (!a) acc.set(c, (a = [0, 0, 0])); a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); }
-    for (let i = 0; i < p.count; i++) { const a = acc.get(cle(i)); const L = Math.hypot(a[0], a[1], a[2]) || 1; let x = mix(n.getX(i), a[0] / L, k), y = mix(n.getY(i), a[1] / L, k), z = mix(n.getZ(i), a[2] / L, k); const M = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / M, y / M, z / M); }
+    k = k ?? 1; const p = g.attributes.position; if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.normal, P3 = p.array, N3 = n.array, nb = p.count;
+    let T2 = 16; while (T2 < nb * 2) T2 *= 2; const table = new Int32Array(T2).fill(-1), Q = new Int32Array(nb * 3), grp = new Int32Array(nb), acc = new Float64Array(nb * 3);
+    for (let i = 0, j = 0; i < nb; i++, j += 3) {
+      const a = Q[j] = Math.round(P3[j] * 1e3), b = Q[j + 1] = Math.round(P3[j + 1] * 1e3), c = Q[j + 2] = Math.round(P3[j + 2] * 1e3);
+      let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)); h = (h ^ (h >>> 15)) & (T2 - 1);
+      let q; while ((q = table[h]) >= 0 && (Q[q * 3] !== a || Q[q * 3 + 1] !== b || Q[q * 3 + 2] !== c)) h = (h + 1) & (T2 - 1);
+      if (q < 0) table[h] = q = i;
+      grp[i] = q; acc[q * 3] += N3[j]; acc[q * 3 + 1] += N3[j + 1]; acc[q * 3 + 2] += N3[j + 2];
+    }
+    for (let i = 0, j = 0; i < nb; i++, j += 3) { const q = grp[i] * 3, a0 = acc[q], a1 = acc[q + 1], a2 = acc[q + 2]; const L = Math.hypot(a0, a1, a2) || 1; const x = mix(N3[j], a0 / L, k), y = mix(N3[j + 1], a1 / L, k), z = mix(N3[j + 2], a2 / L, k); const M = Math.hypot(x, y, z) || 1; N3[j] = x / M; N3[j + 1] = y / M; N3[j + 2] = z / M; }
     n.needsUpdate = true; return g;
   };
   // terrasses : rabat une partie des hauteurs sur des paliers (corniches de grès)
@@ -1295,10 +1319,11 @@ void main(){
   /* o = { peindre(ctx, w, h, r) (repère : ctx en pixels), px: [w, h] du canevas, largeur, hauteur (unités de vue couvertes),
          decalage: [dx, dy] (centre de la peinture par rapport au centre de la vue de référence), reference: { cible, elevation, azimut },
          parallaxe: [px, py] (0 = collée à l'écran comme un ciel infini, 1 = posée dans le monde), nuit: { teinte, etoiles } } */
-  KIT.creerToile = function (o) {
+  KIT.creerToile = (o) => KIT.derouler(KIT.creerToileG(o));
+  KIT.creerToileG = function* (o) {
     const THREE = T(); o = o || {}; const [W, H] = o.px || [1024, 512];
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d', { alpha: false });
-    if (o.peindre) o.peindre(ctx, W, H, alea(o.graine ?? 11));
+    if (o.peindre) { const p = o.peindre(ctx, W, H, alea(o.graine ?? 11)); if (p && p.next) yield* p; }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     const ref = o.reference || { cible: { x: 0, y: 0, z: 0 }, elevation: .46 };
     const el = ref.elevation ?? .46, ce = Math.cos(el), se = Math.sin(el);

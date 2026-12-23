@@ -17,7 +17,15 @@
 
   function dimensions(l, h) { const a = borne(l / h, 0.75, 1.65); return a < 1 ? { l: 2048 * a, h: 2048 } : { l: 2048, h: 2048 / a }; }
   /* avance rapide d'une vitre ; relever() vide les tracés au fur et à mesure */
-  function avancer(S, secondes, relever) { const n = Math.round(secondes / S.PAS); for (let i = 0; i < n; i++) { S.pas(); if (S.nt > 60000) relever(); } relever(); }
+  function* avancer(S, secondes, relever) { const n = Math.round(secondes / S.PAS); for (let i = 0; i < n; i++) { S.pas(); if (S.nt > 60000) relever(); yield; } relever(); }
+  /* la même, dans un travailleur, puis posée sur la vitre K de la page ; sans travailleur, par tranches. valable() : la demande tient encore */
+  async function vieillir(S, K, o, valable) {
+    const r = await CR.vitreAvance({ l: S.L, h: S.H, graine: o.graine, p: Object.assign({}, S.p, o.p), buee: o.buee, secondes: o.secondes });
+    await N.compiles(); if (!valable()) return false;
+    if (r) { S.coller(r.copie); for (const t of r.traits) { S.traits = t; S.nt = t.length / 12; K().relever(); } K().relever(); return true; }
+    Object.assign(S.p, o.p); S.neuf(o.graine); if (o.buee) S.embuer(o.buee);
+    await N.parTranches(avancer(S, o.secondes, () => K().relever())); return valable();
+  }
   /* les bêtes de la clairière (case de la planche, taille, allure) : x, y sont des positions dans l'image du paysage */
   const PASSANTS = [
     { c: 4, h: 0.086, v: 0.027, y: 0.915, pas: 5.2, b: 0.012, nom: 'renard' }, { c: 7, h: 0.062, v: 0.085, y: 0.925, pas: 6.5, b: 0.30, nom: 'lievre' }, { c: 3, h: 0.150, v: 0.026, y: 0.890, pas: 3.6, b: 0.010, nom: 'biche', suite: { c: 11, h: 0.085, d: 0.085 } },
@@ -59,6 +67,7 @@
     let acc = 0, dernierToucher = 0, temps = 0, chaleur = null, repos = 0, J = null, midi = 0, neige = 0.4;
     const alea = N.alea((Math.random() * 1e9) | 0), faune = creerFaune(alea), finesse = () => { const niv = ctx.qualite.niveau, m = niv === 'eco' ? 0.62 : niv === 'beau' ? 1 : 0.85; return borne(Math.max(v.W, v.Hp) / 2048 * 1.25, 0.5, m); };
     const doigts = new Map();
+    let demande = 0, mure = Promise.resolve();
 
     const garde = (window.SOCLE && window.SOCLE.gardeGL) ? window.SOCLE.gardeGL(canvas, {
       perdu() { perdu = true; },
@@ -70,14 +79,14 @@
       const d = DEPARTS[depart] || DEPARTS.aube, D = S ? { l: S.L, h: S.H } : dimensions(v.l, v.h);
       g.depart = DEPARTS[depart] ? depart : 'aube'; seule(); repos = 0; chaleur = null;
       const o = Object.assign({ condense: 0 }, d.p, p);
-      if (!S) S = CR.vitreSim.creer({ l: D.l, h: D.h, graine, p: o }); else { Object.assign(S.p, o); S.neuf(graine); }
+      if (!S) S = CR.vitreSim.creer({ l: D.l, h: D.h, graine, p: o });
       if (!K) couche();
-      if (d.buee) embuer(d.buee);
-      avancer(S, d.avance, K.relever);
-      cacherCerf();
-      pol.x = S.L * 0.5; pol.y = S.H * 0.68; pol.r = Math.min(S.L, S.H) * 0.27;
+      /* le givre se calcule à l'écart ; en attendant, la vitre présente continue de vivre */
+      const n = ++demande;
+      mure = vieillir(S, () => K, { graine, p: o, buee: d.buee, secondes: d.avance }, () => n === demande && !detruit && !perdu).then((ok) => {
+        if (!ok) return; cacherCerf(); pol.x = S.L * 0.5; pol.y = S.H * 0.68; pol.r = Math.min(S.L, S.H) * 0.27; ctx.emettre('reglages');
+      });
     }
-    function embuer(q) { for (let j = 0; j < S.bh; j++) for (let i = 0; i < S.bl; i++) { const x = i / S.bl, y = j / S.bh, b = Math.sin(x * 9 + S.graine) * Math.sin(y * 7 + x * 3); S.w[j * S.bl + i] = q * borne(0.55 + 0.45 * b + 0.3 * y, 0, 1.1); } S.buee = true; S.avaitBuee = true; }
     /* le cerf broute derrière un coin de vitre toujours pris par le givre, dans le premier cadrage */
     function cacherCerf() { const o = vueCourante({ cam: [-MARGE, -MARGE], k: v.Hp / (S.H + 2 * MARGE) }), port = S.L < S.H, f = R.cadre(S, port ? o : vueCourante({ cam: [0, 0], k: v.W / S.L })), y = (0.882 - 0.09 - f.vy) / f.sy, a = port ? 130 : S.L * 0.12, b = port ? 760 : S.L * 0.86; let x = a, mieux = -1;
       /* là où le givre du premier cadrage est le plus serré */
@@ -225,7 +234,8 @@
         return { titre: 'La vitre', texte: 'Pose le doigt et garde-le : ton souffle fait fondre le givre et couvre le verre de buée. Puis regarde la glace revenir.' };
       },
       etat: () => ({ v: 1, banc: 'vitre', graine: S.graine, depart: g.depart, givre: S.figer(), jour: g.jour, vue: [v.cx / S.L, v.cy / S.H, v.z] }),
-      restaurer(e) { if (!e || !S) return; if (DEPARTS[e.depart]) g.depart = e.depart; if (e.givre) { seule(); if (e.givre.L !== S.L || e.givre.H !== S.H) { S = CR.vitreSim.creer({ l: e.givre.L, h: e.givre.H }); if (S.L !== e.givre.L || S.H !== e.givre.H) return; couche(); } S.reprendre(e.givre); K.rebatir(); repos = temps; } else if (e.graine != null) neuve(e.depart, e.graine); if (e.jour != null) g.jour = e.jour; if (e.vue) { v.cx = e.vue[0] * S.L; v.cy = e.vue[1] * S.H; v.z = e.vue[2]; } cadrer(); },
+      pretes: () => Promise.all([mure, CR.vitreRendu.pret()]),
+      restaurer(e) { if (!e || !S) return; demande++; if (DEPARTS[e.depart]) g.depart = e.depart; if (e.givre) { seule(); if (e.givre.L !== S.L || e.givre.H !== S.H) { S = CR.vitreSim.creer({ l: e.givre.L, h: e.givre.H }); if (S.L !== e.givre.L || S.H !== e.givre.H) return; couche(); } S.reprendre(e.givre); K.rebatir(); repos = temps; } else if (e.graine != null) neuve(e.depart, e.graine); if (e.jour != null) g.jour = e.jour; if (e.vue) { v.cx = e.vue[0] * S.L; v.cy = e.vue[1] * S.H; v.z = e.vue[2]; } cadrer(); },
       async photo(largeur) {
         const l = Math.min(largeur || 1600, 4096), h = Math.round(l * v.Hp / v.W), c = document.createElement('canvas'); c.width = l; c.height = h;
         const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, l, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
@@ -238,7 +248,7 @@
       ouvrirSur() {},
       detruire() { detruit = true; seule(); if (K) K.liberer(); if (garde) garde.detruire(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); canvas.remove(); },
       /* pour les essais et les jumelles */
-      _: { get S() { return S; }, get K() { return K; }, get J() { return J; }, faune, vueCourante, vueDuCerf, get R() { return R; }, toucher() { dernierToucher = temps; repos = 0; chaleur = null; }, v, g, pol, neuve, cadrer, geste, avancer: (s) => { avancer(S, s, K.relever); } }
+      _: { get S() { return S; }, get K() { return K; }, get J() { return J; }, faune, vueCourante, vueDuCerf, get R() { return R; }, toucher() { dernierToucher = temps; repos = 0; chaleur = null; }, v, g, pol, neuve, cadrer, geste, avancer: (s) => { for (const x of avancer(S, s, K.relever)) void x; } }
     };
     return api;
   }
@@ -251,14 +261,15 @@
     let R, S, K, acc = 0, t0 = 0, perdu = false, change = true; const faune = creerFaune(N.alea(77));
     const U = 1280, a = l / h; S = CR.vitreSim.creer({ l: a > 1 ? U : U * a, h: a > 1 ? U / a : U, graine: 20260, p: { froid: 0.6, humide: 0.62, poussiere: 0.4 } });
     const monter = () => { R = CR.vitreRendu.creer(gl); K = R.couche(S, borne(Math.max(canvas.width / S.L, canvas.height / S.H) * 1.3, 0.3, 1)); };
-    monter(); avancer(S, 14, K.relever);
+    monter(); let pret = false;
+    const mure = vieillir(S, () => K, { graine: 20260, p: {}, secondes: 14 }, () => !perdu).then(() => { pret = change = true; });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); perdu = true; });
     canvas.addEventListener('webglcontextrestored', () => { perdu = false; monter(); K.rebatir(); });
     CR.vitreRendu.pret().then(() => { change = true; });
     const V = {
-      canvas,
+      canvas, pretes: () => Promise.all([mure, CR.vitreRendu.pret()]),
       image(t, dt) {
-        if (perdu) return false;
+        if (perdu || !pret) return false;
         t0 += dt || 0.12; acc = Math.min(acc + (dt || 0.12), 0.2); let n = 0; const d = performance.now();
         while (acc >= S.PAS && performance.now() - d < 2.5) { acc -= S.PAS; S.pas(); n++; }
         /* la petite vitre se rouvre d'elle-même : un filet d'air tiède, puis le givre revient */
@@ -269,7 +280,6 @@
       taille(l2, h2) { l2 = Math.round(l2); h2 = Math.round(h2); if (canvas.width !== l2 || canvas.height !== h2) { canvas.width = l2; canvas.height = h2; } },
       detruire() { K.liberer(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
     };
-    V.image(0, 0.12);
     return V;
   };
 })(window.CR);

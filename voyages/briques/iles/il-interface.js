@@ -175,7 +175,7 @@
             const gl = toile.getContext('webgl2', def.contexte || { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
             if (gl) { hote.toilePrete = toile; c.job = window.VGL.preparer(gl, l, { urgent: !!presse, calme, lot: courant ? 12000 : 24000 }); att.push(c.job.promesse); } else toile.remove();
           }
-          if (def.donnees) att.push(def.donnees());
+          if (def.donnees) att.push(def.donnees(niveau(id)));
         } catch (x) { console.warn(x); }
         c.promesse = Promise.all(att).catch((x) => console.warn(x)).then(() => { c.fini = true; });
       }

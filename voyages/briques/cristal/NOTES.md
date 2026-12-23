@@ -31,3 +31,7 @@ Ajouté pour lui : `declencher()` (cuve et chaufferette). Essais : `CR.spectacle
 - Pierre, vue « Entrer » (la nef) : réglages dans `NEF` (cr-pierre.js). La pierre est coupée loin devant l'œil et tournée vers la fenêtre ; un cristal est gardé entier ou retiré entier selon sa racine (VS_CRI), la tranche n'est pas dessinée. Lumière propre à cette vue sous `uDedans` (contre-jour suivi dans le cristal, `brume`, `grain` = la lampe) : les autres vues sont identiques au pixel près.
 
 Spectacle en pause : le voile se lève en 0,6 s (il figeait un fondu, écran bleu pâle uni) et revient à la reprise.
+
+Changement de lieu sans gel (23/12) : `apprete(id)` (cr-interface.js) monte le lieu caché, attend `instance.pretes()` et les programmes (`N.differer`, `N.compiles`), joue cinq images à blanc, puis l'ancien lieu s'efface par-dessus.
+Un lieu neuf doit donc fournir `pretes()` ; ses longs calculs vont dans `N.travail` (travailleur) ou `N.parTranches` (générateur). `appliquer('chaufferette')` et le premier départ du jardin sont asynchrones.
+La part de glace se lit sans attendre la carte (`mesurerBientot`) ; `mesurer()` reste pour les essais.

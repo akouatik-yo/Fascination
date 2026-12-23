@@ -116,3 +116,7 @@ Chaque fichier commence par son contrat détaillé. Les principaux :
 - `rf-interface.js` : en vue d'ensemble d'un village, si la composition du décor montre peu de monde, la vue vise le groupe le plus fourni (dans les bornes du panorama).
 
 La bande sombre aux deux bords (paysage, vue reculée du coin intime) n’était pas la toile : l’ombre de l’alcôve assombrissait le sable sur toute la largeur ; elle s’arrête maintenant avec la falaise.
+
+Ouverture sans gel (23/12) : décors en générateurs (`creerG`, joués par `RF.parTranches`), programmes compilés à l'écart (`compiler`, `compilerPoil` dans rf-rendu.js), village préparé pendant que la scène présente continue ; le refuge et le dernier village restent en mémoire.
+Le sous-poil est cuit : `rf-duvet.js`, refait par `node cuire-duvet.mjs` si le calcul du duvet change. `rf-images.js` n'est plus chargé par la page (jamais lu en v2).
+Toute boucle longue ajoutée à un décor doit porter un `yield` par rangée (jamais par pixel : trois fois plus lent).

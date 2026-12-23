@@ -250,6 +250,7 @@
     if (r.mondes[v]) { entrer(v); return; }
     // nouveau village : combien d'habitants ? (24 au plus : le panorama se parcourt de côté)
     const amas = (n, k) => { let s = ''; const g = RF.PCG(n); for (let i = 0; i < k; i++) s += `<circle cx="${8 + g.suivant() * 48}" cy="${10 + g.suivant() * 28}" r="${3.2 + g.suivant() * 2}" fill="currentColor" opacity="${.55 + g.suivant() * .45}"/>`; return `<svg class="amas" viewBox="0 0 64 46" aria-hidden="true">${s}</svg>`; };
+    avancer(v);
     const voile = $('#rf-voile');
     voile.innerHTML = `<div class="boite"><h2>${v === 'desert' ? 'Le désert' : 'La forêt'} : combien d'habitants ?</h2><div class="choix3">
 <button class="gros" data-n="12">${amas(1, 5)}<span>12</span></button>
@@ -262,10 +263,10 @@
   }
 
   // ---------------------------------------------------------------- entrer dans un village
-  function moteur() {
+  function moteur(pretes) {
     if (S.moteur) return S.moteur;
     const canvas = $('#rf-scene');
-    const opts = { canvas, THREE: window.THREE, qualite: reglages().qualite, mouvementReduit: reglages().mouvementReduit };
+    const opts = { canvas, THREE: window.THREE, qualite: reglages().qualite, mouvementReduit: reglages().mouvementReduit, pretes };
     try { S.moteur = RF.rendu.creer(opts); } catch (e) {
       console.error('[RF] moteur indisponible, maquette 2D :', e);
       const repli = canvas.cloneNode(); canvas.replaceWith(repli); opts.canvas = repli;
@@ -274,41 +275,74 @@
     return S.moteur;
   }
 
-  function construireDecor(v, monde) {
+  // ---------------------------------------------------------------- entrer : tout se prépare par tranches, l'ancien lieu continue de vivre
+  // Décors gardés : le refuge toujours, et le dernier village (revenir est immédiat) ; les autres sont rendus à la mémoire.
+  const gardes = {};
+  function construireDecor(v, graine, o) {
+    const g = gardes[v]; if (g && g.graine === graine) return Promise.resolve(g.decor);
+    const repli = (e) => { console.error('[RF] décor « ' + v + ' » en erreur, décor de repli :', e); return RF.bouchons['decors.' + v]().creer(window.THREE, RF.kit, graine); };
     const fab = RF.decors[v] || RF.bouchons['decors.' + v]();
-    try { return fab.creer(window.THREE, RF.kit, monde.graine); } catch (e) {
-      console.error('[RF] décor « ' + v + ' » en erreur, décor de repli :', e);
-      return RF.bouchons['decors.' + v]().creer(window.THREE, RF.kit, monde.graine);
-    }
+    let p; try { p = fab.creerG ? RF.parTranches(fab.creerG(window.THREE, RF.kit, graine), o) : Promise.resolve(fab.creer(window.THREE, RF.kit, graine)); } catch (e) { p = Promise.reject(e); }
+    return p.catch(repli).then((d) => { if (d) d._graine = graine; return d; });
   }
+  function garder(v, decor) {
+    const jeter = (d) => { try { if (RF.kit.oublierCartes) RF.kit.oublierCartes(d.racine); d.detruire && d.detruire(); } catch (e) { console.warn('[RF] décor quitté', e); } };
+    for (const k of Object.keys(gardes)) if (gardes[k].decor !== decor && (k === v || (v !== 'refuge' && k !== 'refuge'))) { jeter(gardes[k].decor); delete gardes[k]; }
+    gardes[v] = { graine: decor._graine, decor };
+  }
+  // Pendant qu'on choisit le nombre d'habitants d'un village neuf, son décor avance déjà.
+  let avance = null;
+  function avancer(v) {
+    if (avance && avance.v === v) return; if (avance) avance.stop = true;
+    const A = avance = { v, graine: (Date.now() ^ (Math.random() * 1e9)) >>> 0, stop: false }; A.decor = construireDecor(v, A.graine, { stop: () => A.stop });
+  }
+  const calme = () => performance.now() - (S.dernierDoigt || 0) > 1500 && !S.entree;
 
-  // Entrer : on montre d'abord l'écran d'attente (une boule qui rebondit), puis on construit le décor au tour suivant.
   function entrer(v, habitants) {
     if (S.entree) return;
     S.entree = true;
-    const att = $('#rf-attente'); att.hidden = false;
+    const att = $('#rf-attente'), premier = !S.decor; att.hidden = false; att.classList.toggle('discrete', !premier); att.classList.remove('part');
     att.querySelector('.attente-boule').setAttribute('style', ui.stylePastille({ profil: v === 'desert' ? { root: '#6b3a1c', mid: '#c9844a', tip: '#f6d29a' } : v === 'foret' ? { root: '#3b2a1c', mid: '#7d5a3a', tip: '#c9a77c' } : { root: '#67331e', mid: '#b96734', tip: '#f7bf77' } }));
-    requestAnimationFrame(() => setTimeout(() => { try { entrerVraiment(v, habitants); } finally { S.entree = false; att.hidden = true; } }, 30));
+    requestAnimationFrame(() => setTimeout(() => preparerEntree(v, habitants, premier).catch((e) => console.error('[RF] entrée', e)).then(() => {
+      S.entree = false; requestAnimationFrame(() => { att.classList.add('part'); setTimeout(() => { if (!S.entree) att.hidden = true; }, 320); });
+    }), 30));
   }
-  function entrerVraiment(v, habitants) {
-    if (RF.jouet) RF.jouet.arreter();
-    const monde = RF.etat.ouvrir(v, habitants);
-    // « jour doré » à l'ouverture, toujours ; dans le refuge l'heure ne bouge plus (la nuit se demande au bouton lune)
-    S.heureDoree = RF.HEURE_DOREE;
+  async function preparerEntree(v, habitants, premier) {
+    const R = RF.etat.racine, tr = { vif: premier };
+    if (premier) {
+      RF.etat.ouvrir(v, habitants);
+      let pretes; if (RF.fourrure && RF.fourrure.preparer) { pretes = await RF.fourrure.preparer(); }
+      const m = moteur(pretes); if (m.compiler) { RF.kit.init(window.THREE); m.compiler(RF.kit.modelesLP()); m.compilerPoil(0); }
+    }
+    const m = moteur(), A = avance && avance.v === v && !R.mondes[v] ? avance : null; avance = null;
+    const monde = R.mondes[v] || (R.mondes[v] = RF.etat.nouveauMonde(v, habitants || R.reglages.habitants, A ? A.graine : undefined));
     if (RF.langue && !RF.langue._bouchon) appeler(RF.langue, 'initialiser', monde);
+    const decor = await (A ? A.decor : construireDecor(v, monde.graine, tr));
+    RF.etat.placer(monde, decor);
+    // un village neuf s'ouvre déjà vivant : quelques jours simulés d'avance (sans son ni évènement)
+    if (v !== 'refuge' && !monde.chaudFait && RF.societe && !RF.societe._bouchon && typeof RF.societe.chaudG === 'function') {
+      monde.chaudFait = true; const T = monde.temps, h = decor.heureDoree != null ? decor.heureDoree : RF.HEURE_DOREE; T.jour = Math.floor(T.jour) + h; T.heure = h; T.fige = null;
+      try { await RF.parTranches(RF.societe.chaudG(monde, decor, 1), tr); } catch (e) { console.error('[RF] societe.chaud', e); }
+    }
+    Object.defineProperty(monde, '_calme', { value: calme, enumerable: false, configurable: true });
+    if (m.preparerDecor) await m.preparerDecor(decor, monde, premier);
+    entrerVraiment(v, monde, decor);
+    if (premier && m.compiler) setTimeout(() => { m.compiler(m.ondesACompiler(), null, true); m.compilerPoil(1, calme); m.compilerPoil(2, calme); }, 1500);   // la suite, au calme
+  }
+  // Le changement de lieu lui-même : une seule image.
+  function entrerVraiment(v, monde, decor) {
+    if (RF.jouet) RF.jouet.arreter();
+    RF.etat.ouvrir(v);
+    // « jour doré » à l'ouverture, toujours ; dans le refuge l'heure ne bouge plus (la nuit se demande au bouton lune)
     monde.temps.vitesse = reglages().vitesse || 1;
     const m = moteur();
-    S.decor = construireDecor(v, monde);
+    S.decor = decor; S.acc = 0;
     RF.decor = S.decor;
-    RF.etat.placer(monde, S.decor);
     { const T = monde.temps, h = S.decor.heureDoree != null ? S.decor.heureDoree : RF.HEURE_DOREE; S.heureDoree = h; S.heureNuit = S.decor.heureNuit != null ? S.decor.heureNuit : .95;
       T.jour = Math.floor(T.jour) + h; T.heure = h; T.fige = v === 'refuge' ? h : null; }
     try { m.chargerDecor && m.chargerDecor(S.decor, monde); } catch (e) { console.error('[RF] chargerDecor', e); }
-    // un village neuf s'ouvre déjà vivant : quelques jours simulés d'un coup (sans son ni évènement)
-    if (v !== 'refuge' && !monde.chaudFait && RF.societe && !RF.societe._bouchon && typeof RF.societe.chaud === 'function') {
-      monde.chaudFait = true;
-      try { RF.societe.chaud(monde, S.decor, 1); } catch (e) { console.error('[RF] societe.chaud', e); }
-    }
+    garder(v, decor);
+    if (v === 'refuge' && decor.remettreJouet) decor.remettreJouet();
     document.body.dataset.village = v;
     const refuge = v === 'refuge';
     // le refuge s'ouvre nu : une créature, aucun bouton (sauf la lune, discrète) ; les villages ont leurs barres
@@ -805,7 +839,7 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
     const dt = Math.min(.35, Math.max(0, (ts - (S.derniereTrame || ts)) / 1000));
     S.derniereTrame = ts;
     const m = RF.monde;
-    if (!m || S.entree) return;
+    if (!m || !S.decor) return;   // pendant une entrée, le lieu qu'on quitte continue de vivre
     if (!S.pause && !(RF.carnet && RF.carnet.estOuvert() && false)) {
       S.acc += dt * (m.temps.vitesse || 1);
       const c0 = performance.now(), budget = dt > .06 ? 60 : 24; let n = 0;

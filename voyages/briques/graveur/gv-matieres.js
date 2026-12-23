@@ -208,16 +208,31 @@ void main(){ vec2 p = vUv * 2. - 1.; o = vec4(piece(normalize(uC + uA * p.x + uB
 
   /* les photos de matières, dans une texture à couches. GV.images[nom] (données intégrées par construire.mjs) sinon images/nom.webp */
   const adresse = (nom) => (GV.images && GV.images[nom]) || 'images/' + nom + '.webp';
-  function photo(nom) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = adresse(nom); }); }
+  /* décodée hors du fil principal quand c'est possible : sinon le premier dessin de l'image la décode sur place */
+  function photo(nom) {
+    const sur = () => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = adresse(nom); }), u = adresse(nom);
+    if (u.slice(0, 5) !== 'data:' || !window.createImageBitmap) return sur();
+    try { const b = atob(u.slice(u.indexOf(',') + 1)), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return createImageBitmap(new Blob([o], { type: 'image/webp' })).catch(sur); } catch (e) { return sur(); }
+  }
+  const suivante = () => new Promise((ok) => requestAnimationFrame(() => ok()));
   function couches(C, taille) {
     const gl = C.gl, t = taille || 1024, tex = gl.createTexture(), niv = Math.log2(t) + 1 | 0;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, niv, gl.RGBA8, t, t, COUCHES.length);
     for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT], [gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, a, b);
     if (C._an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, C._an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, C.caps.aniso));
     // une toile neuve par couche : ouverte en file://, une image « souillée » est refusée et ne doit pas gâter les autres
-    const poser = (i, im) => { if (C.perdu) return; const cv = document.createElement('canvas'); cv.width = cv.height = t; const c = cv.getContext('2d'); if (im) c.drawImage(im, 0, 0, t, t); else repli(c, i, t); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, t, t, 1, gl.RGBA, gl.UNSIGNED_BYTE, cv); };
-    COUCHES.forEach((n, i) => poser(i, null)); if (GV.cine) poser(5, tableaux(t)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    const pret = Promise.all(COUCHES.map((n) => (n ? photo(n) : null))).then((l) => { if (!gl.isTexture(tex)) return; l.forEach((im, i) => { if (im) try { poser(i, im); } catch (e) { poser(i, null); } }); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); });
+    const envoyer = (i, src) => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, t, t, 1, gl.RGBA, gl.UNSIGNED_BYTE, src); };
+    const poser = (i, im) => { if (C.perdu) return; if (im && im.width === t && im.height === t) return envoyer(i, im); const cv = document.createElement('canvas'); cv.width = cv.height = t; const c = cv.getContext('2d'); if (im) c.drawImage(im, 0, 0, t, t); else repli(c, i, t); envoyer(i, cv); };
+    // en attendant les photos : un aplat de la teinte, peint par la carte (rien à dessiner ni à envoyer)
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    COUCHES.forEach((n, i) => { if (!n) return; gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, i); gl.clearBufferfv(gl.COLOR, 0, String(REPLI[i]).split(',').map((v) => v / 255).concat(1)); });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f);
+    COUCHES.forEach((n, i) => { if (!n) poser(i, null); }); if (GV.cine) poser(5, tableaux(t)); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    // les photos : une couche par image affichée
+    const pret = Promise.all(COUCHES.map((n) => (n ? photo(n) : null))).then(async (l) => {
+      for (let i = 0; i < l.length; i++) { if (!l[i]) continue; await suivante(); if (C.perdu || !gl.isTexture(tex)) return; try { poser(i, l[i]); } catch (e) { poser(i, null); } }
+      await suivante(); if (!gl.isTexture(tex)) return; gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    });
     return { tex, pret };
   }
   // sans photo : un veinage simple, le long du fil (v) pour le bois, dans le sens du tour (u) pour le métal

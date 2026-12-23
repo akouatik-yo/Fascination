@@ -45,9 +45,16 @@
 
   // ───── les vignettes : un second moteur, minuscule et hors écran, rend chaque pièce pas à pas ─────
   const V = (function () {
-    let E = null;
-    try { E = window.ARTIFICE.creer($('vignettes'), { decor: 'noir', manuel: true, sansSon: true, sansSpectacle: true, spectacle: false, pxFixe: 1, capture: true, maxEtoiles: 14000, maxFumee: 300, halo: 0.55 }); } catch (e) { E = null; }
-    if (E && E.etat().mode !== 'gl') { try { E.detruire(); } catch (e) { /* rien */ } E = null; }
+    // Ce second moteur n'est monté qu'à la première vignette, une fois la scène en route : le créer à l'ouverture (programmes, textures)
+    // figeait l'écran. Ses programmes partent sans attendre (differe) ; les vignettes patientent derrière eux.
+    let E = null, rate = false;
+    function moteur() {
+      if (E || rate) return E;
+      try { E = window.ARTIFICE.creer($('vignettes'), { decor: 'noir', manuel: true, differe: true, sansSon: true, sansSpectacle: true, spectacle: false, pxFixe: 1, capture: true, maxEtoiles: 14000, maxFumee: 300, halo: 0.55 }); } catch (e) { E = null; console.warn('vignettes', e && e.message); }
+      if (E && E.etat().mode !== 'gl') { try { E.detruire(); } catch (e) { /* rien */ } E = null; }
+      if (!E) { rate = true; file.length = 0; attente.clear(); }
+      return E;
+    }
     const cache = new Map(), file = [], attente = new Set();
     let occupe = false, anime = null, suspendu = false;
     // cadrer la pièce : les bombes au centre, les pièces au sol posées en bas
@@ -68,7 +75,7 @@
       if (t === 'lance') return 6; if (t === 'fumigene') return 6; if (t === 'girandole') return 2.2;
       return 3.2;
     }
-    function rendre(id, w, h, couleurs, reg) {
+    function* rendre(id, w, h, couleurs, reg) {      // par tranches de 6 ms : la scène continue de tourner
       const desc = typeof id === 'string' ? MAG.PAR_ID[id] : id, c = reg ? Object.assign({ hauteur: 1, couleurs: desc.couleurs, calibre: desc.calibre || PZ.normaliser(desc).calibre }, reg) : cfg(id);
       const p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
       if (E.taille2 !== w + 'x' + h) { E.taille(w, h); E.taille2 = w + 'x' + h; }
@@ -76,34 +83,45 @@
       E.regler({ camera: cad.cam }); E.sim.vider(); E.effacerTraces();
       E.tirerPiece(desc, Object.assign({}, cad.o, { couleurs: couleurs || c.couleurs, calibre: c.calibre, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined, poste: 'ciel' }));
       const T = instant(p), dt = 1 / 30;
-      let t = 0;
-      for (; t < T - 1.4; t += dt) E.avancer(dt);
-      for (; t < T; t += dt) E.pas(dt);
+      let t = 0, t0 = performance.now();
+      while (t < T) {
+        if (t < T - 1.4) E.avancer(dt); else E.pas(dt);
+        t += dt;
+        if (performance.now() - t0 > 6) { yield; t0 = performance.now(); }
+      }
       return E.canvas();
     }
+    function* faire(job) {
+      if (job.cle) {          // une vignette demandée par le compositeur (réglages propres à l'élément)
+        if (!cache.has(job.cle)) { const cv = yield* rendre(job.id, 96, 96, null, job.reg); const img = document.createElement('canvas'); img.width = 96; img.height = 96; img.getContext('2d').drawImage(cv, 0, 0, 96, 96); cache.set(job.cle, img); }
+        attente.delete(job.cle); if (job.pret) job.pret();
+      } else if (job.canvas.isConnected) {
+        const key = job.id + JSON.stringify(cfg(job.id));
+        let img = cache.get(key);
+        if (!img) { const cv = yield* rendre(job.id, 160, 160); img = document.createElement('canvas'); img.width = 160; img.height = 160; img.getContext('2d').drawImage(cv, 0, 0); cache.set(key, img); }
+        job.canvas.getContext('2d').drawImage(img, 0, 0, job.canvas.width, job.canvas.height);
+      }
+    }
+    const pret = () => moteur() && E.compile();
     function suivant() {
       if (occupe || anime || suspendu || !file.length) return;
       occupe = true;
-      requestAnimationFrame(() => {
-        const job = file.shift();
-        try {
-          if (job.cle) {          // une vignette demandée par le compositeur (réglages propres à l'élément)
-            if (!cache.has(job.cle)) { const cv = rendre(job.id, 96, 96, null, job.reg); const img = document.createElement('canvas'); img.width = 96; img.height = 96; img.getContext('2d').drawImage(cv, 0, 0, 96, 96); cache.set(job.cle, img); }
-            attente.delete(job.cle); if (job.pret) job.pret();
-          } else if (job.canvas.isConnected) {
-            const key = job.id + JSON.stringify(cfg(job.id));
-            let img = cache.get(key);
-            if (!img) { const cv = rendre(job.id, 160, 160); img = document.createElement('canvas'); img.width = 160; img.height = 160; img.getContext('2d').drawImage(cv, 0, 0); cache.set(key, img); }
-            job.canvas.getContext('2d').drawImage(img, 0, 0, job.canvas.width, job.canvas.height);
-          }
-        } catch (e) { console.warn('vignette', job.id, e && e.message); }
-        occupe = false; suivant();
-      });
+      // pas avant que la scène elle-même soit prête
+      if (!E && !(M.compile() && performance.now() > 2500)) { setTimeout(() => { occupe = false; suivant(); }, 200); return; }
+      let job = null, travail = null;
+      const tour = () => {
+        if (anime || suspendu) { if (job) file.unshift(job); occupe = false; return; }     // l'aperçu prend le moteur : on reprendra
+        if (!pret()) { if (rate) { occupe = false; return; } setTimeout(tour, 50); return; }
+        if (!job) { job = file.shift(); if (!job) { occupe = false; return; } travail = faire(job); }
+        let fait = true;
+        try { fait = travail.next().done; } catch (e) { console.warn('vignette', job.id, e && e.message); }
+        if (fait) { occupe = false; suivant(); } else requestAnimationFrame(tour);
+      };
+      requestAnimationFrame(tour);
     }
     return {
-      ok: !!E,
       demander(id, canvas) {
-        if (!E) { dessinerSymbole(canvas, id); return; }
+        if (rate || M.etat().mode !== 'gl') { dessinerSymbole(canvas, id); return; }
         const key = id + JSON.stringify(cfg(id)), img = cache.get(key);
         if (img) { canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height); return; }
         dessinerSymbole(canvas, id);
@@ -112,7 +130,7 @@
       vider() { for (let i = file.length - 1; i >= 0; i--) if (!file[i].cle) file.splice(i, 1); },
       // la vignette d'une pièce avec des réglages donnés (couleurs, calibre) : prête, ou demandée (pret() à la fin)
       obtenir(id, reg, pret) {
-        if (!E) return null;
+        if (rate || M.etat().mode !== 'gl') return null;
         const cle = 'c:' + (typeof id === 'string' ? id : JSON.stringify(id)) + JSON.stringify(reg || {}), img = cache.get(cle);
         if (img) return img;
         if (!attente.has(cle)) { attente.add(cle); file.push({ id, reg: reg || {}, cle, pret }); suivant(); }
@@ -122,12 +140,13 @@
       oublier(id) { for (const k of [...cache.keys()]) if (k.startsWith(id + '{')) cache.delete(k); },
       // l'aperçu animé de la fiche : la pièce tirée en boucle dans un canevas
       animer(id, canvas) {
-        this.arreter(); if (!E) { dessinerSymbole(canvas, id); return; }
+        this.arreter(); if (M.etat().mode !== 'gl' || !moteur()) { dessinerSymbole(canvas, id); return; }
         const w = canvas.width, h = canvas.height;
         const a = { id, canvas, t: 0, fin: 0, actif: true };
         anime = a;
         const tour = () => {
           if (!a.actif || !canvas.isConnected) { if (anime === a) anime = null; suivant(); return; }
+          if (!E.compile()) { requestAnimationFrame(tour); return; }
           if (a.t >= a.fin) {
             const desc = MAG.PAR_ID[id], c = cfg(id), p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
             if (E.taille2 !== w + 'x' + h) { E.taille(w, h); E.taille2 = w + 'x' + h; }

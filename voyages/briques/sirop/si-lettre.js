@@ -332,6 +332,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
         const L2 = e.cuves || (e.journal ? [e] : null); if (L2) cuves.forEach((c, i) => { const x = L2[Math.min(i, L2.length - 1)]; c.K.restaurer(x); c.cible = c.m.phi; c.elan = 0; c.moment = x.moment || null; }); ecart0 = ''; cadrer();
       },
       champ: (o) => cuves[duo ? actif : 0].K.champ(o && o.largeur, cuves[duo ? actif : 0].vPhi, tp),
+      champDiffere: (o) => cuves[duo ? actif : 0].K.champDiffere(o && o.largeur, cuves[duo ? actif : 0].vPhi, tp),
       jouer(a) {
         touche = true; const p = () => { const X = a.x * 2 - 1, Y = 1 - a.y * 2, r = Math.hypot(X, Y) || 1, q = borne(r, 0.45, 0.95) / r; return [X * q, Y * q]; };
         if (a.type === 'tourner') { auto = { phase: 'tourner', t: 0, de: cuves.map((c) => c.m.phi), d: cuves.map(() => -a.tours * TAU), duree: a.duree || 8 }; }

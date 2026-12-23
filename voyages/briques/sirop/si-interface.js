@@ -208,7 +208,7 @@
       if (!v || !v.inst.champ) return null;
       let t = 0;
       return {
-        banc: id, titre: () => (v.inst.titre ? v.inst.titre() : NOMS[id][0]), champ: (o) => v.inst.champ(o), etat: () => v.inst.etat(),
+        banc: id, titre: () => (v.inst.titre ? v.inst.titre() : NOMS[id][0]), champ: (o) => v.inst.champ(o), champDiffere: v.inst.champDiffere ? (o) => v.inst.champDiffere(o) : null, etat: () => v.inst.etat(),
         vivre(dt) { t += dt; if (v.inst.vivre) v.inst.vivre(dt); else { v.inst.actif(true); v.inst.image(performance.now() / 1000 + t * 1e-3, dt); } },
         /* les réglages en clair, pour la légende du livre */
         resume: () => v.inst.reglages().filter((r) => r.type === 'curseur' || (r.type === 'choix' && r.cle !== 'encre' && r.cle !== 'regard')).slice(0, 5)

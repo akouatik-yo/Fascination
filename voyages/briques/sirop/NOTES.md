@@ -41,3 +41,5 @@ quand la manivelle s'arrête, elle respire et la caméra s'approche : aucun plan
 « Écris un mot dans le sirop, tourne la manivelle jusqu'à ne plus rien lire, puis reviens en arrière : il est toujours là.
 À côté, des cuves où un galet, deux courants ou une seule goutte dessinent tout seuls. Quand une volute te plaît, pose une feuille
 dessus et garde-la dans ton petit livre. »
+
+Ouverture (essais téléphone) : la presse (vue de la cuve) et le repère de la cuve relisent la carte sans attendre (`SI.noyau.differe`, `K.champDiffere`). Les cuves du solveur (`si-fluide-cuve`) gardent la relecture directe.

@@ -90,6 +90,32 @@
     }
     return C;
   };
+  /* relecture sans attente : les pixels partent dans un tampon de la carte, une clôture dit quand ils sont là.
+     lire(fb, l, h, flottant, attache) rend le tableau (vide pour l'instant) ; pret() dit vrai quand tous sont remplis. */
+  N.differe = function (gl) {
+    const lots = []; let clot = null, fini = false;
+    const remplir = () => {
+      for (const [b, out] of lots) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out); gl.deleteBuffer(b); }
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); if (clot) gl.deleteSync(clot); lots.length = 0; fini = true;
+    };
+    return {
+      maintenant() { if (!fini) remplir(); },       // tout de suite, quitte à attendre la carte
+      lire(fb, l, h, flottant, attache) {
+        const out = new (flottant ? Float32Array : Uint8Array)(l * h * 4), b = gl.createBuffer();
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, out.byteLength, gl.STREAM_READ);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.readBuffer(gl.COLOR_ATTACHMENT0 + (attache || 0));
+        gl.readPixels(0, 0, l, h, gl.RGBA, flottant ? gl.FLOAT : gl.UNSIGNED_BYTE, 0);
+        gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        lots.push([b, out]); return out;
+      },
+      pret() {
+        if (fini) return true;
+        if (!clot) { clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return false; }
+        if (!gl.isContextLost() && gl.getSyncParameter(clot, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+        remplir(); return true;
+      }
+    };
+  };
   N.toile = function (hote, o) {
     o = o || {};
     const canvas = hote.toilePrete || document.createElement('canvas');   // déjà là, ses programmes compilés d'avance

@@ -3,7 +3,7 @@
    Les textes pédagogiques sont dans fo-fiches.js (coquille). Ordres de grandeur : AntWiki, Hölldobler et Wilson
    (The Ants, 1990), Seifert (The Ants of Central and North Europe, 2018).
    Dépend de : fo-outils.js. */
-(function (FOU) {
+(function fabrique(FOU) {
   'use strict';
 
   // forme : famille de silhouette pour fo-sprites.js
@@ -168,4 +168,5 @@
   FOU.VISITEURS = VISITEURS;
   FOU.ROLES = ROLES;
   FOU.ETATS = ETATS;
+  (FOU.fabriques || (FOU.fabriques = {})).especes = fabrique;
 })(window.FOU = window.FOU || {});

@@ -37,6 +37,46 @@
     noir: { nom: 'Noir', sous: '', photo: false, noir: true, zLoin: 400, zDevant: 0, amb: [0, 0, 0] },
   };
 
+  // Le bruit ne dépend de rien : calculé une seule fois pour tous les moteurs (la scène et les vignettes), les gradients de chaque
+  // grille rangés d'avance (mêmes nombres qu'en les recalculant à chaque point, cent fois moins de sinus).
+  const BRUITS = {};
+  function donneesBruit(N) {
+    if (BRUITS[N]) return BRUITS[N];
+    const f1 = new Float32Array(N * N), f2 = new Float32Array(N * N), s1 = new Float64Array(N * N), s2 = new Float64Array(N * N);
+    let amp = 0.5;
+    for (let o = 0; o < 5; o++) {
+      const per = 4 << o, k = per / N;
+      for (let c = 0; c < 2; c++) {
+        const sd = c ? 5 + o : 0, somme = c ? s2 : s1, G = new Float64Array(per * per * 2);
+        for (let y = 0; y < per; y++) for (let x = 0; x < per; x++) {
+          const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453, a = (h - Math.floor(h)) * Math.PI * 2;
+          G[(y * per + x) * 2] = Math.cos(a); G[(y * per + x) * 2 + 1] = Math.sin(a);
+        }
+        for (let j = 0; j < N; j++) {
+          const y = j * k, iy = Math.floor(y), fy = y - iy, v = fy * fy * (3 - 2 * fy);
+          const l0 = ((iy + sd * 31) % per) * per * 2, l1 = ((iy + 1 + sd * 31) % per) * per * 2;
+          for (let i = 0; i < N; i++) {
+            const x = i * k, ix = Math.floor(x), fx = x - ix, u = fx * fx * (3 - 2 * fx);
+            const c0 = ((ix + sd * 17) % per) * 2, c1 = ((ix + 1 + sd * 17) % per) * 2;
+            const g00 = G[l0 + c0] * fx + G[l0 + c0 + 1] * fy, g10 = G[l0 + c1] * (fx - 1) + G[l0 + c1 + 1] * fy;
+            const g01 = G[l1 + c0] * fx + G[l1 + c0 + 1] * (fy - 1), g11 = G[l1 + c1] * (fx - 1) + G[l1 + c1 + 1] * (fy - 1);
+            somme[j * N + i] += amp * ((g00 * (1 - u) + g10 * u) * (1 - v) + (g01 * (1 - u) + g11 * u) * v);
+          }
+        }
+      }
+      amp *= 0.5;
+    }
+    f1.set(s1); f2.set(s2);
+    const d = new Uint8Array(N * N * 4);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i, v = f1[k];
+      const dx = f1[j * N + ((i + 1) % N)] - f1[j * N + ((i - 1 + N) % N)], dy = f1[((j + 1) % N) * N + i] - f1[((j - 1 + N) % N) * N + i];
+      d[k * 4] = Math.max(0, Math.min(255, (v * 0.9 + 0.5) * 255)); d[k * 4 + 1] = Math.max(0, Math.min(255, (dx * 6 + 0.5) * 255));
+      d[k * 4 + 2] = Math.max(0, Math.min(255, (dy * 6 + 0.5) * 255)); d[k * 4 + 3] = Math.max(0, Math.min(255, (f2[k] * 0.9 + 0.5) * 255));
+    }
+    return (BRUITS[N] = d);
+  }
+
   function creer(hote, reglages) {
     reglages = Object.assign({ decor: 'etang', halo: 1, fumee: 1, trainee: 1, qualite: 'normale', pause: false, spectacle: true, vitesse: 1, camera: null }, reglages || {});
     const C = window.ARTIFICE_COULEURS, PZ = PIECES();
@@ -69,12 +109,17 @@
     // ───── les images (photo et masques), embarquées en base64 ─────
     const IMG = { photo: null, masq: null, pret: false };
     (function charger() {
-      const src = window.ARTIFICE_IMAGES || {};
+      const src = reglages.differe ? {} : window.ARTIFICE_IMAGES || {};     // les vignettes (fond noir) n'ont besoin d'aucune photo
       let n = 0;
       const fini = () => { if (++n === 5) { IMG.pret = true; texs = null; } };
-      for (const k of ['photo', 'masq', 'photoBaie', 'masqBaie', 'sable']) {
+      // Décodées d'avance, hors du fil principal, avec les réglages de la carte (ni alpha multiplié ni conversion) : sinon l'envoi
+      // de la texture les redécode sur place. L'image reste là pour ses dimensions, et en repli.
+      const decoder = (k) => { fetch(src[k]).then((r) => r.blob()).then((o) => createImageBitmap(o, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((b) => { IMG.bm[k] = b; fini(); }, fini); };
+      IMG.bm = {};
+      if (reglages.differe) IMG.pret = true;
+      else for (const k of ['photo', 'masq', 'photoBaie', 'masqBaie', 'sable']) {
         if (!src[k]) { fini(); continue; }
-        const im = new Image(); im.onload = fini; im.onerror = () => { console.warn('artifice : image illisible', k); fini(); }; im.src = src[k]; IMG[k] = im;
+        const im = new Image(); im.onload = () => (gl ? decoder(k) : fini()); im.onerror = () => { console.warn('artifice : image illisible', k); fini(); }; im.src = src[k]; IMG[k] = im;
       }
     })();
 
@@ -105,7 +150,7 @@
       const tour = ++tourGL, lances = Object.entries(liste).map(([k, [vs, fs]]) => [k, lancer(vs, fs)]);
       pretGL = false;
       const finir = () => { for (const [k, e] of lances) P[k] = conclure(e); pretGL = true; };
-      if (reglages.manuel || reglages.capture) return finir();          // vignettes et bancs : ils dessinent tout de suite
+      if ((reglages.manuel || reglages.capture) && !reglages.differe) return finir();          // vignettes et bancs : ils dessinent tout de suite
       const clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl.flush();
       const attendre = () => {
         if (tour !== tourGL || fini || gl.isContextLost()) return;
@@ -117,26 +162,7 @@
     }
     // texture de bruit périodique : r = fbm, g/b = pente (∂x, ∂y), a = un second fbm
     function bruit(N) {
-      const grad = (ix, iy, per) => { const h = Math.sin(((ix % per + per) % per) * 127.1 + ((iy % per + per) % per) * 311.7) * 43758.5453; const a = (h - Math.floor(h)) * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; };
-      const perlin = (x, y, per, sd) => {
-        const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-        const d = (gx, gy) => { const g = grad(ix + gx + sd * 17, iy + gy + sd * 31, per); return g[0] * (fx - gx) + g[1] * (fy - gy); };
-        const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-        return (d(0, 0) * (1 - u) + d(1, 0) * u) * (1 - v) + (d(0, 1) * (1 - u) + d(1, 1) * u) * v;
-      };
-      const f1 = new Float32Array(N * N), f2 = new Float32Array(N * N);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        let s = 0, s2 = 0, a = 0.5;
-        for (let o = 0; o < 5; o++) { const per = 4 << o, k = per / N; s += a * perlin(i * k, j * k, per, 0); s2 += a * perlin(i * k, j * k, per, 5 + o); a *= 0.5; }
-        f1[j * N + i] = s; f2[j * N + i] = s2;
-      }
-      const d = new Uint8Array(N * N * 4);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const k = j * N + i, v = f1[k];
-        const dx = f1[j * N + ((i + 1) % N)] - f1[j * N + ((i - 1 + N) % N)], dy = f1[((j + 1) % N) * N + i] - f1[((j - 1 + N) % N) * N + i];
-        d[k * 4] = Math.max(0, Math.min(255, (v * 0.9 + 0.5) * 255)); d[k * 4 + 1] = Math.max(0, Math.min(255, (dx * 6 + 0.5) * 255));
-        d[k * 4 + 2] = Math.max(0, Math.min(255, (dy * 6 + 0.5) * 255)); d[k * 4 + 3] = Math.max(0, Math.min(255, (f2[k] * 0.9 + 0.5) * 255));
-      }
+      const d = donneesBruit(N);
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -144,11 +170,12 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
       return t;
     }
+    const bitmap = (im) => { for (const k in IMG.bm) if (IMG[k] === im) return IMG.bm[k]; return im; };
     function texImage(im, mip, repete) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap(im));
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
       if (mip) gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -777,6 +804,7 @@
         return { base: b, eclat: e, rayon: ray, q, aerien: aer };
       },
       pret: () => IMG.pret,
+      compile: () => mode !== 'gl' || pretGL,
       // mode manuel (vignettes) : avancer et dessiner une image
       pas(dt) { etape(dt, dt); },
       avancer(dt) { tCour += dt; sim.maj(dt); },

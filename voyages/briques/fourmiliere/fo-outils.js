@@ -141,7 +141,7 @@
    One Euro (Casiez, Roussel, Vogel 2012 ; réécrit), anneau borné, grille de phéromones à tuiles actives,
    émetteur d'évènements, lecture des images.
    Licences : mulberry32 (bryc, domaine public) ; One Euro Filter (BSD-3-Clause, Inria) réécrit. */
-(function (FOU) {
+(function fabrique(FOU) {
   'use strict';
 
   const TAU = Math.PI * 2;
@@ -313,4 +313,5 @@
     TAU, clamp, lerp, lisse, angleDiff, mulberry32, hash2, bruit2, fbm2, OneEuro, Anneau, Grille, TUILE,
     Emetteur, images, srcValide, chargerImage, hex
   };
+  (FOU.fabriques || (FOU.fabriques = {})).outils = fabrique;
 })(window.FOU = window.FOU || {});

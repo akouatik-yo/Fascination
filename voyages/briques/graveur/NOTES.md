@@ -34,3 +34,5 @@ Le bal en entier en horloge accélérée (deux images à 30 s d'écart par acte,
 - Le bal n'a pas été regardé en temps réel.
 - Sur les vues « feuille » éloignées, un trait fin et isolé reste plus pâle que de près (encrage de l'ivoire renforcé : 0,82 → 1,75).
 - La boutique n'a pas d'entrée pour ce module (texte proposé dans `A-AJOUTER.md`).
+
+Ouverture (essais téléphone) : photos de matières décodées hors du fil, une couche envoyée par image ; en attendant, aplat de la teinte peint par la carte.

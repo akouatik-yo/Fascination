@@ -56,12 +56,17 @@
         var t = TEMPS.filter(function (x) { return x.id === etat.T; })[0].T;
         S.cond = { eau: etat.eau, T: t, lumiere: etat.lumiere, couvert: etat.couvert }; rendu.cond = (etat.couvert && etat.eau === 'humide') ? 0.8 : (etat.couvert ? 0.35 : 0); etat.sale = true;
       }
+      // on ne dessine qu'avec la photo du support et les textures en place : la toile reste telle quelle le temps de quelques images
+      var attendSup = null, attendTex = false;
+      function poserSupport() {
+        var s = sup; attendSup = s;
+        CU.img(s.photo).then(function (im) { if (morte || sup !== s) return; attendSup = null; rendu.fournirSupport(im, s); etat.sale = true; });
+      }
       function nouvelle(preset) {
         sup = CUM_SUPPORTS.par[etat.supId]; etat.graine = (Math.random() * 1e9) | 0; etat.sel = null; rendu.sel = [-1, -1];
         S = CUM_SIM.creer({ N: N, support: sup, graine: etat.graine }); S.inoculum(preset ? 7 : 3 + ((Math.random() * 3) | 0), !!preset); appliquer();
         r.tH = 0; r._snaps = []; r._vmax = 0; r._dette = 0; r.surInstantane(handlers);
-        CU.img(sup.photo).then(function (im) { if (morte) return; rendu.fournirSupport(im, sup); etat.sale = true; });
-        rendu.fournirSupport(null, sup); majSup(); majNote(); V.cx = 0.5; V.cy = 0.5; V.demi = 0.5; cible = null; etat.sale = true; fermerCarte();
+        poserSupport(); majSup(); majNote(); V.cx = 0.5; V.cy = 0.5; V.demi = 0.5; cible = null; etat.sale = true; fermerCarte();
         ctx.titre('Moisissures', sup.nom);
       }
       var handlers = { prendre: function () { return S.instantane(); }, restaurer: function (o) { S.restaurer(o); etat.sale = true; } };
@@ -84,6 +89,7 @@
         dessiner();
       });
       function dessiner(force) {
+        if (attendSup || attendTex) return;
         if (!rendu) return; var w = vue.clientWidth, h = vue.clientHeight; rendu.dimensionner(w, h, etat.q);
         if (S.sale) { S.emballer(); rendu.majSim(S); }
         rendu.dry = clamp((1 - S.eau) * Math.min(1, r.tH / 120), 0, 1); rendu.lite = etat.q < 0.7 ? 1 : 0; rendu.vue.cx = V.cx; rendu.vue.cy = V.cy; rendu.vue.demi = V.demi; rendu.dessiner(performance.now(), sup); etat.sale = false;
@@ -148,14 +154,19 @@
         var c = cv.getContext ? ctx.gl(cv) : null; if (!c) { ctx.toast('Ton appareil ne sait pas afficher cette scène.', 6000); return; }
         gl = c; if (!garde && window.SOCLE && SOCLE.gardeGL) garde = SOCLE.gardeGL(cv, { perdu: function () { etat.sale = false; }, restaure: function () { if (!morte) demarrerRendu(true); } });
         try { rendu = CUR_RENDU.creer(cv, gl, N); } catch (e) { ctx.toast('Le rendu n\'a pas démarré : ' + e.message, 8000); if (window.console) console.error(e); return; }
-        // textures macro : images si présentes, sinon procédurales
-        var jobs = []; ESP.forEach(function (e, k) { [0, 1].forEach(function (t) { var nom = 'images/moisi/' + e.tex[t] + '.webp'; rendu.couche(k * 2 + t, rendu.procedurale(e.couleurs[t === 0 ? 0 : 1], 'poudre', k * 2 + t + 1)); jobs.push(CU.img(nom).then(function (im) { if (im && !morte) rendu.couche(k * 2 + t, im); })); }); });
-        rendu.couche(rendu.indices.duvet, rendu.procedurale('#ffffff', 'duvet', 77)); rendu.couche(rendu.indices.gouttes, rendu.procedurale('#808080', 'gouttes', 5));
-        jobs.push(CU.img('images/moisi/tx-duvet.webp').then(function (im) { if (im && !morte) rendu.couche(rendu.indices.duvet, im); }));
-        if (garder && S) { rendu.sel = [-1, -1]; etat.sel = null; rendu.fournirSupport(null, sup); CU.img(sup.photo).then(function (im) { if (morte) return; rendu.fournirSupport(im, sup); etat.sale = true; }); S.sale = true; appliquer(); }
+        // textures macro : les images (les procédurales ne sont calculées que si l'une manque), une couche par image affichée
+        var file = Promise.resolve(); attendTex = true;
+        var poser = function (i, nom, couleur, genre, graine) {
+          var p = CU.img(nom);
+          file = file.then(function () { return p; }).then(function (im) { return new Promise(function (ok) { requestAnimationFrame(function () { if (!morte) rendu.couche(i, im || rendu.procedurale(couleur, genre, graine)); ok(); }); }); });
+        };
+        ESP.forEach(function (e, k) { [0, 1].forEach(function (t) { poser(k * 2 + t, 'images/moisi/' + e.tex[t] + '.webp', e.couleurs[t === 0 ? 0 : 1], 'poudre', k * 2 + t + 1); }); });
+        poser(rendu.indices.duvet, 'images/moisi/tx-duvet.webp', '#ffffff', 'duvet', 77);
+        var plat = document.createElement('canvas'); plat.width = plat.height = 4; var gp = plat.getContext('2d'); gp.fillStyle = '#808080'; gp.fillRect(0, 0, 4, 4); rendu.couche(rendu.indices.gouttes, plat);
+        if (garder && S) { rendu.sel = [-1, -1]; etat.sel = null; poserSupport(); S.sale = true; appliquer(); }
         else nouvelle();
-        rendu.finirTextures(); etat.sale = true;
-        Promise.all(jobs).then(function () { if (morte) return; rendu.finirTextures(); etat.sale = true; });
+        etat.sale = true;
+        file.then(function () { if (morte) return; rendu.finirTextures(); attendTex = false; etat.sale = true; });
       }
       r.surChangeVitesse(function (v) { ctx.son.nappe(v.hParS > 0, { grave: clamp(v.hParS / 40, 0, 1) * 0.8, niveau: 0.045 }); });
       demarrerRendu(); choisirEsp(null);

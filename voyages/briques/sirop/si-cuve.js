@@ -56,12 +56,20 @@
 
     /* ── le motif est-il revenu ? on compare la matière à ce qu'elle était, au même angle, après le dernier geste ── */
     const F = 96;
-    const prise = () => { const x = K.grille(F), p = m.aPermanganate(), t = new Float32Array(F * F * 5); for (let i = 0; i < F * F; i++) { for (let k = 0; k < 4; k++) t[i * 5 + k] = x[0][i * 4 + k]; if (p) t[i * 5 + 4] = x[1][i * 4]; } return t; };
-    K.repere = () => { reperes = reperes.filter((r) => Math.abs(r.phi - m.phi) > 0.15); if (m.compte().encre) reperes.push({ phi: m.phi, t: prise(), loin: false }); while (reperes.length > 3) reperes.shift(); };
+    const serre = (x0, x1) => { const t = new Float32Array(F * F * 5); for (let i = 0; i < F * F; i++) { for (let k = 0; k < 4; k++) t[i * 5 + k] = x0[i * 4 + k]; if (x1) t[i * 5 + 4] = x1[i * 4]; } return t; };
+    const prise = () => { const [x0, x1] = K.grille(F); return serre(x0, x1); };
+    /* le repère se relit sans attendre la carte : il n'a d'usage qu'après un grand tour, bien plus tard */
+    const priseApres = (r) => {
+      const p = peindre(F), d = SI.noyau.differe(C.gl), x0 = d.lire(cg.a.f, F, F, true), x1 = p ? d.lire(cg.b.f, F, F, true) : null;
+      const guet = () => { if (C.gl.isContextLost()) return; if (d.pret()) r.t = serre(x0, x1); else setTimeout(guet, 16); };
+      r.attendre = () => { d.maintenant(); r.t = serre(x0, x1); };
+      setTimeout(guet, 16);
+    };
+    K.repere = () => { reperes = reperes.filter((r) => Math.abs(r.phi - m.phi) > 0.15); if (m.compte().encre) { const r = { phi: m.phi, t: null, loin: false }; reperes.push(r); priseApres(r); } while (reperes.length > 3) reperes.shift(); };
     /* à appeler à chaque image ; rend null, ou la qualité 0..1 du motif qui vient de revenir */
     K.revenu = () => {
       let q = null;
-      for (const r of reperes) { const d = Math.abs(m.phi - r.phi); if (d > 1.2) r.loin = true; else if (r.loin && d < 0.012) { r.loin = false; q = ressemblance(r.t, prise()); } }
+      for (const r of reperes) { const d = Math.abs(m.phi - r.phi); if (d > 1.2) r.loin = true; else if (r.loin && d < 0.012) { if (!r.t) r.attendre(); r.loin = false; q = ressemblance(r.t, prise()); } }
       return q;
     };
     function ressemblance(a, b) { let n = 0, s = 0; for (let i = 0; i < a.length; i++) { n += Math.abs(a[i] - b[i]); s += a[i] + b[i]; } return s > 0 ? 1 - n / s : 0; }
@@ -69,12 +77,15 @@
 
     /* ── lectures ── */
     let cg = null;
-    K.grille = (l) => {          // concentrations sur le carré [-1, 1]², ligne 0 en bas
+    const peindre = (l) => {
       if (!cg || cg.l !== l) { if (cg) { C.liberer(cg.a); C.liberer(cg.b); } cg = { l, a: C.cible(l, l, {}), b: C.cible(l, l, {}) }; }
-      const p = m.aPermanganate(); m.voir([cg.a, p ? cg.b : null], new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])); return [C.lire(cg.a), p ? C.lire(cg.b) : null];
+      const p = m.aPermanganate(); m.voir([cg.a, p ? cg.b : null], new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])); return p;
     };
-    K.champ = (demande, vPhi, temps) => {
-      const l = Math.min(1024, demande || 512), [x, y] = K.grille(l), R1 = SI.taylor.R1, A = -(R1 * R1) / (1 - R1 * R1);
+    K.grille = (l) => {          // concentrations sur le carré [-1, 1]², ligne 0 en bas
+      const p = peindre(l); return [C.lire(cg.a), p ? C.lire(cg.b) : null];
+    };
+    const champDe = (l, x, y, vPhi, temps) => {
+      const R1 = SI.taylor.R1, A = -(R1 * R1) / (1 - R1 * R1);
       const c = new Float32Array(l * l * 5), vit = new Float32Array(l * l * 2), vort = new Float32Array(l * l), solide = new Uint8Array(l * l);
       for (let j = 0; j < l; j++) for (let i = 0; i < l; i++) {
         const q = j * l + i, s = ((l - 1 - j) * l + i) * 4, X = (i + 0.5) / l * 2 - 1, Y = 1 - (j + 0.5) / l * 2, r = Math.hypot(X, Y);
@@ -82,6 +93,13 @@
         if (r < R1 || r > 1) solide[q] = 1; else { const w = vPhi * SI.taylor.w(r); vit[q * 2] = -w * Y * l / 2; vit[q * 2 + 1] = -w * X * l / 2; vort[q] = 2 * A * vPhi; }
       }
       return { l, h: l, c, vit, vort, solide, forme: 'couronne', r1: R1, temps: temps || 0 };
+    };
+    K.champ = (demande, vPhi, temps) => { const l = Math.min(1024, demande || 512), [x, y] = K.grille(l); return champDe(l, x, y, vPhi, temps); };
+    /* la même lecture sans attendre la carte : rend une fonction qui donne le champ quand il est arrivé, null avant */
+    K.champDiffere = (demande, vPhi, temps) => {
+      const l = Math.min(1024, demande || 512), p = peindre(l), d = SI.noyau.differe(C.gl);
+      const x = d.lire(cg.a.f, l, l, true), y = p ? d.lire(cg.b.f, l, l, true) : null;
+      return Object.assign(() => (d.pret() ? champDe(l, x, y, vPhi, temps) : null), { l, h: l });
     };
 
     /* ── état ── la diffusion pas encore cuite est ajoutée au journal enregistré ── */

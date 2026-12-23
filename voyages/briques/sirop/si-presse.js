@@ -127,12 +127,15 @@
       return o;
     }
     const src = () => source || essai || (essai = SI.essai.creer(C));
+    /* la vue de la cuve, lue sans attendre la carte quand la cuve le permet ; la mise en page n'a besoin que de ses proportions */
+    let attente = null, neuve = false;
+    function cadrer(r) { if (Math.abs(r - ratio) > .01 || !D) { ratio = r; D = null; dimensions(); } }
     function rafraichir(largeur) {
-      const ch = src().champ({ largeur, quoi: ['encre'] });
-      const r = ch.l / ch.h;
-      if (Math.abs(r - ratio) > .01 || !D) { ratio = r; D = null; dimensions(); }
-      envoyer('vue', ch);
+      const s = src();
+      attente = s.champDiffere ? s.champDiffere({ largeur, quoi: ['encre'] }) : null;
+      if (attente) cadrer(attente.l / attente.h); else montrer(s.champ({ largeur, quoi: ['encre'] }));
     }
+    function montrer(ch) { cadrer(ch.l / ch.h); envoyer('vue', ch); neuve = true; }
 
     /* ───── la prise : ce que la feuille a bu ───── */
     function prendre() {
@@ -502,8 +505,8 @@
       const vue = champTex.vue, A = [], E = [];
       N.ENCRES.forEach((e) => { A.push(...e.A); E.push(...e.E); });
       const vierge = technique === 'passages' && phase !== 'feuille' ? 1 : 0;
-      C.utiliser(P.cuve, Object.assign({ uC0: vue.c0, uC1: vue.c1, uTrace: trace || vue.v, uVierge: vierge, uRot: rot ? 1 : 0, uDim: [D.TW, D.TH], uTexel: [1 / vue.l, 1 / vue.h], uA: A, uE: E, uT: tps }, commun));
-      dessinerMaille(maille.cuve);
+      if (neuve) C.utiliser(P.cuve, Object.assign({ uC0: vue.c0, uC1: vue.c1, uTrace: trace || vue.v, uVierge: vierge, uRot: rot ? 1 : 0, uDim: [D.TW, D.TH], uTexel: [1 / vue.l, 1 / vue.h], uA: A, uE: E, uT: tps }, commun));
+      if (neuve) dessinerMaille(maille.cuve);
       C.utiliser(P.verre, commun); C.melange('alpha'); gl.depthMask(false); dessinerMaille(maille.verre); gl.depthMask(true); C.melange(null);
       /* la cuve s'éloigne dans l'ombre quand la feuille vient à l'œil */
       if (avecFeuille) {
@@ -542,7 +545,8 @@
       if (phase === 'cuve') {
         if (!enPause) s.vivre(dt);
         vueQuand -= reel;
-        if (vueQuand <= 0 && !enPause) {
+        if (attente) { const ch = attente(); if (ch) { attente = null; const d1 = performance.now(); montrer(ch); vueQuand = Math.min(.8, (performance.now() - d1) / 1000 * 5); } }
+        else if (vueQuand <= 0 && !enPause) {
           const d0 = performance.now();
           rafraichir(ctx.qualite.niveau === 'eco' ? 320 : 480);
           vueQuand = Math.min(.8, (performance.now() - d0) / 1000 * 5);
@@ -567,15 +571,15 @@
     fabriquer();
     if (window.SOCLE && window.SOCLE.gardeGL) garde = window.SOCLE.gardeGL(t.canvas, {
       perdu() { actif = false; },
-      restaure() { champTex = { vue: null, prise: null }; maille = {}; page = trace = legende = essai = null; prise = null; D = null; C = N.vgl(gl); fabriquer(); phase = 'cuve'; pli = vol = poseK = 0; rafraichir(400); commandes(); actif = true; }
+      restaure() { attente = null; neuve = false; champTex = { vue: null, prise: null }; maille = {}; page = trace = legende = essai = null; prise = null; D = null; C = N.vgl(gl); fabriquer(); phase = 'cuve'; pli = vol = poseK = 0; rafraichir(400); commandes(); actif = true; }
     });
     const inst = {
-      poser(s) { source = s || null; technique = technique || 'monotype'; loupe = null; if (trace) { C.liberer(trace); trace = null; } D = null; avant = 0; revenir(); rafraichir(480); },
+      poser(s) { source = s || null; technique = technique || 'monotype'; loupe = null; if (trace) { C.liberer(trace); trace = null; } D = null; avant = 0; neuve = false; revenir(); rafraichir(480); },
       taille(l, h, dpr) {
         L = Math.max(1, l); H = Math.max(1, h);
         K = t.tailler(L, H, dpr, ctx.qualite.echelle).k;
         const ancien = rot; D = null;
-        if (!champTex.vue) rafraichir(400); else dimensions();
+        if (source && !neuve && !attente) rafraichir(400); else dimensions();      // sans source, la première image la demandera
         if (rot !== ancien) loupe = null;
         hote.classList.toggle('si-presse-large', L > H * 1.25);
         const b = ctx.marges().bas; pan.style.bottom = (L > H * 1.25 ? b : b + 2) + 'px'; dit.style.top = ctx.marges().haut + 'px';

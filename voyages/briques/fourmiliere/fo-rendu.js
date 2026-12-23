@@ -437,6 +437,21 @@ void main(){
     function lot(cle) { let l = lots.get(cle); if (!l) { l = new GLU.Instances(gl, 16, [4, 4, 4, 4], 256); lots.set(cle, l); } return l; }
     R.lot = lot; R.lots = lots;
 
+    // Les photos sont décodées hors du fil principal, puis envoyées à la carte une par image ; tant que les premières manquent,
+    // la scène reste noire (plutôt que des formes d'attente qui changent sous les yeux).
+    let attendues = 0;
+    const envois = [];
+    function envoyerEnAttente() { const f = envois.shift(); if (f) { attendues--; f(); } if (envois.length) requestAnimationFrame(envoyerEnAttente); }
+    function photo(src, premult, f) {
+      attendues++;
+      const file = (img) => { envois.push(() => { if (!detruit && img) f(img); }); if (envois.length === 1) requestAnimationFrame(envoyerEnAttente); };
+      let b = null;
+      try { const t = atob(src.slice(src.indexOf(',') + 1)), o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); b = new Blob([o], { type: 'image/webp' }); } catch (e) { b = null; }
+      if (b && /^data:/.test(src)) createImageBitmap(b, { premultiplyAlpha: premult ? 'premultiply' : 'none' }).then(file, () => O.chargerImage(src, file));
+      else O.chargerImage(src, file);
+    }
+    const uni = (c) => GLU.texture(gl, 1, 1, { donnees: new Uint8Array(c), repete: true });
+
     // planches : texture + rectangles (uv) + taille réelle
     function planche(id) {
       if (planches[id]) return planches[id];
@@ -450,9 +465,7 @@ void main(){
         p.pret = true; p.bouchon = true;
       };
       if (!src || !O.srcValide(src.src)) { bouchon(); return p; }
-      bouchon(); // en attendant le décodage
-      O.chargerImage(src.src, (img) => {
-        if (!img) return;
+      photo(src.src, true, (img) => {
         let source = img;
         const maxW = S.qualite >= 2 ? 1536 : 1024;
         if (img.width > maxW) { const cv = document.createElement('canvas'); cv.width = maxW; cv.height = Math.round(img.height * maxW / img.width); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); source = cv; }
@@ -465,17 +478,17 @@ void main(){
           else { const i = k % c, j = (k / c) | 0; rects.push([(i + 0.05) / c, (j + 0.05) / r, 0.9 / c, 0.9 / r, (img.height / r) / (img.width / c)]); }
           mm.push(ob && ob.mm ? ob.mm : 0);
         }
-        if (p.tex) gl.deleteTexture(p.tex);
-        p.tex = t; p.rects = rects; p.mm = mm; p.bouchon = false; decorVersion = -1;
+        p.tex = t; p.rects = rects; p.mm = mm; p.pret = true; p.bouchon = false; decorVersion = -1;
       });
       return p;
     }
     function sol(id) {
       if (sols[id]) return sols[id];
       const IM = O.images(), src = IM && IM.sols && IM.sols[id];
-      const s = { tex: GLU.texture(gl, 0, 0, { source: solBouchon(id), mip: true, repete: true, aniso: true }), bouchon: true };
+      const vraie = src && O.srcValide(src);
+      const s = { tex: vraie ? uni([90, 70, 50, 255]) : GLU.texture(gl, 0, 0, { source: solBouchon(id), mip: true, repete: true, aniso: true }), bouchon: true };
       sols[id] = s;
-      if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; const t = GLU.texture(gl, 0, 0, { source: img, mip: true, repete: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.bouchon = false; });
+      if (vraie) photo(src, false, (img) => { const t = GLU.texture(gl, 0, 0, { source: img, mip: true, repete: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.bouchon = false; });
       return s;
     }
     const decors = {};
@@ -483,7 +496,7 @@ void main(){
       if (decors[id]) return decors[id];
       const d = { tex: texBlanc, ok: false }; decors[id] = d;
       const IM = O.images(), src = IM && IM.decors && IM.decors[id];
-      if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; d.tex = GLU.texture(gl, 0, 0, { source: img, mip: true }); d.ok = true; });
+      if (src && O.srcValide(src)) photo(src, false, (img) => { d.tex = GLU.texture(gl, 0, 0, { source: img, mip: true }); d.ok = true; });
       return d;
     }
     R.planche = planche; R.sol = sol; R.decor = decor;
@@ -504,27 +517,51 @@ void main(){
       }
       return [...set.values()];
     }
+    // La cuisson des atlas (près d'une seconde ici, plusieurs sur une tablette) se fait dans un travailleur : le terrain tourne et
+    // s'affiche pendant ce temps, les fourmis arrivent quand leur atlas est prêt. Sans travailleur, elle se fait sur place.
+    let cuiseur = null, cuiseurMort = false, demandes = 0, detruit = false;
+    const enCuisson = new Map();
+    function lancerCuiseur() {
+      if (cuiseur || cuiseurMort) return cuiseur;
+      try {
+        const F = FOU.fabriques;
+        const code = 'var FOU={};' + [F.outils, F.especes, F.sprites].map((f) => '(' + f.toString() + ')(FOU);').join('\n') +
+          'onmessage=(e)=>{const d=e.data;try{const A=FOU.sprites.cuire(d.liste,d.F,(w,h)=>new OffscreenCanvas(w,h));const al=A.albedo.transferToImageBitmap();' +
+          'postMessage({id:d.id,A:{w:A.w,h:A.h,F:A.F,morphes:A.morphes,albedo:al,normales:A.normales}},[al,A.normales.buffer])}catch(err){postMessage({id:d.id,err:String(err)})}}';
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        cuiseur = new Worker(url);
+        cuiseur.onmessage = (e) => { const q = enCuisson.get(e.data.id); if (!q) return; enCuisson.delete(e.data.id); q.f(e.data.A || FOU.sprites.cuire(q.liste, q.F)); };
+        cuiseur.onerror = (e) => { console.warn('[fourmilière] cuisson sur place', e && e.message); cuiseurMort = true; cuiseur.terminate(); cuiseur = null; const l = [...enCuisson.values()]; enCuisson.clear(); for (const q of l) q.f(FOU.sprites.cuire(q.liste, q.F)); };
+      } catch (e) { cuiseurMort = true; cuiseur = null; }
+      return cuiseur;
+    }
+    function cuireDeCote(liste, F, f) {
+      if (!lancerCuiseur()) { f(FOU.sprites.cuire(liste, F)); return; }
+      const id = ++demandes; enCuisson.set(id, { liste, F, f }); cuiseur.postMessage({ id, liste, F });
+    }
+    const texturesAtlas = (A) => ({ A, tA: GLU.texture(gl, 0, 0, { source: A.albedo, mip: true, premult: true }), tN: GLU.texture(gl, A.w, A.h, { donnees: A.normales, mip: true }) });
+    let cleVoulue = '', macroDemandee = '';
     function cuireAtlas() {
       const liste = morphesScene();
       const cle = liste.map(m => m.espece + m.caste + (m.ailes ? 'a' : '')).join('|');
-      if (atlas && atlas.cle === cle) return;
-      const F = S.qualite >= 1 ? 128 : 96;
-      const A = FOU.sprites.cuire(liste, F);
-      if (atlas) { gl.deleteTexture(atlas.tA); gl.deleteTexture(atlas.tN); }
-      const tA = GLU.texture(gl, 0, 0, { source: A.albedo, mip: true, premult: true });
-      const tN = GLU.texture(gl, A.w, A.h, { donnees: A.normales, mip: true });
-      atlas = { cle, A, tA, tN };
-      atlasMacro = null;
+      if (cle === cleVoulue) return;
+      cleVoulue = cle; atlasMacro = null; macroDemandee = '';
+      // en attendant : un atlas sans aucune fourmi (ou l'ancien, qui ne montre que les espèces communes)
+      if (!atlas) atlas = { A: { w: 1, h: 1, morphes: {} }, tA: texBlanc, tN: texBlanc };
+      cuireDeCote(liste, S.qualite >= 1 ? 128 : 96, (A) => {
+        if (detruit || cle !== cleVoulue) return;
+        if (atlas.tA !== texBlanc) { gl.deleteTexture(atlas.tA); gl.deleteTexture(atlas.tN); }
+        atlas = texturesAtlas(A);
+      });
     }
     function cuireMacro() {
-      if (atlasMacro) return atlasMacro;
-      const co = monde.colonies[monde.coupeCol] || monde.colonies[0];
+      if (atlasMacro || (macroDemandee && macroDemandee === cleVoulue)) return;
+      macroDemandee = cleVoulue;
+      const cle = cleVoulue, co = monde.colonies[monde.coupeCol] || monde.colonies[0];
       const liste = [{ espece: co.espece, caste: 'ouvriere' }];
       if (co.E.castes.reine && !co.bivouac) liste.push({ espece: co.espece, caste: 'reine' });
       if (co.E.castes.soldat) liste.push({ espece: co.espece, caste: 'soldat' });
-      const A = FOU.sprites.cuire(liste, 320);
-      atlasMacro = { A, tA: GLU.texture(gl, 0, 0, { source: A.albedo, mip: true, premult: true }), tN: GLU.texture(gl, A.w, A.h, { donnees: A.normales, mip: true }) };
-      return atlasMacro;
+      cuireDeCote(liste, 320, (A) => { if (!detruit && cle === cleVoulue) atlasMacro = texturesAtlas(A); });
     }
 
     function cibler() {
@@ -703,7 +740,7 @@ void main(){
       const P = monde.P, co = monde.colonies[P.col[i]];
       const caste = K.CASTES[P.caste[i]];
       const ailes = P.ailes && P.ailes[i] && P.lieu[i] !== K.L_NID;
-      const A = macro ? atlasMacro : atlas;
+      const A = macro && atlasMacro ? atlasMacro : atlas;
       let e = A.A.morphes[co.espece + ':' + caste + (ailes ? ':ailes' : '')] || A.A.morphes[co.espece + ':' + caste] || A.A.morphes[co.espece + ':ouvriere'];
       if (!e) return false;
       const L = co.E.L_mm * P.taille[i];
@@ -1063,6 +1100,10 @@ void main(){
     function dessiner() {
       if (!monde) return;
       if (!gl) { dessiner2D(); return; }
+      if (!S.pret) {      // première image : demander ce qu'elle montre, et attendre que ce soit là
+        sol(monde.T0.sol || 'jardin'); sol(monde.T0.sol2 || monde.T0.sol || 'jardin'); decor(monde.sc.fond); for (const it of monde.decor) planche(it.planche);
+        if (attendues > 0) return;
+      }
       cibler();
       const alpha = clamp(S.acc / DT, 0, 1);
       calculerLumiere();
@@ -1489,7 +1530,7 @@ void main(){
     inst.ecranVersMonde = (x, y) => ecranVersMonde(x, y);
     inst.mondeVersEcran = (x, y, vue) => versEcranDe(null, x, y, vue === 'coupe' ? 'coupe' : 'dessus');
     inst.photo = () => { dessiner(); try { return canvas.toDataURL('image/png'); } catch (e) { return null; } };
-    inst.detruire = () => { inst.arreter(); window.removeEventListener('resize', redimensionner); };
+    inst.detruire = () => { detruit = true; if (cuiseur) cuiseur.terminate(); cuiseur = null; inst.arreter(); window.removeEventListener('resize', redimensionner); };
     inst._monde = () => monde; inst._R = R;
 
     // ---------- Démarrage ----------

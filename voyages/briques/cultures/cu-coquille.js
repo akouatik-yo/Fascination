@@ -29,7 +29,7 @@
   CU.imgUrl = function (p) { return (window.CU_IMG && window.CU_IMG[p]) || p; };
   CU.img = function (p) {
     if (cacheImg[p]) return cacheImg[p];
-    return (cacheImg[p] = new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = CU.imgUrl(p); }));
+    return (cacheImg[p] = new Promise(function (ok) { var i = new Image(); i.onload = function () { if (i.decode) i.decode().then(function () { ok(i); }, function () { ok(i); }); else ok(i); }; i.onerror = function () { ok(null); }; i.src = CU.imgUrl(p); }));
   };
   CU.alea = function (g) { var a = (g >>> 0) || 1; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 

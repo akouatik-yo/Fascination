@@ -251,9 +251,9 @@ void main(){
     const typeSol = (monde.sc.coupe && monde.sc.coupe.sol) || 'jardin';
     C.typeSol = typeSol;
     if (!C.sols[typeSol]) {
-      const s = { tex: GLU.texture(gl, 0, 0, { source: terreBouchon(typeSol), mip: true, repete: false }), aspect: 1.5 };
-      C.sols[typeSol] = s;
       const IM = O.images(), src = IM && IM.coupes && IM.coupes[typeSol];
+      const s = { tex: GLU.texture(gl, src && O.srcValide(src) ? 1 : 0, 1, src && O.srcValide(src) ? { donnees: new Uint8Array([70, 50, 34, 255]) } : { source: terreBouchon(typeSol), mip: true, repete: false }), aspect: 1.5 };
+      C.sols[typeSol] = s;
       if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; const t = GLU.texture(gl, 0, 0, { source: img, mip: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.aspect = img.height / img.width; s.photo = true; });
     }
     // fond au-dessus du sol : la photo du lieu

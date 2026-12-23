@@ -9,7 +9,7 @@
        cuticule, ombre propre, contre-jour sur les soies.
    8 phases de marche par vue. Repère local : tête vers +x, unités du dessin d'origine (corps ≈ 20 unités).
    Dépend de : fo-outils.js, fo-especes.js. */
-(function (FOU) {
+(function fabrique(FOU) {
   'use strict';
   const { TAU, lerp, clamp, hex } = FOU.outils;
 
@@ -312,7 +312,7 @@
   // Rend { albedo: canvas, normales: Uint8Array RGBA (nx, ny, hauteur, masque), w, h, F,
   //        morphes: { id: { m, dessus: [uv x8], profil: [uv x8], vol: [uv x8], S, cx, cy, Sp, cxp, cyp } } }
   // uv = [u0, v0, du, dv] sur la zone utile d'une image ; S = côté de cette zone en unités du dessin.
-  function cuire(liste, F) {
+  function cuire(liste, F, toile) {      // toile(w, h) : un OffscreenCanvas dans le travailleur
     F = F || 128;
     const marge = Math.max(2, Math.round(F * 0.04));
     const morphes = liste.map(o => morphe(o.espece, o.caste || 'ouvriere', o.ailes));
@@ -321,8 +321,8 @@
     const cols = Math.min(maxCol, Math.ceil(Math.sqrt(nImages)));
     const rows = Math.ceil(nImages / cols);
     const w = cols * F, h = rows * F;
-    const cA = document.createElement('canvas'); cA.width = w; cA.height = h;
-    const cR = document.createElement('canvas'); cR.width = w; cR.height = h;
+    const faire = toile || ((l, ht) => { const c = document.createElement('canvas'); c.width = l; c.height = ht; return c; });
+    const cA = faire(w, h), cR = faire(w, h);
     const gA = cA.getContext('2d', { willReadFrequently: true }), gR = cR.getContext('2d', { willReadFrequently: true });
     gR.fillStyle = '#000'; gR.fillRect(0, 0, w, h);
     gR.globalCompositeOperation = 'lighten';
@@ -384,4 +384,5 @@
   }
 
   FOU.sprites = { cuire, morphe, PHASES, UNITES_CORPS, visiteurBouchon };
+  (FOU.fabriques || (FOU.fabriques = {})).sprites = fabrique;
 })(window.FOU = window.FOU || {});

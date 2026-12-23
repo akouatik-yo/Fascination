@@ -535,3 +535,5 @@ Sources touchées : `artifice-glsl.js`, `artifice-moteur.js`, `artifice-page.js`
 - `artifice-autonome.html` : **1 068 993 → 1 221 558 octets (+153 Ko)** : Astronomy Engine +116 Ko, carte de la Lune +47 Ko, code +5 Ko, moins SunCalc (19 Ko) et le dessin procédural des mers.
 - Chromium sans tête (SwiftShader), fichier autonome, 390 × 844 et 1280 × 800 : Spectacle (étang), baie, bac à sable, avec `?date=2028-03-28T22:30:00+02:00`, `?date=2026-12-24T19:00:00+01:00` (presque pleine, 12°) et l'instant courant : **zéro erreur ou avertissement console, zéro requête réseau**. Captures avant / après : `apports-asteria/captures/` du bloc-notes (hors dépôt).
 - Non vérifié : la cadence sur tablette ; l'orientation de la face lunaire dans l'hémisphère sud (la même construction vaut partout, mais seul l'hémisphère nord a été regardé).
+
+Ouverture (essais téléphone) : bruit calculé une fois, gradients rangés d'avance (octets identiques) ; photos décodées hors du fil ; le moteur des vignettes ne naît qu'après la scène, compile sans attendre et rend par tranches de 6 ms.

@@ -276,6 +276,7 @@
       }
       return { neuve, image, fondre, resume, ajouterSon };
     })();
+    let muet = false; // essais : l'analyse d'image suspendue (étape témoin), les images restent comptées
     let seg = null, tampon = null, essaiEnCours = false, nEtapes = 0, sansCompter = false;
     const sondes = new Set(), constats = []; let depart = null;
     const pourChaque = (f) => { if (!actif()) return; const m = tampon || seg; if (m) f(m); for (const x of sondes) f(x); };
@@ -384,7 +385,7 @@
         const f = p[nom]; if (typeof f !== 'function') continue;
         const g = function () {
           const r = f.apply(this, arguments);
-          if (!this.__vjF && !mort) { dessinsTotal++; if (!arrete && !suspendu) try { apresDessin(this); } catch (e) { erreurInterne(e); } }
+          if (!this.__vjF && !mort) { dessinsTotal++; if (!arrete && !suspendu && !muet) try { apresDessin(this); } catch (e) { erreurInterne(e); } }
           return r;
         };
         p[nom] = g; nettoyages.push(() => { if (p[nom] === g) p[nom] = f; });
@@ -662,13 +663,13 @@
           if (d > 1000) { gels++; const e = noter('gel', Object.assign({ duree: Math.round(d), auDemarrage: t - t0 < 4000 }, situation())); if (e && t - t0 > 4000) { e.img = capturer('anomalie', 'gel'); envoyer({ t: 'mettre', magasin: 'ev', o: e }); } ref = null; figeDepuis = perf(); if (etatNoir.depuis) etatNoir.depuis = perf(); }
           else if (d > 100) { saccades++; if (t - t0 > 2000) noter('saccade', Object.assign({ duree: Math.round(d) }, situation())); }
         }
-        if (echantillonA && cadres - echantillonA >= 2) {
+        if (echantillonA && !muet && cadres - echantillonA >= 2) {
           echantillonA = 0;
           // la « dernière vue » du module, toutes les 5 s, profite de la même relecture
           if (utile && perf() - vueA > 5000) { vueA = perf(); aFaire.push({ genre: 'fin', motif: 'dernière vue', id: vid + '-fin', n: cadres - 2 }); }
           analyser();
         }
-        faireCaptures();
+        if (!muet) faireCaptures();
       } catch (e) { erreurInterne(e); }
     }
     seg = mesures.neuve(); depart = mesures.neuve(); sondes.add(depart); vraiRAF(image);
@@ -681,7 +682,7 @@
       if (arrete || suspendu) return;
       if (dernierExport() > visite.debut) repartir();
       envoyer({ t: 'ping' });
-      if (document.hidden) return;
+      if (document.hidden || muet) return;
       const t = perf(); tour++; naviguer();
       if (t >= prochain) {
         prochain = t + (utile || t - t0 > 12000 ? Math.max(1100, Math.min(4000, coutRelecture * 80), Math.min(8000, dernierEcart * 8)) + Math.random() * 400 : 300);
@@ -1022,6 +1023,12 @@
       essai(n) { essaiEnCours = n; if (n && arrete) { arrete = false; prec = 0; try { localStorage.setItem('voyages-journal:arret', '0'); } catch (e) { /* */ } } ui.peindre(); },
       signaler(choix, mot, quand) { signaler(choix, mot, null, Object.assign(situation(), quand)); },
       ficher, vraiRAF, sonEnTexte, exporterFichier,
+      /* le témoin « journal muet » : ni recopie des canevas, ni analyse, ni relevé de la page ; au retour, l'analyse repart de zéro */
+      muet(oui) { if (!!oui === muet) return; muet = !!oui; echantillonA = 0; if (!muet) { prochain = 0; ref = null; finFige(); finNoir(); figeDepuis = perf(); etatNoir.base.length = 0; for (const e of gls.values()) e.image = 0; } },
+      /* le juge de qualité ne change plus rien le temps d'une comparaison */
+      figerQualite(oui) { for (const q of qualites) for (const k of ['image', 'mesurer']) { if (oui) { if (q['__vj_' + k] === undefined && typeof q[k] === 'function') { q['__vj_' + k] = q[k]; q[k] = function () {}; } } else if (q['__vj_' + k]) { q[k] = q['__vj_' + k]; delete q['__vj_' + k]; } } },
+      /* une mesure qu'on suspend : elle ne compte que les images reçues entre reprendre() et pause() */
+      sondeIntermittente() { const m = mesures.neuve(); return { reprendre() { sondes.add(m); }, pause() { sondes.delete(m); }, fin() { sondes.delete(m); m.q[1] = etatQualite(); m.def[1] = definition(); return mesures.resume([m]); } }; },
     };
     const ui = interfaceJournal({
       arrete: () => arrete, suspendu: () => suspendu,

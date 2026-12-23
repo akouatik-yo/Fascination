@@ -48,6 +48,8 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
   la suivante démarre. Page muette 40 s : « bloquée », puis page neuve. Deux arrêts dans un module : le reste du module est sauté.
 - **Dix minutes au plus** : rien de neuf après 9 min 15, coupure avant 10 min ; les étapes `bonus` cèdent la place. Les pauses ne comptent pas.
 - **Réglages de la personne** : `localStorage` est copié au départ et rendu à la fin ; chaque module démarre sans mémoire de qualité.
+- **Avec / sans** : `{ flou: true }` (sans `backdrop-filter`) et `{ muet: true }` (sans l'analyse du journal) : 4 × 4 s en alternance, qualité figée ; tableaux à part dans le rapport.
+- **Rapport** : rouge = arrêt > 0,5 s, < 20 i/s, noir, panne ; comparaison au téléphone v7 par `window.VOYAGES_REFERENCE` (fin d'`essais-parcours.js`, tiré des exports, nombres seuls).
 - **Jamais** : boutons supprimer, exporter, enregistrer, photographier, importer, micro (`INTERDIT`) ; `getUserMedia` est refusé pendant l’essai.
 - **Qualité imposée** : par la brique `qualite` quand le module l’emploie, sinon par la densité de pixels annoncée ; la définition obtenue est relevée.
 - **Le robot ne se touche plus** : le bandeau et la languette de retour sont au-dessus du module, que le pilote (dans l'iframe) ne voit pas ; avant chaque geste il demande la place (coin libre), et un clic sur l'interface du robot n'est accepté que si le pont a compté un vrai doigt. « Un défaut » met en pause (60 s).

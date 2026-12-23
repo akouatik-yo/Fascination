@@ -916,24 +916,26 @@
         const M = rendu && rendu.mesurerCiel(Object.assign({}, EC, { turbidite: TURB }));
         if (!M) return null;
         const wd = lisse(-9, -3, so.alt), dayK = lisse(-4, 1, so.alt);
-        const hS = so.alt >= 12 ? 12 + 13 * (1 - Math.exp(-(so.alt - 12) / 13)) : so.alt >= 0 ? 4 + so.alt * 8 / 12 : Math.max(1.5, 4 + so.alt * 0.6);
-        const hL = Math.max(8, lu.alt < 30 ? lu.alt : 30 + 10 * (1 - Math.exp(-(lu.alt - 30) / 10)));
+        const hS = so.alt >= 12 ? 12 + 7 * (1 - Math.exp(-(so.alt - 12) / 16)) : so.alt >= 0 ? 4 + so.alt * 8 / 12 : Math.max(1.5, 4 + so.alt * 0.6);
+        const hL = 7 + 12 * (1 - Math.exp(-Math.max(lu.alt, 0) / 22));      // la Lune reste rasante elle aussi : haute, elle aplatissait tout le relief
+        const plein = lisse(9, 24, so.alt);      // le grand jour : moins de lumière diffuse et une pose plus courte, pour que le sable garde sa couleur et ses ombres
         sunSky = lunaire ? (vL > 0 ? dirCiel(lu.az, hL) : null) : dirCiel(so.az, hS);
         const KS = 3.3, kE = rendu.ciel.exposition(EC, 0, 10, 0) / 0.95;      // le ciel vu à l'exposition des Dunes
         // l'éclat du Soleil bas est relevé (racine de sa luminance) : le couchant garde sa teinte vraie sans éteindre les Dunes
         const lumS = Math.max(1e-3, 0.2126 * M.soleil[0] + 0.7152 * M.soleil[1] + 0.0722 * M.soleil[2]);
         const sunJ = M.soleil.map((x) => x * KS * dayK / Math.sqrt(lumS));
-        const amb = { skyHi: M.Z.map((x) => x * kE * 0.58 * (1 + 0.9 * (1 - lisse(2, 12, so.alt)))), hor: M.Hs.map((x) => x * kE * 0.7), skyLo: M.Ha.map((x, i) => (x * 0.09 + M.Hs[i] * 0.16 * (1 - lisse(3, 16, so.alt))) * kE + sunJ[i] * [0.014, 0.009, 0.006][i]) };     // Soleil bas : les ombres reçoivent la lueur de l'horizon
+        const amb = { skyHi: M.Z.map((x) => x * kE * (0.58 - 0.20 * plein) * (1 + 0.9 * (1 - lisse(2, 12, so.alt)))), hor: M.Hs.map((x) => x * kE * 0.7), skyLo: M.Ha.map((x, i) => (x * 0.09 + M.Hs[i] * 0.16 * (1 - lisse(3, 16, so.alt))) * kE + sunJ[i] * [0.014, 0.009, 0.006][i]) };     // Soleil bas : les ombres reçoivent la lueur de l'horizon
         amb.bounce = sunJ.map((x, i) => x * [0.03, 0.021, 0.016][i]);
         L = Object.assign({}, base, {
-          sunCol: lunaire ? base.sunCol.map((x, i) => x * [0.66, 0.74, 0.86][i]) : sunJ,
-          skyHi: mixV(N.skyHi, amb.skyHi, wd), skyLo: mixV(N.skyLo, amb.skyLo, wd), hor: mixV(N.hor, amb.hor, wd), bounce: mixV(N.bounce, amb.bounce, wd),
-          expo: 0.86 + (0.95 - 0.07 * lisse(8, 25, so.alt) - 0.86) * wd,        // la nuit sous le ciel de Nimbus : plus sombre que la nuit d'origine (1,35), toujours lisible
+          sunCol: lunaire ? base.sunCol.map((x, i) => x * [0.86, 1.08, 1.34][i]) : sunJ,
+          skyHi: mixV(N.skyHi.map((x, i) => x * [0.58, 0.80, 1.20][i]), amb.skyHi, wd), skyLo: mixV(N.skyLo.map((x) => x * 0.8), amb.skyLo, wd),      // la nuit : des ombres bleues et profondes, une lune qui sculpte
+          hor: mixV(N.hor, amb.hor, wd), bounce: mixV(N.bounce, amb.bounce, wd),
+          expo: 0.86 + (0.95 - 0.20 * plein - 0.86) * wd,        // la nuit sous le ciel de Nimbus : plus sombre que la nuit d'origine (1,35), toujours lisible
         });
         if (!sunSky) L.sun = N.sun;
         L.mesure = M;
       }
-      L.fogK = (L.fogK || 0.026) * 0.28;
+      L.fogK = (L.fogK || 0.026) * (preset ? 0.28 : 0.28 - 0.09 * lisse(9, 24, so.alt));
       L.haze = (L.haze || 1) * 0.65;               // un voile plus léger : le relief lointain se lit, l'horizon reste laiteux
       L.sunSky = sunSky || (preset ? null : null);
       L.cielE = e; L.psi = psiC;

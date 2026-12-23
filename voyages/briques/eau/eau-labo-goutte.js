@@ -351,8 +351,9 @@
     // Avance la simulation selon le rythme d'image (ralenti automatique autour du foyer !)
     stepFrame(dt, audio = null) {
       if (this.phase === 'ready') return;
-      const slow = this.isInSlowMoWindow();
-      const nSteps = slow ? 1 : Math.max(1, Math.min(4, Math.round(dt * 150)));
+      // temps réel à toute cadence : 150 pas par seconde (40 au ralenti), rattrapés, bornés à 0,3 s de retard
+      this._reste = Math.min(45, (this._reste || 0) + dt * (this.isInSlowMoWindow() ? 40 : 150));
+      const nSteps = Math.floor(this._reste); this._reste -= nSteps;
       const prevPhase = this.phase;
       for (let i = 0; i < nSteps; i++) this.stepOnce();
       if (prevPhase === 'replaying' && this.phase === 'revealed' && this.measuredFocus && audio && !this.focusChimePlayed) {
@@ -378,8 +379,12 @@
       this.offCtx = this.off.getContext('2d');
       this.img = this.offCtx.createImageData(solver.nx, solver.nz);
       this.showSignals = false;
+      this.gl = null; this.echelle = 1;   // la cuve éclairée (eau-labo-eau.js) ; sans WebGL 2, le dessin 2D
+      try { this.gl = root.EAU_LABO_GL ? root.EAU_LABO_GL.goutte(solver) : null; } catch (e) { this.gl = null; }
       this.resize();
     }
+
+    detruire() { if (this.gl) { this.gl.detruire(); this.gl = null; } }
 
     resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
@@ -401,6 +406,7 @@
 
     screenToUV(clientX, clientY) {
       const r = this.canvas.getBoundingClientRect();
+      if (this.gl) return this.gl.uv(clientX - r.left, clientY - r.top);
       const dpr = this.canvas.width / Math.max(1, r.width);
       const px = (clientX - r.left) * dpr;
       const py = (clientY - r.top) * dpr;
@@ -417,13 +423,110 @@
       const W = this.canvas.width, H = this.canvas.height;
       const s = this.solver;
 
+      const dpr = this.canvas.width / Math.max(1, this.canvas.getBoundingClientRect().width);
+      let tr = this.getTankRect(), ou = (u, v) => ({ x: tr.x + u * tr.w, y: tr.y + v * tr.h });
+      if (this.gl) {
+        const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000, dt = this._t ? t - this._t : 0.016; this._t = t;
+        if (!this.gl.dessiner(W / dpr, H / dpr, this.echelle, dt)) return;   // contexte perdu : la dernière image reste
+        ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.gl.cv, 0, 0, W, H);
+        ou = (u, v) => { const e = this.gl.ecranUV(u, v); return { x: e.px * dpr, y: e.py * dpr }; };
+        const c0 = [ou(0, 0), ou(1, 0), ou(0, 1), ou(1, 1)], xs = c0.map((p) => p.x), ys = c0.map((p) => p.y);
+        tr = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+        this._capteurs(ctx, dpr);
+      } else this._dessin2D(ctx, W, H, tr);
+
+      // Devinette utilisateur (pendant le replay ou après révélation)
+      if (s.userGuess) {
+        const gx = ou(s.userGuess.u, s.userGuess.v).x;
+        const gy = ou(s.userGuess.u, s.userGuess.v).y;
+        ctx.strokeStyle = 'rgba(145, 235, 255, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gx - 15, gy); ctx.lineTo(gx + 15, gy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gx, gy - 15); ctx.lineTo(gx, gy + 15); ctx.stroke();
+      }
+
+      // Révélation sobre (point initial + foyer mesuré — halo sombre lisible, AUCUN flash plein écran !)
+      if (s.phase === 'revealed') {
+        const tag = (txt, x, y, col) => {
+          ctx.font = '600 12.5px \'Voyages Sans\', system-ui, sans-serif';
+          const tw = ctx.measureText(txt).width;
+          if (x + tw + 10 > W) x = Math.max(10, x - tw - 44);   // près du bord droit : l'étiquette passe de l'autre côté
+          ctx.fillStyle = 'rgba(8, 18, 26, 0.80)';
+          ctx.beginPath(); ctx.roundRect(x - 6, y - 14, tw + 12, 20, 6); ctx.fill();
+          ctx.fillStyle = col;
+          ctx.fillText(txt, x, y);
+        };
+        if (s.lastDrop) {
+          const dx = ou(s.lastDrop.u, s.lastDrop.v).x;
+          const dy = ou(s.lastDrop.u, s.lastDrop.v).y;
+          ctx.strokeStyle = 'rgba(255, 222, 128, 0.95)';
+          ctx.setLineDash([5, 4]); ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(dx, dy, 16, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          tag('Goutte initiale', dx + 22, dy - 6, '#ffde80');
+        }
+        if (s.measuredFocus && s.measuredFocus.amp > 0.005) {
+          const fx = ou(s.measuredFocus.u, s.measuredFocus.v).x;
+          const fy = ou(s.measuredFocus.u, s.measuredFocus.v).y;
+          ctx.strokeStyle = '#ff8b66';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(fx, fy, 10, 0, Math.PI * 2); ctx.stroke();
+          tag(`Foyer mesuré (contraste ${s.measuredFocus.pnr.toFixed(1).replace('.', ',')})`, fx + 22, fy + 18, '#ffb59e');
+        }
+      }
+
+      // Affichage facultatif des signaux signés enregistrés (horloge commune !)
+      if (this.showSignals && s.recordedSignals) {
+        this._drawSignalsPanel(ctx, tr);
+      }
+
+      // Petite pastille d'état en haut à gauche
+      ctx.save();
+      const statusText = {
+        idle: 'Touche la cuve pour laisser tomber une goutte',
+        recording: `Écoute en cours… ${s.tick}/${s.recordedLength}`,
+        ready: 'Cuve vidée. Prête à rejouer à l’envers.',
+        replaying: `Retournement temporel ${s.isInSlowMoWindow() ? '(ralenti !)' : ''} · ${s.tick}/${s.playSteps}`,
+        revealed: s.silentControl
+          ? 'Essai témoin : la cuve est restée calme'
+          : (s.measuredFocus ? `Révélé — contraste du foyer : ${s.measuredFocus.pnr.toFixed(1).replace('.', ',')}` : 'Terminé')
+      }[s.phase];
+      ctx.font = '600 13px \'Voyages Sans\', system-ui, sans-serif';
+      const tw = ctx.measureText(statusText).width;
+      ctx.fillStyle = 'rgba(10, 22, 30, 0.78)';
+      ctx.beginPath(); ctx.roundRect(14, 62, Math.min(W - 28, tw + 24), 30, 9); ctx.fill();
+      ctx.fillStyle = '#e5f6fa';
+      ctx.fillText(statusText, 26, 82);
+      ctx.restore();
+    }
+
+    // les 24 capteurs-émetteurs : des perles de verre sur une tige de laiton, qui luisent selon leur signal (ambre : crête, bleu : creux)
+    _capteurs(ctx, dpr) {
+      const s = this.solver;
+      ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const c of s.sensors) {
+        const p = this.gl.ecranUV(c.x / s.nx, c.y / s.nz, 0.03), b = this.gl.ecranUV(c.x / s.nx, c.y / s.nz, -0.02); if (!p || !b) continue;
+        const R = Math.max(3, 0.0125 * p.e), n = c.active ? Math.min(1, Math.abs(c.lastVal) * (s.phase === 'replaying' ? 9 : 5)) : 0, t = c.lastVal >= 0 ? '255,186,92' : '96,206,255';
+        ctx.fillStyle = 'rgba(2,14,20,0.35)'; ctx.beginPath(); ctx.ellipse(b.px + R * 1.2, b.py + R * 0.9, R * 1.25, R * 0.8, 0.5, 0, Math.PI * 2); ctx.fill();
+        if (n > 0.02) { ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(p.px, p.py, 0, p.px, p.py, R * 6); g.addColorStop(0, 'rgba(' + t + ',' + (0.55 * n).toFixed(3) + ')'); g.addColorStop(0.35, 'rgba(' + t + ',' + (0.16 * n).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + t + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.px, p.py, R * 6, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+        const l = ctx.createLinearGradient(p.px - R, p.py - R, p.px + R, p.py + R); l.addColorStop(0, '#f3d79a'); l.addColorStop(0.45, '#a97c38'); l.addColorStop(1, '#3c2a12');
+        ctx.fillStyle = l; ctx.beginPath(); ctx.arc(p.px, p.py, R, 0, Math.PI * 2); ctx.fill();
+        const v = ctx.createRadialGradient(p.px - R * 0.25, p.py - R * 0.3, 0, p.px, p.py, R * 0.72);
+        if (!c.active) { v.addColorStop(0, '#4a565d'); v.addColorStop(1, '#141b20'); } else { v.addColorStop(0, 'rgba(255,255,255,' + (0.55 + 0.45 * n).toFixed(2) + ')'); v.addColorStop(0.35, 'rgba(' + t + ',' + (0.55 + 0.45 * n).toFixed(2) + ')'); v.addColorStop(1, 'rgba(' + (n > 0.15 ? t : '28,56,66') + ',0.95)'); }
+        ctx.fillStyle = v; ctx.beginPath(); ctx.arc(p.px, p.py, R * 0.70, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // le dessin sans WebGL 2
+    _dessin2D(ctx, W, H, tr) {
+      const s = this.solver;
       // Table sombre optique satinée
       const bg = ctx.createRadialGradient(W * 0.5, H * 0.45, W * 0.05, W * 0.5, H * 0.5, Math.max(W, H) * 0.7);
       bg.addColorStop(0, '#13222b');
       bg.addColorStop(1, '#070e13');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-
-      const tr = this.getTankRect();
 
       // Remplissage champ d'onde rétroéclairé — compression tanh() douce : AUCUNE saturation ni flash !
       const data = this.img.data;
@@ -509,69 +612,6 @@
         ctx.stroke();
       }
 
-      // Devinette utilisateur (pendant le replay ou après révélation)
-      if (s.userGuess) {
-        const gx = tr.x + s.userGuess.u * tr.w;
-        const gy = tr.y + s.userGuess.v * tr.h;
-        ctx.strokeStyle = 'rgba(145, 235, 255, 0.9)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(gx - 15, gy); ctx.lineTo(gx + 15, gy); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(gx, gy - 15); ctx.lineTo(gx, gy + 15); ctx.stroke();
-      }
-
-      // Révélation sobre (point initial + foyer mesuré — halo sombre lisible, AUCUN flash plein écran !)
-      if (s.phase === 'revealed') {
-        const tag = (txt, x, y, col) => {
-          ctx.font = '600 12.5px \'Voyages Sans\', system-ui, sans-serif';
-          const tw = ctx.measureText(txt).width;
-          ctx.fillStyle = 'rgba(8, 18, 26, 0.80)';
-          ctx.beginPath(); ctx.roundRect(x - 6, y - 14, tw + 12, 20, 6); ctx.fill();
-          ctx.fillStyle = col;
-          ctx.fillText(txt, x, y);
-        };
-        if (s.lastDrop) {
-          const dx = tr.x + s.lastDrop.u * tr.w;
-          const dy = tr.y + s.lastDrop.v * tr.h;
-          ctx.strokeStyle = 'rgba(255, 222, 128, 0.95)';
-          ctx.setLineDash([5, 4]); ctx.lineWidth = 2.2;
-          ctx.beginPath(); ctx.arc(dx, dy, 16, 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
-          tag('Goutte initiale', dx + 22, dy - 6, '#ffde80');
-        }
-        if (s.measuredFocus && s.measuredFocus.amp > 0.005) {
-          const fx = tr.x + s.measuredFocus.u * tr.w;
-          const fy = tr.y + s.measuredFocus.v * tr.h;
-          ctx.strokeStyle = '#ff8b66';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(fx, fy, 10, 0, Math.PI * 2); ctx.stroke();
-          tag(`Foyer mesuré (contraste ${s.measuredFocus.pnr.toFixed(1).replace('.', ',')})`, fx + 22, fy + 18, '#ffb59e');
-        }
-      }
-
-      // Affichage facultatif des signaux signés enregistrés (horloge commune !)
-      if (this.showSignals && s.recordedSignals) {
-        this._drawSignalsPanel(ctx, tr);
-      }
-
-      // Petite pastille d'état en haut à gauche
-      ctx.save();
-      const statusText = {
-        idle: 'Touche la cuve pour laisser tomber une goutte',
-        recording: `Écoute en cours… ${s.tick}/${s.recordedLength}`,
-        ready: 'Cuve vidée ! Réémets l’enregistrement à l’envers (ou déplace un mur)',
-        replaying: `Retournement temporel ${s.isInSlowMoWindow() ? '(ralenti !)' : ''} · ${s.tick}/${s.playSteps}`,
-        revealed: s.silentControl
-          ? 'Essai témoin sans réémission : la cuve est restée calme'
-          : (s.measuredFocus ? `Révélé — contraste du foyer : ${s.measuredFocus.pnr.toFixed(1).replace('.', ',')}` : 'Terminé')
-      }[s.phase];
-      ctx.font = '600 13px \'Voyages Sans\', system-ui, sans-serif';
-      const tw = ctx.measureText(statusText).width;
-      ctx.fillStyle = 'rgba(10, 22, 30, 0.78)';
-      ctx.beginPath(); ctx.roundRect(14, 62, Math.min(W - 28, tw + 24), 30, 9); ctx.fill();
-      ctx.fillStyle = '#e5f6fa';
-      ctx.fillText(statusText, 26, 82);
-      ctx.restore();
     }
 
     _drawSignalsPanel(ctx, tr) {

@@ -10,9 +10,9 @@ Relevé fait sur tous les messages de livraison et les notes des modules. État 
 - ☑ Refuge : superpositions brèves au coucher dans le désert à 24 ; nids du désert trop clairs de loin, anneaux visibles ; coût en coin intime 1,5 fois celui de la version reçue (but 1,3) ; vue par défaut d'un village parfois vide ; appui long mesuré par minuterie ; festin et fusion en village jamais vus en image ; écran noir vu une fois en grand format.
 - ☑ Ruche : la ruche semble flotter (ancrage, ombre) ; jour et nuit trop rapides à l'écran, les abeilles n'ont pas le temps d'aller à la fleur ; carré orange de l'écran de fin ; fin secrète jamais parcourue ; aquarelle lente pendant qu'elle se peint ; géométrie des danses à mesurer.
 ## Lot 3 — Eau, Sable, Nimbus
-- ◐ Eau : Croisée et Goutte peu belles ; poche d'air à cœur sombre ; tache blanche vers 80 m dans le bassin.
-- ◐ Sable : colonnes de l'Archipel en fûts réguliers ; bacs et mât « maquette » ; dunes pâles à midi, éclairage plat la nuit.
-- ◐ Nimbus : cristaux du Palais de givre trop graphiques ; salle des ferrailleurs dépareillée ; créations moins fluides depuis la lumière commune.
+- ☑ Eau : Croisée et Goutte peu belles ; poche d'air à cœur sombre ; tache blanche vers 80 m dans le bassin.
+- ☑ Sable : colonnes de l'Archipel en fûts réguliers ; bacs et mât « maquette » ; dunes pâles à midi, éclairage plat la nuit.
+- ☑ Nimbus : cristaux du Palais de givre trop graphiques ; salle des ferrailleurs dépareillée ; créations moins fluides depuis la lumière commune.
 ## Lot 4 — Abysses, Arachnofolies, Fourmilière
 - ☑ Abysses : nouveaux poissons en silhouettes grises ; bractées du siphonophore trop blanches en grand format.
 - ☑ Arachnofolies : feuilles sous Deinopis trop simples ; théridion trop fin en portrait ; voyage joué seulement sur six tableaux ; lumière commune jamais comparée.

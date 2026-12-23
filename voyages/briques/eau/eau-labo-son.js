@@ -57,7 +57,9 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
       try {
-        this.ctx = new AC();
+        this.ctx = new AC({ latencyHint: 0.1 });
+        // un arrêt non voulu : on relance
+        this.ctx.addEventListener('statechange', () => { if (this.enabled && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') setTimeout(() => { if (this.enabled && !document.hidden) this.ctx.resume().catch(() => {}); }, 250); });
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = 0.0;
         // Limiteur / compresseur doux anti-écrêtage pour protéger l'écoute tablette

@@ -157,7 +157,7 @@
 
       // ─────────── la Goutte ───────────
       if (id === 'goutte') {
-        const sol = new TimeReversalSolver(160, 120), rend = new TimeReversalRenderer(canvas, sol);
+        const sol = new TimeReversalSolver(160, 120), rend = new TimeReversalRenderer(canvas, sol); bientot.push(() => rend.detruire());
         let outil = 'drop'; const carte = ui.lecture(null, 'Lâche une goutte ou lance le montage éprouvé.');
         const maj = () => {
           if (sol.phase === 'revealed' && sol.measuredFocus) {
@@ -166,15 +166,24 @@
             carte.textContent = sol.silentControl ? 'Contrôle sans réémission : rien n’est renvoyé, la cuve reste calme.' : 'Foyer mesuré, loin des capteurs : contraste ' + fr(sol.measuredFocus.pnr) + ' · écart au point de départ : ' + fr(err) + ' cellules.' + eg;
           } else if (sol.recordedSignals) carte.textContent = 'Enregistrement prêt (' + sol.recordedLength + ' pas). Capteurs actifs : ' + (sol.halfSensors ? '12 sur 24' : '24 sur 24') + '.';
         };
+        // tant que personne n'a touché la cuve, elle montre l'expérience d'elle-même : une goutte, l'écoute, un temps, le film à l'envers
+        let seule = true, attente = 0.6, tour = 0; const GOUTTES = [[0.28, 0.42], [0.74, 0.62], [0.22, 0.70], [0.60, 0.24]];
+        const demo = (dt) => {
+          if (!seule || sol.phase === 'recording' || sol.phase === 'replaying') return;
+          attente -= dt; if (attente > 0) return;
+          if (sol.phase === 'ready') { sol.startReplay(false); attente = 6; } else { const q = GOUTTES[tour++ % GOUTTES.length]; sol.dropAndRecord(q[0], q[1]); attente = 1.8; }
+          maj();
+        };
         ecouteur(canvas, 'pointerdown', (e) => {
-          const uv = rend.screenToUV(e.clientX, e.clientY); if (!uv) return;
+          const uv = rend.screenToUV(e.clientX, e.clientY); if (!uv) return; seule = false;
           if (outil === 'guess' || sol.phase === 'replaying') sol.setUserGuess(uv.u, uv.v);
           else if (sol.dropAndRecord(uv.u, uv.v) && aud() && aud().triggerSensorTick) aud().triggerSensorTick((uv.u - 0.5) * 1.4, 0.7);
           maj();
         });
         return Object.assign(base, {
-          image(dt) { if (!S.pause) { const av = sol.phase; sol.stepFrame(dt * (S.lent ? 0.35 : 1), aud()); if (av !== sol.phase) maj(); } rend.render(); },
+          image(dt) { rend.echelle = S.echelle; if (!S.pause) { demo(dt * (S.lent ? 0.35 : 1)); const av = sol.phase; sol.stepFrame(dt * (S.lent ? 0.35 : 1), aud()); if (av !== sol.phase) maj(); } rend.render(); },
           panneau(onglet, r) {
+            seule = false;   // qui ouvre les réglages prend la main
             if (onglet === 'regarder') {
               const e = ui.sect('Le film à l’envers', 'On enregistre une goutte avec 24 capteurs, on vide la cuve, puis on rejoue les signaux à l’envers : l’onde revient se concentrer à l’endroit de la goutte. (Fink, retournement temporel.)');
               e.appendChild(ui.boutons([['Montage éprouvé', () => { sol.wallOffset = 0; sol.doorOpen = false; sol.setHalfSensors(false); sol.listenFraction = 1; sol.dropAndRecord(0.28, 0.42); while (sol.phase === 'recording') sol.stepOnce(); maj(); E.tiroir(null); }, true], ['Réémettre à l’envers', () => { if (sol.recordedSignals) { sol.startReplay(false); maj(); E.tiroir(null); } else E.toast('Enregistre d’abord une goutte.'); }], ['Révéler le foyer', () => { sol.revealResult(); maj(); }]]));
@@ -201,14 +210,14 @@
 
       // ─────────── la Croisée et le Piano ───────────
       if (id === 'croisee' || id === 'piano') {
-        const champ = new CrossSeaField(), rend = new CrossSeaRenderer(canvas, champ); champ.mode = id;
+        const champ = new CrossSeaField(), rend = new CrossSeaRenderer(canvas, champ); champ.mode = id; bientot.push(() => rend.detruire());
         let tire = null; const regs = {};
         ecouteur(canvas, 'pointerdown', (e) => { if (champ.mode !== 'piano' || !champ.keysVisible) return; const w = rend.screenToWorldTop(e.clientX, e.clientY); for (const f of champ.floats) if (Math.hypot(f.x - w.x, f.z - w.z) < 0.78) { tire = f; canvas.setPointerCapture(e.pointerId); return; } });
         ecouteur(canvas, 'pointermove', (e) => { if (!tire) return; const w = rend.screenToWorldTop(e.clientX, e.clientY); tire.x = w.x; tire.z = w.z; });
         const fin = () => { tire = null; }; ecouteur(canvas, 'pointerup', fin); ecouteur(canvas, 'pointercancel', fin);
         const note = ui.lecture(null, '');
         return Object.assign(base, {
-          image(dt) { if (!S.pause) champ.step(dt * (S.lent ? 0.35 : 1), aud()); rend.render(); if (id === 'piano') note.textContent = 'Notes jouées : ' + champ.notesPlayedCount + ' · gamme : ' + ({ pentatonic: 'pentatonique', lydian: 'lydienne', minor: 'mineure', hirajoshi: 'hirajoshi' }[champ.scaleKey] || champ.scaleKey); },
+          image(dt) { rend.echelle = S.echelle; if (!S.pause) champ.step(dt * (S.lent ? 0.35 : 1), aud()); rend.render(); if (id === 'piano') note.textContent = 'Notes jouées : ' + champ.notesPlayedCount + ' · gamme : ' + ({ pentatonic: 'pentatonique', lydian: 'lydienne', minor: 'mineure', hirajoshi: 'hirajoshi' }[champ.scaleKey] || champ.scaleKey); },
           panneau(onglet, r) {
             const houle = (nom, w) => { const s = ui.sect(nom); s.appendChild(ui.rang({ nom: 'Direction', min: -90, max: 180, pas: 1, val: w.dirDeg, fmt: (x) => Math.round(x) + '°', change: (x) => { w.dirDeg = x; } })); s.appendChild(ui.rang({ nom: 'Période', min: 2, max: 6.5, pas: 0.1, val: w.period, fmt: (x) => fr(x) + ' s', change: (x) => { w.period = x; } })); s.appendChild(ui.rang({ nom: 'Hauteur', min: 0, max: 0.9, pas: 0.02, val: w.amp, fmt: (x) => fr(x, 2) + ' m', change: (x) => { w.amp = x; } })); return s; };
             if (onglet === 'regarder') {

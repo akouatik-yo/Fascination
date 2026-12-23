@@ -541,12 +541,17 @@
       const f = () => { if (!gesteFait()) return; attenteGeste = false; for (const t of ['pointerup', 'keydown', 'click']) document.removeEventListener(t, f, true); if (lecture) musiqueJouer(tete); };
       for (const t of ['pointerup', 'keydown', 'click']) document.addEventListener(t, f, true);
     }
+    let suitMoteur = false;
     function audio() {
       if (!ac && !gesteFait()) { attendreGeste(); return null; }
+      if (ac && ac.state === 'closed') ac = sortieAudio = null;
       if (!ac) {
         let h = null; try { h = opt.audio ? opt.audio() : null; } catch (e) { h = null; }
-        if (h && h.contexte) { ac = h.contexte; sortieAudio = h.destination || null; }
-        else { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
+        if (h && h.contexte) {
+          ac = h.contexte; sortieAudio = h.destination || null;
+          if (h.moteur && !suitMoteur) { suitMoteur = true; h.moteur.surContexte((c2, d2) => { ac = c2; sortieAudio = d2; if (lecture) musiqueJouer(tete); }); }      // le moteur du son a recréé son contexte
+        }
+        else { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A({ latencyHint: 0.12 }); }
       }
       if (ac && ac.state === 'suspended' && gesteFait()) ac.resume().catch(() => {});
       return ac;

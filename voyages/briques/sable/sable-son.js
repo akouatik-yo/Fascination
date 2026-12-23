@@ -23,7 +23,7 @@
     function gain(v) { const g = c.createGain(); g.gain.value = v; return g; }
     function monter() {
       const A = AC(); if (!A) return false;
-      c = new A();
+      c = new A({ latencyHint: 0.1 });
       const sr = c.sampleRate;
       blanc = bruit(3, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
       brun = bruit(4, (d) => { let b = 0; for (let i = 0; i < d.length; i++) { b = (b + 0.035 * (Math.random() * 2 - 1)) / 1.035; d[i] = Math.max(-1, Math.min(1, b * 2.8)); } });

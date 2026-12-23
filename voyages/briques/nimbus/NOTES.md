@@ -18,6 +18,7 @@ Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre)
 | `lune-carte.js` | carte de la Lune 512 × 256 px, niveaux de gris, en base64 (Solar System Scope, CC BY 4.0 ; voir « Apports d'Astéria ») | 47 Ko |
 | `nimbus-ciel.js` | le moteur du ciel du module reçu (nuages en volume, atmosphère, astres, précipitations, son, interface), retouché | 281 Ko |
 | `nimbus-lumiere.js` | **LUMIERE**, la lumière commune : calques matière / émission, persistance, halo en pyramide, lumière portée, reflets, tirage AgX | 20 Ko |
+| `nimbus-glace.js` | **GLACE**, les prismes du palais de givre (réfraction par pixel), dessinés dans l'émission de LUMIERE | 11 Ko |
 | `nimbus-foudre.js` | **FOUDRE**, les quatre créations (ferrailleurs, sphère, cabinet, iris) rendues par LUMIERE sur leur photo | 25 Ko |
 | `nimbus-scene.js` | les nuits, Belle-Île, la cellule, la foudre du ciel et son tonnerre, les concerts, le phare, les farfadets, le catalogue, les salles, l'éveil | 48 Ko |
 | `construire.mjs` | assemblage du fichier autonome | 1 Ko |
@@ -251,3 +252,11 @@ Sources touchées : `nimbus-ciel.js` (passe principale, branche de l'eau seuleme
 
 ### Vérifié
 - Chromium sans tête (SwiftShader), autonome, 390 × 844 et 1280 × 800 : accueil, `sea`, `rose`, `aurora`, `nuages`, `autumn_rain`, foudre : 0 erreur, 0 requête réseau. Nuit de pleine lune vue vers l'est (26/09/2026, 22 h 30) : chemin de lune brisé. Non mesuré sur tablette ; le coût de la mer (dix cosinus et quatre lectures de texture par pixel d'eau) n'a pas été mesuré à part.
+
+## Réserves de livraison (23/12/2026) : le palais de givre, les ferrailleurs, la fluidité des créations
+
+**Lueurs et traits par le GPU** (`nimbus-lumiere.js`, `L.lueur`, `L.trait`, `L.decouper`, `L.glace`) : les halos ronds et les arcs ne passent plus par le canevas 2D d'émission (256 niveaux × EMAX : les grandes lueurs y faisaient des anneaux colorés autour du cabinet et de la sphère, et une trame de points autour des cristaux) mais par des instances dessinées en flottants. Un trait est l'intégrale d'un point gaussien le long de chaque segment : les segments se raccordent sans perle ni trou. Le contexte double suit lui-même sa matrice (`p.M`) ; le calque 2D n'est envoyé au GPU que s'il a servi (`cE.sale`), l'émission reste bornée à EMAX par couleur, comme avant. Ce qui reste au canevas : flammes des jouets, onde de la surcharge, textes, et les traits des concerts du ciel (inchangés).
+Conséquence : la sphère, l'iris et le cabinet n'ont plus ni tracé 2D ni envoi d'image pour leurs arcs ; dans le cabinet, l'oscillogramme et les textes ne sont redessinés (et envoyés) qu'une image sur trois. Le temps suit le réel jusqu'à 120 ms par image (55 avant).
+**Le palais de givre** (`nimbus-glace.js`, global `GLACE`) : dix-sept prismes (colonnes et plaques) calculés par pixel, réfraction et réflexions internes, trois indices (dispersion exagérée environ deux fois), biseaux, gradins de croissance, givre photographié ; les plaques planent à plat, les colonnes tournent. Le halo de 22° est un seul dégradé continu (rien au-dedans, bord rouge net, bleu au-dehors), les parhélies sont sur lui. Sans cibles flottantes : les anciens prismes dessinés.
+**Les ferrailleurs** : l'image photographique était déjà là ; restaient des jouets éclairés en plein jour. Leur planche est mise une fois dans la nuit du décor (couleurs retenues, froid d'en haut, lampes chaudes d'en bas), l'ombre au sol est douce, et les jouets pendus n'ont plus d'ombre ni de reflet en l'air.
+

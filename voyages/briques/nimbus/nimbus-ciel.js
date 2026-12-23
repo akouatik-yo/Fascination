@@ -4317,7 +4317,7 @@ class SkyAudio {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = new AC({latencyHint:'playback'});
+    const ctx = new AC({latencyHint:0.12});
     this.ctx = ctx;
 
     // 3-second pink-ish noise buffer

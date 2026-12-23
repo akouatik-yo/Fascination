@@ -295,3 +295,10 @@ Sources touchées : `sable-glsl.js`, `sable-moteur.js`, `sable-son.js`, `sable-p
 
 ### Vérifié
 - Chromium sans tête (SwiftShader), autonome, 390 × 844 et 1280 × 800 : Dunes aux quatre lumières (`?date=2026-12-20T09:25`, `12:45`, `16:45`, `21:30`), les trois préréglages, Archipel, réglages, photo, geste : 0 erreur, 0 requête réseau ; perte de contexte forcée puis retour : le ciel revient.
+
+## Réserves de livraison (23/12/2026) : bronze de l'Archipel, midi et nuit des Dunes
+
+- **Colonnes de l'Archipel « en fûts réguliers »** : sans objet, elles ont disparu au lot 3 bis (l'Archipel suspendu).
+- **Bacs et mât « maquette »** (`sable-suspendu-rendu.js`) : les bacs étaient des boîtes à faces planes d'un brun uni. Façades galbées (`galbe`), boudin poli et billes aux coins, tourillons, mât mince à bagues tournées (`bague`), colliers, épi, lest en poire. Le métal reflète enfin la nuit (`refletMetal` : ciel sombre, bande d'argent à l'horizon, lueur de la lune, mer de nuages floutée selon la rugosité, braise de l'abîme) ; vert-de-gris mat dans les creux, bronze clair le long des arêtes usées (partie décimale de la matière du sommet), fond des bacs rayé par le sable. Crénelage des bords fins inchangé (pas de lissage dans l'image HDR).
+- **Midi pâle** (`lumiereDunesCiel`, `FS_LOIN`) : lumière plus rasante (19° au plus au lieu de 25°), moins de lumière diffuse, pose plus courte et voile plus léger quand le Soleil est haut ; le désert lointain porte ses ombres (cinq pas vers la lumière dans la même carte de hauteurs) et ses creux s'assombrissent.
+- **Nuit plate** : la Lune éclairait jusqu'à 40° de hauteur ; elle reste entre 7° et 19°, plus vive, et les ombres sont bleues et profondes. Couchant, rasante et lune (préréglages) gardent leur lumière ; ils reçoivent seulement les ombres du désert lointain.

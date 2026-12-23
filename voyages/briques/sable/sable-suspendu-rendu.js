@@ -29,6 +29,18 @@
     // lumière commune du bronze, du fer et du sable : lune, ciel, lueur de l'abîme, ombres des plateaux
     const LUM = `
 float D_GGX(float nh, float r){ float a2 = r * r * r * r, d = nh * nh * (a2 - 1.) + 1.; return a2 / (3.14159 * d * d); }
+// ce que le métal reflète de la nuit : au-dessus, le ciel sombre et la grande lueur de la lune ; à l'horizon, une bande d'argent ; en dessous,
+// la mer de nuages elle-même (floue selon la rugosité) et la braise de l'abîme. Sans ce contraste, le bronze n'était qu'un brun uni.
+vec3 refletMetal(vec3 r, float rug){
+  vec3 c = mix(uHor * 1.1, uSkyHi * .7, smoothstep(0., .5, r.y));
+  c += uSunCol * (.13 * exp(-pow((r.y - .07) / (.06 + rug * .22), 2.)) + .16 * pow(max(dot(r, uSun) * .5 + .5, 0.), 6.));
+  if (r.y < .12){
+    vec2 uv = vec2(.5 + atan(r.x, -r.z) * .3535, .3333 + atan(max(-r.y, 0.), length(r.xz) + 1e-3) * .4);
+    vec3 m = pow(textureLod(uMer, uv, 1.5 + rug * 5.).rgb, vec3(2.2)) * uSunCol * vec3(.62, .60, .56) + uGlow * (.03 + .30 * pow(max(-r.y, 0.), 2.));
+    c = mix(c, mix(merBrume(r) * 1.5, m, uMerK), smoothstep(.12, -.06, r.y));
+  }
+  return c;
+}
 vec3 eclaire(vec3 p, vec3 n, vec3 V, vec3 alb, float metal, float rug, float ombre, float ao){
   vec3 L = uSun, H = normalize(L + V);
   float ndl = max(dot(n, L), 0.), nv = max(dot(n, V), 1e-3), nh = max(dot(n, H), 0.);
@@ -40,7 +52,7 @@ vec3 eclaire(vec3 p, vec3 n, vec3 V, vec3 alb, float metal, float rug, float omb
   // le ciel et ses reflets
   vec3 Fv = F0 + (1. - F0) * pow(1. - nv, 5.);
   col += alb * (1. - metal * .7) * mix(uSkyLo, uSkyHi, .5 + .5 * n.y) * ao * 1.4;
-  col += ciel(reflect(-V, n), false) * Fv * (1. - rug * .7) * ao * .8;
+  col += (metal > .3 ? refletMetal(reflect(-V, n), rug) * 1.5 : ciel(reflect(-V, n), false)) * Fv * (1. - rug * .7) * ao * .8;
   // la lueur chaude de la mer de brume, par en dessous
   float bas = exp(-max(p.y - MER_Y, 0.) * .38);
   col += alb * uGlow * bas * (.35 + .65 * max(-n.y, 0.) + .2 * (1. - abs(n.y))) * (.5 + .5 * ao);
@@ -90,7 +102,10 @@ void main(){
   // le fond de bronze lisse, patiné de vert-de-gris, sous le sable mince
   float pat = texture(uBruit, P * .3 + float(uK) * .17).r;
   vec3 bronze = mix(vec3(.2, .12, .055), vec3(.07, .14, .11), smoothstep(.5, .78, pat) * .7) * (.8 + .35 * texture(uBruit, P * 1.7).g);
-  bronze = mix(bronze, pow(texture(uBronze, P * 1.4 + float(uK) * .23).rgb, vec3(2.2)) * .8, uBronzeK);     // [images générées] le bronze
+  bronze = mix(bronze, pow(texture(uBronze, P * 1.4 + float(uK) * .23).rgb, vec3(2.2)) * 1.1, uBronzeK);     // [images générées] le bronze
+  // le fond : poli au milieu par le sable qui glisse (rayures en long), vert-de-gris vers les bords
+  float gris = smoothstep(.34, .74, texture(uBruit, P * vec2(.9, 1.7) + float(uK) * .31).r * .55 + texture(uBruit, P * 3.1 + .4).g * .30 + .26 * smoothstep(.12, .42, abs(P.y)));
+  float ray = texture(uBruit, vec2(P.x * .22, P.y * 9.)).a; bronze = mix(mix(bronze, vec3(.50, .31, .14), .4) * (.60 + .6 * ray), vec3(.060, .115, .090) * (.6 + .8 * ray), gris * .55);
   float couvre = smoothstep(.0, .01, epais);
   // micro-relief des grains, stries des coulées fraîches
   vec3 nl0 = vec3(cs * n.x + sn * n.y, -sn * n.x + cs * n.y, n.z);    // normale dans le repère du plateau
@@ -126,7 +141,7 @@ void main(){
   float sh = vis * ombrePl(vW, uK);
   float ao = clamp(.55 + .45 * smoothstep(-.03, .12, vL.y) - .25 * smoothstep(.4, 1.4, pente), .3, 1.);
   float rug = mix(couvre > .5 ? .62 : .3, .14, wet * couvre);
-  float metal = (1. - couvre) * .95;
+  float metal = (1. - couvre) * mix(.95, .3, gris); if (couvre < .5) rug = mix(.28, .7, gris);
   vec3 col = eclaire(vW, n, V, alb, metal, rug, sh, ao);
   // grains vus à contre-jour : les crêtes s'allument
   col += alb * uSunCol * sh * pow(1. - max(dot(n, V), 0.), 3.) * .25 * couvre * (1. - wet);
@@ -182,7 +197,7 @@ in vec3 vW, vN; in float vM; uniform int uSauf; out vec4 o;
 void main(){
   vec3 n = normalize(vN), V = normalize(uCam - vW);
   if (dot(n, V) < 0.) n = -n;
-  int m = int(vM + .5);
+  int m = int(floor(vM + .5)); float usure = clamp((vM + .5 - floor(vM + .5)) * 2.2, 0., 1.);   // la partie décimale : l'arête usée par les mains et le sable
   float pat = texture(uBruit, vW.xz * .45 + vW.y * .13).r, gr = texture(uBruit, (vW.xy + vW.zy) * 2.3).g;
   vec3 alb; float metal = 1., rug = .45;
   vec3 bt = bronzeTex(vW, n); float bl = dot(bt, vec3(.3, .55, .15));                                                           // [images générées] le bronze
@@ -191,10 +206,18 @@ void main(){
   else if (m == 1) { alb = vec3(.16, .15, .15) * (.8 + .4 * gr); rug = .34 + .2 * pat; }                                          // fer
   else if (m == 2) { alb = mix(vec3(.32, .21, .11), vec3(.1, .2, .17), smoothstep(.45, .8, pat) * .7); rug = .5;                 // mât, bras
                      alb = mix(alb, bt * 1.25, uBronzeK); rug = mix(rug, .56 - bl * 1.1, uBronzeK); }
-  else if (m == 3) { alb = vec3(.78, .56, .26); rug = .22 + .1 * gr; }                                                             // quille polie
+  else if (m == 3) { alb = vec3(.80, .55, .25); rug = .19 + .12 * gr; }                                                             // quille polie
   else if (m == 4) { alb = mix(vec3(.5, .34, .17), vec3(.2, .34, .28), smoothstep(.55, .85, pat) * .6) * (.85 + .3 * gr); rug = .4; metal = .55;   // cadre et auge de la vitrine
                      alb = mix(alb, bt * 1.15, uBronzeK); }
   else { alb = vec3(.035, .036, .045); metal = .2; rug = .25; }                                                                    // fond sombre de la vitrine
+  // la patine se dépose dans les creux (vert-de-gris mat), l'usure met à nu le bronze clair et poli le long des arêtes
+  if (m == 0 || m == 2 || m == 4){
+    float creux = clamp(.30 + smoothstep(.36, .62, pat + .30 * (gr - .5)), 0., 1.) * (1. - usure);
+    alb = mix(alb * vec3(1.05, .98, .88), vec3(.085, .215, .185) * (.6 + .8 * gr), creux * .72); metal = mix(max(metal, .9), .22, creux * .72); rug = mix(rug, .78, creux * .6);
+    float us = smoothstep(.40, 1., usure + .35 * (gr - .5)); alb = mix(alb, vec3(.83, .53, .23), us * .85); rug = mix(rug, .24, us * .8); metal = mix(metal, 1., us);
+    // coulures verticales sous les rebords
+    alb *= 1. - .30 * smoothstep(.55, .8, texture(uBruit, vec2(vW.x * 1.9 + vW.z * 1.3, vW.y * .16)).g) * (1. - us);
+  }
   float sh = ombrePl(vW, uSauf);
   float ao = .55 + .45 * clamp(n.y * .5 + .5, 0., 1.);
   vec3 col = eclaire(vW, n, V, alb, metal, rug, sh, ao);
@@ -427,6 +450,24 @@ void main(){
       const pt = (i, j) => { const th = i / N * Math.PI * 2, ph = j / M * Math.PI; const n = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)]; return [[c[0] + n[0] * r, c[1] + n[1] * r * (ry || 1), c[2] + n[2] * r], n]; };
       for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = pt(i, j), b = pt(i + 1, j), cc = pt(i + 1, j + 1), d = pt(i, j + 1); this.tri(a[0], cc[0], b[0], a[1], cc[1], b[1], m); this.tri(a[0], d[0], cc[0], a[1], d[1], cc[1], m); }
     };
+    // une bande galbée le long de x : pts = [[y, z, ny, nz, usure], …] (normales douces, usure en partie décimale de la matière)
+    Maille.prototype.galbe = function (x0, x1, pts, m) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], P = (x, q) => [x, q[0], q[1]], N = (q) => { const l = Math.hypot(q[2], q[3]) || 1; return [0, q[2] / l, q[3] / l]; };
+        const ma = m + a[4] * 0.45, mb = m + b[4] * 0.45;
+        const v = (x, q, mm) => [...P(x, q), ...N(q), mm];
+        this.v.push(...v(x0, a, ma), ...v(x1, a, ma), ...v(x1, b, mb), ...v(x0, a, ma), ...v(x1, b, mb), ...v(x0, b, mb));
+      }
+    };
+    // une bague tournée autour d'un axe vertical : profil [[y, rayon, usure], …]
+    Maille.prototype.bague = function (cx, cy, cz, prof, m, seg) {
+      seg = seg || 20;
+      const nor = prof.map((q, i) => { const a = prof[Math.max(0, i - 1)], b = prof[Math.min(prof.length - 1, i + 1)], dy = b[0] - a[0], dr = b[1] - a[1], l = Math.hypot(dy, dr) || 1; return [dy / l, -dr / l]; });
+      for (let i = 0; i < prof.length - 1; i++) for (let k = 0; k < seg; k++) {
+        const v = (j, q) => { const t = q / seg * Math.PI * 2, c = Math.cos(t), n = Math.sin(t); return [cx + c * prof[j][1], cy + prof[j][0], cz + n * prof[j][1], c * nor[j][0], nor[j][1], n * nor[j][0], m + (prof[j][2] || 0) * 0.45]; };
+        const a = v(i, k), b = v(i, k + 1), c = v(i + 1, k + 1), d = v(i + 1, k); this.v.push(...a, ...c, ...b, ...a, ...d, ...c);
+      }
+    };
     function charger(maille) {
       const d = new Float32Array(maille.v), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
@@ -440,16 +481,19 @@ void main(){
     // les éléments fixes : mât, bras, vitrine, berceau
     const fixe = new Maille();
     const yHaut = 8.25, yBas = S.MER - 0.7;
-    fixe.tube([[MAT.x, yBas, MAT.z], [MAT.x, yHaut, MAT.z]], 0.065, 2, 10);
-    for (let y = 0; y < 8.2; y += 1.25) fixe.tube([[MAT.x, y - 0.03, MAT.z], [MAT.x, y + 0.03, MAT.z]], 0.085, 2, 10);
-    fixe.sphere([MAT.x, yHaut + 0.08, MAT.z], 0.11, 3);
+    fixe.tube([[MAT.x, yBas, MAT.z], [MAT.x, yHaut, MAT.z]], 0.058, 2, 20);
+    // des bagues tournées, aux gorges sombres et aux filets usés ; un épi au sommet
+    const BAGUE = [[-0.085, 0.058, 0], [-0.075, 0.074, 1], [-0.06, 0.076, 1], [-0.05, 0.066, 0], [-0.03, 0.082, 0.5], [0, 0.092, 1], [0.03, 0.082, 0.5], [0.05, 0.066, 0], [0.06, 0.076, 1], [0.075, 0.074, 1], [0.085, 0.058, 0]];
+    for (let y = 0; y < 8.2; y += 1.25) fixe.bague(MAT.x, y, MAT.z, BAGUE, 2);
+    fixe.bague(MAT.x, yHaut, MAT.z, [[-0.02, 0.06, 0], [0, 0.10, 1], [0.03, 0.10, 1], [0.05, 0.05, 0], [0.08, 0.055, 0.6], [0.12, 0.10, 1], [0.18, 0.125, 1], [0.24, 0.105, 1], [0.29, 0.05, 1], [0.36, 0.022, 1], [0.44, 0.001, 1]], 3);
     PLATEAUX.forEach((p) => {
       const y = p.bras, R = 0.18, sg = Math.sign(p.x) || 1, pts = [[MAT.x, y, MAT.z]];
       const xc = p.x - sg * R;
       pts.push([xc, y, MAT.z]);
       for (let i = 1; i <= 6; i++) { const a = i / 6 * Math.PI / 2; pts.push([xc + sg * Math.sin(a) * R, y, MAT.z + (1 - Math.cos(a)) * R]); }
       pts.push([p.x, y, -0.04]);
-      fixe.tube(pts, 0.032, 2, 8);
+      fixe.tube(pts, 0.029, 2, 12);
+      fixe.bague(MAT.x, y, MAT.z, [[-0.055, 0.058, 0], [-0.05, 0.08, 1], [0.05, 0.08, 1], [0.055, 0.058, 0]], 2);   // le collier qui tient le bras
       fixe.tube([[p.x, y, -0.06], [p.x, y - 0.06, 0]], 0.022, 1, 6);    // le crochet
       fixe.tube([[MAT.x, y - 0.25, MAT.z], [MAT.x + Math.sign(p.x) * 0.25, y - 0.01, MAT.z]], 0.018, 2, 6);   // jambe de force
     });
@@ -479,8 +523,15 @@ void main(){
       m.boite(-W2, W2, -e, 0.0, -D2, D2, 0, true);
       // les rebords (leur dessus est le maillage du sable) : devant, derrière, et les murets des bouts percés d'un bec
       const RB = S.RIM_BOUT, EN = S.ENCOCHE;
-      m.quad([-W2, 0, D2], [W2, 0, D2], [W2, RIM, D2], [-W2, RIM, D2], [0, 0, 1], 0);
-      m.quad([W2, 0, -D2], [-W2, 0, -D2], [-W2, RIM, -D2], [W2, RIM, -D2], [0, 0, -1], 0);
+      // devant et derrière : une tôle galbée (gorge en bas, ventre, retour sous le boudin), et non une planche
+      for (const s of [1, -1]) {
+        const g = [[-e - 0.004, -0.004, -0.8, 0.5, 0.9], [-e + 0.004, 0.006, -0.3, 1, 1], [-0.012, 0.004, 0.25, 1, 0], [0.004, 0.002, -0.15, 1, 0], [0.02, 0.007, -0.45, 1, 0.1], [0.038, 0.014, 0, 1, 0.45], [0.054, 0.011, 0.5, 1, 0.1], [RIM - 0.004, 0.004, 0.7, 1, 0]].map(([y, z, ny, nz, us]) => [y, s * (D2 + z), ny, s * nz, us]);
+        m.galbe(s > 0 ? -W2 : W2, s > 0 ? W2 : -W2, g, 0);
+        m.tube([[-W2 - 0.006, RIM + 0.004, s * D2], [W2 + 0.006, RIM + 0.004, s * D2]], 0.0125, 0.42, 10);           // le boudin du bord, poli par l'usage
+        for (const q of [-1, 1]) m.sphere([q * W2, RIM + 0.004, s * D2], 0.021, 3);                                    // une bille à chaque coin
+        m.tube([[0, 0.012, s * (D2 + 0.008)], [0, 0.012, s * (D2 + 0.034)]], 0.042, 3, 18); m.sphere([0, 0.012, s * (D2 + 0.034)], 0.030, 3);   // le tourillon
+      }
+      for (const q of [-1, 1]) for (const s of [-1, 1]) m.tube([[q * W2, RB + 0.004, s * D2], [q * W2, RB + 0.004, s * EN]], 0.0105, 0.42, 8);
       [1, -1].forEach((sx) => {
         const x = sx * W2, n = [sx, 0, 0];
         m.quad([x, 0, sx * D2], [x, 0, sx * EN], [x, RB, sx * EN], [x, RB, sx * D2], n, 0);
@@ -495,7 +546,8 @@ void main(){
       for (let i = -2; i <= 2; i++) m.boite(i * W2 * 0.4 - 0.012, i * W2 * 0.4 + 0.012, -e - 0.025, -e, -D2 * 0.95, D2 * 0.95, 0);
       m.tube([[0, 0.01, -D2 - 0.05], [0, 0.01, D2 + 0.05]], 0.016, 1, 8);              // l'axe
       m.tube([[0, -e, 0], [0, -p.dq + 0.06, 0]], 0.014, 0, 6);                            // la tige de la quille
-      m.sphere([0, -p.dq, 0], 0.075 + 0.01 * PLATEAUX.indexOf(p), 3, 1.25);                 // le lest
+      // le lest : une poire tournée, gorge et pointe
+      { const q = (0.075 + 0.01 * PLATEAUX.indexOf(p)) / 0.075; m.bague(0, -p.dq, 0, [[0.115, 0.014, 0], [0.105, 0.03, 1], [0.092, 0.03, 1], [0.084, 0.02, 0], [0.066, 0.036, 0.4], [0.035, 0.062, 1], [0, 0.074, 1], [-0.035, 0.066, 1], [-0.065, 0.044, 0.8], [-0.088, 0.02, 0.5], [-0.12, 0.001, 1]].map((v) => [v[0] * q, v[1] * q, v[2]]), 3, 22); }
       const a = new Maille(), pts = [];
       for (let i = 0; i <= 16; i++) { const t = i / 16 * Math.PI; pts.push([0, Math.sin(t) * p.anse, -Math.cos(t) * (D2 + 0.05)]); }
       a.tube(pts, 0.018, 0, 8);

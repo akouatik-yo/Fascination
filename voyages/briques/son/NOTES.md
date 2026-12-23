@@ -6,6 +6,7 @@ Trois briques **génériques** en scripts classiques (aucune dépendance, aucune
 |---|---|---|
 | `analyse-son.js` | analyse musicale, hors ligne et en direct (global `ANALYSE_SON`) | 69 Ko |
 | `musiques.js` | musiques de l'appareil : séquenceur à six styles, six spectacles, cinq démos, Orbites, clavier polyphonique (global `MUSIQUES`) | 48 Ko |
+| `moteur-son.js` | moteur commun : sons fabriqués d’avance, voix comptées, surveillance (global `MOTEUR_SON`), voir la fin de cette page | 30 Ko |
 | `sortie.js` | sortie audio commune : égaliseur, compresseur, limiteur, réverbération calculée, nivellement (global `SORTIE_AUDIO`) | 12 Ko |
 | `nappe.js` | nappe d'ambiance : eau qui suit la profondeur, souffle, pression, grondement de poussée (global `NAPPE`) ; banc `nappe-banc.html` | 7 Ko |
 | `son-banc.html` | banc d'essai : fabriquer une musique, l'analyser, voir les temps et les sections, l'écouter par la sortie, le clavier | 17 Ko |
@@ -148,3 +149,25 @@ Aucune valeur non numérique dans les rendus, zéro erreur console, zéro requê
 
 ## Adoption de `sortie.js` dans les modules à son simple (vague 3)
 Lave, Feu, Astéria, Mycélium et Hérisson passent désormais par `SORTIE_AUDIO.creer(contexte, { reglages: { ajustement: -0.85 } }).entree` à la place de `destination`. Réglages neutres (égaliseur plat, pas d'écho, pas d'espace, compresseur à 0) : la chaîne ajoute seulement le limiteur à −1,5 dBFS et le plafond doux, qui n'agissent que sur les crêtes proches de 0 dBFS. **Le compresseur au repos rend +0,85 dB** (gain de rattrapage automatique du navigateur, mesuré sur sinus et bruit, 0,01 à 0,5 en amplitude) : `ajustement: -0.85` le compense exactement. Niveaux mesurés avant/après (crête et efficace en dBFS, 14 s de son, même scénario, sonde posée sur ce qui part vers `destination`) : lave −29,4 / −16,5 → −29,4 / −17,0 ; feu −30,6 / −18,9 → −30,5 / −18,8 ; Astéria −22,7 / −15,0 → −22,7 / −15,0 ; Mycélium −40,1 / −29,7 → −40,0 / −29,5 ; Hérisson −32,7 / −24,0 → −32,7 / −23,9. Écart ≤ 0,15 dB en efficace ; les crêtes bougent de ±0,5 dB d'une mesure à l'autre d'une même version (bruit tiré au hasard à chaque lancement). Le son n'a pas été écouté.
+
+
+## `moteur-son.js` — le moteur commun (23/12, retour d'essai sur tablette)
+
+**Le mal mesuré.** Les anciens feux d'artifice, rejoués hors ligne évènement par évènement (bouquet final, 791 évènements en 41 s) : 39 % d'un cœur de la machine d'essai en moyenne, 69 % au pire, 594 nœuds vivants. La chaîne fixe seule (42 nœuds, dont une convolution de 3,6 s à 4,2 %) en prenait déjà 9 à 11 %, sans aucun bruit. Sur un appareil supposé 6 à 10 fois plus lent, il faudrait 2 à 4 cœurs en moyenne au fil du son, qui n'en a qu'un : il rate ses échéances ; les bombes simples restent au bord de la limite. Reste une déduction : le fil audio bridé en direct n'a pas pu être essayé, et la tablette n'a pas été mesurée.
+
+**Après** (même bouquet, 20 voix) : 2,9 % en moyenne, 5,2 % au pire ; crête −5,9 dBFS (−0,9 avant) ; aucun silence de plus d'une demi-seconde ; passages forts 2 à 3 dB plus bas, passages calmes au même niveau. Coût par nœud : `scratchpad/son/mesures/noeuds.json`.
+
+**Le remède.** Tout ce qui coûte (filtres balayés, vibrato, enveloppes) est rendu d'avance par un `OfflineAudioContext` dans des tampons, en plusieurs variantes ; en direct, il ne reste que source → gain → panoramique → bus. Trois bus (`pres`, `moyen`, `loin`) portent l'air et la distance ; une réverbération courte (0,5 s) précédée d'échos francs faits de retards ; un limiteur, un plafond à −1,1 dBFS.
+- Une recette garde les nœuds d'origine : `faire(c, sortie, i, o)` reçoit un contexte hors ligne. Passer un module au moteur = déplacer ses fonctions de synthèse dans des recettes, puis remplacer les appels par `jouer`.
+- `jouer(nom, { delai })` : un bruit lointain attend dans une file sans nœud jusqu'à 0,6 s avant de se faire entendre (32 sources en attente coûtent autant que 16 voix qui jouent).
+- Voix pleines : la moins audible à cet instant cède (enveloppe connue d'avance), en 50 ms ; si le nouveau bruit est le plus faible, c'est lui qu'on refuse.
+- `latence` : 0,1 à 0,12 s pour une ambiance, 0,06 s pour un instrument touché.
+- Surveillance (toutes les 250 ms) : plus de 12 ms de trous en deux secondes → niveau 1 à 3 (voix à 75, 60, 40 % ; sans diffusion ; sans réverbération), puis tampon doublé ; retour d'un cran après 20 s de calme. Arrêt → reprise, puis contexte recréé après 2,5 s. Valeur impossible ou silence imprévu → contexte recréé.
+
+**Mesures pour le journal d'essai** : `window.VOYAGES_SON_MESURES`, objet simple récrit toutes les 250 ms (2 s pour les modules restés sur `sortie.js`, avec moins de champs). Communs : `etat`, `voix`, `voixPic`, `voixMax`, `refusees`, `retards` (nombre), `retardMs`, `reprises`, `latenceMs`, `taux`, `compteur` ('navigateur' = AudioContext.playbackStats, sinon 'horloge' ou 'aucun'), `journal` ([ms, texte]). Moteur seulement : `jouees`, `volees`, `groupees`, `tardives`, `recreations`, `niveau` (0 = complet, 3 = au plus léger), `creteDb`, `creteMaxDb`, `limiteurDb`, `sons`, `aFabriquer`, `memoireMo`. Absent tant que le son n'a pas été allumé.
+
+## `sortie.js` allégée et gardée (23/12)
+- Les étages facultatifs (basses, égaliseur, largeur, écho, réverbération) ne sont construits que si un réglage les demande. Même son.
+- Appareil modeste (mobile, ou 4 Go au plus) : réponse de réverbération limitée à 1,1 s, 32 bruits brefs à la fois (72 ailleurs ; `voixMax: 0` pour ne pas compter, ce que fait Résonance). Un bruit en trop est joué vide : sa fin est annoncée comme d'habitude.
+- Garde (`SORTIE_AUDIO.garder(contexte)`, posée par `creer`) : un arrêt que le module n'a pas demandé est relancé ; un `suspend()` du module est respecté ; toute source finie est débranchée ; plus de 15 ms de trous en deux secondes → la réverbération est retirée, puis l'égaliseur.
+- Le son n'a pas été écouté.

@@ -54,30 +54,39 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
 float vb(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y); }
 const vec3 KD = vec3(.30, .066, .022);   // m⁻¹ : absorption (Pope et Fry) avec un peu de diffusion d'eau de bassin
+// la cavité d'air vue à travers la vitre : la voûte mince laisse descendre une lumière d'aigue-marine, le ventre renvoie un croissant clair,
+// le mur d'eau du fond luit ; jamais un trou noir (l'air y est éclairé de partout par l'eau qui l'entoure)
+vec3 cavite(float pc, vec2 gp, vec3 Ez){
+  vec2 n = gp / (length(gp) + 1e-4);
+  float ourlet = 1. - smoothstep(.55, 1., pc), bas = ourlet * max(0., n.y), haut = ourlet * max(0., -n.y);
+  vec3 c = mix(vec3(.30, .62, .64), vec3(.42, .74, .74), pc) * (Ez * .55 + .3);
+  return c * (1. - .35 * haut) + vec3(.75, .9, .9) * bas * .55;
+}
 void main(){
   float x = mix(uVue.x, uVue.y, vUv.x), z = mix(uVue.z, uVue.w, vUv.y);
   vec4 cl = texture(uCol, vec2(vUv.x, .5)), c2 = texture(uCol2, vec2(vUv.x, .5));
   float eta = cl.r, bed = cl.g;
   // part d'eau du pixel (bord adouci d'un pixel)
   float w = clamp((eta - z) / uPx.y + .5, 0., 1.);
-  float aere = 0., poche = 0., nuage = 0.;
-  if (uFen.w > .5){
+  float aere = 0., poche = 0., nuage = 0.; vec2 gp = vec2(0.);
+  if (uFen.w > .003){
     vec2 q = (vec2(x, z) - uFen.xy) / (uFen.z * uFenN);
     if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && z > bed){
       float d = texture(uDens, q).r;
-      // au bout du canal, la nappe qui frappe le mur ne monte pas en jet : on s'en tient à la surface du canal 1D
-      float bordX = smoothstep(0., .04, q.x) * smoothstep(1., .96, q.x) * (1. - smoothstep(uFinX - 1.2, uFinX - .3, x));
-      // l'isoligne ~2 particules par case, adoucie sur un pixel (pas de dents de scie)
+      // au bout du canal, la nappe qui frappe le mur ne monte pas en jet ; près des bords de la fenêtre (les particules s'y
+      // entassent contre la paroi) : on revient en douceur à la surface du canal 1D ; uFen.w < 1 : la fenêtre se referme, fondu
+      float bordX = smoothstep(0., .04, q.x) * smoothstep(.985, .93, q.x) * (1. - smoothstep(uFinX - 1.2, uFinX - .3, x)) * uFen.w;
+      // l'isoligne ~2 particules par case (densité rapportée à la part de case au-dessus du fond), adoucie sur un pixel
       float fw = max(fwidth(d), .05);
       float wf = smoothstep(2. - fw, 2. + fw, d);
       vec3 ab = texture(uAir, q).rgb;
-      poche = ab.r; nuage = ab.g;
-      // le creux sans particules, sous la surface et près d'une poche marquée : la cavité d'air du tube
-      poche = max(poche, ab.b * (1. - smoothstep(1., 2., d)) * step(z, eta - .03));
-      wf *= 1. - smoothstep(.35, .65, poche);
-      // la masse des particules ; sous le sommet lissé des colonnes seulement pour une nappe mince (pas de trous), jamais dans un tube
-      w = mix(w, max(wf, w * step(eta - bed, .12) * (1. - smoothstep(.3, .7, poche))), bordX);
-      aere = smoothstep(2.6, 1.6, d) * smoothstep(.7, 1.3, d) * bordX;   // eau mêlée d'air (densité nettement basse, pas le bruit des particules)
+      nuage = ab.g; gp = vec2(dFdx(ab.r), dFdy(ab.r));
+      // la cavité : l'air enfermé sous la surface (tout ce que l'air libre n'atteint pas), ronde et adoucie
+      poche = ab.r * (1. - smoothstep(1.4, 2.4, d)) * bordX;
+      // la nappe plus mince qu'une case : son épaisseur vraie, colonne par colonne (sinon l'isoligne la perd)
+      float mince = clamp((bed + c2.b - z) / uPx.y + .5, 0., 1.) * c2.a;
+      w = mix(w, max(wf, mince), bordX);
+      aere = smoothstep(2.6, 1.6, d) * smoothstep(.7, 1.3, d) * bordX * (1. - c2.a * step(z, bed + c2.b)) * (1. - smoothstep(.02, .2, ab.r));   // eau mêlée d'air (densité nettement basse, pas le bruit des particules)
       nuage *= bordX;
     }
   }
@@ -96,7 +105,7 @@ void main(){
     // la lumière d'en haut, qui s'éteint avec la profondeur ; rais inclinés lus dans la lentille de la surface, plus haut dans le faisceau
     float lens = texture(uCol2, vec2(vUv.x - .35 * dd / (uVue.y - uVue.x), .5)).r;
     vec3 Ez = vec3(1.05, 1.0, .95) * exp(-KD * dd * 1.4);
-    float rais = (lens - 1.) * exp(-.18 * dd) * .6 * (1. - aere) * (1. - smoothstep(.1, .5, cl.b + cl.a)) * (1. - uFen.w * .85);
+    float rais = (lens - 1.) * exp(-.18 * dd) * .6 * (1. - aere) * (1. - smoothstep(.1, .5, cl.b + cl.a)) * (1. - step(.003, uFen.w) * .85);
     // l'eau traversée sur 1 m de largeur : le hall derrière, teinté ; la lumière diffusée vers l'œil, turquoise puis bleue
     vec2 dec = vec2(c2.g * .02 * exp(-dd * 2.), 0.);
     vec3 bg = uDecorOK > .5 ? textureLod(uDecor, vec2(vUv.x, 1. - vUv.y) + dec, 5.5).rgb : vec3(.06, .09, .12);
@@ -112,26 +121,22 @@ void main(){
       col = mix(col, sol + col * .2, (1. - dBed / bande) * .9);
     }
     // réflexion totale sous la surface : un liseré clair (dans le canal 1D ; dans la fenêtre, le bord de la masse)
-    float bord = uFen.w > .5 ? (1. - abs(w - .5) * 2.) * smoothstep(.04, .15, eta - bed) : 0.;   // pas de liseré sur la nappe mince (il en faisait un pavé blanc)
+    float bord = uFen.w > .003 ? (1. - abs(w - .5) * 2.) * smoothstep(.04, .15, eta - bed) : 0.;   // pas de liseré sur la nappe mince (il en faisait un pavé blanc)
     col += vec3(.16, .24, .28) * exp(-dd / .04) * step(dd, .3) + vec3(.5, .6, .65) * bord * .5;
     // écume et eau aérée : le déferlement du noyau (près de la surface), la masse mêlée d'air de la fenêtre, le bord de la poche
     float f = cl.b, df = cl.a;
     float nz = vb(vec2(x * 16. + uT * .8, z * 16.)) * .6 + vb(vec2(x * 40., z * 40. - uT)) * .4;
     float wv = clamp((f * 1.4 + df * .7) * exp(-dd / (.18 + .5 * f)) * (.35 + nz * 1.1), 0., .95);
     wv = max(wv, aere * (.55 + .5 * nz));
-    // le nuage de bulles : blanc, laiteux, qui s'éteint en montant
-    wv = max(wv, smoothstep(.05, .6, nuage) * .85);
-    col = mix(col, vec3(.86, .9, .92) * (Ez * .7 + .3), wv);
-    // la poche d'air : une cavité claire (l'air renvoie la lumière par réflexion totale), bordée d'un liseré lumineux
-    float pc = smoothstep(.35, .65, poche), liser = smoothstep(.12, .4, poche) * (1. - smoothstep(.45, .75, poche));
-    col = mix(col, vec3(.55, .74, .78) * (Ez * .6 + .45), pc * .9) + vec3(.75, .88, .92) * liser * .9;
-    w = max(w, max(pc, liser) * step(z, eta + .05) * step(bed, z));
-    a = w;
+    // le nuage de bulles : laiteux, teinté par l'eau, qui s'éteint en montant
+    wv = max(wv, smoothstep(.05, .8, nuage) * .6);
+    col = mix(col, vec3(.80, .89, .91) * (Ez * .7 + .3), wv);
+    col = mix(col, cavite(poche, gp, Ez), max(smoothstep(.3, .6, poche), (1. - w) * smoothstep(.02, .3, poche)));
+    a = clamp(w + smoothstep(.02, .3, poche), 0., 1.);   // pas de fil sombre entre l'eau et la cavité
     col *= a;
-  } else if (poche > .2){
-    // la poche d'air, hors de la masse reconstruite : claire, comme dans l'eau
-    col = vec3(.55, .74, .78) * .8; a = smoothstep(.2, .45, poche);
-    col *= a;
+  } else if (poche > .02){
+    // la cavité, hors de la masse reconstruite
+    a = smoothstep(.02, .3, poche); col = cavite(poche, gp, vec3(1.) * exp(-.2 * max(0., eta - z))) * a;
   }
   // tirage simple (épaule) et retour en sRGB
   col = col / (1. + col * .6);
@@ -152,7 +157,7 @@ void main(){
     const S = { suivi: true, fenetre: cfg.fenetre || 18, centre: 0, exag: 'auto', res: cfg.res || 0.5, exagCourant: 1, zhaut: 1.5, zbas: -3, carte: true, reglage: true };
     const surToucherFns = [], surCarteFns = [];
     const couches = [];
-    let fond = cfg.fond, niveau = cfg.niveau || 0, env = null, lisse = null, tPrec = 0, derniersChamps = null, vitreReflet = null, fondHall = null;
+    let fond = cfg.fond, niveau = cfg.niveau || 0, env = null, lisse = null, tPrec = 0, dtPrec = 0.016, derniersChamps = null, vitreReflet = null, fondHall = null;
     const decor = cfg.decor || null;
     let G = null, Gessaye = false, fenetre = null;   // rendu GL de l'eau (B) ; dernière fenêtre de particules
 
@@ -261,6 +266,7 @@ void main(){
         const x = rep.x0 + (k + 0.5) * dxm;
         eta[k] = x < 0 || x > c.nx * c.dx ? niveau : surface(c, x);
         bed[k] = x < 0 || x > c.nx * c.dx ? c.b[0] : lit(c.b, x, c.dx, c.nx);
+        if (x > c.nx * c.dx) { eta[k] = -1e3; bed[k] = -1e3; }   // derrière le mur du bout : le hall, pas d'eau
         foam[k] = c.ecume ? lit(c.ecume, x, c.dx, c.nx) : 0;
         def[k] = c.deferle ? lit(c.deferle, x, c.dx, c.nx) : 0;
       }
@@ -354,6 +360,9 @@ void main(){
       let ib = -1, eb = -1e9;
       for (let i = 1; i < c.nx - 1; i++) if (c.deferle[i] > 0.25 && c.h[i] > 1e-3) { const e = c.b[i] + c.h[i]; if (e > eb) { eb = e; ib = i; } }
       if (ib < 0) { suiviLame = null; return null; }
+      // seulement une lèvre qui plonge vers la plage, dans de l'eau : jamais la nappe déjà montée sur le sec ni la vague qui revient du mur
+      if (c.b[ib] > niveau - 0.12) { suiviLame = null; return null; }
+      { const p = Math.max(3, Math.round(1 / c.dx)), av = Math.min(c.nx - 1, ib + p), ar = Math.max(0, ib - p); if (c.b[av] + c.h[av] > c.b[ar] + c.h[ar]) { suiviLame = null; return null; } }
       const x = (ib + 0.5) * c.dx;
       if (!suiviLame || Math.abs(x - suiviLame.x) > 3) suiviLame = { x, t0: t };
       suiviLame.x = x;
@@ -376,6 +385,68 @@ void main(){
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) densite[j * nx + i] = im[((nz - 1 - j) * nx + i) * 4 + 3] / 255 * 4;
       return { x0, x1: x0 + mw, z0: bas, cellule: cel, nx, nz, densite, air: null, surface: null, profil: true };
     }
+    // densité lissée, rapportée à la part de chaque case qui est au-dessus du fond (sans quoi l'eau se troue le long du béton et les nappes
+    // minces disparaissent) ; cavités = cases vides que l'air libre n'atteint pas ; nuage de bulles
+    function preparerFenetre(F, c) {
+      if (G.Fvue === F && G.Ft === F.t) return;
+      G.Fvue = F; G.Ft = F.t;
+      const nx = F.nx, nz = F.nz, n = nx * nz, cle = nx + 'x' + nz;
+      if (G.fn !== cle) {
+        G.fn = cle; if (G.tDens) { G.C.liberer(G.tDens); G.C.liberer(G.tAir); }
+        G.tDens = G.C.texture(nx, nz, { format: 'r16f' }); G.tAir = G.C.texture(nx, nz, { format: 'rgba16f' });
+        ['dens', 'tmp', 'a1', 'a2', 'ouv', 'cav'].forEach((k) => { G[k] = new Float32Array(n); }); G.airv = new Float32Array(n * 4); G.libre = new Uint8Array(n); G.pile = new Int32Array(n); G.lit = new Int32Array(nx); G.x0F = null;
+      }
+      if (G.x0F !== F.x0 || G.z0F !== F.z0) { G.x0F = F.x0; G.z0F = F.z0; G.cav.fill(0); }
+      const ouv = G.ouv, dens = G.dens, tmp = G.tmp;
+      for (let i = 0; i < nx; i++) {
+        const zb = (lit(c.b, F.x0 + (i + 0.5) * F.cellule, c.dx, c.nx) - F.z0) / F.cellule;
+        G.lit[i] = clamp(Math.floor(zb), 0, nz - 1);
+        for (let j = 0; j < nz; j++) ouv[j * nx + i] = clamp(j + 1 - zb, 0, 1);
+      }
+      if (F.profil) for (let q = 0; q < n; q++) ouv[q] = 1;
+      flou5(F.densite, tmp, G.a2, nx, nz); flou5(G.a2, tmp, dens, nx, nz);   // deux passes : la surface des particules est rugueuse à l'échelle de 3 à 5 cases
+      flou5(ouv, tmp, G.a2, nx, nz); flou5(G.a2, tmp, G.a1, nx, nz);
+      for (let i = 0; i < nx; i++) {
+        let v = 0;
+        for (let j = nz - 1; j >= 0; j--) { const q = j * nx + i; if (G.a1[q] > 0.3 && j >= G.lit[i]) v = dens[q] / G.a1[q]; dens[q] = v; }   // sous le fond : on prolonge la valeur du dessus
+      }
+      G.C.envoyer(G.tDens, dens);
+      // l'air libre, du haut de la grille vers le bas (4 voisins) ; ce qui reste vide au-dessus du fond est enfermé
+      // (un passage d'une ou deux cases ne compte pas comme ouvert : le tube est fermé dès que la lèvre touche l'eau)
+      const libre = G.libre, pile = G.pile, vide = (i, j) => i < 0 || j < 0 || i >= nx || j >= nz || dens[j * nx + i] < 2 && j >= G.lit[i]; libre.fill(0); let sp = 0;
+      const essaie = (i, j) => { const q = j * nx + i; if (!(libre[q] & 1) && vide(i, j) && vide(i - 1, j) && vide(i + 1, j) && vide(i, j + 1) && vide(i, j - 1)) { libre[q] |= 1; pile[sp++] = q; } };
+      for (let i = 0; i < nx; i++) essaie(i, nz - 1);
+      while (sp) { const q = pile[--sp], i = q % nx, j = (q / nx) | 0; if (i > 0) essaie(i - 1, j); if (i < nx - 1) essaie(i + 1, j); if (j > G.lit[i]) essaie(i, j - 1); if (j < nz - 1) essaie(i, j + 1); }
+      const A1 = G.a1, A2 = G.a2;
+      for (let i = 0; i < nx; i++) {
+        let dessus = false;   // une cavité a toujours de l'eau au-dessus d'elle
+        for (let j = nz - 1; j >= 0; j--) {
+          const q = j * nx + i, l = libre[q] | (i ? libre[q - 1] : 1) | (i < nx - 1 ? libre[q + 1] : 1) | (j ? libre[q - nx] : 0) | (j < nz - 1 ? libre[q + nx] : 1);
+          A1[q] = !F.profil && dessus && !(l & 1) && dens[q] < 2 && j >= G.lit[i] ? 1 : 0;
+          if (dens[q] >= 2) dessus = true;
+        }
+      }
+      flou5(A1, tmp, A2, nx, nz);
+      for (let q = 0; q < n; q++) G.cav[q] += (Math.min(1, A2[q] * 1.7) - G.cav[q]) * 0.6;   // la cavité s'éclaire et s'éteint en douceur
+      A1.fill(0);
+      if (F.bulles && F.bulles.n) for (let i = 0; i < F.bulles.n; i++) {
+        const ii = Math.floor(F.bulles.x[i] / F.cellule), jj = Math.floor(F.bulles.z[i] / F.cellule);
+        if (ii >= 0 && jj >= 0 && ii < nx && jj < nz) A1[jj * nx + ii] += 0.5 + F.bulles.r[i] / F.cellule;
+      }
+      flou5(A1, tmp, A2, nx, nz);
+      for (let q = 0; q < n; q++) { G.airv[q * 4] = G.cav[q]; G.airv[q * 4 + 1] = Math.min(1, A2[q] * 1.6); }
+      G.C.envoyer(G.tAir, G.airv);
+      // épaisseur d'eau de chaque colonne (somme des particules) et part « pleine » de la colonne (0 sous une lèvre ou une cavité)
+      const ep = G.ep = G.ep && G.ep.length === nx ? G.ep : new Float32Array(nx), pl = G.pl = G.pl && G.pl.length === nx ? G.pl : new Float32Array(nx);
+      if (F.profil) { ep.fill(0); pl.fill(0); return; }
+      for (let i = 0; i < nx; i++) {
+        let se = 0, ss = 0, w = 0;
+        for (let a = -4; a <= 4; a++) { const ii = i + a; if (ii < 0 || ii >= nx) continue; const k = 5 - Math.abs(a); let e = 0; for (let j = G.lit[ii]; j < nz; j++) e += F.densite[j * nx + ii]; se += k * e; if (F.surface) ss += k * Math.max(0, F.z0 + F.surface[ii] - lit(c.b, F.x0 + (ii + 0.5) * F.cellule, c.dx, c.nx)); w += k; }
+        ep[i] = se / w / 4 * F.cellule; const S0 = ss / w;
+        pl[i] = clamp((ep[i] / Math.max(0.02, S0) - 0.45) / 0.3, 0, 1) * (1 - clamp((ep[i] - 0.45) / 0.3, 0, 1)) * clamp((ep[i] - 0.006) / 0.01, 0, 1);
+      }
+      for (let pas = 0; pas < 3; pas++) { let av = pl[0]; for (let i = 1; i < nx - 1; i++) { const v = pl[i]; pl[i] = (av + 2 * v + pl[i + 1]) / 4; av = v; } }   // pas de bord vertical là où la nappe rejoint la masse
+    }
     function dessinerEauGL(c, t) {
       const r = rep.rect;
       const k = Math.min(dpr, Math.sqrt(1.2e6 / Math.max(1, r.w * r.h)));
@@ -389,6 +460,7 @@ void main(){
       }
       const dxm = (rep.x1 - rep.x0) / nc, L = c.nx * c.dx, eta = new Float32Array(nc), foam = new Float32Array(nc);
       const F = fenetre || masqueProfil(c, t);
+      if (F && F.densite && F.nx && F.nz) preparerFenetre(F, c);
       for (let q = 0; q < nc; q++) {
         const x = rep.x0 + (q + 0.5) * dxm;
         let e = x < 0 || x > L ? niveau : surface(c, x);
@@ -397,8 +469,8 @@ void main(){
           const i = Math.min(F.nx - 1, Math.max(0, Math.floor((x - F.x0) / F.cellule)));
           let st = 0, nt = 0; for (let a = -5; a <= 5; a++) { const ii = i + a; if (ii >= 0 && ii < F.nx && F.surface[ii] > 0) { st += F.surface[ii]; nt++; } }
           const top = F.z0 + (nt ? st / nt : F.surface[i]);
-          const u = (x - F.x0) / (F.x1 - F.x0), bl = Math.min(1, u / 0.04, (1 - u) / 0.04);
-          if (F.surface[i] > 0) e = lerp(e, top, Math.max(0, bl));
+          const u = (x - F.x0) / (F.x1 - F.x0), bl = Math.min(1, u / 0.04, (0.985 - u) / 0.055);
+          if (F.surface[i] > 0) e = lerp(e, top, Math.max(0, bl)); else if (bl > 0) e = lerp(e, lit(c.b, x, c.dx, c.nx), bl);
         }
         eta[q] = e;
         const o = q * 4;
@@ -412,6 +484,10 @@ void main(){
         const prof = Math.max(0.05, eta[q] - G.col[q * 4 + 1]);
         G.col2[q * 4] = clamp(1 - Math.min(prof, 4) * 0.9 * e2, 0.25, 2.2);
         G.col2[q * 4 + 1] = (eta[b2] - eta[a]) / Math.max(1e-6, dx2);
+        // la nappe mince de la fenêtre : épaisseur et part pleine (0 hors de la fenêtre)
+        const fi = F && G.ep && F.nx ? (rep.x0 + (q + 0.5) * dxm - F.x0) / F.cellule - 0.5 : -1;
+        if (fi >= 0 && fi < F.nx - 1) { const i0 = Math.floor(fi), fr = fi - i0; G.col2[q * 4 + 2] = lerp(G.ep[i0], G.ep[i0 + 1], fr); G.col2[q * 4 + 3] = lerp(G.pl[i0], G.pl[i0 + 1], fr); }
+        else if (F || !(G.fondu > 0.003)) { G.col2[q * 4 + 2] = 0; G.col2[q * 4 + 3] = 0; }
       }
       // lentille adoucie (rais réguliers, pas un peigne quand la surface est hachée) ; éteinte là où l'eau est brisée
       for (let pas = 0; pas < 4; pas++) for (let q = 1; q < nc - 1; q++) G.col2[q * 4] = (G.col2[(q - 1) * 4] + 2 * G.col2[q * 4] + G.col2[(q + 1) * 4]) / 4;
@@ -423,31 +499,16 @@ void main(){
         if (dansF) G.col2[q * 4 + 1] *= 0.3;
       }
       G.C.envoyer(G.tCol, G.col); G.C.envoyer(G.tCol2, G.col2);
-      // la fenêtre de particules : densité et poches d'air
+      // la fenêtre de particules : densité et cavités d'air (recalculées seulement quand les particules ont bougé)
       let fen = [0, 0, 1, 0], fenN = [1, 1];
       if (F && F.densite && F.nx && F.nz) {
-        const cle = F.nx + 'x' + F.nz;
-        if (G.fn !== cle) { G.fn = cle; if (G.tDens) { G.C.liberer(G.tDens); G.C.liberer(G.tAir); } G.tDens = G.C.texture(F.nx, F.nz, { format: 'r16f' }); G.tAir = G.C.texture(F.nx, F.nz, { format: 'rgba16f' }); }
-        // densité adoucie (5 × 5 binomial, séparable) : ni le grain ni les colonnes des particules, une surface lisse
-        const nx = F.nx, nz = F.nz, src = F.densite;
-        if (!G.dens || G.dens.length !== nx * nz) { G.dens = new Float32Array(nx * nz); G.tmp = new Float32Array(nx * nz); G.airv = new Float32Array(nx * nz * 4); G.a1 = new Float32Array(nx * nz); G.a2 = new Float32Array(nx * nz); }
-        flou5(src, G.tmp, G.a2, nx, nz); flou5(G.a2, G.tmp, G.dens, nx, nz);   // deux passes : la surface des particules est rugueuse à l'échelle de 3 à 5 cases
-        G.C.envoyer(G.tDens, G.dens);
-        // poche d'air (adoucie : une cavité ronde, pas un pavé) et nuage de bulles (chaque bulle déposée sur la grille, puis floutée)
-        const A1 = G.a1, A2 = G.a2; A1.fill(0); A2.fill(0);
-        if (F.air) for (let i = 0; i < A1.length; i++) A1[i] = F.air[i] ? 1 : 0;
-        const pocheF = new Float32Array(nx * nz), pres = new Float32Array(nx * nz); flou5(A1, G.tmp, pocheF, nx, nz);
-        // « près d'une poche » : le creux sans particules autour des cases marquées est aussi la cavité (A n'en marque que le cœur)
-        flou5(pocheF, G.tmp, pres, nx, nz); flou5(pres, G.tmp, G.a2, nx, nz); flou5(G.a2, G.tmp, pres, nx, nz);   // trois passes : la cavité entière, pas seulement son cœur marqué
-        A1.fill(0);
-        if (F.bulles && F.bulles.n) for (let i = 0; i < F.bulles.n; i++) {
-          const ii = Math.floor(F.bulles.x[i] / F.cellule), jj = Math.floor(F.bulles.z[i] / F.cellule);
-          if (ii >= 0 && jj >= 0 && ii < nx && jj < nz) A1[jj * nx + ii] += 0.5 + F.bulles.r[i] / F.cellule;
-        }
-        flou5(A1, G.tmp, A2, nx, nz);
-        for (let i = 0; i < nx * nz; i++) { G.airv[i * 4] = Math.min(1, pocheF[i] * 2.4); G.airv[i * 4 + 1] = Math.min(1, A2[i] * 1.6); G.airv[i * 4 + 2] = Math.min(1, pres[i] * 25); G.airv[i * 4 + 3] = 0; }
-        G.C.envoyer(G.tAir, G.airv);
-        fen = [F.x0, F.z0, F.cellule, 1]; fenN = [F.nx, F.nz];
+        preparerFenetre(F, c);
+        G.fen = [F.x0, F.z0, F.cellule, 1]; G.fenN = [F.nx, F.nz]; G.fondu = 1; G.finProfil = !!F.profil;
+        fen = G.fen; fenN = G.fenN;
+      } else if (G.fen && G.fondu > 0.003 && !G.finProfil) {
+        // la fenêtre vient de se refermer : la masse des particules se fond dans la surface du canal
+        G.fondu = Math.max(0, G.fondu - Math.min(dtPrec, 0.1) / 0.7);
+        fen = [G.fen[0], G.fen[1], G.fen[2], G.fondu * G.fondu * (3 - 2 * G.fondu)]; fenN = G.fenN;
       }
       G.C.passe(G.P, null, { uCol: G.tCol, uCol2: G.tCol2, uDens: G.tDens || G.vide, uAir: G.tAir || G.vide, uDecor: G.tDecor || G.vide,
         uVue: [rep.x0, rep.x1, rep.z0, rep.z1], uFen: fen, uFenN: fenN, uPx: [(rep.x1 - rep.x0) / w, (rep.z1 - rep.z0) / h], uT: t, uDecorOK: G.tDecor ? 1 : 0, uExag: rep.exag, uFinX: L },
@@ -590,7 +651,7 @@ void main(){
     function dessiner(champs, t, dt, fen) {
       if (!champs) return;
       fenetre = fen !== undefined ? fen : (champs.fenetre || null);
-      dt = dt != null ? dt : Math.max(0.001, Math.min(0.1, t - tPrec)); tPrec = t; derniersChamps = champs;
+      dt = dt != null ? dt : Math.max(0.001, Math.min(0.1, t - tPrec)); tPrec = t; dtPrec = dt; derniersChamps = champs;
       if (!img) redimensionner();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       viser(champs, dt);

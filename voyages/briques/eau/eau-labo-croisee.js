@@ -24,7 +24,7 @@
 
       // Deux houles réglables (par défaut : damier net à 90° !).
       this.w1 = { dirDeg: 25,  period: 3.4, amp: 0.55 };
-      this.w2 = { dirDeg: 115, period: 3.4, amp: 0.52 };
+      this.w2 = { dirDeg: 115, period: 3.7, amp: 0.52 };   // périodes voisines, pas égales : la mer ne se répète pas toutes les 3,4 s
       this.dusk = 0.25;        // 0 = soleil rasant doré, 1 = crépuscule profond
 
       // Digue interactive qui fait taire / réveille un groupe de touches du Piano des Marées !
@@ -204,8 +204,13 @@
       this.off.height = 120;
       this.offCtx = this.off.getContext('2d');
       this.img = this.offCtx.createImageData(160, 120);
+      // le beau rendu (eau-labo-eau.js) ; sans WebGL 2, le dessin 2D ci-dessous
+      this.gl = null; this.echelle = 1;
+      try { this.gl = root.EAU_LABO_GL ? root.EAU_LABO_GL.croisee(field) : null; } catch (e) { this.gl = null; }
       this.resize();
     }
+
+    detruire() { if (this.gl) { this.gl.detruire(); this.gl = null; } }
 
     resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -219,6 +224,7 @@
 
     screenToWorldTop(clientX, clientY) {
       const r = this.canvas.getBoundingClientRect();
+      if (this.gl) return this.gl.sol(clientX - r.left, clientY - r.top) || { x: 1e3, z: 1e3 };
       const u = (clientX - r.left) / Math.max(1, r.width);
       const v = (clientY - r.top) / Math.max(1, r.height);
       return { x: (u - 0.5) * 16.0, z: (v - 0.5) * 11.0 };
@@ -233,12 +239,31 @@
       const ctx = this.ctx;
       const W = this.canvas.width, H = this.canvas.height;
       const f = this.field;
+      if (this.gl) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5), l = W / dpr, h = H / dpr;
+        if (this.gl.dessiner(l, h, this.echelle)) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.gl.cv, 0, 0, W, H); if (f.mode === 'piano' && f.keysVisible) this._noms(ctx, dpr); }
+        return;   // contexte perdu : on garde la dernière image, le socle s'occupe du retour
+      }
       if (f.view === 'top' || f.mode === 'piano') {
         this._renderTop(ctx, W, H);
       } else {
         this._renderSkimmingPerspective(ctx, W, H);
       }
     }
+
+    // le nom de chaque note, sous sa boule de verre
+    _noms(ctx, dpr) {
+      const f = this.field, noms = this.nomsNotes();
+      ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = "600 13px 'Voyages Sans', system-ui, sans-serif"; ctx.lineJoin = 'round';
+      for (const fl of f.floats) {
+        const e = this.gl.ecran(fl.x, fl.y, fl.z); if (!e) continue;
+        const muet = fl.mutedByDike || (f.soloIndex >= 0 && f.soloIndex !== fl.idx), y = e.py + this.gl.rayon * e.e * 0.9 + 12;
+        ctx.strokeStyle = 'rgba(4,14,22,0.75)'; ctx.lineWidth = 3; ctx.strokeText(noms[fl.idx], e.px, y);
+        ctx.fillStyle = muet ? 'rgba(170,186,196,0.6)' : fl.glow > 0.25 ? '#ffe2a0' : 'rgba(236,246,250,0.92)'; ctx.fillText(noms[fl.idx], e.px, y);
+      }
+      ctx.restore();
+    }
+    nomsNotes() { return ['Do', 'Ré', 'Mi', 'Sol', 'La', 'Do+', 'Ré+', 'Mi+', 'Sol+', 'La+']; }
 
     _skyColors() {
       const d = this.field.dusk;

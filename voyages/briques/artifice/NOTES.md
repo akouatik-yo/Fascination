@@ -10,7 +10,7 @@ Ouvrir `index.html` (scripts séparés) ou `artifice-autonome.html` (un seul fic
 | `artifice-pieces.js` | **le modèle de pièce et son interprète** (une pièce = des données ; l'interprète la fait tirer ; durées, premier éclat) | 57 Ko |
 | `artifice-magasin.js` | **le magasin** : 136 pièces en 13 familles (127, puis 9 figures au lot 7), en données pures (JSON), la palette, les calibres | 41 Ko |
 | `artifice-spectacle.js` | le spectacle sans fin, écrit en « cues » du modèle de pièce ; un cycle mis à plat pour le compositeur | 12 Ko |
-| `artifice-son.js` | le son (retard de la distance, convolution par lieu ; ajoutés : pétard, mèche) | 14 Ko |
+| `artifice-son.js` | le son (retard de la distance, écho par lieu) : recettes et aiguillage ; sons fabriqués d'avance et joués par `../son/moteur-son.js` (voir `../son/NOTES.md`) | 13 Ko |
 | `artifice-images.js` | la photo de l'étang (WebP, 169 Ko) et ses masques (PNG, 43 Ko), en base64 ; depuis décembre 2026, la photo de la baie (WebP, 77 Ko), ses masques (PNG, 5 Ko) et le sable du bac (WebP, 75 Ko) | 472 Ko |
 | `artifice-moteur.js` | la vue, le cadrage de la photo, les postes de tir (ciel, barges, barques, libre), le rendu WebGL2, les pièces posées, le mode pas à pas (vignettes), le repli 2D ; API `ARTIFICE.creer(hôte, réglages)` | 45 Ko |
 | `bac-a-sable.js` | **le bac à sable générique** (indépendant des feux) : objets posés, sélection, gestes, formes, mèches, allumage, propagation, petite physique, annuler, sauvegarde | 39 Ko |

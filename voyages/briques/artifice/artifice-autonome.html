@@ -3398,208 +3398,436 @@ void main(){
 })();
 
 </script>
-<script>/* artifice-son.js */
-/* Voyages — briques/artifice · le son du feu d'artifice (Web Audio, tout fabriqué sur l'appareil)
-   ARTIFICE_SON.creer() → { allumer(on), actif(), volume(v), decor(nom), evenement(type, x, y, z, p, camH), fermer() }
-   - chaque bruit part au moment de l'éclair, mais arrive après distance / 343 m/s (≈ 1,1 s pour un éclat
-     à 380 m) ; il s'affaiblit avec la distance, perd ses aigus (absorption de l'air), se place à gauche
-     ou à droite ;
-   - éclat : claquement (bruit blanc bref), coup grave (sinus qui glisse de 70 à 30 Hz), roulement (bruit
-     brun) ; marron : plus sec, plus fort, avec écho ; départ : le « poum » du mortier et le souffle ;
-     sifflet : glissando vibré ; crépitement : une rafale de claquements de 2 à 6 ms, fabriquée une fois ;
-     fontaines, roue, cascade, bengale : chuintements ; abeilles : bourdon ; poissons : frisson ;
-   - réverbération à convolution : réponse fabriquée selon le décor (le lac : longue, avec le retour de la
-     rive et des arbres ; la plage du bac à sable : plus sèche, plus courte) ;
-   - compresseur en sortie ; nombre de voix limité ; coupé quand l'onglet se cache ;
-   - depuis le lot 7 : tout passe par la sortie commune (son/sortie.js : compresseur doux, limiteur à −1,5 dBFS,
-     plafond strict), avec la musique du compositeur (sortieCommune() → { contexte, destination }) : les détonations
-     plus une musique ne saturent plus.
-   Écrit pour Voyages ; architecture (délai de distance, absorption, convolution, compresseur) d'après
-   les archives du lot 4, réécrite ; bruit rose de Paul Kellet comme dans Fascinations (bruits.js). */
+<script>/* ../son/moteur-son.js */
+/* Voyages — briques/son · le moteur commun du son (Web Audio)
+   Pourquoi : calculer chaque bruit en direct (filtres balayés, longue convolution, dix égaliseurs) demandait plus d'un cœur
+   entier à une tablette ; le son grésillait puis se taisait. Ici tout est fabriqué D'AVANCE ; en direct, il ne reste que
+   de la lecture : source → gain → panoramique → un des trois bus partagés.
+
+   const m = MOTEUR_SON.page({ latence, voix, reverb })     // UN moteur, donc un contexte, par page (les options du premier appel comptent)
+   m.fabriquer({ eclat: { duree: 1.6, variantes: 4, faire(c, sortie, i, o) { … nœuds ordinaires, hors ligne … } } }) → promesse
+        recette : duree (s), variantes, canaux (1 ou 2), taux (Hz), boucle (fondu en s : la jonction est raccordée), faire(…) ou
+        calcul(tableaux, taux, i, o) ; o = { blanc, rose, brun (tampons), alea() (graine fixe), bruit(…), ton(…) }
+   m.jouer(nom, { gain, pan, bus: 'pres'|'moyen'|'loin', delai, vitesse, vitesseFin, duree, attaque, chute, boucle, groupe, priorite }) → bool
+   m.boucle(nom, { gain, pan, bus, vitesse }) → { regler({ gain, pan, vitesse }, tau), arreter(tau) }    // nappe continue
+   m.allumer(on) → bool   m.volume(v)   m.reverb(reglages)   m.actif()   m.preparer(noms) → promesse   m.pret(nom)
+   m.contexte()   m.entree(bus)   m.musique (nœud ; à relire dans m.surContexte(f), rappelé si le contexte est recréé)
+   m.maintenant() → l'instant de départ juste, sans la gigue du tampon   m.mesures()   m.fermer()
+
+   Surveillance : un retard audio allège (voix, puis réverbération), un arrêt relance, un blocage recrée le contexte.
+   Mesures pour le journal d'essai : window.VOYAGES_SON_MESURES (voir NOTES.md). */
 (function () {
   'use strict';
-  const AC = () => window.AudioContext || window.webkitAudioContext;
-  const C_SON = 343;
+  const borne = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const TAUX = 48000, PAS_ENV = 0.05, AVANCE = 0.6;
+  const graine = (n) => { let f = n >>> 0; return () => { f = (f + 0x6D2B79F5) | 0; let t = Math.imul(f ^ (f >>> 15), 1 | f); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const souffler = () => new Promise((f) => setTimeout(f, 0));
 
-  function creer() {
-    let c = null, maitre = null, sec = null, envoi = null, conv = null, comp = null, on = false, vol = 0.8, decorNom = 'lac';
-    let blanc = null, rose = null, brun = null, crep = null, voix = 0, ambG = null, ambSrc = null, sortie = null, busMusique = null;
-    const R = {};
-    function bruits() {
-      const sr = c.sampleRate;
-      const mk = (sec, f) => { const b = c.createBuffer(1, Math.round(sr * sec), sr); f(b.getChannelData(0), sr); return b; };
-      blanc = mk(3, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
-      rose = mk(4, (d) => { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
-          d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; } });
-      brun = mk(4, (d) => { let b = 0; for (let i = 0; i < d.length; i++) { b = (b + 0.03 * (Math.random() * 2 - 1)) / 1.03; d[i] = b * 3.2; } });
-      // 2,5 s de crépitements : des claquements brefs, en grappes, de hauteurs variées
-      crep = mk(2.5, (d, sr) => { let t = 0;
-        while (t < d.length) { t += Math.round(sr * (0.004 + Math.random() * 0.03) * (Math.random() < 0.2 ? 3 : 1));
-          const L = Math.round(sr * (0.002 + Math.random() * 0.005)), a = 0.4 + Math.random() * 0.6, f = 0.2 + Math.random() * 0.6; let y = 0;
-          for (let k = 0; k < L && t + k < d.length; k++) { y = y * f + (Math.random() * 2 - 1) * (1 - f); d[t + k] += y * a * Math.exp(-k / (L * 0.3)) * 2.2; } } });
-    }
-    // réponse impulsionnelle : bruit qui décroît, et des échos selon le décor
-    function reponse(nom) {
-      const sr = c.sampleRate, lac = nom !== 'plage', dur = lac ? 3.6 : 2.4;
-      const b = c.createBuffer(2, Math.round(sr * dur), sr);
-      for (let ch = 0; ch < 2; ch++) {
-        const d = b.getChannelData(ch); let lp = 0;
-        for (let i = 0; i < d.length; i++) {
-          const t = i / sr;
-          let e = Math.exp(-t / (lac ? 0.9 : 0.45)) * (t < 0.02 ? t / 0.02 : 1);
-          if (lac) e += 0.55 * Math.exp(-Math.pow((t - 0.62 - ch * 0.03) / 0.09, 2)) + 0.35 * Math.exp(-Math.pow((t - 1.35 - ch * 0.05) / 0.25, 2)) + 0.18 * Math.exp(-Math.pow((t - 2.3) / 0.4, 2));
-          else e += 0.7 * Math.exp(-Math.pow((t - 0.11 - ch * 0.02) / 0.012, 2)) + 0.5 * Math.exp(-Math.pow((t - 0.23 + ch * 0.02) / 0.02, 2)) + 0.3 * Math.exp(-Math.pow((t - 0.41) / 0.05, 2));
-          lp += ((Math.random() * 2 - 1) - lp) * (lac ? 0.25 : 0.4);      // la queue perd ses aigus
-          d[i] = lp * e * 0.9;
-        }
-      }
-      return b;
-    }
+  // ───── les bruits de base, fabriqués une fois ─────
+  let bruits = null;
+  async function bruitsDeBase() {
+    if (bruits) return bruits;
+    const h = graine(4242), n = TAUX * 3, B = {};
+    const mk = (f) => { const b = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: TAUX }); f(b.getChannelData(0)); return b; };
+    B.blanc = mk((d) => { for (let i = 0; i < n; i++) d[i] = h() * 2 - 1; }); await souffler();
+    B.rose = mk((d) => { let a = 0, b = 0, c = 0, e = 0, g = 0, k = 0, l = 0;      // Paul Kellet
+      for (let i = 0; i < n; i++) { const w = h() * 2 - 1;
+        a = 0.99886 * a + w * 0.0555179; b = 0.99332 * b + w * 0.0750759; c = 0.969 * c + w * 0.153852; e = 0.8665 * e + w * 0.3104856; g = 0.55 * g + w * 0.5329522; k = -0.7616 * k - w * 0.016898;
+        d[i] = (a + b + c + e + g + k + l + w * 0.5362) * 0.11; l = w * 0.115926; } }); await souffler();
+    B.brun = mk((d) => { let b = 0; for (let i = 0; i < n; i++) { b = (b + 0.03 * (h() * 2 - 1)) / 1.03; d[i] = b * 3.2; } }); await souffler();
+    return (bruits = B);
+  }
+
+  // ───── fabrication : une recette → des tampons, avec leur enveloppe (pour savoir à tout instant qui s'entend le moins) ─────
+  function outils(c, sortie, B, h) {
+    const o = Object.assign({ alea: h, ra: (a, b) => a + (b - a) * h() }, B);
+    // enveloppe courante des bruitages : montée droite, chute exponentielle
+    const env = (g, t, dur, a, att) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
+    o.bruit = (buf, t, dur, type, f0, f1, q, a, att, dest) => {
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true;
+      f.type = type; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur); f.Q.value = q || 0.7;
+      env(g, t, dur, a, att || 0.002); s.connect(f).connect(g).connect(dest || sortie); s.start(t, h() * 2); s.stop(t + dur + 0.02); return { source: s, filtre: f, gain: g };
+    };
+    o.ton = (t, dur, type, f0, f1, a, att, dest) => {
+      const s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(f0, t); if (f1) s.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      env(g, t, dur, a, att || 0.004); s.connect(g).connect(dest || sortie); s.start(t); s.stop(t + dur + 0.02); return { source: s, gain: g };
+    };
+    o.lfo = (param, f, prof, t, dur, f1) => { const l = c.createOscillator(), g = c.createGain(); l.frequency.setValueAtTime(f, t); if (f1) l.frequency.linearRampToValueAtTime(f1, t + dur); g.gain.value = prof; l.connect(g).connect(param); l.start(t); l.stop(t + dur); };
+    return o;
+  }
+  async function fabriquerUn(nom, r, i) {
+    const B = await bruitsDeBase(), taux = r.taux || TAUX, canaux = r.canaux || 1, fondu = r.boucle || 0;
+    let k = 7; for (const x of nom) k = (k * 31 + x.charCodeAt(0)) | 0;
+    const h = graine(k + i * 7919), n = Math.round((r.duree + fondu) * taux);
+    let b;
+    if (r.calcul) { b = new AudioBuffer({ length: n, numberOfChannels: canaux, sampleRate: taux }); r.calcul(Array.from({ length: canaux }, (_, c) => b.getChannelData(c)), taux, i, { alea: h, ra: (x, y) => x + (y - x) * h() }); }
+    else { const c = new OfflineAudioContext(canaux, n, taux); r.faire(c, c.destination, i, outils(c, c.destination, B, h)); b = await c.startRendering(); }
+    if (fondu) {      // la fin se fond dans le début : aucune jonction audible
+      const nf = Math.round(fondu * taux), nb = n - nf, b2 = new AudioBuffer({ length: nb, numberOfChannels: canaux, sampleRate: taux });
+      for (let c = 0; c < canaux; c++) { const s = b.getChannelData(c), d = b2.getChannelData(c); d.set(s.subarray(0, nb)); for (let j = 0; j < nf; j++) { const x = (j / nf) * Math.PI / 2; d[j] = s[j] * Math.sin(x) + s[nb + j] * Math.cos(x); } }
+      b = b2;
+    } else for (let c = 0; c < canaux; c++) { const d = b.getChannelData(c), nf = Math.min(d.length, Math.round(0.006 * taux)); for (let j = 0; j < nf; j++) d[d.length - 1 - j] *= j / nf; }
+    const p = Math.round(PAS_ENV * taux), env = new Float32Array(Math.ceil(b.length / p)); let crete = 0;
+    for (let c = 0; c < canaux; c++) { const d = b.getChannelData(c); for (let e = 0; e < env.length; e++) { let z = 0; const a = e * p, f = Math.min(d.length, a + p); for (let j = a; j < f; j++) { const v = d[j]; z += v * v; if (v > crete) crete = v; else if (-v > crete) crete = -v; } env[e] = Math.max(env[e], Math.sqrt(z / Math.max(1, f - a))); } }
+    if (!(crete < 1e3)) throw new Error('son « ' + nom + ' » : valeur impossible');
+    const reste = new Float32Array(env.length); for (let e = env.length - 1, m = 0; e >= 0; e--) reste[e] = m = Math.max(m, env[e]);      // le plus fort de ce qui reste à entendre
+    return { tampon: b, reste, crete };
+  }
+
+  // plafond : droit jusqu'à 0,7 puis courbé vers 0,88 (−1,1 dBFS) ; il ne sert que si le limiteur laisse passer une attaque
+  const COURBE = (() => { const n = 2049, c = new Float32Array(n), s = 0.7, p = 0.88; for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a <= s ? a : s + (p - s) * Math.tanh((a - s) / (p - s))); } return c; })();
+  const REVERB = { niveau: 0.5, duree: 0.45, clarte: 0.3, envois: { pres: 0.3, moyen: 0.5, loin: 0.7 }, echos: [], echoClarte: 1800 };
+  const BUS = { pres: 0, moyen: 8500, loin: 4200 };      // l'air mange les aigus : un filtre par bus, pas par voix
+
+  function creer(options) {
+    const O = Object.assign({ latence: 0.1, voix: 20, voixMin: 6, reverb: null, volume: 0.8, contexte: null }, options || {});
+    let R = Object.assign({}, REVERB, O.reverb || {});
+    let c = null, g = null, on = false, vol = O.volume, fini = false, musiqueVue = false, latence = O.latence, niveau = 0;
+    const sons = {}, recettes = {}, attente = [], voix = [], nappes = [], abonnes = [];
+    const S = { jouees: 0, groupees: 0, volees: 0, refusees: 0, tardives: 0, pasPretes: 0, retards: 0, retardMs: 0, reprises: 0, recreations: 0, creteMaxDb: -120, creteDb: -120, voixPic: 0, journal: [] };
+    const horsLigne = !!O.contexte;
+    const noter = (quoi) => { S.journal.push([Math.round(performance.now()), quoi]); if (S.journal.length > 60) S.journal.shift(); };
+
+    // ───── le graphe fixe : trois bus, une réverbération courte, un limiteur ─────
     function monter() {
-      const A = AC(); if (!A) return false;
-      c = new A({ latencyHint: 'interactive' });
-      bruits();
-      comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.25;
-      maitre = c.createGain(); maitre.gain.value = 0;
-      sec = c.createGain(); sec.gain.value = 0.9;
-      envoi = c.createGain(); envoi.gain.value = 0.5;
-      conv = c.createConvolver(); conv.buffer = reponse(decorNom);
-      const lpr = c.createBiquadFilter(); lpr.type = 'lowpass'; lpr.frequency.value = 3200;
-      sec.connect(comp); envoi.connect(conv); conv.connect(lpr); lpr.connect(comp); comp.connect(maitre);
-      // la sortie commune : les feux (après leur volume) et la musique, ensemble dans le limiteur
-      busMusique = c.createGain(); busMusique.gain.value = 1;
-      if (window.SORTIE_AUDIO) {
-        sortie = window.SORTIE_AUDIO.creer(c, { reglages: { compresseur: 25, espace: 0, echo: 0 } });
-        maitre.connect(sortie.entree); busMusique.connect(sortie.entree);
-      } else { maitre.connect(c.destination); busMusique.connect(c.destination); }
-      ambiance();
+      const A = window.AudioContext || window.webkitAudioContext; if (!A && !horsLigne) return false;
+      if (horsLigne) c = O.contexte;
+      else { try { c = new A({ latencyHint: latence }); } catch (e) { try { c = new A(); } catch (e2) { c = null; return false; } } }
+      const gain = (v) => { const n = c.createGain(); n.gain.value = v; return n; };
+      const passeBas = (f) => { const n = c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.Q.value = 0.5; return n; };
+      g = { bus: {}, melange: gain(1), maitre: gain(0), musique: gain(1), somme: gain(0.8), lim: c.createDynamicsCompressor(), rattrapage: gain(1), plafond: c.createWaveShaper(), oreille: c.createAnalyser(), envoi: gain(1) };
+      g.envoi.channelCount = 1; g.envoi.channelCountMode = 'explicit';
+      for (const b in BUS) { const e = gain(1); let s = e; if (BUS[b]) { s = passeBas(BUS[b]); e.connect(s); } s.connect(g.melange); const v = gain(0); s.connect(v).connect(g.envoi); g.bus[b] = { entree: e, envoi: v }; }
+      Object.assign(g.lim.threshold, { value: -9 }); g.lim.knee.value = 6; g.lim.ratio.value = 20; g.lim.attack.value = 0.002; g.lim.release.value = 0.18;
+      g.rattrapage.gain.value = RATTRAPAGE;      // le navigateur ajoute un gain de compensation au compresseur : on le retire
+      g.plafond.curve = COURBE; g.oreille.fftSize = 2048;
+      g.melange.connect(g.maitre).connect(g.somme); g.musique.connect(g.somme);
+      g.somme.connect(g.lim).connect(g.rattrapage).connect(g.plafond).connect(c.destination); if (!horsLigne) g.plafond.connect(g.oreille);
+      salle();
+      if (!horsLigne) { c.addEventListener('statechange', () => { if (vif() && c && c.state !== 'running') setTimeout(tour, 60); }); c.addEventListener('error', () => { noter('erreur du contexte'); recreer('erreur'); }); }
+      for (const n of nappes) n._brancher();
       return true;
     }
-    // l'ambiance : l'eau qui clapote (l'étang) ou le ressac et le vent (la plage), très bas
-    function ambiance() {
-      if (!c) return;
-      if (ambSrc) { try { ambSrc.stop(); } catch (e) { /* déjà arrêté */ } }
-      const s = c.createBufferSource(); s.buffer = decorNom === 'plage' ? rose : brun; s.loop = true;
-      const f = c.createBiquadFilter(); f.type = decorNom === 'plage' ? 'bandpass' : 'lowpass'; f.frequency.value = decorNom === 'plage' ? 320 : 260; f.Q.value = 0.7;
-      ambG = c.createGain(); ambG.gain.value = decorNom === 'plage' ? 0.04 : 0.05;
-      const lfo = c.createOscillator(); lfo.frequency.value = 0.21; const lg = c.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(ambG.gain); lfo.start();
-      s.connect(f); f.connect(ambG); ambG.connect(sec); s.start(); ambSrc = s;
+    // réverbération : une diffusion très courte (peu coûteuse), précédée de retours francs (échos du lieu) faits de simples retards
+    function salle() {
+      const vieux = g.salle; if (vieux) { try { g.envoi.disconnect(); for (const n of vieux) n.disconnect(); } catch (e) { /* déjà débranché */ } g.salle = null; }
+      const couper = niveau >= 3 || !(R.niveau > 0);
+      for (const b in g.bus) g.bus[b].envoi.gain.value = couper ? 0 : R.envois[b] || 0;
+      if (couper) return;
+      const retour = c.createGain(); retour.gain.value = R.niveau; retour.connect(g.melange); const L = [retour]; let entree = retour;
+      if (niveau < 2) {
+        const h = graine(99), n = Math.round(R.duree * c.sampleRate), b = c.createBuffer(2, n, c.sampleRate);
+        for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += ((h() * 2 - 1) - lp) * R.clarte * (1 - 0.6 * t); d[i] = lp * Math.exp(-5 * t) * Math.min(1, i / 60); } }
+        const v = c.createConvolver(); v.buffer = b; v.connect(retour); L.push(v); entree = v;
+      }
+      if (R.diffus !== false) g.envoi.connect(entree);
+      if (R.echos.length) { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = R.echoClarte; lp.connect(entree); L.push(lp);
+        for (const [t, a] of R.echos) { const d = c.createDelay(4), x = c.createGain(); d.delayTime.value = t; x.gain.value = a; g.envoi.connect(d).connect(x).connect(lp); L.push(d, x); } }
+      g.salle = L;
     }
+
+    // ───── l'heure : currentTime avance par paquets (un tampon entier) ; on retient le plus grand écart à l'horloge, donc la tête de lecture ─────
+    let ecA = -1e9, ecB = -1e9, ecT = 0;
+    function maintenant() {
+      if (horsLigne) return c.currentTime;
+      const p = performance.now() / 1000, e = c.currentTime - p;
+      if (p - ecT > 2) { ecB = ecA; ecA = e; ecT = p; } else if (e > ecA) ecA = e;
+      return p + Math.max(ecA, Math.min(ecB, ecA + 0.5));
+    }
+    const latenceSortie = () => (horsLigne ? 0 : borne(Math.max(c.outputLatency || 0, c.baseLatency || 0), 0, 0.4));
+
+    // ───── les voix ─────
+    const plafondVoix = () => Math.max(O.voixMin, Math.round(O.voix * [1, 0.75, 0.6, 0.4][Math.min(3, niveau)]));
+    // le plus fort de ce qu'il reste à entendre d'une voix à l'instant t
+    const reste = (v, t) => { if (v.boucle) return v.niv * v.son.reste[0]; const e = Math.floor(Math.max(0, (t - v.t) * v.vitesse) / PAS_ENV); return e >= v.son.reste.length ? 0 : v.niv * v.son.reste[e]; };
+    function retirer(v) { const i = voix.indexOf(v); if (i >= 0) voix.splice(i, 1); try { v.src.disconnect(); v.gain.disconnect(); if (v.pano) v.pano.disconnect(); } catch (e) { /* déjà débranché */ } }
+    function eteindre(v, t) { v.fin = t + 0.05; try { v.gain.gain.cancelScheduledValues(t); v.gain.gain.setTargetAtTime(0, t, 0.01); v.src.stop(t + 0.05); } catch (e) { /* déjà finie */ } }
+    function partir(q) {
+      const p = q.p, b = sons[q.nom]; let t = q.t; const now = maintenant();
+      if (t < now) { if (now - t > 0.25 && !p.boucle) { S.tardives++; return; } t = now; }
+      const niv = q.gain, son = b[(Math.random() * b.length) | 0], vitesse = (p.vitesse || 1);
+      const moi = niv * son.reste[0] * (p.priorite || 1);
+      let n = 0, faible = null, min = 1e9;
+      for (const v of voix) if (v.fin > t) { n++; if (!v.volee) { const r = reste(v, t) * v.priorite; if (r < min) { min = r; faible = v; } } }
+      if (n >= plafondVoix()) { if (!faible || min >= moi) { S.refusees++; return; } faible.volee = true; eteindre(faible, t); S.volees++; }
+      const src = c.createBufferSource(), gg = c.createGain(); src.buffer = son.tampon; src.playbackRate.value = vitesse;
+      const long = son.tampon.duration / vitesse, dur = p.boucle ? p.duree || 5 : Math.min(long, p.duree || long), fin = t + dur;
+      if (p.boucle) src.loop = true;
+      if (p.vitesseFin) { src.playbackRate.setValueAtTime(vitesse, t); src.playbackRate.linearRampToValueAtTime(p.vitesseFin, fin); }
+      const a = p.attaque || 0, z = p.chute || (dur < long || p.boucle ? 0.04 : 0);
+      if (a || z) { const G = gg.gain; if (a > 0.1 && z > 0.1) G.automationRate = 'k-rate'; if (a) { G.setValueAtTime(0, t); G.linearRampToValueAtTime(niv, t + a); } else G.setValueAtTime(niv, t); if (z) { G.setValueAtTime(niv, Math.max(t + a, fin - z)); G.linearRampToValueAtTime(0, fin); } } else gg.gain.value = niv;
+      const v = { son, src, gain: gg, pano: null, t, fin, niv, vitesse, boucle: !!p.boucle, priorite: p.priorite || 1, volee: false };
+      src.connect(gg); let bout = gg;
+      if (p.pan && c.createStereoPanner) { v.pano = c.createStereoPanner(); v.pano.pan.value = borne(p.pan, -1, 1); gg.connect(v.pano); bout = v.pano; }
+      bout.connect(g.bus[BUS[p.bus] != null ? p.bus : 'pres'].entree);
+      src.onended = () => retirer(v);
+      src.start(t, p.boucle ? Math.random() * son.tampon.duration : 0); if (p.boucle || dur < long) src.stop(fin + 0.01);
+      voix.push(v); S.jouees++; if (voix.length > S.voixPic) S.voixPic = voix.length;
+    }
+    // un bruit lointain attend ici, sans rien coûter, jusqu'à 0,6 s avant de se faire entendre
+    let minuterie = 0, echeance = 0;
+    function programmer(ms) { const d = performance.now() + ms; if (horsLigne || (minuterie && echeance <= d)) return; clearTimeout(minuterie); echeance = d; minuterie = setTimeout(servir, ms); }
+    function servir() {
+      minuterie = 0; if (!c || !on) { attente.length = 0; return; }
+      const lim = maintenant() + AVANCE; attente.sort((a, b) => a.t - b.t);
+      while (attente.length && attente[0].t <= lim) partir(attente.shift());
+      if (attente.length) programmer(60);
+    }
+    function jouer(nom, p) {
+      p = p || {}; if (!on || !c || (!horsLigne && document.hidden)) return false;
+      if (!sons[nom]) { if (recettes[nom]) { S.pasPretes++; presser(nom); } return false; }
+      const gain = p.gain == null ? 1 : p.gain; if (!(gain > 0.0005)) return false;      // refuse aussi une valeur non numérique
+      const t = maintenant() + Math.max(0, (p.delai || 0) - (p.delai ? latenceSortie() : 0));
+      const gr = p.groupe == null ? 0.03 : p.groupe;
+      if (gr) for (const q of attente) if (q.nom === nom && q.p.bus === p.bus && Math.abs(q.t - t) < gr) { const s = gain + q.gain; q.p.pan = ((q.p.pan || 0) * q.gain + (p.pan || 0) * gain) / s; q.gain = Math.hypot(q.gain, gain); S.groupees++; return true; }
+      attente.push({ nom, p: Object.assign({}, p), gain, t });
+      if (horsLigne || !gr) servir(); else programmer(t - maintenant() < AVANCE ? 0 : 60);
+      return true;
+    }
+
+    // ───── les nappes : une boucle fabriquée d'avance, réglée sans à-coup ; à zéro, elle ne coûte plus rien ─────
+    function boucle(nom, p) {
+      const e = Object.assign({ gain: 0, pan: 0, bus: 'pres', vitesse: 1 }, p || {}); let N = null, morte = false, depuis = 0, attendue = false;
+      const h = {
+        _brancher() {
+          N = null; if (morte || !c || !(e.gain > 0.0005)) return; if (!sons[nom]) { if (recettes[nom] && !attendue) { attendue = true; presser(nom).then((ok) => { attendue = false; if (ok && !N && c && on) h._brancher(); }); } return; }
+          const b = sons[nom][0].tampon, src = c.createBufferSource(), gg = c.createGain(); src.buffer = b; src.loop = true; src.playbackRate.value = e.vitesse; gg.gain.value = 0; gg.gain.automationRate = 'k-rate';
+          gg.gain.setTargetAtTime(e.gain, c.currentTime, 0.15); src.connect(gg); let bout = gg, pano = null; if (e.pan) { pano = c.createStereoPanner(); pano.pan.value = e.pan; gg.connect(pano); bout = pano; }
+          bout.connect(g.bus[e.bus].entree); src.start(c.currentTime, Math.random() * b.duration); N = { src, gg, pano, mis: e.gain, vit: e.vitesse };
+        },
+        _debrancher(tau) { if (!N) return; const q = N; N = null; try { q.gg.gain.setTargetAtTime(0, c.currentTime, tau); q.src.stop(c.currentTime + tau * 6 + 0.02); q.src.onended = () => { q.src.disconnect(); q.gg.disconnect(); if (q.pano) q.pano.disconnect(); }; } catch (x) { /* contexte fermé */ } },
+        regler(r, tau) {
+          for (const k in r) if (r[k] === r[k]) e[k] = r[k]; if (morte || !c || !on) return;
+          if (!N) { if (e.gain > 0.0005) h._brancher(); return; }
+          if (e.gain > 0.0005) depuis = 0; else if (!depuis) depuis = c.currentTime; else if (c.currentTime - depuis > 2) { h._debrancher(0.05); depuis = 0; return; }
+          const t = c.currentTime, d = tau == null ? 0.12 : tau;
+          if (Math.abs(e.gain - N.mis) > 0.02 * Math.max(e.gain, N.mis, 0.002)) { N.gg.gain.setTargetAtTime(e.gain, t, d); N.mis = e.gain; }
+          if (Math.abs(e.vitesse - N.vit) > 0.004) { N.src.playbackRate.setTargetAtTime(borne(e.vitesse, 0.05, 8), t, d); N.vit = e.vitesse; }
+          if (N.pano && r.pan != null) N.pano.pan.setTargetAtTime(borne(e.pan, -1, 1), t, d);
+        },
+        arreter(tau) { morte = true; const i = nappes.indexOf(h); if (i >= 0) nappes.splice(i, 1); h._debrancher(tau == null ? 0.1 : tau); },
+        etat: () => ({ nom, gain: e.gain, joue: !!N }),
+      };
+      nappes.push(h); if (c && on) h._brancher(); return h;
+    }
+
+    // ───── la fabrique : un son à la fois, hors du fil principal ; le plus pressé d'abord ─────
+    const aFaire = []; let enCours = null;
+    function fabriquer(rs) { const l = []; for (const nom in rs) { recettes[nom] = rs[nom]; let f; const p = new Promise((r) => { f = r; }); recettes[nom].fait = p; aFaire.push([nom, f]); l.push(p); } usine(); return Promise.all(l); }
+    async function usine() {
+      if (enCours) return; enCours = true;
+      while (aFaire.length && !fini) { const [nom, f] = aFaire.shift(), r = recettes[nom], L = [];
+        for (let i = 0; i < (r.variantes || 1); i++) { try { L.push(await fabriquerUn(nom, r, i)); } catch (e) { noter('fabrication de ' + nom + ' : ' + (e && e.message)); } if (i === 0 && L.length) sons[nom] = L; await souffler(); }
+        f(L.length > 0); }
+      enCours = null;
+    }
+    function presser(nom) { const i = aFaire.findIndex((x) => x[0] === nom); if (i > 0) aFaire.unshift(aFaire.splice(i, 1)[0]); return recettes[nom].fait; }
+
+    // ───── marche, arrêt, arrière-plan ─────
+    const visible = () => horsLigne || !document.hidden, vif = () => on || musiqueVue;      // une musique branchée garde le contexte en marche, même bruitages coupés
+    function doser(tau) { if (c && g) g.maitre.gain.setTargetAtTime(on && visible() ? vol : 0, c.currentTime, tau); }
     function allumer(v) {
       try {
-        if (v && !c && !monter()) return false;
-        if (!c) return false;
-        on = !!v;
-        if (on && c.state === 'suspended') c.resume().catch(() => {});
-        maitre.gain.setTargetAtTime(on && !document.hidden ? vol : 0, c.currentTime, 0.15);
+        if (fini) return false; if (v && !c && !monter()) return false; if (!c) return false;
+        const avant = on; on = !!v; if (on && !horsLigne && c.state !== 'running' && visible()) c.resume().catch(() => {});
+        if (horsLigne) g.maitre.gain.value = on ? vol : 0; else doser(0.12);
+        if (on && !avant) { dernierP = performance.now(); arretDepuis = 0; for (const n of nappes) n._brancher(); veiller(); }
+        if (!on) { attente.length = 0; setTimeout(() => { if (!on && !musiqueVue && c && !horsLigne) { for (const n of nappes) n._debrancher(0.02); c.suspend().catch(() => {}); } }, 700); }
         return on;
-      } catch (e) { return false; }
+      } catch (e) { noter('allumer : ' + e.message); return false; }
     }
-    document.addEventListener('visibilitychange', () => { if (c && maitre) maitre.gain.setTargetAtTime(on && !document.hidden ? vol : 0, c.currentTime, 0.2); });
+    function cache() { if (!c || fini) return; doser(0.06); if (document.hidden) { attente.length = 0; setTimeout(() => { if (document.hidden && c) c.suspend().catch(() => {}); }, 400); } else if (vif()) { c.resume().catch(() => {}); ecA = ecB = -1e9; arretDepuis = 0; dernierP = performance.now(); tour(); } }
+    const geste = () => { if (vif() && c && c.state !== 'running' && visible()) c.resume().catch(() => {}); };
+    if (!horsLigne) { document.addEventListener('visibilitychange', cache); addEventListener('pointerdown', geste, true); addEventListener('pagehide', () => { if (c) c.suspend().catch(() => {}); }); }
 
-    // une chaîne pour un bruit venu de (x, y, z) : panoramique, absorption, gain, envoi en réverbération
-    function chaine(x, y, z, camH, gain, rev) {
-      const d = Math.hypot(x, y - camH, z), at = 1 / (1 + d / 220);
-      const g = c.createGain(); g.gain.value = gain * at;
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(900, 16000 * Math.exp(-d / 420)); lp.Q.value = 0.5;
-      const pan = c.createStereoPanner ? c.createStereoPanner() : null;
-      g.connect(lp);
-      let fin = lp;
-      if (pan) { pan.pan.value = Math.max(-0.9, Math.min(0.9, x / Math.max(80, d) * 1.6)); lp.connect(pan); fin = pan; }
-      fin.connect(sec);
-      const r = c.createGain(); r.gain.value = rev; fin.connect(r); r.connect(envoi);
-      return { entree: g, delai: d / C_SON, d };
+    // ───── la surveillance ─────
+    let tic = 0, dernierCt = -1, dernierP = 0, arretDepuis = 0, retardVu = 0, debutVu = 0, perdu = 0, calmeDepuis = 0, attenteCalme = 20, muet = 0, derniereCreation = 0, base = null, stable = -1e9, stableT = 0;
+    const ech = new Float32Array(2048);
+    function veiller() { if (horsLigne || tic) return; base = null; calmeDepuis = performance.now(); tic = setInterval(tour, 250); }
+    // secondes de son manquées depuis la création du contexte : le compteur du navigateur, sinon l'écart à l'horloge
+    function retard(p) {
+      const q = c.playbackStats; if (q && q.underrunDuration != null) return q.underrunDuration;
+      maintenant(); if (p - stableT > 2000) { if (stable > -1e8 && ecA > -1e8 && stable - ecA > 0.025) perdu += stable - ecA; stable = ecA; stableT = p; } return perdu;
     }
-    function bruit(buf, dest, t, dur, type, f0, f1, q, a, b, att, dec, off) {
-      const s = c.createBufferSource(); s.buffer = buf;
-      const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f0, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + dur); fl.Q.value = q || 0.7;
-      const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      s.connect(fl); fl.connect(g); g.connect(dest);
-      s.start(t, off != null ? off : Math.random() * (buf.duration - dur - 0.05 > 0 ? buf.duration - dur - 0.05 : 0), dur + 0.05);
-      voix++; s.onended = () => { voix--; };
+    function changerNiveau(n, pourquoi) { n = borne(n, 0, 3); if (n === niveau) return; const s = niveau; niveau = n; noter((n > s ? 'allégé' : 'rendu') + ' au niveau ' + n + ' (' + pourquoi + ')'); if (g && ((s >= 2) !== (n >= 2) || (s >= 3) !== (n >= 3))) salle();
+      const t = c.currentTime, trop = voix.filter((v) => !v.volee).sort((a, b) => reste(a, t) - reste(b, t)); while (trop.length > plafondVoix()) { const v = trop.shift(); v.volee = true; eteindre(v, t); } }
+    function recreer(pourquoi) {
+      const p = performance.now(); if (fini || horsLigne || p - derniereCreation < 3000 * Math.min(10, 1 + S.recreations)) return; derniereCreation = p; S.recreations++; noter('contexte recréé (' + pourquoi + ')');
+      const vieux = c; c = null; for (const v of voix.splice(0)) v.src.onended = null; attente.length = 0; try { vieux.close().catch(() => {}); } catch (e) { /* déjà fermé */ }
+      ecA = ecB = stable = -1e9; perdu = 0; base = null; dernierCt = -1; dernierP = p; arretDepuis = 0; muet = 0;
+      if (!monter()) return; if (vif()) { c.resume().catch(() => {}); doser(0.1); } for (const f of abonnes) try { f(c, g.musique); } catch (e) { noter('abonné : ' + e.message); }
     }
-    function ton(dest, t, dur, type, f0, f1, a, att) {
-      const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-      const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
-      voix++; o.onended = () => { voix--; };
-      return o;
+    function tour() {
+      if (!c || fini || !vif()) { publier(); return; } if (!visible()) return;
+      const p = performance.now(), ct = c.currentTime;
+      if (ct !== dernierCt) { dernierCt = ct; dernierP = p; }
+      if (c.state !== 'running' || p - dernierP > 1000) {      // arrêté, ou « en marche » mais immobile
+        if (!arretDepuis) { arretDepuis = p; noter('son arrêté (' + c.state + ')'); } const d = p - arretDepuis;
+        if (c.state !== 'running') c.resume().then(() => {}, () => {});
+        if (d > 2500 && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) recreer('arrêt de ' + Math.round(d) + ' ms, ' + (c && c.state)); publier(); return;
+      }
+      if (arretDepuis) { if (S.jouees) S.reprises++; noter('son reparti après ' + Math.round(p - arretDepuis) + ' ms'); arretDepuis = 0; base = null; ecA = ecB = stable = -1e9; }
+      const r = retard(p); if (base == null) { base = r; retardVu = r; debutVu = p; calmeDepuis = p; }
+      if (r - retardVu > 0.0005) { S.retards++; S.retardMs += (r - retardVu) * 1000; retardVu = r; }
+      if (r - base > 0.012) {      // plus de 12 ms de trous en deux secondes : on allège ; au plus bas, un tampon plus long
+        if (niveau < 3) changerNiveau(niveau + 1, Math.round((r - base) * 1000) + ' ms de retard'); else if (typeof latence !== 'number' || latence < 0.35) { latence = Math.min(0.4, (typeof latence === 'number' ? latence : 0.1) * 2); recreer('tampon porté à ' + latence + ' s'); }
+        if (p - calmeDepuis < 40000) attenteCalme = Math.min(240, attenteCalme * 2); if (!c) return; base = null; calmeDepuis = p;
+      } else if (p - debutVu > 2000) { base = r; debutVu = p; }
+      if (niveau > 0 && p - calmeDepuis > attenteCalme * 1000) { changerNiveau(niveau - 1, 'calme depuis ' + attenteCalme + ' s'); calmeDepuis = p; }
+      // l'oreille : crête, valeur impossible, silence alors que des voix devraient s'entendre
+      if (!g) return; g.oreille.getFloatTimeDomainData(ech); let m = 0, faux = false; for (let i = 0; i < 2048; i++) { const x = Math.abs(ech[i]); if (x > m) m = x; else if (x !== x) faux = true; }
+      S.creteDb = m > 1e-6 ? +(20 * Math.log10(m)).toFixed(1) : -120; if (S.creteDb > S.creteMaxDb) S.creteMaxDb = S.creteDb;
+      const tj = ct - 0.15; let att = 0; for (const v of voix) if (v.t < tj && v.fin > ct + 0.1 && !v.volee) att = Math.max(att, reste(v, ct));
+      muet = vol > 0.02 && att > 0.02 && m < 1e-6 ? muet + 1 : 0;
+      if (faux || muet >= 4) recreer(faux ? 'valeur impossible' : 'silence imprévu');
+      publier();
     }
+    function mesures() {
+      let q = null; try { q = c && c.playbackStats; } catch (e) { /* absent */ }
+      return Object.assign({}, S, { retardMs: Math.round(S.retardMs), etat: c ? c.state : 'absent', allume: on, voix: voix.length, voixMax: plafondVoix(), nappes: nappes.filter((n) => n.etat().joue).length, attente: attente.length, niveau, tamponVoulu: latence,
+        latenceMs: c && !horsLigne ? Math.round(1000 * Math.max(c.outputLatency || 0, c.baseLatency || 0)) : 0, taux: c ? c.sampleRate : 0, limiteurDb: g ? +g.lim.reduction.toFixed(1) : 0, compteur: q ? 'navigateur' : 'horloge',
+        sons: Object.keys(sons).length, aFabriquer: aFaire.length + (enCours ? 1 : 0), memoireMo: +(Object.values(sons).reduce((a, L) => a + L.reduce((x, s) => x + s.tampon.length * s.tampon.numberOfChannels * 4, 0), 0) / 1048576).toFixed(1), journal: S.journal.slice() });
+    }
+    function publier() { if (!horsLigne) window.VOYAGES_SON_MESURES = mesures(); }
+
+    const m = {
+      fabriquer, jouer, boucle, allumer, maintenant, mesures, pret: (nom) => !!sons[nom], son: (nom) => sons[nom],
+      preparer: (noms) => Promise.all((noms || Object.keys(recettes)).map((n) => recettes[n] && recettes[n].fait)),
+      actif: () => on && !!c && (horsLigne || c.state === 'running'),
+      volume(v) { if (v === v) vol = borne(v, 0, 1.5); if (horsLigne && g) g.maitre.gain.value = vol; else doser(0.08); },
+      reverb(r) { R = Object.assign({}, R, r); if (c) salle(); },
+      contexte() { if (!c) monter(); return c; }, entree(b) { if (!c) monter(); return g && g.bus[b || 'pres'].entree; },
+      get musique() { if (!c) monter(); musiqueVue = true; veiller(); return g && g.musique; }, surContexte(f) { abonnes.push(f); },
+      voix: () => voix.length, latence: () => (c ? latenceSortie() : 0),
+      taire(tau) { attente.length = 0; if (c) for (const v of voix) if (!v.volee) { v.volee = true; eteindre(v, c.currentTime); } },
+      fermer() { fini = true; on = false; clearInterval(tic); clearTimeout(minuterie); attente.length = 0; if (!horsLigne) { document.removeEventListener('visibilitychange', cache); removeEventListener('pointerdown', geste, true); } try { if (c && !horsLigne) c.close().catch(() => {}); } catch (e) { /* rien */ } c = null; if (commun === m) commun = null; },
+      _essai: { recreer, tour, servir, changerNiveau: (n) => changerNiveau(n, 'essai'), graphe: () => g },
+    };
+    return m;
+  }
+  const RATTRAPAGE = 0.6;      // mesuré, voir NOTES.md
+  let commun = null;
+  window.MOTEUR_SON = { creer, page(o) { return commun || (commun = creer(o)); }, graine };
+})();
+
+</script>
+<script>/* artifice-son.js */
+/* Voyages — briques/artifice · le son du feu d'artifice (tout fabriqué sur l'appareil, d'avance)
+   ARTIFICE_SON.creer() → { allumer(on), actif(), volume(v), decor(nom), evenement(type, x, y, z, p, camH), fermer() }
+   - chaque bruit part au moment de l'éclair, mais arrive après distance / 343 m/s (≈ 1,7 s pour un éclat
+     à 580 m) ; il s'affaiblit avec la distance, perd ses aigus (un bus par tranche de distance), se place à
+     gauche ou à droite ;
+   - éclat : claquement (bruit blanc bref), coup grave (sinus qui glisse de 70 à 28 Hz) doublé d'un corps à 170 Hz pour
+     les petits haut-parleurs, roulement (bruit brun) ; marron : plus fort, plus long ; départ : le « poum » du mortier et
+     le souffle ; sifflet : glissando vibré ; crépitement : rafale de claquements de 2 à 6 ms ; fontaines, roue, cascade,
+     bengale : boucles de chuintement ; abeilles : bourdon ; poissons : frisson ;
+   - l'écho du lieu : le lac (retour de la rive et des arbres), la plage du bac à sable (plus sèche, plus courte) ;
+   - depuis la v7 : les sons sont des tampons en plusieurs variantes, joués par le moteur commun (son/moteur-son.js) : vingt-quatre
+     voix au plus, un limiteur, une surveillance. La musique du compositeur passe par le même limiteur
+     (sortieCommune() → { contexte, destination }). */
+(function () {
+  'use strict';
+  const C_SON = 343, ENTREE = 2.6;      // gain d'ensemble, calé sur la sonie d'avant
+
+  // une rafale de claquements brefs, en grappes, de hauteurs variées
+  function rafale(c, o, duree) {
+    const sr = c.sampleRate, b = c.createBuffer(1, Math.round(sr * duree), sr), d = b.getChannelData(0); let t = 0;
+    while (t < d.length) {
+      const L = Math.round(sr * o.ra(0.002, 0.007)), a = o.ra(0.4, 1), f = o.ra(0.2, 0.8); let y = 0;
+      for (let k = 0; k < L && t + k < d.length; k++) { y = y * f + o.ra(-1, 1) * (1 - f); d[t + k] += y * a * Math.exp(-k / (L * 0.3)) * 2.2; }
+      t += Math.round(sr * o.ra(0.004, 0.034) * (o.alea() < 0.2 ? 3 : 1));
+    }
+    return b;
+  }
+  // le bas inaudible (moins de 38 Hz) ne ferait que pomper le limiteur
+  const coupeBas = (c, sortie) => { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 38; f.Q.value = 0.7; f.connect(sortie); return f; };
+  const eclat = (e) => (c, sortie, i, o) => {      // e : étirement du temps
+    const s = coupeBas(c, sortie);
+    o.bruit(o.blanc, 0, e > 1.2 ? 0.32 : 0.18, 'highpass', 600, 0, 0.5, 0.9, 0.002, s);
+    o.bruit(o.blanc, 0, 0.5 * e, 'lowpass', o.ra(3300, 4300), 300, 0.6, 0.5, 0.004, s);
+    o.ton(0, 0.75 * e, 'sine', o.ra(72, 86), 28, 0.8, 0.006, s);
+    o.ton(0, 0.3 * e, 'triangle', o.ra(155, 190), 62, 0.32, 0.004, s);
+    o.bruit(o.brun, 0, (e > 1.2 ? 2.6 : 1.6) * e, 'lowpass', o.ra(380, 460), 90, 0.6, 0.55, 0.05, s);
+  };
+  const chuint = (type, f, q, buf, a) => (c, sortie, i, o) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = o[buf]; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = a; s.connect(fl).connect(g).connect(sortie); s.start(0, i); return g; };
+
+  const SONS = {
+    depart: { duree: 0.52, variantes: 3, faire(c, s, i, o) { o.ton(0, 0.22, 'sine', o.ra(110, 130), 45, 0.7, 0.004); o.bruit(o.blanc, 0, 0.5, 'bandpass', o.ra(800, 1000), 400, 0.8, 0.35, 0.01); } },
+    eclat: { duree: 1.65, variantes: 4, faire: eclat(1) },
+    petit: { duree: 1.12, variantes: 4, faire: eclat(0.67) },
+    marron: { duree: 3.3, variantes: 3, faire: eclat(1.265) },
+    pop: { duree: 0.36, variantes: 5, faire(c, s, i, o) { o.bruit(rafale(c, o, 0.4), 0, 0.35, 'highpass', 1500, 0, 0.5, 1, 0.002); } },
+    crepite: { duree: 2.35, variantes: 3, faire(c, s, i, o) { o.bruit(rafale(c, o, 2.4), 0, 2.3, 'highpass', 1200, 0, 0.5, 1, 0.03); } },
+    salve: { duree: 0.37, variantes: 3, faire(c, s, i, o) { o.ton(0, 0.22, 'sine', o.ra(110, 135), 45, 0.7, 0.004); o.bruit(o.blanc, 0, 0.35, 'bandpass', o.ra(800, 1100), 400, 0.8, 0.35, 0.01); } },
+    sifflet: { duree: 2.4, variantes: 3, faire(c, s, i, o) { const t = o.ton(0, 2.38, 'sawtooth', o.ra(1150, 1350), o.ra(2700, 3100), 0.06, 0.2); o.lfo(t.source.frequency, o.ra(9, 14), 60, 0, 2.38); o.bruit(o.blanc, 0, 2.38, 'bandpass', 2600, 4200, 6, 0.05, 0.2); } },
+    fontaine: { duree: 2.6, boucle: 0.4, faire: chuint('bandpass', 3400, 0.6, 'blanc', 0.28) },
+    'fontaine-forte': { duree: 2.6, boucle: 0.4, faire: chuint('bandpass', 2200, 0.6, 'blanc', 0.4) },
+    rideau: { duree: 2.6, boucle: 0.4, faire: chuint('bandpass', 1800, 0.6, 'rose', 0.45) },
+    bengale: { duree: 2.6, boucle: 0.4, faire: chuint('lowpass', 500, 0.6, 'rose', 0.28) },
+    roue: { duree: 2, boucle: 0.5, faire(c, s, i, o) { const g = chuint('bandpass', 3400, 0.6, 'blanc', 0.28)(c, s, i, o); o.lfo(g.gain, 6, 0.17, 0, 2.5); } },      // 6 battements par seconde ; la vitesse de lecture fait accélérer la roue
+    petard: { duree: 0.24, variantes: 3, faire(c, s, i, o) { o.bruit(o.blanc, 0, 0.09, 'highpass', 1400, 0, 0.6, 1.1, 0.001); o.bruit(o.blanc, 0, 0.22, 'bandpass', o.ra(2100, 2700), 700, 0.9, 0.45, 0.002); o.ton(0, 0.12, 'sine', 160, 60, 0.5, 0.002); } },
+    meche: { duree: 1.6, boucle: 0.3, faire: chuint('bandpass', 3700, 1.6, 'blanc', 0.13) },
+    bourdon: { duree: 2.3, variantes: 2, faire(c, s, i, o) { for (let k = 0; k < 3; k++) { const t = o.ton(k * 0.1, 2, 'sawtooth', 180 + k * 70, 320 + k * 90, 0.045, 0.2); o.lfo(t.source.frequency, 7 + k * 3, 40, k * 0.1, 2); } } },
+    frisson: { duree: 2.05, variantes: 2, faire(c, s, i, o) { o.bruit(o.blanc, 0, 2, 'bandpass', 5200, 7000, 2, 0.18, 0.1); } },
+    // l'ambiance, très bas : l'eau qui clapote (l'étang), le ressac et le vent (la plage)
+    etang: { duree: 9.52, boucle: 1, taux: 16000, faire(c, s, i, o) { const g = chuint('lowpass', 260, 0.7, 'brun', 0.05)(c, s, 0, o); o.lfo(g.gain, 0.21, 0.02, 0, 10.52); } },
+    plage: { duree: 9.52, boucle: 1, taux: 16000, faire(c, s, i, o) { const g = chuint('bandpass', 320, 0.7, 'rose', 0.04)(c, s, 0, o); o.lfo(g.gain, 0.21, 0.02, 0, 10.52); } },
+  };
+  // l'écho de chaque lieu : [retard (s), force]
+  const LIEUX = {
+    lac: { niveau: 0.9, duree: 0.5, clarte: 0.25, echos: [[0.62, 0.55], [1.35, 0.38], [2.3, 0.2]], echoClarte: 1500 },
+    plage: { niveau: 0.8, duree: 0.35, clarte: 0.4, echos: [[0.11, 0.5], [0.23, 0.35], [0.41, 0.2]], echoClarte: 2600 },
+  };
+
+  function creer() {
+    let lieu = 'lac', ambiance = null, dernierPop = -1, m = null, fait = null;
+    const cle = (nom) => (nom === 'plage' ? 'plage' : 'lac');
+    function moteur() { if (!m && window.MOTEUR_SON) m = window.MOTEUR_SON.page({ latence: 0.12, voix: 24, reverb: LIEUX[lieu], volume: 0.8 }); return m; }
+    function preparer() { if (!fait && moteur()) { fait = m.fabriquer(SONS); ambiance = m.boucle(lieu === 'plage' ? 'plage' : 'etang', { gain: ENTREE }); } return fait; }
+    const attente = setTimeout(preparer, 700);      // laisse d'abord s'ouvrir la scène
 
     function evenement(type, x, y, z, p, camH) {
-      if (!on || !c || document.hidden) return;
+      if (!m || !m.actif()) return;
       p = p || {};
-      if (voix > 70 && type !== 'marron' && type !== 'eclat') return;
-      const now = c.currentTime;
-      if (type === 'eclat' || type === 'petit' || type === 'marron') {
-        const k = type === 'marron' ? 1.6 : type === 'petit' ? 0.45 : Math.min(1.6, p.force || 1);
-        const ch = chaine(x, y, z, camH, 0.95, type === 'marron' ? 0.9 : 0.6), t = now + ch.delai;
-        bruit(blanc, ch.entree, t, type === 'marron' ? 0.32 : 0.18, 'highpass', 600, 0, 0.5, 0.9 * k, 0, 0.002, 0);
-        bruit(blanc, ch.entree, t, 0.5 * Math.sqrt(k), 'lowpass', 3800, 300, 0.6, 0.5 * k, 0, 0.004, 0);
-        ton(ch.entree, t, 0.75 * Math.sqrt(k), 'sine', 72 + Math.random() * 14, 28, 0.85 * k, 0.006);
-        bruit(brun, ch.entree, t, (type === 'marron' ? 2.6 : 1.6) * Math.sqrt(k), 'lowpass', 420, 90, 0.6, 0.55 * k, 0, 0.05, 0);
-      } else if (type === 'depart' || type === 'salve') {
-        const ch = chaine(x, 1, z, camH, p.discret ? 0.35 : 0.6, 0.35), t = now + ch.delai;
-        ton(ch.entree, t, 0.22, 'sine', 120, 45, 0.7, 0.004);
-        bruit(blanc, ch.entree, t, type === 'salve' ? 0.35 : 0.5, 'bandpass', 900, 400, 0.8, 0.35, 0, 0.01);
-        if (p.siffle) {   // le sifflet : il part du mortier et monte, en vibrant
-          const dur = p.siffle * 0.95;
-          const o = ton(ch.entree, t + 0.05, dur, 'sawtooth', 1150 + Math.random() * 200, 2700 + Math.random() * 400, 0.06, 0.2);
-          const lfo = c.createOscillator(); lfo.frequency.value = 9 + Math.random() * 5; const lg = c.createGain(); lg.gain.value = 60; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.1);
-          bruit(blanc, ch.entree, t + 0.05, dur, 'bandpass', 2600, 4200, 6, 0.05, 0, 0.2);
-        }
-      } else if (type === 'pop' || type === 'crepite') {
-        const n = p.n || 1, ch = chaine(x, y, z, camH, 0.55, 0.4);
-        if (type === 'pop') {
-          if (R.pop && now - R.pop < 0.05) return; R.pop = now;
-          const t = now + ch.delai, dur = Math.min(0.35, 0.05 + n * 0.02);
-          bruit(crep, ch.entree, t, dur, 'highpass', 1500, 0, 0.5, Math.min(1.2, 0.35 + Math.sqrt(n) * 0.2), 0, 0.002);
-        } else {
-          const t = now + ch.delai + (p.t0 || 1) * 0.85, dur = Math.max(0.3, (p.t1 || 2) - (p.t0 || 1)) + 0.4;
-          bruit(crep, ch.entree, t, Math.min(2.3, dur), 'highpass', 1200, 0, 0.5, Math.min(1.1, 0.3 + Math.sqrt(n) * 0.06), 0, 0.03);
-        }
-      } else if (type === 'fontaine') {
-        const ch = chaine(x, y, z, camH, 0.5, 0.3), t = now + ch.delai, dur = p.duree || 8;
-        const s = c.createBufferSource(); s.buffer = p.bengale || p.rideau ? rose : blanc; s.loop = true;
-        const fl = c.createBiquadFilter(); fl.type = p.bengale ? 'lowpass' : 'bandpass'; fl.frequency.value = p.bengale ? 500 : p.rideau ? 1800 : p.fort ? 2200 : 3400; fl.Q.value = 0.6;
-        const g = c.createGain(); const pk = p.fort ? 0.4 : p.rideau ? 0.45 : 0.28;
-        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + 0.5); g.gain.setValueAtTime(pk, t + dur - 1); g.gain.linearRampToValueAtTime(0.0001, t + dur);
-        if (p.roue) { const l = c.createOscillator(); l.frequency.setValueAtTime(3, t); l.frequency.linearRampToValueAtTime(12, t + dur); const lg = c.createGain(); lg.gain.value = pk * 0.6; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + dur); }
-        s.connect(fl); fl.connect(g); g.connect(ch.entree); s.start(t, Math.random()); s.stop(t + dur + 0.1);
-        voix++; s.onended = () => { voix--; };
-      } else if (type === 'petard') {
-        // le pétard : sec, aigu, sans le roulement des bombes ; proche, donc presque sans délai
-        const k = Math.min(1.6, p.force || 1), ch = chaine(x, y, z, camH, 0.9, 0.3), t = now + ch.delai;
-        bruit(blanc, ch.entree, t, 0.09, 'highpass', 1400, 0, 0.6, 1.1 * k, 0, 0.001, 0);
-        bruit(blanc, ch.entree, t, 0.22, 'bandpass', 2400, 700, 0.9, 0.45 * k, 0, 0.002, 0);
-        ton(ch.entree, t, 0.12, 'sine', 160, 60, 0.5 * k, 0.002);
-      } else if (type === 'meche') {
-        // la mèche qui grésille
-        const ch = chaine(x, y, z, camH, 0.35, 0.1), t = now + ch.delai, dur = Math.max(0.4, p.duree || 2);
-        bruit(blanc, ch.entree, t, dur, 'bandpass', 4200, 3000, 1.6, 0.16, 0, 0.05);
-      } else if (type === 'bourdon' || type === 'frisson') {
-        const ch = chaine(x, y, z, camH, 0.4, 0.3), t = now + ch.delai, dur = p.duree || 2;
-        if (type === 'bourdon') {
-          for (let k = 0; k < 3; k++) { const o = ton(ch.entree, t + k * 0.1, dur, 'sawtooth', 180 + k * 70, 320 + k * 90, 0.045, 0.2);
-            const l = c.createOscillator(); l.frequency.value = 7 + k * 3; const lg = c.createGain(); lg.gain.value = 40; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.1); }
-        } else bruit(blanc, ch.entree, t, dur, 'bandpass', 5200, 7000, 2, 0.18, 0, 0.1);
-      }
+      if (type === 'depart' || type === 'salve') y = 1;
+      const d = Math.hypot(x, y - camH, z), base = ENTREE / (1 + d / 220);
+      const lieuDe = { pan: borne((x / Math.max(80, d)) * 1.6, 0.9), bus: d < 130 ? 'pres' : d < 380 ? 'moyen' : 'loin', delai: d / C_SON };
+      const va = (nom, gain, o) => m.jouer(nom, Object.assign({ gain: gain * base }, lieuDe, o));
+      const varie = 0.94 + Math.random() * 0.12, n = p.n || 1, dur = p.duree;
+      const longue = (nom, defaut, o) => { const D = Math.max(0.5, dur || defaut); va(nom, 0.5, Object.assign({ boucle: true, duree: D, attaque: Math.min(0.5, D / 3), chute: Math.min(1, D / 3), groupe: 0.08 }, o)); };
+      if (type === 'eclat') va('eclat', 0.95 * Math.min(1.6, p.force || 1), { vitesse: varie });
+      else if (type === 'petit') va('petit', 0.43, { vitesse: varie });
+      else if (type === 'marron') va('marron', 1.4, { vitesse: varie, priorite: 1.5 });
+      else if (type === 'depart' || type === 'salve') {
+        va(type, p.discret ? 0.35 : 0.6, { vitesse: varie, groupe: 0.05 });
+        if (p.siffle) va('sifflet', 0.6, { delai: lieuDe.delai + 0.05, vitesse: Math.max(0.7, Math.min(1.7, 2.4 / (p.siffle * 0.95))) });
+      } else if (type === 'pop') {
+        const t = m.maintenant(); if (t - dernierPop < 0.05) return; dernierPop = t;
+        va('pop', 0.55 * Math.min(1.2, 0.35 + Math.sqrt(n) * 0.2), { duree: Math.min(0.35, 0.05 + n * 0.02), vitesse: varie, groupe: 0.05 });
+      } else if (type === 'crepite') va('crepite', 0.55 * Math.min(1.1, 0.3 + Math.sqrt(n) * 0.06), { delai: lieuDe.delai + (p.t0 || 1) * 0.85, duree: Math.max(0.3, (p.t1 || 2) - (p.t0 || 1)) + 0.4, vitesse: varie, chute: 0.2, groupe: 0.06 });
+      else if (type === 'fontaine') longue(p.roue ? 'roue' : p.bengale ? 'bengale' : p.rideau ? 'rideau' : p.fort ? 'fontaine-forte' : 'fontaine', 8, p.roue ? { vitesse: 0.5, vitesseFin: 1.8 } : null);
+      else if (type === 'petard') va('petard', 0.9 * Math.min(1.6, p.force || 1), { vitesse: varie });
+      else if (type === 'meche') longue('meche', 2, { gain: 0.35 * base });
+      else if (type === 'bourdon' || type === 'frisson') va(type, 0.4, { duree: Math.min(2, dur || 2), vitesse: varie, chute: 0.2 });
     }
+    const borne = (v, a) => Math.max(-a, Math.min(a, v));
     return {
-      allumer, actif: () => on && !!c && c.state === 'running',
-      volume(v) { vol = v; if (c && maitre && on) maitre.gain.setTargetAtTime(vol, c.currentTime, 0.1); },
-      decor(nom) { if (nom === decorNom) return; decorNom = nom; if (c) { conv.buffer = reponse(nom); ambiance(); } },
-      evenement,
-      voix: () => voix,
-      contexte: () => { if (!c) monter(); return c; },
-      sortieCommune: () => { if (!c && !monter()) return null; return { contexte: c, destination: busMusique, sortie }; },
-      mesures: () => (sortie ? sortie.mesures() : null),
-      fermer() { try { if (c) c.close(); } catch (e) { /* rien */ } c = null; on = false; },
+      allumer(v) { if (v) preparer(); return !!m && m.allumer(v); },
+      actif: () => !!m && m.actif(),
+      volume(v) { if (moteur()) m.volume(v); },
+      decor(nom) {
+        if (cle(nom) === lieu) return; lieu = cle(nom); if (!m) return;
+        m.reverb(LIEUX[lieu]); if (ambiance) { ambiance.arreter(0.4); ambiance = m.boucle(lieu === 'plage' ? 'plage' : 'etang', { gain: ENTREE }); }
+      },
+      evenement, preparer,
+      voix: () => (m ? m.voix() : 0),
+      contexte: () => moteur() && m.contexte(),
+      sortieCommune: () => (moteur() && m.contexte() ? { contexte: m.contexte(), destination: m.musique, moteur: m } : null),
+      mesures: () => (m ? m.mesures() : null),
+      fermer() { clearTimeout(attente); if (m) m.fermer(); m = null; },
     };
   }
-  window.ARTIFICE_SON = { creer };
+  window.ARTIFICE_SON = { creer, SONS };
 })();
 
 </script>
@@ -8113,6 +8341,13 @@ window.ARTIFICE_IMAGES = {
   // Réponse impulsionnelle calculée : bruit décorrélé par canal, décroissance de 60 dB sur `duree`, aigus qui
   // s'éteignent plus vite que les graves (filtre passe-bas qui se referme), premières réflexions.
   function reponse(ctx, id) {
+    const entiere = reponseEntiere(ctx, id), n = Math.round(DUREE_MODESTE * ctx.sampleRate);
+    if (!MODESTE || typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext) || entiere.length <= n) return entiere;
+    const court = ctx.createBuffer(2, n, ctx.sampleRate), m = n * 0.55;      // le début est gardé tel quel, la fin s'éteint en douceur
+    for (let c = 0; c < 2; c++) { const s = entiere.getChannelData(c), d = court.getChannelData(c); for (let i = 0; i < n; i++) d[i] = s[i] * (i < m ? 1 : Math.pow(Math.cos((i - m) / (n - m) * Math.PI / 2), 2)); }
+    return court;
+  }
+  function reponseEntiere(ctx, id) {
     const S = SALLES.find((x) => x.id === id) || SALLES[1];
     const fe = ctx.sampleRate, pre = Math.floor(fe * (S.predelai || 0)), n = Math.floor(fe * S.duree) + pre, buf = ctx.createBuffer(2, n, fe);
     for (let c = 0; c < 2; c++) {
@@ -8188,34 +8423,92 @@ window.ARTIFICE_IMAGES = {
     return c;
   }
 
+  // un appareil modeste : téléphone, tablette, ou peu de mémoire. La réverbération y est raccourcie (son coût suit sa durée).
+  const MODESTE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.deviceMemory || 8) <= 4);
+  const DUREE_MODESTE = 1.1;
+
+  // ───── la garde d'un contexte : reprise s'il s'arrête sans qu'on l'ait demandé, compte des sources, débranchement, allègement ─────
+  const gardes = new WeakMap();
+  function garder(ctx, voixMax) {
+    if (gardes.has(ctx)) return gardes.get(ctx);
+    const G = { vives: 0, pic: 0, retenues: 0, retards: 0, retardMs: 0, reprises: 0, allegements: 0, alleger: [], journal: [] }; gardes.set(ctx, G);
+    if (typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext)) return G;      // rendu hors ligne : rien à garder
+    const max = voixMax == null ? (MODESTE ? 32 : 72) : voixMax, noter = (q) => { G.journal.push([Math.round(performance.now()), q]); if (G.journal.length > 40) G.journal.shift(); };
+    // le module qui suspend son contexte (muet) le veut : on ne le relance pas ; close : on ne garde plus rien
+    let voulu = false, partie = ctx.state === 'running', essai = 0, minuterie = 0;
+    const proto = AudioContext.prototype;
+    ctx.suspend = function () { voulu = true; return proto.suspend.call(ctx); };
+    ctx.resume = function () { voulu = false; return proto.resume.call(ctx); };
+    const relancer = () => { minuterie = 0; if (voulu || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return; proto.resume.call(ctx).catch(() => {}); if (essai++ < 30) minuterie = setTimeout(relancer, Math.min(4000, 400 * essai)); };
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'running') { if (partie && essai) { G.reprises++; noter('son reparti'); } partie = true; essai = 0; } else if (partie && !voulu && ctx.state !== 'closed') { noter('son arrêté (' + ctx.state + ')'); if (!minuterie) minuterie = setTimeout(relancer, 120); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && partie) { essai = 0; if (!minuterie) relancer(); } });
+    addEventListener('pointerdown', () => { if (partie && ctx.state !== 'running') { essai = 0; relancer(); } }, true);
+    // les bruits brefs en trop sont tus (joués vides : leur fin est annoncée comme d'habitude) ; les nappes continues ne comptent pas
+    const compter = (src) => { G.vives++; if (G.vives > G.pic) G.pic = G.vives; src.__compte = true; };
+    const suivre = (src) => { src.addEventListener('ended', () => { if (src.__compte) G.vives--; try { src.disconnect(); } catch (e) { /* déjà débranché */ } }); return src; };
+    if (max > 0) {
+      ctx.createBufferSource = function () {
+        const src = suivre(proto.createBufferSource.call(ctx)), start = src.start;
+        src.start = function (t, a, d) {
+          if (!src.loop && src.buffer && src.buffer.duration < 12) { if (G.vives >= max) { G.retenues++; start.call(src, 0); src.stop(0); src.stop = () => {}; return undefined; } compter(src); }
+          return start.apply(src, arguments);
+        };
+        return src;
+      };
+      ctx.createOscillator = function () {
+        const src = suivre(proto.createOscillator.call(ctx)), stop = src.stop, ne = performance.now();
+        src.stop = function (t) {
+          if (!src.__compte && t - ctx.currentTime < 12 && performance.now() - ne < 30) { if (G.vives >= max) { G.retenues++; src.stop = () => {}; return stop.call(src, 0); } compter(src); }
+          return stop.apply(src, arguments);
+        };
+        return src;
+      };
+    }
+    // retards : le compteur du navigateur. Plus de 15 ms de trous en deux secondes : on retire le plus cher (réverbération, puis égaliseur)
+    let vu = null, ct = -1, fige = 0;
+    const tic = setInterval(() => {
+      if (ctx.state === 'closed') { clearInterval(tic); return; } if (ctx.state !== 'running' || document.hidden) { vu = null; ct = -1; fige = 0; publier(); return; }
+      if (ctx.currentTime === ct) { if (++fige === 2) { noter('son figé'); proto.suspend.call(ctx).then(() => proto.resume.call(ctx)).then(() => { G.reprises++; }, () => {}); } } else fige = 0; ct = ctx.currentTime;
+      const q = ctx.playbackStats, r = q && q.underrunDuration != null ? q.underrunDuration : null;
+      if (r != null) { if (vu != null && r > vu + 0.0005) { G.retards++; G.retardMs += Math.round((r - vu) * 1000); if (r - vu > 0.015 && G.alleger.length) { G.allegements++; noter('allégé : ' + Math.round((r - vu) * 1000) + ' ms de retard'); G.alleger.shift()(); } } vu = r; }
+      publier();
+    }, 2000);
+    const publier = () => { if (window.MOTEUR_SON && window.VOYAGES_SON_MESURES) return; window.VOYAGES_SON_MESURES = { etat: ctx.state, voix: G.vives, voixPic: G.pic, voixMax: max, refusees: G.retenues, retards: G.retards, retardMs: G.retardMs, reprises: G.reprises, allegements: G.allegements, latenceMs: Math.round(1000 * Math.max(ctx.outputLatency || 0, ctx.baseLatency || 0)), taux: ctx.sampleRate, compteur: ctx.playbackStats ? 'navigateur' : 'aucun', journal: G.journal.slice() }; };
+    return G;
+  }
+
   function creer(ctx, options) {
-    const o = options || {};
+    const o = options || {}, garde = garder(ctx, o.voixMax);
     const gain = (v) => { const g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; };
     const entree = gain(1), pre = gain(1);
-    const basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95;
-    entree.connect(pre).connect(basses);
-    let dernier = basses;
-    const eq = BANDES.map((f, i) => {
-      const b = ctx.createBiquadFilter();
-      b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking';
-      b.frequency.value = f; b.Q.value = 1.36;
-      dernier.connect(b); dernier = b;
-      return b;
-    });
-    // largeur : matrice gauche/droite (g→g, d→g, g→d, d→d)
-    const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2);
-    dernier.channelCountMode = 'explicit'; dernier.channelCount = 2; dernier.connect(separe);
-    const matrice = [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; });
+    // les étages facultatifs (basses, égaliseur, largeur, écho, réverbération) ne sont construits que si un réglage les demande :
+    // au repos ils ne changeaient rien au son, mais coûtaient sans arrêt près de deux fois le reste de la chaîne
     const bus = gain(1);
-    fusion.connect(bus);
-    // écho : retard réinjecté, adouci à chaque passage
-    const retard = ctx.createDelay(2), reinjection = gain(0.32), douceur = ctx.createBiquadFilter(), echo = gain(0);
-    douceur.type = 'lowpass'; douceur.frequency.value = 3800;
-    fusion.connect(retard); retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
-    // réverbération
-    const reverb = ctx.createConvolver(), espace = gain(0);
-    let salle = null;
-    fusion.connect(reverb).connect(espace).connect(bus);
+    let basses = null, eq = null, matrice = null, retard = null, echo = null, reverb = null, espace = null, salle = null, sansEspace = false, sansCouleur = false;
+    entree.connect(pre); pre.connect(bus);
+    function relier() {      // pre → (couleur) → (largeur) → bus, avec écho et réverbération en dérivation
+      pre.disconnect(); let n = pre;
+      if (basses && !sansCouleur) { n.connect(basses); basses.disconnect(); let d = basses; for (const b of eq) { d.disconnect(); d.connect(b); d = b; } d.disconnect(); n = d; }
+      if (matrice && !sansCouleur) { n.connect(matrice.separe); n = matrice.fusion; n.disconnect(); }
+      n.connect(bus);
+      if (echo && !sansEspace) n.connect(retard);
+      if (reverb && !sansEspace) n.connect(reverb);
+    }
+    function faireCouleur() {
+      basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95; basses.gain.value = 0;
+      eq = BANDES.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.36; b.gain.value = 0; return b; });
+    }
+    function faireLargeur() {      // matrice gauche/droite (g→g, d→g, g→d, d→d)
+      const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2), adapte = gain(1); adapte.channelCountMode = 'explicit'; adapte.channelCount = 2; adapte.connect(separe);
+      matrice = { separe: adapte, fusion, g: [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; }) };
+    }
+    function faireEcho() {      // retard réinjecté, adouci à chaque passage
+      retard = ctx.createDelay(2); echo = gain(0); const reinjection = gain(0.32), douceur = ctx.createBiquadFilter(); douceur.type = 'lowpass'; douceur.frequency.value = 3800;
+      retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
+    }
+    function faireEspace() { reverb = ctx.createConvolver(); espace = gain(0); reverb.connect(espace).connect(bus); }
+    garde.alleger.push(() => { sansEspace = true; relier(); }, () => { sansCouleur = true; relier(); });
     // dynamique
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = 0; comp.ratio.value = 3; comp.knee.value = 6; comp.attack.value = 0.01; comp.release.value = 0.2;
@@ -8233,13 +8526,17 @@ window.ARTIFICE_IMAGES = {
       const lisse = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.028);
       // réserve : on retire la moitié de la plus forte remontée d'égaliseur pour ne pas saturer
       lisse(pre.gain, Math.pow(10, (R.pre + (R.ajustement || 0) - 0.5 * Math.max(0, R.basses, ...R.eq)) / 20));
-      lisse(basses.gain, R.basses);
-      eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0));
-      const L = clamp(R.largeur, 0, 200) / 100;
-      matrice.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
-      lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
-      lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
-      lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
+      let neuf = false; const L = clamp(R.largeur, 0, 200) / 100;
+      if (!basses && (R.basses || R.eq.some((v) => v))) { faireCouleur(); neuf = true; }
+      if (!matrice && L !== 1) { faireLargeur(); neuf = true; }
+      if (!echo && R.echo > 0) { faireEcho(); neuf = true; }
+      if (!reverb && R.espace > 0) { faireEspace(); neuf = true; }
+      if (neuf) relier();
+      if (basses) { lisse(basses.gain, R.basses); eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0)); }
+      if (matrice) matrice.g.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
+      if (echo) lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
+      if (echo) lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
+      if (espace) lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
       if (R.salle !== salle && R.espace > 0) { salle = R.salle; reverb.buffer = reponse(ctx, salle); }
       const c = clamp(R.compresseur, 0, 100);
       lisse(comp.threshold, -c * 0.3);
@@ -8258,11 +8555,11 @@ window.ARTIFICE_IMAGES = {
         return aj;
       },
       detruire() { try { entree.disconnect(); plafond.disconnect(); } catch (e) { /* déjà débranché */ } },
-      noeuds: { pre, basses, eq, comp, lim, plafond, reverb },
+      noeuds: { pre, comp, lim, plafond }, garde,
     };
   }
 
-  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo };
+  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo, garder, MODESTE };
   if (typeof window !== 'undefined') window.SORTIE_AUDIO = SORTIE_AUDIO;
 })();
 
@@ -8811,12 +9108,17 @@ window.ARTIFICE_IMAGES = {
       const f = () => { if (!gesteFait()) return; attenteGeste = false; for (const t of ['pointerup', 'keydown', 'click']) document.removeEventListener(t, f, true); if (lecture) musiqueJouer(tete); };
       for (const t of ['pointerup', 'keydown', 'click']) document.addEventListener(t, f, true);
     }
+    let suitMoteur = false;
     function audio() {
       if (!ac && !gesteFait()) { attendreGeste(); return null; }
+      if (ac && ac.state === 'closed') ac = sortieAudio = null;
       if (!ac) {
         let h = null; try { h = opt.audio ? opt.audio() : null; } catch (e) { h = null; }
-        if (h && h.contexte) { ac = h.contexte; sortieAudio = h.destination || null; }
-        else { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
+        if (h && h.contexte) {
+          ac = h.contexte; sortieAudio = h.destination || null;
+          if (h.moteur && !suitMoteur) { suitMoteur = true; h.moteur.surContexte((c2, d2) => { ac = c2; sortieAudio = d2; if (lecture) musiqueJouer(tete); }); }      // le moteur du son a recréé son contexte
+        }
+        else { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A({ latencyHint: 0.12 }); }
       }
       if (ac && ac.state === 'suspended' && gesteFait()) ac.resume().catch(() => {});
       return ac;

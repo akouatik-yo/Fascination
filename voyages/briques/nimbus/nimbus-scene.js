@@ -144,6 +144,7 @@ const stageFX = (() => {
   /* ── primitives (dans l'émission : un cœur fin et clair, le halo vient de la pyramide) ── */
   function glow(x, y, r, col, a = 1) {
     if (a < .004 || r < .2) return; if (g.globalCompositeOperation === 'lighter') emis = true;
+    if (LUM && g.lumiere && g.lumiere()) { LUM.lueur(g.M, x, y, r, col, cl(a * .4), 1); return; }
     const f = g.createRadialGradient(x, y, 0, x, y, r);
     f.addColorStop(0, col); f.addColorStop(.18, col.replace('rgb', 'rgba').replace(')', ',.35)')); f.addColorStop(1, 'rgba(0,0,0,0)');
     g.globalAlpha = cl(a * .4); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1;
@@ -440,7 +441,10 @@ const stageFX = (() => {
   }
   // le palais de givre : des prismes de glace hexagonaux (colonnes et plaques) en vraie 3D autour d'une lanterne ;
   // la lumière qui traverse les cristaux fait le halo de 22° (rouge dedans, bleuâtre dehors) et des parhélies
+  let glace3D = null;   // GLACE (nimbus-glace.js) ; false : refusé, on garde les prismes dessinés
   function palais(cx, cy, t) {
+    if (glace3D === null && LUM && pret('givre')) { try { glace3D = GLACE.creer(LUM.gl, pret('givre')); } catch (e) { console.warn(e); glace3D = false; } }
+    if (glace3D && g.lumiere && g.lumiere()) return palaisDeGlace(cx, cy, t);
     // le halo garde ses 22° ; les cristaux restent à l'échelle de l'écran (en portrait, le halo déborde : il fait 44° de large)
     const f = foc(), rad = f * Math.tan(22 * DEG), cristaux = 11, rc = Math.min(rad, W * .42);
     // le halo de 22° autour de la lanterne
@@ -483,6 +487,27 @@ const stageFX = (() => {
       const col = 'rgb(190,225,255)';
       for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; line([P[i], P[j]], col, .9, .55 * near); line([P[i + 6], P[j + 6]], col, .9, .55 * near); line([P[i], P[i + 6]], col, .8, .38 * near); }
     }
+  }
+  // les cristaux flottent autour de la lanterne sur trois étages, chacun à son allure : grandes colonnes devant et en bas, plaques qui
+  // planent à plat (comme les vraies : c'est ce qui fait les parhélies), petites aiguilles au loin
+  const PRISMES = Array.from({ length: 17 }, (_, i) => {
+    const h = (k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, plaque = i % 3 === 1, grand = i % 5 === 0;
+    return { plaque, ang: i * 2.39996, ray: .46 + .46 * h(1), haut: ((i * 7) % 17 / 8 - 1) * .80, vit: .055 + .012 * h(2), r: (plaque ? .110 + .075 * h(3) : .050 + .045 * h(3)) * (grand ? 1.45 : 1), al: plaque ? .10 + .16 * h(4) : 1.1 + 1.9 * h(4) * h(4), p: h(5) * 6.28, s: .10 + .16 * h(6), g: h(7) };
+  });
+  function palaisDeGlace(cx, cy, t) {
+    const f = foc(), rad = f * Math.tan(22 * DEG), rc = Math.min(rad * .9, W * .47, H * .33), m = g.M; emis = true;
+    LUM.lueur(m, cx, cy, rad, 'rgb(255,250,240)', .026 * (.85 + .15 * sin(t * .7)), 4);                                     // le halo de 22°
+    for (const s of [-1, 1]) { LUM.lueur(m, cx + s * rad * 1.0, cy, rad * .05, 'rgb(255,120,70)', .10, 1); LUM.lueur(m, cx + s * rad * 1.035, cy, rad * .085, 'rgb(255,238,214)', .16, 1); }
+    // la lanterne : une flamme dans un globe de glace, et l'air givré qu'elle allume
+    const v = .92 + .08 * sin(t * 5.1) * sin(t * 3.3);
+    LUM.lueur(m, cx, cy, rc * .95, 'rgb(255,206,140)', .075 * v, 0); LUM.lueur(m, cx, cy, rc * .20, 'rgb(255,226,176)', .42 * v, 0); LUM.lueur(m, cx, cy, rc * .055, 'rgb(255,250,236)', 1.0 * v, 0);
+    const C = PRISMES.map((q) => {
+      const a = q.ang + t * q.vit, R = q.ray * rc, b = .02 * rc * sin(t * .5 + q.p);
+      return { x: cos(a) * R, y: q.haut * rc + b, z: sin(a) * R * .9, r: q.r * rc, h: q.r * rc * q.al, g: q.g, e: 1.25 * v,
+        // une colonne tourne et bascule ; une plaque plane presque à l'horizontale et oscille comme une feuille
+        a: q.p + t * q.s * 2.2, b: q.plaque ? .42 + .28 * sin(t * q.s * 2.6 + q.p) : .25 * sin(t * q.s + q.p), c: q.plaque ? .24 * sin(t * q.s * 2.1 + q.p * 2) : .75 * sin(q.p * 3) + .3 * sin(t * q.s * 1.3 + q.p) };
+    }).sort((a, b) => a.z - b.z);
+    LUM.glace((gl, w, h, k) => glace3D.dessiner(gl, w, h, k, C, { centre: [cx, cy], t, force: rc * .62 }));
   }
   // pose l'image sur un polygone (une face de prisme ou une base hexagonale) : les trois points u de l'image vont sur
   // les trois points q de l'écran (transformation affine), le polygone découpe

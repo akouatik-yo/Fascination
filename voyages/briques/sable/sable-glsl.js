@@ -449,7 +449,7 @@ void main(){
   vW = vec3(xz.x, h, xz.y);
   gl_Position = uVP * vec4(vW, 1.);
 }`;
-  const FS_LOIN = TETE + OUTILS + SCENE + CIEL_F + `
+  const FS_LOIN = TETE + OUTILS + SCENE + CIEL_F + BRUIT_LOIN + `
 in vec3 vW; in vec3 vN; out vec4 o;
 void main(){
   vec3 n = normalize(vN), V = normalize(uCam - vW);
@@ -460,14 +460,19 @@ void main(){
     float g = texture(uBruit, P / 70.).r * 7. + texture(uBruit, P / 23.).g * 1.6;
     float ph = (P.x + g) * 2.618;                                  // 2π / 2,4 m
     float aa = 1. - smoothstep(.25, .9, fwidth(ph));
-    float amp = .16 * aa * (.55 + .45 * texture(uBruit, P / 41.).b);
+    float amp = .24 * aa * (.55 + .45 * texture(uBruit, P / 41.).b);
     float dr = cos(ph) + .35 * cos(2. * ph + 1.3);
     n = normalize(n + vec3(-dr * amp, 0., -dr * amp * .25));
   }
   vec3 alb = mix(uBed, palette(.55), .6) * (.9 + .2 * vnoise(vW.xz * .3));
   float dif = clamp((dot(n, uSun) + .08) / 1.08, 0., 1.);
   float self = smoothstep(-.05, .25, dot(n, uSun));               // les faces à l'ombre de leur propre crête
-  vec3 col = alb * uSunCol * dif * self + alb * mix(uSkyLo, uSkyHi, .5 + .5 * n.y) * .9 + alb * uBounce * (1. - .5 * n.y);
+  // une crête voisine cache-t-elle la lumière ? quelques pas vers le Soleil ou la Lune dans la même carte de hauteurs : les creux de l'erg
+  // se remplissent d'ombre au lieu de former une nappe pâle ; les creux reçoivent aussi moins de ciel
+  float pris = 1., bx = 0.; { vec2 dl = uSun.xz / max(length(uSun.xz), 1e-3); float tn = uSun.y / max(length(uSun.xz), 1e-3);
+    for (int i = 1; i <= 5; i++){ float t = float(i * i) * .42 + .5; float h = loin(vW.xz + dl * t, uWorld) - vW.y; pris = min(pris, 1. - smoothstep(-.10, .16, (h - t * tn) / (.35 + t * .10))); bx = max(bx, h / (t + 1.)); } }
+  self *= mix(.16, 1., pris); float creux = 1. - .45 * clamp(bx * 1.6, 0., 1.);
+  vec3 col = alb * uSunCol * dif * self + (alb * mix(uSkyLo, uSkyHi, .5 + .5 * n.y) * .9 + alb * uBounce * (1. - .5 * n.y)) * creux;
   float dist = length(uCam - vW);
   col = voileF(col, -V, dist);
   o = vec4(col, dist);

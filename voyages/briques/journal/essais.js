@@ -148,6 +148,12 @@
         const entendu = async (ms) => { const f = perf() + ms; while (perf() < f) { if (api.entendu()) return true; await attendre(150); } return false; };
         const r = { avant: await entendu(1500), appuis: 0 };
         for (let k = 0; k < 2 && !(r.apres = r.avant || (k > 0 && await entendu(3500))); k++) { for (const a of o.c.avant || []) { const y = await trouver(a); if (y) { await toucherEl(y.el, y.xy); await attendre(700); } } if (k === 0 && (o.c.avant || []).length && await entendu(2500)) { r.apres = true; break; } const x = await trouver(o.c); if (!x) { r.absent = true; break; } r.texte = x.nom; const e = x.el, mis = e && (e.getAttribute('aria-pressed') === 'true' || e.classList.contains('on')); if (k === 0 && /^(couper|éteindre|désactiver|rendre muet)/i.test(x.nom || '')) { r.dejaMis = true; r.texte = x.nom + ' (déjà allumé, pas touché)'; break; } if (mis && k === 0 && o.franc) { r.dejaMis = true; break; } await toucherEl(x.el, x.xy); r.appuis++; await attendre(600); if (await entendu(3500)) { r.apres = true; break; } if (k === 0 && !o.encore && !(e && e.getAttribute && e.getAttribute('aria-pressed') === 'false')) break; } // l'appui vient de le couper : on rappuie
+        /* dernier contrôle : un module peut s'être allumé tout seul au premier toucher, juste avant notre appui, qui l'a alors éteint */
+        for (let k = 0; k < 2 && !r.absent && !r.dejaMis; k++) {
+          await attendre(k ? 900 : 1600); if (api.etatsSon().includes('running')) break;
+          for (const a of o.c.avant || []) { const y = await trouver(Object.assign({}, a, { vite: true })); if (y) { await toucherEl(y.el, y.xy); await attendre(700); } }
+          const x = await trouver(o.c); if (!x) break; await toucherEl(x.el, x.xy); r.appuis++; await attendre(900);
+        }
         if (o.c.avant) await ranger(); r.etats = api.etatsSon(); return r;
       },
       async forcer(o) {

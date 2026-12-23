@@ -11834,9 +11834,10 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
   function majSon() { const on = M.son && M.son.actif() || (M.son && sonVoulu && premierGeste); $('bSon').setAttribute('aria-pressed', !!on); $('iSon').checked = sonVoulu; }
   let premierGeste = false, vientDAllumer = false;
   function activer(e) {
+    if (e.type === 'pointerdown') vientDAllumer = false; // un nouveau geste commence
     if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
     const nouveau = !premierGeste; premierGeste = true;
-    if (sonVoulu && M.son && !M.son.actif()) { M.son.allumer(true); if (nouveau) { vientDAllumer = true; setTimeout(() => { vientDAllumer = false; }, 400); } }
+    if (sonVoulu && M.son && !M.son.actif()) { M.son.allumer(true); if (nouveau) vientDAllumer = true; }
     if (nouveau) veiller();
     majSon();
   }

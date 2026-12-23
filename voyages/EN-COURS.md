@@ -66,3 +66,8 @@ Détail des réserves : `RESERVES.md` (◐ et ☐ seulement).
 ## 7. Fichiers de référence
 - `MANIERE-DE-TRAVAILLER.md` (méthode, à relire), `RESERVES.md`, `decisions.md`, `CREDITS.md`, `BRIQUES.md`, `SOURCES-OUVERTES.md`, `IMAGES-GENEREES.md` : par grep, jamais en entier.
 - Scratchpad : `INDEX.md` (court).
+
+## 8. À faire à l'étape « parcours » (après les vagues)
+- Hypothèse à MESURER sur la tablette : le flou d'arrière-plan des panneaux (`backdrop-filter`, brique `ecrin` et une vingtaine de feuilles de style) est recalculé à chaque image à la définition de l'écran ; cela expliquerait que baisser la qualité n'aide pas dans L'Eau et les Îles. Ajouter au robot, pour cinq modules, une étape « sans flou » (même scène, `backdrop-filter:none`) comparée à la même scène avec.
+- Ajouter le parcours des maladroits à un parcours joué, une mesure de fluidité avant et après par module, et des touchers « Un défaut » par vrai doigt.
+- Reconstruire TOUS les autonomes, `verif-limites.cjs` sur l'assemblage, ouvrir chaque page, puis l'APK (demandé).

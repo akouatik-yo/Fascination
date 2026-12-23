@@ -709,7 +709,7 @@
    "dans": "etagere",
    "action": {
     "type": "module",
-    "module": "nimbus#egide"
+    "module": "egide"
    },
    "reaction": {
     "son": "eclat",
@@ -728,7 +728,7 @@
    "dans": "etagere",
    "action": {
     "type": "module",
-    "module": "resonance#lumiere"
+    "module": "lumiere"
    },
    "reaction": {
     "son": "tintement"

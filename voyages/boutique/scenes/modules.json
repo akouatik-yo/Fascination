@@ -66,19 +66,19 @@
   "entree": "iris"
  },
  {
-  "id": "nimbus#egide",
+  "id": "egide",
   "nom": "Égide",
   "chemin": "egide",
   "entree": "eclat"
  },
  {
-  "id": "resonance#lumiere",
+  "id": "lumiere",
   "nom": "Lumière",
   "chemin": "lumiere",
   "entree": "eclat"
  },
  {
-  "id": "resonance#sillage",
+  "id": "sillage",
   "nom": "Sillage",
   "chemin": "sillage",
   "entree": "zoom"

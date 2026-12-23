@@ -23,9 +23,25 @@ void main(){ vec2 p = (vUv*2.-1.)*uExt; vec2 px;
   float z; vec4 a; lire(px,a,z); oA = a; oZ = vec4(z,0.,0.,1.); }`;
   /* hauteur à la phase vue ; entre deux états du calcul on fond l'un dans l'autre */
   const FS_HAUT = V3 + `in vec2 vUv; out vec4 o; uniform sampler2D uA0,uA1,uZ0,uZ1; uniform float uK, uPh, uGain;
+uniform vec4 uVie; uniform float uExt, uForme; uniform vec2 uAx;   // uVie : (force, nombre d'onde, branches, temps)
+/* loin des résonances : rides faibles et vivantes (le ménisque renvoie des ronds depuis la paroi, quelques trains d'ondes se croisent
+   en rosace qui tourne lentement). Effet ajouté au dessin seulement : le calcul de l'eau n'en sait rien. */
+float rides(vec2 p){
+  float k = uVie.y, T = uVie.w, n = uVie.z, r = length(p);
+  float d = uForme < .5 ? 1. - r : min(uAx.x - abs(p.x), uAx.y - abs(p.y));
+  float th = atan(p.y, p.x + 1e-6);
+  float bord = sin(k * d - uPh) * (.55 + .45 * cos(n * th + .21 * T)) * (.35 + .65 * exp(-2.2 * max(d, 0.)));
+  float q = 0.;
+  for (int j = 0; j < 7; j++) { if (float(j) >= n) break;
+    float an = 3.14159265 * float(j) / n + .045 * T;
+    q += cos(k * 1.18 * dot(p, vec2(cos(an), sin(an))) - .55 * T + .4 * sin(.23 * T)); }
+  q *= (1.5 / sqrt(n)) * (.8 + .2 * cos(uPh));
+  float houle = sin(k * .43 * r - .9 * T);
+  return uVie.x * smoothstep(0., .09, d) * (.031 * bord + .050 * q + .010 * houle) / k;
+}
 void main(){ vec4 a = mix(texture(uA0,vUv),texture(uA1,vUv),uK); float z = mix(texture(uZ0,vUv).r,texture(uZ1,vUv).r,uK);
   float c=cos(uPh), s=sin(uPh), c2=cos(2.*uPh), s2=sin(2.*uPh);
-  o = vec4(uGain*(2.*(a.x*c-a.y*s) + 2.*(a.z*c2-a.w*s2) + z), length(a.xy)*2., 0., 1.); }`;
+  o = vec4(uGain*(2.*(a.x*c-a.y*s) + 2.*(a.z*c2-a.w*s2) + z) + (uVie.x > .001 ? rides((vUv*2.-1.)*uExt) : 0.), length(a.xy)*2., 0., 1.); }`;
   const FS_PENTE = V3 + `in vec2 vUv; out vec4 o; uniform sampler2D uH; uniform float uPas;
 void main(){ ivec2 i = ivec2(gl_FragCoord.xy), m = textureSize(uH,0)-1;
   #define H(x,y) texelFetch(uH,clamp(i+ivec2(x,y),ivec2(0),m),0).r
@@ -235,7 +251,7 @@ void main(){ vec2 n = vUv*2.-1.-uDec; vec3 d = normalize(uAv + uX*n.x + uY*n.y);
       dessiner(v) {
         if (C.perdu || !recu) return; cibles();
         const { cam } = v, f = FONDS[v.fond] || FONDS.email, L = D.uniformesLumiere(v.lum), F = forme === 'disque' ? 0 : 1, E = ext();
-        C.passe(P.haut, haut, { uA0: champs[0].a, uA1: champs[1].a, uZ0: champs[0].z, uZ1: champs[1].z, uK: v.melange, uPh: v.phase, uGain: v.relief || 1 });
+        C.passe(P.haut, haut, { uA0: champs[0].a, uA1: champs[1].a, uZ0: champs[0].z, uZ1: champs[1].z, uK: v.melange, uPh: v.phase, uGain: v.relief || 1, uVie: v.vie || [0, 1, 3, 0], uExt: E, uForme: F, uAx: ax });
         C.passe(P.pente, pente, { uH: haut, uPas: 2 * E / S });
         cE.cuire(v.lum, { uEclat: 0, uAnneau: v.lum.anneau * (v.metal ? 0.012 : 0.012), uDoux: v.metal ? 1.1 : v.detoure ? 11 : 58, uVoute: v.metal ? 0.045 : v.detoure ? 0.35 : 2.2, uFeu: (v.lum.feu || [0, 0, 0]).map((x) => x * (v.metal ? 0.6 : 3.4)), uFen: v.lum.fen.map((x) => x * (v.metal ? 2.4 : 4.2)), uBougies: v.lum.bougies * 4 }, 0.004, true); cB.cuire(v.lum, { uAnneau: v.lum.anneau * 0.13, uEclat: 0.03 }, 0.006, true); cL.cuire(v.lum, { uAnneau: v.lum.anneau * 0.02, uEclat: 0.3 }, 0.035, false);
         if (!solT) { solT = C.cible(1024, 1024, { format: 'rgba16f' }); C.passe(P.sol, solT, {}); }

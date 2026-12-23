@@ -29,7 +29,7 @@ Relevé fait sur tous les messages de livraison et les notes des modules. État 
 - ◐ Kaléidoscope (reste : finesse du tube) : pièce d'ambre au centre à l'ouverture ; tube moins fin que la meilleure version reçue ; nuit de 10 min jamais jouée d'une traite.
 - ◐ Fractales (reste : romanesco ; début et fin à juger) : image molle au plus profond (vers 200 s) ; zones sombres à arêtes droites dans le romanesco ; une minute de fractale entière au début et à la fin.
 ## Lot 7 — les sept machines de décembre
-- ◐ La Note : cuve pauvre loin des résonances (reste) ; plaque discrète au concert sur téléphone (fait).
+- ☑ La Note : cuve pauvre loin des résonances ; plaque discrète au concert sur téléphone.
 - ☐ Graveur : trait trop pâle aux fils, vu de loin ; dessins aux cordes maigres ; spectacle jamais joué en temps réel.
 - ☐ Aquarium : microscope discret quand les cellules sont isolées ; circuits sombres de loin.
 - ◐ Tisserand (16 plans sur 17 vus) : défilé jamais joué d'une traite.

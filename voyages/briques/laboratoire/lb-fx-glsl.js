@@ -23,13 +23,40 @@
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { var l = gl.getShaderInfoLog(s); console.error(l, src.split('\n').map(function (x, i) { return (i + 1) + ' ' + x; }).join('\n')); throw new Error('nuanceur : ' + l); }
       return s;
     }
-    function prog(fs, vs) {
+    /* les programmes sont compilés d'avance, sans attendre (VGL.preparer, lancé par le moteur), puis relevés à leur premier emploi */
+    var V = window.VGL, VC = null, liste = [];
+    if (V && V.preparer) {
+      var g = window.SOCLE && window.SOCLE.gardeGL;
+      if (g) window.SOCLE.gardeGL = null;
+      try { VC = V.creer(gl.canvas, { nom: 'labo' }); } catch (e) { VC = null; } finally { if (g) window.SOCLE.gardeGL = g; }
+    }
+    function prevoir(fs, vs) { liste.push([vs || VS_PLEIN, fs, 'labo ' + liste.length]); }
+    function relever(fs, vs) {
+      var info = {}, k;
+      if (VC) {
+        var P = VC.programme(vs || VS_PLEIN, fs, 'labo');
+        if (!P) throw new Error('nuanceur refusé');
+        for (k in P.u) info[k] = { loc: P.u[k], type: P.types[k], n: P.tailles[k] };
+        return { p: P.p, info: info };
+      }
       var p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, vs || VS_PLEIN)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('liaison : ' + gl.getProgramInfoLog(p));
-      var info = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      var n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
       for (var i = 0; i < n; i++) { var a = gl.getActiveUniform(p, i), nom = a.name.replace(/\[0\]$/, ''); info[nom] = { loc: gl.getUniformLocation(p, a.name), type: a.type, n: a.size }; }
       return { p: p, info: info };
+    }
+    var relevables = [];
+    function prog(fs, vs) {
+      var fait = null; prevoir(fs, vs);
+      function r() { return fait || (fait = relever(fs, vs)); }
+      relevables.push(r);
+      return { get p() { return r().p; }, get info() { return r().info; } };
+    }
+    /* tout compiler sans geler, puis `suite(true)` (ou `suite(false)` si un nuanceur est refusé) */
+    function preparer(suite) {
+      var faire = function () { if (gl.isContextLost()) return; try { relevables.forEach(function (r) { r(); }); } catch (e) { console.warn(e); suite(false); return; } suite(true); };
+      if (VC) V.preparer(gl, liste, { urgent: true }).promesse.then(faire); else faire();
     }
     var unite = 0;
     function set(P, u) {
@@ -81,7 +108,7 @@
     function utiliser(P, u) { gl.useProgram(P.p); unite = 0; set(P, u || {}); }
     function vider(c, r, g, b, a) { lier(c); gl.clearColor(r || 0, g || 0, b || 0, a || 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     function liberer(c) { if (!c) return; if (c.a) { liberer(c.a); liberer(c.b); return; } if (c.tex) gl.deleteTexture(c.tex); if (c.fb) gl.deleteFramebuffer(c.fb); }
-    return { gl: gl, flottant: fl, prog: prog, set: set, tex: tex, cible: cible, double: double, plein: plein, utiliser: utiliser, lier: lier, vider: vider, liberer: liberer, vao: vao };
+    return { gl: gl, flottant: fl, prog: prog, prevoir: prevoir, preparer: preparer, set: set, tex: tex, cible: cible, double: double, plein: plein, utiliser: utiliser, lier: lier, vider: vider, liberer: liberer, vao: vao };
   };
 
   /* ---------- nuanceurs ---------- */

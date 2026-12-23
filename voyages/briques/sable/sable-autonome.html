@@ -6480,14 +6480,33 @@ void main(){
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float');
     const lineaire = !!gl.getExtension('OES_texture_float_linear');
     const progs = {};
+    /* les programmes sont compilés d'avance, sans attendre (VGL.preparer), puis relevés à leur premier emploi */
+    const V = window.VGL;
+    let VC = null;
+    if (V && V.preparer) {
+      VC = canvas.__vgl || null;
+      if (!VC) {
+        const g = window.SOCLE && window.SOCLE.gardeGL;
+        if (g) window.SOCLE.gardeGL = null;
+        try { VC = V.creer(canvas, { nom: 'sable' }); } catch (e) { console.warn(e); } finally { if (g) window.SOCLE.gardeGL = g; }
+        canvas.__vgl = VC;
+      }
+    }
+    const sources = {};
     function prog(nom, vs, fs) {
-      const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(nom + ' : ' + gl.getShaderInfoLog(o)); return o; };
-      const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(nom + ' : ' + gl.getProgramInfoLog(p));
-      const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-      for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
-      progs[nom] = { p, u };
-      return progs[nom];
+      sources[nom] = [vs, fs, 'sable ' + nom];
+      let fait = null;
+      const r = () => {
+        if (fait) return fait;
+        if (VC) { fait = VC.programme(vs, fs, 'sable ' + nom); if (!fait) throw new Error(nom + ' : nuanceur refusé'); return fait; }
+        const mk = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(nom + ' : ' + gl.getShaderInfoLog(o)); return o; };
+        const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(nom + ' : ' + gl.getProgramInfoLog(p));
+        const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
+        return (fait = { p, u });
+      };
+      return (progs[nom] = { get p() { return r().p; }, get u() { return r().u; } });
     }
     const def = (src, d) => src.replace('precision highp int;\n', 'precision highp int;\n' + d);
     prog('relief', G.VS_PLEIN, def(G.FS_RELIEF, lineaire ? '#define LINEAIRE\n' : ''));
@@ -6602,19 +6621,31 @@ void main(){
        Le même contexte WebGL que le sable : VGL.creer() sur ce canevas rend le contexte déjà ouvert. La garde de contexte reste
        celle du sable (une seule bulle « l'image se reconstruit ») ; le socle suit la perte et le retour de son côté, et le ciel
        est recréé avec le rendu. Le ciel est rendu en lumière linéaire (uCielT), puis passe par le halo et le tirage du sable. */
-    let VC = null, CS = null, tCiel = null, tMes = null;
-    if (window.VGL && window.CIEL && window.CIEL_REEL && window.CIEL_REEL.etatCiel) {
-      try {
-        VC = canvas.__vgl || null;
-        if (!VC) {
-          const g = window.SOCLE && window.SOCLE.gardeGL;
-          if (g) window.SOCLE.gardeGL = null;
-          try { VC = window.VGL.creer(canvas, { nom: 'sable ciel' }); } finally { if (g) window.SOCLE.gardeGL = g; }
-          canvas.__vgl = VC;
-        }
-        if (VC) { CS = window.CIEL.creer(VC); tMes = VC.cible(8, 8, { format: 'rgba32f' }); }
-      } catch (e) { console.warn('sable : ciel indisponible', e); CS = null; }
+    let CS = null, tCiel = null, tMes = null;
+    const avecCiel = !!(VC && window.CIEL && window.CIEL_REEL && window.CIEL_REEL.etatCiel);
+    function creerCiel() {
+      if (CS || !avecCiel) return;
+      try { CS = window.CIEL.creer(VC); tMes = VC.cible(8, 8, { format: 'rgba32f' }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); } catch (e) { console.warn('sable : ciel indisponible', e); CS = null; }
     }
+    // les nuanceurs du ciel, relevés sans rien compiler
+    function sourcesCiel() {
+      const l = [];
+      if (avecCiel) try { window.CIEL.creer({ gl: {}, programme: (...a) => { l.push(a); return null; }, texture: () => { throw 0; } }); } catch (e) { /* voulu */ }
+      return l;
+    }
+    const COMMUNS = ['bas', 'haut', 'compo'];
+    const PAR_SCENE = { dunes: ['relief', 'terrain', 'ciel', 'grain', 'air', 'loin'].concat(COMMUNS), archipel: ['ciel_a', 'air_a', 's_sable', 's_metal', 's_bassin', 's_dessus', 's_verre', 's_grain'].concat(COMMUNS) };
+    const pretes = {}, travaux = {};
+    function preparer(scene, urgent, calme) {
+      const sc = PAR_SCENE[scene] ? scene : 'dunes';
+      if (travaux[sc]) { if (urgent) travaux[sc].w.presser(); return travaux[sc].p; }
+      const noms = PAR_SCENE[sc].filter((n) => sources[n]);
+      const w = VC ? V.preparer(gl, noms.map((n) => sources[n]).concat(sourcesCiel()), { urgent, calme }) : { promesse: Promise.resolve(), presser() {} };
+      const p = w.promesse.then(() => { if (gl.isContextLost()) return false; noms.forEach((n) => progs[n].p); creerCiel(); pretes[sc] = true; return true; });
+      travaux[sc] = { w, p };
+      return p;
+    }
+
     // ce que le ciel envoie au sable, lu dans le ciel lui-même (lumière linéaire, exposition 1) : le zénith, l'horizon côté
     // Soleil et à l'opposé, le disque du Soleil (relevé à 1,2° s'il est couché, pour garder sa teinte au crépuscule)
     function mesurerCiel(e) {
@@ -6849,7 +6880,7 @@ void main(){
       if (!sans.has('compo')) gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function lire() { const px = new Uint8Array(4 * W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { px, W, H }; }
-    return { gl, champ, dessiner, lire, mesurerCiel, get ciel() { return CS; }, oublier() { aRecu = false; nG = 0; if (RS) RS.oublier(); }, get suspendu() { return !!RS; }, get lineaire() { return lineaire; }, perdu: () => gl.isContextLost() };
+    return { gl, champ, dessiner, lire, mesurerCiel, preparer, pret: (sc) => !!pretes[sc === 'archipel' && RS ? 'archipel' : 'dunes'], get ciel() { return CS; }, oublier() { aRecu = false; nG = 0; if (RS) RS.oublier(); }, get suspendu() { return !!RS; }, get lineaire() { return lineaire; }, perdu: () => gl.isContextLost() };
   }
 
   /* ═══════════════════ le moteur ═══════════════════ */
@@ -6867,7 +6898,7 @@ void main(){
     // Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : on recrée tout le rendu et on rejoue la dernière image
     if (rendu && window.SOCLE && window.SOCLE.gardeGL) {
       window.SOCLE.gardeGL(canvas, { perdu() { /* la boucle saute les images tant que le contexte est perdu */ },
-        restaure() { try { rendu = Rendu(canvas); if (derniere) rendu.champ(derniere); } catch (e) { rendu = null; window.__sableErreur = String(e && e.message || e); } } });
+        restaure() { try { rendu = Rendu(canvas); preparerScene(); if (derniere) rendu.champ(derniere); } catch (e) { rendu = null; window.__sableErreur = String(e && e.message || e); } } });
     }
     const automate = !!navigator.webdriver;
 
@@ -7397,7 +7428,7 @@ void main(){
       const f = derniere.filet;
       const cu = photoAttente ? [curseur[0], curseur[1], curseur[2], 0] : curseur;      // la photo n'a pas l'anneau de l'outil
       if (rendu) {
-        if (rendu.perdu()) return;
+        if (rendu.perdu() || !rendu.pret(cfg.scene)) return;
         rendu.dessiner({
           L, lune: ciel.lune, planetes: ciel.planetes, pal: S.palLin || (S.palLin = new Float32Array([].concat(...S.pal.map(lin)))), bed: S.bedLin || (S.bedLin = lin(S.bed)), glow: S.glow, mist: S.mist || [0, 0, 0],
           cam: camPos, VP, IVP, t: derniere.t + tau, scene: cfg.scene, mix, tau,
@@ -7409,17 +7440,31 @@ void main(){
       } else if (repli) repli.dessiner(derniere, cfg, mix);
       if (photoAttente) { const ok = photoAttente; photoAttente = null; ok(copieToile()); }
       // baisse de définition : tôt, au plus deux fois, jamais sous automate
-      if (Q) { if (jugeQ) Q.image(); }
+      if (Q) { if (jugeQ && !(window.VGL.enTravail && window.VGL.enTravail())) Q.image(); }
       else if (!automate && baisses < BAISSES && rendu) {
         juges++;
         if (juges > JUGE && now - avant > 1500) { avant = now; if (ips < LENT) { qualite *= BAISSE; baisses++; taille(); } juges = 0; }
       }
     }
 
+    // la scène demandée se prépare sans geler la page ; l'autre ensuite, au repos
+    let voulue = null;
+    function lacher(e) { console.warn(e); window.__sableErreur = String(e && e.message || e); rendu = null; }
+    function preparerScene() {
+      if (!rendu) return;
+      const r = rendu, sc = cfg.scene;
+      r.preparer(sc, true).then((ok) => {
+        if (!ok || detruit || r !== rendu) return;
+        cielL = null;
+        r.preparer(sc === 'archipel' ? 'dunes' : 'archipel', false, () => !doigt).catch(console.warn);
+      }).catch(lacher);
+    }
+
     function visibilite() { run.envoyer({ type: 'pause', pause: cfg.pause || document.hidden }); }
     document.addEventListener('visibilitychange', visibilite);
 
     demarrer();
+    preparerScene();
     raf = requestAnimationFrame(image);
 
     return {
@@ -7432,7 +7477,16 @@ void main(){
         const avantScene = cfg.scene;
         Object.assign(cfg, o);
         if (o.nouveau) { delete cfg.nouveau; demarrer(true); return; }
-        if (o.scene && o.scene !== avantScene) { demarrer(); return; }
+        if (o.scene) {
+          voulue = null;
+          if (o.scene !== avantScene) {
+            if (!rendu || rendu.pret(o.scene)) { cielL = null; demarrer(); preparerScene(); return; }
+            // l'ancienne scène reste là, vivante, pendant que la suivante se prépare
+            const cible = voulue = o.scene; cfg.scene = avantScene;
+            rendu.preparer(cible, true).then((ok) => { if (ok && !detruit && voulue === cible) { voulue = null; cfg.scene = cible; cielL = null; demarrer(); } }).catch(lacher);
+            return;
+          }
+        }
         if (o.pause !== undefined) visibilite();
         const r = {};
         ['vent', 'debit', 'auto', 'vitesse', 'micro', 'pluie'].forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; });

@@ -54,6 +54,7 @@
     }
     function sansOuvrier() { if (ouvrier) ouvrier.terminate(); ouvrier = null; occupe = false; serv = serv || CY.CUVE_SOLVEUR().serveur(); aEnvoyer.params = true; if (dernier) aEnvoyer.charger = { r: dernier.r, i: dernier.i }; else aEnvoyer.semer = aEnvoyer.semer || germe('rosace', 0.45); }
     let muet = 0, tImage = 0;
+    const vie = [0, 26, 3, 0]; let tVie = 0;   // [force, nombre d'onde, branches, temps]
     function parametres() {
       // plusieurs notes à la fois (micro, musique) : la même reste en tête tant qu'aucune ne la dépasse nettement ; au quart de hertz près
       const n = noyau.pour(PLAGE), cs = n.composantes, autres = []; let d = cs[0] || n;
@@ -132,7 +133,16 @@
     }
     function dessiner(w, hh) {
       const melange = ouvrier ? borne((performance.now() / 1000 - tRecu) / Math.max(0.016, ecart), 0, 1) : 1;
-      rendu.dessiner({ cam: D.camera(cam, w, hh, dec), w, h: hh, phase: phaseVue(), melange, prof: R.profondeur / 1000 / (R.diametre / 200), lum, fond: R.fond, relief: R.relief, gain: 1, metal: R.liquide === 'mercure', iris: R.iris, menisque: 1, detoure: detoure(), crete: dernier ? 1.7 * R.relief * dernier.pente / dernier.phys.kR + 0.004 : 0.03, t: tVue, expo: (R.fond === 'nacre' ? 0.75 : 1.0) * force });
+      // rides de vie : fortes quand la figure calculée est pauvre (loin d'une résonance), absentes quand elle est là
+      {
+        const tv = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, tv - tVie)); tVie = tv;
+        const pente = dernier ? dernier.pente : 0, x = borne((pente - 0.035) / 0.075, 0, 1), pauvre = 1 - x * x * (3 - 2 * x);
+        const joue = noyau.note.active && noyau.note.amplitude > 0.01, cible = pauvre * (joue ? Math.min(1, 0.55 + noyau.note.amplitude) : 0.28), lent = borne(dt * 1.6, 0, 1);
+        const p = dernier && dernier.phys, k = p && p.lambda > 0 ? borne(2 * PI * R.diametre / 200 / p.lambda, 14, 46) : 26;
+        const branches = 3 + (Math.round(Math.log2(borne(noyau.note.freq, 20, 5000)) * 12) * 5 % 5 + 5) % 5;
+        vie[0] += (cible - vie[0]) * lent; vie[1] += (k - vie[1]) * lent; vie[2] = branches; vie[3] = (vie[3] + dt) % 2856;
+      }
+      rendu.dessiner({ vie, cam: D.camera(cam, w, hh, dec), w, h: hh, phase: phaseVue(), melange, prof: R.profondeur / 1000 / (R.diametre / 200), lum, fond: R.fond, relief: R.relief, gain: 1, metal: R.liquide === 'mercure', iris: R.iris, menisque: 1, detoure: detoure(), crete: dernier ? 1.7 * R.relief * dernier.pente / dernier.phys.kR + 0.004 : 0.03, t: tVue, expo: (R.fond === 'nacre' ? 0.75 : 1.0) * force });
     }
     // on s'attarde un peu près des crêtes : le passage à plat est bref, comme pour une vraie balançoire vue au stroboscope
     const phaseVue = () => { const p = noyau.note.phaseVue; return p - 0.40 * Math.sin(2 * (p - crete)); };

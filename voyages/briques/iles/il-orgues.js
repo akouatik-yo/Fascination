@@ -167,6 +167,11 @@ void main(){ int b = gl_InstanceID / 90, i = gl_InstanceID % 90, k = gl_VertexID
     { id: 'pluie', nom: 'La lave sous la pluie', phrase: 'L’eau refroidit vite : des colonnes fines, tordues, au-dessus des grandes.', o: { pluie: 1, largeur: 1.6, penche: 1 }, age: 2, vue: { cible: [-2, 9, 0], dist: 64, azimut: -0.5, elev: 0.10 } },
   ];
 
+  const sources = () => {
+    const A = ['aP', 'aN', 'aE'], C = { programme: (...a) => a }, V = IL.vueB;
+    return { roche: C.programme(ROCHE_V, ROCHE_F(), 'orgues roche', A), prof: C.programme(ROCHE_V, PROF_F, 'orgues ombre', A), haut: C.programme(ROCHE_V, HAUT_F, 'orgues hauteurs', A), herbe: C.programme(HERBE_V, HERBE_F(), 'orgues herbe'), mer: C.programme(MER_V(), MER_F(), 'orgues mer'), gerbe: C.programme(GERBE_V(), GERBE_F(), 'orgues embruns'), fond: C.programme(null, FOND_F(), 'orgues ciel'), fxaa: C.programme(null, V.FXAA, 'fxaa'),
+        ciel: C.programme(null, V.CIEL().replace(/const vec3 SOL = vec3\([^)]*\);/, 'const vec3 SOL = ' + v3(SOLEIL) + ';').replace(/float r1 = ile\(a, [^,]+,/, 'float r1 = ile(a, -.98,').replace(/r2 = ile\(a, [^,]+,/, 'r2 = ile(a, -1.30,').replace(/fx = a - \.035/, 'fx = a + .98'), 'orgues panorama') };
+  };
   function creer(hote, ctx) {
     const toile = N.toile(hote, { budget: 1.8e6 }), canvas = toile.canvas, V = IL.vueB;
     const R = { depart: 'falaise', pluie: 0.45, largeur: 1.45, penche: 0.5, age: 2, houle: 1, joue: false };
@@ -175,9 +180,8 @@ void main(){ int b = gl_InstanceID / 90, i = gl_InstanceID % 90, k = gl_VertexID
 
     function monter() { C = window.VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'orgues', restaure() { etages = null; roche = herbe = vao = ombre = haut = null; erosionFaite = -1; construire(); } }); if (!C) throw new Error('WebGL 2 absent'); construire(); }
     function construire() {
-      gl = C.gl; const A = ['aP', 'aN', 'aE'];
-      P = { roche: C.programme(ROCHE_V, ROCHE_F(), 'orgues roche', A), prof: C.programme(ROCHE_V, PROF_F, 'orgues ombre', A), haut: C.programme(ROCHE_V, HAUT_F, 'orgues hauteurs', A), herbe: C.programme(HERBE_V, HERBE_F(), 'orgues herbe'), mer: C.programme(MER_V(), MER_F(), 'orgues mer'), gerbe: C.programme(GERBE_V(), GERBE_F(), 'orgues embruns'), fond: C.programme(null, FOND_F(), 'orgues ciel'), fxaa: C.programme(null, V.FXAA, 'fxaa'),
-        ciel: C.programme(null, V.CIEL().replace(/const vec3 SOL = vec3\([^)]*\);/, 'const vec3 SOL = ' + v3(SOLEIL) + ';').replace(/float r1 = ile\(a, [^,]+,/, 'float r1 = ile(a, -.98,').replace(/r2 = ile\(a, [^,]+,/, 'r2 = ile(a, -1.30,').replace(/fx = a - \.035/, 'fx = a + .98'), 'orgues panorama') };
+      gl = C.gl;
+      P = {}; const so = sources(); for (const k in so) P[k] = C.programme(...so[k]);
       T = window.TIRAGE.creer(C, { niveaux: 6 }); vao = gl.createVertexArray();
       tx = { ciel: C.cible(2048, 1024, { format: 'rgba16f', repete: true }), basalte: C.texture(1, 1, { donnees: new Uint8Array([110, 110, 112, 255]) }), temp: C.texture(128, 1, { format: 'rgba16f', donnees: new Float32Array(512) }) };
       C.passe(P.ciel, tx.ciel, {}); gl.bindTexture(gl.TEXTURE_2D, tx.ciel.t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -244,5 +248,6 @@ void main(){ int b = gl_InstanceID / 90, i = gl_InstanceID % 90, k = gl_VertexID
     };
     return inst;
   }
-  IL.bancs.orgues = { id: 'orgues', nom: 'Le palais des orgues', phrase: 'La lave refroidit, se fend en colonnes, et la mer les découvre.', creer };
+  IL.bancs.orgues = { id: 'orgues', nom: 'Le palais des orgues', phrase: 'La lave refroidit, se fend en colonnes, et la mer les découvre.', creer, contexte: { depth: false, alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false },
+    programmes: () => Object.values(sources()).concat(IL.noyau.tirages()) };
 })(typeof window !== 'undefined' ? window.IL : globalThis.IL);

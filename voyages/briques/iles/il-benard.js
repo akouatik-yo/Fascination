@@ -63,6 +63,7 @@ void main(){ int i = gl_InstanceID, k = gl_VertexID; vec4 p = texelFetch(uX, ive
   const AUTRES = [['sens', 'Chauffé par le haut'], ['seuil', 'Deux fois moins de contraste'], ['contraste', 'Cent fois moins de contraste'], ['epais', 'Dix fois plus épais'], ['metal', 'Un métal fondu']];
   const puissance = (x) => { const e = Math.floor(Math.log10(x)), m = x / 10 ** e, h = String(e).replace(/\d/g, (c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]); return x < 1e4 ? String(Math.round(x)).replace(/(\d)(\d{3})$/, '$1 $2') : m.toFixed(1).replace('.', ',') + ' × 10' + h; };
 
+  const sources = () => ({ scene: [null, SCENE(), 'benard'], grain: [GRAIN_V(), GRAIN_F(), 'benard grains'], ciel: [null, IL.vueB.CIEL(), 'ciel'], fxaa: [null, IL.vueB.FXAA, 'fxaa'] });
   function creer(hote, ctx) {
     const toile = N.toile(hote, { budget: 1.7e6 }), canvas = toile.canvas, V = IL.vueB;
     const R = { depart: 'ouverture', Ra: 3e6, Pr: 7, autre: 'sens', regard: 'chaleur', vitesse: 1, traceurs: true, relief: 1 };
@@ -72,7 +73,7 @@ void main(){ int i = gl_InstanceID, k = gl_VertexID; vec4 p = texelFetch(uX, ive
     function lois() { const a = { Ra: R.Ra, Pr: R.Pr, bas: 1 }, b = Object.assign({}, a); if (R.autre === 'sens') b.bas = 0; else if (R.autre === 'seuil') b.Ra = a.Ra / 2; else if (R.autre === 'contraste') b.Ra = a.Ra / 100; else if (R.autre === 'epais') { b.Ra = a.Ra / 10; b.Pr = a.Pr * 10; } else if (R.autre === 'metal') { b.Pr = 0.05; b.Ra = a.Ra; } S.lois = [a, b]; }
     function monter() { C = window.VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'benard', restaure() { etages = null; vao = null; construire(sauvegarde); } }); if (!C) throw new Error('WebGL 2 absent'); construire(null); }
     function construire(e) {
-      gl = C.gl; S = IL.plaques.creer(C, { ny: ny(), lignes: ctx.qualite.niveau === 'eco' ? 24 : 44 }); P = { scene: C.programme(null, SCENE(), 'benard'), grain: C.programme(GRAIN_V(), GRAIN_F(), 'benard grains'), ciel: C.programme(null, V.CIEL(), 'ciel'), fxaa: C.programme(null, V.FXAA, 'fxaa') }; T = window.TIRAGE.creer(C, { niveaux: 6 });
+      gl = C.gl; S = IL.plaques.creer(C, { ny: ny(), lignes: ctx.qualite.niveau === 'eco' ? 24 : 44 }); P = {}; const so = sources(); for (const k in so) P[k] = C.programme(...so[k]); T = window.TIRAGE.creer(C, { niveaux: 6 });
       tx = { bois: C.texture(1, 1, { donnees: new Uint8Array([120, 74, 34, 255]) }), ciel: C.cible(2048, 1024, { format: 'rgba16f', repete: true }) }; C.passe(P.ciel, tx.ciel, {}); gl.bindTexture(gl.TEXTURE_2D, tx.ciel.t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       IL.chargerB('chene').then((im) => { if (C && !C.perdu) { C.liberer(tx.bois); tx.bois = C.texture(0, 0, { source: im, repete: true, mip: true, aniso: true }); } }).catch(() => {});
       if (e) { S.restaurer(e); } else appliquer(R.depart);
@@ -123,5 +124,6 @@ void main(){ int i = gl_InstanceID, k = gl_VertexID; vec4 p = texelFetch(uX, ive
     };
     return inst;
   }
-  IL.bancs.benard = { id: 'benard', nom: 'Les deux plaques', phrase: 'Le même liquide, chauffé par le bas ou par le haut : l’un danse, l’autre dort.', creer };
+  IL.bancs.benard = { id: 'benard', nom: 'Les deux plaques', phrase: 'Le même liquide, chauffé par le bas ou par le haut : l’un danse, l’autre dort.', creer, contexte: { depth: false, alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false },
+    programmes: () => Object.values(sources()).concat(IL.noyau.tirages()) };
 })(window.IL);

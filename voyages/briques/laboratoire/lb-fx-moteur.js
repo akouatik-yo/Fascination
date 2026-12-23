@@ -54,6 +54,7 @@
       cibles: null, halo: [], mesure: { n: 0, s: 0, t0: 0, baisses: 0, dernier: 0 }
     };
     var Br = LBFX._Briques ? LBFX._Briques(gl, kit, E, S) : null;   // briques communes flamme et fumee (lb-fx-briques.js), facultatives
+    var pret = false;
     if (opts.qualite && opts.qualite !== 'auto') E.q = Math.max(0, QUAL.findIndex(function (q) { return q.nom === opts.qualite; }));
 
     /* ---------- tailles ---------- */
@@ -103,6 +104,7 @@
       if (o.decor !== undefined) {
         if (E.decorTex) { gl.deleteTexture(E.decorTex); E.decorTex = null; }
         E.decor = o.decor;
+        if (!pret && o.decor && o.decor.src) canvas.style.background = 'url("' + o.decor.src + '") 50% 50% / cover';   // le temps que les nuanceurs soient prêts
         if (o.decor && dims(o.decor)[0] > 1) { E.decorTex = televerser(o.decor, true); E.decorDims = dims(o.decor); }
       }
     }
@@ -669,6 +671,7 @@
 
     /* ---------- pas ---------- */
     function etape(dt) {
+      if (!pret) return;
       if (E.pause || E.detruit) return;
       dt = clamp(+dt || 0.016, 0.001, 1 / 15); E.t += dt;
       E.expo += (1 / (1 + E.ebloui) - E.expo) * (1 - Math.exp(-dt * (E.ebloui > 0 ? 6 : 1.5)));
@@ -746,6 +749,7 @@
     }
     var blancTex = kit.tex(1, 1, 'rgba8', 'lin', null);
     function dessiner() {
+      if (!pret) return;
       if (E.detruit) return;
       cibles();
       var now = performance.now(); qualiteAuto(now);
@@ -885,6 +889,7 @@
       var i = QUAL.findIndex(function (x) { return x.nom === q; }); if (i >= 0) { E.q = i; E.qAuto = false; cibles(); }
       return QUAL[E.q].nom;
     }
+    kit.preparer(function (ok) { if (ok && !E.detruit) { pret = true; canvas.style.background = ''; } });
     function detruire(garder) {
       E.detruit = true; if (ro) ro.disconnect();
       Object.keys(E.recs).forEach(function (k) { E.recs[k].liberer(); }); E.recs = {};

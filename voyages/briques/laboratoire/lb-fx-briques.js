@@ -14,6 +14,7 @@
 
   LBFX._Briques = function (gl, kit, E, S) {
     var self = { flamme: false, fumee: false };
+    if (kit.prevoir) kit.prevoir(FS);
     var prog = null, fl = null, fu = null;
     function hote() {
       var c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true');

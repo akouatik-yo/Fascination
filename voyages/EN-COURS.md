@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 10:20 (Paris)
+maj : 23/12/2026 10:38 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 10:38 : LE CRISTAL (flocons, givre, surfusion, géode, lanterne) reçu.** Un fichier de 3 883 lignes, lisible, sans bibliothèque. Scratchpad `cristal/` (recu/, etat/planche-recu.png, fascinations/s-cristal.js). Consigne : supprimer la partie sur le filon de quartz local ; dans tout Voyages, aucun lieu plus précis que « le Périgord » (Nimbus et Aquarêve corrigés, fichiers autonomes reconstruits ; l'APK v6 déjà livré contient encore les anciens textes). Suite : questions de goût, puis agents.
 - **23/12/2026 10:20 : APK COMPLET v6 LIVRÉ, point avant compactage.** `voyages/app/dist/voyages.apk` (144 Mo, versionCode 312, clé d'essai inchangée), 28 modules dont les quatre machines de décembre, avec le JOURNAL D'ESSAI (pastille orange, bord gauche). Aucun agent en cours.
   - Journal : suivi de navigation ajouté à la demande du commanditaire (temps par module et par expérience, parcours pas à pas, boutons utilisés). Il exportera un fichier HTML (Téléchargements/Voyages) et l'enverra ici : le lire en priorité, le garder HORS du dépôt (public), en tirer les corrections. À vérifier au premier retour : IndexedDB et export dans la WebView, `relectureMs`.
   - Assembleur corrigé : les images chargées à la demande par un script sont trouvées toutes seules (il en manquait dans iles, graveur, ferrofluide, mycelium, lois, chaos, sirop, eau ; le Hérisson et le Mycélium étaient donc incomplets dans les APK précédents) et ne sont plus mises en commun. Contrôle : ouvrir chaque page assemblée et compter les fichiers manquants (scratchpad `apk6/ouvrir.cjs`).

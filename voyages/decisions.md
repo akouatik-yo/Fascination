@@ -169,3 +169,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 22/12/2026 23:00 CET | Limite de session proche : reprise du travail programmée à 2 h 05 le 23/12, après la réinitialisation. | commanditaire |
 | 22/12/2026 23:24 CET | Journal d'essai (fluidité, affichage, tactile, captures) à insérer dans le prochain APK complet ; relevé local, exporté par le commanditaire. | commanditaire |
 | 23/12/2026 10:20 CET | APK complet v6 avec journal d'essai demandé et livré ; suivi de navigation (temps par expérience) ajouté au journal. | commanditaire |
+| 23/12/2026 10:38 CET | Nouveau module « Le Cristal » reçu (flocons, givre, surfusion, géode, lanterne) ; la partie sur le filon de quartz local est supprimée. Dans tout Voyages, aucun lieu du voisinage plus précis que « le Périgord » : Nimbus et Aquarêve corrigés. | commanditaire |

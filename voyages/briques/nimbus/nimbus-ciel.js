@@ -102,7 +102,7 @@ const SITES = {
   alpes:    { name: 'Queyras', lat: 44.74, lng: 6.82, tzSummer: 2, tzWinter: 1, label: 'Haut-Queyras, Alpes · 44,74° N, 6,82° E' },
   laponie:  { name: 'Abisko', lat: 68.35, lng: 18.83, tzSummer: 2, tzWinter: 1, label: 'Abisko, Laponie · 68,35° N, 18,83° E' },
   reunion:  { name: 'Maïdo', lat: -21.07, lng: 55.38, tzSummer: 4, tzWinter: 4, label: 'Piton Maïdo, La Réunion · 21,07° S, 55,38° E' },
-  perigord:{name:'Saint-Paul-la-Roche',lat:45.478,lng:1,tzSummer:2,tzWinter:1,label:'Périgord Vert · 45,48° N, 1° E'}
+  perigord:{name:'Périgord',lat:45,lng:0.8,tzSummer:2,tzWinter:1,label:'Périgord · 45° N, 0,8° E'}
 };
 
 function siteUtcOffsetHours(siteKey, y, m, d) {
@@ -430,7 +430,7 @@ PRESETS.push(
  {id:'bow',name:'Après la pluie',desc:'Aubrac · Un double arc apparaît à l’opposé du Soleil.',date:'2026-09-16',site:'aubrac',hour:18.43,yaw:79,pitch:16,speed:12,sky:{low:'Cu',lCov:.24,lSp:0,precip:'rain',regime:'shower',pDist:'far',pInt:.82,turb:.86}},
  {id:'rose',name:'La dernière voile',desc:'Cap Sizun · Les têtes des cumulus accrochent la lumière du soir.',date:'2026-07-15',site:'bretagne',hour:21.45,yaw:299,pitch:13,speed:12,sky:{low:'Cu',lSp:1,lCov:.53,turb:1.25,wind:.85}}
 );
-PRESETS.push({id:'sylve',name:'Les lucioles du Périgord',desc:'Saint-Paul-la-Roche · Une lisière imaginaire à la tombée du jour.',site:'perigord',date:'2026-06-18',hour:22.29,yaw:306,pitch:9,speed:12,sky:{high:'Ci',hCov:.29,turb:1.04,wind:.56}});
+PRESETS.push({id:'sylve',name:'Les lucioles du Périgord',desc:'Périgord · Une lisière imaginaire à la tombée du jour.',site:'perigord',date:'2026-06-18',hour:22.29,yaw:306,pitch:9,speed:12,sky:{high:'Ci',hCov:.29,turb:1.04,wind:.56}});
 /* [Lot 6] La prochaine éclipse : Astronomy Engine cherche, à partir de la date de l'appareil, la prochaine éclipse de Soleil et la prochaine
    éclipse de Lune visibles de l'Aubrac (centre de la France). Soleil : couverte à 20 % au moins, Soleil à plus de 5° au maximum.
    Lune : totale, ou partielle couverte à 20 % au moins, Lune à plus de 2° au maximum (les éclipses pénombrales et les très petites
@@ -5415,7 +5415,7 @@ function renderAtlas() {
 
   $('atlasContent').innerHTML = `
 <h4>Nimbus · le ciel et la foudre</h4>
-<p>Un seul ciel pour tout le module : nuages en volume, astres à leur vraie place pour le lieu et la date, et la foudre posée dessus avec la même lumière. Le bestiaire utilise des massifs de vapeur générés en trois dimensions, projetés puis déformés sous le vent. Les Perséides sont une évocation artistique, la rivière céleste une fiction. Les reliefs sont interprétés. La lisière du Périgord est une composition de branches récursives, calculée à la première visite. <a href="https://fr.wikipedia.org/wiki/Saint-Paul-la-Roche">Coordonnées du bourg</a>. Belle-Île reprend six tableaux de Cælum avec le même moteur que les autres lieux ; le phare est une évocation. Le vent déplace les couches à des vitesses différentes et l’évolution règle la croissance des cellules.</p>
+<p>Un seul ciel pour tout le module : nuages en volume, astres à leur vraie place pour le lieu et la date, et la foudre posée dessus avec la même lumière. Le bestiaire utilise des massifs de vapeur générés en trois dimensions, projetés puis déformés sous le vent. Les Perséides sont une évocation artistique, la rivière céleste une fiction. Les reliefs sont interprétés. La lisière du Périgord est une composition de branches récursives, calculée à la première visite. Belle-Île reprend six tableaux de Cælum avec le même moteur que les autres lieux ; le phare est une évocation. Le vent déplace les couches à des vitesses différentes et l’évolution règle la croissance des cellules.</p>
 <p>Le mode logiciel simplifie la lumière et les nuages. Les profils de film demandent WebGL. Sans accélération, les filantes, la nébuleuse et les arcs utilisent des approximations. Sur les appareils modestes, l’aurore utilise le modèle allégé. Le voyage enchaîne dix-neuf étapes de 36 secondes. Une pause arrête aussi le voyage.</p>
 <h4>La foudre</h4>
 <p>Quand la foudre est active, un éclair au sol tombe exactement où tu touches ; dans le ciel, c’est un éclair dans le nuage ; le doigt maintenu charge un super-éclair. Chaque éclair a une distance : le carnet d’orage l’affiche, et le tonnerre arrive à la vitesse du son (343 m/s, environ 3 s par kilomètre), d’autant plus sourd et plus long qu’il vient de loin, avec l’écho du lieu (lac, mer, montagne). Au-delà de 25 km, on ne l’entend plus. Un éclair commence par un traceur faible, puis l’arc en retour illumine le canal, d’autres arcs le rallument plusieurs fois en quelques dixièmes de seconde, et le canal qui refroidit se brise en perles. Sa couleur est calculée d’après les raies de l’azote ionisé et de l’hydrogène. Au-dessus d’un orage très lointain (L’orage lointain), des farfadets rouges s’allument parfois entre 50 et 90 km d’altitude : on ne les voit que de loin et de nuit. Le feu de Saint-Elme brille au sommet du phare quand l’orage est sur l’île.</p>

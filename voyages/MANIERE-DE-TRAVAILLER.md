@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 23/12/2026 10:20 (Paris)
+maj : 23/12/2026 10:38 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -40,6 +40,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Garder le meilleur de chaque version, sans imposer de pile technique ; reprendre les briques de Fascinations quand une machine existe déjà.
 - Variantes en double : on prend le meilleur de chacune pour n'en garder qu'une ; si une variante est déjà meilleure partout, elle reste seule et les autres sont supprimées (pas de « grenier »). Valable pour tous les modules.
 - Registre des interfaces : tutoiement.
+- Lieux : rien de plus précis que « le Périgord » pour tout ce qui touche au voisinage du commanditaire (consigne du 23/12, valable dans tout Voyages) : ni commune, ni sous-région, ni site local, ni coordonnées fines. Les prompts et modules reçus en contiennent : le vérifier à chaque arrivée.
 - Public de l'application : adultes et grands adolescents néophytes (précisé le 19/12) ; pas un public enfant, mais des textes clairs, sans jargon non expliqué.
 - Archives de duels multi-modèles : créditer uniquement arena.ai dans l'application.
 - Images générées par IA présentes dans les archives : utilisables comme le reste, à condition de créditer arena.ai dans l'application finale.

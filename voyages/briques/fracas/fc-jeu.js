@@ -42,6 +42,9 @@
     ui.num = el('b', null, '01', l1); ui.nom = el('span', null, '', l1);
     ui.phrase = el('small', null, '', titre);
     ui.buts = el('ul', 'fc-buts', null, u);
+    ui.titre = titre;
+    titre.addEventListener('pointerdown', (e) => { e.stopPropagation(); deplier(4500); });
+    ui.buts.addEventListener('pointerdown', (e) => { e.stopPropagation(); deplier(4500); });
     const barre = el('div', 'fc-barre', null, u); ui.barre = barre;
     bouton(barre, 'fc-b-niveaux', 'Les niveaux', ICONES.niveaux, choisirNiveau);
     bouton(barre, 'fc-b-carnet', 'Le carnet', ICONES.carnet, () => J.C.ouvrir());
@@ -54,6 +57,12 @@
   let messageT = 0;
   function dire(texte, duree) { ui.message.textContent = texte; ui.message.classList.add('fc-vu'); clearTimeout(messageT); messageT = setTimeout(() => ui.message.classList.remove('fc-vu'), duree || 2600); }
 
+  // après quelques secondes, le titre et les buts se replient en deux petites pastilles (un toucher les rouvre)
+  let repli = 0, faits = -1;
+  function deplier(duree) {
+    ui.titre.classList.remove('fc-replie'); ui.buts.classList.remove('fc-replie'); clearTimeout(repli);
+    repli = setTimeout(() => { ui.titre.classList.add('fc-replie'); ui.buts.classList.add('fc-replie'); }, duree);
+  }
   let butsCle = '';
   function majButs() {
     const b = J.m && J.m.but; if (!b) return;
@@ -61,6 +70,10 @@
     const cle = liste.map((x) => x.texte + (x.fait === true || x.fait === 1 ? '1' : '0') + Math.round((x.progres || 0) * 10)).join('|');
     if (cle === butsCle) return; butsCle = cle;
     ui.buts.textContent = '';
+    const nb = liste.filter((x) => x.fait === true || x.fait === 1).length;
+    el('li', 'fc-resume' + (nb === liste.length ? ' fc-fait' : ''), '◎ ' + nb + '/' + liste.length, ui.buts);
+    if (faits >= 0 && nb !== faits) deplier(2600);
+    faits = nb;
     for (const x of liste) {
       if (!x.texte) continue;
       const li = el('li', x.fait === true || x.fait === 1 ? 'fc-fait' : null, null, ui.buts);
@@ -174,41 +187,61 @@
   // un mélange est-il utile ici ? (pour faire clignoter les berceaux tant qu'on n'a jamais fondu)
   const melangeUtile = (n) => !!(n.indiceFusion || n.fusionUtile || (n.solutions || []).some((so) => (so.tirs || []).some((t) => String(t.munition).includes('+'))));
 
-  /* le cadrage : tout ce qui est posé tient entre le titre, le pupitre et le rail (sauf si le niveau donne sa `vue`) */
-  function cadrer(n) {
-    if (!J.s.camera) return;
-    let x0 = -2.5, x1 = 2.5, y1 = 3.2;
+  /* pendant le vol et la chaîne : la machine s'efface un peu et la caméra suit doucement l'action */
+  let spectacle = null, base = null, suivi = 0;
+  function suivre(dt) {
+    if (spectacle && (J.M.tenu() || enFin || temps - spectacle > 11 || (temps - spectacle > 1.6 && J.m.calme))) spectacle = null;
+    J.M.retrait(spectacle && !J.M.tenu() ? 1 : 0);
+    if (!base) { const v = J.s.camera && J.s.camera(); if (v && J.s.temps > 0 && (suivi += dt) > 0.05) base = { x: v.x, y: v.y, l: v.l, h: v.h }; return; }
+    if ((suivi += dt) < 0.2) return;
+    suivi = 0;
+    if (!spectacle) { J.s.camera({ x: base.x, y: base.y, l: base.l, h: base.h }); return; }
+    let p = 0, x = 0, y = 0;
     for (const o of J.m.objets) {
-      if (o.debris || o.projectile || Math.abs(o.x) > 7) continue;
-      const ex = o.ex || (o.taille ? o.taille[0] / 2 : .4), ey = o.ey || (o.taille ? o.taille[1] / 2 : .4);
-      x0 = Math.min(x0, o.x - ex); x1 = Math.max(x1, o.x + ex); y1 = Math.max(y1, o.y + ey);
+      if (o.temoin || o.fixe || Math.abs(o.x) > 6.5 || o.y > 8 || o.y < -1) continue;
+      const v = Math.hypot(o.vx || 0, o.vy || 0, o.vz || 0) + (o.feu > 0.2 ? 0.4 : 0);
+      if (v < 0.35) continue;
+      const q = v * Math.min(4, 0.4 + (o.masse || 1)); p += q; x += o.x * q; y += o.y * q;
     }
-    // jamais plus près que le cadrage ordinaire : le canon et son rail doivent rester dans l'image
-    const h = borne(y1 + 0.45, 5, 9), v = { x: borne((x0 + x1) / 2, -1.5, 1.5), y: h / 2 - 0.2, z: 0, l: borne(x1 - x0 + 0.5, 9.4, 14), h, coupe: true };
-    J.s.camera(Object.assign(v, n.vue || {}));
+    if (!p) return;
+    const cx = borne(x / p, base.x - 2.6, base.x + 2.6), cy = borne(y / p, 0.6, base.y + 1.2);
+    J.s.camera({ x: base.x + (cx - base.x) * 0.3, y: base.y + Math.min(0.25, (cy - base.y) * 0.25), l: base.l * 0.95, h: base.h * 0.95 });
   }
 
   /* ───── le niveau ───── */
-  function charger(quoi) {
+  let chargement = 0;
+  const prevenir = (fait, total) => { g.VOYAGES_PREPARE = fait == null ? null : { scene: 'fracas', fait, total }; };
+  async function charger(quoi) {
     const L = niveaux(); if (!L.length) return false;
     let i = typeof quoi === 'number' ? quoi : L.findIndex((n) => n.id === quoi);
     if (i < 0 || i >= L.length) i = 0;
-    const n = L[i];
+    const n = L[i], rang = ++chargement;
+    // les modèles du niveau sont fabriqués un par un, en rendant la main : la première image ne se fige pas
+    if (J.s.prechauffer && n !== J.niveau) {
+      const voile = J.niveau ? el('div', 'fc-attente', 'Tante Odette range…', racine) : null;
+      try { await J.s.prechauffer(n, (f, t) => prevenir(f, t)); } catch (e) { console.warn(e); }
+      if (voile) voile.remove();
+      prevenir(null);
+      if (rang !== chargement) return false;
+    }
     fermerFin(); pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
     if (J.m && J.m.liberer) J.m.liberer();
     J.index = i; J.niveau = n; progres.courant = n.id; garder('progression', progres);
     J.m = FC.monde(n, n.graine || 1);
     J.m.strict = true;
     J.s.monde(J.m, n);
-    cadrer(n);
+    base = null;
     J.M.niveau(n, J.m);
     majStock(true);
     ui.num.textContent = String(i + 1).padStart(2, '0'); ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
     J.M.annulable(false); J.M.pret(true);
     J.M.indiceCreuset(!!n.creuset || (melangeUtile(n) && !lire('fondu', false)));
     preparerHorloge(n);
+    faits = -1; spectacle = null; J.M.retrait(0);
+    deplier(innerHeight < 500 ? 3000 : 5500);
     traiter(); majButs(); majHorloge();
     FC.son.taire();
+    avant = performance.now();
     return true;
   }
   // le moteur tient le stock ; la machine le montre
@@ -233,17 +266,18 @@
     if (o === null) { FC.son.commande('non'); return false; }
     empiler(p);
     fermerFin(); finDepuis = 0; calmeDepuis = 0; dernierTir = temps; enFin = null;
-    J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35;
+    J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; spectacle = temps;
     traiter(); majStock(false);
     return true;
   }
   let rearmer = 0, enFin = null;
   function annuler() {
     const p = pile.pop(); if (!p) return false;
-    fermerFin(); J.m.restaurer(p.photo);
+    fermerFin(); J.m.restaurer(p.photo); spectacle = null;
     const st = J.m.stock; for (const k of Object.keys(st)) if (p.stock[k] == null) delete st[k]; Object.assign(st, p.stock);
     if (J.m.evenements) J.m.evenements.length = 0;
     if (J.s.effets && J.s.effets.vider) J.s.effets.vider();
+    if (J.s.nappe && J.s.nappe.laver) J.s.nappe.laver();
     finDepuis = 0; calmeDepuis = 0; dernierTir = -1e9; enFin = null; gagneVu = false; butsCle = '';
     majStock(false); if (p.charge && st[p.charge] > 0) J.M.charger(p.charge);
     J.M.annulable(pile.length > 0); J.M.pret(true);
@@ -327,6 +361,7 @@
     }
     if (acc > PAS * 2) acc = PAS * 2;          // trop lent : le temps du jeu ralentit plutôt que de s'emballer
     if (rearmer && temps >= rearmer) { rearmer = 0; J.M.pret(true); }
+    suivre(dt);
     let fait = false;
     J.s.avantRendu = () => { fait = true; J.M.maj(dt * (ralenti ? 0.35 : 1), temps); };
     J.s.dessiner(borne(acc / PAS, 0, 1), dt * vit);
@@ -343,6 +378,8 @@
     const l = innerWidth, h = innerHeight;
     if (!J.s) return;
     J.s.taille(l, h);
+    // focale longue : le canon (au premier plan) reste dans l'image et ne mange pas la scène
+    if (J.s.camera3D) J.s.camera3D.fov = h < 500 ? 16 : 22;
     J.M.taille(l, h);
     const m = J.M.marges();
     ui.u.style.setProperty('--pupitre', m.droite + 'px');
@@ -361,6 +398,7 @@
     try {
       if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('32px Bangers'), document.fonts.load('20px "Lilita One"')]), new Promise((f) => setTimeout(f, 1500))]);
       if (FC.pret) await FC.pret;
+      if (FC.prechauffer) await FC.prechauffer();
       prep(1); await souffler();
       J.s = FC.scene(toile);
       J.M = FC.machine(J.s);
@@ -374,7 +412,7 @@
       tailler();
       prep(2); await souffler();
       const voulu = location.hash.slice(1);
-      if (!charger(voulu || progres.courant || 0)) throw new Error('aucun niveau');
+      if (!await charger(voulu || progres.courant || 0)) throw new Error('aucun niveau');
       tailler();
       prep(3); await souffler();
       // une image pour que la machine soit posée avant de compiler

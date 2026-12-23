@@ -14,7 +14,7 @@ void main(){
   float jl = min(f, 1.0 - f) * uLame, jt = min(fz, 1.0 - fz) * 2.7; float fl = fwidth(vP.x) + 0.002, ft = fwidth(vP.z) + 0.002; float joint = max(1.0 - smoothstep(0.010, 0.010 + fl * 1.3, jl), 1.0 - smoothstep(0.012, 0.012 + ft * 1.3, jt));
   float arete = smoothstep(0.012 + fl * 1.3, 0.020 + fl * 1.5, jl) * (1.0 - smoothstep(0.030 + fl, 0.040 + fl * 1.6, jl)) * step(f, 0.5);
   float clou_ = 1.0 - smoothstep(0.012, 0.018, length(vec2(abs(f - 0.5) * uLame - uLame * 0.32, jt - 0.06)));
-  float om = ombrePortee(vP, N, (h - 0.5) * 1.2); vec3 lu = lueurs(vP, N, h); vec3 amb = mix(uSolA, uCiel, 0.72); vec3 lum = amb * 0.92 + uSolC * om * 0.42 + lu * 0.8; vec3 c = b * lum;
+  float om = ombrePortee(vP, N, (h - 0.5) * 1.2); vec3 lu = lueurs(vP, N, h); vec3 amb = mix(uSolA, uCiel, 0.72); vec3 lum = amb * 0.98 + uSolC * (0.12 + om * 0.28) + lu * 0.62; vec3 c = b * lum;
   float veine = trait(w.a, 0.26, 0.2) * 0.55; float clair = dot(lum, vec3(0.36, 0.42, 0.22)); float nuit = clamp(1.0 - clair * 0.95, 0.0, 1.0); veine = max(veine, trait(h, nuit * 1.0 - 0.10, 0.12) * 0.72);
   c = mix(c, uEncre + b * 0.12, clamp(veine, 0.0, 0.9)); c += b * arete * (0.22 + lu * 0.5); c = mix(c, uEncre, max(joint * 0.92, clou_ * 0.8));
   /* coulures de lumière : chaque feu se reflète en traits verticaux brisés par les lames */
@@ -38,25 +38,25 @@ void main(){
   gl_FragColor = vec4(c, 0.3);
 }`;
 /* décor peint : l'image est projetée depuis la vue de référence du niveau, sur un vrai sol et un vrai fond ; les ombres, les feux et les reflets de la 3D tombent dedans */
-const F_PEINT = `varying vec3 vP; varying vec2 vT; uniform sampler2D uPap; uniform mat4 uRef; uniform vec4 uRec; uniform vec2 uHaut; uniform float uSolP, uBrill; uniform vec4 uAq; ${GL.commun}
+const F_PEINT = `varying vec3 vP; varying vec2 vT; uniform sampler2D uPap; uniform mat4 uRef; uniform vec4 uRec; uniform vec2 uHaut; uniform float uSolP, uBrill, uClair; uniform vec4 uAq; ${GL.commun}
 float toile(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), o = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5); o = 0.5 + 0.42 * sin(uT * 0.7 + 6.28 * o); float d = length(g + o - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; }
 void main(){
   vec4 q = uRef * vec4(vP, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5; float hy = uHaut.x; u.y = u.y < hy ? u.y / hy * uHaut.y : uHaut.y + (u.y - hy) / (1.0 - hy) * (1.0 - uHaut.y); u = uRec.xy + u * uRec.zw; u = 1.0 - abs(1.0 - mod(u, 2.0)); vec3 b = texture2D(uPap, u).rgb;
   vec3 N = uSolP > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0); vec2 hc = uSolP > 0.5 ? vec2(vP.x, vP.z * 0.9) : vec2(vP.x + vP.y, vP.y - vP.x) * 0.7; vec2 H2 = hachures(hc); float h = H2.x;
-  float om = ombrePortee(vP, N, (h - 0.5) * 1.6); vec3 lu = lueurs(vP, N, h); vec3 c = b * (1.04 + 0.12 * om); float omb = (1.0 - om);
-  c = mix(c, b * mix(vec3(0.50, 0.44, 0.58), vec3(1.0), 0.12), omb * 0.92); c = mix(c, uEncre + b * 0.12, trait(h, omb * 0.36, 0.12) * 0.72 * omb);
+  float om = ombrePortee(vP, N, (h - 0.5) * 1.6); vec3 lu = lueurs(vP, N, h); vec3 c = b * uClair; float omb = (1.0 - om);
+  float lb = dot(b, vec3(0.3, 0.5, 0.2)); vec3 teinte = mix(vec3(lb), b, 1.35) * vec3(0.66, 0.60, 0.72); c = mix(c, teinte * uClair, omb * (uSolP > 0.5 ? 0.60 : 0.34)); c = mix(c, teinte * 0.45, trait(h, 0.20, 0.10) * omb * (uSolP > 0.5 ? 0.42 : 0.16));
   c += (b * 0.75 + 0.08) * lu * 0.62;
   if (uSolP > 0.5) { vec3 V = normalize(uCam - vP), rr = reflect(-V, N); vec2 dir = normalize(rr.xz); float k = floor(vP.x / 0.35), s3 = fract(sin(k * 13.7) * 1575.3);
     for (int i = 0; i < 4; i++) { if (uLp[i].w <= 0.0) continue; vec2 d = uLp[i].xz - vP.xz; float av = dot(d, dir), la = abs(d.x * dir.y - d.y * dir.x); if (av < -0.3) continue; float hv = rr.y / max(length(rr.xz), 0.05) * max(av, 0.0); float lar = 0.32 + 0.30 * uLp[i].w; float g = exp(-la * la / (lar * lar)) * exp(-abs(hv - uLp[i].y) * 0.55) * exp(-max(av, 0.0) * 0.10); float ec = texture2D(uBruit, vec2(vP.x * 2.6 + s3 * 0.8, vP.z * 0.14)).b; g = g * (0.55 + 0.45 * om) * uBrill * min(1.4, uLp[i].w) - ec * 0.66; c = mix(c, c * 0.35 + uLc[i] * 0.75, smoothstep(-0.02, 0.05, g) * 0.66); c = mix(c, uLc[i] * 0.55 + vec3(0.45, 0.42, 0.22), smoothstep(0.20, 0.27, g) * 0.66); } }
-  else if (uAq.z > 0.0) { vec2 d = (vP.xy - uAq.xy) / uAq.zw; float r = length(d), n = texture2D(uBruit, vP.xy * 0.11).r; float k = (1.0 - smoothstep(0.75, 1.55, r)) * smoothstep(0.35, 0.8, r + 0.2); float t = toile(vP.xy * 2.1 + n); c += vec3(0.05, 0.42, 0.46) * k * (0.20 + 0.95 * smoothstep(0.085, 0.02, t) * step(n, 0.62)); }
+  else if (uAq.z > 0.0) { vec2 d = (vP.xy - uAq.xy) / uAq.zw; float r = length(d), n = texture2D(uBruit, vP.xy * 0.11).r; float k = (1.0 - smoothstep(0.75, 1.55, r)) * smoothstep(0.35, 0.8, r + 0.2); float t = toile(vP.xy * 2.1 + n); c += vec3(0.05, 0.42, 0.46) * k * (0.30 + 1.25 * smoothstep(0.085, 0.02, t) * step(n, 0.66)); }
   gl_FragColor = vec4(c, 0.3);
 }`;
 /* décors peints : h = hauteur du bord sol/mur dans l'image (depuis le bas), sol = direction du soleil, c = teinte du soleil, b = brillance du sol, l = lueurs fixes, sansSol = garder le plancher 3D, r = rideaux */
 const PEINTS = {
-  theatre: { h: 0.10, sol: [-0.30, 0.84, 0.46], c: '#fff0d2', b: 1, sansSol: 1, r: 1 }, salon: { h: 0.42, sol: [0.55, 0.68, 0.46], c: '#ffe9b4', b: 0.9 }, labo: { h: 0.345, sol: [-0.12, 0.84, 0.52], c: '#c6d6ff', b: 1.15, l: [[-5.4, 1.6, -2.4, '#b04cff', 1.6], [5.6, 1.4, -2.4, '#5cff5c', 1.0]] },
-  cuisine: { h: 0.37, sol: [0.42, 0.76, 0.50], c: '#ffdf9e', b: 1.1 }, banquise: { h: 0.35, sol: [-0.15, 0.86, 0.48], c: '#d6fff0', b: 0.55, l: [[0, 5.4, -3, '#4cffa0', 0.8]] }, foire: { h: 0.31, sol: [0.25, 0.66, 0.70], c: '#ffd9c0', b: 0.6 },
-  bain: { h: 0.17, sol: [0.62, 0.66, 0.42], c: '#fff2c0', b: 1.2 }, bazar: { h: 0.35, sol: [0.30, 0.86, 0.40], c: '#ffedb8', b: 0.3 }, buanderie: { h: 0.21, sol: [0.45, 0.78, 0.42], c: '#f0fbff', b: 1.0 }, cabinet: { h: 0.18, sol: [0.0, 0.88, 0.46], c: '#fff3b8', b: 0.8 },
-  chambre: { h: 0.235, sol: [-0.55, 0.66, 0.50], c: '#cfdcff', b: 0.8 }, chateau: { h: 0.19, sol: [0.10, 0.74, 0.66], c: '#ffdcdc', b: 0.3, l: [[-4.4, 2.2, -2.8, '#ff9a3a', 0.9], [4.4, 2.2, -2.8, '#ff9a3a', 0.9]] }, fete: { h: 0.228, sol: [-0.55, 0.70, 0.46], c: '#ffefc0', b: 0.9 }, grenier: { h: 0.25, sol: [0.05, 0.80, 0.58], c: '#ffeaa8', b: 0.5 }, tombeau: { h: 0.195, sol: [0.0, 0.84, 0.54], c: '#ffdf9a', b: 0.3, l: [[-4.6, 2.6, -2.8, '#ffa03a', 1.0], [4.6, 2.6, -2.8, '#ffa03a', 1.0]] }, lune: { h: 0.30, sol: [0.5, 0.76, 0.42], c: '#ffffff', b: 0.2 },
+  theatre: { h: 0.10, sol: [-0.22, 0.90, 0.40], c: '#fff0d2', b: 1, k: 1.40, sansSol: 1, r: 1 }, salon: { h: 0.42, sol: [0.30, 0.88, 0.40], c: '#ffe9b4', b: 0.9 }, labo: { h: 0.345, sol: [-0.12, 0.84, 0.52], c: '#c6d6ff', b: 1.15, l: [[-5.4, 1.6, -2.4, '#b04cff', 1.6], [5.6, 1.4, -2.4, '#5cff5c', 1.0]] },
+  cuisine: { h: 0.37, sol: [0.28, 0.86, 0.44], c: '#ffdf9e', b: 1.1 }, banquise: { h: 0.35, sol: [-0.15, 0.86, 0.48], c: '#d6fff0', b: 0.55, l: [[0, 5.4, -3, '#4cffa0', 0.8]] }, foire: { h: 0.31, sol: [0.18, 0.84, 0.52], c: '#ffd9c0', b: 0.6 },
+  bain: { h: 0.17, sol: [0.30, 0.88, 0.40], c: '#fff2c0', b: 1.2 }, bazar: { h: 0.35, sol: [0.30, 0.86, 0.40], c: '#ffedb8', b: 0.3 }, buanderie: { h: 0.21, sol: [0.28, 0.88, 0.40], c: '#f0fbff', b: 1.0 }, cabinet: { h: 0.18, sol: [0.0, 0.88, 0.46], c: '#fff3b8', b: 0.8 },
+  chambre: { h: 0.235, sol: [-0.30, 0.86, 0.44], c: '#cfdcff', b: 0.8 }, chateau: { h: 0.19, sol: [0.08, 0.86, 0.50], c: '#ffdcdc', b: 0.3, l: [[-4.4, 2.2, -2.8, '#ff9a3a', 0.9], [4.4, 2.2, -2.8, '#ff9a3a', 0.9]] }, fete: { h: 0.228, sol: [-0.30, 0.86, 0.42], c: '#ffefc0', b: 0.9 }, grenier: { h: 0.25, sol: [0.05, 0.80, 0.58], c: '#ffeaa8', b: 0.5 }, tombeau: { h: 0.195, sol: [0.0, 0.84, 0.54], c: '#ffdf9a', b: 0.3, l: [[-4.6, 2.6, -2.8, '#ffa03a', 1.0], [4.6, 2.6, -2.8, '#ffa03a', 1.0]] }, lune: { h: 0.30, sol: [0.30, 0.86, 0.42], c: '#ffffff', b: 0.2 },
 };
 FC.decorsPeints = PEINTS;
 function moyenne(img, h) { const c = document.createElement('canvas'); c.width = 8; c.height = 8; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data, r = [[0, 0, 0], [0, 0, 0]], n = [0, 0]; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const k = j > 8 * (1 - h) ? 1 : 0; n[k]++; for (let q = 0; q < 3; q++) r[k][q] += d[(j * 8 + i) * 4 + q] / 255; } return r.map((v, k) => v.map((a) => a / Math.max(1, n[k]))); }
@@ -71,7 +71,7 @@ const TEINTES = {
   salon:    { mur: ['#6d4a5e', '#8a5f6c'], sol: ['#8a5434', '#b5764a'], rideau: '#b3122a', ciel: '#a29cc8', bas: '#6e5058', sol_: '#fff0d8', lambris: '#6d3f28' },
   labo:     { mur: ['#28304e', '#364268'], sol: ['#4b5468', '#69748a'], rideau: '#27408f', ciel: '#7f92d8', bas: '#3c3a60', sol_: '#cfe0ff', lambris: '#33405a' },
   cuisine:  { mur: ['#5f8f86', '#86b5a4'], sol: ['#b98a5a', '#d9b27c'], rideau: '#e08a1e', ciel: '#c0cfe0', bas: '#7a6858', sol_: '#fff4e0', lambris: '#e8dcc0', papier: 'raye' },
-  theatre:  { mur: ['#3c2f55', '#54406e'], sol: ['#96582f', '#cc8a50'], rideau: '#a8102c', ciel: '#9a90cc', bas: '#5a4458', sol_: '#fff0d8', lambris: '#4a2f3c' },
+  theatre:  { mur: ['#3c2f55', '#54406e'], sol: ['#9c5c34', '#d4935a'], rideau: '#a8102c', ciel: '#9a90cc', bas: '#5a4458', sol_: '#fff0d8', lambris: '#4a2f3c' },
   grenier:  { mur: ['#6a5440', '#7f684e'], sol: ['#7d5a3c', '#a07a50'], rideau: '#4b6a48', ciel: '#a8a0b8', bas: '#64503e', sol_: '#ffe9c4', lambris: '#55402e', papier: 'raye' },
   glace:    { mur: ['#5f86ad', '#84abce'], sol: ['#8fb3cc', '#b8d6e6'], rideau: '#2c5aa8', ciel: '#c8dcf4', bas: '#6a86aa', sol_: '#f4fbff', lambris: '#4f7296' },
   fete:     { mur: ['#8d4a86', '#b06aa2'], sol: ['#a8704a', '#cc9666'], rideau: '#1f8f8a', ciel: '#c8b0e0', bas: '#7a5070', sol_: '#fff0e0', lambris: '#74386c', papier: 'raye' },
@@ -94,8 +94,8 @@ FC.decor = function (nom, s) {
   const mat = (f, u) => { const m = new T.ShaderMaterial({ uniforms: FC.uniformes(u), vertexShader: V_SOL, fragmentShader: f }); m.toneMapped = false; return m; };
   const zm = ta.z0 - 0.12, solPeint = peint && !pe.sansSol; let um = null; const uAq = { value: new T.Vector4(0, 0, 0, 1) }, uH = { value: new T.Vector2(0.3, peint ? pe.h : 0.3) }, uRec = { value: new T.Vector4(0, 0, 1, 1) }; let ratio = 0, pret = null;
   if (peint) {
-    const tex = new T.Texture(); tex.colorSpace = T.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter; tex.anisotropy = 4; const im = new Image(), uP = { uPap: { value: tex }, uRef: s.vueRef, uRec, uHaut: uH, uBrill: { value: pe.b }, uAq };
-    pret = new Promise((ok) => { im.onerror = ok; im.onload = () => { tex.image = im; tex.needsUpdate = true; ratio = im.width / im.height; const [hau, ba] = moyenne(im, pe.h); const cal = (v, l, m) => { const y = Math.max(0.05, v[0] * 0.3 + v[1] * 0.5 + v[2] * 0.2); return v.map((a) => (a / y * m + (1 - m)) * l); }; U.uCiel.value.setRGB(...cal(hau, 0.64, 0.24)); U.uSolA.value.setRGB(...cal(ba, 0.42, 0.34)); ok(); }; }); im.src = src;
+    const tex = new T.Texture(); tex.colorSpace = T.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter; tex.anisotropy = 4; const im = new Image(), uP = { uPap: { value: tex }, uRef: s.vueRef, uRec, uHaut: uH, uBrill: { value: pe.b }, uClair: { value: pe.k || 1.12 }, uAq };
+    pret = new Promise((ok) => { im.onerror = ok; im.onload = () => { tex.image = im; tex.needsUpdate = true; ratio = im.width / im.height; const [hau, ba] = moyenne(im, pe.h); const cal = (v, l, m) => { const y = Math.max(0.05, v[0] * 0.3 + v[1] * 0.5 + v[2] * 0.2); return v.map((a) => (a / y * m + (1 - m)) * l); }; U.uCiel.value.setRGB(...cal(hau, 0.72, 0.22)); U.uSolA.value.setRGB(...cal(ba, 0.50, 0.32)); ok(); }; }); im.src = src;
     const mur = new T.Mesh(new T.PlaneGeometry(44, 22), mat(F_PEINT, Object.assign({ uSolP: { value: 0 } }, uP))); mur.position.set(0, solPeint ? 11 : 10, zm); mur.layers.set(2); so.add(mur);
     if (solPeint) { const sol = new T.Mesh(new T.PlaneGeometry(44, 20).rotateX(-PI / 2), mat(F_PEINT, Object.assign({ uSolP: { value: 1 } }, uP))); sol.position.set(0, 0, zm + 10); sol.layers.set(2); so.add(sol); }
     (pe.l || []).forEach((l, i) => s.lueur('decor' + i, { x: l[0], y: l[1], z: l[2], couleur: l[3], force: l[4] }));

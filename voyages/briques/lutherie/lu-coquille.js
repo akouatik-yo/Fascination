@@ -295,6 +295,10 @@
       await new Promise((r) => setTimeout(r, 240));
       quitterVue();
       await image();
+      /* les réserves de l'instrument, une étape par image : creer ne fige presque plus */
+      if (!instances[id] && d.def && d.def.preparer) {
+        for (const etape of d.def.preparer) { try { etape(rendu); } catch (e) { console.warn('préparation ' + id, e); } await image(); }
+      }
       const x = instance(id);
       window.VOYAGES_PREPARE = { scene: id, fait: 1, total: 2 };
       /* les textures de l'atelier, puis les nuanceurs, sans figer : l'ancienne image reste */
@@ -436,7 +440,9 @@
     /* sur un petit écran la colonne se replie en un seul bouton : l'instrument d'abord */
     let replie = lire('replie', null);
     const tiroir = bouton('lu-b lu-tiroir', bas, '', () => { replie = !plie(); ecrire('replie', replie); if (plie()) { redresse(); air.cible = 0; } majCapteurs(); });
-    const plie = () => (replie == null ? window.innerHeight < 520 : replie);
+    /* replié d'office seulement s'il y a le disque : un bouton « Micro » seul ne gêne personne et doit se voir */
+    const aDisque = () => { const d = fiche(vue); return !!(d && d.def && (d.def.capteurs || []).includes('mouvement')); };
+    const plie = () => aDisque() && (replie == null ? window.innerHeight < 520 : replie);
     const barre = el('div', 'lu-capteurs', bas);
     const boutonsC = {};
     for (const nom of ['mouvement', 'micro', 'camera']) {
@@ -496,14 +502,16 @@
         const b = boutonsC[nom], e = LU.capteurs.etat[nom];
         b.hidden = !liste.includes(nom); b.dataset.etat = e; b.lastChild.textContent = ETAT_C[e] || e;
       }
-      tiroir.hidden = !liste.length;
-      tiroir.textContent = plie() ? (liste.includes('mouvement') ? 'Pencher…' : 'Capteurs…') : 'Ranger';
+      /* la poire n'a de sens que pour les instruments qui écoutent le souffle */
+      const aSouffle = liste.includes('micro') && (['arche', 'verres', 'grognon'].includes(vue) || !!(d && d.def && d.def.souffle));
+      tiroir.hidden = !liste.includes('mouvement');
+      tiroir.textContent = plie() ? liste.map((k) => NOM_C[k] || k).join(' · ') : 'Ranger';
       tiroir.setAttribute('aria-expanded', String(!plie()));
       barre.hidden = plie();
       const sansDisque = plie() || !liste.includes('mouvement') || LU.capteurs.etat.mouvement === 'actif';
       if (sansDisque && !disque.hidden) redresse();
       disque.hidden = sansDisque;
-      poire.hidden = plie() || !liste.includes('micro') || LU.capteurs.etat.micro === 'actif';
+      poire.hidden = plie() || !aSouffle || LU.capteurs.etat.micro === 'actif';
     }
     LU.capteurs.sur('etat', majCapteurs);
 

@@ -4,3 +4,8 @@ vendor/rapier3d.js
   Rapier 3D 0.19.3 (paquet @dimforge/rapier3d-compat), moteur physique.
   Droits : Dimforge EURL. Licence Apache-2.0, texte entier : vendor/RAPIER-LICENSE.txt
   Seul changement : enveloppe en script classique, une globale RAPIER.
+
+fracas.css (polices embarquées)
+  Bangers (© The Bangers Project Authors) et Lilita One (© Juan Montoreano), licence SIL Open Font License 1.1.
+fc-images-jeu.js
+  Têtes des boules et croquis du carnet : images fabriquées pour le projet.

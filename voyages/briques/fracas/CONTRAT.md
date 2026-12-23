@@ -86,3 +86,4 @@ Ordre des scripts : `vendor/rapier3d.js, fc-matieres.js, fc-munitions.js, fc-reg
 - **F3** : appelle `await FC.prechauffer()` (tranches de 12 ms, environ 0,6 s ici) pendant l'écran d'attente : le premier tir ne hoquète plus. `m.photo()` et `m.restaurer()` : environ 1 ms, à prendre juste avant chaque tir.
 - `montgolfiere` (`airChaud` : poussée en N à 130 °C, `ignifuge`), chauffée par n'importe quel feu dessous ; `o.gonfle` 0..1. Lien `axe {a: roue, b: moteur}`. Bois plus solide (44).
 - `_redimensionner` : le remède de F4 (recréer le collider) vit dans `fc-mecanismes.js`, qui doit donc toujours être chargé.
+- `await s.prechauffer(niveau, (fait, total) => …)` avant `s.monde(m, niveau)` : fabrique les modèles un par un en rendant la main (sinon la première image d'un niveau se fige). `FC.fabriqueMunition(id)` : les 18 boules et toutes les fusions ont leur modèle (corps de la première, accessoires de la seconde).

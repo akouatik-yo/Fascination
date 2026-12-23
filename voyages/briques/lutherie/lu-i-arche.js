@@ -124,7 +124,7 @@
     const point = (c, p, v) => v.lerpVectors(c.pa, c.pb, p);
 
     /* ================================================================ jouer : le seul chemin vers le son et l'image */
-    const cle = (e) => e.chaise || 0, trouver = (e) => (typeof e.c === 'number' ? parId.get(e.c) : parId.get(cle(e) + e.c));
+    const cle = (e) => e.chaise || 0, trouver = (e) => (typeof e.c === 'number' ? parId.get(e.c) : parId.get(cle(e) + e.c) || parId.get('0' + e.c));   // une chaise joue aussi sur les cordes que tu avais tendues avant elle
     function etatDe(c, ch) { let s = c.et.get(ch); if (!s) c.et.set(ch, (s = { archet: 0, pression: .4, pos: .12, touche: null, etouffe: 0 })); return s; }
     function jouer(e) {
       const ch = cle(e); let c;
@@ -313,7 +313,7 @@
       }
       if (S.attente) { const q = S.attente, a = S.t - q.t; if (a > 7) S.attente = null; else { const p = halos[h++]; if (p) { p.position.set(q.x, q.y, .15); p.material.opacity = .75 * born((7 - a) * 2, 0, 1) * (.8 + .2 * Math.sin(S.t * 5)); p.scale.setScalar(.6); } mat4.makeTranslation(q.x, q.y, .10); perlesOr.setMatrixAt(iO++, mat4); } }
       // un doigt posé sur une corde en révèle les nœuds : moitié, tiers, quarts
-      for (const d of doigts.values()) { if (d.mode !== 'corde' || !d.c || d.c.meurt || d.frotte) continue; d.vu = Math.min(1, (d.vu || 0) + .06); for (const n of NOEUDS) { const p = halos[h++]; if (!p) break; point(d.c, n, v3); p.position.set(v3.x, v3.y, .16); const pres = Math.abs(d.p - n) < .03; p.material.opacity = d.vu * (pres ? .9 : .32); p.scale.setScalar(pres ? .42 : .20); } }
+      for (const d of doigts.values()) { if (d.mode !== 'corde' || !d.c || d.c.meurt || d.frotte) continue; d.vu = Math.min(1, (d.vu || 0) + .06); for (const n of NOEUDS) { const p = halos[h++]; if (!p) break; point(d.c, n, v3); p.position.set(v3.x, v3.y, .16); const pres = Math.abs(d.p - n) < .03; p.material.opacity = d.vu * (pres ? 1 : .8); p.scale.setScalar(pres ? .62 : .36); } }
       // l'archet de lumière que pousse la pente
       for (const a of S.archets.values()) { const c = ordre[Math.round(born((a.x * .5 + .5) * (S.nVis - 1), 0, S.nVis - 1))]; if (!c) continue; for (let i = 0; i < 3; i++) { const p = halos[h++]; if (!p) break; point(c, born(a.p + .32 * i + .08 * Math.sin(S.t * 4 + i), .05, .95), v3); p.position.set(v3.x, v3.y, .16); p.material.opacity = .5 * Math.abs(a.v); p.scale.setScalar(.5); } }
       h = indice(h); mat4.makeScale(0, 0, 0); while (iO < perlesOr.count) perlesOr.setMatrixAt(iO++, mat4); while (iP < perles.count) perles.setMatrixAt(iP++, mat4); for (; h < halos.length; h++) halos[h].material.opacity = 0; for (const p of halos) p.visible = p.material.opacity > .01;

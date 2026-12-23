@@ -119,7 +119,7 @@
       fragmentShader: 'varying vec2 v;uniform vec3 uC;uniform float uF,uT,uG;' + A.glsl.bruit + 'void main(){float r=length(v);vec2 p=v*2.6+uG;float t=uT*.35;float a=vn(p+vec2(t,-t*.7)),b=vn(p*1.7-vec2(t*.8,t)+a*1.4);float w=pow(1.-abs(2.*b-1.),7.)+.6*pow(1.-abs(2.*a-1.),9.);float d=smoothstep(1.,.1,r);float an=exp(-pow((r-.62)*7.,2.));gl_FragColor=vec4(uC*uF*d*(w*.9+an*.35+.14),1.);\n#include <colorspace_fragment>\n}' })); m.rotation.x = -PI / 2; m.scale.set(v.R * 1.75, v.R * 1.0, 1); m.position.set(xs[v.i] * .93 - .35, .012 + v.i * .0004, .98 + .10 * Math.sin(v.i * 2.3)); m.renderOrder = -880; sc.add(m); return m; });
 
     /* ---- gouttes et filet d'eau */
-    const NG = 90, gou = new T3.InstancedMesh(new T3.SphereGeometry(1, 10, 8), A.verre(decor, 'grotte', { plein: true, soleil: uSoleil, teinte: 0xdff8ff }), NG), G = []; gou.frustumCulled = false; gou.renderOrder = 45; sc.add(gou); for (let i = 0; i < NG; i++) G.push({ v: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .02, c: null }); let ng = 0; const mat4 = new T3.Matrix4();
+    const NG = 90, gou = new T3.InstancedMesh(new T3.SphereGeometry(1, 10, 8), A.verre(decor, 'grotte', { plein: true, soleil: uSoleil, teinte: 0xe8fbff, force: 1.9 }), NG), G = []; gou.frustumCulled = false; gou.renderOrder = 45; sc.add(gou); for (let i = 0; i < NG; i++) G.push({ v: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .02, c: null }); let ng = 0; const mat4 = new T3.Matrix4();
     const goutte = (x, y, z, vx, vy, vz, r, c) => { const g = G[ng++ % NG]; g.v = 1; g.x = x; g.y = y; g.z = z; g.vx = vx; g.vy = vy; g.vz = vz; g.r = r; g.c = c || null; };
     const SF = 44, TF = 9, gF = new T3.BufferGeometry(), fP = new Float32Array((SF + 1) * TF * 3), fN = new Float32Array((SF + 1) * TF * 3), fI = []; for (let i = 0; i < SF; i++) for (let j = 0; j < TF - 1; j++) { const a = i * TF + j; fI.push(a, a + TF, a + 1, a + TF, a + TF + 1, a + 1); }
     gF.setAttribute('position', new T3.BufferAttribute(fP, 3).setUsage(T3.DynamicDrawUsage)); gF.setAttribute('normal', new T3.BufferAttribute(fN, 3).setUsage(T3.DynamicDrawUsage)); gF.setAttribute('uv', new T3.BufferAttribute(new Float32Array((SF + 1) * TF * 2).map((_, i) => (i & 1 ? ((i >> 1) % TF) / (TF - 1) : ((i >> 1) / TF | 0) / SF * 3)), 2)); gF.setIndex(fI);
@@ -128,7 +128,7 @@
     const feux = V.map((v) => { const h = A.lueur(0xffffff, .5, 0); h.renderOrder = 40 + v.i; v.g.add(h); return h; });   // la perle de lumière qui suit le doigt
 
     /* ================================================================ état, gamme, son */
-    const S = { t: 0, a: 0, aD: 0, vaD: 0, az: 0, pentes: new Map(), verses: new Map(), accorde: 0, flux: 0, demo: null, vue: { px: 140 }, mouille: 1, indice: 0, joue: false, filets: [] };
+    const S = { t: 0, a: 0, aD: 0, vaD: 0, az: 0, pentes: new Map(), verses: new Map(), bases: new Map(), but: null, kBut: 2.6, accorde: 0, flux: 0, demo: null, vue: { px: 140 }, mouille: 1, indice: 0, joue: false, filets: [] };
     const gam = () => LU.gamme || ctx.gamme, degre = (n) => { const g = gam(); return g && g.degre ? g.degre(n) : 147 * Math.pow(2, n * 2.4 / 12); }, juste = (f) => { const g = gam(); return g && g.juste && !g.libre ? g.juste(f) : f; }, son = () => LU.son || ctx.son;
     const EAU = () => (son() && son().eau) || { frequence: (f, n) => f / Math.sqrt(1 + 2.2 * n * n * n * n) };
     const accorder = () => { V.forEach((v, i) => { v.fVide = degre(PREMIER + i) * Math.sqrt(1 + 2.2 * Math.pow(NIV[i], 4)); v.sale = true; }); }; accorder(); if (gam() && gam().surChangement) gam().surChangement(accorder);
@@ -142,8 +142,11 @@
     }
 
     /* ================================================================ jouer : le seul chemin vers le son et l'image */
+    const cliche = () => ({ v: V.map((v) => v.vol), a: V.map((v) => [v.abs.x, v.abs.y, v.abs.z]) }), ORIGINE = { v: depart, a: TEINTES };
     function jouer(e) {
       const ch = e.chaise || 0, v = V[e.v];
+      // une boucle qui déplace l'eau la rend à la fin de son tour, sinon la phrase changerait à chaque passage
+      if (ch && (e.type === 'pente' || e.type === 'verse') && !S.bases.has(ch)) S.bases.set(ch, cliche());
       switch (e.type) {
         case 'frotte': if (!v) return; if (e.fin) v.frotteurs.delete(ch + ':' + (e.d || 0)); else { if (!voixDe(v)) { /* muet : l'image suffit */ } v.frotteurs.set(ch + ':' + (e.d || 0), { f: born(e.f, 0, 1), a: e.a, p: e.p == null ? .5 : e.p, t: S.t, m: e.m == null ? 1 : e.m }); if (e.f > .02) v.angC = e.a; }
           doser(v); maj(v, e.quand); break;
@@ -151,9 +154,9 @@
         case 'goutte': { if (!v) return; const s = eauSon(); if (s) s.attaque({ force: e.f || .4, quand: e.quand }); v.onde.set(e.x || 0, e.z || 0, 0, .9); for (let k = 0; k < 5; k++) { const a = k * 1.26 + S.t; goutte(xs[v.i] + (e.x || 0), v.y0 + v.niv * v.H + .02, e.z || 0, Math.cos(a) * .35, .9 + .4 * Math.sin(k * 7), Math.sin(a) * .3, .012 + .008 * (k % 3) / 2, v); } break; }
         case 'pente': if (e.fin) S.pentes.delete(ch + (e.o || '')); else S.pentes.set(ch + (e.o || ''), { x: born(e.x, -1, 1), y: born(e.y || 0, -1, 1), d: e.o === 'd' }); break;
         case 'verse': if (e.fin) S.verses.delete(ch + ':' + (e.d || 0)); else S.verses.set(ch + ':' + (e.d || 0), { de: e.de, vers: e.vers == null ? -1 : e.vers, x: e.x, y: e.y, t0: (S.verses.get(ch + ':' + (e.d || 0)) || { t0: S.t }).t0 }); break;
-        case 'accorde': S.accorde = 1; break;
+        case 'accorde': S.accorde = 1; S.but = ORIGINE; S.kBut = 2.6; break;
         case 'note': { const f = degre(e.degre); let m = null, md = 99; for (const w of V) { const occupe = (w.fixe && S.t < w.fixe.fin ? .6 : 0), d = Math.abs(Math.log2(f / juste(EAU().frequence(w.fVide, w.niv)))) + occupe; if (d < md) { md = d; m = w; } } const du = e.duree || .6, fo = born(e.force == null ? .5 : e.force, .05, 1); m.fixe = { f, fin: S.t + du + 1.2 }; const cl = ch + ':n' + e.degre; m.frotteurs.set(cl, { f: .35 + .6 * fo, a: m.ang, p: .5, t: S.t, m: 1, auto: 1, fin: S.t + du }); voixDe(m); doser(m); maj(m, e.quand); if (du < .35 && m.son) m.son.attaque({ force: fo * .6, quand: e.quand }); break; }
-        case 'relacher': for (const w of V) { for (const k of [...w.frotteurs.keys()]) if (k.startsWith(ch + ':')) w.frotteurs.delete(k); if (!w.frotteurs.size) w.fixe = null; doser(w); maj(w); } for (const k of [...S.pentes.keys()]) if (k.startsWith(String(ch))) S.pentes.delete(k); for (const k of [...S.verses.keys()]) if (k.startsWith(ch + ':')) S.verses.delete(k); break;
+        case 'relacher': for (const w of V) { for (const k of [...w.frotteurs.keys()]) if (k.startsWith(ch + ':')) w.frotteurs.delete(k); if (!w.frotteurs.size) w.fixe = null; doser(w); maj(w); } for (const k of [...S.pentes.keys()]) if (k.startsWith(String(ch))) S.pentes.delete(k); for (const k of [...S.verses.keys()]) if (k.startsWith(ch + ':')) S.verses.delete(k); if (ch && S.bases.has(ch)) { S.but = S.bases.get(ch); S.kBut = 7; S.accorde = 1; S.bases.delete(ch); } break;
       }
     }
     function doser(v) { let f = 0, p = .5, m = 1; for (const q of v.frotteurs.values()) if (q.f > f) { f = q.f; p = q.p; m = q.m; } v.cible = f; v.press = p; v.mouil = m; v.sale = true; }
@@ -233,7 +236,7 @@
       const gx = S.a * .46, gz = S.az * .26;
       // les vannes ne s'ouvrent que si l'on penche franchement
       const pousse = Math.abs(S.a) > .13 ? (S.a - Math.sign(S.a) * .13) * .105 : 0; let flux = 0; if (pousse) { const s = pousse > 0 ? 1 : -1; for (let k = 0; k < N - 1; k++) { const i = s > 0 ? N - 2 - k : k + 1, j = i + s; flux += passer(i, j, Math.abs(pousse) * h * (.55 + .45 * V[i].niv)) * s; } }
-      if (S.accorde) { S.accorde += h; let d = 0; V.forEach((v, i) => { const e = depart[i] - v.vol; v.vol += e * (1 - Math.exp(-h * 2.6)); d = Math.max(d, Math.abs(e)); const c = TEINTES[i], k = 1 - Math.exp(-h * 2.2); v.abs.x += (c[0] - v.abs.x) * k; v.abs.y += (c[1] - v.abs.y) * k; v.abs.z += (c[2] - v.abs.z) * k; v.sale = true; }); flux += .0009; if (d < .004 || S.accorde > 5) { V.forEach((v, i) => { v.vol = depart[i]; v.abs.set(...TEINTES[i]); }); S.accorde = 0; } }
+      if (S.accorde) { S.accorde += h; let d = 0; V.forEach((v, i) => { const e = S.but.v[i] - v.vol; v.vol += e * (1 - Math.exp(-h * S.kBut)); d = Math.max(d, Math.abs(e)); const c = S.but.a[i], k = 1 - Math.exp(-h * S.kBut); v.abs.x += (c[0] - v.abs.x) * k; v.abs.y += (c[1] - v.abs.y) * k; v.abs.z += (c[2] - v.abs.z) * k; v.sale = true; }); flux += .0009; if (d < .004 || S.accorde > 5) { V.forEach((v, i) => { v.vol = S.but.v[i]; v.abs.set(...S.but.a[i]); }); S.accorde = 0; } }
       for (const q of S.verses.values()) { q.debit = mel(q.debit || 0, q.vers >= 0 ? 1 : 0, 1 - Math.exp(-h * 7)); if (q.vers >= 0 && S.t - q.t0 > .12) { q.passe = passer(q.de, q.vers, .052 * h * q.debit); if (q.passe > 0) { V[q.vers].agite = Math.min(1, (V[q.vers].agite || 0) + h * 3); V[q.de].agite = Math.min(1, (V[q.de].agite || 0) + h); } } }
       S.flux = mel(S.flux, flux / h * 14, 1 - Math.exp(-h * 5)); S.xFlux = (S.xFlux || 0) + S.flux * h;
       for (const v of V) {

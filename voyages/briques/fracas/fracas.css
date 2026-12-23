@@ -89,3 +89,17 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .fc-fin.fc-rate h2 { font-size: 26px; } .fc-fin.fc-rate .fc-blague { font-size: 16px; } .fc-fin.fc-rate .fc-large { font-size: 15px; min-height: 48px; min-width: 150px; }
   .fc-z { font-size: 18px; left: 24px; }
 }
+/* titre et buts : repliés en deux pastilles, un toucher les rouvre */
+.fc-titre, .fc-buts { pointer-events: auto; cursor: pointer; }
+.fc-buts .fc-resume { display: none; }
+.fc-titre.fc-replie { padding: 8px 9px; min-height: 26px; min-width: 26px; top: 10px; }
+.fc-titre.fc-replie .fc-titre-ligne span, .fc-titre.fc-replie small { display: none; }
+.fc-buts.fc-replie { top: 10px; left: 86px; }
+.fc-buts.fc-replie li { display: none; }
+.fc-buts.fc-replie li.fc-resume { display: flex; font-size: 18px; min-height: 36px; padding: 2px 14px; margin: 0; }
+@media (max-height: 500px) {
+  .fc-titre.fc-replie { top: 6px; left: 24px; padding: 8px 8px; }
+  .fc-buts.fc-replie { top: 6px; left: 78px; }
+  .fc-buts.fc-replie li.fc-resume { font-size: 16px; min-height: 34px; }
+  .fc-barre { top: 6px; right: 14px; gap: 8px; }
+}

@@ -39,6 +39,8 @@
   /* ───────── petites formes ───────── */
   const memoG = new Map();
   const memo = (k, f) => { let v = memoG.get(k); if (!v) memoG.set(k, (v = f())); return v; };
+  // les tout petits pavés (dents, crans) : douze triangles suffisent sous le trait d'encre
+  const brique = (w, h, d) => memo('q' + [w, h, d].join(), () => new (T().BoxGeometry)(w, h, d));
   const boite = (w, h, d, r) => memo('b' + [w, h, d, r].join(), () => FC.geo.boite(w, h, d, r == null ? Math.min(w, h, d) * 0.18 : r));
   const cyl = (rHaut, rBas, h, n, ouvert) => memo('c' + [rHaut, rBas, h, n, ouvert].join(), () => ouvert ? new (T().CylinderGeometry)(rHaut, rBas, h, n || 24, 1, true) : FC.geo.cylindre(rBas, h, n || 24, Math.min(rBas, h) * 0.12, rHaut));
   const sph = (r, a, b, th) => memo('s' + [r, a, b, th].join(), () => new (T().SphereGeometry)(r, a || 18, b || 12, 0, TAU, 0, th || Math.PI));
@@ -239,6 +241,7 @@
     }
     const pivotDe = (p, inc) => { const c = canonDe(p, inc); return c.p.addScaledVector(c.d, -LB * U); };
 
+    const sansOmbre = (G) => G.traverse((o) => { if (o.userData.trait) o.layers.set(2); });
     let voie = null, pts = [], longueurs = [], chariot, fut, roues = [], pignon, roueInc, tuyau = null, attache = null;
     const piv = new TH.Vector3();
     const TUY = { a: new TH.Vector3(), b: new TH.Vector3(), va: new TH.Vector3(1e9, 0, 0), vb: new TH.Vector3() };
@@ -293,7 +296,7 @@
       }
       for (const dz of [-0.23, 0.23]) lot.ajoute(tube(ligne(dz, -0.105), 0.028 * U, N, 7), mat(COUL.acier, { brillant: 0.6 }), 0, 0, 0);
       const nd = Math.floor(L / (0.052 * U));
-      for (let i = 0; i < nd; i++) { const u = (i + 0.5) / nd, p = courbe.getPointAt(u), t = courbe.getTangentAt(u); lot.ajoute(boite(0.026 * U, 0.05 * U, 0.07 * U, 0.006 * U), mat(COUL.laiton), p.x, p.y - 0.115 * U, p.z, 0, Math.atan2(-t.z, t.x), 0, 1, 1, 1, true); }
+      for (let i = 0; i < nd; i++) { const u = (i + 0.5) / nd, p = courbe.getPointAt(u), t = courbe.getTangentAt(u); lot.ajoute(brique(0.026 * U, 0.05 * U, 0.07 * U), mat(COUL.laiton), p.x, p.y - 0.115 * U, p.z, 0, Math.atan2(-t.z, t.x), 0, 1, 1, 1, true); }
       // butoirs aux deux bouts, avec ressort
       for (const [u, sens] of [[0.012, 1], [0.988, -1]]) {
         const p = courbe.getPointAt(u), t = courbe.getTangentAt(u), ry = Math.atan2(-t.z, t.x);
@@ -302,7 +305,7 @@
         lot.ajoute(sph(0.075 * U, 12, 8), mat(COUL.noir), p.x + t.x * sens * 0.24 * U, p.y + 0.02 * U, p.z + t.z * sens * 0.24 * U);
       }
       lot.fin(voie);
-      FC.encrer(voie);
+      FC.encrer(voie); sansOmbre(voie);
       attache = ligne(0.3, -0.26)[N];
       longueurs = [0]; for (let i = 1; i < pts.length; i++) longueurs.push(longueurs[i - 1] + pts[i].distanceTo(pts[i - 1]));
     }
@@ -379,7 +382,7 @@
       pignon.position.set(0.37, Math.sin(phi) * dpi, -Math.cos(phi) * dpi); pignon.userData.phi = phi;
       l = new Lot(); l.ajoute(dents(0.0145, 9, 0.05, 0), mat(COUL.cuivre, { brillant: 0.4 }), 0, 0, 0, 0, Math.PI / 2, 0);
       l.ajoute(cyl(0.022, 0.022, 0.08, 10), mat(COUL.acier), 0, 0, 0, 0, 0, Math.PI / 2); l.fin(pignon);
-      FC.encrer(chariot);
+      FC.encrer(chariot); sansOmbre(chariot);
     }
     /* ——— fumées ——— */
     const nuages = [];
@@ -387,7 +390,7 @@
     function fumee(pos, taille, vie, vx, vy, vz, parent) {
       let n = nuages[nuageProchain % 28];
       if (!n) { n = { s: new TH.Mesh(memo('plan1', () => new TH.PlaneGeometry(1, 1)), plat(0xffffff, { map: bouffee() })), t: 0, v: new TH.Vector3() }; n.s.frustumCulled = false; n.s.renderOrder = 6; n.s.userData.garder = true; nuages[nuageProchain % 28] = n; }
-      nuageProchain++;
+      nuageProchain++; n.s.layers.set(2);
       (parent || monde).add(n.s); n.s.position.copy(pos); n.v.set(vx, vy, vz); n.t = 0; n.vie = vie; n.taille = taille; n.s.visible = true; n.roule = Math.random() * 0.8 - 0.4; n.parent = parent || null;
     }
 
@@ -397,7 +400,7 @@
     function construirePoints() {
       points = new TH.InstancedMesh(new TH.SphereGeometry(1, 10, 8), plat(0xfff6dc, { instances: true }), NP);
       pointsBord = new TH.InstancedMesh(new TH.SphereGeometry(1.55, 10, 8), plat(0x17101c, { instances: true, side: TH.BackSide }), NP);
-      for (const o of [points, pointsBord]) { o.frustumCulled = false; o.count = 0; o.renderOrder = 5; monde.add(o); }
+      for (const o of [points, pointsBord]) { o.frustumCulled = false; o.count = 0; o.renderOrder = 5; o.layers.set(2); monde.add(o); }
     }
     let chemin = [], cheminL = 0;
     function viser() {
@@ -489,7 +492,7 @@
       P.grad = toile(64, 384, (x, w, h) => {
         const [a, b] = M.bornes.inclinaison;
         x.strokeStyle = x.fillStyle = '#2a1a10'; x.lineCap = 'round';
-        for (let v = Math.ceil(a / 5) * 5; v <= b; v += 5) { const y = h - 24 - (v - a) / (b - a) * (h - 48), gros = v % 15 === 0; x.lineWidth = gros ? 7 : 3; x.beginPath(); x.moveTo(gros ? 38 : 48, y); x.lineTo(62, y); x.stroke(); if (gros) ecrire(x, String(v), 19, y, 34, '#2a1a10'); }
+        for (let v = Math.ceil(a / 5) * 5; v <= b; v += 5) { const y = h - 24 - (v - a) / (b - a) * (h - 48), gros = v % 15 === 0; x.lineWidth = gros ? 7 : 3; x.beginPath(); x.moveTo(gros ? 38 : 48, y); x.lineTo(62, y); x.stroke(); if (gros) ecrire(x, String(v), 20, y, 40, '#2a1a10'); }
       });
       const gr = pancarte(21, bh - 4, 13, P.grad.tex); gr.position.set(bx - 9, by, 13.5); pupitre.add(gr);
       const curseur = piece('curseur', bx + 9, by, 16);
@@ -515,7 +518,7 @@
       const bouton = piece('pot', px, py, 9);
       { const l = new Lot();
         l.ajoute(cyl(25, 29, 16, 40), noir, 0, 0, 8, Math.PI / 2);
-        for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; l.ajoute(boite(4.6, 6, 15, 1.8), noir, Math.cos(a) * 26, Math.sin(a) * 26, 8, 0, 0, a + Math.PI / 2, 1, 1, 1, true); }
+        for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; l.ajoute(brique(4.6, 6, 15), noir, Math.cos(a) * 26, Math.sin(a) * 26, 8, 0, 0, a + Math.PI / 2, 1, 1, 1, true); }
         l.ajoute(cyl(14, 17, 8, 28), laitonC, 0, 0, 19, Math.PI / 2);
         const ag = new TH.Shape(); ag.moveTo(-5, 0); ag.lineTo(5, 0); ag.lineTo(0.8, 50); ag.lineTo(-0.8, 50); ag.closePath();
         l.ajoute(new TH.ExtrudeGeometry(ag, { depth: 2.5, bevelEnabled: false }), rouge, 0, 0, 23);
@@ -551,8 +554,8 @@
       const tx2 = 243;
       lot.ajoute(boite(30, 16, 8, 6), noir, tx2, 144, 2);
       const inter = piece('inter', tx2, 144, 8); { const l = new Lot(); l.ajoute(cyl(3, 4, 16, 10), acier, 0, 6, 0); l.ajoute(sph(6, 12, 8), laitonC, 0, 15, 0); l.fin(inter); }
-      P.tortue = toile(160, 64, (x, w, h, on) => ecrire(x, on ? 'TORTUE !' : 'TORTUE', w / 2, h / 2 + 3, 32, on ? '#8ef0a0' : '#fff6dc', '#17101c'));
-      const tt = pancarte(46, 23, 16, P.tortue.tex); tt.position.set(tx2, 133, 16); tt.material.depthTest = false; pupitre.add(tt);
+      P.tortue = toile(176, 64, (x, w, h, on) => ecrire(x, 'TORTUE', w / 2, h / 2 + 4, 56, on ? '#8ef0a0' : '#fff6dc', '#17101c'));
+      const tt = pancarte(62, 23, 16, P.tortue.tex); tt.position.set(tx2 - 3, 132, 16); tt.material.depthTest = false; pupitre.add(tt);
       zones.push({ nom: 'ralenti', x: tx2, y: 146, w: 46, h: 36, z: 12 });
 
       /* la molette du plateau : un tambour vertical qui dépasse d'une fente, et son petit train d'engrenages */
@@ -565,19 +568,19 @@
       mol.scale.set(1, 1, 0.36);
       { const l = new Lot(), R = 70;
         l.ajoute(cyl(R, R, 24, 72, true), laiton, 0, 0, 0);
-        for (let i = 0; i < 56; i++) { const a = i / 56 * TAU; l.ajoute(boite(3.8, i % 7 === 0 ? 28 : 24, 9, 1.6), i % 7 === 0 ? rouge : laitonC, Math.sin(a) * R, 0, Math.cos(a) * R, 0, a, 0, 1, 1, 1, i % 7 !== 0); }
+        for (let i = 0; i < 56; i++) { const a = i / 56 * TAU; l.ajoute(brique(3.8, i % 7 === 0 ? 28 : 24, 9), i % 7 === 0 ? rouge : laitonC, Math.sin(a) * R, 0, Math.cos(a) * R, 0, a, 0, 1, 1, 1, i % 7 !== 0); }
         l.ajoute(tore(R, 3.4, 8, 72), laiton, 0, 13, 0, Math.PI / 2, 0, 0, 1, 1, 1, true);
         l.ajoute(tore(R, 3.4, 8, 72), laiton, 0, -13, 0, Math.PI / 2, 0, 0, 1, 1, 1, true);
         l.fin(tambour); }
       for (const s of [-1, 1]) lot.ajoute(boite(13, 42, 34, 5), bleuF, mx + s * 80, my, 4);
       // index et lectures : chaque commande porte son chiffre
       lot.ajoute(cyl(0.1, 6, 9, 3), rouge, mx, my + 18, 20, 0, 0, Math.PI);
-      const ecran = (coul, texte) => toile(192, 72, (x, w, h, v) => { x.fillStyle = '#10202c'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 18); x.fill(); x.lineWidth = 8; x.strokeStyle = '#f6cf63'; x.stroke(); v = v || 0; ecrire(x, texte(v), w / 2, h / 2 + 4, 54, coul); });
+      const ecran = (coul, texte) => toile(192, 72, (x, w, h, v) => { x.fillStyle = '#10202c'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 18); x.fill(); x.lineWidth = 6; x.strokeStyle = '#f6cf63'; x.stroke(); v = v || 0; ecrire(x, texte(v), w / 2, h / 2 + 5, 64, coul); });
       const chiffre = (v) => Math.abs(v).toFixed(v % 1 ? 1 : 0) + '°';
       P.lecture = ecran('#8ef0e0', (v) => (v > 0 ? '▶ ' : v < 0 ? '◀ ' : '') + chiffre(v));
-      const lec = pancarte(54, 20, 30, P.lecture.tex); lec.position.set(mx, my + 27, 30); lec.material.depthTest = false; pupitre.add(lec);
+      const lec = pancarte(60, 23, 30, P.lecture.tex); lec.position.set(mx, my + 28, 30); lec.material.depthTest = false; pupitre.add(lec);
       P.lectureI = ecran('#ffd36a', (v) => '▲ ' + chiffre(v));
-      const lecI = pancarte(46, 19, 30, P.lectureI.tex); lecI.position.set(29, by + bh / 2 + 17, 30); lecI.material.depthTest = false; pupitre.add(lecI);
+      const lecI = pancarte(56, 22, 30, P.lectureI.tex); lecI.position.set(31, by + bh / 2 + 18, 30); lecI.material.depthTest = false; pupitre.add(lecI);
       zones.push({ nom: 'plateau', x: mx, y: my, w: 180, h: 50, z: 18 });
       // engrenages (module 2.6) : la molette les entraîne, ils s'engrènent pour de bon
       P.train = [];
@@ -625,8 +628,8 @@
       { const l = new Lot(); l.ajoute(cyl(3.6, 4.6, 40 * e, 12), acier, 0, 20 * e, 0); l.fin(lev);
       }
       { const l = new Lot(); l.ajoute(sph(11.5 * e, 18, 12), mat(COUL.rouge, { brillant: 0.95 }), 0, 43 * e, 0); l.fin(lev); }
-      P.retour = toile(192, 64, (x, w, h, on) => ecrire(x, '↶ RETOUR', w / 2, h / 2 + 3, 34, on ? '#ffe27a' : '#9fb2c0', '#17101c'));
-      const re = pancarte(52, 21, 30, P.retour.tex); re.position.set(lx + 2, ly - 6, 30); re.material.depthTest = false; pupitre.add(re);
+      P.retour = toile(176, 64, (x, w, h, on) => ecrire(x, 'RETOUR', w / 2, h / 2 + 4, 56, on ? '#ffe27a' : '#dbe6ee', '#17101c'));
+      const re = pancarte(66, 24, 30, P.retour.tex); re.position.set(lx + 2, ly - 8, 30); re.material.depthTest = false; pupitre.add(re);
       zones.push({ nom: 'retour', x: lx + 2, y: ly + 20 * e, w: 52, h: 66, z: 14 });
 
       /* le râtelier */
@@ -645,7 +648,7 @@
         const G = pivot(pupitre); G.position.set(x, y - 1, 6);
         const t = tete(id, rayon); G.add(t);
         const anneau = new TH.Mesh(tore(rayon + 6.5, 2.6, 8, 32), plat(0xfff27a)); anneau.userData.garder = true; anneau.position.set(x, y - 1, 2); anneau.visible = false; pupitre.add(anneau);
-        const cpt = toile(96, 64, (q, w, h, nb) => { if (nb == null) return; q.fillStyle = nb ? '#fff3cf' : '#8b8b95'; q.strokeStyle = '#17101c'; q.lineWidth = 7; q.beginPath(); q.roundRect(8, 8, w - 16, h - 16, 18); q.fill(); q.stroke(); ecrire(q, '×' + nb, w / 2, h / 2 + 4, 36, '#17101c'); });
+        const cpt = toile(96, 64, (q, w, h, nb) => { if (nb == null) return; q.fillStyle = nb ? '#fff3cf' : '#8b8b95'; q.strokeStyle = '#17101c'; q.lineWidth = 6; q.beginPath(); q.roundRect(3, 3, w - 6, h - 6, 18); q.fill(); q.stroke(); ecrire(q, '×' + nb, w / 2, h / 2 + 4, 54, '#17101c'); });
         const badge = pancarte(30, 20, 30, cpt.tex); badge.position.set(x + rayon * 0.9, y - 14, 30); badge.material.depthTest = false; pupitre.add(badge);
         P.cases[id] = { G, t, x, y: y - 1, anneau, cpt, rayon };
         zones.push({ nom: 'case', id, x, y: y - 1, r: Math.max(23, sl / 2), z: 6 });
@@ -655,8 +658,8 @@
       P.kg = [];
       if (poidsVisibles) for (const id in P.cases) {
         const c = P.cases[id], mu = FC.munition ? FC.munition(id) : FC.munitions && FC.munitions[id]; if (!mu) continue;
-        const t = toile(128, 48, (x, w, h) => { x.fillStyle = '#ffe27a'; x.strokeStyle = '#17101c'; x.lineWidth = 6; x.beginPath(); x.roundRect(5, 5, w - 10, h - 10, 12); x.fill(); x.stroke(); ecrire(x, String(Math.round(mu.masse * 10) / 10).replace('.', ',') + ' kg', w / 2, h / 2 + 3, 30, '#17101c'); });
-        const q = pancarte(38, 15, 34, t.tex); q.position.set(c.x, c.y + c.rayon + 9, 34); q.material.depthTest = false; pupitre.add(q);
+        const t = toile(128, 48, (x, w, h) => { x.fillStyle = '#ffe27a'; x.strokeStyle = '#17101c'; x.lineWidth = 6; x.beginPath(); x.roundRect(5, 5, w - 10, h - 10, 12); x.fill(); x.stroke(); ecrire(x, String(Math.round(mu.masse * 10) / 10).replace('.', ',') + ' kg', w / 2, h / 2 + 3, 38, '#17101c'); });
+        const q = pancarte(48, 18, 34, t.tex); q.position.set(c.x, c.y + c.rayon + 9, 34); q.material.depthTest = false; pupitre.add(q);
       }
       if (niv && niv.tirs) {
         const t = toile(256, 64, (x, w, h) => { x.fillStyle = '#d5231c'; x.strokeStyle = '#17101c'; x.lineWidth = 7; x.beginPath(); x.roundRect(5, 5, w - 10, h - 10, 14); x.fill(); x.stroke(); ecrire(x, niv.tirs === 1 ? 'UN SEUL TIR !' : niv.tirs + ' TIRS, PAS PLUS', w / 2, h / 2 + 3, 36, '#fff6dc'); });
@@ -671,7 +674,7 @@
       P.cheminee = new TH.Vector3(292, D.yRat + 40, -20);
       // boule tenue au doigt
       P.tenue = new TH.Group(); P.tenue.position.z = 70; P.tenue.visible = false; pupitre.add(P.tenue);
-      pupitre.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; });
+      pupitre.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; o.layers.set(2); });
       pupitre.visible = true;
       majCases(); majBerceaux(); majLectures(true);
       sale = false;
@@ -690,7 +693,7 @@
       if (!P.berceaux) return;
       for (let i = 0; i < 2; i++) {
         const G = P.berceaux[i]; while (G.children.length) G.remove(G.children[0]);
-        if (M.berceaux[i]) G.add(tete(M.berceaux[i], 17 * P.ce));
+        if (M.berceaux[i]) { const t = tete(M.berceaux[i], 17 * P.ce); t.traverse((o) => o.layers.set(2)); G.add(t); }
       }
       P.affiche.visible = !!(M.berceaux[0] && M.berceaux[1]) && !P.cuisson;
     }
@@ -705,19 +708,28 @@
     /* ——— placement : le pupitre reste collé au coin droit de l'écran, quelle que soit la caméra ——— */
     const cam0 = { cle: '' };
     let origine = { x: 0, y: 0 }, distance = 5;
+    let ret = 0, retBut = 0, kPlein = 1.4;          // 0 = tout sous la main ; 1 = la machine s'efface un peu
     function taille(l, h) {
       W = l; H = h;
       const d = D;
-      k = Math.min((H - 6) / (d.h - 8), (W * (H < 500 ? 0.34 : 0.3)) / d.w, 1.45);
-      origine = { x: W - d.w * k - 18, y: H - 2 };       // coin bas gauche du dessin, en pixels
+      kPlein = Math.min((H - 6) / (d.h - 8), (W * 0.268) / d.w, 1.45);
+      ajuster();
+    }
+    function ajuster() {
+      k = kPlein * (1 - 0.2 * ret);
+      const bord = H < 500 ? 10 : 18;
+      origine = { x: W - D.w * k - bord, y: H - 2 + ret * H * 0.03 };       // coin bas gauche du dessin, en pixels
       cam0.cle = ''; marges();
     }
     function marges() {
-      const m = { haut: Math.round(H * (H < 500 ? 0.1 : 0.12)), bas: Math.round(H * (H < 500 ? 0.3 : 0.29)), gauche: 0, droite: Math.round(D.w * k + 16) };
+      const bord = H < 500 ? 10 : 18;
+      const m = { haut: H < 500 ? 34 : 66, bas: Math.round(H * (H < 500 ? 0.3 : 0.27) * (1 - 0.3 * ret)), gauche: 0, droite: Math.round(D.w * k + bord) };
       M._marges = m;
       if (s && s.marge) { try { s.marge(m); } catch (e) { /* le rendu garde son cadrage */ } }
       return m;
     }
+    M.retrait = function (v) { retBut = borne(v, 0, 1); return M; };
+    M.retire = () => ret;
     const v1 = () => new TH.Vector3();
     function surEcran(px, py, dist, cam) {             // point du monde à la distance voulue sous le pixel
       const a = v1().set(px / W * 2 - 1, -(py / H) * 2 + 1, 0.5).unproject(cam);
@@ -818,7 +830,7 @@
           regler('plateau', d.vp); regler('inclinaison', d.vi);
         }
       } else if (d.nom === 'case' && d.id && Math.hypot(p.x - d.x0, p.y - d.y0) > 10 && dispo(d.id) > 0) {
-        if (!d.tient) { d.tient = true; while (P.tenue.children.length) P.tenue.remove(P.tenue.children[0]); P.tenue.add(tete(d.id, 20)); P.tenue.visible = true; }
+        if (!d.tient) { d.tient = true; while (P.tenue.children.length) P.tenue.remove(P.tenue.children[0]); const t = tete(d.id, 20); t.traverse((o) => o.layers.set(2)); P.tenue.add(t); P.tenue.visible = true; }
         // place la boule tenue sous le doigt, dans le plan du pupitre
         const cam = camera();
         if (cam) { const m = surEcran(p.x, p.y - 20, distance * 0.97, cam); pupitre.worldToLocal(m); P.tenue.position.copy(m); }
@@ -950,8 +962,13 @@
       if (!pts.length) return;
       if (sale && ordre.length) { construirePupitre(); taille(W, H); }
       const cam = camera();
-      let bougeCam = false;
-      if (cam) bougeCam = placer(cam);
+      if (ret !== retBut) {
+        ret += (retBut - ret) * Math.min(1, dt * (retBut < ret ? 9 : 3.5));
+        if (Math.abs(ret - retBut) < 0.004) ret = retBut;
+        monde.position.y = -0.34 * U * ret;
+        ajuster();
+      }
+      if (cam) placer(cam);
 
       // chariot et canon
       const v = M.valeurs;
@@ -991,13 +1008,16 @@
       const b = pupitre.localToWorld(TUY.b.set(-6, 40, -20));
       if (pupitre.visible && (a.distanceToSquared(TUY.va) > 0.0004 * U * U || b.distanceToSquared(TUY.vb) > 0.004)) {
         TUY.va.copy(a); TUY.vb.copy(b);
-        const mi = a.clone().lerp(b, 0.5); mi.y = Math.min(a.y, b.y) - 0.3 * U; mi.z += 0.15 * U;
+        const mi = a.clone().lerp(b, 0.5); mi.y = Math.min(a.y, b.y) - 0.46 * U; mi.z += 0.15 * U;
         const pts2 = [a, a.clone().add(new TH.Vector3(0.24 * U, -0.03, 0.08)), mi, b.clone().lerp(mi, 0.3), b];
-        const geo = tube(pts2, 0.055 * U, 40, 10);
-        if (!tuyau) { tuyau = new TH.Group(); monde.add(tuyau); }
-        tuyau.traverse((o) => { if (o.userData.fondu) o.geometry.dispose(); }); while (tuyau.children.length) tuyau.remove(tuyau.children[0]);
-        tuyau.add(new TH.Mesh(geo, metal(COUL.cuivre)));
-        FC.encrer(tuyau, { gardeDem: true }); geo.dispose();
+        // un tube refait à la volée : deux maillages à lui (matière et trait d'encre), sans refondre quoi que ce soit
+        const geo = new TH.TubeGeometry(new TH.CatmullRomCurve3(pts2, false, 'centripetal'), 32, 0.055 * U, 9, false);
+        geo.setAttribute('aN', geo.attributes.normal);
+        if (!tuyau) {
+          tuyau = [new TH.Mesh(geo, mat(0x2f3a55, { brillant: 0.55 })), new TH.Mesh(geo, FC.materiaux()[2])];
+          for (const o of tuyau) { o.frustumCulled = false; monde.add(o); }
+          tuyau[1].layers.set(2); tuyau[1].renderOrder = 1;
+        } else { tuyau[0].geometry.dispose(); tuyau[0].geometry = tuyau[1].geometry = geo; }
       }
 
       // fumées
@@ -1013,7 +1033,7 @@
 
       // trajectoire
       if (viseSale && temps - derniereVisee > 0.05) { viser(); derniereVisee = temps; }
-      if (points) { points.visible = pointsBord.visible = pretTir; dessinerPoints(temps); }
+      if (points) { points.visible = pointsBord.visible = pretTir && ret < 0.15; dessinerPoints(temps); }
 
       if (!pupitre.visible || !P.curseur) return;
       majLectures(false);

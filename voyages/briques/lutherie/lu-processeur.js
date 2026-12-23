@@ -269,7 +269,7 @@
     class Verre extends Voix {
       constructor(id) {
         super(id); this.stereo = true; this.epais = 0.8; this.volume = 1; this.f = 660; this.fL = 660; this.taille = 0.5; this.eau = 0; this.eauL = 0; this.frotte = 0; this.frL = 0; this.pression = 0.5; this.angle = null; this.th = 0; this.thL = 0; this.lache = 0;
-        this.re = new Float64Array(6); this.im = new Float64Array(6); this.coups = []; this.recale = true; this.lpF = 0; this.lpF2 = 0; this.hp = 0; this.bn = (Math.random() * 60000) | 0; this.b1 = 0; this.b2 = 0; this.b3 = 0; this.env = 0; this.bat = 0;
+        this.re = new Float64Array(6); this.im = new Float64Array(6); this.coups = []; this.recale = true; this.lpF = 0; this.lpF2 = 0; this.hp = 0; this.bn = (alea01() * 60000) | 0; this.b1 = 0; this.b2 = 0; this.b3 = 0; this.env = 0; this.bat = 0;
       }
       raz() { this.re.fill(0); this.im.fill(0); this.coups.length = 0; this.frL = 0; this.lpF = this.lpF2 = this.hp = 0; this.recale = true; this.env = 0; this.lache = 0; }
       regler(r) {
@@ -282,7 +282,7 @@
       tenue() { return this.frotte > 0 || this.frL > 1e-3 || this.coups.length > 0; }
       bloc(oG, oD, n) {
         this.fL += (this.f - this.fL) * (this.recale ? 1 : kLisse(n, 0.03)); this.recale = false;
-        this.eauL += (this.eau - this.eauL) * kLisse(n, 0.05); this.frL += (this.frotte - this.frL) * kLisse(n, this.frotte > this.frL ? 0.05 : 0.09); if (!this.frotte && this.frL < 1.5e-3) this.frL = 0;
+        this.eauL += (this.eau - this.eauL) * kLisse(n, 0.05); this.frL += (this.frotte - this.frL) * kLisse(n, this.frotte > this.frL ? 0.05 : this.lache ? Math.min(0.09, this.lache * 0.4) : 0.09); if (!this.frotte && this.frL < 1.5e-3) this.frL = 0;
         const f = this.fL, fr = this.frL, re = this.re, im = this.im;
         // le doigt tourne : suivi (angle donné) ou de lui-même à l'allure du frottement
         const v0t = this.thL; if (this.angle != null) { let d = (this.angle - this.th) % DPI; if (d > PI) d -= DPI; if (d < -PI) d += DPI; this.th += d * kLisse(n, 0.03); } else this.th += DPI * 0.55 * fr * n / SR; this.thL = this.th;
@@ -290,7 +290,7 @@
         const T0 = (this.lache ? Math.min(this.lache, 9) : (2.6 + 2.2 * this.taille) * Math.pow(600 / f, 0.45) * (1 - 0.62 * this.eauL));
         const split = (0.35 + 0.5 * this.taille) * (0.6 + this.eauL);                 // Hz entre les deux jumeaux
         const amp = 0.36 * Math.pow(fr, 0.8), k = 1.0 + 1.1 * this.pression, vS = Math.max(amp * 0.32, 1e-6), eps = Math.max(amp * 0.07, 1e-6), md = 0.35, frotte = fr > 0;
-        const tau = melange(0.050, 0.014, this.pression) * borne(Math.pow(600 / f, 0.25), 0.7, 1.4), gF = frotte ? 2 * (1 / tau + 6.9 / T0) / (0.119 * k * SR) : 0;
+        const tau = melange(0.050, 0.014, this.pression) * borne(Math.pow(600 / f, 0.25), 0.7, 1.4), gF = frotte ? 2 * (1 / tau + 6.9 / Math.max(T0, 1)) / (0.119 * k * SR) : 0;
         const nv = amp * 0.012; let crete = 0, bn = this.bn, lpF = this.lpF, lpF2 = this.lpF2, b1 = this.b1, b2 = this.b2, b3 = this.b3; const kl = 1 - Math.exp(-DPI * Math.min(5200, f * 4.2) / SR);
         const c = this.cc || (this.cc = new Float64Array(6)), s = this.ss || (this.ss = new Float64Array(6));
         let nm = 6; for (let m = 0; m < 6; m++) { const fm = f * RV[m] * (1 - (m > 1 ? 0.02 * m * this.eauL : 0)) + (m === 0 ? -split / 2 : m === 1 ? split / 2 : 0); if (fm > Math.min(15000, SR * 0.44)) { nm = m; break; } const r = rayon(T0 * TV[m] * Math.pow(1, m)), w = DPI * fm / SR; c[m] = r * Math.cos(w); s[m] = r * Math.sin(w); }

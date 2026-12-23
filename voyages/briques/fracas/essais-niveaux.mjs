@@ -25,7 +25,7 @@ export function jouer(FC, niveau, tirs, opt = {}) {
     else if (i) { while (!m.calme && k++ < 60 * 30 && !fini()) pas(); }
     if (fini()) break; vus.length = 0; m.tirer(t);
   }
-  let k = 0; const fin = 60 * (opt.fin || 40); while (!fini() && k++ < fin && !(m.calme && k > 60 && !opt.attendreTout && !(m.minuteur > 0))) pas();
+  let k = 0; const fin = 60 * (opt.fin || 40 + (niveau.minuteur || 0)); while (!fini() && k++ < fin && !(m.calme && k > 60 && !opt.attendreTout && !(m.minuteur > 0))) pas();
   const r = { gagne: !!m.but.gagne, rate: !!m.but.rate, raison: m.but.raison, objet: m.but.objet, etoiles: m.etoiles, temps: +(m.temps || 0).toFixed(1), fait: m.but.fait, total: m.but.total, msMoyen: +(tot / Math.max(1, n)).toFixed(2), msMax: +max.toFixed(1), corps: m.objets.length };
   if (opt.garder) r.monde = m; else m.liberer(); return r;
 }
@@ -40,7 +40,7 @@ export function partie(FC, niveau, d) { // une tâche, dans un travailleur
   if (d.genre === 'hasard') tirs = tirs.map((munition) => ({ munition, plateau: h(-32, 32, r), inclinaison: h(-8, 72, r), puissance: r() }));
   else if (d.genre === 'vise') { const m = FC.monde(niveau, 1), O = m.objets.filter((o) => o.y > -.5).map((o) => [o.x, o.y, o.z]); tirs = tirs.map((munition) => { let v = null; for (let k = 0; k < 9 && !v; k++) { const o = O[Math.floor(r() * O.length)]; v = m.pointer(o[0], o[1], o[2], h(.25, .9, r), r() < .3, munition); } return { munition, ...(v || { plateau: 0, inclinaison: 20, puissance: .5 }) }; }); m.liberer(); }
   else if (d.genre === 'centre') tirs = tirs.map((munition) => ({ munition, plateau: 0, inclinaison: 12, puissance: .6 }));
-  else if (d.genre === 'rien') return jouer(FC, niveau, [], { graine: 1, attendreTout: true, fin: 60 });
+  else if (d.genre === 'rien') return jouer(FC, niveau, [], { graine: 1, attendreTout: true, fin: 60 + (niveau.minuteur || 0) });
   else if (d.genre === 'but') { const m = FC.monde(niveau, 1), ids = niveau.evident || niveau.buts.flatMap((b) => b.objets || (b.objet ? [b.objet] : [])); tirs = tirs.map((munition, i) => { const o = m.parId.get(ids[i % ids.length]); const v = o && m.pointer(o.x, o.y, o.z, .7, false, munition); return { munition, ...(v || { plateau: 0, inclinaison: 20, puissance: .6 }) }; }); m.liberer(); }
   return { ...jouer(FC, niveau, tirs, { graine: 1 }), tirs: d.genre === 'hasard' || d.genre === 'vise' ? tirs.map((t) => `${t.munition} ${t.plateau.toFixed(0)}/${t.inclinaison.toFixed(0)}/${t.puissance.toFixed(2)}`) : undefined };
 }

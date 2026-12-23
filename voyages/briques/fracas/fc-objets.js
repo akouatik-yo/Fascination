@@ -31,9 +31,11 @@ D('caisse petite-caisse', (t) => {
 const LET = { F: [[0, 0.5, 0.2, 1], [0.35, 0.92, 0.6, 0.18], [0.3, 0.55, 0.45, 0.18]], R: [[0, 0.5, 0.2, 1], [0.35, 0.92, 0.6, 0.18], [0.35, 0.5, 0.6, 0.18], [0.66, 0.72, 0.2, 0.5], [0.5, 0.22, 0.22, 0.52, -0.6]], A: [[0.05, 0.5, 0.2, 1], [0.6, 0.5, 0.2, 1], [0.33, 0.92, 0.6, 0.18], [0.33, 0.45, 0.5, 0.18]], G: [[0, 0.5, 0.2, 1], [0.35, 0.92, 0.6, 0.18], [0.35, 0.08, 0.6, 0.18], [0.62, 0.26, 0.2, 0.45], [0.5, 0.45, 0.35, 0.18]], I: [[0.3, 0.5, 0.2, 1]], L: [[0, 0.5, 0.2, 1], [0.35, 0.08, 0.6, 0.18]], E: [[0, 0.5, 0.2, 1], [0.35, 0.92, 0.6, 0.18], [0.3, 0.5, 0.5, 0.18], [0.35, 0.08, 0.6, 0.18]] };
 FC.lettres = (mot, H, coul, x0, y0, z) => { const o = [], pa = H * 0.78, W = mot.length * pa, c = E(coul, 'carton'); let k = 0; for (const lt of mot) { for (const [x, y, a, b, r] of LET[lt] || []) { const m = nu(M(new T.BoxGeometry(a * pa, b * H, 0.005), c, [x0 - W / 2 + k * pa + x * pa, y0 + (y - 0.5) * H, z])); if (r) m.rotation.z = -r; o.push(m); } k++; } for (const q of [-1, 1]) o.push(nu(M(new T.BoxGeometry(W * 1.06, H * 0.14, 0.005), c, [x0 - pa * 0.1, y0 + q * H * 0.85, z]))); return o; };
 
+/* le tampon « FRAGILE » : lettres pleines, deux filets, deux verres */
+let tamp = null; const tampon = () => { if (tamp || typeof document === 'undefined' || !document.fonts) return tamp; const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 768; c.height = 276; const R1 = '#b5181a'; x.strokeStyle = x.fillStyle = R1; x.lineWidth = 13; x.lineJoin = 'round'; x.strokeRect(12, 12, 744, 252); x.font = '178px "Bangers", "Lilita One", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = x.measureText('FRAGILE').width, k = Math.min(1.15, 545 / w); x.save(); x.translate(384, 146); x.scale(k, 1.05); x.fillText('FRAGILE', 0, 0); x.restore(); for (const q of [62, 706]) { x.beginPath(); x.moveTo(q - 27, 62); x.lineTo(q + 27, 62); x.quadraticCurveTo(q + 26, 132, q + 5, 138); x.lineTo(q + 5, 196); x.lineTo(q + 24, 208); x.lineTo(q - 24, 208); x.lineTo(q - 5, 196); x.lineTo(q - 5, 138); x.quadraticCurveTo(q - 26, 132, q - 27, 62); x.fill(); } x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { x.globalAlpha = 0.9; x.beginPath(); x.arc(hz() * 768, hz() * 276, hz() * hz() * 4.2, 0, 7); x.fill(); } tamp = new T.CanvasTexture(c); tamp.colorSpace = T.NoColorSpace; tamp.anisotropy = 4; return tamp; };
 const carton = (t, f) => {
-  const [l, h, p] = t, o = [], c = '#d39c60', s = 6; o.push(M(G.boite(l * 0.985, h * 0.97, p * 0.985, 0.022, s), E(c, 'carton'), [0, -h * 0.012, 0]));
-  const plat = (L, W, ep) => G.boite(L, ep, W, 0.006, 4);
+  const [l, h, p] = t, o = [], c = '#d39c60', s = 9; o.push(M(G.boite(l * 0.985, h * 0.97, p * 0.985, 0.022, s), E(c, 'carton'), [0, -h * 0.012, 0]));
+  const plat = (L, W, ep) => G.boite(L, ep, W, 0.006, 7);
   // rabats : deux longs qui se rejoignent, entrouverts
   for (const q of [-1, 1]) { const r = g([M(plat(l * 0.99, p * 0.5, 0.018), E('#dba86c', 'carton'), [0, 0, -q * p * 0.245])]); r.position.set(0, h / 2 - 0.006, q * p * 0.49); r.rotation.x = q * (0.05 + 0.05 * hz()); o.push(r); }
   o.push(nu(M(G.boite(l * 0.995, 0.012, p * 0.13, 0.004, 5), E('#ecc98c', 'papier', { brillance: 0.5 }), [0, h / 2 + 0.018, 0])));
@@ -41,7 +43,7 @@ const carton = (t, f) => {
   // imprimés : flèches « haut » et filet
   const fl = [[-0.032, -0.07], [0.032, -0.07], [0.032, 0.01], [0.072, 0.01], [0, 0.085], [-0.072, 0.01], [-0.032, 0.01]]; const e = Math.min(1, h * 1.2);
   for (const [z, r] of [[p * 0.494, 0], [-p * 0.494, PI]]) for (const q of [-1, 1]) o.push(nu(M(G.plaque(fl, 0.006, 0), E('#5d3417', 'carton'), [q * 0.09 * e + l * 0.26 * (r ? -1 : 1), -h * 0.22, z], [0, r, 0], [e, e, 1])));
-  o.push(...FC.lettres('FRAGILE', Math.min(0.13, h * 0.17, l * 0.18), '#a8201c', -l * 0.06, h * 0.12, p * 0.4945));
+  const et = tampon(); if (et) { const L = Math.min(l * 0.86, h * 1.5), H = L * 0.36; o.push(FC.etiquette(et, L, H, [0, h * 0.13, p * 0.4955])); o.push(FC.etiquette(et, Math.min(p * 0.86, h * 1.5), Math.min(p * 0.86, h * 1.5) * 0.36, [l * 0.4955, h * 0.13, 0], PI / 2), FC.etiquette(et, Math.min(p * 0.86, h * 1.5), Math.min(p * 0.86, h * 1.5) * 0.36, [-l * 0.4955, h * 0.13, 0], -PI / 2)); }
   for (const [z, r] of [[p * 0.494, 0]]) o.push(nu(M(G.boite(l * 0.30, 0.012, 0.006, 0.002), E('#5d3417', 'carton'), [l * 0.26, -h * 0.35, z])));
   return g(o);
 };
@@ -58,13 +60,14 @@ D('etagere', (t) => {
   return g(o);
 });
 
-D('coffre', (t) => {
+D('coffre', (t, fi) => {
   const [l, h, p] = t, o = [], hb = h * 0.54, or = E('#f6bf34', 'metal'), orF = E('#d99a22', 'metal'), bo = E('#a3521f', 'bois', { brillance: 0.35 });
   const y0 = -h / 2; for (let i = 0; i < 3; i++) o.push(M(G.boite(l * 0.97, hb / 3 - 0.008, p * 0.95, 0.02), bo, [0, y0 + hb * (i + 0.5) / 3, 0]));
   for (const x of [-0.46, 0.46]) o.push(M(G.boite(0.10, hb * 1.0, p * 1.0, 0.018), or, [x * l, y0 + hb / 2, 0])); o.push(M(G.boite(l * 1.0, 0.075, p * 1.0, 0.018), or, [0, y0 + 0.04, 0]), M(G.boite(l * 1.0, 0.07, p * 1.0, 0.018), or, [0, y0 + hb - 0.035, 0]));
   for (const x of [-0.46, -0.2, 0.2, 0.46]) for (const y of [0.04, hb - 0.035]) o.push(nu(M(G.rivet(0.02), orF, [x * l, y0 + y, p * 0.5], [PI / 2, 0, 0])));
   // trésor (caché sous le couvercle)
-  const tas = []; for (let i = 0; i < 26; i++) { const a = hz() * 6.28, r = Math.sqrt(hz()) * 0.42; tas.push(M(G.cylindre(0.055, 0.016, 12, 0.004), E('#ffd23c', 'metal'), [Math.cos(a) * r * l, y0 + hb - 0.05 + 0.09 * (1 - r * 2) + hz() * 0.03, Math.sin(a) * r * p * 0.9], [hz() * 0.9 - 0.45, 0, hz() * 0.9 - 0.45])); } tas.push(M(G.boule(0.06, 0.05, 0.06, 6), E('#e0245a', 'lisse', { brillance: 1 }), [-0.14, y0 + hb + 0.05, 0.05]), M(G.boule(0.05, 0.045, 0.05, 6), E('#28b7d8', 'lisse', { brillance: 1 }), [0.2, y0 + hb + 0.03, 0.08])); o.push(...tas.map(nu));
+  const tas = []; for (let i = 0; i < (fi && fi.vide ? 9 : 26); i++) { const a = hz() * 6.28, r = fi && fi.vide ? 0.36 + 0.07 * hz() : Math.sqrt(hz()) * 0.42; tas.push(M(G.cylindre(0.055, 0.016, 12, 0.004), E('#ffd23c', 'metal'), [Math.cos(a) * r * l, y0 + hb - 0.05 + 0.09 * (1 - r * 2) + hz() * 0.03, Math.sin(a) * r * p * 0.9], [hz() * 0.9 - 0.45, 0, hz() * 0.9 - 0.45])); } tas.push(M(G.boule(0.06, 0.05, 0.06, 6), E('#e0245a', 'lisse', { brillance: 1 }), [-0.14, y0 + hb + 0.05, 0.05]), M(G.boule(0.05, 0.045, 0.05, 6), E('#28b7d8', 'lisse', { brillance: 1 }), [0.2, y0 + hb + 0.03, 0.08])); o.push(...tas.map(nu));
+  o.push(nu(M(G.boite(l * 0.86, 0.02, p * 0.82, 0.004), E('#5a1624', 'tissu'), [0, y0 + hb * 0.72, 0])));
   // couvercle bombé
   const hc = h - hb, c = [], prof = (r) => { const s = new T.Shape(); s.moveTo(-p / 2 * r, 0); for (let i = 0; i <= 10; i++) { const a = PI - i / 10 * PI; s.lineTo(Math.cos(a) * p / 2 * r, Math.sin(a) * hc * r); } s.closePath(); return s; }; const tr = (geo) => { geo.rotateY(PI / 2); return geo; };
   c.push(M(tr(G.plaque(prof(0.96), l * 0.96, 0.02)), bo, [0, 0, p / 2])); for (const x of [-0.46, 0, 0.46]) c.push(M(tr(G.plaque(prof(1.0), x ? 0.10 : 0.13, 0.016)), or, [x * l, 0, p / 2])); c.push(M(G.boite(l, 0.07, p * 1.0, 0.018), or, [0, 0.03, p / 2]));
@@ -133,7 +136,13 @@ D('nain', (t) => {
   // bonnet qui retombe
   const bonnet = piv('bonnet', [0, 0.232, -0.022], [M(G.tube([[0, 0.0, 0], [0, 0.14, -0.006], [-0.02, 0.28, -0.012], [-0.075, 0.375, 0]], (q) => 0.170 * Math.pow(1 - q, 0.86) + 0.014, 22, 20, { ouvert: true }), rouge), M(G.tore(0.158, 0.032, 10, 28), rouge, [0, 0.0, 0], [PI / 2 + 0.16, 0, 0]), M(G.boule(0.030, 0.03, 0.03, 12), rouge, [-0.088, 0.40, 0])]);
   te.push(bonnet); o.push(piv('tete', [0, 0.02, 0], te));
-  for (const s of [-1, 1]) { const ma = [M(G.tube([[0, 0, 0], [s * 0.075, -0.075, 0.035], [s * 0.035, -0.055, 0.155]], (q) => 0.060 - q * 0.014, 12, 10), bleu), M(G.tore(0.044, 0.018, 8, 14), E('#2f5a96', 'tissu'), [s * 0.034, -0.053, 0.155], [0.1, -0.15 * s, 0]), M(G.boule(0.050, 0.055, 0.045, 14), peau, [s * 0.022, -0.028, 0.195])]; for (let i = 0; i < 3; i++) ma.push(M(G.boule(0.018, 0.028, 0.018, 8), peau, [s * 0.022 + (i - 1) * 0.026, 0.018, 0.205])); o.push(piv('bras' + s, [s * 0.185, -0.075, 0.02], ma)); }
+  const main = (p, dir, up, s, poing) => { const f = new T.Vector3(...dir).normalize(), u = new T.Vector3(...up), x = new T.Vector3().crossVectors(f, u).normalize(), n = new T.Vector3().crossVectors(x, f), at = (a, b, c) => [p[0] + f.x * a + x.x * b + n.x * c, p[1] + f.y * a + x.y * b + n.y * c, p[2] + f.z * a + x.z * b + n.z * c], l = [M(G.boule(0.062, 0.058, 0.056, 14), peau, p)]; for (let i = 0; i < 4; i++) { const b = (i - 1.5) * 0.029; l.push(poing ? M(G.boule(0.021, 0.024, 0.024, 9), peau, at(0.045, b, 0.018)) : M(G.tube([at(0.03, b, 0.0), at(0.075, b * 1.15, 0.006), at(0.112 - Math.abs(i - 1.5) * 0.008, b * 1.25, -0.010)], (k) => 0.0185 - k * 0.004, 7, 8), peau)); } l.push(M(G.tube([at(0.0, -s * 0.045, 0.02), at(0.04, -s * 0.068, 0.03), at(poing ? 0.052 : 0.075, -s * (poing ? 0.03 : 0.062), 0.034)], 0.019, 7, 8), peau)); return l; };
+  const doigt = (a, b) => M(G.tube([a, a.map((v, i) => (v + b[i]) / 2), b], 0.019, 6, 8), peau);
+  const bras = (nom, f) => { const l = []; for (const s of [-1, 1]) { const { c, w, h, d, u, p, plus } = f(s); l.push(M(G.tube([[s * 0.165, -0.065, 0.015], [(s * 0.165 + c[0]) / 2 + s * 0.02, (-0.065 + c[1]) / 2 + 0.018, (0.015 + c[2]) / 2], c, [(c[0] + w[0]) / 2, (c[1] + w[1]) / 2, (c[2] + w[2]) / 2], w], (k) => 0.074 - 0.014 * k, 20, 12), bleu), M(G.boule(0.066, 0.066, 0.066, 14), E('#fff3dc', 'tissu'), w), ...main(h, d, u, s, p)); if (plus) l.push(...plus); } const g0 = piv('bras-' + nom, [0, 0, 0], l); g0.visible = nom === 'hanches'; o.push(g0); };
+  bras('hanches', (s) => ({ c: [s * 0.385, -0.215, -0.02], w: [s * 0.275, -0.285, 0.115], h: [s * 0.235, -0.275, 0.165], d: [-s * 0.7, -0.15, 0.6], u: [0, 1, 0.2], p: 1 }));
+  bras('bouche', (s) => ({ c: [s * 0.285, -0.265, 0.165], w: [s * 0.135, -0.135, 0.262], h: [s * 0.088, -0.075, 0.272], d: [-s * 0.55, 0.85, 0.12], u: [0, 0.1, 1] }));
+  bras('oreilles', (s) => ({ c: [s * 0.425, -0.075, 0.05], w: [s * 0.315, 0.085, 0.055], h: [s * 0.272, 0.118, 0.05], d: [-s, 0.1, 0], u: [0, 1, 0], p: 1, plus: [doigt([s * 0.245, 0.125, 0.05], [s * 0.165, 0.118, 0.03])] }));
+  bras('bravo', (s) => ({ c: [s * 0.330, 0.03, 0.02], w: [s * 0.345, 0.255, 0.045], h: [s * 0.350, 0.325, 0.05], d: [0, 1, 0], u: [0, 0, 1], p: 1 }));
   const r = g(o); r.userData.rOeil = 0.05; r.scale.setScalar(e); return g([r]);
 });
 
@@ -188,7 +197,7 @@ function copier(a) {
 FC.modele = function (type, o) {
   o = o || {}; const f = (FC.types && FC.types[type]) || {}, t = (o.taille || f.taille || [0.5, 0.5, 0.5]).slice(), cle = type + '|' + t.join() + '|' + (o.matiere || '') + '|' + (o.couleur || '');
   let p = proto.get(cle); if (!p) { const fab = FAB[type] || (FC.fabriqueMunition && FC.fabriqueMunition(type)) || FC.repliModele; const it = Object.assign({}, f, o); p = fab(t, it, type) || FC.repliModele(t, it, type); FC.encrer(p); p.traverse((x) => { if (x.userData.trait) x.layers.set(2); if (x.userData.rOeil) p.userData.rOeil = x.userData.rOeil * x.scale.y; }); const b = p.userData.etat.dem; if (!o.demLibre && !f.temoin) b.set(t[0] / 2, t[1] / 2, t[2] / 2); p.userData.gras = 1; if (f.temoin) p.userData.etat.gras = 2.3; nommer(p); proto.set(cle, p); }
-  const r = copier(p); r.userData.type = type; r.userData.taille = t; return r;
+  const r = copier(p); for (const k of ['etatBase', 'flamme', 'meche']) if (p.userData[k] !== undefined) r.userData[k] = p.userData[k]; if (r.userData.etatBase) Object.assign(r.userData.etat, r.userData.etatBase); r.userData.type = type; r.userData.taille = t; return r;
 };
 /* repli : une boîte ou un cylindre de la bonne matière, plutôt que rien */
 const COUL = { bois: ['#b5713a', 'bois'], carton: ['#d39c60', 'carton'], papier: ['#fff0cf', 'papier'], tissu: ['#d85a6a', 'tissu'], verre: ['#9fe2ee', 'lisse'], ceramique: ['#e9f1f4', 'lisse'], metal: ['#8fa3b5', 'metal'], or: ['#f6bf34', 'metal'], pierre: ['#a7a1ad', 'pierre'], platre: ['#efe8dc', 'pierre'], glace: ['#a9e4fa', 'lisse'], neige: ['#f4fbff', 'pierre'], cire: ['#fff3d6', 'lisse'], caoutchouc: ['#e23a3a', 'lisse'], plastique: ['#ffcd14', 'lisse'], eponge: ['#ffd34d', 'pierre'], sable: ['#e8c37a', 'pierre'], poudre: ['#d8302c', 'bois'], savon: ['#f7a8c8', 'lisse'], gelee: ['#7ed321', 'lisse'], mousse: ['#ffffff', 'plume'], gateau: ['#f2c08a', 'pierre'], vivant: ['#f2849a', 'peau'], plume: ['#ffffff', 'plume'], corde: ['#d9b06c', 'tissu'] };

@@ -104,6 +104,7 @@
     if (o.contenu) k += (o.masseContenu || o.masseBase * .5) * o.niveau; k += o.sable * 1.2; k += o.surpoids || 0;
     if (!force && Math.abs(k - o.masse) < .03 * o.masse) return;
     o.masse = k; var n = o.hc.length, dernier = o.forme === 'bac' ? n - 1 : n; for (var i = 0; i < dernier; i++) { var c = this.w.getCollider(o.hc[i]); if (c) c.setMass(k * this._part(o, i, dernier)); }
+    var co = this.corps.get(o.num); if (co) co.recomputeMassPropertiesFromColliders(); // setMass seul ne change pas la masse du corps
   };
   P._part = function (o, i, n) { if (n === 1) return 1; if (o.forme === 'bac') return i === 0 ? .5 : .5 / (n - 1); if (o.parts) { var s = 0, k; for (k = 0; k < o.parts.length; k++) s += o.parts[k].t[0] * o.parts[k].t[1] * o.parts[k].t[2]; var p = o.parts[i].t; return p[0] * p[1] * p[2] / s; } return 1 / n; };
 

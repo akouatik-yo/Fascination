@@ -7,23 +7,23 @@ FC.niveaux.push({
     { id: 'fleau', type: 'fleau', x: .152, y: 2.656, z: 0, rz: 14 },
     { id: 'gauche', type: 'plateau-oie', x: -2.017, y: 1.05, z: 0 },
     { id: 'droite', type: 'plateau-poids', x: 2.64, y: 2.08, z: 0 },
-    { id: 'glacon', type: 'glacon-16', x: -2.017, y: 1.19, z: .45 },
-    { id: 'eponge', type: 'eponge-seche', x: 2.64, y: 2.15, z: .1 }
+    { id: 'glacon', type: 'glacon-16', x: -2.5, y: 1.19, z: 0 },
+    { id: 'eponge', type: 'eponge-seche', x: 2.64, y: 2.15, z: 0 }
   ],
   liens: [
     { id: 'pivot', type: 'charniere', a: 'fleau', pa: [0, .42, 0], axe: 'z', min: -28, max: 0, frein: 90 },
     { id: 'anseG', type: 'charniere', a: 'gauche', b: 'fleau', pa: [0, 1.0618, 0], axe: 'z', frein: 260 },
     { id: 'anseD', type: 'charniere', a: 'droite', b: 'fleau', pa: [0, 3.2, 0], axe: 'z', frein: 260 }
   ],
-  buts: [{ type: 'etat', objet: 'fleau', champ: 'ecart', max: 5, tenir: 2, texte: 'Mets le fléau à l’horizontale' }],
+  buts: [{ type: 'etat', objet: 'fleau', champ: 'ecart', max: 6, tenir: 1.6, texte: 'Mets le fléau à l’horizontale' }],
   temoins: ['canard', 'nain', 'vautour'],
-  etoiles: [{ tirs: 2, texte: 'En deux tirs' }, { sansTomber: ['glacon'], texte: 'Le glaçon n’a touché personne' }],
+  etoiles: [{ tirs: 2, texte: 'En deux tirs' }, { enHaut: ['glacon', .9], texte: 'Le glaçon n’est tombé sur personne' }],
   evident: ['droite', 'eponge'],
-  blagues: ['L’oie d’or est tombée. C’était du chocolat.', 'L’aiguille ricane.'],
+  blagues: ['L’aiguille ricane.', 'Le marchand te vend le reste au poids.'],
   bravo: 'Le marchand recompte. Trois fois.',
   solutions: [
-    { nom: 'Alléger', tirs: [{ munition: 'braise', plateau: -12, inclinaison: 64, puissance: .28 }, { munition: 'enclume', plateau: 12, inclinaison: 64.5, puissance: .28 }] },
-    { nom: 'L’éponge menteuse', tirs: [{ munition: 'eau', plateau: 11.5, inclinaison: 64.5, puissance: .28 }, { munition: 'enclume', plateau: 12, inclinaison: 64.5, puissance: .28 }] },
-    { nom: 'Le croche-pied', tirs: [{ munition: 'enclume', plateau: -10.4, inclinaison: 14, puissance: .6 }, { munition: 'enclume', plateau: 12, inclinaison: 64.5, puissance: .28 }] }
+    { nom: 'Alléger', tirs: [{ munition: 'braise', plateau: -13, inclinaison: 67.6, puissance: .264 }, { munition: 'enclume', plateau: 13.4, inclinaison: 63.8, puissance: .28 }] },
+    { nom: 'L’éponge menteuse', tirs: [{ munition: 'eau', plateau: 14.5, inclinaison: 66.5, puissance: .28 }, { munition: 'enclume', plateau: 13.4, inclinaison: 63.8, puissance: .28 }] },
+    { nom: 'Le croche-pied', tirs: [{ munition: 'enclume', plateau: -13.3, inclinaison: 13, puissance: .55 }, { munition: 'enclume', plateau: 13.6, inclinaison: 62.8, puissance: .258 }] }
   ]
 });

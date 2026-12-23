@@ -1,0 +1,29 @@
+/* Voyages · la carte d'autorisation et le témoin. Un module peut changer les couleurs : --au-fond, --au-bord, --au-texte, --au-accent. */
+.au-voile { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: rgba(8, 5, 3, .72); touch-action: auto; animation: au-vient .22s ease-out; }
+.au-carte { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: start; width: min(600px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; padding: 20px 24px; border-radius: 22px; background: var(--au-fond, linear-gradient(160deg, #3a2214, #1d0f07)); border: 1px solid var(--au-bord, #c99a4b); box-shadow: 0 24px 70px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 228, 170, .18); color: var(--au-texte, #f6e7c8); font: 16px/1.4 Georgia, 'Noto Serif', serif; }
+.au-icone { width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid var(--au-bord, #c99a4b); background: rgba(255, 210, 140, .1); color: var(--au-accent, #ffd27a); }
+.au-icone svg { width: 34px; height: 34px; }
+.au-titre { margin: 2px 0 6px; font-size: 21px; font-weight: 600; }
+.au-raison { margin: 0 0 8px; font-size: 17px; }
+.au-promesse { margin: 0 0 4px; font-size: 13.5px; opacity: .78; }
+.au-sans { margin: 0; font-size: 13.5px; font-style: italic; opacity: .78; }
+.au-choix { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+.au-b { min-height: 48px; min-width: 120px; padding: 0 22px; border-radius: 24px; border: 1px solid var(--au-bord, #c99a4b); background: transparent; color: var(--au-texte, #f6e7c8); font: 16px Georgia, 'Noto Serif', serif; cursor: pointer; }
+.au-b.au-oui { background: var(--au-accent, #d9a94f); border-color: var(--au-accent, #d9a94f); color: #2a1408; font-weight: 600; }
+.au-b:active { filter: brightness(1.2); }
+.au-temoins { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 2147482000; display: flex; gap: 8px; }
+.au-temoin { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255, 140, 110, .75); background: rgba(24, 12, 8, .86); color: #ffe9dc; font: 13px Georgia, 'Noto Serif', serif; cursor: pointer; white-space: nowrap; }
+.au-temoin i { width: 9px; height: 9px; border-radius: 50%; background: #ff6a4d; box-shadow: 0 0 8px #ff6a4d; }
+.au-temoin svg { width: 18px; height: 18px; }
+.au-temoin small { font-size: 11px; opacity: .7; }
+@keyframes au-vient { from { opacity: 0; } }
+@media (max-height: 430px) {
+  .au-voile { padding: 12px 24px; }
+  .au-carte { padding: 14px 20px; font-size: 14px; }
+  .au-titre { font-size: 18px; margin-bottom: 4px; }
+  .au-raison { font-size: 15px; margin-bottom: 6px; }
+  .au-icone { width: 50px; height: 50px; }
+  .au-icone svg { width: 28px; height: 28px; }
+  .au-choix { margin-top: 4px; }
+  .au-b { min-height: 44px; }
+}

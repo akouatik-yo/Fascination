@@ -66,12 +66,14 @@
     return images[nom];
   };
 
-  /* ── longs calculs sans gel : par tranches après chaque image, ou dans un travailleur ── */
-  N.parTranches = (gen, part) => new Promise((ok, non) => {
-    const canal = new MessageChannel(); let avant = 0, moy = 16;
-    const suite = () => { let vu = false; const f = (t) => { if (vu) return; vu = true; if (avant && t > avant) moy += (Math.min(50, t - avant) - moy) * 0.2; avant = t; canal.port2.postMessage(0); }; requestAnimationFrame(f); setTimeout(() => f(performance.now()), 120); };
+  /* ── longs calculs sans gel : par tranches, ou dans un travailleur ──
+     N.presse vrai : quelqu'un attend ; des tranches de 22 ms se suivent, l'image passe entre deux. Sinon, 6 ms après chaque image, au calme seulement (N.calme). */
+  N.presse = true; N.calme = () => true;
+  N.parTranches = (gen) => new Promise((ok, non) => {
+    const canal = new MessageChannel();
+    const suite = () => { if (N.presse) { canal.port2.postMessage(0); return; } let vu = false; const f = () => { if (vu) return; if (!N.presse && !N.calme()) { setTimeout(f, 150); return; } vu = true; canal.port2.postMessage(0); }; requestAnimationFrame(f); setTimeout(f, 120); };
     canal.port1.onmessage = () => {
-      const fin = performance.now() + (document.hidden ? 40 : Math.max(6, Math.min(22, moy * (part || 0.6))));
+      const fin = performance.now() + (document.hidden ? 40 : N.presse ? 22 : 6);
       try { let s; do s = gen.next(); while (!s.done && performance.now() < fin); if (s.done) { canal.port1.close(); ok(s.value); } else suite(); } catch (e) { canal.port1.close(); non(e); }
     };
     canal.port2.postMessage(0);
@@ -130,7 +132,8 @@
   }
   /* t = { gl, lancer(), verifier() } : pour un banc qui compile lui-même */
   N.compilerPlusTard = (t) => { file.push(t); compilerFile(); };
-  N.compiles = async () => { while (enCours || file.length || (window.VGL && window.VGL.enTravail())) await new Promise((ok) => setTimeout(ok, 16)); };
+  N.enTravail = () => !!(enCours || file.length || (window.VGL && window.VGL.enTravail()));
+  N.compiles = async () => { while (N.enTravail()) await new Promise((ok) => setTimeout(ok, 16)); };
   /* C = VGL.creer(…) : C.programme rend aussitôt un programme qui se lira à son premier emploi */
   N.differer = function (C) {
     if (!C || !window.VGL.preparer || C.differe) return C; C.differe = true; const vrai = C.programme;

@@ -263,3 +263,5 @@ Conséquence : la sphère, l'iris et le cabinet n'ont plus ni tracé 2D ni envoi
 Ouverture et scènes sans gel (23/12, `nimbus-ciel.js`) : cartes de bruit, d'air et de volumes calculées par deux travailleurs (`Cartes`) ; les deux gros nuanceurs ont des variantes (`PARTS`) qui ne gardent que ce que la scène demande.
 Un changement de scène attend ses programmes et ses cartes sous le voile de brume `#attente` ; l'ancienne scène reste dessinée jusque-là.
 Une fonction ajoutée au nuanceur du ciel ou des nuages, si elle ne sert qu'à une scène, se déclare dans `PARTS`.
+
+Concerts du ciel (23/12) : traits et méduses sont dessinés par le GPU (`LUM.trait`, `LUM.image` : texture envoyée une fois) ; le calque d'émission 2D ne sert plus qu'au phare, aux lucioles et aux vieux prismes. Planètes et axes de la Lune : repris toutes les 3 s du ciel.

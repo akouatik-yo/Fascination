@@ -173,6 +173,21 @@
     .ctl{min-width:44vw}
     #hint{bottom:auto;top:calc(86px + env(safe-area-inset-top,0px))}
   }
+  /* téléphone couché : les commandes passent sur le côté droit (replié : une colonne étroite ; ouvert : un tiers de l'écran), la coupelle prend toute la hauteur */
+  @media (max-height:480px) and (orientation:landscape){
+    #panel{left:auto;transform:none;right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + var(--safe-b));
+      width:clamp(264px,33vw,340px);max-height:calc(100vh - 68px - var(--safe-b));padding:8px 10px}
+    body.ui-hidden #panel{transform:translateY(12px)}
+    body.panel-ferme #panel{width:108px;padding:6px}
+    #panelHead{justify-content:center;gap:4px}
+    #modeBar button{padding:8px 11px;font-size:12.5px}
+    #tabs{gap:2px}
+    #tabs button{padding:8px 7px;font-size:12.5px}
+    body.panel-ferme #panelHead,body.panel-ferme #modeBar,body.panel-ferme #tabs{flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+    body.panel-ferme #modeBar{border-radius:16px}
+    .ctl{min-width:100%;max-width:none}
+    #hint{bottom:calc(14px + var(--safe-b));max-width:56vw}
+  }
 </style>
 </head>
 <body data-mode="table">
@@ -1800,7 +1815,8 @@ function cadrerCamera(){
   const asp=innerWidth/Math.max(innerHeight,1);
   if(asp<0.8){ cam.pol=0.56; cam.dist=lerp(5.7,4.0,clamp((asp-0.45)/0.35,0,1)); cam.ty=-0.16;
     cam.dist=Math.max(cam.dist, 1.27/(0.3764*asp)); }                 // la coupelle entière tient dans la largeur
-  else { cam.pol=0.88; cam.dist=3.35; cam.ty=0.02; }
+  else { cam.pol=0.88; cam.dist=3.35; cam.ty=0.02;
+    if(innerHeight<=480){ cam.dist=3.6; cam.ty=-0.04; } }          // téléphone couché : la coupelle entière, sous le titre
 }
 function resize(){
   cadrerCamera();

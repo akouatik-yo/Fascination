@@ -61,3 +61,10 @@ body{font:15px/1.45 var(--il-sans)}
 .il-sp-legende.visible{opacity:1}
 .il-sp-legende b{display:block;font:700 23px/1.2 var(--il-serif);color:#fff6ea;text-wrap:balance}
 .il-sp-legende span{display:block;margin-top:5px;font:14.5px/1.35 var(--il-sans);color:#ffdcb4;text-wrap:balance}
+
+/* un autre monde se prépare : trois souffles de vapeur au-dessus de son onglet */
+.il-souffle { position: fixed; z-index: 30; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.il-souffle.la { opacity: 1; }
+.il-souffle i { position: absolute; left: -9px; top: -20px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 230, .85), rgba(255, 214, 170, .3) 55%, transparent 72%); opacity: 0; }
+.il-souffle.la i { animation: il-souffle 2.1s ease-out infinite; } .il-souffle i:nth-child(2) { animation-delay: .7s; } .il-souffle i:nth-child(3) { animation-delay: 1.4s; }
+@keyframes il-souffle { from { transform: translate(0, 6px) scale(.4); opacity: 0; } 25% { opacity: .95; } to { transform: translate(7px, -40px) scale(1.7); opacity: 0; } }

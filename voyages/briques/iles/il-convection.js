@@ -296,6 +296,22 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
       const m = v.map((x) => Math.ceil(Math.max(1e-3, x) * 32) / 32), haut = (x) => x * 128 / 127, e = { n, nz, faces: true, T: ranger(q, 3, 0, 1.2), vx: ranger(fa, 0, -m[0], haut(m[0])), vz: ranger(fa, 1, -m[1], haut(m[1])), vy: ranger(fa, 2, -m[2], haut(m[2])), temps: S.temps, tour: S.tour, moyenne: S.moyenne, loi: Object.assign({}, S.loi), sources: S.sources.map((s) => s.slice()), etoiles: lireEtoiles(), voile: S.voile };
       installer(e); S.dernier = e; return e;
     };
+    /* la même sauvegarde sans faire attendre la carte (relevé dans un tampon, lu quand la clôture est passée) : la mer ne s'arrête pas pour elle */
+    let releve = null;
+    S.etatBientot = function () {
+      if (releve) return releve; const t = [Q.lire, Fa.lire], o = W * Ht * 16, b = gl.createBuffer(), copie = { temps: S.temps, tour: S.tour, moyenne: S.moyenne, loi: Object.assign({}, S.loi), sources: S.sources.map((s) => s.slice()), etoiles: S.etoiles.map((x) => Object.assign({}, x)), voile: S.voile };
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, o * 2, gl.STREAM_READ);
+      t.forEach((x, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.readPixels(0, 0, W, Ht, gl.RGBA, gl.FLOAT, i * o); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      const cloture = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(), pause = (ms) => new Promise((ok) => setTimeout(ok, ms)); gl.flush();
+      releve = (async () => {
+        for (;;) { await pause(20); if (gl.isContextLost() || performance.now() - t0 > 6000) return null; if (gl.getSyncParameter(cloture, gl.SYNC_STATUS) === gl.SIGNALED) break; }
+        const lireUn = (i) => { const d = new Float32Array(W * Ht * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, i * o, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); return d; };
+        const q = lireUn(0); await pause(8); const fa = lireUn(1); await pause(8); const v = [0, 0, 0]; for (let i = 0; i < fa.length; i += 4) for (let c = 0; c < 3; c++) { const x = Math.abs(fa[i + c]); if (!(x < 1e6)) return null; if (x > v[c]) v[c] = x; }
+        const m = v.map((x) => Math.ceil(Math.max(1e-3, x) * 32) / 32), haut = (x) => x * 128 / 127, r = {}; for (const [nom, d, c, a, z] of [['T', q, 3, 0, 1.2], ['vx', fa, 0, -m[0], haut(m[0])], ['vz', fa, 1, -m[1], haut(m[1])], ['vy', fa, 2, -m[2], haut(m[2])]]) { await pause(8); r[nom] = ranger(d, c, a, z); }
+        return Object.assign({ n, nz, faces: true }, r, copie);
+      })().catch((x) => { console.warn(x); return null; }).then((e) => { releve = null; if (!gl.isContextLost()) { gl.deleteSync(cloture); gl.deleteBuffer(b); } return e; });
+      return releve;
+    };
     function lireEtoiles() { const d = C.lire(F); return S.etoiles.map((e, i) => ({ x: d[i * 4], z: d[i * 4 + 1], a: d[i * 4 + 2] })); }
     S.restaurer = function (e) {
       if (e.loi) Object.assign(S.loi, e.loi); if (e.sources) S.sources = e.sources.map((s) => s.slice()); if (e.voile != null) S.voile = e.voile; if (e.moyenne != null) S.moyenne = e.moyenne;

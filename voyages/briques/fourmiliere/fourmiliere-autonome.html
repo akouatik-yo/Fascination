@@ -244,6 +244,42 @@ small:not(#_){font-size:12px}
 #fo-regie :is(button,select):not(#_){min-height:40px}
 #fo-regie input[type=range]:not(#_){height:40px}
 
+/* ---- téléphone couché : la scène d'abord ; panneaux sur le côté gauche (la languette de retour est à droite) ---- */
+@media (orientation:landscape) and (max-height:480px){
+  #fo-medaillon{left:max(10px,env(safe-area-inset-left));top:6px;padding:2px 12px 2px 3px;gap:8px}
+  #fo-medaillon small,#fo-medaillon i{display:none}
+  #fo-medaillon .fo-vignette{width:36px;height:36px}
+  #fo-medaillon b{font-size:15px}
+  #fo-horloge{top:54px;left:max(14px,env(safe-area-inset-left))}
+  #fo-haut{top:6px}
+  #fo-tiroir{left:max(8px,env(safe-area-inset-left));transform:none;width:min(300px,33vw);top:74px;bottom:auto;max-height:calc(100% - 74px - var(--bas) - 4px);padding:8px}
+  #fo-tiroir .rang{gap:5px}
+  #fo-tiroir .rang+.rang{margin-top:5px}
+  #fo-tiroir button:not(#_){padding:4px 10px}
+  #fo-ui.tiroir-ouvert #fo-dock{left:calc(50% + min(150px,16.5vw))}
+  #fo-ui.replie #fo-tiroir{display:none}
+  #fo-ui.replie.tiroir-ouvert #fo-dock{left:50%}
+  #fo-legende,#fo-ui.tiroir-ouvert #fo-legende{bottom:calc(var(--bas) + 54px)}
+  #fo-ui.tiroir-ouvert:not(.replie) #fo-legende{left:calc(50% + min(150px,16.5vw));max-width:min(560px,60vw)}
+  #fo-fourmi{left:max(8px,env(safe-area-inset-left));top:74px;transform:none;width:min(300px,33vw);max-height:calc(100% - 80px);overflow:auto}
+
+  #fo-accueil{padding:6px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left))}
+  #fo-accueil .tete{margin-bottom:6px;align-items:center}
+  #fo-accueil .tete>div{display:flex;align-items:center;gap:16px;min-width:0}
+  #fo-accueil .sous{display:none}
+  #fo-accueil h1{font-size:26px;margin:0;white-space:nowrap}
+  #fo-accueil .intro{margin:0;font-size:12.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #fo-accueil .actions{margin-bottom:3px;padding:3px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #fo-accueil .actions button{flex:none;padding:6px 14px}
+  #fo-accueil h2{margin:8px auto 6px;font-size:16px}
+  #fo-accueil .groupe-intro{display:none}
+  .fo-cartes{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px}
+  .fo-cartes button{flex:0 0 172px}
+  .fo-cartes span.vig{aspect-ratio:16/9;margin:0}
+  .fo-cartes b{font-size:15px;margin-top:6px}
+  .fo-cartes span{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+}
+
 </style>
 </head>
 <body>
@@ -1598,6 +1634,13 @@ small:not(#_){font-size:12px}
   // Réponse impulsionnelle calculée : bruit décorrélé par canal, décroissance de 60 dB sur `duree`, aigus qui
   // s'éteignent plus vite que les graves (filtre passe-bas qui se referme), premières réflexions.
   function reponse(ctx, id) {
+    const entiere = reponseEntiere(ctx, id), n = Math.round(DUREE_MODESTE * ctx.sampleRate);
+    if (!MODESTE || typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext) || entiere.length <= n) return entiere;
+    const court = ctx.createBuffer(2, n, ctx.sampleRate), m = n * 0.55;      // le début est gardé tel quel, la fin s'éteint en douceur
+    for (let c = 0; c < 2; c++) { const s = entiere.getChannelData(c), d = court.getChannelData(c); for (let i = 0; i < n; i++) d[i] = s[i] * (i < m ? 1 : Math.pow(Math.cos((i - m) / (n - m) * Math.PI / 2), 2)); }
+    return court;
+  }
+  function reponseEntiere(ctx, id) {
     const S = SALLES.find((x) => x.id === id) || SALLES[1];
     const fe = ctx.sampleRate, pre = Math.floor(fe * (S.predelai || 0)), n = Math.floor(fe * S.duree) + pre, buf = ctx.createBuffer(2, n, fe);
     for (let c = 0; c < 2; c++) {
@@ -1673,34 +1716,92 @@ small:not(#_){font-size:12px}
     return c;
   }
 
+  // un appareil modeste : téléphone, tablette, ou peu de mémoire. La réverbération y est raccourcie (son coût suit sa durée).
+  const MODESTE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.deviceMemory || 8) <= 4);
+  const DUREE_MODESTE = 1.1;
+
+  // ───── la garde d'un contexte : reprise s'il s'arrête sans qu'on l'ait demandé, compte des sources, débranchement, allègement ─────
+  const gardes = new WeakMap();
+  function garder(ctx, voixMax) {
+    if (gardes.has(ctx)) return gardes.get(ctx);
+    const G = { vives: 0, pic: 0, retenues: 0, retards: 0, retardMs: 0, reprises: 0, allegements: 0, alleger: [], journal: [] }; gardes.set(ctx, G);
+    if (typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext)) return G;      // rendu hors ligne : rien à garder
+    const max = voixMax == null ? (MODESTE ? 32 : 72) : voixMax, noter = (q) => { G.journal.push([Math.round(performance.now()), q]); if (G.journal.length > 40) G.journal.shift(); };
+    // le module qui suspend son contexte (muet) le veut : on ne le relance pas ; close : on ne garde plus rien
+    let voulu = false, partie = ctx.state === 'running', essai = 0, minuterie = 0;
+    const proto = AudioContext.prototype;
+    ctx.suspend = function () { voulu = true; return proto.suspend.call(ctx); };
+    ctx.resume = function () { voulu = false; return proto.resume.call(ctx); };
+    const relancer = () => { minuterie = 0; if (voulu || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return; proto.resume.call(ctx).catch(() => {}); if (essai++ < 30) minuterie = setTimeout(relancer, Math.min(4000, 400 * essai)); };
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'running') { if (partie && essai) { G.reprises++; noter('son reparti'); } partie = true; essai = 0; } else if (partie && !voulu && ctx.state !== 'closed') { noter('son arrêté (' + ctx.state + ')'); if (!minuterie) minuterie = setTimeout(relancer, 120); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && partie) { essai = 0; if (!minuterie) relancer(); } });
+    addEventListener('pointerdown', () => { if (partie && ctx.state !== 'running') { essai = 0; relancer(); } }, true);
+    // les bruits brefs en trop sont tus (joués vides : leur fin est annoncée comme d'habitude) ; les nappes continues ne comptent pas
+    const compter = (src) => { G.vives++; if (G.vives > G.pic) G.pic = G.vives; src.__compte = true; };
+    const suivre = (src) => { src.addEventListener('ended', () => { if (src.__compte) G.vives--; try { src.disconnect(); } catch (e) { /* déjà débranché */ } }); return src; };
+    if (max > 0) {
+      ctx.createBufferSource = function () {
+        const src = suivre(proto.createBufferSource.call(ctx)), start = src.start;
+        src.start = function (t, a, d) {
+          if (!src.loop && src.buffer && src.buffer.duration < 12) { if (G.vives >= max) { G.retenues++; start.call(src, 0); src.stop(0); src.stop = () => {}; return undefined; } compter(src); }
+          return start.apply(src, arguments);
+        };
+        return src;
+      };
+      ctx.createOscillator = function () {
+        const src = suivre(proto.createOscillator.call(ctx)), stop = src.stop, ne = performance.now();
+        src.stop = function (t) {
+          if (!src.__compte && t - ctx.currentTime < 12 && performance.now() - ne < 30) { if (G.vives >= max) { G.retenues++; src.stop = () => {}; return stop.call(src, 0); } compter(src); }
+          return stop.apply(src, arguments);
+        };
+        return src;
+      };
+    }
+    // retards : le compteur du navigateur. Plus de 15 ms de trous en deux secondes : on retire le plus cher (réverbération, puis égaliseur)
+    let vu = null, ct = -1, fige = 0;
+    const tic = setInterval(() => {
+      if (ctx.state === 'closed') { clearInterval(tic); return; } if (ctx.state !== 'running' || document.hidden) { vu = null; ct = -1; fige = 0; publier(); return; }
+      if (ctx.currentTime === ct) { if (++fige === 2) { noter('son figé'); proto.suspend.call(ctx).then(() => proto.resume.call(ctx)).then(() => { G.reprises++; }, () => {}); } } else fige = 0; ct = ctx.currentTime;
+      const q = ctx.playbackStats, r = q && q.underrunDuration != null ? q.underrunDuration : null;
+      if (r != null) { if (vu != null && r > vu + 0.0005) { G.retards++; G.retardMs += Math.round((r - vu) * 1000); if (r - vu > 0.015 && G.alleger.length) { G.allegements++; noter('allégé : ' + Math.round((r - vu) * 1000) + ' ms de retard'); G.alleger.shift()(); } } vu = r; }
+      publier();
+    }, 2000);
+    const publier = () => { if (window.MOTEUR_SON && window.VOYAGES_SON_MESURES) return; window.VOYAGES_SON_MESURES = { etat: ctx.state, voix: G.vives, voixPic: G.pic, voixMax: max, refusees: G.retenues, retards: G.retards, retardMs: G.retardMs, reprises: G.reprises, allegements: G.allegements, latenceMs: Math.round(1000 * Math.max(ctx.outputLatency || 0, ctx.baseLatency || 0)), taux: ctx.sampleRate, compteur: ctx.playbackStats ? 'navigateur' : 'aucun', journal: G.journal.slice() }; };
+    return G;
+  }
+
   function creer(ctx, options) {
-    const o = options || {};
+    const o = options || {}, garde = garder(ctx, o.voixMax);
     const gain = (v) => { const g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; };
     const entree = gain(1), pre = gain(1);
-    const basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95;
-    entree.connect(pre).connect(basses);
-    let dernier = basses;
-    const eq = BANDES.map((f, i) => {
-      const b = ctx.createBiquadFilter();
-      b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking';
-      b.frequency.value = f; b.Q.value = 1.36;
-      dernier.connect(b); dernier = b;
-      return b;
-    });
-    // largeur : matrice gauche/droite (g→g, d→g, g→d, d→d)
-    const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2);
-    dernier.channelCountMode = 'explicit'; dernier.channelCount = 2; dernier.connect(separe);
-    const matrice = [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; });
+    // les étages facultatifs (basses, égaliseur, largeur, écho, réverbération) ne sont construits que si un réglage les demande :
+    // au repos ils ne changeaient rien au son, mais coûtaient sans arrêt près de deux fois le reste de la chaîne
     const bus = gain(1);
-    fusion.connect(bus);
-    // écho : retard réinjecté, adouci à chaque passage
-    const retard = ctx.createDelay(2), reinjection = gain(0.32), douceur = ctx.createBiquadFilter(), echo = gain(0);
-    douceur.type = 'lowpass'; douceur.frequency.value = 3800;
-    fusion.connect(retard); retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
-    // réverbération
-    const reverb = ctx.createConvolver(), espace = gain(0);
-    let salle = null;
-    fusion.connect(reverb).connect(espace).connect(bus);
+    let basses = null, eq = null, matrice = null, retard = null, echo = null, reverb = null, espace = null, salle = null, sansEspace = false, sansCouleur = false;
+    entree.connect(pre); pre.connect(bus);
+    function relier() {      // pre → (couleur) → (largeur) → bus, avec écho et réverbération en dérivation
+      pre.disconnect(); let n = pre;
+      if (basses && !sansCouleur) { n.connect(basses); basses.disconnect(); let d = basses; for (const b of eq) { d.disconnect(); d.connect(b); d = b; } d.disconnect(); n = d; }
+      if (matrice && !sansCouleur) { n.connect(matrice.separe); n = matrice.fusion; n.disconnect(); }
+      n.connect(bus);
+      if (echo && !sansEspace) n.connect(retard);
+      if (reverb && !sansEspace) n.connect(reverb);
+    }
+    function faireCouleur() {
+      basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95; basses.gain.value = 0;
+      eq = BANDES.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.36; b.gain.value = 0; return b; });
+    }
+    function faireLargeur() {      // matrice gauche/droite (g→g, d→g, g→d, d→d)
+      const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2), adapte = gain(1); adapte.channelCountMode = 'explicit'; adapte.channelCount = 2; adapte.connect(separe);
+      matrice = { separe: adapte, fusion, g: [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; }) };
+    }
+    function faireEcho() {      // retard réinjecté, adouci à chaque passage
+      retard = ctx.createDelay(2); echo = gain(0); const reinjection = gain(0.32), douceur = ctx.createBiquadFilter(); douceur.type = 'lowpass'; douceur.frequency.value = 3800;
+      retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
+    }
+    function faireEspace() { reverb = ctx.createConvolver(); espace = gain(0); reverb.connect(espace).connect(bus); }
+    garde.alleger.push(() => { sansEspace = true; relier(); }, () => { sansCouleur = true; relier(); });
     // dynamique
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = 0; comp.ratio.value = 3; comp.knee.value = 6; comp.attack.value = 0.01; comp.release.value = 0.2;
@@ -1718,13 +1819,17 @@ small:not(#_){font-size:12px}
       const lisse = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.028);
       // réserve : on retire la moitié de la plus forte remontée d'égaliseur pour ne pas saturer
       lisse(pre.gain, Math.pow(10, (R.pre + (R.ajustement || 0) - 0.5 * Math.max(0, R.basses, ...R.eq)) / 20));
-      lisse(basses.gain, R.basses);
-      eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0));
-      const L = clamp(R.largeur, 0, 200) / 100;
-      matrice.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
-      lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
-      lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
-      lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
+      let neuf = false; const L = clamp(R.largeur, 0, 200) / 100;
+      if (!basses && (R.basses || R.eq.some((v) => v))) { faireCouleur(); neuf = true; }
+      if (!matrice && L !== 1) { faireLargeur(); neuf = true; }
+      if (!echo && R.echo > 0) { faireEcho(); neuf = true; }
+      if (!reverb && R.espace > 0) { faireEspace(); neuf = true; }
+      if (neuf) relier();
+      if (basses) { lisse(basses.gain, R.basses); eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0)); }
+      if (matrice) matrice.g.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
+      if (echo) lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
+      if (echo) lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
+      if (espace) lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
       if (R.salle !== salle && R.espace > 0) { salle = R.salle; reverb.buffer = reponse(ctx, salle); }
       const c = clamp(R.compresseur, 0, 100);
       lisse(comp.threshold, -c * 0.3);
@@ -1743,11 +1848,11 @@ small:not(#_){font-size:12px}
         return aj;
       },
       detruire() { try { entree.disconnect(); plafond.disconnect(); } catch (e) { /* déjà débranché */ } },
-      noeuds: { pre, basses, eq, comp, lim, plafond, reverb },
+      noeuds: { pre, comp, lim, plafond }, garde,
     };
   }
 
-  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo };
+  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo, garder, MODESTE };
   if (typeof window !== 'undefined') window.SORTIE_AUDIO = SORTIE_AUDIO;
 })();
 
@@ -1940,7 +2045,7 @@ const IMAGES_FO = {
    One Euro (Casiez, Roussel, Vogel 2012 ; réécrit), anneau borné, grille de phéromones à tuiles actives,
    émetteur d'évènements, lecture des images.
    Licences : mulberry32 (bryc, domaine public) ; One Euro Filter (BSD-3-Clause, Inria) réécrit. */
-(function (FOU) {
+(function fabrique(FOU) {
   'use strict';
 
   const TAU = Math.PI * 2;
@@ -2112,6 +2217,7 @@ const IMAGES_FO = {
     TAU, clamp, lerp, lisse, angleDiff, mulberry32, hash2, bruit2, fbm2, OneEuro, Anneau, Grille, TUILE,
     Emetteur, images, srcValide, chargerImage, hex
   };
+  (FOU.fabriques || (FOU.fabriques = {})).outils = fabrique;
 })(window.FOU = window.FOU || {});
 
 </script>
@@ -2121,7 +2227,7 @@ const IMAGES_FO = {
    Les textes pédagogiques sont dans fo-fiches.js (coquille). Ordres de grandeur : AntWiki, Hölldobler et Wilson
    (The Ants, 1990), Seifert (The Ants of Central and North Europe, 2018).
    Dépend de : fo-outils.js. */
-(function (FOU) {
+(function fabrique(FOU) {
   'use strict';
 
   // forme : famille de silhouette pour fo-sprites.js
@@ -2286,6 +2392,7 @@ const IMAGES_FO = {
   FOU.VISITEURS = VISITEURS;
   FOU.ROLES = ROLES;
   FOU.ETATS = ETATS;
+  (FOU.fabriques || (FOU.fabriques = {})).especes = fabrique;
 })(window.FOU = window.FOU || {});
 
 </script>
@@ -2422,7 +2529,7 @@ void main(){ vec2 p = gl_VertexID==0 ? vec2(-1.0,-1.0) : (gl_VertexID==1 ? vec2(
        cuticule, ombre propre, contre-jour sur les soies.
    8 phases de marche par vue. Repère local : tête vers +x, unités du dessin d'origine (corps ≈ 20 unités).
    Dépend de : fo-outils.js, fo-especes.js. */
-(function (FOU) {
+(function fabrique(FOU) {
   'use strict';
   const { TAU, lerp, clamp, hex } = FOU.outils;
 
@@ -2725,7 +2832,7 @@ void main(){ vec2 p = gl_VertexID==0 ? vec2(-1.0,-1.0) : (gl_VertexID==1 ? vec2(
   // Rend { albedo: canvas, normales: Uint8Array RGBA (nx, ny, hauteur, masque), w, h, F,
   //        morphes: { id: { m, dessus: [uv x8], profil: [uv x8], vol: [uv x8], S, cx, cy, Sp, cxp, cyp } } }
   // uv = [u0, v0, du, dv] sur la zone utile d'une image ; S = côté de cette zone en unités du dessin.
-  function cuire(liste, F) {
+  function cuire(liste, F, toile) {      // toile(w, h) : un OffscreenCanvas dans le travailleur
     F = F || 128;
     const marge = Math.max(2, Math.round(F * 0.04));
     const morphes = liste.map(o => morphe(o.espece, o.caste || 'ouvriere', o.ailes));
@@ -2734,8 +2841,8 @@ void main(){ vec2 p = gl_VertexID==0 ? vec2(-1.0,-1.0) : (gl_VertexID==1 ? vec2(
     const cols = Math.min(maxCol, Math.ceil(Math.sqrt(nImages)));
     const rows = Math.ceil(nImages / cols);
     const w = cols * F, h = rows * F;
-    const cA = document.createElement('canvas'); cA.width = w; cA.height = h;
-    const cR = document.createElement('canvas'); cR.width = w; cR.height = h;
+    const faire = toile || ((l, ht) => { const c = document.createElement('canvas'); c.width = l; c.height = ht; return c; });
+    const cA = faire(w, h), cR = faire(w, h);
     const gA = cA.getContext('2d', { willReadFrequently: true }), gR = cR.getContext('2d', { willReadFrequently: true });
     gR.fillStyle = '#000'; gR.fillRect(0, 0, w, h);
     gR.globalCompositeOperation = 'lighten';
@@ -2797,6 +2904,7 @@ void main(){ vec2 p = gl_VertexID==0 ? vec2(-1.0,-1.0) : (gl_VertexID==1 ? vec2(
   }
 
   FOU.sprites = { cuire, morphe, PHASES, UNITES_CORPS, visiteurBouchon };
+  (FOU.fabriques || (FOU.fabriques = {})).sprites = fabrique;
 })(window.FOU = window.FOU || {});
 
 </script>
@@ -5016,9 +5124,9 @@ void main(){
     const typeSol = (monde.sc.coupe && monde.sc.coupe.sol) || 'jardin';
     C.typeSol = typeSol;
     if (!C.sols[typeSol]) {
-      const s = { tex: GLU.texture(gl, 0, 0, { source: terreBouchon(typeSol), mip: true, repete: false }), aspect: 1.5 };
-      C.sols[typeSol] = s;
       const IM = O.images(), src = IM && IM.coupes && IM.coupes[typeSol];
+      const s = { tex: GLU.texture(gl, src && O.srcValide(src) ? 1 : 0, 1, src && O.srcValide(src) ? { donnees: new Uint8Array([70, 50, 34, 255]) } : { source: terreBouchon(typeSol), mip: true, repete: false }), aspect: 1.5 };
+      C.sols[typeSol] = s;
       if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; const t = GLU.texture(gl, 0, 0, { source: img, mip: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.aspect = img.height / img.width; s.photo = true; });
     }
     // fond au-dessus du sol : la photo du lieu
@@ -5600,6 +5708,21 @@ void main(){
     function lot(cle) { let l = lots.get(cle); if (!l) { l = new GLU.Instances(gl, 16, [4, 4, 4, 4], 256); lots.set(cle, l); } return l; }
     R.lot = lot; R.lots = lots;
 
+    // Les photos sont décodées hors du fil principal, puis envoyées à la carte une par image ; tant que les premières manquent,
+    // la scène reste noire (plutôt que des formes d'attente qui changent sous les yeux).
+    let attendues = 0;
+    const envois = [];
+    function envoyerEnAttente() { const f = envois.shift(); if (f) { attendues--; f(); } if (envois.length) requestAnimationFrame(envoyerEnAttente); }
+    function photo(src, premult, f) {
+      attendues++;
+      const file = (img) => { envois.push(() => { if (!detruit && img) f(img); }); if (envois.length === 1) requestAnimationFrame(envoyerEnAttente); };
+      let b = null;
+      try { const t = atob(src.slice(src.indexOf(',') + 1)), o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); b = new Blob([o], { type: 'image/webp' }); } catch (e) { b = null; }
+      if (b && /^data:/.test(src)) createImageBitmap(b, { premultiplyAlpha: premult ? 'premultiply' : 'none' }).then(file, () => O.chargerImage(src, file));
+      else O.chargerImage(src, file);
+    }
+    const uni = (c) => GLU.texture(gl, 1, 1, { donnees: new Uint8Array(c), repete: true });
+
     // planches : texture + rectangles (uv) + taille réelle
     function planche(id) {
       if (planches[id]) return planches[id];
@@ -5613,9 +5736,7 @@ void main(){
         p.pret = true; p.bouchon = true;
       };
       if (!src || !O.srcValide(src.src)) { bouchon(); return p; }
-      bouchon(); // en attendant le décodage
-      O.chargerImage(src.src, (img) => {
-        if (!img) return;
+      photo(src.src, true, (img) => {
         let source = img;
         const maxW = S.qualite >= 2 ? 1536 : 1024;
         if (img.width > maxW) { const cv = document.createElement('canvas'); cv.width = maxW; cv.height = Math.round(img.height * maxW / img.width); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); source = cv; }
@@ -5628,17 +5749,17 @@ void main(){
           else { const i = k % c, j = (k / c) | 0; rects.push([(i + 0.05) / c, (j + 0.05) / r, 0.9 / c, 0.9 / r, (img.height / r) / (img.width / c)]); }
           mm.push(ob && ob.mm ? ob.mm : 0);
         }
-        if (p.tex) gl.deleteTexture(p.tex);
-        p.tex = t; p.rects = rects; p.mm = mm; p.bouchon = false; decorVersion = -1;
+        p.tex = t; p.rects = rects; p.mm = mm; p.pret = true; p.bouchon = false; decorVersion = -1;
       });
       return p;
     }
     function sol(id) {
       if (sols[id]) return sols[id];
       const IM = O.images(), src = IM && IM.sols && IM.sols[id];
-      const s = { tex: GLU.texture(gl, 0, 0, { source: solBouchon(id), mip: true, repete: true, aniso: true }), bouchon: true };
+      const vraie = src && O.srcValide(src);
+      const s = { tex: vraie ? uni([90, 70, 50, 255]) : GLU.texture(gl, 0, 0, { source: solBouchon(id), mip: true, repete: true, aniso: true }), bouchon: true };
       sols[id] = s;
-      if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; const t = GLU.texture(gl, 0, 0, { source: img, mip: true, repete: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.bouchon = false; });
+      if (vraie) photo(src, false, (img) => { const t = GLU.texture(gl, 0, 0, { source: img, mip: true, repete: true, aniso: true }); gl.deleteTexture(s.tex); s.tex = t; s.bouchon = false; });
       return s;
     }
     const decors = {};
@@ -5646,7 +5767,7 @@ void main(){
       if (decors[id]) return decors[id];
       const d = { tex: texBlanc, ok: false }; decors[id] = d;
       const IM = O.images(), src = IM && IM.decors && IM.decors[id];
-      if (src && O.srcValide(src)) O.chargerImage(src, (img) => { if (!img) return; d.tex = GLU.texture(gl, 0, 0, { source: img, mip: true }); d.ok = true; });
+      if (src && O.srcValide(src)) photo(src, false, (img) => { d.tex = GLU.texture(gl, 0, 0, { source: img, mip: true }); d.ok = true; });
       return d;
     }
     R.planche = planche; R.sol = sol; R.decor = decor;
@@ -5667,27 +5788,51 @@ void main(){
       }
       return [...set.values()];
     }
+    // La cuisson des atlas (près d'une seconde ici, plusieurs sur une tablette) se fait dans un travailleur : le terrain tourne et
+    // s'affiche pendant ce temps, les fourmis arrivent quand leur atlas est prêt. Sans travailleur, elle se fait sur place.
+    let cuiseur = null, cuiseurMort = false, demandes = 0, detruit = false;
+    const enCuisson = new Map();
+    function lancerCuiseur() {
+      if (cuiseur || cuiseurMort) return cuiseur;
+      try {
+        const F = FOU.fabriques;
+        const code = 'var FOU={};' + [F.outils, F.especes, F.sprites].map((f) => '(' + f.toString() + ')(FOU);').join('\n') +
+          'onmessage=(e)=>{const d=e.data;try{const A=FOU.sprites.cuire(d.liste,d.F,(w,h)=>new OffscreenCanvas(w,h));const al=A.albedo.transferToImageBitmap();' +
+          'postMessage({id:d.id,A:{w:A.w,h:A.h,F:A.F,morphes:A.morphes,albedo:al,normales:A.normales}},[al,A.normales.buffer])}catch(err){postMessage({id:d.id,err:String(err)})}}';
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        cuiseur = new Worker(url);
+        cuiseur.onmessage = (e) => { const q = enCuisson.get(e.data.id); if (!q) return; enCuisson.delete(e.data.id); q.f(e.data.A || FOU.sprites.cuire(q.liste, q.F)); };
+        cuiseur.onerror = (e) => { console.warn('[fourmilière] cuisson sur place', e && e.message); cuiseurMort = true; cuiseur.terminate(); cuiseur = null; const l = [...enCuisson.values()]; enCuisson.clear(); for (const q of l) q.f(FOU.sprites.cuire(q.liste, q.F)); };
+      } catch (e) { cuiseurMort = true; cuiseur = null; }
+      return cuiseur;
+    }
+    function cuireDeCote(liste, F, f) {
+      if (!lancerCuiseur()) { f(FOU.sprites.cuire(liste, F)); return; }
+      const id = ++demandes; enCuisson.set(id, { liste, F, f }); cuiseur.postMessage({ id, liste, F });
+    }
+    const texturesAtlas = (A) => ({ A, tA: GLU.texture(gl, 0, 0, { source: A.albedo, mip: true, premult: true }), tN: GLU.texture(gl, A.w, A.h, { donnees: A.normales, mip: true }) });
+    let cleVoulue = '', macroDemandee = '';
     function cuireAtlas() {
       const liste = morphesScene();
       const cle = liste.map(m => m.espece + m.caste + (m.ailes ? 'a' : '')).join('|');
-      if (atlas && atlas.cle === cle) return;
-      const F = S.qualite >= 1 ? 128 : 96;
-      const A = FOU.sprites.cuire(liste, F);
-      if (atlas) { gl.deleteTexture(atlas.tA); gl.deleteTexture(atlas.tN); }
-      const tA = GLU.texture(gl, 0, 0, { source: A.albedo, mip: true, premult: true });
-      const tN = GLU.texture(gl, A.w, A.h, { donnees: A.normales, mip: true });
-      atlas = { cle, A, tA, tN };
-      atlasMacro = null;
+      if (cle === cleVoulue) return;
+      cleVoulue = cle; atlasMacro = null; macroDemandee = '';
+      // en attendant : un atlas sans aucune fourmi (ou l'ancien, qui ne montre que les espèces communes)
+      if (!atlas) atlas = { A: { w: 1, h: 1, morphes: {} }, tA: texBlanc, tN: texBlanc };
+      cuireDeCote(liste, S.qualite >= 1 ? 128 : 96, (A) => {
+        if (detruit || cle !== cleVoulue) return;
+        if (atlas.tA !== texBlanc) { gl.deleteTexture(atlas.tA); gl.deleteTexture(atlas.tN); }
+        atlas = texturesAtlas(A);
+      });
     }
     function cuireMacro() {
-      if (atlasMacro) return atlasMacro;
-      const co = monde.colonies[monde.coupeCol] || monde.colonies[0];
+      if (atlasMacro || (macroDemandee && macroDemandee === cleVoulue)) return;
+      macroDemandee = cleVoulue;
+      const cle = cleVoulue, co = monde.colonies[monde.coupeCol] || monde.colonies[0];
       const liste = [{ espece: co.espece, caste: 'ouvriere' }];
       if (co.E.castes.reine && !co.bivouac) liste.push({ espece: co.espece, caste: 'reine' });
       if (co.E.castes.soldat) liste.push({ espece: co.espece, caste: 'soldat' });
-      const A = FOU.sprites.cuire(liste, 320);
-      atlasMacro = { A, tA: GLU.texture(gl, 0, 0, { source: A.albedo, mip: true, premult: true }), tN: GLU.texture(gl, A.w, A.h, { donnees: A.normales, mip: true }) };
-      return atlasMacro;
+      cuireDeCote(liste, 320, (A) => { if (!detruit && cle === cleVoulue) atlasMacro = texturesAtlas(A); });
     }
 
     function cibler() {
@@ -5703,7 +5848,8 @@ void main(){
       const G = monde.G, U = monde.U;
       if (texPhA) { gl.deleteTexture(texPhA); gl.deleteTexture(texPhB); gl.deleteTexture(texUsure); }
       texPhA = GLU.texture(gl, G.W, G.H, {}); texPhB = GLU.texture(gl, G.W, G.H, {});
-      phBufA = new Uint8Array(32 * 32 * 4); phBufB = new Uint8Array(32 * 32 * 4);
+      phBufA = new Uint8Array(G.W * G.H * 4); phBufB = new Uint8Array(G.W * G.H * 4);
+      phVide = new Uint8Array(G.sale.length).fill(1); phCurseur = 0; phTout = true;
       G.sale.fill(1);
       texUsure = GLU.texture(gl, U.W, U.H, { donnees: U.d });
       U.sale.fill(0);
@@ -5747,35 +5893,81 @@ void main(){
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       texRelief.taille = [(W - 1) * reliefCell, (H - 1) * reliefCell, W, H];
     }
-    function envoyerPheromones() {
-      const G = monde.G, nc = monde.colonies.length, al = monde.canAlarme;
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      let n = 0;
-      for (let t = 0; t < G.sale.length; t++) {
-        if (!G.sale[t]) continue; G.sale[t] = 0;
-        if (++n > 220) { G.sale[t] = 1; continue; }   // plafond par image : le reste suit
-        const tx = t % G.TX, ty = (t / G.TX) | 0, i0 = tx * 32, j0 = ty * 32, w = Math.min(32, G.W - i0), h = Math.min(32, G.H - j0);
-        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-          const s = (j0 + j) * G.W + i0 + i, d = (j * w + i) * 4;
-          for (let c = 0; c < 3; c++) {
-            phBufA[d + c] = c < nc ? Math.min(255, Math.sqrt(G.c[c * 2][s]) * 230) : 0;
-            phBufB[d + c] = c + 3 < nc ? Math.min(255, Math.sqrt(G.c[(c + 3) * 2][s]) * 230) : 0;
-          }
-          phBufA[d + 3] = Math.min(255, Math.sqrt(G.c[al][s]) * 200);
-          let nid = 0; for (let c = 0; c < nc; c++) nid = Math.max(nid, G.c[c * 2 + 1][s]);
-          phBufB[d + 3] = Math.min(255, Math.sqrt(nid) * 120);
+    // Phéromones vers la carte graphique. L'évaporation ne se calcule que 5 fois par seconde : inutile de tout reconvertir à
+    // chaque image. Les tuiles sales sont reprises à tour de rôle, toute la carte en 0,15 s quelle que soit la cadence, et
+    // envoyées par bandes de tuiles voisines (un appel au lieu d'un par tuile).
+    let phCurseur = 0, phTout = true, phTemps = 0, phVide = null;
+    const phNid = new Float32Array(32 * 32);
+    // convertit la tuile t dans les deux images miroirs ; renvoie vrai s'il faut l'envoyer (non vide, ou qui vient de se vider)
+    function convertirTuile(G, t) {
+      const nc = monde.colonies.length, W = G.W, tx = t % G.TX, ty = (t / G.TX) | 0, i0 = tx * 32, j0 = ty * 32;
+      const w = Math.min(32, W - i0), h = Math.min(32, G.H - j0);
+      let plein = 0;
+      const canal = (a, buf, dec, k) => {
+        for (let j = 0; j < h; j++) {
+          let s = (j0 + j) * W + i0, d = s * 4 + dec;
+          for (let i = 0; i < w; i++, s++, d += 4) { const v = a[s]; if (v > 0) { const q = Math.sqrt(v) * k; buf[d] = q < 255 ? q : 255; plein = 1; } else buf[d] = 0; }
         }
-        gl.bindTexture(gl.TEXTURE_2D, texPhA); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufA.subarray(0, w * h * 4));
-        gl.bindTexture(gl.TEXTURE_2D, texPhB); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufB.subarray(0, w * h * 4));
+      };
+      for (let c = 0; c < 3; c++) {
+        if (c < nc) canal(G.c[c * 2], phBufA, c, 230);
+        if (c + 3 < nc) canal(G.c[(c + 3) * 2], phBufB, c, 230);
       }
-      const U = monde.U; let m = 0;
-      for (let t = 0; t < U.sale.length; t++) {
-        if (!U.sale[t]) continue; if (++m > 60) break; U.sale[t] = 0;
-        const tx = t % U.TX, ty = (t / U.TX) | 0, i0 = tx * 32, j0 = ty * 32, w = Math.min(32, U.W - i0), h = Math.min(32, U.H - j0);
-        const buf = phBufA; // réutilisé
-        for (let j = 0; j < h; j++) { const s = ((j0 + j) * U.W + i0) * 4; buf.set(U.d.subarray(s, s + w * 4), j * w * 4); }
-        gl.bindTexture(gl.TEXTURE_2D, texUsure); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf.subarray(0, w * h * 4));
+      canal(G.c[monde.canAlarme], phBufA, 3, 200);
+      phNid.fill(0);
+      for (let c = 0; c < nc; c++) {
+        const a = G.c[c * 2 + 1];
+        for (let j = 0; j < h; j++) { let s = (j0 + j) * W + i0; for (let i = 0, q = j * 32; i < w; i++, s++, q++) if (a[s] > phNid[q]) phNid[q] = a[s]; }
       }
+      for (let j = 0; j < h; j++) {
+        let d = ((j0 + j) * W + i0) * 4 + 3;
+        for (let i = 0, q = j * 32; i < w; i++, q++, d += 4) { const v = phNid[q]; if (v > 0) { const x = Math.sqrt(v) * 120; phBufB[d] = x < 255 ? x : 255; plein = 1; } else phBufB[d] = 0; }
+      }
+      const avant = phVide[t]; phVide[t] = plein ? 0 : 1;
+      return plein === 1 || !avant;
+    }
+    function envoyerBande(G, tx0, tx1, ty) {
+      const i0 = tx0 * 32, j0 = ty * 32, w = Math.min(G.W, tx1 * 32) - i0, h = Math.min(32, G.H - j0), dec = (j0 * G.W + i0) * 4;
+      gl.bindTexture(gl.TEXTURE_2D, texPhA); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufA, dec);
+      gl.bindTexture(gl.TEXTURE_2D, texPhB); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufB, dec);
+    }
+    let usCurseur = 0;
+    function envoyerPheromones() {
+      const G = monde.G, nT = G.sale.length;
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      const ecoule = clamp(S.tReel - phTemps, 0, 0.15); phTemps = S.tReel;
+      let reste = phTout ? nT : Math.max(1, Math.ceil(nT * ecoule / 0.15)); phTout = false;
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, G.W);
+      let debut = -1, fin = -1, rang = -1, vues_ = 0, t = phCurseur % nT;
+      for (; vues_ < nT && reste > 0; vues_++, t = t + 1 === nT ? 0 : t + 1) {
+        if (!G.sale[t]) continue; G.sale[t] = 0; reste--;
+        if (!convertirTuile(G, t)) continue;
+        const tx = t % G.TX, ty = (t / G.TX) | 0;
+        if (ty === rang && tx === fin) { fin++; continue; }
+        if (rang >= 0) envoyerBande(G, debut, fin, rang);
+        debut = tx; fin = tx + 1; rang = ty;
+      }
+      if (rang >= 0) envoyerBande(G, debut, fin, rang);
+      phCurseur = t;
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+      // usure (sentiers, traces) : elle change lentement, la carte entière est reprise en 0,5 s, directement depuis son tableau
+      const U = monde.U, nU = U.sale.length;
+      let du = Math.max(1, Math.ceil(nU * ecoule / 0.5)), u = usCurseur % nU, rangU = -1, d0 = 0, f0 = 0;
+      const bandeU = () => {
+        const i0 = d0 * 32, j0 = rangU * 32;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, Math.min(U.W, f0 * 32) - i0, Math.min(32, U.H - j0), gl.RGBA, gl.UNSIGNED_BYTE, U.d, (j0 * U.W + i0) * 4);
+      };
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, U.W); gl.bindTexture(gl.TEXTURE_2D, texUsure);
+      for (let n = 0; n < nU && du > 0; n++, u = u + 1 === nU ? 0 : u + 1) {
+        if (!U.sale[u]) continue; U.sale[u] = 0; du--;
+        const tx = u % U.TX, ty = (u / U.TX) | 0;
+        if (ty === rangU && tx === f0) { f0++; continue; }
+        if (rangU >= 0) bandeU();
+        d0 = tx; f0 = tx + 1; rangU = ty;
+      }
+      if (rangU >= 0) bandeU();
+      usCurseur = u;
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
       if (monde.pont && masqueVersion !== monde.B.version) {
         masqueVersion = monde.B.version; const B = monde.B, d = new Uint8Array(B.W * B.H * 4);
         const f = new Float32Array(B.W * B.H); for (let i = 0; i < B.W * B.H; i++) f[i] = B.d[i] ? 1 : 0;
@@ -5866,7 +6058,7 @@ void main(){
       const P = monde.P, co = monde.colonies[P.col[i]];
       const caste = K.CASTES[P.caste[i]];
       const ailes = P.ailes && P.ailes[i] && P.lieu[i] !== K.L_NID;
-      const A = macro ? atlasMacro : atlas;
+      const A = macro && atlasMacro ? atlasMacro : atlas;
       let e = A.A.morphes[co.espece + ':' + caste + (ailes ? ':ailes' : '')] || A.A.morphes[co.espece + ':' + caste] || A.A.morphes[co.espece + ':ouvriere'];
       if (!e) return false;
       const L = co.E.L_mm * P.taille[i];
@@ -6226,6 +6418,10 @@ void main(){
     function dessiner() {
       if (!monde) return;
       if (!gl) { dessiner2D(); return; }
+      if (!S.pret) {      // première image : demander ce qu'elle montre, et attendre que ce soit là
+        sol(monde.T0.sol || 'jardin'); sol(monde.T0.sol2 || monde.T0.sol || 'jardin'); decor(monde.sc.fond); for (const it of monde.decor) planche(it.planche);
+        if (attendues > 0) return;
+      }
       cibler();
       const alpha = clamp(S.acc / DT, 0, 1);
       calculerLumiere();
@@ -6652,7 +6848,7 @@ void main(){
     inst.ecranVersMonde = (x, y) => ecranVersMonde(x, y);
     inst.mondeVersEcran = (x, y, vue) => versEcranDe(null, x, y, vue === 'coupe' ? 'coupe' : 'dessus');
     inst.photo = () => { dessiner(); try { return canvas.toDataURL('image/png'); } catch (e) { return null; } };
-    inst.detruire = () => { inst.arreter(); window.removeEventListener('resize', redimensionner); };
+    inst.detruire = () => { detruit = true; if (cuiseur) cuiseur.terminate(); cuiseur = null; inst.arreter(); window.removeEventListener('resize', redimensionner); };
     inst._monde = () => monde; inst._R = R;
 
     // ---------- Démarrage ----------
@@ -7433,7 +7629,7 @@ void main(){
   function creer() {
     if (S.ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC || typeof SORTIE_AUDIO === 'undefined') return false;
-    try { S.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { S.ctx = null; return false; }
+    try { S.ctx = new AC({ latencyHint: 0.12 }); } catch (e) { S.ctx = null; return false; }
     const c = S.ctx;
     S.maitre = c.createGain(); S.maitre.gain.value = 0;
     S.sortie = SORTIE_AUDIO.creer(c, { destination: c.destination, reglages: { salle: 'plein-air', espace: 14, compresseur: 30, largeur: 112 } });
@@ -7791,7 +7987,7 @@ void main(){
     if (!opts.garderAmbiance && R.ambiance !== 'jour' && opts.ambiance == null) { /* l'ambiance choisie reste */ }
     if (opts.ambiance) { R.ambiance = opts.ambiance; essayer(() => inst.regler('ambiance', R.ambiance)); }
     legende(''); majMedaillon(); construireDock(); fermerPanneau(); fermerAccueil();
-    mode = ''; changerMode(opts.mode || 'regarder', !opts.mode && innerHeight > innerWidth);   // en portrait, le tiroir « Regarder » reste fermé au départ
+    mode = ''; changerMode(opts.mode || 'regarder', !opts.mode && (innerHeight > innerWidth || basse()));   // en portrait, le tiroir « Regarder » reste fermé au départ
     try { document.dispatchEvent(new CustomEvent('fourmiliere:scene', { detail: { id } })); } catch (e) { /* ancien navigateur */ }
     return true;
   }
@@ -7805,13 +8001,17 @@ void main(){
   function construireDock() {
     const d = $('fo-dock'); d.innerHTML = ''; if (!scene) return;
     for (const m of ['regarder', 'outils', 'experiences', 'ecouter', 'fiche']) {
-      const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); if (m === 'fiche') { ouvrirFiche(); return; } if (m === 'regarder' && mode === 'regarder') { const ouvert = !!$('fo-tiroir').innerHTML; mode = ''; changerMode('regarder', ouvert); return; } changerMode(mode === m ? 'regarder' : m); });
+      const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); if (m === 'fiche') { ouvrirFiche(); return; } if (mode === m && $('fo-ui').classList.contains('replie')) { replier(false); return; } if (m === 'regarder' && mode === 'regarder') { const ouvert = !!$('fo-tiroir').innerHTML; mode = ''; changerMode('regarder', ouvert); return; } changerMode(mode === m ? 'regarder' : m); });
       b.dataset.mode = m; d.append(b);
     }
   }
   function ouvrirFiche() { if (!FOU.fiches) return; const f = FOU.fiches.deScene(scene && scene.id) || (scene && FOU.fiches.parId(scene.fiche)); f ? FOU.fiches.fiche(f.id) : FOU.fiches.atlas(); }
   let xp = null; // expérience en cours : { id, i, def, mesureEl }
+  const basse = () => innerHeight <= 480 && innerWidth > innerHeight;   // téléphone couché : les panneaux ne s'imposent pas
+  // toucher la scène replie le panneau (sauf une expérience, qui donne ses consignes) ; le bouton du mode le déplie
+  function replier(oui) { $('fo-ui').classList.toggle('replie', !!oui); }
   function quitterMode() {
+    replier(false);
     if (mode === 'ecouter' && FOU.son) FOU.son.ecoute(false);
     xp = null; const t = $('fo-tiroir'); t.innerHTML = ''; $('fo-ui').classList.remove('tiroir-ouvert');
   }
@@ -8068,6 +8268,7 @@ void main(){
     construireScenes();
     $('fo-feuille-fermer').innerHTML = ic('fermer'); $('fo-feuille-fermer').onclick = fermerPanneau; $('fo-cache-feuille').onclick = fermerPanneau;
     $('fo-medaillon').onclick = ouvrirAccueil;
+    $('fo-scene').addEventListener('pointerdown', () => { if (basse() && mode !== 'experiences' && $('fo-tiroir').innerHTML) replier(true); }, { passive: true });
     $('fo-voyage-quitter').onclick = arreterVoyage; $('fo-voyage-suivant').onclick = voyageSuivant;
     majBoutonsHaut(); $('fo-ui').classList.toggle('discret', R.discret);
     addEventListener('keydown', clavier);
@@ -8090,7 +8291,7 @@ void main(){
     if (moteurPret()) {
       const dep = id && sceneDe(id) ? id : 'europe';
       if (q.get('ambiance') && NOMS_AMB[q.get('ambiance')]) R.ambiance = q.get('ambiance');
-      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); majMedaillon(); construireDock(); mode = ''; changerMode(q.get('mode') || 'regarder', !q.get('mode') && innerHeight > innerWidth);
+      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); majMedaillon(); construireDock(); mode = ''; changerMode(q.get('mode') || 'regarder', !q.get('mode') && (innerHeight > innerWidth || basse()));
     }
     if (!(id && sceneDe(id))) ouvrirAccueil(); else fermerAccueil();
     if (q.get('voyage')) lancerVoyage();

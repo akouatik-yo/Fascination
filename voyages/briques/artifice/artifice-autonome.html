@@ -3892,6 +3892,46 @@ window.ARTIFICE_IMAGES = {
     noir: { nom: 'Noir', sous: '', photo: false, noir: true, zLoin: 400, zDevant: 0, amb: [0, 0, 0] },
   };
 
+  // Le bruit ne dépend de rien : calculé une seule fois pour tous les moteurs (la scène et les vignettes), les gradients de chaque
+  // grille rangés d'avance (mêmes nombres qu'en les recalculant à chaque point, cent fois moins de sinus).
+  const BRUITS = {};
+  function donneesBruit(N) {
+    if (BRUITS[N]) return BRUITS[N];
+    const f1 = new Float32Array(N * N), f2 = new Float32Array(N * N), s1 = new Float64Array(N * N), s2 = new Float64Array(N * N);
+    let amp = 0.5;
+    for (let o = 0; o < 5; o++) {
+      const per = 4 << o, k = per / N;
+      for (let c = 0; c < 2; c++) {
+        const sd = c ? 5 + o : 0, somme = c ? s2 : s1, G = new Float64Array(per * per * 2);
+        for (let y = 0; y < per; y++) for (let x = 0; x < per; x++) {
+          const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453, a = (h - Math.floor(h)) * Math.PI * 2;
+          G[(y * per + x) * 2] = Math.cos(a); G[(y * per + x) * 2 + 1] = Math.sin(a);
+        }
+        for (let j = 0; j < N; j++) {
+          const y = j * k, iy = Math.floor(y), fy = y - iy, v = fy * fy * (3 - 2 * fy);
+          const l0 = ((iy + sd * 31) % per) * per * 2, l1 = ((iy + 1 + sd * 31) % per) * per * 2;
+          for (let i = 0; i < N; i++) {
+            const x = i * k, ix = Math.floor(x), fx = x - ix, u = fx * fx * (3 - 2 * fx);
+            const c0 = ((ix + sd * 17) % per) * 2, c1 = ((ix + 1 + sd * 17) % per) * 2;
+            const g00 = G[l0 + c0] * fx + G[l0 + c0 + 1] * fy, g10 = G[l0 + c1] * (fx - 1) + G[l0 + c1 + 1] * fy;
+            const g01 = G[l1 + c0] * fx + G[l1 + c0 + 1] * (fy - 1), g11 = G[l1 + c1] * (fx - 1) + G[l1 + c1 + 1] * (fy - 1);
+            somme[j * N + i] += amp * ((g00 * (1 - u) + g10 * u) * (1 - v) + (g01 * (1 - u) + g11 * u) * v);
+          }
+        }
+      }
+      amp *= 0.5;
+    }
+    f1.set(s1); f2.set(s2);
+    const d = new Uint8Array(N * N * 4);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i, v = f1[k];
+      const dx = f1[j * N + ((i + 1) % N)] - f1[j * N + ((i - 1 + N) % N)], dy = f1[((j + 1) % N) * N + i] - f1[((j - 1 + N) % N) * N + i];
+      d[k * 4] = Math.max(0, Math.min(255, (v * 0.9 + 0.5) * 255)); d[k * 4 + 1] = Math.max(0, Math.min(255, (dx * 6 + 0.5) * 255));
+      d[k * 4 + 2] = Math.max(0, Math.min(255, (dy * 6 + 0.5) * 255)); d[k * 4 + 3] = Math.max(0, Math.min(255, (f2[k] * 0.9 + 0.5) * 255));
+    }
+    return (BRUITS[N] = d);
+  }
+
   function creer(hote, reglages) {
     reglages = Object.assign({ decor: 'etang', halo: 1, fumee: 1, trainee: 1, qualite: 'normale', pause: false, spectacle: true, vitesse: 1, camera: null }, reglages || {});
     const C = window.ARTIFICE_COULEURS, PZ = PIECES();
@@ -3924,12 +3964,17 @@ window.ARTIFICE_IMAGES = {
     // ───── les images (photo et masques), embarquées en base64 ─────
     const IMG = { photo: null, masq: null, pret: false };
     (function charger() {
-      const src = window.ARTIFICE_IMAGES || {};
+      const src = reglages.differe ? {} : window.ARTIFICE_IMAGES || {};     // les vignettes (fond noir) n'ont besoin d'aucune photo
       let n = 0;
       const fini = () => { if (++n === 5) { IMG.pret = true; texs = null; } };
-      for (const k of ['photo', 'masq', 'photoBaie', 'masqBaie', 'sable']) {
+      // Décodées d'avance, hors du fil principal, avec les réglages de la carte (ni alpha multiplié ni conversion) : sinon l'envoi
+      // de la texture les redécode sur place. L'image reste là pour ses dimensions, et en repli.
+      const decoder = (k) => { fetch(src[k]).then((r) => r.blob()).then((o) => createImageBitmap(o, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((b) => { IMG.bm[k] = b; fini(); }, fini); };
+      IMG.bm = {};
+      if (reglages.differe) IMG.pret = true;
+      else for (const k of ['photo', 'masq', 'photoBaie', 'masqBaie', 'sable']) {
         if (!src[k]) { fini(); continue; }
-        const im = new Image(); im.onload = fini; im.onerror = () => { console.warn('artifice : image illisible', k); fini(); }; im.src = src[k]; IMG[k] = im;
+        const im = new Image(); im.onload = () => (gl ? decoder(k) : fini()); im.onerror = () => { console.warn('artifice : image illisible', k); fini(); }; im.src = src[k]; IMG[k] = im;
       }
     })();
 
@@ -3960,7 +4005,7 @@ window.ARTIFICE_IMAGES = {
       const tour = ++tourGL, lances = Object.entries(liste).map(([k, [vs, fs]]) => [k, lancer(vs, fs)]);
       pretGL = false;
       const finir = () => { for (const [k, e] of lances) P[k] = conclure(e); pretGL = true; };
-      if (reglages.manuel || reglages.capture) return finir();          // vignettes et bancs : ils dessinent tout de suite
+      if ((reglages.manuel || reglages.capture) && !reglages.differe) return finir();          // vignettes et bancs : ils dessinent tout de suite
       const clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl.flush();
       const attendre = () => {
         if (tour !== tourGL || fini || gl.isContextLost()) return;
@@ -3972,26 +4017,7 @@ window.ARTIFICE_IMAGES = {
     }
     // texture de bruit périodique : r = fbm, g/b = pente (∂x, ∂y), a = un second fbm
     function bruit(N) {
-      const grad = (ix, iy, per) => { const h = Math.sin(((ix % per + per) % per) * 127.1 + ((iy % per + per) % per) * 311.7) * 43758.5453; const a = (h - Math.floor(h)) * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; };
-      const perlin = (x, y, per, sd) => {
-        const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-        const d = (gx, gy) => { const g = grad(ix + gx + sd * 17, iy + gy + sd * 31, per); return g[0] * (fx - gx) + g[1] * (fy - gy); };
-        const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-        return (d(0, 0) * (1 - u) + d(1, 0) * u) * (1 - v) + (d(0, 1) * (1 - u) + d(1, 1) * u) * v;
-      };
-      const f1 = new Float32Array(N * N), f2 = new Float32Array(N * N);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        let s = 0, s2 = 0, a = 0.5;
-        for (let o = 0; o < 5; o++) { const per = 4 << o, k = per / N; s += a * perlin(i * k, j * k, per, 0); s2 += a * perlin(i * k, j * k, per, 5 + o); a *= 0.5; }
-        f1[j * N + i] = s; f2[j * N + i] = s2;
-      }
-      const d = new Uint8Array(N * N * 4);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const k = j * N + i, v = f1[k];
-        const dx = f1[j * N + ((i + 1) % N)] - f1[j * N + ((i - 1 + N) % N)], dy = f1[((j + 1) % N) * N + i] - f1[((j - 1 + N) % N) * N + i];
-        d[k * 4] = Math.max(0, Math.min(255, (v * 0.9 + 0.5) * 255)); d[k * 4 + 1] = Math.max(0, Math.min(255, (dx * 6 + 0.5) * 255));
-        d[k * 4 + 2] = Math.max(0, Math.min(255, (dy * 6 + 0.5) * 255)); d[k * 4 + 3] = Math.max(0, Math.min(255, (f2[k] * 0.9 + 0.5) * 255));
-      }
+      const d = donneesBruit(N);
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -3999,11 +4025,12 @@ window.ARTIFICE_IMAGES = {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
       return t;
     }
+    const bitmap = (im) => { for (const k in IMG.bm) if (IMG[k] === im) return IMG.bm[k]; return im; };
     function texImage(im, mip, repete) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap(im));
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
       if (mip) gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -4632,6 +4659,7 @@ window.ARTIFICE_IMAGES = {
         return { base: b, eclat: e, rayon: ray, q, aerien: aer };
       },
       pret: () => IMG.pret,
+      compile: () => mode !== 'gl' || pretGL,
       // mode manuel (vignettes) : avancer et dessiner une image
       pas(dt) { etape(dt, dt); },
       avancer(dt) { tCour += dt; sim.maj(dt); },
@@ -11378,9 +11406,16 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
 
   // ───── les vignettes : un second moteur, minuscule et hors écran, rend chaque pièce pas à pas ─────
   const V = (function () {
-    let E = null;
-    try { E = window.ARTIFICE.creer($('vignettes'), { decor: 'noir', manuel: true, sansSon: true, sansSpectacle: true, spectacle: false, pxFixe: 1, capture: true, maxEtoiles: 14000, maxFumee: 300, halo: 0.55 }); } catch (e) { E = null; }
-    if (E && E.etat().mode !== 'gl') { try { E.detruire(); } catch (e) { /* rien */ } E = null; }
+    // Ce second moteur n'est monté qu'à la première vignette, une fois la scène en route : le créer à l'ouverture (programmes, textures)
+    // figeait l'écran. Ses programmes partent sans attendre (differe) ; les vignettes patientent derrière eux.
+    let E = null, rate = false;
+    function moteur() {
+      if (E || rate) return E;
+      try { E = window.ARTIFICE.creer($('vignettes'), { decor: 'noir', manuel: true, differe: true, sansSon: true, sansSpectacle: true, spectacle: false, pxFixe: 1, capture: true, maxEtoiles: 14000, maxFumee: 300, halo: 0.55 }); } catch (e) { E = null; console.warn('vignettes', e && e.message); }
+      if (E && E.etat().mode !== 'gl') { try { E.detruire(); } catch (e) { /* rien */ } E = null; }
+      if (!E) { rate = true; file.length = 0; attente.clear(); }
+      return E;
+    }
     const cache = new Map(), file = [], attente = new Set();
     let occupe = false, anime = null, suspendu = false;
     // cadrer la pièce : les bombes au centre, les pièces au sol posées en bas
@@ -11401,7 +11436,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
       if (t === 'lance') return 6; if (t === 'fumigene') return 6; if (t === 'girandole') return 2.2;
       return 3.2;
     }
-    function rendre(id, w, h, couleurs, reg) {
+    function* rendre(id, w, h, couleurs, reg) {      // par tranches de 6 ms : la scène continue de tourner
       const desc = typeof id === 'string' ? MAG.PAR_ID[id] : id, c = reg ? Object.assign({ hauteur: 1, couleurs: desc.couleurs, calibre: desc.calibre || PZ.normaliser(desc).calibre }, reg) : cfg(id);
       const p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
       if (E.taille2 !== w + 'x' + h) { E.taille(w, h); E.taille2 = w + 'x' + h; }
@@ -11409,34 +11444,45 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
       E.regler({ camera: cad.cam }); E.sim.vider(); E.effacerTraces();
       E.tirerPiece(desc, Object.assign({}, cad.o, { couleurs: couleurs || c.couleurs, calibre: c.calibre, hauteur: c.hauteur !== 1 ? PZ.hauteur(c.calibre) * c.hauteur : undefined, poste: 'ciel' }));
       const T = instant(p), dt = 1 / 30;
-      let t = 0;
-      for (; t < T - 1.4; t += dt) E.avancer(dt);
-      for (; t < T; t += dt) E.pas(dt);
+      let t = 0, t0 = performance.now();
+      while (t < T) {
+        if (t < T - 1.4) E.avancer(dt); else E.pas(dt);
+        t += dt;
+        if (performance.now() - t0 > 6) { yield; t0 = performance.now(); }
+      }
       return E.canvas();
     }
+    function* faire(job) {
+      if (job.cle) {          // une vignette demandée par le compositeur (réglages propres à l'élément)
+        if (!cache.has(job.cle)) { const cv = yield* rendre(job.id, 96, 96, null, job.reg); const img = document.createElement('canvas'); img.width = 96; img.height = 96; img.getContext('2d').drawImage(cv, 0, 0, 96, 96); cache.set(job.cle, img); }
+        attente.delete(job.cle); if (job.pret) job.pret();
+      } else if (job.canvas.isConnected) {
+        const key = job.id + JSON.stringify(cfg(job.id));
+        let img = cache.get(key);
+        if (!img) { const cv = yield* rendre(job.id, 160, 160); img = document.createElement('canvas'); img.width = 160; img.height = 160; img.getContext('2d').drawImage(cv, 0, 0); cache.set(key, img); }
+        job.canvas.getContext('2d').drawImage(img, 0, 0, job.canvas.width, job.canvas.height);
+      }
+    }
+    const pret = () => moteur() && E.compile();
     function suivant() {
       if (occupe || anime || suspendu || !file.length) return;
       occupe = true;
-      requestAnimationFrame(() => {
-        const job = file.shift();
-        try {
-          if (job.cle) {          // une vignette demandée par le compositeur (réglages propres à l'élément)
-            if (!cache.has(job.cle)) { const cv = rendre(job.id, 96, 96, null, job.reg); const img = document.createElement('canvas'); img.width = 96; img.height = 96; img.getContext('2d').drawImage(cv, 0, 0, 96, 96); cache.set(job.cle, img); }
-            attente.delete(job.cle); if (job.pret) job.pret();
-          } else if (job.canvas.isConnected) {
-            const key = job.id + JSON.stringify(cfg(job.id));
-            let img = cache.get(key);
-            if (!img) { const cv = rendre(job.id, 160, 160); img = document.createElement('canvas'); img.width = 160; img.height = 160; img.getContext('2d').drawImage(cv, 0, 0); cache.set(key, img); }
-            job.canvas.getContext('2d').drawImage(img, 0, 0, job.canvas.width, job.canvas.height);
-          }
-        } catch (e) { console.warn('vignette', job.id, e && e.message); }
-        occupe = false; suivant();
-      });
+      // pas avant que la scène elle-même soit prête
+      if (!E && !(M.compile() && performance.now() > 2500)) { setTimeout(() => { occupe = false; suivant(); }, 200); return; }
+      let job = null, travail = null;
+      const tour = () => {
+        if (anime || suspendu) { if (job) file.unshift(job); occupe = false; return; }     // l'aperçu prend le moteur : on reprendra
+        if (!pret()) { if (rate) { occupe = false; return; } setTimeout(tour, 50); return; }
+        if (!job) { job = file.shift(); if (!job) { occupe = false; return; } travail = faire(job); }
+        let fait = true;
+        try { fait = travail.next().done; } catch (e) { console.warn('vignette', job.id, e && e.message); }
+        if (fait) { occupe = false; suivant(); } else requestAnimationFrame(tour);
+      };
+      requestAnimationFrame(tour);
     }
     return {
-      ok: !!E,
       demander(id, canvas) {
-        if (!E) { dessinerSymbole(canvas, id); return; }
+        if (rate || M.etat().mode !== 'gl') { dessinerSymbole(canvas, id); return; }
         const key = id + JSON.stringify(cfg(id)), img = cache.get(key);
         if (img) { canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height); return; }
         dessinerSymbole(canvas, id);
@@ -11445,7 +11491,7 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
       vider() { for (let i = file.length - 1; i >= 0; i--) if (!file[i].cle) file.splice(i, 1); },
       // la vignette d'une pièce avec des réglages donnés (couleurs, calibre) : prête, ou demandée (pret() à la fin)
       obtenir(id, reg, pret) {
-        if (!E) return null;
+        if (rate || M.etat().mode !== 'gl') return null;
         const cle = 'c:' + (typeof id === 'string' ? id : JSON.stringify(id)) + JSON.stringify(reg || {}), img = cache.get(cle);
         if (img) return img;
         if (!attente.has(cle)) { attente.add(cle); file.push({ id, reg: reg || {}, cle, pret }); suivant(); }
@@ -11455,12 +11501,13 @@ window.ARTIFICE_COMPO_EXEMPLES = [{"format":"voyages-compositeur","version":1,"t
       oublier(id) { for (const k of [...cache.keys()]) if (k.startsWith(id + '{')) cache.delete(k); },
       // l'aperçu animé de la fiche : la pièce tirée en boucle dans un canevas
       animer(id, canvas) {
-        this.arreter(); if (!E) { dessinerSymbole(canvas, id); return; }
+        this.arreter(); if (M.etat().mode !== 'gl' || !moteur()) { dessinerSymbole(canvas, id); return; }
         const w = canvas.width, h = canvas.height;
         const a = { id, canvas, t: 0, fin: 0, actif: true };
         anime = a;
         const tour = () => {
           if (!a.actif || !canvas.isConnected) { if (anime === a) anime = null; suivant(); return; }
+          if (!E.compile()) { requestAnimationFrame(tour); return; }
           if (a.t >= a.fin) {
             const desc = MAG.PAR_ID[id], c = cfg(id), p = PZ.normaliser(Object.assign({}, desc, { calibre: c.calibre }));
             if (E.taille2 !== w + 'x' + h) { E.taille(w, h); E.taille2 = w + 'x' + h; }

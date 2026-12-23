@@ -120,6 +120,7 @@ vec3 immerger(vec3 c, float t, float prof, vec3 d){ vec3 k = mix(vec3(.060, .013
 in vec3 vP; in float vFin; out vec4 o; uniform vec3 uOeil, uAmb; uniform float uPixel, uMiroir, uFeuK, uSousEau; uniform vec4 uCoupe;
 void main(){ if (uMiroir > .5 && vP.y < uMer - .3) discard; if (uCoupe.w > .5 && dot(vP.xz, uCoupe.xy) > uCoupe.z) discard;
   vec3 d = vP - uOeil; if (uMiroir > .5) d.y = (2. * uMer - vP.y) - uOeil.y; float t = length(d); d /= t; vec3 dv = d; if (uMiroir > .5) dv.y = -d.y; float pied = t * uPixel / max(.18, abs(d.y) * .6 + .4);
+  if (uMiroir < .5 && uSousEau < .5 && uCoupe.w < .5 && vP.y < uMer - 8.){ o = vec4(0., 0., 0., t); return; }   // sous la mer, vu d'au-dessus : la nappe le recouvre et peint son propre fond ; seule la distance sert
   vec2 uv = domUV(vP.xz); vec4 kn = texture(uKN, uv), ko = texture(uKO, uv); ` + (loin ? 'Sol s = relire(vP);' : 'Sol s = socle(vP, kn, pied);') + ` vif(s, vP, kn, pied);
   float nl = dot(s.n, uSol.xyz), ng = dot(normalize(vec3(-kn.x * uExag, 1., -kn.y * uExag)), uSol.xyz); float om = ko.r; float dif = sat(mix(nl, nl * .8 + .2, s.trans * .6)) * om * rampe(-.05, .22, ng + s.trans * .04);
   vec3 h = normalize(uSol.xyz - dv); float a = s.rug * s.rug, nh = sat(dot(s.n, h)), dd = nh * nh * (a * a - 1.) + 1.; float spec = a * a / (PI * dd * dd) * .25 / max(.12, sat(nl) + .1) * (.04 + .96 * pow(1. - sat(dot(h, -dv)), 5.));

@@ -40,7 +40,7 @@ vec3 ciel(vec3 d){ vec3 c = vec3(0.); vec3 w = d; for (int k = 0; k < 2; k++){ f
 vec3 lonlat(vec3 p){ float la = asin(clamp(p.y, -1., 1.)), lo = atan(p.x, p.z) + uLon; return vec3(fract(lo / 6.2831853 + .5), .5 - la / 3.14159265, 0.); }
 vec3 surface(vec3 p, vec3 d, vec3 S){ vec2 u = lonlat(p).xy; vec2 gx = dFdx(u), gy = dFdy(u); gx.x -= round(gx.x); gy.x -= round(gy.x); vec3 a = textureGrad(uJour, u, gx, gy).rgb; a = pow(a, vec3(2.2)); float mer = smoothstep(.0, .02, a.b - a.r) * (1. - smoothstep(.16, .30, a.r));
   vec2 t = vec2(1. / 1024., 1. / 512.); float h = textureGrad(uRelief, u, gx, gy).r, hx = texture(uRelief, u + vec2(t.x, 0.)).r - h, hy = texture(uRelief, u + vec2(0., t.y)).r - h; vec3 est = normalize(vec3(p.z, 0., -p.x) + 1e-5), sud = cross(p, est); vec3 n = normalize(p - (est * hx - sud * hy * -1.) * 3.2 * (1. - mer));
-  float l = dot(n, S), ls = dot(p, S); vec3 pn = p * vec3(1., 1.7, 1.) + vec3(uT * .002, 0., 0.); float nu = f3(pn * 2.6 + 1.9 * (vec3(f3(p * 2.7 + 5.), f3(p * 2.7 + 9.), f3(p * 2.7 + 13.)) - .5)); nu = smoothstep(.50, .80, nu + .55 * (f3(p * 15. + 2.5 * f3(p * 6.)) - .5) + .16 * (f3(p * 60.) - .5)); 
+  float l = dot(n, S), ls = dot(p, S); vec3 pn = p * vec3(1., 1.7, 1.) + vec3(uT * .002, 0., 0.); float nu = 0.; if (ls > -.10){ nu = f3(pn * 2.6 + 1.9 * (vec3(f3(p * 2.7 + 5.), f3(p * 2.7 + 9.), f3(p * 2.7 + 13.)) - .5)); nu = smoothstep(.50, .80, nu + .55 * (f3(p * 15. + 2.5 * f3(p * 6.)) - .5) + .16 * (f3(p * 60.) - .5)); } 
   vec3 c = a * mix(1.5, 1.25, mer); float jour = smoothstep(-.10, .22, ls); vec3 so = mix(vec3(2.6, .95, .35), vec3(3.1, 2.75, 2.35), smoothstep(-.05, .35, ls)); vec3 e = c * so * max(l, 0.) * jour; vec3 H = normalize(S - d); e += mer * so * pow(max(dot(p, H), 0.), 70.) * .35 * jour * (1. - nu);
   e = mix(e, so * (.10 + .75 * max(ls, 0.)) * .72 * jour, nu * .88); float F = pow(1. - max(0., -dot(p, d)), 3.2); e += vec3(.16, .42, 1.05) * F * 1.35 * smoothstep(-.18, .35, ls); return e + c * vec3(.010, .014, .024); }
 vec3 noyau(vec2 q, float r, float th){ // fer liquide : représentation animée, non calculée
@@ -69,19 +69,18 @@ vec3 face(vec3 p, vec3 u, vec3 n, float cote, vec3 d, vec3 S, float px){ float r
   vec2 ll = lonlat(normalize(vec3(u * 1. * ro + vec3(0., p.y, 0.)) + n * -.004)).xy; vec3 j = textureLod(uJour, ll, 2.).rgb; float terre = smoothstep(-.02, .05, j.r - j.b * .8); float ec2 = max(mix(7., 35., terre) / 6371., px * 1.7); float cr = smoothstep(ec2 + px * .7, ec2 - px * .3, 1. - r + 0.); cr = 1. - clamp((1. - r - ec2) / px + .5, 0., 1.);
   c = mix(c, mix(vec3(.10, .23, .42), vec3(.62, .50, .36), terre) * (.35 + 1.5 * so) + vec3(.02, .04, .08), cr);
   return c; }
-void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x + uY * (q.y - uDec) * uTan.y); vec3 d = uR * dm, p = uR * uOeil, S = uR * uSol; float b = dot(p, d), k = dot(p, p) - 1., s = b * b - k; vec3 c = ciel(dm); float px = uPx * length(p);
-  // atmosphère au bord
-  { float dm2 = sqrt(max(0., dot(p, p) - b * b)); vec3 pr = p - d * b; float jo = smoothstep(-.35, .45, dot(normalize(pr), S)); float bouche = dansCoin(normalize(pr)) && uPhi > 1.45 ? 0. : 1.; float e = abs(dm2 - 1.), z = dm2 > 1. ? 1. : exp(-e / .010); c += (vec3(.20, .50, 1.15) * exp(-e / .0085) * 1.0 + vec3(.05, .12, .30) * exp(-e / .040) * .32) * jo * bouche * z; }
+void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x + uY * (q.y - uDec) * uTan.y); vec3 d = uR * dm, p = uR * uOeil, S = uR * uSol; float b = dot(p, d), k = dot(p, p) - 1., s = b * b - k; vec3 c = vec3(0.); float px = uPx * length(p); bool couvert = false; // le ciel ne se calcule que là où on le voit
   if (s > 0.){ s = sqrt(s); float t0 = -b - s, t1 = -b + s; vec3 h = p + d * t0;
-    if (!dansCoin(h)) c = surface(h, d, S);
+    if (!dansCoin(h)){ c = surface(h, d, S); couvert = true; }
     else { float t = t1 + 1.; int quoi = 0; vec3 n = vec3(0.), u = n; float cote = 1.;
       for (int i = -1; i <= 1; i += 2){ float f = float(i) * uPhi; vec3 uu = vec3(sin(f), 0., cos(f)), nn = vec3(cos(f), 0., -sin(f)) * -float(i); float dn = dot(d, nn); if (dn >= 0.) continue; float w = -dot(p, nn) / dn; vec3 x = p + d * w; if (w > t0 && w < t1 && dot(x, uu) >= 0. && w < t){ t = w; quoi = 1; n = nn; u = uu; cote = float(i); } }
       float kb = dot(p, p) - RG * RG, sb = b * b - kb; if (sb > 0.){ float w = -b - sqrt(sb); if (w < t && dansCoin(p + d * w)){ t = w; quoi = 2; } }
-      vec3 x = p + d * t; if (quoi == 1) c = face(x, u, n, cote, d, S, px);
+      vec3 x = p + d * t; couvert = quoi > 0; if (quoi == 1) c = face(x, u, n, cote, d, S, px);
       else if (quoi == 2){ vec3 g = x / RG; float F = 1. - max(0., -dot(g, d)); float fi = f3(g * 5. + 2.2 * f3(g * 4. + 3.)); vec3 e = mix(vec3(1.35, .66, .17), vec3(.62, .095, .006), pow(F, .62)); c = e * (.62 + .78 * fi) + vec3(1.6, 1.3, .9) * pow(max(0., dot(reflect(d, g), S)), 22.) * .6; }
       }
-    // bord adouci
     }
+  if (!couvert){ c = ciel(dm); // atmosphère au bord
+    float dm2 = sqrt(max(0., dot(p, p) - b * b)); vec3 pr = p - d * b; float jo = smoothstep(-.35, .45, dot(normalize(pr), S)); float bouche = dansCoin(normalize(pr)) && uPhi > 1.45 ? 0. : 1.; float e = abs(dm2 - 1.), z = dm2 > 1. ? 1. : exp(-e / .010); c += (vec3(.20, .50, 1.15) * exp(-e / .0085) * 1.0 + vec3(.05, .12, .30) * exp(-e / .040) * .32) * jo * bouche * z; }
   o = vec4(c, 1.); }`;
 
   const DEPARTS = [

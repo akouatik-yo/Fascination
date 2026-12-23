@@ -51,5 +51,7 @@ suit la brique voyage (juste dès 2 images par seconde). Un toucher est daté pa
 
 Sans gel (23/12) : le champ de départ de la casserole est étendu dans le travailleur (`IL.champ`, métier `champ`) ; le grand voyage attend que son premier monde et le programme du voile soient prêts avant de commencer.
 
+Allègements (23/12) : la carte de l'archipel se peint en deux passes (relief et ombres dans une cible flottante, refaite quand le champ ou la vue change) ; les sauvegardes de la casserole et des plaques et le relevé de Nusselt se lisent dans un tampon (`etatBientot`, `nusseltBientot`), sans arrêter la carte.
+
 ## Reste à faire
 Essai sur tablette, son à l'oreille.

@@ -59,6 +59,16 @@ body.cr-repos .cr-etiquette { opacity: 0; }
 body.cr-doux .cr-hote.cr-quitte.cr-part { transform: none; transition: opacity .25s; }
 .cr-attend { animation: cr-attend .9s ease-in-out infinite alternate; }
 @keyframes cr-attend { from { opacity: .45; } to { opacity: 1; } }
+/* l'attente : une étoile de givre pousse au-dessus de l'onglet demandé */
+.cr-givre { position: fixed; z-index: 30; width: 46px; height: 46px; margin: -54px 0 0 -23px; pointer-events: none; opacity: 0; transition: opacity .35s; filter: drop-shadow(0 0 6px rgba(150, 205, 255, .8)); }
+.cr-givre.cr-la { opacity: .95; }
+.cr-givre svg { width: 100%; height: 100%; overflow: visible; } .cr-givre.cr-la svg { animation: cr-tourne 14s linear infinite; }
+.cr-givre path { fill: none; stroke: #e6f4ff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.cr-givre.cr-la path { animation: cr-pousse 2.6s ease-in-out infinite alternate; } .cr-givre.cr-la path:nth-child(2) { animation-delay: .35s; } .cr-givre.cr-la path:nth-child(3) { animation-delay: .7s; }
+body.cr-spectacle .cr-givre { display: none; }
+@keyframes cr-pousse { from { stroke-dashoffset: 1; } 70%, to { stroke-dashoffset: 0; } }
+@keyframes cr-tourne { to { transform: rotate(360deg); } }
+body.cr-doux .cr-givre.cr-la svg { animation: none; }
 /* sept onglets sur un petit écran */
 .ecrin.cr-ecrin .e-dock { left: 6px; right: 6px; gap: 1px; padding: 4px 3px; }
 .ecrin.cr-ecrin .e-onglet { min-width: 0; padding: 3px 0; font-size: 12px; letter-spacing: -.01em; }

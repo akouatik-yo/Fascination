@@ -5,8 +5,9 @@
   'use strict';
   const VS = `#version 300 es
 void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(p*2.-1.,0.,1.); }`;
-  const FS = `#version 300 es
-precision highp float; precision highp sampler2D;
+  /* deux passes : RELIEF pose la hauteur et l'ombre portée dans une cible flottante (refaite seulement quand le champ ou la vue change), FS lit
+     sa pente chez les pixels voisins. Sans cible flottante, la seule passe d'autrefois (relief calculé cinq fois par pixel). */
+  const TETE = `precision highp float; precision highp sampler2D;
 uniform sampler2D uA, uB;
 uniform vec2 uRes, uOrig, uN, uD, uCentre;
 uniform float uCote, uE, uT, uNuit;
@@ -37,6 +38,28 @@ float relief(vec2 w, out vec4 a){
   return h;
 }
 float hBrut(vec2 w){ vec2 x = ((w-uOrig)/uCote+.5)/uN; return textureLod(uA, x, 0.).x; }
+const vec3 L0 = vec3(-.62, .50, -.60);
+/* ombres portées : la montagne sur la pente et sur la mer */
+float porter(vec2 w, float h, vec2 pixel){
+  vec3 L = normalize(L0);
+  float y0 = max(h, 0.), ombre = 0., ds = max(uCote, uE*1.5);
+  vec2 dirS = normalize(L.xz); float montee = L.y/length(L.xz)*1000./8.;
+  float tir = h21(pixel)*.6;
+  for(int i=1;i<=18;i++){ float s = ds*(float(i)+tir)*(1.+float(i)*.06); float hh = hBrut(w + dirS*s); ombre = max(ombre, smoothstep(0., 260., hh - y0 - s*montee)); }
+  return ombre;
+}
+`;
+  const MARGE = 8;
+  const RELIEF = `#version 300 es
+` + TETE + `
+void main(){ vec2 f = gl_FragCoord.xy - ${MARGE}., px = vec2(f.x, uRes.y - f.y) - .5*uRes, w = uCentre + px*uE; vec4 a; float h = relief(w, a); o = vec4(h, porter(w, h, f), 0., 1.); }`;
+  const CORPS = `
+#ifdef DEUX
+uniform sampler2D uH;
+float hEn(vec2 d){ vec2 c = gl_FragCoord.xy + ${MARGE}. - .5 + d, m = vec2(textureSize(uH, 0) - 1); return texelFetch(uH, ivec2(clamp(c + .5, vec2(0.), m)), 0).x; }
+/* hauteur à k pixels, entre deux pixels voisins */
+float hA(vec2 d, float k){ float i = floor(k); return mix(hEn(d*i), hEn(d*(i+1.)), k - i); }
+#endif
 vec3 fondMarin(float d){
   vec3 c = mix(vec3(.052,.215,.235), vec3(.030,.150,.205), smoothstep(8.,130.,d));
   c = mix(c, vec3(.018,.096,.158), smoothstep(130.,900.,d));
@@ -47,26 +70,28 @@ vec3 fondMarin(float d){
 void main(){
   vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - .5*uRes;
   vec2 w = uCentre + px*uE;
-  vec4 a; float h = relief(w, a);
   float eps = max(uE*1.1, .55);
+#ifdef DEUX
+  vec4 a = bic(uA, w); vec2 cuit = texelFetch(uH, ivec2(gl_FragCoord.xy) + 8, 0).xy; float h = cuit.x, ombre = cuit.y;
+  float kp = eps/uE, hx = hA(vec2(1.,0.), kp) - hA(vec2(-1.,0.), kp), hz = hA(vec2(0.,-1.), kp) - hA(vec2(0.,1.), kp);
+#else
+  vec4 a; float h = relief(w, a), ombre = porter(w, h, gl_FragCoord.xy);
   vec4 t; float hx = relief(w+vec2(eps,0.), t) - relief(w-vec2(eps,0.), t), hz = relief(w+vec2(0.,eps), t) - relief(w-vec2(0.,eps), t);
+#endif
   vec4 b = bic(uB, w);
   vec2 p = w - uD;
-  vec3 L = normalize(vec3(-.62, .50, -.60));
+  vec3 L = normalize(L0);
   vec2 pente = vec2(hx, hz)/(2.*eps*1000.);
   vec3 n = normalize(vec3(-pente.x*9., 1., -pente.y*9.));
   float lum = max(dot(n, L), 0.);
-  /* ombres portées : la montagne sur la pente et sur la mer */
-  float y0 = max(h, 0.), ombre = 0., ds = max(uCote, uE*1.5);
-  vec2 dirS = normalize(L.xz); float montee = L.y/length(L.xz)*1000./8.;
-  float tir = h21(gl_FragCoord.xy)*.6;
-  for(int i=1;i<=18;i++){ float s = ds*(float(i)+tir)*(1.+float(i)*.06); float hh = hBrut(w + dirS*s); ombre = max(ombre, smoothstep(0., 260., hh - y0 - s*montee)); }
+  vec2 dirS = normalize(L.xz);
   float so = 1. - .72*ombre;
   vec3 soleil = vec3(1.30, 1.02, .72), ciel = vec3(.34,.46,.66);
-  vec3 col;
-  float mer = smoothstep(5., -5., h);
+  vec3 col, terre = vec3(0.), eau = vec3(0.);
+  float mer = smoothstep(5., -5., h), age = a.z, epx = max(fwidth(a.x), 1.);
   /* ── la terre ── */
-  float age = a.z, foret = clamp(b.x,0.,1.);
+  if (mer < 1.) {
+  float foret = clamp(b.x,0.,1.);
   float gr = fbm(p/1.3);
   vec3 roc = mix(vec3(.036,.030,.034), vec3(.175,.088,.052), smoothstep(.04,.45,age + (gr-.5)*.25));
   roc = mix(roc, vec3(.34,.215,.11), smoothstep(.8,2.6,age + (fbm(p/6.)-.5)*.9));
@@ -75,13 +100,15 @@ void main(){
   vec3 vert = mix(vec3(.020,.078,.036), vec3(.150,.235,.062), smoothstep(.34,.7, fbm(p/4.+9.)));
   vert *= .65 + .8*cano;
   float fo = foret * smoothstep(.30,.62, foret*.55 + fbm(p/3.2+4.)*.75 - length(pente)*1.4);
-  vec3 terre = mix(roc, vert, fo);
+  terre = mix(roc, vert, fo);
   float plage = smoothstep(19., 4., h + (fbm(p/1.7)-.5)*30.);
   terre = mix(terre, mix(vec3(.055,.048,.048), vec3(.52,.43,.28), smoothstep(.25,.9,age)), plage*.85);
   terre = terre*(soleil*lum*so*1.55 + ciel*(.45+.35*n.y));
+  }
   /* ── la mer ── */
+  if (mer > 0.) {
   float prof = max(-h, 0.);
-  vec3 eau = fondMarin(prof);
+  eau = fondMarin(prof);
   float relFond = dot(n, L)/max(L.y,.01);
   eau *= mix(1., clamp(.12+.90*relFond, .28, 2.1), smoothstep(10.,400.,prof));
   /* sable et corail vus à travers l'eau claire */
@@ -93,7 +120,7 @@ void main(){
   eau = mix(eau, vec3(.045,.46,.43)*(1.+.25*br(p/1.7)), lagon*.6);
   /* courbes de niveau des fonds, très discrètes */
   float cn = abs(fract(a.x/1000.+.5)-.5)*1000.;
-  float ep = max(fwidth(a.x), 1.);
+  float ep = epx;
   /* hors du champ calculé, la dernière maille se répète : ses courbes y deviendraient des traits droits */
   vec2 dansChamp = (w - uOrig)/uCote/uN, auBord = min(dansChamp, 1. - dansChamp);
   float champ = smoothstep(.005, .07, min(auBord.x, auBord.y));
@@ -121,6 +148,7 @@ void main(){
   float large = smoothstep(.02,.09, length(vec2(hx,hz))/(2.*eps*1000.));
   ecume = max(ecume*.9, smoothstep(40.,160.,a.w)*smoothstep(-16.,-4.,a.x)*large*(.45+.55*fbm(p/1.4+uT*.12))*mer);
   eau = mix(eau, vec3(.86,.90,.86)*(.55+.45*so), clamp(ecume,0.,1.)*.82);
+  }
   col = mix(terre, eau, mer);
   /* ── le point chaud et la bouche active ── */
   float r0 = length(w);
@@ -169,15 +197,21 @@ void main(){
   col += (h21(gl_FragCoord.xy+uT)-.5)/255.;
   o = vec4(col,1.);
 }`;
+  const FS = `#version 300 es
+#define DEUX
+` + TETE + CORPS, FS1 = `#version 300 es
+` + TETE + CORPS;
 
   function creer(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false });
     if (!gl) throw new Error('WebGL 2 indisponible');
-    let prog, U, vao, tA, tB, tl = 0, th = 0, dA, dB;
+    let prog, U, progR, UR, cuit = null, cle = '', champN = 0, vao, tA, tB, tl = 0, th = 0, dA, dB;
     const geo = { x0: 0, z0: 0, l: 2, h: 2, cote: 1.5 };
     const C = IL.noyau.vgl(gl);
+    const deux = C.caps.cible32;
     function monter() {
-      const P = C.programme(VS, FS, 'carte'); if (!P && !gl.isContextLost()) throw new Error('carte : programme refusé'); prog = P && P.p; U = P ? P.u : {};
+      if (deux) { const R = C.programme(VS, RELIEF, 'relief de la carte'); progR = R && R.p; UR = R ? R.u : {}; } cuit = null; cle = '';
+      const P = C.programme(VS, deux ? FS : FS1, 'carte'); if (!P && !gl.isContextLost()) throw new Error('carte : programme refusé'); prog = P && P.p; U = P ? P.u : {};
       vao = gl.createVertexArray(); tl = 0;
       const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); return t; };
       tA = tex(); tB = tex();
@@ -187,6 +221,7 @@ void main(){
       gl, monter,
       /* charge le champ (mètres ; âges déduits de ne et an) */
       charger(c) {
+        champN++;
         const n = c.l * c.h;
         if (!dA || dA.length !== n * 4) { dA = new Float32Array(n * 4); dB = new Float32Array(n * 4); }
         for (let k = 0; k < n; k++) {
@@ -205,20 +240,30 @@ void main(){
       },
       /* s = { x, z (km au centre), e (km par pixel du canvas), t, dx, dz, actif:[x,z,vigueur,alt] } */
       dessiner(s) {
+        const poser = (p, u) => {
+          gl.useProgram(p);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tB); gl.uniform1i(u.uB, 1);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tA); gl.uniform1i(u.uA, 0);
+          gl.uniform2f(u.uRes, canvas.width, canvas.height);
+          gl.uniform2f(u.uOrig, geo.x0, geo.z0); gl.uniform2f(u.uN, geo.l, geo.h); gl.uniform1f(u.uCote, geo.cote);
+          gl.uniform2f(u.uD, s.dx, s.dz); gl.uniform2f(u.uCentre, s.x, s.z); gl.uniform1f(u.uE, s.e);
+        };
+        gl.bindVertexArray(vao);
+        if (deux) {
+          const w = canvas.width + 2 * MARGE, h = canvas.height + 2 * MARGE, k = [champN, w, h, s.x, s.z, s.e, s.dx, s.dz].join();
+          if (!cuit || cuit.w !== w || cuit.h !== h) { if (cuit) C.liberer(cuit); cuit = C.cible(w, h, { format: 'rg32f', filtre: 'proche' }); cuit.w = w; cuit.h = h; cle = ''; }
+          if (k !== cle) { cle = k; gl.bindFramebuffer(gl.FRAMEBUFFER, cuit.f); gl.viewport(0, 0, w, h); poser(progR, UR); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.useProgram(prog); gl.bindVertexArray(vao);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tA); gl.uniform1i(U.uA, 0);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tB); gl.uniform1i(U.uB, 1);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform2f(U.uRes, canvas.width, canvas.height);
-        gl.uniform2f(U.uOrig, geo.x0, geo.z0); gl.uniform2f(U.uN, geo.l, geo.h); gl.uniform1f(U.uCote, geo.cote);
-        gl.uniform2f(U.uD, s.dx, s.dz); gl.uniform2f(U.uCentre, s.x, s.z); gl.uniform1f(U.uE, s.e); gl.uniform1f(U.uT, s.t % 4000);
+        poser(prog, U);
+        if (deux) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, cuit.t); gl.uniform1i(U.uH, 2); gl.activeTexture(gl.TEXTURE0); }
+        gl.uniform1f(U.uT, s.t % 4000);
         gl.uniform4fv(U.uActif, s.actif || [0, 0, 0, 0]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
       detruire() { gl.deleteProgram(prog); gl.deleteTexture(tA); gl.deleteTexture(tB); gl.deleteVertexArray(vao); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
     };
   }
-  IL.carte = { creer, programmes: () => [[VS, FS, 'carte']] };
+  IL.carte = { creer, programmes: () => [[VS, RELIEF, 'relief de la carte'], [VS, FS, 'carte']] };
 })(window.IL);

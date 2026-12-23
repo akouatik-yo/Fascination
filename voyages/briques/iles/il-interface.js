@@ -154,8 +154,9 @@
       while (ordre.length > ((navigator.deviceMemory || 4) >= 4 ? 5 : 4)) {
         const id = ordre.shift(), v = vivants[id];
         if (!v || id === courant) continue;
-        try { gardes[id] = v.inst.etat(); v.inst.detruire(); } catch (x) { console.warn(x); }
-        v.hote.remove(); delete vivants[id];
+        delete vivants[id];
+        const partir = (e) => { if (e && !vivants[id]) gardes[id] = e; try { v.inst.detruire(); } catch (x) { console.warn(x); } v.hote.remove(); };
+        try { if (v.inst.etatBientot) v.inst.etatBientot().then(partir, () => partir(null)); else partir(v.inst.etat()); } catch (x) { console.warn(x); partir(null); }
         const i = qualites.indexOf(v.qualite); if (i >= 0) qualites.splice(i, 1);
       }
     }
@@ -167,20 +168,29 @@
       let c = chantiers[id];
       if (!c) {
         const def = bancs[id], hote = el('div', 'il-hote'), att = []; hote.hidden = true; scene.appendChild(hote);
-        c = chantiers[id] = { hote, fini: false, job: null };
+        c = chantiers[id] = { hote, fini: false, job: null, total: 1, donnees: 1 };
         try {
           const l = def.programmes && window.VGL && window.VGL.preparer ? def.programmes(niveau(id)) : null;
           if (l) {
             const toile = document.createElement('canvas'); hote.appendChild(toile);
             const gl = toile.getContext('webgl2', def.contexte || { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-            if (gl) { hote.toilePrete = toile; c.job = window.VGL.preparer(gl, l, { urgent: !!presse, calme, lot: courant ? 12000 : 24000 }); att.push(c.job.promesse); } else toile.remove();
+            if (gl) { hote.toilePrete = toile; c.total += l.length; c.job = window.VGL.preparer(gl, l, { urgent: !!presse, calme, lot: courant ? 12000 : 24000 }); att.push(c.job.promesse); } else toile.remove();
           }
-          if (def.donnees) att.push(def.donnees(niveau(id)));
+          if (def.donnees) { c.donnees = 0; att.push(Promise.resolve(def.donnees(niveau(id))).then(() => { c.donnees = 1; })); }
         } catch (x) { console.warn(x); }
         c.promesse = Promise.all(att).catch((x) => console.warn(x)).then(() => { c.fini = true; });
       }
       if (presse && c.job) c.job.presser();
       return c.promesse;
+    }
+    /* l'avancement vrai du monde attendu (window.VOYAGES_PREPARE = { scene, fait, total }) ; après 0,4 s, trois souffles de vapeur montent au-dessus de son onglet */
+    const souffle = el('div', 'il-souffle', '<i></i><i></i><i></i>', { 'aria-hidden': 'true' }); document.body.appendChild(souffle); let attenteT = 0, attenteId = null;
+    function suivreAttente(t) {
+      const c = visee && chantiers[visee];
+      if (visee !== attenteId) { attenteId = visee; attenteT = t; }
+      if (c) window.VOYAGES_PREPARE = { scene: visee, fait: c.fini ? c.total : c.donnees + (c.job ? c.total - 1 - c.job.liste.length : 0), total: c.total }; else if (window.VOYAGES_PREPARE) window.VOYAGES_PREPARE.fait = window.VOYAGES_PREPARE.total;
+      const oui = !!c && !enVoyage && t - attenteT > 400; if (oui !== souffle.classList.contains('la')) souffle.classList.toggle('la', oui);
+      if (oui) { const b = E.racine.querySelectorAll('.e-onglet')[DOCK.indexOf(visee)], r = b && b.getBoundingClientRect(); souffle.style.left = (r && r.width ? r.left + r.width / 2 : window.innerWidth / 2) + 'px'; souffle.style.top = (r && r.width ? r.top : window.innerHeight - 70) + 'px'; }
     }
     /* un toucher sur un onglet : le monde présent reste vivant pendant que l'autre se prépare */
     function demander(id) {
@@ -251,7 +261,7 @@
     function boucle(t) {
       requestAnimationFrame(boucle);
       const dt = N.ecoule(t, prec); prec = t;
-      if (document.hidden) return;
+      if (document.hidden) return; suivreAttente(t);
       const a = actuel(); if (!a) return;
       const f = frein.n < 5 || (quitter && !quitter.va) ? frein : null; if (f && f.attend) return;
       if (visee && (tourImage = !tourImage)) return;   // un autre monde se prépare : une image sur deux, la carte lui est laissée

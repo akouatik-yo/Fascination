@@ -32607,6 +32607,7 @@ void main(){
       () => [Math.random(), Math.random(), Math.random(), Math.random()],
     );
     let p = new Float32Array(96);
+    const TB = new Float64Array(321 * 8);
     return {
       draw({ ctx: A, w: u, h: c, time: o, frame: g, preset: y, intensity: E, history: N }) {
         const L = MIN(0.08, o - h);
@@ -32665,27 +32666,31 @@ void main(){
           const U = D * (0.311 + m * 0.035 + r * 0.027);
           const k = COS(M * 0.29);
           const G = SIN(M * 0.29);
+          // ce qui ne dépend que du rang Z dans le ruban se calcule une fois par image : même tracé, neuf sinus de moins par point
+          for (let Z = 0; Z <= S; Z++) {
+            const J = (TOUR * Z) / S, oe = J * 3 + M * 0.51 + SIN(J * 2 - M * 0.41) * 0.64, b0 = SIN(oe + M * 0.43) * 0.94 + J * 2;
+            TB.set([COS(J), SIN(J), COS(oe), SIN(oe), SIN(oe + M * 0.3), COS(oe + M * 0.3), COS(b0), SIN(b0)], Z * 8);
+          }
+          const Ue = 0.86 + SIN(M * 0.21) * 0.36, sU = SIN(Ue), cU = COS(Ue);
           for (let X = 0; X < C; X++) {
             let H = X / C;
             let Y = H * TOUR;
             let K = H < 0.37 ? W + H * 60 : H < 0.68 ? P + H * 30 : B + SIN(Y) * 20;
+            const cY = COS(Y), sY = SIN(Y), ph = p[Math.floor(H * 94)] * 0.18;
             A.beginPath();
             for (let Z = 0; Z <= S; Z++) {
-              let J = (TOUR * Z) / S;
-              let oe = J * 3 + M * 0.51 + SIN(J * 2 - M * 0.41) * 0.64;
-              let te = Y + SIN(oe + M * 0.43) * 0.94 + J * 2;
-              let de = 0.28 + SIN(oe - Y + M * 0.3) * 0.09 + p[Math.floor(H * 94)] * 0.18 + r * 0.03;
-              let Se = 1 + COS(oe) * 0.22 + de * COS(te);
-              let Ae = Se * COS(J);
-              let Te = Se * SIN(J);
-              let re = SIN(oe) * 0.47 + de * SIN(te);
+              const o = Z * 8, cte = cY * TB[o + 6] - sY * TB[o + 7], ste = sY * TB[o + 6] + cY * TB[o + 7];
+              let de = 0.28 + (TB[o + 4] * cY - TB[o + 5] * sY) * 0.09 + ph + r * 0.03;
+              let Se = 1 + TB[o + 2] * 0.22 + de * cte;
+              let Ae = Se * TB[o];
+              let Te = Se * TB[o + 1];
+              let re = TB[o + 3] * 0.47 + de * ste;
               let ue = Ae * k - Te * G;
               let Oe = Ae * G + Te * k;
-              let Ue = 0.86 + SIN(M * 0.21) * 0.36;
-              let Xe = Oe * SIN(Ue) + re * COS(Ue);
+              let Xe = Oe * sU + re * cU;
               let Ie = U / (1 - Xe * 0.19);
               let qe = ue * Ie * 1.37;
-              let Ge = (Oe * COS(Ue) - re * SIN(Ue)) * Ie;
+              let Ge = (Oe * cU - re * sU) * Ie;
               A.lineTo(qe, Ge);
               if ((Z + X * 17) % 59 === 0) {
                 let tt = (0.8 + s * 2 + m * 0.7) * (1 + Xe * 0.55);
@@ -41615,7 +41620,8 @@ window.Resonance.IMAGES = {
     })),
   ];
   const ficheDemo = (id) => CATALOGUE_DEMOS.find((d) => d.id === id) ?? CATALOGUE_DEMOS[0];
-  // Orbites se calcule échantillon par échantillon : même calcul que la brique, par tranches, pour ne pas figer l'écran.
+  // Orbites se calcule échantillon par échantillon (huit millions) : même calcul que la brique, dans un travailleur, sinon
+  // l'image reste à dix par seconde pendant tout le calcul. Sans travailleur, il se fait dans la page, par tranches.
   function hasardGraine(i) {
     let f = i >>> 0;
     return () => {
@@ -41628,17 +41634,16 @@ window.Resonance.IMAGES = {
       );
     };
   }
-  async function orbites(frequence) {
+  function* calculOrbites(fe, voies) {
     let tranche = performance.now();
-    const fe = frequence || 44100, n = Math.round(96 * fe), TAU = 2 * Math.PI, sin = Math.sin;
-    const buf = new AudioBuffer({ length: n, sampleRate: fe, numberOfChannels: 2 });
+    const n = voies[0].length, TAU = 2 * Math.PI, sin = Math.sin;
     const BASSES = [38, 34, 41, 36, 38, 34, 36, 33], ARPEGE = [12, 19, 24, 31, 26, 24, 19, 36];
     const THEME = [69, 72, 74, 77, 76, 72, 69, 67, 65, 69, 72, 74, 72, 69, 64, 67];
     const echo = Math.round(0.375 * fe);
     for (let c = 0; c < 2; c++) {
-      const s = buf.getChannelData(c), h = hasardGraine(120 + c);
+      const s = voies[c], h = hasardGraine(120 + c);
       for (let i = 0; i < n; i++) {
-        if (!(i & 2047) && performance.now() - tranche > 40) { await new Promise((ok) => setTimeout(ok, 0)); tranche = performance.now(); }
+        if (!(i & 2047) && performance.now() - tranche > 8) { yield; tranche = performance.now(); }
         const t = i / fe, croche = Math.floor(t * 4), mesure = croche >> 3;
         const tNoire = t % 0.5, tCroche = t % 0.25, tBlanche = t % 2;
         const note = BASSES[mesure % 8], w = 440 * 2 ** ((note - 69) / 12) * TAU;
@@ -41661,6 +41666,28 @@ window.Resonance.IMAGES = {
         }
         s[i] = (x + (i > echo ? s[i - echo] * 0.26 : 0)) * Math.min(1, t * 0.7, (96 - t) * 0.48) * 0.89;
       }
+    }
+  }
+  function orbitesAilleurs(fe, n) {
+    return new Promise((ok, non) => {
+      const texte = hasardGraine + ";" + calculOrbites + ";onmessage=(e)=>{const [fe,n]=e.data,v=[new Float32Array(n),new Float32Array(n)];for(const _ of calculOrbites(fe,v));postMessage(v,[v[0].buffer,v[1].buffer])}";
+      const url = URL.createObjectURL(new Blob([texte], { type: "text/javascript" }));
+      let w;
+      const fin = () => { w?.terminate(); URL.revokeObjectURL(url); };
+      try { w = new Worker(url); } catch (e) { fin(); non(e); return; }
+      w.onmessage = (e) => { fin(); ok(e.data); };
+      w.onerror = (e) => { e.preventDefault(); fin(); non(e); };
+      w.postMessage([fe, n]);
+    });
+  }
+  async function orbites(frequence) {
+    const fe = frequence || 44100, n = Math.round(96 * fe);
+    const buf = new AudioBuffer({ length: n, sampleRate: fe, numberOfChannels: 2 });
+    try {
+      const v = await orbitesAilleurs(fe, n);
+      v.forEach((voie, c) => buf.copyToChannel(voie, c));
+    } catch (e) {
+      for (const _ of calculOrbites(fe, [buf.getChannelData(0), buf.getChannelData(1)])) await new Promise((ok) => setTimeout(ok, 0));
     }
     return buf;
   }

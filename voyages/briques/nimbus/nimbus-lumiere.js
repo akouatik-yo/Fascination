@@ -59,6 +59,10 @@ const LUMIERE = (() => {
   /* ── nuanceurs ── */
   const VS = `#version 300 es
 in vec2 aP; out vec2 vUv; void main(){ vUv = aP * .5 + .5; gl_Position = vec4(aP, 0., 1.); }`;
+  // une image posée par le GPU dans l'émission (L.image) : boîte en px CSS, matrice du contexte double
+  const VS_IMG = `#version 300 es
+in vec2 aP; out vec2 vUv; uniform vec4 uM, uBoite, uPos;
+void main(){ vec2 q = aP * .5 + .5, p = uBoite.xy + q * uBoite.zw; vUv = q; p = (vec2(uM.x * p.x + uM.z * p.y, uM.y * p.x + uM.w * p.y) + uPos.xy) / uPos.zw; gl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0., 1.); }`;
   const HEAD = `#version 300 es
 precision highp float; in vec2 vUv;
 `;
@@ -99,7 +103,7 @@ float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx +
   const VS_LUM = `#version 300 es
 in vec4 aS, aC, aG; uniform vec2 uRes; out vec2 vP; flat out vec4 vS, vC, vG;
 void main(){ vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec2 a = aS.xy, b = aS.zw, p;
-  if (aG.x > 1.5 && aG.x < 2.5){ vec2 d = b - a; float l = length(d); d = l > 1e-4 ? d / l : vec2(1., 0.); vec2 n = vec2(-d.y, d.x); float m = max(aC.w * 1.6, .6) * 2.8 + 1.;
+  if (aG.x > 1.5 && aG.x < 2.8){ vec2 d = b - a; float l = length(d); d = l > 1e-4 ? d / l : vec2(1., 0.); vec2 n = vec2(-d.y, d.x); float m = max(aC.w * (aG.x > 2.5 ? .4 : 1.6), .6) * 2.8 + 1.;
     vP = vec2(k.x < 0. ? -m : l + m, k.y * m); p = a + d * vP.x + n * vP.y; }
   else { vP = k; p = a + k * (aG.x > 3.5 ? aC.w * 1.35 : aC.w); }
   vS = vec4(length(b - a), 0., 0., 0.); vC = aC; vG = aG; gl_Position = vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.); }`;
@@ -121,6 +125,7 @@ void main(){
   const FS = {
     // le calque dessiné (8 bits) devient de la lumière ; les lueurs et les traits du GPU s'y ajoutent ensuite
     depot: HEAD + `uniform sampler2D uE; uniform float uEmax; out vec4 o; void main(){ o = vec4(texture(uE, vUv).rgb * uEmax, 1.); }`,
+    image: HEAD + `uniform sampler2D uT; uniform float uK; out vec4 o; void main(){ o = vec4(texture(uT, vUv).rgb * uK, 0.); }`,
     // émission (bornée comme l'était le calque : EMAX par couleur) → lumière, avec les deux persistances
     source: HEAD + `uniform sampler2D uE, uP1, uP2; uniform float uK1, uK2, uEmax, uPers; out vec4 o;
 void main(){ vec3 e = min(texture(uE, vUv).rgb, vec3(uEmax));
@@ -211,9 +216,9 @@ void main(){
     const half = gl.getExtension('EXT_color_buffer_half_float');
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    function prog(fs) {
+    function prog(fs, vs) {
       const p = gl.createProgram();
-      for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+      for (const [t, s] of [[gl.VERTEX_SHADER, vs || VS], [gl.FRAGMENT_SHADER, fs]]) {
         const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
         gl.attachShader(p, sh);
       }
@@ -226,14 +231,14 @@ void main(){
       for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
       pr.u = u;
     }
-    const P = {}; for (const k in FS) if (opts.photo ? k !== 'ciel' : k !== 'photo' && k !== 'decor') P[k] = null;
+    const P = {}; for (const k in FS) if (opts.photo ? k !== 'ciel' && k !== 'image' : k !== 'photo' && k !== 'decor') P[k] = null;
     /* les programmes se compilent l'un après l'autre, sans interroger la carte avant qu'elle ait fini (clôture) ; rendre() attend qu'ils soient tous là */
     const aFaire = Object.keys(P); let enCours = null, clot = null, tousPrets = false, casse = false;
     function avancerProgrammes() {
       if (tousPrets || casse || gl.isContextLost()) return tousPrets;
       if (enCours) { if (gl.getSyncParameter(clot, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(clot); try { if (enCours === 'lumieres') lireLumieres(); else lire(P[enCours]); } catch (e) { casse = true; console.warn(e); return false; } enCours = null; }
       const k = aFaire.shift(); if (!k) return (tousPrets = true);
-      if (k === 'lumieres') lancerLumieres(); else P[k] = prog(FS[k]);
+      if (k === 'lumieres') lancerLumieres(); else P[k] = prog(FS[k], k === 'image' ? VS_IMG : VS);
       enCours = k; clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return false;
     }
     aFaire.push('lumieres'); { const t = setInterval(() => { if (avancerProgrammes() || casse) clearInterval(t); }, 30); }
@@ -277,13 +282,23 @@ void main(){
     }
     // x, y, r en px CSS dans le repère m (la matrice du contexte double) ; a : intensité (1 = le blanc du calque) ; genre 0 : salles, 1 : ciel, 4 : halo de 22°
     function lueur(m, x, y, rayon, col, a, genre) { const e = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), X = (m[0] * x + m[2] * y + m[4]) * rE, Y = (m[1] * x + m[3] * y + m[5]) * rE; poser(X, Y, X, Y, couleur(col), a * EMAX, rayon * e * rE, genre || 0); }
-    // un tracé brisé ; feu : corps teinté, voile et cœur blanc (sinon un trait nu)
-    function trait(m, p, col, w, a, feu) {
+    // un tracé brisé ; feu : corps teinté, voile et cœur blanc (sinon un trait nu) ; ciel : trait nu continu des concerts (genre 2,6 ; le genre 3 des salles reste tel quel)
+    function trait(m, p, col, w, a, feu, ciel) {
       const c = couleur(col), k = a * EMAX, t = w * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) * rE, X = (q) => (m[0] * q[0] + m[2] * q[1] + m[4]) * rE, Y = (q) => (m[1] * q[0] + m[3] * q[1] + m[5]) * rE;
-      let x = X(p[0]), y = Y(p[0]); for (let i = 1; i < p.length; i++) { const u = X(p[i]), v = Y(p[i]); poser(x, y, u, v, c, k, t, feu ? 2 : 3, feu ? k * .7 : 0); x = u; y = v; }
+      let x = X(p[0]), y = Y(p[0]); for (let i = 1; i < p.length; i++) { const u = X(p[i]), v = Y(p[i]); poser(x, y, u, v, c, k, t, feu ? 2 : ciel ? 2.6 : 3, feu ? k * .7 : 0); x = u; y = v; }
+    }
+    // une image dans l'émission : sa texture est envoyée une fois, puis elle ne coûte plus que ses pixels (rien ne passe par le calque 2D)
+    let poses = []; const textures = new Map();
+    function image(m, im, x, y, w, h, a) { poses.push([im, m, x, y, w, h, a * EMAX]); }
+    function texImage(im) {
+      let t = textures.get(im); if (t) return t; if (textures.size > 40) { for (const x of textures.values()) gl.deleteTexture(x); textures.clear(); }
+      t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); textures.set(im, t); return t;
     }
     function tirerLumieres() {
+      for (const q of poses) q[7] = texImage(q[0]);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      for (const [, m, x, y, w, h, k, t] of poses) passe(P.image, F.fb, eW, eH, (u) => { u('uT', t); u('uM', [m[0], m[1], m[2], m[3]]); u('uBoite', [x, y, w, h]); u('uPos', [m[4], m[5], W, H]); u('uK', k); });
       if (nL) {
         gl.useProgram(pL); gl.uniform2f(uL.res, eW, eH); gl.uniform4f(uL.cercle, cercle[0] * rE, cercle[1] * rE, cercle[2] * rE, 0);
         gl.bindVertexArray(vaoL); gl.bindBuffer(gl.ARRAY_BUFFER, bufL);
@@ -334,7 +349,7 @@ void main(){
     let garde = false;
     function debut(garder) {
       if (cE.sale !== false) { xE.save(); xE.setTransform(1, 0, 0, 1, 0, 0); xE.clearRect(0, 0, eW, eH); xE.restore(); cE.sale = false; }
-      nL = 0; cercle = [0, 0, 0, 0]; glaces = null; garde = !!garder;
+      nL = 0; poses = []; cercle = [0, 0, 0, 0]; glaces = null; garde = !!garder;
       if (!opts.matiere && !garde) { xA.save(); xA.setTransform(1, 0, 0, 1, 0, 0); xA.clearRect(0, 0, cA.width, cA.height); xA.restore(); }
       ctx.matiere(); ctx.sale = false;
     }
@@ -407,7 +422,7 @@ void main(){
     }
     // efface les persistances (changement de scène : rien ne doit traîner d'une scène à l'autre)
     function effacer() { for (const c of [P1, P2]) if (c) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } }
-    return { gl, canvas, ctx, lueur, trait, decouper(x, y, rayon) { cercle = [x, y, rayon, 0]; }, glace(f) { glaces = f; }, debut, rendre, taille, photo, effacer, emission: cE, matiere: cA, get W() { return W; }, get H() { return H; }, EMAX };
+    return { gl, canvas, ctx, lueur, trait, image, decouper(x, y, rayon) { cercle = [x, y, rayon, 0]; }, glace(f) { glaces = f; }, debut, rendre, taille, photo, effacer, emission: cE, matiere: cA, get W() { return W; }, get H() { return H; }, EMAX };
   }
   return { creer, doubleContexte, EMAX };
 })();

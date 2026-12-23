@@ -481,6 +481,8 @@
 </style>
 <style>[hidden]{display:none!important}
 #fade{position:fixed;inset:0;background:#030d1a;opacity:0;pointer-events:none;z-index:6}
+#attente{position:fixed;inset:0;background:#030d1a;opacity:0;pointer-events:none;z-index:5;transition:opacity .45s ease}
+#attente.la{opacity:1;transition:opacity .3s ease .12s}
 .travel{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;margin:6px 0 16px}
 .travel button,.floatbar{color:white;border-radius:17px;border:1px solid #ffffff36;background:#081929b5;backdrop-filter:blur(16px)}
 .travel button{padding:16px 12px;text-align:left;background:linear-gradient(140deg,#265e66,#152e40);font-size:14px}
@@ -567,7 +569,7 @@ input[type=range]{min-height:44px}
 <canvas id="lumCanvas" aria-hidden="true" hidden></canvas>
 <canvas id="foudreCanvas" aria-label="Salle de la foudre" hidden></canvas>
 
-<div id="fade"></div><main id="hud"><div id="guess" class="interactive floatbar" hidden><button id="anew">Autre ciel</button><button id="clue">Un indice</button><button id="nextForm">Suivant ›</button></div>
+<div id="fade"></div><div id="attente" class="la"></div><main id="hud"><div id="guess" class="interactive floatbar" hidden><button id="anew">Autre ciel</button><button id="clue">Un indice</button><button id="nextForm">Suivant ›</button></div>
 <button id="journey" class="interactive floatbar" hidden>■ Fin du voyage</button>
 
   <header class="mast">
@@ -1341,6 +1343,13 @@ window.LUNE_CARTE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUE
   // Réponse impulsionnelle calculée : bruit décorrélé par canal, décroissance de 60 dB sur `duree`, aigus qui
   // s'éteignent plus vite que les graves (filtre passe-bas qui se referme), premières réflexions.
   function reponse(ctx, id) {
+    const entiere = reponseEntiere(ctx, id), n = Math.round(DUREE_MODESTE * ctx.sampleRate);
+    if (!MODESTE || typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext) || entiere.length <= n) return entiere;
+    const court = ctx.createBuffer(2, n, ctx.sampleRate), m = n * 0.55;      // le début est gardé tel quel, la fin s'éteint en douceur
+    for (let c = 0; c < 2; c++) { const s = entiere.getChannelData(c), d = court.getChannelData(c); for (let i = 0; i < n; i++) d[i] = s[i] * (i < m ? 1 : Math.pow(Math.cos((i - m) / (n - m) * Math.PI / 2), 2)); }
+    return court;
+  }
+  function reponseEntiere(ctx, id) {
     const S = SALLES.find((x) => x.id === id) || SALLES[1];
     const fe = ctx.sampleRate, pre = Math.floor(fe * (S.predelai || 0)), n = Math.floor(fe * S.duree) + pre, buf = ctx.createBuffer(2, n, fe);
     for (let c = 0; c < 2; c++) {
@@ -1416,34 +1425,92 @@ window.LUNE_CARTE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUE
     return c;
   }
 
+  // un appareil modeste : téléphone, tablette, ou peu de mémoire. La réverbération y est raccourcie (son coût suit sa durée).
+  const MODESTE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.deviceMemory || 8) <= 4);
+  const DUREE_MODESTE = 1.1;
+
+  // ───── la garde d'un contexte : reprise s'il s'arrête sans qu'on l'ait demandé, compte des sources, débranchement, allègement ─────
+  const gardes = new WeakMap();
+  function garder(ctx, voixMax) {
+    if (gardes.has(ctx)) return gardes.get(ctx);
+    const G = { vives: 0, pic: 0, retenues: 0, retards: 0, retardMs: 0, reprises: 0, allegements: 0, alleger: [], journal: [] }; gardes.set(ctx, G);
+    if (typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext)) return G;      // rendu hors ligne : rien à garder
+    const max = voixMax == null ? (MODESTE ? 32 : 72) : voixMax, noter = (q) => { G.journal.push([Math.round(performance.now()), q]); if (G.journal.length > 40) G.journal.shift(); };
+    // le module qui suspend son contexte (muet) le veut : on ne le relance pas ; close : on ne garde plus rien
+    let voulu = false, partie = ctx.state === 'running', essai = 0, minuterie = 0;
+    const proto = AudioContext.prototype;
+    ctx.suspend = function () { voulu = true; return proto.suspend.call(ctx); };
+    ctx.resume = function () { voulu = false; return proto.resume.call(ctx); };
+    const relancer = () => { minuterie = 0; if (voulu || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return; proto.resume.call(ctx).catch(() => {}); if (essai++ < 30) minuterie = setTimeout(relancer, Math.min(4000, 400 * essai)); };
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'running') { if (partie && essai) { G.reprises++; noter('son reparti'); } partie = true; essai = 0; } else if (partie && !voulu && ctx.state !== 'closed') { noter('son arrêté (' + ctx.state + ')'); if (!minuterie) minuterie = setTimeout(relancer, 120); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && partie) { essai = 0; if (!minuterie) relancer(); } });
+    addEventListener('pointerdown', () => { if (partie && ctx.state !== 'running') { essai = 0; relancer(); } }, true);
+    // les bruits brefs en trop sont tus (joués vides : leur fin est annoncée comme d'habitude) ; les nappes continues ne comptent pas
+    const compter = (src) => { G.vives++; if (G.vives > G.pic) G.pic = G.vives; src.__compte = true; };
+    const suivre = (src) => { src.addEventListener('ended', () => { if (src.__compte) G.vives--; try { src.disconnect(); } catch (e) { /* déjà débranché */ } }); return src; };
+    if (max > 0) {
+      ctx.createBufferSource = function () {
+        const src = suivre(proto.createBufferSource.call(ctx)), start = src.start;
+        src.start = function (t, a, d) {
+          if (!src.loop && src.buffer && src.buffer.duration < 12) { if (G.vives >= max) { G.retenues++; start.call(src, 0); src.stop(0); src.stop = () => {}; return undefined; } compter(src); }
+          return start.apply(src, arguments);
+        };
+        return src;
+      };
+      ctx.createOscillator = function () {
+        const src = suivre(proto.createOscillator.call(ctx)), stop = src.stop, ne = performance.now();
+        src.stop = function (t) {
+          if (!src.__compte && t - ctx.currentTime < 12 && performance.now() - ne < 30) { if (G.vives >= max) { G.retenues++; src.stop = () => {}; return stop.call(src, 0); } compter(src); }
+          return stop.apply(src, arguments);
+        };
+        return src;
+      };
+    }
+    // retards : le compteur du navigateur. Plus de 15 ms de trous en deux secondes : on retire le plus cher (réverbération, puis égaliseur)
+    let vu = null, ct = -1, fige = 0;
+    const tic = setInterval(() => {
+      if (ctx.state === 'closed') { clearInterval(tic); return; } if (ctx.state !== 'running' || document.hidden) { vu = null; ct = -1; fige = 0; publier(); return; }
+      if (ctx.currentTime === ct) { if (++fige === 2) { noter('son figé'); proto.suspend.call(ctx).then(() => proto.resume.call(ctx)).then(() => { G.reprises++; }, () => {}); } } else fige = 0; ct = ctx.currentTime;
+      const q = ctx.playbackStats, r = q && q.underrunDuration != null ? q.underrunDuration : null;
+      if (r != null) { if (vu != null && r > vu + 0.0005) { G.retards++; G.retardMs += Math.round((r - vu) * 1000); if (r - vu > 0.015 && G.alleger.length) { G.allegements++; noter('allégé : ' + Math.round((r - vu) * 1000) + ' ms de retard'); G.alleger.shift()(); } } vu = r; }
+      publier();
+    }, 2000);
+    const publier = () => { if (window.MOTEUR_SON && window.VOYAGES_SON_MESURES) return; window.VOYAGES_SON_MESURES = { etat: ctx.state, voix: G.vives, voixPic: G.pic, voixMax: max, refusees: G.retenues, retards: G.retards, retardMs: G.retardMs, reprises: G.reprises, allegements: G.allegements, latenceMs: Math.round(1000 * Math.max(ctx.outputLatency || 0, ctx.baseLatency || 0)), taux: ctx.sampleRate, compteur: ctx.playbackStats ? 'navigateur' : 'aucun', journal: G.journal.slice() }; };
+    return G;
+  }
+
   function creer(ctx, options) {
-    const o = options || {};
+    const o = options || {}, garde = garder(ctx, o.voixMax);
     const gain = (v) => { const g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; };
     const entree = gain(1), pre = gain(1);
-    const basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95;
-    entree.connect(pre).connect(basses);
-    let dernier = basses;
-    const eq = BANDES.map((f, i) => {
-      const b = ctx.createBiquadFilter();
-      b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking';
-      b.frequency.value = f; b.Q.value = 1.36;
-      dernier.connect(b); dernier = b;
-      return b;
-    });
-    // largeur : matrice gauche/droite (g→g, d→g, g→d, d→d)
-    const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2);
-    dernier.channelCountMode = 'explicit'; dernier.channelCount = 2; dernier.connect(separe);
-    const matrice = [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; });
+    // les étages facultatifs (basses, égaliseur, largeur, écho, réverbération) ne sont construits que si un réglage les demande :
+    // au repos ils ne changeaient rien au son, mais coûtaient sans arrêt près de deux fois le reste de la chaîne
     const bus = gain(1);
-    fusion.connect(bus);
-    // écho : retard réinjecté, adouci à chaque passage
-    const retard = ctx.createDelay(2), reinjection = gain(0.32), douceur = ctx.createBiquadFilter(), echo = gain(0);
-    douceur.type = 'lowpass'; douceur.frequency.value = 3800;
-    fusion.connect(retard); retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
-    // réverbération
-    const reverb = ctx.createConvolver(), espace = gain(0);
-    let salle = null;
-    fusion.connect(reverb).connect(espace).connect(bus);
+    let basses = null, eq = null, matrice = null, retard = null, echo = null, reverb = null, espace = null, salle = null, sansEspace = false, sansCouleur = false;
+    entree.connect(pre); pre.connect(bus);
+    function relier() {      // pre → (couleur) → (largeur) → bus, avec écho et réverbération en dérivation
+      pre.disconnect(); let n = pre;
+      if (basses && !sansCouleur) { n.connect(basses); basses.disconnect(); let d = basses; for (const b of eq) { d.disconnect(); d.connect(b); d = b; } d.disconnect(); n = d; }
+      if (matrice && !sansCouleur) { n.connect(matrice.separe); n = matrice.fusion; n.disconnect(); }
+      n.connect(bus);
+      if (echo && !sansEspace) n.connect(retard);
+      if (reverb && !sansEspace) n.connect(reverb);
+    }
+    function faireCouleur() {
+      basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95; basses.gain.value = 0;
+      eq = BANDES.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.36; b.gain.value = 0; return b; });
+    }
+    function faireLargeur() {      // matrice gauche/droite (g→g, d→g, g→d, d→d)
+      const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2), adapte = gain(1); adapte.channelCountMode = 'explicit'; adapte.channelCount = 2; adapte.connect(separe);
+      matrice = { separe: adapte, fusion, g: [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; }) };
+    }
+    function faireEcho() {      // retard réinjecté, adouci à chaque passage
+      retard = ctx.createDelay(2); echo = gain(0); const reinjection = gain(0.32), douceur = ctx.createBiquadFilter(); douceur.type = 'lowpass'; douceur.frequency.value = 3800;
+      retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
+    }
+    function faireEspace() { reverb = ctx.createConvolver(); espace = gain(0); reverb.connect(espace).connect(bus); }
+    garde.alleger.push(() => { sansEspace = true; relier(); }, () => { sansCouleur = true; relier(); });
     // dynamique
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = 0; comp.ratio.value = 3; comp.knee.value = 6; comp.attack.value = 0.01; comp.release.value = 0.2;
@@ -1461,13 +1528,17 @@ window.LUNE_CARTE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUE
       const lisse = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.028);
       // réserve : on retire la moitié de la plus forte remontée d'égaliseur pour ne pas saturer
       lisse(pre.gain, Math.pow(10, (R.pre + (R.ajustement || 0) - 0.5 * Math.max(0, R.basses, ...R.eq)) / 20));
-      lisse(basses.gain, R.basses);
-      eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0));
-      const L = clamp(R.largeur, 0, 200) / 100;
-      matrice.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
-      lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
-      lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
-      lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
+      let neuf = false; const L = clamp(R.largeur, 0, 200) / 100;
+      if (!basses && (R.basses || R.eq.some((v) => v))) { faireCouleur(); neuf = true; }
+      if (!matrice && L !== 1) { faireLargeur(); neuf = true; }
+      if (!echo && R.echo > 0) { faireEcho(); neuf = true; }
+      if (!reverb && R.espace > 0) { faireEspace(); neuf = true; }
+      if (neuf) relier();
+      if (basses) { lisse(basses.gain, R.basses); eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0)); }
+      if (matrice) matrice.g.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
+      if (echo) lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
+      if (echo) lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
+      if (espace) lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
       if (R.salle !== salle && R.espace > 0) { salle = R.salle; reverb.buffer = reponse(ctx, salle); }
       const c = clamp(R.compresseur, 0, 100);
       lisse(comp.threshold, -c * 0.3);
@@ -1486,11 +1557,11 @@ window.LUNE_CARTE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUE
         return aj;
       },
       detruire() { try { entree.disconnect(); plafond.disconnect(); } catch (e) { /* déjà débranché */ } },
-      noeuds: { pre, basses, eq, comp, lim, plafond, reverb },
+      noeuds: { pre, comp, lim, plafond }, garde,
     };
   }
 
-  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo };
+  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo, garder, MODESTE };
   if (typeof window !== 'undefined') window.SORTIE_AUDIO = SORTIE_AUDIO;
 })();
 
@@ -2608,6 +2679,36 @@ function cumulusMap(limit=4096,photo=false){
   maps.cumulus={w,h,data};
   return maps.cumulus;
 }
+
+/* Les cartes calculées (bruits, relief, aurore, bancs de nuages…) se font dans des travailleurs, dès l'ouverture : mêmes fonctions, recopiées
+   par leur texte, donc mêmes octets. carte(nom) rend la carte, ou null tant qu'elle n'est pas là. Sans travailleur, elle est calculée sur place. */
+const Cartes=(()=>{
+  const FONCTIONS=[clamp,lerp,makeRng,hash2i,hash2xy,tileValueNoise,tileFbm,tileWorley,buildNoiseTexture,buildSpecialTexture,buildTransmittanceLUT,perm289,simplexCorner,simplex,ease,buildVolume,buildRange,cubic,buildPolar,rangeMap,polarMap,cumulusMap];
+  const FAIRE={bruit:()=>({data:buildNoiseTexture(256)}),air:()=>({data:buildTransmittanceLUT(256,64)}),special:()=>({data:buildSpecialTexture(256)}),volume:()=>({data:buildVolume()}),range:(o)=>rangeMap(o.limite),polar:(o)=>polarMap(o.limite),cumulus:(o)=>cumulusMap(o.limite,o.photo)};
+  const pretes={},demandees={};let ouvriers=null,tour=0,limite=4096;
+  function ouvrir(){
+    if(ouvriers)return;ouvriers=[];
+    const texte='const DEG=Math.PI/180;const maps={};let dream=false,seed=12;const modestDevice='+modestDevice+';\n'+FONCTIONS.map(String).join('\n')+'\nconst FAIRE={'+Object.keys(FAIRE).map(k=>k+':'+FAIRE[k]).join(',')+'};\nonmessage=(e)=>{const o=e.data;dream=o.dream;seed=o.seed;if(o.nom==="cumulus")maps.cumulus=null;const c=FAIRE[o.nom](o),d=new Uint8Array(c.data);postMessage({nom:o.nom,cle:o.cle,w:c.w,h:c.h,data:d},[d.buffer])};';
+    try{
+      const url=URL.createObjectURL(new Blob([texte],{type:'text/javascript'}));
+      for(let i=0;i<2;i++){const w=new Worker(url);w.onmessage=(e)=>recevoir(e.data);w.onerror=(e)=>{if(e.preventDefault)e.preventDefault();console.warn('cartes : calcul dans la page',e.message);abandonner();};ouvriers.push(w);}
+    }catch(e){abandonner();}
+  }
+  function abandonner(){if(ouvriers)ouvriers.forEach(w=>w.terminate());ouvriers=[];}
+  function recevoir(m){if(demandees[m.nom]!==m.cle)return;pretes[m.nom]={cle:m.cle,carte:{w:m.w,h:m.h,data:m.data}};if(m.nom==='range'||m.nom==='polar')maps[m.nom]=pretes[m.nom].carte;}
+  const cle=(nom,photo)=>nom==='cumulus'?[nom,!!photo,dream,dream?seed:0].join():nom;
+  function carte(nom,photo){
+    const k=cle(nom,photo);if(pretes[nom]&&pretes[nom].cle===k)return pretes[nom].carte;
+    if(demandees[nom]!==k){
+      demandees[nom]=k;ouvrir();const o={nom,cle:k,limite,photo:!!photo,dream,seed};
+      if(ouvriers.length)ouvriers[tour++%ouvriers.length].postMessage(o);
+    }
+    if(ouvriers.length)return null;
+    if(nom==='cumulus')maps.cumulus=null;const c=FAIRE[nom](o2(photo));pretes[nom]={cle:k,carte:c};return c;
+  }
+  const o2=(photo)=>({limite,photo:!!photo});
+  return {carte,limiter(n){limite=n;},oublier(nom){delete demandees[nom];delete pretes[nom];}};
+})();
 
 function onlySea(s,aspect){
   if(s.siteIdx!==1 || Math.sin(s.yawRad)>=0)return false;
@@ -4578,6 +4679,51 @@ void main() {
   gl_FragColor = vec4(sat3(col), 1.0);
 }
 `;
+/* Le ciel et ses nuages tiennent dans deux très gros nuanceurs (deux secondes de compilation sur un téléphone). Chacun est découpé en
+   parts : une part que la scène n'emploie pas est remplacée par le résultat neutre qu'elle rendrait de toute façon (mêmes seuils que ses
+   gardes), donc l'image est la même. PARTS[genre][nom] = [bit, { fonction : corps neutre }]. */
+const ZERO3='return vec3(0.0);',ZERO4='return vec4(0.0);';
+const PARTS={
+  ciel:{
+    nuit:[1,{renderStars:ZERO3,renderPlanets:ZERO3,shoreLights:ZERO3}],
+    lune:[2,{renderMoon:'moonMask=0.0; return vec3(0.0);'}],
+    aurore:[4,{evalAurora:ZERO3,northernLights:ZERO3}],
+    poeme:[8,{wandering:ZERO3}],
+    pluie:[16,{evalPrecipCurtain:'curtainDist=999.0; return vec4(0.0);'}],
+    halos:[32,{evalOptics:ZERO3}],
+    mer:[64,{hasWater:'return false;',waterSlope:'return vec2(0.0);',merPente:'s2=0.0; P=vec2(0.0); pied=0.0; return vec2(0.0);',merEclat:ZERO3}],
+    coton:[128,{fairClouds:ZERO4}],
+    large:[256,{maritimeSky:'return sky;'}],
+  },
+  nuages:{
+    haut:[1,{evalHighClouds:'csHaloAmt=0.0; return vec4(0.0);'}],
+    moyen:[2,{evalMidClouds:'midTrans=1.0; asFrost=0.0; acCorona=0.0; return vec4(0.0);'}],
+    bas:[4,{sampleLowField:'mam=0.0; return 0.0;'}],
+    geant:[8,{sampleHeroCb:'isAnvil=0.0; mam=0.0; return 0.0;'}],
+    mer:[16,{hasWater:'return false;'}],
+  },
+};
+function sansCorps(src,fonction,corps){
+  const m=new RegExp('^(?:float|vec[234]|bool) '+fonction+'\\([^)]*\\) *\\{','m').exec(src);
+  if(!m)throw Error('nuanceur : '+fonction+' introuvable');
+  let i=m.index+m[0].length,n=1;while(n){const c=src[i++];if(c==='{')n++;else if(c==='}')n--;}
+  return src.slice(0,m.index+m[0].length)+' '+corps+' }'+src.slice(i);
+}
+function variante(genre,source,masque){
+  for(const [bit,corps] of Object.values(PARTS[genre]))if(!(masque&bit))for(const k in corps)source=sansCorps(source,k,corps[k]);
+  if(genre==='nuages'&&!(masque&12))source=sansCorps(source,'evalLowClouds','lowTrans=1.0; return vec4(0.0);');
+  return source;
+}
+const eauDe=(st)=>(st.siteIdx>2.5&&st.siteIdx<3.5)||(st.siteIdx>.5&&st.siteIdx<1.5);
+function partsDuCiel(st){
+  let m=0;const g=st.lFeat&8||st.mFeat&8,vive=(st.clouds||st.pIdx);
+  if(st.night>0)m|=1;if(st.moonDir[1]>=-.05)m|=2;if(st.aurora>=.001)m|=4;if((st.poem===1||st.poem===2)&&st.night>=.001)m|=8;
+  if(st.pIdx>.5||g)m|=16;if(st.pIdx>.5||st.hCode>2.5||(st.mCode===1&&vive))m|=32;
+  if(eauDe(st))m|=64;if(st.clouds&&st.cotton)m|=128;if(st.fairDay>0)m|=256;return m;
+}
+function partsDesNuages(st){
+  let m=0;if(st.hCode&&st.hCov>=.01)m|=1;if(st.mCode&&st.mCov>=.01)m|=2;if(st.lCode&&st.lCov>=.01)m|=4;if(st.heroStr>=.02)m|=8;if(eauDe(st))m|=16;return m;
+}
 /* ============================================================================
    5. WEBGL SKY RENDERER (WebGL1, adaptive DPR, zero external assets)
    ============================================================================ */
@@ -4585,7 +4731,8 @@ class SkyRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     const opts = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
-    this.gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
+    // WebGL 2 d'abord (mêmes nuanceurs) : ses clôtures disent sans bloquer quand la carte a fini de compiler
+    this.gl = canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
     if (!this.gl) throw new Error('WebGL indisponible sur cet appareil.');
     this.dprScale = modestDevice ? 0.80 : 1;
     this.quality = 'auto';
@@ -4594,22 +4741,26 @@ class SkyRenderer {
     this.sampleFrames = 0;
     this.frameIndex = 0;
     this.previous = null;
+    this.saut = true;        // la scène vient de changer : on attend qu'elle soit complète avant de la montrer
     this.init();
     // Android peut reprendre le contexte WebGL (écran éteint, application en arrière-plan) : tout ce qui vit côté carte graphique est recréé à son retour
     if (window.SOCLE && window.SOCLE.gardeGL) window.SOCLE.gardeGL(canvas, { restaure: () => this.restaurer() });
   }
 
   restaurer() {
-    for (const k of ['range','special','cotton','lastBank','cloudPass','volume','buffers','polar','forest']) this[k] = null;
+    for (const k of ['fondBruit','fondAir','range','special','cotton','lastBank','volume','buffers','polar','forest']) this[k] = null;
+    this.saut = true;
     this.pauseKey = null;
     this.init();
   }
 
+  // All the ramps in these shaders are scalar, including descending ones.
+  traduire(src) { return src.replace(/[^\x09\x0a\x0d\x20-\x7e]/g,' ').replace(/\bsmoothstep\(/g,'ramp('); }
+
   compile(type, src) {
     const gl = this.gl;
     const sh = gl.createShader(type);
-    // All the ramps in these shaders are scalar, including descending ones.
-    gl.shaderSource(sh,src.replace(/[^\x09\x0a\x0d\x20-\x7e]/g,' ').replace(/\bsmoothstep\(/g,'ramp('));
+    gl.shaderSource(sh,this.traduire(src));
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
       const log = gl.getShaderInfoLog(sh) || 'Erreur shader inconnue';
@@ -4667,18 +4818,28 @@ class SkyRenderer {
     return tex;
   }
 
-  makeProgram(source) {
-    const gl = this.gl;
-    const fs = this.compile(gl.FRAGMENT_SHADER,source);
-    const prog = gl.createProgram();
+  // Un programme lancé, sans rien demander à la carte ; finir() l'interroge quand elle a fini.
+  lancer(source) {
+    const gl = this.gl, sh=gl.createShader(gl.FRAGMENT_SHADER), prog = gl.createProgram();
+    gl.shaderSource(sh,this.traduire(source));gl.compileShader(sh);
     gl.attachShader(prog, this.vs);
-    gl.attachShader(prog, fs);
+    gl.attachShader(prog, sh);
     gl.bindAttribLocation(prog,0,'aPos');
-    gl.linkProgram(prog);
+    gl.linkProgram(prog);gl.flush();
+    return {prog,sh,source,cloture:gl.fenceSync?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null,images:0};
+  }
+  fini(L) {
+    const gl=this.gl;L.images++;
+    if(!L.cloture)return L.images>10;
+    if(gl.getSyncParameter(L.cloture,gl.SYNC_STATUS)!==gl.SIGNALED)return false;
+    gl.deleteSync(L.cloture);return true;
+  }
+  finir({prog,sh,source}) {
+    const gl = this.gl;
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      throw new Error('Program link error: ' + gl.getProgramInfoLog(prog));
+      throw new Error('Program link error: ' + gl.getProgramInfoLog(prog)+'\n'+(gl.getShaderInfoLog(sh)||''));
     }
-    gl.deleteShader(fs);
+    gl.deleteShader(sh);
     gl.useProgram(prog);
     const u={};
     for (const match of source.matchAll(/uniform\s+\w+\s+(u\w+)\s*;/g)) {
@@ -4687,6 +4848,24 @@ class SkyRenderer {
     const samplers={uNoise:0,uSpecial:1,uTrans:2,uMoonTex:3,uSkyView:4,uCloudLayer:5,uVolume:6,uPolar:6,uRange:7};
     for (const [name,unit] of Object.entries(samplers)) if(u[name]) gl.uniform1i(u[name],unit);
     return {prog,u};
+  }
+  /* Le programme du genre ('air' | 'ciel' | 'nuages') qui a au moins les parts du masque ; null s'il se compile encore. Un seul à la fois. */
+  programme(genre,masque) {
+    const cat=this.catalogue[genre];let mieux=null;
+    for(const [m,P] of cat)if(P.u&&(m&masque)===masque&&(!mieux||m<mieux[0]))mieux=[m,P];
+    if(mieux)return mieux[1];
+    if(!cat.has(masque)){const P={genre,masque};cat.set(masque,P);this.aCompiler.push(P);}
+    return null;
+  }
+  /* à défaut : celui qui a le plus de parts en commun */
+  approche(genre,masque) {
+    let mieux=null,n=-1;for(const [m,P] of this.catalogue[genre])if(P.u){let k=0;for(let b=m&masque;b;b&=b-1)k++;if(k>n){n=k;mieux=P;}}
+    return mieux;
+  }
+  battre() {
+    if(this.enCours){if(!this.fini(this.enCours.L))return;const P=this.enCours;this.enCours=null;Object.assign(P,this.finir(P.L));P.L=null;}
+    const P=this.aCompiler.shift();if(!P)return;
+    P.L=this.lancer(P.genre==='air'?SKY_LUT_GLSL:variante(P.genre,P.genre==='ciel'?FRAG_SRC:CLOUD_GLSL,P.masque));this.enCours=P;
   }
 
   bind(unit,tex) {
@@ -4710,8 +4889,8 @@ class SkyRenderer {
     const gl=this.gl;
     if (!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision) throw Error('Précision GPU insuffisante');
     this.vs=this.compile(gl.VERTEX_SHADER,VERT_SRC);
-    this.atmosphere=this.makeProgram(SKY_LUT_GLSL);
-    this.camera=this.makeProgram(FRAG_SRC);
+    this.catalogue={air:new Map(),ciel:new Map(),nuages:new Map()};this.aCompiler=[];this.enCours=null;
+    this.programme('air',0);this.battre();
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
@@ -4720,8 +4899,7 @@ class SkyRenderer {
     gl.disable(gl.DITHER);
 
     this.textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.uploadTex(0, 256, 256, buildNoiseTexture(256), true, true);
-    this.uploadTex(2, 256, 64,  buildTransmittanceLUT(256, 64), false, false);
+    Cartes.limiter(this.textureLimit);Cartes.carte('bruit');Cartes.carte('air');
     this.moonTexture(3);
     this.empty=this.uploadTex(5,1,1,new Uint8Array(4),false,false);
     this.bind(1,this.empty);
@@ -4820,11 +4998,6 @@ class SkyRenderer {
     gl.uniform4f(u.uGround, st.gWet, st.gSnow, st.gIce, st.gHail);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if(!pass.checked){
-      const error=gl.getError();
-      if(error!==gl.NO_ERROR)throw new Error(`Premier rendu WebGL : ${error}`);
-      pass.checked=true;
-    }
   }
 
   render(st) {
@@ -4838,33 +5011,25 @@ class SkyRenderer {
       this.pauseKey=key;
       if(this.held>(st.clouds && !st.cotton?14:0) && !app.capture && !needsMeter())return;
     }else this.pauseKey=null;
+    const P=this.reunir(st);if(!P)return false;   // la scène se prépare : l'image d'avant reste
     if(!old || Math.abs(st.sunDir[1]-this.skyElevation)>0.00009 || Math.abs(st.turb-this.skyTurb)>0.005) {
       this.bind(4,this.empty);
       this.bind(5,this.empty);
-      this.draw(this.atmosphere,this.lut,st);
+      this.draw(P.air,this.lut,st);
       this.skyElevation=st.sunDir[1]; this.skyTurb=st.turb;
     }
     this.bind(4,this.lut.tex);
-    if(!onlySea(st,this.canvas.width/this.canvas.height) && !this.range){
-      const terrain=rangeMap(this.textureLimit);
-      this.range=this.uploadTex(7,terrain.w,terrain.h,terrain.data,false,false);
-    }
-    if(!this.special && ((st.clouds && !st.cotton) || st.pIdx || (st.mFeat&8) || (st.lFeat&8))){
-      this.special=this.uploadTex(1,256,256,buildSpecialTexture(256),true,true);
-    }
     let cloudImage=this.empty;
     if(st.clouds && st.cotton){
-      const map=cumulusMap(this.textureLimit,this.quality==='high');
-      if(this.lastBank!==map){this.lastBank=map;
+      const map=P.banc;
+      if(map && this.lastBank!==map){this.lastBank=map;
         if(this.cotton)gl.deleteTexture(this.cotton);
         this.cotton=this.uploadTex(5,map.w,map.h,map.data,true,false);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
         this.cloudWidth=map.w;
       }
-      cloudImage=this.cotton;
-    } else if(st.clouds) {
-      if(!this.cloudPass)this.cloudPass=this.makeProgram(CLOUD_GLSL);
-      if(!this.volume && (st.lCode || st.heroStr || st.mCode===1))this.volume=this.uploadTex(6,528,528,buildVolume(),false,false);
+      cloudImage=this.cotton||this.empty;
+    } else if(st.clouds && P.nuages) {
       if(this.needsCloudResize) {
         if(this.buffers) for(const {tex,fb} of this.buffers) {
           gl.deleteFramebuffer(fb); gl.deleteTexture(tex);
@@ -4882,22 +5047,45 @@ class SkyRenderer {
       this.bind(5,this.buffers[0].tex);
       // en définition réduite, un lissage plus long (moins de pas par image, plus d'images moyennées)
       const low=this.quality==='low' || this.dprScale<0.68;
-      this.draw(this.cloudPass,this.buffers[1],st,still ? (low?0.86:0.77):0);
+      this.draw(P.nuages,this.buffers[1],st,still ? (low?0.86:0.77):0);
       this.buffers.reverse();
       cloudImage=this.buffers[0].tex;
       this.frameIndex++;
     }
     this.bind(5,cloudImage);
-    if(!this.polar && st.aurora>0){
-      const polar=polarMap(this.textureLimit);
-      this.polar=this.uploadTex(6,polar.w,polar.h,polar.data,false,false);
-    }
     if(st.siteIdx===5){
       if(!this.forest)this.forest=this.uploadTex(6,...forestTexture(this.textureLimit),true,false);
       this.bind(6,this.forest);
     }else this.bind(6,this.polar||this.empty);
-    this.draw(this.camera,null,st);
+    this.draw(P.ciel,null,st);
     this.previous=st;
+  }
+  /* Tout ce que demande cette image : programmes et cartes. Après un changement de scène, null tant qu'il manque quelque chose ; en cours
+     de route (la nuit qui tombe, un nuage ajouté), on dessine avec ce qu'on a et la suite arrive toute seule. */
+  reunir(st) {
+    let envois=0;const manque=[];
+    const carte=(cle,nom,poser,photo)=>{if(this[cle])return;const c=Cartes.carte(nom,photo);if(!c){manque.push(nom);return;}if(envois++){manque.push(nom);return;}this[cle]=poser(c)||true;};
+    carte('fondBruit','bruit',c=>this.uploadTex(0,256,256,c.data,true,true));
+    carte('fondAir','air',c=>this.uploadTex(2,256,64,c.data,false,false));
+    const volumes=st.clouds&&!st.cotton,air=this.programme('air',0),ciel=this.programme('ciel',partsDuCiel(st)),nuages=volumes?this.programme('nuages',partsDesNuages(st)):null;
+    if(!onlySea(st,this.canvas.width/this.canvas.height))carte('range','range',c=>this.uploadTex(7,c.w,c.h,c.data,false,false));
+    if(volumes || st.pIdx || (st.mFeat&8) || (st.lFeat&8))carte('special','special',c=>this.uploadTex(1,256,256,c.data,true,true));
+    if(volumes&&(st.lCode || st.heroStr || st.mCode===1))carte('volume','volume',c=>this.uploadTex(6,528,528,c.data,false,false));
+    if(st.aurora>0)carte('polar','polar',c=>this.uploadTex(6,c.w,c.h,c.data,false,false));
+    let banc=null;if(st.clouds&&st.cotton){banc=Cartes.carte('cumulus',this.quality==='high');if(!banc&&!this.cotton||!banc&&dream)manque.push('cumulus');}
+    this.battre();
+    const essentiel=this.fondBruit&&this.fondAir&&air;
+    if(!essentiel)return null;
+    if(this.saut&&(manque.length||!ciel||volumes&&!nuages))return null;
+    const P={air,ciel:ciel||this.approche('ciel',partsDuCiel(st)),nuages:nuages||(volumes?this.approche('nuages',partsDesNuages(st)):null),banc};
+    if(!P.ciel)return null;
+    if(!this.saut)this.prevoir();
+    this.saut=false;return P;
+  }
+  /* au calme, les cartes des autres scènes : le changement suivant ne les attendra pas */
+  prevoir() {
+    if(this.prevues||(this.nbPrevoir=(this.nbPrevoir||0)+1)<90)return;
+    for(const n of ['special','volume','range','polar'])Cartes.carte(n);this.prevues=true;
   }
 }
 
@@ -5815,7 +6003,7 @@ class SkyAudio {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = new AC({latencyHint:'playback'});
+    const ctx = new AC({latencyHint:0.12});
     this.ctx = ctx;
 
     // 3-second pink-ish noise buffer
@@ -6180,13 +6368,15 @@ function aireCachee(R, r, d) {      // part de la surface du disque de rayon R c
 }
 function getSkyExtras(hour, astro) {
   const s = SITES[app.site], dtm = dateAtHour(hour);
-  const planets = EPH.getPlanets(dtm, s.lat, s.lng).map(p => {
+  // planètes et axes de la Lune : reprises toutes les 3 s du ciel (0,01° de mouvement)
+  const cle = Math.round(+dtm / 3000) + ':' + s.lat + ':' + s.lng, garde = getSkyExtras.garde && getSkyExtras.garde.cle === cle ? getSkyExtras.garde : (getSkyExtras.garde = { cle, moonAxes: EPH.getMoonAxes(dtm, s.lat, s.lng), planets: EPH.getPlanets(dtm, s.lat, s.lng) });
+  const planets = garde.planets.map(p => {
     const v = azAltToVec(wrapDeg(p.azimuth * RAD + 180), p.altitude);
     const ext = 0.35 + 0.65 * ease(0.0, 0.2, v[1]);          // l'air épais près de l'horizon : plus terne
     const w = clamp(0.5 + 0.4 * (1.2 - p.mag), 0.55, 2.3) * ext * ease(-0.012, 0.02, v[1]);
     return [v[0], v[1], v[2], w];
   });
-  const out = { planets, moonAxes: EPH.getMoonAxes(dtm, s.lat, s.lng), moonDir: astro.moonDir, moonFrac: astro.moonFrac, moonR: 0.0118, shadow: null, sunVis: 1, eclDim: 1, obsc: 0, lumiereLune: 1 };
+  const out = { planets, moonAxes: garde.moonAxes, moonDir: astro.moonDir, moonFrac: astro.moonFrac, moonR: 0.0118, shadow: null, sunVis: 1, eclDim: 1, obsc: 0, lumiereLune: 1 };
   // éclipse de Lune (pleine Lune près d'un nœud) : géométrie de l'ombre en rayons lunaires ; la lumière du disque entier gouverne la lumière de lune du paysage
   if (astro.moonFrac > 0.9) {
     const sh = EPH.getShadow(dtm, s.lat, s.lng);
@@ -6268,6 +6458,7 @@ function applyPreset(id, instant) {
   if(app.compareSaved)setPlaying(app.compareSaved.playing);
   $('eventToast').classList.remove('show');
   app.activePreset = id;
+  if(renderer)renderer.saut=true;
   performanceMode=theatre.some(s=>s[0]===id)?id:'';
   stormOn=ORAGES.includes(id);
   stageFX.reset();updateStorm();
@@ -7545,6 +7736,8 @@ function updateGround(dt, pType, effInt) {
   }
 }
 
+let voile=true;
+function voiler(v){if(v===voile)return;voile=v;$('attente').classList.toggle('la',v);}
 function frame(now,initial=false) {
   requestAnimationFrame(frame);
   if(document.hidden && !initial){lastFrame=now;return;}
@@ -7667,10 +7860,13 @@ function frame(now,initial=false) {
   };
 
   if(live && !initial)renderer.adaptQuality(elapsed);
-  try {renderer.render(renderState);} catch(err){
+  let montre=true;
+  try {montre=renderer.render(renderState)!==false;} catch(err){
     if(renderer instanceof SkyRenderer){useSoftware(err);$('look').disabled=true;$('look').value='0';renderer.render(renderState);}
     else throw err;
   }
+  voiler(!montre);
+  if(!montre)return;
   $('guess').hidden=!dream||!cotton||trip;
   const impacts=sk.pDist==='here' && !['none','diamond_dust'].includes(sk.precip);
   const showForeground=app.showFg && !app.compareSaved && (impacts || Math.max(...Object.values(app.ground))>0.03);
@@ -7759,7 +7955,7 @@ function lookFor(){
  $('clue').textContent='Un indice';
 }
 $('nextForm').onclick=()=>{shape=(shape+1)%6;lookFor()};
-$('anew').onclick=()=>{seed=Math.floor(Math.random()*2147483647);maps.cumulus=null;lookFor()};
+$('anew').onclick=()=>{seed=Math.floor(Math.random()*2147483647);maps.cumulus=null;if(renderer)renderer.saut=true;lookFor()};
 window.exportSky=exportSky;
 function forestTexture(limit){
  const w=Math.min(limit,4096),h=w/8,c=document.createElement('canvas');
@@ -7874,6 +8070,10 @@ const LUMIERE = (() => {
   /* ── nuanceurs ── */
   const VS = `#version 300 es
 in vec2 aP; out vec2 vUv; void main(){ vUv = aP * .5 + .5; gl_Position = vec4(aP, 0., 1.); }`;
+  // une image posée par le GPU dans l'émission (L.image) : boîte en px CSS, matrice du contexte double
+  const VS_IMG = `#version 300 es
+in vec2 aP; out vec2 vUv; uniform vec4 uM, uBoite, uPos;
+void main(){ vec2 q = aP * .5 + .5, p = uBoite.xy + q * uBoite.zw; vUv = q; p = (vec2(uM.x * p.x + uM.z * p.y, uM.y * p.x + uM.w * p.y) + uPos.xy) / uPos.zw; gl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0., 1.); }`;
   const HEAD = `#version 300 es
 precision highp float; in vec2 vUv;
 `;
@@ -7914,7 +8114,7 @@ float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx +
   const VS_LUM = `#version 300 es
 in vec4 aS, aC, aG; uniform vec2 uRes; out vec2 vP; flat out vec4 vS, vC, vG;
 void main(){ vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec2 a = aS.xy, b = aS.zw, p;
-  if (aG.x > 1.5 && aG.x < 2.5){ vec2 d = b - a; float l = length(d); d = l > 1e-4 ? d / l : vec2(1., 0.); vec2 n = vec2(-d.y, d.x); float m = max(aC.w * 1.6, .6) * 2.8 + 1.;
+  if (aG.x > 1.5 && aG.x < 2.8){ vec2 d = b - a; float l = length(d); d = l > 1e-4 ? d / l : vec2(1., 0.); vec2 n = vec2(-d.y, d.x); float m = max(aC.w * (aG.x > 2.5 ? .4 : 1.6), .6) * 2.8 + 1.;
     vP = vec2(k.x < 0. ? -m : l + m, k.y * m); p = a + d * vP.x + n * vP.y; }
   else { vP = k; p = a + k * (aG.x > 3.5 ? aC.w * 1.35 : aC.w); }
   vS = vec4(length(b - a), 0., 0., 0.); vC = aC; vG = aG; gl_Position = vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.); }`;
@@ -7936,6 +8136,7 @@ void main(){
   const FS = {
     // le calque dessiné (8 bits) devient de la lumière ; les lueurs et les traits du GPU s'y ajoutent ensuite
     depot: HEAD + `uniform sampler2D uE; uniform float uEmax; out vec4 o; void main(){ o = vec4(texture(uE, vUv).rgb * uEmax, 1.); }`,
+    image: HEAD + `uniform sampler2D uT; uniform float uK; out vec4 o; void main(){ o = vec4(texture(uT, vUv).rgb * uK, 0.); }`,
     // émission (bornée comme l'était le calque : EMAX par couleur) → lumière, avec les deux persistances
     source: HEAD + `uniform sampler2D uE, uP1, uP2; uniform float uK1, uK2, uEmax, uPers; out vec4 o;
 void main(){ vec3 e = min(texture(uE, vUv).rgb, vec3(uEmax));
@@ -8026,20 +8227,32 @@ void main(){
     const half = gl.getExtension('EXT_color_buffer_half_float');
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    function prog(fs) {
+    function prog(fs, vs) {
       const p = gl.createProgram();
-      for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+      for (const [t, s] of [[gl.VERTEX_SHADER, vs || VS], [gl.FRAGMENT_SHADER, fs]]) {
         const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
-        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error('LUMIERE : ' + gl.getShaderInfoLog(sh));
         gl.attachShader(p, sh);
       }
       gl.bindAttribLocation(p, 0, 'aP'); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error('LUMIERE : ' + gl.getProgramInfoLog(p));
+      return { p, u: null };
+    }
+    function lire(pr) {
+      const p = pr.p; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error('LUMIERE : ' + gl.getProgramInfoLog(p) + gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s) || '').join(' '));
       const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
       for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
-      return { p, u };
+      pr.u = u;
     }
-    const P = {}; for (const k in FS) if (opts.photo ? k !== 'ciel' : k !== 'photo' && k !== 'decor') P[k] = prog(FS[k]);
+    const P = {}; for (const k in FS) if (opts.photo ? k !== 'ciel' && k !== 'image' : k !== 'photo' && k !== 'decor') P[k] = null;
+    /* les programmes se compilent l'un après l'autre, sans interroger la carte avant qu'elle ait fini (clôture) ; rendre() attend qu'ils soient tous là */
+    const aFaire = Object.keys(P); let enCours = null, clot = null, tousPrets = false, casse = false;
+    function avancerProgrammes() {
+      if (tousPrets || casse || gl.isContextLost()) return tousPrets;
+      if (enCours) { if (gl.getSyncParameter(clot, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(clot); try { if (enCours === 'lumieres') lireLumieres(); else lire(P[enCours]); } catch (e) { casse = true; console.warn(e); return false; } enCours = null; }
+      const k = aFaire.shift(); if (!k) return (tousPrets = true);
+      if (k === 'lumieres') lancerLumieres(); else P[k] = prog(FS[k], k === 'image' ? VS_IMG : VS);
+      enCours = k; clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return false;
+    }
+    aFaire.push('lumieres'); { const t = setInterval(() => { if (avancerProgrammes() || casse) clearInterval(t); }, 30); }
     function tex(w, h, f, data = null) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       if (f === 'h') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -8054,10 +8267,15 @@ void main(){
     }
     /* ── lueurs et traits du GPU ── */
     const N = 12; let don = new Float32Array(N * 2048), nL = 0, cercle = [0, 0, 0, 0], glaces = null;
-    const pL = gl.createProgram();
-    for (const [t, sr] of [[gl.VERTEX_SHADER, VS_LUM], [gl.FRAGMENT_SHADER, FS_LUM]]) { const sh = gl.createShader(t); gl.shaderSource(sh, sr); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error('LUMIERE : ' + gl.getShaderInfoLog(sh)); gl.attachShader(pL, sh); }
-    ['aS', 'aC', 'aG'].forEach((n, i) => gl.bindAttribLocation(pL, i, n)); gl.linkProgram(pL);
-    const uL = { res: gl.getUniformLocation(pL, 'uRes'), cercle: gl.getUniformLocation(pL, 'uCercle') };
+    const pL = gl.createProgram(); let uL = null;
+    function lancerLumieres() {
+      for (const [t, sr] of [[gl.VERTEX_SHADER, VS_LUM], [gl.FRAGMENT_SHADER, FS_LUM]]) { const sh = gl.createShader(t); gl.shaderSource(sh, sr); gl.compileShader(sh); gl.attachShader(pL, sh); }
+      ['aS', 'aC', 'aG'].forEach((n, i) => gl.bindAttribLocation(pL, i, n)); gl.linkProgram(pL);
+    }
+    function lireLumieres() {
+      if (!gl.getProgramParameter(pL, gl.LINK_STATUS)) throw Error('LUMIERE : ' + gl.getProgramInfoLog(pL) + gl.getAttachedShaders(pL).map((s) => gl.getShaderInfoLog(s) || '').join(' '));
+      uL = { res: gl.getUniformLocation(pL, 'uRes'), cercle: gl.getUniformLocation(pL, 'uCercle') };
+    }
     const bufL = gl.createBuffer(), vaoL = gl.createVertexArray(); let capL = 0;
     gl.bindVertexArray(vaoL); gl.bindBuffer(gl.ARRAY_BUFFER, bufL);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, N * 4, i * 16); gl.vertexAttribDivisor(i, 1); }
@@ -8075,13 +8293,23 @@ void main(){
     }
     // x, y, r en px CSS dans le repère m (la matrice du contexte double) ; a : intensité (1 = le blanc du calque) ; genre 0 : salles, 1 : ciel, 4 : halo de 22°
     function lueur(m, x, y, rayon, col, a, genre) { const e = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), X = (m[0] * x + m[2] * y + m[4]) * rE, Y = (m[1] * x + m[3] * y + m[5]) * rE; poser(X, Y, X, Y, couleur(col), a * EMAX, rayon * e * rE, genre || 0); }
-    // un tracé brisé ; feu : corps teinté, voile et cœur blanc (sinon un trait nu)
-    function trait(m, p, col, w, a, feu) {
+    // un tracé brisé ; feu : corps teinté, voile et cœur blanc (sinon un trait nu) ; ciel : trait nu continu des concerts (genre 2,6 ; le genre 3 des salles reste tel quel)
+    function trait(m, p, col, w, a, feu, ciel) {
       const c = couleur(col), k = a * EMAX, t = w * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) * rE, X = (q) => (m[0] * q[0] + m[2] * q[1] + m[4]) * rE, Y = (q) => (m[1] * q[0] + m[3] * q[1] + m[5]) * rE;
-      let x = X(p[0]), y = Y(p[0]); for (let i = 1; i < p.length; i++) { const u = X(p[i]), v = Y(p[i]); poser(x, y, u, v, c, k, t, feu ? 2 : 3, feu ? k * .7 : 0); x = u; y = v; }
+      let x = X(p[0]), y = Y(p[0]); for (let i = 1; i < p.length; i++) { const u = X(p[i]), v = Y(p[i]); poser(x, y, u, v, c, k, t, feu ? 2 : ciel ? 2.6 : 3, feu ? k * .7 : 0); x = u; y = v; }
+    }
+    // une image dans l'émission : sa texture est envoyée une fois, puis elle ne coûte plus que ses pixels (rien ne passe par le calque 2D)
+    let poses = []; const textures = new Map();
+    function image(m, im, x, y, w, h, a) { poses.push([im, m, x, y, w, h, a * EMAX]); }
+    function texImage(im) {
+      let t = textures.get(im); if (t) return t; if (textures.size > 40) { for (const x of textures.values()) gl.deleteTexture(x); textures.clear(); }
+      t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); textures.set(im, t); return t;
     }
     function tirerLumieres() {
+      for (const q of poses) q[7] = texImage(q[0]);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      for (const [, m, x, y, w, h, k, t] of poses) passe(P.image, F.fb, eW, eH, (u) => { u('uT', t); u('uM', [m[0], m[1], m[2], m[3]]); u('uBoite', [x, y, w, h]); u('uPos', [m[4], m[5], W, H]); u('uK', k); });
       if (nL) {
         gl.useProgram(pL); gl.uniform2f(uL.res, eW, eH); gl.uniform4f(uL.cercle, cercle[0] * rE, cercle[1] * rE, cercle[2] * rE, 0);
         gl.bindVertexArray(vaoL); gl.bindBuffer(gl.ARRAY_BUFFER, bufL);
@@ -8132,7 +8360,7 @@ void main(){
     let garde = false;
     function debut(garder) {
       if (cE.sale !== false) { xE.save(); xE.setTransform(1, 0, 0, 1, 0, 0); xE.clearRect(0, 0, eW, eH); xE.restore(); cE.sale = false; }
-      nL = 0; cercle = [0, 0, 0, 0]; glaces = null; garde = !!garder;
+      nL = 0; poses = []; cercle = [0, 0, 0, 0]; glaces = null; garde = !!garder;
       if (!opts.matiere && !garde) { xA.save(); xA.setTransform(1, 0, 0, 1, 0, 0); xA.clearRect(0, 0, cA.width, cA.height); xA.restore(); }
       ctx.matiere(); ctx.sale = false;
     }
@@ -8152,6 +8380,7 @@ void main(){
     // r : { dt, expo, nuit, halo, persistance, horizon (0–1 depuis le haut, ou 1 sans sol), eau, portee, teinte, jour,
     //       photo : { rect:[x,y,w,h] en px CSS }, amb, fond }
     function rendre(r) {
+      if (!tousPrets && !avancerProgrammes()) return;
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       if (cE.sale) { gl.bindTexture(gl.TEXTURE_2D, tE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cE); }
       if (opts.photo && !garde && (ctx.sale || aEnvoyee)) { gl.bindTexture(gl.TEXTURE_2D, tA); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cA); aEnvoyee = ctx.sale; }
@@ -8204,7 +8433,7 @@ void main(){
     }
     // efface les persistances (changement de scène : rien ne doit traîner d'une scène à l'autre)
     function effacer() { for (const c of [P1, P2]) if (c) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } }
-    return { gl, canvas, ctx, lueur, trait, decouper(x, y, rayon) { cercle = [x, y, rayon, 0]; }, glace(f) { glaces = f; }, debut, rendre, taille, photo, effacer, emission: cE, matiere: cA, get W() { return W; }, get H() { return H; }, EMAX };
+    return { gl, canvas, ctx, lueur, trait, image, decouper(x, y, rayon) { cercle = [x, y, rayon, 0]; }, glace(f) { glaces = f; }, debut, rendre, taille, photo, effacer, emission: cE, matiere: cA, get W() { return W; }, get H() { return H; }, EMAX };
   }
   return { creer, doubleContexte, EMAX };
 })();
@@ -8365,7 +8594,7 @@ function note(){
  $('foudreNote').textContent=mode==='lab'&&H>W*1.27?'':mode==='fun'?(streak>1?'Enchaînement × '+streak+'   ·   '+['Pluie de boulons','Ça chauffe !','Tonnerre en boîte','Festival de miettes'][streak%4]:'Balaie les jouets. Trois doigts déclenchent la surcharge.') :mode==='ball'?'Pose plusieurs doigts sur le verre, puis rapproche-les.':mode==='iris'?'Glisse pour orienter la corolle. Deux doigts pour l’ouvrir.':['Le canal progresse puis s’illumine. Glisse pour guider le passage.','Deux charges opposées. Déplace la sonde pour lire la direction du champ.','Des filaments se divisent autour des électrodes. Touche pour les réunir.','L’air chaud monte, l’arc s’étire puis se reforme.'][lab]
 }
 function audio(){
- if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});bus=ac.createGain();let limiter=ac.createDynamicsCompressor();bus.connect(limiter).connect(window.SORTIE_AUDIO?SORTIE_AUDIO.creer(ac,{reglages:{ajustement:-0.85}}).entree:ac.destination)   // [vague 3] sortie commune, niveau inchangé
+ if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:0.1});bus=ac.createGain();let limiter=ac.createDynamicsCompressor();bus.connect(limiter).connect(window.SORTIE_AUDIO?SORTIE_AUDIO.creer(ac,{reglages:{ajustement:-0.85}}).entree:ac.destination)   // [vague 3] sortie commune, niveau inchangé
 
  buf=ac.createBuffer(1,ac.sampleRate*1.6,ac.sampleRate);const data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=R()*2-1
  hum=ac.createOscillator();humVol=ac.createGain();hum.type='triangle';humVol.gain.value=0;hum.connect(humVol).connect(bus);hum.start()}
@@ -8862,10 +9091,12 @@ const stageFX = (() => {
     g.globalAlpha = cl(a * .4); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1;
   }
   function line(p, col, w, a = 1) {
-    if (p.length < 2 || a <= 0) return; if (g.globalCompositeOperation === 'lighter') emis = true; g.beginPath(); g.moveTo(...p[0]); for (let i = 1; i < p.length; i++) g.lineTo(...p[i]);
+    if (p.length < 2 || a <= 0) return; if (g.globalCompositeOperation === 'lighter') emis = true;
+    if (LUM && g.lumiere && g.lumiere()) { LUM.trait(g.M, p, col, max(.6, w), cl(a), false, true); return; }
+    g.beginPath(); g.moveTo(...p[0]); for (let i = 1; i < p.length; i++) g.lineTo(...p[i]);
     g.globalAlpha = cl(a); g.lineWidth = max(.6, w); g.strokeStyle = col; g.stroke(); g.globalAlpha = 1;
   }
-  const hsl = (h, l = 62) => 'hsl(' + (h % 360) + ',100%,' + l + '%)';
+  const hsl = (h, l = 62) => 'hsl(' + (Math.round(h * 2) / 2 % 360) + ',100%,' + l + '%)';
   // un trait lumineux : un corps teinté et un cœur blanc ; plus fin, il est plus intense (l'énergie se conserve)
   function fire(p, col, w, a = 1) {
     // les traits colorés gardent leur teinte jusqu'au cœur ; l'éclair a un cœur blanc
@@ -9047,7 +9278,7 @@ const stageFX = (() => {
     return { r, g: gg, b, jour, nuit };
   }
   // images générées (NOTES.md) : le phare détouré, la méduse (luminance), la plaque de glace
-  const DECOR = {}; if (typeof NIMBUS_DECORS === 'object') for (const k in NIMBUS_DECORS) { DECOR[k] = new Image(); DECOR[k].src = NIMBUS_DECORS[k]; }
+  const DECOR = {}; if (typeof NIMBUS_DECORS === 'object') for (const k in NIMBUS_DECORS) { DECOR[k] = new Image(); DECOR[k].src = NIMBUS_DECORS[k]; if (DECOR[k].decode) DECOR[k].decode().catch(() => {}); }
   const pret = (k) => DECOR[k] && DECOR[k].complete && DECOR[k].naturalWidth ? DECOR[k] : null;
   // le phare et la côte prennent la couleur de la lumière du ciel : la photo (peu colorée) multipliée par la teinte du
   // moment (la côte, plus lointaine et voilée, reste plus sombre que la tour)
@@ -9130,7 +9361,9 @@ const stageFX = (() => {
     if (im) {
       // l'ombrelle se contracte (plus large, plus basse) et les filaments ondulent : repères de l'image (bord à 133 px, demi-largeur 147 px)
       const s = r / 147; g.save(); g.transform(pulse, 0, .1 * sin(T * .9), 1 / Math.sqrt(pulse), 0, 0);
-      g.globalAlpha = cl(.6 * haze); g.drawImage(im, -151 * s, -133 * s, im.width * s, im.height * s); g.globalAlpha = 1; emis = true; g.restore();
+      if (LUM && g.lumiere && g.lumiere()) LUM.image(g.M, im, -151 * s, -133 * s, im.width * s, im.height * s, cl(.6 * haze));
+      else { g.globalAlpha = cl(.6 * haze); g.drawImage(im, -151 * s, -133 * s, im.width * s, im.height * s); g.globalAlpha = 1; }
+      emis = true; g.restore();
     }
     for (let j = 0; j < (im ? 1 : 9); j++) {
       const p = [];

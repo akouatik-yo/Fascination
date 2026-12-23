@@ -81,7 +81,7 @@
       const faire = async () => {
         for (const o of objets) {
           if (contextePerdu) return;
-          while (calme && !calme()) await new Promise((ok) => setTimeout(ok, 400));
+          while (calme && !calme()) await new Promise((ok) => setTimeout(ok, 120));
           const n = renderer.info.programs.length; renderer.compile(o, camera, scene);
           if (renderer.info.programs.length === n) continue;
           await carteFinie(); if (contextePerdu) return;
@@ -111,13 +111,23 @@
       return poilDemande[k];
     }
     // « chauffer » un maillage : dessiné dans un pixel, juste avant l'image, pour que sa géométrie et sa peinture partent avant qu'on le voie
-    const sas = new THREE.Scene(); sas.matrixWorldAutoUpdate = false; let aChauffer = [], chauffe = null;
-    function chauffer() {
-      const m = aChauffer.shift(), vis = m.visible, fc = m.frustumCulled, enf = m.children;
+    const sas = new THREE.Scene(); sas.matrixWorldAutoUpdate = false; let aChauffer = []; const chauffes = [];
+    function chauffer(m) {
+      const vis = m.visible, fc = m.frustumCulled, enf = m.children;
       sas.children = [m]; m.visible = true; m.frustumCulled = false; m.children = [];
       try { renderer.setViewport(0, 0, 1, 1); renderer.render(sas, camera); } finally { m.visible = vis; m.frustumCulled = fc; m.children = enf; sas.children = []; renderer.setViewport(0, 0, largeur, hauteur); }
-      if (!aChauffer.length && chauffe) { const f = chauffe; chauffe = null; f(); }
     }
+    // les maillages d'un décor qui se prépare : un par image au repos, plusieurs (9 ms de calcul au plus) quand on l'attend
+    function chaufferDecors(t0) {
+      const w = chauffes.find((x) => x.presse()) || chauffes[0]; let n = 0;
+      if (!w.presse() && !w.calme()) return;
+      do { const o = w.L.shift(); if (o) chauffer(o); } while (w.L.length && w.presse() && ++n < 12 && performance.now() - t0 < 9);
+      if (w.reste) w.reste(w.L.length / w.n);
+      if (!w.L.length) { chauffes.splice(chauffes.indexOf(w), 1); w.ok(); }
+    }
+    // vrai quand la carte a fini l'image d'avant (100 ms au plus) ; sert pendant l'attente d'un autre lieu
+    let borne = null, borneT = 0;
+    function libre() { const t = performance.now(); if (borne) { if (t - borneT < 100 && gl.getSyncParameter(borne, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(borne); borne = null; } return true; }
     let poilVu = false;
     const visuels = [];            // pool, créé à la demande
     const attribution = new Map(); // id de créature → visuel
@@ -721,6 +731,7 @@
       } catch (e) { niveau = 'equilibree'; }
     }
     function mesurer() {
+      if (RF.enEntree) { horloge = 0; return; }   // un lieu se prépare : la cadence bridée n'est pas jugée
       const t = performance.now() / 1000, d = horloge ? t - horloge : 0; horloge = t;
       if (d > 0 && d < 2) durees.push(Math.min(d, 0.5));
       if (durees.length > 150) durees.shift();
@@ -780,8 +791,9 @@
       if (decor && decor.agres) for (const a of decor.agres) if (typeof a.animer === 'function') { try { a.animer(temps, a.etat || null); } catch (e) {} }
       if (decor && typeof decor.animer === 'function') { try { decor.animer(dt, temps, h); } catch (e) { if (!avertiAnimer) { avertiAnimer = true; console.warn('[rendu] decor.animer', e); } } }
       const t1 = performance.now();
-      if (aChauffer.length) chauffer();
+      if (aChauffer.length) chauffer(aChauffer.shift()); else if (chauffes.length) chaufferDecors(t1);
       renderer.render(scene, camera); if (chutPremier) { chutPremier(); chutPremier = null; }
+      if (RF.enEntree && !borne) { borne = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); borneT = performance.now(); gl.flush(); }
       const t2 = performance.now();
       chrono.prep = mix(chrono.prep, t1 - t0, 0.1); chrono.rendu = mix(chrono.rendu, t2 - t1, 0.1);
       mesurer();
@@ -789,15 +801,19 @@
 
     /* ── Décor ── */
     // Avant de montrer un décor : ses programmes, puis (si une scène vit déjà) ses géométries et ses peintures, un maillage par image.
-    async function preparerDecor(d, m, premier) {
-      const L = []; d.racine.updateMatrixWorld(true); d.racine.traverse((o) => { if (o.material) L.push(o); });
+    // o = { presse(), calme() } : au repos, tout attend le calme, sauf si l'on se met à l'attendre.
+    async function preparerDecor(d, m, premier, o) {
+      const L = [], presse = o ? o.presse : () => true, repos = o ? () => o.presse() || o.calme() : null; d.racine.updateMatrixWorld(true); d.racine.traverse((x) => { if (x.material) L.push(x); });
       if (!premier && m && m.creatures.some((c) => c && c.fusion)) await compilerPoil(1);
-      await compiler(L.filter((o) => o.visible), null, true);
-      compiler(L.filter((o) => !o.visible), m && m._calme);
+      if (!premier && !o) return;
+      await compiler(L.filter((x) => x.visible), repos, true);
+      compiler(L.filter((x) => !x.visible), o ? o.calme : m && m._calme);
       if (contextePerdu) return;
-      if (premier) { redimensionner(); let n = 0; for (const o of L) if (o.visible && o.geometry) { if (n++ % 3 === 0) await new Promise((ok) => { let vu = 0; const f = () => { if (!vu++) ok(); }; requestAnimationFrame(f); setTimeout(f, 60); }); aChauffer = [o]; chauffer(); } return; }
-      await new Promise((ok) => { chauffe = ok; aChauffer = L.filter((o) => o.geometry); setTimeout(ok, 6000); });   // (page cachée : on n'attend pas)
-      aChauffer = []; chauffe = null;
+      if (premier) { redimensionner(); let n = 0; for (const x of L) if (x.visible && x.geometry) { if (n++ % 3 === 0) await new Promise((ok) => { let vu = 0; const f = () => { if (!vu++) ok(); }; requestAnimationFrame(f); setTimeout(f, 60); }); chauffer(x); } return; }
+      await new Promise((ok) => {
+        const w = { L: L.filter((x) => x.geometry), ok, presse, calme: o.calme, reste: o.reste }; w.n = w.L.length; if (!w.L.length) { ok(); return; } chauffes.push(w);
+        let t = 0; const garde = setInterval(() => { if (!chauffes.includes(w)) clearInterval(garde); else if (presse() && ++t > 12) { clearInterval(garde); chauffes.splice(chauffes.indexOf(w), 1); ok(); } }, 500);   // (page cachée : on n'attend pas)
+      });
     }
     function chargerDecor(d, m) {
       if (m) monde = m;
@@ -975,7 +991,7 @@
     return {
       nom: 'three.js ' + THREE.REVISION + ' · pelage du moteur reçu, caméra orthographique',
       renderer, scene, camera, uniformes: U, partages,
-      chargerDecor, preparerDecor, compiler, compilerPoil, ondesACompiler: () => [ondes[0].mesh], image, vue, deplacer, zoomer, choisir, versEcran, taillePx, redimensionner, qualite, photo, detruire, reflexe,
+      libre, chargerDecor, preparerDecor, compiler, compilerPoil, ondesACompiler: () => [ondes[0].mesh], image, vue, deplacer, zoomer, choisir, versEcran, taillePx, redimensionner, qualite, photo, detruire, reflexe,
       tourner() {},
       ecoute() { return { x: cam.aim.x, y: cam.aim.y, z: cam.aim.z, rayon: cam.h * Math.max(1, aspect) * 0.5 }; },
       onde(p, amp) {

@@ -74,16 +74,19 @@
   // ---------- longs travaux par tranches ----------
   // Avance un générateur sans figer l'image : après chaque image, une tranche des deux tiers de l'intervalle (6 à 24 ms ; une image lente attend la carte, pas le processeur), hors du
   // rappel d'animation. o.vif : rien à animer à l'écran (ouverture), tranches de 30 ms qui se suivent. o.stop() vrai : abandonné (la promesse rend undefined).
+  // o.presse() vrai : quelqu'un attend ; tranches de 24 ms qui se suivent, l’image passe entre deux. o.calme : au repos seulement, tranches de 6 ms.
   RF.parTranches = function (gen, o) {
     o = o || {}; const canal = new MessageChannel();
     return new Promise((ok, non) => {
-      let avant = 0, moy = 16, arme = false; const fermer = () => { canal.port1.close(); canal.port2.close(); };
-      const suite = () => { arme = true; if (o.vif) { canal.port2.postMessage(0); return; } let vu = false; const f = (t) => { if (vu) return; vu = true; if (avant && t > avant) moy += (Math.min(50, t - avant) - moy) * .2; avant = t; canal.port2.postMessage(0); }; requestAnimationFrame(f); setTimeout(() => f(performance.now()), 120); };
+      let avant = 0, moy = 16, arme = false, pas = 0; const fermer = () => { canal.port1.close(); canal.port2.close(); };
+      const suite = () => { arme = true; if (o.vif || (o.presse && o.presse())) { canal.port2.postMessage(0); return; } let vu = false; const f = (t) => { if (vu) return; vu = true; if (avant && t > avant) moy += (Math.min(50, t - avant) - moy) * .2; avant = t; canal.port2.postMessage(0); }; requestAnimationFrame(f); setTimeout(() => f(performance.now()), 120); };
       canal.port1.onmessage = () => {
         if (!arme) return; arme = false;
         if (o.stop && o.stop()) { fermer(); ok(undefined); return; }
-        const fin = performance.now() + (document.hidden ? 40 : o.vif ? 30 : Math.max(6, Math.min(24, moy * .7)));
-        try { let s; do s = gen.next(); while (!s.done && performance.now() < fin); if (s.done) { fermer(); ok(s.value); } else suite(); } catch (e) { fermer(); non(e); }
+        const presse = o.presse && o.presse();
+        if (o.calme && !presse && !o.calme()) { setTimeout(() => { arme = true; canal.port2.postMessage(0); }, 200); return; }
+        const fin = performance.now() + (document.hidden ? 40 : o.vif ? 30 : presse ? 24 : o.calme ? 6 : Math.max(6, Math.min(24, moy * .7)));
+        try { let s; do { s = gen.next(); pas++; } while (!s.done && performance.now() < fin); if (o.avance) o.avance(pas); if (s.done) { fermer(); ok(s.value); } else suite(); } catch (e) { fermer(); non(e); }
       };
       arme = true; canal.port2.postMessage(0);
     });

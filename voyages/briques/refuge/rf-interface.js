@@ -231,7 +231,7 @@
 
   // ---------------------------------------------------------------- lieux : le refuge à l'ouverture, le désert et la forêt par le menu
   function allerA(v) {
-    if (S.entree) return;
+    if (S.entree && !S.decor) return;
     if (RF.toucher) RF.toucher.annuler();
     fermerFiche(); fermerPanneaux();
     if (RF.monde) RF.etat.sauver();
@@ -276,58 +276,91 @@
   }
 
   // ---------------------------------------------------------------- entrer : tout se prépare par tranches, l'ancien lieu continue de vivre
-  // Décors gardés : le refuge toujours, et le dernier village (revenir est immédiat) ; les autres sont rendus à la mémoire.
-  const gardes = {};
+  // Décors gardés : les trois lieux (10 Mo chacun au plus) ; revenir est immédiat. Un décor en route est dans `routes`.
+  const gardes = {}, routes = {};
+  const jeter = (d) => { try { if (RF.kit.oublierCartes) RF.kit.oublierCartes(d.racine); d.detruire && d.detruire(); } catch (e) { console.warn('[RF] décor quitté', e); } };
   function construireDecor(v, graine, o) {
-    const g = gardes[v]; if (g && g.graine === graine) return Promise.resolve(g.decor);
     const repli = (e) => { console.error('[RF] décor « ' + v + ' » en erreur, décor de repli :', e); return RF.bouchons['decors.' + v]().creer(window.THREE, RF.kit, graine); };
     const fab = RF.decors[v] || RF.bouchons['decors.' + v]();
     let p; try { p = fab.creerG ? RF.parTranches(fab.creerG(window.THREE, RF.kit, graine), o) : Promise.resolve(fab.creer(window.THREE, RF.kit, graine)); } catch (e) { p = Promise.reject(e); }
     return p.catch(repli).then((d) => { if (d) d._graine = graine; return d; });
   }
   function garder(v, decor) {
-    const jeter = (d) => { try { if (RF.kit.oublierCartes) RF.kit.oublierCartes(d.racine); d.detruire && d.detruire(); } catch (e) { console.warn('[RF] décor quitté', e); } };
-    for (const k of Object.keys(gardes)) if (gardes[k].decor !== decor && (k === v || (v !== 'refuge' && k !== 'refuge'))) { jeter(gardes[k].decor); delete gardes[k]; }
+    if (gardes[v] && gardes[v].decor !== decor) jeter(gardes[v].decor);
     gardes[v] = { graine: decor._graine, decor };
   }
-  // Pendant qu'on choisit le nombre d'habitants d'un village neuf, son décor avance déjà.
-  let avance = null;
-  function avancer(v) {
-    if (avance && avance.v === v) return; if (avance) avance.stop = true;
-    const A = avance = { v, graine: (Date.now() ^ (Math.random() * 1e9)) >>> 0, stop: false }; A.decor = construireDecor(v, A.graine, { stop: () => A.stop });
+  // Un village se prépare d'avance, au repos : son décor, ses programmes, ses maillages sur la carte. `presse` : on l'attend, tout de suite.
+  const calme = () => !document.hidden && performance.now() - (S.dernierDoigt || 0) > 1500 && !S.entree;
+  function route(v, graine, presse, vif) {
+    let A = routes[v];
+    if (A && graine != null && A.graine !== graine) { A.stop = true; if (A.fini) jeter(A.fini); A = null; }
+    if (!A) {
+      A = routes[v] = { v, neuf: graine == null, graine: graine != null ? graine : (Date.now() ^ (Math.random() * 1e9)) >>> 0, stop: false, presse: false, fini: null };
+      const o = { vif, avance: (n) => { if (S.vers === v) noter(v, .6 * n / (n + (v === 'foret' ? 30000 : 8000))); }, reste: (k) => { if (S.vers === v) noter(v, .75 + .2 * (1 - k)); }, stop: () => A.stop, presse: () => A.presse, calme };
+      A.decor = construireDecor(v, A.graine, o).then((d) => { A.fini = d; if (A.stop && d) { jeter(d); return undefined; } return d; });
+      A.pret = A.decor.then((d) => (d && !vif && moteur().preparerDecor ? moteur().preparerDecor(d, null, false, o) : null));
+    }
+    if (presse) A.presse = true;
+    return A;
   }
-  const calme = () => performance.now() - (S.dernierDoigt || 0) > 1500 && !S.entree;
+  // Pendant qu'on choisit le nombre d'habitants d'un village neuf, son décor avance déjà.
+  const avancer = (v) => { const A = routes[v]; if (A && !A.neuf) { A.stop = true; if (A.fini) jeter(A.fini); delete routes[v]; } route(v, null, true); };
+  // Au repos, les villages qu'on n'a pas encore vus, l'un après l'autre.
+  let auRepos = null;
+  // l'avancement vrai de ce qu'on attend, de 0 à 1 (window.VOYAGES_PREPARE = { scene, fait, total })
+  const noter = (scene, fait) => { const P = window.VOYAGES_PREPARE; window.VOYAGES_PREPARE = { scene, fait: P && P.scene === scene ? Math.max(P.fait, fait) : fait, total: 1 }; };
+  function preparerVoisins() {
+    if (auRepos) return; const R = RF.etat.racine, v = ['desert', 'foret'].find((x) => !routes[x] && !gardes[x]);
+    if (!v || !calme()) { if (v) setTimeout(preparerVoisins, 1500); return; }
+    auRepos = route(v, R.mondes[v] ? R.mondes[v].graine : null).pret.catch((e) => console.warn('[RF] au repos', e)).then(() => { auRepos = null; setTimeout(preparerVoisins, 500); });
+  }
 
   function entrer(v, habitants) {
-    if (S.entree) return;
-    S.entree = true;
-    const att = $('#rf-attente'), premier = !S.decor; att.hidden = false; att.classList.toggle('discrete', !premier); att.classList.remove('part');
-    att.querySelector('.attente-boule').setAttribute('style', ui.stylePastille({ profil: v === 'desert' ? { root: '#6b3a1c', mid: '#c9844a', tip: '#f6d29a' } : v === 'foret' ? { root: '#3b2a1c', mid: '#7d5a3a', tip: '#c9a77c' } : { root: '#67331e', mid: '#b96734', tip: '#f7bf77' } }));
-    requestAnimationFrame(() => setTimeout(() => preparerEntree(v, habitants, premier).catch((e) => console.error('[RF] entrée', e)).then(() => {
-      S.entree = false; requestAnimationFrame(() => { att.classList.add('part'); setTimeout(() => { if (!S.entree) att.hidden = true; }, 320); });
-    }), 30));
+    // une autre demande pendant l'attente remplace la première (la même : rien ; le lieu où l'on est : on y reste)
+    if (S.entree) { if (S.decor && v !== S.vers) { S.suite = { v, habitants }; S.vers = v; attente(v, false); } return; }
+    S.entree = RF.enEntree = true; S.vers = v; S.suite = null; window.VOYAGES_PREPARE = null; noter(v, 0);
+    const att = $('#rf-attente'), premier = !S.decor;
+    attente(v, premier);
+    requestAnimationFrame(() => setTimeout(async () => {
+      try { while (!(await preparerEntree(v, habitants, premier)) && S.suite) { ({ v, habitants } = S.suite); S.suite = null; noter(v, 0); if (RF.monde && v === RF.monde.village) break; } } catch (e) { console.error('[RF] entrée', e); }
+      S.entree = RF.enEntree = false; S.vers = null; S.suite = null; for (const k in routes) routes[k].presse = false;
+      requestAnimationFrame(() => { att.classList.add('part'); setTimeout(() => { if (!S.entree) att.hidden = true; }, 320); });
+      if (premier) setTimeout(preparerVoisins, 4000);
+    }, premier ? 30 : 0));
   }
+  function attente(v, premier) {
+    const att = $('#rf-attente'); att.hidden = false; att.classList.toggle('discrete', !premier); att.classList.remove('part');
+    att.querySelector('.attente-boule').setAttribute('style', ui.stylePastille({ profil: v === 'desert' ? { root: '#6b3a1c', mid: '#c9844a', tip: '#f6d29a' } : v === 'foret' ? { root: '#3b2a1c', mid: '#7d5a3a', tip: '#c9a77c' } : { root: '#67331e', mid: '#b96734', tip: '#f7bf77' } }));
+  }
+  // rend vrai si l'on est entré, faux si une autre demande a pris la place
   async function preparerEntree(v, habitants, premier) {
-    const R = RF.etat.racine, tr = { vif: premier };
+    const R = RF.etat.racine;
     if (premier) {
       RF.etat.ouvrir(v, habitants);
       let pretes; if (RF.fourrure && RF.fourrure.preparer) { pretes = await RF.fourrure.preparer(); }
       const m = moteur(pretes); if (m.compiler) { RF.kit.init(window.THREE); m.compiler(RF.kit.modelesLP()); m.compilerPoil(0); }
     }
-    const m = moteur(), A = avance && avance.v === v && !R.mondes[v] ? avance : null; avance = null;
+    for (const k in routes) routes[k].presse = k === v;
+    const m = moteur(), A = routes[v] && routes[v].neuf && !R.mondes[v] ? routes[v] : null;
     const monde = R.mondes[v] || (R.mondes[v] = RF.etat.nouveauMonde(v, habitants || R.reglages.habitants, A ? A.graine : undefined));
     if (RF.langue && !RF.langue._bouchon) appeler(RF.langue, 'initialiser', monde);
-    const decor = await (A ? A.decor : construireDecor(v, monde.graine, tr));
+    const g = gardes[v] && gardes[v].graine === monde.graine ? gardes[v] : null, r = g ? null : route(v, monde.graine, true, premier);
+    const decor = g ? g.decor : await r.decor;
+    if (S.suite || !decor) return false;
+    noter(v, .6);
     RF.etat.placer(monde, decor);
     // un village neuf s'ouvre déjà vivant : quelques jours simulés d'avance (sans son ni évènement)
     if (v !== 'refuge' && !monde.chaudFait && RF.societe && !RF.societe._bouchon && typeof RF.societe.chaudG === 'function') {
       monde.chaudFait = true; const T = monde.temps, h = decor.heureDoree != null ? decor.heureDoree : RF.HEURE_DOREE; T.jour = Math.floor(T.jour) + h; T.heure = h; T.fige = null;
-      try { await RF.parTranches(RF.societe.chaudG(monde, decor, 1), tr); } catch (e) { console.error('[RF] societe.chaud', e); }
+      try { await RF.parTranches(RF.societe.chaudG(monde, decor, 1), { vif: premier, presse: () => true }); } catch (e) { console.error('[RF] societe.chaud', e); }
     }
     Object.defineProperty(monde, '_calme', { value: calme, enumerable: false, configurable: true });
-    if (m.preparerDecor) await m.preparerDecor(decor, monde, premier);
-    entrerVraiment(v, monde, decor);
+    if (m.preparerDecor) { noter(v, .75); if (r && !premier) await r.pret; if (S.suite) return false; if (premier || monde.creatures.some((c) => c && c.fusion)) await m.preparerDecor(decor, monde, premier); }
+    if (S.suite) return false;
+    delete routes[v];
+    entrerVraiment(v, monde, decor); noter(v, 1);
     if (premier && m.compiler) setTimeout(() => { m.compiler(m.ondesACompiler(), null, true); m.compilerPoil(1, calme); m.compilerPoil(2, calme); }, 1500);   // la suite, au calme
+    return true;
   }
   // Le changement de lieu lui-même : une seule image.
   function entrerVraiment(v, monde, decor) {
@@ -477,7 +510,7 @@
     outil('#rf-o-fruit', 'fruit-bauge'); outil('#rf-o-pluie', 'pluie'); outil('#rf-o-lucioles', 'lucioles');
     $('#rf-realisateur').addEventListener('click', () => { ui.clic(); basculerRealisateur(!S.realisateur); });
     RF.toucher.lier($('#rf-scene'));
-    $('#rf-scene').addEventListener('pointerdown', () => { S.dernierDoigt = performance.now(); });
+    for (const n of ['pointerdown', 'pointermove', 'pointerup']) $('#rf-scene').addEventListener(n, (e) => { if (n !== 'pointermove' || e.buttons) S.dernierDoigt = performance.now(); }, { passive: true });
     window.addEventListener('resize', () => appeler(S.moteur, 'redimensionner'));
     window.addEventListener('keydown', (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -836,6 +869,8 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   function boucle(ts) {
     requestAnimationFrame(boucle);
     // le village vit en temps réel jusqu'à 350 ms par image ; les pas en retard sont rattrapés dans un budget de calcul (mesuré, pas déduit de dt)
+    // un autre lieu se prépare : 30 images par seconde, jamais deux en file sur la carte ; le reste du temps est à lui
+    if (S.entree && S.decor && (ts - (S.derniereTrame || 0) < 30 || (S.moteur && S.moteur.libre && !S.moteur.libre()))) return;
     const dt = Math.min(.35, Math.max(0, (ts - (S.derniereTrame || ts)) / 1000));
     S.derniereTrame = ts;
     const m = RF.monde;

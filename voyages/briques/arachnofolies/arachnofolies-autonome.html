@@ -185,6 +185,31 @@ body.voyage.reveil #ar-dock{opacity:1;pointer-events:auto}
   #ar-tiroir{max-height:52dvh;bottom:calc(var(--bas) + 54px)}
   #ar-legende{bottom:calc(var(--bas) + 56px)}
 }
+/* téléphone couché : l'accueil tient en un écran (cartes entières, défilement horizontal) ; les tiroirs hauts (Écouter, Harpe) deviennent une bande d'une ligne sous la toile */
+@media (max-height:480px) and (orientation:landscape){
+  #ar-accueil{padding:calc(var(--haut) + 4px) 0 calc(var(--bas) + 6px) calc(16px + env(safe-area-inset-left))}
+  #ar-accueil .tete{max-width:none;margin:0 16px 6px 0;align-items:center}
+  #ar-accueil .tete>div{display:flex;align-items:center;gap:16px;min-width:0;flex:1}
+  #ar-accueil .sous{display:none}
+  #ar-accueil h1{font-size:28px;margin:0;flex:none}
+  #ar-accueil .intro{margin:0;max-width:none;font-size:12.5px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #ar-accueil .actions{max-width:none;margin:0 16px 8px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #ar-accueil .actions button{flex:none;min-height:44px}
+  #ar-accueil h2{display:none}
+  .ar-cartes{max-width:none;margin:0 52px 0 0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(150px,calc((100vh - 190px)*1.33),216px);overflow-x:auto;scrollbar-width:none;padding-right:8px}
+  .ar-cartes b{font-size:15px;margin:6px 8px 1px}
+  .ar-cartes i{margin:0 8px}
+  .ar-cartes span{margin:2px 8px 8px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #ar-tiroir:not(:has(.ar-frise)){display:flex;align-items:flex-start;gap:6px;width:max-content;max-width:calc(100% - 16px);overflow:auto;padding:5px 8px;scrollbar-width:none}
+  #ar-tiroir:not(:has(.ar-frise)):empty{display:none}
+  #ar-tiroir:not(:has(.ar-frise))>*{flex:none;margin:0}
+  #ar-tiroir:not(:has(.ar-frise)) .rang{flex-wrap:nowrap;margin:0}
+  #ar-tiroir:not(:has(.ar-frise)) button{min-height:44px;white-space:nowrap}
+  #ar-tiroir:not(:has(.ar-frise)) summary{min-height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  #ar-tiroir:not(:has(.ar-frise)) summary::before{content:'▸'}
+  #ar-tiroir:not(:has(.ar-frise)):has(details[open]){flex-wrap:wrap;width:min(640px,calc(100% - 16px));max-height:52dvh}
+  #ar-tiroir:not(:has(.ar-frise)) details[open]{flex:0 0 100%}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ---- socle : cibles tactiles d'au moins 40 px (le dessin ne change presque pas, la zone d'appui grandit) ---- */
@@ -1553,6 +1578,13 @@ small:not(#_){font-size:12px}
   // Réponse impulsionnelle calculée : bruit décorrélé par canal, décroissance de 60 dB sur `duree`, aigus qui
   // s'éteignent plus vite que les graves (filtre passe-bas qui se referme), premières réflexions.
   function reponse(ctx, id) {
+    const entiere = reponseEntiere(ctx, id), n = Math.round(DUREE_MODESTE * ctx.sampleRate);
+    if (!MODESTE || typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext) || entiere.length <= n) return entiere;
+    const court = ctx.createBuffer(2, n, ctx.sampleRate), m = n * 0.55;      // le début est gardé tel quel, la fin s'éteint en douceur
+    for (let c = 0; c < 2; c++) { const s = entiere.getChannelData(c), d = court.getChannelData(c); for (let i = 0; i < n; i++) d[i] = s[i] * (i < m ? 1 : Math.pow(Math.cos((i - m) / (n - m) * Math.PI / 2), 2)); }
+    return court;
+  }
+  function reponseEntiere(ctx, id) {
     const S = SALLES.find((x) => x.id === id) || SALLES[1];
     const fe = ctx.sampleRate, pre = Math.floor(fe * (S.predelai || 0)), n = Math.floor(fe * S.duree) + pre, buf = ctx.createBuffer(2, n, fe);
     for (let c = 0; c < 2; c++) {
@@ -1628,34 +1660,92 @@ small:not(#_){font-size:12px}
     return c;
   }
 
+  // un appareil modeste : téléphone, tablette, ou peu de mémoire. La réverbération y est raccourcie (son coût suit sa durée).
+  const MODESTE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.deviceMemory || 8) <= 4);
+  const DUREE_MODESTE = 1.1;
+
+  // ───── la garde d'un contexte : reprise s'il s'arrête sans qu'on l'ait demandé, compte des sources, débranchement, allègement ─────
+  const gardes = new WeakMap();
+  function garder(ctx, voixMax) {
+    if (gardes.has(ctx)) return gardes.get(ctx);
+    const G = { vives: 0, pic: 0, retenues: 0, retards: 0, retardMs: 0, reprises: 0, allegements: 0, alleger: [], journal: [] }; gardes.set(ctx, G);
+    if (typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext)) return G;      // rendu hors ligne : rien à garder
+    const max = voixMax == null ? (MODESTE ? 32 : 72) : voixMax, noter = (q) => { G.journal.push([Math.round(performance.now()), q]); if (G.journal.length > 40) G.journal.shift(); };
+    // le module qui suspend son contexte (muet) le veut : on ne le relance pas ; close : on ne garde plus rien
+    let voulu = false, partie = ctx.state === 'running', essai = 0, minuterie = 0;
+    const proto = AudioContext.prototype;
+    ctx.suspend = function () { voulu = true; return proto.suspend.call(ctx); };
+    ctx.resume = function () { voulu = false; return proto.resume.call(ctx); };
+    const relancer = () => { minuterie = 0; if (voulu || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return; proto.resume.call(ctx).catch(() => {}); if (essai++ < 30) minuterie = setTimeout(relancer, Math.min(4000, 400 * essai)); };
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'running') { if (partie && essai) { G.reprises++; noter('son reparti'); } partie = true; essai = 0; } else if (partie && !voulu && ctx.state !== 'closed') { noter('son arrêté (' + ctx.state + ')'); if (!minuterie) minuterie = setTimeout(relancer, 120); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && partie) { essai = 0; if (!minuterie) relancer(); } });
+    addEventListener('pointerdown', () => { if (partie && ctx.state !== 'running') { essai = 0; relancer(); } }, true);
+    // les bruits brefs en trop sont tus (joués vides : leur fin est annoncée comme d'habitude) ; les nappes continues ne comptent pas
+    const compter = (src) => { G.vives++; if (G.vives > G.pic) G.pic = G.vives; src.__compte = true; };
+    const suivre = (src) => { src.addEventListener('ended', () => { if (src.__compte) G.vives--; try { src.disconnect(); } catch (e) { /* déjà débranché */ } }); return src; };
+    if (max > 0) {
+      ctx.createBufferSource = function () {
+        const src = suivre(proto.createBufferSource.call(ctx)), start = src.start;
+        src.start = function (t, a, d) {
+          if (!src.loop && src.buffer && src.buffer.duration < 12) { if (G.vives >= max) { G.retenues++; start.call(src, 0); src.stop(0); src.stop = () => {}; return undefined; } compter(src); }
+          return start.apply(src, arguments);
+        };
+        return src;
+      };
+      ctx.createOscillator = function () {
+        const src = suivre(proto.createOscillator.call(ctx)), stop = src.stop, ne = performance.now();
+        src.stop = function (t) {
+          if (!src.__compte && t - ctx.currentTime < 12 && performance.now() - ne < 30) { if (G.vives >= max) { G.retenues++; src.stop = () => {}; return stop.call(src, 0); } compter(src); }
+          return stop.apply(src, arguments);
+        };
+        return src;
+      };
+    }
+    // retards : le compteur du navigateur. Plus de 15 ms de trous en deux secondes : on retire le plus cher (réverbération, puis égaliseur)
+    let vu = null, ct = -1, fige = 0;
+    const tic = setInterval(() => {
+      if (ctx.state === 'closed') { clearInterval(tic); return; } if (ctx.state !== 'running' || document.hidden) { vu = null; ct = -1; fige = 0; publier(); return; }
+      if (ctx.currentTime === ct) { if (++fige === 2) { noter('son figé'); proto.suspend.call(ctx).then(() => proto.resume.call(ctx)).then(() => { G.reprises++; }, () => {}); } } else fige = 0; ct = ctx.currentTime;
+      const q = ctx.playbackStats, r = q && q.underrunDuration != null ? q.underrunDuration : null;
+      if (r != null) { if (vu != null && r > vu + 0.0005) { G.retards++; G.retardMs += Math.round((r - vu) * 1000); if (r - vu > 0.015 && G.alleger.length) { G.allegements++; noter('allégé : ' + Math.round((r - vu) * 1000) + ' ms de retard'); G.alleger.shift()(); } } vu = r; }
+      publier();
+    }, 2000);
+    const publier = () => { if (window.MOTEUR_SON && window.VOYAGES_SON_MESURES) return; window.VOYAGES_SON_MESURES = { etat: ctx.state, voix: G.vives, voixPic: G.pic, voixMax: max, refusees: G.retenues, retards: G.retards, retardMs: G.retardMs, reprises: G.reprises, allegements: G.allegements, latenceMs: Math.round(1000 * Math.max(ctx.outputLatency || 0, ctx.baseLatency || 0)), taux: ctx.sampleRate, compteur: ctx.playbackStats ? 'navigateur' : 'aucun', journal: G.journal.slice() }; };
+    return G;
+  }
+
   function creer(ctx, options) {
-    const o = options || {};
+    const o = options || {}, garde = garder(ctx, o.voixMax);
     const gain = (v) => { const g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; };
     const entree = gain(1), pre = gain(1);
-    const basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95;
-    entree.connect(pre).connect(basses);
-    let dernier = basses;
-    const eq = BANDES.map((f, i) => {
-      const b = ctx.createBiquadFilter();
-      b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking';
-      b.frequency.value = f; b.Q.value = 1.36;
-      dernier.connect(b); dernier = b;
-      return b;
-    });
-    // largeur : matrice gauche/droite (g→g, d→g, g→d, d→d)
-    const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2);
-    dernier.channelCountMode = 'explicit'; dernier.channelCount = 2; dernier.connect(separe);
-    const matrice = [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; });
+    // les étages facultatifs (basses, égaliseur, largeur, écho, réverbération) ne sont construits que si un réglage les demande :
+    // au repos ils ne changeaient rien au son, mais coûtaient sans arrêt près de deux fois le reste de la chaîne
     const bus = gain(1);
-    fusion.connect(bus);
-    // écho : retard réinjecté, adouci à chaque passage
-    const retard = ctx.createDelay(2), reinjection = gain(0.32), douceur = ctx.createBiquadFilter(), echo = gain(0);
-    douceur.type = 'lowpass'; douceur.frequency.value = 3800;
-    fusion.connect(retard); retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
-    // réverbération
-    const reverb = ctx.createConvolver(), espace = gain(0);
-    let salle = null;
-    fusion.connect(reverb).connect(espace).connect(bus);
+    let basses = null, eq = null, matrice = null, retard = null, echo = null, reverb = null, espace = null, salle = null, sansEspace = false, sansCouleur = false;
+    entree.connect(pre); pre.connect(bus);
+    function relier() {      // pre → (couleur) → (largeur) → bus, avec écho et réverbération en dérivation
+      pre.disconnect(); let n = pre;
+      if (basses && !sansCouleur) { n.connect(basses); basses.disconnect(); let d = basses; for (const b of eq) { d.disconnect(); d.connect(b); d = b; } d.disconnect(); n = d; }
+      if (matrice && !sansCouleur) { n.connect(matrice.separe); n = matrice.fusion; n.disconnect(); }
+      n.connect(bus);
+      if (echo && !sansEspace) n.connect(retard);
+      if (reverb && !sansEspace) n.connect(reverb);
+    }
+    function faireCouleur() {
+      basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95; basses.gain.value = 0;
+      eq = BANDES.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.36; b.gain.value = 0; return b; });
+    }
+    function faireLargeur() {      // matrice gauche/droite (g→g, d→g, g→d, d→d)
+      const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2), adapte = gain(1); adapte.channelCountMode = 'explicit'; adapte.channelCount = 2; adapte.connect(separe);
+      matrice = { separe: adapte, fusion, g: [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; }) };
+    }
+    function faireEcho() {      // retard réinjecté, adouci à chaque passage
+      retard = ctx.createDelay(2); echo = gain(0); const reinjection = gain(0.32), douceur = ctx.createBiquadFilter(); douceur.type = 'lowpass'; douceur.frequency.value = 3800;
+      retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
+    }
+    function faireEspace() { reverb = ctx.createConvolver(); espace = gain(0); reverb.connect(espace).connect(bus); }
+    garde.alleger.push(() => { sansEspace = true; relier(); }, () => { sansCouleur = true; relier(); });
     // dynamique
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = 0; comp.ratio.value = 3; comp.knee.value = 6; comp.attack.value = 0.01; comp.release.value = 0.2;
@@ -1673,13 +1763,17 @@ small:not(#_){font-size:12px}
       const lisse = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.028);
       // réserve : on retire la moitié de la plus forte remontée d'égaliseur pour ne pas saturer
       lisse(pre.gain, Math.pow(10, (R.pre + (R.ajustement || 0) - 0.5 * Math.max(0, R.basses, ...R.eq)) / 20));
-      lisse(basses.gain, R.basses);
-      eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0));
-      const L = clamp(R.largeur, 0, 200) / 100;
-      matrice.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
-      lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
-      lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
-      lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
+      let neuf = false; const L = clamp(R.largeur, 0, 200) / 100;
+      if (!basses && (R.basses || R.eq.some((v) => v))) { faireCouleur(); neuf = true; }
+      if (!matrice && L !== 1) { faireLargeur(); neuf = true; }
+      if (!echo && R.echo > 0) { faireEcho(); neuf = true; }
+      if (!reverb && R.espace > 0) { faireEspace(); neuf = true; }
+      if (neuf) relier();
+      if (basses) { lisse(basses.gain, R.basses); eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0)); }
+      if (matrice) matrice.g.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
+      if (echo) lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
+      if (echo) lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
+      if (espace) lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
       if (R.salle !== salle && R.espace > 0) { salle = R.salle; reverb.buffer = reponse(ctx, salle); }
       const c = clamp(R.compresseur, 0, 100);
       lisse(comp.threshold, -c * 0.3);
@@ -1698,11 +1792,11 @@ small:not(#_){font-size:12px}
         return aj;
       },
       detruire() { try { entree.disconnect(); plafond.disconnect(); } catch (e) { /* déjà débranché */ } },
-      noeuds: { pre, basses, eq, comp, lim, plafond, reverb },
+      noeuds: { pre, comp, lim, plafond }, garde,
     };
   }
 
-  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo };
+  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo, garder, MODESTE };
   if (typeof window !== 'undefined') window.SORTIE_AUDIO = SORTIE_AUDIO;
 })();
 
@@ -2601,6 +2695,7 @@ class WebNode {
     this.extraDrop = 0;  // dewdrop radius if sitting right on this junction
     this.charge = 0;     // masse ajoutée (rosée, proie), en multiple de la masse propre : pèse avec la gravité
     this.energy = 0;
+    this._i = -1;        // rang dans les tableaux du pas de calcul
   }
   setMass(m) {
     this.mass = m;
@@ -2922,6 +3017,14 @@ class EightEarPerception {
 // The animal's decision boundary intentionally accepts only the eight readouts and short memory.
 const AR_VIDE = Object.freeze([]);
 
+/* Le cœur du pas (ar-toile.c), quatre fils à la fois. Absent (vieille WebView) : la même méthode en JavaScript, dans WebWorld. */
+const TOILE_WASM = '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';
+const TOILE = (() => {
+  try { const b = atob(TOILE_WASM), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new WebAssembly.Module(u); }
+  catch (e) { return null; }
+})();
+const PN = 16;        // par nœud : x y z masse inverse · position d'avant · poussée du pas · amortissement
+
 class WebWorld {
   constructor() {
     this.nodes = [];
@@ -2954,6 +3057,12 @@ class WebWorld {
     this.lastPluckNode = null;
     this.gravity = 1550;
     this.rng = mulberry32(4217);
+    /* pas de calcul : nœuds (x y z, position d'avant, inverse de masse, poussées, amortissement en z) et arêtes, à plat */
+    this._N = new Float64Array(0); this._E = new Float64Array(0); this._EI = new Int32Array(0); this._act = new Int32Array(0);
+    this._w = null;      // le même en WebAssembly : { x (fonctions), N, E, EI, act, oE, oA (adresses), ng (groupes) }
+    if (TOILE) try { this._w = { x: new WebAssembly.Instance(TOILE, {}).exports, nN: -1, nE: -1, ng: 0 }; } catch (e) { this._w = null; }
+    this._pos = new Int32Array(0); this._R = new Int32Array(0);
+    this._hors = [];     // nœuds tenus par une arête mais absents de la liste
     this.signalTransport = new WebWaveTransport(this);
     this.ears = new EightEarPerception();
   }
@@ -3371,6 +3480,94 @@ class WebWorld {
     }
   }
 
+  _loger(W, nN, nE, refaire) { // place les tableaux dans la mémoire du WebAssembly : nœuds (plus un nœud inerte), actifs, groupes de quatre
+    const fA = 4 * PN * (nN + 1), fE = (fA + 4 * nN + 15) & ~15, fin = fE + 80 * W.ng, mem = W.x.memory;
+    if (fin > mem.buffer.byteLength) mem.grow(Math.ceil((fin - mem.buffer.byteLength) / 65536) + 4);
+    if (!W.N || W.N.buffer !== mem.buffer || W.nN !== nN || refaire) {
+      W.nN = nN; W.oA = fA; W.oE = fE;
+      W.N = new Float32Array(mem.buffer, 0, PN * (nN + 1)); W.act = new Int32Array(mem.buffer, fA, nN);
+      W.E = new Float32Array(mem.buffer, fE, 20 * W.ng); W.EI = new Int32Array(mem.buffer, fE, 20 * W.ng);
+      W.N.fill(0, PN * nN);
+      for (let g = 0; g < W.ng; g++) for (let l = 0; l < 4; l++) { const o = 20 * g + l; W.EI[o] = W.EI[o + 4] = 4 * PN * nN; W.E[o + 8] = W.E[o + 12] = 1; W.EI[o + 16] = 0; }   // places vides : le nœud inerte
+    }
+  }
+  /* Range les arêtes par groupes de quatre sans nœud commun (rang dans _pos) : quatre brins avancent de front, chacun d'un bout à
+     l'autre dans l'ordre de ses segments (la tension court le long du brin), les plus longs d'abord. */
+  _ordonner(R, n, nNoeuds) {
+    if (this._pos.length < n) this._pos = new Int32Array(n + 256);
+    const pos = this._pos, pris = new Int32Array(nNoeuds), brins = [], parBrin = new Map(), rang = new Map(), E = this._actEdges;
+    for (let k = 0; k < n; k++) {
+      const id = E[k].strandId; let b = id >= 0 ? parBrin.get(id) : null;
+      if (!b) { b = { l: [], i: 0 }; brins.push(b); if (id >= 0) parBrin.set(id, b); }
+      b.l.push(k); rang.set(E[k], k);
+    }
+    for (const [id, b] of parBrin) { // un fil coupé en deux range son second morceau en fin de liste : le brin, lui, connaît l'ordre réel
+      const st = this.strands.get(id); if (!st || b.l.length < 2) continue;
+      const l = []; for (const e of st.edges) { const k = rang.get(e); if (k !== undefined) l.push(k); }
+      if (l.length === b.l.length) b.l = l;
+    }
+    brins.sort((x, y) => y.l.length - x.l.length);
+    let g = 0, faits = 0, debut = 0;
+    while (faits < n) {
+      let m = 0;
+      for (let q = debut; q < brins.length && m < 4; q++) {
+        const b = brins[q]; if (b.i >= b.l.length) continue;
+        const k = b.l[b.i], u = R[2 * k], v = R[2 * k + 1];
+        if (pris[u] === g + 1 || pris[v] === g + 1) continue;
+        pris[u] = pris[v] = g + 1; b.i++; pos[k] = 4 * g + m++;
+      }
+      while (debut < brins.length && brins[debut].i >= brins[debut].l.length) debut++;
+      faits += m; g++;
+    }
+    this._w.ng = g;
+  }
+  _predire(N, A, nAct) {
+    for (let i = 0; i < nAct; i++) {
+      const o = A[i], x = N[o], y = N[o + 1], z = N[o + 2];
+      let vx = (x - N[o + 4]) * N[o + 12];
+      let vy = (y - N[o + 5]) * N[o + 13];
+      let vz = (z - N[o + 6]) * N[o + 14];
+      // Clamp runaway per-substep velocity for bulletproof stability on touch
+      const v2 = vx * vx + vy * vy + vz * vz;
+      if (v2 > 49) {
+        const sc = 7 / Math.sqrt(v2);
+        vx *= sc; vy *= sc; vz *= sc;
+      }
+      N[o + 4] = x; N[o + 5] = y; N[o + 6] = z;
+      N[o] = x + vx + N[o + 8]; N[o + 1] = y + vy + N[o + 9]; N[o + 2] = z + vz + N[o + 10];
+    }
+  }
+  _relacher(N, EI, ED, eCount, rev, invH2) {
+    for (let q = 0; q < eCount; q++) {
+      const o = 3 * (rev ? eCount - 1 - q : q), a = EI[o], b = EI[o + 1];
+      const wA = N[a + 3], wB = N[b + 3], wSum = wA + wB;
+      if (wSum === 0) continue;
+      const dx = N[b] - N[a], dy = N[b + 1] - N[a + 1], dz = N[b + 2] - N[a + 2];
+      const len2 = dx * dx + dy * dy + dz * dz;
+      if (len2 < 1e-8) continue;
+      const rest = ED[o], len = Math.sqrt(len2);
+      let C = len - rest, alphaTilde = ED[o + 2];
+      if (C <= 0) {
+        // Dry MA / MI silk is a true unilateral cable: slackens cleanly, never pushes!
+        if (EI[o + 2] === 0 || !(-C > 0.001)) continue;
+        // Capillary windlass (Vollrath & Edmonds 1989): glue droplets spool slack silk,
+        // keeping a tiny gentle residual tension instead of total sagging.
+        // Tension résiduelle presque constante (tension de surface de la glu), faible : la gravité et la
+        // rosée dessinent des chaînettes entre les rayons au lieu de tirer toute la toile vers le moyeu.
+        C = len * 0.014;
+        alphaTilde = (rest / (ED[o + 1] * 0.35)) * invH2;
+      } else if (EI[o + 2] === 1 && C > rest * 0.35) {
+        // Flagelliform J-curve strain stiffening at high extension
+        const ext = (C / rest) - 0.35;
+        alphaTilde = (rest / (ED[o + 1] * (1 + ext * ext * 7.5))) * invH2;
+      }
+      const corr = C / ((wSum + alphaTilde) * len);
+      const cx = dx * corr, cy = dy * corr, cz = dz * corr;
+      if (wA > 0) { N[a] += cx * wA; N[a + 1] += cy * wA; N[a + 2] += cz * wA; }
+      if (wB > 0) { N[b] -= cx * wB; N[b + 1] -= cy * wB; N[b + 2] -= cz * wB; }
+    }
+  }
+
   // Fixed-timestep 3D XPBD-Verlet solver (10 substeps x 2 sweeps at 600 Hz)
   step(fixedDt, substeps = 10, iters = 2, sensoryLegs = null) {
     this.simTime += fixedDt;
@@ -3390,6 +3587,7 @@ class WebWorld {
     const nodes = this.nodes;
     const edges = this.edges;
     const tmpP = { x: 0, y: 0, z: 0, r: 0 };
+    const fEnergie = Math.exp(-fixedDt * 2.6);
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       if (!n.active) continue;
@@ -3400,7 +3598,7 @@ class WebWorld {
           n.pinX = tmpP.x; n.pinY = tmpP.y; n.pinZ = tmpP.z;
         }
       }
-      n.energy *= Math.exp(-fixedDt * 2.6);
+      n.energy *= fEnergie;
     }
 
     const h = fixedDt / substeps;
@@ -3412,125 +3610,118 @@ class WebWorld {
     const dampZ_MA = Math.exp(-1.28 * h);
     const dampZ_FLAG = Math.exp(-2.35 * h);
 
-    // Compact active indices for fast inner loop
-    const actEdges = [];
-    for (let i = 0; i < edges.length; i++) if (edges[i].active) actEdges.push(edges[i]);
-    const eCount = actEdges.length;
+    // Nœuds et arêtes passent dans des tableaux plats le temps des sous-pas (mêmes opérations, même ordre)
+    const actEdges = this._actEdges || (this._actEdges = []);
     const nCount = nodes.length;
+    // les rangs restent bons tant que la toile n'a pas changé de forme ; une arête peut s'éteindre ou s'allumer sans prévenir : elle est comparée
+    let memes = this._topoVue === this.topoVersion && this._nVus === nCount && this._hors.length === 0;
+    let eCount = 0;
+    for (let i = 0; i < edges.length; i++) if (edges[i].active) { if (actEdges[eCount] !== edges[i]) { actEdges[eCount] = edges[i]; memes = false; } eCount++; }
+    actEdges.length = eCount;
+    this._topoVue = this.topoVersion; this._nVus = nCount;
     const grabs = this.grabs.size > 0 ? Array.from(this.grabs.values()) : null;
+    const hors = this._hors;
+    if (!memes) { hors.length = 0; for (let i = 0; i < nCount; i++) nodes[i]._i = i; }
+    const rang = (n) => {
+      if (nodes[n._i] === n || hors[n._i - nCount] === n) return n._i;
+      hors.push(n); return (n._i = nCount + hors.length - 1);
+    };
+    if (grabs) { // un fil tenu peut avoir quitté la liste (toile refaite sous le doigt)
+      const avant = hors.length;
+      for (const gr of grabs) { if (gr.edge) { rang(gr.edge.a); rang(gr.edge.b); } if (gr.node) rang(gr.node); }
+      if (hors.length !== avant) memes = false;
+    }
+    if (!memes) {
+      if (this._R.length < 2 * eCount) this._R = new Int32Array(2 * eCount + 256);
+      for (let k = 0; k < eCount; k++) { const e = actEdges[k]; this._R[2 * k] = rang(e.a); this._R[2 * k + 1] = rang(e.b); }
+    }
+    const tot = nCount + hors.length, R = this._R, W = this._w;
+    let N, A;
+    if (W) {
+      if (!memes) this._ordonner(R, eCount, tot);
+      this._loger(W, tot, eCount, !memes);
+      const pos = this._pos, E = W.E;
+      for (let k = 0; k < eCount; k++) {
+        const e = actEdges[k], g = pos[k] >> 2, l = 20 * g + (pos[k] & 3);
+        if (!memes) { W.EI[l] = 4 * PN * R[2 * k]; W.EI[l + 4] = 4 * PN * R[2 * k + 1]; }
+        E[l + 8] = e.rest; E[l + 12] = (e.rest / e.ea) * invH2; W.EI[l + 16] = e.windlass ? -1 : 0;
+      }
+      N = W.N; A = W.act;
+    } else {
+      if (this._EI.length < 3 * eCount) { this._EI = new Int32Array(3 * eCount + 384); this._E = new Float64Array(3 * eCount + 384); memes = false; }
+      const EI = this._EI, ED = this._E;
+      for (let k = 0; k < eCount; k++) {
+        const e = actEdges[k], o = 3 * k;
+        if (!memes) { EI[o] = PN * R[2 * k]; EI[o + 1] = PN * R[2 * k + 1]; }
+        EI[o + 2] = e.windlass ? 1 : 0;
+        ED[o] = e.rest; ED[o + 1] = e.ea; ED[o + 2] = (e.rest / e.ea) * invH2;
+      }
+      if (this._N.length < PN * tot) { this._N = new Float64Array(PN * tot + 1024); this._act = new Int32Array(tot + 80); }
+      N = this._N; A = this._act;
+    }
+    let nAct = 0;
+    const breezeZ = this.wind * 520, breezeX = this.wind * 260, gust5 = this.gust * 0.5;
+    for (let i = 0; i < tot; i++) {
+      const n = i < nCount ? nodes[i] : hors[i - nCount], o = PN * i, w = n.invMass, wh2 = w * h2;
+      N[o + 3] = w;
+      if (i < nCount && n.active) {
+        if (w === 0) { n.x = n.px = n.pinX; n.y = n.py = n.pinY; n.z = n.pz = n.pinZ; }   // tenu : immobile pendant tout le pas
+        else A[nAct++] = W ? 4 * o : o;
+      }
+      N[o] = n.x; N[o + 1] = n.y; N[o + 2] = n.z; N[o + 4] = n.px; N[o + 5] = n.py; N[o + 6] = n.pz;
+      // Front de rafale qui traverse la toile ; la voile (surface de soie et de rosée portée par le nœud)
+      // prend le vent : la spirale chargée frémit plus que les rayons. Lu une fois par pas : en 1/60 s, un fil ne bouge pas à cette échelle.
+      const gust = (0.65 + 0.35 * Math.sin(t * 1.9 + n.x * 0.011 + n.y * 0.009) + gust5 * Math.sin(t * 5.3 + n.x * 0.03 - n.y * 0.02)) * (1 + n.charge * 0.35);
+      N[o + 8] = (breezeX * gust + n.fx) * wh2; N[o + 9] = (gravY * (1 + n.charge) + n.fy) * wh2; N[o + 10] = (breezeZ * gust + n.fz) * wh2;
+      N[o + 12] = N[o + 13] = dampXY; N[o + 14] = n.role === 'capture' ? dampZ_FLAG : dampZ_MA; N[o + 7] = N[o + 11] = N[o + 15] = 0;   // les quatrièmes places aussi : la mémoire du WebAssembly garde d'anciennes valeurs
+    }
+    const rendrePos = () => { for (let i = 0; i < nCount; i++) { const n = nodes[i], o = PN * i; n.x = N[o]; n.y = N[o + 1]; n.z = N[o + 2]; } };
+    const rendre = () => { // les positions reviennent aux nœuds
+      for (let i = 0; i < tot; i++) { const n = i < nCount ? nodes[i] : hors[i - nCount], o = PN * i; n.x = N[o]; n.y = N[o + 1]; n.z = N[o + 2]; n.px = N[o + 4]; n.py = N[o + 5]; n.pz = N[o + 6]; }
+    };
 
     for (let s = 0; s < substeps; s++) {
-      const breezeZ = this.wind * 520;
-      const breezeX = this.wind * 260;
-
       // 1) Predict positions (Verlet + time-step invariant anisotropic drag)
-      for (let i = 0; i < nCount; i++) {
-        const n = nodes[i];
-        if (!n.active) continue;
-        if (n.invMass === 0) {
-          n.x = n.px = n.pinX;
-          n.y = n.py = n.pinY;
-          n.z = n.pz = n.pinZ;
-          continue;
-        }
-        const dzDamp = n.role === 'capture' ? dampZ_FLAG : dampZ_MA;
-        let vx = (n.x - n.px) * dampXY;
-        let vy = (n.y - n.py) * dampXY;
-        let vz = (n.z - n.pz) * dzDamp;
-
-        // Clamp runaway per-substep velocity for bulletproof stability on touch
-        const v2 = vx * vx + vy * vy + vz * vz;
-        if (v2 > 49) {
-          const sc = 7 / Math.sqrt(v2);
-          vx *= sc; vy *= sc; vz *= sc;
-        }
-
-        n.px = n.x; n.py = n.y; n.pz = n.z;
-        const w = n.invMass;
-        // Front de rafale qui traverse la toile ; la voile (surface de soie et de rosée portée par le nœud)
-        // prend le vent : la spirale chargée frémit plus que les rayons.
-        const gust = 0.65 + 0.35 * Math.sin(t * 1.9 + n.x * 0.011 + n.y * 0.009) + this.gust * 0.5 * Math.sin(t * 5.3 + n.x * 0.03 - n.y * 0.02);
-        const sail = 1 + n.charge * 0.35;
-        n.x += vx + (breezeX * gust * sail + n.fx) * w * h2;
-        n.y += vy + (gravY * (1 + n.charge) + n.fy) * w * h2;
-        n.z += vz + (breezeZ * gust * sail + n.fz) * w * h2;
-      }
+      if (W) W.x.predire(0, W.oA, nAct); else this._predire(N, A, nAct);
 
       // Soft finger pull constraints (multi-touch!)
       if (grabs) {
         for (let g = 0; g < grabs.length; g++) {
           const gr = grabs[g];
           if (gr.barycentric && gr.edge && gr.edge.active) {
-            const e = gr.edge, u = gr.t, v = 1 - u;
-            const weight = e.a.invMass * v * v + e.b.invMass * u * u;
+            const e = gr.edge, u = gr.t, v = 1 - u, a = PN * e.a._i, b = PN * e.b._i, wa = N[a + 3], wb = N[b + 3];
+            const weight = wa * v * v + wb * u * u;
             if (weight > 0) {
-              const dx = (gr.wx - (e.a.x * v + e.b.x * u)) * .42 / weight;
-              const dy = (gr.wy - (e.a.y * v + e.b.y * u)) * .42 / weight;
-              const dz = (gr.wz - (e.a.z * v + e.b.z * u)) * .42 / weight;
-              e.a.x += dx * e.a.invMass * v; e.a.y += dy * e.a.invMass * v; e.a.z += dz * e.a.invMass * v;
-              e.b.x += dx * e.b.invMass * u; e.b.y += dy * e.b.invMass * u; e.b.z += dz * e.b.invMass * u;
+              const dx = (gr.wx - (N[a] * v + N[b] * u)) * .42 / weight;
+              const dy = (gr.wy - (N[a + 1] * v + N[b + 1] * u)) * .42 / weight;
+              const dz = (gr.wz - (N[a + 2] * v + N[b + 2] * u)) * .42 / weight;
+              N[a] += dx * wa * v; N[a + 1] += dy * wa * v; N[a + 2] += dz * wa * v;
+              N[b] += dx * wb * u; N[b + 1] += dy * wb * u; N[b + 2] += dz * wb * u;
             }
             continue;
           }
           const n = gr.node;
           if (!n || !n.active || n.invMass === 0) continue;
-          const k = 0.42;
-          n.x += (gr.wx - n.x) * k;
-          n.y += (gr.wy - n.y) * k;
-          n.z += (gr.wz - n.z) * k;
+          const k = 0.42, o = PN * n._i;
+          N[o] += (gr.wx - N[o]) * k;
+          N[o + 1] += (gr.wy - N[o + 1]) * k;
+          N[o + 2] += (gr.wz - N[o + 2]) * k;
         }
       }
 
       // 2) Alternating Gauss-Seidel XPBD unilateral cable relaxation
-      for (let it = 0; it < iters; it++) {
-        const rev = (it & 1) === 1;
-        for (let k = 0; k < eCount; k++) {
-          const e = actEdges[rev ? (eCount - 1 - k) : k];
-          const a = e.a, b = e.b;
-          const wA = a.invMass, wB = b.invMass;
-          const wSum = wA + wB;
-          if (wSum === 0) continue;
+      for (let it = 0; it < iters; it++) if (W) W.x.relacher(0, W.oE, W.ng, it & 1); else this._relacher(N, this._EI, this._E, eCount, (it & 1) === 1, invH2);
 
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dz = b.z - a.z;
-          const len2 = dx * dx + dy * dy + dz * dz;
-          if (len2 < 1e-8) continue;
-          const len = Math.sqrt(len2);
-          const rest = e.rest;
-          let C = len - rest;
-          let ea = e.ea;
-
-          if (C <= 0) {
-            if (e.windlass) {
-              // Capillary windlass (Vollrath & Edmonds 1989): glue droplets spool slack silk,
-              // keeping a tiny gentle residual tension instead of total sagging.
-              // Tension résiduelle presque constante (tension de surface de la glu), faible : la gravité et la
-              // rosée dessinent des chaînettes entre les rayons au lieu de tirer toute la toile vers le moyeu.
-              if (-C > 0.001) {
-                C = len * 0.014;
-                ea = e.ea * 0.35;
-              } else continue;
-            } else {
-              // Dry MA / MI silk is a true unilateral cable: slackens cleanly, never pushes!
-              continue;
-            }
-          } else if (e.windlass && C > rest * 0.35) {
-            // Flagelliform J-curve strain stiffening at high extension
-            const ext = (C / rest) - 0.35;
-            ea = e.ea * (1 + ext * ext * 7.5);
-          }
-
-          const alphaTilde = (rest / ea) * invH2;
-          const corr = C / ((wSum + alphaTilde) * len);
-          const cx = dx * corr, cy = dy * corr, cz = dz * corr;
-          if (wA > 0) { a.x += cx * wA; a.y += cy * wA; a.z += cz * wA; }
-          if (wB > 0) { b.x -= cx * wB; b.y -= cy * wB; b.z -= cz * wB; }
-        }
+      if (this.signalTransport.packets.length) rendrePos();       // les ondes lisent les longueurs du moment
+      else if (sensoryLegs) for (let i = 0; i < 8; i++) {      // sans onde, seules les pattes lisent leur fil
+        const leg = sensoryLegs[i], e = leg && !leg.swinging && leg.edge && leg.edge.active ? leg.edge : null;
+        if (!e) continue;
+        for (let q = 0; q < 2; q++) { const n = q ? e.b : e.a, o = PN * n._i; if (nodes[n._i] === n || hors[n._i - nCount] === n) { n.x = N[o]; n.y = N[o + 1]; n.z = N[o + 2]; } }
       }
       this.signalTransport.step(h);
       if (sensoryLegs) this.ears.sampleSubstep(sensoryLegs, this.signalTransport, h, t - fixedDt + (s + 1) * h, this.hubNode);
     }
+    rendre();
 
     // Clear per-frame external forces & compute velocities + edge strain/energy
     for (let i = 0; i < nCount; i++) {
@@ -3545,8 +3736,8 @@ class WebWorld {
     }
 
     for (let k = 0; k < eCount; k++) {
-      const e = actEdges[k];
-      const len = hypot3(e.b.x - e.a.x, e.b.y - e.a.y, e.b.z - e.a.z);
+      const e = actEdges[k], oa = PN * R[2 * k], ob = PN * R[2 * k + 1];
+      const len = hypot3(N[ob] - N[oa], N[ob + 1] - N[oa + 1], N[ob + 2] - N[oa + 2]);
       const st = Math.max(0, (len - e.rest) / (e.rest || 1));
       e.strain = lerp(e.strain, clamp(st * 7.5, 0, 1.5), 0.35);
       e.tension = st * e.ea;
@@ -4557,7 +4748,8 @@ class WebBuilder {
     this.alertPause = 0;
   }
 
-  rebuild(startFraction = 0.87) {
+  /* etaler : la toile n'est pas rejouée tout de suite ; la boucle appelle avancerSaut(ms) jusqu'à « true » (ouverture sans gel) */
+  rebuild(startFraction = 0.87, etaler = false) {
     this.world.clearWeb();
     this._resetRefs();
     this.plan = planOrbWeb(this.world);
@@ -4565,7 +4757,8 @@ class WebBuilder {
     const built = buildActions(this.plan);
     this.actions = built.actions;
     this.stageStart = built.stageStart;
-    this.jumpTo(startFraction);
+    if (etaler) this._preparerSaut(Math.round(clamp(startFraction, 0, 1) * this.actions.length));
+    else this.jumpTo(startFraction);
   }
 
   jumpTo(fraction) {
@@ -4580,11 +4773,27 @@ class WebBuilder {
   }
 
   jumpToIndex(targetIdx) {
+    this._preparerSaut(targetIdx);
+    this.avancerSaut(Infinity);
+  }
+
+  _preparerSaut(targetIdx) {
     this.world.clearWeb();
     this._resetRefs();
     this.world.plan = this.plan;
     const n = clamp(targetIdx, 0, this.actions.length);
-    for (let i = 0; i < n; i++) {
+    // Rapid physical equilibrium settle (zero visible pop on load/scrub!)
+    this._saut = { n, i: 0, pose: false, reste: n > 20 ? 36 : 12 };
+  }
+
+  get enSaut() { return !!this._saut; }
+
+  avancerSaut(ms) {
+    const S = this._saut;
+    if (!S) return true;
+    const t0 = performance.now(), n = S.n;
+    while (S.i < n) {
+      const i = S.i++;
       this.idx = i;
       this._attachedInStep = false;
       this._eatenInStep = false;
@@ -4599,31 +4808,38 @@ class WebBuilder {
           }
         }
       }
+      if (performance.now() - t0 >= ms) return false;
     }
-    this.idx = n;
-    this.t = 0;
-    this._attachedInStep = false;
-    this._eatenInStep = false;
-    this._subPhase = 0;
-    this.driftLine = null;
-    this.provisional = null;
-    this.done = n >= this.actions.length;
-    this.stage = this.done ? 7 : this.actions[n].stage;
-    // Place spider cleanly at current location
-    if (this.done && this.world.hubNode) {
-      const h = this.retreatNode || this.world.hubNode;
-      this.cue.x = h.x; this.cue.y = h.y; this.cue.z = h.z;
-      this.cue.angle = Math.PI * 0.5;
-      this.cue.mode = 'wait';
-      this.cue.abdomenYaw = 0; this.cue.abdomenDip = 0;
-      this.cue.reachTo = null; this.cue.anchorFrom = null;
-      this.dragAnchor = null;
-    } else if (n < this.actions.length) {
-      this._evalAction(this.actions[n], 0.01, true);
+    if (!S.pose) {
+      S.pose = true;
+      this.idx = n;
+      this.t = 0;
+      this._attachedInStep = false;
+      this._eatenInStep = false;
+      this._subPhase = 0;
+      this.driftLine = null;
+      this.provisional = null;
+      this.done = n >= this.actions.length;
+      this.stage = this.done ? 7 : this.actions[n].stage;
+      // Place spider cleanly at current location
+      if (this.done && this.world.hubNode) {
+        const h = this.retreatNode || this.world.hubNode;
+        this.cue.x = h.x; this.cue.y = h.y; this.cue.z = h.z;
+        this.cue.angle = Math.PI * 0.5;
+        this.cue.mode = 'wait';
+        this.cue.abdomenYaw = 0; this.cue.abdomenDip = 0;
+        this.cue.reachTo = null; this.cue.anchorFrom = null;
+        this.dragAnchor = null;
+      } else if (n < this.actions.length) {
+        this._evalAction(this.actions[n], 0.01, true);
+      }
     }
-    // Rapid physical equilibrium settle (zero visible pop on load/scrub!)
-    const settleSteps = n > 20 ? 36 : 12;
-    for (let s = 0; s < settleSteps; s++) this.world.step(1 / 60, 5, 2);
+    while (S.reste > 0) {
+      this.world.step(1 / 60, 5, 2);
+      S.reste--;
+      if (S.reste > 0 && performance.now() - t0 >= ms) return false;
+    }
+    this._saut = null;
     // Keep spider grounded on settled positions
     if (this.done && this.world.hubNode) {
       const h = this.retreatNode || this.world.hubNode;
@@ -4635,6 +4851,7 @@ class WebBuilder {
     }
     if (typeof ROSEE !== 'undefined' && ROSEE.poser) ROSEE.poser(this.world);
     if (this.onStageChange) this.onStageChange(this.stage);
+    return true;
   }
 
   get progress() {
@@ -6148,7 +6365,8 @@ const ROSEE = {
     if (this.fondTour++ % 4 === 0 && cBack) {
       const c = this.fondCtx, W = this.fondCanvas.width, H = this.fondCanvas.height;
       c.fillStyle = '#0a140f'; c.fillRect(0, 0, W, H);
-      try { if (cBg) c.drawImage(cBg, 0, 0, W, H); if (!this.fondTeinte) c.drawImage(cBack, 0, 0, W, H); } catch (_) {}
+      const im = MOTEUR.fondImage, photo = !this.fondTeinte && im && im.naturalWidth && AR.doux.nuit < 0.005;   // la photo couvre tout : inutile de relire la toile WebGL cachée dessous
+      try { if (cBg && !photo) c.drawImage(cBg, 0, 0, W, H); if (!this.fondTeinte) c.drawImage(cBack, 0, 0, W, H); } catch (_) {}
       gl.bindTexture(gl.TEXTURE_2D, this.fondTex);
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.fondCanvas); }
       catch (_) {
@@ -8120,6 +8338,13 @@ let arAccum = 0, arLastFrame = 0, arFocusTour = 0;
 
 function arPasImage(now) {
   if (document.hidden) { arLastFrame = now; return; }
+  if (builder.enSaut) { // ouverture : la toile se rejoue par tranches de 14 ms avant la première image
+    arLastFrame = now;
+    if (!builder.avancerSaut(14)) return;
+    spider.snapToCue(builder.cue);
+    if (!userInteracted) fitCamera(true);
+  }
+  if (arQuandPret) { const f = arQuandPret; arQuandPret = null; f(); }
   if (AR.reglages.qualite < 0.8 && now - arLastFrame < 31) return;
   const rawDt = clamp((now - arLastFrame) * 0.001, 0.001, 0.05);
   arLastFrame = now;
@@ -8237,7 +8462,7 @@ function arRendu(time) {
   // photo : les couches WebGL ne se lisent que dans la tâche qui vient de les dessiner (pas de preserveDrawingBuffer)
   if (arApresRendu) { const f = arApresRendu; arApresRendu = null; try { f(); } catch (e) { console.error(e); } }
 }
-let arApresRendu = null;
+let arApresRendu = null, arQuandPret = null;
 
 let arEnPause = false, arRaf = 0;
 function arBoucle(now) {
@@ -8250,6 +8475,8 @@ function arBoucle(now) {
 Object.assign(MOTEUR, {
   // Appelle f juste après le prochain dessin complet des couches (pour la photo).
   apresRendu(f) { arApresRendu = f; },
+  // Appelle f quand la toile d'ouverture est posée (juste avant sa première image).
+  quandPret(f) { arQuandPret = f; },
   // Crée les quatre couches dans `conteneur` (élément positionné), branche les gestes et lance la boucle.
   // opts : { fond: Image|url, terrain: 'classic'|'narrow'|'asym', debut: 0..1 (avancement du chantier), gestes: true }
   demarrer(conteneur, opts = {}) {
@@ -8277,8 +8504,7 @@ Object.assign(MOTEUR, {
     const esp = ORBE.choisir(opts.espece || 'epeire');
     world.loadPreset(opts.terrain || esp.terrain || 'classic');
     arRedimensionner();
-    builder.rebuild(opts.debut != null ? opts.debut : 0.90);
-    spider.snapToCue(builder.cue);
+    builder.rebuild(opts.debut != null ? opts.debut : 0.90, true);   // rejouée par tranches, sous le voile (arPasImage)
     fitCamera(true);
     arLastFrame = performance.now();
     requestAnimationFrame(arBoucle);
@@ -15063,7 +15289,7 @@ const H = {
 // ───────── Son ─────────
 function audio() {
  if (H.soie) { if (H.ctx.state === 'suspended') H.ctx.resume().catch(() => {}); return true; }
- if (!H.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; try { H.ctx = new AC(); } catch (e) { return false; } }
+ if (!H.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; try { H.ctx = new AC({ latencyHint: 0.06 }); } catch (e) { return false; } }
  const c = H.ctx;
  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 24;
  const lim = c.createDynamicsCompressor(); lim.threshold.value = -8.5; lim.knee.value = 10; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .12;
@@ -15622,7 +15848,7 @@ const OREILLE = {
  on: false, pret: false, ctx: null, voix: [], out: null, bruit: null, clics: 0, BASE: [587.3, 523.3, 493.9, 440, 392, 349.2, 293.7, 261.6],
  assurer() {
   if (this.pret) return true; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-  try { this.ctx = (typeof HARPE !== 'undefined' && HARPE.etat && HARPE.etat.ctx) || new AC(); } catch (e) { return false; }
+  try { this.ctx = (typeof HARPE !== 'undefined' && HARPE.etat && HARPE.etat.ctx) || new AC({ latencyHint: 0.06 }); } catch (e) { return false; }
   const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 6; comp.ratio.value = 10; comp.attack.value = .003; comp.release.value = .12;
   this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(comp); comp.connect(c.destination);
   const nb = c.createBuffer(1, Math.floor(c.sampleRate * .2), c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; this.bruit = nb;
@@ -16420,7 +16646,8 @@ function demarrer() {
  else { scene = null; if (moteurPret() || SCENES.some(s => sceneDisponible(s.id))) { scene = sceneDe('epeire'); majMedaillon(); construireDock(); mode = ''; changerMode('contempler'); } ouvrirAccueil(); }
  if (q.get('voyage')) lancerVoyage();
  if (q.get('atlas')) FICHES.atlas(); if (q.get('fiche')) FICHES.fiche(q.get('fiche'));
- const voile = $('ar-voile'); requestAnimationFrame(() => { voile.style.opacity = '0'; setTimeout(() => voile.classList.remove('boot'), 1700); });
+ const voile = $('ar-voile'), lever = () => requestAnimationFrame(() => { voile.style.opacity = '0'; setTimeout(() => voile.classList.remove('boot'), 1700); });
+ if (moteurPret() && MOTEUR.quandPret) MOTEUR.quandPret(lever); else lever(); // le voile attend que la toile soit posée
 }
 
 const api = {
@@ -16481,7 +16708,7 @@ const S = { ctx: null, maitre: null, sortie: null, amb: null, fx: null, on: fals
 function creer() {
  if (S.ctx) return true;
  const AC = window.AudioContext || window.webkitAudioContext; if (!AC || typeof SORTIE_AUDIO === 'undefined') return false;
- try { S.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { S.ctx = null; return false; }
+ try { S.ctx = new AC({ latencyHint: 0.12 }); } catch (e) { S.ctx = null; return false; }
  const c = S.ctx, vrai = c.destination;
  S.maitre = c.createGain(); S.maitre.gain.value = 0;
  S.sortie = SORTIE_AUDIO.creer(c, { destination: vrai, reglages: { salle: 'plein-air', espace: 14, compresseur: 30, largeur: 112 } });

@@ -35,3 +35,6 @@ Spectacle en pause : le voile se lève en 0,6 s (il figeait un fondu, écran ble
 Changement de lieu sans gel (23/12) : `apprete(id)` (cr-interface.js) monte le lieu caché, attend `instance.pretes()` et les programmes (`N.differer`, `N.compiles`), joue cinq images à blanc, puis l'ancien lieu s'efface par-dessus.
 Un lieu neuf doit donc fournir `pretes()` ; ses longs calculs vont dans `N.travail` (travailleur) ou `N.parTranches` (générateur). `appliquer('chaufferette')` et le premier départ du jardin sont asynchrones.
 La part de glace se lit sans attendre la carte (`mesurerBientot`) ; `mesurer()` reste pour les essais.
+
+Attente d'un lieu (23/12, suite) : au repos, les deux onglets voisins puis la cabane se préparent (`voisins`, au calme seulement) ; un lieu demandé passe devant (`sonTour`, `N.presse`), une autre demande le remplace, ce qui est commencé reste acquis.
+L'onglet s'allume au toucher ; après 0,4 s une étoile de givre pousse au-dessus (`.cr-givre`). Avancement vrai : `window.VOYAGES_PREPARE = { scene, fait, total }` (aussi dans Îles et Refuge).

@@ -150,10 +150,12 @@ const stageFX = (() => {
     g.globalAlpha = cl(a * .4); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1;
   }
   function line(p, col, w, a = 1) {
-    if (p.length < 2 || a <= 0) return; if (g.globalCompositeOperation === 'lighter') emis = true; g.beginPath(); g.moveTo(...p[0]); for (let i = 1; i < p.length; i++) g.lineTo(...p[i]);
+    if (p.length < 2 || a <= 0) return; if (g.globalCompositeOperation === 'lighter') emis = true;
+    if (LUM && g.lumiere && g.lumiere()) { LUM.trait(g.M, p, col, max(.6, w), cl(a), false, true); return; }
+    g.beginPath(); g.moveTo(...p[0]); for (let i = 1; i < p.length; i++) g.lineTo(...p[i]);
     g.globalAlpha = cl(a); g.lineWidth = max(.6, w); g.strokeStyle = col; g.stroke(); g.globalAlpha = 1;
   }
-  const hsl = (h, l = 62) => 'hsl(' + (h % 360) + ',100%,' + l + '%)';
+  const hsl = (h, l = 62) => 'hsl(' + (Math.round(h * 2) / 2 % 360) + ',100%,' + l + '%)';
   // un trait lumineux : un corps teinté et un cœur blanc ; plus fin, il est plus intense (l'énergie se conserve)
   function fire(p, col, w, a = 1) {
     // les traits colorés gardent leur teinte jusqu'au cœur ; l'éclair a un cœur blanc
@@ -418,7 +420,9 @@ const stageFX = (() => {
     if (im) {
       // l'ombrelle se contracte (plus large, plus basse) et les filaments ondulent : repères de l'image (bord à 133 px, demi-largeur 147 px)
       const s = r / 147; g.save(); g.transform(pulse, 0, .1 * sin(T * .9), 1 / Math.sqrt(pulse), 0, 0);
-      g.globalAlpha = cl(.6 * haze); g.drawImage(im, -151 * s, -133 * s, im.width * s, im.height * s); g.globalAlpha = 1; emis = true; g.restore();
+      if (LUM && g.lumiere && g.lumiere()) LUM.image(g.M, im, -151 * s, -133 * s, im.width * s, im.height * s, cl(.6 * haze));
+      else { g.globalAlpha = cl(.6 * haze); g.drawImage(im, -151 * s, -133 * s, im.width * s, im.height * s); g.globalAlpha = 1; }
+      emis = true; g.restore();
     }
     for (let j = 0; j < (im ? 1 : 9); j++) {
       const p = [];

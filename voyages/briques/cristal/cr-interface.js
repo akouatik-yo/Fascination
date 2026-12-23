@@ -173,22 +173,45 @@
     /* Un lieu jamais vu se prépare à l'écart, caché mais à sa taille, pendant que le lieu présent continue de vivre : ses programmes
        (un par un), ses images et ses longs calculs (`inst.pretes()`), puis quelques images pour rien, le temps que tout soit sur la carte.
        Sert aux onglets, au rebord et à « Un hiver ». */
-    let enChantier = 0;
+    let enChantier = 0, vise = null, doigtT = 0;
+    /* l'avancement vrai du lieu attendu, de 0 à 1 (window.VOYAGES_PREPARE = { scene, fait, total }) */
+    const noter = (tour, fait) => { tour.fait = fait; if (vise === tour.id || (!vise && !courant)) window.VOYAGES_PREPARE = { scene: tour.id, fait, total: 1 }; };
     const chantiers = {}, uneImage = () => new Promise((ok) => { let vu = false; const f = () => { if (!vu) { vu = true; ok(); } }; requestAnimationFrame(f); setTimeout(f, 150); });
-    function apprete(nouveau) {
-      if (chantiers[nouveau]) return chantiers[nouveau];
-      return (chantiers[nouveau] = (async () => {
-        enChantier++; await uneImage(); N.ecart = true;
+    const calme = () => !document.hidden && !occupe && !demande && performance.now() - doigtT > 1500 && !document.body.classList.contains('cr-spectacle');
+    N.calme = () => calme() || (!vise && Object.values(chantiers).some((c) => c.tour.force && !c.tour.fini)); N.presse = false;
+    for (const n of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(n, () => { doigtT = performance.now(); }, { capture: true, passive: true });
+    /* le lieu qu'on attend passe devant ; un lieu préparé au repos ne prend son tour qu'au calme */
+    const sonTour = async (v) => { while (!(v.force && !vise) && vise !== v.id && !(!vise && calme())) await new Promise((ok) => setTimeout(ok, 60)); };
+    function apprete(nouveau, repos) {
+      let c = chantiers[nouveau]; if (c) { if (!repos) c.tour.force = true; return c; }
+      const tour = { id: nouveau, force: !repos, fait: 0 }; noter(tour, 0);
+      c = chantiers[nouveau] = (async () => {
+        enChantier++; await uneImage(); await sonTour(tour); N.ecart = true;
         let v; try { v = monter(nouveau); v.hote.style.visibility = 'hidden'; tailler(v); } finally { N.ecart = false; }
-        const i = v.inst; await N.compiles();
-        if (i.pretes) { try { await Promise.race([i.pretes(), new Promise((ok) => setTimeout(ok, 9000))]); } catch (e) { console.warn(e); } await N.compiles(); }
+        const i = v.inst; noter(tour, 0.15); await N.compiles(); noter(tour, 0.4);
+        if (i.pretes) { try { await Promise.race([i.pretes(), new Promise((ok) => setTimeout(ok, repos ? 60000 : 9000))]); } catch (e) { console.warn(e); } await N.compiles(); } noter(tour, 0.6);
         const gls = () => [...v.hote.querySelectorAll('canvas')].map((c) => { try { return c.getContext('webgl2'); } catch (e) { return null; } }).filter(Boolean);
-        N.ecart = true;   // un programme demandé à la première image attend lui aussi son tour
-        for (let n = 0; n < 5; n++) { await uneImage(); N.ecart = true; essayer(() => i.image(performance.now() / 1000, 0.016)); N.ecart = false; await N.compiles(); for (const g of gls()) await window.VGL.apres(g, 1500); }
+        // quelques images pour rien : les textures partent, un programme demandé en route attend lui aussi son tour ; fini après deux images qui n'en demandent plus
+        for (let n = 0, prets = 0; n < 5 && prets < 2; n++) {
+          await uneImage(); if (repos) await sonTour(tour); if (courant === v) break;
+          N.ecart = true; try { essayer(() => i.image(performance.now() / 1000, 0.016)); } finally { N.ecart = false; }
+          const attendus = N.enTravail(); await N.compiles(); for (const g of gls()) await window.VGL.apres(g, 1500);
+          prets = attendus ? 0 : prets + 1; noter(tour, prets > 1 ? 1 : 0.6 + 0.08 * (n + 1));
+        }
         if (courant !== v) essayer(() => i.actif && i.actif(false));
-        v.prete = true; return v;
-      })().finally(() => { enChantier--; J.remettre(); }));
+        v.prete = true; noter(tour, 1); return v;
+      })().finally(() => { enChantier--; tour.fini = true; J.remettre(); });
+      c.tour = tour; return c;
     }
+    /* au repos, les deux lieux voisins de l'onglet présent, puis la cabane, se préparent l'un après l'autre */
+    let voisinsT = 0;
+    function voisins(t) {
+      if (t - voisinsT < 1000) return; voisinsT = t;
+      if (enChantier || !calme() || t - arriveT < 3500) return;
+      const k = LIEUX.findIndex((l) => l.id === id), v = [k + 1, k - 1].map((n) => LIEUX[n] && LIEUX[n].id).concat('rebord').find((x) => x && !vus[x] && !chantiers[x]);
+      if (v) apprete(v, true).catch((e) => console.warn(e));
+    }
+    let arriveT = 0;
     function changer(d) {
       const avant = id;
       E.fermerFeuille(); choixOutil = false;
@@ -197,7 +220,7 @@
         essayer(() => courant.inst.actif && courant.inst.actif(false));
         son && son.silence();
       }
-      id = d.id;
+      id = d.id; arriveT = performance.now();
       courant = monter(id); clearTimeout(courant.partT); courant.hote.classList.remove('cr-quitte', 'cr-part'); courant.hote.hidden = false; courant.hote.style.visibility = '';
       essayer(() => courant.inst.actif && courant.inst.actif(true));
       tailler(courant);
@@ -213,14 +236,32 @@
     }
     function aller(vers, cible, donnees) {
       if (!LIEU[vers]) return;
+      if (vers === id && occupe && vise) { demande = { id, cible, donnees }; marquer(); return; }   // on reste ici, finalement
       if (vers === id) { const i = courant.inst; if (cible && i.ouvrirSur) { essayer(() => i.ouvrirSur(cible, donnees)); commandes(); } return; }
       demande = { id: vers, cible, donnees };
+      if (!prets(vers)) marquer(vers);   // l'onglet s'allume tout de suite
+      if (reveil) { const f = reveil; reveil = null; f(); }
+    }
+    const prets = (x) => !!vus[x] && (!chantiers[x] || !!vus[x].prete);
+    let reveil = null, givreT = 0;
+    /* on attend depuis 0,4 s : une étoile de givre pousse au-dessus de l'onglet demandé */
+    const givre = el('div', 'cr-givre', '<svg viewBox="-50 -50 100 100">' + [0, 60, 120, 180, 240, 300].map((a) => '<g transform="rotate(' + a + ')"><path pathLength="1" d="M0 0V-44"/><path pathLength="1" d="M0 -15L10 -24M0 -15L-10 -24"/><path pathLength="1" d="M0 -27L8 -35M0 -27L-8 -35"/></g>').join('') + '</svg>', { 'aria-hidden': 'true' });
+    document.body.appendChild(givre);
+    function attendre(x) {
+      vise = x; N.presse = !!x; if (x) window.VOYAGES_PREPARE = { scene: x, fait: chantiers[x] ? chantiers[x].tour.fait : 0, total: 1 }; clearTimeout(givreT); if (!x) { givre.classList.remove('cr-la'); return; }
+      const poser = () => { const b = E.racine.querySelectorAll('.e-onglet')[LIEUX.findIndex((l) => l.id === x)], r = b && b.getBoundingClientRect(); if (r && r.width) { givre.style.left = r.left + r.width / 2 + 'px'; givre.style.top = r.top + 'px'; } };
+      poser(); if (givre.classList.contains('cr-la')) return; givreT = setTimeout(() => { poser(); givre.classList.add('cr-la'); }, 400);
     }
     /* le lieu quitté reste vivant jusqu'à ce que l'autre soit prêt ; sa dernière image s'efface alors par-dessus lui */
     async function passer(d) {
       occupe = true;
-      const pret = vus[d.id] && (!chantiers[d.id] || vus[d.id].prete);
-      if (!pret) { marquer(d.id); try { await apprete(d.id); } catch (e) { console.error(e); } }
+      while (!prets(d.id)) {   // une autre demande pendant l'attente prend la place de celle-ci ; ce qui est commencé reste acquis
+        marquer(d.id); attendre(d.id);
+        await Promise.race([apprete(d.id).catch((e) => { console.error(e); if (vus[d.id]) vus[d.id].prete = true; }), new Promise((ok) => { reveil = ok; })]); reveil = null;
+        if (demande) { if (chantiers[d.id]) chantiers[d.id].tour.force = false; d = demande; demande = null; if (d.id === id) { attendre(null); marquer(); occupe = false; if (d.cible) aller(d.id, d.cible, d.donnees); return; } }
+        else if (!vus[d.id]) break;
+      }
+      attendre(null);
       const avant = courant;
       avant.hote.classList.remove('cr-part'); avant.hote.classList.add('cr-quitte');
       try { changer(d); } catch (e) { console.error(e); }
@@ -238,13 +279,13 @@
     let prec = 0, tourImage = false;
     function boucle(t) {
       requestAnimationFrame(boucle);
-      if (enChantier && courant && (tourImage = !tourImage)) return;   // un autre lieu se prépare : une image sur deux, la carte lui est laissée
+      if (vise && courant && (tourImage = !tourImage)) return;   // on attend un autre lieu : une image sur deux, la carte lui est laissée
       const dt = prec ? Math.min(0.5, (t - prec) / 1000) : 0.016; prec = t;
       if (document.hidden || !courant || gele) return;
       const t0 = performance.now();
       try { courant.inst.image(t / 1000, dt); } catch (e) { if (!courant.faute) { courant.faute = true; console.error(e); } }
       if (mode === 'auto' && !occupe && !enChantier) J.mesurer(dt, performance.now() - t0);
-      if (demande && !occupe) { const d = demande; demande = null; passer(d); }
+      if (demande && !occupe) { const d = demande; demande = null; passer(d); } else voisins(t);
     }
     /* retour d'Android : d'un objet, on revient à la cabane par le même chemin */
     if (window.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => {
@@ -255,8 +296,8 @@
 
     CR.plaques && CR.plaques.charger();
     const h = location.hash.slice(1);
-    const premier = LIEU[h] ? h : 'flocon';
-    apprete(premier).then(() => changer({ id: premier }));
+    const premier = LIEU[h] ? h : 'flocon'; N.presse = true;
+    apprete(premier).then(() => { N.presse = !!vise; changer({ id: premier }); });
     requestAnimationFrame(boucle);
     juger(E.qualite());
     if (CR.spectacle) essayer(() => CR.spectacle.brancher({ E, ctx, aller, apprete, id: () => id, instance: () => courant && courant.inst, occupe: () => occupe || !!demande }));

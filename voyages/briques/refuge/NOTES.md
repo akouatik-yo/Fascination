@@ -120,3 +120,6 @@ La bande sombre aux deux bords (paysage, vue reculée du coin intime) n’était
 Ouverture sans gel (23/12) : décors en générateurs (`creerG`, joués par `RF.parTranches`), programmes compilés à l'écart (`compiler`, `compilerPoil` dans rf-rendu.js), village préparé pendant que la scène présente continue ; le refuge et le dernier village restent en mémoire.
 Le sous-poil est cuit : `rf-duvet.js`, refait par `node cuire-duvet.mjs` si le calcul du duvet change. `rf-images.js` n'est plus chargé par la page (jamais lu en v2).
 Toute boucle longue ajoutée à un décor doit porter un `yield` par rangée (jamais par pixel : trois fois plus lent).
+
+Villages préparés d'avance (23/12, suite) : `route(v)` au repos (décor, programmes, maillages), les trois décors restent en mémoire (10 Mo chacun au plus) ; une entrée ensuite prend 0,2 s. Pendant une attente : 30 images par seconde au plus, tranches de 24 ms qui se suivent, une autre demande remplace la première (`S.suite`).
+La qualité n'est pas jugée pendant une entrée (`RF.enEntree`).

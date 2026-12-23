@@ -4799,13 +4799,15 @@ function aireCachee(R, r, d) {      // part de la surface du disque de rayon R c
 }
 function getSkyExtras(hour, astro) {
   const s = SITES[app.site], dtm = dateAtHour(hour);
-  const planets = EPH.getPlanets(dtm, s.lat, s.lng).map(p => {
+  // planètes et axes de la Lune : reprises toutes les 3 s du ciel (0,01° de mouvement)
+  const cle = Math.round(+dtm / 3000) + ':' + s.lat + ':' + s.lng, garde = getSkyExtras.garde && getSkyExtras.garde.cle === cle ? getSkyExtras.garde : (getSkyExtras.garde = { cle, moonAxes: EPH.getMoonAxes(dtm, s.lat, s.lng), planets: EPH.getPlanets(dtm, s.lat, s.lng) });
+  const planets = garde.planets.map(p => {
     const v = azAltToVec(wrapDeg(p.azimuth * RAD + 180), p.altitude);
     const ext = 0.35 + 0.65 * ease(0.0, 0.2, v[1]);          // l'air épais près de l'horizon : plus terne
     const w = clamp(0.5 + 0.4 * (1.2 - p.mag), 0.55, 2.3) * ext * ease(-0.012, 0.02, v[1]);
     return [v[0], v[1], v[2], w];
   });
-  const out = { planets, moonAxes: EPH.getMoonAxes(dtm, s.lat, s.lng), moonDir: astro.moonDir, moonFrac: astro.moonFrac, moonR: 0.0118, shadow: null, sunVis: 1, eclDim: 1, obsc: 0, lumiereLune: 1 };
+  const out = { planets, moonAxes: garde.moonAxes, moonDir: astro.moonDir, moonFrac: astro.moonFrac, moonR: 0.0118, shadow: null, sunVis: 1, eclDim: 1, obsc: 0, lumiereLune: 1 };
   // éclipse de Lune (pleine Lune près d'un nœud) : géométrie de l'ombre en rayons lunaires ; la lumière du disque entier gouverne la lumière de lune du paysage
   if (astro.moonFrac > 0.9) {
     const sh = EPH.getShadow(dtm, s.lat, s.lng);

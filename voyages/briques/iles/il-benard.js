@@ -107,7 +107,7 @@ void main(){ int i = gl_InstanceID, k = gl_VertexID; vec4 p = texelFetch(uX, ive
       taille(l, h, dpr) { css = [l, h]; taille = toile.tailler(l, h, dpr, ctx.qualite.echelle); if (!C.perdu) tampons(taille.w, taille.h); },
       image(t, dt) { if (dort || !C || C.perdu) return; tampons(taille.w, taille.h); temps = t % 3600;
         if (avance > 0) { const k = Math.min(avance, inst.lot || 8); S.avancer(k); avance -= k; } else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, 0.14); const p = 1 / 60; let n = 0; while (retard >= p && n < 8) { retard -= p; n++; } if (n) S.avancer(n); }
-        if (t - nuT > 2.5 && !enPause) { nuT = t; S.nusselt(); } if (t - garde > 30 && !S.doigt) { garde = t; sauvegarde = S.etat(); }
+        if (t - nuT > 2.5 && !enPause) { nuT = t; S.nusseltBientot(); } if (t - garde > 30 && !S.doigt) { garde = t; S.etatBientot().then((e) => { if (e) sauvegarde = e; }); }
         dessiner(taille.w, taille.h, null, taille.k); },
       pause(o) { enPause = !!o; }, enPause: () => enPause,
       regler(cle, v) { if (cle === 'Ra') { R.Ra = Math.pow(10, v); lois(); } else if (cle === 'Pr') { R.Pr = Math.pow(10, v); lois(); } else if (cle === 'autre') { R.autre = v; lois(); } else if (cle in R) R[cle] = v; },
@@ -115,6 +115,7 @@ void main(){ int i = gl_InstanceID, k = gl_VertexID; vec4 p = texelFetch(uX, ive
       prereglages: () => DEPARTS.map((d) => ({ id: d.id, nom: d.nom, phrase: d.phrase })), appliquer,
       outils: () => [['regard', 'Tourner', '<circle cx="12" cy="12" r="7.500"/><path d="M4.500 12c3 2.600 12 2.600 15 0M12 4.500c-3 3-3 12 0 15"/>'], ['chaud', 'Réchauffer', '<path d="M12 20V5M7 10l5-5 5 5"/>'], ['froid', 'Refroidir', '<path d="M12 4v15M7 14l5 5 5-5"/>']].map(([id, nom, d]) => ({ id, nom, actif: outil === id, icone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">' + d + '</svg>' })), outil(id) { outil = id; },
       legende: () => { const f = (x) => (x < 1.15 ? 'comme la seule conduction' : x.toFixed(x < 10 ? 1 : 0).replace('.', ',') + ' fois la conduction'); return 'Ra ' + puissance(S.lois[0].Ra) + (S.lois[1].Ra !== S.lois[0].Ra ? ' et ' + puissance(S.lois[1].Ra) : '') + '. Chaleur transportée : ' + f(S.nu[0]) + ' ; ' + f(S.nu[1]); },
+      etatBientot: () => S.etatBientot().then((sim) => (sim ? { v: 1, banc: 'benard', R: Object.assign({}, R), cam: { azimut: cam.azimut, elev: cam.elev, zoom }, sim } : null)),
       etat: () => ({ v: 1, banc: 'benard', R: Object.assign({}, R), cam: { azimut: cam.azimut, elev: cam.elev, zoom }, sim: S.etat() }),
       restaurer(e) { if (!e) return; if (e.R) Object.assign(R, e.R); if (e.cam) { cam.azimut = e.cam.azimut; cam.elev = e.cam.elev; zoom = e.cam.zoom; } avance = 0; if (e.sim) S.restaurer(e.sim); ctx.emettre('neuf'); ctx.emettre('reglages'); },
       actif(o) { dort = !o; },

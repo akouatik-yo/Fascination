@@ -190,8 +190,8 @@
         else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, S.pas * 6.2); while (retard >= S.pas) { if (geste && geste.genre === 'encre' && geste.p) S.encrer(geste.p[0], geste.p[1], S.haut * 0.86, 0.085, ENCRES[couleur % 3].map((v) => v * 0.8)); promener(); S.avancer(1); retard -= S.pas; } }
         if (!S.sain) { S.sain = true; console.warn('casserole : calcul relancé'); if (sauvegarde) S.restaurer(sauvegarde); else appliquer(R.depart); }   // garde-fou : un champ abîmé ne reste jamais à l'écran
         dessiner(taille.w, taille.h, null, taille.k);
-        if (!garde) garde = t;   // relire tout le bassin arrête la carte un instant : jamais à l'ouverture, puis une fois par minute
-        if (t - garde > 60 && !prechauffe && !geste) { garde = t; sauvegarde = S.etat(); }
+        if (!garde) garde = t;   // une fois par minute, le bassin se relit sans arrêter la carte
+        if (t - garde > 60 && !prechauffe && !geste) { garde = t; S.etatBientot().then((e) => { if (e) sauvegarde = e; }); }
         if (ctx.son.ambiance) ctx.son.ambiance('eau', enPause ? 0 : 0.25);
       },
       pause(o) { enPause = !!o; }, enPause: () => enPause,
@@ -215,6 +215,7 @@
       outils: () => [['chaleur', 'Chaleur', '<path d="M12 21c4 0 6-2.6 6-5.8 0-4-3.6-5.6-3.4-10.2C11 6.600 9.500 9.500 9.800 12 8.600 11.500 8.200 10.300 8.200 9.200 6.700 10.900 6 12.900 6 15.200 6 18.400 8 21 12 21Z"/>'], ['etoile', 'Étoile', '<path d="m12 3 2.600 5.700 6.200.700-4.600 4.200 1.300 6.100L12 16.600l-5.500 3.100 1.300-6.100L3.200 9.400l6.200-.700Z"/>'], ['encre', 'Encre', '<path d="M12 3c3.500 4.300 5.500 7.300 5.500 10.300a5.500 5.500 0 0 1-11 0C6.500 10.300 8.500 7.300 12 3Z"/>'], ['glace', 'Froid', '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9"/>']].map(([id, nom, d]) => ({ id, nom, actif: outil === id, icone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">' + d + '</svg>' })),
       outil(id) { outil = id; },
       legende: () => (R.vue === 'coupe' ? 'Coupe du calcul en trois dimensions : bleu frais, or brûlant' : ''),
+      etatBientot: () => (S.etatBientot().then((sim) => (sim ? { v: 1, banc: 'casserole', R: Object.assign({}, R), cam: { azimut: cam.azimut, elev: cam.elev, zoom }, glace: S.glace, sim } : null))),
       etat: () => ({ v: 1, banc: 'casserole', R: Object.assign({}, R), cam: { azimut: cam.azimut, elev: cam.elev, zoom }, glace: S.glace, sim: S.etat() }),
       restaurer(e) { if (!e) return; if (e.R) Object.assign(R, e.R); if (e.cam) { cam.azimut = e.cam.azimut; cam.elev = e.cam.elev; zoom = e.cam.zoom; but = null; } S.glace = e.glace || null; prechauffe = 0; if (e.sim) S.restaurer(e.sim); nappeA = -1; ctx.emettre('neuf'); ctx.emettre('reglages'); },
       actif(o) { dort = !o; },   // pas de relecture en partant : elle retardait le monde suivant

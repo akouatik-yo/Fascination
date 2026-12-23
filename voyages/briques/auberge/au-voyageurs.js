@@ -87,7 +87,7 @@
       /* hauteur mesurée sur le maillage : les cotes affichées et les étalons s'y accordent au dixième de millimètre */
       const stature = m3.voyageur().reduce((r, g) => { for (let i = 2; i < g.pos.length; i += 3) { if (g.pos[i] < r[0]) r[0] = g.pos[i]; if (g.pos[i] > r[1]) r[1] = g.pos[i]; } return r; }, [9, -9]);
       const kk = (x) => 1 / (1 + a * x), vrai = (p) => V.add(O, V.mul(V.sub(p, O), kk(p[0])));
-      const M = m3.moteur(hote, ctx, { id: 'voyageurs', batir(B) { scene = batir(B); scene.ames = [...O, a]; scene.placer = () => placer(); scene.pose = () => { const e = etalons; etalons = true; placer(); etalons = e; }; eclairer(); return scene; }, tableau: () => dallage(2048) });
+      const M = m3.moteur(hote, ctx, { id: 'voyageurs', figures: ['voyageur'], batir(B) { scene = batir(B); scene.ames = [...O, a]; scene.placer = () => placer(); scene.pose = () => { const e = etalons; etalons = true; placer(); etalons = e; }; eclairer(); return scene; }, tableau: () => dallage(2048) });
       /* les lampes sont posées dans la chambre apparente et leur puissance suit le carré de l'agrandissement : ainsi la pièce paraît
          éclairée également, comme dans les vraies chambres d'Ames */
       function eclairer() {

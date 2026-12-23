@@ -562,6 +562,35 @@
     tirer(x, y) { monde.tirer(x, y); },
     lacher() { monde.lacher(); },
     epingler(p, oui) { p.epingle = !!oui; if (!oui) monde.reveiller(); },
+    /* repose des positions cuites : [x, y, a, vx, vy, w, endormi] par pièce, dans l'ordre de la liste */
+    restaurer(etats) {
+      lier(); reglerCharge();
+      KC.pieces.liste.forEach((p, i) => { const q = etats[i]; p.x = q[0]; p.y = q[1]; p.a = q[2]; p.vx = q[3]; p.vy = q[4]; p.w = q[5]; p._dort = !!q[6]; });
+      monde.chocs.length = 0;
+    },
+    /* la même chute que reposer(1,1) puis reposer(0,5), dans un monde à part : rend une fonction à appeler (budget en ms) jusqu'à « true » */
+    aPart(L, charge) {
+      const m = moteur(), g = KC.gravite ? KC.gravite() : [0, -1], l = Math.hypot(g[0], g[1]) || 1;
+      m.gx = g[0] / l; m.gy = g[1] / l;
+      m.gEchelle = charge === 'phosphore' ? 0.12 : 1; m.courant = charge === 'phosphore' ? courantNoctiluca : null;
+      const tenus = L.filter((p) => p.cobalt || p.soleil);
+      tenus.forEach((p) => (p.epingle = true));
+      for (const p of L) m.ajouter(p);
+      const phases = [Math.round(1.1 / (PAS * 2)), Math.round(0.5 / (PAS * 2))];
+      let k = 0, i = 0;
+      return function (budget) {
+        const t0 = performance.now();
+        while (k < 2) {
+          if (i >= phases[k] || (i > 61 && m.endormis())) {
+            if (k === 0) { tenus.forEach((p) => (p.epingle = false)); m.reveiller(); }
+            k++; i = 0; continue;
+          }
+          m.pasFixe(PAS * 2); i++;
+          if (performance.now() - t0 >= budget) return false;
+        }
+        return true;
+      };
+    },
     /* fait tomber la composition jusqu'au repos sans rien dessiner (au départ, après un changement de charge) */
     reposer(secondes) {
       lier();

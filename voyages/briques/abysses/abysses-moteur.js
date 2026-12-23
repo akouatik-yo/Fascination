@@ -39,4 +39,8 @@ function start(){
  resize();const n=({dream:8,lantern:9,atolla:4,prism:2,beroe:1,smoker:6,vent:6,lostcity:5,sediment:7,dark:3})[params.get('scene')]||0;
  install(n);step(.016);last=performance.now();requestAnimationFrame(frame);
 }
-Promise.all(Object.values(pictures).map(img=>img.decode())).then(start).catch(e=>{console.error(e.stack);fail(String(e))});
+// image en data: → Blob, pour que le décodage se fasse hors du fil principal
+const octets=url=>{if(!url.startsWith('data:'))return null;const i=url.indexOf(','),s=atob(url.slice(i+1)),d=new Uint8Array(s.length);for(let k=0;k<s.length;k++)d[k]=s.charCodeAt(k);return new Blob([d],{type:url.slice(5,url.indexOf(';'))})};
+// quelques images laissées à la carte pour compiler, et les tableaux du départ mis en image prête à envoyer
+const souffler=n=>new Promise(ok=>{const t=()=>n--?requestAnimationFrame(t):ok();t();});
+Promise.all(Object.values(pictures).map(img=>img.decode())).then(()=>Promise.all(['surface','canyon','reef'].filter(k=>pictures[k]).map(k=>createImageBitmap(octets(pictures[k].src)||pictures[k],{premultiplyAlpha:'none'}).then(b=>{inkPret[k]=b}).catch(()=>{})))).then(()=>souffler(3)).then(start).catch(e=>{console.error(e.stack);fail(String(e))});

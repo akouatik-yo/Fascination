@@ -357,5 +357,7 @@
      achevée sur-le-champ */
   const figures = {};
   m3.figure = (nom, faire) => { figures[nom] = { faire, g: null, r: null }; m3[nom] = () => { const f = figures[nom]; if (!f.r) { f.r = finir(f.g || (f.g = f.faire())); f.g = null; } return f.r; }; };
+  /* une seule figure, par tranches de ms : vrai quand elle est prête (ouverture d'une pièce, sans figer l'image) */
+  m3.sculpterFigure = (nom, ms) => { const f = figures[nom], t = performance.now(); if (!f || f.r) return true; f.g = f.g || f.faire(); while (performance.now() - t < ms) { const r = f.g.next(); if (r.done) { f.r = r.value; f.g = null; return true; } } return false; };
   m3.sculpterUnPeu = (ms) => { const t = performance.now(); for (const n in figures) { const f = figures[n]; if (f.r) continue; f.g = f.g || f.faire(); while (performance.now() - t < ms) { const r = f.g.next(); if (r.done) { f.r = r.value; f.g = null; break; } } if (!f.r) return false; } return true; };
 })(window.AU);

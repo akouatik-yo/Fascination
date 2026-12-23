@@ -379,6 +379,25 @@ void main(){
       for (let c = 0; c < nc; c++) for (let i = 0; i < n; i++) d[c * n + i] = v[i * 4 + c];
       return d;
     }
+    /* la même lecture sans arrêter la page : la carte copie l'état dans un tampon, repris quand elle a fini.
+       Rend une fonction à interroger : null tant que ce n'est pas prêt (false si le contexte est perdu). */
+    function demander() {
+      const n = l * h, nc = lois.canaux, tampon = gl.createBuffer();
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, tampon); gl.bufferData(gl.PIXEL_PACK_BUFFER, n * 16, gl.STREAM_READ);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, E.lire.f); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      const fin = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      const tete = { type: 'lenia', l, h, generation, lois: copieLois(lois) };
+      return () => {
+        if (gl.isContextLost()) return false;
+        if (gl.clientWaitSync(fin, 0, 0) === gl.TIMEOUT_EXPIRED) return null;
+        const v = new Float32Array(n * 4), d = new Float32Array(n * nc);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, tampon); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        gl.deleteSync(fin); gl.deleteBuffer(tampon);
+        for (let c = 0; c < nc; c++) for (let i = 0; i < n; i++) d[c * n + i] = v[i * 4 + c];
+        return Object.assign(tete, { donnees: d });
+      };
+    }
     function remettre(i, d) {
       const taille = i.l !== l || i.h !== h;
       if (taille) { l = i.l; h = i.h; sale = true; }
@@ -401,6 +420,7 @@ void main(){
       changer(L) { if (changerLois(L)) allouer(); },
       vider() { vider(E.lire); vider(E.ecrire); generation = 0; revision++; S.tenant[rang] = null; frais = true; },
       instantane() { return { type: 'lenia', l, h, generation, lois: copieLois(lois), donnees: donnees() }; },
+      demander,
       revenir(i) { remettre(i, i.donnees); },
       etat() { return { type: 'lenia', l, h, generation, lois: copieLois(lois), donnees: LO.noyau.coder(donnees()) }; },
       restaurer(e) { remettre(e, LO.noyau.decoder(e.donnees)); },
@@ -495,6 +515,15 @@ void main(){
       vider() { achever(); B.forEach((b) => b.vider()); },
       instantane() { achever(); return { type: 'lenia', l: m.l, h: m.h, generation: m.generation, lois: lois(), donnees: reunir() }; },
       revenir(i) { remettre(i, i.donnees); },
+      demander() {
+        achever(); const l = m.l, h = m.h, tete = { type: 'lenia', l, h, generation: m.generation, lois: lois() }, q = B.map((b) => b.demander()), recu = [];
+        return () => {
+          for (let i = 0; i < q.length; i++) if (!recu[i]) { const r = q[i](); if (!r) return r; recu[i] = r.donnees; }
+          if (recu.length === 1) return Object.assign(tete, { donnees: recu[0] });
+          const d = new Float32Array(recu.reduce((s, x) => s + x.length, 0)); let o = 0; recu.forEach((x) => { d.set(x, o); o += x.length; });
+          return Object.assign(tete, { donnees: d });
+        };
+      },
       etat() { achever(); return { type: 'lenia', l: m.l, h: m.h, generation: m.generation, lois: lois(), donnees: LO.noyau.coder(reunir()) }; },
       restaurer(e) { remettre(e, LO.noyau.decoder(e.donnees)); },
       texture: () => dans(0).texture(), precedente: () => dans(0).precedente(),

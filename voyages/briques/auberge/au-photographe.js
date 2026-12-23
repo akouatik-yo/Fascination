@@ -82,7 +82,7 @@
     creer(hote, ctx) {
       let S = null, acc = 'tasse', dist = 1, focale = 38, vue = 'objectif', dec = [0, 0], doux = !!ctx.reduit, vu = false, aPeindre = 0, saisie = null, G = {}, revele = false;
       for (const k in ACC) G[k] = ACC[k].G.slice();
-      const M = m3.moteur(hote, ctx, { id: 'photographe', batir(B) { const s = batir(B); s.placer = placer; s.pose = pose; return s; } });
+      const M = m3.moteur(hote, ctx, { id: 'photographe', figures: ['voyageur', 'aubergiste'], batir(B) { const s = batir(B); s.placer = placer; s.pose = pose; return s; } });
       const cachee = () => X.repere([0, 0, -60], [1e-4, 0, 0], [0, 1e-4, 0], [0, 0, 1e-4]);
       function placer() {
         S = M.S; if (!S) return; const m = (o, T) => S.matrices.set(T, o * 16), g = G[acc], s = ECH / dist, p = V.add(O, V.mul(V.sub(g, O), 1 / s)), lune = acc === 'lune';

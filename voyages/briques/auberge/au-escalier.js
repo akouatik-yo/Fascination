@@ -102,7 +102,7 @@
     id: 'escalier', nom: 'L’escalier', phrase: 'Il monte, il monte… et revient à son point de départ.',
     creer(hote, ctx) {
       let S = null, vue = 'impossible', k = 2, but = null, sens = 1, doux = !!ctx.reduit, vu = false, derniere = 2, bute = false;
-      const M = m3.moteur(hote, ctx, { id: 'escalier', fond: 'au-panorama', batir(B) { const s = batir(B); s.placer = placer; return s; } });
+      const M = m3.moteur(hote, ctx, { id: 'escalier', figures: ['voyageur'], fond: 'au-panorama', batir(B) { const s = batir(B); s.placer = placer; return s; } });
       const ici = (u) => { u = Math.max(0, Math.min(TOT - 1, u)); const i = Math.min(TOT - 2, Math.floor(u)), f = u - i, a = M0[i], b = M0[i + 1], g = Math.max(0, Math.min(1, (f - 0.18) / 0.64)), e = g * g * (3 - 2 * g); return { p: [a.c[0] + (b.c[0] - a.c[0]) * e, a.c[1] + (b.c[1] - a.c[1]) * e, a.z + (b.z - a.z) * Math.min(1, e * 1.7) + 0.02 * Math.sin(Math.PI * e) * a.s], s: a.s + (b.s - a.s) * e, d: f < 0.5 ? a.d : b.d, da: a.d, db: b.d, e }; };
       function placer() { S = M.S; if (!S) return; const q = ici(k), ang = (d) => Math.atan2(d[0], -d[1]); let a = ang(q.da), b = ang(q.db); a += Math.atan2(Math.sin(b - a), Math.cos(b - a)) * q.e + (sens < 0 ? Math.PI : 0); const h = PERS * q.s; S.matrices.set(X.mul(X.tourZ(a, q.p), X.echelle(h)), 16); inst.pos = q; }
       const VUES = { impossible: { oeil: O, cible: [1.95, 1.95, 0.15], tx: 0.178, ty: 0.168, loin: 90 }, cote: { oeil: [9.2, -6.4, 0.55], cible: [1.15, 1.45, 1.75], tx: 0.32, ty: 0.29, loin: 90 }, dessus: { oeil: [1.55, 1.6, 15], cible: [1.55, 1.65, 0], tx: 0.235, ty: 0.20, loin: 90, haut: [0.7071, 0.7071, 0] } };

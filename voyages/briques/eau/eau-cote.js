@@ -32,7 +32,9 @@
     // le pas du solveur reçu passe en wasm (briques/houle/houle-recu.js) : mêmes résultats au bit, environ 6 fois plus vite ; l'écume ne naît plus que du déferlement
     const neuf = (nx, nz, w, d) => { const s = new ShallowWaterSolver(nx, nz, w, d); if (g.HOULE_RECU) { try { s.__acc = HOULE_RECU.accelerer(s, { ecumeDeferlement: true }); } catch (x) { console.warn(x); } } return s; };
     const solver = neuf(128, 96, 64.0, 48.0);
-    for (let k = 0; k < 140; k++) solver.stepFixed(0.025);   // la mer est déjà en mouvement à l'ouverture
+    // la mer est déjà en mouvement à l'ouverture : ces 140 pas sont faits par tranches, avant la première image de la maquette
+    let chauffe = 140;
+    function chauffer(ms) { const t0 = performance.now(); while (chauffe > 0 && performance.now() - t0 < ms) { solver.stepFixed(0.025); chauffe--; } return chauffe > 0; }
     let renderer = new CoastalRenderer(canvas, solver);
     renderer.clarte = 0.9;
     const filtX = TRAVAILLEUR.unEuro(1.4, 0.14, 1.0), filtZ = TRAVAILLEUR.unEuro(1.4, 0.14, 1.0);
@@ -299,7 +301,7 @@
     return {
       titreLieux: 'Autres rivages',
       lieux,
-      ouvrirLieu(id) { solver.buildCoastPreset(id === 'default' ? 'default' : id); solver.resetWaterToRest(); solver.captureInitialVolume(); solver.hasRunupA = solver.hasRunupB = false; renderer.rebuildStaticInstances(); E.toast(AUTRES_RIVAGES.find((r) => r[0] === id)[1] + '.'); },
+      ouvrirLieu(id) { chauffe = 0; solver.buildCoastPreset(id === 'default' ? 'default' : id); solver.resetWaterToRest(); solver.captureInitialVolume(); solver.hasRunupA = solver.hasRunupB = false; renderer.rebuildStaticInstances(); E.toast(AUTRES_RIVAGES.find((r) => r[0] === id)[1] + '.'); },
       onglet(id) { S.onglet = id; renderer.decalageCible = id && innerHeight > innerWidth ? 0.42 : id ? 0.16 : 0; renderer.sculptMode = id === 'faconner'; if (id !== 'faconner') renderer.brushPos[2] = 0; renderer.showSlice = S.coupeArm || S.coupeVue; if (id === 'mesurer') lecture.coupe && lecture.coupe(); },
       panneau,
       qualite, lumiere,
@@ -320,11 +322,12 @@
       },
       lire() { return null },
       fiche: () => 'houle-cote',
-      photo: () => { renderer.render(0); return canvas; },
+      photo: () => { chauffer(Infinity); renderer.render(0); return canvas; },
       etat: donneesFond, restaurer: restaurerFond,
       son(actif) { enSon = actif; if (son) { son.setEnabled(actif).catch && son.setEnabled(actif).catch(() => {}); } },
       image(dt) {
         if (enPerte) return;
+        if (chauffe > 0 && chauffer(12)) return;
         if (!S.pause) solver.step(dt * (S.lent ? 0.35 : 1));
         renderer.render(dt);
         if (son && enSon) son.update(solver, dt, renderer.camYaw);

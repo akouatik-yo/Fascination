@@ -219,13 +219,14 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
         for (let n = 0; n < 3; n++) { C.passe(pCoder, b, { uL0: j.t[0], uL1: j.t[1], uL2: j.t[2], uL3: j.t[3], uH: H, uDec: n * 3 }); d.set(C.lire(b), n * L * H * 3 * 4); }
         C.liberer(b); return d;
       },
-      /* source : Uint8Array (L × 9H × 4) ou image déjà décodée */
+      /* source : Uint8Array (L × 9H × 4), image, ou ses neuf tuiles déjà décodées (ImageBitmap) */
       decoder(source, rebonds) {
         const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
         gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, L * 3, H * 3);
         for (let n = 0; n < 9; n++) {
           const x = (n % 3) * L, y = Math.floor(n / 3) * H;
           if (source.BYTES_PER_ELEMENT) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, L, H, gl.RGBA, gl.UNSIGNED_BYTE, source, n * L * H * 4);
+          else if (Array.isArray(source)) { gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, L, H, gl.RGBA, gl.UNSIGNED_BYTE, source[n]); source[n].close(); }
           else { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, n * H); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, L, H, gl.RGBA, gl.UNSIGNED_BYTE, source); }
         }
         gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); near();

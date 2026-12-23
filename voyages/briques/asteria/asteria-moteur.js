@@ -350,6 +350,7 @@ function creerScene(c) {
 }
 function creerMoteur(c, t, A) {
   const n = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "high-performance" });
+  n.debug.checkShaderErrors = false;   // pas d’aller-retour avec la carte à chaque programme (journaux et état de liaison)
   (c.append(n.domElement), n.setClearColor(132105));
   let p = 0,
     l = "auto",

@@ -508,7 +508,9 @@ function backdropUpdate(){
  backdrop.fade=sstep(.35,.8,-cam.F[2]);
 }
 const inkCache={},stageCache=[];
-function inkFor(k){return inkCache[k]||(inkCache[k]=texture(pictures[k]))}
+// Les images du départ sont préparées hors du fil principal (voir le lancement, abysses-moteur.js).
+const inkPret={};
+function inkFor(k){if(inkCache[k])return inkCache[k];const b=inkPret[k];inkCache[k]=texture(b||pictures[k]);if(b){b.close();delete inkPret[k];}return inkCache[k]}
 function cellUV(q){return q===-1?[0,0,1,1]:[(q&1)*.5+.003,(q>>1)*.5+.004,.494,.492]}
 // La trouée peinte est la brique générique briques/trouee/trouee.js (TROUEE), chargée avant ce fichier. Elle reçoit les lumières d'Abysses
 // (faisceaux, lueurs vivantes, écho du sonar : lightField) et le compilateur du module.

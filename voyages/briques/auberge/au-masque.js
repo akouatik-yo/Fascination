@@ -53,7 +53,7 @@
     id: 'masque', nom: 'Le masque', phrase: 'Un visage de plâtre te suit des yeux.',
     creer(hote, ctx) {
       let S = null, sc = null, glisse = [0, 0, 0], tenue = -1, vue = 'face', angle = Math.PI, tourne = null, lum = 'dessous', doux = !!ctx.reduit, revele = false, bal = null, fin = 0;
-      const M = m3.moteur(hote, ctx, { id: 'masque', batir(B) { sc = batir(B); sc.placer = placer; eclairer(); return sc; } });
+      const M = m3.moteur(hote, ctx, { id: 'masque', figures: ['masque'], batir(B) { sc = batir(B); sc.placer = placer; eclairer(); return sc; } });
       function eclairer() {
         const CB = [1, 0.68, 0.40], b = sc.bougies.map((p, i) => V.add(p, [glisse[i], 0, 0])), L = [], k = lum === 'dessous' ? 1 : 0;
         if (k) L.push({ pts: [b[0], b[1]], couleur: CB.map((c) => c * 0.40), groupe: 0, n: 40, rayon: [0.06, 0.05] }, { pts: [b[2]], couleur: CB.map((c) => c * 0.28), groupe: 1, n: 28, rayon: [0.06, 0.05] });

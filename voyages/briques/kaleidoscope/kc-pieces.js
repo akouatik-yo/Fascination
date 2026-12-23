@@ -272,20 +272,39 @@
     return (p._rbord = m);
   }
 
+  let tour = 0, enAttente = false;
+  const completer = (o) => Object.assign({ charge: 'eclats', palette: 'vitrail', nombre: 46, graine: 1 }, o || {});
+  const cle = (o) => [o.charge, o.palette, o.nombre, o.graine].join('|');
+  function preparer(L) {
+    for (const p of L) if (KC.physique && KC.physique.preparer) KC.physique.preparer(p, p.densite);
+    for (const p of L) if (!p.r) p.r = rayonBord(p);
+  }
+  function installer(o, L, grains) {
+    enAttente = false;
+    P.reglage = { charge: o.charge, palette: o.palette, nombre: o.nombre, graine: o.graine };
+    P.liste = L;
+    P.grains = grains;
+    P.version++;
+  }
+  function poser(o) {
+    const L = fabriquer(o), grains = fabriquerGrains(o.charge, o.palette, o.graine, L);
+    preparer(L);
+    installer(o, L, grains);
+    return L;
+  }
+
   /* ---------- API du contrat ---------- */
   const P = (KC.pieces = {
     N, liste: [], grains: [], version: 0,
     peupler(o) {
-      o = Object.assign({ charge: 'eclats', palette: 'vitrail', nombre: 46, graine: 1 }, o || {});
-      P.reglage = { charge: o.charge, palette: o.palette, nombre: o.nombre, graine: o.graine };
-      const L = fabriquer(o);
-      P.liste = L;
-      P.grains = fabriquerGrains(o.charge, o.palette, o.graine, L);
-      for (const p of L) if (KC.physique && KC.physique.preparer) KC.physique.preparer(p, p.densite);
-      for (const p of L) if (!p.r) p.r = rayonBord(p);
-      P.version++;
-      // la chambre s'ouvre déjà au repos (cobalt et ambre tenus pendant la chute)
-      if (KC.physique && KC.physique.reposer && !o.sansChute) {
+      tour++;                                   // toute recomposition abandonne une mise au repos en cours
+      o = completer(o);
+      const L = poser(o);
+      if (o.sansChute) return;
+      // la chambre s'ouvre déjà au repos : positions cuites (kc-repos.js) pour la composition d'ouverture, sinon calculées ici
+      const g = KC.gravite ? KC.gravite() : [0, -1], cuit = KC.repos && g[0] === 0 && g[1] === -1 && KC.repos[cle(o)];
+      if (cuit && cuit.length === L.length && KC.physique && KC.physique.restaurer) { KC.physique.restaurer(cuit); return; }
+      if (KC.physique && KC.physique.reposer) {
         const tenus = L.filter((p) => p.cobalt || p.soleil);
         tenus.forEach((p) => (p.epingle = true));
         KC.physique.reposer(1.1);
@@ -293,6 +312,22 @@
         if (KC.physique.monde) KC.physique.monde.reveiller();
         KC.physique.reposer(0.5);
       }
+    },
+    /* changement demandé à l'écran : la nouvelle poignée tombe à part, par petites tranches ; l'ancienne reste vivante jusque-là */
+    changer(o) {
+      const moi = ++tour;
+      o = completer(o);
+      if (!KC.physique || !KC.physique.aPart) { P.peupler(o); return; }
+      const L = fabriquer(o), grains = fabriquerGrains(o.charge, o.palette, o.graine, L);
+      preparer(L);
+      const travail = KC.physique.aPart(L, o.charge);
+      enAttente = true;
+      const tranche = () => {
+        if (moi !== tour) return;
+        if (!travail(8)) { setTimeout(tranche, 4); return; }
+        installer(o, L, grains);
+      };
+      setTimeout(tranche, 0);
     },
     contour(i) {
       const p = typeof i === 'number' ? P.liste[i] : i;
@@ -356,8 +391,8 @@
       KC.bus.on('etat', (e) => {
         if (!e.cles.some((c) => c === 'charge' || c === 'palette' || c === 'nombre')) return;
         const s = KC.etat;
-        if (e.cles.length === 1 && e.cles[0] === 'palette' && P.reglage && P.reglage.charge === s.charge) { recolorer(s.palette); return; }
-        P.peupler({ charge: s.charge, palette: s.palette, nombre: s.nombre, graine: s.graine });
+        if (!enAttente && e.cles.length === 1 && e.cles[0] === 'palette' && P.reglage && P.reglage.charge === s.charge) { recolorer(s.palette); return; }
+        P.changer({ charge: s.charge, palette: s.palette, nombre: s.nombre, graine: s.graine });
       });
     }
   });

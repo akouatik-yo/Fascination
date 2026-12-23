@@ -174,6 +174,18 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
       restaure() { if (H0.moi) H0.moi.charger(); } });
     return H0;
   }
+  /* décodage des images hors du fil principal (sinon chaque envoi à la carte redécode l'image) */
+  const souffle = () => new Promise((ok) => setTimeout(ok, 0));
+  const octets = (url) => { const i = url.indexOf(','), s = atob(url.slice(i + 1)), d = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) d[k] = s.charCodeAt(k); return new Blob([d], { type: url.slice(5, url.indexOf(';')) }); };
+  const bitmap = async (img, conversion) => { try { return await createImageBitmap(img.src.startsWith('data:') ? octets(img.src) : img, { premultiplyAlpha: 'none', colorSpaceConversion: conversion }); } catch (e) { return img; } };
+  /* la lumière livrée, découpée en ses neuf tuiles d'avance */
+  async function tuiles(img, L, H) {
+    const tout = await bitmap(img, 'none'), l = [];
+    try { for (let n = 0; n < 9; n++) l.push(await createImageBitmap(tout, 0, n * H, L, H, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); } catch (e) { return img; }
+    if (tout.close) tout.close();
+    return l;
+  }
+
   function lesProgrammes(C, P) {
     P.v = C.programme(VS(1), FS(1, 0), 'volumes'); P.p = C.programme(VS(0), FS(0, 0), 'plaques'); P.vg = C.programme(VS(1), FS(1, 1), 'volumes groupes'); P.pg = C.programme(VS(0), FS(0, 1), 'plaques groupes');
     P.fl = C.programme(VS_FL, FS_FL, 'flammes'); P.na = C.programme(VS_NA, FS_NA, 'nappes'); P.ass = C.programme(null, FS_ASS, 'dosage'); P.fin = C.programme(null, FS_FIN(), 'image finale');
@@ -190,8 +202,11 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
         await g.VGL.preparer(gl, liste, { urgent: true }).promesse; await g.VGL.apres(gl, 1500); if (gen !== F0.generation) throw new Error('contexte changé');
       }
       lesProgrammes(C, P);
+      const bm = await Promise.all(im.map((x) => x && bitmap(x, 'default'))); if (gen !== F0.generation) throw new Error('contexte changé');
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.SRGB8_ALPHA8, 1024, 1024, n);
-      im.forEach((x, i) => { if (x && (x.naturalWidth || x.width) === 1024) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, x); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(1024 * 1024 * 4).fill(255)); });
+      /* une matière par tour : la page respire entre deux envois */
+      for (let i = 0; i < n; i++) { const x = bm[i]; await souffle(); if (gen !== F0.generation) throw new Error('contexte changé'); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); if (x && (x.naturalWidth || x.width) === 1024) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, x); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(1024 * 1024 * 4).fill(255)); if (x && x.close) x.close(); }
+      await souffle(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (C._an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, C._an.TEXTURE_MAX_ANISOTROPY_EXT, C.caps.aniso);
       F0.lune = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, F0.lune); if (il) gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, il); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([160, 160, 150, 255])); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
       return t;
@@ -224,9 +239,13 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     I.charger = () => charge || (charge = monter().catch((e) => { if (!I.detruit && !C.perdu) console.error(e); }).then(() => { charge = null; }));
     async function monter() {
       const h0 = performance.now(); tex.a = await equiper(F0); const lu = N.image('au-cuit-' + I.id), fond = o.fond ? await N.image(o.fond) : null; if (I.detruit || C.perdu) return; P = F0.P; const h1 = performance.now();
-      const etatS = S && { m: S.matrices, a: S.ames }; const B = m3.Maillage(); I.scene = o.batir(B); const h2 = performance.now(); S = B.finir(); verifierLimites(I.id, S, I.scene); const h3 = performance.now();
+      /* les figures de la pièce se taillent par petits coups avant qu'on la bâtisse */
+      for (const nom of o.figures || []) while (!m3.sculpterFigure(nom, 12)) { await souffle(); if (I.detruit || C.perdu) return; }
+      await souffle(); if (I.detruit || C.perdu) return;
+      const etatS = S && { m: S.matrices, a: S.ames }; const B = m3.Maillage(); I.scene = o.batir(B); const h2 = performance.now(); await souffle(); if (I.detruit || C.perdu) return; S = B.finir(); verifierLimites(I.id, S, I.scene); const h3 = performance.now();
       S.matrices = new Float32Array(256); for (let i = 0; i < 16; i++) S.matrices.set(X.un(), i * 16); S.ames = I.scene.ames ? I.scene.ames.slice() : [0, 0, 0, 0]; S.amesK = I.scene.amesK || 1; S.amesN = I.scene.amesN == null ? 1 : I.scene.amesN;
       if (etatS) S.matrices.set(etatS.m); I.S = S; if (I.scene.placer) I.scene.placer(I);
+      await souffle(); if (I.detruit || C.perdu) return; P = F0.P;
       const sc = I.scene, tb = fond || (o.tableau ? o.tableau() : null); tex.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex.t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !fond); if (tb) gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, tb); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (C._an) gl.texParameterf(gl.TEXTURE_2D, C._an.TEXTURE_MAX_ANISOTROPY_EXT, C.caps.aniso);
@@ -237,9 +256,10 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
       S.monde = (p, ob) => { if (plie(ob)) { const c = S.ames, d = V.sub(p, c); p = V.add(c, V.mul(d, S.amesK / (1 + c[3] * d[0]))); } return X.point(S.matrices.subarray(ob * 16, ob * 16 + 16), p); };
       S.normale = (n, p, ob) => { if (plie(ob)) { const d = V.sub(p, S.ames), al = S.ames[3] / (1 + S.ames[3] * d[0]); n = V.add(n, [al * V.dot(d, n) / Math.max(1e-3, 1 - al * d[0]), 0, 0]); } return V.norm(X.dir(S.matrices.subarray(ob * 16, ob * 16 + 16), n)); };
       const alb = m3.MATIERES.map((m) => { const c = m.uniforme || m.emission ? [0, 0, 0] : m.couche === 'tableau' ? [0.4, 0.4, 0.4] : MESURES[m.couche][0]; return c.map((v, i) => Math.min(0.92, v * m.teinte[i])); });
+      await souffle(); if (I.detruit || C.perdu) return;
       cuite = I.cuite = m3.cuisson(C, S, { echelle: sc.echelle || 1, loin: sc.loin || 16, albedos: alb, mobile: sc.mobile });
       const h4 = performance.now(), livre = m3.CUITS && m3.CUITS[I.id], bt = I.boite && I.boite.signe === signature() ? I.boite.d : null; let source = bt;
-      if (!source && livre && !I.sansBoite && livre === signature()) source = await lu; if (I.detruit || C.perdu || !cuite) return;
+      if (!source && livre && !I.sansBoite && livre === signature()) { const image = await lu; source = image && await tuiles(image, S.L, S.H); } if (I.detruit || C.perdu || !cuite) return;
       if (source) ouvrir(source); else relancer();
       cubeFait = false; mm = null; F0.pieces = F0.pieces.filter((p) => p !== I); F0.pieces.push(I); while (F0.pieces.length > GARDEES) F0.pieces[0].decharger();
       I.temps = { textures: h1 - h0, formes: h2 - h1, planche: h3 - h2, envoi: h4 - h3, lumiere: bt ? 'mémoire' : source ? 'boîte' : 'calcul', ouverture: performance.now() - h4 }; I.pret = true; if (o.pret) o.pret(I); if (dims[0] && F0.moi === I) cibles(); I.sale();

@@ -420,6 +420,7 @@ void main(){
       top('tirage');
     }
     return {
+      preparer,   // les cibles peuvent être faites d'avance, avant que la carte ait une file de calculs
       dessiner,
       /* le champ lissé d'une couche (demi-définition, avec ses réductions), pour les sondes du banc (suivi, carte) */
       champ: (c) => couches[c || 0] && couches[c || 0].s, allure: (c) => couches[c || 0] && couches[c || 0].al,

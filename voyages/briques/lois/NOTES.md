@@ -52,3 +52,5 @@ Fichiers : `lo-lenia.js` (moteur), `lo-especes.js` (onze espèces, collection de
 - **Chocs** : deux êtres de même loi qui se heurtent peuvent remplir la cuve d'un labyrinthe (c'est la loi). Seuls les orbiums s'en sortent sans danger dans nos essais. La cuve vivante évite les chocs en donnant une couche à chaque loi : les couches ne se sentent pas.
 - **Plus de quatre lois** : elles sont réparties en blocs de quatre canaux au plus ; un noyau ne peut pas aller d'un bloc à l'autre. Jusqu'à 30 pas par seconde, les blocs avancent à tour de rôle, un par image ; la génération n'est publiée qu'une fois tous les blocs passés, et toute lecture la termine d'abord.
 - **Greffon** : disque de cellules, marge d'un rayon comprise, valeurs exactes ; il n'est jamais redimensionné. Mutations : foule idéale et tolérance changées de quelques pour cent, jugées sur 2 000 pas.
+
+Plus de relecture bloquante : copie de secours et points d'historique lus par tampon (moteur.demander) ; la chauffe d'un départ est étalée à 8 pas par image.

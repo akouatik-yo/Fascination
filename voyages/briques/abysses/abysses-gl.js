@@ -7,12 +7,14 @@
 // Dépend de : abysses-amorce.js (gl, canvas), abysses-outils.js. Lit à l'exécution l'état de abysses-etat.js (quality, cam, velocity…).
 'use strict';
 
-function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
-  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error('Shader : '+gl.getShaderInfoLog(s));return s;}
+// Aucun état n'est interrogé à la création : tous les nuanceurs sont lancés d'un coup, la carte les compile à côté ; le contrôle
+// se fait au premier usage d'un uniforme (ou au démarrage, quelques images plus tard).
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}
 function program(vs,fs,attr){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs.replace(/smoothstep\(/g,'sst(')));   // sst : smoothstep défini aussi pour des bornes inversées
   attr.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
-  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('Programme : '+gl.getProgramInfoLog(p));
-  const u={};return {p,loc:n=>(n in u)?u[n]:(u[n]=gl.getUniformLocation(p,n))};}
+  const u={};let vu=false;
+  const verifier=()=>{if(vu)return;vu=true;if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('Programme : '+gl.getProgramInfoLog(p)+gl.getAttachedShaders(p).map(s=>gl.getShaderInfoLog(s)).join(' '));};
+  return {p,loc:n=>(n in u)?u[n]:(verifier(),u[n]=gl.getUniformLocation(p,n))};}
 function attribs(n){for(let i=0;i<6;i++){if(i<n)gl.enableVertexAttribArray(i);else gl.disableVertexAttribArray(i);}}
 const depthExtension=gl.getExtension('WEBGL_depth_texture');
 // WebGL 2 : texture de profondeur native et cibles flottantes (demi-flottants) pour la lumière à grande dynamique (LUX).

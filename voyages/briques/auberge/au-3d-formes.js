@@ -178,10 +178,9 @@
       B.quad(q(a, 0, -e), q(b, 0, -e), q(b, 0, e), q(a, 0, e), 0, i * 0.1); B.quad(q(a, -th, -e), q(b, -th, -e), q(b, 0, -e), q(a, 0, -e), 0, i * 0.1); B.quad(q(a, 0, e), q(b, 0, e), q(b, -th, e), q(a, -th, e), 0, i * 0.1); B.quad(q(a, -th, e), q(b, -th, e), q(b, -th, -e), q(a, -th, -e), 0, i * 0.1); }
   };
   /* fauteuil à oreilles, de dos à la caméra quand il regarde vers +y ; sculpté une fois, posé plusieurs */
-  let fauteuil = null;
-  F.fauteuil = function (B) {
+  m3.figure('fauteuil', function* () {
     const S = m3.S;
-    if (!fauteuil) fauteuil = m3.sculpter((q) => {
+    return yield* m3.sculpterPas((q) => {
       const p = [Math.abs(q[0]), q[1], q[2]], inc = (p[2] - 0.42) * 0.17, y = p[1] + inc;   // dossier incliné vers l'arrière (−y)
       let d = S.boite(p, [0, 0.02, 0.27], [0.33, 0.33, 0.10], 0.035);
       let dos = S.boite([p[0], y, p[2]], [0, -0.29, 0.74], [0.335 - 0.05 * Math.max(0, p[2] - 0.8), 0.062, 0.42], 0.055);
@@ -194,6 +193,9 @@
       d = S.union(d, S.boite(p, [0, 0.055, 0.425], [0.288, 0.285, 0.062], 0.05), 0.008);
       return d;
     }, [-0.5, -0.6, 0.12], [0.5, 0.46, 1.28], 0.026);
+  });
+  F.fauteuil = function (B) {
+    const fauteuil = m3.fauteuil();
     B.mat('cuir').poser(fauteuil);
     for (const x of [-0.29, 0.29]) for (const y of [-0.27, 0.29]) { B.mat('noyer'); B.avec(X.pos(x, y, 0), () => B.tour([[0.014, 0.03], [0.018, 0.04], [0.03, 0.09], [0.034, 0.13], [0.03, 0.18]], 12)); B.mat('laiton'); B.avec(X.pos(x, y, 0), () => B.tour([[0.012, 0], [0.018, 0.015], [0.012, 0.03]], 12)); }
     /* clous de tapissier au dos */

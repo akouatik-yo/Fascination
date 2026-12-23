@@ -231,3 +231,5 @@ Les captures et le tableau détaillé de la livraison d'origine sont dans le scr
 - **Bractées du siphonophore** (motif 24) : capuchons limpides, la lumière tient dans le bord, le canal et les nervures ; elle sature doucement (`lu`), une crête d'onde reste bleue en grand format.
 - `FINESSE(x)` : `fwidth` en WebGL 2, 0 en WebGL 1 ; efface rayons et écailles plus fins qu'un pixel.
 - Contrôle : les fiches de méduses donnent la même empreinte de pixels avant et après.
+
+Ouverture : aucun état de nuanceur interrogé à la création (contrôle au premier uniforme) ; les trois tableaux du départ sont préparés en ImageBitmap.

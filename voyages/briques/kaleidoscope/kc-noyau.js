@@ -215,7 +215,7 @@
     if (/[?&]nue\b/.test(location.search)) KC.etat.promenade = false;
     window.__kc = KC;
     return preparation('base', true).promesse.then(() => {
-      if (KC.pieces) sur('pieces', () => KC.pieces.peupler({ charge: KC.etat.charge, palette: KC.etat.palette, nombre: KC.etat.nombre, graine: KC.etat.graine }));
+      if (KC.pieces) sur('pieces', () => KC.pieces.peupler({ charge: KC.etat.charge, palette: KC.etat.palette, nombre: KC.etat.nombre, graine: KC.etat.graine, sansChute: !!KC.reprise }));
       chacun('init', gl);
       KC.bus.emettre('pret');
       idBoucle = requestAnimationFrame(image);

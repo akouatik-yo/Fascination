@@ -128,7 +128,8 @@ void main(){ o = vec4(textureLod(u0, vUv, 1.).x, textureLod(u1, vUv, 1.).x, text
       m.vider();
       for (const [c, x, y, cap] of d.poses) LO.especes.poser(m, d.especes[c], x * m.l, y * m.h, { canal: c, cap });
       // la forme de départ est rééchantillonnée : on la laisse se remettre en place avant de l'éclairer
-      m.pas(d.chauffe || 120); reste = 0; etres = []; if (carte) carte.gen = -99;
+      if (r.preparer) r.preparer(m);
+      chauffe = d.chauffe || 120; reste = 0; etres = [];   // étalée : quelques pas par image, l'ancienne vue reste à l'écran if (carte) carte.gen = -99;
       vue.zoom = Math.min(cssL, cssH) / (d.large * m.R); vue.cx = m.l / 2; vue.cy = m.h / 2; recadrer(); if (d.cuve && ctx.marges) { const mg = ctx.marges(); vue.cy = m.h / 2 + (mg.bas - mg.haut) / 2 / vue.zoom; }
       suivre = !!d.suivre; groupe = !!d.groupe; cible = null; attente = 0;
       if (d.suivre) {
@@ -139,7 +140,14 @@ void main(){ o = vec4(textureLod(u0, vUv, 1.).x, textureLod(u1, vUv, 1.).x, text
       }
       garder(); ctx.emettre('reglages'); return true;
     }
-    function garder() { if (!perdu) secours = m.instantane(); }
+    let voulu = 0;   // la copie de secours est lue sans arrêter la page : seule la dernière demande compte
+    let chauffe = 0;
+    function chauffer(n) { if (!chauffe) return; n = Math.min(n, chauffe); m.pas(n); chauffe -= n; if (!chauffe) { if (carte) carte.gen = -99; garder(); } }
+    function garder() {
+      if (perdu) return;
+      const moi = ++voulu, lu = m.demander(), attendre = () => { const v = lu(); if (v === null) { setTimeout(attendre, 50); return; } if (v && moi === voulu) secours = v; };
+      setTimeout(attendre, 50);
+    }
 
     /* une loi de plus dans la même eau : la matière des autres couches n'est pas touchée */
     const memeLoi = (x, q) => x.b.length === q.b.length && x.b.every((v, i) => Math.abs(v - q.b[i]) < 1e-6) && Math.abs(x.m - q.m) < 1e-6 && Math.abs(x.s - q.s) < 1e-6;
@@ -349,6 +357,7 @@ void main(){ o = vec4(textureLod(u0, vUv, 1.).x, textureLod(u1, vUv, 1.).x, text
         if (!actif || perdu) return;
         dt = Math.min(0.5, dt || 0); temps += dt;
         if (labo) { imageLabo(); return; }   // la feuille couvre l'eau : elle attend, et reprend où elle en était
+        if (chauffe) { chauffer(8); if (chauffe) return; }
         if (!enPause) {
           const avantPas = m.generation; reste += dt * vitesse; let n = Math.floor(reste);
           // plusieurs blocs de lois : tant qu'on va lentement, chacun avance à son tour, une image chacun, pendant que l'image glisse vers l'état déjà calculé
@@ -383,15 +392,16 @@ void main(){ o = vec4(textureLod(u0, vUv, 1.).x, textureLod(u1, vUv, 1.).x, text
       },
       prereglages: () => DEPARTS.map((d) => ({ id: d.id, nom: d.nom, phrase: d.phrase || LO.especes.trouver(d.especes[0]).phrase })),
       appliquer,
-      etat: () => ({ v: 1, banc: 'menagerie', moteur: m.etat(), vue: Object.assign({}, vue), style, vitesse, plancton, depart, noms: noms.slice(), suivre, groupe, cible: cible && { canal: cible.canal, x: cible.x, y: cible.y } }),
+      etat: () => (chauffer(chauffe), { v: 1, banc: 'menagerie', moteur: m.etat(), vue: Object.assign({}, vue), style, vitesse, plancton, depart, noms: noms.slice(), suivre, groupe, cible: cible && { canal: cible.canal, x: cible.x, y: cible.y } }),
       restaurer(e) {
-        if (!e) return; if (e.moteur) { m.restaurer(e.moteur); reste = 0; etres = []; if (carte) carte.gen = -99; }
+        if (!e) return; chauffe = 0; if (e.moteur) { m.restaurer(e.moteur); reste = 0; etres = []; if (carte) carte.gen = -99; }
         if (e.vue) Object.assign(vue, e.vue); if (e.style) style = e.style; if (e.vitesse) vitesse = e.vitesse; if (e.plancton != null) plancton = e.plancton; if (e.depart) depart = e.depart; if (e.noms) noms = e.noms.slice();
         if (e.suivre != null) suivre = e.suivre; groupe = !!e.groupe; if (e.cible !== undefined) cible = e.cible ? Object.assign({ vx: 0, vy: 0, gen: -1, doux: 0.3 }, e.cible) : null;
         recadrer(); garder(); ctx.emettre('reglages');
       },
       actif(oui) { actif = !!oui; if (!actif && !perdu) garder(); },
       photo(largeur) {
+        chauffer(chauffe);
         const w = Math.max(16, Math.round(largeur || 1600)), h = Math.round(w * cssH / cssL), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
         const c = C.cible(w, h, { format: 'rgba8' }), v = new Uint8Array(w * h * 4);
         dessiner(temps, 0, { cible: c.f, w, h, k: w / cssL, echelle: Math.min(1, Math.sqrt(4e6 / (w * h))) });

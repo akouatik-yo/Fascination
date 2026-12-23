@@ -140,8 +140,15 @@
       trous = trous.filter((t) => t[1] <= recul);
       sommet = mo.generation; recul = null;
     }
+    function ranger(gen, i, action) {
+      const p = { g: gen, i, action: !!action };
+      let k = points.length; while (k > 0 && points[k - 1].g > gen) k--;
+      points.splice(k, 0, p); octets += poids(i); sommet = Math.max(sommet, gen);
+      eclaircir();
+    }
+    let epoque = 0, attendu = null;   // lecture différée en cours (moteurs qui savent `demander`)
     const H = {
-      vider() { points = []; trous = []; octets = 0; sommet = 0; debutGeste = null; recul = null; },
+      vider() { epoque++; attendu = null; points = []; trous = []; octets = 0; sommet = 0; debutGeste = null; recul = null; },
       geste() { const mo = m(); if (!mo || debutGeste != null) return; if (!points.length) H.noter(false); debutGeste = mo.generation; },
       noter(action) {
         const mo = m(); if (!mo) return;
@@ -149,23 +156,26 @@
         const gen = mo.generation;
         const depuis = debutGeste != null ? Math.min(debutGeste, gen) : gen;
         if (action) {
+          epoque++; attendu = null;
           // l'avenir d'avant la décision n'existe plus
           for (let k = points.length - 1; k >= 0; k--) if (points[k].g > depuis || points[k].g === gen) retirer(k);
           trous = trous.filter((t) => t[1] <= depuis);
           if (gen > depuis) trous.push([depuis, gen]);
           debutGeste = null; sommet = gen; recul = null;
         } else if (points.some((p) => p.g === gen)) return;
-        const i = mo.instantane();
-        const p = { g: gen, i, action: !!action };
-        let k = points.length; while (k > 0 && points[k - 1].g > gen) k--;
-        points.splice(k, 0, p); octets += poids(i); sommet = Math.max(sommet, gen);
-        eclaircir();
+        if (action || !mo.demander) { ranger(gen, mo.instantane(), action); return; }
+        /* les points que personne n'a demandés (le premier, puis les périodiques) sont lus sans arrêter la page */
+        if (attendu === gen) return;
+        const lu = mo.demander(), moi = epoque; attendu = gen; sommet = Math.max(sommet, gen);
+        const attendre = () => { const v = lu(); if (v === null) { setTimeout(attendre, 50); return; } if (attendu === gen) attendu = null; if (v && moi === epoque && !points.some((p) => p.g === gen)) ranger(gen, v, false); };
+        setTimeout(attendre, 50);
       },
       suivre() {
         const mo = m(); if (!mo) return;
         repartir(mo);
         if (points.length && mo.generation < points[0].g) H.vider();   // un autre monde a pris la place
         if (mo.generation > sommet) sommet = mo.generation;
+        if (attendu != null) return;
         if (!points.length) { H.noter(false); return; }
         if (debutGeste != null) return;
         let k = points.length - 1; while (k > 0 && points[k].g > mo.generation) k--;

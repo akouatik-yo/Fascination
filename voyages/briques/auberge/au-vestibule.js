@@ -133,7 +133,7 @@
   AU.bancs.vestibule = {
     id: 'vestibule', nom: 'L’entrée', phrase: 'Huit portes entrouvertes, un tableau immobile. Vraiment ?',
     creer(hote, ctx) {
-      const M = m3.moteur(hote, ctx, { id: 'vestibule', sculpte: true, batir, tableau: () => toile(1536) });
+      const M = m3.moteur(hote, ctx, { id: 'vestibule', sculpte: true, figures: ['fauteuil'], batir, tableau: () => toile(1536) });
       const HALL = { oeil: [0, -5.75, 1.7], cible: [0, Y1, 2.95], tx: 0.345, ty: 0.40, droit: 1 }, TABL = { oeil: [0, -0.35, TAB.z], cible: [0, Y1, TAB.z], tx: 0.385, ty: 0.40, droit: 1 };
       let vue = 'hall', doux = !!ctx.reduit, lacet = 0, tangage = 0, zoom = 1, arrivee = 0, depart = null, noms = 0;
       const RG = m3.regard(M, {}), regard = () => { const c = Math.cos(lacet), s = Math.sin(lacet), d = Y1 - HALL.oeil[1]; return Object.assign({}, HALL, { cible: [HALL.oeil[0] + s * d, HALL.oeil[1] + c * d, HALL.cible[2] + tangage * d], tx: HALL.tx * zoom, ty: HALL.ty * zoom }); };

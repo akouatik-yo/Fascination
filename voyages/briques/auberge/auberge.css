@@ -85,14 +85,18 @@ body{font-family:var(--au-serif)}
 .au-bal .voy-barre{z-index:2;font-family:var(--au-serif);--e-accent:#d8a95a}
 .au-bal .voy-titre{z-index:1}
 body.au-en-bal .au-bas,body.au-en-bal .au-retour,body.au-en-bal .au-titre{display:none}
-.ecrin button.au-inviter{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--e-bas);white-space:nowrap}
+.ecrin .au-accueil{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--e-bas);display:flex;gap:8px;pointer-events:none}
+.ecrin .au-accueil button{pointer-events:auto;white-space:nowrap;font-family:var(--au-serif)}
+.ecrin .au-accueil .au-toutes{color:#f1e4cd}
+.ecrin .au-liste-pieces{display:flex;flex-direction:column;gap:8px}
+.ecrin .au-liste-pieces .au-puce{justify-content:flex-start;font-family:var(--au-serif);color:#f1e4cd}
 .au-bal-choix{display:flex;flex-direction:column;gap:10px}
 .au-bal-liste,.au-bal-rang{display:flex;flex-wrap:wrap;gap:6px}
 .au-bal-avis{font-style:italic;color:#e8c170}
 .ecrin .au-bal-choix button{font-family:var(--au-serif);color:#f1e4cd}
 .ecrin .au-bal-choix button[aria-pressed=true],.ecrin .au-bal-choix button.au-fort{color:#24140a}
 .ecrin .au-bal-choix button[aria-pressed=false]{opacity:.6}
-body.au-en-bal .au-inviter,body.au-en-bal .ecrin .e-tete{display:none!important}
+body.au-en-bal .au-accueil,body.au-en-bal .ecrin .e-tete{display:none!important}
 .au-bal .voy-barre{transition:opacity 1.2s}
 .au-bal.au-calme .voy-barre{opacity:.22}
 .au-bal .voy-titre{top:6px;bottom:auto;padding:0 12px}

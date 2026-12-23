@@ -235,5 +235,17 @@
   "nom": "Le Tisserand du chaos",
   "chemin": "chaos",
   "entree": "plongee"
+ },
+ {
+  "id": "auberge",
+  "nom": "L'Auberge des témoins incompatibles",
+  "chemin": "auberge",
+  "entree": "plongee"
+ },
+ {
+  "id": "iles",
+  "nom": "Les Îles de la casserole",
+  "chemin": "iles",
+  "entree": "plongee"
  }
 ]

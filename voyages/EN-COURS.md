@@ -3,9 +3,12 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 22/12/2026 23:48 (Paris)
+maj : 23/12/2026 02:19 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 02:19 : L'AUBERGE et LES ÎLES LIVRÉES** (commit de ce jour, autonomes envoyés, catalogue, CREDITS, BRIQUES). Mes parcours : neuf pièces de l'Auberge au doigt, cinq onglets des Îles en portrait et paysage, 0 et 300 ms par image. Corrigé par moi : liste « Les pièces » au vestibule (quatre portes sur huit hors cadre en portrait) ; carte de l'archipel, traits droits hors du champ et coin noir (exp non borné, NaN).
+  - En cours : Fractales a1a4927d69549c955 (Opus) ; sirop C a5764e17d731ee4e1 (Sonnet) ; journal d'essai a95de270a36de01b9 (Sonnet, `briques/journal/`, brief scratchpad `journal/BRIEF.md`).
+  - LEÇON : compter les pixels de maximum nul dans les captures, ils révèlent les NaN ; borner tout argument de exp dans les nuanceurs.
 - **22/12/2026 23:48 : limite atteinte (99 %), le commanditaire dort ; reprise programmée à 2 h 05.**
   - **iles : A et C FINIS.** Reconstruit ; mon parcours fait à 0 et 300 ms en 390×844 (`decembre/iles/K/planche.png`) : aucune erreur, tout avance, très beau. RESTE : `verif-doigt.cjs`, paysage, passages du voyage, entrée de catalogue (texte ci-dessous), CREDITS, BRIQUES, envoi de l'autonome.
   - **auberge : A, C et D FINIS** (matières en texture, vue des distances refaite, lumière cuite ; `decembre/auberge/A/planche-finitions.png`, à regarder). RESTE : LICENCES (carte de la Lune, Solar System Scope, CC BY 4.0), reconstruire, `banc.mjs`, `verif-3d.mjs --ensemble`, mon parcours à 0 et 300 ms, catalogue, CREDITS, BRIQUES, envoi.

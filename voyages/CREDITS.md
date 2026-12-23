@@ -428,3 +428,15 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Module original de l'atelier, d'après trois missions écrites par le commanditaire (aucun fichier reçu d'un duel).
 - Équations publiées : Lorenz, Aizawa, Thomas, Halvorsen, Dadras et autres systèmes (`ch-systemes.js`) ; cartes itérées de la dentelle (dont Gumowski et Mira) ; Gray-Scott ; Schnakenberg. Références : `briques/chaos/LICENCES.txt`.
 - Aucune bibliothèque tierce, aucune image générée : les vignettes du carnet sont des images du module lui-même (`vignettes.mjs`). Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
+
+## L'Auberge des témoins incompatibles (23/12/2026)
+- Module original de l'atelier, d'après trois missions écrites par le commanditaire (aucun fichier reçu d'un duel).
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 22/12/2026) : papier peint, lambris, tapis, plâtre, soie et toile à reliure, planches de cadres et d'objets (petit déjeuner, horloger, bibliothèque), trois décors vides ; détourées et converties en WebP. Les autres matières (bois, pierre, parquet, dallage) viennent aussi des images générées par l'atelier.
+- Carte de la Lune : Solar System Scope, CC BY 4.0, réduite et passée en niveaux de gris (`images/au-lune.webp`).
+- Illusions : redessinées d'après les phénomènes publiés (Kitaoka, Adelson, Gregory et Heard, Ebbinghaus, Kanizsa, Ames, Penrose et d'autres) ; liste dans `briques/auberge/LICENCES.txt`. Aucune bibliothèque tierce. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
+
+## Les Îles de la casserole (23/12/2026)
+- Module original de l'atelier, d'après trois missions écrites par le commanditaire. Points de départ : idées de la lave de Fascinations (code du commanditaire, GPL v3), mer et ciels de Nimbus.
+- Terre : « Blue Marble Next Generation with Topography and Bathymetry » (R. Stöckli, NASA Earth Observatory) et relief « Topography » (J. Allen, données GEBCO), réduites. Lune : Solar System Scope, CC BY 4.0.
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 22/12/2026) : basalte, lave cordée, canopée, planches de végétation et d'oiseaux de mer, converties en WebP.
+- Méthodes et repères (âges et altitudes d'Hawaï) : `briques/iles/LICENCES.txt` et `verif-plaque.mjs`. Aucune bibliothèque tierce. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).

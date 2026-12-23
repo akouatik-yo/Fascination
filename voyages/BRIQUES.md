@@ -556,3 +556,16 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - Trois familles : les fils (deux fils, volière d'attracteurs, dentelle), la feuille (traversées, couplage), les étoffes (tailleur, deux cuves, carte des règles, jumelles, vase). Spectacle « Le défilé des matières », 12 min.
 - Réutilisable : `ch-fils.js` (rubans de milliers de fils, cinq matières), `ch-dentelle.js` (accumulation de millions de points), `ch-tailleur.js` et `ch-etoffes.js` (réaction-diffusion et matières de tissu ou d'émail), `ch-vase.js` (motif enroulé sur un objet de révolution, tracé rayon par rayon).
 - Brique `voyage` : l'horloge des spectacles rattrape jusqu'à 0,5 s par image (0,1 s avant), pour ne plus prendre de retard sur un appareil lent.
+
+## L'Auberge des témoins incompatibles (`briques/auberge/`, 23/12/2026)
+- Vestibule en 3D qui sert de menu, neuf pièces (six en 3D), 25 tableaux peints, atelier et défi à deux, « Le bal des apparences » (7 à 13 min).
+- **Pièces en 3D à lumière cuite** (`au-3d*.js`, `cuire-3d.mjs`) : une carte par groupe de flammes, dosée en direct (le vacillement ne coûte presque rien) ; matières dans une petite texture, donc sans limite d'uniformes sur mobile. Reprise : la boutique, tout intérieur éclairé.
+- **Peinture à l'huile en travailleur** (`au-galerie-peinture.js`) : aplats exacts pour l'illusion, décor peint autour. Reprise : cadres, vignettes, livres.
+- **Révéler sans toucher à ce qu'on compare**, pipette et règle qui lisent les vrais pixels. Reprise : fiches et démonstrations.
+
+## Les Îles de la casserole (`briques/iles/`, 23/12/2026)
+- L'île qui naît, le temps qui l'use, l'archipel, la Terre ouverte, la casserole, Bénard, les orgues ; « Le grand voyage des îles », 12 min.
+- **Île volcanique** (`il-rendu*.js`, `il-lave.js`) : terrain, lave qui coule et se fige, panaches, végétation, mer ; roche et canopée cuites en textures, définition réduite pendant un geste puis image fine. Reprise : tout paysage.
+- **Érosion et plaque** (`il-plaque.js`, `il-temps-ages.js`) : âges et altitudes calés sur Hawaï.
+- **Convection** (`il-convection*.js`) : la même physique pour la casserole, les cellules et le manteau.
+- **Passages de matière** (`il-spectacle.js`) : lave, vapeur, écume entre deux scènes, sans coupure. Reprise : spectacles, portes de la boutique.

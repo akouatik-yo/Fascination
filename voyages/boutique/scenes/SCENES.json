@@ -15543,6 +15543,18 @@
    "nom": "Le Graveur à deux mains",
    "diorama": false
   },
+  "auberge": {
+   "ouvre": "auberge",
+   "lieu": "grande-salle",
+   "nom": "L'Auberge des témoins incompatibles",
+   "diorama": false
+  },
+  "iles": {
+   "ouvre": "iles",
+   "lieu": "labo",
+   "nom": "Les Îles de la casserole",
+   "diorama": false
+  },
   "chaos": {
    "ouvre": "chaos",
    "lieu": "grande-salle",

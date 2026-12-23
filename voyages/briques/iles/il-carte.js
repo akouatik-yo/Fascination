@@ -94,7 +94,10 @@ void main(){
   /* courbes de niveau des fonds, très discrètes */
   float cn = abs(fract(a.x/1000.+.5)-.5)*1000.;
   float ep = max(fwidth(a.x), 1.);
-  eau += vec3(.05,.10,.12) * (1.-smoothstep(0., ep*1.2, cn)) * smoothstep(120.,500.,prof) * .55;
+  /* hors du champ calculé, la dernière maille se répète : ses courbes y deviendraient des traits droits */
+  vec2 dansChamp = (w - uOrig)/uCote/uN, auBord = min(dansChamp, 1. - dansChamp);
+  float champ = smoothstep(.005, .07, min(auBord.x, auBord.y));
+  eau += vec3(.05,.10,.12) * (1.-smoothstep(0., ep*1.2, cn)) * smoothstep(120.,500.,prof) * .55 * champ;
   /* surface : rides, reflet du soleil bas, ombre portée */
   vec2 q = w*1.0;
   float v1 = br(q/1.7 + vec2(uT*.11, uT*.07)), v2 = br(q/.9 - vec2(uT*.13, -uT*.05)+9.), houle = fbm(w/26. + vec2(uT*.008,0.));
@@ -138,8 +141,8 @@ void main(){
     float cote = smoothstep(150.,0.,abs(h)) * smoothstep(30.,8.,r);
     float vap = smoothstep(.45,.85, fbm(w/3.4 - vec2(uT*.22, uT*.10))) * cote * aff;
     col = mix(col, vec3(.98,.84,.74), vap*.7);
-    /* panache emporté par le vent */
-    vec2 e = d - vec2(1.,.35)*0.; float le = dot(e, normalize(vec2(1.,.42))), tr = dot(e, normalize(vec2(-.42,1.)));
+    /* panache emporté par le vent (le borné à zéro : au loin en amont, exp(-le/9) déborderait et 0 × infini donne un pixel noir) */
+    vec2 e = d - vec2(1.,.35)*0.; float le = max(dot(e, normalize(vec2(1.,.42))), 0.), tr = dot(e, normalize(vec2(-.42,1.)));
     float pan = smoothstep(0.,4.,le) * exp(-le/46.) * exp(-tr*tr/(5.+le*le*.07));
     pan *= smoothstep(.34,.80, fbm(vec2(le/7.-uT*.35, tr/4.5)));
     col = mix(col, mix(vec3(.56,.50,.50), vec3(.95,.62,.42), exp(-le/9.)), clamp(pan*1.6,0.,.85)*aff);

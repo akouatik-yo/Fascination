@@ -1,6 +1,8 @@
 L'Auberge des témoins incompatibles
 Code et dessins du module : originaux. Aucune bibliothèque tierce.
 Briques communes du dépôt : socle (polices Gelasio et Atkinson Hyperlegible, SIL OFL 1.1), ecrin.
+Carte de la Lune (images/au-lune.webp, d'après la brique ciel) : Solar System Scope, CC BY 4.0,
+https://www.solarsystemscope.com/textures/ ; réduite et passée en niveaux de gris.
 Images : textures, cadres, décors et objets générés pour le projet (images/), découpés par détourage du fond.
 
 Phénomènes (principes repris, aucun dessin copié)

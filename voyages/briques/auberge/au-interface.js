@@ -48,7 +48,7 @@
     const scene = el('div', 'au-scene'); document.body.appendChild(scene);
     const pieces = {}; let courant = null, E = null, bas = null, titre = null, retour = null, haut = 58, hbas = 96;
     const marges = () => ({ haut, bas: AU.bal && AU.bal.actif ? (courant && courant.id === 'vestibule' ? 12 : 92) : courant && courant.id === 'vestibule' ? 12 : hbas, gauche: 0, droite: 0 });
-    let tiroir = false, zone = null, ligne = null, inviter = null, app = null, fige = 0;
+    let tiroir = false, zone = null, ligne = null, inviter = null, accueil = null, app = null, fige = 0;
     const ctx = N.creerCtx({
       marges,
       son: { jouer(g, o) { AU.son && AU.son.jouer(g, o); } },
@@ -87,7 +87,7 @@
       if (!courant || !bas) return;
       const inst = courant.inst;
       ligne.innerHTML = ''; bas.querySelectorAll('.au-base').forEach((e) => e.remove());
-      if (inviter) inviter.hidden = !(courant.id === 'vestibule' && AU.bal && window.VOYAGE);
+      if (inviter) { inviter.hidden = !(AU.bal && window.VOYAGE); accueil.hidden = courant.id !== 'vestibule'; }
       if (courant.id === 'vestibule') return;
       const base = el('div', 'au-rang au-base'); bas.appendChild(base);
       const bouton = (r, html, fn, o) => {
@@ -160,7 +160,15 @@
     app = { ctx, ecrin: E, aller, get instance() { return courant.inst; }, get id() { return courant.id; }, fermerAnnonce: () => N.finAnnonce(), recadrer: () => { if (courant) { barre(); tailler(courant); } } };
     inviter = el('button', 'au-puce au-fort au-inviter', IC.reveler + '<span>Le bal des apparences</span>', { type: 'button' });
     inviter.onclick = () => AU.bal.proposer(app);
-    E.ui.appendChild(inviter); barre();
+    /* écran étroit : quatre portes sur huit sont hors du cadre ; la liste les nomme toutes */
+    accueil = el('div', 'au-accueil');
+    const toutes = el('button', 'au-puce au-toutes', IC.porte + '<span>Les pièces</span>', { type: 'button' });
+    toutes.onclick = () => {
+      const d = el('div', 'au-liste-pieces');
+      for (const [id, nom] of PIECES) { const b = el('button', 'au-puce', IC.porte + '<span>' + esc(nom) + '</span>', { type: 'button' }); b.onclick = () => { E.fermerFeuille(); aller(id); }; d.appendChild(b); }
+      E.feuille('Les pièces de l’auberge', d);
+    };
+    accueil.appendChild(toutes); accueil.appendChild(inviter); E.ui.appendChild(accueil); barre();
 
     G.addEventListener('resize', () => { if (courant) { barre(); tailler(courant); } });
     let prec = 0, fautes = 0;

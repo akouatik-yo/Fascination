@@ -49,6 +49,7 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - **Dix minutes au plus** : rien de neuf après 9 min 15, coupure avant 10 min ; les étapes `bonus` cèdent la place. Les pauses ne comptent pas.
 - **Réglages de la personne** : `localStorage` est copié au départ et rendu à la fin ; chaque module démarre sans mémoire de qualité.
 - **Avec / sans** : `{ flou: true }` (sans `backdrop-filter`) et `{ muet: true }` (sans l'analyse du journal) : 4 × 4 s en alternance, qualité figée ; tableaux à part dans le rapport.
+- **Attente** : à l’ouverture ou après un toucher, le robot attend la fin de `window.VOYAGES_PREPARE` (30 s au plus) ; durée au rapport, hors couleurs.
 - **Rapport** : rouge = arrêt > 0,5 s, < 20 i/s, noir, panne ; comparaison au téléphone v7 par `window.VOYAGES_REFERENCE` (fin d'`essais-parcours.js`, tiré des exports, nombres seuls).
 - **Jamais** : boutons supprimer, exporter, enregistrer, photographier, importer, micro (`INTERDIT`) ; `getUserMedia` est refusé pendant l’essai.
 - **Qualité imposée** : par la brique `qualite` quand le module l’emploie, sinon par la densité de pixels annoncée ; la définition obtenue est relevée.

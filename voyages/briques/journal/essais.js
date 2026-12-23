@@ -157,6 +157,15 @@
       }
       return Math.min(100, Math.round(100 * a / (innerWidth * innerHeight)));
     }
+    /* certaines scènes n'arrivent qu'après une préparation que le module annonce (window.VOYAGES_PREPARE = { scene, fait, total }) :
+       on l'attend avant de juger la scène. `avant` : ce qui était annoncé avant le toucher (un chantier abandonné ne fait pas attendre). */
+    const annonce = () => { const P = window.VOYAGES_PREPARE; return P && P.fait < P.total ? P : null; };
+    async function preparation(t, avant) {
+      await image(); await image(); await attendre(150);
+      if (!annonce() || JSON.stringify(annonce()) === avant) return null;
+      while (annonce() && perf() - t < 30000 && !annule) await attendre(60);
+      return { ms: Math.round(perf() - t), finie: !annonce() };
+    }
     const ordres = {
       /* la même scène avec puis sans (flou d'arrière-plan, ou analyse du journal), deux fois en alternance : avec, sans, avec, sans.
          La qualité est figée pendant ce temps ; tout est rétabli à la fin, même si le parcours est interrompu. */
@@ -175,16 +184,17 @@
         return { avec: avec.fin(), sans: sans.fin(), vitre: vitre.length ? Math.min(...vitre) : null, tours, scene: api.nomEtape(api.ouEstOn()) };
       },
       async info() { return { module: api.MODULE, version: api.VERSION, utile: api.utile(), maintenant: Math.round(perf()), origine: performance.timeOrigin, scene: api.nomEtape(api.ouEstOn()), qualites: api.qualites(), qualite: api.etatQualite(), definition: api.definition(), contexte: api.contexte() }; },
-      async attendreImage(o) { const f = perf() + o.max; while (!api.utile() && perf() < f && !annule) await attendre(150); await attendre(o.apres || 1200); return Object.assign(await ordres.info(), { m: api.depart() }); },
+      async attendreImage(o) { const t = perf(), f = t + o.max; while (!api.utile() && perf() < f && !annule) await attendre(150); const p = await preparation(t, null); await attendre(o.apres || 1200); return Object.assign(await ordres.info(), { m: api.depart(), attente: p }); },
       async mesurer(o) { const s = api.sonde(), f = perf() + o.ms; while (perf() < f && !annule) await attendre(Math.min(100, Math.max(5, f - perf()))); return { m: s.fin(), scene: api.nomEtape(api.ouEstOn()) }; },
       async compter(o) { const l = chercher(o.c); return { n: l.length, noms: l.slice(0, 40).map((x) => x.nom) }; },
       async toucher(o) {
         const x = await trouver(o.c); if (!x) return { absent: true };
         if (!o.permis && x.nom && INTERDIT.test(net(x.nom))) return { interdit: true, texte: x.nom };
-        const s = api.sonde(), t = perf(), fin = [], r = { texte: x.nom };
+        const s = api.sonde(), t = perf(), fin = [], r = { texte: x.nom }, avantP = JSON.stringify(annonce());
         const p = toucherEl(x.el, x.xy); let premiere = 0; const releve = async (a) => { await attendre(Math.max(0, a - (perf() - t))); api.ouvrirFenetre(); await image(); await image(); await image(); try { fin.push([Math.round(perf() - t), api.nettete()]); } catch (e) { /* */ } };
         Object.assign(r, await p); if (api.touchersMuets) r.texte = (r.texte || '') + ' (toucher de synthèse)'; api.vraiRAF(() => api.vraiRAF(() => { premiere = Math.round(perf() - t); }));
-        if (o.affiner) for (const a of [500, 1300, 2600]) { if (annule || a > o.max) break; await releve(a); }
+        if (o.affiner) { const a = await preparation(t, avantP); if (a) r.attente = a; }
+        if (o.affiner && !r.attente) for (const a of [500, 1300, 2600]) { if (annule || a > o.max) break; await releve(a); }
         await calmer(Math.max(0, o.min - (perf() - t)), o.max, s); r.m = s.fin(); r.reaction = premiere; r.scene = api.nomEtape(api.ouEstOn());
         if (o.affiner) { await releve(0); r.nettete = fin; } return r;
       },
@@ -287,7 +297,7 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus }));
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, reglage: r, est: 7.5, bonus: r.echelle === 0.5 || r.niveau === 'haute' }));
         if (s.qualites) mettre(Object.assign({}, base0, { op: 'liberer', nom: 'qualité rendue au module', est: 1.5, muette: true }));
         poser(cle); if (M.son && M.sonApres && s === M.scenes[0]) sonner(); // le bouton du son n'apparaît qu'une fois entré
@@ -456,19 +466,20 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   const faire = {
     async ouvrir(e, r) {
       const t = await ouvrirModule(e); const a = await ordonner(e, 'attendreImage', { max: Math.max(20000, T(e.max)), apres: T(1200) }, e.max + BLOQUE);
+      if (a.attente) r.attente = a.attente;
       r.premiere = a.utile ? Math.round(a.origine + a.utile - t) : null; r.premierePage = a.utile || null; if (!a.utile) r.constats.push({ type: 'sans-image', texte: 'aucune image utile en ' + Math.round(e.max / 1000) + ' s' });
       r.phases.push({ nom: 'arrivée', m: a.m }); r.scene = a.scene; r.contexte = a.contexte; if (!S.contexte) S.contexte = a.contexte;
       await reposer(e, r);
     },
     async scene(e, r) {
-      const dejaLa = e.avant && e.cible && !e.cible.xy && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
+      const dejaLa = !e.toujours && e.avant && e.cible && !e.cible.xy && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
       if (!dejaLa) for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000);
       if (e.cible) {
         const x = await ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, e.cible) : e.cible, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
         for (const c of e.apres || []) await ordonner(e, 'toucher', { c, min: T(600), max: T(2500) }, 20000); // « Quitter cette feuille ? »
         if (x.absent && e.deja) { r.texte = 'la scène était déjà là'; await reposer(e, r); await gestes(e, r); return; }
         if (x.absent || x.interdit) { r.etat = 'introuvable'; r.texte = x.interdit ? 'bouton interdit au robot : ' + x.texte : 'bouton introuvable'; return; }
-        r.texte = x.texte; r.scene = x.scene; r.reaction = x.reaction; if (x.couvert) r.constats.push({ type: 'recouvert', texte: 'le bouton « ' + x.texte + ' » n’était pas atteignable au doigt (' + (x.couvert === 'invisible' ? 'invisible' : 'dessus : ' + x.couvert) + ')' });
+        r.texte = x.texte; r.scene = x.scene; r.reaction = x.reaction; if (x.attente) r.attente = x.attente; if (x.couvert) r.constats.push({ type: 'recouvert', texte: 'le bouton « ' + x.texte + ' » n’était pas atteignable au doigt (' + (x.couvert === 'invisible' ? 'invisible' : 'dessus : ' + x.couvert) + ')' });
         r.phases.push({ nom: 'arrivée', m: x.m }); r.nettete = x.nettete; const f = flou(x.nettete); if (f) r.constats.push({ type: 'floue', texte: f });
       }
       await reposer(e, r); await gestes(e, r);
@@ -507,7 +518,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       r.phases.push({ nom: 'arrivée', m: x.m }); r.reaction = x.reaction; r.scene = x.scene; await reposer(e, r); await gestes(e, r);
     },
     async alterner(e, r) {
-      for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: T(700), max: T(2500) }, 20000);
+      for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 700, max: 2500 }, 20000); // non accéléré : le menu finit de s'ouvrir
       r.alterne = e.quoi; r.photo = await photographier(e);
       const x = await ordonner(e, 'alterner', { quoi: e.quoi, ms: T(4000), pose: Math.max(300, T(700)) }, 20000 + BLOQUE);
       r.scene = x.scene; r.vitre = x.vitre; r.tours = x.tours; r.phases.push({ nom: 'avec', m: x.avec }, { nom: 'sans', m: x.sans });
@@ -701,6 +712,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     if (/plantage|bloquée/.test(r.etat)) return 3; if (!r.phases.length || /introuvable|temps|sauté|absent|sans objet/.test(r.etat)) return /introuvable/.test(r.etat) ? 2 : 0;
     let v = 0; for (const p of r.phases) v = Math.max(v, noteMesure(p.m, /arrivée|retour/.test(p.nom))); if (r.premiere > 3000 || r.premiere === null) v = Math.max(v, 2); if (r.constats.some((c) => GRAVE.test(c.type))) v = 3; else if (r.constats.some((c) => A_VOIR.test(c.type)) || r.phases.some((q) => q.m && malSon(q.m.son))) v = Math.max(v, 2); return v;
   }
+  const secondes = (a) => (a.ms / 1000).toFixed(1).replace('.', ',') + ' s' + (a.finie ? '' : ' (pas finie)');
   /* ce qu'une étape mesurait au téléphone en version 7 : [images par seconde, pire arrêt à l'arrivée en ms] */
   const REFERENCE = window.VOYAGES_REFERENCE || {};
   const maintenant = (r) => { const f = phase(r, 'repos') || phase(r, 'écoute') || phase(r, 'retour'), a = phase(r, 'arrivée') || phase(r, 'retour'); return [f && f.ips != null ? f.ips : null, a && a.pire != null ? a.pire : null]; };
@@ -724,7 +736,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     h += '<p><b>Conditions</b> : ' + ech([...(s.conditions.mots || []), s.conditions.mot].filter(Boolean).join(' · ') || 'rien de précisé') + '<br>Au départ : ' + ech(app(s.conditions.appareil)) + (s.conditionsFin ? '<br>À la fin : ' + ech(app(s.conditionsFin)) : '') + (s.contexte ? '<br><small>' + ech([s.contexte.gpu, s.contexte.fenetre + ' × ' + s.contexte.dpr, s.contexte.coeurs + ' cœurs', s.contexte.webgl ? 'textures ' + s.contexte.webgl.textureMax : '', s.contexte.webgl ? 'compilation parallèle ' + (s.contexte.webgl.compilationParallele ? 'offerte' : 'absente') : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</p>';
     if (s.panne) h += '<p class="d">Le robot s’est arrêté sur une erreur : ' + ech(s.panne) + '</p>';
     h += '<h2>Synthèse</h2><p><small>Images par seconde au repos, puis pire image à l’arrivée. <span class="v">Vert</span> : fluide. <span class="o">Orange</span> : passable, ou à vérifier (moins de 45 i/s, arrêt de 0,2 à 0,5 s, son). <span class="r">Rouge</span> : ce que l’œil remarque, c’est-à-dire un arrêt de plus de 0,5 s, moins de 20 i/s, du noir ou une panne. Gris : pas mesuré.</small></p><table><tr><th>module<th>première image<th>étapes</tr>';
-    for (const x of mods) { const o = x.l.find((r) => r.op === 'ouvrir'); h += '<tr><td><b>' + ech(x.titre) + '</b><td>' + (o && o.premiere ? nb((o.premiere / 1000).toFixed(1)) + ' s' : '–') + '<td><div class="cases">' + x.l.filter((r) => !r.question && r.op !== 'reglage').map((r) => { const m = phase(r, 'repos'), a = phase(r, 'arrivée') || phase(r, 'retour'), av = phase(r, 'avec'), sa = phase(r, 'sans'); return '<span class="' + C[r.verdict] + '">' + ech(r.nom) + (r.etat !== 'ok' ? ' : ' + ech(r.etat) : ' ' + [av && sa ? nb(av.ips) + ' i/s avec, ' + nb(sa.ips) + ' sans' : '', m && m.ips != null ? m.ips + ' i/s' : '', a && a.pire ? a.pire + ' ms' : ''].filter(Boolean).join(' · ')) + '</span>'; }).join('') + '</div></tr>'; } h += '</table>';
+    for (const x of mods) { const o = x.l.find((r) => r.op === 'ouvrir'); h += '<tr><td><b>' + ech(x.titre) + '</b><td>' + (o && o.premiere ? nb((o.premiere / 1000).toFixed(1)) + ' s' : '–') + '<td><div class="cases">' + x.l.filter((r) => !r.question && r.op !== 'reglage').map((r) => { const m = phase(r, 'repos'), a = phase(r, 'arrivée') || phase(r, 'retour'), av = phase(r, 'avec'), sa = phase(r, 'sans'); return '<span class="' + C[r.verdict] + '">' + ech(r.nom) + (r.etat !== 'ok' ? ' : ' + ech(r.etat) : ' ' + [r.attente ? 'attente ' + secondes(r.attente) : '',av && sa ? nb(av.ips) + ' i/s avec, ' + nb(sa.ips) + ' sans' : '', m && m.ips != null ? m.ips + ' i/s' : '', a && a.pire ? a.pire + ' ms' : ''].filter(Boolean).join(' · ')) + '</span>'; }).join('') + '</div></tr>'; } h += '</table>';
+    const att = L.filter((r) => r.attente); if (att.length) h += '<h2>Les attentes avant une scène</h2><p><small>Temps entre le toucher et la scène prête, quand le module annonce une préparation. Ce n’est pas un gel : l’écran reste vivant, et seuls les vrais arrêts d’image comptent dans les couleurs.</small></p><table><tr><th>module<th>étape<th>attente</tr>' + att.map((r) => '<tr><td>' + ech(r.titre) + '<td>' + ech(r.nom) + '<td>' + secondes(r.attente) + '</tr>').join('') + '</table>';
     const alt = L.filter((r) => r.alterne && phase(r, 'avec') && phase(r, 'sans'));
     for (const [quoi, titre, mot] of [['flou', 'Le flou des menus (backdrop-filter) : avec ou sans', 'Même scène, menus ouverts, qualité figée : avec, sans, avec, sans, 4 secondes chacune. « Vitré » : part de l’écran couverte par des menus vitrés ; à 0 %, la comparaison ne dit rien.'], ['muet', 'Ce que le journal d’essai coûte lui-même', 'Même alternance, avec puis sans l’analyse d’image du journal (recopie des canevas, relevé de la page). Le comptage des images reste en marche dans les deux cas.']]) {
       const l = alt.filter((r) => r.alterne === quoi); if (!l.length) continue;
@@ -755,7 +768,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     for (const x of mods) {
       h += '<h3>' + ech(x.titre) + '</h3>';
       for (const r of x.l) {
-        if (r.question && r.etat !== 'ok') continue; const infos = [r.a != null ? 'à ' + dureeTexte(r.a * 1000) : '', r.texte, r.scene, r.premiere ? 'première image utile ' + nb((r.premiere / 1000).toFixed(1)) + ' s après le toucher (' + nb((r.premierePage / 1000).toFixed(1)) + ' s dans la page)' : '', r.reaction ? 'première image après le toucher : ' + r.reaction + ' ms' : '', r.qualite ? 'qualité ' + r.qualite : '', r.definition, r.rouvert ? 'module rouvert avant cette étape' : ''].filter(Boolean);
+        if (r.question && r.etat !== 'ok') continue; const infos = [r.a != null ? 'à ' + dureeTexte(r.a * 1000) : '', r.texte, r.scene, r.premiere ? 'première image utile ' + nb((r.premiere / 1000).toFixed(1)) + ' s après le toucher (' + nb((r.premierePage / 1000).toFixed(1)) + ' s dans la page)' : '', r.reaction ? 'première image après le toucher : ' + r.reaction + ' ms' : '', r.attente ? 'attente de la scène : ' + secondes(r.attente) : '', r.qualite ? 'qualité ' + r.qualite : '', r.definition, r.rouvert ? 'module rouvert avant cette étape' : ''].filter(Boolean);
         h += '<details' + (r.verdict === 3 ? ' open' : '') + '><summary><span class="' + C[r.verdict] + '">&nbsp;' + ech(r.etat) + '&nbsp;</span> <b>' + ech(r.nom) + '</b>' + (r.question ? ' · ' + ech(enNote(r.reponse)) : '') + '</summary><p>' + ech(infos.join(' · ')) + '</p>';
         const ph = r.phases.filter((q) => q.m && q.m.images); if (ph.length) h += '<div class="t"><table><tr><th>phase<th>secondes<th>i/s médiane<th>i/s 5e centile<th>pire (ms)<th>&gt; 50 ms<th>&gt; 100 ms<th>gels<th>compilation<th>textures<th>relectures<th>son<th>tâches longues<th>scripts les plus longs</tr>' + ph.map(({ nom, m }) => { const q = (o) => (o ? o.ms + ' ms (max ' + o.max + ')' : ''); return '<tr><td class="' + C[noteMesure(m, /arrivée|retour/.test(nom))] + '">' + ech(nom) + '<td>' + nb(m.s) + '<td>' + nb(m.ips) + '<td>' + nb(m.ips5) + '<td>' + m.pire + '<td>' + m.acoups50 + '<td>' + m.acoups + '<td>' + m.gels + '<td>' + q(m.compil) + '<td>' + q(m.textures) + '<td>' + q(m.lecture) + '<td' + (malSon(m.son) ? ' class="o"' : '') + '>' + api.sonEnTexte(m.son) + '<td>' + (m.taches ? m.taches.n + ', max ' + m.taches.max : '') + '<td>' + ech((m.scripts || []).map(([k, v]) => k + ' ' + v + ' ms').join(' ; ')) + '</tr>'; }).join('') + '</table></div>';
         if (r.nettete) h += '<p><small>finesse de l’image (ms : valeur) ' + ech(r.nettete.map((q) => q[0] + ' : ' + nb(q[1])).join(' · ')) + '</small></p>';

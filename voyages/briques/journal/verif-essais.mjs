@@ -94,7 +94,7 @@ if (quoi === 'blanc' || quoi === 'jouer') {
   }
   process.exitCode = rate ? 1 : 0;
 } else if (quoi === 'pannes') {
-  const p = await ouvrir(), n = Number(reste[0] || 6), dit = (ok, t) => console.log((ok ? 'VU    ' : 'RATÉ  ') + t), faits = {};
+  const p = await ouvrir(), n = Number(reste[0] || 7), dit = (ok, t) => console.log((ok ? 'VU    ' : 'RATÉ  ') + t), faits = {};
   await lancer(p, n, { questions: false, allure: 0.4 });
   const cadre = () => p.frames().find((f) => /modules\/(?!journal)[a-z]+\/index/.test(f.url()));
   await suivre(p, 600000, async (s) => {

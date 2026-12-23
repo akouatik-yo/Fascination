@@ -2,9 +2,10 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 23/12/2026 17:25 (Paris)
+maj : 23/12/2026 18:08 (Paris)
 
 ## 1. PROCHAINE ÉTAPE : le plan de correction global
+**23/12/2026 18:08 : les 12 résultats sont reçus et dépouillés. Constats et plan en quatre vagues : `PLAN-TELEPHONE.md`. Plan PROPOSÉ au commanditaire, on attend son accord avant de lancer.** Mesures : scratchpad `journal/recus/table-tel.txt` (tableau), `tel-v7/` (rapports, captures, planches), `plan-tel/` (profils d'ouverture, `prof8.cjs`). Le reste de cette section est l'ancienne marche à suivre.
 Le commanditaire envoie, juste après le compactage, les résultats des **12 parcours du robot joués sur son TÉLÉPHONE** (APK v7, version sans questions). Demande : « réfléchir à un plan de correction global optimisé ».
 - **Parcours 1 à 5 joués en PORTRAIT, 6 à 12 en PAYSAGE.** Le portrait est abandonné (décision du 23/12, 17 h 24) : dans les parcours 1 à 5, garder les gels, saccades, erreurs, son et mémoire ; ignorer cadrages, boutons et débordements.
 - La **tablette** n'a pas encore joué les parcours de la v7 ; ses seules mesures sont celles du matin (v6 : boutique, Îles, Fractales), dans le scratchpad `tablette/CONSTATS.md`.

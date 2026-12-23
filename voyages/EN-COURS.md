@@ -73,7 +73,8 @@ Détail des réserves : `RESERVES.md` (◐ et ☐ seulement).
 - Reconstruire TOUS les autonomes, `verif-limites.cjs` sur l'assemblage, ouvrir chaque page, puis l'APK (demandé).
 - Le journal d'essai fausse ses propres mesures : il décodait les grands décors de la boutique sur le fil principal (0,8 à 2 s de gel à chaque nouvelle pièce ; corrigé le 23/12 au soir par des vignettes). Ajouter au robot une étape témoin « analyse suspendue » dans la boutique et deux modules, pour chiffrer ce que le journal coûte encore. À essayer : la rue (`seuil`), tâches de 115 à 250 ms (pluie).
 
-## 9. Écrans d'attente « cherche et trouve » (idée du commanditaire, 23/12 au soir)
-- Attentes acceptées si le résultat est plus beau ; jamais d'image figée. Trois essais de style : scratchpad `images/attente/`, à lui soumettre. Connexion de génération jusqu'au 24/12 vers 18 h 55.
-- Mon idée de fonctionnement, à lui proposer : seulement pendant une vraie attente (aucun délai ajouté) ; une petite chose à trouver à chaque fois ; quand c'est prêt, le module s'ouvre sauf si l'on cherche encore ; les images et les trouvailles se retrouvent dans un livre de la boutique. Personnages originaux (aucun personnage de livre-jeu connu). Vie par petites animations (lumières, fumée, yeux).
-- Avancement réel : `window.VOYAGES_PREPARE = { fait, total }` (demandé à l'agent 3B). Pas dans l'APK des essais sur tablette : ses mesures diront où l'attente existe vraiment.
+## 9. Écrans d'attente et « cherche et trouve » (décidé le 23/12 à 22 h 05)
+- **Écrans d'attente** : un style par module ; image foisonnante, jamais retirée seule : quand c'est prêt, le coureur a franchi l'arrivée et on touche pour entrer. La progression EST dans le décor : un coureur animé avance sur une piste vide de l'image selon l'avancement réel (`window.VOYAGES_PREPARE = { fait, total }`, demandé à l'agent 3B pour ses modules ; à étendre). Aucun délai ajouté ; pas de jeu de recherche pendant l'attente. Pendant la contemplation, le module prêt derrière est en pause (pas de chauffe).
+- **Module « cherche et trouve »** dans la salle de jeux : tous ces tableaux et quelques autres, avec la recherche d'objets (positions à relever sur chaque image), zoom au doigt.
+- Images : scratchpad `codex/images/attente/` (24 décors avec piste, 3 planches de 8 coureurs × 6 poses), sorties dans `images/attente/`. À relire une par une ; agrandir ×2 comme les décors de la boutique (3344×1882). Connexion jusqu'au 24/12 vers 18 h 55.
+- PAS dans l'APK des essais sur tablette du 23/12.

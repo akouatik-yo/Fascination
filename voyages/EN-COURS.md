@@ -3,9 +3,12 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 11:15 (Paris)
+maj : 23/12/2026 12:05 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 12:05 : PREMIER JOURNAL REÇU** (scratchpad `journal/recus/`, hors dépôt) : IndexedDB et export marchent dans la WebView. Constats : scratchpad `tablette/CONSTATS.md` (boutique à 59 images/s mais blocages en changeant de pièce ; Îles : gel de 1,3 à 5,2 s à chaque onglet, qualité tombée à éco ×0,60 et jamais remontée).
+  - DÈS QU'UNE PLACE SE LIBÈRE, dans cet ordre : (1) robot d'essais automatiques demandé par le commanditaire, brief `essais/BRIEF.md` (Opus élevé) ; (2) ouvertures sans gel, brief `tablette/BRIEF-ILES.md` (Opus élevé) ; puis réserves lots 6 et 7.
+  - Cristal : P0 de A, B, C, E, F, G commités ; A, B, E, F en P1 ; D attendu ; G et C à relancer ensuite (`cristal/G/SUITE.md`).
 - **23/12/2026 11:15 : Cristal C, P0 FINI et très beau** (cabane, coquille, cabinet ; `cristal/C/planche-P0.png`). Reste C : spectacle « Un hiver » (P1), quand les bancs seront prêts ; prévenir D, E, F des clés d'`ouvrirSur` du contrat. Réserves lot 4 lancé a7715e06f56cac89b (Opus).
 - **23/12/2026 10:56 : quotas.** Le commanditaire surveille ; l'hebdomadaire devrait tomber en premier, il lancera alors la réinitialisation des deux. À son signal : relancer chaque agent interrompu par message (identifiants ci-dessous), aucun rappel à programmer.
 - **23/12/2026 10:50 : RÉSERVES DES LIVRAISONS, traitement lancé** (demande du commanditaire). Liste complète et cases : `voyages/RESERVES.md` (sept lots). Brief : scratchpad `reserves/BRIEF.md`, planches `reserves/L<n>/`.

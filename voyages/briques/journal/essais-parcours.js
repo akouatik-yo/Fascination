@@ -42,7 +42,7 @@
         { t: 'Tube', cle: 'tube', g: 'tout', qualites: true }, { t: 'Nef', cle: 'nef' }, { t: 'Lanterne', cle: 'lanterne' }, { t: 'Bain', cle: 'bain' }, { t: 'Néon', cle: 'neon', bonus: true } ] },
       { m: 'eau', titre: 'L’Eau', son: { t: 'Son de la nature' }, scenes: [
         { t: 'Regarder', cle: 'regarder', g: 'tout', qualites: true }, { t: 'Façonner', cle: 'faconner' }, { t: 'Lieux', cle: 'lieux', bonus: true }, { t: 'Mesurer', cle: 'mesurer', bonus: true } ] },
-      { m: 'ruche', titre: 'Ruche', son: { t: 'Son', avant: [{ s: '#ru-ecran .ru-btn', vite: true }] }, scenes: [
+      { m: 'ruche', titre: 'Ruche', son: { t: 'Son', avant: [{ s: '#ru-ecran .ru-btn', max: 12000 }] }, scenes: [
         { t: 'La fleur', cle: 'fleur', g: 'tout', avant: [{ s: '#ru-ecran .ru-btn', vite: true }] }, { s: '[data-k=fleurs]', nom: 'Fleurs', cle: 'fleurs', g: 'rien' }, { t: 'Heures de froid', cle: 'froid', bonus: true } ] } ] },
     { titre: 'La boutique et le refuge', modules: [
       { m: 'boutique', titre: 'La boutique', son: { t: 'Son' }, scenes: [

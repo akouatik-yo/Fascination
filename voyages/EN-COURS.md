@@ -3,9 +3,12 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 13:54 (Paris)
+maj : 23/12/2026 14:46 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 14:46 : APK v7 LIVRÉ** (versionCode 360, commit d9f8467, 156 Mo, même signature que la v6). Aucun agent en cours. Contient : Le Cristal complet avec « Un hiver » et la nef de la géode, réserves des sept lots, son des feux d'artifice refait, ouvertures sans attendre, Fractales, robot d'essais (12 parcours), Égide, Lumière et Sillage dans leurs versions indépendantes.
+  - **ATTENDU : les fichiers des parcours du commanditaire** (tablette avec questions, téléphone sans), à lire en premier, puis corriger ce qu'ils montrent. Limite de session réinitialisée à 16 h 30.
+  - Restes connus : Îles (« Deux plaques » fige plusieurs secondes, éruption et plongée lourdes), L'Eau (Croisée, Piano et Goutte coûteux), Résonance (régie plein écran, MilkDrop), Astéria (Soleil au dernier zoom), Kaléidoscope (finesse du tube, ouverture), Graveur (dessins très fins), passage orange plat dans « Un hiver », arbres de la forêt du Mycélium, Égide indépendante (tampon de son court), son des autres modules à refaire si le remède est confirmé.
 - **23/12/2026 13:54 : POINT DE REPRISE. Les dix agents du matin ont tous fini et tout est commité** (Cristal A, D, F ; réserves lots 1, 3 et moitié du 5 ; son des feux d'artifice ; Fractales ; Îles et boutique sans gel ; robot d'essais). Les tableaux plus bas sont périmés.
   - **Cinq agents en cours (Sonnet, effort moyen), à rendre pour 14 h 20**, brief scratchpad `reserves/LOT-SUIVANT.md` : a17c5fba9641d2253 (Tisserand, Sirop, Aquarium), a4ea40c24ac592902 (La Note, Graveur, Auberge), a24357e4be47c8dcc (Kaléidoscope, Résonance, Astéria), a5081c318e8688185 (Artifice, Hérisson, Lave), a8206fcbac7398693 (lanterne du Cristal).
   - **APK** : scratchpad `apk7/faire.sh 0 <sortie.apk>` le construit en 17 s depuis le dernier COMMIT (copie `apk7/wt`) avec journal et robot. Un APK de secours est prêt (`apk7/secours.apk`, versionCode 346). Après le lot : relire, commiter, `faire.sh`, `verif-app.cjs`, `verif-son.cjs`, rejouer les parcours 2, 4, 6, 12 (`blanc`), livrer.

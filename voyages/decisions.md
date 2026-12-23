@@ -180,3 +180,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 23/12/2026 12:59 CET | Le Cristal : les deux cailloux s'appellent « La roche noire » et « La roche blanche » ; leurs vrais noms (serpentinite, quartz massif) s'affichent quand on les touche. | commanditaire |
 | 23/12/2026 13:13 CET | Plafond ramené de dix à sept agents simultanés, sans interrompre ceux en cours ; modèles et efforts au plus juste pour tenir jusqu'à dimanche après-midi. | commanditaire |
 | 23/12/2026 14:19 CET | Égide, Lumière et Sillage retrouvent leur place dans la boutique dans leurs versions indépendantes d'origine (à la place des portes vers Nimbus et Résonance, qui gardent leurs versions fusionnées). | commanditaire |
+| 23/12/2026 14:46 CET | APK v7 livré (versionCode 360) : Le Cristal, réserves, son des feux d'artifice, ouvertures sans attendre, robot d'essais, Égide, Lumière et Sillage indépendants. | atelier |

@@ -22,10 +22,10 @@ uniform mat4 uVP; uniform vec3 uDroite, uHaut; out vec2 vT; out vec3 vP; void ma
   const FS_OISEAU = `
 in vec2 vT; in vec3 vP; out vec4 o; uniform sampler2D uOiseaux; uniform vec3 uOeil; void main(){ vec4 c = texture(uOiseaux, vT); if (c.a < .06) discard; vec3 a = c.rgb * c.rgb; vec3 d = vP - uOeil; float t = length(d); d /= t; vec3 l = uSolC * (.13 + .10 * pow(sat(dot(d, uSol.xyz)), 3.)) + ambiant(vec3(0., .6, 0.)) * .9; vec3 k = brumer(a * l, uOeil, d, t); o = vec4(k * c.a, c.a); }`;
 
+  R.sourcesVie = function () { const G = R.G, tete = G.tete + G.base + G.ciel + G.brume, lum = 'uniform sampler2D uKO, uKN; uniform float uFeuK; uniform vec3 uAmb;'; return { a: [G.tete + VS_ARBRE + G.relief + VS_ARBRE2, tete + lum + FS_ARBRE, 'arbres'], o: [G.tete + VS_OISEAU, tete + FS_OISEAU, 'oiseaux'] }; };
   R.vie = function (C, tb) {
-    const gl = C.gl, G = R.G, tete = G.tete + G.base + G.ciel + G.brume; let arbres = null, oiseaux = null, mort = false;
-    const lum = 'uniform sampler2D uKO, uKN; uniform float uFeuK; uniform vec3 uAmb;';
-    const P = { a: C.programme(G.tete + VS_ARBRE + G.relief + VS_ARBRE2, tete + lum + FS_ARBRE, 'arbres'), o: C.programme(G.tete + VS_OISEAU, tete + FS_OISEAU, 'oiseaux') };
+    const gl = C.gl; let arbres = null, oiseaux = null, mort = false;
+    const P = IL.noyau.paresseux(C, R.sourcesVie());
     R.image('arbres').then((i) => { if (i && !mort) arbres = C.texture(0, 0, { source: i, mip: true, aniso: true }); }); R.image('oiseaux').then((i) => { if (i && !mort) oiseaux = C.texture(0, 0, { source: i, mip: true }); });
     const I = C.instances(4, [4], 4096), J = C.instances(8, [4, 4], 128); let semis = null;
     /* où planter : tirages reproductibles, une fois par terrain (`champ.plus.semis` change quand l'île change d'âge) */

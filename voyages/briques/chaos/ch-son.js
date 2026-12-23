@@ -12,7 +12,7 @@
       let total = 0, note = 0, dernier = 0, activite = 0;
       function monter() {
         const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
-        ac = new A();
+        ac = new A({ latencyHint: 0.1 });
         let entree = ac.destination;
         if (window.SORTIE_AUDIO) { const s = window.SORTIE_AUDIO.creer(ac); s.regler({ espace: 45, salle: 'cathedrale' }); entree = s.entree; }
         sortie = ac.createGain(); sortie.gain.value = 0.5; sortie.connect(entree);

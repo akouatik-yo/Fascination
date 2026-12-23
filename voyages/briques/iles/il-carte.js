@@ -175,11 +175,9 @@ void main(){
     if (!gl) throw new Error('WebGL 2 indisponible');
     let prog, U, vao, tA, tB, tl = 0, th = 0, dA, dB;
     const geo = { x0: 0, z0: 0, l: 2, h: 2, cote: 1.5 };
-    function compiler(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); return s; }
+    const C = IL.noyau.vgl(gl);
     function monter() {
-      prog = gl.createProgram(); gl.attachShader(prog, compiler(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, compiler(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(prog));
-      U = {}; for (const n of ['uA', 'uB', 'uRes', 'uOrig', 'uN', 'uD', 'uCentre', 'uCote', 'uE', 'uT', 'uNuit', 'uActif']) U[n] = gl.getUniformLocation(prog, n);
+      const P = C.programme(VS, FS, 'carte'); if (!P && !gl.isContextLost()) throw new Error('carte : programme refusé'); prog = P && P.p; U = P ? P.u : {};
       vao = gl.createVertexArray(); tl = 0;
       const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); return t; };
       tA = tex(); tB = tex();
@@ -222,5 +220,5 @@ void main(){
       detruire() { gl.deleteProgram(prog); gl.deleteTexture(tA); gl.deleteTexture(tB); gl.deleteVertexArray(vao); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
     };
   }
-  IL.carte = { creer };
+  IL.carte = { creer, programmes: () => [[VS, FS, 'carte']] };
 })(window.IL);

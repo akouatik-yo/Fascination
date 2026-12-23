@@ -163,7 +163,7 @@ const OREILLE = {
  on: false, pret: false, ctx: null, voix: [], out: null, bruit: null, clics: 0, BASE: [587.3, 523.3, 493.9, 440, 392, 349.2, 293.7, 261.6],
  assurer() {
   if (this.pret) return true; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-  try { this.ctx = (typeof HARPE !== 'undefined' && HARPE.etat && HARPE.etat.ctx) || new AC(); } catch (e) { return false; }
+  try { this.ctx = (typeof HARPE !== 'undefined' && HARPE.etat && HARPE.etat.ctx) || new AC({ latencyHint: 0.06 }); } catch (e) { return false; }
   const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 6; comp.ratio.value = 10; comp.attack.value = .003; comp.release.value = .12;
   this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(comp); comp.connect(c.destination);
   const nb = c.createBuffer(1, Math.floor(c.sampleRate * .2), c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; this.bruit = nb;

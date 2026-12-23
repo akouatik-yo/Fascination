@@ -34,6 +34,7 @@ body{font:15px/1.45 var(--il-sans)}
 .il-scene{position:fixed;inset:0}
 .il-scene>.il-hote{position:absolute}
 .il-scene>.il-hote[hidden]{display:none}
+.il-affiche{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .il-haut{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:flex;justify-content:center;pointer-events:none}
 .il-legende{padding:7px 14px;border-radius:999px;background:var(--il-verre);border:1px solid var(--il-bord);font:13px/1.3 var(--il-sans);text-align:center;font-variant-numeric:tabular-nums}
 .il-legende[hidden]{display:none}

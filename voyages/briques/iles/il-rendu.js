@@ -23,6 +23,22 @@
      Après une absence (écran éteint, autre banc), on ne rattrape rien. */
   R.horloge = function () { let a = null; return (t, dt) => { const d = a != null && t > a ? t - a : dt || 0; a = t; return d > 1.5 ? 0.05 : d; }; };
 
+  /* les programmes du paysage : compilés au premier emploi, ou d'avance (R.programmes) */
+  const S = (vs, fs, nom) => [vs, fs, nom];
+  R.sources = function () { const G = R.G; return {
+      sol: S(G.tete + R.VS_SOL, R.fsSol(false), 'relief proche'), loin: S(G.tete + R.VS_SOL, R.fsSol(true), 'relief lointain'), cuire: S(null, R.fsCuire(), 'cuisson du sol'), poser: S(G.tete + R.VS_MER, G.tete + R.FS_POSER, 'mer posée'), mer: S(G.tete + R.VS_MER, R.fsMer(), 'mer'),
+      coupe: S(G.tete + R.VS_COUPE, R.fsCoupe(), 'coupe'), ciel: S(window.VGL.VS_PLEIN.replace('vec4(p,0.0,1.0)', 'vec4(p,1.0,1.0)'), G.tete + G.base + G.ciel + '#define uBruit uBruitC\nuniform sampler2D uBruitC; uniform float uSousEau;' + G.sousEau + R.FS_CIEL.replace('uniform sampler2D uBruitC, uClair', 'uniform sampler2D uClair'), 'ciel'), pente: S(null, R.fsPente(), 'pentes'), ombre: S(null, R.fsOmbre(), 'ombres'),
+      emis: S(null, R.fsEmission(), 'émission'), saut: S(null, G.tete + G.base + R.FS_SAUT, 'côte'), lisse: S(null, G.tete + FS_LISSE, 'lissage'), fin: S(null, G.tete + FS_FIN, 'contours')
+  }; };
+  /* tard : ce que la nuit de « L'île » ne montre pas tout de suite (arbres, oiseaux, coupe) */
+  R.programmes = function (tard) {
+    const v = R.sourcesVie(), s = R.sources(), n = [v.a, v.o, s.coupe]; if (tard) return n; delete s.coupe;
+    return [...Object.values(R.sourcesCiel()), ...Object.values(s), ...Object.values(R.sourcesVapeur()), ...IL.noyau.tirages()];
+  };
+
+  /* pixels au plus selon la qualité : sur une grande tablette, « normal » calcule en 1470 × 880 et l'écran agrandit */
+  R.budget = (q) => () => ({ eco: 1.15e6, normal: 1.3e6 })[q.niveau] || 2.4e6;
+
   R.creer = function (gl, opts) {
     opts = opts || {};
     const N = IL.noyau, C = N.vgl(gl), G = R.G, qual = opts.qualite || { niveau: 'normal', echelle: 1 };
@@ -30,11 +46,7 @@
     if (opts.pano) niv = Object.assign({}, niv, { pano: opts.pano });
     const tb = R.tables(C), T2 = window.TIRAGE.creer(C, { niveaux: 6 });
     const ciel = R.ciel(C, tb); ciel.taille(niv.pano);
-    const P = {
-      sol: C.programme(G.tete + R.VS_SOL, R.fsSol(false), 'relief proche'), loin: C.programme(G.tete + R.VS_SOL, R.fsSol(true), 'relief lointain'), cuire: C.programme(null, R.fsCuire(), 'cuisson du sol'), poser: C.programme(G.tete + R.VS_MER, G.tete + R.FS_POSER, 'mer posée'), mer: C.programme(G.tete + R.VS_MER, R.fsMer(), 'mer'),
-      coupe: C.programme(G.tete + R.VS_COUPE, R.fsCoupe(), 'coupe'), ciel: C.programme(window.VGL.VS_PLEIN.replace('vec4(p,0.0,1.0)', 'vec4(p,1.0,1.0)'), G.tete + G.base + G.ciel + '#define uBruit uBruitC\nuniform sampler2D uBruitC; uniform float uSousEau;' + G.sousEau + R.FS_CIEL.replace('uniform sampler2D uBruitC, uClair', 'uniform sampler2D uClair'), 'ciel'), pente: C.programme(null, R.fsPente(), 'pentes'), ombre: C.programme(null, R.fsOmbre(), 'ombres'),
-      emis: C.programme(null, R.fsEmission(), 'émission'), saut: C.programme(null, G.tete + G.base + R.FS_SAUT, 'côte'), lisse: C.programme(null, G.tete + FS_LISSE, 'lissage')
-    };
+    const P = N.paresseux(C, R.sources());
     const lune = R.lune(C);
     const vapeur = R.vapeur ? R.vapeur(C, tb, R) : null, vie = R.vie ? R.vie(C, tb, R) : null;
 
@@ -243,8 +255,8 @@
       hauteur(x, z) { return K ? K.tH[0] !== undefined ? N.lireChamp(dernierChamp || { x0: 0, z0: 0, cote: 1, l: K.l, h: K.h }, K.tH, x, z) : 0 : 0; },
       detruire() { mort = true; C.toutLiberer(); const e = gl.getExtension('WEBGL_lose_context'); if (e && !opts.partage) e.loseContext(); }, get definition() { return [W, H]; }
     };
-    let dernierChamp = null, pfin = null; const unPx = new Uint8Array(4), unPf = new Float32Array(4);
-    function P_fin() { return pfin || (pfin = C.programme(null, G.tete + FS_FIN, 'contours')); }
+    let dernierChamp = null; const unPx = new Uint8Array(4), unPf = new Float32Array(4);
+    function P_fin() { return P.fin; }
     if (qual.ecouter) r.retirer = qual.ecouter(() => { if (!mort) r.niveau(qual.niveau); });
     return r;
   };

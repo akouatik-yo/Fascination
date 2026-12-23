@@ -15,17 +15,21 @@
   ];
   const VUES = { table: { azimut: 0.06, elev: 0.195, zoom: 1 }, coupe: { azimut: 0.0, elev: 0.13, zoom: 1.08 }, dessus: { azimut: 0.0, elev: 1.40, zoom: 1.02 } };
 
+  function sources(G, ys) {
+    const V = IL.vueB, l = [], p = (k, vs, fs) => l.push([vs, fs, 'casserole ' + k, k]);
+      p('optique', null, V.OPTIQUE(G, ys)); p('volume', null, V.VOLUME(G, ys)); p('rayons', null, V.RAYONS(G, ys)); p('nappe', V.NAPPE_V, V.NAPPE_F); p('finale', null, V.FINALE(G, ys)); p('grain', V.GRAIN_V(G, ys), V.GRAIN_F); p('etoile', V.ETOILE_V(ys), V.ETOILE_F(ys)); p('filet', V.FILET_V(G, ys), V.FILET_F); p('fxaa', null, V.FXAA); p('flou', null, V.FLOU); p('ciel', null, V.CIEL()); p('dalle', null, V.DALLE());
+    return l;
+  }
+  /* tout ce que le bassin compile, pour le préparer d'avance */
+  function aPreparer(niveau) { const [n, nz] = IL.convection.TAILLES[niveau] || IL.convection.TAILLES.normal, G = IL.convection.commun(n, nz); return [...IL.convection.programmes(G), ...sources(G.glsl, IL.vueB.YB + nz * G.h), ...N.tirages()].map((x) => x.slice(0, 3)); }
+
   function creer(hote, ctx) {
     const V = IL.vueB, toile = N.toile(hote, { budget: ctx.qualite.niveau === 'beau' ? 2.1e6 : 1.5e6 }), canvas = toile.canvas;
     const R = { depart: 'ouverture', vue: 'table', nacre: 0, strio: 1, vitesse: 1, plan: 0, planSuit: true, traceurs: true, promenade: true, voile: 0, filets: true };
     const cam = { cible: [0, 0.52, 0], dist: 6, azimut: VUES.table.azimut, elev: VUES.table.elev, fov: 0.62, decale: 0 };
     let but = null, zoom = 1, C, gl, P, T, S, cibles, texs, vol, taille = { w: 2, h: 2, k: 1 }, vuCss = [390, 844], dort = false, enPause = false, retard = 0, temps = 0, outil = 'chaleur', garde = 0, sauvegarde = null, sen = 0, nappeA = -1;
 
-    function programmes() {
-      const G = S.glsl, ys = V.YB + S.haut; P = {};
-      const p = (k, vs, fs) => { P[k] = C.programme(vs, fs, 'casserole ' + k); };
-      p('optique', null, V.OPTIQUE(G, ys)); p('volume', null, V.VOLUME(G, ys)); p('rayons', null, V.RAYONS(G, ys)); p('nappe', V.NAPPE_V, V.NAPPE_F); p('finale', null, V.FINALE(G, ys)); p('grain', V.GRAIN_V(G, ys), V.GRAIN_F); p('etoile', V.ETOILE_V(ys), V.ETOILE_F(ys)); p('filet', V.FILET_V(G, ys), V.FILET_F); p('fxaa', null, V.FXAA); p('flou', null, V.FLOU); p('ciel', null, V.CIEL()); p('dalle', null, V.DALLE());
-    }
+    function programmes() { P = {}; for (const l of sources(S.glsl, V.YB + S.haut)) P[l[3]] = C.programme(l[0], l[1], l[2]); }
     function decors() {
       texs = { version: 1, bois: C.texture(1, 1, { donnees: new Uint8Array([120, 74, 34, 255]) }), noyer: C.texture(1, 1, { donnees: new Uint8Array([90, 48, 26, 255]) }) };
       for (const [k, n] of [['bois', 'chene'], ['noyer', 'noyer']]) IL.chargerB(n).then((im) => { if (C && !C.perdu && texs) { C.liberer(texs[k]); texs[k] = C.texture(0, 0, { source: im, repete: true, mip: true, aniso: true }); texs.version++; } }).catch(() => {});
@@ -180,7 +184,8 @@
         else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, S.pas * 6.2); while (retard >= S.pas) { if (geste && geste.genre === 'encre' && geste.p) S.encrer(geste.p[0], geste.p[1], S.haut * 0.86, 0.085, ENCRES[couleur % 3].map((v) => v * 0.8)); promener(); S.avancer(1); retard -= S.pas; } }
         if (!S.sain) { S.sain = true; console.warn('casserole : calcul relancé'); if (sauvegarde) S.restaurer(sauvegarde); else appliquer(R.depart); }   // garde-fou : un champ abîmé ne reste jamais à l'écran
         dessiner(taille.w, taille.h, null, taille.k);
-        if (t - garde > 20 && !prechauffe && !geste) { garde = t; sauvegarde = S.etat(); }
+        if (!garde) garde = t;   // relire tout le bassin arrête la carte un instant : jamais à l'ouverture, puis une fois par minute
+        if (t - garde > 60 && !prechauffe && !geste) { garde = t; sauvegarde = S.etat(); }
         if (ctx.son.ambiance) ctx.son.ambiance('eau', enPause ? 0 : 0.25);
       },
       pause(o) { enPause = !!o; }, enPause: () => enPause,
@@ -206,7 +211,7 @@
       legende: () => (R.vue === 'coupe' ? 'Coupe du calcul en trois dimensions : bleu frais, or brûlant' : ''),
       etat: () => ({ v: 1, banc: 'casserole', R: Object.assign({}, R), cam: { azimut: cam.azimut, elev: cam.elev, zoom }, glace: S.glace, sim: S.etat() }),
       restaurer(e) { if (!e) return; if (e.R) Object.assign(R, e.R); if (e.cam) { cam.azimut = e.cam.azimut; cam.elev = e.cam.elev; zoom = e.cam.zoom; but = null; } S.glace = e.glace || null; prechauffe = 0; if (e.sim) S.restaurer(e.sim); nappeA = -1; ctx.emettre('neuf'); ctx.emettre('reglages'); },
-      actif(o) { dort = !o; if (dort) { sauvegarde = S && C && !C.perdu ? S.etat() : sauvegarde; } },
+      actif(o) { dort = !o; },   // pas de relecture en partant : elle retardait le monde suivant
       async photo(l) {
         const w0 = taille.w, h0 = taille.h, w = Math.min(l || 2048, C.caps.maxTexture), h = Math.round(w * h0 / w0), c0 = document.createElement('canvas'); c0.width = w; c0.height = h;
         tampons(w, h); const s = C.cible(w, h, { format: 'rgba8' }); dessiner(w, h, s, taille.k * w / w0, true); pose = ''; const d = C.lire(s), im = new ImageData(w, h); for (let y = 0; y < h; y++) im.data.set(d.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
@@ -217,5 +222,5 @@
     };
     return inst;
   }
-  IL.bancs.casserole = { id: 'casserole', nom: 'La casserole', phrase: 'Déplace la chaleur sous le verre : l’eau se met à tourner.', creer };
+  IL.bancs.casserole = { id: 'casserole', nom: 'La casserole', phrase: 'Déplace la chaleur sous le verre : l’eau se met à tourner.', creer, contexte: { depth: false }, programmes: aPreparer };
 })(window.IL);

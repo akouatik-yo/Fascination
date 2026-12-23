@@ -40,5 +40,14 @@ plus haut qu'Oahu au même âge : non borné.
 dt = temps vrai (IL.noyau.ecoule, 0,5 s au plus) ; calculs à pas fixe rattrapés par plusieurs pas plafonnés ; le voyage
 suit la brique voyage (juste dès 2 images par seconde). Un toucher est daté par l'événement (650 ms au plus).
 
+## Ouvrir sans geler (23/12)
+- Cause des gels de la tablette : à peu près moitié calcul (archipel : 310 pas de plaque, 2 s ici, 5 s là-bas ; L'île : le mont sous-marin),
+  moitié compilation attendue (35 programmes pour L'île et Temps, 28 pour la casserole). La WebView n'a pas `KHR_parallel_shader_compile`.
+- `N.travail(metier, donnees)` : travailleur bâti du texte des modules de calcul (`IL.module`, `IL.metiers`). Sans réponse : le banc calcule lui-même.
+- Banc : `programmes(niveau)`, `contexte`, `donnees()` (facultatifs) décrivent ce qui se prépare avant `creer`. La toile préparée est `hote.toilePrete`.
+- Coquille : `demander(id)` (onglets) garde le monde présent vivant jusqu'à ce que l'autre soit prêt, puis fondu ; `ouvrir(id)` ouvre tout de suite.
+  Au repos, les autres mondes se préparent un programme à la fois.
+- Un juge de qualité par monde ; ni l'ouverture ni la compilation ne sont jugées. « Normal » : 1,3 million de pixels au plus pour le paysage.
+
 ## Reste à faire
 Essai sur tablette, son à l'oreille.

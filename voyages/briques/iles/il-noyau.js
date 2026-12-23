@@ -2,12 +2,44 @@
    La globale IL, le codage des états, le hasard et le bruit reproductibles, le champ de terrain commun,
    les matrices et la caméra en orbite (avec ses gestes), la toile, le `ctx` des bancs, le panneau de réglages
    et IL.seul (un banc seul dans sa page). */
-(function (g) {
+(function (usine) { const g = typeof window !== 'undefined' ? window : globalThis; usine(g); g.IL.modules.unshift(['noyau', usine]); })(function (g) {
   'use strict';
   const IL = (g.IL = g.IL || {});
   IL.bancs = IL.bancs || {};
   IL.partage = IL.partage || {};
   const N = (IL.noyau = IL.noyau || {});
+  /* un module de calcul sans page : exécuté ici, et son texte gardé pour le travailleur */
+  IL.modules = IL.modules || [];
+  IL.module = (nom, f) => { IL.modules.push([nom, f]); f(IL); };
+
+  /* ── le travailleur : les longs calculs d'ouverture, hors du fil de l'image. N.travail(metier, donnees) → Promise(résultat ou null).
+     Au moindre doute (pas de travailleur, erreur, silence), null : le banc calcule alors lui-même, comme autrefois. ── */
+  IL.metiers = IL.metiers || {};
+  let ouvrier = null, numero = 0; const attentes = new Map();
+  N.travail = function (metier, donnees) {
+    return new Promise((ok) => {
+      const n = ++numero, finir = (r) => { if (attentes.delete(n)) { clearTimeout(garde); ok(r); } }, garde = setTimeout(() => finir(null), 45000);
+      attentes.set(n, finir);
+      try {
+        if (!ouvrier) {
+          const [tete, ...suite] = IL.modules, txt = 'self.window = undefined;\n(' + tete[1] + ')(self);\nIL.modules = [];\n' + suite.map(([nom, f]) => 'IL.module(' + JSON.stringify(nom) + ', ' + f + ');').join('\n') +
+            '\nIL.noyau.coder = (t) => t;\nonmessage = (e) => { let r = null; try { r = IL.metiers[e.data.metier](e.data.donnees); } catch (x) { console.warn(x); } const t = new Set(), voir = (o) => { if (!o || typeof o !== "object") return; if (ArrayBuffer.isView(o)) { t.add(o.buffer); return; } for (const k in o) voir(o[k]); }; Promise.resolve(r).then((r) => { voir(r); postMessage({ n: e.data.n, r }, [...t]); }, () => postMessage({ n: e.data.n, r: null })); };';
+          ouvrier = new Worker(URL.createObjectURL(new Blob([txt], { type: 'text/javascript' })));
+          ouvrier.onmessage = (e) => { const f = attentes.get(e.data.n); if (f) f(e.data.r); };
+          ouvrier.onerror = (e) => { console.warn('travailleur : ' + (e.message || 'arrêté')); for (const f of [...attentes.values()]) f(null); };
+        }
+        ouvrier.postMessage({ n, metier, donnees });
+      } catch (e) { console.warn(e); finir(null); }
+    });
+  };
+  /* des programmes compilés au premier emploi ; ceux préparés d'avance (VGL.preparer) sont là tout de suite */
+  N.paresseux = function (C, sources) {
+    const P = {}, faits = {};
+    for (const k in sources) Object.defineProperty(P, k, { enumerable: true, get: () => (k in faits ? faits[k] : (faits[k] = C.programme(...sources[k]))) });
+    return P;
+  };
+  /* les programmes de la brique `tirage`, relevés sans rien compiler */
+  N.tirages = function () { const l = []; g.TIRAGE.creer({ gl: {}, programme: (...a) => { l.push(a); return null; }, texture: () => null, liberer() {} }, {}); return l; };
 
   /* ── états : tableaux typés ↔ JSON ── */
   const TYPES = { f32: Float32Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array };
@@ -19,6 +51,7 @@
     return { t, n: ta.length, b64: btoa(s) };
   };
   N.decoder = function (c) {
+    if (ArrayBuffer.isView(c)) return c;   // venu du travailleur
     const s = atob(c.b64), o = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i);
     const T = TYPES[c.t] || Uint8Array, v = new T(o.buffer);
@@ -92,14 +125,15 @@
   };
   N.toile = function (hote, o) {
     o = o || {};
-    const canvas = document.createElement('canvas');
+    const canvas = hote.toilePrete || document.createElement('canvas');   // déjà là, ses programmes compilés d'avance
+    hote.toilePrete = null;
     canvas.className = 'il-toile';
     hote.appendChild(canvas);
     return {
       canvas,
       /* taille en px CSS → définition du canvas, avec un budget de pixels ; k = pixels de canvas par px CSS */
       tailler(l, h, dpr, echelle) {
-        const budget = (o.budget || 2.4e6) * (echelle || 1) * (echelle || 1);
+        const budget = ((typeof o.budget === 'function' ? o.budget() : o.budget) || 2.4e6) * (echelle || 1) * (echelle || 1);
         let k = Math.min(dpr || 1, o.dprMax || 2) * (echelle || 1);
         if (l * h * k * k > budget) k = Math.sqrt(budget / (l * h));
         const w = Math.max(2, Math.round(l * k)), ht = Math.max(2, Math.round(h * k));
@@ -353,4 +387,4 @@
     g.__il = { instance: inst, ctx };
     return g.__il;
   };
-})(typeof window !== 'undefined' ? window : globalThis);
+});

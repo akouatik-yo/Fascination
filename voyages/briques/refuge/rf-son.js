@@ -40,7 +40,7 @@
   function demarrer(o) {
     o = o || {};
     if (S.ctx && !o.contexte) return S.ctx;
-    const C = o.contexte || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const C = o.contexte || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.1 });
     S.ctx = C; S.amb = null; S.salle = null; S.hors = !!o.contexte;
     const g = (v) => { const n = C.createGain(); n.gain.value = v; return n; };
     S.maitre = g(S.vol);

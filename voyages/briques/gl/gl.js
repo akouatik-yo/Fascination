@@ -92,6 +92,88 @@ float luminance(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
   };
   Instances.prototype.liberer = function () { const gl = this.gl; gl.deleteBuffer(this.buf); gl.deleteVertexArray(this.vao); };
 
+  /* ══ compilation sans attente (ajout du 23/12) ══
+     VGL.preparer(gl, [[vs | null, fs, nom, attributs], …], { urgent, calme() }) → { promesse, presser(), fini }
+     Les programmes sont compilés d'avance, par petits lots, sans jamais demander leur état avant la fin : par
+     KHR_parallel_shader_compile s'il existe, sinon par une clôture (fenceSync) posée derrière chaque lot, qui dit sans bloquer
+     quand la carte y est passée. C.programme() trouve ensuite le programme tout prêt. Qui n'appelle pas preparer() ne voit
+     aucune différence. Pressé : un lot après l'autre ; au repos : un programme à la fois, espacé, quand calme() le permet. */
+  const TABLES = new WeakMap();
+  const cleDe = (vs, fs, at) => (vs || VS_PLEIN) + '\u0001' + fs + '\u0001' + (at ? at.join() : '');
+  const FINI = 0x91B1, DELAI = 15000;
+  function tableDe(gl) {
+    let T = TABLES.get(gl); if (T) return T;
+    TABLES.set(gl, (T = { m: new Map(), khr: gl.getExtension('KHR_parallel_shader_compile'), formats: new Set(), forces: [] }));
+    if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', () => { T.m.clear(); T.formats.clear(); });
+    return T;
+  }
+  function lancer(gl, E) {
+    const s = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    E.v = s(gl.VERTEX_SHADER, E.vs || VS_PLEIN); E.f = s(gl.FRAGMENT_SHADER, E.fs);
+    E.p = gl.createProgram(); gl.attachShader(E.p, E.v); gl.attachShader(E.p, E.f);
+    if (E.at) E.at.forEach((a, i) => gl.bindAttribLocation(E.p, i, a));
+    gl.linkProgram(E.p); E.etat = 1; E.t0 = performance.now();
+  }
+  /* la carte a fini : une seule question, puis la table des uniformes ; un échec rend la main au chemin ordinaire, qui l'écrit dans la console */
+  function conclure(gl, T, E, nomC) {
+    const p = E.p; E.etat = 2; gl.deleteShader(E.v); gl.deleteShader(E.f);
+    if (gl.isContextLost()) return null;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { gl.deleteProgram(p); T.m.delete(E.cle); return undefined; }
+    E.P = decrire(gl, p, E.nom); E.P.commun = true; return E.P;
+  }
+  function decrire(gl, p, nom) {
+    const u = {}, types = {}, tailles = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+    for (let i = 0; i < n; i++) { const inf = gl.getActiveUniform(p, i), nm = inf.name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, inf.name); types[nm] = inf.type; tailles[nm] = inf.size; }
+    return { p, u, types, tailles, nom, _type: 'programme' };
+  }
+  function trouver(gl, vs, fs, nom, at) {
+    const T = TABLES.get(gl), E = T && T.m.get(cleDe(vs, fs, at)); if (!E) return undefined;
+    if (E.etat === 2) return E.P;
+    T.forces.push(nom); if (!E.etat) lancer(gl, E);   // demandé avant l'heure : attendu ici, comme autrefois
+    return conclure(gl, T, E);
+  }
+  const travaux = []; let bat = false, vol = null, derniere = 0, duree = 0;
+  function battre() {
+    if (bat) return; bat = true; let passe = false;
+    const tour = () => { if (passe) return; passe = true; bat = false; try { avancer(); } catch (e) { console.warn(e); } if (travaux.length) battre(); };
+    requestAnimationFrame(tour); setTimeout(tour, 60);
+  }
+  function avancer() {
+    const t = performance.now();
+    if (vol) {   // un lot en route
+      const { gl, T, lot, clot, t0 } = vol, perdu = gl.isContextLost();
+      const ok = perdu || t - t0 > DELAI || (T.khr ? lot.every((E) => E.etat !== 1 || gl.getProgramParameter(E.p, FINI)) : !clot || gl.getSyncParameter(clot, gl.SYNC_STATUS) === gl.SIGNALED);
+      if (!ok) return;
+      if (clot && !perdu) gl.deleteSync(clot);
+      for (const E of lot) if (E.etat === 1) conclure(gl, T, E);
+      vol = null; derniere = t; duree = t - t0;
+    }
+    while (travaux.length && !travaux.some((w) => w.liste.length)) for (const w of travaux.splice(0)) w.finir();
+    for (let i = travaux.length - 1; i >= 0; i--) if (!travaux[i].liste.length || travaux[i].gl.isContextLost()) travaux.splice(i, 1)[0].finir();
+    const w = travaux.find((x) => x.urgent) || travaux[0]; if (!w) return;
+    if (!w.urgent && (t - derniere < Math.max(350, 4 * duree) || (w.calme && !w.calme()))) return;
+    const gl = w.gl, T = w.T, lot = []; let n = 0; const max = w.urgent ? w.lot : 1;
+    while (w.liste.length) { const E = w.liste[0]; if (E.etat) { w.liste.shift(); continue; } const k = E.fs.length + (E.vs ? E.vs.length : 0); if (lot.length && n + k > max) break; w.liste.shift(); lancer(gl, E); lot.push(E); n += k; }
+    if (!lot.length) return;
+    const clot = T.khr ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    vol = { gl, T, lot, clot, t0: t };
+  }
+  function preparer(gl, liste, o) {
+    o = o || {}; const T = tableDe(gl), L = [];
+    for (const [vs, fs, nom, at] of liste) { const cle = cleDe(vs, fs, at); let E = T.m.get(cle); if (!E) T.m.set(cle, (E = { vs, fs, nom, at, cle, etat: 0, P: null })); if (E.etat < 2) L.push(E); }
+    const w = { gl, T, liste: L, urgent: !!o.urgent, calme: o.calme, lot: o.lot || 9000, fini: false, presser() { w.urgent = true; battre(); } };
+    w.promesse = new Promise((ok) => { w.finir = () => { w.fini = true; ok(w); }; });
+    travaux.push(w); battre(); return w;
+  }
+  /* promesse tenue quand la carte a vraiment fini ce qui lui a été demandé (ou après `delai` ms) */
+  function apres(gl, delai) {
+    return new Promise((ok) => {
+      const s = gl.isContextLost() ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); if (s) gl.flush();
+      const f = () => { if (!s || gl.isContextLost() || performance.now() - t0 > (delai || 1500) || gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED) { if (s) gl.deleteSync(s); ok(); } else setTimeout(f, 12); };
+      setTimeout(f, 12);
+    });
+  }
+
   /* ── le contexte ── */
   function creer(canvas, opts) {
     opts = opts || {};
@@ -132,6 +214,7 @@ float luminance(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
     }
     function programme(vs, fs, nom, attributs) {
       nom = nom || 'programme';
+      const deja = trouver(gl, vs, fs, nom, attributs); if (deja !== undefined) return deja;   // préparé d'avance
       const v = nuanceur(gl.VERTEX_SHADER, vs || VS_PLEIN, nom + ' (sommets)'), f = nuanceur(gl.FRAGMENT_SHADER, fs, nom + ' (pixels)');
       if (!v || !f) return null;
       const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f);
@@ -214,7 +297,9 @@ float luminance(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
           gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
           gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
         }
-        const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        /* contexte préparé d'avance : un format déjà accepté n'est pas redemandé (chaque question fait attendre la carte) */
+        const TF = TABLES.get(gl), cf = nomF + (o.profondeur ? '+p' : ''), st = TF && TF.formats.has(cf) ? gl.FRAMEBUFFER_COMPLETE : gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        if (TF && st === gl.FRAMEBUFFER_COMPLETE) TF.formats.add(cf);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         ressources.delete(tx);
         if (st === gl.FRAMEBUFFER_COMPLETE || gl.isContextLost()) return suivre({ t: tx.t, f, rb, w, h, format: nomF, _type: 'cible' });
@@ -321,7 +406,7 @@ float luminance(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
     function liberer(x) {
       if (!x) return;
       if (x._type === 'double') { liberer(x.lire); liberer(x.ecrire); ressources.delete(x); return; }
-      if (x._type === 'programme') gl.deleteProgram(x.p);
+      if (x._type === 'programme' && !x.commun) gl.deleteProgram(x.p);
       if (x._type === 'texture' || x._type === 'cible') gl.deleteTexture(x.t);
       if (x._type === 'cible') { gl.deleteFramebuffer(x.f); if (x.rb) gl.deleteRenderbuffer(x.rb); }
       if (x instanceof Instances) x.liberer();
@@ -371,5 +456,5 @@ float luminance(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
     };
   }
 
-  window.VGL = { creer, boucle, Instances, VS_PLEIN, GLSL, FORMATS };
+  window.VGL = { creer, preparer, apres, enTravail: () => !!vol || travaux.some((w) => w.urgent), boucle, Instances, VS_PLEIN, GLSL, FORMATS };
 })();

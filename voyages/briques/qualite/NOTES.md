@@ -33,3 +33,5 @@ QUALITE.LIBELLES   // { eco: 'Éco', normal: 'Normal', beau: 'Beau', auto: 'Auto
 
 ## Qui l'adoptera
 D'abord Mycélium, laboratoire, sable, lave, feu (garder leurs niveaux, ne changer que le juge : risque moyen sur l'aspect de lave et feu, avant/après) ; tous les modules à venir (murmurations, livre des biotopes, bassin…). Le réglage commun « Qualité : Éco · Auto · Beau » de la brique `ecrin` s'appuiera dessus.
+
+Option `prudence: true` (23/12) : une montée reperdue en moins de 40 s double l'attente avant la suivante (au lieu d'osciller). Sans l'option, rien ne change.

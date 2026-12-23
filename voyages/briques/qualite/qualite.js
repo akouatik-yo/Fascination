@@ -73,11 +73,14 @@
       S.derniere = { med, lent, n: s.length };
       if (med > seuils.med || lent > seuils.lent) {
         S.rapides = 0;
-        if (S.index > 0 && S.echelle >= 1) { S.index--; S.bloque = S.t + attenteMontee; annoncer('lent'); }
-        else if (S.echelle > echelleMin + 1e-3) { S.echelle = Math.max(echelleMin, S.echelle * pasEchelle); S.bloque = S.t + attenteMontee; annoncer('lent'); }
+        /* option `prudence` : une montée aussitôt reperdue espace les suivantes (25, 50, 100… s) au lieu d'osciller */
+        if (o.prudence && S.derniereMontee != null && S.t - S.derniereMontee < 40) { S.echecs = Math.min(5, (S.echecs || 0) + 1); S.derniereMontee = null; }
+        const attente = attenteMontee * (o.prudence ? Math.pow(2, S.echecs || 0) : 1);
+        if (S.index > 0 && S.echelle >= 1) { S.index--; S.bloque = S.t + attente; annoncer('lent'); }
+        else if (S.echelle > echelleMin + 1e-3) { S.echelle = Math.max(echelleMin, S.echelle * pasEchelle); S.bloque = S.t + attente; annoncer('lent'); }
       } else if (med < seuils.medHaut && lent < seuils.lentHaut && S.t > S.bloque) {
         if (++S.rapides >= confirmations) {
-          S.rapides = 0;
+          S.rapides = 0; S.derniereMontee = S.t;
           if (S.echelle < 1) { S.echelle = Math.min(1, S.echelle / pasEchelle); if (S.echelle > 0.96) S.echelle = 1; annoncer('rapide'); }
           else if (S.index < niveaux.length - 1) { S.index++; annoncer('rapide'); }
         }

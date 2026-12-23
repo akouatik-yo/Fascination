@@ -36,3 +36,7 @@
 - Ne sont pas faits : crochets sur mesure par module (les étapes génériques suffisent), vraie déformation par lentille (filtre CSS : flou, teinte, échelle, masque).
 - Aquarêve : « enregistrer une copie autonome de l'atelier » n'a plus sa source dans l'application (aq-sources.js non copié, voulu).
 - Le micro des modules est demandé à Android au premier besoin (permission RECORD_AUDIO) ; l'API Wake Lock des modules est refusée en file:// (l'application garde l'écran allumé par elle-même).
+
+## Voisins lus, pas décodés (23/12)
+Sur tablette, chaque plaque voisine préparée au repos bloquait la page 300 à 600 ms, toutes les 1,3 s après une arrivée. Elles sont maintenant seulement
+lues du disque ; le décodage se fait à l'arrivée, derrière le voile.

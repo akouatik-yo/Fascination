@@ -37,7 +37,7 @@ class SonNappe {
     if (this.enabled) return;
     try {
       const g = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new g();
+      this.ctx = new g({ latencyHint: 0.1 });
     } catch {
       return;
     }

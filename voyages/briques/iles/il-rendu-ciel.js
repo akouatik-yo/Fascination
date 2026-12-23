@@ -118,9 +118,10 @@ void main(){ vec3 d = visee(); vec3 L = uSoleil, c = vec3(0.); float A = 0.;
 in vec2 vUv; out vec4 o; uniform sampler2D uClair, uNues; uniform float uMax; uniform vec2 uPanoT;
 void main(){ float v = max(0., (vUv.y - .5 * uPanoT.y) / (1. - uPanoT.y)), y = sin(v * v * 1.5707963); vec3 c = texture(uClair, vUv).rgb; vec4 n = textureLod(uNues, vUv, 1.); vec3 s = n.rgb * n.rgb * uMax; float f = exp(-1300. / max(y, .004) / 34000.); s = mix(c * n.a, s, f); o = vec4(c * (1. - n.a) + s, 1. - n.a); }`;
 
+  R.sourcesCiel = function () { const G = R.G, S = (f, n) => [null, G.tete + G.base + f, n]; return { bruit: S(FS_BRUIT, 'bruit'), b3: S(FS_B3, 'bruit 3D'), clair: S(FS_CLAIR, 'ciel nu'), nues: S(FS_NUES, 'nuages'), pano: S(FS_PANO, 'panorama') }; };
   R.tables = function (C) {
     const gl = C.gl, G = R.G, o = {};
-    const P = C.programme(null, G.tete + G.base + FS_BRUIT, 'bruit'), P3 = C.programme(null, G.tete + G.base + FS_B3, 'bruit 3D');
+    const src = R.sourcesCiel(), P = C.programme(...src.bruit), P3 = C.programme(...src.b3);
     const plan = (quoi, n) => { const c = C.cible(n, n, { format: 'rgba8', repete: true, mip: true }); C.passe(P, c, { uQuoi: quoi }); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.generateMipmap(gl.TEXTURE_2D); return c; };
     o.bruit = plan(0, 1024); o.cimes = plan(1, 1024);
     const n = 64, t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 5, gl.RGBA8, n, n, n);
@@ -132,7 +133,7 @@ void main(){ float v = max(0., (vUv.y - .5 * uPanoT.y) / (1. - uPanoT.y)), y = s
     return o;
   };
   R.ciel = function (C, tables) {
-    const gl = C.gl, G = R.G, pro = (f, n) => C.programme(null, G.tete + G.base + f, n), P = { clair: pro(FS_CLAIR, 'ciel nu'), nues: pro(FS_NUES, 'nuages'), pano: pro(FS_PANO, 'panorama') };
+    const gl = C.gl, src = R.sourcesCiel(), P = { clair: C.programme(...src.clair), nues: C.programme(...src.nues), pano: C.programme(...src.pano) };
     let W = 0, jeu = null, autre = null, file = null, attente = null; const w = 1024, h = 320, PETIT = 1024;
     const fait = (N) => { const f = { format: 'rgba16f', mip: true }, j = { N, nues: C.cible(N, N * h / w, { format: 'rgba8', mip: true }), clair: C.cible(w, h, { format: 'rgba16f' }), pano: C.cible(w, h, f), max: 24 }; for (const c of [j.nues, j.clair, j.pano]) { gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); } return j; };
     const jeter = (j) => { if (j) for (const k of ['nues', 'clair', 'pano']) C.liberer(j[k]); };

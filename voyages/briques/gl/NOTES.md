@@ -39,3 +39,13 @@ VGL.GLSL.hash | bruit | rampe | couleur                 // morceaux de GLSL comm
 
 ## Qui l'adoptera
 Les modules à venir en WebGL (lucioles, kaléidoscope, cristaux, bulles, murmurations, bassin à vagues, blob…) ; puis, à leur rythme, les modules sans garde de contexte (sable, résonance, aquarêve, cultures, laboratoire, ferrofluide, fourmilière). Les briques `tirage`, `ondes`, `goutte`, `ciel` en dépendent déjà.
+
+## Compilation sans attente (23/12, ajout)
+```js
+const w = VGL.preparer(gl, [[vs | null, fs, nom, attributs], …], { urgent, calme: () => bool, lot });   // { promesse, presser(), fini }
+await w.promesse;            // puis C.programme(vs, fs, nom, attributs), mêmes textes : trouvé tout prêt
+await VGL.apres(gl, 1500);   // la carte a fini ce qui lui a été demandé (sans bloquer)
+VGL.enTravail()              // une compilation est en cours : ne pas juger la cadence
+```
+Sans `KHR_parallel_shader_compile` (cas de la WebView de la tablette), une clôture `fenceSync` dit quand le lot est passé. Un programme préparé est
+gardé par le contexte (`C.liberer` ne le détruit pas) et resservi à chaque nouvelle demande. Un module qui n'appelle pas `preparer` ne change pas.

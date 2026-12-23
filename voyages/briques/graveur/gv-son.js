@@ -12,7 +12,7 @@
         if (c) { if (c.state === 'suspended' && !muet) c.resume(); return true; }
         const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return false;
         try {
-          c = new AC();
+          c = new AC({ latencyHint: 0.06 });
           let dest = c.destination;
           if (globalThis.SORTIE_AUDIO) dest = SORTIE_AUDIO.creer(c, { reglages: { ajustement: -0.85 } }).entree;
           sortie = c.createGain(); sortie.gain.value = muet ? 0 : 0.8; sortie.connect(dest);

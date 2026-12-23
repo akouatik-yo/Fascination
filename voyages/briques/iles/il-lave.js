@@ -8,7 +8,7 @@
    - sous la température de figeage, la case devient roche (champ.roche) : les coulées suivantes la contournent ;
    - bilan : injecté = mobile + figé (+ sorti), à la précision des nombres près.
    Le temps simulé est accéléré par le banc, qui l'annonce. */
-(function (IL) {
+(typeof window !== 'undefined' ? window.IL : globalThis.IL).module('lave', function (IL) {
   'use strict';
   const L = (IL.lave = IL.lave || {});
   const RHO = 2600, G = 9.81, CP = 1150, SIG = 5.67e-8;
@@ -136,4 +136,4 @@
     e.restaurer = function (s) { const N = IL.noyau; e.t = s.t; Object.assign(e.p, s.p); e.sources = s.sources; Object.assign(e.bilan, s.bilan); for (const k of ['T', 'peau', 'reste', 'ouvert', 'vx', 'vz']) if (s[k]) e[k].set(N.decoder(s[k])); e.reprendre(); };
     return e;
   };
-})(typeof window !== 'undefined' ? window.IL : globalThis.IL);
+});

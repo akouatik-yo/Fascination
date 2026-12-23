@@ -92,6 +92,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
     { id: 'jeune', nom: 'La Terre jeune', phrase: 'Plus chaude, plus vive : tout s’agite, à sa lente façon.', loi: { Ra: 1.6e7, Q: 16, litho: 3, astheno: 0.1, bas: 3 }, neuf: 0.6, vue: { ouverture: 58, azimut: 0.40, elev: 0.20, zoom: 1 } },
   ];
 
+  const sources = () => [['marbre', [null, MARBRE, 'terre marbre']], ['terre', [null, TERRE, 'terre']], ['fxaa', [null, IL.vueB.FXAA, 'fxaa']]];
   function creer(hote, ctx) {
     const toile = N.toile(hote, { budget: 2.2e6 }), canvas = toile.canvas;
     const M = IL.manteau.creer(ctx.qualite.niveau === 'eco' ? { nt: 512, nr: 65 } : { nt: 1024, nr: 81 });
@@ -112,7 +113,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
       C = window.VGL.creer(canvas, { alpha: false, antialias: false, depth: false, nom: 'terre', restaure() { etages = null; construire(); } }); if (!C) throw new Error('WebGL 2 absent'); construire();
     }
     function construire() {
-      gl = C.gl; P = { marbre: C.programme(null, MARBRE, 'terre marbre'), terre: C.programme(null, TERRE, 'terre'), fxaa: C.programme(null, IL.vueB.FXAA, 'fxaa') };
+      gl = C.gl; P = {}; for (const [k, l] of sources()) P[k] = C.programme(...l);
       T = window.TIRAGE.creer(C, { niveaux: 7 });
       const o = { format: 'rgba16f', donnees: paquet }; const rep = (t) => { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); return t; };
       const ind = new Float32Array(512 * 4); for (let i = 0; i < 512; i++) { const x = i / 511; ind[i * 4] = M.indice[Math.round(x * 2048)] / (M.nr - 1) - x; }
@@ -207,5 +208,5 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
     };
     return inst;
   }
-  IL.bancs.terre = { id: 'terre', nom: 'La Terre ouverte', phrase: 'Sous nos pieds, la roche solide flue, des millions d’années durant.', creer };
+  IL.bancs.terre = { id: 'terre', nom: 'La Terre ouverte', phrase: 'Sous nos pieds, la roche solide flue, des millions d’années durant.', creer, contexte: { depth: false }, programmes: () => [...sources().map((x) => x[1]), ...N.tirages()] };
 })(window.IL);

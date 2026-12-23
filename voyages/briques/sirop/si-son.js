@@ -17,7 +17,7 @@
     function ouvrir() {
       if (ctx) return ctx;
       const C = window.AudioContext || window.webkitAudioContext;
-      ctx = opt.contexte || (C ? new C() : null);
+      ctx = opt.contexte || (C ? new C({ latencyHint: 0.08 }) : null);
       if (!ctx) return null;
       sortie = ctx.createGain(); sortie.gain.value = .7;
       sortie.connect(window.SORTIE_AUDIO ? window.SORTIE_AUDIO.creer(ctx, { reglages: { ajustement: -.85 } }).entree : ctx.destination);

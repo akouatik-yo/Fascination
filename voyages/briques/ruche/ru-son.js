@@ -8,7 +8,7 @@
   const S = { ctx: null, maitre: null, sortie: null, on: true, bourdon: null, pluie: null, vent: null, bruit: null, silence: false, dernierClic: 0 };
   function creer() {
     if (S.ctx) return true; const AC = g.AudioContext || g.webkitAudioContext; if (!AC) return false;
-    try { S.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { S.ctx = null; return false; }
+    try { S.ctx = new AC({ latencyHint: 0.12 }); } catch (e) { S.ctx = null; return false; }
     const c = S.ctx; S.maitre = c.createGain(); S.maitre.gain.value = 0.0;
     if (g.SORTIE_AUDIO) { S.sortie = g.SORTIE_AUDIO.creer(c, { destination: c.destination, reglages: { salle: 'plein-air', espace: 10, compresseur: 28, largeur: 110 } }); S.maitre.connect(S.sortie.entree); } else S.maitre.connect(c.destination);
     const sr = c.sampleRate | 0, b = c.createBuffer(1, sr * 2, sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; S.bruit = b;

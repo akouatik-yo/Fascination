@@ -17,7 +17,18 @@
     { id: 'engloutis', vignette: 'images/arch-engloutis.webp', nom: 'Les monts noyés', phrase: 'Douze millions d’années et une source faible : les plus vieux ne sont plus que des récifs, sans sommet.', script: [[600, 332, 45, 0.4, 0.3]] }
   ];
 
+  /* écran couché : la même histoire, tournée pour occuper la largeur */
+  const couche = () => window.innerWidth > window.innerHeight, cleDe = (d) => d.id + (couche() ? ' couché' : ''), prets = {};
+  const scriptDe = (d) => d.script.map(([n, cap, v, q, va]) => [n, ...vit(cap + (couche() ? -36 : 0), v), q, va, v]);
+  /* une histoire de plusieurs millions d'années se calcule dans le travailleur ; le banc ne fait que la rouvrir */
+  async function conter(id) {
+    const d = DEPARTS.find((x) => x.id === id) || DEPARTS[0], cle = cleDe(d); if (prets[cle]) return;
+    const r = await N.travail('plaque', { script: scriptDe(d), graine: 7 });
+    if (r) { if (!IL.plaque.TABLES[7]) IL.plaque.TABLES[7] = r.tables; prets[cle] = r; }
+  }
+
   IL.bancs.archipel = {
+    programmes: () => IL.carte.programmes(), contexte: { antialias: false, alpha: false, preserveDrawingBuffer: false }, donnees: () => conter('chaine'),
     id: 'archipel', nom: 'L’archipel', phrase: 'Dessine le voyage d’une plaque, lis-le dans ses îles.',
     creer(hote, ctx) {
       let toile = N.toile(hote, { budget: 1.5e6, dprMax: 1.6 });
@@ -49,10 +60,8 @@
       }
       function monter(id) {
         const d = DEPARTS.find((x) => x.id === id) || DEPARTS[0];
-        depart = d.id; H = IL.plaque.histoire({ graine: 7, chaud: true }); m = H.modele; arret = null;
-        /* écran couché : la même histoire, tournée pour occuper la largeur */
-        const tourne = window.innerWidth > window.innerHeight ? -36 : 0;
-        for (const [n, cap, v, q, va] of d.script) { const [vx, vz] = vit(cap + tourne, v); H.consigne(vx, vz, q, va); if (v) H.vitesse = v; H.pas(n); }
+        depart = d.id; arret = null; const cle = cleDe(d), pret = prets[cle];
+        H = pret ? IL.plaque.rejouer(pret.etat) : IL.plaque.raconter(scriptDe(d)); m = H.modele;
         champ = null; sale = true; iles = []; quandIles = -1e9; choisi = null; if (troisD) troisD.cadrer();
       }
       /* le champ couvre la partie visible, avec une marge */
@@ -351,6 +360,8 @@
       function inverser() { H.file = []; H.consigne(-m.vx, -m.vz); arret = null; sale = true; ctx.emettre('action'); ctx.toast('La plaque repart en arrière.'); }
 
       monter('chaine');
+      let attendu = null;
+      function poserDepart(id) { attendu = null; monter(id); vue.libre = false; cadrer(); pause = false; ctx.emettre('neuf'); ctx.emettre('reglages'); }
 
       const api = {
         get modele() { return m; }, get histoire() { return H; }, get champ() { return champ; }, get relief() { return troisD; }, vue,
@@ -363,12 +374,12 @@
         },
         image(t, dt) {
           if (!vivant) return;
-          T = t;
+          T = t; let calcule = false;
           if (!pause) {
             reste = Math.min(reste + dt * rythme / IL.plaque.DT, 6);   // à pas fixe : on rattrape, plafonné
-            if (reste >= 1) { const n = Math.floor(reste); reste -= n; H.pas(n); sale = true; }
+            if (reste >= 1) { const n = Math.floor(reste); reste -= n; H.pas(n); sale = true; calcule = true; }
           }
-          if (sale || !champ) extraire();
+          if ((sale && !calcule) || !champ) extraire();   // le calcul et la relecture du relief : jamais dans la même image
           g2.setTransform(dpr, 0, 0, dpr, 0, 0);
           /* au repos, l'image seule : étiquettes et frise s'effacent avec l'interface */
           const veut = survol ? survol.noms : ctx.repos && ctx.repos() ? 0 : 1;
@@ -426,7 +437,11 @@
           sale = true;
         },
         prereglages: () => DEPARTS.map((d) => ({ id: d.id, nom: d.nom, phrase: d.phrase, vignette: d.vignette })),
-        appliquer(id) { monter(id); vue.libre = false; cadrer(); pause = false; ctx.emettre('neuf'); ctx.emettre('reglages'); },
+        appliquer(id) {
+          const d = DEPARTS.find((x) => x.id === id) || DEPARTS[0];
+          if (prets[cleDe(d)] || IL.synchrone) { poserDepart(id); return; }
+          ctx.toast('La plaque refait tout son voyage…'); attendu = id; conter(id).then(() => { if (attendu === id) poserDepart(id); });
+        },
         outils: () => (relief ? [
           { id: 'relief', nom: 'Retour à la carte', icone: svg('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>'), actif: true }
         ] : [

@@ -16,7 +16,7 @@
     function preparer() {
       const C = window.AudioContext || window.webkitAudioContext;
       if (!C) return false;
-      ac = new C();
+      ac = new C({ latencyHint: 0.08 });
       let dest = ac.destination;
       if (window.SORTIE_AUDIO) {
         const s = window.SORTIE_AUDIO.creer(ac, { reglages: { espace: 34, salle: 'sous-la-mer', ajustement: -0.85 } });

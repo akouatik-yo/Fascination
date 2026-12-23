@@ -14,7 +14,7 @@
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    ctx = new AC();
+    ctx = new AC({ latencyHint: 0.1 });
     const S = window.SORTIE_AUDIO;
     maitre = ctx.createGain(); maitre.gain.value = muet ? 0 : 1;
     maitre.connect(S ? S.creer(ctx, {}).entree : ctx.destination);

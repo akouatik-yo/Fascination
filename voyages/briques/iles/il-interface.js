@@ -48,10 +48,15 @@
     o = o || {};
     document.body.classList.add('il-page');
     const scene = el('div', 'il-scene'); document.body.appendChild(scene);
+    /* en attendant les programmes : la même scène, photographiée une fois (l'ouverture de « L'île »), puis fondue dans la vivante */
+    let affiche = null;
+    if (!o.banc || o.banc === 'ile') { affiche = el('img', 'il-affiche', null, { alt: '' }); affiche.src = window.innerWidth > window.innerHeight ? 'images/il-affiche-large.webp' : 'images/il-affiche-haut.webp'; scene.appendChild(affiche); }
     const bancs = {};
     for (const id of TOUS) bancs[id] = IL.bancs[id] || bouchon(id, 'Ce monde n’est pas encore là.');
     const vivants = {};
-    let courant = null, E = null, son = null, juge = null, barreSale = false, autoNiveau = 'normal', autoEchelle = 1;
+    let courant = null, E = null, son = null, barreSale = false;
+    const juges = {}, chantiers = {};   // un juge de qualité et une préparation par monde
+    let visee = null, toucheT = 0, quitter = null, calmeT = 0, frein = { attend: false, n: 0 };
     const qualites = [];
     const actuel = () => vivants[courant];
     let enVoyage = false, ordre = [];
@@ -60,9 +65,9 @@
 
     /* le toucher qui réveille l'interface ne doit rien actionner de ce qui était effacé sous le doigt */
     let pose = null, dormait = false, retenir = false;
-    window.addEventListener('pointerdown', (e) => { retenir = false; pose = e.target; dormait = !!(E && E.racine.classList.contains('repos')); }, true);
+    window.addEventListener('pointerdown', (e) => { toucheT = performance.now(); retenir = false; pose = e.target; dormait = !!(E && E.racine.classList.contains('repos')); }, true);
     window.addEventListener('click', (e) => { if (e.detail > 0 && (retenir || (dormait && pose && !e.target.contains(pose) && !pose.contains(e.target)))) { retenir = false; e.stopPropagation(); e.preventDefault(); } }, true);
-    window.addEventListener('pointermove', (e) => { if (e.clientX === 0 && e.clientY === 0) e.stopImmediatePropagation(); }, true);
+    window.addEventListener('pointermove', (e) => { if (e.buttons) toucheT = performance.now(); if (e.clientX === 0 && e.clientY === 0) e.stopImmediatePropagation(); }, true);
 
     const haut = el('div', 'il-haut'), legende = el('div', 'il-legende', '', { 'aria-live': 'off' });
     haut.appendChild(legende);
@@ -109,7 +114,7 @@
       const i = actuel().inst, boite = el('div', 'il-menu');
       const item = (icone, nom, fn) => bouton(boite, icone, nom, fn, nom, 'il-item');
       if (IL.spectacle) item(IC.voyage, 'Le grand voyage des îles', () => { E.fermerFeuille(); IL.spectacle.lancer(app); });
-      for (const id of ['benard', 'orgues']) if (IL.bancs[id]) item(IC[id], COURTS[id], () => { E.fermerFeuille(); ouvrir(id); });
+      for (const id of ['benard', 'orgues']) if (IL.bancs[id]) item(IC[id], COURTS[id], () => { E.fermerFeuille(); demander(id); });
       if (IL.fiches) item(IC.carnet, 'Ce que tu regardes', () => IL.fiches.ouvrir(app));
       item(IC.aide, 'Comment ça marche, crédits', () => E.feuille('Les Îles de la casserole', AIDE + CREDITS));
       if (IL.carnet) item(IC.carnet, 'Carnet : garder, rouvrir', () => { E.fermerFeuille(); IL.carnet.ouvrir(app); });
@@ -126,7 +131,7 @@
     }
 
     function creerBanc(id) {
-      const hote = el('div', 'il-hote'); scene.appendChild(hote);
+      const ch = chantiers[id], hote = ch ? ch.hote : el('div', 'il-hote'); delete chantiers[id]; hote.hidden = false; scene.appendChild(hote);
       const v = { hote, inst: null, pausePeinte: null };
       vivants[id] = v;
       const ctx = N.creerCtx({
@@ -134,9 +139,10 @@
         emettre(type) { if (type === 'reglages' || type === 'neuf') { if (courant === id) barreSale = true; } },
         repos: () => !!(E && E.racine.classList.contains('repos')),
         toast: (t) => E.toast(t, 3600), feuille: (t, n) => { retenir = true; return E.feuille(t, n); }, fermerFeuille: () => E.fermerFeuille(),
-        aller: (autre) => ouvrir(autre)
+        aller: (autre) => demander(autre)
       });
-      ctx.qualite.regler(niveau(), echelle());
+      if (window.QUALITE && !juges[id]) juges[id] = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-iles-' + id, cible: 30, seuils: { lentHaut: 0.028 }, attenteMontee: 25, prudence: true, surChange: () => appliquerQualite() });
+      ctx.qualite.regler(niveau(id), echelle(id)); ctx.qualite.id = id;
       qualites.push(ctx.qualite); v.qualite = ctx.qualite;
       try { v.inst = bancs[id].creer(hote, ctx); }
       catch (x) { console.error(x); hote.innerHTML = ''; v.inst = bouchon(id, 'Ce monde n’a pas pu s’ouvrir sur cet appareil.').creer(hote); }
@@ -145,7 +151,7 @@
     }
     /* au plus quatre mondes ouverts : sur une tablette, chaque monde tient sa part de la carte graphique */
     function menager() {
-      while (ordre.length > 4) {
+      while (ordre.length > ((navigator.deviceMemory || 4) >= 4 ? 5 : 4)) {
         const id = ordre.shift(), v = vivants[id];
         if (!v || id === courant) continue;
         try { gardes[id] = v.inst.etat(); v.inst.detruire(); } catch (x) { console.warn(x); }
@@ -154,53 +160,109 @@
       }
     }
     const tailler = () => { const a = actuel(); if (a) a.inst.taille(a.hote.clientWidth || window.innerWidth, a.hote.clientHeight || window.innerHeight, window.devicePixelRatio || 1); };
+    /* ── préparer un monde sans l'ouvrir : ses programmes (VGL.preparer) et ses longs calculs (le travailleur) ── */
+    const calme = () => !document.hidden && !visee && !quitter && performance.now() - toucheT > 1500;
+    function appreter(id, presse) {
+      if (!bancs[id] || vivants[id]) return Promise.resolve();
+      let c = chantiers[id];
+      if (!c) {
+        const def = bancs[id], hote = el('div', 'il-hote'), att = []; hote.hidden = true; scene.appendChild(hote);
+        c = chantiers[id] = { hote, fini: false, job: null };
+        try {
+          const l = def.programmes && window.VGL && window.VGL.preparer ? def.programmes(niveau(id)) : null;
+          if (l) {
+            const toile = document.createElement('canvas'); hote.appendChild(toile);
+            const gl = toile.getContext('webgl2', def.contexte || { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+            if (gl) { hote.toilePrete = toile; c.job = window.VGL.preparer(gl, l, { urgent: !!presse, calme, lot: courant ? 12000 : 24000 }); att.push(c.job.promesse); } else toile.remove();
+          }
+          if (def.donnees) att.push(def.donnees());
+        } catch (x) { console.warn(x); }
+        c.promesse = Promise.all(att).catch((x) => console.warn(x)).then(() => { c.fini = true; });
+      }
+      if (presse && c.job) c.job.presser();
+      return c.promesse;
+    }
+    /* un toucher sur un onglet : le monde présent reste vivant pendant que l'autre se prépare */
+    function demander(id) {
+      if (!bancs[id] || (id === courant && !visee)) return actuel();
+      visee = id; majOnglets();
+      if (vivants[id] || id === courant) return ouvrir(id);
+      const entrer = () => { if (visee === id) ouvrir(id); };
+      appreter(id, true).then(() => requestAnimationFrame(entrer));
+      return actuel();
+    }
     function ouvrir(id) {
+      visee = null;
       if (!bancs[id]) return actuel();
-      if (id === courant) return actuel();
+      if (id === courant) { majOnglets(); return actuel(); }
+      if (quitter) quitter();
       const avant = actuel();
-      if (avant) { avant.inst.actif(false); avant.hote.hidden = true; }
-      courant = id;
+      if (avant || affiche) {
+        if (avant) avant.inst.actif(false); const partir = avant ? () => { avant.hote.hidden = true; } : () => { affiche.remove(); affiche = null; };
+        if (enVoyage) partir();
+        else {   // son image reste dessous, jusqu'à ce que la nouvelle soit vraiment dessinée
+          const min = setTimeout(() => quitter && quitter.montrer(), 5000);
+          quitter = () => { clearTimeout(min); quitter = null; partir(); const v = actuel(); if (v) { v.hote.style.transition = v.hote.style.opacity = ''; } };
+          quitter.images = 0; quitter.montrer = () => { clearTimeout(min); const v = actuel(), q = quitter; if (!v || !q || q.va) return; q.va = true; v.hote.style.transition = 'opacity .45s ease'; v.hote.style.opacity = 1; setTimeout(() => { if (quitter === q) q(); }, 520); };
+        }
+      }
+      courant = id; calmeT = performance.now(); frein = { attend: false, n: 0 };
       const v = vivants[id] || creerBanc(id);
-      v.hote.hidden = false; v.inst.actif(true); tailler(); majBarre(); majOnglets();
+      v.hote.hidden = false; scene.appendChild(v.hote); v.hote.style.opacity = quitter ? 0 : ''; v.inst.actif(true); tailler(); majBarre(); majOnglets();
       ordre = ordre.filter((x) => x !== id); ordre.push(id); menager();
       return v;
     }
-    const majOnglets = () => E.racine.querySelectorAll('.e-onglet').forEach((b, i) => b.setAttribute('aria-selected', String(DOCK[i] === courant)));
-    const niveau = () => { const q = E ? E.qualite() : 'auto'; return q === 'haute' ? 'beau' : q === 'eco' ? 'eco' : q === 'moyenne' ? 'normal' : autoNiveau; };
-    const echelle = () => (!E || E.qualite() === 'auto' ? Math.max(0.65, autoEchelle * (autoNiveau === 'eco' ? 0.8 : 1)) : E.echelle());
-    function appliquerQualite() { if (!E) return; qualites.forEach((q) => q.regler(niveau(), echelle())); tailler(); }
+    const majOnglets = () => E.racine.querySelectorAll('.e-onglet').forEach((b, i) => b.setAttribute('aria-selected', String(DOCK[i] === (visee || courant))));
+    const auto = (id) => juges[id] || { niveau: 'normal', echelle: 1 };
+    const niveau = (id) => { const q = E ? E.qualite() : 'auto'; return q === 'haute' ? 'beau' : q === 'eco' ? 'eco' : q === 'moyenne' ? 'normal' : auto(id).niveau; };
+    const echelle = (id) => (!E || E.qualite() === 'auto' ? Math.max(0.65, auto(id).echelle * (auto(id).niveau === 'eco' ? 0.8 : 1)) : E.echelle());
+    function appliquerQualite() { if (!E) return; qualites.forEach((q) => q.regler(niveau(q.id), echelle(q.id))); tailler(); }
 
     E = window.ECRIN.creer({
       hote: document.body, cle: 'iles', titre: 'Les Îles de la casserole', peau: 'discrete', delai: 14,
       medaillon: false, plein: false, reglages: false,
-      onglets: DOCK.map((id) => ({ id, nom: COURTS[id], icone: IC[id], action: () => ouvrir(id) })),
+      onglets: DOCK.map((id) => ({ id, nom: COURTS[id], icone: IC[id], action: () => demander(id) })),
       qualite: { change: () => appliquerQualite() }
     });
     E.racine.classList.add('il-ecrin');
     E.ui.append(haut, bas);
     if (IL.son) son = IL.son.creer();
     const app = {
-      E, banc: () => courant, def: (id) => bancs[id], instance: () => actuel().inst, ouvrir, majBarre, toast: (t, ms) => E.toast(t, ms), son,
+      E, banc: () => courant, def: (id) => bancs[id], instance: () => actuel().inst, ouvrir, appreter, majBarre, toast: (t, ms) => E.toast(t, ms), son,
       spectacle(oui) { enVoyage = !!oui; tailler(); majBarre(); },
       reduit: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     };
     window.addEventListener('resize', tailler);
-    if (window.QUALITE) {
-      juge = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-iles', cible: 30, surChange(n, i) { autoNiveau = n; autoEchelle = i.echelle; appliquerQualite(); } });
-      autoNiveau = juge.niveau; autoEchelle = juge.echelle;
-    }
-    ouvrir(o.banc || (IL.bancs.ile ? 'ile' : 'archipel'));
+    const premier = o.banc || (IL.bancs.ile ? 'ile' : 'archipel');
+    appreter(premier, true).then(() => {
+      if (!courant && !visee) ouvrir(premier); E.racine.classList.add('repos');
+      /* le reste se prépare au repos, du plus proche au plus lointain, un programme à la fois */
+      setTimeout(async () => {
+        if (IL.bancs.archipel && IL.bancs.archipel.donnees) await IL.bancs.archipel.donnees();
+        const f = bancs[premier].tard, h = vivants[premier] && vivants[premier].hote.querySelector('canvas'), gl = f && h && h.getContext('webgl2');
+        if (gl) await window.VGL.preparer(gl, f(), { calme }).promesse;
+        for (const id of DOCK) await appreter(id);
+        if (IL.terrain && IL.terrain.cuits) { const r = await N.travail('reliefs', { monts: [8, 9, 10] }); if (r) Object.assign(IL.terrain.cuits.mont, r.mont); }
+      }, 3500);
+    });
     /* à l'ouverture : le monde seul */
     E.racine.classList.add('repos');
-    let majT = 0, prec = 0, erreurs = 0;
+    let tourImage = false, majT = 0, prec = 0, jugeT = 0, erreurs = 0;
     function boucle(t) {
       requestAnimationFrame(boucle);
       const dt = N.ecoule(t, prec); prec = t;
       if (document.hidden) return;
-      const a = actuel();
+      const a = actuel(); if (!a) return;
+      const f = frein.n < 5 || (quitter && !quitter.va) ? frein : null; if (f && f.attend) return;
+      if (visee && (tourImage = !tourImage)) return;   // un autre monde se prépare : une image sur deux, la carte lui est laissée
       try { a.inst.image(t / 1000, dt); erreurs = 0; }
       catch (e) { if (!erreurs++) console.error(e); if (erreurs === 8) E.toast('Ce monde ne s’affiche pas bien sur cet appareil.', 6000); }
-      if (juge) juge.image();
+      if (f) {   // à l'ouverture, ou tant que la toile est invisible, rien ne retient les images : on attend la carte après chaque image, sinon la file s'allonge sans fin
+        const c = a.hote.querySelector('canvas'), gl = c && c.getContext('webgl2'); f.attend = true; const q = quitter;
+        (gl && window.VGL && window.VGL.apres ? window.VGL.apres(gl, 3000) : Promise.resolve()).then(() => { f.attend = false; f.n++; if (q && quitter === q && !q.va && ++q.images === 2) q.montrer(); });
+      }
+      /* la qualité ne se juge que sur des images ordinaires : ni ouverture, ni compilation en cours */
+      if (juges[courant]) { if (quitter || visee || t - calmeT < 3000 || (window.VGL && window.VGL.enTravail && window.VGL.enTravail())) jugeT = 0; else { if (jugeT) juges[courant].mesurer((t - jugeT) / 1000); jugeT = t; } }
       if (son) son.suivre();
       if (t - majT > 250) {
         majT = t;
@@ -212,7 +274,7 @@
     }
     requestAnimationFrame(boucle);
     document.addEventListener('visibilitychange', () => { if (son) (document.hidden ? son.suspendre() : son.reprendre()); });
-    window.__il = { app, ouvrir, ecrin: E, get banc() { return courant; }, get instance() { return actuel().inst; } };
+    window.__il = { app, ouvrir, demander, ecrin: E, get banc() { return courant; }, get instance() { const a = actuel(); return a ? a.inst : null; }, get prets() { return Object.keys(chantiers).filter((k) => chantiers[k].fini); }, juges };
     return window.__il;
   };
 })(window.IL);

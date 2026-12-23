@@ -42,7 +42,7 @@ const S = { ctx: null, maitre: null, sortie: null, amb: null, fx: null, on: fals
 function creer() {
  if (S.ctx) return true;
  const AC = window.AudioContext || window.webkitAudioContext; if (!AC || typeof SORTIE_AUDIO === 'undefined') return false;
- try { S.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { S.ctx = null; return false; }
+ try { S.ctx = new AC({ latencyHint: 0.12 }); } catch (e) { S.ctx = null; return false; }
  const c = S.ctx, vrai = c.destination;
  S.maitre = c.createGain(); S.maitre.gain.value = 0;
  S.sortie = SORTIE_AUDIO.creer(c, { destination: vrai, reglages: { salle: 'plein-air', espace: 14, compresseur: 30, largeur: 112 } });

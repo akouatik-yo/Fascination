@@ -129,7 +129,7 @@
     try {
       if (!son) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-        const c = new AC(), g = c.createGain(); g.gain.value = 0; g.connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(c, { reglages: { ajustement: -0.85 } }).entree : c.destination); // sortie commune (brique son/sortie.js), réglages neutres, ajustement −0,85 dB = le gain de rattrapage du compresseur au repos : niveau inchangé
+        const c = new AC({ latencyHint: 0.1 }), g = c.createGain(); g.gain.value = 0; g.connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(c, { reglages: { ajustement: -0.85 } }).entree : c.destination); // sortie commune (brique son/sortie.js), réglages neutres, ajustement −0,85 dB = le gain de rattrapage du compresseur au repos : niveau inchangé
         const buf = c.createBuffer(1, c.sampleRate * 6, c.sampleRate), d = buf.getChannelData(0);
         let b = 0; for (let i = 0; i < d.length; i++) { b = (b + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.5; }
         const n = c.createBufferSource(); n.buffer = buf; n.loop = true;

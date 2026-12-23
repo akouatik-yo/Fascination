@@ -149,7 +149,7 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
     o = o || {};
     const [n, nz, it0] = TAILLES[o.qualite] || TAILLES.normal;
     const G = commun(n, nz), gl = C.gl, P = {};
-    for (const k in FS) P[k] = C.programme(null, T0 + G.glsl + FS[k], 'convection ' + k);
+    for (const l of programmes(G)) P[l[3]] = C.programme(l[0], l[1], l[2]);
     const W = n * G.tx, Ht = n * G.ty, f4 = { format: 'rgba16f', filtre: 'lineaire' };
     const Q = C.double(W, Ht, f4), T1 = C.cible(W, Ht, f4), T2 = C.cible(W, Ht, f4), Fa = C.double(W, Ht, { format: 'rgba16f', filtre: 'proche' });
     const Pr = C.double(W, Ht, { format: 'rgba16f', filtre: 'proche' }), RHO2 = 0.975 ** 2;
@@ -296,5 +296,6 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
     S.neuf(o.graine || 7);
     return S;
   }
-  IL.convection = { creer, commun, TAILLES, DEFAUT };
+  function programmes(G) { return Object.keys(FS).map((k) => [null, T0 + G.glsl + FS[k], 'convection ' + k, k]); }
+  IL.convection = { creer, commun, programmes, TAILLES, DEFAUT };
 })(window.IL);

@@ -9,7 +9,7 @@
       Geomorphology 2013), écoulement par remplissage des creux (Barnes, Lehman et Mulla, Computers & Geosciences 2014),
       pentes limites, falaises reculées par la houle, enfoncement régulier, récif qui pousse vers la lumière (Darwin 1842).
    Chaque modèle tient sa comptabilité : champ.plus.bilan (m³). */
-(function (IL) {
+(typeof window !== 'undefined' ? window.IL : globalThis.IL).module('terrain', function (IL) {
   'use strict';
   const T = (IL.terrain = IL.terrain || {});
   const N = () => IL.noyau;
@@ -27,8 +27,12 @@
   };
 
   /* ── 0. le plancher : le sommet d'un volcan sous-marin bien plus vaste que la fenêtre ── */
+  /* reliefs de départ venus du travailleur : gardés tels quels, copiés à chaque emploi */
+  T.cuits = { plancher: {}, mont: {} };
+  IL.metiers.reliefs = (d) => { const r = { plancher: {}, mont: {} }; for (const g of d.planchers || []) r.plancher[g] = T.plancher(g).fond; for (const g of d.monts || []) { const c = T.mont(g, { sommet: -20 }); r.mont[g] = { fond: c.fond, roche: c.roche, ne: c.ne, dur: c.plus.dur, bilan: c.plus.bilan, version: c.version }; } return r; };
   T.plancher = function (graine, o) {
     o = o || {};
+    if (T.cuits.plancher[graine] && !o.l && !o.cote) { const c = N().champ({ l: 512, h: 512, cote: 12, fond: 0 }); c.fond.set(T.cuits.plancher[graine]); c.plus.graine = graine; return c; }
     const l = o.l || 512, cote = o.cote || 12, c = N().champ({ l, h: l, cote, fond: 0 }), b = N().bruit(graine + 11);
     for (let j = 0; j < l; j++) for (let i = 0; i < l; i++) {
       const x = c.x0 + i * cote, z = c.z0 + j * cote, a = Math.atan2(z, x), r = Math.hypot(x, z) * (1 + 0.16 * (b.fbm(Math.cos(a) * 1.7 + 5, Math.sin(a) * 1.7 + 5, 3) - 0.5));
@@ -98,6 +102,8 @@
   /* le mont sous-marin, juste avant que l'île ne perce */
   T.mont = function (graine, o) {
     o = o || {};
+    const pret = T.cuits.mont[graine];
+    if (pret && o.sommet === -20 && !o.l && !o.cote) { const c = N().champ({ l: 512, h: 512, cote: 12, fond: 0 }); for (const k of ['fond', 'roche', 'ne']) c[k].set(pret[k]); c.plus.dur = pret.dur.slice(); c.plus.bilan = Object.assign({}, pret.bilan); c.plus.graine = graine; c.version = pret.version; return c; }
     const c = T.plancher(graine, o);
     T.eruptions(c, { n: 420, volume: 1.1e6, epais: 6, etalement: 130, longueur: 620, rifts: [0.35, 2.75, 4.9], graine: graine + 1, partRift: 0.6 });
     T.emousser(c, 0.12, 3);
@@ -400,4 +406,4 @@
     let reste = annees; while (reste > 1) { const dt = Math.min(o.pas, reste); T.pas(c, dt, o); reste -= dt; }
     T.verdir(c); return c;
   };
-})(typeof window !== 'undefined' ? window.IL : globalThis.IL);
+});

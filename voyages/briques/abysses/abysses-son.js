@@ -43,7 +43,7 @@ function soundSpace(){
 }
 function sndToggle(){
   if(!AC){
-    try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
+    try{AC=new (window.AudioContext||window.webkitAudioContext)({latencyHint:0.12});}catch(e){return;}
     sonInit();
   }
   sndOn=!sndOn;if(AC.state==='suspended')AC.resume();

@@ -26,7 +26,7 @@
   function monter() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
-    cx = new AC({ latencyHint: 'interactive' });
+    cx = new AC({ latencyHint: 0.06 });
     entree = cx.createGain();
     if (window.SORTIE_AUDIO) {
       const s = window.SORTIE_AUDIO.creer(cx, { reglages: { espace: 16, salle: 'salle', largeur: 130 } });

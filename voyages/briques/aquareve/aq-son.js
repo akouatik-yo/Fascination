@@ -10,7 +10,7 @@ class Sound {
     if(!this.enabled&&!nature) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if(!AC) return;
-    if(!this.ctx){ try { this.ctx = new AC(); this._sortie(); this._build(); } catch(e){ return; } }
+    if(!this.ctx){ try { this.ctx = new AC({ latencyHint: 0.12 }); this._sortie(); this._build(); } catch(e){ return; } }
     if(this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
   // La sortie commune : la rive (réverbération plein air discrète), compresseur doux, limiteur à −1,5 dBFS.

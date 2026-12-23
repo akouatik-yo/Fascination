@@ -23,7 +23,7 @@
   // Chaîne de mixage : la sortie audio commune (briques/son/sortie.js) — préampli, basses, égaliseur 10 bandes, largeur,
   // écho, réverbération calculée, compresseur, limiteur et plafond doux. Rend la fonction qui applique un mixage.
   function creerChaineMixage(contexte, entree, destination) {
-    const sortie = SORTIE_AUDIO.creer(contexte, { destination });
+    const sortie = SORTIE_AUDIO.creer(contexte, { destination, voixMax: 0 });
     entree.connect(sortie.entree);
     const appliquer = (m) =>
       sortie.regler({
@@ -180,7 +180,7 @@
     ensureContext() {
       if (this.ctx) return this.ctx;
       const i = window.AudioContext ?? window.webkitAudioContext,
-        r = new i({ latencyHint: "interactive" });
+        r = new i({ latencyHint: 0.08 });
       this.ctx = r;
       const o = r.createGain();
       ((o.channelCount = 2), (o.channelCountMode = "explicit"), (this.input = o));

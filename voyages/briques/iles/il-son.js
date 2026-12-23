@@ -12,7 +12,7 @@
       let ac = null, sortie = null, bruit = null, actif = false, couches = {}, cibles = {}, dernier = 0, prochainOiseau = 0;
       function monter() {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-        ac = new AC();
+        ac = new AC({ latencyHint: 0.1 }); ac.addEventListener('statechange', () => { if (ac && !document.hidden && actif && /suspended|interrupted/.test(ac.state)) setTimeout(() => { if (ac && !document.hidden && actif) ac.resume().catch(() => {}); }, 250); });      // un arrêt non voulu : on relance
         sortie = ac.createGain(); sortie.gain.value = 0.8;
         const comp = ac.createDynamicsCompressor(); sortie.connect(comp); comp.connect(ac.destination);
         bruit = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate);

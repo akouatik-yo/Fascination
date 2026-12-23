@@ -2,7 +2,7 @@
    La même île, de la roche fumante à l'anneau de corail. Les âges sont calculés une fois (il-terrain.js : éruptions, rivières, houle,
    enfoncement, corail, forêt), gardés en images serrées, et le curseur glisse de l'un à l'autre : entre deux âges calculés, le relief est
    interpolé. Le temps passe de 0 à 4,5 millions d'années ; l'éclairage, lui, reste celui de l'heure choisie. */
-(function (IL) {
+window.IL.module('temps', function (IL) {
   'use strict';
   const N = IL.noyau, B = N.borne;
   /* âges calculés (années après la fin des éruptions) */
@@ -27,8 +27,10 @@
     const n = tete.n, w = tete.F[2] - tete.F[0] + 1; let p = 0; return tete.ages.map((an, q) => { const i = { an, F: tete.F, z: new Int16Array(n), chutes: tete.chutes[q] }, v = new Int32Array(n); for (let k = 0; k < n; k++) { const z = o[p + k] | (o[p + n + k] << 8), d = z & 1 ? -((z + 1) >> 1) : z >> 1; v[k] = d + (k % w ? v[k - 1] : 0) + (k >= w ? v[k - w] : 0) - (k % w && k >= w ? v[k - w - 1] : 0); i.z[k] = deplier(v[k]); } { const s = i.z.slice(); for (let k = w + 1; k < n - w - 1; k++) if (Math.abs(s[k]) > 130) i.z[k] = Math.round(s[k] * 0.52 + 0.12 * (s[k - 1] + s[k + 1] + s[k - w] + s[k + w])); } p += 2 * n;
       for (const nom of COUCHES) { const pas = PAS[nom], s = (i[nom] = new Uint8Array(n)), x = new Uint8Array(n); for (let k = 0; k < n; k++) { x[k] = (o[p + k] + (k >= w ? x[k - w] : 0)) & 255; s[k] = Math.min(255, x[k] * pas); } p += n; } return i; });
   }
-  async function embarques() {
-    const E = IL.agesEmbarques; if (!E || !window.DecompressionStream) return null;
+  let deplies = null;   // les âges, dépliés par le travailleur
+  IL.metiers.ages = (E) => embarques(E);
+  async function embarques(E) {
+    if (deplies) return deplies; E = E || IL.agesEmbarques; if (!E || typeof DecompressionStream === 'undefined') return null;
     try { const b = Uint8Array.from(atob(E.b64), (x) => x.charCodeAt(0)), f = new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))); return deballer(new Uint8Array(await f.arrayBuffer()), E.tete); } catch (e) { console.warn('âges embarqués illisibles', e); return null; }
   }
   /* la suite des âges, un par appel (le premier appel bâtit l'île) */
@@ -46,7 +48,7 @@
   }
 
   function creer(hote, ctx) {
-    const toile = N.toile(hote), gl = toile.canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+    const toile = N.toile(hote, { budget: IL.rendu.budget(ctx.qualite) }), gl = toile.canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
     let rendu = IL.rendu.creer(gl, { qualite: ctx.qualite, pano: creer.pano }), W = 1, H = 1, mort = false, eveille = true, pause = true, tt = 0, dernier = -99, neuve = true;
     const garde = window.SOCLE && window.SOCLE.gardeGL ? window.SOCLE.gardeGL(toile.canvas, { perdu() { rendu = null; }, restaure() { rendu = IL.rendu.creer(gl, { qualite: ctx.qualite }); rendu.taille(W, H); } }) : null;
     const reg = { age: 0.75, heure: 18.35, vitesse: 1, vent: 5, mer: 0, oiseaux: true, vue: 'large', brume: 1 };
@@ -117,6 +119,6 @@
     if (IL.agesEmbarques && window.DecompressionStream) inst.pret = embarques().then((l) => { colis = l; if (!mort) poser(vise); }); else poser(reg.age);
     return inst;
   }
-  IL.bancs.temps = { id: 'temps', nom: 'La mer reprend son île', phrase: 'De la roche noire à l’anneau de corail : quatre millions d’années sous le doigt.', creer };
+  IL.bancs.temps = { id: 'temps', nom: 'La mer reprend son île', phrase: 'De la roche noire à l’anneau de corail : quatre millions d’années sous le doigt.', creer, programmes: () => [...IL.rendu.programmes(), ...IL.rendu.programmes(true)], donnees: async () => { const l = deplies || !IL.agesEmbarques ? null : N.travail('ages', IL.agesEmbarques); await IL.bancs.ile.donnees(); const r = l && await l; if (r) deplies = r; } };
   IL.temps = { histoire, AGES, empaqueter, serrer, embarques };
-})(window.IL);
+});

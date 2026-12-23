@@ -7,7 +7,8 @@
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C || !(navigator.userActivation ? navigator.userActivation.hasBeenActive : true)) return false;
     if (!ac) {
-      ac = new C(); sortie = ac.createGain(); sortie.gain.value = 0.35; sortie.connect(ac.destination);
+      ac = new C({ latencyHint: 0.06 }); ac.addEventListener('statechange', () => { if (ac && !document.hidden && actif && /suspended|interrupted/.test(ac.state)) setTimeout(() => { if (ac && !document.hidden && actif) ac.resume().catch(() => {}); }, 250); });      // un arrêt non voulu : on relance
+      sortie = ac.createGain(); sortie.gain.value = 0.25; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 20; lim.attack.value = 0.003; sortie.connect(lim); lim.connect(ac.destination);
       bruit = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = bruit.getChannelData(0), alea = AU.noyau.alea(7);
       for (let i = 0; i < d.length; i++) d[i] = alea() * 2 - 1;

@@ -71,6 +71,13 @@
     if (!im) { im = new Image(); im.decoding = 'async'; im.src = src; images.set(src, im); }
     return im.decode ? im.decode().catch(() => {}) : new Promise((r) => { im.onload = im.onerror = r; });
   };
+  /* un voisin est lu du disque, pas encore décodé : le décodage d'une grande plaque bloque la page (300 à 600 ms sur tablette) ;
+     il se fait à l'arrivée, derrière le voile, plutôt qu'en pleine promenade */
+  const charger = (src) => {
+    if (images.has(src)) return Promise.resolve();
+    const im = new Image(); im.decoding = 'async'; images.set(src, im);
+    return new Promise((r) => { im.onload = im.onerror = r; im.src = src; setTimeout(r, 4000); });
+  };
   const srcsDe = (lieu) => { const r = []; for (const c of lieu.calques || []) { if (c.src) r.push(c.src); if (c.etats) r.push(...Object.values(c.etats)); } return r; };
   const lieuDe = (id) => V.donnees.lieux.find((l) => l.id === id);
   const voisins = (lieu) => { // les lieux atteignables d'ici (liens), plus le parent d'une vue de recoin
@@ -91,7 +98,7 @@
     }
     V.liberer(garder); BT.memoire.courant = total; BT.memoire.pic = Math.max(BT.memoire.pic, total);
     // un voisin à la fois, sans gêner l'animation en cours
-    (async () => { for (const s of aCharger) { if (V.lieu !== lieu) return; while (V.occupe || V.glisse) await BT.attendre(500); await decoder(s); await BT.attendre(60); } })();
+    (async () => { for (const s of aCharger) { if (V.lieu !== lieu) return; while (V.occupe || V.glisse) await BT.attendre(500); await charger(s); await BT.attendre(60); } })();
   }
   V.suspendre = () => { for (const im of monde.querySelectorAll('img')) { if (im.getAttribute('src')) { im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); } } V.liberer(new Set()); };
   V.reprendre = async () => {

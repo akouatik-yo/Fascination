@@ -201,7 +201,7 @@
       const l =
         this.audioExterne?.contexte ??
         new f({
-          latencyHint: "interactive",
+          latencyHint: 0.08,
         });
       this.ctx = l;
       const s = l.createGain();

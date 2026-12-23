@@ -35,7 +35,7 @@ const H = {
 // ───────── Son ─────────
 function audio() {
  if (H.soie) { if (H.ctx.state === 'suspended') H.ctx.resume().catch(() => {}); return true; }
- if (!H.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; try { H.ctx = new AC(); } catch (e) { return false; } }
+ if (!H.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; try { H.ctx = new AC({ latencyHint: 0.06 }); } catch (e) { return false; } }
  const c = H.ctx;
  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 24;
  const lim = c.createDynamicsCompressor(); lim.threshold.value = -8.5; lim.knee.value = 10; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .12;

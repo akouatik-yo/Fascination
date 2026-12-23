@@ -152,6 +152,7 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
 
     function partie(i) {
       const p = parties[i];
+      if (app.appreter && parties[i + 1]) app.appreter(parties[i + 1].banc);
       if (courant >= 0 && parties[courant].quitter && inst) { try { parties[courant].quitter(inst); } catch (e) { console.warn(e); } }
       courant = i; etat = {};
       try {
@@ -190,6 +191,7 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
         if (i !== courant) partie(i);
         const [k, type] = dessus(info.t);
         V1.poser(k, type, info.t);
+        if (app.appreter && parties[i + 1] && local > p.duree - 14) app.appreter(parties[i + 1].banc, true);
         if (p.jouer && inst) { try { p.jouer(inst, local, etat); } catch (e) { console.warn(e); } }
         legende(p);
       },
@@ -209,6 +211,7 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
       get partie() { return courant; }, fige: false,
       /* essais : se placer à la seconde t et y laisser le monde rattraper son histoire */
       porter(t) {
+        IL.synchrone = true;
         this.fige = true;
         let i = parties.length - 1; while (i > 0 && debuts[i] > t) i--;
         const p = parties[i]; local = t - debuts[i];

@@ -47,7 +47,7 @@ class Music {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC)
                 return null;
-            this.ctx = new AC();
+            this.ctx = new AC({ latencyHint: 0.1 });
             this.master = this.ctx.createGain();
             this.master.gain.value = this.muted ? 0 : 0.48;
             this.master.connect(this.ctx.destination);
@@ -356,7 +356,7 @@ class MusiqueSeconde {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC)
                 return null;
-            this.ctx = new AC();
+            this.ctx = new AC({ latencyHint: 0.1 });
             this.master = this.ctx.createGain();
             this.master.gain.value = this.muted ? 0 : 0.5;
             this.master.connect(this.ctx.destination);
@@ -550,7 +550,7 @@ class AudioEngine {
     ensure() {
         if (!this.ctx) {
             const AC = window.AudioContext || window.webkitAudioContext;
-            this.ctx = new AC();
+            this.ctx = new AC({ latencyHint: 0.1 });
             this.master = this.ctx.createGain();
             this.master.gain.value = 0.5;
             this.master.connect(this.ctx.destination);

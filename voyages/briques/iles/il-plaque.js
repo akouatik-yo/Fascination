@@ -9,7 +9,7 @@
    - au-dessus de l'eau, l'érosion retire de la matière (une part se redépose au large, le reste est compté comme perdu) ;
    - en mer chaude, le corail monte vers la surface sur les hauts-fonds : franges, barrières puis atolls.
    Ce n'est pas un calcul du manteau ni de la tectonique. Tout est rejouable : mêmes consignes, même archipel. */
-(function (IL) {
+(typeof window !== 'undefined' ? window.IL : globalThis.IL).module('plaque', function (IL) {
   'use strict';
   const N = IL.noyau;
   const C = 1.5;                 // km par cellule
@@ -26,6 +26,7 @@
   const CRETE = 3600;                         // au-delà (m), la plaque plie davantage sous le poids
   const CORAIL = 1400;                        // m par Ma
 
+  const TABLES = {};              // cuites une fois par graine
   function creer(o) {
     o = o || {};
     const graine = o.graine || 7;
@@ -54,8 +55,8 @@
     let suivant = 0;             // numéro du prochain volcan
 
     /* houle du plancher cuite en table (pliée en miroir pour paver la plaque sans couture) */
-    const T = 512, houleT = new Float32Array(T * T), bordT = new Float32Array(T * T), finT = new Float32Array(T * T), grainT = new Float32Array(T * T);
-    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+    const T = 512, cuites = TABLES[graine], tables = cuites || (TABLES[graine] = [0, 1, 2, 3].map(() => new Float32Array(T * T))), [houleT, bordT, finT, grainT] = tables;
+    if (!cuites) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       const px = i * C, pz = j * C;
       houleT[j * T + i] = (br.fbm(px / 38 + 40, pz / 38 + 40, 4) - 0.5) * 700 + (br2.fbm(px / 9, pz / 9, 3) - 0.5) * 160;
       bordT[j * T + i] = br.fbm(px / 20, pz / 20, 4);
@@ -379,5 +380,12 @@
     H.journal = e.journal.map((x) => x.slice()); H.file = (e.file || []).map((p) => p.slice());
     return H;
   }
-  IL.plaque = { creer, histoire, rejouer, DT, COTE: C };
-})(window.IL);
+  /* une histoire entière : consignes [pas, vx, vz, débit, irrégularité, vitesse affichée] */
+  function raconter(script, graine) {
+    const H = histoire({ graine: graine || 7, chaud: true });
+    for (const [n, vx, vz, q, va, v] of script) { H.consigne(vx, vz, q, va); if (v) H.vitesse = v; H.pas(n); }
+    return H;
+  }
+  IL.metiers.plaque = (d) => { const H = raconter(d.script, d.graine); return { etat: H.etat(), tables: TABLES[d.graine || 7].map((t) => t.slice()) }; };
+  IL.plaque = { creer, histoire, rejouer, raconter, TABLES, DT, COTE: C };
+});

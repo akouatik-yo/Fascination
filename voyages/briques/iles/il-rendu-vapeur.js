@@ -47,9 +47,10 @@ void main(){ float r = dot(vC, vC); if (r > 1.) discard;
   float n = texture(uBruit, vC * .11 + vQ.z).r * .6 + texture(uBruit, vC * .27 + vQ.zz * 1.7).a * .4; float a = smoothstep(1., .1, r + (n - .5) * 1.5) * vQ.y; if (a < .004) discard; vec3 l = ambiant(vec3(0., 1., 0.)) * .5 + uSolC * .10; vec2 u = domUV(vP.xz); vec3 lu = texture(uLueur, u).rgb * exp(-max(vP.y - uMer, 0.) / 150.) * uFeuK * .55;
   vec3 al = mix(vec3(.045, .040, .038), vec3(.7), vQ.w); vec3 em = texture(uCN, vec2((vQ.x + 273. - 600.) / 1100., .5)).rgb * uFeuK * .5 * smoothstep(.75, .1, r) * n; vec3 c = al * (l + lu) + em; o = vec4(c * a, a); }`;
 
+  R.sourcesVapeur = function () { const G = R.G, commun = G.tete + G.base + G.ciel + G.brume; return { vol: [null, commun + DENS + FS_VOL, 'vapeur'], pose: [null, G.tete + FS_POSE, 'vapeur posée'], ec: [G.tete + VS_EC, commun + FS_EC, 'éclats'] }; };
   R.vapeur = function (C, tb) {
-    const gl = C.gl, G = R.G, commun = G.tete + G.base + G.ciel + G.brume;
-    const P = { vol: C.programme(null, commun + DENS + FS_VOL, 'vapeur'), pose: C.programme(null, G.tete + FS_POSE, 'vapeur posée'), ec: C.programme(G.tete + VS_EC, commun + FS_EC, 'éclats') };
+    const gl = C.gl;
+    const P = IL.noyau.paresseux(C, R.sourcesVapeur());
     let bas = null, basR = null, niv = null; const I = C.instances(12, [4, 4, 4], 2048);
     function sources(o) {
       const s = (o.panaches || []).filter((p) => p.q > 0.02).slice(0, NS), a = new Float32Array(NS * 4), b = new Float32Array(NS * 4); if (!s.length) return null; const v = o.vent || [-5, 1.6]; const mi = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];

@@ -194,3 +194,5 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 23/12/2026 23:43 CET | Cherche et trouve : phrases et devinettes, sans chrono ; six grands tableaux inédits en plus des 24. | commanditaire |
 | 23/12/2026 23:46 CET | Lutherie : les galets chanteurs ont des bouches de pierre, pas des lèvres humaines. | commanditaire |
 | 24/12/2026 00:08 CET | Lutherie, onzième instrument proposé par le commanditaire : joué uniquement avec les parties du visage, lues par la caméra (faisable, vérifié sur six grimaces ; brique MediaPipe Face Landmarker, Apache-2.0). | commanditaire |
+| 24/12/2026 00:16 CET | Autorisations (micro, caméra…) : demandées à la première utilisation, une par une, avec la raison expliquée à chaque fois, dans tous les modules. | commanditaire |
+| 24/12/2026 00:16 CET | Le module des instruments s'appelle « L'Orchestre impossible » (dossier `briques/lutherie/`). L'instrument joué avec le visage sera livré avec Voyages, pas d'APK à part. | commanditaire |

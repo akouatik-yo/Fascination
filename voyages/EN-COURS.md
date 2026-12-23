@@ -6,6 +6,7 @@ Historique détaillé des décisions : `voyages/decisions.md`. État court : `vo
 maj : 23/12/2026 10:50 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 10:56 : quotas.** Le commanditaire surveille ; l'hebdomadaire devrait tomber en premier, il lancera alors la réinitialisation des deux. À son signal : relancer chaque agent interrompu par message (identifiants ci-dessous), aucun rappel à programmer.
 - **23/12/2026 10:50 : RÉSERVES DES LIVRAISONS, traitement lancé** (demande du commanditaire). Liste complète et cases : `voyages/RESERVES.md` (sept lots). Brief : scratchpad `reserves/BRIEF.md`, planches `reserves/L<n>/`.
   - En cours, effort élevé, Opus : lot 1 a5957a1ecc70ed411, lot 2 ac09f4ff943eed09a, lot 3 a370c7d135e0e5403. Avec les sept agents du Cristal : plafond de dix atteint.
   - Dès qu'une place se libère, dans l'ordre : lot 4 (Opus), lot 5 (Opus), lot 6 (Opus), lot 7 (Sonnet). À chaque retour : relire, cocher, commiter par chemins, envoyer la planche.

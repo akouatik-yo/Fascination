@@ -61,3 +61,15 @@ Densité et frottement viennent de `ML.matieres[matiere]`, pas du plan. Les yeux
 - Les yeux sont collés droits par rapport au plan dessiné, quel que soit l'angle de leur pièce.
 - `ML.decors.<id>(THREE, sc)` (le salon) : même forme que `ML.decors.table`. Obligatoires : `groupe, lumiere, soleil, charger(), cadre(x, demi, zAvant, zArriere), pas(t, dt, cam, vise), detruire()` ; facultatifs : `debut, tache, craie, trace, bouffee, flou, ruban`.
 - `ML.vignette(plan, taille, { large, index, teinte, fond })` → canvas, `canvas.pret`.
+(agent I, 23/12 : la coquille est posée dans `ml-coquille.js`, son en-tête fait foi)
+- Ordre de chargement d'une page : physique (voir agent P, puis `ml-acquis.js` ; `ml-obstacles.js` après `ml-monde.js`), rendu (voir agent R), puis `../son/moteur-son.js`, `ml-son.js`, `../qualite/qualite.js`, `ml-coquille.js`, puis les vues (`ml-table.js`, `ml-atelier.js`, `ml-salon.js`, `ml-arbre.js`, `ml-cousines.js`, `ml-cinema.js`). Feuille `maladroits.css`. À la fin : `ML.seul('atelier')` (banc) ou `ML.demarrer()`.
+- Une vue : `ML.vues.<id> = { id, nom, creer(ctx) → vue }`. `ML.vues` existe déjà quand la coquille est chargée.
+- `pointeur(type, e, x, y)` : type `'bas'`, `'bouge'`, `'haut'`, `'annule'` ; x, y en pixels CSS du canevas. `ctx.hote` est un div propre à la vue (masqué quand on la quitte ; ses enfants reçoivent les doigts). La barre du bas occupe environ 120 px (les actions de la vue au-dessus des cinq vues) : n'y mets rien. `vue.garderBarre = true` empêche l'effacement.
+- Ajouts à la scène : `scene.placement(fn | null)`, `scene.decorId`, `scene.sansDessin(t, dt)`. La coquille retire les figurines oubliées et remet décor, caméra, ruban à chaque changement de vue.
+- `ctx.son` (ml-son.js) : `contacts(monde.contacts, pan?)`, `choc(matiere, sol, force, pan)`, `souffle('effort'|'depit'|'joie', pan, taille)`, `poc(pan)`, `ui()`, `actif()`.
+- `ctx.memoire` : `familles, creatures, parcours, reglages`, `sauver()`, `famille(nom)`, `garder(famille)`, `exporter()`, `importer(texte)`.
+(agent C, 23/12 : cousines et petit cinéma)
+- `ml-acquis.js` : `galet.etapes.ouverture` est maintenant un VRAI premier essai (graine 1356, individu g1-4) : on peut écrire « premier essai » sous le solo d'ouverture (cela remplace la note de l'agent P). `node essais-physique.mjs ouverture <graine>/<id>` le change ; `… cousines` refait `ML.acquis.cousines` (à relancer après `choisir`).
+- `ml-arbre.js` (à charger avant `ml-cousines.js`) : `ML.mini.enregistrer/petit/toile/animer` (miniatures animées en 2D, vraies images et vraie pastille), `ML.arbre.branche/bascules/nomLien/changements/dessiner`.
+- Le cinéma se sert, s'ils sont chargés, de `ml-obstacles.js`, `ml-decor-salon.js` et `ml-acquis-salon.js` : les deux traversées réussies deviennent deux numéros (47 s et 91 s).
+- `ml-acquis-salon.js` doit donc figurer dans `index.html` et dans l'assemblage (après `ml-acquis.js`).

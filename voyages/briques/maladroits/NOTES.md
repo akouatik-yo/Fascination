@@ -1,0 +1,20 @@
+# Les maladroits — notes
+
+Des créatures en objets trouvés, à yeux autocollants, qui apprennent vraiment à avancer. `index.html` (scripts à part) ou `maladroits-autonome.html` (un seul fichier, ouvrable tel quel) ; tous deux produits par `node construire.mjs`. L'architecture est dans `CONTRAT.md`, la coquille dans l'en-tête de `ml-coquille.js`.
+
+## La table (`ml-table.js`)
+- À l'ouverture, le galet seul ; « Voir sa fratrie » (ou au bout de 24 s) : huit petits tombent sur huit pistes, même ligne de départ. L'essai dure 12 s (arrêté plus tôt si tous sont immobiles depuis 3 s). On touche un ou plusieurs parents, sinon les suivants naissent au bout de 4 s. Le parent passe devant eux, sur sa propre piste.
+- Étiquettes : la distance au mètre ruban (lue dans la physique), « la plus douée » (la meilleure note, qui n'est pas toujours la plus loin), « aidée » si on l'a attrapée.
+- « Passer 10 générations » : les dix sont calculées pour de bon, puis on voit la dernière.
+- La famille de chaque créature est gardée dans le navigateur (`maladroits.v1`) ; le menu « ⋯ » l'exporte et la reprend.
+
+## Réglages du cadrage
+Paysage : deux colonnes de quatre pistes (`LARGE_PISTE`), chacune sa ligne de départ, à 44 cm au moins l'une de l'autre (`ENTRE`, élargi si la portée va plus loin) ; la caméra s'ajuste sur la projection réelle, entre la ligne du haut et les boutons. Portrait : huit pistes empilées (`ECART`), sans défilement.
+La physique d'une portée ne part qu'une fois tout le monde posé et fait exactement les pas de l'essai noté : les distances à l'écran sont celles de la lignée (hors créature attrapée).
+« Une idée ! » : la meilleure note en cours ET le corps porté, à l'endroit. C'est rare (galet : générations 15, 43, 46…).
+
+## Son
+Muet à l'ouverture. Chocs d'après la matière qui touche et celle qui est touchée, frottement continu, petits souffles rares (effort, dépit, joie) : jamais deux à la fois.
+
+## Pas vérifié
+Vraie tablette et vrai téléphone (fluidité, chaleur, toucher) ; écoute à l'oreille des sons (seuls les niveaux ont été mesurés).

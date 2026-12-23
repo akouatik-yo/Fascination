@@ -1,0 +1,7 @@
+Les maladroits : licences et sources
+
+Physique : planck.js 1.4.2 (MIT), texte dans vendor/LICENCE-planck-MIT.txt.
+Rendu : three.js (MIT), partagé avec le module du refuge, texte dans ../refuge/vendor/LICENCE-three-MIT.txt.
+Trigonométrie reproductible : polynômes de fdlibm (Sun Microsystems, usage libre), réécrits dans ml-noyau.js.
+Images (objets, matières, table, fond) : composées pour ce module.
+Sons : entièrement synthétisés (moteur commun ../son/moteur-son.js).

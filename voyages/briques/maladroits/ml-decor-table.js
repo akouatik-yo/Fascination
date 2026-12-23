@@ -28,14 +28,16 @@
   }
   ML.environnement = environnement;
 
-  // le mètre ruban de couturière
-  function imageRuban() {
-    const c = document.createElement('canvas'); c.width = 2048; c.height = 64; const x = c.getContext('2d'), k = 2048 / 50;
-    x.fillStyle = '#d9a63a'; x.fillRect(0, 0, 2048, 64); x.fillStyle = 'rgba(90,40,10,.55)'; x.fillRect(0, 2, 2048, 1.5); x.fillRect(0, 60, 2048, 1.5);
-    x.fillStyle = '#2a1608';
-    for (let i = 0; i < 100; i++) { const cm = i / 2, h = i % 20 === 0 ? 30 : i % 10 === 0 ? 24 : i % 2 === 0 ? 17 : 10; x.fillRect(cm * k - 1, 4, 2, h); }
-    x.font = '600 24px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    for (let i = 5; i < 50; i += 5) x.fillText(String(i), i * k, 55);
+  // le mètre ruban de couturière : d'un seul tenant, de 60 cm derrière le départ à 340 cm devant (le zéro est sur la ligne de départ)
+  const RUBAN0 = -60, RUBAN1 = 340;
+  function imageRuban(maxi) {
+    const W = Math.min(8192, maxi || 8192), c = document.createElement('canvas'); c.width = W; c.height = 64; const x = c.getContext('2d'), k = W / (RUBAN1 - RUBAN0), X = (cm) => (cm - RUBAN0) * k;
+    x.fillStyle = '#d9a63a'; x.fillRect(0, 0, W, 64); x.fillStyle = 'rgba(90,40,10,.55)'; x.fillRect(0, 2, W, 1.5); x.fillRect(0, 60, W, 1.5);
+    for (let i = RUBAN0; i <= RUBAN1; i++) { const h = i % 10 === 0 ? 28 : i % 5 === 0 ? 21 : 11; x.fillStyle = i < 0 ? '#7a4a1c' : '#2a1608'; x.fillRect(X(i) - 1, 4, i % 5 === 0 ? 2.6 : 1.6, h); }
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = '700 ' + Math.round(Math.min(34, k * 4.2)) + 'px Georgia, serif';
+    x.fillStyle = '#2a1608'; for (let i = 0; i <= RUBAN1; i += 10) x.fillText(String(i), X(i), 58);
+    x.font = '600 ' + Math.round(Math.min(24, k * 3)) + 'px Georgia, serif'; for (let i = 5; i < RUBAN1; i += 10) x.fillText(String(i), X(i), 52);
+    x.fillStyle = '#a02818'; x.fillRect(X(0) - 2, 2, 4, 60);
     return c;
   }
 
@@ -50,25 +52,40 @@
     const ciel = new T.HemisphereLight(0xffffff, 0xffffff, 1.6); ciel.color.setRGB(0.36, 0.30, 0.26); ciel.groundColor.setRGB(0.46, 0.25, 0.11); gr.add(ciel);
 
     // ——— la table
-    const UT = { uMlFlou: { value: new T.Vector4(0, 9, 1, 0) }, uMlFond: { value: new T.Color(0.045, 0.020, 0.008) }, uMlAvant: { value: 20 } };
+    const UT = { uMlFlou: { value: new T.Vector4(0, 9, 1, 0) }, uMlProf: { value: 0 }, uMlPiste: { value: new T.Vector4(0, 8, 0, 0) }, uMlDep2: { value: 1e5 }, uMlFond: { value: new T.Color(0.045, 0.020, 0.008) }, uMlAvant: { value: 20 } };
     const mt = new T.MeshLambertMaterial({ color: 0xffffff, transparent: true });
     mt.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, UT, { uMlSoleil: L.uSoleil, uMlT: { value: mt.userData.tex } }); mt.userData.sh = s;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMlW;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvMlW=(modelMatrix*vec4(transformed,1.)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMlW; uniform sampler2D uMlT; uniform vec4 uMlFlou; uniform vec3 uMlFond; uniform float uMlAvant; uniform vec3 uMlSoleil; vec3 mlCire;' + BRUIT)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMlW; uniform sampler2D uMlT; uniform vec4 uMlFlou; uniform vec3 uMlFond; uniform float uMlAvant; uniform vec3 uMlSoleil; uniform float uMlProf; uniform vec4 uMlPiste; uniform float uMlDep2; vec3 mlCire;' + BRUIT)
         .replace('#include <map_fragment>', `
           float mlZ=vMlW.z, mlDist=abs(mlZ-uMlFlou.x), mlF=smoothstep(uMlFlou.y,uMlFlou.y+22.,mlDist)+smoothstep(6.,24.,mlZ-uMlFlou.x)*.8;
           float mlP=floor((mlZ+5.2)/11.5), mlQ=(mlZ+5.2)/11.5-mlP;
           vec2 mlUv=vec2(vMlW.z,vMlW.x)/26.+vec2(mlH(vec2(mlP,3.)),mlH(vec2(mlP,7.))*3.);
           vec3 mlC=texture2D(uMlT,mlUv,mlF*4.5-.4).rgb;
           float mlL=dot(mlC,vec3(.33));
-          mlC=mix(vec3(mlL),mlC,.68)*mix(vec3(.40,.315,.245),vec3(.53,.425,.33),mlH(vec2(mlP,1.)));
+          float mlTon=mlH(vec2(mlP,1.));
+          mlC=mix(vec3(mlL),mlC,.28+.22*mlTon)*mix(vec3(.31,.295,.285),vec3(.54,.515,.465),mlTon);
+          // le bois a vécu : des zones délavées, des auréoles sombres, quelques coups de couteau
+          mlC=mix(mlC,vec3(mlL)*vec3(.60,.59,.55),smoothstep(.52,.84,mlB(vMlW.xz*vec2(.055,.09)+11.))*.65);
+          mlC*=1.-.20*smoothstep(.62,.9,mlB(vMlW.xz*.11+31.));
+          float mlE=mlB(vec2(vMlW.x*.35,vMlW.z*7.)+5.)*mlB(vec2(vMlW.x*.11,vMlW.z*.4)); mlC*=1.+.55*smoothstep(.50,.66,mlE);
           // joints des planches, usure cirée, une trace de tasse
           float mlJ=smoothstep(0.,.004+mlF*.02,mlQ)*smoothstep(1.,.996-mlF*.02,mlQ);
           mlC*=mix(.18+.3*mlF,1.,mlJ);
           float mlU=mlB(vMlW.xz*vec2(.17,.30)+3.);
           mlC*=.78+.42*mlU;
           vec2 mlT0=vec2(vMlW.x-floor(vMlW.x/61.+.5)*61.-17.,vMlW.z+8.5); float mlA=abs(length(mlT0)-3.7); mlC*=1.-.22*smoothstep(.34,.05,mlA);
+          // les pistes : un couloir sur deux un peu plus clair, des filets de craie, la ligne de départ, un repère tous les dix centimètres
+          if(uMlPiste.x>0.){ float u=(uMlPiste.z-mlZ)/uMlPiste.y, xr=vMlW.x-(vMlW.x>uMlDep2-7.?uMlDep2:uMlPiste.w); float dedans=step(-.5,u)*(1.-step(uMlPiste.x-.5,u));
+            mlC*=1.+dedans*.24*step(.5,mod(floor(u+.5),2.));
+            float gr=mlB(vMlW.xz*vec2(11.,17.))*.65+mlB(vMlW.xz*43.)*.35, craie=smoothstep(.16,.55,gr);
+            float bord=abs(fract(u)-.5)*uMlPiste.y, dansB=step(-.62,u)*(1.-step(uMlPiste.x-.38,u)), pix=fwidth(vMlW.z)+1e-4;
+            float filet=(1.-smoothstep(.06,.06+pix,bord))*dansB*.46;
+            float depart=(1.-smoothstep(.24,.24+fwidth(vMlW.x),abs(xr)))*dansB*.95;
+            float tiret=(1.-smoothstep(.09,.09+fwidth(vMlW.x),abs(mod(xr+5.,10.)-5.)))*step(5.,abs(xr))*(1.-smoothstep(.6,.6+pix,bord))*dansB*.4;
+            filet*=1.-step(uMlDep2-9.,vMlW.x)*(1.-step(uMlDep2-6.,vMlW.x));
+            mlC=mix(mlC,vec3(.66,.57,.44),max(max(filet,depart),tiret)*craie); }
           diffuseColor.rgb=mlC;
           float mlRug=.46+.30*(1.-mlU)+.16*(1.-smoothstep(.1,.5,mlL))+.1*mlF;`)
         .replace('#include <normal_fragment_maps>', `
@@ -78,7 +95,7 @@
           { // la fenêtre se couche sur la table : des carreaux de lumière, larges et doux
             vec2 q=vec2(vMlW.x+vMlW.z*.62,vMlW.z); float k=1.2+.05*max(0.,-q.y); q.x=q.x-floor((q.x+23.)/46.)*46.; 
             float cx=smoothstep(-12.6-k,-12.6+k,q.x)*(1.-smoothstep(12.6-k,12.6+k,q.x))*(1.-.62*(1.-smoothstep(.35,.35+k,abs(q.x))));
-            float cz=smoothstep(-31.-k*3.,-31.+k*3.,q.y)*(1.-smoothstep(5.4-k,5.4+k,q.y))*(1.-.55*(1.-smoothstep(.3,.3+k,abs(q.y+9.2))));
+            float cz=smoothstep(-31.+uMlProf-k*3.,-31.+uMlProf+k*3.,q.y)*(1.-smoothstep(5.4-k,5.4+k,q.y))*(1.-.55*(1.-smoothstep(.3,.3+k,abs(q.y+9.2))));
             float c=cx*cz; reflectedLight.directDiffuse*=mix(.62,1.20,c);
             // cire : la pièce s'y reflète un peu, surtout au ras de la table ; le soleil y traîne une lueur
             vec3 v=normalize(vViewPosition), sV=normalize((viewMatrix*vec4(uMlSoleil,0.)).xyz); float nv=clamp(dot(normal,v),0.,1.), fr=.04+.42*pow(1.-nv,4.), br=1.-clamp(mlRug,0.,1.);
@@ -86,13 +103,13 @@
             reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.050,.036,.026);
             mlCire=(vec3(.34,.20,.10)*fr*(.35+br)+vec3(2.7,1.9,1.1)*sp*br*.10*mix(.4,1.,c))*(1.-.6*mlF*0.)*mlJ; }`)
         .replace('#include <opaque_fragment>', `
-          float mlLoin=smoothstep(uMlAvant,45.,-mlZ);
+          float mlLoin=smoothstep(uMlAvant,uMlAvant+25.,-mlZ);
           outgoingLight+=mlCire; diffuseColor.a=1.-mlLoin;
           outgoingLight*=1.-.72*smoothstep(4.,26.,mlZ);
           #include <opaque_fragment>`);
     };
     mt.customProgramCacheKey = () => 'ml-table';
-    const table = new T.Mesh(new T.PlaneGeometry(260, 124, 1, 1), mt); table.rotation.x = -Math.PI / 2; table.position.z = 14; table.receiveShadow = true; table.visible = false; table.renderOrder = -5; gr.add(table); jeter.push(mt, table.geometry);
+    const table = new T.Mesh(new T.PlaneGeometry(260, 236, 1, 1), mt); table.rotation.x = -Math.PI / 2; table.position.z = -42; table.receiveShadow = true; table.visible = false; table.renderOrder = -5; gr.add(table); jeter.push(mt, table.geometry);
 
     // ——— le fond flou
     const mf = new T.ShaderMaterial({
@@ -145,10 +162,10 @@
     const grains = new T.Points(gp, mp); grains.frustumCulled = false; grains.renderOrder = 6; gr.add(grains); jeter.push(gp, mp); let ib = 0;
 
     // ——— le mètre ruban
-    const cr = new T.CanvasTexture(imageRuban()); cr.wrapS = T.RepeatWrapping; cr.colorSpace = T.SRGBColorSpace; cr.anisotropy = 8;
-    const mr = new T.MeshStandardMaterial({ map: cr, color: 0xb0a898, roughness: 0.8, envMapIntensity: 0.4 }); const grb = new T.PlaneGeometry(250, 1.7, 125, 1);
-    const ruban = new T.Mesh(grb, mr); ruban.rotation.x = -Math.PI / 2; ruban.position.set(0, 0.03, 3.6); ruban.receiveShadow = true; ruban.visible = false; gr.add(ruban); jeter.push(cr, mr, grb);
-    { const p = grb.attributes.position, u = grb.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i); u.setX(i, x / 50); p.setY(i, p.getY(i) + 0.10 * Math.sin(x * 0.11) + 0.04 * Math.sin(x * 0.37)); p.setZ(i, 0.02 * Math.sin(x * 0.5)); } }
+    const cr = new T.CanvasTexture(imageRuban(sc.rendu && sc.rendu.capabilities.maxTextureSize)); cr.colorSpace = T.SRGBColorSpace; cr.anisotropy = 8;
+    const mr = new T.MeshStandardMaterial({ map: cr, color: 0xb0a898, roughness: 0.8, envMapIntensity: 0.4 }); const grb = new T.PlaneGeometry(RUBAN1 - RUBAN0, 1.9, 220, 1);
+    const ruban = new T.Mesh(grb, mr); ruban.rotation.x = -Math.PI / 2; ruban.position.set(0, 0.03, 3.6); ruban.receiveShadow = true; ruban.visible = false; gr.add(ruban); jeter.push(cr, mr, grb); let ruban2 = null;
+    { const p = grb.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + (RUBAN0 + RUBAN1) / 2; p.setX(i, x); p.setY(i, p.getY(i) + 0.10 * Math.sin(x * 0.11) + 0.04 * Math.sin(x * 0.37)); p.setZ(i, 0.02 * Math.sin(x * 0.5)); } grb.computeBoundingSphere(); }
 
     const D = {
       groupe: gr, lumiere: L, soleil, table, fond, pret: false, nTaches: 0,
@@ -174,11 +191,23 @@
         const n = Math.min(14, 2 + Math.round(force * 12));
         for (let i = 0; i < n; i++) { const k = NP + ib, a = Math.random() * 6.28, v = (1.5 + 5 * Math.random()) * (0.4 + force); pp[k * 3] = x + Math.cos(a) * 0.4; pp[k * 3 + 1] = y + 0.08; pp[k * 3 + 2] = z + Math.sin(a) * 0.4; vit[ib * 4] = Math.cos(a) * v; vit[ib * 4 + 1] = (0.6 + Math.random() * 1.6) * (0.4 + force); vit[ib * 4 + 2] = Math.sin(a) * v * 0.7; vit[ib * 4 + 3] = 1; pt[k * 3] = 0.3 + 0.5 * Math.random() * (0.6 + force); pt[k * 3 + 1] = 0.3 + 0.4 * force; pt[k * 3 + 2] = a; ib = (ib + 1) % NB; }
       },
-      ruban(v, z) { ruban.visible = !!v; if (z != null) ruban.position.z = z; },
+      // vu d'en haut, un soleil plus haut : les ombres restent sous les pieds
+      soleilHaut(pas, but) { const k = D.hs = but ? Math.min(1, (D.hs || 0) + Math.max(pas, 0.04)) : 0; L.uSoleil.value.set(-0.46 + 0.16 * k, 0.50 + 0.52 * k, 0.73 - 0.2 * k).normalize(); },
+      ruban(v, z, x1) {
+        ruban.visible = !!v; if (z != null) ruban.position.z = z;
+        const deux = !!v && x1 != null; if (deux && !ruban2) { ruban2 = new T.Mesh(grb.clone(), mr); ruban2.rotation.x = -Math.PI / 2; ruban2.position.y = 0.03; ruban2.receiveShadow = true; gr.add(ruban2); jeter.push(ruban2.geometry); }
+        const seg = (x) => Math.max(0, Math.min(220, Math.round((x - RUBAN0) / (RUBAN1 - RUBAN0) * 220)));
+        ruban.geometry.setDrawRange(0, deux ? seg(x1 - 9) * 6 : Infinity);
+        if (ruban2) { ruban2.visible = deux; if (deux) { ruban2.position.x = x1; ruban2.position.z = ruban.position.z; const a = seg(-7); ruban2.geometry.setDrawRange(a * 6, (220 - a) * 6); } }
+      },
+      // n pistes espacées de `ecart`, la première en z = z0, départ en x = x0 (n = 0 : plus de pistes)
+      pistes(n, ecart, z0, x0, x1) { UT.uMlPiste.value.set(n || 0, ecart || 8, z0 || 0, x0 || 0); UT.uMlDep2.value = x1 == null ? 1e5 : x1; },
+      // jusqu'où la table doit rester nette et éclairée (z le plus lointain occupé, négatif)
+      profondeur(z) { const p = Math.min(0, z + 14); UT.uMlProf.value = p; UT.uMlAvant.value = Math.max(20, -z + 26); },
       flou(z, net) { UT.uMlFlou.value.x = z; UT.uMlFlou.value.y = net; },
       pas(t, dt, cam, vise) {
         D.t = t; ms.uniforms.uTps.value = t; mp.uniforms.uTps.value = t; mp.uniforms.uH.value = sc.hauteurPx();
-        table.position.x = vise.x; ruban.position.x = Math.round(vise.x / 50) * 50;
+        table.position.x = vise.x;
         // le fond glisse moins vite que la table (il est loin)
         const zf = -72, dz = cam.position.z - zf; fond.position.set(vise.x, 0, zf);
         const h = 2 * dz * Math.tan(cam.fov * Math.PI / 360), l = h * cam.aspect, ech = Math.max(1, l / 128, h / 80) * 1.22; fond.scale.setScalar(ech); mf.uniforms.uX.value = vise.x * 0.0011 / ech;

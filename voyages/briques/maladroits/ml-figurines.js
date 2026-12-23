@@ -66,7 +66,7 @@
             #endif
             ${o.detail ? `{ vec2 q=vMlL.xy*.23+vec2(vMlL.z*.11,-vMlL.z*.17); vec3 d=texture2D(uMlDet,q).rgb; float l=dot(d,vec3(.33)), l0=dot(texture2D(uMlDet,q,5.).rgb,vec3(.33));
                 float gr=mlB(vMlL.xy*17.+vMlL.z*9.)*.5+mlB(vMlL.xy*41.-vMlL.z*23.)*.5;
-                float pr=clamp(.35/max(length(fwidth(vMlL.xy))*60.,.35),0.,1.), fin=0.;
+                float pr=clamp(.62/max(length(fwidth(vMlL.xy))*60.,.62),0.,1.), fin=0.;
                 if(pr>.3) fin=((mlB(vMlL.xy*95.+vMlL.z*61.)-.5)*.42+smoothstep(.80,.95,mlB(vMlL.xy*150.-vMlL.z*83.))*.5-smoothstep(.82,.95,mlB(vMlL.yx*70.+5.))*.4)*pr;
                 diffuseColor.rgb*=clamp(1.+(l-l0)*1.5+(gr-.5)*.22+fin,.45,1.6); vec2 qx=q+dFdx(vMlL.xy)*.23, qy=q+dFdy(vMlL.xy)*.23; mlHx=mlHx*.35+(dot(texture2D(uMlDet,qx).rgb,vec3(.33))-l)*.55; mlHy=mlHy*.35+(dot(texture2D(uMlDet,qy).rgb,vec3(.33))-l)*.55;
                 // la veine blanche : un vieux filet de quartz qui fait le tour, propre à chacun

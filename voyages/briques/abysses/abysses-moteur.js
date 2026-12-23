@@ -7,7 +7,8 @@ let broken=false,last=0,avg=0,ns=0,check=0,stable=0,showFPS=0;
 
 function step(raw){
  if(raw<=0||document.hidden||broken)return;
- const dt=Math.min(.14,raw)*speed;
+ // temps réel jusqu'à 0,45 s par image : au-delà de 0,14 s, l'intervalle est joué en plusieurs pas, puis dessiné une fois
+ const tout=Math.min(.45,raw),pas=Math.ceil(tout/.14-1e-6),dt=tout/pas*speed;
  if(!paused){
   if(raw<3){avg+=Math.min(.4,raw);ns++}
   if(avg>2){showFPS=ns/avg;
@@ -16,9 +17,12 @@ function step(raw){
     else if(showFPS>48&&++stable>=3){rs=Math.min(rsCap,rs*1.1);stable=0}
    }avg=0;ns=0;
   }
-  time+=dt;clock+=dt;
-  direct(dt);lampUs=ease(lampUs,lampU,3,dt);lampEff=lampUs*dir.lampAuto;
-  camUpdate(dt);snowUpdate(dt);glowsUpdate(dt);music();
+  for(let i=0;i<pas;i++){
+   time+=dt;clock+=dt;
+   direct(dt);lampUs=ease(lampUs,lampU,3,dt);lampEff=lampUs*dir.lampAuto;
+   camUpdate(dt);snowUpdate(dt);glowsUpdate(dt);
+  }
+  music();
  }
  render();hud(false);
 }

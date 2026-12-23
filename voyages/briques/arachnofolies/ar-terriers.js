@@ -367,8 +367,10 @@ const TERRIERS = (() => {
     }
     lumiere() { this.lum = this.reg.nuit ? Lumiere.creer([-0.2, 0.7, 0.6], true) : Lumiere.creer([-0.6, 0.55, 0.58], false); }
     cadrer() {
-      const portrait = this.h > this.w, v = portrait ? { lacet: 0.22, tangage: 0.12, dist: 250 } : { lacet: 0.25, tangage: 0.1, dist: 380 };
-      if (!this._cadre) { this.cam.orbite([-8, portrait ? 58 : 80, 118], v.lacet, v.tangage, v.dist, portrait ? 46 : 38); this.gestes.viser(v.lacet, v.tangage, v.dist); this._cadre = true; }
+      const portrait = this.h > this.w, v = portrait ? { lacet: 0.22, tangage: 0.12, dist: 212 } : { lacet: 0.25, tangage: 0.1, dist: 380 };
+      // en portrait la toile n'occupe qu'une bande étroite : on s'approche, et chaque fil prend un peu de corps et d'éclat
+      this.largeurFil = portrait ? 0.98 : 0.8; this.filGain = portrait ? 2.3 : 2.1; this.corpsFil = portrait ? 1 : 0;
+      if (!this._cadre) { this.cam.orbite([-8, portrait ? 66 : 80, 118], v.lacet, v.tangage, v.dist, portrait ? 46 : 38); this.gestes.viser(v.lacet, v.tangage, v.dist); this._cadre = true; }
       else this.cam.orbite(this.cam.cible, this.cam.lacet, this.cam.tangage, this.cam.dist, portrait ? 46 : 38);
     }
     dedans() { return false; }
@@ -551,7 +553,9 @@ const TERRIERS = (() => {
       if (!this.filsEpais) this.filsEpais = this.fils.filter(f => f.role !== 'ressort' && V.dist(V.lerp(f.A, f.B, 0.5), this.retraite) < 38);
       ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter'; ctx.beginPath();
       for (const f of this.filsEpais) { const a = cam.proj(...f.A, {}), b = cam.proj(...f.B, {}); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
-      ctx.strokeStyle = nuit ? 'rgba(150,170,220,0.22)' : 'rgba(255,214,150,0.3)'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = nuit ? 'rgba(150,170,220,0.22)' : 'rgba(255,214,150,0.3)'; ctx.lineWidth = this.corpsFil ? 1.3 : 1.1; ctx.stroke();
+      if (this.corpsFil) { ctx.strokeStyle = nuit ? 'rgba(140,165,225,0.05)' : 'rgba(255,205,135,0.05)'; ctx.lineWidth = 5; ctx.stroke(); }   // la poussière prise dans la soie diffuse un halo
+      ctx.globalCompositeOperation = 'source-over';
       // jets de soie gluante
       if (this.jets.length && this.proie) { // soie gluante lancée des filières vers la proie, avec ses perles de glu
         const A = this.araignee, f = this.proie, src = V.madd(A.pos, A.f, -A.m.abdo[0] - 0.5), a = cam.proj(...src, {});

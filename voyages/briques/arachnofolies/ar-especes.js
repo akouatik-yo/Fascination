@@ -973,7 +973,38 @@ const ESPECES = (() => {
   }
 
   // feuille vernissée au clair de lune (limbe sombre, nervures, reflet de lune le long de la nervure) ; p0 → p1 = pétiole → pointe
-  function feuilleLune(ctx, x0, y0, x1, y1, larg, L, teinte) {
+  // Vraies feuilles (IMAGES_AR.feuilles) passées au clair de lune : la luminance de la photo sert de relief (estampage dans la
+  // direction de la lune, comme le sol de la Fourmilière), la couleur devient un vert-bleu de nuit, et un lustre large suit le bombé.
+  const FEUILLES = { im: null, cache: new Map() };
+  function feuilleNuit(idx, lx, ly) { // lx, ly : direction de la lune dans le repère de la feuille (pétiole à gauche)
+    const I = typeof IMAGES_AR !== 'undefined' && IMAGES_AR && IMAGES_AR.feuilles; if (!I) return null;
+    if (!FEUILLES.im) { FEUILLES.im = new Image(); FEUILLES.im.src = I.image; }
+    const im = FEUILLES.im; if (!im.complete || !im.naturalWidth) return null;
+    const q = Math.round(Math.atan2(ly, lx) / TAU * 12), cle = idx + ':' + q; let c = FEUILLES.cache.get(cle); if (c) return c;
+    const [rx, ry, w, h] = I.rects[idx], ux = Math.cos(q / 12 * TAU), uy = Math.sin(q / 12 * TAU);
+    c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, rx, ry, w, h, 0, 0, w, h);
+    let D; try { D = g.getImageData(0, 0, w, h); } catch (e) { return null; }
+    const d = D.data, l = new Float32Array(w * h); for (let k = 0; k < w * h; k++) l[k] = (d[k * 4] * 0.3 + d[k * 4 + 1] * 0.55 + d[k * 4 + 2] * 0.15) / 255 * (d[k * 4 + 3] / 255);
+    const lire = (x, y) => l[clamp(Math.round(y), 0, h - 1) * w + clamp(Math.round(x), 0, w - 1)];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x; if (!d[k * 4 + 3]) continue;
+      const v = l[k], rel = clamp((lire(x - ux * 2.2, y - uy * 2.2) - lire(x + ux * 2.2, y + uy * 2.2)) * -2.4, -0.6, 1);
+      const px = (x / w - 0.5) * 2, py = (y / h - 0.5) * 2, cote = 0.5 + 0.5 * clamp(px * ux * 0.5 + py * uy, -1, 1);           // le demi-limbe tourné vers la lune
+      const lustre = Math.exp(-Math.pow((py - uy * 0.42) * 2.6, 2) - Math.pow((px - ux * 0.25) * 1.25, 2));
+      const m = (0.35 + 0.75 * cote) * (1 + 0.55 * Math.min(0, rel)), s = Math.max(0, rel) * (0.35 + 0.65 * cote) + lustre * (0.1 + 0.35 * v);
+      d[k * 4] = clamp(4 + 52 * v * m + 100 * s, 0, 255); d[k * 4 + 1] = clamp(12 + 106 * v * m + 134 * s, 0, 255); d[k * 4 + 2] = clamp(20 + 120 * v * m + 184 * s, 0, 255);
+    }
+    g.putImageData(D, 0, 0); FEUILLES.cache.set(cle, c); return c;
+  }
+  // pose une feuille réelle de p0 (pétiole) à p1 (pointe) ; rend false tant que l'image n'est pas prête
+  function poserFeuille(ctx, idx, x0, y0, x1, y1, larg, L, alpha, miroir) {
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, vx = L[0] - mx, vy = L[1] - my, sg = miroir ? -1 : 1;
+    const c = feuilleNuit(idx, vx * Math.cos(a) + vy * Math.sin(a), sg * (-vx * Math.sin(a) + vy * Math.cos(a))); if (!c) return false;
+    ctx.save(); ctx.translate(x0, y0); ctx.rotate(a); ctx.scale(l / c.width, sg * larg / c.height); ctx.globalAlpha *= alpha == null ? 1 : alpha; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(c, 0, -c.height / 2); ctx.restore(); return true;
+  }
+  function feuilleLune(ctx, x0, y0, x1, y1, larg, L, teinte, idx) {
+    if (idx != null && poserFeuille(ctx, idx, x0, y0, x1, y1, larg * 1.5, L)) return;
     const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, w = larg / 2;
     const bord = (sg) => { ctx.moveTo(x0, y0); ctx.bezierCurveTo(x0 + dx * 0.25 + nx * w * sg * 1.1, y0 + dy * 0.25 + ny * w * sg * 1.1, x0 + dx * 0.75 + nx * w * sg * 0.9, y0 + dy * 0.75 + ny * w * sg * 0.9, x1, y1); };
     ctx.save(); ctx.beginPath(); bord(1); ctx.bezierCurveTo(x0 + dx * 0.75 - nx * w * 0.9, y0 + dy * 0.75 - ny * w * 0.9, x0 + dx * 0.25 - nx * w * 1.1, y0 + dy * 0.25 - ny * w * 1.1, x0, y0); ctx.closePath();
@@ -1115,9 +1146,9 @@ const ESPECES = (() => {
       ctx.strokeStyle = 'rgba(170,195,235,0.4)'; ctx.lineWidth = Math.max(0.6, 0.3 * mm); ctx.beginPath(); ctx.moveTo(r0[0], r0[1] - 0.6 * mm); ctx.quadraticCurveTo(rc[0], rc[1] - 0.6 * mm, r1[0], r1[1] - 0.6 * mm); ctx.stroke();
       ctx.restore();
       const fa = C.mm2px(-46, -52), fb = C.mm2px(-26, -33);
-      feuilleLune(ctx, fa[0], fa[1], fb[0], fb[1], 13 * mm, L, ['#10201c', '#08120f', '#040a09']);
+      feuilleLune(ctx, fa[0], fa[1], fb[0], fb[1], 13 * mm, L, ['#10201c', '#08120f', '#040a09'], 1);
       const fc = C.mm2px(30, -49), fd = C.mm2px(48, -30);
-      feuilleLune(ctx, fc[0], fc[1], fd[0], fd[1], 10 * mm, L, ['#132220', '#091412', '#050b0a']);
+      feuilleLune(ctx, fc[0], fc[1], fd[0], fd[1], 10 * mm, L, ['#132220', '#091412', '#050b0a'], 4);
       // panache d'odeur (visible si l'option est active) : la « vraie » scène est invisible à nos yeux
       if (S.voirOdeur) { // rendu sur une couche au quart de la résolution puis agrandi : un voile doux, sans grain
         const k = 0.25, cw = Math.max(4, Math.ceil(C.w * k)), ch = Math.max(4, Math.ceil(C.h * k));
@@ -1230,11 +1261,38 @@ const ESPECES = (() => {
       }
       if (filet.charge) { const m = mainsFilet(C); filet.charge.x = (m[0][0] + m[3][0]) / 2; filet.charge.y = (m[0][1] + m[3][1]) / 2; }
     };
+    // Le feuillage du bas, composé une fois par taille : fougère et feuilles floues derrière, la grande feuille vernissée où elle
+    // chasse, deux feuilles dans l'ombre devant ; chaque feuille porte son ombre sur celle d'en dessous.
+    let plan = null;
+    function feuillage(ctx, C, L) {
+      const cle = C.w + 'x' + C.h + 'x' + C.dpr;
+      if (!plan || plan.cle !== cle) {
+        const c = document.createElement('canvas'), k = Math.min(1.75, C.dpr), mm = C.pxmm; c.width = Math.round(C.w * k); c.height = Math.round(C.h * k);
+        const g = c.getContext('2d'); g.scale(k, k);
+        const f = (idx, x0, y0, x1, y1, larg, alpha, flou, miroir) => {
+          const a = C.mm2px(x0, y0), b = C.mm2px(x1, y1); let hote = g, t = null;
+          if (flou) { t = document.createElement('canvas'); t.width = Math.max(2, Math.round(C.w * flou)); t.height = Math.max(2, Math.round(C.h * flou)); hote = t.getContext('2d'); hote.scale(t.width / C.w, t.height / C.h); }
+          else { g.save(); g.shadowColor = 'rgba(0,3,8,0.75)'; g.shadowBlur = 5 * mm * k; g.shadowOffsetX = 1.5 * mm * k; g.shadowOffsetY = 3 * mm * k; }
+          const ok = poserFeuille(hote, idx, a[0], a[1], b[0], b[1], larg * mm, L, alpha, miroir);
+          if (flou) { g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, C.w, C.h); } else g.restore();
+          return ok;
+        };
+        if (!f(3, -104, 78, -14, 40, 40, 0.5, 0.35)) return false;
+        f(4, 118, 70, 34, 44, 50, 0.5, 0.4); f(1, -40, 122, -96, 60, 44, 0.6, 0.6);
+        f(1, 104, 104, 16, 70, 48, 0.85, 0, true);
+        f(0, -86, 82, 54, 58, 44, 1, 0);
+        f(2, 30, 128, 88, 80, 36, 0.8, 0); f(4, -118, 112, -30, 92, 38, 0.8, 0, true);
+        plan = { cle, c };
+      }
+      ctx.drawImage(plan.c, 0, 0, C.w, C.h); return true;
+    }
     S.dessiner = (ctx, C) => {
       const L = S.lumiere(C), mm = C.pxmm;
       // la feuille où elle chasse : vernissée, éclairée par la lune ; la tache blanche qu'elle a déposée (cible)
-      const fa = C.mm2px(-78, SOL + 14), fb = C.mm2px(44, SOL - 5);
-      feuilleLune(ctx, fa[0], fa[1], fb[0], fb[1], 24 * mm, L, ['#10211f', '#09140f', '#040a09']);
+      if (!feuillage(ctx, C, L)) {
+        const fa = C.mm2px(-78, SOL + 14), fb = C.mm2px(44, SOL - 5);
+        feuilleLune(ctx, fa[0], fa[1], fb[0], fb[1], 24 * mm, L, ['#10211f', '#09140f', '#040a09']);
+      }
       const tc = C.mm2px(cible.x, cible.y + 1.5); ctx.fillStyle = 'rgba(235,238,240,0.85)'; ctx.beginPath(); ctx.ellipse(tc[0], tc[1], 1.6 * mm, 0.7 * mm, 0, 0, TAU); ctx.fill();
       // échafaudage de fils secs (en « A ») depuis deux rameaux hors champ
       const top1 = C.mm2px(-40, -100), top2 = C.mm2px(35, -100), haut = C.mm2px(pose.x - 3, pose.y - 28), haut2 = C.mm2px(pose.x + 3, pose.y - 28);

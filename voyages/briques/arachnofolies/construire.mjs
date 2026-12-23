@@ -70,6 +70,8 @@ export function genererImages(dossierPng) {
   const planchesProies = {};
   for (const k of ['petits', 'grands']) { const f = join(ICI, '..', 'insectes', 'images', 'planche-' + k + '.webp'); const id = 'IMG_' + cache.size; cache.set(f, id); dejaVuAbs.push([id, f]); planchesProies[k] = id; }
   const papier = trouver('papier'), glandes = trouver('glandes');
+  // feuilles réelles des scènes de nuit (bolas, Deinopis) : cinq objets de la planche « végétation » de la Fourmilière, agrandis deux fois
+  const refFeuilles = existsSync(join(ICI, 'images', 'ar-feuilles.webp')) ? ref('ar-feuilles.webp') : null;
   const refPapier = papier ? ref(papier) : "'data:,'", refGlandes = glandes ? ref(glandes) : "'data:,'"; // sans image : « data:, » (illisible) évite toute requête vers un fichier absent ; les fiches retombent sur leur schéma dessiné
   const lignes = [];
   lignes.push('// Arachnofolies : images (GÉNÉRÉ par `node construire.mjs --images` depuis images/*.webp : ne pas modifier à la main).');
@@ -83,6 +85,7 @@ export function genererImages(dossierPng) {
   lignes.push('  portraits: ' + obj(portraits) + ',');
   lignes.push('  focus: ' + JSON.stringify(FOCUS) + ',');
   lignes.push('  planches: { images: ' + obj(planchesProies) + ', rects: ' + JSON.stringify({ petits: PLJ.petits.rects, grands: PLJ.grands.rects }) + ' },');
+  if (refFeuilles) lignes.push('  feuilles: { image: ' + refFeuilles + ', rects: ' + readFileSync(join(ICI, 'images', 'feuilles-rects.json'), 'utf8').trim() + ' },');
   lignes.push('  papier: ' + refPapier + ',');
   lignes.push('  glandes: ' + refGlandes + ',');
   const cal = join(ICI, 'images', 'glandes-legendes.json');

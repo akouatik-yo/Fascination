@@ -63,7 +63,8 @@
       else { const k = Math.max(0.55, (dy - 5) / ((A.ry + B.ry) * 1.1)); A.ry *= k; B.ry *= k; }                                  // l'une sur l'autre : on aplatit
     }
         // galeries : entrée → chambre la plus proche de l'étage 0 ; chaque chambre → plus proche de l'étage au-dessus ; quelques boucles
-    const g = Math.max(4.2, L * 1.15);
+    // deux ouvrières s'y croisent, pas davantage : une grande espèce (coupeuses) ne creuse pas des tunnels larges comme ses chambres
+    const g = L > 5 ? Math.max(4.6, L * 0.7) : Math.max(4.2, L * 1.15);
     entreesN.forEach((en) => {
       let best = -1, bd = 1e9; for (const id of ids) { const n = nid.noeuds[id]; if (sites[ids.indexOf(id)].e > 0) continue; const d = Math.abs(n.x - nid.noeuds[en].x); if (d < bd) { bd = d; best = id; } }
       A(en, best, g, 1);

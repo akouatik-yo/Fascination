@@ -245,11 +245,14 @@ void main(){
   vec2 r0 = rel(w);
   float ce = uReliefCell;
   float rx = rel(w + vec2(ce, 0.0)).r - rel(w - vec2(ce, 0.0)).r, ry = rel(w + vec2(0.0, ce)).r - rel(w - vec2(0.0, ce)).r;
-  float kR = 1.3 + 0.9 * clamp(loin, 0.0, 1.0);
+  float recul = clamp(loin, 0.0, 1.0);
+  float kR = 1.3 + 1.7 * recul;
   vec2 pR = vec2(rx, ry) / (2.0 * ce) * kR;
   n = normalize(vec3(n.xy / n.z - pR, 1.0));
   float creux = clamp(r0.g / 4.0, -1.0, 1.0);             // < 0 : creux (humides, à l'abri) ; > 0 : bosses (sèches)
   alb *= mix(vec3(1.0), creux < 0.0 ? vec3(0.8, 0.78, 0.74) : vec3(1.09, 1.07, 1.02), abs(creux));
+  // de loin, les creux gardent l'eau (terre sombre, verdie) et les crêtes sèchent (terre claire) : le paysage se lit
+  if (uPont < 0.5) alb *= mix(vec3(1.0), creux < 0.0 ? vec3(0.74, 0.86, 0.62) : vec3(1.5, 1.36, 1.12), min(1.0, abs(creux) * 1.3) * recul * 0.75);
   float ombreR = 1.0;
   if (uPont < 0.5 && uNeon < 0.5) {
     vec2 dirL = normalize(L.xy + 1e-5); float penteL = L.z / max(0.05, length(L.xy));

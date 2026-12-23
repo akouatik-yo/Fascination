@@ -3314,7 +3314,8 @@ void main(){ vec2 p = gl_VertexID==0 ? vec2(-1.0,-1.0) : (gl_VertexID==1 ? vec2(
       else { const k = Math.max(0.55, (dy - 5) / ((A.ry + B.ry) * 1.1)); A.ry *= k; B.ry *= k; }                                  // l'une sur l'autre : on aplatit
     }
         // galeries : entrée → chambre la plus proche de l'étage 0 ; chaque chambre → plus proche de l'étage au-dessus ; quelques boucles
-    const g = Math.max(4.2, L * 1.15);
+    // deux ouvrières s'y croisent, pas davantage : une grande espèce (coupeuses) ne creuse pas des tunnels larges comme ses chambres
+    const g = L > 5 ? Math.max(4.6, L * 0.7) : Math.max(4.2, L * 1.15);
     entreesN.forEach((en) => {
       let best = -1, bd = 1e9; for (const id of ids) { const n = nid.noeuds[id]; if (sites[ids.indexOf(id)].e > 0) continue; const d = Math.abs(n.x - nid.noeuds[en].x); if (d < bd) { bd = d; best = id; } }
       A(en, best, g, 1);
@@ -4077,9 +4078,37 @@ void main(){ vec2 p = gl_VertexID==0 ? vec2(-1.0,-1.0) : (gl_VertexID==1 ? vec2(
       // le dôme d'aiguilles et de brindilles de la fourmi rousse des bois
       for (let q = 0; q < 260; q++) { const an = rng() * TAU, d = Math.sqrt(rng()) * 62; monde.decor.push({ cat: 'dome', planche: 'litiere', objet: [12, 13, 14, 20, 21, 0][(rng() * 6) | 0], x: co.x + Math.cos(an) * d, y: co.y + Math.sin(an) * d * 0.85, a: rng() * TAU, taille: 16 + rng() * 26, h: 0.6 + (1 - d / 62) * 4, couche: 0, teinte: 0.75 + rng() * 0.25 }); }
     }
+    if (!monde.pont && T0.decor && (D.feuilles || D.herbes || D.vegetation)) massifs(monde, trop, prochesNid);
     monde.decor.sort((a, b) => (a.couche - b.couche) || (b.taille - a.taille));
     if (monde.decor.length > 2600) monde.decor.length = 2600;
     monde.decorVersion++;
+  }
+
+  // Massifs : touffes, tas de feuilles poussés par le vent, éboulis. Vus de loin, ils donnent au terrain des lieux et des
+  // vides (un paysage), là où le semis régulier ne donnait qu'un tapis. Tirage à part : le reste du monde n'en dépend pas.
+  function massifs(monde, trop, prochesNid) {
+    const rng = mulberry32((monde.graine ^ 0x6d617373) >>> 0), l = monde.l, h = monde.h, D = monde.T0.decor;
+    const lots = trop ? [['feuillesTrop', D.feuilles, 'vegetationTrop'], ['vegetationTrop', D.vegetation, 'feuillesTrop'], ['mousse', D.mousse, 'brindilles']]
+      : [['herbes', D.herbes, 'vegetation'], ['vegetation', D.vegetation, 'mousse'], ['feuilles', D.feuilles, 'brindilles'], ['cailloux', D.cailloux, 'mousse']];
+    const n = Math.round(l * h / 1e4 * 0.12), centres = [];
+    for (let q = 0; q < n; q++) {
+      let x = 0, y = 0, ok = false; const R0 = 34 + Math.pow(rng(), 1.8) * 150;
+      for (let e = 0; e < 24 && !ok; e++) { x = rng() * l; y = rng() * h; ok = !prochesNid(x, y, R0 + 55) && !centres.some(c => Math.hypot(c[0] - x, c[1] - y) < (c[2] + R0) * 0.9); }
+      if (!ok) continue; centres.push([x, y, R0]);
+      let tot = 0; for (const L of lots) tot += L[1] || 0; let u = rng() * tot, lot = lots[0]; for (const L of lots) { u -= L[1] || 0; if (u <= 0) { lot = L; break; } }
+      const an = rng() * TAU, etire = 0.28 + rng() * 0.42, nb = Math.round(R0 * (trop ? 0.28 : 0.4));
+      for (let k = 0; k < nb; k++) {
+        const cat = rng() < 0.74 ? lot[0] : lot[2], lst = DECOR[cat], g = (cat === 'vegetation' && rng() < 0.75) ? lst[rng() < 0.6 ? 0 : 3] : lst[(rng() * lst.length) | 0], obj = g.o[(rng() * g.o.length) | 0];   // peu de fleurs et de pétales
+        const d = Math.pow(rng(), 0.75) * R0, a = rng() * TAU, px = Math.cos(a) * d, py = Math.sin(a) * d * etire;
+        const xx = x + px * Math.cos(an) - py * Math.sin(an), yy = y + px * Math.sin(an) + py * Math.cos(an);
+        if (xx < 4 || yy < 4 || xx > l - 4 || yy > h - 4) continue;
+        const mm = mmObjet(g.p, obj), coeur = 1.25 - 0.55 * d / R0; let t = g.t[0] + rng() * (g.t[1] - g.t[0]); if (mm > 0) t = clamp(mm * (0.8 + rng() * 0.6), g.t[0] * 0.6, g.t[1] * 1.5); t *= coeur;
+        // les herbes et les plantes rayonnent depuis le cœur de la touffe ; les feuilles mortes tombent n'importe comment
+        const rayonne = cat === 'herbes' || cat === 'vegetation' || cat === 'vegetationTrop';
+        monde.decor.push({ cat, planche: g.p, objet: obj, x: xx, y: yy, a: rayonne ? Math.atan2(yy - y, xx - x) + Math.PI / 2 + (rng() - 0.5) * 0.9 : rng() * TAU, taille: t, h: Math.max(g.h * t, rayonne ? 0.12 * t * coeur : 0), couche: g.h >= 0.3 ? 1 : 0, teinte: 0.78 + 0.3 * (d / R0) + rng() * 0.12 });
+        if (cat === 'cailloux' && t > 7) bloquer(monde, xx, yy, t * 0.34, 1);
+      }
+    }
   }
 
   // ---------- Objets ----------
@@ -4768,6 +4797,15 @@ float sdf(vec2 w) {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 40.0;
   return texture(uSdf, uv).r;
 }
+// lecture bicubique (B-spline en quatre lectures bilinéaires) : en gros plan, la paroi est une courbe, plus une suite de facettes d'un millimètre
+float sdfLisse(vec2 w) {
+  vec2 n = vec2(textureSize(uSdf, 0)), p = w * uSdfK;
+  if (p.x < 0.0 || p.y < 0.0 || p.x > n.x || p.y > n.y) return 40.0;
+  p -= 0.5; vec2 f = fract(p), i = p - f, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / n, h1 = (i + 1.5 + w3 / g1) / n;
+  return g0.y * (g0.x * texture(uSdf, h0).r + g1.x * texture(uSdf, vec2(h1.x, h0.y)).r) + g1.y * (g0.x * texture(uSdf, vec2(h0.x, h1.y)).r + g1.x * texture(uSdf, h1).r);
+}
 void main(){
   vec2 px = gl_FragCoord.xy - uVp.xy; px.y = uVp.w - px.y;
   vec2 w = uCam.xy + (px - uVp.zw * 0.5) / uCam.z;
@@ -4790,12 +4828,12 @@ void main(){
   // cavités : champ de distance du nid en mm (flottant, négatif dans le vide), lu en bilinéaire
   vec2 su = vec2(w.x / L, w.y / uNid.y);
   bool dansNid = su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0;
-  float d0 = dansNid ? sdf(w) : 8.0;
+  float d0 = dansNid ? sdfLisse(w) : 8.0;
   // paroi grumeleuse à l'échelle des grains, sans pointes : ondulation douce, grain de la photo (les grains clairs
   // débordent dans le vide), grain fin qui ne s'ajoute qu'en gros plan ; le bord reste lissé au pixel (couverture)
   float pres = 1.0 - smoothstep(0.0, 3.5, abs(d0));
   float zoomFin = smoothstep(2.0, 0.35, pxmm);
-  float rugo = (vbruit(w * 0.45) - 0.5) * 0.8 + (lum(photo(st, 2.4)) - 0.42) * mix(0.7, 0.45, zoomFin) * uPhoto + (vbruit(w * 1.7) - 0.5) * 0.35 * (0.4 + 0.6 * zoomFin);
+  float rugo = (vbruit(w * 0.45) - 0.5) * 0.8 + (lum(photo(st, 2.4 + zoomFin)) - 0.42) * mix(0.7, 0.45, zoomFin) * uPhoto + (vbruit(w * 1.7) - 0.5) * 0.35 * (0.4 + 0.6 * zoomFin);
   float d = d0 + rugo * mix(0.45, 1.0, pres);
   float aa = max(0.1, pxmm * 0.85);
   float vide = 1.0 - smoothstep(-aa, aa, d);            // part du pixel dans la cavité
@@ -4904,9 +4942,14 @@ void main(){
     const Wd = Math.ceil(nid.largeur * SDF_K), Hd = Math.ceil(nid.profondeur * SDF_K), ik = 1 / SDF_K;
     const F = nid._sdf && nid._sdf.length === Wd * Hd ? nid._sdf : new Float32Array(Wd * Hd);
     F.fill(40);
+    const RACC = 5;
     const boite = (x0, y0, x1, y1, f) => {
       const I0 = Math.max(0, Math.floor(x0 * SDF_K)), I1 = Math.min(Wd - 1, Math.ceil(x1 * SDF_K)), J0 = Math.max(0, Math.floor(y0 * SDF_K)), J1 = Math.min(Hd - 1, Math.ceil(y1 * SDF_K));
-      for (let j = J0; j <= J1; j++) for (let i = I0; i <= I1; i++) { const v = f((i + 0.5) * ik, (j + 0.5) * ik); const k = j * Wd + i; if (v < F[k]) F[k] = v; }
+      for (let j = J0; j <= J1; j++) for (let i = I0; i <= I1; i++) {
+        // union douce (rayon ~ RACC mm) : une galerie s'évase en entrant dans une chambre, au lieu d'y laisser une pointe de terre
+        const v = f((i + 0.5) * ik, (j + 0.5) * ik), k = j * Wd + i, u = F[k], e = RACC - Math.abs(v - u);
+        F[k] = Math.min(u, v) - (e > 0 ? e * e / (4 * RACC) : 0);
+      }
     };
     // chambres : ellipses (aplaties) creusées en proportion de leur état ; plancher plat
     for (const n of nid.noeuds) {
@@ -4935,14 +4978,17 @@ void main(){
         let u = s / N; if (a.etat < 0.97) { u = depuisA ? u * a.etat : 1 - u * a.etat; }
         const uu = 1 - u; pts.push([uu * uu * na.x + 2 * uu * u * a.kx + u * u * nb.x, uu * uu * na.y + 2 * uu * u * a.ky + u * u * nb.y]);
       }
-      for (let s = 0; s < N; s++) {
-        const [x0, y0] = pts[s], [x1, y1] = pts[s + 1];
-        boite(Math.min(x0, x1) - r - 6, Math.min(y0, y1) - r - 6, Math.max(x0, x1) + r + 6, Math.max(y0, y1) + r + 6, (x, y) => {
-          const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
-          const t = clamp(((x - x0) * dx + (y - y0) * dy) / l2, 0, 1);
-          return Math.hypot(x - x0 - dx * t, y - y0 - dy * t) - r;
-        });
-      }
+      // la galerie entière d'un coup (ses segments ne doivent pas s'ajouter entre eux), un peu irrégulière en largeur
+      let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; for (const p of pts) { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
+      boite(bx0 - r - 7, by0 - r - 7, bx1 + r + 7, by1 + r + 7, (x, y) => {
+        let m = 1e9, um = 0;
+        for (let s = 0; s < N; s++) {
+          const x0 = pts[s][0], y0 = pts[s][1], dx = pts[s + 1][0] - x0, dy = pts[s + 1][1] - y0, l2 = dx * dx + dy * dy || 1;
+          const t = clamp(((x - x0) * dx + (y - y0) * dy) / l2, 0, 1), ex = x - x0 - dx * t, ey = y - y0 - dy * t, q = ex * ex + ey * ey;
+          if (q < m) { m = q; um = s + t; }
+        }
+        return Math.sqrt(m) - r * (1 + 0.1 * Math.sin(um * 1.9 + k * 2.3));
+      });
     }
     void T;
     nid._sdf = F;
@@ -5362,11 +5408,14 @@ void main(){
   vec2 r0 = rel(w);
   float ce = uReliefCell;
   float rx = rel(w + vec2(ce, 0.0)).r - rel(w - vec2(ce, 0.0)).r, ry = rel(w + vec2(0.0, ce)).r - rel(w - vec2(0.0, ce)).r;
-  float kR = 1.3 + 0.9 * clamp(loin, 0.0, 1.0);
+  float recul = clamp(loin, 0.0, 1.0);
+  float kR = 1.3 + 1.7 * recul;
   vec2 pR = vec2(rx, ry) / (2.0 * ce) * kR;
   n = normalize(vec3(n.xy / n.z - pR, 1.0));
   float creux = clamp(r0.g / 4.0, -1.0, 1.0);             // < 0 : creux (humides, à l'abri) ; > 0 : bosses (sèches)
   alb *= mix(vec3(1.0), creux < 0.0 ? vec3(0.8, 0.78, 0.74) : vec3(1.09, 1.07, 1.02), abs(creux));
+  // de loin, les creux gardent l'eau (terre sombre, verdie) et les crêtes sèchent (terre claire) : le paysage se lit
+  if (uPont < 0.5) alb *= mix(vec3(1.0), creux < 0.0 ? vec3(0.74, 0.86, 0.62) : vec3(1.5, 1.36, 1.12), min(1.0, abs(creux) * 1.3) * recul * 0.75);
   float ombreR = 1.0;
   if (uPont < 0.5 && uNeon < 0.5) {
     vec2 dirL = normalize(L.xy + 1e-5); float penteL = L.z / max(0.05, length(L.xy));
@@ -6987,8 +7036,8 @@ void main(){
       taille: 'Ouvrière 3 à 5 mm, reine environ 9 mm, mâle ailé environ 4 mm.',
       ou: 'Jardins, pelouses, trottoirs, dessous des pierres et des dalles, de mars à octobre.',
       texte: 'C’est la fourmi que tu croises sur le trottoir : noire, lustrée, à peine plus grande qu’un grain de riz. Elle ne pique pas ; dérangée, elle mord et projette parfois un peu d’acide formique. Elle adore le sucre et le miellat des pucerons, qu’elle « trait » du bout des antennes en échange de sa protection. Quand elle trouve de quoi manger, elle rentre en laissant sur le sol une piste d’odeur ; chaque sœur qui la suit la renforce. Les colonies comptent souvent quelques milliers d’ouvrières, parfois plus de dix mille.',
-      plus: 'Les jeunes reines fondent leur nid seules, enfermées dans une cellule, sans rien manger : elles vivent sur leurs réserves jusqu’à la naissance des premières ouvrières. Une reine de cette espèce a vécu 28 ans en élevage, un record pour un insecte. Les vols nuptiaux de l’été, où toutes les colonies d’une région lâchent leurs ailées le même jour, attirent les oiseaux, et jusqu’aux goélands.',
-      refs: ['hollwils90', 'beckers92', 'seifert18'] },
+      plus: 'Les jeunes reines fondent leur nid seules, enfermées dans une cellule, sans rien manger : elles vivent sur leurs réserves jusqu’à la naissance des premières ouvrières. Une reine de cette espèce a vécu un peu plus de 28 ans en élevage : c’est la plus longue vie adulte documentée chez un insecte. Les vols nuptiaux de l’été, où toutes les colonies d’une région lâchent leurs ailées le même jour, attirent les oiseaux, et jusqu’aux goélands.',
+      refs: ['hollwils90', 'kutter69', 'keller97', 'beckers92', 'seifert18'] },
     { id: 'lasius-flavus', scene: 'prairie', nom: 'Fourmi jaune des prés', latin: 'Lasius flavus', famille: 'Formicidae', groupe: 'Europe', chez: true, preuve: 'doc',
       planche: { k: 'fourmi', sol: 'prairie', col: ['#c9a24a', '#c39a3f', '#bd9238', '#d6b56a', 0.55], mm: 3, items: [['petits', 1, 0.84, 0.25, 0.2, -0.3], ['vegetation', 15, 0.16, 0.82, 0.2, 0.2], ['vegetation', 12, 0.88, 0.8, 0.12, 0]] },
       taille: 'Ouvrière 2 à 4 mm, jaune pâle.',
@@ -7022,13 +7071,13 @@ void main(){
       taille: 'Ouvrières de 3 à 12 mm ; soldats aux grandes mandibules en crochet ; reine sans ailes, environ 2 cm.',
       ou: 'Forêts tropicales d’Amérique centrale et du Sud, sur le sol et dans le sous-bois.',
       texte: 'Elle n’a pas de nid. Toute la colonie, de plusieurs centaines de milliers de fourmis, passe la nuit dans un « bivouac » fait de ses propres corps : des fourmis accrochées les unes aux autres, qui abritent la reine et les larves. Le jour, elle part en raid : un front de plusieurs mètres de large avance dans la litière et capture toute proie qui ne peut pas fuir, surtout d’autres insectes. Ses ouvrières sont presque aveugles : elles se guident à l’odeur et au toucher.',
-      plus: 'La colonie alterne deux phases. Pendant la phase nomade, environ deux semaines, elle déménage presque chaque nuit. Pendant la phase sédentaire, environ trois semaines, elle reste en place et la reine pond d’un coup des dizaines de milliers d’œufs. Quand un obstacle coupe la route, des ouvrières se placent en pont vivant et ajustent sa longueur à ce que le raccourci fait gagner.',
+      plus: 'La colonie alterne deux phases. Pendant la phase nomade, environ deux semaines, elle déménage presque chaque nuit. Pendant la phase sédentaire, environ trois semaines, elle reste en place et la reine pond en quelques jours une couvée énorme, qui peut dépasser cent mille œufs. Quand un obstacle coupe la route, des ouvrières se placent en pont vivant et ajustent sa longueur à ce que le raccourci fait gagner.',
       refs: ['schneirla71', 'couzin03', 'reid15', 'kronauer20'] },
     { id: 'linepithema-humile', scene: 'pont', nom: 'Fourmi d’Argentine', latin: 'Linepithema humile', famille: 'Formicidae', groupe: 'Europe', chez: false, preuve: 'doc',
       planche: { k: 'fourmi', sol: 'gravier', col: ['#6b4a2a', '#684627', '#5a3c21', '#7a5a38', 0.5], mm: 2.5, items: [['nourritures', 3, 0.82, 0.26, 0.22, 0.3], ['nourritures', 0, 0.2, 0.8, 0.07, 0], ['mineral', 12, 0.86, 0.8, 0.12, 0]] },
       taille: 'Ouvrière 2 à 3 mm, brun clair.',
       ou: 'Originaire d’Amérique du Sud ; introduite dans les régions chaudes et tempérées du monde, souvent près des villes.',
-      texte: 'Minuscule, brune, et partout. Venue d’Amérique du Sud avec les cargaisons, elle s’est installée sur tous les continents chauds. Ses colonies ne se battent pas entre elles : des nids très éloignés se reconnaissent et coopèrent, et forment des « supercolonies ». L’une d’elles s’étend sur environ 6 000 kilomètres, de l’Italie au Portugal, le long de la Méditerranée et de l’Atlantique. C’est avec elle qu’a été réalisée en 1989 l’expérience du double pont.',
+      texte: 'Minuscule, brune, et partout. Venue d’Amérique du Sud avec les cargaisons, elle s’est installée sur tous les continents chauds. Ses colonies ne se battent pas entre elles : des nids très éloignés se reconnaissent et coopèrent, et forment des « supercolonies ». L’une d’elles s’étire sur environ 6 000 kilomètres de côtes, le long de la Méditerranée et de l’Atlantique, de l’Italie à la côte atlantique de l’Espagne. C’est avec elle qu’a été réalisée en 1989 l’expérience du double pont.',
       plus: 'Cette absence de frontières en fait une envahisseuse redoutable : elle évince les fourmis locales, qui, elles, se disputent leur territoire et se défendent mal contre une colonie sans fin. Un ennemi sans ennemi.',
       refs: ['giraud02', 'goss89'] },
   ];
@@ -7082,13 +7131,15 @@ void main(){
     { id: 'anatomie', scene: 'jardin', nom: 'Le corps et la démarche', groupe: 'Le corps', preuve: 'doc',
       planche: { k: 'anatomie' },
       texte: 'Trois parties : la tête, avec ses antennes coudées (le nez et les doigts de la fourmi), ses mandibules (pince, main et couteau) et ses yeux ; le thorax, qui porte les six pattes ; et le ventre, ou gastre, relié par un étroit pétiole qui lui donne sa souplesse. Dans le gastre, un estomac pour soi et, devant lui, le jabot social. Elle marche en trépied : trois pattes posées pendant que les trois autres avancent, ce qui la rend très stable sur n’importe quel sol.',
-      plus: 'Une fourmi porte sans peine bien plus que son poids, et son cou, selon une mesure, résisterait à environ 5 000 fois son poids. Les fourmis du désert comptent leurs pas pour retrouver le nid : en leur collant des échasses, ou en leur raccourcissant les pattes, on les fait se tromper de distance.',
+      plus: 'Une fourmi porte sans peine bien plus que son poids, et son cou est étonnamment solide : sur une fourmi à dômes d’Amérique du Nord, il n’a cédé qu’à une traction de 3 400 à 5 000 fois le poids de l’insecte. Les fourmis du désert comptent leurs pas pour retrouver le nid : en leur collant des échasses, ou en leur raccourcissant les pattes, on les fait se tromper de distance.',
       refs: ['zollikofer94', 'nguyen14', 'wittlinger06', 'hollwils90'] },
   ];
 
   const REFS = {
     hollwils90: 'Hölldobler B., Wilson E. O. (1990). The Ants. Harvard University Press.',
     holldobler11: 'Hölldobler B., Wilson E. O. (2011). The Leafcutter Ants: Civilization by Instinct. W. W. Norton.',
+    kutter69: 'Kutter H., Stumper R. (1969). Hermann Appel, ein leidgeadelter Entomologe. Actes du 6e congrès de l’Union internationale pour l’étude des insectes sociaux, Berne : 275-279.',
+    keller97: 'Keller L., Genoud M. (1997). Extraordinary lifespans in ants: a test of evolutionary theories of ageing. Nature 389 : 958-960.',
     seifert18: 'Seifert B. (2018). The Ants of Central and North Europe. Lutra Publications.',
     beckers92: 'Beckers R., Deneubourg J.-L., Goss S. (1992). Trails and U-turns in the selection of a path by the ant Lasius niger. J. Theor. Biol. 159 : 397-415.',
     way63: 'Way M. J. (1963). Mutualism between ants and honeydew-producing Homoptera. Annu. Rev. Entomol. 8 : 307-344.',

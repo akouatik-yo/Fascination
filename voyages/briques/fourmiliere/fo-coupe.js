@@ -32,6 +32,15 @@ float sdf(vec2 w) {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 40.0;
   return texture(uSdf, uv).r;
 }
+// lecture bicubique (B-spline en quatre lectures bilinéaires) : en gros plan, la paroi est une courbe, plus une suite de facettes d'un millimètre
+float sdfLisse(vec2 w) {
+  vec2 n = vec2(textureSize(uSdf, 0)), p = w * uSdfK;
+  if (p.x < 0.0 || p.y < 0.0 || p.x > n.x || p.y > n.y) return 40.0;
+  p -= 0.5; vec2 f = fract(p), i = p - f, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / n, h1 = (i + 1.5 + w3 / g1) / n;
+  return g0.y * (g0.x * texture(uSdf, h0).r + g1.x * texture(uSdf, vec2(h1.x, h0.y)).r) + g1.y * (g0.x * texture(uSdf, vec2(h0.x, h1.y)).r + g1.x * texture(uSdf, h1).r);
+}
 void main(){
   vec2 px = gl_FragCoord.xy - uVp.xy; px.y = uVp.w - px.y;
   vec2 w = uCam.xy + (px - uVp.zw * 0.5) / uCam.z;
@@ -54,12 +63,12 @@ void main(){
   // cavités : champ de distance du nid en mm (flottant, négatif dans le vide), lu en bilinéaire
   vec2 su = vec2(w.x / L, w.y / uNid.y);
   bool dansNid = su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0;
-  float d0 = dansNid ? sdf(w) : 8.0;
+  float d0 = dansNid ? sdfLisse(w) : 8.0;
   // paroi grumeleuse à l'échelle des grains, sans pointes : ondulation douce, grain de la photo (les grains clairs
   // débordent dans le vide), grain fin qui ne s'ajoute qu'en gros plan ; le bord reste lissé au pixel (couverture)
   float pres = 1.0 - smoothstep(0.0, 3.5, abs(d0));
   float zoomFin = smoothstep(2.0, 0.35, pxmm);
-  float rugo = (vbruit(w * 0.45) - 0.5) * 0.8 + (lum(photo(st, 2.4)) - 0.42) * mix(0.7, 0.45, zoomFin) * uPhoto + (vbruit(w * 1.7) - 0.5) * 0.35 * (0.4 + 0.6 * zoomFin);
+  float rugo = (vbruit(w * 0.45) - 0.5) * 0.8 + (lum(photo(st, 2.4 + zoomFin)) - 0.42) * mix(0.7, 0.45, zoomFin) * uPhoto + (vbruit(w * 1.7) - 0.5) * 0.35 * (0.4 + 0.6 * zoomFin);
   float d = d0 + rugo * mix(0.45, 1.0, pres);
   float aa = max(0.1, pxmm * 0.85);
   float vide = 1.0 - smoothstep(-aa, aa, d);            // part du pixel dans la cavité
@@ -168,9 +177,14 @@ void main(){
     const Wd = Math.ceil(nid.largeur * SDF_K), Hd = Math.ceil(nid.profondeur * SDF_K), ik = 1 / SDF_K;
     const F = nid._sdf && nid._sdf.length === Wd * Hd ? nid._sdf : new Float32Array(Wd * Hd);
     F.fill(40);
+    const RACC = 5;
     const boite = (x0, y0, x1, y1, f) => {
       const I0 = Math.max(0, Math.floor(x0 * SDF_K)), I1 = Math.min(Wd - 1, Math.ceil(x1 * SDF_K)), J0 = Math.max(0, Math.floor(y0 * SDF_K)), J1 = Math.min(Hd - 1, Math.ceil(y1 * SDF_K));
-      for (let j = J0; j <= J1; j++) for (let i = I0; i <= I1; i++) { const v = f((i + 0.5) * ik, (j + 0.5) * ik); const k = j * Wd + i; if (v < F[k]) F[k] = v; }
+      for (let j = J0; j <= J1; j++) for (let i = I0; i <= I1; i++) {
+        // union douce (rayon ~ RACC mm) : une galerie s'évase en entrant dans une chambre, au lieu d'y laisser une pointe de terre
+        const v = f((i + 0.5) * ik, (j + 0.5) * ik), k = j * Wd + i, u = F[k], e = RACC - Math.abs(v - u);
+        F[k] = Math.min(u, v) - (e > 0 ? e * e / (4 * RACC) : 0);
+      }
     };
     // chambres : ellipses (aplaties) creusées en proportion de leur état ; plancher plat
     for (const n of nid.noeuds) {
@@ -199,14 +213,17 @@ void main(){
         let u = s / N; if (a.etat < 0.97) { u = depuisA ? u * a.etat : 1 - u * a.etat; }
         const uu = 1 - u; pts.push([uu * uu * na.x + 2 * uu * u * a.kx + u * u * nb.x, uu * uu * na.y + 2 * uu * u * a.ky + u * u * nb.y]);
       }
-      for (let s = 0; s < N; s++) {
-        const [x0, y0] = pts[s], [x1, y1] = pts[s + 1];
-        boite(Math.min(x0, x1) - r - 6, Math.min(y0, y1) - r - 6, Math.max(x0, x1) + r + 6, Math.max(y0, y1) + r + 6, (x, y) => {
-          const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
-          const t = clamp(((x - x0) * dx + (y - y0) * dy) / l2, 0, 1);
-          return Math.hypot(x - x0 - dx * t, y - y0 - dy * t) - r;
-        });
-      }
+      // la galerie entière d'un coup (ses segments ne doivent pas s'ajouter entre eux), un peu irrégulière en largeur
+      let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; for (const p of pts) { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
+      boite(bx0 - r - 7, by0 - r - 7, bx1 + r + 7, by1 + r + 7, (x, y) => {
+        let m = 1e9, um = 0;
+        for (let s = 0; s < N; s++) {
+          const x0 = pts[s][0], y0 = pts[s][1], dx = pts[s + 1][0] - x0, dy = pts[s + 1][1] - y0, l2 = dx * dx + dy * dy || 1;
+          const t = clamp(((x - x0) * dx + (y - y0) * dy) / l2, 0, 1), ex = x - x0 - dx * t, ey = y - y0 - dy * t, q = ex * ex + ey * ey;
+          if (q < m) { m = q; um = s + t; }
+        }
+        return Math.sqrt(m) - r * (1 + 0.1 * Math.sin(um * 1.9 + k * 2.3));
+      });
     }
     void T;
     nid._sdf = F;

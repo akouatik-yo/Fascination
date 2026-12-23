@@ -714,8 +714,9 @@ class Praya extends Animal{
     this.stem=new Ribbons([N]);for(let n=0;n<N;n++)this.stem.st(0,n,n/(N-1),0.42,0.74,1,0.45-0.15*n/N);this.stem.commit();
     this.stem.mat={gel:[1.2,0.6,0.3,0.4],pat:[0,0,0,0],emis:[0.35,0.8,1],opaque:false,two:false};this.stemE=f32(N);
     // bractées
-    this.br=pieces(NC,5,4);for(let p=0;p<NC;p++)for(let j=0;j<4;j++)for(let i=0;i<5;i++)this.br.sv(p*20+j*5+i,i/4,j/3,0.32,0.62,1,0.07+0.06*(1-Math.abs(i-2)/2));
-    this.br.commit();this.br.mat={gel:[2.2,1.2,0.2,0.9],pat:[0,0,0,0],emis:[0.3,0.75,1],opaque:false,two:true};
+    // chacune est un capuchon de gel : presque rien au milieu, la lumière tient dans le bord, le canal et les nervures (motif 24)
+    this.br=pieces(NC,9,7);for(let p=0;p<NC;p++)for(let j=0;j<7;j++)for(let i=0;i<9;i++)this.br.sv(p*63+j*9+i,i/8,j/6,0.5,0.76,0.95,0.13);
+    this.br.commit();this.br.mat={gel:[2.2,1.2,0.2,0.9],pat:[24,0,0,0],emis:[0.3,0.75,1],opaque:false,two:true};
     // filaments pêcheurs
     this.TK=12;this.TP=f32(NC*this.TK*3);this.tent=new Ribbons(new Array(NC).fill(this.TK));
     for(let c=0;c<NC;c++)for(let n=0;n<this.TK;n++)this.tent.st(c,n,n/(this.TK-1),0.45,0.72,1,0.42-0.25*n/this.TK);
@@ -765,14 +766,15 @@ class Praya extends Animal{
       let T=v3.norm([S[ip]-S[im],S[ip+1]-S[im+1],S[ip+2]-S[im+2]]),Sd=v3.norm(v3.cross(T,[0,1,0])),U=v3.cross(Sd,T);
       const c=[S[i],S[i+1],S[i+2]],tw=0.35*Math.sin(m*1.7+t*0.3),e=E[m];
       const cs=Math.cos(tw),sn=Math.sin(tw),S2=v3.add(v3.mul(Sd,cs),v3.mul(U,sn)),U2=v3.sub(v3.mul(U,cs),v3.mul(Sd,sn));
-      for(let j=0;j<4;j++)for(let k=0;k<5;k++){const aa=k/2-1,bb=j/3,o=(m*20+j*5+k)*7,bw=0.075,bl=0.16;
-        for(let q=0;q<3;q++)bd[o+q]=c[q]+T[q]*(bb-0.25)*bl+S2[q]*aa*bw*(1-0.35*bb)+U2[q]*(0.05*(1-aa*aa)+0.025);bd[o+6]=e*(1.2+0.8*(1-Math.abs(aa)));}
+      const lu=e/(1+0.45*e);   // la lumière sature doucement : une crête d'onde reste bleue
+      for(let j=0;j<7;j++)for(let k=0;k<9;k++){const aa=k/4-1,bb=j/6,o=(m*63+j*9+k)*7,bl=0.19,bw=0.085*Math.sqrt(Math.max(0.02,1-Math.pow(Math.abs(bb*1.7-0.75),2.6)));
+        for(let q=0;q<3;q++)bd[o+q]=c[q]+T[q]*(bb-0.3)*bl+S2[q]*aa*bw+U2[q]*(0.075*(1-aa*aa)*Math.sin(PI*Math.min(1,0.25+0.7*bb))+0.02);bd[o+6]=lu;}
       // filament : chaîne qui pend et suit l'eau
       chainStep(TP,m*K,K,0.055,2.2,0.08,0.7,time*0.8+m*0.7,-U[0]*0.2,-1,-U[2]*0.2,c[0]-U[0]*0.02,c[1]-U[1]*0.02,c[2]-U[2]*0.02,dt);
       for(let k=0;k<K;k++)this.tE[k]=e*0.6*(1-k/K);
       this.tent.fill(m,TP,m*K,cam.P,0.005,0.0018,0,this.tE);
-      const g=v3.add(c,v3.mul(U2,0.06));this.stars.push([g[0],g[1],g[2],0.3,0.82,1,e*2.1,0.055+0.025*Math.min(1,e)]);
-      this.stars.push([c[0],c[1],c[2],0.55,0.9,1,e*0.9,0.026]);
+      const g=v3.add(c,v3.mul(U2,0.06));this.stars.push([g[0],g[1],g[2],0.22,0.68,1,lu*0.62,0.05+0.02*Math.min(1,e)]);
+      this.stars.push([c[0],c[1],c[2],0.45,0.86,1,lu*1.25,0.02]);
       for(let k=1;k<K;k+=2){const o=(m*K+k)*3;this.stars.push([TP[o],TP[o+1],TP[o+2],0.32,0.74,1,e*0.75*(1-0.7*k/K),0.014]);}
       if(e>0.3)best.push([e,g]);
       // gastrozoïde : une petite perle orangée que les phares révèlent
@@ -788,64 +790,112 @@ class Praya extends Animal{
 }
 
 // ── Poissons : une seule classe, réglée par espèce ─────────────────
-// Profil du corps (tête, queue), nageoires continues, ondulation (anguilliforme ou plus raide), couleur, transparence.
+// Le corps suit une table de profil : [abscisse (0 museau, 1 pointe de la queue), dos, ventre, demi-largeur], en fractions de la longueur L.
+// La peau, l'œil et les nageoires ont leur matière dans FS_T (motifs 20, 21, 22). Aucun de ces cinq poissons ne porte d'organe lumineux :
+// ils n'émettent rien, toute leur lumière vient des phares (écailles, mucus, chair translucide, rayons des nageoires).
+// peau : 0 chair translucide, 1 écailles, 2 petites écailles d'anguille, 3 peau nue à mucus. raies : nombre de rayons dessinés.
 const POISSONS={
- limace:{L:1.15,H:0.2,Wr:0.85,head:0.36,tail:1.6,amp:0.05,waves:0.9,freq:2.2,col:[0.93,0.78,0.8],belly:[0.98,0.9,0.92],alpha:0.42,fin:[0.3,0.98,0.32],anal:[0.42,0.98,0.26],eye:[0.07,0.018],pat:3,organs:1},
- myxine:{L:1.3,H:0.065,Wr:0.85,head:0.02,tail:0.5,amp:0.1,waves:1.35,freq:3.4,col:[0.2,0.12,0.19],belly:[0.4,0.3,0.36],alpha:0.97,fin:[0.72,1,0.3],anal:[0.8,1,0.22],eye:null,pat:0,barbels:6},
- anguille:{L:1.7,H:0.075,Wr:0.75,head:0.05,tail:1.1,amp:0.075,waves:1.5,freq:3.0,col:[0.34,0.31,0.28],belly:[0.6,0.57,0.52],alpha:0.97,fin:[0.25,1,0.55],anal:[0.33,1,0.45],eye:[0.045,0.016],pat:0},
- grenadier:{L:1.5,H:0.15,Wr:0.75,head:0.45,tail:2.8,amp:0.045,waves:0.85,freq:2.0,col:[0.3,0.28,0.27],belly:[0.5,0.48,0.46],alpha:0.97,fin:[0.16,0.27,1.0],anal:[0.3,1,0.32],eye:[0.07,0.03],pat:0,fin2:[0.34,1,0.18]},
- thalasso:{L:0.62,H:0.13,Wr:0.6,head:0.2,tail:1.3,amp:0.06,waves:0.9,freq:3.2,col:[0.3,0.17,0.12],belly:[0.45,0.3,0.24],alpha:0.97,fin:[0.25,0.95,0.4],anal:[0.45,0.95,0.35],eye:[0.08,0.02],pat:0}
+ // Pseudoliparis swirei : têtard sans écailles, rose translucide, foie visible, dorsale et anale continues, pectorale à deux lobes
+ limace:{L:1.15,peau:0,rang:56,amp:0.05,waves:0.9,freq:2.2,dos:[0.86,0.6,0.62],ventre:[0.95,0.76,0.77],alpha:0.6,
+  prof:[[0,.02,.022,.034],[.025,.05,.045,.072],[.08,.079,.068,.098],[.15,.09,.08,.104],[.24,.083,.08,.088],[.38,.054,.056,.05],[.58,.032,.032,.024],[.78,.017,.017,.011],[.93,.007,.007,.004],[1,.001,.001,.001]],
+  nag:[{b:1,s:[.21,1],h:.044,raies:55},{b:-1,s:[.36,1],h:.038,raies:46}],finA:.4,
+  pect:[{s:.2,h:-.2,len:.135,a:[-.75,.55],raies:17,out:.75},{s:.165,h:-.72,len:.085,a:[-1.35,-.95],raies:5,out:.4}],
+  oeil:[.075,.34,.0085,0],ouie:.175,bouche:[.045,-.3],organes:1},
+ // Eptatretus deani : ni mâchoire, ni nageoire paire, œil caché ; barbillons, ouvertures branchiales, rangée de pores à mucus
+ myxine:{L:1.3,peau:3,rang:90,amp:0.085,waves:1.35,freq:3.4,dos:[0.115,0.066,0.085],ventre:[0.2,0.125,0.15],alpha:1,
+  prof:[[0,.012,.01,.013],[.02,.02,.018,.02],[.08,.027,.026,.025],[.25,.033,.033,.029],[.6,.034,.034,.028],[.8,.03,.03,.02],[.92,.026,.024,.009],[.98,.014,.012,.004],[1,.003,.003,.001]],
+  nag:[{b:1,s:[.84,1],h:.012,raies:30},{b:-1,s:[.8,1],h:.012,raies:36}],finA:.75,pect:[],oeil:null,ouie:0,bouche:null,
+  fils:[-1.25,-.75,-.25,.25,.75,1.25].map(a=>({s:.004,a,len:.032,w:.0032,av:1}))},
+ // Synaphobranchus kaupii : la dorsale naît bien en arrière de l'anus, l'anale est plus haute ; bord clair à l'avant ; bouche fendue au-delà de l'œil
+ anguille:{L:1.7,peau:2,rang:150,amp:0.065,waves:1.5,freq:3.0,dos:[0.2,0.165,0.14],ventre:[0.31,0.27,0.235],alpha:1,
+  prof:[[0,.004,.005,.004],[.025,.012,.012,.0105],[.06,.02,.019,.016],[.11,.025,.024,.019],[.2,.027,.028,.02],[.35,.026,.027,.019],[.6,.02,.021,.012],[.85,.01,.011,.005],[1,.001,.001,.001]],
+  nag:[{b:1,s:[.42,1],h:.017,raies:110},{b:-1,s:[.3,1],h:.024,raies:120}],finA:.6,pect:[{s:.135,h:-.05,len:.05,a:[-.4,.4],raies:14,out:.5}],
+  oeil:[.043,.3,.0078,.6],ouie:.128,bouche:[.066,-.22]},
+ // Coryphaenoides armatus : grosse tête, première dorsale haute à épine, seconde très basse, anale plus haute, queue en fouet sans caudale, barbillon
+ grenadier:{L:1.5,peau:1,rang:78,amp:0.045,waves:0.85,freq:2.0,dos:[0.2,0.165,0.145],ventre:[0.3,0.265,0.25],alpha:1,pique:.1,
+  prof:[[0,.008,.012,.012],[.018,.026,.026,.03],[.055,.05,.048,.048],[.11,.072,.064,.058],[.18,.085,.073,.06],[.27,.076,.068,.05],[.42,.05,.047,.031],[.62,.026,.025,.016],[.82,.011,.011,.006],[1,.001,.001,.001]],
+  nag:[{b:1,s:[.19,.275],h:.1,raies:11,haute:1},{b:1,s:[.36,1],h:.014,raies:112},{b:-1,s:[.29,1],h:.033,raies:115}],finA:.72,pect:[{s:.2,h:.12,len:.12,a:[-.2,.3],raies:18,out:.38}],
+  oeil:[.082,.34,.0225,1],ouie:.178,bouche:[.075,-.62],
+  fils:[{s:.06,a:-1.57,len:.03,w:.0026},{s:.2,a:-1.95,len:.12,w:.003,ar:1},{s:.2,a:-1.19,len:.12,w:.003,ar:1}]},
+ thalasso:{L:0.62,peau:2,rang:80,amp:0.06,waves:0.9,freq:3.2,dos:[0.24,0.13,0.09],ventre:[0.4,0.25,0.19],alpha:1,
+  prof:[[0,.02,.02,.025],[.03,.055,.05,.05],[.1,.095,.085,.08],[.2,.11,.105,.085],[.4,.09,.09,.055],[.7,.045,.045,.024],[.9,.02,.02,.009],[1,.002,.002,.001]],
+  nag:[{b:1,s:[.25,1],h:.06,raies:44},{b:-1,s:[.45,1],h:.05,raies:32}],finA:.7,pect:[{s:.24,h:-.1,len:.13,a:[-.5,.5],raies:15,out:.5}],
+  oeil:[.08,.35,.014,.7],ouie:.21,bouche:[.07,-.35]}
 };
+// profil lissé (Hermite, pentes nulles aux extrêmes) lu une fois pour toutes
+function profilPoisson(P,s,k){let i=0;while(i<P.length-2&&s>P[i+1][0])i++;
+  const g=(a)=>a<=0||a>=P.length-1?0:((P[a+1][k]-P[a][k])*(P[a][k]-P[a-1][k])<=0?0:(P[a+1][k]-P[a-1][k])/(P[a+1][0]-P[a-1][0]));
+  const a=P[i],b=P[i+1],h=b[0]-a[0],t=clamp((s-a[0])/h,0,1),t2=t*t,t3=t2*t;
+  return (2*t3-3*t2+1)*a[k]+(t3-2*t2+t)*h*(i?g(i):(b[k]-a[k])/h*1.8)+(3*t2-2*t3)*b[k]+(t3-t2)*h*g(i+1);}
 class Poisson extends Animal{
   constructor(id){
     super();const q=this.q=POISSONS[id];this.kind='poisson';this.pickR=Math.max(0.5,q.L*0.55);this.viewD=q.L*2.6;this.minD=q.L*0.9;this.maxD=q.L*12;
-    this.hd=[1,0,0];this.stars=[];const NI=13,NJ=this.NJ=34;
+    this.hd=[1,0,0];this.stars=[];const NI=this.NI=25,NJ=this.NJ=46,clair=q.alpha<0.9;
+    // anneaux plus serrés vers la tête, où la forme change vite
+    this.SV=f32(NJ);this.PR=f32(NJ*3);for(let j=0;j<NJ;j++){const s=this.SV[j]=Math.pow(j/(NJ-1),1.45);for(let k=0;k<3;k++)this.PR[j*3+k]=Math.max(.0008,profilPoisson(q.prof,s,k+1))*q.L;}
     this.body=new Grid(NI,NJ,true,false);
-    for(let j=0;j<NJ;j++)for(let i=0;i<NI;i++){const s=Math.sin(i/(NI-1)*TAU),w=Math.max(0,-s),u=j/(NJ-1);
-      const c=[0,1,2].map(k=>q.col[k]+(q.belly[k]-q.col[k])*w);this.body.st(i,j,i/(NI-1),u,c[0],c[1],c[2],q.alpha*(q.alpha<0.6?0.7+0.5*w*(1-u):1));}
-    this.body.commit();this.body.mat={gel:[q.alpha<0.6?2.2:1.3,q.alpha<0.6?1.2:0.4,0.25,0.95],pat:[q.pat,0,0,0],emis:[0,0,0],opaque:q.alpha>0.9,two:q.alpha<0.6};
-    const fin=(a)=>{const g=new Grid(NJ,3,false,false);for(let j=0;j<3;j++)for(let i=0;i<NJ;i++)g.st(i,j,i/(NJ-1),j/2,q.col[0]*1.05,q.col[1]*1.05,q.col[2]*1.05,(q.alpha<0.6?0.22:0.5)*(1-0.4*j/2));
-      g.commit();g.mat={gel:[1.8,1.0,0.3,0.5],pat:[0,0,0,0],emis:[0,0,0],opaque:false,two:true};return g;};
-    this.dorsal=fin();this.anal=fin();this.meshes=[this.dorsal,this.anal,this.body];
-    if(q.fin2){this.dorsal2=fin();this.meshes.unshift(this.dorsal2);}
-    if(q.organs){const g=this.org=new Grid(9,7,true,false);for(let j=0;j<7;j++)for(let i=0;i<9;i++)g.st(i,j,i/8,j/6,0.45,0.18,0.2,0.9);g.commit();
-      g.mat={gel:[2,0.5,0,0.3],pat:[0,0,0,0],emis:[0,0,0],opaque:true,two:false};this.meshes.unshift(g);}
-    if(q.barbels){this.BP=f32(q.barbels*5*3);this.barb=new Ribbons(new Array(q.barbels).fill(5));for(let k=0;k<q.barbels;k++)for(let n=0;n<5;n++)this.barb.st(k,n,n/4,q.belly[0],q.belly[1],q.belly[2],0.8);
-      this.barb.commit();this.barb.mat={gel:[1.3,0.5,0.3,0.4],pat:[0,0,0,0],emis:[0,0,0],opaque:false,two:false};this.meshes.push(this.barb);}
-    this.SP=f32(NJ*3);this.ph=rnd(0,TAU);this.rate=1;this.dash=0;
+    for(let j=0;j<NJ;j++)for(let i=0;i<NI;i++){const w=sstep(.35,-.75,Math.sin(i/(NI-1)*TAU));
+      const c=[0,1,2].map(k=>q.dos[k]+(q.ventre[k]-q.dos[k])*w);this.body.st(i,j,i/(NI-1),this.SV[j],c[0],c[1],c[2],q.alpha);}
+    this.body.commit();this.body.mat={gel:[clair?2.2:1.6,clair?1.1:0.3,0.25,q.peau===3?1.5:1],pat:[20,q.peau,q.rang,q.ouie],emis:q.bouche?[q.bouche[0],q.bouche[1],0]:[0,0,0],opaque:!clair,two:clair};
+    const mem=(nu,nv,raies,teinte,al)=>{const g=new Grid(nu,nv,false,false);for(let j=0;j<nv;j++)for(let i=0;i<nu;i++)g.st(i,j,i/(nu-1),j/(nv-1),q.dos[0]*teinte,q.dos[1]*teinte,q.dos[2]*teinte,al);
+      g.commit();g.mat={gel:[1.8,1.1,0.3,0.6],pat:[22,raies,clair?1:0,0],emis:[0,0,0],opaque:false,two:true};return g;};
+    this.nag=q.nag.map(n=>{const g=mem(n.haute?9:40,4,n.raies,1.25,q.finA);g.def=n;return g;});
+    this.pect=[];for(const p of q.pect)for(const sd of [1,-1]){const g=mem(9,6,p.raies,1.3,q.finA);g.def=p;g.sd=sd;this.pect.push(g);}
+    this.yeux=[];if(q.oeil)for(const sd of [1,-1]){const g=new Grid(17,7,true,false);for(let j=0;j<7;j++)for(let i=0;i<17;i++)g.st(i,j,i/16,j/6,q.dos[0],q.dos[1],q.dos[2],1);
+      g.commit();g.sd=sd;g.mat={gel:[1.5,0,0,1],pat:[21,q.oeil[3],0,0],emis:[0,0,0],opaque:true,two:false};this.yeux.push(g);}
+    this.visc=[];if(q.organes)for(const [s,h,lo,ha,c] of [[.215,-.3,.062,.034,[.86,.36,.3]],[.285,-.42,.04,.024,[.5,.2,.22]]]){const g=new Grid(13,9,true,false);for(let j=0;j<9;j++)for(let i=0;i<13;i++)g.st(i,j,i/12,j/8,...c,1);
+      g.commit();g.def={s,h,lo,ha};g.mat={gel:[1.4,.4,0,.5],pat:[23,0,0,0],emis:[0,0,0],opaque:true,two:false};this.visc.push(g);}
+    // du plus profond au plus proche ; les yeux avant la chair translucide, qui couvre celui de l'autre côté
+    this.meshes=[...this.visc,...this.yeux,...(clair?[]:[this.body]),...this.nag,...(clair?[this.body]:[]),...this.pect];
+    if(q.fils){const n=q.fils.length;this.BP=f32(n*7*3);this.fils=new Ribbons(new Array(n).fill(7));for(let k=0;k<n;k++)for(let m=0;m<7;m++)this.fils.st(k,m,m/6,q.ventre[0]*1.3,q.ventre[1]*1.3,q.ventre[2]*1.3,0.92-0.35*m/6);
+      this.fils.commit();this.fils.mat={gel:[1.3,0.5,0.3,0.4],pat:[0,0,0,0],emis:[0,0,0],opaque:false,two:false};this.meshes.push(this.fils);}
+    this.SP=f32(NJ*3);this.SD=f32(NJ*3);this.UP=f32(NJ*3);this.ph=rnd(0,TAU);this.dash=0;this.o={c:[0,0,0],r:[0,0,0],u:[0,0,0],d:0,v:0,w:0};
   }
   spawn(p,d){this.pos=p.slice();this.alive=true;this.lastP=null;this.hd=cap0(this,d);this.update(0.001);}
   stim(){this.dash=1.6;ping(180,0.02);return true;}
-  rad(u){const q=this.q;// demi-hauteur du corps le long de la longueur (0 : museau, 1 : queue)
-    const head=Math.pow(Math.min(1,u/0.08+0.12),0.55),tail=Math.pow(Math.max(0,1-u),0.35+q.tail*0.5);return q.H*head*tail*(1+q.head*Math.exp(-Math.pow((u-0.16)/0.14,2)));}
+  // repère du corps à l'abscisse s : centre, côté, haut, demi-hauteurs et demi-largeur
+  a(s){const x=Math.pow(clamp(s,0,1),1/1.45)*(this.NJ-1),j=Math.min(this.NJ-2,Math.floor(x)),k=x-j,o=this.o,m=(T,c)=>T[j*3+c]*(1-k)+T[j*3+3+c]*k;
+    for(let c=0;c<3;c++){o.c[c]=m(this.SP,c);o.r[c]=m(this.SD,c);o.u[c]=m(this.UP,c);}o.d=m(this.PR,0);o.v=m(this.PR,1);o.w=m(this.PR,2);return o;}
   update(dt){
-    this.t+=dt;const q=this.q,P=this.pos,t=this.t,NJ=this.NJ;const sp=cap(this,dt,1.1);
+    this.t+=dt;const q=this.q,P=this.pos,t=this.t,NJ=this.NJ,NI=this.NI;const sp=cap(this,dt,1.1);
     this.dash=Math.max(0,this.dash-dt);this.ph+=dt*q.freq*(1+1.8*this.dash+Math.min(2,sp*2));
-    const F=frame3(this.hd),f=F.f,r=F.r,u=F.u,S=this.SP,L=q.L;
-    // colonne : ondulation latérale dont l'amplitude croît vers la queue
-    for(let j=0;j<NJ;j++){const s=j/(NJ-1),A=q.amp*L*(0.15+Math.pow(s,1.3))*(1+0.6*this.dash),lat=A*Math.sin(TAU*q.waves*s-this.ph),vy=0.02*L*Math.sin(t*0.7+s*2);
+    const F=frame3(this.hd),f=F.f,r=F.r,u=F.u,S=this.SP,SD=this.SD,UP=this.UP,L=q.L,pq=q.pique||0;
+    // colonne : ondulation latérale dont l'amplitude croît vers la queue ; le grenadier nage tête légèrement basse
+    for(let j=0;j<NJ;j++){const s=this.SV[j],A=q.amp*L*(0.15+Math.pow(s,1.3))*(1+0.6*this.dash),lat=A*Math.sin(TAU*q.waves*s-this.ph),vy=L*(0.02*Math.sin(t*0.7+s*2)+pq*(s-.35));
       for(let c=0;c<3;c++)S[j*3+c]=P[c]+f[c]*L*(0.35-s)+r[c]*lat+u[c]*vy;}
-    const d=this.body.dyn,NI=13;
-    for(let j=0;j<NJ;j++){const s=j/(NJ-1),jm=Math.max(0,j-1),jp=Math.min(NJ-1,j+1);
-      const T=v3.norm([S[jm*3]-S[jp*3],S[jm*3+1]-S[jp*3+1],S[jm*3+2]-S[jp*3+2]]),sd=v3.norm(v3.cross(T,u)),up=v3.cross(sd,T);
-      const ry=this.rad(s),rx=ry*q.Wr;
-      for(let i=0;i<NI;i++){const a=i/(NI-1)*TAU,ca=Math.cos(a),sa=Math.sin(a),o=(j*NI+i)*7,flat=sa<0?1-0.12*(1-s):1;
-        for(let c=0;c<3;c++)d[o+c]=S[j*3+c]+sd[c]*ca*rx+up[c]*sa*ry*flat;d[o+6]=0;}
-      // nageoires continues : dorsale au-dessus, anale au-dessous
-      const fins=[[this.dorsal,q.fin,1],[this.anal,q.anal,-1]];if(this.dorsal2)fins.push([this.dorsal2,q.fin2,1]);
-      for(const [g,fd,sg] of fins){const h=s<fd[0]||s>fd[1]?0:fd[2]*q.H*Math.pow(Math.sin(PI*(s-fd[0])/(fd[1]-fd[0])),0.6)*(fd[1]>0.97?1:1)+(fd[1]>0.97&&s>0.9?q.H*0.4*(s-0.9)/0.1:0),gd=g.dyn;
-        for(let k=0;k<3;k++){const o=(k*NJ+j)*7,hh=ry*0.92+h*k/2,wv=0.15*h*Math.sin(t*3+s*14)*k/2;for(let c=0;c<3;c++)gd[o+c]=S[j*3+c]+up[c]*sg*hh+sd[c]*wv;gd[o+6]=0;}}
-    }
-    this.body.normals();this.dorsal.normals();this.anal.normals();if(this.dorsal2)this.dorsal2.normals();
-    // yeux : disque sombre et reflet des phares
-    this.stars.length=0;
-    if(q.eye){const s=q.eye[0],j=Math.round(s*(NJ-1)),ry=this.rad(s);
-      for(const sd of [1,-1]){const c=[0,0,0];for(let k=0;k<3;k++)c[k]=S[j*3+k]+r[k]*sd*ry*q.Wr*0.82+u[k]*ry*0.35;
-        this.stars.push([c[0],c[1],c[2],-1,0,0,1,q.eye[1]*L]);const Lt=litBy(c);if(Lt>0.02)this.stars.push([c[0]+u[0]*q.eye[1]*0.3,c[1]+u[1]*q.eye[1]*0.3,c[2]+u[2]*q.eye[1]*0.3,0.8,0.92,1,Lt*1.4,q.eye[1]*0.4*L]);}}
-    if(this.org){const g=this.org.dyn,j0=Math.round(0.2*(NJ-1));for(let j=0;j<7;j++)for(let i=0;i<9;i++){const a=i/8*TAU,ph=j/6*PI,o=(j*9+i)*7,R=this.rad(0.2)*0.45;
-      for(let c=0;c<3;c++)g[o+c]=S[j0*3+c]+f[c]*Math.cos(ph)*R*1.4+r[c]*Math.sin(ph)*Math.cos(a)*R*0.8+u[c]*(Math.sin(ph)*Math.sin(a)*R*0.7-R*0.3);g[o+6]=0;}this.org.normals();}
-    if(this.barb){for(let k=0;k<q.barbels;k++){const a=(k/(q.barbels-1)-0.5)*2.4;for(let n=0;n<5;n++){const o=(k*5+n)*3,l=n*0.02*L*(1+0.1*Math.sin(t*3+k));
-      for(let c=0;c<3;c++)this.BP[o+c]=S[c]+f[c]*l*0.8+r[c]*Math.sin(a)*l*0.7+u[c]*(Math.cos(a)*l*0.4-0.01*L);}this.barb.fill(k,this.BP,k*5,cam.P,0.004*L*4,0.001*L*4,0);}}
+    const d=this.body.dyn;
+    for(let j=0;j<NJ;j++){const jm=Math.max(0,j-1)*3,jp=Math.min(NJ-1,j+1)*3,J=j*3;
+      const T=v3.norm([S[jm]-S[jp],S[jm+1]-S[jp+1],S[jm+2]-S[jp+2]]),sd=v3.norm(v3.cross(T,u)),up=v3.cross(sd,T);
+      for(let c=0;c<3;c++){SD[J+c]=sd[c];UP[J+c]=up[c];}
+      const rd=this.PR[J],rv=this.PR[J+1],rw=this.PR[J+2];
+      for(let i=0;i<NI;i++){const a=i/(NI-1)*TAU,ca=Math.cos(a)*rw,sa=Math.sin(a)*(Math.sin(a)>0?rd:rv),o=(j*NI+i)*7;
+        for(let c=0;c<3;c++)d[o+c]=S[J+c]+sd[c]*ca+up[c]*sa;d[o+6]=0;}}
+    this.body.normals();
+    // nageoires impaires : une membrane tendue sur ses rayons, qui ondule doucement
+    for(const g of this.nag){const n=g.def,gd=g.dyn,nu=g.nu,nv=g.nv,fin=n.s[1]>.97;
+      for(let i=0;i<nu;i++){const e=i/(nu-1),s=n.s[0]+(n.s[1]-n.s[0])*e,o=this.a(s);
+        const h=L*n.h*(n.haute?Math.pow(1-e,.8)*Math.min(1,.45+e*9):Math.min(1,Math.pow(e*7,.7))*(fin?1-.55*e:Math.pow(Math.max(0,Math.sin(PI*Math.min(1,.5+.5*e))),.5)));
+        const base=n.b>0?o.d:o.v,rec=n.haute?.55:.3;
+        for(let k=0;k<nv;k++){const z=k/(nv-1),hh=base*.93+h*z,wv=.16*h*z*Math.sin(t*3+s*15*(n.b>0?1:1.2)),K=(k*nu+i)*7,ar=-h*z*rec-(fin&&e>.94?(e-.94)*L*.35:0);
+          for(let c=0;c<3;c++)gd[K+c]=o.c[c]+o.u[c]*n.b*hh+o.r[c]*wv+f[c]*ar;gd[K+6]=0;}}
+      g.normals();}
+    // pectorales : un éventail attaché au flanc, qui bat lentement
+    for(const g of this.pect){const p=g.def,gd=g.dyn,sd=g.sd,o=this.a(p.s),cw=Math.sqrt(1-p.h*p.h),hb=p.h>0?o.d:o.v,bat=p.out+.28*Math.sin(t*(1.7+this.dash)+sd*.4)*(1+.5*this.dash);
+      for(let i=0;i<g.nu;i++){const e=i/(g.nu-1),an=p.a[0]+(p.a[1]-p.a[0])*e,le=p.len*L*(.62+.38*Math.sin(PI*(.12+.76*e))),cb=Math.cos(bat+.25*Math.sin(t*1.7-e*2)),sb=Math.sin(bat+.25*Math.sin(t*1.7-e*2));
+        for(let k=0;k<g.nv;k++){const z=k/(g.nv-1),K=(k*g.nu+i)*7,l=le*z,w=(e-.5)*.02*L;
+          for(let c=0;c<3;c++)gd[K+c]=o.c[c]+o.r[c]*sd*(cw*o.w*.97+l*sb*(1-.2*z))+o.u[c]*(p.h*hb+w+l*cb*Math.sin(an))-f[c]*l*cb*Math.cos(an);gd[K+6]=0;}}
+      g.normals();}
+    // yeux : deux dômes enchâssés dans la tête
+    for(const g of this.yeux){const [s,h,R]=q.oeil,o=this.a(s),cw=Math.sqrt(1-h*h),n=v3.norm(v3.add(v3.mul(o.r,g.sd*cw/Math.max(.3,o.w/o.d)),v3.mul(o.u,h*.75))),e1=v3.norm(v3.cross(n,o.u)),e2=v3.cross(e1,n),gd=g.dyn,RR=R*L;
+      for(let j=0;j<7;j++)for(let i=0;i<17;i++){const a=i/16*TAU,ph=j/6*PI/2,K=(j*17+i)*7,x=Math.sin(ph)*Math.cos(a)*RR,y=Math.sin(ph)*Math.sin(a)*RR,z=(Math.cos(ph)*.55-.16)*RR;
+        for(let c=0;c<3;c++)gd[K+c]=o.c[c]+o.r[c]*g.sd*cw*o.w+o.u[c]*h*o.d+e1[c]*x+e2[c]*y+n[c]*z;gd[K+6]=0;}
+      g.normals();}
+    for(const g of this.visc){const v=g.def,o=this.a(v.s),gd=g.dyn;for(let j=0;j<9;j++)for(let i=0;i<13;i++){const a=i/12*TAU,ph=j/8*PI,K=(j*13+i)*7;
+      for(let c=0;c<3;c++)gd[K+c]=o.c[c]+f[c]*Math.cos(ph)*v.lo*L+o.r[c]*Math.sin(ph)*Math.cos(a)*o.w*.62+o.u[c]*(Math.sin(ph)*Math.sin(a)*v.ha*L+v.h*o.v);gd[K+6]=0;}g.normals();}
+    if(this.fils){const B=this.BP;q.fils.forEach((b,k)=>{const o=this.a(b.s),ca=Math.cos(b.a),sa=Math.sin(b.a),hb=sa>0?o.d:o.v;
+      for(let m=0;m<7;m++){const z=m/6,l=z*b.len*L,K=(k*7+m)*3,fl=.12*b.len*L*z*z*Math.sin(t*2.6+k*1.7-z*2);
+        for(let c=0;c<3;c++)B[K+c]=o.c[c]+o.r[c]*(ca*(o.w*.9+l*(b.av?.75:.3))+fl)+o.u[c]*(sa*(hb*.95+l*(b.av?.55:b.ar?.45:.9)*(1-.3*z)))+f[c]*(b.av?l*.7:-l*(b.ar?.85:.35));}
+      this.fils.fill(k,B,k*7,cam.P,b.w*L,b.w*L*.3,0);});}
     for(const m of this.meshes)m.upload();
   }
 }

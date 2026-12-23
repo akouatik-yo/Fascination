@@ -284,9 +284,37 @@
       // le dôme d'aiguilles et de brindilles de la fourmi rousse des bois
       for (let q = 0; q < 260; q++) { const an = rng() * TAU, d = Math.sqrt(rng()) * 62; monde.decor.push({ cat: 'dome', planche: 'litiere', objet: [12, 13, 14, 20, 21, 0][(rng() * 6) | 0], x: co.x + Math.cos(an) * d, y: co.y + Math.sin(an) * d * 0.85, a: rng() * TAU, taille: 16 + rng() * 26, h: 0.6 + (1 - d / 62) * 4, couche: 0, teinte: 0.75 + rng() * 0.25 }); }
     }
+    if (!monde.pont && T0.decor && (D.feuilles || D.herbes || D.vegetation)) massifs(monde, trop, prochesNid);
     monde.decor.sort((a, b) => (a.couche - b.couche) || (b.taille - a.taille));
     if (monde.decor.length > 2600) monde.decor.length = 2600;
     monde.decorVersion++;
+  }
+
+  // Massifs : touffes, tas de feuilles poussés par le vent, éboulis. Vus de loin, ils donnent au terrain des lieux et des
+  // vides (un paysage), là où le semis régulier ne donnait qu'un tapis. Tirage à part : le reste du monde n'en dépend pas.
+  function massifs(monde, trop, prochesNid) {
+    const rng = mulberry32((monde.graine ^ 0x6d617373) >>> 0), l = monde.l, h = monde.h, D = monde.T0.decor;
+    const lots = trop ? [['feuillesTrop', D.feuilles, 'vegetationTrop'], ['vegetationTrop', D.vegetation, 'feuillesTrop'], ['mousse', D.mousse, 'brindilles']]
+      : [['herbes', D.herbes, 'vegetation'], ['vegetation', D.vegetation, 'mousse'], ['feuilles', D.feuilles, 'brindilles'], ['cailloux', D.cailloux, 'mousse']];
+    const n = Math.round(l * h / 1e4 * 0.12), centres = [];
+    for (let q = 0; q < n; q++) {
+      let x = 0, y = 0, ok = false; const R0 = 34 + Math.pow(rng(), 1.8) * 150;
+      for (let e = 0; e < 24 && !ok; e++) { x = rng() * l; y = rng() * h; ok = !prochesNid(x, y, R0 + 55) && !centres.some(c => Math.hypot(c[0] - x, c[1] - y) < (c[2] + R0) * 0.9); }
+      if (!ok) continue; centres.push([x, y, R0]);
+      let tot = 0; for (const L of lots) tot += L[1] || 0; let u = rng() * tot, lot = lots[0]; for (const L of lots) { u -= L[1] || 0; if (u <= 0) { lot = L; break; } }
+      const an = rng() * TAU, etire = 0.28 + rng() * 0.42, nb = Math.round(R0 * (trop ? 0.28 : 0.4));
+      for (let k = 0; k < nb; k++) {
+        const cat = rng() < 0.74 ? lot[0] : lot[2], lst = DECOR[cat], g = (cat === 'vegetation' && rng() < 0.75) ? lst[rng() < 0.6 ? 0 : 3] : lst[(rng() * lst.length) | 0], obj = g.o[(rng() * g.o.length) | 0];   // peu de fleurs et de pétales
+        const d = Math.pow(rng(), 0.75) * R0, a = rng() * TAU, px = Math.cos(a) * d, py = Math.sin(a) * d * etire;
+        const xx = x + px * Math.cos(an) - py * Math.sin(an), yy = y + px * Math.sin(an) + py * Math.cos(an);
+        if (xx < 4 || yy < 4 || xx > l - 4 || yy > h - 4) continue;
+        const mm = mmObjet(g.p, obj), coeur = 1.25 - 0.55 * d / R0; let t = g.t[0] + rng() * (g.t[1] - g.t[0]); if (mm > 0) t = clamp(mm * (0.8 + rng() * 0.6), g.t[0] * 0.6, g.t[1] * 1.5); t *= coeur;
+        // les herbes et les plantes rayonnent depuis le cœur de la touffe ; les feuilles mortes tombent n'importe comment
+        const rayonne = cat === 'herbes' || cat === 'vegetation' || cat === 'vegetationTrop';
+        monde.decor.push({ cat, planche: g.p, objet: obj, x: xx, y: yy, a: rayonne ? Math.atan2(yy - y, xx - x) + Math.PI / 2 + (rng() - 0.5) * 0.9 : rng() * TAU, taille: t, h: Math.max(g.h * t, rayonne ? 0.12 * t * coeur : 0), couche: g.h >= 0.3 ? 1 : 0, teinte: 0.78 + 0.3 * (d / R0) + rng() * 0.12 });
+        if (cat === 'cailloux' && t > 7) bloquer(monde, xx, yy, t * 0.34, 1);
+      }
+    }
   }
 
   // ---------- Objets ----------

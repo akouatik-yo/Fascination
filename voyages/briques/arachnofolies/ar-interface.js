@@ -443,11 +443,12 @@ function titreVoyage(q) {
  const f = G.FICHES && FICHES.deScene(s.id);
  el.innerHTML = '<b>' + esc(s.nom) + '</b><i>' + esc(s.latin) + '</i><span>' + esc(s.accroche || '') + '</span>';
  if (mediaV) mediaV.titre(s.nom, s.latin);
- el.classList.add('visible'); clearTimeout(tTitre); tTitre = setTimeout(() => el.classList.remove('visible'), 7500);
+ el.classList.add('visible'); document.body.classList.add('titre-voyage'); clearTimeout(tTitre);
+ tTitre = setTimeout(() => { el.classList.remove('visible'); tTitre = setTimeout(() => document.body.classList.remove('titre-voyage'), 1500); }, 7500); // la légende attend que le titre soit effacé
  void f;
 }
 function arreterVoyage() {
- if (!V.on) return; V.on = false; document.body.classList.remove('voyage'); $('ar-voyage').classList.add('ar-cache'); $('ar-titre-voyage').classList.remove('visible');
+ if (!V.on) return; V.on = false; document.body.classList.remove('voyage'); $('ar-voyage').classList.add('ar-cache'); $('ar-titre-voyage').classList.remove('visible'); clearTimeout(tTitre); document.body.classList.remove('titre-voyage');
  $('ar-voile').style.opacity = '0'; if (mediaV) mediaV.fin();
  if (V.reglagesAvant) { Object.assign(R, V.reglagesAvant); appliquerReglages(); }
  toast('Voyage arrêté');

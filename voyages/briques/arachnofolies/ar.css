@@ -148,6 +148,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;str
 #ar-voyage button{min-height:34px;padding:4px 12px;font-size:12px}
 #ar-titre-voyage{position:fixed;z-index:20;left:0;right:0;bottom:calc(var(--bas) + 86px);text-align:center;pointer-events:none;opacity:0;transition:opacity 1.6s;padding:0 18px}
 #ar-titre-voyage.visible{opacity:1}
+body.titre-voyage #ar-legende{opacity:0}
 #ar-titre-voyage b{display:block;font:normal clamp(24px,6vw,36px)/1.1 var(--serif);text-shadow:0 2px 8px #000}
 #ar-titre-voyage i{display:block;color:#ecd49c;margin-top:2px;text-shadow:0 1px 4px #000}
 #ar-titre-voyage span{display:block;max-width:520px;margin:8px auto 0;font:italic 15px/1.4 var(--serif);color:#fff6e4;text-shadow:0 1px 4px #000}

@@ -57,6 +57,7 @@ precision mediump float;
 #endif
 float sst(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.0,1.0); return t*t*(3.0-2.0*t); }
 #define EMIS(x)
+#define FINESSE(x) 0.0
 `;
 // psrdnoise (c) Stefan Gustavson and Ian McEwan, ver. 2021-12-02, published under the MIT license:
 // https://github.com/stegu/psrdnoise/   — version 2-D « min », reproduite sans modification.
@@ -251,6 +252,82 @@ void main(){
   }
   float seam=0.; float bead=0.; float glint=0.;
   float u=vUv.x, v=vUv.y;
+  float lustre=1.; float poisson=0.;
+  if(pt==20){
+    // Peau de poisson. u : tour du corps (0 flanc, .25 dos, .75 ventre) ; v : longueur. uPat : genre, rangs d'écailles, ouïe ; uEmisCol sert de repère de bouche
+    poisson=1.;
+    float ha=sin(u*6.2831853),fl=abs(cos(u*6.2831853));
+    float gros=psrdnoise(vec2(u*6.,v*9.),vec2(6.,0.),0.,g),fin=psrdnoise(vec2(u*40.,v*uPat.z*1.7),vec2(40.,0.),0.,g);
+    tex=1.+.16*gros+.1*fin*lod;
+    if(uPat.y<.5){
+      // chair translucide : la couche de gel borde les muscles, dont les segments en chevrons se lisent à travers la peau
+      float w=v*uPat.z+1.9*abs(ha)-.55*cos(ha*9.);
+      float seg=smoothstep(.30,.5,abs(fract(w)-.5))*smoothstep(.24,.36,v)*smoothstep(.97,.8,v);
+      float muscle=smoothstep(.98,.55,abs(ha+.05))*smoothstep(.2,.42,v);
+      float tete=smoothstep(.2,.1,v);
+      opa*=.52+.62*muscle+.34*tete-.2*seg*lod;
+      alb=mix(alb,vec3(1.,.55,.52),.34*muscle*(1.-seg));
+      alb=mix(alb,vec3(.96,.4,.42),.5*exp(-pow(abs((v-.165)/.022),2.))*smoothstep(.75,.2,abs(ha)));
+      tex*=1.-.3*seg*lod+.05*fin;
+      lustre=1.5;
+    }else if(uPat.y<2.5){
+      // écailles : rangs décalés, bord arrière clair, chacune inclinée un peu autrement (elle s'allume ou s'éteint sous les phares)
+      float n=uPat.y<1.5?34.:64.; vec2 q=vec2(v*uPat.z,u*n);
+      // chaque écaille recouvre la suivante : son bord arrière est un arc ; au-delà, on voit la base de la rangée de derrière
+      float co=floor(q.x),fx=q.x-co,yy=q.y+.5*mod(co,2.),fy=fract(yy)-.5,arc=.5+.5*(1.-4.*fy*fy);
+      float de=arc-fx,dessous=step(de,0.); vec2 id=vec2(co+dessous,floor(yy+dessous*(.5-mod(co,2.)*1.)));
+      float bord=(1.-dessous)*smoothstep(.34,.03,de),creux=dessous*smoothstep(-.45,.0,de);
+      float net=1.-smoothstep(.28,.62,max(FINESSE(v*uPat.z),FINESSE(ha)*n*.16));   // écailles plus fines qu'un pixel : on n'en garde que la teinte
+      float ecaille=smoothstep(.1,.24,v)*lod*(.25+.75*net);
+      float h=hash21(id*.37+3.1);
+      tex*=1.+ecaille*(uPat.y<1.5?1.:.6)*(.42*bord-.42*creux+.16*(h-.5));
+      lustre=mix(1.1,.7+1.1*h*h+1.3*bord-.5*creux,ecaille);
+      // tête : crêtes osseuses et creux des canaux sensoriels
+      float cr=psrdnoise(vec2(u*14.,v*52.),vec2(14.,0.),0.,g);
+      tex*=1.+(1.-smoothstep(.12,.2,v))*(.3*smoothstep(.1,.0,abs(cr))-.16*smoothstep(.1,.5,cr));
+    }else{
+      // peau nue couverte de mucus : reflets larges, pores à mucus en rangée basse, ouvertures branchiales
+      float x=v*uPat.z,d=length(vec2(fract(x)-.5,(ha+.72)*6.));
+      float pore=smoothstep(.3,.12,d)*lod*smoothstep(.03,.06,v)*smoothstep(.95,.9,v)*(1.-smoothstep(.19,.2,v)*smoothstep(.33,.32,v));
+      float br=v*92.,db=length(vec2(fract(br)-.5,(ha+.6)*5.));
+      float trou=smoothstep(.34,.16,db)*step(.21,v)*step(v,.325),levre=smoothstep(.5,.36,db)*step(.21,v)*step(v,.325);
+      alb=mix(alb,vec3(.62,.5,.52),.75*pore+.35*levre);alb*=1.-.85*trou;
+      tex*=1.+.3*gros;lustre=1.7+.7*fin;
+    }
+    // ligne latérale, ouïe, bouche
+    float lat=smoothstep(.05,.015,abs(ha-.22+.25*smoothstep(.1,.5,v)))*fl*smoothstep(.17,.24,v)*smoothstep(.95,.7,v);
+    if(uPat.y>.5&&uPat.y<2.5)tex*=1.-.38*lat*(.6+.4*sin(v*uPat.z*6.28));
+    if(uPat.w>.01){float o=uPat.w+.02*sqrt(max(0.,1.-ha*ha))-.02*ha,dv=v-o,m=smoothstep(.92,.6,abs(ha+.12));
+      tex*=1.-m*(.72*exp(-pow(abs(dv/.0042),2.))*(uPat.y<.5?.45:1.)-.28*exp(-pow(abs((dv+.011)/.008),2.)));}
+    if(uEmisCol.x>.001){float b=ha-uEmisCol.y-(uEmisCol.x-v)*3.*uEmisCol.x/.07*.35;float k=smoothstep(uEmisCol.x,uEmisCol.x*.86,v);
+      alb*=1.-.85*k*smoothstep(.09,.025,abs(b));tex*=1.+.3*k*smoothstep(.05,.1,-b)*smoothstep(.24,.12,-b);}
+  }else if(pt==21){
+    // Œil de poisson : grande pupille ouverte pour le noir, iris mince et métallique (uPat.y), bord enfoncé dans la peau
+    poisson=1.;
+    float pu=mix(.8,.56,uPat.y),fi=.5+.5*sin(u*6.2831853*37.+3.*sin(u*50.));
+    vec3 iris=mix(vec3(.05,.06,.07),vec3(.62,.58,.45)*(.7+.5*fi),uPat.y);
+    alb=mix(vec3(.004,.007,.01),iris,smoothstep(pu,pu+.05,v));
+    alb=mix(alb,vCol*.5,smoothstep(.88,.97,v));tex=1.;lustre=0.;
+  }else if(pt==22){
+    // Nageoire : rayons plus denses que la membrane, qui s'amincit et se festonne vers le bord
+    poisson=.6;
+    float ph=fract(u*uPat.y+.12*v)-.5,ray=smoothstep(.34,.05,abs(ph)),vue=lod*(1.-smoothstep(.16,.5,FINESSE(u*uPat.y)));
+    ray=mix(.42,.18+.82*ray,vue);
+    float mem=psrdnoise(vec2(u*uPat.y*.5,v*3.),vec2(0.),0.,g);
+    cut=smoothstep(1.,.76,v+.05*mem);
+    opa*=(.42+.58*ray)*(1.-.4*v);
+    tex=.85+.45*ray+.12*mem;alb=mix(alb,vec3(.8,.78,.76),.18*ray+.16*smoothstep(.75,1.,v));
+    lustre=.5+ray;
+  }else if(pt==24){
+    // Bractée de siphonophore : capuchon de gel, limpide au milieu ; bord, canal médian et fines nervures portent la lumière
+    float a=abs(u-.5)*2.,b=max(a,abs(v*2.-1.)),bord=smoothstep(.78,.97,b),canal=smoothstep(.13,.02,a)*smoothstep(.98,.7,v);
+    float ner=pow(abs(cos(a*9.+v*3.)),14.)*smoothstep(.0,.3,a);
+    opa*=.55+1.7*bord+.8*canal;tex=.8+.5*bord+.4*ner;em=.10+.85*bord+.8*canal+.22*ner;
+    alb=mix(alb,vec3(.8,.93,1.),.4*bord);
+  }else if(pt==23){
+    // Viscères vus à travers la chair : volumes doux, veinés
+    poisson=1.;float n=psrdnoise(vec2(u*7.,v*5.),vec2(7.,0.),0.,g);tex=1.+.22*n-.25*smoothstep(.12,.0,abs(n));lustre=.6;
+  }
   if(pt==17){
    float stripe=sin(u*6.283*14.+4.*sin(13.*v+uTime*.22));
    float scale=cos(379.*v+stripe*2.9);
@@ -317,7 +394,7 @@ void main(){
     vec2 mg; float mn=psrdnoise(vUv*vec2(uGel.z*14.0+6.0,9.0)+vec2(uTime*0.02,0.0),vec2(0.0),0.0,mg);
     Nf=normalize(Nf+N*(mn*0.10));
   }
-  vec3 emc=uEmisCol*(vEmis*em)*exp(-uAbs*dCam*0.6)*cut;
+  vec3 emc=uEmisCol*(vEmis*em)*exp(-uAbs*dCam*0.6)*cut; if(pt==20)emc=vec3(0.);
   if(pt==9){opa=clamp(opa*1.72,0.,.93);tex*=1.53;} float alpha=opa*cut;
   if(uEmisOnly>0.5){ gl_FragColor=vec4(emc,alpha)*uVisibility*smoothstep(.072,.255,dCam); EMIS(gl_FragColor) return; }
   // ── Matière gélatineuse : l'essentiel de l'effet vient d'ici ──
@@ -328,6 +405,9 @@ void main(){
   a1*=(.13+.87*smoothstep(.86,.99,dot(-L,uLampDir)));
   // diffusion des deux faces : un gel n'a pas d'ombre franche
   vec3 diff=a0*(0.28+0.72*abs(ndl0))+a1*(0.28+0.72*abs(ndl1));
+  // un corps plein, lui, a un volume : ses flancs tournent dans l'ombre
+  if(poisson>0.){vec3 vol=a0*(.07+1.15*pow(clamp(.72*ndl0+.28,0.,1.),1.4))+a1*(.07+1.15*pow(clamp(.72*ndl1+.28,0.,1.),1.4));
+    vol*=.62+.38*smoothstep(-.7,.6,Nf.y);diff=mix(diff,vol,poisson*(pt==20&&uPat.y<.5?.55:1.));}
   // contre-jour : la lumière traverse l'animal et révèle ses canaux
   float back=pow(max(dot(-Vv,normalize(uLampPos[1]-vPos)),0.0),2.2);
   float edge=pow(max(1.0-andv,0.0),max(1.0,uGel.x*0.8));
@@ -341,6 +421,7 @@ void main(){
   }
   // teinte du gel : légèrement plus dense vu de biais, plus clair de face
   vec3 gelTint=mix(vec3(0.92,0.98,1.0),vec3(0.72,0.9,1.0),edge*0.6);
+  gelTint=mix(gelTint,vec3(1.),poisson);
   vec3 col=alb*tex*gelTint*(diff*(0.79+0.85*edge)+bio*1.7);
   // la lumière arrière illumine le bord : c'est ce qui donne l'impression de chair translucide
   col+=alb*tex*a1*back*(0.35+0.65*edge)*vec3(0.55,0.8,0.75)*uGel.y*0.6;
@@ -352,13 +433,15 @@ void main(){
   vec3 H0=normalize(normalize(uLampPos[0]-vPos)+Vv);
   vec3 H1=normalize(normalize(uLampPos[1]-vPos)+Vv);
   float s0=max(dot(Nf,H0),0.0), s1=max(dot(Nf,H1),0.0);
-  col+=(a0*(pow(s0,7.0)*0.05+pow(s0,90.0)*0.20)+a1*(pow(s1,7.0)*0.04+pow(s1,90.0)*0.14))*uGel.w;
+  col+=(a0*(pow(s0,7.0)*0.05+pow(s0,90.0)*0.20)+a1*(pow(s1,7.0)*0.04+pow(s1,90.0)*0.14))*uGel.w*lustre;
   // arcs-en-ciel des peignes et irisations de la membrane
   col+=irid*(0.55+0.45*edge)*(0.0+1.4*clamp((a0.r+a1.r)*0.65,0.0,1.0));
   // absorption de l'eau sur le trajet : le rouge meurt le premier, le bleu persiste
   col*=exp(-uAbs*dCam*.32*uReach);
     vec3 rimLight=vec3(.24,.76,1.)*pow(abs(1.-min(andv,1.)),2.)*(.14+.86*max(Nf.y,0.));
-  col+=rimLight*min(1.,uLampCol[0].g)*1.25;
+  col+=rimLight*min(1.,uLampCol[0].g)*1.25*(1.-.8*poisson);
+  if(pt==21){float li=min(1.4,a0.b+a1.b);
+    col+=vec3(.16,.42,.40)*li*uPat.y*smoothstep(.5,.0,v)*.35+vec3(.9,.97,1.)*li*(pow(max(0.,dot(Nf,normalize(Vv+vec3(-.2,.55,.1)))),160.)*1.3+pow(max(1.-andv,0.),4.)*.12);}
   col+=vec3(.61,.84,1.)*(seam*.97+bead*.84)*min(1.5,a0.b+a1.b);
   if(pt==5){col+=vec3(1.)*pow(s0,35.)*.85*a0.b;}
   if(pt==3){col+=vec3(.39,.051,.014)*max(0.,Nf.y+.33)*min(1.,uLampCol[0].r);}
@@ -691,7 +774,7 @@ const LUMIERE_ABYSSES={halo:[.42,.62,.62,.46,.34],knee:.85,blanc:0,agx:0,pers:4,
 function es3(src,frag){
   src=src.replace(/\battribute\b/g,'in').replace(/\bvarying\b/g,frag?'in':'out');
   if(frag)src=src.replace('#define EMIS(x)\n','#define EMIS(x) o1=(x);\nlayout(location=0) out vec4 o0;\nlayout(location=1) out vec4 o1;\nuniform float uEmissive;\n')
-    .replace(/\btexture2D\b/g,'texture').replace(/\bgl_FragColor\b/g,'o0');
+    .replace('#define FINESSE(x) 0.0\n','#define FINESSE(x) fwidth(x)\n').replace(/\btexture2D\b/g,'texture').replace(/\bgl_FragColor\b/g,'o0');
   return '#version 300 es\n'+src;
 }
 let pT,pP,pB,pC;

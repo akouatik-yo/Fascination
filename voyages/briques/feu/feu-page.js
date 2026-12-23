@@ -11,8 +11,8 @@
   if (prm.has('banc')) r.banc = true;
 
   const SCENES = {
-    foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glisse une bûche pour découvrir les braises qui couvaient dessous, touche-la pour la retourner, ajoutez du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
-    front: { titre: 'Front de feu', sous: 'toute la largeur, sur le noir', voir: 'Un front de flammes qui court sur tout le bas de l’écran, sur fond noir', note: 'Sept foyers mobiles s’intensifient, se creusent et fusionnent d’un bord à l’autre. Chaque outil agit à l’endroit visé.' },
+    foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glisse une bûche pour découvrir les braises qui couvaient dessous, touche-la pour la retourner, ajoute du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
+    front: { titre: 'Front de feu', sous: 'dans l’herbe sèche, la nuit', voir: 'Un front de flammes qui court d’un bord à l’autre dans l’herbe sèche, devant une lisière, la nuit', note: 'Sept foyers mobiles s’intensifient, se creusent et fusionnent d’un bord à l’autre. Chaque outil agit à l’endroit visé.' },
     boule: { titre: 'Boule de feu', sous: 'une coquille de flammes en volume', voir: 'Une boule de feu qui bout et lance des flammes dans toutes les directions, sur fond noir', note: 'Sans pesanteur : l’air chaud fuit le cœur dans toutes les directions. Chaque réaction part dans la direction locale des flammes, même sous la boule.' },
   };
   const OUT = {

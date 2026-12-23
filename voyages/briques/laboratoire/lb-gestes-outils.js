@@ -9,6 +9,7 @@
   function contenant(o, marge) { // récipient ouvert dont l'ouverture est sous la pointe de l'outil (x,y = pointe)
     var best = null, bd = 1e9; S.objs.forEach(function (c) { var t = T[c.type]; if (c === o || !t.vol || t.appareil || t.outil || t.pipette && false) return; if (t.pipette) return; var m = S.bouche(c), g = S.geom(c), dx = Math.abs(o.x - m.x); if (dx > m.demi * (marge || 1.1) + 6) return; if (o.y < m.y - S.L.pxCm * 4 || o.y > g.yb + g.h * 0.35) return; if (dx < bd) { bd = dx; best = c; } }); return best;
   }
+  function lameProche(o) { return S.objs.filter(function (c) { if (!T[c.type].lame || c.tenu) return false; var g = S.geom(c); return Math.abs(o.x - c.x) < g.w * 0.6 && o.y > g.y0 - S.L.pxCm * 4 && o.y < g.yb + S.L.pxCm * 2.5; })[0] || null; }
   function pointeDansLiquide(o, c) { var v = LB.contenu.volume(c.contenu); if (!v) return false; var s = S.surfaceMonde(c); return o.y >= s.y - 2; }
 
   /* à la saisie / au lâcher */
@@ -18,6 +19,7 @@
     var c = contenant(o, 1.0);
     if (t.pipette) {
       if (c) { var m = S.bouche(c), g = S.geom(c), v = LB.contenu.volume(c.contenu), s = S.surfaceMonde(c); o.x = clamp(o.x, m.x - m.demi * 0.7, m.x + m.demi * 0.7); o.y = v ? Math.min(g.yb - 6, Math.max(s.y + 10, m.y + S.L.pxCm * 1.2)) : Math.min(g.yb - 6, m.y + S.L.pxCm * 4); o.dans = c.id; o.angle = clamp((o.x - m.x) / Math.max(1, m.demi) * 0.12, -0.12, 0.12); o.sur = null; o.prof = c.prof; LB.son.jouer('tink', .4); S.majBarre(); return true; }
+      var la = lameProche(o); if (la) { var gl = S.geom(la); o.x = gl.x0 + gl.w * 0.36; o.y = gl.y0 - 1; o.dans = la.id; o.sur = null; o.prof = la.prof; LB.son.jouer('tink', .4); S.majBarre(); return true; }   // au-dessus d'une lame : la pointe se place sur le verre (la paillasse la repoussait à côté)
       return false; // posée sur la paillasse (G.poser)
     }
     if (t.outil === 'spatule') {

@@ -539,43 +539,59 @@ void main(){
 }`;
 
   // mousse continue : hauteur = union de sphères (mélange MAX), couleur = couloirs additifs ; puis surface éclairée
-  F.VS_SPH = '#version 300 es\nlayout(location=0) in vec4 aA; layout(location=1) in vec4 aC; uniform vec2 uRes; out vec2 vQ; out float vR;\n' +
+  F.VS_SPH = '#version 300 es\nlayout(location=0) in vec4 aA; layout(location=1) in vec4 aC; uniform vec2 uRes; out vec2 vQ; out float vR, vB;\n' +
     'void main(){ vec2 q = vec2(gl_VertexID == 1 || gl_VertexID == 4 || gl_VertexID == 5 ? 1. : -1., gl_VertexID == 2 || gl_VertexID == 3 || gl_VertexID == 5 ? 1. : -1.);\n' +
-    '  vec2 p = aA.xy + q * aA.z; vQ = q; vR = aA.z; gl_Position = vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.); }';
-  F.sph = HEAD + 'in vec2 vQ; in float vR; out vec4 o; void main(){ float d2 = dot(vQ, vQ); if (d2 > 1.) discard; float h = vR * sqrt(1. - d2); o = vec4(h, 0., 0., h); }';
+    '  vec2 p = aA.xy + q * aA.z; vQ = q; vR = aA.z; vB = aA.w; gl_Position = vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.); }';
+  F.sph = HEAD + 'in vec2 vQ; in float vR, vB; out vec4 o; void main(){ float d2 = dot(vQ, vQ); if (d2 > 1.) discard; float h = vB + vR * sqrt(1. - d2); o = vec4(h, 0., 0., h); }';
   F.mousse2 = HEAD + ECL + `
-in vec2 vUv; uniform sampler2D uH, uC; uniform vec2 uTx; uniform float uT, uPx;
+in vec2 vUv; uniform sampler2D uH, uC; uniform vec2 uTx; uniform float uT, uPx, uK;
 out vec4 o;
 float cell(vec2 p){ vec2 i = floor(p), f = fract(p); float m = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 g = vec2(x, y); vec2 r = g + vec2(alea(i + g), alea(i + g + 3.1)) - f; m = min(m, dot(r, r)); } return sqrt(m); }
+float H(vec2 d){ return texture(uH, vUv + d * uTx).r; }
 void main(){
-  float h = texture(uH, vUv).r;
+  float h = H(vec2(0.));
   vec2 px = vec2(vUv.x, 1. - vUv.y) * uRes;
+  // bord : couverture moyennée sur neuf lectures (la hauteur d'une sphère part à la verticale : un seuil sur une seule lecture faisait des dents de scie)
+  float cov = smoothstep(0., 2.5, h) * 2., large = 0., loin = 0.;
+  if (h + H(vec2(1.3, 0.)) + H(vec2(-1.3, 0.)) + H(vec2(0., 1.3)) + H(vec2(0., -1.3)) <= 0.){   // le plus souvent rien ici : on épargne les vingt-quatre lectures qui suivent
+    float a0 = .3 * smoothstep(0., 8., H(vec2(-2., 5.)) + H(vec2(0., 10.)) * .6) * step(.99, uK);
+    if (a0 < .01) discard;
+    o = vec4(0., 0., 0., a0); return;
+  }
+  for (int i = 0; i < 8; i++){ float a = 6.2832 * (float(i) + .5) / 8.; vec2 d = vec2(cos(a), sin(a)); cov += smoothstep(0., 2.5, H(d * 1.3)); large += H(d * 4.); loin += H(d * 11.); }
+  cov *= .1; large *= .125; loin *= .125;
   vec3 L = eclairage(px);
-  if (h < .6){
+  if (cov < .02){
     // ombre de contact : la mousse au-dessus assombrit ce qui est juste dessous
-    float hs = texture(uH, vUv + vec2(-.4, 1.) * uTx * 5.).r + texture(uH, vUv + vec2(0., 1.) * uTx * 10.).r * .6;
+    float hs = H(vec2(-2., 5.)) + H(vec2(0., 10.)) * .6;
     float a = .3 * smoothstep(0., 8., hs);
     if (a < .01) discard;
-    o = vec4(0., 0., 0., a); return;
+    o = vec4(0., 0., 0., a) * step(.99, uK); return;
   }
-  float a = smoothstep(.6, 1.8, h);
-  // normale de la surface lisse (hauteur en px écran : uPx px écran par texel)
-  float hl = texture(uH, vUv - vec2(uTx.x, 0.)).r, hr = texture(uH, vUv + vec2(uTx.x, 0.)).r, hb = texture(uH, vUv - vec2(0., uTx.y)).r, ht = texture(uH, vUv + vec2(0., uTx.y)).r;
-  vec3 n = normalize(vec3((hl - hr) / (2. * uPx), (hb - ht) / (2. * uPx), 1.));
+  float a = smoothstep(.2, .7, cov) * uK;
   vec4 cc = texture(uC, vUv); vec3 alb = cc.a > 1e-4 ? cc.rgb / cc.a : vec3(.95);
-  vec3 ld = normalize(vec3(-.35, .7, .62));
-  float dif = .38 + .62 * max(dot(n, ld), 0.);
-  // micro-bulles : deux échelles de cellules, de fines bulles brillantes, une translucidité aux bords minces
-  float c1 = cell(px * .55), c2 = cell(px * 1.4 + 7.), c3 = cell(px * .22 + 3.);
-  float bul = .84 + .1 * smoothstep(.08, .5, c1) + .06 * smoothstep(.0, .35, c3) - .16 * (1. - smoothstep(.0, .12, c2));
-  float mince = 1. - smoothstep(1., 9., h);
-  float sss = .1 * mince + .08 * (1. - n.z);
-  vec3 r = reflect(-ld, n);
-  float spec = pow(max(r.z, 0.), 40.) * .45 + pow(max(r.z, 0.), 8.) * .08;
-  float paillette = step(.92, 1. - c2) * .25 * max(dot(n, ld), 0.);
-  vec3 col = alb * L * (dif * bul + sss) + L * (spec + paillette);
-  col = mix(col, col * vec3(.92, .9, .88), mince * .3);
-  o = vec4(col * a, a);
+  float noir = smoothstep(.09, .03, dot(alb, vec3(.33)));   // charbon (serpent de sucre) ou mousse de savon
+  // normale : la surface (hauteur en px d'écran, uPx px par texel), plus des irrégularités plus fines que les bulles posées
+  vec2 gr = vec2(H(vec2(-1., 0.)) - H(vec2(1., 0.)), H(vec2(0., -1.)) - H(vec2(0., 1.))) / (2. * uPx);
+  gr /= 1. + length(gr) * .35;
+  vec2 q = px * mix(.16, .13, noir); float f0 = fbm(q), e = .35;
+  gr += vec2(f0 - fbm(q + vec2(e, 0.)), fbm(q + vec2(0., e)) - f0) / e * mix(.35, 1.5, noir);
+  vec3 n = normalize(vec3(gr, 1.)), ld = normalize(vec3(-.35, .7, .62)), hv = normalize(ld + vec3(0., 0., 1.));
+  // creux entre les boudins et entre les grappes de bulles : moins de lumière du ciel
+  float ao = clamp(1. - (max(large - h, 0.) * .11 + max(loin - h, 0.) * .045) * smoothstep(3., 14., h), .25, 1.);   // pas au bord : le vide voisin n'est pas un creux
+  float ndl = dot(n, ld), mince = 1. - smoothstep(1., 10., h);
+  // mousse : diffusion large, ombres teintées par la matière (la lumière la traverse), bulles ouvertes de trois tailles
+  float c1 = cell(px * .34 + f0 * 2.), c2 = cell(px * .95 + 7.), c3 = cell(px * .13 + 3.);
+  float pores = .1 * (1. - smoothstep(.05, .3, c2)) + .13 * (1. - smoothstep(.04, .2, c1)) + .16 * (1. - smoothstep(.05, .16, c3));
+  float levre = .1 * smoothstep(.16, .24, c1) * smoothstep(.36, .26, c1) + .09 * smoothstep(.13, .18, c3) * smoothstep(.25, .19, c3);
+  float dif = .44 + .62 * clamp(ndl * .75 + .25, 0., 1.);
+  vec3 ombre = mix(alb * alb * 1.05, alb, smoothstep(.45, 1., dif * ao));
+  vec3 savon = ombre * L * (dif * ao * (1. - pores) + levre * dif + .16 * mince) + L * (pow(max(dot(n, hv), 0.), 26.) * .1 + step(.93, 1. - c2) * .16 * max(ndl, 0.)) * ao;
+  // charbon : noir, poreux, crevassé ; seules les arêtes vitrifiées accrochent la lumière
+  float crete = 1. - abs(2. * fbm(px * .11 + 4.) - 1.), trou = 1. - smoothstep(.1, .34, cell(px * .2 + f0 * 3.));
+  float gl = pow(max(dot(n, hv), 0.), 18.) * .3 + pow(max(dot(n, hv), 0.), 60.) * .35 * smoothstep(.5, .9, crete);
+  vec3 charbon = L * (vec3(.017, .016, .018) + vec3(.05, .046, .046) * max(ndl, 0.) * crete + vec3(.9, .95, 1.) * gl * .42 + vec3(.05, .055, .07) * pow(1. - n.z, 2.)) * ao * (1. - .85 * trou);
+  o = vec4(mix(savon, charbon, noir) * a, a);
 }`;
 
   /* ---------- halo et tirage ---------- */

@@ -139,23 +139,23 @@
      ploie sous son poids, se plie en boudins qui s'empilent sur la paillasse. Dessinée comme une union serrée de sphères
      (surface lisse) et des couloirs de couleur parallèles (rayures continues). */
   LBFX._Corde = function (o) {
-    var c = { n: [], R: o.R, L0: o.R * 0.55, v: o.v, mur: o.mur, fini: false, age: 0, tenue: o.tenue || 25, R0: o.R };
-    c.etape = function (dt, g, axe, col, emettre, obstacle, sol, solide) {
+    var c = { n: [], R: o.R, L0: o.R * 0.55, v: o.v, mur: o.mur, fini: false, ancre: !!o.ancre, age: 0, tenue: o.tenue || 25, R0: o.R };
+    c.etape = function (dt, g, axe, col, emettre, obstacle, sol, solide, penche) {
       var n = c.n, L0 = c.L0, R = c.R, i, j, it;
       c.age += dt;
       if (c.age > c.tenue) c.R = Math.max(c.R0 * 0.55, c.R - c.R0 * dt / 25);   // les bulles crèvent : elle s'affaisse un peu
       // émission : la base reste au col et monte ; un nouveau nœud naît dès qu'elle s'en est éloignée de L0
       if (emettre) {
         var base = n[n.length - 1];
-        if (!base || col[1] - base.y >= L0) { if (base) { base.libre = true; base.px = base.x; base.py = base.y + c.v * dt; } n.push({ x: axe, y: col[1], px: axe, py: col[1] + c.v * dt, libre: false }); }
+        if (!base || col[1] - base.y >= L0) { if (base) { base.libre = true; base.px = base.x; base.py = base.y + c.v * dt * (c.ancre ? 1 / 3 : 1); } n.push({ x: axe, y: col[1], px: axe, py: col[1] + c.v * dt, libre: false }); }
         base = n[n.length - 1]; base.y -= c.v * dt; base.x = axe; base.px = axe; base.py = base.y + c.v * dt;
-      } else if (n.length && !n[n.length - 1].libre) n[n.length - 1].libre = true;
+      } else if (n.length && !n[n.length - 1].libre && !c.ancre) n[n.length - 1].libre = true;   // ancre : le pied reste au fond du récipient (serpent)
       var sub = 3, h = dt / sub;
       for (var st = 0; st < sub; st++) {
         for (i = 0; i < n.length; i++) {
           var q = n[i]; if (!q.libre) continue;
           var vx = (q.x - q.px) * 0.985, vy = (q.y - q.py) * 0.993;
-          q.px = q.x; q.py = q.y; q.x += vx + (q.bru || (q.bru = (Math.random() - 0.5) * 0.02)) * R * h * 60 * 0.05; q.y += vy + g * h * h;   // une petite dissymétrie : la colonne finit par ployer
+          q.px = q.x; q.py = q.y; q.x += vx + (q.bru || (q.bru = (Math.random() - 0.5) * 0.02)) * R * h * 60 * 0.05; q.y += vy + g * h * h; if (penche) q.x += penche * R * Math.max(0, 1 - i / 60);   // une petite dissymétrie : la colonne finit par ployer
           // dans le col et juste au-dessus : la colonne est guidée (le goulot la serre)
           if (q.y > col[1] - 2.5 * R && Math.abs(q.x - axe) < 3 * R && q.y < col[1] + 4 * R) q.x += (axe - q.x) * 0.5;
         }

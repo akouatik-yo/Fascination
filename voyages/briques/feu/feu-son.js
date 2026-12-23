@@ -15,7 +15,7 @@
     let c = null, maitre = null, gr = null, grF = null, ti = null, tiF = null, bus = null, brun = null, blanc = null, on = false;
     function monter() {
       const A = AC(); if (!A) return false;
-      c = new A();
+      c = new A({ latencyHint: 0.1 });
       const sr = c.sampleRate;
       brun = c.createBuffer(1, sr * 4, sr);
       let b = 0; const d = brun.getChannelData(0);

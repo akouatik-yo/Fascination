@@ -152,3 +152,11 @@ Images (outil de génération d'images, 17/12/2026, 1254 px de côté ou 1672 ×
 **Poids** : `feu-autonome.html` 160 783 → 403 871 octets (+243 Ko, dont 236 Ko d'images en base64).
 
 **Vérification** : Chromium sans tête, 390 × 844 et 1280 × 800, les trois scènes, photo en marche et en pause : zéro erreur console, zéro requête réseau ; captures avant/après regardées scène par scène.
+
+## Réserves de livraison traitées (23/12/2026)
+
+- **Le Front ne s'éteint plus et n'envahit plus l'écran** (`feu-glsl.js`, `feu-moteur.js`). La ligne de feu est remontée dans l'herbe (`uSol` : hauteur de la ligne, au-dessus de la barre d'outils ; hauteur visée des flammes ; rapport de l'écran), sous elle l'air est immobile. La somme des sept foyers reste dans une plage (ils gardent chacun leur train, mais jamais tous au creux ni tous au plus fort) ; au-dessus de la hauteur visée, l'air frais dilue ce qui n'a pas brûlé (plus de nuage de feu détaché) ; les flammes ne grimpent plus le long des bords. Sur un écran large, les foyers s'élargissent et l'herbe entre eux brûle plus haut. L'herbe et les arbres prennent la lumière du pied des flammes, des brins passent devant en silhouette.
+- **La Boule** : la coquille en volume se calcule aux trois quarts de la définition, avec 10 pas au lieu de 14 et un fondu avec l'image d'avant (45 ms) ; les échantillons presque vides sont sautés. Passe du volume 26,5 → 12,0 ms par image à 390 × 844 (rendu logiciel), même aspect.
+- **Temps réel jusqu'à 300 ms par image** : la simulation rattrape son retard (avant : ralentie au-delà de 70 ms) ; `essaiPas` y renonce si ce sont les pas eux-mêmes qui coûtent.
+- Vérifié à 390 × 844 (intensité 0,15, 0,65 et 1) et 1280 × 800 sur 24 à 60 s simulées : jamais éteint. Non vérifié : la tablette.
+

@@ -83,5 +83,5 @@
   document.addEventListener('DOMContentLoaded', function () {
     $('#b-materiel').onclick = basculer; $('#b-experiences').onclick = listeExp; $('#b-ranger').onclick = function () { if (S.objs.length && confirm('Tout ranger et repartir d\'une paillasse propre ?')) { S.ranger(); LB.guide.fermer(); } };
   });
-  var ouvrir0 = LB.ouvrir; LB.ouvrir = function (mode, exp) { ouvrir0(mode, exp); if (mode === 'maison' && !exp) setTimeout(listeExp, 250); };
+  var ouvrir0 = LB.ouvrir; LB.ouvrir = function (mode, exp, reprise) { ouvrir0(mode, exp); if (mode === 'maison' && !exp && !reprise) setTimeout(listeExp, 250); };
 })();

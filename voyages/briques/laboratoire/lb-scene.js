@@ -207,10 +207,25 @@
     for (i = p.haut; i <= p.bas; i++) { if (p.g[i] < 0) continue; var x = gm.x0 + gm.w * p.g[i], y = gm.y0 + gm.h * (i / n); if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y); }
     for (i = p.bas; i >= p.haut; i--) { if (p.d[i] < 0) continue; g.lineTo(gm.x0 + gm.w * p.d[i], gm.y0 + gm.h * ((i + 1) / n)); } g.closePath();
   }
+  /* la photo de la bouteille porte son bouchon bleu : débouchée, on le retire et on dessine le goulot fileté (la mousse sortait à travers le bouchon) */
+  var goulot = null;
+  function goulotNu(im) {
+    if (goulot || !im.naturalWidth || LB.DESSIN && im.toDataURL) return goulot || im;
+    var W = im.naturalWidth, H = im.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H; c.naturalWidth = W; c.naturalHeight = H;
+    var q = c.getContext('2d'), yb = H * 0.108, xg = W * 0.3, xd = W * 0.7, yh = H * 0.012; q.drawImage(im, 0, 0); q.clearRect(0, 0, W, yb);
+    var gr = q.createLinearGradient(xg, 0, xd, 0); [[0, .55], [.1, .12], [.24, .5], [.34, .1], [.8, .08], [.92, .4], [1, .5]].forEach(function (s) { gr.addColorStop(s[0], 'rgba(225,238,245,' + s[1] + ')'); });
+    q.fillStyle = gr; q.fillRect(xg, yh, xd - xg, yb - yh + 1); q.strokeStyle = 'rgba(70,90,100,.55)'; q.lineWidth = Math.max(1, W * 0.008);
+    q.beginPath(); q.moveTo(xg, yh); q.lineTo(xg, yb + 1); q.moveTo(xd, yh); q.lineTo(xd, yb + 1); q.stroke();
+    for (var i = 0; i < 3; i++) { var y = H * (0.036 + i * 0.02); q.strokeStyle = 'rgba(70,90,100,.4)'; q.beginPath(); q.moveTo(xg - W * .012, y); q.quadraticCurveTo(W / 2, y + H * .014, xd + W * .012, y + H * .006); q.stroke(); q.strokeStyle = 'rgba(255,255,255,.55)'; q.beginPath(); q.moveTo(xg, y - 1.4); q.quadraticCurveTo(W / 2, y + H * .014 - 1.4, xd, y + H * .006 - 1.4); q.stroke(); }
+    q.strokeStyle = 'rgba(80,100,110,.7)'; q.fillStyle = 'rgba(235,245,250,.35)'; q.beginPath(); q.ellipse(W / 2, yh + H * .006, (xd - xg) / 2, H * .008, 0, 0, 7); q.fill(); q.stroke();
+    q.fillStyle = 'rgba(215,230,238,.6)'; q.strokeStyle = 'rgba(70,90,100,.5)'; q.fillRect(xg - W * .05, yb - H * .008, xd - xg + W * .1, H * .013); q.strokeRect(xg - W * .05, yb - H * .008, xd - xg + W * .1, H * .013);
+    return (goulot = c);
+  }
   function dessinerObjet(g, o, couche) {
     var t = T[o.type], gm = S.geom(o), im = LB.img(t.img), x = gm.x, yb = gm.yb;
     if (couche === 'fond' && !t.appareil) return; if (couche === 'verre' && t.appareil) return;
     if (!im.naturalWidth) { g.fillStyle = 'rgba(200,200,200,.2)'; g.fillRect(gm.x0, gm.y0, gm.w, gm.h); return; }
+    if (o.type === 'bouteille' && !o.bouche) im = goulotNu(im);
     g.save();
     if (couche === 'fond') tracerOmbre(g, o, gm); else if (!o.tenu && !o.sur) tracerOmbre(g, o, gm);
     var ang = o.angle || 0; // on tourne autour du bas-centre (x, y) ; pendant un versement, la main place ce point pour que le bord reste au-dessus de la cible
@@ -223,7 +238,7 @@
     }
     g.drawImage(im, gm.x0, gm.y0, gm.w, gm.h);
     if ((t.flacon || t.etiq) && o.reactif) etiquette(g, o, gm);
-    if (o.bouche && (t.bouchon || t.flacon) && !t.flacon) { /* bouchon schématique */ var m = S.bouche(Object.assign({}, o, { x: gm.x, y: gm.yb })); g.fillStyle = '#7b5a3a'; g.fillRect(gm.x - gm.w * 0.12, gm.y0 - gm.h * 0.03, gm.w * 0.24, gm.h * 0.06); }
+    if (o.bouche && t.bouchon && !t.flacon && o.type !== 'bouteille' && o.type !== 'bocal-maison') { /* bouchon schématique */ var m = S.bouche(Object.assign({}, o, { x: gm.x, y: gm.yb })); g.fillStyle = '#7b5a3a'; g.fillRect(gm.x - gm.w * 0.12, gm.y0 - gm.h * 0.03, gm.w * 0.24, gm.h * 0.06); }
     g.restore();
   }
   function etiquette(g, o, gm) { // étiquette lisible, au tiers inférieur du flacon

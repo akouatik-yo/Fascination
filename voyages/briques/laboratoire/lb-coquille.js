@@ -28,7 +28,7 @@
   function audio() {
     if (ctx) return ctx;
     try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.1 });
       var dest = ctx.destination;
       if (window.SORTIE_AUDIO) { try { sortie = window.SORTIE_AUDIO.creer(ctx); sortie.regler({ salle: 'studio', espace: 0.08 }); dest = sortie.entree; } catch (e) { sortie = null; } }
       LB.son._dest = dest;

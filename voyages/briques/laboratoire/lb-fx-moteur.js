@@ -154,6 +154,7 @@
       var r = p && p.cible != null ? rec(p.cible) : null;
       if (!r) return { x: p.x || E.W / 2, y: p.y || E.H / 2, r: null, ppc: E.pxParCm };
       var M = r.matrice(), r0 = r.rows[0], c = r.versEcran((r0.xg + r0.xd) / 2, r0.y, M), w = Math.abs(r0.xd - r0.xg) * r.echelle;
+      if (quoi === 'col' && r.tete) return { x: r.tete.x, y: r.tete.y, r: r, ppc: r.pxParCm(), w: r.tete.w };   // un serpent de charbon bouche le récipient : la vapeur sort par sa tête
       if (quoi === 'surface' && r.niv && r.volVis > 0.05) { var ci = r.versImage(r.x, r.niv.s, M); var sp = r.versEcran((r.gx0 + r.gx1) / 2, ci[1], M); return { x: sp[0], y: r.niv.s, r: r, ppc: r.pxParCm(), w: (r.gx1 - r.gx0) * r.echelle * 0.8, col: c }; }
       if (quoi === 'fond') { var f = r.versEcran((r.gx0 + r.gx1) / 2, r.y1, M); return { x: f[0], y: f[1], r: r, ppc: r.pxParCm(), w: w }; }
       return { x: c[0], y: c[1], r: r, ppc: r.pxParCm(), w: w };
@@ -317,61 +318,7 @@
       },
       mousse: function (p) {
         var r = rec(p.cible); if (!r) return null;
-        if (!p.rigide) return mousseCorde(p, r);
-        var id = ++E.uidMousse || (E.uidMousse = 1);
-        var vol = p.volume || 600, duree = Math.min(p.duree || 3, 10), rCm = clamp(0.3 + vol / 6000, 0.3, 0.6), ppc = r.pxParCm(), rPx = rCm * ppc;
-        // vue de côté : la mousse d'un volume V couvre à peu près V^(2/3) cm² à l'écran (un tas en 3D vu en projection)
-        var aire = 2.2 * Math.pow(vol, 2 / 3), total = Math.min(900, aire / (Math.PI * rCm * rCm)), vP = vol / total, fait = 0, coul = S.lin(p.couleur || '#f4f2ea'), ray = (p.rayures || []).map(S.lin);
-        var o = { src: id, push: { dx: 0, dy: 0 } };
-        E.poussee = E.poussee || {}; E.poussee[id] = o.push;
-        var lean = rnd(-0.25, 0.25);
-        return {
-          maj: function (dt, e) {
-            if (!E.recs[p.cible]) return false;
-            var t = e.t, taux = total / duree * (t < duree * 0.25 ? 1.4 : 1) * (t < duree ? 1 : 0);
-            var nb = taux * dt + (o.reste || 0), k = Math.floor(nb); o.reste = nb - k;
-            var M = r.matrice(), sIm = r.niv && r.volVis > 0.05 ? r.versImage(r.x, r.niv.s, M)[1] : r.y1 - 4;
-            // vitesse de sortie : le débit de mousse passe par le col
-            var r0w = Math.abs(r.rows[0].xd - r.rows[0].xg) * r.cm, vSort = clamp(total * Math.PI * rCm * rCm / duree / Math.max(0.5, r0w) * 3, 10, 80) * ppc;
-            // par rangées : une bulle par couloir sur toute la largeur → la colonne sort d'un bloc et les rayures restent continues
-            var w = r.largeur(sIm - 2), lw = (w[1] - w[0]) * r.echelle, nl = Math.max(3, Math.min(11, Math.round(lw / (rPx * (p.rigide ? 1.7 : 1.5)))));
-            o.rang = (o.rang || 0) + k / nl;
-            while (o.rang >= 1 && fait < total) {
-              o.rang -= 1; o.ligne = (o.ligne || 0) + 1;
-              for (var j = 0; j < nl; j++, fait++) {
-                var u = (j + 0.5 + (o.ligne % 2 ? 0.25 : -0.25)) / nl, mrg = p.rigide ? 0.15 : 0;
-                var ix = w[0] + (mrg + u * (1 - 2 * mrg)) * (w[1] - w[0]), pnt = r.versEcran(ix, sIm - rPx / r.echelle, M);
-                var c = coul;
-                                if (p.rigide) c = c.map(function (v) { return v * rnd(0.7, 1.2); });
-                mousse.ajouter({ x: pnt[0], y: pnt[1], vx: 0, vy: p.rigide ? 0 : -vSort, r: rPx * (p.rigide ? rnd(0.75, 1.45) : rnd(0.95, 1.05)), c: c, tenue: p.tenue || 18, rigide: !!p.rigide, src: id });
-              }
-            }
-            // la pression pousse la mousse vers le col (écoulement « bouchon ») ; à la sortie, le colorant des parois la raye
-            if (!p.rigide) {
-              var MM = mousse.M, nM = mousse.n, r0 = r.rows[0], ga = r.versEcran(r0.xg, r0.y, M), gb = r.versEcran(r0.xd, r0.y, M), axe = (ga[0] + gb[0]) / 2, yb = (ga[1] + gb[1]) / 2, lc = Math.max(4, Math.abs(gb[0] - ga[0]));
-              var pousse = t < duree + 0.6;
-              for (var q = 0; q < nM; q++) {
-                if (MM.src[q] !== id || MM.sortie[q]) continue;
-                if (MM.y[q] < yb) {
-                  MM.sortie[q] = 1;
-                  if (ray.length) { var lane = clamp(Math.floor((MM.x[q] - (axe - lc / 2)) / lc * ray.length * 2), 0, ray.length * 2 - 1); var cq = lane % 2 === 0 ? ray[(lane / 2) % ray.length] : coul, mixk = lane % 2 === 0 ? 0.75 : 0; MM.c[q * 3] = cq[0] * mixk + coul[0] * (1 - mixk); MM.c[q * 3 + 1] = cq[1] * mixk + coul[1] * (1 - mixk); MM.c[q * 3 + 2] = cq[2] * mixk + coul[2] * (1 - mixk); }
-                  continue;
-                }
-                if (pousse && r.contient(MM.x[q], MM.y[q])) {
-                  // continuité : lente dans la panse, rapide dans le col
-                  var qi = r.versImage(MM.x[q], MM.y[q], M), wl = r.largeur(qi[1]), lw2 = Math.max(lc, (wl[1] - wl[0]) * r.echelle), vloc = vSort * Math.pow(lc / lw2, 2);
-                  MM.vx[q] += (axe - MM.x[q]) * dt * 6 * (lc / lw2); MM.vy[q] = Math.min(MM.vy[q], -vloc * 0.9);
-                }
-              }
-              // juste sorties : la colonne reste serrée (pas d'éventail)
-              for (q = 0; q < nM; q++) if (MM.src[q] === id && MM.sortie[q] && MM.y[q] < yb && MM.y[q] > yb - 6 * lc && MM.age[q] < duree + 1) { MM.vx[q] = MM.vx[q] * 0.85 + (axe - MM.x[q]) * 0.02 / Math.max(dt, 0.01) * 0.05; }
-            }
-            if (p.rigide) { o.push.dy = t < duree ? (vol / Math.max(duree, 0.5)) / (3.14 * Math.pow((r.gx1 - r.gx0) * r.cm / 2, 2)) * ppc * 0.8 : 0; o.push.dx = o.push.dy * lean * 0.3; o.push.amp = o.push.dy * 0.9; o.push.w = 0.9; o.push.ph = o.push.ph || rnd(0, 6.28); }
-            if (p.vapeur && !p.rigide) { var top = mousse.plusHaut(id); if (top && t < duree + 4) src({ x: top[0], y: top[1] - rPx, r: rPx * 2, sorte: 0, vy: -40, fumee: 0.35, chaleur: 0.8, couleur: [0.92, 0.92, 0.92] }); }
-            if (t < duree) son('pschitt', 0.7, null, 0.4);
-            return t < duree + (p.tenue || 18) + 8 || mousse.compte(id) > 0;
-          }
-        };
+        return p.rigide ? serpentCorde(p, r) : mousseCorde(p, r);
       },
       transition: function (p) { var r = rec(p.cible); if (r) r.transition = { front: p.front || 'point', duree: p.duree == null ? 2 : p.duree }; return null; },
       oscillation: function (p) {
@@ -629,7 +576,8 @@
       var corde = LBFX._Corde({ R: Rcm * ppc, v: v, tenue: p.tenue || 25 }), tRemp = Math.max(0.5, Math.min(1.5, duree * 0.2));
       var o = { corde: corde, lanes: lanes, r: r, remplir: 0, maj: function (dt, e) {
         if (!E.recs[p.cible]) return false;
-        var t = e.t, M = r.matrice(), a = r.versEcran(r0.xg, r0.y, M), b = r.versEcran(r0.xd, r0.y, M), axe = (a[0] + b[0]) / 2, col = [axe, (a[1] + b[1]) / 2];
+        var t = e.t, M = r.matrice(); suivreEchelle(o, r, M);
+        var a = r.versEcran(r0.xg, r0.y, M), b = r.versEcran(r0.xd, r0.y, M), axe = (a[0] + b[0]) / 2, col = [axe, (a[1] + b[1]) / 2];
         o.remplir = Math.min(1, t / tRemp);
         var emet = t > tRemp * 0.85 && t < duree + tRemp && corde.n.length < nMax;
         corde.etape(dt, GRAV() * 0.9, axe, col, emet, obstacleMousse, E.sol, function (x, y) { return r.contient(x, y); });
@@ -639,11 +587,40 @@
       } };
       return o;
     }
+    // le récipient grossit ou change de place à l'écran (zoom sur la réaction) : la mousse déjà sortie suit, à la même échelle
+    function suivreEchelle(o, r, M) {
+      var c = o.corde, P = r.versEcran((r.gx0 + r.gx1) / 2, r.y1, M), a = o.repere; o.repere = [P[0], P[1], r.echelle];
+      if (!a || (Math.abs(a[2] - r.echelle) < 1e-6 && !o.solidaire)) return;
+      var k = r.echelle / a[2]; c.R *= k; c.R0 *= k; c.L0 *= k; c.v *= k;
+      c.n.forEach(function (q) { q.x = P[0] + (q.x - a[0]) * k; q.y = P[1] + (q.y - a[1]) * k; q.px = P[0] + (q.px - a[0]) * k; q.py = P[1] + (q.py - a[1]) * k; });
+    }
+    // serpent de charbon : une colonne noire et poreuse monte lentement du fond, ondule, dépasse le bord et se penche
+    function serpentCorde(p, r) {
+      var hb = (r.y1 - r.y0) * r.echelle, R = (r.gx1 - r.gx0) * r.echelle * 0.27, duree = clamp(p.duree || 14, 9, 16), total = hb * 1.75;
+      var corde = LBFX._Corde({ R: R, v: total / duree, tenue: 1e9, ancre: true }), noir = [0.012, 0.011, 0.012], ph = rnd(0, 6.28), sens = Math.random() < 0.5 ? -1 : 1;
+      var o = { corde: corde, lanes: [noir, noir], r: r, remplir: 0, charbon: true, solidaire: true, maj: function (dt, e) {
+        if (!E.recs[p.cible]) return false;
+        var t = e.t, M = r.matrice(); suivreEchelle(o, r, M);
+        var P = r.versEcran((r.gx0 + r.gx1) / 2, r.y1, M), RR = corde.R, axe = P[0] + Math.sin(t * 0.85 + ph) * RR * 0.45;
+        if (t < duree + 6) corde.etape(dt, GRAV() * 0.018, axe, [axe, P[1] - RR * 0.7], t < duree && corde.n.length < 160, obstacleMousse, E.sol, function (x, y) { return r.contient(x, y); }, sens * 0.0012 * clamp(t - duree * 0.45, 0, 6));
+        if (corde.n.length) { var q = corde.n[0]; r.tete = { x: q.x, y: q.y - RR * 0.8, w: RR * 1.6 }; }
+        if (t < duree) son('gresil', 0.4, axe, 0.5);
+        return true;
+      }, fin: function () { r.tete = null; } };
+      return o;
+    }
+    // grappes de bulles (ou grumeaux de charbon) attachées à chaque nœud : elles avancent avec la colonne
+    function grappe(q, charbon) {
+      var l = [], nb = charbon ? 9 : 8; for (var i = 0; i < nb; i++) { var u = (Math.random() * 2 - 1) * (charbon ? 0.98 : 0.94); var gr = charbon ? rnd(0.16, 0.42) : rnd(0.2, 0.5), sort = charbon ? rnd(0.02, 0.16) : rnd(0.015, 0.055);   // rayon, dépassement au-dessus de la colonne : des coussins à peine bombés pour la mousse, des grumeaux francs pour le charbon
+        l.push([u * (1 - gr * 0.55), rnd(-0.6, 0.6), gr, 0]); l[i][3] = Math.sqrt(1 - l[i][0] * l[i][0]) + sort - gr; }
+      q.l = l; q.k = charbon ? rnd(0.8, 1.12) : rnd(0.94, 1.05); q.c = rnd(0.9, 1.04);
+    }
+    var alea2 = function (i, j) { var s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
     // instances de la mousse continue : sphères de hauteur (union) et gaussiennes de couleur par couloir
-    var bufSph = new Float32Array(8 * 6000), bufCol = new Float32Array(8 * 24000);
+    var bufSph = new Float32Array(8 * 14000), bufCol = new Float32Array(8 * 24000);
     function splatsMousse() {
       var ns = 0, nc = 0;
-      function sph(x, y, R) { if (ns >= 6000) return; var k = ns * 8; bufSph[k] = x; bufSph[k + 1] = y; bufSph[k + 2] = R; bufSph[k + 3] = 0; ns++; }
+      function sph(x, y, R, base) { if (ns >= 14000) return; var k = ns * 8; bufSph[k] = x; bufSph[k + 1] = y; bufSph[k + 2] = R; bufSph[k + 3] = base || 0; ns++; }
       function colr(x, y, R, c) { if (nc >= 24000) return; var k = nc * 8; bufCol[k] = x; bufCol[k + 1] = y; bufCol[k + 2] = R; bufCol[k + 3] = 0; bufCol[k + 4] = c[0]; bufCol[k + 5] = c[1]; bufCol[k + 6] = c[2]; bufCol[k + 7] = 1; nc++; }
       E.effets.forEach(function (o) {
         if (!o.corde) return;
@@ -651,14 +628,17 @@
         // panse pleine : une grille serrée sous le niveau de mousse, qui monte de la surface du liquide jusqu'au col
         if (o.remplir > 0) {
           var sIm = r.niv && r.volVis > 0.05 ? r.versImage(r.x, r.niv.s, M)[1] : r.y1, top = sIm + (r.y0 - sIm) * o.remplir, sp = Math.max(3, R * 0.35) / r.echelle;
-          for (var y = r.y1 - sp * 0.5; y > top; y -= sp) { var w = r.largeur(y); for (var x = w[0] + sp * 0.5; x < w[1] - sp * 0.3; x += sp) { var q = r.versEcran(x, y, M), dm = Math.min(x - w[0], w[1] - x, r.y1 - y) + sp * 0.4; sph(q[0], q[1], Math.min(sp * 3.2, dm) * r.echelle); colr(q[0], q[1], sp * r.echelle * 0.9, o.lanes[0]); } }
+          for (var y = r.y1 - sp * 0.5, iy = 0; y > top; y -= sp, iy++) { var w = r.largeur(y); for (var x0 = w[0] + sp * 0.5, ix = 0; x0 < w[1] - sp * 0.3; x0 += sp, ix++) { var a1 = alea2(ix, iy), x = clamp(x0 + (a1 - 0.5) * sp * 0.7, w[0] + sp * 0.3, w[1] - sp * 0.3), q = r.versEcran(x, y + (alea2(iy, ix + 9) - 0.5) * sp * 0.7, M), dm = Math.min(x - w[0], w[1] - x, r.y1 - y) + sp * 0.4; sph(q[0], q[1], Math.min(sp * (2.8 + 0.7 * a1), dm) * r.echelle); colr(q[0], q[1], sp * r.echelle * 0.9, o.lanes[0]); } }
         }
         // la colonne : sphères très rapprochées le long de l'axe, couloirs de couleur décalés le long de la normale
         for (var i = 0; i < n.length - 1; i++) {
           var a = n[i], b = n[i + 1], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L;
           var st = Math.max(1, Math.ceil(L / (R * 0.22))), rl = Math.max(1.2, R / K * 1.6), sc2 = Math.max(1, Math.ceil(L / (rl * 1.1)));
-          for (var k = 0; k < st; k++) { var f = k / st; sph(a.x + dx * f, a.y + dy * f, R); }
-          for (k = 0; k < sc2; k++) { var f2 = k / sc2, cx = a.x + dx * f2, cy = a.y + dy * f2; for (var j = 0; j < K; j++) { var off = ((j + 0.5) / K - 0.5) * 1.9 * R; colr(cx + nx * off, cy + ny * off, rl, o.lanes[j]); } }
+          if (!a.l) grappe(a, o.charbon); if (!b.l) grappe(b, o.charbon);
+          var bout = o.charbon ? Math.min(1, 0.55 + i * 0.09) : 1;   // la tête du serpent est plus étroite
+          for (var k = 0; k < st; k++) { var f = k / st; sph(a.x + dx * f, a.y + dy * f, R * (a.k + (b.k - a.k) * f) * bout); }
+          for (k = 0; k < a.l.length; k++) { var g = a.l[k], ug = g[0] * R * a.k * bout, vg = g[1] * L; sph(a.x + nx * ug + dx / L * vg, a.y + ny * ug + dy / L * vg, g[2] * R * bout, g[3] * R * a.k * bout); }
+          for (k = 0; k < sc2; k++) { var f2 = k / sc2, cx = a.x + dx * f2, cy = a.y + dy * f2; for (var j = 0; j < K; j++) { var off = ((j + 0.5) / K - 0.5) * 1.9 * R; var lc = o.lanes[j]; colr(cx + nx * off, cy + ny * off, rl, a.c === 1 ? lc : [lc[0] * a.c, lc[1] * a.c, lc[2] * a.c]); } }
         }
       });
       return { s: bufSph.subarray(0, ns * 8), ns: ns, c: bufCol.subarray(0, nc * 8), nc: nc };
@@ -818,7 +798,7 @@
         kit.plein(P.mousse, sc, Object.assign({}, base, { uM: C.ms, uTx: [1 / C.ms.w, 1 / C.ms.h], uSeuil: 0.55 }));
       }
       // mousse continue (dentifrice d'éléphant)
-      var MS = splatsMousse();
+      var MS = splatsMousse(), charbon = E.effets.some(function (o) { return o.charbon; });
       if (MS.ns) {
         gl.enable(gl.BLEND); gl.bindVertexArray(vaoMs); gl.bindBuffer(gl.ARRAY_BUFFER, vboMs);
         kit.vider(C.ms, 0, 0, 0, 0); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
@@ -826,13 +806,15 @@
         gl.blendEquation(gl.FUNC_ADD);
         kit.vider(C.msC, 0, 0, 0, 0); kit.utiliser(P.msplat, { uRes: [E.W, E.H] }); gl.bufferData(gl.ARRAY_BUFFER, MS.c, gl.DYNAMIC_DRAW); kit.lier(C.msC); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, MS.nc);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        kit.plein(P.mousse2, sc, Object.assign({}, base, { uH: C.ms, uC: C.msC, uTx: [1 / C.ms.w, 1 / C.ms.h], uPx: 2 / E.dpr }));
+        kit.plein(P.mousse2, sc, Object.assign({}, base, { uH: C.ms, uC: C.msC, uTx: [1 / C.ms.w, 1 / C.ms.h], uPx: 2 / E.dpr, uK: 1 }));
       }
       // fumées et flammes
       var FT = fluide.textures();
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       if (Br && Br.fumee) Br.dessinerFumee();   // bouffées de la brique fumee ; le fluide ne garde que les flammes libres et la chaleur
       if (!fluide.vide) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); kit.plein(P.fumee, sc, Object.assign({}, base, { uS: FT.S, uF: FT.F, uC: FT.C, uCN: texCN, uN: FT.N, uFlam: 1, uSm: Br && Br.fumee ? 0 : 0.5 })); }
+      // la vapeur passait devant le serpent et le grisait : il est reposé par-dessus, elle ne garde qu'un quart de son voile
+      if (MS.ns && charbon) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); kit.plein(P.mousse2, sc, Object.assign({}, base, { uH: C.ms, uC: C.msC, uTx: [1 / C.ms.w, 1 / C.ms.h], uPx: 2 / E.dpr, uK: 0.75 })); }
       // becs
       var flammeBrique = false;
       if (Br && E.effets.some(function (o) { return o.dessin; })) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); flammeBrique = Br.dessinerFlammes(); }   // flamme du bec : brique flamme

@@ -22,9 +22,9 @@
   /* qualité du calcul : cellules de la grille des vitesses, finesse de la chaleur, itérations de pression,
      côté de la texture des étincelles, densité de pixels du rendu, pas du lancer de rayons de la boule */
   const QUAL = {
-    legere: { vel: 6500, sc: 2.0, jac: 12, side: 64, comp: 0.75, steps: 10 },
-    normale: { vel: 12000, sc: 2.3, jac: 18, side: 128, comp: 1.0, steps: 14 },
-    haute: { vel: 22000, sc: 2.5, jac: 24, side: 160, comp: 1.5, steps: 18 },
+    legere: { vel: 6500, sc: 2.0, jac: 12, side: 64, comp: 0.75, steps: 8 },
+    normale: { vel: 12000, sc: 2.3, jac: 18, side: 128, comp: 1.0, steps: 10 },
+    haute: { vel: 22000, sc: 2.5, jac: 24, side: 160, comp: 1.5, steps: 13 },
   };
   const ORDRE_Q = ['haute', 'normale', 'legere'];
   const SCENES = ['foyer', 'front', 'boule'];
@@ -277,6 +277,7 @@
     hud.setAttribute('aria-hidden', 'true');
     hote.appendChild(canvas); hote.appendChild(hud);
     const hctx = hud.getContext('2d');
+    hud.width = Math.max(1, Math.round((hote.clientWidth || window.innerWidth) * Math.min(2, window.devicePixelRatio || 1))); hud.height = Math.max(1, Math.round((hote.clientHeight || window.innerHeight) * Math.min(2, window.devicePixelRatio || 1)));   // à sa taille dès le départ
 
     let W = Math.max(2, hote.clientWidth || window.innerWidth), H = Math.max(2, hote.clientHeight || window.innerHeight);
     const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -302,7 +303,7 @@
         vel: K.double(GVW, GVH), prs: K.double(GVW, GVH), curl: K.target(GVW, GVH), div: K.target(GVW, GVH),
         S: K.double(GSW, GSH), C: K.double(GSW, GSH),
         P: K.double(Q.side, Q.side, 'f32', gl.NEAREST), Pq: K.double(Q.side, Q.side, 'f32', gl.NEAREST), Pt: K.double(Q.side, Q.side, 'f32', gl.NEAREST),
-        E: K.target(EW, EH), V: K.target(EW, EH),
+        E: K.target(EW, EH), V: K.double(Math.max(8, Math.round(EW * 0.75)), Math.max(8, Math.round(EH * 0.75))), vT: -1,
         D: [], Up: [],
         bb: K.texture(256, 1, 'h', gl.LINEAR, BB),
         bg: null, ht: null, pg: {},
@@ -381,7 +382,7 @@
     }
     function viderChamps() {
       if (!R) return;
-      for (const t of [R.vel.r, R.vel.w, R.prs.r, R.prs.w, R.S.r, R.S.w, R.C.r, R.C.w, R.P.r, R.P.w, R.Pq.r, R.Pq.w, R.Pt.r, R.Pt.w, R.E, R.V]) R.K.clear(t);
+      for (const t of [R.vel.r, R.vel.w, R.prs.r, R.prs.w, R.S.r, R.S.w, R.C.r, R.C.w, R.P.r, R.P.w, R.Pq.r, R.Pq.w, R.Pt.r, R.Pt.w, R.E, R.V.r, R.V.w]) R.K.clear(t);
     }
     /* changer de scène : tout ce qui appartient à l'ancienne s'arrête ici (projectiles, effets différés,
        impulsions, souffle, glissé, étincelles, champs) ; la génération invalide les sons programmés */
@@ -395,7 +396,7 @@
       if (cfg.scene === 'foyer') logsDeDepart();
       if (cfg.scene === 'front') initFoci();
       if (repli) { repli.regler({ scene: cfg.scene }); return; }
-      viderChamps();
+      viderChamps(); R.vT = -1;
       peindre();
       if (!garderEtat) prechauffer();
     }
@@ -730,7 +731,10 @@
         uL[nL * 4] = b.x; uL[nL * 4 + 1] = b.y - b.h; uL[nL * 4 + 2] = 0.012 * hb * (0.85 + 0.3 * n1(VT * 3)); nL++;
         bedHeat = hb;
       }
-      foci.forEach((f, i) => { uFoci[i * 4] = f.x; uFoci[i * 4 + 1] = f.s * life; uFoci[i * 4 + 2] = f.w; uFoci[i * 4 + 3] = f.phase; });
+      // les foyers vont chacun leur train, mais leur somme reste dans une plage : jamais tous au creux (le front s'éteignait), jamais tous au plus fort
+      let gerbe = 0; for (const f of foci) gerbe += f.s * f.w;
+      const eq = foci.length ? clamp(Math.pow(0.5 / Math.max(0.05, gerbe), 0.85), 0.6, 2.6) : 1;
+      foci.forEach((f, i) => { uFoci[i * 4] = f.x; uFoci[i * 4 + 1] = f.s * eq * life; uFoci[i * 4 + 2] = f.w; uFoci[i * 4 + 3] = f.phase; });
       nImp = Math.min(imps.length, MAXI);
       uIA.fill(0); uIB.fill(0); uIC.fill(0);
       for (let i = 0; i < nImp; i++) {
@@ -748,6 +752,9 @@
         if (b.tint) { uBC[o] = b.tint[0]; uBC[o + 1] = b.tint[1]; uBC[o + 2] = b.tint[2]; uBC[o + 3] = b.tint[3]; }
       }
     }
+    // la ligne du Front : au-dessus de la barre d'outils, dans l'herbe (l'horizon du pré est à 27 % du bas) ; flammes plus hautes quand l'intensité monte
+    const solFront = () => clamp(156 / H, 0.17, 0.26);
+    const uSolDe = (P) => P.f('uSol', solFront(), (0.2 + 0.22 * sInt) * (W < H ? 1 : 1.15), W / H);
     const sceneN = () => SCENES.indexOf(cfg.scene);
 
     /* ───────── un pas de simulation (carte graphique) ───────── */
@@ -760,7 +767,7 @@
       pg.curl.use().t('uVel', R.vel.r).f('uVt', vt[0], vt[1]);
       K.run(pg.curl, R.curl);
       const turb = sc === 0 ? 0.45 : sc === 1 ? 0.5 : 0.5;
-      pg.force.use().t('uVel', R.vel.r).t('uCurl', R.curl).t('uS', R.S.r)
+      uSolDe(pg.force.use()).t('uVel', R.vel.r).t('uCurl', R.curl).t('uS', R.S.r)
         .f('uVt', vt[0], vt[1]).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
         .f('uDt', dt).f('uBuoy', gB * (sc === 2 ? 1.5 : 1.2) * GVH * (0.75 + 0.45 * sInt)).f('uWeight', g * 0.05 * GVH).f('uVort', 3 + 14 * turb).f('uTurb', turb * 0.14 * GVH).f('uTime', VT)
         .f('uDrag', Math.exp(-dt * 0.35)).f('uWind', sDraft * 0.5 * GVW, 0).f('uJet', 1.1 * GVH * (0.4 + 0.8 * sInt)).f('uVmax', 3 * GVH)
@@ -780,7 +787,7 @@
       pg.advect.use().t('uVel', R.vel.r).t('uSrc', R.vel.r).f('uVt', vt[0], vt[1]).f('uDt', dt).f('uKeep', kv, kv, 1, 1);
       K.run(pg.advect, R.vel.w); R.vel.swap();
       // combustible, chaleur, suie, vapeur, sels
-      pg.inject.use().t('uS', R.S.r).t('uC', R.C.r).f('uRes', W, H).f('uDt', dt).f('uTime', VT).f('uFuelK', (0.35 + 1.0 * sInt) * (sc === 0 ? 1 : life)).f('uInt', sInt).f('uDraft', sDraft)
+      uSolDe(pg.inject.use()).t('uS', R.S.r).t('uC', R.C.r).f('uRes', W, H).f('uDt', dt).f('uTime', VT).f('uFuelK', (0.35 + 1.0 * sInt) * (sc === 0 ? 1 : life)).f('uInt', sInt).f('uDraft', sDraft)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEI', uEI).v4('uEC', uEC)
         .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
@@ -801,7 +808,7 @@
       // étincelles
       const NP = R.Q.side * R.Q.side;
       const spawnK = cfg.sparks ? ((sc === 0 ? 40 * Math.max(1, E.length) : sc === 1 ? 170 : 150) / NP) * (U / 800) * (0.5 + 0.7 * sInt) * life : 0;
-      pg.part.use().t('uP', R.P.r).t('uQ', R.Pq.r).t('uT', R.Pt.r).t('uVel', R.vel.r).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
+      uSolDe(pg.part.use()).t('uP', R.P.r).t('uQ', R.Pq.r).t('uT', R.Pt.r).t('uVel', R.vel.r).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
         .f('uDt', dt).f('uTime', VT % 1000).f('uG', sc === 2 ? 0 : clamp(g, 0, 2) * (U / 800)).f('uSpawnK', spawnK).f('uShellK', 1)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEK', uEK).v4('uFoci', uFoci)
@@ -826,11 +833,12 @@
       const { K, pg } = R;
       const sc = sceneN(), ox = o2f(), vent = VENT(), dec = 1;
       if (sc === 2) {
-        pg.vol.use().t('uBB', R.bb).t('uC', R.C.r).f('uRes', W, H).f('uTime', VT).f('uInt', sInt).f('uDraft', sDraft).f('uSph', sph.x, sph.y, sph.r).f('uSteps', R.Q.steps);
-        K.run(pg.vol, R.V);
+        pg.vol.use().t('uBB', R.bb).t('uC', R.C.r).f('uRes', W, H).f('uTime', VT).f('uInt', sInt).f('uDraft', sDraft).f('uSph', sph.x, sph.y, sph.r).f('uSteps', R.Q.steps)
+          .t('uAvant', R.V.r).f('uGarde', R.vT >= 0 && VT > R.vT && VT - R.vT < 0.2 ? Math.exp(-(VT - R.vT) / 0.045) : 0);
+        K.run(pg.vol, R.V.w); R.V.swap(); R.vT = VT;
       }
-      pg.emit.use().t('uS', R.S.r).t('uC', R.C.r).t('uBB', R.bb).t('uV', R.V).f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VT)
-        .f('uO2', ox).f('uIgn', 0.3).f('uBurn', BURN).f('uVent', vent).f('uFlame', 1).f('uSalt', 2.4).f('uBlue0', 0.06 + 0.5 * (1 - clamp(cfg.g, 0, 1))).f('uWob', 1.2).f('uDecor', dec).f('uInt', sInt).f('uDetail', 1)
+      uSolDe(pg.emit.use()).t('uS', R.S.r).t('uC', R.C.r).t('uBB', R.bb).t('uV', R.V.r).f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VT)
+        .f('uO2', ox).f('uIgn', 0.3).f('uBurn', BURN).f('uVent', vent).f('uFlame', 1).f('uSalt', 2.4).f('uBlue0', (sc === 1 ? 0.025 : 0.06) + 0.5 * (1 - clamp(cfg.g, 0, 1))).f('uWob', 1.2).f('uDecor', dec).f('uInt', sInt).f('uDetail', 1)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG)
         .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
@@ -845,10 +853,10 @@
         pg.up.use().t('uSmall', small).t('uCur', R.D[i]).f('uTx', 1 / small.w, 1 / small.h).f('uK', 0.9);
         K.run(pg.up, R.Up[i]); small = R.Up[i];
       }
-      pg.comp.use().t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uS', R.S.r).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
+      uSolDe(pg.comp.use()).t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uS', R.S.r).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
         .f('uRes', W, H).f('uHtx', 1.5 / R.cw, 1.5 / R.ch).f('uTime', VT).f('uAmb', 0.05).f('uAmbCol', 1, 0.92, 0.85)
         .f('uBloom', 0.42 * cfg.glow).f('uSmoke', cfg.smoke ? 0.65 : 0).f('uExpo', sc === 0 ? 1.12 : sc === 1 ? 1.25 : 1.05).f('uDecor', dec).f('uVig', sc === 0 ? 0.62 : 0.25).f('uRelief', 5)
-        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r).i('uNL', sc === 0 ? nL : 0).v4('uL', uL).i('uSel', selId)
+        .f('uInt', sInt).i('uScene', sc).f('uSph', sph.x, sph.y, sph.r).i('uNL', sc === 0 ? nL : 0).v4('uL', uL).i('uSel', selId)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEC', uEC);
       K.run(pg.comp, null);
       // second tracé des étincelles, net, à pleine définition (le premier nourrit le halo)
@@ -916,15 +924,27 @@
     // juge commun (briques/qualite) : baisse ET remonte entre léger, normal et fin ; un choix explicite de la personne le met en veilleuse.
     // Sous automate (navigator.webdriver) il ne juge pas, sauf banc (opt.banc) ; sans la brique, l'ancien garde-fou (deux baisses).
     const AUTO = !navigator.webdriver && opt.qualiteAuto !== false;
+    const lent = { n: 0, somme: 0, plein: 0, max: 0.3, etat: 'plein', fin: 0 };
+    function essaiPas(brut) {
+      if (brut <= 0 || brut > 1) return lent.max;
+      if (lent.etat === 'fixe') { if (brut < 0.06 || VT > lent.fin) { lent.etat = 'plein'; lent.max = 0.3; lent.n = lent.somme = 0; } return lent.max; }
+      lent.n++; lent.somme += brut;
+      if (lent.n < 12) return lent.max;
+      const moy = lent.somme / lent.n; lent.n = lent.somme = 0;
+      if (lent.etat === 'plein') { if (moy > 0.11) { lent.plein = moy; lent.etat = 'essai'; lent.max = 0.07; } }
+      else { lent.etat = 'fixe'; lent.max = moy < lent.plein * 0.65 ? 0.07 : 0.3; lent.fin = VT + 30; }
+      return lent.max;
+    }
     function boucle(now) {
       raf = 0;
       if (detruit || lost || document.hidden || cfg.pause) return;
       const brut = last ? (now - last) / 1000 : 1 / 60;
       last = now;
-      const dt = clamp(brut, 0, 0.1);
+      const dt = clamp(brut, 0, 0.3);
       if (brut > 0 && brut < 0.5) ips += (1 / brut - ips) * 0.05;
       if (repli) { repli.image(now, dt, cfg); } else {
-        let left = Math.min(dt, 0.07) * cfg.vitesse;
+        // temps réel même à cadence basse (jusqu'à 300 ms par image) ; si ce sont les pas eux-mêmes qui coûtent, on y renonce (sinon chaque image appellerait encore plus de pas)
+        let left = Math.min(dt, essaiPas(brut)) * cfg.vitesse;
         while (left > 1e-4) { const h = Math.min(left, 0.035); monde(h); pack(); step(h); left -= h; }
         rendu();
         if (son && son.maj) {
@@ -965,7 +985,7 @@
       proj = []; aim = null; blow = null;
       peindre();
       for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); }
-      bursts = []; imps = [];
+      bursts = []; imps = []; rendu();
     }
     let rTimer = 0;
     const onResize = () => { clearTimeout(rTimer); rTimer = setTimeout(redimensionner, 120); };
@@ -1001,7 +1021,7 @@
       if (qv === 'auto') { if (juge) { juge.mode('auto'); qv = juge.niveau; } else qv = null; }
       else if (qv && QUAL[qv] && juge && !o.deJuge) juge.mode(qv);   // choix explicite : le juge s'arrête à ce niveau (rappelle regler avec deJuge)
       if (qv && QUAL[qv] && qv !== cfg.q && !repli) {
-        try { const old = R; R = initGL(qv); cfg.q = qv; old.K.free(); peindre(); for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); } bursts = []; imps = []; } catch (e) { console.warn(e); }
+        try { const old = R; R = initGL(qv); cfg.q = qv; old.K.free(); peindre(); for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); } bursts = []; imps = []; rendu(); } catch (e) { console.warn(e); }   // redessiné aussitôt : un canevas qu'on vient de redimensionner est noir
       }
       if (o.scene && o.scene !== cfg.scene) { setScene(o.scene); tScene = 0; nImg = 0; }
       if (o.intensite != null) cfg.int = clamp(+o.intensite, 0.15, 1);

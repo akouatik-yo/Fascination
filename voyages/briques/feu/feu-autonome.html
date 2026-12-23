@@ -216,11 +216,14 @@
       S.derniere = { med, lent, n: s.length };
       if (med > seuils.med || lent > seuils.lent) {
         S.rapides = 0;
-        if (S.index > 0 && S.echelle >= 1) { S.index--; S.bloque = S.t + attenteMontee; annoncer('lent'); }
-        else if (S.echelle > echelleMin + 1e-3) { S.echelle = Math.max(echelleMin, S.echelle * pasEchelle); S.bloque = S.t + attenteMontee; annoncer('lent'); }
+        /* option `prudence` : une montée aussitôt reperdue espace les suivantes (25, 50, 100… s) au lieu d'osciller */
+        if (o.prudence && S.derniereMontee != null && S.t - S.derniereMontee < 40) { S.echecs = Math.min(5, (S.echecs || 0) + 1); S.derniereMontee = null; }
+        const attente = attenteMontee * (o.prudence ? Math.pow(2, S.echecs || 0) : 1);
+        if (S.index > 0 && S.echelle >= 1) { S.index--; S.bloque = S.t + attente; annoncer('lent'); }
+        else if (S.echelle > echelleMin + 1e-3) { S.echelle = Math.max(echelleMin, S.echelle * pasEchelle); S.bloque = S.t + attente; annoncer('lent'); }
       } else if (med < seuils.medHaut && lent < seuils.lentHaut && S.t > S.bloque) {
         if (++S.rapides >= confirmations) {
-          S.rapides = 0;
+          S.rapides = 0; S.derniereMontee = S.t;
           if (S.echelle < 1) { S.echelle = Math.min(1, S.echelle / pasEchelle); if (S.echelle > 0.96) S.echelle = 1; annoncer('rapide'); }
           else if (S.index < niveaux.length - 1) { S.index++; annoncer('rapide'); }
         }
@@ -416,6 +419,13 @@
   // Réponse impulsionnelle calculée : bruit décorrélé par canal, décroissance de 60 dB sur `duree`, aigus qui
   // s'éteignent plus vite que les graves (filtre passe-bas qui se referme), premières réflexions.
   function reponse(ctx, id) {
+    const entiere = reponseEntiere(ctx, id), n = Math.round(DUREE_MODESTE * ctx.sampleRate);
+    if (!MODESTE || typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext) || entiere.length <= n) return entiere;
+    const court = ctx.createBuffer(2, n, ctx.sampleRate), m = n * 0.55;      // le début est gardé tel quel, la fin s'éteint en douceur
+    for (let c = 0; c < 2; c++) { const s = entiere.getChannelData(c), d = court.getChannelData(c); for (let i = 0; i < n; i++) d[i] = s[i] * (i < m ? 1 : Math.pow(Math.cos((i - m) / (n - m) * Math.PI / 2), 2)); }
+    return court;
+  }
+  function reponseEntiere(ctx, id) {
     const S = SALLES.find((x) => x.id === id) || SALLES[1];
     const fe = ctx.sampleRate, pre = Math.floor(fe * (S.predelai || 0)), n = Math.floor(fe * S.duree) + pre, buf = ctx.createBuffer(2, n, fe);
     for (let c = 0; c < 2; c++) {
@@ -491,34 +501,92 @@
     return c;
   }
 
+  // un appareil modeste : téléphone, tablette, ou peu de mémoire. La réverbération y est raccourcie (son coût suit sa durée).
+  const MODESTE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.deviceMemory || 8) <= 4);
+  const DUREE_MODESTE = 1.1;
+
+  // ───── la garde d'un contexte : reprise s'il s'arrête sans qu'on l'ait demandé, compte des sources, débranchement, allègement ─────
+  const gardes = new WeakMap();
+  function garder(ctx, voixMax) {
+    if (gardes.has(ctx)) return gardes.get(ctx);
+    const G = { vives: 0, pic: 0, retenues: 0, retards: 0, retardMs: 0, reprises: 0, allegements: 0, alleger: [], journal: [] }; gardes.set(ctx, G);
+    if (typeof AudioContext === 'undefined' || !(ctx instanceof AudioContext)) return G;      // rendu hors ligne : rien à garder
+    const max = voixMax == null ? (MODESTE ? 32 : 72) : voixMax, noter = (q) => { G.journal.push([Math.round(performance.now()), q]); if (G.journal.length > 40) G.journal.shift(); };
+    // le module qui suspend son contexte (muet) le veut : on ne le relance pas ; close : on ne garde plus rien
+    let voulu = false, partie = ctx.state === 'running', essai = 0, minuterie = 0;
+    const proto = AudioContext.prototype;
+    ctx.suspend = function () { voulu = true; return proto.suspend.call(ctx); };
+    ctx.resume = function () { voulu = false; return proto.resume.call(ctx); };
+    const relancer = () => { minuterie = 0; if (voulu || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return; proto.resume.call(ctx).catch(() => {}); if (essai++ < 30) minuterie = setTimeout(relancer, Math.min(4000, 400 * essai)); };
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'running') { if (partie && essai) { G.reprises++; noter('son reparti'); } partie = true; essai = 0; } else if (partie && !voulu && ctx.state !== 'closed') { noter('son arrêté (' + ctx.state + ')'); if (!minuterie) minuterie = setTimeout(relancer, 120); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && partie) { essai = 0; if (!minuterie) relancer(); } });
+    addEventListener('pointerdown', () => { if (partie && ctx.state !== 'running') { essai = 0; relancer(); } }, true);
+    // les bruits brefs en trop sont tus (joués vides : leur fin est annoncée comme d'habitude) ; les nappes continues ne comptent pas
+    const compter = (src) => { G.vives++; if (G.vives > G.pic) G.pic = G.vives; src.__compte = true; };
+    const suivre = (src) => { src.addEventListener('ended', () => { if (src.__compte) G.vives--; try { src.disconnect(); } catch (e) { /* déjà débranché */ } }); return src; };
+    if (max > 0) {
+      ctx.createBufferSource = function () {
+        const src = suivre(proto.createBufferSource.call(ctx)), start = src.start;
+        src.start = function (t, a, d) {
+          if (!src.loop && src.buffer && src.buffer.duration < 12) { if (G.vives >= max) { G.retenues++; start.call(src, 0); src.stop(0); src.stop = () => {}; return undefined; } compter(src); }
+          return start.apply(src, arguments);
+        };
+        return src;
+      };
+      ctx.createOscillator = function () {
+        const src = suivre(proto.createOscillator.call(ctx)), stop = src.stop, ne = performance.now();
+        src.stop = function (t) {
+          if (!src.__compte && t - ctx.currentTime < 12 && performance.now() - ne < 30) { if (G.vives >= max) { G.retenues++; src.stop = () => {}; return stop.call(src, 0); } compter(src); }
+          return stop.apply(src, arguments);
+        };
+        return src;
+      };
+    }
+    // retards : le compteur du navigateur. Plus de 15 ms de trous en deux secondes : on retire le plus cher (réverbération, puis égaliseur)
+    let vu = null, ct = -1, fige = 0;
+    const tic = setInterval(() => {
+      if (ctx.state === 'closed') { clearInterval(tic); return; } if (ctx.state !== 'running' || document.hidden) { vu = null; ct = -1; fige = 0; publier(); return; }
+      if (ctx.currentTime === ct) { if (++fige === 2) { noter('son figé'); proto.suspend.call(ctx).then(() => proto.resume.call(ctx)).then(() => { G.reprises++; }, () => {}); } } else fige = 0; ct = ctx.currentTime;
+      const q = ctx.playbackStats, r = q && q.underrunDuration != null ? q.underrunDuration : null;
+      if (r != null) { if (vu != null && r > vu + 0.0005) { G.retards++; G.retardMs += Math.round((r - vu) * 1000); if (r - vu > 0.015 && G.alleger.length) { G.allegements++; noter('allégé : ' + Math.round((r - vu) * 1000) + ' ms de retard'); G.alleger.shift()(); } } vu = r; }
+      publier();
+    }, 2000);
+    const publier = () => { if (window.MOTEUR_SON && window.VOYAGES_SON_MESURES) return; window.VOYAGES_SON_MESURES = { etat: ctx.state, voix: G.vives, voixPic: G.pic, voixMax: max, refusees: G.retenues, retards: G.retards, retardMs: G.retardMs, reprises: G.reprises, allegements: G.allegements, latenceMs: Math.round(1000 * Math.max(ctx.outputLatency || 0, ctx.baseLatency || 0)), taux: ctx.sampleRate, compteur: ctx.playbackStats ? 'navigateur' : 'aucun', journal: G.journal.slice() }; };
+    return G;
+  }
+
   function creer(ctx, options) {
-    const o = options || {};
+    const o = options || {}, garde = garder(ctx, o.voixMax);
     const gain = (v) => { const g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; };
     const entree = gain(1), pre = gain(1);
-    const basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95;
-    entree.connect(pre).connect(basses);
-    let dernier = basses;
-    const eq = BANDES.map((f, i) => {
-      const b = ctx.createBiquadFilter();
-      b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking';
-      b.frequency.value = f; b.Q.value = 1.36;
-      dernier.connect(b); dernier = b;
-      return b;
-    });
-    // largeur : matrice gauche/droite (g→g, d→g, g→d, d→d)
-    const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2);
-    dernier.channelCountMode = 'explicit'; dernier.channelCount = 2; dernier.connect(separe);
-    const matrice = [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; });
+    // les étages facultatifs (basses, égaliseur, largeur, écho, réverbération) ne sont construits que si un réglage les demande :
+    // au repos ils ne changeaient rien au son, mais coûtaient sans arrêt près de deux fois le reste de la chaîne
     const bus = gain(1);
-    fusion.connect(bus);
-    // écho : retard réinjecté, adouci à chaque passage
-    const retard = ctx.createDelay(2), reinjection = gain(0.32), douceur = ctx.createBiquadFilter(), echo = gain(0);
-    douceur.type = 'lowpass'; douceur.frequency.value = 3800;
-    fusion.connect(retard); retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
-    // réverbération
-    const reverb = ctx.createConvolver(), espace = gain(0);
-    let salle = null;
-    fusion.connect(reverb).connect(espace).connect(bus);
+    let basses = null, eq = null, matrice = null, retard = null, echo = null, reverb = null, espace = null, salle = null, sansEspace = false, sansCouleur = false;
+    entree.connect(pre); pre.connect(bus);
+    function relier() {      // pre → (couleur) → (largeur) → bus, avec écho et réverbération en dérivation
+      pre.disconnect(); let n = pre;
+      if (basses && !sansCouleur) { n.connect(basses); basses.disconnect(); let d = basses; for (const b of eq) { d.disconnect(); d.connect(b); d = b; } d.disconnect(); n = d; }
+      if (matrice && !sansCouleur) { n.connect(matrice.separe); n = matrice.fusion; n.disconnect(); }
+      n.connect(bus);
+      if (echo && !sansEspace) n.connect(retard);
+      if (reverb && !sansEspace) n.connect(reverb);
+    }
+    function faireCouleur() {
+      basses = ctx.createBiquadFilter(); basses.type = 'lowshelf'; basses.frequency.value = 95; basses.gain.value = 0;
+      eq = BANDES.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === BANDES.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.36; b.gain.value = 0; return b; });
+    }
+    function faireLargeur() {      // matrice gauche/droite (g→g, d→g, g→d, d→d)
+      const separe = ctx.createChannelSplitter(2), fusion = ctx.createChannelMerger(2), adapte = gain(1); adapte.channelCountMode = 'explicit'; adapte.channelCount = 2; adapte.connect(separe);
+      matrice = { separe: adapte, fusion, g: [0, 1, 2, 3].map((k) => { const g = gain(k === 0 || k === 3 ? 1 : 0); separe.connect(g, k % 2); g.connect(fusion, 0, k >> 1); return g; }) };
+    }
+    function faireEcho() {      // retard réinjecté, adouci à chaque passage
+      retard = ctx.createDelay(2); echo = gain(0); const reinjection = gain(0.32), douceur = ctx.createBiquadFilter(); douceur.type = 'lowpass'; douceur.frequency.value = 3800;
+      retard.connect(douceur).connect(reinjection).connect(retard); retard.connect(echo).connect(bus);
+    }
+    function faireEspace() { reverb = ctx.createConvolver(); espace = gain(0); reverb.connect(espace).connect(bus); }
+    garde.alleger.push(() => { sansEspace = true; relier(); }, () => { sansCouleur = true; relier(); });
     // dynamique
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = 0; comp.ratio.value = 3; comp.knee.value = 6; comp.attack.value = 0.01; comp.release.value = 0.2;
@@ -536,13 +604,17 @@
       const lisse = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.028);
       // réserve : on retire la moitié de la plus forte remontée d'égaliseur pour ne pas saturer
       lisse(pre.gain, Math.pow(10, (R.pre + (R.ajustement || 0) - 0.5 * Math.max(0, R.basses, ...R.eq)) / 20));
-      lisse(basses.gain, R.basses);
-      eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0));
-      const L = clamp(R.largeur, 0, 200) / 100;
-      matrice.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
-      lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
-      lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
-      lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
+      let neuf = false; const L = clamp(R.largeur, 0, 200) / 100;
+      if (!basses && (R.basses || R.eq.some((v) => v))) { faireCouleur(); neuf = true; }
+      if (!matrice && L !== 1) { faireLargeur(); neuf = true; }
+      if (!echo && R.echo > 0) { faireEcho(); neuf = true; }
+      if (!reverb && R.espace > 0) { faireEspace(); neuf = true; }
+      if (neuf) relier();
+      if (basses) { lisse(basses.gain, R.basses); eq.forEach((b, i) => lisse(b.gain, R.eq[i] || 0)); }
+      if (matrice) matrice.g.forEach((g, k) => lisse(g.gain, (1 + (k === 0 || k === 3 ? 1 : -1) * L) / 2));
+      if (echo) lisse(retard.delayTime, clamp(R.retard, 10, 1990) / 1000);
+      if (echo) lisse(echo.gain, clamp(R.echo, 0, 100) / 100);
+      if (espace) lisse(espace.gain, clamp(R.espace, 0, 100) / 88);
       if (R.salle !== salle && R.espace > 0) { salle = R.salle; reverb.buffer = reponse(ctx, salle); }
       const c = clamp(R.compresseur, 0, 100);
       lisse(comp.threshold, -c * 0.3);
@@ -561,11 +633,11 @@
         return aj;
       },
       detruire() { try { entree.disconnect(); plafond.disconnect(); } catch (e) { /* déjà débranché */ } },
-      noeuds: { pre, basses, eq, comp, lim, plafond, reverb },
+      noeuds: { pre, comp, lim, plafond }, garde,
     };
   }
 
-  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo };
+  const SORTIE_AUDIO = { creer, PRESETS, BANDES, SALLES, DEFAUT, reponse, sonie, crete, retardAuTempo, garder, MODESTE };
   if (typeof window !== 'undefined') window.SORTIE_AUDIO = SORTIE_AUDIO;
 })();
 
@@ -744,6 +816,9 @@ uniform int uN; uniform vec4 uEA[12]; uniform vec4 uEB[12]; uniform vec4 uEG[12]
 uniform int uNI; uniform vec4 uIA[8]; uniform vec4 uIB[8]; uniform vec4 uIC[8];
 uniform vec4 uFoci[7];
 uniform int uScene; uniform vec3 uSph;
+// front de feu : x hauteur de la ligne de feu dans l'herbe (part de l'écran), y hauteur visée des flammes au-dessus d'elle, z largeur/hauteur de l'écran
+uniform vec3 uSol;
+float solX(float x){ x *= uSol.z; return uSol.x + .007 * sin(x * 5.3 + 1.) + .004 * sin(x * 13.1 + 4.) + .002 * sin(x * 31.); }
 `;
   // uEA : extrémités (px) · uEB : rayon, essence, flamme, retournée · uEG : charbon, braise, humidité, graine
   // uEI : combustible, flamme pilote, fumée, graine · uEC : sel (rgb), vapeur
@@ -818,16 +893,20 @@ void main(){
   v += uWind * uDt * matter * (uScene == 2 ? smoothstep(uSph.z * .85, uSph.z * 1.5, rS) : 1.);
   if (uScene == 1){
     // front : les foyers les plus vifs lancent des colonnes montantes
+    float ySol = vUv.y - solX(vUv.x);
     for (int i = 0; i < 7; i++){
       vec4 F = uFoci[i];
       float dx = (vUv.x - F.x) / max(.03, F.z * .85);
-      v.y += exp(-dx * dx) * max(0., F.y - .35) * smoothstep(.45, .02, vUv.y) * uJet * uDt;
+      v.y += exp(-dx * dx) * max(0., F.y - .35) * smoothstep(.4, .0, ySol) * uJet * uDt;
     }
   }
   if (uScene == 1){
     // le sol freine l'air qui le longe : sans ce frottement, le confinement de la vorticité nourrit
     // sur toute la largeur un vent latéral qui s'emballe (une couche cisaillée sans fin)
-    v.x *= exp(-uDt * (.3 + 1.2 * smoothstep(.15, 0., vUv.y)));
+    float ySol = vUv.y - solX(vUv.x);
+    v.x *= exp(-uDt * (.3 + 1.2 * smoothstep(.15, 0., ySol)));
+    v *= exp(-uDt * 3. * smoothstep(.05 / uSol.z, 0., min(vUv.x, 1. - vUv.x)));   // les flammes ne grimpent pas le long des bords de l'écran
+    v *= smoothstep(-.012, .008, ySol);                                             // sous la ligne de feu : la terre
   }
   if (uScene == 0){
     // les bûches freinent l'air qui les traverse
@@ -941,27 +1020,31 @@ void main(){
     }
   } else if (uScene == 1){
     // front de feu : sept foyers qui s'intensifient, se creusent et fusionnent d'un bord à l'autre
-    float en = 0., tall = 0.;
+    float en = 0., tall = 0., large = smoothstep(.8, 1.7, uSol.z);   // écran large : sept foyers ne suffisent pas à couvrir la ligne, ils s'élargissent et l'herbe entre eux brûle plus haut
     for (int i = 0; i < 7; i++){
       vec4 F = uFoci[i];
-      float dx = (vUv.x - F.x) / max(.025, F.z), bell = exp(-dx * dx);
+      float dx = (vUv.x - F.x) / max(.025, F.z * (1. + .4 * large)), bell = exp(-dx * dx);
       en += bell * F.y * (.72 + .28 * sin(uTime * 4.2 + F.w + vUv.x * 18.));
       tall = max(tall, bell * max(0., F.y - .65));
     }
     float sh = uTime * (.28 + .45 * uDraft);
     float n1 = fbm(vec2(vUv.x * 9.5 * uRes.x / uRes.y - sh, uTime * .9));
     float n2 = vnoise(vec2(vUv.x * 26. * uRes.x / uRes.y - sh * 1.6, uTime * 2.3));
-    float base = .05 + .3 * smoothstep(.4, .85, n1);
-    float hE = .02 + clamp(en * .03, 0., .07);
-    float band = smoothstep(hE + .025, 0., vUv.y);
+    float base = .16 + .34 * smoothstep(.35, .8, n1) + large * (.12 + .5 * smoothstep(.3, .7, n1));   // l'herbe brûle partout, bas là où aucun foyer ne passe
+    float hE = .02 + clamp(en * .03, 0., .07), ySol = vUv.y - solX(vUv.x);
+    float band = smoothstep(hE + .025, 0., ySol) * smoothstep(-.006, .002, ySol);
     // des langues séparées : le combustible sort par flammèches qui naissent, glissent et meurent
     float ax = vUv.x * uRes.x / uRes.y;
     float lang = smoothstep(.38, .72, vnoise(vec2(ax * 16. - sh * 2., uTime * .9))) * (.6 + .4 * vnoise(vec2(ax * 5. + 3.1, uTime * .5)));
     float lit = clamp(base + en * .9, 0., 1.6) * (.25 + .75 * lang);
-    float total = band * lit + smoothstep(.62, .95, n2) * smoothstep(.06, 0., vUv.y) * .4;
+    float total = band * lit + smoothstep(.62, .95, n2) * smoothstep(.06, 0., ySol) * smoothstep(-.006, .002, ySol) * .4;
     s.g += total * uDt * uFuelK * 8. * damp;
     s.r += total * uDt * uFuelK * 2.2 * damp;   // la chaleur du front entretient l'allumage, quel que soit le mélange
     s.r = max(s.r, band * smoothstep(.08, .5, lit) * (.55 + .35 * tall) * damp);
+    // au-dessus de la hauteur visée, l'air frais dilue ce qui n'a pas brûlé : ni nuage de feu détaché, ni écran envahi
+    float haut = smoothstep(uSol.y * .75, uSol.y * 1.6, ySol);
+    s.rg *= exp(-uDt * vec2(1.6, 5.) * haut);
+    s *= smoothstep(-.02, -.004, ySol);
   } else {
     // boule : une coquille de combustible qui jaillit en éruptions ; un cœur chaud au centre
     vec2 d = p - uSph.xy; float r = length(d); vec2 dir = d / max(r, 1e-3);
@@ -1057,7 +1140,7 @@ void main(){
       } else if (uScene == 1){
         int i = min(int(h2 * 7.), 6); vec4 F = uFoci[i];
         if (u < max(.08, F.y) * uSpawnK * uDt){
-          pos = vec2((F.x + (h4 - .5) * F.z * 2.2) * uRes.x, uRes.y * (.98 - .08 * h3));
+          pos.x = (F.x + (h4 - .5) * F.z * 2.2) * uRes.x; pos.y = uRes.y * (.995 - solX(pos.x / uRes.x) - .07 * h3);
           vel = vec2((h4 - .5) * 70., -(90. + 230. * h3) * (.7 + .45 * F.y)); born = true;
         }
       } else if (uScene == 2){
@@ -1090,7 +1173,7 @@ void main(){
 
     // la boule de feu en volume : lancer de rayons dans une coquille de flammes autour d'un cœur qui bout
     vol: HEAD + PSRD + `
-uniform sampler2D uBB, uC; uniform vec2 uRes; uniform float uTime, uInt, uDraft; uniform vec3 uSph; uniform float uSteps;
+uniform sampler2D uBB, uC, uAvant; uniform vec2 uRes; uniform float uTime, uInt, uDraft, uGarde; uniform vec3 uSph; uniform float uSteps;
 out vec4 o;
 vec3 bb(float T){ return texture(uBB, vec2(clamp((T * 1250. - 300.) / 1600., 0., 1.), .5)).rgb; }
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
@@ -1102,7 +1185,7 @@ vec2 sph(vec3 ro, vec3 rd, float R){ float b = dot(ro, rd), c = dot(ro, ro) - R 
    translation-là fait croître sans fin la fréquence angulaire du bruit, d'où des rayons issus du centre. */
 vec2 plume(vec3 q, float R, float t, mat3 S){
   float r = length(q), h = (r - R) / (R * (.88 + .42 * uInt));
-  if (h < -.08 || h > 1.15) return vec2(0.);
+  if (h < -.06 || h > .93) return vec2(0.);   // au-delà, l'enveloppe laisse moins de 3 % de matière : inutile d'y calculer deux bruits
   vec3 bq = q - vec3(uDraft * .42 * max(h, 0.) * max(h, 0.), 0., 0.);
   vec3 ps = S * bq * (2.6 / R);
   vec3 g1, g2;
@@ -1123,7 +1206,7 @@ void main(){
   vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
   vec2 q2 = vec2(p.x - uSph.x, uSph.y - p.y) / uRes.y;
   float camZ = 2.6; vec3 ro = vec3(0., 0., camZ), rd = normalize(vec3(q2, -camZ));
-  float R = uSph.z / uRes.y, Rc = R * .94, Ro = R * (1.88 + .38 * uInt);
+  float R = uSph.z / uRes.y, Rc = R * .94, Ro = Rc * (1. + .93 * (.88 + .42 * uInt));
   vec2 hO = sph(ro, rd, Ro);
   if (hO.y <= 0.){ o = vec4(0.); return; }
   vec2 hC = sph(ro, rd, Rc);
@@ -1158,7 +1241,7 @@ void main(){
     float m = smoothstep(0., .16, ndv);
     col = acc + tr * core * m; alpha = 1. - tr * (1. - m);
   }
-  o = vec4(col, alpha);
+  o = mix(vec4(col, alpha), texture(uAvant, vUv), uGarde);   // un peu de l'image d'avant : le grain du pas de rayon se fond
 }`,
 
     emit: HEAD + BSPLINE + EMIT_DECL + `
@@ -1240,8 +1323,8 @@ void main(){
   }
   if (uScene == 1){
     // le liseré de braises tout en bas du front
-    float y = 1. - p.y / uRes.y;
-    float bed = smoothstep(.03, 0., y) * (.35 + .65 * clamp(T + F * .6, 0., 1.2)) * (.55 + .45 * vnoise(vec2(p.x * .05, uTime * .65)));
+    float y = 1. - p.y / uRes.y - solX(vUv.x);
+    float bed = smoothstep(.016, 0., abs(y)) * (.35 + .65 * clamp(T + F * .6, 0., 1.2)) * (.55 + .45 * vnoise(vec2(p.x * .05, uTime * .65)));
     e += bb(.4 + .35 * bed) * bed * (.7 + .55 * uInt) * 1.6;
   }
   o = vec4(e, 1.);
@@ -1283,8 +1366,20 @@ void main(){
 
     comp: HEAD + EMIT_DECL + `
 uniform sampler2D uBg, uHt, uS, uE, uBl, uLt, uBark; uniform vec2 uRes, uHtx; uniform float uTime, uAmb, uBloom, uSmoke, uExpo, uDecor, uVig, uRelief, uBarkOn, uFond;
-uniform vec3 uAmbCol; uniform vec4 uL[12]; uniform int uNL, uSel;
+uniform vec3 uAmbCol; uniform vec4 uL[12]; uniform int uNL, uSel; uniform float uInt;
 out vec4 o;
+// brins d'herbe sèche en silhouette devant le pied des flammes : q en hauteurs d'écran, y = 0 à la ligne de feu ; renvoie la couverture
+float brins(vec2 q, float pas, float haut, float gr){
+  float c = 0., k = floor(q.x / pas);
+  for (int i = -2; i <= 2; i++){
+    float n = k + float(i), a = alea(vec2(n, gr)), b = alea(vec2(n, gr + 7.));
+    float h = haut * (.25 + .75 * a * a) * (.45 + .9 * vnoise(vec2(n * .13, gr * 3.))), y = q.y / h; if (y > 1. || y < -1.) continue;
+    float x = (n + .5 + (b - .5) * .9) * pas + (b - .5) * 2.4 * pas * max(y, 0.) * max(y, 0.) + sin(uTime * 2.1 + n) * .12 * pas * max(y, 0.);
+    float w = pas * .13 * (1. - max(y, 0.) * .85);
+    c = max(c, 1. - smoothstep(w, w + 1.3 / uRes.y, abs(q.x - x)));
+  }
+  return c;
+}
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 vec3 bark(float code, float sx, float q, float sd, float r){
   if (uBarkOn > .5 && code < 2.5){
@@ -1344,7 +1439,11 @@ void main(){
     // la lisière de nuit (image) : à peine visible d'elle-même, éclairée par la lueur du front
     vec3 bg = pow(texture(uBg, vUv).rgb, vec3(2.2));
     illum = glow * 1.1;
-    col = bg * (.55 + glow * 2.4) + glow * .03;
+    // le pied des flammes éclaire l'herbe devant lui (lumière rasante, en 1/d²), et le sous-bois derrière
+    float yS = vUv.y - solX(vUv.x), sous = max(-yS, 0.);
+    vec3 pied = texture(uLt, vec2(vUv.x, vUv.y - yS + .03 + sous * .35)).rgb;
+    float ras = yS < 0. ? 1. / (1. + sous * sous * 420.) : smoothstep(.1, 0., yS);
+    col = bg * (.55 + glow * 2.4 + pied * ras * 5.) + glow * .03 + bg * vec3(1., .5, .2) * smoothstep(.85, .2, vUv.y) * .5 * uInt;
   } else {
     // fond noir : seule une brume chaude, éclairée par le halo, trahit l'air
     illum = glow * 1.1;
@@ -1356,6 +1455,16 @@ void main(){
   vec3 em = texture(uE, vUv).rgb + texture(uBl, vUv).rgb * uBloom;
   col = mix(col, vec3(.028, .025, .023) + glow * .3 + illum * .035, sm * .92);
   col = mix(col, vec3(.62, .64, .68) * (illum * .55 + glow * .4 + .03), stv * .7);
+  if (uFond > .5){
+    float yb = vUv.y - solX(vUv.x);
+    if (yb < .034 && yb > -.03){
+      vec2 q = vec2(vUv.x * uSol.z, yb + .012);
+      float m = max(max(brins(q, .0043, .03, 1.) * .8, brins(q + vec2(.002, .007), .0075, .044, 5.)) * smoothstep(-.016, .004, yb),
+                    brins(q + vec2(.004, .012), .0062, .034, 9.) * .6 * smoothstep(-.024, -.008, yb));
+      vec3 br = col * .5 + em * .16 + vec3(.004, .003, .002);   // à contre-jour : sombres, un peu traversés par la lumière
+      vec3 t = mix(col + em, br, m * .82); em = vec3(0.); col = t;
+    }
+  }
   col = aces((col + em) * uExpo);
   if (uVig > 0.){ vec2 d = vUv - .5; col *= clamp(1. - dot(d * vec2(.85, .72), d * vec2(.85, .72)) * uVig, .5, 1.); }
   col = pow(col, vec3(1. / 2.2)) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;
@@ -1427,7 +1536,7 @@ void main(){
     let c = null, maitre = null, gr = null, grF = null, ti = null, tiF = null, bus = null, brun = null, blanc = null, on = false;
     function monter() {
       const A = AC(); if (!A) return false;
-      c = new A();
+      c = new A({ latencyHint: 0.1 });
       const sr = c.sampleRate;
       brun = c.createBuffer(1, sr * 4, sr);
       let b = 0; const d = brun.getChannelData(0);
@@ -1799,9 +1908,9 @@ window.FEU_IMAGES = {
   /* qualité du calcul : cellules de la grille des vitesses, finesse de la chaleur, itérations de pression,
      côté de la texture des étincelles, densité de pixels du rendu, pas du lancer de rayons de la boule */
   const QUAL = {
-    legere: { vel: 6500, sc: 2.0, jac: 12, side: 64, comp: 0.75, steps: 10 },
-    normale: { vel: 12000, sc: 2.3, jac: 18, side: 128, comp: 1.0, steps: 14 },
-    haute: { vel: 22000, sc: 2.5, jac: 24, side: 160, comp: 1.5, steps: 18 },
+    legere: { vel: 6500, sc: 2.0, jac: 12, side: 64, comp: 0.75, steps: 8 },
+    normale: { vel: 12000, sc: 2.3, jac: 18, side: 128, comp: 1.0, steps: 10 },
+    haute: { vel: 22000, sc: 2.5, jac: 24, side: 160, comp: 1.5, steps: 13 },
   };
   const ORDRE_Q = ['haute', 'normale', 'legere'];
   const SCENES = ['foyer', 'front', 'boule'];
@@ -2054,6 +2163,7 @@ window.FEU_IMAGES = {
     hud.setAttribute('aria-hidden', 'true');
     hote.appendChild(canvas); hote.appendChild(hud);
     const hctx = hud.getContext('2d');
+    hud.width = Math.max(1, Math.round((hote.clientWidth || window.innerWidth) * Math.min(2, window.devicePixelRatio || 1))); hud.height = Math.max(1, Math.round((hote.clientHeight || window.innerHeight) * Math.min(2, window.devicePixelRatio || 1)));   // à sa taille dès le départ
 
     let W = Math.max(2, hote.clientWidth || window.innerWidth), H = Math.max(2, hote.clientHeight || window.innerHeight);
     const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -2079,7 +2189,7 @@ window.FEU_IMAGES = {
         vel: K.double(GVW, GVH), prs: K.double(GVW, GVH), curl: K.target(GVW, GVH), div: K.target(GVW, GVH),
         S: K.double(GSW, GSH), C: K.double(GSW, GSH),
         P: K.double(Q.side, Q.side, 'f32', gl.NEAREST), Pq: K.double(Q.side, Q.side, 'f32', gl.NEAREST), Pt: K.double(Q.side, Q.side, 'f32', gl.NEAREST),
-        E: K.target(EW, EH), V: K.target(EW, EH),
+        E: K.target(EW, EH), V: K.double(Math.max(8, Math.round(EW * 0.75)), Math.max(8, Math.round(EH * 0.75))), vT: -1,
         D: [], Up: [],
         bb: K.texture(256, 1, 'h', gl.LINEAR, BB),
         bg: null, ht: null, pg: {},
@@ -2158,7 +2268,7 @@ window.FEU_IMAGES = {
     }
     function viderChamps() {
       if (!R) return;
-      for (const t of [R.vel.r, R.vel.w, R.prs.r, R.prs.w, R.S.r, R.S.w, R.C.r, R.C.w, R.P.r, R.P.w, R.Pq.r, R.Pq.w, R.Pt.r, R.Pt.w, R.E, R.V]) R.K.clear(t);
+      for (const t of [R.vel.r, R.vel.w, R.prs.r, R.prs.w, R.S.r, R.S.w, R.C.r, R.C.w, R.P.r, R.P.w, R.Pq.r, R.Pq.w, R.Pt.r, R.Pt.w, R.E, R.V.r, R.V.w]) R.K.clear(t);
     }
     /* changer de scène : tout ce qui appartient à l'ancienne s'arrête ici (projectiles, effets différés,
        impulsions, souffle, glissé, étincelles, champs) ; la génération invalide les sons programmés */
@@ -2172,7 +2282,7 @@ window.FEU_IMAGES = {
       if (cfg.scene === 'foyer') logsDeDepart();
       if (cfg.scene === 'front') initFoci();
       if (repli) { repli.regler({ scene: cfg.scene }); return; }
-      viderChamps();
+      viderChamps(); R.vT = -1;
       peindre();
       if (!garderEtat) prechauffer();
     }
@@ -2507,7 +2617,10 @@ window.FEU_IMAGES = {
         uL[nL * 4] = b.x; uL[nL * 4 + 1] = b.y - b.h; uL[nL * 4 + 2] = 0.012 * hb * (0.85 + 0.3 * n1(VT * 3)); nL++;
         bedHeat = hb;
       }
-      foci.forEach((f, i) => { uFoci[i * 4] = f.x; uFoci[i * 4 + 1] = f.s * life; uFoci[i * 4 + 2] = f.w; uFoci[i * 4 + 3] = f.phase; });
+      // les foyers vont chacun leur train, mais leur somme reste dans une plage : jamais tous au creux (le front s'éteignait), jamais tous au plus fort
+      let gerbe = 0; for (const f of foci) gerbe += f.s * f.w;
+      const eq = foci.length ? clamp(Math.pow(0.5 / Math.max(0.05, gerbe), 0.85), 0.6, 2.6) : 1;
+      foci.forEach((f, i) => { uFoci[i * 4] = f.x; uFoci[i * 4 + 1] = f.s * eq * life; uFoci[i * 4 + 2] = f.w; uFoci[i * 4 + 3] = f.phase; });
       nImp = Math.min(imps.length, MAXI);
       uIA.fill(0); uIB.fill(0); uIC.fill(0);
       for (let i = 0; i < nImp; i++) {
@@ -2525,6 +2638,9 @@ window.FEU_IMAGES = {
         if (b.tint) { uBC[o] = b.tint[0]; uBC[o + 1] = b.tint[1]; uBC[o + 2] = b.tint[2]; uBC[o + 3] = b.tint[3]; }
       }
     }
+    // la ligne du Front : au-dessus de la barre d'outils, dans l'herbe (l'horizon du pré est à 27 % du bas) ; flammes plus hautes quand l'intensité monte
+    const solFront = () => clamp(156 / H, 0.17, 0.26);
+    const uSolDe = (P) => P.f('uSol', solFront(), (0.2 + 0.22 * sInt) * (W < H ? 1 : 1.15), W / H);
     const sceneN = () => SCENES.indexOf(cfg.scene);
 
     /* ───────── un pas de simulation (carte graphique) ───────── */
@@ -2537,7 +2653,7 @@ window.FEU_IMAGES = {
       pg.curl.use().t('uVel', R.vel.r).f('uVt', vt[0], vt[1]);
       K.run(pg.curl, R.curl);
       const turb = sc === 0 ? 0.45 : sc === 1 ? 0.5 : 0.5;
-      pg.force.use().t('uVel', R.vel.r).t('uCurl', R.curl).t('uS', R.S.r)
+      uSolDe(pg.force.use()).t('uVel', R.vel.r).t('uCurl', R.curl).t('uS', R.S.r)
         .f('uVt', vt[0], vt[1]).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
         .f('uDt', dt).f('uBuoy', gB * (sc === 2 ? 1.5 : 1.2) * GVH * (0.75 + 0.45 * sInt)).f('uWeight', g * 0.05 * GVH).f('uVort', 3 + 14 * turb).f('uTurb', turb * 0.14 * GVH).f('uTime', VT)
         .f('uDrag', Math.exp(-dt * 0.35)).f('uWind', sDraft * 0.5 * GVW, 0).f('uJet', 1.1 * GVH * (0.4 + 0.8 * sInt)).f('uVmax', 3 * GVH)
@@ -2557,7 +2673,7 @@ window.FEU_IMAGES = {
       pg.advect.use().t('uVel', R.vel.r).t('uSrc', R.vel.r).f('uVt', vt[0], vt[1]).f('uDt', dt).f('uKeep', kv, kv, 1, 1);
       K.run(pg.advect, R.vel.w); R.vel.swap();
       // combustible, chaleur, suie, vapeur, sels
-      pg.inject.use().t('uS', R.S.r).t('uC', R.C.r).f('uRes', W, H).f('uDt', dt).f('uTime', VT).f('uFuelK', (0.35 + 1.0 * sInt) * (sc === 0 ? 1 : life)).f('uInt', sInt).f('uDraft', sDraft)
+      uSolDe(pg.inject.use()).t('uS', R.S.r).t('uC', R.C.r).f('uRes', W, H).f('uDt', dt).f('uTime', VT).f('uFuelK', (0.35 + 1.0 * sInt) * (sc === 0 ? 1 : life)).f('uInt', sInt).f('uDraft', sDraft)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEI', uEI).v4('uEC', uEC)
         .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
@@ -2578,7 +2694,7 @@ window.FEU_IMAGES = {
       // étincelles
       const NP = R.Q.side * R.Q.side;
       const spawnK = cfg.sparks ? ((sc === 0 ? 40 * Math.max(1, E.length) : sc === 1 ? 170 : 150) / NP) * (U / 800) * (0.5 + 0.7 * sInt) * life : 0;
-      pg.part.use().t('uP', R.P.r).t('uQ', R.Pq.r).t('uT', R.Pt.r).t('uVel', R.vel.r).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
+      uSolDe(pg.part.use()).t('uP', R.P.r).t('uQ', R.Pq.r).t('uT', R.Pt.r).t('uVel', R.vel.r).f('uRes', W, H).f('uCell', GVW / W, GVH / H)
         .f('uDt', dt).f('uTime', VT % 1000).f('uG', sc === 2 ? 0 : clamp(g, 0, 2) * (U / 800)).f('uSpawnK', spawnK).f('uShellK', 1)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEK', uEK).v4('uFoci', uFoci)
@@ -2603,11 +2719,12 @@ window.FEU_IMAGES = {
       const { K, pg } = R;
       const sc = sceneN(), ox = o2f(), vent = VENT(), dec = 1;
       if (sc === 2) {
-        pg.vol.use().t('uBB', R.bb).t('uC', R.C.r).f('uRes', W, H).f('uTime', VT).f('uInt', sInt).f('uDraft', sDraft).f('uSph', sph.x, sph.y, sph.r).f('uSteps', R.Q.steps);
-        K.run(pg.vol, R.V);
+        pg.vol.use().t('uBB', R.bb).t('uC', R.C.r).f('uRes', W, H).f('uTime', VT).f('uInt', sInt).f('uDraft', sDraft).f('uSph', sph.x, sph.y, sph.r).f('uSteps', R.Q.steps)
+          .t('uAvant', R.V.r).f('uGarde', R.vT >= 0 && VT > R.vT && VT - R.vT < 0.2 ? Math.exp(-(VT - R.vT) / 0.045) : 0);
+        K.run(pg.vol, R.V.w); R.V.swap(); R.vT = VT;
       }
-      pg.emit.use().t('uS', R.S.r).t('uC', R.C.r).t('uBB', R.bb).t('uV', R.V).f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VT)
-        .f('uO2', ox).f('uIgn', 0.3).f('uBurn', BURN).f('uVent', vent).f('uFlame', 1).f('uSalt', 2.4).f('uBlue0', 0.06 + 0.5 * (1 - clamp(cfg.g, 0, 1))).f('uWob', 1.2).f('uDecor', dec).f('uInt', sInt).f('uDetail', 1)
+      uSolDe(pg.emit.use()).t('uS', R.S.r).t('uC', R.C.r).t('uBB', R.bb).t('uV', R.V.r).f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VT)
+        .f('uO2', ox).f('uIgn', 0.3).f('uBurn', BURN).f('uVent', vent).f('uFlame', 1).f('uSalt', 2.4).f('uBlue0', (sc === 1 ? 0.025 : 0.06) + 0.5 * (1 - clamp(cfg.g, 0, 1))).f('uWob', 1.2).f('uDecor', dec).f('uInt', sInt).f('uDetail', 1)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG)
         .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
@@ -2622,10 +2739,10 @@ window.FEU_IMAGES = {
         pg.up.use().t('uSmall', small).t('uCur', R.D[i]).f('uTx', 1 / small.w, 1 / small.h).f('uK', 0.9);
         K.run(pg.up, R.Up[i]); small = R.Up[i];
       }
-      pg.comp.use().t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uS', R.S.r).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
+      uSolDe(pg.comp.use()).t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uS', R.S.r).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
         .f('uRes', W, H).f('uHtx', 1.5 / R.cw, 1.5 / R.ch).f('uTime', VT).f('uAmb', 0.05).f('uAmbCol', 1, 0.92, 0.85)
         .f('uBloom', 0.42 * cfg.glow).f('uSmoke', cfg.smoke ? 0.65 : 0).f('uExpo', sc === 0 ? 1.12 : sc === 1 ? 1.25 : 1.05).f('uDecor', dec).f('uVig', sc === 0 ? 0.62 : 0.25).f('uRelief', 5)
-        .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r).i('uNL', sc === 0 ? nL : 0).v4('uL', uL).i('uSel', selId)
+        .f('uInt', sInt).i('uScene', sc).f('uSph', sph.x, sph.y, sph.r).i('uNL', sc === 0 ? nL : 0).v4('uL', uL).i('uSel', selId)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEC', uEC);
       K.run(pg.comp, null);
       // second tracé des étincelles, net, à pleine définition (le premier nourrit le halo)
@@ -2693,15 +2810,27 @@ window.FEU_IMAGES = {
     // juge commun (briques/qualite) : baisse ET remonte entre léger, normal et fin ; un choix explicite de la personne le met en veilleuse.
     // Sous automate (navigator.webdriver) il ne juge pas, sauf banc (opt.banc) ; sans la brique, l'ancien garde-fou (deux baisses).
     const AUTO = !navigator.webdriver && opt.qualiteAuto !== false;
+    const lent = { n: 0, somme: 0, plein: 0, max: 0.3, etat: 'plein', fin: 0 };
+    function essaiPas(brut) {
+      if (brut <= 0 || brut > 1) return lent.max;
+      if (lent.etat === 'fixe') { if (brut < 0.06 || VT > lent.fin) { lent.etat = 'plein'; lent.max = 0.3; lent.n = lent.somme = 0; } return lent.max; }
+      lent.n++; lent.somme += brut;
+      if (lent.n < 12) return lent.max;
+      const moy = lent.somme / lent.n; lent.n = lent.somme = 0;
+      if (lent.etat === 'plein') { if (moy > 0.11) { lent.plein = moy; lent.etat = 'essai'; lent.max = 0.07; } }
+      else { lent.etat = 'fixe'; lent.max = moy < lent.plein * 0.65 ? 0.07 : 0.3; lent.fin = VT + 30; }
+      return lent.max;
+    }
     function boucle(now) {
       raf = 0;
       if (detruit || lost || document.hidden || cfg.pause) return;
       const brut = last ? (now - last) / 1000 : 1 / 60;
       last = now;
-      const dt = clamp(brut, 0, 0.1);
+      const dt = clamp(brut, 0, 0.3);
       if (brut > 0 && brut < 0.5) ips += (1 / brut - ips) * 0.05;
       if (repli) { repli.image(now, dt, cfg); } else {
-        let left = Math.min(dt, 0.07) * cfg.vitesse;
+        // temps réel même à cadence basse (jusqu'à 300 ms par image) ; si ce sont les pas eux-mêmes qui coûtent, on y renonce (sinon chaque image appellerait encore plus de pas)
+        let left = Math.min(dt, essaiPas(brut)) * cfg.vitesse;
         while (left > 1e-4) { const h = Math.min(left, 0.035); monde(h); pack(); step(h); left -= h; }
         rendu();
         if (son && son.maj) {
@@ -2742,7 +2871,7 @@ window.FEU_IMAGES = {
       proj = []; aim = null; blow = null;
       peindre();
       for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); }
-      bursts = []; imps = [];
+      bursts = []; imps = []; rendu();
     }
     let rTimer = 0;
     const onResize = () => { clearTimeout(rTimer); rTimer = setTimeout(redimensionner, 120); };
@@ -2778,7 +2907,7 @@ window.FEU_IMAGES = {
       if (qv === 'auto') { if (juge) { juge.mode('auto'); qv = juge.niveau; } else qv = null; }
       else if (qv && QUAL[qv] && juge && !o.deJuge) juge.mode(qv);   // choix explicite : le juge s'arrête à ce niveau (rappelle regler avec deJuge)
       if (qv && QUAL[qv] && qv !== cfg.q && !repli) {
-        try { const old = R; R = initGL(qv); cfg.q = qv; old.K.free(); peindre(); for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); } bursts = []; imps = []; } catch (e) { console.warn(e); }
+        try { const old = R; R = initGL(qv); cfg.q = qv; old.K.free(); peindre(); for (let i = 0; i < 40; i++) { monde(1 / 30); pack(); step(1 / 30); } bursts = []; imps = []; rendu(); } catch (e) { console.warn(e); }   // redessiné aussitôt : un canevas qu'on vient de redimensionner est noir
       }
       if (o.scene && o.scene !== cfg.scene) { setScene(o.scene); tScene = 0; nImg = 0; }
       if (o.intensite != null) cfg.int = clamp(+o.intensite, 0.15, 1);
@@ -2930,8 +3059,8 @@ window.FEU_IMAGES = {
   if (prm.has('banc')) r.banc = true;
 
   const SCENES = {
-    foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glisse une bûche pour découvrir les braises qui couvaient dessous, touche-la pour la retourner, ajoutez du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
-    front: { titre: 'Front de feu', sous: 'toute la largeur, sur le noir', voir: 'Un front de flammes qui court sur tout le bas de l’écran, sur fond noir', note: 'Sept foyers mobiles s’intensifient, se creusent et fusionnent d’un bord à l’autre. Chaque outil agit à l’endroit visé.' },
+    foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glisse une bûche pour découvrir les braises qui couvaient dessous, touche-la pour la retourner, ajoute du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
+    front: { titre: 'Front de feu', sous: 'dans l’herbe sèche, la nuit', voir: 'Un front de flammes qui court d’un bord à l’autre dans l’herbe sèche, devant une lisière, la nuit', note: 'Sept foyers mobiles s’intensifient, se creusent et fusionnent d’un bord à l’autre. Chaque outil agit à l’endroit visé.' },
     boule: { titre: 'Boule de feu', sous: 'une coquille de flammes en volume', voir: 'Une boule de feu qui bout et lance des flammes dans toutes les directions, sur fond noir', note: 'Sans pesanteur : l’air chaud fuit le cœur dans toutes les directions. Chaque réaction part dans la direction locale des flammes, même sous la boule.' },
   };
   const OUT = {

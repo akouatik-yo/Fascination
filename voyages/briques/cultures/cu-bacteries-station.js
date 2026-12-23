@@ -42,7 +42,8 @@
         var rb = el('div', 'barre-lien'); rb.append(CU.ui.bouton('Mon tiroir', { icone: 'note', onclick: tiroir })); racine.append(el('div', 'petit', 'Chaque boîte contient de la gélose (un bouillon solidifié) : c\'est le garde-manger des bactéries.'), rb);
       }
       function tiroir() {
-        var f = CU.ui.feuille('Boîtes rangées'); racine.append(f.el); var L = window.ECHANTILLON ? ECHANTILLON.liste().filter(function (e) { return e.origine && e.origine.module === 'cultures' && e.vue && e.vue.culture && e.vue.culture.type === 'gelose'; }) : [];
+        var f = CU.ui.feuille('Boîtes rangées'); racine.append(f.el); if (window.ECHANTILLON && CU.recevoir) ECHANTILLON.liste().filter(function (e) { return e.origine && e.origine.module === 'laboratoire' && e.support === 'boite-petri' && e.vivant; }).slice(0, 6).forEach(function (e) { var b = CU.ui.bouton(e.nom, { onclick: function () { f.fermer(); CU.recevoir(e.id); } }); b.style.width = '100%'; b.style.marginBottom = '6px'; f.corps.append(b); });
+        var L = window.ECHANTILLON ? ECHANTILLON.liste().filter(function (e) { return e.origine && e.origine.module === 'cultures' && e.vue && e.vue.culture && e.vue.culture.type === 'gelose'; }) : [];
         if (!L.length) f.corps.append(el('p', 'petit', 'Aucune boîte rangée. Dans une boîte, touche une colonie puis « Regarder au microscope » : la boîte est rangée ici.'));
         L.slice(0, 10).forEach(function (e) { var b = CU.ui.bouton(e.nom, { onclick: function () { f.fermer(); boite({ reprise: e.vue.culture }); } }); b.style.width = '100%'; b.style.marginBottom = '6px'; f.corps.append(b); });
         f.ouvrir();
@@ -85,6 +86,7 @@
         var tc = el('div'); tc.append(el('div', 'petit', 'Incubateur :'), chips([{ id: 4, t: 'Frigo 4 °C' }, { id: 22, t: '22 °C' }, { id: 30, t: '30 °C' }, { id: 37, t: '37 °C' }, { id: 44, t: '44 °C' }], P.T_C, function (k) { P.T_C = +k; etat.sale = true; if (+k >= 44) ctx.toast('Très chaud : beaucoup de bactéries ne supportent pas.', 3500); if (+k === 4) ctx.toast('Au frigo, presque rien ne pousse.', 3000); })); pan.append(tc);
         var bas = el('div', 'barre-lien'); bas.append(CU.ui.bouton('Photo', { icone: 'photo', onclick: function () { selDessin(); ctx.photo(cnv, 'gelose'); } }), CU.ui.bouton('Nouvelle boîte', { icone: 'neuf', onclick: accueil })); pan.append(bas);
         if (o.air && etat.premier) { airOuvert(); }
+        if (o.recu && etat.premier) { var Rr = P.rng; for (var ir = 0; ir < 34; ir++) { var ar = Rr() * 6.283, rr = Math.sqrt(Rr()) * 38; P.semer(o.recu, Math.cos(ar) * rr, Math.sin(ar) * rr); } ctx.titre(o.nom || M.nom, 'Ensemencée au laboratoire'); demarrer(); ctx.toast('Ta boîte arrive du laboratoire : les colonies apparaissent en un jour ou deux.', 5200); }
 
         function airOuvert() { // une heure à l'air libre : quelques particules, des spores, un doigt posé…
           var R = P.rng, n = 10 + (R() * 12 | 0); for (var i = 0; i < n; i++) { var a = R() * 6.283, r = Math.sqrt(R()) * 38; P.semer('mixte', Math.cos(a) * r, Math.sin(a) * r); } etat.sale = true; demarrer(); P.contam = { t: 60 + R() * 70, x: (R() - .5) * 60, y: (R() - .5) * 60 }; }
@@ -148,14 +150,14 @@
         var moi = { arret: false, rendu: rendu }; actif = moi; var dl = 0;
         function boucle(now) {
           if (!vivant || moi.arret) return; requestAnimationFrame(boucle);
-          if ((etat.sale || trace) && now - dl > (etat.qual < 1 ? 90 : 50)) { dl = now; var t0 = performance.now(); rendu.dessiner(vue); tracerSel(); etat.sale = false; legende(); var c = performance.now() - t0; etat.cout = etat.cout ? etat.cout * .9 + c * .1 : c; if (etat.cout > 60 && cnv.width > 560) { cnv.width = cnv.height = Math.round(cnv.width * .75); rendu = moi.rendu = CUB_RENDU.creer(cnv, P, { img: images }); etat.qual = .75; etat.cout = 0; } }
+          if ((etat.sale || trace) && now - dl > (etat.qual < 1 ? 90 : 50)) { dl = now; var t0 = performance.now(); rendu.dessiner(vue); tracerSel(); etat.sale = false; legende(); var c = performance.now() - t0; etat.cout = etat.cout ? etat.cout * .9 + c * .1 : c; if (etat.cout > 60 && cnv.width > 560) { cnv.width = cnv.height = Math.round(cnv.width * .75); rendu = moi.rendu = CUB_RENDU.creer(cnv, P, { img: images }); rendu.dessiner(vue); tracerSel(); etat.qual = .75; etat.cout = 0; } }
         }
         requestAnimationFrame(boucle); ctx.son.nappe(true, { grave: .05, niveau: .02 });
         ctx.toast(o.air ? 'Boîte laissée à l\'air libre. Laisse le temps passer !' : 'Dépose des bactéries : strie, goutte ou nappe.', 3500);
       }
       accueil();
       // « Voir dans la scène » (cu-fiches.js) : une boîte de gélose nutritive, la bactérie choisie prête à être déposée
-      return { demonter: function () { vivant = false; arreter(); ctx.son.nappe(false); }, redim: function () { }, voir: function (k) { if (B.ESP[k]) { spDepart = k; boite({ milieu: 'nutritive' }); } } };
+      return { demonter: function () { vivant = false; arreter(); ctx.son.nappe(false); }, redim: function () { }, voir: function (k) { if (k && k.recu) { spDepart = B.ESP[k.recu] ? k.recu : null; boite({ milieu: k.recu === 'strepto' ? 'sang' : 'nutritive', recu: k.recu, nom: String(k.nom || '').replace(/^Boîte ensemencée : /, '').replace(/^./, function (c) { return c.toUpperCase(); }) }); } else if (B.ESP[k]) { spDepart = k; boite({ milieu: 'nutritive' }); } } };
     }
   });
 })();

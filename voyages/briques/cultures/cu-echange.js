@@ -43,8 +43,8 @@
       if (window.parent && window.parent !== window) { window.parent.postMessage({ voyages: 'ouvrir', module: 'microcosmes', echantillon: e.id, appareil: 'inverse' }, '*'); }
     } catch (x) { /* rien */ }
     if (location.protocol === 'file:' || /autonome/.test(location.pathname)) { CU.echange._toast('Ouvre Microcosmes : tu retrouveras cet échantillon dans le tiroir.'); return false; }
-    var ok = false; try { var u = '../microcosmes/index.html#inverse'; var xhr = new XMLHttpRequest(); xhr.open('HEAD', u, false); xhr.send(); ok = xhr.status === 200; } catch (x) { ok = false; }
-    if (ok) location.href = '../microcosmes/index.html#inverse'; else CU.echange._toast('Microcosmes n\'est pas à côté de ce fichier : l\'échantillon t\'attend dans le tiroir.');
+    var ok = false; try { var u = '../microcosmes/index.html#inverse=' + encodeURIComponent(e.id); var xhr = new XMLHttpRequest(); xhr.open('HEAD', u, false); xhr.send(); ok = xhr.status === 200; } catch (x) { ok = false; }
+    if (ok) location.href = u; else CU.echange._toast('Microcosmes n\'est pas à côté de ce fichier : l\'échantillon t\'attend dans le tiroir.');
     return ok;
   }
   function depuisTiroir(filtre) {

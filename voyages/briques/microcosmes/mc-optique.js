@@ -31,7 +31,7 @@
     uNiv: 4, uSz: 2, uHas: 4, uRes: 2, uC: 2, uTeinte: 3, uFond: 3, uFluo: 4, uStig: 2, uK0: 4, uK1: 4, uK2: 4, uGrid: 2, uView: 2,
     uChamp: 1, uRot: 1, uZ: 1, uZ0: 1, uRelief: 1, uHdir: 1, uNA: 1, uN: 1, uOuv: 1, uCh: 1, uCondH: 1, uPolRot: 1, uLamp: 1, uOilBad: 1, uPhaseOK: 1,
     uPolAng: 1, uAnalyseur: 1, uBire: 1, uT: 1, uRond: 1, uDust: 1, uKV: 1, uTilt: 1, uBright: 1, uContr: 1, uFocusErr: 1, uNoise: 1, uCharge: 1, uScan: 1,
-    uFausse: 1, uBeam: 1, uAp: 1, uDef: 1, uDamage: 1, uPhos: 1, uEcl: 1, uLAng: 1,
+    uVieK: 4, uVieL: 2, uFausse: 1, uBeam: 1, uAp: 1, uDef: 1, uDamage: 1, uPhos: 1, uEcl: 1, uLAng: 1,
     uType: 'i', uMode: 'i', uDet: 'i',
   };
   const PAR_DEFAUT = {
@@ -46,22 +46,31 @@
     options = options || {};
     let gl = null, prog = null, loc = {};
     try { gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }); } catch (e) { gl = null; }
+    // Un programme par famille d'appareil : le type (et la vie des cultures, propre à l'inversé) y sont des constantes. Le même nuanceur
+    // compilé d'un bloc prenait bien plus longtemps à s'ouvrir ; ici, chaque appareil n'attend que sa part.
+    let programmes = {};
+    function programme(type) {
+      const p0 = programmes[type]; if (p0) { if (prog !== p0.p) { prog = p0.p; loc = p0.loc; gl.useProgram(prog); } return; }
+      const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+      let src = window.MC_GLSL.replace('uniform int uType, uMode, uDet;', 'uniform int uMode, uDet; const int uType = ' + type + ';');
+      if (type !== 1) src = src.replace(/uniform vec4 uVieK;/, 'const vec4 uVieK = vec4(0.);').replace(/uniform vec2 uVieL;/, 'const vec2 uVieL = vec2(1., 0.);');
+      const p = gl.createProgram();
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}'));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, src)); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      gl.useProgram(p); const l = {}; for (const k of Object.keys(U)) l[k] = gl.getUniformLocation(p, k);
+      ['uA0', 'uH0', 'uF0', 'uA1', 'uH1', 'uF1', 'uVie'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(p, n), i));
+      programmes[type] = { p, loc: l }; prog = p; loc = l;
+    }
     function initGL() {
       if (!(gl && window.MC_GLSL)) return;
       o.tex = [];
       try {
-        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-        prog = gl.createProgram();
-        gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}'));
-        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, window.MC_GLSL));
-        gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-        gl.useProgram(prog);
-        for (const k of Object.keys(U)) loc[k] = gl.getUniformLocation(prog, k);
-        ['uA0', 'uH0', 'uF0', 'uA1', 'uH1', 'uF1'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(prog, n), i));
+        programmes = {}; prog = null;                       // chaque programme se compile au premier regard dans son appareil
         const px = new Uint8Array([200, 200, 200, 255]);
         o.vide = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, o.vide); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
         for (let i = 0; i < 6; i++) o.tex.push(gl.createTexture());
+        o.texVie = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, o.texVie); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array([0, 0, 1, 1])); gl.activeTexture(gl.TEXTURE0);
         o.ok = true;
       } catch (e) { console.warn('MCOPT : repli 2D', e); gl = null; o.ok = false; }
     }
@@ -95,9 +104,16 @@
       o.has[1] = charger(2, n0.fluo, rep) ? 1 : 0;
       if (n1) { o.a1 = charger(3, n1.albedo, rep); o.has[2] = charger(4, n1.hauteur, rep) ? 1 : 0; o.has[3] = charger(5, n1.fluo, rep) ? 1 : 0; } else { charger(3, null); charger(4, null); charger(5, null); }
       const dim = (im) => im ? (im.naturalWidth || im.width || 1024) : 1;
+      o.vieV = -1; o.toileV = 0; if (sc.vie) o.vie(sc.vie);
       o.niv = [n1 ? 2 : 1, n0.w_um, n1 ? n1.w_um : n0.w_um, rep ? 1 : 0];
       o.sz = [dim(n0.albedo), n1 ? dim(n1.albedo) : dim(n0.albedo)];
       o.vider();
+    };
+    // culture vivante : le champ de vie (et, pour les fibroblastes, le tapis recomposé) n'est renvoyé que s'il a changé
+    o.vie = function (V) {
+      if (!o.ok || !V) return;
+      if (V.toileVersion && V.toileVersion !== o.toileV) { o.toileV = V.toileVersion; o.a0 = charger(0, V.albedo, true); if (V.fluoToile) o.has[1] = charger(2, V.canaux ? V.canaux() : V.fluoToile, true) ? 1 : 0; }
+      if (V.version === o.vieV) return; o.vieV = V.version; gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, o.texVie); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, V.N, V.N, 0, gl.RGBA, gl.FLOAT, V.champ);
     };
     o.taille = function (l, h) { if (canvas.width !== l || canvas.height !== h) { canvas.width = l; canvas.height = h; o.vider(); } };
     o.vider = function () { if (o.ok) { gl.clearColor(.02, .03, .03, 1); gl.clear(gl.COLOR_BUFFER_BIT); } else if (ctx2) { ctx2.clearRect(0, 0, canvas.width, canvas.height); } };
@@ -107,6 +123,7 @@
       R = Object.assign({}, PAR_DEFAUT, R);
       if (!o.sc || !o.sc.niveaux) return;
       if (!o.ok) return repli(R);
+      try { programme(R.type | 0); } catch (e) { console.warn('MCOPT', e.message); o.ok = false; return repli(R); }
       gl.viewport(0, 0, canvas.width, canvas.height);
       const set = (k, v) => {
         const t = U[k], l = loc[k]; if (l == null) return;
@@ -117,7 +134,7 @@
       const h = o.has || [0, 0, 0, 0];
       const nv = o.sc.niveaux;
       const lie = (i, present) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, present ? o.tex[i] : o.vide); };
-      lie(0, o.a0); lie(1, h[0]); lie(2, h[1]); lie(3, nv.length > 1 && o.a1); lie(4, h[2]); lie(5, h[3]);
+      lie(0, o.a0); lie(1, h[0]); lie(2, h[1]); lie(3, nv.length > 1 && o.a1); lie(4, h[2]); lie(5, h[3]); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, o.texVie); const vi = o.sc.vie; set('uVieK', vi ? [1, 1, vi.fond, vi.gain || 1] : [0, 0, 0, 0]); set('uVieL', vi ? [vi.fluoEchelle || 1, vi.source ? 0 : 1] : [1, 0]);
       set('uNiv', o.niv); set('uSz', o.sz); set('uHas', h); set('uRes', [canvas.width, canvas.height]); set('uC', [R.cx, R.cy]);
       set('uChamp', R.champ); set('uRot', R.rot); set('uZ', R.z); set('uZ0', R.z0); set('uRelief', R.relief); set('uHdir', R.hdir);
       set('uNA', R.ON); set('uN', R.n); set('uOuv', R.ouv); set('uCh', R.ch); set('uCondH', R.condH); set('uPolRot', R.polRot); set('uLamp', R.lampe);

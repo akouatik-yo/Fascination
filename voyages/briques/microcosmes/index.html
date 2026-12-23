@@ -13,6 +13,8 @@
     <link rel="stylesheet" href="../socle/polices.css" />
     <link rel="stylesheet" href="../atlas/atlas.css" />
     <link rel="stylesheet" href="../atlas/atlas-feuille.css" />
+    <link rel="stylesheet" href="../voyage/voyage.css" />
+    <link rel="stylesheet" href="../coffre/coffre.css" />
     <link rel="stylesheet" href="mc.css" />
   </head>
   <body>
@@ -27,7 +29,7 @@
           <button class="btn rond" id="b-son" aria-label="Son" aria-pressed="true">&#9835;</button>
         </div>
         <div class="zone-champ">
-          <div id="oculaire"><canvas id="gpu"></canvas><canvas id="viv"></canvas><canvas id="trait"></canvas><div class="coin hg" id="c-hg"></div><div class="coin hd" id="c-hd"></div></div>
+          <div id="oculaire"><canvas id="gpu"></canvas><canvas id="viv"></canvas><canvas id="trait"></canvas><div class="coin hg" id="c-hg"></div><div class="coin hd" id="c-hd"></div><div class="coin bd" id="c-bd"></div></div>
           <div class="note" id="note" hidden></div>
           <div class="outils-champ" id="outils-champ">
             <button class="btn" id="b-lent" hidden>Vrai &#9656; ralenti</button>
@@ -39,6 +41,7 @@
         <div id="tiroir"><div class="titre-t">Tiroir</div><div id="lames"></div></div>
       </div>
       <dialog id="fiche"></dialog>
+      <dialog id="carnet"></dialog>
     </div>
     <script src="../socle/garde-gl.js"></script>
     <script src="../socle/veille.js"></script>
@@ -52,6 +55,9 @@
     <script src="../echantillon/echantillon.js" data-facultatif></script>
     <script src="../echantillon/especes.js" data-facultatif></script>
     <script src="mc-vivant.js" data-facultatif></script>
+    <script src="../cultures/cu-cellules-sim.js" data-facultatif></script>
+    <script src="../cultures/cu-cellules-rendu.js" data-facultatif></script>
+    <script src="mc-cultures.js" data-facultatif></script>
     <script src="mc-scenes.js" data-facultatif></script>
     <script src="mc-audela.js" data-facultatif></script>
     <script src="mc-images.js" data-facultatif></script>
@@ -67,6 +73,10 @@
     <script src="mc-meb.js"></script>
     <script src="mc-met.js"></script>
     <script src="mc-modeles.js" data-facultatif></script>
+    <script src="../regie/etats.js"></script>
+    <script src="../voyage/voyage.js"></script>
+    <script src="../coffre/coffre.js"></script>
+    <script src="mc-carnet.js"></script>
     <script src="mc-demarrer.js"></script>
   </body>
 </html>

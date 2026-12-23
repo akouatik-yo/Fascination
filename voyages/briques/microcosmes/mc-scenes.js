@@ -44,6 +44,8 @@
   function vig(cle, app) { var s = R().ESPECES[cle]; if (!s) return null; if (s.vivant && s.image === null && cle !== 'levures') return 'images/vivants/vi-' + cle + '.webp'; if (cle === 'levures') return 'images/vivants/vi-levures.webp'; return s.image; }
   function liste(app) {
     var out = [], apps = app ? [app] : E().APPAREILS;
+    // d'abord ce qui vient des autres modules (cultures rangées, lames du laboratoire) : le tiroir commun de la brique « echantillon »
+    apps.forEach(function (a) { E().liste().filter(function (e) { return e.origine && e.origine.module !== 'microcosmes' && R().ESPECES[e2cle(e)] && E().compatible(e, a).niveau !== 'impossible'; }).slice(0, 8).forEach(function (e) { out.push({ id: e.id, espece: e2cle(e), nom: e.nom, appareils: [a], groupe: 'Rang\u00e9s', vignette: (e.vue && e.vue.vignette) || vig(e2cle(e), a), range: true }); }); });
     apps.forEach(function (a) { E().pretsPour(a).forEach(function (e) { var cle = e2cle(e), s = R().ESPECES[cle]; out.push({ id: e.id, espece: cle, nom: s.nom, appareils: [a], groupe: GROUPE[a], vignette: vig(cle, a) }); }); });
     return out;
   }
@@ -55,8 +57,8 @@
     [[0, 0, 0, f, 0, 0, w, f], [0, w, 0, w - f, 0, w - f, w, f], [0, 0, f, 0, 0, 0, f, w], [w, 0, w - f, 0, w - f, 0, f, w]].forEach(function (a) { var gr = x.createLinearGradient(a[0], a[1], a[2], a[3]); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(a[4], a[5], a[6], a[7]); });
     return c;
   }
-  function canauxFluo(img) { // image RGB (bleu = noyaux, vert, rouge) → R = DAPI, G = GFP, B = RFP
-    var c = fondu(img, true), x = c.getContext('2d'); try { var d = x.getImageData(0, 0, c.width, c.height), p = d.data, i, t; for (i = 0; i < p.length; i += 4) { t = p[i]; p[i] = Math.min(255, p[i + 2] * 1.25); p[i + 2] = Math.min(255, t * 1.1); } x.putImageData(d, 0, 0); } catch (e) { return null; } return c;
+  function canauxFluo(img, entier) { // image RGB (bleu = noyaux, vert, rouge) → R = DAPI, G = GFP, B = RFP
+    var c; if (entier) { c = document.createElement('canvas'); c.width = c.height = Math.min(img.width || 1024, 1536); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); } else c = fondu(img, true); var x = c.getContext('2d', { willReadFrequently: true }); try { var d = x.getImageData(0, 0, c.width, c.height), p = d.data, i, t; for (i = 0; i < p.length; i += 4) { t = p[i]; p[i] = Math.min(255, p[i + 2] * (entier ? 1 : 1.25)); p[i + 2] = Math.min(255, t * (entier ? 1 : 1.1)); } x.putImageData(d, 0, 0); } catch (e) { return null; } return c;
   }
   function canalGris(img, fort) { var w = 1024, c = document.createElement('canvas'); c.width = c.height = w; var x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(' + (fort || 1.3) + ')'; x.drawImage(img, 0, 0, w, w); return c; }
   function fluoDe(img) { // noyaux (zones les plus sombres) → canal DAPI ; GFP et RFP vides
@@ -78,7 +80,7 @@
     if (app === 'stereo' && pre) w_um = 12000;
     var P = [cyc ? Promise.resolve(null) : g.MCIMAGES.charger(urlAlbedo, function () { return g.MCIMAGES.repli(app === 'inverse' ? 'phase' : app === 'meb' ? 'meb' : app === 'met' ? 'met' : app === 'stereo' ? 'stereo' : 'clair', 512, cle.length * 31); }),
       vivUrl ? g.MCIMAGES.charger(vivUrl, function () { return null; }) : Promise.resolve(null),
-      (app === 'inverse' && !pre && cle !== 'yaourt') ? g.MCIMAGES.charger('images/fluo/fl-' + cle + '.webp', function () { return null; }) : Promise.resolve(null)];
+      (app === 'inverse' && !pre && cle !== 'yaourt') ? g.MCIMAGES.charger('images/fluo/fl-' + cle + '.webp', function () { return null; }) : Promise.resolve(null), cle === 'fibroblastes' && app === 'inverse' ? g.MCIMAGES.charger('images/lames/fond-culture.webp', function () { return null; }) : Promise.resolve(null)];
     return Promise.all(P).then(function (res) {
       var alb = res[0], sprite = res[1], fl = res[2], cy = null, t0 = e.vivant ? e.vivant.depuis : 0;
       if (cyc) { cy = g.MCVIVANT.cyclose({ graine: 101 }); alb = cy.albedo; w_um = cy.w_um; }
@@ -88,8 +90,11 @@
       if (cle === 'sang-grenouille') sc.repete = false;
       sc.z0_um = sc.relief_um / 2;
       var hauteur = cyc ? cy.hauteur : null, niv = { albedo: alb, hauteur: hauteur, fluo: null, bire: null, w_um: w_um };
-      if (!pre && !cyc && alb && alb.width && UNIQUE.indexOf(cle) < 0) { niv.albedo = alb = fondu(alb, false); sc.repete = false; }
-      if (app === 'inverse' && !pre && cle !== 'yaourt' && alb && alb.width) niv.fluo = (fl && fl.width ? canauxFluo(fl) : null) || fluoDe(alb);
+      // une culture vivante garde sa photo entière (aucun bord fondu) : elle se répète en miroir au-delà du champ photographié
+      if (app === 'inverse' && (!pre || lev) && alb && alb.width && g.MCCULTURES) { sc.vie = g.MCCULTURES.creer({ cle: cle, echantillon: e, photo: alb, fluo: fl && fl.width ? fl : null, w_um: w_um, fondImage: res[3] }); }
+      if (sc.vie) { sc.repete = true; sc.relief_um = 1.6; sc.z0_um = 0.8; niv.fluo = fl && fl.width ? canauxFluo(sc.vie.fluoImage || fl, true) : null; if (sc.vie.albedo) { niv.albedo = sc.vie.albedo; niv.w_um = w_um = sc.vie.w_um; if (sc.vie.fluoToile) { sc.vie.canaux = function () { return canauxFluo(sc.vie.fluoToile, true); }; niv.fluo = sc.vie.canaux(); } } }
+      else if (!pre && !cyc && alb && alb.width && UNIQUE.indexOf(cle) < 0) { niv.albedo = alb = fondu(alb, false); sc.repete = false; }
+      if (!sc.vie && app === 'inverse' && !pre && cle !== 'yaourt' && alb && alb.width) niv.fluo = (fl && fl.width ? canauxFluo(fl) : null) || fluoDe(alb);
       sc.niveaux = [niv];
       var det = Math.max(RESO[app], w_um / 1536 * 1.5); if (app === 'meb' || app === 'met' || pre) det = Math.max(RESO[app], w_um / 1536 * 1.2);
       sc.optique = { detailMin_um: det, absorbance: (e.colorations[0] && e.colorations[0].couleur) || null, polarisable: false, indice: app === 'droit' && e.preparation.huile ? 1.515 : 1 };
@@ -97,10 +102,10 @@
       // vivants
       var demi = w_um * (pre ? 1.2 : 1);
       if (nage) { var d = DENS[cle]; var n = Math.max(2, Math.min(d[1], d[0])); demi = app === 'stereo' ? 6000 : Math.sqrt(n / RHO[cle]) * 500; sc.vivants = g.MCVIVANT.groupe({ especes: [{ cle: cle, n: app === 'stereo' ? Math.min(4, n) : n }], demi_um: demi, graine: 17 + cle.length, images: (function () { var o = {}; o[cle] = sprite; return o; })() }); }
-      else if (lev) sc.vivants = g.MCVIVANT.groupe({ especes: [{ cle: 'levures', n: 150 }], demi_um: 350, graine: 29, images: { levures: sprite }, population: pop });
-      else if (bac) sc.vivants = g.MCVIVANT.bacteries({ n: 70, demi_um: 26, graine: 31, population: pop });
+      else if (lev && !sc.vie) sc.vivants = g.MCVIVANT.groupe({ especes: [{ cle: 'levures', n: 150 }], demi_um: 350, graine: 29, images: { levures: sprite }, population: pop });
+      else if (bac) sc.vivants = g.MCVIVANT.bacteries({ n: sc.vie ? 260 : 70, demi_um: sc.vie ? 66 : 26, graine: 31, population: pop });
       else if (cyc) sc.vivants = cy;
-      else if (cle === 'cardiomyocytes') sc.vivants = battement(sc, e);
+      else if (cle === 'cardiomyocytes' && !sc.vie) sc.vivants = battement(sc, e);
       var vv = sc.vivants; sc.vivants = vv ? vv : null; sc.agents = vv && vv.agents;
       // informations
       var at = s.atlas !== undefined ? R().ATLAS[s.atlas] : null;
@@ -128,7 +133,7 @@
       sc.nouvelles = [];
       var suivi = 0;
       sc.pas = function (dt, vue) {
-        dt = Math.min(dt || 0, 0.1); sc.temps_film_s += dt * (sc.accel || 1); if (vue && sc.vivants && sc.vivants.pas) sc.vivants.pas(dt, vue);
+        dt = Math.min(dt || 0, 0.3); sc.temps_film_s += dt * (sc.accel || 1); if (vue && sc.vivants && sc.vivants.pas) sc.vivants.pas(dt, vue);
         if (!vue) return;
         if (cy) cy.parcours = sc.parcours;
         var ppu = vue.px_par_um || 0, ch = vue.champ_um || 0;
@@ -142,6 +147,7 @@
       };
       sc.dernieresDecouvertes = function () { var o = sc.nouvelles; sc.nouvelles = []; return o; };
       sc.regler = function (o) { if (o.accel) sc.accel = o.accel; if (o.parcours !== undefined) sc.parcours = o.parcours; if (o.temperature_C !== undefined && e.vivant) e.vivant.temperature_C = o.temperature_C; };
+      if (sc.vie) sc.vie.temperatureFixe = !!(e.vue && e.vue.culture);
       sc.etatCulture = function () { return e.vivant ? E().etat(e, t0 + sc.temps_film_s * 1000) : null; };
       return sc;
     });

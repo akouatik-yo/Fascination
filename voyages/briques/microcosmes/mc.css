@@ -91,7 +91,7 @@ dialog::backdrop{background:#000b}
 #poste[data-app=meb] .bloc,#poste[data-app=met] .bloc{background:#0000001c;border-color:#00000033}
 #poste[data-app=meb] .p-touche,#poste[data-app=met] .p-touche{background:linear-gradient(#d8d2bd,#a29d88);color:#1b1a15;border-color:#00000066;box-shadow:0 3px 0 #000a,inset 0 1px 0 #fff8}
 #poste[data-app=meb] .p-val,#poste[data-app=met] .p-val{color:#7a2a00}
-#poste[data-app=meb] .bloc>.t,#poste[data-app=met] .bloc .cor{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;align-items:flex-end;flex-direction:row}.bloc>.t{color:#2f2d24}
+#poste[data-app=meb] .bloc>.t,#poste[data-app=met] .bloc>.t{color:#2f2d24}
 #poste[data-app=meb] .p-touche.p-on,#poste[data-app=met] .p-touche.p-on{color:#000;background:linear-gradient(#ffcf8a,#e08a2a);border-color:#5a2b00}
 #poste[data-app=meb] .p-etiq,#poste[data-app=met] .p-etiq{color:#2f2d24}
 #poste[data-app=meb] .bloc .aide,#poste[data-app=met] .bloc .aide{color:#3d3b2f}
@@ -121,3 +121,20 @@ dialog::backdrop{background:#000b}
 dialog#fiche{ --e-encre:var(--texte); --e-doux:var(--etiq); --e-accent:var(--accent); --e-bord:#ffffff2e; --e-fond:#1a1510; --e-accent-encre:#2a1c06; --v-sans:var(--ui); --e-serif:'Voyages Serif',Georgia,serif; }
 dialog#fiche .atl h4{ margin:14px 0 2px; font:600 12.5px var(--ui); letter-spacing:1.2px; text-transform:uppercase; color:var(--accent); }
 .atlas-salle{margin-top:18px;width:100%}
+
+/* ---------- cultures vivantes, carnet, voyage ---------- */
+#oculaire .coin.bd{left:50%;top:30px;transform:translateX(-50%);white-space:nowrap;color:#d9f3ff}#oculaire.rond .coin.bd{top:12%}
+#salle .portes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+#salle .porte{min-height:64px;padding:10px 14px;border-radius:16px;border:1px solid #e2b65a66;background:linear-gradient(160deg,#4a3617,#1d150b);color:#f3e3b8;text-align:left;font:600 17px/1.15 'Voyages Serif',Georgia,serif}
+#salle .porte small{display:block;margin-top:3px;font:13px var(--ui);color:var(--etiq)}#salle .porte:active{transform:scale(.98)}
+.e-bouton{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--trait);background:#ffffff10;color:#f1e8d6;font:600 14px var(--ui)}.e-bouton.principal{background:#e2b65a;color:#1c130a;border-color:transparent}
+#carnet{width:min(560px,94vw)}#carnet h2{margin:0 0 12px;font:600 23px 'Voyages Serif',Georgia,serif;color:#f3e3b8}#carnet .haut{display:flex;align-items:center;justify-content:space-between;gap:10px}#carnet .haut .btn{flex:none}
+#carnet .cliche{display:block;width:min(100%,300px);aspect-ratio:1;margin:0 auto 10px;border-radius:14px;border:6px solid #efe8d8;background:#000}
+#carnet label{display:block;margin:0 0 4px;font-size:13px;color:var(--etiq)}#carnet textarea,#carnet input{width:100%;border-radius:12px;border:1px solid var(--trait);background:#0d0a07;color:#f6eedd;font:16px/1.4 var(--ui);padding:10px 12px;margin-bottom:12px}#carnet textarea{min-height:88px;resize:vertical}
+#carnet .reglages{margin:0 0 12px;font-size:13px;color:var(--etiq)}#carnet .boutons{display:flex;gap:10px;flex-wrap:wrap}#carnet .boutons .e-bouton{flex:1 1 auto}
+#carnet .coffre-liste img{width:88px;height:88px}#carnet .coffre-nom b{white-space:normal}
+#mc-voile{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:6}
+.mc-voyage #poste{grid-template-rows:0 1fr 0 0}.mc-voyage #poste .barre,.mc-voyage #appareil,.mc-voyage #tiroir,.mc-voyage .outils-champ,.mc-voyage .note,.mc-voyage #poste .coin.hg{display:none}
+.mc-voyage .zone-champ{grid-row:2;padding-bottom:128px}.mc-voyage #oculaire{width:min(100vw - 28px,calc(100dvh - 220px))}
+.mc-voyage .voy-barre{z-index:8;bottom:max(12px,env(safe-area-inset-bottom))}.mc-voyage .voy-titre{z-index:7;bottom:112px}.mc-voyage .voy-titre b{color:#f8eed8}.mc-voyage .voy-titre small{color:#d8ccb4}.voy-barre{color:#f4ecdc}
+@media (orientation:landscape){.mc-voyage #poste{grid-template-columns:1fr}.mc-voyage .zone-champ{grid-column:1;grid-row:2}}

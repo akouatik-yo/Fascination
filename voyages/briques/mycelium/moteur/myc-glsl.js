@@ -19,6 +19,8 @@ window.MYC_GLSL = (function () {
      uAmb : 0 forêt (vert → ocre → brun), 1 naturel (ternissement), 2 rêverie (teinte qui tourne). */
   var DERIVE =
     'uniform float uAmb,uAgeS,uT;uniform vec3 uOcre,uBrun;\n' +
+    'vec3 serrer(vec3 a){float m=max(a.r,max(a.g,a.b));if(m<1e-4)return vec3(0.);vec3 h=a/m;float lo=min(h.r,min(h.g,h.b));float d=smoothstep(.35,2.6,m);\n' +
+    ' h=mix(h,(h-lo*.88)/max(1.-lo*.88,.12),d*.9);return h*(1.-exp(-m*1.05))*mix(1.,.74,smoothstep(.6,3.5,m));}\n' +
     'vec3 deriver(vec3 g,float age,float nais){\n' +
     ' float l=dot(g,vec3(.3,.5,.2));\n' +
     ' if(uAmb<.5){float d=smoothstep(.12,1.5,age/uAgeS);vec3 o=uOcre/dot(uOcre,vec3(.3,.5,.2));vec3 b=uBrun/dot(uBrun,vec3(.3,.5,.2));\n' +
@@ -69,7 +71,7 @@ window.MYC_GLSL = (function () {
     /* réduction + tonalité pour le halo (au quart de la résolution) */
     BAS_FS: H + BRUIT + DERIVE +
       'in vec2 v;uniform sampler2D u_t;uniform sampler2D u_g;out vec4 o;void main(){vec4 a=texture(u_t,v);vec4 b=texture(u_g,v);' +
-      'float nais=b.r>1e-4?b.g/b.r*1000.:uT;vec3 g=1.-exp(-a.rgb*1.3);g=deriver(g,max(0.,uT-nais),nais);o=vec4(g,1.-exp(-a.a*1.5));}',
+      'float nais=b.r>1e-4?b.g/b.r*1000.:uT;vec3 g=uAmb>1.5?serrer(a.rgb)*.85:1.-exp(-a.rgb*1.3);g=deriver(g,max(0.,uT-nais),nais);o=vec4(g,1.-exp(-a.a*1.5));}',
     FLOU_FS: H + 'in vec2 v;uniform sampler2D u_t;uniform vec2 u_d;out vec4 o;void main(){' +
       'o=texture(u_t,v)*.2270270270+(texture(u_t,v+u_d*1.3846153846)+texture(u_t,v-u_d*1.3846153846))*.3162162162' +
       '+(texture(u_t,v+u_d*3.2307692308)+texture(u_t,v-u_d*3.2307692308))*.0702702703;}',
@@ -85,13 +87,17 @@ window.MYC_GLSL = (function () {
       ' vec4 a=texture(u_t,v),b=texture(u_g,v);\n' +
       ' float nais=b.r>1e-4?b.g/b.r*1000.:uT;float age=max(0.,uT-nais);\n' +
       ' vec3 g=1.-exp(-a.rgb*1.05);\n' +
+      ' // rêverie : les teintes s\'additionnent dans les faisceaux serrés et finiraient en blanc ; on compresse la clarté seule et on rend la teinte\n' +
+      ' if(uAmb>1.5)g=serrer(a.rgb);\n' +
       ' g=deriver(g,age,nais);\n' +
       ' // zones de croissance : anneaux concentriques (date de passage du front)\n' +
       ' float an=.5+.5*cos(6.2832*nais/u_RT+fbm(pc*.02)*2.5);g*=1.+.16*(an-.5)*2.*smoothstep(8.,60.,age);\n' +
       ' float w=1.-exp(-a.a*u_eclat);\n' +
       ' vec3 c=g+w*vec3(1.,.96,.875);\n' +
       ' // grille de la simulation (densité, âge, sillons)\n' +
-      ' vec4 G=texture(u_grille,vec2(v.x,1.-v.y));float D=G.r,A=G.g,bar=G.b;\n' +
+      ' vec2 gc=vec2(v.x,1.-v.y);vec4 G=texture(u_grille,gc);float D=G.r,A=G.g;\n' +
+      ' // sillons et lignes de défense : lus avec un bord ondulé et adouci (la grille a des cases de 6 px, on ne doit pas les voir)\n' +
+      ' float bar=0.;{vec2 on=(vec2(fbm(pc*.09+3.),fbm(pc*.09+21.))-.5)*13./u_css,pa=5./u_css;for(int i=0;i<4;i++){vec2 q=vec2(float(i&1),float(i>>1))*2.-1.;bar+=texture(u_grille,gc+on+q*pa*.8).b;}bar=smoothstep(.18,.78,bar*.25);}\n' +
       ' vec4 B=texture(u_b1,v)*.5+texture(u_b2,v)*.5;\n' +
       ' vec3 loc=B.rgb/max(.02,max(B.r,max(B.g,B.b)));     // teinte locale des hyphes\n' +
       ' float mat=smoothstep(.04,.42,A)*smoothstep(.12,.55,D);\n' +

@@ -140,9 +140,27 @@ window.CUM_SIM = (function () {
       if ((ids = (Math.floor(S.t) !== Math.floor(S.t - dt)) ? 1 : 0)) {
         var m = 0; for (var f2 = 0; f2 < nf; f2++) { var c2 = fl[f2], x2 = c2 % N, y2 = (c2 / N) | 0, garde = false; for (var q2 = 0; q2 < 8; q2++) { var xn2 = x2 + VOIS[q2][0], yn2 = y2 + VOIS[q2][1]; if (xn2 < 0 || yn2 < 0 || xn2 >= N || yn2 >= N) continue; var cn2 = yn2 * N + xn2; if (base[cn2] && sp[cn2] !== sp[c2]) { garde = true; break; } } if (garde) fl[m++] = c2; else enFl[c2] = 0; } nf = m;
       }
+      aureoles(dt);
       if (S.t - S.dernierInhH >= 6) { S.dernierInhH = S.t; recalculerInh(); }
       S.sale = true;
     };
+
+    // ---- pigments et enzymes qui diffusent dans le support (auréoles) : vraie diffusion, un pas par heure, grille au demi-pas ----
+    var M = N >> 1, MM = M * M, au = new Float32Array(MM * 4), au2 = new Float32Array(MM * 4), libre = new Uint8Array(MM), dAu = 0;
+    for (var am = 0; am < MM; am++) { var ax = (am % M) * 2, ay = ((am / M) | 0) * 2; libre[am] = base[ay * N + ax] && base[ay * N + ax + 1] && base[(ay + 1) * N + ax] && base[(ay + 1) * N + ax + 1] ? 1 : 0; }
+    S.f4 = new Uint8Array(MM * 4); S.M = M;
+    function aureoles(h) {
+      for (dAu += h * 2; dAu >= 1; dAu--) {
+        for (var y = 1; y < M - 1; y++) for (var x = 1; x < M - 1; x++) {
+          var i = y * M + x; if (!libre[i]) continue; var k = i * 4, c = 2 * y * N + 2 * x, v = stain[c], kd = 0.23;
+          var g = libre[i - 1], d = libre[i + 1], t = libre[i - M], b = libre[i + M];
+          for (var q = 0; q < 4; q++) { var z = au[k + q]; au2[k + q] = (z + kd * ((g ? au[k - 4 + q] - z : 0) + (d ? au[k + 4 + q] - z : 0) + (t ? au[k - M * 4 + q] - z : 0) + (b ? au[k + M * 4 + q] - z : 0))) * 0.999; }
+          if (v > 0.05 && stainSp[c]) { var gb = ESP[stainSp[c] - 1].genre === 'moisissures' ? 1 : 0.3, dv = Math.min(0.09, Math.max(0, v * gb - au2[k + 3])); // prodigiosine et carotènes ne se dissolvent pas : ils restent près de la colonie
+            if (dv > 0) { var hc = ESP[stainSp[c] - 1].halo || [0.85, 0.8, 0.6]; au2[k] += hc[0] * dv; au2[k + 1] += hc[1] * dv; au2[k + 2] += hc[2] * dv; au2[k + 3] += dv; } }
+        }
+        var ech = au; au = au2; au2 = ech;
+      }
+    }
 
     // ---- paquets pour le nuanceur ----
     S.emballer = function () {
@@ -155,6 +173,7 @@ window.CUM_SIM = (function () {
         f2[k] = clamp(stain[c], 0, 1) * 255; f2[k + 1] = clamp(inh[c] * 4, 0, 1) * 255; f2[k + 2] = stainSp[c]; f2[k + 3] = drop[c] * 255;
         var f3 = S.f3, ph = (S.t - arr[c]) / 24 * 6.2832 * -1; if (s && age[c] >= 0) { f3[k] = (0.5 + 0.5 * Math.sin((arr[c] / 24) * 6.2832)) * 255; f3[k + 1] = (0.5 + 0.5 * Math.cos((arr[c] / 24) * 6.2832)) * 255; f3[k + 2] = clamp(age[c] / 480, 0, 1) * 255; f3[k + 3] = hue[c] * 255; } else { f3[k] = 128; f3[k + 1] = 128; f3[k + 2] = 0; f3[k + 3] = 128; }
       }
+      for (var a4 = 0; a4 < MM * 4; a4++) S.f4[a4] = au[a4] > 1 ? 255 : au[a4] * 255;
       S.sale = false;
     };
 
@@ -170,11 +189,11 @@ window.CUM_SIM = (function () {
     var d8 = function (src, dst) { for (var i = 0; i < NN; i++) dst[i] = src[i] / 255; };
     S.instantane = function () {
       var ag = new Int16Array(NN); for (var i = 0; i < NN; i++) ag[i] = clamp(age[i] * 4, -32000, 32000);
-      return { arr: arr.slice(), hue: q8(hue), stainSp: stainSp.slice(), sp: sp.slice(), bio: q8(bio), spo: q8(spo), aer: q8(aer), nut: q8(nut), stain: q8(stain), drop: q8(drop), age: ag, t: S.t, eau: S.eau, rs: rs, inhH: S.dernierInhH };
+      return { arr: arr.slice(), hue: q8(hue), stainSp: stainSp.slice(), sp: sp.slice(), bio: q8(bio), spo: q8(spo), aer: q8(aer), nut: q8(nut), stain: q8(stain), drop: q8(drop), au: S.f4.slice(), age: ag, t: S.t, eau: S.eau, rs: rs, inhH: S.dernierInhH };
     };
     S.restaurer = function (o2) {
       sp.set(o2.sp); arr.set(o2.arr); d8(o2.hue, hue); stainSp.set(o2.stainSp); d8(o2.bio, bio); d8(o2.spo, spo); d8(o2.aer, aer); d8(o2.nut, nut); d8(o2.stain, stain); d8(o2.drop, drop); for (var i = 0; i < NN; i++) age[i] = o2.age[i] / 4;
-      S.t = o2.t; S.eau = o2.eau; rs = o2.rs; S.dernierInhH = o2.inhH - 100; ncl = 0; nf = 0; enFl.fill(0);
+      if (o2.au) for (var ka = 0; ka < MM * 4; ka++) au[ka] = o2.au[ka] / 255; else au.fill(0); S.t = o2.t; S.eau = o2.eau; rs = o2.rs; S.dernierInhH = o2.inhH - 100; ncl = 0; nf = 0; enFl.fill(0);
       for (var c = 0; c < NN; c++) if (sp[c]) { cl[ncl++] = c; fl[nf++] = c; enFl[c] = 1; }
       recalculerInh(); S.sale = true;
     };

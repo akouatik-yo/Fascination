@@ -1,5 +1,11 @@
 # Le Mycélium — notes de l'atelier (interface, lieux, intégration)
 
+## 23/12/2026 : réserves de la livraison traitées
+- **Rêverie blanche** : les teintes s'additionnaient dans les faisceaux. `serrer()` (myc-glsl.js, commun au halo et à la composition, ambiance 2 seulement) compresse la clarté du canal le plus fort et rend la teinte. Forêt et Naturel inchangés.
+- **Lisières droites** : une pointe sait maintenant si la cellule devant elle appartient à une AUTRE colonie (`NCOL`) ; un champ lent (`perce`, taches de 50 à 90 px) décide où elle passe au travers au lieu de longer la frontière.
+- **Carrés gris du Combat** : les lignes de défense étaient lues case par case ; elles sont ondulées et adoucies.
+- **Forêt souterraine** : image refaite (modèle inchangé) : lisière en photo de jour et de nuit, coupe de sol en photo assombrie, arbres peints feuille à feuille une seule fois, racines en volume, manteaux fongiques, feutre d'hyphes, champignons au pied des arbres. Images `foret-jour`, `foret-nuit` (d'après Refuge) et `foret-sol` (d'après la coupe de sol, ciel détouré). Tout ce qui ne bouge pas est dans des calques (`calque`, `pose`).
+
 Second temps du module (19/12/2026). Le moteur de rendu (colonisation, combat, rêverie) est écrit à part dans `moteur/` ; ce dossier contient l'interface et les scènes 2D.
 
 ## Fichiers

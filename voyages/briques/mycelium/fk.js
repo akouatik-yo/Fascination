@@ -98,7 +98,7 @@
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
-        const c = new AC();
+        const c = new AC({ latencyHint: 0.12 });
         this.ctx = c;
         this.master = c.createGain();
         this.master.gain.value = 0.0001;

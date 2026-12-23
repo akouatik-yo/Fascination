@@ -20,6 +20,9 @@ uniform vec4 uK0, uK1, uK2; // carrés de contamination : cx, cy, demi-côté (�
 uniform float uBeam, uAp, uDef, uDamage, uPhos;
 uniform vec2 uGrid;         // pas et barre de la grille (µm), 0 = aucune
 uniform vec2 uView; uniform float uEcl, uLAng;
+uniform sampler2D uVie;       // cultures vivantes : déplacement (µm), présence, éclat ; même repère que la photo
+uniform vec2 uVieL;           // x échelle de l'image de fluorescence (elle n'a pas toujours le même champ que la photo), y 1 si la photo est en champ clair
+uniform vec4 uVieK;           // x 1 si présent, y 1 si la photo est déjà en contraste de phase, z clarté du fond vide, w contraste
 out vec4 frag;
 
 float hash(vec2 p){ vec3 a = fract(vec3(p.xyx) * .1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
@@ -54,12 +57,18 @@ vec4 lisse(int k, float lvl, vec2 P, float sig){
   float texel = w / sz;
   float lod = max(0., log2(max(sig, 1e-6) / texel) + .35);
   vec2 uv = P / w + .5;
+  vec4 vie = vec4(0., 0., 1., 1.);
+  if(uVieK.x > .5 && lvl < .5 && k != 1){
+    vec2 b = fract(uv * .5) * 2., g = step(1., b); b = mix(b, 2. - b, g);   // la photo se répète en miroir : la vie aussi
+    vie = textureLod(uVie, b, 0.); uv += vie.xy / w * (1. - 2. * g);
+  }
   int kk = lvl < .5 ? k : k + 3;
   vec4 c = tap(kk, uv, lod);
   if(sig > texel * 1.2){
     float r = sig * .85 / w;
     c = c * .36 + .16 * (tap(kk, uv + vec2(r,0.), lod) + tap(kk, uv - vec2(r,0.), lod) + tap(kk, uv + vec2(0.,r), lod) + tap(kk, uv - vec2(0.,r), lod));
   }
+  if(uVieK.x > .5 && lvl < .5 && k != 1){ c.rgb = mix(k == 2 ? vec3(0.) : vec3(uVieK.z), c.rgb, vie.z); c.rgb = k == 2 ? c.rgb * vie.w : (c.rgb - uVieK.z) * vie.w + uVieK.z; }
   return c;
 }
 vec3 alb(vec2 P, float sig){
@@ -79,7 +88,8 @@ float haut(vec2 P, float sig){
 vec3 fluor(vec2 P, float sig){
   float f = poidsFin(P); vec3 c = vec3(0.);
   bool a0 = uHas.y > .5, a1 = uHas.w > .5;
-  if(f < .999 && a0) c += (1.-f) * lisse(2, 0., P, sig).rgb;
+  float fs = uVieK.x > .5 ? uVieL.x : 1.;
+  if(f < .999 && a0) c += (1.-f) * lisse(2, 0., P * fs, sig * fs).rgb;
   if(f > .001 && a1) c += f * lisse(2, 1., P, sig).rgb;
   bool present = (f < .5) ? a0 : a1;
   // marquage dérivé de l'image : noyaux sombres et compacts → DAPI ; cytoplasme et prolongements (structure fine) → GFP ; contours → RFP
@@ -87,7 +97,8 @@ vec3 fluor(vec2 P, float sig){
   float sat = max(a.r, max(a.g, a.b)) - min(a.r, min(a.g, a.b));
   float struc = clamp(abs(L(a) - L(b)) * 5., 0., 1.);
   vec3 d = vec3(smoothstep(.12, .38, L(b) - L(a)) * .9 + smoothstep(.55, .25, L(b)) * .3, smoothstep(.2, .6, struc) * .75 + smoothstep(.1, .3, sat) * .3, smoothstep(.3, .8, struc) * .4);
-  if(!present) return d;
+  if(!present) return uVieK.y > .5 ? d * vec3(0., .07, 0.) : d;   // rien n'a été marqué : à peine une lueur propre
+  if(uVieK.y > .5) return c;                                  // vraie image de fluorescence : rien à deviner
   return vec3(c.r, max(c.g, d.g * .8), max(c.b, d.b * .8));
 }
 // ---- masques du poste : diaphragme de champ, œilleton, poussières, grille ----
@@ -255,6 +266,11 @@ void main(){
     float gx = L(alb(Pp + vec2(e, 0.), sig)) - L(alb(Pp - vec2(e, 0.), sig));
     float gh = haut(Pp + vec2(e, 0.), sig) - haut(Pp - vec2(e, 0.), sig);
     c = mix(c, vec3(.55), .6) + (gx * 1.9 + gh * 2.4) * vec3(1., .96, .9);
+  } else if(uMode == 3 && uType != 7 && uVieK.y > .5){   // la photo EST l'image de phase : on règle seulement son contraste
+    float net = lumA - L(alb(Pp, sig * 2.2 + uChamp * .0016));
+    c = vec3(.56 + (lumA - uVieK.z) * mix(.38, 1.55, uPhaseOK) * uVieK.w + net * .55 * uPhaseOK) * vec3(1., 1., .97);
+  } else if(uMode == 0 && uType != 7 && uVieK.y > .5 && uVieL.y < .5){   // champ clair : des cellules vivantes, sans colorant, sont presque invisibles
+    c = vec3(.83, .84, .81) + (lumA - uVieK.z) * .26;
   } else if(uMode == 3 && uType != 7){     // contraste de phase : phase ≈ épaisseur, halo clair au bord, centre sombre ; anneau mal assorti = image terne
     float ph = (.62 - lumA) * 1.2 + (h0 - .5) * .5;
     float pb = (.62 - L(alb(Pp, sig * 3.5 + uChamp * .006))) * 1.2;
@@ -277,6 +293,7 @@ void main(){
     vec3 f = pow(max(fluor(Pp, sig) - .012, 0.), vec3(.6)) * 2.9;     // les couches de marquage sont peu lumineuses : on relève comme le ferait la caméra
     float cube = uFluo.x;
     vec3 em = cube < 1.5 ? vec3(.2, .4, 1.) * f.r : cube < 2.5 ? vec3(.25, 1., .35) * f.g : cube < 3.5 ? vec3(1., .22, .18) * f.b : vec3(.2, .4, 1.) * f.r + vec3(.25, 1., .35) * f.g + vec3(1., .22, .18) * f.b;
+    if(uVieK.y > .5){ f = max(fluor(Pp, sig) - .02, 0.); f = pow(f, vec3(.86)) * 1.15; em = cube < .5 ? vec3(0.) : cube < 1.5 ? vec3(.22, .42, 1.) * f.r : cube < 2.5 ? vec3(.22, 1., .34) * f.g : cube < 3.5 ? vec3(1., .22, .16) * f.b : vec3(.16, .34, 1.) * f.r + vec3(.10, .92, .26) * f.g + vec3(1., .16, .12) * f.b; em *= 1. / (1. + .28 * max(em.r, max(em.g, em.b))); }
     if(cube < .5) em = vec3(0.);
     c = vec3(.006, .008, .012) + em * uFluo.z * uFluo.y * (1. - uFluo.w * .8) * 1.7;
     lamp = 1.;

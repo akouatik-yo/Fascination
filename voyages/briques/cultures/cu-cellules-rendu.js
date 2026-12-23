@@ -138,9 +138,9 @@
       c.restore();
     }
 
-    function levures(t) { // fond clair en contraste de phase, direct à fort grossissement
+    function levures(t, plat) { // fond clair en contraste de phase, direct à fort grossissement
       var c = ctxO, w = canvas.width, h = canvas.height, s = w / W; c.save(); c.fillStyle = '#8f908a'; c.fillRect(0, 0, w, h);
-      var gr0 = c.createRadialGradient(w / 2, h / 2, h * .2, w / 2, h / 2, w * .75); gr0.addColorStop(0, 'rgba(255,255,255,.1)'); gr0.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = gr0; c.fillRect(0, 0, w, h);
+      if (!plat) { var gr0 = c.createRadialGradient(w / 2, h / 2, h * .2, w / 2, h / 2, w * .75); gr0.addColorStop(0, 'rgba(255,255,255,.1)'); gr0.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = gr0; c.fillRect(0, 0, w, h); } // plat : tuile raccordable, sans vignettage
       var cellule = function (x, y, r, ang, vac, bud) {
         x *= s; y *= s; r *= s; var gl = c.createRadialGradient(x, y, r * .9, x, y, r * 1.5); gl.addColorStop(0, 'rgba(255,255,255,.7)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gl; c.beginPath(); c.arc(x, y, r * 1.5, 0, TAU); c.fill();
         var gr = c.createRadialGradient(x - r * .2, y - r * .25, r * .1, x, y, r); gr.addColorStop(0, '#d9dad2'); gr.addColorStop(.7, '#aeb0a8'); gr.addColorStop(.93, '#5e605a'); gr.addColorStop(1, '#3d3f3b');
@@ -158,7 +158,7 @@
 
     function dessiner(tReel, opt) {
       var t = tReel; st.tReel = t; opt = opt || {}; var m = opt.mode || st.mode; st.mode = m;
-      if (type === 'levures' && m !== 'fluo') { levures(t); return; }
+      if (type === 'levures' && m !== 'fluo') { levures(t, opt.plat); return; }
       if (m === 'fluo' && type !== 'levures') { fluo(t); finition(m); return; }
       if (type === 'levures') { levures(t); return; }
       dessinerT(t);

@@ -38,7 +38,7 @@
   function ac() {
     if (!son.contexte) {
       try {
-        var C = window.AudioContext || window.webkitAudioContext; son.contexte = new C();
+        var C = window.AudioContext || window.webkitAudioContext; son.contexte = new C({ latencyHint: 0.1 });
         son.sortie = window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(son.contexte, { reglages: { espace: 22, salle: 'salle' } }) : null;
         son.bus = son.contexte.createGain(); son.bus.gain.value = 0.9;
         son.bus.connect(son.sortie ? son.sortie.entree : son.contexte.destination);
@@ -189,6 +189,12 @@
   };
   // « Voir dans la scène » : ouvre la station, puis lui demande de se mettre sur le sujet (elle peut ne pas savoir)
   CU.voir = function (stationId, sujet) { CU.ouvrir(stationId); if (sujet && courant && courant.h && courant.h.voir) { try { courant.h.voir(sujet); } catch (e) { if (window.console) console.error(e); } } };
+  // une boîte ensemencée au Laboratoire (#culture=<identifiant>) : elle s'ouvre dans la bonne station et commence à pousser
+  CU.recevoir = function (id) {
+    var E = window.ECHANTILLON, e = E && E.sortir(id), s = e && CU.echange && CU.echange.ensemencement(e); if (!s || !s.especes.length) return false;
+    var cle = s.especes[0].cle; if (cle === 'levures') CU.voir('cellules', 'levures'); else CU.voir('bacteries', { recu: cle, nom: e.nom });
+    return true;
+  };
   CU.fermer = function (silencieux) {
     if (!courant) return; var c = courant; courant = null;
     try { if (c.h && c.h.demonter) c.h.demonter(); } catch (e) { /* rien */ } c.ctx._regies.forEach(function (r) { r.detruire(); }); son.nappe(false);
@@ -210,6 +216,7 @@
         return false;
       });
     }
-    dessinerAccueil(); var h = (location.hash || '').slice(1); if (h && CU.stations.some(function (s) { return s.id === h; })) CU.ouvrir(h);
+    dessinerAccueil(); var h = (location.hash || '').slice(1), q = h.split('=');
+    if (q[0] === 'culture' && q[1]) CU.recevoir(decodeURIComponent(q[1])); else if (h && CU.stations.some(function (s) { return s.id === h; })) CU.ouvrir(h);
   };
 })();

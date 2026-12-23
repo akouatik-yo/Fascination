@@ -9,7 +9,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try {
-      ctx = new AC();
+      ctx = new AC({ latencyHint: 0.1 });
       const maitre = ctx.createGain(); maitre.gain.value = 0.7;
       if (window.SORTIE_AUDIO) { const s = SORTIE_AUDIO.creer(ctx, { reglages: { compresseur: 20 } }); maitre.connect(s.entree); sortie = maitre; }
       else { maitre.connect(ctx.destination); sortie = maitre; }

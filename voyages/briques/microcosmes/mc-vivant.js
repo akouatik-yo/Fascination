@@ -100,9 +100,9 @@
     (o.especes || []).forEach(function (e) { for (var i = 0; i < e.n; i++) ag.push(nouvelAgent(e.cle, r, L)); });
     var G = { agents: ag, compte: ag.length,
       pas: function (dt, vue) {
-        var V = (vue && vue.vitesse) || 1; dt = Math.min(dt, 0.1);
+        var V = (vue && vue.vitesse) || 1; dt = Math.min(dt, 0.5);   // une image lente ne ralentit pas le vivant : on rattrape par petits pas
         var pop = o.population ? o.population() : 1, n = Math.max(1, Math.round(ag.length * pop)); G.compte = n;
-        for (var i = 0; i < ag.length; i++) { var a = ag[i]; a.t += dt * V; (M[a.modele] || M.brownien)(a, dt, r, L, V); }
+        for (var np = Math.max(1, Math.ceil(dt / 0.06)), h = dt / np; np > 0; np--) for (var i = 0; i < ag.length; i++) { var a = ag[i]; a.t += h * V; (M[a.modele] || M.brownien)(a, h, r, L, V); }
       },
       dessiner: function (ctx, vue) {
         var W = vue.largeur_px || ctx.canvas.width, H = vue.hauteur_px || ctx.canvas.height;
@@ -117,7 +117,7 @@
     var r = rng(o.graine || 5), L = o.demi_um || 40, N = o.n || 120, taille = o.taille_um || [0.8, 2.2], D = o.D || 0.4, col = o.couleur || [52, 74, 150], b = [];
     for (var i = 0; i < N; i++) b.push({ x: (r() * 2 - 1) * L, y: (r() * 2 - 1) * L, cap: r() * TAU, l: taille[0] + r() * (taille[1] - taille[0]), z: (r() - .5) * 2 });
     var G = { agents: b, compte: N, pas: function (dt, vue) {
-        var V = (vue && vue.vitesse) || 1, s = Math.sqrt(2 * D * Math.min(dt, 0.1) * V), n = Math.max(1, Math.round(N * (o.population ? o.population() : 1))); G.compte = n;
+        var V = (vue && vue.vitesse) || 1, s = Math.sqrt(2 * D * Math.min(dt, 0.5) * V), n = Math.max(1, Math.round(N * (o.population ? o.population() : 1))); G.compte = n;
         for (var i = 0; i < n; i++) { var a = b[i]; a.x = clamp(a.x + gauss(r) * s, -L, L); a.y = clamp(a.y + gauss(r) * s, -L, L); a.cap += gauss(r) * 0.15 * Math.sqrt(dt); }
       },
       dessiner: function (ctx, vue) {
@@ -166,7 +166,7 @@
       if (u < half) { px = u; py = 0; } else if (u < half + B) { px = half; py = u - half; } else if (u < 2 * half + B) { px = half - (u - half - B); py = B; } else { px = 0; py = B - (u - 2 * half - B); }
       return [c.x0 + ins + ox + px, c.y0 + ins + py];
     }
-    G.pas = function (dt, vue) { G.t += Math.min(dt, 0.1) * ((vue && vue.vitesse) || 1); };
+    G.pas = function (dt, vue) { G.t += Math.min(dt, 0.5) * ((vue && vue.vitesse) || 1); };
     G.dessiner = function (ctx, vue) {
       var W = vue.largeur_px || ctx.canvas.width, H = vue.hauteur_px || ctx.canvas.height, s = vue.px_par_um, hw = W / 2 / s, hhh = H / 2 / s;
       var i0 = Math.floor((vue.cx - hw + w / 2) / w), i1 = Math.floor((vue.cx + hw + w / 2) / w), j0 = Math.floor((vue.cy - hhh + h / 2) / h), j1 = Math.floor((vue.cy + hhh + h / 2) / h);

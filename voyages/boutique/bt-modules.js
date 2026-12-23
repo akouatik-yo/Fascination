@@ -20,7 +20,7 @@
     const meta = document.querySelector('meta[name="bt-modules"]'); if (meta) M.racine = meta.content;
     conteneur = $('#module'); racineScene = $('#scene');
     bouton = $('#module-retour'); bouton.addEventListener('click', () => M.retourModule());
-    window.addEventListener('message', (e) => { if (e.data === 'voyages:retour' || (e.data && e.data.voyages === 'retour')) M.fermer(); });
+    window.addEventListener('message', (e) => { if (e.data && e.data.voyages === 'ouvrir') M.passer(e.data, e.source); else if (e.data === 'voyages:retour' || (e.data && e.data.voyages === 'retour')) M.fermer(); });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && M.courant) M.fermer(); });
   };
   // le crochet d'un objet : un crochet sur mesure enregistré, sinon les étapes de la conception, sinon l'entrée du catalogue, sinon « zoom »
@@ -74,8 +74,26 @@
     if (!pris) M.fermer();
   };
 
+  /* d'un module à l'autre : un module (le Laboratoire, Cultures) demande { voyages:'ouvrir', module, echantillon, appareil } ; on change la page dans le même cadre.
+     Le retour revient au module de départ (#reprise : il rouvre là où on l'avait laissé), puis à la boutique. */
+  const ANCRE = { microcosmes: (d) => (d.appareil || 'droit') + '=' + encodeURIComponent(d.echantillon), cultures: (d) => 'culture=' + encodeURIComponent(d.echantillon) };
+  function changerPage(ctx, m, ancre) {
+    ctx.fiche = m; ctx.ouvertA = performance.now(); ctx.iframe.title = m.nom;
+    ctx.iframe.src = M.racine + m.chemin + '/index.html' + (ancre ? '#' + ancre : '');
+    bouton.className = 'visible ' + (m.retour || 'haut-centre');
+  }
+  M.passer = (d, source) => {
+    const ctx = M.courant; if (!ctx || ctx.ferme || source !== ctx.iframe.contentWindow) return;
+    const m = Array.from(M.catalogue.values()).find((x) => x.chemin === d.module && !x.futur && !x.hash); if (!m) return;
+    try { source.postMessage({ voyages: 'ouvre' }, '*'); } catch (e) { /* */ }
+    (ctx.pile = ctx.pile || []).push(ctx.fiche || ctx.entree);
+    changerPage(ctx, m, d.echantillon && ANCRE[d.module] ? ANCRE[d.module](d) : '');
+  };
+
   M.fermer = async () => {
-    const ctx = M.courant; if (!ctx || ctx.ferme) return; ctx.ferme = true;
+    const ctx = M.courant; if (!ctx || ctx.ferme) return;
+    if (ctx.pile && ctx.pile.length) { changerPage(ctx, ctx.pile.pop(), 'reprise'); return; }
+    ctx.ferme = true;
     bouton.className = '';
     BT.vue.occupe = true;
     racineScene.style.display = ''; $('#interface').classList.remove('masque'); BT.vue.mesurer(); await BT.vue.reprendre();

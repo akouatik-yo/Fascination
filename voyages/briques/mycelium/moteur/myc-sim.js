@@ -108,6 +108,12 @@ window.MYC_SIM = (function () {
       }
     }
     allouer(); substrat();
+    // champ lent (taches de 50 à 90 px) : là où il est haut, une pointe qui rencontre une AUTRE colonie passe au travers au lieu de longer la frontière
+    var PQ = new Float32Array(32 * 32); for (var ipq = 0; ipq < 1024; ipq++) PQ[ipq] = R();
+    function perce(x, y) {
+      var v = 0, k, e; for (k = 0, e = 1; k < 2; k++, e *= 0.5) { var fx = x / (74 * e) + k * 7.3, fy = y / (74 * e) + k * 3.1, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0; tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty); var g = function (i, j) { return PQ[((j & 31) << 5) + (i & 31)]; }; v += (k ? 0.35 : 0.65) * ((g(x0, y0) * (1 - tx) + g(x0 + 1, y0) * tx) * (1 - ty) + (g(x0, y0 + 1) * (1 - tx) + g(x0 + 1, y0 + 1) * tx) * ty); }
+      return lisse(0.38, 0.62, v);
+    }
 
     /* ───────── graphe du réseau : tampon circulaire ───────── */
     var NMAX = 240000;
@@ -177,7 +183,7 @@ window.MYC_SIM = (function () {
     function pointe(s, x, y, a, gen, nd, e, col, opts) {
       if (pointes.length >= TMAX()) return null;
       cnt[s]++;
-      var p = { s: s, x: x, y: y, a: a, gen: gen, nd: nd, e: e, col: col, w: 0, nz: 0, lx: x, ly: y, dn: 0, bc: rnd(0.5), cd: rnd(2), fd: false, age: 0, dz: 0, spin: R() < 0.5 ? -1 : 1, rx: x, ry: y, ph: rnd(TAU) };
+      var p = { s: s, x: x, y: y, a: a, gen: gen, nd: nd, e: e, col: col, w: 0, nz: 0, lx: x, ly: y, dn: 0, bc: rnd(0.5), cd: rnd(2), fd: false, age: 0, dz: 0, spin: R() < 0.5 ? -1 : 1, rx: x, ry: y, ph: rnd(TAU), pc: 0, ct: 0 };
       if (opts) for (var k in opts) p[k] = opts[k];
       pointes.push(p);
       return p;
@@ -230,9 +236,11 @@ window.MYC_SIM = (function () {
       // gradients lus en interpolation bilinéaire : une lecture par case donnerait des fronts rectilignes alignés sur la grille
       var xl = p.x + Math.cos(aL) * look, yl = p.y + Math.sin(aL) * look, xr = p.x + Math.cos(aR) * look, yr = p.y + Math.sin(aR) * look;
       var wd = (bil(NU, xr, yr) - bil(NU, xl, yl)) * (verte ? 0.8 : 1.6);
-      wd += (bil(Ds, xl, yl) - bil(Ds, xr, yr)) * (verte ? 0.7 + 0.9 * p.ph / TAU : 1.4);   // évitement variable : pas de lisière rectiligne entre colonies
+      // contact avec une autre colonie (pas la sienne) : lisière lobée, mêlée par endroits, jamais une ligne
+      if (!p.dz && (p.ct -= dt) <= 0) { p.ct = 0.4; var nc = ic < 0 ? -1 : noeudDe(NGS[s], ic); if (nc >= 0 && NCOL[nc] !== p.col) p.pc = perce(p.x, p.y); else if (p.pc > 0) p.pc = Math.max(0, p.pc - 0.06); }
+      wd += (bil(Ds, xl, yl) - bil(Ds, xr, yr)) * (1 - 0.92 * p.pc) * (verte ? 0.7 + 0.9 * p.ph / TAU : 1.4);   // évitement variable : pas de lisière rectiligne entre colonies
       var oc = ic < 0 ? 0 : Ds[ic];
-      if (oc > (p.dz ? 1.6 : verte ? 1.25 + 0.5 * p.ph / TAU : 0.95) && p.gen > 0 && R() < dt * 3) {   // seuil propre à chaque pointe : frontières de contact dentelées
+      if (oc > (p.dz ? 1.6 : verte ? 1.25 + 0.5 * p.ph / TAU + 0.8 * p.pc : 0.95 + 0.5 * p.pc) && p.gen > 0 && R() < dt * 3) {   // seuil propre à chaque pointe : frontières de contact dentelées
         // anastomose : la pointe fusionne avec le réseau voisin
         var na = noeudDe(NGS[s], ic);
         if (na >= 0) { var c0 = COULEURS[p.col] || ACIDE; segs.push(p.x, p.y, NX[na], NY[na], c0[0] * 0.7, c0[1] * 0.7, c0[2] * 0.7, 0, p.dz ? 0.7 : 1, T); }

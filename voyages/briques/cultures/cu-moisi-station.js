@@ -72,15 +72,15 @@
 
       // ---------- boucle : simulation + rendu à la demande ----------
       r.surTic(function (dtH) { S.pas(dtH); etat.sale = true; });
-      var dernierJour = 0, faibleDepuis = 0, dernierDessin = 0;
+      var dernierJour = 0, faibleDepuis = 0, nImage = 0;
       r.surImage(function (now) {
         if (morte) return;
         var j = Math.floor(r.tH / 24); if (j !== dernierJour) { if (j > dernierJour && r.courant.hParS > 0) ctx.son.tic(); dernierJour = j; if (!etat.esp) majNote(); }
         if (cible) { V.cx += (cible.cx - V.cx) * 0.18; V.cy += (cible.cy - V.cy) * 0.18; V.demi += (cible.demi - V.demi) * 0.18; if (Math.abs(cible.demi - V.demi) < 0.0008 && Math.abs(cible.cx - V.cx) < 0.0008) { V.cx = cible.cx; V.cy = cible.cy; V.demi = cible.demi; cible = null; } etat.sale = true; }
         if (!etat.sale) return;
         var enMarche = r.courant.hParS > 0;
-        // qualité adaptative : on baisse la définition si la cadence chute pendant la lecture
-        if (enMarche) { if (r.fps() < 24) { faibleDepuis += 1; if (faibleDepuis > 40 && etat.q > 0.5) { etat.q = Math.max(0.5, etat.q * 0.82); faibleDepuis = 0; } } else faibleDepuis = Math.max(0, faibleDepuis - 1); }
+        // qualité adaptative : jamais la cadence (un écran peut être plafonné) ; une image sur vingt est chronométrée jusqu'au dernier pixel
+        if (enMarche && etat.q > 0.5 && ++nImage % 20 === 0) { rendu.attendre(); var tq = performance.now(); dessiner(); rendu.attendre(); if (performance.now() - tq > 34) { if (++faibleDepuis >= 3) { etat.q = Math.max(0.5, etat.q * 0.82); faibleDepuis = 0; etat.sale = true; } } else faibleDepuis = 0; return; }
         dessiner();
       });
       function dessiner(force) {

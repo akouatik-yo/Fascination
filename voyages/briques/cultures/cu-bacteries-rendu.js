@@ -70,8 +70,11 @@
       if (v) vue = v; var s = tf(C); C.save(); C.clearRect(0, 0, W, H); C.fillStyle = '#16120d'; C.fillRect(-1e3, -1e3, 3e3, 3e3); // fond de paillasse
       tf(C); var base = I['gel-' + P.milieu] || I['gel-nutritive'];
       C.imageSmoothingQuality = 'high'; if (base) C.drawImage(base, -IMG_MM / 2, -IMG_MM / 2, IMG_MM, IMG_MM);
+      // relief éclairé (cu-bacteries-lumiere.js) ; sinon, peinture 2D ci-dessous
+      var lum = !!(g.CUB_LUM && base && g.CUB_LUM.dessiner(C, W, H, vue, s, P, base, IMG_MM, couleur));
       // gélose : on ne dessine qu'à l'intérieur de la boîte
       C.save(); C.beginPath(); C.arc(0, 0, RP - .3, 0, TAU); C.clip();
+      if (!lum) {
       // séchage de la gélose : bord plus sombre, teinte qui jaunit
       if (P.sec > 0.04) { var dg = C.createRadialGradient(0, 0, RP * .55, 0, 0, RP); dg.addColorStop(0, 'rgba(120,80,20,0)'); dg.addColorStop(.8, 'rgba(110,70,20,' + P.sec * .2 + ')'); dg.addColorStop(1, 'rgba(60,35,10,' + P.sec * .6 + ')'); C.fillStyle = dg; C.fillRect(-RP, -RP, RP * 2, RP * 2);
         if (P.sec > 0.55) { C.strokeStyle = 'rgba(40,25,10,' + (P.sec - .5) * .5 + ')'; C.lineWidth = .12; for (var q = 0; q < 14; q++) { var a = h1(P.graine, q) * TAU, l = 3 + h1(P.graine, q + 50) * 7; C.beginPath(); C.moveTo(Math.cos(a) * (RP - .4), Math.sin(a) * (RP - .4)); C.lineTo(Math.cos(a + .05) * (RP - l * .7), Math.sin(a + .05) * (RP - l * .7) + 0.4 * Math.sin(q)); C.stroke(); } } }
@@ -121,6 +124,7 @@
       // mutants résistants qui s'installent dans les zones d'inhibition
       P.discs.forEach(function (d) { P.lawns.forEach(function (lw) { var z = P.zoneDisque(d, lw.sp); if (z <= 6 || P.t - lw.t0 < 34 || h1(d.jit * 1e6 | 0, 3) > .6) return; var n = 1 + Math.floor(h1(d.jit * 1e6 | 0, 4) * 3), e = ESP()[lw.sp]; for (var i = 0; i < n; i++) { var a = h1(d.jit * 1e6 | 0, 10 + i) * TAU, rr = z / 2 * (.45 + h1(d.jit * 1e6 | 0, 20 + i) * .4), rad = clamp((P.t - lw.t0 - 34) * .02, 0, .55); colonie({ sp: lw.sp, x: d.x + Math.cos(a) * rr, y: d.y + Math.sin(a) * rr, r: rad, t0: lw.t0, seed: (d.jit * 1e9 | 0) + i }); } }); });
       if (P.contam) moisissure(P.contam);
+      }
       P.discs.forEach(disque);
       // traces de la strie, très pâles, qui s'effacent
       var tr = P.traces; if (tr.length) { C.lineCap = 'round'; C.lineJoin = 'round'; tr.forEach(function (t) { var al = clamp(1 - (P.t - t.t) / 2.5, 0, 1) * .32; if (al <= 0.01) return; C.strokeStyle = 'rgba(255,250,235,' + al + ')'; C.lineWidth = .35; C.beginPath(); t.pts.forEach(function (p, i) { i ? C.lineTo(p[0], p[1]) : C.moveTo(p[0], p[1]); }); C.stroke(); }); }

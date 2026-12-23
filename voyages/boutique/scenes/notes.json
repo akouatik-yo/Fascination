@@ -174,5 +174,9 @@
   "lois": {
     "titre": "L'Aquarium des lois minuscules",
     "texte": "Une poche d'eau noire où tout obéit à une seule petite règle. Touche, soulève le couvercle et vois la règle agir à l'endroit même où tu as mis le doigt. Copie l'aquarium, change une seule cellule, et regarde les deux histoires se séparer. Tu y trouveras aussi un jardin, une ville de cuivre qui compte et un spectacle de nuit."
+  },
+  "cherche": {
+    "titre": "Le grand livre des trouvailles",
+    "texte": "Un gros livre à feuilleter, et dans chaque page tout un monde. Lis la devinette, fouille l'image, touche le coupable. Rien ne presse."
   }
 }

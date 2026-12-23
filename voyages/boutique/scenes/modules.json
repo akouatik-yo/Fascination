@@ -256,5 +256,12 @@
   "nom": "Le Cristal",
   "chemin": "cristal",
   "entree": "plongee"
+ },
+ {
+  "id": "cherche",
+  "nom": "Le grand livre des trouvailles",
+  "chemin": "cherche",
+  "entree": "plongee",
+  "retour": "haut-centre"
  }
 ]

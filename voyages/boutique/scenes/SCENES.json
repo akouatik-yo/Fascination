@@ -3330,6 +3330,36 @@
      "sceau": "ui/ui-sceau.webp",
      "diorama": false,
      "entreeFuture": "La machine souffle une bulle géante qui nous enveloppe."
+    },
+    {
+     "id": "module-cherche",
+     "type": "module",
+     "module": "cherche",
+     "ouvre": "cherche",
+     "zone": [
+      0.045,
+      0.79,
+      0.13,
+      0.17
+     ],
+     "objet": {
+      "endormi": "modules/mo-cherche-endormi.webp",
+      "eveille": "modules/mo-cherche-eveille.webp"
+     },
+     "placement": {
+      "tous": [
+       0.045,
+       0.79,
+       0.13,
+       0.17
+      ]
+     },
+     "appel": {
+      "anim": "scintillement",
+      "periode": 19,
+      "note": "Une page frémit, quelque chose court dans l'image."
+     },
+     "resteEveille": true
     }
    ],
    "animations": [
@@ -15583,6 +15613,12 @@
    "ouvre": "cymatique",
    "lieu": "grande-salle",
    "nom": "La Note qu'on peut ramasser",
+   "diorama": false
+  },
+  "cherche": {
+   "ouvre": "cherche",
+   "lieu": "jouets",
+   "nom": "Le grand livre des trouvailles",
    "diorama": false
   }
  },

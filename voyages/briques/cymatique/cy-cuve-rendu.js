@@ -141,7 +141,7 @@ float h1(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); re
 float br(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
 void main(){ vec2 p = (vUv-.5)/.46, e = vec2(.012,0.); float f = 9.; o.x = br(p*7.)*.5+br(p*17.)*.3+br(p*43.)*.2;
   o.yz = vec2(br((p+e.xy)*f)-br((p-e.xy)*f), br((p+e.yx)*f)-br((p-e.yx)*f)); vec2 q = p*95., i = floor(q); float k = h1(i+3.7); o.w = 0.;
-  if (k > .996){ vec2 o2 = vec2(h1(i+1.3),h1(i+8.1))*.6+.2; o.w = smoothstep(.24,.05,length(fract(q)-o2))*(.3+.9*pow(h1(i+5.),6.)); } }`;
+  if (k > .996){ vec2 o2 = vec2(h1(i+1.3),h1(i+8.1))*.6+.2; o.w = smoothstep(.24,.05,length(fract(q)-o2))*(.3+.9*pow(abs(h1(i+5.)),6.)); } }`;
   const VS_LOIN = '#version 300 es\nout vec2 vUv; void main(){ vec2 p = gl_VertexID==0?vec2(-1.,-1.):gl_VertexID==1?vec2(3.,-1.):vec2(-1.,3.); vUv = p*.5+.5; gl_Position = vec4(p,1.,1.); }';
   const FS_TABLE = V3 + `in vec2 vUv; out vec4 o; uniform vec3 uOeil,uAv,uX,uY; uniform vec2 uDec; uniform float uSolY, uForme, uHaut, uDet; uniform vec2 uAx;` + D.GLSL_CARTE + D.GLSL_TABLE + `
 float sdf(vec2 p){ if (uForme<.5) return length(p)-1.; vec2 q=abs(p)-uAx; return length(max(q,0.))+min(max(q.x,q.y),0.); }

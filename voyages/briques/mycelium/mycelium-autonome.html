@@ -276,7 +276,7 @@
                                          la retire au moindre geste ; garder() renvoie true pour empêcher l'effacement (panneau ouvert…).
                                          Retourne { reveiller(), detruire() }. CSS : .cible.repos{opacity:0;pointer-events:none;transition:opacity .8s}
      SOCLE.pause(cbCache, cbVisible)     appelle cbCache() quand l'onglet est caché, cbVisible() au retour ; retourne detruire()
-     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s
+     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s (ou o.max, 2e argument, si le pas le supporte)
      SOCLE.veille.tout({racine, boutonPlein, delai, garder, cbCache, cbVisible})  l'ensemble en un appel. */
 (function (g) {
   'use strict';
@@ -330,9 +330,10 @@
     const f = () => { const c = d.hidden ? cbCache : cbVisible; try { c && c(); } catch (e) { console.error(e); } };
     d.addEventListener('visibilitychange', f); return () => d.removeEventListener('visibilitychange', f);
   };
-  S.boucle = function (fn) {
+  S.boucle = function (fn, o) {
+    const max = (o && o.max) || 0.1;
     let id = 0, prec = 0, actif = false, etaitActif = false;
-    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
+    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(max, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
     const api = {
       demarrer() { if (actif) return; actif = true; prec = 0; id = requestAnimationFrame(pas); },
       arreter() { actif = false; cancelAnimationFrame(id); },
@@ -419,7 +420,10 @@
       S.depuisChange = 0; S.memorise = false; S.durees.length = 0; S.rapides = 0;
       S.journal.push({ t: +S.t.toFixed(1), niveau: niveaux[S.index], echelle: +S.echelle.toFixed(2), raison });
       if (S.journal.length > 60) S.journal.shift();
-      if (o.surChange) try { o.surChange(niveaux[S.index], { index: S.index, echelle: S.echelle, raison, mode: S.mode }); } catch (e) { console.warn(e); }
+      const dire = () => { if (o.surChange) try { o.surChange(niveaux[S.index], { index: S.index, echelle: S.echelle, raison, mode: S.mode }); } catch (e) { console.warn(e); } };
+      /* Jugé pendant une image, après le dessin : changer alors la taille d'un canevas l'efface, et l'écran montre un éclair noir.
+         On prévient donc entre deux images ; le module redessine avant le prochain affichage. */
+      if (raison === 'lent' || raison === 'rapide') setTimeout(dire, 0); else dire();
     }
     function quantile(a, q) { return a[Math.min(a.length - 1, Math.floor(a.length * q))]; }
     function juger() {
@@ -920,7 +924,7 @@ window.MYC_GLSL = (function () {
       ' // ondes : un anneau qui éclaire le réseau réel\n' +
       ' float hy=dot(g,vec3(.33))+B.r*.3+w;\n' +
       ' for(int i=0;i<8;i++){vec4 q=u_ondes[i];if(q.w<=0.)continue;float d=length(pc-q.xy);float r=q.z*150.;\n' +
-      '  float bd=exp(-pow((d-r)/(14.+q.z*6.),2.))*q.w*exp(-q.z*.55);c+=u_ondc[i]*bd*(hy*2.6+.04);}\n' +
+      '  float bd=exp(-pow(abs((d-r)/(14.+q.z*6.)),2.))*q.w*exp(-q.z*.55);c+=u_ondc[i]*bd*(hy*2.6+.04);}\n' +
       ' // respiration lumineuse lente, bords, vignette\n' +
       ' vec2 rr=(v-.5)*vec2(u_css.x/u_css.y,1.);c*=1.+u_resp*sin(uT*.785398-length(rr)*9.);\n' +
       ' vec2 e=min(pc,u_css-pc);c*=smoothstep(0.,u_bord,min(e.x,e.y));\n' +

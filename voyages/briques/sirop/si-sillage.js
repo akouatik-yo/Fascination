@@ -46,7 +46,7 @@
          Les premiers instants passent vite : les filets s'enroulent sous les yeux. Sinon, courant à peine dissymétrique. */
       const k = SI.departsSillage && SI.departsSillage[R.depart];
       if (k && R.vitesse > 0) F.poserVitesse({ l: k.l, h: k.h, max: k.max, v: NY.decoder(k.v) }, U());
-      else F.partir('uniform float uU; vec2 vit(vec2 s){ return uU * vec2(1. + .04 * sin(6.2832 * s.y), .12 * sin(9. * s.x) * exp(-pow((s.y - .5) * 6., 2.))); }', null, { uU: U() });
+      else F.partir('uniform float uU; vec2 vit(vec2 s){ return uU * vec2(1. + .04 * sin(6.2832 * s.y), .12 * sin(9. * s.x) * exp(-pow(abs((s.y - .5) * 6.), 2.))); }', null, { uU: U() });
       F.filer();
       chauffe = Math.round((k ? 1.12 : R.depart === 'calme' ? 1.7 : 1.9) * F.n / Math.max(20, U()) / Q.pas);
     }

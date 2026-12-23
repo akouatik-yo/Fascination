@@ -927,7 +927,7 @@
           try { son.maj(pw, sDraft, dt, E.reduce((s, e) => s + e.boost, 0)); } catch (e) { /* rien */ }
         }
         // qualité : baisser tôt, au plus deux fois, jamais pendant la contemplation
-        if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 38) {
+        if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 27) {
           const i = ORDRE_Q.indexOf(cfg.q);
           if (i < ORDRE_Q.length - 1) { baisses++; regler({ qualite: ORDRE_Q[i + 1] }); }
         }

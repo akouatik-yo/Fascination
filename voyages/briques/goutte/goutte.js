@@ -69,7 +69,7 @@ void main(){
     float hexR = 1. - .025 * cos(6. * a6 + .5);
     float dd = length(q) / hexR;
     float disc = 1. - smoothstep(.86, 1., dd);
-    float ring = exp(-pow((dd - .9) / .08, 2.)) * .35;
+    float ring = exp(-pow(abs((dd - .9) / .08), 2.)) * .35;
     float energy = clamp((r * r) / (R * R), 0., 1.);
     vec3 refr = fond(vCenterUv);
     float lum = (.45 + 2.2 * near + vEclat * .8) * (r / max(r, 1.));
@@ -104,7 +104,7 @@ void main(){
     // bord de Fresnel : réflexion totale interne, anneau sombre (plus large sur une goutte aplatie)
     float rim = smoothstep(mix(.55, .62, vApl), 1., sqrt(d2));
     vec3 col = mix(refr, refr * .18 + vec3(.05, .07, .06), rim * mix(.82, .72, vApl));
-    col += vec3(.9, .95, 1.) * pow(rim, 6.) * .18;
+    col += vec3(.9, .95, 1.) * pow(abs(rim), 6.) * .18;
     float ringR = (sqrt(d2) - .84) / .07;
     col += vec3(1., .95, .84) * exp(-ringR * ringR) * (.22 + 1.3 * near) * (1. - uNight * .8);
     vec2 hs = sunDir * .42;

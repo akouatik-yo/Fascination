@@ -23,7 +23,7 @@
 
   const TETE = `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o;
-float car(float x){ return x * x; }        // pow(x, 2.) n'est pas défini pour x < 0 sur certains GPU
+float car(float x){ return x * x; }        // pow(abs(x), 2.) n'est pas défini pour x < 0 sur certains GPU
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float bruit(vec2 p){ vec2 i = floor(p), f = p - i, u = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), u.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), u.x), u.y); }
 `;

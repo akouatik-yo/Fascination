@@ -32,7 +32,7 @@ void main(){
   float d = max(dot(n, SOLEIL), 0.);
   float spec = pow(max(dot(reflect(-SOLEIL, n), v), 0.), mix(34., 60., uMetal));
   vec3 col = c * (.36 + 1.25 * d) + spec * mix(vec3(.20, .15, .10), c * 3.5 + .12, uMetal);
-  col += c * pow(1. - abs(n.z), 2.) * .25;
+  col += c * pow(abs(1. - abs(n.z)), 2.) * .25;
   col *= ombreFeuille(vP);
   col = teinteJour(col);
   o = vec4(pow(col / (1. + col * .12), vec3(1. / 2.2)), 1.);
@@ -85,7 +85,7 @@ void main(){
   }
   /* le ménisque et l'ombre du verre */
   col *= 1. - .30 * exp(-m / .014) - .10 * exp(-m / .06);
-  col += (uLum == 1 ? .03 : .22) * exp(-pow((m - .011) / .0032, 2.));
+  col += (uLum == 1 ? .03 : .22) * exp(-pow(abs((m - .011) / .0032), 2.));
   /* le galet : pierre polie */
   if (sol > .02) {
     float a = texture(uC1, uv + vec2(uTexel.x * 4., 0.)).a - texture(uC1, uv - vec2(uTexel.x * 4., 0.)).a;
@@ -125,7 +125,7 @@ void main(){
     float u = c - s, th = min(u / R, TM), dy, z;
     if (u < R * TM) { dy = R * sin(th); z = R * (1. - cos(th)); }
     else { float r = u - R * TM; dy = R * sin(TM) + r * cos(TM); z = R * (1. - cos(TM)) + r * sin(TM) * .85; }
-    P.y = uCentre.y - uDim.y * .5 + c - dy; P.z = uZ + z; N = vec3(0., sin(th), cos(th)); vCreux = exp(-pow((u - R * 1.6) / (R * 2.), 2.));
+    P.y = uCentre.y - uDim.y * .5 + c - dy; P.z = uZ + z; N = vec3(0., sin(th), cos(th)); vCreux = exp(-pow(abs((u - R * 1.6) / (R * 2.)), 2.));
   }
   /* la feuille descend (uVol) : elle flotte en ondulant */
   P.z += uVol * (.42 + .05 * sin(aU.x * 3.3 + uVol * 4.) + .09 * (1. - aU.y)); P.y += uVol * .16;
@@ -207,7 +207,7 @@ void main(){
   vec2 a = (vUv - uCadre.xy) / uCadre.zw;                   // dans le cadre de l'image (lecture)
   /* la cuvette : le bord de l'empreinte */
   vec2 db = (abs(a - .5) - .5) * uCadre.zw * uDim; float bord = max(db.x, db.y);
-  col *= 1. - .045 * exp(-pow((bord - .012) / .0016, 2.)) + .05 * exp(-pow((bord - .0150) / .0014, 2.));
+  col *= 1. - .045 * exp(-pow(abs((bord - .012) / .0016), 2.)) + .05 * exp(-pow(abs((bord - .0150) / .0014), 2.));
   if (bord < .012) col *= .992;
   if (bord < 0.) {
     vec2 q = a;
@@ -270,7 +270,7 @@ void main(){
     col = texture(uPage, uv).rgb;
     if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) col = vec3(.20, .11, .06);
     col *= 1. - .22 * smoothstep(.72, 1., r);
-    col += .20 * exp(-pow((length(d - vec2(-.35, .45)) - .1) / .22, 2.)) + .10 * exp(-pow((r - .93) / .025, 2.)) * smoothstep(-.2, .8, d.y - d.x);
+    col += .20 * exp(-pow(abs((length(d - vec2(-.35, .45)) - .1) / .22), 2.)) + .10 * exp(-pow(abs((r - .93) / .025), 2.)) * smoothstep(-.2, .8, d.y - d.x);
     if (uLum == 1) col *= vec3(.82, .79, .86);
     a = 1.;
   }

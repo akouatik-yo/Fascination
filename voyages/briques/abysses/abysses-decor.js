@@ -238,7 +238,7 @@ void main(){
   float ember=pow(smoothstep(.35,.85,.55*fine.g+.55*grain.r),2.);
   color*=1.-.55*smoothstep(.8,.95,v);                                   // croûte de sulfures noircie près du sommet
   color+=vec3(1.,.28,.04)*(rim*(.25+1.3*ember)+crack*.7)*flick;         // braises du cratère et fentes chaudes
-  color+=vec3(1.,.55,.18)*pow(rim,6.)*ember*flick*.9;
+  color+=vec3(1.,.55,.18)*pow(abs(rim),6.)*ember*flick*.9;
  }
  color+=sparkLight(P)*(.1+albedo)*(.28+face);float mist=smoothstep(3.,25.,d);
  vec3 water=fog*(.77+.53*(P.y-eye.y)/d);

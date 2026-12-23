@@ -576,3 +576,6 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **État compressé fidèle** (`si-fluide-codec.js`) : une cuve entière en 0,5 Mo environ, encre à moins de 5 % d'écart. Reprise : carnets et coffre.
 - **Écoulement réversible** (`si-taylor.js`, `si-lettre.js`) et **tracés de calligraphie** (`si-plume*.js`).
 - **Presse et monotype** (`si-presse*.js`, `si-livre.js`) : l'image devient une feuille qu'on lève et qu'on range. Reprise : photo des autres modules.
+
+## Journal d'essai (`briques/journal/`, 23/12/2026)
+- Relevé local par module (fluidité, gels, image figée ou noire, erreurs, contexte perdu, touchers, captures), pastille « Signaler », export en un fichier HTML. Injecté seulement à l'assemblage avec `VOYAGES_JOURNAL=1` ; rien ne quitte l'appareil. Détails : `NOTES.md`.

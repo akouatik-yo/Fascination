@@ -36,7 +36,7 @@ uniform vec3 uOeil, uD, uX, uY, uSol; uniform vec2 uTan; uniform float uTm, uDec
 vec3 roche(float t){ t = clamp(t, 0., 1.05); vec3 a = vec3(.004, .008, .018), b = vec3(.012, .008, .014), c = vec3(.050, .008, .006), d = vec3(.175, .024, .005), e = vec3(1.05, .20, .018), g = vec3(3.2, 1.55, .34);
   return t < .18 ? mix(a, b, t / .18) : t < .36 ? mix(b, c, (t - .18) / .18) : t < .56 ? mix(c, d, (t - .36) / .20) : t < .76 ? mix(d, e, (t - .56) / .2) : mix(e, g, (t - .76) / .27); }
 vec3 ciel(vec3 d){ vec3 c = vec3(0.); vec3 w = d; for (int k = 0; k < 2; k++){ float S = k == 0 ? 90. : 190.; vec3 p = w * S, i = floor(p), f = fract(p) - .5; float h = h31(i + float(k) * 13.); vec3 j = (vec3(h31(i + 1.7), h31(i + 5.1), h31(i + 9.3)) - .5) * .6; float l = length(f - j); float m = smoothstep(.970, 1., h); c += m * exp(-l * l * (k == 0 ? 260. : 90.)) * mix(vec3(1., .72, .5), vec3(.65, .8, 1.), h31(i + 3.3)) * (k == 0 ? 2.2 : .8); }
-  float b = f3(d * 2.2 + 4.); float v = exp(-pow(dot(d, normalize(vec3(.35, .8, .45))) * 2.6, 2.)); float pb = f3(d * 9. + 2.); c += v * b * (.35 + pb) * smoothstep(.25, .7, b + .5 * pb) * vec3(.085, .062, .088) + vec3(.0016, .0024, .0055); return c; }
+  float b = f3(d * 2.2 + 4.); float v = exp(-pow(abs(dot(d, normalize(vec3(.35, .8, .45))) * 2.6), 2.)); float pb = f3(d * 9. + 2.); c += v * b * (.35 + pb) * smoothstep(.25, .7, b + .5 * pb) * vec3(.085, .062, .088) + vec3(.0016, .0024, .0055); return c; }
 vec3 lonlat(vec3 p){ float la = asin(clamp(p.y, -1., 1.)), lo = atan(p.x, p.z) + uLon; return vec3(fract(lo / 6.2831853 + .5), .5 - la / 3.14159265, 0.); }
 vec3 surface(vec3 p, vec3 d, vec3 S){ vec2 u = lonlat(p).xy; vec2 gx = dFdx(u), gy = dFdy(u); gx.x -= round(gx.x); gy.x -= round(gy.x); vec3 a = textureGrad(uJour, u, gx, gy).rgb; a = pow(a, vec3(2.2)); float mer = smoothstep(.0, .02, a.b - a.r) * (1. - smoothstep(.16, .30, a.r));
   vec2 t = vec2(1. / 1024., 1. / 512.); float h = textureGrad(uRelief, u, gx, gy).r, hx = texture(uRelief, u + vec2(t.x, 0.)).r - h, hy = texture(uRelief, u + vec2(0., t.y)).r - h; vec3 est = normalize(vec3(p.z, 0., -p.x) + 1e-5), sud = cross(p, est); vec3 n = normalize(p - (est * hx - sud * hy * -1.) * 3.2 * (1. - mer));
@@ -63,7 +63,7 @@ vec3 face(vec3 p, vec3 u, vec3 n, float cote, vec3 d, vec3 S, float px){ float r
   float ec = RC / r; vec3 vn = -er; lum += vec3(2.3, .72, .13) * ec * ec * ec * (.35 + .65 * max(0., dot(nn, normalize(vn + n * .7)))) * .85;
   c = alb * lum + col * mix(.62, 1.25, chaud) * (.80 + .4 * dot(nn, n));
   // limites réelles : 660 km (la roche change de structure), base du manteau ; fines
-  c *= 1. - .22 * exp(-pow((prof - 660.) / max(9., px * 6371. * .7), 2.)); c += vec3(2.4, 1.0, .22) * exp(-(r - RC) / .0045) * .8;
+  c *= 1. - .22 * exp(-pow(abs((prof - 660.) / max(9., px * 6371. * .7)), 2.)); c += vec3(2.4, 1.0, .22) * exp(-(r - RC) / .0045) * .8;
   c *= .86 + .14 * smoothstep(0., .22, ro);
   // croûte à l'échelle : 35 km sous les terres, 7 km sous la mer (au moins un point d'écran)
   vec2 ll = lonlat(normalize(vec3(u * 1. * ro + vec3(0., p.y, 0.)) + n * -.004)).xy; vec3 j = textureLod(uJour, ll, 2.).rgb; float terre = smoothstep(-.02, .05, j.r - j.b * .8); float ec2 = max(mix(7., 35., terre) / 6371., px * 1.7); float cr = smoothstep(ec2 + px * .7, ec2 - px * .3, 1. - r + 0.); cr = 1. - clamp((1. - r - ec2) / px + .5, 0., 1.);

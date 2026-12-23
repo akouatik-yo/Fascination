@@ -97,7 +97,7 @@ void main(){
 ${volume ? `
   if (vM == uMir){
     /* le miroir : pour chaque point, le rayon venu de l'œil repart selon la loi de la réflexion ; on regarde où il touche la table */
-    vec3 r = reflect(-v, n), t0 = vec3(.93, .92, .89) * (.88 + .12 * pow(1. - nv, 4.)); bool vu = false;
+    vec3 r = reflect(-v, n), t0 = vec3(.93, .92, .89) * (.88 + .12 * pow(abs(1. - nv), 4.)); bool vu = false;
     vec3 oc = vP - uBete.xyz; float bb = dot(oc, r), cc = dot(oc, oc) - uBete.w * uBete.w, dd = bb * bb - cc;
     if (uBete.w > 0. && dd > 0. && -bb - sqrt(dd) > 0.){ vec3 q = vP + r * (-bb - sqrt(dd)), m2 = normalize(q - uBete.xyz); vec3 z = vec3(.55, .04, .02) * (.35 + .65 * max(m2.z, 0.)) * step(.12, abs(dot(m2, normalize(vec3(uBete.x * -1., 1., 0.))))) + pow(max(dot(m2, normalize(vec3(.3, -.4, .8))), 0.), 40.) * .8; e0 = z * .3; e1 = z * .3; e2 = z * .2; vu = true; }
     else if (r.z < -1e-4){ vec2 q = (vP + r * (-vP.z / r.z)).xy, f = (q - uFeu.xy) / uFeu.zw;

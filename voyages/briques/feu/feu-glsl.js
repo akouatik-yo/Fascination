@@ -183,9 +183,9 @@ void main(){
     if (k == 1) v += dir * g * str * sp;
     else if (k == 2) v += (od * .72 + dir * .95) * g * str * sp * .5;
     else if (k == 3) v += (od * .45 + dir * 1.15) * g * str * sp * .45;
-    else if (k == 4){ float ring = exp(-pow((nd - .55) / .48, 2.)); v += (od * 1.85 + dir * .45) * (g * .7 + ring * .9) * str * sp * .8; }
+    else if (k == 4){ float ring = exp(-pow(abs((nd - .55) / .48), 2.)); v += (od * 1.85 + dir * .45) * (g * .7 + ring * .9) * str * sp * .8; }
     else if (k == 5) v += dir * g * str * sp * .12;
-    else if (k == 6){ float ring = exp(-pow((nd - .62) / .42, 2.)); vec2 tg = vec2(-od.y, od.x); v += (od * 1.15 + tg * .65 + dir * .95) * (g * .5 + ring * .9) * str * sp * .55; }
+    else if (k == 6){ float ring = exp(-pow(abs((nd - .62) / .42), 2.)); vec2 tg = vec2(-od.y, od.x); v += (od * 1.15 + tg * .65 + dir * .95) * (g * .5 + ring * .9) * str * sp * .55; }
     else if (k == 7) v += (od * .35 + dir * .65) * g * str * sp * .25;
   }
   float sp = length(v); if (sp > uVmax) v *= uVmax / sp;   // garde-fou
@@ -296,7 +296,7 @@ void main(){
   } else {
     // boule : une coquille de combustible qui jaillit en éruptions ; un cœur chaud au centre
     vec2 d = p - uSph.xy; float r = length(d); vec2 dir = d / max(r, 1e-3);
-    float shell = exp(-pow((r - uSph.z) / (uSph.z * .24), 2.));
+    float shell = exp(-pow(abs((r - uSph.z) / (uSph.z * .24)), 2.));
     if (shell > .002){
       float rot = uTime * .28; mat2 Rm = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
       vec3 g1, g2;
@@ -322,9 +322,9 @@ void main(){
       float qn = clamp(g * str * .92, 0., .95);
       s.r *= 1. - qn * .88; s.g *= 1. - qn * .92; s.a += g * str * 1.7; c.rgb *= 1. - qn * .5;
     } else if (k == 3){ s.g += g * str * 1.5; s.r = max(s.r, g * str * 1.1); c.a += g * str * .5; }   // essence
-    else if (k == 4){ float ring = exp(-pow((nd - .55) / .48, 2.)); s.r += g * str * 1.4; s.b += (g + ring * .5) * str * .5; }   // pétard
+    else if (k == 4){ float ring = exp(-pow(abs((nd - .55) / .48), 2.)); s.r += g * str * 1.4; s.b += (g + ring * .5) * str * .5; }   // pétard
     else if (k == 5){ c.rgb += col * g * str * .55; s.r = max(s.r, g * str * .5); s.g += g * str * .3; }                       // sels
-    else if (k == 6){ float ring = exp(-pow((nd - .62) / .42, 2.)); s.g += (g * .5 + ring * .9) * str * .9; s.r = max(s.r, (g * .5 + ring * .9) * str * .9); }   // lycopode
+    else if (k == 6){ float ring = exp(-pow(abs((nd - .62) / .42), 2.)); s.g += (g * .5 + ring * .9) * str * .9; s.r = max(s.r, (g * .5 + ring * .9) * str * .9); }   // lycopode
     else if (k == 7){ s.r += g * str * .6; s.g += g * str * .3; c.rgb += col * g * str * .12; }                                // comète
   }
   oS = clamp(s, vec4(0.), vec4(3., 3., 2., 3.)); oC = clamp(c, vec4(0.), vec4(4.));

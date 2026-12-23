@@ -37,7 +37,7 @@ void main(){ float a = (vUv.x - .5) * 6.2831853, e = (vUv.y - .5) * 3.14159265; 
     vec3 br = ciel(normalize(vec3(d.x, .02, d.z))) * vec3(.34, .33, .42);
     c = mix(c, br * 1.5, (1. - smoothstep(-.0075, .0075, e - r3))); c = mix(c, br * 1.3, (1. - smoothstep(-.0075, .0075, e - r4))); c = mix(c, br * 1.05, (1. - smoothstep(-.0075, .0075, e - r2))); c = mix(c, br * .72, (1. - smoothstep(-.0075, .0075, e - r1)));
     // la fumée de l'île, au loin
-    float ft = (e - .054) / .17, fx = a - .035 - .04 * ft - .05 * ft * ft; float w = exp(-pow(fx / (.007 + .042 * max(ft, 0.)), 2.)) * smoothstep(0., .06, ft) * (1. - smoothstep(.15, 1., ft)); w *= .55 + .9 * fbm(vec2(fx * 22., ft * 7. - fx * 9.));
+    float ft = (e - .054) / .17, fx = a - .035 - .04 * ft - .05 * ft * ft; float w = exp(-pow(abs(fx / (.007 + .042 * max(ft, 0.))), 2.)) * smoothstep(0., .06, ft) * (1. - smoothstep(.15, 1., ft)); w *= .55 + .9 * fbm(vec2(fx * 22., ft * 7. - fx * 9.));
     c = mix(c, mix(vec3(1.7, .72, .30), vec3(.55, .32, .28), ft), clamp(w * .62, 0., .8));
   } else {
     float p = -e; vec3 r = normalize(vec3(d.x, p * 1.0 + .05, d.z)); c = ciel(r) * mix(.50, .05, smoothstep(0., .35, p)) + vec3(.004, .022, .030);
@@ -189,14 +189,14 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uD + uX * q.x * uTan.x +
     vec3 c = decor(p, d, true);
     // le verre arrière, puis la tranche
     float a = dot(d.xz, d.xz), b = dot(p.xz, d.xz), k = dot(p.xz, p.xz) - 1.02 * 1.02, s = b * b - a * k; vec3 verre = vec3(0.);
-    if (s > 0.){ s = sqrt(s); for (int i = 0; i < 2; i++){ float v = (i == 0 ? -b - s : -b + s) / a; vec3 y = p + d * v; if (y.y > Y0 && y.y < YT && dot(y, uNc) < uPlan){ vec3 m = vec3(y.x, 0., y.z) / 1.02; float F = .03 + .8 * pow(1. - abs(dot(m, d)), 4.); verre += ciel(reflect(d, m * (i == 0 ? 1. : -1.)), 1.) * F * .7; c *= 1. - F * .5; if (y.y > YT - .045) { c = laiton(y, d, i == 0 ? m : -m); verre = vec3(0.); } } } }
+    if (s > 0.){ s = sqrt(s); for (int i = 0; i < 2; i++){ float v = (i == 0 ? -b - s : -b + s) / a; vec3 y = p + d * v; if (y.y > Y0 && y.y < YT && dot(y, uNc) < uPlan){ vec3 m = vec3(y.x, 0., y.z) / 1.02; float F = .03 + .8 * pow(abs(1. - abs(dot(m, d))), 4.); verre += ciel(reflect(d, m * (i == 0 ? 1. : -1.)), 1.) * F * .7; c *= 1. - F * .5; if (y.y > YT - .045) { c = laiton(y, d, i == 0 ? m : -m); verre = vec3(0.); } } } }
     c += verre;
     { float ts = (YS - p.y) / d.y; vec3 y = p + d * ts; if (dot(y.xz, y.xz) < 1. && dot(y, uNc) < uPlan && ts > 0.){ float F = fresnel(abs(d.y), 1., 1.333); c = c * .25 + ciel(reflect(d, vec3(0., 1., 0.)), .5) * F + thermo((tri(uQ, vec3(y.xz / H + MI, float(NZ - 1))).w - uT0) / (uT1 - uT0)) * .30; } }
     if (abs(l) < lim + .05 && x.y > Y0 && x.y < YT && dn < 0.){
       if (abs(l) < lim && x.y > YB && x.y < YS){ vec3 g = grille(x); float T = tri(uQ, g).w; float e = .9; vec2 gr = vec2(tri(uQ, g + vec3(lat.xz, 0.) * e).w - tri(uQ, g - vec3(lat.xz, 0.) * e).w, tri(uQ, g + vec3(0., 0., e)).w - tri(uQ, g - vec3(0., 0., e)).w) / (uT1 - uT0);
         vec3 nn = normalize(vec3(-gr * 2.4, 1.)); float li = .62 + .55 * max(0., dot(nn, normalize(vec3(-.5, .75, .6)))) ; float sp = pow(max(0., dot(nn, normalize(vec3(-.35, .55, 1.)))), 60.);
         c = thermo((T - uT0) / (uT1 - uT0)) * li + vec3(1., .85, .65) * sp * .05 ; float bd = min(min(lim - abs(l), x.y - YB), YS - x.y); c *= .75 + .25 * smoothstep(0., .035, bd); }
-      else if (abs(l) < lim + .05 && (x.y < YB || x.y > Y0) && (abs(l) > lim || x.y < YB)){ float k2 = abs(l) > lim ? (abs(l) - lim) / .05 : (x.y - Y0) / (YB - Y0); c = vec3(.10, .17, .16) + vec3(.55, .62, .58) * pow(abs(k2 - .5) * 2., 6.) + ciel(reflect(d, uNc), 3.) * .12; if (x.y > YT - .045) c = vec3(.75, .48, .19); }
+      else if (abs(l) < lim + .05 && (x.y < YB || x.y > Y0) && (abs(l) > lim || x.y < YB)){ float k2 = abs(l) > lim ? (abs(l) - lim) / .05 : (x.y - Y0) / (YB - Y0); c = vec3(.10, .17, .16) + vec3(.55, .62, .58) * pow(abs(abs(k2 - .5) * 2.), 6.) + ciel(reflect(d, uNc), 3.) * .12; if (x.y > YT - .045) c = vec3(.75, .48, .19); }
       if (abs(x.y - YS) < .006 && abs(l) < lim) c = mix(c, vec3(1.4, 1.2, .95), .7); }
     o = vec4(c, 1.); return; }
   // déviation par l'eau chaude : gradient à l'écran de la température cumulée le long du rayon

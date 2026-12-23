@@ -289,7 +289,7 @@ void main(){
     vec2 v = w - uOrig; v -= uN * floor(v / uN + .5);
     float r = length(v) * uZoom / max(1., uVue.z / 390.);
     float foyer = exp(-r * r / 900.) * (1. - smoothstep(3., 7., uAge)) * (.62 + .2 * sin(uAge * 7.));
-    float onde = exp(-pow((r - uAge * 150.) / (7. + uAge * 9.), 2.)) * exp(-uAge * 1.25);
+    float onde = exp(-pow(abs((r - uAge * 150.) / (7. + uAge * 9.)), 2.)) * exp(-uAge * 1.25);
     col += vec3(1., .58, .16) * (foyer + onde * .85);
     alpha = max(alpha, foyer * .4 + onde * .2);
   }

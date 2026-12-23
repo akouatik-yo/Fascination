@@ -204,7 +204,10 @@
       S.depuisChange = 0; S.memorise = false; S.durees.length = 0; S.rapides = 0;
       S.journal.push({ t: +S.t.toFixed(1), niveau: niveaux[S.index], echelle: +S.echelle.toFixed(2), raison });
       if (S.journal.length > 60) S.journal.shift();
-      if (o.surChange) try { o.surChange(niveaux[S.index], { index: S.index, echelle: S.echelle, raison, mode: S.mode }); } catch (e) { console.warn(e); }
+      const dire = () => { if (o.surChange) try { o.surChange(niveaux[S.index], { index: S.index, echelle: S.echelle, raison, mode: S.mode }); } catch (e) { console.warn(e); } };
+      /* Jugé pendant une image, après le dessin : changer alors la taille d'un canevas l'efface, et l'écran montre un éclair noir.
+         On prévient donc entre deux images ; le module redessine avant le prochain affichage. */
+      if (raison === 'lent' || raison === 'rapide') setTimeout(dire, 0); else dire();
     }
     function quantile(a, q) { return a[Math.min(a.length - 1, Math.floor(a.length * q))]; }
     function juger() {
@@ -849,9 +852,9 @@ void main(){
     if (k == 1) v += dir * g * str * sp;
     else if (k == 2) v += (od * .72 + dir * .95) * g * str * sp * .5;
     else if (k == 3) v += (od * .45 + dir * 1.15) * g * str * sp * .45;
-    else if (k == 4){ float ring = exp(-pow((nd - .55) / .48, 2.)); v += (od * 1.85 + dir * .45) * (g * .7 + ring * .9) * str * sp * .8; }
+    else if (k == 4){ float ring = exp(-pow(abs((nd - .55) / .48), 2.)); v += (od * 1.85 + dir * .45) * (g * .7 + ring * .9) * str * sp * .8; }
     else if (k == 5) v += dir * g * str * sp * .12;
-    else if (k == 6){ float ring = exp(-pow((nd - .62) / .42, 2.)); vec2 tg = vec2(-od.y, od.x); v += (od * 1.15 + tg * .65 + dir * .95) * (g * .5 + ring * .9) * str * sp * .55; }
+    else if (k == 6){ float ring = exp(-pow(abs((nd - .62) / .42), 2.)); vec2 tg = vec2(-od.y, od.x); v += (od * 1.15 + tg * .65 + dir * .95) * (g * .5 + ring * .9) * str * sp * .55; }
     else if (k == 7) v += (od * .35 + dir * .65) * g * str * sp * .25;
   }
   float sp = length(v); if (sp > uVmax) v *= uVmax / sp;   // garde-fou
@@ -962,7 +965,7 @@ void main(){
   } else {
     // boule : une coquille de combustible qui jaillit en éruptions ; un cœur chaud au centre
     vec2 d = p - uSph.xy; float r = length(d); vec2 dir = d / max(r, 1e-3);
-    float shell = exp(-pow((r - uSph.z) / (uSph.z * .24), 2.));
+    float shell = exp(-pow(abs((r - uSph.z) / (uSph.z * .24)), 2.));
     if (shell > .002){
       float rot = uTime * .28; mat2 Rm = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
       vec3 g1, g2;
@@ -988,9 +991,9 @@ void main(){
       float qn = clamp(g * str * .92, 0., .95);
       s.r *= 1. - qn * .88; s.g *= 1. - qn * .92; s.a += g * str * 1.7; c.rgb *= 1. - qn * .5;
     } else if (k == 3){ s.g += g * str * 1.5; s.r = max(s.r, g * str * 1.1); c.a += g * str * .5; }   // essence
-    else if (k == 4){ float ring = exp(-pow((nd - .55) / .48, 2.)); s.r += g * str * 1.4; s.b += (g + ring * .5) * str * .5; }   // pétard
+    else if (k == 4){ float ring = exp(-pow(abs((nd - .55) / .48), 2.)); s.r += g * str * 1.4; s.b += (g + ring * .5) * str * .5; }   // pétard
     else if (k == 5){ c.rgb += col * g * str * .55; s.r = max(s.r, g * str * .5); s.g += g * str * .3; }                       // sels
-    else if (k == 6){ float ring = exp(-pow((nd - .62) / .42, 2.)); s.g += (g * .5 + ring * .9) * str * .9; s.r = max(s.r, (g * .5 + ring * .9) * str * .9); }   // lycopode
+    else if (k == 6){ float ring = exp(-pow(abs((nd - .62) / .42), 2.)); s.g += (g * .5 + ring * .9) * str * .9; s.r = max(s.r, (g * .5 + ring * .9) * str * .9); }   // lycopode
     else if (k == 7){ s.r += g * str * .6; s.g += g * str * .3; c.rgb += col * g * str * .12; }                                // comète
   }
   oS = clamp(s, vec4(0.), vec4(3., 3., 2., 3.)); oC = clamp(c, vec4(0.), vec4(4.));
@@ -1596,8 +1599,8 @@ vec2 flamme(vec2 q, float w0, float s, float inten){
   float top = 1. - smoothstep(.52 * inten + .1, 1.38 * inten + .2, h + (tn - .5) * .6);
   float f = body * top * smoothstep(-.06, .07, h);
   float tg = fb(vec2(q.x * 7.5 + s, h * 5.2 - t * 3.4));
-  f += smoothstep(.6, .86, tg) * exp(-pow(d / max(w * 1.18, .02), 2.)) * smoothstep(0., .22, h) * (1. - smoothstep(.45, 1.05, h)) * .5;
-  float core = exp(-pow(q.x / max(w * .42, .02), 2.)) * exp(-pow(max(h, 0.) / .42, 1.6)) * smoothstep(-.03, .05, h);
+  f += smoothstep(.6, .86, tg) * exp(-pow(abs(d / max(w * 1.18, .02)), 2.)) * smoothstep(0., .22, h) * (1. - smoothstep(.45, 1.05, h)) * .5;
+  float core = exp(-pow(abs(q.x / max(w * .42, .02)), 2.)) * exp(-pow(max(h, 0.) / .42, 1.6)) * smoothstep(-.03, .05, h);
   return vec2(f, core);
 }
 vec3 rampe(float f, float core){
@@ -1611,12 +1614,12 @@ void main(){
   float br = .9 + .09 * sin(uT * .62) + .05 * sin(uT * 1.71 + 1.3);
   float inten = (.35 + .7 * uInt) * br * (1. + uSurge * .35) * uDim;
   vec2 fc = vec2(0.); vec3 bg = vec3(.016, .012, .018);
-  float gust = uGust * exp(-pow((p.x - uGustX) * 1.5, 2.));
+  float gust = uGust * exp(-pow(abs((p.x - uGustX) * 1.5), 2.));
   if (uMode < .5){
     vec2 q = p - vec2(0., -.46); q.x -= gust * .25 * max(q.y, 0.);
     fc = flamme(q, .335, 0., inten);
     bg = mix(bg, vec3(.075, .048, .038), uv.y);
-    float bed = exp(-pow(q.x / .55, 2.)) * exp(-pow((q.y + .02) / .05, 2.));
+    float bed = exp(-pow(abs(q.x / .55), 2.)) * exp(-pow(abs((q.y + .02) / .05), 2.));
     fc.x += bed * (.55 + .3 * vn(vec2(p.x * 9., uT * .7)));
   } else if (uMode < 1.5){
     // sept cases, deux rangs décalés d'une demi-case ; chaque flamme reste dans sa case (bords fondus)
@@ -2708,7 +2711,7 @@ window.FEU_IMAGES = {
         }
         // qualité : baisser tôt, au plus deux fois, jamais pendant la contemplation
         if (juge) { if ((AUTO || opt.banc) && brut > 0) juge.mesurer(brut); }
-        else if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 38) {
+        else if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 27) {
           const i = ORDRE_Q.indexOf(cfg.q);
           if (i < ORDRE_Q.length - 1) { baisses++; regler({ qualite: ORDRE_Q[i + 1] }); }
         }

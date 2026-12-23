@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal d’essai · banc de pannes</title>
+<script src="journal.js" data-module="banc" data-version="banc"></script>
+<style>
+html,body{margin:0;height:100%;background:#203040;color:#eee;font:14px system-ui,sans-serif;overflow:hidden}
+#toile{position:fixed;inset:0;width:100%;height:100%}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:6px;padding:8px;justify-content:center}
+button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #fff6;background:#000a;color:#fff}
+#vivant{position:fixed;right:10px;top:10px;width:90px}
+</style>
+</head>
+<body>
+<canvas id="toile"></canvas>
+<div id="vivant">menu vivant <span></span></div>
+<nav>
+<button id="figer">Figer (plus de dessin)</button>
+<button id="redessiner">Figer (redessine la même)</button>
+<button id="partiel">Noir partiel</button>
+<button id="total">Noir total</button>
+<button id="erreur">Erreur</button>
+<button id="contexte">Perdre le contexte</button>
+<button id="mort">Bouton sans effet</button>
+<button id="geler">Geler 40 s</button>
+<button id="rien">Tout va bien</button>
+</nav>
+<script>
+'use strict';
+const c = document.getElementById('toile'), gl = c.getContext('webgl2', { alpha: false });
+let panne = '', t0 = 0, perte = null;
+c.addEventListener('webglcontextlost', (e) => e.preventDefault());
+function rect(x, y, l, h, r, v, b) { gl.scissor(x, y, l, h); gl.clearColor(r, v, b, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+function image(t) {
+  requestAnimationFrame(image);
+  document.querySelector('#vivant span').textContent = Math.floor(t / 100) % 100;
+  if (panne === 'figer') return;
+  if (panne !== 'redessiner') t0 = t / 1000;
+  if (c.width !== innerWidth) { c.width = innerWidth; c.height = innerHeight; }
+  const W = c.width, H = c.height;
+  gl.viewport(0, 0, W, H); gl.enable(gl.SCISSOR_TEST);
+  if (panne === 'total') { rect(0, 0, W, H, 0, 0, 0); return; }
+  rect(0, 0, W, H, 0.15, 0.25, 0.4);
+  for (let i = 0; i < 12; i++) rect(((i / 12 + t0 * 0.07) % 1) * W | 0, (H * (0.5 + 0.35 * Math.sin(t0 + i))) | 0, W / 16 | 0, H / 7 | 0, 0.9, 0.3 + i / 20, 0.2);
+  if (panne === 'partiel') rect(0, 0, W * 0.45 | 0, H, 0, 0, 0);
+}
+requestAnimationFrame(image);
+for (const id of ['figer', 'redessiner', 'partiel', 'total', 'rien']) document.getElementById(id).onclick = (e) => { panne = id === 'rien' ? '' : id; e.target.setAttribute('data-fois', (+e.target.getAttribute('data-fois') || 0) + 1); };
+document.getElementById('erreur').onclick = () => { console.error('essai : erreur provoquée'); setTimeout(() => { throw new Error('essai : exception provoquée'); }, 0); Promise.reject(new Error('essai : promesse rejetée')); };
+document.getElementById('contexte').onclick = () => { perte = perte || gl.getExtension('WEBGL_lose_context'); if (perte) perte.loseContext(); };
+document.getElementById('geler').onclick = () => { setTimeout(() => { const f = performance.now() + 40000; while (performance.now() < f) { /* gel provoqué */ } }, 50); };
+</script>
+</body>
+</html>

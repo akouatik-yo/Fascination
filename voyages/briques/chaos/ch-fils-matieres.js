@@ -76,7 +76,7 @@ void main(){
     const FS_TUBE = `
 in vec3 vC; in vec4 vX; in vec2 vR; out vec4 o; uniform float uTeinte;
 void main(){ float v = abs(vX.x), a = 1. - smoothstep(1. - vX.w, 1. + vX.w, v); v = min(v, 1.);
-  float paroi = pow(v, 6.) + .35 * smoothstep(.62, .72, v) * smoothstep(.84, .74, v), coeur = exp(-pow((v - .12) * 7., 2.)) * .10, l = pow(vX.z, 60.) * exp(-pow((vX.x - vR.x * .55) * 5., 2.));
+  float paroi = pow(abs(v), 6.) + .35 * smoothstep(.62, .72, v) * smoothstep(.84, .74, v), coeur = exp(-pow(abs((v - .12) * 7.), 2.)) * .10, l = pow(vX.z, 60.) * exp(-pow(abs((vX.x - vR.x * .55) * 5.), 2.));
   vec3 g = mix(vec3(.45, .8, .95), vC, uTeinte);
   o = vec4((g * (.05 + .8 * paroi + coeur) + vec3(1., .98, .94) * l * 2.2 + g * exp(-vR.y / 30.) * .9) * a * vX.y, 0.); }`;
 

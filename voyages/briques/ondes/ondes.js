@@ -75,9 +75,9 @@ float fond(vec2 uv, float A){
   if (uScene == 2){ // lagon : île haute au centre, platier, couronne de récif, passe, océan profond
     vec2 c = vec2(.5, A * .5); vec2 d = uv - c; float r = length(d * vec2(1., 1.05)) / min(.5, A * .5);
     float a = atan(d.y, d.x);
-    float ile = 9. * exp(-pow(r / .23, 2.)) * (.7 + .6 * fbm(uv * 5.)) + 2.5 * exp(-pow(r / .3, 2.));
-    float recif = 5.6 * exp(-pow((r - .62 - .03 * sin(a * 5.) - .02 * fbm(uv * 9.)) / .06, 2.));
-    float passe = exp(-pow((a - 2.2) / .12, 2.)) * exp(-pow((r - .62) / .12, 2.));
+    float ile = 9. * exp(-pow(abs(r / .23), 2.)) * (.7 + .6 * fbm(uv * 5.)) + 2.5 * exp(-pow(abs(r / .3), 2.));
+    float recif = 5.6 * exp(-pow(abs((r - .62 - .03 * sin(a * 5.) - .02 * fbm(uv * 9.)) / .06), 2.));
+    float passe = exp(-pow(abs((a - 2.2) / .12), 2.)) * exp(-pow(abs((r - .62) / .12), 2.));
     float b = mix(-6., -46., smoothstep(.62, .95, r)) + ile + recif * (1. - passe) - 4. * passe;
     b = max(b, -46.) + 1.5 * fbm(uv * 12.) - .8;
     return b;

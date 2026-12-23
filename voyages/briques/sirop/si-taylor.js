@@ -69,7 +69,7 @@ void main(){
   float c;
   if (vRay.z > .5){
     vec2 q = p - vSeg.xy; float a = atan(q.y, q.x), d = length(q) / (vRay.x * (1. + .030 * sin(a * 3. + vSeg.x * 40.) + .018 * sin(a * 5. + vSeg.y * 60.)));
-    c = (1. - smoothstep(.90, 1.02, d)) * (.52 + .62 * sqrt(max(0., 1. - d * d)) + .34 * pow(min(d, 1.), 6.));           // une goutte : une petite bille, plus épaisse au cœur
+    c = (1. - smoothstep(.90, 1.02, d)) * (.52 + .62 * sqrt(max(0., 1. - d * d)) + .34 * pow(abs(min(d, 1.)), 6.));           // une goutte : une petite bille, plus épaisse au cœur
   } else {
     vec2 ab = vSeg.zw - vSeg.xy; float L = length(ab); vec2 t = ab / max(L, 1e-6), q = p + bavure(p) * uCharge - vSeg.xy;
     float x = dot(q, t), y = q.x * t.y - q.y * t.x, R = mix(vRay.x, vRay.y, clamp(x / max(L, 1e-6), 0., 1.)), q2 = y * y / (R * R);

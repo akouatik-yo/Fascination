@@ -63,7 +63,7 @@ vec3 sol(vec2 p, float cz){          // cz : inclinaison du rayon qui arrive (un
       float v = (1. - smoothstep(1.06, 1.24, abs(s.y))) * (1. - smoothstep(1.16, 1.36, abs(s.x))), b = smoothstep(.030, .085, abs(s.x)) * smoothstep(.024, .075, abs(s.y - .28));
       c = mix(vec3(.55, .505, .455), vec3(1.0, .945, .83), v * mix(.35, 1., b)) * (.90 + .05 * br(G * 1.7)) * (.985 + .03 * (br(G * 70.) - .5));
       float an = dot(p / max(r, .01), vec2(.60, -.80)), hors = step(RV, r) * exp(-(r - RV) * 9.);
-      c *= 1. - .42 * hors * smoothstep(-.4, 1., an); c += vec3(1., .92, .74) * .55 * smoothstep(.45, 1., an) * exp(-pow((r - RV - .085) / .028, 2.)) * v;       // ombre et caustique du verre
+      c *= 1. - .42 * hors * smoothstep(-.4, 1., an); c += vec3(1., .92, .74) * .55 * smoothstep(.45, 1., an) * exp(-pow(abs((r - RV - .085) / .028), 2.)) * v;       // ombre et caustique du verre
       c *= 1. - .62 * g; c *= 1. - .25 * exp(d * 22.);
     }
     if (uLum != 1) c *= .10 + .90 * smoothstep(.30, .93, cz);
@@ -125,7 +125,7 @@ void main(){
       th *= exp(-t * (sirop ? vec3(.020, .125, .46) * (uLum == 2 ? 1.5 : 1.) : vec3(.105, .040, .070)));
       if (id == 4){
         vec3 m = p - d * (${(Z.encre / 0.92).toFixed(3)}); float rm = length(m.xy);
-        float paroi = .20 * exp(-pow((rm - R2) / .0045, 2.)) + .20 * exp(-pow((rm - R1) / .0045, 2.));      // les parois noyées restent à peine visibles
+        float paroi = .20 * exp(-pow(abs((rm - R2) / .0045), 2.)) + .20 * exp(-pow(abs((rm - R1) / .0045), 2.));      // les parois noyées restent à peine visibles
         col = th * sol(p.xy, sqrt(max(0., 1. - N * N * (1. - d.z * d.z)))) * (1. - paroi) * mix(.62, 1., smoothstep(.255, .40, rm)); fini = true; break;
       }
       vec3 q = refract(d, -n, N); if (dot(n, d) < 0.) q = refract(d, n, N);

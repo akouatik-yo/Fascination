@@ -128,7 +128,7 @@ void main(){
       if (eb > 0. && h11(graine * 17. + float(i) * 3.1) < eb){
         float Lc = bw0 * 9., ta = tt * sqrt(le2) / Lc, ce = floor(ta), fe = fract(ta);
         float hc = h11(graine * 53. + float(i) * 11. + ce * 1.7);
-        if (hc > .64 && tt > .06 && tt < .94){ float q = 1. - pow(2. * fe - 1., 2.); ec = bw0 * (.6 + 2. * (hc - .64)) * pow(max(q, 0.), .6); }
+        if (hc > .64 && tt > .06 && tt < .94){ float q = 1. - pow(abs(2. * fe - 1.), 2.); ec = bw0 * (.6 + 2. * (hc - .64)) * pow(max(q, 0.), .6); }
       }
       float de = di - ec, ui = max(de, 0.) / bwi;
       mIn = min(mIn, de);
@@ -186,13 +186,13 @@ void main(){
     float r = t0.w * (.014 + .024 * h11(graine * 7. + float(i)));
     float q = length(p - c) / r;
     if (q < 1.){ bulle = max(bulle, .5 * sqrt(1. - q * q)); }
-    anneau = max(anneau, .8 * exp(-pow((q - .88) / .14, 2.)));
+    anneau = max(anneau, .8 * exp(-pow(abs((q - .88) / .14), 2.)));
   }
   if (t4.z > 0.){ // la bulle en poire du cobalt (solidaire du verre)
     float a = t4.w; vec2 q = p - t4.xy; q = vec2(cos(a) * q.x + sin(a) * q.y, -sin(a) * q.x + cos(a) * q.y);
     float s0 = t4.z, d = capsule(q, s0, s0 * .45, s0 * 1.5);
     if (d < 0.) { poire = sqrt(clamp(-d / (s0 * .7), 0., 1.)); bulle = max(bulle, poire); }
-    anneau = max(anneau, exp(-pow(d / (s0 * .16), 2.)));
+    anneau = max(anneau, exp(-pow(abs(d / (s0 * .16)), 2.)));
   }
   bulle *= cov;
   float hv = max(h - ep * .78 * bulle, 0.);
@@ -232,24 +232,24 @@ void main(){
     spec = metal * rim * face * (uFond > .5 ? 1.4 : 1.);
     if (nat == 6) {                                                              // or battu froissé
       add = vec3(1., .74, .3) * (uFond > .5 ? .75 : .42 + .25 * uChaud) * (.3 + .9 * fr) + noir * Ls * vec3(1., .7, .3) * exp(-u * 5.) * .3 * uChaud;
-      spec = vec3(1., .9, .6) * pow(fr, 6.) * (pow(face, 2.) + .5 * max(dot(normalize(vec2(fr - .5, .3)), lum), 0.)) * 1.2;
+      spec = vec3(1., .9, .6) * pow(abs(fr), 6.) * (pow(abs(face), 2.) + .5 * max(dot(normalize(vec2(fr - .5, .3)), lum), 0.)) * 1.2;
     }
   } else {
     // petite concentration de lumière au pied du biseau et dans les bulles
-    float caus = exp(-pow((u - .85) / .12, 2.)) * min(pente, 1.2) * .6 * (1. - .7 * step(.001, t3.x));
+    float caus = exp(-pow(abs((u - .85) / .12), 2.)) * min(pente, 1.2) * .6 * (1. - .7 * step(.001, t3.x));
     add += Ls * sqrt(Tr) * caus * (.25 + .4 * noir);
     add += Ls * exp(-sig * hv * .3) * (bulle * bulle * .12 + poire * poire * (.45 + .9 * noir)) * (1. - .5 * anneau);
     // reflet de la lampe sur les biseaux (passe de la lampe)
-    spec += vec3(1., .96, .9) * (pow(face, 24.) * 3. + pow(face, 6.) * .3) * min(pente, 1.5) * step(u, .99) * (uFond > .5 ? 1. : .8);
+    spec += vec3(1., .96, .9) * (pow(face, 24.) * 3. + pow(abs(face), 6.) * .3) * min(pente, 1.5) * step(u, .99) * (uFond > .5 ? 1. : .8);
     // dans le noir, la tranche du verre diffuse la lumière (liseré) et le cœur rayonne un peu
     float coeur2 = smoothstep(0., t0.w * .42, -sd);
-    add += noir * Ls * mix(sqrt(Tr), vec3(1.), .2) * (exp(-u * 6.) * .38 + exp(-pow((u - .5) / .25, 2.)) * .06);
+    add += noir * Ls * mix(sqrt(Tr), vec3(1.), .2) * (exp(-u * 6.) * .38 + exp(-pow(abs((u - .5) / .25), 2.)) * .06);
     add += noir * Ls * Tr * coeur2 * .22;
     if (nat == 10){ // phosphore (matière Noctiluca) : liseré qui luit, voile intérieur, trait blanc, lente respiration
       vec3 c = t5.rgb;
       float pouls = .78 + .22 * sin(uTemps * .4 + graine * 40.);
       float a2 = graine * 9.; vec2 dir = vec2(cos(a2), sin(a2));
-      float trait = exp(-pow(dot(p, vec2(-dir.y, dir.x)) / (t0.w * .035), 2.)) * smoothstep(t0.w * .7, 0., abs(dot(p, dir))) * step(.45, h11(graine * 3.));
+      float trait = exp(-pow(abs(dot(p, vec2(-dir.y, dir.x)) / (t0.w * .035)), 2.)) * smoothstep(t0.w * .7, 0., abs(dot(p, dir))) * step(.45, h11(graine * 3.));
       add += (c * (.012 + 1.4 * exp(-u * 6.) + 1.7 * exp(-u * 22.)) + vec3(.85, 1., 1.) * trait * .8) * pouls;
     }
   }
@@ -373,10 +373,10 @@ void main(){
       vec2 foc = -lum * .34;
       col += Ls * tint * (exp(-dot(p - foc, p - foc) / .02) * 1.6 + exp(-dot(p - foc, p - foc) / .12) * .25);   // la bille concentre la lumière
       col += env * fres + vec3(1., .97, .92) * (spec * 2.2 + pow(max(dot(n, hv), 0.), 12.) * .12) * (uFond > .5 ? 1. : .8);
-      col += vec3(1.) * exp(-pow((rho - .93) / .03, 2.)) * max(dot(p, lum), 0.) * .5;   // fil de lumière sur le bord éclairé
+      col += vec3(1.) * exp(-pow(abs((rho - .93) / .03), 2.)) * max(dot(p, lum), 0.) * .5;   // fil de lumière sur le bord éclairé
     } else {
       col *= mix(1., .55, smoothstep(.75, 1., rho));                          // ménisque
-      col += Ls * tint * exp(-pow((rho - .86) / .06, 2.)) * .25 + vec3(1.) * spec * .35;
+      col += Ls * tint * exp(-pow(abs((rho - .86) / .06), 2.)) * .25 + vec3(1.) * spec * .35;
     }
   } else if (nat == 3){ // perle percée : nacre éclairée de face, trou qui laisse voir le fond
     float trou = t5.w;
@@ -384,7 +384,7 @@ void main(){
     float lam = .35 + .65 * max(dot(n, normalize(vec3(lum * .6, .8))), 0.);
     vec3 irid = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + rho * 1.3 + graine));
     vec3 face = coul * lam * (uFond > .5 ? .95 : .12) * (1. + .08 * irid);
-    vec3 tranche = Ls * coul * pow(1. - z, 2.) * .35;                     // la nacre laisse passer un peu de lumière au bord
+    vec3 tranche = Ls * coul * pow(abs(1. - z), 2.) * .35;                     // la nacre laisse passer un peu de lumière au bord
     col = face + tranche + vec3(1.) * spec * (uFond > .5 ? .6 : .3);
     col *= mix(1., .55, smoothstep(trou, trou + .12, rho) * smoothstep(trou + .25, trou, rho));
   } else if (nat == 4){ // perle de métal : un petit miroir sphérique
@@ -445,7 +445,7 @@ void main(){
   } else if (ty == 1){ // perle minuscule : opaque, éclairée de face, bord lumineux à contre-jour
     float z = sqrt(max(1. - dot(p, p) / .72, 0.));
     Tr = vec3(0.);
-    add = c * (uFond > .5 ? .8 : .2) * (.4 + .6 * z) + noir * Ls * c * pow(1. - z, 2.) * .6;
+    add = c * (uFond > .5 ? .8 : .2) * (.4 + .6 * z) + noir * Ls * c * pow(abs(1. - z), 2.) * .6;
     spec = vec3(1.) * pow(max(dot(vec3(p / .85, z), normalize(vec3(lum * .6, 1.))), 0.), 30.) * (uFond > .5 ? 1.2 : .9);
   } else if (ty == 2){ // paillette : petit miroir incliné, percé ; elle s'allume quand elle fait face à la lampe
     cov *= 1. - .9 * step(length(p), .24);
@@ -517,7 +517,7 @@ void main(){
       bool surBord = true; for (int k = 0; k < 4; k++){ if (k >= uDomNP || k == j) continue; if (dot(x, uDomP[k].xy) - uDomP[k].z > px) surBord = false; }
       if (surBord) dd = min(dd, s); }
   }
-  if (r < 1.){ col *= mix(.55, 1., dedans); col = mix(col, vec3(.93, .78, .45), exp(-pow(dd / (1.1 * px), 2.)) * .8); }
+  if (r < 1.){ col *= mix(.55, 1., dedans); col = mix(col, vec3(.93, .78, .45), exp(-pow(abs(dd / (1.1 * px)), 2.)) * .8); }
   float bague = smoothstep(1. + 2. * px, 1., r) * smoothstep(1. - 1.5 * px, 1., r);
   col = mix(col, vec3(.72, .56, .3), bague * .9);
   o = vec4(srgb(col), 1.);

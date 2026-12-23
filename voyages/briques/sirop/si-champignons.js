@@ -14,7 +14,7 @@ void enc(vec2 s, out vec4 a, out vec4 b){
   float x = q.x * asp.x, on = 0., w = 0.;
   for (int i = 0; i < 9; i++){ float f = 2.6 + 1.55 * float(i) + 1.3 * h21(vec2(float(i), uGraine)); on += sin(6.2832 * (f * x + h21(vec2(uGraine, float(i) + 3.)))) / sqrt(f); w += 1.; }
   float y = q.y - .54 - uAmp * on / w * 3., haut = smoothstep(-.0028, .0028, y);
-  float bande = .5 + .5 * cos(6.2832 * y / .042), fin = pow(bande, 3.), tr = pow(.5 + .5 * cos(6.2832 * y / .126), 6.);
+  float bande = .5 + .5 * cos(6.2832 * y / .042), fin = pow(bande, 3.), tr = pow(abs(.5 + .5 * cos(6.2832 * y / .126)), 6.);
   float h = haut * (.20 + .34 * fin + .62 * exp(-y / .045)), bas = (1. - haut) * (.03 + .26 * pow(bande, 9.)), rose = smoothstep(.05, .34, y);
   a = vec4(.85 * bas, h * (.12 + .75 * rose + .25 * tr), 0., .10 * h * (1. - rose)); b = vec4(h * (1. - .72 * rose), 0., 0., 0.);
   if (uMono > .5){ a = vec4(0., 0., 1.5 * h + .5 * bas, 0.); b = vec4(0.); }

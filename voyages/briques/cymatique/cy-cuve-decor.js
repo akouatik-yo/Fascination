@@ -68,7 +68,7 @@ vec3 ciel(vec3 d, float r){
   vec3 c = uAmb * mix(vec3(.0105,.0085,.0075), vec3(.012,.018,.034), smoothstep(.35,1.,haut));
   float el = acos(clamp(d.y,-1.,1.)), az = atan(d.x, d.z);
   vec3 teinte = mix(uCa, uCb, .5+.5*sin(az+.6));
-  c += teinte*teinte * uAnneau * (.95*pic(el-.60, .020, r) + .25*exp(-pow((el-.72)/(.33+r),2.)));
+  c += teinte*teinte * uAnneau * (.95*pic(el-.60, .020, r) + .25*exp(-pow(abs((el-.72)/(.33+r)),2.)));
   c += mix(uCb,uCa,.5+.5*sin(az+.6)) * uAnneau*.10*pic(el-.16, .03, r);
   float a = acos(clamp(dot(d,uL),-1.,1.));
   c += uEclat*uCle * (26.*pic(max(a-.05,0.), .03, r) * min(1.,.05/(.05+r*.6)) + .10*exp(-a*a*6.));
@@ -125,7 +125,7 @@ vec3 bois(vec2 p, float dist){ return pow(textureLod(uBois, p*.42+.13, clamp(log
 // table vernie : p sur la table, V vers l'œil, ombre 0..1
 vec3 table(vec3 p, vec3 V, float dist, float ombre, float ao){
   vec3 b = bois(p.xz*vec2(1.,1.)*.9, dist) * vec3(.36,.26,.23);
-  float att = 1./(1.+.30*dot(p.xz,p.xz)+.05*pow(dot(p.xz,p.xz),2.));
+  float att = 1./(1.+.30*dot(p.xz,p.xz)+.05*pow(abs(dot(p.xz,p.xz)),2.));
   vec3 lum = uCle*1.9*max(uL.y,0.)*ombre*att + (uCa*uCa+uCb*uCb)*uAnneau*.0014*ao*att + vec3(.02,.022,.03)*uAmb*ao;
   vec3 N = vec3(0.,1.,0.), R = reflect(-V, N);
   float F = fresnel(dot(N,V), .035);

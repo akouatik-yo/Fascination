@@ -152,7 +152,7 @@
   const L = V.n([-.60, .69, .405]), FEN = { y: 2300, x: -1925, z: 1640, dx: 990, dz: 1180 };
   const LUM = `
 const vec3 SOL = vec3(${L.map((x) => x.toFixed(5)).join(',')}); const vec3 DORE = vec3(1., .625, .36);
-float car(float x){ return x * x; }        // pow(x, 2.) n'est pas défini pour x < 0 sur certains GPU
+float car(float x){ return x * x; }        // pow(abs(x), 2.) n'est pas défini pour x < 0 sur certains GPU
 float bande(float x, float a, float s){ return smoothstep(-a - s, -a + s, x) * (1. - smoothstep(a - s, a + s, x)); }
 // la fenêtre à petits bois : q en unités de demi-ouverture
 float carreaux(vec2 q, float s){ vec2 e = vec2(abs(abs(q.x) - .3333), min(abs(q.y), abs(abs(q.y) - .5)));      // trois battants, quatre rangs

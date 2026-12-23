@@ -56,7 +56,7 @@ void main(){
   const FS_SILLON = `#version 300 es
 precision highp float; in vec2 vP; flat in float vL; in vec2 vWQ; flat in vec3 vC; flat in float vK; out vec4 o;
 uniform vec2 uPx;
-float car(float x){ return x * x; }        // pow(x, 2.) n'est pas défini pour x < 0 sur certains GPU
+float car(float x){ return x * x; }        // pow(abs(x), 2.) n'est pas défini pour x < 0 sur certains GPU
 void main(){
   float px = max(uPx.x, uPx.y);
   float d = length(vec2(vP.x - clamp(vP.x, 0., vL), vP.y)), hw = max(.5 * vWQ.x, px * .8);
@@ -215,7 +215,7 @@ vec3 rendu(vec2 mm){
   const FS_RENDU = (corps) => `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o;
 uniform sampler2D uD, uL, uP; uniform vec4 uCadre, uCadreL; uniform vec2 uDemi; uniform float uE, uPapMm, uGainL;
-float car(float x){ return x * x; }        // pow(x, 2.) n'est pas défini pour x < 0 sur certains GPU
+float car(float x){ return x * x; }        // pow(abs(x), 2.) n'est pas défini pour x < 0 sur certains GPU
 vec3 lin3(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 srgb(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

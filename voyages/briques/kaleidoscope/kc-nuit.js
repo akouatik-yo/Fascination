@@ -88,7 +88,7 @@ vec3 cobalt(vec2 uv){
   float s = uPoire.z, dd = poire(q + vec2(0., s * .5), s, s * .42, s * 1.55);
   if (dd < 0.) { float k = clamp(-dd / s, 0., 1.); c = mix(vec3(.18, .34, .72), c * 1.4, smoothstep(0., .55, k));
     c += vec3(1.) * smoothstep(s * .22, 0., length(q - vec2(-s * .35, s * .05))) * .9; }
-  c += vec3(.7, .88, 1.) * exp(-pow(dd / (s * .07), 2.)) * .8;
+  c += vec3(.7, .88, 1.) * exp(-pow(abs(dd / (s * .07)), 2.)) * .8;
   return c;
 }
 vec3 source(int t, vec2 uv, float lod){
@@ -315,7 +315,7 @@ void main(){
   float r = length(d);
   float dedans = clamp(uRayon - r + .5, 0., 1.);
   col *= mix(1., dedans, uCadre);
-  col += vec3(.55, .38, .14) * uCadre * exp(-pow((r - uRayon - 5.) / 4., 2.));
+  col += vec3(.55, .38, .14) * uCadre * exp(-pow(abs((r - uRayon - 5.) / 4.), 2.));
   o = vec4(col * uFondu, 1.);
 }`;
 
@@ -350,8 +350,8 @@ void main(){
   float cs = cos(uAngle), sn = sin(uAngle);
   vec2 q = mat2(cs, -sn, sn, cs) * p;
   float sd = eclat(q);
-  col *= 1. - .6 * exp(-pow(max(eclat(mat2(cs, -sn, sn, cs) * (p + vec2(-.035, .05))), 0.) / .07, 2.)) * step(0., sd) * step(r, 1.);
-  col += vec3(.01, .07, .34) * exp(-pow(max(sd, 0.) / .16, 2.)) * step(0., sd) * step(r, 1.) * .35;
+  col *= 1. - .6 * exp(-pow(abs(max(eclat(mat2(cs, -sn, sn, cs) * (p + vec2(-.035, .05))), 0.) / .07), 2.)) * step(0., sd) * step(r, 1.);
+  col += vec3(.01, .07, .34) * exp(-pow(abs(max(sd, 0.) / .16), 2.)) * step(0., sd) * step(r, 1.) * .35;
   if (sd < px) {
     float bord = smoothstep(.075, 0., -sd);
     float stries = br(q * vec2(5., 19.) + 3.) * .6 + br(q * 37.) * .4;
@@ -371,7 +371,7 @@ void main(){
       v += vec3(.8, .92, 1.) * smoothstep(.035, 0., length(b - vec2(-.07, .02))) * .8;
       v += vec3(.6, .8, 1.) * smoothstep(.01, 0., length(b - vec2(.05, -.1))) * .6;
     }
-    v += vec3(.55, .75, 1.) * exp(-pow(dd / .011, 2.)) * .7;
+    v += vec3(.55, .75, 1.) * exp(-pow(abs(dd / .011), 2.)) * .7;
     v += vec3(.6, .75, 1.) * pow(max(1. - abs(dot(q, vec2(.8, .6)) - .2 - .06 * sin(uTemps * .3)) * 9., 0.), 3.) * .22;
     col = mix(col, v, smoothstep(px, -px, sd));
   }

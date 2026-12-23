@@ -195,7 +195,7 @@ void main(){
     float foule = 1. / (1. + 1.1 * a5.a * 3.);
     col = fond + (l * .72 + coeur * vec3(.95, .62, .52)) * mix(.75, 1.08, foule) + sature(h1 * .20 + h2 * .32) * foule * mix(1., .16, massif) + sature(brume) * mix(1., .35, massif);
     if (grain > 0.) { float g3 = grain * grain; col = mix(col, sature(teinte(memo(ivec2(floor(g))).g)) * .92, grain * .9) + vec3(.70, .55, .45) * g3 * g3 * .75; }
-    col += vec3(.04, .42, .55) * exp(-pow((D - .42) / .17, 2.)) * pas01(.16, .34, D) * .5;
+    col += vec3(.04, .42, .55) * exp(-pow(abs((D - .42) / .17), 2.)) * pas01(.16, .34, D) * .5;
   }
   if (pres > 0.) {
     ivec2 c = ivec2(floor(g)); vec2 f = g - vec2(c); ivec2 k0 = ivec2(f.x > .5 ? 0 : -1, f.y > .5 ? 0 : -1);
@@ -229,7 +229,7 @@ void main(){
     if (poids > 1e-4) {
       teint /= poids;
       float e = F - .27, aa = max(.7 * length(G) / uZoom, .004);
-      float corps = pas01(-aa - .012, aa + .012, e), bord = exp(-pow((e - .045) / (.045 + aa), 2.));
+      float corps = pas01(-aa - .012, aa + .012, e), bord = exp(-pow(abs((e - .045) / (.045 + aa)), 2.));
       vec3 n = normalize(vec3(-G * .5, 1.));
       float jour = max(dot(n, vec3(-.55, -.65, .52)), 0.), contre = max(dot(n, vec3(.55, .65, .52)), 0.);
       float onde = nf(g * .23 + vec2(uT * .035, -uT * .022), .23).r;
@@ -272,7 +272,7 @@ void main(){
     if (m0.r > 1.) {
       vec2 d = f - .5; float r = length(d), ray = .30 - .04 * min(m0.r - 2., 4.);
       vec3 b = braise(m0.r);
-      pr += b * (exp(-pow((r - ray) / .06, 2.)) * (.55 + .5 * pas01(.3, -.3, d.x + d.y)) + exp(-r * r / .05) * .16);
+      pr += b * (exp(-pow(abs((r - ray) / .06), 2.)) * (.55 + .5 * pas01(.3, -.3, d.x + d.y)) + exp(-r * r / .05) * .16);
     }
     /* de très près, un semis discret marque les coins des cases */
     if (uZoom > 13.) {
@@ -335,7 +335,7 @@ void main(){
       vec3 serti = verreDe(v.x) * (.30 + .75 * fbm(g * .23 + v.x * 20.)) * (.75 + .5 * bruit(g * .9)) * plombs + vec3(.02, .015, .025);
       col = mix(col, serti + h3 * .12, massif);
     }
-    col += vec3(1., .66, .25) * exp(-pow((a1.a - .42) / .16, 2.)) * pas01(.16, .34, a1.a) * .22;
+    col += vec3(1., .66, .25) * exp(-pow(abs((a1.a - .42) / .16), 2.)) * pas01(.16, .34, a1.a) * .22;
   }
   if (pres > 0.) {
     ivec2 c = ivec2(floor(g)); vec2 f = g - vec2(c) - .5;
@@ -362,7 +362,7 @@ void main(){
     float veine = fbm(vec2(f.x * 2. + f.y * .7, f.y * 5.5) * (1. + r3) + r * 20.);
     float bulles = 0.;
     for (int k = 0; k < 2; k++) { vec2 b = h22(vec2(c) + float(k) * 7.3) - .5; vec2 q = f - b * .62; float ray = .012 + .02 * h21(vec2(c) + float(k));
-      bulles += (exp(-pow((length(q) - ray) / .008, 2.)) * .5 + exp(-dot(q - vec2(-ray, -ray) * .4, q - vec2(-ray, -ray) * .4) / .00006)) * step(.45, h21(vec2(c) + 2. + float(k))); }
+      bulles += (exp(-pow(abs((length(q) - ray) / .008), 2.)) * .5 + exp(-dot(q - vec2(-ray, -ray) * .4, q - vec2(-ray, -ray) * .4) / .00006)) * step(.45, h21(vec2(c) + 2. + float(k))); }
     vec3 sombre = mix(vec3(.030, .050, .092), vec3(.066, .034, .086), r.x) * (.45 + 1.1 * veine) + vec3(.020) * r3 + vec3(.012, .022, .030) * fbm(g * .16);
     vec3 v = sombre + vec3(.30, .34, .46) * spec * .28 + vec3(.05, .05, .08) * spec2;
     v += (h1 * .30 + h2 * .26) * (.6 + .8 * veine);
@@ -419,7 +419,7 @@ vec3 papier(vec2 p){
   vec4 a = np(vec2(p.x * .012, p.y * .10)), b = np(vec2(p.x * .11, p.y * .013) + 5.), t = np(p * .0034 + 11.);
   float fib = a.r * .5 + b.g * .5;
   vec3 c = vec3(.952, .918, .842) - vec3(.045, .058, .085) * t.r * t.r * 1.3 - vec3(.07, .07, .08) * (fib - .5);
-  c -= vec3(.012, .013, .016) * (.5 + .5 * sin(p.y * 1.05 + a.g)) + vec3(.014) * exp(-pow((fract(p.x / 74.) - .5) * 30., 2.));   /* vergeures et pontuseaux */
+  c -= vec3(.012, .013, .016) * (.5 + .5 * sin(p.y * 1.05 + a.g)) + vec3(.014) * exp(-pow(abs((fract(p.x / 74.) - .5) * 30.), 2.));   /* vergeures et pontuseaux */
   float brin = a.b * b.a; c -= vec3(.05, .06, .07) * pas01(.72, .95, b.b) * (.3 + a.r) * .6;
   c += (h21(floor(p)) - .5) * .032;
   return c;
@@ -486,11 +486,11 @@ void main(){
       vec2 L = vec2(-.62, -.78);
       float bombe = dot(G, L) * exp(-max(-e, 0.) * 5.5) * (1. - a);
       pr += bombe * .040;                                                             /* le papier refoulé prend la lumière d'un côté, l'ombre de l'autre */
-      float bourrelet = exp(-pow((e - .10) / .10, 2.));                                  /* l'encre, chassée par la presse, s'épaissit au bord */
+      float bourrelet = exp(-pow(abs((e - .10) / .10), 2.));                                  /* l'encre, chassée par la presse, s'épaissit au bord */
       float manque = pas01(.80, .97, fin.b * .55 + grain * .5) * (1. - bourrelet);        /* le grain du papier qui perce */
       vec3 en = teint * (.86 + .42 * (gn.r - .5)) * (1. - .22 * bourrelet) + vec3(.10, .10, .13) * max(0., dot(G, L)) * .10 * bourrelet;
       vec2 fb = abs(f - floor(f + .5));                                                   /* une taille fine sépare les cases : on les compte même en aplat */
-      float joint = max(exp(-pow(fb.x / max(.030, pp * .6), 2.)), exp(-pow(fb.y / max(.030, pp * .6), 2.))) * pas01(7., 12., uZoom);
+      float joint = max(exp(-pow(abs(fb.x / max(.030, pp * .6)), 2.)), exp(-pow(abs(fb.y / max(.030, pp * .6)), 2.))) * pas01(7., 12., uZoom);
       en += (pap * .34 - en * .2) * joint * pas01(.12, .5, e) * .55;
       pr = mix(pr, en + pap * (.02 + .30 * manque), a * .985);
     }
@@ -598,7 +598,7 @@ void main(){
       brin += te * te * (h1 * .10);
       if (vif < .5) brin *= .74;                                                          /* l'argent qui s'en va : plus plat, plus mat */
       pr = mix(pr, brin, couv * (vif > .5 ? s : .92));
-      float eclat = step(.86, r) * exp(-(t * t * 3. + pow((le - .42) * 9., 2.))) * (.5 + .5 * sin(uT * 1.3 + r * 200.));
+      float eclat = step(.86, r) * exp(-(t * t * 3. + pow(abs((le - .42) * 9.), 2.))) * (.5 + .5 * sin(uT * 1.3 + r * 200.));
       pr += vec3(1., .95, .82) * eclat * .8 * vif * couv;
     }
     /* le cordonnet : un fil retors plus gros, cousu sur le contour des formes vivantes. Seules les quatre cases du coin comptent */
@@ -614,7 +614,7 @@ void main(){
         float ep = .098, vie = A ? presence(m0) : B ? presence(mb) : C ? presence(mc) : presence(md);
         vec3 te = metal(A ? m0.g : B ? mb.g : C ? mc.g : md.g); te = mix(te, vec3(1., .74, .30), .45);
         vec2 v = vec2(-le.y, le.x); float t = clamp(dot(dir, v) * d / ep, -1., 1.);
-        if (!A) pr *= 1. - .5 * exp(-pow(max(0., d - ep) / .07, 2.)) * vie;
+        if (!A) pr *= 1. - .5 * exp(-pow(abs(max(0., d - ep) / .07), 2.)) * vie;
         float couv = pas01(ep + pp * .8, ep - pp * .8, d) * vie;
         if (couv > 0.) pr = mix(pr, fil(t, dot(g, le) * 5. , le, 0., te, lum, 1.) * 1.2, couv);
       }
@@ -655,7 +655,7 @@ vec3 lame(vec2 px){
     float a = h21(i + 4.); if (a < .62) continue;
     vec2 r = h22(i + float(k) * 13.);
     float ray = .05 + .15 * r.x * r.x, d = length(q - i - .25 - r * .5) / ray;
-    c += mix(vec3(.05, .16, .15), vec3(.12, .08, .20), r.y) * (exp(-pow((d - 1.) * 5., 2.)) * .55 + exp(-pow((d - .62) * 6., 2.)) * .20 + pas01(1.05, .8, d) * .16);
+    c += mix(vec3(.05, .16, .15), vec3(.12, .08, .20), r.y) * (exp(-pow(abs((d - 1.) * 5.), 2.)) * .55 + exp(-pow(abs((d - .62) * 6.), 2.)) * .20 + pas01(1.05, .8, d) * .16);
   }
   return c;
 }
@@ -708,12 +708,12 @@ void main(){
     if (poids > 1e-4) {
       teint /= poids; teint = mix(teint, teinte(10. + 26. * tr.g), pas01(.38, .62, tr.r) * .95 * dense);   /* la coloration prend inégalement dans la masse */
       float e = F - .33, aa = max(.9 * length(G) / uZoom, .02), dans = pas01(-aa, aa, e);
-      float ourlet = exp(-pow((e - .035) / (.050 + aa * .6), 2.));                     /* membrane extérieure */
-      float cloison = exp(-pow((d2 - d1) / max(.055, 1.5 / uZoom), 2.));                  /* membrane entre deux voisines */
+      float ourlet = exp(-pow(abs((e - .035) / (.050 + aa * .6)), 2.));                     /* membrane extérieure */
+      float cloison = exp(-pow(abs((d2 - d1) / max(.055, 1.5 / uZoom)), 2.));                  /* membrane entre deux voisines */
       /* le squelette : des fibres qui rayonnent autour du noyau */
       float an = atan(site.y, site.x), rr = length(site);
       float fib = uZoom < 8. ? .8 : np(vec2(an * 1.9099 + a1 * 8., rr * .9 + a1 * 5. - uT * .02)).r, fib2 = mix(.8, nd.r, pas01(8., 11., uZoom)); fib = mix(.8, fib, pas01(8., 11., uZoom));
-      float trame = pow(1. - abs(2. * fib - 1.), 4.) * pas01(.08, .22, rr) + .55 * pow(1. - abs(2. * fib2 - 1.), 6.);
+      float trame = pow(abs(1. - abs(2. * fib - 1.)), 4.) * pas01(.08, .22, rr) + .55 * pow(abs(1. - abs(2. * fib2 - 1.)), 6.);
       float relief = dot(G, normalize(vec2(.6, .8)));                                      /* contraste interférentiel : éclairé d'un côté, ombré de l'autre */
       float serre = pas01(.45, .9, a2.a), nap = uQ == 0 ? .5 : nf(g * .13 + 3., .13).r;       /* un tissu serré : plus sombre, par plages */
       vec3 v = pr * mix(.7, .25, serre) + teint * (1. + .8 * dense) * (.085 + .17 * nm.r + .06 * pas01(0., .6, e));
@@ -723,7 +723,7 @@ void main(){
       v *= (1. + clamp(relief * .22, -.45, .6)) * mix(1., .28 + .85 * nap, serre);
       pr = mix(pr, v, dans);
       pr += mix(teint * mix(vec3(1.), teint, dense * .8), vec3(.30, 1., .95), .45 * (1. - dense)) * (1. + .25 * dense) * ourlet * (.84 - .18 * dense + clamp(relief * .16, -.3, .4));
-      pr += vec3(.18, .40, .85) * exp(-pow((e + .13) / .07, 2.)) * .10 * (1. - dans);
+      pr += vec3(.18, .40, .85) * exp(-pow(abs((e + .13) / .07), 2.)) * .10 * (1. - dans);
     }
     /* le noyau : un par cellule, on les compte à l'œil */
     float s0 = m0.r == 1. ? presence(m0) : 0.;
@@ -734,7 +734,7 @@ void main(){
       float ray = (.178 + .03 * a1) * s0, l = length(d) / ray, na = 1.3 / (uZoom * ray), z = sqrt(max(0., 1. - l * l));
       float chro = np(d * 5.5 + al * 9.).r, co = pas01(1. + na, 1. - na, l);
       vec3 bleu = mix(vec3(.13, .27, 1.), vec3(.45, .70, 1.), jeune * .5);
-      vec3 no = bleu * (1. + .5 * dense) * (.40 + .62 * z + .75 * (chro - .42)) * (1. + .5 * jeune) + bleu * exp(-pow((l - .93) / .12, 2.)) * .38;
+      vec3 no = bleu * (1. + .5 * dense) * (.40 + .62 * z + .75 * (chro - .42)) * (1. + .5 * jeune) + bleu * exp(-pow(abs((l - .93) / .12), 2.)) * .38;
       no += vec3(.42, .50, .62) * pas01(.62, .95, chro) * .5;
       vec2 nu = d / ray - (al - .5) * .8; no *= 1. - .62 * exp(-dot(nu, nu) / .05);
       no += vec3(1., .30, .62) * exp(-dot(nu, nu) / .022) * .45;
@@ -746,7 +746,7 @@ void main(){
       float k = m0.r - 2., r = length(site), an = atan(site.y, site.x);
       float ray = (.25 - .045 * min(k, 3.)) * (1. + .20 * sin(an * 5. + al.x * 9. + uT * .4) * al.y), l = r / ray, na = 1.2 / (uZoom * ray);
       vec3 b = fletri(m0.r);
-      pr += b * (pas01(1. + na, 1. - na, l) * (.16 + .30 * nd.g) + exp(-pow((l - .95) / (.13 + na * .3), 2.)) * .62);
+      pr += b * (pas01(1. + na, 1. - na, l) * (.16 + .30 * nd.g) + exp(-pow(abs((l - .95) / (.13 + na * .3)), 2.)) * .62);
       for (int q = 0; q < 3; q++) { float w = al.x * 6.3 + float(q) * 2.1 + al.y; vec2 dq = site - vec2(cos(w), sin(w)) * ray * .45; pr += mix(b, vec3(.45, .45, 1.), .6) * exp(-dot(dq, dq) / .0034) * .55; }
     }
     col = mix(col, pr, pres);
@@ -776,7 +776,7 @@ float K[9];
 vec2 seg(vec2 p, vec2 b){ return p - b * clamp(dot(p, b) / dot(b, b), 0., 1.); }
 /* la pièce autour de l'établi : une verrière en haut à gauche, une lampe chaude au loin, le noir du dessous */
 vec3 piece(vec3 r){
-  float v = pas01(.60, .84, dot(r, normalize(vec3(-.50, -.72, .48)))) * (1. - .45 * exp(-pow((r.x - r.y * .7 - .04) / .05, 2.)));
+  float v = pas01(.60, .84, dot(r, normalize(vec3(-.50, -.72, .48)))) * (1. - .45 * exp(-pow(abs((r.x - r.y * .7 - .04) / .05), 2.)));
   vec3 c = mix(vec3(.012, .012, .016), vec3(.20, .22, .26), pas01(-.1, 1., r.z)) + vec3(.10, .12, .15) * pas01(.2, -.8, r.y);
   c += vec3(1., .98, .96) * v * 1.45;
   c += vec3(1., .56, .24) * pas01(.72, .98, dot(r, normalize(vec3(.70, .52, .42)))) * .55;
@@ -809,7 +809,7 @@ void main(){
     vec2 db = abs(fb - .5 - (h - .5) * .12) - demi; float dd = max(db.x, db.y), toit = pas01(pp, -pp, dd);
     if (toit > 0.) {
     float haut = h21(i + 5.);
-    float arete = exp(-pow(dd / (pp * .9), 2.)) * step(fb.x + fb.y, .98);
+    float arete = exp(-pow(abs(dd / (pp * .9)), 2.)) * step(fb.x + fb.y, .98);
     vec3 im = (vec3(.050, .078, .098) * (.35 + haut) + vec3(.20, .27, .31) * arete * .6) * toit;
     vec2 fe = (fb * 5.), fi = floor(fe); float fen = step(.60, h21(fi + i * 7.)) * step(.55, h21(i + 21.)) * exp(-dot(fe - fi - .5, fe - fi - .5) * 9.) * pas01(.0, -.06, dd);
     im += mix(vec3(1., .62, .24), vec3(.72, .86, 1.), step(.82, h.y)) * fen * 1.7 * (.62 + .38 * sin(uT * (.5 + haut) + haut * 50. + fi.x * 3. + fi.y * 7.));
@@ -857,7 +857,7 @@ void main(){
     float demi = mix(.37, .245, pas01(4., 11., uZoom));    /* de loin, la piste garde une épaisseur visible */
     float piste = pas01(demi + pp * .8, demi - pp * .8, d);
     /* ombre de contact et filet de lumière au pied de la piste */
-    pr *= 1. - .60 * exp(-pow(max(0., d - demi) / .10, 2.)) * (1. - piste);
+    pr *= 1. - .60 * exp(-pow(abs(max(0., d - demi) / .10), 2.)) * (1. - piste);
     vec4 br = nf(vec2(g.x + g.y, (g.x - g.y) * 7.) * .7, 4.);
     if (piste > 0.) {
       vec2 n = u / demi; float nl = dot(n, n);
@@ -880,7 +880,7 @@ void main(){
       float rs = .335, ls = length(q) / rs, gs = pas01(1. + pp / rs, 1. - pp / rs, ls) * pas01(5., 9., uZoom) * (1. - piste);
       vec3 Ns = normalize(vec3(q / rs * (.4 + .6 * ls), sqrt(max(0., 1. - ls * ls * .9)) + .12));
       vec3 Rs = vec3(2. * Ns.z * Ns.xy, 2. * Ns.z * Ns.z - 1.);
-      pr *= 1. - .5 * exp(-pow(max(0., ls - 1.) / .3, 2.)) * pas01(5., 9., uZoom) * (1. - piste);
+      pr *= 1. - .5 * exp(-pow(abs(max(0., ls - 1.) / .3), 2.)) * pas01(5., 9., uZoom) * (1. - piste);
       pr = mix(pr, vec3(.78, .80, .82) * (piece(Rs) * .95 + .03) + vec3(.75, .85, .9) * (h1 * .9 + h2 * .4), gs);
     }
     /* de loin, chaque case de cuivre est un réverbère */

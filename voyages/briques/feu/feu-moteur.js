@@ -934,7 +934,7 @@
         }
         // qualité : baisser tôt, au plus deux fois, jamais pendant la contemplation
         if (juge) { if ((AUTO || opt.banc) && brut > 0) juge.mesurer(brut); }
-        else if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 38) {
+        else if (AUTO && ++nImg === 90 && tScene < 15 && baisses < 2 && ips < 27) {
           const i = ORDRE_Q.indexOf(cfg.q);
           if (i < ORDRE_Q.length - 1) { baisses++; regler({ qualite: ORDRE_Q[i + 1] }); }
         }

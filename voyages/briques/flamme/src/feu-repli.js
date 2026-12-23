@@ -30,8 +30,8 @@ vec2 flamme(vec2 q, float w0, float s, float inten){
   float top = 1. - smoothstep(.52 * inten + .1, 1.38 * inten + .2, h + (tn - .5) * .6);
   float f = body * top * smoothstep(-.06, .07, h);
   float tg = fb(vec2(q.x * 7.5 + s, h * 5.2 - t * 3.4));
-  f += smoothstep(.6, .86, tg) * exp(-pow(d / max(w * 1.18, .02), 2.)) * smoothstep(0., .22, h) * (1. - smoothstep(.45, 1.05, h)) * .5;
-  float core = exp(-pow(q.x / max(w * .42, .02), 2.)) * exp(-pow(max(h, 0.) / .42, 1.6)) * smoothstep(-.03, .05, h);
+  f += smoothstep(.6, .86, tg) * exp(-pow(abs(d / max(w * 1.18, .02)), 2.)) * smoothstep(0., .22, h) * (1. - smoothstep(.45, 1.05, h)) * .5;
+  float core = exp(-pow(abs(q.x / max(w * .42, .02)), 2.)) * exp(-pow(max(h, 0.) / .42, 1.6)) * smoothstep(-.03, .05, h);
   return vec2(f, core);
 }
 vec3 rampe(float f, float core){
@@ -45,12 +45,12 @@ void main(){
   float br = .9 + .09 * sin(uT * .62) + .05 * sin(uT * 1.71 + 1.3);
   float inten = (.35 + .7 * uInt) * br * (1. + uSurge * .35) * uDim;
   vec2 fc = vec2(0.); vec3 bg = vec3(.016, .012, .018);
-  float gust = uGust * exp(-pow((p.x - uGustX) * 1.5, 2.));
+  float gust = uGust * exp(-pow(abs((p.x - uGustX) * 1.5), 2.));
   if (uMode < .5){
     vec2 q = p - vec2(0., -.46); q.x -= gust * .25 * max(q.y, 0.);
     fc = flamme(q, .335, 0., inten);
     bg = mix(bg, vec3(.075, .048, .038), uv.y);
-    float bed = exp(-pow(q.x / .55, 2.)) * exp(-pow((q.y + .02) / .05, 2.));
+    float bed = exp(-pow(abs(q.x / .55), 2.)) * exp(-pow(abs((q.y + .02) / .05), 2.));
     fc.x += bed * (.55 + .3 * vn(vec2(p.x * 9., uT * .7)));
   } else if (uMode < 1.5){
     // sept cases, deux rangs décalés d'une demi-case ; chaque flamme reste dans sa case (bords fondus)

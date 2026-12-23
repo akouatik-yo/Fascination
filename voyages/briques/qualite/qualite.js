@@ -61,7 +61,10 @@
       S.depuisChange = 0; S.memorise = false; S.durees.length = 0; S.rapides = 0;
       S.journal.push({ t: +S.t.toFixed(1), niveau: niveaux[S.index], echelle: +S.echelle.toFixed(2), raison });
       if (S.journal.length > 60) S.journal.shift();
-      if (o.surChange) try { o.surChange(niveaux[S.index], { index: S.index, echelle: S.echelle, raison, mode: S.mode }); } catch (e) { console.warn(e); }
+      const dire = () => { if (o.surChange) try { o.surChange(niveaux[S.index], { index: S.index, echelle: S.echelle, raison, mode: S.mode }); } catch (e) { console.warn(e); } };
+      /* Jugé pendant une image, après le dessin : changer alors la taille d'un canevas l'efface, et l'écran montre un éclair noir.
+         On prévient donc entre deux images ; le module redessine avant le prochain affichage. */
+      if (raison === 'lent' || raison === 'rapide') setTimeout(dire, 0); else dire();
     }
     function quantile(a, q) { return a[Math.min(a.length - 1, Math.floor(a.length * q))]; }
     function juger() {

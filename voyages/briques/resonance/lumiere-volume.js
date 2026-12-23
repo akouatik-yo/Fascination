@@ -344,7 +344,7 @@ vec3 etoiles(vec2 p, float u){
   float h = alea(ci);
   if (h < .86) return vec3(0.);
   vec2 off = (vec2(alea(ci + 3.1), alea(ci + 7.7)) - .5) * .6;
-  float m = pow((h - .86) / .14, 4.) * 1.6;
+  float m = pow(abs((h - .86) / .14), 4.) * 1.6;
   float tw = .6 + .4 * sin(uT * (1. + h * 3.) + h * 60.);
   return mix(vec3(.75, .85, 1.), vec3(1., .9, .76), alea(ci + 1.3)) * exp(-dot(f - off, f - off) * 110.) * m * tw * .35 * smoothstep(0., .05, u);
 }

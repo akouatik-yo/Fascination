@@ -42,7 +42,7 @@ float fbm(vec2 u, float n, float s){ float v = 0., a = .5, t = 0.; for (int k = 
 vec4 voro(vec2 u, float n, float s){ vec2 p = u * n, i = floor(p), f = fract(p); float d1 = 9., d2 = 9.; vec2 id = vec2(0.), v1 = vec2(0.);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 c = vec2(x, y), q = mod(i + c, n), r = c + .12 + .76 * h22(q + s) - f; float d = dot(r, r); if (d < d1){ d2 = d1; d1 = d; id = q; v1 = r; } else if (d < d2) d2 = d; }
   return vec4(sqrt(d1), sqrt(d2), h12(id + s * 1.7), 0.); }
-float cime(vec2 u, out float id){ vec4 v = voro(u, 24., 3.); id = v.z; float r = .62 + .3 * v.z; float d = sqrt(max(0., 1. - pow(v.x / r, 2.))); float fin = fbm(u, 48., 5.) - .5; return d * (.62 + .45 * v.z) + fin * .28 * d; }
+float cime(vec2 u, out float id){ vec4 v = voro(u, 24., 3.); id = v.z; float r = .62 + .3 * v.z; float d = sqrt(max(0., 1. - pow(abs(v.x / r), 2.))); float fin = fbm(u, 48., 5.) - .5; return d * (.62 + .45 * v.z) + fin * .28 * d; }
 void main(){
   if (uQuoi == 0){ vec4 v = voro(vUv + (vec2(fbm(vUv, 8., 2.), fbm(vUv, 8., 9.)) - .5) * .05, 16., 11.); float e = v.y - v.x;
     o = vec4(rampe(.18, .82, fbm(vUv, 5., 1.)), sat(e * 1.1), v.z, rampe(.15, .85, fbm(vUv, 13., 31.))); }
@@ -67,7 +67,7 @@ const float RT = 6360e3, RA = 6460e3;
 const vec3 bR = vec3(5.802e-6, 13.558e-6, 33.1e-6), bO = vec3(.65e-6, 1.881e-6, .085e-6);
 vec2 sph(vec3 p, vec3 d, float r){ float b = dot(p, d), c = dot(p, p) - r * r, h = b * b - c; if (h < 0.) return vec2(-1.); h = sqrt(h); return vec2(-b - h, -b + h); }
 vec3 dens(float h){ return vec3(exp(-h / 8000.), exp(-h / 1200.) * 1.4, max(0., 1. - abs(h - 25000.) / 15000.)); }
-vec3 od(vec3 p, vec3 L){ float d = sph(p, L, RA).y; vec3 s = vec3(0.); float pr = 0.; for (int i = 0; i < 9; i++){ float t1 = d * pow((float(i) + 1.) / 9., 2.), t = .5 * (pr + t1); s += dens(length(p + L * t) - RT) * (t1 - pr); pr = t1; } return s; }
+vec3 od(vec3 p, vec3 L){ float d = sph(p, L, RA).y; vec3 s = vec3(0.); float pr = 0.; for (int i = 0; i < 9; i++){ float t1 = d * pow(abs((float(i) + 1.) / 9.), 2.), t = .5 * (pr + t1); s += dens(length(p + L * t) - RT) * (t1 - pr); pr = t1; } return s; }
 vec3 att(vec3 s){ return exp(-(bR * s.x + 4.4e-6 * s.y + bO * s.z)); }
 float omb(vec3 p, vec3 L){ float b = dot(p, L); if (b > 0.) return 1.; float d = sqrt(max(0., dot(p, p) - b * b)); return smoothstep(RT - 6000., RT + 9000., d); }
 vec3 soleilEn(vec3 p, vec3 L){ return att(od(p, L)) * omb(p, L); }
@@ -103,7 +103,7 @@ float nuage(vec3 p, bool fin){ float y, d = forme(p, y); if (d <= .004) return 0
 void main(){ vec3 d = visee(); vec3 L = uSoleil, c = vec3(0.); float A = 0.;
   if (d.y > .010 && uVoile > 0.){ float t = 9000. / (d.y + .02); vec2 p = d.xz * t; vec2 w = vec2(B3(vec3(p / 90000., .2)).a, B3(vec3(p / 90000., .7)).a) - .5; p = mat2(.86, -.5, .5, .86) * p + w * 26000.;
     float n = B3(vec3(p.x / 15000., p.y / 70000., .5)).a * .5 + B3(vec3(p.x / 5200., p.y / 32000., .1)).a * .32 + B3(vec3(p.x / 1700., p.y / 13000., .3)).a * .18; float k = rampe(.50, .78, n + .25 * w.x) * uVoile * exp(-.02 / d.y) * .5;
-    vec3 S = soleilEn(vec3(0., RT + 9000., 0.) + vec3(d.x, 0., d.z) * t, L) * 21.; float mu = dot(d, L); vec3 cv = S * (.05 + .22 * pow(sat(mu), 8.)) + uNuit * vec3(.62, .78, 1.) * (.008 + .03 * pow(sat(dot(d, uLune)), 12.)); c = cv * k; A = k; }
+    vec3 S = soleilEn(vec3(0., RT + 9000., 0.) + vec3(d.x, 0., d.z) * t, L) * 21.; float mu = dot(d, L); vec3 cv = S * (.05 + .22 * pow(abs(sat(mu)), 8.)) + uNuit * vec3(.62, .78, 1.) * (.008 + .03 * pow(sat(dot(d, uLune)), 12.)); c = cv * k; A = k; }
   if (d.y > .004){ float t0 = C0 / d.y, t1 = min(C1 / d.y, t0 + 11000.); vec3 p0 = vec3(0., RT + 1500., 0.);
     if (t0 < 60000.){ float dt = (t1 - t0) / 64., t = t0 + dt * .8 * ign(gl_FragCoord.xy), T = 1.; vec3 s = vec3(0.); bool jour = uNuit < .5; vec3 LL = jour ? L : uLune, SC = soleilEn(p0, L) * 21. * (1. - uNuit) + uNuit * vec3(.62, .78, 1.) * .40;
       float mu = dot(d, LL), ph = mix(.0796 * (1. - .64) / pow(1.64 - 1.6 * mu, 1.5), .0796 * (1. - .09) / pow(1.09 + .6 * mu, 1.5), .45) + .02; ph = ph / (1. + ph * mix(1.2, 2.2, uNuit)); float pas = dt * 1.6; bool dedans = false;

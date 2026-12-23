@@ -195,7 +195,7 @@ void main(){
     brin = mix(1., brin, nette);
     vec3 H2 = normalize(L + V), Hb = normalize(normalize(vec3(.8,.3,.5)) + V);
     float th = dot(T, H2), tl = dot(T, L);
-    float ani = pow(max(0., 1. - th*th), 22.), ani2 = pow(max(0., 1. - pow(dot(T, Hb),2.)), 14.);
+    float ani = pow(max(0., 1. - th*th), 22.), ani2 = pow(max(0., 1. - pow(abs(dot(T, Hb)),2.)), 14.);
     float dif = max(dot(n, L), 0.);
     vec3 soie = mix(vec3(.002,.004,.028), vec3(.022,.002,.030), smoothstep(-.6,.7, sin(q.x*3. + q.y*4.)));
     vec3 orA = mix(vec3(.80,.47,.13), vec3(.95,.74,.38), smoothstep(.7, 1.1, vf));

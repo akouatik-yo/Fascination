@@ -449,7 +449,7 @@ void main(){
  vec3 n=vNormalW;
  vec3 c=mix(vCA,vCB,fiber);
  vec3 color=(c*vLA+vLB)*(.80+.27*vFiber.z+.15*fiber);
- color+=vec3(.075,.049,.023)*pow(f,4.)*max(n.y+.14,.0);
+ color+=vec3(.075,.049,.023)*pow(abs(f),4.)*max(n.y+.14,.0);
  float sparkle=vSheen.x*(.32+.68*fiber)*(.18+.82*f)*max(0.,n.y+.33);
  color+=vec3(.22,.179,.122)*sparkle*(1.-.45*uNight);
  color+=vec3(.18,.16,.11)*vSheen.y*f*(.35+.65*max(n.y,0.));
@@ -485,7 +485,7 @@ uniform float uAge,uGlow,uNight;
 void main(){
  vec2 p=(vUv*2.-1.);
  float r=length(p);
- float line=exp(-pow((r-(.17+uAge*.60))/.065,2.));
+ float line=exp(-pow(abs((r-(.17+uAge*.60))/.065),2.));
  float dot=exp(-r*r*54.)*.42;
  vec3 c=mix(vec3(.33,.20,.062),vec3(.90,.70,.34),uNight);
  gl_FragColor=vec4(c,(line*.64+dot)*uGlow);

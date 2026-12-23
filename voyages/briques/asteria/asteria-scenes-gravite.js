@@ -150,7 +150,7 @@ let SceneTrouNoir = class {
           col += texture2D(uPano, tuv).rgb * uPanoOn * 0.12;
 
           // Faint tilted galactic band for subtle lensing warp readability
-          float band = exp(-pow(abs(dot(d, normalize(vec3(0.28, 0.88, -0.38)))) * 4.5, 2.0));
+          float band = exp(-pow(abs(abs(dot(d, normalize(vec3(0.28, 0.88, -0.38)))) * 4.5), 2.0));
           float dustWave = sin(d.x * 7.0 + d.z * 5.0) * 0.5 + 0.5;
           col += vec3(0.032, 0.044, 0.072) * band * (0.55 + 0.45 * dustWave);
 
@@ -227,7 +227,7 @@ let SceneTrouNoir = class {
           col += corpsNoir(2600.0 * gFactor) * outerFade * innerFade * .2;
 
           // Liseré au maximum d'émission (vers 4,1 RS), là où le gaz est le plus chaud
-          float iscoGlow = exp(-pow(abs(r - 4.1) * 1.6, 2.0)) * 0.45 * boost;
+          float iscoGlow = exp(-pow(abs(abs(r - 4.1) * 1.6), 2.0)) * 0.45 * boost;
           col += corpsNoir(tObs * 1.15) * iscoGlow;
 
           float alpha = clamp(density * 1.45, 0.0, 0.96);
@@ -305,7 +305,7 @@ let SceneTrouNoir = class {
 
             // Subtle volumetric hot corona glow hugging the photon sphere (r ~ 1.5 RS)
             if (r < 4.5 && r > 1.05) {
-              float corona = exp(-pow(abs(r - 1.52) * 3.8, 2.0)) * 0.011 * dt;
+              float corona = exp(-pow(abs(abs(r - 1.52) * 3.8), 2.0)) * 0.011 * dt;
               accumLight += vec3(1.0, 0.74, 0.44) * corona * transmittance;
             }
 
@@ -319,7 +319,7 @@ let SceneTrouNoir = class {
 
             // Crisp thin photon ring at impact parameter b_crit = sqrt(27)/2 * RS (~2.598 RS)
             // Photons grazing r_min ~ 1.5 RS produce an intense razor-thin lensed ring!
-            float ringGlow = exp(-pow(abs(minR - 1.505) * 14.0, 2.0)) * 0.95;
+            float ringGlow = exp(-pow(abs(abs(minR - 1.505) * 14.0), 2.0)) * 0.95;
             accumLight += vec3(1.0, 0.86, 0.68) * ringGlow * transmittance;
           }
 
@@ -554,7 +554,7 @@ let SceneVitesseLumiere = class {
           // Tension avant le saut : un anneau qui se resserre
           if (uCharge > 0.01 && uSfPhase < 0.01) {
             float ringR = mix(0.42, 0.15, uCharge);
-            float ring = exp(-pow((r - ringR) * 26.0, 2.0)) * uCharge;
+            float ring = exp(-pow(abs((r - ringR) * 26.0), 2.0)) * uCharge;
             col += vec3(0.55, 0.85, 1.0) * ring * 0.7;
           }
 
@@ -562,9 +562,9 @@ let SceneVitesseLumiere = class {
           if (uSfPhase > 0.001) {
             float snapT = clamp(uSfPhase / 0.28, 0.0, 1.0);
             float shockR = snapT * 1.45;
-            float ringR = exp(-pow((r - shockR * 1.04) * 24.0, 2.0));
-            float ringG = exp(-pow((r - shockR * 1.00) * 26.0, 2.0));
-            float ringB = exp(-pow((r - shockR * 0.96) * 24.0, 2.0));
+            float ringR = exp(-pow(abs((r - shockR * 1.04) * 24.0), 2.0));
+            float ringG = exp(-pow(abs((r - shockR * 1.00) * 26.0), 2.0));
+            float ringB = exp(-pow(abs((r - shockR * 0.96) * 24.0), 2.0));
             col += vec3(ringR * 1.1, ringG * 0.95, ringB * 1.35) * sin(snapT * PI) * 1.1;
 
             float tunnelEnv = smoothstep(0.10, 0.28, uSfPhase) * (1.0 - smoothstep(0.72, 0.92, uSfPhase));
@@ -572,7 +572,7 @@ let SceneVitesseLumiere = class {
               float invR = 1.0 / max(r, 0.045);
               float flow = uTime * 3.8 + uSfPhase * 18.0;
               float twist = angle + invR * 0.28 * sin(uSfPhase * PI);
-              float meridians = pow(0.5 + 0.5 * cos(twist * 12.0 + sin(invR * 1.5 - flow) * 1.2), 6.0);
+              float meridians = pow(abs(0.5 + 0.5 * cos(twist * 12.0 + sin(invR * 1.5 - flow) * 1.2)), 6.0);
               // bruit pris sur le cercle (cos, sin) : pas de couture à l'angle ±π
               vec2 dirA = vec2(cos(angle), sin(angle));
               float ripples = 0.5 + 0.5 * sin(invR * 3.2 - flow * 2.2 + noise(dirA * 2.6 + invR * 0.6) * 3.5);
@@ -589,7 +589,7 @@ let SceneVitesseLumiere = class {
             float emergeT = clamp((uSfPhase - 0.76) / 0.24, 0.0, 1.0);
             if (emergeT > 0.0) {
               float flash = sin(emergeT * PI);
-              float iris = exp(-pow((r - emergeT * 1.2) * 10.0, 2.0));
+              float iris = exp(-pow(abs((r - emergeT * 1.2) * 10.0), 2.0));
               col += vec3(0.75, 0.92, 1.0) * (flash * 0.25 * exp(-r * 1.5) + iris * flash * 0.6);
             }
           }
@@ -936,7 +936,7 @@ class ScenePulsar {
           uniform float uTime; uniform float uSeed; varying vec2 vUv;
           void main(){
             float r = length(vUv - 0.5)*2.0;
-            float band = exp(-pow(abs(r-.88)*18.,2.));
+            float band = exp(-pow(abs(abs(r-.88)*18.),2.));
             float ripple = 0.6 + 0.4*sin(atan(vUv.y-0.5, vUv.x-0.5)*14.0 + uTime*1.4 + uSeed);
             vec3 col = mix(vec3(0.35,0.8,1.0), vec3(0.65,0.5,1.0), fract(uSeed*0.37));
             gl_FragColor = vec4(col, band*ripple*0.62);

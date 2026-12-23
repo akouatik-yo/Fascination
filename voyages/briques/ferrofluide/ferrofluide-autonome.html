@@ -369,7 +369,7 @@ Essaie un navigateur récent (Chrome, Edge ou Firefox à jour).</div></div>
                                          la retire au moindre geste ; garder() renvoie true pour empêcher l'effacement (panneau ouvert…).
                                          Retourne { reveiller(), detruire() }. CSS : .cible.repos{opacity:0;pointer-events:none;transition:opacity .8s}
      SOCLE.pause(cbCache, cbVisible)     appelle cbCache() quand l'onglet est caché, cbVisible() au retour ; retourne detruire()
-     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s
+     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s (ou o.max, 2e argument, si le pas le supporte)
      SOCLE.veille.tout({racine, boutonPlein, delai, garder, cbCache, cbVisible})  l'ensemble en un appel. */
 (function (g) {
   'use strict';
@@ -423,9 +423,10 @@ Essaie un navigateur récent (Chrome, Edge ou Firefox à jour).</div></div>
     const f = () => { const c = d.hidden ? cbCache : cbVisible; try { c && c(); } catch (e) { console.error(e); } };
     d.addEventListener('visibilitychange', f); return () => d.removeEventListener('visibilitychange', f);
   };
-  S.boucle = function (fn) {
+  S.boucle = function (fn, o) {
+    const max = (o && o.max) || 0.1;
     let id = 0, prec = 0, actif = false, etaitActif = false;
-    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
+    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(max, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
     const api = {
       demarrer() { if (actif) return; actif = true; prec = 0; id = requestAnimationFrame(pas); },
       arreter() { actif = false; cancelAnimationFrame(id); },
@@ -1050,10 +1051,10 @@ void main(){
   // visualisation du champ : lignes d'iso-intensité animées
   if(u_showField>0.5){
     float B = fieldAt(vWorld.xz);
-    float contour = pow(0.5+0.5*sin(B*34.0 - u_time*2.2), 6.0);
+    float contour = pow(abs(0.5+0.5*sin(B*34.0 - u_time*2.2)), 6.0);
     float glow = smoothstep(0.04,0.45,abs(B));
     col += vec3(0.25,0.75,1.0)*contour*glow*0.40;
-    col += vec3(1.0,0.45,0.30)*pow(0.5+0.5*sin(B*34.0+3.14159-u_time*2.2),6.0)*smoothstep(0.04,0.4,max(-B,0.0))*0.25;
+    col += vec3(1.0,0.45,0.30)*pow(abs(0.5+0.5*sin(B*34.0+3.14159-u_time*2.2)),6.0)*smoothstep(0.04,0.4,max(-B,0.0))*0.25;
   }
   // tonemapping doux + gamma
   col = col/(1.0+col*0.55);
@@ -1125,7 +1126,7 @@ void main(){
   if(vMat>0.5 && vMat<1.5) col *= 0.55+0.45*(1.0-smoothstep(1.02,1.30,rr)); // intérieur plus sombre
   if(u_showField>0.5 && vMat>0.5){
     float B = fieldAt(vWorld.xz);
-    float contour = pow(0.5+0.5*sin(B*30.0-u_time*2.2),6.0);
+    float contour = pow(abs(0.5+0.5*sin(B*30.0-u_time*2.2)),6.0);
     col += vec3(0.20,0.65,1.0)*contour*smoothstep(0.03,0.4,abs(B))*0.5;
   }
   col = col/(1.0+col*0.55);
@@ -1715,7 +1716,7 @@ function resize(){
   const w=Math.floor(innerWidth*dpr), h=Math.floor(innerHeight*dpr);
   if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
 }
-let perfScale=1, fpsAcc=0, fpsN=0, fpsTimer=0;
+let perfScale=1, baisseA=-99, fpsAcc=0, fpsN=0, fpsTimer=0;
 addEventListener("resize",resize); resize();
 
 let prevT=performance.now()/1000;
@@ -1822,7 +1823,12 @@ function frame(){
   /* — adaptation qualité : si le GPU peine, on baisse la résolution d'affichage — */
   fpsAcc+=dtF; fpsN++; fpsTimer+=dtF;
   if(fpsTimer>2.5){ const avg=fpsAcc/Math.max(fpsN,1);
-    if(avg>1/42 && qualityMode==="auto" && perfScale>0.55){ perfScale=Math.max(0.55,perfScale-0.18); resize(); }
+    /* seuil sous 30 images/s : un écran bridé à 30 n'est pas une surcharge. La taille change entre deux images, sinon le canevas effacé fait un éclair noir. */
+    if(qualityMode==="auto"){
+      const vise=avg>1/27?Math.max(0.55,perfScale-0.18):avg<1/52?Math.min(1,perfScale+0.09):perfScale;
+      if(vise<perfScale) baisseA=now;
+      if(vise!==perfScale && (vise<perfScale || now-baisseA>20)){ perfScale=vise; setTimeout(resize,0); }
+    }
     fpsAcc=0;fpsN=0;fpsTimer=0; }
 }
 /* — socle commun : écran gardé allumé, retour, contexte WebGL — */

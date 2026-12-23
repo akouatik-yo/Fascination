@@ -45,7 +45,7 @@ void main(){
   vec2 pl = vec2(1. / 96., 0.); float gx = dot(texture(uLumiere, lu + pl).rgb - texture(uLumiere, lu - pl).rgb, vec3(1.)), gy = dot(texture(uLumiere, lu + pl.yx).rgb - texture(uLumiere, lu - pl.yx).rgb, vec3(1.));
   float force = dot(L, vec3(1.)) + 1e-3; vec3 D = normalize((uE1 * gx + uE2 * gy) / force * 2.2 + uN * cote * .55);
   float dif = .35 + .8 * max(dot(N, D), 0.), spec = pow(max(dot(N, normalize(D + V)), 0.), 38.);
-  float nv = max(dot(N, V), 0.), F = .05 + .95 * pow(1. - nv, 4.);
+  float nv = max(dot(N, V), 0.), F = .05 + .95 * pow(abs(1. - nv), 4.);
   vec3 g = j ? vec3(0.) : texture(uGouttes, lu).rgb; g = g / (1. + .55 * max(g.r, max(g.g, g.b)));
   L = L / (1. + .9 * max(L.r, max(L.g, L.b)));
   vec3 c = A * (uAmb * (.62 + .9 * pow(max(dot(N, uCle), 0.), 2.)) + 1.5 * L * dif) + (A * 1.6 + vec3(.004, .009, .016)) * moire * uVerni + L * spec * uVerni * (.35 + A * 2.) * .9;
@@ -58,7 +58,7 @@ void main(){
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
   float couvert = j ? 0. : smoothstep(.04, .22, textureLod(uRelief, vCel, 5.5).r);        // nue, l'étoffe est un voile ; couverte, elle cache ce qui est dessous
   float a = bord * mix(mix(uVoile, .97, couvert), .985, smoothstep(.05, .5, h.x + dot(g, vec3(.3)))) * uApparait;
-  if (uOurlet > 0.) { float fil = exp(-pow((r - .862) / max(.0055, .9 * fwidth(length(vQ))), 2.)) * uOurlet * uApparait; c = mix(c, vec3(.86, .5, .2) * (.45 + .3 * sin(an * 420.) + 1.1 * L), min(1., fil)); a = max(a, fil * bord); }
+  if (uOurlet > 0.) { float fil = exp(-pow(abs((r - .862) / max(.0055, .9 * fwidth(length(vQ)))), 2.)) * uOurlet * uApparait; c = mix(c, vec3(.86, .5, .2) * (.45 + .3 * sin(an * 420.) + 1.1 * L), min(1., fil)); a = max(a, fil * bord); }
   o = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)) * a, a);
   if (uJumelle > .5) o.rgb += vec3(.94, .77, .47) * .55 * bord * smoothstep(1.4, .3, abs(gl_FragCoord.x - uEcran.x * .5));
 }`;

@@ -205,7 +205,8 @@ class QualiteAdaptative {
           this.mode === "tablet"
             ? Math.min(window.devicePixelRatio || 1, 1.1)
             : Math.min(window.devicePixelRatio || 1, 1.85);
-        if (A < 38 && this.currentDpr > 0.65)
+        // sous 27 images/s seulement : un écran bridé à 30 n'est pas une surcharge
+        if (A < 27 && this.currentDpr > 0.65)
           return ((this.currentDpr = Math.max(0.62, this.currentDpr - 0.15)), true);
         if (A > 55 && this.currentDpr < n)
           return ((this.currentDpr = Math.min(n, this.currentDpr + 0.08)), true);
@@ -375,7 +376,7 @@ function creerTransition(c, t) {
  pt.xy+=vec2(.11*cos(timer*.048+mag.x),.079*sin(timer*.061+mag.y));
  vec2 clip=pt.xy/vec2(aspect,1.)*2./max(.15,z);
  strength=smoothstep(.25,1.5,z)*(1.-smoothstep(8.,10.,z))*(.48+.52*mag.x)*thrust;
- float h=pow(mag.y,8.);
+ float h=pow(abs(mag.y),8.);
  gl_PointSize=clamp((1.35+6.*h)*6./max(z,.3)/pixel.y/690.,1.,45.);
  angle=normalize(pt.xy);
  colorStar=mix(vec3(.48,.73,1.),vec3(1.,.75,.48),step(.74,mag.x));

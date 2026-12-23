@@ -29,7 +29,7 @@ vec3 ciel(vec3 d){
   float y = max(d.y, 0.);
   vec3 c = mix(uHor, uZen, pow(y, .55));
   float s = max(dot(d, uSol), 0.);
-  c += uSolC * (pow(s, 6.) * .18 + pow(s, 60.) * .5);
+  c += uSolC * (pow(abs(s), 6.) * .18 + pow(s, 60.) * .5);
   c *= mix(.35, 1., smoothstep(-.25, .02, d.y));
   return c;
 }

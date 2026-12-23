@@ -38,7 +38,7 @@
     };
     function partir(F) {
       F.formes = []; F.murs = []; F.polys = [];
-      F.partir('uniform vec3 uP; vec2 vit(vec2 s){ return vec2(uP.x + uP.y * tanh((s.y - .5) / uP.z), uP.y * .05 * sin(s.x * 24.) * exp(-pow((s.y - .5) / .05, 2.))); }', null, { uP: [F.entree, F.ecart, EP] });
+      F.partir('uniform vec3 uP; vec2 vit(vec2 s){ return vec2(uP.x + uP.y * tanh((s.y - .5) / uP.z), uP.y * .05 * sin(s.x * 24.) * exp(-pow(abs((s.y - .5) / .05), 2.))); }', null, { uP: [F.entree, F.ecart, EP] });
       F.filer(); chauffe = Math.round(1.55 * F.n / F.entree / Q.pas);
     }
     Q = SI.bassin.creer({

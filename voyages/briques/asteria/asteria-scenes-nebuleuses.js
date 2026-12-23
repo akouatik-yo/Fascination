@@ -702,7 +702,7 @@ class SceneNebuleuseVolume {
         vec2 p=vW.xy*.018;
         float f=bruitGlobule(p*2.)*.5+bruitGlobule(p*4.3+3.)*.3+bruitGlobule(p*9.1+7.)*.2;
         float bande=smoothstep(.28,.7,bruitGlobule(p*1.6+vec2(4.,1.))+.25*bruitGlobule(p*5.+1.));
-        float g=(.55+.75*f)*mix(1.,.35,bande)*(.75+.5*exp(-pow((vW.y+.3*vW.x)/60.,2.)));
+        float g=(.55+.75*f)*mix(1.,.35,bande)*(.75+.5*exp(-pow(abs((vW.y+.3*vW.x)/60.),2.)));
         vec3 c=vec3(1.,.82,.62)*g*.09;
         float a=colonne(cameraPosition,vW);
         c*=exp(-.921*a*uK);

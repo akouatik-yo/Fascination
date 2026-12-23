@@ -79,7 +79,7 @@ vec3 sampleSky(vec3 dir, vec3 sunDir) {
   // Teinte chaude de diffusion Mie autour du soleil
   float sunCos = max(0.0, dot(normalize(dir), sunDir));
   vec3 warmGlow = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.92, 0.76), smoothstep(0.05, 0.50, sunDir.y));
-  sky += warmGlow * pow(sunCos, 6.0) * (0.34 + 0.28 * (1.0 - smoothstep(0.0, 0.5, sunDir.y)));
+  sky += warmGlow * pow(abs(sunCos), 6.0) * (0.34 + 0.28 * (1.0 - smoothstep(0.0, 0.5, sunDir.y)));
   sky += vec3(1.0, 0.94, 0.82) * pow(sunCos, 90.0) * 0.85;
   sky += vec3(2.2, 1.9, 1.45) * smoothstep(0.9986, 0.9997, sunCos) * 2.6;
 
@@ -323,7 +323,7 @@ void main() {
   // Crêtes sèches réchauffées + lichen doré
   rockBase = mix(rockBase, vec3(0.26, 0.23, 0.17), smoothstep(0.65, 1.85, vBed) * 0.45);
   // Bande intertidale algues/balanes sombre autour de 0 m
-  float tidalBand = exp(-pow((vBed - 0.02) / 0.24, 2.0));
+  float tidalBand = exp(-pow(abs((vBed - 0.02) / 0.24), 2.0));
   rockBase = mix(rockBase, vec3(0.042, 0.056, 0.036), tidalBand * 0.68);
 
   // Palette maçonnerie du petit quai (pierre grise taillée)

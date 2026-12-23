@@ -115,7 +115,7 @@ void main(){
  if(a<.009)discard;
  float beam=beamAt(world,L[0],D)+beamAt(world,L[1],D);
  float gleam=.5+.5*sin(p.x*24.+p.y*6.+t*.74+sin(p.y*12.+t*.48)+id);
- float glint=pow(.5+.5*cos(p.y*28.+sin(p.x*7.+t*.26)-t*1.48),6.);
+ float glint=pow(abs(.5+.5*cos(p.y*28.+sin(p.x*7.+t*.26)-t*1.48)),6.);
  float glow=smoothstep(.22,.91,hot)*(1.12*life+.1);
 
  float lit=lamp*(.24+.56*beam)*exp(-.038*d);

@@ -391,7 +391,7 @@ void main(){
   if (vMat == 0) {
     vec2 uv = vP.xz;
     vec3 t = uTexOk > 0.5 ? texture(uDallage, uv / 3.4).rgb : vec3(0.5, 0.45, 0.38);
-    float usure = exp(-pow(vP.x / 3.0, 2.0)) * 0.12;                       // l'allée centrale, plus polie
+    float usure = exp(-pow(abs(vP.x / 3.0), 2.0)) * 0.12;                       // l'allée centrale, plus polie
     alb = t * vec3(1.02, 0.96, 0.86) * (0.92 + 0.16 * kcBruit(uv * 0.35)) * (1.0 + usure);
     spec = 0.04 + usure * 0.5;
     // la dalle de midi : une poire de laiton incrustée, dessinée comme l'ombre portée de la poire du verrier à l'heure du rendez-vous
@@ -415,7 +415,7 @@ void main(){
     if (vMat == 9) {
       // triforium aveugle : petites arcades sombres
       float u = mod(vUv.x, 1.1) - 0.55, v = vUv.y;
-      float ouv = step(abs(u), 0.36) * step(0.12, v) * step(v, 1.12 - 0.5 * pow(abs(u) / 0.36, 2.0) * 0.6);
+      float ouv = step(abs(u), 0.36) * step(0.12, v) * step(v, 1.12 - 0.5 * pow(abs(abs(u) / 0.36), 2.0) * 0.6);
       float col = step(abs(abs(u) - 0.43), 0.05);
       alb = mix(alb, alb * 0.16, ouv * (1.0 - col));
     }

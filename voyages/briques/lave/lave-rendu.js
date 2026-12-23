@@ -78,7 +78,7 @@ float glassR(float y) {
 }
 float glassIR(float y) {
   float t = clamp((y - 0.88) / 1.62, 0.0, 1.0);
-  return max(0.08, glassR(y) - (mix(0.025, 0.021, t) + 0.006 * pow(1.0 - t, 4.0)));
+  return max(0.08, glassR(y) - (mix(0.025, 0.021, t) + 0.006 * pow(abs(1.0 - t), 4.0)));
 }
 float capR(float y) { float t = clamp((y - 2.485) / 0.465, 0.0, 1.0); return mix(0.237, 0.168, t) + 0.0036 * exp(-sq(t * 24.0)); }
 float loupe(float u) { return u * (0.85 + 0.15 * u * u); }
@@ -230,7 +230,7 @@ vec3 shade(vec3 p, vec3 V) {
   float fill = bulb * exp(-below * 0.18);
   float rim = 0.3 + 0.7 * facing;
   vec3 body = mix(deep, WX, clamp(fill * 1.6 + 0.2, 0.0, 1.0));
-  body = mix(body, HT, clamp(E * (0.35 * thin + 0.7 * pow(1.0 - ndv, 2.0)) * rim + 0.25 * fill, 0.0, 1.0));
+  body = mix(body, HT, clamp(E * (0.35 * thin + 0.7 * pow(abs(1.0 - ndv), 2.0)) * rim + 0.25 * fill, 0.0, 1.0));
   body = mix(body, HT, 0.3 * hot);
   body *= 1.0 - 0.35 * cold;
   vec3 c = body * (0.07 + mix(E, fill, 0.5) * (0.45 + 1.9 * facing) * 2.3 * uGlow) * ao;

@@ -42,7 +42,7 @@ void main(){
     a = smoothstep(0., .1, front);
     float d = 1.-abs(2.*fbm(q*3.1 + vec2(fbm(q*2.+t*.1)*2.))-1.);
     c = mix(vec3(.012,.085,.13), vec3(.04,.30,.34), fbm(q*1.3));
-    c = mix(c, vec3(.90,.95,.93), clamp(pow(d,8.)*.8 + exp(-front*7.)*step(0.,front)*(.5+.6*br(q*19.)), 0., 1.));
+    c = mix(c, vec3(.90,.95,.93), clamp(pow(abs(d),8.)*.8 + exp(-front*7.)*step(0.,front)*(.5+.6*br(q*19.)), 0., 1.));
   } else {                     /* la nuit */
     a = uK; c = vec3(.012,.016,.028);
   }

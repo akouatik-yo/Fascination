@@ -135,7 +135,7 @@ window.MYC_GLSL = (function () {
       ' // ondes : un anneau qui éclaire le réseau réel\n' +
       ' float hy=dot(g,vec3(.33))+B.r*.3+w;\n' +
       ' for(int i=0;i<8;i++){vec4 q=u_ondes[i];if(q.w<=0.)continue;float d=length(pc-q.xy);float r=q.z*150.;\n' +
-      '  float bd=exp(-pow((d-r)/(14.+q.z*6.),2.))*q.w*exp(-q.z*.55);c+=u_ondc[i]*bd*(hy*2.6+.04);}\n' +
+      '  float bd=exp(-pow(abs((d-r)/(14.+q.z*6.)),2.))*q.w*exp(-q.z*.55);c+=u_ondc[i]*bd*(hy*2.6+.04);}\n' +
       ' // respiration lumineuse lente, bords, vignette\n' +
       ' vec2 rr=(v-.5)*vec2(u_css.x/u_css.y,1.);c*=1.+u_resp*sin(uT*.785398-length(rr)*9.);\n' +
       ' vec2 e=min(pc,u_css-pc);c*=smoothstep(0.,u_bord,min(e.x,e.y));\n' +

@@ -2,6 +2,9 @@
    sans rien qui ne serve pas et sans doublon.
      node voyages/outils/app/assembler-app.mjs            assemble et rapporte les tailles avant/après
      node voyages/outils/app/assembler-app.mjs --exclus   liste en plus tout ce qui n'est pas retenu, par module
+     VOYAGES_JOURNAL=1 node …                             ajoute le journal d'essai (briques/journal) à la boutique et aux modules ;
+                                                          sans cette variable, rien n'est ajouté
+     VOYAGES_ASSEMBLER_OUT=/dossier node …                assemble ailleurs que dans voyages/app/www (essais ; le dossier est vidé)
    Méthode (par accessibilité, pas par liste noire) : on part de boutique/index.html et, pour chaque module vivant du catalogue
    (scenes/modules.json), de briques/<module>/index.html. Un fichier n'est copié que si une page le charge (script, feuille de style,
    image, police, y compris dans une feuille de style) ou si la liste GARDER ci-dessous le demande (chargement à la demande depuis un script).
@@ -18,7 +21,7 @@ import { execFileSync } from 'node:child_process';
 const ICI = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(ICI, '..', '..', '..');
 const VOY = path.join(ROOT, 'voyages');
-const BOUT = path.join(VOY, 'boutique'), BRIQ = path.join(VOY, 'briques'), OUT = path.join(VOY, 'app', 'www');
+const BOUT = path.join(VOY, 'boutique'), BRIQ = path.join(VOY, 'briques'), OUT = process.env.VOYAGES_ASSEMBLER_OUT ? path.resolve(process.env.VOYAGES_ASSEMBLER_OUT) : path.join(VOY, 'app', 'www');
 const LISTER = process.argv.includes('--exclus');
 /* chargements à la demande que l'analyse des pages ne voit pas (script qui crée un <script src> ou un fetch) : aucun pour l'instant.
    Format : 'module/fichier'. Aquarêve charge aq-sources.js (sa propre page assemblée, 2,3 Mo) seulement pour « enregistrer une copie
@@ -170,6 +173,21 @@ for (const [h, fichiers] of parHash) {
 }
 // dossiers devenus vides
 (function vider(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) { vider(path.join(d, e.name)); if (!fs.readdirSync(path.join(d, e.name)).length) fs.rmdirSync(path.join(d, e.name)); } })(OUT);
+
+/* ---- journal d'essai (facultatif) : en tête de la boutique et de chaque module, avant tout autre script ---- */
+if (process.env.VOYAGES_JOURNAL === '1') {
+  for (const f of ['journal/journal.js', 'socle/exporter.js']) { const d = path.join(OUT, 'modules', f); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(BRIQ, f), d); }
+  let rev = ''; try { rev = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).toString().trim(); } catch (e) { /* sans git */ }
+  const version = new Date().toISOString().slice(0, 16) + 'Z' + (rev ? ' ' + rev : '');
+  const poser = (rel, src, module) => {
+    const f = path.join(OUT, rel), h = fs.readFileSync(f, 'utf8'), m = /<head[^>]*>/i.exec(h) || /<html[^>]*>/i.exec(h) || /<!doctype[^>]*>/i.exec(h);
+    const i = m ? m.index + m[0].length : 0;
+    fs.writeFileSync(f, h.slice(0, i) + `<script src="${src}" data-module="${module}" data-version="${version}"></script>` + h.slice(i));
+  };
+  poser('index.html', 'modules/journal/journal.js', 'boutique');
+  for (const m of vivants) poser(path.join('modules', m, 'index.html'), path.relative(path.join('modules', m), path.join('modules', 'journal', 'journal.js')).split(path.sep).join('/'), m);
+  console.log(`· journal d'essai ajouté à la boutique et à ${vivants.length} modules (${version})`);
+}
 
 /* ---- 6. rapport ---- */
 const apres = dossierTaille(OUT);

@@ -937,7 +937,7 @@ ${VS_POS}
         `float rfOnde(vec2 p){ vec2 f = uRfFlux * uRfT; return rfN3(vec3(p * 3.1 - f * 1.3, uRfT * .45)) * .6 + rfN3(vec3(p * 7.7 - f * 2.1, uRfT * .9 + 3.)) * .3 + rfN3(vec3(p * 17. - f * 3., uRfT * 1.6 + 7.)) * .1; }`)
         .replace('#include <normal_fragment_maps>', `{ float e = .03; float h0 = rfOnde(vRfP.xz); vec2 gd = vec2(rfOnde(vRfP.xz + vec2(e, 0.)) - h0, rfOnde(vRfP.xz + vec2(0., e)) - h0) / e;
           vec3 nw = normalize(vec3(-gd.x * .06, 1., -gd.y * .06)); normal = normalize((viewMatrix * vec4(nw, 0.)).xyz); }`)
-        .replace('#include <opaque_fragment>', `{ vec3 V = normalize(cameraPosition - vRfP); float fr = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 4.);
+        .replace('#include <opaque_fragment>', `{ vec3 V = normalize(cameraPosition - vRfP); float fr = pow(abs(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.)), 4.);
           diffuseColor.a = mix(diffuseColor.a * .55, 1., fr * .7); outgoingLight = mix(outgoingLight + uRfFond * .08, outgoingLight, .5); }
         #include <opaque_fragment>`);
     };
@@ -1030,7 +1030,7 @@ void main(){
   vec3 c = mix(uHor, uZen, pow(clamp(e * 1.25, 0., 1.), .9));
   c = mix(c, uSol, smoothstep(0., -.12, e));
   float cs = max(dot(d, uSoleil), 0.);
-  c += uSolC * (pow(cs, 6.) * .35 + pow(cs, 64.) * .6) * (1. - uNuit * .8);
+  c += uSolC * (pow(abs(cs), 6.) * .35 + pow(cs, 64.) * .6) * (1. - uNuit * .8);
   c += uSolC * smoothstep(.9994, .9998, cs) * 6. * (1. - uNuit);
   float az = atan(d.x, -d.z) / 6.2831853 + .5; float el = asin(clamp(e, -1., 1.));
   if (uImg.x > 0. || uImg.y > 0.) {
@@ -1329,7 +1329,7 @@ void main(){
   vec3 c = texture2D(uArt, clamp(vUv, vec2(.001), vec2(.999))).rgb;
   if (uNuit > .001) {
     float l = dot(c, vec3(.3, .55, .15));
-    vec3 n = uNuitTeinte * (.25 + 1.1 * l) + vec3(.9, .55, .25) * pow(max(c.r - .82, 0.) * 5., 2.) * .25;
+    vec3 n = uNuitTeinte * (.25 + 1.1 * l) + vec3(.9, .55, .25) * pow(abs(max(c.r - .82, 0.) * 5.), 2.) * .25;
     if (uEtoiles > .5) { vec2 cell = floor(vP * 9.); float s = h21(cell); vec2 f = fract(vP * 9.) - .5;
       n += vec3(.85, .9, 1.) * step(.985, s) * smoothstep(.22, 0., length(f)) * smoothstep(.45, .8, vUv.y) * (.6 + .4 * sin(uTemps * 2. + s * 40.)); }
     c = mix(c, n, uNuit);

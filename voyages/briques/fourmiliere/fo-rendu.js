@@ -58,7 +58,7 @@ void main(){
     float bord = 1.0 - smoothstep(0.78 - n, 1.0, d);
     if (bord <= 0.0) discard;
     vec3 ciel = mix(vec3(0.42, 0.48, 0.58), vec3(0.95, 0.78, 0.55), (1.0 - uNuit) * 0.55) * (1.0 - uNuit * 0.8);
-    float f = pow(1.0 - clamp(vC.y + 0.5, 0.0, 1.0), 2.0);
+    float f = pow(abs(1.0 - clamp(vC.y + 0.5, 0.0, 1.0)), 2.0);
     vec3 c = mix(vec3(0.04, 0.035, 0.03), ciel, 0.35 + 0.4 * f);
     float r = 0.0; for (int k = 0; k < 3; k++) { vec2 p = vec2(h21(vec2(float(k), floor(uTemps*0.8+float(k)*0.33))), h21(vec2(floor(uTemps*0.8+float(k)*0.33), float(k)+3.0))) - 0.5; float dd = length(vC - p*0.7) * 14.0; float ph = fract(uTemps*0.8 + float(k)*0.33); r += sin(dd - ph * 22.0) * exp(-dd * 0.3) * (1.0 - ph) * step(dd, ph * 22.0); }
     c += vec3(0.3) * r * uPluie;
@@ -102,7 +102,7 @@ void main(){
   // reflet du ciel sur les bords (Fresnel) ; d'après l'araignée d'Arachnofolies (lustre doux, contre-jour ambré)
   float sheen = pow(nh, mix(10.0, 24.0, lustre)) * (0.04 + 0.12 * lustre);
   float point = pow(nh, mix(40.0, 110.0, lustre)) * (0.04 + 0.3 * lustre);
-  float fres = pow(1.0 - N.z, 4.0);
+  float fres = pow(abs(1.0 - N.z), 4.0);
   vec3 c = al.rgb * (uAmb * ao * 0.62 * (0.55 + 0.45 * N.z) + uSoleil * wrapd * 0.8);
   c += uSoleil * mix(vec3(1.0, 0.9, 0.76), al.rgb * 4.0 + 0.3, 0.25) * (sheen + point) * ao * al.a * (0.7 + 0.3 * gas);
   c += uAmb * fres * (0.05 + 0.07 * lustre) * al.a;

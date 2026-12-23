@@ -48,7 +48,7 @@ void main(){
     for (int k = 0; k < 2; k++) {
       float s = k == 0 ? -1. : 1., x = q.x / .2;
       float yc = s * uR * (.96 - .55 * x * x) + .022 * x * x * sin(TAU * (p.x - x1) / A + (k == 0 ? 0. : 3.14));
-      w += s * 8.5 * exp(-pow((q.y - yc) / (.0085 + .006 * max(x, 0.)), 2.)) * smoothstep(-.02, .01, q.x) * (1. - smoothstep(.45, 1.15, x));
+      w += s * 8.5 * exp(-pow(abs((q.y - yc) / (.0085 + .006 * max(x, 0.))), 2.)) * smoothstep(-.02, .01, q.x) * (1. - smoothstep(.45, 1.15, x));
     }
     o = vec4(w * (1. - solide), 0., 0., solide); return;
   }
@@ -72,8 +72,8 @@ void main(){
   else c0 = vec4(0., .2, 0., 1.25);
   c0 *= f * 1.25;
   /* l'encre lâchée par le galet : elle dessine le cœur des tourbillons */
-  float g = exp(-pow(max(proche, 0.) / .0085, 2.));
-  float g2 = exp(-pow((max(proche, 0.) - .019) / .0035, 2.));
+  float g = exp(-pow(abs(max(proche, 0.) / .0085), 2.));
+  float g2 = exp(-pow(abs((max(proche, 0.) - .019) / .0035), 2.));
   if (cote < 0.) { c0 += vec4(0., 1.25, 0., 0.) * g + vec4(0., 0., .9, 0.) * g2; c1 += .35 * g; }
   else { c0 += vec4(0., 0., .35, .35) * g + vec4(.2, .9, 0., 0.) * g2; c1 += 1.15 * g; }
   c0 *= 1. - solide; c1 *= 1. - solide;

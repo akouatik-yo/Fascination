@@ -54,7 +54,7 @@ vec3 brumer(vec3 c, vec3 o, vec3 d, float t){
   vec3 dh = normalize(vec3(d.x, max(d.y, .012), d.z));
   vec3 cb = pano(dh, 4.4).rgb;
   float mu = max(dot(d, uSol.xyz), 0.);
-  cb += uSolC * .02 * (pow(mu, 6.) + .6 * pow(mu, 40.)) * (1. - uNuit * .7) * rampe(600., 6000., t);
+  cb += uSolC * .02 * (pow(abs(mu), 6.) + .6 * pow(mu, 40.)) * (1. - uNuit * .7) * rampe(600., 6000., t);
   if (uBrume.z > 0.){   // la brume qui dort dans les vallées
     vec3 p = o + d * t; float yv = uBrume.w, n = texture(uBruit, p.xz / 2600. + uTemps * vec2(.0011, .0006)).r * .62 + texture(uBruit, p.xz / 640. + p.y * .0016 + uTemps * vec2(.0024, .0011)).a * .38;
     float g = uBrume.z * exp(-max(p.y - 12., 0.) / yv) * rampe(1., 40., p.y) * rampe(.25, .85, n) * min(t * .00012, .5); f += g; }

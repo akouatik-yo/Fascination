@@ -109,7 +109,7 @@ void main(){
   // volume des grains posés → épaisseur du tas. Un pixel par grain, à une demi-case près au hasard : la moyenne est la répartition bilinéaire, quatre fois moins chère
   const VS_TAS = TETE + HASARD + TAILLE + LIRE + `uniform float uN; uniform int uG; flat out float vM;
 void main(){ ivec2 q = ivec2(gl_VertexID % uW, gl_VertexID / uW); vec4 P = texelFetch(uP, q, 0); float e = floor(texelFetch(uV, q, 0).w); gl_Position = vec4(9., 9., 0., 1.); gl_PointSize = 1.; vM = 0.; if (e != 1.) return;
-  float d = diam(gl_VertexID), pose = 1. - smoothstep(1.2, 4., P.z - d); vM = .5236 * d * d * d / .6 / pow(2. * uD / uN, 2.) * pose; if (vM <= 0.) return;
+  float d = diam(gl_VertexID), pose = 1. - smoothstep(1.2, 4., P.z - d); vM = .5236 * d * d * d / .6 / pow(abs(2. * uD / uN), 2.) * pose; if (vM <= 0.) return;
   uint g = pcg(uint(gl_VertexID) ^ (uint(uG) * 7919u)); vec2 al = vec2(float(g & 65535u), float(g >> 16u)) / 65536. - .5;
   gl_Position = vec4((floor((P.xy / (2. * uD) + .5) * uN + al) + .5) / uN * 2. - 1., 0., 1.); }`;
   const FS_TAS = TETE + `flat in float vM; out vec4 o; void main(){ o = vec4(vM, 0., 0., 1.); }`;
@@ -127,7 +127,7 @@ void main(){ vec2 q = (vUv * 2. - 1.) * uD; vec3 l = normalize(LAMPE - vec3(q, 0
 void main(){ ivec2 q = ivec2(gl_VertexID % uW, gl_VertexID / uW); vec4 P = texelFetch(uP, q, 0); float e = floor(texelFetch(uV, q, 0).w), d = diam(gl_VertexID);
   vec3 l = normalize(LAMPE - P.xyz); vec2 lo = l.xy / l.z; float haut = max(P.z - d * .5, 0.);
   vec2 c = P.xy - lo * (haut + d * .42); vL = normalize(l.xy); float etale = 1. + haut * .09, t = d * 1.75 * etale, px = 2. * uFen.z / uRes, tp = max(t / px, 2.2);
-  vK = 1.9 / (etale * etale) * min(1., pow(t / px / tp, 2.)); vec2 s = (c - uFen.xy) / uFen.z;
+  vK = 1.9 / (etale * etale) * min(1., pow(abs(t / px / tp), 2.)); vec2 s = (c - uFen.xy) / uFen.z;
   gl_Position = e == 1. && all(lessThan(abs(s), vec2(1.1))) ? vec4(s, 0., 1.) : vec4(9., 9., 0., 1.); gl_PointSize = tp; }`;
   const FS_OMBRE = TETE + `flat in float vK; flat in vec2 vL; out vec4 o;
 void main(){ vec2 q = (gl_PointCoord * 2. - 1.) * vec2(1., -1.); vec2 s = vec2(dot(q, vL), dot(q, vec2(-vL.y, vL.x))); s.y *= 1.55; float r = dot(s, s); if (r > 1.) discard; o = vec4(vK * (1. - r) * (1. - r * .4), 0., 0., 1.); }`;

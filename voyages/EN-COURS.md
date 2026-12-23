@@ -3,9 +3,14 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 03:01 (Paris)
+maj : 23/12/2026 03:22 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 03:22 : fiabilité sur appareil, tous modules, FAITE et commitée.** Aucun agent en cours.
+  - Attentes sans délai, touchers et temps (agent abee020a367c452cb) ; 216 `pow` à base peut-être négative protégés par `abs()` ; éclair noir d'une image à chaque changement de qualité (dix modules) corrigé dans la brique `qualite` (elle prévient entre deux images) ; seuils de cadence qui prenaient 30 images/s pour une surcharge : Astéria (perdait la moitié de sa définition), Hérisson liquide, Feu ; glissé de la galerie de l'Auberge.
+  - **Journal d'essai PRÊT** (`briques/journal/`, `VOYAGES_JOURNAL=1` à l'assemblage) ; exemple scratchpad `journal/exp/exemple.html`. À vérifier au premier APK : IndexedDB et export dans la WebView. L'APK complet (v6, quatre machines de décembre et journal) attend le FEU VERT du commanditaire.
+  - Nouveaux contrôles : `outils/commun/verif-cadence.cjs 33.4 <modules>` (horloge simulée à 30 images/s : la définition ne doit pas baisser), `outils/commun/verif-eclair.cjs <modules>` (canevas effacé sans dessin).
+  - Restes : appui long du Refuge par minuterie ; Îles et Auberge renvoyées corrigées ; les autres autonomes corrigés iront dans l'APK.
 - **23/12/2026 03:01 : LA LETTRE DANS LE SIROP LIVRÉE** : les quatre machines de décembre sont toutes livrées (chaos, auberge, îles, sirop). Mon parcours : cinq onglets à 0 et 300 ms, quatre cuves, feuille tirée, gardée et retrouvée au doigt. À savoir : contrôle de vitesse des champignons à 8 % (mesuré 5,8 %, choix de l'agent, sans effet visible connu ; à reprendre si une planche rouverte diverge) ; mémoire graphique pendant le spectacle ; nacre assez grise.
   - En cours : journal d'essai a95de270a36de01b9, lenteur des autres modules abee020a367c452cb.
 - **23/12/2026 02:31 : FRACTALES RÉPARÉ, commité (a945806), APK et HTML envoyés** (scratchpad `fractales/livr2/`). Cause prouvée : à 30 images/s constantes, l'ancien code se croyait surchargé et mettait le calcul au plancher (départ 59 s) ; noirs : couche affichée oubliée trop tôt. Après : départ 0,5 s, zéro noir, même à 300 ms par image. Diagnostic dans Réglages. À confirmer sur la tablette. Un peu mou en grande profondeur (vers 200 s) en rendu logiciel.

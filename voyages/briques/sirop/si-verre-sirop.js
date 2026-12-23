@@ -28,7 +28,7 @@ void main(){
   vec3 h = uLab * vec3(vUv * 2. - 1., 1.); vec2 p = h.xy / h.z; float r = length(p); if (r < .405 || r > .995) discard;
   float bord = smoothstep(.405, .45, r) * (1. - smoothstep(.93, .995, r));
   float a = on(p), s = dot(p, vec2(.62, .78)) + .035 * a;                                              // la fenêtre de la pièce, à la surface d'un liquide presque immobile
-  float b = exp(-pow((s - .52) / .075, 2.)) * smoothstep(.70, .30, abs(dot(p, vec2(.78, -.62)) + .12)) + .55 * exp(-pow((s - .345) / .022, 2.)) * smoothstep(.62, .25, abs(dot(p, vec2(.78, -.62)) + .12));
+  float b = exp(-pow(abs((s - .52) / .075), 2.)) * smoothstep(.70, .30, abs(dot(p, vec2(.78, -.62)) + .12)) + .55 * exp(-pow(abs((s - .345) / .022), 2.)) * smoothstep(.62, .25, abs(dot(p, vec2(.78, -.62)) + .12));
   float c = pow(1. - abs(sin(a * 1.7 + p.x * 2.6 - p.y * 1.9)), 7.);                                   // et des veines de densité, comme de l'eau sucrée qui se mêle
   vec3 t = uLum == 1 ? vec3(.055, .040, .16) : uLum == 2 ? vec3(.13, .12, .10) : vec3(.085);
   o = vec4(t * b * bord, 1. - (uLum == 1 ? 0. : .026) * c * bord);

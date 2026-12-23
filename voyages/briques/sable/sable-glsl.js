@@ -165,7 +165,7 @@ vec3 ciel(vec3 d, bool disque){
   vec3 c = mix(uHor, uSkyHi, smoothstep(-.02, .45, y));
   c = mix(c, uSkyLo, smoothstep(.0, -.3, y));
   float s = max(dot(d, uSun), 0.);
-  c += uSunCol * (.035 * pow(s, 6.) + .12 * pow(s, 60.)) * SCN(.5, 1.);
+  c += uSunCol * (.035 * pow(abs(s), 6.) + .12 * pow(s, 60.)) * SCN(.5, 1.);
 #ifdef ARCHIPEL
   if (disque) c += uSunCol * 14. * smoothstep(.99978, .99986, s) * (1. - uMoonPh.w) + luneReelle(d);      // sans lune réelle : le disque d'origine
 #else
@@ -373,7 +373,7 @@ void main(){
   float ndl = dot(n, Ls);
   float dif = clamp((ndl + .08) / 1.08, 0., 1.);
   float cv = dot(V, Ls);
-  float avant = pow(max(-dot(V, Ls) * 0. + cv, 0.), 4.) * .25;    // grains vus à contre-jour : le bord des crêtes s'allume
+  float avant = pow(abs(max(-dot(V, Ls) * 0. + cv, 0.)), 4.) * .25;    // grains vus à contre-jour : le bord des crêtes s'allume
   float rasant = pow(1. - max(dot(n, V), 0.), 3.) * smoothstep(-.2, .6, cv);
   vec3 col = alb * uSunCol * dif * sh * (1. + avant + rasant * .6 * (1. - wet));
   col += alb * mix(uSkyLo, uSkyHi, .5 + .5 * n.y) * ao * .9;
@@ -493,7 +493,7 @@ void main(){
     float tw = .6 + .4 * sin(uTime * (1. + hs * 3.) + hs * 40.);
     c += vec3(.75, .82, 1.) * star * tw * 1.6;
     c += planetes(d) * smoothstep(-.05, .06, d.y);
-    float bande = exp(-pow(dot(d, normalize(vec3(.3, .2, -1.))) * 3., 2.)) * smoothstep(0., .3, d.y);
+    float bande = exp(-pow(abs(dot(d, normalize(vec3(.3, .2, -1.))) * 3.), 2.)) * smoothstep(0., .3, d.y);
     c += vec3(.03, .035, .06) * bande * (.6 + .8 * vnoise(d.xy * 18. + d.z * 7.));
   }
 #endif

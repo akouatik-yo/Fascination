@@ -74,7 +74,7 @@ void main(){
   float gres = step(0.35, kcHash(vec2(sect, floor(uT * 18.0)))) ;
   g *= mix(gres, 1.0, smoothstep(seuil + 0.06, seuil + 0.22, uAllume));
   float souffle = 0.88 + 0.12 * sin(uT * 0.6 + r * 3.0 + sect);
-  float onde = 0.35 * exp(-pow(r - fract(uT * 0.055) * 1.5, 2.0) / 0.004);
+  float onde = 0.35 * exp(-pow(abs(r - fract(uT * 0.055) * 1.5), 2.0) / 0.004);
   float I = g * souffle * (1.0 + onde);
   vec3 L = fond * 0.5;
   L += c * halo * I * 1.1 + vec3(1.0, 0.82, 0.5) * haloM * I;

@@ -162,7 +162,7 @@ void main(){
   vec4 sol = texture(uSol, vImg / uPY.zw);
   if (uDessus > .01){
     // boîte vue d'en haut : une nappe d'épaisseur constante
-    float ep = uDessus * 10. * (1. - .35 * pow(au, 6.));   // la couleur donnée est celle qu'on voit dans la boîte
+    float ep = uDessus * 10. * (1. - .35 * pow(abs(au), 6.));   // la couleur donnée est celle qu'on voit dans la boîte
     vec3 a = uAbs[0].rgb + max(A.rgb, -uAbs[0].rgb);
     float s = uAbs[0].a + A.a, pr = B.r;
     vec3 Tr = exp(-(a + vec3(s * 3. + pr * 6.)) * ep);
@@ -237,9 +237,9 @@ void main(){
     float fr = .12 + .25 * (1. - fz);
     col = mix(col * .85, refl, fr);
   }
-  col += L * .22 * exp(-pow((px.y - (ys + e)) / 1.1, 2.)) * (1. - au * .5);
+  col += L * .22 * exp(-pow(abs((px.y - (ys + e)) / 1.1), 2.)) * (1. - au * .5);
   // mince ligne sombre du ménisque vu de face
-  col *= 1. - .25 * exp(-pow((px.y - (ys + e) - 2.2) / 1.1, 2.));
+  col *= 1. - .25 * exp(-pow(abs((px.y - (ys + e) - 2.2) / 1.1), 2.));
   if (uOpaque < .5){
     float a2 = clamp(1. - dot(Tr, vec3(.333)) * (1. - .5 * sol.a), 0., 1.);
     a2 = max(a2, .25);
@@ -477,7 +477,7 @@ void main(){
   vec3 L = eclairage(vPx);
   float f = smoothstep(1., .9, d);
   float bord = smoothstep(.7, .97, d) * f;
-  float hi = exp(-pow(vQ.y / vR + .55, 2.) * 30.) * .6;
+  float hi = exp(-pow(abs(vQ.y / vR + .55), 2.) * 30.) * .6;
   o = vec4((vC.rgb * L * .35 + L * (hi + bord * .35)) * f * vC.a, f * vC.a * (.3 + .3 * bord));
 }`;
 
@@ -493,7 +493,7 @@ void main(){
   vec3 bg = vec3(.6);
   if (uHasDec > .5){ vec2 q = (vPx + vec2(-x * 6., 0.) - uDR.xy) / uDR.zw; bg = texture(uDec, uDUV.xy + clamp(q, 0., 1.) * uDUV.zw).rgb * L; }
   vec3 Tr = exp(-vC.rgb * (.6 + 2.6 * z) * vC.a);   // vC.rgb : absorbance/cm ; vC.a : épaisseur en cm
-  float hi = exp(-pow((x + .35) * 5., 2.)) * .8 + exp(-pow((x - .6) * 7., 2.)) * .2;
+  float hi = exp(-pow(abs((x + .35) * 5.), 2.)) * .8 + exp(-pow(abs((x - .6) * 7.), 2.)) * .2;
   float ond = .9 + .1 * sin(vPx.y * .6 - uT * 40.);
   vec3 c = bg * Tr * ond + L * hi;
   float a = smoothstep(1., .8, abs(x));

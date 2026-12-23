@@ -284,8 +284,9 @@
       };
       const haut = (e) => {
         if (!geste || geste.id !== e.pointerId) return;
-        if (geste.type === 'mur' && e.type === 'pointerup') { const d = local(e)[0] - geste.p0[0]; if (Math.abs(d) > 50 * k) voisin(d < 0 ? 1 : -1); }
-        if (geste.type === 'tableau') { ctx.emettre('action'); if (ill().suite) message = ill().suite(S()) || ''; salir(); }
+        const g = geste;                                  // voisin() change de tableau et efface le geste en cours
+        if (g.type === 'mur' && e.type === 'pointerup') { const d = local(e)[0] - g.p0[0]; if (Math.abs(d) > 50 * k) voisin(d < 0 ? 1 : -1); }
+        if (g.type === 'tableau') { ctx.emettre('action'); if (ill().suite) message = ill().suite(S()) || ''; salir(); }
         geste = null;
       };
       cv.addEventListener('pointerdown', bas); cv.addEventListener('pointermove', bouge);

@@ -3708,7 +3708,7 @@ vec4 evalLowClouds(vec3 rd, vec3 skyCol, out float lowTrans) {
       float powder = 1.0 - exp(-d * 2.6);
       float bp = mix(1.0, 0.45 + 1.05 * powder, sat(0.65 - cosS * 0.4));
 
-      float rim = pow(sat(cosS),8.0)*(1.0-ramp(0.06,0.91,d));
+      float rim = pow(abs(sat(cosS)),8.0)*(1.0-ramp(0.06,0.91,d));
       vec3 sunLit = vec3(1.13,1.066,1.01)*sunT*(beer*bp*(1.15+1.9*phS+rim)+beerMS*0.46);
 
       // Moonlight lighting (top-lit clouds when Moon is above!)
@@ -4509,7 +4509,7 @@ void main() {
       vec2 pos=mix(layerUV,sunUV,(float(s)+0.5)*0.102);
       occlusion+=texture2D(uCloudLayer,clamp(pos,0.0,1.0)).a;
     }
-    col+=sunT0*vec3(0.32,0.203,0.106)*vis*pow(cosSun,6.0)*(1.0-occlusion/9.0);
+    col+=sunT0*vec3(0.32,0.203,0.106)*vis*pow(abs(cosSun),6.0)*(1.0-occlusion/9.0);
   }
 
   float cDist=999.0;

@@ -927,7 +927,7 @@ function materiauPlaneteTexturee(c, t) {
  c=mix(c,vec3(.95,.972,1.)*(.04+sqrt(max(0.,d))*1.12),smoothstep(.055,.81,weather)*.92);
  vec3 city=texture2D(night,p).rgb;
  c+=pow(city,vec3(1.2))*vec3(1.57,1.02,.52)*(1.-dawn)*(1.-weather*.6);
- c+=vec3(.12,.42,1.)*pow(1.-mu,2.)*(.21+.53*dawn);
+ c+=vec3(.12,.42,1.)*pow(abs(1.-mu),2.)*(.21+.53*dawn);
  c+=vec3(1.,.43,.13)*exp(-abs(d)*17.)*rim;
  `
      : n
@@ -1391,7 +1391,7 @@ class FabriqueAstres {
             col = mix(col, vec3(0.96, 0.91, 0.78), smoothstep(0.68, 0.9, turbulence) * 0.5);
             float lon = atan(p.z, p.x);
             float dl = atan(sin(lon - 1.25), cos(lon - 1.25));
-            float spot = exp(-pow(dl / 0.34, 2.0) - pow((lat + 0.27) / 0.13, 2.0));
+            float spot = exp(-pow(abs(dl / 0.34), 2.0) - pow(abs((lat + 0.27) / 0.13), 2.0));
             col = mix(col, vec3(0.72, 0.22, 0.10), spot * 0.9);
           } else if (uProfile < 14.5) {
             // Saturn: soft gold bands
@@ -1408,7 +1408,7 @@ class FabriqueAstres {
             col = mix(col, vec3(0.84, 0.92, 1.0), clouds * 0.62);
             float lon = atan(p.z, p.x);
             float dl = atan(sin(lon + 0.8), cos(lon + 0.8));
-            float spot = exp(-pow(abs(dl) / 0.28, 2.0) - pow(abs(p.y - 0.15) / 0.12, 2.0));
+            float spot = exp(-pow(abs(abs(dl) / 0.28), 2.0) - pow(abs(abs(p.y - 0.15) / 0.12), 2.0));
             col *= 1.0 - spot * 0.48;
           } else if (uProfile < 17.5) {
             // Cinder: dark basalt with glowing fissures
@@ -2247,7 +2247,7 @@ class SceneBerceau {
           if (r > 0.5 || r < 0.1) discard;
           float a = atan(c.y, c.x);
           float n = .44+.26*sin(255.*r+1.6*sin(a*3.+r*42.-uTime*.35))+.18*sin(460.*r+3.*sin(4.*a+uTime*.18))+.12*cos(700.*r+cos(a*7.));
-          float gaps = (.24+.76*smoothstep(.04,.89,n))*(1.-.94*exp(-pow(abs(r-.28)*98.,2.)))*(1.-.86*exp(-pow(abs(r-.37)*155.,2.)));
+          float gaps = (.24+.76*smoothstep(.04,.89,n))*(1.-.94*exp(-pow(abs(abs(r-.28)*98.),2.)))*(1.-.86*exp(-pow(abs(abs(r-.37)*155.),2.)));
           float ring = smoothstep(0.1, 0.2, r)*(1.0-smoothstep(0.34, 0.5, r));
           vec3 col = mix(vec3(0.9,0.55,0.25), vec3(0.5,0.7,0.9), smoothstep(0.15,0.45,r));
           gl_FragColor = vec4(col, gaps*ring*0.25);
@@ -2926,9 +2926,9 @@ class SceneAurores {
    // émissions par altitude (km)
    float bord = smoothstep(vPied - 4.0, vPied + 2.0, a);
    float sommetVert = vPied + 22.0;
-   float vert = bord * exp(-pow((a - sommetVert) / (a < sommetVert ? 16.0 : 60.0), 2.0));
-   float rouge = (0.04 + 0.1 * smoothstep(0.8, 1.2, uIntensity)) * smoothstep(160.0, 230.0, a) * exp(-pow((a - 260.0) / 80.0, 2.0));
-   float fr = (0.25 + 0.55 * smoothstep(0.6, 1.2, uIntensity)) * bord * exp(-pow((a - vPied - 1.5) / 4.5, 2.0));
+   float vert = bord * exp(-pow(abs((a - sommetVert) / (a < sommetVert ? 16.0 : 60.0)), 2.0));
+   float rouge = (0.04 + 0.1 * smoothstep(0.8, 1.2, uIntensity)) * smoothstep(160.0, 230.0, a) * exp(-pow(abs((a - 260.0) / 80.0), 2.0));
+   float fr = (0.25 + 0.55 * smoothstep(0.6, 1.2, uIntensity)) * bord * exp(-pow(abs((a - vPied - 1.5) / 4.5), 2.0));
    vec3 col = uVert * vert + uRouge * rouge + uFrange * fr;
    // vu par la tranche, un rideau traverse plus de matière : il paraît plus brillant
    vec3 V = normalize(cameraPosition - vW);

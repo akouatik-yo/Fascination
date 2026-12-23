@@ -51,12 +51,12 @@ void main(){
       } else {
         /* cylindre, plaque, aile, paroi : verre épais taillé ; le bord concentre la lumière, le cœur la laisse passer */
         float R = g < .5 ? T : max(uGrain * .10, 2.); float h = clamp(ep / R, 0., 1.);
-        float bord = exp(-ep / (R * .16 + px)), lis = exp(-pow((ep - R * .22) / (R * .07 + px * .6), 2.));
+        float bord = exp(-ep / (R * .16 + px)), lis = exp(-pow(abs((ep - R * .22) / (R * .07 + px * .6)), 2.));
         float cote = dot(n2, L);
         vec3 teinte = uLum == 1 ? vec3(.03, .035, .12) : uLum == 0 ? vec3(.62, .73, .72) : vec3(.52, .56, .50);
         col = teinte * (1. - .62 * bord) ;
         col += (uLum == 1 ? vec3(.10, .10, .45) : vec3(.42)) * lis * (.35 + .65 * max(cote, 0.));
-        col += (uLum == 1 ? vec3(.12, .12, .5) : vec3(.9)) * pow(max(cote, 0.), 5.) * exp(-pow((ep - R * .42) / (R * .13 + px), 2.)) * .6;
+        col += (uLum == 1 ? vec3(.12, .12, .5) : vec3(.9)) * pow(max(cote, 0.), 5.) * exp(-pow(abs((ep - R * .42) / (R * .13 + px)), 2.)) * .6;
         if (g < .5) col = mix(col, col * (.9 + .25 * dot(q / T, L)), .8);
       }
       col = mix(col * 12.92, 1.055 * pow(max(col, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, col));
@@ -84,14 +84,14 @@ void main(){
     else {
       float t = y > 0. ? y / ef : x / ep;                 // 0 côté eau, 1 côté air
       float a = .13 + .55 * exp(-t * (y > 0. ? 9. : 5.)) + .42 * exp(-(1. - t) * (y > 0. ? 10. : 5.));
-      float b = exp(-pow((t - .42) / .13, 2.)) * .75;
+      float b = exp(-pow(abs((t - .42) / .13), 2.)) * .75;
       vec3 c = mix(sombre, clair, b); a = max(a * .8, b * .8) * fo; r = vec4(c * a, a);
     }
   } else if (y <= 0. && x <= 0.){
     /* contact de l'eau et du verre : un filet d'ombre, à l'intérieur */
     float i = min(min(-x, -y) , 40.); float a = .10 * exp(-i / 2.2) * fo; r = vec4(sombre * .5 * a, a);
     float men = 5. * exp(x / 7.), z = h - men;            // l'eau remonte le long du verre
-    float li = exp(-pow(z / .9, 2.)) * .50, sous = exp(-pow((z + 3.) / 2.2, 2.)) * .55 * (uLum == 1 ? .4 : 1.);
+    float li = exp(-pow(abs(z / .9), 2.)) * .50, sous = exp(-pow(abs((z + 3.) / 2.2), 2.)) * .55 * (uLum == 1 ? .4 : 1.);
     if (z < 6.){ float A = max(li, sous) * fo; vec3 c = mix(clair, sombre * .8, li / max(li + sous, 1e-3)); vec4 q = vec4(c * A, A); r = q + r * (1. - A); }
   }
   o = r;

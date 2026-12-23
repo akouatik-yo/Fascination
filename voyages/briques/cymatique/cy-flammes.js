@@ -210,7 +210,7 @@ vec4 appareil(vec2 q, float doux, float vif, float aa){
     if (mb > 0.) { c = mix(c, laiton(q, (q.y - yc) / (r * 1.22), doux, vif, 1.05) * (1. - .45 * smoothstep(r * .4, r * .6, u)) * (1. - .6 * g2((u - r * .28) / (r * .035))), mb); a = max(a, mb); }
     float tige = boite(vec2(abs(u - r * .82) - r * .24, abs(q.y - yc) - r * .25), aa);
     if (tige > 0.) { c = mix(c, laiton(q, (q.y - yc) / (r * .25), doux, vif, .85), tige); a = max(a, tige); }
-    float R = r * .68 * sqrt(max(0., 1. - pow((u - r * 1.32) / (r * .46), 2.)));
+    float R = r * .68 * sqrt(max(0., 1. - pow(abs((u - r * 1.32) / (r * .46)), 2.)));
     float b = boite(vec2(abs(u - r * 1.32) - r * .46, abs(q.y - yc) - R), aa);
     if (b > 0.) {
       float stries = .72 + .28 * smoothstep(-.2, .2, sin((q.y - yc) / r * 22.));
@@ -224,7 +224,7 @@ vec4 appareil(vec2 q, float doux, float vif, float aa){
     float t = smoothstep(.93, .84, e);
     if (t > 0.) c = mix(c, vec3(.004, .003, .003) + uLum * doux * .03 * smoothstep(-.2, .9, h.x), t);
   } else if (uBout == 2 && u > 0.) {
-    float lg = r * 1.45, bord = r * (1.02 + .1 * (bruit(q / 3.) - .5)) * sqrt(max(0., 1. - pow(max(0., u - lg * .6) / (lg * .4), 2.)));
+    float lg = r * 1.45, bord = r * (1.02 + .1 * (bruit(q / 3.) - .5)) * sqrt(max(0., 1. - pow(abs(max(0., u - lg * .6) / (lg * .4)), 2.)));
     float mf = boite(vec2(u - lg, abs(q.y - yc) - bord), aa);
     if (mf > 0.) {
       float f = bruit(q * .9) * .6 + bruit(q * .31) * .4;
@@ -311,7 +311,7 @@ void main(){
       float y = mi - (g.g * cs - g.b * sn) * A, y2 = mi - (gv.g * cs - gv.b * sn) * A;
       float d = abs(p.y - y) / sqrt(1. + (y2 - y) * (y2 - y));
       vec3 col = vec3(1.1, .72, .3) * (smoothstep(1.7, .4, d) + exp(-d / 4.) * .12);
-      float e = min(abs(p.y - (mi - g.r * A)), abs(p.y - (mi + g.r * A))) / sqrt(1. + pow((gv.r - g.r) * A, 2.));
+      float e = min(abs(p.y - (mi - g.r * A)), abs(p.y - (mi + g.r * A))) / sqrt(1. + pow(abs((gv.r - g.r) * A), 2.));
       col += vec3(.2, .36, .62) * smoothstep(1.3, .3, e) * step(.35, fract(p.x / 9.));
       col += vec3(.05, .07, .11) * smoothstep(1., .2, abs(p.y - mi));
       for (int i = 0; i < 24; i++) {

@@ -5099,7 +5099,7 @@ void main(){
  if(a<.009)discard;
  float beam=beamAt(world,L[0],D)+beamAt(world,L[1],D);
  float gleam=.5+.5*sin(p.x*24.+p.y*6.+t*.74+sin(p.y*12.+t*.48)+id);
- float glint=pow(.5+.5*cos(p.y*28.+sin(p.x*7.+t*.26)-t*1.48),6.);
+ float glint=pow(abs(.5+.5*cos(p.y*28.+sin(p.x*7.+t*.26)-t*1.48)),6.);
  float glow=smoothstep(.22,.91,hot)*(1.12*life+.1);
 
  float lit=lamp*(.24+.56*beam)*exp(-.038*d);
@@ -5713,7 +5713,7 @@ void main(){
     float bar=mix(0.55,smoothstep(0.08,0.3,f)*smoothstep(0.95,0.6,f),lod);
     float across=smoothstep(0.0,0.25,vUv.x)*smoothstep(1.0,0.75,vUv.x);
     float ph=id*0.085-uPat.w+0.15*sin(id*0.7+uTime*0.6);
-    float beat=pow(0.5+0.5*sin(6.28318*ph),2.0);
+    float beat=pow(abs(0.5+0.5*sin(6.28318*ph)),2.0);
     irid=spectrum(fract(ph+andv*0.8+vUv.x*0.25))*bar*across*(0.12+1.7*beat)*uPat.z;
     tex=0.6*bar*across;
   } else if(pt==4){
@@ -5749,7 +5749,7 @@ void main(){
     float a=vUv.x*6.28318;
     float nca=uPat.y;
     float canal=smoothstep(0.09,0.015,abs(sin(a*nca*0.5)));
-    float ring=exp(-pow(abs(vUv.y-uPat.z)/0.07,2.0));
+    float ring=exp(-pow(abs(abs(vUv.y-uPat.z)/0.07),2.0));
     float inner=smoothstep(0.55,0.35,vUv.y);
     tex=0.82+1.6*canal*inner;
     alb=mix(alb,vec3(0.95,0.45,0.35),canal*inner*0.35);
@@ -5781,7 +5781,7 @@ void main(){
     // Halitrephes : irisation des canaux sous le projecteur, sans bioluminescence inventee
     float a=vUv.x*6.28318;
     float spoke=pow(max(0.0,cos(a*uPat.y*0.5)),18.0);
-    float ring=exp(-pow(abs(vUv.y-0.58)/0.22,2.0));
+    float ring=exp(-pow(abs(abs(vUv.y-0.58)/0.22),2.0));
     irid=spectrum(fract(a/6.28318+vUv.y*0.32+andv*0.38))*spoke*ring*uPat.z;
     tex=0.78+0.45*spoke*ring;
     em=0.0;
@@ -5797,7 +5797,7 @@ void main(){
     // Rosace de la cloche fictive : anneaux concentriques et petales lents
     float a=vUv.x*6.28318;
     float petals=0.5+0.5*cos(a*uPat.y+sin(vUv.y*8.0-uTime*0.18));
-    float band=exp(-pow(abs(vUv.y-0.72)/0.11,2.0));
+    float band=exp(-pow(abs(abs(vUv.y-0.72)/0.11),2.0));
     irid=spectrum(fract(petals+vUv.y*0.45+uTime*0.025))*band*0.55;
     tex=0.76+0.38*petals*band;
     em=0.10+0.58*petals*band;
@@ -5810,13 +5810,13 @@ void main(){
    float node=pow(.5+.5*scale,5.)*pow(.5+.5*stripe,3.);
    alb=mix(vec3(.017,.077,.16),vec3(.21,.56,.63),.36+.32*stripe+.28*node);
    seam=.57*node;
-   em=.08+.49*node+.24*pow(.5+.5*stripe,6.);
+   em=.08+.49*node+.24*pow(abs(.5+.5*stripe),6.);
    irid=spectrum(fract(u*.73+v+.34*andv+.08*uTime))*.29;
   }
   if(pt==18||pt==19){
    float warp=u+.016*sin(v*5.2+uTime*1.2+u*17.);
    float bar=pow(.5+.5*cos(172.8*warp+v*9.),11.);
-   float vein=pow(.5+.5*sin(warp*526.+v*29.+2.*sin(31.*warp)),4.);
+   float vein=pow(abs(.5+.5*sin(warp*526.+v*29.+2.*sin(31.*warp))),4.);
    float edge=pow(v,11.);
    float wave=.5+.5*sin(u*24.-uTime*1.45+v*8.);
    alb=mix(alb,vec3(.13,.96,.78),wave*.43);
@@ -5837,9 +5837,9 @@ void main(){
     float fold=exp(-abs(v-lobe)*40.);
     seam=(.68*ribs+.22*lace+.3*fold)*smoothstep(.01,.38,v)+ring;
     bead=smoothstep(.56,.87,m)*smoothstep(.18,.8,v);
-    glint=pow(.5+.5*cos(18.*v-2.*uTime+a*3.),4.);
+    glint=pow(abs(.5+.5*cos(18.*v-2.*uTime+a*3.)),4.);
     tex*=.84+.13*n+.18*m+.2*fold+.12*cos(phase);
-    opa=clamp(opa*(.7+seam*.94+.22*n)+.19*bead+.19*pow(1.-andv,2.),.025,.93);
+    opa=clamp(opa*(.7+seam*.94+.22*n)+.19*bead+.19*pow(abs(1.-andv),2.),.025,.93);
     alb=mix(alb,vec3(.99,.48,.28),fold*.34);
     em=em*.38+seam*(.4+glint*.92)+bead*.9;
     if(pt==12)irid+=vec3(.95,.37,.09)*ribs+vec3(.88,.14,.57)*fold;
@@ -5910,7 +5910,7 @@ void main(){
   col+=irid*(0.55+0.45*edge)*(0.0+1.4*clamp((a0.r+a1.r)*0.65,0.0,1.0));
   // absorption de l'eau sur le trajet : le rouge meurt le premier, le bleu persiste
   col*=exp(-uAbs*dCam*.32*uReach);
-    vec3 rimLight=vec3(.24,.76,1.)*pow(1.-min(andv,1.),2.)*(.14+.86*max(Nf.y,0.));
+    vec3 rimLight=vec3(.24,.76,1.)*pow(abs(1.-min(andv,1.)),2.)*(.14+.86*max(Nf.y,0.));
   col+=rimLight*min(1.,uLampCol[0].g)*1.25;
   col+=vec3(.61,.84,1.)*(seam*.97+bead*.84)*min(1.5,a0.b+a1.b);
   if(pt==5){col+=vec3(1.)*pow(s0,35.)*.85*a0.b;}
@@ -6068,7 +6068,7 @@ void main(){
   for(int n=0;n<12;n++){float open=hasDepth>.5?step(.99995,texture2D(depthTex,q).r):1.;float w=1.-float(n)/14.;shaft+=open*w;wsum+=w;q+=dv;}
   shaft/=wsum;
   vec2 dd=vUv-sunUV;float ang=atan(dd.x,-dd.y);
-  float rays=.35+.65*pow(texture2D(noiseTex,vec2(ang*.9+t*.004,.31)).r*1.25,3.)+.5*pow(texture2D(noiseTex,vec2(ang*2.3-t*.006,.71)).r,4.);
+  float rays=.35+.65*pow(texture2D(noiseTex,vec2(ang*.9+t*.004,.31)).r*1.25,3.)+.5*pow(abs(texture2D(noiseTex,vec2(ang*2.3-t*.006,.71)).r),4.);
   float fall=exp(-1.6*length(dd));
   sum+=sunCol*shaft*rays*fall*sunK;
  }
@@ -8225,7 +8225,7 @@ void main(){
   float ember=pow(smoothstep(.35,.85,.55*fine.g+.55*grain.r),2.);
   color*=1.-.55*smoothstep(.8,.95,v);                                   // croûte de sulfures noircie près du sommet
   color+=vec3(1.,.28,.04)*(rim*(.25+1.3*ember)+crack*.7)*flick;         // braises du cratère et fentes chaudes
-  color+=vec3(1.,.55,.18)*pow(rim,6.)*ember*flick*.9;
+  color+=vec3(1.,.55,.18)*pow(abs(rim),6.)*ember*flick*.9;
  }
  color+=sparkLight(P)*(.1+albedo)*(.28+face);float mist=smoothstep(3.,25.,d);
  vec3 water=fog*(.77+.53*(P.y-eye.y)/d);

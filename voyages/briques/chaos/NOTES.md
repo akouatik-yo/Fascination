@@ -45,3 +45,5 @@ sortante posée par-dessus, effacée en 1,5 s (deux bancs vivants à la fois co�
 
 ## Reste à faire
 Image étirée contre domaine agrandi ; houle de la nappe en mouvement doux ; essais sur appareil réel.
+## Fluidité (23/12)
+Les longs tissages (volière, traversées, couplage) se font par tranches (`CH.noyau.chantier`, générateurs ; `finir()` pour photo, sauvegarde, essais) : plus d'image figée. La nuit du fond est calculée au sixième (`F.nuitDe`) : deux bruits 3D de moins par pixel.

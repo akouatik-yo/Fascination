@@ -185,8 +185,10 @@ vec3 nuit(vec2 uv, float asp){
 }
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 `;
+  /* la nuit du fond est très lisse : calculée au sixième de la définition puis agrandie, elle coûte trente fois moins à la carte */
+  const FS_NUIT = COMMUN + `in vec2 vUv; out vec4 o; uniform float uAsp;` + NUIT + `void main(){ o = vec4(nuit(vUv, uAsp), 1.); }`;
   const FS_FIN = COMMUN + `
-in vec2 vUv; out vec4 o; uniform sampler2D uA, uH; uniform float uExpo, uHalo, uFond, uT, uAsp, uCont, uSat;
+in vec2 vUv; out vec4 o; uniform sampler2D uA, uH, uNuit; uniform float uExpo, uHalo, uFond, uT, uCont, uSat;
 ` + NUIT + `
 void main(){
   vec3 c = texture(uA, vUv).rgb * uExpo, h = texture(uH, vUv).rgb * uExpo * uHalo;
@@ -197,7 +199,7 @@ void main(){
   vec3 u = pow(c / m, vec3(uSat * (1. + 1.1 * (1. - min(t, 1.))))); float gris = dot(u, vec3(.3, .55, .15));
   u = mix(u, mix(vec3(gris), vec3(1., .96, .9), .8), .5 * smoothstep(.72, 1.02, t));
   vec3 d = u * t * t * (.25 + .85 * t);
-  if (uFond > 0.) d += nuit(vUv, uAsp) * uFond * (1. - t);
+  if (uFond > 0.) d += texture(uNuit, vUv).rgb * uFond * (1. - t);
   d = pow(max(d, 0.), vec3(1. / 2.2));
   d += (hash(gl_FragCoord.xy + fract(uT) * 71.) - .5) / 200.;
   o = vec4(d, 1.);
@@ -215,7 +217,7 @@ void main(){
     const boule = new Float32Array(NB * N * 5);       // par tronçon : centre, rayon, écart à la corde (pour choisir le détail)
     const aCouper = new Uint8Array(N).fill(1);
     for (let i = 0; i < N; i++) { meta[i * 8 + 1] = -1; meta[i * 8 + 2] = 0.4; meta[i * 8 + 3] = 1; }
-    let P, PT, PF, PC, PL = null, tPts, tMeta, tirage, scene, vao, w = 0, h = 0, metaSale = true, c0 = Infinity, c1 = -1, tout = true;
+    let P, PT, PF, PC, PN, PL = null, ciel = null, cleCiel = '', tPts, tMeta, tirage, scene, vao, w = 0, h = 0, metaSale = true, c0 = Infinity, c1 = -1, tout = true;
     let pal = SOIE.map(hexLin).flat(), M = null, versionDonnees = 0;
     const lots = PAS.map(() => ({ d: new Float32Array(512), n: 0, vao: null, buf: null, cap: 0 }));
     const stats = { sommets: 0, troncons: 0, ecartes: 0, repris: false };
@@ -224,7 +226,7 @@ void main(){
     const ETAPES = 8;
 
     function gpu() {
-      P = C.programme(VS, FS, 'fils'); PT = C.programme(VS_TETE, FS_TETE, 'lanternes'); PF = C.programme(null, FS_FIN, 'tirage des fils'); PC = C.programme(null, FS_COPIE, 'reprise'); PL = null;
+      P = C.programme(VS, FS, 'fils'); PT = C.programme(VS_TETE, FS_TETE, 'lanternes'); PF = C.programme(null, FS_FIN, 'tirage des fils'); PC = C.programme(null, FS_COPIE, 'reprise'); PN = C.programme(null, FS_NUIT, 'nuit des fils'); PL = null; ciel = null; cleCiel = '';
       tPts = C.texture(W, N, { format: 'rgba32f', filtre: 'proche', donnees: pts }); tMeta = C.texture(2, N, { format: 'rgba32f', filtre: 'proche', donnees: meta });
       tirage = window.TIRAGE.creer(C, { niveaux: 6 }); vao = gl.createVertexArray(); scene = null; tout = true; metaSale = true; M = null;
       pose.devant = pose.derriere = null; pose.pret = false; pose.fixe = 0;
@@ -330,6 +332,15 @@ void main(){
     };
     const normer = (o) => { o.long = Math.min(o.long || W - 3, W - 3); return o; };
 
+    /* le fond de nuit, refait seulement quand le regard bouge */
+    function nuitDe(cam) {
+      const d = F.decor(cam, {}), l = Math.max(2, Math.ceil(w / 6)), ht = Math.max(2, Math.ceil(h / 6));
+      if (!ciel || ciel.w !== l || ciel.h !== ht) { if (ciel) C.liberer(ciel); ciel = C.cible(l, ht, { format: 'rgba16f' }); cleCiel = ''; }
+      const cle = [d.uAsp, d.uDroite, d.uHaut, d.uAvant, d.uCentre, d.uTan].join();
+      if (cle !== cleCiel) { cleCiel = cle; C.melange(null); C.passe(PN, ciel, d); }
+      return ciel;
+    }
+
     /* la soie : un paquet de tronçons ajouté à une image HDR */
     function soie(cam, o, sc) {
       trier(cam, Object.assign({ marge: (o.rayon || 0.0012) * 2 + (o.grosBrin || 0) * 1.6 }, o), sc.w, sc.h);
@@ -363,6 +374,7 @@ void main(){
     }
 
     const F = {
+      nuitDe: (cam) => nuitDe(cam),
       fils: N, points: W, donnees: pts, compte: nb, stats,
       taille, ajouter,
       couper(i) { aCouper[i] = 1; },
@@ -422,9 +434,9 @@ void main(){
       },
       /* halo, densité en logarithme et nuit : de l'image HDR à l'écran */
       finir(cam, o, src, vue) {
-        const halo = tirage.halo(src, { poids: [0.6, 0.8, 1, 1, 0.9, 0.8] });
+        const halo = tirage.halo(src, { poids: [0.6, 0.8, 1, 1, 0.9, 0.8] }), nuit = nuitDe(cam);
         gl.bindFramebuffer(gl.FRAMEBUFFER, o.cible || null); gl.viewport(vue[0], vue[1], vue[2], vue[3]); C.melange(o.melange || null);
-        C.utiliser(PF, Object.assign({ uA: src, uH: halo, uExpo: o.exposition || 1, uHalo: o.halo !== undefined ? o.halo : 0.05, uT: o.t || 0, uCont: o.contraste || 6, uSat: o.saturation || 1.25 }, F.decor(cam, o)));
+        C.utiliser(PF, Object.assign({ uA: src, uH: halo, uNuit: nuit, uExpo: o.exposition || 1, uHalo: o.halo !== undefined ? o.halo : 0.05, uT: o.t || 0, uCont: o.contraste || 6, uSat: o.saturation || 1.25 }, F.decor(cam, o)));
         C.plein(); gl.bindVertexArray(null); C.melange(null);
       },
       decor: (cam, o) => ({ uFond: o.fond === false ? 0 : 1, uAsp: w / h, uCentre: cam.decalage || [0, 0], uDroite: cam.droite, uHaut: cam.haut, uAvant: cam.avant, uTan: [Math.tan(cam.fov / 2) * w / h, Math.tan(cam.fov / 2)] }),
@@ -443,7 +455,7 @@ void main(){
       },
       restaurer() { gpu(); },
       detruire() {
-        for (const x of [P, PT, PF, PC, PL, tPts, tMeta, scene, pose.devant, pose.derriere]) if (x) C.liberer(x);
+        for (const x of [P, PT, PF, PC, PN, PL, ciel, tPts, tMeta, scene, pose.devant, pose.derriere]) if (x) C.liberer(x);
         for (const l of lots) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.buf); } if (M) M.detruire(); tirage.liberer(); gl.deleteVertexArray(vao); P = null;
       }
     };
@@ -451,7 +463,7 @@ void main(){
   }
   /* photo : le même dessin, à la largeur voulue, sans interface */
   /* ce que les fils compilent (mêmes textes), pour le préparer sans attendre */
-  FI.programmes = () => [[VS, FS, 'fils'], [VS_TETE, FS_TETE, 'lanternes'], [null, FS_FIN, 'tirage des fils'], [null, FS_COPIE, 'reprise'], [VS_LUMIERE, FS_LUMIERE, 'lumière des fils'], ...CH.noyau.tirages()];
+  FI.programmes = () => [[VS, FS, 'fils'], [VS_TETE, FS_TETE, 'lanternes'], [null, FS_FIN, 'tirage des fils'], [null, FS_COPIE, 'reprise'], [null, FS_NUIT, 'nuit des fils'], [VS_LUMIERE, FS_LUMIERE, 'lumière des fils'], ...CH.noyau.tirages()];
   FI.photo = function (canvas, F, large, L, H, dessiner, camera, remettre) {
     const k = Math.min((large || 2048) / L, 3200 / Math.max(L, H)), w = Math.round(L * k), h = Math.round(H * k);      // largeur voulue, grand côté borné à 3200
     canvas.width = w; canvas.height = h; F.taille(w, h); dessiner(camera());

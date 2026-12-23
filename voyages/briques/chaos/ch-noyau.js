@@ -52,6 +52,12 @@
       };
     }
   }
+  /* un long tissage (générateur) fait par tranches, une par image ; finir() l'achève d'un coup (photo, sauvegarde, essais) */
+  CH.noyau.chantier = function () {
+    let g = null;
+    const tirer = (ms) => { const fin = performance.now() + ms; while (g) { const c = g; if (c.next().done && c === g) g = null; if (performance.now() >= fin) break; } return !g; };
+    return { lancer(x) { g = x; }, get enCours() { return !!g; }, avancer: (ms) => tirer(ms), finir: () => tirer(Infinity) };
+  };
   /* une toile GL qui n'a rien dessiné pendant cette image se lit vide : on note les dessins pour ne pas la juger à tort */
   N.dessins = new WeakSet();
   if (g.WebGL2RenderingContext) {

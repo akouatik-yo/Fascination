@@ -55,9 +55,10 @@
           return Object.assign(f, { M: champs[k].M, R: champs[k].R, cle: 'k' + k, gouttes: [], repos: new Float64Array(PLACES * PLACES).fill(-1e9), parUnite: 0.48 / a.demi, etendue: a.demi / 0.48 * 0.5, fen: null, sale: true });
         });
         coef = sys.params.findIndex((x) => x.cle === comp.coef[0]); base = p[coef]; plage = comp.coef[1];
-        battement(); recommencer(); R.cadrer(vueDe(comp)); R.nuage((i, o) => { const d = F.donnees, k = (((i * 37) % NT) * F.points + (i * 101) % F.points) * 4; o[0] = d[k]; o[1] = d[k + 1]; o[2] = d[k + 2]; return true; });
+        battement(); recommencer(); R.cadrer(vueDe(comp)); 
         plat.x = plat.y = 0.5; plat.z = 1;
       }
+      function nuage() { R.nuage((i, o) => { const d = F.donnees, k = (((i * 37) % NT) * F.points + (i * 101) % F.points) * 4; o[0] = d[k]; o[1] = d[k + 1]; o[2] = d[k + 2]; return true; }); }
       /* une composition donne sa vue, ou la place de l'oeil par rapport à la feuille (vue comme une table) */
       function vueDe(c) { if (!c.table) return c.vue; const n = feuilles[0].n, a = c.table, b = a.portrait; return Object.assign(S.vueSur(n, a.haut, a.tour, { debord: a.debord }), { portrait: S.vueSur(n, b.haut, b.tour, { debord: b.debord }) }); }
       const nu = new Float32Array(COTE * COTE * 2); for (let i = 0; i < COTE * COTE; i++) nu[2 * i] = 1;
@@ -69,12 +70,18 @@
       }
       function habiller() { F.vider(); F.palette(sys.soie); for (let i = 0; i < NT; i++) F.habiller(i, { eclat: 0.3 + 0.7 * ((i * 0.618) % 1), gros: 0.75 + 0.5 * ((i * 0.377) % 1) }); }
       function recommencer() {
-        p[coef] = base; troupe = S.troupe(sys, NT, 4, p); habiller();
+        p[coef] = base; habiller();
         for (const f of feuilles) { regler(f.M); f.M.ecrire(nu); f.M.generation = 0; f.M.germe(1); f.R.oublier(); f.gouttes = []; f.repos.fill(-1e9); f.sale = true; }
         regler(J); J.ecrire(nu); J.generation = 0; J.germe(1); jVit = false; jRetard = 0; RJ.oublier(); jSale = true;
         battements = passages = semees = 0; attente = []; moyenne = 0; lente = -1; elan = 0; jalons = [];
         /* les fils ont déjà un chemin derrière eux ; l'étoffe, elle, est nue */
-        for (let k = 0; k < POINTS; k++) filer(null); const avant = comp.chauffe === undefined ? 90 : comp.chauffe; for (let k = 0; k < avant; k++) battre(true);
+        chantier.lancer(tisser());
+      }
+      const chantier = N.chantier();
+      function* tisser() {      // par tranches : d'un bloc, l'image se figeait
+        troupe = yield* S.troupeEnTranches(sys, NT, 4, p);
+        for (let k = 0; k < POINTS; k++) { filer(null); if (k % 4 === 3) yield; } const avant = comp.chauffe === undefined ? 90 : comp.chauffe; for (let k = 0; k < avant; k++) { battre(true); yield; }
+        nuage();
       }
       let jSale = true;
       /* le fil avance d'un temps ; vu(k, s, u) à chaque passage de la feuille k */
@@ -203,7 +210,7 @@
       const inst = {
         taille(l, h) { L = Math.max(1, l); H = Math.max(1, h); R.taille(L, H); tailler(); },
         image(temps, dt) {
-          if (!eveil || C.perdu) return; t = temps; J0.image(); q = J0.lire(ctx, dt); apparait += (1 - apparait) * (1 - Math.exp(-dt * 1.6)); if (apparait > 0.995) apparait = 1;
+          if (!eveil || C.perdu) return; t = temps; if (chantier.enCours && !chantier.avancer(14)) return; J0.image(); q = J0.lire(ctx, dt); apparait += (1 - apparait) * (1 - Math.exp(-dt * 1.6)); if (apparait > 0.995) apparait = 1;
           if (!pause) { acc += Math.min(dt, 0.1); let n = 0; while (acc >= BATTEMENT && n < 2) { battre(); acc -= BATTEMENT; n++; } if (n >= 2) acc = 0; }
           depuis += dt; if (depuis > 45) { depuis = 0; secours = feuilles.map((f) => f.M.lire()); }
           const cam = R.camera(dt); if (!this._.muet) dessiner(null, cam); ecrire();
@@ -211,7 +218,7 @@
         },
         pause(o) { pause = !!o; }, enPause: () => pause,
         recommencer() { recommencer(); },
-        avancer(n) { for (let i = 0; i < n; i++) battre(true); },
+        avancer(n) { chantier.finir(); for (let i = 0; i < n; i++) battre(true); },
         regler(c, v) {
           if (c === 'matiere') matiere = v;
           else if (c === 'vue') { voirV = v; for (const f of feuilles) { f.sale = true; f.style = null; } jSale = true; }
@@ -244,11 +251,11 @@
           { id: 'semer', nom: 'Semer', icone: '<svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>', actif: outil === 'semer' }],
         outil(id) { outil = id; doigts.clear(); },
         legende: () => (retro ? { titre: 'L’étoffe répond', texte: 'Au milieu, l’étoffe bat comme un pouls ; à chaque onde, elle retouche un peu la règle du fil, et le volume respire.' } : jumelle ? { titre: 'Avec et sans le fil', texte: 'La même étoffe, la même règle. À droite, rien ne tombe : elle reste nue.' } : { titre: comp.nom, texte: comp.phrase.charAt(0).toUpperCase() + comp.phrase.slice(1) + '.' }),
-        etat: () => ({ v: 2, banc: 'couplage', composition: comp.id, loi: { f: comp.f, k: comp.k, rayon: comp.rayon, repos: comp.repos }, matiere, injecter, retro, jumelle, vue: voirV, force, cadence, passages, semees, battements, coefficient: p[coef], sonde: [moyenne, lente, elan], du, regard: R.lire(),
+        etat: () => (chantier.finir(), { v: 2, banc: 'couplage', composition: comp.id, loi: { f: comp.f, k: comp.k, rayon: comp.rayon, repos: comp.repos }, matiere, injecter, retro, jumelle, vue: voirV, force, cadence, passages, semees, battements, coefficient: p[coef], sonde: [moyenne, lente, elan], du, regard: R.lire(),
           jalon: jalons.length ? { e: jalons[0].e, du: jalons[0].du, n: battements - jalons[0].b } : null, fils: troupe.etats.map((x) => x.e.slice()), repos: feuilles.map((f) => N.coder(f.repos)), champs: feuilles.map((f) => f.M.etat()), temoin: jVit ? J.etat() : null }),
         restaurer(e) {
           if (!e || e.v === 1) { if (e && e.composition) choisir(e.composition); return; }
-          if (e.composition) choisir(e.composition); if (e.loi) { Object.assign(comp, e.loi); for (const f of feuilles) regler(f.M); regler(J); battement(); }
+          if (e.composition) choisir(e.composition); chantier.finir(); if (e.loi) { Object.assign(comp, e.loi); for (const f of feuilles) regler(f.M); regler(J); battement(); }
           for (const c of ['injecter', 'retro', 'jumelle', 'force', 'cadence']) if (e[c] !== undefined) inst.regler(c, e[c]); if (e.matiere) matiere = e.matiere; if (e.vue) voirV = e.vue;
           if (e.champs) feuilles.forEach((f, i) => { if (e.champs[i]) { f.M.restaurer(e.champs[i]); f.R.oublier(); f.sale = true; f.gouttes = []; } if (e.repos) f.repos.set(N.decoder(e.repos[i])); });
           if (e.temoin) { J.restaurer(e.temoin); jVit = true; } else { J.ecrire(nu); jVit = false; } jSale = true; RJ.oublier();
@@ -261,12 +268,12 @@
         },
         actif(o) { eveil = !!o; if (o) { P.prendre(hote); tailler(); for (const f of feuilles) f.sale = true; } else doigts.clear(); },
         photo(largeur) {
-          const w0 = cv.width, h0 = cv.height, d0 = dim, w = Math.min(2600, largeur || 2000), h = Math.round(w * H / L), cam = R.camera(0);
+          chantier.finir(); const w0 = cv.width, h0 = cv.height, d0 = dim, w = Math.min(2600, largeur || 2000), h = Math.round(w * H / L), cam = R.camera(0);
           cv.width = w; cv.height = h; dim = { w, h, k: w / L }; F.taille(w, h); dessiner(null, cam);
           const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, 0, 0);
           cv.width = w0; cv.height = h0; dim = d0; F.taille(d0.w, d0.h); return Promise.resolve(c);
         },
-        _: { get passages() { return passages; }, get semees() { return semees; }, get M() { return feuilles[feuilles.length >> 1].M; }, J, F, V, regard: R, coefficient: () => p[coef], sonde: () => [moyenne, lente, elan], f: () => feuilles[0], feuilles: () => feuilles, battements: () => battements, clair() { apparait = 1; } },
+        _: { get passages() { return passages; }, get semees() { return semees; }, get M() { return feuilles[feuilles.length >> 1].M; }, J, F, V, regard: R, coefficient: () => p[coef], sonde: () => [moyenne, lente, elan], f: () => feuilles[0], feuilles: () => feuilles, battements: () => battements, clair() { chantier.finir(); apparait = 1; } },
         detruire() { retirer(); lacher(); R.detruire(); prises.forEach((x) => hote.removeEventListener(x[0], x[1], { capture: true })); F.detruire(); V.detruire(); if (miroir) C.liberer(miroir); if (lecteur.f) gl.deleteFramebuffer(lecteur.f); for (const c of champs) { c.M.detruire(); c.R.detruire(); } J.detruire(); RJ.detruire(); schema.remove(); noms.forEach((n) => n.remove()); }
       };
       return inst;

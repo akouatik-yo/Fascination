@@ -50,19 +50,23 @@
       sim++;
     }
     const pasPoint = () => S.couture * S.dt, frac = () => Math.max(0, Math.min(1, temps / pasPoint() - (sim - 1 - AVANCE)));
+    const chantier = N.chantier();
     function peupler() {
-      al = N.alea(11); S = CH.systemes[G.systeme]; F.vider(); F.palette(S.soie); sim = 0;
+      al = N.alea(11); S = CH.systemes[G.systeme]; F.vider(); F.palette(S.soie); sim = 0; suivi.pret = false; chantier.lancer(tisser());
+    }
+    function* tisser() {
       for (const [k0, dep] of [S.depart, S.depart2 || S.depart].entries()) {
         const r = dep.slice(); for (let k = 0; k < 6000; k++) S.pas(r, S.dt, p);
         for (let g = k0; g < VO; g += 2) {
           const saut = 137 + 400 * al(); for (let k = 0; k < saut; k++) S.pas(r, S.dt, p);
           if (!S.sain(r)) for (let c = 0; c < 3; c++) r[c] = dep[c];
           for (let c = 0; c < 3; c++) reserve[g * 3 + c] = r[c];
+          if (g % 8 < 2) yield;
         }
       }
       // on arrive dans une étoffe déjà tissée : les fils ont vécu un temps complet
       for (let g = 0; g < VO; g++) { naitre(g, -1); mort[g] = LONG * (0.25 + 2.3 * al()); }
-      while (sim < LONG + AVANCE + 2) pointer(); temps = (sim - 1 - AVANCE) * pasPoint(); suivi.pret = false;
+      while (sim < LONG + AVANCE + 2) { pointer(); yield; } temps = (sim - 1 - AVANCE) * pasPoint(); suivi.pret = false; ombre = 1;
       R.nuage((i, o) => { const f = (i * 37) % nb(), k = (f * POINTS + (i * 101) % LONG) * 4, d = F.donnees; o[0] = d[k]; o[1] = d[k + 1]; o[2] = d[k + 2]; return true; });
     }
     function changer(id) { G.systeme = id; S = CH.systemes[id]; p = S.defauts(); peupler(); R.cadrer(S.vue); ombre = 1; G.voyage = 'libre'; }
@@ -100,7 +104,8 @@
     const banc = {
       taille(l, h, d) { L = l; H = h; dpr = d || 1; R.taille(l, h); echelle(); },
       image(t, dt) {
-        if (!actif) return; J.image(); q = J.lire(ctx, dt); if (q.echelle !== ech) { ech = q.echelle; echelle(); } ombre *= Math.exp(-dt * 2.2);
+        if (!actif) return; if (chantier.enCours && !chantier.avancer(14)) return;   // l'ancienne image reste à l'écran
+        J.image(); q = J.lire(ctx, dt); if (q.echelle !== ech) { ech = q.echelle; echelle(); } ombre *= Math.exp(-dt * 2.2);
         if (!pause) { temps += dt * S.allure * G.vitesse; let n = 0; while ((sim - 1) * pasPoint() < temps + AVANCE * pasPoint() && n++ < 14) pointer(); if (n >= 14) temps = (sim - 1 - AVANCE) * pasPoint(); }
         const cam = R.camera(dt); mettreAuPoint(cam, dt); if (!this._.muet) F.dessiner(cam, Object.assign(options(cam), { t }));
       },
@@ -125,9 +130,9 @@
       etat: () => ({ v: 1, banc: 'voliere', reglages: Object.assign({}, G), params: Array.from(p), vue: R.lire() }),
       restaurer(q) { if (!q) return; const g = q.reglages || {}; if (g.systeme) changer(g.systeme); Object.assign(G, g); if (q.params) { p = Float64Array.from(q.params); peupler(); } if (q.vue) R.poser(q.vue); if (G.voyage !== 'libre') voyager(G.voyage); ctx.emettre('reglages'); },
       actif(o) { actif = !!o; },
-      photo(large) { const c0 = R.camera(0); return CH.fils.photo(toile.canvas, F, large, L, H, (cam) => F.dessiner(cam, Object.assign(options(cam), { t: 0 })), () => c0, echelle); },
+      photo(large) { chantier.finir(); const c0 = R.camera(0); return CH.fils.photo(toile.canvas, F, large, L, H, (cam) => F.dessiner(cam, Object.assign(options(cam), { t: 0 })), () => c0, echelle); },
       detruire() { retirer(); R.detruire(); garde && garde.detruire && garde.detruire(); F.detruire(); toile.canvas.remove(); },
-      _: { regard: R, F, clair() { ombre = 0; }, systeme: () => S, avancer(s) { for (let k = 0; k < s * 60; k++) { temps += S.allure * G.vitesse / 60; while ((sim - 1) * pasPoint() < temps + AVANCE * pasPoint()) pointer(); } } }
+      _: { regard: R, F, clair() { ombre = 0; }, systeme: () => S, avancer(s) { chantier.finir(); for (let k = 0; k < s * 60; k++) { temps += S.allure * G.vitesse / 60; while ((sim - 1) * pasPoint() < temps + AVANCE * pasPoint()) pointer(); } } }
     };
     return banc;
   }

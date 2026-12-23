@@ -20,6 +20,7 @@
       () => [Math.random(), Math.random(), Math.random(), Math.random()],
     );
     let p = new Float32Array(96);
+    const TB = new Float64Array(321 * 8);
     return {
       draw({ ctx: A, w: u, h: c, time: o, frame: g, preset: y, intensity: E, history: N }) {
         const L = MIN(0.08, o - h);
@@ -78,27 +79,31 @@
           const U = D * (0.311 + m * 0.035 + r * 0.027);
           const k = COS(M * 0.29);
           const G = SIN(M * 0.29);
+          // ce qui ne dépend que du rang Z dans le ruban se calcule une fois par image : même tracé, neuf sinus de moins par point
+          for (let Z = 0; Z <= S; Z++) {
+            const J = (TOUR * Z) / S, oe = J * 3 + M * 0.51 + SIN(J * 2 - M * 0.41) * 0.64, b0 = SIN(oe + M * 0.43) * 0.94 + J * 2;
+            TB.set([COS(J), SIN(J), COS(oe), SIN(oe), SIN(oe + M * 0.3), COS(oe + M * 0.3), COS(b0), SIN(b0)], Z * 8);
+          }
+          const Ue = 0.86 + SIN(M * 0.21) * 0.36, sU = SIN(Ue), cU = COS(Ue);
           for (let X = 0; X < C; X++) {
             let H = X / C;
             let Y = H * TOUR;
             let K = H < 0.37 ? W + H * 60 : H < 0.68 ? P + H * 30 : B + SIN(Y) * 20;
+            const cY = COS(Y), sY = SIN(Y), ph = p[Math.floor(H * 94)] * 0.18;
             A.beginPath();
             for (let Z = 0; Z <= S; Z++) {
-              let J = (TOUR * Z) / S;
-              let oe = J * 3 + M * 0.51 + SIN(J * 2 - M * 0.41) * 0.64;
-              let te = Y + SIN(oe + M * 0.43) * 0.94 + J * 2;
-              let de = 0.28 + SIN(oe - Y + M * 0.3) * 0.09 + p[Math.floor(H * 94)] * 0.18 + r * 0.03;
-              let Se = 1 + COS(oe) * 0.22 + de * COS(te);
-              let Ae = Se * COS(J);
-              let Te = Se * SIN(J);
-              let re = SIN(oe) * 0.47 + de * SIN(te);
+              const o = Z * 8, cte = cY * TB[o + 6] - sY * TB[o + 7], ste = sY * TB[o + 6] + cY * TB[o + 7];
+              let de = 0.28 + (TB[o + 4] * cY - TB[o + 5] * sY) * 0.09 + ph + r * 0.03;
+              let Se = 1 + TB[o + 2] * 0.22 + de * cte;
+              let Ae = Se * TB[o];
+              let Te = Se * TB[o + 1];
+              let re = TB[o + 3] * 0.47 + de * ste;
               let ue = Ae * k - Te * G;
               let Oe = Ae * G + Te * k;
-              let Ue = 0.86 + SIN(M * 0.21) * 0.36;
-              let Xe = Oe * SIN(Ue) + re * COS(Ue);
+              let Xe = Oe * sU + re * cU;
               let Ie = U / (1 - Xe * 0.19);
               let qe = ue * Ie * 1.37;
-              let Ge = (Oe * COS(Ue) - re * SIN(Ue)) * Ie;
+              let Ge = (Oe * cU - re * sU) * Ie;
               A.lineTo(qe, Ge);
               if ((Z + X * 17) % 59 === 0) {
                 let tt = (0.8 + s * 2 + m * 0.7) * (1 + Xe * 0.55);

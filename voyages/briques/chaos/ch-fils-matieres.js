@@ -180,7 +180,7 @@ void main(){
 
     /* fin d'image des matières opaques : fond, matière lissée, halo */
     const FS_FIN = `
-in vec2 vUv; out vec4 o; uniform sampler2D uA, uH; uniform int uGenre; uniform float uHalo, uT, uAsp, uFond, uExpo; uniform vec2 uTaille;
+in vec2 vUv; out vec4 o; uniform sampler2D uA, uH, uNuit; uniform int uGenre; uniform float uHalo, uT, uAsp, uFond, uExpo; uniform vec2 uTaille;
 ` + NUIT + `
 float b2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1)), f.x), f.y); }
 void main(){
@@ -193,7 +193,7 @@ void main(){
     float encre = a.a * (.86 + .22 * f - .10 * step(.80, f)); encre = clamp(encre, 0., 1.);     // l'encre boit le grain
     vec3 e = a.a > .003 ? a.rgb / a.a : vec3(0.); c = mix(papier, e, encre);
   } else {
-    vec3 f = uGenre == 1 ? nuit(vUv, uAsp) * vec3(.8, 1.35, 1.15) + vec3(.0006, .0016, .0026) : vec3(.0016, .0013, .0012) * (1. + 1.6 * exp(-dot(vUv - vec2(.5, .42), vUv - vec2(.5, .42)) * 7.));
+    vec3 f = uGenre == 1 ? texture(uNuit, vUv).rgb * vec3(.8, 1.35, 1.15) + vec3(.0006, .0016, .0026) : vec3(.0016, .0013, .0012) * (1. + 1.6 * exp(-dot(vUv - vec2(.5, .42), vUv - vec2(.5, .42)) * 7.));
     f = pow(f * uFond, vec3(1. / 2.2)); c = a.rgb + f * (1. - a.a); vec3 l = lueur * uHalo; c = 1. - (1. - clamp(c, 0., 1.)) * (1. - clamp(l, 0., 1.));
   }
   o = vec4(c + (hash(gl_FragCoord.xy + fract(uT) * 71.) - .5) / 200., 1.);
@@ -215,8 +215,9 @@ void main(){
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, net.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
       const l = halo ? O.tirage().halo(net, { seuil: [0.55, 1], poids: [0.5, 0.8, 1, 0.8, 0.5, 0.3] }) : net;
       const p = P.fin || (P.fin = C.programme(null, COMMUN + FS_FIN, 'fin des matières'));
+      const nuit = F.nuitDe(cam);
       gl.bindFramebuffer(gl.FRAMEBUFFER, o.cible || null); gl.viewport(vue[0], vue[1], vue[2], vue[3]);
-      C.utiliser(p, Object.assign({ uA: net, uH: l, uGenre: genre, uHalo: halo || 0, uT: o.t || 0, uTaille: [vue[2], vue[3]], uExpo: o.apparait === undefined ? 1 : o.apparait }, F.decor(cam, o))); C.plein(); gl.bindVertexArray(null);
+      C.utiliser(p, Object.assign({ uA: net, uH: l, uNuit: nuit, uGenre: genre, uHalo: halo || 0, uT: o.t || 0, uTaille: [vue[2], vue[3]], uExpo: o.apparait === undefined ? 1 : o.apparait }, F.decor(cam, o))); C.plein(); gl.bindVertexArray(null);
     }
     const autres = (o, fn) => { for (const [G, og] of o.autres || []) if (og.couleurs) fn(G, og); };
     const finesse = (cam) => Math.max(1, Math.min(1.7, cam.distance / 3.2));

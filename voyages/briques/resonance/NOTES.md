@@ -68,3 +68,6 @@ Le son n'a pas été écouté : la sortie, l'analyse et le pouls sont vérifiés
 
 - La conduite Lumière reste linéaire dans le projet : des écarts posés dans la frise du compositeur sont gardés dans le programme mais la conduite rejouée ailleurs (partition de Résonance) les ignore.
 - Pas encore de « suivi » partiel dans la régie (un pad fixe toute la scène).
+## Fluidité (23/12)
+Orbites se calcule dans un travailleur (mêmes échantillons au bit près ; dans la page seulement s'il refuse de partir) : il occupait l'image une demi-minute sur un téléphone.
+Nacre : ce qui ne dépend que du rang dans le ruban est calculé une fois par image (même tracé, à 1e-11 pixel).

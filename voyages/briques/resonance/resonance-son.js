@@ -18,7 +18,8 @@
     })),
   ];
   const ficheDemo = (id) => CATALOGUE_DEMOS.find((d) => d.id === id) ?? CATALOGUE_DEMOS[0];
-  // Orbites se calcule échantillon par échantillon : même calcul que la brique, par tranches, pour ne pas figer l'écran.
+  // Orbites se calcule échantillon par échantillon (huit millions) : même calcul que la brique, dans un travailleur, sinon
+  // l'image reste à dix par seconde pendant tout le calcul. Sans travailleur, il se fait dans la page, par tranches.
   function hasardGraine(i) {
     let f = i >>> 0;
     return () => {
@@ -31,17 +32,16 @@
       );
     };
   }
-  async function orbites(frequence) {
+  function* calculOrbites(fe, voies) {
     let tranche = performance.now();
-    const fe = frequence || 44100, n = Math.round(96 * fe), TAU = 2 * Math.PI, sin = Math.sin;
-    const buf = new AudioBuffer({ length: n, sampleRate: fe, numberOfChannels: 2 });
+    const n = voies[0].length, TAU = 2 * Math.PI, sin = Math.sin;
     const BASSES = [38, 34, 41, 36, 38, 34, 36, 33], ARPEGE = [12, 19, 24, 31, 26, 24, 19, 36];
     const THEME = [69, 72, 74, 77, 76, 72, 69, 67, 65, 69, 72, 74, 72, 69, 64, 67];
     const echo = Math.round(0.375 * fe);
     for (let c = 0; c < 2; c++) {
-      const s = buf.getChannelData(c), h = hasardGraine(120 + c);
+      const s = voies[c], h = hasardGraine(120 + c);
       for (let i = 0; i < n; i++) {
-        if (!(i & 2047) && performance.now() - tranche > 40) { await new Promise((ok) => setTimeout(ok, 0)); tranche = performance.now(); }
+        if (!(i & 2047) && performance.now() - tranche > 8) { yield; tranche = performance.now(); }
         const t = i / fe, croche = Math.floor(t * 4), mesure = croche >> 3;
         const tNoire = t % 0.5, tCroche = t % 0.25, tBlanche = t % 2;
         const note = BASSES[mesure % 8], w = 440 * 2 ** ((note - 69) / 12) * TAU;
@@ -64,6 +64,28 @@
         }
         s[i] = (x + (i > echo ? s[i - echo] * 0.26 : 0)) * Math.min(1, t * 0.7, (96 - t) * 0.48) * 0.89;
       }
+    }
+  }
+  function orbitesAilleurs(fe, n) {
+    return new Promise((ok, non) => {
+      const texte = hasardGraine + ";" + calculOrbites + ";onmessage=(e)=>{const [fe,n]=e.data,v=[new Float32Array(n),new Float32Array(n)];for(const _ of calculOrbites(fe,v));postMessage(v,[v[0].buffer,v[1].buffer])}";
+      const url = URL.createObjectURL(new Blob([texte], { type: "text/javascript" }));
+      let w;
+      const fin = () => { w?.terminate(); URL.revokeObjectURL(url); };
+      try { w = new Worker(url); } catch (e) { fin(); non(e); return; }
+      w.onmessage = (e) => { fin(); ok(e.data); };
+      w.onerror = (e) => { e.preventDefault(); fin(); non(e); };
+      w.postMessage([fe, n]);
+    });
+  }
+  async function orbites(frequence) {
+    const fe = frequence || 44100, n = Math.round(96 * fe);
+    const buf = new AudioBuffer({ length: n, sampleRate: fe, numberOfChannels: 2 });
+    try {
+      const v = await orbitesAilleurs(fe, n);
+      v.forEach((voie, c) => buf.copyToChannel(voie, c));
+    } catch (e) {
+      for (const _ of calculOrbites(fe, [buf.getChannelData(0), buf.getChannelData(1)])) await new Promise((ok) => setTimeout(ok, 0));
     }
     return buf;
   }

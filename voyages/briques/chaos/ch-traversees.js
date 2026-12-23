@@ -103,7 +103,8 @@ void main(){ float a = 1.; if (uRond == 1){ vec2 q = gl_PointCoord*2. - 1.; a = 
   }
 
   /* ── des trajectoires qui avancent et signalent leurs passages ── */
-  function troupe(sys, n, graine, p) {
+  function troupe(sys, n, graine, p) { const g = troupeEnTranches(sys, n, graine, p); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+  function* troupeEnTranches(sys, n, graine, p) {
     const al = N.alea(graine), etats = [], x = sys.depart.slice();
     for (let k = 0; k < 3000; k++) sys.pas(x, sys.dt, p);
     for (let i = 0; i < n; i++) {
@@ -112,6 +113,7 @@ void main(){ float a = 1.; if (uRond == 1){ vec2 q = gl_PointCoord*2. - 1.; a = 
       for (let k = 0, m = 2500 + ((al() * 500) | 0); k < m; k++) sys.pas(y, sys.dt, p);
       if (!sys.sain(y)) for (let c = 0; c < 3; c++) y[c] = sys.depart[c];
       etats.push({ e: y, m: N.monde(sys, y), depuis: -1e9 });
+      if (i % 6 === 5) yield;
     }
     const avant = [0, 0, 0], st = [0, 0];
     return {
@@ -129,7 +131,7 @@ void main(){ float a = 1.; if (uRond == 1){ vec2 q = gl_PointCoord*2. - 1.; a = 
     };
   }
 
-  CH.section = { vueSur, feuille, sectionDe, SECTIONS, peintre, troupe };
+  CH.section = { vueSur, feuille, sectionDe, SECTIONS, peintre, troupe, troupeEnTranches };
 
 
   /* ── le relevé : des trajectoires par dizaines de milliers, et le compte de leurs passages ── */
@@ -238,6 +240,7 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
       const T = window.TIRAGE.creer(C, { niveaux: 5 });
       let PP, PL, PF, PI, lueur = null, image = null, lum = null, vao, S = 'jetstream', sys, p, f, visibles, L = 2, H = 2, dim = { w: 2, h: 2 }, pause = false, eveil = true, t = 0, outil = 'tourner', q = J.lire(ctx, 0);
       let couleur = 'retour', voirV = 'volume', vitesse = 1, expo = 1, total = 0, sim = 0, temps = 0, apparait = 0, fondu = 0, bouge = 0, vifs = [], rN = 0, rS = 0, rS2 = 0, tauxT = 0;
+      const chantier = N.chantier();
       const plat = { x: 0, y: 0, z: 1 }; let boite = { x: 0, y: 0, l: 1, h: 1, a: 0 };
       const COUL = { retour: 0, sens: 1, unie: 2 };
       function monter() {
@@ -252,18 +255,25 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
         sim++; tauxT += NT * sys.couture * sys.dt;
       }
       function choisir(id) {
-        S = id; sys = CH.systemes[id]; p = sys.defauts(); f = sectionDe(id); visibles = troupe(sys, NT, 4, p); F.vider(); F.palette(sys.soie); sim = 0; temps = 0; total = 0; rN = rS = rS2 = 0; tauxT = 0; vifs = [];
+        S = id; sys = CH.systemes[id]; p = sys.defauts(); f = sectionDe(id); F.vider(); F.palette(sys.soie); sim = 0; temps = 0; total = 0; rN = rS = rS2 = 0; tauxT = 0; vifs = [];
         for (let i = 0; i < NT; i++) F.habiller(i, { eclat: 0.3 + 0.7 * ((i * 0.618) % 1), gros: 0.7 + 0.5 * ((i * 0.377) % 1) });
-        for (let k = 0; k < POINTS; k++) filer(); temps = sim * sys.couture * sys.dt; Q.peupler(sys, p); R.cadrer(Object.assign(vueSur(f.n, 0.62, S === 'lorenz' ? 2.1 : 1.0, { debord: 0.98 }), { portrait: vueSur(f.n, 0.8, S === 'lorenz' ? 2.1 : 1.0, { debord: 0.86 }) }));
+        R.cadrer(Object.assign(vueSur(f.n, 0.62, S === 'lorenz' ? 2.1 : 1.0, { debord: 0.98 }), { portrait: vueSur(f.n, 0.8, S === 'lorenz' ? 2.1 : 1.0, { debord: 0.86 }) }));
+        plat.x = plat.y = 0; plat.z = 1; chantier.lancer(tisser());
+      }
+      /* le chemin déjà parcouru, le relevé, le cadrage : par tranches */
+      function* tisser() {
+        visibles = yield* troupeEnTranches(sys, NT, 4, p);
+        for (let k = 0; k < POINTS; k++) { filer(); if (k % 4 === 3) yield; } temps = sim * sys.couture * sys.dt; Q.peupler(sys, p); yield;
         R.nuage((i, o) => { const d = F.donnees, k = (((i * 37) % NT) * POINTS + (i * 101) % POINTS) * 4; o[0] = d[k]; o[1] = d[k + 1]; o[2] = d[k + 2]; return true; });
-        encadrer(); apparait = fondu = 0; plat.x = plat.y = 0; plat.z = 1; if (dim.w > 2) prechauffer();
+        yield* encadrerEnTranches(); apparait = fondu = 0; if (dim.w > 2) for (let k = 0; k < 6; k++) { yield; prechauffer(1); }
       }
       /* la figure vue à plat : bornes mesurées sur des passages calculés en double précision, tournées si l'écran y gagne */
-      function encadrer() {
-        const e = troupe(sys, 12, 9, p), X = [], Y = []; const but = S === 'thomas' ? 30000 : 9000; for (let i = 0; i < 12; i++) for (let k = 0; k < but; k++) e.pas(i, f, p, (s, u) => { X.push(s); Y.push(u); });
+      function encadrer() { const g = encadrerEnTranches(); while (!g.next().done); }
+      function* encadrerEnTranches() {
+        const e = yield* troupeEnTranches(sys, 12, 9, p), X = [], Y = []; const but = S === 'thomas' ? 30000 : 9000; for (let i = 0; i < 12; i++) for (let k = 0; k < but; k++) { if (k % 1500 === 1499) yield; e.pas(i, f, p, (s, u) => { X.push(s); Y.push(u); }); }
         if (X.length < 12) { boite = { x: 0, y: 0, l: 2 * f.demi, h: 2 * f.demi, a: 0 }; return; }
         const b = (a) => { const c = Math.cos(a), s = Math.sin(a); const A = Float32Array.from(X, (x, i) => c * x - s * Y[i]).sort(), B2 = Float32Array.from(X, (x, i) => s * x + c * Y[i]).sort(), n = X.length - 1, g = 0.03; return [A[(g * n) | 0], A[((1 - g) * n) | 0], B2[(g * n) | 0], B2[((1 - g) * n) | 0]]; };
-        let mieux = null; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 24, r = b(a), e2 = Math.min(L / Math.max(0.05, r[1] - r[0]), H * 0.8 / Math.max(0.05, r[3] - r[2])); if (!mieux || e2 > mieux.e * (k ? 1.04 : 1)) mieux = { e: e2, a, r }; }
+        let mieux = null; for (let k = 0; k < 24; k++) { yield; const a = k * Math.PI / 24, r = b(a), e2 = Math.min(L / Math.max(0.05, r[1] - r[0]), H * 0.8 / Math.max(0.05, r[3] - r[2])); if (!mieux || e2 > mieux.e * (k ? 1.04 : 1)) mieux = { e: e2, a, r }; }
         const r = mieux.r, x = (r[0] + r[1]) / 2, y = (r[2] + r[3]) / 2, c = Math.cos(-mieux.a), s = Math.sin(-mieux.a); boite = { x: c * x - s * y, y: s * x + c * y, l: Math.max(0.06, r[1] - r[0]), h: Math.max(0.06, r[3] - r[2]), a: mieux.a };
       }
       /* la feuille tourne avec la vue à plat : on tourne ses deux axes, pas les points */
@@ -278,7 +288,7 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
         dim = P.tailler(L, H, window.devicePixelRatio || 1, Math.sqrt(q.echelle)); F.taille(dim.w, dim.h); const vol = voirV === 'volume', a = vol ? IMAGE : dim.w, b = vol ? IMAGE : dim.h; Q.taille(a, b);
         if (!lueur || lueur.w !== a >> 1 || lueur.h !== b >> 1) { if (lueur) C.liberer(lueur); lueur = C.cible(a >> 1, b >> 1, { format: 'rgba16f' }); T.taille(lueur.w, lueur.h); }
       }
-      function prechauffer() { const z = fenetre(); for (let k = 0; k < 6; k++) Q.avancer(10, z.g, z.fen, 1, retour()); }
+      function prechauffer(n) { if (n === undefined && chantier.enCours) return; const z = fenetre(); for (let k = 0; k < (n || 6); k++) Q.avancer(10, z.g, z.fen, 1, retour()); }
       function releve(n) { const z = fenetre(); Q.avancer(n, z.g, z.fen, bouge > 0 ? 0.82 : 1, retour()); }
       const teinte = () => { return { uD: Q.D.lire, uTD: [Q.D.w, Q.D.h], uN: 60 / Q.exposer(), uExpo: expo * 1.2, uCoul: COUL[couleur], uPal: sys.soie.map(hexLin).flat() }; };
       function peindrePlat(cible) { const u = teinte(); C.passe(PL, lueur, u); const ha = T.halo(lueur, { poids: [0.5, 0.8, 1, 0.8, 0.6] }); C.versCible(null); gl.bindFramebuffer(gl.FRAMEBUFFER, cible || null); gl.viewport(0, 0, dim.w, dim.h); C.melange(null); C.utiliser(PP, Object.assign(u, { uH: ha, uT: t, uFondu: fondu })); C.plein(); gl.bindVertexArray(null); }
@@ -321,16 +331,16 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
       const retirer = ctx.qualite.ecouter(() => { if (eveil) tailler(); });
       choisir('jetstream');
       const inst = {
-        taille(l, h) { const avant = H > L; const neuf = L < 3; L = Math.max(1, l); H = Math.max(1, h); R.taille(L, H); if (avant !== H > L || neuf) encadrer(); tailler(); prechauffer(); },
+        taille(l, h) { const avant = H > L; const neuf = L < 3; L = Math.max(1, l); H = Math.max(1, h); R.taille(L, H); if ((avant !== H > L || neuf) && !chantier.enCours) encadrer(); tailler(); prechauffer(); },
         image(temps2, dt) {
-          if (!eveil || C.perdu) return; t = temps2; J.image(); q = J.lire(ctx, dt); apparait += (1 - apparait) * (1 - Math.exp(-dt * 1.8)); fondu = Math.min(1, fondu + dt * 1.5);
+          if (!eveil || C.perdu) return; t = temps2; if (chantier.enCours && !chantier.avancer(14)) return; J.image(); q = J.lire(ctx, dt); apparait += (1 - apparait) * (1 - Math.exp(-dt * 1.8)); fondu = Math.min(1, fondu + dt * 1.5);
           if (!pause) { temps += dt * sys.allure * vitesse; const pp = sys.couture * sys.dt; let n = 0; while (sim * pp < temps && n++ < 8) filer(); if (n >= 8) temps = sim * pp; }
           const eq = Q.recolte * (total / Math.max(1, tauxT)); if (eq < 6e8) releve(bouge > 0 ? 10 : q.part < 0.5 ? 4 : 8); bouge = Math.max(0, bouge - dt);
           while (vifs.length && t - vifs[2] > 0.7) vifs.splice(0, 3); if (vifs.length > 900) vifs.splice(0, vifs.length - 900);
           const cam = R.camera(dt); if (!inst._.muet) dessiner(null, cam); ctx.son.mesure('traversees', { total });
         },
         pause(o) { pause = !!o; }, enPause: () => pause, recommencer() { vider(); },
-        avancer(n) { for (let k = 0; k < n; k++) { filer(); releve(4); } temps = sim * sys.couture * sys.dt; },
+        avancer(n) { chantier.finir(); for (let k = 0; k < n; k++) { filer(); releve(4); } temps = sim * sys.couture * sys.dt; },
         regler(c, v) {
           if (c === 'systeme') { choisir(v); ctx.emettre('neuf'); } else if (c === 'couleur') couleur = v; else if (c === 'expo') expo = +v; else if (c === 'vue') { voirV = v; fondu = 0; if (v === 'feuille') encadrer(); tailler(); vider(); prechauffer(); } else if (c === 'vitesse') vitesse = +v;
           else if (c === 'sens') { f.sens = v === 'un' ? 1 : v === 'autre' ? -1 : 0; vider(); bouger(); } else if (c === 'hauteur') { const d = +v - N.vec.scal(f.c, f.n); for (let i = 0; i < 3; i++) f.c[i] += f.n[i] * d; bouger(); return; } else if (c === 'az' || c === 'el') { f[c] = +v * Math.PI / 180; f.maj(); bouger(); return; } else return;
@@ -356,10 +366,10 @@ void main(){ vec2 f = fwidth(vQ), a = (1. - abs(vQ)) / f; float fil = smoothstep
         restaurer(e) { if (!e) return; if (e.systeme) choisir(e.systeme); if (e.feuille) { Object.assign(f, e.feuille, { c: e.feuille.c.slice() }); f.maj(); } if (e.couleur in COUL) couleur = e.couleur; if (e.expo) expo = e.expo; if (e.vue === 'feuille' || e.vue === 'volume') voirV = e.vue; encadrer(); if (e.plat) Object.assign(plat, e.plat); if (e.regard) R.poser(e.regard); tailler(); vider(); prechauffer(); ctx.emettre('reglages'); },
         actif(o) { eveil = !!o; if (o) { P.prendre(hote); tailler(); } else doigts.clear(); },
         photo(largeur) {
-          const w0 = cv.width, h0 = cv.height, w = Math.min(2600, largeur || 2000), h = Math.round(w * H / L), cam = R.camera(0), pt = P.tailler; cv.width = w; cv.height = h; dim = { w, h }; P.tailler = () => ({ w, h }); tailler(); P.tailler = pt; if (voirV === 'feuille') for (let k = 0; k < (w < 500 ? 6 : 40); k++) releve(10); const a = apparait, b = fondu; apparait = fondu = 1; dessiner(null, cam); apparait = a; fondu = b;
+          chantier.finir(); const w0 = cv.width, h0 = cv.height, w = Math.min(2600, largeur || 2000), h = Math.round(w * H / L), cam = R.camera(0), pt = P.tailler; cv.width = w; cv.height = h; dim = { w, h }; P.tailler = () => ({ w, h }); tailler(); P.tailler = pt; if (voirV === 'feuille') for (let k = 0; k < (w < 500 ? 6 : 40); k++) releve(10); const a = apparait, b = fondu; apparait = fondu = 1; dessiner(null, cam); apparait = a; fondu = b;
           const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, 0, 0); cv.width = w0; cv.height = h0; tailler(); if (voirV === 'feuille') prechauffer(); return Promise.resolve(c);
         },
-        _: { zoomer, get total() { return total; }, f: () => f, regard: R, Q, fenetre, retour, plat, clair() { apparait = fondu = 1; }, mur(n) { apparait = fondu = 1; for (let i = 0; i < n; i++) releve(10); }, vider },
+        _: { zoomer, get total() { return total; }, f: () => f, regard: R, Q, fenetre, retour, plat, clair() { chantier.finir(); apparait = fondu = 1; }, mur(n) { chantier.finir(); apparait = fondu = 1; for (let i = 0; i < n; i++) releve(10); }, vider },
         detruire() { retirer(); lacher(); R.detruire(); prises.forEach((x) => hote.removeEventListener(x[0], x[1], { capture: true })); F.detruire(); pe.detruire(); Q.detruire(); T.liberer(); for (const x of [PP, PL, PF, PI, lueur, lum]) if (x) C.liberer(x); if (image) { gl.deleteTexture(image.t); gl.deleteFramebuffer(image.f); } gl.deleteVertexArray(vao); }
       };
       return inst;

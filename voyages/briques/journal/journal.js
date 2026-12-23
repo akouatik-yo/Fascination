@@ -442,6 +442,27 @@
       let ok = true; try { g.drawImage(el, 0, 0, 1, 1); g.getImageData(0, 0, 1, 1); } catch (e) { ok = false; essai = null; }
       teintes.set(el, { cle, ok, t: perf() }); return ok;
     }
+    /* Une image ne se dessine jamais telle quelle dans la capture : la relire la décode sur le fil principal (0,4 s par plaque de
+       3344×1882, processeur ralenti 4 fois). Sa vignette est lue et décodée hors du fil principal, puis gardée. */
+    const vignettes = new Map(); // src → ImageBitmap ; 0 : en cours ; false : lecture refusée
+    function vignette(el) {
+      const src = el.currentSrc || el.src; if (!src) return null;
+      const direct = () => (lisible(el, src) ? el : null);
+      if (el.naturalWidth * el.naturalHeight < 3e5 || !window.createImageBitmap) return direct();
+      const v = vignettes.get(src);
+      if (v === false) return direct();
+      if (v !== undefined) return v || null;
+      vignettes.set(src, 0);
+      const x = new XMLHttpRequest(), l = Math.min(480, el.naturalWidth);
+      x.open('GET', src); x.responseType = 'blob';
+      x.onload = garde(() => createImageBitmap(x.response, { resizeWidth: l, resizeQuality: 'low' }).then((bm) => {
+        vignettes.set(src, bm);
+        if (vignettes.size > 60) { const [k, b] = vignettes.entries().next().value; vignettes.delete(k); if (b) b.close(); }
+      }, () => vignettes.set(src, false)));
+      x.onerror = () => vignettes.set(src, false);
+      x.send();
+      return null;
+    }
     let calques = [], calquesA = -1e9;
     function relever() {
       const vus = [], els = document.querySelectorAll('canvas,img,video');
@@ -469,6 +490,7 @@
         let source = el; const e = gls.get(el);
         if (e) { if (!e.calque) continue; source = e.calque; }
         else if (el.tagName === 'CANVAS') { if (!el.width || !el.height || !lisible(el, el.width)) continue; }
+        else if (el.tagName === 'IMG') { source = vignette(el); if (!source) continue; }
         else if (!lisible(el, el.currentSrc || el.src)) continue;
         const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
         g.globalAlpha = x.o; g.globalCompositeOperation = x.fondu === 'screen' ? 'screen' : x.fondu === 'plus-lighter' ? 'lighter' : 'source-over';

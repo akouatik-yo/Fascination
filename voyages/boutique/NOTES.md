@@ -41,3 +41,7 @@
 Sur tablette, chaque plaque voisine préparée au repos bloquait la page 300 à 600 ms, toutes les 1,3 s après une arrivée. Elles sont maintenant seulement
 lues du disque ; le décodage se fait à l'arrivée, derrière le voile.
 - **Languette de retour** : au milieu du bord gauche (44 px) ; table `PLACE` de bt-modules.js là où un bouton occupe ce coin. Sous des listes qui défilent (cultures, laboratoire, microcosmes, résonance), elle empiète sur le bord d’une carte.
+
+## Attentes sur les appareils (23/12)
+Les gels de 1 à 2 s à l'arrivée dans une pièce (processeur ralenti 4×) viennent des photos du journal d'essai (relecture d'une grande image sur le fil principal) ; sans le journal, 0,3 s au plus.
+Pendant un module, la pièce courante reste décodée (75 Mo au plus) pour un retour immédiat ; aucune voisine ne se prépare tant qu'un module est ouvert.

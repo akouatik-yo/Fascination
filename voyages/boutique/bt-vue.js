@@ -60,7 +60,7 @@
   /* Mémoire des images. Une plaque ×2 décodée pèse 3344 × 1882 × 4 ≈ 25 Mo : la grande salle (deux plaques) en pèse 50.
      On ne garde décodés que le lieu courant, le lieu d'où l'on vient (s'il s'agit d'un recoin) et ses voisins, tant que leur total
      reste sous un budget (selon la mémoire de l'appareil) ; tout le reste est libéré (src vidée). Pendant l'ouverture d'un module,
-     toute la boutique est libérée (V.suspendre) puis redécodée au retour (V.reprendre). */
+     seule la pièce courante reste (V.suspendre, V.reprendre). */
   const images = new Map(); // src → Image gardée (décodée)
   const octets = (src) => { const v = BT.inv && BT.inv(src); return v ? v.l * v.h * 4 : 2e6; };
   const dm = navigator.deviceMemory || 4;
@@ -98,12 +98,16 @@
     }
     V.liberer(garder); BT.memoire.courant = total; BT.memoire.pic = Math.max(BT.memoire.pic, total);
     // un voisin à la fois, sans gêner l'animation en cours
-    (async () => { for (const s of aCharger) { if (V.lieu !== lieu) return; while (V.occupe || V.glisse) await BT.attendre(500); await charger(s); await BT.attendre(60); } })();
+    (async () => { for (const s of aCharger) { if (V.lieu !== lieu || (BT.modules && BT.modules.courant)) return; // un module s'est ouvert : plus rien à préparer
+      while (V.occupe || V.glisse) await BT.attendre(500); await charger(s); await BT.attendre(60); } })();
   }
-  V.suspendre = () => { for (const im of monde.querySelectorAll('img')) { if (im.getAttribute('src')) { im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); } } V.liberer(new Set()); };
-  V.reprendre = async () => {
-    const att = []; for (const im of monde.querySelectorAll('img[data-src]')) { im.src = im.dataset.src; delete im.dataset.src; if (im.decode) att.push(im.decode().catch(() => {})); }
+  /* Pendant qu'un module vit, seule la pièce courante reste décodée (la grande salle, la plus lourde : ≈ 75 Mo) : le retour est immédiat,
+     au lieu de tout relire et redécoder. Les voisines sont libérées, puis relues au repos après le retour. */
+  V.suspendre = () => { V.liberer(new Set(V.lieu ? srcsDe(V.lieu) : [])); };
+  V.reprendre = async () => { // le navigateur peut avoir jeté des pixels : rien n'est montré avant que tout soit décodé
+    const att = []; for (const im of monde.querySelectorAll('img[src]')) if (im.decode) att.push(im.decode().catch(() => {}));
     await Promise.race([Promise.all(att), BT.attendre(3000)]);
+    const lieu = V.lieu; setTimeout(() => { if (lieu && V.lieu === lieu && !BT.modules.courant) precharger(lieu); }, 2500);
   };
 
   function creerCalque(d) {
@@ -204,7 +208,7 @@
     if (BT.surLieu) BT.surLieu(lieu);
     for (const f of BT.ecouteursLieu) { try { f(lieu); } catch (e) { console.error(e); } }
     // les voisins s'y préparent en arrière-plan, dans la limite du budget mémoire
-    setTimeout(() => { if (V.lieu === lieu) precharger(lieu); }, 1200);
+    setTimeout(() => { if (V.lieu === lieu && !(BT.modules && BT.modules.courant)) precharger(lieu); }, 1200);
     return lieu;
   };
   function normaliser(d) {

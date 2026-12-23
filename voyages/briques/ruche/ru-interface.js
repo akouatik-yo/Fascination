@@ -110,7 +110,7 @@
   // ordre chronologique garanti : tri stable par jour de ruche (un saut du god mode ne mélange rien)
   const chrono = (j) => j.map((m, i) => [m, i]).sort((a, b) => a[0].j - b[0].j || a[1] - b[1]).map((x) => x[0]);
   function majJournal() {
-    const e = E(); const j = e.journal, n = j.length; const sig = n + ':' + (n ? j[n - 1].t.length : 0) + ':' + e.partie; if (sig === dernierJournal) return; dernierJournal = sig; const zone = $('#ru-journal'); zone.innerHTML = '';
+    const e = E(); const j = e.journal, n = j.length; const zone = $('#ru-journal'), sig = n + ':' + (n ? j[n - 1].t.length : 0) + ':' + e.partie + ':' + zone.clientHeight; if (sig === dernierJournal) return; dernierJournal = sig; zone.innerHTML = '';
     const vues = chrono(j).slice(-6); for (const m of vues) zone.appendChild(ligneMsg(m));
     // on retire les lignes du haut jusqu'à ce que tout tienne : ligne entière, jamais tranchée ; la plus ancienne gardée s'estompe
     // on mesure le contenu réel (sans la marge intérieure) : tout ce qui dépasse sort par le haut, lignes entières
@@ -190,9 +190,12 @@
     (f.scenes || []).forEach(add); (f.epilogue || []).forEach(add); for (const k of Object.keys(f.variantes || {})) if (dr.includes(k) || (k === 'garde' && dr.includes('gardes')) || (k === 'expulse' && dr.includes('expulses')) || (k === 'porteOuverte' && dr.includes('suivie')) || (k === 'porteFermee' && dr.includes('ignoree'))) add(f.variantes[k]);
     const R = (RU.donnees.ecrans || {}).fin || {}; const acc = el('p', '', esc(R.accroche || '')); acc.style.opacity = 0; acc.style.transition = 'opacity 1.5s'; const bt = el('button', 'ru-btn p', esc(R.bouton || 'Le printemps suivant')); bt.style.cssText = 'height:48px;padding:0 28px;font-size:16px;opacity:0;transition:opacity 1s'; ecran.append(acc, bt);
     const titre = el('div', 'ru-fin-nom', esc(f.nom || '')); titre.style.cssText = 'font:700 22px var(--serif);letter-spacing:.06em'; ecran.insertBefore(titre, ep);
-    let k = 11, i = 0; const dessiner = (n) => { planchePliage(a, Math.max(0, Math.min(11, n))); planchePliage(b, 12 + Math.max(0, Math.min(11, 11 - n + 0))); };
-    dessiner(11); const dep = setInterval(() => { k--; dessiner(k); RUSON.jouer('pliage'); if (k <= 0) clearInterval(dep); }, 520);
-    const ecrire = () => { if (i < lignes.length) { ep.appendChild(el('span', '', esc(lignes[i++]))); while (ep.scrollHeight > ep.clientHeight + 1 && ep.children.length > 1) ep.removeChild(ep.firstChild); setTimeout(ecrire, 2600); } else setTimeout(() => { let q = 0; const rep = setInterval(() => { q++; dessiner(q); RUSON.jouer('pliage'); if (q >= 11) { clearInterval(rep); acc.style.opacity = 1; bt.style.opacity = 1; } }, 380); }, 1600); };
+    // l'écho de l'ouverture : l'abeille replie ses ailes et la fleur se referme, jusqu'au cocon et au bouton (jamais jusqu'à la feuille plate, qui
+    // laissait un carré de papier à l'écran) ; elles dorment le temps de l'épilogue, puis se rouvrent ensemble quand le printemps est prêt
+    const DORT = 6; plis.classList.add('dort'); let k = 11, i = 0; const dessiner = (n) => { const q = Math.max(DORT, Math.min(11, n)); planchePliage(a, q); planchePliage(b, 12 + q); };
+    dessiner(11); const dep = setInterval(() => { k--; dessiner(k); RUSON.jouer('pliage'); if (k <= DORT) clearInterval(dep); }, 760);
+    // chaque ligne reste le temps d'être lue ; celles du haut s'en vont entières
+    const ecrire = () => { if (i < lignes.length) { const txt = lignes[i++]; ep.appendChild(el('span', '', esc(txt))); while (ep.scrollHeight > ep.clientHeight + 1 && ep.children.length > 1) ep.removeChild(ep.firstChild); setTimeout(ecrire, 1300 + txt.length * 34); } else setTimeout(() => { let q = DORT; const rep = setInterval(() => { q++; dessiner(q); RUSON.jouer('pliage'); if (q >= 11) { clearInterval(rep); acc.style.opacity = 1; bt.style.opacity = 1; } }, 520); }, 1600); };
     setTimeout(ecrire, 3000);
     bt.onclick = () => { ecran.classList.add('sort'); setTimeout(() => { ecran.classList.add('ru-cache'); ecran = null; recommencer(true); }, 900); };
   }
@@ -215,7 +218,7 @@
     $('#ru-menu').onclick = feuilleReglages; $('#ru-bug').onclick = () => { RU.toucher('bug'); }; $('#ru-jour').onclick = () => RU.toucher('reclamations'); $('#ru-journal').onclick = feuilleJournal;
     const rb = el('button', 'ru-rosette'); rb.id = 'ru-rosette'; rb.setAttribute('aria-label', 'Rosette des fleurs'); rb.style.cssText = 'position:absolute;z-index:6;right:6px;bottom:8px;width:68px;height:68px;border-radius:50%'; rb.onclick = () => { onglet = 'fleurs'; page = 0; sigListe = ''; majPanneau(true); };
     $('#ru-scene').appendChild(rb);
-    $('#ru-fleur').addEventListener('pointerdown', (ev) => { ev.preventDefault(); RU.cliquer(); const r = $('#ru-sp').getBoundingClientRect(); RUSCENE && RUSCENE.V.clic(ev.clientX - r.left, ev.clientY - r.top); });
+    $('#ru-fleur').addEventListener('pointerdown', (ev) => { ev.preventDefault(); RU.cliquer(); const r = $('#ru-sp').getBoundingClientRect(); if (g.RUSCENE) { RUSCENE.V.clic(ev.clientX - r.left, ev.clientY - r.top); RUSCENE.viser(ev.clientX - r.left, ev.clientY - r.top); } });
     RUSP.ecouter(() => icones.forEach(tracer));
     RU.pause(true); await RU.demarrer(); RUSP.charger(); RUSCENE_INIT(); RUSON.brancher(); RUSCENE.geometrie();
     RU.on('message', () => { dernierJournal = ''; }); RU.on('choix', () => { cartesSig = ''; majPanneau(true); });
@@ -223,6 +226,7 @@
     RU.on('fin', (f) => setTimeout(() => ecranFin(f), 3500)); RU.on('effondrement', () => toast(T('effondrement', 'On reprend. Les faux-bourdons ont gardé une copie.'), 4500));
     RU.on('acte', (n) => { sigListe = ''; });
     RU.on('achat', () => { sigListe = ''; });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dernierJournal = ''; });   // la bande est remesurée avec les vraies polices
     majBarre();
     const e = E();
     if (e.temps < 1 && !e.journal.length) ecranOuverture(RU.meta.finsVues.length ? 'printemps' : 'ouverture');

@@ -1393,6 +1393,42 @@ void main(){
     return R;
   };
 
+  // ─── purée de fruits : surface épaisse et brillante, qui ondule sous ceux qui s'y baignent ───
+  // Hauteur = houle lente + ronds (8 sources : x, z, instant, force) ; la normale vient de cette hauteur, au pixel. La couleur suit la lumière du
+  // décor (mêmes uniformes que le matériau low poly) : pulpe marbrée, plus claire et plus fine au bord, quelques graines, un reflet du soleil.
+  KIT.materiauPuree = function () {
+    const THREE = T(), u = assurerU();
+    return new THREE.ShaderMaterial({
+      name: 'rf-puree-vive', fog: false, lights: false,
+      uniforms: { uTemps: u.temps, uSoleilDir: u.soleilDir, uSoleil: u.soleil, uCiel: u.ciel, uSol: u.sol, uContre: u.contre, uContreDir: u.contreDir, uLueurChaude: u.lueurChaude, uNuit: u.nuit,
+        uPulpe: { value: new THREE.Color(0xb83a3a) }, uFrais: { value: 1 }, uRonds: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
+      vertexShader: `uniform float uTemps; uniform vec4 uRonds[8]; varying vec3 vP; varying vec2 vD;
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); vD = position.xz; vP = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uTemps, uFrais, uNuit; uniform vec4 uRonds[8]; uniform vec3 uSoleilDir, uSoleil, uCiel, uSol, uContre, uContreDir, uLueurChaude, uPulpe; varying vec3 vP; varying vec2 vD;
+float h2(vec2 p){ p = fract(p * vec2(.1031, .11369)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x * 7.13); }
+float br(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
+float haut(vec2 p){
+  float h = .010 * sin(p.x * 3.1 + uTemps * .9 + 1.7 * sin(p.y * 1.7 + uTemps * .37)) + .008 * sin(p.y * 4.3 - uTemps * .7 + p.x * 1.3) + .012 * br(p * 3.2 + uTemps * .05);
+  for (int i = 0; i < 8; i++) { float a = uTemps - uRonds[i].z; if (a < 0. || a > 3.2) continue; float d = distance(p, uRonds[i].xy), o = d - a * .62;
+    h += uRonds[i].w * .034 * exp(-a * 1.5) * exp(-min(o * o * 26., 30.)) * cos(o * 17.); }
+  return h; }
+void main(){
+  vec2 p = vP.xz; float e = .012, h0 = haut(p); vec3 n = normalize(vec3((h0 - haut(p + vec2(e, 0.))) / e, 1., (h0 - haut(p + vec2(0., e))) / e));
+  float r = length(vD), bord = smoothstep(.62, 1., r);
+  vec2 q = p * 2.1 + vec2(br(p * 1.3 + uTemps * .03), br(p * 1.3 + 7.)) * 2.2; float m = br(q) * .6 + br(q * 2.7) * .4;
+  vec3 alb = uPulpe * mix(.62, 1.32, smoothstep(.25, .8, m)); alb = mix(alb, uPulpe * vec3(1.5, 1.55, 1.3) + vec3(.05, .025, .01), bord * .55 + .25 * smoothstep(.66, .9, m));
+  vec2 g = p * 15., gi = floor(g), gf = fract(g) - .5 - (vec2(h2(gi), h2(gi + 9.)) - .5) * .6; float graine = step(.86, h2(gi + 31.)) * smoothstep(.2, .07, length(gf * mix(vec2(1., 1.9), vec2(1.7, 1.), h2(gi + 5.)))); alb = mix(alb, vec3(.86, .62, .24), graine * .7);
+  vec3 L = mix(uSol, uCiel, n.y * .5 + .5) + uSoleil * max(dot(n, uSoleilDir) * .75 + .25, 0.) + uContre * max(dot(n, uContreDir), 0.) + uLueurChaude * .25;
+  vec3 v = normalize(cameraPosition - vP), hv = normalize(v + uSoleilDir); float sp = pow(max(dot(n, hv), 0.), 70.), sl = pow(max(dot(n, hv), 0.), 12.);
+  vec3 rv = normalize(v + normalize(vec3(-.25, .62, .55))); float re = smoothstep(.945, .992, dot(n, rv)); // le ciel clair au-dessus de la cuvette, en reflets mous
+  vec3 c = alb * L * mix(.9, 1.06, clamp(h0 * 14. + .5, 0., 1.)) + uSoleil * (.34 * sp + .07 * sl) + uCiel * re * mix(.16, .3, uFrais);
+  gl_FragColor = vec4(c, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}` });
+  };
+
   // ─── bauge (même API qu'en v1), low poly ───
   KIT.creerBauge = function (o) {
     const THREE = T(); o = o || {};
@@ -1418,9 +1454,11 @@ void main(){
       const A = P(a0, r0), B = P(a1, r0), Cc = P(a0, r1), D = P(a1, r1); if (j === 0) pos.push(...A, ...D, ...Cc); else pos.push(...A, ...B, ...Cc, ...B, ...D, ...Cc); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
     const gT = disque(); const baseT = gT.attributes.position.array.slice(); gT.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gT.attributes.position.count * 3).fill(1), 3));
-    const gP = disque(); gP.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gP.attributes.position.count * 3).fill(1), 3));
-    LP.sansLueur(gT); LP.sansLueur(gP); const tas = new THREE.Mesh(gT, KIT.materiauLP()); tas.visible = false; groupe.add(tas);
-    const puree = new THREE.Mesh(gP, KIT.materiauLP()); puree.visible = false; groupe.add(puree);
+    const gP = new THREE.CircleGeometry(1, 40); gP.rotateX(-Math.PI / 2);   // plane : le relief et le reflet sont faits au pixel
+    const matP = KIT.materiauPuree(), ronds = matP.uniforms.uRonds.value; let iR = 0, tR = 0;
+    const rond = (x, z, f) => { ronds[iR++ % 8].set(x, z, KIT.u.temps.value, Math.min(1.6, f)); };
+    LP.sansLueur(gT); const tas = new THREE.Mesh(gT, KIT.materiauLP()); tas.visible = false; groupe.add(tas);
+    const puree = new THREE.Mesh(gP, matP); puree.visible = false; groupe.add(puree);
     const teindre = (g, c, k) => { const a = g.attributes.color; for (let i = 0; i < a.count; i++) { const t = k * (.85 + .15 * ((i * 7) % 5) / 4); a.setXYZ(i, c[0] * t, c[1] * t, c[2] * t); } a.needsUpdate = true; };
     const niveauY = (nv) => C.y + prof * .78 * Math.pow(clamp(nv), .8);
     const bordA = (yL) => R * Math.pow(clamp((yL - C.y) / (prof * .95)), 1 / 2.2);
@@ -1458,19 +1496,21 @@ void main(){
         if (B.fruits.length) { const c = [0, 0, 0]; for (const i of B.fruits) { const v = lin(KIT.FRUITS[fruits.type(i)]?.puree || '#b83a3a'); c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; } const k = 1 / B.fruits.length; cPuree.setRGB(c[0] * k, c[1] * k, c[2] * k, THREE.LinearSRGBColorSpace); }
         const yP = B.niveau > .01 ? niveauY(B.niveau) + (.06 + .14 * B.niveau) * (1 - B.ecrase * .85) * .35 * (1 - B.ecrase) * (R / 1.6) + .012 : C.y + .015;
         const r = bordA(yP) * .995;
-        puree.position.set(C.x, yP, C.z); puree.scale.set(Math.max(.05, r), .05 + .08 * B.ecrase, Math.max(.05, r));
-        const cp = [cPuree.r, cPuree.g, cPuree.b]; teindre(gP, cp, 1.15); teindre(gT, melange3(cp, lin('#8c7462'), .5), 1);
+        puree.position.set(C.x, yP, C.z); puree.scale.set(Math.max(.05, r), 1, Math.max(.05, r));
+        const cp = [cPuree.r, cPuree.g, cPuree.b]; matP.uniforms.uPulpe.value.setRGB(cp[0] * .76, cp[1] * .72, cp[2] * .76, THREE.LinearSRGBColorSpace); teindre(gT, melange3(cp, lin('#8c7462'), .5), 1);
         puree.visible = B.ecrase > .12;
       },
       surface(x, z) { const r = Math.hypot(x - C.x, z - C.z); if (r > R) return o.hauteur ? o.hauteur(x, z) : C.y + prof; const base = C.y + fondA(r); const t = B.dessusTas(r); return Math.max(base, t ?? base, puree.visible ? puree.position.y : base); },
       eclabousser(x, z, force) {
-        force = force ?? 1; const n = Math.round(8 + force * 12); const c = cPuree; goutt.visible = true;
+        force = force ?? 1; const n = Math.round(8 + force * 12); const c = cPuree; goutt.visible = true; rond(x, z, .5 + force * .8);
         for (let q = 0; q < n; q++) { const i = eI++ % NE; const a = Math.random() * 6.283, v = (.8 + Math.random() * 1.6) * force * (R / 1.6 + .3);
           eP[i * 3] = x; eP[i * 3 + 1] = B.surface(x, z) + .05; eP[i * 3 + 2] = z; eV[i * 3] = Math.cos(a) * v * .6; eV[i * 3 + 1] = 1.2 + Math.random() * 2 * force; eV[i * 3 + 2] = Math.sin(a) * v * .6; eT[i] = 1.2;
           const t = .75 + Math.random() * .4; eC[i * 3] = c.r * t; eC[i * 3 + 1] = c.g * t; eC[i * 3 + 2] = c.b * t; }
         gE.attributes.color.needsUpdate = true;
       },
       animer(dt) {
+        // ceux qui remuent dans la purée y laissent des ronds
+        if (puree.visible && (tR += dt) > .3) { tR = 0; for (const c of (RF.monde && RF.monde.creatures) || []) { if (c._absent || Math.hypot(c.x - C.x, c.z - C.z) > R * .96) continue; const v = c._bx == null ? 0 : Math.hypot(c.x - c._bx, c.z - c._bz); c._bx = c.x; c._bz = c.z; if (v > .02 || Math.random() < .12) rond(c.x, c.z, .25 + v * 3); } }
         if (!goutt.visible) return; let actif = false;
         for (let i = 0; i < NE; i++) { if (eT[i] <= 0) continue; actif = true; eT[i] -= dt; eV[i * 3 + 1] -= 9.8 * dt; eP[i * 3] += eV[i * 3] * dt; eP[i * 3 + 1] += eV[i * 3 + 1] * dt; eP[i * 3 + 2] += eV[i * 3 + 2] * dt; const s = B.surface(eP[i * 3], eP[i * 3 + 2]); if (eP[i * 3 + 1] < s) { eP[i * 3 + 1] = s + .005; eV[i * 3] *= .2; eV[i * 3 + 1] = 0; eV[i * 3 + 2] *= .2; } if (eT[i] <= 0) eP[i * 3 + 1] = -99; }
         gE.attributes.position.needsUpdate = true; if (!actif) goutt.visible = false;

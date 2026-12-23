@@ -288,20 +288,42 @@
     }
     let meshPieces = null;
     const nidsGeo = [];
+    // Un nid de brins tressés : l'ombre sur le plancher, un bourrelet de trois torons qui se croisent (jamais un anneau lisse), le creux de duvet
+    // plus sombre au fond, et des brins qui dépassent. De loin, on voit une coupe de paille, pas un disque clair cerclé.
+    const TORONS = ['#7c5630', '#b48448', '#946a3a', '#d2a866'].map(C);
+    function nid(n, cx, sol, cz, R, k) {
+      const rM = KIT.alea(4100 + k), pr = dimNiche(n).D, forme = (a) => 1 + .07 * Math.sin(a * 2 + k) + .05 * Math.sin(a * 3 + k * 1.7), plancher = (z) => mixC(C('#f2d6a8'), C('#c88a5c'), clamp((ZC - z) / pr));
+      { // l'ombre du nid : une couronne posée sur le plancher, de sa couleur au large, plus sombre contre la paille
+        const N = 18, pos = [], P = (i, t) => { const a = i / N * 6.2832, d = R * forme(a) * (.8 + t * .85); return [cx + Math.cos(a) * d, sol + .006, cz + Math.sin(a) * d * .8]; };
+        for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { const A0 = P(i, j / 2), B = P(i + 1, j / 2), Cc = P(i, (j + 1) / 2), D = P(i + 1, (j + 1) / 2); pos.push(...A0, ...B, ...Cc, ...B, ...D, ...Cc); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); inverserSi(g, (nx, ny) => ny);
+        LP.colorer(g, (x, y, z) => { const a = Math.atan2((z - cz) / .8, x - cx), t = clamp((Math.hypot(x - cx, (z - cz) / .8) / (R * forme(a)) - .8) / .85); return kC(mixC(C('#8a5230'), plancher(z), lisse(.12, 1, t)), 1); }); LP.lueur(g, (x, y, z) => .4 * clamp((Math.hypot(x - cx, (z - cz) / .8) / R - .8) / .85)); nidsGeo.push(g);
+      }
+      for (let b = 0; b < 3; b++) {
+        const NS = 20, NC = 4, rr = .052, pos = [], P = (i, j) => { const a = i / NS * 6.2832, tw = a * 5 + b * 2.094 + k, v = (j + .5) / NC * 6.2832, d = R * forme(a) + Math.cos(tw) * .04; const y = sol + .05 + Math.sin(tw) * .034 + .012 * Math.sin(a * 4 + k); return [cx + Math.cos(a) * (d + Math.cos(v) * rr), y + Math.sin(v) * rr * .85, cz + Math.sin(a) * (d + Math.cos(v) * rr) * .8]; };
+        for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++) { const A0 = P(i, j), B = P(i + 1, j), Cc = P(i, j + 1), D = P(i + 1, j + 1); pos.push(...A0, ...Cc, ...B, ...B, ...Cc, ...D); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); LP.lisser(g, .75);
+        LP.colorer(g, (x, y, z) => { const a = Math.atan2(z - cz, x - cx); return kC(mixC(TORONS[b], TORONS[(b + 1) % 4], .5 + .5 * Math.sin(a * 11 + b * 2 + k)), .62 + .6 * clamp((y - sol) / .12)); }); nidsGeo.push(g);
+      }
+      { // le creux : le duvet descend vers le fond, à l'ombre du bourrelet
+        const g = LP.tour([[0, .014], [R * .34, .02], [R * .66, .042], [R * .92, .085]], 14); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), f = forme(a); p.setXYZ(i, p.getX(i) * f, p.getY(i), p.getZ(i) * f * .8); } } g.translate(cx, sol, cz); inverserSi(g, (nx, ny) => ny); LP.lisser(g, .9);
+        LP.colorer(g, (x, y, z) => { const t = clamp(Math.hypot(x - cx, (z - cz) / .8) / R), dos = clamp((z - cz) / R * .5 + .5); return kC(mixC(C('#8d6038'), C('#d6b384'), t * t * .8 + .12 * KIT.bruit2(x * 15, z * 15)), .82 + .22 * dos); }); nidsGeo.push(g);
+      }
+      { // flocons de duvet et brins qui dépassent du bourrelet
+        for (let q = 0; q < 4; q++) { const a = rM() * 6.28, d = R * rM.entre(.3, .75), s = rM.entre(.05, .085), g = LP.galet(900 + k + q, s, s * .36, s, 1, .35); LP.lisser(g, 1); g.translate(cx + Math.cos(a) * d, sol + .03 + .035 * (d / R) ** 2, cz + Math.sin(a) * d * .8); LP.colorer(g, (x, y) => kC(C('#cfae80'), .84 + .2 * clamp((y - sol) / .1))); nidsGeo.push(g); }
+        for (let q = 0; q < 11; q++) { const a = q / 11 * 6.28 + rM() * .5, L = rM.entre(.12, .22), g = LP.lame(L, .02, (rM() - .5) * .3); g.rotateZ(-Math.PI / 2 + rM.entre(.1, .55)); g.rotateY(-a + (rM() - .5) * 1.3); g.translate(cx + Math.cos(a) * R * forme(a) * .98, sol + rM.entre(.04, .1), cz + Math.sin(a) * R * forme(a) * .8); LP.colorer(g, () => kC(TORONS[q % 4], .85 + rM() * .3)); const nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, .9, .43); nidsGeo.push(g); }
+      }
+    }
     {
       const rN = KIT.alea(31);
       toutes.forEach((n, k) => {
         const sol = N_SOL[n.e]; const nb = n.salle ? 0 : 1 + (n.w > 2.9 ? 1 : 0);
         for (let q = 0; q < nb; q++) {
           const cx = n.x + (nb > 1 ? (q - .5) * n.w * .44 : rN.entre(-.3, .3)), cz = ZC - .62 + rN.entre(-.06, .06), R = rN.entre(.36, .44);
-          const t = LP.tore(R, .07, 12, 4); t.scale(1, .7, .8); t.translate(cx, sol + .045, cz); LP.lisser(t, .8);
-          LP.colorer(t, (x, y, z) => kC(mixC(C('#b88a58'), C('#cfa772'), .5 + .5 * Math.sin(Math.atan2(z - cz, x - cx) * 9 + k)), .72 + .3 * clamp((y - sol) / .09))); nidsGeo.push(t);
-          // duvet bombé qui remplit l'anneau (ton sourd, proche du sol de la pièce)
-          const dq = LP.tour([[R * .98, .03], [R * .7, .075], [R * .35, .1], [0, .105]], 12); dq.scale(1, 1, .8); dq.translate(cx, sol, cz); LP.lisser(dq, .9);
-          LP.colorer(dq, (x, y, z) => kC(mixC(C('#c9a47a'), C('#e2c8a0'), clamp((y - sol) / .1)), .92 + .08 * KIT.bruit2(x * 13, z * 13))); nidsGeo.push(dq);
+          nid(n, cx, sol, cz, R, k * 3 + q);
           // brindilles posées sur le duvet et autour
           for (let q = 0; q < 7; q++) { const a = rN() * 6.28, d = R * rN.entre(.2, 1.25); const L = rN.entre(.12, .24); const gl = LP.lame(L, .022, .05); gl.rotateX(-Math.PI / 2 + .1); gl.rotateY(rN() * 6.28);
-            gl.translate(cx + Math.cos(a) * d, sol + (d < R ? .09 - .05 * d / R : .006), cz + Math.sin(a) * d * .8); LP.colorer(gl, () => kC(C('#a87e4c'), .85 + rN() * .3)); const nn = gl.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); nidsGeo.push(gl); }
+            gl.translate(cx + Math.cos(a) * d, sol + (d < R ? .03 + .05 * (d / R) ** 2 : .012), cz + Math.sin(a) * d * .8); LP.colorer(gl, () => kC(C('#a87e4c'), .85 + rN() * .3)); const nn = gl.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); nidsGeo.push(gl); }
         }
         if (n.salle) return;
         const g = LP.galet(500 + k, .09, .06, .08, 1, .15); LP.lisser(g, .7); g.translate(n.x - n.w * .34, sol + .04, ZC - .95); LP.colorer(g, (x, y, z, nx, ny) => kC(C('#b49a80'), .8 + .3 * clamp(ny))); nidsGeo.push(g);
@@ -631,7 +653,7 @@
       const P = (i, j) => { const x = mapX(i / NX * 2 - 1), z = mapZ(j / NZ * 2 - 1); return [x, hauteur(x, z), z]; };
       const pos = [];
       for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const xc = mapX((i + .5) / NX * 2 - 1), zc = mapZ((j + .5) / NZ * 2 - 1); if (Math.abs(xc) < S0 - 1 && zc < ZC - 1.6 && zc > -70) continue; const A0 = P(i, j), B = P(i + 1, j), Cc = P(i, j + 1), D = P(i + 1, j + 1); pos.push(...A0, ...Cc, ...B, ...B, ...Cc, ...D); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); inverserSi(g, (nx, ny) => ny);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); inverserSi(g, (nx, ny) => ny); LP.lisser(g, .8);   // sans quoi les mailles du bourrelet de la bauge se lisent en carreaux
       LP.colorer(g, (x, y, z) => { const d = Math.hypot(x / 26, (z - 5) / 11); const loin = lisse(.85, 1.15, d); const k = .97 + .08 * KIT.fbm2(x * .1, z * .1, 2); return kC(mixC([1, 1, 1], [1.02, .94, .82], loin), k); });
       LP.sansLueur(g);
       ajouter(new THREE.Mesh(g, KIT.materiauLP({ carte, carteRect: RECT })), 'sol');

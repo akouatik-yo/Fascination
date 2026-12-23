@@ -333,12 +333,25 @@
     const voir = () => {
       // on ne touche à rien si le doigt, un bouton ou « Regarde ! » a pris la main depuis
       if (S.vue !== 'village' || document.body.dataset.village !== village || (S.dernierDoigt || 0) > t0 || S.dernierChangement > change) return;
-      const cv = $('#rf-scene'), m = RF.monde; if (!m || !S.moteur) return;
-      const vus = m.creatures.filter((c) => { if (c._absent) return false; const e = appeler(S.moteur, 'versEcran', { x: c.x, y: c.y + .2, z: c.z }); return e && e.visible && e.x > 0 && e.x < cv.clientWidth && e.y > 70 && e.y < cv.clientHeight - 90; }).length;
-      if (vus < Math.min(2, m.creatures.length)) { changerVue('village'); change = performance.now() + 100; }
+      const m = RF.monde; if (!m || !S.moteur) return;
+      if (visibles() < Math.min(2, m.creatures.length)) { changerVue('village'); change = performance.now() + 100; }
     };
     for (const t of [1500, 4000, 7000]) setTimeout(voir, t);
   }
+  // Plus tard aussi (le soir, tout le monde rentre ; un festin les attire ailleurs) : quand la vue d'ensemble est vide depuis cinq secondes et que
+  // personne n'a touché l'écran depuis vingt, la caméra glisse vers la partie habitée.
+  function visibles() {
+    const cv = $('#rf-scene'), m = RF.monde; if (!m || !S.moteur) return 0;
+    return m.creatures.filter((c) => { if (c._absent) return false; const e = appeler(S.moteur, 'versEcran', { x: c.x, y: c.y + .2, z: c.z }); return e && e.visible && e.x > 0 && e.x < cv.clientWidth && e.y > 70 && e.y < cv.clientHeight - 90; }).length;
+  }
+  function veillerVue(t) {
+    if (t - (S.veilleT || 0) < 1000) return; S.veilleT = t;
+    // plus personne à suivre (partie en voyage) : quelques secondes sur place, puis le village
+    if ((S.vue === 'suivre' || S.vue === 'famille') && S.cible && RF.monde && RF.monde.village !== 'refuge') { const c = RF.etat.creature(S.cible); if (c && !c._absent) S.perdue = 0; else if ((S.perdue = (S.perdue || 0) + 1) >= 5) { S.perdue = 0; changerVue('village'); return; } }
+    if (S.vue !== 'village' || S.pause || S.realisateur || t - (S.dernierDoigt || 0) < 20000 || t - S.dernierChangement < 9000 || !$('#rf-reglages').hidden || visibles() >= 2) { S.vide = 0; return; }
+    if ((S.vide = (S.vide || 0) + 1) >= 5) { S.vide = 0; changerVue('village'); }
+  }
+  S.veiller = veillerVue;   // essais en temps accéléré
   // Vue d'ensemble d'un village : si le cadrage composé par le décor montre peu de monde, on vise la partie habitée (le
   // groupe le plus fourni, logis compris), dans les bornes du panorama. La cible du décor reste le repli.
   function cadreHabite() {
@@ -620,6 +633,8 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   // ---------------------------------------------------------------- « Regarde ! » et réalisateur
   const MOMENTS = { 'bauge:pleine': 'festin', 'festin:debut': 'festin', 'fusion:debut': 'fusion', fusion: 'fusion', naissance: 'naissance', rite: 'rite', decouverte: 'etoile', farce: 'farce', 'voyage:arrivee': 'voyage', 'voyage:depart': 'voyage', amour: 'coeur', 'coutume:change': 'coutume', meteo: 'pluie', reconciliation: 'amitie' };
   function surEvenement(e) {
+    // la créature suivie vient de fusionner : la caméra continue avec celle qu'elle est devenue
+    if (e.type === 'fusion' && e.resultat && (S.vue === 'suivre' || S.vue === 'famille') && (e.acteurs || []).includes(S.cible)) changerVue(S.vue, { cible: e.resultat });
     if (e.type === 'parole') { paroles(e); return; }
     if (!(e.type in MOMENTS) && !e.fort) return;
     if (!RF.monde || RF.monde.village === 'refuge' && !e.fort) return;
@@ -786,21 +801,22 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   }
   function boucle(ts) {
     requestAnimationFrame(boucle);
-    const dt = Math.min(.1, Math.max(0, (ts - (S.derniereTrame || ts)) / 1000));
+    // le village vit en temps réel jusqu'à 350 ms par image ; les pas en retard sont rattrapés dans un budget de calcul (mesuré, pas déduit de dt)
+    const dt = Math.min(.35, Math.max(0, (ts - (S.derniereTrame || ts)) / 1000));
     S.derniereTrame = ts;
     const m = RF.monde;
     if (!m || S.entree) return;
     if (!S.pause && !(RF.carnet && RF.carnet.estOuvert() && false)) {
       S.acc += dt * (m.temps.vitesse || 1);
-      let n = 0;
-      while (S.acc >= PAS && n < 10) { pasSimulation(m, PAS); S.acc -= PAS; n++; }
-      if (n === 10) S.acc = 0;
+      const c0 = performance.now(), budget = dt > .06 ? 60 : 24; let n = 0;
+      while (S.acc >= PAS && n < 70 && (n < 4 || performance.now() - c0 < budget)) { pasSimulation(m, PAS); S.acc -= PAS; n++; }
+      if (S.acc > PAS * 6) S.acc = PAS * 6;
     }
     if (!S.pause) { ouverture(m, dt); if (RF.jouet) { try { RF.jouet.pas(dt * (m.temps.vitesse || 1)); } catch (e) { if (!S.erreurs.jouet) console.error('[RF] jouet', e); S.erreurs.jouet = 1; } } }
     if (S.moteur) { try { S.moteur.image(S.pause ? 0 : dt, m); } catch (e) { if (!S.erreurs.image) console.error('[RF] image', e); S.erreurs.image = (S.erreurs.image || 0) + 1; } }
     if (RF.voix && typeof RF.voix.pas === 'function' && !RF.voix._bouchon) { try { RF.voix.pas(m.creatures); } catch (e) { if (!S.erreurs.voix) console.error('[RF] voix.pas', e); S.erreurs.voix = 1; } }
     if ((S.minuterieSon = (S.minuterieSon || 0) + dt) > .1) { S.minuterieSon = 0; ambiance(); }
-    majCadran(); majBauge(); majRepere(); majParoles(); realisateur(); majOutils();
+    majCadran(); majBauge(); majRepere(); majParoles(); realisateur(); majOutils(); veillerVue(ts);
     if ((compteurSauvegarde += dt) > 15) { compteurSauvegarde = 0; RF.etat.sauver(); majRegarde(); }
   }
 

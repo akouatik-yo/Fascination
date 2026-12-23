@@ -48,8 +48,9 @@ button:focus-visible{outline:2px solid var(--vermillon);outline-offset:2px}
 #ru-menu{width:44px;height:44px}
 #ru-fleur{position:absolute;z-index:6;left:50%;bottom:3%;transform:translateX(-50%);width:34%;max-width:150px;min-width:104px;aspect-ratio:1;border-radius:50%;touch-action:manipulation}
 #ru-fleur:active{filter:brightness(1.08)}
-#ru-annonce{position:absolute;z-index:7;left:10px;right:10px;top:46%;text-align:center;font:italic 20px/1.3 var(--serif);color:var(--sepia);text-shadow:0 0 8px #f4ecd8,0 0 14px #f4ecd8;opacity:0;transition:opacity .9s;pointer-events:none}
+#ru-annonce{position:absolute;z-index:7;left:10px;right:10px;top:46%;text-align:center;font:italic 20px/1.3 var(--serif);color:var(--sepia);text-shadow:0 0 8px #f4ecd8,0 0 14px #f4ecd8;opacity:0;transition:opacity .9s;pointer-events:none;padding:26px 16px;background:radial-gradient(closest-side,#f6eedaee 35%,#f6eedab8 68%,#f6eeda00)}
 #ru-annonce.on{opacity:1}
+.nuit #ru-annonce{background:radial-gradient(closest-side,#23264acc 30%,#23264a99 65%,#23264a00);color:#f7efd9;text-shadow:0 0 6px #1b1c3a,0 0 14px #1b1c3a,0 1px 2px #0008}
 #ru-rosette{position:absolute;z-index:6;width:68px;height:68px;border-radius:50%}
 /* ── compteurs ── */
 #ru-monnaies{display:flex;align-items:stretch;gap:6px;padding:6px 8px 0;min-height:0}
@@ -144,8 +145,11 @@ button:focus-visible{outline:2px solid var(--vermillon);outline-offset:2px}
 #ru-ecran p{margin:0;max-width:30ch;font:italic 18px/1.4 var(--serif);color:var(--encre)}
 .ru-plis{display:flex;gap:22px;align-items:center;justify-content:center}
 .ru-plis canvas{width:min(34vw,150px);height:min(34vw,150px)}
-.ru-epilogue{max-width:34ch;max-height:50%;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;flex:0 1 auto;font:italic 15px/1.35 var(--serif);text-align:left}
-.ru-epilogue span{opacity:0;animation:ru-ap 1.1s forwards}
+/* à la fin, l'abeille et la fleur repliées respirent : rien n'est tout à fait immobile */
+.ru-plis.dort canvas{animation:ru-dort 5.2s ease-in-out infinite;transform-origin:50% 82%}.ru-plis.dort canvas+canvas{animation-delay:-2.1s;animation-duration:6.1s}
+@keyframes ru-dort{0%,100%{transform:rotate(-1.1deg) scale(1)}50%{transform:rotate(1.1deg) scale(1.018,1.03)}}
+.ru-epilogue{max-width:34ch;height:46%;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;gap:7px;flex:0 1 auto;font:italic 15px/1.35 var(--serif);text-align:left}
+.ru-epilogue span{flex:none;opacity:0;animation:ru-ap 1.1s forwards}
 @keyframes ru-ap{to{opacity:1}}
 #ru-toast{position:fixed;z-index:90;left:50%;bottom:calc(var(--bas) + 54px);transform:translate(-50%,10px);max-width:88vw;padding:9px 14px;border-radius:12px;background:#3a2a1af0;color:#f4ecd8;font:13.5px/1.3 var(--sans);opacity:0;transition:.3s;pointer-events:none;text-align:center}
 #ru-toast.on{opacity:1;transform:translate(-50%,0)}
@@ -4594,19 +4598,32 @@ window.RU_RECIT = {
 
   /* ───────── soleil (brique ciel, repli analytique) ───────── */
   const LAT = 46.6, LNG = 2.0, D2R = Math.PI / 180;
-  let cacheSol = { k: -1, v: null };
-  function heureSolaire() { return (((E.jour % 1) * 24 + 7) % 24); }
+  /* L'horloge du ciel est découplée du calendrier du jeu. Le calendrier (E.jour) file : un jour de ruche dure 10 à 15 s, et toute l'économie
+     s'y règle. Le ciel, lui, avance en secondes réelles de jeu : un jour de ciel dure CIEL_S, assez pour qu'une butineuse aille à la fleur et en
+     revienne dans la même lumière. Sa DATE reste celle du calendrier, relevée à minuit (soleil sous l'horizon) et à midi pour la lune (invisible) :
+     la part du jour et de la nuit, la hauteur et l'azimut du soleil sont donc toujours ceux de la saison. Rien ici n'entre dans l'économie. */
+  const CIEL_S = 240, HEURE0 = 8;
+  const dateDe = (j) => 60 + (Math.floor(j - 1) % 360) * (365 / 360);   // jour de l'année (1er mars = 60)
+  let horloge = { de: null, minuit: null, midi: null, date: 60, dateLune: 60 }, cacheSol = { k: null, v: null };
+  function ciel() {
+    const H = HEURE0 + (E.temps / CIEL_S) * 24 + (E.cielPlus || 0), minuit = Math.floor(H / 24), midi = Math.floor((H - 12) / 24), C = horloge;
+    // un saut du calendrier (partie chargée, reprise, saison sautée) remet la date tout de suite
+    const saut = C.de !== E || Math.abs(E.jour - C.jour) > 45;
+    if (saut || C.minuit !== minuit) { C.minuit = minuit; C.date = Math.floor(dateDe(E.jour)); C.jour = E.jour; }
+    if (saut || C.midi !== midi) { C.midi = midi; C.dateLune = Math.floor(dateDe(E.jour)); }
+    C.de = E; C.H = H; C.heure = ((H % 24) + 24) % 24; C.instantLune = C.dateLune + (H - midi * 24) / 24;   // jours de l'année, continu d'un midi à l'autre
+    return C;
+  }
+  // La Dernière Fleur s'attend à l'aube : le ciel file jusqu'à une heure avant le lever, et le soleil se lève pendant qu'on ne touche à rien.
+  function versAube() { const s = soleil(), but = 12 - s.dureeJour / 2 - 1.2; E.cielReste = (((but - s.heure) % 24) + 24) % 24; }
+  const instant = (j) => new Date(Date.UTC(2027, 0, 1) + j * 86400000 - (LNG / 15) * 3600000);
+  function heureSolaire() { return ciel().heure; }
   function soleil() {
-    const k = Math.round(E.jour * 40);   // 0,025 jour de ruche
+    const C = ciel(), h = C.heure, dateJ = C.date, k = C.date + ':' + Math.round(C.H * 60);   // une minute de ciel : un sixième de seconde, un quart de degré
     if (cacheSol.k === k) return cacheSol.v;
-    const jr = Math.floor(E.jour - 1), h = heureSolaire();
-    const dateJ = 60 + (jr % 360) * (365 / 360);   // jour de l'année (1er mars = 60)
     let r = null;
     if (g.CIEL_REEL && g.Astronomy && !E.horsLigne) {
-      try {
-        const ms = Date.UTC(2027, 0, 1) + (dateJ + h / 24) * 86400000 - (LNG / 15) * 3600000;
-        const e = g.CIEL_REEL.etat(new Date(ms), { nom: 'ruche', lat: LAT, lng: LNG }); if (e) r = { az: e.soleil.az, alt: e.soleil.alt };
-      } catch (x) { r = null; }
+      try { const e = g.CIEL_REEL.etat(instant(dateJ + h / 24), { nom: 'ruche', lat: LAT, lng: LNG }); if (e) r = { az: e.soleil.az, alt: e.soleil.alt }; } catch (x) { r = null; }
     }
     if (!r) {
       const dec = -23.44 * Math.cos(((dateJ + 10) / 365) * 2 * Math.PI) * D2R, H = (h - 12) * 15 * D2R, ph = LAT * D2R;
@@ -4618,6 +4635,12 @@ window.RU_RECIT = {
     const dec2 = -23.44 * Math.cos(((dateJ + 10) / 365) * 2 * Math.PI) * D2R;
     const cosH0 = -Math.tan(LAT * D2R) * Math.tan(dec2); const dj = cosH0 >= 1 ? 0 : cosH0 <= -1 ? 24 : (2 * Math.acos(cosH0)) / D2R / 15;
     cacheSol = { k, v: { az: r.az, alt: r.alt, heure: h, dureeJour: dj, jourAnnee: dateJ } }; return cacheSol.v;
+  }
+  // la lune de cette nuit : { az, alt, fr, croissante } à l'heure du ciel ; null pendant un rattrapage
+  function lune() {
+    const C = ciel(); if (E.horsLigne) return null;
+    if (g.CIEL_REEL && g.Astronomy) { try { const s = g.CIEL_REEL.etat(instant(C.instantLune), { nom: 'ruche', lat: LAT, lng: LNG }); if (s && s.lune) return { az: s.lune.az, alt: s.lune.alt, fr: s.lune.fraction, croissante: s.lune.croissante }; } catch (x) { /* repli */ } }
+    const sol = soleil(), ph = ((C.instantLune / 29.53) % 1 + 1) % 1; return { az: (sol.az + 180 - ph * 360 + 720) % 360, alt: -sol.alt * 0.8, fr: (1 - Math.cos(ph * 2 * Math.PI)) / 2, croissante: ph < 0.5 };
   }
 
   /* ───────── fleurs : floraison selon le calendrier du soleil et celui du thermomètre ───────── */
@@ -4770,6 +4793,7 @@ window.RU_RECIT = {
     const c = (D().choix || []).find((x) => x.id === id); if (!c || E.choixFaits[id] || (E.choixEnCours && E.choixEnCours.id === id)) return;
     E.choixEnCours = { id, mode: c.mode || 'cartes', attente: c.attente || 40, depuis: E.temps, dernierClic: E.temps };
     const t = resoudre(c.texte); if (t) { E.journal.push({ j: Math.floor(E.jour), t: t.t, v: t.voix, id }); emettre('message', E.journal[E.journal.length - 1]); }
+    if (E.choixEnCours.mode === 'attente' && !E.horsLigne) versAube();
     emettre('choix', { id, choix: c, mode: E.choixEnCours.mode });
   }
   function choisir(optId, choixId) {
@@ -4828,6 +4852,7 @@ window.RU_RECIT = {
   function pas(dt) {
     const vit = E.acte === 1 && META.finsVues.length ? 1.6 : 1; E.vitesse = vit;
     const dtj = (dt * vit) / JOUR_S[E.acte]; const sec = dt * vit;
+    if (E.cielReste > 0) { const f = Math.min(E.cielReste, dt * (0.4 + E.cielReste * 0.7)); E.cielPlus = (E.cielPlus || 0) + f; E.cielReste -= f; }
     E.temps += dt; const jourAvant = Math.floor(E.jour); E.jour += dtj; E.heure = heureSolaire();
     const s = saisonDe(E.jour); if (s !== E.saison) { E.saison = s; if (!E.horsLigne) emettre('saison', s); }
     E.sigma = sigmaDe(E.jour); E.flore = flore(E.jour, E.sigma) * (E.acte >= 2 && E.jour >= 280 ? 0.12 + 0.88 * cl(E.froid / 1000, 0, 1) : 1);
@@ -5033,7 +5058,7 @@ window.RU_RECIT = {
   function toucherPaysage(az, dist) {
     const d = E.danse; if (!d || !d.champ || E.champs.includes(d.champ) || E.temps - d.t0 > 60) return false;
     const da = Math.abs((((az - d.az) % 360) + 540) % 360 - 180); const rd = Math.abs(Math.log(Math.max(0.01, dist) / Math.max(0.01, d.dist)));
-    if (da > 15 || rd > 0.3) return false;
+    if (da > 15 || rd > 0.5) return false;   // ± 27 px de large, ± 15 px de haut en portrait : la place d'un doigt
     const c = ((D().cache || {}).champs || []).find((x) => x.id === d.champ); E.champs.push(d.champ); if (!META.champs.includes(d.champ)) META.champs.push(d.champ);
     if (c) { if (c.fleur) E.debloque[c.fleur] = true; dire(c.texte, null, { id: c.id }); } emettre('champ', c); emettre('peindre', 'champ'); sauverMeta(); return true;
   }
@@ -5138,7 +5163,7 @@ window.RU_RECIT = {
   const RU = (g.RU = {
     etat: null, get donnees() { return D(); }, equilibre: EQ,
     on, emettre, dire: (x, v) => dire(x, v), evaluer, appliquer, sauter, sauver, exporter, importer, nouvellePartie,
-    cliquer, acheter, peutAcheter, signerFleur, choisir, toucher, toucherPaysage, curseurGarde, demarrer, avancer, pas, soleil,
+    cliquer, acheter, peutAcheter, signerFleur, choisir, toucher, toucherPaysage, curseurGarde, demarrer, avancer, pas, soleil, lune, CIEL_S,
     get meta() { return META; }, set meta(m) { META = m; },
     cout: (id) => coutDe((D().ameliorations || []).find((x) => x.id === id)),
     amelioration: (id) => (D().ameliorations || []).find((x) => x.id === id),
@@ -5271,7 +5296,7 @@ window.RU_RECIT = {
       return d;
     }
     function majButineuse(a, dt, e) {
-      a.t += dt; a.phase += dt * 32; const vent = e.meteo === 'vent' ? 0.7 : 1;
+      a.t += dt; a.phase += dt * 32; const vent = S.meteo === 'vent' ? 0.7 : 1;
       // le soir, la pluie : tout le monde rentre (celles des champs lointains reviennent avant la nuit noire)
       if (!L.jour && (a.etat === 'sort' || a.etat === 'butine')) { a.pollen = a.etat === 'butine'; a.etat = 'ret'; a.v *= 1.2; }
       if (!L.jour && a.etat === 'loin') a.tt = Math.min(a.tt, 0.5);
@@ -5314,7 +5339,7 @@ window.RU_RECIT = {
     function finDanse() {
       const D = L.danse; if (!D) return;
       if ((D.genre === 'fretillante' || D.genre === 'debat') && D.az != null) {   // les recrues partent vers la cible, chacune à sa façon
-        const n = D.genre === 'debat' ? 6 : 4; L.cibleDanse = { az: D.az, dist: D.dist, t: L.t };
+        const n = !L.jour ? 0 : D.genre === 'debat' ? 6 : 4; L.cibleDanse = { az: D.az, dist: D.dist, t: L.t };   // la nuit, on danse dans le noir et personne ne sort
         for (let i = 0; i < n; i++) { const a = nouvelleButineuse(true); a.t = -i * al(0.4, 1.1); a.etat = 'attend'; L.abeilles.push(a); }
       }
       L.danse = null; L.dernDanse = L.t;
@@ -5355,13 +5380,15 @@ window.RU_RECIT = {
       if (!L.fleurs.length && S.W) majFleurs();
       L.fleursT = (L.fleursT || 0) - dt; if (L.fleursT <= 0) { L.fleursT = 4; majFleurs(); }
       L.vol3 = /^(traversee|cratere)/.test(e.scene || '');
-      const jour = sol.alt > -3 && e.meteo !== 'pluie', attente = e.choixEnCours && e.choixEnCours.mode === 'attente';
+      const jour = sol.alt > (sol.az > 180 ? 0 : 1) && S.meteo !== 'pluie', attente = e.choixEnCours && e.choixEnCours.mode === 'attente';
       L.jour = jour && !attente;
-      const cibleN = L.vol3 || attente ? 0 : !jour || N < 1 ? 0 : Math.round(cl(Math.sqrt(N) * 0.35, 0, 26) * (e.flore > 0.1 ? 1 : 0.2) * (e.meteo === 'vent' ? 0.7 : 1));
+      // la dernière sortie part assez tôt pour rentrer avant la nuit : plus de départ quand le soleil du soir descend sous 9°
+      const depart = jour && !(sol.az > 180 && sol.alt < 9);
+      const cibleN = L.vol3 || attente ? 0 : !depart || N < 1 ? 0 : Math.round(cl(Math.sqrt(N) * 0.35, 0, 26) * (e.flore > 0.1 ? 1 : 0.2) * (S.meteo === 'vent' ? 0.7 : 1));
       const nb = L.abeilles.filter((a) => a.type === 'but' && !a.rec).length;
       if (nb < cibleN && Math.random() < dt * 1.6) L.abeilles.push(nouvelleButineuse(false));
       const no = L.abeilles.filter((a) => a.type === 'orient').length;
-      if (jour && !L.vol3 && e.nes > 0 && no < Math.min(4, 1 + N / 2000) && Math.random() < dt * 0.5) L.abeilles.push(nouvelleOrientation());
+      if (depart && !L.vol3 && e.nes > 0 && no < Math.min(4, 1 + N / 2000) && Math.random() < dt * 0.5) L.abeilles.push(nouvelleOrientation());
       for (const a of L.abeilles) {
         if (a.type === 'but') { if (a.etat === 'attend') { a.t += dt; a.a = 0; if (a.t >= 0) { a.etat = 'sort'; a.a = 1; const h = entree(); a.x = h.x; a.y = h.y; } continue; } majButineuse(a, dt, e); }
         else if (a.type === 'essaim') {
@@ -5385,8 +5412,8 @@ window.RU_RECIT = {
       if (L.rayon.ouvert && !D && L.t - (L.dernDanse || 0) > 40 && !(e.drapeaux && e.drapeaux.danse)) L.rayon.ouvert = false;
       L.rayon.k = cl(L.rayon.k + (L.rayon.ouvert ? dt / 0.7 : -dt / 0.5), 0, 1);
       // pluie
-      if (e.meteo === 'pluie') { while (L.gouttes.length < 70) L.gouttes.push({ x: Math.random() * S.W, y: Math.random() * S.H * 0.9, v: al(260, 420) }); }
-      else if (L.gouttes.length) L.gouttes.length = Math.max(0, L.gouttes.length - 2);
+      if (S.meteo === 'pluie') { L.gouttesT = (L.gouttesT || 0) + dt * 40; while (L.gouttesT >= 1) { L.gouttesT--; if (L.gouttes.length < 70) L.gouttes.push({ x: Math.random() * S.W, y: -al(0, 30), v: al(260, 420) }); } }
+      else if (L.gouttes.length) { L.gouttesT = (L.gouttesT || 0) - dt * 40; while (L.gouttesT <= -1) { L.gouttesT++; L.gouttes.pop(); } }
       for (const p of L.gouttes) { p.y += p.v * dt; p.x -= 40 * dt; if (p.y > S.H * 0.95) { p.y = -4; p.x = Math.random() * S.W + 20; } }
       if (L.pointes) { for (const p of L.pointes) p.t += dt; L.pointes = L.pointes.filter((p) => p.t < 0.6); }
       for (const p of L.pollen) { p.t += dt; p.vy += 60 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } L.pollen = L.pollen.filter((p) => p.t < p.v);
@@ -5394,7 +5421,7 @@ window.RU_RECIT = {
 
     /* ───────── petites bêtes ───────── */
     function ambiante(sol, e) {
-      if (L.vol3 || e.meteo === 'pluie') return;
+      if (L.vol3 || S.meteo === 'pluie') return;
       const nbA = L.bestioles.filter((b) => b.type === 'ambiant').length; if (nbA > 2) return;
       if (sol.alt < -2) { if (Math.random() < 0.35 && !L.bestioles.some((b) => b.espece === 'sphinx')) L.bestioles.push({ type: 'ambiant', espece: 'sphinx', planche: 'menaces', base: 50, h: 22, x: -20, y: S.H * al(0.5, 0.62), vx: al(20, 30), vy: 0, ph: Math.random() * 9, t: 0 }); return; }
       const hiver = e.saison === 'hiver', ete = e.saison === 'ete', r = Math.random(), cote = Math.random() < 0.5, sens = cote ? 1 : -1, x = cote ? -24 : S.W + 24;
@@ -5472,7 +5499,7 @@ window.RU_RECIT = {
       const objets = L.fleurs.map((f) => ({ y: f.y, f })).concat(L.bestioles.map((b) => ({ y: b.y, b })));
       objets.sort((a, b) => a.y - b.y);
       for (const o of objets) {
-        if (o.f) { const f = o.f, sw = Math.sin(L.t * 1.3 + f.ph) * 0.05 * (e.meteo === 'vent' ? 3 : 1); P.dessiner(c, 'fleurs', f.idx, f.x, f.y, f.h * S.ech(f.y), { ancre: 'bas', rot: sw }); }
+        if (o.f) { const f = o.f, sw = Math.sin(L.t * 1.3 + f.ph) * 0.05 * (S.meteo === 'vent' ? 3 : 1), hf = f.h * S.ech(f.y); S.pied(c, f.x, f.y, hf * 0.5, hf, L.t); P.dessiner(c, 'fleurs', f.idx, f.x, f.y, hf, { ancre: 'bas', rot: sw }); S.touffe(c, f.x, f.y + hf * 0.05, hf * 0.45, hf * 0.32, 5, L.t, Math.floor(f.ph * 10)); }
         else dessinerBete(c, o.b);
       }
       dessinerEntree(c, e);
@@ -5499,13 +5526,21 @@ window.RU_RECIT = {
       const h = S.hive, k = h.h / 100, n = e.curseurGarde ? Math.round(e.garde / 0.15 * 3) : 0, gard = e.achats && (e.achats.gardienne || 0) > 0 ? Math.max(1, n) : 0;
       if (L.vol3 || e.scene === 'serre') return;
       for (let i = 0; i < Math.min(3, gard); i++) P.dessiner(c, 'dessus', DES.garde[i % 2], h.ex - 14 * k + i * 12 * k, h.ey + 5 * k, 12 * k, { rot: Math.PI });
-      const chaud = e.meteo === 'canicule' || (e.achats && (e.achats.ventilation || 0) > 0 && RU.soleil().alt > 20);
+      const chaud = S.meteo === 'canicule' || (e.achats && (e.achats.ventilation || 0) > 0 && RU.soleil().alt > 20) || (RU.soleil().alt < -4 && e.nectar > 1 && e.pop > 200);   // la nuit, on ventile encore pour sécher le nectar du jour
       if (chaud) for (let i = 0; i < 2; i++) P.dessiner(c, 'dessus', DES.venti[Math.floor(L.t * 8 + i) % 2], h.ex + 8 * k + i * 11 * k, h.ey + 6 * k, 12 * k, { rot: Math.PI });
       if (e.vieux === 'dehors') P.dessiner(c, 'fb', FB.vieux, h.ex - 30 * k, h.ey + 10 * k, 22 * k, { ancre: 'bas' });
     }
     // au-dessus de la teinte du jour : la fenêtre du rayon, l'intérieur de la ruche, toujours dans sa lumière chaude
+    // nuits de juin et de juillet : quelques vers luisants dans l'herbe, une lueur verte qui respire (au-dessus de la teinte de nuit)
+    function lucioles(c, e, alt) {
+      const d = (((e.jour - 1) % 360) + 360) % 360, k = cl((-alt - 5) / 5, 0, 1); if (k <= 0 || d < 80 || d > 160 || e.saison === 'hiver' || L.vol3 || S.meteo === 'pluie') return;
+      for (let i = 0; i < 7; i++) {
+        const u = (i * 0.618 + 0.13) % 1, x = S.W * (0.05 + 0.9 * u) + Math.sin(L.t * 0.21 + i * 2) * 5, y = S.H * (0.66 + 0.26 * ((i * 0.377 + 0.2) % 1)) + Math.sin(L.t * 0.33 + i) * 2; if (S.zoneFleur(x, y, 6)) continue;
+        const a = k * cl(0.25 + 0.9 * Math.sin(L.t * (0.5 + 0.13 * (i % 3)) + i * 1.9), 0, 1), r = 9 * S.ech(y); if (a < 0.03) continue; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(232,255,150,' + 0.95 * a + ')'); gr.addColorStop(0.18, 'rgba(196,240,96,' + 0.6 * a + ')'); gr.addColorStop(1, 'rgba(160,220,80,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
     function dessinerHaut(c) {
-      const e = E(); if (!e) return; const R = S.rayon, k = L.rayon.k; if (k <= 0.001 || !R) return;
+      const e = E(); if (!e) return; lucioles(c, e, RU.soleil().alt); const R = S.rayon, k = L.rayon.k; if (k <= 0.001 || !R) return;
       const ease = 1 - (1 - k) ** 3, cx = R.x + R.w / 2;
       c.save(); c.translate(cx, R.y); c.scale(1, ease); c.rotate((1 - ease) * -0.08); c.translate(-cx, -R.y); c.globalAlpha = Math.min(1, k * 1.6);
       // halo de cire chaude derrière le cadre
@@ -5561,7 +5596,8 @@ window.RU_RECIT = {
 
   let F = null, cvAq, cvSp, cvHaut, cvAncien, c2, ch, W = 0, H = 0, dpr = 1, S = null, V = null, boutonEl, teinte;
   let t0 = 0, dernier = 0, partition = null, file = [], sechage = 0, qual = null, brillance = 0, cle = null, vernis = 0, graineCompo = 3, teinteTxt = '';
-  const scene = { nuages: [], flocons: [], aigrettes: [], etoiles: [], tuiles: [], tuileT: 0, tuileI: 0, dernierChamp: null, lune: { k: -1 } };
+  let gpu = { cloture: null, t: 0, cout: 0, attente: 0, essais: 0 }, sechageReel = 0;
+  const scene = { nuages: [], flocons: [], aigrettes: [], etoiles: [], tuiles: [], tuileT: 0, tuileI: 0, dernierChamp: null, lune: { k: -1 }, meteo: 'beau', meteoT: 0 };
 
   /* ───────── géométrie (la façade S est partagée avec les vols et l'interface) ───────── */
   S = {
@@ -5591,7 +5627,7 @@ window.RU_RECIT = {
     for (const cv of [cvSp, cvHaut]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     cvAq.style.width = W + 'px'; cvAq.style.height = H + 'px';
     S.W = W; S.H = H; S.hy = H * 0.52;
-    const hh = Math.min(H * 0.23, 100), hs = hh * 1.18; S.hive = { x: W * 0.79, y: H * 0.665, h: hh, ex: W * 0.79 - hs * 0.05, ey: H * 0.665 - hs * 0.2 };
+    const hh = Math.min(H * 0.23, 100), hs = hh * 1.18; S.hive = { x: W * 0.79, y: H * 0.665, h: hh, hs, ex: W * 0.79 - hs * 0.22, ey: H * 0.665 - hs * 0.21 };   // le trou de vol, au-dessus de la planche
     const rw = Math.min(150, W * 0.3), rh = rw / 1.3; S.rayon = { x: Math.max(8, W * 0.03), y: Math.max(44, H * 0.1), w: rw, h: rh };
     const b = boutonEl.getBoundingClientRect(); S.bouton = { x: b.left - r.left + b.width / 2, y: b.top - r.top + b.height / 2, r: b.width / 2 };
     S.rosette = { x: W - 40, y: H - 42, r: 32 };
@@ -5667,7 +5703,7 @@ window.RU_RECIT = {
     }
   }
   function coeurs(gc, O, C, n) { for (const t of C.arbres) { const c = couronne(t); O.taches(gc, c.x + t.r * 0.3 * O.rx, c.y + t.r * 0.3 * O.ry, t.r * 0.9, t.r * 0.7, Math.round((t.gros ? 320 : 50) * (n || 1)), t.r * 0.12, 0.7); } }
-  function ombres(gc, O, C) { O.nuee(gc, 0.79, 0.668, 0.085, 0.012, 110, 0.1, 0.5); for (const t of C.arbres) O.nuee(gc, t.x + 0.005, t.y + 0.003, t.r * 1.1, t.r * 0.13, t.gros ? 90 : 20, 0.1, 0.45); }
+  function ombres(gc, O, C) { O.nuee(gc, 0.785, 0.652, 0.075, 0.02, 110, 0.1, 0.45); for (const t of C.arbres) O.nuee(gc, t.x + 0.005, t.y + 0.003, t.r * 1.1, t.r * 0.13, t.gros ? 90 : 20, 0.1, 0.45); }
   function herbes(gc, O, n, h) { for (let i = 0; i < (n || 170); i++) { const x = Math.random(), z = Math.abs(x - 0.5); const hh = (h || 1) * O.R(0.03, 0.13) * (z < 0.2 ? 0.35 : 1); O.effile(gc, x, 1.02, x + O.R(-0.05, 0.05), 1 - hh, O.R(0.0018, 0.0048)); } for (let i = 0; i < (n || 170) * 0.6; i++) { const x = Math.random(), y = O.R(0.6, 0.86); if (Math.abs(x - 0.79) < 0.07 && y < 0.7) continue; O.effile(gc, x, y, x + O.R(-0.008, 0.008), y - O.R(0.008, 0.024) * (y - 0.45) * 2.2, O.R(0.0008, 0.002)); } }
   function fleursPres(F2, liste, dens) {
     let d = 0; const b = S.bouton;
@@ -5850,13 +5886,21 @@ window.RU_RECIT = {
     return { haut: m(1), horizon: m(2), sol: m(3), nuit: cl((-alt - 2) / 10, 0, 1), crepuscule: cl(1 - Math.abs(alt - 1) / 9, 0, 1) };
   }
   const rgb = (c) => 'rgb(' + c.join(',') + ')';
+  // la lune vient du moteur, à l'heure du ciel ; relue quatre fois par seconde au plus
   function lune(e) {
-    const k = Math.round(e.jour * 20); if (scene.lune.k === k) return scene.lune;
-    let r = null; const jr = Math.floor(e.jour - 1), h = (((e.jour % 1) * 24 + 7) % 24), dateJ = 60 + (jr % 360) * (365 / 360);
-    if (g.CIEL_REEL && g.Astronomy && !e.horsLigne) { try { const s = g.CIEL_REEL.etat(new Date(Date.UTC(2027, 0, 1) + (dateJ + h / 24) * 86400000 - (2 / 15) * 3600000), { nom: 'ruche', lat: 46.6, lng: 2 }); if (s && s.lune) r = { az: s.lune.az, alt: s.lune.alt, fr: s.lune.fraction, croissante: s.lune.croissante }; } catch (x) { r = null; } }
-    if (!r) { const sol = RU.soleil(), ph = ((e.jour / 29.53) % 1 + 1) % 1; r = { az: (sol.az + 180 - ph * 360 + 720) % 360, alt: -sol.alt * 0.8, fr: (1 - Math.cos(ph * TAU)) / 2, croissante: ph < 0.5 }; }
-    r.k = k; scene.lune = r; return r;
+    const k = Math.round(e.temps * 4); if (scene.lune.k === k) return scene.lune;
+    const r = RU.lune() || { az: 0, alt: -90, fr: 0, croissante: true }; r.k = k; scene.lune = r; return r;
   }
+  // Le temps qu'il fait À L'ÉCRAN : le moteur tire la météo toutes les demi-journées du jeu (5 à 7 s), trop vite pour l'œil et pour un vol. La scène
+  // garde ce qu'elle montre une demi-minute, puis relève le tirage en cours : les proportions restent, l'économie lit toujours E.meteo.
+  const METEO_S = 28;
+  function suivreMeteo(e, dt) {
+    if (scene.meteoDe !== e) { scene.meteoDe = e; scene.meteo = e.meteo || 'beau'; scene.meteoT = METEO_S; }
+    scene.meteoT -= dt; if (scene.meteoT <= 0) { scene.meteo = e.meteo || 'beau'; scene.meteoT = METEO_S; }
+    if (e.fin || (e.choixEnCours && e.choixEnCours.mode === 'attente')) scene.meteo = 'beau';   // la Dernière Fleur a droit à une aube claire
+    S.meteo = scene.meteo;
+  }
+  function imposerMeteo(m) { scene.meteo = S.meteo = m; scene.meteoT = METEO_S; }
 
   /* ───────── dessin du monde en papier plié ───────── */
   function spriteBouton(e) {
@@ -5875,6 +5919,70 @@ window.RU_RECIT = {
     gr.addColorStop(0, 'rgba(58,40,28,.9)'); gr.addColorStop(0.55, 'rgba(58,40,28,.45)'); gr.addColorStop(1, 'rgba(58,40,28,0)');
     c.fillStyle = gr; c.translate(x + dx, y + ry * 0.4); c.scale(1, ry / (rx * long)); c.translate(-(x + dx), -(y + ry * 0.4)); c.beginPath(); c.arc(x + dx, y + ry * 0.4, rx * long, 0, TAU); c.fill(); c.restore();
   }
+  /* ───────── ce qui touche le sol : ombre portée par le soleil du ciel, ombre de contact, pierres et herbes au pied ───────── */
+  // direction et longueur de l'ombre d'un objet de hauteur 1 (le panorama regarde le sud : le soleil de midi ramène les ombres vers nous)
+  function porte(sol) {
+    const alt = Math.max(sol.alt, 5) * Math.PI / 180, L = Math.min(2.3, 1 / Math.tan(alt)), az = sol.az * Math.PI / 180, k = cl((sol.alt + 1) / 9, 0, 1);
+    return { dx: Math.sin(az) * L, dy: -Math.cos(az) * L * 0.42, k: k * k * (3 - 2 * k) * (S.meteo === 'pluie' ? 0.2 : S.meteo === 'gel' ? 0.7 : 1) };
+  }
+  function enveloppe(P) {   // enveloppe convexe (chaîne monotone)
+    const q = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), demi = (l) => { const h = []; for (const p of l) { while (h.length > 1 && cr(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    return demi(q).concat(demi(q.reverse()));
+  }
+  // polygone au bord fondu : douze aplats très légers, du plus petit au plus grand (aucun filtre, rien à garder en mémoire)
+  function flou(c, P, coul, a, bord) {
+    let gx = 0, gy = 0, rx = 1, ry = 1; for (const p of P) { gx += p[0] / P.length; gy += p[1] / P.length; } for (const p of P) { rx = Math.max(rx, Math.abs(p[0] - gx)); ry = Math.max(ry, Math.abs(p[1] - gy)); }
+    c.save(); c.fillStyle = coul; const n = 12, b = Math.min(bord, ry * 0.9), al = 1 - Math.pow(1 - a, 1 / n);
+    for (let i = 0; i < n; i++) { const d = b * (2 * (i + 0.5) / n - 1), sx = 1 + d / rx, sy = 1 + d / ry; c.globalAlpha = al; c.beginPath(); P.forEach((p, j) => { const x = gx + (p[0] - gx) * sx, y = gy + (p[1] - gy) * sy; if (j) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fill(); }
+    c.restore();
+  }
+  // les appuis de chaque ruche de la planche, en fraction de sa case : coin avant, pied gauche, pied droit
+  const APPUIS = { 0: [0.545, 0.98, 0.13, 0.915, 0.885, 0.785], 1: [0.53, 0.98, 0.14, 0.92, 0.87, 0.8], 2: [0.55, 0.98, 0.14, 0.915, 0.885, 0.81], 3: [0.51, 0.98, 0.145, 0.9, 0.875, 0.78], 4: [0.51, 0.98, 0.1, 0.905, 0.875, 0.78], 7: [0.58, 0.975, 0.205, 0.905, 0.85, 0.755], 11: [0.495, 0.98, 0.03, 0.8, 0.975, 0.775] };
+  const HERBE = { printemps: ['#6f8d4c', '#8aa45a', '#5a7741', '#9db26a'], final: ['#6f8d4c', '#8aa45a', '#5a7741', '#9db26a'], ete: ['#7f8a48', '#9a9450', '#66763d', '#b0a35c'], automne: ['#94803f', '#a8904c', '#7c6c38', '#8b8a4a'], hiver: ['#8b9670', '#a39f79', '#75805f', '#b1a987'], serre: ['#8b9670', '#a39f79', '#75805f', '#b1a987'], neige: ['#9a9384', '#b7b1a2', '#857e70', '#c8c4b8'] };
+  const brins = (() => { const r = alea(4021); return Array.from({ length: 96 }, () => ({ u: r(), v: r(), h: 0.45 + 0.55 * r(), p: (r() - 0.5) * 1.1, c: (r() * 4) | 0, w: 0.8 + r() * 0.6, ph: r() * 6.3 })); })();
+  // une touffe d'herbe pliée au pied d'un objet : des brins effilés, couchés de quelques degrés, que le vent remue à peine
+  function touffe(c, x, y, larg, haut, n, t, dep) {
+    const pal = HERBE[cle] || HERBE.printemps, vent = S.meteo === 'vent' ? 2.6 : 1;
+    for (let i = 0; i < n; i++) {
+      const b = brins[(dep + i) % 96], X = x + (b.u - 0.5) * larg, Y = y + (b.v - 0.5) * haut * 0.22, h = haut * b.h, w = b.w * (0.5 + haut * 0.045), tx = X + b.p * h * 0.6 + Math.sin(t * 1.5 + b.ph + X * 0.03) * h * 0.05 * vent;
+      c.fillStyle = pal[b.c]; c.beginPath(); c.moveTo(X - w, Y); c.quadraticCurveTo(X - w * 0.3 + b.p * h * 0.12, Y - h * 0.6, tx, Y - h); c.quadraticCurveTo(X + w * 0.8 + b.p * h * 0.12, Y - h * 0.55, X + w, Y); c.fill();
+    }
+  }
+  // une pierre plate en papier plié : le dessus clair, deux facettes d'ombre
+  function pierre(c, x, y, l, i) {
+    const s = i % 2 ? -1 : 1, q = l * 0.5, P = (a, b) => [x + s * a * q, y + b * q], poly = (co, pts) => { c.fillStyle = co; c.beginPath(); pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill(); };
+    const A = P(-1, 0.02), B = P(-0.55, -0.24), C = P(0.4, -0.27), D2 = P(1, -0.02), E2 = P(0.62, 0.16), F2 = P(-0.5, 0.2), G2 = P(-0.42, 0.46), H2 = P(0.55, 0.42), I2 = P(0.98, 0.22), J2 = P(-0.94, 0.26);
+    poly('#8d8272', [A, F2, G2, J2]); poly('#7a7062', [F2, E2, H2, G2]); poly('#9a8f7e', [E2, D2, I2, H2]); poly('#c3b8a3', [A, B, C, D2, E2, F2]); poly('#d2c8b4', [B, C, E2]);
+  }
+  // pose un objet de la planche « ruche » sur le sol : ombre portée, contact, pierres, l'objet, puis l'herbe qui monte devant lui
+  function poser(c, idx, x, y, hs, sol, t, o) {
+    const r = RUSP.rect('ruche', idx) || [0, 0, 100, 100], w = hs * r[2] / r[3], A = APPUIS[idx] || APPUIS[0], X = (u) => x + (u - 0.5) * w, Y = (v) => y - (1 - v) * hs;
+    const av = [X(A[0]), Y(A[1])], ga = [X(A[2]), Y(A[3])], dr = [X(A[4]), Y(A[5])], fo = [ga[0] + dr[0] - av[0], ga[1] + dr[1] - av[1]], base = [av, ga, fo, dr], p = porte(sol), z = hs * (o.haut || 0.66);
+    if (p.k > 0.01) flou(c, enveloppe(base.concat(base.map((q) => [q[0] + p.dx * z, q[1] + p.dy * z]))), 'rgb(38,44,66)', (o.ombre || 0.32) * p.k, hs * (0.07 + 0.03 * Math.min(2, Math.hypot(p.dx, p.dy))));
+    const cx = (av[0] + fo[0]) / 2, cy = (av[1] + fo[1]) / 2;
+    flou(c, base.map((q) => [cx + (q[0] - cx) * 1.04, cy + (q[1] - cy) * 1.02 + hs * 0.012]), 'rgb(38,32,28)', 0.62, hs * 0.05);
+    if (o.pierres) { pierre(c, dr[0] - w * 0.045, dr[1] + hs * 0.004, w * 0.17, 1); pierre(c, ga[0] + w * 0.045, ga[1] + hs * 0.006, w * 0.18, 0); pierre(c, av[0] - w * 0.005, av[1] + hs * 0.006, w * 0.2, 1); }
+    RUSP.dessiner(c, 'ruche', idx, x, y, hs, { ancre: 'bas' });
+    const L = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], hb = hs * 0.13;
+    [[ga, av, 0.02, 9, 0.75], [ga, av, 0.33, 7, 0.55], [ga, av, 0.66, 8, 0.6], [av, dr, 0.02, 12, 0.95], [av, dr, 0.36, 8, 0.7], [av, dr, 0.68, 8, 0.8], [av, dr, 1, 9, 0.9]].forEach(([a, b, k, n, h], i) => { const q = L(a, b, k); touffe(c, q[0], q[1] + hs * 0.045, w * 0.2, hb * h, cle === 'neige' ? Math.ceil(n * 0.4) : n, t, i * 13); });
+    if (cle === 'neige') for (let i = 0; i < 7; i++) { const q = i < 4 ? L(ga, av, i / 3) : L(av, dr, (i - 3) / 3); c.fillStyle = 'rgba(250,251,253,' + (0.75 + (i % 3) * 0.08) + ')'; c.beginPath(); c.ellipse(q[0], q[1] + hs * 0.035, w * (0.09 + (i % 3) * 0.02), hs * 0.026, 0, 0, TAU); c.fill(); }
+  }
+  // l'ombre d'un arbre peint : le houppier couché sur le pré, qui tourne avec le soleil du ciel
+  function ombreArbre(c, tr, sol, nu) {
+    const p = porte(sol); if (p.k < 0.02) return; const m = Math.min(W, H), x = tr.x * W, y = tr.y * H, h = tr.h * 0.72 * H, r = tr.r * m * 1.05, a = p.k * (nu ? 0.1 : 0.2), L = Math.hypot(p.dx, p.dy / 0.42);
+    const X = x + p.dx * h, Y = Math.max(y + p.dy * h, H * 0.57); c.save(); c.globalAlpha = a; const gt = c.createLinearGradient(x, y, X, Y); gt.addColorStop(0, 'rgba(38,44,66,.75)'); gt.addColorStop(0.8, 'rgba(38,44,66,0)'); c.strokeStyle = gt; for (let i = 1; i < 4; i++) { c.lineWidth = r * 0.07 * i; c.globalAlpha = a * 0.5; c.beginPath(); c.moveTo(x, y); c.lineTo(X, Y); c.stroke(); } c.globalAlpha = a;
+    c.translate(X, Y); c.rotate(Math.atan2(p.dy, p.dx)); c.scale(1 + 0.35 * Math.min(1.6, L), 0.42 + 0.3 * Math.abs(Math.sin(Math.atan2(p.dy, p.dx)))); const gr = c.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.15); gr.addColorStop(0, 'rgba(38,44,66,1)'); gr.addColorStop(0.62, 'rgba(38,44,66,.75)'); gr.addColorStop(1, 'rgba(38,44,66,0)'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, r * 1.15, 0, TAU); c.fill(); c.restore();
+  }
+  // le pied d'une fleur : contact, petite ombre portée, quelques brins (les vols dessinent les fleurs du pré avec S.pied)
+  S.pied = (c, x, y, larg, haut, t, n, graine) => {
+    const p = porte(RU.soleil()); c.save(); c.fillStyle = 'rgb(40,38,36)'; c.globalAlpha = 0.3; c.beginPath(); c.ellipse(x, y + 0.5, larg * 0.5, larg * 0.16, 0, 0, TAU); c.fill();
+    if (p.k > 0.02) {   // une tache allongée du pied vers la tête, plus dense près de la tige
+      const q = Math.min(1, 1.5 / Math.hypot(p.dx, p.dy)), vx = p.dx * haut * q, vy = p.dy * haut * q, d = Math.hypot(vx, vy) || 1; c.globalAlpha = 0.24 * p.k; c.translate(x + vx * 0.56, y + vy * 0.56); c.rotate(Math.atan2(vy, vx)); c.scale(1, Math.min(1, larg * 0.32 / (d * 0.6)));
+      const gr = c.createRadialGradient(d * 0.18, 0, 0, 0, 0, d * 0.6); gr.addColorStop(0, 'rgba(38,44,66,1)'); gr.addColorStop(0.5, 'rgba(38,44,66,.55)'); gr.addColorStop(1, 'rgba(38,44,66,0)'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, d * 0.6, 0, TAU); c.fill();
+    }
+    c.restore();
+  };
+  S.touffe = touffe;
   function dessinerTuiles(c, e, t, dt, sol) {
     const liste = TUILES[e.scene] || TUILES['traversee-1'];
     if (scene.tuileCle !== e.scene) { scene.tuileCle = e.scene; scene.tuiles = []; for (let i = 0; i < 6; i++) scene.tuiles.push(nouvelleTuile(liste, i / 6)); }
@@ -5889,13 +5997,19 @@ window.RU_RECIT = {
   }
   function nouvelleTuile(liste, z) { scene.tuileI++; return { i: liste[scene.tuileI % liste.length], z, cote: scene.tuileI % 2 ? 1 : -1, off: 0.28 + Math.random() * 0.4 }; }
   const hautCiel = () => (cle && /^traversee/.test(cle) ? 0.3 : 0.47);
+  // le soleil bas passe derrière les houppiers peints : on ne garde de lui que des éclats entre les feuilles
+  function derriere(c, C, sx, sy, s) {
+    const nu = /hiver|neige|serre/.test(cle || ''), m = Math.min(W, H);
+    for (let i = 0; i < 2; i++) { const tr = C.arbres[i], x = (tr.x + tr.pen) * W, y = (tr.y - tr.h * 0.72) * H, r = tr.r * m * 1.12; if (Math.hypot(sx - x, sy - y) > r + s) continue;
+      c.save(); c.globalCompositeOperation = 'destination-out'; const gr = c.createRadialGradient(x, y, r * 0.35, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,' + (nu ? 0.3 : 0.78) + ')'); gr.addColorStop(0.7, 'rgba(0,0,0,' + (nu ? 0.2 : 0.6) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.restore(); }
+  }
   function dessinerFond(c, e, t, dt) {
     const sol = RU.soleil(), sc = e.scene || 'prairie', C = compo();
     // le soleil d'origami est posé dans le ciel du monde : il passe derrière la serre, la ruche, les collines (son halo, lui, est au-dessus)
-    if (sol.alt > -3) { const ciel = hautCiel(), sx = cl((sol.az - AZ0) / AZL, 0.02, 0.98) * W, sy = H * ciel - cl(sol.alt, -4, 70) / 70 * H * (ciel - 0.08), s = Math.min(36, W * 0.085); c.save(); c.beginPath(); c.rect(0, 0, W, H * (ciel + 0.01)); c.clip(); RUSP.dessiner(c, 'structures', 12, sx, sy, s, { rot: t * 0.05, alpha: cl((sol.alt + 3) / 8, 0, 1) }); c.restore(); }
+    if (sol.alt > -3) { const ciel = hautCiel(), sx = cl((sol.az - AZ0) / AZL, 0.02, 0.98) * W, sy = H * ciel - cl(sol.alt, -4, 70) / 70 * H * (ciel - 0.08), s = Math.min(36, W * 0.085); c.save(); c.beginPath(); c.rect(0, 0, W, H * (ciel + 0.01)); c.clip(); RUSP.dessiner(c, 'structures', 12, sx, sy, s, { rot: t * 0.05, alpha: cl((sol.alt + 3) / 8, 0, 1) }); c.restore(); if (!/^traversee|cratere/.test(cle || '')) derriere(c, C, sx, sy, s); }
     // nuages de papier : deux ou trois, hauts et lents, plus nombreux quand il pleut
-    const nbN = e.meteo === 'pluie' ? 4 : e.meteo === 'vent' ? 3 : 2;
-    for (let i = 0; i < scene.nuages.length; i++) { const n = scene.nuages[i]; n.x += n.v * dt * (e.meteo === 'vent' ? 3 : 1); if (n.x > W + 60) n.x = -60; if (i < nbN && !/^traversee|cratere/.test(cle || '')) RUSP.dessiner(c, 'structures', 14, n.x, n.y * H, n.h, { alpha: e.meteo === 'pluie' ? 0.92 : 0.82 }); }
+    const nbN = S.meteo === 'pluie' ? 4 : S.meteo === 'vent' ? 3 : 2;
+    for (let i = 0; i < scene.nuages.length; i++) { const n = scene.nuages[i]; n.x += n.v * dt * (S.meteo === 'vent' ? 3 : 1); if (n.x > W + 60) n.x = -60; if (i < nbN && !/^traversee|cratere/.test(cle || '')) RUSP.dessiner(c, 'structures', 14, n.x, n.y * H, n.h, { alpha: S.meteo === 'pluie' ? 0.92 : 0.82 }); }
     if (/^traversee-[1-4]$/.test(sc)) { dessinerTuiles(c, e, t, dt, sol); return; }
     if (cle === 'cratere') {
       const s1 = Math.min(W * 0.3, 170); ombre(c, W * 0.34, H * 0.62, s1 * 0.45, s1 * 0.08, sol, 0.2); RUSP.dessiner(c, 'monde', 18, W * 0.34, H * 0.62, s1, { ancre: 'bas', largeur: s1 });
@@ -5909,27 +6023,28 @@ window.RU_RECIT = {
     }
     // la ruche (ou la serre) posée sur son sol, avec son ombre
     const h = S.hive;
-    if (sc === 'serre') { const hs = h.h * 1.75; ombre(c, h.x - W * 0.02, h.y, hs * 0.5, hs * 0.08, sol, 0.22); RUSP.dessiner(c, 'ruche', 11, h.x - W * 0.02, h.y + 2, hs, { ancre: 'bas' }); }
+    if (sc === 'serre') { const hs = h.h * 1.75; ombreArbre(c, C.arbres[0], sol, true); poser(c, 11, h.x - W * 0.02, h.y + 2, hs, sol, t, { ombre: 0.2, haut: 0.6 }); }
     else {
       // 2 : le carnet de l'apiculteur oublié sur le toit (on peut le toucher) ; 1 : la hausse posée ; 3 : l'hiver qui grise ; 7 : le givre ; 4 : l'abandon
       let hi = e.saison === 'hiver' ? 3 : 2; if (sc === 'chambre-froide' || sc === 'siege' || cle === 'neige') hi = 7; if (e.vieux === 'mort' && e.acte >= 3 && sc !== 'siege' && cle !== 'neige') hi = 4;
       if (hi === 2 && e.achats && (e.achats.hausse || 0) > 0) hi = 1;
-      ombre(c, h.x, h.y, h.h * 0.62, h.h * 0.1, sol, 0.3); RUSP.dessiner(c, 'ruche', hi, h.x, h.y + 2, h.h * 1.18, { ancre: 'bas' });
+      const nu = /hiver|neige/.test(cle || ''); ombreArbre(c, C.arbres[0], sol, nu); ombreArbre(c, C.arbres[1], sol, nu); poser(c, hi, h.x, h.y + 2, h.hs, sol, t, { pierres: true });
     }
     // champs secrets trouvés : des fleurs d'origami qui se déplient
     for (const id of e.champs || []) { const chp = ((RU.donnees.cache || {}).champs || []).find((x) => x.id === id); if (!chp) continue; const p = S.vers(chp.angle, chp.distance); const k = cl((e.temps - (scene['ch' + id] || (scene['ch' + id] = e.temps))) / 2.5, 0, 1); for (let i = 0; i < 6; i++) RUSP.dessiner(c, 'fleurs', 15, p.x + (i - 2.5) * 7, p.y + ((i * 7) % 5) - 3, 22 * k * S.ech(p.y), { ancre: 'bas', rot: Math.sin(t + i) * 0.05 }); }
     // la neige ne tombe que là où il fait vraiment froid (l'hiver tiède ne neige pas)
-    if (cle === 'neige') for (const f of scene.flocons) { f.y += f.v * dt; f.x += Math.sin(t + f.p) * 0.3; if (f.y > H) { f.y = -5; f.x = Math.random() * W; } RUSP.dessiner(c, 'structures', 16, f.x, f.y, 5 + f.p % 5, { alpha: 0.85, rot: t * 0.6 + f.p }); }
+    if (cle === 'neige') for (const f of scene.flocons) { f.y += f.v * dt; f.x += Math.sin(t + f.p) * 18 * dt; if (f.y > H) { f.y = -5; f.x = Math.random() * W; } RUSP.dessiner(c, 'structures', 16, f.x, f.y, 5 + f.p % 5, { alpha: 0.85, rot: t * 0.6 + f.p }); }
     // aigrettes de pissenlit portées par l'air, au printemps et en été ; l'hiver tiède en garde quelques-unes, désorientées
     if (/printemps|ete|final|hiver/.test(cle || '') && sol.alt > 0) {
       const n = cle === 'hiver' ? 2 : 5;
-      for (let i = 0; i < n; i++) { const a = scene.aigrettes[i]; a.x += (a.v + Math.sin(t * 0.7 + a.p) * 6) * dt * (e.meteo === 'vent' ? 3 : 1); a.y += Math.sin(t * 0.9 + a.p) * 6 * dt - 1.5 * dt; if (a.x > W + 20 || a.y < -20) { a.x = -10; a.y = H * (0.3 + Math.random() * 0.45); } RUSP.dessiner(c, 'structures', 25, a.x, a.y, 9 * S.ech(a.y), { rot: Math.sin(t + a.p) * 0.4 - 0.3, alpha: 0.9 }); }
+      for (let i = 0; i < n; i++) { const a = scene.aigrettes[i]; a.x += (a.v + Math.sin(t * 0.7 + a.p) * 6) * dt * (S.meteo === 'vent' ? 3 : 1); a.y += Math.sin(t * 0.9 + a.p) * 6 * dt - 1.5 * dt; if (a.x > W + 20 || a.y < -20) { a.x = -10; a.y = H * (0.3 + Math.random() * 0.45); } RUSP.dessiner(c, 'structures', 25, a.x, a.y, 9 * S.ech(a.y), { rot: Math.sin(t + a.p) * 0.4 - 0.3, alpha: 0.9 }); }
     }
   }
   function dessinerBouton(c, e, t) {
     const [pl, idx] = spriteBouton(e), b = S.bouton, k = 1 + brillance * 0.12 + Math.sin(t * 1.4) * 0.015, hgt = b.r * 2.1 * k, sw = Math.sin(t * 1.1) * 0.025;
-    ombre(c, b.x, b.y + b.r * 0.84, b.r * 0.62, b.r * 0.12, RU.soleil(), 0.3);
+    const pre = !/^traversee|cratere/.test(cle || ''); if (pre) S.pied(c, b.x, b.y + b.r * 0.89, b.r * 0.62, b.r * 1.3, t); else ombre(c, b.x, b.y + b.r * 0.84, b.r * 0.62, b.r * 0.12, RU.soleil(), 0.3);
     RUSP.dessiner(c, pl, idx, b.x, b.y + b.r * 0.9, hgt, { ancre: 'bas', rot: sw + brillance * 0.03 });
+    if (pre) { touffe(c, b.x - b.r * 0.1, b.y + b.r * 0.97, b.r * 0.75, b.r * 0.3, cle === 'neige' ? 5 : 13, t, 5); touffe(c, b.x + b.r * 0.12, b.y + b.r * 1.0, b.r * 0.5, b.r * 0.2, cle === 'neige' ? 3 : 9, t, 41); }
   }
   function dessinerRosette(c, e) {
     const r = S.rosette, d = (((e.jour - 1) % 360) + 360) % 360; c.save(); c.translate(r.x, r.y);
@@ -5938,18 +6053,23 @@ window.RU_RECIT = {
     RUSP.dessiner(c, 'interface', 8, 0, 0, r.r * 1.18, { rot: ((d - (e.sigma || 0)) / 360) * TAU });
     c.strokeStyle = '#c8452c'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -r.r - 3); c.lineTo(0, -r.r + 7); c.stroke(); c.restore();
   }
+  // les étoiles sont au-dessus de la teinte : on retire celles que la ruche, le grand arbre ou un nuage de papier cachent
+  function cachee(x, y) {
+    if (!/^traversee|cratere/.test(cle || '')) { const h = S.hive; if (Math.abs(x - h.x) < h.hs * 0.62 && y > h.y - h.hs * 1.04) return true; if (Math.hypot(x - S.arbre.x, y - S.arbre.y) < S.arbre.r * 0.95) return true; }
+    for (const n of scene.nuages) if (Math.abs(x - n.x) < n.h * 0.95 && Math.abs(y - n.y * H) < n.h * 0.55) return true;
+    return false;
+  }
   // le ciel qui éclaire : soleil d'origami, lune à sa vraie phase, étoiles de papier ; au-dessus de la teinte, ils restent lumineux
   function dessinerCiel(c, e, t, lum) {
     const sol = RU.soleil(), ciel = hautCiel();
-    if (lum.nuit > 0.02) for (const s of scene.etoiles) { if (s.v > ciel - 0.04) continue; const a = lum.nuit * (0.55 + 0.45 * Math.sin(t * s.w + s.p)); c.globalAlpha = a; c.fillStyle = '#fff6dc'; const x = s.u * W, y = s.v * H, r = s.r; c.beginPath(); c.moveTo(x, y - r * 2); c.lineTo(x + r * 0.5, y - r * 0.5); c.lineTo(x + r * 2, y); c.lineTo(x + r * 0.5, y + r * 0.5); c.lineTo(x, y + r * 2); c.lineTo(x - r * 0.5, y + r * 0.5); c.lineTo(x - r * 2, y); c.lineTo(x - r * 0.5, y - r * 0.5); c.fill(); }
+    if (lum.nuit > 0.02) for (const s of scene.etoiles) { if (s.v > ciel - 0.04 || cachee(s.u * W, s.v * H)) continue; const a = lum.nuit * (0.55 + 0.45 * Math.sin(t * s.w + s.p)); c.globalAlpha = a; c.fillStyle = '#fff6dc'; const x = s.u * W, y = s.v * H, r = s.r; c.beginPath(); c.moveTo(x, y - r * 2); c.lineTo(x + r * 0.5, y - r * 0.5); c.lineTo(x + r * 2, y); c.lineTo(x + r * 0.5, y + r * 0.5); c.lineTo(x, y + r * 2); c.lineTo(x - r * 0.5, y + r * 0.5); c.lineTo(x - r * 2, y); c.lineTo(x - r * 0.5, y - r * 0.5); c.fill(); }
     c.globalAlpha = 1;
-    c.save(); c.beginPath(); c.rect(0, 0, W, H * (ciel + 0.01)); c.clip();
     if (sol.alt > -3) {
       const sx = cl((sol.az - AZ0) / AZL, 0.02, 0.98) * W, sy = H * ciel - cl(sol.alt, -4, 70) / 70 * H * (ciel - 0.08), s = Math.min(36, W * 0.085);
       const a = cl((sol.alt + 3) / 8, 0, 1), gl = c.createRadialGradient(sx, sy, 2, sx, sy, s * 3.2); gl.addColorStop(0, 'rgba(255,222,140,' + 0.5 * a + ')'); gl.addColorStop(1, 'rgba(255,214,120,0)');
       c.globalCompositeOperation = 'screen'; c.fillStyle = gl; c.fillRect(sx - s * 3.2, sy - s * 3.2, s * 6.4, s * 6.4); c.globalCompositeOperation = 'source-over';
     }
-    const L = lune(e);
+    c.save(); c.beginPath(); c.rect(0, 0, W, H * (ciel + 0.01)); c.clip(); const L = lune(e);
     if (L.alt > 0 && lum.nuit > 0.05 && L.fr > 0.03 && L.az > 62 && L.az < 298) {
       const mx = cl((L.az - AZ0) / AZL, 0.03, 0.97) * W, my = H * ciel - cl(L.alt, 2, 70) / 70 * H * (ciel - 0.08), r = Math.min(13, W * 0.03), a = cl(lum.nuit * 1.4, 0, 1);
       c.globalAlpha = a; const hl = c.createRadialGradient(mx, my, r, mx, my, r * 4); hl.addColorStop(0, 'rgba(255,246,214,' + 0.25 * L.fr + ')'); hl.addColorStop(1, 'rgba(255,246,214,0)'); c.fillStyle = hl; c.fillRect(mx - r * 4, my - r * 4, r * 8, r * 8);
@@ -5963,22 +6083,41 @@ window.RU_RECIT = {
   }
 
   /* ───────── boucle ───────── */
+  // Le peintre ne retient pas les abeilles : la feuille n'avance que lorsque la carte graphique a fini le coup de pinceau précédent, et jamais plus de
+  // 60 % du temps. Le coût est celui de la carte, mesuré par une clôture (pas la durée d'image) ; une feuille lente se peint à 8 ou 10 images par
+  // seconde sans que les vols en pâtissent. Une clôture qui ne répond pas est abandonnée au bout d'une seconde.
+  function mener(dt) {
+    const m = F.moteur, gl = m.gl, t = performance.now(); gpu.attente = Math.min(0.5, gpu.attente + dt);
+    if (gpu.cloture || t - gpu.t < gpu.cout * 1.65) return;
+    const s0 = m.simTime; m.opts.pasParImage = gpu.cout < 9 ? 2 : 1;
+    try { F.avancer(gpu.attente, true); } catch (x) { return; }
+    gpu.attente = 0; gpu.t = t; sechage -= (m.simTime - s0) / 27;
+    if (!gl.fenceSync) return; gpu.cloture = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    const lire = () => {
+      if (!gpu.cloture) return; const d = performance.now() - gpu.t; let r = gl.WAIT_FAILED; try { r = gl.clientWaitSync(gpu.cloture, 0, 0); } catch (x) { /* contexte perdu */ }
+      if (r === gl.TIMEOUT_EXPIRED && d < 1000) { setTimeout(lire, 3); return; }
+      try { gl.deleteSync(gpu.cloture); } catch (x) { /* */ } gpu.cloture = null; gpu.cout = gpu.cout ? lerp(gpu.cout, Math.min(d, 400), 0.3) : Math.min(d, 60);
+    };
+    setTimeout(lire, 1);
+  }
   function boucle(ts) {
-    requestAnimationFrame(boucle); if (!c2) return; const dt = Math.min(0.1, (ts - dernier) / 1000 || 0.016); dernier = ts; const t = (ts - t0) / 1000;
+    requestAnimationFrame(boucle); if (!c2) return; const dt = cl((ts - dernier) / 1000 || 0.016, 0.001, 0.5); dernier = ts; const t = (ts - t0) / 1000;   // temps réel jusqu'à 500 ms par image
     const e = RU.etat; if (!e) return; if (qual) qual.image();
     if (!S.W) geometrie();
+    suivreMeteo(e, dt);
     // la feuille ne travaille que pendant que le peintre peint, puis pendant qu'elle sèche ; ensuite elle se fige
     if (F) {
       if ((!partition || !partition.active) && file.length) suivante();
-      if (partition && partition.active) { partition.update(dt); sechage = 12; }
-      if (sechage > 0 && !document.hidden) { try { F.avancer(dt, true); } catch (x) { /* feuille perdue */ } sechage -= dt; }
+      if (partition && partition.active) { partition.update(dt); sechage = 12; sechageReel = 30; }
+      if (sechage > 0 && !document.hidden) { mener(dt); sechageReel -= dt; if (sechageReel <= 0) sechage = 0; }
     }
     brillance = Math.max(0, brillance - dt * 3);
     const sol = RU.soleil(), lum = lumiere(sol.alt);
     const txt = 'linear-gradient(180deg,' + rgb(lum.haut) + ' 0%,' + rgb(lum.horizon) + ' 47%,' + rgb(lum.sol) + ' 60%,' + rgb(lum.sol.map((v) => Math.round(lerp(v, 255, 0.28)))) + ' 100%)';
+    const sombre = lum.nuit > 0.25; if (sombre !== scene.sombre) { scene.sombre = sombre; cvSp.parentNode.classList.toggle('nuit', sombre); }
     if (txt !== teinteTxt) { teinteTxt = txt; teinte.style.background = txt; }
     c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, W, H);
-    dessinerFond(c2, e, t, dt); V.maj(dt, t); V.dessiner(c2, t); dessinerBouton(c2, e, t);
+    dessinerFond(c2, e, t, dt); for (let n = Math.max(1, Math.ceil(dt / 0.034)), i = 0; i < n; i++) V.maj(dt / n, t); V.dessiner(c2, t); dessinerBouton(c2, e, t);
     ch.setTransform(dpr, 0, 0, dpr, 0, 0); ch.clearRect(0, 0, W, H);
     dessinerCiel(ch, e, t, lum); V.dessinerHaut(ch, t); dessinerRosette(ch, e);
   }
@@ -5987,15 +6126,16 @@ window.RU_RECIT = {
   function toucher(ev) {
     const r = cvSp.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
     const h = S.hive; if (Math.abs(x - h.x) < h.h * 0.5 && y > h.y - h.h * 1.18 && y < h.y - h.h * 0.75) { RU.toucher('carnet'); V.clic(x, y); return; }
-    const q = S.depuis(x, y); V.clic(x, y);
-    if (q && RU.toucherPaysage(q.az, q.dist)) scene.dernierChamp = { x: x / W, y: y / H };
+    V.clic(x, y); viser(x, y);
   }
+  // un doigt là où la dernière danse envoyait les recrues ; la fleur-bouton passe aussi par ici, car en portrait elle recouvre un des champs
+  function viser(x, y) { const q = S.depuis(x, y); if (!q || !RU.toucherPaysage(q.az, q.dist)) return false; scene.dernierChamp = { x: x / W, y: y / H }; return true; }
   function brancher() {
-    RU.on('peindre', (n) => peindre(n));
+    RU.on('peindre', (n) => { if (!RU.etat.horsLigne && (n === 'pluie' || n === 'canicule' || n === 'gel')) imposerMeteo(n); peindre(n); });
     const suivre = () => { if (!RU.etat.horsLigne) evaluer(false); };
     RU.on('saison', suivre); RU.on('scene', suivre); RU.on('acte', suivre); RU.on('fin', suivre);
     RU.on('danse', (d) => V.danse(d));
-    RU.on('son', (n) => { if (n === 'frelon') V.evt('frelon'); if (n === 'stop' && RU.etat.danse) V.danse({ genre: 'stop', az: 180, dist: 0.5, duree: 4 }); });
+    RU.on('son', (n) => { if (n === 'frelon') V.evt('frelon'); if (n === 'pluie') imposerMeteo('pluie'); if (n === 'stop' && RU.etat.danse) V.danse({ genre: 'stop', az: 180, dist: 0.5, duree: 4 }); });
     RU.on('evenement', (ev) => { if (/humain/.test(ev.id)) V.evt('humain'); if (/frelon/.test(ev.id)) V.evt('frelon'); });
     RU.on('essaimage', () => V.evt('essaimage'));
     RU.on('clic', () => { brillance = 1; });
@@ -6007,7 +6147,7 @@ window.RU_RECIT = {
     cvAncien = document.createElement('canvas'); cvAncien.id = 'ru-aq-ancien'; cvAq.parentNode.insertBefore(cvAncien, cvAq.nextSibling); cvAncien.style.opacity = '0';
     teinte = document.createElement('div'); teinte.id = 'ru-teinte'; cvSp.parentNode.insertBefore(teinte, cvSp.nextSibling);
     cvHaut = document.createElement('canvas'); cvHaut.id = 'ru-haut'; teinte.parentNode.insertBefore(cvHaut, teinte.nextSibling); ch = cvHaut.getContext('2d');
-    RUSP.charger(); V = RUVOLS.creer(S); g.RUSCENE = { S, V, peindre, geometrie, info: () => ({ cle, vernis, file: file.length, actif: !!(partition && partition.active), sechage }) };
+    RUSP.charger(); V = RUVOLS.creer(S); g.RUSCENE = { S, V, viser, peindre, geometrie, gpu, imposerMeteo, info: () => ({ meteo: scene.meteo, coutFeuille: Math.round(gpu.cout), cle, vernis, file: file.length, actif: !!(partition && partition.active), sechage }) };
     for (let i = 0; i < 4; i++) scene.nuages.push({ x: Math.random() * 500, y: 0.14 + Math.random() * 0.16, v: 2 + Math.random() * 3, h: 26 + Math.random() * 18 });
     for (let i = 0; i < 40; i++) scene.flocons.push({ x: Math.random() * 500, y: Math.random() * 500, v: 9 + Math.random() * 14, p: Math.random() * 9 });
     for (let i = 0; i < 6; i++) scene.aigrettes.push({ x: Math.random() * 500, y: 120 + Math.random() * 160, v: 6 + Math.random() * 8, p: Math.random() * 9 });
@@ -6082,10 +6222,10 @@ window.RU_RECIT = {
   function maj() {
     const e = g.RU && RU.etat; if (!e || !S.ctx || !S.on) return;
     const hiver = e.saison === 'hiver' && e.acte >= 2, gesteAttente = e.choixEnCours && e.choixEnCours.mode === 'attente';
-    const jour = RU.soleil().alt > -4; const n = Math.max(0, Math.log10(1 + e.pop)); let niv = cl(n / 5, 0, 1) * 0.16 * (jour ? 1 : 0.35) * (hiver ? 0.15 : 1);
-    if (e.meteo === 'pluie') niv *= 0.5; if (gesteAttente || e.fin) { S.silence = !!gesteAttente; } if (!gesteAttente && !e.fin) S.silence = false;
+    const temps = (g.RUSCENE && RUSCENE.S.meteo) || e.meteo; const jour = RU.soleil().alt > -4; const n = Math.max(0, Math.log10(1 + e.pop)); let niv = cl(n / 5, 0, 1) * 0.16 * (jour ? 1 : 0.35) * (hiver ? 0.15 : 1);
+    if (temps === 'pluie') niv *= 0.5; if (gesteAttente || e.fin) { S.silence = !!gesteAttente; } if (!gesteAttente && !e.fin) S.silence = false;
     lisser(S.bourdon.g.gain, S.silence ? 0 : niv, 0.6); S.bourdon.f.frequency.setTargetAtTime(220 + n * 35, S.ctx.currentTime, 0.8);
-    lisser(S.pluie.gain, e.meteo === 'pluie' ? 0.05 : 0, 1.2); lisser(S.vent.gain, e.meteo === 'vent' || hiver ? 0.025 : 0, 1.5);
+    lisser(S.pluie.gain, temps === 'pluie' ? 0.05 : 0, 1.2); lisser(S.vent.gain, temps === 'vent' || hiver ? 0.025 : 0, 1.5);
     lisser(S.maitre.gain, S.silence ? 0 : 0.9, S.silence ? 2 : 0.5);
   }
   function brancher() {
@@ -6212,7 +6352,7 @@ window.RU_RECIT = {
   // ordre chronologique garanti : tri stable par jour de ruche (un saut du god mode ne mélange rien)
   const chrono = (j) => j.map((m, i) => [m, i]).sort((a, b) => a[0].j - b[0].j || a[1] - b[1]).map((x) => x[0]);
   function majJournal() {
-    const e = E(); const j = e.journal, n = j.length; const sig = n + ':' + (n ? j[n - 1].t.length : 0) + ':' + e.partie; if (sig === dernierJournal) return; dernierJournal = sig; const zone = $('#ru-journal'); zone.innerHTML = '';
+    const e = E(); const j = e.journal, n = j.length; const zone = $('#ru-journal'), sig = n + ':' + (n ? j[n - 1].t.length : 0) + ':' + e.partie + ':' + zone.clientHeight; if (sig === dernierJournal) return; dernierJournal = sig; zone.innerHTML = '';
     const vues = chrono(j).slice(-6); for (const m of vues) zone.appendChild(ligneMsg(m));
     // on retire les lignes du haut jusqu'à ce que tout tienne : ligne entière, jamais tranchée ; la plus ancienne gardée s'estompe
     // on mesure le contenu réel (sans la marge intérieure) : tout ce qui dépasse sort par le haut, lignes entières
@@ -6292,9 +6432,12 @@ window.RU_RECIT = {
     (f.scenes || []).forEach(add); (f.epilogue || []).forEach(add); for (const k of Object.keys(f.variantes || {})) if (dr.includes(k) || (k === 'garde' && dr.includes('gardes')) || (k === 'expulse' && dr.includes('expulses')) || (k === 'porteOuverte' && dr.includes('suivie')) || (k === 'porteFermee' && dr.includes('ignoree'))) add(f.variantes[k]);
     const R = (RU.donnees.ecrans || {}).fin || {}; const acc = el('p', '', esc(R.accroche || '')); acc.style.opacity = 0; acc.style.transition = 'opacity 1.5s'; const bt = el('button', 'ru-btn p', esc(R.bouton || 'Le printemps suivant')); bt.style.cssText = 'height:48px;padding:0 28px;font-size:16px;opacity:0;transition:opacity 1s'; ecran.append(acc, bt);
     const titre = el('div', 'ru-fin-nom', esc(f.nom || '')); titre.style.cssText = 'font:700 22px var(--serif);letter-spacing:.06em'; ecran.insertBefore(titre, ep);
-    let k = 11, i = 0; const dessiner = (n) => { planchePliage(a, Math.max(0, Math.min(11, n))); planchePliage(b, 12 + Math.max(0, Math.min(11, 11 - n + 0))); };
-    dessiner(11); const dep = setInterval(() => { k--; dessiner(k); RUSON.jouer('pliage'); if (k <= 0) clearInterval(dep); }, 520);
-    const ecrire = () => { if (i < lignes.length) { ep.appendChild(el('span', '', esc(lignes[i++]))); while (ep.scrollHeight > ep.clientHeight + 1 && ep.children.length > 1) ep.removeChild(ep.firstChild); setTimeout(ecrire, 2600); } else setTimeout(() => { let q = 0; const rep = setInterval(() => { q++; dessiner(q); RUSON.jouer('pliage'); if (q >= 11) { clearInterval(rep); acc.style.opacity = 1; bt.style.opacity = 1; } }, 380); }, 1600); };
+    // l'écho de l'ouverture : l'abeille replie ses ailes et la fleur se referme, jusqu'au cocon et au bouton (jamais jusqu'à la feuille plate, qui
+    // laissait un carré de papier à l'écran) ; elles dorment le temps de l'épilogue, puis se rouvrent ensemble quand le printemps est prêt
+    const DORT = 6; plis.classList.add('dort'); let k = 11, i = 0; const dessiner = (n) => { const q = Math.max(DORT, Math.min(11, n)); planchePliage(a, q); planchePliage(b, 12 + q); };
+    dessiner(11); const dep = setInterval(() => { k--; dessiner(k); RUSON.jouer('pliage'); if (k <= DORT) clearInterval(dep); }, 760);
+    // chaque ligne reste le temps d'être lue ; celles du haut s'en vont entières
+    const ecrire = () => { if (i < lignes.length) { const txt = lignes[i++]; ep.appendChild(el('span', '', esc(txt))); while (ep.scrollHeight > ep.clientHeight + 1 && ep.children.length > 1) ep.removeChild(ep.firstChild); setTimeout(ecrire, 1300 + txt.length * 34); } else setTimeout(() => { let q = DORT; const rep = setInterval(() => { q++; dessiner(q); RUSON.jouer('pliage'); if (q >= 11) { clearInterval(rep); acc.style.opacity = 1; bt.style.opacity = 1; } }, 520); }, 1600); };
     setTimeout(ecrire, 3000);
     bt.onclick = () => { ecran.classList.add('sort'); setTimeout(() => { ecran.classList.add('ru-cache'); ecran = null; recommencer(true); }, 900); };
   }
@@ -6317,7 +6460,7 @@ window.RU_RECIT = {
     $('#ru-menu').onclick = feuilleReglages; $('#ru-bug').onclick = () => { RU.toucher('bug'); }; $('#ru-jour').onclick = () => RU.toucher('reclamations'); $('#ru-journal').onclick = feuilleJournal;
     const rb = el('button', 'ru-rosette'); rb.id = 'ru-rosette'; rb.setAttribute('aria-label', 'Rosette des fleurs'); rb.style.cssText = 'position:absolute;z-index:6;right:6px;bottom:8px;width:68px;height:68px;border-radius:50%'; rb.onclick = () => { onglet = 'fleurs'; page = 0; sigListe = ''; majPanneau(true); };
     $('#ru-scene').appendChild(rb);
-    $('#ru-fleur').addEventListener('pointerdown', (ev) => { ev.preventDefault(); RU.cliquer(); const r = $('#ru-sp').getBoundingClientRect(); RUSCENE && RUSCENE.V.clic(ev.clientX - r.left, ev.clientY - r.top); });
+    $('#ru-fleur').addEventListener('pointerdown', (ev) => { ev.preventDefault(); RU.cliquer(); const r = $('#ru-sp').getBoundingClientRect(); if (g.RUSCENE) { RUSCENE.V.clic(ev.clientX - r.left, ev.clientY - r.top); RUSCENE.viser(ev.clientX - r.left, ev.clientY - r.top); } });
     RUSP.ecouter(() => icones.forEach(tracer));
     RU.pause(true); await RU.demarrer(); RUSP.charger(); RUSCENE_INIT(); RUSON.brancher(); RUSCENE.geometrie();
     RU.on('message', () => { dernierJournal = ''; }); RU.on('choix', () => { cartesSig = ''; majPanneau(true); });
@@ -6325,6 +6468,7 @@ window.RU_RECIT = {
     RU.on('fin', (f) => setTimeout(() => ecranFin(f), 3500)); RU.on('effondrement', () => toast(T('effondrement', 'On reprend. Les faux-bourdons ont gardé une copie.'), 4500));
     RU.on('acte', (n) => { sigListe = ''; });
     RU.on('achat', () => { sigListe = ''; });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dernierJournal = ''; });   // la bande est remesurée avec les vraies polices
     majBarre();
     const e = E();
     if (e.temps < 1 && !e.journal.length) ecranOuverture(RU.meta.finsVues.length ? 'printemps' : 'ouverture');

@@ -9,6 +9,7 @@ Public : adultes et grands adolescents. Tutoiement, mots simples, libellés sobr
 - **Ouverture** : pas d'accueil. L'application s'ouvre sur le coin intime (le refuge) avec **Nouk seule** et un fruit ; aucun bouton hormis la lune (en haut à droite, discrète), aucun texte. Heure : toujours le **jour doré** (`decor.heureDoree`, 0,40 par défaut) ; dans le refuge l'heure ne bouge pas (`monde.temps.fige`), la lune passe à la nuit (`decor.heureNuit`) et revient. Dans un village on ouvre aussi au jour doré, puis le temps court.
 - **Lumi arrive** (`RF.etat.faireArriverLumi`) après environ 20 s de caresses cumulées (`monde.ouverture.caresses`) ou 4 minutes (`monde.ouverture.t`). Une ancienne sauvegarde à deux créatures garde les deux.
 - **Toucher** (`rf-toucher.js`) : tout effet démarre à `pointerdown`. Doigt posé sur la créature : elle se tourne vers lui et reste (esprit `pose`, `_tenue`), le poil se couche (brosse du rendu, réflexe `appui`), ronron, 6 ms de vibration. Relevé vite : `tapote` (sursaut, rebond, couinement). Glissé lent : caresse ; vif ou aller-retour (3 inversions) : chatouille ; deux doigts : massage ; au sol : l'appel (refuge : tout de suite ; village : au relevé, sinon le glisser déplace le panorama). Un village : toucher une créature la suit.
+- **Temps du doigt** : toutes les durées viennent de `e.timeStamp` (`instant()`). Après un gel de la page, le menu attend un tour que le relevé soit traité ; un toucher bref fait pendant un gel ne l'ouvre plus (au-delà d'environ une seconde sans réponse, le navigateur annule lui-même le toucher).
 - **Appui long** : **2 s immobile** sur la créature (tolérance 10 px cumulés, 14 pour une souris) ; anneau fin de 0,7 s à 2 s ; vibration 18 ms ; **menu radial** (autour du doigt) : Désert / Forêt / Refuge (les deux lieux où l'on n'est pas), Carnet, Famille (dès que Lumi est là), Pelage, Réglages. On peut glisser vers une entrée puis relâcher, ou relâcher puis toucher. Se ferme en touchant ailleurs, au bouton retour, à 8 s d'inaction.
 - **Pelage** (`rf-atelier.js`) : l'atelier de la version reçue (profil de départ, motif, fourrure, robe, trois nuanciers, seconde couleur ou texture, 8 curseurs d'allure, 8 de tempérament et de voix), appliqué tout de suite à la créature.
 - **Réglages** : qualité, photo HD (4 tuiles, JPEG), garder l'écran allumé, son, plein écran, vitesse du temps, nuit/jour, habitants d'un nouveau village (10 à 24), sauvegarde, à propos.
@@ -104,6 +105,12 @@ Chaque fichier commence par son contrat détaillé. Les principaux :
 - **Une forêt déjà sauvegardée garde ses anciennes robes** : la palette plus franche ne s'applique qu'aux nouvelles créatures.
 
 ## Contacts entre les corps et vue d'ensemble
+
+- Coût du coin intime (une créature, qualité équilibrée, 390×844, même séance) : 61 ms contre 53 pour la version reçue, soit 1,15 fois.
+- Mesure du 23/12 (24 habitants, 25 jours simulés) : désert 5 chevauchements de 0,1 s, forêt 13 (0,2 s au plus), aucun long au coucher.
+- `veillerVue` : vue d'ensemble vide depuis 5 s et écran non touché depuis 20 s → la caméra glisse vers la partie habitée. Suivie fondue dans une fusion → on suit celle qu'elle est devenue ; partie en voyage → on reste sur place 5 s, puis le village (avant, la caméra reculait hors du décor).
+- Boucle : temps réel jusqu'à 350 ms par image, pas rattrapés dans un budget de calcul mesuré.
+- Nids du désert (`nid()`) : ombre, trois torons tressés, creux de duvet sombre, brins. Purée du festin (`KIT.materiauPuree`) : relief, reflets et ronds au pixel, partagée avec la forêt.
 
 - `rf-mouvement.js` : après chaque pas, un solveur écarte les corps (au pire ≈ 10 à 20 % du petit rayon), y compris sur les arêtes, tenus aux agrès ou dans les logis ; sur arête ou tenue, l'écart est à part du chemin (retiré avant le pas suivant). Fusion, mitose et petits portés sont exclus.
 - `rf-interface.js` : en vue d'ensemble d'un village, si la composition du décor montre peu de monde, la vue vise le groupe le plus fourni (dans les bornes du panorama).

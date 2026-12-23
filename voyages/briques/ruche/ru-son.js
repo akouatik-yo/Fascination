@@ -49,10 +49,10 @@
   function maj() {
     const e = g.RU && RU.etat; if (!e || !S.ctx || !S.on) return;
     const hiver = e.saison === 'hiver' && e.acte >= 2, gesteAttente = e.choixEnCours && e.choixEnCours.mode === 'attente';
-    const jour = RU.soleil().alt > -4; const n = Math.max(0, Math.log10(1 + e.pop)); let niv = cl(n / 5, 0, 1) * 0.16 * (jour ? 1 : 0.35) * (hiver ? 0.15 : 1);
-    if (e.meteo === 'pluie') niv *= 0.5; if (gesteAttente || e.fin) { S.silence = !!gesteAttente; } if (!gesteAttente && !e.fin) S.silence = false;
+    const temps = (g.RUSCENE && RUSCENE.S.meteo) || e.meteo; const jour = RU.soleil().alt > -4; const n = Math.max(0, Math.log10(1 + e.pop)); let niv = cl(n / 5, 0, 1) * 0.16 * (jour ? 1 : 0.35) * (hiver ? 0.15 : 1);
+    if (temps === 'pluie') niv *= 0.5; if (gesteAttente || e.fin) { S.silence = !!gesteAttente; } if (!gesteAttente && !e.fin) S.silence = false;
     lisser(S.bourdon.g.gain, S.silence ? 0 : niv, 0.6); S.bourdon.f.frequency.setTargetAtTime(220 + n * 35, S.ctx.currentTime, 0.8);
-    lisser(S.pluie.gain, e.meteo === 'pluie' ? 0.05 : 0, 1.2); lisser(S.vent.gain, e.meteo === 'vent' || hiver ? 0.025 : 0, 1.5);
+    lisser(S.pluie.gain, temps === 'pluie' ? 0.05 : 0, 1.2); lisser(S.vent.gain, temps === 'vent' || hiver ? 0.025 : 0, 1.5);
     lisser(S.maitre.gain, S.silence ? 0 : 0.9, S.silence ? 2 : 0.5);
   }
   function brancher() {

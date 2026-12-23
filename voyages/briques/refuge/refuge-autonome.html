@@ -7297,6 +7297,11 @@ void main(){
         out.h = h + Math.max(0, air - 0.1) * 0.6; out.rate = air > 0.03 ? 8.8 : 5.7;
       };
       const v = cam.vue;
+      // celle qu'on suivait n'est plus là (fondue dans une autre, partie en voyage) : dans un village, on reste sur ce qu'on regardait
+      if ((v === 'suivre' || v === 'famille') && !trouverCreature(cam.cible) && monde && monde.village !== 'refuge') {
+        if (cam.dernier) return Object.assign(out, cam.dernier);
+        const p = cam.position || cam.aim; out.x = p.x; out.y = p.y; out.z = p.z; out.h = Math.min(cam.h, 3.2); return out;
+      }
       if (v === 'refuge' || ((v === 'suivre' || v === 'famille') && !trouverCreature(cam.cible))) {
         const cd = camDecor('refuge');
         out.angle = cd && Number.isFinite(cd.angle) ? cd.angle : 0.47;
@@ -7326,6 +7331,7 @@ void main(){
       // bornes du décor (panorama)
       const demiL = out.h * aspect * 0.5;
       if (bornes.x1 - bornes.x0 > demiL * 2) out.x = clamp(out.x, bornes.x0 + demiL * 0.6, bornes.x1 - demiL * 0.6);
+      cam.dernier = v === 'suivre' || v === 'famille' ? { x: out.x, y: out.y, z: out.z, h: out.h, angle: out.angle, rate: out.rate } : null;
       return out;
     }
     function majCamera(dt) {
@@ -9482,6 +9488,42 @@ void main(){
     return R;
   };
 
+  // ─── purée de fruits : surface épaisse et brillante, qui ondule sous ceux qui s'y baignent ───
+  // Hauteur = houle lente + ronds (8 sources : x, z, instant, force) ; la normale vient de cette hauteur, au pixel. La couleur suit la lumière du
+  // décor (mêmes uniformes que le matériau low poly) : pulpe marbrée, plus claire et plus fine au bord, quelques graines, un reflet du soleil.
+  KIT.materiauPuree = function () {
+    const THREE = T(), u = assurerU();
+    return new THREE.ShaderMaterial({
+      name: 'rf-puree-vive', fog: false, lights: false,
+      uniforms: { uTemps: u.temps, uSoleilDir: u.soleilDir, uSoleil: u.soleil, uCiel: u.ciel, uSol: u.sol, uContre: u.contre, uContreDir: u.contreDir, uLueurChaude: u.lueurChaude, uNuit: u.nuit,
+        uPulpe: { value: new THREE.Color(0xb83a3a) }, uFrais: { value: 1 }, uRonds: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
+      vertexShader: `uniform float uTemps; uniform vec4 uRonds[8]; varying vec3 vP; varying vec2 vD;
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); vD = position.xz; vP = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uTemps, uFrais, uNuit; uniform vec4 uRonds[8]; uniform vec3 uSoleilDir, uSoleil, uCiel, uSol, uContre, uContreDir, uLueurChaude, uPulpe; varying vec3 vP; varying vec2 vD;
+float h2(vec2 p){ p = fract(p * vec2(.1031, .11369)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x * 7.13); }
+float br(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
+float haut(vec2 p){
+  float h = .010 * sin(p.x * 3.1 + uTemps * .9 + 1.7 * sin(p.y * 1.7 + uTemps * .37)) + .008 * sin(p.y * 4.3 - uTemps * .7 + p.x * 1.3) + .012 * br(p * 3.2 + uTemps * .05);
+  for (int i = 0; i < 8; i++) { float a = uTemps - uRonds[i].z; if (a < 0. || a > 3.2) continue; float d = distance(p, uRonds[i].xy), o = d - a * .62;
+    h += uRonds[i].w * .034 * exp(-a * 1.5) * exp(-min(o * o * 26., 30.)) * cos(o * 17.); }
+  return h; }
+void main(){
+  vec2 p = vP.xz; float e = .012, h0 = haut(p); vec3 n = normalize(vec3((h0 - haut(p + vec2(e, 0.))) / e, 1., (h0 - haut(p + vec2(0., e))) / e));
+  float r = length(vD), bord = smoothstep(.62, 1., r);
+  vec2 q = p * 2.1 + vec2(br(p * 1.3 + uTemps * .03), br(p * 1.3 + 7.)) * 2.2; float m = br(q) * .6 + br(q * 2.7) * .4;
+  vec3 alb = uPulpe * mix(.62, 1.32, smoothstep(.25, .8, m)); alb = mix(alb, uPulpe * vec3(1.5, 1.55, 1.3) + vec3(.05, .025, .01), bord * .55 + .25 * smoothstep(.66, .9, m));
+  vec2 g = p * 15., gi = floor(g), gf = fract(g) - .5 - (vec2(h2(gi), h2(gi + 9.)) - .5) * .6; float graine = step(.86, h2(gi + 31.)) * smoothstep(.2, .07, length(gf * mix(vec2(1., 1.9), vec2(1.7, 1.), h2(gi + 5.)))); alb = mix(alb, vec3(.86, .62, .24), graine * .7);
+  vec3 L = mix(uSol, uCiel, n.y * .5 + .5) + uSoleil * max(dot(n, uSoleilDir) * .75 + .25, 0.) + uContre * max(dot(n, uContreDir), 0.) + uLueurChaude * .25;
+  vec3 v = normalize(cameraPosition - vP), hv = normalize(v + uSoleilDir); float sp = pow(max(dot(n, hv), 0.), 70.), sl = pow(max(dot(n, hv), 0.), 12.);
+  vec3 rv = normalize(v + normalize(vec3(-.25, .62, .55))); float re = smoothstep(.945, .992, dot(n, rv)); // le ciel clair au-dessus de la cuvette, en reflets mous
+  vec3 c = alb * L * mix(.9, 1.06, clamp(h0 * 14. + .5, 0., 1.)) + uSoleil * (.34 * sp + .07 * sl) + uCiel * re * mix(.16, .3, uFrais);
+  gl_FragColor = vec4(c, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}` });
+  };
+
   // ─── bauge (même API qu'en v1), low poly ───
   KIT.creerBauge = function (o) {
     const THREE = T(); o = o || {};
@@ -9507,9 +9549,11 @@ void main(){
       const A = P(a0, r0), B = P(a1, r0), Cc = P(a0, r1), D = P(a1, r1); if (j === 0) pos.push(...A, ...D, ...Cc); else pos.push(...A, ...B, ...Cc, ...B, ...D, ...Cc); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
     const gT = disque(); const baseT = gT.attributes.position.array.slice(); gT.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gT.attributes.position.count * 3).fill(1), 3));
-    const gP = disque(); gP.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gP.attributes.position.count * 3).fill(1), 3));
-    LP.sansLueur(gT); LP.sansLueur(gP); const tas = new THREE.Mesh(gT, KIT.materiauLP()); tas.visible = false; groupe.add(tas);
-    const puree = new THREE.Mesh(gP, KIT.materiauLP()); puree.visible = false; groupe.add(puree);
+    const gP = new THREE.CircleGeometry(1, 40); gP.rotateX(-Math.PI / 2);   // plane : le relief et le reflet sont faits au pixel
+    const matP = KIT.materiauPuree(), ronds = matP.uniforms.uRonds.value; let iR = 0, tR = 0;
+    const rond = (x, z, f) => { ronds[iR++ % 8].set(x, z, KIT.u.temps.value, Math.min(1.6, f)); };
+    LP.sansLueur(gT); const tas = new THREE.Mesh(gT, KIT.materiauLP()); tas.visible = false; groupe.add(tas);
+    const puree = new THREE.Mesh(gP, matP); puree.visible = false; groupe.add(puree);
     const teindre = (g, c, k) => { const a = g.attributes.color; for (let i = 0; i < a.count; i++) { const t = k * (.85 + .15 * ((i * 7) % 5) / 4); a.setXYZ(i, c[0] * t, c[1] * t, c[2] * t); } a.needsUpdate = true; };
     const niveauY = (nv) => C.y + prof * .78 * Math.pow(clamp(nv), .8);
     const bordA = (yL) => R * Math.pow(clamp((yL - C.y) / (prof * .95)), 1 / 2.2);
@@ -9547,19 +9591,21 @@ void main(){
         if (B.fruits.length) { const c = [0, 0, 0]; for (const i of B.fruits) { const v = lin(KIT.FRUITS[fruits.type(i)]?.puree || '#b83a3a'); c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; } const k = 1 / B.fruits.length; cPuree.setRGB(c[0] * k, c[1] * k, c[2] * k, THREE.LinearSRGBColorSpace); }
         const yP = B.niveau > .01 ? niveauY(B.niveau) + (.06 + .14 * B.niveau) * (1 - B.ecrase * .85) * .35 * (1 - B.ecrase) * (R / 1.6) + .012 : C.y + .015;
         const r = bordA(yP) * .995;
-        puree.position.set(C.x, yP, C.z); puree.scale.set(Math.max(.05, r), .05 + .08 * B.ecrase, Math.max(.05, r));
-        const cp = [cPuree.r, cPuree.g, cPuree.b]; teindre(gP, cp, 1.15); teindre(gT, melange3(cp, lin('#8c7462'), .5), 1);
+        puree.position.set(C.x, yP, C.z); puree.scale.set(Math.max(.05, r), 1, Math.max(.05, r));
+        const cp = [cPuree.r, cPuree.g, cPuree.b]; matP.uniforms.uPulpe.value.setRGB(cp[0] * .76, cp[1] * .72, cp[2] * .76, THREE.LinearSRGBColorSpace); teindre(gT, melange3(cp, lin('#8c7462'), .5), 1);
         puree.visible = B.ecrase > .12;
       },
       surface(x, z) { const r = Math.hypot(x - C.x, z - C.z); if (r > R) return o.hauteur ? o.hauteur(x, z) : C.y + prof; const base = C.y + fondA(r); const t = B.dessusTas(r); return Math.max(base, t ?? base, puree.visible ? puree.position.y : base); },
       eclabousser(x, z, force) {
-        force = force ?? 1; const n = Math.round(8 + force * 12); const c = cPuree; goutt.visible = true;
+        force = force ?? 1; const n = Math.round(8 + force * 12); const c = cPuree; goutt.visible = true; rond(x, z, .5 + force * .8);
         for (let q = 0; q < n; q++) { const i = eI++ % NE; const a = Math.random() * 6.283, v = (.8 + Math.random() * 1.6) * force * (R / 1.6 + .3);
           eP[i * 3] = x; eP[i * 3 + 1] = B.surface(x, z) + .05; eP[i * 3 + 2] = z; eV[i * 3] = Math.cos(a) * v * .6; eV[i * 3 + 1] = 1.2 + Math.random() * 2 * force; eV[i * 3 + 2] = Math.sin(a) * v * .6; eT[i] = 1.2;
           const t = .75 + Math.random() * .4; eC[i * 3] = c.r * t; eC[i * 3 + 1] = c.g * t; eC[i * 3 + 2] = c.b * t; }
         gE.attributes.color.needsUpdate = true;
       },
       animer(dt) {
+        // ceux qui remuent dans la purée y laissent des ronds
+        if (puree.visible && (tR += dt) > .3) { tR = 0; for (const c of (RF.monde && RF.monde.creatures) || []) { if (c._absent || Math.hypot(c.x - C.x, c.z - C.z) > R * .96) continue; const v = c._bx == null ? 0 : Math.hypot(c.x - c._bx, c.z - c._bz); c._bx = c.x; c._bz = c.z; if (v > .02 || Math.random() < .12) rond(c.x, c.z, .25 + v * 3); } }
         if (!goutt.visible) return; let actif = false;
         for (let i = 0; i < NE; i++) { if (eT[i] <= 0) continue; actif = true; eT[i] -= dt; eV[i * 3 + 1] -= 9.8 * dt; eP[i * 3] += eV[i * 3] * dt; eP[i * 3 + 1] += eV[i * 3 + 1] * dt; eP[i * 3 + 2] += eV[i * 3 + 2] * dt; const s = B.surface(eP[i * 3], eP[i * 3 + 2]); if (eP[i * 3 + 1] < s) { eP[i * 3 + 1] = s + .005; eV[i * 3] *= .2; eV[i * 3 + 1] = 0; eV[i * 3 + 2] *= .2; } if (eT[i] <= 0) eP[i * 3 + 1] = -99; }
         gE.attributes.position.needsUpdate = true; if (!actif) goutt.visible = false;
@@ -9923,20 +9969,42 @@ void main(){ vec2 p = vW.xz - uFlux * uT; float r = sin(p.x * 7. + sin(p.y * 5. 
     }
     let meshPieces = null;
     const nidsGeo = [];
+    // Un nid de brins tressés : l'ombre sur le plancher, un bourrelet de trois torons qui se croisent (jamais un anneau lisse), le creux de duvet
+    // plus sombre au fond, et des brins qui dépassent. De loin, on voit une coupe de paille, pas un disque clair cerclé.
+    const TORONS = ['#7c5630', '#b48448', '#946a3a', '#d2a866'].map(C);
+    function nid(n, cx, sol, cz, R, k) {
+      const rM = KIT.alea(4100 + k), pr = dimNiche(n).D, forme = (a) => 1 + .07 * Math.sin(a * 2 + k) + .05 * Math.sin(a * 3 + k * 1.7), plancher = (z) => mixC(C('#f2d6a8'), C('#c88a5c'), clamp((ZC - z) / pr));
+      { // l'ombre du nid : une couronne posée sur le plancher, de sa couleur au large, plus sombre contre la paille
+        const N = 18, pos = [], P = (i, t) => { const a = i / N * 6.2832, d = R * forme(a) * (.8 + t * .85); return [cx + Math.cos(a) * d, sol + .006, cz + Math.sin(a) * d * .8]; };
+        for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { const A0 = P(i, j / 2), B = P(i + 1, j / 2), Cc = P(i, (j + 1) / 2), D = P(i + 1, (j + 1) / 2); pos.push(...A0, ...B, ...Cc, ...B, ...D, ...Cc); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); inverserSi(g, (nx, ny) => ny);
+        LP.colorer(g, (x, y, z) => { const a = Math.atan2((z - cz) / .8, x - cx), t = clamp((Math.hypot(x - cx, (z - cz) / .8) / (R * forme(a)) - .8) / .85); return kC(mixC(C('#8a5230'), plancher(z), lisse(.12, 1, t)), 1); }); LP.lueur(g, (x, y, z) => .4 * clamp((Math.hypot(x - cx, (z - cz) / .8) / R - .8) / .85)); nidsGeo.push(g);
+      }
+      for (let b = 0; b < 3; b++) {
+        const NS = 20, NC = 4, rr = .052, pos = [], P = (i, j) => { const a = i / NS * 6.2832, tw = a * 5 + b * 2.094 + k, v = (j + .5) / NC * 6.2832, d = R * forme(a) + Math.cos(tw) * .04; const y = sol + .05 + Math.sin(tw) * .034 + .012 * Math.sin(a * 4 + k); return [cx + Math.cos(a) * (d + Math.cos(v) * rr), y + Math.sin(v) * rr * .85, cz + Math.sin(a) * (d + Math.cos(v) * rr) * .8]; };
+        for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++) { const A0 = P(i, j), B = P(i + 1, j), Cc = P(i, j + 1), D = P(i + 1, j + 1); pos.push(...A0, ...Cc, ...B, ...B, ...Cc, ...D); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); LP.lisser(g, .75);
+        LP.colorer(g, (x, y, z) => { const a = Math.atan2(z - cz, x - cx); return kC(mixC(TORONS[b], TORONS[(b + 1) % 4], .5 + .5 * Math.sin(a * 11 + b * 2 + k)), .62 + .6 * clamp((y - sol) / .12)); }); nidsGeo.push(g);
+      }
+      { // le creux : le duvet descend vers le fond, à l'ombre du bourrelet
+        const g = LP.tour([[0, .014], [R * .34, .02], [R * .66, .042], [R * .92, .085]], 14); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), f = forme(a); p.setXYZ(i, p.getX(i) * f, p.getY(i), p.getZ(i) * f * .8); } } g.translate(cx, sol, cz); inverserSi(g, (nx, ny) => ny); LP.lisser(g, .9);
+        LP.colorer(g, (x, y, z) => { const t = clamp(Math.hypot(x - cx, (z - cz) / .8) / R), dos = clamp((z - cz) / R * .5 + .5); return kC(mixC(C('#8d6038'), C('#d6b384'), t * t * .8 + .12 * KIT.bruit2(x * 15, z * 15)), .82 + .22 * dos); }); nidsGeo.push(g);
+      }
+      { // flocons de duvet et brins qui dépassent du bourrelet
+        for (let q = 0; q < 4; q++) { const a = rM() * 6.28, d = R * rM.entre(.3, .75), s = rM.entre(.05, .085), g = LP.galet(900 + k + q, s, s * .36, s, 1, .35); LP.lisser(g, 1); g.translate(cx + Math.cos(a) * d, sol + .03 + .035 * (d / R) ** 2, cz + Math.sin(a) * d * .8); LP.colorer(g, (x, y) => kC(C('#cfae80'), .84 + .2 * clamp((y - sol) / .1))); nidsGeo.push(g); }
+        for (let q = 0; q < 11; q++) { const a = q / 11 * 6.28 + rM() * .5, L = rM.entre(.12, .22), g = LP.lame(L, .02, (rM() - .5) * .3); g.rotateZ(-Math.PI / 2 + rM.entre(.1, .55)); g.rotateY(-a + (rM() - .5) * 1.3); g.translate(cx + Math.cos(a) * R * forme(a) * .98, sol + rM.entre(.04, .1), cz + Math.sin(a) * R * forme(a) * .8); LP.colorer(g, () => kC(TORONS[q % 4], .85 + rM() * .3)); const nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, .9, .43); nidsGeo.push(g); }
+      }
+    }
     {
       const rN = KIT.alea(31);
       toutes.forEach((n, k) => {
         const sol = N_SOL[n.e]; const nb = n.salle ? 0 : 1 + (n.w > 2.9 ? 1 : 0);
         for (let q = 0; q < nb; q++) {
           const cx = n.x + (nb > 1 ? (q - .5) * n.w * .44 : rN.entre(-.3, .3)), cz = ZC - .62 + rN.entre(-.06, .06), R = rN.entre(.36, .44);
-          const t = LP.tore(R, .07, 12, 4); t.scale(1, .7, .8); t.translate(cx, sol + .045, cz); LP.lisser(t, .8);
-          LP.colorer(t, (x, y, z) => kC(mixC(C('#b88a58'), C('#cfa772'), .5 + .5 * Math.sin(Math.atan2(z - cz, x - cx) * 9 + k)), .72 + .3 * clamp((y - sol) / .09))); nidsGeo.push(t);
-          // duvet bombé qui remplit l'anneau (ton sourd, proche du sol de la pièce)
-          const dq = LP.tour([[R * .98, .03], [R * .7, .075], [R * .35, .1], [0, .105]], 12); dq.scale(1, 1, .8); dq.translate(cx, sol, cz); LP.lisser(dq, .9);
-          LP.colorer(dq, (x, y, z) => kC(mixC(C('#c9a47a'), C('#e2c8a0'), clamp((y - sol) / .1)), .92 + .08 * KIT.bruit2(x * 13, z * 13))); nidsGeo.push(dq);
+          nid(n, cx, sol, cz, R, k * 3 + q);
           // brindilles posées sur le duvet et autour
           for (let q = 0; q < 7; q++) { const a = rN() * 6.28, d = R * rN.entre(.2, 1.25); const L = rN.entre(.12, .24); const gl = LP.lame(L, .022, .05); gl.rotateX(-Math.PI / 2 + .1); gl.rotateY(rN() * 6.28);
-            gl.translate(cx + Math.cos(a) * d, sol + (d < R ? .09 - .05 * d / R : .006), cz + Math.sin(a) * d * .8); LP.colorer(gl, () => kC(C('#a87e4c'), .85 + rN() * .3)); const nn = gl.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); nidsGeo.push(gl); }
+            gl.translate(cx + Math.cos(a) * d, sol + (d < R ? .03 + .05 * (d / R) ** 2 : .012), cz + Math.sin(a) * d * .8); LP.colorer(gl, () => kC(C('#a87e4c'), .85 + rN() * .3)); const nn = gl.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); nidsGeo.push(gl); }
         }
         if (n.salle) return;
         const g = LP.galet(500 + k, .09, .06, .08, 1, .15); LP.lisser(g, .7); g.translate(n.x - n.w * .34, sol + .04, ZC - .95); LP.colorer(g, (x, y, z, nx, ny) => kC(C('#b49a80'), .8 + .3 * clamp(ny))); nidsGeo.push(g);
@@ -10266,7 +10334,7 @@ void main(){ vec2 p = vW.xz - uFlux * uT; float r = sin(p.x * 7. + sin(p.y * 5. 
       const P = (i, j) => { const x = mapX(i / NX * 2 - 1), z = mapZ(j / NZ * 2 - 1); return [x, hauteur(x, z), z]; };
       const pos = [];
       for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const xc = mapX((i + .5) / NX * 2 - 1), zc = mapZ((j + .5) / NZ * 2 - 1); if (Math.abs(xc) < S0 - 1 && zc < ZC - 1.6 && zc > -70) continue; const A0 = P(i, j), B = P(i + 1, j), Cc = P(i, j + 1), D = P(i + 1, j + 1); pos.push(...A0, ...Cc, ...B, ...B, ...Cc, ...D); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); inverserSi(g, (nx, ny) => ny);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); inverserSi(g, (nx, ny) => ny); LP.lisser(g, .8);   // sans quoi les mailles du bourrelet de la bauge se lisent en carreaux
       LP.colorer(g, (x, y, z) => { const d = Math.hypot(x / 26, (z - 5) / 11); const loin = lisse(.85, 1.15, d); const k = .97 + .08 * KIT.fbm2(x * .1, z * .1, 2); return kC(mixC([1, 1, 1], [1.02, .94, .82], loin), k); });
       LP.sansLueur(g);
       ajouter(new THREE.Mesh(g, KIT.materiauLP({ carte, carteRect: RECT })), 'sol');
@@ -17447,6 +17515,8 @@ void main(){ vec3 p = position; float ph = p.x * 5. + p.y * 4.; p.x += .06 * sin
   let menu = null;                     // { c, x, y, entrees, survol, ferme: timer }
 
   // ------------------------------------------------------------------ utilitaires
+  // l'heure du geste lui-même ; repli sur l'horloge si le navigateur donne une autre base de temps
+  function instant(e) { const n = maintenant(), t = e.timeStamp; return t > 0 && t <= n + 5 && n - t < 10000 ? t : n; }
   function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   const creature = (id) => RF.etat.creature(id);
   // Réflexes visuels immédiats du rendu (m.reflexe : dessinés dès l'image suivante, sans attendre la simulation).
@@ -17465,22 +17535,26 @@ void main(){ vec3 p = position; float ph = p.x * 5. + p.y * 4.; p.x += .06 * sin
     a.style.opacity = String(clamp(.35 + k * .65));
   }
   function armer(p, c) {
-    arme = { id: p.id, cid: c.id, x: p.x0, y: p.y0, debut: maintenant(), souris: p.souris };
+    // la durée se compte depuis l'instant du toucher (e.timeStamp), pas depuis celui où la page l'a traité
+    arme = { id: p.id, cid: c.id, x: p.x0, y: p.y0, debut: p.t0, souris: p.souris, vu: maintenant() };
     if (!raf) raf = requestAnimationFrame(tic);
   }
   function desarmer() { arme = null; anneau(null); }
+  let secours = maintenant();
   function tic() {
     raf = 0;
     if (!arme) return;
-    const t = maintenant() - arme.debut;
-    if (t >= APPUI) { declencher(); return; }
+    const n = maintenant(), t = n - arme.debut, saut = n - arme.vu; arme.vu = n;
+    // après un gel de la page, le relevé du doigt attend peut-être encore dans la file : on lui laisse un tour avant d'ouvrir le menu
+    if (t >= APPUI && saut < 260) { declencher(); return; }
     anneau(t < ANNEAU ? null : (t - ANNEAU) / (APPUI - ANNEAU), arme.x, arme.y);
     raf = requestAnimationFrame(tic);
   }
-  // Un minuteur de secours : si l'affichage est suspendu (onglet caché, rendu lent), le menu s'ouvre tout de même à l'heure.
+  // Un minuteur de secours : si l'affichage ne donne plus d'image depuis 400 ms alors que la page répond, le menu s'ouvre tout de même à l'heure.
   // Il tient aussi la créature en place tant que le doigt reste posé (même immobile ou sur le menu).
   setInterval(() => {
-    if (arme && maintenant() - arme.debut >= APPUI) declencher();
+    const n = maintenant(), saut = n - secours; secours = n;
+    if (arme && saut < 260 && n - arme.debut >= APPUI && n - arme.vu > 400) declencher();
     for (const p of P.values()) if (p.type === 'corps') { const c = creature(p.cid); if (c && RF.esprit) app(RF.esprit, 'toucher', c, 'tiens', {}); }
   }, 150);
 
@@ -17628,9 +17702,9 @@ void main(){ vec3 p = position; float ph = p.x * 5. + p.y * 4.; p.x += .06 * sin
     ui.audio();
     if (menu) { fermerMenu(); return; }                        // un doigt ailleurs referme le menu
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
-    const pt = pos(e), t = maintenant();
+    const pt = pos(e), t = instant(e);
     const choix = (S.moteur && app(S.moteur, 'choisir', pt.x, pt.y)) || null;
-    const p = { id: e.pointerId, x0: pt.x, y0: pt.y, x: pt.x, y: pt.y, px: pt.x, py: pt.y, t0: t, tm0: e.timeStamp || t, tm: e.timeStamp || t, choix: choix || {}, bouge: false, travel: 0, vit: 0, inversions: [], dirx: 0, souris: e.pointerType === 'mouse', type: 'sol' };
+    const p = { id: e.pointerId, x0: pt.x, y0: pt.y, x: pt.x, y: pt.y, px: pt.x, py: pt.y, t0: t, tm0: t, tm: t, choix: choix || {}, bouge: false, travel: 0, vit: 0, inversions: [], dirx: 0, souris: e.pointerType === 'mouse', type: 'sol' };
     if (choix && choix.creature) { p.type = 'corps'; p.cid = choix.creature; }
     else if (RF.jouet && RF.jouet.touche(pt.x, pt.y)) p.type = 'fruit';
     else if (choix && (choix.agres || choix.source)) p.type = 'objet';
@@ -17658,7 +17732,7 @@ void main(){ vec3 p = position; float ph = p.x * 5. + p.y * 4.; p.x += .06 * sin
 
   function bouge(e) {
     const p = P.get(e.pointerId); if (!p) return;
-    const pt = pos(e), tm = e.timeStamp || maintenant();
+    const pt = pos(e), tm = instant(e);
     const dx = pt.x - p.x, dy = pt.y - p.y, dt = Math.max(4, tm - p.tm);
     p.px = p.x; p.py = p.y; p.x = pt.x; p.y = pt.y; p.tm = tm;
     const dist = Math.hypot(dx, dy);
@@ -17687,10 +17761,14 @@ void main(){ vec3 p = position; float ph = p.x * 5. + p.y * 4.; p.x += .06 * sin
     const p = P.get(e.pointerId); if (!p) return;
     P.delete(e.pointerId);
     if (P.size < 2) pince = null;
-    if (arme && arme.id === p.id) desarmer();
+    const enAppui = arme && arme.id === p.id ? arme : null;
+    if (enAppui) desarmer();
     try { cv.releasePointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
     const annule = e.type === 'pointercancel' || e.type === 'lostpointercapture';
-    const duree = (e.timeStamp || maintenant()) - p.tm0;
+    const duree = instant(e) - p.tm0;
+    // la page a gelé et l'appui long s'est joué pendant le gel : on tranche sur la vraie durée du doigt, dans les deux sens
+    if (!annule && enAppui && !p.bouge && duree >= APPUI) { arme = enAppui; P.set(p.id, p); declencher(); P.delete(p.id); }
+    else if (p.menu && menu && !menu.survol && duree < APPUI - 120) { fermerMenu(); p.menu = false; }
     if (p.menu) {
       if (menu) {
         const en = menu.survol;
@@ -18087,12 +18165,25 @@ void main(){ vec3 p = position; float ph = p.x * 5. + p.y * 4.; p.x += .06 * sin
     const voir = () => {
       // on ne touche à rien si le doigt, un bouton ou « Regarde ! » a pris la main depuis
       if (S.vue !== 'village' || document.body.dataset.village !== village || (S.dernierDoigt || 0) > t0 || S.dernierChangement > change) return;
-      const cv = $('#rf-scene'), m = RF.monde; if (!m || !S.moteur) return;
-      const vus = m.creatures.filter((c) => { if (c._absent) return false; const e = appeler(S.moteur, 'versEcran', { x: c.x, y: c.y + .2, z: c.z }); return e && e.visible && e.x > 0 && e.x < cv.clientWidth && e.y > 70 && e.y < cv.clientHeight - 90; }).length;
-      if (vus < Math.min(2, m.creatures.length)) { changerVue('village'); change = performance.now() + 100; }
+      const m = RF.monde; if (!m || !S.moteur) return;
+      if (visibles() < Math.min(2, m.creatures.length)) { changerVue('village'); change = performance.now() + 100; }
     };
     for (const t of [1500, 4000, 7000]) setTimeout(voir, t);
   }
+  // Plus tard aussi (le soir, tout le monde rentre ; un festin les attire ailleurs) : quand la vue d'ensemble est vide depuis cinq secondes et que
+  // personne n'a touché l'écran depuis vingt, la caméra glisse vers la partie habitée.
+  function visibles() {
+    const cv = $('#rf-scene'), m = RF.monde; if (!m || !S.moteur) return 0;
+    return m.creatures.filter((c) => { if (c._absent) return false; const e = appeler(S.moteur, 'versEcran', { x: c.x, y: c.y + .2, z: c.z }); return e && e.visible && e.x > 0 && e.x < cv.clientWidth && e.y > 70 && e.y < cv.clientHeight - 90; }).length;
+  }
+  function veillerVue(t) {
+    if (t - (S.veilleT || 0) < 1000) return; S.veilleT = t;
+    // plus personne à suivre (partie en voyage) : quelques secondes sur place, puis le village
+    if ((S.vue === 'suivre' || S.vue === 'famille') && S.cible && RF.monde && RF.monde.village !== 'refuge') { const c = RF.etat.creature(S.cible); if (c && !c._absent) S.perdue = 0; else if ((S.perdue = (S.perdue || 0) + 1) >= 5) { S.perdue = 0; changerVue('village'); return; } }
+    if (S.vue !== 'village' || S.pause || S.realisateur || t - (S.dernierDoigt || 0) < 20000 || t - S.dernierChangement < 9000 || !$('#rf-reglages').hidden || visibles() >= 2) { S.vide = 0; return; }
+    if ((S.vide = (S.vide || 0) + 1) >= 5) { S.vide = 0; changerVue('village'); }
+  }
+  S.veiller = veillerVue;   // essais en temps accéléré
   // Vue d'ensemble d'un village : si le cadrage composé par le décor montre peu de monde, on vise la partie habitée (le
   // groupe le plus fourni, logis compris), dans les bornes du panorama. La cible du décor reste le repli.
   function cadreHabite() {
@@ -18374,6 +18465,8 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   // ---------------------------------------------------------------- « Regarde ! » et réalisateur
   const MOMENTS = { 'bauge:pleine': 'festin', 'festin:debut': 'festin', 'fusion:debut': 'fusion', fusion: 'fusion', naissance: 'naissance', rite: 'rite', decouverte: 'etoile', farce: 'farce', 'voyage:arrivee': 'voyage', 'voyage:depart': 'voyage', amour: 'coeur', 'coutume:change': 'coutume', meteo: 'pluie', reconciliation: 'amitie' };
   function surEvenement(e) {
+    // la créature suivie vient de fusionner : la caméra continue avec celle qu'elle est devenue
+    if (e.type === 'fusion' && e.resultat && (S.vue === 'suivre' || S.vue === 'famille') && (e.acteurs || []).includes(S.cible)) changerVue(S.vue, { cible: e.resultat });
     if (e.type === 'parole') { paroles(e); return; }
     if (!(e.type in MOMENTS) && !e.fort) return;
     if (!RF.monde || RF.monde.village === 'refuge' && !e.fort) return;
@@ -18540,21 +18633,22 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   }
   function boucle(ts) {
     requestAnimationFrame(boucle);
-    const dt = Math.min(.1, Math.max(0, (ts - (S.derniereTrame || ts)) / 1000));
+    // le village vit en temps réel jusqu'à 350 ms par image ; les pas en retard sont rattrapés dans un budget de calcul (mesuré, pas déduit de dt)
+    const dt = Math.min(.35, Math.max(0, (ts - (S.derniereTrame || ts)) / 1000));
     S.derniereTrame = ts;
     const m = RF.monde;
     if (!m || S.entree) return;
     if (!S.pause && !(RF.carnet && RF.carnet.estOuvert() && false)) {
       S.acc += dt * (m.temps.vitesse || 1);
-      let n = 0;
-      while (S.acc >= PAS && n < 10) { pasSimulation(m, PAS); S.acc -= PAS; n++; }
-      if (n === 10) S.acc = 0;
+      const c0 = performance.now(), budget = dt > .06 ? 60 : 24; let n = 0;
+      while (S.acc >= PAS && n < 70 && (n < 4 || performance.now() - c0 < budget)) { pasSimulation(m, PAS); S.acc -= PAS; n++; }
+      if (S.acc > PAS * 6) S.acc = PAS * 6;
     }
     if (!S.pause) { ouverture(m, dt); if (RF.jouet) { try { RF.jouet.pas(dt * (m.temps.vitesse || 1)); } catch (e) { if (!S.erreurs.jouet) console.error('[RF] jouet', e); S.erreurs.jouet = 1; } } }
     if (S.moteur) { try { S.moteur.image(S.pause ? 0 : dt, m); } catch (e) { if (!S.erreurs.image) console.error('[RF] image', e); S.erreurs.image = (S.erreurs.image || 0) + 1; } }
     if (RF.voix && typeof RF.voix.pas === 'function' && !RF.voix._bouchon) { try { RF.voix.pas(m.creatures); } catch (e) { if (!S.erreurs.voix) console.error('[RF] voix.pas', e); S.erreurs.voix = 1; } }
     if ((S.minuterieSon = (S.minuterieSon || 0) + dt) > .1) { S.minuterieSon = 0; ambiance(); }
-    majCadran(); majBauge(); majRepere(); majParoles(); realisateur(); majOutils();
+    majCadran(); majBauge(); majRepere(); majParoles(); realisateur(); majOutils(); veillerVue(ts);
     if ((compteurSauvegarde += dt) > 15) { compteurSauvegarde = 0; RF.etat.sauver(); majRegarde(); }
   }
 

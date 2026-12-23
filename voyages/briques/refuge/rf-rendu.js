@@ -144,6 +144,11 @@
         out.h = h + Math.max(0, air - 0.1) * 0.6; out.rate = air > 0.03 ? 8.8 : 5.7;
       };
       const v = cam.vue;
+      // celle qu'on suivait n'est plus là (fondue dans une autre, partie en voyage) : dans un village, on reste sur ce qu'on regardait
+      if ((v === 'suivre' || v === 'famille') && !trouverCreature(cam.cible) && monde && monde.village !== 'refuge') {
+        if (cam.dernier) return Object.assign(out, cam.dernier);
+        const p = cam.position || cam.aim; out.x = p.x; out.y = p.y; out.z = p.z; out.h = Math.min(cam.h, 3.2); return out;
+      }
       if (v === 'refuge' || ((v === 'suivre' || v === 'famille') && !trouverCreature(cam.cible))) {
         const cd = camDecor('refuge');
         out.angle = cd && Number.isFinite(cd.angle) ? cd.angle : 0.47;
@@ -173,6 +178,7 @@
       // bornes du décor (panorama)
       const demiL = out.h * aspect * 0.5;
       if (bornes.x1 - bornes.x0 > demiL * 2) out.x = clamp(out.x, bornes.x0 + demiL * 0.6, bornes.x1 - demiL * 0.6);
+      cam.dernier = v === 'suivre' || v === 'famille' ? { x: out.x, y: out.y, z: out.z, h: out.h, angle: out.angle, rate: out.rate } : null;
       return out;
     }
     function majCamera(dt) {

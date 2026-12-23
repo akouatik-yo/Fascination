@@ -156,19 +156,32 @@
 
   /* ───────── soleil (brique ciel, repli analytique) ───────── */
   const LAT = 46.6, LNG = 2.0, D2R = Math.PI / 180;
-  let cacheSol = { k: -1, v: null };
-  function heureSolaire() { return (((E.jour % 1) * 24 + 7) % 24); }
+  /* L'horloge du ciel est découplée du calendrier du jeu. Le calendrier (E.jour) file : un jour de ruche dure 10 à 15 s, et toute l'économie
+     s'y règle. Le ciel, lui, avance en secondes réelles de jeu : un jour de ciel dure CIEL_S, assez pour qu'une butineuse aille à la fleur et en
+     revienne dans la même lumière. Sa DATE reste celle du calendrier, relevée à minuit (soleil sous l'horizon) et à midi pour la lune (invisible) :
+     la part du jour et de la nuit, la hauteur et l'azimut du soleil sont donc toujours ceux de la saison. Rien ici n'entre dans l'économie. */
+  const CIEL_S = 240, HEURE0 = 8;
+  const dateDe = (j) => 60 + (Math.floor(j - 1) % 360) * (365 / 360);   // jour de l'année (1er mars = 60)
+  let horloge = { de: null, minuit: null, midi: null, date: 60, dateLune: 60 }, cacheSol = { k: null, v: null };
+  function ciel() {
+    const H = HEURE0 + (E.temps / CIEL_S) * 24 + (E.cielPlus || 0), minuit = Math.floor(H / 24), midi = Math.floor((H - 12) / 24), C = horloge;
+    // un saut du calendrier (partie chargée, reprise, saison sautée) remet la date tout de suite
+    const saut = C.de !== E || Math.abs(E.jour - C.jour) > 45;
+    if (saut || C.minuit !== minuit) { C.minuit = minuit; C.date = Math.floor(dateDe(E.jour)); C.jour = E.jour; }
+    if (saut || C.midi !== midi) { C.midi = midi; C.dateLune = Math.floor(dateDe(E.jour)); }
+    C.de = E; C.H = H; C.heure = ((H % 24) + 24) % 24; C.instantLune = C.dateLune + (H - midi * 24) / 24;   // jours de l'année, continu d'un midi à l'autre
+    return C;
+  }
+  // La Dernière Fleur s'attend à l'aube : le ciel file jusqu'à une heure avant le lever, et le soleil se lève pendant qu'on ne touche à rien.
+  function versAube() { const s = soleil(), but = 12 - s.dureeJour / 2 - 1.2; E.cielReste = (((but - s.heure) % 24) + 24) % 24; }
+  const instant = (j) => new Date(Date.UTC(2027, 0, 1) + j * 86400000 - (LNG / 15) * 3600000);
+  function heureSolaire() { return ciel().heure; }
   function soleil() {
-    const k = Math.round(E.jour * 40);   // 0,025 jour de ruche
+    const C = ciel(), h = C.heure, dateJ = C.date, k = C.date + ':' + Math.round(C.H * 60);   // une minute de ciel : un sixième de seconde, un quart de degré
     if (cacheSol.k === k) return cacheSol.v;
-    const jr = Math.floor(E.jour - 1), h = heureSolaire();
-    const dateJ = 60 + (jr % 360) * (365 / 360);   // jour de l'année (1er mars = 60)
     let r = null;
     if (g.CIEL_REEL && g.Astronomy && !E.horsLigne) {
-      try {
-        const ms = Date.UTC(2027, 0, 1) + (dateJ + h / 24) * 86400000 - (LNG / 15) * 3600000;
-        const e = g.CIEL_REEL.etat(new Date(ms), { nom: 'ruche', lat: LAT, lng: LNG }); if (e) r = { az: e.soleil.az, alt: e.soleil.alt };
-      } catch (x) { r = null; }
+      try { const e = g.CIEL_REEL.etat(instant(dateJ + h / 24), { nom: 'ruche', lat: LAT, lng: LNG }); if (e) r = { az: e.soleil.az, alt: e.soleil.alt }; } catch (x) { r = null; }
     }
     if (!r) {
       const dec = -23.44 * Math.cos(((dateJ + 10) / 365) * 2 * Math.PI) * D2R, H = (h - 12) * 15 * D2R, ph = LAT * D2R;
@@ -180,6 +193,12 @@
     const dec2 = -23.44 * Math.cos(((dateJ + 10) / 365) * 2 * Math.PI) * D2R;
     const cosH0 = -Math.tan(LAT * D2R) * Math.tan(dec2); const dj = cosH0 >= 1 ? 0 : cosH0 <= -1 ? 24 : (2 * Math.acos(cosH0)) / D2R / 15;
     cacheSol = { k, v: { az: r.az, alt: r.alt, heure: h, dureeJour: dj, jourAnnee: dateJ } }; return cacheSol.v;
+  }
+  // la lune de cette nuit : { az, alt, fr, croissante } à l'heure du ciel ; null pendant un rattrapage
+  function lune() {
+    const C = ciel(); if (E.horsLigne) return null;
+    if (g.CIEL_REEL && g.Astronomy) { try { const s = g.CIEL_REEL.etat(instant(C.instantLune), { nom: 'ruche', lat: LAT, lng: LNG }); if (s && s.lune) return { az: s.lune.az, alt: s.lune.alt, fr: s.lune.fraction, croissante: s.lune.croissante }; } catch (x) { /* repli */ } }
+    const sol = soleil(), ph = ((C.instantLune / 29.53) % 1 + 1) % 1; return { az: (sol.az + 180 - ph * 360 + 720) % 360, alt: -sol.alt * 0.8, fr: (1 - Math.cos(ph * 2 * Math.PI)) / 2, croissante: ph < 0.5 };
   }
 
   /* ───────── fleurs : floraison selon le calendrier du soleil et celui du thermomètre ───────── */
@@ -332,6 +351,7 @@
     const c = (D().choix || []).find((x) => x.id === id); if (!c || E.choixFaits[id] || (E.choixEnCours && E.choixEnCours.id === id)) return;
     E.choixEnCours = { id, mode: c.mode || 'cartes', attente: c.attente || 40, depuis: E.temps, dernierClic: E.temps };
     const t = resoudre(c.texte); if (t) { E.journal.push({ j: Math.floor(E.jour), t: t.t, v: t.voix, id }); emettre('message', E.journal[E.journal.length - 1]); }
+    if (E.choixEnCours.mode === 'attente' && !E.horsLigne) versAube();
     emettre('choix', { id, choix: c, mode: E.choixEnCours.mode });
   }
   function choisir(optId, choixId) {
@@ -390,6 +410,7 @@
   function pas(dt) {
     const vit = E.acte === 1 && META.finsVues.length ? 1.6 : 1; E.vitesse = vit;
     const dtj = (dt * vit) / JOUR_S[E.acte]; const sec = dt * vit;
+    if (E.cielReste > 0) { const f = Math.min(E.cielReste, dt * (0.4 + E.cielReste * 0.7)); E.cielPlus = (E.cielPlus || 0) + f; E.cielReste -= f; }
     E.temps += dt; const jourAvant = Math.floor(E.jour); E.jour += dtj; E.heure = heureSolaire();
     const s = saisonDe(E.jour); if (s !== E.saison) { E.saison = s; if (!E.horsLigne) emettre('saison', s); }
     E.sigma = sigmaDe(E.jour); E.flore = flore(E.jour, E.sigma) * (E.acte >= 2 && E.jour >= 280 ? 0.12 + 0.88 * cl(E.froid / 1000, 0, 1) : 1);
@@ -595,7 +616,7 @@
   function toucherPaysage(az, dist) {
     const d = E.danse; if (!d || !d.champ || E.champs.includes(d.champ) || E.temps - d.t0 > 60) return false;
     const da = Math.abs((((az - d.az) % 360) + 540) % 360 - 180); const rd = Math.abs(Math.log(Math.max(0.01, dist) / Math.max(0.01, d.dist)));
-    if (da > 15 || rd > 0.3) return false;
+    if (da > 15 || rd > 0.5) return false;   // ± 27 px de large, ± 15 px de haut en portrait : la place d'un doigt
     const c = ((D().cache || {}).champs || []).find((x) => x.id === d.champ); E.champs.push(d.champ); if (!META.champs.includes(d.champ)) META.champs.push(d.champ);
     if (c) { if (c.fleur) E.debloque[c.fleur] = true; dire(c.texte, null, { id: c.id }); } emettre('champ', c); emettre('peindre', 'champ'); sauverMeta(); return true;
   }
@@ -700,7 +721,7 @@
   const RU = (g.RU = {
     etat: null, get donnees() { return D(); }, equilibre: EQ,
     on, emettre, dire: (x, v) => dire(x, v), evaluer, appliquer, sauter, sauver, exporter, importer, nouvellePartie,
-    cliquer, acheter, peutAcheter, signerFleur, choisir, toucher, toucherPaysage, curseurGarde, demarrer, avancer, pas, soleil,
+    cliquer, acheter, peutAcheter, signerFleur, choisir, toucher, toucherPaysage, curseurGarde, demarrer, avancer, pas, soleil, lune, CIEL_S,
     get meta() { return META; }, set meta(m) { META = m; },
     cout: (id) => coutDe((D().ameliorations || []).find((x) => x.id === id)),
     amelioration: (id) => (D().ameliorations || []).find((x) => x.id === id),

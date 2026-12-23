@@ -40,6 +40,8 @@
   let menu = null;                     // { c, x, y, entrees, survol, ferme: timer }
 
   // ------------------------------------------------------------------ utilitaires
+  // l'heure du geste lui-même ; repli sur l'horloge si le navigateur donne une autre base de temps
+  function instant(e) { const n = maintenant(), t = e.timeStamp; return t > 0 && t <= n + 5 && n - t < 10000 ? t : n; }
   function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   const creature = (id) => RF.etat.creature(id);
   // Réflexes visuels immédiats du rendu (m.reflexe : dessinés dès l'image suivante, sans attendre la simulation).
@@ -58,22 +60,26 @@
     a.style.opacity = String(clamp(.35 + k * .65));
   }
   function armer(p, c) {
-    arme = { id: p.id, cid: c.id, x: p.x0, y: p.y0, debut: maintenant(), souris: p.souris };
+    // la durée se compte depuis l'instant du toucher (e.timeStamp), pas depuis celui où la page l'a traité
+    arme = { id: p.id, cid: c.id, x: p.x0, y: p.y0, debut: p.t0, souris: p.souris, vu: maintenant() };
     if (!raf) raf = requestAnimationFrame(tic);
   }
   function desarmer() { arme = null; anneau(null); }
+  let secours = maintenant();
   function tic() {
     raf = 0;
     if (!arme) return;
-    const t = maintenant() - arme.debut;
-    if (t >= APPUI) { declencher(); return; }
+    const n = maintenant(), t = n - arme.debut, saut = n - arme.vu; arme.vu = n;
+    // après un gel de la page, le relevé du doigt attend peut-être encore dans la file : on lui laisse un tour avant d'ouvrir le menu
+    if (t >= APPUI && saut < 260) { declencher(); return; }
     anneau(t < ANNEAU ? null : (t - ANNEAU) / (APPUI - ANNEAU), arme.x, arme.y);
     raf = requestAnimationFrame(tic);
   }
-  // Un minuteur de secours : si l'affichage est suspendu (onglet caché, rendu lent), le menu s'ouvre tout de même à l'heure.
+  // Un minuteur de secours : si l'affichage ne donne plus d'image depuis 400 ms alors que la page répond, le menu s'ouvre tout de même à l'heure.
   // Il tient aussi la créature en place tant que le doigt reste posé (même immobile ou sur le menu).
   setInterval(() => {
-    if (arme && maintenant() - arme.debut >= APPUI) declencher();
+    const n = maintenant(), saut = n - secours; secours = n;
+    if (arme && saut < 260 && n - arme.debut >= APPUI && n - arme.vu > 400) declencher();
     for (const p of P.values()) if (p.type === 'corps') { const c = creature(p.cid); if (c && RF.esprit) app(RF.esprit, 'toucher', c, 'tiens', {}); }
   }, 150);
 
@@ -221,9 +227,9 @@
     ui.audio();
     if (menu) { fermerMenu(); return; }                        // un doigt ailleurs referme le menu
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
-    const pt = pos(e), t = maintenant();
+    const pt = pos(e), t = instant(e);
     const choix = (S.moteur && app(S.moteur, 'choisir', pt.x, pt.y)) || null;
-    const p = { id: e.pointerId, x0: pt.x, y0: pt.y, x: pt.x, y: pt.y, px: pt.x, py: pt.y, t0: t, tm0: e.timeStamp || t, tm: e.timeStamp || t, choix: choix || {}, bouge: false, travel: 0, vit: 0, inversions: [], dirx: 0, souris: e.pointerType === 'mouse', type: 'sol' };
+    const p = { id: e.pointerId, x0: pt.x, y0: pt.y, x: pt.x, y: pt.y, px: pt.x, py: pt.y, t0: t, tm0: t, tm: t, choix: choix || {}, bouge: false, travel: 0, vit: 0, inversions: [], dirx: 0, souris: e.pointerType === 'mouse', type: 'sol' };
     if (choix && choix.creature) { p.type = 'corps'; p.cid = choix.creature; }
     else if (RF.jouet && RF.jouet.touche(pt.x, pt.y)) p.type = 'fruit';
     else if (choix && (choix.agres || choix.source)) p.type = 'objet';
@@ -251,7 +257,7 @@
 
   function bouge(e) {
     const p = P.get(e.pointerId); if (!p) return;
-    const pt = pos(e), tm = e.timeStamp || maintenant();
+    const pt = pos(e), tm = instant(e);
     const dx = pt.x - p.x, dy = pt.y - p.y, dt = Math.max(4, tm - p.tm);
     p.px = p.x; p.py = p.y; p.x = pt.x; p.y = pt.y; p.tm = tm;
     const dist = Math.hypot(dx, dy);
@@ -280,10 +286,14 @@
     const p = P.get(e.pointerId); if (!p) return;
     P.delete(e.pointerId);
     if (P.size < 2) pince = null;
-    if (arme && arme.id === p.id) desarmer();
+    const enAppui = arme && arme.id === p.id ? arme : null;
+    if (enAppui) desarmer();
     try { cv.releasePointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
     const annule = e.type === 'pointercancel' || e.type === 'lostpointercapture';
-    const duree = (e.timeStamp || maintenant()) - p.tm0;
+    const duree = instant(e) - p.tm0;
+    // la page a gelé et l'appui long s'est joué pendant le gel : on tranche sur la vraie durée du doigt, dans les deux sens
+    if (!annule && enAppui && !p.bouge && duree >= APPUI) { arme = enAppui; P.set(p.id, p); declencher(); P.delete(p.id); }
+    else if (p.menu && menu && !menu.survol && duree < APPUI - 120) { fermerMenu(); p.menu = false; }
     if (p.menu) {
       if (menu) {
         const en = menu.survol;

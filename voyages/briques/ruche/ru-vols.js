@@ -71,7 +71,7 @@
       return d;
     }
     function majButineuse(a, dt, e) {
-      a.t += dt; a.phase += dt * 32; const vent = e.meteo === 'vent' ? 0.7 : 1;
+      a.t += dt; a.phase += dt * 32; const vent = S.meteo === 'vent' ? 0.7 : 1;
       // le soir, la pluie : tout le monde rentre (celles des champs lointains reviennent avant la nuit noire)
       if (!L.jour && (a.etat === 'sort' || a.etat === 'butine')) { a.pollen = a.etat === 'butine'; a.etat = 'ret'; a.v *= 1.2; }
       if (!L.jour && a.etat === 'loin') a.tt = Math.min(a.tt, 0.5);
@@ -114,7 +114,7 @@
     function finDanse() {
       const D = L.danse; if (!D) return;
       if ((D.genre === 'fretillante' || D.genre === 'debat') && D.az != null) {   // les recrues partent vers la cible, chacune à sa façon
-        const n = D.genre === 'debat' ? 6 : 4; L.cibleDanse = { az: D.az, dist: D.dist, t: L.t };
+        const n = !L.jour ? 0 : D.genre === 'debat' ? 6 : 4; L.cibleDanse = { az: D.az, dist: D.dist, t: L.t };   // la nuit, on danse dans le noir et personne ne sort
         for (let i = 0; i < n; i++) { const a = nouvelleButineuse(true); a.t = -i * al(0.4, 1.1); a.etat = 'attend'; L.abeilles.push(a); }
       }
       L.danse = null; L.dernDanse = L.t;
@@ -155,13 +155,15 @@
       if (!L.fleurs.length && S.W) majFleurs();
       L.fleursT = (L.fleursT || 0) - dt; if (L.fleursT <= 0) { L.fleursT = 4; majFleurs(); }
       L.vol3 = /^(traversee|cratere)/.test(e.scene || '');
-      const jour = sol.alt > -3 && e.meteo !== 'pluie', attente = e.choixEnCours && e.choixEnCours.mode === 'attente';
+      const jour = sol.alt > (sol.az > 180 ? 0 : 1) && S.meteo !== 'pluie', attente = e.choixEnCours && e.choixEnCours.mode === 'attente';
       L.jour = jour && !attente;
-      const cibleN = L.vol3 || attente ? 0 : !jour || N < 1 ? 0 : Math.round(cl(Math.sqrt(N) * 0.35, 0, 26) * (e.flore > 0.1 ? 1 : 0.2) * (e.meteo === 'vent' ? 0.7 : 1));
+      // la dernière sortie part assez tôt pour rentrer avant la nuit : plus de départ quand le soleil du soir descend sous 9°
+      const depart = jour && !(sol.az > 180 && sol.alt < 9);
+      const cibleN = L.vol3 || attente ? 0 : !depart || N < 1 ? 0 : Math.round(cl(Math.sqrt(N) * 0.35, 0, 26) * (e.flore > 0.1 ? 1 : 0.2) * (S.meteo === 'vent' ? 0.7 : 1));
       const nb = L.abeilles.filter((a) => a.type === 'but' && !a.rec).length;
       if (nb < cibleN && Math.random() < dt * 1.6) L.abeilles.push(nouvelleButineuse(false));
       const no = L.abeilles.filter((a) => a.type === 'orient').length;
-      if (jour && !L.vol3 && e.nes > 0 && no < Math.min(4, 1 + N / 2000) && Math.random() < dt * 0.5) L.abeilles.push(nouvelleOrientation());
+      if (depart && !L.vol3 && e.nes > 0 && no < Math.min(4, 1 + N / 2000) && Math.random() < dt * 0.5) L.abeilles.push(nouvelleOrientation());
       for (const a of L.abeilles) {
         if (a.type === 'but') { if (a.etat === 'attend') { a.t += dt; a.a = 0; if (a.t >= 0) { a.etat = 'sort'; a.a = 1; const h = entree(); a.x = h.x; a.y = h.y; } continue; } majButineuse(a, dt, e); }
         else if (a.type === 'essaim') {
@@ -185,8 +187,8 @@
       if (L.rayon.ouvert && !D && L.t - (L.dernDanse || 0) > 40 && !(e.drapeaux && e.drapeaux.danse)) L.rayon.ouvert = false;
       L.rayon.k = cl(L.rayon.k + (L.rayon.ouvert ? dt / 0.7 : -dt / 0.5), 0, 1);
       // pluie
-      if (e.meteo === 'pluie') { while (L.gouttes.length < 70) L.gouttes.push({ x: Math.random() * S.W, y: Math.random() * S.H * 0.9, v: al(260, 420) }); }
-      else if (L.gouttes.length) L.gouttes.length = Math.max(0, L.gouttes.length - 2);
+      if (S.meteo === 'pluie') { L.gouttesT = (L.gouttesT || 0) + dt * 40; while (L.gouttesT >= 1) { L.gouttesT--; if (L.gouttes.length < 70) L.gouttes.push({ x: Math.random() * S.W, y: -al(0, 30), v: al(260, 420) }); } }
+      else if (L.gouttes.length) { L.gouttesT = (L.gouttesT || 0) - dt * 40; while (L.gouttesT <= -1) { L.gouttesT++; L.gouttes.pop(); } }
       for (const p of L.gouttes) { p.y += p.v * dt; p.x -= 40 * dt; if (p.y > S.H * 0.95) { p.y = -4; p.x = Math.random() * S.W + 20; } }
       if (L.pointes) { for (const p of L.pointes) p.t += dt; L.pointes = L.pointes.filter((p) => p.t < 0.6); }
       for (const p of L.pollen) { p.t += dt; p.vy += 60 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } L.pollen = L.pollen.filter((p) => p.t < p.v);
@@ -194,7 +196,7 @@
 
     /* ───────── petites bêtes ───────── */
     function ambiante(sol, e) {
-      if (L.vol3 || e.meteo === 'pluie') return;
+      if (L.vol3 || S.meteo === 'pluie') return;
       const nbA = L.bestioles.filter((b) => b.type === 'ambiant').length; if (nbA > 2) return;
       if (sol.alt < -2) { if (Math.random() < 0.35 && !L.bestioles.some((b) => b.espece === 'sphinx')) L.bestioles.push({ type: 'ambiant', espece: 'sphinx', planche: 'menaces', base: 50, h: 22, x: -20, y: S.H * al(0.5, 0.62), vx: al(20, 30), vy: 0, ph: Math.random() * 9, t: 0 }); return; }
       const hiver = e.saison === 'hiver', ete = e.saison === 'ete', r = Math.random(), cote = Math.random() < 0.5, sens = cote ? 1 : -1, x = cote ? -24 : S.W + 24;
@@ -272,7 +274,7 @@
       const objets = L.fleurs.map((f) => ({ y: f.y, f })).concat(L.bestioles.map((b) => ({ y: b.y, b })));
       objets.sort((a, b) => a.y - b.y);
       for (const o of objets) {
-        if (o.f) { const f = o.f, sw = Math.sin(L.t * 1.3 + f.ph) * 0.05 * (e.meteo === 'vent' ? 3 : 1); P.dessiner(c, 'fleurs', f.idx, f.x, f.y, f.h * S.ech(f.y), { ancre: 'bas', rot: sw }); }
+        if (o.f) { const f = o.f, sw = Math.sin(L.t * 1.3 + f.ph) * 0.05 * (S.meteo === 'vent' ? 3 : 1), hf = f.h * S.ech(f.y); S.pied(c, f.x, f.y, hf * 0.5, hf, L.t); P.dessiner(c, 'fleurs', f.idx, f.x, f.y, hf, { ancre: 'bas', rot: sw }); S.touffe(c, f.x, f.y + hf * 0.05, hf * 0.45, hf * 0.32, 5, L.t, Math.floor(f.ph * 10)); }
         else dessinerBete(c, o.b);
       }
       dessinerEntree(c, e);
@@ -299,13 +301,21 @@
       const h = S.hive, k = h.h / 100, n = e.curseurGarde ? Math.round(e.garde / 0.15 * 3) : 0, gard = e.achats && (e.achats.gardienne || 0) > 0 ? Math.max(1, n) : 0;
       if (L.vol3 || e.scene === 'serre') return;
       for (let i = 0; i < Math.min(3, gard); i++) P.dessiner(c, 'dessus', DES.garde[i % 2], h.ex - 14 * k + i * 12 * k, h.ey + 5 * k, 12 * k, { rot: Math.PI });
-      const chaud = e.meteo === 'canicule' || (e.achats && (e.achats.ventilation || 0) > 0 && RU.soleil().alt > 20);
+      const chaud = S.meteo === 'canicule' || (e.achats && (e.achats.ventilation || 0) > 0 && RU.soleil().alt > 20) || (RU.soleil().alt < -4 && e.nectar > 1 && e.pop > 200);   // la nuit, on ventile encore pour sécher le nectar du jour
       if (chaud) for (let i = 0; i < 2; i++) P.dessiner(c, 'dessus', DES.venti[Math.floor(L.t * 8 + i) % 2], h.ex + 8 * k + i * 11 * k, h.ey + 6 * k, 12 * k, { rot: Math.PI });
       if (e.vieux === 'dehors') P.dessiner(c, 'fb', FB.vieux, h.ex - 30 * k, h.ey + 10 * k, 22 * k, { ancre: 'bas' });
     }
     // au-dessus de la teinte du jour : la fenêtre du rayon, l'intérieur de la ruche, toujours dans sa lumière chaude
+    // nuits de juin et de juillet : quelques vers luisants dans l'herbe, une lueur verte qui respire (au-dessus de la teinte de nuit)
+    function lucioles(c, e, alt) {
+      const d = (((e.jour - 1) % 360) + 360) % 360, k = cl((-alt - 5) / 5, 0, 1); if (k <= 0 || d < 80 || d > 160 || e.saison === 'hiver' || L.vol3 || S.meteo === 'pluie') return;
+      for (let i = 0; i < 7; i++) {
+        const u = (i * 0.618 + 0.13) % 1, x = S.W * (0.05 + 0.9 * u) + Math.sin(L.t * 0.21 + i * 2) * 5, y = S.H * (0.66 + 0.26 * ((i * 0.377 + 0.2) % 1)) + Math.sin(L.t * 0.33 + i) * 2; if (S.zoneFleur(x, y, 6)) continue;
+        const a = k * cl(0.25 + 0.9 * Math.sin(L.t * (0.5 + 0.13 * (i % 3)) + i * 1.9), 0, 1), r = 9 * S.ech(y); if (a < 0.03) continue; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(232,255,150,' + 0.95 * a + ')'); gr.addColorStop(0.18, 'rgba(196,240,96,' + 0.6 * a + ')'); gr.addColorStop(1, 'rgba(160,220,80,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
     function dessinerHaut(c) {
-      const e = E(); if (!e) return; const R = S.rayon, k = L.rayon.k; if (k <= 0.001 || !R) return;
+      const e = E(); if (!e) return; lucioles(c, e, RU.soleil().alt); const R = S.rayon, k = L.rayon.k; if (k <= 0.001 || !R) return;
       const ease = 1 - (1 - k) ** 3, cx = R.x + R.w / 2;
       c.save(); c.translate(cx, R.y); c.scale(1, ease); c.rotate((1 - ease) * -0.08); c.translate(-cx, -R.y); c.globalAlpha = Math.min(1, k * 1.6);
       // halo de cire chaude derrière le cadre

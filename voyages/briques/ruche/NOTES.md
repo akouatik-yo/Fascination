@@ -30,11 +30,18 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Contrat entre le r
 - **Vols** : chaque butineuse a cap, vitesse, errance ; elle visite une à trois fleurs du pré, ou file vers un champ lointain (elle rapetisse avec la profondeur, `S.ech(y)`, disparaît à l'horizon puis revient chargée), hésite devant l'entrée, se pose. Le soir et sous la pluie, tout le monde rentre. Les recrues d'une danse partent en ordre dispersé vers le point désigné. `S.zoneFleur()` : rien ne s'installe sur la fleur-bouton, qui est dessinée en dernier.
 - **Fleurs** : le récit numérote `sprite` à partir de 1 dans l'ordre de la planche ; `S.indexFleur` retire 1 (les fleurs secrètes ont une case d'emprunt).
 
+- **L'horloge du ciel** (`RU.soleil()`, `RU.lune()`, `ru-moteur.js`) est découplée du calendrier. Le jour de ruche (10 à 15 s) règle l'économie ; le jour de ciel dure `CIEL_S` = 240 s de jeu, à toute vitesse d'acte. Sa date est celle du calendrier, relevée à minuit (soleil) et à midi (lune) : durée du jour, hauteur et azimut restent ceux de la saison. Rien n'en dépend dans l'économie : `ru-simu.mjs` donne exactement la même sortie qu'avant.
+- **Le temps qu'il fait à l'écran** (`S.meteo`) tient 28 s, puis relève le tirage du moteur (`E.meteo`, toutes les 5 à 7 s) : mêmes proportions. Un événement de pluie l'impose (`RUSCENE.imposerMeteo`). La scène, les vols et le son lisent `S.meteo` ; le bouton-fleur et le moteur lisent `E.meteo`.
+- **Départs** : plus de sortie quand le soleil du soir descend sous 9° ; la nuit, on danse mais personne ne part, deux ventileuses sèchent le nectar, des vers luisants en juin et juillet.
+- **Posé au sol** (`poser`, `porte`, `flou`, `touffe`, `pierre`, `S.pied`) : ombre portée calculée sur le soleil du ciel (emprise au sol + toit, enveloppe convexe), ombre de contact, trois pierres sous les appuis (`APPUIS`, par case de la planche `ruche`), herbes devant ; mêmes règles pour les fleurs du pré, la fleur-bouton, la serre et les deux arbres. Le soleil bas passe derrière les houppiers ; les étoiles ne traversent plus la ruche, l'arbre ni les nuages.
+- **Le peintre ne retient pas les abeilles** (`mener`) : la feuille n'avance que lorsque la carte graphique a fini le coup de pinceau précédent (clôture GL, délai d'une seconde), à 60 % du temps au plus. En rendu logiciel, pendant la peinture : 7,7 → 35 images par seconde.
+- **La Dernière Fleur** : `versAube()` fait filer le ciel jusqu'à une heure avant le lever ; le soleil se lève pendant l'attente.
+
 ## Ce que le moteur ajoute au contrat (écarts et conventions)
 - Une amélioration **sans `quand` n'apparaît qu'après `{ debloquer }`** (convention du récit). `ponteMax` est multiplié par 4 (50 par jour au départ, 2 000 au plus : une vraie reine) ; `places` ×26 et `mielMax` ×40 (`RU_EQUILIBRE.global`).
 - Les seuils des étapes de la Traversée sont **par étape** : la distance repart de 0 à chaque arrivée ; le vol brûle du miel (0,1 par unité), à sec on avance à 70 % ; chaque arrivée coûte 7 % des abeilles. Le Siège avance au froid (`froid` ≥ seuil de l'étape).
 - Les angles de `cache.champs` sont comptés depuis le sud (positif vers l'ouest) et ramenés à 66 % pour tenir dans le panorama (70° à 290°). Danse frétillante : angle à la verticale = azimut de la cible − azimut du soleil du jeu, figé au début de la danse.
-- Le jour de ruche dure 12 s (acte 1), 10 s (acte 2), 15 s (acte 3) ; le soleil suit le jour du jeu à la latitude 46,6° (`CIEL_REEL.etat`, repli analytique sans astronomie) : un cycle jour-nuit par jour de ruche.
+- Le jour de ruche dure 12 s (acte 1), 10 s (acte 2), 15 s (acte 3) ; le soleil suit l'horloge du ciel (voir « La scène ») à la latitude 46,6° (`CIEL_REEL.etat`, repli analytique sans astronomie).
 - Héritages : les effets de **tous** les héritages gagnés s'appliquent au jour 1 des parties suivantes (§ 6 bis du contrat).
 
 ## Équilibrage : temps simulés (`node ru-simu.mjs`, graine fixe)
@@ -99,10 +106,13 @@ Cible : 2 h 20 actif, environ 3 h en laissant tourner. Résultat : actif 2 h 07 
 ## Vérifié
 - Captures 390×844, 360×640, 1280×800 : ouverture, acte 1, choix de 1 %, danse, acte 2, étape de Traversée, Siège, geste final, fin, carnet ; parcours accéléré complet (autonome) jusqu'à la fin, « printemps suivant » (×1,6, accueil des faux-bourdons) : 0 erreur console, 0 requête réseau, aucun défilement.
 - Hors ligne : 3 h d'absence → 2 h appliquées, message d'accueil. Export, import, refus d'un texte étranger (moteur seul). Build sans god mode : même jeu, aucune trace du bloc.
-- Champ secret : tap au bon endroit du paysage après la danse qui le désigne → trouvé (test en page).
+- Champ secret : tap au bon endroit du paysage après la danse qui le désigne → trouvé (test en page). En portrait, un des cinq champs est sous la fleur-bouton : le toucher de la fleur passe aussi par `RUSCENE.viser`. Tolérance : ±15° et ±15 px de haut (la place d'un doigt).
+- **Fin secrète** jouée du jour 1 à l'écran de fin, moteur accéléré et vrais touchers, par les deux voies (partir : jour 777, rester : jour 635) : cinq champs, révélations, « La Zone », héritage ; aucune erreur.
+- **Danses mesurées à l'écran** (positions dessinées) : angle de la course à 1° près de l'écart cible-soleil sur cinq cibles, durée 1 s par km (0,68 s à 500 m : plancher), 13 Hz.
+- **Vols** : en 25 s, 52 butineuses sur 65 atteignent une fleur et rentrent (10 sur 32 avant) ; aller-retour moyen 17 s, soit 26° de course du soleil.
 
 ## Fragile ou non vérifié
-- Le son n'a jamais été écouté (synthèse vérifiée seulement par l'absence d'exception). Les danses n'ont pas été comparées image par image à une référence : la géométrie est celle des vraies danses, le rendu est jugé à l'œil sur les captures.
-- Aquarelle : sous rendu logiciel (SwiftShader) elle est lente (≈ 9 images/s pendant qu'elle peint, normale une fois figée) ; sur appareil réel non essayée. La grille suit `qualite` seulement au démarrage. Après un redimensionnement, la feuille est repeinte en accéléré (450 ms de délai).
+- Le son n'a jamais été écouté (synthèse vérifiée seulement par l'absence d'exception). Le rendu des danses est jugé à l'œil sur les captures (leur géométrie est mesurée).
+- Aquarelle : sous rendu logiciel (SwiftShader) elle est lente (la feuille avance à 6 à 8 images par seconde pendant qu'elle se peint, le reste de l'écran à 35) ; sur appareil réel non essayée. La grille suit `qualite` seulement au démarrage. Après un redimensionnement, la feuille est repeinte en accéléré (450 ms de délai).
 - Tablette réelle, retour Android (`SOCLE.retour`) et pause d'onglet non essayés.
 - Boutique : aucune évolution du décor (demande du commanditaire). Ruche n'est que dans le catalogue (`modules.json`, `SCENES.json` › modules, note de `notes.json`) : le registre des essais du comptoir la liste et l'ouvre (vérifié sous Playwright en 390×844, sans erreur, retour par la languette). Un patch de l'éveil de la cloche de la serre (calque de six abeilles) existe hors dépôt.

@@ -37,13 +37,14 @@ const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../coffre/coffr
 
 /* les mots interdits sont écrits en morceaux, pour que ce fichier ne se déclare pas lui-même */
 const INTERDITS = new RegExp('\\b(' + ['cla' + 'ude', 'anthro' + 'pic', 'op' + 'us', 'son' + 'net', 'hai' + 'ku', 'g' + 'pt', 'chatg' + 'pt', 'open' + 'ai', 'co' + 'dex', 'gem' + 'ini', 'co' + 'pilot', 'mid' + 'journey', 'dall-e', 'yo' + 'ann', 'ku' + 'rt'].join('|') + ')\\b', 'i');
-const LIEUX = new RegExp(['saint[- ]p' + 'aul', 'roche[- ]bl' + 'anche', 'p[ée]rigord[- ]v' + 'ert', 'thivi' + 'ers', 'nontr' + 'on'].join('|'), 'i');
+/* liste de mots à refuser en plus, tenue hors du dépôt : une expression par ligne */
+const LIEUX = process.env.VOYAGES_MOTS_REFUSES && fs.existsSync(process.env.VOYAGES_MOTS_REFUSES) ? new RegExp(fs.readFileSync(process.env.VOYAGES_MOTS_REFUSES, 'utf8').split('\n').filter(Boolean).join('|'), 'i') : null;
 const RESEAU = /(?:src|href)\s*=\s*["'](?:https?:)?\/\/|@import|url\(\s*["']?(?:https?:)?\/\/|\bfetch\s*\(|XMLHttpRequest|new\s+WebSocket|importScripts\s*\(\s*["']http|\bimport\s*\(|navigator\.sendBeacon/;
 const DONNEES = /(["'`])[A-Za-z0-9+\/=$.!%:;,]{80,}\1/g;
 const fautes = [];
 const controler = (nom, source, reseau) => {
   const net = source.replace(DONNEES, '""');
-  for (const re of [INTERDITS, LIEUX]) { const m = net.match(re); if (m) fautes.push(nom + ' : mot interdit « ' + m[0] + ' »'); }
+  for (const re of [INTERDITS, LIEUX].filter(Boolean)) { const m = net.match(re); if (m) fautes.push(nom + ' : mot interdit « ' + m[0] + ' »'); }
   if (reseau) { const r = net.match(RESEAU); if (r) fautes.push(nom + ' : référence réseau « ' + r[0] + ' »'); }
 };
 for (const f of [...BRIQUES, ...FEUILLES.slice(1), ...scripts]) {

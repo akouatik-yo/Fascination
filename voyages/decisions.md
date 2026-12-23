@@ -178,3 +178,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 23/12/2026 12:42 CET | Le son est à refaire partout (grésillements et coupures sur tablette dès que les sons se superposent). Les parcours d'essai existent aussi sans questions, pour le téléphone. | commanditaire |
 | 23/12/2026 12:55 CET | Le Cristal : ajouter un caillou vert (serpentinite, roche) et un caillou blanc (quartz massif), côte à côte sur le rebord, sans aucune mention de lieu ni d'origine. | commanditaire |
 | 23/12/2026 12:59 CET | Le Cristal : les deux cailloux s'appellent « La roche noire » et « La roche blanche » ; leurs vrais noms (serpentinite, quartz massif) s'affichent quand on les touche. | commanditaire |
+| 23/12/2026 13:13 CET | Plafond ramené de dix à sept agents simultanés, sans interrompre ceux en cours ; modèles et efforts au plus juste pour tenir jusqu'à dimanche après-midi. | commanditaire |

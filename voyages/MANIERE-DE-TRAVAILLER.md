@@ -129,3 +129,4 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Le commanditaire ne vide pas le journal : séparer les séances par les dates.
 - L'outil d'images retouche parfois lui-même les fichiers et peut les abîmer : contrôler chaque image ; les originaux sont dans `~/.codex/generated_images/` (ne jamais toucher au jeton voisin).
 - Un module reçu peut contenir un script ajouté par la plateforme de duel en fin de page : le retirer.
+- 23/12/2026 : sept agents au plus en même temps (au lieu de dix) ; c'est le choix du modèle et de l'effort, plus que la durée, qui vide le quota. Sonnet effort moyen par défaut.

@@ -446,3 +446,9 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Calligraphies : contours de la police Ballet, version 1.100, convertis en tracés. Copyright 2020 The Ballet Project Authors, SIL Open Font License 1.1 (texte joint : `briques/sirop/LICENCE-Ballet-OFL.txt`).
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 22/12/2026) : matières de bois, de laiton et de toile à reliure (`briques/sirop/images/`), converties en WebP.
 - Méthodes et références : `briques/sirop/LICENCES.txt`. Aucune bibliothèque tierce. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
+
+## Le Cristal (23/12/2026)
+- Module de l'atelier, d'après un fichier reçu d'un duel (arena) et les missions écrites par le commanditaire ; rendus et simulations refaits.
+- Croissance du flocon : noyau adapté de snowflake-grower, © 2026 Olivier Giulieri, licence MIT (https://github.com/evoluteur/snowflake-grower ; texte joint : `briques/cristal/LICENCES.txt`).
+- Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 23/12/2026) : boiserie, objets du rebord, forêt, matières de roche (`briques/cristal/images/`), converties en WebP.
+- Méthodes et références : `briques/cristal/LICENCES.txt`. Aucune bibliothèque tierce. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).

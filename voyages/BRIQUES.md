@@ -579,3 +579,9 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 
 ## Journal d'essai (`briques/journal/`, 23/12/2026)
 - Relevé local par module (fluidité, gels, image figée ou noire, erreurs, contexte perdu, touchers, captures), pastille « Signaler », export en un fichier HTML. Injecté seulement à l'assemblage avec `VOYAGES_JOURNAL=1` ; rien ne quitte l'appareil. Détails : `NOTES.md`.
+
+## Le Cristal (`briques/cristal/`, 23/12/2026)
+- Une cabane et son rebord de fenêtre : flocon, vitre givrée, eau surfondue et chaufferette, cailloux à ouvrir, bismuth et jardin de cristaux.
+- **Croissance du flocon** (`cr-flocon-sim.js`) : forme selon température et humidité. **Givre** (`cr-vitre-sim.js`) : même état de départ, mêmes fougères ; deux vitres jumelles comparables au pixel près. Reprise : vitres de la boutique, hiver de Nimbus.
+- **Cristaux en concurrence** (`cr-pierre-croissance.js`) : les germes mal orientés sont étouffés ; coupe libre au doigt. **Quartz** (`cr-quartz-*.js`) : absorption, voiles et dispersion. Reprise : Kaléidoscope, boutique.
+- **Bismuth et sels** (`cr-bismuth*.js`, `cr-jardin*.js`) : trémies, irisation par couche mince. Reprise : métaux de Ferrofluide.

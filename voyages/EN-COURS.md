@@ -3,9 +3,12 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 13:00 (Paris)
+maj : 23/12/2026 13:13 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 13:13 : PLAFOND RAMENÉ À 7 AGENTS** (sans interrompre les dix en cours : aucun lancement tant qu'il en reste 7 ou plus). Le quota hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi. Modèle et effort au plus juste : Sonnet effort moyen par défaut, Opus réservé aux rendus et simulations difficiles.
+  - **GEL DU CODE À 13 h 45 pour l'APK v7** (scratchpad `GEL-V7.md`, envoyé aux dix agents), livraison visée vers 14 h 30, avant la limite de session (réinitialisation à 16 h 30). J'assemble moi-même le Cristal et l'application. Reportés à la v8 : réserves lots 6 et 7, refonte du son hors feux d'artifice, lanterne (G) et spectacle « Un hiver » (C) si non prêts, fluorite et pyrite.
+  - Cristal inscrit au catalogue (modules, SCENES, notes, BRIQUES, CREDITS). `plaque()` livrée par A et D. Mots refusés du Cristal : liste hors dépôt, scratchpad `mots-refuses.txt`, par `VOYAGES_MOTS_REFUSES`.
 - **23/12/2026 13:00 : POINT DE REPRISE (avant compactage). À lire en premier ; les lignes suivantes en donnent le détail.**
   - **But : APK v7, un seul, quand TOUT est fini** (le commanditaire a arrêté ses essais et l'attend). Puis il jouera les parcours automatiques sur sa tablette (avec questions) et sur son téléphone (sans questions).
   - **Dix agents en cours (plafond atteint), tous en effort élevé :**

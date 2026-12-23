@@ -15555,6 +15555,12 @@
    "nom": "Les Îles de la casserole",
    "diorama": false
   },
+  "cristal": {
+   "ouvre": "cristal",
+   "lieu": "labo",
+   "nom": "Le Cristal",
+   "diorama": false
+  },
   "sirop": {
    "ouvre": "sirop",
    "lieu": "labo",

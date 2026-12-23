@@ -2,10 +2,10 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 23/12/2026 18:08 (Paris)
+maj : 23/12/2026 18:31 (Paris)
 
 ## 1. PROCHAINE ÉTAPE : le plan de correction global
-**23/12/2026 18:08 : les 12 résultats sont reçus et dépouillés. Constats et plan en quatre vagues : `PLAN-TELEPHONE.md`. Plan PROPOSÉ au commanditaire, on attend son accord avant de lancer.** Mesures : scratchpad `journal/recus/table-tel.txt` (tableau), `tel-v7/` (rapports, captures, planches), `plan-tel/` (profils d'ouverture, `prof8.cjs`). Le reste de cette section est l'ancienne marche à suivre.
+**23/12/2026 18:08 : les 12 résultats sont reçus et dépouillés. Constats et plan en quatre vagues : `PLAN-TELEPHONE.md`. Plan VALIDÉ le 23/12 à 18 h 30 : les quatre vagues à la suite, PUIS adapter les parcours du robot, intégrer Les maladroits, reconstruire l’APK (demandé) pour des essais sur TABLETTE. Vague 1 lancée (agents 1A et 1B, Sonnet). Briefs : scratchpad `plan-tel/COMMUN.md`, `BRIEF-1.md`…** Mesures : scratchpad `journal/recus/table-tel.txt` (tableau), `tel-v7/` (rapports, captures, planches), `plan-tel/` (profils d'ouverture, `prof8.cjs`). Le reste de cette section est l'ancienne marche à suivre.
 Le commanditaire envoie, juste après le compactage, les résultats des **12 parcours du robot joués sur son TÉLÉPHONE** (APK v7, version sans questions). Demande : « réfléchir à un plan de correction global optimisé ».
 - **Parcours 1 à 5 joués en PORTRAIT, 6 à 12 en PAYSAGE.** Le portrait est abandonné (décision du 23/12, 17 h 24) : dans les parcours 1 à 5, garder les gels, saccades, erreurs, son et mémoire ; ignorer cadrages, boutons et débordements.
 - La **tablette** n'a pas encore joué les parcours de la v7 ; ses seules mesures sont celles du matin (v6 : boutique, Îles, Fractales), dans le scratchpad `tablette/CONSTATS.md`.
@@ -33,7 +33,7 @@ Détail des réserves : `RESERVES.md` (◐ et ☐ seulement).
 
 ## 3. Modules
 - **Dans l'APK v7** (23/12, 14 h 47, versionCode 360, commit d9f8467, 156 Mo), 32 pages : Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance, Abysses, Aquarêve, Arachnofolies, Refuge vivant (Nouk et Lumi), Ruche, L'Eau, Cathédrale de poche (`kaleidoscope`), Herbier de l'infini (Fractales, `herbier`), Graveur, La Note (`cymatique`), Aquarium des lois (`lois`), Tisserand (`chaos`), Auberge, Îles, Sirop, Le Cristal, Mycélium, Hérisson liquide (`ferrofluide`), Fourmilière, Microcosmes, Cultures, Laboratoire, et les versions d'origine Égide, Lumière, Sillage.
-- **Les maladroits** (`briques/maladroits/`), 33e : recréé de zéro et livré en HTML le 23/12 à 17 h 20 ; cinq espaces (table, atelier, salon, cousines, cinéma) ; réveillé dans la boutique par le petit mannequin (`futur:marche`), parcours ajouté au robot. PAS encore dans un APK. Le commanditaire l'essaie en HTML ; ses captures lui plaisent. Non vérifié : fluidité et son réels, vent du salon muet, accordéon en fratrie, apprentissage local d'un obstacle lointain.
+- **Les maladroits** (`briques/maladroits/`), 33e : recréé de zéro et livré en HTML le 23/12 à 17 h 20 ; cinq espaces (table, atelier, salon, cousines, cinéma) ; réveillé dans la boutique par le petit mannequin (`futur:marche`), parcours ajouté au robot. PAS encore dans un APK. Essayé en HTML par le commanditaire le 23/12 : « vraiment génial », le module le plus drôle à ses yeux ; rien à corriger de signalé. Non vérifié : fluidité et son réels, vent du salon muet, accordéon en fratrie, apprentissage local d'un obstacle lointain.
 - Chaque module a son `NOTES.md`. Boutique : `boutique/`, décor gelé.
 - Encore endormis dans la boutique (10) : arcade, instruments, livre, ombres, lucioles, vagues, bulles, blob, cristallisation, murmurations. (Certains ont peut-être déjà leur module ailleurs : `cristallisation` et Le Cristal, `vagues` et L'Eau, à vérifier avant d'y toucher.)
 

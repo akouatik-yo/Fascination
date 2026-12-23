@@ -2,12 +2,12 @@
 
 À relire à chaque reprise ; tenir COURT (moins de 12 Ko) : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. L'historique complet jusqu'au 23/12 : `archives/en-cours-jusqu-au-23-12.md` (à consulter par grep, ne pas relire en entier).
 
-maj : 23/12/2026 14:56 (Paris)
+maj : 23/12/2026 15:20 (Paris)
 
 ## 1. Où j'en suis
-- **APK v7 livré le 23/12 à 14 h 47** (versionCode 360, commit d9f8467, 156 Mo, même signature que la v6). Aucun agent en cours, tout est commité et poussé.
+- **Les maladroits** (`briques/maladroits/`, lancé le 23/12/2026 15:20) : module RECRÉÉ de zéro, les huit versions reçues étant en panne ou trop pauvres. Vague 1 : P (physique planck et apprentissage) et R (figurines, yeux autocollants), à juger avant tout le reste ; vague 2 : A atelier, S salon, C cousines et cinéma, I coquille. Documents : scratchpad `maladroits/` (CHOIX, COMMUN, BRIEF), `CONTRAT.md` dans le module. Dans la boutique, il remplacera `futur:marche` (le petit mannequin de bois).
+- **APK v7 livré le 23/12 à 14 h 47** (versionCode 360, commit d9f8467, 156 Mo, même signature que la v6). Tout ce lot est commité et poussé.
 - **Attendu 1 : les fichiers des parcours automatiques** du commanditaire (12 parcours ; tablette avec questions, téléphone sans), après 16 h 30. À lire en premier dès leur arrivée : ils décident des corrections. Lecture : scratchpad `journal/recus/lire.py <motif> <module>` ; les fichiers restent HORS du dépôt.
-- **Attendu 2 : un nouveau module**, que le commanditaire envoie après le compactage. Méthode : `MANIERE-DE-TRAVAILLER.md`, section 3 (analyse, questions de goût, puis agents).
 - Quota : sept agents au plus, Sonnet effort moyen par défaut, Opus pour les rendus difficiles ; le quota hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.
 - Connexion de génération d'images : `codex logout` le 24/12 vers 18 h 55, sauf prolongation.
 

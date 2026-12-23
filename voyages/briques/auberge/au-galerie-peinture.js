@@ -161,14 +161,22 @@
     const f = toile(L, H), g = f.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, L, H); return f;
   }
 
-  let ouvrier = null, occupe = null; const file = [];
+  let ouvrier = null, occupe = null, veille = 0; const file = [];
+  // worker en panne ou muet : on s'en passe, et les tableaux en attente se peignent dans la page, un par tour
+  function sansOuvrier() {
+    clearTimeout(veille); if (ouvrier && ouvrier.terminate) ouvrier.terminate();
+    const j = occupe; ouvrier = false; occupe = null; if (j) file.push(j);
+    const unParUn = () => { const q = file.pop(); if (!q) return; if (memoire.get(q.k) === q) { const r = relever(q.s, q.L, q.H, q.o); q.l = r.l; q.h = r.h; finir(q, touches(r)); } setTimeout(unParUn, 0); };
+    unParUn();
+  }
+  const guetter = () => { clearTimeout(veille); veille = setTimeout(() => { if (!occupe) return; if (document.hidden) guetter(); else sansOuvrier(); }, 12000); };
   function embaucher() {
     if (ouvrier !== null) return ouvrier;
     try {
       const url = URL.createObjectURL(new Blob(['const K=(' + COEUR.toString() + ')();onmessage=(e)=>{const d=K.touches(e.data);postMessage(d,[d.buffer]);};'], { type: 'text/javascript' }));
       ouvrier = new Worker(url); URL.revokeObjectURL(url);
-      ouvrier.onmessage = (e) => { const j = occupe; occupe = null; if (j) finir(j, e.data); suivant(); };
-      ouvrier.onerror = (e) => { e.preventDefault && e.preventDefault(); const j = occupe; ouvrier = false; occupe = null; if (j) file.push(j); while (file.length) { const q = file.pop(); finir(q, touches(relever(q.s, q.L, q.H, q.o))); } };
+      ouvrier.onmessage = (e) => { clearTimeout(veille); const j = occupe; occupe = null; if (j) finir(j, e.data); suivant(); };
+      ouvrier.onerror = (e) => { e.preventDefault && e.preventDefault(); sansOuvrier(); };
     } catch (e) { ouvrier = false; }
     return ouvrier;
   }
@@ -177,7 +185,7 @@
     if (occupe || !file.length) return;
     const j = file.pop(); if (memoire.get(j.k) !== j) return suivant();
     occupe = j; const r = relever(j.s, j.L, j.H, j.o); j.l = r.l; j.h = r.h;
-    ouvrier.postMessage(r, [r.d.buffer].concat(r.ma ? [r.ma.buffer] : [], r.forme ? [r.forme.buffer] : []));
+    ouvrier.postMessage(r, [r.d.buffer].concat(r.ma ? [r.ma.buffer] : [], r.forme ? [r.forme.buffer] : [])); guetter();
   }
 
   /* mémoire bornée en pixels : assez pour aller et venir sans rien repeindre */

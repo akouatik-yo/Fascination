@@ -91,8 +91,8 @@ const ARN = (() => {
       this.vise = { lacet: cam.lacet, tangage: cam.tangage, dist: cam.dist };
     }
     viser(lacet, tangage, dist) { this.vise = { lacet, tangage, dist }; }
-    down(id, x, y) {
-      this.pts.set(id, { x, y }); this.moved = 0; this.t0 = performance.now();
+    down(id, x, y, ts) {
+      this.pts.set(id, { x, y }); this.moved = 0; this.t0 = ts ?? performance.now();
       if (this.pts.size === 2) { const [a, b] = this.pts.values(); this.span = Math.hypot(a.x - b.x, a.y - b.y) || 1; }
     }
     move(id, x, y) {
@@ -108,9 +108,9 @@ const ARN = (() => {
         v.tangage = clamp(v.tangage + dy * 0.003, b.tmin, b.tmax);
       }
     }
-    up(id, x, y) {
+    up(id, x, y, ts) {
       const had = this.pts.has(id); this.pts.delete(id);
-      if (had && this.pts.size === 0 && this.moved < 10 && performance.now() - this.t0 < 600 && this.onTap) this.onTap(x, y);
+      if (had && this.pts.size === 0 && this.moved < 10 && (ts ?? performance.now()) - this.t0 < 600 && this.onTap) this.onTap(x, y);
     }
     roue(dy) { const b = this.b; this.vise.dist = clamp(this.vise.dist * Math.exp(dy * 0.0012), b.dmin, b.dmax); }
     pas(dt, cible) {
@@ -763,7 +763,7 @@ ARN.SceneN = class SceneN {
     if (k === 'nuit') { if (this.lumiere) this.lumiere(); this._ver = ''; }
     if (k === 'rosee' && this.surRosee) this.surRosee();
   }
-  pointeur(type, id, x, y) { const g = this.gestes; if (!g) return; if (type === 'down') g.down(id, x, y); else if (type === 'move') g.move(id, x, y); else if (type === 'cancel') g.pts.delete(id); else g.up(id, x, y); }
+  pointeur(type, id, x, y, ts) { const g = this.gestes; if (!g) return; if (type === 'down') g.down(id, x, y, ts); else if (type === 'move') g.move(id, x, y); else if (type === 'cancel') g.pts.delete(id); else g.up(id, x, y, ts); }
   roue(dy) { if (this.gestes) this.gestes.roue(dy); }
   statut() { return this.txt; }
   // évènement de scène (proie, course, morsure, capture…) : rappel opts.surEvenement et évènement « arachno:n » sur document

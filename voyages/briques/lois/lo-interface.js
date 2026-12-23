@@ -607,7 +607,7 @@
     E.racine.classList.add('repos');
 
     let majT = 0;
-    boucle = (window.SOCLE && window.SOCLE.boucle ? window.SOCLE.boucle : (f) => { let p = 0; const pas = (t) => { f(p ? Math.min(0.1, (t - p) / 1000) : 0.016, t); p = t; requestAnimationFrame(pas); }; return { demarrer: () => requestAnimationFrame(pas) }; })((dt, t) => {
+    boucle = (window.SOCLE && window.SOCLE.boucle ? window.SOCLE.boucle : (f) => { let p = 0; const pas = (t) => { f(p ? Math.min(0.5, (t - p) / 1000) : 0.016, t); p = t; requestAnimationFrame(pas); }; return { demarrer: () => requestAnimationFrame(pas) }; })((dt, t) => {
       if (endormi) return;
       const a = actuel();
       if (t >= a.veille.quand && !a.veille.secours) for (const c of a.hote.querySelectorAll('canvas')) N.dessins.delete(c);
@@ -625,7 +625,7 @@
         if (b) { curseur.min = b.min; curseur.max = Math.max(b.min + 1, b.max); curseur.value = b.ici; tIci.textContent = 'gén. ' + b.ici; }
         majPause();
       }
-    });
+    }, { max: 0.5 });
     boucle.demarrer();
     window.__lo = {
       ouvrir, copier, couvercle: C, ecrin: E, app, son, dessiner,

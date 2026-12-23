@@ -6,9 +6,9 @@
  *       Le filtre One Euro (Casiez, Roussel et Vogel, CHI 2012) : un doigt lent ne tremble plus, un geste vif n'est pas retardé.
  *       Même calcul, bit à bit, que `unEuro` de briques/lave et de briques/sable (essai : travailleur-demo.html?essai).
  *
- *   TRAVAILLEUR.coureur(recevoir, { source, repli })  → { demarrer(m), envoyer(m, transferts), regler(m), dansLaPage, detruire() }
+ *   TRAVAILLEUR.coureur(recevoir, { source, repli, delai })  → { demarrer(m), envoyer(m, transferts), regler(m), dansLaPage, detruire() }
  *       Lance `source` (le texte d'un script de worker, voir TRAVAILLEUR.source) dans un worker ; si le worker ne part pas ou se tait
- *       (fichier ouvert hors serveur, bloqueur, erreur au premier message), la simulation tourne dans la page : `repli(recevoir)`
+ *       (fichier ouvert hors serveur, bloqueur, erreur au premier message, ou rien reçu `delai` ms après `demarrer`, 8000 par défaut), la simulation tourne dans la page : `repli(recevoir)`
  *       doit rendre { handle(m), stop() }. Le dernier message `demarrer` est rejoué dans le repli.
  *
  *   TRAVAILLEUR.source({ fabriques: [fonction…], amorce: 'code' })  → texte du script de worker
@@ -52,7 +52,9 @@
   }
 
   function coureur(recevoir, o) {
-    let worker = null, url = '', page = null, dernier = null, entendu = false;
+    let worker = null, url = '', page = null, dernier = null, entendu = false, veille = 0;
+    const delai = o.delai == null ? 8000 : o.delai;
+    const guetter = () => { clearTimeout(veille); if (worker && !entendu && o.repli) veille = setTimeout(() => { if (entendu || !worker) return; if (g.document && g.document.hidden) guetter(); else versPage(); }, delai); };
     const versPage = () => {
       if (worker) worker.terminate();
       worker = null;
@@ -69,11 +71,11 @@
     } catch (e) { versPage(); }
     const envoyer = (m, tr) => { if (page) page.handle(m); else if (worker) worker.postMessage(m, tr || []); };
     return {
-      demarrer(m) { dernier = m; envoyer(m); },
+      demarrer(m) { dernier = m; envoyer(m); guetter(); },
       envoyer,
       regler(m) { if (dernier) Object.assign(dernier, m); envoyer({ type: 'set', ...m }); },
       get dansLaPage() { return !!page; },
-      detruire() { if (worker) worker.terminate(); if (page) page.stop(); if (url) URL.revokeObjectURL(url); worker = null; },
+      detruire() { clearTimeout(veille); if (worker) worker.terminate(); if (page) page.stop(); if (url) URL.revokeObjectURL(url); worker = null; },
     };
   }
 

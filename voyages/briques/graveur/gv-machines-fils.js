@@ -156,7 +156,7 @@
     function deplacerOeil() { demo = null; suit = [null, null]; if (!p.gestes.length) return; if (p.gestes[p.gestes.length - 1].t > t) p.gestes = p.gestes.filter((g) => g.t <= t); if (!p.gestes.length) return; t0 += p.gestes[p.gestes.length - 1].t; p = NEUF(p); passes.push(p); t = 0; rang = 0; }
     function lacher(m) { const c = m.cible; if (c.quoi === 'main') suit[c.k] = null; else if (c.quoi === 'pointe') suit = [null, null]; }
     let dernier = { t: 0, k: -1 };
-    function toucher(m) { const c = m.cible, n = performance.now(); if (c.quoi === 'tambour') bloquer(c.i); else if (c.quoi === 'pointe') agir('plume'); else if (c.quoi === 'main') { if (n - dernier.t < 400 && dernier.k === c.k) { bloquer(c.k); dernier.t = 0; } else dernier = { t: n, k: c.k }; } }
+    function toucher(m) { const c = m.cible, n = m.t1; if (c.quoi === 'tambour') bloquer(c.i); else if (c.quoi === 'pointe') agir('plume'); else if (c.quoi === 'main') { if (n - dernier.t < 400 && dernier.k === c.k) { bloquer(c.k); dernier.t = 0; } else dernier = { t: n, k: c.k }; } }
     const NOMS = ['Main gauche', 'Main droite'];
     function bloquer(k) { if (demo) { reprendre(); demo.main[k] = false; } bloque[k] = !bloque[k]; if (ctx.son && ctx.son.coup) ctx.son.coup('butee', .25, { pan: k ? .7 : -.7 }); dire('dire', bloque[k] ? 'Corde bloquée : la pointe ne peut plus que suivre ce cercle.' : 'La corde file de nouveau.'); dire('etat'); }
 

@@ -189,7 +189,7 @@
       if (etape !== 'graver' && etape !== 'montrer') auto = false;
       if (etape === 'encrer') { const q0 = surPlaque(p[0], p[1]); tamponner(q0[0], q0[1]); geste = { type: 'tampon', p: q0 }; }
       else if (etape === 'essuyer') { dPos = null; const q0 = surPlaque(p[0], p[1]); essuyer(q0[0], q0[1]); geste = { type: 'essuie' }; }
-      else if (etape === 'presse') { const c = aEcran(GV.presse.ROUE); geste = { type: 'roue', a: Math.atan2(p[1] - c[1], p[0] - c[0]), t: performance.now() }; }
+      else if (etape === 'presse') { const c = aEcran(GV.presse.ROUE); geste = { type: 'roue', a: Math.atan2(p[1] - c[1], p[0] - c[0]), t: e.timeStamp }; }
       else if (etape === 'soulever') geste = { type: 'leve', y: p[1], x: p[0], b: pousse };
       else if (etape === 'comparer') geste = { type: 'page', x: p[0], b: cb };
       else geste = { type: 'orbite', p, o: Object.assign({}, orb) };
@@ -200,7 +200,7 @@
       if (geste.type === 'pince') { const v = [...doigts.values()]; if (v.length < 2) return; const d = Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]), m = [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2]; zoom = borne(geste.z * d / geste.d, 1, 9); const k = 2 * kam.t * (cam.w / 2 / (kam.t * kam.a)) / zoom / H; pan = [borne(geste.pan[0] - (m[0] - geste.m[0]) * k, -110, 110), borne(geste.pan[1] + (m[1] - geste.m[1]) * k * 1.3, -110, 110)]; if (zoom < 1.02) pan = [0, 0]; }
       else if (geste.type === 'tampon') { const q0 = surPlaque(p[0], p[1]); if (Math.hypot(q0[0] - geste.p[0], q0[1] - geste.p[1]) > 17) { tamponner(q0[0], q0[1]); geste.p = q0; } }
       else if (geste.type === 'essuie') { const q0 = surPlaque(p[0], p[1]); essuyer(q0[0], q0[1]); }
-      else if (geste.type === 'roue') { const c = aEcran(GV.presse.ROUE), a = Math.atan2(p[1] - c[1], p[0] - c[0]); let d = a - geste.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; const n = performance.now(), dt = Math.max(8, n - geste.t) / 1000; vr = borne(mix(vr, -d / dt, .5), -6, 6); if (tps > 1.7) { roue += borne(-d, -.6, .6); } geste.a = a; geste.t = n; }      // la roue colle au doigt
+      else if (geste.type === 'roue') { const c = aEcran(GV.presse.ROUE), a = Math.atan2(p[1] - c[1], p[0] - c[0]); let d = a - geste.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; const n = e.timeStamp, dt = Math.max(8, n - geste.t) / 1000; vr = borne(mix(vr, -d / dt, .5), -6, 6); if (tps > 1.7) { roue += borne(-d, -.6, .6); } geste.a = a; geste.t = n; }      // la roue colle au doigt
       else if (geste.type === 'leve') pousse = borne(geste.b + (geste.y - p[1]) / (H * .50), 0, 1);
       else if (geste.type === 'page') cb = borne(geste.b - (p[0] - geste.x) / (L * .55), 0, 1);
       else if (geste.type === 'orbite') { orb.az = borne(geste.o.az - (p[0] - geste.p[0]) * .16, -46, 46); orb.el = borne(geste.o.el + (p[1] - geste.p[1]) * .10, -34, 26); }

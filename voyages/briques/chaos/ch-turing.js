@@ -150,7 +150,7 @@ void main(){
         },
         image(temps, dt) {
           if (!eveil || !M) return; t = temps;
-          if (!pause) { const n = Math.max(1, Math.min(24, Math.round(vitesse * Math.min(dt, 0.05)))); M.forEach((m) => m.pas(n)); champSale = sale = true; }
+          if (!pause) { const n = Math.max(1, Math.min(24 * Math.max(1, Math.min(2.5, dt * 60)), Math.round(vitesse * Math.min(dt, 0.5)))) | 0; M.forEach((m) => m.pas(n)); champSale = sale = true; }
           depuis += dt; if (depuis > 0.7 && !pause) { depuis = 0; mesurer(); }
           if (sale) { dessiner(null); sale = false; }
         },

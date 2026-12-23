@@ -366,7 +366,7 @@
         const cible = decalage();    /* le couvercle s'ouvre : le monde remonte doucement */
         dy = ctx.reduit || Math.abs(cible - dy) < 0.5 ? cible : dy + (cible - dy) * Math.min(1, dt * 9);
         if (!arret) {
-          acc += etat.vitesse * Math.min(0.1, dt);
+          acc += etat.vitesse * Math.min(0.5, dt);
           let n = Math.floor(acc);
           if (n > 0) {
             acc -= n;

@@ -265,12 +265,13 @@
     if (!jugeFx && LB.fx && LB.fx.qualite) { LB.fx.qualite(juge.niveau); jugeFx = true; }
   }
   function boucle(now) {
-    raf = requestAnimationFrame(boucle); if ($('#paillasse').hidden) return; var dt = Math.min(0.05, (now - dernier) / 1000); dernier = now; S.t += dt;
+    raf = requestAnimationFrame(boucle); if ($('#paillasse').hidden) return; var dt = Math.max(0, Math.min(0.5, (now - dernier) / 1000)); dernier = now;
+    var nPas = Math.max(1, Math.ceil(dt / 0.05)), h = dt / nPas;
     // qualité adaptative : si le rendu est lent, on baisse la résolution
     if (juge) { juge.image(now); appliquerQualite(); }
     else if (dt > 0.034) lent++; else lent = Math.max(0, lent - 1); if (!juge && lent > 40 && qual > 0.6) { qual = 0.7; lent = 0; S.mise(); if (LB.fx && LB.fx.qualite) LB.fx.qualite(qual); }
-    if (LB.gestes && LB.gestes.pas) LB.gestes.pas(dt);
-    jouerFile(); zooms(dt); physique(dt); if (LB.fx && LB.fx.pas) LB.fx.pas(dt, S);
+    // image lente : plusieurs petits pas plutôt qu'un grand
+    for (var i = 0; i < nPas; i++) { S.t += h; if (LB.gestes && LB.gestes.pas) LB.gestes.pas(h); jouerFile(); zooms(h); physique(h); if (LB.fx && LB.fx.pas) LB.fx.pas(h, S); }
     S.dessiner(dt); if (LB.fx && LB.fx.dessiner) LB.fx.dessiner(S);
     if (S.apresRendu) { var f = S.apresRendu; S.apresRendu = null; try { f(); } catch (e) { console.error(e); } }
   }

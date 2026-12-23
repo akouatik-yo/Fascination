@@ -94,7 +94,9 @@
 
   /* ───────── la simulation : un worker fait de la source du noyau, ou la page ───────── */
   function coureur(recevoir) {
-    let worker = null, url = '', page = null, dernier = null, entendu = false;
+    let worker = null, url = '', page = null, dernier = null, entendu = false, veille = 0;
+    // un worker parti mais muet (bridé par la vue intégrée…) : passé 8 s sans rien, la simulation tourne dans la page
+    const guetter = () => { clearTimeout(veille); if (worker && !entendu) veille = setTimeout(() => { if (entendu || !worker) return; if (document.hidden) guetter(); else versPage(); }, 8000); };
     const versPage = () => {
       if (worker) worker.terminate();
       worker = null;
@@ -112,10 +114,10 @@
     } catch (e) { versPage(); }
     const envoyer = (m) => { if (page) page.handle(m); else if (worker) worker.postMessage(m); };
     return {
-      demarrer(m) { dernier = m; envoyer(m); },
+      demarrer(m) { dernier = m; envoyer(m); guetter(); },
       regler(m) { if (dernier) Object.assign(dernier, m); envoyer({ type: 'set', ...m }); },
       get dansLaPage() { return !!page; },
-      detruire() { if (worker) worker.terminate(); if (page) page.stop(); if (url) URL.revokeObjectURL(url); },
+      detruire() { clearTimeout(veille); if (worker) worker.terminate(); if (page) page.stop(); if (url) URL.revokeObjectURL(url); },
     };
   }
 

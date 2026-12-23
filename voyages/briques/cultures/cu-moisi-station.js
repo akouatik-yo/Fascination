@@ -102,7 +102,7 @@
       // ---------- le doigt : déplacer, pincer, toucher ----------
       var cible = null, ptrs = {}, tap = null, pincement = null;
       function uvDe(e) { var b = vue.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; }
-      vue.addEventListener('pointerdown', function (e) { if (e.target.closest('.cu-btn,.carte-id')) return; vue.setPointerCapture(e.pointerId); ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; var n = Object.keys(ptrs).length; tap = n === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), ok: true } : null; if (n === 2) { var p = Object.keys(ptrs).map(function (k) { return ptrs[k]; }); pincement = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; } cible = null; });
+      vue.addEventListener('pointerdown', function (e) { if (e.target.closest('.cu-btn,.carte-id')) return; vue.setPointerCapture(e.pointerId); ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; var n = Object.keys(ptrs).length; tap = n === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp, ok: true } : null; if (n === 2) { var p = Object.keys(ptrs).map(function (k) { return ptrs[k]; }); pincement = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; } cible = null; });
       vue.addEventListener('pointermove', function (e) {
         var p0 = ptrs[e.pointerId]; if (!p0) return; var b = vue.getBoundingClientRect(), n = Object.keys(ptrs).length;
         if (n === 1) { var dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap.ok = false; if (!tap || !tap.ok) { V.cx = clamp(V.cx - dx / b.width * 2 * V.demi, V.demi, 1 - V.demi); V.cy = clamp(V.cy - dy / b.height * 2 * V.demi, V.demi, 1 - V.demi); etat.sale = true; } p0.x = e.clientX; p0.y = e.clientY; }
@@ -110,7 +110,7 @@
       });
       function fin(e) {
         if (!ptrs[e.pointerId]) return; delete ptrs[e.pointerId];
-        if (tap && tap.ok && performance.now() - tap.t < 450 && e.type === 'pointerup') toucher(uvDe(e));
+        if (tap && tap.ok && e.timeStamp - tap.t < 450 && e.type === 'pointerup') toucher(uvDe(e));
         tap = null; pincement = null; var k = Object.keys(ptrs); if (k.length === 1) { tap = { x: ptrs[k[0]].x, y: ptrs[k[0]].y, t: 0, ok: false }; }
       }
       vue.addEventListener('pointerup', fin); vue.addEventListener('pointercancel', fin);

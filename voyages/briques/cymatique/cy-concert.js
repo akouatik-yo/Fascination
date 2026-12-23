@@ -276,7 +276,7 @@
           const c = tuiles.find((x) => x.id === 'cuve');
           salle.image(dt, feu, c && c.pose ? [c.pose] : null);
           tuiles.forEach((tu, i) => {
-            tu.attente = Math.min(0.05, tu.attente + dt);
+            tu.attente = Math.min(0.5, tu.attente + dt);
             // le proche à chaque image ; les autres à tour de rôle
             if (proche ? tu.id !== proche && image % 3 !== i % 3 : image % 2 !== i % 2) return;
             noyau.retard = tu.retard;                                  // la note n'arrive qu'avec la vague

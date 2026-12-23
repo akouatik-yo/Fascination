@@ -8639,23 +8639,29 @@ function TravailleurCollision(c) {
 }
 let collisionPrete = null;
 let travailleurCollision;
+let veilleCollision = 0;
 const attenteCollision = new Set();
+function sansTravailleurCollision() {
+  clearTimeout(veilleCollision);
+  (travailleurCollision?.terminate(), (travailleurCollision = null));
+  // sans Worker : calcul sur place, une seule fois
+  if (!collisionPrete && attenteCollision.size) {
+    collisionPrete = calculerCollision();
+    for (const f of attenteCollision) f();
+  }
+}
 function lancerCalculCollision() {
   if (!collisionPrete && !travailleurCollision)
     try {
       ((travailleurCollision = new TravailleurCollision()),
         (travailleurCollision.onmessage = ({ data: c }) => {
-          ((collisionPrete = c), travailleurCollision.terminate(), (travailleurCollision = null));
+          (clearTimeout(veilleCollision), (collisionPrete = c), travailleurCollision.terminate(), (travailleurCollision = null));
           for (const f of attenteCollision) f();
         }),
-        (travailleurCollision.onerror = () => {
-          (travailleurCollision?.terminate(), (travailleurCollision = null));
-          // sans Worker : calcul sur place, une seule fois
-          if (attenteCollision.size) {
-            collisionPrete = calculerCollision();
-            for (const f of attenteCollision) f();
-          }
-        }));
+        (travailleurCollision.onerror = sansTravailleurCollision));
+      // parti mais muet : au bout de 20 s, même repli
+      const guetter = () => (veilleCollision = setTimeout(() => (document.hidden ? guetter() : sansTravailleurCollision()), 20000));
+      guetter();
     } catch {
       attenteCollision.size && ((collisionPrete = calculerCollision()), queueMicrotask(() => attenteCollision.forEach((f) => f())));
     }

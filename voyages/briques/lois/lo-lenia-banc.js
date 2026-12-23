@@ -58,14 +58,14 @@ void main(){ o = vec4(textureLod(u0, vUv, 1.).x, textureLod(u1, vUv, 1.).x, text
       if (!carte || carte.l !== m.l >> 2 || carte.h !== m.h >> 2 || carte.pl !== (m.canaux > 4 ? 2 : 1)) { if (carte) { C.liberer(carte.c); C.liberer(carte.P); gl.deleteBuffer(carte.pbo); } monterCarte(); }
       if (carte.attend) {
         const s = gl.clientWaitSync(carte.attend, 0, 0);
-        if (s === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(carte.attend); carte.attend = null;
-        if (s !== gl.WAIT_FAILED) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, carte.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, carte.v); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); etres = compter(); }
+        if (s === gl.TIMEOUT_EXPIRED && performance.now() - carte.quand < 3000) return; gl.deleteSync(carte.attend); carte.attend = null;   // jamais signalée : on refait le relevé
+        if (s !== gl.WAIT_FAILED && s !== gl.TIMEOUT_EXPIRED) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, carte.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, carte.v); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); etres = compter(); }
       }
       if (Math.abs(m.generation - carte.gen) < 3 || !r.champ(0)) return;
       carte.gen = m.generation; const n = m.canaux, ch = (i) => r.champ(i < n ? i : 0);
       for (let q = 0; q < carte.pl; q++) C.passe(carte.P, carte.c, { u0: ch(q * 4), u1: ch(q * 4 + 1), u2: ch(q * 4 + 2), u3: ch(q * 4 + 3) }, { vue: [q * carte.l, 0, carte.l, carte.h] });
       gl.bindFramebuffer(gl.FRAMEBUFFER, carte.c.f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, carte.pbo); gl.readPixels(0, 0, carte.l * carte.pl, carte.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      carte.attend = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      carte.attend = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); carte.quand = performance.now(); gl.flush();
     }
     /* taches réunies quand elles se touchent à deux cases près : une forme ajourée compte pour une */
     function compter() {
@@ -347,7 +347,7 @@ void main(){ o = vec4(textureLod(u0, vUv, 1.).x, textureLod(u1, vUv, 1.).x, text
         const d = toile.tailler(l, h, dpr, 1); W = d.w; H = d.h; k = d.k; recadrer(); demande++; },
       image(t, dt) {
         if (!actif || perdu) return;
-        dt = Math.min(0.1, dt || 0); temps += dt;
+        dt = Math.min(0.5, dt || 0); temps += dt;
         if (labo) { imageLabo(); return; }   // la feuille couvre l'eau : elle attend, et reprend où elle en était
         if (!enPause) {
           const avantPas = m.generation; reste += dt * vitesse; let n = Math.floor(reste);

@@ -223,7 +223,7 @@
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
     const pt = pos(e), t = maintenant();
     const choix = (S.moteur && app(S.moteur, 'choisir', pt.x, pt.y)) || null;
-    const p = { id: e.pointerId, x0: pt.x, y0: pt.y, x: pt.x, y: pt.y, px: pt.x, py: pt.y, t0: t, tm: e.timeStamp || t, choix: choix || {}, bouge: false, travel: 0, vit: 0, inversions: [], dirx: 0, souris: e.pointerType === 'mouse', type: 'sol' };
+    const p = { id: e.pointerId, x0: pt.x, y0: pt.y, x: pt.x, y: pt.y, px: pt.x, py: pt.y, t0: t, tm0: e.timeStamp || t, tm: e.timeStamp || t, choix: choix || {}, bouge: false, travel: 0, vit: 0, inversions: [], dirx: 0, souris: e.pointerType === 'mouse', type: 'sol' };
     if (choix && choix.creature) { p.type = 'corps'; p.cid = choix.creature; }
     else if (RF.jouet && RF.jouet.touche(pt.x, pt.y)) p.type = 'fruit';
     else if (choix && (choix.agres || choix.source)) p.type = 'objet';
@@ -283,7 +283,7 @@
     if (arme && arme.id === p.id) desarmer();
     try { cv.releasePointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
     const annule = e.type === 'pointercancel' || e.type === 'lostpointercapture';
-    const duree = maintenant() - p.t0;
+    const duree = (e.timeStamp || maintenant()) - p.tm0;
     if (p.menu) {
       if (menu) {
         const en = menu.survol;

@@ -285,7 +285,7 @@ small:not(#_){font-size:12px}
                                          la retire au moindre geste ; garder() renvoie true pour empêcher l'effacement (panneau ouvert…).
                                          Retourne { reveiller(), detruire() }. CSS : .cible.repos{opacity:0;pointer-events:none;transition:opacity .8s}
      SOCLE.pause(cbCache, cbVisible)     appelle cbCache() quand l'onglet est caché, cbVisible() au retour ; retourne detruire()
-     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s
+     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s (ou o.max, 2e argument, si le pas le supporte)
      SOCLE.veille.tout({racine, boutonPlein, delai, garder, cbCache, cbVisible})  l'ensemble en un appel. */
 (function (g) {
   'use strict';
@@ -339,9 +339,10 @@ small:not(#_){font-size:12px}
     const f = () => { const c = d.hidden ? cbCache : cbVisible; try { c && c(); } catch (e) { console.error(e); } };
     d.addEventListener('visibilitychange', f); return () => d.removeEventListener('visibilitychange', f);
   };
-  S.boucle = function (fn) {
+  S.boucle = function (fn, o) {
+    const max = (o && o.max) || 0.1;
     let id = 0, prec = 0, actif = false, etaitActif = false;
-    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
+    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(max, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
     const api = {
       demarrer() { if (actif) return; actif = true; prec = 0; id = requestAnimationFrame(pas); },
       arreter() { actif = false; cancelAnimationFrame(id); },
@@ -9457,8 +9458,8 @@ const ARN = (() => {
       this.vise = { lacet: cam.lacet, tangage: cam.tangage, dist: cam.dist };
     }
     viser(lacet, tangage, dist) { this.vise = { lacet, tangage, dist }; }
-    down(id, x, y) {
-      this.pts.set(id, { x, y }); this.moved = 0; this.t0 = performance.now();
+    down(id, x, y, ts) {
+      this.pts.set(id, { x, y }); this.moved = 0; this.t0 = ts ?? performance.now();
       if (this.pts.size === 2) { const [a, b] = this.pts.values(); this.span = Math.hypot(a.x - b.x, a.y - b.y) || 1; }
     }
     move(id, x, y) {
@@ -9474,9 +9475,9 @@ const ARN = (() => {
         v.tangage = clamp(v.tangage + dy * 0.003, b.tmin, b.tmax);
       }
     }
-    up(id, x, y) {
+    up(id, x, y, ts) {
       const had = this.pts.has(id); this.pts.delete(id);
-      if (had && this.pts.size === 0 && this.moved < 10 && performance.now() - this.t0 < 600 && this.onTap) this.onTap(x, y);
+      if (had && this.pts.size === 0 && this.moved < 10 && (ts ?? performance.now()) - this.t0 < 600 && this.onTap) this.onTap(x, y);
     }
     roue(dy) { const b = this.b; this.vise.dist = clamp(this.vise.dist * Math.exp(dy * 0.0012), b.dmin, b.dmax); }
     pas(dt, cible) {
@@ -10129,7 +10130,7 @@ ARN.SceneN = class SceneN {
     if (k === 'nuit') { if (this.lumiere) this.lumiere(); this._ver = ''; }
     if (k === 'rosee' && this.surRosee) this.surRosee();
   }
-  pointeur(type, id, x, y) { const g = this.gestes; if (!g) return; if (type === 'down') g.down(id, x, y); else if (type === 'move') g.move(id, x, y); else if (type === 'cancel') g.pts.delete(id); else g.up(id, x, y); }
+  pointeur(type, id, x, y, ts) { const g = this.gestes; if (!g) return; if (type === 'down') g.down(id, x, y, ts); else if (type === 'move') g.move(id, x, y); else if (type === 'cancel') g.pts.delete(id); else g.up(id, x, y, ts); }
   roue(dy) { if (this.gestes) this.gestes.roue(dy); }
   statut() { return this.txt; }
   // évènement de scène (proie, course, morsure, capture…) : rappel opts.surEvenement et évènement « arachno:n » sur document
@@ -15963,8 +15964,8 @@ function fermerPanneau() {
 const HN = { scene: null, cv: null, ctx: null, w: 1, h: 1, dpr: 1, t: 0, raf: 0 };
 function hnTaille() { if (!HN.cv) return; HN.w = innerWidth; HN.h = innerHeight; HN.dpr = Math.min(devicePixelRatio || 1, 2) * (QUALITE[R.qualite] < 1 ? .75 : 1); HN.cv.width = Math.round(HN.w * HN.dpr); HN.cv.height = Math.round(HN.h * HN.dpr); if (HN.scene) HN.scene.redim(HN.w, HN.h, HN.dpr); }
 function hnBoucle(now) {
- HN.raf = requestAnimationFrame(hnBoucle); const dt = Math.min(.05, (now - (HN.t || now)) / 1000); HN.t = now; if (!HN.scene) return;
- try { HN.scene.pas(dt); HN.scene.dessiner(HN.ctx); } catch (e) { console.error('[scène]', e); HN.scene = null; toast('Cette scène s’est interrompue.'); }
+ HN.raf = requestAnimationFrame(hnBoucle); const dt = Math.max(0, Math.min(.25, (now - (HN.t || now)) / 1000)), nPas = Math.max(1, Math.ceil(dt / .05 - 1e-3)); HN.t = now; if (!HN.scene) return;
+ try { for (let i = 0; i < nPas; i++) HN.scene.pas(dt / nPas); HN.scene.dessiner(HN.ctx); } catch (e) { console.error('[scène]', e); HN.scene = null; toast('Cette scène s’est interrompue.'); }
  if (HN.scene && mode === 'contempler' && HN.scene.statut) { const s = HN.scene.statut(); if (s) legende(s, 0); }
 }
 function hnOuvrir(s) {
@@ -15972,7 +15973,7 @@ function hnOuvrir(s) {
  if (!HN.cv) {
   HN.cv = document.createElement('canvas'); HN.cv.id = 'ar-n'; Object.assign(HN.cv.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', touchAction: 'none' });
   $('ar-scene').append(HN.cv); HN.ctx = HN.cv.getContext('2d');
-  const p = t => e => { if (!HN.scene) return; if (t === 'down') HN.cv.setPointerCapture(e.pointerId); HN.scene.pointeur(t, e.pointerId, e.clientX, e.clientY); reveil(); };
+  const p = t => e => { if (!HN.scene) return; if (t === 'down') HN.cv.setPointerCapture(e.pointerId); HN.scene.pointeur(t, e.pointerId, e.clientX, e.clientY, e.timeStamp); reveil(); };
   HN.cv.addEventListener('pointerdown', p('down')); HN.cv.addEventListener('pointermove', p('move')); HN.cv.addEventListener('pointerup', p('up')); HN.cv.addEventListener('pointercancel', p('cancel'));
   HN.cv.addEventListener('wheel', e => { e.preventDefault(); if (HN.scene) HN.scene.roue(e.deltaY); }, { passive: false });
   addEventListener('resize', hnTaille);

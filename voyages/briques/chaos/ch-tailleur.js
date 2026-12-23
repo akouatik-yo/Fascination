@@ -471,7 +471,7 @@ void main(){
           else if (!pause) {
             if (aTisser > 0) { aTisser = tisser(M, aTisser, dt); champSale = sale = true; }
             else {
-              reste += vitesse * Math.min(dt, 0.05); const n = Math.min(24, Math.floor(reste)); reste -= Math.floor(reste);
+              reste += vitesse * Math.min(dt, 0.5); const n = Math.min(24, Math.floor(reste)); reste -= Math.floor(reste);
               if (n > 0) { M.pas(n); if (B) B.pas(n); champSale = sale = true; ctx.son.mesure('etoffe', { activite: n / 24 }); }
             }
           }

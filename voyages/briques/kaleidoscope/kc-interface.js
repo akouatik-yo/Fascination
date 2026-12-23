@@ -301,7 +301,7 @@
     toile.addEventListener('pointerdown', (ev) => {
       try { toile.setPointerCapture(ev.pointerId); } catch (e) { /* */ }
       if (KC.etat.recul === 0) oublier();
-      const p = enPx(ev); p.id = ev.pointerId; p.x0 = p.x; p.y0 = p.y; p.t0 = performance.now(); p.bouge = false; p.t = p.t0;
+      const p = enPx(ev); p.id = ev.pointerId; p.x0 = p.x; p.y0 = p.y; p.t0 = ev.timeStamp; p.bouge = false; p.t = p.t0;
       doigts.set(ev.pointerId, p);
       vitesse = 0;
       if (doigts.size === 2) {
@@ -339,7 +339,7 @@
       let da = Math.atan2(p.y - cy, p.x - cx) - Math.atan2(avant.y - cy, avant.x - cx);
       da = Math.atan2(Math.sin(da), Math.cos(da));
       if (r < 40 * KC.vue.dpr) da = dx / (120 * KC.vue.dpr);
-      const t = performance.now(), dt = Math.max(0.008, (t - p.t) / 1000); p.t = t;
+      const t = ev.timeStamp, dt = Math.max(0.008, (t - p.t) / 1000); p.t = t;
       vitesse = vitesse * 0.5 + (da / dt) * 0.5;
       tourne = true;
       KC.regler({ angle: KC.etat.angle + da, main: true });
@@ -349,8 +349,8 @@
       doigts.delete(ev.pointerId);
       if (pince) { if (doigts.size === 0) { pince = null; KC.recul.lacher(); KC.regler({ main: false }); } return; }
       transmettre(geste('fin', p));
-      if (performance.now() - p.t > 90) vitesse = 0;
-      if (ev.type === 'pointerup' && !p.bouge && performance.now() - p.t0 < 400) tap(p);
+      if (ev.timeStamp - p.t > 90) vitesse = 0;
+      if (ev.type === 'pointerup' && !p.bouge && ev.timeStamp - p.t0 < 400) tap(p);
       if (!tourne) KC.regler({ main: false });
       tourne = false;
       vitesse = Math.max(-6, Math.min(6, vitesse));

@@ -291,7 +291,7 @@
       hote: boite, nom: 'Le grand aquarium de nuit', boucle: true,
       tableaux: () => ACTES.map((a, i) => ({ id: 'acte' + i, titre: a.titre, sous: a.sous, etat: { a: i }, fondu: 4, maintien: a.duree - 4, style: 'velours' })),
       appliquer(etat, info) {
-        const maintenant = performance.now(), dt = tPrec == null ? 0 : Math.min(0.1, (maintenant - tPrec) / 1000);
+        const maintenant = performance.now(), dt = tPrec == null ? 0 : Math.min(0.5, (maintenant - tPrec) / 1000);
         tPrec = maintenant; horloge += dt;
         if (info.index !== courant) changer(info.index);
         if (!scene.s) return;

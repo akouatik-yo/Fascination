@@ -46,12 +46,14 @@
           const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
           ouvrier = new Worker(url); URL.revokeObjectURL(url);
           ouvrier.onmessage = (e) => { occupe = false; recevoir(e.data); };
-          ouvrier.onerror = () => { if (ouvrier) ouvrier.terminate(); ouvrier = null; occupe = false; serv = serv || CY.CUVE_SOLVEUR().serveur(); aEnvoyer.params = true; if (dernier) aEnvoyer.charger = { r: dernier.r, i: dernier.i }; };
+          ouvrier.onerror = sansOuvrier;
           return;
         } catch (e) { ouvrier = null; }
       }
       serv = CY.CUVE_SOLVEUR().serveur();
     }
+    function sansOuvrier() { if (ouvrier) ouvrier.terminate(); ouvrier = null; occupe = false; serv = serv || CY.CUVE_SOLVEUR().serveur(); aEnvoyer.params = true; if (dernier) aEnvoyer.charger = { r: dernier.r, i: dernier.i }; else aEnvoyer.semer = aEnvoyer.semer || germe('rosace', 0.45); }
+    let muet = 0, tImage = 0;
     function parametres() {
       // plusieurs notes à la fois (micro, musique) : la même reste en tête tant qu'aucune ne la dépasse nettement ; au quart de hertz près
       const n = noyau.pour(PLAGE), cs = n.composantes, autres = []; let d = cs[0] || n;
@@ -119,6 +121,8 @@
       if (!actif || !rendu || C.perdu) return;
       tVue = t; attente = Math.min(attente + dt * R.temps, 0.25);
       const dts = 1 / 60;
+      // réponse attendue depuis 10 s d'affichage (un trou d'onglet caché ne compte que pour 1 s)
+      { const n = performance.now(); muet = occupe && ouvrier ? muet + Math.min(1000, n - (tImage || n)) : 0; tImage = n; if (muet > 10000) sansOuvrier(); }
       if (!occupe && (attente >= dts * (ctx.compact ? 2 : 1) || !dernier)) { const n = dernier ? Math.min(4, Math.floor(attente / dts)) : 1; attente -= n * dts; if (attente > 6 * dts) attente = 0; demander(n, dts); }
       viser();
       const k = premiere ? 1 : 1 - Math.exp(-dt / 0.28); if (rendu.recu) premiere = false;

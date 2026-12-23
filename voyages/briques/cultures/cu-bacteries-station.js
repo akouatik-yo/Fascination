@@ -96,7 +96,7 @@
         cnv.addEventListener('pointerdown', function (e) {
           cnv.setPointerCapture(e.pointerId); ptrs[e.pointerId] = xy(e); e.preventDefault(); var ids = Object.keys(ptrs);
           if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: vue.z }; trace = null; depl = null; return; }
-          var p = ptrs[e.pointerId]; depl = { p: p, cx: vue.cx, cy: vue.cy, bouge: 0, t: performance.now() };
+          var p = ptrs[e.pointerId]; depl = { p: p, cx: vue.cx, cy: vue.cy, bouge: 0, t: e.timeStamp };
           if (etat.outil === 'strier') { var m = rendu.mm(p[0], p[1]); trace = [m]; }
         });
         cnv.addEventListener('pointermove', function (e) {
@@ -109,7 +109,7 @@
         function fin(e) {
           var p = ptrs[e.pointerId]; delete ptrs[e.pointerId]; if (Object.keys(ptrs).length < 2) pinch = null; if (!depl || !p) return; var d = depl; depl = null;
           if (etat.outil === 'strier' && trace) { if (trace.length > 2) { var n = P.strie(trace, etat.sp); if (!n && P.refus) { ctx.toast(P.refus, 4200); P.refus = null; } else { ctx.son.souffle(); demarrer(); } } trace = null; etat.sale = true; return; }
-          if (d.bouge > 8) return; var m = rendu.mm(p[0], p[1]), now = performance.now();
+          if (d.bouge > 8) return; var m = rendu.mm(p[0], p[1]), now = e.timeStamp;
           if (etat.outil === 'observer') {
             if (now - dernierTap < 320) { vue.z = vue.z > 1.5 ? 1 : 3.2; vue.cx = vue.z > 1 ? m[0] : 0; vue.cy = vue.z > 1 ? m[1] : 0; borner(); dernierTap = 0; etat.sale = true; return; } dernierTap = now; choisir(m);
           } else if (etat.outil === 'goutte') { if (dansBoite(m)) { var k = P.goutte(m[0], m[1], etat.dil, etat.sp); if (!k && P.refus) { ctx.toast(P.refus, 4200); P.refus = null; } else { ctx.son.bulle(); demarrer(); if (!k) ctx.toast('Trop dilué : aucune bactérie dans la goutte.', 2500); } etat.sale = true; } }

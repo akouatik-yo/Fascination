@@ -5694,7 +5694,7 @@ function bindEvents() {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     app.targetYaw = null; app.targetPitch = null;
     if (ptrs.size === 1) {
-      downX=lastX=e.clientX; downY=lastY=e.clientY;downTime=performance.now();
+      downX=lastX=e.clientX; downY=lastY=e.clientY;downTime=e.timeStamp;
       fX.reset();fY.reset();fX.f(e.clientX,e.timeStamp);fY.f(e.clientY,e.timeStamp);
       isTap=!closing;
       if(isTap&&stormOn)stageFX.charger(e.clientX/innerWidth,e.clientY/innerHeight);
@@ -5745,7 +5745,7 @@ function bindEvents() {
       cv.classList.remove('dragging');
       app.dragging=false;
       document.body.classList.remove('turning');
-      const now=performance.now();
+      const now=e.timeStamp;
       const ch=stageFX.lacher();
       if(isTap && e.type==='pointerup' && now-downTime>=480 && stormOn){
         // maintenu : un super-éclair, d'autant plus fort que la charge a duré

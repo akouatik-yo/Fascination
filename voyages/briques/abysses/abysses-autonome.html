@@ -774,7 +774,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const SEUIL = 9, LONG = 480, BREF = 450;
     const bas = (e) => {
       try { el.setPointerCapture(e.pointerId); } catch (_) {}
-      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, long: false });
+      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, moved: false, long: false });
       if (ptr.size === 1) {
         fx.reset(); fy.reset(); const id = e.pointerId; clearTimeout(lp);
         lp = setTimeout(() => {
@@ -811,7 +811,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (ptr.size < 2) pinch = null;
       for (const q of ptr.values()) { q.moved = true; q.fx = undefined; }
       fx.reset(); fy.reset();
-      if (e.type === 'pointerup' && !p.moved && !p.long && performance.now() - p.t0 < BREF && r.toucher) r.toucher(p.x, p.y);
+      if (e.type === 'pointerup' && !p.moved && !p.long && e.timeStamp - p.t0 < BREF && r.toucher) r.toucher(p.x, p.y);
       if (!ptr.size && r.fin) r.fin();
     };
     const roue = (e) => { e.preventDefault(); if (r.molette) r.molette(Math.exp(e.deltaY * 0.0012)); };
@@ -4395,8 +4395,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const g = geste;
       if (g.type === 'pince') { if (doigts.size === 0) geste = null; else { const [a] = [...doigts.values()]; geste = { type: 'pan', p0: a, t0: V.t0, y0: V.y, hist: [] }; } return; }
       geste = null; guide = null; sale = true; pvFige = null;
-      const double = performance.now() - dernierToucher.t < 420 && Math.hypot(p.x - dernierToucher.x, p.y - dernierToucher.y) < 28;
-      dernierToucher = { t: performance.now(), x: p.x, y: p.y };
+      const double = e.timeStamp - dernierToucher.t < 420 && Math.hypot(p.x - dernierToucher.x, p.y - dernierToucher.y) < 28;
+      dernierToucher = { t: e.timeStamp, x: p.x, y: p.y };
       if (g.type === 'pan') {
         if (!g.bouge && g.vide !== undefined) {
           if (double && opt.ajouterIci) { const pc = pisteA(p.y); opt.ajouterIci(Math.max(0, aimanter(tDe(p.x)).t), pc.id, sDe(p.y, pc)); }
@@ -4530,7 +4530,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         seg(c, 'Mesure', [[2, '2/4'], [3, '3/4'], [4, '4/4'], [6, '6/8']], t.mesure, (v) => { t.mesure = v; });
         curseur(c, 'Départ', 0, 4, 0.01, t.decalage, (v) => virg(v.toFixed(2)) + ' s', (v) => { t.decalage = v; });
         const lt = ligne(c, 'Taper', '<button class="cp-btn">Taper le tempo</button>'); const bt = lt.querySelector('button');
-        bt.onpointerdown = () => { const n = performance.now() / 1000; if (taps.length && n - taps[taps.length - 1] > 2) taps.length = 0; taps.push(n); if (taps.length > 8) taps.shift();
+        bt.onpointerdown = (e) => { const n = e.timeStamp / 1000; if (taps.length && n - taps[taps.length - 1] > 2) taps.length = 0; taps.push(n); if (taps.length > 8) taps.shift();
           if (taps.length >= 3) { const bpm = Math.round(60 * (taps.length - 1) / (taps[taps.length - 1] - taps[0])); t.bpm = clamp(bpm, 40, 200); ib.value = t.bpm; ib.dispatchEvent(new Event('input')); } };
         const lm = ligne(c, 'Métronome', '<input type="checkbox">'); const cm = lm.querySelector('input'); cm.checked = metro.on; cm.onchange = () => { metro.on = cm.checked; if (metro.on) audio(); };
         const lf = ligne(c, 'Musique', '<button class="cp-btn">Choisir un fichier…</button>'); const bf = lf.querySelector('button');

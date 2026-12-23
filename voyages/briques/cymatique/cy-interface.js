@@ -360,14 +360,14 @@
       aller(r ? r.freq : f * Math.pow(2, sens / 12));
     }
     canvas.addEventListener('pointerdown', (e) => {
-      tenu = { id: e.pointerId, x: e.clientX, x0: e.clientX, bouge: 0, t: performance.now() };
+      tenu = { id: e.pointerId, x: e.clientX, x0: e.clientX, bouge: 0, t: e.timeStamp };
       vitesse = 0; cible = null; u = Math.log2(noyau.note.freq / F_MIN);
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* */ }
       noyau.geste();
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!tenu || e.pointerId !== tenu.id) return;
-      const dx = e.clientX - tenu.x, t = performance.now();
+      const dx = e.clientX - tenu.x, t = e.timeStamp;
       tenu.bouge += Math.abs(dx); tenu.x = e.clientX;
       const du = -dx / ppo;
       vitesse = vitesse * 0.6 + (du / Math.max(0.008, (t - tenu.t) / 1000)) * 0.4; tenu.t = t;
@@ -380,7 +380,7 @@
         const b = canvas.getBoundingClientRect();
         aller(coller(hzDe(bornerU(u + (e.clientX - b.left - l / 2) / ppo))));
       }
-      if (performance.now() - tenu.t > 90) vitesse = 0;
+      if (e.timeStamp - tenu.t > 90) vitesse = 0;
       tenu = null;
     };
     canvas.addEventListener('pointerup', lacher); canvas.addEventListener('pointercancel', lacher);
@@ -590,7 +590,7 @@
   }
   function boucle(ms) {
     raf = requestAnimationFrame(boucle);
-    const dt = dernier == null ? 1 / 60 : Math.min(0.05, (ms - dernier) / 1000);
+    const dt = dernier == null ? 1 / 60 : Math.min(0.5, (ms - dernier) / 1000);
     dernier = ms;
     pas(dt);
     if (juge) juge.image();

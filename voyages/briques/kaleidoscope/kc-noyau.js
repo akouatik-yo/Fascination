@@ -156,7 +156,7 @@
   let dernier = 0, perdu = false, idBoucle = 0;
   function image(t) {
     idBoucle = requestAnimationFrame(image);
-    const dt = dernier ? Math.min(0.05, Math.max(0, (t - dernier) / 1000)) : 1 / 60;
+    const dt = dernier ? Math.min(0.5, Math.max(0, (t - dernier) / 1000)) : 1 / 60;
     dernier = t;
     if (perdu) return;
     if (Q) Q.image();

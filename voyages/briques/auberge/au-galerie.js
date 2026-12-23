@@ -295,10 +295,10 @@
         taille(l, h, dpr) { const t = T.tailler(l, h, dpr, ctx.qualite.niveau === 'eco' ? 0.75 : 1); W = t.w; H = t.h; k = t.k; cadrer(); },
         image(t, dt) {
           if (!actif || W < 20) return;
-          if (ill().anime && !voile && !ctx.reduit && !(ill().arret && ill().arret(S()))) { temps += Math.min(0.05, dt); salir(); }
+          if (ill().anime && !voile && !ctx.reduit && !(ill().arret && ill().arret(S()))) { temps += Math.min(0.5, dt); salir(); }
           if (rev !== cible) { rev = ctx.reduit ? cible : clamp(rev + Math.sign(cible - rev) * dt / 0.7, 0, 1); salir(); }
           if (aVoir.length) vignette(aVoir.shift());
-          if (lumiere < 1 && !AU.huile.humide) { lumiere = Math.min(1, lumiere + Math.min(0.1, dt)); if (lumiere === 1) AU.huile.eclairage = false; sale = true; }
+          if (lumiere < 1 && !AU.huile.humide) { lumiere = Math.min(1, lumiere + Math.min(0.5, dt)); if (lumiere === 1) AU.huile.eclairage = false; sale = true; }
           if (!sale) { if (AU.huile.sec() && (calme += dt) > (voile ? 0.05 : 0.8) && !aVoir.length && (!ill().anime || voile)) { calme = 0.4; prechauffer(); } return; }
           calme = 0;
           if (peindre) peindreTableau();

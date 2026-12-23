@@ -123,13 +123,14 @@
     var dernier = 0, raf = 0, fin = false;
     function boucle(now) {
       if (!R._vivant) return; raf = requestAnimationFrame(boucle);
-      var dms = dernier ? Math.min(now - dernier, 120) : 16; dernier = now; R._fps += (clamp(1000 / Math.max(dms, 1), 1, 120) - R._fps) * 0.05;
+      var dms = dernier ? Math.min(now - dernier, 500) : 16; dernier = now; R._fps += (clamp(1000 / Math.max(dms, 1), 1, 120) - R._fps) * 0.05;
       var hs = R.courant ? R.courant.hParS : 0;
       if (hs > 0) {
         if (R._enRetour) { R._enRetour = false; R._snaps = R._snaps.filter(function (s) { return s.tH <= R.tH; }); R._vmax = R.tH; }
         R._dette = Math.min(R._dette + hs * dms / 1000, 72);
         var t0 = performance.now(), ancien = Math.floor(R.tH / 24);
-        while (R._dette > 1e-4 && performance.now() - t0 < (o.budget_ms || 11)) {
+        var part = Math.max(o.budget_ms || 11, Math.min(44, dms * 0.5));   // à 30 images/s ou moins, la simulation garde sa part du temps
+        while (R._dette > 1e-4 && performance.now() - t0 < part) {
           var d = Math.min(R._dette, 1, R.max_h - R.tH); if (d <= 0) { R.pause(); R._dette = 0; break; }
           R._dette -= d; R.tH += d; for (var i = 0; i < R._tic.length; i++) R._tic[i](d, R.tH);
           var nj = Math.floor(R.tH / 24); if (nj !== ancien) { ancien = nj; prendre(); }

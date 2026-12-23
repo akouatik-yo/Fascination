@@ -231,7 +231,7 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
     function sonder() {
       if (lect.sync) {
         const s = gl.clientWaitSync(lect.sync, 0, 0);
-        if (s === gl.TIMEOUT_EXPIRED) return;
+        if (s === gl.TIMEOUT_EXPIRED) { if (performance.now() - lect.quand > 3000) { gl.deleteSync(lect.sync); lect.sync = null; lect.perimer = false; } return; }   // clôture jamais signalée : on abandonne ce relevé
         gl.deleteSync(lect.sync); lect.sync = null;
         const d = new Float32Array(32 + W * 4), etoiles = lect.quoi; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, lect.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         if (etoiles && !lect.perimer) S.etoiles = S.etoiles.map((e, i) => (d[i * 4 + 3] > 0.5 ? { x: d[i * 4], z: d[i * 4 + 1], a: d[i * 4 + 2] } : e));
@@ -250,7 +250,7 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
       if (lect.quoi) { gl.bindFramebuffer(gl.FRAMEBUFFER, F.lire.f); gl.readPixels(0, 0, 8, 1, gl.RGBA, gl.FLOAT, 0); }
       else { gl.bindFramebuffer(gl.FRAMEBUFFER, Q.lire.f); gl.readPixels(0, ligne, W, 1, gl.RGBA, gl.FLOAT, 128); }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      lect.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      lect.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); lect.quand = performance.now(); gl.flush();
     }
 
     /* lecture complète (essais, sauvegarde) : Float32Array W×Ht×4 */

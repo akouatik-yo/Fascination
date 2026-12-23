@@ -137,7 +137,7 @@
     }
     function bas(ev) {
       const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top; try { cv.setPointerCapture(ev.pointerId); } catch (_) { /* sans importance */ }
-      const v = phase === 'trace' ? viser(x, y) : null, m = { x, y, x0: x, y0: y, t0: performance.now(), cible: v, axes: null, mode: v ? 'attend' : 'camera' };
+      const v = phase === 'trace' ? viser(x, y) : null, m = { x, y, x0: x, y0: y, t0: ev.timeStamp, cible: v, axes: null, mode: v ? 'attend' : 'camera' };
       if (cam.promenade) { cam.figer(); dire('etat'); }
       if (v && v.genre === 'plume') prendre(m, [0, 1]); mains.set(ev.pointerId, m);
     }
@@ -167,8 +167,8 @@
       const m = mains.get(ev.pointerId); if (!m) return; mains.delete(ev.pointerId);
       if (m.mode === 'tire') m.axes.forEach((i, j) => { const w = TAU * e.o[i].f, lim = i === 2 ? K.leverMax : K.amplitudeMax, vm = w * Math.sqrt(Math.max(0, lim * lim - m.pos[j] * m.pos[j])); if (phase === 'trace') e.gestes.push({ t, axe: i, type: 'lacher', x: +m.pos[j].toFixed(4), v: +borne(ev.type === 'pointercancel' ? 0 : m.vit[j], -vm, vm).toFixed(3) }); if (ctx.son && ctx.son.coup) ctx.son.coup('poids', .5); });
       else if (m.mode === 'accorde') dire('etat');
-      else if (m.mode === 'attend' && performance.now() - m.t0 < 320 && m.cible) { const n = performance.now(), i = m.cible.i; if (n - dernierTap.t < 380 && dernierTap.i === i) { bloquer(i); dernierTap.t = 0; } else dernierTap = { t: n, i }; }
-      else if (m.mode === 'camera' && performance.now() - m.t0 < 260 && Math.hypot(m.x - m.x0, m.y - m.y0) < 8) { const n = performance.now(); if (n - dernierTap.t < 380 && dernierTap.i === -2) { cam.recentrer(); dernierTap.t = 0; } else dernierTap = { t: n, i: -2 }; }
+      else if (m.mode === 'attend' && ev.timeStamp - m.t0 < 320 && m.cible) { const n = ev.timeStamp, i = m.cible.i; if (n - dernierTap.t < 380 && dernierTap.i === i) { bloquer(i); dernierTap.t = 0; } else dernierTap = { t: n, i }; }
+      else if (m.mode === 'camera' && ev.timeStamp - m.t0 < 260 && Math.hypot(m.x - m.x0, m.y - m.y0) < 8) { const n = ev.timeStamp; if (n - dernierTap.t < 380 && dernierTap.i === -2) { cam.recentrer(); dernierTap.t = 0; } else dernierTap = { t: n, i: -2 }; }
       dire('etat');
     }
     const NOMS = ['le pendule de gauche', 'le pendule du fond', 'le pendule de la feuille'];

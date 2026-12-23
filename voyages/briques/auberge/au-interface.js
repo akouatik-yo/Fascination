@@ -173,7 +173,7 @@
     G.addEventListener('resize', () => { if (courant) { barre(); tailler(courant); } });
     let prec = 0, fautes = 0;
     function boucle(t) {
-      const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t;
+      const dt = prec ? Math.min(0.5, (t - prec) / 1000) : 0.016; prec = t;
       /* bal suspendu : le temps des pièces s'arrête, les gestes restent */
       const arret = AU.bal && AU.bal.suspendu;
       if (arret) fige = fige || t; else fige = 0;

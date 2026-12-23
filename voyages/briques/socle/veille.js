@@ -7,7 +7,7 @@
                                          la retire au moindre geste ; garder() renvoie true pour empêcher l'effacement (panneau ouvert…).
                                          Retourne { reveiller(), detruire() }. CSS : .cible.repos{opacity:0;pointer-events:none;transition:opacity .8s}
      SOCLE.pause(cbCache, cbVisible)     appelle cbCache() quand l'onglet est caché, cbVisible() au retour ; retourne detruire()
-     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s
+     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s (ou o.max, 2e argument, si le pas le supporte)
      SOCLE.veille.tout({racine, boutonPlein, delai, garder, cbCache, cbVisible})  l'ensemble en un appel. */
 (function (g) {
   'use strict';
@@ -61,9 +61,10 @@
     const f = () => { const c = d.hidden ? cbCache : cbVisible; try { c && c(); } catch (e) { console.error(e); } };
     d.addEventListener('visibilitychange', f); return () => d.removeEventListener('visibilitychange', f);
   };
-  S.boucle = function (fn) {
+  S.boucle = function (fn, o) {
+    const max = (o && o.max) || 0.1;
     let id = 0, prec = 0, actif = false, etaitActif = false;
-    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
+    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(max, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
     const api = {
       demarrer() { if (actif) return; actif = true; prec = 0; id = requestAnimationFrame(pas); },
       arreter() { actif = false; cancelAnimationFrame(id); },

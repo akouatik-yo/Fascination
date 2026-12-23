@@ -14994,8 +14994,8 @@ b){(new g(a)).read(b)},Reader:g,Config:q}},{"./ArrayFileReader":3,"./BlobFileRea
       const g = geste;
       if (g.type === 'pince') { if (doigts.size === 0) geste = null; else { const [a] = [...doigts.values()]; geste = { type: 'pan', p0: a, t0: V.t0, y0: V.y, hist: [] }; } return; }
       geste = null; guide = null; sale = true; pvFige = null;
-      const double = performance.now() - dernierToucher.t < 420 && Math.hypot(p.x - dernierToucher.x, p.y - dernierToucher.y) < 28;
-      dernierToucher = { t: performance.now(), x: p.x, y: p.y };
+      const double = e.timeStamp - dernierToucher.t < 420 && Math.hypot(p.x - dernierToucher.x, p.y - dernierToucher.y) < 28;
+      dernierToucher = { t: e.timeStamp, x: p.x, y: p.y };
       if (g.type === 'pan') {
         if (!g.bouge && g.vide !== undefined) {
           if (double && opt.ajouterIci) { const pc = pisteA(p.y); opt.ajouterIci(Math.max(0, aimanter(tDe(p.x)).t), pc.id, sDe(p.y, pc)); }
@@ -15129,7 +15129,7 @@ b){(new g(a)).read(b)},Reader:g,Config:q}},{"./ArrayFileReader":3,"./BlobFileRea
         seg(c, 'Mesure', [[2, '2/4'], [3, '3/4'], [4, '4/4'], [6, '6/8']], t.mesure, (v) => { t.mesure = v; });
         curseur(c, 'Départ', 0, 4, 0.01, t.decalage, (v) => virg(v.toFixed(2)) + ' s', (v) => { t.decalage = v; });
         const lt = ligne(c, 'Taper', '<button class="cp-btn">Taper le tempo</button>'); const bt = lt.querySelector('button');
-        bt.onpointerdown = () => { const n = performance.now() / 1000; if (taps.length && n - taps[taps.length - 1] > 2) taps.length = 0; taps.push(n); if (taps.length > 8) taps.shift();
+        bt.onpointerdown = (e) => { const n = e.timeStamp / 1000; if (taps.length && n - taps[taps.length - 1] > 2) taps.length = 0; taps.push(n); if (taps.length > 8) taps.shift();
           if (taps.length >= 3) { const bpm = Math.round(60 * (taps.length - 1) / (taps[taps.length - 1] - taps[0])); t.bpm = clamp(bpm, 40, 200); ib.value = t.bpm; ib.dispatchEvent(new Event('input')); } };
         const lm = ligne(c, 'Métronome', '<input type="checkbox">'); const cm = lm.querySelector('input'); cm.checked = metro.on; cm.onchange = () => { metro.on = cm.checked; if (metro.on) audio(); };
         const lf = ligne(c, 'Musique', '<button class="cp-btn">Choisir un fichier…</button>'); const bf = lf.querySelector('button');

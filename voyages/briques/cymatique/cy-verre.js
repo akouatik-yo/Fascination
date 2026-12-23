@@ -69,7 +69,7 @@
     const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     function bas(e) {
       const [x, y] = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (z) { /* */ } noyau.geste({ banc: 'verre' });
-      const q = toucherQuoi(x, y), d = { x, y, q, t: performance.now(), v: 0, angle: 0, x0: x, y0: y, moment: tVue }; doigts.set(e.pointerId, d);
+      const q = toucherQuoi(x, y), d = { x, y, q, t: e.timeStamp, v: 0, angle: 0, x0: x, y0: y, moment: tVue }; doigts.set(e.pointerId, d);
       if (q && q.genre === 'bord') { d.angle = angleDe(q, x, y); if (R.choisi !== q.i) { R.choisi = q.i; if (R.vue !== 'table') viser(); noyau.emettre('reglages', { banc: 'verre' }); } R.auto = false; }
       if (q && q.genre === 'calice') { d.n0 = vs[q.i].niveau; d.garde = true; }
       const libres = Array.from(doigts.values()).filter((o) => !o.q || o.q.genre !== 'bord');
@@ -79,7 +79,7 @@
     // angle du doigt autour du verre, dans le repère de la table
     function angleDe(q, x, y) { const s = Math.max(0.12, Math.sin(cam.tangage)), u = (x - q.e[0]), w = (y - q.e[1]) / s, c = Math.cos(cam.lacet), n = Math.sin(cam.lacet); return Math.atan2(-u * n + w * c, u * c + w * n); }
     function bouge(e) {
-      const d = doigts.get(e.pointerId); if (!d) return; const [x, y] = pos(e), dx = x - d.x, dy = y - d.y, now = performance.now(); d.x = x; d.y = y;
+      const d = doigts.get(e.pointerId); if (!d) return; const [x, y] = pos(e), dx = x - d.x, dy = y - d.y, now = e.timeStamp; d.x = x; d.y = y;
       if (pince && (d === pince.a || d === pince.b)) { const { a, b } = pince; let an = Math.atan2(b.y - a.y, b.x - a.x) - pince.an; an = Math.atan2(Math.sin(an), Math.cos(an)); but.zoom = borne(pince.zoom * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(20, pince.d), 0.7, 4); but.lacet = pince.lacet + an; but.tangage = borne(pince.tangage + ((a.y + b.y) / 2 - pince.y) * 0.005, 0.06, 1.45); viser(); return; }
       if (d.q && d.q.genre === 'bord') {
         const ech = vs[d.q.i].G.bord * M.U / Math.max(8, d.q.rx), dt = Math.max(0.004, (now - d.t) / 1000), s = Math.hypot(dx, dy * Math.min(2.5, 1 / Math.max(0.15, Math.sin(cam.tangage)))) * ech / dt; d.v += (Math.min(s, 2) - d.v) * 0.35; d.angle = angleDe(d.q, x, y); d.t = now; d.moment = tVue;
@@ -91,7 +91,7 @@
     function leve(e) { const d = doigts.get(e.pointerId); doigts.delete(e.pointerId); if (pince && d && (d === pince.a || d === pince.b)) pince = null; }
     cv.addEventListener('pointerdown', bas); cv.addEventListener('pointermove', bouge); cv.addEventListener('pointerup', leve); cv.addEventListener('pointercancel', leve); cv.addEventListener('lostpointercapture', leve);
     cv.addEventListener('wheel', (e) => { e.preventDefault(); but.zoom = borne(but.zoom * Math.exp(-e.deltaY * 0.0012), 0.7, 4); viser(); }, { passive: false });
-    let nouveau = false, tNeuf = 0; const chante = vs.map(() => false);
+    let nouveau = false, tNeuf = 0, cadence = 1; const chante = vs.map(() => false);
 
     function calcul(dt) {
       if (R.auto) { auto.v += (0.17 - auto.v) * (1 - Math.exp(-dt / 0.8)); auto.angle += dt * 0.55; } else auto.v = 0;
@@ -107,7 +107,7 @@
       tNeuf += dt; if (nouveau && tNeuf > 0.25) { nouveau = false; tNeuf = 0; noyau.emettre('resonances', { banc: 'verre' }); }
     }
     function image(t, dt) {
-      if (!actif || !rendu || C.perdu) return; tVue = t; calcul(dt); viser();
+      if (!actif || !rendu || C.perdu) return; tVue = t; cadence = Math.min(3, Math.max(1, (dt || 0) * 60)); calcul(dt); viser();
       const k = premiere ? 1 : 1 - Math.exp(-dt / 0.30); premiere = false;
       cam.lacet += ((ctx.compact ? 0 : but.lacet) - cam.lacet) * k; cam.tangage += ((ctx.compact ? 0.22 : but.tangage) - cam.tangage) * k; cam.dist += (but.dist - cam.dist) * k; for (let i = 0; i < 3; i++) cam.cible[i] += (but.cible[i] - cam.cible[i]) * k; dec = [dec[0] + (decBut[0] - dec[0]) * k, dec[1] + (decBut[1] - dec[1]) * k];
       const L = detoure() ? Object.assign(D.lumiereSalle(ctx.lumiere, LUM[R.lumiere]), { anneau: 3, bandes: 11 }) : LUM[R.lumiere];
@@ -119,7 +119,7 @@
     }
     function dessiner(w, hh, fin) {
       const q = fin ? 2 : ctx.compact ? 0 : ctx.qualite.index;
-      rendu.dessiner({ cam: D.camera(cam, w, hh, dec), w, h: hh, lum, phase: noyau.note.phaseVue, grossi: R.grossi, photons: [12000, 24000, 48000][q], pose: ctx.compact ? 2 : 4, plus: vue() === 'dessus' ? [0, 0, 2][q] : 0, finesse: [0.9, 0.62, 0.2][q], force: !!fin, detoure: detoure(), pas: fin ? 52 : vue() === 'dessus' ? [26, 30, 44][q] : [28, 36, 52][q], etapes: fin ? 9 : vue() === 'dessus' ? [5, 6, 8][q] : [6, 7, 9][q], reflets: [1, 2, 5][q], dispersion: q > 0, teinte, brille: 1 + 2.5 * Math.max(0, Math.sin(cam.tangage) - 0.3), pxU: hh / (2 * Math.tan(cam.fov / 2) * Math.max(1, cam.dist - 1)), expo: force, t: tVue, tout: fin });
+      rendu.dessiner({ cam: D.camera(cam, w, hh, dec), w, h: hh, lum, phase: noyau.note.phaseVue, grossi: R.grossi, photons: Math.round([12000, 24000, 48000][q] * cadence), pose: ctx.compact ? 2 : 4, plus: vue() === 'dessus' ? [0, 0, 2][q] : 0, finesse: [0.9, 0.62, 0.2][q], force: !!fin, detoure: detoure(), pas: fin ? 52 : vue() === 'dessus' ? [26, 30, 44][q] : [28, 36, 52][q], etapes: fin ? 9 : vue() === 'dessus' ? [5, 6, 8][q] : [6, 7, 9][q], reflets: [1, 2, 5][q], dispersion: q > 0, teinte, brille: 1 + 2.5 * Math.max(0, Math.sin(cam.tangage) - 0.3), pxU: hh / (2 * Math.tan(cam.fov / 2) * Math.max(1, cam.dist - 1)), expo: force, t: tVue, tout: fin });
     }
     const opt = (o) => Object.keys(o).map((k) => ({ id: k, nom: o[k].nom }));
     function reglages() {

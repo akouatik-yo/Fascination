@@ -53,7 +53,7 @@
     var p = pos(e), o = G.toucher(p.x, p.y); $('#tiroir').hidden = true;
     if (!o) { if (S.sel) S.choisir(null); return; }
     sc.setPointerCapture && sc.setPointerCapture(e.pointerId);
-    var g = S.geom(o); G.h = { o: o, id: e.pointerId, gx: p.x - o.x, gy: p.y - o.y, t0: performance.now(), x0: p.x, y0: p.y, bouge: false, hist: [], snap: null, px: p.x, py: p.y };
+    var g = S.geom(o); G.h = { o: o, id: e.pointerId, gx: p.x - o.x, gy: p.y - o.y, t0: e.timeStamp, x0: p.x, y0: p.y, bouge: false, hist: [], snap: null, px: p.x, py: p.y };
     e.preventDefault();
   }
   function move(e) {
@@ -67,13 +67,13 @@
     G.secouage(h);
   }
   function up(e) {
-    var h = G.h; if (!h || e.pointerId !== h.id) return; var o = h.o, t = performance.now() - h.t0; G.h = null;
+    var h = G.h; if (!h || e.pointerId !== h.id) return; var o = h.o, t = e.timeStamp - h.t0; G.h = null;
     if (h.bouge) {
       if (LB.gestes.versementFin) LB.gestes.versementFin(h);
       if (T[o.type].outil && LB.gestes.outilPose && LB.gestes.outilPose(h)) { o.tenu = false; h.porte.forEach(function (q) { q.c.sur = o.id; }); S.dirty = true; return; }
       G.poser(o); h.porte.forEach(function (q) { q.c.x = o.x + q.dx; q.c.y = o.y + q.dy; q.c.sur = o.id; q.c.prof = o.prof; }); S.dirty = true;
     } else if (t < 450) {
-      var now = performance.now(), dt = G.dernierTap;
+      var now = e.timeStamp, dt = G.dernierTap;
       if (dt && dt.o === o && now - dt.t < 400) { G.dernierTap = null; G.doubleAppui(o); }
       else { G.dernierTap = { o: o, t: now }; S.choisir(o); LB.son.jouer('tic', .25); }
     }

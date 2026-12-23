@@ -142,11 +142,11 @@
     actif = e.pointerId;
     try { sc.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
     if (!$('panneau').hidden) { $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }
-    const [x, y] = pos(e); m.pointeur('bas', x, y);
+    const [x, y] = pos(e); m.pointeur('bas', x, y, e.timeStamp);
     veiller();
   });
   sc.addEventListener('pointermove', (e) => { if (e.pointerId !== actif) return; const [x, y] = pos(e); m.pointeur('bouge', x, y); });
-  const fin = (type) => (e) => { if (e.pointerId !== actif) return; actif = null; const [x, y] = pos(e); m.pointeur(type, x, y); };
+  const fin = (type) => (e) => { if (e.pointerId !== actif) return; actif = null; const [x, y] = pos(e); m.pointeur(type, x, y, e.timeStamp); };
   sc.addEventListener('pointerup', fin('haut'));
   sc.addEventListener('pointercancel', fin('annule'));
 

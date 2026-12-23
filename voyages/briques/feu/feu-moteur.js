@@ -1018,14 +1018,14 @@
       if (o.pause != null) { cfg.pause = !!o.pause; if (!cfg.pause) { last = 0; planifier(); } }
       if (repli) repli.regler(cfg);
     }
-    function pointeur(type, x, y) {
+    function pointeur(type, x, y, ts) {
       const t = cfg.tool;
       if (repli) { repli.pointeur(type, x, y, cfg); return; }
       if (type === 'bas') {
         if (t === 'buches') {
           if (cfg.scene !== 'foyer') return;
           const e = nearest(x, y, Math.max(16, 0.035 * U));
-          if (e) { drag = { e, ox: e.x - x, oy: e.y - y, sx: x, sy: y, rx: e.x, ry: e.y, t0: performance.now(), moved: false }; selId = E.indexOf(e); }
+          if (e) { drag = { e, ox: e.x - x, oy: e.y - y, sx: x, sy: y, rx: e.x, ry: e.y, t0: ts ?? performance.now(), moved: false }; selId = E.indexOf(e); }
           return;
         }
         if (t === 'souffle') {
@@ -1064,7 +1064,7 @@
       } else if (type === 'haut') {
         if (drag) {
           const e = drag.e;
-          if (E.includes(e) && !drag.moved && performance.now() - drag.t0 < 320) {
+          if (E.includes(e) && !drag.moved && (ts ?? performance.now()) - drag.t0 < 320) {
             // toucher une bûche la retourne : sa face rougeoyante regarde le ciel
             e.ang += 0.36; if (e.ang > 0.48) e.ang -= 0.92;
             e.flip = Math.min(1, 0.35 + e.char * 0.72);

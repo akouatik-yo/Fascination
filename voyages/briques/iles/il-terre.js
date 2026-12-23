@@ -128,7 +128,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
     function calculer(dt) {
       if (!enPause && frac < 1) frac = Math.min(1, frac + dt * R.vitesse);
       if (enPause && !touche) return;
-      if (!pret) { if (!gen) gen = M.avance(1.5); const t0 = performance.now(), b = ctx.qualite.niveau === 'eco' ? 3 : 4.5; do { if (gen.next().done) { gen = null; pret = true; break; } } while (performance.now() - t0 < b); }
+      if (!pret) { if (!gen) gen = M.avance(1.5); const t0 = performance.now(), b = (ctx.qualite.niveau === 'eco' ? 3 : 4.5) * Math.min(6, Math.max(1, (dt || 0) * 60)); do { if (gen.next().done) { gen = null; pret = true; break; } } while (performance.now() - t0 < b); }
       if (pret && frac >= 1) { basculer(); }
     }
     function basculer() { marbrer(false); envoyer(false); pret = false; frac = 0; dtM = M.dt; if (demande) { M.tache(demande[0], demande[1], 0.075, demande[2]); } }

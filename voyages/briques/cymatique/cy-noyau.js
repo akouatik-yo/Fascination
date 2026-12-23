@@ -321,7 +321,7 @@
     const pas = (dt, dessiner = true) => { t += dt; noyau.avancer(dt); CY.son.image(dt); if (!touchee && instance.noteInitiale && !noyau.touche) noyau.regler({ freq: instance.noteInitiale() }); if (dessiner) instance.image(t, dt); };
     const boucle = (ms) => {
       raf = requestAnimationFrame(boucle);
-      const dt = dernier == null ? 1 / 60 : Math.min(0.05, (ms - dernier) / 1000);
+      const dt = dernier == null ? 1 / 60 : Math.min(0.5, (ms - dernier) / 1000);
       dernier = ms; pas(dt);
     };
     const manuel = q.has('manuel');

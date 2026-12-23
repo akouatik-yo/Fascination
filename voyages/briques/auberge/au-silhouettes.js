@@ -89,7 +89,7 @@
       const change = () => { salir(); ctx.emettre('reglages'); };
       const inst = {
         taille(l, h, dpr) { const q = T.tailler(l, h, dpr, ctx.qualite.niveau === 'eco' ? 0.75 : 1); W = q.w; H = q.h; k = q.k; salir(); },
-        image(temps, dt) { if (!actif) return; if (joue) { t += Math.min(0.05, dt) * vitesse; salir(); } if (sale) { composer(); sale = false; } },
+        image(temps, dt) { if (!actif) return; if (joue) { t += Math.min(0.5, dt) * vitesse; salir(); } if (sale) { composer(); sale = false; } },
         regler(cle, v) { if (cle === 'angle') angle = v * Math.PI / 180; if (cle === 'vitesse') vitesse = v; salir(); },
         reglages: () => [{ cle: 'angle', nom: 'Orientation', type: 'curseur', min: -180, max: 180, pas: 5, valeur: Math.round(angle * 180 / Math.PI), unite: '°' }, { cle: 'vitesse', nom: 'Vitesse', type: 'curseur', min: 0.3, max: 1.5, pas: 0.05, valeur: vitesse }],
         prereglages: () => cles.map((id, i) => ({ id, nom: 'Numéro ' + (i + 1), phrase: 'à deviner' })),

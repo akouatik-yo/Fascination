@@ -268,7 +268,7 @@ window.EAU_IMAGES_DATA = {"eau-beton-bassin":"data:image/webp;base64,UklGRsw0AAB
                                          la retire au moindre geste ; garder() renvoie true pour empêcher l'effacement (panneau ouvert…).
                                          Retourne { reveiller(), detruire() }. CSS : .cible.repos{opacity:0;pointer-events:none;transition:opacity .8s}
      SOCLE.pause(cbCache, cbVisible)     appelle cbCache() quand l'onglet est caché, cbVisible() au retour ; retourne detruire()
-     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s
+     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s (ou o.max, 2e argument, si le pas le supporte)
      SOCLE.veille.tout({racine, boutonPlein, delai, garder, cbCache, cbVisible})  l'ensemble en un appel. */
 (function (g) {
   'use strict';
@@ -322,9 +322,10 @@ window.EAU_IMAGES_DATA = {"eau-beton-bassin":"data:image/webp;base64,UklGRsw0AAB
     const f = () => { const c = d.hidden ? cbCache : cbVisible; try { c && c(); } catch (e) { console.error(e); } };
     d.addEventListener('visibilitychange', f); return () => d.removeEventListener('visibilitychange', f);
   };
-  S.boucle = function (fn) {
+  S.boucle = function (fn, o) {
+    const max = (o && o.max) || 0.1;
     let id = 0, prec = 0, actif = false, etaitActif = false;
-    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
+    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(max, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
     const api = {
       demarrer() { if (actif) return; actif = true; prec = 0; id = requestAnimationFrame(pas); },
       arreter() { actif = false; cancelAnimationFrame(id); },
@@ -1199,9 +1200,9 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
  *       Le filtre One Euro (Casiez, Roussel et Vogel, CHI 2012) : un doigt lent ne tremble plus, un geste vif n'est pas retardé.
  *       Même calcul, bit à bit, que `unEuro` de briques/lave et de briques/sable (essai : travailleur-demo.html?essai).
  *
- *   TRAVAILLEUR.coureur(recevoir, { source, repli })  → { demarrer(m), envoyer(m, transferts), regler(m), dansLaPage, detruire() }
+ *   TRAVAILLEUR.coureur(recevoir, { source, repli, delai })  → { demarrer(m), envoyer(m, transferts), regler(m), dansLaPage, detruire() }
  *       Lance `source` (le texte d'un script de worker, voir TRAVAILLEUR.source) dans un worker ; si le worker ne part pas ou se tait
- *       (fichier ouvert hors serveur, bloqueur, erreur au premier message), la simulation tourne dans la page : `repli(recevoir)`
+ *       (fichier ouvert hors serveur, bloqueur, erreur au premier message, ou rien reçu `delai` ms après `demarrer`, 8000 par défaut), la simulation tourne dans la page : `repli(recevoir)`
  *       doit rendre { handle(m), stop() }. Le dernier message `demarrer` est rejoué dans le repli.
  *
  *   TRAVAILLEUR.source({ fabriques: [fonction…], amorce: 'code' })  → texte du script de worker
@@ -1245,7 +1246,9 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
   }
 
   function coureur(recevoir, o) {
-    let worker = null, url = '', page = null, dernier = null, entendu = false;
+    let worker = null, url = '', page = null, dernier = null, entendu = false, veille = 0;
+    const delai = o.delai == null ? 8000 : o.delai;
+    const guetter = () => { clearTimeout(veille); if (worker && !entendu && o.repli) veille = setTimeout(() => { if (entendu || !worker) return; if (g.document && g.document.hidden) guetter(); else versPage(); }, delai); };
     const versPage = () => {
       if (worker) worker.terminate();
       worker = null;
@@ -1262,11 +1265,11 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
     } catch (e) { versPage(); }
     const envoyer = (m, tr) => { if (page) page.handle(m); else if (worker) worker.postMessage(m, tr || []); };
     return {
-      demarrer(m) { dernier = m; envoyer(m); },
+      demarrer(m) { dernier = m; envoyer(m); guetter(); },
       envoyer,
       regler(m) { if (dernier) Object.assign(dernier, m); envoyer({ type: 'set', ...m }); },
       get dansLaPage() { return !!page; },
-      detruire() { if (worker) worker.terminate(); if (page) page.stop(); if (url) URL.revokeObjectURL(url); worker = null; },
+      detruire() { clearTimeout(veille); if (worker) worker.terminate(); if (page) page.stop(); if (url) URL.revokeObjectURL(url); worker = null; },
     };
   }
 
@@ -1670,7 +1673,7 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
     }
     function pas(now) {
       raf = 0; if (!on) return; raf = requestAnimationFrame(pas);
-      const dt = prec ? Math.min(0.1, (now - prec) / 1000) : 0; prec = now; if (!pause) t += dt * (o.vitesse || 1);
+      const dt = prec ? Math.min(0.5, (now - prec) / 1000) : 0; prec = now; if (!pause) t += dt * (o.vitesse || 1);
       const T = total(); if (t >= T) { if (o.boucle === false) { V.arreter(true); return; } t = 0; dernierTitre = -2; }
       const r = ETATS.lireSuite(tab, t, { regles: o.regles, transformer: o.transformer, depuisNoir: o.depuisNoir });
       const tb = tab[r.index]; o.appliquer && o.appliquer(r.etat, { index: r.index, k: r.k, local: r.local, tableau: tb, t, total: T, voile: o.depuisNoir === false ? 0 : (r.index === 0 ? 1 - r.k : 0) });

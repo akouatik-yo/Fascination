@@ -139,8 +139,8 @@ function fermerPanneau() {
 const HN = { scene: null, cv: null, ctx: null, w: 1, h: 1, dpr: 1, t: 0, raf: 0 };
 function hnTaille() { if (!HN.cv) return; HN.w = innerWidth; HN.h = innerHeight; HN.dpr = Math.min(devicePixelRatio || 1, 2) * (QUALITE[R.qualite] < 1 ? .75 : 1); HN.cv.width = Math.round(HN.w * HN.dpr); HN.cv.height = Math.round(HN.h * HN.dpr); if (HN.scene) HN.scene.redim(HN.w, HN.h, HN.dpr); }
 function hnBoucle(now) {
- HN.raf = requestAnimationFrame(hnBoucle); const dt = Math.min(.05, (now - (HN.t || now)) / 1000); HN.t = now; if (!HN.scene) return;
- try { HN.scene.pas(dt); HN.scene.dessiner(HN.ctx); } catch (e) { console.error('[scène]', e); HN.scene = null; toast('Cette scène s’est interrompue.'); }
+ HN.raf = requestAnimationFrame(hnBoucle); const dt = Math.max(0, Math.min(.25, (now - (HN.t || now)) / 1000)), nPas = Math.max(1, Math.ceil(dt / .05 - 1e-3)); HN.t = now; if (!HN.scene) return;
+ try { for (let i = 0; i < nPas; i++) HN.scene.pas(dt / nPas); HN.scene.dessiner(HN.ctx); } catch (e) { console.error('[scène]', e); HN.scene = null; toast('Cette scène s’est interrompue.'); }
  if (HN.scene && mode === 'contempler' && HN.scene.statut) { const s = HN.scene.statut(); if (s) legende(s, 0); }
 }
 function hnOuvrir(s) {
@@ -148,7 +148,7 @@ function hnOuvrir(s) {
  if (!HN.cv) {
   HN.cv = document.createElement('canvas'); HN.cv.id = 'ar-n'; Object.assign(HN.cv.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', touchAction: 'none' });
   $('ar-scene').append(HN.cv); HN.ctx = HN.cv.getContext('2d');
-  const p = t => e => { if (!HN.scene) return; if (t === 'down') HN.cv.setPointerCapture(e.pointerId); HN.scene.pointeur(t, e.pointerId, e.clientX, e.clientY); reveil(); };
+  const p = t => e => { if (!HN.scene) return; if (t === 'down') HN.cv.setPointerCapture(e.pointerId); HN.scene.pointeur(t, e.pointerId, e.clientX, e.clientY, e.timeStamp); reveil(); };
   HN.cv.addEventListener('pointerdown', p('down')); HN.cv.addEventListener('pointermove', p('move')); HN.cv.addEventListener('pointerup', p('up')); HN.cv.addEventListener('pointercancel', p('cancel'));
   HN.cv.addEventListener('wheel', e => { e.preventDefault(); if (HN.scene) HN.scene.roue(e.deltaY); }, { passive: false });
   addEventListener('resize', hnTaille);

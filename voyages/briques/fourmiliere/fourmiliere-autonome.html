@@ -331,7 +331,7 @@ small:not(#_){font-size:12px}
                                          la retire au moindre geste ; garder() renvoie true pour empêcher l'effacement (panneau ouvert…).
                                          Retourne { reveiller(), detruire() }. CSS : .cible.repos{opacity:0;pointer-events:none;transition:opacity .8s}
      SOCLE.pause(cbCache, cbVisible)     appelle cbCache() quand l'onglet est caché, cbVisible() au retour ; retourne detruire()
-     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s
+     SOCLE.boucle(fn)                    boucle d'animation { demarrer(), arreter(), actif } ; fn(dt_secondes, t_ms) ; suspendue onglet caché, dt plafonné à 0,1 s (ou o.max, 2e argument, si le pas le supporte)
      SOCLE.veille.tout({racine, boutonPlein, delai, garder, cbCache, cbVisible})  l'ensemble en un appel. */
 (function (g) {
   'use strict';
@@ -385,9 +385,10 @@ small:not(#_){font-size:12px}
     const f = () => { const c = d.hidden ? cbCache : cbVisible; try { c && c(); } catch (e) { console.error(e); } };
     d.addEventListener('visibilitychange', f); return () => d.removeEventListener('visibilitychange', f);
   };
-  S.boucle = function (fn) {
+  S.boucle = function (fn, o) {
+    const max = (o && o.max) || 0.1;
     let id = 0, prec = 0, actif = false, etaitActif = false;
-    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(0.1, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
+    const pas = (t) => { if (!actif) return; const dt = prec ? Math.min(max, (t - prec) / 1000) : 0.016; prec = t; try { fn(dt, t); } catch (e) { console.error(e); } if (actif) id = requestAnimationFrame(pas); };
     const api = {
       demarrer() { if (actif) return; actif = true; prec = 0; id = requestAnimationFrame(pas); },
       arreter() { actif = false; cancelAnimationFrame(id); },
@@ -6315,7 +6316,8 @@ void main(){
       if (S.vue !== 'duo') return false; const p = clamp(S.reglages.partage, 0.2, 0.8);
       return H >= W ? Math.abs(y - H * p) < 16 : Math.abs(x - W * p) < 16;
     }
-    function pointeur(type, x, y, id, delta) {
+    function pointeur(type, x, y, id, delta, ts) {
+      if (ts == null) ts = performance.now();
       if (!monde) return;
       if (type === 'roue') {
         const v = vueSous(x, y), c = v === 'coupe' ? camC : cam, m = ecranVersMonde(x, y, v);
@@ -6324,7 +6326,7 @@ void main(){
         return;
       }
       if (type === 'bas') {
-        ptr.set(id, { x, y, x0: x, y0: y, t0: performance.now() });
+        ptr.set(id, { x, y, x0: x, y0: y, t0: ts });
         if (ptr.size === 1) {
           if (surSeparation(x, y)) geste = { type: 'separation' };
           else {
@@ -6367,7 +6369,7 @@ void main(){
         return;
       }
       if (type === 'haut' || type === 'annule') {
-        if (p && type === 'haut' && geste && geste.type === 'pan' && geste.bouge < 8 && performance.now() - p.t0 < 450 && ptr.size === 1) toucher(x, y, geste.vue);
+        if (p && type === 'haut' && geste && geste.type === 'pan' && geste.bouge < 8 && ts - p.t0 < 450 && ptr.size === 1) toucher(x, y, geste.vue);
         ptr.delete(id); S.doigt = null;
         if (ptr.size === 0) geste = null;
         else if (ptr.size === 1) { const [q] = [...ptr.values()]; geste = { type: 'pan', vue: vueSous(q.x, q.y), x: q.x, y: q.y, bouge: 99 }; }
@@ -6424,9 +6426,9 @@ void main(){
     function ecouter() {
       const pos = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
       canvas.style.touchAction = 'none';
-      canvas.addEventListener('pointerdown', (e) => { try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } const [x, y] = pos(e); pointeur('bas', x, y, e.pointerId); });
+      canvas.addEventListener('pointerdown', (e) => { try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } const [x, y] = pos(e); pointeur('bas', x, y, e.pointerId, 0, e.timeStamp); });
       canvas.addEventListener('pointermove', (e) => { const [x, y] = pos(e); pointeur('bouge', x, y, e.pointerId); });
-      canvas.addEventListener('pointerup', (e) => { const [x, y] = pos(e); pointeur('haut', x, y, e.pointerId); });
+      canvas.addEventListener('pointerup', (e) => { const [x, y] = pos(e); pointeur('haut', x, y, e.pointerId, 0, e.timeStamp); });
       canvas.addEventListener('pointercancel', (e) => { const [x, y] = pos(e); pointeur('annule', x, y, e.pointerId); });
       canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = pos(e); pointeur('roue', x, y, 0, e.deltaY); }, { passive: false });
     }

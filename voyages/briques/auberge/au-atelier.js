@@ -392,7 +392,7 @@
         taille(l, h, dpr) { const q = T.tailler(l, h, dpr, ctx.qualite.niveau === 'eco' ? 0.75 : 1); W = q.w; H = q.h; k = q.k; cadrer(); },
         image(temps, dt) {
           if (!actif || !R) return;
-          if (F().anime && F().anime(p) && !ctx.reduit && mode !== 'passer') { t += Math.min(0.05, dt); salir(); }
+          if (F().anime && F().anime(p) && !ctx.reduit && mode !== 'passer') { t += Math.min(0.5, dt); salir(); }
           if (sale) { composer(); sale = false; }
         },
         regler(cle, v) { p[cle] = v; if (F().regle) F().regle(p, cle); salir(); },

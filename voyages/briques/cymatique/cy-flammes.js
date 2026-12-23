@@ -588,8 +588,10 @@ void main(){
         const cible = G.Hm * hauteurDe(p, S.debit) * (0.97 + 0.06 * ((i * 0.7548) % 1) + vie);
         hf[i] += (cible - hf[i]) * (1 - Math.exp(-dt / 0.06));
         // le vent du doigt : un ressort amorti
-        vit[i] += (-38 * lean[i] - 6.5 * vit[i]) * dt;
-        lean[i] = borne(lean[i] + vit[i] * dt, -0.9, 0.9);
+        for (let q = 0, nq = Math.max(1, Math.ceil(dt / 0.05)), h = dt / nq; q < nq; q++) {   // image lente : petits pas, sinon le ressort s'emballe
+          vit[i] += (-38 * lean[i] - 6.5 * vit[i]) * h;
+          lean[i] = borne(lean[i] + vit[i] * h, -0.9, 0.9);
+        }
         donnees[i * 4] = x; donnees[i * 4 + 1] = hf[i]; donnees[i * 4 + 2] = lean[i]; donnees[i * 4 + 3] = graine;
       }
       for (let i = G.n; i < MAX_FLAMMES; i++) hf[i] = 0;
@@ -661,7 +663,7 @@ void main(){
     function down(e) {
       const q = xy(e);
       const prise = Math.abs(q.x - (G.x1 + G.r * 0.9)) < Math.max(34, G.r * 2) && Math.abs(q.y - G.yc) < Math.max(36, G.r * 2.2);
-      doigts.set(e.pointerId, { x: q.x, y: q.y, bout: prise, xs: q.x, L0: S.L, bouge: 0, t: performance.now() });
+      doigts.set(e.pointerId, { x: q.x, y: q.y, bout: prise, xs: q.x, L0: S.L, bouge: 0, t: e.timeStamp });
       try { hote.setPointerCapture(e.pointerId); } catch (err) { /* */ }
       if (prise) dire('Glisse pour allonger : ' + metres(S.L), G.x1, G.yc - G.r, 2);
     }
@@ -688,7 +690,7 @@ void main(){
       const d = doigts.get(e.pointerId);
       if (!d) return;
       doigts.delete(e.pointerId);
-      if (e.type === 'pointercancel' || d.bout || d.bouge > 10 || performance.now() - d.t > 500) return;
+      if (e.type === 'pointercancel' || d.bout || d.bouge > 10 || e.timeStamp - d.t > 500) return;
       if (d.x > G.x0 && d.x < G.x1 && d.y < G.yc + G.r * 2 && d.y > G.yc - G.Hm) {
         const s = (d.x - G.x0) / (G.x1 - G.x0), p = lire(eff, s);
         let max = 1e-4; for (let i = 0; i < N; i++) max = Math.max(max, eff[i]);

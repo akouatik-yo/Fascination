@@ -218,7 +218,7 @@
       }
       function image(now) {
         s.raf = requestAnimationFrame(image);
-        const dt = s.prec ? Math.min(0.1, (now - s.prec) / 1000) : 0; s.prec = now;
+        const dt = s.prec ? Math.min(0.5, (now - s.prec) / 1000) : 0; s.prec = now;
         if (!s.suspendu) avancer(dt);
         /* la barre s'efface quand on contemple ; elle revient dès qu'on suspend */
         s.calme = s.suspendu ? 0 : s.calme + dt; boite.classList.toggle('au-calme', s.calme > 9);

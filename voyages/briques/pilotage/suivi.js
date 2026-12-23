@@ -51,7 +51,7 @@
     const SEUIL = 9, LONG = 480, BREF = 450;
     const bas = (e) => {
       try { el.setPointerCapture(e.pointerId); } catch (_) {}
-      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, long: false });
+      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, moved: false, long: false });
       if (ptr.size === 1) {
         fx.reset(); fy.reset(); const id = e.pointerId; clearTimeout(lp);
         lp = setTimeout(() => {
@@ -88,7 +88,7 @@
       if (ptr.size < 2) pinch = null;
       for (const q of ptr.values()) { q.moved = true; q.fx = undefined; }
       fx.reset(); fy.reset();
-      if (e.type === 'pointerup' && !p.moved && !p.long && performance.now() - p.t0 < BREF && r.toucher) r.toucher(p.x, p.y);
+      if (e.type === 'pointerup' && !p.moved && !p.long && e.timeStamp - p.t0 < BREF && r.toucher) r.toucher(p.x, p.y);
       if (!ptr.size && r.fin) r.fin();
     };
     const roue = (e) => { e.preventDefault(); if (r.molette) r.molette(Math.exp(e.deltaY * 0.0012)); };

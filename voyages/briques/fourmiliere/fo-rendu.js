@@ -1199,7 +1199,8 @@ void main(){
       if (S.vue !== 'duo') return false; const p = clamp(S.reglages.partage, 0.2, 0.8);
       return H >= W ? Math.abs(y - H * p) < 16 : Math.abs(x - W * p) < 16;
     }
-    function pointeur(type, x, y, id, delta) {
+    function pointeur(type, x, y, id, delta, ts) {
+      if (ts == null) ts = performance.now();
       if (!monde) return;
       if (type === 'roue') {
         const v = vueSous(x, y), c = v === 'coupe' ? camC : cam, m = ecranVersMonde(x, y, v);
@@ -1208,7 +1209,7 @@ void main(){
         return;
       }
       if (type === 'bas') {
-        ptr.set(id, { x, y, x0: x, y0: y, t0: performance.now() });
+        ptr.set(id, { x, y, x0: x, y0: y, t0: ts });
         if (ptr.size === 1) {
           if (surSeparation(x, y)) geste = { type: 'separation' };
           else {
@@ -1251,7 +1252,7 @@ void main(){
         return;
       }
       if (type === 'haut' || type === 'annule') {
-        if (p && type === 'haut' && geste && geste.type === 'pan' && geste.bouge < 8 && performance.now() - p.t0 < 450 && ptr.size === 1) toucher(x, y, geste.vue);
+        if (p && type === 'haut' && geste && geste.type === 'pan' && geste.bouge < 8 && ts - p.t0 < 450 && ptr.size === 1) toucher(x, y, geste.vue);
         ptr.delete(id); S.doigt = null;
         if (ptr.size === 0) geste = null;
         else if (ptr.size === 1) { const [q] = [...ptr.values()]; geste = { type: 'pan', vue: vueSous(q.x, q.y), x: q.x, y: q.y, bouge: 99 }; }
@@ -1308,9 +1309,9 @@ void main(){
     function ecouter() {
       const pos = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
       canvas.style.touchAction = 'none';
-      canvas.addEventListener('pointerdown', (e) => { try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } const [x, y] = pos(e); pointeur('bas', x, y, e.pointerId); });
+      canvas.addEventListener('pointerdown', (e) => { try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } const [x, y] = pos(e); pointeur('bas', x, y, e.pointerId, 0, e.timeStamp); });
       canvas.addEventListener('pointermove', (e) => { const [x, y] = pos(e); pointeur('bouge', x, y, e.pointerId); });
-      canvas.addEventListener('pointerup', (e) => { const [x, y] = pos(e); pointeur('haut', x, y, e.pointerId); });
+      canvas.addEventListener('pointerup', (e) => { const [x, y] = pos(e); pointeur('haut', x, y, e.pointerId, 0, e.timeStamp); });
       canvas.addEventListener('pointercancel', (e) => { const [x, y] = pos(e); pointeur('annule', x, y, e.pointerId); });
       canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = pos(e); pointeur('roue', x, y, 0, e.deltaY); }, { passive: false });
     }

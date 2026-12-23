@@ -304,7 +304,11 @@
   }
 
   /* ── hors du fil de la page : un worker fabriqué depuis la source ci-dessus, repli dans la page ── */
-  let ouvrier = null, num = 0, noyau = null; const attente = new Map();
+  let ouvrier = null, num = 0, noyau = null, veille = 0, pret = false; const attente = new Map();
+  // worker en panne ou muet : les plaques attendues se calculent dans la page
+  function sansOuvrier() { clearTimeout(veille); if (ouvrier) ouvrier.terminate(); ouvrier = false; const l = [...attente.values()]; attente.clear(); setTimeout(() => { for (const f of l) f.ok(direct(f.o)); }, 0); }
+  // 8 s sans un mot au départ, ou 45 s sans réponse ensuite (une plaque fine est longue à calculer)
+  function guetter() { clearTimeout(veille); if (ouvrier && attente.size) veille = setTimeout(() => { if (typeof document !== 'undefined' && document.hidden) guetter(); else sansOuvrier(); }, pret ? 45000 : 8000); }
   function direct(o) { noyau = noyau || CY_MODES_NOYAU(); return noyau.calculer(o); }
   const memoire = new Map();   // les dernières plaques calculées, pour revenir sans attendre
   function calculer(o) {
@@ -313,13 +317,13 @@
     const p = new Promise((ok) => {
       if (ouvrier === null && typeof Worker !== 'undefined' && typeof Blob !== 'undefined') {
         try {
-          const src = CY_MODES_NOYAU.toString() + ';const N=CY_MODES_NOYAU();onmessage=(e)=>{const r=N.calculer(e.data.o);postMessage({id:e.data.id,r},[r.phi.buffer]);};';
+          const src = CY_MODES_NOYAU.toString() + ';const N=CY_MODES_NOYAU();postMessage({pret:1});onmessage=(e)=>{const r=N.calculer(e.data.o);postMessage({id:e.data.id,r},[r.phi.buffer]);};';
           ouvrier = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-          ouvrier.onmessage = (e) => { const f = attente.get(e.data.id); attente.delete(e.data.id); if (f) f.ok(e.data.r); };
-          ouvrier.onerror = () => { ouvrier = false; for (const f of attente.values()) f.ok(direct(f.o)); attente.clear(); };
+          ouvrier.onmessage = (e) => { pret = true; if (e.data.pret) { guetter(); return; } const f = attente.get(e.data.id); attente.delete(e.data.id); guetter(); if (f) f.ok(e.data.r); };
+          ouvrier.onerror = sansOuvrier;
         } catch (e) { ouvrier = false; }
       }
-      if (ouvrier) { const id = ++num; attente.set(id, { ok, o }); ouvrier.postMessage({ id, o }); } else setTimeout(() => ok(direct(o)), 0);
+      if (ouvrier) { const id = ++num; attente.set(id, { ok, o }); ouvrier.postMessage({ id, o }); if (attente.size === 1) guetter(); } else setTimeout(() => ok(direct(o)), 0);
     });
     memoire.set(cle, p); if (memoire.size > 5) memoire.delete(memoire.keys().next().value);
     return p;

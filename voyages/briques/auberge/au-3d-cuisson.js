@@ -107,7 +107,7 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
     for (let k = 0; k < NC * NC; k++) { const x = (k + al()) / (NC * NC) * tot; let a = 0, b = L * H - 1; while (a < b) { const m = (a + b) >> 1; if (cum[m] < x) a = m + 1; else b = m; } quiI[k] = a; qui[k * 4] = a % L; qui[k * 4 + 1] = Math.floor(a / L); }
     const tQui = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tQui); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, NC, NC, 0, gl.RGBA, gl.FLOAT, qui); near();
     const jLire = jeu(NC, NC, 3, gl.RGBA32F);
-    let jeton = null, sources = [], file = [], etape = 0, prets = null, tour = 0;
+    let jeton = null, sources = [], file = [], etape = 0, prets = null, tour = 0, affichage = 16.7, tours = 0;
 
     /* découpe d'une source en n points ; groupe 0, 1 ou 2 */
     function points(s, n, al2) {
@@ -189,9 +189,9 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
       /* au rythme de la carte graphique : pas de nouveau lot tant que le précédent n'est pas fini ; le lot grandit ou rétrécit pour
          tenir dans `ms` (12 par défaut) */
       auRythme(ms) {
-        ms = ms || 12; const t = performance.now();
-        if (jeton) { const e = gl.clientWaitSync(jeton.s, gl.SYNC_FLUSH_COMMANDS_BIT, 0); if (e === gl.TIMEOUT_EXPIRED) return false; gl.deleteSync(jeton.s); const d = t - jeton.t; M.dose = Math.max(4, Math.min(LOT * 2, M.dose * (d > ms * 1.6 ? 0.6 : d < ms ? 1.5 : 1))); jeton = null; }
-        if (etape > 2) return true; const n = Math.round(M.dose); M.avancer(n); jeton = { s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t }; gl.flush(); return etape > 2;
+        ms = ms || 12; if (!relever(ms, 4, LOT * 2)) return false;
+        if (etape > 2) return true; if (aVide()) return false;
+        const n = Math.round(M.dose); M.avancer(n); poser(false); return etape > 2;
       },
       dose: 4,
       /* relumière rapide : rebonds gardés, sources recalculées avec peu de points (pièces en mouvement) */
@@ -205,7 +205,7 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
       separer() { copier(A, F); retrait = directs(48).map((p) => (p.C = p.C.map((c) => c.map((x) => -x)), p)); },
       get aSeparer() { return !!(retrait && retrait.length); },
       separerTout() { while (retrait && retrait.length) lot(retrait.splice(0, LOT), omD, F); },
-      separerUnPeu(ms) { const t = performance.now(); if (jeton) { if (gl.clientWaitSync(jeton.s, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(jeton.s); const d = t - jeton.t; M.dose = Math.max(2, Math.min(LOT, M.dose * (d > ms * 2 ? 0.6 : d < ms ? 1.5 : 1))); jeton = null; } lot(retrait.splice(0, Math.round(M.dose)), omD, F); jeton = { s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t }; gl.flush(); },
+      separerUnPeu(ms) { if (!relever(ms, 2, LOT) || aVide()) return; lot(retrait.splice(0, Math.round(M.dose)), omD, F); poser(false); },
       mobile: !!F, sources(l) { M.separerTout(); sources = l; },
       /* boîte : image 8 bits L × 9H de la lumière (jeu A, ou F : rebonds seuls) */
       coder(rebonds) {
@@ -222,6 +222,18 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
       toutPret(lumieres) { sources = lumieres; etape = 3; M.faits = M.total = 1; },
       detruire() { if (jeton) gl.deleteSync(jeton.s); for (const j of [A, F, jLire]) if (j) { j.t.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(j.f); } [tP, tN, tQui].forEach((t) => gl.deleteTexture(t)); }
     };
+    /* le temps entre deux appels contient l'affichage lui-même (33 ms à 30 images par seconde) : on le mesure de temps en temps avec une
+       clôture sans calcul, et la dose ne baisse que si le calcul ajoute nettement à ce temps-là. Une clôture muette 2 s est abandonnée. */
+    function poser(vide) { jeton = { s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t: performance.now(), vide }; gl.flush(); }
+    function relever(ms, mini, maxi) {
+      if (!jeton) return true;
+      const e = gl.clientWaitSync(jeton.s, gl.SYNC_FLUSH_COMMANDS_BIT, 0), d = performance.now() - jeton.t;
+      if (e === gl.TIMEOUT_EXPIRED && d < 2000) return false;
+      gl.deleteSync(jeton.s);
+      if (jeton.vide) affichage = d; else { const plus = d - affichage; M.dose = Math.max(mini, Math.min(maxi, M.dose * (plus > Math.max(ms, affichage * 0.5) ? 0.6 : plus < Math.max(ms, affichage * 0.25) ? 1.5 : 1))); }
+      jeton = null; return true;
+    }
+    function aVide() { if (tours++ % 16) return false; poser(true); return true; }
     function copier(a, b) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.f);
       for (let i = 0; i < 4; i++) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.drawBuffers([0, 1, 2, 3].map((k) => (k === i ? gl.COLOR_ATTACHMENT0 + k : gl.NONE))); gl.blitFramebuffer(0, 0, L, H, 0, 0, L, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); }

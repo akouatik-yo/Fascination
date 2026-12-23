@@ -682,7 +682,7 @@ void main(){
     const surBas = (e) => {
       try { hote.setPointerCapture(e.pointerId); } catch (x) { /* */ }
       doigts.set(e.pointerId, local(e));
-      if (doigts.size === 1) geste = { t: performance.now(), depart: local(e), bouge: false }; else if (geste) geste.bouge = true;
+      if (doigts.size === 1) geste = { t: e.timeStamp, depart: local(e), bouge: false }; else if (geste) geste.bouge = true;
     };
     const surBouge = (e) => {
       if (!doigts.has(e.pointerId)) return;
@@ -701,7 +701,7 @@ void main(){
     };
     function lever(e, annule) {
       if (!doigts.delete(e.pointerId)) return;
-      if (!annule && geste && !geste.bouge && !doigts.size && performance.now() - geste.t < 600 && nait >= 1) {
+      if (!annule && geste && !geste.bouge && !doigts.size && e.timeStamp - geste.t < 600 && nait >= 1) {
         const c = sonder(geste.depart[0], geste.depart[1]), v = viser(c.x, c.y);
         ctx.emettre('geste'); changerCellule(v[0], v[1]); depart = null; compter(true); ctx.emettre('action');
         ctx.son.jouer('decision', { force: 0.6 });

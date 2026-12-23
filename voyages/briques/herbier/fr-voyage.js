@@ -8,8 +8,9 @@
      sans que l'image change ; les deux familles de clés se recouvrent quelques secondes ;
    - « scene » : flammes, fougère, romanesco (rendus par l'interface, FR.scenes.*), en fondus enchaînés ;
    - « souffle » : la graine entière respire ; la fin rejoint exactement le début.
-   Les images-clés de chaque octave sont demandées jusqu'à 12 s d'avance (dans un plafond de mémoire) ; si l'appareil traîne,
-   τ ralentit en douceur et les clés à venir s'allègent un peu. Le doigt dévie vraiment la trajectoire : au lâcher, le chemin
+   Chaque octave a deux images-clés : une ÉBAUCHE (dix fois moins de pixels), toujours calculée d'abord et jusqu'à 14 s d'avance, et
+   une clé FINE (dans un plafond de mémoire) qui la recouvre dès qu'elle est prête. La plongée ne dépend que des ébauches : si
+   l'appareil traîne, l'image est plus douce et les clés fines s'allègent, mais τ ne tombe jamais sous ALLURE_MIN. Le doigt dévie vraiment la trajectoire : au lâcher, le chemin
    restant est recalculé depuis l'endroit où il a mené, et rejoint la même destination. */
 (function (g) {
   'use strict';
@@ -27,20 +28,23 @@
     { id: 'metamorphoses', titre: 'Les métamorphoses', sous: 'Julia, puis la vallée du haut', type: 'fractale', debut: 590, fin: 758, matiere: 'psyche' },
     { id: 'retour', titre: 'Le retour', sous: 'vers la graine', type: 'fractale', debut: 758, fin: 900, matiere: 'joyaux' }
   ];
-  const HORIZON = 12, MEMOIRE = 90e6;
+  const HORIZON = 14, MEMOIRE = 90e6, OCTETS_PX = 5.4, ALLURE_MIN = 0.45, DENS_ESQUISSE = 0.5, DETAIL_MIN = 0.4;
 
   function creer(I) {
     const etats = {};
     const etatM = (id) => etats[id] || (etats[id] = FR.couleur.etat(id));
+    let tSaut = 0, tPlan = 0, detailE = 1;
     let segs = [], duree = 900, tau = 0, enPause = false, g_ = 1, energie = 0.5, chapitre = -1, dernierAllure = 0;
     let dev = { x: 0, y: 0 }, seg = null, tDebut = null, scenesActives = new Map(), filamentsPrets = null, filamentsDemandes = -1;
     const allure = { vitesse: 0, houle: 0.5, intensite: 0 };
     const V = {
-      CHAPITRES, allure, avance: 0, eclat: 1, facteur: 1, opacite: 1,
+      CHAPITRES, allure, avance: 0, avanceFine: 0, eclat: 1, facteur: 1, opacite: 1,
+      get g() { return g_; },
       get enPause() { return enPause; },
       demarrer(a) {
         if (tDebut == null) tDebut = I.maintenant();
         tau = ((a || 0) % 900 + 900) % 900; enPause = false; chapitre = -1; construire(); seg = null; dev = { x: 0, y: 0 };
+        g_ = 1; tSaut = I.maintenant();
         V.avancer(0);
       },
       pause(p) { enPause = !!p; },
@@ -57,7 +61,7 @@
         return { enCours: !!enCours, enPause, t: tau, duree, profondeur: I.vue ? Math.log10(I.vue.h) : 0,
           chapitre: c ? { index: Math.max(0, chapitre), id: c.id, titre: c.titre, sous: c.sous, type: c.type, debut: c.debut, fin: c.fin } : null };
       },
-      avancer, planifier, necessaire, perimee, aVenir
+      avancer, planifier, necessaire, perimee, aVenir, cleFinie, specSecours
     };
 
     // ---------- construction du rail ----------
@@ -155,13 +159,15 @@
     function avancer(dt) {
       if (!segs.length) construire();
       if (!segs.length) return;
-      const cible = I.virtuel ? 1 : Math.max(0.05, Math.min(1, (V.avance - 0.6) / 3));
-      g_ += (cible - g_) * Math.min(1, dt * (cible < g_ ? 3 : 0.8));
-      const vitesse = (I.reglages.vitesse || 1) * (0.8 + 0.4 * energie) * g_;
-      if (!I.virtuel && !enPause) {
-        if (V.avance < 1.5) V.facteur = Math.max(0.55, V.facteur - dt * 0.04);
-        else if (V.avance > HORIZON * 0.8) V.facteur = Math.min(1, V.facteur + dt * 0.01);
+      // allure : pleine dès qu'une ébauche est prête d'avance. Sinon on continue sur la couche présente, un peu moins vite ;
+      // seulement si elle devient illisible (un pixel de clé pour dix d'écran), ou si l'on recule vers du vide, on retient davantage.
+      let cible = 1;
+      if (!I.virtuel && I.maintenant() - tSaut > 2500) {       // au départ, l'ébauche de la première image suffit
+        cible = ALLURE_MIN + (1 - ALLURE_MIN) * Math.max(0, Math.min(1, V.avance / 1.5));
+        if (V.avance < 0.5 && (I.nettete < 0.1 || (seg && seg.type === 'plonge' && seg.lb > seg.la))) cible = 0.2;
       }
+      g_ += (cible - g_) * Math.min(1, dt * (cible < g_ ? 2 : 1.2));
+      const vitesse = (I.reglages.vitesse || 1) * (0.8 + 0.4 * energie) * g_;
       const dtau = enPause ? 0 : dt * vitesse;
       tau += dtau;
       if (tau >= duree) tau -= duree;
@@ -289,14 +295,14 @@
       s.creneaux = out.map((c, i) => ({ j: c.j, tA: c.pts[0].t, tB: c.pts[c.pts.length - 1].t, uA: c.pts[0].u, uB: c.pts[c.pts.length - 1].u, i }));
       return s.creneaux;
     }
-    function specCreneau(s, cr) {
-      const W = I.W, H = I.H, d = I.densCle();
+    function specCreneau(s, cr, dens, marge) {
+      const W = I.W, H = I.H, d = dens || I.densCle();
       const vs = [];
       for (let i = 0; i <= 6; i++) vs.push(vuePlonge(s, cr.uA + (cr.uB - cr.uA) * i / 6));
       const ref = vs[3];
-      const hmax = Math.max(...vs.map((v) => v.h)), px = (hmax / Math.min(W, H)) / d;
+      const hmax = Math.max(...vs.map((v) => v.h)), px0 = (hmax / Math.min(W, H)) / d;
       let ex = 0, ey = 0;
-      const ca = Math.cos(-ref.angle), sa = Math.sin(-ref.angle), m = 1 + 2 * 0.15;
+      const ca = Math.cos(-ref.angle), sa = Math.sin(-ref.angle), m = 1 + 2 * (marge || 0.15);
       for (const v of vs) {
         const p = v.h / Math.min(W, H), dx = hp().nombre(v.x - ref.x, s.b), dy = hp().nombre(v.y - ref.y, s.b);
         const cv = Math.cos(v.angle), sv = Math.sin(v.angle);
@@ -305,34 +311,96 @@
           ex = Math.max(ex, Math.abs(ca * X - sa * Y)); ey = Math.max(ey, Math.abs(sa * X + ca * Y));
         }
       }
+      // jamais plus de 4096 px de côté ni de PX_MAX pixels : on desserre la finesse, on ne rogne pas la clé
+      const px = px0 * Math.max(1, 2 * Math.max(ex, ey) / px0 / 4096, Math.sqrt(4 * ex * ey / (px0 * px0) / I.PX_MAX));
       return { id: 'v' + s.index + '.' + s.version + ':' + cr.i, fam: s.fam, x: ref.x, y: ref.y, b: s.b, c: s.c, angle: ref.angle,
-        px, W: Math.min(4096, Math.ceil(2 * ex / px)), H: Math.min(4096, Math.ceil(2 * ey / px)), raison: 'voyage', tauA: cr.tA, tauB: cr.tB, dens: d };
+        px, W: Math.min(4096, Math.ceil(2 * ex / px)), H: Math.min(4096, Math.ceil(2 * ey / px)), raison: 'voyage', tauA: cr.tA, tauB: cr.tB, dens: d * px0 / px };
     }
     const enAvant = (t) => ((t - tau) % duree + duree) % duree;       // délai avant t, sur la boucle
     function dedans(k) { return enAvant(k.tauA) > duree - (k.tauB - k.tauA) - 1.5 || enAvant(k.tauA) < 0.05; }
+    // finesse d'une ébauche : ce que l'appareil sait calculer dans la moitié du temps que dure l'octave
+    function specEsquisse(s, cr) {
+      const c = I.cad, d0 = DENS_ESQUISSE * detailE;
+      let sp = specCreneau(s, cr, d0, 0.06);
+      if (c.debit && c.coutPx && c.cadenceMs) {
+        const parS = c.debit * Math.max(0.35, Math.min(0.6, c.calc / c.cadenceMs)) * 1000, t = sp.W * sp.H * c.coutPx / parS, dispo = 0.5 * Math.max(0.35, cr.tB - cr.tA);
+        if (t > dispo) sp = specCreneau(s, cr, Math.max(0.2, d0 * Math.sqrt(dispo / t)), 0.06);
+      }
+      const f = specDims(s, cr, sp);
+      return Object.assign(sp, { id: sp.id + 'e', esquisse: true, preW: f.W, preH: f.H });
+    }
+    function specDims(s, cr, sp) { const q = I.densCle() / sp.dens; return { W: sp.W * q, H: sp.H * q }; }
     function planifier() {
-      let avance = HORIZON, octets = 0, nAvance = 0, manque = false;
-      const liste = [];
+      const now = I.maintenant(), dt = Math.max(0, Math.min(0.5, (now - tPlan) / 1000)); tPlan = now;
+      let avance = HORIZON, fine = HORIZON, octets = 0, nAvance = 0, manque = false, manqueFine = false;
+      const liste = [], esquisses = new Map();
       for (const s of segs) {
         if (s.type !== 'plonge') continue;
         for (const cr of creneaux(s)) {
-          const a = enAvant(cr.tA), dans = a > duree - (cr.tB - cr.tA) - 0.5;
+          const a = enAvant(cr.tA), dans = a > duree - (cr.tB - cr.tA);
           if (dans || a < HORIZON) liste.push({ s, cr, a: dans ? 0 : a });
         }
       }
       liste.sort((p, q) => p.a - q.a);
-      for (const { s, cr, a } of liste) {
-        const sp = specCreneau(s, cr);
-        sp.prio = a;
-        if (a > 0) { octets += sp.W * sp.H * 13.4; nAvance++; if (octets > MEMOIRE && nAvance > 2) { if (!manque) avance = Math.min(avance, a); break; } }
-        const k = I.demanderCle(sp);
-        k.prio = a; k.tauA = cr.tA; k.tauB = cr.tB;
-        if (k.etat !== 'pret' && !manque) { avance = Math.min(avance, a); manque = true; }
+      // 1. les ébauches, sur tout l'horizon : elles passent devant les clés fines des 3 s qui les précèdent
+      if (!I.virtuel) for (const { s, cr, a } of liste) {
+        const id = 'v' + s.index + '.' + s.version + ':' + cr.i + 'e';
+        let k = I.cle(id);
+        if (!k) k = I.demanderCle(Object.assign(specEsquisse(s, cr), { prio: a - 10 }));
+        // l'octave en cours, presque finie et pas commencée : la suivante passe devant
+        k.prio = a - 10 + (k.etat === 'attente' && dansCreneau(cr) && enAvant(cr.tB) < 0.7 ? 1.5 : 0); k.tauA = cr.tA; k.tauB = cr.tB; esquisses.set(cr, k);
+        const pleine = I.cle(id.slice(0, -1));
+        if (k.etat !== 'pret' && !(pleine && pleine.etat === 'pret') && !manque) { avance = Math.min(avance, a); manque = true; }
       }
+      // 2. les clés fines, dans la mémoire permise ; plus légères si le débit mesuré ne permet pas de les finir à temps
+      const debit = I.cad.fenetres > 3 ? I.cad.capacite * 0.8 : 0;   // pas par seconde
+      let libre = now;
+      for (const { s, cr, a } of liste) {
+        const id = 'v' + s.index + '.' + s.version + ':' + cr.i, e = esquisses.get(cr);
+        let k = I.cle(id);
+        const neuve = !k || k.etat === 'attente';
+        if (neuve && !I.virtuel && debit && e && e.prepa) {
+          const sp = specCreneau(s, cr), besoin = sp.W * sp.H * e.prepa.cout / debit;       // secondes de calcul
+          const reste = (dansCreneau(cr) ? enAvant(cr.tB) : a + (cr.tB - cr.tA) * 0.6) / Math.max(0.3, g_) - (libre - now) / 1000;
+          if (besoin > reste) {
+            const f = V.facteur * Math.sqrt(Math.max(0, reste) / besoin);
+            if (now - tSaut > 2500 && a > 0) V.facteur = Math.max(DETAIL_MIN, Math.max(f, V.facteur - 0.12));
+            if (k) { I.oublier(k); k = null; }
+            if (f < DETAIL_MIN) { manqueFine = true; fine = Math.min(fine, a); continue; }                  // l'ébauche suffira pour cette octave
+          }
+        }
+        if (!k) k = I.demanderCle(Object.assign(specCreneau(s, cr), { prio: a - 7, mere: e ? e.id : null }));
+        k.prio = a - 7; k.tauA = cr.tA; k.tauB = cr.tB;
+        if (a > 0) { octets += k.W * k.H * OCTETS_PX; nAvance++; if (octets > MEMOIRE && nAvance > 2) { if (!manqueFine) fine = Math.min(fine, a); break; } }
+        if (k.etat !== 'pret') {
+          if (debit && k.cout) libre += k.W * k.H * k.cout * (1 - (k.gk ? k.gk.lignes / k.gk.H : 0)) / debit * 1000;
+          if (!manqueFine) { fine = Math.min(fine, a); manqueFine = true; }
+        }
+      }
+      if (I.virtuel) avance = fine;
+      else if (!manqueFine || (fine > 2 && avance > 3)) V.facteur = Math.min(1, V.facteur + dt * 0.05);
+      // les ébauches elles-mêmes prennent du retard : plus légères ; de l'avance alors que les clés
+      // fines n'arrivent pas : plus riches, ce sont elles qu'on voit
+      if (now - tSaut > 2500) detailE = Math.max(0.55, Math.min(fine > 1.5 ? Math.max(1, detailE) : 2.2, detailE + dt * (avance < 2.5 ? -0.12 : avance > 7 ? 0.08 : 0)));
       // pendant une scène, rien à afficher en fractale : tout le temps de calcul va aux clés du retour
-      V.avance = avance;
+      V.avance = avance; V.avanceFine = fine;
     }
-    function necessaire(k) { return k.raison === 'voyage' && dedans(k); }
+    const dansCreneau = (cr) => enAvant(cr.tA) > duree - (cr.tB - cr.tA);
+    // une clé fine finie alors que son octave est déjà entamée : les suivantes seront un peu plus légères
+    function cleFinie(k) {
+      if (I.virtuel || k.esquisse || I.maintenant() - tSaut < 4000) return;
+      if (enAvant(k.tauA) > duree / 2) V.facteur = Math.max(DETAIL_MIN, V.facteur * 0.94);
+    }
+    // dernier filet du moteur : une ébauche très légère de l'octave où l'on sera dans un instant
+    let nSecours = 0;
+    function specSecours() {
+      const s = segA((tau + 0.8) % duree);
+      if (s.type !== 'plonge') return null;
+      const c = creneaux(s), cr = c.find((x) => tau + 0.8 >= x.tA && tau + 0.8 < x.tB) || c[0];
+      const sp = specCreneau(s, cr, 0.28);
+      return Object.assign(sp, { id: sp.id + 'e' + ++nSecours, esquisse: true, prio: -20 });
+    }
+    function necessaire(k) { return k.raison === 'voyage' && !k.esquisse && dedans(k); }
     function aVenir(k) { return dedans(k) || enAvant(k.tauA) < HORIZON + 2; }
     function perimee(k) {
       const sId = k.id && /^v(\d+)\.(\d+):/.exec(k.id), s = sId && segs[+sId[1]];

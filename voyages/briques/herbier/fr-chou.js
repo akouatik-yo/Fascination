@@ -9,7 +9,7 @@
   const PI = Math.PI, TAU = 2 * PI;
 
   const FS = `#version 300 es
-precision highp float; precision highp int;
+precision highp float; precision highp int; precision highp sampler2D;
 uniform vec2 uRes, uB1, uB2; uniform mat2 uInv;
 uniform vec3 uRo, uAv, uDr, uHa, uLum, uCiel;
 uniform float uH, uSinB, uCosB, uK, uCR, uLnMax, uUnite, uLoin;

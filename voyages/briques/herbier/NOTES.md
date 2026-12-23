@@ -39,6 +39,19 @@ s.liberer();                        // alias arreter
 ```
 La scène pose son canevas dans `#fr-scenes` et règle son opacité selon `fondu`. La définition descend (jusqu'à ×0,35) si les images dépassent 30 ms et remonte sous 19 ms.
 
+## Cadence : la plongée ne s'arrête jamais (22/12, soir)
+Défaut corrigé : le calcul perdait 15 % de son budget à chaque image de plus de 25 ms et ne le regagnait que sous 19 ms ; l'affichage seul suffisait à l'écraser au plancher (0,15 M), une clé demandait des minutes, et l'allure, liée aux clés prêtes, tombait à 5 %. Règles désormais :
+- **Affichage et calcul mesurés à part** (`cadencer`, fr-moteur.js) : toutes les 2 s, quelques images sans calcul donnent le temps d'affichage ; le reste est du calcul, d'où un débit (pixels × itérations par ms) et une part de temps. Plancher : de quoi finir une ébauche par seconde. Un affichage lent baisse la définition (jusqu'à ×0,5), jamais le calcul ; si la baisse n'apporte rien, elle est annulée.
+- **Deux clés par octave** (fr-voyage.js) : ébauche d'abord, sur 14 s d'avance, puis clé fine par-dessus, allégée si le débit ne permet pas de la finir à temps. Sur un appareil rapide l'ébauche n'est jamais vue.
+- **Jamais de pixel sans donnée** (fr-reprojection.js, `couches`) : la clé affichée n'est plus oubliée quand son octave est passée ; la couche du fond se prolonge, floue, au-delà de son bord ; en reculant, la clé moins fine prend le relais sans fondu ; sans aucune clé, l'image précédente reste. L'ancienne version peignait alors un aplat presque noir.
+- **Près de la surface** (pixel > 2e-6) : z² + c direct en float32, avec détection de cycle, deux à trois fois plus vite. Au-delà : perturbation, comme avant.
+- **Lumière à l'échelle affichée** : l'effacement du relief loin de la frontière se fait à l'affichage (il était cuit dans chaque clé, d'où un rectangle visible entre deux clés). La nuit loin des filaments ne descend plus sous 20 % (6 % avant).
+- **Écran bridé** (30 images par seconde) : une sonde (deux dessins attendus) distingue l'écran bridé de l'écran lent ; on ne baisse la définition que dans le second cas.
+- **Grandes clés par bandes** (fr-gl.js) : calculées dans une petite surface à part, recopiée quand elle est pleine ; sur une carte graphique à tuiles, une ligne dessinée dans une surface de huit millions de pixels peut la recharger tout entière. Les clés du voyage sont colorées bande par bande et ne gardent pas leur brut (5 octets par pixel au lieu de 13).
+- **Cardioïde et disque de période 2** reconnus sans itérer (l'intérieur noir coûtait le plus cher au début du voyage).
+- **Replis** : travailleur muet ou refusé → orbite dans la page ; barrière muette, refusée ou tampon vide → lecture directe ; surface refusée (mémoire graphique) → clés plus petites ; heure des images figée → montre de la page ; rien d'utilisable pendant 3 s → ébauche calculée d'un coup, par le chemin de la première image ; contexte graphique repris → tout est recréé. Délais : orbite 2,5 s, lecture 0,7 s, rien d'utilisable 3 s. Tous nommés dans Réglages › Diagnostic, avec l'étape en cours, son âge et la plus longue attente de chacune.
+- Contrôlé sous navigateur : affichage ralenti de 30 à 300 ms, chaque cause simulée, tablette 2000×1200 au débit choisi.
+
 ## Limites
 - Planche et livre recalculent Julia et Mandelbrot en double précision : vues refusées sous 1e-11.
 - Romanesco : coût par image élevé (rendu logiciel, 390×844 pleine définition : 0,9 à 1,3 s en plongée) ; fluidité sur tablette non mesurée. Des aplats sombres restent visibles au creux de certains bourgeons.

@@ -91,20 +91,20 @@ void main() {
   if (a.a > 254.5) { o = vec4(.5, .5, .6, 1.); return; }
   vec4 b = floor(texelFetch(uB1, c, 0) * 255. + .5);
   float n = (a.r * 65536. + a.g * 256. + a.b) / 256. + uNBase;
-  float deS = exp2(a.a / 12. - 10.) / uDens;                 // distance estimée en pixels d'écran
+  float deS = exp2(a.a / 11. - 8.) / uDens;                 // distance estimée en pixels d'écran
   float t = uDensite * (sqrt(n + 9.) - 3.);
   // anticrénelage : fréquence des bandes par pixel ≈ dt/dn · dn/dpx, avec dn/dpx ≈ 1,44 / distance
   float f = uDensite / (2. * sqrt(n + 9.)) * 1.44 / max(deS, 1e-3);
   float mag = 1. / (1. + 6. * f * f);
   vec2 v = vec2(cos(6.2831853 * t), sin(6.2831853 * t)) * mag;
-  // modelé : normale z/z' éclairée du haut à gauche, rayures en filigrane ; effacés sous le pixel (bruit)
+  // modelé : normale z/z' éclairée du haut à gauche, rayures en filigrane ; effacés sous le pixel (bruit) ; loin de la frontière,
+  // c'est l'affichage qui les efface, à l'échelle vraie (sinon deux clés superposées n'auraient pas la même lumière : bord visible)
   float an = 6.2831853 * (b.b * 256. + b.a) / 65535. - uAngle;   // normale dans le repère de l'écran
   float sh = (dot(vec2(cos(an), sin(an)), vec2(-.6, .8)) + 1.5) / 2.5;
   float net = smoothstep(.25, 1.5, deS);
-  float loin = 1. - smoothstep(3., 8., log2(deS));             // loin de toute frontière : ni relief ni rayures
-  sh = mix(.6, sh, net * loin * uRelief);                   // 0,6 : la moyenne de l'éclairage, effacer le relief ne change pas la luminosité
-  float st = mix(1., .72 + .56 * (b.g / 255.), uFiligrane * net * loin);
-  float prox = clamp((9. - log2(deS)) / 16., 0., .94);
+  sh = mix(.6, sh, net * uRelief);                   // 0,6 : la moyenne de l'éclairage, effacer le relief ne change pas la luminosité
+  float st = mix(1., .72 + .56 * (b.g / 255.), uFiligrane * net);
+  float prox = clamp((14. - log2(deS)) / 21., 0., .94);
   o = vec4(v * .5 + .5, clamp(sh * st, 0., 1.), prox);
 }`;
 
@@ -132,10 +132,12 @@ vec3 palette(float t) {
 vec3 matiere(vec4 s) {
   vec2 v = s.rg * 2. - 1.;
   float mag = length(v);
-  float lde = 9. - min(s.a, .94) * 16.;                       // log2 distance à la frontière (px d'écran)
+  if (mag < 1e-4) v = vec2(1., 0.);                          // angle indéfini (certaines cartes graphiques rendent alors du noir)
+  float lde = 14. - min(s.a, .94) * 21.;                      // log2 distance à la frontière (px d'écran)
+  s.b = mix(s.b, .6, smoothstep(3., 8., lde));                // loin de toute frontière : ni relief ni rayures
   vec3 lab = palette(atan(v.y, v.x) * .15915494 + uPhase);
   lab.x *= clamp(s.b / .6, .3, 1.6);                          // modelé : relief et filigrane (neutre à 0,6)
-  float E = mix(1., .06 + .94 * exp2(-max(lde - 1.5, 0.) * .5), uNuit);   // la nuit, loin des filaments
+  float E = mix(1., .2 + .8 * exp2(-max(lde - 1.5, 0.) * .5), uNuit);     // la nuit, loin des filaments : sombre, jamais noire
   lab.x *= E; lab.yz *= pow(E, .6);
   float rim = exp(-(lde - .6) * (lde - .6) / 1.8);           // liseré lumineux le long de la frontière
   lab = mix(lab, vec3(min(.97, lab.x + .3), lab.yz * .9), uLueur * rim * .85);
@@ -147,7 +149,8 @@ vec3 matiere(vec4 s) {
   lab.x *= uEclat;
   vec3 c = labVersRgb(lab);
   vec3 fond = labVersRgb(vec3(uFond.x * (.88 + .2 * s.b) * uEclat, uFond.yz));
-  return mix(c, fond, smoothstep(.955, .99, s.a));
+  c = mix(c, fond, smoothstep(.955, .99, s.a));
+  return c.r + c.g + c.b >= 0. ? c : fond;                    // un calcul hors limites ne donne pas un trou
 }`;
 
   // uniformes de la passe à la clé

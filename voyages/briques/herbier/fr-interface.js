@@ -116,7 +116,7 @@
   function majHabit() {
     barreE.textContent = '';
     if (!M) {
-      chapitreE.textContent = 'Le voyage n’est pas disponible sur cet appareil ; les ateliers, oui.';
+      chapitreE.textContent = 'Le voyage n’est pas disponible sur cet appareil ; les ateliers, oui.' + (H.panne ? ' (' + H.panne + ')' : '');
       barreE.append(...barre([{ nom: 'Ateliers', faire: () => ouvrirAtelier(H.stock.lire('atelier', 'fougere')) }, { nom: 'Aide', faire: aide }]));
       return;
     }
@@ -185,7 +185,7 @@
         h('p', { class: 'petit' }, 'Coupés d’origine : la fractale se suffit.'),
         segments(['Sans miroir', '2', '3', '4', '6'], [0, 2, 3, 4, 6].indexOf(r.miroir || 0), (i) => M.regler({ miroir: [0, 2, 3, 4, 6][i] })),
         bascule('Spirale sans fin (effet Drost)', !!r.drost, (v) => M.regler({ drost: v })),
-        bascule('Relevé technique (temps par image, profondeur)', !!r.hud, (v) => M.regler({ hud: v })));
+        bascule('Diagnostic (relevé à lire ou à photographier)', !!r.hud, (v) => M.regler({ hud: v })));
     }
     corps.append(h('h3', null, 'Son'), curseur('Volume', H.son.volume, 0, 1, (v) => H.son.regler(v)));
     if (M) {
@@ -277,9 +277,12 @@
       M = g.FR.creerMoteur(toile, { qualite: 'auto', matiere: 'herbier', voyage: true, surErreur: (m) => toast(m) });
     } catch (e) { console.error(e); M = null; }
   }
-  H.moteur = M;
+  const panne = M && M.erreur;
+  if (panne) M = null;
+  H.moteur = M; H.panne = panne ? String(panne).split('\n')[0].slice(0, 140) : '';
   if (M) {
     M.sur('mode', () => majHabit());
+    M.sur('avis', (e) => toast(e.texte));
     M.sur('chapitre', (e) => { chapitreE.textContent = e.titre + (e.sous ? ' · ' + e.sous : ''); });
     M.sur('stats', () => { const e = M.voyage.etat; fil.style.width = M.mode === 'voyage' && e.duree ? (100 * e.t / e.duree) + '%' : '0'; });
     H.son.brancher(M);

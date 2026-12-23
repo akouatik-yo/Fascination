@@ -80,23 +80,33 @@
   FR.ORBITE_NOYAU = ORBITE_NOYAU;
 
   // ---------- travailleur ----------
-  let travailleur = null, essaye = false, suivant = 1;
-  const attente = new Map(), noyau = ORBITE_NOYAU();
+  // Il n'est employé qu'une fois PROUVÉ vivant (il répond « pret ») : d'ici là, les orbites courtes se calculent dans la page.
+  // Une demande sans réponse au bout de DELAI repasse dans la page ; deux silences, et le travailleur est abandonné.
+  let travailleur = null, essaye = false, pret = false, suivant = 1, silences = 0, repli = '';
+  const DELAI = 2500, attente = new Map(), noyau = ORBITE_NOYAU();
+  function abandonner(raison) {
+    if (travailleur) { try { travailleur.terminate(); } catch (e) { /* rien */ } }
+    travailleur = null; pret = false; repli = raison;
+    for (const [id, p] of attente) { attente.delete(id); clearTimeout(p.fin); p.ok(dansLaPage(p.m)); }
+  }
   function lancer() {
     essaye = true;
     try {
       const src = 'const K = (' + ORBITE_NOYAU.toString() + ')();\n' +
-        'onmessage = (e) => { const t0 = performance.now(); const r = K.calculer(e.data); r.id = e.data.id; r.ms = performance.now() - t0; postMessage(r, [r.Z.buffer]); };';
+        'onmessage = (e) => { const t0 = performance.now(); const r = K.calculer(e.data); r.id = e.data.id; r.ms = performance.now() - t0; postMessage(r, [r.Z.buffer]); };\npostMessage({ pret: true });';
       const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       travailleur = new Worker(url);
-      travailleur.onmessage = (e) => { const p = attente.get(e.data.id); if (p) { attente.delete(e.data.id); p.ok(e.data); } };
-      travailleur.onerror = () => {                // travailleur refusé : tout ce qui attend repasse dans la page
-        travailleur = null;
-        for (const [id, p] of attente) { attente.delete(id); p.ok(dansLaPage(p.m)); }
+      travailleur.onmessage = (e) => {
+        if (e.data.pret) { pret = true; return; }
+        silences = 0; nTravailleur++;
+        const p = attente.get(e.data.id); if (p) { attente.delete(e.data.id); clearTimeout(p.fin); p.ok(e.data); }
       };
-    } catch (e) { travailleur = null; }
+      travailleur.onerror = () => abandonner('travailleur refusé');
+      setTimeout(() => { if (travailleur && !pret) repli = 'travailleur muet'; }, DELAI);   // il pourra encore se réveiller
+    } catch (e) { abandonner('travailleur refusé'); }
   }
-  function dansLaPage(m) { const t0 = performance.now(); const r = noyau.calculer(m); r.ms = performance.now() - t0; return r; }
+  let nTravailleur = 0, nPage = 0;
+  function dansLaPage(m) { nPage++; const t0 = performance.now(); const r = noyau.calculer(m); r.ms = performance.now() - t0; return r; }
 
   FR.orbite = {
     // Promise ; m.cx… peuvent être des chaînes (lues à m.b bits) ou des BigInt.
@@ -106,8 +116,17 @@
         cx: hp.lire(m.cx, b), cy: hp.lire(m.cy, b), cr: m.cr != null ? hp.lire(m.cr, b) : 0n, ci: m.ci != null ? hp.lire(m.ci, b) : 0n };
       if (m.synchrone) return Promise.resolve(dansLaPage(q));
       if (!essaye && typeof Worker !== 'undefined') lancer();
-      if (!travailleur) return new Promise((ok) => setTimeout(() => ok(dansLaPage(q)), 0));
-      return new Promise((ok) => { const id = suivant++; q.id = id; attente.set(id, { ok, m: q }); travailleur.postMessage(q); });
+      if (!travailleur || !pret) return new Promise((ok) => setTimeout(() => ok(dansLaPage(q)), 0));
+      return new Promise((ok) => {
+        const id = suivant++, p = { ok, m: q };
+        q.id = id; attente.set(id, p);
+        p.fin = setTimeout(() => {
+          if (!attente.delete(id)) return;
+          if (++silences >= 2) abandonner('travailleur muet');
+          ok(dansLaPage(q));
+        }, DELAI);
+        try { travailleur.postMessage(q); } catch (e) { abandonner('travailleur refusé'); }
+      });
     },
     // Orbite en double précision (vues peu profondes : carte de c, morphoses de Julia à chaque image)
     double(fam, x0, y0, cr, ci, maxIt, rayon) {
@@ -122,6 +141,8 @@
       const len = Math.min(n, maxIt + 1);
       return { Z: Z.subarray(0, len * 2), len, echappe: n <= maxIt };
     },
-    fermer() { if (travailleur) travailleur.terminate(); travailleur = null; essaye = false; }
+    get releve() { return { travailleur: nTravailleur, page: nPage, etat: travailleur ? (pret ? 'vivant' : 'en attente') : essaye ? 'absent' : 'non lancé' }; },
+    get repli() { return pret ? '' : repli; },     // '' : tout va bien ; sinon la raison (diagnostic)
+    fermer() { if (travailleur) travailleur.terminate(); travailleur = null; essaye = pret = false; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

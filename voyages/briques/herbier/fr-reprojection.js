@@ -30,6 +30,14 @@ vec4 couche(sampler2D t, mat2 A, vec2 B, vec3 F, float D, vec2 f, vec4 acc) {
   if (c.a < .95) c.a = clamp(c.a + D, 0., .94);
   return mix(acc, c, a);
 }
+// la couche du fond remplit tout l'écran : au-delà de son bord elle se prolonge, de plus en plus floue (jamais de noir)
+vec4 fond(sampler2D t, mat2 A, vec2 B, float D, vec2 f) {
+  vec2 uv = A * f + B, u2 = clamp(uv, .004, .996), h = abs(uv - u2);
+  float e = max(h.x, h.y);
+  vec4 c = e > 0. ? textureLod(t, u2, 2. + min(6., log2(1. + e * 60.))) : texture(t, uv);
+  if (c.a < .95) c.a = clamp(c.a + D, 0., .94);
+  return c;
+}
 void main() {
   vec2 f = gl_FragCoord.xy - .5 * uRes;
   if (uMiroir > 1) {                                   // plis en miroir autour du centre (facultatif)
@@ -37,9 +45,9 @@ void main() {
     a = mod(a, w); a = min(a, w - a);
     f = r * vec2(cos(a + uMiroirA), sin(a + uMiroirA));
   }
-  vec4 acc = vec4(.5, .5, .6, 0.);
+  vec4 acc = fond(uK0, uA0, uB0, uD0, f);
 `;
-    for (let i = 0; i < NC; i++) s += `  if (uN > ${i}) acc = couche(uK${i}, uA${i}, uB${i}, uF${i}, uD${i}, f, acc);\n`;
+    for (let i = 1; i < NC; i++) s += `  if (uN > ${i}) acc = couche(uK${i}, uA${i}, uB${i}, uF${i}, uD${i}, f, acc);\n`;
     s += `  o = vec4(matiere(acc), 1.);
 }`;
     return s;
@@ -116,7 +124,7 @@ void main() {
         gl.uniformMatrix2fv(u['uA' + i], false, p.A);
         gl.uniform2f(u['uB' + i], p.B[0], p.B[1]);
         gl.uniform3f(u['uF' + i], c.fondu == null ? 1 : c.fondu, c.cle.W / m, c.cle.H / m);
-        gl.uniform1f(u['uD' + i], (Math.log2(p.echelle) - Math.log2(c.cle.dens || 1)) / 16);
+        gl.uniform1f(u['uD' + i], (Math.log2(p.echelle) - Math.log2(c.cle.dens || 1)) / 21);
       }
       FR.couleur.poserAffichage(gl, u, etatC, o.eclat);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

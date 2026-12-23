@@ -54,9 +54,10 @@
   son.souffle = function () { var c = ac(); if (!c) return; var t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = bruitBuf(c, 0.7); f.type = 'bandpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.5); f.Q.value = 0.8; env(g, t, 0.05, 0.55, 0.16); s.connect(f); f.connect(g); g.connect(son.bus); s.start(t); };
   son.bulle = function () { var c = ac(); if (!c) return; var t = c.currentTime, o = c.createOscillator(), g = c.createGain(), f = 280 + Math.random() * 400; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.2, t + 0.07); env(g, t, 0.005, 0.1, 0.06); o.connect(g); g.connect(son.bus); o.start(t); o.stop(t + 0.2); };
   son.obturateur = function () { var c = ac(); if (!c) return; var t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = bruitBuf(c, 0.12); f.type = 'highpass'; f.frequency.value = 1500; env(g, t, 0.002, 0.08, 0.1); s.connect(f); f.connect(g); g.connect(son.bus); s.start(t); };
-  var nappe = null;
+  var nappe = null, voulue = null;   // l'ambiance demandée par la station, gardée pendant que le son est coupé
+  son.reprendreNappe = function () { if (voulue) son.nappe(true, voulue); };
   son.nappe = function (actif, o) {
-    o = o || {};
+    o = o || {}; voulue = actif ? o : null;
     if (!actif || !son.actif) { if (nappe) { var n = nappe; nappe = null; try { n.g.gain.setTargetAtTime(0.0001, n.c.currentTime, 0.5); setTimeout(function () { n.os.forEach(function (x) { try { x.stop(); } catch (e) { /* déjà arrêté */ } }); }, 2500); } catch (e) { /* rien */ } } return; }
     var c = ac(); if (!c) return;
     if (!nappe) {
@@ -205,7 +206,7 @@
     document.getElementById('b-retour').onclick = function () { son.clic(); CU.fermer(); };
     // la fiche du sujet en cours (identifiant donné par la station) : cu-fiches.js, au format de la brique atlas
     document.getElementById('b-fiche').onclick = function () { son.clic(); CU.atlas.fiche(surFicheFn ? surFicheFn() : null); };
-    var bs = document.getElementById('b-son'); bs.onclick = function () { son.actif = !son.actif; bs.setAttribute('aria-pressed', son.actif ? 'true' : 'false'); bs.classList.toggle('coupe', !son.actif); if (!son.actif) son.nappe(false); else son.clic(); };
+    var bs = document.getElementById('b-son'); bs.onclick = function () { son.actif = !son.actif; bs.setAttribute('aria-pressed', son.actif ? 'true' : 'false'); bs.classList.toggle('coupe', !son.actif); if (!son.actif) { var v = voulue; son.nappe(false); voulue = v; } else { son.clic(); son.reprendreNappe(); } };
     window.addEventListener('resize', function () { if (courant && courant.h && courant.h.redim) courant.h.redim(); });
     // Socle commun : écran gardé allumé, plein écran, retour d'Android.
     if (window.SOCLE) {

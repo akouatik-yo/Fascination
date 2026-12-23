@@ -50,16 +50,20 @@ void main(){
 }`;
   /* mise en boîte : la lumière d'une scène tient dans une image 8 bits de neuf bandes. Trois forces en gris (logarithme), les
      trois composantes de la direction en gris, puis trois teintes en couleur. Le WebP moyenne la couleur sur 2 × 2 points : seule
-     la teinte, qui varie peu, a le droit d'y passer. */
+     la teinte, qui varie peu, a le droit d'y passer.
+     La boîte (L × 9H) dépasse 4096 de haut, limite des appareils : elle n'est donc jamais une texture d'un seul tenant. Sur la
+     carte, les neuf bandes sont rangées en trois colonnes de trois (3L × 3H) ; elle se code trois bandes à la fois (L × 3H).
+     Les octets sont les mêmes, rien n'est réduit ni réencodé. */
   const LOGK = 20., LOGM = 40.;
-  const FS_CODER = TETE + `uniform sampler2D uL0, uL1, uL2, uL3; uniform float uH; out vec4 o; float g(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main(){ ivec2 p = ivec2(gl_FragCoord.xy); int h = int(uH), b = p.y / h, k = b % 3; ivec2 t = ivec2(p.x, p.y - b * h); vec3 c = k == 0 ? texelFetch(uL0, t, 0).rgb : k == 1 ? texelFetch(uL1, t, 0).rgb : texelFetch(uL2, t, 0).rgb; float m = max(c.r, max(c.g, c.b));
-  if (b < 3) o = vec4(vec3(log2(1. + min(m, ${LOGM.toFixed(1)}) * ${LOGK.toFixed(1)}) / log2(1. + ${(LOGM * LOGK).toFixed(1)}) + (g(gl_FragCoord.xy) - .5) / 255.), 1.);
+  const FS_CODER = TETE + `uniform sampler2D uL0, uL1, uL2, uL3; uniform float uH, uDec; out vec4 o; float g(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main(){ ivec2 p = ivec2(gl_FragCoord.xy); int h = int(uH), y = p.y / h, b = int(uDec) + y, k = b % 3; ivec2 t = ivec2(p.x, p.y - y * h); vec3 c = k == 0 ? texelFetch(uL0, t, 0).rgb : k == 1 ? texelFetch(uL1, t, 0).rgb : texelFetch(uL2, t, 0).rgb; float m = max(c.r, max(c.g, c.b));
+  if (b < 3) o = vec4(vec3(log2(1. + min(m, ${LOGM.toFixed(1)}) * ${LOGK.toFixed(1)}) / log2(1. + ${(LOGM * LOGK).toFixed(1)}) + (g(gl_FragCoord.xy + vec2(0., uDec * uH)) - .5) / 255.), 1.);
   else if (b < 6){ vec4 d = texelFetch(uL3, t, 0); vec3 q = d.xyz / max(d.w, 1e-6) * .5 + .5; o = vec4(vec3(k == 0 ? q.x : k == 1 ? q.y : q.z), 1.); }
   else o = vec4(m > 1e-4 ? sqrt(c / m) : vec3(1., .85, .65), 1.); }`;
   const FS_DECODER = TETE + `uniform sampler2D uT; uniform float uH; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
-void main(){ ivec2 p = ivec2(gl_FragCoord.xy); int h = int(uH); vec3 e[3]; for (int k = 0; k < 3; k++){ float m = (exp2(texelFetch(uT, p + ivec2(0, k * h), 0).g * log2(1. + ${(LOGM * LOGK).toFixed(1)})) - 1.) / ${LOGK.toFixed(1)}; vec3 c = texelFetch(uT, p + ivec2(0, (6 + k) * h), 0).rgb; e[k] = c * c * m; }
-  vec3 d = vec3(texelFetch(uT, p + ivec2(0, 3 * h), 0).g, texelFetch(uT, p + ivec2(0, 4 * h), 0).g, texelFetch(uT, p + ivec2(0, 5 * h), 0).g) * 2. - 1.; d /= max(1., length(d));
+ivec2 bande(int b, int l, int h){ return ivec2((b % 3) * l, (b / 3) * h); }
+void main(){ ivec2 p = ivec2(gl_FragCoord.xy); int h = int(uH), L = textureSize(uT, 0).x / 3; vec3 e[3]; for (int k = 0; k < 3; k++){ float m = (exp2(texelFetch(uT, p + bande(k, L, h), 0).g * log2(1. + ${(LOGM * LOGK).toFixed(1)})) - 1.) / ${LOGK.toFixed(1)}; vec3 c = texelFetch(uT, p + bande(6 + k, L, h), 0).rgb; e[k] = c * c * m; }
+  vec3 d = vec3(texelFetch(uT, p + bande(3, L, h), 0).g, texelFetch(uT, p + bande(4, L, h), 0).g, texelFetch(uT, p + bande(5, L, h), 0).g) * 2. - 1.; d /= max(1., length(d));
   float l = dot(e[0] + e[1] + e[2], vec3(.3, .55, .15)); o0 = vec4(e[0], 1.); o1 = vec4(e[1], 1.); o2 = vec4(e[2], 1.); o3 = vec4(d * l, l); }`;
   const FS_LIRE = TETE + `layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, ivec2(gl_FragCoord.xy), 0).xy; ivec2 t = ivec2(q); o0 = texelFetch(uL0, t, 0); o1 = texelFetch(uL1, t, 0); o2 = texelFetch(uL2, t, 0); }`;
@@ -211,13 +215,20 @@ uniform sampler2D uQui, uL0, uL1, uL2; void main(){ vec2 q = texelFetch(uQui, iv
       mobile: !!F, sources(l) { M.separerTout(); sources = l; },
       /* boîte : image 8 bits L × 9H de la lumière (jeu A, ou F : rebonds seuls) */
       coder(rebonds) {
-        const j = rebonds ? F : A, b = C.cible(L, H * 9, { format: 'rgba8', filtre: 'proche' }); C.passe(pCoder, b, { uL0: j.t[0], uL1: j.t[1], uL2: j.t[2], uL3: j.t[3], uH: H }); const d = C.lire(b); C.liberer(b); return d;
+        const j = rebonds ? F : A, b = C.cible(L, H * 3, { format: 'rgba8', filtre: 'proche' }), d = new Uint8Array(L * H * 9 * 4);
+        for (let n = 0; n < 3; n++) { C.passe(pCoder, b, { uL0: j.t[0], uL1: j.t[1], uL2: j.t[2], uL3: j.t[3], uH: H, uDec: n * 3 }); d.set(C.lire(b), n * L * H * 3 * 4); }
+        C.liberer(b); return d;
       },
       /* source : Uint8Array (L × 9H × 4) ou image déjà décodée */
       decoder(source, rebonds) {
         const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-        if (source.BYTES_PER_ELEMENT) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, L, H * 9, 0, gl.RGBA, gl.UNSIGNED_BYTE, source); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
-        gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); near();
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, L * 3, H * 3);
+        for (let n = 0; n < 9; n++) {
+          const x = (n % 3) * L, y = Math.floor(n / 3) * H;
+          if (source.BYTES_PER_ELEMENT) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, L, H, gl.RGBA, gl.UNSIGNED_BYTE, source, n * L * H * 4);
+          else { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, n * H); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, L, H, gl.RGBA, gl.UNSIGNED_BYTE, source); }
+        }
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); near();
         const j = rebonds ? F : A; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); C.passe(pDecoder, { _type: 'cible', f: j.f, w: L, h: H }, { uT: t, uH: H }); gl.deleteTexture(t);
       },
       /* la lumière est déjà là (boîte) : il n'y a rien à calculer */

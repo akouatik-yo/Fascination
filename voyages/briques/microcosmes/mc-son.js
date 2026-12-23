@@ -41,8 +41,10 @@
     o.connect(g).connect(sortie); enveloppe(g, t, 0.01, 0.12, d || 0.14); o.start(t); o.stop(t + (d || 0.14) + 0.05);
   }
   // sons continus : on les allume, on règle leur niveau, on les éteint
+  const voulus = {};   // ce que l'appareil demande, gardé pendant que le son est coupé
   function continu(nom, fabrique) {
-    return (on, niveau) => {
+    const regler = (on, niveau) => {
+      if (on) voulus[nom] = () => regler(true, niveau); else delete voulus[nom];
       if (!ctx) return;
       const e = tenus[nom];
       if (on && !muet) {
@@ -53,6 +55,7 @@
         const a = e; delete tenus[nom]; setTimeout(() => { try { a.arret.forEach((x) => x.stop()); a.g.disconnect(); } catch (er) { /* déjà arrêté */ } }, 900);
       }
     };
+    return regler;
   }
   const pompe = continu('pompe', () => {                // pompe à vide : ronflement grave dont la hauteur monte quand le vide se fait
     const g = ctx.createGain(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), s = src(true), f = ctx.createBiquadFilter();
@@ -74,5 +77,5 @@
     const g = ctx.createGain(), s = src(true), f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2600;
     s.connect(f).connect(g); s.start(); return { g, vol: 0.03, arret: [s] };
   });
-  window.MCSON = { init, clic, cran, lourd, crac, bip, pompe, bourdon, ventilo, balayage, muet(v) { muet = !!v; if (muet) Object.keys(tenus).forEach((k) => { try { tenus[k].g.gain.value = 0; } catch (e) { /* rien */ } }); }, estMuet: () => muet };
+  window.MCSON = { init, clic, cran, lourd, crac, bip, pompe, bourdon, ventilo, balayage, muet(v) { muet = !!v; if (!muet) Object.values(voulus).forEach((f) => f()); if (muet) Object.keys(tenus).forEach((k) => { try { tenus[k].g.gain.value = 0; } catch (e) { /* rien */ } }); }, estMuet: () => muet };
 })();

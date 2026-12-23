@@ -114,3 +114,5 @@ Chaque fichier commence par son contrat détaillé. Les principaux :
 
 - `rf-mouvement.js` : après chaque pas, un solveur écarte les corps (au pire ≈ 10 à 20 % du petit rayon), y compris sur les arêtes, tenus aux agrès ou dans les logis ; sur arête ou tenue, l'écart est à part du chemin (retiré avant le pas suivant). Fusion, mitose et petits portés sont exclus.
 - `rf-interface.js` : en vue d'ensemble d'un village, si la composition du décor montre peu de monde, la vue vise le groupe le plus fourni (dans les bornes du panorama).
+
+La bande sombre aux deux bords (paysage, vue reculée du coin intime) n’était pas la toile : l’ombre de l’alcôve assombrissait le sable sur toute la largeur ; elle s’arrête maintenant avec la falaise.

@@ -116,3 +116,5 @@ Cible : 2 h 20 actif, environ 3 h en laissant tourner. Résultat : actif 2 h 07 
 - Aquarelle : sous rendu logiciel (SwiftShader) elle est lente (la feuille avance à 6 à 8 images par seconde pendant qu'elle se peint, le reste de l'écran à 35) ; sur appareil réel non essayée. La grille suit `qualite` seulement au démarrage. Après un redimensionnement, la feuille est repeinte en accéléré (450 ms de délai).
 - Tablette réelle, retour Android (`SOCLE.retour`) et pause d'onglet non essayés.
 - Boutique : aucune évolution du décor (demande du commanditaire). Ruche n'est que dans le catalogue (`modules.json`, `SCENES.json` › modules, note de `notes.json`) : le registre des essais du comptoir la liste et l'ouvre (vérifié sous Playwright en 390×844, sans erreur, retour par la languette). Un patch de l'éveil de la cloche de la serre (calque de six abeilles) existe hors dépôt.
+
+Bouton du son de la barre : `aria-pressed` dit s’il est allumé (le robot d’essai le coupait et le laissait coupé).

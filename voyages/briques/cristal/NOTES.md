@@ -29,3 +29,5 @@ Treize tableaux, 11 min 16, horloge de la brique `voyage`. La coquille lui prêt
 caché 18 s avant la fin du courant). Passages : givre, lumière, buée, peints sur une toile 2D. Toucher : pause et reprise.
 Ajouté pour lui : `declencher()` (cuve et chaufferette). Essais : `CR.spectacle.vitesse`, `CR.spectacle.voyage.aller(i)`.
 - Pierre, vue « Entrer » (la nef) : réglages dans `NEF` (cr-pierre.js). La pierre est coupée loin devant l'œil et tournée vers la fenêtre ; un cristal est gardé entier ou retiré entier selon sa racine (VS_CRI), la tranche n'est pas dessinée. Lumière propre à cette vue sous `uDedans` (contre-jour suivi dans le cristal, `brume`, `grain` = la lampe) : les autres vues sont identiques au pixel près.
+
+Spectacle en pause : le voile se lève en 0,6 s (il figeait un fondu, écran bleu pâle uni) et revient à la reprise.

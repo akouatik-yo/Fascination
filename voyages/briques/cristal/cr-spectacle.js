@@ -136,7 +136,7 @@
     const B = voile(toile);
     const lancer = CR.noyau.el('button', 'cr-sp-lancer', '<i></i>Un hiver', { type: 'button', 'aria-label': 'Lancer le spectacle Un hiver (11 minutes)' });
     E.ui.appendChild(lancer);
-    let rang = -1, entre = false, inst = null, m = {}, faits = 0, images = 0, tPrec = -1, arrete = false, prete = null, chauffe = 0, avant = 'flocon', fige = 0;
+    let rang = -1, entre = false, inst = null, m = {}, faits = 0, images = 0, tPrec = -1, arrete = false, prete = null, chauffe = 0, avant = 'flocon', fige = 0, leve = 0, hPrec = 0;
     const debuts = []; let total = 0; for (const p of PARTIES) { debuts.push(total); total += p.duree; }
 
     function sortir() { if (entre && inst && PARTIES[rang].quitter) essayer(() => PARTIES[rang].quitter(inst, m)); entre = false; }
@@ -172,7 +172,10 @@
       if (s && p.duree - info.local < PASSE) { k = 1 - (p.duree - info.local) / PASSE; genre = s.voile; }
       if (i === 0 && info.local < PASSE) k *= 0.7;
       if (!entre || images < 3) { fige = 1; k = 1; } else if (fige > 0) { fige -= 0.03; k = Math.max(k, fige); }
-      B.poser(doux(borne(k * 1.08, 0, 1)), genre, info.t, api.ctx.reduit);
+      /* en pause, un voile ne reste jamais à demi fermé (ou tout bleu) : il se lève en 0,6 s sur la scène, et revient de même */
+      const h = performance.now() / 1000, dt = Math.min(0.1, h - hPrec); hPrec = h;
+      leve = borne(leve + (stop && entre && images >= 3 ? dt : -dt) / 0.6, 0, 1);
+      B.poser(doux(borne(k * 1.08, 0, 1)) * (1 - doux(leve)), genre, info.t, api.ctx.reduit);
       let phrase = ''; for (const d of p.dire) if (info.local >= d[0] && info.local < d[0] + 9) phrase = d[1];
       if (phrase) leg.textContent = phrase;
       leg.classList.toggle('cr-visible', !!phrase);
@@ -181,7 +184,7 @@
       ecrin: E, nom: 'Un hiver', boucle: false, get vitesse() { return CR.spectacle.vitesse || 1; },
       tableaux: () => PARTIES.map((p) => ({ id: p.id, titre: '', etat: { p: p.id }, fondu: 0, maintien: p.duree, style: 'velours' })),
       appliquer,
-      surDebut() { avant = api.id(); rang = -1; entre = false; inst = null; m = {}; tPrec = -1; arrete = false; couche.hidden = false; lancer.hidden = true; leg.textContent = ''; document.body.classList.add('cr-spectacle'); E.reveiller(); },
+      surDebut() { avant = api.id(); rang = -1; entre = false; inst = null; m = {}; tPrec = -1; arrete = false; leve = 0; couche.hidden = false; lancer.hidden = true; leg.textContent = ''; document.body.classList.add('cr-spectacle'); E.reveiller(); },
       surFin() {
         if (arrete && inst && inst.pause) essayer(() => inst.pause(false));
         sortir(); if (api.id() === 'flocon' && api.instance()) essayer(() => api.instance().regler('renouveler', !api.ctx.reduit));

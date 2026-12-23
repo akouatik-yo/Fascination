@@ -871,8 +871,9 @@
       { x: 2.3, y: -.2, z: -.6, sx: .95, sy: .9, sz: 1.0, lean: .1, niveau: 3, g: 59, ry: -.4 },
     ];
     const presBloc = (x, z) => { let d = 9; for (const q of BLOCS) d = Math.min(d, Math.hypot((x - q.x) / (q.sx + .2), (z - q.z) / (q.sz + .2))); return d; };
-    // l'alcôve compte comme une roche pour le sable : sa paroi au sol suit une demi-ellipse ouverte vers +z
-    const presAlc = (x, z) => { const dx = x / ALC.W, dz = (z - ALC.z0) / ALC.D; if (dz > -.1) return Math.abs(dx) > .95 ? .9 + Math.max(0, z - ALC.z0) * 2.2 : 9; return Math.max(.6, 2 - Math.hypot(dx, dz)); };
+    // l'alcôve compte comme une roche pour le sable : sa paroi au sol suit une demi-ellipse ouverte vers +z. Derrière elle, l'ombre de
+    // la falaise s'arrête avec la falaise (|x| ≈ 3) : sinon une bande sombre barre tout le sable, visible sur les côtés en paysage.
+    const presAlc = (x, z) => { const dx = x / ALC.W, dz = (z - ALC.z0) / ALC.D; if (dz > -.1) return Math.abs(dx) > .95 ? .9 + Math.max(0, z - ALC.z0) * 2.2 : 9; return Math.max(.6, 2 - Math.hypot(dx, dz)) + Math.max(0, Math.abs(x) - 2.2) * 1.2; };
     const pres = (x, z) => Math.min(presBloc(x, z), presAlc(x, z));
 
     // couleurs

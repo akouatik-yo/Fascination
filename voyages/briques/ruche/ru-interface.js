@@ -168,7 +168,7 @@
     bt('ru-b-j', 'journal', T('boutons.journal', 'Journal'), feuilleJournal); bt('ru-b-c', 'carnet', T('boutons.carnet', 'Carnet'), feuilleCarnet); bt('ru-b-h', 'grue', T('boutons.heritages', 'Héritages'), feuilleHeritages);
     bt('ru-b-s', 'son', T('boutons.son', 'Son'), () => { const v = RU.reglage('son') === false; RU.reglage('son', v); RUSON.activer(v); majBarre(); }); bt('ru-b-r', 'menu', T('boutons.reglages', 'Réglages'), feuilleReglages);
   }
-  function majBarre() { const s = $('#ru-b-s'); if (!s) return; const on = RU.reglage('son') !== false; const cv = s.querySelector('canvas'); const n = ic(on ? 'son' : 'sonoff', 24); cv.replaceWith(n); }
+  function majBarre() { const s = $('#ru-b-s'); if (!s) return; const on = RU.reglage('son') !== false; s.setAttribute('aria-pressed', on); const cv = s.querySelector('canvas'); const n = ic(on ? 'son' : 'sonoff', 24); cv.replaceWith(n); }
 
   /* ───────── ouverture et fin : pliage et dépliage ───────── */
   function planchePliage(cv, i) { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); RUSP.dessiner(c, 'pliage', i, cv.width / 2, cv.height / 2, cv.height * 0.9); }

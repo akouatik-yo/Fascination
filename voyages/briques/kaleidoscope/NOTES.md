@@ -22,3 +22,5 @@ Le détail de chaque méthode est en tête de fichier ; les crédits sont dans `
 
 ## Non vérifié
 Son à l'oreille ; tablette réelle (toucher à plusieurs doigts, vitesse) ; export et partage dans l'application.
+
+Bouton du son : `aria-pressed` dit s’il est allumé (le robot d’essai le coupait et le laissait coupé).

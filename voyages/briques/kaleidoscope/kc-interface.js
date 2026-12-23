@@ -408,7 +408,8 @@
       boutonEspace[id] = b; nav.appendChild(b);
     }
     const outils = el('div', 'kc-outils');
-    const son = bouton('kc-rond', icone(KC.son.muet ? 'muet' : 'son'), () => { son.innerHTML = icone(KC.son.basculer() ? 'muet' : 'son'); }, 'Son ou silence');
+    const son = bouton('kc-rond', icone(KC.son.muet ? 'muet' : 'son'), () => { const m = KC.son.basculer(); son.innerHTML = icone(m ? 'muet' : 'son'); son.setAttribute('aria-pressed', !m); }, 'Son ou silence');
+    son.setAttribute('aria-pressed', !KC.son.muet);   // dit si le son est allumé
     const fond = bouton('kc-rond', icone('jour'), () => { KC.regler({ fond: KC.etat.fond === 'noir' ? 'jour' : 'noir' }); fond.innerHTML = icone(KC.etat.fond === 'noir' ? 'jour' : 'nuit'); }, 'Fond noir ou lumière du jour');
     outils.append(son, fond, bouton('kc-rond', icone('photo'), photographier, 'Photographier'), bouton('kc-rond', icone('aide'), () => ouvrirFeuille('aide', 'Gestes et crédits', aide), 'Aide et crédits'));
     haut.append(nav, outils);

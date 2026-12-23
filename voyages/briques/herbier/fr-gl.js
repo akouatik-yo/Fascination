@@ -21,7 +21,13 @@ uniform sampler2D uOrb, uOrbB;      // A : orbite au point de référence ; B : 
 uniform int uLen, uLenB, uMax, uE, uJulia;
 uniform float uPx, uNBase, uNAdd, uY;   // uY : première ligne de la bande dans la clé
 uniform int uDirect;
+uniform vec4 uBas;                       // Julia pleine : point attirant (xy), log2 du multiplicateur, période (0 : intérieur uni)
 uniform vec2 uZ0;
+uniform int uSaut, uEs;                  // départ avancé : les uSaut premières itérations viennent d'une série de degré 3 (fr-orbite.js)
+uniform vec2 uSa, uSb, uSc, uRy;
+uniform float uT;
+uniform sampler2D uTr;                   // tremplin (fr-orbite.js) : n itérations d'un coup après un retour près de zéro
+uniform int uTrN;
 uniform vec2 uRes, uRot, uOff, uC;       // uC : c au point de référence (float32), pour le test des deux grands bulbes
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
@@ -51,6 +57,18 @@ void main() {
         o1 = vec4(floor((az * .15915494 + .5) * 255.), floor(clamp(st, 0., 1.) * 255.), floor(a16 / 256.), a16 - floor(a16 / 256.) * 256.) / 255.;
         return;
       }
+      if (uBas.w > 0.) {                                       // intérieur coloré : temps de chute vers le point attirant
+        vec2 g = z - uBas.xy; float g2 = dot(g, g);
+        if (g2 < 1e-6) {
+          float it = float(n) - uBas.w * (.5 * log2(max(g2, 1e-30)) + 9.97) / uBas.z + 1.;
+          float lde = max(-9. - .5 * log2(max(dot(D, D), 1e-37)) - log2(uPx) - float(uE), -7.9);
+          float v = clamp((it * .5 - uNBase) * 256., 0., 16777214.), hi = floor(v / 65536.), mi = floor((v - hi * 65536.) / 256.);
+          o0 = vec4(hi, mi, v - hi * 65536. - mi * 256., clamp(floor((min(lde, 1. + lde * .45) + 8.) * 11. + .5), 0., 254.)) / 255.;
+          float az = atan(g.y, g.x), a16 = floor(fract((az - atan(D.y, D.x)) * .15915494 + 1.) * 65535.);
+          o1 = vec4(floor((az * .15915494 + .5) * 255.), 128., floor(a16 / 256.), a16 - floor(a16 / 256.) * 256.) / 255.;
+          return;
+        }
+      }
       vec2 q = z - zs; if (dot(q, q) < 2e-14) break;           // l'orbite tourne en rond : intérieur
       if ((n & (n - 1)) == 0) zs = z;
       vec2 zn = z * inversesqrt(max(mag, 1e-30)); vec2 z2 = cm(zn, zn);
@@ -67,7 +85,14 @@ void main() {
   float S = p2(e), Si = p2(uE - e), Dk = 1.;
   int m = 0, ob = 0, len = uLen;
   float acc = .5, accP = .5;
-  for (int n = 0; n < uMax; n++) {
+  if (uSaut > 0) {
+    vec2 t = vec2(uRot.x * p.x - uRot.y * p.y, uRot.y * p.x + uRot.x * p.y) * uT, t2 = cm(t, t);
+    w = cm(uSa, t) + cm(uSb, t2) + cm(uSc, cm(t2, t)); e = uEs; S = p2(e); Si = p2(uE - e);
+    dw = (uSa + 2. * cm(uSb, t) + 3. * cm(uSc, t2)) * uT; k = uEs; Dk = p2(uE - k);
+    m = uSaut; acc = uRy.x; accP = uRy.y;
+  }
+  int mv = -1, ev = 0, obv = 0, revoir = 64; vec2 wv = vec2(0.);        // point de retour, pour reconnaître une orbite qui tourne en rond (intérieur)
+  for (int n = uSaut; n < uMax; n++) {
     vec2 Z = orb(m, ob);
     vec2 z = Z + w * S;
     float mag = dot(z, z);
@@ -89,9 +114,31 @@ void main() {
     }
     // rebasage : |Z + δ| < |δ|, ou orbite épuisée → on repart du début avec δ = z (comparaison dans l'échelle de δ)
     // (rien ne dépasse 1e18 : un carré au-delà de 2^127 est indéfini sur les cartes graphiques mobiles)
-    vec2 q = clamp(Z * p2(min(-e, 100)) + w, -1e18, 1e18);
-    if (dot(q, q) < dot(w, w)) { w = q; m = 0; ob = 1; len = uLenB; Z = vec2(0.); }
+    vec2 q = Z * p2(min(-e, 120)); if (e < -120) q = clamp(q, -1e18, 1e18) * p2(-e - 120);
+    q = clamp(q + w, -1e18, 1e18);
+    if (dot(q, q) < dot(w, w) || (uTrN > 0 && e < -20 && dot(q, q) < 2500. * dot(w, w))) {      // (avec le tremplin, on revient au début dès que Z ne domine plus : c'est exact, et 100 itérations de moins)
+      // (plus z dépasse l'écart d'un pixel à l'autre, plus le saut doit être prudent : une erreur commune décalerait l'image entière)
+      float prudence = .5 * log2(max(dot(q, q) / max(dot(w, w), 1e-37), 1.));
+      w = q; m = 0; ob = 1; len = uLenB; Z = vec2(0.);
+      if (uTrN > 0 && e < -8) {
+        int e1 = max(2 * e, uE); vec2 h = cm(w, w) * p2(2 * e - e1) + d * p2(uE - e1);      // δ1 = z² + d
+        float lh = .5 * log2(max(dot(h, h), 1e-37)) + float(e1) + prudence;
+        int a = 1, b = uTrN;
+        for (int i = 0; i < 10 && a < b; i++) { int c = (a + b + 1) >> 1; if (texelFetch(uTr, ivec2(c, 0), 0).w >= lh) a = c; else b = c - 1; }
+        if (a > 6) {
+          vec4 P = texelFetch(uTr, ivec2(a, 0), 0), Q = texelFetch(uTr, ivec2(a, 1), 0); int pe = int(P.z), qe = int(Q.z);
+          int k1 = max(e + k, uE); vec2 h1 = 2. * cm(w, dw) * p2(e + k - k1) + vec2(uPx, 0.) * p2(uE - k1);      // sa dérivée
+          int eA = pe + e1, eB = qe + uE; e = max(eA, eB); w = cm(P.xy, h) * p2(eA - e) + cm(Q.xy, d) * p2(eB - e);
+          int kA = pe + k1, kB = qe + uE; k = max(kA, kB); dw = cm(P.xy, h1) * p2(kA - k) + Q.xy * uPx * p2(kB - k);
+          int g = int(floor(log2(max(max(abs(w.x), abs(w.y)), 1e-37)))); w *= p2(-g); e += g;
+          g = int(floor(log2(max(max(abs(dw.x), abs(dw.y)), 1e-37)))); dw *= p2(-g); k += g;
+          S = p2(e); Si = p2(uE - e); Dk = p2(uE - k); m = a; acc = accP = Q.w; n += a - 1; continue;
+        }
+      }
+    }
     else if (m >= len - 1) { w = z; e = 0; S = 1.; Si = p2(uE); m = 0; ob = 1; len = uLenB; Z = vec2(0.); }   // orbite épuisée : on repart à l'échelle 1
+    if (m == mv && ob == obv && e == ev) { vec2 g = w - wv; if (dot(g, g) <= 1e-9 * dot(w, w)) break; }
+    if (n >= revoir) { revoir = n * 2; mv = m; obv = ob; ev = e; wv = w; }
     // rayures (moyenne glissante de sin 4·arg z), dérivée, puis écart
     vec2 zn = z * inversesqrt(max(mag, 1e-30)); vec2 z2 = cm(zn, zn);
     accP = acc; acc = mix(acc, .5 + z2.x * z2.y, .3);
@@ -130,7 +177,7 @@ void main() {
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     if (mip) {
-      const niveaux = 1 + Math.floor(Math.log2(Math.max(w, h)));
+      const niveaux = Math.min(mip === true ? 99 : mip, 1 + Math.floor(Math.log2(Math.max(w, h))));
       gl.texStorage2D(gl.TEXTURE_2D, niveaux, gl.RGBA8, w, h);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -151,6 +198,34 @@ void main() {
     const orbTex = new Map();                 // orbites partagées (une texture par orbite)
     let octets = 0, verifs = 4, refus = 0;
     const bande = (W) => Math.max(32, Math.ceil(2.6e5 / W));
+    // Réserve : les clés du voyage ont toutes la même taille. Leurs textures servent et resservent ; créer (donc effacer) ou détruire
+    // une surface de plusieurs millions de pixels en pleine plongée se voit comme un à-coup.
+    const libres = [], bandesLibres = []; let nReserve = 0;
+    function prendre(W, H) {
+      for (let i = 0; i < libres.length; i++) if (libres[i].W === W && libres[i].H === H) return libres.splice(i, 1)[0];
+      while (libres.length > 2) { const v = libres.shift(); gl.deleteTexture(v.t); octets -= v.W * v.H * 5.33; nReserve--; }      // d'une autre taille : la définition a changé
+      const t = texture(gl, W, H, 4), fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      const bon = verifs-- > 0 ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE : true;
+      if (bon) { gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+      if (!bon) { gl.deleteTexture(t); refus++; verifs = 4; return null; }
+      nReserve++; octets += W * H * 5.33;
+      return { W, H, t };
+    }
+    function prendreBande(W, h) {
+      for (let i = 0; i < bandesLibres.length; i++) if (bandesLibres[i].W === W && bandesLibres[i].h === h) return bandesLibres.splice(i, 1)[0];
+      while (bandesLibres.length > 1) { const b = bandesLibres.shift(); for (const t of [b.t0, b.t1, b.tc]) gl.deleteTexture(t); for (const f of [b.fb, b.fbc]) gl.deleteFramebuffer(f); }
+      const b = { W, h, y: 0, reserve: true, t0: texture(gl, W, h, false), t1: texture(gl, W, h, false), tc: texture(gl, W, h, false) };
+      b.fb = cible(b.t0, b.t1); b.fbc = cible(b.tc);
+      return b;
+    }
+    function cible(...tx) {
+      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      tx.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+      if (tx.length > 1) gl.drawBuffers(tx.map((t, i) => gl.COLOR_ATTACHMENT0 + i));
+      return fb;
+    }
 
     function texOrbite(orb) {
       if (orb.tex) return orb.tex;
@@ -165,6 +240,14 @@ void main() {
       return t;
     }
 
+    function texTremplin(orb) {
+      if (orb.texT) return orb.texT;
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1024, 2, 0, gl.RGBA, gl.FLOAT, orb.tremplin.T);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      return (orb.texT = t);
+    }
+
     // spec : { fam, W, H, px, angle, off: [ox, oy] (écart du centre de la clé au point de référence, en unités du plan),
     //          orb (orbite au point de référence), orbB (Julia : orbite critique de c ; Mandelbrot : la même), maxIt, nBase, nAdd, couleur }
     function cle(spec) {
@@ -175,14 +258,13 @@ void main() {
       // Grande clé : calculée dans une petite bande à part, recopiée quand elle est pleine. Sur les cartes graphiques à tuiles
       // (tablettes, téléphones), dessiner une ligne dans une surface de plusieurs millions de pixels peut la recharger tout entière.
       // directe : la bande est colorée avant d'être recopiée, le brut n'est jamais gardé (cinq octets par pixel au lieu de treize).
-      const grande = spec.couleur !== false && W * H > 6e5, directe = grande && !!spec.directe;
-      k.directe = directe; k.oct = W * H * (spec.couleur === false ? 8 : directe ? 5.33 : 13.33);
-      const cible = (...tx) => {
-        const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-        tx.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
-        if (tx.length > 1) gl.drawBuffers(tx.map((t, i) => gl.COLOR_ATTACHMENT0 + i));
-        return fb;
-      };
+      const grande = spec.couleur !== false && (W * H > 6e5 || !!spec.reserve), directe = grande && !!spec.directe;
+      k.directe = directe; k.oct = spec.reserve ? 0 : W * H * (spec.couleur === false ? 8 : directe ? 5.33 : 13.33);
+      if (spec.reserve) {
+        k.bloc = prendre(W, H);
+        if (!k.bloc) { k.refusee = true; k.libere = true; return k; }
+        k.tc = k.bloc.t; k.bande = prendreBande(W, Math.min(H, bande(W))); k.bande.y = 0;
+      } else {
       if (!directe) { k.t0 = texture(gl, W, H, false); k.t1 = texture(gl, W, H, false); k.fb = cible(k.t0, k.t1); }
       if (spec.couleur !== false) { k.tc = texture(gl, W, H, true); if (!directe) k.fbc = cible(k.tc); }
       if (grande) {
@@ -197,8 +279,10 @@ void main() {
           if (essai) gl.deleteFramebuffer(essai);
         }
       }
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       k.orbB = spec.orbB || spec.orb;
+      if (k.serie === undefined) k.serie = spec.orb.serie || null;
       k.orbTex = texOrbite(spec.orb); spec.orb.refs++;
       k.orbTexB = texOrbite(k.orbB); k.orbB.refs++;
       octets += k.oct;
@@ -236,6 +320,7 @@ void main() {
     }
     function libererBande(k) {
       const b = k.bande; if (!b) return; k.bande = null;
+      if (b.reserve) { bandesLibres.push(b); return; }
       for (const t of [b.t0, b.t1, b.tc]) if (t) gl.deleteTexture(t);
       for (const f of [b.fb, b.fbc]) if (f) gl.deleteFramebuffer(f);
     }
@@ -258,9 +343,16 @@ void main() {
       gl.uniform1i(u.uJulia, k.fam === 'J' ? 1 : 0);
       gl.uniform1f(u.uPx, k.uPx); gl.uniform1f(u.uNBase, k.nBase || 0); gl.uniform1f(u.uNAdd, k.nAdd || 0);
       gl.uniform1f(u.uY, b ? b.y : 0);
+      const se = saut(k) ? k.serie : null;
+      gl.uniform1i(u.uSaut, se ? se.n : 0);
+      const tr = se && k.fam === 'M' && k.orb.tremplin && k.serie === k.orb.serie ? k.orb.tremplin : null;
+      gl.uniform1i(u.uTrN, tr ? tr.n : 0); gl.uniform1i(u.uTr, 2);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tr ? texTremplin(k.orb) : k.orbTex);
+      if (se) { gl.uniform1i(u.uEs, se.e); gl.uniform2fv(u.uSa, se.a); gl.uniform2fv(u.uSb, se.b); gl.uniform2fv(u.uSc, se.c); gl.uniform2f(u.uRy, se.ry, se.ryP); gl.uniform1f(u.uT, k.px / se.R); }
       gl.uniform2f(u.uRes, k.W, k.H); gl.uniform2f(u.uRot, Math.cos(k.angle || 0), Math.sin(k.angle || 0));
       gl.uniform2f(u.uC, k.c0 ? k.c0[0] : 9, k.c0 ? k.c0[1] : 9);
       gl.uniform1i(u.uDirect, FR.gl.direct(k) ? 1 : 0); gl.uniform2f(u.uZ0, k.z0 ? k.z0[0] : 0, k.z0 ? k.z0[1] : 0);
+      const ba = k.bassin; gl.uniform4f(u.uBas, ba ? ba.x : 0, ba ? ba.y : 0, ba ? ba.l : -1, ba ? ba.p : 0);
       gl.uniform2f(u.uOff, (k.off ? k.off[0] : 0) * s, (k.off ? k.off[1] : 0) * s);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.SCISSOR_TEST);
@@ -333,6 +425,7 @@ void main() {
     function liberer(k) {
       if (!k || k.libere) return;
       k.libere = true; libererBande(k);
+      if (k.bloc) { libres.push(k.bloc); k.bloc = null; k.tc = null; }
       for (const t of [k.t0, k.t1, k.tc]) if (t) gl.deleteTexture(t);
       for (const f of [k.fb, k.fbc]) if (f) gl.deleteFramebuffer(f);
       if (!k.fini) { k.orb.refs--; k.orbB.refs--; }
@@ -340,12 +433,15 @@ void main() {
       ramasserOrbites();
     }
     function ramasserOrbites() {
-      for (const [t, o] of orbTex) if (o.refs <= 0 && !o.garder) { gl.deleteTexture(t); orbTex.delete(t); o.tex = null; }
+      for (const [t, o] of orbTex) if (o.refs <= 0 && !o.garder) { gl.deleteTexture(t); orbTex.delete(t); o.tex = null; if (o.texT) { gl.deleteTexture(o.texT); o.texT = null; } }
     }
 
-    return { bande, get refus() { return refus; }, relevesDirects: () => directs, relevesTampon: () => tampons, cle, avancer, colorer, alleger, reprendre, lireBrut, lireBrutPlusTard, liberer, texOrbite, ramasserOrbites, vao,
+    return { bande, saut: (k) => (saut(k) ? k.serie.n : 0), get reserve() { return nReserve; }, viderReserve() { for (const v of libres.splice(0)) { gl.deleteTexture(v.t); octets -= v.W * v.H * 5.33; nReserve--; } }, get refus() { return refus; }, relevesDirects: () => directs, relevesTampon: () => tampons, cle, avancer, colorer, alleger, reprendre, lireBrut, lireBrutPlusTard, liberer, texOrbite, ramasserOrbites, vao,
       get octets() { return octets; }, get repli() { return echecs >= 3 ? 'lecture directe' : ''; }, programmes: { P, C } };
   }
+
+  // la série vaut pour les points à moins de R du point de référence (celui du centre de la clé)
+  function saut(k) { return !!k.serie && !k.off && !FR.gl.direct(k) && k.serie.n < k.maxIt - 4 && 0.5 * Math.hypot(k.W, k.H) * k.px <= k.serie.R * 1.0001; }
 
   function decoder(px, nbPix, nBase) {
     const n = new Float32Array(nbPix), de = new Float32Array(nbPix);
@@ -384,5 +480,5 @@ void main() {
       interieur: inter / f.n.length, vide: vide / f.n.length, nb: f.n.length };
   }
 
-  FR.gl = { direct: (k) => !!k.c0 && k.px > 2e-6 && !k.off, creer, compiler, decoder, stats, gratuits, VS };
+  FR.gl = { saut, direct: (k) => !!k.c0 && k.px > 2e-6 && !k.off, creer, compiler, decoder, stats, gratuits, VS };
 })(typeof window !== 'undefined' ? window : globalThis);

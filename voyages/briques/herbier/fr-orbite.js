@@ -63,17 +63,56 @@
       let x, y, cr, ci;
       if (m.fam === 'J') { x = m.cx; y = m.cy; cr = m.cr; ci = m.ci; } else { x = 0n; y = 0n; cr = m.cx; ci = m.cy; }
       const sh = m.b > 60 ? BigInt(m.b - 60) : 0n, k = m.b > 60 ? 2 ** -60 : 2 ** -m.b;
-      const num = (v) => Number(m.b > 60 ? v >> sh : v) * k;
+      // un point de l'orbite qui repasse tout près de zéro garde ses chiffres : 60 bits après la virgule n'en laisseraient aucun
+      const fin = m.b <= 1000 ? 2 ** -m.b : 0, num = (v) => { const q = Number(m.b > 60 ? v >> sh : v) * k; return fin && q < 1e-6 && q > -1e-6 ? Number(v) * fin : q; };
       let n = 0, echappe = false;
+      // Départ avancé (série de degré 3) : pour tout point à moins de m.R du point de référence, δ_n = a t + b t² + c t³ avec
+      // t = d / m.R, tant que le terme suivant est négligeable. Ces itérations-là, communes à toute la clé, ne se calculent qu'ici.
+      const T = 2 ** -13; let ouvert = m.R > 0, ar = m.fam === 'J' ? m.R : 0, ai = 0, br = 0, bi = 0, c3 = 0, c4 = 0, ry = 0.5, ryP = 0.5, serie = null;
       for (; n <= N; n++) {
         const a = num(x), bb = num(y);
         Z[2 * n] = a; Z[2 * n + 1] = bb;
         if (a * a + bb * bb > R2) { echappe = true; n++; break; }
+        if (ouvert) {
+          const X = 2 * a, Y = 2 * bb, m2 = a * a + bb * bb;
+          const nar = X * ar - Y * ai + (m.fam === 'J' ? 0 : m.R), nai = X * ai + Y * ar;
+          const nbr = X * br - Y * bi + ar * ar - ai * ai, nbi = X * bi + Y * br + 2 * ar * ai;
+          const ncr = X * c3 - Y * c4 + 2 * (ar * br - ai * bi), nci = X * c4 + Y * c3 + 2 * (ar * bi + ai * br);
+          const A = Math.hypot(nar, nai), Bb = Math.hypot(nbr, nbi), Cc = Math.hypot(ncr, nci);
+          if (m2 > 9 || !(A < 0.02) || Cc > T * A || Bb * Bb > T * A * A) ouvert = false;
+          else {
+            ar = nar; ai = nai; br = nbr; bi = nbi; c3 = ncr; c4 = nci;
+            const u = m2 > 1e-300 ? 2 * a * bb / m2 : 0, w = m2 > 1e-300 ? (a * a - bb * bb) / m2 : 0;      // rayures (même moyenne glissante que le nuanceur)
+            ryP = ry; ry = 0.7 * ry + 0.3 * (0.5 + w * u);
+            const e = Math.floor(Math.log2(A)), q = 2 ** -e;
+            serie = n > 2 ? { n: n + 1, e, a: [ar * q, ai * q], b: [br * q, bi * q], c: [c3 * q, c4 * q], R: m.R, ry, ryP } : null;
+          }
+        }
         const nx = ((x * x - y * y) >> B) + cr;
         y = ((x * y) >> (B - 1n)) + ci; x = nx;
       }
       const len = Math.min(n, N + 1);
-      return { Z: len * 2 < Z.length ? Z.slice(0, len * 2) : Z, len, echappe };
+      if (serie && serie.n > len - 2) serie = null;
+      return { Z: len * 2 < Z.length ? Z.slice(0, len * 2) : Z, len, echappe, serie, tremplin: m.R > 0 && m.fam !== 'J' && serie ? tremplin(Z, len, m.R) : null };
+    }
+    // Tremplin : quand un point revient tout près de zéro, il repart au début de l'orbite avec un écart δ1 minuscule ; tant que δ reste
+    // petit devant Z, n itérations se font d'un coup : δ_n = P_n δ1 + Q_n d, valable si |δ1| ≤ r_n. Deux texels par n :
+    // (P, exposant, log2 r_n) et (Q, exposant, rayures). Très au fond, c'est l'essentiel du calcul. (Bilinéaire, d'après Zhuoran, 2021.)
+    function tremplin(Z, len, R) {
+      const N = Math.min(len - 1, 1023), T = new Float32Array(2048 * 4), E = 2 ** -12; let px = 1, py = 0, pe = 0, qx = 0, qy = 0, qe = 0, lr = 1e6, ry = 0.5, n = 1;
+      const poser = (n) => { T[4 * n] = px; T[4 * n + 1] = py; T[4 * n + 2] = pe; T[4 * n + 3] = lr; const o = 4 * (1024 + n); T[o] = qx; T[o + 1] = qy; T[o + 2] = qe; T[o + 3] = ry; };
+      poser(1);
+      for (; n < N; n++) {
+        const a = Z[2 * n], b = Z[2 * n + 1], m2 = a * a + b * b, X = 2 * a, Y = 2 * b;
+        const q = Math.hypot(qx, qy), r = E * 2 * Math.sqrt(m2) - (q > 0 ? 2 ** Math.min(900, Math.log2(q) + qe + Math.log2(R)) : 0);
+        if (m2 > 9 || !(r > 0)) break;
+        lr = Math.min(lr, Math.log2(r) - Math.log2(Math.hypot(px, py)) - pe);
+        let x = X * px - Y * py; py = X * py + Y * px; px = x; let e = Math.floor(Math.log2(Math.hypot(px, py))); px *= 2 ** -e; py *= 2 ** -e; pe += e;
+        x = X * qx - Y * qy + 2 ** -qe; qy = X * qy + Y * qx; qx = x; e = Math.floor(Math.log2(Math.hypot(qx, qy) || 1)); qx *= 2 ** -e; qy *= 2 ** -e; qe += e;
+        ry = 0.7 * ry + 0.3 * (0.5 + (m2 > 1e-300 ? (a * a - b * b) * 2 * a * b / (m2 * m2) : 0));
+        poser(n + 1);
+      }
+      return n > 24 ? { T, n } : null;
     }
     return { calculer };
   }
@@ -112,7 +151,7 @@
     // Promise ; m.cx… peuvent être des chaînes (lues à m.b bits) ou des BigInt.
     calculer(m) {
       const b = m.b || 128;
-      const q = { fam: m.fam || 'M', b, maxIt: m.maxIt || 1000, rayon: m.rayon,
+      const q = { fam: m.fam || 'M', b, maxIt: m.maxIt || 1000, rayon: m.rayon, R: m.R || 0,
         cx: hp.lire(m.cx, b), cy: hp.lire(m.cy, b), cr: m.cr != null ? hp.lire(m.cr, b) : 0n, ci: m.ci != null ? hp.lire(m.ci, b) : 0n };
       if (m.synchrone) return Promise.resolve(dansLaPage(q));
       if (!essaye && typeof Worker !== 'undefined') lancer();

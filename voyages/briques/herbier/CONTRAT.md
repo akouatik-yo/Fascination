@@ -15,7 +15,7 @@ Version 1, 22/12/2026. Ce que l'interface, le son et les ateliers peuvent appele
 | `fr-reprojection.js` | affichage à chaque image depuis les images-clés (agrandissement, rotation, fondus, miroirs) |
 | `fr-pilote.js` | choix des destinations (bord riche, jamais l'intérieur ni le vide), points de Misiurewicz |
 | `chemins/fr-lieux.js`, `chemins/fr-chemins.js` | lieux nommés (galerie) et chemins du voyage calculés d'avance |
-| `fr-voyage.js` | le voyage de 15 min : chapitres, raccords, allure, déviation au doigt |
+| `fr-voyage.js` | le grand voyage : chapitres, raccords, allure, déviation au doigt |
 | `fr-moteur.js` | `FR.creerMoteur` : assemble le tout, gestes d'exploration, statistiques |
 
 - Ordre de chargement dans `index.html` (après les briques communes `../socle/*.js` et `../qualite/qualite.js`, avant les fichiers C) :
@@ -49,7 +49,7 @@ await M.pret;               // résolue à la première image affichée
 ## 3. Le voyage
 
 ```js
-M.voyage.demarrer({ a: 0 })   // a : position en secondes (0 par défaut) ; boucle à la fin (15 min)
+M.voyage.demarrer({ a: 0 })   // a : position en secondes (0 par défaut) ; boucle à la fin (voir etat.duree)
 M.voyage.pause()              // fige l'image (le calcul d'avance continue)
 M.voyage.reprendre()
 M.voyage.basculer()           // pause ⇄ reprise
@@ -179,3 +179,4 @@ Toute évolution de ce contrat est notée ici, datée. L'interface ne lit rien d
 - 22/12 : chapitre « Le romanesco » (type `chou`, scène `FR.scenes.chou`), raccordé par fondu comme flammes et fougère (réalisé au point de contrôle 2).
 - 22/12 : ajout de `FR.LIEUX` / `FR.lieux` (§ 5). Confirmé : `M.voyage.demarrer({ a: t })` reprend le voyage à t après une exploration ; un atelier qui s'ouvre appelle `M.voyage.pause()` et `M.gestes(false)`, l'inverse à sa fermeture (le moteur garde la main sur son canevas, rien d'autre à faire).
 - 22/12 (soir, plongée figée sur l'appareil) : `M.diagnostic()` → relevé `{ msAffichage, msCalcul, ips, debitM, definition, echelle, voyage: { avance, avanceFine, allure, detail }, replis, carte, ecran… }` ; `hud: true` l'affiche. Évènement `avis`. `M.erreur` (WebGL absent, nuanceur refusé) : l'interface passe en mode ateliers et dit pourquoi. À l'ouverture le voyage part à 5 s (option `depart`), quand la graine commence à grossir. Le temps du voyage suit la montre jusqu'à 500 ms par image. La brique `qualite` est employée si présente (définition seule, jugée sur l'affichage seul). `SOCLE.gardeGL` est branché par le moteur.
+- 23/12 (essai réel) : le voyage dure environ 19 min 40 (`M.voyage.etat.duree`, bornes des chapitres dans `CHAPITRES`, calculées au démarrage) ; il part à 0 s, lentement. L'allure ne descend plus « à 45 % au moins » : elle suit l'avance de calcul, sans jamais s'annuler. Le doigt dévie la vue, qui revient à son chemin en quelques secondes (le chemin n'est plus recalculé). `M.vignette`, `M.photo` et `M.calculerCle` se calculent par tranches, sans bloquer la page. `M.julia(c)` : un c éloigné ramène à la vue entière.

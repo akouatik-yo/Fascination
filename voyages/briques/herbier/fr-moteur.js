@@ -2,9 +2,11 @@
    Assemble l'orbite (fr-orbite), le calcul des images-clés (fr-gl), la couleur (fr-couleur), l'affichage (fr-reprojection),
    le pilote et le voyage. Ordonnance le calcul des clés : orbite (travailleur) → pré-passe 1/8 (itérations utiles, lue sans
    attente) → calcul par bandes → coloration → affichage en fondu. L'affichage ne calcule jamais la fractale.
-   Cadence : le temps d'AFFICHAGE se mesure pendant de courtes pauses du calcul ; le temps de CALCUL est ce qui dépasse. Le calcul
-   reçoit une part de temps réglée sur cette différence, jamais moins que ce qu'il faut aux ébauches du voyage. Un affichage
-   lent fait baisser la définition (brique qualite), il ne coupe jamais le calcul. */
+   Cadence : une clôture GL suit chaque envoi (calcul, puis affichage) ; on relève sans attendre l'heure où elle est franchie, d'où le
+   temps vrai de chacun. Le calcul est découpé en bandes de quelques millisecondes d'après ce débit mesuré et le coût connu de chaque
+   ligne ; il passe son tour tant que la carte n'a pas fini la tranche précédente. Rien n'attend jamais la carte graphique.
+   La caméra suit une horloge lissée : une image en retard ne la fait pas bondir. Un affichage lent baisse la définition (brique
+   qualite), jamais le calcul. */
 (function (g) {
   'use strict';
   const FR = (g.FR = g.FR || {});
@@ -45,7 +47,7 @@
     let qual = reglages.qualite === 'auto' ? (tactile ? 'normal' : 'beau') : reglages.qualite;
     let couleurEtat = FR.couleur.etat(reglages.matiere);
     let couleurVoyage = null;                 // le voyage impose sa couleur (mélanges) tant qu'il tourne
-    let W = 2, H = 2, dpr = 1;
+    let W = 2, H = 2, dpr = 1, Wp = 2, Hp = 2;     // Wp × Hp : pixels d'écran à pleine définition (la taille des clés n'en change pas)
     let vue = versInterne(VUE_M);
     let raccord = null;                       // { c0x, c0y, lr, li } pendant un raccord Mandelbrot ⇄ Julia
     let juliaC = { x: '-0.7269', y: '0.1889' };
@@ -59,7 +61,7 @@
     let anim = null;                          // vol en cours (allerA, zoom animé)
     let derniereVue = 0, derniersStats = 0, actifGestes = true, detruit = false;
     let vive = null, opacite = 1;                          // clé « vive » (Julia dont c bouge : recalculée à chaque image)
-    let densVive = 0.6, densVoulue = 0.6, cStable = 0, perdu = false, pertes = 0;
+    let cStable = 0, finesse = 1, grosVu = 1, perdu = false, pertes = 0;
 
     function versInterne(v) {
       const chiffres = (s) => { const m = /\.(\d+)/.exec(String(s)); return m ? m[1].length : 0; };
@@ -104,13 +106,57 @@
     function dimensionner() {
       const r = canvas.getBoundingClientRect(), cw = Math.max(1, r.width || canvas.clientWidth || 390), ch = Math.max(1, r.height || canvas.clientHeight || 844);
       dpr = Math.min(g.devicePixelRatio || 1, QUAL[qual].dpr);
-      const k = Math.min(dpr, Math.sqrt(2.4e6 / (cw * ch))) * echelle();
+      const k0 = Math.min(dpr, Math.sqrt(2.4e6 / (cw * ch))), k = k0 * echelle();
+      const wp = Math.max(2, Math.round(cw * k0)), hp_ = Math.max(2, Math.round(ch * k0));
+      if (wp !== Wp || hp_ !== Hp) { Wp = wp; Hp = hp_; for (const q of cles.slice()) if (q.raison === 'voyage' && q.etat !== 'pret') oublier(q); }
       const nw = Math.max(2, Math.round(cw * k)), nh = Math.max(2, Math.round(ch * k));
       if (nw !== W || nh !== H) { W = canvas.width = nw; H = canvas.height = nh; vue.W = W; vue.H = H; }
     }
     // cadence (ms, et « pas » = pixels × itérations)
     const cad = { aff: 0, calc: 0, parImage: QUAL[qual].budget, debit: 0, sales: 0, mesures: [], repos: 0, pause: 3, prochainePause: 0,
       sT: 0, sW: 0, sMax: 0, n: 0, fenetres: 0, travail: 0, coutEsquisse: 0, coutPx: 0, plancher: 0, cadenceMs: 0, affSeul: 0, gpu: 0, sonde: -1e9, nVive: 0, capacite: 0, avance: 0, urgent: true, calme: false, secours: 0, dernierSecours: 0 };
+    const DISPO = { min: 4, max: 18 };          // ms de calcul par image
+    // clôtures : la fin de chaque envoi, relevée sans attente
+    const jalons = []; let finPrec = 0, veille = 0, jalonsMuets = 0;
+    Object.assign(cad, { jalons: false, gpuAff: 0, gpuCalc: 0, sw: 0, st: 0, retenus: 0, progres: 0 });
+    function jalonner(travail) {
+      if (horlogeVirtuelle || jalonsMuets > 2 || jalons.length > 12) return;
+      const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!f) { jalonsMuets = 9; return; }
+      gl.flush(); jalons.push({ f, travail, t: performance.now() });
+      if (!veille) veille = setTimeout(relever, 3);
+    }
+    function relever() {
+      veille = 0; const now = performance.now();
+      while (jalons.length) {
+        const j = jalons[0], st = gl.clientWaitSync(j.f, 0, 0);
+        if (st === gl.TIMEOUT_EXPIRED) {
+          if (now - j.t > 4000) { jalonsMuets++; for (const q of jalons.splice(0)) gl.deleteSync(q.f); cad.jalons = false; return; }   // clôtures muettes : on revient à la mesure par les images
+          break;
+        }
+        gl.deleteSync(j.f); jalons.shift();
+        if (st === gl.WAIT_FAILED) { jalonsMuets++; continue; }
+        const ms = Math.max(0.2, now - Math.max(j.t, finPrec)); finPrec = now; cad.jalons = true;
+        if (j.travail > 0) mesurerCalcul(j.travail, ms);
+        else if (j.travail < 0) { const q = -j.travail / ms; vives.debit = Math.max(300, vives.debit ? (q < vives.debit ? (vives.debit + q) / 2 : Math.min(vives.debit * 1.3, vives.debit * 0.9 + q * 0.1)) : Math.min(q, 40000)); }      // prompte à baisser, lente à monter
+        else if (j.travail === 0 && ms < 400) cad.gpuAff = cad.gpuAff ? cad.gpuAff + (ms - cad.gpuAff) * 0.1 : ms;
+      }
+      if (jalons.length) veille = setTimeout(relever, 4);
+    }
+    function mesurerCalcul(w, ms) {
+      cad.gpuCalc = cad.gpuCalc ? cad.gpuCalc + (ms - cad.gpuCalc) * 0.15 : ms;
+      cad.sw = cad.sw * 0.9 + w; cad.st = cad.st * 0.9 + ms; cad.debit = cad.sw / cad.st;
+      const T = tranche(); cad.fenetres++;
+      cad.parImage = Math.max(2e5, Math.min(cad.parImage * 1.4, cad.debit * T, 4e8));
+      if (ms > T * 2.2) cad.parImage *= 0.7;                      // cette tranche a débordé : la suivante est plus courte tout de suite
+      cad.capacite = cad.debit * T / Math.max(16.7, dtLisse * 1000) * 1000;
+    }
+    // ms de calcul permises par image : ce qui reste avant le prochain rafraîchissement, une fois l'affichage payé
+    function tranche() {
+      if (dtLisse > 0.07) return Math.min(60, dtLisse * 300);        // images lentes pour une autre raison : le calcul prend moins du tiers du temps
+      if (mode !== 'voyage' && !anim && !doigts.size && maintenant() - (vives.vu || -1e9) > 300) return 32;      // vue immobile en exploration : la netteté d'abord
+      const a = cad.gpuAff || 10; let P = a + 6 < 16.7 && !cad.urgent ? 16.7 : 33.3; while (a + 7 > P) P += 16.7;
+      return Math.max(DISPO.min, Math.min(DISPO.max, P - a - 4));
+    }
     creerJuge();
     dimensionner();
     if (g.ResizeObserver) new ResizeObserver(() => dimensionner()).observe(canvas);
@@ -126,7 +172,7 @@
       if (!k.id) k.id = 'k' + k.num;
       k.cid = cId(k.c);
       k.dens = k.dens || densCle();
-      k.guess = k.maxIt || guessIt(k.px * Math.min(k.W, k.H));
+      k.guess = k.maxIt || (k.indice ? Math.round(k.indice * 0.8 + 260) : guessIt(k.px * Math.min(k.W, k.H)));
       cles.push(k); parId.set(k.id, k);
       return k;
     }
@@ -141,10 +187,10 @@
 
     function lancerOrbites(k, synchrone) {
       k.etat = 'orbite';
-      const b = k.b, len = Math.round(k.guess * 2);
+      const b = k.b, len = Math.round(k.guess * 2), R = 0.5005 * Math.hypot(k.W, k.H) * k.px;
       const reqA = k.fam === 'J'
-        ? { fam: 'J', cx: k.x, cy: k.y, cr: hp().lire(k.c.x, b), ci: hp().lire(k.c.y, b), b, maxIt: len, synchrone }
-        : { fam: 'M', cx: k.x, cy: k.y, b, maxIt: len, synchrone };
+        ? { fam: 'J', cx: k.x, cy: k.y, cr: hp().lire(k.c.x, b), ci: hp().lire(k.c.y, b), b, maxIt: len, synchrone, R }
+        : { fam: 'M', cx: k.x, cy: k.y, b, maxIt: len, synchrone, R };
       const ps = [FR.orbite.calculer(reqA)];
       if (k.fam === 'J') ps.push(FR.orbite.calculer({ fam: 'M', cx: hp().lire(k.c.x, b), cy: hp().lire(k.c.y, b), b, maxIt: len, synchrone }));
       const t0 = maintenant();
@@ -156,11 +202,13 @@
     const c0De = (k) => (k.fam === 'M' ? [hp().nombre(k.x, k.b), hp().nombre(k.y, k.b)] : [Number(k.c.x), Number(k.c.y)]);
     const z0De = (k) => (k.fam === 'J' ? [hp().nombre(k.x, k.b), hp().nombre(k.y, k.b)] : null);
     function prepasse(k, synchrone) {
-      const cote = synchrone || !cad.capacite || cad.capacite > 1e9 ? 220 : 120;      // relevé plus petit sur un appareil lent (il coûte cher en profondeur)
+      const cote = synchrone || !cad.capacite || cad.capacite > 1e9 ? 220 : 104;      // relevé plus petit sur un appareil lent (il coûte cher en profondeur)
       const q = Math.min(1 / 8, cote / Math.sqrt((k.preW || k.W) * (k.preH || k.H)));
       const w = Math.max(12, Math.round((k.preW || k.W) * q)), h = Math.max(12, Math.round((k.preH || k.H) * q));
+      k.preLignes = h;
       k.pre = K.cle({ fam: k.fam, c0: c0De(k), z0: z0De(k), W: w, H: h, px: k.px * k.W / w, angle: k.angle, orb: k.orb, orbB: k.orbB,
         maxIt: Math.min(k.orb.len > 2 ? Math.max(k.orb.len, k.guess) : k.guess * 2, k.guess * 2), nBase: 0, nAdd: k.fam === 'J' ? 1 : 0, couleur: false });
+      k.saut = K.saut(k.pre);
       if (synchrone) { K.avancer(k.pre, h); finirPrepasse(k, K.lireBrut(k.pre)); return; }
       k.etat = 'prepasse';
     }
@@ -177,32 +225,54 @@
       if (s.interieur > 0 && maxIt < plafond) maxIt = Math.max(maxIt, Math.min(plafond, Math.round(s.nMax * 2)));
       if (k.orb.len < maxIt && !k.orb.echappe) maxIt = Math.min(maxIt, Math.max(k.orb.len - 1, 400));
       // le relevé et l'orbite d'une ébauche servent aussi à la clé fine de la même octave
-      const nBase = Math.max(0, Math.floor(s.nMin) - 16), cout = ((1 - s.interieur) * (s.nMed * 1.4 + 20) + noir * maxIt) || 100;
+      const nBase = Math.max(0, Math.floor(s.nMin) - 16), saute = k.saut || 0, cout = ((1 - s.interieur) * (Math.max(0, s.nMed - saute) * 1.3 + 20) + noir * interieurCout(k, maxIt)) || 100;
+      k.profil = profil(k, f, saute, maxIt);
       // une ébauche n'attend pas les derniers retardataires (l'intérieur noir coûte maxIt à chaque pixel)
       if (k.esquisse) k.prepa = { stats: s, maxIt, nBase, cout, orb: k.orb, orbB: k.orbB };
       if (k.esquisse) {
         const court = Math.min(maxIt, Math.round(Math.max(150, s.n995 * 1.5)));
-        ouvrir(k, court, nBase, (1 - s.interieur) * (s.nMed * 1.4 + 20) + noir * court || 100);
+        ouvrir(k, court, nBase, (1 - s.interieur) * (Math.max(0, s.nMed - saute) * 1.3 + 20) + noir * interieurCout(k, court) || 100);
       } else ouvrir(k, maxIt, nBase, cout);
+    }
+    // un point intérieur s'arrête quand son orbite tourne en rond
+    const interieurCout = (k, maxIt) => (FR.gl.direct({ c0: 1, px: k.px }) ? Math.min(maxIt, 200) : Math.min(maxIt * 0.5, 800));
+    // coût de chaque ligne de la clé (itérations par pixel), d'après le relevé : une bande qui traverse du noir est plus mince
+    function profil(k, f, saute, maxIt) {
+      const h = k.preLignes, w = f.n.length / h, l = new Float32Array(h), c = Math.cos(k.angle || 0), s = Math.sin(k.angle || 0), c0 = c0De(k), px = k.px * k.W / w;
+      const plonge = interieurCout(k, maxIt);
+      for (let j = 0; j < h; j++) {
+        let t = 0;
+        for (let i = 0; i < w; i++) {
+          const n = f.n[j * w + i]; if (n >= 0) { t += Math.max(0, n - saute) + 20; continue; }
+          if (k.fam === 'M') {
+            const a = i + 0.5 - w / 2, b = j + 0.5 - h / 2, x = c0[0] + (c * a - s * b) * px, y = c0[1] + (s * a + c * b) * px, u = x - 0.25, q = u * u + y * y;
+            if (q * (q + u) < 0.25 * y * y || (x + 1) * (x + 1) + y * y < 0.0625) { t += 2; continue; }
+          }
+          t += plonge + 20;
+        }
+        l[j] = t / w;
+      }
+      return l;
     }
     let refusVus = 0;
     function ouvrir(k, maxIt, nBase, cout) {
       if (FR.gl.direct({ c0: 1, px: k.px })) cout *= 0.5;      // z² + c direct : moitié moins cher
       k.maxIt = maxIt; k.nBase = nBase; k.cout = cout;
       k.gk = K.cle({ fam: k.fam, c0: c0De(k), z0: z0De(k), W: k.W, H: k.H, px: k.px, angle: k.angle, orb: k.orb, orbB: k.orbB, maxIt, nBase: k.nBase,
-        nAdd: k.fam === 'J' ? 1 : 0, dens: k.dens, directe: k.raison === 'voyage', U: k.raison === 'voyage' ? reglerCouleur() : null });
+        nAdd: k.fam === 'J' ? 1 : 0, dens: k.dens, bassin: k.fam === 'J' && k.raison !== 'voyage' && k.raison !== 'essai' && !(mode === 'voyage' && k.ebauche) ? bassin(Number(k.c.x), Number(k.c.y)) : null, reserve: !!k.reserve, directe: k.raison === 'voyage', U: k.raison === 'voyage' ? reglerCouleur() : null });
       k.gk.dens = k.dens;
       if (k.gk.refusee) {        // surface refusée par la carte graphique : la clé est abandonnée, les suivantes seront plus petites (elles seront redemandées)
-        refusVus++; PX_MAX = Math.max(5e5, Math.min(PX_MAX, k.W * k.H) * 0.6); oublier(k); return;
+        refusVus++; PX_MAX = Math.max(5e5, Math.min(PX_MAX, k.W * k.H) * 0.6); if (k.reserve) finesse = Math.max(0.5, finesse * 0.8); oublier(k); return;
       }
       k.etat = 'calcul'; k.tCalcul = maintenant();
     }
     function colorer(k) {
       K.colorer(k.gk, reglerCouleur());
-      if (k.raison === 'voyage') { K.alleger(k.gk); if (voyage) voyage.cleFinie(k); }
+      if (k.raison === 'voyage') K.alleger(k.gk);
       if (k.esquisse) cad.coutPx = k.cout;
       if (k.esquisse) cad.coutEsquisse = cad.coutEsquisse ? cad.coutEsquisse * 0.7 + k.W * k.H * k.cout * 0.3 : k.W * k.H * k.cout;
       if (!k.vive) clesFinies++;
+      cad.progres = maintenant();
       k.tc = k.gk.tc; k.etat = 'pret'; k.tPret = maintenant();
       stats.msCle = stats.msCle ? stats.msCle * 0.7 + (k.tPret - k.cree) * 0.3 : k.tPret - k.cree;
       stats.iterations = k.maxIt;
@@ -238,19 +308,32 @@
       let orbitesEnCours = file.filter((k) => k.etat === 'orbite').length;
       const bandes = (gk, cout, H) => {
         const n = Math.min(H - gk.lignes, Math.max(1, Math.floor(budgetIt / (gk.W * cout))));
-        budgetIt -= n * gk.W * cout;
+        budgetIt -= n * gk.W * cout; cad.progres = maintenant();
         return K.avancer(gk, n);
       };
+      const bandesDe = (k) => {                    // selon le coût de chaque ligne
+        const p = k.profil, gk = k.gk, f = FR.gl.direct(gk) ? 0.5 : 1; if (!p) return bandes(gk, k.cout, k.H);
+        let n = 0, t = 0; const reste = k.H - gk.lignes;
+        while (n < reste) {
+          const c = gk.W * f * p[Math.min(p.length - 1, Math.floor((gk.lignes + n) * p.length / k.H))];
+          if (n && t + c > budgetIt) break; t += c; n++;
+        }
+        budgetIt -= t; cad.progres = maintenant();
+        return K.avancer(gk, n);
+      };
+      let lourds = 0;                              // au plus un relevé dépouillé par image
       for (const k of file) {
         if (k.etat === 'attente') {
           const mere = k.mere && parId.get(k.mere);
-          if (mere && mere.prepa) { const q = mere.prepa; k.orb = q.orb; k.orbB = q.orbB; k.stats = q.stats; if (budgetIt > 0) ouvrir(k, q.maxIt, q.nBase, q.cout); }
+          if (mere && mere.prepa) { const q = mere.prepa; k.orb = q.orb; k.orbB = q.orbB; k.stats = q.stats; k.profil = mere.profil; k.saut = mere.saut; if (budgetIt > 0) ouvrir(k, q.maxIt, q.nBase, q.cout); }
           else if (!mere && orbitesEnCours < 3) { lancerOrbites(k, false); orbitesEnCours++; }
         }
-        if (k.etat === 'orbiteOk') prepasse(k, false);
-        if (k.etat === 'prepasse' && budgetIt > 0 && bandes(k.pre, cad.coutPx ? cad.coutPx * 1.2 : k.guess * 0.4, k.pre.H)) { k.lecture = K.lireBrutPlusTard(k.pre); k.etat = 'lecture'; continue; }
-        if (k.etat === 'lecture') { const f = k.lecture.pret(); if (f) finirPrepasse(k, f); }
-        if (k.etat === 'calcul' && budgetIt > 0 && bandes(k.gk, k.cout, k.H)) colorer(k);
+        if (k.etat === 'orbiteOk' && !lourds) { lourds++; prepasse(k, false); }
+        if (k.etat === 'prepasse' && budgetIt > 0 && bandes(k.pre, k.indice ? Math.max(20, k.indice - (k.saut || 0)) + 20 : k.guess * 0.4, k.pre.H)) { k.lecture = K.lireBrutPlusTard(k.pre); k.etat = 'lecture'; continue; }
+        if (k.etat === 'lecture' && !lourds) { const f = k.lecture.pret(); if (f) { lourds++; finirPrepasse(k, f); } }
+        // la clé finie se colore (et réduit ses niveaux) à l'image suivante si la tranche est déjà bien pleine
+        if (k.etat === 'calcul' && k.gk.fini) { if (budgetIt > total * 0.3) { colorer(k); budgetIt -= Math.min(total * 0.6, (cad.debit || 3e5) * k.W * k.H / 8e5); } }
+        else if (k.etat === 'calcul' && budgetIt > 0) { if (bandesDe(k) && budgetIt > total * 0.3) { colorer(k); budgetIt -= Math.min(total * 0.6, (cad.debit || 3e5) * k.W * k.H / 8e5); } }
       }
       return total - budgetIt;
     }
@@ -265,19 +348,19 @@
           if (k.etat === 'orbiteOk') prepasse(k, true);
           if (k.etat === 'prepasse') { K.avancer(k.pre, k.pre.H); finirPrepasse(k, K.lireBrut(k.pre)); }
           if (k.etat === 'lecture') finirPrepasse(k, K.lireBrut(k.pre));
-          if (k.etat === 'calcul') { K.avancer(k.gk, k.H); colorer(k); }
+          if (k.etat === 'calcul') { if (!k.gk.fini) K.avancer(k.gk, k.H); colorer(k); }
         }
       }
     }
 
     // ---------- clé d'exploration ----------
     function compatible(k, v) {
-      if (k.etat !== 'pret' || k.vive && k !== vive) return false;
+      if (k.etat !== 'pret' || k.vive && k !== vives.b) return false;
       if (k.fam === v.fam) return k.fam === 'M' || k.cid === cId(v.c);
       return !!(raccord && v.raccord && (k.fam === 'M' || k.cid === raccord.cid));
     }
     function planExploration() {
-      if (vue.fam === 'J' && vive && vive.cid === cId(vue.c) && maintenant() - cStable < 250) return;
+      if (vue.fam === 'J' && vives.b && vives.b.cid === cId(vue.c) && maintenant() - cStable < 250) return;
       const p = pv(vue), d = Math.min(densCle(), Math.sqrt(PX_MAX / (W * H * 1.69)));
       // une clé prête ou en cours qui couvre l'écran avec assez de finesse ?
       for (const k of cles) {
@@ -300,37 +383,143 @@
     // ébauche : si rien de prêt ne couvre l'écran (ouverture, saut), une clé grossière passe avant tout le reste
     function ebauche(forcer) {
       const p = pv(vue);
-      if (cles.some((k) => compatible(k, vue) && p / k.px > 0.22 && FR.reproj.couvre(k, vue, 0))) return null;
+      if (cles.some((k) => compatible(k, vue) && p / k.px > (mode === 'voyage' ? 0.5 : 0.22) && FR.reproj.couvre(k, vue, 0))) return null;
       const deja = cles.find((k) => k.ebauche && k.etat !== 'pret' && k.fam === vue.fam && FR.reproj.couvre(k, vue, 0));
       if (deja) return deja;
-      const d = forcer ? 0.5 : 0.3, m = forcer ? 2.2 : 1.5;
+      const d = (mode === 'voyage' ? (forcer ? 0.7 : 0.53) : forcer ? 0.5 : 0.3) * (mode === 'voyage' ? Wp / W : 1), m = mode === 'voyage' ? 1.12 : forcer ? 2.2 : 1.5;
       const k = demanderCle({ fam: vue.fam, x: vue.x, y: vue.y, b: vue.b, c: vue.c ? { x: vue.c.x, y: vue.c.y } : null, angle: vue.angle,
         px: p / d, W: Math.ceil(W * m * d), H: Math.ceil(H * m * d), raison: 'explore', ebauche: true, prio: -2.5e9, dens: d });
       if (forcer) return terminer([k]);
       return k;
     }
-    // Julia dont c bouge : une clé vive, calculée entière à chaque image, à densité réduite
-    function cleVive() {
-      const vise = horlogeVirtuelle ? 1 : densVoulue;
-      if (!vive || Math.abs(vise / vive.dens - 1) > 0.12) densVive = Math.max(0.2, Math.round(vise * 20) / 20);
-      const dd = densVive;
-      const p = pv(vue), w = Math.ceil(W * 1.06 * dd), h = Math.ceil(H * 1.06 * dd);
-      const cx = Number(vue.c.x), cy = Number(vue.c.y), vx = hp().nombre(vue.x, vue.b), vy = hp().nombre(vue.y, vue.b);
-      const it = 600;
-      const orbA = FR.orbite.double('J', vx, vy, cx, cy, it), orbB = FR.orbite.double('M', cx, cy, 0, 0, it);
-      const spec = { fam: 'J', c0: [cx, cy], z0: [vx, vy], W: w, H: h, px: p / dd, angle: vue.angle, orb: orbA, orbB, maxIt: it, nBase: 0, nAdd: 1, dens: dd };
-      if (!vive || vive.W !== w || vive.H !== h) {
-        if (vive) oublier(vive);
-        vive = { fam: 'J', raison: 'vive', vive: true, prio: -3e9, W: w, H: h, num: idSuivant++, cree: maintenant() };
-        vive.id = 'vive' + vive.num; vive.gk = K.cle(spec);
-        cles.push(vive); parId.set(vive.id, vive);
-      } else K.reprendre(vive.gk, spec);
-      const k = Object.assign(vive, { x: vue.x, y: vue.y, b: vue.b, c: { x: vue.c.x, y: vue.c.y }, cid: cId(vue.c), px: p / dd, angle: vue.angle,
-        dens: dd, maxIt: it, orb: orbA, orbB, etat: 'calcul' });
-      K.avancer(k.gk, h); colorer(k); k.fondu = 1; k.vu = maintenant();
+    // Julia dont c bouge. Trois clés tournent : on montre le fondu continu des deux dernières pendant que la suivante se calcule, par
+    // tranches. L'image reste donc fluide et fine même si une clé demande plusieurs images ; elle suit c de quelques images.
+    const vives = { a: null, b: null, c: null, libres: [], m: 1, entree: 1, tour: 0, debit: 0, duree: 60, debut: 0, dens: 0.67 };
+    function neuveVive(w, h, spec) {
+      let k = vives.libres.find((q) => q.W === w && q.H === h && q.gk);
+      if (k) { vives.libres.splice(vives.libres.indexOf(k), 1); K.reprendre(k.gk, spec); return k; }
+      for (const q of vives.libres.splice(0)) oublier(q);
+      k = { fam: 'J', raison: 'vive', vive: true, prio: -3e9, W: w, H: h, num: idSuivant++, cree: maintenant() };
+      k.id = 'vive' + k.num; k.gk = K.cle(spec); cles.push(k); parId.set(k.id, k);
+      return k;
     }
+    function cleVive(dt) {
+      const now = maintenant(), n = voyage && mode === 'voyage' ? 1 : 0;
+      if (now - (vives.vu || -1e9) > 400) { for (const q of [vives.a, vives.b, vives.c]) if (q) vives.libres.push(q); vives.a = vives.b = vives.c = null; vives.entree = 0; vives.m = 1; }   // reprise après un arrêt
+      vives.vu = now;
+      if (!vives.c) {
+        const dd = (horlogeVirtuelle ? 1 : vives.dens) * Wp / W, p = pv(vue), w = Math.ceil(W * 1.06 * dd), h = Math.ceil(H * 1.06 * dd);
+        const cx = Number(vue.c.x), cy = Number(vue.c.y), vx = hp().nombre(vue.x, vue.b), vy = hp().nombre(vue.y, vue.b), it = n ? 600 : 320;
+        const orbA = FR.orbite.double('J', vx, vy, cx, cy, it), orbB = FR.orbite.double('M', cx, cy, 0, 0, it);
+        const spec = { fam: 'J', c0: [cx, cy], z0: [vx, vy], W: w, H: h, px: p / dd, angle: vue.angle, orb: orbA, orbB, maxIt: it, nBase: 0, nAdd: 1, dens: dd, serie: null, bassin: n ? null : bassin(cx, cy) };
+        vives.c = Object.assign(neuveVive(w, h, spec), { x: vue.x, y: vue.y, b: vue.b, c: { x: vue.c.x, y: vue.c.y }, cid: cId(vue.c), px: p / dd, angle: vue.angle, dens: dd, maxIt: it, orb: orbA, orbB, etat: 'calcul', figee: false });
+        vives.debut = now;
+      }
+      // tranche en pixels par ms, mesurée ; une image sur trois est laissée aux clés du voyage qui attendent
+      const k = vives.c, lignes = horlogeVirtuelle ? k.H : Math.max(8, Math.floor((vives.debit || 5000) * tranche() / k.W));
+      const ceder = !horlogeVirtuelle && ++vives.tour % 3 === 0 && cles.some((q) => (q.raison === 'photo' || q.raison === 'essai' || n && q.raison === 'voyage') && q.etat !== 'pret');
+      if (horlogeVirtuelle || !ceder && !(cad.jalons && enVol())) { if (!k.gk.fini) { const l0 = k.gk.lignes; K.avancer(k.gk, lignes); travailVive = (k.gk.lignes - l0) * k.W; jalonner(-travailVive); cad.progres = now; } }
+      vives.m = Math.min(1, vives.m + dt * 1000 / vives.duree);
+      if (k.gk.fini && (vives.m >= 1 || !vives.a || horlogeVirtuelle)) {
+        colorer(k); k.vu = k.tPret = now;
+        if (vives.a) vives.libres.push(vives.a);
+        vives.a = vives.b; vives.b = vive = k; vives.c = null; vives.m = vives.a && !horlogeVirtuelle ? 0 : 1;
+        const d = now - vives.debut; vives.duree = Math.max(17, Math.min(800, vives.duree * 0.6 + d * 0.4));
+        if (!horlogeVirtuelle) vives.dens = Math.max(n ? (vives.duree > 260 ? 0.54 : 0.68) : 0.4, Math.min(1, vives.dens * (vives.duree > 130 ? 0.93 : vives.duree < 60 ? 1.05 : 1)));
+        vives.dens = Math.round(vives.dens * 50) / 50;
+      }
+      for (const q of [vives.a, vives.b]) if (q) q.vu = now;
+    }
+    let travailVive = 0;
+    // Julia pleine (c dans l'ensemble de Mandelbrot) : le cycle qui attire tout l'intérieur, pour le colorer au lieu de le laisser noir
+    let bassinVu = '', bassinDe = null;
+    function bassin(cx, cy) {
+      const id = cx + ',' + cy; if (id === bassinVu) return bassinDe;
+      bassinVu = id; bassinDe = null;
+      let x = 0, y = 0; const it = () => { const t = x * x - y * y + cx; y = 2 * x * y + cy; x = t; };
+      for (let n = 0; n < 4000; n++) { it(); if (x * x + y * y > 16) return null; }
+      const x0 = x, y0 = y; let l = 0;
+      for (let p = 1; p <= 64; p++) {
+        l += Math.log2(Math.max(1e-12, 2 * Math.hypot(x, y))); it();
+        if (Math.hypot(x - x0, y - y0) < 1e-7) { bassinDe = { x: x0, y: y0, p, l: Math.max(-40, Math.min(-0.004, l)) }; break; }
+      }
+      return bassinDe;
+    }
+    // attend que la carte graphique ait fini, sans bloquer la page
+    function finCarte() {
+      const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!f) return Promise.resolve();
+      return new Promise((ok) => { const t0 = performance.now(); const voir = () => { const s = gl.clientWaitSync(f, 0, 0); if (s === gl.TIMEOUT_EXPIRED && performance.now() - t0 < 1500) return setTimeout(voir, 6); gl.deleteSync(f); ok(); }; setTimeout(voir, 4); });
+    }
+    // image calculée hors écran : par tranches, à travers la boucle ; d'un coup seulement si la boucle ne tourne pas
+    async function terminerDoux(liste) {
+      if (horlogeVirtuelle || !premiere) return terminer(liste);
+      const t0 = performance.now(); let vu = t0, avant = '';
+      for (;;) {
+        const reste = liste.filter((k) => k.etat !== 'pret' && k.etat !== 'abandon'); if (!reste.length) break;
+        await new Promise((ok) => setTimeout(ok, 16));
+        const etat = reste.map((k) => k.etat + (k.gk ? k.gk.lignes : k.pre ? k.pre.lignes : '')).join(); if (etat !== avant) { avant = etat; vu = performance.now(); }
+        if (performance.now() - vu > 2500) { await terminer(liste); break; }
+      }
+      return finCarte();
+    }
+    // la tranche précédente est encore dans la carte graphique : on ne lui en donne pas une autre
+    const enVol = () => { for (const j of jalons) if (j.travail) return true; return false; };
 
     // ---------- couches affichées ----------
+    // Le voyage : chaque clé est faite pour un créneau d'un demi-doublement (k.L : l'étendue la plus large qu'elle montre). Son poids ne
+    // dépend que de la vue : nul un créneau plus tôt, plein quand elle couvre l'écran. D'une clé à la suivante, le fondu est donc continu,
+    // dans les deux sens. Une clé arrivée en retard monte en 1,2 s ; le bord d'une clé s'adoucit d'autant plus qu'elle est petite à l'écran.
+    const PAS_CLE = 0.5, ARRIVEE = 1.2, BORD = 0.035;
+    const lisse = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    function couchesVoyage(dt) {
+      const v = vueAffichee(), l = Math.log2(v.h), so = voyage.sortant, L = [];
+      const parG = (a, b) => b.pxVue - a.pxVue || a.num - b.num;
+      const tropGros = 3.4 * pv(v) * W / Wp;       // (après un saut) une clé bien trop grosse ne montrerait qu'un flou : l'image précédente reste
+      const bonnes = cles.filter((k) => k.etat === 'pret' && !k.vive && k.L != null && k.fam === v.fam && (k.px < tropGros || k.raison !== 'voyage') && (compatible(k, v) || (vue.vive || vives.b) && prochesC(k, v)));
+      for (const k of bonnes) { k.pxVue = k.px; k.s = k.L - l; k.poids = lisse(1 + k.s / PAS_CLE); }
+      const vues = bonnes.filter((k) => k.poids > 0.001 || k.s >= -1e-4).sort(parG);
+      for (const k of vues) {                      // arrivée : pleine si elle n'était pas attendue à l'écran, sinon elle monte
+        if (k.arr == null) k.arr = k.poids <= 0.02 || horlogeVirtuelle ? 1 : 0; else if (k.arr < 1) k.arr = Math.min(1, k.arr + dt / ARRIVEE);
+      }
+      // le fond : la plus fine qui couvre tout l'écran, pleinement arrivée ; à défaut une ébauche, ou la clé vive qui précède
+      let base = null, b2 = null;
+      // (le fond n'a pas de bord adouci : une clé ne le devient, ou ne cesse de l'être, que lorsque ce bord est tout entier hors de l'écran)
+      for (const k of vues) k.marge = FR.reproj.marge(k, v);
+      for (const k of vues) if (k.s >= -0.2 && k.arr >= 1) { if (k.marge >= BORD) base = k; b2 = !b2 || k.marge >= b2.marge || k.marge > -0.002 ? k : b2; }
+      const autres = cles.filter((k) => k.etat === 'pret' && k.px < tropGros * 0.6 && !vues.includes(k) && (k.vive ? (k === vives.a || k === vives.b) && k.fam === v.fam && prochesC(k, v) && maintenant() - k.vu < 4000 : compatible(k, v) && k.raison !== 'voyage') && FR.reproj.couvre(k, v, -1.5));
+      for (const k of autres) k.pxVue = k.px;
+      if (!base) {
+        const repli = autres.sort(parG)[autres.length - 1] || null;
+        if (repli) L.push({ cle: repli, fondu: 1 });
+        else if (vues.length) { const k = b2 || vues.filter((q) => FR.reproj.couvre(q, v, -1.5))[0] || vues[0]; k.arr = 1; base = k; }
+      }
+      if (base) { L.push({ cle: base, fondu: 1 }); }
+      const fondPx = L.length ? L[L.length - 1].cle.pxVue : Infinity;
+      for (const k of vues) {
+        if (k === base || (base ? k.pxVue >= fondPx * 0.999 : false)) continue;
+        const f = lisse(k.arr) * (k.s >= 0 ? 1 : k.poids); if (f <= 0.002) continue;
+        L.push({ cle: k, fondu: f, bord: Math.min(0.3, BORD + 1.2 * Math.max(0, BORD - k.marge)) });      // d'autant plus fondu que le bord est entré dans l'écran
+      }
+      if (so) {                                    // raccord Mandelbrot ⇄ Julia : la dernière clé de l'autre famille s'efface par-dessus
+        const q = cles.filter((k) => k.etat === 'pret' && k.L != null && k.fam === so.fam && compatible(k, v) && FR.reproj.touche(k, v)); for (const k of q) k.pxVue = pxDansVue(k, v);
+        const cv = q.sort(parG).filter((k) => FR.reproj.couvre(k, v, -4)).pop() || q[0]; if (cv && so.f > 0.002) L.push({ cle: cv, fondu: so.f, bord: 0.02 });
+      }
+      for (const c of L) c.cle.fondu = c.fondu;
+      return L.length > FR.reproj.NC ? [L[0]].concat(L.slice(L.length - FR.reproj.NC + 1)) : L;
+    }
+    // métamorphose : le fondu des deux dernières clés vives, par-dessus la clé fixe tant qu'il n'y en a pas deux
+    function couchesVives(dt) {
+      const L = []; if (!vives.b) return couchesVoyage(dt);
+      if (vives.entree < 1) {                      // elle recouvre d'abord la dernière clé fixe, en fondu
+        vives.entree = Math.min(1, vives.entree + dt / ARRIVEE); const F = couchesVoyage(dt).filter((c) => !c.cle.vive).slice(-1), f = lisse(vives.entree);
+        if (F.length) return F.concat(vives.a ? [{ cle: vives.a, fondu: f, bord: BORD }] : [], { cle: vives.b, fondu: vives.a ? vives.m * f : f, bord: BORD });
+      }
+      if (vives.a) L.push({ cle: vives.a, fondu: 1 }, { cle: vives.b, fondu: vives.m, bord: 1e-4 });
+      else L.push({ cle: vives.b, fondu: 1 });
+      const v = vueAffichee(); for (const c of L) c.cle.pxVue = c.cle.px;
+      return L.filter((c) => c.fondu > 0.002 && FR.reproj.touche(c.cle, v));
+    }
+    const prochesC = (k, v) => k.fam === 'J' && v.c && k.c && Math.hypot(Number(k.c.x) - Number(v.c.x), Number(k.c.y) - Number(v.c.y)) < 0.03;
     function couches() {
       const v = vueAffichee();
       const cand = cles.filter((k) => compatible(k, v) && FR.reproj.touche(k, v));
@@ -338,7 +527,7 @@
       cand.sort((a, b) => (b.figee ? 1 : 0) - (a.figee ? 1 : 0) || b.pxVue - a.pxVue || a.num - b.num);    // de la plus grossière à la plus fine
       const p = pv(v);
       // on retire les trop fines (plus de 6× la densité utile : elles n'ajoutent rien à l'œil)
-      let liste = cand.filter((k) => p / k.pxVue < 6 * densCle() || k === vive);
+      let liste = cand.filter((k) => p / k.pxVue < 6 * densCle() || k.vive);
       // tout ce qui est sous une clé pleinement opaque qui couvre l'écran est caché
       let base = 0;
       // (une clé moins fine que ce qu'on voit déjà n'a pas besoin de fondu : en reculant, elle prend le relais tout de suite, sinon une
@@ -370,18 +559,29 @@
       let brut = dernier ? now - dernier : 0;
       if (!horlogeVirtuelle && parMontre && (!(brut > 0) || Math.abs(brut - parMontre) > 250)) { brut = parMontre; if (++horlogeFausse === 5) console.warn('horloge des images figée : montre de la page'); }
       // le voyage suit la montre, pas le nombre d'images : à 300 ms par image, il avance aussi vite
-      const dt = brut ? Math.min(0.5, Math.max(0, brut / 1000)) : 1 / 60;
+      const dt = horlogeVirtuelle ? (brut ? Math.min(0.5, brut / 1000) : 1 / 60) : camera(brut);
       dernier = now;
       if (!horlogeVirtuelle) {
-        dtLisse += (Math.min(dt, 0.5) - dtLisse) * 0.08;
+        dtLisse += (Math.min(brut / 1000 || 1 / 60, 0.5) - dtLisse) * 0.08;
         cadencer(brut);
       }
       if (aRedimensionner) { aRedimensionner = false; dimensionner(); }
       try { avancer(dt); } catch (e) { incident(e); }
       dessiner();
-      if (aSonder) { aSonder = false; sonder(); dernier = dernierM = 0; }   // l'image de la sonde ne compte pas
     }
-    let aSonder = false;
+    // Horloge de la caméra : elle suit la montre, mais une image en retard ne donne pas un bond ; l'écart se rattrape sur la seconde qui suit.
+    const durees = []; let pasCam = 1 / 60, retard = 0;
+    function camera(ms) {
+      if (!(ms > 0)) return pasCam;
+      const d = Math.min(0.5, ms / 1000);
+      durees.push(d); if (durees.length > 15) durees.shift();
+      const t = durees.slice().sort((a, b) => a - b), a = t.length > 6 ? t.slice(3, -3) : [t[t.length >> 1]], m = a.reduce((x, y) => x + y, 0) / a.length;
+      pasCam += (m - pasCam) * (durees.length < 8 ? 0.6 : 0.2);
+      retard = Math.min(0.6, retard + d);
+      const pas = Math.max(0.7 * pasCam, Math.min(1.25 * pasCam, pasCam + (retard - pasCam) * 0.08));
+      retard = Math.max(-0.1, retard - pas);
+      return pas;
+    }
     let incidents = 0, dernierM = 0, horlogeFausse = 0;
     function incident(e) { if (incidents++ < 3) console.error(e); stats.incident = String((e && e.message) || e).slice(0, 80); }
 
@@ -391,6 +591,12 @@
     function cadencer(ms) {
       const now = maintenant();
       if (!(ms > 0) || ms > 1500) return;
+      if (cad.jalons) {                            // temps vrais, par les clôtures : rien d'autre à deviner
+        cad.aff = cad.gpu = cad.gpuAff; cad.calc = cad.gpuCalc; cad.cadenceMs = dtLisse * 1000; cad.pause = 0;
+        if (cad.sales > 0) { cad.sales--; cad.gpuAff = 0; return; }
+        if (juge && opacite >= 1 && cad.gpuAff && reglages.qualite === 'auto') juge.mesurer(cad.gpuAff < 14 ? 0.016 : cad.gpuAff / 1000);
+        return;
+      }
       if (cad.travail === 0) {
         if (++cad.repos >= 3) {
           if (cad.sales > 0) { cad.sales--; if (!cad.sales) cad.mesures.length = 0; }
@@ -402,31 +608,14 @@
         cad.sT += ms; cad.sW += cad.travail; cad.sMax = Math.max(cad.sMax, ms); cad.n++;
         if (cad.n >= 10 || (cad.n >= 3 && cad.sT > 500)) finirFenetre();
       }
-      const enVive = !!vive && now - vive.vu < 200;
-      if (!enVive) { cad.affSeul = cad.aff; 
+      { cad.affSeul = cad.aff; 
         if (juge && opacite >= 1 && cad.aff && !cad.sales && reglages.qualite === 'auto') {
-          if (cad.aff > 22 && cad.travail === 0 && now - cad.sonde > 6000) aSonder = true;
           // images espacées mais dessin rapide : l'écran est bridé, la définition reste (0,02 : ni lent ni rapide)
           juge.mesurer(cad.aff > 22 && cad.gpu && cad.gpu < 11 ? 0.02 : cad.aff / 1000);
         }
       }
-      else if (++cad.nVive % 8 === 0) {      // Julia mouvante : sa finesse suit le temps qu'elle prend en plus de l'affichage
-        const but = Math.max(34, (cad.affSeul || 16.7) * 1.25 + 6);
-        if (cad.aff > but * 1.12) densVoulue = Math.max(0.2, densVoulue * Math.max(0.7, Math.sqrt(but / cad.aff))); else if (cad.aff < but * 0.85) densVoulue = Math.min(1, densVoulue * 1.08);
-      }
       if (cad.pause > 0) cad.pause--;
       else if (now > cad.prochainePause) { cad.pause = cad.aff > 80 ? 3 : 5; cad.prochainePause = now + Math.max(2200, cad.aff * 14); }
-    }
-    // Un écran bridé (30 images par seconde, vue intégrée) ressemble à un écran lent. La sonde dessine deux images de suite et attend
-    // la carte graphique : son temps dit si baisser la définition servirait à quelque chose.
-    function sonder() {
-      cad.sonde = maintenant();
-      try {
-        const px = new Uint8Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        const t0 = performance.now(); dessiner(); dessiner(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        cad.gpu = (performance.now() - t0) / 2;
-      } catch (e) { incident(e); }
     }
     function finirFenetre() {
       // moyenne sans l'image la plus lente (un à-coup du système n'est pas une mesure)
@@ -456,25 +645,27 @@
       else if (anim) anim(dt);
       if (reglages.phaseAnimee) reglages.phase = (reglages.phase + dt * 0.01) % 1;
       reBits(vue);
-      if (mode === 'voyage' && voyage) { voyage.planifier(); if (!vue.vive && voyage.opacite > 0) { ebauche(); secourir(); } }
-      else if (vue.fam === 'J' && maintenant() - cStable < 250) cleVive();
+      travailVive = 0;
+      if (mode === 'voyage' && voyage) { voyage.planifier(); if (vue.vive && voyage.opacite > 0) cleVive(dt); else if (voyage.opacite > 0 && !voyage.couvrant()) { ebauche(); secourir(); } }
+      else if (vue.fam === 'J' && maintenant() - cStable < 250) cleVive(dt);
       else planExploration();
       if (!horlogeVirtuelle) {
-        cad.avance = mode === 'voyage' ? voyage.avance : 2; cad.urgent = cad.avance < 3; cad.calme = mode === 'voyage' && voyage.avanceFine > 1.5 && voyage.facteur > 0.97;
-        cad.travail = cad.pause > 0 ? 0 : travailler(cad.parImage);
-        if (vive && vive.vu >= maintenant() - 1) cad.travail = 0;   // la clé vive fait partie de l'affichage
+        cad.avance = mode === 'voyage' ? voyage.reserve : 2; cad.urgent = mode !== 'voyage' || cad.avance < 1.8; cad.calme = !cad.urgent;
+        if (cad.jalons && enVol()) { cad.travail = 0; cad.retenus++; }
+        else cad.travail = travailVive || cad.pause > 0 ? 0 : travailler(cad.parImage);
+        if (cad.travail > 0) jalonner(cad.travail);
       }
       // ménage : clés inutiles depuis 3 s (hors voyage à venir), ou mémoire au-delà du plafond
       const now = maintenant(), plafond = 150e6;
       for (const k of cles.slice()) {
-        if (k === vive) continue;
+        if (k.vive) { if (now - (vives.vu || 0) > 5000 && k.affichee !== numImage) { oublier(k); vives.a = vives.b = vives.c = null; vives.libres.length = 0; vive = null; } continue; }
         const vieux = now - Math.max(k.vu || 0, k.tPret || k.cree) > 3000;
         if (k.affichee === numImage) continue;             // ce qui est à l'écran y reste, même en retard
         if (k.raison === 'voyage' && mode === 'voyage' ? voyage && voyage.perimee(k) : (vieux && k.etat === 'pret')) oublier(k);
       }
       const age = (k) => Math.max(k.vu || 0, k.tPret || 0, k.cree || 0);   // une clé neuve, pas encore affichée, est jeune
       while (K.octets > plafond) {
-        const v = cles.filter((k) => k.etat === 'pret' && k !== vive && !(now - (k.vu || -1e9) < 100) && !(mode === 'voyage' && k.raison === 'voyage' && voyage && voyage.aVenir(k))).sort((a, b) => age(a) - age(b))[0];
+        const v = cles.filter((k) => k.etat === 'pret' && !k.vive && !(now - (k.vu || -1e9) < 100) && !(mode === 'voyage' && k.raison === 'voyage' && voyage && voyage.aVenir(k))).sort((a, b) => age(a) - age(b))[0];
         if (!v || now - age(v) < 500) break; oublier(v);
       }
     }
@@ -482,9 +673,9 @@
     let pxFin = 0, nettete = 1, depuisVide = 0, enSecours = false, numImage = 0;
     function secourir() {
       const now = maintenant();
-      if (horlogeVirtuelle || voyage.enPause || voyage.avance > 0.05) { depuisVide = 0; return; }
+      if (horlogeVirtuelle || voyage.enPause || voyage.avance > 0.05 || now - cad.progres < 2500) { depuisVide = 0; return; }   // tant que le calcul avance, on attend
       if (!depuisVide) depuisVide = now;
-      if (enSecours || now - depuisVide < (cad.secours > 1 ? 1200 : 3000)) return;
+      if (enSecours || now - depuisVide < (cad.secours > 1 ? 600 : 1200)) return;
       const sp = voyage.specSecours(); if (!sp) return;
       depuisVide = 0; enSecours = true; cad.secours++;
       if (cad.secours === 1) emettre('avis', { texte: 'L\u2019appareil calcule lentement : l\u2019image sera plus douce, le voyage continue.' });
@@ -515,12 +706,19 @@
       mes.vide = vide / n; mes.videMax = Math.max(mes.videMax, mes.vide);
     }
 
+    let derniereImage = 0;
     function dessiner() {
       const now = maintenant();
       if (opacite <= 0 && mode === 'voyage') { if (now - derniersStats > 500) { derniersStats = now; emettre('stats', stats); } return; }
-      const L = couches();
-      const liste = [];
+      const duVoyage = mode === 'voyage' && voyage, enVive = vives.b && maintenant() - vives.vu < 60;
+      const dtI = Math.min(0.1, Math.max(0, (now - derniereImage) / 1000)); derniereImage = now;
+      const L = duVoyage || enVive ? [] : couches();
+      let liste = [];
       numImage++;
+      if (duVoyage || enVive) {
+        liste = enVive ? couchesVives(dtI) : couchesVoyage(dtI);
+        for (const c of liste) { c.cle.affichee = numImage; c.cle.vuPremier = c.cle.vuPremier || now - 1000; c.cle.vu = now; }
+      }
       for (const k of L) {
         k.affichee = numImage;
         if (!k.vuPremier) { k.vuPremier = now; k.dureeFondu = mode === 'voyage' && !horlogeVirtuelle && now - k.tPret < 400 ? 900 : 350;   // arrivée en retard : le détail monte doucement
@@ -534,6 +732,7 @@
       if (!liste.some((c) => c.fondu >= 1 && FR.reproj.couvre(c.cle, va, 0))) {
         for (let i = liste.length - 1; i >= 0; i--) if (FR.reproj.couvre(liste[i].cle, va, 0)) { liste[i].fondu = 1; liste[i].cle.fondu = 1; liste[i].cle.vuPremier = now - 400; break; }
       }
+      grosVu = 0; for (const c of liste) if (c.fondu >= 0.5 && (!grosVu || FR.reproj.couvre(c.cle, va, -2))) grosVu = c.cle.pxVue / pv(va) * Wp / W;
       // finesse réelle de la couche la plus détaillée qui couvre l'écran (px de clé par px d'écran) : le voyage s'y fie pour son allure
       nettete = 0; for (const c of liste) if (c.fondu > 0.5 && FR.reproj.couvre(c.cle, va, 0)) nettete = Math.max(nettete, pv(va) / c.cle.pxVue);
       if (now - derniereMesure > 250) { derniereMesure = now; mesurerCouches(liste, va); }
@@ -541,6 +740,7 @@
       const e = Object.assign({}, couleurVoyage || couleurEtat);
       e.phase = (e.phase || 0) + reglages.phase;
       R.dessiner(vueAffichee(), liste, e, { miroir: reglages.miroir, eclat: voyage && mode === 'voyage' ? voyage.eclat : 1 });
+      jalonner(0);
       if (!premiere && liste.length) { premiere = true; pretResolu(); }
       pxFin = 0; for (const c of liste) if (c.fondu >= 1) pxFin = c.cle.pxVue;
       // statistiques
@@ -745,14 +945,22 @@
       const p = vi.h / Math.min(w, h), d = densite || 1;
       const k = demanderCle({ fam: vi.fam, x: vi.x, y: vi.y, b: vi.b, c: vi.c, angle: vi.angle, px: p / d,
         W: Math.ceil(w * d), H: Math.ceil(h * d), raison: 'photo', prio: -5e9, dens: d });
-      return terminer([k]).then(() => {
+      return terminerDoux([k]).then(async () => {
+        if (k.etat !== 'pret') throw new Error('image abandonnée');
         const tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
         const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
         const e = Object.assign({}, v.matiere ? FR.couleur.etat(v.matiere) : (couleurVoyage || couleurEtat)); e.phase = (e.phase || 0) + (v.phase != null ? v.phase : reglages.phase);
         R.dessiner(Object.assign({}, vi, { W: w, H: h }), [{ cle: k, fondu: 1 }], e, { cible: fb, miroir: reglages.miroir, feather: 1e-4 });
-        const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        const px = new Uint8Array(w * h * 4);
+        if (horlogeVirtuelle) gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        else {
+          const buf = gl.createBuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.length, gl.STREAM_READ);
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          await finCarte();
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf);
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(tex);
         oublier(k);
         const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -783,6 +991,7 @@
       get vue() { return vue; }, set vue(v) { vue = v; vue.W = W; vue.H = H; },
       get raccord() { return raccord; }, set raccord(r) { raccord = r; },
       set couleur(e) { couleurVoyage = e; },
+      get Wp() { return Wp; }, get Hp() { return Hp; }, get finesse() { return finesse * (QUAL[qual].dens / 1.4); }, get gros() { return grosVu; },
       set opacite(o) { if (o !== opacite) { opacite = o; canvas.style.opacity = o >= 1 ? '' : String(o); } },
       instantane: () => M.instantane(Math.round(W / 2), Math.round(H / 2)),
       filaments,
@@ -796,7 +1005,7 @@
       perdu() { perdu = true; pertes++; },
       restaure() {
         for (const k of cles) k.etat = 'abandon';
-        cles.length = 0; parId.clear(); vive = null;
+        cles.length = 0; parId.clear(); vive = null; vives.a = vives.b = vives.c = null; vives.libres.length = 0; jalons.length = 0;
         try { K = FR.gl.creer(gl); R = FR.reproj.creer(gl); } catch (e) { incident(e); emettre('avis', { texte: 'Le calcul sur la carte graphique a échoué : ferme et rouvre l\u2019application.' }); return; }
         perdu = false; dernier = 0; enSecours = false;
         Promise.resolve(ebauche(true)).then(() => dessiner());
@@ -807,7 +1016,7 @@
     const M = {
       pret, get mode() { return mode; }, get reglages() { return Object.assign({}, reglages); }, stats,
       voyage: voyage ? {
-        demarrer(o) { anim = null; mode = 'voyage'; for (const k of cles.slice()) if (k.figee && k.affichee !== numImage) oublier(k); voyage.demarrer((o && o.a) || 0); emettre('mode', { mode }); },
+        demarrer(o) { anim = null; cad.sales = 45; /* les premières images ne disent rien de l'affichage */ mode = 'voyage'; for (const k of cles.slice()) if (k.figee && k.affichee !== numImage) oublier(k); voyage.demarrer((o && o.a) || 0); emettre('mode', { mode }); },
         pause() { voyage.pause(true); }, reprendre() { voyage.pause(false); }, basculer() { voyage.pause(!voyage.enPause); },
         arreter() { versExplore(); }, moduler(e) { voyage.moduler(e); },
         get etat() { return voyage.etat(mode === 'voyage'); }, get CHAPITRES() { return voyage.CHAPITRES; }
@@ -821,8 +1030,10 @@
       famille(f) { versExplore(); vue = versInterne(f === 'J' ? Object.assign({}, VUE_J, { c: [juliaC.x, juliaC.y] }) : VUE_M); },
       julia(c) {
         versExplore();
+        // un autre monde se montre d'abord en entier : resté plongé au même endroit, on se retrouvait souvent dans le noir
+        const ailleurs = vue.fam === 'J' && vue.h < 1.2 && Math.hypot(c[0] - Number(vue.c.x), c[1] - Number(vue.c.y)) > 0.004;
         juliaC = { x: String(c[0]), y: String(c[1]) };
-        if (vue.fam !== 'J') vue = versInterne(Object.assign({}, VUE_J, { c: [juliaC.x, juliaC.y] }));
+        if (vue.fam !== 'J' || ailleurs) vue = versInterne(Object.assign({}, VUE_J, { c: [juliaC.x, juliaC.y] }));
         else vue.c = { x: juliaC.x, y: juliaC.y };
         cStable = maintenant();
       },
@@ -857,7 +1068,7 @@
         const w = s.largeur || W, hh = s.hauteur || H;
         const k = demanderCle({ fam: v.fam, x: v.x, y: v.y, b: v.b, c: v.c, angle: v.angle, px: s.h / Math.min(w, hh), W: w, H: hh,
           raison: 'essai', prio: -4e9, maxIt: s.maxIt });
-        return terminer([k]).then(() => ({ texture: k.tc, largeur: w, hauteur: hh, stats: Object.assign({ ms: k.tPret - k.cree }, k.stats),
+        return terminerDoux([k]).then(() => ({ texture: k.tc, largeur: w, hauteur: hh, stats: Object.assign({ ms: k.tPret - k.cree }, k.stats),
           brut: () => K.lireBrut(k.gk), cle: k, liberer: () => oublier(k) }));
       },
       diagnostic: releve,
@@ -882,12 +1093,14 @@
         },
         get opacite() { return opacite; },
         get K() { return K; }, get cles() { return cles; }, get vue() { return vue; }, set vue(v) { vue = versInterne(v); },
-        get raccord() { return raccord; }, couches, terminer, rendreHorsEcran, get budget() { return cad.parImage; }, cad, garde, get voyage() { return voyage; }
+        get raccord() { return raccord; }, couches: () => (mode === 'voyage' && voyage ? couchesVoyage(0) : couches()).map((c) => c.cle || c), terminer, rendreHorsEcran, vives, get budget() { return cad.parImage; }, cad, garde, get voyage() { return voyage; }
       }
     };
 
     async function surprendre() {
       versExplore();
+      // une Julia pleine a un bord presque lisse : en plongeant, il n'y reste que deux aplats sombres. On repart de la graine.
+      if (vue.fam === 'J' && bassin(Number(vue.c.x), Number(vue.c.y))) vue = versInterne(VUE_M);
       // pilote : quelques pas de ×4 dans des champs 128×128 calculés sur le GPU, puis un vol jusqu'au point choisi
       let v = versExterne(vue), pas = 5 + Math.floor(Math.random() * 12);   // de ×1 000 à ×4 milliards
       const hasard = Math.random;
@@ -905,8 +1118,8 @@
       return allerA(v);
     }
 
-    // à l'ouverture, on entre dans le voyage au moment où la graine se met à grossir (les 5 premières secondes ne servent qu'à la boucle)
-    if (opts.voyage !== false && voyage) M.voyage.demarrer({ a: opts.depart == null ? 5 : opts.depart });
+    // à l'ouverture, la plongée part tout de suite, très lentement, puis prend son allure
+    if (opts.voyage !== false && voyage) M.voyage.demarrer({ a: opts.depart || 0 });
     ebauche(true);                                // la première image : une ébauche calculée tout de suite (< 0,2 s)
     g.requestAnimationFrame(image);
     return M;

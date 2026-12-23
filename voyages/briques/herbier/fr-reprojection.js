@@ -15,15 +15,15 @@
 precision highp float; precision highp int; precision highp sampler2D;
 uniform vec2 uRes;
 uniform int uN, uMiroir;
-uniform float uMiroirA, uFeather;
+uniform float uMiroirA;
 `;
     for (let i = 0; i < NC; i++) s += `uniform sampler2D uK${i}; uniform mat2 uA${i}; uniform vec2 uB${i}; uniform vec3 uF${i}; uniform float uD${i};\n`;
     s += FR.couleur.GLSL_MATIERE + `
 out vec4 o;
 vec4 couche(sampler2D t, mat2 A, vec2 B, vec3 F, float D, vec2 f, vec4 acc) {
   vec2 uv = A * f + B;
-  vec2 bord = min(uv, 1. - uv) * F.yz;                 // distance au bord, en fraction de la plus petite dimension
-  float a = smoothstep(0., uFeather, min(bord.x, bord.y)) * F.x;
+  vec2 bord = min(uv, 1. - uv) * F.yz;                 // distance au bord, en largeurs de bord adouci
+  float a = smoothstep(0., 1., min(bord.x, bord.y)) * F.x;
   if (a <= 0.) return acc;
   vec4 c = texture(t, uv);
   // la proximité est cuite pour l'échelle de la clé à sa création : on la ramène à l'échelle affichée (pas de couture)
@@ -89,6 +89,15 @@ void main() {
     }
     return true;
   }
+  // de combien la clé déborde de l'écran, en fraction de sa plus petite dimension (négatif : son bord est entré dans l'écran)
+  function marge(k, vue) {
+    const P = placement(k, vue), W = vue.W / 2, H = vue.H / 2, m = Math.min(k.W, k.H); let r = 1e9;
+    for (const [fx, fy] of [[-W, -H], [W, -H], [-W, H], [W, H]]) {
+      const u = P.A[0] * fx + P.A[2] * fy + P.B[0], v = P.A[1] * fx + P.A[3] * fy + P.B[1];
+      r = Math.min(r, Math.min(u, 1 - u) * k.W / m, Math.min(v, 1 - v) * k.H / m);
+    }
+    return r;
+  }
   function touche(k, vue) {               // recouvre au moins une partie de l'écran (test grossier par boîtes)
     const P = placement(k, vue), W = vue.W / 2, H = vue.H / 2;
     let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -113,17 +122,16 @@ void main() {
       gl.uniform2f(u.uRes, vue.W, vue.H);
       gl.uniform1i(u.uN, n);
       gl.uniform1i(u.uMiroir, o.miroir | 0); gl.uniform1f(u.uMiroirA, o.miroirA || Math.PI / 2);
-      gl.uniform1f(u.uFeather, o.feather || 0.06);
       for (let i = 0; i < NC; i++) {
         gl.activeTexture(gl.TEXTURE0 + i);
         const c = couches[base + i];
         gl.bindTexture(gl.TEXTURE_2D, c ? c.cle.tc : null);
         gl.uniform1i(u['uK' + i], i);
         if (!c) continue;
-        const p = placement(c.cle, vue), m = Math.min(c.cle.W, c.cle.H);
+        const p = placement(c.cle, vue), m = Math.min(c.cle.W, c.cle.H), fl = c.bord || o.feather || 0.06;
         gl.uniformMatrix2fv(u['uA' + i], false, p.A);
         gl.uniform2f(u['uB' + i], p.B[0], p.B[1]);
-        gl.uniform3f(u['uF' + i], c.fondu == null ? 1 : c.fondu, c.cle.W / m, c.cle.H / m);
+        gl.uniform3f(u['uF' + i], c.fondu == null ? 1 : c.fondu, c.cle.W / m / fl, c.cle.H / m / fl);
         gl.uniform1f(u['uD' + i], (Math.log2(p.echelle) - Math.log2(c.cle.dens || 1)) / 21);
       }
       FR.couleur.poserAffichage(gl, u, etatC, o.eclat);
@@ -132,5 +140,5 @@ void main() {
     return { dessiner, programme: P };
   }
 
-  FR.reproj = { creer, placement, couvre, touche, NC };
+  FR.reproj = { creer, placement, couvre, marge, touche, NC };
 })(typeof window !== 'undefined' ? window : globalThis);

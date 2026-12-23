@@ -14,7 +14,7 @@
   function creer() {
     const AC = g.AudioContext || g.webkitAudioContext;
     if (!AC) return false;
-    ctx = new AC();
+    ctx = new AC({ latencyHint: 0.1 }); ctx.addEventListener('statechange', () => { if (ctx && !document.hidden && actif && /suspended|interrupted/.test(ctx.state)) setTimeout(() => { if (ctx && !document.hidden && actif) ctx.resume().catch(() => {}); }, 250); });      // un arrêt non voulu : on relance
     sortie = ctx.createGain(); sortie.gain.value = 0;
     const comp = ctx.createDynamicsCompressor();
     sortie.connect(comp); comp.connect(ctx.destination);

@@ -259,7 +259,7 @@
   function aide() {
     const corps = h('div', null);
     const bloc = (titre, ...p) => corps.append(h('h3', null, titre), ...p.map((t) => h('p', null, t)));
-    bloc('Le voyage', 'Il part tout seul et dure quinze minutes. Glisse un doigt pour le faire dévier, sans l’arrêter. « Pause » le retient, « Explorer » te laisse les commandes à l’endroit exact où tu es.');
+    bloc('Le voyage', 'Il part tout seul et dure une vingtaine de minutes, un peu plus si ta tablette calcule lentement : il préfère ralentir que flouter. Glisse un doigt pour le faire dévier, sans l’arrêter. « Pause » le retient, « Explorer » te laisse les commandes à l’endroit exact où tu es.');
     bloc('En exploration', 'Un doigt déplace. Deux doigts pincent et tournent. Double toucher : plonger. Double toucher à deux doigts : remonter. « Julia » ouvre la carte : un point choisi, un monde.');
     bloc('Aux ateliers', 'La fougère, les flammes et la papeterie se manipulent au doigt. « À la planche » dépose ta trouvaille sur la feuille bleue ; « Au livre » la relie, et chaque motif y reste vivant.');
     bloc('Ce qui est calculé', 'Mandelbrot : la suite z → z² + c depuis z = 0 ; un point de l’image est un c. Julia : la même suite, c fixé ; un point de l’image est le départ z.',

@@ -1,6 +1,6 @@
 # L'Herbier de l'infini — notes
 
-Module fractales de Voyages. Le moteur et le voyage de quinze minutes (`FR`) sont décrits dans `CONTRAT.md` ; ces notes couvrent l'interface et les ateliers (`HERB`).
+Module fractales de Voyages. Le moteur et le grand voyage (`FR`) sont décrits dans `CONTRAT.md` ; ces notes couvrent l'interface et les ateliers (`HERB`).
 
 ## Construire et ouvrir
 `node construire.mjs` écrit `herbier-autonome.html` (un seul fichier, file://, aucune requête réseau). Un fichier du moteur absent est sauté : la page ouvre alors sur les ateliers.
@@ -38,6 +38,18 @@ s.instantane();                     // canvas : l'image affichée, pour le racco
 s.liberer();                        // alias arreter
 ```
 La scène pose son canevas dans `#fr-scenes` et règle son opacité selon `fondu`. La définition descend (jusqu'à ×0,35) si les images dépassent 30 ms et remonte sous 19 ms.
+
+## Plongée douce et nette (23/12, après essai réel sur tablette)
+Constat : trop rapide au départ (1,2 doublement par seconde à la 8e seconde, 2,1 en pointe), saccades, couches agrandies jusqu'à 9 fois qui devenaient nettes d'un coup. Règles désormais (elles remplacent, plus bas, ce qui concerne les ébauches et l'allure) :
+- **Allure** (fr-voyage.js, `rythmer`) : chaque plongée a une croisière (`allure`, doublements par seconde), deux rampes et deux vitesses de bout, réglées dans `chemins/fabriquer.mjs` ; la durée s'en déduit. Houle de 17 s, la même que pour la lumière et le son. Le voyage dure 19 min 40 sur un appareil qui suit.
+- **Une clé par demi-doublement** (`decouper`, `specCreneau`), toutes de la même taille, assez fines pour n'être jamais agrandies plus de 1,46 fois ; 1,9 quand la puce ne suit vraiment pas (`GROS`). Plus d'ébauches dans le voyage.
+- **Retenue** : l'allure est au plus l'avance déjà calculée (en doublements) divisée par 3,4 s. Le calcul traîne : la plongée ralentit avant le flou, et ne s'arrête pas (`FILET`).
+- **Fondu continu** (fr-moteur.js, `couchesVoyage`) : le poids d'une clé ne dépend que de la vue ; une clé en retard monte en 1,2 s ; son bord reste adouci tant qu'il est à l'écran.
+- **Rien n'attend la carte graphique** : une clôture suit chaque envoi (`jalonner`, `relever`), d'où le temps vrai du calcul et de l'affichage. Tranches de 4 à 18 ms selon le débit mesuré et le coût connu de chaque ligne (`profil`) ; pas de nouvelle tranche tant que la précédente n'est pas finie. Textures des clés réemployées (`prendre`, fr-gl.js). La sonde qui bloquait l'image est supprimée.
+- **Caméra** : horloge lissée (`camera`) ; une image en retard ne donne pas de bond. La position au fond se calcule depuis le bout fin (`fois`) : comptée en pas de 2^-48, elle avançait par à-coups de plusieurs pixels vers 1e-14 (retour) et 1e-21 (grande plongée).
+- **Calcul très profond** : les premières itérations, communes à la clé, viennent d'une série de degré 3 ; après un retour près de zéro, un « tremplin » en saute encore jusqu'à 156 d'un coup (fr-orbite.js). 40 à 70 itérations exécutées au lieu de 300 à 900. L'orbite garde ses chiffres près de zéro : sous 1e-38, l'ancienne image était fausse.
+- **Métamorphoses de Julia** : fondu de deux clés vives pendant que la troisième se calcule par tranches.
+- **Carte de Julia** : miniatures calculées par tranches et relues sans attente ; intérieur coloré (`bassin`) ; un autre c repart de la vue entière.
 
 ## Cadence : la plongée ne s'arrête jamais (22/12, soir)
 Défaut corrigé : le calcul perdait 15 % de son budget à chaque image de plus de 25 ms et ne le regagnait que sous 19 ms ; l'affichage seul suffisait à l'écraser au plancher (0,15 M), une clé demandait des minutes, et l'allure, liée aux clés prêtes, tombait à 5 %. Règles désormais :

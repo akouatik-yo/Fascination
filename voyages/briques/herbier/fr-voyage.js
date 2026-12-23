@@ -1,17 +1,16 @@
-/* L'Herbier de l'infini — fr-voyage.js : le voyage de 15 minutes, qui démarre seul et boucle sans coupure.
+/* L'Herbier de l'infini — fr-voyage.js : le grand voyage, qui démarre seul et boucle sans coupure.
    Un rail de segments (chemins/fr-chemins.js, calculés par chemins/fabriquer.mjs) parcouru par une horloge de progression τ :
-   - « plonge » : la hauteur de vue suit une loi douce qui ondule (houle) ; le centre suit
-     centre(h) = b + (a − b)·(h − hb)/(ha − hb), plus des écarts calculés d'avance (dec) qui tiennent l'intérieur noir sous ~15 %
-     de l'écran ; la destination est toujours atteinte exactement ;
-   - « morphe » : Julia entière dont c parcourt un chemin (clé vive à chaque image) ;
+   - « plonge » : l'allure (doublements par seconde) monte d'une rampe douce, croise en ondulant (houle), redescend ; la durée du
+     segment en découle. Le centre suit centre(h) = b + (a − b)·(h − hb)/(ha − hb), plus des écarts calculés d'avance (dec) qui
+     tiennent l'intérieur noir sous ~15 % de l'écran ; la destination est toujours atteinte exactement ;
+   - « morphe » : Julia entière dont c parcourt un chemin (clés vives, voir fr-moteur) ;
    - raccords Mandelbrot ⇄ Julia en des points de Misiurewicz c0 : la vue change de plan (z = c0 + λ (c − c0), Tan Lei 1990)
      sans que l'image change ; les deux familles de clés se recouvrent quelques secondes ;
    - « scene » : flammes, fougère, romanesco (rendus par l'interface, FR.scenes.*), en fondus enchaînés ;
    - « souffle » : la graine entière respire ; la fin rejoint exactement le début.
-   Chaque octave a deux images-clés : une ÉBAUCHE (dix fois moins de pixels), toujours calculée d'abord et jusqu'à 14 s d'avance, et
-   une clé FINE (dans un plafond de mémoire) qui la recouvre dès qu'elle est prête. La plongée ne dépend que des ébauches : si
-   l'appareil traîne, l'image est plus douce et les clés fines s'allègent, mais τ ne tombe jamais sous ALLURE_MIN. Le doigt dévie vraiment la trajectoire : au lâcher, le chemin
-   restant est recalculé depuis l'endroit où il a mené, et rejoint la même destination. */
+   Netteté garantie : une clé par demi-doublement (« créneau »), assez fine pour n'être jamais agrandie plus de GROS fois à l'écran.
+   Six clés d'avance. La plongée ne va jamais plus vite que ce que cette avance permet (retenue) : si le calcul ne suit pas, elle
+   ralentit en douceur, avant le flou, sans jamais s'arrêter. Le doigt dévie la vue ; au lâcher elle revient à son chemin. */
 (function (g) {
   'use strict';
   const FR = (g.FR = g.FR || {});
@@ -28,40 +27,49 @@
     { id: 'metamorphoses', titre: 'Les métamorphoses', sous: 'Julia, puis la vallée du haut', type: 'fractale', debut: 590, fin: 758, matiere: 'psyche' },
     { id: 'retour', titre: 'Le retour', sous: 'vers la graine', type: 'fractale', debut: 758, fin: 900, matiere: 'joyaux' }
   ];
-  const HORIZON = 14, MEMOIRE = 90e6, OCTETS_PX = 5.4, ALLURE_MIN = 0.45, DENS_ESQUISSE = 0.5, DETAIL_MIN = 0.4;
+  // chapitre → segments du rail (les durées viennent des segments)
+  const SEGMENTS = { graine: [0, 3], profondeurs: [4, 4], braise: [5, 5], jardin: [6, 6], romanesco: [7, 7], metamorphoses: [8, 10], retour: [11, 12] };
+  const GROS = [1.46, 1.9];          // agrandissement permis (px d'écran par px de clé) : la règle, et quand la puce ne suit vraiment pas
+  const PAS = 0.5, MARGE = 1.14;     // une clé par demi-doublement ; taille d'une clé par rapport à l'écran (rotation et écarts compris)
+  const AVANCE = 2.6, NB_AVANCE = 8, HORIZON = 45;   // d'avance : tant de doublements, au plus tant de clés et tant de secondes
+  const RETENUE = 3.4;               // s : l'allure ne dépasse jamais (avance en doublements) / RETENUE
+  const FILET = 0.03;                // doublements par seconde : même sans avance, la plongée ne s'arrête pas
+  const HOULE = 17;                  // s : période de l'ondulation, la même pour le mouvement, la lumière et le son
 
   function creer(I) {
     const etats = {};
     const etatM = (id) => etats[id] || (etats[id] = FR.couleur.etat(id));
-    let tSaut = 0, tPlan = 0, detailE = 1;
+    let tSaut = 0, G = [], gi = 0, classe = 0, moyG = 1, tClasse = 0, musique = 0.5;
     let segs = [], duree = 900, tau = 0, enPause = false, g_ = 1, energie = 0.5, chapitre = -1, dernierAllure = 0;
-    let dev = { x: 0, y: 0 }, seg = null, tDebut = null, scenesActives = new Map(), filamentsPrets = null, filamentsDemandes = -1;
+    let dev = { x: 0, y: 0 }, tenu = false, seg = null, tDebut = null, scenesActives = new Map(), filamentsPrets = null, filamentsDemandes = -1;
     const allure = { vitesse: 0, houle: 0.5, intensite: 0 };
     const V = {
-      CHAPITRES, allure, avance: 0, avanceFine: 0, eclat: 1, facteur: 1, opacite: 1,
+      CHAPITRES, allure, avance: 0, avanceFine: 0, reserve: 0, eclat: 1, facteur: 1, opacite: 1, sortant: null,
       get g() { return g_; },
       get enPause() { return enPause; },
       demarrer(a) {
         if (tDebut == null) tDebut = I.maintenant();
-        tau = ((a || 0) % 900 + 900) % 900; enPause = false; chapitre = -1; construire(); seg = null; dev = { x: 0, y: 0 };
-        g_ = 1; tSaut = I.maintenant();
+        tau = ((a || 0) % duree + duree) % duree; enPause = false; chapitre = -1; seg = null; dev = { x: 0, y: 0 };
+        g_ = tau > 1 ? 0.08 : 1; moyG = 1;      // reprise en route : on attend la première clé avant de reprendre l’allure
+        V.sortant = null; tSaut = I.maintenant();
         V.avancer(0);
       },
       pause(p) { enPause = !!p; },
       quitter() {
         I.raccord = null; I.couleur = null; I.opacite = 1;
-        for (const k of I.cles) k.fonduForce = null;
+        V.sortant = null;
         for (const [nom, e] of scenesActives) { try { e.sc.liberer(); } catch (x) { /* rien */ } scenesActives.delete(nom); }
       },
       moduler(e) { energie = Math.max(0, Math.min(1, +e || 0)); },
-      devier(dx, dy) { dev.x = Math.max(-0.14, Math.min(0.14, dev.x - dx)); dev.y = Math.max(-0.14, Math.min(0.14, dev.y + dy)); },
-      lacher() { engager(); },
+      devier(dx, dy) { tenu = true; dev.x = Math.max(-0.14, Math.min(0.14, dev.x - dx)); dev.y = Math.max(-0.14, Math.min(0.14, dev.y + dy)); },
+      lacher() { tenu = false; },
       etat(enCours) {
         const c = CHAPITRES[Math.max(0, chapitre)];
         return { enCours: !!enCours, enPause, t: tau, duree, profondeur: I.vue ? Math.log10(I.vue.h) : 0,
           chapitre: c ? { index: Math.max(0, chapitre), id: c.id, titre: c.titre, sous: c.sous, type: c.type, debut: c.debut, fin: c.fin } : null };
       },
-      avancer, planifier, necessaire, perimee, aVenir, cleFinie, specSecours
+      avancer, planifier, necessaire, perimee, aVenir, specSecours, couvrant,
+      get liste() { return G; }, get indice() { return gi; }, get classe() { return classe; }, get segments() { return segs; }
     };
 
     // ---------- construction du rail ----------
@@ -70,14 +78,13 @@
       segs = [];
       let t = 0;
       for (const s0 of (C.voyage || [])) {
-        const s = Object.assign({}, s0, { t0: t, t1: t + s0.duree, index: segs.length, version: 0 });
+        const s = Object.assign({}, s0, { t0: t, index: segs.length });
         if (s.type === 'plonge') {
           s.b = hp().bits(Math.min(s.de.h, s.vers.h)) + 16;
           s.ax = hp().lire(s.de.cx, s.b); s.ay = hp().lire(s.de.cy, s.b);
           s.bx = hp().lire(s.vers.cx, s.b); s.by = hp().lire(s.vers.cy, s.b);
           s.la = Math.log2(s.de.h); s.lb = Math.log2(s.vers.h);
           s.angle = (s.angle || [0, 0]).slice();
-          s.devx = 0; s.devy = 0;                  // déviation engagée (unités du plan), portée par le bout grossier
           if (s.c) s.c = { x: String(s.c[0]), y: String(s.c[1]) };
         }
         if (s.type === 'souffle') { const b = 80; s.b = b; s.x = hp().lire(s.vue.cx, b); s.y = hp().lire(s.vue.cy, b); }
@@ -85,7 +92,7 @@
           const r = s.raccord, l = FR.pilote.lambda({ r: Number(r.c0[0]), i: Number(r.c0[1]) }, r.k, r.p);
           s.R = { c0x: Number(r.c0[0]), c0y: Number(r.c0[1]), lr: l.lr, li: l.li, cid: String(r.c0[0]) + ',' + String(r.c0[1]), angle: l.angle, module: l.module };
         }
-        segs.push(s); t += s0.duree;
+        segs.push(s);
       }
       // après un raccord, le segment de l'autre famille part du même point : hauteur et angle déduits de λ
       for (let i = 1; i < segs.length; i++) {
@@ -96,20 +103,52 @@
           b.Rprec = a.R; b.famPrec = a.fam;
         }
       }
+      for (const s of segs) { s.t0 = t; if (s.type === 'plonge') rythmer(s); s.t1 = t = s.t0 + s.duree; }
       duree = Math.max(t, 1);
+      for (const c of CHAPITRES) { const [i, j] = SEGMENTS[c.id]; if (segs[j]) { c.debut = segs[i].t0; c.fin = segs[j].t1; } }
+      G = [];
+      for (const s of segs) if (s.type === 'plonge' || s.type === 'souffle') decouper(s);
+    }
+    // allure du segment : rampes douces aux deux bouts, croisière qui ondule. La durée est celle qu'il faut pour parcourir
+    // tous ses doublements ; s.e = part du chemin (en log2 h) parcourue, tabulée.
+    function rythmer(s) {
+      const n = Math.abs(s.lb - s.la), v = s.allure || 0.45, [r0, r1] = s.rampes || [10, 10], [v0, v1] = s.bouts || [0, 0], A = 0.2;
+      const f = (t, D) => v * (v0 / v + (1 - v0 / v) * doux(t / r0)) * (v1 / v + (1 - v1 / v) * doux((D - t) / r1)) * (1 + A * Math.sin(2 * Math.PI * (s.t0 + t) / HOULE));
+      const table = (D) => { const m = Math.ceil(D * 6), E = new Float64Array(m + 1); for (let i = 0; i < m; i++) E[i + 1] = E[i] + f((i + 0.5) * D / m, D) * D / m; return E; };
+      let a = 1, b = n / v * 3 + r0 + r1;
+      for (let i = 0; i < 30; i++) { const m = (a + b) / 2, E = table(m); if (E[E.length - 1] < n) a = m; else b = m; }
+      s.duree = b; s.e = table(b); const fin = s.e[s.e.length - 1]; for (let i = 0; i < s.e.length; i++) s.e[i] /= fin;
+    }
+    // un créneau par demi-doublement ; plus court là où le centre se déplace vite, pour que la clé garde sa taille
+    function decouper(s) {
+      const souffle = s.type === 'souffle', n = Math.abs(s.lb - s.la);
+      if (!souffle) { s.dx = hp().nombre(s.ax - s.bx, s.b); s.dy = hp().nombre(s.ay - s.by, s.b); }
+      for (let a = 0; a < 1 - 1e-9;) {
+        let cr = null, b = 1;
+        for (const p of souffle ? [9] : [PAS, 0.42, 0.34, 0.26, 0.19, 0.13]) {
+          const k = Math.max(1, Math.ceil((1 - a) * n / p - 1e-6)); b = souffle || k === 1 ? 1 : a + (1 - a) / k;       // parts égales jusqu'au bout
+          cr = { s, g: G.length, uA: souffle ? 0 : inverse(s, a), uB: souffle ? 1 : inverse(s, b) };
+          cr.tA = s.t0 + cr.uA * s.duree; cr.tB = s.t0 + cr.uB * s.duree;
+          cr.lA = souffle ? Math.log2(s.vue.h) : s.la + (s.lb - s.la) * a; cr.lB = souffle ? cr.lA : s.la + (s.lb - s.la) * b;
+          cr.L = souffle ? cr.lA + Math.log2(1.06) : Math.max(cr.lA, cr.lB);         // étendue la plus large montrée par cette clé
+          cr.p = Math.abs(cr.lB - cr.lA);
+          if (emprise(cr).m <= MARGE * 2 ** (PAS - cr.p)) break;
+        }
+        G.push(cr); a = b;
+      }
+    }
+    function inverse(s, e) {
+      const E = s.e; let a = 0, b = E.length - 1;
+      if (e >= 1) return 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (E[m] <= e) a = m; else b = m; }
+      return (a + (e - E[a]) / (E[b] - E[a] || 1)) / (E.length - 1);
     }
 
     // ---------- vues ----------
     // écran en hauteur : tout le voyage tourne d'un quart de tour, la graine et les Julia (plus larges que hautes) emplissent
     // la longueur de l'écran au lieu d'y flotter (les chemins sont contrôlés dans les deux sens par fabriquer.mjs)
     const pivot = () => (I.H > I.W * 1.15 ? Math.PI / 2 : 0);
-    function loi(s, u) {
-      const m = s.houle || 0, A = s.amplitude == null ? 0.4 : s.amplitude;
-      let e = m ? u - A * Math.sin(2 * Math.PI * m * u) / (2 * Math.PI * m) : u;
-      const [d0, d1] = s.doux || [true, true];
-      if (d0 && d1) e = tresDoux(e); else if (d0) e = 2 * tresDoux(e / 2); else if (d1) e = 2 * tresDoux(0.5 + e / 2) - 1;
-      return e;
-    }
+    function loi(s, u) { const E = s.e, x = Math.max(0, Math.min(1, u)) * (E.length - 1), i = Math.min(E.length - 2, Math.floor(x)); return E[i] + (E[i + 1] - E[i]) * (x - i); }
     function ecart(s, l) {                         // écarts calculés d'avance, interpolés en log2 h
       const d = s.dec; if (!d || !d.length) return [0, 0];
       const asc = d[d.length - 1][0] > d[0][0];
@@ -122,15 +161,19 @@
       }
       return [0, 0];
     }
+    function fois(d, f) {                          // d (BigInt) × f (nombre entre 0 et 1, aussi petit qu'on veut)
+      if (!(f > 0)) return 0n;
+      const e = 52 - Math.floor(Math.log2(f)); return d * BigInt(Math.round(f * 2 ** Math.min(e, 1000))) >> BigInt(Math.min(e, 1000));
+    }
     function vuePlonge(s, u) {
       const e = loi(s, u), l = s.la + (s.lb - s.la) * e, h = 2 ** l;
       const ha = 2 ** s.la, hb = 2 ** s.lb;
-      const f = Math.max(0, Math.min(1, Math.abs(ha - hb) > 0 ? (h - hb) / (ha - hb) : 0));   // 1 au départ, 0 à l'arrivée
-      const F = BigInt(Math.round(f * 2 ** 48));
-      let x = s.bx + ((s.ax - s.bx) * F >> 48n), y = s.by + ((s.ay - s.by) * F >> 48n);
+      // part du trajet comptée depuis le bout FIN, en virgule flottante : au fond, elle est bien plus petite que 2^-48 de l'ensemble
+      // (comptée en pas fixes, la caméra avançait par saccades de plusieurs pixels autour de 1e-14 et de 1e-21)
+      const versFin = hb < ha, f = Math.max(0, Math.min(1, Math.abs(ha - hb) > 0 ? (versFin ? (h - hb) / (ha - hb) : (h - ha) / (hb - ha)) : 0));
+      let x = versFin ? s.bx + fois(s.ax - s.bx, f) : s.ax + fois(s.bx - s.ax, f), y = versFin ? s.by + fois(s.ay - s.by, f) : s.ay + fois(s.by - s.ay, f);
       const [ox, oy] = ecart(s, l);
-      const wdev = s.la > s.lb ? f : 1 - f;          // la déviation est portée par le bout grossier : elle s'éteint au bout fin
-      x = hp().ajouter(x, s.b, ox * h + s.devx * wdev); y = hp().ajouter(y, s.b, oy * h + s.devy * wdev);
+      x = hp().ajouter(x, s.b, ox * h); y = hp().ajouter(y, s.b, oy * h);
       const angle = s.angle[0] + (s.angle[1] - s.angle[0]) * doux(u) + pivot();
       return { fam: s.fam, b: s.b, x, y, h, angle, c: s.c ? { x: s.c.x, y: s.c.y } : null, l };
     }
@@ -159,19 +202,25 @@
     function avancer(dt) {
       if (!segs.length) construire();
       if (!segs.length) return;
-      // allure : pleine dès qu'une ébauche est prête d'avance. Sinon on continue sur la couche présente, un peu moins vite ;
-      // seulement si elle devient illisible (un pixel de clé pour dix d'écran), ou si l'on recule vers du vide, on retient davantage.
-      let cible = 1;
-      if (!I.virtuel && I.maintenant() - tSaut > 2500) {       // au départ, l'ébauche de la première image suffit
-        cible = ALLURE_MIN + (1 - ALLURE_MIN) * Math.max(0, Math.min(1, V.avance / 1.5));
-        if (V.avance < 0.5 && (I.nettete < 0.1 || (seg && seg.type === 'plonge' && seg.lb > seg.la))) cible = 0.2;
+      // retenue : la vitesse est au plus l'avance (en doublements déjà calculés devant nous) divisée par RETENUE. L'avance fond, la
+      // plongée ralentit d'autant et n'arrive jamais au bout de ce qui est net ; elle revient, l'allure remonte sans brusquerie.
+      musique += (energie - musique) * Math.min(1, dt / 1.5);
+      const voulue = (I.reglages.vitesse || 1) * (0.88 + 0.24 * musique), s0 = segA(tau);
+      let but = 1;
+      if (!I.virtuel) {
+        const e = etendue(), v0 = s0.type === 'plonge' ? pente(s0, (tau - s0.t0) / s0.duree) * voulue : 0;
+        V.reserve = e.octaves; V.avance = e.secondes; V.avanceFine = e.secondes;
+        but = Math.min(1, e.secondes / RETENUE / voulue);
+        if (v0 > 1e-4) but = Math.min(1, Math.max(e.octaves / RETENUE, I.gros > 1.95 ? FILET / 4 : FILET) / v0);
+        else but = Math.max(but, 0.05);
       }
-      g_ += (cible - g_) * Math.min(1, dt * (cible < g_ ? 2 : 1.2));
-      const vitesse = (I.reglages.vitesse || 1) * (0.8 + 0.4 * energie) * g_;
+      g_ = but < g_ ? Math.max(but, g_ - dt * 0.6) : Math.min(but, g_ + dt * 0.18 * (0.3 + g_));
+      if (dt && !enPause) moyG += (g_ - moyG) * Math.min(1, dt / 8);
+      const vitesse = voulue * g_;
       const dtau = enPause ? 0 : dt * vitesse;
       tau += dtau;
       if (tau >= duree) tau -= duree;
-      dev.x *= Math.exp(-dt / 8); dev.y *= Math.exp(-dt / 8);
+      if (!tenu) { dev.x *= Math.exp(-dt / 5); dev.y *= Math.exp(-dt / 5); }
       const s = segA(tau), u = Math.max(0, Math.min(1, (tau - s.t0) / s.duree));
       if (s !== seg) { const prec = seg; seg = s; entrerSegment(s, prec); }
       const v = vueDe(s, s.type === 'scene' ? 1 : u);
@@ -185,22 +234,19 @@
       // raccord : actif quelques secondes de part et d'autre de la bascule
       const R = s.R && (s.t1 - tau) < 4 ? s.R : (s.Rprec && tau - s.t0 < 3 ? s.Rprec : null);
       I.raccord = R;
-      if (s.Rprec) {
-        const f = 1 - doux((tau - s.t0) / 1.5);
-        for (const k of I.cles) if (k.fam === s.famPrec && k.raison === 'voyage') k.fonduForce = f;
-      }
+      V.sortant = s.Rprec && tau - s.t0 < 2.4 ? { fam: s.famPrec, f: 1 - doux((tau - s.t0) / 2.4) } : null;
       scenes(dt, dtau);
       // chapitre, couleur, allure
       const ci = CHAPITRES.findIndex((c) => tau >= c.debut && tau < c.fin);
       if (ci !== chapitre) { chapitre = ci; const c = CHAPITRES[ci]; if (c) I.emettre('chapitre', { index: ci, id: c.id, titre: c.titre, sous: c.sous, type: c.type, matiere: c.matiere }); }
-      allure.houle = 0.5 + 0.5 * Math.sin(2 * Math.PI * tau / 17);
+      allure.houle = 0.5 + 0.5 * Math.sin(2 * Math.PI * tau / HOULE);
       allure.intensite = Math.sin(Math.PI * tau / duree) ** 2;
-      allure.vitesse = s.type === 'plonge' ? Math.abs((vuePlonge(s, Math.min(1, u + 0.01)).l - vuePlonge(s, u).l) / (0.01 * s.duree)) * vitesse : 0;
+      allure.vitesse = s.type === 'plonge' ? pente(s, u) * vitesse : 0;
       I.couleur = couleurA(tau, s);
       V.eclat = Math.min(1, 0.35 + (I.maintenant() - tDebut) / 900);
       const now = I.maintenant();
       if (now - dernierAllure > 250) { dernierAllure = now; I.emettre('allure', { vitesse: allure.vitesse, houle: allure.houle, intensite: allure.intensite }); }
-      if (v && v.vive && V.opacite > 0) I.cleVive();
+
     }
     function entrerSegment(s, prec) {
       if (prec && prec.R && s.fam && s.fam !== prec.fam) I.emettre('raccord', { de: prec.fam, vers: s.fam });
@@ -266,147 +312,99 @@
       return e;
     }
 
-    // ---------- déviation engagée au lâcher : le chemin restant part de là où le doigt a mené ----------
-    function engager() {
-      const s = seg;
-      if (!s || s.type !== 'plonge' || (!dev.x && !dev.y)) return;
-      const u = Math.max(0, Math.min(1, (tau - s.t0) / s.duree));
-      const v = vuePlonge(s, u), k = v.h, c = Math.cos(v.angle), sn = Math.sin(v.angle);
-      const px = (c * dev.x - sn * dev.y) * k, py = (sn * dev.x + c * dev.y) * k;
-      const ha = 2 ** s.la, hb = 2 ** s.lb, f = Math.max(0, Math.min(1, (v.h - hb) / (ha - hb))), w = s.la > s.lb ? f : 1 - f;
-      if (w < 0.03) { return; }                    // tout près de la destination (raccord) : le décalage s'éteint seul
-      s.devx += px / w; s.devy += py / w;
-      dev = { x: 0, y: 0 };
-      s.version++; s.creneaux = null;
-    }
-
     // ---------- clés à calculer d'avance ----------
-    function creneaux(s) {
-      if (s.creneaux) return s.creneaux;
-      const N = Math.max(60, Math.ceil(Math.abs(s.lb - s.la) * 24)), pts = [];
-      for (let i = 0; i <= N; i++) { const u = i / N; pts.push({ u, t: s.t0 + u * s.duree, l: vuePlonge(s, u).l }); }
-      const out = [], sens = s.lb < s.la ? -1 : 1, l0 = s.la;
-      let cour = null;
-      for (const p of pts) {
-        const j = Math.floor(sens * (p.l - l0) + 1e-9);
-        if (!cour || j !== cour.j) { cour = { j, pts: [] }; out.push(cour); }
-        cour.pts.push(p);
-      }
-      s.creneaux = out.map((c, i) => ({ j: c.j, tA: c.pts[0].t, tB: c.pts[c.pts.length - 1].t, uA: c.pts[0].u, uB: c.pts[c.pts.length - 1].u, i }));
-      return s.creneaux;
-    }
-    function specCreneau(s, cr, dens, marge) {
-      const W = I.W, H = I.H, d = dens || I.densCle();
-      const vs = [];
-      for (let i = 0; i <= 6; i++) vs.push(vuePlonge(s, cr.uA + (cr.uB - cr.uA) * i / 6));
-      const ref = vs[3];
-      const hmax = Math.max(...vs.map((v) => v.h)), px0 = (hmax / Math.min(W, H)) / d;
-      let ex = 0, ey = 0;
-      const ca = Math.cos(-ref.angle), sa = Math.sin(-ref.angle), m = 1 + 2 * (marge || 0.15);
-      for (const v of vs) {
-        const p = v.h / Math.min(W, H), dx = hp().nombre(v.x - ref.x, s.b), dy = hp().nombre(v.y - ref.y, s.b);
-        const cv = Math.cos(v.angle), sv = Math.sin(v.angle);
-        for (const [fx, fy] of [[-W / 2, -H / 2], [W / 2, -H / 2], [-W / 2, H / 2], [W / 2, H / 2]]) {
-          const X = dx + (cv * fx - sv * fy) * p * m, Y = dy + (sv * fx + cv * fy) * p * m;
-          ex = Math.max(ex, Math.abs(ca * X - sa * Y)); ey = Math.max(ey, Math.abs(sa * X + ca * Y));
-        }
-      }
-      // jamais plus de 4096 px de côté ni de PX_MAX pixels : on desserre la finesse, on ne rogne pas la clé
-      const px = px0 * Math.max(1, 2 * Math.max(ex, ey) / px0 / 4096, Math.sqrt(4 * ex * ey / (px0 * px0) / I.PX_MAX));
-      return { id: 'v' + s.index + '.' + s.version + ':' + cr.i, fam: s.fam, x: ref.x, y: ref.y, b: s.b, c: s.c, angle: ref.angle,
-        px, W: Math.min(4096, Math.ceil(2 * ex / px)), H: Math.min(4096, Math.ceil(2 * ey / px)), raison: 'voyage', tauA: cr.tA, tauB: cr.tB, dens: d * px0 / px };
-    }
     const enAvant = (t) => ((t - tau) % duree + duree) % duree;       // délai avant t, sur la boucle
-    function dedans(k) { return enAvant(k.tauA) > duree - (k.tauB - k.tauA) - 1.5 || enAvant(k.tauA) < 0.05; }
-    // finesse d'une ébauche : ce que l'appareil sait calculer dans la moitié du temps que dure l'octave
-    function specEsquisse(s, cr) {
-      const c = I.cad, d0 = DENS_ESQUISSE * detailE;
-      let sp = specCreneau(s, cr, d0, 0.06);
-      if (c.debit && c.coutPx && c.cadenceMs) {
-        const parS = c.debit * Math.max(0.35, Math.min(0.6, c.calc / c.cadenceMs)) * 1000, t = sp.W * sp.H * c.coutPx / parS, dispo = 0.5 * Math.max(0.35, cr.tB - cr.tA);
-        if (t > dispo) sp = specCreneau(s, cr, Math.max(0.2, d0 * Math.sqrt(dispo / t)), 0.06);
+    const pente = (s, u) => { const E = s.e, i = Math.min(E.length - 2, Math.max(0, Math.floor(u * (E.length - 1)))); return (E[i + 1] - E[i]) * (E.length - 1) * Math.abs(s.lb - s.la) / s.duree; };
+    // place de l'écran dans la clé : centre et étendue de tout ce que le créneau montrera, bord adouci compris (fr-moteur, BORD).
+    // En nombres ordinaires : seuls comptent les écarts à la vue du milieu.
+    function emprise(cr) {
+      const s = cr.s, W = I.Wp || I.W, H = I.Hp || I.H, m = Math.min(W, H), pr = I.H > I.W * 1.15 ? Math.PI / 2 : 0, vs = [];
+      for (let i = 0; i <= 4; i++) {
+        if (s.type === 'souffle') { vs.push({ h: s.vue.h * (1 + 0.06 * i / 4), x: 0, y: 0, a: pr }); continue; }
+        const l = cr.lA + (cr.lB - cr.lA) * i / 4, h = 2 ** l, u = inverse(s, (l - s.la) / (s.lb - s.la)), hf = 2 ** Math.min(s.la, s.lb), f = (h - hf) / (2 ** s.la - 2 ** s.lb), [ox, oy] = ecart(s, l);
+        vs.push({ h, f, ox: ox * h, oy: oy * h, a: s.angle[0] + (s.angle[1] - s.angle[0]) * doux(u) + pr });
       }
-      const f = specDims(s, cr, sp);
-      return Object.assign(sp, { id: sp.id + 'e', esquisse: true, preW: f.W, preH: f.H });
+      const ref = vs[2], p0 = 2 ** cr.L / m, ca = Math.cos(-ref.a), sa = Math.sin(-ref.a);
+      let x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300;
+      for (const v of vs) {
+        const p = v.h / m, cv = Math.cos(v.a), sv = Math.sin(v.a);
+        const dx = s.dx === undefined ? 0 : s.dx * (v.f - ref.f) + v.ox - ref.ox, dy = s.dx === undefined ? 0 : s.dy * (v.f - ref.f) + v.oy - ref.oy;
+        for (const [fx, fy] of [[-W / 2, -H / 2], [W / 2, -H / 2], [-W / 2, H / 2], [W / 2, H / 2]]) {
+          const X = dx + (cv * fx - sv * fy) * p, Y = dy + (sv * fx + cv * fy) * p, a = ca * X - sa * Y, b = sa * X + ca * Y;
+          x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b);
+        }
+      }
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, bord = 0.08 * m;
+      return { x: ca * mx + sa * my, y: -sa * mx + ca * my, m: Math.max(((x1 - x0) / p0 + bord) / W, ((y1 - y0) / p0 + bord) / H) };
     }
-    function specDims(s, cr, sp) { const q = I.densCle() / sp.dens; return { W: sp.W * q, H: sp.H * q }; }
+    function specCreneau(cr, gros) {
+      const W = I.Wp, H = I.Hp, e = emprise(cr), d = 2 ** PAS / gros;
+      const px = 2 ** cr.L / Math.min(W, H) / d * Math.max(1, e.m / MARGE), s = cr.s;
+      const v = s.type === 'souffle' ? vueSouffle(s, 0.5) : vuePlonge(s, inverse(s, ((cr.lA + cr.lB) / 2 - s.la) / (s.lb - s.la)));
+      return { id: 'v' + cr.g, g: cr.g, L: cr.L, fam: v.fam, x: hp().ajouter(v.x, v.b, e.x), y: hp().ajouter(v.y, v.b, e.y), b: v.b, c: v.c, angle: v.angle,
+        px, W: Math.min(4096, Math.ceil(W * d * MARGE)), H: Math.min(4096, Math.ceil(H * d * MARGE)), raison: 'voyage', reserve: true, dens: d * I.W / W, tA: cr.tA, tB: cr.tB, indice: indiceIt(cr) };
+    }
+    // itérations de la clé voisine déjà calculée : l'orbite n'est pas plus longue qu'il ne faut
+    function indiceIt(cr) { for (const d of [-1, 1, -2]) { const k = I.cle('v' + (cr.g + d)), q = G[cr.g + d]; if (k && k.stats && q && q.s === cr.s) return k.stats.nMax; } return 0; }
+    function situer() {                            // créneau où l'on est, ou le prochain (scène, métamorphose)
+      const n = G.length; let i = Math.min(gi, n - 1);
+      if (!(tau >= G[i].tA && tau <= G[i].tB)) { i = 0; while (i < n && G[i].tB < tau) i++; if (i === n) i = 0; }
+      return i;
+    }
+    const pretG = (i) => { const k = I.cle('v' + G[i].g); return !!k && k.etat === 'pret'; };
+    // ce qui est déjà calculé devant nous, d'un seul tenant : en doublements et en secondes
+    function etendue() {
+      gi = situer(); const n = G.length; let octaves = 0, secondes = 0, i = gi, t = tau;
+      for (let q = 0; q < NB_AVANCE + 1; q++, i = (i + 1) % n) {
+        const c = G[i], trou = ((c.tA - t) % duree + duree) % duree;
+        if (q || t < c.tA) { if (trou < duree / 2) { secondes += trou; octaves += trou > 6 ? 9 : 0; } }
+        if (secondes > HORIZON) break;
+        if (!pretG(i)) break;
+        const dans = q === 0 && tau >= c.tA && tau <= c.tB, part = dans ? (c.tB - tau) / (c.tB - c.tA || 1) : 1;
+        octaves += c.s.type === 'souffle' ? 9 : dans ? Math.abs(I.vue && I.vue.l != null && I.vue.fam === c.s.fam ? c.lB - I.vue.l : (c.lB - c.lA) * part) : Math.abs(c.lB - c.lA);
+        secondes += dans ? c.tB - tau : c.tB - c.tA; t = c.tB;
+      }
+      return { octaves, secondes };
+    }
     function planifier() {
-      const now = I.maintenant(), dt = Math.max(0, Math.min(0.5, (now - tPlan) / 1000)); tPlan = now;
-      let avance = HORIZON, fine = HORIZON, octets = 0, nAvance = 0, manque = false, manqueFine = false;
-      const liste = [], esquisses = new Map();
-      for (const s of segs) {
-        if (s.type !== 'plonge') continue;
-        for (const cr of creneaux(s)) {
-          const a = enAvant(cr.tA), dans = a > duree - (cr.tB - cr.tA);
-          if (dans || a < HORIZON) liste.push({ s, cr, a: dans ? 0 : a });
-        }
+      if (!G.length) return;
+      gi = situer(); const n = G.length, now = I.maintenant();
+      // la puce ne suit pas (allure retenue sous la moitié) : clés deux fois plus légères, toujours sous 2 ; elle suit de nouveau : retour à la règle
+      if (!I.virtuel && now - tSaut > 9000 && now - tClasse > 15000) {
+        if (classe === 0 && moyG < 0.35) { classe = 1; tClasse = now; } else if (classe === 1 && moyG > 0.8 && now - tClasse > 30000) { classe = 0; tClasse = now; }
       }
-      liste.sort((p, q) => p.a - q.a);
-      // 1. les ébauches, sur tout l'horizon : elles passent devant les clés fines des 3 s qui les précèdent
-      if (!I.virtuel) for (const { s, cr, a } of liste) {
-        const id = 'v' + s.index + '.' + s.version + ':' + cr.i + 'e';
-        let k = I.cle(id);
-        if (!k) k = I.demanderCle(Object.assign(specEsquisse(s, cr), { prio: a - 10 }));
-        // l'octave en cours, presque finie et pas commencée : la suivante passe devant
-        k.prio = a - 10 + (k.etat === 'attente' && dansCreneau(cr) && enAvant(cr.tB) < 0.7 ? 1.5 : 0); k.tauA = cr.tA; k.tauB = cr.tB; esquisses.set(cr, k);
-        const pleine = I.cle(id.slice(0, -1));
-        if (k.etat !== 'pret' && !(pleine && pleine.etat === 'pret') && !manque) { avance = Math.min(avance, a); manque = true; }
+      V.facteur = GROS[0] / GROS[classe];
+      const gros = GROS[classe] / I.finesse;
+      let manque = 0;
+      for (let q = 0, o = 0; q <= NB_AVANCE && o < AVANCE; q++) {
+        const i = (gi + q) % n, cr = G[i], a = q === 0 && tau >= cr.tA ? 0 : enAvant(cr.tA);
+        if (a > HORIZON) break;
+        let k = I.cle('v' + cr.g);
+        if (k && k.etat === 'attente' && k.gros !== gros) { I.oublier(k); k = null; }
+        if (!k) { k = I.demanderCle(Object.assign(specCreneau(cr, gros), { prio: q })); k.gros = gros; }
+        k.prio = q - 10; if (k.etat !== 'pret') manque++; o += q || a ? cr.p : Math.abs(cr.lB - (I.vue && I.vue.l != null ? I.vue.l : cr.lB));
       }
-      // 2. les clés fines, dans la mémoire permise ; plus légères si le débit mesuré ne permet pas de les finir à temps
-      const debit = I.cad.fenetres > 3 ? I.cad.capacite * 0.8 : 0;   // pas par seconde
-      let libre = now;
-      for (const { s, cr, a } of liste) {
-        const id = 'v' + s.index + '.' + s.version + ':' + cr.i, e = esquisses.get(cr);
-        let k = I.cle(id);
-        const neuve = !k || k.etat === 'attente';
-        if (neuve && !I.virtuel && debit && e && e.prepa) {
-          const sp = specCreneau(s, cr), besoin = sp.W * sp.H * e.prepa.cout / debit;       // secondes de calcul
-          const reste = (dansCreneau(cr) ? enAvant(cr.tB) : a + (cr.tB - cr.tA) * 0.6) / Math.max(0.3, g_) - (libre - now) / 1000;
-          if (besoin > reste) {
-            const f = V.facteur * Math.sqrt(Math.max(0, reste) / besoin);
-            if (now - tSaut > 2500 && a > 0) V.facteur = Math.max(DETAIL_MIN, Math.max(f, V.facteur - 0.12));
-            if (k) { I.oublier(k); k = null; }
-            if (f < DETAIL_MIN) { manqueFine = true; fine = Math.min(fine, a); continue; }                  // l'ébauche suffira pour cette octave
-          }
-        }
-        if (!k) k = I.demanderCle(Object.assign(specCreneau(s, cr), { prio: a - 7, mere: e ? e.id : null }));
-        k.prio = a - 7; k.tauA = cr.tA; k.tauB = cr.tB;
-        if (a > 0) { octets += k.W * k.H * OCTETS_PX; nAvance++; if (octets > MEMOIRE && nAvance > 2) { if (!manqueFine) fine = Math.min(fine, a); break; } }
-        if (k.etat !== 'pret') {
-          if (debit && k.cout) libre += k.W * k.H * k.cout * (1 - (k.gk ? k.gk.lignes / k.gk.H : 0)) / debit * 1000;
-          if (!manqueFine) { fine = Math.min(fine, a); manqueFine = true; }
-        }
-      }
-      if (I.virtuel) avance = fine;
-      else if (!manqueFine || (fine > 2 && avance > 3)) V.facteur = Math.min(1, V.facteur + dt * 0.05);
-      // les ébauches elles-mêmes prennent du retard : plus légères ; de l'avance alors que les clés
-      // fines n'arrivent pas : plus riches, ce sont elles qu'on voit
-      if (now - tSaut > 2500) detailE = Math.max(0.55, Math.min(fine > 1.5 ? Math.max(1, detailE) : 2.2, detailE + dt * (avance < 2.5 ? -0.12 : avance > 7 ? 0.08 : 0)));
-      // pendant une scène, rien à afficher en fractale : tout le temps de calcul va aux clés du retour
-      V.avance = avance; V.avanceFine = fine;
+      if (!manque) parfaire(GROS[0] / I.finesse);
     }
-    const dansCreneau = (cr) => enAvant(cr.tA) > duree - (cr.tB - cr.tA);
-    // une clé fine finie alors que son octave est déjà entamée : les suivantes seront un peu plus légères
-    function cleFinie(k) {
-      if (I.virtuel || k.esquisse || I.maintenant() - tSaut < 4000) return;
-      if (enAvant(k.tauA) > duree / 2) V.facteur = Math.max(DETAIL_MIN, V.facteur * 0.94);
+    // clé légère à l'écran alors que rien ne manque devant : la clé pleine la recouvre
+    function parfaire(gros) {
+      const cr = G[gi]; if (!cr || tau < cr.tA) return;
+      const k = I.cle('v' + cr.g), id = 'v' + cr.g + 'b';
+      if (k && k.etat === 'pret' && k.gros > gros * 1.01 && !I.cle(id) && cr.tB - tau > 1.5) { const n = I.demanderCle(Object.assign(specCreneau(cr, gros), { id, prio: -5 })); n.gros = gros; }
     }
-    // dernier filet du moteur : une ébauche très légère de l'octave où l'on sera dans un instant
+    const rang = (k) => { const n = G.length, d = ((k.g - gi) % n + n) % n; return d > n / 2 ? d - n : d; };
+    // dernier filet du moteur : une clé légère du créneau où l'on est
     let nSecours = 0;
     function specSecours() {
-      const s = segA((tau + 0.8) % duree);
-      if (s.type !== 'plonge') return null;
-      const c = creneaux(s), cr = c.find((x) => tau + 0.8 >= x.tA && tau + 0.8 < x.tB) || c[0];
-      const sp = specCreneau(s, cr, 0.28);
-      return Object.assign(sp, { id: sp.id + 'e' + ++nSecours, esquisse: true, prio: -20 });
+      const cr = G[gi]; if (!cr || cr.s.type === 'scene') return null;
+      const sp = specCreneau(cr, 3.4);
+      return Object.assign(sp, { id: 'secours' + ++nSecours, reserve: false, prio: -20 });
     }
-    function necessaire(k) { return k.raison === 'voyage' && !k.esquisse && dedans(k); }
-    function aVenir(k) { return dedans(k) || enAvant(k.tauA) < HORIZON + 2; }
-    function perimee(k) {
-      const sId = k.id && /^v(\d+)\.(\d+):/.exec(k.id), s = sId && segs[+sId[1]];
-      if (s && s.version !== +sId[2] && !dedans(k)) return true;   // chemin dévié : l'ancienne clé ne sert plus
-      return !aVenir(k);
-    }
+    function couvrant() { const k = G[gi] && I.cle('v' + G[gi].g); return k && k.etat === 'pret' ? k : null; }
+    function necessaire(k) { return k.raison === 'voyage' && rang(k) >= 0 && rang(k) <= 1; }
+    function aVenir(k) { const r = rang(k); return r >= -1 && r <= NB_AVANCE; }
+    function perimee(k) { return !aVenir(k) && !(V.sortant && rang(k) >= -2); }
+    construire();
     return V;
   }
 

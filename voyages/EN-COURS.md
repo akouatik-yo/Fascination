@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 12:13 (Paris)
+maj : 23/12/2026 12:14 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 12:14 : FRACTALES, réparation confirmée par le journal de la tablette** (première image à 0,56 s, noir 2 % au plus). Restent des à-coups de 100 à 400 ms et un gel de 2,3 s sur la carte de Julia : lot 6, scratchpad `reserves/L6/PRECISIONS.md`.
 - **23/12/2026 12:13 : réserves LOT 2 (Ruche, Refuge) FAIT et commité.** Robot d'essais lancé : agent ae3bde75dcbef752e (Opus). Prochaine place : `tablette/BRIEF-ILES.md`.
 - **23/12/2026 12:05 : PREMIER JOURNAL REÇU** (scratchpad `journal/recus/`, hors dépôt) : IndexedDB et export marchent dans la WebView. Constats : scratchpad `tablette/CONSTATS.md` (boutique à 59 images/s mais blocages en changeant de pièce ; Îles : gel de 1,3 à 5,2 s à chaque onglet, qualité tombée à éco ×0,60 et jamais remontée).
   - DÈS QU'UNE PLACE SE LIBÈRE, dans cet ordre : (1) robot d'essais automatiques demandé par le commanditaire, brief `essais/BRIEF.md` (Opus élevé) ; (2) ouvertures sans gel, brief `tablette/BRIEF-ILES.md` (Opus élevé) ; puis réserves lots 6 et 7.

@@ -174,6 +174,7 @@ class WebNode {
     this.extraDrop = 0;  // dewdrop radius if sitting right on this junction
     this.charge = 0;     // masse ajoutée (rosée, proie), en multiple de la masse propre : pèse avec la gravité
     this.energy = 0;
+    this._i = -1;        // rang dans les tableaux du pas de calcul
   }
   setMass(m) {
     this.mass = m;
@@ -495,6 +496,14 @@ class EightEarPerception {
 // The animal's decision boundary intentionally accepts only the eight readouts and short memory.
 const AR_VIDE = Object.freeze([]);
 
+/* Le cœur du pas (ar-toile.c), quatre fils à la fois. Absent (vieille WebView) : la même méthode en JavaScript, dans WebWorld. */
+const TOILE_WASM = 'AGFzbQEAAAABDgJgA39/fwBgBH9/f38AAwMCAAEFAwEAEAYIAX8BQYCIBAsHHwMGbWVtb3J5AgAHcHJlZGlyZQAACHJlbGFjaGVyAAEKkgwCnQEDAX8DewF9AkAgAkEBSA0AA0ACQCAAIAEoAgBqIgP9AAAAIgQgA/0AABD95QEgA/0AADD95gEiBSAF/eYBIgb9HwIgBv0fACAG/R8BkpIiB0MAAERCXkUNACAFQwAA4EAgB5GV/RP95gEhBQsgAyAE/QsAECADIAUgA/0AACD95AEgBP3kAf0LAAAgAUEEaiEBIAJBf2oiAg0ACwsL8AoMBH8BewF/AnsBfwF7AX8GewF/AXsBfwl7AkAgAkEBSA0AIAJBf2ohBEEAIQUDQCAAIAEgBCAFIAMbQdAAbGoiAigCAGoiBiAAIAIoAhBqIgf9AAAAIgggACACKAIUaiIJ/QAAACIK/Q0AAQIDEBESEwQFBgcUFRYXIgsgACACKAIYaiIM/QAAACINIAAgAigCHGoiDv0AAAAiD/0NAAECAxAREhMEBQYHFBUWFyIQ/Q0AAQIDBAUGBxAREhMUFRYXIhEgBv0AAAAiEiAAIAIoAgRqIgb9AAAAIhP9DQABAgMQERITBAUGBxQVFhciFCAAIAIoAghqIhX9AAAAIhYgACACKAIMaiIX/QAAACIY/Q0AAQIDEBESEwQFBgcUFRYXIhn9DQABAgMEBQYHEBESExQVFhciGv3lASIb/Qx3zCsyd8wrMnfMKzJ3zCsyIAggCv0NCAkKCxgZGhsMDQ4PHB0eHyIcIA0gD/0NCAkKCxgZGhsMDQ4PHB0eHyId/Q0AAQIDBAUGBxAREhMUFRYXIh4gEiAT/Q0ICQoLGBkaGwwNDg8cHR4fIhIgFiAY/Q0ICQoLGBkaGwwNDg8cHR4fIhP9DQABAgMEBQYHEBESExQVFhciFv3lASIIIAj95gEgGyAb/eYBIAsgEP0NCAkKCwwNDg8YGRobHB0eHyIQIBQgGf0NCAkKCwwNDg8YGRobHB0eHyIU/eUBIgogCv3mAf3kAf3kAf3rAf3jASIP/QxCYGU8QmBlPEJgZTxCYGU8/eYB/QwAAAAAAAAAAAAAAAAAAAAAIg0gDyAC/QAAICIY/eUBIgsgC/0MAAAAAAAAAAAAAAAAAAAAACIZ/UX9UiAC/QAAQCIfIA0gC/0MbxKDum8Sg7pvEoO6bxKDuv1D/VIiIP1S/QwzM7M+MzOzPjMzsz4zM7M+IAsgGP3nAf0MMzOzvjMzs74zM7O+MzOzvv3kASILIAv95gH9DAAA8EAAAPBAAADwQAAA8ED95gH9DAAAgD8AAIA/AACAPwAAgD/95AH9DAAAgD8AAIA/AACAPwAAgD8gHyANIAsgGf1E/VL9UiAg/VIiGP3mASAPIAL9AAAwIBIgE/0NCAkKCwwNDg8YGRobHB0eHyILIBwgHf0NCAkKCwwNDg8YGRobHB0eHyIN/eQBIBj95gH95AH95gH95wEiEiAL/eYBIg/95gEgGv3kASITIAogD/3mASAU/eQBIhT9DQABAgMQERITBAUGBxQVFhciGCAIIA/95gEgFv3kASIPIAv9DQABAgMQERITBAUGBxQVFhciFv0NAAECAwQFBgcQERITFBUWF/0LAAAgBiAYIBb9DQgJCgsMDQ4PGBkaGxwdHh/9CwAAIBUgEyAU/Q0ICQoLGBkaGwwNDg8cHR4fIhMgDyAL/Q0ICQoLGBkaGwwNDg8cHR4fIgv9DQABAgMEBQYHEBESExQVFhf9CwAAIBcgEyAL/Q0ICQoLDA0ODxgZGhscHR4f/QsAACAHIBEgGyASIA395gEiC/3mAf3lASIbIBAgCiAL/eYB/eUBIgr9DQABAgMQERITBAUGBxQVFhciDyAeIAggC/3mAf3lASIIIA39DQABAgMQERITBAUGBxQVFhciC/0NAAECAwQFBgcQERITFBUWF/0LAAAgCSAPIAv9DQgJCgsMDQ4PGBkaGxwdHh/9CwAAIAwgGyAK/Q0ICQoLGBkaGwwNDg8cHR4fIhsgCCAN/Q0ICQoLGBkaGwwNDg8cHR4fIgj9DQABAgMEBQYHEBESExQVFhf9CwAAIA4gGyAI/Q0ICQoLDA0ODxgZGhscHR4f/QsAACAFQQFqIQUgBEF/aiIEQX9HDQALCws=';
+const TOILE = (() => {
+  try { const b = atob(TOILE_WASM), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new WebAssembly.Module(u); }
+  catch (e) { return null; }
+})();
+const PN = 16;        // par nœud : x y z masse inverse · position d'avant · poussée du pas · amortissement
+
 class WebWorld {
   constructor() {
     this.nodes = [];
@@ -527,6 +536,12 @@ class WebWorld {
     this.lastPluckNode = null;
     this.gravity = 1550;
     this.rng = mulberry32(4217);
+    /* pas de calcul : nœuds (x y z, position d'avant, inverse de masse, poussées, amortissement en z) et arêtes, à plat */
+    this._N = new Float64Array(0); this._E = new Float64Array(0); this._EI = new Int32Array(0); this._act = new Int32Array(0);
+    this._w = null;      // le même en WebAssembly : { x (fonctions), N, E, EI, act, oE, oA (adresses), ng (groupes) }
+    if (TOILE) try { this._w = { x: new WebAssembly.Instance(TOILE, {}).exports, nN: -1, nE: -1, ng: 0 }; } catch (e) { this._w = null; }
+    this._pos = new Int32Array(0); this._R = new Int32Array(0);
+    this._hors = [];     // nœuds tenus par une arête mais absents de la liste
     this.signalTransport = new WebWaveTransport(this);
     this.ears = new EightEarPerception();
   }
@@ -944,6 +959,94 @@ class WebWorld {
     }
   }
 
+  _loger(W, nN, nE, refaire) { // place les tableaux dans la mémoire du WebAssembly : nœuds (plus un nœud inerte), actifs, groupes de quatre
+    const fA = 4 * PN * (nN + 1), fE = (fA + 4 * nN + 15) & ~15, fin = fE + 80 * W.ng, mem = W.x.memory;
+    if (fin > mem.buffer.byteLength) mem.grow(Math.ceil((fin - mem.buffer.byteLength) / 65536) + 4);
+    if (!W.N || W.N.buffer !== mem.buffer || W.nN !== nN || refaire) {
+      W.nN = nN; W.oA = fA; W.oE = fE;
+      W.N = new Float32Array(mem.buffer, 0, PN * (nN + 1)); W.act = new Int32Array(mem.buffer, fA, nN);
+      W.E = new Float32Array(mem.buffer, fE, 20 * W.ng); W.EI = new Int32Array(mem.buffer, fE, 20 * W.ng);
+      W.N.fill(0, PN * nN);
+      for (let g = 0; g < W.ng; g++) for (let l = 0; l < 4; l++) { const o = 20 * g + l; W.EI[o] = W.EI[o + 4] = 4 * PN * nN; W.E[o + 8] = W.E[o + 12] = 1; W.EI[o + 16] = 0; }   // places vides : le nœud inerte
+    }
+  }
+  /* Range les arêtes par groupes de quatre sans nœud commun (rang dans _pos) : quatre brins avancent de front, chacun d'un bout à
+     l'autre dans l'ordre de ses segments (la tension court le long du brin), les plus longs d'abord. */
+  _ordonner(R, n, nNoeuds) {
+    if (this._pos.length < n) this._pos = new Int32Array(n + 256);
+    const pos = this._pos, pris = new Int32Array(nNoeuds), brins = [], parBrin = new Map(), rang = new Map(), E = this._actEdges;
+    for (let k = 0; k < n; k++) {
+      const id = E[k].strandId; let b = id >= 0 ? parBrin.get(id) : null;
+      if (!b) { b = { l: [], i: 0 }; brins.push(b); if (id >= 0) parBrin.set(id, b); }
+      b.l.push(k); rang.set(E[k], k);
+    }
+    for (const [id, b] of parBrin) { // un fil coupé en deux range son second morceau en fin de liste : le brin, lui, connaît l'ordre réel
+      const st = this.strands.get(id); if (!st || b.l.length < 2) continue;
+      const l = []; for (const e of st.edges) { const k = rang.get(e); if (k !== undefined) l.push(k); }
+      if (l.length === b.l.length) b.l = l;
+    }
+    brins.sort((x, y) => y.l.length - x.l.length);
+    let g = 0, faits = 0, debut = 0;
+    while (faits < n) {
+      let m = 0;
+      for (let q = debut; q < brins.length && m < 4; q++) {
+        const b = brins[q]; if (b.i >= b.l.length) continue;
+        const k = b.l[b.i], u = R[2 * k], v = R[2 * k + 1];
+        if (pris[u] === g + 1 || pris[v] === g + 1) continue;
+        pris[u] = pris[v] = g + 1; b.i++; pos[k] = 4 * g + m++;
+      }
+      while (debut < brins.length && brins[debut].i >= brins[debut].l.length) debut++;
+      faits += m; g++;
+    }
+    this._w.ng = g;
+  }
+  _predire(N, A, nAct) {
+    for (let i = 0; i < nAct; i++) {
+      const o = A[i], x = N[o], y = N[o + 1], z = N[o + 2];
+      let vx = (x - N[o + 4]) * N[o + 12];
+      let vy = (y - N[o + 5]) * N[o + 13];
+      let vz = (z - N[o + 6]) * N[o + 14];
+      // Clamp runaway per-substep velocity for bulletproof stability on touch
+      const v2 = vx * vx + vy * vy + vz * vz;
+      if (v2 > 49) {
+        const sc = 7 / Math.sqrt(v2);
+        vx *= sc; vy *= sc; vz *= sc;
+      }
+      N[o + 4] = x; N[o + 5] = y; N[o + 6] = z;
+      N[o] = x + vx + N[o + 8]; N[o + 1] = y + vy + N[o + 9]; N[o + 2] = z + vz + N[o + 10];
+    }
+  }
+  _relacher(N, EI, ED, eCount, rev, invH2) {
+    for (let q = 0; q < eCount; q++) {
+      const o = 3 * (rev ? eCount - 1 - q : q), a = EI[o], b = EI[o + 1];
+      const wA = N[a + 3], wB = N[b + 3], wSum = wA + wB;
+      if (wSum === 0) continue;
+      const dx = N[b] - N[a], dy = N[b + 1] - N[a + 1], dz = N[b + 2] - N[a + 2];
+      const len2 = dx * dx + dy * dy + dz * dz;
+      if (len2 < 1e-8) continue;
+      const rest = ED[o], len = Math.sqrt(len2);
+      let C = len - rest, alphaTilde = ED[o + 2];
+      if (C <= 0) {
+        // Dry MA / MI silk is a true unilateral cable: slackens cleanly, never pushes!
+        if (EI[o + 2] === 0 || !(-C > 0.001)) continue;
+        // Capillary windlass (Vollrath & Edmonds 1989): glue droplets spool slack silk,
+        // keeping a tiny gentle residual tension instead of total sagging.
+        // Tension résiduelle presque constante (tension de surface de la glu), faible : la gravité et la
+        // rosée dessinent des chaînettes entre les rayons au lieu de tirer toute la toile vers le moyeu.
+        C = len * 0.014;
+        alphaTilde = (rest / (ED[o + 1] * 0.35)) * invH2;
+      } else if (EI[o + 2] === 1 && C > rest * 0.35) {
+        // Flagelliform J-curve strain stiffening at high extension
+        const ext = (C / rest) - 0.35;
+        alphaTilde = (rest / (ED[o + 1] * (1 + ext * ext * 7.5))) * invH2;
+      }
+      const corr = C / ((wSum + alphaTilde) * len);
+      const cx = dx * corr, cy = dy * corr, cz = dz * corr;
+      if (wA > 0) { N[a] += cx * wA; N[a + 1] += cy * wA; N[a + 2] += cz * wA; }
+      if (wB > 0) { N[b] -= cx * wB; N[b + 1] -= cy * wB; N[b + 2] -= cz * wB; }
+    }
+  }
+
   // Fixed-timestep 3D XPBD-Verlet solver (10 substeps x 2 sweeps at 600 Hz)
   step(fixedDt, substeps = 10, iters = 2, sensoryLegs = null) {
     this.simTime += fixedDt;
@@ -963,6 +1066,7 @@ class WebWorld {
     const nodes = this.nodes;
     const edges = this.edges;
     const tmpP = { x: 0, y: 0, z: 0, r: 0 };
+    const fEnergie = Math.exp(-fixedDt * 2.6);
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       if (!n.active) continue;
@@ -973,7 +1077,7 @@ class WebWorld {
           n.pinX = tmpP.x; n.pinY = tmpP.y; n.pinZ = tmpP.z;
         }
       }
-      n.energy *= Math.exp(-fixedDt * 2.6);
+      n.energy *= fEnergie;
     }
 
     const h = fixedDt / substeps;
@@ -985,125 +1089,118 @@ class WebWorld {
     const dampZ_MA = Math.exp(-1.28 * h);
     const dampZ_FLAG = Math.exp(-2.35 * h);
 
-    // Compact active indices for fast inner loop
-    const actEdges = [];
-    for (let i = 0; i < edges.length; i++) if (edges[i].active) actEdges.push(edges[i]);
-    const eCount = actEdges.length;
+    // Nœuds et arêtes passent dans des tableaux plats le temps des sous-pas (mêmes opérations, même ordre)
+    const actEdges = this._actEdges || (this._actEdges = []);
     const nCount = nodes.length;
+    // les rangs restent bons tant que la toile n'a pas changé de forme ; une arête peut s'éteindre ou s'allumer sans prévenir : elle est comparée
+    let memes = this._topoVue === this.topoVersion && this._nVus === nCount && this._hors.length === 0;
+    let eCount = 0;
+    for (let i = 0; i < edges.length; i++) if (edges[i].active) { if (actEdges[eCount] !== edges[i]) { actEdges[eCount] = edges[i]; memes = false; } eCount++; }
+    actEdges.length = eCount;
+    this._topoVue = this.topoVersion; this._nVus = nCount;
     const grabs = this.grabs.size > 0 ? Array.from(this.grabs.values()) : null;
+    const hors = this._hors;
+    if (!memes) { hors.length = 0; for (let i = 0; i < nCount; i++) nodes[i]._i = i; }
+    const rang = (n) => {
+      if (nodes[n._i] === n || hors[n._i - nCount] === n) return n._i;
+      hors.push(n); return (n._i = nCount + hors.length - 1);
+    };
+    if (grabs) { // un fil tenu peut avoir quitté la liste (toile refaite sous le doigt)
+      const avant = hors.length;
+      for (const gr of grabs) { if (gr.edge) { rang(gr.edge.a); rang(gr.edge.b); } if (gr.node) rang(gr.node); }
+      if (hors.length !== avant) memes = false;
+    }
+    if (!memes) {
+      if (this._R.length < 2 * eCount) this._R = new Int32Array(2 * eCount + 256);
+      for (let k = 0; k < eCount; k++) { const e = actEdges[k]; this._R[2 * k] = rang(e.a); this._R[2 * k + 1] = rang(e.b); }
+    }
+    const tot = nCount + hors.length, R = this._R, W = this._w;
+    let N, A;
+    if (W) {
+      if (!memes) this._ordonner(R, eCount, tot);
+      this._loger(W, tot, eCount, !memes);
+      const pos = this._pos, E = W.E;
+      for (let k = 0; k < eCount; k++) {
+        const e = actEdges[k], g = pos[k] >> 2, l = 20 * g + (pos[k] & 3);
+        if (!memes) { W.EI[l] = 4 * PN * R[2 * k]; W.EI[l + 4] = 4 * PN * R[2 * k + 1]; }
+        E[l + 8] = e.rest; E[l + 12] = (e.rest / e.ea) * invH2; W.EI[l + 16] = e.windlass ? -1 : 0;
+      }
+      N = W.N; A = W.act;
+    } else {
+      if (this._EI.length < 3 * eCount) { this._EI = new Int32Array(3 * eCount + 384); this._E = new Float64Array(3 * eCount + 384); memes = false; }
+      const EI = this._EI, ED = this._E;
+      for (let k = 0; k < eCount; k++) {
+        const e = actEdges[k], o = 3 * k;
+        if (!memes) { EI[o] = PN * R[2 * k]; EI[o + 1] = PN * R[2 * k + 1]; }
+        EI[o + 2] = e.windlass ? 1 : 0;
+        ED[o] = e.rest; ED[o + 1] = e.ea; ED[o + 2] = (e.rest / e.ea) * invH2;
+      }
+      if (this._N.length < PN * tot) { this._N = new Float64Array(PN * tot + 1024); this._act = new Int32Array(tot + 80); }
+      N = this._N; A = this._act;
+    }
+    let nAct = 0;
+    const breezeZ = this.wind * 520, breezeX = this.wind * 260, gust5 = this.gust * 0.5;
+    for (let i = 0; i < tot; i++) {
+      const n = i < nCount ? nodes[i] : hors[i - nCount], o = PN * i, w = n.invMass, wh2 = w * h2;
+      N[o + 3] = w;
+      if (i < nCount && n.active) {
+        if (w === 0) { n.x = n.px = n.pinX; n.y = n.py = n.pinY; n.z = n.pz = n.pinZ; }   // tenu : immobile pendant tout le pas
+        else A[nAct++] = W ? 4 * o : o;
+      }
+      N[o] = n.x; N[o + 1] = n.y; N[o + 2] = n.z; N[o + 4] = n.px; N[o + 5] = n.py; N[o + 6] = n.pz;
+      // Front de rafale qui traverse la toile ; la voile (surface de soie et de rosée portée par le nœud)
+      // prend le vent : la spirale chargée frémit plus que les rayons. Lu une fois par pas : en 1/60 s, un fil ne bouge pas à cette échelle.
+      const gust = (0.65 + 0.35 * Math.sin(t * 1.9 + n.x * 0.011 + n.y * 0.009) + gust5 * Math.sin(t * 5.3 + n.x * 0.03 - n.y * 0.02)) * (1 + n.charge * 0.35);
+      N[o + 8] = (breezeX * gust + n.fx) * wh2; N[o + 9] = (gravY * (1 + n.charge) + n.fy) * wh2; N[o + 10] = (breezeZ * gust + n.fz) * wh2;
+      N[o + 12] = N[o + 13] = dampXY; N[o + 14] = n.role === 'capture' ? dampZ_FLAG : dampZ_MA; N[o + 7] = N[o + 11] = N[o + 15] = 0;   // les quatrièmes places aussi : la mémoire du WebAssembly garde d'anciennes valeurs
+    }
+    const rendrePos = () => { for (let i = 0; i < nCount; i++) { const n = nodes[i], o = PN * i; n.x = N[o]; n.y = N[o + 1]; n.z = N[o + 2]; } };
+    const rendre = () => { // les positions reviennent aux nœuds
+      for (let i = 0; i < tot; i++) { const n = i < nCount ? nodes[i] : hors[i - nCount], o = PN * i; n.x = N[o]; n.y = N[o + 1]; n.z = N[o + 2]; n.px = N[o + 4]; n.py = N[o + 5]; n.pz = N[o + 6]; }
+    };
 
     for (let s = 0; s < substeps; s++) {
-      const breezeZ = this.wind * 520;
-      const breezeX = this.wind * 260;
-
       // 1) Predict positions (Verlet + time-step invariant anisotropic drag)
-      for (let i = 0; i < nCount; i++) {
-        const n = nodes[i];
-        if (!n.active) continue;
-        if (n.invMass === 0) {
-          n.x = n.px = n.pinX;
-          n.y = n.py = n.pinY;
-          n.z = n.pz = n.pinZ;
-          continue;
-        }
-        const dzDamp = n.role === 'capture' ? dampZ_FLAG : dampZ_MA;
-        let vx = (n.x - n.px) * dampXY;
-        let vy = (n.y - n.py) * dampXY;
-        let vz = (n.z - n.pz) * dzDamp;
-
-        // Clamp runaway per-substep velocity for bulletproof stability on touch
-        const v2 = vx * vx + vy * vy + vz * vz;
-        if (v2 > 49) {
-          const sc = 7 / Math.sqrt(v2);
-          vx *= sc; vy *= sc; vz *= sc;
-        }
-
-        n.px = n.x; n.py = n.y; n.pz = n.z;
-        const w = n.invMass;
-        // Front de rafale qui traverse la toile ; la voile (surface de soie et de rosée portée par le nœud)
-        // prend le vent : la spirale chargée frémit plus que les rayons.
-        const gust = 0.65 + 0.35 * Math.sin(t * 1.9 + n.x * 0.011 + n.y * 0.009) + this.gust * 0.5 * Math.sin(t * 5.3 + n.x * 0.03 - n.y * 0.02);
-        const sail = 1 + n.charge * 0.35;
-        n.x += vx + (breezeX * gust * sail + n.fx) * w * h2;
-        n.y += vy + (gravY * (1 + n.charge) + n.fy) * w * h2;
-        n.z += vz + (breezeZ * gust * sail + n.fz) * w * h2;
-      }
+      if (W) W.x.predire(0, W.oA, nAct); else this._predire(N, A, nAct);
 
       // Soft finger pull constraints (multi-touch!)
       if (grabs) {
         for (let g = 0; g < grabs.length; g++) {
           const gr = grabs[g];
           if (gr.barycentric && gr.edge && gr.edge.active) {
-            const e = gr.edge, u = gr.t, v = 1 - u;
-            const weight = e.a.invMass * v * v + e.b.invMass * u * u;
+            const e = gr.edge, u = gr.t, v = 1 - u, a = PN * e.a._i, b = PN * e.b._i, wa = N[a + 3], wb = N[b + 3];
+            const weight = wa * v * v + wb * u * u;
             if (weight > 0) {
-              const dx = (gr.wx - (e.a.x * v + e.b.x * u)) * .42 / weight;
-              const dy = (gr.wy - (e.a.y * v + e.b.y * u)) * .42 / weight;
-              const dz = (gr.wz - (e.a.z * v + e.b.z * u)) * .42 / weight;
-              e.a.x += dx * e.a.invMass * v; e.a.y += dy * e.a.invMass * v; e.a.z += dz * e.a.invMass * v;
-              e.b.x += dx * e.b.invMass * u; e.b.y += dy * e.b.invMass * u; e.b.z += dz * e.b.invMass * u;
+              const dx = (gr.wx - (N[a] * v + N[b] * u)) * .42 / weight;
+              const dy = (gr.wy - (N[a + 1] * v + N[b + 1] * u)) * .42 / weight;
+              const dz = (gr.wz - (N[a + 2] * v + N[b + 2] * u)) * .42 / weight;
+              N[a] += dx * wa * v; N[a + 1] += dy * wa * v; N[a + 2] += dz * wa * v;
+              N[b] += dx * wb * u; N[b + 1] += dy * wb * u; N[b + 2] += dz * wb * u;
             }
             continue;
           }
           const n = gr.node;
           if (!n || !n.active || n.invMass === 0) continue;
-          const k = 0.42;
-          n.x += (gr.wx - n.x) * k;
-          n.y += (gr.wy - n.y) * k;
-          n.z += (gr.wz - n.z) * k;
+          const k = 0.42, o = PN * n._i;
+          N[o] += (gr.wx - N[o]) * k;
+          N[o + 1] += (gr.wy - N[o + 1]) * k;
+          N[o + 2] += (gr.wz - N[o + 2]) * k;
         }
       }
 
       // 2) Alternating Gauss-Seidel XPBD unilateral cable relaxation
-      for (let it = 0; it < iters; it++) {
-        const rev = (it & 1) === 1;
-        for (let k = 0; k < eCount; k++) {
-          const e = actEdges[rev ? (eCount - 1 - k) : k];
-          const a = e.a, b = e.b;
-          const wA = a.invMass, wB = b.invMass;
-          const wSum = wA + wB;
-          if (wSum === 0) continue;
+      for (let it = 0; it < iters; it++) if (W) W.x.relacher(0, W.oE, W.ng, it & 1); else this._relacher(N, this._EI, this._E, eCount, (it & 1) === 1, invH2);
 
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dz = b.z - a.z;
-          const len2 = dx * dx + dy * dy + dz * dz;
-          if (len2 < 1e-8) continue;
-          const len = Math.sqrt(len2);
-          const rest = e.rest;
-          let C = len - rest;
-          let ea = e.ea;
-
-          if (C <= 0) {
-            if (e.windlass) {
-              // Capillary windlass (Vollrath & Edmonds 1989): glue droplets spool slack silk,
-              // keeping a tiny gentle residual tension instead of total sagging.
-              // Tension résiduelle presque constante (tension de surface de la glu), faible : la gravité et la
-              // rosée dessinent des chaînettes entre les rayons au lieu de tirer toute la toile vers le moyeu.
-              if (-C > 0.001) {
-                C = len * 0.014;
-                ea = e.ea * 0.35;
-              } else continue;
-            } else {
-              // Dry MA / MI silk is a true unilateral cable: slackens cleanly, never pushes!
-              continue;
-            }
-          } else if (e.windlass && C > rest * 0.35) {
-            // Flagelliform J-curve strain stiffening at high extension
-            const ext = (C / rest) - 0.35;
-            ea = e.ea * (1 + ext * ext * 7.5);
-          }
-
-          const alphaTilde = (rest / ea) * invH2;
-          const corr = C / ((wSum + alphaTilde) * len);
-          const cx = dx * corr, cy = dy * corr, cz = dz * corr;
-          if (wA > 0) { a.x += cx * wA; a.y += cy * wA; a.z += cz * wA; }
-          if (wB > 0) { b.x -= cx * wB; b.y -= cy * wB; b.z -= cz * wB; }
-        }
+      if (this.signalTransport.packets.length) rendrePos();       // les ondes lisent les longueurs du moment
+      else if (sensoryLegs) for (let i = 0; i < 8; i++) {      // sans onde, seules les pattes lisent leur fil
+        const leg = sensoryLegs[i], e = leg && !leg.swinging && leg.edge && leg.edge.active ? leg.edge : null;
+        if (!e) continue;
+        for (let q = 0; q < 2; q++) { const n = q ? e.b : e.a, o = PN * n._i; if (nodes[n._i] === n || hors[n._i - nCount] === n) { n.x = N[o]; n.y = N[o + 1]; n.z = N[o + 2]; } }
       }
       this.signalTransport.step(h);
       if (sensoryLegs) this.ears.sampleSubstep(sensoryLegs, this.signalTransport, h, t - fixedDt + (s + 1) * h, this.hubNode);
     }
+    rendre();
 
     // Clear per-frame external forces & compute velocities + edge strain/energy
     for (let i = 0; i < nCount; i++) {
@@ -1118,8 +1215,8 @@ class WebWorld {
     }
 
     for (let k = 0; k < eCount; k++) {
-      const e = actEdges[k];
-      const len = hypot3(e.b.x - e.a.x, e.b.y - e.a.y, e.b.z - e.a.z);
+      const e = actEdges[k], oa = PN * R[2 * k], ob = PN * R[2 * k + 1];
+      const len = hypot3(N[ob] - N[oa], N[ob + 1] - N[oa + 1], N[ob + 2] - N[oa + 2]);
       const st = Math.max(0, (len - e.rest) / (e.rest || 1));
       e.strain = lerp(e.strain, clamp(st * 7.5, 0, 1.5), 0.35);
       e.tension = st * e.ea;

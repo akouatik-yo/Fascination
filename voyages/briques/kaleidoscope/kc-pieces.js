@@ -150,7 +150,11 @@
       const { nat } = e;
       const A = (cible * e.w) / sw;
       let r = Math.sqrt(A / Math.PI);
-      const p = { id: i + 1, x: 0, y: 0, a: al() * TAU, couche: i % 2, graine: Math.floor(al() * 1e6) / 1e6, charge, menu: !!e.menu };
+      // toutes les propriétés d'emblée et dans le même ordre : les pièces ont une seule forme, la physique les lit bien plus vite
+      const u = undefined, p = { id: i + 1, x: 0, y: 0, a: al() * TAU, couche: i % 2, graine: Math.floor(al() * 1e6) / 1e6, charge, menu: !!e.menu,
+        vx: 0, vy: 0, w: 0, r: u, local: u, parts: u, decor: u, nature: u, matiere: u, couleur: u, epaisseur: u, biseau: u, ebreche: u, stries: u, bulles: u, trou: u,
+        cobalt: u, soleil: u, huile: u, objet: u, nom: u, trans: u, echelleObjet: u, densite: u, mu: u, muP: u, muS: u, muW: u, rest: u, visq: u, epingle: u,
+        _prete: false, _parts: u, _m: 0, _I: 0, _rb: 0, _dort: false, _tRepos: 0, _gDort: 0, _i: 0, _place: false };
       const c = tire(cols);
       if (nat === 'cobalt') {
         const k = Math.min(1.2, Math.max(0.55, r / 0.17));
@@ -263,7 +267,7 @@
       }
       p.x = best[0]; p.y = best[1]; p._place = true;
     }
-    for (const p of L) delete p._place;
+    for (const p of L) p._place = false;
   }
   function rayonBord(p) {
     if (p._rbord) return p._rbord;

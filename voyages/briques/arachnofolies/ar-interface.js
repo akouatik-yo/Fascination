@@ -530,7 +530,8 @@ function demarrer() {
  else { scene = null; if (moteurPret() || SCENES.some(s => sceneDisponible(s.id))) { scene = sceneDe('epeire'); majMedaillon(); construireDock(); mode = ''; changerMode('contempler'); } ouvrirAccueil(); }
  if (q.get('voyage')) lancerVoyage();
  if (q.get('atlas')) FICHES.atlas(); if (q.get('fiche')) FICHES.fiche(q.get('fiche'));
- const voile = $('ar-voile'); requestAnimationFrame(() => { voile.style.opacity = '0'; setTimeout(() => voile.classList.remove('boot'), 1700); });
+ const voile = $('ar-voile'), lever = () => requestAnimationFrame(() => { voile.style.opacity = '0'; setTimeout(() => voile.classList.remove('boot'), 1700); });
+ if (moteurPret() && MOTEUR.quandPret) MOTEUR.quandPret(lever); else lever(); // le voile attend que la toile soit posée
 }
 
 const api = {

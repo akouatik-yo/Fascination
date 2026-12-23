@@ -45,7 +45,8 @@
       onglet: null, doigt: 'eau', outil: 'raise', rayon: 4.2, dynamique: false, forme: null, pause: false, lent: false, etiq: true,
       coupeArm: false, coupeVue: false, regimeLong: true, retrait: false, luSoleil: 0, maree: 0
     };
-    const buoyEls = solver.buoys.map((b) => { const el = h('div', 'buoy-tag eau-bouee', esc(b.label)); el.style.background = b.color; etiquettes.appendChild(el); return el; });
+    const buoyEls = solver.buoys.map((b) => { const el = h('div', 'buoy-tag eau-bouee', esc(b.label)); el.style.background = b.color; el.style.left = el.style.top = '0'; etiquettes.appendChild(el); return el; });
+    const affiche = (el, oui) => { if (el._vu !== oui) { el._vu = oui; el.style.display = oui ? 'block' : 'none'; } };
 
     // La qualité commune (écrin ou brique qualite) règle la définition de l'image
     function qualite(q) { renderer.quality = q.niveau === 'eco' ? 'eco' : 'high'; renderer.echelle = q.echelle || 1; renderer.resize(); }
@@ -334,7 +335,7 @@
         if (S.etiq && !renderer.mysteryMode) {
           for (let i = 0; i < solver.buoys.length; i++) {
             const b = solver.buoys[i], st = solver.sampleState(b.x, b.z), sp = renderer.worldToScreen(b.x, Math.max(st.b, st.eta) * renderer.exag + 1.85, b.z), el = buoyEls[i];
-            if (sp && sp.x > -20 && sp.x < innerWidth + 20 && sp.y > -20 && sp.y < innerHeight + 20) { el.style.display = 'block'; el.style.left = sp.x + 'px'; el.style.top = sp.y + 'px'; } else el.style.display = 'none';
+            if (sp && sp.x > -20 && sp.x < innerWidth + 20 && sp.y > -20 && sp.y < innerHeight + 20) { affiche(el, true); el.style.transform = 'translate(' + sp.x + 'px,' + sp.y + 'px) translate(-50%,-100%)'; } else affiche(el, false);   // déplacée sans refaire la mise en page
           }
         }
         tCoupe += dt; if (tCoupe > 0.2) { tCoupe = 0; if (S.onglet === 'mesurer' && lecture.coupe) lecture.coupe(); }

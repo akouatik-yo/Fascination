@@ -192,3 +192,6 @@ Le chantier en 8 étapes (`builder`) construit toujours la toile du plan : `buil
 - **Feuilles des scènes de nuit** : `images/ar-feuilles.webp` (cinq feuilles de la planche « végétation » de la Fourmilière, agrandies deux fois ; rectangles dans `images/feuilles-rects.json`, embarqués par `construire.mjs --images` dans `IMAGES_AR.feuilles`). `feuilleNuit` les passe au clair de lune une fois par orientation (luminance = relief), `poserFeuille` les pose du pétiole à la pointe ; la Deinopis compose son feuillage une fois par taille d'écran (`feuillage`). Sans image, l'ancienne feuille dessinée revient.
 - **Théridion en portrait** : caméra plus proche (212 au lieu de 250), fils un peu plus larges et lumineux, léger halo sur la soie poussiéreuse. Le paysage ne change pas.
 - **Voyage** : la légende de la scène s'efface tant que le titre du tableau est affiché (les deux textes se superposaient).
+
+**Pas de la toile** : `ar-toile.c` (WebAssembly SIMD, binaire en base64 dans `ar-physique.js`, commande en tête du fichier C) résout quatre brins de front ; sans lui, même méthode en JavaScript. Les nœuds passent par des tableaux le temps de `step` : ne pas écrire `n.x` pendant un pas.
+**Ouverture** : la toile se rejoue par tranches sous le voile (`builder.rebuild(debut, true)` puis `avancerSaut(ms)`) ; `jumpTo` reste immédiat et annule un rejeu en cours.

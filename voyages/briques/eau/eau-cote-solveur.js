@@ -941,34 +941,46 @@
       this.pebbleSites = this._generatePebbleSites();
     }
 
+    /* ce qui, dans le batteur, ne dépend que des réglages (dispersion, directions) : refait seulement quand un réglage change ;
+       le batteur est lu près de 900 fois par pas */
+    _reglageHoule() {
+      let R = this._regHoule;
+      if (R && R.dir === this.waveDirDeg && R.per === this.wavePeriod && R.rg === this.regime && R.reglage === this.waveRegularity && R.comps === this.waveComponents) return R;
+      const ang = (this.waveDirDeg * Math.PI) / 180;
+      const T = Math.max(2.0, Math.min(12.0, this.wavePeriod));
+      const omega = (2.0 * Math.PI) / T;
+      // Profondeur de référence au large (~2.5 m)
+      const hRef = 2.5;
+      let c = Math.sqrt(GRAVITY * hRef);
+      // En mode houle courte, dispersion linéaire d'Airy approchée pour la longueur d'onde
+      if (this.regime === 'short') {
+        let k = omega / c;
+        for (let it = 0; it < 5; it++) {
+          const th = Math.tanh(k * hRef);
+          const f = GRAVITY * k * th - omega * omega;
+          const df = GRAVITY * (th + k * hRef * (1 - th * th));
+          k = Math.max(0.05, k - f / df);
+        }
+        c = omega / k;
+      }
+      const kMain = omega / c;
+      const reg = Math.max(0, Math.min(1, this.waveRegularity));
+      R = this._regHoule = { dir: this.waveDirDeg, per: this.wavePeriod, rg: this.regime, reglage: this.waveRegularity, comps: this.waveComponents,
+        omega, sa: Math.sin(ang), kMain, reg, om: [], km: [], sin: [] };
+      for (const comp of this.waveComponents) { const om = omega * comp.freqMul; R.om.push(om); R.km.push(om / c); R.sin.push(Math.sin(ang + comp.dAngle)); }
+      return R;
+    }
+
     // ── Signal du batteur de houle au bord sud (z = +halfD) ──
     _waveMakerElevation(x, t) {
       let eta = 0.0;
       if (this.waveEnabled && this.waveAmplitude > 0.001) {
-        const ang = (this.waveDirDeg * Math.PI) / 180;
-        const T = Math.max(2.0, Math.min(12.0, this.wavePeriod));
-        const omega = (2.0 * Math.PI) / T;
-        // Profondeur de référence au large (~2.5 m)
-        const hRef = 2.5;
-        let c = Math.sqrt(GRAVITY * hRef);
-        // En mode houle courte, dispersion linéaire d'Airy approchée pour la longueur d'onde
-        if (this.regime === 'short') {
-          let k = omega / c;
-          for (let it = 0; it < 5; it++) {
-            const th = Math.tanh(k * hRef);
-            const f = GRAVITY * k * th - omega * omega;
-            const df = GRAVITY * (th + k * hRef * (1 - th * th));
-            k = Math.max(0.05, k - f / df);
-          }
-          c = omega / k;
-        }
-        const kMain = omega / c;
-        const reg = Math.max(0, Math.min(1, this.waveRegularity));
+        const R = this._reglageHoule(), omega = R.omega, sa = R.sa, kMain = R.kMain, reg = R.reg;
         // Rampe douce au démarrage (0.8 s) pour éviter un choc brutal depuis le repos
         const ramp = smoothstep(0.0, 0.9, t);
 
         // Composante principale
-        const phase = kMain * (x * Math.sin(ang)) - omega * t;
+        const phase = kMain * (x * sa) - omega * t;
         // Légère asymétrie de Stokes (crêtes un peu plus fines que creux)
         eta += reg * (Math.sin(phase) + 0.14 * Math.sin(2 * phase));
 
@@ -977,10 +989,7 @@
         if (irr > 0.001) {
           for (let m = 0; m < this.waveComponents.length; m++) {
             const comp = this.waveComponents[m];
-            const om = omega * comp.freqMul;
-            const km = om / c;
-            const a = ang + comp.dAngle;
-            eta += irr * comp.ampMul * Math.sin(km * (x * Math.sin(a)) - om * t + comp.phase);
+            eta += irr * comp.ampMul * Math.sin(R.km[m] * (x * R.sin[m]) - R.om[m] * t + comp.phase);
           }
           // Contribution d'arrière-plan principale pour conserver l'énergie globale
           eta += irr * 0.65 * Math.sin(phase);
@@ -1056,6 +1065,9 @@
       for (let i = 0; i < N; i++) {
         const hi = h[i];
         if (hi <= H_EPS) continue;
+        // cette case ne peut pas battre la plus rapide déjà vue : ni division ni racine (même résultat, au bit)
+        const q = Math.max(Math.abs(hu[i]), Math.abs(hv[i])), reste = maxWaveSpeed * hi - q;
+        if (reste > 0 && reste * reste > GRAVITY * hi * hi * hi * 1.000001) continue;
         const invH = 1.0 / hi;
         const ux = hu[i] * invH;
         const vz = hv[i] * invH;

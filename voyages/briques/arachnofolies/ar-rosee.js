@@ -253,7 +253,8 @@ const ROSEE = {
     if (this.fondTour++ % 4 === 0 && cBack) {
       const c = this.fondCtx, W = this.fondCanvas.width, H = this.fondCanvas.height;
       c.fillStyle = '#0a140f'; c.fillRect(0, 0, W, H);
-      try { if (cBg) c.drawImage(cBg, 0, 0, W, H); if (!this.fondTeinte) c.drawImage(cBack, 0, 0, W, H); } catch (_) {}
+      const im = MOTEUR.fondImage, photo = !this.fondTeinte && im && im.naturalWidth && AR.doux.nuit < 0.005;   // la photo couvre tout : inutile de relire la toile WebGL cachée dessous
+      try { if (cBg && !photo) c.drawImage(cBg, 0, 0, W, H); if (!this.fondTeinte) c.drawImage(cBack, 0, 0, W, H); } catch (_) {}
       gl.bindTexture(gl.TEXTURE_2D, this.fondTex);
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.fondCanvas); }
       catch (_) {

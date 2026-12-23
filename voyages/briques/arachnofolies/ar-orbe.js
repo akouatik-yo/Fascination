@@ -872,7 +872,8 @@ class WebBuilder {
     this.alertPause = 0;
   }
 
-  rebuild(startFraction = 0.87) {
+  /* etaler : la toile n'est pas rejouée tout de suite ; la boucle appelle avancerSaut(ms) jusqu'à « true » (ouverture sans gel) */
+  rebuild(startFraction = 0.87, etaler = false) {
     this.world.clearWeb();
     this._resetRefs();
     this.plan = planOrbWeb(this.world);
@@ -880,7 +881,8 @@ class WebBuilder {
     const built = buildActions(this.plan);
     this.actions = built.actions;
     this.stageStart = built.stageStart;
-    this.jumpTo(startFraction);
+    if (etaler) this._preparerSaut(Math.round(clamp(startFraction, 0, 1) * this.actions.length));
+    else this.jumpTo(startFraction);
   }
 
   jumpTo(fraction) {
@@ -895,11 +897,27 @@ class WebBuilder {
   }
 
   jumpToIndex(targetIdx) {
+    this._preparerSaut(targetIdx);
+    this.avancerSaut(Infinity);
+  }
+
+  _preparerSaut(targetIdx) {
     this.world.clearWeb();
     this._resetRefs();
     this.world.plan = this.plan;
     const n = clamp(targetIdx, 0, this.actions.length);
-    for (let i = 0; i < n; i++) {
+    // Rapid physical equilibrium settle (zero visible pop on load/scrub!)
+    this._saut = { n, i: 0, pose: false, reste: n > 20 ? 36 : 12 };
+  }
+
+  get enSaut() { return !!this._saut; }
+
+  avancerSaut(ms) {
+    const S = this._saut;
+    if (!S) return true;
+    const t0 = performance.now(), n = S.n;
+    while (S.i < n) {
+      const i = S.i++;
       this.idx = i;
       this._attachedInStep = false;
       this._eatenInStep = false;
@@ -914,31 +932,38 @@ class WebBuilder {
           }
         }
       }
+      if (performance.now() - t0 >= ms) return false;
     }
-    this.idx = n;
-    this.t = 0;
-    this._attachedInStep = false;
-    this._eatenInStep = false;
-    this._subPhase = 0;
-    this.driftLine = null;
-    this.provisional = null;
-    this.done = n >= this.actions.length;
-    this.stage = this.done ? 7 : this.actions[n].stage;
-    // Place spider cleanly at current location
-    if (this.done && this.world.hubNode) {
-      const h = this.retreatNode || this.world.hubNode;
-      this.cue.x = h.x; this.cue.y = h.y; this.cue.z = h.z;
-      this.cue.angle = Math.PI * 0.5;
-      this.cue.mode = 'wait';
-      this.cue.abdomenYaw = 0; this.cue.abdomenDip = 0;
-      this.cue.reachTo = null; this.cue.anchorFrom = null;
-      this.dragAnchor = null;
-    } else if (n < this.actions.length) {
-      this._evalAction(this.actions[n], 0.01, true);
+    if (!S.pose) {
+      S.pose = true;
+      this.idx = n;
+      this.t = 0;
+      this._attachedInStep = false;
+      this._eatenInStep = false;
+      this._subPhase = 0;
+      this.driftLine = null;
+      this.provisional = null;
+      this.done = n >= this.actions.length;
+      this.stage = this.done ? 7 : this.actions[n].stage;
+      // Place spider cleanly at current location
+      if (this.done && this.world.hubNode) {
+        const h = this.retreatNode || this.world.hubNode;
+        this.cue.x = h.x; this.cue.y = h.y; this.cue.z = h.z;
+        this.cue.angle = Math.PI * 0.5;
+        this.cue.mode = 'wait';
+        this.cue.abdomenYaw = 0; this.cue.abdomenDip = 0;
+        this.cue.reachTo = null; this.cue.anchorFrom = null;
+        this.dragAnchor = null;
+      } else if (n < this.actions.length) {
+        this._evalAction(this.actions[n], 0.01, true);
+      }
     }
-    // Rapid physical equilibrium settle (zero visible pop on load/scrub!)
-    const settleSteps = n > 20 ? 36 : 12;
-    for (let s = 0; s < settleSteps; s++) this.world.step(1 / 60, 5, 2);
+    while (S.reste > 0) {
+      this.world.step(1 / 60, 5, 2);
+      S.reste--;
+      if (S.reste > 0 && performance.now() - t0 >= ms) return false;
+    }
+    this._saut = null;
     // Keep spider grounded on settled positions
     if (this.done && this.world.hubNode) {
       const h = this.retreatNode || this.world.hubNode;
@@ -950,6 +975,7 @@ class WebBuilder {
     }
     if (typeof ROSEE !== 'undefined' && ROSEE.poser) ROSEE.poser(this.world);
     if (this.onStageChange) this.onStageChange(this.stage);
+    return true;
   }
 
   get progress() {

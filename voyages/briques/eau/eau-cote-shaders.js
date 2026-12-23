@@ -604,11 +604,10 @@ void main() {
   const WALL_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aEdge; // x = param [0..1], y = 0 (bas) ou 1 (haut)
+layout(location = 1) in vec4 aBord; // début (xz), fin (xz) : une instance par bord
 uniform mat4 uVP;
 uniform sampler2D uFieldTex;
 uniform vec2 uWorldSize;
-uniform vec2 uStartXZ;
-uniform vec2 uEndXZ;
 uniform float uKind; // 0 = socle roche/sable, 1 = tranche d'eau translucide
 uniform float uBaseY;
 uniform float uExag;
@@ -619,7 +618,7 @@ out float vDepth;
 out vec3 vWorldPos;
 
 void main() {
-  vec2 xz = mix(uStartXZ, uEndXZ, aEdge.x);
+  vec2 xz = mix(aBord.xy, aBord.zw, aEdge.x);
   vec2 uv = xz / uWorldSize + 0.5;
   vec4 f = texture(uFieldTex, clamp(uv, 0.001, 0.999));
   float b = f.r * uExag;
@@ -679,18 +678,21 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec4 aInstPosScale; // xyz = pos, w = scale (ou unused)
 layout(location = 3) in vec4 aInstRotTint;  // x = rotY, y = sx, z = sy, w = tint
+layout(location = 4) in mat4 aModele;       // quai, barque, amarre, bouées : une instance par pièce
+layout(location = 8) in vec4 aCouleur;      // couleur, rugosité
 
 uniform mat4 uVP;
-uniform mat4 uModel;
 uniform float uUseInstance;
 
 out vec3 vWorldPos;
 out vec3 vNormal;
 out float vTint;
+flat out vec4 vCouleur;
 
 void main() {
   vec4 wp;
   vec3 wn;
+  vCouleur = aCouleur;
   if (uUseInstance > 0.5) {
     float c = cos(aInstRotTint.x);
     float s = sin(aInstRotTint.x);
@@ -701,8 +703,8 @@ void main() {
     wn = normalize(vec3(sn.x * c - sn.z * s, sn.y, sn.x * s + sn.z * c));
     vTint = aInstRotTint.w;
   } else {
-    wp = uModel * vec4(aPos, 1.0);
-    wn = normalize(mat3(uModel) * aNormal);
+    wp = aModele * vec4(aPos, 1.0);
+    wn = normalize(mat3(aModele) * aNormal);
     vTint = 0.0;
   }
   vWorldPos = wp.xyz;
@@ -716,15 +718,14 @@ precision highp float;
 in vec3 vWorldPos;
 in vec3 vNormal;
 in float vTint;
+flat in vec4 vCouleur;
 
 uniform sampler2D uFieldTex;
 uniform sampler2D uMatTex;
 uniform vec2 uWorldSize;
-uniform vec3 uColor;
 uniform vec3 uCameraPos;
 uniform vec3 uSunDir;
 uniform float uIsPebble;    // 1 = galet réagissant au sec/mouillé réel !
-uniform float uRoughness;
 
 out vec4 fragColor;
 ${PSRDNOISE2_GLSL}
@@ -734,8 +735,8 @@ void main() {
   vec3 sun = normalize(uSunDir);
   vec3 N = normalize(vNormal);
   vec3 V = normalize(uCameraPos - vWorldPos);
-  vec3 base = uColor;
-  float rough = uRoughness;
+  vec3 base = vCouleur.rgb;
+  float rough = vCouleur.a;
 
   if (uIsPebble > 0.5) {
     vec2 uv = clamp(vWorldPos.xz / uWorldSize + 0.5, 0.002, 0.998);

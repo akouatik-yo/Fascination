@@ -266,7 +266,9 @@
     return { pos: new Float32Array(pos), norm: new Float32Array(norm), idx: new Uint16Array(idx) };
   }
 
-  function uploadPropMesh(gl, geo) {
+  /* une forme et ses exemplaires : par exemplaire, la matrice (16) puis la couleur et la rugosité (4) */
+  const PAR_PIECE = 20;
+  function creerSerie(gl, geo) {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer();
@@ -279,15 +281,28 @@
     gl.bufferData(gl.ARRAY_BUFFER, geo.norm, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
-    // Valeurs par défaut des attributs d'instance (désactivés)
-    gl.vertexAttrib4f(2, 0, 0, 0, 1);
-    gl.vertexAttrib4f(3, 0, 1, 1, 0);
+    const inst = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    for (let k = 0; k < 5; k++) {
+      gl.enableVertexAttribArray(4 + k);
+      gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, PAR_PIECE * 4, k * 16);
+      gl.vertexAttribDivisor(4 + k, 1);
+    }
     const ib = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count: geo.idx.length };
+    return { vao, count: geo.idx.length, inst, d: new Float32Array(PAR_PIECE * 64), n: 0 };
   }
+  function poser(serie, m, couleur, rugosite) {
+    const o = PAR_PIECE * serie.n++;
+    if (serie.d.length < o + PAR_PIECE) { const d = new Float32Array(serie.d.length * 2); d.set(serie.d); serie.d = d; }
+    const d = serie.d;
+    for (let i = 0; i < 16; i++) d[o + i] = m[i];
+    d[o + 16] = couleur[0]; d[o + 17] = couleur[1]; d[o + 18] = couleur[2]; d[o + 19] = rugosite;
+  }
+  function envoyer(gl, serie) { gl.bindBuffer(gl.ARRAY_BUFFER, serie.inst); gl.bufferData(gl.ARRAY_BUFFER, serie.d.subarray(0, PAR_PIECE * serie.n), gl.DYNAMIC_DRAW); }
+  function dessinerSerie(gl, serie) { gl.bindVertexArray(serie.vao); gl.drawElementsInstanced(gl.TRIANGLES, serie.count, gl.UNSIGNED_SHORT, 0, serie.n); }
 
   class CoastalRenderer {
     constructor(canvas, solver) {
@@ -297,8 +312,7 @@
       const gl = canvas.getContext('webgl2', {
         antialias: true,
         alpha: false,
-        powerPreference: 'high-performance',
-        preserveDrawingBuffer: true
+        powerPreference: 'high-performance'      // la toile n'est lue (photo, vignette) que juste après un dessin : pas de copie à garder à chaque image
       });
       if (!gl) {
         throw new Error('WebGL2 est requis pour le rendu photoréaliste de « L’Eau ».');
@@ -387,9 +401,9 @@
         'uResolution','uCameraPos','uSunDir','uTime','uSculptMode','uMysteryMode',
         'uBrushPos','uSliceA','uSliceB','uShowSlice','uClarte'
       ]);
-      this.uWall = cacheUniforms(this.progWall, ['uVP','uFieldTex','uWorldSize','uStartXZ','uEndXZ','uKind','uBaseY','uExag']);
+      this.uWall = cacheUniforms(this.progWall, ['uVP','uFieldTex','uWorldSize','uKind','uBaseY','uExag']);
       this.uProp = cacheUniforms(this.progProp, [
-        'uVP','uModel','uUseInstance','uFieldTex','uMatTex','uWorldSize','uColor','uCameraPos','uSunDir','uIsPebble','uRoughness'
+        'uVP','uUseInstance','uFieldTex','uMatTex','uWorldSize','uCameraPos','uSunDir','uIsPebble'
       ]);
       this.uKelp = cacheUniforms(this.progKelp, ['uVP','uVelTex','uWorldSize','uTime','uExag']);
       this.uSlice = cacheUniforms(this.progSlice, ['uVP','uSliceA','uSliceB']);
@@ -425,6 +439,12 @@
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(edgeVerts), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      const hw = this.solver.halfW, hd = this.solver.halfD;
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-hw, hd, hw, hd, hw, hd, hw, -hd, hw, -hd, -hw, -hd, -hw, -hd, -hw, hd]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(1, 1);
       gl.bindVertexArray(null);
       this.wallVertCount = (segs + 1) * 2;
 
@@ -439,9 +459,11 @@
       gl.bindVertexArray(null);
 
       // Primitives 3D (quai, bollards, barque, bouées, corde)
-      this.meshBox = uploadPropMesh(gl, createBoxGeometry());
-      this.meshCyl = uploadPropMesh(gl, createCylinderGeometry(14));
-      this.meshSphere = uploadPropMesh(gl, createSphereGeometry(8, 12));
+      // une série par forme : toutes les pièces d'une même forme se dessinent en un seul appel (148 appels par image avant, 21 maintenant)
+      const boite = createBoxGeometry(), cyl = createCylinderGeometry(14), sph = createSphereGeometry(8, 12);
+      this.quai = { boite: creerSerie(gl, boite), cyl: creerSerie(gl, cyl), sph: creerSerie(gl, sph) };
+      this.lotBouees = { cyl: creerSerie(gl, cyl), sph: creerSerie(gl, sph) };
+      this._quaiExag = null;
 
       // Préparation VAO galets instanciés
       const pebGeo = createSphereGeometry(6, 9);
@@ -546,7 +568,7 @@
 
     resize() {
       const dprCap = (this.quality === 'eco' ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.75)) * (this.echelle || 1);
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = this._rect = this.canvas.getBoundingClientRect();   // une seule lecture par image : elle force la mise en page
       const w = Math.max(2, Math.floor(rect.width * dprCap));
       const h = Math.max(2, Math.floor(rect.height * dprCap));
       if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -621,36 +643,37 @@
       const f = this._fieldBuf;
       const v = this._velBuf;
       const m = this._matBuf;
+      const { b, h, eta, foam, u, v: vz, breaking, wetness, mat } = s;
 
       if (this.hasFloatLinear) {
         for (let i = 0; i < N; i++) {
           const o = i * 4;
-          f[o] = s.b[i];
-          f[o + 1] = s.h[i];
-          f[o + 2] = s.eta[i];
-          f[o + 3] = s.foam[i];
-          v[o] = s.u[i];
-          v[o + 1] = s.v[i];
-          v[o + 2] = s.breaking[i];
-          v[o + 3] = s.wetness[i];
-          m[o] = Math.max(0, Math.min(255, Math.round(s.mat[i] * 127.5)));
-          m[o + 1] = Math.max(0, Math.min(255, Math.round(s.wetness[i] * 255)));
+          f[o] = b[i];
+          f[o + 1] = h[i];
+          f[o + 2] = eta[i];
+          f[o + 3] = foam[i];
+          v[o] = u[i];
+          v[o + 1] = vz[i];
+          v[o + 2] = breaking[i];
+          v[o + 3] = wetness[i];
+          m[o] = Math.max(0, Math.min(255, Math.round(mat[i] * 127.5)));
+          m[o + 1] = Math.max(0, Math.min(255, Math.round(wetness[i] * 255)));
           m[o + 2] = 0;
           m[o + 3] = 255;
         }
       } else {
         for (let i = 0; i < N; i++) {
           const o = i * 4;
-          f[o] = f32ToF16(s.b[i]);
-          f[o + 1] = f32ToF16(s.h[i]);
-          f[o + 2] = f32ToF16(s.eta[i]);
-          f[o + 3] = f32ToF16(s.foam[i]);
-          v[o] = f32ToF16(s.u[i]);
-          v[o + 1] = f32ToF16(s.v[i]);
-          v[o + 2] = f32ToF16(s.breaking[i]);
-          v[o + 3] = f32ToF16(s.wetness[i]);
-          m[o] = Math.max(0, Math.min(255, Math.round(s.mat[i] * 127.5)));
-          m[o + 1] = Math.max(0, Math.min(255, Math.round(s.wetness[i] * 255)));
+          f[o] = f32ToF16(b[i]);
+          f[o + 1] = f32ToF16(h[i]);
+          f[o + 2] = f32ToF16(eta[i]);
+          f[o + 3] = f32ToF16(foam[i]);
+          v[o] = f32ToF16(u[i]);
+          v[o + 1] = f32ToF16(vz[i]);
+          v[o + 2] = f32ToF16(breaking[i]);
+          v[o + 3] = f32ToF16(wetness[i]);
+          m[o] = Math.max(0, Math.min(255, Math.round(mat[i] * 127.5)));
+          m[o + 1] = Math.max(0, Math.min(255, Math.round(wetness[i] * 255)));
           m[o + 2] = 0;
           m[o + 3] = 255;
         }
@@ -757,7 +780,7 @@
       const cy = m[1]*wx + m[5]*wy + m[9]*wz + m[13];
       const cw = m[3]*wx + m[7]*wy + m[11]*wz + m[15];
       if (cw <= 0.01) return null;
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = this._rect || (this._rect = this.canvas.getBoundingClientRect());
       return {
         x: rect.left + (cx / cw * 0.5 + 0.5) * rect.width,
         y: rect.top + (-cy / cw * 0.5 + 0.5) * rect.height
@@ -773,85 +796,62 @@
       return [x / w, y / w, z / w];
     }
 
-    _drawProp(mesh, model, color, roughness = 0.6, isPebble = 0, useInst = 0, instCount = 0) {
-      const gl = this.gl;
-      gl.uniformMatrix4fv(this.uProp.uModel, false, model);
-      gl.uniform3fv(this.uProp.uColor, color);
-      gl.uniform1f(this.uProp.uRoughness, roughness);
-      gl.uniform1f(this.uProp.uIsPebble, isPebble);
-      gl.uniform1f(this.uProp.uUseInstance, useInst);
-      gl.bindVertexArray(mesh.vao || mesh);
-      if (useInst) {
-        gl.drawElementsInstanced(gl.TRIANGLES, instCount, gl.UNSIGNED_SHORT, 0, this.pebbleCount);
-      } else {
-        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
-      }
-    }
-
-    _renderQuayAndProps(sunDir) {
-      const gl = this.gl;
-      const s = this.solver;
-      const ex = this.exag;
-      gl.useProgram(this.progProp);
-      gl.uniformMatrix4fv(this.uProp.uVP, false, this.vp);
-      gl.uniform3fv(this.uProp.uCameraPos, this.camPos);
-      gl.uniform3fv(this.uProp.uSunDir, sunDir);
-      gl.uniform2f(this.uProp.uWorldSize, s.width, s.depth);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(this.uProp.uFieldTex, 0);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texMat); gl.uniform1i(this.uProp.uMatTex, 1);
-
-      // Galets instanciés (secs -> mats clairs / mouillés -> sombres brillants !)
-      if (this.pebbleCount > 0 && !this.mysteryMode) {
-        this._drawProp({ vao: this.pebbleVAO }, Mat4.identity(), [0.5,0.5,0.5], 0.5, 1.0, 1.0, this.pebbleIdxCount);
-      }
-
-      // ── Petit quai en pierre & platelage bois dans la baie abritée ──
+    /* quai, barque et amarre : posés une fois par image, dessinés deux fois (réfraction, puis scène) ; le quai, immobile, n'est refait que si le relief change */
+    _poserQuai() {
+      const s = this.solver, ex = this.exag, Q = this.quai;
       const quayY = 1.06 * ex;
-      // Enveloppe maçonnerie légèrement élargie pour masquer proprement la transition terrain/eau
-      this._drawProp(this.meshBox, Mat4.composeTRS(21.2, -0.45, -11.9, 0, 0, 0, 4.9, 1.55, 10.2), [0.10, 0.12, 0.11], 0.35);
-      this._drawProp(this.meshBox, Mat4.composeTRS(19.7, -0.45, -8.6, 0, 0, 0, 7.9, 1.55, 3.65), [0.11, 0.13, 0.12], 0.35);
-      this._drawProp(this.meshBox, Mat4.composeTRS(21.2, quayY * 0.62, -11.9, 0, 0, 0, 4.86, quayY * 0.88, 10.16), [0.25, 0.24, 0.21], 0.86);
-      this._drawProp(this.meshBox, Mat4.composeTRS(19.7, quayY * 0.62, -8.6, 0, 0, 0, 7.86, quayY * 0.88, 3.61), [0.26, 0.25, 0.22], 0.86);
-      // Platelage en planches de chêne vieilli individuelles
-      for (let pz = -16.8; pz <= -6.9; pz += 0.56) {
-        const shade = 0.90 + 0.16 * Math.sin(pz * 3.7);
-        const w = pz < -10.3 ? 5.12 : 8.12;
-        const cx = pz < -10.3 ? 21.2 : 19.7;
-        this._drawProp(this.meshBox, Mat4.composeTRS(cx, quayY + 0.08, pz, 0, 0, 0, w, 0.12, 0.48), [0.24 * shade, 0.16 * shade, 0.10 * shade], 0.80);
+      if (this._quaiExag !== ex) {
+        this._quaiExag = ex;
+        Q.boite.n = Q.cyl.n = Q.sph.n = 0;
+        // ── Petit quai en pierre & platelage bois dans la baie abritée ──
+        // Enveloppe maçonnerie légèrement élargie pour masquer proprement la transition terrain/eau
+        poser(Q.boite, Mat4.composeTRS(21.2, -0.45, -11.9, 0, 0, 0, 4.9, 1.55, 10.2), [0.10, 0.12, 0.11], 0.35);
+        poser(Q.boite, Mat4.composeTRS(19.7, -0.45, -8.6, 0, 0, 0, 7.9, 1.55, 3.65), [0.11, 0.13, 0.12], 0.35);
+        poser(Q.boite, Mat4.composeTRS(21.2, quayY * 0.62, -11.9, 0, 0, 0, 4.86, quayY * 0.88, 10.16), [0.25, 0.24, 0.21], 0.86);
+        poser(Q.boite, Mat4.composeTRS(19.7, quayY * 0.62, -8.6, 0, 0, 0, 7.86, quayY * 0.88, 3.61), [0.26, 0.25, 0.22], 0.86);
+        // Platelage en planches de chêne vieilli individuelles
+        for (let pz = -16.8; pz <= -6.9; pz += 0.56) {
+          const shade = 0.90 + 0.16 * Math.sin(pz * 3.7);
+          const w = pz < -10.3 ? 5.12 : 8.12;
+          const cx = pz < -10.3 ? 21.2 : 19.7;
+          poser(Q.boite, Mat4.composeTRS(cx, quayY + 0.08, pz, 0, 0, 0, w, 0.12, 0.48), [0.24 * shade, 0.16 * shade, 0.10 * shade], 0.80);
+        }
+        // Échelle d'embarquement métallique plongeant dans l'eau
+        for (const lx of [17.7, 18.25]) {
+          poser(Q.cyl, Mat4.composeTRS(lx, quayY * 0.45, -6.72, 0, 0, 0, 0.05, quayY + 0.95, 0.05), [0.16, 0.18, 0.20], 0.35);
+        }
+        for (const ly of [-0.1, 0.24, 0.58, 0.92]) {
+          poser(Q.boite, Mat4.composeTRS(17.975, ly * ex, -6.72, 0, 0, 0, 0.56, 0.04, 0.05), [0.18, 0.20, 0.22], 0.38);
+        }
+        // Bollards d'amarrage en fonte
+        const bollards = [[16.5, -7.2], [19.6, -7.2], [22.9, -7.2], [19.9, -13.5]];
+        for (const [bx, bz] of bollards) {
+          poser(Q.cyl, Mat4.composeTRS(bx, quayY + 0.32, bz, 0, 0, 0, 0.24, 0.42, 0.24), [0.06, 0.07, 0.08], 0.40);
+          poser(Q.cyl, Mat4.composeTRS(bx, quayY + 0.52, bz, 0, 0, 0, 0.34, 0.09, 0.34), [0.05, 0.06, 0.07], 0.38);
+        }
+        // Petit lampadaire de port discret à l'extrémité du quai
+        poser(Q.cyl, Mat4.composeTRS(16.9, quayY + 1.35, -9.2, 0, 0, 0, 0.09, 2.5, 0.09), [0.07, 0.09, 0.11], 0.42);
+        poser(Q.sph, Mat4.composeTRS(16.9, quayY + 2.65, -9.2, 0, 0, 0, 0.28, 0.30, 0.28), [0.95, 0.85, 0.55], 0.18);
+        this._fixes = [Q.boite.n, Q.cyl.n];
       }
-      // Échelle d'embarquement métallique plongeant dans l'eau
-      for (const lx of [17.7, 18.25]) {
-        this._drawProp(this.meshCyl, Mat4.composeTRS(lx, quayY * 0.45, -6.72, 0, 0, 0, 0.05, quayY + 0.95, 0.05), [0.16, 0.18, 0.20], 0.35);
-      }
-      for (const ly of [-0.1, 0.24, 0.58, 0.92]) {
-        this._drawProp(this.meshBox, Mat4.composeTRS(17.975, ly * ex, -6.72, 0, 0, 0, 0.56, 0.04, 0.05), [0.18, 0.20, 0.22], 0.38);
-      }
-      // Bollards d'amarrage en fonte
-      const bollards = [[16.5, -7.2], [19.6, -7.2], [22.9, -7.2], [19.9, -13.5]];
-      for (const [bx, bz] of bollards) {
-        this._drawProp(this.meshCyl, Mat4.composeTRS(bx, quayY + 0.32, bz, 0, 0, 0, 0.24, 0.42, 0.24), [0.06, 0.07, 0.08], 0.40);
-        this._drawProp(this.meshCyl, Mat4.composeTRS(bx, quayY + 0.52, bz, 0, 0, 0, 0.34, 0.09, 0.34), [0.05, 0.06, 0.07], 0.38);
-      }
-      // Petit lampadaire de port discret à l'extrémité du quai
-      this._drawProp(this.meshCyl, Mat4.composeTRS(16.9, quayY + 1.35, -9.2, 0, 0, 0, 0.09, 2.5, 0.09), [0.07, 0.09, 0.11], 0.42);
-      this._drawProp(this.meshSphere, Mat4.composeTRS(16.9, quayY + 2.65, -9.2, 0, 0, 0, 0.28, 0.30, 0.28), [0.95, 0.85, 0.55], 0.18);
+      Q.boite.n = this._fixes[0]; Q.cyl.n = this._fixes[1];
 
       // ── Petite barque en bois méditerranéenne (pointu amarré au quai !) ──
       const bs = s.boatState;
       const boatY = bs.y * ex + 0.12;
       const mBoat = Mat4.composeTRS(bs.x, boatY, bs.z, bs.yaw, bs.pitch, bs.roll, 1, 1, 1);
       // Carène rouge brique + coque crème + liston bleu marine + cockpit sombre creusé
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, -0.02, 0, 0, 0, 0, 1.18, 0.22, 2.45)), [0.36, 0.08, 0.06], 0.32);
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.15, 0, 0, 0, 0, 1.36, 0.30, 2.75)), [0.58, 0.54, 0.47], 0.46);
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.31, 0, 0, 0, 0, 1.44, 0.09, 2.86)), [0.05, 0.14, 0.26], 0.42);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, -0.02, 0, 0, 0, 0, 1.18, 0.22, 2.45)), [0.36, 0.08, 0.06], 0.32);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.15, 0, 0, 0, 0, 1.36, 0.30, 2.75)), [0.58, 0.54, 0.47], 0.46);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.31, 0, 0, 0, 0, 1.44, 0.09, 2.86)), [0.05, 0.14, 0.26], 0.42);
       // Intérieur sombre + proue & poupe effilées
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.33, 0, 0, 0, 0, 1.12, 0.06, 2.25)), [0.10, 0.08, 0.06], 0.88);
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.16, -1.42, Math.PI * 0.25, 0, 0, 0.94, 0.36, 0.94)), [0.58, 0.54, 0.47], 0.46);
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.16,  1.42, Math.PI * 0.25, 0, 0, 0.94, 0.34, 0.94)), [0.58, 0.54, 0.47], 0.46);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.33, 0, 0, 0, 0, 1.12, 0.06, 2.25)), [0.10, 0.08, 0.06], 0.88);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.16, -1.42, Math.PI * 0.25, 0, 0, 0.94, 0.36, 0.94)), [0.58, 0.54, 0.47], 0.46);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.16,  1.42, Math.PI * 0.25, 0, 0, 0.94, 0.34, 0.94)), [0.58, 0.54, 0.47], 0.46);
       // Bancs intérieurs bois + aviron posé en biais
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.37, -0.35, 0, 0, 0, 1.24, 0.06, 0.34)), [0.28, 0.17, 0.09], 0.72);
-      this._drawProp(this.meshBox, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.37,  0.55, 0, 0, 0, 1.24, 0.06, 0.34)), [0.28, 0.17, 0.09], 0.72);
-      this._drawProp(this.meshCyl, Mat4.mul(mBoat, Mat4.composeTRS(0.28, 0.41, 0.15, 0.14, Math.PI * 0.5, 0, 0.045, 2.1, 0.045)), [0.42, 0.28, 0.14], 0.65);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.37, -0.35, 0, 0, 0, 1.24, 0.06, 0.34)), [0.28, 0.17, 0.09], 0.72);
+      poser(Q.boite, Mat4.mul(mBoat, Mat4.composeTRS(0, 0.37,  0.55, 0, 0, 0, 1.24, 0.06, 0.34)), [0.28, 0.17, 0.09], 0.72);
+      poser(Q.cyl, Mat4.mul(mBoat, Mat4.composeTRS(0.28, 0.41, 0.15, 0.14, Math.PI * 0.5, 0, 0.045, 2.1, 0.045)), [0.42, 0.28, 0.14], 0.65);
 
       // ── Corde d'amarrage reliant le bollard à la proue (se tend visiblement AVANT la crête !) ──
       const bowX = bs.x - Math.sin(bs.yaw) * 1.48;
@@ -871,8 +871,34 @@
         const len = Math.hypot(p1x - p0x, p1y - p0y, p1z - p0z);
         const yaw = Math.atan2(p1x - p0x, p1z - p0z);
         const pitch = Math.atan2(Math.hypot(p1x - p0x, p1z - p0z), p1y - p0y);
-        this._drawProp(this.meshCyl, Mat4.composeTRS(mx, my, mz, yaw, pitch, 0, 0.045, Math.max(0.05, len * 1.08), 0.045), ropeCol, 0.85);
+        poser(Q.cyl, Mat4.composeTRS(mx, my, mz, yaw, pitch, 0, 0.045, Math.max(0.05, len * 1.08), 0.045), ropeCol, 0.85);
       }
+      envoyer(this.gl, Q.boite); envoyer(this.gl, Q.cyl); envoyer(this.gl, Q.sph);
+    }
+
+    _prepProp(sunDir) {
+      const gl = this.gl, s = this.solver;
+      gl.useProgram(this.progProp);
+      gl.uniformMatrix4fv(this.uProp.uVP, false, this.vp);
+      gl.uniform3fv(this.uProp.uCameraPos, this.camPos);
+      gl.uniform3fv(this.uProp.uSunDir, sunDir);
+      gl.uniform2f(this.uProp.uWorldSize, s.width, s.depth);
+    }
+
+    _renderQuayAndProps(sunDir) {
+      const gl = this.gl, Q = this.quai;
+      this._prepProp(sunDir);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(this.uProp.uFieldTex, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texMat); gl.uniform1i(this.uProp.uMatTex, 1);
+
+      // Galets instanciés (secs -> mats clairs / mouillés -> sombres brillants !)
+      if (this.pebbleCount > 0 && !this.mysteryMode) {
+        gl.uniform1f(this.uProp.uIsPebble, 1); gl.uniform1f(this.uProp.uUseInstance, 1);
+        gl.bindVertexArray(this.pebbleVAO);
+        gl.drawElementsInstanced(gl.TRIANGLES, this.pebbleIdxCount, gl.UNSIGNED_SHORT, 0, this.pebbleCount);
+      }
+      gl.uniform1f(this.uProp.uIsPebble, 0); gl.uniform1f(this.uProp.uUseInstance, 0);
+      dessinerSerie(gl, Q.boite); dessinerSerie(gl, Q.cyl); dessinerSerie(gl, Q.sph);
     }
 
     _renderBuoys(sunDir) {
@@ -880,11 +906,8 @@
       const gl = this.gl;
       const s = this.solver;
       const ex = this.exag;
-      gl.useProgram(this.progProp);
-      gl.uniformMatrix4fv(this.uProp.uVP, false, this.vp);
-      gl.uniform3fv(this.uProp.uCameraPos, this.camPos);
-      gl.uniform3fv(this.uProp.uSunDir, sunDir);
-      gl.uniform2f(this.uProp.uWorldSize, s.width, s.depth);
+      const Q = this.lotBouees;
+      Q.cyl.n = Q.sph.n = 0;
 
       const hexToRgb = (hex) => {
         const v = parseInt(hex.slice(1), 16);
@@ -903,16 +926,19 @@
         const mB = Mat4.composeTRS(b.x, y, b.z, 0, pitch, roll, 1, 1, 1);
         const col = hexToRgb(b.color);
         // Flotteur conique/sphérique blanc + bande colorée + fin mât capteur
-        this._drawProp(this.meshSphere, Mat4.mul(mB, Mat4.composeTRS(0, 0.08, 0, 0, 0, 0, 0.72, 0.44, 0.72)), [0.95, 0.96, 0.97], 0.3);
-        this._drawProp(this.meshCyl, Mat4.mul(mB, Mat4.composeTRS(0, 0.24, 0, 0, 0, 0, 0.64, 0.22, 0.64)), col, 0.28);
-        this._drawProp(this.meshCyl, Mat4.mul(mB, Mat4.composeTRS(0, 0.92, 0, 0, 0, 0, 0.07, 1.35, 0.07)), [0.92, 0.94, 0.95], 0.35);
-        this._drawProp(this.meshSphere, Mat4.mul(mB, Mat4.composeTRS(0, 1.62, 0, 0, 0, 0, 0.24, 0.24, 0.24)), col, 0.22);
+        poser(Q.sph, Mat4.mul(mB, Mat4.composeTRS(0, 0.08, 0, 0, 0, 0, 0.72, 0.44, 0.72)), [0.95, 0.96, 0.97], 0.3);
+        poser(Q.cyl, Mat4.mul(mB, Mat4.composeTRS(0, 0.24, 0, 0, 0, 0, 0.64, 0.22, 0.64)), col, 0.28);
+        poser(Q.cyl, Mat4.mul(mB, Mat4.composeTRS(0, 0.92, 0, 0, 0, 0, 0.07, 1.35, 0.07)), [0.92, 0.94, 0.95], 0.35);
+        poser(Q.sph, Mat4.mul(mB, Mat4.composeTRS(0, 1.62, 0, 0, 0, 0, 0.24, 0.24, 0.24)), col, 0.22);
       }
+      envoyer(gl, Q.cyl); envoyer(gl, Q.sph);
+      this._prepProp(sunDir);
+      gl.uniform1f(this.uProp.uIsPebble, 0); gl.uniform1f(this.uProp.uUseInstance, 0);
+      dessinerSerie(gl, Q.sph); dessinerSerie(gl, Q.cyl);
     }
 
     _renderWalls(kind) {
       const gl = this.gl;
-      const hw = this.solver.halfW, hd = this.solver.halfD;
       gl.useProgram(this.progWall);
       gl.uniformMatrix4fv(this.uWall.uVP, false, this.vp);
       gl.uniform2f(this.uWall.uWorldSize, this.solver.width, this.solver.depth);
@@ -922,17 +948,7 @@
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(this.uWall.uFieldTex, 0);
 
       gl.bindVertexArray(this.vaoWall);
-      const edges = [
-        [[-hw, hd], [hw, hd]],
-        [[hw, hd], [hw, -hd]],
-        [[hw, -hd], [-hw, -hd]],
-        [[-hw, -hd], [-hw, hd]]
-      ];
-      for (const [a, b] of edges) {
-        gl.uniform2fv(this.uWall.uStartXZ, a);
-        gl.uniform2fv(this.uWall.uEndXZ, b);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, this.wallVertCount);
-      }
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, this.wallVertCount, 4);
     }
 
     render(dt) {
@@ -941,6 +957,7 @@
       this.resize();
       this.updateCamera(dt);
       this.uploadSolverFields();
+      this._poserQuai();
 
       const sunDir = this.getSunDir();
       const horizonMode = 1.0 - Math.min(1.0, Math.max(0.0, (this.camPitch - 0.14) / 0.55));

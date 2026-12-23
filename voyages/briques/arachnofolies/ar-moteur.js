@@ -739,6 +739,13 @@ let arAccum = 0, arLastFrame = 0, arFocusTour = 0;
 
 function arPasImage(now) {
   if (document.hidden) { arLastFrame = now; return; }
+  if (builder.enSaut) { // ouverture : la toile se rejoue par tranches de 14 ms avant la première image
+    arLastFrame = now;
+    if (!builder.avancerSaut(14)) return;
+    spider.snapToCue(builder.cue);
+    if (!userInteracted) fitCamera(true);
+  }
+  if (arQuandPret) { const f = arQuandPret; arQuandPret = null; f(); }
   if (AR.reglages.qualite < 0.8 && now - arLastFrame < 31) return;
   const rawDt = clamp((now - arLastFrame) * 0.001, 0.001, 0.05);
   arLastFrame = now;
@@ -856,7 +863,7 @@ function arRendu(time) {
   // photo : les couches WebGL ne se lisent que dans la tâche qui vient de les dessiner (pas de preserveDrawingBuffer)
   if (arApresRendu) { const f = arApresRendu; arApresRendu = null; try { f(); } catch (e) { console.error(e); } }
 }
-let arApresRendu = null;
+let arApresRendu = null, arQuandPret = null;
 
 let arEnPause = false, arRaf = 0;
 function arBoucle(now) {
@@ -869,6 +876,8 @@ function arBoucle(now) {
 Object.assign(MOTEUR, {
   // Appelle f juste après le prochain dessin complet des couches (pour la photo).
   apresRendu(f) { arApresRendu = f; },
+  // Appelle f quand la toile d'ouverture est posée (juste avant sa première image).
+  quandPret(f) { arQuandPret = f; },
   // Crée les quatre couches dans `conteneur` (élément positionné), branche les gestes et lance la boucle.
   // opts : { fond: Image|url, terrain: 'classic'|'narrow'|'asym', debut: 0..1 (avancement du chantier), gestes: true }
   demarrer(conteneur, opts = {}) {
@@ -896,8 +905,7 @@ Object.assign(MOTEUR, {
     const esp = ORBE.choisir(opts.espece || 'epeire');
     world.loadPreset(opts.terrain || esp.terrain || 'classic');
     arRedimensionner();
-    builder.rebuild(opts.debut != null ? opts.debut : 0.90);
-    spider.snapToCue(builder.cue);
+    builder.rebuild(opts.debut != null ? opts.debut : 0.90, true);   // rejouée par tranches, sous le voile (arPasImage)
     fitCamera(true);
     arLastFrame = performance.now();
     requestAnimationFrame(arBoucle);

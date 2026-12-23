@@ -2,43 +2,32 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 23/12/2026 18:31 (Paris)
+maj : 23/12/2026 23:11 (Paris)
 
-## 1. PROCHAINE ÉTAPE : le plan de correction global
-**23/12/2026 18:08 : les 12 résultats sont reçus et dépouillés. Constats et plan en quatre vagues : `PLAN-TELEPHONE.md`. Plan VALIDÉ le 23/12 à 18 h 30 : les quatre vagues à la suite, PUIS adapter les parcours du robot, intégrer Les maladroits, reconstruire l’APK (demandé) pour des essais sur TABLETTE. **État à 19 h 50 : vague 1 finie et poussée ; vague 2 : 2D finie, 2A et 2B et 2C (boutique) en cours ; vague 3 : 3A (Opus) et 3C en cours, restent 3B (îles, nimbus, cristal, refuge, après 2B) et 3D (fourmilière, sirop, graveur, sable, abysses, après 2A) ; vague 4 : brief à écrire.** Autonomes (`*-autonome.html`) commités une seule fois, à la fin. Briefs : scratchpad `plan-tel/COMMUN.md`, `BRIEF-1.md`…** Mesures : scratchpad `journal/recus/table-tel.txt` (tableau), `tel-v7/` (rapports, captures, planches), `plan-tel/` (profils d'ouverture, `prof8.cjs`). Le reste de cette section est l'ancienne marche à suivre.
-Le commanditaire envoie, juste après le compactage, les résultats des **12 parcours du robot joués sur son TÉLÉPHONE** (APK v7, version sans questions). Demande : « réfléchir à un plan de correction global optimisé ».
-- **Parcours 1 à 5 joués en PORTRAIT, 6 à 12 en PAYSAGE.** Le portrait est abandonné (décision du 23/12, 17 h 24) : dans les parcours 1 à 5, garder les gels, saccades, erreurs, son et mémoire ; ignorer cadrages, boutons et débordements.
-- La **tablette** n'a pas encore joué les parcours de la v7 ; ses seules mesures sont celles du matin (v6 : boutique, Îles, Fractales), dans le scratchpad `tablette/CONSTATS.md`.
+## 1. PROCHAINE ÉTAPE : les essais sur TABLETTE de la v8, puis les écrans d'attente
+**APK v8 livré le 23/12 vers 23 h 20** (versionCode 391, commit 6a0d25b, 152 Mo, même clé que la v7 : s'installe par-dessus), 33 modules dont Les maladroits, paysage forcé, journal et robot v2. Les quatre vagues de corrections sont finies (constats et contenu : `PLAN-TELEPHONE.md` ; comptes rendus et planches : scratchpad `plan-tel/<1A…5>/`). RIEN n'est encore vérifié sur appareil réel.
+**Quand les rapports de la tablette arrivent** : ranger dans le scratchpad `journal/recus/tab-v8/`, `texte.py` puis `table.py` (déjà écrits), regarder d'abord dans chaque rapport : « avec ou sans flou » (hypothèse : le `backdrop-filter` des menus coûte cher dans une vingtaine de modules), « ce que le journal coûte », « attente », puis la comparaison au téléphone v7. Parcours : 1 Îles et Herbier, 2 Cristal et Sirop, 3 Auberge Tisserand Lois, 4 Kaléidoscope Eau Ruche, 5 Maladroits, 6 boutique et Refuge, 7 Feu et Artifice, 8 Abysses Astéria Nimbus, 9 Résonance et La Note, 10 bêtes et Aquarêve, 11 Microcosmes Laboratoire Cultures, 12 Mycélium Hérisson Lumière, 13 Lave Sable Graveur Sillage.
+**Ensuite** : section 9 (écrans d'attente puis « cherche et trouve »), à lancer avec son accord ou en attendant ses essais.
 
-**Marche à suivre**
-1. Ranger les fichiers reçus dans le scratchpad `journal/recus/` (HORS dépôt), les lire par `lire.py <motif> <module>` ; ne jamais en charger un entier dans le contexte. Un agent Sonnet peut dépouiller les douze et rendre UN tableau : par module et par scène, première image, gels de plus de 0,5 s, médiane et 95e centile, mémoire, erreurs, pertes de contexte, son, étapes introuvables, réponses du commanditaire.
-2. Croiser avec le relevé en paysage de téléphone fait ici (scratchpad `paysage-tel/` : `releve.txt`, un `.json` et une image par module ; boutons hors écran, cachés, trop petits) et avec les réserves ouvertes (section 2).
-3. Chercher les CAUSES COMMUNES avant les défauts isolés : une correction dans une brique (`qualite`, `son`, `travailleur`, `socle`, coquille) vaut mieux que trente retouches. Causes probables : compilation des nuanceurs à l'ouverture des scènes ; décodage des grandes images ; qualité qui ne remonte pas ; interfaces prévues pour 844 px de haut et non 390.
-4. Proposer le plan au commanditaire AVANT de lancer : vagues, modèles, coût estimé, ce qu'on ne fera pas. Puis lots courts, sept agents au plus.
-5. APK seulement quand il le demande (il contiendra le paysage forcé et Les maladroits).
-
-**Relevé en paysage de téléphone (844×390, v7, écran d'ouverture seulement ; les autres scènes ne sont pas vues)** : 33 pages ouvertes, aucune inutilisable ; planches `paysage-tel/planche.jpg` et `planche2.jpg`.
-- Bien : boutique, Abysses, Artifice, Astéria, Auberge, Nimbus, Résonance, Sillage, Lumière, L'Eau, Cristal, Tisserand, Kaléidoscope, Lave, Lois, Îles, Sable, Refuge, Ruche, maladroits.
-- À resserrer : accueils d'Arachnofolies, Fourmilière, Cultures, Microcosmes et Aquarêve (le titre prend la moitié de la hauteur, les cartes sont coupées) ; Hérisson liquide (la barre couvre un quart de l'écran et le bas de la coupelle) ; Mycélium (même barre) ; La Note (plaque petite, boutons par-dessus) ; Sirop (cuve coupée en haut, boutons sur la feuille) ; Graveur (machine trop loin) ; Fractales (motif bas, haut vide).
-- Les erreurs `texImage2D` et `getImageData` de ce relevé (Hérisson, Îles, Sirop) viennent très probablement de l'ouverture en `file://` ; à confirmer par le journal du téléphone.
-
-**Déjà fait pour ce chantier** : `android:screenOrientation="sensorLandscape"` dans `outils/app/android/AndroidManifest.xml` (les deux sens du paysage, même appareil tenu en portrait), jamais encore construit ni essayé ; contrôles `outils/commun/` passés en 844×390 et 1200×750. Les HTML ouverts dans un navigateur suivent, eux, l'orientation de l'appareil : à traiter seulement s'il le demande.
-
-## 2. À corriger (état connu avant les résultats du téléphone)
-1. **Son** : seuls les moteurs des feux d'artifice et des maladroits emploient `briques/son/moteur-son.js`. Les essais diront si le grésillement a disparu ; si oui, l'étendre à tous les modules sonores, sinon chercher ailleurs. Le bouton du son qui s'éteint au premier appui sur un appareil lent n'est corrigé que dans Artifice. Égide indépendante garde un tampon court (10 ms).
-2. **Gels à l'ouverture** : Îles (« Deux plaques » plusieurs secondes, éruption et plongée lourdes), Résonance (régie plein écran, MilkDrop), Astéria (three.js), Kaléidoscope (gain non prouvé), spectacle de l'Aquarium, « Un hiver » (saccade possible avant chaque lieu), boutique (65 blocages de 0,1 à 0,9 s en changeant de pièce, mesurés sur la v6).
-3. **Coût** : L'Eau (Croisée, Piano, Goutte), Palais de givre de Nimbus, serpent du Laboratoire, géode, « course entière » du salon des maladroits (350 appels, 400 000 triangles).
-4. **Beauté** : Astéria (Soleil au dernier zoom), Kaléidoscope (finesse du tube), Graveur (dessins très fins), Mycélium (arbres de la forêt : images demandées, scratchpad `reserves/L1/DEMANDES-IMAGES.md`), Cristal (passage orange plat d'« Un hiver », lettres peu lisibles sur la vitre givrée, tranche de pyrite trop lisse, intérieur de la géode), romanesco (zones sombres), Fractales (plongée trop rapide par moments, surtout au début, et image très floue avant de s'affiner : constats du commanditaire du 23/12).
-Détail des réserves : `RESERVES.md` (◐ et ☐ seulement).
+## 2. À corriger (connu)
+1. **Cristal, cabane en téléphone** : toucher le flocon, la chaufferette ou les cailloux n'ouvre pas le bon lieu (le flocon ouvre la cuve).
+2. **Sirop** : la liste des cuves reste ouverte par-dessus Presse et Livre (vu par le robot, à confirmer).
+3. **Attentes longues** : Refuge, villages (4 à 6 s estimées, première fois), Pierres et Jardin du Cristal. Acceptées par le commanditaire si l'écran d'attente est beau.
+4. **Fluidité non gagnée** : La Terre et L'île (Îles), Cuves du Sirop, Graveur, Abysses (neige et faune à passer sur la carte), Lave, Mycélium ; L'Eau peu. Suspect commun : le flou des menus.
+5. **Îles** : « le trajet dessiné change la route de la plaque » échoue (ancien). **Nimbus**, salles de la foudre : trait nu tracé en carrés. **Sillage** : gel d'une seconde au changement de vue, non reproduit.
+6. **Sons** : seuls Artifice et Les maladroits emploient le moteur commun ; le navigateur n'a compté aucune coupure sur le téléphone. Pas de son de fond : Cristal (coupé d'origine), Laboratoire, colonie du Mycélium, accueils de Microcosmes et Cultures.
+7. **Téléphone** : languette de retour qui mord une carte dans Cultures, Laboratoire, Microcosmes, Résonance ; Herbier, motif placé bas (choix de composition, son avis attendu).
+8. `verif-limites.cjs` ne finit pas sur Microcosmes (navigateur fermé en route) ; brique `gl`, `taille()` : une toile cachée grandit jusqu'au budget de pixels (sans danger, à nettoyer).
+9. **Beauté** : Astéria (Soleil au dernier zoom), tube du Kaléidoscope, dessins très fins du Graveur, arbres du Mycélium, passage orange plat d'« Un hiver », pyrite trop lisse, romanesco sombre, plongée de l'Herbier trop rapide au début. Détail : `RESERVES.md`.
 
 ## 3. Modules
 - **Dans l'APK v7** (23/12, 14 h 47, versionCode 360, commit d9f8467, 156 Mo), 32 pages : Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance, Abysses, Aquarêve, Arachnofolies, Refuge vivant (Nouk et Lumi), Ruche, L'Eau, Cathédrale de poche (`kaleidoscope`), Herbier de l'infini (Fractales, `herbier`), Graveur, La Note (`cymatique`), Aquarium des lois (`lois`), Tisserand (`chaos`), Auberge, Îles, Sirop, Le Cristal, Mycélium, Hérisson liquide (`ferrofluide`), Fourmilière, Microcosmes, Cultures, Laboratoire, et les versions d'origine Égide, Lumière, Sillage.
-- **Les maladroits** (`briques/maladroits/`), 33e : recréé de zéro et livré en HTML le 23/12 à 17 h 20 ; cinq espaces (table, atelier, salon, cousines, cinéma) ; réveillé dans la boutique par le petit mannequin (`futur:marche`), parcours ajouté au robot. PAS encore dans un APK. Essayé en HTML par le commanditaire le 23/12 : « vraiment génial », le module le plus drôle à ses yeux ; rien à corriger de signalé. Non vérifié : fluidité et son réels, vent du salon muet, accordéon en fratrie, apprentissage local d'un obstacle lointain.
+- **Les maladroits** (`briques/maladroits/`), 33e : recréé de zéro et livré en HTML le 23/12 à 17 h 20 ; cinq espaces (table, atelier, salon, cousines, cinéma) ; réveillé dans la boutique par le petit mannequin (`futur:marche`), parcours ajouté au robot. Dans l’APK v8. Essayé en HTML par le commanditaire le 23/12 : « vraiment génial », le module le plus drôle à ses yeux ; rien à corriger de signalé. Non vérifié : fluidité et son réels, vent du salon muet, accordéon en fratrie, apprentissage local d'un obstacle lointain.
 - Chaque module a son `NOTES.md`. Boutique : `boutique/`, décor gelé.
 - Encore endormis dans la boutique (10) : arcade, instruments, livre, ombres, lucioles, vagues, bulles, blob, cristallisation, murmurations. (Certains ont peut-être déjà leur module ailleurs : `cristallisation` et Le Cristal, `vagues` et L'Eau, à vérifier avant d'y toucher.)
 
 ## 4. Construire et contrôler
-- APK avec journal et robot, depuis le dernier COMMIT : scratchpad `apk7/faire.sh 0 <sortie.apk>` (17 s ; clé d'essai `/root/.voyages-cle/`, jamais lue ni affichée). Seulement quand le commanditaire le demande.
+- APK avec journal et robot, depuis le dernier COMMIT : scratchpad `apk8/faire.sh 0 <sortie.apk>` (17 s ; clé d'essai `/root/.voyages-cle/`, jamais lue ni affichée). Seulement quand le commanditaire le demande.
 - Contrôles (`outils/commun/`) : `verif-son.cjs <www> <modules>`, `verif-app.cjs`, `verif-doigt.cjs <fichier autonome>`, `verif-cadence.cjs 33.4 <module>`, `verif-eclair.cjs <module>` ; parcours du robot : `VOYAGES_WWW=<www> SORTIE=<dossier> node briques/journal/verif-essais.mjs blanc 2 3` ou `jouer 6 0.5` (avec `QUESTIONS=1`).
 - Navigateurs : agents par scratchpad `decembre/pw.sh` (3 places), mes contrôles par `decembre/pwk.sh` (1 place).
 
@@ -67,14 +56,8 @@ Détail des réserves : `RESERVES.md` (◐ et ☐ seulement).
 - `MANIERE-DE-TRAVAILLER.md` (méthode, à relire), `RESERVES.md`, `decisions.md`, `CREDITS.md`, `BRIQUES.md`, `SOURCES-OUVERTES.md`, `IMAGES-GENEREES.md` : par grep, jamais en entier.
 - Scratchpad : `INDEX.md` (court).
 
-## 8. À faire à l'étape « parcours » (après les vagues)
-- Hypothèse à MESURER sur la tablette : le flou d'arrière-plan des panneaux (`backdrop-filter`, brique `ecrin` et une vingtaine de feuilles de style) est recalculé à chaque image à la définition de l'écran ; cela expliquerait que baisser la qualité n'aide pas dans L'Eau et les Îles. Ajouter au robot, pour cinq modules, une étape « sans flou » (même scène, `backdrop-filter:none`) comparée à la même scène avec.
-- Ajouter le parcours des maladroits à un parcours joué, une mesure de fluidité avant et après par module, et des touchers « Un défaut » par vrai doigt.
-- Reconstruire TOUS les autonomes, `verif-limites.cjs` sur l'assemblage, ouvrir chaque page, puis l'APK (demandé).
-- Le journal d'essai fausse ses propres mesures : il décodait les grands décors de la boutique sur le fil principal (0,8 à 2 s de gel à chaque nouvelle pièce ; corrigé le 23/12 au soir par des vignettes). Ajouter au robot une étape témoin « analyse suspendue » dans la boutique et deux modules, pour chiffrer ce que le journal coûte encore. À essayer : la rue (`seuil`), tâches de 115 à 250 ms (pluie).
-
 ## 9. Écrans d'attente et « cherche et trouve » (décidé le 23/12 à 22 h 05)
 - **Écrans d'attente** : un style par module ; image foisonnante, jamais retirée seule : quand c'est prêt, le coureur a franchi l'arrivée et on touche pour entrer. La progression EST dans le décor : un coureur animé avance sur une piste vide de l'image selon l'avancement réel (`window.VOYAGES_PREPARE = { fait, total }`, demandé à l'agent 3B pour ses modules ; à étendre). Aucun délai ajouté ; pas de jeu de recherche pendant l'attente. Pendant la contemplation, le module prêt derrière est en pause (pas de chauffe).
 - **Module « cherche et trouve »** dans la salle de jeux : tous ces tableaux et quelques autres, avec la recherche d'objets (positions à relever sur chaque image), zoom au doigt.
 - Images : scratchpad `codex/images/attente/` (24 décors avec piste, 3 planches de 8 coureurs × 6 poses), sorties dans `images/attente/`. À relire une par une ; agrandir ×2 comme les décors de la boutique (3344×1882). Connexion jusqu'au 24/12 vers 18 h 55.
-- PAS dans l'APK des essais sur tablette du 23/12.
+- Images dans le dépôt : `briques/attente/` (NOTES.md : ordre des coureurs). Pas dans l’APK v8.

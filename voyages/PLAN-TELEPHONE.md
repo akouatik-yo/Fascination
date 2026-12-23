@@ -18,3 +18,5 @@ Appareil : Android 11, WebView Chrome 159, Mali-G57 MC2, 8 cœurs, 8 Go, écran 
 - **3. La fluidité** (2 Opus, 2 Sonnet) : calcul du Kaléidoscope, de L'Eau, des Îles, de la Fourmilière, d'Arachnofolies, du Tisserand, de Sillage et Résonance, de Nimbus ; relectures sans attente.
 - **4. Le paysage de téléphone** (3 Sonnet) : accueils, panneaux repliables, oculaires, barres.
 - Non traité ici : portrait, réserves de beauté, nouveaux modules.
+
+**Terminé le 23/12/2026 23:11** : quatre vagues faites, APK v8 construit. Résultats à juger sur la tablette.

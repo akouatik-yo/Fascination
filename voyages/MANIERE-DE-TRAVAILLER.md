@@ -37,7 +37,7 @@ maj : 23/12/2026 17:25 (Paris)
 - Fichier autonome : hors ligne, `</script` échappé, ouvrable en file:// ; hors du dépôt (.gitignore), livré en pièce jointe.
 
 ## 4. Agents et quota
-- **Sept agents au plus en même temps** ; Sonnet par défaut (effort moyen pour des corrections, élevé pour une partie entière), Opus pour les rendus et simulations difficiles seulement. C'est le modèle et l'effort qui vident le quota. Le hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.
+- **Sept agents au plus en même temps** (dix jusqu'au 24/12 à 8 h) ; Sonnet par défaut (effort moyen pour des corrections, élevé pour une partie entière), Opus pour les rendus et simulations difficiles seulement. C'est le modèle et l'effort qui vident le quota. Le hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.
 - Lots courts avec heure de rendu. Jamais deux agents sur le même fichier. Commits par chemins explicites pendant qu'ils travaillent.
 - Ils ne font ni commit, ni APK, ni send_message, ni codex login/logout, et ne lisent pas le profil du commanditaire.
 - Quatre cœurs : trois navigateurs à la fois (`decembre/pw.sh`), les miens par `pwk.sh` ; contrôles d'une minute environ. Mesurer un coût machine calme, avant et après en alternance.
@@ -67,7 +67,7 @@ maj : 23/12/2026 17:25 (Paris)
 ## 7. Images générées (Codex, compte du commanditaire)
 - Mode d'emploi : `IMAGES-GENEREES.md` ; lanceur : scratchpad `codex/images/<module>/lancer.py` et `FILE-*.md`.
 - Objets isolés et matières : planches de 20 à 30 par génération, fond uni, grille régulière. Décors de fond : une image chacun.
-- Contrôler chaque image ; garder les originaux ; créditer dans `CREDITS.md`. Ne jamais lire le jeton. `codex logout` le 24/12 vers 18 h 55, sauf prolongation.
+- Contrôler chaque image ; garder les originaux ; créditer dans `CREDITS.md`. Ne jamais lire le jeton. `codex logout` le dimanche 27/12 à minuit.
 
 ## 8. Communication
 - Français, tutoiement, sans reformuler la question. Avis réel même inconfortable, pas de superlatifs automatiques.

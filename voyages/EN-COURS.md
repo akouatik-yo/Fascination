@@ -2,10 +2,18 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 23/12/2026 23:15 (Paris)
+maj : 23/12/2026 23:43 (Paris)
 
-## 1. PROCHAINE ÉTAPE : les essais sur TABLETTE de la v8, puis les écrans d'attente
-**23/12/2026 23:15 : compactage demandé. Le commanditaire dit que le quota va très bien et qu'il EXPLIQUERA APRÈS LE COMPACTAGE sur quoi continuer. Ne rien lancer avant (les écrans d'attente, section 9, n'ont pas encore son feu vert explicite). Aucun agent en cours.**
+## 1. EN COURS (nuit du 23 au 24/12) : trois chantiers, dix agents
+**23/12/2026 23:43** : lancés : écrans d'attente et module « cherche et trouve » (`briques/attente/`, `briques/cherche/`), La Lutherie impossible (`briques/lutherie/`), Fracas (`briques/fracas/`). Règles, choix, briefs : scratchpad `essai-duo/REGLES.md`, `fracas/{CHOIX,BRIEF}.md`, `lutherie/{CHOIX,BRIEF}.md`, `cherche/BRIEF.md` ; contrats dans chaque module.
+- **Dix agents jusqu'au 24/12 à 8 h**, sept ensuite. **Connexion aux images ouverte jusqu'au dimanche 27/12 à minuit**, puis `codex logout`.
+- Fracas : F1 moteur, F2 rendu, F3 machine et jeu, F4 niveaux (d'abord le dossier `NIVEAUX.md`, à RELIRE avant la construction). Première étape : la preuve, « L'aquarium de tante Odette ». Puis 15 niveaux, puis atelier, décors, cinéma, Armageddon.
+- Lutherie : L1 son, L2 Arche et Verres, L3 capteurs, coquille, orchestre. Première étape : la preuve sur deux instruments ; puis les huit autres. L'APK aura besoin de la permission caméra.
+- Attente : W1 brique et branchement, W2 module, W3 devinettes.
+- Images : scratchpad `codex/images/duo/` puis `duo2/` (31 images), sorties dans `images/{fracas,lutherie,cherche,attente2}/`.
+- Le commanditaire dort : livrer en HTML au matin, pas d'APK sans demande. Il teste la v8 le 24/12.
+
+### Essais de la v8 sur tablette (attendus le 24/12)
 **APK v8 livré le 23/12 vers 23 h 20** (versionCode 391, commit 6a0d25b, 152 Mo, même clé que la v7 : s'installe par-dessus), 33 modules dont Les maladroits, paysage forcé, journal et robot v2. Les quatre vagues de corrections sont finies (constats et contenu : `PLAN-TELEPHONE.md` ; comptes rendus et planches : scratchpad `plan-tel/<1A…5>/`). RIEN n'est encore vérifié sur appareil réel.
 **Quand les rapports de la tablette arrivent** : ranger dans le scratchpad `journal/recus/tab-v8/`, `texte.py` puis `table.py` (déjà écrits), regarder d'abord dans chaque rapport : « avec ou sans flou » (hypothèse : le `backdrop-filter` des menus coûte cher dans une vingtaine de modules), « ce que le journal coûte », « attente », puis la comparaison au téléphone v7. Parcours : 1 Îles et Herbier, 2 Cristal et Sirop, 3 Auberge Tisserand Lois, 4 Kaléidoscope Eau Ruche, 5 Maladroits, 6 boutique et Refuge, 7 Feu et Artifice, 8 Abysses Astéria Nimbus, 9 Résonance et La Note, 10 bêtes et Aquarêve, 11 Microcosmes Laboratoire Cultures, 12 Mycélium Hérisson Lumière, 13 Lave Sable Graveur Sillage.
 **Ensuite** : section 9 (écrans d'attente puis « cherche et trouve »), à lancer avec son accord ou en attendant ses essais.
@@ -34,7 +42,6 @@ maj : 23/12/2026 23:15 (Paris)
 
 ## 5. Attendu du commanditaire
 - Résultats des 12 parcours sur téléphone (tout de suite), puis parcours sur tablette avec questions ; retours sur Les maladroits en HTML.
-- Prolonger ou non la connexion de génération d'images : `codex logout` prévu le 24/12 vers 18 h 55.
 - Choix sur `prefers-reduced-motion` (posé il y a longtemps ; Astéria et Nimbus le suivent déjà).
 - Rangement de ses dépôts publics, après quoi : transmettre le portage WebAssembly à l'auteur de `@cesarvenzac/lava` (sous MIT, à décider).
 - Ancienne clé de signature de l'APK présente sur la vieille branche publique `ccr-ba505dc0-e427km` (déclarée compromise et remplacée) : à traiter par lui ou Kurt, pas par l'atelier.

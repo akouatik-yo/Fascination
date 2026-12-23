@@ -131,7 +131,7 @@ float voiles(Cri c, vec3 l){ return smoothstep(.10, .55, texture(uVoile, vec2(l.
 float nuage(Cri c, vec3 l){ float b = bruit(vec2(l.x + l.y, l.z * .8) * 1.7 + c.graine).g, v = texture(uVoile, vec2(l.y - l.x * .6, l.z * .7) * 1.5 + c.graine * 3.).r; return .12 + 1.5 * b * b + .9 * smoothstep(.08, .5, v); }
 vec3 eclaire(vec3 p){   // lumière qui arrive en un point de la cavité (matière laiteuse : pas d'orientation)
   vec3 L = uLG - p; float r2 = dot(L, L) + (uDedans > .5 ? .055 : .012), v = uDedans > .5 ? 1. : jour(p, L / sqrt(r2), .22);
-  vec3 F = normalize(uFG - p); float w = jour(p, F, .7);
+  vec3 F = normalize(uFG - p); float w = jour(p, F, .7) * (1. + .9 * uDedans);
   return uLampeC * uLampeI * uLampeR * uLampeR * .85 / r2 * v + uAube * vec3(.34, .50, .86) * .42 * w + vec3(uAmb) * vec3(1., .72, 1.15) + fente(p);
 }
 vec3 couche(float c, float e){ vec3 f = 4. * PI * e * c / vec3(620., 540., 455.); return .5 - .5 * cos(f); }   // lame mince : e en nm, c = cosinus
@@ -210,7 +210,7 @@ vec3 corps(Cri c, vec3 o, vec3 d){
   if (secret){ nF = normalize(vec3(uSecret.yz, .62)); pF = dot(nF, vec3(0., 0., c.tip * .60)); }
   for (int b = 0; b < REBONDS; b++){
     vec3 n; int f; float s = fuite(c, o, d, fond, n, f);
-    if (uOuvert > .5){ vec3 N = tor(c.q, uCoupe.xyz); float w = uCoupe.w - dot(uCoupe.xyz, c.p), k = dot(N, d); if (k > 1e-4){ float tc = (w - dot(N, o)) / k; if (tc > 1e-4 && tc < s){ s = tc; n = N; f = 14; } } }
+    if (uOuvert > .5 && uDedans < .5){ vec3 N = tor(c.q, uCoupe.xyz); float w = uCoupe.w - dot(uCoupe.xyz, c.p), k = dot(N, d); if (k > 1e-4){ float tc = (w - dot(N, o)) / k; if (tc > 1e-4 && tc < s){ s = tc; n = N; f = 14; } } }
     vec3 x = o + s * d;
     // voile, fracture irisée ou flocon en creux traversés en route
     float k = dot(nF, d), tf = (pF - dot(nF, o)) / (abs(k) < 1e-4 ? 1e-4 : k);
@@ -251,14 +251,14 @@ vec3 corps(Cri c, vec3 o, vec3 d){
     // sous la lampe à rayons invisibles, la matière elle-même devient lumière
     if (uUV > .0){ float w = 1. - exp(-s * 7.); L += T * w * uUV * (uMetal > .5 ? vec3(0.) : CUBE == 1 ? vec3(.10, .26, 1.) * (.55 + .45 * sin(age(c, m1, k) * 40.)) : vec3(.05, .05, .10)); }
 #if CUBE == 0
-    if (f == 12){ if (uSeul < .5) return L + T * lu * .8; vec4 g = bruit(x.xy * 1.7 + c.graine); n = normalize(n + vec3(g.r - .5, g.g - .5, 0.) * .9); if (dot(d, n) < .05) n = vec3(0., 0., -1.); }
+    if (f == 12){ if (uSeul < .5) return L + T * lu * (uDedans > .5 ? .26 : .8); vec4 g = bruit(x.xy * 1.7 + c.graine); n = normalize(n + vec3(g.r - .5, g.g - .5, 0.) * .9); if (dot(d, n) < .05) n = vec3(0., 0., -1.); }
 #endif
     if (max(T.r, max(T.g, T.b)) < .01) return L;
     vec3 pG = c.p + rot(c.q, x);
 #if CUBE
     if (uSeul < .5 && f != 14){ float r = length(pG); if (r > forme(pG / r).r) return L + T * lu * .35; }      // la face touche la roche
 #else
-    float enfoui = uSeul > .5 || f == 14 ? 0. : 1. - smoothstep(c.hb * .55, c.hb * .95, x.z); if (enfoui > 0.){ L += T * enfoui * lu * .5; T *= 1. - enfoui; }
+    float enfoui = uSeul > .5 || f == 14 ? 0. : 1. - smoothstep(c.hb * .55, c.hb * .95, x.z); if (enfoui > 0.){ L += T * enfoui * lu * (uDedans > .5 ? .22 : .5); T *= 1. - enfoui * (uDedans > .5 ? .6 : 1.); }
 #endif
     float F = fresnel(dot(d, n), IN);
 #if FIN == 2
@@ -289,19 +289,26 @@ vec3 relief(Cri c, vec3 l, vec3 n, int f, float loin){
 }
 `;
 
+  /* l'air de la nef : le lointain s'éteint, et la lumière de la rosace s'y dessine (trois points le long du regard) */
+  X.PIERRE += `
+vec3 grain(vec3 o, vec3 d){ vec3 L = uLG - o; float b = max(dot(L, d), 0.), e = length(L - b * d); return uLampeC * (9. * (1. - smoothstep(.0045, .0075, e)) + .50 * exp(-e * 42.)) + vec3(1., .56, .26) * .10 * exp(-e * 10.); }   // la lampe : un grain de lumière qui flotte dans l'air
+vec3 brume(vec3 L, vec3 o, vec3 d, float s){ float w = 0.; for (int i = 0; i < 3; i++){ vec3 p = o + d * s * (float(i) + .5) * .333; w += jour(p, normalize(uFG - p), .12); } w *= .333;
+  return L * exp(-max(s - .20, 0.) * vec3(1.15, 1.05, .75)) + (uAube * vec3(.24, .38, .86) * .07 * w + vec3(.004, .002, .010)) * (1. - exp(-s * 1.1)); }
+`;
   X.VS_CRI = X.TETE + `
-layout(location=0) in vec4 aP; uniform sampler2D uCri; uniform mat4 uVP; uniform float uT; out vec3 vP; flat out int vI; flat out int vF; invariant gl_Position;
+layout(location=0) in vec4 aP; uniform sampler2D uCri; uniform mat4 uVP; uniform vec4 uCoupe; uniform float uT, uOuvert, uDedans; out vec3 vP; flat out int vI; flat out int vF; invariant gl_Position;
 vec4 tx(int i){ return texelFetch(uCri, ivec2(i & 511, i >> 9), 0); }
-void main(){ int k = int(aP.w + .5); vI = k / 16; vF = k % 16; vec4 a = tx(vI * 8), q = tx(vI * 8 + 1); float s = uT > a.w ? clamp((uT - a.w) / tx(vI * 8 + 4).w, .001, 1.) : 0.; vec3 v = aP.xyz * s;
+void main(){ int k = int(aP.w + .5); vI = k / 16; vF = k % 16; vec4 a = tx(vI * 8), q = tx(vI * 8 + 1); float s = uT > a.w ? clamp((uT - a.w) / tx(vI * 8 + 4).w, .001, 1.) : 0.; if (uDedans * uOuvert > .5 && dot(uCoupe.xyz, a.xyz) > uCoupe.w - (tx(vI * 8 + 7).y > 1.5 ? .24 : 0.)) s = 0.;   // vu du dedans, un cristal est là tout entier ou pas du tout
+  vec3 v = aP.xyz * s;
   vP = a.xyz + v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); gl_Position = uVP * vec4(vP, 1.); }`;
-  X.FS_NUIT = X.TETE + 'in vec3 vP; uniform vec4 uCoupe; uniform float uOuvert; void main(){ if (uOuvert > .5 && dot(uCoupe.xyz, vP) > uCoupe.w) discard; }';
+  X.FS_NUIT = X.TETE + 'in vec3 vP; uniform vec4 uCoupe; uniform float uOuvert, uDedans; void main(){ if (uDedans < .5 && uOuvert > .5 && dot(uCoupe.xyz, vP) > uCoupe.w) discard; }';
   X.FIN_CRI = `
 in vec3 vP; flat in int vI; flat in int vF; out vec4 o; uniform vec3 uOeil; uniform float uPix, uImage;
 void main(){
 #if FIN == 2
   semer(uImage);
 #elif FIN == 0
-  if (uOuvert > .5 && dot(uCoupe.xyz, vP) > uCoupe.w) discard;
+  if (uDedans < .5 && uOuvert > .5 && dot(uCoupe.xyz, vP) > uCoupe.w) discard;
 #endif
   gMoi = vI; Cri c = lire(vI); vec3 V = vP - uOeil; float loin = length(V); V /= loin; vec3 l = tor(c.q, vP - c.p), d = tor(c.q, V), n = normale(vF);
   float px = uPix * loin; vec3 m = relief(c, l, n, vF, px * 900.); float cs = -dot(m, d); if (cs < .02){ m = normalize(m - d * (.02 - cs)); cs = max(.02, -dot(m, d)); }
@@ -315,7 +322,17 @@ void main(){
   // points d'éclat : de minuscules facettes au pied des grands, chacune à son angle
   if (uSeul < .5 && c.genre < 1.5 && px < .0035){ vec3 t = normalize(cross(n, vec3(.31, .2, .9))); vec2 p = vec2(dot(l, t), dot(l, cross(n, t))) * 190.; vec2 q = floor(p); vec4 h = bruit((q + .5) * .0713 + c.graine); float bas = 1. - smoothstep(.1, .62, l.z / max(c.tip, .01) + (h.b - .5) * .5); if (h.a > .64 && bas > 0.){ vec3 y = normalize(G + (vec3(h.r, h.g, h.b) - .5) * 1.5); vec2 z = abs(p - q - .5); L += bas * eclat(vP, reflect(V, y), 150.) * 3. * (1. - smoothstep(.2, .5, max(z.x, z.y))); } }
   if (uSym > 0.){ vec3 k6 = vF < 6 || vF > 11 ? vec3(0.) : c.indice < 1.4 || vF % 2 == 1 ? vec3(.10, .42, 1.) : vec3(1., .55, .12); if (c.indice < 1.4 && vF < 6) k6 = vec3(.10, .42, 1.); L = mix(L, L * .35 + k6 * (.16 + .30 * cs), uSym * step(.01, k6.b)); }
-  if (uDedans > .5) L *= exp(-max(loin - .30, 0.) * 1.5);       // on est tout petit : la lampe ne va pas loin
+  if (uDedans > .5){       // la nef : facettes tournées vers la lampe ou le jour, creux sombres, éclats francs, puis l'air entre elles et nous
+    vec3 A = normalize(uLG - vP), J = normalize(uFG - vP); float a = max(0., dot(G, A)), j = max(0., dot(G, J)) * jour(vP, J, .7), creux = CUBE == 1 ? .85 : smoothstep(-.05, .75, l.z / max(c.tip, .01));
+    L *= mix(.12, 1., creux) * (.07 + .62 * a + .75 * j); float rl = length(uLG - vP), F = fresnel(cs, c.indice);
+    if (uMetal < .5){       // à contre-jour, les pointes s'allument de l'intérieur : on suit le regard dans le cristal, chaque face du fond prend le jour ou la lampe selon son orientation
+      vec3 q = l - n * 1e-5, e = refract(d, m, 1. / c.indice), T = vec3(1. - F), W = vec3(0.); float jr = jour(vP, J, .3), li = .24 / (rl * rl + .02);
+      for (int i = 0; i < (FIN == 2 ? 3 : 2); i++){ vec3 g; int f; float t = fuite(c, q, e, c.hb * .16, g, f); T *= exp(-min(teinteDe(c, q + e * t * .5, e) * t * (CUBE == 1 ? 1. : 3.2), 30.)); q += e * t;
+        vec3 B = rot(c.q, normalize(g + e * .8)); vec4 k = bruit(vec2(q.x + q.y * .6, q.z) * 2.6 + c.graine * 5.); float av = (CUBE == 1 ? .9 : f > 11 ? .12 : smoothstep(0., .8, q.z / max(c.tip, .01))) * (.22 + 1.5 * k.r * k.g + .5 * k.a * k.a);
+        W += T * av * (uAube * vec3(.62, .78, 1.) * 4.6 * pow(max(0., dot(B, J)), 4.) * jr + uLampeC * li * pow(max(0., dot(B, A)), 4.)); T *= .75; e = reflect(e, g); q += e * 1e-5; }
+      L += W * vec3(.92, .72, 1.) / (1. + .70 * max(W.r, W.b)); }
+    L += eclat(vP, R, 14.) * (.10 + F) * 1.6 / (1. + 6. * rl * rl) + eclat(vP, R, 260.) * (.5 + 3. * F) * 2.;
+    L = brume(L, uOeil, V, loin); if (dot(uLG - uOeil, V) < loin) L += grain(uOeil, V); }
 #endif
   if (isnan(L.r + L.g + L.b)) L = vec3(0.);
   o = vec4(min(max(L, 0.), vec3(14.)), 1.);
@@ -348,11 +365,11 @@ void main(){ if (uOuvert > .5 && dot(uCoupe.xyz, vP) > uCoupe.w) discard; vec3 n
   float cr = smoothstep(.10, .34, h); vec3 pW = (uM * vec4(vP, 1.)).xyz, v = normalize(vP - uOeil);
   o = vec4(min(a * mix(.45, 1., cr) * lumieres(pW, mat3(uM) * m, mat3(uM) * v, 14., .10 * cr), 40.), 1.); }`;
   X.FS_PAROI = `
-in vec3 vP, vN; out vec4 o; uniform vec3 uLaitC;
+in vec3 vP, vN; out vec4 o; uniform vec3 uLaitC, uOeil;
 vec3 eclaireP(vec3 p, vec3 n){ vec3 L = uLG - p; float r2 = max(dot(L, L), .02); L /= sqrt(r2); float v = uDedans > .5 ? 1. : jour(p, L, .22); vec3 F = normalize(uFG - p);
-  return uLampeC * uLampeI * uLampeR * uLampeR * 1.6 / r2 * v * (.25 + .75 * max(0., dot(n, L))) + uAube * vec3(.34, .5, .86) * .4 * jour(p, F, .7) + vec3(uAmb) + fente(p); }
+  return uLampeC * uLampeI * uLampeR * uLampeR * 1.6 / r2 * v * (.25 + .75 * max(0., dot(n, L))) + uAube * vec3(.34, .5, .86) * .4 * (1. + .9 * uDedans) * jour(p, F, .7) + vec3(uAmb) + fente(p); }
 void main(){ if (uOuvert > .5 && dot(uCoupe.xyz, vP) > uCoupe.w) discard; vec3 n = normalize(vN); vec4 b = bruit(vP.xy * .7 + vP.z * .5), k = bruit(vP.zy * 3.1 + vP.x); n = normalize(n + (vec3(b.r, b.g, k.r) - .5) * .7);
-  float jeune = 1. - smoothstep(0., .25, uT / uDuree); vec3 a = mix(uLaitC * .35, vec3(.42, .45, .50), jeune) * (.6 + .5 * k.g); o = vec4(a * eclaireP(vP, n), 1.); }`;
+  float jeune = 1. - smoothstep(0., .25, uT / uDuree); vec3 a = mix(uLaitC * .35, vec3(.42, .45, .50), jeune) * (.6 + .5 * k.g); vec3 L = a * eclaireP(vP, n); if (uDedans > .5){ vec3 V = vP - uOeil; float s = length(V); L = brume(L * .45, uOeil, V / s, s); if (dot(uLG - uOeil, V / s) < s) L += grain(uOeil, V / s); } o = vec4(L, 1.); }`;
   /* la coupe polie : roche, rubans d'agate, poches, cristaux tranchés (on voit dedans), vide */
   X.VS_COUPE = X.TETE + 'uniform vec4 uCoupe; uniform vec3 uA, uB2; uniform float uE; uniform mat4 uVP; out vec3 vP; out vec2 vQ; void main(){ vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vQ = k * uE; vP = uCoupe.xyz * uCoupe.w + uA * vQ.x + uB2 * vQ.y; gl_Position = uVP * vec4(vP, 1.); }';
   X.FS_COUPE = `

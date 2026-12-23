@@ -91,6 +91,21 @@
 
     /* ── la vue à dessiner ── */
     const halton = (i, b) => { let f = 1, r = 0; i++; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+    /* la nef : on est au centre de la cavité, la voûte s'ouvre devant (une coupe, comme une rosace) sur la fenêtre de la cabane.
+       L'œil se pose au point le plus dégagé près de l'axe ; la pierre est tournée pour que l'ouverture regarde la fenêtre. */
+    const NEF = { az: 0, el: -0.10, temps: 0.84, teinte: 1.9, aube: 1, fovP: 1.75, fovL: 1.25, flou: 0.003, net: 0.5, lz: 0.38, lx: 0.24, lr: 0.008, li: 2600, lk: 0.0008, ll: 0.010, amb: 0.004, lait: 0.10, ouv: 0.62, recul: 0.30, lieu: [-0.4, 2.9, 0.2], pente: 0.14, ag: [0.3, 1, 0.2] };
+    let nefVue = null;
+    function nef(K) {
+      const cle = JSON.stringify([K.ouv, K.recul, K.lieu, K.pente, K.temps, K.ag]); if (nefVue && nefVue.G === G && nefVue.cle === cle) return nefVue;
+      const a = K.ag ? unit(K.ag) : G.lieu.dir, q = arc(a, unit([0, K.pente, -1])), t1 = unit(croix(a, G.lieu.haut)), t2 = croix(t1, a), T0 = G.duree * K.temps; let mieux = null;
+      const L = G.L.filter((c) => c.t0 < T0).map((c) => { const s = Math.min(1, (T0 - c.t0) / c.tau), z = tourner(c.q, [0, 0, 1]); return { p: c.p, z, h: c.tip * s, r: (c.d ? Math.max(...c.d.slice(0, 3)) : c.rayon * 0.3) * s }; });
+      for (let i = 0; i < 60; i++) {
+        const w = [halton(i, 2) - 0.5, halton(i, 3) - 0.5, halton(i, 5) - 0.5].map((v) => v * 0.36), o = [0, 1, 2].map((j) => a[j] * (w[0] - K.recul) + t1[j] * w[1] + t2[j] * w[2]); let m = 9;
+        for (const c of L) { const v = [o[0] - c.p[0], o[1] - c.p[1], o[2] - c.p[2]], k = borne(dot(v, c.z), 0, c.h); m = Math.min(m, Math.hypot(v[0] - k * c.z[0], v[1] - k * c.z[1], v[2] - k * c.z[2]) - c.r); if (mieux && m - Math.hypot(...w) * 0.3 < mieux.note) break; }
+        const note = m - Math.hypot(...w) * 0.3; if (!mieux || note > mieux.note) mieux = { note, m, o };
+      }
+      const e = tourner(q, mieux.o); return (nefVue = { G, cle, M: matrice(q, K.lieu), coupe: [...a, K.ouv], oeil: e.map((v, j) => v + K.lieu[j]), libre: mieux.m });
+    }
     const calee = (c, r, i) => ({ p: [0, 1, 2].map((j) => cam.c[j] + 3.4 * (c.x[j] * lampe[0] + c.y[j] * lampe[1] + c.z[j] * Math.sqrt(Math.max(0.12, 1 - lampe[0] * lampe[0] - lampe[1] * lampe[1])))), r, i });
     function vue(n) {       // n : numéro de la passe posée, ou -1 en mouvement
       const pose = n >= 0, v = vueMontree, jx = pose ? halton(n, 2) - 0.5 : 0, jy = pose ? halton(n, 3) - 0.5 : 0, rl = pose ? Math.sqrt(halton(n, 5)) : 0, al = 6.2832 * halton(n, 7), flou = (f) => (pose ? [f * rl * Math.cos(al), f * rl * Math.sin(al)] : null);
@@ -100,10 +115,10 @@
         V.moities = [0, 1].map((i) => { const q = mulQ(E.qp, [0, 0, Math.sin(tourAxe / 2), Math.cos(tourAxe / 2)]), b = tourner(q, [0, 0, i ? 0 : -0.34]); return { M: matrice(q, [(i ? ec : -ec) + b[0], 1.05 + b[1], b[2]]), coupe: null, seul: i }; });
         V.ombres = [[-ec, 0.45, 0, 0.36], [ec, 0.45, 0, 0.36]]; V.lampe = calee(V.camera, 0.2, 110);
       } else if (v === 'dedans' && G && G.lieu) {
-        const b = G.lieu, u = b.dir, x = unit(croix(u, b.haut)), y = croix(x, u), ce = Math.cos(dansEl), d = unit([0, 1, 2].map((j) => u[j] * ce * Math.cos(dansAz) + x[j] * ce * Math.sin(dansAz) + y[j] * Math.sin(dansEl)));
-        V.camera = camera({ oeil: b.oeil, dir: d, haut: b.haut, fov: portrait() ? 1.25 : 0.95 }, jx, jy, flou(0.0005), 0.30); const z = 0.12 + 0.16 * (0.5 - 0.5 * lampe[1]), p = b.oeil.map((o, j) => o + d[j] * z + V.camera.x[j] * lampe[0] * 0.34 + V.camera.y[j] * lampe[1] * 0.34);
-        V.lampe = { p, r: 0.010, i: 900, c: [1, 0.86, 0.66], lueur: [0.0022, 0.012] }; V.dedans = true; V.sansTable = true; V.ambiance = 0.004; V.lait = E.lait * 0.05; V.moities = [{ M: ID, coupe: null }];
-        const N = unit([0, 1, 2].map((j) => u[j] * 0.86 + b.haut[j] * 0.30 + x[j] * 0.35)); V.fente = [...N, dot(N, b.oeil) + 0.52];
+        const K = NEF, n = nef(K), el = dansEl + (portrait() ? K.el : 0.03), ce = Math.cos(el), az = dansAz + K.az, d = [ce * Math.sin(az), Math.sin(el), -ce * Math.cos(az)];
+        V.temps *= K.temps; V.teinte *= pierreDe(E.pierre).mineral === 'quartz' ? K.teinte : 1; V.aube *= K.aube; V.camera = camera({ oeil: n.oeil, dir: d, haut: [0, 1, 0], fov: portrait() ? K.fovP : K.fovL }, jx, jy, flou(K.flou), K.net);
+        const c = V.camera, p = n.oeil.map((o, j) => o + d[j] * K.lz + c.x[j] * lampe[0] * K.lx + c.y[j] * lampe[1] * K.lx);
+        V.lampe = { p, r: K.lr, i: K.li, c: [1, 0.80, 0.56], lueur: [K.lk, K.ll] }; V.dedans = true; V.ambiance = K.amb; V.lait = E.lait * K.lait; V.moities = [{ M: n.M, coupe: n.coupe, miroir: 1 }];
       } else {
         const s = moities(ouvert); V.moities = s.L; V.ombres = s.ombres; V.trait = s.trait; V.craie = 1 - doux(ouvert * 8); V.fermee = ouvert < 0.001; V.camera = camera(cam, jx, jy, flou(v === 'pres' ? 0.007 : 0.010), cam.d * (v === 'pres' ? 0.98 : 0.95));
         V.lampe = calee(V.camera, 0.24, 95); V.lampe.p[1] = Math.max(0.7, V.lampe.p[1]); V.ambiance = 0.018; if (E.contre) { const c = V.camera, m = portrait() && ouvert > 0 ? 1.0 : 0; V.lampe.p = [cam.c[0] + lampe[0] * 1.3 * c.x[0] + 0.35, 1.5 + 0.5 * lampe[1], -1.75 + m]; V.lampe.r = 0.16; } if (E.compare && N1 && ouvert > 0) V.autre = { x: E.volet };
@@ -115,7 +130,7 @@
     }
     const QV = P.versAxe(unit([0.5, 0.7, -0.4]), 1.1); let hv = null; const basVoisine = () => { if (!hv || hv.f !== hVoisine) { const b = tourner([-QV[0], -QV[1], -QV[2], QV[3]], [0, -1, 0]); let m = -9; for (const d of DIRS) m = Math.max(m, dot(b, d) * hVoisine.exterieur(d)); hv = { f: hVoisine, h: m - 0.015 }; } return hv.h; };
     const ID = matrice([0, 0, 0, 1], [0, 0, 0]);
-    const tirage = () => ({ expo: vueMontree === 'dedans' ? 1.25 : vueMontree === 'pres' ? 1.4 : 1.12, halo: detoure != null ? 0 : vueMontree === 'dedans' ? 1 : 0.75, vignette: detoure != null ? 0 : 0.36, trait: E.compare && N1 && ouvert > 0 && vueMontree !== 'dedans' && vueMontree !== 'duo' ? [E.volet, 1.1 / T.canvas.width] : [0, 0] });
+    const tirage = () => ({ expo: vueMontree === 'dedans' ? 1.75 : vueMontree === 'pres' ? 1.4 : 1.12, halo: detoure != null ? 0 : vueMontree === 'dedans' ? 0.6 : 0.75, vignette: detoure != null ? 0 : 0.36, trait: E.compare && N1 && ouvert > 0 && vueMontree !== 'dedans' && vueMontree !== 'duo' ? [E.volet, 1.1 / T.canvas.width] : [0, 0] });
 
     /* ── le temps qui passe ── */
     let fige = false; const cristauxPrets = () => (pierreDe(E.pierre).bloc ? M.a(0).peau && niveau >= 2 : !!G && M.a(0).corps && niveau >= 2);
@@ -248,7 +263,7 @@
         /* essais : attendre que tout soit prêt, puis dessiner n passes entières sans attendre la boucle */
         async pret() { for (let i = 0; i < 3000 && !(pierreDe(E.pierre).bloc ? M.a(0).peau && M.a(1).peau : G && M.a(0).corps); i++) await new Promise((o) => setTimeout(o, 10)); duo(); await M.fini({ matiere: mat() }); await M.fini({ seul: true, matiere: 'roche' }); niveau = 3; },
         montrer(v, o) { E.vue = vueMontree = v; E.ouvert = ouvert = o == null ? (v === 'caillou' ? 0 : 1) : o; if (v !== 'dedans') Object.assign(E.cam, viser(v)); caler(); lampe[0] = E.lampe[0]; lampe[1] = E.lampe[1]; uvK = E.uv ? 1 : 0; tourAxe = E.tourAxe; regrandit = 0; remuer(); M.sonderTout(); }, regarder(a, b) { dansAz = a; dansEl = b; }, caler, detourer(k) { detoure = k; },
-        async rendre(n, brut) { const libre = async () => { while (M.occupee()) await new Promise((o) => setTimeout(o, 2)); }; await libre(); M.recommencer(); M.scelle = true; if (!n) { M.vif(vue(-1), tirage()); await libre(); } else while (M.passes() < n) { M.pose(vue, tirage(), { brut: brut !== false, entier: true }); await libre(); await new Promise((o) => setTimeout(o, 0)); } M.scelle = false; } }
+        NEF, nef: () => nef(NEF), async rendre(n, brut) { const libre = async () => { while (M.occupee()) await new Promise((o) => setTimeout(o, 2)); }; await libre(); M.recommencer(); M.scelle = true; if (!n) { M.vif(vue(-1), tirage()); await libre(); } else while (M.passes() < n) { M.pose(vue, tirage(), { brut: brut !== false, entier: true }); await libre(); await new Promise((o) => setTimeout(o, 0)); } M.scelle = false; } }
     };
     function poserDepart() { if (!depart.parentNode) return; const H = h * CR.pierreDepartEchelle / viser('caillou').d, m = ctx.marges(); depart.style.height = depart.style.width = H + 'px'; depart.style.left = (l - H) / 2 + 'px'; depart.style.top = (h + m.haut - m.bas) / 2 - H / 2 + 'px'; }
     function tailler() { const n = ctx.qualite.niveau; M.bornes = BORNES[n] || BORNES.normal; M.part = borne(M.part, M.bornes[0], M.bornes[1]); const r = T.tailler(l, h, dprVu, ctx.qualite.echelle); M.taille(r.w, r.h); }

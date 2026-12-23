@@ -228,7 +228,7 @@
           if (blo) { m.vp = mul(V.camera.vp, m.M); m.oeil = inv(m.M, V.camera.oeil); const u = commun(V, m, g); gl.depthFunc(gl.LEQUAL); tirer(g.ext, blo === 2 ? P.peauB2 : P.roche, u); if (m.coupe) { poser(P['coupeB' + blo], u); gl.bindVertexArray(R.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } continue; }
           m.vp = mul(V.camera.vp, m.M); m.oeil = inv(m.M, V.camera.oeil); const u = commun(V, m, g); gl.depthFunc(gl.LEQUAL);
           if (g.ext && !g.seul && !V.dedans) tirer(g.ext, P.roche, u); if (V.fermee) continue; if (g.int && !g.seul) tirer(g.int, P.paroi, u);
-          if (m.coupe && g.ext) { poser(P['coupe' + fin + c], u); gl.bindVertexArray(R.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+          if (m.coupe && g.ext && !V.dedans) { poser(P['coupe' + fin + c], u); gl.bindVertexArray(R.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
           const pl = plagesDe(g, m); gl.colorMask(false, false, false, false); tirer(g.cri, P.nuit, u, pl); gl.colorMask(true, true, true, true); gl.depthFunc(gl.EQUAL); gl.depthMask(false); tirer(g.cri, P['cri' + fin + c], u, pl); gl.depthMask(true);
         }
       }
@@ -238,7 +238,7 @@
     function preparer(V, fort) {
       if (blocDe(V)) { if (!V.fermee && blocDe(V) === 1) { const g = geos[0]; veiner(g, commun(V, V.moities[0], g)); } return; }
       if (V.fermee || V.seul) return; const c = cubeDe(V);
-      if (V.moities[0].coupe) for (const g of V.autre && geos[1] && geos[1].cri ? [geos[0], geos[1]] : [geos[0]]) trancher(g, commun(V, V.moities[0], g), P['tranche' + c]);
+      if (V.moities[0].coupe && !V.dedans) for (const g of V.autre && geos[1] && geos[1].cri ? [geos[0], geos[1]] : [geos[0]]) trancher(g, commun(V, V.moities[0], g), P['tranche' + c]);
       sonderAuBesoin(V, geos[0], fort);
     }
 

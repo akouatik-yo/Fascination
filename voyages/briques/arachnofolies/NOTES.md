@@ -195,3 +195,5 @@ Le chantier en 8 étapes (`builder`) construit toujours la toile du plan : `buil
 
 **Pas de la toile** : `ar-toile.c` (WebAssembly SIMD, binaire en base64 dans `ar-physique.js`, commande en tête du fichier C) résout quatre brins de front ; sans lui, même méthode en JavaScript. Les nœuds passent par des tableaux le temps de `step` : ne pas écrire `n.x` pendant un pas.
 **Ouverture** : la toile se rejoue par tranches sous le voile (`builder.rebuild(debut, true)` puis `avancerSaut(ms)`) ; `jumpTo` reste immédiat et annule un rejeu en cours.
+
+Paysage de téléphone (hauteur ≤ 480, fin de ar.css) : accueil en un écran (titre + texte sur un rang, cartes en défilement horizontal) ; tiroirs Écouter et Harpe en bande d'une ligne.

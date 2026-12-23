@@ -169,6 +169,31 @@ body.voyage.reveil #ar-dock{opacity:1;pointer-events:auto}
   #ar-tiroir{max-height:52dvh;bottom:calc(var(--bas) + 54px)}
   #ar-legende{bottom:calc(var(--bas) + 56px)}
 }
+/* téléphone couché : l'accueil tient en un écran (cartes entières, défilement horizontal) ; les tiroirs hauts (Écouter, Harpe) deviennent une bande d'une ligne sous la toile */
+@media (max-height:480px) and (orientation:landscape){
+  #ar-accueil{padding:calc(var(--haut) + 4px) 0 calc(var(--bas) + 6px) calc(16px + env(safe-area-inset-left))}
+  #ar-accueil .tete{max-width:none;margin:0 16px 6px 0;align-items:center}
+  #ar-accueil .tete>div{display:flex;align-items:center;gap:16px;min-width:0;flex:1}
+  #ar-accueil .sous{display:none}
+  #ar-accueil h1{font-size:28px;margin:0;flex:none}
+  #ar-accueil .intro{margin:0;max-width:none;font-size:12.5px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #ar-accueil .actions{max-width:none;margin:0 16px 8px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #ar-accueil .actions button{flex:none;min-height:44px}
+  #ar-accueil h2{display:none}
+  .ar-cartes{max-width:none;margin:0 52px 0 0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(150px,calc((100vh - 190px)*1.33),216px);overflow-x:auto;scrollbar-width:none;padding-right:8px}
+  .ar-cartes b{font-size:15px;margin:6px 8px 1px}
+  .ar-cartes i{margin:0 8px}
+  .ar-cartes span{margin:2px 8px 8px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #ar-tiroir:not(:has(.ar-frise)){display:flex;align-items:flex-start;gap:6px;width:max-content;max-width:calc(100% - 16px);overflow:auto;padding:5px 8px;scrollbar-width:none}
+  #ar-tiroir:not(:has(.ar-frise)):empty{display:none}
+  #ar-tiroir:not(:has(.ar-frise))>*{flex:none;margin:0}
+  #ar-tiroir:not(:has(.ar-frise)) .rang{flex-wrap:nowrap;margin:0}
+  #ar-tiroir:not(:has(.ar-frise)) button{min-height:44px;white-space:nowrap}
+  #ar-tiroir:not(:has(.ar-frise)) summary{min-height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  #ar-tiroir:not(:has(.ar-frise)) summary::before{content:'▸'}
+  #ar-tiroir:not(:has(.ar-frise)):has(details[open]){flex-wrap:wrap;width:min(640px,calc(100% - 16px));max-height:52dvh}
+  #ar-tiroir:not(:has(.ar-frise)) details[open]{flex:0 0 100%}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ---- socle : cibles tactiles d'au moins 40 px (le dessin ne change presque pas, la zone d'appui grandit) ---- */

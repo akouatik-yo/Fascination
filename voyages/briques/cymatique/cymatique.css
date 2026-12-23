@@ -193,6 +193,18 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
   .cy-onglet{min-height:40px;min-width:42px}
   .cy-direct{position:absolute;right:8px;bottom:100%;flex-wrap:nowrap}
 }
+/* téléphone couché : le pupitre sur un seul rang (instruments, note, molette) et les gestes en colonne à droite : la plaque prend la hauteur */
+@media (orientation:landscape) and (max-height:480px){
+  .cy-pupitre{display:grid;grid-template-columns:auto auto minmax(180px,1fr);grid-template-areas:"nav lecture molette";align-items:center;column-gap:10px;padding:6px 10px max(6px,env(safe-area-inset-bottom))}
+  .cy-lecture{gap:0}
+  .cy-afficheur{min-width:112px}
+  .cy-mention{max-width:150px;margin:0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cy-molette{max-width:none}
+  .cy-instruments{gap:2px}
+  .cy-direct{right:max(8px,env(safe-area-inset-right));flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;align-items:flex-end;max-height:calc(100vh - 132px);padding-bottom:6px}
+  .cy-direct .cy-choix{flex-direction:column;border-radius:20px}
+  .cy-direct .cy-choix button{min-height:40px}
+}
 @media (prefers-reduced-motion:reduce){.cy-ui,.cy-hote,.cy-hote.on,.cy-bulle{transition-duration:.01s}.cy-repos .cy-pupitre{transform:none}}
 .cy-onglet[aria-busy=true]{color:var(--cy-or);animation:cy-attend .8s ease-in-out infinite alternate}
 @keyframes cy-attend{from{opacity:.35}to{opacity:1}}

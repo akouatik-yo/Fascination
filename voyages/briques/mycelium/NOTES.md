@@ -32,3 +32,5 @@ Hypothèses de l'hôte : coordonnées et tailles en pixels du canvas (canvas = t
 - Le spectacle de la Rêverie dépend des gestes du moteur (`semer`, `onde`) ; aucune synchronisation sonore.
 - Souche : matière = image de bois spalté (images/lieu-bois.webp) ; placage (prélever, ouvrir comme un livre en miroir, export PNG) et « Jouer la souche » (ligne de lecture simple, une note par ligne noire croisée). La boîte à musique complète des archives (≈290 lignes) et la nuit des lanternes ne sont pas reprises.
 - Prairie : cinq expériences guidées (naissance, rencontre, arc épargné, sol pauvre, sol riche), effet des anneaux lent à voir : non jugé en détail.
+
+Paysage de téléphone (hauteur ≤ 480) : panneau replié en petite barre à droite, ouvert en volet latéral d'un tiers. Règle dans index.html.

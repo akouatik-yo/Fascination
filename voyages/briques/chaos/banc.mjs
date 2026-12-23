@@ -131,7 +131,8 @@ for (const k of LONG ? [...Array(plans).keys()] : [0, 6, plans - 1]) {
   await p.evaluate(() => document.querySelector('.ch-fondu').classList.remove('la', 'part'));
   dire(await voir('plan-' + k) > 3, 'défilé, plan ' + (k + 1) + ' visible');
 }
-await taper('Quitter'); dire(await p.evaluate(() => !window.__ch.spectacle.enCours() && !document.body.classList.contains('ch-voyage')), 'le défilé se quitte au doigt');
+/* la barre s'efface au repos (les plans se calculent parfois plus de vingt secondes) : un toucher la réveille, comme au doigt */
+await reveiller(); await taper('Quitter'); dire(await p.evaluate(() => !window.__ch.spectacle.enCours() && !document.body.classList.contains('ch-voyage')), 'le défilé se quitte au doigt');
 await p.evaluate(() => window.__ch.E.racine.classList.add('repos')); await p.waitForTimeout(1200);
 const restes = await p.evaluate(() => [...document.querySelectorAll('button')].filter((e) => { const r = e.getBoundingClientRect(), h = r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h && (h === e || e.contains(h)); }).map((e) => e.textContent.trim()));
 dire(!restes.length, 'au repos, rien sous le doigt ' + restes.join(', '));

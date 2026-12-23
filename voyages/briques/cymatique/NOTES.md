@@ -94,3 +94,5 @@ Essais sur appareil (cadence, surtout au concert avec ses quatre contextes graph
 Android) ; écoute réelle des sons de la nature et des timbres ; rejeu de gestes essayé sur le tube seulement ;
 loin de ses régimes (au concert, réglé à la main) la cuve ne montre que de petites rides. Aucun jeu (décision du 22/12).
 - [23/12] Loin des résonances, des rides de vie sont ajoutées au dessin seulement (`uVie` dans la passe de hauteur) : ronds depuis la paroi et rosace qui tourne, effacées dès que la figure calculée apparaît.
+
+Paysage de téléphone (hauteur ≤ 480, fin de cymatique.css) : pupitre sur un rang, gestes en colonne à droite.

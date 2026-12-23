@@ -4652,5 +4652,14 @@ Additional Work To Be Done (volunteers welcome!):
   </head>
   <body>
     <div id="root"></div>
-  </body>
+  <style id="tel-couche">/* téléphone couché : bandes haute et basse resserrées, la scène gagne en hauteur */
+@media (max-height:480px) and (orientation:landscape){
+  body .app-header{height:40px;min-height:0;flex-basis:40px}
+  body .editor-bar{height:40px;min-height:0}
+  body .bank-bar{height:36px;min-height:0}
+  body .studio .bank{flex-basis:auto;height:92px;min-height:0}
+  body .filmstrip,body .bank-list{min-height:0;height:55px}
+}
+</style>
+</body>
 </html>

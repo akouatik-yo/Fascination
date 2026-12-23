@@ -2181,5 +2181,16 @@ Math.abs(below(a.y4,1))?a.vy4:-Math.abs(a.vy4)*a.bounce;a.q4=a.x4;a.q8=a.y4;a.q1
   </head>
   <body>
     <div id="root"></div>
-  </body>
+  <style id="tel-couche">/* téléphone couché : forme d'onde et lecture sur un même rang, la scène gagne en hauteur */
+@media (max-height:480px) and (orientation:landscape){
+  body main{padding:4px 8px!important}
+  body .layout>div:first-child{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:minmax(0,1fr) 44px 42px;gap:4px}
+  body .layout>div:first-child>*{min-height:0}
+  body .layout>div:first-child>:nth-child(1),body .layout>div:first-child>.controls{grid-column:1/-1}
+  body .layout>div:first-child>section{grid-column:1;grid-row:2;display:flex;align-items:center}
+  body .layout>div:first-child>section canvas{height:42px}
+  body .layout>div:first-child>section+div{grid-column:2;grid-row:2;height:44px}
+}
+</style>
+</body>
 </html>

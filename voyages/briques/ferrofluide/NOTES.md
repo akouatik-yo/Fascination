@@ -21,3 +21,5 @@ Modèle hybride : équation d'onde amortie + hauteur cible fonction du champ tot
 - Rien d'essayé sur tablette ; son non écouté ; capteur d'inclinaison non essayé.
 - Éclairage du matin : le liquide paraît très chromé (plus miroir que noir).
 - En portrait étroit, le bord de la coupelle reste un peu coupé sur les côtés.
+
+Paysage de téléphone (hauteur ≤ 480) : commandes en colonne à droite, caméra un peu reculée (cadrerCamera) : coupelle entière. Le volet ouvert couvre encore le bord droit de la coupelle.

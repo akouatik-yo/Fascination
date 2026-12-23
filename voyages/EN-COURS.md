@@ -16,6 +16,11 @@ Le commanditaire envoie, juste après le compactage, les résultats des **12 par
 4. Proposer le plan au commanditaire AVANT de lancer : vagues, modèles, coût estimé, ce qu'on ne fera pas. Puis lots courts, sept agents au plus.
 5. APK seulement quand il le demande (il contiendra le paysage forcé et Les maladroits).
 
+**Relevé en paysage de téléphone (844×390, v7, écran d'ouverture seulement ; les autres scènes ne sont pas vues)** : 33 pages ouvertes, aucune inutilisable ; planches `paysage-tel/planche.jpg` et `planche2.jpg`.
+- Bien : boutique, Abysses, Artifice, Astéria, Auberge, Nimbus, Résonance, Sillage, Lumière, L'Eau, Cristal, Tisserand, Kaléidoscope, Lave, Lois, Îles, Sable, Refuge, Ruche, maladroits.
+- À resserrer : accueils d'Arachnofolies, Fourmilière, Cultures, Microcosmes et Aquarêve (le titre prend la moitié de la hauteur, les cartes sont coupées) ; Hérisson liquide (la barre couvre un quart de l'écran et le bas de la coupelle) ; Mycélium (même barre) ; La Note (plaque petite, boutons par-dessus) ; Sirop (cuve coupée en haut, boutons sur la feuille) ; Graveur (machine trop loin) ; Fractales (motif bas, haut vide).
+- Les erreurs `texImage2D` et `getImageData` de ce relevé (Hérisson, Îles, Sirop) viennent très probablement de l'ouverture en `file://` ; à confirmer par le journal du téléphone.
+
 **Déjà fait pour ce chantier** : `android:screenOrientation="sensorLandscape"` dans `outils/app/android/AndroidManifest.xml` (les deux sens du paysage, même appareil tenu en portrait), jamais encore construit ni essayé ; contrôles `outils/commun/` passés en 844×390 et 1200×750. Les HTML ouverts dans un navigateur suivent, eux, l'orientation de l'appareil : à traiter seulement s'il le demande.
 
 ## 2. À corriger (état connu avant les résultats du téléphone)

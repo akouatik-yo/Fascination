@@ -3,9 +3,12 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 10:43 (Paris)
+maj : 23/12/2026 10:50 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 10:50 : RÉSERVES DES LIVRAISONS, traitement lancé** (demande du commanditaire). Liste complète et cases : `voyages/RESERVES.md` (sept lots). Brief : scratchpad `reserves/BRIEF.md`, planches `reserves/L<n>/`.
+  - En cours, effort élevé, Opus : lot 1 a5957a1ecc70ed411, lot 2 ac09f4ff943eed09a, lot 3 a370c7d135e0e5403. Avec les sept agents du Cristal : plafond de dix atteint.
+  - Dès qu'une place se libère, dans l'ordre : lot 4 (Opus), lot 5 (Opus), lot 6 (Opus), lot 7 (Sonnet). À chaque retour : relire, cocher, commiter par chemins, envoyer la planche.
 - **23/12/2026 10:43 : LE CRISTAL, sept agents lancés jusqu'au P0** (`briques/cristal/`, `cr-`, `CR` ; briefs scratchpad `cristal/` COMMUN, CHOIX, BRIEF ; planches `cristal/<lettre>/`).
   - A flocon ad8ff95e067de5049 (Opus), B vitre a4e0f2174945bfd33 (Opus), C coquille et rebord acf4c168fd0ee4dd9 (Sonnet), D pierres a60de38696de029a1 (Opus), E bismuth et jardin a7d2e4266dc0f3ce5 (Opus), F cuve et chaufferette a00f62ac333767914 (Sonnet), G lanterne a002bc1cc1f112e3f (Sonnet). Tous en effort élevé.
   - Images : 11 (scratchpad `codex/images/cristal/`, sortie `images/cristal/`).

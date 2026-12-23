@@ -41,6 +41,8 @@ maj : 23/12/2026 17:25 (Paris)
 - Lots courts avec heure de rendu. Jamais deux agents sur le même fichier. Commits par chemins explicites pendant qu'ils travaillent.
 - Ils ne font ni commit, ni APK, ni send_message, ni codex login/logout, et ne lisent pas le profil du commanditaire.
 - Quatre cœurs : trois navigateurs à la fois (`decembre/pw.sh`), les miens par `pwk.sh` ; contrôles d'une minute environ. Mesurer un coût machine calme, avant et après en alternance.
+- Commander par MODULES plutôt que par sujets quand plusieurs retouches touchent les mêmes fichiers ; committer sans les `*-autonome.html` pendant les vagues, une seule fois à la fin.
+- L'instrument de mesure peut être la cause (23/12 : le journal figeait la boutique, le robot appuyait sur ses propres boutons) : comparer avec et sans lui.
 - Après une limite d'utilisation : relancer chaque agent par message. Arrière-plan : 2 heures au plus.
 
 ## 5. Règles techniques apprises sur vrais appareils (obligatoires)
@@ -52,10 +54,12 @@ maj : 23/12/2026 17:25 (Paris)
 - Son : tampons fabriqués d'avance, 16 à 24 voix, un seul contexte, reprise automatique (`briques/son/moteur-son.js`).
 - Images lourdes : décoder hors du moment où on change de scène.
 - Ne jamais relever un seuil pour faire passer un contrôle. Avant un APK : ouvrir CHAQUE page assemblée, relever les fichiers manquants, et lire moi-même un rapport complet du robot.
+- Textures et toiles : 4096 au plus par côté sur les deux appareils ; `verif-limites.cjs` avant chaque APK. Une toile cachée (clientWidth nul) ne doit pas être remultipliée par la densité.
+- Ce qui donne toujours le même résultat se calcule à la construction, pas à l'ouverture ; sinon dans un travailleur, sinon par tranches.
 - Contrôles (`outils/commun/`, réglés en paysage) : `verif-doigt`, `verif-cadence 33.4`, `verif-eclair`, `verif-son`, `verif-app`.
 
 ## 6. APK
-- Seulement quand le commanditaire le demande, à chaque fois. Construit depuis une copie propre du dernier commit (scratchpad `apk7/faire.sh`).
+- Seulement quand le commanditaire le demande, à chaque fois. Construit depuis une copie propre du dernier commit (scratchpad `apk8/faire.sh`).
 - APK d'un seul module : `VOYAGES_WWW`, `VOYAGES_APK_OUT`, `VOYAGES_APP_ID=app.voyages.<module>` (Refuge : `app.voyages.refuge.v2`), `VOYAGES_APP_NOM`, `VOYAGES_RES` (icône par `outils/app/icone-module.py`), puis `construire-apk.mjs`.
 - Clé d'essai hors dépôt, jamais lue ni affichée.
 - Journaux et résultats d'essai : jamais dans le dépôt. Il ne vide pas le journal : séparer les séances par les dates.

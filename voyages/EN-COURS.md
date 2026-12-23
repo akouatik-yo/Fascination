@@ -2,9 +2,10 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 23/12/2026 23:11 (Paris)
+maj : 23/12/2026 23:15 (Paris)
 
 ## 1. PROCHAINE ÉTAPE : les essais sur TABLETTE de la v8, puis les écrans d'attente
+**23/12/2026 23:15 : compactage demandé. Le commanditaire dit que le quota va très bien et qu'il EXPLIQUERA APRÈS LE COMPACTAGE sur quoi continuer. Ne rien lancer avant (les écrans d'attente, section 9, n'ont pas encore son feu vert explicite). Aucun agent en cours.**
 **APK v8 livré le 23/12 vers 23 h 20** (versionCode 391, commit 6a0d25b, 152 Mo, même clé que la v7 : s'installe par-dessus), 33 modules dont Les maladroits, paysage forcé, journal et robot v2. Les quatre vagues de corrections sont finies (constats et contenu : `PLAN-TELEPHONE.md` ; comptes rendus et planches : scratchpad `plan-tel/<1A…5>/`). RIEN n'est encore vérifié sur appareil réel.
 **Quand les rapports de la tablette arrivent** : ranger dans le scratchpad `journal/recus/tab-v8/`, `texte.py` puis `table.py` (déjà écrits), regarder d'abord dans chaque rapport : « avec ou sans flou » (hypothèse : le `backdrop-filter` des menus coûte cher dans une vingtaine de modules), « ce que le journal coûte », « attente », puis la comparaison au téléphone v7. Parcours : 1 Îles et Herbier, 2 Cristal et Sirop, 3 Auberge Tisserand Lois, 4 Kaléidoscope Eau Ruche, 5 Maladroits, 6 boutique et Refuge, 7 Feu et Artifice, 8 Abysses Astéria Nimbus, 9 Résonance et La Note, 10 bêtes et Aquarêve, 11 Microcosmes Laboratoire Cultures, 12 Mycélium Hérisson Lumière, 13 Lave Sable Graveur Sillage.
 **Ensuite** : section 9 (écrans d'attente puis « cherche et trouve »), à lancer avec son accord ou en attendant ses essais.

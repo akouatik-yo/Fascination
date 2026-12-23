@@ -2,10 +2,10 @@
 
 À relire à chaque reprise ; tenir COURT (moins de 12 Ko) : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. L'historique complet jusqu'au 23/12 : `archives/en-cours-jusqu-au-23-12.md` (à consulter par grep, ne pas relire en entier).
 
-maj : 23/12/2026 15:20 (Paris)
+maj : 23/12/2026 16:14 (Paris)
 
 ## 1. Où j'en suis
-- **Les maladroits** (`briques/maladroits/`, lancé le 23/12/2026 15:20) : module RECRÉÉ de zéro, les huit versions reçues étant en panne ou trop pauvres. Vague 1 : P (physique planck et apprentissage) et R (figurines, yeux autocollants), à juger avant tout le reste ; vague 2 : A atelier, S salon, C cousines et cinéma, I coquille. Documents : scratchpad `maladroits/` (CHOIX, COMMUN, BRIEF), `CONTRAT.md` dans le module. Dans la boutique, il remplacera `futur:marche` (le petit mannequin de bois).
+- **Les maladroits** (`briques/maladroits/`, lancé le 23/12/2026 15:20) : module RECRÉÉ de zéro, les huit versions reçues étant en panne ou trop pauvres. Vague 1 faite et jugée réussie (physique, apprentissage, figurines, yeux). Vague 2 lancée le 23/12/2026 16:14 : A atelier, S salon, C cousines et cinéma, I coquille, table, son et assemblage (brief : scratchpad `maladroits/BRIEF-2.md`). Documents : scratchpad `maladroits/` (CHOIX, COMMUN, BRIEF), `CONTRAT.md` dans le module. Dans la boutique, il remplacera `futur:marche` (le petit mannequin de bois).
 - **APK v7 livré le 23/12 à 14 h 47** (versionCode 360, commit d9f8467, 156 Mo, même signature que la v6). Tout ce lot est commité et poussé.
 - **Attendu 1 : les fichiers des parcours automatiques** du commanditaire (12 parcours ; tablette avec questions, téléphone sans), après 16 h 30. À lire en premier dès leur arrivée : ils décident des corrections. Lecture : scratchpad `journal/recus/lire.py <motif> <module>` ; les fichiers restent HORS du dépôt.
 - Quota : sept agents au plus, Sonnet effort moyen par défaut, Opus pour les rendus difficiles ; le quota hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.

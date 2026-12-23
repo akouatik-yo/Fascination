@@ -1,0 +1,42 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Les maladroits — banc de la physique</title>
+<style>html,body{margin:0;height:100%;background:#f3ead8;font:15px/1.4 Georgia,serif;color:#4a3626;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+nav{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;flex-wrap:wrap}button,select{font:inherit;min-height:44px;padding:4px 12px;border:1px solid #b99b78;border-radius:10px;background:#fffaf0;color:inherit}#mot{position:fixed;left:12px;top:8px;right:12px;pointer-events:none}</style>
+<canvas id="c"></canvas><div id="mot"></div>
+<nav><select id="qui"></select><button id="solo">Seul</button><button id="gen">Fratrie suivante</button><button id="auto">Enchaîner</button><button id="champ">Championne</button><button id="lent">Ralenti</button></nav>
+<script src="ml-noyau.js"></script><script src="vendor/planck.min.js"></script><script src="ml-matieres.js"></script><script src="ml-plan.js"></script><script src="ml-monde.js"></script><script src="../travailleur/travailleur.js"></script><script src="ml-lignee.js"></script><script src="ml-pensionnaires.js"></script><script src="ml-acquis.js"></script>
+<script>
+'use strict';
+const $ = (i) => document.getElementById(i), cv = $('c'), g = cv.getContext('2d'); let W, H, D, monde, acteurs = [], L, P, vue = 'solo', auto = false, lent = 1, reste = 0, avant = 0, prise = null, calcul = false;
+const taille = () => { D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; }; addEventListener('resize', taille); taille();
+for (const p of ML.pensionnaires) $('qui').add(new Option(p.nom, p.id));
+const poser = (liste) => { monde = ML.monde(null, 1); acteurs = liste.map((i) => { const a = monde.poser(i.plan || P.plan, i.commande); a.nom = i.nom || ''; a.contours = a.plan.pieces.map((p) => ML.plan.contour(p)); return a; }); reste = 0; };
+const choisir = (id) => { P = ML.pensionnaire(id); if (L) L.annuler(); L = ML.lignee(P.plan); solo(); };
+const solo = () => { vue = 'solo'; const e = P.etapes; poser([{ commande: (e && (e.ouverture || e.premiere[0])) || ML.commande.neuve(P.plan, 5) }]); $('mot').textContent = P.nom + '. ' + P.phrase; };
+const fratrie = async () => { if (calcul) return; calcul = true; const t = performance.now(); try { const l = await L.generation(); vue = 'fratrie'; poser(l.map((i) => ({ commande: i.commande, plan: i.plan, nom: i.id + ' · ' + i.note.toFixed(0) }))); $('mot').textContent = 'Génération ' + L.gen + ', calculée en ' + (performance.now() - t).toFixed(0) + ' ms (' + (ML.calcul.dansLaPage ? 'dans la page' : ML.calcul.nombre + ' travailleurs') + '). Record : ' + L.record.note.toFixed(1) + ' (' + L.record.id + ', ' + L.record.allure.nom + ')'; } catch (e) { if (e.message !== 'annule') $('mot').textContent = e.message; } calcul = false; };
+$('qui').onchange = (e) => choisir(e.target.value); $('solo').onclick = solo; $('gen').onclick = fratrie; $('auto').onclick = () => { auto = !auto; if (auto) fratrie(); }; $('lent').onclick = () => { lent = lent === 1 ? 0.25 : 1; };
+$('champ').onclick = () => { const e = P.etapes; vue = 'trois'; poser(e ? [{ commande: e.premiere[0], nom: 'première fratrie' }, { commande: e.idee, nom: 'l’idée' }, { commande: e.championne, nom: 'championne' }] : [{ commande: L.record ? L.record.commande : null }]); };
+const places = () => { const n = acteurs.length, col = n === 1 ? 1 : W > H ? 2 : 1, lig = Math.ceil(n / col); return acteurs.map((a, i) => { const w = W / col, h = (H - (W < 700 ? 180 : 90)) / lig, e = Math.min(w / (n === 1 ? 26 : 30), h / 13); return { x: (i % col) * w + w / 2, y: 30 + (Math.floor(i / col) + 1) * h - 14, e, w }; }); };
+const COUL = { 0: '#9a8f80', 1: '#c47a48', '-1': '#7f93a6' };
+function image(t) {
+  const dt = Math.min(0.1, (t - avant) / 1000); avant = t; reste += dt * lent; let k = 0; const t0 = performance.now(); while (reste >= ML.pasFixe && k < 14 && performance.now() - t0 < 12) { monde.pas(); reste -= ML.pasFixe; k++; } if (reste > 0.1) reste = 0;
+  const al = Math.max(0, Math.min(1, reste / ML.pasFixe)); g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); const pl = places();
+  acteurs.forEach((A, i) => { const q = pl[i], cx = A.etat.centre[0]; g.save(); g.beginPath(); g.rect(q.x - q.w / 2, 0, q.w, H); g.clip(); g.strokeStyle = '#b99b78'; g.beginPath(); g.moveTo(q.x - q.w / 2, q.y); g.lineTo(q.x + q.w / 2, q.y); for (let m = Math.floor((cx - 20) / 5) * 5; m < cx + 20; m += 5) { const X = q.x + (m - cx) * q.e; g.moveTo(X, q.y); g.lineTo(X, q.y + (m % 10 ? 4 : 9)); } g.stroke();
+    const ordre = A.plan.pieces.map((p, j) => j).sort((a, b) => (A.plan.pieces[a].cote || 0) - (A.plan.pieces[b].cote || 0));
+    for (const j of ordre) { const lire = (k) => A.precedentes[3 * j + k] + (A.poses[3 * j + k] - A.precedentes[3 * j + k]) * al, x = lire(0), y = lire(1), a = lire(2), c = Math.cos(a), s = Math.sin(a), pt = (u, v) => [q.x + (x + c * u - s * v - cx) * q.e, q.y - (y + s * u + c * v) * q.e];
+      g.beginPath(); for (const [u, v] of A.contours[j]) g.lineTo(...pt(u, v)); g.closePath(); g.fillStyle = COUL[A.plan.pieces[j].cote || 0]; g.fill(); g.strokeStyle = '#4a3626'; g.stroke();
+      for (const o of A.plan.yeux) if (o.piece === A.plan.pieces[j].id) { const [X, Y] = pt(o.x, o.y), r = o.r * q.e; g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#111'; g.beginPath(); g.arc(X, Y + r * 0.35, r * 0.55, 0, 7); g.fill(); } }
+    g.fillStyle = '#4a3626'; g.fillText((A.nom || '') + '  ' + A.etat.moment + '  ' + A.mesures.distance.toFixed(0) + ' cm', q.x - q.w / 2 + 12, q.y - q.e * 11); g.restore(); q.cx = cx; });
+  window.PLACES = pl; if (auto && monde.t > 12.5 && !calcul && vue === 'fratrie') fratrie(); requestAnimationFrame(image);
+}
+const vers = (e) => { for (let i = 0; i < acteurs.length; i++) { const q = window.PLACES[i]; if (Math.abs(e.clientX - q.x) < q.w / 2 && e.clientY < q.y + 10 && e.clientY > q.y - 13 * q.e) return { A: acteurs[i], x: (e.clientX - q.x) / q.e + q.cx, y: (q.y - e.clientY) / q.e }; } };
+cv.onpointerdown = (e) => { const v = vers(e); if (!v) return; let m = 3, p = null; v.A.plan.pieces.forEach((z, j) => { const d = Math.hypot(v.A.poses[3 * j] - v.x, v.A.poses[3 * j + 1] - v.y) - Math.min(z.l, z.h) / 2; if (d < m) { m = d; p = z.id; } }); if (p) { prise = monde.saisir(v.A, p, v.x, Math.max(0, v.y)); cv.setPointerCapture(e.pointerId); } };
+cv.onpointermove = (e) => { if (prise === null) return; const v = vers(e); if (v) monde.bouger(v.x, Math.max(0, v.y), prise); }; cv.onpointerup = cv.onpointercancel = () => { if (prise !== null) monde.lacher(prise); prise = null; };
+choisir(new URLSearchParams(location.search).get('qui') || 'galet'); requestAnimationFrame(image);
+// mesures demandées par le contrôle : banc-physique.html?essai
+window.MESURE = async () => {
+  const r = {}, p = ML.pensionnaire('galet'), c = p.etapes ? p.etapes.championne : ML.commande.neuve(p.plan, 5); let t = performance.now(); const a = ML.essayer(p.plan, c); r.usParPas = Math.round(((performance.now() - t) / 1440) * 1000); t = performance.now(); const b = ML.essayer(p.plan, c); r.usParPas2 = Math.round(((performance.now() - t) / 1440) * 1000);
+  r.relecture = JSON.stringify(a) === JSON.stringify(b); r.noteAcquise = p.notes ? p.notes.championne.note : null; r.noteIci = a.note; const M = ML.monde(null, 1); for (let i = 0; i < 8; i++) M.poser(p.plan, c); t = performance.now(); for (let i = 0; i < 600; i++) M.pas(); r.msPasA8 = +((performance.now() - t) / 600).toFixed(3);
+  const l = ML.lignee(p.plan, { graine: 101 }); t = performance.now(); await l.generation(); r.msGen1 = Math.round(performance.now() - t); t = performance.now(); await l.generation(); r.msGen2 = Math.round(performance.now() - t); r.dansLaPage = ML.calcul.dansLaPage; r.travailleurs = ML.calcul.nombre;
+  const m = ML.lignee(p.plan, { graine: 101 }); m.generationIci(); m.generationIci(); r.travailleurEgalPage = JSON.stringify(m.individus.map((i) => i.note)) === JSON.stringify(l.individus.map((i) => i.note)); r.notes = l.individus.map((i) => i.note); return r;
+};
+</script></html>

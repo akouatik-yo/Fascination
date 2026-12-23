@@ -63,6 +63,19 @@ body.plonge #scene{filter:blur(3px) saturate(.8);transition:filter 1s}
 #module-retour::before{content:'';position:absolute;inset:0;border-radius:0 0 14px 14px;background:rgba(14,10,24,.62);border:1px solid var(--bord);border-top:0;transition:opacity .6s;opacity:.38}
 #module-retour::after{content:'';position:absolute;left:50%;top:8px;width:9px;height:9px;margin-left:-4px;border-left:2.2px solid var(--creme);border-bottom:2.2px solid var(--creme);transform:rotate(45deg);opacity:.7}
 #module-retour.vif::before{opacity:1}
+/* par défaut : au milieu du bord gauche, là où les modules n'ont ni titre ni barre ; 44 px de zone d'appui, une languette de 20 px */
+#module-retour.gauche-milieu{left:var(--s-gauche);top:50%;margin-top:-22px;width:44px;height:44px}
+#module-retour.gauche-milieu::before{inset:0 24px 0 0;border-radius:0 14px 14px 0;border:1px solid var(--bord);border-left:0}
+#module-retour.gauche-milieu::after{left:11px;top:17px}
+#module-retour.gauche-haut{left:var(--s-gauche);top:25%;width:44px;height:44px}
+#module-retour.gauche-haut::before{inset:0 24px 0 0;border-radius:0 14px 14px 0;border:1px solid var(--bord);border-left:0}
+#module-retour.gauche-haut::after{left:11px;top:17px}
+#module-retour.droite-milieu,#module-retour.droite-haut,#module-retour.droite-coin{right:var(--s-droite);width:44px;height:44px}
+#module-retour.droite-milieu{top:50%;margin-top:-22px}
+#module-retour.droite-haut{top:25%}
+#module-retour.droite-coin{top:56px}
+#module-retour.droite-milieu::before,#module-retour.droite-haut::before,#module-retour.droite-coin::before{inset:0 0 0 24px;border-radius:14px 0 0 14px;border:1px solid var(--bord);border-right:0}
+#module-retour.droite-milieu::after,#module-retour.droite-haut::after,#module-retour.droite-coin::after{left:33px;top:17px}
 #module-retour.haut-centre{left:50%;margin-left:-26px;top:var(--s-haut)}
 #module-retour.bas-centre{left:50%;margin-left:-26px;bottom:var(--s-bas);top:auto;transform:scaleY(-1)}
 #module-retour.haut-gauche{left:calc(var(--s-gauche) + 14px);top:var(--s-haut)}

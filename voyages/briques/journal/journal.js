@@ -282,7 +282,8 @@
     /* qualité choisie par le module (brique `qualite`) et définition réelle du plus grand canevas */
     function etatQualite() { const l = []; for (const q of qualites) try { const s = q.stats(); l.push(s.niveau + ' ×' + (+q.echelle).toFixed(2) + (s.mode === 'auto' ? ' auto' : '')); } catch (e) { /* */ } return [...new Set(l)].join(', '); }
     function definition() {
-      let c = null, a = 0; for (const e of document.querySelectorAll('canvas')) { const r = e.getBoundingClientRect(), s = Math.min(r.width, innerWidth) * Math.min(r.height, innerHeight); if (s > a && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) { a = s; c = e; } }
+      /* le plus grand canevas qu'on voit ; à surface égale (calques superposés), le plus fin : un calque vide garde ses 300×150 d'origine */
+      let c = null, a = 0, f = 0; for (const e of document.querySelectorAll('canvas')) { if (!visibleEl(e)) continue; const r = e.getBoundingClientRect(), s = Math.round(Math.min(r.width, innerWidth) * Math.min(r.height, innerHeight)), n = e.width * e.height; if (s > a || (s === a && n > f)) { a = s; f = n; c = e; } }
       if (!c) return ''; const r = c.getBoundingClientRect(); return c.width + '×' + c.height + ' (×' + (c.width / Math.max(1, r.width)).toFixed(2) + ')';
     }
 
@@ -312,13 +313,16 @@
       }
       const lireStats = (c) => { try { const p = c.ctx.playbackStats || c.ctx.playoutStats; if (!p) return null; const o = p.toJSON ? p.toJSON() : p, ev = o.underrunEvents != null ? o.underrunEvents : o.fallbackFramesEvents, du = o.underrunDuration != null ? o.underrunDuration : o.fallbackFramesDuration; return { ev: ev || 0, ms: (du || 0) * (o.underrunDuration != null ? 1000 : 1) }; } catch (e) { return null; } };
       function relever2() {
-        if (!actif() || document.hidden) { for (const c of l) c.t = 0; return; }
+        if (!actif() || document.hidden) { for (const c of l) { c.t = 0; c.suite = null; } return; }
         for (let i = l.length - 1; i >= 0; i--) if (l[i].ctx.state === 'closed') l.splice(i, 1);
+        /* « manque » : l'horloge audio contre celle de la page, sur 5 s glissantes au moins. Avec un grand tampon elle avance par sauts, dans les deux sens :
+           seul l'écart net compte, et seulement s'il dépasse le pas du tampon (la mesure principale reste playbackStats) */
+        const derive = (c, t, h) => { const s = c.suite || (c.suite = []); s.push([t, h]); while (s.length > 2 && t - s[1][0] >= 5000) s.shift(); if (t - s[0][0] < 5000) return 0; const d = (t - s[0][0]) - (h - s[0][1]); if (d < Math.max(150, 2000 * (c.ctx.baseLatency || 0))) return 0; c.suite = [[t, h]]; return d; };
         const q = { n: 1, contextes: l.length, voix: 0, crete: 0, manque: 0, ruptures: 0, rupturesMs: 0, ecrete: 0, silence: 0, charge: 0, latence: 0 }; if (!l.length) return;
         const etats = [];
         for (const c of l) {
-          etats.push(c.ctx.state); if (c.ctx.state !== 'running') { c.t = 0; continue; }
-          const t = perf(), h = c.ctx.currentTime * 1000; if (c.t) { const d = (t - c.t) - (h - c.h); if (d > 40) q.manque += d; } c.t = t; c.h = h; // les petits écarts sont le pas du tampon
+          etats.push(c.ctx.state); if (c.ctx.state !== 'running') { c.t = 0; c.suite = null; continue; }
+          const t = perf(), h = c.ctx.currentTime * 1000; if (!c.t) c.suite = null; q.manque += derive(c, t, h); c.t = t;
           const s = lireStats(c); if (s) { if (c.ss) { q.ruptures += Math.max(0, s.ev - c.ss.ev); q.rupturesMs += Math.max(0, s.ms - c.ss.ms); } c.ss = s; }
           let v = 0; if (c.an) { c.an.getFloatTimeDomainData(c.tampon); for (let i = 0; i < 8192; i++) { const a = Math.abs(c.tampon[i]); if (a > v) v = a; } }
           q.voix += Math.max(0, c.voix); q.crete = Math.max(q.crete, v); if (v >= 1) q.ecrete++; q.charge = Math.max(q.charge, c.charge); c.charge = 0; q.latence = Math.max(q.latence, 1000 * ((c.ctx.outputLatency || 0) + (c.ctx.baseLatency || 0)));
@@ -558,6 +562,11 @@
       }
       return n >= 3;
     }
+    function menuSansImage() {
+      for (const e of document.querySelectorAll('canvas')) { const v = visibleEl(e); if (v && v.r.width * v.r.height > innerWidth * innerHeight * 0.25) return false; }
+      return boutons() >= 3;
+    }
+    function boutons() { let n = 0; for (const e of document.querySelectorAll('button,[role=button],h1,h2')) if (!e.closest('#vj-hote,#ve-hote') && visibleEl(e) && ++n >= 3) break; return n; }
     function juger(d, n, x) {
       const t = perf(), lum = new Uint8Array(n);
       let peints = 0, noirs = 0, s = 0, s2 = 0;
@@ -568,7 +577,9 @@
       }
       const partNoire = noirs / n, moy = peints ? s / peints : 0, ecart = peints ? Math.sqrt(Math.max(0, s2 / peints - moy * moy)) : 0;
       const depuisDebut = t - t0;
-      if (!utile && peints > n * 0.2 && ecart > 4 && partNoire < 0.9) {
+      /* une image sombre est utile dès qu'on y voit des points clairs (Égide, le mycélium) ; un accueil fait de boutons, sans canevas, aussi */
+      let clairs = 0; for (let i = 0; i < n; i++) if (lum[i] > 60) clairs++;
+      if (!utile && ((peints > n * 0.2 && ecart > 4 && partNoire < 0.9) || (clairs >= n * 0.004 && depuisDebut > 1500) || (depuisDebut > 1500 && menuSansImage()) || (depuisDebut > 6000 && clairs > 0 && boutons() >= 3))) {
         utile = Math.round(depuisDebut); visite.mesures.premiereImage = utile; setTimeout(garde(() => capturer('debut', 'entrée')), 1500); setTimeout(garde(() => capturer('fin', 'dernière vue')), 2500);
       }
       if (!utile && depuisDebut > 10000 && !visite.mesures.sansImage && x.toile) { visite.mesures.sansImage = true; joindre(noter('sans-image', Object.assign({ apres: Math.round(depuisDebut / 1000) }, situation())), 'sans-image'); }

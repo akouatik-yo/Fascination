@@ -50,6 +50,7 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - **Réglages de la personne** : `localStorage` est copié au départ et rendu à la fin ; chaque module démarre sans mémoire de qualité.
 - **Jamais** : boutons supprimer, exporter, enregistrer, photographier, importer, micro (`INTERDIT`) ; `getUserMedia` est refusé pendant l’essai.
 - **Qualité imposée** : par la brique `qualite` quand le module l’emploie, sinon par la densité de pixels annoncée ; la définition obtenue est relevée.
+- **Le robot ne se touche plus** : le bandeau et la languette de retour sont au-dessus du module, que le pilote (dans l'iframe) ne voit pas ; avant chaque geste il demande la place (coin libre), et un clic sur l'interface du robot n'est accepté que si le pont a compté un vrai doigt. « Un défaut » met en pause (60 s).
 - **Pont Android** : `outils/app/android/essais/PontEssais.java`, compilé seulement avec `VOYAGES_JOURNAL=1` (lignes `//ESSAIS` de `MainActivity.java`).
   Sans lui : touchers de synthèse, captures recomposées, pas d’état de l’appareil ni de veille d’une page morte.
 - Ajouter une scène : une ligne dans `essais-parcours.js`, puis `verif-essais.mjs blanc <n>`. Ajouter une question : la même `cle` dans `essais-questions.js`.
@@ -60,6 +61,7 @@ recopie du canevas (elle attend la fin du rendu). Sur les îles (1 image/s en lo
 monte d’environ 13 %. L’intervalle s’allonge quand la recopie ou les images sont lentes. Sur l’appareil, chaque visite note `relectureMs`.
 
 ## Vérifier
+`node verif-essais.mjs natif 7 9` (faux pont : vrais touchers au-dessus de l'iframe ; `DEPUIS=999` : parcours entier).
 `node verif-journal.mjs pannes | sains [modules] | cout [modules]` ; pannes à la main : `banc.html`.
 `VOYAGES_WWW=/dossier node verif-essais.mjs blanc 1 2 … | jouer <n> [allure] | pannes`, sur une application assemblée avec le journal.
 

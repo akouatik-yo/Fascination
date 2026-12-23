@@ -30,6 +30,10 @@
     if (e.etapes && e.etapes.length) return BT.entrees.etapes;
     return BT.entrees[m.entree || d.entree_nom || 'zoom'] || BT.entrees.zoom;
   };
+  /* la place de la languette : au milieu du bord gauche, sauf là où ce coin porte un bouton (vérifié en 844×390) ; m.retour pour les autres cas */
+  const PLACE = { arachnofolies: 'droite-milieu', fourmiliere: 'droite-milieu', kaleidoscope: 'droite-milieu', egide: 'droite-haut', cultures: 'droite-coin',
+    cymatique: 'gauche-haut', ferrofluide: 'gauche-haut', lumiere: 'gauche-haut', maladroits: 'gauche-haut', mycelium: 'gauche-haut' };
+  const place = (m) => PLACE[m.chemin] || m.retour || 'gauche-milieu';
   M.url = (m) => M.racine + m.chemin + '/index.html' + (m.hash ? '#' + m.hash : '');
 
   M.ouvrir = async (id, pt, opts) => {
@@ -60,13 +64,13 @@
     if (hook !== BT.entrees.etapes) ctx.charger();
     try { await hook.entrer(ctx); } catch (e) { console.error(e); ctx.montrer(); }
     ctx.cacherBoutique(); conteneur.classList.add('ouvert'); conteneur.style.clipPath = '';
-    bouton.className = 'visible ' + (m.retour || 'haut-centre'); bouton.setAttribute('aria-label', 'Retour à la boutique');
+    bouton.className = 'visible ' + place(m); bouton.setAttribute('aria-label', 'Retour à la boutique');
     bouton.classList.add('vif'); setTimeout(() => bouton.classList.remove('vif'), 2800);
     BT.vue.occupe = false; ctx.ouvertA = performance.now();
     if (BT.surModule) BT.surModule(m, true);
   };
 
-  /* la languette : comme le retour d'Android, le module referme d'abord son panneau ouvert (voyagesBack), puis la boutique ferme le module */
+  /* la languette : au milieu du bord gauche (m.retour pour un cas particulier) ; comme le retour d'Android, le module referme d'abord son panneau ouvert (voyagesBack), puis la boutique ferme le module */
   M.retourModule = () => {
     const ctx = M.courant; if (!ctx || ctx.ferme) return;
     let pris = false;
@@ -80,7 +84,7 @@
   function changerPage(ctx, m, ancre) {
     ctx.fiche = m; ctx.ouvertA = performance.now(); ctx.iframe.title = m.nom;
     ctx.iframe.src = M.racine + m.chemin + '/index.html' + (ancre ? '#' + ancre : '');
-    bouton.className = 'visible ' + (m.retour || 'haut-centre');
+    bouton.className = 'visible ' + place(m);
   }
   M.passer = (d, source) => {
     const ctx = M.courant; if (!ctx || ctx.ferme || source !== ctx.iframe.contentWindow) return;

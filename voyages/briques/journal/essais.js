@@ -27,11 +27,14 @@
       if (c.xy) return [{ xy: [c.xy[0] * innerWidth, c.xy[1] * innerHeight], nom: c.nom || 'point' }];
       let l = (c.rang ? [...document.querySelectorAll('.e-rang')].filter((e) => net(e.textContent).startsWith(net(c.rang))).map((e) => e.querySelector('button')).filter(Boolean) : [...document.querySelectorAll(c.s || CLIQUABLE)]).filter((e) => !e.closest('#vj-hote,#ve-hote') && !e.disabled).map((e) => (e.tagName === 'INPUT' && e.labels && e.labels[0] && (!e.getClientRects().length || +getComputedStyle(e).opacity < 0.05) ? e.labels[0] : e))
         .filter((e) => (caches && c.force) || e.getClientRects().length > 0); // une case à cocher cachée : son étiquette
-      if (c.t) { const t = net(c.t), n = l.map((e) => [e, net(e.getAttribute('aria-label')), net(e.textContent)]).filter(([, a, b]) => a.includes(t) || b.includes(t)); l = []; for (const f of [(x) => x === t, (x) => x.startsWith(t), () => true]) for (const x of n) if (!l.includes(x[0]) && (f(x[1]) || f(x[2]))) l.push(x[0]); } // l'exact d'abord, puis le début, puis le reste
+      const rangs = new Map();
+      if (c.t) { const t = net(c.t), n = l.map((e) => [e, net(e.getAttribute('aria-label')), net(e.textContent)]).filter(([, a, b]) => a.includes(t) || b.includes(t)); l = []; [(x) => x === t, (x) => x.startsWith(t), () => true].forEach((f, k) => { for (const x of n) if (!l.includes(x[0]) && (f(x[1]) || f(x[2]))) { l.push(x[0]); rangs.set(x[0], k); } }); } // l'exact d'abord, puis le début, puis le reste
       if (caches) return l.map((el) => ({ el, nom: nomDe(el) }));
-      return l.filter((e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n); if (n === e && s.visibility === 'hidden') return false; o *= +s.opacity; } return o > 0.05; }).map((el) => ({ el, nom: nomDe(el) }));
+      return l.filter((e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n); if (n === e && s.visibility === 'hidden') return false; o *= +s.opacity; } return o > 0.05; }).map((el) => ({ el, nom: nomDe(el), r: rangs.get(el) }));
     }
-    const choisir = (c) => { const l = chercher(c); if (c.i != null) return l[c.i] || null; return l.find((x) => x.xy || dedans(x.el)) || l[0] || null; };
+    const defilable = (e) => { for (let n = e.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true; return false; };
+    /* le meilleur nom l'emporte, même sous le pli : sinon un médaillon qui répète le nom de la scène gagne sur sa carte (l'accueil ne se quittait pas) */
+    const choisir = (c) => { const l = chercher(c); if (c.i != null) return l[c.i] || null; const tete = l.filter((x) => x.r === (l[0] && l[0].r)); return tete.find((x) => x.xy || dedans(x.el)) || (tete[0] && !tete[0].xy && defilable(tete[0].el) ? tete[0] : null) || l.find((x) => x.xy || dedans(x.el)) || l[0] || null; };
     async function trouver(c) {
       let x = choisir(c); if (x || c.vite) return x;
       const guetter = async (ms) => { const f = perf() + ms; while (!x && perf() < f && !annule) { await attendre(200); x = choisir(c); } return x; };
@@ -51,10 +54,28 @@
     }
     /* ---- des doigts qui bougent : [[ [t, x, y], … ], …] en millisecondes et en pixels de la page */
     const place = (p, t) => { if (t <= p[0][0]) return p[0]; for (let i = 1; i < p.length; i++) if (t <= p[i][0]) { const a = p[i - 1], b = p[i], k = (t - a[0]) / Math.max(1, b[0] - a[0]); return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; } return p[p.length - 1]; };
+    /* avant chaque geste, le robot (dans la boutique) s'écarte : son bandeau est au-dessus du module, et le pilote, dans l'iframe, ne peut pas le voir.
+       Sans cela, les vrais touchers tombaient sur « J'ai vu un défaut » et « Arrêter ». Le robot fait aussi attendre le geste (pause, défaut, carte). */
+    let demande = 0; const reponses = new Map();
+    function zones() { // les boutons du module : le bandeau les évite
+      const l = []; for (const e of document.querySelectorAll(CLIQUABLE)) { if (l.length >= 120) break; if (e.closest('#vj-hote,#ve-hote') || !e.getClientRects().length) continue; const r = e.getBoundingClientRect(); if (r.width * r.height > innerWidth * innerHeight * 0.5 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth || getComputedStyle(e).visibility === 'hidden') continue; l.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]); }
+      return l;
+    }
+    function trace(doigts) { // les points par où passent les doigts, tous les 20 px au plus
+      const l = []; for (const p of doigts) for (let i = 0; i < p.length; i++) { const a = p[Math.max(0, i - 1)], b = p[i], n = Math.max(1, Math.ceil(Math.hypot(b[1] - a[1], b[2] - a[2]) / 20)); for (let k = 1; k <= n; k++) l.push([Math.round(a[1] + (b[1] - a[1]) * k / n), Math.round(a[2] + (b[2] - a[2]) * k / n)]); }
+      return l;
+    }
+    function permission(doigts) {
+      if (api.HAUT) return VJ.garde ? VJ.garde.ouvrir(trace(doigts), zones()) : Promise.resolve(true);
+      return new Promise((ok) => { const n = ++demande; reponses.set(n, ok); window.parent.postMessage({ vj: 'geste', n, pts: trace(doigts), zones: zones() }, '*'); });
+    }
+    const finGeste = () => { if (api.HAUT) { if (VJ.garde) VJ.garde.fermer(); } else window.parent.postMessage({ vj: 'geste-fin' }, '*'); };
+    const accorder = (n, ok) => { const f = reponses.get(n); if (f) { reponses.delete(n); f(ok); } };
     let muet = false; // le pont a parlé, mais aucun toucher n'est arrivé dans la page : on finit avec des touchers de synthèse
     async function jouer(doigts) {
+      if (!(await permission(doigts))) return; // parcours arrêté : on ne touche plus à rien
       geste = true;
-      try { if (NATIF && !muet) { if (!(await jouerNatif(doigts))) { muet = true; api.touchersMuets = true; await jouerSynthese(doigts); } } else await jouerSynthese(doigts); } finally { setTimeout(() => { geste = false; }, 120); }
+      try { if (NATIF && !muet) { if (!(await jouerNatif(doigts))) { muet = true; api.touchersMuets = true; await jouerSynthese(doigts); } } else await jouerSynthese(doigts); } finally { setTimeout(() => { geste = false; }, 120); finGeste(); }
     }
     async function jouerNatif(doigts) {
       let dx = 0, dy = 0; try { const r = window.frameElement && window.frameElement.getBoundingClientRect(); if (r) { dx = r.left; dy = r.top; } } catch (e) { /* page isolée : l'iframe est plein écran */ }
@@ -123,7 +144,7 @@
         for (const [u, v] of [[0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.25], [0.5, 0.75]]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (sur(x, y)) { p = [x, y]; break; } }
         if (!p) couvert = true;
       }
-      if (couvert) { const e = r && r.width ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null; el.click(); return { couvert: e ? (e.id ? '#' + e.id : '') + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').split(' ')[0] + ' ' + e.tagName.toLowerCase() : 'invisible' }; } // recouvert : noté, puis ouvert quand même pour continuer
+      if (couvert) { const e = r && r.width ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null; const a = e && e.closest('[id*=accueil],[class*=accueil],[id$=cover],[class~=cover]'); el.click(); if (a && !a.contains(el)) return { accueil: true }; return { couvert: e ? (e.id ? '#' + e.id : '') + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').split(' ')[0] + ' ' + e.tagName.toLowerCase() : 'invisible' }; } // recouvert : noté, puis ouvert quand même pour continuer
       await jouer([[[0, p[0], p[1]], [70, p[0], p[1]]]]); return {};
     }
     const ordres = {
@@ -165,6 +186,7 @@
         await attendre(o.ms || 1500); return { juge: q, avant, qualite: api.etatQualite(), definition: api.definition() };
       },
       async photo(o) { const r = await Promise.race([api.capturerGrand(o.larg), attendre(6000)]); return r || {}; },
+      async zones() { return { zones: zones() }; },
       async constats() { return { son: api.moteurSon(), l: api.constats(), qualite: api.etatQualite(), definition: api.definition() }; },
       async signaler(o) { api.signaler(o.choix, o.mot, o.quand); return {}; },
       async essai(o) { api.essai(o.n); annule = false; try { const m = navigator.mediaDevices; if (m && o.n && !m.__ve) { m.__ve = m.getUserMedia; m.getUserMedia = () => Promise.reject(new DOMException('micro fermé pendant les essais', 'NotAllowedError')); } } catch (e) { /* */ } return {}; },
@@ -182,13 +204,13 @@
     /* un toucher de la personne (et non du robot). Dans l'application, c'est le pont qui compte : un toucher du robot peut arriver en retard, après un gel */
     let surPersonne = null;
     if (!NATIF) addEventListener('pointerdown', (e) => { if (e.isTrusted && !geste && surPersonne && !(e.target && e.target.id === 've-hote')) surPersonne(); }, { capture: true, passive: true });
-    return { ordres, surPersonne(f) { surPersonne = f; } };
+    return { ordres, accorder, surPersonne(f) { surPersonne = f; } };
   })();
 
   if (!api.HAUT) {
     const dire = (o, t) => window.parent.postMessage(o, '*', t || []);
     addEventListener('message', async (e) => {
-      const d = e.data; if (e.source !== window.parent || !d || d.vj !== 'ordre') return;
+      const d = e.data; if (e.source !== window.parent || !d) return; if (d.vj === 'geste-ok') return pilote.accorder(d.n, d.ok); if (d.vj !== 'ordre') return;
       let r; try { r = await pilote.ordres[d.q](d.o || {}); } catch (x) { r = { panne: String(x && x.message || x) }; }
       dire({ vj: 'rendu', n: d.n, r }, r && r.octets ? [r.octets] : []);
     });
@@ -234,7 +256,7 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus }));
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, reglage: r, est: 7.5, bonus: r.echelle === 0.5 || r.niveau === 'haute' }));
         if (s.qualites) mettre(Object.assign({}, base0, { op: 'liberer', nom: 'qualité rendue au module', est: 1.5, muette: true }));
         poser(cle); if (M.son && M.sonApres && s === M.scenes[0]) sonner(); // le bouton du son n'apparaît qu'une fois entré
@@ -254,8 +276,8 @@
     el('style', '', R, `:host{all:initial}*{box-sizing:border-box;font:15px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 button{min-height:48px;min-width:48px;border-radius:14px;border:1px solid #f3ecdc55;background:#262134;color:#f3ecdc;padding:0 16px;cursor:pointer;touch-action:manipulation}
 button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:700}button.on{background:#eb963c;color:#1a1207}button.leger{background:transparent;border-color:transparent;color:#cfc6b4}
-.b{position:fixed;display:flex;align-items:center;gap:6px;background:rgba(18,15,26,.82);color:#f3ecdc;border-radius:16px;padding:2px 2px 2px 12px;max-width:min(94vw,520px)}
-.b span{font-size:12.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.b button{font-size:13px;padding:0 10px;border:0;background:#ffffff1c;flex:none}
+.b{position:fixed;display:flex;align-items:center;gap:4px;background:rgba(18,15,26,.74);color:#f3ecdc;border-radius:14px;padding:2px 2px 2px 8px}
+.b span{width:118px;font-size:10.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.b button{font-size:12px;min-height:40px;min-width:40px;border-radius:12px;padding:0 9px;border:0;background:#ffffff1c;flex:none}
 .c{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:min(96vw,720px);background:rgba(18,15,26,.93);color:#f3ecdc;border-radius:20px;padding:12px 14px;box-shadow:0 6px 30px #000a}
 .c h2,.v h2{margin:0 0 8px;font-size:17px;font-weight:700}.r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.r+.r{margin-top:8px}.et button{font-size:27px;padding:0;width:56px;height:52px;color:#eb963c;background:#262134}.et button.on{color:#1a1207;background:#eb963c}
 .fil{height:3px;background:#eb963c;border-radius:2px;transform-origin:left;margin:8px 0 0}input[type=text]{flex:1 1 200px;min-height:48px;border-radius:14px;border:1px solid #f3ecdc55;background:#0d0b12;color:inherit;padding:0 12px}
@@ -264,13 +286,29 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     document.documentElement.appendChild(hote);
     for (const n of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'click', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'keydown', 'keyup', 'wheel', 'contextmenu']) hote.addEventListener(n, (e) => { if (n === 'pointerdown' && NATIF) try { vusNatif = NATIF.touchers(); } catch (x) { /* */ } e.stopPropagation(); }, { passive: true });
     let bandeau = null, texte = null, coin = 0;
-    const COINS = ['left:8px;bottom:8px', 'left:8px;top:8px', 'right:8px;bottom:8px', 'right:8px;top:8px'];
-    /* le bandeau se met dans le coin le moins gênant : jamais sur ce que le robot va toucher */
-    function ecarter(l) { if (!bandeau) return; for (let k = 0; k < 4; k++) { const c = (coin + k) % 4; bandeau.style.cssText = COINS[c]; const r = bandeau.getBoundingClientRect(); if (!l.some(([x, y]) => x > r.left - 14 && x < r.right + 14 && y > r.top - 14 && y < r.bottom + 14)) { coin = c; return; } } }
+    const COINS = ['left:6px;bottom:6px', 'right:6px;bottom:6px', 'left:6px;top:6px', 'right:6px;top:6px', 'left:50%;transform:translateX(-50%);bottom:6px', 'left:50%;transform:translateX(-50%);top:6px',
+      'right:50px;top:58px', 'left:50px;top:58px', 'right:50px;bottom:92px', 'left:50px;bottom:92px']; // les quatre derniers : quand le module a une barre en haut et en bas
+    /* le coin le moins gênant : jamais sur un point que le robot va toucher, et le moins possible sur les boutons du module. On n'en change que s'il le faut.
+       Si aucun coin n'échappe au geste, le bandeau laisse passer les doigts le temps du geste (un vrai doigt met alors en pause, et le bandeau redevient touchable). */
+    function degager(pts, zones) {
+      if (!bandeau) return;
+      const touche = (r) => pts.some(([x, y]) => x > r.left - 12 && x < r.right + 12 && y > r.top - 12 && y < r.bottom + 12);
+      const gene = (r) => (zones || []).reduce((s, [x, y, w, h]) => s + Math.max(0, Math.min(r.right, x + w) - Math.max(r.left, x)) * Math.max(0, Math.min(r.bottom, y + h) - Math.max(r.top, y)), 0);
+      const note = (c) => { bandeau.style.cssText = COINS[c]; const r = bandeau.getBoundingClientRect(); return (touche(r) ? 1e9 : 0) + gene(r); };
+      let mieux = coin, n = note(coin); for (let c = 0; c < COINS.length && n > 0; c++) { const m = note(c); if (m < n) { n = m; mieux = c; } }
+      coin = mieux; bandeau.style.cssText = COINS[coin]; bandeau.style.pointerEvents = touche(bandeau.getBoundingClientRect()) ? 'none' : '';
+      const t = retour(); if (t && t.getClientRects().length) t.style.pointerEvents = touche(t.getBoundingClientRect()) ? 'none' : '';
+    }
+    const retour = () => document.getElementById('module-retour'); // la languette de la boutique, elle aussi au-dessus du module et invisible au pilote
+    const rendreAuDoigt = () => { if (bandeau) bandeau.style.pointerEvents = ''; if (retour()) retour().style.pointerEvents = ''; };
+    /* dans l'application, un clic sur l'interface du robot n'est accepté que si le pont a compté un vrai doigt (ses propres touchers n'y sont pas comptés) */
+    let marque = 0, vrai = false; const compte = () => { try { return NATIF.touchers(); } catch (x) { return 0; } }, marquer = () => { if (NATIF) marque = compte(); };
+    if (NATIF) { R.addEventListener('pointerdown', () => { const n = compte(); vrai = n > marque; marque = n; }, true); R.addEventListener('click', (e) => { if (!(vrai && e.isTrusted)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); }
     let ouvert = null; const fermer = () => { if (ouvert) { ouvert.remove(); ouvert = null; } };
     return {
-      el, R, ecarter, fermer,
-      bandeau(oui) { if (bandeau) { bandeau.remove(); bandeau = null; } if (!oui) return; bandeau = el('div', 'b', R); texte = el('span', '', bandeau); const d = el('button', '', bandeau, 'J’ai vu un défaut'); d.addEventListener('click', () => robot.defaut()); const a = el('button', '', bandeau, 'Arrêter'); a.addEventListener('click', () => robot.arreter()); bandeau.style.cssText = COINS[coin]; },
+      el, R, degager, rendreAuDoigt, marquer, fermer,
+      cacher(oui) { hote.style.visibility = oui ? 'hidden' : ''; },
+      bandeau(oui) { if (bandeau) { bandeau.remove(); bandeau = null; } if (!oui) return; bandeau = el('div', 'b', R); texte = el('span', '', bandeau); const d = el('button', '', bandeau, 'Un défaut'); d.setAttribute('aria-label', 'J’ai vu un défaut'); d.addEventListener('click', () => robot.defaut()); const a = el('button', '', bandeau, 'Arrêter'); a.addEventListener('click', () => robot.arreter()); bandeau.style.cssText = COINS[coin]; },
       dire(t) { if (texte && texte.textContent !== t) texte.textContent = t; },
       carte() { fermer(); ouvert = el('div', 'c', R); return ouvert; }, volet() { fermer(); ouvert = el('div', 'v', R); return ouvert; },
       visible(v) { hote.style.display = v ? 'block' : 'none'; }, monter() { document.documentElement.appendChild(hote); },
@@ -309,9 +347,20 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
 
   /* ---------- le robot */
   const robot = {};
-  let S = null, E = [], P = null, enMarche = false, pause = null, arret = false, etapeA = 0, horloge = 0, abandonEtape = null, carteOuverte = false, verrou = null;
-  const actif = () => (S ? S.actif + (pause ? 0 : perf() - etapeA) : 0);
-  const compter = () => { if (!pause) S.actif += perf() - etapeA; etapeA = perf(); };
+  let S = null, E = [], P = null, enMarche = false, pause = null, attenteDefaut = false, gesteFin = 0, arret = false, etapeA = 0, horloge = 0, abandonEtape = null, carteOuverte = false, verrou = null;
+  const arrete = () => pause || attenteDefaut; // le temps ne compte pas
+  const actif = () => (S ? S.actif + (arrete() ? 0 : perf() - etapeA) : 0);
+  const compter = () => { if (!arrete()) S.actif += perf() - etapeA; etapeA = perf(); };
+  const chien = (ms, f) => { let reste = ms; const id = setInterval(() => { if (!arrete() && (reste -= 250) <= 0) { clearInterval(id); f(); } }, 250); return () => clearInterval(id); }; // un délai qui attend pendant les pauses
+  /* un geste du pilote : il attend la fin d'une pause, d'un défaut ou d'une carte, et le bandeau s'ôte de son chemin */
+  VJ.garde = {
+    async ouvrir(pts, zones) {
+      while (enMarche && !arret && (arrete() || carteOuverte)) await attendre(200);
+      if (arret) return false;
+      clearTimeout(gesteFin); ui.marquer(); ui.degager(pts, zones); await image(); await image(); return true;
+    },
+    fermer() { clearTimeout(gesteFin); gesteFin = setTimeout(() => ui.rendreAuDoigt(), 200); },
+  };
   const sauver = () => base.ecrire('serie', S);
 
   /* parler au pilote : ici (la boutique) ou dans la page du module */
@@ -322,12 +371,14 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     if (d.vj === 'rendu') { const r = attentes.get(d.n); if (r) { attentes.delete(d.n); r(d.r); } }
     else if (d.vj === 'pilote-pret') { if (pret) pret(d.ok); }
     else if (d.vj === 'personne') personne();
+    else if (d.vj === 'geste') { const b = f.getBoundingClientRect(), pts = d.pts.map(([x, y]) => [x + b.left, y + b.top]), z = d.zones.map(([x, y, w, h]) => [x + b.left, y + b.top, w, h]); VJ.garde.ouvrir(pts, z).then((ok) => { if (f.contentWindow) f.contentWindow.postMessage({ vj: 'geste-ok', n: d.n, ok }, '*'); }); }
+    else if (d.vj === 'geste-fin') VJ.garde.fermer();
   });
   const ici = (e) => e.m === 'boutique';
   function ordonner(e, q, o, delai) {
-    if (ici(e)) return Promise.race([pilote.ordres[q](o || {}).catch((x) => ({ panne: String(x) })), attendre(delai || BLOQUE).then(() => { throw new Error('bloquée'); })]);
+    if (ici(e)) return new Promise((ok, ko) => { const fin = chien(delai || BLOQUE, () => ko(new Error('bloquée'))); pilote.ordres[q](o || {}).then((x) => { fin(); ok(x); }, (x) => { fin(); ok({ panne: String(x) }); }); });
     const f = cadre(); if (!f) return Promise.reject(new Error('module fermé'));
-    return new Promise((ok, ko) => { const n = ++nOrdre; attentes.set(n, ok); f.contentWindow.postMessage({ vj: 'ordre', n, q, o: o || {} }, '*'); setTimeout(() => { if (attentes.delete(n)) ko(new Error('bloquée')); }, delai || BLOQUE); });
+    return new Promise((ok, ko) => { const n = ++nOrdre; const fin = chien(delai || BLOQUE, () => { if (attentes.delete(n)) ko(new Error('bloquée')); }); attentes.set(n, (x) => { fin(); ok(x); }); f.contentWindow.postMessage({ vj: 'ordre', n, q, o: o || {} }, '*'); });
   }
   const T = (ms) => ms * (S && S.options.allure || 1); // « allure » : les vérifications jouent un parcours en accéléré
 
@@ -336,7 +387,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     try {
       const id = S.run + '/' + String(e.i).padStart(3, '0') + '-' + (++S.photos); let o = null;
       if (NATIF) {
-        NATIF.photo(id, 960, 62); const f = perf() + 4000; let b = ''; while (perf() < f) { await attendre(60); b = NATIF.photoPrete(id); if (b) break; }
+        let b = ''; ui.cacher(true); // le bandeau n'est pas sur les captures
+        try { await image(); await image(); await attendre(80); NATIF.photo(id, 960, 62); const f = perf() + 4000; while (perf() < f) { await attendre(60); b = NATIF.photoPrete(id); if (b) break; } } finally { ui.cacher(false); }
         if (b && b !== 'echec') { const t = atob(b), a = new Uint8Array(t.length); for (let k = 0; k < t.length; k++) a[k] = t.charCodeAt(k); o = { octets: a.buffer, l: 960, h: Math.round(960 * innerHeight / innerWidth), vraie: true }; }
       }
       if (!o) { const r = await ordonner(e, 'photo', { larg: 960 }, 8000).catch(() => null); if (r && r.octets) o = r; }
@@ -382,6 +434,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       if (!dejaLa) for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000);
       if (e.cible) {
         const x = await ordonner(e, 'toucher', { c: e.cible, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
+        for (const c of e.apres || []) await ordonner(e, 'toucher', { c, min: T(600), max: T(2500) }, 20000); // « Quitter cette feuille ? »
         if (x.absent || x.interdit) { r.etat = 'introuvable'; r.texte = x.interdit ? 'bouton interdit au robot : ' + x.texte : 'bouton introuvable'; return; }
         r.texte = x.texte; r.scene = x.scene; r.reaction = x.reaction; if (x.couvert) r.constats.push({ type: 'recouvert', texte: 'le bouton « ' + x.texte + ' » n’était pas atteignable au doigt (' + (x.couvert === 'invisible' ? 'invisible' : 'dessus : ' + x.couvert) + ')' });
         r.phases.push({ nom: 'arrivée', m: x.m }); r.nettete = x.nettete; const f = flou(x.nettete); if (f) r.constats.push({ type: 'floue', texte: f });
@@ -392,7 +445,10 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       if (e.cible) { const x = await ordonner(e, 'sonner', { c: e.cible }, BLOQUE); r.texte = x.avant ? 'le module sonnait déjà' : x.absent ? 'bouton du son introuvable' : 'touché : ' + x.texte; if (x.absent) r.constats.push({ type: 'son', texte: r.texte }); }
       if (S.options.allure >= 0.15) for (const g of e.gestes || []) await ordonner(e, 'gester', { g, xy: e.xy }, BLOQUE);
       const m = (await ordonner(e, 'mesurer', { ms: Math.max(1500, T(e.repos * 1000)) }, e.repos * 1000 + BLOQUE)).m; r.phases.push({ nom: 'écoute', m });
-      if (!m.son || !/running/.test(m.son.etat || '')) r.constats.push({ type: 'silence', texte: 'aucun son en marche' }); else if (m.son.silence > 90) r.constats.push({ type: 'silence', texte: 'le son est en marche mais on n’entend rien (' + m.son.silence + ' % du temps)' });
+      const tu = (x) => !x.son || !/running/.test(x.son.etat || '') || x.son.silence > 90; if (!tu(m)) return;
+      /* rien à l'écoute : certains modules ne sonnent que quand on agit. On touche l'image, et on ne signale que si cela ne donne rien non plus */
+      const agir = S.options.allure >= 0.15; if (agir) for (const g of ['lent', 'rafale']) { const x = await ordonner(e, 'gester', { g, xy: e.xy }, BLOQUE); r.phases.push({ nom: 'écoute, ' + x.nom, m: x.m }); if (x.m && x.m.son && /running/.test(x.m.son.etat || '') && x.m.son.crete > -55) { r.texte = (r.texte ? r.texte + ' · ' : '') + 'son entendu seulement quand on agit'; return; } }
+      r.constats.push({ type: 'silence', texte: !m.son || !/running/.test(m.son.etat || '') ? 'aucun son en marche' : 'le son est en marche mais on n’entend rien' + (agir ? ', même en touchant l’image' : '') });
     },
     async quitter(e, r) { const x = await ordonner(e, 'toucher', { c: Object.assign({ max: 800 }, e.cible), min: T(800), max: T(2500), permis: true }, 20000); if (x.absent) await ordonner(e, 'ranger', {}, 20000); r.muette = true; },
     async reglage(e, r) {
@@ -414,7 +470,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     },
     async point(e, r) {
       const V = window.BT.vue; await attendreQue(() => !V.occupe, 6000); const p = V.points.find((q) => q.id === e.point); if (!p) { r.etat = 'introuvable'; r.texte = 'objet du décor introuvable : ' + e.point; return; }
-      V.cam.x = p.cx; V.cam.y = p.cy; V.cam = V.limites(V.cam); V.sale = true; await attendre(T(500)); const q = V.rectEcran(p); ui.ecarter([[q.cx, q.cy]]);
+      V.cam.x = p.cx; V.cam.y = p.cy; V.cam = V.limites(V.cam); V.sale = true; await attendre(T(500)); const q = V.rectEcran(p);
       const x = await ordonner(e, 'toucher', { c: { xy: [Math.max(0.02, Math.min(0.98, q.cx / innerWidth)), Math.max(0.02, Math.min(0.98, q.cy / innerHeight))], nom: e.nom }, min: T(2600), max: T(6000) }, BLOQUE);
       r.phases.push({ nom: 'arrivée', m: x.m }); r.reaction = x.reaction; r.scene = x.scene; await reposer(e, r); await gestes(e, r);
     },
@@ -430,7 +486,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   };
   faire.carte.attente = faire.comparer.attente = true;
   function flou(l) { if (!l || l.length < 2) return ''; const f = l[l.length - 1][1]; if (f < 0.8) return ''; let t = 0; for (const [a, v] of l) if (v < f * 0.5) t = a; return t ? 'image nettement plus floue pendant ' + (t / 1000).toFixed(1).replace('.', ',') + ' s, puis affinée' : ''; }
-  async function reposer(e, r) { const x = await ordonner(e, 'mesurer', { ms: T(e.repos * 1000) }, e.repos * 1000 + BLOQUE); r.phases.push({ nom: 'repos', m: x.m }); r.scene = r.scene || x.scene; r.photo = await photographier(e); }
+  async function reposer(e, r) { const z = await ordonner(e, 'zones', {}, 15000); if (z.zones) ui.degager([], z.zones); const x = await ordonner(e, 'mesurer', { ms: T(e.repos * 1000) }, e.repos * 1000 + BLOQUE); r.phases.push({ nom: 'repos', m: x.m }); r.scene = r.scene || x.scene; r.photo = await photographier(e); }
   async function gestes(e, r) { if (S.options.allure < 0.15) return; for (const g of e.gestes || []) { if (pause || arret) return; const x = await ordonner(e, 'gester', { g, xy: e.xy }, BLOQUE); r.phases.push({ nom: x.nom || g, m: x.m }); } if ((e.gestes || []).length > 2) r.photo2 = await photographier(e, e.nom + ', après les gestes'); }
 
   /* ---- une question, avec au besoin le son allumé d'abord, ou une action confiée à la personne */
@@ -456,19 +512,21 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   let defautEnCours = false;
   robot.defaut = async (depuis) => {
     if (!S || defautEnCours) return; defautEnCours = true; const e = depuis || E[S.i] || E[E.length - 1], quand = Date.now(), precedente = carteOuverte;
+    compter(); attenteDefaut = true; ui.rendreAuDoigt(); if (NATIF) try { NATIF.lacher(); } catch (x) { /* */ } // le parcours attend la réponse
     try {
-      const ouverte = robot.clore; if (ouverte && precedente) { robot.clore(); await attendre(50); }
-      const ph = photographier(ici(e) || cadre() ? e : Object.assign({}, e, { m: 'boutique' }), 'défaut vu : ' + e.nom), instant = depuis ? null : ordonner(e, 'info', {}, 4000).catch(() => null); carteOuverte = true;
-      const v = await carte({ t: 'choix', plusieurs: true, q: 'Qu’as-tu vu ?', r: DEFAUTS }, 15000); carteOuverte = false; robot.clore = null; const photo = await ph, i = await instant;
+      if (robot.clore && precedente) { robot.clore(); await attendre(50); }
+      const limite = (p) => Promise.race([p, attendre(5000).then(() => null)]); // une page muette ne doit pas bloquer la pause (le délai commun, lui, attend)
+      const instant = depuis ? null : limite(ordonner(e, 'info', {}, 4000).catch(() => null)), photo = await limite(photographier(ici(e) || cadre() ? e : Object.assign({}, e, { m: 'boutique' }), 'défaut vu : ' + e.nom)); carteOuverte = true; // la capture avant la carte
+      const v = await carte({ t: 'choix', plusieurs: true, q: 'Qu’as-tu vu ?', r: DEFAUTS }, 60000); carteOuverte = false; robot.clore = null; const i = await instant;
       const o = { id: S.run + '/d' + quand.toString(36), genre: 'defaut', t: quand, i: e.i, m: e.m, etape: e.nom, choix: v.choix || [], mot: v.mot || '', photo, scene: i && i.scene, qualite: i && i.qualite, definition: i && i.definition };
-      if (v.passe) return; await base.mettre('etapes', o); ordonner(e, 'signaler', { choix: o.choix.join(', '), mot: o.mot, quand: { parcours: S.n, etape: e.nom } }, 4000).catch(() => {});
-    } catch (x) { /* */ } finally { defautEnCours = false; carteOuverte = false; }
+      if (v.passe) return; await base.mettre('etapes', o); ordonner(e, 'signaler', { choix: o.choix.join(', ') || 'sans précision', mot: o.mot, quand: { parcours: S.n, etape: e.nom } }, 4000).catch(() => {});
+    } catch (x) { /* */ } finally { attenteDefaut = false; etapeA = perf(); defautEnCours = false; carteOuverte = false; }
   };
 
   /* ---- pause : un toucher de la personne, ou l'application en arrière-plan */
   function personne() { if (!enMarche || pause || carteOuverte || arret || defautEnCours) return; mettreEnPause('toucher'); }
   function mettreEnPause(pourquoi) {
-    compter(); let finir; pause = { pourquoi, p: new Promise((r) => { finir = r; }), finir: () => { pause = null; etapeA = perf(); finir(); } };
+    compter(); if (E[S.i]) E[S.i].derange = true; let finir; pause = { pourquoi, p: new Promise((r) => { finir = r; }), finir: () => { pause = null; etapeA = perf(); finir(); } };
     const f = cadre(); if (f) f.contentWindow.postMessage({ vj: 'ordre', n: 0, q: 'annuler', o: {} }, '*'); pilote.ordres.annuler(); if (NATIF) try { NATIF.lacher(); } catch (e) { /* */ }
     if (pourquoi === 'arriere-plan') return;
     robot.clore && robot.clore(); carteOuverte = true;
@@ -493,6 +551,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       await attendreQue(() => document.body.classList.contains('pret') && window.BT && !window.BT.vue.occupe, 20000);
       while (S.i < E.length && !arret) {
         if (pause) { await pause.p; continue; }
+        if (attenteDefaut) { await attendre(200); continue; }
         const e = E[S.i], r = { id: S.run + '/' + String(S.i).padStart(3, '0'), i: S.i, m: e.m, hash: e.hash, titre: e.titre, op: e.op, nom: e.nom, cle: e.cle || '', etat: 'ok', phases: [], constats: [], t: Date.now(), a: Math.round(actif() / 1000) };
         const suite = async () => { S.enCours = null; S.i++; compter(); if (!r.muette) await base.mettre('etapes', r); await sauver(); };
         const question = /carte|comparer/.test(e.op);
@@ -509,7 +568,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
           if (ici(e) && cadre()) await fermerModule();
           if (!ouvertIci(e) && e.op !== 'ouvrir') { if (e.op === 'fermer') { r.muette = true; await suite(); continue; } await ouvrirModule(e); await ordonner(e, 'attendreImage', { max: 20000 }, 20000 + BLOQUE); r.rouvert = true; }
           await Promise.race([faire[e.op](e, r), new Promise((_, ko) => { abandonEtape = ko; })]); abandonEtape = null;
-          if (pause && !question && !e.repris) { e.repris = true; await pause.p; if (!arret) { S.photos++; continue; } } // dérangée par un toucher : on la rejoue une fois
+          while (attenteDefaut) await attendre(200);
+          if ((pause || e.derange) && !question && !e.repris) { e.repris = true; e.derange = false; if (pause) await pause.p; if (!arret) { S.photos++; continue; } } // dérangée par un toucher : on la rejoue une fois
           if (!r.muette) { const c = await ordonner(e.op === 'fermer' ? { m: 'boutique' } : e, 'constats', {}, 15000); r.constats.push(...c.l); if (c.son) r.moteurSon = c.son; r.qualite = r.qualite || c.qualite; r.definition = r.definition || c.definition; }
           if (r.etat === 'introuvable') (S.introuvables = S.introuvables || {})[e.m] = e.nom;
           if (r.etat === 'ok' && arret) r.etat = S.coupe ? 'temps' : 'arrêtée';

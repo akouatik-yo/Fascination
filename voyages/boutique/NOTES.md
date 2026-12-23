@@ -40,3 +40,4 @@
 ## Voisins lus, pas décodés (23/12)
 Sur tablette, chaque plaque voisine préparée au repos bloquait la page 300 à 600 ms, toutes les 1,3 s après une arrivée. Elles sont maintenant seulement
 lues du disque ; le décodage se fait à l'arrivée, derrière le voile.
+- **Languette de retour** : au milieu du bord gauche (44 px) ; table `PLACE` de bt-modules.js là où un bouton occupe ce coin. Sous des listes qui défilent (cultures, laboratoire, microcosmes, résonance), elle empiète sur le bord d’une carte.

@@ -3,9 +3,11 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 12:25 (Paris)
+maj : 23/12/2026 12:28 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 12:28 : ACCORD POUR L'APK v7, à construire quand TOUT ce qui est en cours est fini** (le commanditaire attend cette version pour faire tous les essais d'un coup ; pas d'APK intermédiaire). Contenu : Le Cristal, réserves (lots 1 à 7), Fractales, ouvertures sans gel (Îles, boutique), lieux corrigés, robot d'essais avec questions, étoiles et actions pour lui.
+  - Avant de construire : chaque page assemblée ouverte, un parcours complet du robot joué ici, questions relues par moi (`briques/journal/essais-questions.js`).
 - **23/12/2026 12:25 : réserves LOT 4 (Abysses, Fourmilière, Arachnofolies) FAIT et commité.** Fractales lancé : agent a7e5ccbdc2c8cc6b6 (Opus). Prochaine place : `tablette/BRIEF-ILES.md`, puis lots 6 (sans Fractales) et 7.
 - **23/12/2026 12:18 : FRACTALES, avis du commanditaire** : plongée trop rapide, surtout au début ; saccades très visibles ; moments extrêmement flous avant de s'affiner. PREMIÈRE PLACE LIBRE : brief scratchpad `reserves/L6/BRIEF-FRACTALES.md` (Opus élevé), puis `tablette/BRIEF-ILES.md`.
 - **23/12/2026 12:14 : FRACTALES, réparation confirmée par le journal de la tablette** (première image à 0,56 s, noir 2 % au plus). Restent des à-coups de 100 à 400 ms et un gel de 2,3 s sur la carte de Julia : lot 6, scratchpad `reserves/L6/PRECISIONS.md`.

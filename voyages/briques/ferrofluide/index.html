@@ -152,6 +152,7 @@
   #helpCard .closeRow{display:flex;justify-content:flex-end;margin-top:18px}
   #fatal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;text-align:center;
     background:#0a0c0e;color:var(--text);padding:30px;font-size:15px;line-height:1.6}
+  @media (max-width:420px){ #btnFull{display:none} }
   @media (max-width:760px){
     #brand h1{font-size:15px} #brand p{display:none}
     #panel{max-height:44vh;padding:9px 10px}
@@ -178,6 +179,7 @@
     <div id="statusPill"><span class="dot"></span><span id="statusText">La Table</span></div>
   </div>
   <div id="topButtons">
+    <button class="iconBtn" id="btnSon" title="Son" aria-label="Son" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="ondes" style="display:none" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="croix" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg></button>
     <button class="iconBtn" id="btnPhoto" title="Photographier la flaque (PNG)" aria-label="Photographier la flaque"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke-linecap="round"/></svg></button>
     <button class="iconBtn" id="btnCam" title="Mode caméra (orbite / zoom)" aria-label="Mode caméra"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
     <button class="iconBtn" id="btnHelp" title="Aide" aria-label="Aide">?</button>
@@ -352,15 +354,28 @@ const gl = canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreferenc
 if(!gl){ $("#fatal").style.display="flex"; throw new Error("WebGL2 indisponible"); }
 const extFloat = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
 gl.getExtension("OES_texture_float_linear");
-function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
-  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(s),src);throw new Error("shader");}
-  return s;}
-function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));
-  gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
-  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(p));throw new Error("link");}
-  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
-  for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name.replace(/\[0\]$/,"")]=gl.getUniformLocation(p,inf.name);}
-  return {p,u};}
+/* Les programmes partent tous d'un coup, sans rien leur demander (la première lecture attendrait la fin de la compilation et
+   gèlerait l'écran). Une clôture posée derrière eux dit, sans bloquer, quand la carte y est passée : voir attendreGL(). */
+let pretGL=false; const enCompil=[];
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}
+function program(vs,fs){const p=gl.createProgram(), v=compile(gl.VERTEX_SHADER,vs), f=compile(gl.FRAGMENT_SHADER,fs);
+  gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
+  const o={p,u:{},v,f}; enCompil.push(o); return o;}
+function attendreGL(){
+  const clot=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0), t0=performance.now(); gl.flush();
+  const voir=()=>{
+    if(gl.isContextLost()) return;
+    if(clot && performance.now()-t0<15000 && gl.getSyncParameter(clot,gl.SYNC_STATUS)!==gl.SIGNALED) return void setTimeout(voir,16);
+    if(clot) gl.deleteSync(clot);
+    for(const o of enCompil){
+      if(!gl.getProgramParameter(o.p,gl.LINK_STATUS)){console.error(gl.getShaderInfoLog(o.v)||gl.getShaderInfoLog(o.f)||gl.getProgramInfoLog(o.p));$("#fatal").style.display="flex";return;}
+      const n=gl.getProgramParameter(o.p,gl.ACTIVE_UNIFORMS);
+      for(let i=0;i<n;i++){const inf=gl.getActiveUniform(o.p,i);o.u[inf.name.replace(/\[0\]$/,"")]=gl.getUniformLocation(o.p,inf.name);}
+    }
+    pretGL=true;
+  };
+  setTimeout(voir,16);
+}
 const QUAD_VS = `#version 300 es
 void main(){vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
 gl_Position=vec4(q*2.0-1.0,0.0,1.0);}`;
@@ -527,8 +542,12 @@ vec3 environment(vec3 R, float rough){
     col += softbox(R, normalize(vec3(-0.85,0.35,-0.40)), vec2(0.30,0.12), vec3(0.95,0.85,0.70), 1.0*fade);
   } else if(u_preset>=4){     // ── Le labo de la boutique (photo) + une lampe nette pour les arêtes
     bool nuit = u_preset==4;
-    col = envPhoto(R, rough) * (nuit ? 1.25 : 0.95);
-    col += softbox(R, normalize(vec3(-0.30,0.88, 0.30)), vec2(0.42,0.12), nuit ? vec3(1.0,0.82,0.58) : vec3(0.95,0.98,1.0), (nuit?1.6:1.9)*fade);
+    if(nuit) col = envPhoto(R, rough) * 1.25;
+    else {                     // au matin : une lumière douce et tiède, sans le miroir dur des fenêtres
+      vec3 c = envPhoto(R, 0.15 + 0.7*rough); c /= 1.0 + 0.45*c;
+      col = mix(vec3(0.070,0.058,0.048), c*vec3(1.08,1.0,0.90), 0.86);
+    }
+    col += softbox(R, normalize(vec3(-0.30,0.88, 0.30)), vec2(0.42,0.12), nuit ? vec3(1.0,0.82,0.58) : vec3(1.0,0.93,0.84), (nuit?1.6:1.4)*fade);
   } else {                    // ── Aube polaire : gris-bleu clair, reflets pastel
     col = mix(vec3(0.030,0.038,0.052), vec3(0.105,0.125,0.155), up);
     col += softbox(R, normalize(vec3(-0.35,0.85, 0.35)), vec2(0.64,0.18), vec3(0.95,0.99,1.05), 2.9*fade);
@@ -1131,7 +1150,10 @@ function bindToggle(id,initial,fn){ const el=$(id); el.classList.toggle("on",ini
   el.addEventListener("click",()=>{ const on=!el.classList.contains("on");
     el.classList.toggle("on",on); fn(on); }); }
 bindToggle("#tField",false,on=>{P.showField=on; showHint(on?"Champ magnétique visible":"Champ masqué");});
-bindToggle("#tSound",false,on=>{P.sound=on; Sound.toggle(on);});
+bindToggle("#tSound",false,on=>{P.sound=on; Sound.toggle(on); majSon(on);});
+function majSon(on){ const b=$("#btnSon"); b.setAttribute("aria-pressed",on); b.style.color=on?"#ffd9a0":""; b.style.borderColor=on?"#ffd9a0":"";
+  b.querySelector(".ondes").style.display=on?"":"none"; b.querySelector(".croix").style.display=on?"none":""; }
+$("#btnSon").onclick=()=>{ $("#tSound").click(); showHint(P.sound?"Son activé":"Son coupé"); };
 bindToggle("#tPolarity",false,on=>{P.polarity=on?-1:1;
   showHint(on?"Polarité inverse : le liquide fuit tes doigts":"Les aimants attirent de nouveau");});
 
@@ -1272,7 +1294,8 @@ const _buildMagnets = buildMagnets;
 function cadrerCamera(){
   if(P.cameraUsed) return;
   const asp=innerWidth/Math.max(innerHeight,1);
-  if(asp<0.8){ cam.pol=0.56; cam.dist=lerp(5.7,4.0,clamp((asp-0.45)/0.35,0,1)); cam.ty=-0.16; }
+  if(asp<0.8){ cam.pol=0.56; cam.dist=lerp(5.7,4.0,clamp((asp-0.45)/0.35,0,1)); cam.ty=-0.16;
+    cam.dist=Math.max(cam.dist, 1.27/(0.3764*asp)); }                 // la coupelle entière tient dans la largeur
   else { cam.pol=0.88; cam.dist=3.35; cam.ty=0.02; }
 }
 function resize(){
@@ -1289,6 +1312,7 @@ function frame(){
   requestAnimationFrame(frame);
   const now=performance.now()/1000;
   let dtF=now-prevT; prevT=now;
+  if(!pretGL) return;                       // les programmes finissent de compiler : ni dessin, ni jugement de qualité
   dtF=Math.min(dtF,0.05);
   const tNow=now;
 
@@ -1409,6 +1433,7 @@ if(window.SOCLE){
   /* tout vit dans un seul script : au retour du contexte, on repart d'une page neuve plutôt que de refaire chaque ressource */
   SOCLE.gardeGL(canvas,{ perdu(){}, restaure(){ location.reload(); } });
 }
+attendreGL();
 requestAnimationFrame(frame);
 setTimeout(()=>showHint("Touche la flaque : tes doigts sont des aimants",4200),700);
 updateStatus();

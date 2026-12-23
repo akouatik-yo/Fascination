@@ -54,7 +54,7 @@
 
     // ───── qualité ─────
     const Q = { legere: { rs: 0.72, dens: 0.62, fum: 0.6, dpr: 1.25 }, normale: { rs: 1, dens: 1, fum: 1, dpr: 1.5 }, fine: { rs: 1, dens: 1.15, fum: 1.15, dpr: 2 } };
-    let palier = 0;
+    let palier = 0, vif = 0, remontees = 0;
     const PALIERS = [{ rs: 1, d: 1 }, { rs: 0.85, d: 0.85 }, { rs: 0.72, d: 0.7 }, { rs: 0.6, d: 0.56 }];
 
     let gl = null, mode = 'gl';
@@ -84,13 +84,36 @@
     let texLune = null, texPhoto = null, texMasq = null, texs = null, texAtlas = null, atlasN = [1, 1], atlasSrc = null;
     const OBJ_MAX = 512, objBuf = new Float32Array(OBJ_MAX * 16);
     let objN = 0;
-    function prog(vs, fs) {
-      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-      const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    // Les programmes partent tous d'un coup, sans rien leur demander : la première lecture (état, uniformes) attendrait la fin de la
+    // compilation et gèlerait l'écran. Une clôture posée derrière eux dit, sans bloquer, quand la carte y est passée.
+    let pretGL = false, tourGL = 0;
+    function lancer(vs, fs) {
+      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+      const p = gl.createProgram(), v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+      gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+      return { p, v, f };
+    }
+    function conclure(e) {
+      const p = e.p;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(e.v) || gl.getShaderInfoLog(e.f) || gl.getProgramInfoLog(p));
+      gl.deleteShader(e.v); gl.deleteShader(e.f);
       const u = {}; const nu = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
       for (let i = 0; i < nu; i++) { const inf = gl.getActiveUniform(p, i); u[inf.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, inf.name); }
       return { p, u };
+    }
+    function compiler(liste) {
+      const tour = ++tourGL, lances = Object.entries(liste).map(([k, [vs, fs]]) => [k, lancer(vs, fs)]);
+      pretGL = false;
+      const finir = () => { for (const [k, e] of lances) P[k] = conclure(e); pretGL = true; };
+      if (reglages.manuel || reglages.capture) return finir();          // vignettes et bancs : ils dessinent tout de suite
+      const clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl.flush();
+      const attendre = () => {
+        if (tour !== tourGL || fini || gl.isContextLost()) return;
+        if (clot && performance.now() - t0 < 15000 && gl.getSyncParameter(clot, gl.SYNC_STATUS) !== gl.SIGNALED) return void setTimeout(attendre, 16);
+        if (clot) gl.deleteSync(clot);
+        try { finir(); } catch (err) { console.warn('artifice : nuanceur refusé', err && err.message); }
+      };
+      setTimeout(attendre, 16);
     }
     // texture de bruit périodique : r = fbm, g/b = pente (∂x, ∂y), a = un second fbm
     function bruit(N) {
@@ -158,9 +181,9 @@
     function initGL() {
       flottant = !!gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend');
       const G = GL();
-      P.seg = prog(G.VS_SEG, G.FS_SEG); P.fondu = prog(G.QUAD, G.FS_FONDU); P.somme = prog(G.QUAD, G.FS_SOMME);
-      P.fum = prog(G.VS_FUM, G.FS_FUM); P.bas = prog(G.QUAD, G.FS_BAS); P.haut = prog(G.QUAD, G.FS_HAUT);
-      P.cuire = prog(G.QUAD, G.FS_CUIRE); P.compo = prog(G.QUAD, G.FS_COMPO); P.obj = prog(G.VS_OBJ, G.FS_OBJ); P.lumi = prog(G.QUAD, G.FS_LUMI);
+      compiler({ seg: [G.VS_SEG, G.FS_SEG], fondu: [G.QUAD, G.FS_FONDU], somme: [G.QUAD, G.FS_SOMME], fum: [G.VS_FUM, G.FS_FUM],
+        bas: [G.QUAD, G.FS_BAS], haut: [G.QUAD, G.FS_HAUT], cuire: [G.QUAD, G.FS_CUIRE], compo: [G.QUAD, G.FS_COMPO],
+        obj: [G.VS_OBJ, G.FS_OBJ], lumi: [G.QUAD, G.FS_LUMI] });
       const segVao = (vbo) => {
         const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(0, 1);
@@ -628,7 +651,7 @@
       const lums = sim.lumieres(12);
       const amb = vue.decor.amb;
       sim.construireFumee(vue, lums, [amb[0] * 6, amb[1] * 6, amb[2] * 6]);
-      if (mode === 'gl') { if (!perdu) rendreGL(Math.max(d, 1e-4), lums, d === 0); } else rendre2D(Math.max(d, 1e-3));
+      if (mode === 'gl') { if (!perdu && pretGL) rendreGL(Math.max(d, 1e-4), lums, d === 0); } else rendre2D(Math.max(d, 1e-3));
       if (photoAttente) { const f = photoAttente; photoAttente = null; f(copieToile()); }
     }
     // [Lot 5] photo de la scène seule : une copie du canevas, prise dans la même tâche que le dessin (le tampon WebGL
@@ -645,10 +668,13 @@
       if (document.hidden || reglages.figer) return;          // figer : la boucle ne dessine plus (bancs d'essai pas à pas)
       const vit = reglages.pause ? 0 : reglages.vitesse;
       etape(dtr * vit, dt);
-      if (!auto && reglages.qualite !== 'fine' && !reglages.manuel) {
+      if (!auto && reglages.qualite !== 'fine' && !reglages.manuel && (pretGL || mode !== 'gl')) {
         regTemps += dt;
         if (mesures.ema > 26) lent += dt; else lent = Math.max(0, lent - dt * 0.5);
-        if (lent > 2.5 && palier < 3 && regTemps > 3) { palier++; lent = 0; regTemps = 0; dimensionner(); }
+        if (lent > 2.5 && palier < 3 && regTemps > 3) { palier++; lent = 0; vif = 0; regTemps = 0; dimensionner(); }
+        // la finesse remonte après 12 s fluides, deux fois au plus (pas d'allers-retours)
+        vif = mesures.ema < 18.5 ? vif + dt : 0;
+        if (vif > 12 && palier > 0 && remontees < 2) { palier--; remontees++; vif = 0; regTemps = 0; dimensionner(); }
       }
     }
     function onResize() { dimensionner(); }

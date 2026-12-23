@@ -1455,10 +1455,11 @@ void main(){
         // (une seule lecture là où une seule échelle se voit : le rendu sans carte graphique paie chaque lecture)
         vec3 ts = ms < .99 ? lin(textureLod(uSable, sa, lsa).rgb) : vec3(0.);
         if (ms > .01) ts = mix(ts, lin(textureLod(uSable, sb, lsb).rgb), ms);
-        vec3 n = normalize(vec3((n2.g - .5) * .4 * fr + (n1.g - .5) * .7 + (n0.g - .5) * 1.8 + cos(rw) * .04 * frR, 1.,
-                                (n2.b - .5) * .4 * fr + (n1.b - .5) * .7 + (n0.b - .5) * 1.8 + cos(rw) * .1 * frR + cos(P.z * 2.6 + n1.r * 7.) * .12 * fr));
+        vec3 n = normalize(vec3((n2.g - .5) * .4 * fr + (n1.g - .5) * .45 + (n0.g - .5) * 1.1 + cos(rw) * .04 * frR, 1.,
+                                (n2.b - .5) * .4 * fr + (n1.b - .5) * .45 + (n0.b - .5) * 1.1 + cos(rw) * .1 * frR + cos(P.z * 2.6 + n1.r * 7.) * .12 * fr));
         // puis les variations de grande échelle (sable plus ou moins tassé), un peu plus clair que la texture de jour
-        vec3 alb = ts * 1.18 * mix(1., .84, smoothstep(.3, .75, n1.a)) * (.92 + .14 * n2.r * fr + .03 * ride * frR);
+        // sable blond : la teinte tirée vers le miel, le grain et les coquillages de la texture gardés
+        vec3 alb = mix(ts, lu(ts) * vec3(1.75, 1.02, .42), .75) * 2.15 * mix(1., .84, smoothstep(.3, .75, n1.a)) * (.92 + .14 * n2.r * fr + .03 * ride * frR);
         float humide = smoothstep(bord - 9., bord - .6, z + (n1.r - .5) * 5.);
         float lg = max(1., pxm * 4.);                                      // au loin, un liseré d'au moins quelques pixels
         float trempe = smoothstep(rive - 1.2 * lg - .6, rive + vague - .2, z);    // ce que la vague vient de mouiller
@@ -1535,7 +1536,7 @@ void main(){
         // la forêt d'en face, éclairée par les feux ; une brume légère à son pied, sur l'eau
         vec3 ph = rf.rgb;
         vec3 arbre = ph + albedo(ph) * (texture(uLumT, vUv).rgb + E * .5);
-        arbre = mix(arbre, nuit(cielPlage(p.x, 0.)) * .8, exp(-max(Y, 0.) / 1.8) * .5);
+        arbre = mix(arbre, nuit(cielPlage(p.x, 0.)) * .8, exp(-max(Y, 0.) / 1.1) * .18);
         c = mix(c, arbre, rf.a);
       }
       col = c + E * .04 * (1. - rf.a);
@@ -3908,7 +3909,7 @@ window.ARTIFICE_IMAGES = {
 
     // ───── qualité ─────
     const Q = { legere: { rs: 0.72, dens: 0.62, fum: 0.6, dpr: 1.25 }, normale: { rs: 1, dens: 1, fum: 1, dpr: 1.5 }, fine: { rs: 1, dens: 1.15, fum: 1.15, dpr: 2 } };
-    let palier = 0;
+    let palier = 0, vif = 0, remontees = 0;
     const PALIERS = [{ rs: 1, d: 1 }, { rs: 0.85, d: 0.85 }, { rs: 0.72, d: 0.7 }, { rs: 0.6, d: 0.56 }];
 
     let gl = null, mode = 'gl';
@@ -3938,13 +3939,36 @@ window.ARTIFICE_IMAGES = {
     let texLune = null, texPhoto = null, texMasq = null, texs = null, texAtlas = null, atlasN = [1, 1], atlasSrc = null;
     const OBJ_MAX = 512, objBuf = new Float32Array(OBJ_MAX * 16);
     let objN = 0;
-    function prog(vs, fs) {
-      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-      const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    // Les programmes partent tous d'un coup, sans rien leur demander : la première lecture (état, uniformes) attendrait la fin de la
+    // compilation et gèlerait l'écran. Une clôture posée derrière eux dit, sans bloquer, quand la carte y est passée.
+    let pretGL = false, tourGL = 0;
+    function lancer(vs, fs) {
+      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+      const p = gl.createProgram(), v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+      gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+      return { p, v, f };
+    }
+    function conclure(e) {
+      const p = e.p;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(e.v) || gl.getShaderInfoLog(e.f) || gl.getProgramInfoLog(p));
+      gl.deleteShader(e.v); gl.deleteShader(e.f);
       const u = {}; const nu = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
       for (let i = 0; i < nu; i++) { const inf = gl.getActiveUniform(p, i); u[inf.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, inf.name); }
       return { p, u };
+    }
+    function compiler(liste) {
+      const tour = ++tourGL, lances = Object.entries(liste).map(([k, [vs, fs]]) => [k, lancer(vs, fs)]);
+      pretGL = false;
+      const finir = () => { for (const [k, e] of lances) P[k] = conclure(e); pretGL = true; };
+      if (reglages.manuel || reglages.capture) return finir();          // vignettes et bancs : ils dessinent tout de suite
+      const clot = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl.flush();
+      const attendre = () => {
+        if (tour !== tourGL || fini || gl.isContextLost()) return;
+        if (clot && performance.now() - t0 < 15000 && gl.getSyncParameter(clot, gl.SYNC_STATUS) !== gl.SIGNALED) return void setTimeout(attendre, 16);
+        if (clot) gl.deleteSync(clot);
+        try { finir(); } catch (err) { console.warn('artifice : nuanceur refusé', err && err.message); }
+      };
+      setTimeout(attendre, 16);
     }
     // texture de bruit périodique : r = fbm, g/b = pente (∂x, ∂y), a = un second fbm
     function bruit(N) {
@@ -4012,9 +4036,9 @@ window.ARTIFICE_IMAGES = {
     function initGL() {
       flottant = !!gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend');
       const G = GL();
-      P.seg = prog(G.VS_SEG, G.FS_SEG); P.fondu = prog(G.QUAD, G.FS_FONDU); P.somme = prog(G.QUAD, G.FS_SOMME);
-      P.fum = prog(G.VS_FUM, G.FS_FUM); P.bas = prog(G.QUAD, G.FS_BAS); P.haut = prog(G.QUAD, G.FS_HAUT);
-      P.cuire = prog(G.QUAD, G.FS_CUIRE); P.compo = prog(G.QUAD, G.FS_COMPO); P.obj = prog(G.VS_OBJ, G.FS_OBJ); P.lumi = prog(G.QUAD, G.FS_LUMI);
+      compiler({ seg: [G.VS_SEG, G.FS_SEG], fondu: [G.QUAD, G.FS_FONDU], somme: [G.QUAD, G.FS_SOMME], fum: [G.VS_FUM, G.FS_FUM],
+        bas: [G.QUAD, G.FS_BAS], haut: [G.QUAD, G.FS_HAUT], cuire: [G.QUAD, G.FS_CUIRE], compo: [G.QUAD, G.FS_COMPO],
+        obj: [G.VS_OBJ, G.FS_OBJ], lumi: [G.QUAD, G.FS_LUMI] });
       const segVao = (vbo) => {
         const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(0, 1);
@@ -4482,7 +4506,7 @@ window.ARTIFICE_IMAGES = {
       const lums = sim.lumieres(12);
       const amb = vue.decor.amb;
       sim.construireFumee(vue, lums, [amb[0] * 6, amb[1] * 6, amb[2] * 6]);
-      if (mode === 'gl') { if (!perdu) rendreGL(Math.max(d, 1e-4), lums, d === 0); } else rendre2D(Math.max(d, 1e-3));
+      if (mode === 'gl') { if (!perdu && pretGL) rendreGL(Math.max(d, 1e-4), lums, d === 0); } else rendre2D(Math.max(d, 1e-3));
       if (photoAttente) { const f = photoAttente; photoAttente = null; f(copieToile()); }
     }
     // [Lot 5] photo de la scène seule : une copie du canevas, prise dans la même tâche que le dessin (le tampon WebGL
@@ -4499,10 +4523,13 @@ window.ARTIFICE_IMAGES = {
       if (document.hidden || reglages.figer) return;          // figer : la boucle ne dessine plus (bancs d'essai pas à pas)
       const vit = reglages.pause ? 0 : reglages.vitesse;
       etape(dtr * vit, dt);
-      if (!auto && reglages.qualite !== 'fine' && !reglages.manuel) {
+      if (!auto && reglages.qualite !== 'fine' && !reglages.manuel && (pretGL || mode !== 'gl')) {
         regTemps += dt;
         if (mesures.ema > 26) lent += dt; else lent = Math.max(0, lent - dt * 0.5);
-        if (lent > 2.5 && palier < 3 && regTemps > 3) { palier++; lent = 0; regTemps = 0; dimensionner(); }
+        if (lent > 2.5 && palier < 3 && regTemps > 3) { palier++; lent = 0; vif = 0; regTemps = 0; dimensionner(); }
+        // la finesse remonte après 12 s fluides, deux fois au plus (pas d'allers-retours)
+        vif = mesures.ema < 18.5 ? vif + dt : 0;
+        if (vif > 12 && palier > 0 && remontees < 2) { palier--; remontees++; vif = 0; regTemps = 0; dimensionner(); }
       }
     }
     function onResize() { dimensionner(); }
@@ -5340,8 +5367,8 @@ window.ARTIFICE_IMAGES = {
     const piece = (d) => { const p = MAG.PAR_ID[d.id] || MAG.PAR_ID.fontaine; const n = PZ.normaliser(Object.assign({}, p, d.calibre ? { calibre: d.calibre } : {})); return n; };
     function corpsVisible(p) {
       const c = p.corps, h0 = c.h || 0.3, l0 = c.l || 0.1;
-      const h = Math.max(0.8, Math.min(3.2, h0 * 6)), l = Math.min(3.4, l0 * h / h0);
-      return { h, l: Math.max(0.22, l) };
+      const h = Math.max(1.3, Math.min(4.8, h0 * 9)), l = Math.min(4.8, l0 * h / h0);
+      return { h, l: Math.max(0.34, l) };
     }
     function gabarit(d) {
       const p = piece(d), cv = corpsVisible(p), k = PZ.echelle(p.calibre);
@@ -9071,6 +9098,11 @@ window.ARTIFICE_IMAGES = {
     function maj(dt) {
       if (!actif || !lecture || !(dt > 0)) return;
       let t0 = tete, t1 = t0 + dt;
+      // la musique mène : sur un appareil lent la frise la rattrape en douceur, sans jamais relancer le son (à-coups)
+      if (mus.srcs.length && ac && ac.state === 'running') {
+        const h = mus.m0 + (ac.currentTime - mus.c0) - decalMusique();
+        if (h > 0 && Math.abs(h - t1) < 2) t1 = Math.max(t0, h);
+      }
       if (metro.on && P.tempo) clicsEntre(t0, t1);
       const finZ = zone && (boucleOn || zoneLue) ? zone.b : Infinity;
       if (t1 >= finZ) {
@@ -9081,8 +9113,8 @@ window.ARTIFICE_IMAGES = {
       tirerJusque(t0, t1);
       tete = t1;
       if (!zoneLue && !boucleOn && tete > dureeTotale() + 2) { pause(); if (opt.surLecture) opt.surLecture('fin'); return; }
-      // la musique va à l'heure de l'appareil, la frise à celle de la simulation : si elles s'écartent (appareil lent), on recale la musique
-      if (mus.srcs.length && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 0.3 && tete + decalMusique() > 0) musiqueJouer(tete);
+      // écart de plus de 2 s (page mise en sommeil) : là seulement, on relance la musique à l'heure de la frise
+      if (mus.srcs.length && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 2 && tete + decalMusique() > 0) musiqueJouer(tete);
       suivreTete(false); sale = true;
       if (opt.surTemps) opt.surTemps(tete);
     }

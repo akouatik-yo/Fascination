@@ -504,6 +504,11 @@
     function maj(dt) {
       if (!actif || !lecture || !(dt > 0)) return;
       let t0 = tete, t1 = t0 + dt;
+      // la musique mène : sur un appareil lent la frise la rattrape en douceur, sans jamais relancer le son (à-coups)
+      if (mus.srcs.length && ac && ac.state === 'running') {
+        const h = mus.m0 + (ac.currentTime - mus.c0) - decalMusique();
+        if (h > 0 && Math.abs(h - t1) < 2) t1 = Math.max(t0, h);
+      }
       if (metro.on && P.tempo) clicsEntre(t0, t1);
       const finZ = zone && (boucleOn || zoneLue) ? zone.b : Infinity;
       if (t1 >= finZ) {
@@ -514,8 +519,8 @@
       tirerJusque(t0, t1);
       tete = t1;
       if (!zoneLue && !boucleOn && tete > dureeTotale() + 2) { pause(); if (opt.surLecture) opt.surLecture('fin'); return; }
-      // la musique va à l'heure de l'appareil, la frise à celle de la simulation : si elles s'écartent (appareil lent), on recale la musique
-      if (mus.srcs.length && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 0.3 && tete + decalMusique() > 0) musiqueJouer(tete);
+      // écart de plus de 2 s (page mise en sommeil) : là seulement, on relance la musique à l'heure de la frise
+      if (mus.srcs.length && ac && Math.abs(mus.m0 + (ac.currentTime - mus.c0) - (tete + decalMusique())) > 2 && tete + decalMusique() > 0) musiqueJouer(tete);
       suivreTete(false); sale = true;
       if (opt.surTemps) opt.surTemps(tete);
     }

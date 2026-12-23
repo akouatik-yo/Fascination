@@ -530,10 +530,11 @@ void main(){
         // (une seule lecture là où une seule échelle se voit : le rendu sans carte graphique paie chaque lecture)
         vec3 ts = ms < .99 ? lin(textureLod(uSable, sa, lsa).rgb) : vec3(0.);
         if (ms > .01) ts = mix(ts, lin(textureLod(uSable, sb, lsb).rgb), ms);
-        vec3 n = normalize(vec3((n2.g - .5) * .4 * fr + (n1.g - .5) * .7 + (n0.g - .5) * 1.8 + cos(rw) * .04 * frR, 1.,
-                                (n2.b - .5) * .4 * fr + (n1.b - .5) * .7 + (n0.b - .5) * 1.8 + cos(rw) * .1 * frR + cos(P.z * 2.6 + n1.r * 7.) * .12 * fr));
+        vec3 n = normalize(vec3((n2.g - .5) * .4 * fr + (n1.g - .5) * .45 + (n0.g - .5) * 1.1 + cos(rw) * .04 * frR, 1.,
+                                (n2.b - .5) * .4 * fr + (n1.b - .5) * .45 + (n0.b - .5) * 1.1 + cos(rw) * .1 * frR + cos(P.z * 2.6 + n1.r * 7.) * .12 * fr));
         // puis les variations de grande échelle (sable plus ou moins tassé), un peu plus clair que la texture de jour
-        vec3 alb = ts * 1.18 * mix(1., .84, smoothstep(.3, .75, n1.a)) * (.92 + .14 * n2.r * fr + .03 * ride * frR);
+        // sable blond : la teinte tirée vers le miel, le grain et les coquillages de la texture gardés
+        vec3 alb = mix(ts, lu(ts) * vec3(1.75, 1.02, .42), .75) * 2.15 * mix(1., .84, smoothstep(.3, .75, n1.a)) * (.92 + .14 * n2.r * fr + .03 * ride * frR);
         float humide = smoothstep(bord - 9., bord - .6, z + (n1.r - .5) * 5.);
         float lg = max(1., pxm * 4.);                                      // au loin, un liseré d'au moins quelques pixels
         float trempe = smoothstep(rive - 1.2 * lg - .6, rive + vague - .2, z);    // ce que la vague vient de mouiller
@@ -610,7 +611,7 @@ void main(){
         // la forêt d'en face, éclairée par les feux ; une brume légère à son pied, sur l'eau
         vec3 ph = rf.rgb;
         vec3 arbre = ph + albedo(ph) * (texture(uLumT, vUv).rgb + E * .5);
-        arbre = mix(arbre, nuit(cielPlage(p.x, 0.)) * .8, exp(-max(Y, 0.) / 1.8) * .5);
+        arbre = mix(arbre, nuit(cielPlage(p.x, 0.)) * .8, exp(-max(Y, 0.) / 1.1) * .18);
         c = mix(c, arbre, rf.a);
       }
       col = c + E * .04 * (1. - rf.a);

@@ -19,10 +19,10 @@ Relevé fait sur tous les messages de livraison et les notes des modules. État 
 - ☑ Fourmilière : grand terrain plat vu de loin ; bords de chambres en dents de scie en gros plan ; galeries trop larges chez les coupeuses de feuilles ; quatre chiffres biologiques à sourcer.
 ## Lot 5 — Feu, Artifice, Laboratoire, Hérisson liquide, Lave
 - ☑ Feu : le Front s'éteint ou envahit l'écran, son pied est caché par la barre ; la Boule est lourde.
-- ☐ Artifice : taches douces au pied des arbres ; sable du bac gris et terne ; pièces au sol trop petites ; musique importée recalée par à-coups sur un appareil lent.
+- ☑ Artifice : taches douces au pied des arbres ; sable du bac gris et terne ; pièces au sol trop petites ; musique importée recalée par à-coups sur un appareil lent.
 - ☑ Laboratoire : mousse stylisée ; serpent de carbone grisâtre après 9 s ; passages vers Microcosmes et Cultures jamais essayés dans l'application assemblée.
-- ☐ Hérisson liquide : éclairage du matin trop chromé ; bord de la coupelle coupé en portrait étroit.
-- ☐ Lave : geste rapide environ 10 % plus doux qu'à l'origine.
+- ☑ Hérisson liquide : éclairage du matin trop chromé ; bord de la coupelle coupé en portrait étroit.
+- ☑ Lave : geste rapide environ 10 % plus doux qu'à l'origine.
 ## Lot 6 — Astéria, Résonance, Kaléidoscope, Fractales
 - ☐ Astéria : bref noir pendant le chargement des photos en volume ; étoiles carrées de Barnard 68 ; Soleil un peu doux au dernier zoom.
 - ☐ Résonance : Orbites fige l'écran environ 3 s ; vision « L'éclat » clairsemée ; régie plein écran et MilkDrop lents.

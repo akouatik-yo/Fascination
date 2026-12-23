@@ -706,12 +706,11 @@ void main() {
 
   const PROGRAMS = { cire: [VERTEX, CIRE], net: [VERTEX, NET], lampe: [VERTEX, LAMPE], vide: [VERTEX, VIDE], down: [VERTEX, DOWN], up: [VERTEX, UP], film: [VERTEX, FILM], dots: [DOTS_VERTEX, DOTS_FRAGMENT] };
   const BOX = [0.4, 1, 0.4];
-  const later = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 800 }) : setTimeout(fn, 60));
 
   /* ───────── le moteur WebGL2 (structure reprise de l'amont : gl.js) ───────── */
   function rendererFor(canvas, changed) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
-    let readiness = 'waiting', programs = null, compiling = null, parallel = null, idleDone = false, vao = null;
+    let readiness = 'waiting', programs = null, compiling = null, parallel = null, clot = null, depuis = 0, vao = null;
     let waxScene = null, waxFocused = null, comp = null, bloom = [], depth = null;
     let sizes = { cw: 1, ch: 1, ww: 1, wh: 1 };
     let volumes = [], dots = null, dotCount = 0, cell = 0.01, box = BOX.slice();
@@ -730,14 +729,15 @@ void main() {
         shaders.push(v, f); made.push(p); names.push(name);
       }
       compiling = { made, shaders, names };
-      idleDone = false;
-      if (!parallel) later(() => (idleDone = true));
+      // sans l'extension, une clôture posée derrière les programmes dit sans bloquer quand la carte y est passée
+      clot = parallel ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); depuis = performance.now(); gl.flush();
       readiness = 'waiting';
     }
     function finish() {
       if (!compiling) return readiness;
-      const done = parallel ? compiling.made.every((p) => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) : idleDone;
+      const done = parallel ? compiling.made.every((p) => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) : !clot || performance.now() - depuis > 15000 || gl.getSyncParameter(clot, gl.SYNC_STATUS) === gl.SIGNALED;
       if (!done) return 'waiting';
+      if (clot) { gl.deleteSync(clot); clot = null; }
       const result = {};
       for (const [i, p] of compiling.made.entries()) {
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {

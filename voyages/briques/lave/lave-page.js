@@ -142,7 +142,13 @@
       son.g.gain.setTargetAtTime(on && !document.hidden ? 0.17 : 0, son.c.currentTime, 0.65);
     } catch (e) { /* pas de son */ }
   }
-  $('iSon').onchange = (e) => basculerSon(e.target.checked);
+  // le bouton de la barre : le premier appui se voit (haut-parleur à ondes, teinte chaude)
+  function majSon(on) {
+    const b = $('bSon'); $('iSon').checked = on; b.setAttribute('aria-pressed', String(on)); b.style.color = on ? '#ffd9a0' : '';
+    b.querySelector('.ondes').style.display = on ? '' : 'none'; b.querySelector('.croix').style.display = on ? 'none' : '';
+  }
+  $('iSon').onchange = (e) => { majSon(e.target.checked); basculerSon(e.target.checked); };
+  $('bSon').onclick = () => { const on = !$('iSon').checked; majSon(on); basculerSon(on); };
   document.addEventListener('visibilitychange', () => { if (son) son.g.gain.setTargetAtTime(son.on && !document.hidden ? 0.17 : 0, son.c.currentTime, 0.3); });
 
   /* l'écran reste allumé pendant la contemplation (si le navigateur le permet) : demandé à l'affichage et au premier geste, repris au retour sur l'onglet */
@@ -157,7 +163,7 @@
     else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) photographier();
     else if (e.key === 'f' || e.key === 'F') plein();
     else if (e.key === 'c' || e.key === 'C') $('bCadre').click();
-    else if (e.key === 'm' || e.key === 'M') { $('iSon').checked = !$('iSon').checked; basculerSon($('iSon').checked); }
+    else if (e.key === 'm' || e.key === 'M') $('bSon').click();
     else if (e.key === 'Escape') $('panneau').hidden = true;
     else if (/^[1-4]$/.test(e.key)) regler({ scene: ['lampe', 'nappe', 'boule', 'psyche'][+e.key - 1] });
     else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && document.activeElement && document.activeElement.closest && document.activeElement.closest('#scenes')) {

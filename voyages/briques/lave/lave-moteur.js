@@ -361,11 +361,13 @@
       let vx = 0, vy = 0;
       if (doigt.px !== null && t > doigt.t) { const d = Math.max(1 / 120, t - doigt.t); vx = (c.x - doigt.px) / d; vy = (c.y - doigt.py) / d; }
       doigt.px = c.x; doigt.py = c.y; doigt.t = t;
-      const vmax = 0.6;
+      // un geste vif entraîne la cire 11 % plus fort (le filtre et le tracé réparti l'avaient adouci) ; un geste lent ne change pas
+      const vif = 1 + 0.11 * Math.max(0, Math.min(1, (Math.hypot(vx, vy) - 0.2) / 0.4));
+      const vmax = 0.6 * vif;
       const outil = outilDe() === 'observer' ? null : outilDe();
       if (!outil) return;
       if (onde && scene().mode === 3) { onde.x = c.x; onde.y = c.y; }
-      run.regler({ touch: { x: c.x, y: c.y, r: scene().r || 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8)), mode: outil, k: 5, tire: scene().tire || 0, chemin: chem && chem.length ? chem : undefined } });
+      run.regler({ touch: { x: c.x, y: c.y, r: scene().r || 0.07, vx: Math.max(-vmax, Math.min(vmax, vx * 0.8 * vif)), vy: Math.max(-vmax, Math.min(vmax, vy * 0.8 * vif)), mode: outil, k: 5, tire: scene().tire || 0, chemin: chem && chem.length ? chem : undefined } });
     }
     // [Voyages] lire dans une cuve sans verre : la cire sous le doigt, la plus proche du regard
     function lireCuve(x, y) {

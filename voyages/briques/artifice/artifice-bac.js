@@ -88,8 +88,8 @@
     const piece = (d) => { const p = MAG.PAR_ID[d.id] || MAG.PAR_ID.fontaine; const n = PZ.normaliser(Object.assign({}, p, d.calibre ? { calibre: d.calibre } : {})); return n; };
     function corpsVisible(p) {
       const c = p.corps, h0 = c.h || 0.3, l0 = c.l || 0.1;
-      const h = Math.max(0.8, Math.min(3.2, h0 * 6)), l = Math.min(3.4, l0 * h / h0);
-      return { h, l: Math.max(0.22, l) };
+      const h = Math.max(1.3, Math.min(4.8, h0 * 9)), l = Math.min(4.8, l0 * h / h0);
+      return { h, l: Math.max(0.34, l) };
     }
     function gabarit(d) {
       const p = piece(d), cv = corpsVisible(p), k = PZ.echelle(p.calibre);

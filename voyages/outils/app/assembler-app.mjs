@@ -2,7 +2,7 @@
    sans rien qui ne serve pas et sans doublon.
      node voyages/outils/app/assembler-app.mjs            assemble et rapporte les tailles avant/après
      node voyages/outils/app/assembler-app.mjs --exclus   liste en plus tout ce qui n'est pas retenu, par module
-     VOYAGES_JOURNAL=1 node …                             ajoute le journal d'essai (briques/journal) à la boutique et aux modules ;
+     VOYAGES_JOURNAL=1 node …                             ajoute le journal d'essai et les essais automatiques (briques/journal) à la boutique et aux modules ;
                                                           sans cette variable, rien n'est ajouté
      VOYAGES_ASSEMBLER_OUT=/dossier node …                assemble ailleurs que dans voyages/app/www (essais ; le dossier est vidé)
    Méthode (par accessibilité, pas par liste noire) : on part de boutique/index.html et, pour chaque module vivant du catalogue
@@ -196,7 +196,7 @@ for (const [h, fichiers] of parHash) {
 
 /* ---- journal d'essai (facultatif) : en tête de la boutique et de chaque module, avant tout autre script ---- */
 if (process.env.VOYAGES_JOURNAL === '1') {
-  for (const f of ['journal/journal.js', 'socle/exporter.js']) { const d = path.join(OUT, 'modules', f); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(BRIQ, f), d); }
+  for (const f of ['journal/journal.js', 'journal/essais.js', 'journal/essais-parcours.js', 'journal/essais-questions.js', 'socle/exporter.js']) { const d = path.join(OUT, 'modules', f); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(BRIQ, f), d); }
   let rev = ''; try { rev = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).toString().trim(); } catch (e) { /* sans git */ }
   const version = new Date().toISOString().slice(0, 16) + 'Z' + (rev ? ' ' + rev : '');
   const poser = (rel, src, module) => {

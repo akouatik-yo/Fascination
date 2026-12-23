@@ -11,6 +11,8 @@
      node voyages/outils/app/construire-apk.mjs --non-signe     (aucune clé : produit voyages-non-signe.apk)
      VOYAGES_KEYSTORE=/chemin/hors/du/depot/cle.p12 VOYAGES_KEYSTORE_PASS_FILE=/chemin/mot-de-passe.txt node voyages/outils/app/construire-apk.mjs
      VOYAGES_KEY_ALIAS (facultatif) : alias de la clé, « voyages » par défaut.
+   VOYAGES_JOURNAL=1 : version d'essai. Le pont des essais automatiques (android/essais/PontEssais.java) est compilé et les lignes « //ESSAIS »
+     de MainActivity.java sont activées. Sans cette variable, ni classe ni interface.
    Le dossier d'application voyages/app/www/ doit exister (node voyages/outils/app/assembler-app.mjs) ; s'il manque, il est assemblé.
    La clé de signature n'est jamais dans le dépôt : le script refuse de signer si elle manque ou si elle se trouve sous la racine du
    dépôt. Le mot de passe est lu dans un fichier (jamais dans la ligne de commande ni dans l'environnement). */
@@ -102,7 +104,11 @@ log('compilation Java et dx');
 const CLS = path.join(W, 'classes'); fs.mkdirSync(CLS);
 const STUB = path.join(W, 'stub'); fs.mkdirSync(STUB);
 run('javac', ['-nowarn', '--release', '8', '-d', STUB, '-cp', jar.android, ...listJava(path.join(AND, 'stubs'))]);
-run('javac', ['-nowarn', '--release', '8', '-cp', jar.android + ':' + STUB, '-d', CLS, ...listJava(path.join(AND, 'src'))]);
+const ESSAIS = process.env.VOYAGES_JOURNAL === '1', SRC = path.join(W, 'src'), aJournal = fs.existsSync(path.join(WWW, 'modules', 'journal', 'essais.js'));
+if (ESSAIS !== aJournal) console.warn(ESSAIS ? '  ! VOYAGES_JOURNAL=1, mais le dossier web a été assemblé sans le journal' : '  ! le dossier web contient le journal, mais VOYAGES_JOURNAL n’est pas à 1 : les essais tourneront sans le pont natif');
+fs.cpSync(path.join(AND, 'src'), SRC, { recursive: true });
+if (ESSAIS) { fs.cpSync(path.join(AND, 'essais'), SRC, { recursive: true }); for (const f of listJava(SRC)) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\/\/ESSAIS /g, '')); log('pont des essais automatiques inclus'); }
+run('javac', ['-nowarn', '--release', '8', '-cp', jar.android + ':' + STUB, '-d', CLS, ...listJava(SRC)]);
 const DEX = path.join(W, 'dex'); fs.mkdirSync(DEX);
 run('java', ['-cp', jar.dx, 'com.android.dx.command.Main', '--dex', '--min-sdk-version=' + MIN_SDK, '--output=' + path.join(DEX, 'classes.dex'), CLS]);
 run('zip', ['-q', '-j', UNSIGNED, path.join(DEX, 'classes.dex')]);

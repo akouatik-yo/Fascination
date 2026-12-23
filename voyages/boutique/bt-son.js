@@ -11,7 +11,7 @@
     if (S.ctx) return S.ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    try { S.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { return null; }
+    try { S.ctx = new AC({ latencyHint: 0.1 }); } catch (e) { return null; }
     const c = S.ctx;
     S.maitre = c.createGain(); S.maitre.gain.value = S.actif ? 0.9 : 0;
     if (window.SORTIE_AUDIO) {

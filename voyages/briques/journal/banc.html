@@ -49,7 +49,7 @@ function image(t) {
 requestAnimationFrame(image);
 for (const id of ['figer', 'redessiner', 'partiel', 'total', 'rien']) document.getElementById(id).onclick = (e) => { panne = id === 'rien' ? '' : id; e.target.setAttribute('data-fois', (+e.target.getAttribute('data-fois') || 0) + 1); };
 document.getElementById('erreur').onclick = () => { console.error('essai : erreur provoquée'); setTimeout(() => { throw new Error('essai : exception provoquée'); }, 0); Promise.reject(new Error('essai : promesse rejetée')); };
-document.getElementById('contexte').onclick = () => { perte = perte || gl.getExtension('WEBGL_lose_context'); if (perte) perte.loseContext(); };
+document.getElementById('contexte').onclick = () => { perte = perte || gl.getExtension('WEBGL_lose_context'); if (perte) Object.getPrototypeOf(perte).loseContext.call(perte); }; // par le prototype : le journal y voit une vraie panne, pas une fermeture voulue
 document.getElementById('geler').onclick = () => { setTimeout(() => { const f = performance.now() + 40000; while (performance.now() < f) { /* gel provoqué */ } }, 50); };
 </script>
 </body>

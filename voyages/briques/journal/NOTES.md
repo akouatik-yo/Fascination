@@ -1,6 +1,8 @@
 # Journal d’essai (brique `journal`)
 
-Relevé de ce qui se passe quand on essaie l’application, pour le lire ensuite sans l’appareil. Un seul fichier : `journal.js`.
+Relevé de ce qui se passe quand on essaie l’application, pour le lire ensuite sans l’appareil : `journal.js`.
+Et les essais automatiques, qui jouent l’application à la place de la personne : `essais.js` (robot et pilote), `essais-parcours.js` et
+`essais-questions.js` (données).
 
 ## Mise en place
 `VOYAGES_JOURNAL=1 node voyages/outils/app/assembler-app.mjs`, puis construire l’APK comme d’habitude. Le script est posé en tête de la boutique
@@ -8,7 +10,8 @@ et de chaque module (`data-module`, `data-version`). Sans la variable, l’assem
 `VOYAGES_ASSEMBLER_OUT=/dossier` assemble ailleurs (essais).
 
 ## Ce qu’on voit
-Pastille orange (déplaçable, elle s’écarte des boutons) : Signaler un problème, Exporter le journal, Vider, Arrêter / Reprendre.
+Pastille orange (déplaçable, elle s’écarte des boutons) : Signaler un problème, Essais automatiques, Exporter depuis le dernier export (par défaut) ou tout,
+Vider, Arrêter / Reprendre. Personne n’a à vider : l’heure du dernier export est gardée, et l’export sépare les séances (un lancement, ou 30 min sans rien).
 L’export est un HTML autonome : signalements, tableau par module, pires moments, détail par visite, captures, JSON (`#donnees`).
 
 ## Choix techniques
@@ -30,6 +33,27 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
   utilisés. Lue dans la page toutes les 0,7 s environ, sans rien demander aux modules : le nom d'une scène est celui du plus grand titre visible.
   L'export donne le temps par module, par expérience, puis le parcours pas à pas.
 
+- **Mesures par étape** : `etape.m`, comptes complets (images/s médiane et 5e centile, pire image, à-coups, gels, attentes de compilation, de textures
+  et de relecture, tâches longues et scripts en cause, qualité et définition au début et à la fin, son). Ce qui suit un toucher appartient à l’étape qu’il
+  ouvre : le gel d’un onglet est compté dans la scène d’arrivée. Un gel sans attente ni tâche longue vient du processeur graphique ou d’Android.
+- **Contexte rendu par le module** (`loseContext()` appelé par la page) : compté (`contextesRendus`), jamais annoncé comme une panne.
+- **Son** : contextes audio suivis à leur création, écoute branchée à côté de la sortie. `manque` : son qui n’a pas été joué (horloge audio en retard) ;
+  `ruptures` : `playbackStats`, si le navigateur les donne ; `arrets` : contexte arrêté sans que la page l’ait demandé. Un module peut exposer
+  `window.VOYAGES_SON_MESURES` (objet ou fonction, moins de 1 500 caractères en JSON) : il est joint tel quel.
+
+## Essais automatiques
+- Le **robot** vit dans la boutique, le **pilote** dans la page affichée ; ils se parlent par messages (`postMessage`). Le journal charge ces fichiers seulement
+  quand on ouvre la liste, ou pour reprendre une série.
+- **Position** : base `voyages-essais`, écrite avant chaque étape. Page rechargée, moteur de rendu tué, application fermée : l’étape est notée « plantage »,
+  la suivante démarre. Page muette 40 s : « bloquée », puis page neuve. Deux arrêts dans un module : le reste du module est sauté.
+- **Dix minutes au plus** : rien de neuf après 9 min 15, coupure avant 10 min ; les étapes `bonus` cèdent la place. Les pauses ne comptent pas.
+- **Réglages de la personne** : `localStorage` est copié au départ et rendu à la fin ; chaque module démarre sans mémoire de qualité.
+- **Jamais** : boutons supprimer, exporter, enregistrer, photographier, importer, micro (`INTERDIT`) ; `getUserMedia` est refusé pendant l’essai.
+- **Qualité imposée** : par la brique `qualite` quand le module l’emploie, sinon par la densité de pixels annoncée ; la définition obtenue est relevée.
+- **Pont Android** : `outils/app/android/essais/PontEssais.java`, compilé seulement avec `VOYAGES_JOURNAL=1` (lignes `//ESSAIS` de `MainActivity.java`).
+  Sans lui : touchers de synthèse, captures recomposées, pas d’état de l’appareil ni de veille d’une page morte.
+- Ajouter une scène : une ligne dans `essais-parcours.js`, puis `verif-essais.mjs blanc <n>`. Ajouter une question : la même `cle` dans `essais-questions.js`.
+
 ## Coût (rendu logiciel, avec et sans en alternance)
 Durée moyenne d’image : écart dans le bruit sur chaos, lave, nimbus, herbier. Temps de script : + 0,4 à + 1,8 ms par image, presque tout dans la
 recopie du canevas (elle attend la fin du rendu). Sur les îles (1 image/s en logiciel), la recopie dure le temps d’une image entière et la moyenne
@@ -37,7 +61,8 @@ monte d’environ 13 %. L’intervalle s’allonge quand la recopie ou les image
 
 ## Vérifier
 `node verif-journal.mjs pannes | sains [modules] | cout [modules]` ; pannes à la main : `banc.html`.
+`VOYAGES_WWW=/dossier node verif-essais.mjs blanc 1 2 … | jouer <n> [allure] | pannes`, sur une application assemblée avec le journal.
 
 ## Non vérifié
-Rien sur un appareil réel : IndexedDB et travailleur dans la WebView, images de la boutique lisibles (elles ne le sont pas dans un navigateur sans
+Le pont des essais sur un appareil réel (touchers, PixelCopy, arrêt d’une page figée) ; images de la boutique lisibles (elles ne le sont pas dans un navigateur sans
 accès aux fichiers : captures sans décor), mise en pause d’Android, export d’un gros fichier par le pont (38 Mo au pire).

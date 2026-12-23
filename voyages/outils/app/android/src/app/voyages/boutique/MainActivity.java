@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest enAttente;
     private PontExport pont;
+    //ESSAIS private PontEssais essais;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -64,6 +65,8 @@ public class MainActivity extends Activity {
         // les pages exportent par SOCLE.exporter → VoyagesAndroid.enregistrer / partager (voyages/briques/socle/exporter.js)
         pont = new PontExport(this);
         web.addJavascriptInterface(pont, "VoyagesAndroid");
+        // les lignes « ESSAIS » ne comptent que dans une version d'essai (VOYAGES_JOURNAL=1, voir construire-apk.mjs)
+        //ESSAIS if (essais != null) essais.arreter(); essais = new PontEssais(this, web); web.addJavascriptInterface(essais, "VoyagesEssais");
         // filet de secours : un <a download> qui échappe au pont (data: décodé ici ; blob: relu par la page puis envoyé au pont)
         web.setDownloadListener(new DownloadListener() {
             public void onDownloadStart(String url, String ua, String cd, String mime, long len) { telechargement(url, cd, mime); }
@@ -86,6 +89,7 @@ public class MainActivity extends Activity {
             }
             // le moteur de rendu a été tué (mémoire) : on repart proprement au lieu de fermer l'application
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                //ESSAIS PontEssais.noter(d.didCrash() ? "moteur de rendu planté" : "moteur de rendu fermé par Android, sans doute faute de mémoire");
                 runOnUiThread(new Runnable() { public void run() { recreer(); } });
                 return true;
             }
@@ -210,6 +214,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        //ESSAIS if (essais != null) { essais.arreter(); essais = null; }
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }

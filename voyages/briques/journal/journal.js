@@ -68,7 +68,7 @@
       for (const m of meta) if (m.genre === 'anomalie') (parModule[m.module] = parModule[m.module] || []).push(m);
       for (const l of Object.values(parModule)) for (const m of l.slice(0, Math.max(0, l.length - MAX_PAR_MODULE))) virer.add(m.id);
       let total = meta.reduce((s, m) => s + (virer.has(m.id) ? 0 : m.n), 0);
-      for (const g of [['anomalie'], ['debut', 'fin']]) for (const m of meta) { if (total <= MAX_OCTETS) break; if (!virer.has(m.id) && g.includes(m.genre)) { virer.add(m.id); total -= m.n; } }
+      for (const g of [['etape'], ['anomalie'], ['debut', 'fin']]) for (const m of meta) { if (total <= MAX_OCTETS) break; if (!virer.has(m.id) && g.includes(m.genre)) { virer.add(m.id); total -= m.n; } }
       const evs = await new Promise((ok) => { const r = b.transaction('ev').objectStore('ev').getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
       const trop = Math.max(0, evs.length - MAX_EV);
       const vieux = trop ? (await tout(b, 'ev')).filter((e) => e.type !== 'signalement').sort((x, y) => x.at - y.at).slice(0, trop) : [];
@@ -153,10 +153,16 @@
     nettoyages.push(() => { if (travailleur) travailleur.terminate(); });
 
     /* ---------- la visite ---------- */
+    /* la séance : une utilisation de l'application, du lancement à la fermeture (partagée entre la boutique et ses modules) ;
+       une demi-heure sans rien en ouvre une autre */
+    function seance() {
+      const c = 'voyages-journal:seance', t = Date.now();
+      try { let s = JSON.parse(sessionStorage.getItem(c) || 'null'); if (!s || t - s.vu > 1800000) s = { id: t.toString(36) }; s.vu = t; sessionStorage.setItem(c, JSON.stringify(s)); return s.id; } catch (e) { return ''; }
+    }
     let vid, t0, visite, nEv = 0, nImg = 0, compte = {}, etape = null, sticky = { titre: '', cle: '' };
     function nouvelleVisite() {
       vid = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); t0 = perf(); nEv = 0; nImg = 0; compte = {};
-      visite = { vid, module: MODULE, version: VERSION, debut: Date.now(), fin: Date.now(), contexte: {}, mesures: {}, erreurs: {}, webgl: {}, qualite: [], memoire: [], parcours: [] }; etape = null; sticky = { titre: '', cle: '' };
+      visite = { vid, module: MODULE, version: VERSION, seance: seance(), debut: Date.now(), fin: Date.now(), contexte: {}, mesures: {}, erreurs: {}, webgl: {}, qualite: [], memoire: [], parcours: [] }; etape = null; sticky = { titre: '', cle: '' };
     }
     nouvelleVisite();
     const maintenant = () => Math.round(perf() - t0);
@@ -204,43 +210,147 @@
       return o;
     }
     const nomEtape = (o) => [o.lieu, o.onglet, o.banc, o.scene, o.ancre && !o.scene ? o.ancre : '', o.spectacle ? 'spectacle ' + o.spectacle : '', o.fiche ? 'fiche : ' + o.fiche : ''].filter((x, i, l) => x && l.indexOf(x) === i).join(' › ') || 'ouverture';
-    function finEtape() { if (etape) { etape.d = +((maintenant() - etape.ms) / 1000).toFixed(1); etape = null; } }
+    function majEtape() { if (!etape) return; etape.d = +((maintenant() - etape.ms) / 1000).toFixed(1); etape.m = mesures.resume([seg, tampon]); }
+    function finEtape() { if (etape) { majEtape(); etape = null; } seg = mesures.neuve(); tampon = null; }
     function naviguer() {
       const t = perf(); if (t < navA) return; const a = perf();
       const nom = nomEtape(ouEstOn());
       navCout = perf() - a; navA = t + Math.max(700, navCout * 150);
+      /* ce qui s'est passé depuis le toucher (compilation, gel) appartient à l'étape qu'il a ouverte, pas à la précédente */
+      const recent = tampon && t - tampon.t0 < 4000 + tampon.pire;
       if (!etape || etape.nom !== nom) {
-        finEtape(); if (visite.parcours.length >= 600) return;
-        etape = { ms: maintenant(), at: Date.now(), nom, d: 0, touchers: 0, actions: [] };
-        if (dernierToucher && t - dernierToucher.t < 4000) etape.par = dernierToucher.quoi;
+        const depuis = recent ? tampon : null; if (depuis) tampon = null;
+        finEtape(); if (depuis) seg = depuis;
+        if (visite.parcours.length >= 600) return;
+        const recul = depuis ? Math.round(t - depuis.t0) : 0;
+        etape = { ms: maintenant() - recul, at: Date.now() - recul, nom, d: 0, touchers: 0, actions: [] };
+        if (depuis && dernierToucher) etape.par = dernierToucher.quoi;
         visite.parcours.push(etape);
-      } else etape.d = +((maintenant() - etape.ms) / 1000).toFixed(1);
+      } else if (tampon && !recent) { mesures.fondre(seg, tampon); tampon = null; }
+      majEtape();
+      if (!etape.img && !essaiEnCours && etape.d > 2.5 && nEtapes < 80 && utile && !aFaire.length) { // une capture par étape, une fois l'image posée
+        etape.img = vid + '-e' + (++nEtapes); ouvrirFenetre(); aFaire.push({ genre: 'etape', motif: nom, id: etape.img, n: cadres });
+      }
     }
-    function agir(quoi, bouton) { if (!etape) return; etape.touchers++; if (bouton && etape.actions.length < 60) etape.actions.push([Math.round((maintenant() - etape.ms) / 1000), quoi.replace(/^bouton /, '')]); }
+    function agir(quoi, bouton) { if (tampon) mesures.fondre(seg, tampon); tampon = mesures.neuve(); if (!etape) return; etape.touchers++; if (bouton && etape.actions.length < 60) etape.actions.push([Math.round((maintenant() - etape.ms) / 1000), quoi.replace(/^bouton /, '')]); }
     function noter(type, d, extra) {
       if (mort || arrete) return null;
       if (type !== 'signalement') { compte[type] = (compte[type] || 0) + 1; if (compte[type] > (type === 'toucher' ? 500 : 80)) return null; }
       const o = Object.assign({ id: vid + '-' + String(++nEv).padStart(5, '0'), vid, module: MODULE, at: Date.now(), ms: maintenant(), type, d: d || {} }, extra || {});
       envoyer({ t: 'mettre', magasin: 'ev', o });
+      if (essaiEnCours && !/^(toucher|saccade|gel|signalement|avertissement|redimension|rotation|sans-effet-possible|appuis-repetes)$/.test(type) && constats.length < 60) constats.push({ type, at: o.at, texte: court((o.d.genre ? o.d.genre + ' : ' : '') + (o.d.texte || (o.d.duree ? o.d.duree + ' ms' : '') || o.d.sur || ''), 160) });
       return o;
     }
 
+    const qualites = [], optionsQ = new WeakMap(), avantQ = new WeakMap(); let forceQ = null; // les juges de la brique `qualite` vus dans la page
+
+    /* ---------- mesures par étape ----------
+       Une « mesure » reçoit chaque image, chaque tâche longue et chaque attente du WebGL pendant qu'elle est ouverte. L'étape en cours en a une ;
+       les essais automatiques en ouvrent d'autres (« sondes ») pour l'arrivée, le repos et chaque geste. Comptes complets, sans plafond. */
+    const mesures = (() => {
+      const CASES = 400, rang = (d) => (d < 100 ? Math.round(d * 2) : Math.min(CASES - 1, 200 + Math.round((d - 100) / 10))), valeur = (i) => (i <= 200 ? i / 2 : 100 + (i - 200) * 10);
+      const sorte = () => ({ n: 0, ms: 0, max: 0 });
+      const neuve = () => ({ t0: perf(), n: 0, somme: 0, pire: 0, h: new Uint32Array(CASES), acoups50: 0, acoups: 0, gels: 0, attentes: { compil: sorte(), textures: sorte(), lecture: sorte() }, taches: sorte(), scripts: {}, contextes: 0, son: null, q: [etatQualite(), ''], def: [definition(), ''] });
+      function image(m, d) { m.n++; m.somme += d; m.h[rang(d)]++; if (d > m.pire) m.pire = d; if (d > 50) m.acoups50++; if (d > 100) m.acoups++; if (d > 1000) m.gels++; }
+      const ajouterSon = (a, b) => { for (const k in b) if (/^(voix|crete|charge|latence|contextes)$/.test(k)) a[k] = Math.max(a[k] || 0, b[k] || 0); else if (typeof b[k] === 'number') a[k] = (a[k] || 0) + b[k]; else a[k] = b[k]; };
+      const plus = (a, b) => { a.n += b.n; a.ms += b.ms; a.max = Math.max(a.max, b.max); };
+      function fondre(a, b) {
+        a.n += b.n; a.somme += b.somme; a.pire = Math.max(a.pire, b.pire); for (let i = 0; i < CASES; i++) a.h[i] += b.h[i];
+        a.acoups50 += b.acoups50; a.acoups += b.acoups; a.gels += b.gels; a.contextes += b.contextes; plus(a.taches, b.taches); for (const k in a.attentes) plus(a.attentes[k], b.attentes[k]);
+        if (b.son) { if (!a.son) a.son = Object.assign({}, b.son); else ajouterSon(a.son, b.son); }
+        for (const k in b.scripts) a.scripts[k] = (a.scripts[k] || 0) + b.scripts[k];
+      }
+      const ips = (ms) => (ms > 0 ? +(1000 / ms).toFixed(ms > 100 ? 1 : 0) : null), rond = (o) => (o.n ? { n: o.n, ms: Math.round(o.ms), max: Math.round(o.max) } : undefined);
+      /* ips : images par seconde médianes ; ips5 : 5e centile (la vitesse des 5 % d'images les plus lentes) ; part60, part30 : images rendues à temps pour 60 et 30 i/s */
+      function resume(l) {
+        l = l.filter(Boolean); if (!l.length) return null; const m = neuve(); m.q = [l[0].q[0], etatQualite()]; m.def = [l[0].def[0], definition()]; for (const x of l) fondre(m, x);
+        const c = (q) => { let s = 0; for (let i = 0; i < CASES; i++) { s += m.h[i]; if (s >= m.n * q) return valeur(i); } return 0; }, part = (d) => { let s = 0; for (let i = 0; i <= rang(d); i++) s += m.h[i]; return Math.round(100 * s / m.n); };
+        const o = { images: m.n, s: +(m.somme / 1000).toFixed(1) };
+        if (m.n) Object.assign(o, { ips: ips(c(0.5)), ips5: ips(c(0.95)), moyenne: +(1000 * m.n / m.somme).toFixed(1), mediane: c(0.5), p95: c(0.95), pire: Math.round(m.pire), acoups50: m.acoups50, acoups: m.acoups, gels: m.gels, part60: part(19.5), part30: part(37) });
+        for (const k in m.attentes) if (m.attentes[k].n) o[k] = rond(m.attentes[k]);
+        if (m.taches.n) o.taches = rond(m.taches);
+        const s = Object.entries(m.scripts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => [k, Math.round(v)]); if (s.length) o.scripts = s;
+        if (m.contextes) o.contextesRendus = m.contextes; if (m.son) o.son = son.resume(m.son);
+        if (m.q[0] || m.q[1]) o.qualite = m.q; if (m.def[0] || m.def[1]) o.definition = m.def;
+        return o;
+      }
+      return { neuve, image, fondre, resume, ajouterSon };
+    })();
+    let seg = null, tampon = null, essaiEnCours = false, nEtapes = 0, sansCompter = false;
+    const sondes = new Set(), constats = []; let depart = null;
+    const pourChaque = (f) => { if (!actif()) return; const m = tampon || seg; if (m) f(m); for (const x of sondes) f(x); };
+    /* qualité choisie par le module (brique `qualite`) et définition réelle du plus grand canevas */
+    function etatQualite() { const l = []; for (const q of qualites) try { const s = q.stats(); l.push(s.niveau + ' ×' + (+q.echelle).toFixed(2) + (s.mode === 'auto' ? ' auto' : '')); } catch (e) { /* */ } return [...new Set(l)].join(', '); }
+    function definition() {
+      let c = null, a = 0; for (const e of document.querySelectorAll('canvas')) { const r = e.getBoundingClientRect(), s = Math.min(r.width, innerWidth) * Math.min(r.height, innerHeight); if (s > a && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) { a = s; c = e; } }
+      if (!c) return ''; const r = c.getBoundingClientRect(); return c.width + '×' + c.height + ' (×' + (c.width / Math.max(1, r.width)).toFixed(2) + ')';
+    }
+
+    /* ---------- le son : contexte, voix, crête, retard ----------
+       On observe sans rien changer : le contexte audio est suivi à sa création, une écoute (analyseur) est branchée à côté de la sortie.
+       « manque » : le temps de son qui n'a pas été joué (l'horloge audio prend du retard sur celle de la page) ; « ruptures » : trous
+       comptés par le navigateur (playbackStats), quand il les donne. Un module peut exposer window.VOYAGES_SON_MESURES (objet ou fonction). */
+    const son = (() => {
+      const l = []; const db = (v) => (v > 0 ? Math.round(200 * Math.log10(v)) / 10 : -120);
+      function suivre2(ctx) {
+        if (l.length > 12) l.shift(); const c = { ctx, voix: 0, noeuds: 0, crete: 0, t: 0, h: 0, voulu: false, an: null, tampon: null, ss: null, charge: 0, bas: 0 }; l.push(c); c.voulu = ctx.state !== 'running';
+        ctx.addEventListener('statechange', garde(() => { if (ctx.state === 'running') { c.voulu = false; c.t = 0; } else if (ctx.state !== 'closed' && !c.voulu && actif() && !document.hidden) { pourChaque((m) => { m.son = m.son || {}; m.son.arrets = (m.son.arrets || 0) + 1; }); noter('son-coupe', { texte: 'contexte audio passé à « ' + ctx.state + ' » tout seul', voix: c.voix }); } }));
+        try { const R = ctx.renderCapacity; if (R && R.start) { R.addEventListener('update', (e) => { c.charge = Math.max(c.charge, e.peakLoad || 0); }); R.start({ updateInterval: 1 }); } } catch (e) { /* pas offert ici */ }
+        return c;
+      }
+      const de = (ctx) => l.find((c) => c.ctx === ctx);
+      for (const nom of ['AudioContext', 'webkitAudioContext']) { const A = window[nom]; if (!A || A.__vj) continue; window[nom] = new Proxy(A, { construct(cible, args, nt) { const c = Reflect.construct(cible, args, nt === window[nom] ? cible : nt); try { suivre2(c); } catch (e) { erreurInterne(e); } return c; }, get: (o, k) => (k === '__vj' ? true : Reflect.get(o, k)) }); }
+      if (window.AudioContext && window.AudioNode) {
+        const p = AudioContext.prototype, brancher = AudioNode.prototype.connect;
+        for (const n of ['suspend', 'close']) { const f = p[n]; if (f) p[n] = function () { const c = de(this); if (c) c.voulu = true; return f.apply(this, arguments); }; }
+        AudioNode.prototype.connect = function (dest) {
+          const r = brancher.apply(this, arguments);
+          if (!mort && dest instanceof AudioDestinationNode) try { const c = de(this.context); if (c) { if (!c.an) { c.an = c.ctx.createAnalyser(); c.an.fftSize = 8192; c.tampon = new Float32Array(8192); } brancher.call(this, c.an); } } catch (e) { erreurInterne(e); }
+          return r;
+        };
+        for (const C of [window.AudioScheduledSourceNode, window.AudioBufferSourceNode]) { if (!C || !Object.prototype.hasOwnProperty.call(C.prototype, 'start')) continue; const f = C.prototype.start; C.prototype.start = function () { const r = f.apply(this, arguments); try { const c = de(this.context); if (c) { c.voix++; this.addEventListener('ended', () => { c.voix--; }, { once: true }); } } catch (e) { erreurInterne(e); } return r; }; }
+      }
+      const lireStats = (c) => { try { const p = c.ctx.playbackStats || c.ctx.playoutStats; if (!p) return null; const o = p.toJSON ? p.toJSON() : p, ev = o.underrunEvents != null ? o.underrunEvents : o.fallbackFramesEvents, du = o.underrunDuration != null ? o.underrunDuration : o.fallbackFramesDuration; return { ev: ev || 0, ms: (du || 0) * (o.underrunDuration != null ? 1000 : 1) }; } catch (e) { return null; } };
+      function relever2() {
+        if (!actif() || document.hidden) { for (const c of l) c.t = 0; return; }
+        for (let i = l.length - 1; i >= 0; i--) if (l[i].ctx.state === 'closed') l.splice(i, 1);
+        const q = { n: 1, contextes: l.length, voix: 0, crete: 0, manque: 0, ruptures: 0, rupturesMs: 0, ecrete: 0, silence: 0, charge: 0, latence: 0 }; if (!l.length) return;
+        const etats = [];
+        for (const c of l) {
+          etats.push(c.ctx.state); if (c.ctx.state !== 'running') { c.t = 0; continue; }
+          const t = perf(), h = c.ctx.currentTime * 1000; if (c.t) { const d = (t - c.t) - (h - c.h); if (d > 40) q.manque += d; } c.t = t; c.h = h; // les petits écarts sont le pas du tampon
+          const s = lireStats(c); if (s) { if (c.ss) { q.ruptures += Math.max(0, s.ev - c.ss.ev); q.rupturesMs += Math.max(0, s.ms - c.ss.ms); } c.ss = s; }
+          let v = 0; if (c.an) { c.an.getFloatTimeDomainData(c.tampon); for (let i = 0; i < 8192; i++) { const a = Math.abs(c.tampon[i]); if (a > v) v = a; } }
+          q.voix += Math.max(0, c.voix); q.crete = Math.max(q.crete, v); if (v >= 1) q.ecrete++; q.charge = Math.max(q.charge, c.charge); c.charge = 0; q.latence = Math.max(q.latence, 1000 * ((c.ctx.outputLatency || 0) + (c.ctx.baseLatency || 0)));
+          if (v < 0.001) q.silence++; c.dernier = v;
+        }
+        q.etat = etats.join(', '); pourChaque((m) => { m.son = m.son || {}; mesures.ajouterSon(m.son, q); });
+      }
+      let minuteur = 0, dernierMs = 0; minuteur = setInterval(garde(() => { if (l.length) { const t = perf(); if (t - dernierMs >= 240) { dernierMs = t; relever2(); } } }), 250); nettoyages.push(() => clearInterval(minuteur));
+      return {
+        resume(o) { const r = { etat: o.etat, contextes: o.contextes, voix: o.voix, crete: db(o.crete || 0), silence: o.n ? Math.round(100 * (o.silence || 0) / o.n) : 0, manque: Math.round(o.manque || 0), latence: Math.round(o.latence || 0) }; if (o.ruptures || l.some((c) => c.ss)) { r.ruptures = o.ruptures || 0; r.rupturesMs = Math.round(o.rupturesMs || 0); } if (o.ecrete) r.ecrete = o.ecrete; if (o.arrets) r.arrets = o.arrets; if (o.charge) r.charge = Math.round(o.charge * 100); const v = this.moteur(); if (v) r.module = v; return r; },
+        /* ce que le moteur commun publie sur lui-même (compteurs depuis l'ouverture de la page) ; son journal est réduit à ses six dernières lignes */
+        moteur() { try { let v = window.VOYAGES_SON_MESURES; if (typeof v === 'function') v = v(); if (!v || typeof v !== 'object') return null; const o = {}; for (const k of Object.keys(v).slice(0, 40)) o[k] = Array.isArray(v[k]) ? v[k].slice(-6) : v[k]; const j = JSON.stringify(o); return j.length < 3000 ? JSON.parse(j) : null; } catch (e) { return null; } },
+        entendu: () => l.some((c) => c.ctx.state === 'running' && c.dernier > 0.001), etats: () => l.map((c) => c.ctx.state),
+      };
+    })();
+
     /* ---------- WebGL : savoir quand un canevas est dessiné, et le lire dans la même tâche (sinon il est noir) ---------- */
     /* une « fenêtre » de deux images : chaque canevas WebGL y est relu une seule fois (la relecture a un coût) */
-    let fenetre = 1, fenetreFin = 2, echantillonA = 0;
+    let fenetre = 1, fenetreFin = 2, echantillonA = 0, larg = 480;
     const gls = new Map(); // canevas → { calque, image, dessins, ctx }
-    const enFile = new Set(), programmes = [];
+    const enFile = new Set(), programmes = [], volontaires = new WeakSet();
     let dessinsTotal = 0, cadres = 0, coutRelecture = 0, coutMax = 0, nRelectures = 0;
     const ouvrirFenetre = () => { if (cadres > fenetreFin) fenetre++; fenetreFin = cadres + 2; };
-    const LARG = 480;
-    const echelle = () => Math.min(1, LARG / Math.max(1, innerWidth));
+    const LARG = 480; // les essais automatiques montent `larg` le temps d'une grande capture
+    const echelle = () => Math.min(1, larg / Math.max(1, innerWidth));
     function suivre(gl) {
       const c = gl.canvas; if (!c || !c.addEventListener) return null;
       let e = gls.get(c);
       if (!e) {
         e = { calque: null, image: 0, fenetre: 0, cadre: -1, gl }; gls.set(c, e);
         if (gls.size > 24) for (const k of gls.keys()) { if (!k.isConnected) { gls.delete(k); break; } }
-        c.addEventListener('webglcontextlost', garde(() => { if (e.calque) { const g = e.calque.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, e.calque.width, e.calque.height); } if (actif()) joindre(noter('contexte-perdu', situation()), 'contexte'); }));
+        c.addEventListener('webglcontextlost', garde(() => { if (e.calque) { const g = e.calque.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, e.calque.width, e.calque.height); } if (volontaires.has(e.gl)) { pourChaque((m) => { m.contextes++; }); return; } if (actif()) joindre(noter('contexte-perdu', situation()), 'contexte'); }));
         c.addEventListener('webglcontextrestored', garde(() => { if (actif()) noter('contexte-rendu', {}); e.calque = null; }));
       }
       return e;
@@ -275,6 +385,13 @@
         };
         p[nom] = g; nettoyages.push(() => { if (p[nom] === g) p[nom] = f; });
       }
+      /* un module qui rend lui-même son contexte (fermeture d'une scène) : ce n'est pas une panne */
+      const extension = p.getExtension;
+      p.getExtension = function (nom) {
+        const x = extension.apply(this, arguments);
+        if (x && !mort) try { if (/lose_context/i.test(nom) && !Object.prototype.hasOwnProperty.call(x, 'loseContext')) { const gl = this, perdre = x.loseContext; x.loseContext = function () { volontaires.add(gl); return perdre.call(x); }; } else if (/parallel_shader/i.test(nom)) visite.mesures.compilParalleleDemandee = true; } catch (e) { erreurInterne(e); }
+        return x;
+      };
       const lier = p.bindFramebuffer;
       p.bindFramebuffer = function (cible, tampon) { if (cible !== 36008) this.__vjF = tampon || null; return lier.apply(this, arguments); }; // 36008 : READ_FRAMEBUFFER
       const link = p.linkProgram;
@@ -283,6 +400,16 @@
         const f = p[nom];
         p[nom] = function (o, quoi) { const r = f.apply(this, arguments); if (quoi === statut && r === false && !mort) try { if (!this.isContextLost()) erreurGL(nom === 'getShaderParameter' ? 'compilation' : 'liaison', this[journal](o)); } catch (e) { erreurInterne(e); } return r; };
       }
+      /* le temps passé à ATTENDRE : compilation et liaison (jusqu'à la première question posée au programme), envoi des textures, relectures.
+         Mesuré sur le fil principal : c'est ce qui gèle l'image. */
+      const chrono = (sorte, noms) => { for (const nom of noms) {
+        const f = p[nom]; if (typeof f !== 'function') continue;
+        const g = function () { if (mort || sansCompter) return f.apply(this, arguments); const a = perf(), r = f.apply(this, arguments), d = perf() - a; if (d > 0.3) try { pourChaque((m) => { const k = m.attentes[sorte]; k.n++; k.ms += d; if (d > k.max) k.max = d; }); } catch (e) { erreurInterne(e); } return r; };
+        p[nom] = g; nettoyages.push(() => { if (p[nom] === g) p[nom] = f; });
+      } };
+      chrono('compil', ['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getUniformLocation', 'getAttribLocation', 'getActiveUniform', 'getActiveAttrib', 'getUniformBlockIndex', 'validateProgram', 'useProgram']);
+      chrono('textures', ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'compressedTexImage2D', 'texStorage2D', 'generateMipmap']);
+      chrono('lecture', ['readPixels', 'finish', 'getError', 'clientWaitSync', 'getBufferSubData', 'getParameter']);
     }
     function erreurGL(genre, texte) {
       if (!actif()) return;
@@ -295,7 +422,7 @@
       while (programmes.length && perf() - programmes[0][2] > 5000) {
         const [gl, prog] = programmes.shift();
         if (gl.isContextLost() || !gl.isProgram(prog)) continue;
-        if (gl.getProgramParameter(prog, 35714) === false) { /* noté par l'enveloppe */ }
+        sansCompter = true; try { if (gl.getProgramParameter(prog, 35714) === false) { /* noté par l'enveloppe */ } } finally { sansCompter = false; }
         return; // un seul par tour
       }
     }
@@ -355,7 +482,8 @@
         if (n >= 60) break; if (el.closest('#vj-hote')) continue;
         const v = visibleEl(el); if (!v || v.o < 0.3) continue; n++;
         const r = v.r; const dessus = document.elementFromPoint(Math.max(0, Math.min(innerWidth - 1, r.left + r.width / 2)), Math.max(0, Math.min(innerHeight - 1, r.top + r.height / 2)));
-        if (dessus && dessus !== el && !el.contains(dessus) && !dessus.contains(el) && dessus.id !== 'vj-hote') continue; // recouvert : on ne le dessine pas g.strokeStyle = 'rgba(255,255,255,.7)'; g.strokeRect(r.left * k, r.top * k, r.width * k, r.height * k);
+        if (dessus && dessus !== el && !el.contains(dessus) && !dessus.contains(el) && dessus.id !== 'vj-hote') continue; // recouvert : on ne le dessine pas
+        g.strokeStyle = 'rgba(255,255,255,.7)'; g.strokeRect(r.left * k, r.top * k, r.width * k, r.height * k);
         const t = /INPUT|SELECT/.test(el.tagName) ? '' : court(el.textContent || el.getAttribute('aria-label'), 28);
         if (t && el.getAttribute('role') !== 'dialog') { const w = Math.min(r.width * k, g.measureText(t).width + 4); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(r.left * k + 1, (r.top + r.height / 2) * k - 5, w, 10); g.fillStyle = '#fff'; g.fillText(t, r.left * k + 3, (r.top + r.height / 2) * k, Math.max(8, r.width * k - 4)); }
       }
@@ -372,10 +500,17 @@
       ouvrirFenetre(); aFaire.push({ genre, motif, id, n: cadres, garder });
       return id;
     }
+    /* grande capture pour les essais automatiques (hors application Android, où l'écran entier est photographié) */
+    function capturerGrand(largeur) { return new Promise((ok) => { larg = largeur; fenetre++; fenetreFin = cadres + 2; aFaire.push({ grand: largeur, n: cadres, ok }); }); }
     function faireCaptures() {
       if (!aFaire.length) return;
       const pret = aFaire.filter((a) => cadres - a.n >= 2); if (!pret.length) return;
       for (const a of pret) aFaire.splice(aFaire.indexOf(a), 1);
+      for (const a of pret.filter((q) => q.grand)) {
+        pret.splice(pret.indexOf(a), 1); larg = LARG; const x = composer(Math.min(a.grand, innerWidth), fondPage()); schema(x.g, x.k);
+        x.c.toBlob((b) => { if (b) b.arrayBuffer().then((octets) => a.ok({ octets, l: x.c.width, h: x.c.height })); else a.ok(null); }, 'image/jpeg', 0.62);
+      }
+      if (!pret.length) return;
       const x = composer(Math.min(LARG, innerWidth), fondPage()); schema(x.g, x.k);
       for (const a of pret) {
         const o = { id: a.id, vid, module: MODULE, genre: a.genre, motif: a.motif, t: Date.now(), ms: maintenant(), l: x.c.width, h: x.c.height };
@@ -488,6 +623,7 @@
         const d = prec ? t - prec : 0; prec = t;
         if (!actif() || document.hidden) return;
         if (d > 0) {
+          pourChaque((m) => mesures.image(m, d));
           dernierEcart = dernierEcart * 0.8 + Math.min(d, 1500) * 0.2; images++; sommeD += d; histo[Math.min(2000, Math.round(d))]++; if (d > pire) pire = d;
           if (t - t0 > 3000 && d < 100 && (!dernierToucher || perf() - dernierToucher.t > 2000)) calme[Math.round(d)]++;
           if (d > 1000) { gels++; const e = noter('gel', Object.assign({ duree: Math.round(d), auDemarrage: t - t0 < 4000 }, situation())); if (e && t - t0 > 4000) { e.img = capturer('anomalie', 'gel'); envoyer({ t: 'mettre', magasin: 'ev', o: e }); } ref = null; figeDepuis = perf(); if (etatNoir.depuis) etatNoir.depuis = perf(); }
@@ -502,14 +638,15 @@
         faireCaptures();
       } catch (e) { erreurInterne(e); }
     }
-    vraiRAF(image);
+    seg = mesures.neuve(); depart = mesures.neuve(); sondes.add(depart); vraiRAF(image);
 
     /* horloge du journal : échantillons, mémoire, qualité, fiche de visite */
-    let prochain = 0, tour = 0, visiteA = 0;
+    let prochain = 0, tour = 0, visiteA = 0, seanceA = 0;
     const horloge = setInterval(garde(() => {
       const a = lireArret(); if (a !== arrete) { arrete = a; ui.peindre(); }
       suivreEnfant();
       if (arrete || suspendu) return;
+      if (dernierExport() > visite.debut) repartir();
       envoyer({ t: 'ping' });
       if (document.hidden) return;
       const t = perf(); tour++; naviguer();
@@ -524,7 +661,7 @@
     nettoyages.push(() => clearInterval(horloge));
     function ficher() {
       if (arrete) return;
-      const m = visite.mesures; visite.fin = Date.now();
+      const m = visite.mesures; visite.fin = Date.now(); majEtape(); if (essaiEnCours) visite.essai = essaiEnCours; if (perf() - seanceA > 60000) { seanceA = perf(); seance(); }
       Object.assign(m, { images, mediane: images ? centile(histo, 0.5, images) : null, p95: images ? centile(histo, 0.95, images) : null, p99: images ? centile(histo, 0.99, images) : null, pire: Math.round(pire), saccades, gels, secondesMesurees: Math.round(sommeD / 1000), relectureMs: +coutRelecture.toFixed(1), relectureMaxMs: Math.round(coutMax) });
       const nc = calme.reduce((s, v) => s + v, 0); if (nc > 30) m.cadenceEcran = Math.round(1000 / Math.max(1, centile(calme, 0.5, nc)));
       try { if (performance.memory) { const o = Math.round(performance.memory.usedJSHeapSize / 1048576); visite.memoire.push([Math.round(maintenant() / 1000), o]); if (visite.memoire.length > 60) visite.memoire.splice(1, 1); } } catch (e) { /* */ }
@@ -533,20 +670,34 @@
       envoyer({ t: 'mettre', magasin: 'visites', o: visite });
     }
     /* la brique `qualite` : on observe ses juges sans rien changer */
-    const qualites = [];
+    /* essais : une qualité et une définition imposées (le juge du module est mis de côté, puis rendu) */
+    function imposer(r) {
+      try {
+        const o = optionsQ.get(r) || {};
+        if (!avantQ.has(r)) avantQ.set(r, { mode: r.mode(), niveau: r.niveau, d: Object.getOwnPropertyDescriptor(r, 'echelle'), stats: r.stats });
+        const av = avantQ.get(r), remettre = () => { if (av.d) Object.defineProperty(r, 'echelle', av.d); r.stats = av.stats; };
+        remettre();
+        if (!forceQ) { r.mode(av.niveau); if (av.mode === 'auto') r.mode('auto'); avantQ.delete(r); return; }
+        const l = r.niveaux, n = l[Math.max(0, Math.min(l.length - 1, forceQ.niveau === 'basse' ? 0 : forceQ.niveau === 'haute' ? l.length - 1 : (l.length - 1) >> 1))]; r.mode(n);
+        const e = forceQ.echelle; if (!e || e === 1) return;
+        Object.defineProperty(r, 'echelle', { configurable: true, enumerable: true, get: () => e }); r.stats = function () { return Object.assign(av.stats.call(r), { echelle: e }); };
+        if (o.surChange) o.surChange(r.niveau, { index: r.index, echelle: e, raison: 'choix', mode: r.niveau });
+      } catch (e) { VJ.dernierForcage = String(e); }
+    }
     try {
       let Q = window.QUALITE;
-      const observer = (q) => { try { if (q && q.creer && !q.__vj) { const c = q.creer; q.creer = function () { const r = c.apply(this, arguments); if (r && qualites.length < 6) qualites.push(r); return r; }; q.__vj = true; } } catch (e) { erreurInterne(e); } return q; };
+      const observer = (q) => { try { if (q && q.creer && !q.__vj) { const c = q.creer; q.creer = function (o) { const r = c.apply(this, arguments); if (r) { if (qualites.length >= 6) qualites.shift(); qualites.push(r); optionsQ.set(r, o || {}); if (forceQ) imposer(r); } return r; }; q.__vj = true; } } catch (e) { erreurInterne(e); } return q; };
       Object.defineProperty(window, 'QUALITE', { configurable: true, enumerable: true, get: () => Q, set: (v) => { Q = observer(v); } });
     } catch (e) { /* */ }
 
     /* ---------- contexte de l'appareil ---------- */
     let ctxFait = false, gpuFait = false;
+    const appareil = () => { try { return window.VoyagesEssais ? JSON.parse(window.VoyagesEssais.etat()) : undefined; } catch (e) { return undefined; } };
     function contexte() {
       const c = visite.contexte;
       if (!ctxFait) {
         ctxFait = true;
-        Object.assign(c, { ecran: screen.width + '×' + screen.height, dpr: devicePixelRatio, memoireGo: navigator.deviceMemory || null, coeurs: navigator.hardwareConcurrency || null, agent: navigator.userAgent, doigts: navigator.maxTouchPoints, application: !!window.VoyagesAndroid, magasin: modeTravail, page: HAUT ? 'principale' : 'dans la boutique' });
+        Object.assign(c, { ecran: screen.width + '×' + screen.height, dpr: devicePixelRatio, memoireGo: navigator.deviceMemory || null, coeurs: navigator.hardwareConcurrency || null, agent: navigator.userAgent.replace(/(Android [\d.]+);[^)]*\)/, '$1)'), doigts: navigator.maxTouchPoints, application: !!window.VoyagesAndroid, magasin: modeTravail, page: HAUT ? 'principale' : 'dans la boutique', appareil: appareil() });
       }
       c.fenetre = innerWidth + '×' + innerHeight; c.orientation = innerWidth >= innerHeight ? 'paysage' : 'portrait';
       if (gpuFait || perf() - t0 < 2500) return;
@@ -558,13 +709,18 @@
       c.gpu = String(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
       const x = gl.getSupportedExtensions() || [];
       c.webgl = { version: gl.getParameter(gl.VERSION), textureMax: gl.getParameter(gl.MAX_TEXTURE_SIZE), tamponMax: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), unitesTexture: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), varyings: gl.getParameter(gl.MAX_VARYING_VECTORS), uniformesFragment: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
-        extensions: x.filter((n) => /float|parallel|anisotropic|timer|lose|draw_buffers|multisample|compressed/i.test(n)) };
+        compilationParallele: x.includes('KHR_parallel_shader_compile'), extensions: x };
       if (jetable) { const p = gl.getExtension('WEBGL_lose_context'); if (p) p.loseContext(); }
     }
     try {
       if (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes && PerformanceObserver.supportedEntryTypes.includes('longtask')) {
-        const o = new PerformanceObserver(garde((l) => { if (!actif()) return; const m = visite.mesures; for (const e of l.getEntries()) { m.tachesLongues = (m.tachesLongues || 0) + 1; m.tachesLonguesMs = (m.tachesLonguesMs || 0) + Math.round(e.duration); m.tacheMax = Math.max(m.tacheMax || 0, Math.round(e.duration)); } }));
+        const o = new PerformanceObserver(garde((l) => { if (!actif()) return; const m = visite.mesures; for (const e of l.getEntries()) { m.tachesLongues = (m.tachesLongues || 0) + 1; m.tachesLonguesMs = (m.tachesLonguesMs || 0) + Math.round(e.duration); m.tacheMax = Math.max(m.tacheMax || 0, Math.round(e.duration)); pourChaque((q) => { if (e.startTime + e.duration < q.t0) return; q.taches.n++; q.taches.ms += e.duration; q.taches.max = Math.max(q.taches.max, e.duration); }); } }));
         o.observe({ entryTypes: ['longtask'] }); nettoyages.push(() => o.disconnect());
+      }
+      /* quel script a tenu l'image (Chrome 123 et plus) : la fonction et le fichier, seulement au-delà de 100 ms */
+      if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('long-animation-frame')) {
+        const o = new PerformanceObserver(garde((l) => { if (!actif()) return; for (const e of l.getEntries()) for (const s of e.scripts || []) { if (s.duration < 100) continue; const k = (s.sourceFunctionName || s.invoker || '?') + ' · ' + String(s.sourceURL || '').split('/').slice(-1)[0] + (s.sourceCharPosition > 0 ? ':' + s.sourceCharPosition : ''); pourChaque((q) => { if (s.startTime + s.duration >= q.t0) q.scripts[k] = (q.scripts[k] || 0) + s.duration; }); } }));
+        o.observe({ type: 'long-animation-frame' }); nettoyages.push(() => o.disconnect());
       }
     } catch (e) { /* */ }
 
@@ -668,29 +824,56 @@
     }
 
     /* ---------- export ---------- */
-    async function exporter(message) {
+    /* « depuis le dernier export » (par défaut) ou tout : la personne n'a jamais à vider. L'heure du dernier export est commune à toutes les pages ;
+       celle qui mesurait commence alors une visite neuve, pour que le fichier suivant ne reprenne rien. */
+    const CLE_EXPORT = 'voyages-journal:export';
+    const dernierExport = () => { try { return +localStorage.getItem(CLE_EXPORT) || 0; } catch (e) { return 0; } };
+    function repartir() {
+      finFige(); finNoir(); finEtape(); const u = utile, suite = visite.vid; histo.fill(0); calme.fill(0); images = pire = saccades = gels = sommeD = 0; nEtapes = 0;
+      nouvelleVisite(); visite.suite = suite; ctxFait = gpuFait = false; utile = u; ref = null; etatNoir.base.length = 0;
+    }
+    async function exporter(message, toutLeJournal) {
       message('Je prépare le fichier…');
-      ficher();
+      ficher(); const depuis = toutLeJournal ? 0 : dernierExport(), a = Date.now();
       await new Promise((r) => setTimeout(r, 300));
       const rep = await demander({ t: 'lire' }, null, 30000);
       if (!rep) { message('Le journal est illisible.'); return false; }
-      const html = await rapport(rep.r);
-      const nom = 'voyages-journal-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.html';
-      if (!(window.SOCLE && window.SOCLE.exporter)) await new Promise((ok) => { const s = document.createElement('script'); s.src = new URL('../socle/exporter.js', BASE).href; s.onload = s.onerror = ok; document.head.appendChild(s); });
+      if (depuis && !rep.r.visites.some((v) => v.fin > depuis)) { message('Rien de neuf depuis le dernier export.'); return false; }
+      const html = await rapport(rep.r, depuis);
+      const nom = 'voyages-journal-' + new Date(a - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.html';
       VJ.dernierExport = { nom, taille: html.size };
-      if (!(window.SOCLE && window.SOCLE.exporter)) { message('Export impossible ici.'); return false; }
-      const r = await window.SOCLE.exporter(html, nom, 'text/html', { telecharger: true, message: false });
+      const r = await exporterFichier(html, nom); if (r === null) { message('Export impossible ici.'); return false; }
+      if (r) try { localStorage.setItem(CLE_EXPORT, String(a)); } catch (e) { /* */ }
       message(r ? 'Enregistré : ' + nom + (r === 'android' ? ' (dossier Téléchargements/Voyages)' : '') : 'L’enregistrement a échoué.');
       return r;
     }
+    async function exporterFichier(html, nom) {
+      if (!(window.SOCLE && window.SOCLE.exporter)) await new Promise((ok) => { const s = document.createElement('script'); s.src = new URL('../socle/exporter.js', BASE).href; s.onload = s.onerror = ok; document.head.appendChild(s); });
+      if (!(window.SOCLE && window.SOCLE.exporter)) return null;
+      return window.SOCLE.exporter(html, nom, 'text/html', { telecharger: true, message: false });
+    }
     const ech = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const b64 = (ab) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = ko; r.readAsDataURL(new Blob([ab], { type: 'image/jpeg' })); });
-    async function rapport(R) {
+    const sonEnTexte = (s) => (!s ? '' : ech([/running/.test(s.etat || '') ? s.voix + ' voix' : 'arrêté', s.crete > -100 ? 'crête ' + s.crete + ' dB' : '', s.manque ? 'manque ' + s.manque + ' ms' : '', s.ruptures ? s.ruptures + ' ruptures' : '', s.arrets ? s.arrets + ' coupure(s)' : '', s.ecrete ? 'écrêté' : ''].filter(Boolean).join(', ')));
+    const mesureEnTexte = (m) => { // une mesure d'étape, en cellules de tableau
+      if (!m || !m.images) return '<td colspan="9">–';
+      const paire = (l) => (l ? ech(l[0] === l[1] || !l[1] ? l[0] : (l[0] || '–') + ' → ' + l[1]) : '');
+      return '<td>' + m.ips + '<td>' + m.ips5 + '<td>' + m.pire + '<td>' + m.acoups + '<td>' + m.gels + '<td>' + (m.compil ? m.compil.ms + ' (max ' + m.compil.max + ')' : '') + '<td>' + (m.textures ? m.textures.ms : '') + '<td>' + sonEnTexte(m.son) + '<td>' + paire(m.qualite) + (m.qualite && m.definition ? '<br>' : '') + paire(m.definition);
+    };
+    const ENTETE_MESURE = '<th>i/s médiane<th>i/s 5e centile<th>pire (ms)<th>à-coups &gt; 100 ms<th>gels &gt; 1 s<th>compilation (ms)<th>textures (ms)<th>son<th>qualité, définition';
+    async function rapport(R, depuis) {
+      depuis = depuis || 0;
+      if (depuis) { // seulement ce qui s'est passé depuis le dernier export
+        R.ev = R.ev.filter((e) => e.at > depuis); R.img = R.img.filter((i) => i.t > depuis);
+        R.visites = R.visites.filter((v) => v.fin > depuis).map((v) => (v.debut >= depuis ? v : Object.assign({}, v, { commenceeAvant: true, parcours: (v.parcours || []).filter((q) => q.at + q.d * 1000 > depuis) }))).filter((v) => !v.commenceeAvant || v.fin - depuis > 15000 || R.ev.some((e) => e.vid === v.vid && e.type === 'signalement'));
+      }
       const visites = R.visites.sort((a, b) => a.debut - b.debut), ev = R.ev.sort((a, b) => a.at - b.at);
+      /* les séances : un lancement de l'application (ou une demi-heure sans rien) */
+      const seances = []; for (const v of visites) { const d = seances[seances.length - 1], autre = !d || (v.seance || d.id ? v.seance !== d.id : v.debut - d.fin > 600000) || v.debut - d.fin > 1800000; if (autre) seances.push({ id: v.seance || '', debut: v.debut, fin: v.fin, visites: [v] }); else { d.visites.push(v); d.fin = Math.max(d.fin, v.fin); } }
       /* le « gel en cours » écrit par le veilleur est effacé si la page s'est remise et l'a noté elle-même */
       const gels = ev.filter((e) => e.type === 'gel');
       const evs = ev.filter((e) => !(e.type === 'gel-en-cours' && gels.some((g) => g.vid === e.vid && Math.abs(g.at - e.at - g.d.duree) < 4000)));
-      const rang = { signalement: 0, debut: 2, fin: 2, anomalie: 1 };
+      const rang = { signalement: 0, debut: 2, fin: 2, anomalie: 1, etape: 3 };
       const imgs = R.img.sort((a, b) => (rang[a.genre] - rang[b.genre]) || b.t - a.t);
       const gardees = new Map(); let poids = 0, laissees = 0;
       for (const i of imgs) { if (!i.octets) continue; if (poids + i.octets.byteLength > 28 * 1048576 && i.genre !== 'signalement') { laissees++; continue; } poids += i.octets.byteLength; gardees.set(i.id, i); }
@@ -698,51 +881,58 @@
       const hms = (t) => new Date(t).toLocaleTimeString('fr-FR');
       const figure = async (id, legende) => { const i = gardees.get(id); return i ? '<figure><img alt="" width="' + i.l + '" src="' + (await b64(i.octets)) + '"><figcaption>' + ech(legende || i.motif) + '</figcaption></figure>' : ''; };
       const details = (d) => Object.entries(d || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => ech(k) + ' : ' + ech(typeof v === 'object' ? JSON.stringify(v) : v)).join(' · ');
-      const mods = [...new Set(visites.map((v) => v.module))];
-      const par = (m) => visites.filter((v) => v.module === m);
-      const nb = (m, types) => evs.filter((e) => e.module === m && types.includes(e.type)).length;
-      const pire = (l, k) => l.reduce((s, v) => Math.max(s, v.mesures[k] || 0), 0);
-      const med = (l, k) => { const t = l.map((v) => v.mesures[k]).filter((x) => x != null).sort((a, b) => a - b); return t.length ? t[t.length >> 1] : '–'; };
-      let h = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyages · journal d’essai</title><style>body{font:14px/1.45 system-ui,sans-serif;margin:16px;max-width:1100px;color:#222}table{border-collapse:collapse;width:100%;margin:8px 0;font-size:13px}td,th{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee}figure{display:inline-block;margin:4px 8px 4px 0;vertical-align:top}img{max-width:100%;height:auto;border:1px solid #888;background:#000}figcaption{font-size:12px;color:#555;max-width:480px}h2{margin-top:28px}.s{border-left:5px solid #c33;padding:4px 10px;margin:10px 0;background:#fff4f2}small{color:#666}</style>';
-      h += '<h1>Voyages · journal d’essai</h1><p>Exporté le ' + heure(Date.now()) + ' · ' + visites.length + ' visites · ' + gardees.size + ' captures' + (laissees ? ' (' + laissees + ' anciennes non jointes)' : '') + ' · stockage : ' + ech(R.stockage) + '</p>';
+      let h = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyages · journal d’essai</title><style>body{font:14px/1.45 system-ui,sans-serif;margin:16px;max-width:1100px;color:#222}table{border-collapse:collapse;width:100%;margin:8px 0;font-size:13px}td,th{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee}figure{display:inline-block;margin:4px 8px 4px 0;vertical-align:top}img{max-width:100%;height:auto;border:1px solid #888;background:#000}figcaption{font-size:12px;color:#555;max-width:480px}section{border-top:6px solid #d98a2b;margin-top:36px;padding-top:4px}h3{margin-top:26px}h2{margin-top:10px}.lent td{background:#fff4f2}.s{border-left:5px solid #c33;padding:4px 10px;margin:10px 0;background:#fff4f2}small{color:#666}</style>';
+      h += '<h1>Voyages · journal d’essai</h1><p>Exporté le ' + heure(Date.now()) + ' · ' + visites.length + ' visites · ' + seances.length + ' séance' + (seances.length > 1 ? 's' : '') + (depuis ? ' · depuis l’export du ' + heure(depuis) : ' · tout le journal') + ' · ' + gardees.size + ' captures' + (laissees ? ' (' + laissees + ' anciennes non jointes)' : '') + ' · stockage : ' + ech(R.stockage) + '</p>';
       h += '<p><small>Les captures montrent les canevas et les images ; les menus y sont redessinés en cadres. « Image figée », « sans effet », noir et image unie sont des indices, pas des défauts certains.</small></p>';
-      const sig = evs.filter((e) => e.type === 'signalement');
-      h += '<h2>Signalements (' + sig.length + ')</h2>';
-      for (const e of sig) h += '<div class="s"><b>' + ech(e.module) + ' · ' + ech(e.d.choix || 'sans choix') + '</b> · ' + heure(e.at) + (e.d.mot ? '<p>« ' + ech(e.d.mot) + ' »</p>' : '') + '<div>' + details(Object.assign({}, e.d, { choix: '', mot: '' })) + '</div>' + (await figure(e.img, 'capture au moment du signalement')) + '</div>';
-      if (!sig.length) h += '<p>Aucun.</p>';
-      h += '<h2>Résumé par module</h2><table><tr><th>module<th>visites<th>durée mesurée (s)<th>cadence au calme (i/s)<th>image médiane (ms)<th>95e<th>99e<th>pire<th>à-coups &gt; 100 ms<th>gels &gt; 1 s<th>1re image (ms)<th>noir / unie<th>figée<th>sans effet<th>erreurs<th>contexte perdu</tr>';
-      for (const m of mods) {
-        const l = par(m);
-        h += '<tr><td>' + ech(m) + '<td>' + l.length + '<td>' + l.reduce((s, v) => s + (v.mesures.secondesMesurees || 0), 0) + '<td>' + med(l, 'cadenceEcran') + '<td>' + med(l, 'mediane') + '<td>' + med(l, 'p95') + '<td>' + med(l, 'p99') + '<td>' + pire(l, 'pire') + '<td>' + l.reduce((s, v) => s + (v.mesures.saccades || 0), 0) + '<td>' + nb(m, ['gel', 'gel-en-cours']) + '<td>' + med(l, 'premiereImage') + '<td>' + nb(m, ['noir-total', 'noir-partiel', 'image-unie', 'sans-image']) + '<td>' + nb(m, ['image-figee']) + '<td>' + nb(m, ['sans-effet']) + '<td>' + nb(m, ['erreur', 'webgl']) + '<td>' + nb(m, ['contexte-perdu']) + '</tr>';
+      if (seances.length > 1) h += '<ol>' + seances.map((x, i) => '<li><a href="#seance' + (i + 1) + '">' + heure(x.debut) + '</a> · ' + Math.round((x.fin - x.debut) / 60000) + ' min · ' + ech([...new Set(x.visites.map((v) => v.module))].join(', '))).join('') + '</ol>';
+      for (let i = 0; i < seances.length; i++) h += await corps(seances[i], i + 1);
+      async function corps(x, numero) {
+        const lv = x.visites, vids = new Set(lv.map((v) => v.vid)), le = evs.filter((e) => vids.has(e.vid)), ap = (lv.find((v) => v.contexte.appareil) || { contexte: {} }).contexte.appareil;
+        const mods = [...new Set(lv.map((v) => v.module))];
+        const par = (m) => lv.filter((v) => v.module === m);
+        const nb = (m, types) => le.filter((e) => e.module === m && types.includes(e.type)).length;
+        const pire = (l, k) => l.reduce((s, v) => Math.max(s, v.mesures[k] || 0), 0);
+        const med = (l, k) => { const t = l.map((v) => v.mesures[k]).filter((x) => x != null).sort((a, b) => a - b); return t.length ? t[t.length >> 1] : '–'; };
+        let h = '';
+        const sig = le.filter((e) => e.type === 'signalement');
+        h += '<h3>Signalements (' + sig.length + ')</h3>';
+        for (const e of sig) h += '<div class="s"><b>' + ech(e.module) + ' · ' + ech(e.d.choix || 'sans choix') + '</b> · ' + heure(e.at) + (e.d.mot ? '<p>« ' + ech(e.d.mot) + ' »</p>' : '') + '<div>' + details(Object.assign({}, e.d, { choix: '', mot: '' })) + '</div>' + (await figure(e.img, 'capture au moment du signalement')) + '</div>';
+        if (!sig.length) h += '<p>Aucun.</p>';
+        h += '<h3>Résumé par module</h3><table><tr><th>module<th>visites<th>durée mesurée (s)<th>cadence au calme (i/s)<th>image médiane (ms)<th>95e<th>99e<th>pire<th>à-coups &gt; 100 ms<th>gels &gt; 1 s<th>1re image (ms)<th>noir / unie<th>figée<th>sans effet<th>erreurs<th>contexte perdu</tr>';
+        for (const m of mods) {
+          const l = par(m);
+          h += '<tr><td>' + ech(m) + '<td>' + l.length + '<td>' + l.reduce((s, v) => s + (v.mesures.secondesMesurees || 0), 0) + '<td>' + med(l, 'cadenceEcran') + '<td>' + med(l, 'mediane') + '<td>' + med(l, 'p95') + '<td>' + med(l, 'p99') + '<td>' + pire(l, 'pire') + '<td>' + l.reduce((s, v) => s + (v.mesures.saccades || 0), 0) + '<td>' + nb(m, ['gel', 'gel-en-cours']) + '<td>' + med(l, 'premiereImage') + '<td>' + nb(m, ['noir-total', 'noir-partiel', 'image-unie', 'sans-image']) + '<td>' + nb(m, ['image-figee']) + '<td>' + nb(m, ['sans-effet']) + '<td>' + nb(m, ['erreur', 'webgl']) + '<td>' + nb(m, ['contexte-perdu']) + '</tr>';
+        }
+        h += '</table>';
+        const poidsT = { 'gel-en-cours': 100, gel: 80, 'contexte-perdu': 90, 'noir-total': 85, 'sans-image': 75, 'noir-partiel': 60, 'image-figee': 55, erreur: 50, webgl: 65, 'image-unie': 40, 'appuis-repetes': 30, 'sans-effet': 25 };
+        const graves = le.filter((e) => poidsT[e.type] && !(e.type === 'gel' && e.d.auDemarrage && e.d.duree < 2000)).sort((a, b) => (poidsT[b.type] + Math.min(40, (b.d.duree || 0) / 1000)) - (poidsT[a.type] + Math.min(40, (a.d.duree || 0) / 1000))).slice(0, 25);
+        /* la navigation : par expérience, puis pas à pas */
+        const pas = lv.flatMap((v) => (v.parcours || []).map((q) => Object.assign({ module: v.module }, q))).sort((a, b) => a.at - b.at);
+        const dur = (x) => (x < 60 ? Math.round(x) + ' s' : Math.floor(x / 60) + ' min ' + String(Math.round(x % 60)).padStart(2, '0'));
+        const parExp = new Map(); for (const q of pas) { const c = q.module + '\u0000' + q.nom.replace(/ › fiche : .*$/, '').replace(/spectacle \d+ sur \d+/, 'spectacle'), e = parExp.get(c) || { module: q.module, nom: c.split('\u0000')[1], d: 0, n: 0, touchers: 0, max: 0 }; e.d += q.d; e.n++; e.touchers += q.touchers; e.max = Math.max(e.max, q.d); parExp.set(c, e); }
+        const parMod = new Map(); for (const q of pas) parMod.set(q.module, (parMod.get(q.module) || 0) + q.d);
+        const plus = Math.max(1, ...parMod.values());
+        h += '<h3>Navigation</h3><h4>Temps par module</h4><table>' + [...parMod].sort((a, b) => b[1] - a[1]).map(([m, d]) => '<tr><td>' + ech(m) + '<td>' + dur(d) + '<td style="width:60%"><div style="height:10px;background:#d98a2b;width:' + (100 * d / plus).toFixed(1) + '%"></div>').join('') + '</table>';
+        h += '<h4>Temps par expérience</h4><table><tr><th>module<th>expérience<th>temps<th>passages<th>le plus long<th>touchers</tr>' + [...parExp.values()].filter((e) => e.d >= 1).sort((a, b) => b.d - a.d).map((e) => '<tr><td>' + ech(e.module) + '<td>' + ech(e.nom) + '<td>' + dur(e.d) + '<td>' + e.n + '<td>' + dur(e.max) + '<td>' + e.touchers).join('') + '</table>';
+        h += '<details open><summary>Étape par étape, avec les mesures (' + pas.length + ' étapes)</summary><table><tr><th>heure<th>module<th>où<th>durée<th>touchers' + ENTETE_MESURE + '<th>venu par<th>boutons utilisés</tr>' + pas.map((q) => '<tr' + (q.m && (q.m.gels || q.m.ips < 24) ? ' class="lent"' : '') + '><td>' + hms(q.at) + '<td>' + ech(q.module) + '<td>' + ech(q.nom) + '<td>' + dur(q.d) + '<td>' + q.touchers + mesureEnTexte(q.m) + '<td>' + ech(q.par || '') + '<td>' + ech(q.actions.map((a) => a[0] + ' s ' + a[1]).join(', '))).join('') + '</table></details>';
+        h += '<h3>Pires moments</h3>';
+        for (const e of graves) h += '<div class="s"><b>' + ech(e.type) + '</b> · ' + ech(e.module) + ' · ' + heure(e.at) + '<div>' + details(e.d) + '</div>' + (await figure(e.img)) + '</div>';
+        if (!graves.length) h += '<p>Rien de grave relevé.</p>';
+        h += '<h3>Visite par visite</h3>';
+        for (const v of lv) {
+          const l = le.filter((e) => e.vid === v.vid);
+          h += '<details><summary><b>' + ech(v.module) + '</b> · ' + heure(v.debut) + ' · ' + Math.round((v.fin - v.debut) / 1000) + ' s · ' + l.length + ' événements</summary>';
+          h += '<p>' + details(v.contexte) + '</p><p>' + details(v.mesures) + '</p>';
+          if (v.qualite.length) h += '<p>qualité choisie : ' + ech(v.qualite.map((q) => q[0] + ' s ' + q[1]).join(' → ')) + '</p>';
+          if (v.memoire.length) h += '<p>mémoire JS (s, Mo) : ' + ech(v.memoire.map((q) => q[0] + ':' + q[1]).join('  ')) + '</p>';
+          for (const [titre, o] of [['Erreurs et avertissements', v.erreurs], ['WebGL', v.webgl]]) if (Object.keys(o).length) h += '<h4>' + titre + '</h4><table>' + Object.entries(o).map(([k, x]) => '<tr><td>' + x.n + '×<td>' + (x.ms / 1000).toFixed(1) + ' s<td>' + ech(k) + (x.pile ? '<br><small>' + ech(x.pile) + '</small>' : '')).join('') + '</table>';
+          h += '<table><tr><th>heure<th>à (s)<th>quoi<th>détails</tr>' + l.map((e) => '<tr><td>' + hms(e.at) + '<td>' + ((e.ms || 0) / 1000).toFixed(1) + '<td>' + ech(e.type) + '<td>' + details(e.d)).join('') + '</table>';
+          for (const i of [...gardees.values()].filter((i) => i.vid === v.vid).sort((a, b) => a.t - b.t)) h += await figure(i.id, hms(i.t) + ' · ' + i.genre + ' · ' + i.motif);
+          h += '</details>';
+        }
+        return '<section><h2 id="seance' + numero + '">Séance ' + numero + ' sur ' + seances.length + ' · ' + heure(x.debut) + ' → ' + hms(x.fin) + '</h2>' + (ap ? '<p>Au départ : ' + details(ap) + '</p>' : '') + h + '</section>';
       }
-      h += '</table>';
-      const poidsT = { 'gel-en-cours': 100, gel: 80, 'contexte-perdu': 90, 'noir-total': 85, 'sans-image': 75, 'noir-partiel': 60, 'image-figee': 55, erreur: 50, webgl: 65, 'image-unie': 40, 'appuis-repetes': 30, 'sans-effet': 25 };
-      const graves = evs.filter((e) => poidsT[e.type] && !(e.type === 'gel' && e.d.auDemarrage && e.d.duree < 2000)).sort((a, b) => (poidsT[b.type] + Math.min(40, (b.d.duree || 0) / 1000)) - (poidsT[a.type] + Math.min(40, (a.d.duree || 0) / 1000))).slice(0, 25);
-      /* la navigation : par expérience, puis pas à pas */
-      const pas = visites.flatMap((v) => (v.parcours || []).map((q) => Object.assign({ module: v.module }, q))).sort((a, b) => a.at - b.at);
-      const dur = (x) => (x < 60 ? Math.round(x) + ' s' : Math.floor(x / 60) + ' min ' + String(Math.round(x % 60)).padStart(2, '0'));
-      const parExp = new Map(); for (const q of pas) { const c = q.module + '\u0000' + q.nom.replace(/ › fiche : .*$/, '').replace(/spectacle \d+ sur \d+/, 'spectacle'), e = parExp.get(c) || { module: q.module, nom: c.split('\u0000')[1], d: 0, n: 0, touchers: 0, max: 0 }; e.d += q.d; e.n++; e.touchers += q.touchers; e.max = Math.max(e.max, q.d); parExp.set(c, e); }
-      const parMod = new Map(); for (const q of pas) parMod.set(q.module, (parMod.get(q.module) || 0) + q.d);
-      const plus = Math.max(1, ...parMod.values());
-      h += '<h2>Navigation</h2><h3>Temps par module</h3><table>' + [...parMod].sort((a, b) => b[1] - a[1]).map(([m, d]) => '<tr><td>' + ech(m) + '<td>' + dur(d) + '<td style="width:60%"><div style="height:10px;background:#d98a2b;width:' + (100 * d / plus).toFixed(1) + '%"></div>').join('') + '</table>';
-      h += '<h3>Temps par expérience</h3><table><tr><th>module<th>expérience<th>temps<th>passages<th>le plus long<th>touchers</tr>' + [...parExp.values()].filter((e) => e.d >= 1).sort((a, b) => b.d - a.d).map((e) => '<tr><td>' + ech(e.module) + '<td>' + ech(e.nom) + '<td>' + dur(e.d) + '<td>' + e.n + '<td>' + dur(e.max) + '<td>' + e.touchers).join('') + '</table>';
-      h += '<details><summary>Parcours pas à pas (' + pas.length + ' étapes)</summary><table><tr><th>heure<th>module<th>où<th>durée<th>touchers<th>venu par<th>boutons utilisés</tr>' + pas.map((q) => '<tr><td>' + hms(q.at) + '<td>' + ech(q.module) + '<td>' + ech(q.nom) + '<td>' + dur(q.d) + '<td>' + q.touchers + '<td>' + ech(q.par || '') + '<td>' + ech(q.actions.map((a) => a[0] + ' s ' + a[1]).join(', '))).join('') + '</table></details>';
-      h += '<h2>Pires moments</h2>';
-      for (const e of graves) h += '<div class="s"><b>' + ech(e.type) + '</b> · ' + ech(e.module) + ' · ' + heure(e.at) + '<div>' + details(e.d) + '</div>' + (await figure(e.img)) + '</div>';
-      if (!graves.length) h += '<p>Rien de grave relevé.</p>';
-      h += '<h2>Visite par visite</h2>';
-      for (const v of visites) {
-        const l = evs.filter((e) => e.vid === v.vid);
-        h += '<details><summary><b>' + ech(v.module) + '</b> · ' + heure(v.debut) + ' · ' + Math.round((v.fin - v.debut) / 1000) + ' s · ' + l.length + ' événements</summary>';
-        h += '<p>' + details(v.contexte) + '</p><p>' + details(v.mesures) + '</p>';
-        if (v.qualite.length) h += '<p>qualité choisie : ' + ech(v.qualite.map((q) => q[0] + ' s ' + q[1]).join(' → ')) + '</p>';
-        if (v.memoire.length) h += '<p>mémoire JS (s, Mo) : ' + ech(v.memoire.map((q) => q[0] + ':' + q[1]).join('  ')) + '</p>';
-        for (const [titre, o] of [['Erreurs et avertissements', v.erreurs], ['WebGL', v.webgl]]) if (Object.keys(o).length) h += '<h4>' + titre + '</h4><table>' + Object.entries(o).map(([k, x]) => '<tr><td>' + x.n + '×<td>' + (x.ms / 1000).toFixed(1) + ' s<td>' + ech(k) + (x.pile ? '<br><small>' + ech(x.pile) + '</small>' : '')).join('') + '</table>';
-        h += '<table><tr><th>heure<th>à (s)<th>quoi<th>détails</tr>' + l.map((e) => '<tr><td>' + hms(e.at) + '<td>' + ((e.ms || 0) / 1000).toFixed(1) + '<td>' + ech(e.type) + '<td>' + details(e.d)).join('') + '</table>';
-        for (const i of [...gardees.values()].filter((i) => i.vid === v.vid).sort((a, b) => a.t - b.t)) h += await figure(i.id, hms(i.t) + ' · ' + i.genre + ' · ' + i.motif);
-        h += '</details>';
-      }
-      const donnees = JSON.stringify({ exporte: Date.now(), stockage: R.stockage, visites, evenements: evs, captures: [...gardees.values()].map((i) => ({ id: i.id, vid: i.vid, genre: i.genre, motif: i.motif, t: i.t })) }).replace(/</g, '\\u003c');
+      const donnees = JSON.stringify({ exporte: Date.now(), depuis, stockage: R.stockage, seances: seances.map((x) => ({ id: x.id, debut: x.debut, fin: x.fin, visites: x.visites.map((v) => v.vid) })), visites, evenements: evs, captures: [...gardees.values()].map((i) => ({ id: i.id, vid: i.vid, genre: i.genre, motif: i.motif, t: i.t })) }).replace(/</g, '\\u003c');
       h += '<script type="application/json" id="donnees">' + donnees + '</scr' + 'ipt></html>';
       return new Blob([h], { type: 'text/html' });
     }
@@ -759,10 +949,51 @@
       nouvelleVisite(); ctxFait = gpuFait = false; utile = 0; ref = null; ficher();
     }
 
+    /* ---------- essais automatiques (essais.js, chargé seulement quand on s'en sert) ----------
+       Le robot vit dans la boutique ; dans la page d'un module, le même fichier joue le pilote qui touche, mesure et photographie. */
+    const freres = ['essais-parcours.js', 'essais-questions.js', 'essais.js'];
+    let chargement = null;
+    function charger() {
+      if (!chargement) chargement = (async () => {
+        for (const f of HAUT ? freres : freres.slice(2)) await new Promise((ok) => { const x = document.createElement('script'); x.src = new URL(f, BASE).href; x.onload = x.onerror = ok; document.head.appendChild(x); });
+        return !!VJ.essais;
+      })();
+      return chargement;
+    }
+    async function ouvrirEssais() {
+      if (!HAUT) { window.parent.postMessage({ vj: 'ouvrir-essais' }, '*'); return true; }
+      if (!(await charger())) return false; VJ.essais.ouvrir(); return true;
+    }
+    addEventListener('message', (e) => {
+      const d = e.data; if (!d || !d.vj || mort) return;
+      if (HAUT && d.vj === 'ouvrir-essais') ouvrirEssais();
+      if (!HAUT && d.vj === 'pilote' && e.source === window.parent) charger().then((ok) => window.parent.postMessage({ vj: 'pilote-pret', ok }, '*'));
+    });
+    /* une série interrompue (rechargement, moteur de rendu tué, application fermée) reprend toute seule */
+    if (HAUT) try { if (localStorage.getItem('voyages-journal:essais')) { const go = () => charger().then((ok) => { if (ok) VJ.essais.reprendre(); }); if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0)); } } catch (e) { /* */ }
+    /* la finesse de l'image affichée (énergie des petits détails, sur une copie de 480 px) : pour voir une image floue qui s'affine */
+    function nettete() {
+      const x = composer(Math.min(480, innerWidth), '#000'), l = x.c.width, h = x.c.height, d = x.g.getImageData(0, 0, l, h).data; let s = 0, n = 0;
+      for (let y = 2; y < h - 2; y += 2) for (let i = (y * l + 2) * 4, f = (y * l + l - 2) * 4; i < f; i += 8) { const a = d[i + 1] * 4 - d[i - 3] - d[i + 5] - d[i + 1 - l * 4] - d[i + 1 + l * 4]; s += a < 0 ? -a : a; n++; }
+      return +(s / n).toFixed(2);
+    }
+    VJ.api = {
+      HAUT, MODULE, VERSION, BASE, court, visibleEl, situation, ouEstOn, nomEtape, capturerGrand, ech, b64, envoyerImage, nettete,
+      sonde() { const m = mesures.neuve(); sondes.add(m); return { fin() { sondes.delete(m); return mesures.resume([m]); }, lire: () => mesures.resume([m]) }; },
+      /* tout depuis le chargement de la page, jusqu'à la première demande : l'ouverture à froid */
+      depart() { if (depart) { const m = depart; sondes.delete(m); depart = null; return mesures.resume([m]); } return null; },
+      utile: () => (utile ? Math.round(utile + t0) : 0), ouvrirFenetre, appareil, contexte: () => { contexte(); return visite.contexte; },
+      /* tout ce que le journal a relevé depuis t (panne, noir, figé, erreurs) : rattaché à l'étape du robot */
+      constats: () => constats.splice(0), retoucher() { constats.length = 0; },
+      qualites: () => qualites.map((q) => ({ niveaux: q.niveaux, niveau: q.niveau })), forcerQualite(f) { forceQ = f; for (const q of qualites) imposer(q); }, etatQualite, definition, entendu: () => son.entendu(), moteurSon: () => son.moteur(), etatsSon: () => son.etats(),
+      essai(n) { essaiEnCours = n; if (n && arrete) { arrete = false; prec = 0; try { localStorage.setItem('voyages-journal:arret', '0'); } catch (e) { /* */ } } ui.peindre(); },
+      signaler(choix, mot, quand) { signaler(choix, mot, null, Object.assign(situation(), quand)); },
+      ficher, vraiRAF, sonEnTexte, exporterFichier,
+    };
     const ui = interfaceJournal({
       arrete: () => arrete, suspendu: () => suspendu,
       avantPanneau: () => { const img = {}; capturer('signalement', 'signalement', img); return { img, quand: situation() }; },
-      signaler, exporter, vider,
+      signaler, exporter, vider, dernierExport, enEssai: () => !!essaiEnCours, essais: MODULE === 'boutique' || !HAUT ? ouvrirEssais : null,
       arreter(oui) { if (!oui) { arrete = false; prec = 0; ref = null; figeDepuis = perf(); } else { ficher(); envoyer({ t: 'visible', v: false }); envoyer({ t: 'flush', n: 0 }); arrete = true; finFige(); finNoir(); } try { localStorage.setItem('voyages-journal:arret', oui ? '1' : '0'); } catch (e) { /* */ } ui.peindre(); }
     });
     nettoyages.push(() => ui.detruire());
@@ -770,8 +1001,8 @@
     /* pour le banc d'essai et les vérifications */
     VJ.etat = () => ({ mort, echecs, arrete, suspendu, vid, module: MODULE, utile, images, magasin: modeTravail });
     VJ.lire = () => demander({ t: 'lire' }, null, 20000).then((r) => r && r.r);
-    VJ.exporter = (m) => exporter(m || (() => {}));
-    VJ.rapport = async () => { ficher(); await new Promise((r) => setTimeout(r, 300)); const r = await demander({ t: 'lire' }, null, 30000); return (await rapport(r.r)).text(); };
+    VJ.exporter = (m, tout) => exporter(m || (() => {}), tout);
+    VJ.rapport = async (tout) => { ficher(); await new Promise((r) => setTimeout(r, 300)); const r = await demander({ t: 'lire' }, null, 30000); return (await rapport(r.r, tout === false ? dernierExport() : 0)).text(); };
     VJ.vider = vider;
     VJ.analyses = () => ({ fige: figeDepuis ? perf() - figeDepuis : 0, noir: etatNoir.genre, base: etatNoir.base.slice() });
     VJ.casser = () => { erreurInterne(new Error('essai')); };
@@ -832,8 +1063,8 @@
     function peindre() {
       if (!posee) return;
       pastille.className = 'p' + (api.arrete() ? ' off' : '');
-      hote.style.display = api.suspendu() ? 'none' : 'block';
-      if (api.suspendu()) fermer();
+      const cache = api.suspendu() || api.enEssai(); hote.style.display = cache ? 'none' : 'block';
+      if (cache) fermer();
     }
     function fermer() { if (panneau) { panneau.remove(); panneau = null; } }
     function ouvrir() {
@@ -850,11 +1081,14 @@
         const c = el('div', 'col', f);
         if (api.arrete()) bouton(c, 'Reprendre', () => { api.arreter(false); fermer(); });
         else bouton(c, 'Signaler un problème', signalement);
-        bouton(c, 'Exporter le journal', () => { api.exporter(dire).catch(() => dire('L’export a échoué.')); });
+        if (api.essais) bouton(c, 'Essais automatiques', () => { dire('J’ouvre la liste…'); api.essais().then((ok) => { if (ok) fermer(); else dire('Les essais ne sont pas dans cette version.'); }); });
+        const depuis = api.dernierExport(), sortir = (tout) => () => { api.exporter(dire, tout).catch(() => dire('L’export a échoué.')); };
+        bouton(c, depuis ? 'Exporter depuis le dernier export' : 'Exporter le journal', sortir(false));
+        if (depuis) bouton(c, 'Exporter tout le journal', sortir(true));
         const v = bouton(c, 'Vider', () => { if (v.dataset.sur) api.vider().then(() => dire('Journal vidé.')); else { v.dataset.sur = 1; v.textContent = 'Toucher encore pour tout effacer'; } });
         if (!api.arrete()) bouton(c, 'Arrêter', () => { api.arreter(true); fermer(); });
         bouton(c, 'Fermer', fermer);
-        message = el('p', '', f, 'Tout reste sur ton appareil.');
+        message = el('p', '', f, (depuis ? 'Dernier export : ' + new Date(depuis).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '. ' : '') + 'Tout reste sur ton appareil, tu n’as rien à vider.');
       }
       function signalement() {
         f.textContent = ''; el('h2', '', f, 'Qu’est-ce qui cloche ?');

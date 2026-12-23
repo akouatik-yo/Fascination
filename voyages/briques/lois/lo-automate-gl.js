@@ -96,23 +96,17 @@ void main(){
   o = vec4(float(s) / 255., 0., 0., 1.);
 }`;
 
+  LO.programmesAutomate = () => [FS_BS, FS_WW, FS_DEPLI].map((f) => [VS, f, 'automate']);
   const PROG = new WeakMap(); // programmes partagés par contexte
   function programmes(gl) {
     let P = PROG.get(gl);
     if (P && gl.isProgram(P.bs.p)) return P;
-    const nuanceur = (type, src) => {
-      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('nuanceur automate : ' + gl.getShaderInfoLog(s));
-      return s;
+    const lier = (fs) => {
+      const q = LO.noyau.vgl(gl).programme(VS, fs, 'automate');
+      if (!q && !gl.isContextLost()) throw new Error('programme automate refusé');
+      return q || { p: null, u: {} };
     };
-    const lier = (fs, noms) => {
-      const p = gl.createProgram();
-      gl.attachShader(p, nuanceur(gl.VERTEX_SHADER, VS)); gl.attachShader(p, nuanceur(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('programme automate : ' + gl.getProgramInfoLog(p));
-      const u = {}; for (const n of noms) u[n] = gl.getUniformLocation(p, n);
-      return { p, u };
-    };
-    P = { bs: lier(FS_BS, ['uE', 'uT', 'uTore', 'uB', 'uS', 'uC']), ww: lier(FS_WW, ['uE', 'uT', 'uTore']), depli: lier(FS_DEPLI, ['uE', 'uWW']), vao: gl.createVertexArray() };
+    P = { bs: lier(FS_BS), ww: lier(FS_WW), depli: lier(FS_DEPLI), vao: gl.createVertexArray() };
     PROG.set(gl, P);
     return P;
   }

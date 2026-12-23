@@ -751,6 +751,9 @@ void main(){
     }
     col = mix(col, pr, pres);
   }
+  /* isolées, les cellules n'ont pas de voile autour d'elles : leur propre fluorescence monte, avec un halo */
+  float seul = 1. - pas01(.06, .30, a2.a);
+  col += max(col - fond - voile, 0.) * .75 * seul + (h1 * .75 + h2 * .9) * seul;
   if (dehors(g) > 0.) col = fond * .4;
   /* l'oculaire : le champ s'assombrit en rond, avec un soupçon d'aberration */
   vec2 q = (px - .5 * uVue.zw) / max(uVue.z, uVue.w) * 2.; float r2 = dot(q, q);
@@ -902,6 +905,8 @@ void main(){
     }
     col = mix(col, pr, pres);
   }
+  /* de loin, le cuivre garde sa lumière : le métal s'éclaire et baigne le verre autour de lui */
+  col += col * smoothstep(.04, .30, col.r - col.b) * .35 * loinV + CU * (a1.a * .30 + a2.a * .22 + a3.a * .14) * loinV;
   if (dehors(g) > 0.) {   /* la plaque s'arrête : un chant de verre poli, puis l'établi */
     vec2 dv = max(-g, g - vec2(uN)); float d = max(dv.x, dv.y) * uZoom;
     col = etabli * .5 + vec3(.10, .26, .25) * exp(-d / 3.) + a5.rgb * .2;
@@ -980,18 +985,9 @@ void main(){
     function programme(nom, fs) {
       let P = progs[nom];
       if (P) return P;
-      const sh = (type, src) => {
-        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('matière ' + nom + ' : ' + gl.getShaderInfoLog(s));
-        return s;
-      };
-      const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('matière ' + nom + ' : ' + gl.getProgramInfoLog(p));
-      const u = {};
-      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
-      for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
-      return (progs[nom] = { p, u });
+      const q = LO.noyau.vgl(gl).programme(VS, fs, 'matiere');
+      if (!q && !gl.isContextLost()) throw new Error('matière ' + nom + ' refusée');
+      return (progs[nom] = q || { p: null, u: {} });
     }
     function cible(w, h, flottant, mips) {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -1136,13 +1132,15 @@ void main(){
       oublier() { vu.version = -1; vu.moteur = null; },
       detruire() {
         liberer(); if (trame) gl.deleteTexture(trame);
-        for (const k in progs) gl.deleteProgram(progs[k].p);
+        for (const k in progs) if (!progs[k].commun) gl.deleteProgram(progs[k].p);
         gl.deleteVertexArray(vao);
       },
     };
   }
 
   const fiche = (s) => ({ id: s.id, nom: s.nom });
-  LO.matieres.automate = { styles: STYLES_AUTOMATE.map(fiche), creer: (gl) => creer(gl, STYLES_AUTOMATE, false) };
-  LO.matieres.wireworld = { styles: STYLES_WW.map(fiche), creer: (gl) => creer(gl, STYLES_WW, true) };
+  /* les programmes d'un banc d'automate, pour les compiler d'avance (mêmes textes que ceux demandés au dessin) */
+  const liste = (STYLES) => () => [FS_MEMO, FS_FLOU, ...STYLES.flatMap((s) => [FS_LUMIERE(s.L), s.V])].map((f) => [VS, f, 'matiere']);
+  LO.matieres.automate = { programmes: liste(STYLES_AUTOMATE), styles: STYLES_AUTOMATE.map(fiche), creer: (gl) => creer(gl, STYLES_AUTOMATE, false) };
+  LO.matieres.wireworld = { programmes: liste(STYLES_WW), styles: STYLES_WW.map(fiche), creer: (gl) => creer(gl, STYLES_WW, true) };
 })(window.LO);

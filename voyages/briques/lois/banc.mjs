@@ -218,7 +218,7 @@ const ui = await p.evaluate(() => {
 dire(ui.actions.length <= 3 && !ui.outils && !ui.temps && ui.tete === 0, 'au toucher : ' + ui.onglets + ' onglets, ' + ui.actions.join(' · ') + ' ; ni outils ni ligne du temps');
 
 console.log('destins');
-const naissance = await p.evaluate(async () => { window.__lo.copier(); await new Promise((r) => setTimeout(r, 120)); return window.__lo.instance.verifier().naissance; });
+const naissance = await p.evaluate(async () => { window.__lo.copier(); while (window.__lo.banc !== 'destins') await new Promise((r) => setTimeout(r, 30)); await new Promise((r) => setTimeout(r, 120)); return window.__lo.instance.verifier().naissance; });
 await dodo(2200);
 const apres = await p.evaluate(() => window.__lo.instance.verifier());
 dire(naissance < 1 && apres.naissance === 1 && apres.ecart === 0 && apres.type === 'lenia', 'copier : l’aquarium se dédouble (naissance ' + naissance.toFixed(2) + ' → ' + apres.naissance.toFixed(2) + ', ' + apres.type + ', écart ' + apres.ecart + '), deux êtres identiques');

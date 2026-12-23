@@ -27,7 +27,9 @@ quand la manivelle s'arrête, elle respire et la caméra s'approche : aucun plan
 - La presse ne calcule l'état d'une cuve (jusqu'à plusieurs secondes en rendu logiciel) qu'au moment de « Garder », après l'avoir annoncé.
 - Deux lettres : la loupe et le couplage ne sont plus dans la barre (deux doigts ; réglage). En écran bas, la lumière est dans « Plus ».
 - État des champignons : vitesses gardées à demi-finesse ; écart à la réouverture 5,8 % (seuil de `verif-fluide etats` : 8 % pour eux,
-  3 % pour les autres ; encre : 5 % pour tous).
+  3 % pour les autres ; encre : 5 % pour tous). Pourquoi 8 % : les tiges
+  des champignons font quelques cases de large ; garder leurs vitesses en pleine finesse grossirait l'état à enregistrer, et l'écart
+  ne porte que sur les détails du mouvement après réouverture (l'encre, ce qu'on voit, reste tenue à 5 %).
 
 ## Limites
 - Essayé seulement en rendu logiciel : rien de mesuré sur tablette ni sur téléphone ; le son n'a jamais été écouté.

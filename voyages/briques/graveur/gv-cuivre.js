@@ -111,6 +111,7 @@ void main(){ vec2 mm = mix(uVue.xy, uVue.zw, vUv);
   else { c *= encrage(t.xy, uAbs); c += max(0., re) * t.r * vec3(.045, .040, .034); }
   o = vec4(srgb(c) + (h2(gl_FragCoord.xy) - .5) / 255., 1.); }`;
 
+  const programmes = (C) => { for (const fs of [FS_RELIEF, FS_MOMENTS, FS_TAMPON, FS_ESSUIE, FS_TIRAGE, FS_PHOTO]) C.programme(null, fs, 'cuivre'); };
   function creer(C, o) {
     o = o || {};
     const gl = C.gl, T = o.taille || 2048, cote = o.cote || 228, dc = cote / 2, cadre = [-dc, -dc, dc, dc];
@@ -227,5 +228,5 @@ void main(){ vec2 mm = mix(uVue.xy, uVue.zw, vUv);
   // moments en 16 bits flottants : même mécanique que la feuille, autre format
   function mip16(C, n, niveaux) { return O.feuilleMip(C, n, n, niveaux, C.gl.RGBA16F); }
 
-  GV.cuivre = { creer, ENCRES, MATIERES, nautile, GLSL_FEUILLE, FEUILLE: VERSO, BURIN };
+  GV.cuivre = { programmes, creer, ENCRES, MATIERES, nautile, GLSL_FEUILLE, FEUILLE: VERSO, BURIN };
 })();

@@ -22,6 +22,9 @@ Atelier de dessin mécanique d'un autre siècle : harmonographe, compas à roues
 ## Choix
 Ouverture sur l'harmonographe en plein tracé ; encre sur ivoire ; atelier en fin de jour ; pas de jeux (ni missions, ni défi, ni devinette de réglage).
 
+## Ouverture sans attente
+Compas, Fils et Cuivre : nuanceurs compilés sur la future toile (`VGL.preparer`) avant de monter le banc (`choisir`, aussi depuis « graver »). La liste du cuivre est dans `GV.presse.programmes`, `GV.cuivre.programmes`, `GV.papier.programmes` : un nuanceur ajouté au dessin doit y figurer. Reprendre un dessin du carnet sur un atelier jamais ouvert compile encore à la demande.
+
 ## Ce qui a été essayé (Chromium sans tête, rendu logiciel)
 Le bal en entier en horloge accélérée (deux images à 30 s d'écart par acte, mémoire et objets graphiques stables d'un tour à l'autre) ; deux pointeurs simultanés sur la vraie table aux fils ; rotation pendant le tracé, l'enregistrement, le carnet, la comparaison et le bal ; contexte graphique repris puis rendu sur chaque banc ; export, import et refus d'un fichier étranger.
 
@@ -29,5 +32,5 @@ Le bal en entier en horloge accélérée (deux images à 30 s d'écart par acte,
 - Jamais essayé sur une tablette : fluidité, chaleur, mémoire réelle, gestes au doigt.
 - Le son n'a jamais été écouté.
 - Le bal n'a pas été regardé en temps réel.
-- Sur les vues « feuille » éloignées, un trait fin et isolé reste pâle.
+- Sur les vues « feuille » éloignées, un trait fin et isolé reste plus pâle que de près (encrage de l'ivoire renforcé : 0,82 → 1,75).
 - La boutique n'a pas d'entrée pour ce module (texte proposé dans `A-AJOUTER.md`).

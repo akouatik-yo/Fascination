@@ -83,5 +83,5 @@ void main(){
     return T;
   }
 
-  GV.papier = { creer, SORTES, alea };
+  GV.papier = { programmes: (C) => C.programme(null, FS, 'papier'), creer, SORTES, alea };
 })();

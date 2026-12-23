@@ -14,15 +14,8 @@ precision highp float; precision highp int; precision highp sampler2D;
 out vec4 o;
 `;
   function programme(gl, fs) {
-    const p = gl.createProgram();
-    for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, TETE + fs]]) {
-      const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(s));
-      gl.attachShader(p, s); gl.deleteShader(s);
-    }
-    gl.linkProgram(p);
-    const u = {};
-    return { p, u: (n) => (n in u ? u[n] : (u[n] = gl.getUniformLocation(p, n))) };
+    const q = N.vgl(gl).programme(VS, TETE + fs, 'destins') || { p: null, u: {} };
+    return { p: q.p, commun: q.commun, u: (n) => (n in q.u ? q.u[n] : (q.u[n] = q.p && gl.getUniformLocation(q.p, n))) };
   }
   function texture(gl, l, h, fmt, filtre) {
     const t = gl.createTexture();
@@ -133,7 +126,7 @@ void main(){
         const prochain = s === 0 ? (R.B >> compte) & 1 : s === 1 ? ((R.S >> compte) & 1 ? 1 : R.C > 2 ? 2 : 0) : s + 1 >= R.C ? 0 : s + 1;
         return { x, y, generation: gen, valeur: s, voisins, compte, prochain };
       },
-      detruire() { liberer(gl, A, B); gl.deleteProgram(P.p); }
+      detruire() { liberer(gl, A, B); if (!P.commun) gl.deleteProgram(P.p); }
     };
     return m;
   }
@@ -252,7 +245,7 @@ void main(){
         gl.uniform1f(P.e.u('uZoom'), o.zoom); gl.uniform2f(P.e.u('uN'), l, h); gl.uniform1f(P.e.u('uT'), o.t || 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
-      detruire() { liberer(gl, L1, L2, F1, F2); for (const k in P) gl.deleteProgram(P[k].p); }
+      detruire() { liberer(gl, L1, L2, F1, F2); for (const k in P) if (!P[k].commun) gl.deleteProgram(P[k].p); }
     };
   }
   LO.matieres['bs-simple'] = { styles: [{ id: 'eau', nom: 'Phosphorescence' }], creer: creerMatiere };
@@ -429,7 +422,7 @@ void main(){
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.disable(gl.BLEND);
       },
-      detruire() { liberer(gl, E, E2, F1, F2, F3, F4); etages.forEach((e) => liberer(gl, e.c)); if (somme) gl.deleteProgram(somme.p); for (const k in P) gl.deleteProgram(P[k].p); }
+      detruire() { liberer(gl, E, E2, F1, F2, F3, F4); etages.forEach((e) => liberer(gl, e.c)); if (somme && !somme.commun) gl.deleteProgram(somme.p); for (const k in P) if (!P[k].commun) gl.deleteProgram(P[k].p); }
     };
   }
 
@@ -921,5 +914,6 @@ void main(){
     return instance;
   }
 
+  LO.programmesDestins = () => [FS_PAS, FS_LUEUR, FS_FLOU, FS_EAU, FS_ECART, FS_ECART_VUE, FS_SOMME].map((f) => [VS, TETE + f, 'destins']);
   LO.bancs.destins = { id: 'destins', nom: 'Deux destins', phrase: 'Le même monde deux fois, une seule différence.', moteur: 'automate', creer };
 })(window.LO);

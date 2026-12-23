@@ -122,9 +122,12 @@ void main(){
   vec4 X = texture(uXa, vUv); float n = (uPoids.x * (gr(X.xy, uGr.x) - .5) + uPoids.y * (gr(X.zw, uGr.y) - .5)) / length(uPoids) + .5;
   float f = .5 + .5 * cos(t2 - 1.92), ec = mix(.36, .02 + .98 * f * f * (3. - 2. * f), couche);   // miroir : ne brillent que les plaques tournées vers la fenêtre
   float soie = clamp((n - .5) * 2.6, -1., 1.), v = ec * (1. + (.14 + .52 * couche) * soie) + .05 * soie * couche, pt = smoothstep(.70, .86, n) * smoothstep(.45, .95, ec);
-  vec3 creux = vec3(.085, .098, .120), argent = vec3(.905, .915, .910), col = mix(creux, argent, clamp(v, 0., 1.)) + pt * vec3(.22, .22, .20);
+  vec3 creux = vec3(.050, .085, .165), argent = vec3(.955, .925, .880), col = mix(creux, argent, clamp(v, 0., 1.)) + pt * vec3(.22, .22, .20);
   col *= mix(vec3(1.), vec3(1.03, 1., .955), smoothstep(.45, .95, v));
-  if (uLum == 1) col = col * vec3(.13, .13, .26) + siEmis(texture(uE0, vUv), texture(uE1, vUv)) * .5 * (.35 + .9 * v); else col *= exp(-.13 * siOD(texture(uE0, vUv), texture(uE1, vUv)));
+  if (uLum == 1) col = col * vec3(.13, .13, .26) + siEmis(texture(uE0, vUv), texture(uE1, vUv)) * .5 * (.35 + .9 * v); else {   // les encres teintent franchement le mica, qui s'irise selon la façon dont il est couché
+    col *= exp(-.55 * siOD(texture(uE0, vUv), texture(uE1, vUv)));
+    col *= mix(vec3(1.), .66 + .52 * cos(t2 + vec3(0., 2.09, 4.19)) * .65 + .34, couche * .45 * smoothstep(.25, .8, v));
+  }
   if (uLum == 2) col *= vec3(1., .955, .87);
   vec2 bas = vec2(0.), hau = vec2(1.); if (uCl.y > 0.){ if (uCl.x < .5){ if (s.x > .5) bas.x = .5 + .5 * uCl.y; else hau.x = .5 - .5 * uCl.y; } else { if (s.y > .5) bas.y = .5 + .5 * uCl.y; else hau.y = .5 - .5 * uCl.y; } }
   float dedans = uBac > .5 && (s.x < bas.x || s.y < bas.y || s.x > hau.x || s.y > hau.y) ? 0. : 1.;

@@ -245,7 +245,7 @@
     }
     function graver(oe) {
       oe = oe || oeuvreCourante(); if (!oe) { E.toast('Laisse d’abord la plume dessiner un peu.'); return; }
-      derniereOeuvre = nommer(oe); E.tiroir(null); aller('cuivre');
+      derniereOeuvre = nommer(oe); E.tiroir(null); choisir('cuivre');
     }
     const signature = (oe) => oe.machine + JSON.stringify(oe.parametres) + (oe.jusqua || '');
     /* la planche de cuivre reçoit le dernier dessin, sans recommencer s'il est déjà dessus */
@@ -266,7 +266,7 @@
     /* les nuanceurs d'un atelier se compilent avant qu'on le monte : la page reste vivante, l'ancien banc continue */
     const preps = {}; let voulu = null;
     function preparation(id, urgent) {
-      if (insts[id] || id === 'cuivre' || !GV.bancs[id] || !(window.VGL && VGL.preparer && window.TIRAGE && GV.machines && GV.machines.programmes)) return null;
+      if (insts[id] || !GV.bancs[id] || !(window.VGL && VGL.preparer && window.TIRAGE && GV.machines && GV.machines.programmes)) return null;
       let p = preps[id];
       if (p) { if (urgent) p.w.presser(); return p; }
       const toile = document.createElement('canvas');
@@ -274,7 +274,8 @@
       if (!gl) return null;
       try {
         const liste = [], faux = { gl: {}, programme: (...a) => { liste.push(a); return null; }, texture: () => null, liberer() {} };
-        GV.machines.programmes(faux); TIRAGE.creer(faux, { niveaux: 4 });
+        if (id === 'cuivre') { GV.presse.programmes(faux, qualite.niveau === 'eco' ? 5 : 9); GV.cuivre.programmes(faux); GV.papier.programmes(faux); if (GV.trait) GV.trait.programmes(faux); }
+        else { GV.machines.programmes(faux); TIRAGE.creer(faux, { niveaux: 4 }); }
         return (preps[id] = { toile, gl, w: VGL.preparer(gl, liste, { urgent }) });
       } catch (e) { console.warn(e); return null; }
     }

@@ -19,7 +19,7 @@
   function creer(hote, ctx) {
     ctx = ctx || {};
     const M = GV.presse.math, dire = (n, d) => ne && ctx.evenement && ctx.evenement(n, d); let ne = false;       // rien ne sort avant la fin de creer()
-    const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
+    const cv = ctx.toile || document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
     let perduE = null; const niv = () => { const q = ctx.qualite || {}; return q.niveau === 'eco' || q.niveau === 'moyenne' || q.niveau === 'haute' ? q.niveau : (q.echelle || 1) > .9 ? 'haute' : (q.echelle || 1) > .6 ? 'moyenne' : 'eco'; }, BUD = { eco: 7e5, moyenne: 1.2e6, haute: 2.2e6 };
     const C = VGL.creer(cv, { nom: 'cuivre', antialias: false, depth: false, perdu() { perduE = etat(); }, restaure() { GV.trait.oublier(C); fabriquer(); ne = false; restaurer(perduE); ne = true; dire('etat'); } });      // l'anticrénelage est fait par la scène, selon la qualité
     if (!C) { hote.textContent = 'WebGL 2 est nécessaire pour cet atelier.'; return null; }

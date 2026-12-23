@@ -32,9 +32,11 @@
 
   function lancerDepart(app, b, p) {
     app.E.fermerFeuille();
-    const v = app.ouvrir(b); v.dessin = false; v.inst.appliquer(p); v.inst.pause(false);
-    if (v.histo) v.histo.vider();
-    app.majBarre(); app.E.reveiller();
+    app.aller(b, (v) => {
+      v.dessin = false; v.inst.appliquer(p); v.inst.pause(false);
+      if (v.histo) v.histo.vider();
+      app.majBarre(); app.E.reveiller();
+    });
   }
   async function garder(app) {
     const inst = app.instance(), banc = app.banc(), m = inst.moteur;
@@ -64,13 +66,15 @@
   }
   function reprendre(app, d) {
     app.E.fermerFeuille();
-    try {
-      const v = app.ouvrir(d.banc); v.dessin = false;
-      if (d.greffon) { app.majBarre(); v.inst.ouvrirGreffon(d.greffon); return; }
-      v.inst.restaurer(d.etat); v.inst.pause(false);
-      if (v.histo) v.histo.vider();
-      app.majBarre(); app.E.reveiller();
-    } catch (e) { console.warn(e); app.toast('Cette fiche ne peut pas être rouverte.', 4000); }
+    app.aller(d.banc, (v) => {
+      try {
+        v.dessin = false;
+        if (d.greffon) { app.majBarre(); v.inst.ouvrirGreffon(d.greffon); return; }
+        v.inst.restaurer(d.etat); v.inst.pause(false);
+        if (v.histo) v.histo.vider();
+        app.majBarre(); app.E.reveiller();
+      } catch (e) { console.warn(e); app.toast('Cette fiche ne peut pas être rouverte.', 4000); }
+    });
   }
 
   function ouvrir(app) {

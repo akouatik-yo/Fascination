@@ -30,12 +30,12 @@ Relevé fait sur tous les messages de livraison et les notes des modules. État 
 - ◐ Fractales (reste : romanesco ; début et fin à juger) : image molle au plus profond (vers 200 s) ; zones sombres à arêtes droites dans le romanesco ; une minute de fractale entière au début et à la fin.
 ## Lot 7 — les sept machines de décembre
 - ☑ La Note : cuve pauvre loin des résonances ; plaque discrète au concert sur téléphone.
-- ☐ Graveur : trait trop pâle aux fils, vu de loin ; dessins aux cordes maigres ; spectacle jamais joué en temps réel.
-- ☐ Aquarium : microscope discret quand les cellules sont isolées ; circuits sombres de loin.
+- ◐ Graveur (reste : dessins très fins clairs de loin, spectacle en temps réel) : trait trop pâle aux fils, vu de loin ; dessins aux cordes maigres ; spectacle jamais joué en temps réel.
+- ☑ Aquarium : microscope discret quand les cellules sont isolées ; circuits sombres de loin.
 - ◐ Tisserand (16 plans sur 17 vus) : défilé jamais joué d'une traite.
-- ☐ Sirop : passage aux paillettes gris ; spectacle jamais joué d'une traite ; tolérance de vitesse des champignons à justifier.
+- ☑ Sirop : passage aux paillettes gris ; spectacle jamais joué d'une traite ; tolérance de vitesse des champignons à justifier.
 - ☑ Auberge : export d'image depuis la coquille ; vignettes des tableaux animés.
-- ☐ Îles : éruption et plongée sous l'île lourdes.
+- ☐ Îles (et « Deux plaques » qui fige à l'ouverture) : éruption et plongée sous l'île lourdes.
 ## Hors de portée ici
 - Son (jamais écouté), fluidité réelle, capteurs, micro, MIDI, enregistrement du journal : essais sur appareil. Le journal d'essai doit y répondre.
 - Objets d'entrée des modules récents dans la boutique : décor gelé.

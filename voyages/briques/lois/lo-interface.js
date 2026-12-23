@@ -465,6 +465,7 @@
     function creerBanc(id) {
       const hote = el('div', 'lo-hote'); hote.hidden = true; scene.appendChild(hote);
       if (id === 'menagerie' && toilePrete) { hote.toilePrete = toilePrete; toilePrete = null; }
+      if (pretes[id]) { hote.toilePrete = pretes[id].toile; delete pretes[id]; }
       const v = { hote, inst: null, histo: null, dessin: false, veille: { quand: 0, noirs: 0, erreurs: 0, secours: null, averti: false } };
       vivants[id] = v;
       const ctx = N.creerCtx({
@@ -509,7 +510,38 @@
     }
     function patienter(v) { v.veille.quand = performance.now() + 4000; v.veille.noirs = 0; }
     function tailler() { const a = actuel(); if (a) a.inst.taille(a.hote.clientWidth || window.innerWidth, a.hote.clientHeight || window.innerHeight, window.devicePixelRatio || 1); }
+    /* un monde jamais ouvert : ses programmes se compilent d'abord, sur sa future toile, pendant que l'ancien reste vivant */
+    const pretes = {};
+    const AUTOMATE = (genre) => () => [...LO.programmesAutomate(), ...LO.matieres[genre].programmes()];
+    const A_PREPARER = {
+      jardin: [AUTOMATE('automate'), { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }],
+      damier: [AUTOMATE('wireworld'), { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }],
+      destins: [() => [...LO.programmesDestins(), ...LO.programmesAutomate(), ...LO.matieres.automate.programmes()], { alpha: false, antialias: false, preserveDrawingBuffer: false }]
+    };
+    function preparerBanc(id, urgent) {
+      let p = pretes[id];
+      if (p || vivants[id] || !A_PREPARER[id] || !bancs[id] || !(window.VGL && window.VGL.preparer)) return p;
+      try {
+        const c = document.createElement('canvas'), g = c.getContext('webgl2', A_PREPARER[id][1]);
+        if (g) p = pretes[id] = { toile: c, gl: g, w: window.VGL.preparer(g, A_PREPARER[id][0](), { urgent }) };
+      } catch (e) { console.warn(e); }
+      return p;
+    }
+    let attendu = null;
+    function aller(id, suite) {
+      attendu = id;
+      const p = !vivants[id] && preparerBanc(id, true);
+      if (!p) { const v = ouvrir(id); if (suite) suite(v); return; }
+      if (p.w.fini) { const v = ouvrir(id); if (suite) suite(v); return; }
+      p.w.presser();
+      majOnglets(id);
+      p.w.promesse.then(() => window.VGL.apres(p.gl, 1500)).then(() => {
+        if (attendu !== id) return;
+        const v = ouvrir(id); if (suite) suite(v);
+      });
+    }
     function ouvrir(id) {
+      attendu = id;
       if (C) C.fermer();
       if (id === courant) return actuel();
       const avant = actuel();
@@ -524,12 +556,13 @@
       const a = actuel();
       const etat = depuis || (a.inst.moteur && a.inst.moteur.etat && a.inst.etat());
       if (!etat) return;
-      const d = ouvrir('destins');
-      d.inst.restaurer({ moteur: etat.moteur, style: etat.style, vue: etat.vue, naissance: true });
-      if (d.histo) d.histo.vider();
-      majBarre(); E.reveiller();
+      aller('destins', (d) => {
+        d.inst.restaurer({ moteur: etat.moteur, style: etat.style, vue: etat.vue, naissance: true });
+        if (d.histo) d.histo.vider();
+        majBarre(); E.reveiller();
+      });
     }
-    const majOnglets = () => E.racine.querySelectorAll('.e-onglet').forEach((b, i) => b.setAttribute('aria-selected', String(ORDRE[i] === courant)));
+    const majOnglets = (id) => E.racine.querySelectorAll('.e-onglet').forEach((b, i) => b.setAttribute('aria-selected', String(ORDRE[i] === (id || courant))));
 
     /* un réglage de loi modifie l'histoire : on l'encadre pour que le temps reste exact (les destins le font eux-mêmes) */
     let loiT = 0;
@@ -557,7 +590,7 @@
       tailler();
     }
 
-    const onglets = ORDRE.map((id) => ({ id, nom: COURTS[id], icone: IC[id], action: () => ouvrir(id) }));
+    const onglets = ORDRE.map((id) => ({ id, nom: COURTS[id], icone: IC[id], action: () => aller(id) }));
     if (LO.carnet) onglets.push({ id: 'carnet', nom: COURTS.carnet, icone: IC.carnet, action: () => { if (C) C.fermer(); LO.carnet.ouvrir(app); } });
     E = window.ECRIN.creer({
       hote: document.body, cle: 'lois', titre: 'L’Aquarium des lois minuscules', peau: 'discrete', delai: 12,
@@ -577,7 +610,7 @@
     E.racine.insertBefore(poignee, E.racine.querySelector('.e-voile'));
     const app = {
       E, instance: () => actuel().inst, reglant: () => reglant(actuel(), courant), historique: () => actuel().histo || { geste() {}, noter() {}, suivre() {} }, banc: () => courant, def: (id) => bancs[id],
-      ouvrir: (id) => ouvrir(id), copier, toast: (t, ms) => E.toast(t, ms), reduit, majBarre: () => majBarre(),
+      ouvrir: (id) => ouvrir(id), aller, copier, toast: (t, ms) => E.toast(t, ms), reduit, majBarre: () => majBarre(),
       /* le spectacle prend tout l'écran : les bancs dorment pendant ce temps */
       endormir(oui) { endormi = !!oui; const a = actuel(); if (a) { a.inst.actif(!oui); a.hote.hidden = !!oui; if (!oui) tailler(); } if (C) C.fermer(); },
       decalage: () => parseInt(actuel().hote.style.left, 10) || 0,
@@ -631,8 +664,10 @@
       }
     }, { max: 0.5 });
     boucle.demarrer();
+    /* au repos, les autres mondes se préparent l'un après l'autre */
+    ['jardin', 'damier', 'destins'].forEach((id, i) => setTimeout(() => preparerBanc(id, false), 4000 + 2500 * i));
     window.__lo = {
-      ouvrir, copier, couvercle: C, ecrin: E, app, son, dessiner,
+      ouvrir, aller, copier, couvercle: C, ecrin: E, app, son, dessiner,
       get banc() { return courant; }, get instance() { return actuel().inst; }, get historique() { return actuel().histo; }
     };
     };

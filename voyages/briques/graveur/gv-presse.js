@@ -352,9 +352,26 @@ void main(){ vec2 mm = vL.xy; vec3 n = normalize(vN), v = normalize(uOeil - vP);
   sortie = vec4(min(c, vec3(4.)), 1.); }`;
   const LAMPE_D = [-40, 1215, -95];
 
+  const entete = (d) => TETE.replace('es\n', 'es\n' + d);
+  const PRG_REFLETS = () => [null, entete('#define CUIRE\n').replace('in vec3 vP, vN, vL; in vec2 vU; in vec4 vO;', 'in vec2 vUv; vec3 vP, vN, vL; vec2 vU; vec4 vO;') + 'uniform int uF; uniform float uR; void main(){ vec2 q = vUv * 2. - 1.; vec3 d = uF == 0 ? vec3(1., -q.y, -q.x) : uF == 1 ? vec3(-1., -q.y, q.x) : uF == 2 ? vec3(q.x, 1., q.y) : uF == 3 ? vec3(q.x, -1., -q.y) : uF == 4 ? vec3(q.x, -q.y, 1.) : vec3(-q.x, -q.y, -1.); sortie = vec4(piece(vec3(0., -60., 40.), normalize(d), uR), 1.); }', 'reflets'];
+  const PRG_FOND = () => ['#version 300 es\nout vec2 vUv; void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); vUv = p * .5 + .5; gl_Position = vec4(p, 1., 1.); }', entete('#define CUIRE\n').replace('in vec3 vP, vN, vL; in vec2 vU; in vec4 vO;', 'in vec2 vUv; vec3 vP, vN, vL; vec2 vU; vec4 vO;') + `uniform vec3 uX, uY, uZ; uniform vec4 uK, uMur; uniform float uMy; uniform sampler2D uFond; uniform vec2 uFlou;
+void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uX * (q.x + uK.z) * uK.x + uY * (q.y + uK.w) * uK.y - uZ); vec3 p = uOeil + d * ((uMy - uOeil.y) / max(d.y, .02)); vec2 u = (p.xz - uMur.xy) / uMur.zw; vec3 c = vec3(0.); float a = h2(gl_FragCoord.xy) * .35;
+  for (int i = 0; i < 5; i++) { float b = float(i) * 1.2566 + a; c += textureLod(uFond, u + vec2(cos(b), sin(b)) * uFlou, 2.3).rgb; } c *= .2 * mix(.24, .80, smoothstep(-1300., -800., p.z));      // sous l'établi, l'ombre
+  vec2 la = (p.xz - vec2(-40., -70.)) / 190.; c += vec3(1., .52, .20) * .16 / (1. + 3. * dot(la, la)); sortie = fin(c); }`, 'fond'];
+  const PRG_CADRES = () => [null, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ vec2 f = abs(fract(vUv * 2.) - .5); float m = smoothstep(.41, .405, max(f.x, f.y)); vec3 c = mix(vec3(.80, .74, .62), vec3(.88, .83, .71) * exp(-texture(uT, vUv).rgb * .8), m); o = vec4(c * (1. - .25 * smoothstep(.012, .0, abs(max(f.x, f.y) - .41))), 1.); }', 'cadres'];
+  const PRG_VUE = () => [null, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o = vec4(texture(uT, vUv).rgb, 1.); }', 'vue'];
+  /* la liste de tous les nuanceurs de la scène, pour les compiler d'avance (mêmes textes que ceux demandés au dessin) */
+  function programmes(C, NO) {
+    const SRC = Object.assign({ PLAQUE: FS_PLAQUE, FEUILLE: FS_FEUILLE, LANGE: FS_LANGE }, MATIERES);
+    const mat = (nom, fs, defs) => C.programme(VS.replace('es\n', 'es\n' + defs), TETE.replace('es\n', 'es\n' + defs + '#define NO ' + NO + '\n') + fs, 'presse ' + nom);
+    for (const k in SRC) mat(k, SRC[k], '');
+    mat('DECOR', 'uniform vec3 uLa;\n' + FS_DECOR, ''); mat('ACIER', SRC.ACIER, '#define PLATEAU\n');
+    mat('FEUILLE', SRC.FEUILLE, '#define NAPPE\n'); mat('LANGE', SRC.LANGE, '#define NAPPE\n'); mat('FEUILLE', SRC.FEUILLE, '#define CALQUE\n');
+    C.programme(VS, FS_PROF, 'ombre'); C.programme(VS.replace('es\n', 'es\n#define NAPPE\n'), FS_PROF, 'ombre nappe');
+    for (const p of [PRG_REFLETS, PRG_FOND, PRG_CADRES, PRG_VUE]) C.programme(...p());
+  }
   function creer(C, pl) {
     const gl = C.gl, G = pieces(), objets = {}, P = {}; let mort = false, NO = 9;
-    const entete = (d) => TETE.replace('es\n', 'es\n' + d);
     const mat = (nom, fs, defs) => { const cle = nom + (defs || '') + NO; return P[cle] || (P[cle] = relier(C.programme(VS.replace('es\n', 'es\n' + (defs || '')), entete((defs || '') + '#define NO ' + NO + '\n') + fs, 'presse ' + nom))); };
     // la carte de reflets vit sur l'unité 14 (gl.js ne connaît que les textures planes)
     function relier(p) { if (p && p.u.uCube) { gl.useProgram(p.p); gl.uniform1i(p.u.uCube, 14); } return p; }
@@ -379,15 +396,12 @@ void main(){ vec2 mm = vL.xy; vec3 n = normalize(vN), v = normalize(uOeil - vP);
     /* reflets : la pièce, cuite dans un cube de 128, un niveau par degré de flou */
     const cube = gl.createTexture(); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube); const H16 = C.caps.cible16; gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 7, H16 ? gl.RGBA16F : gl.RGBA8, 128, 128);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    { const pc = C.programme(null, entete('#define CUIRE\n').replace('in vec3 vP, vN, vL; in vec2 vU; in vec4 vO;', 'in vec2 vUv; vec3 vP, vN, vL; vec2 vU; vec4 vO;') + 'uniform int uF; uniform float uR; void main(){ vec2 q = vUv * 2. - 1.; vec3 d = uF == 0 ? vec3(1., -q.y, -q.x) : uF == 1 ? vec3(-1., -q.y, q.x) : uF == 2 ? vec3(q.x, 1., q.y) : uF == 3 ? vec3(q.x, -1., -q.y) : uF == 4 ? vec3(q.x, -q.y, 1.) : vec3(-q.x, -q.y, -1.); sortie = vec4(piece(vec3(0., -60., 40.), normalize(d), uR), 1.); }', 'reflets');
+    { const pc = C.programme(...PRG_REFLETS());
       const f = gl.createFramebuffer(); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE); for (let m = 0; m < 7; m++) for (let k = 0; k < 6; k++) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + k, cube, m); gl.viewport(0, 0, 128 >> m, 128 >> m); C.utiliser(pc, { uF: k, uR: m / 6 }); C.plein(); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); C.liberer(pc); }
 
     /* le tableau du fond */
     let fond = null, fondV = -1;
-    const pFond = C.programme('#version 300 es\nout vec2 vUv; void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); vUv = p * .5 + .5; gl_Position = vec4(p, 1., 1.); }', entete('#define CUIRE\n').replace('in vec3 vP, vN, vL; in vec2 vU; in vec4 vO;', 'in vec2 vUv; vec3 vP, vN, vL; vec2 vU; vec4 vO;') + `uniform vec3 uX, uY, uZ; uniform vec4 uK, uMur; uniform float uMy; uniform sampler2D uFond; uniform vec2 uFlou;
-void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uX * (q.x + uK.z) * uK.x + uY * (q.y + uK.w) * uK.y - uZ); vec3 p = uOeil + d * ((uMy - uOeil.y) / max(d.y, .02)); vec2 u = (p.xz - uMur.xy) / uMur.zw; vec3 c = vec3(0.); float a = h2(gl_FragCoord.xy) * .35;
-  for (int i = 0; i < 5; i++) { float b = float(i) * 1.2566 + a; c += textureLod(uFond, u + vec2(cos(b), sin(b)) * uFlou, 2.3).rgb; } c *= .2 * mix(.24, .80, smoothstep(-1300., -800., p.z));      // sous l'établi, l'ombre
-  vec2 la = (p.xz - vec2(-40., -70.)) / 190.; c += vec3(1., .52, .20) * .16 / (1. + 3. * dot(la, la)); sortie = fin(c); }`, 'fond');
+    const pFond = C.programme(...PRG_FOND());
     function dessins() {           // quatre œuvres de l'atelier, encadrées
       const K = C.cible(1024, 1024, { format: 'rgba16f' }), pin = GV.trait.pinceau(C, 8192), R = GV.reglages || {}; GV.trait.outils.vider(C, K);
       const veux = [['compas', 'rosace'], ['pendules', 'papillon'], ['compas', 'soleil'], ['pendules', 'orbe']];
@@ -395,7 +409,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uX * (q.x + uK.z) * uK.x
         pin.vider(); GV.trait.outils.segmenter(pts, 0, pts.length >> 2, { largeur: .55, abs: [2.2, 2.0, 1.5] }, { plume: { l: .3, q: .3 }, couleur: (o) => o.abs }, { av: null, vit: 0 }, pin, null);
         const x = k % 2, y = k >> 1, c = 280; pin.peindre(K, [-140 - x * c, -140 - y * c, 420 - x * c, 420 - y * c]); });
       pin.liberer(); const T = C.cible(1024, 1024, { format: 'rgba8', mip: true });
-      const p = C.programme(null, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ vec2 f = abs(fract(vUv * 2.) - .5); float m = smoothstep(.41, .405, max(f.x, f.y)); vec3 c = mix(vec3(.80, .74, .62), vec3(.88, .83, .71) * exp(-texture(uT, vUv).rgb * .8), m); o = vec4(c * (1. - .25 * smoothstep(.012, .0, abs(max(f.x, f.y) - .41))), 1.); }', 'cadres');
+      const p = C.programme(...PRG_CADRES());
       gl.disable(gl.SCISSOR_TEST); C.passe(p, T, { uT: K }); C.liberer(p); C.liberer(K); gl.bindTexture(gl.TEXTURE_2D, T.t); gl.generateMipmap(gl.TEXTURE_2D); return T;
     }
     function peindreFond() {
@@ -476,7 +490,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uX * (q.x + uK.z) * uK.x
       gl.bindRenderbuffer(gl.RENDERBUFFER, T.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, m, gl.RGBA8, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, T.z); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, m, gl.DEPTH_COMPONENT24, w, h);
       gl.bindFramebuffer(gl.FRAMEBUFFER, T.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, T.c); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, T.z); gl.bindFramebuffer(gl.FRAMEBUFFER, null); cle = '';
     }
-    const pVue = C.programme(null, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o = vec4(texture(uT, vUv).rgb, 1.); }', 'vue');
+    const pVue = C.programme(...PRG_VUE());
     function ombres(l, cam, change) {
       // cadrage par crans : la carte des pièces fixes sert tant qu'on regarde au même endroit
       const c = [Math.round(cam.cible[0] / 110) * 110, Math.round(cam.cible[1] / 110) * 110, 0], r = Math.ceil((cam.rayon || 420) / 90 + .8) * 90, k = c + '|' + r + '|' + TO, LV = regard([c[0] + L[0] * 1500, c[1] + L[1] * 1500, c[2] + L[2] * 1500], c).m, LP = mult(ortho(r, 300, 2700), LV);
@@ -530,5 +544,5 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uX * (q.x + uK.z) * uK.x
   }
 
 
-  GV.presse = { creer, profil, math: { V, mult, trans, tourne, chaine, echelle, regard, perspective, ID }, RH, RB, ROUE: [0, ROUE_Y, ROUE_Z], SOL };
+  GV.presse = { programmes, creer, profil, math: { V, mult, trans, tourne, chaine, echelle, regard, perspective, ID }, RH, RB, ROUE: [0, ROUE_Y, ROUE_Z], SOL };
 })();

@@ -37,6 +37,9 @@ node voyages/briques/lois/verif-lenia.mjs [--long [pas]]    # moteur Lenia contr
 - **Carnet** : « Garder cette découverte » (état, loi, cadrage, matière, image), « Garder la forme (greffon) » dans la ménagerie.
 - **Spectacle** : I la pluie puis les archipels ; II la constellation de pulsars puis le ballet des canons ; III la cuve aux six espèces ; IV les deux histoires ; V la ville de cuivre puis l'additionneur et son relevé ; VI une graine en miroir sous cinq lois successives (composition du module). Chaque acte avance d'après sa propre horloge ; `LO.spectacle.controle(i)` porte un acte à son instant et le vérifie. Toucher ajoute gouttes, planeurs, visiteurs ou étincelles.
 
+## Ouverture sans attente
+Ménagerie au lancement ; Jardin, Damier et Destins par `aller(id)` (onglets, copie, carnet) : leurs programmes sont compilés sur leur future toile (`VGL.preparer`) pendant que le monde affiché continue, et préparés au repos dès le lancement. `__lo.ouvrir` reste immédiat (essais). Le spectacle compile encore à l'entrée de ses actes.
+
 ## Reste à faire
 Rien n'a été essayé sur un vrai appareil : cadences et chaleur sur la tablette, son écouté, pincements. En rendu logiciel, la phosphorescence vue à 10-12 px par case coûte nettement plus cher (82 à 112 ms par image) .
 

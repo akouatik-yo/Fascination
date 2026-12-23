@@ -113,7 +113,7 @@ vec3 rendu(vec2 mm){
   vec4 D = depot(mm + fil);
   float voisin = .25 * (depot(mm + vec2(uE, 0.)).a + depot(mm - vec2(uE, 0.)).a + depot(mm + vec2(0., uE)).a + depot(mm - vec2(0., uE)).a);
   float bord = clamp((D.a - voisin) * 1.1 + .18, 0., .5);                        // l'encre se retire vers le bord en séchant
-  vec3 T = exp(-D.rgb * (.62 + .62 * P.a) * (.78 + bord) * .82);                  // un passage laisse voir le papier, le croisement est plus sombre
+  vec3 T = exp(-D.rgb * (.62 + .62 * P.a) * (.78 + bord) * 1.75);                  // encrage franc : un trait fin reste lisible vu de loin, le croisement est plus sombre
   vec3 c = lin3(P.rgb) * eclairage(mm, .55);
   return c * T + vec3(.004, .006, .011) * (1. - exp(-D.a * .9));
 }`,

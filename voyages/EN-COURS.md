@@ -6,6 +6,7 @@ Historique détaillé des décisions : `voyages/decisions.md`. État court : `vo
 maj : 23/12/2026 12:42 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 12:45 : Cristal E (bismuth, jardin) FINI et commité.** Agent du son lancé : aa53f4515bc96620b (Opus), s'arrête après les feux d'artifice pour relecture. Prochaines places : `tablette/BRIEF-ILES.md`, lots 6 et 7, puis G et C du Cristal (`cristal/G/SUITE.md`, `cristal/C/SUITE.md`).
 - **23/12/2026 12:42 : LE SON EST MAUVAIS SUR LA TABLETTE** (retour du commanditaire) : grésille, crachote puis se coupe dès que les sons se superposent, surtout dans les feux d'artifice ; aucun souci sur un PC puissant. Lecture : tampon le plus court, jusqu'à 70 voix de plusieurs nœuds, réverbération en direct, aucune reprise. PREMIÈRE PLACE LIBRE : brief scratchpad `son/BRIEF.md` (Opus élevé), moteur commun puis tous les modules. À inclure dans l'APK v7.
   - Il fera aussi les essais sur son téléphone : parcours « sans questions » au choix.
 - **23/12/2026 12:28 : ACCORD POUR L'APK v7, à construire quand TOUT ce qui est en cours est fini** (le commanditaire attend cette version pour faire tous les essais d'un coup ; pas d'APK intermédiaire). Contenu : Le Cristal, réserves (lots 1 à 7), Fractales, ouvertures sans gel (Îles, boutique), lieux corrigés, robot d'essais avec questions, étoiles et actions pour lui.

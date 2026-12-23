@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 22/12/2026 22:20 (Paris)
+maj : 23/12/2026 02:31 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -114,3 +114,6 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Un seuil de contrôle ne se relève pas pour faire passer une mesure : corriger la cause, ou remplacer le critère par un repère réel et sourcé. Demander aux agents la liste des seuils modifiés.
 - Quand deux agents se partagent un module, réserver les noms globaux dans le contrat (conflit SI.cuve).
 - Limite d'utilisation de 5 heures : une dizaine d'agents la vident en trois heures environ ; profiter de l'arrêt pour commiter une sauvegarde de travail, puis relancer chaque agent par message.
+- Fractales, cause prouvée le 23/12 : un écran ou une WebView peut plafonner à 30 images/s sans aucune charge. Ne jamais prendre `dt` pour une mesure de charge : mesurer le temps de calcul à part. Essai obligatoire à 33 ms constants, en plus de 120 et 300 ms.
+- Compter les pixels de maximum nul dans les captures : ils révèlent les calculs qui débordent (exp non borné, 0 × infini).
+

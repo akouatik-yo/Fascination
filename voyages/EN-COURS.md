@@ -3,9 +3,11 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 02:19 (Paris)
+maj : 23/12/2026 02:31 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 02:31 : FRACTALES RÉPARÉ, commité (a945806), APK et HTML envoyés** (scratchpad `fractales/livr2/`). Cause prouvée : à 30 images/s constantes, l'ancien code se croyait surchargé et mettait le calcul au plancher (départ 59 s) ; noirs : couche affichée oubliée trop tôt. Après : départ 0,5 s, zéro noir, même à 300 ms par image. Diagnostic dans Réglages. À confirmer sur la tablette. Un peu mou en grande profondeur (vers 200 s) en rendu logiciel.
+  - Lancé : correction des mêmes pièges dans les autres modules, agent abee020a367c452cb (Sonnet), brief scratchpad `lenteur/BRIEF.md` (liste fichier et ligne). À la fin : relire, commiter par chemins, renvoyer les autonomes changés ; APK seulement sur demande.
 - **23/12/2026 02:19 : L'AUBERGE et LES ÎLES LIVRÉES** (commit de ce jour, autonomes envoyés, catalogue, CREDITS, BRIQUES). Mes parcours : neuf pièces de l'Auberge au doigt, cinq onglets des Îles en portrait et paysage, 0 et 300 ms par image. Corrigé par moi : liste « Les pièces » au vestibule (quatre portes sur huit hors cadre en portrait) ; carte de l'archipel, traits droits hors du champ et coin noir (exp non borné, NaN).
   - En cours : Fractales a1a4927d69549c955 (Opus) ; sirop C a5764e17d731ee4e1 (Sonnet) ; journal d'essai a95de270a36de01b9 (Sonnet, `briques/journal/`, brief scratchpad `journal/BRIEF.md`).
   - LEÇON : compter les pixels de maximum nul dans les captures, ils révèlent les NaN ; borner tout argument de exp dans les nuanceurs.

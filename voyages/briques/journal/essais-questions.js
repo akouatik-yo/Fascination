@@ -83,12 +83,12 @@
     },
     asteria: { son: [SON()], destination: [BEAU('Cette destination est-elle belle ?'), NET], voyage: [VITESSE('La vitesse du voyage ?')] },
     nimbus: { son: [GRESILLE, SON()], ciel: [BEAU('Ce ciel te paraît-il vrai ?')], meduses: [FLUIDE], foudre: [{ t: 'choix', q: 'Le tonnerre et l’éclair…', r: ['Vont bien ensemble', 'Trop décalés', 'Trop forts', 'Je n’entends rien'] }] },
-    'nimbus#egide': { son: [SON()], egide: [COMPRIS()] },
+    egide: { son: [SON()], egide: [COMPRIS()] },
     resonance: {
       son: [VOLUME, GRESILLE, SON('Cette musique te plaît-elle ?')], ecouter: [{ t: 'etoiles', q: 'L’image suit-elle la musique ?', gauche: 'pas du tout', droite: 'parfaitement' }, COUPE], eclairer: [LISIBLE],
     },
-    'resonance#sillage': { son: [GRESILLE], vue: [BEAU(), { t: 'etoiles', q: 'L’image suit-elle le son ?', gauche: 'pas du tout', droite: 'parfaitement' }] },
-    'resonance#lumiere': { atelier: [COMPRIS('Comprends-tu par où commencer ?'), LISIBLE], laser: [BEAU()] },
+    sillage: { son: [GRESILLE], vue: [BEAU(), { t: 'etoiles', q: 'L’image suit-elle le son ?', gauche: 'pas du tout', droite: 'parfaitement' }] },
+    lumiere: { atelier: [COMPRIS('Comprends-tu par où commencer ?'), LISIBLE], laser: [BEAU()] },
     cymatique: {
       son: [VOLUME, GRESILLE, { t: 'choix', q: 'Cette note, à la longue…', r: ['Agréable', 'Neutre', 'Fatigante', 'Je n’entends rien'], ecoute: 3 }],
       plaque: [{ t: 'action', q: 'Change la note et regarde le sable se déplacer.', duree: 14, puis: COMPRIS('As-tu vu le lien entre le son et le dessin ?') }], verres: [SON('Le son des verres te plaît-il ?')],

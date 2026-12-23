@@ -68,22 +68,19 @@
  {
   "id": "nimbus#egide",
   "nom": "Égide",
-  "chemin": "nimbus",
-  "hash": "egide",
+  "chemin": "egide",
   "entree": "eclat"
  },
  {
   "id": "resonance#lumiere",
   "nom": "Lumière",
-  "chemin": "resonance",
-  "hash": "lumiere",
+  "chemin": "lumiere",
   "entree": "eclat"
  },
  {
   "id": "resonance#sillage",
   "nom": "Sillage",
-  "chemin": "resonance",
-  "hash": "sillage",
+  "chemin": "sillage",
   "entree": "zoom"
  },
  {

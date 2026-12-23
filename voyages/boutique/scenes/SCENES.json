@@ -7162,7 +7162,7 @@
      "id": "module-lumiere",
      "type": "porte",
      "module": "resonance",
-     "ouvre": "resonance#lumiere",
+     "ouvre": "lumiere",
      "zone": [
       0.4172,
       0.155,
@@ -7260,7 +7260,7 @@
      "id": "module-sillage",
      "type": "porte",
      "module": "resonance",
-     "ouvre": "resonance#sillage",
+     "ouvre": "sillage",
      "zone": [
       0.8149,
       0.238,
@@ -8457,7 +8457,7 @@
      "id": "module-egide",
      "type": "porte",
      "module": "nimbus",
-     "ouvre": "nimbus#egide",
+     "ouvre": "egide",
      "zone": [
       0.2923,
       0.415,
@@ -15352,7 +15352,7 @@
    "diorama": false
   },
   "egide": {
-   "ouvre": "nimbus#egide",
+   "ouvre": "egide",
    "lieu": "grenier",
    "nom": "La machine à étincelles et ses jouets (porte d'Égide)",
    "diorama": true
@@ -15370,13 +15370,13 @@
    "diorama": false
   },
   "lumiere": {
-   "ouvre": "resonance#lumiere",
+   "ouvre": "lumiere",
    "lieu": "mezzanine",
    "nom": "Le petit théâtre aux mille feux (porte de Lumière)",
    "diorama": true
   },
   "sillage": {
-   "ouvre": "resonance#sillage",
+   "ouvre": "sillage",
    "lieu": "mezzanine",
    "nom": "L'harmonographe (porte de Sillage)",
    "diorama": false

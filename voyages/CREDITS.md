@@ -452,3 +452,7 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Croissance du flocon : noyau adapté de snowflake-grower, © 2026 Olivier Giulieri, licence MIT (https://github.com/evoluteur/snowflake-grower ; texte joint : `briques/cristal/LICENCES.txt`).
 - Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 23/12/2026) : boiserie, objets du rebord, forêt, matières de roche (`briques/cristal/images/`), converties en WebP.
 - Méthodes et références : `briques/cristal/LICENCES.txt`. Aucune bibliothèque tierce. Polices Gelasio et Atkinson Hyperlegible (SIL OFL 1.1).
+
+## Égide, Lumière et Sillage, versions indépendantes (23/12/2026)
+- Fichiers reçus du commanditaire le 17/12/2026, issus de duels (arena) fusionnés avec ChatGPT ; remis dans la boutique presque sans changement (voir les `NOTES.md` de `briques/egide`, `briques/lumiere` et `briques/sillage`).
+- Leurs bibliothèques et textes de licence sont dans les fichiers eux-mêmes et, pour les parties reprises, dans les sections Nimbus et Résonance ci-dessus.

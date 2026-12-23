@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 23/12/2026 13:01 (Paris)
+maj : 23/12/2026 14:56 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -130,3 +130,9 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - L'outil d'images retouche parfois lui-même les fichiers et peut les abîmer : contrôler chaque image ; les originaux sont dans `~/.codex/generated_images/` (ne jamais toucher au jeton voisin).
 - Un module reçu peut contenir un script ajouté par la plateforme de duel en fin de page : le retirer.
 - 23/12/2026 : sept agents au plus en même temps (au lieu de dix) ; c'est le choix du modèle et de l'effort, plus que la durée, qui vide le quota. Sonnet effort moyen par défaut.
+- Construire l'application depuis une copie propre du dernier commit (`git worktree`) : les agents continuent pendant ce temps, rien d'inachevé n'entre dans l'APK.
+- Lire moi-même un rapport complet du robot avant de livrer : un parcours « réussi » s'était déroulé sans aucun son.
+- Lots courts avec heure de rendu (30 minutes, Sonnet effort moyen) : cinq agents coûtent environ 4 points de quota de session ; plus économique et plus sûr que de longs chantiers Opus.
+- File des navigateurs : une seule demande en attente par agent, pas de longue campagne ; les grands contrôles se font une fois, sur l'application assemblée.
+- Un contrôle qui interdit des mots ne doit pas les écrire en clair dans le dépôt public (liste hors dépôt, scratchpad `mots-refuses.txt`).
+- Compactage (demande du commanditaire, 23/12) : résumé COURT, le détail va dans les documents ; à la reprise, lire seulement `EN-COURS.md`, `MANIERE-DE-TRAVAILLER.md` et le début de l'INDEX du scratchpad, tout le reste par grep.

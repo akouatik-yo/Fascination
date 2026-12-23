@@ -247,7 +247,7 @@
     const dire = (o, t) => window.parent.postMessage(o, '*', t || []);
     addEventListener('message', async (e) => {
       const d = e.data; if (e.source !== window.parent || !d) return; if (d.vj === 'geste-ok') return pilote.accorder(d.n, d.ok); if (d.vj !== 'ordre') return;
-      let r; try { r = await pilote.ordres[d.q](d.o || {}); } catch (x) { r = { panne: String(x && x.message || x) }; }
+      let r; try { const at = window.VOYAGES_ATTENTE; if (at && at.couvre) await at.passer(); /* l'écran d'attente : le pilote entre dès que c'est prêt */ r = await pilote.ordres[d.q](d.o || {}); } catch (x) { r = { panne: String(x && x.message || x) }; }
       dire({ vj: 'rendu', n: d.n, r }, r && r.octets ? [r.octets] : []);
     });
     pilote.surPersonne(() => dire({ vj: 'personne' }));
@@ -662,7 +662,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       const v = await carte({ t: 'message', q: 'Le parcours ' + S.n + ' s’était interrompu. On le finit ?', r: [['Reprendre', 'oui', true], ['Garder ce qui est fait', 'fin'], ['Abandonner', 'non']] }, 60000);
       if (v.choix === 'non') { localStorage.removeItem(DRAPEAU); S.fini = Date.now(); await sauver(); await purger(); return; } if (v.choix !== 'oui') { arret = true; api.essai(S.n); return terminer(); }
     } else if (S.reprises && !S.voulu) { const v = await carte({ t: 'message', q: 'La page s’est arrêtée. C’est noté, je continue avec l’étape suivante.', r: [['Continuer', 'oui', true], ['Arrêter le parcours', 'non']] }, 5000); if (v.choix === 'non') { api.essai(S.n); return terminer(); } }
-    S.voulu = false; await sauver(); await derouler();
+    S.voulu = false; await sauver(); if (window.VOYAGES_ATTENTE && window.VOYAGES_ATTENTE.couvre) await window.VOYAGES_ATTENTE.passer(); await derouler();
   }
   async function terminer() {
     ui.bandeau(false); if (window.BT && window.BT.modules.courant) await fermerModule(); api.essai(false); try { if (verrou) verrou.release(); } catch (e) { /* */ }

@@ -69,7 +69,7 @@ async function toucher(page, c) {
   let total = 0; const file = liste.slice();
   const un = async (m) => {
     const ctx = await nav.newContext({ viewport: TABLETTE ? { width: 1334, height: 800 } : { width: 944, height: 423 }, deviceScaleFactor: TABLETTE ? 2 : 2.55, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(instrumenter);
+    await ctx.addInitScript(instrumenter); await ctx.addInitScript(()=>{try{localStorage.setItem('voyages-attente','non')}catch(e){}}); // ce qu'on mesure est le module, pas son écran d'attente
     const page = await ctx.newPage(), vus = new Map(), erreurs = []; let ou = 'ouverture', ouvertes = 0, absentes = [];
     const noter = (x) => { const t = x.text(); if (t.startsWith('LIMITE ') && !vus.has(t.slice(7))) vus.set(t.slice(7), ou); };
     page.on('console', noter); page.on('pageerror', (e) => erreurs.push(String(e.message).slice(0, 120)));

@@ -43,7 +43,7 @@
     if (m.futur) return endormi(m, pt);
     if (M.courant || BT.vue.occupe) return;
     BT.vue.occupe = true;
-    const iframe = el('iframe', 'module-cadre'); iframe.title = m.nom; iframe.setAttribute('allow', 'autoplay *; fullscreen *; accelerometer *; gyroscope *; magnetometer *; microphone *; midi *; screen-wake-lock *');
+    const iframe = el('iframe', 'module-cadre'); iframe.title = m.nom; iframe.setAttribute('allow', 'autoplay *; fullscreen *; accelerometer *; gyroscope *; magnetometer *; microphone *; camera *; midi *; screen-wake-lock *');
     iframe.setAttribute('allowfullscreen', '');
     let fini; const pret = new Promise((r) => (fini = r));
     iframe.addEventListener('load', () => { try { iframe.contentWindow.focus(); } catch (e) { /* */ } fini(true); });
@@ -60,7 +60,9 @@
     // la page du module se charge d'un coup (scripts, décodage) : avec les étapes de la conception, on attend que l'image de plongée couvre l'écran
     // (ctx.charger() est appelé par l'étape) pour que le travelling reste fluide ; avec les autres crochets, on charge tout de suite
     let lance = false, pretOk; ctx.pret = new Promise((r) => (pretOk = r));
-    ctx.charger = () => { if (lance) return; lance = true; iframe.src = M.url(m); Promise.race([pret, BT.attendre(20000)]).then(pretOk); };
+    // le module montre d'abord son écran d'attente (briques/attente) : dès qu'il est peint, on peut l'afficher sans attendre ses scripts
+    const attente = new Promise((r) => { const f = (e) => { if (e.data && e.data.voyages === 'attente' && e.source === iframe.contentWindow) { window.removeEventListener('message', f); try { iframe.contentWindow.focus(); } catch (x) { /* */ } r(true); } }; window.addEventListener('message', f); pret.then(() => setTimeout(() => window.removeEventListener('message', f), 0)); });
+    ctx.charger = () => { if (lance) return; lance = true; iframe.src = M.url(m); Promise.race([attente, pret, BT.attendre(20000)]).then(pretOk); };
     if (hook !== BT.entrees.etapes) ctx.charger();
     try { await hook.entrer(ctx); } catch (e) { console.error(e); ctx.montrer(); }
     ctx.cacherBoutique(); conteneur.classList.add('ouvert'); conteneur.style.clipPath = '';

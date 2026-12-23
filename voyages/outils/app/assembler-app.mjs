@@ -4,6 +4,7 @@
      node voyages/outils/app/assembler-app.mjs --exclus   liste en plus tout ce qui n'est pas retenu, par module
      VOYAGES_JOURNAL=1 node …                             ajoute le journal d'essai et les essais automatiques (briques/journal) à la boutique et aux modules ;
                                                           sans cette variable, rien n'est ajouté
+     VOYAGES_SANS_ATTENTE=1 node …                        sans l'écran d'attente (briques/attente), pour comparer
      VOYAGES_ASSEMBLER_OUT=/dossier node …                assemble ailleurs que dans voyages/app/www (essais ; le dossier est vidé)
    Méthode (par accessibilité, pas par liste noire) : on part de boutique/index.html et, pour chaque module vivant du catalogue
    (scenes/modules.json), de briques/<module>/index.html. Un fichier n'est copié que si une page le charge (script, feuille de style,
@@ -34,6 +35,8 @@ const octets = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : (n / 10
 const dossierTaille = (d) => { let n = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); n += e.isDirectory() ? dossierTaille(p) : fs.statSync(p).size; } return n; };
 const liste = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? liste(path.join(d, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)]));
 /* modules qui chargent leurs images WebP à la demande depuis un script (Microcosmes, Cultures, Laboratoire, Sirop) : tout leur dossier images/ en .webp */
+/* décors des écrans d'attente, relus à la demande par « Cherche et trouve » */
+{ const d = path.join(BRIQ, 'attente', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/^(petit[\/\\])?at-[\w-]+\.webp$/.test(f)) GARDER.push(path.join('attente', 'images', f)); }
 for (const m of ['microcosmes', 'cultures', 'laboratoire', 'sirop']) {
   const d = path.join(BRIQ, m, 'images');
   if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join(m, 'images', f));
@@ -193,6 +196,23 @@ for (const [h, fichiers] of parHash) {
 }
 // dossiers devenus vides
 (function vider(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) { vider(path.join(d, e.name)); if (!fs.readdirSync(path.join(d, e.name)).length) fs.rmdirSync(path.join(d, e.name)); } })(OUT);
+
+/* ---- écran d'attente (briques/attente) : en tête de la boutique et de chaque module ; leurs scripts partent après la première image ---- */
+if (process.env.VOYAGES_SANS_ATTENTE !== '1') {   // (sans : pour comparer les temps d'ouverture)
+  const { fiche, inserer, choix } = await import('../../briques/attente/inserer.mjs');
+  const copier = (rel) => { const d = path.join(OUT, 'modules', 'attente', rel); if (!fs.existsSync(d)) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(BRIQ, 'attente', rel), d); } };
+  const sans = [];
+  for (const [rel, module] of [['index.html', 'boutique'], ...vivants.map((m) => [path.join('modules', m, 'index.html'), m])]) {
+    const page = path.join(OUT, rel);
+    if (!choix(module)) { sans.push(module); continue; }
+    const vers = path.relative(path.dirname(page), path.join(OUT, 'modules', 'attente')).split(path.sep).join('/');
+    const f = fiche(module, (r) => { copier(r); return vers + '/' + r; });
+    copier('attente.js');
+    const poids = (src) => { try { return fs.statSync(path.join(path.dirname(page), sansRequete(src))).size; } catch (e) { return 0; } };
+    fs.writeFileSync(page, inserer(fs.readFileSync(page, 'utf8'), f, { src: vers + '/attente.js', poids }));
+  }
+  console.log(`· écran d'attente posé sur ${vivants.length + 1 - sans.length} pages${sans.length ? ' ; sans écran : ' + sans.join(', ') : ''}`);
+}
 
 /* ---- journal d'essai (facultatif) : en tête de la boutique et de chaque module, avant tout autre script ---- */
 if (process.env.VOYAGES_JOURNAL === '1') {

@@ -1,0 +1,35 @@
+/* Voyages · attente. Feuille mise dans l'ombre (shadow root) de l'écran : rien ne sort, rien n'entre.
+   Tout ce qui bouge n'anime que transform et opacity (compositeur). */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.at{position:absolute;inset:0;overflow:hidden;cursor:pointer;font-family:Georgia,'Voyages Serif',serif;touch-action:none}
+.at-scene{position:absolute;inset:0}
+.at-plan{position:absolute;left:0;top:0;width:1672px;height:941px;transform-origin:0 0}
+.at-plan i{display:block;position:absolute;pointer-events:none;font-style:normal}
+.at-vie{position:absolute;left:0;top:0;width:1672px;height:941px;pointer-events:none}
+.at-image{position:absolute;left:0;top:0;width:1672px;height:941px;display:block;pointer-events:none}
+.at-coureur{position:absolute;left:0;top:0;transform-origin:50% 100%;will-change:transform}
+.at-corps{position:absolute;inset:0;transform-origin:50% 100%}
+.at-fenetre{overflow:hidden;filter:drop-shadow(0 0 2px rgba(255,248,230,.95)) drop-shadow(0 5px 7px rgba(30,12,8,.5))}
+.at-bande{display:block;max-width:none;will-change:transform}
+.at-coureur .at-ombre{left:15%;bottom:-6px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(25,10,5,.45),transparent)}
+.at-coureur .at-ombre.haut{bottom:-34%;opacity:.5}
+.at-baille{position:absolute;left:66%;top:-26px;font:italic 30px Georgia,serif;color:#4a2d1c;background:#fff6dfee;border-radius:18px;padding:0 12px;opacity:0;white-space:nowrap}
+.at-bulle{position:absolute;bottom:100%;left:50%;width:max-content;opacity:0;pointer-events:none;transform-origin:50% 100%;translate:-50% -10px;
+  font:600 17px/1.25 Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;border-radius:18px;padding:9px 16px;box-shadow:0 5px 14px rgba(20,8,4,.4);white-space:nowrap}
+.at-bulle.vue{opacity:1}
+.at-bulle.droite{translate:-90% -10px;transform-origin:90% 100%}
+.at-bulle.gauche{translate:-12% -10px;transform-origin:12% 100%}
+.at-invite{position:absolute;left:50%;top:max(28px,calc(env(safe-area-inset-top,0px) + 24px));translate:-50% 0;min-height:44px;display:flex;align-items:center;white-space:nowrap;padding:8px 28px;border-radius:30px;
+  font:700 21px Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;box-shadow:0 0 0 5px rgba(255,246,223,.35),0 8px 22px rgba(20,8,4,.5);opacity:0;pointer-events:none}
+.at-invite.vue{opacity:1;animation:at-appel 1.7s ease-in-out infinite}
+@keyframes at-appel{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.at-nappe{position:absolute;overflow:hidden;pointer-events:none}
+.at-plan .at-rides{background-repeat:repeat;will-change:transform}
+.at-plan .at-lueur{border-radius:50%;will-change:transform,opacity}
+.at-plan .at-grain{will-change:transform,opacity;line-height:1;text-shadow:0 0 8px #ff70e0;opacity:0}
+.at-plan .at-fume{border-radius:50%;background:radial-gradient(closest-side,rgba(255,252,244,.85),rgba(255,252,244,0));opacity:0}
+.at-plan .at-eclair{background:radial-gradient(closest-side,#fff,rgba(190,215,255,.6) 40%,transparent);opacity:0;border-radius:50%}
+.at-plan .at-feu{border-radius:50%;opacity:0;background:repeating-conic-gradient(currentColor 0 3deg,transparent 3deg 20deg);-webkit-mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent);mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent)}
+.at-plan .at-reflet{width:16px;height:16px;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,200,255,0));transform-origin:8px 8px;opacity:0}
+.at-plan .at-projecteur{width:90px;height:300px;transform-origin:50% 0;opacity:.28;background:linear-gradient(#bff6ff,rgba(191,246,255,0));clip-path:polygon(44% 0,56% 0,100% 100%,0 100%)}
+.at-plan .at-confetti{width:11px;height:15px;border-radius:3px;opacity:0}

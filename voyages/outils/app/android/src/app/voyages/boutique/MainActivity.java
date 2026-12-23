@@ -24,7 +24,7 @@ import android.webkit.RenderProcessGoneDetail;
    Compilé contre l'android.jar de l'API 16 (celui que l'outil de construction sait récupérer) : les appels plus
    récents passent par la réflexion, et les deux classes de WebKit plus récentes sont copiées en « stubs » de compilation. */
 public class MainActivity extends Activity {
-    private static final int DEMANDE_MICRO = 7;
+    private static final int DEMANDE_CAPTEURS = 7;
     private WebView web;
     private PermissionRequest enAttente;
     private PontExport pont;
@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
         // les pages exportent par SOCLE.exporter → VoyagesAndroid.enregistrer / partager (voyages/briques/socle/exporter.js)
         pont = new PontExport(this);
         web.addJavascriptInterface(pont, "VoyagesAndroid");
+        // briques/autorisations : l'état des permissions et l'écran des réglages de l'application
+        web.addJavascriptInterface(new PontAutorisations(), "VoyagesAutorisations");
         // les lignes « ESSAIS » ne comptent que dans une version d'essai (VOYAGES_JOURNAL=1, voir construire-apk.mjs)
         //ESSAIS if (essais != null) essais.arreter(); essais = new PontEssais(this, web); web.addJavascriptInterface(essais, "VoyagesEssais");
         // filet de secours : un <a download> qui échappe au pont (data: décodé ici ; blob: relu par la page puis envoyé au pont)
@@ -72,9 +74,9 @@ public class MainActivity extends Activity {
             public void onDownloadStart(String url, String ua, String cd, String mime, long len) { telechargement(url, cd, mime); }
         });
         web.setWebChromeClient(new WebChromeClient() {
-            // le micro (souffle, écoute, voix) : demandé à Android au premier besoin, pour les pages de l'application seulement
+            // le micro (souffle, écoute, voix) et la caméra (ombres, main) : demandés à Android au premier besoin, pour les pages de l'application seulement
             public void onPermissionRequest(final PermissionRequest r) {
-                runOnUiThread(new Runnable() { public void run() { micro(r); } });
+                runOnUiThread(new Runnable() { public void run() { capteurs(r); } });
             }
             public void onPermissionRequestCanceled(PermissionRequest r) { if (enAttente == r) enAttente = null; }
         });
@@ -126,35 +128,81 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/www/index.html");
     }
 
-    private void micro(PermissionRequest r) {
-        boolean veutMicro = false;
-        for (String res : r.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) veutMicro = true;
-        String origine = String.valueOf(r.getOrigin());
-        if (!veutMicro || !origine.startsWith("file:")) { r.deny(); return; }
-        if (microAccorde()) {
-            r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-        } else {
-            if (enAttente != null) enAttente.deny();
-            enAttente = r;
-            try { // API 23 : appel par réflexion (compilé contre l'API 16)
-                getClass().getMethod("requestPermissions", String[].class, int.class).invoke(this, new String[] { Manifest.permission.RECORD_AUDIO }, DEMANDE_MICRO);
-            } catch (Exception e) { r.deny(); enAttente = null; }
+    // ce que la page demande parmi le micro et la caméra, et les permissions Android correspondantes
+    private void capteurs(PermissionRequest r) {
+        java.util.List<String> manquantes = new java.util.ArrayList<String>();
+        boolean connu = false;
+        for (String res : r.getResources()) {
+            String perm = permissionDe(res);
+            if (perm == null) continue;
+            connu = true;
+            if (!accordee(perm)) manquantes.add(perm);
         }
+        String origine = String.valueOf(r.getOrigin());
+        if (!connu || !origine.startsWith("file:")) { r.deny(); return; }
+        if (manquantes.isEmpty()) { accorder(r); return; }
+        if (enAttente != null) enAttente.deny();
+        enAttente = r;
+        for (String perm : manquantes) getSharedPreferences("autorisations", 0).edit().putBoolean(perm, true).apply(); // « déjà demandée »
+        try { // API 23 : appel par réflexion (compilé contre l'API 16)
+            getClass().getMethod("requestPermissions", String[].class, int.class).invoke(this, manquantes.toArray(new String[0]), DEMANDE_CAPTEURS);
+        } catch (Exception e) { r.deny(); enAttente = null; }
     }
 
-    private boolean microAccorde() {
+    private static String permissionDe(String ressource) {
+        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(ressource)) return Manifest.permission.RECORD_AUDIO;
+        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(ressource)) return Manifest.permission.CAMERA;
+        return null;
+    }
+
+    // on n'accorde que les ressources demandées dont la permission Android est là
+    private void accorder(PermissionRequest r) {
+        java.util.List<String> oui = new java.util.ArrayList<String>();
+        for (String res : r.getResources()) { String perm = permissionDe(res); if (perm != null && accordee(perm)) oui.add(res); }
+        if (oui.isEmpty()) r.deny(); else r.grant(oui.toArray(new String[0]));
+    }
+
+    private boolean accordee(String permission) {
         try {
-            Object v = getClass().getMethod("checkSelfPermission", String.class).invoke(this, Manifest.permission.RECORD_AUDIO);
+            Object v = getClass().getMethod("checkSelfPermission", String.class).invoke(this, permission);
             return ((Integer) v).intValue() == PackageManager.PERMISSION_GRANTED;
         } catch (Exception e) { return true; } // avant l'API 23, la permission est accordée à l'installation
     }
 
-    // appelé par Android (API 23) après la demande du micro
+    // appelé par Android (API 23) après la demande
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
-        if (code != DEMANDE_MICRO || enAttente == null) return;
+        if (code != DEMANDE_CAPTEURS || enAttente == null) return;
         PermissionRequest r = enAttente; enAttente = null;
-        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-        else r.deny();
+        accorder(r);
+    }
+
+    // après un refus, Android accepte-t-il encore de poser la question ?
+    private boolean peutRedemander(String permission) {
+        try {
+            Object v = getClass().getMethod("shouldShowRequestPermissionRationale", String.class).invoke(this, permission);
+            return ((Boolean) v).booleanValue();
+        } catch (Exception e) { return true; }
+    }
+
+    /* Ce que la page peut savoir et faire : l'état d'une permission ('accordee', 'a-demander', 'refusee', 'bloquee') et
+       ouvrir l'écran de réglages de l'application (quand Android ne montre plus sa fenêtre). Rien d'autre. */
+    private class PontAutorisations {
+        @android.webkit.JavascriptInterface
+        public String etat(String quoi) {
+            String perm = "micro".equals(quoi) ? Manifest.permission.RECORD_AUDIO : "camera".equals(quoi) ? Manifest.permission.CAMERA : null;
+            if (perm == null || accordee(perm)) return "accordee";
+            if (!getSharedPreferences("autorisations", 0).getBoolean(perm, false)) return "a-demander";
+            return peutRedemander(perm) ? "refusee" : "bloquee";
+        }
+
+        @android.webkit.JavascriptInterface
+        public void reglages() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", Uri.fromParts("package", getPackageName(), null)));
+                } catch (Exception e) { /* pas d'écran de réglages : tant pis */ }
+            } });
+        }
     }
 
     private static void appeler(Object o, String nom, boolean v) {

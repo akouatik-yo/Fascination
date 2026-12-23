@@ -1,25 +1,35 @@
 # En cours — atelier des briques de Voyages
 
-À relire à chaque reprise ; tenir COURT (moins de 12 Ko) : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. L'historique complet jusqu'au 23/12 : `archives/en-cours-jusqu-au-23-12.md` (à consulter par grep, ne pas relire en entier).
+À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 23/12/2026 17:15 (Paris)
+maj : 23/12/2026 17:25 (Paris)
 
-## 1. Où j'en suis
-- **Les maladroits** (`briques/maladroits/`) : module recréé de zéro, livré en HTML le 23/12/2026 17:15, réveillé dans la boutique par le petit mannequin (`futur:marche`) et ajouté au robot (parcours à part), PAS encore dans un APK. Reste : essais sur tablette (fluidité, son jamais entendu) ; « course entière » du salon lourde (350 appels, 400 000 triangles) ; le vent sans son ; entraînement local d'un obstacle lointain mal transmis ; accordéon non contrôlé en fratrie paysage. Documents : scratchpad `maladroits/`.
-- **APK v7 livré le 23/12 à 14 h 47** (versionCode 360, commit d9f8467, 156 Mo, même signature que la v6). Tout ce lot est commité et poussé.
-- **Attendu 1 : les fichiers des parcours automatiques** du commanditaire (12 parcours ; tablette avec questions, téléphone sans), après 16 h 30. À lire en premier dès leur arrivée : ils décident des corrections. Lecture : scratchpad `journal/recus/lire.py <motif> <module>` ; les fichiers restent HORS du dépôt.
-- Quota : sept agents au plus, Sonnet effort moyen par défaut, Opus pour les rendus difficiles ; le quota hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.
-- Connexion de génération d'images : `codex logout` le 24/12 vers 18 h 55, sauf prolongation.
+## 1. PROCHAINE ÉTAPE : le plan de correction global
+Le commanditaire envoie, juste après le compactage, les résultats des **12 parcours du robot joués sur son TÉLÉPHONE** (APK v7, version sans questions). Demande : « réfléchir à un plan de correction global optimisé ».
+- **Parcours 1 à 5 joués en PORTRAIT, 6 à 12 en PAYSAGE.** Le portrait est abandonné (décision du 23/12, 17 h 24) : dans les parcours 1 à 5, garder les gels, saccades, erreurs, son et mémoire ; ignorer cadrages, boutons et débordements.
+- La **tablette** n'a pas encore joué les parcours de la v7 ; ses seules mesures sont celles du matin (v6 : boutique, Îles, Fractales), dans le scratchpad `tablette/CONSTATS.md`.
 
-## 2. À corriger ensuite (dans cet ordre, après lecture des parcours)
-1. **Son** : seul le moteur des feux d'artifice est refait (`briques/son/moteur-son.js`). Si la tablette confirme qu'il ne grésille plus, l'étendre aux autres modules ; sinon chercher ailleurs. Le bouton du son peut s'éteindre au premier appui sur un appareil lent : corrigé dans Artifice seulement, à vérifier ailleurs. Égide indépendante garde un tampon court (10 ms).
-2. **Gels restants** : Îles (« Deux plaques » plusieurs secondes, éruption et plongée lourdes), Résonance (régie plein écran, MilkDrop), Astéria (three.js), Kaléidoscope (gain non prouvé), spectacle de l'Aquarium, « Un hiver » (saccade possible avant chaque lieu).
-3. **Coût** : L'Eau (Croisée, Piano, Goutte), Palais de givre de Nimbus, serpent du Laboratoire, géode.
-4. **Beauté** : Astéria (Soleil au dernier zoom), Kaléidoscope (finesse du tube), Graveur (dessins très fins), Mycélium (arbres de la forêt : images demandées, scratchpad `reserves/L1/DEMANDES-IMAGES.md`), Cristal (passage orange plat d'« Un hiver », lettres peu lisibles sur la vitre givrée, tranche de pyrite trop lisse), romanesco (zones sombres).
-Le détail des réserves, point par point : `RESERVES.md`.
+**Marche à suivre**
+1. Ranger les fichiers reçus dans le scratchpad `journal/recus/` (HORS dépôt), les lire par `lire.py <motif> <module>` ; ne jamais en charger un entier dans le contexte. Un agent Sonnet peut dépouiller les douze et rendre UN tableau : par module et par scène, première image, gels de plus de 0,5 s, médiane et 95e centile, mémoire, erreurs, pertes de contexte, son, étapes introuvables, réponses du commanditaire.
+2. Croiser avec le relevé en paysage de téléphone fait ici (scratchpad `paysage-tel/` : `releve.txt`, un `.json` et une image par module ; boutons hors écran, cachés, trop petits) et avec les réserves ouvertes (section 2).
+3. Chercher les CAUSES COMMUNES avant les défauts isolés : une correction dans une brique (`qualite`, `son`, `travailleur`, `socle`, coquille) vaut mieux que trente retouches. Causes probables : compilation des nuanceurs à l'ouverture des scènes ; décodage des grandes images ; qualité qui ne remonte pas ; interfaces prévues pour 844 px de haut et non 390.
+4. Proposer le plan au commanditaire AVANT de lancer : vagues, modèles, coût estimé, ce qu'on ne fera pas. Puis lots courts, sept agents au plus.
+5. APK seulement quand il le demande (il contiendra le paysage forcé et Les maladroits).
 
-## 3. Modules dans l'application (32 pages dans la v7, plus Les maladroits)
-Les maladroits, Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance, Abysses, Aquarêve, Arachnofolies, Refuge vivant (Nouk et Lumi), Ruche, L'Eau, Cathédrale de poche (`kaleidoscope`), Herbier de l'infini (Fractales, `herbier`), Graveur, La Note (`cymatique`), Aquarium des lois (`lois`), Tisserand (`chaos`), Auberge, Îles, Sirop, Le Cristal, Mycélium, Hérisson liquide (`ferrofluide`), Fourmilière, Microcosmes, Cultures, Laboratoire ; et depuis le 23/12 les versions indépendantes d'origine : Égide, Lumière, Sillage. Chaque module a son `NOTES.md`. Boutique : `boutique/`, décor gelé (entrée de catalogue seulement : `scenes/modules.json`, `SCENES.json`, `notes.json`, puis `node boutique/empaqueter.mjs`).
+**Déjà fait pour ce chantier** : `android:screenOrientation="sensorLandscape"` dans `outils/app/android/AndroidManifest.xml` (les deux sens du paysage, même appareil tenu en portrait), jamais encore construit ni essayé ; contrôles `outils/commun/` passés en 844×390 et 1200×750. Les HTML ouverts dans un navigateur suivent, eux, l'orientation de l'appareil : à traiter seulement s'il le demande.
+
+## 2. À corriger (état connu avant les résultats du téléphone)
+1. **Son** : seuls les moteurs des feux d'artifice et des maladroits emploient `briques/son/moteur-son.js`. Les essais diront si le grésillement a disparu ; si oui, l'étendre à tous les modules sonores, sinon chercher ailleurs. Le bouton du son qui s'éteint au premier appui sur un appareil lent n'est corrigé que dans Artifice. Égide indépendante garde un tampon court (10 ms).
+2. **Gels à l'ouverture** : Îles (« Deux plaques » plusieurs secondes, éruption et plongée lourdes), Résonance (régie plein écran, MilkDrop), Astéria (three.js), Kaléidoscope (gain non prouvé), spectacle de l'Aquarium, « Un hiver » (saccade possible avant chaque lieu), boutique (65 blocages de 0,1 à 0,9 s en changeant de pièce, mesurés sur la v6).
+3. **Coût** : L'Eau (Croisée, Piano, Goutte), Palais de givre de Nimbus, serpent du Laboratoire, géode, « course entière » du salon des maladroits (350 appels, 400 000 triangles).
+4. **Beauté** : Astéria (Soleil au dernier zoom), Kaléidoscope (finesse du tube), Graveur (dessins très fins), Mycélium (arbres de la forêt : images demandées, scratchpad `reserves/L1/DEMANDES-IMAGES.md`), Cristal (passage orange plat d'« Un hiver », lettres peu lisibles sur la vitre givrée, tranche de pyrite trop lisse, intérieur de la géode), romanesco (zones sombres), Fractales (plongée trop rapide par moments, surtout au début, et image très floue avant de s'affiner : constats du commanditaire du 23/12).
+Détail des réserves : `RESERVES.md` (◐ et ☐ seulement).
+
+## 3. Modules
+- **Dans l'APK v7** (23/12, 14 h 47, versionCode 360, commit d9f8467, 156 Mo), 32 pages : Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance, Abysses, Aquarêve, Arachnofolies, Refuge vivant (Nouk et Lumi), Ruche, L'Eau, Cathédrale de poche (`kaleidoscope`), Herbier de l'infini (Fractales, `herbier`), Graveur, La Note (`cymatique`), Aquarium des lois (`lois`), Tisserand (`chaos`), Auberge, Îles, Sirop, Le Cristal, Mycélium, Hérisson liquide (`ferrofluide`), Fourmilière, Microcosmes, Cultures, Laboratoire, et les versions d'origine Égide, Lumière, Sillage.
+- **Les maladroits** (`briques/maladroits/`), 33e : recréé de zéro et livré en HTML le 23/12 à 17 h 20 ; cinq espaces (table, atelier, salon, cousines, cinéma) ; réveillé dans la boutique par le petit mannequin (`futur:marche`), parcours ajouté au robot. PAS encore dans un APK. Le commanditaire l'essaie en HTML ; ses captures lui plaisent. Non vérifié : fluidité et son réels, vent du salon muet, accordéon en fratrie, apprentissage local d'un obstacle lointain.
+- Chaque module a son `NOTES.md`. Boutique : `boutique/`, décor gelé.
+- Encore endormis dans la boutique (10) : arcade, instruments, livre, ombres, lucioles, vagues, bulles, blob, cristallisation, murmurations. (Certains ont peut-être déjà leur module ailleurs : `cristallisation` et Le Cristal, `vagues` et L'Eau, à vérifier avant d'y toucher.)
 
 ## 4. Construire et contrôler
 - APK avec journal et robot, depuis le dernier COMMIT : scratchpad `apk7/faire.sh 0 <sortie.apk>` (17 s ; clé d'essai `/root/.voyages-cle/`, jamais lue ni affichée). Seulement quand le commanditaire le demande.
@@ -27,7 +37,8 @@ Les maladroits, Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance,
 - Navigateurs : agents par scratchpad `decembre/pw.sh` (3 places), mes contrôles par `decembre/pwk.sh` (1 place).
 
 ## 5. Attendu du commanditaire
-- Essais sur tablette (tous les modules ; Nimbus en priorité) et retours.
+- Résultats des 12 parcours sur téléphone (tout de suite), puis parcours sur tablette avec questions ; retours sur Les maladroits en HTML.
+- Prolonger ou non la connexion de génération d'images : `codex logout` prévu le 24/12 vers 18 h 55.
 - Choix sur `prefers-reduced-motion` (posé il y a longtemps ; Astéria et Nimbus le suivent déjà).
 - Rangement de ses dépôts publics, après quoi : transmettre le portage WebAssembly à l'auteur de `@cesarvenzac/lava` (sous MIT, à décider).
 - Ancienne clé de signature de l'APK présente sur la vieille branche publique `ccr-ba505dc0-e427km` (déclarée compromise et remplacée) : à traiter par lui ou Kurt, pas par l'atelier.

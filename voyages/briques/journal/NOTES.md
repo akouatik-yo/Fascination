@@ -26,6 +26,10 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
   ou 5 s après la liaison.
 - **Sûreté** : tout est protégé ; au deuxième échec interne, le journal retire la pastille et les enveloppes de dessin.
 
+- **Navigation** : `visite.parcours`, une étape par changement de lieu, d'onglet, de banc, de scène affichée ou de spectacle, avec durée, touchers et boutons
+  utilisés. Lue dans la page toutes les 0,7 s environ, sans rien demander aux modules : le nom d'une scène est celui du plus grand titre visible.
+  L'export donne le temps par module, par expérience, puis le parcours pas à pas.
+
 ## Coût (rendu logiciel, avec et sans en alternance)
 Durée moyenne d’image : écart dans le bruit sur chaos, lave, nimbus, herbier. Temps de script : + 0,4 à + 1,8 ms par image, presque tout dans la
 recopie du canevas (elle attend la fin du rendu). Sur les îles (1 image/s en logiciel), la recopie dure le temps d’une image entière et la moyenne

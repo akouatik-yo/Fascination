@@ -27,13 +27,14 @@ const LISTER = process.argv.includes('--exclus');
    Format : 'module/fichier'. Aquarêve charge aq-sources.js (sa propre page assemblée, 2,3 Mo) seulement pour « enregistrer une copie
    autonome de l'atelier » : volontairement NON gardé, c'est un doublon de tout le module (sans effet ailleurs, la fonction rend null). */
 const GARDER = [];
+const imagesDemandees = [];
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const octets = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : (n / 1024).toFixed(0) + ' Ko');
 const dossierTaille = (d) => { let n = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); n += e.isDirectory() ? dossierTaille(p) : fs.statSync(p).size; } return n; };
 const liste = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? liste(path.join(d, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)]));
-/* modules qui chargent leurs images WebP à la demande depuis un script (Microcosmes, Cultures, Laboratoire) : tout leur dossier images/ en .webp */
-for (const m of ['microcosmes', 'cultures', 'laboratoire']) {
+/* modules qui chargent leurs images WebP à la demande depuis un script (Microcosmes, Cultures, Laboratoire, Sirop) : tout leur dossier images/ en .webp */
+for (const m of ['microcosmes', 'cultures', 'laboratoire', 'sirop']) {
   const d = path.join(BRIQ, m, 'images');
   if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join(m, 'images', f));
 }
@@ -103,6 +104,23 @@ for (const m of vivants) {
   for (const [f, refs] of pages) if (/\.html?$/i.test(f)) for (const r of refs) refsPages.push({ html: path.join('modules', path.relative(BRIQ, f)), valeur: r.valeur, cible: r.cible });
 }
 for (const g of GARDER) { const f = path.join(BRIQ, g); if (fs.existsSync(f)) retenus.set(f, path.join('modules', g)); }
+/* images chargées à la demande par un script : nom cité en entier hors commentaire, ou nom sans extension quand le script compose
+   lui-même un chemin « images/… ». Les images déjà incorporées (data:) ne citent que leur clé : elles ne sont pas reprises. */
+{
+  const parDossier = new Map();
+  for (const f of retenus.keys()) if (f.startsWith(BRIQ + path.sep) && /\.(js|html?)$/i.test(f)) { const d = path.relative(BRIQ, f).split(path.sep)[0]; if (!parDossier.has(d)) parDossier.set(d, []); parDossier.get(d).push(f); }
+  const nus = (t) => t.replace(/data:[^"'`)\s]{200,}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
+  for (const [d, fichiers] of parDossier) {
+    const im = path.join(BRIQ, d, 'images'); if (!fs.existsSync(im)) continue;
+    const texte = fichiers.map((f) => nus(fs.readFileSync(f, 'utf8'))).join('\n'), compose = /images\/(['"`]\s*\+|\$\{)/.test(texte), ajoutes = [];
+    for (const f of liste(im)) {
+      const src = path.join(im, f); if (retenus.has(src) || !/\.(webp|png|jpe?g|json)$/i.test(f)) continue;
+      const nom = path.basename(f), tige = nom.replace(/\.[^.]+$/, '');
+      if (texte.includes(nom) || (compose && new RegExp('[\'"`]' + tige.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"`]').test(texte))) { retenus.set(src, path.join('modules', d, 'images', f)); ajoutes.push(nom); imagesDemandees.push(path.join(d, 'images', f)); }
+    }
+    if (ajoutes.length) console.log(`  + ${d} : ${ajoutes.length} image(s) chargée(s) à la demande`);
+  }
+}
 // la boutique charge aussi des briques communes (../briques/son/sortie.js)
 for (const [f, refs] of boutiquePages) for (const r of refs) if (r.cible.startsWith(BRIQ + path.sep)) retenus.set(r.cible, path.join('modules', path.relative(BRIQ, r.cible)));
 
@@ -145,9 +163,11 @@ for (const l of licences.values()) { fs.writeFileSync(path.join(OUT, 'licences',
 fs.writeFileSync(path.join(OUT, 'licences', 'INDEX.txt'), index);
 
 /* ---- 5. doublons entre modules ---- */
+const aLaDemande = new Set([...GARDER, ...imagesDemandees]);
 const parHash = new Map();
 for (const rel of liste(path.join(OUT, 'modules'))) {
   const f = path.join(OUT, 'modules', rel), st = fs.statSync(f); if (st.size < 1024) continue;
+  if (aLaDemande.has(rel)) continue;                       // son adresse est dans un script, qu'on ne réécrit pas
   const h = sha(fs.readFileSync(f)); if (!parHash.has(h)) parHash.set(h, []); parHash.get(h).push(rel);
 }
 let gainDoublons = 0; const deplaces = [];

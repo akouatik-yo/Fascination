@@ -3,7 +3,7 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Dépôt public : ce fichier ne contient ni secret ni donnée personnelle ; le commanditaire y est désigné par sa fonction.
 
-maj : 23/12/2026 03:22 (Paris)
+maj : 23/12/2026 10:20 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment sur ce fichier)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle), atelier des briques du projet « Voyages » (nom provisoire).
@@ -117,4 +117,6 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Fractales, cause prouvée le 23/12 : un écran ou une WebView peut plafonner à 30 images/s sans aucune charge. Ne jamais prendre `dt` pour une mesure de charge : mesurer le temps de calcul à part. Essai obligatoire à 33 ms constants, en plus de 120 et 300 ms.
 - Compter les pixels de maximum nul dans les captures : ils révèlent les calculs qui débordent (exp non borné, 0 × infini).
 - Avant toute livraison, en plus du parcours au doigt : `outils/commun/verif-cadence.cjs 33.4 <module>` et `outils/commun/verif-eclair.cjs <module>`. Ne jamais changer la taille d'un canevas après le dessin, dans la même image. Dans les nuanceurs : `pow` à base négative interdit (abs), arguments de `exp` bornés.
+- Avant de livrer un APK complet : ouvrir CHAQUE page assemblée et relever les fichiers manquants (`requestfailed`) ; plusieurs APK sont partis avec des images absentes.
+- Le journal d'essai exporté par le commanditaire reste hors du dépôt public.
 

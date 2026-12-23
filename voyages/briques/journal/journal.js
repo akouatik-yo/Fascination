@@ -153,10 +153,10 @@
     nettoyages.push(() => { if (travailleur) travailleur.terminate(); });
 
     /* ---------- la visite ---------- */
-    let vid, t0, visite, nEv = 0, nImg = 0, compte = {};
+    let vid, t0, visite, nEv = 0, nImg = 0, compte = {}, etape = null, sticky = { titre: '', cle: '' };
     function nouvelleVisite() {
       vid = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); t0 = perf(); nEv = 0; nImg = 0; compte = {};
-      visite = { vid, module: MODULE, version: VERSION, debut: Date.now(), fin: Date.now(), contexte: {}, mesures: {}, erreurs: {}, webgl: {}, qualite: [], memoire: [] };
+      visite = { vid, module: MODULE, version: VERSION, debut: Date.now(), fin: Date.now(), contexte: {}, mesures: {}, erreurs: {}, webgl: {}, qualite: [], memoire: [], parcours: [] }; etape = null; sticky = { titre: '', cle: '' };
     }
     nouvelleVisite();
     const maintenant = () => Math.round(perf() - t0);
@@ -180,6 +180,43 @@
       } catch (e) { /* */ }
       return s;
     }
+    /* ---------- la navigation : une « étape » = ce qui est à l'écran (lieu, onglet, scène ou titre, spectacle), avec sa durée ----------
+       Lu dans la page, sans rien demander aux modules. Le titre affiché s'efface souvent : on garde le dernier vu tant que l'onglet ne change pas. */
+    let navA = 0, navCout = 0;
+    const texteCourt = (e, n) => court(e.getAttribute('aria-label') || e.textContent, n || 44);
+    function ouEstOn() {
+      const o = {};
+      const V = window.BT && window.BT.vue; if (V && V.lieuId) { o.lieu = court((V.lieu && (V.lieu.nom || V.lieu.titre)) || V.lieuId, 40); if (V.recoin) o.lieu += ' › ' + court(V.recoin.nom || V.recoin.titre || V.recoin.id || V.recoin, 40); }
+      const onglets = [...document.querySelectorAll('[aria-selected="true"],[aria-current="true"],[aria-current="page"]')].slice(0, 12).filter((e) => !e.closest('[role=dialog]') && e.getClientRects().length).slice(0, 3).map((e) => texteCourt(e)); if (onglets.length) o.onglet = onglets.join(' / ');
+      for (const b of document.querySelectorAll('button')) { const t = b.textContent; if (t && t.length < 40 && /▾\s*$/.test(t) && b.getClientRects().length) { o.banc = court(t.replace('▾', '')); break; } }
+      if (location.hash.length > 1) o.ancre = court(decodeURIComponent(location.hash), 40);
+      const fiche = [...document.querySelectorAll('[role=dialog],dialog[open]')].find((e) => visibleEl(e)); if (fiche) { const h = fiche.querySelector('h1,h2,h3,[class*=titre]'); o.fiche = h ? court(h.textContent) : 'fiche'; }
+      let mieux = null, taille = 14.5, vus = 0;
+      for (const e of document.querySelectorAll('h1,h2,h3,[class*=titre],[class*=title],[class*=legende] b,[id*=titre],[id*=nom]')) {
+        if (vus > 40) break; const t = e.textContent; if (!t || t.length > 90 || !e.getClientRects().length || (fiche && fiche.contains(e))) continue; vus++;
+        const v = visibleEl(e); if (!v || v.o < 0.45) continue; const f = parseFloat(v.s.fontSize) || 0; if (f > taille && t.trim()) { taille = f; mieux = e; }
+      }
+      const cle = (o.lieu || '') + '|' + (o.onglet || '') + '|' + (o.banc || '') + '|' + (o.ancre || '');
+      if (cle !== sticky.cle) sticky = { titre: '', cle };
+      if (mieux) sticky.titre = court(mieux.textContent, 60);
+      if (sticky.titre) o.scene = sticky.titre;
+      const voy = [...document.querySelectorAll('[class*=voy]')].slice(0, 12).find((e) => /\d+\s*\/\s*\d+/.test(e.textContent) && e.getClientRects().length); if (voy) { const m = voy.textContent.match(/(\d+)\s*\/\s*(\d+)/); o.spectacle = m[1] + ' sur ' + m[2]; }
+      return o;
+    }
+    const nomEtape = (o) => [o.lieu, o.onglet, o.banc, o.scene, o.ancre && !o.scene ? o.ancre : '', o.spectacle ? 'spectacle ' + o.spectacle : '', o.fiche ? 'fiche : ' + o.fiche : ''].filter((x, i, l) => x && l.indexOf(x) === i).join(' › ') || 'ouverture';
+    function finEtape() { if (etape) { etape.d = +((maintenant() - etape.ms) / 1000).toFixed(1); etape = null; } }
+    function naviguer() {
+      const t = perf(); if (t < navA) return; const a = perf();
+      const nom = nomEtape(ouEstOn());
+      navCout = perf() - a; navA = t + Math.max(700, navCout * 150);
+      if (!etape || etape.nom !== nom) {
+        finEtape(); if (visite.parcours.length >= 600) return;
+        etape = { ms: maintenant(), at: Date.now(), nom, d: 0, touchers: 0, actions: [] };
+        if (dernierToucher && t - dernierToucher.t < 4000) etape.par = dernierToucher.quoi;
+        visite.parcours.push(etape);
+      } else etape.d = +((maintenant() - etape.ms) / 1000).toFixed(1);
+    }
+    function agir(quoi, bouton) { if (!etape) return; etape.touchers++; if (bouton && etape.actions.length < 60) etape.actions.push([Math.round((maintenant() - etape.ms) / 1000), quoi.replace(/^bouton /, '')]); }
     function noter(type, d, extra) {
       if (mort || arrete) return null;
       if (type !== 'signalement') { compte[type] = (compte[type] || 0) + 1; if (compte[type] > (type === 'toucher' ? 500 : 80)) return null; }
@@ -475,7 +512,7 @@
       if (arrete || suspendu) return;
       envoyer({ t: 'ping' });
       if (document.hidden) return;
-      const t = perf(); tour++;
+      const t = perf(); tour++; naviguer();
       if (t >= prochain) {
         prochain = t + (utile || t - t0 > 12000 ? Math.max(1100, Math.min(4000, coutRelecture * 80), Math.min(8000, dernierEcart * 8)) + Math.random() * 400 : 300);
         ouvrirFenetre(); echantillonA = cadres || 1; // analysé deux images plus tard : les canevas auront été relus juste après leur dessin
@@ -579,7 +616,7 @@
       const c = cible(e), t = perf();
       const p = { t, x: e.clientX, y: e.clientY, quoi: c.quoi, bouton: c.bouton, dep: 0, doigts: doigts.size + 1, delai: null, change: 0, choisi: !!(c.bouton && c.bouton.getAttribute('aria-selected') === 'true') };
       doigts.set(e.pointerId, p); for (const q of doigts.values()) q.doigts = Math.max(q.doigts, doigts.size);
-      dernierToucher = { t, quoi: c.quoi };
+      dernierToucher = { t, quoi: c.quoi }; agir(c.quoi, c.bouton);
       vraiRAF(() => vraiRAF(() => { p.delai = Math.round(perf() - t); }));
       guet.add(p);
     }), opt);
@@ -612,7 +649,7 @@
     document.addEventListener('visibilitychange', garde(() => {
       prec = 0; ref = null; figeDepuis = perf(); finFige(); finNoir(); calquesA = 0;
       envoyer({ t: 'visible', v: !document.hidden });
-      if (actif()) { noter(document.hidden ? 'arriere-plan' : 'retour', {}); ficher(); envoyer({ t: 'flush', n: 0 }); }
+      if (actif()) { if (document.hidden) finEtape(); noter(document.hidden ? 'arriere-plan' : 'retour', {}); ficher(); envoyer({ t: 'flush', n: 0 }); }
     }));
     addEventListener('pagehide', garde(() => { envoyer({ t: 'visible', v: false }); if (!arrete && !suspendu) { ficher(); envoyer({ t: 'flush', n: 0 }); } }));
 
@@ -624,7 +661,7 @@
       let s = false;
       if (enfant) { for (const f of document.querySelectorAll('iframe')) if (f.contentWindow === enfant) s = true; if (!s) enfant = null; }
       if (s === suspendu) return;
-      suspendu = s; prec = 0; ref = null; finFige(); finNoir(); calquesA = 0; figeDepuis = perf(); etatNoir.base.length = 0;
+      if (s) finEtape(); suspendu = s; prec = 0; ref = null; finFige(); finNoir(); calquesA = 0; figeDepuis = perf(); etatNoir.base.length = 0;
       envoyer({ t: 'visible', v: !s });
       if (!s) for (const e2 of gls.values()) e2.image = 0; else echantillonA = 0;
       ui.peindre();
@@ -681,6 +718,15 @@
       h += '</table>';
       const poidsT = { 'gel-en-cours': 100, gel: 80, 'contexte-perdu': 90, 'noir-total': 85, 'sans-image': 75, 'noir-partiel': 60, 'image-figee': 55, erreur: 50, webgl: 65, 'image-unie': 40, 'appuis-repetes': 30, 'sans-effet': 25 };
       const graves = evs.filter((e) => poidsT[e.type] && !(e.type === 'gel' && e.d.auDemarrage && e.d.duree < 2000)).sort((a, b) => (poidsT[b.type] + Math.min(40, (b.d.duree || 0) / 1000)) - (poidsT[a.type] + Math.min(40, (a.d.duree || 0) / 1000))).slice(0, 25);
+      /* la navigation : par expérience, puis pas à pas */
+      const pas = visites.flatMap((v) => (v.parcours || []).map((q) => Object.assign({ module: v.module }, q))).sort((a, b) => a.at - b.at);
+      const dur = (x) => (x < 60 ? Math.round(x) + ' s' : Math.floor(x / 60) + ' min ' + String(Math.round(x % 60)).padStart(2, '0'));
+      const parExp = new Map(); for (const q of pas) { const c = q.module + '\u0000' + q.nom.replace(/ › fiche : .*$/, '').replace(/spectacle \d+ sur \d+/, 'spectacle'), e = parExp.get(c) || { module: q.module, nom: c.split('\u0000')[1], d: 0, n: 0, touchers: 0, max: 0 }; e.d += q.d; e.n++; e.touchers += q.touchers; e.max = Math.max(e.max, q.d); parExp.set(c, e); }
+      const parMod = new Map(); for (const q of pas) parMod.set(q.module, (parMod.get(q.module) || 0) + q.d);
+      const plus = Math.max(1, ...parMod.values());
+      h += '<h2>Navigation</h2><h3>Temps par module</h3><table>' + [...parMod].sort((a, b) => b[1] - a[1]).map(([m, d]) => '<tr><td>' + ech(m) + '<td>' + dur(d) + '<td style="width:60%"><div style="height:10px;background:#d98a2b;width:' + (100 * d / plus).toFixed(1) + '%"></div>').join('') + '</table>';
+      h += '<h3>Temps par expérience</h3><table><tr><th>module<th>expérience<th>temps<th>passages<th>le plus long<th>touchers</tr>' + [...parExp.values()].filter((e) => e.d >= 1).sort((a, b) => b.d - a.d).map((e) => '<tr><td>' + ech(e.module) + '<td>' + ech(e.nom) + '<td>' + dur(e.d) + '<td>' + e.n + '<td>' + dur(e.max) + '<td>' + e.touchers).join('') + '</table>';
+      h += '<details><summary>Parcours pas à pas (' + pas.length + ' étapes)</summary><table><tr><th>heure<th>module<th>où<th>durée<th>touchers<th>venu par<th>boutons utilisés</tr>' + pas.map((q) => '<tr><td>' + hms(q.at) + '<td>' + ech(q.module) + '<td>' + ech(q.nom) + '<td>' + dur(q.d) + '<td>' + q.touchers + '<td>' + ech(q.par || '') + '<td>' + ech(q.actions.map((a) => a[0] + ' s ' + a[1]).join(', '))).join('') + '</table></details>';
       h += '<h2>Pires moments</h2>';
       for (const e of graves) h += '<div class="s"><b>' + ech(e.type) + '</b> · ' + ech(e.module) + ' · ' + heure(e.at) + '<div>' + details(e.d) + '</div>' + (await figure(e.img)) + '</div>';
       if (!graves.length) h += '<p>Rien de grave relevé.</p>';

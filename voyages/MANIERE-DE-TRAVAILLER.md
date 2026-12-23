@@ -49,7 +49,7 @@ Les améliorations croisées (A et B) se font après ma validation et sous ma su
 - Le bac à sable et le compositeur (feux d'artifice) sont des briques génériques à réutiliser dans toute l'application.
 
 ## 5. Sous-agents
-- Plafond actuel : 10 agents en même temps (consigne du 22/12, surcroît de quota à utiliser avant le 25/12), modèle et effort toujours choisis de façon raisonnée ; agents Opus : la version la plus récente (l'agent hérite du modèle de la session quand aucun n'est précisé). La machine n'a que 4 cœurs : limiter les navigateurs de contrôle à 3 à la fois (scratchpad `noel/pw.sh`).
+- Plafond actuel : 7 agents en même temps (consigne du 23/12, 13 h 13 ; le quota hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi), modèle et effort toujours choisis de façon raisonnée ; agents Opus : la version la plus récente (l'agent hérite du modèle de la session quand aucun n'est précisé). La machine n'a que 4 cœurs : limiter les navigateurs de contrôle à 3 à la fois (scratchpad `noel/pw.sh`).
 - Briques communes : les EXTRAIRE des meilleurs modules (indiscernables de la source sur une planche côte à côte), jamais les redessiner en plus pauvre ; une adoption n'est gardée que si l'avant/après est plus beau (ex. fumée du Laboratoire gardée d'origine).
 - Commits pendant que des agents tournent : uniquement par chemins explicites des agents terminés ; autonomes lourds poussés aux étapes marquantes.
 - Jamais deux agents sur les mêmes fichiers.

@@ -3,7 +3,7 @@
    température T, chaleur latente rendue au front. Chaque grain garde l'orientation de son germe. Repris et étendu du
    « Cristal » de Fascinations (même auteur).
      τ ∂φ/∂t = ∂y(εε' ∂xφ) − ∂x(εε' ∂yφ) + ∇·(ε²∇φ) + φ(1−φ)(φ − ½ + m),  m = (α/π) atan(γ (Tf − T))
-     ∂T/∂t = ∇²T + K ∂φ/∂t − r (T − Tbain)
+     ∂T/∂t = ∇²T + K ∂φ/∂t − r (T − Tbain)        (r plus fort dans la glace prise, qui touche l'air froid)
    Texture d'état : R = φ, G = T, B = orientation (rad), A = pas de naissance (−1 : liquide). */
 (function (CR) {
   'use strict';
@@ -30,7 +30,7 @@ void main(){
 
   const FS_PAS = H + `
 uniform sampler2D uS, uQ;
-uniform float uK, uBain, uRappel, uFonte, uPas, uBruit, uDt;
+uniform float uK, uBain, uRappel, uRappelSol, uFonte, uPas, uBruit, uDt;
 uniform vec4 uBoite;          // liquide : centre.xy, demi-côtés.zw (cases) ; z = 0 : toute la grille
 uniform float uCoin, uIsole;  // paroi isolante : elle garde la chaleur du liquide qui la touche
 uniform vec3 uRadial;         // aiguilles : centre.xy (cases), z = 1 pour orienter chaque nouvelle case vers l'extérieur
@@ -60,7 +60,7 @@ void main(){
   float lapT = (4. * (L.g + R.g + B.g + Tn_.g) + LB.g + RB.g + LT.g + RT.g - 20. * c.g) * id2 / 6.;
   // au-dessus du point de fusion, la glace fond jusque dans sa masse
   if (uFonte > 0.) pn = max(0., pn - uFonte * max(0., c.g - ${TF}.02) * (.15 + 2.2 * hasard(p / 9, 11.) * hasard(p / 4, 12.) + .5 * hasard(p, 13.)));
-  float T = c.g + uDt * lapT + uK * (pn - phi) + uDt * uRappel * (uBain - c.g);
+  float T = c.g + uDt * lapT + uK * (pn - phi) + uDt * (uRappel + uRappelSol * smoothstep(.9, 1., phi)) * (uBain - c.g);
   float ori = c.b, born = c.a;
   // une case qui gèle prend l'orientation du voisin le plus avancé
   if (phi < .5){
@@ -96,6 +96,16 @@ void main(){
   o = vec4(pn, clamp(T, -3., 4.), ori, born);
 }`;
 
+  /* départ cuit : R = φ, G = T (de −1,2 à 1,2), B = âge (part des pas faits) */
+  const FS_CUIT = H + `
+uniform sampler2D uD; uniform vec2 uN; uniform float uPasD, uOri; out vec4 o;
+void main(){
+  vec2 uv = gl_FragCoord.xy / uN;
+  vec4 v = texture(uD, uv), n = texelFetch(uD, ivec2(uv * vec2(textureSize(uD, 0))), 0);
+  float phi = v.r;
+  o = vec4(phi, v.g * 2.4 - 1.2, phi > .002 ? uOri : 0., phi >= .5 ? floor(n.b * uPasD + .5) : -1.);
+}`;
+
   /* mesure : un texel de sortie résume un pavé de la grille (part solide, température moyenne) */
   const FS_MES = H + `
 uniform sampler2D uS; uniform vec2 uN; uniform vec4 uBoite; uniform float uCoin; out vec4 o;
@@ -124,7 +134,7 @@ void main(){
     const MX = 16, MY = 22;
     const mes = C.cible(MX, MY, { format: 'rgba32f', filtre: 'proche' });
     const uEv = new Float32Array(N_EV * 4), uEv2 = new Float32Array(N_EV * 4);
-    const p = { isole: 0, symetrie: 6, delta: 0.04, K: 1.6, eps: 0.01, dt: 0.0002, bain: 0, rappel: 0.03, fonte: 0, bruit: 0.01, radial: null };
+    const p = { rappelSol: 0, isole: 0, symetrie: 6, delta: 0.04, K: 1.6, eps: 0.01, dt: 0.0002, bain: 0, rappel: 0.03, fonte: 0, bruit: 0.01, radial: null };
     const boite = o.boite ? [o.boite.cx, o.boite.cy, o.boite.hx, o.boite.hy] : [0, 0, 0, 0];
     const coin = o.boite ? o.boite.coin : 0;
     const S = {
@@ -136,6 +146,13 @@ void main(){
         for (let i = 0; i < l * h; i++) { d[i * 4 + 1] = T0; d[i * 4 + 3] = -1; }
         for (const c of [etat.lire, etat.ecrire]) C.envoyer({ t: c.t, w: l, h, format: c.format }, d);
         S.pas = 0; S.evenements.length = 0; S.curseur = 0;
+      },
+      /* un départ calculé d'avance (image), à la place de pas calculés sur l'appareil */
+      cuit(tex, pas, ori) {
+        const pc = C.programme(null, FS_CUIT, 'cuve-cuit');
+        for (let i = 0; i < 2; i++) C.passe(pc, etat, { uD: tex, uN: [l, h], uPasD: pas, uOri: ori });
+        C.liberer(pc);
+        S.pas = pas;
       },
       /* e : { r (cases), x, y, ori, germe: true } ou { x, y, r, chaleur } ; daté du prochain pas */
       evenement(e) { e.s = S.pas; S.evenements.push(e); },
@@ -151,7 +168,7 @@ void main(){
           }
           C.passe(pQ, q, { uS: etat.lire, uJ: p.symetrie, uDel: p.delta, uEps: p.eps });
           C.passe(pP, etat, {
-            uS: etat.lire, uQ: q, uK: p.K, uBain: p.bain, uRappel: p.rappel, uFonte: p.fonte, uPas: S.pas, uBruit: p.bruit, uDt: p.dt,
+            uS: etat.lire, uQ: q, uK: p.K, uBain: p.bain, uRappel: p.rappel, uRappelSol: p.rappelSol, uFonte: p.fonte, uPas: S.pas, uBruit: p.bruit, uDt: p.dt,
             uBoite: boite, uCoin: coin, uIsole: p.isole, uRadial: p.radial ? [p.radial[0], p.radial[1], 1] : [0, 0, 0],
             uNE: ne, uEv, uEv2,
           });

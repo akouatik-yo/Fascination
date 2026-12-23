@@ -11,34 +11,36 @@ precision highp float; precision highp int; precision highp sampler2D;
 
   /* ── lumières de la cabane, partagées par la cuve et la chaufferette ── */
   const ENV = `
+uniform sampler2D uForet; uniform float uAvecForet;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vbruit(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1,0)), u.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), u.x), u.y); }
 float rampe(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
-// la pièce vue depuis un point du rebord : fenêtre d'aube à croisillons, poêle, poutres sombres
+// la pièce vue depuis un point du rebord : la fenêtre ouvre sur la forêt à l'aube, le poêle à droite, des poutres sombres
 vec3 envCabane(vec3 d, float flou){
-  vec3 c = mix(vec3(.050, .030, .018), vec3(.016, .017, .026), rampe(-.1, .8, d.z));
-  c *= .8 + .4 * vbruit(d.xy * 5. + d.z * 3.);
-  const vec3 W = vec3(-.2070, .4550, .8660);
+  vec3 c = mix(vec3(.070, .046, .032), vec3(.030, .034, .050), rampe(-.1, .8, d.z));
+  c *= .75 + .5 * vbruit(d.xy * 5. + d.z * 3.);
+  const vec3 W = vec3(-.2000, .5200, .8300);
   vec3 U = normalize(cross(W, vec3(0., 0., 1.))), V = cross(U, W);
   float dw = dot(d, W);
   if (dw > .25){
     vec2 q = vec2(dot(d, U), dot(d, V)) / dw;
-    float f = .006 + flou;
-    float dedans = rampe(.46 + f, .46 - f, abs(q.x)) * rampe(.34 + f, .34 - f, abs(q.y));
+    float f = .008 + flou;
+    float dedans = rampe(.56 + f, .56 - f, abs(q.x)) * rampe(.40 + f, .40 - f, abs(q.y));
     if (dedans > 0.){
-      float yy = clamp(q.y / .34 * .5 + .5, 0., 1.);
-      vec3 ciel = mix(vec3(1.5, .86, .72), vec3(.52, .72, 1.15), rampe(.08, .62, yy));
-      float arbres = .16 + .2 * vbruit(vec2(q.x * 17., 1.)) + .08 * vbruit(vec2(q.x * 61., 7.));
-      ciel = mix(ciel, vec3(.05, .075, .12), rampe(f + .01, -f, yy - arbres));
-      float crois = rampe(.012 + f, .012, abs(q.x)) + rampe(.012 + f, .012, abs(q.y - .04));
-      ciel *= 1. - clamp(crois, 0., 1.) * .93;
-      c = mix(c, ciel * 2.1, dedans);
+      vec2 uv = vec2(q.x / 1.12 + .5, clamp(.86 - q.y * 1.25, .02, .98));
+      float yy = clamp(q.y / .40 * .5 + .5, 0., 1.);
+      vec3 ciel;
+      if (uAvecForet > .5) ciel = pow(textureLod(uForet, uv, log2(1. + flou * 260.)).rgb, vec3(2.2)) * 1.25;
+      else ciel = mix(vec3(.95, .55, .46), vec3(.33, .48, .80), rampe(.08, .62, yy));
+      float crois = rampe(.014 + f, .014, abs(q.x)) + rampe(.014 + f, .014, abs(q.y - .05));
+      ciel *= 1. - clamp(crois, 0., 1.) * .9;
+      c = mix(c, ciel * 2.3, dedans);
     }
-    c += vec3(.05, .07, .11) * rampe(.8, 0., length(q));
+    c += vec3(.05, .08, .13) * rampe(1.0, 0., length(q));
   }
   float s = max(dot(d, normalize(vec3(.86, -.28, .42))), 0.);
-  c += vec3(1.9, .72, .22) * pow(s, 22.) + vec3(.16, .06, .018) * pow(s, 3.);
+  c += vec3(1.9, .72, .22) * pow(s, 22.) + vec3(.18, .07, .02) * pow(s, 3.);
   return c;
 }
 vec3 tonCabane(vec3 c){ c = max(c, 0.); c = c * (2.3 * c + .06) / (c * (2.2 * c + .6) + .16); return pow(clamp(c, 0., 1.), vec3(1. / 2.15)); }
@@ -81,22 +83,22 @@ void main(){
   // arête : ici la matière est plus ancienne que tout autour, le bras est passé d'abord par là
   float arete = clamp((b2 - b1) / 130., 0., 1.) * rampeR(f1.r);
   float stries = sin(b1 * .085) * .5 + .5;
-  float h = k * (.10 + .30 * f1.r + .38 * f2.r + .72 * arete * f1.r + .05 * stries * (1. - arete));
+  float h = k * (.08 + .46 * f1.r + .30 * f2.r + .62 * arete * f1.r + .07 * stries * (1. - arete) * f1.r);
   o = vec4(h, s.r, arete, f2.r);
 }`;
 
   /* ── la cuve ── */
   const FS_CUVE = H + `
-uniform sampler2D uR, uS, uBois, uArdoise;
-uniform vec2 uRes, uCentre; uniform float uFoc, uT, uTherm, uAvecBois, uAvecArdoise, uMat;
-uniform vec3 uOeil, uDroite, uHaut, uAvant, uLampe;
+uniform sampler2D uR, uS, uBois;
+uniform vec2 uRes, uCentre; uniform float uFoc, uT, uTherm, uAvecBois, uMat;
+uniform vec3 uOeil, uDroite, uHaut, uAvant;
 uniform vec2 uDemi;          // demi-côtés intérieurs (monde)
 uniform mat2 uM;             // monde → coordonnées de grille (− ½)
 uniform vec4 uGerme, uSonde; // x, y (monde), angle, présence
 uniform float uBain;
 out vec4 o;
 ` + ENV + `
-const float PAROI = .085, COIN = .15, ZBORD = .15, ZFOND = -.46, ZSOL = -.54;
+const float PAROI = .075, COIN = .12, ZBORD = .15, ZFOND = -.40, ZSOL = -.47;
 float sdB(vec2 p, vec2 d, float r){ vec2 q = abs(p) - d + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 vec2 gradB(vec2 p, vec2 d, float r){ vec2 e = vec2(.002, 0.); return normalize(vec2(sdB(p + e.xy, d, r) - sdB(p - e.xy, d, r), sdB(p + e.yx, d, r) - sdB(p - e.yx, d, r)) + 1e-6); }
 // lecture bicubique en quatre appuis (bords lisses à toute échelle)
@@ -115,74 +117,70 @@ vec4 bilS(vec2 uv){
 vec2 guv(vec2 p){ return uM * p + .5; }
 float dansGrille(vec2 p){ return step(sdB(p, uDemi, COIN), 0.); }
 
+// le vieux chêne gris du rebord
 vec3 bois(vec2 p){
-  if (uAvecBois > .5){ vec3 c = texture(uBois, p * vec2(.30, .30) + vec2(.13, .41)).rgb; return pow(c, vec3(2.2)) * .85; }
+  if (uAvecBois > .5) return pow(texture(uBois, p * vec2(.40, .40) + vec2(.13, .29)).rgb, vec3(2.2)) * .92 + .003;
   float v = vbruit(vec2(p.x * 1.6, p.y * 22.)) * .6 + vbruit(vec2(p.x * 7., p.y * 90.)) * .4;
-  return mix(vec3(.11, .052, .018), vec3(.30, .155, .06), v);
+  return mix(vec3(.10, .085, .07), vec3(.30, .26, .22), v);
 }
-vec3 ardoise(vec2 p){
-  if (uAvecArdoise > .5){ vec3 c = texture(uArdoise, p * .42 + .2).rgb; return pow(c, vec3(2.2)) * .9; }
-  return vec3(.022, .026, .031) * (.7 + .6 * vbruit(p * 26.) * vbruit(p * 5.));
-}
-// lumière reçue par ce qui est posé à plat : aube froide par le haut, poêle chaud par la droite
+// l'aube froide entre par la fenêtre (en haut), le poêle chauffe par la droite
 vec3 eclairage(vec2 p){
-  float f = rampe(2.8, -1.4, length(p - vec2(-.9, 1.5)));
-  float w = rampe(2.9, 0., length(p - vec2(1.7, -.9)));
-  return vec3(.62, .76, 1.0) * (.42 + .85 * f) + vec3(1.0, .50, .18) * (1.05 * w * w);
+  float f = rampe(3.6, -.6, length(p - vec2(-.7, 1.7)));
+  float w = rampe(2.7, 0., length(p - vec2(1.9, -1.0)));
+  // la nappe de jour qui tombe de la fenêtre, rosée par l'horizon
+  vec2 a = (p - vec2(.15, .95)) * vec2(.85, .6);
+  float aube = exp(-dot(a, a));
+  return vec3(.74, .90, 1.16) * (.66 + 1.25 * f) + vec3(1.05, .66, .56) * (.62 * aube) + vec3(1.0, .46, .14) * (1.5 * w * w);
 }
 
-// le dehors : rebord de chêne, ombre de la cuve et filet de lumière que le verre concentre
+// le dehors : le rebord, l'ombre de la cuve et le filet de lumière que le verre concentre
 vec3 rebord(vec2 p){
   vec2 ext = uDemi + PAROI; float r = COIN + PAROI;
   vec3 c = bois(p) * eclairage(p);
-  float ombre = rampe(.34, -.05, sdB(p - vec2(.11, -.15), ext, r));
-  c *= 1. - .66 * ombre;
-  c *= .45 + .55 * rampe(.0, .16, sdB(p, ext, r));
-  float cc = sdB(p - vec2(.085, -.115), ext, r);
-  c += bois(p) * vec3(1.3, 1.5, 1.7) * exp(-pow((cc + .035) / .024, 2.)) * step(0., sdB(p, ext, r)) * (.8 + .4 * vbruit(p * 9.));
+  float ombre = rampe(.30, -.05, sdB(p - vec2(.10, -.14), ext, r));
+  c *= 1. - .55 * ombre;
+  c *= .55 + .45 * rampe(.0, .12, sdB(p, ext, r));
+  float cc = sdB(p - vec2(.075, -.10), ext, r);
+  c += bois(p) * vec3(.6, .75, 1.0) * exp(-pow((cc + .030) / .022, 2.)) * step(0., sdB(p, ext, r)) * (.6 + .8 * vbruit(p * 9.));
   return c;
 }
 
-// le fond de la cuve, avec l'ombre et les caustiques de la glace qui flotte au-dessus
-vec3 fond(vec2 p, float prof){
-  vec3 c = ardoise(p) * eclairage(p) * 1.25;
-  vec2 q = p + vec2(-.13, .21) * (prof / .46);   // vers la fenêtre
+// ce qu'on voit à travers le fond de verre : le chêne, sous la lumière que la glace a triée
+vec3 fond(vec2 p, float nette){
+  vec3 c = bois(p) * eclairage(p) * .74;
+  vec2 q = p + vec2(-.07, .11);                       // vers la fenêtre
   if (dansGrille(q) > .5){
     vec2 uv = guv(q);
-    vec2 e = 2.6 / vec2(textureSize(uR, 0));
+    vec2 e = 2.2 / vec2(textureSize(uR, 0));
     vec4 m = texture(uR, uv);
-    float l = texture(uR, uv - vec2(e.x, 0.)).r, r_ = texture(uR, uv + vec2(e.x, 0.)).r, b = texture(uR, uv - vec2(0., e.y)).r, t = texture(uR, uv + vec2(0., e.y)).r;
-    float lap = l + r_ + b + t - 4. * m.r;
-    float couvert = mix(smoothstep(.1, .9, m.g), smoothstep(.0, .9, m.a), .55);
-    c *= 1. - .6 * couvert;
-    float caus = clamp(-lap * 1.3, 0., 1.);
-    float foyer = clamp(lap * 1.7, 0., 1.) * (1. - couvert);
-    c += (ardoise(p) * 1.3 + vec3(.004, .009, .016)) * (caus * .34 + foyer * .9) * eclairage(p);
+    float lap = texture(uR, uv - vec2(e.x, 0.)).r + texture(uR, uv + vec2(e.x, 0.)).r + texture(uR, uv - vec2(0., e.y)).r + texture(uR, uv + vec2(0., e.y)).r - 4. * m.r;
+    float couvert = smoothstep(.1, .9, m.g);
+    c *= 1. - .30 * couvert - .48 * clamp(lap * 1.9, 0., 1.) * nette;
+    c *= 1. + 1.4 * clamp(-lap * 2.4, 0., 1.) * nette;
   }
   float bord = sdB(p, uDemi, COIN);
-  c *= .5 + .5 * rampe(.0, -.14, bord);
-  c += vec3(.03, .075, .075) * exp(-pow((bord + .012) / .012, 2.));
+  c *= .72 + .28 * rampe(.0, -.09, bord);
+  c += vec3(.06, .13, .13) * exp(-pow((bord + .012) / .011, 2.));
   return c;
 }
 
 // sous la surface : le fond, ou la paroi qui renvoie tout comme un miroir
-vec3 sousEau(vec3 p, vec3 d){
+vec3 sousEau(vec3 p, vec3 d, float nette){
   float t = (ZFOND - p.z) / min(d.z, -.05);
   vec3 f = p + d * t;
   float miroir = 0.;
   vec2 a = uDemi;
   if (abs(f.x) > a.x){ f.x = sign(f.x) * (2. * a.x - abs(f.x)); miroir = 1.; }
   if (abs(f.y) > a.y){ f.y = sign(f.y) * (2. * a.y - abs(f.y)); miroir = 1.; }
-  vec3 c = fond(f.xy, p.z - ZFOND);
-  c *= mix(vec3(1.), vec3(.66, .9, .88), miroir);
-  c += vec3(.012, .03, .036) * miroir;
-  return c * vec3(.86, .97, 1.03) + vec3(.0015, .0045, .009);
+  vec3 c = fond(f.xy, nette);
+  c *= mix(vec3(1.), vec3(.62, .88, .86), miroir);
+  return c * vec3(.94, 1.04, 1.08) + vec3(.008, .020, .030);
 }
 
 vec3 chaleur(float x){
   x = clamp(x, 0., 1.);
-  const vec3 k[6] = vec3[6](vec3(.008,.012,.07), vec3(.05,.07,.36), vec3(.33,.06,.45), vec3(.78,.14,.22), vec3(1.,.50,.04), vec3(1.,.93,.55));
-  float t = x * 5.; int i = int(min(t, 4.)); return mix(k[i], k[i + 1], t - float(i));
+  const vec3 k[7] = vec3[7](vec3(.016,.040,.20), vec3(.05,.13,.46), vec3(.27,.12,.55), vec3(.62,.13,.42), vec3(.90,.28,.14), vec3(1.,.62,.06), vec3(1.,.95,.66));
+  float t = x * 6.; int i = int(min(t, 5.)); return mix(k[i], k[i + 1], t - float(i));
 }
 
 // la surface de l'eau et la glace
@@ -190,82 +188,116 @@ vec3 surface(vec3 P, vec3 rd){
   vec2 p = P.xy;
   vec2 uv = guv(p);
   vec3 V = -rd;
-  // eau immobile : une respiration à peine visible
-  vec2 rid = vec2(cos(p.x * 3.1 + p.y * 1.7 + uT * .55) + .6 * cos(p.y * 5.3 - uT * .41), cos(p.y * 2.4 - p.x * 1.3 + uT * .47)) * .0035;
-  // ménisque : l'eau remonte contre le verre
+  vec2 rid = vec2(cos(p.x * 3.1 + p.y * 1.7 + uT * .55) + .6 * cos(p.y * 5.3 - uT * .41), cos(p.y * 2.4 - p.x * 1.3 + uT * .47)) * .0030;
   float db = sdB(p, uDemi, COIN);
-  rid -= gradB(p, uDemi, COIN) * .55 * exp(db / .018);
+  rid -= gradB(p, uDemi, COIN) * .50 * exp(db / .016);
   vec2 cel = 1. / vec2(textureSize(uR, 0));
   vec4 m = bic(uR, uv);
-  float w = clamp(fwidth(m.g) * .8, .03, .3);
-  float couv = smoothstep(.5 - w - .06, .5 + w + .06, m.g);
+  float w = clamp(fwidth(m.g) * .7, .02, .3);
+  float couv = smoothstep(.5 - w - .02, .5 + w + .02, m.g);
   float l = bic(uR, uv - vec2(cel.x, 0.)).r, r_ = bic(uR, uv + vec2(cel.x, 0.)).r, b = bic(uR, uv - vec2(0., cel.y)).r, t = bic(uR, uv + vec2(0., cel.y)).r;
   vec2 guvh = vec2(r_ - l, t - b) * .5 / cel;       // dh / duv
   vec2 gm = transpose(uM) * guvh;                   // dh / dmonde
-  // grain fin de la glace, attaché à la matière
-  vec2 gc = uv * vec2(textureSize(uR, 0));
-  vec2 mg = vec2(vbruit(gc * .55) - vbruit(gc * .55 + vec2(7.3, 1.1)), vbruit(gc * .55 + vec2(3.1, 9.2)) - vbruit(gc * .55 + vec2(11.5, 4.7)));
-  vec3 Ne = normalize(vec3(-rid * .6 - gm * .038 + mg * .022, 1.));
   vec3 Nw = normalize(vec3(-rid, 1.));
 
-  // eau libre
-  vec3 eau = sousEau(P, refract(rd, Nw, .752));
+  // eau libre : limpide, le chêne au fond, la fenêtre qui s'y reflète
+  vec3 eau = sousEau(P, refract(rd, Nw, .752), 1.);
   float Fw = .02 + .98 * pow(1. - max(dot(Nw, V), 0.), 5.);
-  eau = eau * (1. - Fw) + envCabane(reflect(rd, Nw), .045) * Fw * 2.0;
-  // liseré d'eau qui enfle contre un cristal (la glace mouillée accroche la lumière)
-  float pres = m.a * (1. - couv);
-  eau += vec3(.05, .09, .13) * pres * pres * 1.4;
-
+  vec3 ciel = envCabane(reflect(rd, Nw), .006);
+  eau = eau * (1. - Fw) + ciel * Fw * 3.6;
   if (couv <= 0.001) return eau;
 
   float h = m.r;
-  vec3 pr = vec3(p - gm * .012 * clamp(h, 0., 1.5), 0.);
-  vec3 trans = sousEau(pr, refract(rd, Ne, .76)) * vec3(.84, .95, 1.);
+  vec2 gc = uv * vec2(textureSize(uR, 0));
+  vec2 mg = vec2(vbruit(gc * .33) - vbruit(gc * .33 + vec2(7.3, 1.1)), vbruit(gc * .33 + vec2(3.1, 9.2)) - vbruit(gc * .33 + vec2(11.5, 4.7)));
+  // pente vraie : bords arrondis, nervures, marches de croissance
+  vec2 pente = gm * .046;
+  pente *= min(1., 1.25 / max(length(pente), 1e-4));
+  vec3 Ne = normalize(vec3(-pente - rid * .6 + mg * .028, 1.));
+  float incline = 1. - Ne.z;
+
+  // à travers la glace : le rayon se brise en entrant, puis en sortant par une face inférieure un peu irrégulière
+  vec3 dr = refract(rd, Ne, .764);
+  vec3 bas = normalize(vec3(-pente * .35 + mg * .09, -1.));
+  vec3 ds = refract(dr, -bas, 1.0);
+  vec3 dw = normalize(dr + vec3(Ne.xy * .24 + mg * .03, 0.));
+  float nette = 1. - rampe(.02, .3, incline);
+  vec3 q = vec3(p - Ne.xy * .085 * clamp(h, 0., 1.4), 0.);
+  vec3 trans = sousEau(q, dw, .25);
+  // la glace absorbe à peine ; sur les pentes raides une part du fond ne passe plus (réflexion interne)
+  trans *= mix(vec3(1.), vec3(.90, .97, 1.02), clamp(h, 0., 1.));
+  trans *= 1. - .42 * rampe(.10, .42, incline);
+  // le cœur des bras est limpide et conduit la lumière de l'aube
+  trans = trans * vec3(1.02, 1.12, 1.24) * (1. + .20 * (1. - rampe(.04, .2, incline))) + vec3(.022, .042, .070) * clamp(h, 0., 1.);
+  vec3 gl = trans;
+
+  // bulles d'air prises au cœur des bras, et le voile laiteux qui les entoure
   float aret = m.b;
-  // glace : transparente, un peu laiteuse dans sa masse et le long des arêtes
+  float nid = clamp(aret * 1.5, 0., 1.) * rampe(.35, .75, vbruit(gc * .075 + 3.)) + .5 * rampe(.62, .9, vbruit(gc * .05 + 19.)) * rampe(.5, .9, h);
   vec3 lum = eclairage(p);
-  float lait = .09 + .16 * clamp(h - .3, 0., 1.) + .24 * aret;
-  vec3 teinte = mix(vec3(.11, .22, .37), vec3(.50, .70, .93), clamp(h * .65 + aret * .3, 0., 1.));
-  if (uMat > .5) teinte = mix(vec3(.16, .17, .19), vec3(.62, .63, .62), clamp(h * .65 + aret * .3, 0., 1.));
-  vec3 gl = mix(trans, teinte * lum * .55, clamp(lait, 0., .75));
-  // veines et poussières d'air prises dans la glace
-  float voile = vbruit(gc * .16) * vbruit(gc * .37 + 4.);
-  gl += vec3(.10, .15, .21) * voile * voile * (.4 + h) * .9;
-  vec2 cb = floor(gc / 3.2); float hb = h21(cb);
-  if (hb > .978 && h > .5){ float db2 = length(fract(gc / 3.2) - .5 - (vec2(h21(cb + 3.), h21(cb + 5.)) - .5) * .5); gl += vec3(.35, .48, .6) * rampe(.09, .03, abs(db2 - .16)) * .55; }
-  // lampe rasante : les pentes tournées vers elle s'allument, les autres s'assombrissent
-  vec3 L = uLampe;
-  float pente = 1. - Ne.z;
-  float vers = dot(normalize(Ne.xy + 1e-5), normalize(L.xy));
-  float arc = rampe(.05, .55, pente);
-  gl *= 1. - .55 * arc * clamp(-vers, 0., 1.);
-  gl += vec3(.42, .66, .98) * arc * (.14 + .86 * pow(clamp(vers, 0., 1.), 2.)) * .62;
-  gl += vec3(1.0, .52, .2) * arc * clamp(dot(normalize(Ne.xy + 1e-5), vec2(.92, -.39)), 0., 1.) * .22 * rampe(2.6, .2, length(p - vec2(1.5, -1.)));
+  vec3 blanc = vec3(.62, .72, .86) * lum * .42;
+  gl = mix(gl, blanc, clamp(.012 + .30 * nid * vbruit(gc * .5) + .09 * vbruit(gc * .10) * vbruit(gc * .045 + 7.) * h, 0., .5) * (uMat > .5 ? 1.4 : 1.));
+  if (nid > .04){
+    for (int k = 0; k < 2; k++){
+      float maille = k == 0 ? 8.0 : 3.6;
+      vec2 cb = floor(gc / maille + float(k) * .5);
+      float hb = h21(cb + float(k) * 41.);
+      if (hb < nid * (k == 0 ? .7 : .45)){
+        vec2 cc = (cb - float(k) * .5 + .5 + (vec2(h21(cb + 3.), h21(cb + 5.)) - .5) * .5) * maille;
+        float rb = maille * (.15 + .2 * h21(cb + 8.));
+        vec2 dv = (gc - cc) / rb; float r = length(dv);
+        if (r < 1.3){
+          float aa = clamp(fwidth(r), .05, .6);
+          float dans = rampe(1. + aa, 1. - aa, r);
+          vec3 b_ = trans * (1. - .72 * rampe(.40, .92, r)) + blanc * .28;
+          b_ += vec3(1.1, 1.3, 1.6) * exp(-dot(dv - vec2(-.3, .42), dv - vec2(-.3, .42)) * 9.) + vec3(1., .7, .4) * exp(-dot(dv - vec2(.35, -.35), dv - vec2(.35, -.35)) * 12.) * .35;
+          gl = mix(gl, b_, dans);
+        }
+      }
+    }
+  }
+
+  // la surface renvoie la pièce : la fenêtre sur les pentes tournées vers elle, l'ombre des poutres ailleurs
   float NdV = max(dot(Ne, V), 0.);
   float F = .02 + .98 * pow(1. - NdV, 5.);
-  gl += envCabane(reflect(rd, Ne), .16) * (F * 2.4 + .018);
-  vec3 Hh = normalize(L + V);
-  float nh = max(dot(Ne, Hh), 0.);
-  gl += vec3(.75, .86, 1.) * (pow(nh, 46.) * .55 + pow(nh, 300.) * 2.4) * (.25 + .75 * rampe(.02, .2, pente));
-  // la tranche : un fil clair d'un côté, une ombre de l'autre, au bord exact de la glace
-  float fil = rampe(.34, .5, m.g) * rampe(.86, .55, m.g);
-  gl += vec3(.30, .46, .66) * fil * (.35 + .65 * clamp(vers, 0., 1.));
+  vec3 R = reflect(rd, Ne);
+  gl = gl * (1. - F) + envCabane(R, .03) * clamp(F * 2.4 + .006 + .13 * rampe(.05, .34, incline), 0., .8);
+  // les pentes tournées vers l'aube prennent sa lumière, les autres s'éteignent un peu
+  float vers = dot(Ne.xy, normalize(vec2(-.45, .89)));
+  gl += vec3(.30, .48, .78) * clamp(vers, 0., 1.) * .20;
+  gl *= 1. - .40 * clamp(-vers, 0., 1.);
+  float nh = max(dot(Ne, normalize(normalize(vec3(-.45, .66, .60)) + V)), 0.);
+  gl += vec3(.80, .90, 1.05) * pow(nh, 340.) * 2.0 * rampe(.008, .06, incline);
+  float np = max(dot(Ne, normalize(normalize(vec3(.90, -.30, .30)) + V)), 0.);
+  gl += vec3(1.3, .60, .22) * pow(np, 90.) * .45 * rampe(2.8, .2, length(p - vec2(1.6, -1.)));
   return mix(eau, gl, couv);
 }
 
 vec3 thermique(vec2 p){
   vec2 uv = guv(p);
   vec4 s = bilS(uv);
-  float x = (s.g - uBain) / (1.06 - uBain);
+  float th = clamp((s.g - uBain) / (1.0 - uBain), 0., 1.05);
+  // échelle resserrée près de l'eau froide : la chaleur qui s'éloigne du front reste visible
+  float x = .5 * th + .5 * clamp(1. + log(max(th, 1e-4)) / log(300.), 0., 1.);
+  float couv0 = smoothstep(.4, .6, bic(uR, uv).g);
   vec3 c = chaleur(x);
-  float d = abs(fract(x * 7.) - .5) / max(fwidth(x * 7.), 1e-4);
-  c = mix(c, c * 1.6 + .03, rampe(1.2, 0., d) * .5 * step(.04, x) * step(.01, fwidth(x * 7.) + .009));
+  float iso = x * 9.;
+  float d = abs(fract(iso) - .5) / max(fwidth(iso), 1e-4);
+  c *= 1. + .28 * rampe(1.1, 0., d) * step(.02, x) * step(x, .93) * (1. - couv0);
+  // le dessin de la glace reste lisible : son relief éclairé, son contour, ses nervures
+  vec2 cel = 1. / vec2(textureSize(uR, 0));
   vec4 m = bic(uR, uv);
-  float w = max(fwidth(m.g), .02);
-  float trait = rampe(w * 1.8, w * .4, abs(m.g - .5));
-  c = mix(c, vec3(.92, .96, 1.), trait * .9);
-  c *= 1. + .12 * smoothstep(.4, .6, m.g);
-  return c * c * .82;
+  float w = clamp(fwidth(m.g), .02, .4);
+  float couv = smoothstep(.5 - w, .5 + w, m.g);
+  vec2 g = transpose(uM) * (vec2(bic(uR, uv + vec2(cel.x, 0.)).r - bic(uR, uv - vec2(cel.x, 0.)).r, bic(uR, uv + vec2(0., cel.y)).r - bic(uR, uv - vec2(0., cel.y)).r) * .5 / cel);
+  vec3 N = normalize(vec3(-g * .05, 1.));
+  float ombre = dot(N, normalize(vec3(-.5, .65, .57))) - .57;
+  c *= 1. + couv * ombre * .95;
+  c = mix(c, c * .86 + vec3(.02, .02, .05), couv * .3);
+  c += couv * m.b * vec3(.14, .13, .12);
+  float trait = rampe(w * 2.2, w * .5, abs(m.g - .5));
+  c = mix(c, vec3(.90, .95, 1.), trait * .78);
+  return max(c, 0.) * max(c, 0.) * .85;
 }
 
 vec3 verre(vec2 p, vec3 rd){
@@ -275,18 +307,15 @@ vec3 verre(vec2 p, vec3 rd){
   float courbe = (s - .5) * 2.;
   vec3 N = normalize(vec3(g * sign(courbe) * pow(abs(courbe), 3.) * 2.2, 1.));
   vec3 V = -rd;
-  // à travers le bord : le chêne et le fond, déplacés et verdis
-  vec2 q = p - g * courbe * .09;
-  vec3 dessous = mix(sousEau(vec3(clamp(q, -uDemi + .02, uDemi - .02), 0.), rd), rebord(q + g * .16) * .9, rampe(.3, .75, s));
-  vec3 c = dessous * vec3(.56, .80, .74) * .9;
+  vec2 q = p - g * courbe * .085;
+  vec3 dessous = mix(sousEau(vec3(clamp(q, -uDemi + .02, uDemi - .02), 0.), rd, .3), rebord(q + g * .14), rampe(.3, .75, s));
+  vec3 c = dessous * vec3(.82, .97, .93);
   float F = .04 + .96 * pow(1. - max(dot(N, V), 0.), 5.);
-  c += envCabane(reflect(rd, N), .01) * (F * 2.6 + .05);
-  // réflexions totales dans l'épaisseur : deux fils sombres et un fil vert d'eau
-  c *= 1. - .6 * exp(-pow((s - .2) / .06, 2.)) - .45 * exp(-pow((s - .86) / .05, 2.));
-  float vivant = .55 + .45 * clamp(dot(g, normalize(vec2(-.5, .87))) * .5 + .5, 0., 1.);
-  c += vec3(.16, .38, .33) * exp(-pow((s - .34) / .05, 2.)) * vivant * .7;
-  c += vec3(.55, .72, .85) * exp(-pow((s - .05) / .028, 2.)) * pow(clamp(dot(-g, normalize(vec2(.35, -.94))) * .5 + .5, 0., 1.), 3.) * 1.3;
-  c += vec3(.8, .9, 1.) * exp(-pow((s - .95) / .03, 2.)) * pow(clamp(dot(g, normalize(vec2(-.5, .87))) * .5 + .5, 0., 1.), 4.) * 1.2;
+  c += envCabane(reflect(rd, N), .012) * (F * 2.0 + .025);
+  c *= 1. - .34 * exp(-pow((s - .18) / .055, 2.)) - .30 * exp(-pow((s - .87) / .05, 2.));
+  c += vec3(.10, .27, .23) * exp(-pow((s - .32) / .05, 2.)) * .45;
+  c += vec3(.55, .74, .92) * exp(-pow((s - .05) / .026, 2.)) * pow(clamp(dot(-g, normalize(vec2(.35, -.94))) * .5 + .5, 0., 1.), 3.) * 1.2;
+  c += vec3(.8, .92, 1.1) * exp(-pow((s - .95) / .028, 2.)) * pow(clamp(dot(g, normalize(vec2(-.5, .87))) * .5 + .5, 0., 1.), 4.) * 1.2;
   c += vec3(1.0, .55, .22) * exp(-pow((s - .9) / .05, 2.)) * pow(clamp(dot(g, normalize(vec2(.9, -.3))) * .5 + .5, 0., 1.), 6.) * .7;
   return c;
 }
@@ -309,12 +338,11 @@ vec3 pixel(vec2 frag){
   vec3 dehors = vec3(0.);
   if (de > -px){
     if (sdB(ps.xy, uDemi + PAROI, COIN + PAROI) < 0.){
-      // flanc extérieur de la cuve, vu de biais
+      // flanc extérieur de la cuve, vu de biais : du verre, on voit le chêne au travers
       float z = clamp(de / max(de - sdB(ps.xy, uDemi + PAROI, COIN + PAROI), 1e-4), 0., 1.);
-      vec3 base = rebord(ps.xy);
       vec3 g = vec3(gradB(pb.xy, uDemi + PAROI, COIN + PAROI), .12);
-      dehors = bois(ps.xy) * eclairage(ps.xy) * vec3(.34, .52, .47) + envCabane(reflect(rd, normalize(g)), .03) * .35;
-      dehors += vec3(.10, .26, .22) * exp(-pow((z - .82) / .09, 2.)) + vec3(.5, .66, .78) * exp(-pow((z - .06) / .035, 2.)) * .6;
+      dehors = bois(ps.xy + g.xy * .05) * eclairage(ps.xy) * vec3(.62, .84, .80) + envCabane(reflect(rd, normalize(g)), .03) * .3;
+      dehors += vec3(.06, .17, .15) * exp(-pow((z - .82) / .09, 2.)) + vec3(.4, .55, .72) * exp(-pow((z - .06) / .035, 2.)) * .45;
     } else dehors = rebord(ps.xy);
   }
   if (de > px) return dehors;
@@ -331,21 +359,21 @@ vec3 pixel(vec2 frag){
       // la paroi intérieure au-dessus de l'eau
       float z = clamp(di / min(di - dw, -1e-4), 0., 1.);
       vec2 g = gradB(pe.xy, uDemi, COIN);
-      dedans = rebord(pe.xy + g * .1) * vec3(.34, .50, .46) + envCabane(reflect(rd, normalize(vec3(-g, .1))), .02) * .12;
-      dedans += vec3(.55, .74, .88) * exp(-pow((z - .93) / .08, 2.)) * (.25 + .6 * clamp(dot(-g, vec2(.4, -.9)), 0., 1.));
+      dedans = rebord(pe.xy + g * .08) * vec3(.62, .84, .80) + envCabane(reflect(rd, normalize(vec3(-g, .1))), .02) * .16;
+      dedans += vec3(.6, .8, .98) * exp(-pow((z - .93) / .08, 2.)) * (.25 + .6 * clamp(dot(-g, vec2(.4, -.9)), 0., 1.));
       dedans += vec3(.05, .14, .13) * (1. - z);
     } else {
       dedans = uTherm < .999 ? surface(pe, rd) : vec3(0.);
       if (uTherm > .001) dedans = mix(dedans, thermique(pe.xy), uTherm);
-      dedans += vec3(.45, .62, .74) * exp(-pow((dw + .006) / .005, 2.)) * .35;
+      dedans += vec3(.45, .62, .78) * exp(-pow((dw + .006) / .005, 2.)) * .45;
       // poussières en suspension, prises dans la lumière
       vec2 mp = pe.xy * 7. + vec2(uT * .035, -uT * .021);
       vec2 cm = floor(mp); float hm = h21(cm);
-      if (hm > .9){ vec2 cd = vec2(h21(cm + 2.), h21(cm + 9.)) * .6 + .2 + .1 * vec2(sin(uT * .23 + hm * 40.), cos(uT * .19 + hm * 23.)); float r = length(fract(mp) - cd); dedans += vec3(.35, .48, .62) * exp(-r * r * 900.) * (.5 + .5 * sin(uT * .7 + hm * 60.)) * (1. - uTherm) * .4; }
+      if (hm > .9){ vec2 cd = vec2(h21(cm + 2.), h21(cm + 9.)) * .6 + .2 + .1 * vec2(sin(uT * .23 + hm * 40.), cos(uT * .19 + hm * 23.)); float r = length(fract(mp) - cd); dedans += vec3(.45, .6, .8) * exp(-r * r * 900.) * (.5 + .5 * sin(uT * .7 + hm * 60.)) * (1. - uTherm) * .5; }
       if (uGerme.w > 0.){
         vec2 q = pe.xy - uGerme.xy;
         float s = etoile(q, uGerme.z, uMat > .5 ? 4. : 6.) + rampe(.006, .002, abs(length(q) - .085));
-        dedans += vec3(.75, .88, 1.) * s * uGerme.w * .8;
+        dedans += vec3(.75, .88, 1.) * s * uGerme.w * .9;
       }
       if (uSonde.w > 0.){
         vec2 q = pe.xy - uSonde.xy; float r = length(q);
@@ -360,7 +388,7 @@ vec3 pixel(vec2 frag){
 void main(){
   vec3 c = pixel(gl_FragCoord.xy);
   vec2 v = gl_FragCoord.xy / uRes - .5;
-  c *= 1. - .38 * dot(v, v);
+  c *= 1. - .34 * dot(v, v);
   o = vec4(tonCabane(c) + (grain01(gl_FragCoord.xy) - .5) / 255., 1.);
 }`;
 
@@ -397,8 +425,9 @@ void main(){
         C.passe(pDemi, f2, { uS: f2b, uDir: [1, 1], uMul: [1, 1] });
         C.passe(pR, relief, { uS: sim.etat, uF1: f1, uF2: f2 });
       },
-      dessiner(cible, u) {
-        C.passe(pV, cible, Object.assign({ uR: relief, uS: sim.etat, uBois: textures.bois, uArdoise: textures.ardoise, uAvecBois: textures.bois ? 1 : 0, uAvecArdoise: textures.ardoise ? 1 : 0 }, u));
+      /* vue : [x, y, l, h] du canevas à peindre (deux cuves côte à côte), sinon tout */
+      dessiner(cible, u, vue) {
+        C.passe(pV, cible, Object.assign({ uR: relief, uS: sim.etat, uBois: textures.bois, uForet: textures.foret, uAvecBois: textures.bois ? 1 : 0, uAvecForet: textures.foret ? 1 : 0 }, u), vue ? { vue } : undefined);
       },
       liberer() { [champ, f1a, f1, f2a, f2, f2b, relief, pC, pF, pR, pV, pDemi].forEach((x) => C.liberer(x)); },
     };
@@ -406,7 +435,9 @@ void main(){
 
   /* la caméra : au-dessus du rebord, un peu penchée ; la pièce tient entre les marges.
      points : sommets monde à faire tenir ; → uniformes et projection inverse pour les gestes */
-  function camera(W, Hp, marges, k, points, inclinaison) {
+  function camera(W, Hp, marges, k, points, inclinaison, zone) {
+    // zone : { x, y (depuis le bas), l, h } en px du canevas, quand la toile est partagée
+    const z0 = zone || { x: 0, y: 0, l: W, h: Hp };
     const t = inclinaison, D = 8;
     const oeil = [0, -Math.sin(t) * D, Math.cos(t) * D];
     const avant = [0, Math.sin(t), -Math.cos(t)], droite = [1, 0, 0], haut = [0, Math.cos(t), Math.sin(t)];
@@ -418,9 +449,9 @@ void main(){
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const p of points) { const q = proj(p); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
     const hautPx = marges.haut * k, basPx = marges.bas * k, m = 6 * k;
-    const dispoW = Math.max(32, W - 2 * m), dispoH = Math.max(32, Hp - hautPx - basPx - 2 * m);
+    const dispoW = Math.max(32, z0.l - 2 * m), dispoH = Math.max(32, z0.h - hautPx - basPx - 2 * m);
     const foc = Math.min(dispoW / (x1 - x0), dispoH / (y1 - y0));
-    const centre = [W / 2 - (foc * (x0 + x1)) / 2, basPx + (Hp - hautPx - basPx) / 2 - (foc * (y0 + y1)) / 2];
+    const centre = [z0.x + z0.l / 2 - (foc * (x0 + x1)) / 2, z0.y + basPx + (z0.h - hautPx - basPx) / 2 - (foc * (y0 + y1)) / 2];
     return {
       foc, centre, oeil, droite, haut, avant,
       /* px du canvas, origine en HAUT à gauche → point monde sur le plan z */

@@ -64,13 +64,14 @@
       const h = alea(this.graine), ecart = o.ecart == null ? 0.012 : o.ecart;
       for (let i = 0; i < TOTAL; i++) this.seuil[i] = 1 - ecart / 2 + h() * ecart;
       this.journal = [];      // par pas : phase, T, σ (3 nombres)
+      this.gestes = o.gestes || [];      // [pas, x, y, rayon, force, sec] : le doigt fait partie du passé, un jumeau le rejoue
       this.germer();
     }
     Moteur.prototype = {
       germer() {
         const w = meteoLire(this.meteo, 0), p = this.regime(w, 0);
         this.s.fill(p.beta); this.u.fill(0); this.gel.fill(0); this.rec.fill(0); this.ne.fill(-1);
-        this.pas = 0; this.rayon = 0; this.nombre = 0; this.fini = false; this.air = Object.assign({}, w, p); this.journal.length = 0;
+        this.pas = 0; this.ig = 0; this.rayon = 0; this.nombre = 0; this.fini = false; this.air = Object.assign({}, w, p); this.journal.length = 0;
         const i = C * N + C; this.s[i] = 1.05; this.geler(i);
       },
       regime(w, f) { return this.force ? this.force(f, w) : regime(w.T, w.sigma); },
@@ -82,6 +83,7 @@
       phase() { return borne(Math.max(this.rayon / BUT, this.pas / this.total), 0, 1); },
       avancer() {
         if (this.fini) return false;
+        while (this.ig < this.gestes.length && this.gestes[this.ig][0] <= this.pas) { const g = this.gestes[this.ig++]; if (g[0] === this.pas) this.souffler(g[1], g[2], g[3], g[4], g[5]); }
         const f = this.phase(), w = meteoLire(this.meteo, f), p = this.regime(w, f);
         this.air = { T: w.T, sigma: w.sigma, beta: p.beta, gamma: p.gamma, alpha: p.alpha };
         this.journal.push(f, w.T, w.sigma);
@@ -172,53 +174,91 @@
         // le journal se relit dans les naissances : le rayon atteint à chaque pas donne la phase, la phase donne l'air
         this.journal.length = 0; let ray = 0;
         for (let p = 0; p < e.pas; p++) { if (naissances[p] > ray) ray = naissances[p]; const f = borne(Math.max(ray / BUT, p / this.total), 0, 1), w = meteoLire(this.meteo, f); this.journal.push(f, w.T, w.sigma); }
+        this.ig = 0; while (this.ig < this.gestes.length && this.gestes[this.ig][0] < this.pas) this.ig++;
         this.fini = this.rayon >= BUT; const f = this.phase(), w = meteoLire(this.meteo, f); this.air = Object.assign({}, w, this.regime(w, f));
       },
       empreinte() { let h = 0x811c9dc5; for (let i = 0; i < TOTAL; i += 7) { h ^= this.gel[i] * 131 + Math.round(borne(this.s[i], 0, 3) * 40); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); },
-      instantane() { return { pas: this.pas, rayon: this.rayon, nombre: this.nombre, fini: this.fini, s: this.s.slice(), gel: this.gel.slice(), ne: this.ne.slice(), journal: this.journal.slice() }; },
+      /* instantané exact, limité à la zone vivante (au-delà, l'air est celui de la couche) */
+      zone(bord) { const z = []; for (let i = 0; i < TOTAL; i++) if (dist[i] <= bord) z.push(i); return Uint32Array.from(z); },
+      instantane() {
+        const z = this.zone(Math.min(R + 3, this.rayon + this.marge + 4)), s = new Float32Array(z.length), ne = new Int32Array(z.length);
+        for (let k = 0; k < z.length; k++) { s[k] = this.s[z[k]]; ne[k] = this.gel[z[k]] ? this.ne[z[k]] : -1; }
+        return { pas: this.pas, phase: this.phase(), z, s, ne, journal: Float32Array.from(this.journal) };
+      },
       reprendre(e) {
-        this.s.set(e.s); this.gel.set(e.gel); this.ne.set(e.ne); this.journal = Array.from(e.journal); this.rec.fill(0);
+        this.s.fill(this.air.beta); this.u.fill(0); this.gel.fill(0); this.rec.fill(0); this.ne.fill(-1); this.rayon = 0; this.nombre = 0;
+        for (let k = 0; k < e.z.length; k++) { const i = e.z[k]; this.s[i] = e.s[k]; if (e.ne[k] >= 0) { this.gel[i] = 1; this.ne[i] = e.ne[k]; this.nombre++; if (dist[i] > this.rayon) this.rayon = dist[i]; } }
         for (let i = N; i < TOTAL - N; i++) if (this.gel[i]) { this.rec[i] = 1; for (let k = 0; k < 6; k++) this.rec[i + DIR[k]] = 1; }
-        this.pas = e.pas; this.rayon = e.rayon; this.nombre = e.nombre; this.fini = e.fini; this.u.fill(0);
+        this.pas = e.pas; this.journal = Array.from(e.journal); this.fini = this.rayon >= BUT; this.ig = 0;
+        while (this.ig < this.gestes.length && this.gestes[this.ig][0] < this.pas) this.ig++;
         const f = this.phase(), w = meteoLire(this.meteo, f); this.air = Object.assign({}, w, this.regime(w, f));
       }
     };
 
     /* ── la boucle : dans le travailleur, ou dans la page en repli. On demande une allure en « part du voyage par
-       seconde » ; elle avance en temps réel, bornée par un budget de calcul, et n'accumule jamais de retard. ── */
+       seconde » ; elle avance en temps réel, bornée par un budget de calcul, et n'accumule jamais de retard.
+       Deux flocons au plus : le sien (0) et son jumeau (1), rejoué depuis un instantané avec un autre air. ── */
     function boucle(poster, budget) {
-      let m = null, allure = 0, dette = 0, cout = 17000, phase0 = 0, pas0 = 0, gen = 0, minuteur = 0, prec = 0, poste = 0, sale = false, mort = false, veille = false, doigts = [];
-      const libres = [new Uint16Array(TOTAL * 4), new Uint16Array(TOTAL * 4)];
-      function montrer(force) {
-        const t = Date.now(); if (!m || !sale || !libres.length || (!force && t - poste < 95)) return;
-        const c = libres.pop(); c.fill(0); const l = m.cellules(c); poste = t; sale = false;
-        poster({ type: 'image', gen, cellules: c, lignes: l, phase: m.phase(), rayon: m.rayon, pas: m.pas, fini: m.fini, air: m.air }, [c.buffer]);
+      let A = null, J = null, F = null, allure = 0, gen = 0, minuteur = 0, prec = 0, serre = 0, mort = false, veille = false, doigts = [], attente = null, pose = [];
+      const libres = [new Uint16Array(TOTAL * 4), new Uint16Array(TOTAL * 4), new Uint16Array(TOTAL * 4)];
+      const coureur = (m, qui) => ({ m, qui, dette: 0, cout: 12000, phase0: m.phase(), pas0: m.pas, sale: true, poste: 0 });
+      function courir(c, al, dt, fin, jusqu) {
+        const m = c.m;
+        // la phase avance par couronnes : on compte en pas, au nombre de pas que coûte la couronne en cours
+        // (une facette avance dix fois moins vite qu'une branche)
+        c.dette = Math.min(c.dette + al * dt * c.cout, al * 0.4 * c.cout + 8);
+        while (c.dette >= 1 && !m.fini && m.phase() <= jusqu && Date.now() < fin) for (let k = 0; k < 8 && c.dette >= 1 && !m.fini; k++) {
+          if (c.qui === 0 && doigts.length && m.pas % 4 === 0) for (const d of doigts) m.gestes.push([m.pas, d.x, d.y, d.r, d.f, d.sec ? 1 : 0]);
+          m.avancer(); c.dette--; c.sale = true; if (c.qui === 0 && exact) garder(m);
+          const f = m.phase(); if (f > c.phase0) { c.cout += ((m.pas - c.pas0) / (f - c.phase0) - c.cout) * 0.35; c.phase0 = f; c.pas0 = m.pas; } else c.cout = Math.max(c.cout, (m.pas - c.pas0) * BUT * 0.8);
+        }
+      }
+      function montrer(c) {
+        // une croissance lente n'a pas besoin de dix images par seconde : chacune coûte au dessin
+        const t = Date.now(); if (!c || !c.sale || !libres.length || t - c.poste < (allure > 0.02 || (J && c === J && !J.la) ? 95 : allure > 0.006 ? 140 : 230)) return;
+        const o = libres.pop(), m = c.m; o.fill(0); const l = m.cellules(o); c.poste = t; c.sale = false;
+        poster({ type: 'image', gen, qui: c.qui, cellules: o, lignes: l, phase: m.phase(), rayon: m.rayon, pas: m.pas, fini: m.fini, air: m.air }, [o.buffer]);
+      }
+      /* les instantanés du passé, tous les 1/16 de voyage. Un flocon rouvert n'en a pas (son état a été arrondi) :
+         on le refait pousser à part, exactement, le temps que la main dessine le ciel. */
+      let exact = false;
+      function garder(m) { const n = Math.floor(m.phase() * 16); if (n > (pose.length ? Math.floor(pose[pose.length - 1].phase * 16) : -1)) pose.push(m.instantane()); }
+      function preparer(fin) {
+        const m = F.m; while (Date.now() < fin && m.pas < A.m.pas && !m.fini) { for (let k = 0; k < 8 && m.pas < A.m.pas && !m.fini; k++) { m.avancer(); garder(m); } }
+        if (m.pas >= A.m.pas || m.fini) { A.m = m; A.sale = true; F = null; exact = true; poster({ type: 'pret', gen }); if (attente) jumeau(attente); }
+      }
+      function lancer() { if (exact || F || !A) return; pose = []; F = { m: new Moteur({ graine: A.m.graine, meteo: A.m.meteo, gestes: A.m.gestes }) }; garder(F.m); }
+      function jumeau(e) {
+        if (!exact) { attente = e; lancer(); return; }
+        attente = null; let s = pose[0]; for (const x of pose) if (x.phase <= e.depuis) s = x;
+        const m = new Moteur({ graine: A.m.graine, meteo: e.meteo, gestes: A.m.gestes.filter((g) => g[0] < A.m.pas) }); if (s) m.reprendre(s);
+        J = coureur(m, 1); J.la = false; prec = Date.now();
       }
       function tour() {
         if (mort) return; minuteur = setTimeout(tour, 33);
-        const t = Date.now(), dt = Math.min(0.3, (t - prec) / 1000); prec = t; if (!m || veille) return;
-        if (allure > 0 && !m.fini) {
-          // l'allure demandée est une part de voyage par seconde ; la phase avance par couronnes, donc on compte en pas,
-          // au nombre de pas que coûte la couronne en cours (une facette avance dix fois moins vite qu'une branche)
-          dette = Math.min(dette + allure * dt * cout, allure * 0.4 * cout + 8);
-          while (dette >= 1 && !m.fini && Date.now() - t < budget) for (let k = 0; k < 8 && dette >= 1 && !m.fini; k++) {
-            if (m.pas % 4 === 0) for (const d of doigts) m.souffler(d.x, d.y, d.r, d.f, d.sec);
-            m.avancer(); dette--; sale = true;
-            const f = m.phase(); if (f > phase0) { cout += ((m.pas - pas0) / (f - phase0) - cout) * 0.35; phase0 = f; pas0 = m.pas; } else cout = Math.max(cout, (m.pas - pas0) * BUT * 0.8);
-          }
-        }
-        montrer(false);
+        const t = Date.now(), dt = Math.min(0.3, (t - prec) / 1000); prec = t; if (!A || veille) return;
+        const fin = t + budget;
+        if (F) preparer(t + budget * (attente ? 1.2 : 0.8));
+        if (J && !J.la) { courir(J, 0.07, dt, fin, A.m.phase() - 1e-6); if (J.m.fini || J.m.phase() >= A.m.phase()) { J.la = true; J.dette = A.dette = 0; } }
+        else if (allure > 0 && !attente) { courir(A, allure, dt, fin, 2); if (J) courir(J, allure, dt, fin, A.m.fini ? 2 : A.m.phase()); }
+        montrer(A); montrer(J);
+        if (t - serre > 5000 && !F && A.serre !== A.m.pas) { serre = t; poser(); }
       }
+      function poser(id) { A.serre = A.m.pas; const o = A.m.serrer(); poster({ type: 'etat', id, gen, graine: A.m.graine, meteo: A.m.meteo, gestes: A.m.gestes, phase: A.m.phase(), etat: o }); }
       function recevoir(e) {
         if (e.type === 'semer') {
-          gen = e.gen; m = new Moteur({ graine: e.graine, meteo: e.meteo }); if (e.etat) m.desserrer(e.etat);
-          phase0 = m.phase(); pas0 = m.pas; dette = 0; cout = 12000; allure = e.allure || 0; doigts = []; sale = true; prec = Date.now(); poste = 0; montrer(true);
+          gen = e.gen; const m = new Moteur({ graine: e.graine, meteo: e.meteo, gestes: e.gestes || [] }); if (e.etat) m.desserrer(e.etat);
+          A = coureur(m, 0); J = F = attente = null; pose = []; exact = !e.etat; if (exact) garder(m); allure = e.allure || 0; doigts = []; prec = Date.now(); serre = prec - 3500; montrer(A);
         } else if (e.type === 'allure') allure = e.v;
-        else if (e.type === 'veille') { veille = e.oui; prec = Date.now(); }
+        else if (e.type === 'veille') { veille = e.oui; prec = Date.now(); if (veille && A && !F) poser(); }
         else if (e.type === 'doigts') doigts = e.liste;
+        else if (e.type === 'meteo' && A) { A.m.meteo = e.meteo; if (F) F.m.meteo = e.meteo; if (J) J.m.meteo = e.meteo; }
+        else if (e.type === 'preparer') lancer();
+        else if (e.type === 'jumeau' && A) { J = null; jumeau(e); }
+        else if (e.type === 'finJumeau') { if (e.garder && J) { A = J; A.qui = 0; A.sale = true; A.serre = -1; serre = 0; pose = pose.filter((x) => x.phase <= e.depuis); if (!pose.length) exact = false; } J = attente = null; }
         else if (e.type === 'rendre') libres.push(e.cellules);
-        else if (e.type === 'lire' && m) poster({ type: 'lu', id: e.id, r: m.lire(e.x, e.y) });
-        else if (e.type === 'etat' && m) poster({ type: 'etat', id: e.id, graine: m.graine, meteo: m.meteo, etat: m.serrer() });
+        else if (e.type === 'lire' && A) poster({ type: 'lu', id: e.id, r: (e.qui && J ? J : A).m.lire(e.x, e.y) });
+        else if (e.type === 'etat' && A) poser(e.id);
       }
       prec = Date.now(); minuteur = setTimeout(tour, 5);
       return { handle: recevoir, stop() { mort = true; clearTimeout(minuteur); } };
@@ -231,7 +271,8 @@
   CR.floconVoyages = {
     couches,
     liste: [
-      { id: 'voyage', nom: 'La lettre du nuage', phrase: 'Six couches d’air, six écritures.', graine: 11, meteo: couches([[0.2, -15, 4], [0.45, -14.5, 44], [0.57, -15, 6], [0.83, -14.5, 46], [1, -15, 5]]) },
+      { id: 'voyage', nom: 'La lettre du nuage', phrase: 'Six couches d’air, six écritures.', graine: 42, meteo: couches([[0.08, -15, 5], [0.35, -14.5, 40], [0.38, -15, 5], [0.7, -14.5, 42], [0.73, -15, 5], [1, -14.5, 42]]) },
+      { id: 'dentelle', nom: 'La rosace', phrase: 'Plaque, branches, plaque encore : une écriture serrée.', graine: 11, meteo: couches([[0.2, -15, 4], [0.45, -14.5, 44], [0.57, -15, 6], [0.83, -14.5, 46], [1, -15, 5]]) },
       { id: 'plaque', nom: 'Plaque', phrase: 'Un air presque sec, vers −15 °C : une vitre à six côtés.', graine: 4, meteo: couches([[1, -15.5, 4]]) },
       { id: 'secteurs', nom: 'Plaque à secteurs', phrase: 'Un peu plus de vapeur : six éventails.', graine: 9, meteo: couches([[1, -15, 17]]) },
       { id: 'etoile', nom: 'Étoile', phrase: '−14,5 °C et beaucoup de vapeur : les pointes partent devant.', graine: 7, meteo: couches([[0.1, -14.5, 6], [1, -14.5, 42]]) },

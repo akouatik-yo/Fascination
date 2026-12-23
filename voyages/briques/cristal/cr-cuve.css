@@ -7,4 +7,5 @@
 .cr-cuve-echelle span { text-align: center; }
 .cr-cuve-echelle small { display: block; font-size: 12px; color: #b9c6dc; }
 .cr-cuve-echelle i { display: block; width: 84px; height: 10px; margin-top: 4px; border-radius: 5px; background: linear-gradient(90deg, #101a4c, #232c8a, #7a2a92, #c23a5c, #ff9a2e, #ffe9a8); }
-.cr-cuve-etiquette[hidden], .cr-cuve-echelle[hidden] { display: none; }
+.cr-cuve-nom { transform: translateX(-50%); font-size: 12.5px; letter-spacing: .02em; }
+.cr-cuve-etiquette[hidden], .cr-cuve-echelle[hidden], .cr-cuve-nom[hidden] { display: none; }

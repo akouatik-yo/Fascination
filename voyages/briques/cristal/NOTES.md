@@ -1,0 +1,25 @@
+# Le Cristal : notes
+
+Voir `CONTRAT.md`. Assemblage : `node construire.mjs` (écrit `cr-images.js`, `index.html`, `cristal-autonome.html`) ;
+`node construire.mjs --images` ne refait que les images. Contrôle de la coquille et du rebord, au doigt :
+`node banc.mjs [390x844] [dossier]` (par `pw.sh`).
+
+## Coquille (`cr-interface.js`)
+Sept lieux en bas, ouverture sur le flocon, `index.html#rebord` ouvre un lieu donné. Au-dessus des onglets : actions du
+banc, outil, « En plaque », réglages (tiroir : photo, départs, réglages), pause. Au repos, l'image seule.
+Passage d'un lieu à l'autre : l'image quittée est copiée puis s'efface par-dessus la suivante. Retour d'Android : d'un
+objet, on revient à la cabane (zoom arrière sur cet objet). Son coupé au départ (`cr-son.js`, synthèse).
+Juge de qualité maison : temps de calcul chronométré ; la durée d'image ne compte que sous 22 images par seconde.
+
+## Rebord (`cr-rebord.js`)
+Repère de la photo 2048 × 1152 ; une toile WebGL 2 : vue de la vitre (`CR.vitreVignette`, sinon vitre de secours),
+neige, boiserie à carreaux détourés, ombres au contact et portées, objets éclairés (froid de la fenêtre, chaud à droite),
+flamme, vapeurs, éclats, poussières. Portrait : on fait glisser ; après 14 s, lent va-et-vient (pas en mouvement doux).
+Les noms des objets s'effacent au repos. Photos détourées hors du dépôt (planche sur fond gris, alpha des verres tiré de
+leur écart au gris ; coffret reteint en velours bleu nuit).
+
+## Cabinet (`cr-plaques.js`)
+`CR.plaques`, gardé par la brique `coffre`. Silhouette tirée de la carte (R). Trois pièces d'exemple tant qu'il est vide.
+
+## Reste à faire
+Spectacle « Un hiver » (`cr-spectacle.js`, P1). Essais sur appareil réel.

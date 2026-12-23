@@ -14,9 +14,9 @@ Relevé fait sur tous les messages de livraison et les notes des modules. État 
 - ◐ Sable : colonnes de l'Archipel en fûts réguliers ; bacs et mât « maquette » ; dunes pâles à midi, éclairage plat la nuit.
 - ◐ Nimbus : cristaux du Palais de givre trop graphiques ; salle des ferrailleurs dépareillée ; créations moins fluides depuis la lumière commune.
 ## Lot 4 — Abysses, Arachnofolies, Fourmilière
-- ☐ Abysses : nouveaux poissons en silhouettes grises ; bractées du siphonophore trop blanches en grand format.
-- ☐ Arachnofolies : feuilles sous Deinopis trop simples ; théridion trop fin en portrait ; voyage joué seulement sur six tableaux ; lumière commune jamais comparée.
-- ☐ Fourmilière : grand terrain plat vu de loin ; bords de chambres en dents de scie en gros plan ; galeries trop larges chez les coupeuses de feuilles ; quatre chiffres biologiques à sourcer.
+- ◐ Abysses : nouveaux poissons en silhouettes grises ; bractées du siphonophore trop blanches en grand format.
+- ◐ Arachnofolies : feuilles sous Deinopis trop simples ; théridion trop fin en portrait ; voyage joué seulement sur six tableaux ; lumière commune jamais comparée.
+- ◐ Fourmilière : grand terrain plat vu de loin ; bords de chambres en dents de scie en gros plan ; galeries trop larges chez les coupeuses de feuilles ; quatre chiffres biologiques à sourcer.
 ## Lot 5 — Feu, Artifice, Laboratoire, Hérisson liquide, Lave
 - ☐ Feu : le Front s'éteint ou envahit l'écran, son pied est caché par la barre ; la Boule est lourde.
 - ☐ Artifice : taches douces au pied des arbres ; sable du bac gris et terne ; pièces au sol trop petites ; musique importée recalée par à-coups sur un appareil lent.

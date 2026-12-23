@@ -3,9 +3,10 @@
 À relire à chaque réveil de session et après chaque compactage. À tenir à jour au fil de l'eau, au plus tard avant chaque compactage.
 Historique détaillé des décisions : `voyages/decisions.md`. État court : `voyages/etat.md`.
 
-maj : 23/12/2026 10:50 (Paris)
+maj : 23/12/2026 11:15 (Paris)
 
 ## 1. En cours maintenant
+- **23/12/2026 11:15 : Cristal C, P0 FINI et très beau** (cabane, coquille, cabinet ; `cristal/C/planche-P0.png`). Reste C : spectacle « Un hiver » (P1), quand les bancs seront prêts ; prévenir D, E, F des clés d'`ouvrirSur` du contrat. Réserves lot 4 lancé a7715e06f56cac89b (Opus).
 - **23/12/2026 10:56 : quotas.** Le commanditaire surveille ; l'hebdomadaire devrait tomber en premier, il lancera alors la réinitialisation des deux. À son signal : relancer chaque agent interrompu par message (identifiants ci-dessous), aucun rappel à programmer.
 - **23/12/2026 10:50 : RÉSERVES DES LIVRAISONS, traitement lancé** (demande du commanditaire). Liste complète et cases : `voyages/RESERVES.md` (sept lots). Brief : scratchpad `reserves/BRIEF.md`, planches `reserves/L<n>/`.
   - En cours, effort élevé, Opus : lot 1 a5957a1ecc70ed411, lot 2 ac09f4ff943eed09a, lot 3 a370c7d135e0e5403. Avec les sept agents du Cristal : plafond de dix atteint.

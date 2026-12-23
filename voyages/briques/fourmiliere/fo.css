@@ -227,3 +227,39 @@ summary:not(#_){padding-block:10px}
 small:not(#_){font-size:12px}
 #fo-regie :is(button,select):not(#_){min-height:40px}
 #fo-regie input[type=range]:not(#_){height:40px}
+
+/* ---- téléphone couché : la scène d'abord ; panneaux sur le côté gauche (la languette de retour est à droite) ---- */
+@media (orientation:landscape) and (max-height:480px){
+  #fo-medaillon{left:max(10px,env(safe-area-inset-left));top:6px;padding:2px 12px 2px 3px;gap:8px}
+  #fo-medaillon small,#fo-medaillon i{display:none}
+  #fo-medaillon .fo-vignette{width:36px;height:36px}
+  #fo-medaillon b{font-size:15px}
+  #fo-horloge{top:54px;left:max(14px,env(safe-area-inset-left))}
+  #fo-haut{top:6px}
+  #fo-tiroir{left:max(8px,env(safe-area-inset-left));transform:none;width:min(300px,33vw);top:74px;bottom:auto;max-height:calc(100% - 74px - var(--bas) - 4px);padding:8px}
+  #fo-tiroir .rang{gap:5px}
+  #fo-tiroir .rang+.rang{margin-top:5px}
+  #fo-tiroir button:not(#_){padding:4px 10px}
+  #fo-ui.tiroir-ouvert #fo-dock{left:calc(50% + min(150px,16.5vw))}
+  #fo-ui.replie #fo-tiroir{display:none}
+  #fo-ui.replie.tiroir-ouvert #fo-dock{left:50%}
+  #fo-legende,#fo-ui.tiroir-ouvert #fo-legende{bottom:calc(var(--bas) + 54px)}
+  #fo-ui.tiroir-ouvert:not(.replie) #fo-legende{left:calc(50% + min(150px,16.5vw));max-width:min(560px,60vw)}
+  #fo-fourmi{left:max(8px,env(safe-area-inset-left));top:74px;transform:none;width:min(300px,33vw);max-height:calc(100% - 80px);overflow:auto}
+
+  #fo-accueil{padding:6px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left))}
+  #fo-accueil .tete{margin-bottom:6px;align-items:center}
+  #fo-accueil .tete>div{display:flex;align-items:center;gap:16px;min-width:0}
+  #fo-accueil .sous{display:none}
+  #fo-accueil h1{font-size:26px;margin:0;white-space:nowrap}
+  #fo-accueil .intro{margin:0;font-size:12.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #fo-accueil .actions{margin-bottom:3px;padding:3px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #fo-accueil .actions button{flex:none;padding:6px 14px}
+  #fo-accueil h2{margin:8px auto 6px;font-size:16px}
+  #fo-accueil .groupe-intro{display:none}
+  .fo-cartes{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px}
+  .fo-cartes button{flex:0 0 172px}
+  .fo-cartes span.vig{aspect-ratio:16/9;margin:0}
+  .fo-cartes b{font-size:15px;margin-top:6px}
+  .fo-cartes span{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+}

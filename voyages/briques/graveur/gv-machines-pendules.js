@@ -56,7 +56,7 @@
     const mains = new Map(), plumeV = [0, 0];
     const vues = {
       feuille: (r) => ({ c: [0, -4, 222], az: 0, el: 1.30, d: GV.camera.cadrer(268, 270, r, .46), f: .46 }),
-      machine: (r) => ({ c: [0, 60, r > 1.1 ? -225 : -290], az: .075, el: .26, d: GV.camera.cadrer(r > 1 ? 1060 : 930, r > 1 ? 1300 : 1330, r, .52) + (r > 1 ? 260 : 170), f: .52 }),
+      machine: (r, K) => ({ c: [0, 60, r > 1.1 ? -225 : -290], az: .075, el: .26, d: (GV.camera.cadrer(r > 1 ? 1060 : 930, r > 1 ? 1300 : 1330, r, .52) + (r > 1 ? 260 : 170)) * (K.h <= 480 && K.l > K.h ? .76 : 1), f: .52 }),   // téléphone couché : on s'approche
       dessous: (r) => ({ c: [-120, 120, -560], az: .52, el: -.10, d: GV.camera.cadrer(900, 820, r, .62) + 120, f: .62 }),
       table: (r) => ({ c: [0, 60, 120], az: -.52, el: .46, d: GV.camera.cadrer(820, 560, r, .5) + 80, f: .5 }),
       poids: (r) => ({ c: [-250, 130, -590], az: -1.02, el: .10, d: GV.camera.cadrer(560, 620, r, .5) + 160, f: .5 }),

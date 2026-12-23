@@ -36,3 +36,5 @@ Le bal en entier en horloge accélérée (deux images à 30 s d'écart par acte,
 - La boutique n'a pas d'entrée pour ce module (texte proposé dans `A-AJOUTER.md`).
 
 Ouverture (essais téléphone) : photos de matières décodées hors du fil, une couche envoyée par image ; en attendant, aplat de la teinte peint par la carte.
+
+Essais téléphone (suite) : téléphone couché, la machine est approchée, onglets et gestes sur une ligne, panneau au tiers ; presse : le décalage de la scène sous le panneau allait à l'envers (corrigé). Fluidité non changée (processeur 4 à 5 ms par image ralenti 4 fois : le frein est la carte).

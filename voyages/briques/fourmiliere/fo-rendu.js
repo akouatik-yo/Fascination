@@ -577,7 +577,8 @@ void main(){
       const G = monde.G, U = monde.U;
       if (texPhA) { gl.deleteTexture(texPhA); gl.deleteTexture(texPhB); gl.deleteTexture(texUsure); }
       texPhA = GLU.texture(gl, G.W, G.H, {}); texPhB = GLU.texture(gl, G.W, G.H, {});
-      phBufA = new Uint8Array(32 * 32 * 4); phBufB = new Uint8Array(32 * 32 * 4);
+      phBufA = new Uint8Array(G.W * G.H * 4); phBufB = new Uint8Array(G.W * G.H * 4);
+      phVide = new Uint8Array(G.sale.length).fill(1); phCurseur = 0; phTout = true;
       G.sale.fill(1);
       texUsure = GLU.texture(gl, U.W, U.H, { donnees: U.d });
       U.sale.fill(0);
@@ -621,35 +622,81 @@ void main(){
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       texRelief.taille = [(W - 1) * reliefCell, (H - 1) * reliefCell, W, H];
     }
-    function envoyerPheromones() {
-      const G = monde.G, nc = monde.colonies.length, al = monde.canAlarme;
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      let n = 0;
-      for (let t = 0; t < G.sale.length; t++) {
-        if (!G.sale[t]) continue; G.sale[t] = 0;
-        if (++n > 220) { G.sale[t] = 1; continue; }   // plafond par image : le reste suit
-        const tx = t % G.TX, ty = (t / G.TX) | 0, i0 = tx * 32, j0 = ty * 32, w = Math.min(32, G.W - i0), h = Math.min(32, G.H - j0);
-        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-          const s = (j0 + j) * G.W + i0 + i, d = (j * w + i) * 4;
-          for (let c = 0; c < 3; c++) {
-            phBufA[d + c] = c < nc ? Math.min(255, Math.sqrt(G.c[c * 2][s]) * 230) : 0;
-            phBufB[d + c] = c + 3 < nc ? Math.min(255, Math.sqrt(G.c[(c + 3) * 2][s]) * 230) : 0;
-          }
-          phBufA[d + 3] = Math.min(255, Math.sqrt(G.c[al][s]) * 200);
-          let nid = 0; for (let c = 0; c < nc; c++) nid = Math.max(nid, G.c[c * 2 + 1][s]);
-          phBufB[d + 3] = Math.min(255, Math.sqrt(nid) * 120);
+    // Phéromones vers la carte graphique. L'évaporation ne se calcule que 5 fois par seconde : inutile de tout reconvertir à
+    // chaque image. Les tuiles sales sont reprises à tour de rôle, toute la carte en 0,15 s quelle que soit la cadence, et
+    // envoyées par bandes de tuiles voisines (un appel au lieu d'un par tuile).
+    let phCurseur = 0, phTout = true, phTemps = 0, phVide = null;
+    const phNid = new Float32Array(32 * 32);
+    // convertit la tuile t dans les deux images miroirs ; renvoie vrai s'il faut l'envoyer (non vide, ou qui vient de se vider)
+    function convertirTuile(G, t) {
+      const nc = monde.colonies.length, W = G.W, tx = t % G.TX, ty = (t / G.TX) | 0, i0 = tx * 32, j0 = ty * 32;
+      const w = Math.min(32, W - i0), h = Math.min(32, G.H - j0);
+      let plein = 0;
+      const canal = (a, buf, dec, k) => {
+        for (let j = 0; j < h; j++) {
+          let s = (j0 + j) * W + i0, d = s * 4 + dec;
+          for (let i = 0; i < w; i++, s++, d += 4) { const v = a[s]; if (v > 0) { const q = Math.sqrt(v) * k; buf[d] = q < 255 ? q : 255; plein = 1; } else buf[d] = 0; }
         }
-        gl.bindTexture(gl.TEXTURE_2D, texPhA); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufA.subarray(0, w * h * 4));
-        gl.bindTexture(gl.TEXTURE_2D, texPhB); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufB.subarray(0, w * h * 4));
+      };
+      for (let c = 0; c < 3; c++) {
+        if (c < nc) canal(G.c[c * 2], phBufA, c, 230);
+        if (c + 3 < nc) canal(G.c[(c + 3) * 2], phBufB, c, 230);
       }
-      const U = monde.U; let m = 0;
-      for (let t = 0; t < U.sale.length; t++) {
-        if (!U.sale[t]) continue; if (++m > 60) break; U.sale[t] = 0;
-        const tx = t % U.TX, ty = (t / U.TX) | 0, i0 = tx * 32, j0 = ty * 32, w = Math.min(32, U.W - i0), h = Math.min(32, U.H - j0);
-        const buf = phBufA; // réutilisé
-        for (let j = 0; j < h; j++) { const s = ((j0 + j) * U.W + i0) * 4; buf.set(U.d.subarray(s, s + w * 4), j * w * 4); }
-        gl.bindTexture(gl.TEXTURE_2D, texUsure); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf.subarray(0, w * h * 4));
+      canal(G.c[monde.canAlarme], phBufA, 3, 200);
+      phNid.fill(0);
+      for (let c = 0; c < nc; c++) {
+        const a = G.c[c * 2 + 1];
+        for (let j = 0; j < h; j++) { let s = (j0 + j) * W + i0; for (let i = 0, q = j * 32; i < w; i++, s++, q++) if (a[s] > phNid[q]) phNid[q] = a[s]; }
       }
+      for (let j = 0; j < h; j++) {
+        let d = ((j0 + j) * W + i0) * 4 + 3;
+        for (let i = 0, q = j * 32; i < w; i++, q++, d += 4) { const v = phNid[q]; if (v > 0) { const x = Math.sqrt(v) * 120; phBufB[d] = x < 255 ? x : 255; plein = 1; } else phBufB[d] = 0; }
+      }
+      const avant = phVide[t]; phVide[t] = plein ? 0 : 1;
+      return plein === 1 || !avant;
+    }
+    function envoyerBande(G, tx0, tx1, ty) {
+      const i0 = tx0 * 32, j0 = ty * 32, w = Math.min(G.W, tx1 * 32) - i0, h = Math.min(32, G.H - j0), dec = (j0 * G.W + i0) * 4;
+      gl.bindTexture(gl.TEXTURE_2D, texPhA); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufA, dec);
+      gl.bindTexture(gl.TEXTURE_2D, texPhB); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, phBufB, dec);
+    }
+    let usCurseur = 0;
+    function envoyerPheromones() {
+      const G = monde.G, nT = G.sale.length;
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      const ecoule = clamp(S.tReel - phTemps, 0, 0.15); phTemps = S.tReel;
+      let reste = phTout ? nT : Math.max(1, Math.ceil(nT * ecoule / 0.15)); phTout = false;
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, G.W);
+      let debut = -1, fin = -1, rang = -1, vues_ = 0, t = phCurseur % nT;
+      for (; vues_ < nT && reste > 0; vues_++, t = t + 1 === nT ? 0 : t + 1) {
+        if (!G.sale[t]) continue; G.sale[t] = 0; reste--;
+        if (!convertirTuile(G, t)) continue;
+        const tx = t % G.TX, ty = (t / G.TX) | 0;
+        if (ty === rang && tx === fin) { fin++; continue; }
+        if (rang >= 0) envoyerBande(G, debut, fin, rang);
+        debut = tx; fin = tx + 1; rang = ty;
+      }
+      if (rang >= 0) envoyerBande(G, debut, fin, rang);
+      phCurseur = t;
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+      // usure (sentiers, traces) : elle change lentement, la carte entière est reprise en 0,5 s, directement depuis son tableau
+      const U = monde.U, nU = U.sale.length;
+      let du = Math.max(1, Math.ceil(nU * ecoule / 0.5)), u = usCurseur % nU, rangU = -1, d0 = 0, f0 = 0;
+      const bandeU = () => {
+        const i0 = d0 * 32, j0 = rangU * 32;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, Math.min(U.W, f0 * 32) - i0, Math.min(32, U.H - j0), gl.RGBA, gl.UNSIGNED_BYTE, U.d, (j0 * U.W + i0) * 4);
+      };
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, U.W); gl.bindTexture(gl.TEXTURE_2D, texUsure);
+      for (let n = 0; n < nU && du > 0; n++, u = u + 1 === nU ? 0 : u + 1) {
+        if (!U.sale[u]) continue; U.sale[u] = 0; du--;
+        const tx = u % U.TX, ty = (u / U.TX) | 0;
+        if (ty === rangU && tx === f0) { f0++; continue; }
+        if (rangU >= 0) bandeU();
+        d0 = tx; f0 = tx + 1; rangU = ty;
+      }
+      if (rangU >= 0) bandeU();
+      usCurseur = u;
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
       if (monde.pont && masqueVersion !== monde.B.version) {
         masqueVersion = monde.B.version; const B = monde.B, d = new Uint8Array(B.W * B.H * 4);
         const f = new Float32Array(B.W * B.H); for (let i = 0; i < B.W * B.H; i++) f[i] = B.d[i] ? 1 : 0;

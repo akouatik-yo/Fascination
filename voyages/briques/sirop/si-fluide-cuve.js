@@ -166,7 +166,7 @@ void main(){
     function zone() {
       if (!o.bac) return { x: 0, y: 0, w: L, h: H };
       const m = ctx.marges ? ctx.marges() : { haut: 0, bas: 64 }, c = Math.max(10, Math.min(L, H) * 0.03), b = Math.max(c * 1.6, (m.bas || 0) + 10), t = Math.max(H * 0.035, (m.haut || 0) * 0.6 + 8);
-      return { x: c, y: t, w: L - 2 * c, h: H - t - b };
+      return { x: c, y: t, w: L - 2 * c - (m.droite || 0), h: H - t - b };
     }
     function geometrie() {
       const zn = zone(), asp = o.orientee ? Math.max(L, H) / Math.min(L, H) : zn.w / zn.h, port = !!o.orientee && H > L;
@@ -330,19 +330,35 @@ void main(){
     };
 
     /* champ : concentrations, vitesses, tourbillons, solides, vus de l'écran (origine en haut à gauche) */
-    Q.champ = function (op) {
+    /* les passes sont lancées tout de suite ; `lire` dit comment relire ; rend la fonction qui met les pixels en forme */
+    function prendreChamp(op, lire) {
       const l = Math.max(16, Math.round((op && op.largeur) || 512)), h = Math.max(16, Math.round(o.bac ? l * F.m / F.n : l * H / L)), b = o.bac ? [0, 0, 1, 1] : G.base, a = G.axes;
-      const e = F.montrer(l, h, b, a), n = l * h, c = new Float32Array(n * 5), vit = new Float32Array(n * 2), vort = new Float32Array(n), solide = new Uint8Array(n), A = new Float32Array(n * 4), B = new Float32Array(n * 4);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, e.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, A);
-      gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, B); gl.readBuffer(gl.COLOR_ATTACHMENT0);
-      const ch = F.montrerChamps(l, h, b, a), V = C.lire(ch), ech = l / (b[2] * (G.portrait ? F.m : F.n));
-      for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) {
-        const s = ((h - 1 - j) * l + i) * 4, d = j * l + i;
-        c[d * 5] = A[s]; c[d * 5 + 1] = A[s + 1]; c[d * 5 + 2] = A[s + 2]; c[d * 5 + 3] = A[s + 3]; c[d * 5 + 4] = B[s];
-        vit[d * 2] = V[s] * ech; vit[d * 2 + 1] = -V[s + 1] * ech; vort[d] = V[s + 2]; solide[d] = V[s + 3] < 0 ? 1 : 0;
-      }
+      const e = F.montrer(l, h, b, a), A = lire(e, l, h, 0), B = lire(e, l, h, 1);
+      const V = lire(F.montrerChamps(l, h, b, a), l, h, 0), ech = l / (b[2] * (G.portrait ? F.m : F.n)), temps = F.temps;
       sale = true;
-      return { sonde: Q.sonde(), l, h, c, vit, vort, solide, forme: 'rect', temps: F.temps };
+      const former = () => {
+        const n = l * h, c = new Float32Array(n * 5), vit = new Float32Array(n * 2), vort = new Float32Array(n), solide = new Uint8Array(n);
+        for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) {
+          const s = ((h - 1 - j) * l + i) * 4, d = j * l + i;
+          c[d * 5] = A[s]; c[d * 5 + 1] = A[s + 1]; c[d * 5 + 2] = A[s + 2]; c[d * 5 + 3] = A[s + 3]; c[d * 5 + 4] = B[s];
+          vit[d * 2] = V[s] * ech; vit[d * 2 + 1] = -V[s + 1] * ech; vort[d] = V[s + 2]; solide[d] = V[s + 3] < 0 ? 1 : 0;
+        }
+        return { sonde: Q.sonde(), l, h, c, vit, vort, solide, forme: 'rect', temps };
+      };
+      return { l, h, former };
+    }
+    /* champ : concentrations, vitesses, tourbillons, solides, vus de l'écran (origine en haut à gauche) */
+    Q.champ = function (op) {
+      return prendreChamp(op, (e, l, h, k) => {
+        const t = new Float32Array(l * h * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, e.f); gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.readPixels(0, 0, l, h, gl.RGBA, gl.FLOAT, t);
+        gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return t;
+      }).former();
+    };
+    /* la même lecture sans attendre la carte : rend une fonction qui donne le champ quand il est arrivé, null avant */
+    Q.champDiffere = function (op) {
+      const d = SI.noyau.differe(gl), p = prendreChamp(op, (e, l, h, k) => d.lire(e.f, l, h, true, k));
+      return Object.assign(() => (d.pret() ? p.former() : null), { l: p.l, h: p.h });
     };
 
     /* état compact : vitesses à demi-finesse (8 bits), encres présentes seulement (8 bits, pleine finesse, serrées), solides, temps */
@@ -367,7 +383,7 @@ void main(){
     /* ce que toutes les instances partagent ; surRegler(cle, v) fait le reste */
     Q.base = function (R, surRegler) {
       return {
-        taille: Q.taille, pause: Q.pause, enPause: Q.enPause, actif: Q.actif, photo: Q.photo, champ: Q.champ, sonde: Q.sonde,
+        taille: Q.taille, pause: Q.pause, enPause: Q.enPause, actif: Q.actif, photo: Q.photo, champ: Q.champ, champDiffere: Q.champDiffere, sonde: Q.sonde,
         regler(c, v) { if (c === 'lumiere' || c === 'regard') { G[c] = v; sale = true; return; } R[c] = v; if (F) surRegler(c, v, F); sale = true; },
         etat: () => Object.assign(Q.etat(), { r: Object.assign({}, R) }), _: Q
       };

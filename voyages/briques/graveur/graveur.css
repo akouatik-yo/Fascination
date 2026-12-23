@@ -115,6 +115,16 @@ input.gv-titre { border-bottom-color: rgba(90, 60, 25, .35); }
   .gv-gestes { bottom: calc(var(--e-bas) + 60px); }
   .gv-geste { min-height: 42px; }
 }
+/* téléphone couché : une seule ligne en bas (onglets à gauche, gestes à droite), panneau au tiers */
+@media (orientation: landscape) and (max-height: 480px) {
+  .gv .e-dock { left: 6px; right: auto; width: 392px; margin: 0; }
+  .gv-gestes { left: 404px; right: 6px; bottom: calc(var(--e-bas) + 5px); gap: 6px; }
+  .gv-geste { padding: 4px 10px; }
+  .ecrin.gv.gv-paysage .e-tiroir { width: min(320px, 34vw); }
+  .ecrin.gv.gv-tiroir.gv-paysage .gv-gestes { visibility: hidden; }
+  .gv-prise { bottom: calc(var(--e-bas) + 60px); }
+  .ecrin .voy-titre { bottom: calc(var(--e-bas) + 70px); }
+}
 @media (prefers-reduced-motion: reduce) { .gv-page.vient-droite, .gv-page.vient-gauche, .gv-page.part { animation: none; } }
 
 /* ── la main enregistrée ── */

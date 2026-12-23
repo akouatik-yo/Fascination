@@ -69,7 +69,9 @@
     const bulle = el('div', 'si-bulle'); bulle.hidden = true;
     let bulleT = 0, btnPause = null, pauseVue = null;
 
-    const marges = () => (courant === 'presse' ? { haut: 12, bas: 84 } : window.innerHeight < 500 ? { haut: 8, bas: 124 } : { haut: 16, bas: 142 });
+    /* téléphone couché (sirop.css) : onglets en une bande fine en bas, outils et commandes en colonne à droite */
+    const couche = () => window.innerHeight <= 480 && window.innerWidth > window.innerHeight;
+    const marges = () => (couche() ? { haut: courant === 'presse' ? 6 : 8, bas: 58, droite: courant === 'presse' ? 0 : 104 } : courant === 'presse' ? { haut: 12, bas: 84 } : window.innerHeight < 500 ? { haut: 8, bas: 124 } : { haut: 16, bas: 142 });
     const bouton = (ou, icone, nom, fn, texte, cls) => {
       const b = el('button', 'si-puce' + (cls ? ' ' + cls : ''), icone + (texte ? '<span>' + esc(texte) + '</span>' : ''), { type: 'button', 'aria-label': nom, title: nom });
       b.addEventListener('click', () => fn(b)); ou.appendChild(b); return b;

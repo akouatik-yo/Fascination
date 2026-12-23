@@ -227,7 +227,7 @@
     if (!opts.garderAmbiance && R.ambiance !== 'jour' && opts.ambiance == null) { /* l'ambiance choisie reste */ }
     if (opts.ambiance) { R.ambiance = opts.ambiance; essayer(() => inst.regler('ambiance', R.ambiance)); }
     legende(''); majMedaillon(); construireDock(); fermerPanneau(); fermerAccueil();
-    mode = ''; changerMode(opts.mode || 'regarder', !opts.mode && innerHeight > innerWidth);   // en portrait, le tiroir « Regarder » reste fermé au départ
+    mode = ''; changerMode(opts.mode || 'regarder', !opts.mode && (innerHeight > innerWidth || basse()));   // en portrait, le tiroir « Regarder » reste fermé au départ
     try { document.dispatchEvent(new CustomEvent('fourmiliere:scene', { detail: { id } })); } catch (e) { /* ancien navigateur */ }
     return true;
   }
@@ -241,13 +241,17 @@
   function construireDock() {
     const d = $('fo-dock'); d.innerHTML = ''; if (!scene) return;
     for (const m of ['regarder', 'outils', 'experiences', 'ecouter', 'fiche']) {
-      const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); if (m === 'fiche') { ouvrirFiche(); return; } if (m === 'regarder' && mode === 'regarder') { const ouvert = !!$('fo-tiroir').innerHTML; mode = ''; changerMode('regarder', ouvert); return; } changerMode(mode === m ? 'regarder' : m); });
+      const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); if (m === 'fiche') { ouvrirFiche(); return; } if (mode === m && $('fo-ui').classList.contains('replie')) { replier(false); return; } if (m === 'regarder' && mode === 'regarder') { const ouvert = !!$('fo-tiroir').innerHTML; mode = ''; changerMode('regarder', ouvert); return; } changerMode(mode === m ? 'regarder' : m); });
       b.dataset.mode = m; d.append(b);
     }
   }
   function ouvrirFiche() { if (!FOU.fiches) return; const f = FOU.fiches.deScene(scene && scene.id) || (scene && FOU.fiches.parId(scene.fiche)); f ? FOU.fiches.fiche(f.id) : FOU.fiches.atlas(); }
   let xp = null; // expérience en cours : { id, i, def, mesureEl }
+  const basse = () => innerHeight <= 480 && innerWidth > innerHeight;   // téléphone couché : les panneaux ne s'imposent pas
+  // toucher la scène replie le panneau (sauf une expérience, qui donne ses consignes) ; le bouton du mode le déplie
+  function replier(oui) { $('fo-ui').classList.toggle('replie', !!oui); }
   function quitterMode() {
+    replier(false);
     if (mode === 'ecouter' && FOU.son) FOU.son.ecoute(false);
     xp = null; const t = $('fo-tiroir'); t.innerHTML = ''; $('fo-ui').classList.remove('tiroir-ouvert');
   }
@@ -504,6 +508,7 @@
     construireScenes();
     $('fo-feuille-fermer').innerHTML = ic('fermer'); $('fo-feuille-fermer').onclick = fermerPanneau; $('fo-cache-feuille').onclick = fermerPanneau;
     $('fo-medaillon').onclick = ouvrirAccueil;
+    $('fo-scene').addEventListener('pointerdown', () => { if (basse() && mode !== 'experiences' && $('fo-tiroir').innerHTML) replier(true); }, { passive: true });
     $('fo-voyage-quitter').onclick = arreterVoyage; $('fo-voyage-suivant').onclick = voyageSuivant;
     majBoutonsHaut(); $('fo-ui').classList.toggle('discret', R.discret);
     addEventListener('keydown', clavier);
@@ -526,7 +531,7 @@
     if (moteurPret()) {
       const dep = id && sceneDe(id) ? id : 'europe';
       if (q.get('ambiance') && NOMS_AMB[q.get('ambiance')]) R.ambiance = q.get('ambiance');
-      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); majMedaillon(); construireDock(); mode = ''; changerMode(q.get('mode') || 'regarder', !q.get('mode') && innerHeight > innerWidth);
+      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); majMedaillon(); construireDock(); mode = ''; changerMode(q.get('mode') || 'regarder', !q.get('mode') && (innerHeight > innerWidth || basse()));
     }
     if (!(id && sceneDe(id))) ouvrirAccueil(); else fermerAccueil();
     if (q.get('voyage')) lancerVoyage();

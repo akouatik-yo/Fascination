@@ -545,7 +545,7 @@
       if (phase === 'cuve') {
         if (!enPause) s.vivre(dt);
         vueQuand -= reel;
-        if (attente) { const ch = attente(); if (ch) { attente = null; const d1 = performance.now(); montrer(ch); vueQuand = Math.min(.8, (performance.now() - d1) / 1000 * 5); } }
+        if (attente) { const ch = attente(); if (ch) { attente = null; const d1 = performance.now(); montrer(ch); vueQuand = Math.max(.12, Math.min(.8, (performance.now() - d1) / 1000 * 5)); } }
         else if (vueQuand <= 0 && !enPause) {
           const d0 = performance.now();
           rafraichir(ctx.qualite.niveau === 'eco' ? 320 : 480);

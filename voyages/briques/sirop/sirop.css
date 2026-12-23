@@ -130,3 +130,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f3efe6;color:#2a211a;
 .ecrin.si-en-spectacle{display:none}
 /* écran bas (paysage) : une seule rangée de commandes */
 @media (max-height:499px){.si-bas{flex-direction:row;justify-content:center;gap:10px;bottom:calc(var(--e-bas) + 66px)}.si-bas[hidden]{display:none}.si-bas .si-outils{flex-wrap:nowrap}}
+
+/* téléphone couché : la cuve prend la hauteur ; onglets en une bande fine, outils et commandes en colonne à droite */
+@media (orientation:landscape) and (max-height:480px){
+  .ecrin.si-ecrin .e-dock{padding:3px;bottom:max(6px,env(safe-area-inset-bottom))}
+  .ecrin.si-ecrin .e-onglet{flex-direction:row;gap:6px;min-height:42px;font-size:12px}
+  .ecrin.si-ecrin .e-onglet svg{width:19px;height:19px}
+  .si-bas{left:auto;right:max(6px,env(safe-area-inset-right));top:6px;bottom:6px;flex-direction:row;align-items:center;gap:6px}
+  .si-barre,.si-outils{flex-direction:column;flex-wrap:nowrap;padding:0;gap:5px}
+  .si-bas .si-puce{padding:0;width:44px;min-height:44px}
+  .si-bas .si-puce span{display:none}
+  .si-presse-large .si-presse-bas{top:40px}
+}

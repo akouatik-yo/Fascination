@@ -171,7 +171,7 @@
       const m = ctx.marges || {}, F = .46, a = l / h, mh = ((m.haut || 0) + (m.bas || 0)) / Math.max(1, H), ml = ((m.gauche || 0) + (m.droite || 0)) / Math.max(1, L), t = Math.tan(F / 2);
       const d = Math.max(cam.w / 2 / (t * a * (1 - ml)), cam.h / 2 / (t * (1 - Math.min(.5, mh)))) / zoom, az = (cam.az + orb.az) * Math.PI / 180, el = borne(cam.el + orb.el, 9, 86) * Math.PI / 180;
       const c = [cam.x + pan[0], cam.y + pan[1], cam.z], o = [c[0] + d * Math.sin(az) * Math.cos(el), c[1] - d * Math.cos(az) * Math.cos(el), c[2] + d * Math.sin(el)], r = M.regard(o, c), p = M.perspective(F, a, d * .25, d + 4200);
-      p[8] = ((m.droite || 0) - (m.gauche || 0)) / Math.max(1, L) * -1; p[9] = ((m.haut || 0) - (m.bas || 0)) / Math.max(1, H);      // la scène se centre hors des marges
+      p[8] = ((m.droite || 0) - (m.gauche || 0)) / Math.max(1, L); p[9] = ((m.haut || 0) - (m.bas || 0)) / Math.max(1, H);      // la scène se centre hors des marges
       return { PV: M.mult(p, r.m), oeil: o, cible: c, rayon: cam.r / Math.min(zoom, 2.2), base: r, p, t, a };
     }
     let kam = null;

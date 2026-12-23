@@ -441,7 +441,8 @@
       const paysage = l > h, bas0 = h <= 520 ? 62 : 72, tiroir = !!tiroirMachine;
       E.racine.classList.toggle('gv-paysage', paysage);
       E.racine.classList.toggle('gv-tiroir', tiroir);
-      const bas = bas0 + 62 + (E.racine.classList.contains('gv-enprise') ? 132 : 0);
+      const bas = bas0 + (l > h && h <= 480 ? 0 : 62) + (   // téléphone couché : les gestes sont sur la ligne des onglets
+        E.racine.classList.contains('gv-enprise') ? 132 : 0);
       if (enSpectacle()) Object.assign(marges, { haut: 16, bas: 16, gauche: 8, droite: 8 });
       else if (paysage) Object.assign(marges, { haut: 58, bas, gauche: 8, droite: tiroir ? tiroirMachine.offsetWidth + 18 : 8 });
       else Object.assign(marges, { haut: 58, bas: tiroir ? h - tiroirMachine.offsetTop + 6 : bas, gauche: 8, droite: 8 });

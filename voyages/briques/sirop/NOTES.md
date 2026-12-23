@@ -43,3 +43,5 @@ quand la manivelle s'arrête, elle respire et la caméra s'approche : aucun plan
 dessus et garde-la dans ton petit livre. »
 
 Ouverture (essais téléphone) : la presse (vue de la cuve) et le repère de la cuve relisent la carte sans attendre (`SI.noyau.differe`, `K.champDiffere`). Les cuves du solveur (`si-fluide-cuve`) gardent la relecture directe.
+
+Essais téléphone (suite) : la presse relit les cuves du solveur sans attendre (`champDiffere`) ; téléphone couché : onglets en une bande, commandes en colonne à droite, cuve entière.

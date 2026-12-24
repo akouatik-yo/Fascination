@@ -5,15 +5,15 @@
 'use strict';
 const BF = G.BF = G.BF || {};
 const PAS = 1 / 30;
-const q4 = (ry) => ry ? [0, Math.sin(ry / 2), 0, Math.cos(ry / 2)] : [0, 0, 0, 1];
+const q4 = (ry, rz) => rz ? [0, 0, Math.sin(rz / 2), Math.cos(rz / 2)] : ry ? [0, Math.sin(ry / 2), 0, Math.cos(ry / 2)] : [0, 0, 0, 1];
 function monter(S, o) {
   const w = BF.monde(o), ix = new Map([['sol', 0]]), voisins = [];
   for (const v of o.voisins || []) { const l = v.l || 7, h = v.h || 6, p = v.p || 7; const i = w.fixer({ x: v.x, y: h / 2, z: v.z || 0, taille: [l, h, p], matiere: 'brique', genre: 'voisin' }); voisins.push({ id: v.id, i, fragile: v.fragile == null ? .5 : v.fragile, l, h, p, x: v.x, z: v.z || 0, coup: 0, jt: 0 }); }
   for (const v of S.fixes || []) { const i = w.fixer({ x: v.x, y: v.y == null ? v.h / 2 : v.y, z: v.z || 0, q: v.rz ? [0, 0, Math.sin(v.rz / 2), Math.cos(v.rz / 2)] : undefined, taille: [v.l, v.h, v.p], matiere: v.matiere || 'pierre', genre: v.genre || 'mur' }); ix.set(v.id, i); }
   const groupes = []; const gde = (e) => { const g = e.groupe || 'bat'; let k = groupes.indexOf(g); if (k < 0) { k = groupes.push(g) - 1; const o2 = (S.groupes || {})[g] || {}; w.GR.push(Object.assign({ i: k, id: g, nInitial: 0 }, o2, { fut: !!(o2.fut || (S.trame && S.trame.rond)) })); } if (e.genre !== 'facade') w.GR[k].nInitial++; return k; };
   w.k0 = w.n;
-  for (const e of S.elements) ix.set(e.id, w.corps({ x: e.x, y: e.y, z: e.z, q: q4(e.ry), taille: [e.l, e.h, e.p], matiere: e.matiere, genre: e.genre, gi: gde(e), groupe: e.groupe, element: e.id, forme: e.forme, plein: e.plein, force: e.force, classe: e.classe, contenu: e.contenu, insecable: e.insecable, solide: e.solide, region: [0, 1, 0, 1, 0, 1], cassures: 0, etage: e.etage, travee: e.travee, ne: 0, y0: e.y, x0: e.x }));
-  for (const d of S.noeuds) { const a = ix.get(d.a), b = ix.get(d.b); if (a == null || b == null) throw new Error('noeud sans élément : ' + d.a + ' ' + d.b); const m = w.infos[d.a === 'sol' ? b : a].matiere, mb = w.infos[b].matiere, mat = BF.matieres[m === 'acier' || mb === 'acier' ? 'acier' : m]; w.lien(a, b, { x: d.x, y: d.y, z: d.z, n: d.n, t: d.t, b1: d.b1, b2: d.b2, mat, matiere: m, force: d.force, fM: d.fM, dl: d.dl, da: d.da }); }
+  for (const e of S.elements) ix.set(e.id, w.corps({ x: e.x, y: e.y, z: e.z, q: q4(e.ry, e.rz), taille: [e.l, e.h, e.p], matiere: e.matiere, genre: e.genre, gi: gde(e), groupe: e.groupe, element: e.id, forme: e.forme, plein: e.plein, force: e.force, classe: e.classe, contenu: e.contenu, insecable: e.insecable, poids: e.poids, solide: e.solide, region: [0, 1, 0, 1, 0, 1], cassures: 0, etage: e.etage, travee: e.travee, ne: 0, y0: e.y, x0: e.x }));
+  for (const d of S.noeuds) { const a = ix.get(d.a), b = ix.get(d.b); if (a == null || b == null) throw new Error('noeud sans élément : ' + d.a + ' ' + d.b); const m = w.infos[d.a === 'sol' ? b : a].matiere, mb = w.infos[b].matiere, mat = BF.matieres[m === 'acier' || mb === 'acier' ? 'acier' : m]; w.lien(a, b, { x: d.x, y: d.y, z: d.z, n: d.n, t: d.t, b1: d.b1, b2: d.b2, mat, matiere: m, force: d.force, fM: d.fM, dl: d.dl, da: d.da, capM: d.capM, capT: d.capT, capV: d.capV, capN: d.capN }); }
   w.voisins = voisins; if (!w.GR.length) w.GR.push({ i: 0, id: 'bat', nInitial: 1 });
   for (const c of S.filins || []) { const a = ix.get(c.a), b = ix.get(c.b); w.filin({ id: c.id, a, b, ax: c.ax, ay: c.ay, az: c.az, bx: c.bx, by: c.by, bz: c.bz, L: c.L, cap: c.cap, genre: c.genre }); }
   return { w, ix };

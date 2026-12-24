@@ -11,11 +11,15 @@ export const MISSIONS = {
     evident: 'G-h0g Retardataire 0;M-h0g Retardataire 0', solutions: { 'le petit pousse le grand': 'P-h0d Timide 0', 'le dos au mur': 'mur-P Gonflable 0', 'la vidange de travers': 'M-trappe-d Timide 0;P-h0d Timide 3' }, stock: 'timide timide gonflable retardataire retardataire glaciale' },
   chateau: { voisins: [{ ...od, x: -16.5 }, { id: 'serre', x: 42, l: 10, h: 4, p: 9 }], zone: { x0: 4, x1: 31 }, gagne: (b) => b.groupes.eau.tombe && b.eauZone >= .6 && !touche(b, 'odette') && !touche(b, 'serre') && !b.mouilles.length,
     evident: 'cuve-d Timide 0', solutions: { 'le demi-arbre': 'h10d Costaude (droite) 0;h0d Retardataire 4', "l'ascenseur et la digue": 'sol-11 Moelleuse 0;h10 Retardataire 2;h5 Retardataire choc;h0 Retardataire choc', "l'arrosage lent": 'cuve Glaciale 0;h10d Costaude (droite) 4.5;h0d Retardataire 8' }, stock: 'costaude retardataire retardataire retardataire timide timide moelleuse glaciale' },
+  viaduc: { voisins: [{ id: 'fromagerie', x: 30, l: 6, h: 5, p: 5, fragile: .4 }, { ...od, x: 61.5 }], gagne: (b) => [1, 2, 3, 4, 5].every((k) => b.arches && b.arches[k - 1]) && ![6, 7, 8].some((k) => b.arches[k - 1]) && !touche(b, 'fromagerie', .3),
+    evident: 'P1 Costaude 0', solutions: { 'commencer par la fin': 'c5 Timide 0', 'le coupe-feu': 'P1 Costaude (droite) 0;c5 Timide 1' }, stock: 'costaude timide timide retardataire glaciale' },
+  grue: { voisins: [{ ...od, x: -31 }], gagne: (b) => b.objets.conteneur.etat === 'ouvert' && b.objets.theieres.etat === 'ferme' && b.nez < 8 && !touche(b, 'odette'),
+    evident: 'mat-d Grignoteuse 0', solutions: { 'le coup de bec': 'tirant Timide 0', 'les retrouvailles': 'fleche-bout Jumelle > porte 0' }, stock: 'timide jumelle grignoteuse glaciale' },
 };
 const DEC = [0, .15, -.12, .08, -.15, .1, -.05, .12, -.1, .05]; let ok = 0, non = 0;
 const jouer = (id, ch, g) => { const m = MISSIONS[id], S = BF.structures[m.structure || id].batir(m.params); return BF.simuler({ structure: S, charges: ch, voisins: m.voisins || [], zone: m.zone, graine: g, duree: m.duree }); };
 const decale = (sol, g) => plan(sol).map((q, i) => ({ ...q, t: q.t === 'choc' ? q.t : Math.max(0, q.t + 200 + (g ? 1000 * DEC[(g * 3 + i * 7) % 10] : 0)) }));
-const dire = (b) => `${Object.entries(b.groupes || {}).map(([k, v]) => k + (v.tombe ? '✓' : '·') + v.angle + '°').join(' ')} ${b.voisins.map((v) => v.id + v.coup).join(' ')} ${b.eauZone != null ? 'eau ' + b.eauZone : ''} ${(b.mouilles || []).length ? 'mouille ' + b.mouilles : ''} ${b.duree}s`;
+const dire = (b) => `${Object.entries(b.groupes || {}).map(([k, v]) => k + (v.tombe ? '✓' : '·') + v.angle + '°').join(' ')} ${b.voisins.map((v) => v.id + v.coup).join(' ')} ${b.arches ? 'arches ' + b.arches.join('') : ''} ${b.nez != null ? 'nez ' + b.nez : ''} ${b.objets ? Object.entries(b.objets).map(([k, v]) => k + ' ' + v.etat + v.touche).join(' ') : ''} ${b.eauZone != null ? 'eau ' + b.eauZone : ''} ${(b.mouilles || []).length ? 'mouille ' + b.mouilles : ''} ${b.duree}s`;
 const note = (bon, txt) => { bon ? ok++ : non++; console.log((bon ? 'ok  ' : 'NON ') + txt); };
 for (const id in MISSIONS) { if (!id.includes(motif) || !BF.structures[MISSIONS[id].structure || id]) continue; const m = MISSIONS[id], n = long ? 10 : 3;
   if (!hasard) {

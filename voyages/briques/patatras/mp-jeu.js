@@ -80,12 +80,14 @@ function attente(on, texte, part) {
 }
 J.attente = attente;
 
+/* avant de refaire une scène : les supports et les poulies sont fabriqués à neuf à chaque fois, on rend leur mémoire */
+function liberer3D(s) { const rendre = (x) => { if (x) x.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }; rendre(s.pattes); if (s.fic) for (const f of s.fic.values()) for (const q of f.pou || []) { rendre(q.r); rendre(q.b); } }
 /* prépare l'image d'un monde : modèles un par un, décor, nuanceurs */
 J.charger3D = async function (def, m, neuf) {
   const s = J.scene(), lent = !J.pret3D || neuf;
   if (lent) { attente(true, 'L’oie cherche ses lunettes…', 0.05); await new Promise((r) => setTimeout(r, 30)); }
   await s.chauffer(m, (f, t) => { if (lent) attente(true, null, 0.05 + 0.6 * f / t); });
-  s.taille(innerWidth, innerHeight); s.monde(m, def); if (s.fondDecor && s.fondDecor.pret) await s.fondDecor.pret;
+  s.taille(innerWidth, innerHeight); liberer3D(s); s.monde(m, def); if (s.fondDecor && s.fondDecor.pret) await s.fondDecor.pret;
   await s.preparer((f, t) => { if (lent) attente(true, null, 0.7 + 0.3 * f / t); }); J.pret3D = true; attente(false); return s;
 };
 
@@ -144,7 +146,7 @@ J.ecrans.spectacle = function (racine, arg) {
 
   /* ── panne ── */
   /* la grande chaîne change de salle, sous le noir */
-  function salle() { m = g.m; J.m = m; s.monde(m, m.machine); if (!g.sas) voile = 0.5; const q = grande.salles[g.i]; cNom.textContent = q.nom || m.machine.nom; if (cTache) cTache.textContent = grande.nom; sonMachine('lancer', m); }
+  function salle() { m = g.m; J.m = m; liberer3D(s); s.monde(m, m.machine); if (!g.sas) voile = 0.5; const q = grande.salles[g.i]; cNom.textContent = q.nom || m.machine.nom; if (cTache) cTache.textContent = grande.nom; sonMachine('lancer', m); }
   function panne() {
     const P_ = g ? g.panne : m.panne; panneVue = P_.etape; couche.innerHTML = ''; const p = el('div', 'mp-panne', couche); el('h2', null, p, 'PANNE !'); el('p', null, p, P_.indice ? '« ' + P_.indice + ' » n’est pas arrivé.' : 'Quelque chose boude.');
     const r = el('div', 'mp-rangee', p);
@@ -235,5 +237,5 @@ J.demarrer = async function () {
   requestAnimationFrame(boucle);
 };
 
-MP.ui = { el, icone, bouton, boutonSon, lire, garder, son, sonEvenement, sonMachine, borne };
+MP.ui = { el, icone, bouton, boutonSon, lire, garder, son, sonEvenement, sonMachine, liberer3D, borne };
 })(typeof window !== 'undefined' ? window : globalThis);

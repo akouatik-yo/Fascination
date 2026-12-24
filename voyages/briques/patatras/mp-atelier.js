@@ -342,7 +342,7 @@ J.ecrans.atelier = function (racine, arg) {
   }
   /* le décor peint ne change pas d'un geste à l'autre : on le garde (le refaire coûte plus que tout le reste) */
   let decorVu = null;
-  function monde3D(w) { if (s.pattes) s.pattes.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); /* les supports sont refaits à neuf : on rend leur mémoire */ const garde = s.decor, cle = w.machine.decor + '|' + w.machine.montage; if (decorVu === cle && s.fondDecor) s.decor = () => {}; try { s.monde(w, w.machine); } finally { s.decor = garde; } decorVu = cle; }
+  function monde3D(w) { U.liberer3D(s); const garde = s.decor, cle = w.machine.decor + '|' + w.machine.montage; if (decorVu === cle && s.fondDecor) s.decor = () => {}; try { s.monde(w, w.machine); } finally { s.decor = garde; } decorVu = cle; }
   const etat = () => JSON.stringify({ pieces: doc.pieces, ficelles: doc.ficelles, depart: doc.depart, but: doc.but, stock });
   function reprendre(t) { const o = JSON.parse(t); doc.pieces = o.pieces; doc.ficelles = o.ficelles; doc.depart = o.depart; doc.but = o.but; stock = o.stock; }
   function noter() { const t = etat(); if (annules[annules.length - 1] === t) return; annules.push(t); if (annules.length > 80) annules.shift(); refaits.length = 0; majBarre(); }
@@ -694,6 +694,7 @@ J.ecrans.atelier = function (racine, arg) {
     return o1;
   }
   const reussite = (w) => {
+    if (doc.base && doc.base.sansFin) return (w.e.mp.tours || 0) >= 2; /* sans fin : deux tours, c’est qu’elle tient */
     if (doc.base) return w.reussi || (!w.but.total && (w.machine.etapes || []).length > 0 && w.etape >= w.machine.etapes.length);
     if (doc.but === 'cloche') return w.evenements.some((e) => e.type === 'sonne' && String(e.id || '').indexOf('fin.') === 0);
     if (doc.but === 'quilles') return w.objets.some((o) => String(o.id).indexOf('fin.') === 0 && 1 - 2 * (o.qx * o.qx + o.qz * o.qz) < 0.6);

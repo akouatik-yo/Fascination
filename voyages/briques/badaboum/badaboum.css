@@ -270,7 +270,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .bf-client { margin: 3px 0 2px; font-size: 13px; }
   .bf-feuille table { font-size: 14px; line-height: 1.2; } .bf-feuille td { padding: 0; } .bf-feuille tr.bf-petit { display: none; } .bf-feuille tr.bf-total td { font-size: 21px; line-height: 1.15; }
   .bf-etoiles { margin-top: 2px; } .bf-face { width: 24px; height: 24px; vertical-align: -7px; margin-right: 4px; } .bf-etoiles li { font-size: 13px; } .bf-etoiles b { font-size: 21px; line-height: 1; }
-  .bf-tampon { font-size: 28px; border-width: 4px; bottom: 34px; } .bf-tampon small { font-size: 14px; }
+  .bf-tampon { font-size: 26px; border-width: 4px; bottom: 58px; } .bf-tampon small { font-size: 14px; }
   .bf-blague { font-size: 14px; margin-top: 4px; line-height: 1.2; }
   .bf-feuille .bf-boutons { margin-top: 8px; }
   .bf-devis > .bf-boutons { grid-column: 2; grid-row: 1; flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; gap: 8px; }

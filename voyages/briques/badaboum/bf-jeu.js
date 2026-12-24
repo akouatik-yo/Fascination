@@ -147,7 +147,7 @@ J.voisins = function (m, S) {
 J.decor = (m, S) => ({ decor: m.decor || 'ville', voisins: J.voisins(m, S).filter((v) => v.modele).map((v) => ({ id: v.id, modele: v.modele, x: v.x, z: 0 })) });
 /* le même décor ne se rebâtit pas deux fois */
 J.decorNeuf = (s, m, S) => { const d = J.decor(m, S), k = JSON.stringify([d, S.boite]); if (s.ville && s._cleDecor === k) return undefined; s._cleDecor = k; return d; };
-J.zone = (m, S) => m.zone ? { x0: S.boite.x0 + m.zone[0] * (S.boite.x1 - S.boite.x0), x1: S.boite.x1 + m.zone[1] } : null;
+J.zone = (m, S) => m.zoneAbs ? m.zoneAbs : m.zone ? { x0: S.boite.x0 + m.zone[0] * (S.boite.x1 - S.boite.x0), x1: S.boite.x1 + m.zone[1] } : null;
 /* la demande au moteur : temps en ms ; la Patronne commande tout ce qui est prévu après elle */
 J.tirs = function (charges) {
   return charges.map((c) => { const q = { accroche: c.accroche, type: c.type, t: Math.round(c.t * 1000), sens: c.sens, vers: c.vers }; if (c.type === 'patronne') q.ordres = charges.map((d, k) => ({ d, k })).filter((x) => x.d.type !== 'patronne' && x.d.t >= c.t).slice(0, 8).map((x) => ({ k: x.k, dt: Math.round((x.d.t - c.t) * 1000) })); return q; });

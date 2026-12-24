@@ -110,7 +110,8 @@
     if (!m.e.mp.lance) return; var X = g[0] + s.dx, Y0 = g[1] + s.dy - .55, Yt = g[1] + s.dy - s.chute;
     if (re && re.mp.colle) { var w = get(m, 'volant.roue'); if (w && w.mp.volant.w > 14 && s.etat < 8) { s.etat = 8; s.t = 0; ev(m, 'declenche', o, X, Yt, { quoi: 'emballe' }); } }
     s.t += dt;
-    if (s.etat === 8) { u = Math.min(1, s.t / 3); pose(m, p, g[0] + s.dx + Math.sin(s.t * 47) * .5 * u, g[1] + s.dy - 1.5 + Math.sin(s.t * 31) * .8 * u, s.t * 700, 0, 0); if (m.e.n % 12 === 0 && s.t < 5) vapeur(m, o, -4 + (m.e.n % 96) / 12, 1 + (m.e.n % 48) / 12, 0, 1); occupe(o, s.t < 5); if (s.t > 5) s.etat = 9; return; }
+    if (s.etat === 8) { u = Math.min(1, s.t / 3); pose(m, p, g[0] + s.dx + Math.sin(s.t * 47) * .5 * u, g[1] + s.dy - 1.5 + Math.sin(s.t * 31) * .8 * u, s.t * 700, 0, 0); if (m.e.n % 12 === 0 && s.t < 5) vapeur(m, o, -4 + (m.e.n % 96) / 12, 1 + (m.e.n % 48) / 12, 0, 1); occupe(o, s.t < 5); if (s.t > 5) { s.etat = 9; s.t = 0; s.x = o.x; s.y = o.y; } return; }
+    if (s.etat === 9) { y = Math.max(.2, s.y - 4.9 * s.t * s.t); if (s.t < 2) pose(m, p, s.x, y, y > .2 ? s.t * 500 : 0, 0, 0, .2); return; } // il n'en reste qu'une photo, par terre
     if (s.etat === 0) { if (!em || !em.mp.chemb.pris) return; s.etat = 1; s.t = 0; ev(m, 'declenche', o, g[0], g[1]); }
     if (s.etat === 1) { u = doux(s.t / 2.2); x = g[0] + s.dx * u; y = g[1] + s.dy * u; var bal = Math.sin(s.t * 7) * 7 * (1 - u * .7); occupe(o, 1); pose(m, p, x + Math.sin(bal * RAD) * .55, y - .55, 90 + bal, 0, 0); place(m, pince, x, y + .08, 0, 0); if (s.t > 2.5) { s.etat = 2; s.t = 0; ev(m, 'libere', o, X, Y0); } return; }
     if (s.etat === 2) { y = Y0 - 4.9 * s.t * s.t; if (y <= Yt) { y = Yt; s.etat = 3; s.t = 0; ev(m, 'declenche', get(m, p + '.t1'), X, Yt, { quoi: 'atterrit' }); } pose(m, p, X, y, 90 * (1 - doux((Y0 - y) / (Y0 - Yt))), 0, 0); return; }
@@ -150,6 +151,15 @@
     place(m, o, g[0] + X, g[1] + h, .06, 0); if (ma) place(m, ma, g[0], g[1], .02, (s.a - PI) / RAD);
     if (ti) place(m, ti, g[0] + (cx + X) / 2, g[1] + (cy + h) / 2, .1, Math.atan2(h - cy, X - cx) / RAD); });
 
+  /* l'horloge de la cave : pendant la mise en route, elle prend dix minutes */
+  piece('ch-horloge', 'Horloge de la cave', 'pendant que l’eau chauffe, dix minutes passent', function () {
+    var L = [], i; for (i = 0; i < 12; i++) L.push([.33 * Math.sin(i * PI / 6), .33 * Math.cos(i * PI / 6), 0, .03, .08, .02, 'boite', -i * 30]);
+    return { objets: [obj('cadre', 'mp-ch-horloge', 'horloge', [0, 0, -.24], [.95, .95, .06], [disque(0, 0, 0, .95, .06)], '#8a5128', false), obj('face', 'mp-ch-face', 'cadran d’horloge', [0, 0, -.19], [.78, .78, .03], [disque(0, 0, 0, .78, .03)], '#f1e6c8', false), obj('heures', 'mp-ch-heures', 'les heures', [0, 0, -.16], [.8, .8, .02], L, '#1a1418', false),
+      obj('grande', 'mp-ch-grande', 'grande aiguille', [0, .15, -.12], [.05, .32, .02], [[0, 0, 0, .045, .32, .02]], '#1a1418', true, { chhor: { a: 0 } }, 'metal'), obj('petite', 'mp-ch-petite', 'petite aiguille', [.1, 0, -.13], [.2, .06, .02], [[0, 0, 0, .2, .055, .02]], '#d81f26', true, {}, 'metal')], attaches: {} }; });
+  MP.mecanisme('chhor', function (m, o, dt, s) {
+    var n = get(m, 'manometre.aiguille'), f = get(m, 'chaudiere.gueule'), g = o.mp.org; if (!m.e.mp.lance || !n || !f || !f.mp.chfoyer.allume || n.mp.chmano.p >= .8) return;
+    s.a += dt * 9; var a = s.a, b = s.a / 12 - PI / 2; place(m, o, g[0] + .15 * Math.sin(a), g[1] + .15 * Math.cos(a), -.12, -a / RAD); place(m, get(m, o.mp.piece + '.petite'), g[0] + .1 * Math.cos(b), g[1] - .1 * Math.sin(b), -.13, -b / RAD); });
+
   /* ───────── la machine ───────── */
   var P = function (id, piece_, x, y, plus) { var p = { id: id, piece: piece_, x: x, y: y }; for (var k in plus || {}) p[k] = plus[k]; return p; };
   var VX = -.7, VY = 2.35;
@@ -176,7 +186,8 @@
       P('planche', 'ch-planche', 2.75, 1.6),
       P('volets', 'ch-volets', 3, 1.59),
       P('palette', 'ch-palette', 2.2, 1.63),
-      P('tiroir', 'ch-tiroir', 4.95, .75)
+      P('tiroir', 'ch-tiroir', 4.95, .75),
+      P('horloge', 'ch-horloge', -1.75, 5.1)
     ],
     ficelles: [fil],
     depart: { objet: 'buche.buche', geste: 'lacher' },

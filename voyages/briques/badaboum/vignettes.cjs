@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
       const bo = S.boite, rond = S.trame && S.trame.rond, haut = bo.y1 + 1.5, fov = 30, t = Math.tan(fov * Math.PI / 360);
       /* la bâtisse remplit la fiche ; la cheminée garde sa noix dans le cadre */
       const x0 = bo.x0 - (rond ? 5 : 2), x1 = bo.x1 + (m.ouvrir ? 19 : rond ? 5 : 2), l = x1 - x0, az = l > haut * 2 ? .85 : .34, d = Math.max(haut * 1.06, l * Math.cos(az) * 1.04 * H / L) / 2 / t, cx = (x0 + x1) / 2;
-      s.libre = { pos: [cx + Math.sin(az) * d, haut * .42, bo.z1 + Math.cos(az) * d], but: [cx, haut * .49, 0], fov }; s.plan('large');
+      s.libre = { pos: [cx + Math.sin(az) * d, haut * .42, bo.z1 + Math.cos(az) * d], but: [cx, haut * (l > haut * 2 ? .66 : .49), 0], fov }; s.plan('large');
       s.avantRendu = () => { for (const q of s.ville.equipe || []) q.visible = false; };
       await s.imagesPretes(); await s.preparer(); for (let i = 0; i < 14; i++) s.dessiner(.1);
       return window.cv.toDataURL('image/webp', .8);

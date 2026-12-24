@@ -51,7 +51,7 @@ BF.structures.chateau = {
     S.accroches.push({ id: 'cuve', nom: 'la cuve', element: 'fondg', elements: ['fondg', 'fondd', 'eaug', 'eaud'].concat([...Array(n).keys()].map((k) => 'paroi' + k)), x: 0, y: H + 4, z: 9.2, etage: F.N, travee: 0, genre: 'cuve', classe: 'L', groupe: g });
     S.regles = [];
     for (const [c, s] of [['g', -1], ['d', 1]]) S.regles.push({ type: 'vidange', groupe: g, trappe: 'vanne' + c, contenu: ['eau' + c], quoi: 'eau', sens: s, duree: 4, x: s * 7.5, y: H - .8, z: 0, portee: s * 6 });
-    for (const m of [5, 10, 15]) for (const [c, s] of [['g', -1], ['d', 1]]) S.regles.push({ type: 'etete', groupe: g, elements: F.fil['h' + m + c].filter((q) => !F.fil['h' + m + (c === 'g' ? 'd' : 'g')].includes(q)), y: m + F.h * .9, x: s * 2.3, sens: s });
+    for (const m of [0, 5, 10, 15]) for (const [c, s] of [['g', -1], ['d', 1]]) S.regles.push({ type: 'etete', groupe: g, elements: F.fil['h' + m + c].filter((q) => !F.fil['h' + m + (c === 'g' ? 'd' : 'g')].includes(q)), y: m + F.h * .9, x: s * 2.3, sens: s });
     S.regles.push({ type: 'balance', groupe: g, gauche: 'eaug', droite: 'eaud', bras: 4, tient: 600, o: { acc: .12, wmax: .6 } }, { type: 'repand', contenu: ['eaug', 'eaud'], quoi: 'eau', duree: 1, bas: 7, creve: true }, { type: 'gadoue', x0: 10, dur: 17, fin: 32 },
       { type: 'telescope', groupe: g, accroches: ['h0', 'h5', 'h10', 'h15'], anneaux: [0, 5, 10, 15].map((m) => F.fil['h' + m]), bord: 10 });
     return S.fin();

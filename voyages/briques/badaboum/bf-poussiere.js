@@ -37,9 +37,10 @@ BF.nuage = function (film, o) {
   /* une bouffée : une grosse volute et ses satellites, jamais une boule toute seule */
   function bouffee(x, y, z, vx, vy, vz, r, t, te) { naitre(x, y, z, vx, vy, vz, r, t, te); const n = 2 + (al() * 2.4 | 0), a0 = al() * 6.283; for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / n + (al() - .5), q = r * (.42 + al() * .36), d = r * .5 + q * .35, b = (al() - .35) * .9; naitre(x + Math.cos(a) * d, y + b * d, z + Math.sin(a) * d, vx * (.9 + al() * .25), vy * (.8 + al() * .4) + b, vz * (.9 + al() * .25), q, t + al() * .06, te); } }
   const mer = o.eau, noye = (x, y, z) => mer && y < (mer.y || 0) + 1.5 && x > (mer.x0 == null ? -1e9 : mer.x0) && x < (mer.x1 == null ? 1e9 : mer.x1) && z > (mer.z0 == null ? -1e9 : mer.z0) && z < (mer.z1 == null ? 1e9 : mer.z1);
-  function naitre(x, y, z, vx, vy, vz, r, t, te) { if (noye(x, y, z)) return;
+  /* l'eau répandue rabat la poussière : elle naît moins, et ce qui flotte retombe */ const trempe = [], humide = (x) => { for (const q of trempe) if (Math.abs(x - q.x) < q.r) return true; return false; };
+  function naitre(x, y, z, vx, vy, vz, r, t, te) { if (noye(x, y, z)) return; const mou = trempe.length && humide(x); if (mou && al() < .72) return;
     if (nb >= max) return; const i = nb++, a = al() * 6.283, b = Math.acos(2 * al() - 1), g = al() * 6.283, s = Math.sin(g / 2); X[i * 3] = x; X[i * 3 + 1] = Math.max(r * .4, y); X[i * 3 + 2] = z; V[i * 3] = vx; V[i * 3 + 1] = vy; V[i * 3 + 2] = vz;
-    Q[i * 4] = Math.sin(b) * Math.cos(a) * s; Q[i * 4 + 1] = Math.sin(b) * Math.sin(a) * s; Q[i * 4 + 2] = Math.cos(b) * s; Q[i * 4 + 3] = Math.cos(g / 2); R0[i] = r * .45; R1[i] = r; RR[i] = R0[i]; nes[i] = t; morts[i] = y > 7 && r < 2.6 * ech ? t + 1.7 + al() * 1.9 : t + 5.5 + al() * 9.5; graine[i] = al(); teinte[i] = te || 0;
+    Q[i * 4] = Math.sin(b) * Math.cos(a) * s; Q[i * 4 + 1] = Math.sin(b) * Math.sin(a) * s; Q[i * 4 + 2] = Math.cos(b) * s; Q[i * 4 + 3] = Math.cos(g / 2); R0[i] = r * .45; R1[i] = r; RR[i] = R0[i]; nes[i] = t; morts[i] = y > 7 && r < 2.6 * ech ? t + 1.7 + al() * 1.9 : t + (mou ? 1.4 + al() * 2.2 : 5.5 + al() * 9.5); graine[i] = al(); teinte[i] = te || 0;
     const c = cel((x - gx) / h, nx - 1) + cel(y / h, ny - 1) * sy + cel((z - gz) / h, nz - 1) * sz; src[c] += r * r * r * 2.2;
   }
   let iEv = 0;
@@ -60,7 +61,7 @@ BF.nuage = function (film, o) {
     }
     for (let c = 0; c < N; c++) if (poids[c] > 0) { const q = poids[c], k = Math.min(.92, q * .85); u[c] += (tu[c] / q - u[c]) * k; v[c] += (tv[c] / q - v[c]) * k; w[c] += (tw[c] / q - w[c]) * k; }
   }
-  function evenements(t) { const evs = film.evenements || []; while (iEv < evs.length && evs[iEv].t <= t + dt) { const e = evs[iEv++]; if (e.type !== 'charge') continue; const f = e.force == null ? .6 : e.force, n = Math.round(3 + f * 7); for (let i = 0; i < n; i++) { const a = al() * 6.283, s = 3 + al() * 7 * f; naitre(e.x + Math.cos(a) * .5, e.y + (al() - .4), e.z + Math.sin(a) * .5, Math.cos(a) * s, al() * 2.5, Math.sin(a) * s * 1.2, ech * (.7 + al() * 1.1), t, e.teinte || .12); } } }
+  function evenements(t) { const evs = film.evenements || []; while (iEv < evs.length && evs[iEv].t <= t + dt) { const e = evs[iEv++]; if (e.type === 'coule' && e.quoi === 'eau') { const q = { x: e.x + (e.sens || 0) * (e.id ? 2 : 7), r: e.id ? 17 : 10 }; trempe.push(q); for (let i = 0; i < nb; i++) if (Math.abs(X[i * 3] - q.x) < q.r) morts[i] = Math.min(morts[i], t + 1 + al() * 2.6); continue; } if (e.type !== 'charge') continue; const f = e.force == null ? .6 : e.force, n = Math.round(3 + f * 7); for (let i = 0; i < n; i++) { const a = al() * 6.283, s = 3 + al() * 7 * f; naitre(e.x + Math.cos(a) * .5, e.y + (al() - .4), e.z + Math.sin(a) * .5, Math.cos(a) * s, al() * 2.5, Math.sin(a) * s * 1.2, ech * (.7 + al() * 1.1), t, e.teinte || .12); } } }
   function densite() {
     rho.fill(0); const cv3 = h * h * h; for (let i = 0; i < nb; i++) { const r = RR[i] * (AP[i] || 1); if (r < .05) continue; const c = cel((X[i * 3] - gx) / h, nx - 1) + cel(X[i * 3 + 1] / h, ny - 1) * sy + cel((X[i * 3 + 2] - gz) / h, nz - 1) * sz; rho[c] += Math.min(2.5, r * r * r * 4 / cv3); }
     for (let c = sz; c < N - sz; c++) lis[c] = rho[c] * .28 + (rho[c - 1] + rho[c + 1] + rho[c - sz] + rho[c + sz]) * .12 + ((rho[c - sy] || 0) + (rho[c + sy] || 0)) * .12;

@@ -31,7 +31,7 @@ function batisse(m) {
 export function jouer(m, charges, graine) {
   const S = batisse(m), b = S.boite;
   const voisins = (m.voisins || []).map((v) => ({ id: v.id, x: v.x != null ? v.x : v.cote > 0 ? b.x1 + v.d + (v.l || 7) / 2 : b.x0 - v.d - (v.l || 7) / 2, z: 0, l: v.l || 7, h: v.h || 6, p: v.p || 7, fragile: v.fragile == null ? 0.6 : v.fragile }));
-  const zone = m.zone ? { x0: b.x0 + m.zone[0] * (b.x1 - b.x0), x1: b.x1 + m.zone[1] } : null;
+  const zone = m.zoneAbs ? m.zoneAbs : m.zone ? { x0: b.x0 + m.zone[0] * (b.x1 - b.x0), x1: b.x1 + m.zone[1] } : null;
   const inconnues = charges.filter((c) => !BF.accroche(S, c.accroche)).map((c) => c.accroche);
   if (inconnues.length) return { inconnues, accroches: S.accroches.map((a) => a.id) };
   const t0 = Date.now(), film = BF.simuler({ structure: S, charges: charges.map((c) => ({ accroche: c.accroche, type: c.type, t: Math.round(c.t * 1000), sens: c.sens })), voisins, zone, graine: graine || 3, duree: m.duree });

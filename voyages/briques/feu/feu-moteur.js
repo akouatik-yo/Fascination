@@ -1106,7 +1106,7 @@
       if (micro) return { actif: true };
       if (!Micro) return { actif: false, erreur: 'détecteur absent' };
       const m = new Micro();
-      const r = await m.demarrer();
+      const r = await m.demarrer(() => { if (micro !== m) return; micro = null; if (opt.quandMicro) opt.quandMicro(false); });
       if (detruit) { m.arreter(); return { actif: false }; }
       if (r.ok) { micro = m; return { actif: true }; }
       return { actif: false, erreur: r.erreur };

@@ -66,7 +66,7 @@
   let vite = false, immobile = 0;
   function majVite(dt) {
     const m = J.m, attend = m.minuteur > 0 && m.tirs > 0 && !enFin && !J.M.tenu();
-    if (!attend || !m.calme) { immobile = 0; vite = false; } else immobile += dt;
+    if (!attend || !(m.calme || immobiles())) { immobile = 0; vite = false; } else immobile += dt;
     const montrer = vite || immobile > 3;
     if (ui.vite.classList.contains('fc-vu') !== montrer) ui.vite.classList.toggle('fc-vu', montrer);
     if (!vite) ui.vite.classList.remove('fc-fort');
@@ -210,7 +210,7 @@
   let spectacle = null, base = null;
   function collerPages() {
     // la page attend la fin de la chaîne : elle ne couvre pas l'action
-    if (spectacle || !J.m.tirs || !attentes.length || (!J.m.calme && temps - dernierTir < 14)) return;
+    if (spectacle || !J.m.tirs || !attentes.length || (!J.m.calme && !immobiles() && temps - dernierTir < 14)) return;
     const l = attentes; attentes = [];
     for (const id of l) if (J.C.decouvre(id)) FC.son.commande('page');
   }
@@ -229,16 +229,21 @@
   function recadrer() { coup.x = coup.y = 0; coup.z = 1; if (base) J.s.camera(planDeBase()); }
   function suivre(dt) {
     const sp = spectacle;
-    if (sp && (J.M.tenu() || enFin || temps - sp.t > 11 || (temps - sp.t > 1.6 && J.m.calme))) {
-      spectacle = null; if (sp.bouge && base) J.s.camera(planDeBase());          // on recule pour voir le résultat
+    if (sp && (J.M.tenu() || enFin || J.m.temps - sp.t > 9 || (J.m.temps - sp.t > 1.6 && (J.m.calme || (immobiles() && J.m.temps - sp.bouge > 1.5))))) {
+      spectacle = null; if (sp.approche && base) J.s.camera(planDeBase());       // on recule pour voir le résultat
     }
     J.M.retrait(spectacle && !J.M.tenu() ? 1 : 0);
     collerPages();
     // un seul rapproché par chaîne, sur le premier maillon qui réagit, puis le recul
-    if (spectacle && spectacle.cible && !spectacle.bouge && base && temps - spectacle.t > 0.5) {
-      spectacle.bouge = true; const c = spectacle.cible;
+    if (spectacle && spectacle.cible && !spectacle.approche && base && J.m.temps - spectacle.t > 0.5) {
+      spectacle.approche = true; const c = spectacle.cible;
       J.s.camera({ x: base.x + borne(c.x - base.x, -base.l / 2, base.l / 2) * 0.55, y: base.y + borne(c.y - base.y, -base.h / 2, base.h / 2) * 0.45, zoom: 1.25 });
     }
+  }
+  // plus aucun objet ne bouge (une flamme ou un courant peuvent durer : ils ne retiennent ni la caméra ni le joueur)
+  function immobiles() {
+    for (const o of J.m.objets) if (!o.temoin && !o.fixe && !o.debris && !o.nage && Math.hypot(o.vx || 0, o.vy || 0, o.vz || 0) > 0.2) { if (spectacle) spectacle.bouge = J.m.temps; return false; }
+    return true;
   }
   const MAILLONS = { casse: 1, explose: 1, feu: 1, eteint: 1, fuite: 1, affaisse: 1, declenche: 1, coupe: 1, eclate: 1, gel: 1, vapeur: 1, court: 1, ouvre: 1, fonte: 1, reveille: 1 };
 
@@ -350,7 +355,7 @@
     if (o === null) { FC.son.commande('non'); if (plusDeTirs()) dire('C’était le seul tir. « Retour » le rend.', 3200); return false; }
     empiler(p);
     fermerFin(); finDepuis = 0; calmeDepuis = 0; dernierTir = temps; enFin = null;
-    J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; spectacle = { t: temps, cible: null, bouge: false };
+    J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; spectacle = { t: J.m.temps, cible: null, approche: false, bouge: J.m.temps };
     if (coup.z !== 1 || coup.x || coup.y) recadrer();
     traiter(); majStock(false);
     return true;

@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'train', numero: 9, nom: 'Le 8 h 47', decor: 'grenier', vue: { tangage: .16 },
+  id: 'train', numero: 9, nom: 'Le 8 h 47', decor: 'grenier', vue: { tangage: .22 },
   phrase: 'Il a trois ans de retard. Il ne manque qu’un feu, de l’eau et un pont.',
   munitions: { boule: 1, eau: 1, braise: 1, foudre: 1, retard: 1 },
   objets: [
@@ -30,8 +30,8 @@ FC.niveaux.push({
   blagues: ['Le nain siffle le départ. Personne ne part.', 'Suite à un incident voyageur, le voyageur est dans l’eau.'],
   bravo: 'À l’heure. Celle de mars, il y a trois ans.',
   solutions: [
-    { nom: 'Les règles de l’art', tirs: [{ munition: 'boule', plateau: 13.1, inclinaison: 22, puissance: .6 }, { munition: 'eau', plateau: -13.8, inclinaison: 64.9, puissance: .33 }, { munition: 'braise', plateau: -14.4, inclinaison: 11.4, puissance: .5 }] },
-    { nom: 'La voile', tirs: [{ munition: 'boule', plateau: 13.1, inclinaison: 22, puissance: .6 }, { munition: 'foudre', plateau: -29.3, inclinaison: 21.2, puissance: .5 }] },
-    { nom: 'Le train fusée', tirs: [{ munition: 'boule', plateau: 13.1, inclinaison: 22, puissance: .6 }, { munition: 'retard', plateau: -25.8, inclinaison: 69.7, puissance: .4 }] }
+    { nom: 'Les règles de l’art', tirs: [{ munition: 'boule', plateau: 12.6, inclinaison: 19, puissance: .8 }, { munition: 'eau', plateau: -13.8, inclinaison: 64.9, puissance: .33 }, { munition: 'braise', plateau: -14.4, inclinaison: 11.4, puissance: .5 }] },
+    { nom: 'La voile', tirs: [{ munition: 'boule', plateau: 12.6, inclinaison: 19, puissance: .8 }, { munition: 'foudre', plateau: -29.3, inclinaison: 21.2, puissance: .5 }] },
+    { nom: 'Le train fusée', tirs: [{ munition: 'boule', plateau: 12.6, inclinaison: 19, puissance: .8 }, { munition: 'retard', plateau: -25.6, inclinaison: 67, puissance: .36 }] }
   ]
 });

@@ -91,8 +91,8 @@
 
   /* 9 · Le 8 h 47 */
   type('viaduc', 'viaduc', 'pierre', 'boite', [6.4, .6, 1.5], { fixe: true, solidite: Infinity, frottement: .3 });
-  type('loco', 'locomotive', 'metal', 'boite', [1.7, 1.15, 1], { rails: true, roule: true, masse: 6, solidite: Infinity, aimante: 0, loco: { entonnoir: [-.35, .95, 0], porte: [-.35, -.05, .5], r: .72, force: 36, vitesse: 2.6 } });
-  type('wagon', 'wagon au parapluie', 'bois', 'bac', [1.5, .6, 1], { rails: true, roule: true, paroi: .08, masse: 3, solidite: Infinity, etanche: true, voile: { y: 1.1, force: 45 } });
+  type('loco', 'locomotive', 'metal', 'boite', [1.7, 1.15, 1], { rails: true, roule: true, masse: 6, solidite: Infinity, aimante: 0, loco: { entonnoir: [-.35, .95, 0], porte: [-.35, -.05, .5], r: .72, re: 1.05, force: 36, vitesse: 2.6 } });
+  type('wagon', 'wagon au parapluie', 'bois', 'bac', [1.5, .4, 1], { rails: true, roule: true, paroi: .08, masse: 3, solidite: Infinity, etanche: true, voile: { y: 1.1, force: 45 } });
   type('pont-levis', 'pont-levis', 'bois', 'boite', [1.74, .12, 1.3], { masse: 6, calmant: 1.5, solidite: Infinity, frottement: .3 });
   type('vache-bois', 'vache de bois', 'bois', 'boite', [.9, .75, .5], { rails: true, roule: true, masse: 3, solidite: Infinity });
   type('butoir', 'butoir', 'bois', 'boite', [.25, .8, 1.3], { fixe: true, solidite: Infinity });

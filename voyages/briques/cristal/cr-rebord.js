@@ -296,6 +296,9 @@
         const px = borne(cx, l / K / 2, L0), py = borne(cy, h / K / 2, H0);
         return { k: K, dx: l / 2 - px * K, dy: h / 2 - py * K, px, py };
       }
+      /* la barre des lieux couvre le bas de l'écran : on regarde le rebord aussi bas que la boiserie le permet, pour que les objets
+         du premier rang restent au-dessus d'elle (téléphone couché : la photo est plus haute que l'écran) */
+      const assise = () => borne(H0, h / echelleBase() / 2, H0);
       const boite = (o) => { const w = o.h * o.r; return [o.x - w / 2, o.y - o.h, w, o.h]; };
       function sous(x, y) {
         const v = vue(), u = (x - v.dx) / v.k, w = (y - v.dy) / v.k, marge = 12 / v.k;
@@ -456,7 +459,8 @@
           const vu = !cache && x > 24 && x < l - 24;
           e.style.display = vu ? '' : 'none';
           if (vu) {
-            const py = o.y > 920 && !o.dessus ? y + 5 : (o.y - o.h) * v.k + v.dy - 22;
+            /* premier rang : sous l'objet ; sur un écran bas, où la barre des lieux est juste dessous, sur son pied (en quinconce) */
+            const py = o.y > 920 && !o.dessus ? (h > 430 ? y + 5 : y - (o.id === 'blanche' || o.id === 'fluorite' ? 40 : 21)) : (o.y - o.h) * v.k + v.dy - 22;
             e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + py.toFixed(1) + 'px) translateX(-50%)';
           }
         }
@@ -468,7 +472,7 @@
           l = Math.max(1, L); h = Math.max(1, Ht);
           dims = toile.tailler(l, h, dpr, ctx.qualite.echelle);
           if (premier) cx = 1024;
-          cx = borne(cx, l / echelleBase() / 2, L0); cy = H0 / 2;
+          cx = borne(cx, l / echelleBase() / 2, L0); cy = assise();
         },
         image(t, dt) {
           if (!gl || gl.isContextLost() || !dims || !actif) return;
@@ -510,7 +514,7 @@
         /* arrivée depuis un banc : on repart de l'objet et l'on recule */
         ouvrirSur(cible, donnees) {
           if (cible !== 'retour') return;
-          anim = null; zoom = 1; cy = H0 / 2; cx = retourX; vit = 0;
+          anim = null; zoom = 1; cy = assise(); cx = retourX; vit = 0;
           const o = donnees.banc === 'vitre' ? { id: 'fenetre', x: FEN[0] + FEN[2] / 2, y: FEN[1] + FEN[3] / 2 + 1, h: 2 } : objets.find((x) => x.banc === donnees.banc && x.cible === donnees.cible) || objets.find((x) => x.banc === donnees.banc);
           if (!o) return;
           const b = but(o);
@@ -518,7 +522,7 @@
           const demi = l / echelleBase() / 2;
           cx = borne(cx, demi, L0);
           if (o.id !== 'fenetre' && Math.abs(o.x - cx) > demi - 110) cx = borne(o.x, demi, L0);
-          anim = { k: 0, duree: ctx.reduit ? 0.2 : 0.8, de: { x: b.x, y: b.y, z: b.z }, a: { x: cx, y: H0 / 2, z: 1 }, apres: null };
+          anim = { k: 0, duree: ctx.reduit ? 0.2 : 0.8, de: { x: b.x, y: b.y, z: b.z }, a: { x: cx, y: assise(), z: 1 }, apres: null };
           cx = b.x; cy = b.y; zoom = b.z;
         },
         regarder(x) { cx = borne(x, l / echelleBase() / 2, L0); dernier = temps; },
@@ -544,7 +548,7 @@
           calque.remove(); cv.remove();
         },
         memoriser() { retourX = vue().px; },
-        annuler() { if (anim && anim.apres) { anim = null; zoom = 1; cy = H0 / 2; cx = retourX; } }
+        annuler() { if (anim && anim.apres) { anim = null; zoom = 1; cy = assise(); cx = retourX; } }
       };
     }
   };

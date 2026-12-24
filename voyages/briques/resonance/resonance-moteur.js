@@ -463,10 +463,19 @@
         this.updateState({ volume: this.volumeValue }));
     }
     async startMic() {
-      const i = this.ensureContext(),
-        r = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: !1, noiseSuppression: !1, autoGainControl: !1 },
-        });
+      const i = this.ensureContext();
+      /* la carte qui dit pourquoi, puis la fenêtre de l'appareil (briques/autorisations) */
+      const contraintes = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
+      let r = null;
+      if (window.AUTORISATIONS) {
+        const a = await window.AUTORISATIONS.ouvrir({ quoi: 'micro', module: 'resonance', encore: true, contraintes,
+          titre: 'La salle devient la source',
+          raison: 'Pour que le spectacle réagisse à ce qui se joue dans la pièce, il faut que je l’entende.',
+          sans: 'Sans micro : un morceau, le clavier ou la démonstration.',
+          surCoupure: () => { if (this.micStream !== r) return; this.stopMic(); } });
+        if (!a.flux) throw Object.assign(new Error('micro : ' + a.etat), { etat: a.etat });
+        r = a.flux;
+      } else r = await navigator.mediaDevices.getUserMedia(contraintes);
       (this.stopSource(),
         this.stopMic(),
         (this.buffer = null),

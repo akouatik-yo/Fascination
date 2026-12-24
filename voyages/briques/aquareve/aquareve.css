@@ -884,3 +884,6 @@ body.painting #motif-ref{opacity:.15;pointer-events:none}
  #c-cover #list button>svg{display:none}
  #c-cover #list span{font-size:14px;line-height:1.15}#c-cover #list small{font-size:12px;line-height:1.2}
 }
+
+/* téléphone couché : le témoin « micro ouvert » (briques/autorisations) tient entre les deux barres du haut */
+@media (max-height: 430px) { body .au-temoin small { display: none; } }

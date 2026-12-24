@@ -421,7 +421,16 @@ async function psyMusiqueSource(src, quoi){
   try {
     if(src === 'micro'){
       if(!navigator.mediaDevices?.getUserMedia) throw new Error('micro indisponible');
-      m.flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      /* la carte qui dit pourquoi, puis la fenêtre de l'appareil (briques/autorisations) */
+      const r = await AUTORISATIONS.ouvrir({ quoi: 'micro', module: 'aquareve', encore: true,
+        titre: 'La pièce en lumière',
+        raison: 'Pour que la lumière suive ce qui sonne autour de toi, il faut que je l’écoute.',
+        sans: 'Sans micro : la musique de l’appareil ou un fichier.',
+        contraintes: { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } },
+        surCoupure: () => { if (m.flux === r.flux) psyMusiqueArreter(); } });
+      if (m.src !== 'micro' || m.flux) { r.flux?.getTracks().forEach(t => t.stop()); return; }   // une autre source a été choisie entre-temps
+      if (!r.flux) { if (r.etat === 'sans') { psyMusiqueArreter(); toast('Sans micro : la musique de l’appareil ou un fichier.', null, 3000); return; } throw new Error(r.etat === 'refusee' ? 'micro refusé' : 'micro indisponible'); }
+      m.flux = r.flux;
       m.bus = ctx.createMediaStreamSource(m.flux);          // écouté, jamais renvoyé aux haut-parleurs
       psySay('J’écoute la pièce : la lumière suit ce qu’elle entend.');
     } else {

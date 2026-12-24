@@ -184,7 +184,7 @@
       changerEspace("ecouter");
       moteur.startMic().then(
         () => R.afficherMessage("Le micro est ouvert : la salle t'écoute"),
-        () => R.afficherMessage("Le micro n'est pas disponible sur cet appareil"),
+        (e) => R.afficherMessage(e && e.etat === "sans" ? "Sans micro : un morceau, le clavier ou la démonstration" : "Le micro n'est pas disponible sur cet appareil"),
       );
     } else if (id === "clavier") {
       changerEspace("ecouter", { clavier: true });

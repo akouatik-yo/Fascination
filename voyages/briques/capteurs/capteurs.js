@@ -27,7 +27,19 @@
       const md = navigator.mediaDevices;
       if (!md || !md.getUserMedia) return { ok: false, erreur: 'Micro indisponible ici.' };
       try {
-        const flux = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+        const contraintes = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false };
+        let flux = null;
+        if (window.AUTORISATIONS) {
+          /* la carte qui dit pourquoi (o.autorisation : titre, raison, sans propres au module), puis la fenêtre de l'appareil */
+          const a = o.autorisation || {};
+          const r = await window.AUTORISATIONS.ouvrir(Object.assign({ module: 'capteurs', encore: true, titre: 'Le micro', raison: 'Pour que ce jeu réponde à ta voix ou à ton souffle, il faut qu’il les entende.', sans: 'Sans micro, tout se fait au doigt.' }, a,
+            { quoi: 'micro', contraintes, surCoupure: (pourquoi) => { if (S.flux !== flux) return; arreter(); if (a.surCoupure) a.surCoupure(pourquoi); } }));
+          flux = r.flux;
+          if (!flux) {
+            S.etat = 'refuse';
+            return { ok: false, etat: r.etat, erreur: r.etat === 'sans' ? a.sans || 'Sans micro, tout se fait au doigt.' : r.etat === 'refusee' ? 'Micro refusé : tu peux l’autoriser dans les réglages du navigateur.' : 'Impossible d’ouvrir le micro.' };
+          }
+        } else flux = await md.getUserMedia(contraintes);
         const A = AC(); if (!A) { flux.getTracks().forEach((t) => t.stop()); return { ok: false, erreur: 'Pas de son sur ce navigateur.' }; }
         const c = o.contexte || new A();
         if (c.state === 'suspended') await c.resume();

@@ -175,11 +175,20 @@
   /* le souffle au micro (repris de briques/feu, feu-son.js : énergie au-dessus d'un plancher de bruit adaptatif,
      pondérée par la part de souffle large bande ; attaque rapide, relâche lente) */
   function Souffle() { this.c = null; this.flux = null; this.an = null; this.t = null; this.f = null; this.lisse = 0; this.plancher = 0.018; }
-  Souffle.prototype.demarrer = async function () {
+  Souffle.prototype.demarrer = async function (surCoupure) {
     const md = navigator.mediaDevices;
     if (!md || !md.getUserMedia) return { ok: false, erreur: 'Micro indisponible ici. Le geste « Souffler » reste disponible.' };
+    let flux = null;
     try {
-      const flux = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+      /* la carte qui dit pourquoi, puis la fenêtre de l'appareil (briques/autorisations) */
+      const r = await window.AUTORISATIONS.ouvrir({ quoi: 'micro', module: 'sable', encore: true,
+        titre: 'Ton souffle sur le sable',
+        raison: 'Pour qu’une rafale soulève le sable quand tu souffles, il faut que je l’entende.',
+        sans: 'Sans micro : glisse avec l’outil « Souffler ».',
+        contraintes: { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false },
+        surCoupure: (pourquoi) => { if (this.flux !== flux) return; this.arreter(); if (surCoupure) surCoupure(pourquoi); } });
+      flux = r.flux;
+      if (!flux) return { ok: false, erreur: r.etat === 'sans' ? 'Sans micro : glisse avec l’outil « Souffler ».' : r.etat === 'refusee' ? 'Micro refusé. Le geste « Souffler » reste disponible.' : 'Impossible d’ouvrir le micro. Le geste « Souffler » reste disponible.' };
       const A = AC(); if (!A) { flux.getTracks().forEach((t) => t.stop()); return { ok: false, erreur: 'Pas de Web Audio sur ce navigateur.' }; }
       const c = new A(); if (c.state === 'suspended') await c.resume();
       const src = c.createMediaStreamSource(flux), an = c.createAnalyser();

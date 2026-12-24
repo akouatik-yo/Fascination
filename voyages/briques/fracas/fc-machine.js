@@ -892,7 +892,7 @@
       if (e.type === 'pointercancel') { P.tenue.visible = false; return; }
       if (d.nom === 'pince') { pince = null; return; }
       if (d.nom === 'scene' && !d.vise && petit) {
-        if (e.timeStamp - toucher.t < 350 && Math.hypot(p.x - toucher.x, p.y - toucher.y) < 40) { toucher.t = 0; if (M.surRecadrer) M.surRecadrer(); }
+        if (e.timeStamp - toucher.t < 450 && Math.hypot(p.x - toucher.x, p.y - toucher.y) < 40) { toucher.t = 0; if (M.surRecadrer) M.surRecadrer(); }
         else toucher = { t: e.timeStamp, x: p.x, y: p.y };
       }
       if (d.nom === 'bim') { if (sur === 'bim') declencher(); }

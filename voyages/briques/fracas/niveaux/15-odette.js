@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'odette', numero: 15, nom: 'Elle arrive !', decor: 'salon', mur: true, vue: { tangage: .2 }, minuteur: 90, tirs: 4,
+  id: 'odette', numero: 15, nom: 'Elle arrive !', decor: 'salon', mur: true, vue: { tangage: .24, lacet: .1 }, minuteur: 90, tirs: 4,
   phrase: 'La clé tourne. Trois bêtises dans ce salon. Qu’elle n’en voie AUCUNE.',
   munitions: { boule: 2, eau: 1, neige: 1, souffle: 1, mousse: 1, colle: 1, aimant: 1 },
   objets: [

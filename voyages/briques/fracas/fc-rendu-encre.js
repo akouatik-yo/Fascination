@@ -223,6 +223,7 @@ FC.materiauOmbre = function () { if (!ombM) ombM = new T.ShaderMaterial({ unifor
 FC.materiaux = () => [materiau(), materiau(true), materiauTrait(), FC.materiauOmbre()];
 const E0 = FC.etatNeutre = () => ({ mouille: 0, feu: 0, gele: 0, charge: 0, colle: 0, affaisse: 0, graine: Math.random(), tremble: 0, huile: 0, chaud: 0, brule: 0, hauteur: 1, large: 1, dem: new T.Vector3(1, 1, 1), teinte: new T.Color(1, 1, 1), gras: 2.6 });
 const NEUTRE = E0();
+FC.neutre = (m) => { m.userData.etat = NEUTRE; m.onBeforeRender = pousser; return m; };
 function pousser(rend, sc, cam, geo, mat) {
   const e = this.userData.etat || NEUTRE, u = mat.uniforms; if (!u || !u.uE1) return;
   u.uE1.value.set(e.mouille, e.feu, e.gele, e.charge); u.uE2.value.set(e.colle, e.affaisse, e.graine, 0); u.uE3.value.set(e.huile, e.chaud, e.brule, 0); u.uE4.value.set(e.hauteur, e.large, U.uT.value, e.tremble); u.uDem.value.copy(e.dem);

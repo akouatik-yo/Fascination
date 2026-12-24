@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'pharaon', numero: 13, nom: 'La sieste du pharaon', decor: 'tombeau', vue: { tangage: .14 },
+  id: 'pharaon', numero: 13, nom: 'La sieste du pharaon', decor: 'tombeau', vue: { tangage: .2, lacet: .17 },
   phrase: 'Il dort sur son sable depuis quatre mille ans. Descends-le. À plat.',
   munitions: { colle: 2, retard: 2, eau: 1, braise: 1 },
   objets: [

@@ -234,6 +234,9 @@
       { id: 'livre', nom: 'Livre', icone: IC.livre, action: () => { if (SI.livre) SI.livre.ouvrir(app); else E.feuille('Le petit livre des courants', el('p', '', 'La reliure attend ses premières planches.')); } }
     ];
 
+    /* changer de lieu referme d'abord la feuille ouverte : la liste des cuves ne reste pas par-dessus la Presse ou le Livre */
+    for (const o of onglets) { const aller = o.action; o.action = () => { E.fermerFeuille(); aller(); }; }
+
     let autoNiveau = 'normal';
     const niveau = () => { const q = E ? E.qualite() : 'auto'; return q === 'haute' ? 'beau' : q === 'eco' ? 'eco' : q === 'moyenne' ? 'normal' : autoNiveau; };
     function appliquerQualite() {

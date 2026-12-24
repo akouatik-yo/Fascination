@@ -1652,3 +1652,7 @@ body {
 
 /* cibles tactiles d'au moins 40 px */
 .rs-app .rs-espaces button, :where(.rs-player) .rs-modes button, .rs-app .rs-marque { min-height: 40px; min-width: 40px; }
+
+/* le témoin « micro ouvert » (briques/autorisations) sous les en-têtes, pour ne couvrir aucun bouton */
+body .au-temoins { top: 118px; }
+@media (max-height: 430px) { body .au-temoin small { display: none; } }

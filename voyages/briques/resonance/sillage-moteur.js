@@ -612,15 +612,20 @@
         volume: this.volumeValue,
       });
     }
-    async startMic() {
+    async startMic(surCoupure) {
       const f = this.ensureContext();
-      const l = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      });
+      /* la carte qui dit pourquoi, puis la fenêtre de l'appareil (briques/autorisations) */
+      const contraintes = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
+      let l = null;
+      if (window.AUTORISATIONS) {
+        const a = await window.AUTORISATIONS.ouvrir({ quoi: 'micro', module: 'sillage', encore: true, contraintes,
+          titre: 'Le monde comme source',
+          raison: 'Pour peindre ce que tu chantes ou ce qui joue près de toi, il faut que je l’entende.',
+          sans: 'Sans micro : un fichier ou la démonstration.',
+          surCoupure: () => { if (this.micStream !== l) return; this.stopMic(); if (surCoupure) surCoupure(); } });
+        if (!a.flux) throw Object.assign(new Error('micro : ' + a.etat), { etat: a.etat });
+        l = a.flux;
+      } else l = await navigator.mediaDevices.getUserMedia(contraintes);
       this.stopSource();
       this.stopMic();
       this.buffer = null;

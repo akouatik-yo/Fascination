@@ -313,7 +313,7 @@
       const Re = i.current;
       if (Re) {
         try {
-          await Re.startMic();
+          await Re.startMic(() => Ae());
           ++l.current;
           f.current?.abort();
           qe(false);
@@ -332,6 +332,7 @@
           J("Micro ouvert. Parle, laisse une pièce respirer, fais tomber un objet.");
         } catch (Ce) {
           console.error(Ce);
+          if (Ce && Ce.etat === "sans") return J("Sans micro : un fichier ou la démonstration.");
           J(
             "Le micro n’est pas accessible. Vérifie l’autorisation du navigateur et un contexte HTTPS (ou un fichier local selon la plateforme).",
             "error",

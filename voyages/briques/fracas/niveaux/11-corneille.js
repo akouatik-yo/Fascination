@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'corneille', numero: 11, nom: 'La corneille et la cruche', decor: 'cabinet', vue: { tangage: .15 },
+  id: 'corneille', numero: 11, nom: 'La corneille et la cruche', decor: 'cabinet', vue: { tangage: .2, lacet: .15 },
   phrase: 'Le canard est au fond du tube. Il ne sait pas grimper. Il sait flotter.',
   munitions: { enclume: 3, boule: 3, retard: 2, sable: 1, mousse: 1, braise: 1 },
   objets: [

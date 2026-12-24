@@ -74,7 +74,7 @@
           if (!window.SABLE_SON || !window.SABLE_SON.Souffle) return;
           b.disabled = true;
           micro = new window.SABLE_SON.Souffle();
-          const res = await micro.demarrer();
+          const res = await micro.demarrer(() => { arreterMicro(); montrerCtx(); });
           b.disabled = false;
           microActif = !!res.ok; if (!res.ok) { micro = null; dire(res.erreur, 4500); } else dire('Souffle doucement vers l’appareil.', 2500);
           montrerCtx();

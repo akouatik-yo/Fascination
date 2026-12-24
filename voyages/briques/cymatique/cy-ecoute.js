@@ -118,7 +118,11 @@
       arreter();
       const s = CY.son.ouvrir && CY.son.ouvrir();
       if (!s || !window.CAPTEURS) { app.dire('Le micro n’est pas disponible ici.'); return false; }
-      const m = window.CAPTEURS.micro({ contexte: s.contexte, taille: 8192 });
+      const m = window.CAPTEURS.micro({ contexte: s.contexte, taille: 8192, autorisation: {
+        module: 'cymatique', titre: 'Ta voix dans l’eau',
+        raison: 'Pour que ta note dessine sa figure dans la cuve, il faut que je l’entende.',
+        sans: 'Sans micro : la molette, ou une musique de l’appareil.',
+        surCoupure: () => arreter() } });
       const r = await m.demarrer();
       if (!r.ok) { app.dire(r.erreur, 3600); return false; }
       micro = m; analyseur = m.analyseur; analyseur.smoothingTimeConstant = 0.3; spectre = new Float32Array(analyseur.frequencyBinCount);

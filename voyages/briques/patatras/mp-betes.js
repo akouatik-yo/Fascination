@@ -157,9 +157,11 @@ function coin(avec, sans) { const cu = E('#9e2b28', 'peau', { brillance: 0.45 })
 MP.jeter = function (x) { x.traverse((q) => { const g1 = q.geometry; if (g1 && g1 !== plU) { if (g1.userData && g1.userData.contour) g1.userData.contour.dispose(); g1.dispose(); } if (q.material && q.material.uniforms && q.material.uniforms.uCadre) q.material.dispose(); }); };
 /* les mêmes rôles, joués par les figures peintes : jeu 'a' = foulard noué (accessoires), 'b' = écharpe (attitudes) ; une machine garde le même jeu du début à la fin */
 const PEINTES = {
-  cuisine: { oie: { x: -5.35, z: 0.95 }, fin: 'tartine' }, 'bonne-nuit': {}, presque: { jeu: 'b', oie: { fond: 'dort' } }, placard: { jeu: 'b', miroir: 1, fin: 'triste', nid: { x: -3.1, y: -0.06, z: 0.05, ry: 0, porte: null }, oie: { x: 7.7, z: 2.3 } }, 'chapitre-deux': { oie: { fond: 'livre' } }, debout: { tablette: [[-5.7, -1.0], [2.0, 4.6]] },
+  cuisine: { oie: { x: -5.35, z: 0.95 }, fin: 'tartine' }, 'bonne-nuit': {}, presque: { jeu: 'b', oie: { fond: 'dort' } }, placard: { jeu: 'b', miroir: 1, fin: 'triste', nid: { x: -3.1, y: -0.06, z: 0.05, ry: 0, porte: null }, oie: { x: 7.6, z: 2.1, taille: 0.88 } }, 'chapitre-deux': { oie: { fond: 'livre' } }, debout: { tablette: [[-5.7, -1.0], [2.0, 4.6]] },
   souris: { fenetre: 1, poses: { livre: 'fenetre', debout: 'fenetre', sourcil: 'fenetre', bravo: 'fenetre', sursaut: 'fenetre', recule: 'fenetre' } }, promenade: { fin: 'chapeau' }, bulle: { poses: { the: 'mousse', debout: 'mousse', sourcil: 'mousse', recule: 'mousse', bravo: 'mousse' } },
-  marguerite: { miroir: 1, poses: { debout: 'parapluie', sourcil: 'parapluie', recule: 'parapluie', bravo: 'arrosoir' } }, chaussette: { jeu: 'b', miroir: 1, oie: { x: 7.7, y: -0.95, z: 2.3, taille: 1, fond: 'debout' } }, 'clair-de-lune': {} };
+  marguerite: { miroir: 1, poses: { debout: 'parapluie', sourcil: 'parapluie', recule: 'parapluie', bravo: 'arrosoir' } }, chaussette: { jeu: 'b', miroir: 1, oie: { x: 7.6, y: -0.95, z: 2.1, taille: 0.88, fond: 'debout' } }, 'clair-de-lune': {} };
+
+MP.preparerBetes = function (id) { if (!peint()) return; const a = MP.roles[id] || {}, b = PEINTES[id] || {}, J = Object.assign({}, JEUX[b.jeu || a.jeu || 'a'], a.poses, b.poses); for (const k of ['the', 'debout', (b.oie || a.oie || {}).fond || 'the', a.fin || b.fin || 'bravo']) { const n = J[k] || (FIG[k] ? k : null); if (n) MP.textureBete(n); } };
 
 /* ═══ qui est où, et quand ═══ */
 MP.roles = {

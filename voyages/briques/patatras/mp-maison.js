@@ -98,7 +98,12 @@ J.ecrans.maison = function (racine, arg) {
   function ouvrirGrande() {
     const p = PIECES.find((q) => q.id === 'entree'); ouverte = p; racine.classList.add('mp-dedans'); zoomer(); fiche.innerHTML = ''; fiche.hidden = false; fiche.style.animation = 'none'; void fiche.offsetWidth; fiche.style.animation = '';
     bouton(fiche, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond mp-fermer', clic: fermer }); el('small', null, fiche, 'Toute la maison'); el('h2', null, fiche, grande.nom); el('p', 'mp-tache', fiche, grande.tache || ''); if (grande.mot) el('p', 'mp-mot', fiche, '« ' + grande.mot + ' »');
-    bouton(fiche, { icone: 'lecture', texte: 'Sonner', classe: 'mp-plaque mp-grande mp-vert mp-regarder', clic: () => J.aller('spectacle', { grande, def: grande, retour: () => J.aller('maison') }) });
+    const jouer = (G, mode13) => J.aller('spectacle', { grande: G, def: G, mode13, retour: () => J.aller('maison') });
+    bouton(fiche, { icone: 'lecture', texte: 'Sonner', classe: 'mp-plaque mp-grande mp-vert mp-regarder', clic: () => jouer(grande) });
+    const r = el('div', 'mp-trois', fiche);
+    if (grande.reparer) bouton(r, { icone: 'marteau', texte: 'Réparer', classe: 'mp-plaque', clic: () => jouer(J.grandeReparation(), 'reparation') });
+    if (grande.saboter) bouton(r, { icone: 'main', texte: 'Saboter', classe: 'mp-plaque mp-rouge', clic: () => { fiche.innerHTML = ''; bouton(fiche, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond mp-fermer', clic: fermer }); el('h2', null, fiche, 'Une seule petite chose'); grande.saboter.forEach((q, i) => bouton(fiche, { texte: '« ' + q.promesse + ' »', classe: 'mp-plaque mp-grande', clic: () => jouer(MP.grandeSabotee(grande, i), 'sabotage') })); } });
+    if (grande.reparer && grande.reparer.mot) el('small', null, fiche, grande.reparer.mot);
   }
 
   /* ── « Tout regarder » : la vue va d'une pièce à l'autre, chaque machine se joue, puis on revient ── */

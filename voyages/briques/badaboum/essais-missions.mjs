@@ -34,7 +34,7 @@ export function jouer(m, charges, graine) {
   const zone = m.zoneAbs ? m.zoneAbs : m.zone ? { x0: b.x0 + m.zone[0] * (b.x1 - b.x0), x1: b.x1 + m.zone[1] } : null;
   const inconnues = charges.filter((c) => !BF.accroche(S, c.accroche)).map((c) => c.accroche);
   if (inconnues.length) return { inconnues, accroches: S.accroches.map((a) => a.id) };
-  const t0 = Date.now(), film = BF.simuler({ structure: S, charges: charges.map((c) => ({ accroche: c.accroche, type: c.type, t: Math.round(c.t * 1000), sens: c.sens })), voisins, zone, graine: graine || 3, duree: m.duree });
+  const t0 = Date.now(), film = BF.simuler({ structure: S, charges: BF.tirs(charges, S), voisins, zone, graine: graine || 3, duree: m.duree });
   return { bilan: film.bilan, jugement: BF.juger(m, film.bilan, charges), secondes: (Date.now() - t0) / 1000 };
 }
 function dire(m, charges, nom, attendu) {

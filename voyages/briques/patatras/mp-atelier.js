@@ -307,7 +307,8 @@ J.ecrans.mesMachines = function (racine) {
 
 /* ═══ l'atelier ═══ */
 J.ecrans.atelier = function (racine, arg) {
-  const mode = arg.mode || 'libre', lecon = arg.lecon || null;
+  const mode = arg.mode || 'libre', lecon = arg.lecon || null, salle = arg.salle != null ? arg.salle : null; /* une salle de la machine 13 */
+  const rejouer = () => J.aller('spectacle', { grande: J.grandeReparation(), def: MP.grandes[0], mode13: 'reparation', depuis: salle, retour: () => J.aller('maison') });
   let doc, stock = null; const vis = new Set();
   if (arg.doc) doc = arg.doc;
   else if (mode === 'libre') { const l = LIEUX.find((q) => q.montage === (arg.montage || 'mur')), d = U.lire('brouillon-' + l.montage, null); doc = d || { cle: null, nom: 'Ma machine', montage: l.montage, decor: l.decor, pieces: [], ficelles: [], depart: null, but: null }; if (d && d.baseId) doc.base = MP.machines.find((x) => x.id === d.baseId) || null; }
@@ -458,12 +459,12 @@ J.ecrans.atelier = function (racine, arg) {
   const tiroir = el('button', 'mp-tiroir', racine); tiroir.type = 'button'; tiroir.innerHTML = vignette('dominos'); el('span', null, tiroir, 'Pièces'); tiroir.addEventListener('click', () => { replier(false); U.son('page'); });
   function replier(on) { racine.classList.toggle('mp-replie', !!on && petit()); }
   let tBulle = 0; function dire(t, d) { bulle.textContent = t; bulle.hidden = false; bulle.style.animation = 'none'; void bulle.offsetWidth; bulle.style.animation = ''; tBulle = d || 3.5; }
-  const retour = () => J.aller(mode === 'lecon' ? 'accueilAtelier' : mode === 'libre' ? 'accueilAtelier' : 'maison', mode === 'lecon' || mode === 'libre' ? undefined : { piece: arg.def.piece });
+  const retour = () => salle != null ? rejouer() : J.aller(mode === 'lecon' ? 'accueilAtelier' : mode === 'libre' ? 'accueilAtelier' : 'maison', mode === 'lecon' || mode === 'libre' ? undefined : { piece: arg.def.piece });
   bouton(barre, { icone: 'maison', nom: 'Retour', classe: 'mp-rond', clic: retour });
   const bAn = bouton(barre, { icone: 'annuler', nom: 'Annuler', classe: 'mp-rond', clic: annuler }), bRe = bouton(barre, { icone: 'refaire', nom: 'Refaire', classe: 'mp-rond', clic: retablir });
   const bFic = bouton(barre, { icone: 'ficelle', texte: 'Ficelle', classe: 'mp-plaque', clic: () => { outil = outil && outil.t === 'ficelle' ? null : { t: 'ficelle', de: null }; sel = selF = null; majPanneau(); majOutil(); if (outil && attaches().length < 2) dire('Pose d’abord deux choses à relier : un seau, un poids, une trappe, une cloche…', 6); } });
   if (mode === 'libre' && !doc.base && doc.montage !== 'porte') bouton(barre, { icone: 'ouvrir', texte: 'Le lieu', classe: 'mp-plaque', clic: () => menuLieu() });
-  let bBut = null, bSauve = null; if (mode !== 'lecon') { if (!doc.base) bBut = bouton(barre, { icone: 'cible', texte: 'Le but', classe: 'mp-plaque', clic: () => menuBut() }); bSauve = bouton(barre, { icone: 'carnet', texte: 'Garder', classe: 'mp-plaque', clic: () => menuGarder() }); }
+  let bBut = null, bSauve = null; if (mode !== 'lecon' && salle == null) { if (!doc.base) bBut = bouton(barre, { icone: 'cible', texte: 'Le but', classe: 'mp-plaque', clic: () => menuBut() }); bSauve = bouton(barre, { icone: 'carnet', texte: 'Garder', classe: 'mp-plaque', clic: () => menuGarder() }); }
   const bVider = mode === 'libre' ? bouton(barre, { icone: 'poubelle', nom: 'Tout enlever', classe: 'mp-rond mp-vider', clic: () => { if (!doc.pieces.length) return; doc.pieces = []; doc.ficelles = []; doc.depart = null; doc.but = null; doc.base = null; doc.cle = null; doc.nom = 'Ma machine'; sel = selF = null; change(); dire('Table rase. La flèche « annuler » la rend.'); } }) : null;
   if (mode === 'reparer') bouton(barre, { icone: 'poubelle', nom: 'Reprendre à zéro', classe: 'mp-rond mp-vider', clic: () => { doc.pieces = doc.pieces.filter((p) => vis.has(p.id)); doc.ficelles = doc.ficelles.filter((f) => vis.has(f.id)); sel = selF = null; change(); } });
   const bEssai = bouton(bas, { icone: 'lecture', texte: mode === 'saboter' ? 'La catastrophe' : 'Essayer', classe: 'mp-plaque mp-grande mp-vert mp-essayer', clic: () => essayer() });
@@ -706,6 +707,7 @@ J.ecrans.atelier = function (racine, arg) {
     const sab = mode === 'saboter';
     el('h2', null, c, sab ? (ok ? 'RATÉ !' : 'CATASTROPHE !') : ok ? 'ÇA MARCHE !' : e.panne ? 'PANNE !' : 'ET PUIS… RIEN.');
     const panne = e.panne ? '« ' + e.panne + ' » n’est pas arrivé.' : null;
+    if (salle != null && ok) { el('p', null, c, 'La salle remarche. La réserve est pour toute la maison.'); const r0 = el('div', 'mp-rangee', c); bouton(r0, { icone: 'lecture', texte: 'Reprendre la maison', classe: 'mp-plaque mp-grande mp-vert', clic: () => rejouer() }); U.son('gagne'); return; }
     el('p', null, c, sab ? (ok ? 'Elle marche encore. Vexant.' : 'Beau travail. L’oie prend des notes.') : ok ? (lecon ? lecon.question : mode === 'reparer' ? (doc.base.bravo || 'Réparée.') : 'Un geste de deux secondes, remplacé par une œuvre.') : panne || (lecon ? lecon.indices[1] : 'Regarde la croix : il manque de la route après.'));
     const r = el('div', 'mp-rangee', c);
     bouton(r, { icone: 'marteau', texte: ok && !sab ? 'Revenir' : 'Corriger', classe: 'mp-plaque' + (ok ? '' : ' mp-vert'), clic: () => finEssai() });
@@ -779,7 +781,7 @@ J.ecrans.atelier = function (racine, arg) {
         const e = essai; e.t += dt; if (!e.lance && e.t > 0.5) { m.lancer(); e.lance = true; U.sonMachine('lancer', m); }
         e.acc += Math.min(dt, 0.1) * (e.lent ? 0.28 : e.film ? s.ralenti || 1 : 1); let n = 0, ok = false;
         while (e.acc >= H && n++ < 8) { m.pas(); for (const ev of m.evenements) { s.evenement(ev); U.sonEvenement(ev, m); } if (e.lance) { e.n++; if (e.n % 3 === 0) { const o = suivreTraces(m, e.traces); if (o) e.dernier = [o.x, o.y, o.z]; } if (!e.fini && reussite(m)) ok = true; } e.acc -= H; } if (e.acc >= H) e.acc = 0;
-        if (e.film) s.suivre(m, dt); else { s.ralenti = 1; camera(); }
+        if (e.film && !(salle != null && e.fini && e.reussi)) s.suivre(m, dt); else { s.ralenti = 1; camera(); } /* salle remise : on la revoit en entier, pas la bille qui file à côté */
         if (e.lance) U.sonMachine('image', m, dt, e.lent ? 0.3 : e.film ? s.ralenti || 1 : 1);
         s.dessiner(borne(e.acc / H, 0, 1), dt * (e.lent ? 0.3 : 1));
         if (e.lance && !e.fini) {

@@ -74,10 +74,10 @@ void main(){ float loin3 = 0.0;
 #ifdef TREILLIS
   gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), vC.rgb, 0.25 + 0.45 * loin3), 0.805);
 #else
-  if (min(vT.x, min(vT.y, vT.z)) < 0.6 && max(vT.x, max(vT.y, vT.z)) > 7.0) gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), vC.rgb, 0.45), 0.805); /* ce qui est très fin garde sa couleur, de loin */
+  if (vT.x + vT.y + vT.z - max(vT.x, max(vT.y, vT.z)) < 1.25 && max(vT.x, max(vT.y, vT.z)) > 4.03) gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), vC.rgb, 0.45), 0.805); /* ce qui est très fin garde sa couleur, de loin */
 #endif
 }`;
-const V_BLOC_O = `${INST} attribute vec4 iR; ${GL.rot} void main(){ vec3 p = position * iT; if (iR.x > 0.0) { vec3 e = p + iD; float ph = e.x * iR.z, ra = iR.x + e.z + iR.y * e.y; p = vec3(ra * sin(ph), e.y, ra * cos(ph) - iR.x) - iD; } gl_Position = projectionMatrix * viewMatrix * vec4(tq(iQ, p) + iP, 1.0); }`;
+const V_BLOC_O = `${INST} attribute vec4 iR; ${GL.rot} void main(){ vec3 p = position * iT; if (iR.x > 0.0) { vec3 e = p + iD; float ph = e.x * iR.z, ra = iR.x + min(e.z, 0.0) - 0.22 + iR.y * e.y; /* l'ombre se jette d'un peu plus bas que la peau */ p = vec3(ra * sin(ph), e.y, ra * cos(ph) - iR.x) - iD; } gl_Position = projectionMatrix * viewMatrix * vec4(tq(iQ, p) + iP, 1.0); }`;
 const F_O = 'void main(){ gl_FragColor = vec4(1.0); }';
 BF.uCoupe = { value: new T.Vector4(0, 0, 0, 0) }; BF.uFend = { value: new T.Vector4(0, 0, 0, 0) };
 const unis = (p) => FC.uniformes(Object.assign({ uCoupe: BF.uCoupe, uFend: BF.uFend }, BF.UO, p));

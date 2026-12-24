@@ -7,7 +7,7 @@ const BF = G.BF = G.BF || {};
 const PAS = 1 / 30;
 const q4 = (ry, rz) => rz ? [0, 0, Math.sin(rz / 2), Math.cos(rz / 2)] : ry ? [0, Math.sin(ry / 2), 0, Math.cos(ry / 2)] : [0, 0, 0, 1];
 function monter(S, o) {
-  const w = BF.monde(o), ix = new Map([['sol', 0]]), voisins = [];
+  const w = BF.monde(S.maxVivants ? Object.assign({}, o, { maxVivants: S.maxVivants }) : o), ix = new Map([['sol', 0]]), voisins = [];
   for (const v of o.voisins || []) { const l = v.l || 7, h = v.h || 6, p = v.p || 7; const i = w.fixer({ x: v.x, y: h / 2, z: v.z || 0, taille: [l, h, p], matiere: 'brique', genre: 'voisin' }); voisins.push({ id: v.id, i, fragile: v.fragile == null ? .5 : v.fragile, l, h, p, x: v.x, z: v.z || 0, coup: 0, jt: 0 }); }
   for (const v of S.fixes || []) { const i = w.fixer({ x: v.x, y: v.y == null ? v.h / 2 : v.y, z: v.z || 0, q: v.rz ? [0, 0, Math.sin(v.rz / 2), Math.cos(v.rz / 2)] : undefined, taille: [v.l, v.h, v.p], matiere: v.matiere || 'pierre', genre: v.genre || 'mur' }); ix.set(v.id, i); }
   const groupes = []; const gde = (e) => { const g = e.groupe || 'bat'; let k = groupes.indexOf(g); if (k < 0) { k = groupes.push(g) - 1; const o2 = (S.groupes || {})[g] || {}; w.GR.push(Object.assign({ i: k, id: g, nInitial: 0 }, o2, { fut: !!(o2.fut || (S.trame && S.trame.rond)) })); } if (e.genre !== 'facade') w.GR[k].nInitial++; return k; };
@@ -110,7 +110,7 @@ BF.tournage = function (o) {
     let r = q > 1 ? Math.log2(q) : 0; for (const z of silences) if (t >= z.t0 && t < z.t1) r = Math.max(0, r - z.db); if (r > bruitMax) bruitMax = r; return r;
   }
   noter(); film.bruits.push(0); let pas = 0;
-  const secoue = (A) => { const L = file(A.a); if (!A.a.elements.length) { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.hypot(w.P[i * 3] - A.a.x, w.P[i * 3 + 1] - A.a.y) < 1.2) return true; return false; } if (L.length < A.a.elements.length) return true; for (const i of L) { const s = i * 12; if (w.gen[i] || w.Jc[i] > 6e5 || w.S[s] ** 2 + w.S[s + 1] ** 2 + w.S[s + 2] ** 2 > .36) return true; } return false; };
+  const secoue = (A) => { if (RC && A.a.groupe && RC.frappe[A.a.groupe] != null) return true; const L = file(A.a); if (!A.a.elements.length) { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.hypot(w.P[i * 3] - A.a.x, w.P[i * 3 + 1] - A.a.y) < 1.2) return true; return false; } if (L.length < A.a.elements.length) return true; for (const i of L) { const s = i * 12; if (w.gen[i] || w.Jc[i] > 6e5 || w.S[s] ** 2 + w.S[s + 1] ** 2 + w.S[s + 2] ** 2 > .36) return true; } return false; };
   let agite = false;
   function unPas() {
     const t = w.t;
@@ -130,7 +130,7 @@ BF.tournage = function (o) {
     const reste = actes.some((A) => !A.fait && A.t < 1e8 && !(A.debut && (A.type === 'glaciale' || A.type === 'moelleuse'))); w.sommeil = agite;
     trier(); const b = ecouter(); pas++; if (pas % 2 === 0) { noter(); film.bruits.push(+b.toFixed(2)); }
     /* fin : plus rien ne bouge depuis une seconde et demie */
-    if (!reste && agite && pas % 6 === 0) { let nb = 0; for (let i = k0; i < w.n; i++) if (w.viv[i] && w.IM[i]) { const s = i * 12, v = Math.abs(w.S[s]) + Math.abs(w.S[s + 1]) + Math.abs(w.S[s + 2]); if (v > .35) nb++; else if (v > .03 && w.taille[w.comp[i]] > 6) nb += 3; } if (RC && RC.occupe) nb += 3; calme = nb < 3 && w.ip - (w.dernierDegat || 0) > 45 ? calme + 6 : 0; }
+    if (!reste && agite && pas % 6 === 0) { let nb = 0; for (let i = k0; i < w.n; i++) if (w.viv[i] && w.IM[i]) { const s = i * 12, v = Math.abs(w.S[s]) + Math.abs(w.S[s + 1]) + Math.abs(w.S[s + 2]); if (v > .35) nb++; else if (v > (w.ip - (w.dernierDegat || 0) > 100 ? .16 : .03) && w.taille[w.comp[i]] > 6) nb += 3; } if (RC && RC.occupe) nb += 3; calme = nb < 3 && w.ip - (w.dernierDegat || 0) > 45 ? calme + 6 : 0; }
     return !(calme > 90 || w.t >= duree || (!agite && !reste));
   }
   const demi = (i) => { const r = i * 9, H = w.H, k = i * 3; return [0, 3, 6].map((q) => Math.abs(w.R[r + q]) * H[k] + Math.abs(w.R[r + q + 1]) * H[k + 1] + Math.abs(w.R[r + q + 2]) * H[k + 2]); };

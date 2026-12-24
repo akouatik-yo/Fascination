@@ -240,3 +240,10 @@ Les trois : 200/200, tremblement x6 40/40, 3 réparations 20/20 chacune, sabotag
 - Caméra : elle cadre ce qui bouge ET ce qu'il va toucher ; plus large quand les étapes s'enchaînent vite. Un gros plan voulu : ajouter le numéro d'étape à `SUSPENSE` (`mp-rendu.js`) ou `serre:1` dans `MP.mises`.
 - Supports : colonnes (observatoire), clous et potences (atelier), consoles (bibliothèque, chambre) posés seuls par `attaches`. Un habit pour un objet précis : `D('h-<machine>-<piece>.<objet>', …)`.
 - Mémoire : `MP.jeter(objet)` rend géométries ; poulies, pattes, meubles et bêtes le font seuls quand la scène est refaite.
+
+### P1, 5 h 45 — ce qui tourne autour (machine 13)
+`mp-objets-toutautour.js` : mécanique d'arrière-plan de la cave, de la chaudière, de la chambre, de la cuisine et du salon (contrepoids, engrenages, machine à vapeur, linge, bocaux, tonneaux, casseroles, réveils, coucou, bougie de Bonne nuit, petit déjeuner de la Tartine, roue et tirelire de Presque, orchestre). **Rien n'existe dans le moteur** : tout est dessiné par `MP.couches`, collé au mur, et lit seulement l'état (bille, réveils, lames, pression, plancher). Pris tout seul par `construire.mjs`, à charger après `mp-objets-sonnette.js` dans un banc.
+- La souris passe dehors, avec sa valise, derrière la fenêtre de la cuisine, à partir de l'étape « L'escalier de tasses » ; elle regarde passer la bille au ralenti, puis repart.
+- Les petits bruits passent par `MP.son.evenement` (`choc`, force 0,14 à 0,3), jamais par `m.evenements`.
+- Ajouter une salle : `MP.toutAutour['sonnette-<salle>'] = (p, s) => (e) => {…}` ; `p(type, x, y, {t, c, z, e})` pose un modèle à `z` devant le mur.
+

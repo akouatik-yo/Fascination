@@ -17,6 +17,8 @@ BF.ecrans.prepa = function (racine, a, jet) {
   const libre = !!a.libre, m = libre ? BF.constructeur.mission() : a.mission, cle = 'prep:' + m.id;
   const S = J.structure(m); let s = null;
   let charges = (J.lire(cle, []) || []).filter((c) => BF.charges[c.type] && BF.accroche(S, c.accroche) && (m.stock[c.type] || 0) > 0);
+  let suite = 1 + charges.reduce((q, c) => Math.max(q, c.id || 0), 0); for (const c of charges) if (c.id == null) c.id = suite++; let relier = null;
+  const auSignal = (c) => !!c.choc || (c.chef != null && charges.some((q) => q.id === c.chef));
   let retard = 0, pret = false, an = null, choisi = -1, arme = null, ecoute = null, portee = null, R = 4;
   const hist = [JSON.stringify(charges)]; let ih = 0;
   if (!libre) J.lire('chapitre', m.chapitre);
@@ -38,7 +40,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   const palette = el('div', 'bf-palette', null, racine);
   const temps = el('div', 'bf-temps', null, racine);
   const bEc = J.bouton(temps, 'bf-rond bf-turquoise', J.icones.oreille, () => ecouter(), 'Écouter le rythme');
-  const ligne = el('div', 'bf-ligne', null, temps), regle = el('div', 'bf-regle', null, ligne), bandes = el('div', 'bf-bandes', null, ligne), pastilles = el('div', 'bf-pastilles', null, ligne), curseur = el('i', 'bf-curseur', null, ligne), loupe = el('div', 'bf-loupe', null, racine), fan = el('div', 'bf-eventail', null, racine);
+  const ligne = el('div', 'bf-ligne', null, temps), regle = el('div', 'bf-regle', null, ligne), bandes = el('div', 'bf-bandes', null, ligne), pastilles = el('div', 'bf-pastilles', null, ligne), curseur = el('i', 'bf-curseur', null, ligne), loupe = el('div', 'bf-loupe', null, racine), fan = el('div', 'bf-eventail', null, racine), signal = el('button', 'bf-signal', '', temps); signal.type = 'button'; signal.setAttribute('aria-label', 'Au signal'); signal.style.display = 'none';
   const poste = el('div', 'bf-poste', null, racine), cadrans = el('div', 'bf-cadrans', null, poste);
   const cPrix = el('div', 'bf-cadran', cadran('devis'), cadrans), cBruit = el('div', 'bf-cadran', cadran('bruit'), cadrans), cPous = el('div', 'bf-cadran', cadran('poussière'), cadrans);
   const levier = el('div', 'bf-levier', LEVIER + '<span>Tire !</span>', poste), poignee = levier.querySelector('.bf-poignee');
@@ -58,7 +60,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   function tout() {
     if (!pret) return;
     boudeuses = charges.map((c) => c).sort((p, q) => p.t - q.t).map(sourde);
-    s.coupe(S, charges.map((c) => ({ accroche: c.accroche, type: c.type, t: c.t })), null);
+    s.coupe(S, charges.map((c) => ({ accroche: c.accroche, type: c.type, t: auSignal(c) ? 0 : c.t })), null);
     dessinerPalette(); dessinerCalque(); dessinerTemps(); dessinerCadrans(); dessinerMenu();
     bd.disabled = ih <= 0; br.disabled = ih >= hist.length - 1; levier.classList.toggle('bf-pret', charges.length > 0);
     indice.style.display = 'none';
@@ -74,12 +76,12 @@ BF.ecrans.prepa = function (racine, a, jet) {
   let cibles = [];
   function dessinerCalque() {
     for (const c of cibles) c.remove();
-    cibles = charges.map((c, i) => { const q = el('button', 'bf-cible' + (i === choisi ? ' bf-choisie' : ''), c.sens ? `<i>${c.sens === 'gauche' ? '◀' : '▶'}</i>` : '', calque); q.type = 'button'; q.setAttribute('aria-label', BF.charges[c.type].nom); q.addEventListener('pointerdown', (e) => prendre(e, c.type, i, q)); return q; });
+    cibles = charges.map((c, i) => { const q = el('button', 'bf-cible' + (i === choisi ? ' bf-choisie' : '') + (relier != null && c.chef === relier ? ' bf-liee' : ''), (c.sens ? `<i>${c.sens === 'gauche' ? '◀' : '▶'}</i>` : '') + (auSignal(c) ? '<u></u>' : ''), calque); q.type = 'button'; q.setAttribute('aria-label', BF.charges[c.type].nom); q.addEventListener('pointerdown', (e) => prendre(e, c.type, i, q)); return q; });
     suivre();
   }
   const ou = (acc) => s.ecran(acc.x, acc.y, S.boite.z1 + .5);
   /* le rendu range ses charges par heure et écarte les voisines : on lit leur place chez lui */
-  function place(i) { const ordre = charges.map((c, k) => ({ c, k })).sort((p, q) => p.c.t - q.c.t), r = ordre.findIndex((o) => o.k === i), q = s.posees && s.posees.length === charges.length ? s.posees[r] : null; return q ? s.ecran(q.m.position.x, q.m.position.y, q.m.position.z) : ou(BF.accroche(S, charges[i].accroche)); }
+  function place(i) { const ordre = charges.map((c, k) => ({ c, k, t: auSignal(c) ? 0 : c.t })).sort((p, q) => p.t - q.t), r = ordre.findIndex((o) => o.k === i), q = s.posees && s.posees.length === charges.length ? s.posees[r] : null; return q ? s.ecran(q.m.position.x, q.m.position.y, q.m.position.z) : ou(BF.accroche(S, charges[i].accroche)); }
   function suivre() {
     charges.forEach((c, i) => { const q = cibles[i]; if (!q) return; const p = place(i); q.style.transform = `translate(${p.x}px, ${p.y}px)`; });
     if (indice.style.display === 'block') { const p = ou(BF.accroche(S, m.demo[0].accroche)); indice.style.transform = `translate(${p.x}px, ${p.y}px)`; }
@@ -108,6 +110,8 @@ BF.ecrans.prepa = function (racine, a, jet) {
   /* ─── prendre et poser ─── */
   function prendre(e, type, index, noeud) {
     e.preventDefault(); e.stopPropagation(); if (!pret) return; finEcoute();
+    /* on relie : un toucher sur une charge noue ou dénoue son cordon */
+    if (relier != null && index >= 0) { const c = charges[index], p = charges.find((q) => q.id === relier); if (p && c !== p && c.type !== 'patronne') { const a = BF.accroche(S, c.accroche), b = BF.accroche(S, p.accroche); if (c.chef === relier) delete c.chef; else if (Math.hypot(a.x - b.x, a.y - b.y) > 50) J.bulle('« Cordon trop court. Cinquante mètres. »', { qui: 'placide' }); else if (charges.filter((q) => q.chef === relier).length >= 8) J.bulle('« Huit, pas plus. »', { qui: 'solange' }); else { c.chef = relier; c.t = 0; delete c.choc; J.son('pose'); } noter(); return; } relier = null; }
     /* un second doigt posé sur une charge sert au zoom */
     if (index >= 0 && doigts.size) return poserDoigt(e);
     if (index < 0 && reste(type) <= 0) { J.bulle('« Il n’en reste plus. »', { qui: 'placide', pose: 'regarde' }); return; }
@@ -133,7 +137,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   function poser(type, acc) {
     const d = BF.charges[type], deja = charges.findIndex((c) => c.accroche === acc.id), t = deja >= 0 ? charges[deja].t : 0;
     if (deja >= 0) charges.splice(deja, 1);
-    const c = { accroche: acc.id, type, t }; if (d.fleche) c.sens = acc.x < (S.boite.x0 + S.boite.x1) / 2 ? 'gauche' : 'droite';
+    const c = { accroche: acc.id, type, t, id: suite++ }; if (d.fleche) c.sens = acc.x < (S.boite.x0 + S.boite.x1) / 2 ? 'gauche' : 'droite';
     charges.push(c); oterMain(); J.son('pose'); if (J.sonne()) BF.son.voix(type); J.garder('appris', true);
     choisi = d.fleche || d.double ? charges.length - 1 : -1; if (reste(type) <= 0) arme = null;
     if (d.double) { c.attendVers = true; J.bulle('« On se voit d’ici. » Touche la seconde pièce.'); }
@@ -141,6 +145,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     noter();
   }
   function toucher(e) {
+    if (relier != null) { relier = null; choisi = -1; fermerMenu(); dessinerCalque(); return; }
     if (choisi >= 0) { if (charges[choisi] && charges[choisi].attendVers) { const acc = viser(e.clientX, e.clientY, charges[choisi].type); if (acc) { charges[choisi].vers = acc.id; delete charges[choisi].attendVers; choisi = -1; noter(); return; } } choisi = -1; fermerMenu(); dessinerCalque(); dessinerTemps(); return; }
     if (arme) { const acc = viser(e.clientX, e.clientY, arme); if (acc && reste(arme) > 0) poser(arme, acc); else { arme = null; dessinerPalette(); } }
   }
@@ -182,11 +187,13 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const r = el('div', null, null, menu);
     if (d.fleche) for (const [sens, f] of [['gauche', '◀'], ['droite', '▶']]) J.bouton(r, 'bf-rond' + (c.sens === sens ? ' bf-actif' : ''), f, () => { c.sens = sens; noter(); }, 'Pousser à ' + sens);
     if (d.double) J.bouton(r, 'bf-rond bf-turquoise', '∞', () => { c.attendVers = true; fermerMenu(); J.bulle('Touche la seconde pièce.'); }, 'Seconde tête');
+    if (c.type === 'patronne') J.bouton(r, 'bf-rond bf-jaune', '<svg viewBox="0 0 24 24"><path d="M4 20c0-9 16-7 16-16M4 20a2 2 0 1 0 .1 0M20 4a2 2 0 1 0 .1 0" fill="none" stroke-width="3"/></svg>', () => { relier = c.id; choisi = -1; fermerMenu(); dessinerCalque(); J.bulle('« Qui obéit ? » Touche les charges à relier.'); }, 'Relier des charges');
+    if (d.choc) J.bouton(r, 'bf-rond' + (c.choc ? ' bf-actif' : ''), '<svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-2 8 11-13h-7z" stroke-width="1.500"/></svg>', () => { if (c.choc) delete c.choc; else { c.choc = true; delete c.chef; c.t = 0; } noter(); }, 'Au premier choc');
     J.bouton(r, 'bf-rond bf-creme', J.icones.gomme, () => { charges.splice(choisi, 1); choisi = -1; noter(); }, 'Retirer');
     menu.classList.add('bf-vu'); suivre();
   }
   /* ─── la ligne de temps ─── */
-  const borneR = () => Math.max(4, Math.ceil(charges.reduce((q, c) => Math.max(q, c.t + (BF.charges[c.type].retard ? BF.charges[c.type].retard[1] : 0)), 0) + .9));
+  const borneR = () => Math.max(4, Math.ceil(charges.reduce((q, c) => auSignal(c) ? q : Math.max(q, c.t + (BF.charges[c.type].retard ? BF.charges[c.type].retard[1] : 0)), 0) + .9));
   const X = (t) => t / R * 100;
   let eventail = null;
   function pastille(c, i, parent, cls) {
@@ -198,7 +205,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     regle.textContent = ''; for (let i = 0; i <= R * 2; i++) { const t = i / 2, k = el('i', i % 2 ? '' : 'bf-entier', !(i % 2) && (R <= 12 || !(t % 2)) ? `<span>${t}</span>` : null, regle); k.style.left = X(t) + '%'; }
     dessinerBandes(); pastilles.textContent = ''; fan.textContent = ''; fan.classList.remove('bf-vu');
     const larg = ligne.clientWidth || 600, groupes = [];
-    charges.map((c, i) => ({ c, i })).sort((p, q) => p.c.t - q.c.t || p.i - q.i).forEach((o) => { const x = o.c.t / R * larg, g2 = groupes[groupes.length - 1]; if (g2 && x - g2.x < 34) g2.l.push(o); else groupes.push({ x, l: [o] }); });
+    charges.map((c, i) => ({ c, i })).filter((o) => !auSignal(o.c)).sort((p, q) => p.c.t - q.c.t || p.i - q.i).forEach((o) => { const x = o.c.t / R * larg, g2 = groupes[groupes.length - 1]; if (g2 && x - g2.x < 34) g2.l.push(o); else groupes.push({ x, l: [o] }); });
     groupes.forEach((g2, n) => {
       const { c, i } = g2.l[0];
       if (g2.l.length === 1) { const p = pastille(c, i, pastilles); p.style.left = X(c.t) + '%'; p.addEventListener('pointerdown', (e) => glisser(e, i, p)); return; }
@@ -207,11 +214,15 @@ BF.ecrans.prepa = function (racine, a, jet) {
       p.addEventListener('pointerdown', (e) => glisserGroupe(e, ids, p, n));
       if (eventail && ids.some((k) => eventail.includes(k))) ouvrirEventail(ids, p);
     });
+    /* au signal : ce qui part sur ordre d'une Patronne ou au premier choc, rangé au bout de la ligne */
+    const sig = charges.map((c, i) => (auSignal(c) ? i : -1)).filter((i) => i >= 0);
+    signal.style.display = sig.length ? '' : 'none';
+    if (sig.length) { signal.innerHTML = `<img alt="" draggable="false" src="${J.vignette(charges[sig[0]].type)}"><b>${sig.length}</b><span>au signal</span>`; signal.dataset.groupe = sig.join(' '); signal.onclick = () => { J.son('clic'); if (fan.classList.contains('bf-vu')) { eventail = null; fan.classList.remove('bf-vu'); } else ouvrirEventail(sig, signal); }; if (eventail && sig.some((k) => eventail.includes(k))) ouvrirEventail(sig, signal); }
   }
   /* l'éventail : chaque charge du paquet, à part ; on la tire pour changer son heure, on la touche pour la choisir */
   function ouvrirEventail(ids, p) {
     eventail = ids.slice(); fan.textContent = ''; fan.classList.add('bf-vu');
-    for (const i of ids) { const c = charges[i], q = el('div', 'bf-brin', null, fan), b = pastille(c, i, q); el('span', null, s1(c.t), q); b.addEventListener('pointerdown', (e) => glisser(e, i, b)); }
+    for (const i of ids) { const c = charges[i], q = el('div', 'bf-brin', null, fan), b = pastille(c, i, q); el('span', null, (auSignal(c) ? '+' : '') + s1(c.t), q); b.addEventListener('pointerdown', (e) => glisser(e, i, b)); }
     const r = p.getBoundingClientRect(), w = fan.offsetWidth; fan.style.left = borne(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px'; fan.style.bottom = (innerHeight - temps.getBoundingClientRect().top + 6) + 'px';
   }
   function glisserGroupe(e, ids, p) {
@@ -224,11 +235,11 @@ BF.ecrans.prepa = function (racine, a, jet) {
   function glisser(e, i, p) {
     e.preventDefault(); e.stopPropagation(); finEcoute(); const c = charges[i]; if (!c) return; const enFan = fan.contains(p); const x0 = e.clientX, t0 = c.t, r = ligne.getBoundingClientRect(); let dernier = c.t;
     p.setPointerCapture(e.pointerId); p.classList.add('bf-prise'); montrerLoupe(i, e.clientX);
-    const mv = (ev) => { const nt = Math.round(borne(t0 + (ev.clientX - x0) / r.width * R, 0, 20) * 10) / 10; c.t = nt; boudeuses = charges.map((q) => q).sort((p, q) => p.t - q.t).map(sourde); if (nt !== dernier) { dernier = nt; J.son('tic', { gain: .25, vitesse: 2 }); } if (!enFan) p.style.left = X(Math.min(nt, R)) + '%'; else p.nextSibling.textContent = s1(nt); if (BF.charges[c.type].retard) dessinerBandes(); montrerLoupe(i, ev.clientX); dessinerCadrans(); };
+    const mv = (ev) => { const nt = Math.round(borne(t0 + (ev.clientX - x0) / r.width * R, 0, 20) * 10) / 10; c.t = nt; boudeuses = charges.map((q) => q).sort((p, q) => p.t - q.t).map(sourde); if (nt !== dernier) { dernier = nt; J.son('tic', { gain: .25, vitesse: 2 }); } if (!enFan) p.style.left = X(Math.min(nt, R)) + '%'; else p.nextSibling.textContent = (auSignal(c) ? '+' : '') + s1(nt); if (BF.charges[c.type].retard) dessinerBandes(); montrerLoupe(i, ev.clientX); dessinerCadrans(); };
     const fin = () => { p.removeEventListener('pointermove', mv); p.removeEventListener('pointerup', fin); p.removeEventListener('pointercancel', fin); loupe.classList.remove('bf-vu'); if (c.t !== t0) { eventail = null; noter(); } else { choisi = choisi === i ? -1 : i; dessinerCalque(); dessinerMenu(); dessinerTemps(); } };
     p.addEventListener('pointermove', mv); p.addEventListener('pointerup', fin); p.addEventListener('pointercancel', fin);
   }
-  function dessinerBandes() { bandes.textContent = ''; for (const c of charges) { const d = BF.charges[c.type]; if (!d.retard) continue; const b = el('i', 'bf-bande', null, bandes); b.style.left = X(c.t + d.retard[0]) + '%'; b.style.width = X(d.retard[1] - d.retard[0]) + '%'; } }
+  function dessinerBandes() { bandes.textContent = ''; for (const c of charges) { const d = BF.charges[c.type]; if (!d.retard || auSignal(c)) continue; const b = el('i', 'bf-bande', null, bandes); b.style.left = X(c.t + d.retard[0]) + '%'; b.style.width = X(d.retard[1] - d.retard[0]) + '%'; } }
   function montrerLoupe(i, x) {
     const c = charges[i], d = BF.charges[c.type]; let h = `<b>${d.retard ? 'vers ' : ''}${s1(c.t)}</b><div>`;
     for (let k = -6; k <= 6; k++) { const t = Math.round((c.t + k / 10) * 10) / 10; if (t < 0) continue; h += `<i class="${k ? '' : 'bf-ici'}${Math.round(t * 10) % 5 ? '' : ' bf-fort'}" style="left:${50 + k * 7.6}%"></i>`; }
@@ -270,7 +281,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   levier.addEventListener('pointerup', lacher); levier.addEventListener('pointercancel', lacher);
 
   /* ─── un toucher à côté ferme le menu ─── */
-  racine.addEventListener('pointerdown', (e) => { if (eventail && !fan.contains(e.target) && !e.target.closest('.bf-groupe, .bf-menu')) { eventail = null; fan.classList.remove('bf-vu'); } }, true);
+  racine.addEventListener('pointerdown', (e) => { if (eventail && !fan.contains(e.target) && !e.target.closest('.bf-groupe, .bf-menu, .bf-signal')) { eventail = null; fan.classList.remove('bf-vu'); } }, true);
   racine.addEventListener('pointerdown', (e) => { if (choisi < 0 || !menu.classList.contains('bf-vu') || menu.contains(e.target) || e.target === zone || e.target.closest('.bf-cible, .bf-pastille')) return; choisi = -1; fermerMenu(); dessinerCalque(); dessinerTemps(); }, true);
   /* ─── la main de la première fois ─── */
   let main = null;

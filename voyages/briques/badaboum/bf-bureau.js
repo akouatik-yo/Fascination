@@ -35,6 +35,14 @@ const LOCALES = [
    « tombé » : bilan.tombe tant que la mission n'a pas son propre « tas ». */
 const F = (num, chapitre, structure, nom, client, phrase, o) => Object.assign({ id: structure, structure, num, chapitre, nom, client, phrase, style: 'bureaux', decor: 'ville', voisins: [], stock: {}, essai: true, vignette: { forme: structure }, prix: 0,
   etoiles: [{ t: o.contrat }, { t: o.e2, ok: o.ok2 }, { t: o.e3, ok: o.ok3 }] }, o);
+/* mission 16, « la cheffe est là-haut » : une seule heure, tout le reste part au choc ou sur ordre */
+function rue() {
+  const c = (accroche, type, plus) => Object.assign({ accroche, type, t: 0 }, plus || {});
+  return [c('1-A5', 'patronne', { id: 1 }), c('4-fleche', 'patronne', { id: 2, choc: true }),
+    c('1-C0', 'timide', { chef: 1 }), c('1-C1', 'timide', { chef: 1 }), c('1-B0', 'timide', { chef: 1, t: .4 }),
+    c('4-pied', 'costaude', { chef: 2, sens: 'gauche' }), c('5-C0', 'timide', { chef: 2 }), c('5-C1', 'timide', { chef: 2 }), c('5-B0', 'timide', { chef: 2, t: .4 }),
+    c('7-C0', 'retardataire', { choc: true }), c('7-D0', 'retardataire', { choc: true }), c('3-rez-g', 'retardataire', { choc: true }), c('3-rez-d', 'retardataire', { choc: true })];
+}
 const vois = (id, cote, d, nom, plus) => Object.assign({ id, cote, d, nom }, plus || {});
 const SUITE = [
   F(6, 2, 'chateau', 'Le champignon', 'Mlle Tournesol', '« Ils ont soif. Vous avez vingt minutes, ils commencent à se tourner vers la mairie. »', { decor: 'banlieue', prix: 870, contrat: 'L’eau dans le champ, serre et linge au sec', e2: 'Presque toute l’eau au champ', ok2: (b) => b.eauZone >= .9, e3: 'Le linge sans une goutte', ok3: (b) => coup(b, 'odette') < .03,
@@ -78,7 +86,9 @@ const SUITE = [
     gagne: (b) => !!b.groupes && b.groupes.roue.tombe && b.groupes.stade.tombe && coup(b, 'odette') <= .2, debout: (b) => !!b.groupes && !b.groupes.roue.tombe,
     bravo: '« Match nul. »', rates: ['« Elle s’est arrêtée devant l’entrée. Elle n’avait pas de billet. »', '« Odette demande un deuxième tour. »'] }),
   F(16, 4, 'rue', 'La rue des Soupirs', 'Client anonyme', '« Toute la rue. Une seule touche. Sauf la petite maison au milieu. Elle est très bien, la petite maison. »', { decor: 'ville', prix: 2310, contrat: 'Huit tombés, la petite maison debout', e2: 'Moins de 2 200 F', e3: 'Le linge propre et sec',
-    stock: { patronne: 2, timide: 6, retardataire: 5, costaude: 1, jumelle: 1, glaciale: 1 },
+    stock: { patronne: 2, timide: 6, retardataire: 5, costaude: 1, jumelle: 1, glaciale: 1 }, ok2: (b, c, p) => p <= 2200, ok3: (b) => coup(b, 'odette') < .03,
+    essai: false, duree: 34, voisins: [{ id: 'odette', x: 0, l: 6, h: 6, p: 7, d: 3, nom: 'Odette' }], demo: rue(), naif: T('1-C0 timide 0,1-C1 timide 0,1-B0 timide 0.4'),
+    gagne: (b) => !!b.groupes && [1, 2, 3, 4, 5, 6, 7, 8].every((k) => b.groupes['rue' + k] && b.groupes['rue' + k].tombe) && coup(b, 'odette') <= .2, debout: (b) => !b.groupes || [1, 2, 3, 4, 5, 6, 7, 8].filter((k) => b.groupes['rue' + k] && b.groupes['rue' + k].tombe).length < 5,
     bravo: 'Odette sort. Regarde. S’assoit. « Voilà. »', rates: ['« Sept sur huit. Le huitième a demandé ce qui se passait. »', '« La petite maison était très bien. »'] }),
 ];
 /* attente : la structure existe mais n'est pas encore annoncée « prête » par le moteur */
@@ -89,6 +99,14 @@ const venues = BF.missions || [], par = new Map(LOCALES.concat(SUITE).map((m) =>
 for (const m of venues) if (m && m.id) par.set(m.id, Object.assign({}, par.get(m.id), m));
 BF.missions = [...par.values()].sort((a, b) => a.num - b.num);
 
+/* la demande au moteur (temps en ms). Une charge reliée (chef = id d'une Patronne) n'écoute qu'elle, t = délai après son signal ;
+   « choc » : au premier choc ; une Patronne sans liens commande tout ce qui est prévu après elle à 50 m de cordon au plus. */
+BF.tirs = function (charges, S) {
+  const ou = (c) => BF.accroche(S, c.accroche), rang = new Map(charges.map((c, k) => [c.id, k]).filter((q) => q[0] != null)), relie = charges.map((c) => c.chef != null && rang.has(c.chef) ? rang.get(c.chef) : -1);
+  const avecLiens = new Set(relie.filter((k) => k >= 0));
+  const chef = charges.map((c, i) => { if (relie[i] >= 0) return relie[i]; if (c.type === 'patronne' || c.choc) return -1; let r = -1; charges.forEach((p, k) => { if (p.type === 'patronne' && !p.choc && !avecLiens.has(k) && p.t <= c.t && Math.hypot(ou(p).x - ou(c).x, ou(p).y - ou(c).y) <= 50 && (r < 0 || p.t > charges[r].t)) r = k; }); return r; });
+  return charges.map((c, i) => { const q = { accroche: c.accroche, type: c.type, t: chef[i] >= 0 || c.choc ? 'choc' : Math.round(c.t * 1000), sens: c.sens, vers: c.vers }; if (c.type === 'patronne') q.ordres = charges.map((d, k) => k).filter((k) => chef[k] === i).slice(0, 8).map((k) => ({ k, dt: Math.max(0, Math.round((relie[k] >= 0 ? charges[k].t : charges[k].t - c.t) * 1000)) })); return q; });
+};
 function coup(b, id) { const v = (b.voisins || []).find((q) => q.id === id); return v ? v.coup : 0; }
 BF.prix = (charges) => charges.reduce((s, c) => s + ((BF.charges[c.type] || {}).prix || 0), 0);
 BF.juger = function (m, b, charges) {

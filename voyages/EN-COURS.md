@@ -2,18 +2,18 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`.
 
-maj : 24/12/2026 08:26 (Paris)
+maj : 24/12/2026 10:03 (Paris)
 
 ## 1. Où on en est : nuit du 24/12
 Quatre modules sortis cette nuit : **Fracas** et **L'Orchestre impossible** (finis, livrés en HTML), **La Maison Patatras** (`briques/patatras/`, globale `MP`) et **Badaboum & Fils** (`briques/badaboum/`, globale `BF`). Choix du commanditaire : `decisions.md` et scratchpad `nuit2/*/CHOIX.md`. Conceptions : `MACHINES.md`, `MISSIONS.md`. Contrats et notes dans chaque dossier.
 - **La Maison Patatras** : FINIE, version corrigée livrée en HTML à 8 h 30 (13 machines à 200/200, réparer, saboter, atelier, « Tout regarder »). La grande chaîne s'ouvre après trois machines vues.
 - **Badaboum & Fils** : FINI, version corrigée livrée en HTML à 8 h 05 (16 missions ouvertes, chantier libre, constructeur, indices du pigeon dans `bf-indices.js`).
-- Plus aucun agent en cours. **Prochaine étape** : ses retours sur les quatre modules et la v8 ; APK v9 quand il le demande.
+- **APK v9 LIVRÉ le 24/12/2026 10:03** (versionCode 445, 251 Mo, même clé que la v8 : s'installe par-dessus). 38 modules, journal et robot (parcours 14 à 18 : L'Orchestre impossible, Fracas, Cherche et trouve, La Maison Patatras, Badaboum & Fils). Fabrication : scratchpad `apk9/faire.sh <versionCode> <sortie>` (copie aussi les fichiers d'images non commités) ; contrôles `ouvrir.cjs`, `coeur.cjs`. Les 38 pages ouvertes sans erreur dans l'application assemblée ; rien sur appareil réel.
+- Plus aucun agent en cours. **Prochaine étape** : ses retours et les rapports du robot sur la v9 (ils remplacent ceux attendus de la v8 ; même marche à suivre, ranger dans `journal/recus/tab-v9/`).
 - Les deux sont dans la boutique (maison de poupée de l'arrière-boutique ; camion au rayon des jouets), avec écrans d'attente et parcours du robot 17 et 18 (à rejouer après les dernières pages).
 - **Rien n'est vérifié sur appareil réel.** À surveiller d'abord : Patatras, « Debout ! » (293 000 triangles) et la grande chaîne ; Badaboum, la rue (415 000 triangles, 27 Mo de poses) et le temps de calcul du film. Sons jamais écoutés par nous.
 - **Images** : quota épuisé jusqu'au 26/12 à 23 h ; connexion ouverte jusqu'au 27/12 à minuit, puis `codex logout`. Reste à faire : planche `temoins-missions` (facultative, les témoins sont modelés).
 - Idées non faites : dix devinettes pour chacun des deux nouveaux tableaux (`briques/cherche/a-venir/`) ; vérifier que `verif-essais.mjs` utilise `polling: 500` (il restait bloqué à l'ouverture de la boutique).
-- **Avant l'APK v9 (seulement sur demande)** : compléter scratchpad `apk8/faire.sh` : reconstruire `fracas`, `lutherie`, `patatras`, `badaboum` dans la copie propre (leurs fichiers d'images fabriqués ne sont pas commités), commiter tous les `*-autonome.html` suivis une seule fois, ouvrir chaque page, vérifier `vendor/visage`, la permission caméra et le sélecteur de fichiers.
 
 ### Essais de la v8 sur tablette (attendus le 24/12)
 **APK v8 livré le 23/12 vers 23 h 20** (versionCode 391, commit 6a0d25b, 152 Mo, même clé que la v7 : s'installe par-dessus), 33 modules dont Les maladroits, paysage forcé, journal et robot v2. Les quatre vagues de corrections sont finies (constats et contenu : `PLAN-TELEPHONE.md` ; comptes rendus et planches : scratchpad `plan-tel/<1A…5>/`). RIEN n'est encore vérifié sur appareil réel.

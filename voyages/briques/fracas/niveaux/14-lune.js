@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'lune', numero: 14, nom: 'Le canard et la lune', decor: 'lune', vue: { tangage: .12, lacet: -.12 },
+  id: 'lune', numero: 14, nom: 'Le canard et la lune', decor: 'lune', vue: { tangage: .12, lacet: .27, zoom: .88, dy: .5 },
   phrase: 'Il veut y aller. On ne discute pas avec un canard.',
   munitions: { braise: 1, huile: 1, verre: 1, souffle: 2, boule: 1 },
   objets: [

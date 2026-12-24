@@ -10,6 +10,7 @@ Le commanditaire fait ses essais de la v9 de son côté et veut qu'on avance sur
 - Vague 2 FAITE : page, vivarium, bascule, « nourrir » (C) ; labyrinthe, carte, autorail (R, corrections demandées pour 14 h 45 : Corse, vue du train, flaques, noms). `blob-autonome.html` à livrer après R.
 - Tablette mesurée à 13 h 23 (scratchpad `blob/DEFAUTS.md`) : gelée seule 25 images/s, goulot hors de la peau. Gelée validée au toucher : NE PLUS changer sa consistance.
 - Vague 3 en cours (13 h 35 à 16 h 15, scratchpad `blob/BRIEF-3.md`, contrat section 6) : O fluidité puis monstre dans le bourg (Opus) ; J le jeu (Sonnet) ; puis K cinéma, affiche et sons (Sonnet).
+- **URGENT (24/12, 14 h)** : scintillement rapide des ombres et de sujets dans Patatras et Badaboum sur la vraie tablette, plus crénelage (60 images/s mesurées : pas un manque de puissance). Agent S (Opus), brief scratchpad `scintille/BRIEF.md`, rendu 15 h 30. Tant que ce n'est pas réglé : lui déconseiller d'ouvrir ces deux modules, et pas d'APK.
 - Ensuite : relecteur neuf, livraison HTML, boutique (`futur:blob`), parcours 19 du robot.
 
 ## 1. Où on en est (24/12, 10 h 10) : tout est livré, on attend ses essais

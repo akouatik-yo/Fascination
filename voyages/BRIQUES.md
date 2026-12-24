@@ -591,3 +591,26 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Créatures de profil, rendu en relief** (`ml-monde.js`, `ml-figurines.js`) : un même plan JSON pour la physique et l'image ; toute photo détourée devient un volume, tout dessin fermé devient du feutre rembourré et cousu.
 - **Apprentissage par générations** (`ml-lignee.js`) : reproductible au bit près entre travailleur et page, archive de diversité, arbre familial, relecture. **Où la réutiliser** : essaims (murmurations), insectes, tout ce qui doit apprendre à bouger.
 - **Cadreur** (`ML.cadreur`, dans `ml-arbre.js`) : garde les vedettes entières à l'écran, anticipe leur course, sinon coupe franchement de l'une à l'autre. **Où le réutiliser** : tous les spectacles automatiques.
+
+## Fracas (`briques/fracas/`, 24/12/2026)
+- **Encre** (`fc-rendu-encre.js`) : matériau de bande dessinée en volume (contour, trames, vraie lumière), pièces fixes fondues en deux appels de dessin. **Repris par** La Maison Patatras et Badaboum & Fils.
+- **Règles de matières** (`fc-regles.js`, `fc-moteur-*.js`, Rapier 3D) : eau, feu, glace, colle, électricité, sable, vapeur ; une seule table valable partout, photo et retour exacts.
+- **Décor peint habité** (`fc-rendu-decor.js`) : une image peinte devient un sol et un fond, avec sa lumière.
+- **Sélecteur de fichiers Android** (`MainActivity.onShowFileChooser`) : utile à tout module qui importe un fichier.
+
+## L'Orchestre impossible (`briques/lutherie/`, 24/12/2026)
+- **Synthèse par modèles physiques** (cordes, cloches, verres, cuivres, voix) en AudioWorklet, et **partition** (`lu-partition.js`) : un concert où le joueur prend la place d'un musicien.
+- **Visage** (`vendor/visage`) : mouvements du visage par la caméra, sur l'appareil, sans envoi. **Où le réutiliser** : les maladroits, Refuge, ombres chinoises.
+
+## Cherche et trouve, attente, autorisations (24/12/2026)
+- `cherche` : tableaux, devinettes, zoom borné, toucher tolérant. `attente` : coureur sur la piste d'un décor peint. `autorisations` : une carte d'explication par autorisation, à la première utilisation.
+
+## La Maison Patatras (`briques/patatras/`, 24/12/2026)
+- **Pièces fiables** (`mp-pieces*.js`) et `MP.eprouver` : seuils francs, butées, sas ; une machine est jouée 200 fois avec de petites perturbations. **Où la réutiliser** : train miniature, pendule aux vrais rouages, Fracas (nouveaux niveaux).
+- **Mondes enchaînés** (`MP.enchainer`) : une longue simulation coupée en petits mondes reliés par des passages exacts.
+- **Caméra d'action** (`mp-rendu.js`) : anticipe ce qui va être touché, ralentis. **Figures peintes animées** (`mp-betes.js`) : une planche de poses devient un personnage dans la scène.
+
+## Badaboum & Fils (`briques/badaboum/`, 24/12/2026)
+- **Film calculé d'avance** (`bf-travail.js`) : un travailleur simule pendant le compte à rebours, l'écran lit le film ; ralenti, retour en arrière et caméras gratuits. **Où le réutiliser** : tsunamis, volcans, feux d'artifice, toute simulation lourde.
+- **Effondrement** (`bf-moteur.js`) : graphe de liens qui plient, fatiguent et cassent.
+- **Poussière sculptée** (`bf-poussiere.js`) : petit fluide enregistré, volutes encrées, relisible dans les deux sens. **Où la réutiliser** : Les Îles (nuées), Nimbus en version dessinée.

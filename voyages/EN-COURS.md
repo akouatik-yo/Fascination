@@ -2,22 +2,17 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`.
 
-maj : 24/12/2026 02:29 (Paris)
+maj : 24/12/2026 06:57 (Paris)
 
-## 1. EN COURS : La Maison Patatras et Badaboum & Fils (nuit du 24/12, lancés à 2 h 35)
-Le commanditaire dort : AUCUNE question avant son réveil. Ses choix : scratchpad `nuit2/patatras/CHOIX.md`, `nuit2/badaboum/CHOIX.md` et `decisions.md`. Règles : `nuit2/COMMUN.md`. Contrats : `briques/patatras/CONTRAT.md` (globale `MP`), `briques/badaboum/CONTRAT.md` (globale `BF`). Images : scratchpad `codex/images/nuit2/` (40, `run.log` ; relancer `lancer.py` si arrêté), originaux dans `images/patatras`, `images/badaboum`.
-**Vague 1, la preuve (rendu 4 h 10 à 4 h 30), six agents** : P1 moteur et machine cuisine ; P2 machines sur papier (`MACHINES.md`) ; P3 rendu, oie, souris, caméra ; B1 moteur d'effondrement (film calculé d'avance dans un travailleur) ; B2 rendu et poussière ; B3 missions sur papier (`MISSIONS.md`).
-**Ensuite** : juger sur images et films, relire les deux conceptions, puis vague 2 : construire les machines et les missions, atelier et constructeur, maison-menu, bureau-menu, sons, décor de boutique et entrée (objets à créer), attente (`at-patatras`, `at-badaboum`), parcours du robot, livraison HTML. Sept agents au plus après 8 h.
-
-**Images** : quota de la semaine épuisé le 24/12 à 4 h 18, retour le 26/12 à 23 h (la connexion ferme le 27 à minuit) ; reste à faire la planche `temoins-missions` et les deux objets de boutique (en attendant : découpes des images `titre.webp`).
-**État à 4 h 20** : `badaboum` jouable (5 missions sur 16), rendu et sons faits ; `patatras` : moteur et 2 machines à 200/200, 9 autres en réglage, page et atelier en cours. Fracas et L'Orchestre impossible sont TERMINÉS, commités et livrés en HTML.
-
-## 1 bis. EN COURS (deux agents de finition, ne pas les relancer)
-- **F6** (`a8ec5958461d09e7a`), Fracas, rendu vers 5 h : essais au doigt, écran titre, plan de la maison, vignettes, sélecteur de fichier Android, parcours du robot `fracas` et `cherche`. **L9** (`a495ee88110fe4a51`), L'Orchestre impossible (`briques/lutherie/`), rendu vers 4 h : petit concert, parcours complet, fluidité, parcours du robot.
-- À leur retour : relire les planches, commiter, **livrer en HTML** `fracas-autonome.html` et `orchestre-impossible.html` (caméra : seulement dans l'APK).
-- Livré cette nuit : cherche et trouve (HTML), écrans d'attente dans tous les modules, autorisations expliquées une par une, extraits sonores. Le commanditaire : « tout est vraiment génial ».
-- **Avant l'APK v9 (seulement sur demande)** : compléter scratchpad `apk8/faire.sh` (reconstruire `fracas` et `lutherie` dans la copie propre : `fc-images.js` et `lu-images.js` ne sont pas commités), commiter tous les `*-autonome.html` une seule fois, ouvrir chaque page, vérifier `vendor/visage` et la permission caméra.
-- Connexion aux images ouverte jusqu'au dimanche 27/12 à minuit, puis `codex logout`.
+## 1. Où on en est : nuit du 24/12
+Quatre modules sortis cette nuit : **Fracas** et **L'Orchestre impossible** (finis, livrés en HTML), **La Maison Patatras** (`briques/patatras/`, globale `MP`) et **Badaboum & Fils** (`briques/badaboum/`, globale `BF`). Choix du commanditaire : `decisions.md` et scratchpad `nuit2/*/CHOIX.md`. Conceptions : `MACHINES.md`, `MISSIONS.md`. Contrats et notes dans chaque dossier.
+- **La Maison Patatras** : livrée en HTML à 6 h 45. 13 machines (dont 2 sans fin et la grande chaîne de onze salles) à 200/200, réparer, saboter, atelier (« Une idée ? », « Continue », trois leçons), « Tout regarder ». Relecture à neuf en cours (R1 `a38c5c1446706b4cb`, rendu à 8 h ; il corrige la page). La grande chaîne s'ouvre après trois machines vues.
+- **Badaboum & Fils** : moteur, rendu, sons et 16 missions finis ; B4 (`ad3d16b1926dde22c`) termine la page (rendu à 7 h 45). Ensuite : la parcourir, commiter, livrer en HTML.
+- Les deux sont dans la boutique (maison de poupée de l'arrière-boutique ; camion au rayon des jouets), avec écrans d'attente et parcours du robot 17 et 18 (à rejouer après les dernières pages).
+- **Rien n'est vérifié sur appareil réel.** À surveiller d'abord : Patatras, « Debout ! » (293 000 triangles) et la grande chaîne ; Badaboum, la rue (415 000 triangles, 27 Mo de poses) et le temps de calcul du film. Sons jamais écoutés par nous.
+- **Images** : quota épuisé jusqu'au 26/12 à 23 h ; connexion ouverte jusqu'au 27/12 à minuit, puis `codex logout`. Reste à faire : planche `temoins-missions` (facultative, les témoins sont modelés).
+- Idées non faites : dix devinettes pour chacun des deux nouveaux tableaux (`briques/cherche/a-venir/`) ; vérifier que `verif-essais.mjs` utilise `polling: 500` (il restait bloqué à l'ouverture de la boutique).
+- **Avant l'APK v9 (seulement sur demande)** : compléter scratchpad `apk8/faire.sh` : reconstruire `fracas`, `lutherie`, `patatras`, `badaboum` dans la copie propre (leurs fichiers d'images fabriqués ne sont pas commités), commiter tous les `*-autonome.html` suivis une seule fois, ouvrir chaque page, vérifier `vendor/visage`, la permission caméra et le sélecteur de fichiers.
 
 ### Essais de la v8 sur tablette (attendus le 24/12)
 **APK v8 livré le 23/12 vers 23 h 20** (versionCode 391, commit 6a0d25b, 152 Mo, même clé que la v7 : s'installe par-dessus), 33 modules dont Les maladroits, paysage forcé, journal et robot v2. Les quatre vagues de corrections sont finies (constats et contenu : `PLAN-TELEPHONE.md` ; comptes rendus et planches : scratchpad `plan-tel/<1A…5>/`). RIEN n'est encore vérifié sur appareil réel.

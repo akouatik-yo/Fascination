@@ -241,9 +241,9 @@ MP.lecons = [
     stock: {}, but: 'cloche', depart: 'fonte', indices: ['La ficelle : touche le poids, puis le bout de la trappe.', 'Le poids tombe, la ficelle tire, la trappe s’ouvre.'], question: 'Et si le poids était tout léger ?',
     solution: [{ ficelle: { de: 'fonte.anneau', vers: 'trappe.verrou', par: [[-3.2, 4.8, 0], [-0.4, 4.8, 0]] } }] },
   { id: 'patience', nom: 'Patience', phrase: 'Le seau attend une inondation.', montage: 'mur', montre: 'seau',
-    pieces: [{ id: 'eau', piece: 'robinet', x: -2.6, y: 4.6, dose: 6, debit: 30 }, { id: 'seau', piece: 'seau', x: -2.6, y: 2.6, seuil: 1, gouttes: 200, course: 1.1 }, { id: 'trappe', piece: 'trappe', x: -0.6, y: 3.7 }, { id: 'route', piece: 'gouttiere', x: -0.9, y: 2.8, longueur: 3.2, pente: 14 }, { id: 'fin', piece: 'cloche', x: 2.75, y: 1.7 }],
+    pieces: [{ id: 'eau', piece: 'robinet', x: -2.6, y: 4.6, dose: 6, debit: 30 }, { id: 'seau', piece: 'seau', x: -2.6, y: 2.6, seuil: 0.8, gouttes: 200, course: 1.1 }, { id: 'trappe', piece: 'trappe', x: -0.6, y: 3.7 }, { id: 'route', piece: 'gouttiere', x: -0.9, y: 2.8, longueur: 3.2, pente: 14 }, { id: 'fin', piece: 'cloche', x: 2.75, y: 1.7 }],
     ficelles: [{ id: 'f1', de: 'seau.anse', vers: 'trappe.verrou', par: [[-2.6, 5.4, 0], [-0.4, 5.4, 0]], mou: 0.03 }],
-    stock: {}, regle: 'seau', but: 'cloche', depart: 'eau', indices: ['Touche le seau : « plein à » dit quand il descend.', 'Le robinet s’arrête avant. Baisse encore « plein à ».'], question: 'Jusqu’où peux-tu le faire partir tôt ?',
+    stock: {}, regle: 'seau', but: 'cloche', depart: 'eau', indices: ['Touche le seau : « plein à » dit quand il descend.', 'Le robinet s’arrête avant. Touche le seau, puis « − » sous « plein à ».'], question: 'Jusqu’où peux-tu le faire partir tôt ?',
     solution: [{ regler: 'seau', seuil: 0.6 }] }
 ];
 
@@ -353,8 +353,8 @@ J.ecrans.atelier = function (racine, arg) {
   function retablir() { if (!refaits.length) return; const t = refaits.pop(); annules.push(t); reprendre(t); sel = selF = null; refaire(); brouillon(); majBac(); majPanneau(); majBarre(); fantome = null; fantomeDans = 0.4; }
 
   /* ── caméra ── */
-  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: 0, bas: 0 } : { gauche: petit ? 176 : 232, droite: petit ? 96 : 0, haut: petit ? 56 : 78, bas: petit ? (continue_ && continue_.props ? 86 : 8) : 96 }; };
-  function camera() { const g = marges(), lu = innerWidth - g.gauche - g.droite, hu = innerHeight - g.haut - g.bas; s.marge(g); s.camera({ x: cam.x, y: cam.y, z: 0, l: cam.l, h: cam.l * hu / lu, lacet: 0, tangage: plat ? 0.012 : 0.1, zoom: 1, coupe: true }); }
+  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: essai.haut || 0, bas: essai.bas || 0 } : { gauche: petit ? 180 : 232, droite: petit ? 96 : 0, haut: petit ? 56 : 78, bas: petit ? (continue_ && continue_.props ? 86 : 8) : 96 }; };
+  function camera() { const g = marges(), lu = innerWidth - g.gauche - g.droite, hu = innerHeight - g.haut - g.bas, l = essai ? cam.l * Math.max(1, innerHeight / hu) : cam.l; s.marge(g); /* sous une carte, on recule : rien ne sort */ s.camera({ x: cam.x, y: cam.y, z: 0, l, h: l * hu / lu, lacet: 0, tangage: plat ? 0.012 : 0.1, zoom: 1, coupe: true }); }
   const LMIN = () => petit() ? 7.2 : 6.2;
   /* ce que la machine occupe, poulies comprises ; `plus` : d'autres boîtes (les fantômes) */
   function etendue(plus) {
@@ -703,7 +703,7 @@ J.ecrans.atelier = function (racine, arg) {
     return false;
   };
   function verdict(ok) {
-    const e = essai; e.fini = true; e.reussi = ok; const b0 = couche.querySelector('.mp-bas-essai'); if (b0) b0.hidden = true; const c = el('div', 'mp-carte mp-fin mp-verdict' + (ok ? '' : ' mp-rate'), couche);
+    const e = essai; if (e.attend === undefined) { e.attend = Math.max(0.1, Math.min(2, 9 - (e.gagne || 0))); e.ok = ok; e.fini = true; return; } /* deux secondes pour voir le dénouement */ e.fini = true; e.reussi = ok; const b0 = couche.querySelector('.mp-bas-essai'); if (b0) b0.hidden = true; const c = el('div', 'mp-carte mp-fin mp-verdict' + (ok ? '' : ' mp-rate'), couche);
     const sab = mode === 'saboter';
     el('h2', null, c, sab ? (ok ? 'RATÉ !' : 'CATASTROPHE !') : ok ? 'ÇA MARCHE !' : e.panne ? 'PANNE !' : 'ET PUIS… RIEN.');
     const panne = e.panne ? '« ' + e.panne + ' » n’est pas arrivé.' : null;
@@ -784,6 +784,8 @@ J.ecrans.atelier = function (racine, arg) {
         if (e.film && !(salle != null && e.fini && e.reussi)) s.suivre(m, dt); else { s.ralenti = 1; camera(); } /* salle remise : on la revoit en entier, pas la bille qui file à côté */
         if (e.lance) U.sonMachine('image', m, dt, e.lent ? 0.3 : e.film ? s.ralenti || 1 : 1);
         s.dessiner(borne(e.acc / H, 0, 1), dt * (e.lent ? 0.3 : 1));
+        if (e.attend > 0) { e.attend -= dt; if (e.attend <= 0) verdict(e.ok); }
+        { const c = couche.querySelector('.mp-verdict'), bas_ = c && c.classList.contains('mp-carte-basse'), h = c ? c.offsetHeight + 8 : 0, u = Math.min(1, dt * 5); e.haut = (e.haut || 0) + ((bas_ ? 0 : h) - (e.haut || 0)) * u; e.bas = (e.bas || 0) + ((bas_ ? h : 0) - (e.bas || 0)) * u; if (e.film) s.marge({ haut: e.haut, bas: e.bas }); }
         if (e.lance && !e.fini) {
           if (ok) e.gagne = e.gagne || 0.001;
           if (!e.gagne && e.t > (e.film ? 120 : 30)) verdict(false); /* une bille peut rouler sans fin : on tranche */

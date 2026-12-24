@@ -223,7 +223,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: var(--encre)
   .mp-bas { left: 16px; bottom: 10px; gap: 8px; } .mp-cartel { left: 16px; top: 8px; } .mp-cartel b { font-size: 19px; } .mp-cartel span { font-size: 11px; } .mp-haut { top: 8px; }
   .mp-panne { bottom: 8px; gap: 3px; left: 67%; width: max-content; max-width: 66vw; } .mp-panne .mp-grande { font-size: 16px; padding: 2px 10px; min-height: 46px; } .mp-panne .mp-rangee { gap: 6px; } .mp-panne .mp-plaque::before, .mp-panne .mp-plaque::after { display: none; } .mp-panne h2 { font-size: 36px; } .mp-panne p { font-size: 14px; } .mp-astuce { display: none; }
   .mp-carte { padding: 8px 14px 12px; } .mp-carte h2 { font-size: 30px; } .mp-carte p { font-size: 15px; margin-bottom: 6px; } .mp-fin { top: 6px; } .mp-fin .mp-fermer { top: -4px; }
-  .mp-bac { width: 176px; border-right-width: 4px; }
+  .mp-bac { width: 180px; border-right-width: 4px; }
   .mp-familles { padding: 3px 0 0; gap: 0; } .mp-famille { min-height: 44px; border-width: 2px; padding: 1px; } .mp-famille img, .mp-famille svg { height: 28px; }
   .mp-items { gap: 6px; padding: 3px 6px 16px; } .mp-famille-nom { font-size: 15px; } .mp-item { min-height: 66px; font-size: 11px; } .mp-item img, .mp-item svg { width: 44px; height: 44px; }
   .mp-barre-atelier { left: 186px; right: 8px; top: 6px; gap: 6px; } .mp-barre-atelier .mp-plaque { font-size: 13px; padding: 2px 9px; } .mp-barre-atelier .mp-plaque svg { display: none; } .mp-barre-atelier .mp-plaque::before, .mp-barre-atelier .mp-plaque::after { display: none; }

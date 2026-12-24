@@ -120,7 +120,7 @@ J.ecrans.spectacle = function (racine, arg) {
   const E = grande ? new Array(grande.salles.reduce((n, q) => n + ((q.machine.etapes || []).length), 0)).fill(0) : def.etapes || [];
   const haut = el('div', 'mp-haut', racine), perles = el('div', 'mp-perles', haut), bas = el('div', 'mp-bas', racine), couche = el('div', 'mp-couche', racine);
   const anneau = el('div', 'mp-appel', racine), main = el('div', 'mp-main', racine); anneau.hidden = main.hidden = true; main.innerHTML = icone('main');
-  E.forEach(() => el('i', null, perles)); if (!E.length) perles.hidden = true; if (grande) perles.classList.add('mp-serrees');
+  E.forEach(() => el('i', null, perles)); if (!E.length || def.sansFin) perles.hidden = true; /* une boucle n'a pas de bout : pas de barre */ if (grande) perles.classList.add('mp-serrees');
   const cartel = el('div', 'mp-cartel', racine), cNom = el('b', null, cartel, J.nomDe(def) || 'Ma machine'), cTache = def.tache ? el('span', null, cartel, J.tacheDe(def)) : null;
   /* la grande chaîne : les onze salles, on reprend à celle qu'on touche */
   const salles = el('div', 'mp-salles', racine); salles.hidden = true;
@@ -239,7 +239,9 @@ J.ecrans.spectacle = function (racine, arg) {
         const c = couche.firstChild, h = c && !tournee ? c.offsetHeight : 0, vb = h && panneVue != null ? h + 8 : 0, vh = h && fini ? h + 8 : 0, u = Math.min(1, dt * 5);
         if (Math.abs(vb - margeB) > 0.5 || Math.abs(vh - margeH) > 0.5) { margeB += (vb - margeB) * u; margeH += (vh - margeH) * u; s.marge({ haut: margeH, bas: margeB }); }
       }
-      if (!libre) s.suivre(m, pause ? 0.0001 : dt); else { s.ralenti = 1; s.camera({ x: libre.x, y: libre.y, z: libre.z, l: libre.l, h: libre.l * innerHeight / innerWidth, tangage: libre.t, coupe: true }); }
+      const porte = !libre && m.objets.some((o) => o.type === 'mp-battant' && o.mp.ferme);
+      if (porte) { const hu = innerHeight - margeH - margeB, l = Math.max(13.2, 7.4 * innerWidth / hu), c = s.film.c, u = Math.min(1, dt * 3); s.ralenti = 1; c.x += (0 - c.x) * u; c.y += (2.85 - c.y) * u; c.l += (l - c.l) * u; s.camera({ x: c.x, y: c.y, z: 0, l: c.l, h: c.l * hu / innerWidth, tangage: 0.012, coupe: true }); }
+      else if (!libre) s.suivre(m, pause ? 0.0001 : dt); else { s.ralenti = 1; s.camera({ x: libre.x, y: libre.y, z: libre.z, l: libre.l, h: libre.l * innerHeight / innerWidth, tangage: libre.t, coupe: true }); }
       if (s.sas) s.sas(g ? g.sas : null); s.dessiner(borne(reste / H, 0, 1), pause ? 0.0001 : dt * (lent ? 0.3 : 1)); if (m.lance && !pause) sonMachine('image', m, dt, lent ? 0.3 : s.ralenti || 1);
       if (E.length) { const p = perles.children, k_ = etape(); for (let i = 0; i < p.length; i++) p[i].className = i < k_ ? 'mp-fait' : i === k_ && m.lance ? 'mp-ici' : ''; }
       if (!m.lance || pause || fini) return;

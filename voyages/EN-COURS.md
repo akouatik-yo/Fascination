@@ -2,12 +2,13 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`.
 
-maj : 24/12/2026 06:57 (Paris)
+maj : 24/12/2026 08:26 (Paris)
 
 ## 1. Où on en est : nuit du 24/12
 Quatre modules sortis cette nuit : **Fracas** et **L'Orchestre impossible** (finis, livrés en HTML), **La Maison Patatras** (`briques/patatras/`, globale `MP`) et **Badaboum & Fils** (`briques/badaboum/`, globale `BF`). Choix du commanditaire : `decisions.md` et scratchpad `nuit2/*/CHOIX.md`. Conceptions : `MACHINES.md`, `MISSIONS.md`. Contrats et notes dans chaque dossier.
-- **La Maison Patatras** : livrée en HTML à 6 h 45. 13 machines (dont 2 sans fin et la grande chaîne de onze salles) à 200/200, réparer, saboter, atelier (« Une idée ? », « Continue », trois leçons), « Tout regarder ». Relecture à neuf en cours (R1 `a38c5c1446706b4cb`, rendu à 8 h ; il corrige la page). La grande chaîne s'ouvre après trois machines vues.
-- **Badaboum & Fils** : moteur, rendu, sons et 16 missions finis ; B4 (`ad3d16b1926dde22c`) termine la page (rendu à 7 h 45). Ensuite : la parcourir, commiter, livrer en HTML.
+- **La Maison Patatras** : FINIE, version corrigée livrée en HTML à 8 h 30 (13 machines à 200/200, réparer, saboter, atelier, « Tout regarder »). La grande chaîne s'ouvre après trois machines vues.
+- **Badaboum & Fils** : FINI, version corrigée livrée en HTML à 8 h 05 (16 missions ouvertes, chantier libre, constructeur, indices du pigeon dans `bf-indices.js`).
+- Plus aucun agent en cours. **Prochaine étape** : ses retours sur les quatre modules et la v8 ; APK v9 quand il le demande.
 - Les deux sont dans la boutique (maison de poupée de l'arrière-boutique ; camion au rayon des jouets), avec écrans d'attente et parcours du robot 17 et 18 (à rejouer après les dernières pages).
 - **Rien n'est vérifié sur appareil réel.** À surveiller d'abord : Patatras, « Debout ! » (293 000 triangles) et la grande chaîne ; Badaboum, la rue (415 000 triangles, 27 Mo de poses) et le temps de calcul du film. Sons jamais écoutés par nous.
 - **Images** : quota épuisé jusqu'au 26/12 à 23 h ; connexion ouverte jusqu'au 27/12 à minuit, puis `codex logout`. Reste à faire : planche `temoins-missions` (facultative, les témoins sont modelés).

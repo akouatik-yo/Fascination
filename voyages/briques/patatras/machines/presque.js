@@ -52,7 +52,7 @@
     var H = r.hauteur, L = 2 * (H + .7) + 2 * PROF, n = Math.max(2, Math.round(L / PAS)), K = [], i;
     K.push(ob('courroie', 'mp-pq-courroie', [-.12, H / 2, -.1], decor({ taille: [.07, H + .6, .05], couleur: '#5a3a26' }, { pqelev: { H: H, v: r.vitesse, s: 0, n: n, pris: [] } })));
     K.push(compose('montants', 'mp-pq-pied', [0, H / 2, -.3], [.62, H + .7, .08], [[-.28, 0, 0, .07, H + .7, .07], [.28, 0, 0, .07, H + .7, .07], [0, H / 2 + .35, 0, .62, .08, .08], [0, -H / 2 - .3, 0, .62, .08, .08]], { fixe: true, fantome: true, couleur: '#2f7a52', mp: { decor: 1 } }));
-    for (i = 0; i < n; i++) K.push(compose('godet' + (i + 1), 'mp-pq-godet', chemin(i * L / n + .35, H), [.4, .3, .4], [[0, -.04, 0, .42, .07, .36], [-.21, .08, 0, .06, .26, .36], [.21, .02, 0, .06, .14, .36], [0, -.06, .19, .46, .13, .03]], decor({ couleur: '#b8863b' })));
+    for (i = 0; i < n; i++) K.push(compose('godet' + (i + 1), 'mp-pq-godet', chemin(i * L / n, H), [.4, .3, .4], [[0, -.04, 0, .42, .07, .36], [-.21, .08, 0, .06, .26, .36], [.21, .02, 0, .06, .14, .36], [0, -.06, .19, .46, .13, .03]], decor({ couleur: '#b8863b' })));
     K.push(ob('haut', 'mp-pq-poulie', [-.12, H + .35, -.12], { fixe: true, fantome: true, mp: { decor: 1 } }), ob('bas', 'mp-pq-poulie', [-.12, -.1, -.12], { fixe: true, fantome: true, mp: { decor: 1 } }));
     return { objets: K, attaches: {} }; });
   MP.mecanisme('pqelev', function (m, o, dt, s) {

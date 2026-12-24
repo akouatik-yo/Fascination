@@ -31,7 +31,7 @@ const PIECES = [
 const FENETRES = [null, [97, 322, 70, 112], [426, 508, 82, 88], [1064, 526, 46, 108], [1590, 546, 46, 62], [1286, 552, 78, 108]];
 
 J.ecrans.maison = function (racine, arg) {
-  arg = arg || {}; let ouverte = null;
+  arg = arg || {}; let ouverte = null; let voyage = arg.voyage || null;
   const cadre = el('div', 'mp-coupe', racine), img = el('img', null, cadre); img.src = MP.imagesJeu.maison; img.alt = 'La maison en coupe'; img.draggable = false;
   const zones = el('div', 'mp-zones', cadre);
   /* l'oie : jamais deux fois à la même fenêtre (ajoutée après les zones : elle reste éclairée) */
@@ -42,7 +42,7 @@ J.ecrans.maison = function (racine, arg) {
   for (const p of PIECES) {
     const L = machines(p), z = el('button', 'mp-zone' + (p.atelier ? ' mp-atelier-z' : L.length ? ' mp-allumee' : p.dehors ? '' : ' mp-eteinte'), zones); z.type = 'button'; pose(z, p.r); if (p.clip) z.style.clipPath = 'polygon(' + p.clip + ')'; z.setAttribute('aria-label', p.nom);
     if (p.atelier) el('span', 'mp-ecriteau mp-ecriteau-a', z, 'L’ATELIER');
-    else if (L.length) { el('span', 'mp-ecriteau' + (p.haut ? ' mp-ecriteau-h' : ''), z, L[0].nom + (L.length > 1 ? '  +' + (L.length - 1) : '')); if (L.some((d) => faites[d.id])) el('i', 'mp-ruban', z, '★'); }
+    else if (L.length) { el('span', 'mp-ecriteau' + (p.haut ? ' mp-ecriteau-h' : ''), z, J.nomDe(L[0]) + (L.length > 1 ? '  +' + (L.length - 1) : '')); if (L.some((d) => faites[d.id])) el('i', 'mp-ruban', z, '★'); }
     z.addEventListener('click', (ev) => { ev.stopPropagation(); U.son('prise'); if (p.atelier && !L.length) J.aller('accueilAtelier'); else ouvrir(p); });
   }
   if (k === 0) { const o = el('img', 'mp-oie0', cadre); o.src = MP.imagesJeu.oie0; o.alt = ''; pose(o, [110, 150, 150, 125]); }
@@ -51,6 +51,7 @@ J.ecrans.maison = function (racine, arg) {
   const fiche = el('div', 'mp-fiche', racine); fiche.hidden = true;
   const barre = el('div', 'mp-barre-maison', racine);
   bouton(barre, { icone: 'marteau', texte: 'L’Atelier', classe: 'mp-plaque mp-grande mp-vert', clic: () => J.aller('accueilAtelier') });
+  bouton(barre, { icone: 'lecture', texte: 'Tout regarder', classe: 'mp-plaque mp-grande mp-tout', clic: () => J.aller('maison', { voyage: { L: visite(), i: 0 } }) });
   bouton(barre, { icone: 'carnet', texte: 'Mes machines', classe: 'mp-plaque mp-grande', clic: () => J.aller('mesMachines') });
   U.boutonSon(barre);
 
@@ -62,7 +63,7 @@ J.ecrans.maison = function (racine, arg) {
   }
   function zoomer() {
     if (!ouverte) { cadre.style.transform = 'none'; return; }
-    const W = innerWidth, H = innerHeight, r = ouverte.r, sc = base.l / IW, libre = W * 0.6, k = borne(Math.min(libre * 0.94 / (r[2] * sc), H * 0.86 / (r[3] * sc)), 1.3, 3.4);
+    const W = innerWidth, H = innerHeight, r = ouverte.r, sc = base.l / IW, libre = W * (voyage ? 1 : 0.6), k = borne(Math.min(libre * 0.94 / (r[2] * sc), H * (voyage ? 0.78 : 0.86) / (r[3] * sc)), 1.3, 3.4);
     let tx = libre / 2 - (base.x + (r[0] + r[2] / 2) * sc * k), ty = H / 2 - (base.y + (r[1] + r[3] / 2) * sc * k);
     tx = borne(tx, libre - base.x - base.l * k, -base.x); /* au bord droit, la fiche couvre ce que l'image ne remplit pas */ ty = borne(ty, H - base.y - base.h * k, -base.y);
     cadre.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + k + ')';
@@ -75,8 +76,8 @@ J.ecrans.maison = function (racine, arg) {
     const construire = () => bouton(fiche, { icone: 'marteau', texte: 'Construire la mienne', classe: 'mp-plaque mp-vert', clic: () => J.aller('accueilAtelier') });
     if (!L.length) { el('p', 'mp-tache', fiche, p.vide); el('p', 'mp-mot', fiche, '« Pas fini. Ne touchez à rien. » ☕'); construire(); return; }
     let def = L[0];
-    if (L.length > 1) { const o = el('div', 'mp-onglets', fiche); L.forEach((d, i) => bouton(o, { texte: d.nom, classe: 'mp-onglet' + (i ? '' : ' mp-actif'), clic: (e, b) => { def = d; o.querySelectorAll('.mp-b').forEach((x) => x.classList.remove('mp-actif')); b.classList.add('mp-actif'); titre.textContent = d.nom; tache.textContent = d.tache; mot.textContent = '« ' + d.mot + ' »'; } })); }
-    const titre = el('h2', null, fiche, def.nom), tache = el('p', 'mp-tache', fiche, def.tache), mot = el('p', 'mp-mot', fiche, '« ' + def.mot + ' »');
+    if (L.length > 1) { const o = el('div', 'mp-onglets', fiche); L.forEach((d, i) => bouton(o, { texte: J.nomDe(d), classe: 'mp-onglet' + (i ? '' : ' mp-actif'), clic: (e, b) => { def = d; o.querySelectorAll('.mp-b').forEach((x) => x.classList.remove('mp-actif')); b.classList.add('mp-actif'); titre.textContent = J.nomDe(d); tache.textContent = J.tacheDe(d); mot.textContent = '« ' + d.mot + ' »'; } })); }
+    const titre = el('h2', null, fiche, J.nomDe(def)), tache = el('p', 'mp-tache', fiche, J.tacheDe(def)), mot = el('p', 'mp-mot', fiche, '« ' + def.mot + ' »');
     bouton(fiche, { icone: 'lecture', texte: 'Regarder', classe: 'mp-plaque mp-grande mp-vert mp-regarder', clic: () => J.aller('spectacle', { def }) });
     const r = el('div', 'mp-trois', fiche);
     if (def.reparer) bouton(r, { icone: 'marteau', texte: 'Réparer', classe: 'mp-plaque', clic: () => J.aller('atelier', { mode: 'reparer', def }) });
@@ -84,6 +85,35 @@ J.ecrans.maison = function (racine, arg) {
     bouton(r, { icone: 'doubler', texte: 'Copier', nom: 'Copier dans l’atelier', classe: 'mp-plaque', clic: () => J.aller('atelier', { mode: 'copie', def }) });
     if (p.atelier) construire();
   }
+  /* ── la machine 13 : par la porte d'entrée, quand on en a vu six ; la cave s'allume alors ── */
+  const vues = Object.keys(U.lire('vues', {})).filter((id) => MP.machines.some((q) => q.id === id)).length, grande = (MP.grandes || [])[0];
+  if (grande) {
+    const ouverteP = vues >= 6, porte = el('button', 'mp-zone mp-porte' + (ouverteP ? ' mp-porte-ouverte' : ''), zones); porte.type = 'button'; pose(porte, [86, 540, 72, 140]); porte.setAttribute('aria-label', 'La porte d’entrée');
+    el('span', 'mp-sonnette', porte, ouverteP ? 'SONNE !' : vues + ' / 6');
+    if (ouverteP) { zones.querySelectorAll('.mp-eteinte').forEach((z) => z.classList.remove('mp-eteinte')); }
+    porte.addEventListener('click', (ev) => { ev.stopPropagation(); U.son('prise'); if (!ouverteP) { annoncer('La porte d’entrée', 'Elle s’ouvrira quand tu auras vu six machines (' + vues + ' sur 6).', 3.2); return; } ouvrirGrande(); });
+  }
+  const affiche = el('div', 'mp-affiche', racine); affiche.hidden = true; let tAffiche = 0;
+  function annoncer(titre, texte, d) { affiche.innerHTML = ''; el('b', null, affiche, titre); if (texte) el('span', null, affiche, texte); affiche.hidden = false; affiche.style.animation = 'none'; void affiche.offsetWidth; affiche.style.animation = ''; tAffiche = d || 3; }
+  function ouvrirGrande() {
+    const p = PIECES.find((q) => q.id === 'entree'); ouverte = p; racine.classList.add('mp-dedans'); zoomer(); fiche.innerHTML = ''; fiche.hidden = false; fiche.style.animation = 'none'; void fiche.offsetWidth; fiche.style.animation = '';
+    bouton(fiche, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond mp-fermer', clic: fermer }); el('small', null, fiche, 'Toute la maison'); el('h2', null, fiche, grande.nom); el('p', 'mp-tache', fiche, grande.tache || ''); if (grande.mot) el('p', 'mp-mot', fiche, '« ' + grande.mot + ' »');
+    bouton(fiche, { icone: 'lecture', texte: 'Sonner', classe: 'mp-plaque mp-grande mp-vert mp-regarder', clic: () => J.aller('spectacle', { grande, def: grande, retour: () => J.aller('maison') }) });
+  }
+
+  /* ── « Tout regarder » : la vue va d'une pièce à l'autre, chaque machine se joue, puis on revient ── */
+  function visite() { const ordre = ['entree', 'cuisine', 'salon', 'bibliotheque', 'bain', 'chambre', 'grenier', 'observatoire', 'jardin', 'atelier', 'cave', 'chaufferie']; return ordre.flatMap((id) => MP.machines.filter((q) => q.piece === id)).map((q) => q.id); }
+  let tVoyage = [];
+  function voyager() {
+    const v = voyage, def = MP.machines.find((q) => q.id === v.L[v.i]), p = def && PIECES.find((q) => q.id === def.piece), avant = v.i > 0 && MP.machines.find((q) => q.id === v.L[v.i - 1]), pa = avant && PIECES.find((q) => q.id === avant.piece);
+    if (!def || !p) { voyage = null; annoncer('Fin de la visite', 'La maison est encore debout. Presque.', 4); return; }
+    racine.classList.add('mp-voyage'); if (pa) { ouverte = pa; cadre.style.transition = 'none'; zoomer(); void cadre.offsetWidth; cadre.style.transition = ''; }
+    tVoyage.push(setTimeout(() => { ouverte = p; cadre.style.transitionDuration = '1.5s'; zoomer(); annoncer(J.nomDe(def), J.tacheDe(def), 9); }, pa ? 350 : 500));
+    tVoyage.push(setTimeout(() => J.aller('spectacle', { def, tournee: v }), pa ? 2900 : 3200));
+  }
+  function arreterVoyage() { if (!voyage) return; tVoyage.forEach(clearTimeout); tVoyage = []; voyage = null; racine.classList.remove('mp-voyage'); cadre.style.transitionDuration = ''; affiche.hidden = true; ouverte = null; zoomer(); }
+  racine.addEventListener('pointerdown', (e) => { if (voyage) { e.stopPropagation(); e.preventDefault(); arreterVoyage(); } }, true);
+
   /* la maison vit : la vapeur des cheminées, et la souris qui file d'un bout à l'autre d'un étage */
   for (const [x, y, t] of [[150, 44, 0], [805, 22, 2.1]]) for (let i = 0; i < 3; i++) { const v = el('i', 'mp-vapeur', cadre); pose(v, [x - 16, y - 16, 32, 32]); v.style.animationDelay = (t + i * 1.3) + 's'; }
   let tSouris = 2.5;
@@ -94,8 +124,9 @@ J.ecrans.maison = function (racine, arg) {
   }
   racine.addEventListener('click', fermer); fiche.addEventListener('click', (e) => e.stopPropagation()); barre.addEventListener('click', (e) => e.stopPropagation());
   cadre.style.transition = 'none'; placer(); void cadre.offsetWidth; cadre.style.transition = '';
+  if (voyage) voyager();
   if (arg.piece) { const p = PIECES.find((q) => q.id === arg.piece); if (p) setTimeout(() => ouvrir(p), 30); }
-  return { taille: placer, image(dt) { tSouris -= dt; if (tSouris <= 0) { tSouris = 6 + Math.random() * 6; souris(); } } };
+  return { taille: placer, quitter() { tVoyage.forEach(clearTimeout); }, image(dt) { if (tAffiche > 0) { tAffiche -= dt; if (tAffiche <= 0) affiche.hidden = true; } tSouris -= dt; if (tSouris <= 0) { tSouris = 6 + Math.random() * 6; souris(); } } };
 };
 MP.PIECES_MAISON = PIECES;
 })();

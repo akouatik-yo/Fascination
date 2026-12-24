@@ -101,8 +101,8 @@
     var t = m.e.mp.lance, mont = y - C0;
     /* l'écran : à deux positions, il bascule quand la toile touche une tringle (ou quand la longue ficelle se tend) */
     var tire = m.liens.some(function (x) { return x.id === 'tire-ecran' && !x.coupe; }), enHaut = haut && y >= haut.mp.p0[1] - y0 - 1.05 - .004 || tire && y >= C1 - .04;
-    if (t && s.etat === 0 && enHaut && !s.vol) { s.tt += dt; if (s.tt > .5 && E && Math.abs(ec.mp.p0[0] - lampe.mp.p0[0]) < .5) { s.etat = 1; s.tt = 0; s.ferme = 1; dire(m, 'ecran.ecran', ec.x, ec.y, ec.z); m._ev('sonne', ec.x, ec.y, ec.z, .5, { id: ec.id, piece: 'ecran' }); } }
-    if (t && s.etat === 2 && s.tourne < 0 && s.tours > (s.vus || 0)) { s.tt += dt; if (s.tt > .7) { s.etat = 0; s.tt = 0; s.ferme = 0; s.vus = s.tours; dire(m, 'ecran.axe', ec.x, ec.y, ec.z); m._ev('sonne', ec.x, ec.y, ec.z, .5, { id: ec.id, piece: 'ecran' }); } }
+    if (t && s.etat === 0 && enHaut && !s.vol) { s.tt += dt; if (s.tt > .5 && E && Math.abs(ec.mp.p0[0] - lampe.mp.p0[0]) < .5) { s.etat = 1; s.tt = 0; s.ferme = 1; dire(m, 'ecran.ecran', ec.x, ec.y, ec.z); m._ev('choc', ec.x, ec.y, ec.z, .3, { id: ec.id, matiere: 'metal' }); } }
+    if (t && s.etat === 2 && s.tourne < 0 && s.tours > (s.vus || 0)) { s.tt += dt; if (s.tt > .7) { s.etat = 0; s.tt = 0; s.ferme = 0; s.vus = s.tours; dire(m, 'ecran.axe', ec.x, ec.y, ec.z); m._ev('choc', ec.x, ec.y, ec.z, .3, { id: ec.id, matiere: 'metal' }); } }
     if (E) E.a += borne(s.ferme - E.a, -dt * 5, dt * 5);
     /* le volet : les vingt derniers centimètres */
     if (volet) { var w = borne((y - (C1 - .22)) / .2, 0, 1); if (w > .5 && !s.ouvert) { s.ouvert = 1; dire(m, 'volet.volet', volet.x, volet.y, volet.z); } if (w < .1) s.ouvert = 0; volet.mp.volet.u += (w - volet.mp.volet.u) * Math.min(1, dt * 5); }
@@ -115,7 +115,7 @@
     if (lest) pose(m, lest, p[0], y + y0 - 1.56, p[2]);
     /* le manège : un sixième de tour quand le chapeau est reparti assez haut ; entre deux, la croix le verrouille */
     if (t && s.etat === 1 && s.tourne < 0 && s.tours === (s.vus || 0) && mont < .75 && croix && ax && Math.abs(croix.mp.p0[0] - ax.mp.p0[0] + .95) < .25 && !s.pique) { s.tourne = 0; s.note = 0; }
-    if (s.tourne >= 0 && ax) { s.tourne += dt / (croix && croix.mp.roue.sec ? 1.6 : 3); var u = borne(s.tourne, 0, 1), k = u * u * (3 - 2 * u); ax.mp.axe.a = 60 * ((s.tours % 6) + k); if (u * 6 >= s.note) { s.note++; var b = P('boite.cylindre'); if (b) m._ev('sonne', b.x, b.y, b.z, .35, { id: b.id, piece: 'boite' }); }
+    if (s.tourne >= 0 && ax) { s.tourne += dt / (croix && croix.mp.roue.sec ? 1.6 : 3); var u = borne(s.tourne, 0, 1), k = u * u * (3 - 2 * u); ax.mp.axe.a = 60 * ((s.tours % 6) + k); if (u * 6 >= s.note) { s.note++; var b = P('boite.cylindre'); if (b) m._ev('note', b.x, b.y, b.z, .35, { id: b.id, piece: 'boite', hz: [392, 440, 494, 587, 659, 784][(s.note - 1 + s.tours * 2) % 6] }); }
       if (u >= 1) { s.tourne = -1; s.tours++; ax.mp.axe.a = 60 * (s.tours % 6); o.mp.promenades = s.tours; dire(m, 'manege.axe', ax.x, ax.y, ax.z); } }
     if (s.etat === 1 && y <= plancher + .02) s.etat = 2;
     if (s.pique && ax) { s.haut += dt; if (s.haut > 1.5) ax.mp.axe.monte = Math.min(1.4, ax.mp.axe.monte + dt * .25); }

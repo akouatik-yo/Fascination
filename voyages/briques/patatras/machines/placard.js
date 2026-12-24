@@ -46,7 +46,7 @@
   MP.mecanisme('battant', function (m, o, dt, c) { if (c.t < 0) return; c.t += dt; var D = 1.5, u = borne(c.t / D, 0, 1), a; o.mp.occupe = c.t < D + .1 ? 1 : 0;
     if (c.force <= 2) a = 180 * (1 - u * u); // la porte accélère jusqu'au clac
     else a = c.t < 1 ? 180 - 215 * borne(c.t / 1, 0, 1) : -35 + 215 * borne((c.t - 1) / 1.2, 0, 1);
-    if (u >= 1 && c.force <= 2 && !o.mp.ferme) { o.mp.ferme = o.ferme = 1; m._ev('choc', 0, 3, .7, 1, { id: o.id, autre: 'butee', matiere: 'bois', matiere2: 'bois' }); m._ev('sonne', 0, 3, .7, 1, { id: o.id, piece: o.mp.piece }); }
+    if (u >= 1 && c.force <= 2 && !o.mp.ferme) { o.mp.ferme = o.ferme = 1; m._ev('choc', 0, 3, .7, 1, { id: o.id, autre: 'butee', matiere: 'bois', matiere2: 'bois' }); }
     var r = a * Math.PI / 180, ux = Math.cos(r), uz = -Math.sin(r), hx = c.cote * W, // gond en x = ±W ; uz : vers la salle
       x = hx - c.cote * ux * W / 2, z = HZ + Math.sin(r) * W / 2, ang = c.cote > 0 ? r : -r, b = m.corps.get(o.num);
     b.setNextKinematicTranslation({ x: x, y: 2.85, z: z }); b.setNextKinematicRotation({ x: 0, y: Math.sin(ang / 2), z: 0, w: Math.cos(ang / 2) }); });
@@ -120,8 +120,8 @@
       { objet: 'cuvette.plateau', evenement: 'declenche', avant: 4, suit: 'blanche.bille', nom: 'La tringle' },
       { objet: 'hache.bras', evenement: 'declenche', avant: 3, nom: 'La hache' },
       { objet: 'noeud', evenement: 'coupe', avant: 4, suit: 'hache.bras', ralenti: .4, plan: 'moyen', fautif: 'hache.bras', nom: 'Elle tranche' },
-      { objet: 'poids.poids', evenement: 'bouge', d: 1.5, avant: 5, suit: 'poids.poids', nom: 'Le nœud glisse' },
-      { objet: 'gant.pedale', evenement: 'declenche', avant: 4, suit: 'poids.poids', nom: 'Le poids arrive' },
+      { objet: 'poids.poids', evenement: 'bouge', d: 1.5, avant: 5, suit: 'poids.poids', plan: 'moyen', nom: 'Le nœud glisse' },
+      { objet: 'gant.pedale', evenement: 'declenche', avant: 4, suit: 'gant.pedale', plan: 'moyen', nom: 'Le poids arrive' },
       { objet: 'butoir.butoir', evenement: 'declenche', avant: 3, nom: 'Le gant' },
       { objet: 'porte.d', evenement: 'etat', champ: 'ferme', min: 1, avant: 4, suit: 'butoir.butoir', plan: 'large', ralenti: .35, nom: 'Clac' }
     ],

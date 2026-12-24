@@ -1,0 +1,26 @@
+/* Badaboum & Fils · essais des structures 6 à 16 (Node). node essais-structures.mjs [mission] [--long] [--hasard]
+   Pour chacune : intacte 20 s ; premier essai évident (doit rater) ; solutions décalées de ±0,15 s ; poses au hasard. */
+import { createRequire } from 'node:module'; import fs from 'node:fs';
+const require = createRequire(import.meta.url), ici = new URL('.', import.meta.url).pathname;
+for (const f of ['bf-moteur', 'bf-charges', 'bf-structures', 'bf-travail', 'bf-regles', 'bf-structures-hauts', 'bf-structures-ponts', 'bf-structures-folies']) if (fs.existsSync(`${ici}${f}.js`)) require(`./${f}.js`);
+const BF = globalThis.BF, arg = process.argv.slice(2), motif = arg.find((a) => !a.startsWith('--')) || '', long = arg.includes('--long'), hasard = arg.includes('--hasard');
+const plan = (s) => s.split(';').flatMap((p) => { const m = p.trim().match(/^(.*?)\s+([A-Z][a-zé]+)(?:\s*\((gauche|droite)\))?(?:\s*>\s*(\S+))?\s+([\d.,]+|choc)$/); if (!m) throw new Error('? ' + p); return m[1].split(/\s+/).map((accroche) => ({ accroche, type: m[2].toLowerCase(), sens: m[3], vers: m[4], t: m[5] === 'choc' ? 'choc' : Math.round(parseFloat(m[5].replace(',', '.')) * 1000) })); });
+const touche = (b, id, s = .2) => { const v = b.voisins.find((q) => q.id === id); return !!v && v.coup > s; }, od = { id: 'odette', l: 7, h: 6, p: 7, fragile: .6 };
+export const MISSIONS = {
+  silos: { voisins: [{ ...od, x: -8.25 }, { id: 'gradin', x: 56.75, l: 8, h: 5, p: 16 }], gagne: (b) => ['P', 'M', 'G'].every((g) => b.groupes[g].tombe) && !touche(b, 'odette') && b.groupes.G.dx > 0,
+    evident: 'G-h0g Retardataire 0;M-h0g Retardataire 0', solutions: { 'le petit pousse le grand': 'P-h0d Timide 0', 'le dos au mur': 'mur-P Gonflable 0', 'la vidange de travers': 'M-trappe-d Timide 0;P-h0d Timide 3' }, stock: 'timide timide gonflable retardataire retardataire glaciale' },
+  chateau: { voisins: [{ ...od, x: -16.5 }, { id: 'serre', x: 42, l: 10, h: 4, p: 9 }], zone: { x0: 4, x1: 31 }, gagne: (b) => b.groupes.eau.tombe && b.eauZone >= .6 && !touche(b, 'odette') && !touche(b, 'serre') && !b.mouilles.length,
+    evident: 'cuve-d Timide 0', solutions: { 'le demi-arbre': 'h10d Costaude (droite) 0;h0d Retardataire 4', "l'ascenseur et la digue": 'sol-11 Moelleuse 0;h10 Retardataire 2;h5 Retardataire choc;h0 Retardataire choc', "l'arrosage lent": 'cuve Glaciale 0;h10d Costaude (droite) 4.5;h0d Retardataire 8' }, stock: 'costaude retardataire retardataire retardataire timide timide moelleuse glaciale' },
+};
+const DEC = [0, .15, -.12, .08, -.15, .1, -.05, .12, -.1, .05]; let ok = 0, non = 0;
+const jouer = (id, ch, g) => { const m = MISSIONS[id], S = BF.structures[m.structure || id].batir(m.params); return BF.simuler({ structure: S, charges: ch, voisins: m.voisins || [], zone: m.zone, graine: g, duree: m.duree }); };
+const decale = (sol, g) => plan(sol).map((q, i) => ({ ...q, t: q.t === 'choc' ? q.t : Math.max(0, q.t + 200 + (g ? 1000 * DEC[(g * 3 + i * 7) % 10] : 0)) }));
+const dire = (b) => `${Object.entries(b.groupes || {}).map(([k, v]) => k + (v.tombe ? '✓' : '·') + v.angle + '°').join(' ')} ${b.voisins.map((v) => v.id + v.coup).join(' ')} ${b.eauZone != null ? 'eau ' + b.eauZone : ''} ${(b.mouilles || []).length ? 'mouille ' + b.mouilles : ''} ${b.duree}s`;
+const note = (bon, txt) => { bon ? ok++ : non++; console.log((bon ? 'ok  ' : 'NON ') + txt); };
+for (const id in MISSIONS) { if (!id.includes(motif) || !BF.structures[MISSIONS[id].structure || id]) continue; const m = MISSIONS[id], n = long ? 10 : 3;
+  if (!hasard) {
+    { const S = BF.structures[m.structure || id].batir(m.params), T = BF.tournage({ structure: S, charges: [{ accroche: 'sol+300', type: 'glaciale', t: 0 }, { accroche: 'sol+300', type: 'timide', t: 19900 }], voisins: m.voisins, duree: 20 }), w = T.monde, y0 = w.P.slice(0, w.n * 3); while (w.t < 19.8 && T.avancer(50)); let d = 0; for (let i = 0; i < w.n * 3; i++) d = Math.max(d, Math.abs(w.P[i] - y0[i])); note(w.rompus === 0 && d < (m.jeu || .08), `${id} : intacte ${w.t.toFixed(0)} s, ${S.elements.length} éléments, ${w.rompus} ruptures, ${(d * 1000).toFixed(0)} mm`); }
+    const faire = (nom, sol, veut) => { let r = 0, d = '', ms = 0; for (let g = 0; g < n; g++) { const t = performance.now(), b = jouer(id, decale(sol, g), g + 1).bilan; ms = Math.max(ms, performance.now() - t); if (m.gagne(b) === veut) r++; else d += '\n       ' + dire(b); } note(r / n >= .75, `${id} : ${nom} ${r}/${n} (${(ms / 1000).toFixed(1)} s au pire)${d}`); };
+    if (m.evident) faire('essai évident, raté', m.evident, false); for (const s in m.solutions) faire(s, m.solutions[s], true);
+  } else { const h = BF.hasard(77), S = BF.structures[m.structure || id].batir(m.params), N = long ? 40 : 20; let g = 0, d = ''; for (let k = 0; k < N; k++) { const L = S.accroches.map((a) => a.id), nb = 1 + Math.floor(h() * m.stock.split(' ').length), ch = m.stock.split(' ').sort(() => h() - .5).slice(0, Math.min(nb, L.length)).map((type) => ({ type, accroche: L.splice(Math.floor(h() * L.length), 1)[0], t: Math.round(h() * 3000) })); const b = jouer(id, ch, k + 1).bilan; if (m.gagne(b)) { g++; d += '\n       ' + ch.map((c) => c.accroche + ' ' + c.type).join(', '); } } note(g / N <= .15, `${id} : hasard ${g}/${N}${d}`); } }
+console.log(`${ok} bons, ${non} mauvais`); process.exitCode = non ? 1 : 0;

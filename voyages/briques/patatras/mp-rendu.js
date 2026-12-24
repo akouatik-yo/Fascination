@@ -101,7 +101,7 @@ MP.mises = {
 
 /* ═══ la scène ═══ */
 MP.scene = function (canvas, o) {
-  const s = FC.scene(canvas, o); s.maison = true; /* une bougie éclaire sans blanchir le mur */ const lu0 = s.lueur; s.lueur = (id, q) => lu0(id, q && s.plat && !s.noir && /^(foyer|bo)/.test(id) ? Object.assign({}, q, { couleur: '#ffdcb8', force: q.force * 0.30 }) : q); s.fic = new Map(); s.ralenti = 1; const rendu = s.rendu;
+  const s = FC.scene(canvas, o); s.maison = true; /* mp-objets-meca range ses traits de lumière sur s.rayon, qui est aussi une fonction de Fracas : on lui donne une vraie longueur, pour que les vieux traits s'effacent */ if (typeof s.rayon === 'function') Object.defineProperty(s.rayon, 'length', { configurable: true, get() { let n = 0; while (this[n]) n++; return n; } }); /* une bougie éclaire sans blanchir le mur */ const lu0 = s.lueur; s.lueur = (id, q) => lu0(id, q && s.plat && !s.noir && /^(foyer|bo)/.test(id) ? Object.assign({}, q, { couleur: '#ffdcb8', force: q.force * 0.30 }) : q); s.fic = new Map(); s.ralenti = 1; const rendu = s.rendu;
   /* l'ombre se resserre sur ce qu'on regarde, par crans ; ce qui ne bouge pas y est gardé d'une image à l'autre : on recopie sa profondeur, puis on n'y dessine que ce qui bouge */
   const r0 = rendu.render.bind(rendu); let RS = null; const vuO = { x: 1e9, y: 0, e: 0 }; s.ombreSale = true;
   rendu.render = function (sc, cam) {

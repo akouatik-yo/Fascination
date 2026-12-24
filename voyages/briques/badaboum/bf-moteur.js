@@ -17,6 +17,7 @@ BF.matieres = {
   brique: { rho: 1900, fc: 9e6,  ft: .5e6,  fv: 1.1e6, fb: .9e6, dl: .02, da: .03, reste: 0,  frott: .8, poudre: 1.3 },
   pierre: { rho: 2500, fc: 14e6, ft: .5e6,  fv: 1.6e6, fb: 1e6,  dl: .02, da: .03, reste: 0,  frott: .66, poudre: .8 },
   bois:   { rho: 650,  fc: 12e6, ft: 12e6,  fv: 4e6,   fb: 16e6, dl: .08, da: .3, reste: .2, frott: .55, poudre: .2 },
+  eau:    { rho: 1000, fc: 5e6, ft: 5e6, fv: 5e6, fb: 5e6, dl: .3, da: .6, reste: 0, frott: .1, poudre: 0 },
   verre:  { rho: 2500, fc: 20e6, ft: 1e6,   fv: 1e6,   fb: 2e6,  dl: .005, da: .01, reste: 0, frott: .4,  poudre: .1 },
 };
 BF.hasard = function (g) { let a = (g | 0) || 1; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -36,11 +37,11 @@ BF.monde = function (opt) {
   const viv = new Uint8Array(NB), vif = new Uint8Array(NB), gen = new Uint8Array(NB), mu = new Float64Array(NB), masse = new Float64Array(NB);
   const Ffl = new Float64Array(NB), Fcp = new Float64Array(NB), Jc = new Float64Array(NB), comp = new Int32Array(NB), axeL = new Uint8Array(NB), mince = new Uint8Array(NB);
   const JcP = new Float64Array(NB * 3), fragil = new Float64Array(NB).fill(1), vig = new Float64Array(NB).fill(1), pasNe = new Int32Array(NB);
-  const infos = [];
+  const infos = [], gi = new Uint8Array(NB), dort = new Uint8Array(NB), GR = []; /* groupes : un état par bâtiment (verdict, murs qui rentrent, fût) */
   /* sommeil : une pièce posée depuis un tiers de seconde devient un appui fixe ; un choc ou un départ de voisin la réveille */
   const fige = new Uint8Array(NB), repose = new Uint8Array(NB), IMv = new Float64Array(NB), FX = new Float64Array(NB * 3), eveil = new Uint8Array(NB), act = new Int32Array(NB); let na = 0;
   function figer(i) { fige[i] = 1; IMv[i] = IM[i]; IM[i] = 0; const s = i * 12; for (let c = 0; c < 12; c++) S[s + c] = 0; for (let c = 0; c < 6; c++) IW[i * 6 + c] = 0; for (let c = 0; c < 3; c++) FX[i * 3 + c] = P[i * 3 + c]; }
-  function reveiller(i) { if (!fige[i]) return; fige[i] = 0; IM[i] = IMv[i]; repose[i] = 0; eveil[i] = 1; matrices(i); }
+  function reveiller(i) { if (!fige[i]) return; if (dort[i]) { eveillerBloc(i); return; } fige[i] = 0; IM[i] = IMv[i]; repose[i] = 0; eveil[i] = 1; matrices(i); }
   function reveillerAutour(i) { for (let j = 1; j < n; j++) if (fige[j] && viv[j] && bb[j * 6] < bb[i * 6 + 3] && bb[j * 6 + 3] > bb[i * 6] && bb[j * 6 + 1] < bb[i * 6 + 4] && bb[j * 6 + 4] > bb[i * 6 + 1] && bb[j * 6 + 2] < bb[i * 6 + 5] && bb[j * 6 + 5] > bb[i * 6 + 2]) reveiller(j); }
   const bb = new Float64Array(NB * 6);
   /* liens */
@@ -90,7 +91,7 @@ BF.monde = function (opt) {
     /* effort qui brise la pièce : flexion entre deux appuis, ou écrasement en bout */
     const t = [l, hh, p], ax = l >= hh && l >= p ? 0 : hh >= p ? 1 : 2, o = [0, 1, 2].filter((k) => k !== ax), e = Math.min(t[o[0]], t[o[1]]), g = Math.max(t[o[0]], t[o[1]]);
     mince[i] = c.genre === 'facade' ? (l < hh && l < p ? 1 : p < hh ? 3 : 2) : 0; axeL[i] = ax; Ffl[i] = 4 * mat.fb * g * e * e / 6 / t[ax] * (c.plein || 1); Fcp[i] = mat.fc * e * g * (c.plein || 1) * (c.force || 1);
-    infos[i] = c; matrices(i); w.topo = true; return i;
+    infos[i] = c; gi[i] = c.gi || 0; matrices(i); w.topo = true; return i;
   }
   /* lien : point, normale n (de a vers b), t1, largeurs b1 (selon t1), b2 (selon n×t1) */
   function lien(a, b, d) {
@@ -302,7 +303,7 @@ BF.monde = function (opt) {
   }
   const K2 = new Float64Array(6);
   function effortMax(i, etale) { /* plafond de ce que la pièce encaisse par contact */
-    if (!IM[i] && !fige[i]) return 1e12;
+    if (!IM[i] && !fige[i]) return 1e12; if (infos[i].insecable || (infos[i].genre === 'contenu' && infos[i].givre == null)) return 1e12;
     if (mince[i]) { const t = i * 9 + mince[i] - 1; if (Math.abs(NV[0] * R[t] + NV[1] * R[t + 3] + NV[2] * R[t + 6]) < .6) return RG.facade; } /* façade prise par la tranche : elle flambe, elle ne porte rien */
     if (gen[i] >= 3) return 1e12;
     const a = i * 9 + axeL[i], c = Math.abs(NV[0] * R[a] + NV[1] * R[a + 3] + NV[2] * R[a + 6]);
@@ -310,6 +311,9 @@ BF.monde = function (opt) {
     const L = 2 * H[i * 3 + axeL[i]], q = etale / L; return Ffl[i] * fragil[i] * vig[i] * (1.6 + 40 * q * q);
   }
   const aEveiller = [];
+  /* un bâtiment endormi ne coûte rien ; touché, il se réveille d'un bloc */
+  function eveillerBloc(i) { const g = gi[i]; for (let j = 1; j < n; j++) if (viv[j] && dort[j] && gi[j] === g) { dort[j] = 0; reveiller(j); eveil[j] = 0; } }
+  function endormir(g) { for (let j = 1; j < n; j++) if (viv[j] && gi[j] === g && IM[j]) { dort[j] = 1; figer(j); } }
   function ajouterContact(i, j) {
     if (nm >= NM || nc + np > NC) return;
     if (fige[i] !== fige[j]) { const f = fige[i] ? i : j, s = (fige[i] ? j : i) * 12; if (S[s] * S[s] + S[s + 1] * S[s + 1] + S[s + 2] * S[s + 2] > .5) aEveiller.push(f); } /* au pas suivant : les masses du pas en cours sont déjà réparties */
@@ -385,6 +389,26 @@ BF.monde = function (opt) {
       FR[0] = d1; FR[1] = d2; frotter(o, a, b);
     }
   }
+  /* filins : ils tirent, ne poussent jamais. a, b corps (0 = monde) ; la, lb points locaux ; L longueur ; cap effort de rupture */
+  const FI = [];
+  function filin(d) { const f = Object.assign({ v: 1, P: 0, L0: 0, u: 0 }, d); const loc = (i, x, y, z) => { const r = i * 9, dx = x - P[i * 3], dy = y - P[i * 3 + 1], dz = z - P[i * 3 + 2]; return [R[r] * dx + R[r + 3] * dy + R[r + 6] * dz, R[r + 1] * dx + R[r + 4] * dy + R[r + 7] * dz, R[r + 2] * dx + R[r + 5] * dy + R[r + 8] * dz]; }; f.la = loc(f.a, d.ax, d.ay, d.az); f.lb = loc(f.b, d.bx, d.by, d.bz); f.d = new Float64Array(16); if (f.L == null) f.L = Math.hypot(d.bx - d.ax, d.by - d.ay, d.bz - d.az); FI.push(f); return f; }
+  function preparerFilins() {
+    for (const f of FI) { if (!f.v) continue; if (!viv[f.a] && f.a) f.v = 0; if (!viv[f.b] && f.b) f.v = 0; if (!f.v) { ev('claque', f.d[12], f.d[13], f.d[14], .5, { filin: f.id }); continue; }
+      const D = f.d, ra = f.a * 9, rb = f.b * 9, l = f.la, m = f.lb, ax = R[ra] * l[0] + R[ra + 1] * l[1] + R[ra + 2] * l[2], ay = R[ra + 3] * l[0] + R[ra + 4] * l[1] + R[ra + 5] * l[2], az = R[ra + 6] * l[0] + R[ra + 7] * l[1] + R[ra + 8] * l[2], bx = R[rb] * m[0] + R[rb + 1] * m[1] + R[rb + 2] * m[2], by = R[rb + 3] * m[0] + R[rb + 4] * m[1] + R[rb + 5] * m[2], bz = R[rb + 6] * m[0] + R[rb + 7] * m[1] + R[rb + 8] * m[2];
+      const X = P[f.b * 3] + bx - P[f.a * 3] - ax, Y = P[f.b * 3 + 1] + by - P[f.a * 3 + 1] - ay, Z = P[f.b * 3 + 2] + bz - P[f.a * 3 + 2] - az, d = Math.hypot(X, Y, Z) || 1e-6, nx = X / d, ny = Y / d, nz = Z / d;
+      D[0] = nx; D[1] = ny; D[2] = nz; D[3] = ay * nz - az * ny; D[4] = az * nx - ax * nz; D[5] = ax * ny - ay * nx; D[6] = by * nz - bz * ny; D[7] = bz * nx - bx * nz; D[8] = bx * ny - by * nx;
+      const q = (i, o) => { const w6 = i * 6, u = D[o], v = D[o + 1], t = D[o + 2]; return IW[w6] * u * u + IW[w6 + 3] * v * v + IW[w6 + 5] * t * t + 2 * (IW[w6 + 1] * u * v + IW[w6 + 2] * u * t + IW[w6 + 4] * v * t); };
+      const k = IM[f.a] + IM[f.b] + q(f.a, 3) + q(f.b, 6); D[9] = k > 0 ? 1 / k : 0; D[10] = d - f.L; D[11] = f.cap * h; D[12] = P[f.a * 3] + ax + X / 2; D[13] = P[f.a * 3 + 1] + ay + Y / 2; D[14] = P[f.a * 3 + 2] + az + Z / 2; if (D[10] < -.3) f.P = 0; }
+  }
+  function tirer(f, p) { const D = f.d, a = f.a, b = f.b, sa = a * 12, sb = b * 12, ia = a * 6, ib = b * 6, ma = IM[a], mb = IM[b]; /* p > 0 rapproche */
+    if (ma) { S[sa] += ma * p * D[0]; S[sa + 1] += ma * p * D[1]; S[sa + 2] += ma * p * D[2]; const x = p * D[3], y = p * D[4], z = p * D[5]; S[sa + 3] += IW[ia] * x + IW[ia + 1] * y + IW[ia + 2] * z; S[sa + 4] += IW[ia + 1] * x + IW[ia + 3] * y + IW[ia + 4] * z; S[sa + 5] += IW[ia + 2] * x + IW[ia + 4] * y + IW[ia + 5] * z; }
+    if (mb) { S[sb] -= mb * p * D[0]; S[sb + 1] -= mb * p * D[1]; S[sb + 2] -= mb * p * D[2]; const x = p * D[6], y = p * D[7], z = p * D[8]; S[sb + 3] -= IW[ib] * x + IW[ib + 1] * y + IW[ib + 2] * z; S[sb + 4] -= IW[ib + 1] * x + IW[ib + 3] * y + IW[ib + 4] * z; S[sb + 5] -= IW[ib + 2] * x + IW[ib + 4] * y + IW[ib + 5] * z; } }
+  function resoudreFilins(biais) { for (const f of FI) { if (!f.v) continue; const D = f.d, sa = f.a * 12, sb = f.b * 12; if (!D[9]) continue;
+      const e = D[10] + D[0] * (S[sb + 6] - S[sa + 6]) + D[1] * (S[sb + 7] - S[sa + 7]) + D[2] * (S[sb + 8] - S[sa + 8]) + D[6] * S[sb + 9] + D[7] * S[sb + 10] + D[8] * S[sb + 11] - D[3] * S[sa + 9] - D[4] * S[sa + 10] - D[5] * S[sa + 11];
+      const v = D[0] * (S[sb] - S[sa]) + D[1] * (S[sb + 1] - S[sa + 1]) + D[2] * (S[sb + 2] - S[sa + 2]) + D[6] * S[sb + 3] + D[7] * S[sb + 4] + D[8] * S[sb + 5] - D[3] * S[sa + 3] - D[4] * S[sa + 4] - D[5] * S[sa + 5];
+      let b = 0, ms = 1, is = 0; if (e < 0) b = e / h; else if (biais) { b = Math.min(2, brJ * e); ms = msJ; is = isJ; } let p = f.P * (1 - is) + D[9] * ms * (v + b); if (p < 0) p = 0; else if (p > D[11]) { p = D[11]; f.sat = 1; } const d = p - f.P; f.P = p; if (d) tirer(f, d); } }
+  function userFilins() { for (const f of FI) { if (!f.v) continue; f.u = f.P / f.d[11]; if (f.sat) { f.sat = 0; f.deg = (f.deg || 0) + .2; if (f.deg >= 1) couperFilin(f); } else if (f.deg) f.deg *= .9; } }
+  function couperFilin(f) { if (!f.v) return; f.v = 0; f.fin = w.t; ev('claque', f.d[12], f.d[13], f.d[14], Math.min(1, .3 + f.u), { filin: f.id }); reveiller(f.a); reveiller(f.b); w.dernierDegat = w.ip; }
   /* composantes liées */
   const pere = new Int32Array(NB), taille = new Int32Array(NB);
   const rac = (i) => { while (pere[i] !== i) { pere[i] = pere[pere[i]]; i = pere[i]; } return i; };
@@ -400,31 +424,31 @@ BF.monde = function (opt) {
   const gros = new Map();
   /* au moment où il commence à pencher, le bloc est jugé une fois pour toutes sur son entaille : l'angle qu'elle permet
      contre l'angle où son poids passe le coin (17° contre 27° pour un niveau ôté à une tour de 10 m ; 31° contre 35° pour deux) */
-  function juger(g, c) {
+  function juger(g, q) {
     let xm = 0, ym = 0, m = 0, xa = 1e9, xb = -1e9, y1 = 0; const L = [];
-    for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (f.gen || f.x0 == null || f.coupe) continue; /* toute la structure, moins ce que les charges ont ôté */ m += masse[i]; xm += masse[i] * f.x0; ym += masse[i] * f.y0; y1 = Math.max(y1, f.y0); if (f.genre === 'poteau' || f.genre === 'brique') { L.push(i); xa = Math.min(xa, f.x0); xb = Math.max(xb, f.x0); } }
+    for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (f.gen || f.x0 == null || f.coupe || gi[i] !== q.i) continue; /* toute la structure, moins ce que les charges ont ôté */ m += masse[i]; xm += masse[i] * f.x0; ym += masse[i] * f.y0; y1 = Math.max(y1, f.y0); if (f.genre === 'poteau' || f.genre === 'brique') { L.push(i); xa = Math.min(xa, f.x0); xb = Math.max(xb, f.x0); } }
     if (!L.length || !m) return 'large'; if (infos[L[0]].genre === 'brique') return 'plat'; /* un fût de brique se débrouille seul */ xm /= m; ym /= m; const l = xb - xa, s = g.a > 0 ? 1 : -1; if (y1 / l < 1) return 'plat'; if (y1 / l < 1.6) return 'large';
     const bas = (x) => { let b = 1e9; for (const i of L) if (Math.abs(infos[i].x0 - x) < .12 * l + .3) b = Math.min(b, infos[i].y0 - infos[i].taille[1] / 2); return b; };
-    const coin = s > 0 ? xb : xa, hb = bas(coin), hp = bas(s > 0 ? xa : xb), libre = Math.atan2(hb - hp, l) * 57.3, passe = Math.atan2(Math.abs(coin - xm), ym - hb) * 57.3; w.jugement = { libre, passe, sens: s };
+    const coin = s > 0 ? xb : xa, hb = bas(coin), hp = bas(s > 0 ? xa : xb), libre = Math.atan2(hb - hp, l) * 57.3, passe = Math.atan2(Math.abs(coin - xm), ym - hb) * 57.3; q.jugement = { libre, passe, sens: s };
     return hb - hp < .5 ? 'plat' : libre + 6 < passe ? 'assis' : 'bascule';
   }
   function assises() {
-    gros.clear(); const min = Math.max(24, w.nInitial * .22 || 24);
-    for (let i = fixes + 1; i < n; i++) if (viv[i] && taille[comp[i]] >= min) { let g = gros.get(comp[i]); if (!g) gros.set(comp[i], g = { c: comp[i], m: 0, x: 0, y: 0, ux: 0, uy: 0, n: 0, x0: 1e9, x1: -1e9, vy: 0, F: 0, Fx: 0, z: 0, vz: 0, uz: 0, Lx: 0, Ix: 0 }); const m = masse[i]; g.m += m; g.x += m * P[i * 3]; g.y += m * P[i * 3 + 1]; g.vy += m * S[i * 12 + 1]; g.z += m * P[i * 3 + 2]; g.vz += m * S[i * 12 + 2]; g.uz += R[i * 9 + 7]; g.ux += R[i * 9 + 1]; g.uy += R[i * 9 + 4]; if (gen[i] === 0 && !mince[i]) g.n++; }
+    gros.clear(); for (const q of GR) q.min = Math.max(24, q.nInitial * .22 || 24);
+    for (let i = fixes + 1; i < n; i++) if (viv[i] && taille[comp[i]] >= GR[gi[comp[i]]].min) { let g = gros.get(comp[i]); if (!g) gros.set(comp[i], g = { c: comp[i], q: GR[gi[comp[i]]], m: 0, x: 0, y: 0, ux: 0, uy: 0, n: 0, x0: 1e9, x1: -1e9, vy: 0, F: 0, Fx: 0, z: 0, vz: 0, uz: 0, Lx: 0, Ix: 0 }); const m = masse[i]; g.m += m; g.x += m * P[i * 3]; g.y += m * P[i * 3 + 1]; g.vy += m * S[i * 12 + 1]; g.z += m * P[i * 3 + 2]; g.vz += m * S[i * 12 + 2]; g.uz += R[i * 9 + 7]; g.ux += R[i * 9 + 1]; g.uy += R[i * 9 + 4]; if (gen[i] === 0 && !mince[i]) g.n++; }
     if (!gros.size) { if (w.vigueur) { vig.fill(1, 0, n); w.vigueur = false; } return; }
     for (let m = 0; m < nm; m++) if (Math.abs(M[m * SM + 18]) > .5) for (let q = 0; q < 2; q++) { const i = q ? MB[m] : MA[m], g = i && gros.get(comp[i]); if (g && M[m * SM + 28] > 0) { const x = M[m * SM + 25], F = M[m * SM + 28] / DT * M[m * SM + 18] * (q ? 1 : -1); g.F += F; g.Fx += F * x; if (F > 2e4) { if (x < g.x0) g.x0 = x; if (x > g.x1) g.x1 = x; } } }
     for (let k = 0; k < nj; k++) if (JV[k] && JA[k] === 0) { const g = gros.get(comp[JB[k]]); if (g) { const x = P[JB[k] * 3] + J[k * SJ + 22], F = J[k * SJ + 44] / h; g.F += F; g.Fx += F * x; if (x < g.x0) g.x0 = x; if (x > g.x1) g.x1 = x; } }
     w.vigueur = true; w.blocs = [];
-    if (w.rentre == null) for (const g of gros.values()) if (g.vy / g.m < -1.5) { /* loi 4 : si le milieu est parti avant les bords, les murs rentrent */
-      let xa = 1e9, xb = -1e9, yb = 1e9, dedans = false, bord = false; for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (f.genre === 'poteau' && !f.gen) { yb = Math.min(yb, f.y0); xa = Math.min(xa, f.x0); xb = Math.max(xb, f.x0); } }
-      for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (f.gen || !f.coupe || (f.genre !== 'poteau' && f.genre !== 'noyau') || f.y0 > yb + 4) continue; if (f.x0 < xa + .5 || f.x0 > xb - .5) bord = true; else dedans = true; }
-      w.rentre = dedans && !bord ? 1 : 0; w.pied = [xa - .5, xb + .5]; w.rentreFin = w.ip + 360; break; }
-    for (const g of gros.values()) { g.a = Math.atan2(g.ux, g.uy) * 57.3; g.x /= g.m; g.y /= g.m; g.vy /= g.m; g.z /= g.m; g.vz /= g.m; const a = Math.abs(g.a); const entier = g.n > RG.partAssis * w.nInitial; if (!w.verdict && entier && a > .5) w.verdict = juger(g, g.c);
-      if (w.verdict === 'assis' && g.n > .55 * w.nInitial) { if (Math.abs(g.a - (w.angleVu == null ? 99 : w.angleVu)) > .12) { w.angleVu = g.a; w.angleIp = w.ip; } else if (a > w.jugement.libre * .6 && w.ip - w.angleIp > 100) { for (let i = fixes + 1; i < n; i++) if (viv[i] && IM[i] && comp[i] === g.c) figer(i); w.angleIp = 1e9; } } /* assis pour de bon : le bloc devient un monument */
-      const v = w.verdict || 'large'; g.assis = v === 'assis' && g.n > .55 * w.nInitial && a > .4; g.pose = g.assis && a > w.jugement.libre - 5;
-      g.v = v === 'plat' || a > 48 ? 1 : g.assis ? RG.assis : v === 'bascule' ? (a > .4 && g.n > RG.partBascule * w.nInitial ? RG.bascule : 1) : a < 4 || g.n < RG.partBascule * w.nInitial ? 1 : Math.min(RG.bascule, 1 + (a - 4)); g.elan = v === 'bascule' && a > 8 && a < 48 && g.n > .4 * w.nInitial ? -.006 * w.jugement.sens : g.assis && a > .8 && a < w.jugement.libre * .62 ? -.005 * w.jugement.sens : 0; w.blocs.push(g);
+    for (const g of gros.values()) if (g.q.rentre == null && g.vy / g.m < -1.5) { const q = g.q; /* loi 4 : si le milieu est parti avant les bords, les murs rentrent */
+      let xa = 1e9, xb = -1e9, yb = 1e9, dedans = false, bord = false; for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (gi[i] === q.i && f.genre === 'poteau' && !f.gen) { yb = Math.min(yb, f.y0); xa = Math.min(xa, f.x0); xb = Math.max(xb, f.x0); } }
+      for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (gi[i] !== q.i || f.gen || !f.coupe || (f.genre !== 'poteau' && f.genre !== 'noyau') || f.y0 > yb + 4) continue; if (f.x0 < xa + .5 || f.x0 > xb - .5) bord = true; else dedans = true; }
+      q.rentre = dedans && !bord ? 1 : 0; q.pied = [xa - .5, xb + .5]; q.rentreFin = w.ip + 360; }
+    for (const g of gros.values()) { const q = g.q; g.a = Math.atan2(g.ux, g.uy) * 57.3; g.x /= g.m; g.y /= g.m; g.vy /= g.m; g.z /= g.m; g.vz /= g.m; const a = Math.abs(g.a); const entier = g.n > RG.partAssis * q.nInitial; if (!q.verdict && entier && a > .5) q.verdict = juger(g, q);
+      if (q.verdict === 'assis' && g.n > .55 * q.nInitial) { if (Math.abs(g.a - (q.angleVu == null ? 99 : q.angleVu)) > .12) { q.angleVu = g.a; q.angleIp = w.ip; } else if (a > q.jugement.libre * .6 && w.ip - q.angleIp > 100) { for (let i = fixes + 1; i < n; i++) if (viv[i] && IM[i] && comp[i] === g.c) figer(i); q.angleIp = 1e9; } } /* assis pour de bon : le bloc devient un monument */
+      const v = q.verdict || 'large'; g.assis = v === 'assis' && g.n > .55 * q.nInitial && a > .4; g.pose = g.assis && a > q.jugement.libre - 5;
+      g.v = v === 'plat' || a > 48 ? 1 : g.assis ? RG.assis : v === 'bascule' ? (a > .4 && g.n > RG.partBascule * q.nInitial ? RG.bascule : 1) : a < 4 || g.n < RG.partBascule * q.nInitial ? 1 : Math.min(RG.bascule, 1 + (a - 4)); g.elan = v === 'bascule' && a > 8 && a < 48 && g.n > .4 * q.nInitial ? -.006 * q.jugement.sens : g.assis && a > .8 && a < q.jugement.libre * .62 ? -.005 * q.jugement.sens : 0; w.blocs.push(g);
       /* un tronçon de fût cassé en l'air, qui arrive presque debout, se télescope en touchant le sol (la brique givrée seulement) */
-      if (w.fut && w.gele && !entier && a < 32 && g.vy < -6) for (let i = fixes + 1; i < n; i++) if (viv[i] && comp[i] === g.c && !infos[i].tombe) { infos[i].tombe = 1; w.telescope = true; fragil[i] *= .1; for (let k = 0; k < nj; k++) if (JV[k] && JA[k] === i) J[k * SJ + 58] *= .1; } }
+      if (q.fut && q.gele && !entier && a < 32 && g.vy < -6) for (let i = fixes + 1; i < n; i++) if (viv[i] && comp[i] === g.c && !infos[i].tombe) { infos[i].tombe = 1; q.telescope = true; fragil[i] *= .1; for (let k = 0; k < nj; k++) if (JV[k] && JA[k] === i) J[k * SJ + 58] *= .1; } }
     /* la scène se joue de profil : un gros bloc ne tombe ni sur la caméra ni sur le décor (rails invisibles en profondeur) */
     for (let i = fixes + 1; i < n; i++) if (viv[i] && IM[i]) { const g = gros.get(comp[i]); if (!g) continue; const y = P[i * 3 + 1] - g.y, z = P[i * 3 + 2] - g.z, s = i * 12; g.Lx += masse[i] * ((S[s + 2] - g.vz) * y - (S[s + 1] - g.vy) * z); g.Ix += masse[i] * (y * y + z * z); }
     for (const g of gros.values()) { const p = Math.atan2(g.uz, Math.hypot(g.ux, g.uy)); g.dw = g.Ix && Math.abs(g.a) < 75 ? .5 * (-1.2 * p - g.Lx / g.Ix) : 0; if (!g.dw) g.vz = 0; }
@@ -484,19 +508,20 @@ BF.monde = function (opt) {
   function pas(options) {
     const calme = options && options.repos;
     if (w.topo) composantes();
-    for (const i of aEveiller) if (viv[i]) reveiller(i); aEveiller.length = 0;
+    for (const i of aEveiller) if (viv[i]) { if (dort[i]) eveillerBloc(i); else reveiller(i); } aEveiller.length = 0;
     na = 0;
     for (let i = 1; i < n; i++) if (viv[i] && IM[i]) { act[na++] = i; const s = i * 12; S[s + 6] = S[s + 7] = S[s + 8] = S[s + 9] = S[s + 10] = S[s + 11] = 0; matrices(i); }
-    preparerLiens(); detecter();
+    preparerLiens(); if (FI.length) preparerFilins(); detecter();
     const g = BF.g * h * (w.gravite == null ? 1 : w.gravite), G9 = g / h;
     for (let k = 0; k < na; k++) { const i = act[k], s = i * 12; E1[i] = S[s] ** 2 + S[s + 1] ** 2 + S[s + 2] ** 2; }
     for (let q = 0; q < NS; q++) {
       for (let k = 0; k < na; k++) S[act[k] * 12 + 1] -= g;
-      amorcerLiens(); amorcerContacts();
+      amorcerLiens(); amorcerContacts(); if (FI.length) { for (const f of FI) if (f.v && f.P) tirer(f, f.P); resoudreFilins(true); }
       resoudreLiens(true); resoudreContacts(true);
       for (let k = 0; k < na; k++) {
         const s = act[k] * 12; S[s + 6] += h * S[s]; S[s + 7] += h * S[s + 1]; S[s + 8] += h * S[s + 2]; S[s + 9] += h * S[s + 3]; S[s + 10] += h * S[s + 4]; S[s + 11] += h * S[s + 5];
       }
+      if (FI.length) resoudreFilins(false);
       resoudreLiens(false); resoudreContacts(false);
     }
     memoriser(); if (!calme) freiner(G9);
@@ -509,10 +534,10 @@ BF.monde = function (opt) {
       const W2 = S[s + 3] ** 2 + S[s + 4] ** 2 + S[s + 5] ** 2; if (W2 > 100) { const k = 10 / Math.sqrt(W2); S[s + 3] *= k; S[s + 4] *= k; S[s + 5] *= k; }
       if (w.sommeil && vif[i]) { const e = S[s] ** 2 + S[s + 1] ** 2 + S[s + 2] ** 2 + W2; if (e < .03 && taille[comp[i]] <= 6) { if (++repose[i] > 15) figer(i); } else repose[i] = 0; if (eveil[i] && (P[p] - FX[p]) ** 2 + (P[p + 1] - FX[p + 1]) ** 2 + (P[p + 2] - FX[p + 2]) ** 2 > .006) { eveil[i] = 0; reveillerAutour(i); } }
     }
-    if (w.rentre && w.ip < w.rentreFin) for (let k = 0; k < na; k++) { /* les armatures tirent les murs vers le tas */
-      const i = act[k], x = P[i * 3], s = i * 12, c = x < w.pied[0] ? -1 : x > w.pied[1] ? 1 : 0; if (!c) continue; const d = c > 0 ? x - w.pied[1] : w.pied[0] - x; if (S[s] * c > 0) S[s] *= d > .35 ? 0 : .8; if (d > .4) { if (S[s] * c > -1.3) S[s] = -1.3 * c; } else if (P[i * 3 + 1] > .6) S[s] -= c * 6 * DT; }
-    if (w.fut) for (let k = 0; k < na; k++) { const i = act[k], s = i * 12; if (P[i * 3 + 1] < (w.telescope ? 3 : 1) && gen[i]) { S[s] *= .94; S[s + 2] *= .94; } else if (infos[i].tombe) S[s] *= .95; else if (gen[i] && S[s] * (w.sensFut || 0) < 0) S[s] *= .9; } /* la brique cassée ne roule pas */
-    if (!calme) { abimer(); briser(); if (w.ip % 2 === 0) assises(); }
+    if (GR.some((q) => q.rentre && w.ip < q.rentreFin)) for (let k = 0; k < na; k++) { /* les armatures tirent les murs vers le tas */
+      const i = act[k], q = GR[gi[i]]; if (!q.rentre || w.ip >= q.rentreFin) continue; const x = P[i * 3], s = i * 12, c = x < q.pied[0] ? -1 : x > q.pied[1] ? 1 : 0; if (!c) continue; const d = c > 0 ? x - q.pied[1] : q.pied[0] - x; if (S[s] * c > 0) S[s] *= d > .35 ? 0 : .8; if (d > .4) { if (S[s] * c > -1.3) S[s] = -1.3 * c; } else if (P[i * 3 + 1] > .6) S[s] -= c * 6 * DT; }
+    if (GR.some((q) => q.fut)) for (let k = 0; k < na; k++) { const i = act[k], s = i * 12, q = GR[gi[i]]; if (!q.fut) continue; if (P[i * 3 + 1] < (q.telescope ? 3 : 1) && gen[i]) { S[s] *= .94; S[s + 2] *= .94; } else if (infos[i].tombe) S[s] *= .95; else if (gen[i] && S[s] * (q.sensFut || 0) < 0) S[s] *= .9; } /* la brique cassée ne roule pas */
+    if (!calme) { if (FI.length) userFilins(); abimer(); briser(); if (w.ip % 2 === 0) assises(); }
     w.t += DT; w.ip++;
   }
 
@@ -575,7 +600,7 @@ BF.monde = function (opt) {
     const f = infos[i], L = 2 * H[i * 3 + ax], mid = ((c0 + c1) / 2 - .5) * L, len = (c1 - c0) * L * (serre || 1), t = [2 * H[i * 3], 2 * H[i * 3 + 1], 2 * H[i * 3 + 2]], a = i * 9 + ax; t[ax] = len;
     const ox = R[a] * mid, oy = R[a + 3] * mid, oz = R[a + 6] * mid, r = f.region.slice(), r0 = r[ax * 2], r1 = r[ax * 2 + 1]; const ce = (c0 + c1) / 2, de = (c1 - c0) / 2 * (serre || 1); r[ax * 2] = r0 + (r1 - r0) * (ce - de); r[ax * 2 + 1] = r0 + (r1 - r0) * (ce + de);
     let cas = f.cassures | 0; if (c0 > 0 || serre) cas |= 1 << (ax * 2); if (c1 < 1 || serre) cas |= 1 << (ax * 2 + 1);
-    const k = corps({ x: P[i * 3] + ox, y: P[i * 3 + 1] + oy, z: P[i * 3 + 2] + oz, q: [Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]], taille: t, matiere: f.matiere, genre: f.genre, element: f.element, forme: f.forme, plein: f.plein, force: f.force, classe: f.classe, tombe: f.tombe, region: r, cassures: cas, gen: gen[i] + 1, vif: true, fragil: fragil[i], parent: i, ne: w.t, etage: f.etage, travee: f.travee });
+    const k = corps({ x: P[i * 3] + ox, y: P[i * 3 + 1] + oy, z: P[i * 3 + 2] + oz, q: [Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]], taille: t, matiere: f.matiere, genre: f.genre, gi: f.gi, groupe: f.groupe, element: f.element, forme: f.forme, plein: f.plein, force: f.force, classe: f.classe, tombe: f.tombe, contenu: f.contenu, givre: f.givre, region: r, cassures: cas, gen: gen[i] + 1, vif: true, fragil: fragil[i], parent: i, ne: w.t, etage: f.etage, travee: f.travee });
     if (k < 0) return k; const s = i * 12, d = k * 12; S[d] = S[s] + S[s + 4] * oz - S[s + 5] * oy; S[d + 1] = S[s + 1] + S[s + 5] * ox - S[s + 3] * oz; S[d + 2] = S[s + 2] + S[s + 3] * oy - S[s + 4] * ox; S[d + 3] = S[s + 3]; S[d + 4] = S[s + 4]; S[d + 5] = S[s + 5];
     return k;
   }
@@ -612,11 +637,14 @@ BF.monde = function (opt) {
   }
   Object.assign(w, { P, Q, S, R, H, IM, viv, vif, gen, infos, masse, fragil, comp, J, JA, JB, JV, JX, jinfo, corps, lien, couperLien, liensDe, fendre, broyer, retirer, miettes, usure, pas, ev, rnd, DT, h,
     fixer(c) { c.fixe = true; const i = corps(c); if (i > 0) fixes++; return i; },
-    fige, reveiller, Jc, taille, vig,
+    fige, reveiller, figer, dort, eveillerBloc, endormir, Jc, taille, vig, gi, GR, FI, filin, couperFilin, matrices, repose, bb,
+    /* le contenu qui s'en va : la pièce change de poids */
+    peser(i, m) { masse[i] = m; const q = Math.max(m, 2600), k0 = IM[i] || IMv[i]; if (!k0) return; const f = (1 / q) / k0; if (IM[i]) IM[i] *= f; else IMv[i] *= f; for (let c = 0; c < 3; c++) IL[i * 3 + c] *= f; if (IM[i]) matrices(i); },
+    contacts(cb) { for (let m = 0; m < nm; m++) { const o = m * SM; if (M[o + 28] > 0) cb(MA[m], MB[m], M[o + 28] / DT, M[o + 25], M[o + 26], M[o + 27], M[o + 17], M[o + 18]); } },
     pousser(i, dvx, dvy, dvz) { reveiller(i); if (!IM[i]) return; S[i * 12] += dvx; S[i * 12 + 1] += dvy; S[i * 12 + 2] += dvz; },
     vitesseMax() { let v = 0; for (let i = 1; i < n; i++) if (viv[i] && IM[i]) { const s = i * 12, a = Math.sqrt(S[s] ** 2 + S[s + 1] ** 2 + S[s + 2] ** 2); if (a > v) v = a; } return v; },
   });
-  Object.defineProperties(w, { n: { get: () => n }, nj: { get: () => nj }, vivants: { get: () => vivants }, rompus: { get: () => nbRompt } });
+  Object.defineProperties(w, { n: { get: () => n }, nj: { get: () => nj }, vivants: { get: () => vivants }, rompus: { get: () => nbRompt }, fixes: { get: () => fixes } });
   w.fixer({ x: 0, y: -.5, z: 0, taille: [1, 1, 1], matiere: 'beton', genre: 'sol' }); fixes = 0;
   return w;
 };

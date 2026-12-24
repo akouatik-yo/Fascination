@@ -34,7 +34,7 @@ const LOCALES = [
    Rien n'est encore réglé sur le moteur : seuils, distances et « pistes » (solutions sur le papier) sont à éprouver.
    « tombé » : bilan.tombe tant que la mission n'a pas son propre « tas ». */
 const F = (num, chapitre, structure, nom, client, phrase, o) => Object.assign({ id: structure, structure, num, chapitre, nom, client, phrase, style: 'bureaux', decor: 'ville', voisins: [], stock: {}, essai: true, vignette: { forme: structure }, prix: 0,
-  etoiles: [{ t: o.contrat }, { t: o.e2 }, { t: o.e3 }] }, o);
+  etoiles: [{ t: o.contrat }, { t: o.e2, ok: o.ok2 }, { t: o.e3, ok: o.ok3 }] }, o);
 const vois = (id, cote, d, nom, plus) => Object.assign({ id, cote, d, nom }, plus || {});
 const SUITE = [
   F(6, 2, 'chateau', 'Le champignon', 'Mlle Tournesol', '« Ils ont soif. Vous avez vingt minutes, ils commencent à se tourner vers la mairie. »', { decor: 'banlieue', prix: 870, contrat: 'L’eau dans le champ, serre et linge au sec', e2: 'Presque toute l’eau au champ', e3: 'Le linge sans une goutte',
@@ -43,8 +43,9 @@ const SUITE = [
   F(7, 2, 'refroidissement', 'Le grand oui', 'Les mariés', '« On a réservé la prairie. Personne ne nous a parlé de la tour. »', { decor: 'usine', prix: 940, contrat: 'Tombée, la noce à peine poudrée', e2: 'Des confettis sur la mariée', e3: 'En moins de 8 secondes', poussiereMax: 3, temoin: 'noce',
     voisins: [vois('noce', -1, 30, 'La noce', { modele: 'boulangerie' }), odette(-1, 40)], stock: { timide: 6, glaciale: 2, farceuse: 1 }, piste: T('D0 timide 0,E0 timide 0,F0 timide 0,sol-24 farceuse 0.5'),
     bravo: '« Elle a dit oui. On a dû lui faire répéter. »', rates: ['« La mariée est en beige. Elle dit que c’est voulu. »', '« Une tour plus courte. De sept mètres. C’est un début. »'] }),
-  F(8, 2, 'silos', 'Les trois silos', 'M. Picore', '« Trois silos, 480 poules. Elles ont payé leur place. »', { decor: 'banlieue', prix: 300, budget: 300, contrat: 'Les trois par terre, 300 F au plus', e2: 'Une seule charge à 120 F', e3: 'Le maïs au premier rang',
-    voisins: [odette(-1, 3), vois('poules', 1, 26, 'Le gradin des poules', { modele: 'boulangerie' })], stock: { timide: 2, gonflable: 1, retardataire: 2, glaciale: 1 }, piste: T('h0d timide 0'),
+  F(8, 2, 'silos', 'Les trois silos', 'M. Picore', '« Trois silos, 480 poules. Elles ont payé leur place. »', { decor: 'banlieue', prix: 300, budget: 300, contrat: 'Les trois par terre, 300 F au plus', e2: 'Une seule charge, 120 F au plus', ok2: (b, c, p) => c.length === 1 && p <= 120, e3: 'Le maïs au premier rang', ok3: (b) => coup(b, 'gradin') > .03,
+    voisins: [{ id: 'odette', x: -8.25, nom: 'Odette' }, { id: 'gradin', x: 56.75, l: 8, h: 5, p: 16, modele: 'poules', nom: 'Le gradin des poules' }], stock: { timide: 2, gonflable: 1, retardataire: 2, glaciale: 1 }, essai: false, demo: T('P-h0d timide 0'), naif: T('G-h0g retardataire 0,M-h0g retardataire 0'),
+    gagne: (b) => ['P', 'M', 'G'].every((k) => b.groupes[k].tombe) && b.groupes.G.dx > 0 && coup(b, 'odette') <= .2, debout: (b) => !['P', 'M', 'G'].some((k) => b.groupes[k].tombe),
     bravo: '« Les poules ont applaudi. Enfin, elles ont mangé. »', rates: ['« Il en reste un. Les poules réclament. »', '« Odette a du maïs jusqu’au premier. »'] }),
   F(9, 3, 'viaduc', 'Le viaduc aux chèvres', 'Mme Tomme', '« Gardez-moi les trois dernières arches. J’y ai une fromagerie. Et des chèvres. Surtout des chèvres. »', { decor: 'montagne', prix: 500, budget: 500, contrat: 'Cinq arches tombées, trois debout', e2: 'Une seule pierre retirée', e3: 'Toutes les chèvres sur leur toit',
     voisins: [odette(1, 4)], stock: { costaude: 1, timide: 2, retardataire: 1, glaciale: 1 }, piste: T('c5 timide 0'),
@@ -86,18 +87,20 @@ BF.juger = function (m, b, charges) {
   const tombe = (m.tas != null ? b.hauteurTas <= m.tas : !!b.tombe) && b.demolie > .6;
   const touches = m.voisins.filter((v) => v.id !== m.ouvrir && coup(b, v.id) >= (m.seuil || BF.SEUIL_VOISIN));
   const ouvert = !m.ouvrir || coup(b, m.ouvrir) > .02, dedans = !m.zone || b.dansZone >= m.zoneMin, calme = m.bruitMax == null || b.bruit <= m.bruitMax;
-  const honte = !tombe && b.sens === 'penche';
+  const honte = !m.gagne && !tombe && b.sens === 'penche';
   const cher = m.budget != null && prix > m.budget, t2 = m.temoin && (b.voisins || []).find((v) => v.id === m.temoin), poudre = m.poussiereMax != null && !!t2 && t2.poussiere > m.poussiereMax;
-  const reussi = tombe && !touches.length && ouvert && dedans && calme && !cher && !poudre;
+  /* les structures des chapitres 2 à 4 jugent avec les critères du moteur (essais-structures.mjs) */
+  const reussi = m.gagne ? !!m.gagne(b) && !cher && !poudre : tombe && !touches.length && ouvert && dedans && calme && !cher && !poudre;
   let blague;
   if (reussi) blague = m.bravo;
   else if (honte) blague = 'Elle penche. Un car de touristes se gare. « C’est droit. »';
   else if (b.demolie < .03) blague = 'Ça craque. Ça tient. Aplomb consulte sa montre.';
+  else if (cher) blague = 'Placide a fait le total. Il s’est assis.';
+  else if (m.gagne) blague = m.rates[m.debout && m.debout(b) ? 1 : 0];
   else if (!tombe) blague = m.rates[b.demolie > .6 ? 1 : 0];
   else if (touches.length) blague = touches[0].id === 'odette' ? 'Odette est dans l’encadrement de la fenêtre, avec sa tasse. Voici la facture.' : touches[0].id === 'voie' ? '« Le train de 8 h 12 passera par la cheminée. »' : `${touches[0].nom} a une nouvelle porte. Par le toit.`;
   else if (!calme) blague = `L’immeuble : ${Math.round(b.bruit)}. Bébé : 9. Bébé gagne.`;
   else if (!ouvert) blague = m.rates[0];
-  else if (cher) blague = 'Placide a fait le total. Il s’est assis.';
   else if (poudre) blague = m.rates[0];
   else blague = '« Le trou va bien, merci. »';
   const etoiles = m.etoiles.map((q, i) => reussi && (i === 0 || (q.ok ? !!q.ok(b, charges, prix) : false)));

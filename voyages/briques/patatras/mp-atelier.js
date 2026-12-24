@@ -3,7 +3,7 @@
    Le document = { cle, nom, montage, decor, pieces, ficelles, depart, but, base?, vis (ids qu'on ne touche pas), stock? }. Tout changement refait le monde (MP.monter) sans le lancer. */
 (function () {
 'use strict';
-const R = globalThis, MP = R.MP, FC = R.FC, J = MP.jeu, U = MP.ui, el = U.el, bouton = U.bouton, icone = U.icone, borne = U.borne, H = 1 / 60, RAD = Math.PI / 180;
+const R = globalThis, MP = R.MP, FC = R.FC, J = MP.jeu, U = MP.ui, el = U.el, bouton = U.bouton, icone = U.icone, H = 1 / 60, RAD = Math.PI / 180, borne = (x, a, b) => (x < a ? a : x > b ? b : x);
 const copie = (o) => JSON.parse(JSON.stringify(o)), arr = (v, p) => Math.round(v / (p || 0.05)) * (p || 0.05), net = (v) => +v.toFixed(3);
 
 /* ═══ le bac ═══ */
@@ -108,6 +108,128 @@ function ports(p, montage) {
 /* le dessus de ce qui porte */
 function dessus(q) { const r = reglagesDe(q); if (q.piece === 'etagere') return { y: q.y, x: q.x, z: q.z || 0, l: r.longueur }; if (q.piece === 'table') return { y: q.y + r.hauteur, x: q.x, z: q.z || 0, l: r.longueur }; if (q.piece === 'cale') return { y: q.y + r.h, x: q.x, z: q.z || 0, l: r.l }; return null; }
 
+/* ═══ sans écran : le geste de départ, les étagères d'appoint, et « Continue » ═══ */
+const nomPiece = (s) => String(s).split('.')[0];
+function departAuto(doc) {
+  const existe = (n) => doc.pieces.some((p) => p.id === nomPiece(n));
+  if (doc.base) { const d = doc.base.depart; if (!d) return null; if (existe(d.objet) || (doc.base.objets || []).some((o) => o.id === d.objet)) return d; }
+  let p = doc.depart && doc.pieces.find((q) => q.id === doc.depart && DEPARTS[q.piece]);
+  if (!p) for (const k of Object.keys(DEPARTS)) { p = doc.pieces.find((q) => q.piece === k); if (p) break; }
+  if (!p) return null; const d = DEPARTS[p.piece], a = (p.ry || 0) * RAD; return { objet: p.id + '.' + d[0], geste: d[1], dx: Math.cos(a) * (d[2] || 1), dy: 0, dz: -Math.sin(a) * (d[2] || 1), force: 1, piece: p.id };
+}
+/* ce qui doit tenir debout en l'air reçoit son étagère (et la rend dès qu'on le repose) */
+function appui(L, p, montage) {
+  const plat = montage !== 'libre', k = L.findIndex((q) => q.sous === p.id), sup = k >= 0 ? L[k] : null;
+  const porte = p.y < 0.05 || !APPUI[p.piece] || L.some((q) => { if (q.sous === p.id || q.id === p.id) return false; const d = dessus(q); if (d && Math.abs(p.x - d.x) < d.l / 2 + 0.05 && Math.abs(p.y - d.y) < 0.06) return true; if (q.piece !== 'gouttiere' || p.piece !== 'boule' && p.piece !== 'perchoir') return false; const b = ports(q, montage).sortie[0]; return p.x > Math.min(q.x, b) - 0.1 && p.x < Math.max(q.x, b) + 0.1 && Math.abs(p.y - q.y) < 0.5; });
+  if (porte) { if (sup) L.splice(k, 1); return; }
+  const r = reglagesDe(p), l = p.piece === 'dominos' ? Math.min(6, (r.n - 1) * 0.27 + 0.5) : p.piece === 'quilles' ? r.n * 0.34 + 0.3 : p.piece === 'bascule' ? 0.7 : p.piece === 'catapulte' ? 1.8 : 1, cx = p.piece === 'dominos' ? p.x + sens(p) * (r.n - 1) * 0.135 : p.piece === 'quilles' ? p.x + sens(p) * (r.n - 1) * 0.17 : p.x;
+  const e = { id: sup ? sup.id : 'sup-' + p.id, piece: 'etagere', x: net(cx), y: p.y, z: p.z || 0, longueur: net(Math.max(0.6, l)), profondeur: plat ? 0.5 : 0.8, sous: p.id };
+  if (sup) L[k] = e; else L.unshift(e);
+}
+function definition(doc) {
+  const existe = (n) => doc.pieces.some((p) => p.id === nomPiece(n)), dep = departAuto(doc);
+  const o = Object.assign({}, doc.base || { id: 'atelier-' + doc.montage, montage: doc.montage }, { pieces: copie(doc.pieces), ficelles: copie(doc.ficelles.filter((f) => existe(f.de) && (Array.isArray(f.vers) || existe(f.vers)))), depart: dep }); if (!dep) delete o.depart; return o;
+}
+const BOULES = { 'mp-bille': 1, 'mp-boule': 1, 'mp-wagonnet': 1, 'mp-voilier': 1 };
+const penche = (o) => 1 - 2 * (o.qx * o.qx + o.qz * o.qz) < 0.55;
+/* joue la machine et rend ce qui sort au bout : la bille et son chemin, le dernier domino, ce qui descend en tirant, l'eau */
+function* sortie(doc) {
+  const w = MP.monter(definition(doc), 1, { photos: false }), T = new Map(); let t = 0, calme = 0; w.lancer();
+  for (let i = 0; i < 960; i++) {
+    w.pas(); t = i / 60;
+    if (i % 3 === 0) for (const o of w.objets) { if (o.fixe || o.mort || o.debris || !o.mp || o.mp.decor || o.mp.tenu) continue; let q = T.get(o.id); if (!q) { const p0 = o.mp.p0 || [o.x, o.y, o.z]; T.set(o.id, q = { o, p0, debut: null, fin: 0, chemin: [] }); }
+      if (q.debut === null && (Math.hypot(o.x - q.p0[0], o.y - q.p0[1], o.z - q.p0[2]) > 0.12 || o.type === 'mp-domino' && penche(o))) q.debut = t; if (q.debut === null) continue; if (Math.hypot(o.vx, o.vy, o.vz) > 0.2) q.fin = t; if (BOULES[o.type] && o.y > -0.3 && Math.abs(o.x) < 8) q.chemin.push([o.x, o.y, o.z, t]); }
+    if (i % 30 === 0) { if (i > 90) calme = w._agite() ? 0 : calme + 1; if (calme > 2) break; yield 0; }
+  }
+  const L = [...T.values()].filter((q) => q.debut !== null), boule = L.filter((q) => BOULES[q.o.type] && q.chemin.length > 3).sort((a, b) => b.debut - a.debut)[0];
+  const domino = L.filter((q) => q.o.type === 'mp-domino' || q.o.type === 'mp-quille').sort((a, b) => b.debut - a.debut)[0], tire = L.filter((q) => /^mp-(poids|seau|cage)$/.test(q.o.type)).sort((a, b) => b.debut - a.debut)[0];
+  const eau = doc.pieces.find((p) => p.piece === 'robinet'), r = {};
+  if (boule) r.boule = { chemin: boule.chemin.map((p) => p.slice()), debut: boule.debut, piece: boule.o.mp.piece };
+  if (domino) r.domino = { x: domino.p0[0], y: domino.p0[1] - (domino.o.taille[1] / 2), z: domino.p0[2], debut: domino.debut, piece: domino.o.mp.piece };
+  if (tire) r.tire = { piece: tire.o.mp.piece, x: tire.p0[0], y: tire.p0[1], z: tire.p0[2], debut: tire.debut };
+  if (eau) r.eau = { piece: eau.id, debut: 0 };
+  w.liberer(); return r;
+}
+/* les pièces qui savent recevoir ce qui sort, posées au bon endroit (à éprouver ensuite) */
+function candidats(doc, S) {
+  const L = [], plat = doc.montage !== 'libre';
+  const libre = (nom, pris) => { let i = 1; const b = nom.replace(/[^a-z]/g, ''); while (doc.pieces.some((p) => p.id === b + i) || (pris || []).indexOf(b + i) >= 0) i++; return b + i; };
+  const P = (nom, x, y, plus, pris) => Object.assign({ id: libre(nom, pris), piece: nom, x: net(borne(x, -7.4, 7.4)), y: net(borne(y, 0, 6.4)), z: 0 }, plus || {});
+  const C = (type, pieces, ficelles, rang) => { if (pieces.every((p) => MP.pieces[p.piece])) L.push({ type, pieces, ficelles: ficelles || [], rang }); };
+  const vers = (p, z) => { if (!plat) p.z = net(z || 0); return p; };
+  const ry = (d, p) => { if (d < 0) p.ry = 180; return p; };
+  const ordre = ['boule', 'domino', 'tire', 'eau'].filter((k) => S[k]).sort((a, b) => S[b].debut - S[a].debut);
+  ordre.forEach((k, rang) => {
+    const q = S[k];
+    if (k === 'boule') {
+      const c = q.chemin, n = c.length; let haut = 0; for (let i = 1; i < n; i++) if (c[i][1] < c[haut][1] + 0.02 && c[i][1] > c[haut][1] - 0.02) { /* plat */ } else if (c[i][1] > c[haut][1]) haut = i;
+      const sol = c.findIndex((p, i) => i > 2 && p[1] < 0.22), fin = sol < 0 ? n - 1 : sol;
+      /* la dernière chute : du dernier appui jusqu'au sol */
+      let dep = 0; for (let i = 3; i < fin; i++) if (c[i - 3][1] - c[i][1] < 0.09) dep = i;
+      const d = (i) => { const a = c[Math.max(0, i - 4)], b = c[Math.min(n - 1, i + 2)]; return b[0] >= a[0] ? 1 : -1; };
+      for (const u of [0.3, 0.55, 0.8]) { const i = Math.round(dep + (fin - dep) * u), p = c[i]; if (!p || p[1] < 0.45) continue; const s_ = d(i);
+        C('gouttiere', [vers(ry(s_, P('gouttiere', p[0] - s_ * 0.2, p[1] - 0.24, { longueur: 2, pente: 12 })), p[2])], [], rang);
+        C('entonnoir', [vers(P('entonnoir', p[0] + s_ * 0.12, p[1] - 1.05, { largeur: 1.2 }), p[2])], [], rang);
+        C('cloche', [vers(P('cloche', p[0], p[1] - 0.22), p[2])], [], rang); }
+      if (sol >= 0) { const p = c[sol], s_ = d(sol);
+        C('quilles', [vers(ry(s_, P('quilles', p[0] + s_ * 0.8, 0, { n: 3 })), p[2])], [], rang);
+        C('dominos', [vers(ry(s_, P('dominos', p[0] + s_ * 0.6, 0, { n: 6 })), p[2])], [], rang);
+        C('panier', [vers(P('panier', p[0] + s_ * 0.1, 0), p[2])], [], rang);
+        C('tremplin', [vers(P('tremplin', p[0] + s_ * 0.05, 0, { penche: -12 * s_ }), p[2])], [], rang); }
+    } else if (k === 'domino') {
+      const f = doc.pieces.find((p) => p.id === q.piece) || {}, a = (f.ry || 0) * RAD, ux = Math.cos(a) + 0, s_ = ux >= 0 ? 1 : -1, dx = Math.cos(a - ((f.courbe || 0) * RAD)), dz = -Math.sin(a - ((f.courbe || 0) * RAD));
+      const au = (nom, d, plus) => { const p = P(nom, q.x + (plat ? s_ * d : dx * d), q.y < 0.1 ? 0 : q.y, plus); if (!plat) { p.z = net((q.z || 0) + dz * d); const r = Math.round(Math.atan2(-dz, dx) / RAD / 5) * 5; if (r) p.ry = r; } else if (s_ < 0) p.ry = 180; return p; };
+      C('cloche', [au('cloche', 0.34)], [], rang); C('quilles', [au('quilles', 0.45, { n: 3 })], [], rang); C('boule', [au('boule', 0.45)], [], rang); C('dominos', [au('dominos', 0.29, { n: 7, croissance: 1.06 })], [], rang); C('marteau', [au('marteau', 0.36)], [], rang); C('wagonnet', [au('wagonnet', 0.55, { longueur: 1.6 })], [], rang);
+    } else if (k === 'tire') {
+      const f = doc.pieces.find((p) => p.id === q.piece); if (!f) return; const at = f.piece === 'seau' ? 'anse' : 'anneau';
+      for (const s_ of [1, -1]) { const t = P('trappe', q.x + s_ * 1.8, Math.max(2.6, q.y + 0.4)), g = ry(s_, P('gouttiere', t.x - s_ * 0.3, t.y - 0.9, { longueur: 2.4, pente: 14 })), haut = net(Math.min(6.4, Math.max(t.y, q.y) + 1.3)), pris = [t.id, g.id];
+        let i = 1; while (doc.ficelles.some((x) => x.id === 'f' + i)) i++;
+        if (Math.abs(t.x) < 6.8 && !doc.ficelles.some((x) => nomPiece(x.de) === q.piece)) C('trappe', [t, g], [{ id: 'f' + i, de: q.piece + '.' + at, vers: t.id + '.verrou', par: [[net(q.x), haut, 0], [net(t.x + 0.2), haut, 0]], mou: 0.04 }], rang); }
+    } else if (k === 'eau') {
+      const f = doc.pieces.find((p) => p.id === q.piece); if (f && !doc.pieces.some((p) => p.piece === 'seau' && Math.abs(p.x - f.x) < 0.4)) C('seau', [vers(P('seau', f.x, f.y - 2, { seuil: 0.5 }), f.z)], [], rang);
+    }
+  });
+  return L;
+}
+/* la pièce proposée ne doit pas tomber dans une pièce déjà là (un bord qui se frôle, oui) */
+function chevauche(w, c) {
+  const neuf = (o) => o.mp && c.pieces.some((p) => p.id === o.mp.piece), reel = (o) => o.mp && o.mp.piece && !o.mp.decor && !o.laissePasser && !/etagere|table/.test(o.type);
+  const boite = (o) => { const t = o.taille || [0.3, 0.3, 0.3], cz = Math.abs(1 - 2 * o.qz * o.qz), rx = (t[0] * cz + t[1] * (1 - cz)) / 2, ry_ = (t[1] * cz + t[0] * (1 - cz)) / 2; return [o.x - rx, o.x + rx, o.y - ry_, o.y + ry_, o.z - t[2] / 2, o.z + t[2] / 2]; };
+  const A = w.objets.filter((o) => reel(o) && neuf(o)).map(boite), B = w.objets.filter((o) => reel(o) && !neuf(o)).map(boite), m_ = 0.07;
+  return A.some((a) => B.some((b) => a[0] < b[1] - m_ && a[1] > b[0] + m_ && a[2] < b[3] - m_ && a[3] > b[2] + m_ && a[4] < b[5] - 0.02 && a[5] > b[4] + 0.02));
+}
+/* la pièce ajoutée a-t-elle vraiment reçu quelque chose ? */
+function* recoit(doc, c) {
+  const d = { montage: doc.montage, base: doc.base, depart: doc.depart, pieces: copie(doc.pieces).concat(copie(c.pieces)), ficelles: doc.ficelles.concat(c.ficelles) };
+  for (const p of c.pieces) { const q = d.pieces.find((x) => x.id === p.id); appui(d.pieces, q, d.montage); }
+  const moi = c.pieces[0], w = MP.monter(definition(d), 1, { photos: false }); let ok = false, dedans = null; w.lancer();
+  const miens = w.objets.filter((o) => o.mp && c.pieces.some((p) => p.id === o.mp.piece) && !o.fixe && !o.mp.decor), sa = (id) => c.pieces.some((p) => String(id).indexOf(p.id + '.') === 0);
+  if (chevauche(w, c)) { w.liberer(); return false; }
+  for (let i = 0; i < 840 && !ok; i++) {
+    w.pas();
+    if (moi.piece === 'cloche') ok = w.evenements.some((e) => e.type === 'sonne' && sa(e.id));
+    else if (moi.piece === 'gouttiere' || moi.piece === 'entonnoir') { if (i % 3 === 0) for (const o of w.objets) { if (!BOULES[o.type]) continue; const s_ = sens(moi), dx = (o.x - moi.x) * s_;
+        if (moi.piece === 'gouttiere') { const y = moi.y - dx * Math.tan(moi.pente * RAD); if (dx > 0.15 && dx < moi.longueur && Math.abs(o.y - y - 0.17) < 0.14) { if (!dedans || dedans.id !== o.id) dedans = { id: o.id, a: dx }; else if (dx - dedans.a > 0.7) ok = true; } }
+        else { if (Math.abs(o.x - moi.x) < 0.5 && o.y > moi.y + 0.2 && o.y < moi.y + 1) dedans = { id: o.id }; if (dedans && dedans.id === o.id && o.y < moi.y - 0.1 && Math.abs(o.x - moi.x) < 0.45) ok = true; } } }
+    else if (moi.piece === 'panier') { if (i % 6 === 0) { const q = w.parId.get(moi.id + '.panier'); ok = !!q && w.objets.some((o) => (o.type === 'mp-bille' || o.type === 'mp-boule') && Math.abs(o.x - q.x) < 0.3 && o.y < q.y + 0.2 && o.y > 0 && Math.hypot(o.vx, o.vy) < 0.6); } }
+    else if (moi.piece === 'trappe') ok = w.evenements.some((e) => (e.type === 'libere' || e.type === 'declenche') && sa(e.id));
+    else if (moi.piece === 'dominos') { const l = miens.filter((o) => o.type === 'mp-domino' && o.mp.piece === moi.id); ok = l.length > 0 && penche(l[l.length - 1]); }
+    else if (moi.piece === 'quilles') ok = miens.some((o) => o.mp.piece === moi.id && penche(o));
+    else if (moi.piece === 'tremplin') ok = w.evenements.some((e) => e.type === 'ressort' && sa(e.id)) || w.objets.some((o) => BOULES[o.type] && Math.abs(o.x - moi.x) < 0.45 && o.y < 0.6 && o.vy > 1.2);
+    else if (i % 6 === 0) ok = miens.some((o) => o.mp.p0 && Math.hypot(o.x - o.mp.p0[0], o.y - o.mp.p0[1], o.z - o.mp.p0[2]) > (moi.piece === 'seau' ? 0.4 : 0.3) && i > 30);
+    if (i % 60 === 59) yield 0;
+  }
+  w.liberer(); return ok;
+}
+/* un travail par tranches : yield souvent ; à la fin, au plus `n` suites différentes */
+MP.continuer = function* (doc, n) {
+  if (!departAuto(doc)) return []; const S = yield* sortie(doc), L = candidats(doc, S), bons = [], vus = new Set();
+  L.sort((a, b) => a.rang - b.rang); /* d'abord ce qui est sorti en dernier, en variant les familles */
+  const tour = []; const compte = {}; for (const c of L) { compte[c.type] = (compte[c.type] || 0) + 1; c.essai = compte[c.type]; } L.sort((a, b) => a.essai - b.essai || a.rang - b.rang);
+  for (const c of L) { if (vus.has(c.type)) continue; let ok = false; try { ok = yield* recoit(doc, c); } catch (e) { /* celle-là ne se pose pas */ } if (ok) { bons.push(c); vus.add(c.type); if (bons.length >= (n || 3)) break; } }
+  return bons;
+};
+
 /* ═══ les trois petites leçons ═══ */
 MP.lecons = [
   { id: 'ding', nom: 'Ding !', phrase: 'La bille veut voir la cloche.', montage: 'mur', montre: 'gouttiere',
@@ -123,6 +245,26 @@ MP.lecons = [
     ficelles: [{ id: 'f1', de: 'seau.anse', vers: 'trappe.verrou', par: [[-2.6, 5.4, 0], [-0.4, 5.4, 0]], mou: 0.03 }],
     stock: {}, regle: 'seau', but: 'cloche', depart: 'eau', indices: ['Touche le seau : « plein à » dit quand il descend.', 'Moins d’eau à attendre, moins d’attente.'], question: 'Jusqu’où peux-tu le faire partir tôt ?',
     solution: [{ regler: 'seau', seuil: 0.6 }] }
+];
+
+/* « Une idée ? » : de petits enchaînements prêts à prolonger, chacun éprouvé dans Node (essais-atelier.mjs) */
+MP.idees = [
+  { nom: 'Toc, ding', but: 'cloche', depart: 'd', pieces: [{ id: 'd', piece: 'dominos', x: -1.6, y: 0, n: 8 }, { id: 'fin', piece: 'cloche', x: 0.59, y: 0 }] },
+  { nom: 'Le strike', but: 'quilles', depart: 'b', pieces: [{ id: 'g', piece: 'gouttiere', x: -2.2, y: 1.1, longueur: 2, pente: 14 }, { id: 'b', piece: 'bille', x: -1.95, y: 1.058 }, { id: 'fin', piece: 'quilles', x: 0.241, y: 0, n: 3 }] },
+  { nom: 'Panier !', but: 'panier', depart: 'b', pieces: [{ id: 'g', piece: 'gouttiere', x: -2, y: 1.8, longueur: 1.8, pente: 14 }, { id: 'b', piece: 'bille', x: -1.75, y: 1.758 }, { id: 'fin', piece: 'panier', x: 0.547, y: 0 }] },
+  { nom: 'La longue route', but: 'cloche', depart: 'b', pieces: [{ id: 'g', piece: 'gouttiere', x: -2.6, y: 2.6, longueur: 2, pente: 12 }, { id: 'h', piece: 'gouttiere', x: -0.664, y: 2.044, longueur: 2, pente: 12 }, { id: 'b', piece: 'bille', x: -2.35, y: 2.567 }, { id: 'fin', piece: 'cloche', x: 1.692, y: 0.9 }] },
+  { nom: 'Le virage', but: 'quilles', depart: 'b', pieces: [{ id: 'g', piece: 'gouttiere', x: -1.8, y: 2.7, longueur: 2, pente: 12 }, { id: 'h', piece: 'gouttiere', x: 0.556, y: 1.734, longueur: 2.2, pente: 14, ry: 180, butee: false }, { id: 'm', piece: 'cale', x: 0.676, y: 1.734, l: 0.1, h: 0.7, p: 0.46 }, { id: 'b', piece: 'bille', x: -1.55, y: 2.667 }, { id: 'fin', piece: 'quilles', x: -2.179, y: 0, n: 3, ry: 180 }] },
+  { nom: 'L’entonnoir', but: 'cloche', depart: 'b', pieces: [{ id: 'g', piece: 'gouttiere', x: -2.3, y: 2.7, longueur: 1.8, pente: 12 }, { id: 'b', piece: 'bille', x: -2.05, y: 2.667 }, { id: 'e', piece: 'entonnoir', x: -0.139, y: 1.226, largeur: 1.2 }, { id: 'fin', piece: 'cloche', x: -0.139, y: 0 }] },
+  { nom: 'Le pendule', but: 'cloche', depart: 'a', pieces: [{ id: 'a', piece: 'balancier', x: -1.4, y: 1.75, longueur: 1.3, angle: 60 }, { id: 'd', piece: 'dominos', x: -1.25, y: 0, n: 7 }, { id: 'fin', piece: 'cloche', x: 0.77, y: 0 }] },
+  { nom: 'Le coup de marteau', but: 'cloche', depart: 'd', pieces: [{ id: 'd', piece: 'dominos', x: -2, y: 0, n: 6 }, { id: 'h', piece: 'marteau', x: -0.3, y: 0 }, { id: 'fin', piece: 'cloche', x: 0.6, y: 0 }] },
+  { nom: 'Le coup de ficelle', but: 'cloche', depart: 'w', pieces: [{ id: 'w', piece: 'poids', x: -2.4, y: 1.8, masse: 5 }, { id: 't', piece: 'trappe', x: -0.6, y: 2.8 }, { id: 'g', piece: 'gouttiere', x: -0.9, y: 1.9, longueur: 2.6, pente: 14 }, { id: 'fin', piece: 'cloche', x: 2.123, y: 0.5 }], ficelles: [{ id: 'f1', de: 'w.anneau', vers: 't.verrou', par: [[-2.4, 4, 0], [-0.4, 4, 0]], mou: 0.04 }] },
+  { nom: 'Debout là-dedans', but: 'cloche', depart: 'r', pieces: [{ id: 'r', piece: 'reveil', x: -1.8, y: 0, duree: 4, allure: 0.75 }, { id: 'd', piece: 'dominos', x: -1.3, y: 0, n: 7 }, { id: 'fin', piece: 'cloche', x: 0.67, y: 0 }] },
+  { nom: 'Zig, zag', but: 'quilles', depart: 'b', pieces: [{ id: 'z', piece: 'zigzag', x: -2.4, y: 2, etages: 3, largeur: 1.6, pente: 8 }, { id: 'b', piece: 'bille', x: -2.2, y: 1.99 }, { id: 'fin', piece: 'quilles', x: -0.4, y: 0, n: 3 }] },
+  { nom: 'Le relais', but: 'cloche', depart: 'd', pieces: [{ id: 'd', piece: 'dominos', x: -2.6, y: 0, n: 5 }, { id: 'g', piece: 'gouttiere', x: -0.6, y: 1.6, longueur: 2, pente: 12 }, { id: 'p', piece: 'perchoir', x: -0.3, y: 1.536, px: -1, py: -1.536 }, { id: 'fin', piece: 'cloche', x: 1.806, y: 0.4 }] },
+  { nom: 'Tchou', but: 'cloche', depart: 'h', pieces: [{ id: 'h', piece: 'marteau', x: -2.4, y: 0 }, { id: 'w', piece: 'wagonnet', x: -1.65, y: 0, longueur: 2 }, { id: 'd', piece: 'dominos', x: 0.95, y: 0, n: 6 }, { id: 'fin', piece: 'cloche', x: 2.65, y: 0 }] },
+  { nom: 'Grand vent', but: 'quilles', depart: 'd', pieces: [{ id: 'd', piece: 'dominos', x: -2.8, y: 0, n: 4 }, { id: 'v', piece: 'ventilateur', x: -0.99, y: 0, ix: -0.8 }, { id: 's', piece: 'voilier', x: -0.19, y: 0 }, { id: 'fin', piece: 'quilles', x: 1.81, y: 0, n: 3 }] },
+  { nom: 'Goutte à goutte', but: 'cloche', depart: 'r', pieces: [{ id: 'r', piece: 'robinet', x: -2.4, y: 3.6, dose: 7 }, { id: 's', piece: 'seau', x: -2.4, y: 1.6, seuil: 0.6, gouttes: 200, course: 1.1 }, { id: 't', piece: 'trappe', x: -0.6, y: 2.7 }, { id: 'g', piece: 'gouttiere', x: -0.9, y: 1.8, longueur: 2.6, pente: 14 }, { id: 'fin', piece: 'cloche', x: 2.123, y: 0.5 }], ficelles: [{ id: 'f1', de: 's.anse', vers: 't.verrou', par: [[-2.4, 4.3, 0], [-0.4, 4.3, 0]], mou: 0.04 }] },
+  { nom: 'Le rebond', but: 'cloche', depart: 'b', pieces: [{ id: 'g', piece: 'gouttiere', x: -2.4, y: 2.6, longueur: 1.6, pente: 14 }, { id: 'b', piece: 'bille', x: -2.15, y: 2.558 }, { id: 't', piece: 'tremplin', x: -0.248, y: 0, penche: -12 }, { id: 'fin', piece: 'cloche', x: 0.452, y: 0.5 }] }
 ];
 
 /* ═══ sauvegarde ═══ */
@@ -179,16 +321,12 @@ J.ecrans.atelier = function (racine, arg) {
   let reprise = null; /* le monde de la dernière panne : on corrige, puis on repart juste avant */
   let s = null, m = null, pret = false, mort = false, sel = null, selF = null, outil = null, famille = 0, essai = null, fantome = null, fantomeDans = 0.5, trace = [], croix = null, snap = null, nouveau = 1, sale = false;
   const annules = [], refaits = [], cam = { x: 0, y: 2.6, l: 11.6 };
-  let vueDef = null;
+  let vueDef = null, vise = null, continue_ = null, idee = null; /* caméra visée ; « Continue » en cours ; dernière idée posée */
+  const petit = () => innerHeight < 520;
 
   /* ── le monde d'après le document ── */
   const existe = (nom) => doc.pieces.some((p) => p.id === String(nom).split('.')[0]);
-  function departDe() {
-    if (doc.base) { const d = doc.base.depart; if (!d) return null; if (existe(d.objet) || (doc.base.objets || []).some((o) => o.id === d.objet)) return d; }
-    let p = doc.depart && doc.pieces.find((q) => q.id === doc.depart && DEPARTS[q.piece]);
-    if (!p) for (const k of Object.keys(DEPARTS)) { p = doc.pieces.find((q) => q.piece === k); if (p) break; }
-    if (!p) return null; const d = DEPARTS[p.piece], a = (p.ry || 0) * RAD; return { objet: p.id + '.' + d[0], geste: d[1], dx: Math.cos(a) * (d[2] || 1), dy: 0, dz: -Math.sin(a) * (d[2] || 1), force: 1, piece: p.id };
-  }
+  const departDe = () => departAuto(doc);
   function construire() {
     const L = doc.ficelles.filter((f) => existe(f.de) && (Array.isArray(f.vers) || existe(f.vers))), dep = departDe(), o = Object.assign({}, doc.base || { id: 'atelier-' + doc.montage, nom: doc.nom, montage: doc.montage, decor: doc.decor, tache: '' }, { pieces: copie(doc.pieces), ficelles: copie(L), depart: dep, vue: vueDef });
     if (!dep) delete o.depart;
@@ -209,13 +347,31 @@ J.ecrans.atelier = function (racine, arg) {
   function reprendre(t) { const o = JSON.parse(t); doc.pieces = o.pieces; doc.ficelles = o.ficelles; doc.depart = o.depart; doc.but = o.but; stock = o.stock; }
   function noter() { const t = etat(); if (annules[annules.length - 1] === t) return; annules.push(t); if (annules.length > 80) annules.shift(); refaits.length = 0; majBarre(); }
   function brouillon() { if (mode === 'libre') { const d = copie(Object.assign({}, doc, { base: null, baseId: doc.base ? doc.base.id : null })); U.garder('brouillon-' + doc.montage, d); if (doc.cle) sauver(doc); } else if (mode === 'copie' && annules.length > 1) sauver(doc); else if (mode === 'reparer') U.garder('reparer-' + arg.def.id, { pieces: doc.pieces.filter((p) => !vis.has(p.id)), ficelles: doc.ficelles.filter((f) => !vis.has(f.id)) }); } /* une copie se garde toute seule dès le premier changement */
-  function change() { noter(); refaire(); brouillon(); majBac(); majPanneau(); fantome = null; fantomeDans = 0.45; trace = []; croix = null; }
+  function change() { if (continue_ && !continue_.garde) finContinue(); if (idee && !idee.garde) idee = null; noter(); refaire(); brouillon(); majBac(); majPanneau(); fantome = null; fantomeDans = 0.45; trace = []; croix = null; cadrer(); majBas(); }
   function annuler() { if (annules.length < 2) return; refaits.push(annules.pop()); reprendre(annules[annules.length - 1]); sel = selF = null; refaire(); brouillon(); majBac(); majPanneau(); majBarre(); fantome = null; fantomeDans = 0.4; }
   function retablir() { if (!refaits.length) return; const t = refaits.pop(); annules.push(t); reprendre(t); sel = selF = null; refaire(); brouillon(); majBac(); majPanneau(); majBarre(); fantome = null; fantomeDans = 0.4; }
 
   /* ── caméra ── */
-  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: 0, bas: 0 } : { gauche: petit ? 176 : 232, droite: 0, haut: petit ? 56 : 78, bas: petit ? 8 : 96 }; };
+  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: 0, bas: 0 } : { gauche: petit ? 176 : 232, droite: 0, haut: petit ? 56 : 78, bas: petit ? (continue_ && continue_.props ? 86 : 8) : 96 }; };
   function camera() { const g = marges(), lu = innerWidth - g.gauche - g.droite, hu = innerHeight - g.haut - g.bas; s.marge(g); s.camera({ x: cam.x, y: cam.y, z: 0, l: cam.l, h: cam.l * hu / lu, lacet: 0, tangage: plat ? 0.012 : 0.1, zoom: 1, coupe: true }); }
+  const LMIN = () => petit() ? 7.2 : 6.2;
+  /* ce que la machine occupe, poulies comprises ; `plus` : d'autres boîtes (les fantômes) */
+  function etendue(plus) {
+    let x0 = 9e9, x1 = -9e9, y0 = 9e9, y1 = -9e9; const va = (x, y, rx, ry) => { x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); y0 = Math.min(y0, y - ry); y1 = Math.max(y1, y + ry); };
+    if (m) for (const o of m.objets) { if (!o.mp || !o.mp.piece || o.mp.decor || o.y < -0.5) continue; const t = o.taille || [0.4, 0.4, 0.4], r = Math.max(t[0], t[2]) / 2; va(o.x, o.y, Math.abs(1 - 2 * o.qz * o.qz) * r + 0.05, t[1] / 2); }
+    for (const f of doc.ficelles) for (const q of f.par || []) va(q[0], q[1], 0.2, 0.2);
+    for (const b of plus || []) va(b[0], b[1], b[2], b[3]);
+    return x0 > x1 ? null : { x0, x1, y0: Math.max(0, y0), y1 };
+  }
+  /* force : on recadre ; sinon on ne touche à la vue que si quelque chose sort (ou frôle le bord), et jamais pour se rapprocher */
+  function cadrer(force, plus) {
+    if (essai) return; const g = marges(), lu = innerWidth - g.gauche - g.droite, hu = innerHeight - g.haut - g.bas, as = lu / hu, E = etendue(plus), c = vise || cam;
+    if (!E) { if (force) { cam.x = 0; cam.l = LMIN(); cam.y = cam.l / as / 2 - 0.5; vise = null; camera(); } return; }
+    if (!force && E.x0 > c.x - c.l / 2 + 0.55 && E.x1 < c.x + c.l / 2 - 0.55 && E.y1 < c.y + c.l / as / 2 - 0.35 && E.y0 > c.y - c.l / as / 2 - 0.1) return;
+    const w = E.x1 - E.x0 + 1.9, bas_ = E.y0 < 1.3 ? 0 : E.y0 - 0.6, h = E.y1 - bas_ + 1.1, l = borne(Math.max(w, h * as, force ? LMIN() : c.l), LMIN(), 15.5), hv = l / as;
+    const n = { x: borne((E.x0 + E.x1) / 2, -5.5, 5.5), y: bas_ === 0 && E.y1 < hv - 0.9 ? hv / 2 - 0.5 : (bas_ + E.y1) / 2 + 0.05, l };
+    if (force) { Object.assign(cam, n); vise = null; camera(); } else vise = n;
+  }
   /* écran → monde, sur un plan z = c (ou y = c) */
   function sur(px, py, z) { const r = s.rayon(px, py), t = (z - r.o.z) / (r.d.z || -1e-6); return [r.o.x + r.d.x * t, r.o.y + r.d.y * t, z]; }
   function auSol(px, py, y) { const r = s.rayon(px, py); if (r.d.y > -0.02) return null; const t = (y - r.o.y) / r.d.y; return [r.o.x + r.d.x * t, y, r.o.z + r.d.z * t]; }
@@ -234,15 +390,7 @@ J.ecrans.atelier = function (racine, arg) {
     for (const q of autres) { const d = dessus(q); if (d && Math.abs(p.x - d.x) < d.l / 2 + 0.05 && Math.abs(p.y - d.y) < 0.28 && (plat || Math.abs((p.z || 0) - d.z) < 0.6)) { p.y = net(d.y); if (!plat) p.z = d.z; snap = [p.x, p.y, p.z || 0]; return; } }
     if (p.y < 0.35) p.y = 0;
   }
-  /* au mur, ce qui doit tenir debout reçoit son étagère */
-  function appuyer(p) {
-    const k = doc.pieces.findIndex((q) => q.sous === p.id), sup = k >= 0 ? doc.pieces[k] : null;
-    const porte = p.y < 0.05 || !APPUI[p.piece] || doc.pieces.some((q) => { if (q.sous === p.id || q.id === p.id) return false; const d = dessus(q); if (d && Math.abs(p.x - d.x) < d.l / 2 + 0.05 && Math.abs(p.y - d.y) < 0.06) return true; return q.piece === 'gouttiere' && (p.piece === 'boule' || p.piece === 'perchoir') && p.x > Math.min(q.x, ports(q, doc.montage).sortie[0]) - 0.1 && p.x < Math.max(q.x, ports(q, doc.montage).sortie[0]) + 0.1 && Math.abs(p.y - q.y) < 0.5; });
-    if (porte) { if (sup) doc.pieces.splice(k, 1); return; }
-    const r = reglagesDe(p), l = p.piece === 'dominos' ? Math.min(6, (r.n - 1) * 0.27 + 0.5) : p.piece === 'quilles' ? r.n * 0.34 + 0.3 : p.piece === 'bascule' ? 0.7 : p.piece === 'catapulte' ? 1.8 : 1, cx = p.piece === 'dominos' ? p.x + sens(p) * (r.n - 1) * 0.135 : p.piece === 'quilles' ? p.x + sens(p) * (r.n - 1) * 0.17 : p.x;
-    const e = { id: sup ? sup.id : 'sup-' + p.id, piece: 'etagere', x: net(cx), y: p.y, z: p.z || 0, longueur: net(Math.max(0.6, l)), profondeur: plat ? 0.5 : 0.8, sous: p.id };
-    if (sup) doc.pieces[k] = e; else doc.pieces.unshift(e);
-  }
+  const appuyer = (p) => appui(doc.pieces, p, doc.montage);
 
   /* ── poser ── */
   const libreId = (nom) => { const q = manques.find((x) => x.piece === nom && !doc.pieces.some((p) => p.id === x.id)); if (q) return q.id; let i = 1; const b = nom.replace(/[^a-z]/g, ''); while (doc.pieces.some((p) => p.id === b + i)) i++; return b + i; };
@@ -307,6 +455,8 @@ J.ecrans.atelier = function (racine, arg) {
   const toile = J.toile(), calque = el('canvas', 'mp-calque', racine), cx = calque.getContext('2d');
   const barre = el('div', 'mp-barre-atelier', racine), bac = el('div', 'mp-bac', racine), panneau = el('div', 'mp-panneau', racine), bulle = el('div', 'mp-bulle', racine), bas = el('div', 'mp-bas-atelier', racine), couche = el('div', 'mp-couche', racine);
   panneau.hidden = true; bulle.hidden = true;
+  const tiroir = el('button', 'mp-tiroir', racine); tiroir.type = 'button'; tiroir.innerHTML = vignette('dominos'); el('span', null, tiroir, 'Pièces'); tiroir.addEventListener('click', () => { replier(false); U.son('page'); });
+  function replier(on) { racine.classList.toggle('mp-replie', !!on && petit()); }
   let tBulle = 0; function dire(t, d) { bulle.textContent = t; bulle.hidden = false; bulle.style.animation = 'none'; void bulle.offsetWidth; bulle.style.animation = ''; tBulle = d || 3.5; }
   const retour = () => J.aller(mode === 'lecon' ? 'accueilAtelier' : mode === 'libre' ? 'accueilAtelier' : 'maison', mode === 'lecon' || mode === 'libre' ? undefined : { piece: arg.def.piece });
   bouton(barre, { icone: 'maison', nom: 'Retour', classe: 'mp-rond', clic: retour });
@@ -319,6 +469,62 @@ J.ecrans.atelier = function (racine, arg) {
   const bEssai = bouton(bas, { icone: 'lecture', texte: mode === 'saboter' ? 'La catastrophe' : 'Essayer', classe: 'mp-plaque mp-grande mp-vert mp-essayer', clic: () => essayer() });
   const bReprise = bouton(bas, { icone: 'annuler', texte: 'Juste avant', nom: 'Reprendre juste avant la panne', classe: 'mp-plaque mp-grande mp-reprise', clic: () => essayer(true) }); bReprise.hidden = true;
   const oublier = () => { if (reprise) { reprise.w.liberer(); reprise = null; } bReprise.hidden = true; };
+  /* une page blanche intimide : on pose un petit enchaînement déjà éprouvé, à prolonger */
+  const bIdee = el('button', 'mp-idee', racine); bIdee.type = 'button'; bIdee.innerHTML = '<svg viewBox="0 0 64 64"><path d="M32 6C19 6 12 15 12 25c0 8 5 11 8 16l2 7h20l2-7c3-5 8-8 8-16C52 15 45 6 32 6z" fill="#ffd23c" stroke="#241611" stroke-width="3.5" stroke-linejoin="round"/><path d="M23 53h18M26 59h12" stroke="#241611" stroke-width="4" stroke-linecap="round"/><path d="M26 30l6 8 6-8" fill="none" stroke="#241611" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'; el('span', null, bIdee, 'Une idée ?'); bIdee.hidden = true;
+  bIdee.addEventListener('click', () => poserIdee());
+  function poserIdee() {
+    if (essai || !pret) return; const vues = U.lire('idees', []), libres = MP.idees.map((x, i) => i).filter((i) => vues.indexOf(i) < 0 && (!idee || idee.i !== i)), L = libres.length ? libres : MP.idees.map((x, i) => i).filter((i) => !idee || idee.i !== i), i = vues.length || idee ? L[Math.floor(Math.random() * L.length)] : 0, I = MP.idees[i];
+    U.garder('idees', libres.length > 1 ? vues.concat(i) : [i]);
+    const xs = I.pieces.map((p) => p.x), dx = -(Math.min(...xs) + Math.max(...xs)) / 2;
+    doc.pieces = copie(I.pieces).map((p) => Object.assign(p, { x: net(p.x + dx), z: p.z || 0 })); doc.ficelles = copie(I.ficelles || []).map((f) => Object.assign(f, { par: f.par.map((q) => [net(q[0] + dx), q[1], q[2]]) })); doc.depart = I.depart; doc.but = I.but; sel = selF = null; replier(false);
+    idee = { i, garde: true }; change(); idee.garde = false; idee.neuve = true; U.son('pose'); cadrer(true); majBas(); dire('« ' + I.nom + ' ». Essaie-la, puis prolonge.', 7);
+  }
+  const bSuite = bouton(bas, { icone: 'plus', texte: 'Continue', nom: 'Et après ? Des pièces pour continuer', classe: 'mp-plaque mp-grande mp-suite', clic: () => lancerContinue() }); bSuite.hidden = true;
+  const plateau = el('div', 'mp-plateau-suite', racine); plateau.hidden = true;
+  function majBas() {
+    const vide = !doc.pieces.length; bIdee.hidden = !(mode === 'libre' && !doc.base && !essai && vide); bIdee.classList.toggle('mp-idee-autre', false);
+    if (mode === 'libre' && !doc.base && !essai && idee && !vide) { bIdee.hidden = false; bIdee.classList.add('mp-idee-autre'); bIdee.querySelector('span').textContent = 'Une autre'; } else bIdee.querySelector('span').textContent = 'Une idée ?';
+    bSuite.hidden = !((mode === 'libre' || mode === 'copie') && !essai && !vide && departDe()); bSuite.classList.toggle('mp-actif', !!continue_);
+  }
+  function finContinue() { const avait = continue_ && continue_.props; continue_ = null; plateau.hidden = true; plateau.innerHTML = ''; if (bSuite) bSuite.classList.remove('mp-actif'); if (avait && s && !essai) camera(); }
+  function lancerContinue() {
+    if (essai || !pret) return; if (continue_) { finContinue(); return; }
+    if (!departDe()) { dire('Il faut d’abord quelque chose qui démarre.', 4); return; }
+    sel = selF = null; outil = null; majOutil(); majPanneau(); replier(true); fantome = null; chercherSuite(null); bSuite.classList.add('mp-actif'); dire('L’oie réfléchit…', 30);
+  }
+  /* le but (cloche, quilles, panier) est la fin : on cherche la suite sans lui, et il ira se remettre au bout */
+  function chercherSuite(but) {
+    const sans = doc.pieces.filter((p) => p.id !== 'fin' && p.sous !== 'fin');
+    continue_ = { gen: MP.continuer(Object.assign({}, doc, { pieces: copie(sans), ficelles: copie(doc.ficelles) }), but ? 8 : 4), props: null, but };
+  }
+  function calculerContinue() {
+    const c = continue_; if (!c || c.props) return; const t0 = performance.now(); let r;
+    try { do r = c.gen.next(); while (!r.done && performance.now() - t0 < 9); } catch (e) { console.warn(e.message); finContinue(); return; }
+    if (!r.done) return; bulle.hidden = true;
+    if (c.but) { /* le but reprend sa place au nouveau bout */ const q = r.value.find((q) => q.type === c.but); if (q) { const p = Object.assign(copie(q.pieces[0]), { id: 'fin' }); doc.pieces.push(p); appui(doc.pieces, p, doc.montage); doc.but = c.but; continue_ = null; change(); dire('Le but a suivi.', 3); lancerContinue(); return; } continue_ = null; chercherSuite(null); return; }
+    const fin = doc.pieces.find((p) => p.id === 'fin'), L_ = r.value.filter((q) => !fin || q.type !== fin.piece).slice(0, 3); /* le but, lui, suit tout seul */
+    if (!L_.length) { finContinue(); replier(false); dire('Là, je sèche. Déplace la fin et redemande.', 5); return; }
+    c.props = L_.map((q) => { const essai_ = { pieces: copie(doc.pieces).concat(copie(q.pieces)) }; for (const p of q.pieces) appui(essai_.pieces, essai_.pieces.find((x) => x.id === p.id), doc.montage);
+      const w = MP.monter(definition(Object.assign({}, doc, { pieces: essai_.pieces, ficelles: doc.ficelles.concat(q.ficelles) })), 1, { photos: false }); let x0 = 9, x1 = -9, y0 = 9, y1 = -9, z = 0;
+      for (const o of w.objets) { if (!o.mp || o.mp.piece !== q.pieces[0].id || o.mp.decor) continue; const t = o.taille || [0.4, 0.4, 0.4], rx = Math.max(t[0], t[2]) / 2; x0 = Math.min(x0, o.x - rx); x1 = Math.max(x1, o.x + rx); y0 = Math.min(y0, o.y - t[1] / 2); y1 = Math.max(y1, o.y + t[1] / 2); z = o.z; } w.liberer();
+      const img = new Image(), h = vignette(q.type).match(/src="([^"]+)"/); if (h) img.src = h[1]; return Object.assign(q, { boite: [x0, y0, x1, y1, z], img: h ? img : null }); });
+    plateau.innerHTML = ''; plateau.hidden = false; el('b', null, plateau, 'Et après ?');
+    c.props.forEach((q) => { const b = el('button', 'mp-item', plateau); b.type = 'button'; b.innerHTML = vignette(q.type); el('span', null, b, q.ficelles.length ? 'Ficelle et ' + nomDe(q.type).toLowerCase() : nomDe(q.type)); b.addEventListener('click', () => prendre(q)); });
+    bouton(plateau, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond', clic: () => { finContinue(); replier(false); } });
+    camera(); if (petit()) cam.y = Math.max(cam.y, cam.l * (innerHeight - 142) / (innerWidth - 176) / 2 - 0.45);
+    cadrer(false, c.props.map((q) => [(q.boite[0] + q.boite[2]) / 2, (q.boite[1] + q.boite[3]) / 2, (q.boite[2] - q.boite[0]) / 2, (q.boite[3] - q.boite[1]) / 2]));
+  }
+  function prendre(q) {
+    const fin = doc.pieces.find((p) => p.id === 'fin'), but = fin && q.type !== fin.piece ? fin.piece : null, L = copie(q.pieces);
+    if (fin) { doc.pieces = doc.pieces.filter((p) => p !== fin && p.sous !== 'fin'); doc.but = null; }
+    if (fin && q.type === fin.piece) { L[0].id = 'fin'; doc.but = fin.piece; }
+    doc.pieces = doc.pieces.concat(L); for (const p of L) appui(doc.pieces, p, doc.montage); doc.ficelles = doc.ficelles.concat(copie(q.ficelles));
+    finContinue(); U.son('pose'); change(); if (but) { sel = selF = null; replier(true); chercherSuite(but); bSuite.classList.add('mp-actif'); dire('Le but déménage…', 30); } else lancerContinue();
+  }
+  /* le fantôme : la vignette en transparence, à sa place, avec un « + » */
+  function boiteEcran(q) { const [x0, y0, x1, y1, z] = q.boite, a = ec([x0, y1, z]), b = ec([x1, y0, z]); const cx_ = (a.x + b.x) / 2, cy_ = (a.y + b.y) / 2, l = Math.max(56, b.x - a.x), h = Math.max(56, b.y - a.y); return { x: cx_ - l / 2, y: cy_ - h / 2, l, h }; }
+  function fantomeSous(px, py) { if (!continue_ || !continue_.props) return null; let best = null, d = 1e9; for (const q of continue_.props) { const b = boiteEcran(q), k = Math.hypot(px - b.x - b.l / 2, py - b.y - b.h / 2); if (px > b.x - 8 && px < b.x + b.l + 8 && py > b.y - 8 && py < b.y + b.h + 8 && k < d) { d = k; best = q; } } return best; }
+
   function majBarre() { bAn.disabled = annules.length < 2; bRe.disabled = !refaits.length; }
   function majOutil() { bFic.classList.toggle('mp-actif', !!outil && outil.t === 'ficelle'); bac.querySelectorAll('.mp-item').forEach((b) => b.classList.toggle('mp-actif', !!outil && outil.t === 'pose' && b.dataset.p === outil.p)); if (outil && outil.t === 'ficelle') dire('Ce qui tire d’abord. Ce qui est tiré ensuite.', 9); else if (outil && outil.t === 'pose') dire(outil.p === 'dominos' ? 'Trace la file avec ton doigt.' : 'Touche la scène pour la poser.', 6); }
 
@@ -338,10 +544,10 @@ J.ecrans.atelier = function (racine, arg) {
     b.addEventListener('pointerdown', (e) => {
       if (b.disabled || essai) return; const x0 = e.clientX, y0 = e.clientY, id = e.pointerId; let p = null, fini = false;
       const bouger = (ev) => { if (ev.pointerId !== id) return; const dx = ev.clientX - x0, dy = ev.clientY - y0;
-        if (!p) { const dehors = ev.clientX > bac.getBoundingClientRect().right + 4; if (!(dehors || Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2)) return; if (!pret) return; p = creer(nom, ev.clientX, ev.clientY); if (!p) return finir(); sel = p.id; selF = null; outil = null; majOutil(); refaire(); majPanneau(); commencerDrag(p, ev.clientX, ev.clientY, true); }
+        if (!p) { const dehors = ev.clientX > bac.getBoundingClientRect().right + 4; if (!(dehors || Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2)) return; if (!pret) return; p = creer(nom, ev.clientX, ev.clientY); if (!p) return finir(); sel = p.id; selF = null; outil = null; majOutil(); replier(true); refaire(); majPanneau(); commencerDrag(p, ev.clientX, ev.clientY, true); }
         deplacer(ev.clientX, ev.clientY); };
       const finir = () => { fini = true; removeEventListener('pointermove', bouger); removeEventListener('pointerup', lacher); removeEventListener('pointercancel', annule); };
-      const lacher = (ev) => { if (ev.pointerId !== id) return; finir(); if (p) { if (ev.clientX < bac.getBoundingClientRect().right) { enlever(p); drag = null; change(); } else lacherDrag(); return; } if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 12) { U.son('prise'); if (outil && outil.p === nom) { const g = marges(); poser(nom, (g.gauche + innerWidth) / 2, innerHeight * 0.55); outil = null; majOutil(); } else { outil = { t: 'pose', p: nom }; sel = selF = null; majPanneau(); majOutil(); } } };
+      const lacher = (ev) => { if (ev.pointerId !== id) return; finir(); if (p) { if (ev.clientX < bac.getBoundingClientRect().right) { enlever(p); drag = null; change(); } else lacherDrag(); return; } if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 12) { U.son('prise'); if (outil && outil.p === nom) { const g = marges(); poser(nom, (g.gauche + innerWidth) / 2, innerHeight * 0.55); outil = null; majOutil(); } else { outil = { t: 'pose', p: nom }; sel = selF = null; majPanneau(); majOutil(); replier(true); } } };
       const annule = (ev) => { if (ev.pointerId !== id) return; finir(); if (p) { enlever(p); drag = null; change(); } };
       addEventListener('pointermove', bouger); addEventListener('pointerup', lacher); addEventListener('pointercancel', annule);
     });
@@ -352,16 +558,32 @@ J.ecrans.atelier = function (racine, arg) {
   let drag = null;
   function commencerDrag(p, px, py, neuf) {
     const w = sur(px, py, p.z || 0), lot = m.objets.filter((o) => o.mp && (o.mp.piece === p.id || o.mp.piece === 'sup-' + p.id)).map((o) => ({ o, x: o.x, y: o.y, z: o.z }));
-    drag = { p, ox: neuf ? 0 : p.x - w[0], oy: neuf ? 0 : p.y - w[1], x0: p.x, y0: p.y, z0: p.z || 0, lot, bouge: false };
+    const fils = []; for (const l of m.liens) { const de = lot.some((q) => q.o.id === l.a), vers = lot.some((q) => q.o.id === l.b); if (de || vers) fils.push({ l, de, vers, a: [l.ax, l.ay, l.az], b: [l.bx, l.by, l.bz] }); }
+    const nouds = attaches().filter((a) => a.piece === p.id);
+    drag = { p, ox: neuf ? 0 : p.x - w[0], oy: neuf ? 0 : p.y - w[1], x0: p.x, y0: p.y, z0: p.z || 0, lot, fils, nouds, bouge: false };
   }
   function deplacer(px, py) {
     if (!drag) return; const p = drag.p; let w = sur(px, py, drag.z0);
     p.x = net(borne(w[0] + drag.ox, -7.5, 7.5)); p.y = net(borne(w[1] + drag.oy, 0, 6.8));
     if (!plat) { p.z = drag.z0; if (w[1] + drag.oy < -0.05) { const g = auSol(px, py, 0); if (g) { p.z = net(borne(g[2], -2, 2.6)); p.x = net(borne(g[0] + drag.ox, -7.5, 7.5)); p.y = 0; } } }
     aimanter(p); drag.bouge = true;
-    for (const q of drag.lot) { q.o.x = q.o.x0 = q.x + p.x - drag.x0; q.o.y = q.o.y0 = q.y + p.y - drag.y0; q.o.z = q.o.z0 = q.z + (p.z || 0) - drag.z0; }
+    const dx = p.x - drag.x0, dy = p.y - drag.y0, dz = (p.z || 0) - drag.z0;
+    for (const q of drag.lot) { q.o.x = q.o.x0 = q.x + dx; q.o.y = q.o.y0 = q.y + dy; q.o.z = q.o.z0 = q.z + dz; }
+    for (const f of drag.fils) tendre(f, dx, dy, dz);
   }
-  function lacherDrag() { if (!drag) return; const d = drag; drag = null; snap = null; if (!d.bouge) return; aimanter(d.p); appuyer(d.p); U.son('pose'); change(); }
+  /* les bouts suivent ; la longueur se recale pour que la ficelle reste tendue */
+  function tendre(f, dx, dy, dz) {
+    const l = f.l, R_ = l.renvois || [], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    if (f.de) { l.ax = f.a[0] + dx; l.ay = f.a[1] + dy; l.az = f.a[2] + dz; } if (f.vers) { l.bx = f.b[0] + dx; l.by = f.b[1] + dy; l.bz = f.b[2] + dz; }
+    if (R_.length) { l.brinA = d([l.ax, l.ay, l.az], R_[0]); l.brinB = d([l.bx, l.by, l.bz], R_[R_.length - 1]); l.longueur = l.brinA + (l.milieu || 0) + l.brinB; } else l.longueur = d([l.ax, l.ay, l.az], [l.bx, l.by, l.bz]) + 0.02;
+  }
+  /* au lâcher, une poulie qui était à l'aplomb d'un bout le reste */
+  function suivrePoulies(d) {
+    const dx = d.p.x - d.x0, dy = d.p.y - d.y0;
+    for (const f of doc.ficelles) for (const [bout, i] of [['de', 0], ['vers', -1]]) { if (nomPiece(f[bout]) !== d.p.id || !(f.par || []).length) continue; const a = d.nouds.find((n) => n.nom === f[bout]), q = f.par[i < 0 ? f.par.length - 1 : 0]; if (!a) continue;
+      if (Math.abs(q[0] - a.v[0]) < 0.15) q[0] = net(q[0] + dx); if (q[1] > a.v[1] && q[1] < a.v[1] + dy + 0.6) q[1] = net(Math.min(6.6, a.v[1] + dy + 0.8)); }
+  }
+  function lacherDrag() { if (!drag) return; const d = drag; drag = null; snap = null; if (!d.bouge) return; aimanter(d.p); appuyer(d.p); suivrePoulies(d); U.son('pose'); change(); }
 
   /* ── le doigt sur la scène ── */
   const doigts = new Map(); let g = null;
@@ -370,6 +592,7 @@ J.ecrans.atelier = function (racine, arg) {
     if (doigts.size > 1) { if (drag) lacherDrag(); g = { t: 'pince' }; return; }
     const px = e.clientX, py = e.clientY; g = { t: 'vue', x: px, y: py, bouge: false };
     if (essai) return;
+    if (continue_) { const q = fantomeSous(px, py); if (q) { g = null; doigts.delete(e.pointerId); prendre(q); return; } }
     if (outil && outil.t === 'ficelle') { let best = null, d = 34; for (const a of attaches()) { const v = ec(a.v), k = Math.hypot(v.x - px, v.y - py); if (k < d && a.piece !== (outil.de || '').split('.')[0]) { d = k; best = a; } } if (best) g.t = 'attache', g.a = best; return; }
     if (outil && outil.t === 'pose') {
       if (outil.p === 'dominos') { const p = creer('dominos', px, py); if (p) { p.n = 2; appuyer(p); sel = p.id; refaire(); g = { t: 'file', p, x: px, y: py, pts: [] }; } return; }
@@ -382,9 +605,9 @@ J.ecrans.atelier = function (racine, arg) {
     const f = ficelleSous(px, py); if (f) g = { t: 'fil', f, x: px, y: py };
   }
   function move(e) {
-    const d = doigts.get(e.pointerId); if (!d || !g) return; const px = e.clientX, py = e.clientY, dx = px - d.x, dy = py - d.y, mpp = cam.l / (innerWidth - marges().gauche);
+    const d = doigts.get(e.pointerId); if (!d || !g) return; const px = e.clientX, py = e.clientY, dx = px - d.x, dy = py - d.y, mpp = cam.l / (innerWidth - marges().gauche); if (g.t === 'pince' || g.t === 'vue' && g.bouge) vise = null;
     if (g.t === 'pince') { if (doigts.size < 2) return; const [a, b] = [...doigts.values()], av = Math.hypot(a.x - b.x, a.y - b.y); d.x = px; d.y = py; const ap = Math.hypot(a.x - b.x, a.y - b.y); cam.l = borne(cam.l * av / Math.max(20, ap), 3, 17); cam.x = borne(cam.x - dx * mpp / 2, -6, 6); cam.y = borne(cam.y + dy * mpp / 2, 0.3, 5.5); camera(); return; }
-    d.x = px; d.y = py; if (g.x != null && !g.bouge && Math.hypot(px - g.x, py - g.y) > 8) { g.bouge = true; if (g.t === 'piece') { sel = g.p.id; selF = null; majPanneau(); if (vis.has(sel)) { dire('Celle-là est vissée au mur.'); g.t = 'vue'; } else commencerDrag(g.p, g.x, g.y); } }
+    d.x = px; d.y = py; if (g.x != null && !g.bouge && Math.hypot(px - g.x, py - g.y) > 8) { g.bouge = true; if (g.t === 'piece') { sel = g.p.id; selF = null; majPanneau(); if (vis.has(sel)) { dire('Celle-là est vissée au mur.'); g.t = 'vue'; } else { replier(true); commencerDrag(g.p, g.x, g.y); } } }
     if (!g.bouge) return;
     if (g.t === 'piece') deplacer(px, py);
     else if (g.t === 'vue' || g.t === 'fil') { cam.x = borne(cam.x - dx * mpp, -6, 6); cam.y = borne(cam.y + dy * mpp, 0.3, 5.5); camera(); }
@@ -402,9 +625,9 @@ J.ecrans.atelier = function (racine, arg) {
     else if (q.t === 'file') { sale = false; outil = null; majOutil(); if (q.p.n <= 2 && !q.pts.length) q.p.n = 6; appuyer(q.p); U.son('pose'); change(); }
     else if (q.t === 'poignee') { sale = false; if (q.bouge) { appuyer(q.p); change(); } }
     else if (q.t === 'poulie') { sale = false; if (q.bouge) change(); }
-    else if (q.t === 'piece') { if (drag && px < bac.getBoundingClientRect().right && !stock) { const p = drag.p; drag = null; snap = null; enlever(p); change(); dire('Rangée dans le bac.'); } else if (drag) lacherDrag(); else { sel = q.p.id; selF = null; if (DEPARTS[q.p.piece] === undefined) { /* rien */ } U.son('cran', { v: 0.5 }); majPanneau(); if (vis.has(sel) && !(lecon && lecon.regle === sel)) dire(nomDe(q.p.piece) + ' : vissée. ' + (MP.pieces[q.p.piece].sens || '')); } }
+    else if (q.t === 'piece') { if (drag && px < bac.getBoundingClientRect().right && !stock) { const p = drag.p; drag = null; snap = null; enlever(p); change(); dire('Rangée dans le bac.'); } else if (drag) lacherDrag(); else { sel = q.p.id; selF = null; U.son('cran', { v: 0.5 }); replier(true); majPanneau(); if (vis.has(sel) && !(lecon && lecon.regle === sel)) dire(nomDe(q.p.piece) + ' : vissée. ' + (MP.pieces[q.p.piece].sens || '')); } }
     else if (q.t === 'fil') { if (!q.bouge) { selF = q.f.id; sel = null; majPanneau(); } }
-    else if (q.t === 'vue' && !q.bouge) { sel = selF = null; if (outil && outil.t === 'ficelle') { outil = null; majOutil(); bulle.hidden = true; } majPanneau(); }
+    else if (q.t === 'vue' && !q.bouge) { sel = selF = null; replier(false); if (continue_) finContinue(); if (outil && outil.t === 'ficelle') { outil = null; majOutil(); bulle.hidden = true; } majPanneau(); }
   }
   const molette = (e) => { if (!pret) return; e.preventDefault(); cam.l = borne(cam.l * Math.exp(e.deltaY * 0.0012), 3, 17); camera(); };
   const touches = (e) => { if (e.target.tagName === 'INPUT') return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? retablir() : annuler(); } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') retablir(); else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !vis.has(sel)) { enlever(piece(sel)); change(); } };
@@ -412,7 +635,7 @@ J.ecrans.atelier = function (racine, arg) {
 
   /* ── la fiche de la pièce choisie ── */
   function majPanneau() {
-    panneau.innerHTML = ''; const p = sel && piece(sel), f = selF && doc.ficelles.find((x) => x.id === selF);
+    panneau.innerHTML = ''; const p = sel && piece(sel), f = selF && doc.ficelles.find((x) => x.id === selF); racine.classList.toggle('mp-choisi', !!(p || f) && !essai);
     if (essai || (!p && !f) || (p && vis.has(p.id) && !(lecon && lecon.regle === p.id))) { panneau.hidden = true; return; } panneau.hidden = false;
     if (f) { el('b', null, panneau, 'Ficelle'); const r = el('div', 'mp-outils', panneau); if (!vis.has(f.id)) bouton(r, { icone: 'poubelle', nom: 'Défaire', classe: 'mp-rond mp-rouge', clic: () => { doc.ficelles = doc.ficelles.filter((x) => x !== f); selF = null; change(); } }); bouton(r, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond', clic: () => { selF = null; majPanneau(); } }); return; }
     el('b', null, panneau, nomDe(p.piece));
@@ -448,7 +671,7 @@ J.ecrans.atelier = function (racine, arg) {
   /* ═══ essayer ═══ */
   function essayer(juste) {
     if (!pret || essai) return; if (!juste) oublier(); const d = departDe(); if (!d && !(doc.base && !doc.base.depart)) { dire('Il faut quelque chose qui démarre : une bille, des dominos…', 4); famille = 0; majBac(); bac.classList.remove('mp-secoue'); void bac.offsetWidth; bac.classList.add('mp-secoue'); return; }
-    sel = selF = null; outil = null; majOutil(); majPanneau(); couche.innerHTML = ''; bulle.hidden = true;
+    sel = selF = null; outil = null; finContinue(); vise = null; majOutil(); majPanneau(); couche.innerHTML = ''; bulle.hidden = true; bIdee.hidden = true;
     essai = { t: 0, lance: false, calme: 0, dernier: null, fini: false, film: !!(doc.base && doc.base.etapes), traces: new Map(), acc: 0, n: 0, sauf: { x: cam.x, y: cam.y, l: cam.l }, reussi: false };
     racine.classList.add('mp-essai'); fantome = null; trace = []; croix = null;
     if (!essai.film) { let x0 = 9, x1 = -9, y1 = 1.6; for (const o of m.objets) { if (!o.mp || !o.mp.piece) continue; const t = o.taille || [0.5, 0.5, 0.5], r = Math.max(t[0], t[2]) / 2; x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); y1 = Math.max(y1, o.y + t[1] / 2); }
@@ -461,7 +684,7 @@ J.ecrans.atelier = function (racine, arg) {
   }
   function finEssai(silence) {
     if (!essai) return; U.sonMachine('taire'); const e = essai; essai = null; if (!silence && e.film && e.etapePanne > 0 && !(doc.base && doc.base.sansFin)) { reprise = { w: m, etape: e.etapePanne - 1 }; m = null; bReprise.hidden = false; } couche.innerHTML = ''; racine.classList.remove('mp-essai'); cam.x = e.sauf.x; cam.y = e.sauf.y; cam.l = e.sauf.l;
-    trace = [...e.traces.values()].filter((t) => t.long > 0.4); if (!e.reussi && e.dernier) croix = e.dernier; refaire(); majPanneau(); if (!silence && croix) dire('La croix : c’est là que ça s’est arrêté.', 5);
+    trace = [...e.traces.values()].filter((t) => t.long > 0.4); if (!e.reussi && e.dernier) croix = e.dernier; refaire(); majPanneau(); majBas(); if (!silence && croix) dire('La croix : c’est là que ça s’est arrêté.', 5);
   }
   /* ce qui bouge laisse des points ; le dernier à bouger dit où ça s'arrête */
   function suivreTraces(w, T) {
@@ -484,7 +707,8 @@ J.ecrans.atelier = function (racine, arg) {
     const panne = e.panne ? '« ' + e.panne + ' » n’est pas arrivé.' : null;
     el('p', null, c, sab ? (ok ? 'Elle marche encore. Vexant.' : 'Beau travail. L’oie prend des notes.') : ok ? (lecon ? lecon.question : mode === 'reparer' ? (doc.base.bravo || 'Réparée.') : 'Un geste de deux secondes, remplacé par une œuvre.') : panne || (lecon ? lecon.indices[1] : 'Regarde la croix : il manque de la route après.'));
     const r = el('div', 'mp-rangee', c);
-    bouton(r, { icone: 'marteau', texte: ok && !sab ? 'Continuer' : 'Corriger', classe: 'mp-plaque' + (ok ? '' : ' mp-vert'), clic: () => finEssai() });
+    bouton(r, { icone: 'marteau', texte: ok && !sab ? 'Revenir' : 'Corriger', classe: 'mp-plaque' + (ok ? '' : ' mp-vert'), clic: () => finEssai() });
+    if ((mode === 'libre' || mode === 'copie') && (ok || !e.panne)) bouton(r, { icone: 'plus', texte: 'Continue', classe: 'mp-plaque mp-vert', clic: () => { finEssai(true); lancerContinue(); } });
     if (ok && mode === 'libre') bouton(r, { icone: 'carnet', texte: 'Garder', classe: 'mp-plaque mp-vert', clic: () => { finEssai(true); menuGarder(); } });
     if (ok && lecon) { const i = MP.lecons.indexOf(lecon), suite = MP.lecons[i + 1]; const f = U.lire('lecons', {}); f[lecon.id] = 1; U.garder('lecons', f); bouton(r, { icone: 'lecture', texte: suite ? 'La suivante' : 'À toi', classe: 'mp-plaque mp-vert', clic: () => suite ? J.aller('atelier', { mode: 'lecon', lecon: suite }) : J.aller('accueilAtelier') }); }
     U.son(ok !== sab ? 'gagne' : 'perdu');
@@ -505,6 +729,7 @@ J.ecrans.atelier = function (racine, arg) {
     /* la trajectoire prévue, en pointillés */
     for (const t of trace) { cx.beginPath(); t.p.forEach((p, i) => { const v = ec(p); i ? cx.lineTo(v.x, v.y) : cx.moveTo(v.x, v.y); }); cx.setLineDash([0.1, 13]); cx.lineWidth = 9; cx.strokeStyle = 'rgba(36,22,17,.75)'; cx.stroke(); cx.lineWidth = 5; cx.strokeStyle = '#fff6da'; cx.stroke(); cx.setLineDash([]); const v = ec(t.p[t.p.length - 1]); rond(v.x, v.y, 7, 'rgba(255,246,218,.5)'); }
     if (croix) { const v = ec(croix); for (const [c, l] of [['#241611', 11], ['#e0442f', 6]]) { cx.strokeStyle = c; cx.lineWidth = l; cx.beginPath(); cx.moveTo(v.x - 13, v.y - 13); cx.lineTo(v.x + 13, v.y + 13); cx.moveTo(v.x + 13, v.y - 13); cx.lineTo(v.x - 13, v.y + 13); cx.stroke(); } }
+    if (continue_ && continue_.props) continue_.props.forEach((q, i) => { const b = boiteEcran(q), bat = 1 + Math.sin(performance.now() / 240 + i * 2) * 0.04; cx.save(); cx.translate(b.x + b.l / 2, b.y + b.h / 2); cx.scale(bat, bat); cx.globalAlpha = 0.55; if (q.img && q.img.complete && q.img.width) { const k = Math.min(b.l / q.img.width, b.h / q.img.height); cx.drawImage(q.img, -q.img.width * k / 2, -q.img.height * k / 2, q.img.width * k, q.img.height * k); } cx.globalAlpha = 1; cx.setLineDash([10, 8]); cx.lineWidth = 5; cx.strokeStyle = '#241611'; cx.strokeRect(-b.l / 2, -b.h / 2, b.l, b.h); cx.lineWidth = 2.5; cx.strokeStyle = '#9ff07a'; cx.strokeRect(-b.l / 2, -b.h / 2, b.l, b.h); cx.setLineDash([]); rond(b.l / 2, -b.h / 2, 14, '#9ccf7a'); cx.beginPath(); cx.moveTo(b.l / 2 - 6, -b.h / 2); cx.lineTo(b.l / 2 + 6, -b.h / 2); cx.moveTo(b.l / 2, -b.h / 2 - 6); cx.lineTo(b.l / 2, -b.h / 2 + 6); cx.lineWidth = 3.5; cx.strokeStyle = '#241611'; cx.stroke(); cx.restore(); });
     const dep = departDe(); if (dep) { const q = piece(dep.objet.split('.')[0]), b = q && boite(q.id); if (b) { const x = (b.x0 + Math.min(b.x1, b.x0 + 40)) / 2, y = Math.max(70, b.y0 - 8) + Math.sin(performance.now() / 260) * 3; cx.lineWidth = 4; cx.strokeStyle = '#241611'; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - 34); cx.stroke(); cx.beginPath(); cx.moveTo(x, y - 34); cx.lineTo(x + 26, y - 27); cx.lineTo(x, y - 18); cx.closePath(); cx.fillStyle = '#e0442f'; cx.fill(); cx.stroke(); } }
     if (piece('fin')) { const b = boite('fin'); if (b) { const x = (b.x0 + b.x1) / 2, y = b.y0 - 16 + Math.sin(performance.now() / 300) * 3; cx.font = '24px Bangers, sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 6; cx.strokeStyle = '#241611'; cx.strokeText('LE BUT', x, y); cx.fillStyle = '#ffd23c'; cx.fillText('LE BUT', x, y); } }
     if (outil && outil.t === 'ficelle') for (const a of attaches()) { if (outil.de && a.piece === outil.de.split('.')[0]) continue; const v = ec(a.v); rond(v.x, v.y, 13, 'rgba(255,210,60,.92)'); rond(v.x, v.y, 4, '#241611'); }
@@ -523,17 +748,17 @@ J.ecrans.atelier = function (racine, arg) {
   /* ═══ départ ═══ */
   (async function () {
     await FC.pret; if (mort) return;
-    if (doc.base && doc.base.pieces) { const w = MP.monter(MP.copie(doc.base), 1, { photos: false }), L = MP.largeur(doc.base, w); w.liberer(); cam.x = (L.x0 + L.x1) / 2; cam.l = borne(Math.max(L.x1 - L.x0 + 1.4, (L.y1 + 1) * (innerWidth - marges().gauche) / (innerHeight - marges().haut)), 8, 17); cam.y = L.y1 / 2; }
-    else { const petit = innerHeight < 520; cam.x = 0; cam.y = plat ? 2.5 : 1.9; cam.l = petit ? 13 : 11.2; }
-    vueDef = { x: cam.x, y: cam.y, z: 0, l: cam.l, h: cam.l * (innerHeight) / innerWidth, lacet: 0, tangage: plat ? 0.012 : 0.1 };
+    if (doc.base && doc.base.pieces) { const w = MP.monter(MP.copie(doc.base), 1, { photos: false }), L = MP.largeur(doc.base, w); w.liberer(); cam.x = (L.x0 + L.x1) / 2; cam.l = borne(Math.max(L.x1 - L.x0 + 1.4, (L.y1 + 1) * (innerWidth - marges().gauche) / (innerHeight - marges().haut)), 8, 17); cam.y = L.y1 / 2; vueDef = { x: cam.x, y: cam.y, l: cam.l }; }
+    else vueDef = { x: 0, y: plat ? 2.5 : 1.9, l: petit() ? 13 : 11.2 }; /* le décor est peint pour la vue large ; la caméra, elle, commence près */
+    Object.assign(vueDef, { z: 0, h: vueDef.l * innerHeight / innerWidth, lacet: 0, tangage: plat ? 0.012 : 0.1 }); if (!doc.base) { cam.x = 0; cam.l = petit() ? 7.2 : 6.2; cam.y = plat ? 1.6 : 1.3; }
     MP.roles['atelier-libre'] = { oie: { x: -7.4, y: 0, z: 0.4, ry: 40, taille: 0.85, siege: 1, table: [-1.18, 0.34], fond: 'the' } }; MP.roles['atelier-mur'] = { oie: null }; MP.roles['atelier-porte'] = { oie: { x: 7.6, y: -0.6, z: 1, ry: -38, taille: 0.9, fond: 'debout' } };
     s = J.scene(); s.sansFiger = true; s.marge(marges());
     const w = MP.monter(construire(), 1, { photos: false }); await J.charger3D(w.machine, w); if (mort) { w.liberer(); return; }
-    m = w; J.m = m; camera(); toile.style.visibility = 'visible'; pret = true; noter(); majBac(); majBarre(); fantomeDans = 0.6;
+    m = w; J.m = m; camera(); toile.style.visibility = 'visible'; pret = true; if (!doc.base) cadrer(true); noter(); majBac(); majBarre(); majBas(); fantomeDans = 0.6;
     if (lecon) dire(lecon.indices[0], 12);
     else if (mode === 'reparer') dire('Il manque des pièces. Essaie d’abord : tu verras où.', 8);
     else if (mode === 'saboter') menuSabotage();
-    else if (!doc.pieces.length) dire('Prends des dominos, trace une file, puis « Essayer ».', 9);
+    else if (!doc.pieces.length) dire('Prends des dominos, trace une file… ou demande une idée.', 9);
     if (arg.essai) essayer();
   })();
   function menuSabotage() {
@@ -546,6 +771,8 @@ J.ecrans.atelier = function (racine, arg) {
     image(dt) {
       if (!pret) return;
       if (tBulle > 0) { tBulle -= dt; if (tBulle <= 0) bulle.hidden = true; }
+      if (vise && !drag && !essai) { const k = 1 - Math.exp(-5 * dt); cam.x += (vise.x - cam.x) * k; cam.y += (vise.y - cam.y) * k; cam.l += (vise.l - cam.l) * k; if (Math.abs(vise.l - cam.l) + Math.abs(vise.x - cam.x) + Math.abs(vise.y - cam.y) < 0.02) { Object.assign(cam, vise); vise = null; } camera(); }
+      if (continue_ && !essai) calculerContinue();
       if (sale && performance.now() - refaitA > Math.min(700, Math.max(130, coute * 2.5))) { const q = sale; sale = false; const garderSel = sel; refaire(); sel = garderSel; if (q.sale) q.sale = false; fantome = null; fantomeDans = 0.5; trace = []; if (q.t === 'poignee') majPanneau(); }
       if (essai) {
         const e = essai; e.t += dt; if (!e.lance && e.t > 0.5) { m.lancer(); e.lance = true; U.sonMachine('lancer', m); }
@@ -557,12 +784,12 @@ J.ecrans.atelier = function (racine, arg) {
         if (e.lance && !e.fini) {
           if (ok) e.gagne = e.gagne || 0.001;
           if (!e.gagne && e.t > (e.film ? 120 : 30)) verdict(false); /* une bille peut rouler sans fin : on tranche */
-          else if (e.gagne) { e.gagne += dt; if (e.gagne > (e.film ? 4.5 : 1.6)) verdict(true); }
+          else if (e.gagne) { e.gagne += dt; if (e.gagne > (e.film ? 4.5 : 1.4) && (e.film || e.gagne > 9 || !m._agite())) verdict(true); }
           else if (m.panne && e.film) { e.calme += dt; if (e.calme > 2.2) { e.panne = m.panne.indice; e.etapePanne = m.panne.etape; e.dernier = [m.panne.x, m.panne.y, m.panne.z]; verdict(false); } }
-          else if (e.t > 1.6) { e.calme = m._agite() ? 0 : e.calme + dt; if (e.calme > (e.film ? 8 : 1.8)) { if (doc.but || doc.base) verdict(false); else { e.fini = true; croix = null; e.reussi = true; dire('Terminé. Ajoute-lui un but, ou rallonge-la.', 5); } } }
+          else if (e.t > 1.6) { e.calme = m._agite() ? 0 : e.calme + dt; if (e.calme > (e.film ? 8 : 1.8)) { if (doc.but || doc.base) verdict(false); else { e.fini = true; croix = null; e.reussi = true; const c = el('div', 'mp-carte mp-fin mp-verdict', couche); el('h2', null, c, 'ET APRÈS ?'); const r = el('div', 'mp-rangee', c); bouton(r, { icone: 'marteau', texte: 'Revenir', classe: 'mp-plaque', clic: () => finEssai() }); bouton(r, { icone: 'plus', texte: 'Continue', classe: 'mp-plaque mp-vert', clic: () => { finEssai(true); lancerContinue(); } }); const b0 = couche.querySelector('.mp-bas-essai'); if (b0) b0.hidden = true; } } }
         }
       } else {
-        if (fantomeDans > 0) { fantomeDans -= dt; if (fantomeDans <= 0) lancerFantome(); } pasFantome();
+        if (fantomeDans > 0) { fantomeDans -= dt; if (fantomeDans <= 0 && !continue_) lancerFantome(); } pasFantome();
         s.dessiner(1, dt);
       }
       dessinerCalque(dt);
@@ -570,8 +797,8 @@ J.ecrans.atelier = function (racine, arg) {
     taille() { if (s) { s.taille(innerWidth, innerHeight); camera(); } },
     quitter() { mort = true; J.attente(false); brouillon(); oublier(); toile.removeEventListener('pointerdown', down); toile.removeEventListener('pointermove', move); toile.removeEventListener('pointerup', up); toile.removeEventListener('pointercancel', up); toile.removeEventListener('wheel', molette); removeEventListener('keydown', touches); if (fantome) fantome.w.liberer(); if (m) m.liberer(); m = null; fantome = null; if (s) { s.sansFiger = false; s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); } U.sonMachine('taire'); },
     /* pour les essais */
-    A: { get doc() { return doc; }, get m() { return m; }, get essai() { return essai; }, get pret() { return pret; }, poser, essayer, finEssai, annuler, retablir, ecran: (v) => ec(v), nouer: (a, b) => { const f = nouer(a, b); if (f) change(); return f; }, choisir: (id) => { sel = id; selF = null; majPanneau(); }, ajouter: (p) => { doc.pieces.push(p); change(); }, change }
+    A: { get doc() { return doc; }, get m() { return m; }, get essai() { return essai; }, get pret() { return pret; }, poser, essayer, finEssai, annuler, retablir, poserIdee, lancerContinue, prendre, get continue_() { return continue_; }, get cam() { return cam; }, ecran: (v) => ec(v), nouer: (a, b) => { const f = nouer(a, b); if (f) change(); return f; }, choisir: (id) => { sel = id; selF = null; majPanneau(); }, ajouter: (p) => { doc.pieces.push(p); change(); }, change }
   };
 };
-MP.atelierOutils = { DEPARTS, FAMILLES, vignette, importer, ports };
+MP.atelierOutils = { DEPARTS, FAMILLES, vignette, importer, ports, appui, departAuto, definition };
 })();

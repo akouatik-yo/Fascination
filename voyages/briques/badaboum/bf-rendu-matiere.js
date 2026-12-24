@@ -40,6 +40,11 @@ vec3 papier(vec2 p, float g){ /* papiers peints abandonnés : rayures, pois, los
   float k = floor(al1(g * 17.3) * 5.0); vec3 a = k < 1.0 ? vec3(0.93, 0.62, 0.26) : k < 2.0 ? vec3(0.26, 0.55, 0.56) : k < 3.0 ? vec3(0.95, 0.83, 0.62) : k < 4.0 ? vec3(0.86, 0.50, 0.36) : vec3(0.95, 0.83, 0.62); vec3 b = a * vec3(0.90, 0.89, 0.90); vec2 q = p * 2.2; float m = 0.0;
   float t = al1(g * 5.1); if (t < 0.3) m = step(0.5, fract(p.x * 1.6)); else if (t < 0.55) { vec2 f = fract(q + vec2(0.5 * mod(floor(q.y), 2.0), 0.0)) - 0.5; m = 1.0 - smoothstep(0.16, 0.20, length(f)); } else if (t < 0.8) { vec2 f = abs(fract(q) - 0.5); m = step(f.x + f.y, 0.42); } else m = step(0.9, p.y) * 0.8; return mix(a, b, m); }
 void main(){
+#ifdef TREILLIS
+  { vec3 at = abs(normalize(vec3(vF < 1.5 ? 1.0 : 0.0, vF > 1.5 && vF < 3.5 ? 1.0 : 0.0, vF > 3.5 ? 1.0 : 0.0))), q = vE * vT, g3 = vL; float lon, tr, W; vec3 D = vT * 0.5; float ax = D.x > D.y && D.x > D.z ? 0.0 : D.y > D.z ? 1.0 : 2.0; bool bout = (ax < 0.5 && at.x > 0.5) || (ax > 0.5 && ax < 1.5 && at.y > 0.5) || (ax > 1.5 && at.z > 0.5);
+    lon = ax < 0.5 ? g3.x : ax < 1.5 ? g3.y : g3.z; if (at.x > 0.5) { tr = ax < 1.5 ? q.z : q.y; W = ax < 1.5 ? D.z : D.y; } else if (at.y > 0.5) { tr = ax < 0.5 ? q.z : q.x; W = ax < 0.5 ? D.z : D.x; } else { tr = ax < 0.5 ? q.y : q.x; W = ax < 0.5 ? D.y : D.x; }
+    float ep = clamp(W * 0.17, 0.07, 0.30), P2 = max(W * 2.0, 0.6), f = abs(fract(lon / P2 / 2.0) - 0.5) * 4.0 - 1.0; bool plein = abs(tr) > W - ep || (!bout && (abs(tr - f * W) < ep * 0.75 || abs(fract(lon / P2 + 0.5) - 0.5) * P2 < ep * 0.5)); if (!plein) discard; }
+#endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float ge = floor(vK.x + 0.5); vec3 base = vC.rgb; float id = 0.10 + 0.76 * fract(vC.w * 13.7 + vF * 0.171), g = 0.05, creux = 0.0, encre = 0.0;
   vec2 uv = vF < 1.5 ? vL.zy : vF < 3.5 ? vL.xz : vL.xy; float gr = texture2D(uBruit, uv * 0.11 + vC.w * 3.0).r, gf = texture2D(uBruit, uv * 0.55).g;
   if (vCas > 0.5) { /* cassure : béton cru, cailloux, fers coupés */
@@ -69,7 +74,7 @@ const V_BLOC_O = `${INST} ${GL.rot} void main(){ gl_Position = projectionMatrix 
 const F_O = 'void main(){ gl_FragColor = vec4(1.0); }';
 BF.uCoupe = { value: new T.Vector4(0, 0, 0, 0) };
 const unis = (p) => FC.uniformes(Object.assign({ uCoupe: BF.uCoupe }, BF.UO, p));
-let mB = null, mBO = null; BF.matBloc = () => mB || (mB = new T.ShaderMaterial({ uniforms: unis(), vertexShader: V_BLOC, fragmentShader: F_BLOC })); BF.matBlocO = () => mBO || (mBO = new T.ShaderMaterial({ vertexShader: V_BLOC_O, fragmentShader: F_O, side: T.DoubleSide }));
+let mB = null, mBO = null; BF.matBloc = () => mB || (mB = new T.ShaderMaterial({ uniforms: unis(), vertexShader: V_BLOC, fragmentShader: F_BLOC })); let mBT = null; BF.matTreillis = () => mBT || (mBT = new T.ShaderMaterial({ defines: { TREILLIS: 1 }, uniforms: unis(), vertexShader: V_BLOC, fragmentShader: F_BLOC, side: T.DoubleSide })); BF.matBlocO = () => mBO || (mBO = new T.ShaderMaterial({ vertexShader: V_BLOC_O, fragmentShader: F_O, side: T.DoubleSide }));
 
 /* ─── façades ─── géométrie en mètres ; aG : 0 enduit, 1 cadre, 2 vitre, 3 métal, 4 allège colorée, 5 volet, 6 store, 7 béton de rive, 8 toile */
 const V_FAC = `attribute float aG; ${INST} attribute float iV; varying vec3 vP, vN, vL, vB; varying vec4 vC, vK; varying float vCo, vVe; ${GL.rot} ${GL.brut}

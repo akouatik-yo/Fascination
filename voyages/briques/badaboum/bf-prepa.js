@@ -51,8 +51,13 @@ BF.ecrans.prepa = function (racine, a, jet) {
   const remonter = (d) => { const n = ih + d; if (n < 0 || n >= hist.length) return; ih = n; charges = JSON.parse(hist[n]); choisi = -1; noter(true); };
   const porte = (acc) => !an || !acc.elements || !acc.elements.length ? null : Math.max(...acc.elements.map((id) => an.charge[id] || 0));
 
+  /* qui ne fera pas son travail tel qu'elle est posée : elle fait déjà la tête */
+  let boudeuses = [];
+  const sourde = (c) => { const d = BF.charges[c.type], a = BF.accroche(S, c.accroche); if (d.classe && a.classe && !BF.coupe(c.type, a.classe)) return true;
+    return c.type === 'timide' && charges.some((q) => { if (q === c || BF.charges[q.type].bruit < 5 || q.t >= c.t || BF.charges[q.type].retard) return false; const b = BF.accroche(S, q.accroche); return Math.hypot(a.x - b.x, a.y - b.y) < 5; }); };
   function tout() {
     if (!pret) return;
+    boudeuses = charges.map((c) => c).sort((p, q) => p.t - q.t).map(sourde);
     s.coupe(S, charges.map((c) => ({ accroche: c.accroche, type: c.type, t: c.t })), null);
     dessinerPalette(); dessinerCalque(); dessinerTemps(); dessinerCadrans(); dessinerMenu();
     bd.disabled = ih <= 0; br.disabled = ih >= hist.length - 1; levier.classList.toggle('bf-pret', charges.length > 0);
@@ -218,7 +223,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   function glisser(e, i, p) {
     e.preventDefault(); e.stopPropagation(); finEcoute(); const c = charges[i]; if (!c) return; const enFan = fan.contains(p); const x0 = e.clientX, t0 = c.t, r = ligne.getBoundingClientRect(); let dernier = c.t;
     p.setPointerCapture(e.pointerId); p.classList.add('bf-prise'); montrerLoupe(i, e.clientX);
-    const mv = (ev) => { const nt = Math.round(borne(t0 + (ev.clientX - x0) / r.width * R, 0, 20) * 10) / 10; c.t = nt; if (nt !== dernier) { dernier = nt; J.son('tic', { gain: .25, vitesse: 2 }); } if (!enFan) p.style.left = X(Math.min(nt, R)) + '%'; else p.nextSibling.textContent = s1(nt); if (BF.charges[c.type].retard) dessinerBandes(); montrerLoupe(i, ev.clientX); dessinerCadrans(); };
+    const mv = (ev) => { const nt = Math.round(borne(t0 + (ev.clientX - x0) / r.width * R, 0, 20) * 10) / 10; c.t = nt; boudeuses = charges.map((q) => q).sort((p, q) => p.t - q.t).map(sourde); if (nt !== dernier) { dernier = nt; J.son('tic', { gain: .25, vitesse: 2 }); } if (!enFan) p.style.left = X(Math.min(nt, R)) + '%'; else p.nextSibling.textContent = s1(nt); if (BF.charges[c.type].retard) dessinerBandes(); montrerLoupe(i, ev.clientX); dessinerCadrans(); };
     const fin = () => { p.removeEventListener('pointermove', mv); p.removeEventListener('pointerup', fin); p.removeEventListener('pointercancel', fin); loupe.classList.remove('bf-vu'); if (c.t !== t0) { eventail = null; noter(); } else { choisi = choisi === i ? -1 : i; dessinerCalque(); dessinerMenu(); dessinerTemps(); } };
     p.addEventListener('pointermove', mv); p.addEventListener('pointerup', fin); p.addEventListener('pointercancel', fin);
   }
@@ -283,9 +288,10 @@ BF.ecrans.prepa = function (racine, a, jet) {
     if (mil - demi > gauche && mil + demi < droite) { r.y0 = ye; r.x0 = sx; r.x1 = innerWidth - sx; }
     libre0 = r; vue.z = 1; vue.x = vue.y = 0; appliquer();
   }
+  if (BF.prechauffer) BF.prechauffer(); /* le travailleur du tir est gardé prêt */
   (async () => {
     /* l'attente se peint d'abord ; la scène (longue la première fois) se monte derrière elle */
-    await J.peint(); if (!J.vivant(jet)) return; s = J.scene(); J.toile(true); s.libre = null; s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; };
+    await J.peint(); if (!J.vivant(jet)) return; s = J.scene(); J.toile(true); s.libre = null; s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; }; s.humeurCharge = (q) => boudeuses[q.i] ? 'contrariee' : null;
     await J.preparerScene(); await J.chargerPlanche(); if (!J.vivant(jet)) return;
     const cs = libre ? 'libre:' + JSON.stringify([m.structure, m.params, m.trous]) : m.id;
     s.coupe(S, [], null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
@@ -298,7 +304,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
 
   J._prepa = { get charges() { return charges; }, get vue() { return vue; }, ecran: (id) => ou(BF.accroche(S, id)), poser: (type, id, t) => { poser(type, BF.accroche(S, id)); if (t != null) { charges[charges.length - 1].t = t; noter(); } }, pret: () => pret };
   return {
-    quitter() { J._prepa = null; clearTimeout(repli); finEcoute(); },
+    quitter() { J._prepa = null; if (s) s.humeurCharge = null; clearTimeout(repli); finEcoute(); },
     image(dt) { if (!pret) return; if (ecoute) battre(dt); retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); },
     taille() { if (!pret) return; cadre(); oterMain(); s.dessiner(0); tout(); },
   };

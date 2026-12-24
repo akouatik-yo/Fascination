@@ -57,6 +57,9 @@ function boutonSon(parent) { return bouton(parent, { icone: sonVoulu ? 'son' : '
 
 /* ═══ écrans ═══ */
 const J = MP.jeu = { ecrans: {}, ecran: null, nom: '', s: null };
+/* ce qu'on affiche d'une machine (on ne dit pas « placard » : on dit « Derrière la porte ») */
+const TITRES = { placard: ['Derrière la porte', 'Refermer la porte.'] };
+J.nomDe = (d) => (TITRES[d.id] || [])[0] || d.nom; J.tacheDe = (d) => (TITRES[d.id] || [])[1] || d.tache;
 let racine = null, toile = null;
 J.aller = function (nom, arg) {
   if (J.ecran && J.ecran.quitter) J.ecran.quitter();
@@ -88,12 +91,17 @@ J.charger3D = async function (def, m, neuf) {
 
 /* ═══ le spectacle : une machine qui marche, et ce qu'on en fait ═══ */
 J.ecrans.spectacle = function (racine, arg) {
-  const def = arg.def, retour = arg.retour || (() => J.aller('maison', { piece: def.piece }));
-  let m = null, s = null, pret = false, mort = false, reste = 0, pause = false, lent = false, libre = null, finT = 0, fini = false, calme = 0, panneVue = null, graine = 1, attenteDepart = 1.3, pichenettes = 0;
-  const E = def.etapes || [];
+  const grande = arg.grande || null, def = arg.def, retour = arg.retour || (() => J.aller('maison', { piece: def.piece }));
+  let m = null, s = null, pret = false, mort = false, reste = 0, pause = false, lent = false, libre = null, finT = 0, fini = false, calme = 0, panneVue = null, graine = 1, attenteDepart = 1.3, pichenettes = 0, appel = null, tAction = 0;
+  const tournee = arg.tournee || null; /* « Tout regarder » : rien à toucher */
+  let g = null, chauffe = null, voile = 0; /* la grande chaîne : MP.enchainer conduit, `m` change de salle en salle */
+  const total = () => g ? g.total || g.m.machine.etapes.length : E.length, etape = () => g ? (g.etape != null ? g.etape : g.m.etape) : m.etape;
+  const E = grande ? new Array(grande.salles.reduce((n, q) => n + ((q.machine.etapes || []).length), 0)).fill(0) : def.etapes || [];
   const haut = el('div', 'mp-haut', racine), perles = el('div', 'mp-perles', haut), bas = el('div', 'mp-bas', racine), couche = el('div', 'mp-couche', racine);
-  E.forEach(() => el('i', null, perles)); if (!E.length) perles.hidden = true;
-  const cartel = el('div', 'mp-cartel', racine); el('b', null, cartel, def.nom || 'Ma machine'); if (def.tache) el('span', null, cartel, def.tache);
+  const anneau = el('div', 'mp-appel', racine), main = el('div', 'mp-main', racine); anneau.hidden = main.hidden = true; main.innerHTML = icone('main');
+  E.forEach(() => el('i', null, perles)); if (!E.length) perles.hidden = true; if (grande) perles.classList.add('mp-serrees');
+  const cartel = el('div', 'mp-cartel', racine), cNom = el('b', null, cartel, J.nomDe(def) || 'Ma machine'), cTache = def.tache ? el('span', null, cartel, J.tacheDe(def)) : null;
+  const noir = el('div', 'mp-sas', racine);
   bouton(bas, { icone: 'maison', nom: 'Retour', classe: 'mp-rond', clic: () => retour() });
   const bPause = bouton(bas, { icone: 'pause', nom: 'Pause', classe: 'mp-rond mp-gros', clic: () => { pause = !pause; bPause.innerHTML = icone(pause ? 'lecture' : 'pause'); if (MP.son) sonMachine('pause', pause); else if (pause) sonMachine('taire'); } });
   const bLent = bouton(bas, { icone: 'tortue', nom: 'Ralenti', classe: 'mp-rond', clic: () => { lent = !lent; bLent.classList.toggle('mp-actif', lent); } });
@@ -103,23 +111,58 @@ J.ecrans.spectacle = function (racine, arg) {
   const marque = el('div', 'mp-pichenettes', racine); marque.hidden = true;
 
   async function monter() {
-    pret = false; const neuf = MP.monter(def, graine, { bruit: graine === 1 ? 0 : 1 }); if (m) m.liberer(); m = neuf; J.m = m;
-    s = await J.charger3D(def, m); if (mort) return; s.sansFiger = false; sonMachine('taire'); s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); toile.style.visibility = 'visible';
-    reste = 0; finT = 0; fini = false; calme = 0; panneVue = null; libre = null; bAuto.hidden = true; couche.innerHTML = ''; attenteDepart = 1.3; pret = true; pause = false; bPause.innerHTML = icone('pause');
+    pret = false;
+    if (grande) { const neuf = MP.enchainer(typeof grande.id === 'string' && MP.grandes && MP.grandes.indexOf(grande) >= 0 ? grande.id : grande, graine, {}); if (g) g.liberer(); g = neuf; chauffe = null; m = g.m; }
+    else { const neuf = MP.monter(def, graine, { bruit: graine === 1 ? 0 : 1 }); if (m) m.liberer(); m = neuf; } J.m = m; J.g = g;
+    s = await J.charger3D(grande ? m.machine : def, m); if (mort) return; s.sansFiger = false; sonMachine('taire'); s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); toile.style.visibility = 'visible';
+    reste = 0; finT = 0; fini = false; calme = 0; panneVue = null; libre = null; bAuto.hidden = true; couche.innerHTML = ''; attenteDepart = 1.3; pause = false; bPause.innerHTML = icone('pause'); tAction = 0; prevenir(); pret = true;
   }
+  /* ce qui lance la machine : on le trouve, il frémit, on le touche */
+  function prevenir() {
+    appel = null; anneau.hidden = main.hidden = true; const d = m.machine.depart; if (!d || tournee) return;
+    let o = m.parId.get(d.objet) || m.objets.find((x) => x.mp && x.mp.piece === d.objet && !x.fixe) || m.objets.find((x) => x.mp && x.mp.piece === d.objet); if (!o) return;
+    const lot = o.type === 'mp-domino' ? [o] : m.objets.filter((x) => x === o || x.mp && o.mp && x.mp.piece === o.mp.piece && !x.fixe && !x.mp.decor && Math.hypot(x.x - o.x, x.y - o.y) < 0.8);
+    appel = { o, lot: lot.map((x) => ({ x, x0: x.x, y0: x.y })), t: 0, fort: 0, voir: null };
+  }
+  function partir() {
+    for (const q of appel.lot) { q.x.x = q.x.x0 = q.x0; q.x.y = q.x.y0 = q.y0; }
+    appel = null; anneau.hidden = main.hidden = true; U_.garder('main-vue', 1);
+    if (libre) { const c = libre; s.film.neuf(); Object.assign(s.film.c, { x: c.x, y: c.y, l: c.l, t: c.t }); libre = null; bAuto.hidden = true; }
+    if (g) g.lancer(); else m.lancer(); sonMachine('lancer', m);
+  }
+  function appeler(dt) {
+    const a = appel; a.t += dt; a.fort = Math.max(0, a.fort - dt);
+    /* d'abord toute la machine, puis on s'approche de ce qui attend le doigt */
+    if (a.t > 0.9 && !a.pris) { const c = s.film.c, u = borne((a.t - 0.9) / 1.3, 0, 1), k = u * u * (3 - 2 * u); if (!a.voir) a.voir = { x: c.x, y: c.y, l: c.l, t: c.t }; const l1 = Math.min(a.voir.l, 5.2), v = a.voir; libre = { x: v.x + (a.o.x - v.x) * k, y: v.y + (a.o.y + 0.35 - v.y) * k, z: 0, l: v.l + (l1 - v.l) * k, t: v.t }; }
+    const cycle = (a.t % 1.5) / 1.5, bat = a.fort > 0 || cycle < 0.3 ? Math.sin(a.t * 46) * (a.fort > 0 ? 0.05 : 0.028) : 0;
+    for (const q of a.lot) { q.x.x = q.x.x0 = q.x0 + bat; q.x.y = q.x.y0 = q.y0 + Math.abs(bat) * 0.3; }
+    if (a.t > 1.2) { const e = s.ecran(a.o.x, a.o.y, a.o.z); anneau.hidden = false; anneau.style.left = e.x + 'px'; anneau.style.top = e.y + 'px'; if (!U_.lire('main-vue', 0)) { main.hidden = false; main.style.left = e.x + 'px'; main.style.top = e.y + 'px'; } }
+  }
+  const surAppel = (px, py) => appel && appel.lot.some((q) => { const e = s.ecran(q.x.x, q.x.y, q.x.z); return Math.hypot(e.x - px, e.y - py) < 80; });
   function recommencer() { graine = graine % 97 + 1; pichenettes = 0; marque.hidden = true; monter(); }
+  const U_ = { lire, garder };
 
   /* ── panne ── */
+  /* la grande chaîne change de salle, sous le noir */
+  function salle() { m = g.m; J.m = m; s.monde(m, m.machine); if (!g.sas) voile = 0.5; const q = grande.salles[g.i]; cNom.textContent = q.nom || m.machine.nom; if (cTache) cTache.textContent = grande.nom; sonMachine('lancer', m); }
   function panne() {
-    panneVue = m.panne.etape; couche.innerHTML = ''; const p = el('div', 'mp-panne', couche); el('h2', null, p, 'PANNE !'); el('p', null, p, m.panne.indice ? '« ' + m.panne.indice + ' » n’est pas arrivé.' : 'Quelque chose boude.');
+    const P_ = g ? g.panne : m.panne; panneVue = P_.etape; couche.innerHTML = ''; const p = el('div', 'mp-panne', couche); el('h2', null, p, 'PANNE !'); el('p', null, p, P_.indice ? '« ' + P_.indice + ' » n’est pas arrivé.' : 'Quelque chose boude.');
     const r = el('div', 'mp-rangee', p);
     bouton(r, { icone: 'encore', texte: 'Du début', classe: 'mp-plaque mp-grande', clic: () => recommencer() });
-    bouton(r, { icone: 'annuler', texte: 'Juste avant', classe: 'mp-plaque mp-grande mp-vert', clic: () => { const k = Math.max(0, panneVue - 1); m.revenir(k); panneVue = null; couche.innerHTML = ''; calme = 0; } });
+    bouton(r, { icone: 'annuler', texte: 'Juste avant', classe: 'mp-plaque mp-grande mp-vert', clic: () => { const k = Math.max(0, panneVue - 1); (g || m).revenir(k); panneVue = null; couche.innerHTML = ''; calme = 0; } });
     const d = el('div', 'mp-astuce', p); d.innerHTML = icone('main') + '<span>…ou une pichenette sur la pièce.</span>';
     son('non');
   }
+  /* « vue » : jusqu'au bout, ou assez longtemps pour les machines sans fin */
+  let duree = 0, notee = false;
+  function noter() { if (notee || !def.id || arg.essai || grande) return; notee = true; const v = lire('vues', {}); v[def.id] = 1; garder('vues', v); }
+  function suivante() { if (!tournee || parti) return; parti = true; J.aller('maison', { voyage: { L: tournee.L, i: tournee.i + 1 } }); }
+  let parti = false;
+  if (tournee) bouton(bas, { icone: 'lecture', texte: 'Suivante', classe: 'mp-plaque', clic: suivante });
   function fin(reussi) {
-    fini = true; couche.innerHTML = ''; const p = el('div', 'mp-carte mp-fin' + (reussi ? '' : ' mp-rate'), couche);
+    fini = true; couche.innerHTML = ''; if (reussi) noter();
+    if (tournee) { const p = el('div', 'mp-carte mp-fin mp-fin-tour', couche); el('p', null, p, reussi ? (def.bravo || 'Et voilà.') : 'Raté. La visite continue.'); if (reussi) son('gagne'); setTimeout(() => { if (!mort) suivante(); }, 2800); return; }
+    const p = el('div', 'mp-carte mp-fin' + (reussi ? '' : ' mp-rate'), couche);
     el('h2', null, p, reussi ? 'ET VOILÀ !' : 'PRESQUE…'); el('p', null, p, reussi ? (def.bravo || 'Vingt mécanismes. Un geste de deux secondes. Parfait.') : (def.ratees || ['La machine a d’autres projets.'])[graine % (def.ratees || [1]).length]);
     if (pichenettes) el('small', null, p, pichenettes === 1 ? 'Avec une pichenette. La machine s’en souvient.' : 'Avec ' + pichenettes + ' pichenettes. La machine s’en souvient.');
     const r = el('div', 'mp-rangee', p);
@@ -131,9 +174,9 @@ J.ecrans.spectacle = function (racine, arg) {
 
   /* ── le doigt : glisser = vue libre ; pincer = zoom ; donner un coup sec sur une pièce = pichenette ── */
   const doigts = new Map(); let geste = null;
-  function prendreLibre() { if (libre) return; const c = s.film.c; libre = { x: c.x, y: c.y, z: c.z * 0.5, l: c.l, t: c.t }; bAuto.hidden = false; }
+  function prendreLibre() { if (appel) appel.pris = true; if (libre) return; const c = s.film.c; libre = { x: c.x, y: c.y, z: c.z * 0.5, l: c.l, t: c.t }; bAuto.hidden = false; }
   function proche(px, py) { let best = null, d = 60; for (const o of m.objets) { if (o.fixe || o.ouvre || o.mort || (o.mp && (o.mp.tenu || o.mp.decor)) || o.laissePasser) continue; const e = s.ecran(o.x, o.y, o.z), k = Math.hypot(e.x - px, e.y - py); if (e.devant && k < d) { d = k; best = o; } } return best; }
-  const bas_ = (e) => { if (!pret || e.target !== toile) return; premierToucher(); doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); toile.setPointerCapture(e.pointerId); if (doigts.size === 1) geste = { x: e.clientX, y: e.clientY, t: performance.now(), o: proche(e.clientX, e.clientY), bouge: false }; else geste = null; };
+  const bas_ = (e) => { if (!pret || e.target !== toile) return; premierToucher(); if (appel && surAppel(e.clientX, e.clientY)) { partir(); return; } if (appel) { appel.fort = 0.5; appel.pris = appel.pris || false; } doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); toile.setPointerCapture(e.pointerId); if (doigts.size === 1) geste = { x: e.clientX, y: e.clientY, t: performance.now(), o: proche(e.clientX, e.clientY), bouge: false }; else geste = null; };
   const bouge_ = (e) => {
     const d = doigts.get(e.pointerId); if (!d || !pret) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (doigts.size === 2) { const [a, b] = [...doigts.values()], av = Math.hypot(a.x - b.x, a.y - b.y); d.x = e.clientX; d.y = e.clientY; const ap = Math.hypot(a.x - b.x, a.y - b.y); prendreLibre(); libre.l = borne(libre.l * av / Math.max(20, ap), 2.2, 16); libre.x -= dx / innerWidth * libre.l / 2; libre.y += dy / innerWidth * libre.l / 2; return; }
@@ -153,21 +196,26 @@ J.ecrans.spectacle = function (racine, arg) {
   return {
     image(dt) {
       if (!pret) return;
-      if (attenteDepart > 0) { attenteDepart -= dt; if (attenteDepart <= 0) { m.lancer(); sonMachine('lancer', m); } }
-      const k = pause ? 0 : (lent ? 0.28 : 1) * (libre ? 1 : s.ralenti || 1);
+      if (appel) appeler(dt);
+      else if (!m.lance && attenteDepart > 0) { attenteDepart -= dt; if (attenteDepart <= 0) { if (g) g.lancer(); else m.lancer(); sonMachine('lancer', m); } }
+      const k = pause || appel ? 0 : (lent ? 0.28 : 1) * (libre ? 1 : s.ralenti || 1);
+      /* pendant l'action, rien par-dessus : la barre d'étapes et le cartel reviennent à la pause, à la panne, à la fin */
+      if (m.lance && !pause && panneVue == null && !fini) tAction += dt; else tAction = 0; racine.classList.toggle('mp-action', tAction > 1.2);
       reste += Math.min(dt, 0.1) * k; let n = 0;
-      while (reste >= H && n++ < 8) { m.pas(); for (const e of m.evenements) { s.evenement(e); sonEvenement(e, m); } reste -= H; } if (reste >= H) reste = 0;
+      while (reste >= H && n++ < 8) { if (g) { g.pas(); if (g.m !== m) salle(); for (const e of g.evenements) if (e.type === 'sas') voile = e.duree || 0.8; } else m.pas(); for (const e of m.evenements) { s.evenement(e); sonEvenement(e, m); } reste -= H; } if (reste >= H) reste = 0;
+      if (g) { if (g.suivant && chauffe !== g.suivant) { chauffe = g.suivant; s.chauffer(g.suivant).catch(() => {}); } const u = g.sas ? Math.sin(Math.PI * borne(g.sas.u, 0, 1)) : voile > 0 ? Math.min(1, voile * 2) : 0; if (voile > 0) voile -= dt; noir.style.opacity = borne(u * 1.4, 0, 1); }
+      if (m.lance && !pause) { duree += dt; if (def.sansFin && duree > 40) noter(); if (tournee && !fini && (def.sansFin ? duree > 45 : duree > 100 || (m.panne && duree > 6))) suivante(); }
       if (!libre) s.suivre(m, pause ? 0.0001 : dt); else { s.ralenti = 1; s.camera({ x: libre.x, y: libre.y, z: libre.z, l: libre.l, h: libre.l * innerHeight / innerWidth, tangage: libre.t, coupe: true }); }
       s.dessiner(borne(reste / H, 0, 1), pause ? 0.0001 : dt * (lent ? 0.3 : 1)); if (m.lance && !pause) sonMachine('image', m, dt, lent ? 0.3 : s.ralenti || 1);
-      if (E.length) { const p = perles.children; for (let i = 0; i < p.length; i++) p[i].className = i < m.etape ? 'mp-fait' : i === m.etape && m.lance ? 'mp-ici' : ''; }
+      if (E.length) { const p = perles.children, k_ = etape(); for (let i = 0; i < p.length; i++) p[i].className = i < k_ ? 'mp-fait' : i === k_ && m.lance ? 'mp-ici' : ''; }
       if (!m.lance || pause || fini) return;
-      if (m.panne && panneVue == null && !m.reussi) panne(); else if (!m.panne && panneVue != null) { couche.innerHTML = ''; panneVue = null; }
-      const termine = m.reussi || (!m.but.total && E.length && m.etape >= E.length) || (def.sansFin ? false : !E.length && !m.but.total && !m._agite());
-      if (termine) { finT += dt; if (finT > (s.noir ? 9 : 6)) fin(true); }
+      const enPanne = g ? g.panne : m.panne; if (enPanne && panneVue == null && !m.reussi && !tournee) panne(); else if (!enPanne && panneVue != null) { couche.innerHTML = ''; panneVue = null; }
+      const termine = g ? g.reussi : m.reussi || (!m.but.total && E.length && m.etape >= E.length) || (def.sansFin ? false : !E.length && !m.but.total && !m._agite());
+      if (termine) { finT += dt; if (finT > (s.noir ? 9 : tournee ? 4.5 : 6)) fin(true); }
       else if (!E.length && m.but.total) { calme = m._agite() ? 0 : calme + dt; if (calme > 3) fin(false); }
     },
     taille() { if (s) s.taille(innerWidth, innerHeight); },
-    quitter() { mort = true; attente(false); toile.removeEventListener('pointerdown', bas_); toile.removeEventListener('pointermove', bouge_); toile.removeEventListener('pointerup', haut_); toile.removeEventListener('pointercancel', haut_); toile.removeEventListener('wheel', molette); if (m) m.liberer(); m = null; sonMachine('taire'); }
+    quitter() { mort = true; attente(false); if (g) { g.liberer(); g = null; m = null; J.g = null; } toile.removeEventListener('pointerdown', bas_); toile.removeEventListener('pointermove', bouge_); toile.removeEventListener('pointerup', haut_); toile.removeEventListener('pointercancel', haut_); toile.removeEventListener('wheel', molette); if (m) m.liberer(); m = null; sonMachine('taire'); }
   };
 };
 

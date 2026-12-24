@@ -2,16 +2,23 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`.
 
-maj : 24/12/2026 14:46 (Paris)
+maj : 24/12/2026 15:11 (Paris)
 
-## 0. EN CE MOMENT (24/12, 14 h 20)
-Le commanditaire essaie la v9 de son côté. Il va confier le MODULE SUIVANT : lui poser toutes les questions de goût d'un coup (groupes de quatre), puis travailler en autonomie. Quota d'images épuisé jusqu'au 26/12 à 23 h : choisir un style où tout se modèle et se peint par le code (la maquette de Saint-Flocon l'a réussi du premier coup).
+## 0. EN CE MOMENT (24/12, 15 h 20)
+Le commanditaire essaie la v9 de son côté. Quota d'images épuisé jusqu'au 26/12 à 23 h : tout se modèle par le code ; il peut faire générer lui-même jusqu'à DIX images (six demandes prêtes : scratchpad `train/images-a-generer.html`, dont les écrans d'attente du train et du Blob ; rien n'en dépend).
 
-### Trois agents au travail (identifiants : scratchpad `INDEX.md`, dernière section)
-1. **S, URGENT, rendu 15 h 30 : scintillement** des ombres et de certains sujets dans La Maison Patatras et Badaboum & Fils, sur la vraie tablette, MÊME QUAND RIEN NE BOUGE (danger pour les personnes photosensibles) ; plus le crénelage. 60 images/s mesurées : pas un manque de puissance. Brief : scratchpad `scintille/BRIEF.md`. Détecteur : `outils/commun/verif-scintille.cjs`. Tant que ce n'est pas réglé et essayé par lui : il n'ouvre pas ces deux modules, aucun APK. Livrer ensuite les HTML corrigés (et la page `?diag` si la cause n'est que supposée).
-2. **O (Opus), 16 h 15** : gros monstre au bourg, cohésion (une masse bombée, pas une crêpe) et découpes des façades (un seul contour). Le reste du monstre est jugé très bon sur film, film et `blob-mesure-bourg.html` livrés à 14 h 35.
-3. **K (Sonnet), 16 h 30** : bande-annonce, affiche, sons du bourg (scratchpad `blob/BRIEF-4.md`).
-J a fini : la partie de Saint-Flocon se joue de bout en bout (160 parties automatiques, `essais-jeu.mjs`, à lancer par morceaux : `--profil=`, `--debut=`). Écart au choix du commanditaire à lui signaler à la livraison : pas de bascule « vrai blob » à Saint-Flocon.
+### 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : le petit train, PREMIÈRE VERSION JOUABLE CE SOIR
+Demande, choix, règles, briefs : scratchpad `train/` (DEMANDE, CHOIX, COMMUN, BRIEF-1). Interfaces : `briques/grenier/CONTRAT.md`. Lancé à 15 h 10 :
+- **A** moteur (Opus) et **B** rendu (Opus), rendus 17 h 20 ; **D** papier (Sonnet), 16 h 40 ; **I** inventaire du réemploi (Sonnet), 15 h 45.
+- Ensuite : **C** matériel roulant et maisons (Sonnet) dès l'inventaire et `gr-forme.js` ; **E** page et outils (Sonnet) vers 17 h, dès que A et B ont une base ; puis vague 2 (cartes, petit peuple, chat, défis, banc, carnet, sons).
+- Version de ce soir : tracer, rouler, sculpter, construire sur la table et au sol, une dizaine de trains, crashs ; la lui faire essayer sur la tablette.
+
+### 2. Scintillement (S a fini à 15 h 08, commit `ddc770b`)
+Patatras : cause PROUVÉE et corrigée (en qualité allégée, l'ombre était relue avec la mauvaise matrice une image sur deux). Badaboum : non reproduit, corrections SUPPOSÉES. HTML corrigés livrés, celui de Badaboum avec boutons de diagnostic. Aucun APK avant son essai sur la tablette. Si Badaboum scintille encore : lui demander quel bouton l'arrête. Échec ancien, sans rapport : `essais-moteur.mjs hasard` de Badaboum (mission 3).
+
+### 3. Le Blob : deux agents finissent
+- **O (Opus), 16 h 15** : gros monstre au bourg (une masse bombée, pas une crêpe ; un seul contour de découpe par bâtiment). **K (Sonnet), 16 h 30** : bande-annonce, affiche, sons (scratchpad `blob/BRIEF-4.md`).
+- J a fini : partie jouable de bout en bout (160 parties automatiques, `essais-jeu.mjs`, à lancer par morceaux : `--profil=`, `--debut=`). Écart signalé au commanditaire : pas de bascule « vrai blob » à Saint-Flocon.
 
 ### Le Blob (`briques/blob/`, globale `BL`)
 Choix, règles, briefs, défauts : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1 à 3, DEFAUTS). Interfaces : `briques/blob/CONTRAT.md` ; papier : `SAINT-FLOCON.md` (validé ; missions et séance automatique coupées).
@@ -62,6 +69,7 @@ Premier essai rapide des modules de la nuit (13 h 40) : très enthousiaste (« p
 - Prochains modules (il en a « plein »).
 
 ## 6. Idées et pistes pour plus tard
+- **Chantier d'harmonisation des interfaces (à venir)** : interfaces ÉVOLUTIVES dans tous les modules, simples au départ, plus riches pour qui approfondit (demande du 24/12). Modèle à écrire dans `briques/grenier/PAPIER.md`, section des trois étages.
 - **Ruche, retours de premier essai (21/12, à traiter plus tard, après d'autres essais du commanditaire)** : la ruche a l'air de flotter (ancrer au sol ou à une branche, ombre portée) ; le cycle jour/nuit passe trop vite à l'écran : les abeilles n'ont pas le temps d'aller de la ruche à la fleur (découpler l'horloge visuelle du calendrier du jeu, ou rallonger les vols). Le reste lui plaît (« très joli »). Hélios : captures jugées splendides.
 - **Deux modules demandés pour plus tard (21/12)** : un **train miniature** et une **pendule dont les rouages fonctionnent réellement** ; deux choses fascinantes à regarder plus de dix minutes.
 - **Carnet d'atelier du commanditaire (reçu le 20/12)** : 41 modules souhaités dans l'application, 124 prompts (74 originaux, 50 reconstitués), 668 idées. Index et prompts au scratchpad `duels/` (INDEX.md, prompts/, idees.csv ; l'original reste chez le commanditaire). À chaque module reçu : l'agent d'analyse lit ses prompts pour comparer l'intention aux résultats et compléter. Nouveaux pour l'atelier (absents de la boutique) : Le Soleil vivant, La Machine à réactions en chaîne (abandonnée, prompts gardés), et les huit machines de décembre : La Lettre dans le sirop (écoulements), L'Herbier de l'infini (fractales), L'Auberge des témoins incompatibles (illusions), L'Aquarium des lois minuscules (jeu de la vie, Lenia), Le Graveur à deux mains (harmonographe), Le Tisserand du chaos (attracteurs et motifs de Turing), La Note qu'on peut ramasser (cymatiques), Les Îles de la casserole (convection, points chauds). La boutique devra leur faire une place (porte mystérieuse, objets endormis à ajouter).

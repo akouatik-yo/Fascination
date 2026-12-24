@@ -2,7 +2,7 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`.
 
-maj : 24/12/2026 15:11 (Paris)
+maj : 24/12/2026 15:31 (Paris)
 
 ## 0. EN CE MOMENT (24/12, 15 h 20)
 Le commanditaire essaie la v9 de son côté. Quota d'images épuisé jusqu'au 26/12 à 23 h : tout se modèle par le code ; il peut faire générer lui-même jusqu'à DIX images (six demandes prêtes : scratchpad `train/images-a-generer.html`, dont les écrans d'attente du train et du Blob ; rien n'en dépend).
@@ -13,8 +13,8 @@ Demande, choix, règles, briefs : scratchpad `train/` (DEMANDE, CHOIX, COMMUN, B
 - Ensuite : **C** matériel roulant et maisons (Sonnet) dès l'inventaire et `gr-forme.js` ; **E** page et outils (Sonnet) vers 17 h, dès que A et B ont une base ; puis vague 2 (cartes, petit peuple, chat, défis, banc, carnet, sons).
 - Version de ce soir : tracer, rouler, sculpter, construire sur la table et au sol, une dizaine de trains, crashs ; la lui faire essayer sur la tablette.
 
-### 2. Scintillement (S a fini à 15 h 08, commit `ddc770b`)
-Patatras : cause PROUVÉE et corrigée (en qualité allégée, l'ombre était relue avec la mauvaise matrice une image sur deux). Badaboum : non reproduit, corrections SUPPOSÉES. HTML corrigés livrés, celui de Badaboum avec boutons de diagnostic. Aucun APK avant son essai sur la tablette. Si Badaboum scintille encore : lui demander quel bouton l'arrête. Échec ancien, sans rapport : `essais-moteur.mjs hasard` de Badaboum (mission 3).
+### 2. Scintillement : RÉGLÉ (commit `ddc770b`)
+Essai du commanditaire sur la tablette, HTML corrigés, 15 h 31 (très bref) : plus de scintillement dans Patatras ni Badaboum, beaucoup moins de crénelage, « c'est parfait ». La v9 installée contient toujours l'ancien code : la prochaine version le corrigera. Fracas a reçu la même correction, non réessayé.
 
 ### 3. Le Blob : deux agents finissent
 - **O (Opus), 16 h 15** : gros monstre au bourg (une masse bombée, pas une crêpe ; un seul contour de découpe par bâtiment). **K (Sonnet), 16 h 30** : bande-annonce, affiche, sons (scratchpad `blob/BRIEF-4.md`).

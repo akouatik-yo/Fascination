@@ -55,7 +55,7 @@ maj : 24/12/2026 14:18 (Paris)
 - Qualité automatique : elle doit pouvoir REMONTER, par scène, sans compter les secondes de compilation (brique `qualite`).
 - Ne jamais redimensionner un canevas après le dessin dans la même image. Nuanceurs : pas de `pow` à base négative, `exp` borné ; les pixels de maximum nul révèlent les débordements.
 - Un décor immobile ne se redessine pas : couleur et profondeur gardées, seul ce qui bouge par-dessus ; passes bornées au rectangle utile ; pas de cible 16 bits à plusieurs échantillons en plein écran (gélatine : 25 puis 41 à 46 images/s).
-- Scintillement : les contrôles d'éclairs en rendu logiciel n'ont PAS vu celui de Patatras et Badaboum sur la vraie puce. Passer `verif-scintille.cjs` et se méfier des copies de profondeur et des ombres faites main.
+- Scintillement de Patatras (24/12, réglé et confirmé sur la tablette) : une ombre refaite une image sur deux en qualité allégée, relue avec la matrice de l'autre. Tout ce qui saute des images garde ENSEMBLE la carte et sa matrice ; contrôler aux niveaux BAS, pas seulement au plus beau (`verif-scintille.cjs --paliers 1,2`).
 - Son : tampons fabriqués d'avance, 16 à 24 voix, un seul contexte, reprise automatique (`briques/son/moteur-son.js`).
 - Images lourdes : décoder hors du moment où on change de scène.
 - Ne jamais relever un seuil pour faire passer un contrôle. Avant un APK : ouvrir CHAQUE page assemblée, relever les fichiers manquants, et lire moi-même un rapport complet du robot.

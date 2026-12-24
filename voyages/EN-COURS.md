@@ -2,12 +2,14 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`.
 
-maj : 24/12/2026 16:09 (Paris)
+maj : 24/12/2026 16:15 (Paris)
 
 ## 0. EN CE MOMENT (24/12, 16 h 15)
 Sept agents au travail (identifiants : scratchpad `INDEX.md`, dernières lignes). Ils finissent seuls et préviennent : ne rien relancer, juger CHAQUE planche, committer, livrer.
 
-**APK v10** : NE PAS la construire tant que le petit train n'est pas en version COMPLÈTE, sauf validation explicite du commanditaire. Le moment venu : Le Blob, le petit train, Patatras, Badaboum et Fracas corrigés, boutique sans souffle continu (déjà fait), leurs écrans d'attente (prêts), leurs objets dans la boutique, parcours de robot 19 et 20.
+**AUTONOMIE (24/12, 16 h 15), le commanditaire se repose avant le réveillon.** Dès que le petit train est FINI (tout ce qu'il a choisi : page, conduite, crashs, cartes, habitants, chat, défis, banc, carnet, musique, à bord ; relu par un agent neuf puis par moi ; le « grenier dans le grenier » vient APRÈS), enchaîner sans attendre d'autre feu vert :
+1. **APK v10** : Le Blob, le petit train, Patatras, Badaboum et Fracas corrigés, boutique sans souffle continu (déjà fait), leurs écrans d'attente (prêts), leurs objets dans la boutique, parcours de robot 19 et 20.
+2. **Version en ligne, ce soir**, pour un essai sur ordinateur : même application assemblée SANS journal ni robot (`VOYAGES_JOURNAL` absent), environ 290 Mo, 1 500 fichiers. Contrôler à la souris (glisser, molette, clic droit) et au grand écran 1920×1080. **Ruth** (CTO) prend contact directement ; la recontacter au moment de publier. Rien de publié avant de s'être entendues sur l'endroit ; ne toucher ni à `main` ni aux workflows ; aucun secret dans les messages.
 
 ### 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : première version JOUABLE EN HTML CE SOIR
 Tout est dans le scratchpad `train/` (DEMANDE, CHOIX, COMMUN, BRIEF-1, C, E, F, G, N, P, Q, IDEES) ; interfaces : `CONTRAT.md` (« Ajouts » compris) ; conception : `PAPIER.md`.

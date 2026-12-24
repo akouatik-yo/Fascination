@@ -9,6 +9,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .lu-b.lu-choisi { background: #c99a4b; color: #2a1408; }
 .lu-haut { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .lu-haut > * { pointer-events: auto; }
+/* un voile en haut : titre lisible même sur un ciel clair */
+.lu-haut::before { content: ''; position: absolute; left: -12px; right: -12px; top: -10px; height: 74px; z-index: -1; background: linear-gradient(rgba(14, 7, 3, .62), rgba(14, 7, 3, 0)); pointer-events: none; }
 .lu-titre { flex: 1; min-width: 0; padding-left: 4px; text-shadow: 0 1px 4px #000, 0 0 14px #000; pointer-events: none !important; }
 .lu-titre b { display: block; font-size: 19px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lu-titre span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.15; font-style: italic; opacity: .9; }
@@ -21,6 +23,17 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .lu-chantier .lu-nom { border-style: dashed; color: #d9c49c; }
 
 .lu-chaises { position: absolute; right: 10px; top: 62px; bottom: 10px; width: 76px; display: flex; flex-direction: column; justify-content: center; gap: 6px; pointer-events: none; }
+.lu-chaises-b { display: none; }
+.lu-chaises-b[data-etat="enregistre"] { border-color: #ff5a3c; box-shadow: 0 0 12px #ff5a3c; }
+.lu-chaises-b[data-etat="arme"] { border-color: #ff8a5c; }
+.lu-chaises-b[data-etat="joue"] { border-color: #ffd27a; box-shadow: 0 0 8px rgba(255, 200, 100, .6); }
+/* sur téléphone les chaises ne prennent pas la droite de l'écran : un bouton les déplie */
+@media (max-height: 519.9px) {
+  .lu-chaises-b { display: block; }
+  .lu-chaises { display: none; }
+  .lu-ouvertes .lu-chaises { display: flex; z-index: 1; }
+  .lu-ouvertes .lu-chaises-b { background: #c99a4b; color: #2a1408; }
+}
 .lu-chaise { pointer-events: auto; position: relative; flex: 1 1 0; max-height: 92px; min-height: 44px; padding: 0; overflow: hidden; border-radius: 14px 14px 8px 8px; border: 2px solid #8a6434; background: rgba(34, 17, 9, .85); }
 .lu-chaise[data-etat="arme"] { border-color: #ff8a5c; animation: lu-bat 1s ease-in-out infinite; }
 .lu-chaise[data-etat="enregistre"] { border-color: #ff5a3c; box-shadow: 0 0 14px #ff5a3c; }
@@ -79,9 +92,11 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
   .lu-poire { width: 60px; height: 60px; }
 }
 
+.lu-bas.lu-en-haut { top: 64px; bottom: auto; }
+
 /* petits boutons propres à un instrument */
 .lu-calque .lu-petit { padding: 0 14px; border: 1px solid #b98a45; border-radius: 22px; background: rgba(34, 17, 9, .82); }
 
 /* le témoin du micro et de la caméra : sous le titre, à gauche, loin de l'instrument */
-.au-temoins { left: 12px; top: 60px; bottom: auto; transform: none; }
+.au-temoins { left: 108px; top: 64px; bottom: auto; transform: none; }
 @media (max-height: 520px) { .au-temoin { padding: 0 12px; } .au-temoin span, .au-temoin small { display: none; } }

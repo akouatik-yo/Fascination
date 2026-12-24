@@ -695,7 +695,7 @@
     nettoyages.push(() => clearInterval(horloge));
     function ficher() {
       if (arrete) return;
-      const m = visite.mesures; visite.fin = Date.now(); majEtape(); if (essaiEnCours) visite.essai = essaiEnCours; if (perf() - seanceA > 60000) { seanceA = perf(); seance(); }
+      const m = visite.mesures; visite.fin = Date.now(); majEtape(); const lv = window.VOYAGES_VISAGE_MESURES; if (lv && lv.lectureMs != null) try { m.visage = JSON.stringify(lv).slice(0, 700); } catch (e) { /* tant pis */ } /* lecture du visage (La Grimace) : vitesse réelle sur l'appareil */ if (essaiEnCours) visite.essai = essaiEnCours; if (perf() - seanceA > 60000) { seanceA = perf(); seance(); }
       Object.assign(m, { images, mediane: images ? centile(histo, 0.5, images) : null, p95: images ? centile(histo, 0.95, images) : null, p99: images ? centile(histo, 0.99, images) : null, pire: Math.round(pire), saccades, gels, secondesMesurees: Math.round(sommeD / 1000), relectureMs: +coutRelecture.toFixed(1), relectureMaxMs: Math.round(coutMax) });
       const nc = calme.reduce((s, v) => s + v, 0); if (nc > 30) m.cadenceEcran = Math.round(1000 / Math.max(1, centile(calme, 0.5, nc)));
       try { if (performance.memory) { const o = Math.round(performance.memory.usedJSHeapSize / 1048576); visite.memoire.push([Math.round(maintenant() / 1000), o]); if (visite.memoire.length > 60) visite.memoire.splice(1, 1); } } catch (e) { /* */ }

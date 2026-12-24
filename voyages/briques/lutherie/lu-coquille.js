@@ -71,8 +71,13 @@
     const demoB = bouton('lu-b', haut, 'Écoute-le', () => demo());
     const concertB = bouton('lu-b', haut, 'Petit concert', () => concert());
     bouton('lu-b', haut, 'Réglages', () => { panneau.hidden = !panneau.hidden; majReglages(); });
+    const chaisesB = bouton('lu-b lu-chaises-b', haut, 'Chaises', () => toucherBouton());
     bouton('lu-b lu-silence', haut, 'Silence', () => silence());
     const chaisesD = el('aside', 'lu-chaises', racine);
+    const petit = () => window.innerHeight < 520;
+    let ouvertes = false;
+    const montrees = () => !petit() || ouvertes;
+    function deplier(oui) { ouvertes = oui; racine.classList.toggle('lu-ouvertes', oui); chaisesB.setAttribute('aria-expanded', String(oui)); }
     const bas = el('div', 'lu-bas', racine);
     const annonceD = el('div', 'lu-annonce', racine);
     const annulerB = bouton('lu-b lu-annuler', racine, 'Annuler', () => { orch.annulerVider(); annulerB.hidden = true; });
@@ -101,7 +106,7 @@
     rendu.toneMapping = THREE.ACESFilmicToneMapping;
     rendu.shadowMap.enabled = true; rendu.shadowMap.type = THREE.PCFShadowMap;
     let L = 0, H = 0, dpr = 1, aTailler = true, qualite = 1;
-    addEventListener('resize', () => { aTailler = true; setTimeout(() => majCapteurs(), 50); });
+    addEventListener('resize', () => { aTailler = true; setTimeout(() => { if (!petit()) deplier(false); majHaut(); }, 50); });
     function tailler() {
       aTailler = false;
       L = Math.max(2, window.innerWidth); H = Math.max(2, window.innerHeight);
@@ -129,19 +134,19 @@
     lampe.shadow.mapSize.set(1024, 1024); Object.assign(lampe.shadow.camera, { left: -5, right: 5, top: 4, bottom: -2, near: 1, far: 18 }); lampe.shadow.bias = -0.0008; lampe.shadow.normalBias = 0.02;
     scene.add(lampe);
     const contre = new THREE.DirectionalLight(0xa993ff, 1.1); contre.position.set(5, 3, -2); scene.add(contre);
-    /* le fond reçu, assombri et adouci pour que les objets passent devant */
-    if (LU.images && LU.images.atelier) {
+    /* l'atelier de nuit, net : seulement un voile léger pour que les objets et leurs noms passent devant */
+    if (LU.images && LU.images['decor-atelier']) {
       const img = new Image();
       img.onload = () => {
-        const c = document.createElement('canvas'); c.width = 768; c.height = 512; const g = c.getContext('2d');
-        g.filter = 'blur(2.5px) brightness(0.5) saturate(0.9)'; g.drawImage(img, -8, -8, 784, 528); g.filter = 'none';
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
+        g.drawImage(img, 0, 0); g.fillStyle = 'rgba(16, 8, 6, 0.42)'; g.fillRect(0, 0, c.width, c.height);
         const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; cadrerFond();
       };
-      img.src = LU.images.atelier;
+      img.src = LU.images['decor-atelier'];
     }
     function cadrerFond() {
       const t = scene.background; if (!t || !t.isTexture) return;
-      const a = L / Math.max(1, H), ai = 1.5;
+      const a = L / Math.max(1, H), ai = t.image.width / t.image.height;
       if (a > ai) { t.repeat.set(1, ai / a); t.offset.set(0, (1 - ai / a) * 0.45); } else { t.repeat.set(a / ai, 1); t.offset.set((1 - a / ai) / 2, 0); }
     }
     LU.maquettes.matieres(THREE);
@@ -176,7 +181,7 @@
     });
     /* la vue laisse la place du bandeau et des chaises */
     function cadrerAtelier() {
-      const dr = 92, hb = 56, l = L - dr, h = H - hb;
+      const dr = petit() ? 8 : 92, hb = 56, l = L - dr, h = H - hb;
       camA.aspect = L / H;
       const t = Math.tan(camA.fov * Math.PI / 360);
       /* écran moins allongé : l'étagère monte et les objets respirent */
@@ -185,7 +190,7 @@
       for (const o of objets) if (o.haut) { o.pied.y = yEtage; o.g.position.y = yEtage; }
       /* distance telle que la largeur et la hauteur tiennent dans la zone libre */
       const tout = yEtage + 1.85, milieu = (yEtage + 1.32 - 0.34) / 2;
-      const large = Math.max(9.05, ...objets.map((o) => Math.abs(o.pied.x) * 2 + 1.75));
+      const large = Math.max(9.05, ...objets.map((o) => Math.abs(o.pied.x) * 2 + 1.75)) + (petit() ? 0.45 : 0);
       const d = Math.max((large / 2) / (t * (l / H)), (tout / 2) / (t * (h / H)));
       camBase.set(0, milieu + d * 0.12, d + 0.4); viseBase.set(0, milieu, 0);
       camA.setViewOffset(L, H, dr / 2, -hb / 2, L, H);
@@ -231,6 +236,31 @@
       if (I.taille) essai(x, () => I.taille(L, H));
       return x;
     }
+    /* les réserves d'un instrument (preparer) : une étape à la fois, jamais deux fois */
+    const faites = {};
+    function etapeSuivante(id) {
+      const d = fiche(id), l = (d && d.def && d.def.preparer) || [], i = faites[id] || 0;
+      if (i >= l.length) return false;
+      faites[id] = i + 1;
+      try { l[i](rendu); } catch (e) { console.warn('préparation ' + id, e); }
+      return true;
+    }
+    async function preparerPuisCreer(id) {
+      while (!instances[id] && etapeSuivante(id)) await image();
+      return instance(id);
+    }
+    /* au repos dans l'atelier, on prépare d'avance l'instrument le plus probable (le dernier joué) */
+    let dernierToucher = performance.now(), reposFait = false;
+    function preparerAuRepos(n) {
+      if (reposFait || occupe || plongee || vue !== 'atelier' || performance.now() - dernierToucher < 1200 || n % 4) return;
+      const memo = lire('dernier', null), d = (memo && fiche(memo) && fiche(memo).def) ? fiche(memo) : defs.find((x) => x.def);
+      if (!d) { reposFait = true; return; }
+      if (instances[d.id]) { reposFait = true; return; }
+      if (etapeSuivante(d.id)) return;
+      reposFait = true;
+      const x = instance(d.id);
+      if (x && rendu.compileAsync) rendu.compileAsync(x.scene, x.camera).catch(() => {});
+    }
     function essai(x, f) { try { return f(); } catch (e) { if (x.erreurs++ < 5) console.error('instrument ' + x.id, e); return undefined; } }
     function garder(id) { const x = instances[id]; if (x && x.I.etat) essai(x, () => { const e = x.I.etat(); if (e != null) ecrire('etat.' + id, e); }); }
 
@@ -239,7 +269,7 @@
         const x = instances[id];
         if (!x) {
           const d = fiche(id); if (!d || !d.def) return true;
-          if (!enChantier.has(id)) { enChantier.add(id); setTimeout(() => { if (!aTailler) instance(id); enChantier.delete(id); }, 30); }
+          if (!enChantier.has(id)) { enChantier.add(id); preparerPuisCreer(id).finally(() => enChantier.delete(id)); }
           return false;
         }
         essai(x, () => x.I.jouer(evt));
@@ -262,7 +292,8 @@
       titreG.textContent = d ? d.geste : ACCUEIL; titre.classList.remove('lu-dit');
       racine.dataset.vue = vue; clearTimeout(annonceT); annonceD.classList.remove('lu-la');
       etiquettes.hidden = !!d;
-      concertB.hidden = !LU.concertEcrit(defs.filter((x) => x.def).map((x) => x.id));
+      /* sur un petit écran, le concert se lance depuis l'atelier : le bandeau reste court devant un instrument */
+      concertB.hidden = !LU.concertEcrit(defs.filter((x) => x.def).map((x) => x.id)) || (petit() && !!d && !orch.concert);
       for (const k in instances) instances[k].calque.hidden = k !== vue;
       racine.dataset.vue = vue;
       majCapteurs();
@@ -296,10 +327,8 @@
       quitterVue();
       await image();
       /* les réserves de l'instrument, une étape par image : creer ne fige presque plus */
-      if (!instances[id] && d.def && d.def.preparer) {
-        for (const etape of d.def.preparer) { try { etape(rendu); } catch (e) { console.warn('préparation ' + id, e); } await image(); }
-      }
-      const x = instance(id);
+      const x = await preparerPuisCreer(id);
+      ecrire('dernier', id);
       window.VOYAGES_PREPARE = { scene: id, fait: 1, total: 2 };
       /* les textures de l'atelier, puis les nuanceurs, sans figer : l'ancienne image reste */
       if (x && LU.atelier && LU.atelier.pret) await delai(LU.atelier.pret(), 6000);
@@ -352,12 +381,20 @@
       const x = instances[vue]; if (!x || !x.I.demo) return;
       LU.son.reveiller(); essai(x, () => x.I.demo());
     }
-    function concert() {
+    let accord = false;
+    async function concert() {
       LU.son.reveiller();
-      if (orch.concert) { orch.arreterConcert(); concertB.textContent = 'Petit concert'; return; }
-      for (const d of defs) if (d.def) instance(d.id);
-      if (!orch.jouerConcert()) return;
+      if (orch.concert) { orch.arreterConcert(); concertB.textContent = 'Petit concert'; majHaut(); return; }
+      if (accord) return;
+      const partition = LU.concertEcrit(defs.filter((x) => x.def).map((x) => x.id));
+      if (!partition) return;
+      accord = true;
+      if (partition.parties.some((q) => !instances[q.id])) annoncer('Les musiciens s’accordent…', 2000);
+      for (const q of partition.parties) await preparerPuisCreer(q.id);
+      accord = false;
+      if (!orch.jouerConcert(partition)) return;
       concertLibre = false; concertB.textContent = 'Arrêter';
+      majHaut();
       annoncer('Trois chaises jouent. La quatrième est pour toi.', 6000);
     }
     function silence() {
@@ -393,6 +430,7 @@
         if (r === 'sans-instrument') annoncer('Ouvre un instrument, puis touche une chaise : elle retiendra tes gestes.');
         else if (r === 'arme') annoncer('Joue : la chaise ' + n + ' retient. Retouche-la pour la faire rejouer.', 5000);
         else if (r === 'joue') annoncer('Chaise ' + n + ' : elle rejoue. Touche pour la faire taire, appuie longtemps pour la vider.', 4500);
+        if (petit() && (r === 'arme' || r === 'joue')) deplier(false); /* place à l'instrument */
         majChaises();
       });
       return { b, c, t, a, g: c.getContext('2d'), vu: null };
@@ -408,6 +446,21 @@
         if (!c.id && s.vu) { s.g.clearRect(0, 0, 144, 90); s.vu = null; }
       });
       if (!orch.concert && concertB.textContent !== 'Petit concert') concertB.textContent = 'Petit concert';
+      /* le bouton replié dit ce qui se passe */
+      const r = orch.chaises.findIndex((c) => c.etat === 'enregistre'), a = orch.chaises.findIndex((c) => c.etat === 'arme'), j = orch.chaises.filter((c) => c.etat === 'joue').length;
+      const t = r >= 0 ? '● Finir (' + orch.dureeEnCours(r + 1).toFixed(0) + ' s)' : a >= 0 ? 'À toi…' : j ? 'Chaises ♪' + j : 'Chaises';
+      if (chaisesB.textContent !== t) chaisesB.textContent = t;
+      chaisesB.dataset.etat = r >= 0 ? 'enregistre' : a >= 0 ? 'arme' : j ? 'joue' : 'vide';
+    }
+    function toucherBouton() {
+      LU.son.reveiller();
+      const i = orch.chaises.findIndex((c) => c.etat === 'enregistre' || c.etat === 'arme');
+      if (i >= 0 && !ouvertes) {
+        const r = orch.toucher(i + 1, vue === 'atelier' ? null : vue);
+        annoncer(r === 'joue' ? 'Chaise ' + (i + 1) + ' : elle rejoue.' : 'Chaise ' + (i + 1) + ' libérée.');
+        majChaises(); return;
+      }
+      deplier(!ouvertes);
     }
     orch.vues(majChaises);
     let tourVignette = 0;
@@ -505,6 +558,7 @@
       /* la poire n'a de sens que pour les instruments qui écoutent le souffle */
       const aSouffle = liste.includes('micro') && (['arche', 'verres', 'grognon'].includes(vue) || !!(d && d.def && d.def.souffle));
       tiroir.hidden = !liste.includes('mouvement');
+      bas.classList.toggle('lu-en-haut', !liste.includes('mouvement')); /* sans disque : sous le titre, loin du plateau */
       tiroir.textContent = plie() ? liste.map((k) => NOM_C[k] || k).join(' · ') : 'Ranger';
       tiroir.setAttribute('aria-expanded', String(!plie()));
       barre.hidden = plie();
@@ -519,7 +573,7 @@
     const doigts = new Map();
     function envoyer(type, e, x, y) { const i = instances[vue]; if (i && i.I.doigt) essai(i, () => i.I.doigt(type, e.pointerId, x, y, e.timeStamp)); }
     toile.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); panneau.hidden = true;
+      e.preventDefault(); panneau.hidden = true; if (ouvertes) deplier(false);
       if (vue === 'atelier' || occupe) return;
       concertLibre = true;
       try { toile.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
@@ -537,7 +591,7 @@
     toile.addEventListener('lostpointercapture', (e) => { if (doigts.has(e.pointerId)) fini('annule')(e); });
     function lacherDoigts() { for (const q of doigts.values()) envoyer('annule', q, q.x, q.y); doigts.clear(); }
     racine.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('pointerdown', () => LU.son.reveiller(), true);
+    addEventListener('pointerdown', () => { LU.son.reveiller(); dernierToucher = performance.now(); }, true);
     addEventListener('pointerup', () => LU.son.reveiller(), true);
 
     /* ── réglages : la tonalité commune à tous les instruments ── */
@@ -593,7 +647,8 @@
       }
       lenteur += (dt - lenteur) * 0.05;
       const cadence = lenteur > 0.042 ? 12 : 4;
-      if (n % cadence === 0 && !occupe) vignettes(true);
+      if (n % cadence === 0 && !occupe && montrees()) vignettes(true);
+      preparerAuRepos(n);
       const x = instances[vue];
       if (vue !== 'atelier' && x) {
         if (x.I.rendre) essai(x, () => x.I.rendre(rendu, x.scene, x.camera)); else rendu.render(x.scene, x.camera);
@@ -612,7 +667,7 @@
         }
         rendu.render(scene, camA);
       }
-      if (n % cadence === 0) vignettes(false);
+      if (n % cadence === 0 && montrees()) vignettes(false);
       if (n % 4 === 0) majChaises();
       if (n === 2) window.VOYAGES_PREPARE = null;
     }

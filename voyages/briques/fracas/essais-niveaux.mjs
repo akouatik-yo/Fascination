@@ -22,7 +22,7 @@ export function jouer(FC, niveau, tirs, opt = {}) {
     const t = T[i], w = t.attendre; let k = 0;
     if (w && typeof w === 'object') { const cle = w.evenement + (w.id ? ':' + w.id : ''); while (!vus.includes(cle) && k++ < 60 * (w.max || 25) && !fini()) pas(); if (w.puis) for (let q = 0; q < w.puis * 60 && !fini(); q++) pas(); }
     else if (typeof w === 'number') { for (; k < w * 60 && !fini(); k++) pas(); }
-    else if (i) { while (!m.calme && k++ < 60 * 30 && !fini()) pas(); }
+    else if (i) { for (let q = 0; q < 20 && !fini(); q++) pas(); while (!m.calme && k++ < 60 * 30 && !fini()) pas(); }
     if (fini()) break; vus.length = 0; m.tirer(t);
   }
   let k = 0; const fin = 60 * (opt.fin || 40 + (niveau.minuteur || 0)); while (!fini() && k++ < fin && !(m.calme && k > 60 && !opt.attendreTout && !(m.minuteur > 0))) pas();

@@ -91,10 +91,11 @@ FC.scene = function (canvas, o) {
   FC.unifEcran = s.unif = unif;
   const flaque = new T.Mesh(new T.PlaneGeometry(14, 9).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: unif({}), vertexShader: 'varying vec3 vP; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: F_FLAQUE, transparent: true, depthWrite: false })); flaque.position.set(0, 0.012, 0.5); flaque.renderOrder = -5; vo.add(flaque); s.flaque = flaque;
 
+  let palier = 0;
   s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1, 1.25, 2][s.qualite]); const pmax = [0.8e6, 1.3e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
   function tailler() {
-    s._neuf = false; rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
-    M = new T.WebGLRenderTarget(W, h2, { samples: s.qualite > 0 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
+    s._neuf = false; const kp = [1, 0.85, 0.72, 0.6][palier || 0]; W = Math.round(L * dpr * kp); h2 = Math.round(H * dpr * kp); rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
+    M = new T.WebGLRenderTarget(W, h2, { samples: s.qualite > 0 && (palier || 0) < 2 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
     const f = () => new T.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(h2 / 2), { depthBuffer: false, type: flottant ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); champ = f(); champ2 = f(); UE.uCh.value = champ.texture; UE.uCh2.value = champ2.texture;
     U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.75, W / L * Math.min(1.25, Math.max(0.72, L / 1280))); s.pixels = [W, h2];
   }
@@ -136,30 +137,45 @@ FC.scene = function (canvas, o) {
     s.decor(niveau.decor || 'theatre'); Object.assign(base, { lacet: 0, tangage: 0.105, z: 0 }, cadrer(m, niveau), VUES[niveau.id], niveau.vue); s.camera(Object.assign({ coupe: true, zoom: 1 }, base)); placerRef(); s.faux = []; if (FC.asseoir) FC.asseoir(s, m, niveau);
   };
   /* cadrages choisis pour qu'on comprenne au premier regard (le niveau peut les remplacer : niveau.vue) */
-  const VUES = { canard: { tangage: 0.27, h: 4.9, y: 1.35 } };
+  const VUES = { canard: { tangage: 0.27, h: 4.9, y: 1.35 }, chevalier: { tangage: 0.20 } };
   /* cadrage par défaut : tout le niveau, le sol au quart bas, de l'air au-dessus */
   function cadrer(m, n) { let x0 = -3.9, x1 = 3.9, y1 = 3.1; for (const o of (m && m.objets) || []) { if (o.debris) continue; const t = o.taille || [1, 1, 1], r = Math.max(t[0], t[2]) / 2; x0 = Math.min(x0, o.x - (o.fixe ? t[0] / 2 : r) - 0.25); x1 = Math.max(x1, o.x + (o.fixe ? t[0] / 2 : r) + 0.25); y1 = Math.max(y1, o.y + t[1] / 2); } x0 = Math.max(x0, -6.6); x1 = Math.min(x1, 6.6); const h = y1 + 1.45; return { x: (x0 + x1) / 2, l: x1 - x0 + 1.1, h, y: h / 2 - 0.9 }; }
-  s.evenement = function (e) { if (s.effets) s.effets.evenement(e); if (FC.emouvoir) FC.emouvoir(s, e); };
+  s.evenement = function (e) { if (s.effets) s.effets.evenement(e); if (FC.emouvoir) FC.emouvoir(s, e); if (e.type === 'ouvre' || e.type === 'tresor') { const v = s.objets.get(e.id); if (v && v.o && v.o.role === 'coffre') { s.camera({ x: base.x + (v.racine.position.x - base.x) * 0.55, y: base.y + (v.racine.position.y + 0.4 - base.y) * 0.45, zoom: 1.32 }); s.finPlan = s.temps + 5; } } else if (e.type === 'tir') s.revenir(); };
+  /* retour au cadrage du niveau */
+  s.revenir = () => { s.camera(Object.assign({}, base, { zoom: 1 })); s.finPlan = 0; };
 
   const poseCam = new T.Vector3(); s.mesures = { appels: 0, triangles: 0, cpu: 0 };
   s.dessiner = function (alpha, dt) {
     const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); if (s._neuf || !M) { if (!W) s.taille(); tailler(); }
-    s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
+    if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
     if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer();
-    if (s.aveugle) return; rendu.info.reset();
+    if (s.aveugle) return; rendu.info.reset(); const mes = mesurerDebut();
     /* ombre */
     const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); oc.layers.set(0); cam.layers.enable(2);
-    sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null;
+    if (palier < 2 || (s.tour & 1)) { sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; }
     /* image opaque */
     rendu.setRenderTarget(M); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(sc, cam);
     /* champs */
     rendu.setClearColor(0, 0); rendu.setRenderTarget(champ); rendu.clear(); if (s.effets) s.effets.rendreChamp(rendu, cam, champ, champ2);
     /* écran */
     rendu.setRenderTarget(null); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
-    const i = rendu.info.render; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;
+    mesurerFin(mes); const i = rendu.info.render; s.mesures.gpu = gpuMs; s.mesures.palier = palier; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;
   };
-  /* compile tout sans figer : promesse */
-  s.preparer = async function () { if (rendu.compileAsync) { const f = async (x, c) => { try { await rendu.compileAsync(x, c); } catch (e) { /* repli : compilation au premier dessin */ } }; await f(sc, cam); await f(vo, cam); await f(tirage, camQ); await f(dessus, camQ); } };
+  /* compile tout sans figer (KHR_parallel_shader_compile) : promesse. Une petite scène porte un exemplaire de chaque matériau, y compris ceux qui n'apparaissent qu'en cours de partie. */
+  s.preparer = async function (suivi) {
+    if (s.m) { const av = s.aveugle; s.aveugle = true; s.dessiner(1, 0); s.aveugle = av; }
+    const z = new T.Scene(), geo = new T.PlaneGeometry(0.01, 0.01), mats = [...FC.materiaux(), FC.encre('#ffffff'), ...(FC.materiauxMonde ? FC.materiauxMonde() : []), flaque.material]; for (const m of mats) { const x = new T.Mesh(geo, m); x.frustumCulled = false; z.add(x); }
+    const l = [[z, cam], [sc, cam], [vo, cam], [tirage, camQ], [dessus, camQ]]; if (s.effets) l.push([s.effets.scChamp, cam], [s.effets.devant, cam]); let n = 0;
+    for (const [x, c] of l) { if (rendu.compileAsync) { try { await rendu.compileAsync(x, c); } catch (e) { /* repli : compilation au premier dessin */ } } if (suivi) suivi(++n, l.length); await new Promise((r) => setTimeout(r, 0)); }
+    s.prepare = rendu.info.programs ? rendu.info.programs.length : 0;
+  };
+  /* ── qualité tenue par la charge réelle de la carte graphique (jamais par dt) : requête de durée si elle existe, sinon clôture GL ── */
+  const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), attentes = []; let gpuMs = 0, nGpu = 0, calme = 0; s.gpu = () => gpuMs;
+  function mesurerDebut() { if (s.tour % 4 || attentes.length > 3) return null; if (ext) { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); return { q }; } return { t: performance.now() }; }
+  function mesurerFin(a) { if (a) { if (a.q) gl.endQuery(ext.TIME_ELAPSED_EXT); else a.f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); attentes.push(a); }
+    while (attentes.length) { const b = attentes[0]; let ms = -1; if (b.q) { if (!gl.getQueryParameter(b.q, gl.QUERY_RESULT_AVAILABLE)) break; if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) ms = gl.getQueryParameter(b.q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(b.q); } else { if (!b.f) { attentes.shift(); continue; } const e = gl.clientWaitSync(b.f, 0, 0); if (e === gl.TIMEOUT_EXPIRED && performance.now() - b.t < 400) break; ms = performance.now() - b.t; gl.deleteSync(b.f); } attentes.shift(); if (ms >= 0) { gpuMs = nGpu++ ? gpuMs + (ms - gpuMs) * 0.12 : ms; } }
+    if (s.auto === false || nGpu < 14) return; const seuil = ext ? 24 : 34; calme = gpuMs > seuil ? Math.min(calme, 0) - 1 : gpuMs < seuil * 0.42 ? Math.max(calme, 0) + 1 : 0; if (calme < -45 && palier < 3) { palier++; calme = 0; nGpu = 0; s._neuf = true; } else if (calme > 900 && palier > 0) { palier--; calme = -400; nGpu = 0; s._neuf = true; } }
+  s.palier = () => palier;
   /* fabrique les modèles d'un niveau un par un, en rendant la main entre deux (à appeler avant s.monde) : promesse ; suivi(fait, total) */
   s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) mettre(k, {}); let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 30) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };
   s.plein = plein; s.unif = unif; s.vo = vo; s.detruire = () => rendu.dispose();

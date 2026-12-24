@@ -93,8 +93,8 @@
       if (S.ordre.includes(autre) && !S.essai && (a > 42 || S.fautes > 2)) {
         S.essai = true; let fl = null;
         try {
-          fl = await creer(autre); const l = []; for (let i = 0, t0 = performance.now(); i < 9 && performance.now() - t0 < 5000; i++) { const d = performance.now(); fl.detectForVideo(im, ++S.tDernier); l.push(performance.now() - d); await new Promise((r) => setTimeout(r, 4)); }
-          const b = l.length > 5 ? med(l.slice(3)) : 1e4; dit[autre.toLowerCase()] = ar(b);
+          fl = await creer(autre); const l = []; for (let i = 0, t0 = performance.now(); i < 9 && performance.now() - t0 < 2500; i++) { const d = performance.now(); fl.detectForVideo(im, ++S.tDernier); l.push(performance.now() - d); if (i > 1 && l[i] > a * 2) break; await new Promise((r) => setTimeout(r, 4)); }
+          const b = l.length > 5 ? med(l.slice(3)) : 1e4; if (b < 1e4) dit[autre.toLowerCase()] = ar(b); else envoyer({ type: 'note', texte: autre + ' : trop lente, abandonnée (' + Math.round(Math.max(...l)) + ' ms)' });
           if (S.fautes > 2 || (autre === 'GPU' ? b < a * 0.75 : b * 0.75 < a)) { const v = S.fl; S.fl = fl; S.mode = autre; fl = v; }
         } catch (e) { envoyer({ type: 'note', texte: autre + ' : ' + (e && e.message || e) }); }
         if (fl) try { fl.close(); } catch (e) { /* déjà */ }
@@ -249,7 +249,7 @@
   /* la caméra : le SEUL endroit qui la demande, par la brique commune « autorisations » (elle explique d'abord pourquoi) */
   const DEMANDE = {
     quoi: 'camera', module: 'orchestre', titre: 'La Grimace te regarde',
-    raison: 'Elle lit ta bouche, tes yeux, tes sourcils et tes joues pour en faire de la musique. L’image reste ici : ni gardée, ni envoyée.', sans: 'tu tires les têtes avec les doigts',
+    raison: 'Elle lit ta bouche, tes yeux, tes sourcils et tes joues pour en faire de la musique.', sans: 'Sans caméra, tu tires les têtes avec les doigts.',
     contraintes: { audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } }
   };
   async function ouvrirCamera(encore) {
@@ -288,7 +288,7 @@
   }
   /* le relevé pour le journal d'essai : c'est lui qui dira la vitesse sur l'appareil */
   function mesures() {
-    const q = (l, p) => { if (!l.length) return null; const t = l.slice().sort((a, b) => a - b); return Math.round(t[Math.min(t.length - 1, (t.length * p) | 0)] * 10) / 10; }, duree = M.regarde ? (maintenant() - M.regarde) / 1000 : 0;
+    const q = (l, p) => { if (!l.length) return null; const t = l.slice().sort((a, b) => a - b); return Math.round(t[Math.min(t.length - 1, (t.length * p) | 0)] * 10) / 10; }, duree = M.regarde ? ((M.fin || maintenant()) - M.regarde) / 1000 : 0;
     return { etat: X.etat, moteur: M.mode, dansLaPage: M.dansPage, lectureMs: q(M.lectures, 0.5), lecture95Ms: q(M.lectures, 0.95), retardMs: q(M.ages, 0.5), lecturesParSeconde: duree > 1 ? Math.round(M.n / duree * 10) / 10 : null, carteMs: M.gpuMs, processeurMs: M.cpuMs, chargementMs: M.chargeMs, visagesMax: M.visagesMax, image: X.taille.l + '×' + X.taille.h, notes: M.notes.slice(-4) };
   }
   function publier() { W.VOYAGES_VISAGE_MESURES = mesures(); }
@@ -327,7 +327,7 @@
         if (perdu()) return X.etat;
         etat('prepare'); M.debut = maintenant(); clearTimeout(menage);
         await monterMoteur(o); if (perdu()) return X.etat;
-        T = suivi(4); X.visages = []; M.n = 0; M.regarde = maintenant(); M.lectures = []; M.ages = []; libre = true; derniereImage = -1; etat('regarde');
+        T = suivi(4); X.visages = []; M.n = 0; M.regarde = maintenant(); M.fin = 0; M.lectures = []; M.ages = []; libre = true; derniereImage = -1; etat('regarde');
         clearInterval(minuterie); minuterie = setInterval(pomper, 12);
       } catch (e) { console.warn('[visage]', e); if (moi === tour) { arreter(); etat('panne', String(e && e.message || e)); } }
       return X.etat;
@@ -345,7 +345,7 @@
   }
   /* la caméra s'éteint tout de suite ; le moteur, lourd à monter, reste une minute au cas où */
   function arreter() {
-    tour++; clearInterval(minuterie); minuterie = 0; if (flux) flux.getTracks().forEach((q) => q.stop()); flux = null; if (X.video) X.video.srcObject = null; X.video = null; X.visages = []; T = suivi(4); etat('repos');
+    if (flux && M.regarde && !M.fin) M.fin = maintenant(); tour++; clearInterval(minuterie); minuterie = 0; if (flux) flux.getTracks().forEach((q) => q.stop()); flux = null; if (X.video) X.video.srcObject = null; X.video = null; X.visages = []; T = suivi(4); etat('repos');
     clearTimeout(menage); menage = setTimeout(() => { if (flux || chargement) return; if (ouvrier) ouvrier.terminate(); if (noyau) noyau.recevoir({ type: 'fermer' }); ouvrier = noyau = null; }, 60000);
   }
   if (W.document) { document.addEventListener('visibilitychange', () => { if (document.hidden && flux) arreter(); }); addEventListener('pagehide', () => { if (flux) arreter(); }); }

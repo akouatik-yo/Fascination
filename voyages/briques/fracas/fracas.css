@@ -103,3 +103,21 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .fc-buts.fc-replie li.fc-resume { font-size: 16px; min-height: 34px; }
   .fc-barre { top: 6px; right: 14px; gap: 8px; }
 }
+/* rien d'important à moins de 24 points d'un bord */
+.fc-titre, .fc-titre.fc-replie, .fc-buts.fc-replie, .fc-barre { top: 24px; }
+.fc-barre { right: 24px; }
+.fc-titre.fc-replie { left: 24px; }
+.fc-buts { top: 112px; }
+@media (max-height: 500px) {
+  .fc-titre, .fc-titre.fc-replie, .fc-buts.fc-replie, .fc-barre { top: 22px; }
+  .fc-barre { right: 24px; }
+  .fc-buts { top: 72px; }
+  .fc-buts.fc-replie { left: 78px; }
+}
+@media (max-height: 500px) {
+  .fc-fin.fc-rate { top: 22px; padding: 16px 14px 14px; }
+  .fc-fin.fc-rate h2 { line-height: 1.1; }
+  .fc-fin.fc-gagne { top: 22px; }
+}
+.fc-z { align-items: flex-end; gap: 3px; background: rgba(36, 26, 34, .9); border: 2px solid #120c12; border-radius: 10px; padding: 1px 10px 3px; line-height: 1.1; -webkit-text-stroke: 0; }
+.fc-z i { color: #7b7598; } .fc-z i.fc-allume { color: #ffd23c; } .fc-z i.fc-trop { color: #ff6a48; }

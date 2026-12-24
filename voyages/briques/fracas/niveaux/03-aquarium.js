@@ -1,10 +1,11 @@
 FC.niveaux.push({
   id: 'aquarium', numero: 3, nom: 'L’aquarium de tante Odette', decor: 'theatre',
   phrase: 'Le coffre est derrière la vaisselle, la vaisselle est sous l’aquarium, l’aquarium est près du feu. Bonne chance.',
-  munitions: { boule: 2, eau: 1, neige: 1 },
+  munitions: { boule: 1, eau: 1, neige: 1 },
   objets: [
     { id: 'pied', type: 'pied-fer', x: -4.66, y: 0, z: .35, taille: [.2, 3.1, 1.6] },
-    { id: 'coffre', type: 'coffre-ressort', x: 1.6, z: -.55 },
+    { id: 'estrade', type: 'estrade', x: 1.6, z: -.6 },
+    { id: 'coffre', type: 'coffre-ressort', x: 1.6, z: -.6, sur: 'estrade' },
     { id: 'A', type: 'carton-vaisselle', x: 1.6, z: .8, taille: [1.5, 1.3, 1.4], mouille: .27 },
     { id: 'B', type: 'carton-vaisselle', x: 1.6, z: .8, sur: 'A', taille: [1.5, 1.3, 1.4], mouille: .27 },
     { id: 'C', type: 'carton-vaisselle', x: -.3, z: 1.9 },

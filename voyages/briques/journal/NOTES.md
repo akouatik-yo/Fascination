@@ -41,6 +41,9 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
   `ruptures` : `playbackStats`, si le navigateur les donne ; `arrets` : contexte arrêté sans que la page l’ait demandé. Un module peut exposer
   `window.VOYAGES_SON_MESURES` (objet ou fonction, moins de 1 500 caractères en JSON) : il est joint tel quel.
 
+- **Lecture du visage** (La Grimace, orchestre) : `window.VOYAGES_VISAGE_MESURES` (moteur choisi, durée d'une lecture, retard, lectures par seconde,
+  carte contre processeur) est recopié dans `visite.mesures.visage` dès qu'une lecture a eu lieu, et s'affiche avec les mesures de la visite.
+
 ## Essais automatiques
 - Le **robot** vit dans la boutique, le **pilote** dans la page affichée ; ils se parlent par messages (`postMessage`). Le journal charge ces fichiers seulement
   quand on ouvre la liste, ou pour reprendre une série.

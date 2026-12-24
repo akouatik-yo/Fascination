@@ -193,6 +193,18 @@
     return G;
   }
 
+  /* le pupitre passe toujours devant la scène (le plancher du décor le couperait) : sa profondeur est tassée au premier plan */
+  function devant(G) {
+    G.traverse((o) => {
+      if (!o.isMesh || o.userData.devant) return;
+      o.userData.devant = true;
+      const avantRendu = o.onBeforeRender;
+      o.onBeforeRender = function (r, ...reste) { r.getContext().depthRange(0, 0.04); avantRendu.call(this, r, ...reste); };
+      o.onAfterRender = function (r) { r.getContext().depthRange(0, 1); };
+    });
+    return G;
+  }
+
   /* ═════════ la machine ═════════ */
   FC.machine = function (s) {
     const TH = T();
@@ -241,6 +253,20 @@
     }
     const pivotDe = (p, inc) => { const c = canonDe(p, inc); return c.p.addScaledVector(c.d, -LB * U); };
 
+    /* le tuyau souple est refait à la volée : il porte lui-même les attributs d'une pièce fondue (couleur, matière, hachures) */
+    function tuyauGeo(pts2, r) {
+      const geo = FC.geo.tube(pts2, r, 32, 9), n = geo.attributes.position.count, enc = mat(0x8a3a24, { brillant: 0.25 }).userData.encre;
+      const aC = new Float32Array(n * 4), aM = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { aC.set(enc.c, i * 4); aM.set([enc.m[0], enc.m[1], enc.m[2], 0.47], i * 4); }
+      geo.setAttribute('aC', new TH.BufferAttribute(aC, 4)); geo.setAttribute('aM', new TH.BufferAttribute(aM, 4)); geo.setAttribute('aN', geo.attributes.normal);
+      return geo;
+    }
+    function neutre(r, sc, cam, geo, m) {            // les matières sont partagées : aucun état d'un voisin ne doit déteindre
+      const u = m.uniforms; if (!u || !u.uE1) return;
+      u.uE1.value.set(0, 0, 0, 0); u.uE2.value.set(0, 0, 0, 0); u.uE3.value.set(0, 0, 0, 0); u.uDem.value.set(1, 1, 1);
+      if (u.uTeinte) u.uTeinte.value.set(1, 1, 1); if (u.uGras) u.uGras.value = 2.6;
+      m.uniformsNeedUpdate = true;
+    }
     const sansOmbre = (G) => G.traverse((o) => { if (o.userData.trait) o.layers.set(2); });
     let voie = null, pts = [], longueurs = [], chariot, fut, roues = [], pignon, roueInc, tuyau = null, attache = null;
     const piv = new TH.Vector3();
@@ -391,6 +417,8 @@
       let n = nuages[nuageProchain % 28];
       if (!n) { n = { s: new TH.Mesh(memo('plan1', () => new TH.PlaneGeometry(1, 1)), plat(0xffffff, { map: bouffee() })), t: 0, v: new TH.Vector3() }; n.s.frustumCulled = false; n.s.renderOrder = 6; n.s.userData.garder = true; nuages[nuageProchain % 28] = n; }
       nuageProchain++; n.s.layers.set(2);
+      // une bouffée née sur le pupitre passe devant avec lui ; les autres vivent dans la scène
+      if (parent) { if (!n.s.userData.devant) devant(n.s); } else if (n.s.userData.devant) { n.s.onBeforeRender = () => {}; n.s.onAfterRender = () => {}; n.s.userData.devant = false; }
       (parent || monde).add(n.s); n.s.position.copy(pos); n.v.set(vx, vy, vz); n.t = 0; n.vie = vie; n.taille = taille; n.s.visible = true; n.roule = Math.random() * 0.8 - 0.4; n.parent = parent || null;
     }
 
@@ -447,7 +475,7 @@
       const nb = Math.max(1, ordre.length), parRang = nb <= 6 ? nb : Math.ceil(nb / 2), rangs = nb <= 6 ? 1 : 2;
       const w = 300, hr = rangs === 1 ? 56 : 92, hc = rangs === 1 ? 88 : 66;
       const h = 154 + 60 + hc + hr + 14;
-      return { w, h, hr, hc, rangs, parRang, yBas: 84, yMol: 182, yCreu: 214 + hc / 2, yRat: 214 + hc + hr / 2 + 4, slot: Math.min(56, 288 / parRang) };
+      return { w, h, hr, hc, rangs, parRang, yBas: 84, yMol: 182, yCreu: 214 + hc / 2, yRat: 214 + hc + hr / 2 + 4, slot: Math.min(58, 290 / parRang) };
     }
     function plaque(w, h, r, prof, biseau) {
       const sh = new TH.Shape();
@@ -604,7 +632,7 @@
       P.liquide = new TH.Mesh(new TH.CircleGeometry(30 * e, 32), plat(COUL.liquide)); P.liquide.userData.garder = true;
       P.liquide.rotation.x = -Math.PI / 2; P.liquide.position.set(cux, cuy + 17 * e, 4); pupitre.add(P.liquide);
       P.bulles = [];
-      for (let i = 0; i < 7; i++) { const b = new TH.Mesh(sph(5.5 * e, 10, 8), plat(0xfff27a)); const bord = new TH.Mesh(sph(6.6 * e, 10, 8), plat(0x7a5a00, { side: TH.BackSide })); b.add(bord); b.userData.garder = bord.userData.garder = true; b.position.set(cux, cuy + 18 * e, 4); pupitre.add(b); P.bulles.push(b); }
+      for (let i = 0; i < 5; i++) { const b = new TH.Mesh(sph(6 * e, 8, 6), plat(i % 2 ? 0xfff9b0 : 0xf2d21c)); b.userData.garder = true; b.position.set(cux, cuy + 18 * e, 4); pupitre.add(b); P.bulles.push(b); }
       P.flammes = [];
       for (let i = 0; i < 5; i++) { const f = new TH.Mesh(new TH.ConeGeometry(4.2 * e, 15 * e, 10), plat(i % 2 ? 0x7fe0ff : 0x2a7dff)); f.userData.garder = true; f.position.set(cux + (i - 2) * 7 * e, cuy - 29 * e, 26 * e); pupitre.add(f); P.flammes.push(f); }
       P.cux = cux; P.cuy = cuy; P.ce = e;
@@ -619,7 +647,7 @@
         zones.push({ nom: 'berceau' + i, x, y: y + 3 * e, r: 27 * e, z: 8 });
       }
       P.fusionne = toile(256, 72, (x, w, h) => ecrire(x, 'TOUCHE : FUSION !', w / 2, h / 2 + 3, 38, '#fff27a', '#3a1c00'));
-      const fu = pancarte(100, 28, 44, P.fusionne.tex); fu.position.set(cux, cuy + 40 * e, 44); fu.visible = false; pupitre.add(fu); P.affiche = fu;
+      const fu = pancarte(136, 38, 44, P.fusionne.tex); fu.position.set(cux, cuy + 42 * e, 44); fu.material.depthTest = false; fu.visible = false; pupitre.add(fu); P.affiche = fu;
       /* le levier « retour d'un tir » : à gauche du creuset */
       const lx = 36, ly = cuy - 22 * e;
       lot.ajoute(boite(40, 18, 30, 7), laiton, lx, ly, 0);
@@ -677,6 +705,7 @@
       pupitre.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; o.layers.set(2); });
       pupitre.visible = true;
       majCases(); majBerceaux(); majLectures(true);
+      devant(pupitre);
       sale = false;
     }
 
@@ -693,7 +722,7 @@
       if (!P.berceaux) return;
       for (let i = 0; i < 2; i++) {
         const G = P.berceaux[i]; while (G.children.length) G.remove(G.children[0]);
-        if (M.berceaux[i]) { const t = tete(M.berceaux[i], 17 * P.ce); t.traverse((o) => o.layers.set(2)); G.add(t); }
+        if (M.berceaux[i]) { const t = tete(M.berceaux[i], 17 * P.ce); t.traverse((o) => o.layers.set(2)); G.add(devant(t)); }
       }
       P.affiche.visible = !!(M.berceaux[0] && M.berceaux[1]) && !P.cuisson;
     }
@@ -712,17 +741,16 @@
     function taille(l, h) {
       W = l; H = h;
       const d = D;
-      kPlein = Math.min((H - 6) / (d.h - 8), (W * 0.268) / d.w, 1.45);
+      kPlein = Math.min((H - 16) / (d.h - 8), (W * 0.268) / d.w, 1.45);
       ajuster();
     }
     function ajuster() {
       k = kPlein * (1 - 0.2 * ret);
-      const bord = H < 500 ? 10 : 18;
-      origine = { x: W - D.w * k - bord, y: H - 2 + ret * H * 0.03 };       // coin bas gauche du dessin, en pixels
+      origine = { x: W - D.w * k - 22, y: H - 16 + ret * H * 0.02 };          // rien d'important à moins de 24 points d'un bord       // coin bas gauche du dessin, en pixels
       cam0.cle = ''; marges();
     }
     function marges() {
-      const bord = H < 500 ? 10 : 18;
+      const bord = 22;
       const m = { haut: H < 500 ? 34 : 66, bas: Math.round(H * (H < 500 ? 0.3 : 0.27) * (1 - 0.3 * ret)), gauche: 0, droite: Math.round(D.w * k + bord) };
       M._marges = m;
       if (s && s.marge) { try { s.marge(m); } catch (e) { /* le rendu garde son cadrage */ } }
@@ -830,7 +858,7 @@
           regler('plateau', d.vp); regler('inclinaison', d.vi);
         }
       } else if (d.nom === 'case' && d.id && Math.hypot(p.x - d.x0, p.y - d.y0) > 10 && dispo(d.id) > 0) {
-        if (!d.tient) { d.tient = true; while (P.tenue.children.length) P.tenue.remove(P.tenue.children[0]); const t = tete(d.id, 20); t.traverse((o) => o.layers.set(2)); P.tenue.add(t); P.tenue.visible = true; }
+        if (!d.tient) { d.tient = true; while (P.tenue.children.length) P.tenue.remove(P.tenue.children[0]); const t = tete(d.id, 20); t.traverse((o) => o.layers.set(2)); P.tenue.add(devant(t)); P.tenue.visible = true; }
         // place la boule tenue sous le doigt, dans le plan du pupitre
         const cam = camera();
         if (cam) { const m = surEcran(p.x, p.y - 20, distance * 0.97, cam); pupitre.worldToLocal(m); P.tenue.position.copy(m); }
@@ -965,7 +993,7 @@
       if (ret !== retBut) {
         ret += (retBut - ret) * Math.min(1, dt * (retBut < ret ? 9 : 3.5));
         if (Math.abs(ret - retBut) < 0.004) ret = retBut;
-        monde.position.y = -0.34 * U * ret;
+        monde.position.y = -0.2 * U * ret;
         ajuster();
       }
       if (cam) placer(cam);
@@ -1005,17 +1033,17 @@
       // le tuyau n'est refait que si l'un de ses bouts a vraiment bougé (la caméra dérive sans cesse)
       chariot.updateMatrixWorld(true);
       const a = chariot.localToWorld(TUY.a.set(0.36, -0.24, 0.12));
-      const b = pupitre.localToWorld(TUY.b.set(-6, 40, -20));
+      const b = pupitre.localToWorld(TUY.b.set(-4, 112, -16));
       if (pupitre.visible && (a.distanceToSquared(TUY.va) > 0.0004 * U * U || b.distanceToSquared(TUY.vb) > 0.004)) {
         TUY.va.copy(a); TUY.vb.copy(b);
-        const mi = a.clone().lerp(b, 0.5); mi.y = Math.min(a.y, b.y) - 0.46 * U; mi.z += 0.15 * U;
-        const pts2 = [a, a.clone().add(new TH.Vector3(0.24 * U, -0.03, 0.08)), mi, b.clone().lerp(mi, 0.3), b];
-        // un tube refait à la volée : deux maillages à lui (matière et trait d'encre), sans refondre quoi que ce soit
-        const geo = new TH.TubeGeometry(new TH.CatmullRomCurve3(pts2, false, 'centripetal'), 32, 0.055 * U, 9, false);
-        geo.setAttribute('aN', geo.attributes.normal);
+        // il repose sur le bout de la plateforme, puis monte au pupitre : jamais sous le plancher
+        const bout = attache.clone(); bout.y += 0.2 * U + monde.position.y;
+        const pts2 = [a, a.clone().add(new TH.Vector3(0.24 * U, -0.02, 0.1)), bout.clone().lerp(a, 0.3).setY(bout.y), bout, b];
+        const geo = tuyauGeo(pts2, 0.055 * U);
         if (!tuyau) {
-          tuyau = [new TH.Mesh(geo, mat(0x2f3a55, { brillant: 0.55 })), new TH.Mesh(geo, FC.materiaux()[2])];
-          for (const o of tuyau) { o.frustumCulled = false; monde.add(o); }
+          const M3 = FC.materiaux();
+          tuyau = [new TH.Mesh(geo, M3[0]), new TH.Mesh(geo, M3[2])];
+          for (const o of tuyau) { o.frustumCulled = false; o.onBeforeRender = neutre; monde.add(o); }
           tuyau[1].layers.set(2); tuyau[1].renderOrder = 1;
         } else { tuyau[0].geometry.dispose(); tuyau[0].geometry = tuyau[1].geometry = geo; }
       }

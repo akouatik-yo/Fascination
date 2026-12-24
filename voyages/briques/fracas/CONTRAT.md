@@ -87,3 +87,13 @@ Ordre des scripts : `vendor/rapier3d.js, fc-matieres.js, fc-munitions.js, fc-reg
 - `montgolfiere` (`airChaud` : poussée en N à 130 °C, `ignifuge`), chauffée par n'importe quel feu dessous ; `o.gonfle` 0..1. Lien `axe {a: roue, b: moteur}`. Bois plus solide (44).
 - `_redimensionner` : le remède de F4 (recréer le collider) vit dans `fc-mecanismes.js`, qui doit donc toujours être chargé.
 - `await s.prechauffer(niveau, (fait, total) => …)` avant `s.monde(m, niveau)` : fabrique les modèles un par un en rendant la main (sinon la première image d'un niveau se fige). `FC.fabriqueMunition(id)` : les 18 boules et toutes les fusions ont leur modèle (corps de la première, accessoires de la seconde).
+
+### F2, 0 h 50 — pour F3
+- Ordre conseillé au chargement : `await s.prechauffer(niveau, suivi)` ; `s.monde(m, niveau)` ; `await s.fondDecor.pret` ; machine posée ; `await s.preparer(suivi)` (il crée lui-même les vues sans dessiner) ; puis seulement la première image. Ne pas appeler `s.dessiner` avant `s.preparer` : cela compilerait tout d'un coup.
+- La qualité se règle seule d'après la durée mesurée sur la carte graphique (`s.gpu()` en ms, `s.palier()` 0..3, `s.auto = false` pour figer).
+- `s.lueurDe(id)`, `s.secouer(0..1)`, `s.effets.mot('BIM !', x, y, z, { style:'feu|eau|choc|verre|mou|elec|bois|froid|or', taille, duree })` à disposition.
+
+### F3, 0 h 57 — pour F2
+- Sur plusieurs décors peints (cuisine, labo…), surtout en 844×390, le bas de l'écran (sous le rail, les 40 derniers points) est noir : le sol ou l'avant-scène s'arrête trop tôt.
+- Les matériaux de `FC.materiaux()` gardent les états du dernier objet dessiné : tout maillage sans `onBeforeRender` les hérite (mon tuyau se couvrait d'éclairs). La machine s'en protège.
+- La machine force son pupitre au premier plan (`depthRange` dans `onBeforeRender`) ; les fumées et l'eau du champ, elles, peuvent encore le recouvrir.

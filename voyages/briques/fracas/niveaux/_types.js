@@ -12,6 +12,7 @@
   type('carton-vaisselle', 'carton « FRAGILE »', 'carton', 'boite', [1.1, 1.3, 1.1], { masse: 4, dedans: { type: 'pile-assiettes', vie: 1, solidite: 9 } });
   type('aquarium-odette', 'aquarium', 'verre', 'bac', [2.4, 1.15, .95], { paroi: .06, solidite: 6.8, frottement: .2, contenu: { eau: .8 }, litres: 170, masse: 5, masseContenu: 40 });
   type('coffre-ressort', 'grand coffre à ressort', 'or', 'boite', [1.5, 1.3, 1], { role: 'coffre', masse: 24, solidite: 200, ressort: 9, fixe: true });
+  type('estrade', 'estrade', 'bois', 'boite', [1.9, .42, 1.2], { fixe: true, solidite: Infinity });
   type('pare-feu', 'pare-feu', 'metal', 'compose', [2.1, 1.5, 2.3], { fixe: true, solidite: Infinity, laissePasser: false, parts: [B(.48, 0, 0, .04, 1, 1), B(0, 0, -.48, 1, 1, .04), B(0, -.3, .48, 1, .4, .04)] });
   type('pied-fer', 'pied de fer', 'metal', 'boite', [.2, 3.2, .8], { fixe: true, solidite: Infinity });
   type('brasero-haut', 'brasero', 'metal', 'cylindre', [.95, .9, .95], { role: 'foyer', feu: 1, combustible: Infinity, solidite: 300, masse: 26, ardeur: 8 });
@@ -63,8 +64,30 @@
   type('gateau-anniversaire', 'gâteau d’anniversaire', 'gateau', 'cylindre', [2.2, .6, 2.2], { masse: 5, solidite: 9, bougies: { n: 12, r: .95, h: .42 } });
   type('table-roulante', 'table roulante', 'metal', 'compose', [3, .8, 3], { roule: true, masse: 5, solidite: Infinity, parts: [B(0, .43, 0, 1, .14, 1), B(0, .02, .38, .5, .68, .06), B(-.4, -.05, 0, .05, .8, .7), B(.4, -.05, 0, .05, .8, .7)] });
   type('cloche-verre', 'cloche à gâteau', 'verre', 'bac', [2.9, 1.9, 2.9], { rond: true, paroi: .07, masse: 7, solidite: 40, couvre: true, calmant: 5 });
-  type('sac-lest', 'sac de sable', 'tissu', 'cylindre', [.95, 1.1, .95], { masse: 3, contenu: { sable: 1 }, litres: 44, masseContenu: 8, solidite: 15, calmant: 1 });
+  type('sac-lest', 'sac de sable', 'tissu', 'cylindre', [1.25, 1.2, 1.25], { masse: 3, contenu: { sable: 1 }, litres: 44, masseContenu: 8, solidite: 12, calmant: 1 });
   type('bourrelet', 'gros coussin', 'tissu', 'boite', [3.4, .9, .5], { masse: 40, solidite: Infinity, frottement: 1.2 });
+  /* 5 · La tartine */
+  type('grille-pain-geant', 'grille-pain de l’oncle Anatole', 'metal', 'boite', [2.4, 1.7, 1.4], { fixe: true, solidite: Infinity, grille: { min: 1.65, max: 11.5 }, coupelle: 'coupelle', aimante: 0 });
+  type('coupelle', 'coupelle percée', 'ceramique', 'bac', [1.5, .55, 1.5], { rond: true, paroi: .06, masse: 1, solidite: Infinity, souleve: 18, tamis: 3.9, litres: 40, masseContenu: 13, contenu: {} });
+  type('dosseret', 'dosseret', 'metal', 'boite', [1.7, 1.7, .12], { fixe: true, solidite: Infinity, aimante: 0 });
+  type('tartine', 'tartine', 'gateau', 'boite', [.95, .16, .95], { masse: .5, solidite: Infinity });
+  type('assiette', 'assiette', 'ceramique', 'bac', [2.3, .3, 2.3], { rond: true, paroi: .06, fixe: true, solidite: Infinity });
+  type('sac-farine', 'sac de farine', 'tissu', 'cylindre', [.8, .95, .8], { masse: .7, contenu: { sable: 1 }, litres: 24, masseContenu: 9, solidite: 60 });
+  /* 8 · Curling de salon (le creux de la piste et la maison peinte : champ `creux` et `maison` du niveau) */
+  type('pierre-curling', 'pierre de curling', 'pierre', 'cylindre', [.95, .5, .95], { masse: 26, solidite: Infinity, frottement: .75 });
+  type('rail-piste', 'bord de piste', 'bois', 'boite', [.16, .3, 5.8], { fixe: true, solidite: Infinity, frottement: .05 });
+  type('paillasson', 'paillasson', 'tissu', 'boite', [1.5, .05, 1.05], { fixe: true, solidite: Infinity, frottement: .12 });
+  type('bonbonne', 'bonbonne d’eau', 'verre', 'cylindre', [.95, 1.3, .95], { solidite: 4, masse: 1.5, contenu: { eau: 1 }, litres: 210, masseContenu: 12 });
+  type('jarre-huile', 'jarre d’huile', 'ceramique', 'cylindre', [.9, 1.15, .9], { solidite: 4, masse: 1.5, contenu: { huile: 1 }, litres: 170, masseContenu: 10 });
+  /* 7 · Chut ! */
+  type('ours', 'ours endormi', 'tissu', 'boite', [2, 1.1, 1.3], { fixe: true, solidite: Infinity, oreille: { seuil: .12 } });
+  type('lit', 'lit', 'bois', 'boite', [3.4, .75, 1.7], { fixe: true, solidite: Infinity });
+  type('armoire', 'armoire', 'bois', 'boite', [1.7, 4.65, 1.2], { fixe: true, solidite: Infinity });
+  type('planche-cire', 'planche en équilibre', 'bois', 'boite', [4.4, .12, .8], { masse: 2, solidite: Infinity, frottement: .1, silence: .92 });
+  type('balai', 'balai', 'bois', 'boite', [.16, 4.71, .16], { masse: .5, solidite: Infinity, frottement: .35, silence: .85 });
+  type('gros-reveil', 'gros réveil', 'metal', 'cylindre', [.62, .7, .62], { masse: 3, solidite: 60, reveil: true, silence: .3 });
+  type('eponge-pendue', 'éponge au bout d’une corde', 'eponge', 'boite', [1.1, .4, .9], { masse: .5, boitKg: 6, calmant: 2.5 });
+  type('panier-linge', 'panier à linge', 'tissu', 'bac', [2.3, 1, 1.9], { moelleux: 1, rond: false, paroi: .1, fixe: true, solidite: Infinity, silence: .95 });
 })();
 /* réglages de munitions demandés par les niveaux (à reprendre dans fc-munitions.js) */
 (function () { var m = globalThis.FC.munitions && globalThis.FC.munitions['braise+souffle']; if (m && m.vent) { m.vent.elan = 50; } })();

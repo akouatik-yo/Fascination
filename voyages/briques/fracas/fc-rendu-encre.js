@@ -373,7 +373,7 @@ G.engrenage = function (r, d, hd, ep, trou, bras) {
 };
 G.rivet = (r) => G.tour([[r, 0], [r * 0.92, r * 0.34], [r * 0.6, r * 0.62], [0, r * 0.74]], 10, 0);
 G.boulon = (r, h) => { const s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283185; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(r, 0); } s.closePath(); const g = G.plaque(s, h || r * 0.8, r * 0.16); g.rotateX(-Math.PI / 2); return g; };
-G.tore = (R1, r, a, b) => { const g = new T.TorusGeometry(R1, r, a || 12, b || 32), uv = g.attributes.uv, H = [], k = Math.max(1, Math.round(r * 12)) / 2; for (let i = 0; i < uv.count; i++) H.push(uv.getX(i) * R1 * 6.28, uv.getY(i) * k); g.setAttribute('aH', new T.Float32BufferAttribute(H, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(new Float32Array(uv.count), 1)); g.deleteAttribute('uv'); return g; };
+G.tore = (R1, r, a, b) => { const g = new T.TorusGeometry(R1, r, Math.min(a || 12, b || 32), Math.max(a || 12, b || 32)), uv = g.attributes.uv, H = [], k = Math.max(1, Math.round(r * 12)) / 2; for (let i = 0; i < uv.count; i++) H.push(uv.getX(i) * R1 * 6.28, uv.getY(i) * k); g.setAttribute('aH', new T.Float32BufferAttribute(H, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(new Float32Array(uv.count), 1)); g.deleteAttribute('uv'); return g; };
 
 /* raccourci : maille(geo, encre, [x,y,z], [rx,ry,rz], échelle) */
 FC.maille = function (g, m, p, r, e) { const x = new T.Mesh(g, m && m.isMaterial ? m : FC.encre(m)); if (p) x.position.set(p[0], p[1], p[2]); if (r) x.rotation.set(r[0], r[1], r[2]); if (e) { if (e.length) x.scale.set(e[0], e[1], e[2]); else x.scale.setScalar(e); } return x; };

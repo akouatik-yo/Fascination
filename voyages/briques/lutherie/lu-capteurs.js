@@ -111,10 +111,13 @@
   }
 
   /* ── ombres ──
-     Image grise (0..255) l × h. On garde la clarté de repos sur une grille ; la dérive d'exposition est estimée sur les
-     cases les plus claires par rapport au repos (3e quartile des rapports), qu'on suppose non ombrées. */
+     Image grise (0..255) l × h. On garde la clarté de repos sur une grille de 16 × 12 cases. La dérive d'exposition est le
+     rapport au repos que partagent le plus de cases (le fond, tant que la main en couvre moins de la moitié). L'écart
+     compte dans les deux sens : plus sombre (ombre) ou plus clair (main éclairée devant un fond sombre). Le repos ne suit
+     que les petites dérives ; une case restée longtemps immobile est réapprise : aucune note ne reste coincée. */
   function lecteurOmbres() {
-    const GX = 16, GY = 12, ref = new Float32Array(GX * GY), cur = new Float32Array(GX * GY), r = new Float32Array(GX * GY);
+    const GX = 16, GY = 12, N = GX * GY, ref = new Float32Array(N), cur = new Float32Array(N), r = new Float32Array(N);
+    const ancre = new Float32Array(N), calme = new Uint16Array(N), IMMOBILE = 1200; /* environ quarante secondes */
     let vues = 0, gain = 1;
     function grille(img, l, h) {
       for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
@@ -123,30 +126,41 @@
         cur[j * GX + i] = s / Math.max(1, (x1 - x0) * (y1 - y0));
       }
     }
+    /* le paquet de rapports le plus serré et le plus fourni (à ±5 %) ; à égalité, le plus clair */
+    function fond() {
+      const tri = Array.from(r).sort((a, b) => a - b);
+      let mieux = 0, de = 0, a = 0;
+      for (let i = 0, j = 0; i < N; i++) {
+        while (j < N && tri[j] <= tri[i] * 1.1 + 0.005) j++;
+        if (j - i >= mieux) { mieux = j - i; de = i; a = j; }
+      }
+      return tri[(de + a) >> 1];
+    }
     return {
-      calibrer() { vues = 0; gain = 1; },
+      calibrer() { vues = 0; gain = 1; calme.fill(0); },
       get pret() { return vues >= 12; },
       get gain() { return gain; },
       image(img, l, h, regions) {
         grille(img, l, h);
         if (vues < 12) { /* le repos : moyenne des douze premières images */
-          for (let k = 0; k < ref.length; k++) ref[k] = vues === 0 ? cur[k] : ref[k] + (cur[k] - ref[k]) / (vues + 1);
+          for (let k = 0; k < N; k++) { ref[k] = vues === 0 ? cur[k] : ref[k] + (cur[k] - ref[k]) / (vues + 1); ancre[k] = ref[k]; }
           vues++; return regions.map(() => 0);
         }
-        for (let k = 0; k < ref.length; k++) r[k] = cur[k] / Math.max(8, ref[k]);
-        const tri = Array.from(r).sort((a, b) => a - b);
-        gain = borne(tri[(tri.length * 0.8) | 0], 0.2, 3);
+        for (let k = 0; k < N; k++) r[k] = cur[k] / Math.max(8, ref[k]);
+        gain = borne(fond(), 0.2, 3);
         const noir = gain < 0.3; /* la pièce s'est éteinte : silence, pas de note coincée */
-        for (let k = 0; k < ref.length; k++) {
-          const q = r[k] / gain;
-          if (q > 1.05) ref[k] += (cur[k] / gain - ref[k]) * 0.05;       /* plus clair qu'au repos : on suit */
-          else if (q > 0.92) ref[k] += (cur[k] / gain - ref[k]) * 0.004; /* lente dérive de la lumière */
+        if (!noir) for (let k = 0; k < N; k++) {
+          const q = r[k] / gain, v = cur[k] / gain;
+          if (Math.abs(v - ancre[k]) > Math.max(2.5, ancre[k] * 0.015)) { ancre[k] = v; calme[k] = 0; } else if (calme[k] < IMMOBILE) calme[k]++;
+          if (Math.abs(q - 1) < 0.08) ref[k] += (v - ref[k]) * 0.004;                 /* lente dérive de la lumière */
+          else if (calme[k] >= IMMOBILE) ref[k] += (v - ref[k]) * 0.02;                /* immobile depuis longtemps : c'est le décor */
         }
         return regions.map((g) => {
           if (noir) return 0;
-          const x0 = borne(Math.floor(g.x * GX), 0, GX - 1), x1 = borne(Math.ceil((g.x + g.l) * GX), x0 + 1, GX);
-          const y0 = borne(Math.floor(g.y * GY), 0, GY - 1), y1 = borne(Math.ceil((g.y + g.h) * GY), y0 + 1, GY);
-          let s = 0, n = 0; for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { s += borne(1 - r[j * GX + i] / gain); n++; }
+          const x0 = borne(Math.floor(g.x * GX + 1e-4), 0, GX - 1), x1 = borne(Math.ceil((g.x + g.l) * GX - 1e-4), x0 + 1, GX);
+          const y0 = borne(Math.floor(g.y * GY + 1e-4), 0, GY - 1), y1 = borne(Math.ceil((g.y + g.h) * GY - 1e-4), y0 + 1, GY);
+          let s = 0, n = 0;
+          for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const q = r[j * GX + i] / gain; s += borne(Math.max(1 - q, (q - 1) * 0.6)); n++; }
           return borne((s / n - 0.06) / 0.4);
         });
       }
@@ -222,7 +236,7 @@
   const C = {
     outils: { analyseurVoix, lecteurOmbres, lecteurMain, capDepuis, filtreCap },
     pente: vide(), rotation: { x: 0, y: 0, z: 0, vitesse: 0 }, secousse: 0, cap: null, capAbsolu: false,
-    souffle: 0, voix: { f: 0, sur: false, force: 0 }, main: { x: 0.5, y: 0.5, presence: 0 },
+    souffle: 0, voix: { f: 0, sur: false, force: 0 }, main: { x: 0.5, y: 0.5, presence: 0 }, cameraFace: null,
     etat: { micro: 'repli', camera: 'repli', mouvement: 'repli' },
     erreur: {},
     sur(nom, f) { ecouteurs[nom].add(f); return () => ecouteurs[nom].delete(f); }
@@ -328,7 +342,7 @@
       if (regionsVoulues.length) ombresLues = omb.image(gris, L, H, regionsVoulues);
       if (sim.main == null) Object.assign(C.main, mainL.image(gris, L, H, face === 'user'));
     }, 33);
-    K = { flux, video, minuterie, face, toile };
+    K = { flux, video, minuterie, face, toile }; C.cameraFace = face;
     poserEtat('camera', 'actif');
     return 'actif';
   }
@@ -336,7 +350,7 @@
     generation.camera++;
     if (!K) return;
     clearInterval(K.minuterie); K.flux.getTracks().forEach((t) => t.stop()); K.video.srcObject = null;
-    K = null; ombresLues = []; C.main.presence = 0; poserEtat('camera', 'repli');
+    K = null; C.cameraFace = null; ombresLues = []; C.main.presence = 0; poserEtat('camera', 'repli');
   }
 
   /* ── mouvement : pente, rotation, secousse, boussole ── */

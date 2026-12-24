@@ -109,6 +109,24 @@ const regions = [0, 1, 2, 3].map((i) => ({ x: 0.06 + i * 0.23, y: 0.3, l: 0.18, 
   juge('pièce éteinte : aucune note coincée', Math.max(...v) === 0, v.join(' '));
 }
 
+{
+  /* main éclairée devant un plafond sombre : plus claire que le fond, puis retirée */
+  const sombre = (m) => { const img = new Uint8Array(L * H); for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) { let v = 60 + 0.2 * x; if (m && Math.hypot((x - m.x) / 10, (y - m.y) / 16) < 1) v = 150; img[y * L + x] = Math.max(0, Math.min(255, v + blanc() * 3)); } return img; };
+  const l = O.lecteurOmbres(); let v; for (let i = 0; i < 15; i++) l.image(sombre(), L, H, regions);
+  for (let i = 0; i < 150; i++) v = l.image(sombre({ x: 0.38 * L, y: 0.5 * H }), L, H, regions);
+  juge('main claire sur fond sombre, tenue cinq secondes', v[1] > 0.6 && v[0] < 0.15 && v[3] < 0.1, v.map((q) => q.toFixed(2)).join(' '));
+  for (let i = 0; i < 10; i++) v = l.image(sombre(), L, H, regions);
+  juge('puis retirée : aucune note coincée', Math.max(...v) < 0.06, v.map((q) => q.toFixed(2)).join(' '));
+  for (let i = 0; i < 1500; i++) v = l.image(sombre({ x: 0.38 * L, y: 0.5 * H }), L, H, regions);
+  juge('objet oublié cinquante secondes : il devient le décor', v[1] < 0.15, v[1].toFixed(2));
+  const cases = []; for (let j = 0; j < 12; j++) for (let i = 0; i < 16; i++) cases.push({ x: i / 16, y: j / 12, l: 1 / 16, h: 1 / 12 });
+  const g = O.lecteurOmbres(); for (let i = 0; i < 15; i++) g.image(feuille(1), L, H, cases);
+  const t0 = performance.now(); for (let i = 0; i < 100; i++) v = g.image(feuille(1, [{ x: 0.5 * L, y: 0.5 * H, rx: 12, ry: 14, p: 0.55 }]), L, H, cases);
+  const cout = (performance.now() - t0) / 100;
+  const allumees = v.map((q, k) => [q, k % 16, (k / 16) | 0]).filter((a) => a[0] > 0.4);
+  juge('192 cases : la silhouette, rien qu’elle', allumees.length > 6 && allumees.every(([, i, j]) => i >= 5 && i <= 10 && j >= 3 && j <= 8), `${allumees.length} cases, ${cout.toFixed(2)} ms par image (fabrication de l’image comprise)`);
+}
+
 /* ── main ── */
 console.log('— main devant la caméra —');
 {

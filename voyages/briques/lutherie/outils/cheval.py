@@ -43,12 +43,12 @@ def corps(x, y, z):
         P = [((-.405, .130, 0), .034), ((-.50, .185 + oy * .5, oz * .7), .034), ((-.60 * L, .115 + oy * 1.3, oz * 1.6), .031), ((-.70 * L, .015 + oy * 2, oz * 2.0), .022), ((-.80 * L, -.005 + oy * 2.6, oz * 2.2), .004)]
         d = smin(d, chaine(x, y, z, P, .03), .008)
     return d
-ajoute('cheval', grille(corps, (-1.0, -.56, -.21), (.76, .60, .21), .0078, 6200))
+ajoute('cheval', grille(corps, (-1.0, -.56, -.21), (.76, .60, .21), .0078, 3300))
 def selle(x, y, z):
     b = tronc(x, y, z); d = smax(b - .024, -(b - .004), .004); r = ell(x, y, z, (-.02, .14, 0), (.17, .185, .30)); d = smax(d, r, .010)
     c = ell(x, y, z, (-.02, .235, 0), (.11, .055, .075)); c = smax(c, .152 - y, .01)
     d = smin(d, cone(x, y, z, (-.135, .160, -.045), (-.150, .205, .0), .026, .022), .03); d = smin(d, cone(x, y, z, (-.135, .160, .045), (-.150, .205, .0), .026, .022), .03); return smin(d, cone(x, y, z, (.105, .165, 0), (.120, .215, 0), .022, .016), .02)
-ajoute('chevalSelle', grille(selle, (-.24, -.12, -.21), (.20, .28, .21), .0068, 1500))
+ajoute('chevalSelle', grille(selle, (-.24, -.12, -.21), (.20, .28, .21), .0068, 620))
 def or_(x, y, z):
     b = tronc(x, y, z); r = ell(x, y, z, (-.02, .14, 0), (.17, .185, .30)); d = sq(np.maximum(np.abs(b - .018), 0) ** 2 + r ** 2) - .012                       # le galon de la selle
     d = np.minimum(d, sq((b - .006) ** 2 + (x - .02 - .10 * y) ** 2 * .75) - .011); d = smax(d, -(b + .006), .003)                                          # la sangle
@@ -58,6 +58,6 @@ def or_(x, y, z):
     m = sq((np.minimum(b, ell(x, y, z, (.5, .345, 0), (.10, .10, .078))) - .008) ** 2 + ((y - .215) * .982 - (x - .12) * .190) ** 2 * .9) - .0085; m = np.maximum(m, np.maximum(.10 - x, x - .58)); d = np.minimum(d, m)      # les rênes, posées sur l'encolure
     for s in (-1, 1): d = np.minimum(d, boule(x, y, z, (.583, .308, s * .060), .015))
     return d
-ajoute('chevalOr', grille(or_, (-.24, -.24, -.22), (.68, .46, .22), .0056, 3000))
+ajoute('chevalOr', grille(or_, (-.24, -.24, -.22), (.68, .46, .22), .0056, 1150))
 js = "/* Fabriqué par outils/cheval.py : le cheval de nacre du Manège (ne pas modifier à la main). */\nwindow.LU = window.LU || {};\nLU.modeles = Object.assign(LU.modeles || {}, " + json.dumps(MODELES, separators=(',', ':')) + ");\n"
 open(os.path.join(ICI, '..', 'lu-sculptures-cheval.js'), 'w').write(js); print('écrit', len(js) // 1024, 'Ko')

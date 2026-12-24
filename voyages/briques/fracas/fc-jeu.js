@@ -130,6 +130,7 @@
       act('↻ Recommencer', pile.length ? '' : 'fc-fort', () => charger(J.index));
       FC.son.commande('perdu');
     }
+    fin.appendChild(actions);
     const x = el('button', 'fc-btn fc-croix', '✕', fin); x.setAttribute('aria-label', 'Regarder encore'); x.onclick = fermerFin;
   }
 
@@ -192,8 +193,7 @@
   function suivre(dt) {
     if (spectacle && (J.M.tenu() || enFin || temps - spectacle > 11 || (temps - spectacle > 1.6 && J.m.calme))) spectacle = null;
     J.M.retrait(spectacle && !J.M.tenu() ? 1 : 0);
-    if (!base) { const v = J.s.camera && J.s.camera(); if (v && J.s.temps > 0 && (suivi += dt) > 0.05) base = { x: v.x, y: v.y, l: v.l, h: v.h }; return; }
-    if ((suivi += dt) < 0.2) return;
+    if (!base || (suivi += dt) < 0.2) return;
     suivi = 0;
     if (!spectacle) { J.s.camera({ x: base.x, y: base.y, l: base.l, h: base.h }); return; }
     let p = 0, x = 0, y = 0;
@@ -217,12 +217,11 @@
     if (i < 0 || i >= L.length) i = 0;
     const n = L[i], rang = ++chargement;
     // les modèles du niveau sont fabriqués un par un, en rendant la main : la première image ne se fige pas
-    if (J.s.prechauffer && n !== J.niveau) {
-      const voile = J.niveau ? el('div', 'fc-attente', 'Tante Odette range…', racine) : null;
+    const neuf = n !== J.niveau, voile = neuf && J.niveau ? el('div', 'fc-attente', 'Tante Odette range…', racine) : null;
+    if (J.s.prechauffer && neuf) {
       try { await J.s.prechauffer(n, (f, t) => prevenir(f, t)); } catch (e) { console.warn(e); }
-      if (voile) voile.remove();
       prevenir(null);
-      if (rang !== chargement) return false;
+      if (rang !== chargement) { if (voile) voile.remove(); return false; }
     }
     fermerFin(); pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
     if (J.m && J.m.liberer) J.m.liberer();
@@ -237,10 +236,13 @@
     J.M.annulable(false); J.M.pret(true);
     J.M.indiceCreuset(!!n.creuset || (melangeUtile(n) && !lire('fondu', false)));
     preparerHorloge(n);
-    faits = -1; spectacle = null; J.M.retrait(0);
+    faits = -1; spectacle = null; attentes = []; J.M.retrait(0);
     deplier(innerHeight < 500 ? 3000 : 5500);
     traiter(); majButs(); majHorloge();
     FC.son.taire();
+    // l'image du décor doit être là avant de lever le voile (avec un délai de garde)
+    if (neuf && J.s.fondDecor && J.s.fondDecor.pret) await Promise.race([J.s.fondDecor.pret, new Promise((f) => setTimeout(f, 3000))]);
+    if (voile) voile.remove();
     avant = performance.now();
     return true;
   }
@@ -263,14 +265,16 @@
     if (!(J.m.stock[ordreTir.munition] > 0) && !String(ordreTir.munition).includes('+')) { dire('Plus une seule de celles-là.'); FC.son.commande('non'); return false; }
     const p = instantane();
     const o = J.m.tirer(ordreTir);
-    if (o === null) { FC.son.commande('non'); return false; }
+    if (o === null) { FC.son.commande('non'); if (plusDeTirs()) dire('C’était le seul tir. « Retour » le rend.', 3200); return false; }
     empiler(p);
     fermerFin(); finDepuis = 0; calmeDepuis = 0; dernierTir = temps; enFin = null;
     J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; spectacle = temps;
+    if (attentes.length) { const l = attentes; attentes = []; setTimeout(() => { for (const id of l) if (J.C.decouvre(id)) FC.son.commande('page'); }, 1800); }
     traiter(); majStock(false);
     return true;
   }
   let rearmer = 0, enFin = null;
+  const plusDeTirs = () => !!(J.niveau.tirs && J.m.tirs >= J.niveau.tirs);
   function annuler() {
     const p = pile.pop(); if (!p) return false;
     fermerFin(); J.m.restaurer(p.photo); spectacle = null;
@@ -301,13 +305,15 @@
   }
 
   /* ───── les évènements du monde ───── */
+  let attentes = [];
   function traiter() {
     const m = J.m, ev = m.evenements; if (!ev || !ev.length) return;
     for (const e of ev) {
       J.s.evenement(e);
       FC.son.evenement(e, m);
       if (e.type === 'tic' && e.reste <= 10) FC.son.commande('cran', { nom: 'tic', v: 0 });
-      if (e.type === 'decouverte') { if (J.C.decouvre(e.regle || e.id)) FC.son.commande('page'); }
+      // rien n'est montré avant que le joueur ait fait quelque chose : une découverte du décor attend le premier tir
+      if (e.type === 'decouverte') { if (!m.tirs) attentes.push(e.regle || e.id); else if (J.C.decouvre(e.regle || e.id)) FC.son.commande('page'); }
       else if (e.type === 'humeur') parler(e);
     }
     ev.length = 0;
@@ -360,12 +366,13 @@
       if (performance.now() - t0 > 24) break;
     }
     if (acc > PAS * 2) acc = PAS * 2;          // trop lent : le temps du jeu ralentit plutôt que de s'emballer
-    if (rearmer && temps >= rearmer) { rearmer = 0; J.M.pret(true); }
+    if (rearmer && temps >= rearmer) { rearmer = 0; J.M.pret(!plusDeTirs()); }
     suivre(dt);
     let fait = false;
     J.s.avantRendu = () => { fait = true; J.M.maj(dt * (ralenti ? 0.35 : 1), temps); };
     J.s.dessiner(borne(acc / PAS, 0, 1), dt * vit);
     if (!fait) J.M.maj(dt * (ralenti ? 0.35 : 1), temps);
+    if (!base && J.s.camera) { const v = J.s.camera(); base = { x: v.x, y: v.y, l: v.l, h: v.h }; suivi = 0; }
     FC.son.image(J.m, dt);
     placerBulle();
     majHorloge();
@@ -415,9 +422,9 @@
       if (!await charger(voulu || progres.courant || 0)) throw new Error('aucun niveau');
       tailler();
       prep(3); await souffler();
-      // une image pour que la machine soit posée avant de compiler
-      J.M.maj(0, 0); J.s.dessiner(1, 0); J.M.maj(0, 0);
-      if (J.s.preparer) await Promise.race([J.s.preparer(), new Promise((f) => setTimeout(f, 6000))]);
+      // la machine est posée avant de compiler ; aucune image n'est tracée avant que tout soit prêt
+      J.M.maj(0, 0);
+      if (J.s.preparer) await Promise.race([J.s.preparer((f, t) => prevenir(f, t)), new Promise((f) => setTimeout(f, 8000))]);
     } catch (e) {
       console.error(e); attente.textContent = 'Le canon s’est coincé : ' + (e && e.message); prep(null); return;
     }
@@ -425,8 +432,10 @@
     addEventListener('resize', () => { tailler(); });
     addEventListener('pointerdown', allumerSon, { capture: true, once: true });
     addEventListener('keydown', allumerSon, { once: true });
-    // toucher la scène pendant le vol : la grappe se sépare
-    toile.addEventListener('pointerup', (e) => { if (J.m && J.m.eclater && temps - dernierTir < 3 && e.clientX < innerWidth - J.M.marges().droite) J.m.eclater(); });
+    // toucher la scène pendant le vol (sans glisser) : la grappe se sépare
+    let appui = null;
+    toile.addEventListener('pointerdown', (e) => { appui = { x: e.clientX, y: e.clientY }; });
+    toile.addEventListener('pointerup', (e) => { if (appui && Math.hypot(e.clientX - appui.x, e.clientY - appui.y) < 12 && J.m && J.m.eclater && temps - dernierTir < 3 && e.clientX < innerWidth - J.M.marges().droite) J.m.eclater(); });
     document.addEventListener('visibilitychange', () => { avant = performance.now(); });
     avant = performance.now(); requestAnimationFrame(boucle);
     J.pret = true;

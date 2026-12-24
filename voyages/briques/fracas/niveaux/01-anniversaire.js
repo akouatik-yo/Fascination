@@ -6,7 +6,7 @@ FC.niveaux.push({
     { id: 'table', type: 'table-roulante', x: 0, z: .3 },
     { id: 'gateau', type: 'gateau-anniversaire', x: 0, y: .82, z: .3 },
     { id: 'cloche', type: 'cloche-verre', x: 0, y: 2.7, z: .3, rx: 180 },
-    { id: 'tabouret', type: 'tabouret', x: -3.4, z: .3, taille: [1, .9, 1], fixe: true },
+    { id: 'tabouret', type: 'tabouret', x: -3.4, z: .3, taille: [1.3, .9, 1.3], fixe: true },
     { id: 'sac', type: 'sac-lest', x: -3.4, z: .3, sur: 'tabouret' },
     { id: 'coussin', type: 'bourrelet', x: 0, z: -3.6 }
   ],
@@ -24,7 +24,7 @@ FC.niveaux.push({
   bravo: 'Cent deux ans, et pas une dent sur le glaçage.',
   solutions: [
     { nom: 'La cloche', tirs: [{ munition: 'boule', plateau: -18.4, inclinaison: 12.5, puissance: .55 }] },
-    { nom: 'Les deux joues', tirs: [{ munition: 'souffle', plateau: -2.9, inclinaison: 17.6, puissance: .4 }, { munition: 'souffle', plateau: 2.9, inclinaison: 17.6, puissance: .4, attendre: .6 }] },
+    { nom: 'Les deux joues', tirs: [{ munition: 'souffle', plateau: -2.9, inclinaison: 13.5, puissance: .4 }, { munition: 'souffle', plateau: 2.9, inclinaison: 13.5, puissance: .4, attendre: 1.2 }] },
     { nom: 'Le gâteau fusée', tirs: [{ munition: 'boule', plateau: 0, inclinaison: -1.9, puissance: .9 }] }
   ]
 });

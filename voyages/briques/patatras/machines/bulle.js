@@ -2,7 +2,7 @@
    Écarts avec le papier : l'eau est comptée et tombe droit (aucune goutte perdue, donc aucune panne) ; la roue tire la goupille du bouchon au lieu de dérouler sa ficelle ; la bulle traverse toute la pièce pour aller se poser sur le bec de l'oie. */
 (function () {
   'use strict';
-  var F1 = { id: 'bonde', de: 'roue.axe', vers: 'baignoire.bouchon', par: [[-3.5, 4.75, -.1], [-2.45, 4.75, .1]], treuil: { objet: 'roue.roue', rayon: .08, sens: -1 }, mou: .3 }, F2 = { id: 'plonge', de: 'tasse.dessous', vers: 'bras.bras', par: [[3.15, .35, 0], [4.75, .2, -.3]], mou: .02 };
+  var F1 = { id: 'bonde', de: 'roue.axe', vers: 'baignoire.bouchon', par: [[-3.5, 4.75, -.1], [-2.45, 4.75, .1]], treuil: { objet: 'roue.roue', rayon: .08, sens: -1 }, mou: .3 }, F2 = { id: 'plonge', de: 'tasse.dosseret', vers: 'bras.bras', par: [[3.56, 4.3, -.1], [4.3, 4.3, -.1]], mou: .02 };
   globalThis.MP.machines.push({
     id: 'bulle', nom: 'Une bulle', piece: 'bain', montage: 'libre', decor: 'bain', tache: 'Faire une bulle de savon. Une.',
     mot: 'Deux cents litres, une bulle. J’en espérais deux.',
@@ -16,12 +16,12 @@
       { id: 'bassine', piece: 'bassine', x: .75, y: 0 },
       { id: 'pente', piece: 'gouttiere', x: 1.02, y: 1.8, longueur: 1.9, pente: 9 },
       { id: 'tasse', piece: 'tasse-bascule', x: 3.22, y: 1.0 },
-      { id: 'bras', piece: 'bras-bulle', x: 4.75, y: 1.95, longueur: 1, gonfle: 4, vers: [-8.55, .45, 1.3] },
+      { id: 'bras', piece: 'bras-bulle', x: 4.75, y: 1.95, longueur: 1, gonfle: 4, vers: [-9.1, .72, 1.3] },
       { id: 'planche', piece: 'etagere', x: 6.0, y: 1.75, longueur: 1.6 },
       { id: 'forge', piece: 'forge', x: 6.0, y: 1.75, ry: 180, duree: 7, portee: 1.6 }
     ],
     ficelles: [F1, F2,
-      { id: 'brique', de: 'bras.verrou', vers: 'forge.brique', par: [[4.9, 3.9, .1], [6.1, 3.9, 0]], mou: .02 }
+      { id: 'brique', de: 'bras.verrou', vers: 'forge.brique', par: [[4.9, 4.3, .1], [6.1, 4.3, 0]], mou: .02 }
     ],
     depart: { objet: 'chasse.chaine', geste: 'tirer' },
     etapes: [
@@ -37,7 +37,7 @@
       { objet: 'forge.brique', evenement: 'declenche', avant: 7, suit: 'bras.bras', plan: 'moyen', nom: 'Le bras à anneau' },
       { objet: 'bras.bulle', evenement: 'bulle', avant: 4, suit: 'forge.brique', nom: 'La brique et le soufflet' },
       { objet: 'bras.bulle', evenement: 'libere', avant: 7, suit: 'bras.bulle', plan: 'gros', nom: 'La bulle' },
-      { objet: 'bras.bulle', evenement: 'etat', champ: 'posee', min: .05, avant: 12, suit: 'bras.bulle', plan: 'moyen', nom: 'Elle traverse' },
+      { objet: 'bras.bulle', evenement: 'etat', champ: 'posee', min: .05, avant: 13, suit: 'bras.bulle', plan: 'moyen', nom: 'Elle traverse' },
       { objet: 'bras.bulle', evenement: 'pic', avant: 4, plan: 'gros', ralenti: .3, nom: 'Pic' }
     ],
     but: [{ type: 'mp', objet: 'bras.bulle', champ: 'posee', min: 1, texte: 'Une bulle' }],
@@ -50,6 +50,6 @@
       { deplacer: 'bassine', vers: { dose: 2 }, promesse: 'Plus de savon, plus de bulle.' },
       { deplacer: 'forge', vers: { ry: 0 }, promesse: 'Il soufflera dans l’autre sens.' }
     ],
-    bravo: 'Une bulle. Diamètre : un mètre vingt. Durée de vie : neuf secondes. Regrets : aucun.', ratees: ['Pas de bulle. Mais le sol n’a jamais été aussi propre.']
+    bravo: 'Une bulle. Diamètre : un mètre soixante. Durée de vie : neuf secondes. Regrets : aucun.', ratees: ['Pas de bulle. Mais le sol n’a jamais été aussi propre.']
   });
 })();

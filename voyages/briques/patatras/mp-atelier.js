@@ -12,7 +12,8 @@ const FAMILLES = [
   { id: 'frapper', nom: 'Frapper', vu: 'botte', p: ['botte', 'perchoir', 'trappe', 'catapulte', 'boite-ressort', 'tremplin', 'arbalete', 'reveil', 'marteau', 'balancier'] },
   { id: 'peser', nom: 'Peser', vu: 'bascule', p: ['bascule', 'poids', 'seau', 'sablier', 'colonne-sable', 'cage', 'godet', 'roue-poches', 'plateau', 'equerre', 'ciseaux', 'ecran'] },
   { id: 'aimants', nom: 'Aimants', vu: 'grue-aimant', p: ['grue-aimant', 'fleau-aimant', 'aimant-cache', 'electroaimant', 'boussole', 'outil', 'interrupteur-couteau'] },
-  { id: 'souffler', nom: 'Couler, souffler', vu: 'ventilateur', p: ['robinet', 'cuve-siphon', 'roue-aubes', 'moulinet', 'soufflet', 'ventilateur', 'voilier', 'ballon', 'montgolfiere', 'parapluie', 'bougie', 'eteignoir', 'bouilloire'] },
+  { id: 'eau', nom: 'Eau', vu: 'robinet', p: ['robinet', 'cuve-siphon', 'roue-aubes', 'bouilloire'] },
+  { id: 'souffler', nom: 'Vent et feu', vu: 'ventilateur', p: ['moulinet', 'soufflet', 'ventilateur', 'voilier', 'ballon', 'montgolfiere', 'parapluie', 'bougie', 'eteignoir'] },
   { id: 'tourner', nom: 'Roues', vu: 'engrenages', p: ['engrenages', 'ascenseur', 'bielle', 'regulateur', 'roue-crans', 'croix'] },
   { id: 'sonner', nom: 'Sonner', vu: 'cloche', p: ['cloche', 'cloche-note', 'oreille', 'coucou', 'metronome', 'phonographe', 'verre', 'carillon', 'reveils', 'cymbale', 'grosse-caisse', 'corne', 'sonometre', 'edredon', 'dormeur'] },
   { id: 'tenir', nom: 'Tenir, cuisiner', vu: 'etagere', p: ['etagere', 'cale', 'table', 'grille-pain', 'beurrage'] }
@@ -21,7 +22,10 @@ const FAMILLES = [
 const SUR_MESURE = /^(sur-mesure|machine)$/;
 const NOMS = { 'colonne-sable': 'Colonne', 'fleau-aimant': 'Fléau', 'aimant-cache': 'Aimant caché', electroaimant: 'Électro', 'interrupteur-couteau': 'Couteau élec.', regulateur: 'Régulateur', 'roue-crans': 'Compteur', croix: 'Croix', 'cloche-note': 'Do ré mi', oreille: 'Oreille', verre: 'Verre', carillon: 'Carillon', reveils: 'Réveils', 'grosse-caisse': 'Caisse', corne: 'Corne', sonometre: 'Sonomètre', dormeur: 'Dormeur', montgolfiere: 'Ballon chaud', ecran: 'Écran', bielle: 'Bielle', outil: 'Outil',  bille: 'Bille', boule: 'Boule', dominos: 'Dominos', perchoir: 'Perchoir', spirale: 'Toboggan', 'roue-poches': 'Roue à poches', beurrage: 'Beurrage', 'grue-aimant': 'Aimant', 'cuve-siphon': 'Siphon', voilier: 'Voilier', chariot: 'Chariot', godet: 'Godet', seau: 'Seau', sablier: 'Sac de sable', arbalete: 'Ventouse', poids: 'Poids', gouttiere: 'Gouttière', etagere: 'Étagère', cale: 'Cale', table: 'Table', 'boite-ressort': 'Boîte à ressort', botte: 'Botte', moulinet: 'Moulinet', ascenseur: 'Ascenseur', wagonnet: 'Wagonnet', tapis: 'Tapis' };
 /* les pièces que le moteur ajoute après coup se rangent toutes seules */
-const rangees = () => { const vu = new Set(FAMILLES.flatMap((f) => f.p)), plus = Object.keys(MP.pieces).filter((p) => !vu.has(p) && !SUR_MESURE.test(MP.pieces[p].famille)), L = FAMILLES.filter((f) => f.p.some((p) => MP.pieces[p])); return plus.length ? L.concat([{ id: 'plus', nom: 'Trouvailles', vu: 'trouvaille', p: plus }]) : L; };
+const PAR_GENRE = { eau: 'eau', vent: 'souffler', fluide: 'souffler', son: 'sonner', decor: 'tenir', levier: 'peser', roue: 'tourner', ressort: 'frapper', roule: 'rouler', cuisine: 'tenir' };
+const rangees = () => { const vu = new Set(FAMILLES.flatMap((f) => f.p)), L = FAMILLES.map((f) => Object.assign({}, f, { p: f.p.filter((p) => MP.pieces[p]) })), neuf = { lumiere: { id: 'lumiere', nom: 'Lumière', vu: 'loupe', p: [] } }, autres = { id: 'plus', nom: 'Trouvailles', vu: 'trouvaille', p: [] };
+  for (const p in MP.pieces) { const g = MP.pieces[p].famille; if (vu.has(p) || SUR_MESURE.test(g)) continue; (neuf[g] || L.find((f) => f.id === PAR_GENRE[g]) || autres).p.push(p); }
+  return L.concat(Object.values(neuf), [autres]).filter((f) => f.p.length); };
 const PIECES_LIEU = { 'mur-papier': 'Papier peint', 'mur-atelier': 'Établi', cuisine: 'Cuisine', salon: 'Salon', entree: 'Entrée', chambre: 'Chambre', bain: 'Salle de bains', bibliotheque: 'Bibliothèque', grenier: 'Grenier', cave: 'Cave', jardin: 'Jardin', observatoire: 'Observatoire', porte: 'Le placard' };
 const lieuxPour = (montage) => Object.keys(PIECES_LIEU).filter((d) => montage === 'porte' ? d === 'porte' : d !== 'porte' && (montage === 'mur' || !d.startsWith('mur')) && (d === 'mur-papier' || MP.decors[d]));
 const nomDe = (p) => NOMS[p] || (MP.pieces[p] && MP.pieces[p].nom) || p;
@@ -53,6 +57,10 @@ const DESSINS = {
 };
 const cuivre = 'fill="#c8743a" ' + I, creme = 'fill="#f6ecd2" ' + I;
 Object.assign(DESSINS, {
+  loupe: `<path d="M36 36l18 18" ${trait} stroke-width="9"/><circle cx="26" cy="26" r="19" ${lait}/><circle cx="26" cy="26" r="13" fill="#cfe9ee" ${I}/><path d="M19 22c2-4 5-6 9-6" fill="none" stroke="#fff" stroke-width="3"/>`,
+  miroir: `<ellipse cx="32" cy="24" rx="17" ry="21" ${lait}/><ellipse cx="32" cy="24" rx="11" ry="15" fill="#cfe9ee" ${I}/><path d="M32 45v10M20 58h24" ${trait}/><path d="M27 18l8-6M28 28l11-9" fill="none" stroke="#fff" stroke-width="3"/>`,
+  marguerite: `<path d="M32 36v24M32 50l12-6" ${trait}/><path d="M32 4l5 14 14-6-7 13 14 5-14 5 7 12-14-5-5 13-5-13-14 5 7-12-14-5 14-5-7-13 14 6z" ${creme}/><circle cx="32" cy="30" r="8" ${lait}/>`,
+  telescope: `<path d="M8 36l36-24 10 14-38 20z" ${lait}/><path d="M30 34L18 60M34 34l12 26" ${trait}/>`,
   boulon: `<path d="M18 14h28v14H18z" ${fer}/><path d="M24 28h16v28H24z" ${fer}/><path d="M24 36l16 4M24 44l16 4" ${trait}/>`,
   boussole: `<circle cx="32" cy="32" r="24" ${lait}/><circle cx="32" cy="32" r="18" ${creme}/><path d="M32 16l6 16H26z" ${rouge}/><path d="M32 48l-6-16h12z" ${fer}/>`,
   'interrupteur-couteau': `<path d="M8 44h48v10H8z" ${bois}/><path d="M16 44V32h8v12M40 44V32h8v12" ${lait}/><path d="M20 36L46 14" ${trait} stroke-width="7"/><circle cx="47" cy="13" r="7" ${rouge}/>`,
@@ -78,7 +86,7 @@ Object.assign(DESSINS, {
   sonometre: `<path d="M8 18h48v34H8z" ${bois}/><path d="M14 42a18 18 0 0 1 36 0z" ${creme}/><path d="M32 42l12-14" ${rouge}/>`,
   edredon: `<path d="M6 26c8-8 16 2 26-3s20-4 26 2l-2 24c-16 6-32 6-48 0z" ${rouge}/><path d="M22 24l2 29M42 23l-2 31M7 38c16 5 34 5 50 0" ${trait} stroke-width="2"/>`
 });
-const ALIAS_V = { 'colonne-sable': 'sablier', 'fleau-aimant': 'grue-aimant', reveils: 'reveil', 'ballon-chaud': 'ballon' };
+const ALIAS_V = { moulin: 'moulinet', helice: 'ventilateur', 'siphon-verre': 'cuve-siphon', chasse: 'seau', 'roue-chasse': 'roue-aubes', rigole: 'gouttiere', 'seau-flottant': 'seau', 'chariot-voile': 'chariot', 'tasse-bascule': 'bascule', coupelle: 'bascule', 'bougie-eteinte': 'bougie', 'ballon-noir': 'ballon', 'pare-pluie': 'parapluie', forge: 'soufflet', manivelle: 'engrenages', 'colonne-sable': 'sablier', 'fleau-aimant': 'grue-aimant', reveils: 'reveil', 'ballon-chaud': 'ballon' };
 const vignette = (p) => p === 'dormeur' ? '<img src="' + MP.imagesJeu['oie-dort'] + '" alt="" draggable="false">' : (p = ALIAS_V[p] || p, MP.imagesJeu['p-' + p]) ? '<img src="' + MP.imagesJeu['p-' + p] + '" alt="" draggable="false">' : '<svg viewBox="0 0 64 64">' + (DESSINS[p] || DESSINS.trouvaille) + '</svg>';
 
 /* ═══ ce que l'atelier sait de chaque pièce ═══ */
@@ -105,7 +113,7 @@ MP.lecons = [
   { id: 'ding', nom: 'Ding !', phrase: 'La bille veut voir la cloche.', montage: 'mur', montre: 'gouttiere',
     pieces: [{ id: 'depart', piece: 'gouttiere', x: -4.6, y: 3.9, longueur: 1.6, pente: 10, butee: 1 }, { id: 'bille', piece: 'bille', x: -4.3, y: 3.86 }, { id: 'fin', piece: 'cloche', x: 2.4, y: 1.2 }],
     stock: { gouttiere: 2 }, but: 'cloche', depart: 'bille', indices: ['Prends une gouttière et pose-la sous la bille.', 'Elle tombe avant la cloche ? Il lui manque de la route.'], question: 'Et sans la deuxième gouttière ?',
-    solution: [{ id: 's1', piece: 'gouttiere', x: -3.0, y: 3.45, longueur: 3, pente: 14 }, { id: 's2', piece: 'gouttiere', x: 0.1, y: 2.45, longueur: 2.4, pente: 14 }] },
+    solution: [{ id: 's1', piece: 'gouttiere', x: -3.02, y: 3.48, longueur: 2, pente: 12 }, { id: 's2', piece: 'gouttiere', x: -1.07, y: 2.93, longueur: 2, pente: 12 }] },
   { id: 'ficelle', nom: 'La ficelle', phrase: 'La trappe n’attend qu’un coup sec.', montage: 'mur', montre: 'ficelle',
     pieces: [{ id: 'fonte', piece: 'poids', x: -3.2, y: 2.6, masse: 5 }, { id: 'trappe', piece: 'trappe', x: -0.6, y: 3.6 }, { id: 'route', piece: 'gouttiere', x: -0.9, y: 2.7, longueur: 3.2, pente: 14 }, { id: 'fin', piece: 'cloche', x: 2.75, y: 1.6 }],
     stock: {}, but: 'cloche', depart: 'fonte', indices: ['La ficelle : touche le poids, puis le bout de la trappe.', 'Le poids tombe, la ficelle tire, la trappe s’ouvre.'], question: 'Et si le poids était tout léger ?',
@@ -188,10 +196,11 @@ J.ecrans.atelier = function (racine, arg) {
     if (!doc.base) o.objets = [-5.9, 5.9].map((x, i) => ({ id: 'repere' + i, type: 'mp-piton', x, y: 5.6, z: -3, centre: true, fixe: true, fantome: true, mp: { decor: 1 } }));
     return o;
   }
+  let refaitA = 0, coute = 80; /* pendant un tracé ou une poignée, on ne refait le monde que si la machine suit */
   function refaire() {
-    let neuf;
+    let neuf; const t0 = performance.now();
     try { neuf = MP.monter(construire(), 1, { photos: !!(essai && essai.film) }); } catch (e) { console.warn(e.message); dire('Celle-là ne veut pas aller là.'); if (annules.length > 1) { annules.pop(); reprendre(annules[annules.length - 1]); neuf = MP.monter(construire(), 1, { photos: false }); } else return; }
-    const v = m; m = neuf; J.m = m; monde3D(neuf); if (v) v.liberer(); camera();
+    const v = m; m = neuf; J.m = m; monde3D(neuf); if (v) v.liberer(); camera(); refaitA = performance.now(); coute = refaitA - t0;
   }
   /* le décor peint ne change pas d'un geste à l'autre : on le garde (le refaire coûte plus que tout le reste) */
   let decorVu = null;
@@ -317,7 +326,7 @@ J.ecrans.atelier = function (racine, arg) {
   const onglets = el('div', 'mp-familles', bac), grille = el('div', 'mp-items', bac);
   const familles = () => stock ? [{ nom: 'La réserve', vu: 'cale', p: Object.keys(stock) }] : rangees();
   function majBac() {
-    const F = familles(); famille = Math.min(famille, F.length - 1); onglets.style.gridTemplateColumns = 'repeat(' + Math.min(5, F.length > 5 ? Math.ceil(F.length / 2) : F.length) + ', 1fr)';
+    const F = familles(); famille = Math.min(famille, F.length - 1); onglets.style.gridTemplateColumns = 'repeat(' + Math.min(innerHeight < 520 ? 4 : 5, F.length > 5 ? Math.ceil(F.length / 2) : F.length) + ', 1fr)';
     onglets.innerHTML = ''; if (!stock) F.forEach((f, i) => { const b = el('button', 'mp-famille' + (i === famille ? ' mp-actif' : ''), onglets); b.type = 'button'; b.innerHTML = vignette(f.vu); b.title = f.nom; b.setAttribute('aria-label', f.nom); b.addEventListener('click', () => { famille = i; grille.scrollTop = 0; majBac(); U.son('page'); }); });
     const haut = grille.scrollTop; grille.innerHTML = ''; el('b', 'mp-famille-nom', grille, F[famille].nom);
     if (stock && !F[0].p.length) el('p', 'mp-vide', grille, mode === 'lecon' && lecon.montre === 'ficelle' ? 'Ici, il ne manque qu’une ficelle.' : 'Rien à poser. Règle ce qui est là.');
@@ -537,7 +546,7 @@ J.ecrans.atelier = function (racine, arg) {
     image(dt) {
       if (!pret) return;
       if (tBulle > 0) { tBulle -= dt; if (tBulle <= 0) bulle.hidden = true; }
-      if (sale) { const q = sale; sale = false; const garderSel = sel; refaire(); sel = garderSel; if (q.sale) q.sale = false; fantome = null; fantomeDans = 0.5; trace = []; if (q.t === 'poignee') majPanneau(); }
+      if (sale && performance.now() - refaitA > Math.min(700, Math.max(130, coute * 2.5))) { const q = sale; sale = false; const garderSel = sel; refaire(); sel = garderSel; if (q.sale) q.sale = false; fantome = null; fantomeDans = 0.5; trace = []; if (q.t === 'poignee') majPanneau(); }
       if (essai) {
         const e = essai; e.t += dt; if (!e.lance && e.t > 0.5) { m.lancer(); e.lance = true; U.sonMachine('lancer', m); }
         e.acc += Math.min(dt, 0.1) * (e.lent ? 0.28 : e.film ? s.ralenti || 1 : 1); let n = 0, ok = false;

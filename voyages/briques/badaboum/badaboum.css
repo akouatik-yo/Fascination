@@ -56,7 +56,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .bf-haut { position: absolute; left: 24px; right: 24px; top: 24px; display: flex; align-items: flex-start; gap: 12px; }
 .bf-haut > * { pointer-events: auto; }
 .bf-outils { display: flex; gap: 8px; margin-left: auto; }
-.bf-contrat { display: flex; flex-direction: column; max-width: 290px; background: #fff3d0; border: 3px solid #241a22; border-radius: 8px 14px 7px 12px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 3px 14px 5px; rotate: -.8deg; }
+.bf-contrat { display: flex; flex-direction: column; max-width: 262px; background: #fff3d0; border: 3px solid #241a22; border-radius: 8px 14px 7px 12px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 3px 14px 5px; rotate: -.8deg; }
 .bf-contrat b { align-self: flex-start; white-space: nowrap; font: 400 26px/1.05 "Bangers", sans-serif; letter-spacing: .6px; } .bf-contrat span { font-size: 13px; line-height: 1.2; }
 .bf-contrat i { font-style: normal; font-size: 13px; color: #fff3d0; background: #241a22; border-radius: 6px; padding: 1px 8px; margin-top: 3px; align-self: flex-start; }
 .bf-contrat i.bf-alerte { background: #c22e28; }
@@ -178,6 +178,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .bf-feuille header { text-align: center; border-bottom: 3px double #241a22; padding-bottom: 6px; } .bf-feuille header b { display: block; font: 400 34px/1 "Bangers", sans-serif; letter-spacing: 1.500px; color: #c22e28; } .bf-feuille header i { font-style: normal; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
 .bf-client { margin: 7px 0 4px; font-size: 14px; opacity: .75; }
 .bf-feuille table { width: 100%; border-collapse: collapse; font-size: 15px; } .bf-feuille td { padding: 2px 0; border-bottom: 2px dotted rgba(36, 26, 34, .3); } .bf-feuille td + td { text-align: right; white-space: nowrap; padding-left: 10px; }
+.bf-face { width: 30px; height: 30px; vertical-align: -9px; margin-right: 5px; } .bf-feuille em { font-style: normal; color: #c22e28; }
 .bf-feuille tr.bf-petit td { font-size: 12px; opacity: .65; } .bf-feuille tr.bf-total td { font: 400 24px/1.3 "Bangers", sans-serif; border-bottom: 0; }
 .bf-etoiles { list-style: none; margin: 4px 0 0; padding: 0; max-width: 62%; } .bf-etoiles li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #8a7a78; }
 .bf-etoiles b { font-size: 27px; line-height: 1.05; color: #d8ccb0; -webkit-text-stroke: 2.500px #241a22; paint-order: stroke fill; }
@@ -231,7 +232,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .bf-haut { top: 22px; left: 24px; right: 24px; gap: 8px; }
   .bf-haut .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .bf-outils { gap: 6px; }
-  .bf-contrat { padding: 1px 10px 3px; max-width: 250px; } .bf-contrat b { font-size: 18px; } .bf-contrat span, .bf-contrat i { display: none; } .bf-contrat.bf-ouverte span { display: block; font-size: 11px; } .bf-contrat.bf-ouverte i { display: block; font-size: 11px; }
+  .bf-contrat { padding: 1px 10px 3px; max-width: 214px; } .bf-contrat b { font-size: 18px; } .bf-contrat span, .bf-contrat i { display: none; } .bf-contrat.bf-ouverte span { display: block; font-size: 11px; } .bf-contrat.bf-ouverte i { display: block; font-size: 11px; }
   .bf-e-constructeur .bf-contrat i { display: block; font-size: 10px; }
   .bf-palette { left: 24px; top: 74px; bottom: 66px; width: 60px; gap: 6px; }
   .bf-palette.bf-deux { width: 172px; top: 72px; bottom: 64px; gap: 4px; }
@@ -268,7 +269,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .bf-feuille header b { font-size: 24px; } .bf-feuille header i { display: none; }
   .bf-client { margin: 3px 0 2px; font-size: 13px; }
   .bf-feuille table { font-size: 14px; line-height: 1.2; } .bf-feuille td { padding: 0; } .bf-feuille tr.bf-petit { display: none; } .bf-feuille tr.bf-total td { font-size: 21px; line-height: 1.15; }
-  .bf-etoiles { margin-top: 2px; } .bf-etoiles li { font-size: 13px; } .bf-etoiles b { font-size: 21px; line-height: 1; }
+  .bf-etoiles { margin-top: 2px; } .bf-face { width: 24px; height: 24px; vertical-align: -7px; margin-right: 4px; } .bf-etoiles li { font-size: 13px; } .bf-etoiles b { font-size: 21px; line-height: 1; }
   .bf-tampon { font-size: 28px; border-width: 4px; bottom: 34px; } .bf-tampon small { font-size: 14px; }
   .bf-blague { font-size: 14px; margin-top: 4px; line-height: 1.2; }
   .bf-feuille .bf-boutons { margin-top: 8px; }

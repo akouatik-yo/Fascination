@@ -28,7 +28,7 @@ BF.monde = function (opt) {
   opt = opt || {};
   const RG = BF.reglages, NS = opt.sousPas || 6, h = DT / NS;
   const rnd = BF.hasard(opt.graine || 1);
-  const VIVANTS = opt.maxVivants || 600;
+  const VIVANTS = opt.maxVivants || 520;
   /* corps */
   let n = 0;
   const P = new Float64Array(NB * 3), Q = new Float64Array(NB * 4), S = new Float64Array(NB * 12), R = new Float64Array(NB * 9);
@@ -302,8 +302,9 @@ BF.monde = function (opt) {
   }
   const K2 = new Float64Array(6);
   function effortMax(i, etale) { /* plafond de ce que la pièce encaisse par contact */
-    if ((!IM[i] && !fige[i]) || gen[i] >= 3) return 1e12;
+    if (!IM[i] && !fige[i]) return 1e12;
     if (mince[i]) { const t = i * 9 + mince[i] - 1; if (Math.abs(NV[0] * R[t] + NV[1] * R[t + 3] + NV[2] * R[t + 6]) < .6) return RG.facade; } /* façade prise par la tranche : elle flambe, elle ne porte rien */
+    if (gen[i] >= 3) return 1e12;
     const a = i * 9 + axeL[i], c = Math.abs(NV[0] * R[a] + NV[1] * R[a + 3] + NV[2] * R[a + 6]);
     if (c > .8) return Fcp[i] * fragil[i] * vig[i];
     const L = 2 * H[i * 3 + axeL[i]], q = etale / L; return Ffl[i] * fragil[i] * vig[i] * (1.6 + 40 * q * q);
@@ -589,7 +590,7 @@ BF.monde = function (opt) {
   }
   function fendre(i, ax, frac, ferraille) {
     reveiller(i); if (!viv[i] || !IM[i]) return null; if (ax == null) ax = mince[i] && gen[i] === 0 && mince[i] !== 2 ? 1 : axeL[i];
-    const t = 2 * H[i * 3 + ax]; if (t < .9 || gen[i] >= 3 || vivants >= VIVANTS || n + 2 >= NB) { gen[i] = 3; miettes(i, .4); return null; }
+    const t = 2 * H[i * 3 + ax]; if (t < .9 || gen[i] >= 3 || vivants >= VIVANTS || n + 2 >= NB) { miettes(i, .4); if (mince[i] && !gen[i]) retirer(i); else gen[i] = 3; return null; }
     if (frac == null) frac = .38 + .24 * rnd();
     const coupe = (frac - .5) * t, k1 = enfant(i, ax, 0, frac), k2 = enfant(i, ax, frac, 1); transferer(i, ax, coupe, k1, k2);
     const mat = BF.matieres[infos[i].matiere]; const a = i * 9;
@@ -603,8 +604,8 @@ BF.monde = function (opt) {
   /* un poteau écrasé perd sa moelle : deux tronçons raccourcis qui partent de travers, et plus rien ne porte */
   function broyer(i, mode, elan) {
     if (mode === 'charge') infos[i].coupe = true; reveiller(i); if (!viv[i] || !IM[i]) return null; const ax = 1, L = 2 * H[i * 3 + 1];
-    if (L < .8 || vivants >= VIVANTS) { gen[i] = 3; return null; }
     for (const k of liensDe(i)) couperLien(k);
+    if (L < .8 || vivants >= VIVANTS - 1 || (gen[i] && mode !== 'charge')) { miettes(i, 1.4); retirer(i); return []; } /* un tronçon écrasé une seconde fois part en poussière : les étages s'aplatissent vraiment */
     const f = .42 + .16 * rnd(), s = gen[i] ? .62 : .7, k1 = enfant(i, ax, 0, f, s), k2 = enfant(i, ax, f, 1, s), an = rnd() * 6.283, e = elan || (infos[i].matiere === 'brique' ? .5 : 1.6), ux = Math.cos(an), uz = Math.sin(an);
     for (const [k, sg] of [[k1, 1], [k2, -1]]) if (k >= 0) { const d = k * 12; S[d] += ux * e * .5; S[d + 2] += uz * e * .5; S[d + 3] += sg * uz * e; S[d + 5] -= sg * ux * e; S[d + 4] += (rnd() - .5) * 2; }
     miettes(i, 1.2); retirer(i); return [k1, k2];

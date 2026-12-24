@@ -173,3 +173,8 @@ Pour MA et MB. Même usage que les autres. Leur mouvement est IMPOSÉ (rien ne l
 - La musique se débrouille seule d'après les évènements : `etape` (un instrument de plus, neuf au plus), `hesite` ou attente longue (suspendue, trémolo), `gagne` (conclusion, oie, souris), `panne` (se dégonfle), `silence` (tout coupé net).
 - Lames : `sonne` avec `note` (entier : degré pentatonique de sol). Notes : évènement `note` avec `hz`.
 - `FC.son` n'a plus besoin d'être allumé quand `MP.son` est là. Un seul moteur (`MOTEUR_SON.page`), 17 voix + 7 nappes au plus.
+
+### P4, 4 h 35 — état de la page
+- 12 machines s'ouvrent depuis la maison ; Réparer, Saboter, Copier s'ouvrent pour toutes. Réparer : une pièce posée à moins de 0,6 m de sa place d'origine s'y remet (même id), une ficelle entre les mêmes bouts reprend son chemin ; « Juste avant » = `MP.reprendre`.
+- Pour qui ajoute des pièces : sans vignette, la pièce montre une roue dans le bac (`images/jeu-p-<id>.webp` la remplace). `familles` connues : eau vent fluide son decor levier roue ressort roule cuisine lumiere (les autres : « Trouvailles »).
+- Aucun défaut de Fracas vu depuis la page.

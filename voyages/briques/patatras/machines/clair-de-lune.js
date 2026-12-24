@@ -47,7 +47,7 @@
       { objet: 'roussie', evenement: 'coupe', avant: 6, plan: 'gros', nom: 'La ficelle roussit' },
       { objet: 'cache.cache', evenement: 'declenche', avant: 6, suit: 'etoile.etoile', plan: 'large', nom: 'L’étoile filante' },
       { objet: 'c.miroir', evenement: 'etat', champ: 'expo', min: .02, avant: 5, suit: 'planetaire.lune', plan: 'large', nom: 'Le grand trait' },
-      { objet: 'bougie.bougie', evenement: 'feu', avant: 7, plan: 'gros', nom: 'La mèche' }
+      { objet: 'bougie.bougie', evenement: 'feu', avant: 7, suit: 'planetaire.lune', nom: 'La mèche' }
     ],
     but: [{ type: 'mp', objet: 'bougie.bougie', champ: 'allumee', texte: 'La bougie est allumée' }],
     reparer: { manquent: ['b', 'ballon', 'loupe2'], reserve: { miroir: 2, loupe: 1, 'ballon-noir': 1 }, solutions: [

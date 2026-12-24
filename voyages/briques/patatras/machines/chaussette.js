@@ -48,7 +48,7 @@
     var a = 120 - s.p * 210 + (s.p > .5 && s.p < .86 ? Math.sin(m.e.t * 31) * 2.5 : 0); s.a = a; place(m, o, g[0] - .2 * Math.sin(a * RAD), g[1] + .2 * Math.cos(a * RAD), -.12, a); });
   piece('ch-soupape', 'Soupape à poids', 'à huit sur dix, elle se soulève d’un coup', function () {
     return { objets: [obj('siege', 'mp-ch-siege', 'siège de soupape', [0, .05, -.3], [.3, .24, .2], [[0, 0, 0, .28, .22, .2]], '#8a5a2c', false, {}, 'metal'),
-      obj('poids', 'mp-ch-soupape', 'soupape', [0, .28, -.2], [.56, .22, .24], [[0, 0, 0, .34, .14, .2], [0, .1, 0, .12, .08, .12], [.22, .02, 0, .2, .2, .2, 'boule']], '#d0503a', true, { chsoup: { y: .28, ouverte: 0 } }, 'metal')], attaches: {} }; });
+      obj('poids', 'mp-ch-soupape', 'soupape', [0, .28, -.2], [.56, .22, .24], [[0, 0, 0, .34, .14, .2], [0, .1, 0, .12, .08, .12], [.22, .02, 0, .2, .2, .2, 'boule']], '#d0503a', true, { chsoup: { y: .28, ouverte: 0 } }, 'metal')], attaches: { tige: { o: 'poids', en: [0, .4, 0] } } }; });
   MP.mecanisme('chsoup', function (m, o, dt, s) {
     var n = get(m, 'manometre.aiguille'), g = o.mp.org; if (!m.e.mp.lance || !n) return;
     if (!s.ouverte) { if (n.mp.chmano.p < .8) return; s.ouverte = 1; s.t = 0; ev(m, 'declenche', o); vapeur(m, o, g[0], g[1] + .4, 0, 1); }
@@ -93,11 +93,11 @@
   MP.mecanisme('chemb', function (m, o, dt, s) { if (!s.pris || s.a <= -22) return; s.a = Math.max(-22, s.a - dt * 160); var g = o.mp.org; place(m, o, g[0] - .3 * Math.sin(s.a * RAD), g[1] + .3 * Math.cos(s.a * RAD), -.05, s.a); });
 
   /* ───────── la chaussette : elle glisse sur son fil, tombe, est repassée, pliée en trois, envoyée au tiroir ───────── */
-  var TIERS = .34, HC = .11; // un tiers de chaussette ; son épaisseur
+  var TIERS = .34, HC = .26; // un tiers de chaussette ; son épaisseur
   piece('ch-chaussette', 'Chaussette sur son fil', 'l’embrayage pris, le treuil la tire ; au bout, la pince s’ouvre', function (r) {
     var chute = r.chute || 2.95, dx = r.dx || 1.6, dy = r.dy || -.45, lg = Math.hypot(dx, dy), K = [obj('fil', 'mp-ch-fil', 'fil', [dx / 2, dy / 2 + .14, -.1], [lg, .03, .02], [[0, 0, 0, lg, .025, .02]], '#3a2416', false), obj('pince', 'mp-ch-pince', 'pince à linge', [0, .08, 0], [.16, .2, .14], [[-.04, 0, 0, .06, .2, .1, 'boite', -8], [.04, 0, 0, .06, .2, .1, 'boite', 8]], '#e0a01c', true, {})];
     var col = ['#c8402c', '#f2ead8', '#c8402c'], i; K[0].rz = Math.atan2(dy, dx) / RAD;
-    for (i = 0; i < 3; i++) { var L = [[0, 0, 0, TIERS, HC, .3]]; if (i === 0) L.push([-.11, -.13, 0, .14, .24, .26]); if (i === 2) L.push([.13, 0, 0, .1, HC + .03, .32]); L.push([.02, 0, .16, .06, HC + .02, .02]); if (i === 1) L.push([0, 0, .17, .1, .09, .02, 'boule']); K.push(obj('t' + (i + 1), 'mp-ch-tiers' + i, 'chaussette', [(i - 1) * TIERS, -.1, 0], [TIERS, HC, .3], L, col[i], true, {}, 'tissu')); }
+    for (i = 0; i < 3; i++) { var L = [[0, 0, 0, TIERS, HC, .3]]; if (i === 0) { L.push([-.05, .22, 0, .24, .3, .28, 'boite', 8]); L.push([-.05, .38, 0, .25, .17, .28, 'boule']); L.push([-.15, 0, 0, .14, HC, .3, 'boule']); } if (i === 1) { L.push([-.07, 0, .16, .06, HC, .02]); L.push([.07, 0, .16, .06, HC, .02]); } if (i === 2) L.push([.14, 0, 0, .08, HC + .05, .32]); var t = obj('t' + (i + 1), 'mp-ch-tiers' + i, 'chaussette', [0, -.55 + (i - 1) * TIERS, 0], [TIERS, HC, .3], L, col[i], true, {}, 'tissu'); t.rz = 90; K.push(t); }
     K[3].mp.chsock = { etat: 0, t: 0, dx: dx, dy: dy, chute: chute }; return { objets: K, attaches: {} }; });
   /* écrire la pose de la chaussette : milieu (x, y), pliage de la gauche et de la droite 0..1 */
   function pose(m, p, x, y, a, g, d, z) { [-1, 0, 1].forEach(function (k, i) { var o = get(m, p + '.t' + (i + 1)); if (!o) return; var X = x, Y = y, A = a, u = k < 0 ? g : d;
@@ -105,18 +105,18 @@
       X = x + px + rx * Math.cos(th) - ry * Math.sin(th); Y = y + py * doux(u * 3) + (rx * Math.sin(th) + ry * Math.cos(th)) * 1 + HC * .55 * (k < 0 ? 1 : 2) * (1 - doux(u * 3)); if (!u) { X = x + k * TIERS; Y = y; } A = a + th / RAD; var c = Math.cos(a * RAD), s = Math.sin(a * RAD), X2 = x + (X - x) * c - (Y - y) * s, Y2 = y + (X - x) * s + (Y - y) * c; place(m, o, X2, Y2, (z || 0) + .001 * (k + 1), A); }); }
   MP.mecanisme('chsock', function (m, o, dt, s) {
     var g = o.mp.org, p = o.mp.piece, em = get(m, 'embrayage.levier'), re = get(m, 'regulateur.regulateur'), bi = get(m, 'bielle.fer') || get(m, 'excentrique.fer'), vo = get(m, 'volets.gauche'), pa = get(m, 'palette.bras'), pince = get(m, p + '.pince'), x, y, u;
-    if (!m.e.mp.lance) return; var X = g[0] + s.dx, Y0 = g[1] + s.dy - .1, Yt = g[1] + s.dy - s.chute;
+    if (!m.e.mp.lance) return; var X = g[0] + s.dx, Y0 = g[1] + s.dy - .55, Yt = g[1] + s.dy - s.chute;
     if (re && re.mp.colle) { var w = get(m, 'volant.roue'); if (w && w.mp.volant.w > 14 && s.etat < 8) { s.etat = 8; s.t = 0; ev(m, 'declenche', o, X, Yt, { quoi: 'emballe' }); } }
     s.t += dt;
     if (s.etat === 8) { u = Math.min(1, s.t / 3); pose(m, p, g[0] + s.dx + Math.sin(s.t * 47) * .5 * u, g[1] + s.dy - 1.5 + Math.sin(s.t * 31) * .8 * u, s.t * 700, 0, 0); if (m.e.n % 12 === 0 && s.t < 5) vapeur(m, o, -4 + (m.e.n % 96) / 12, 1 + (m.e.n % 48) / 12, 0, 1); occupe(o, s.t < 5); if (s.t > 5) s.etat = 9; return; }
     if (s.etat === 0) { if (!em || !em.mp.chemb.pris) return; s.etat = 1; s.t = 0; ev(m, 'declenche', o, g[0], g[1]); }
-    if (s.etat === 1) { u = doux(s.t / 2.2); x = g[0] + s.dx * u; y = g[1] + s.dy * u; var bal = Math.sin(s.t * 7) * 7 * (1 - u * .7); occupe(o, 1); pose(m, p, x, y - .1, bal, 0, 0); place(m, pince, x, y + .08, 0, 0); if (s.t > 2.5) { s.etat = 2; s.t = 0; ev(m, 'libere', o, X, Y0); } return; }
-    if (s.etat === 2) { y = Y0 - 4.9 * s.t * s.t; if (y <= Yt) { y = Yt; s.etat = 3; s.t = 0; ev(m, 'declenche', get(m, p + '.t1'), X, Yt, { quoi: 'atterrit' }); } pose(m, p, X, y, 0, 0, 0); return; }
+    if (s.etat === 1) { u = doux(s.t / 2.2); x = g[0] + s.dx * u; y = g[1] + s.dy * u; var bal = Math.sin(s.t * 7) * 7 * (1 - u * .7); occupe(o, 1); pose(m, p, x + Math.sin(bal * RAD) * .55, y - .55, 90 + bal, 0, 0); place(m, pince, x, y + .08, 0, 0); if (s.t > 2.5) { s.etat = 2; s.t = 0; ev(m, 'libere', o, X, Y0); } return; }
+    if (s.etat === 2) { y = Y0 - 4.9 * s.t * s.t; if (y <= Yt) { y = Yt; s.etat = 3; s.t = 0; ev(m, 'declenche', get(m, p + '.t1'), X, Yt, { quoi: 'atterrit' }); } pose(m, p, X, y, 90 * (1 - doux((Y0 - y) / (Y0 - Yt))), 0, 0); return; }
     if (s.etat === 3) { if (s.t > .6 && !s.psch) { s.psch = 1; vapeur(m, o, X - .2, Yt + .5, 0, -1); vapeur(m, o, X + .2, Yt + .5, 0, -1); ev(m, 'sonne', o, X, Yt, { note: 7 }); } occupe(o, s.t < 1); if (bi && bi.mp.chfer.fini) { s.etat = 4; s.t = 0; } return; }
-    if (s.etat === 4) { if (!vo) { occupe(o, 0); return; } occupe(o, 1); var a = doux(s.t / .7), b = doux((s.t - .9) / .7); pose(m, p, X, Yt, 0, a, b); place(m, vo, X - TIERS / 2 - .19 * Math.cos(PI * a), Yt - .09 + .19 * Math.sin(PI * a), -.02, -180 * a); var vd = get(m, 'volets.droit'); place(m, vd, X + TIERS / 2 + .19 * Math.cos(PI * b), Yt - .09 + .19 * Math.sin(PI * b), -.04, 180 * b); if (s.t > 2) { s.etat = 5; s.t = 0; ev(m, 'declenche', get(m, p + '.t3'), X, Yt, { quoi: 'pliee' }); } return; }
+    if (s.etat === 4) { if (!vo) { occupe(o, 0); return; } occupe(o, 1); var a = doux(s.t / .7), b = doux((s.t - .9) / .7); pose(m, p, X, Yt, 0, a, b); place(m, vo, X - TIERS / 2 - .19 * Math.cos(PI * a), Yt - .16 + .19 * Math.sin(PI * a), -.02, -180 * a); var vd = get(m, 'volets.droit'); place(m, vd, X + TIERS / 2 + .19 * Math.cos(PI * b), Yt - .16 + .19 * Math.sin(PI * b), -.04, 180 * b); if (s.t > 2) { s.etat = 5; s.t = 0; ev(m, 'declenche', get(m, p + '.t3'), X, Yt, { quoi: 'pliee' }); } return; }
     if (s.etat === 5) { var ti = get(m, 'tiroir.tiroir'); if (!pa || !ti) { occupe(o, 0); return; } occupe(o, 1); u = borne((s.t - .5) / .9, 0, 1); var k = doux((s.t - .35) / .18), back = doux((s.t - 1) / .5), ang = 55 * (k - back); place(m, pa, pa.mp.org[0] + .5 * Math.cos(ang * RAD), pa.mp.org[1] + .5 * Math.sin(ang * RAD), -.05, ang);
-      var tx = ti.mp.org[0], ty = ti.mp.org[1] + .16; x = X + (tx - X) * u; y = Yt + (ty - Yt) * u + Math.sin(PI * u) * 1.1; pose(m, p, x, y, -360 * u, 1, 1); if (s.t > 1.4) { s.etat = 6; s.t = 0; ev(m, 'declenche', ti, tx, ty, { quoi: 'recoit' }); } return; }
-    if (s.etat === 6) { ti = get(m, 'tiroir.tiroir'); u = doux((s.t - .5) / .6); pose(m, p, ti.mp.org[0] + .62 * u, ti.mp.org[1] + .16, 0, 1, 1, -.05 - .2 * u); ti.mp.pousse = u; if (s.t > 1.3) { s.etat = 7; occupe(o, 0); ti.range = ti.mp.range = 1; ev(m, 'sonne', ti, tx, ty, { note: 12 }); var so = get(m, 'soupape.poids'); if (so) vapeur(m, so, so.x, so.y + .2, 0, 1); } } });
+      var tx = ti.mp.org[0], ty = ti.mp.org[1] + .12; x = X + (tx - X) * u; y = Yt + (ty - Yt) * u + Math.sin(PI * u) * 1.1; pose(m, p, x, y, -360 * u, 1, 1); if (s.t > 1.4) { s.etat = 6; s.t = 0; ev(m, 'declenche', ti, tx, ty, { quoi: 'recoit' }); } return; }
+    if (s.etat === 6) { ti = get(m, 'tiroir.tiroir'); u = doux((s.t - .5) / .6); pose(m, p, ti.mp.org[0] + .62 * u, ti.mp.org[1] + .12 - .2 * u, 0, 1, 1, -.05 - .75 * u); ti.mp.pousse = u; if (s.t > 1.3) { s.etat = 7; occupe(o, 0); ti.range = ti.mp.range = 1; ev(m, 'sonne', ti, tx, ty, { note: 12 }); var so = get(m, 'soupape.poids'); if (so) vapeur(m, so, so.x, so.y + .2, 0, 1); } } });
   /* la buse à vapeur et le compteur : des décors */
   piece('ch-buse', 'Buse à vapeur', 'pschhh', function () { return { objets: [obj('buse', 'mp-ch-buse', 'buse', [0, 0, -.2], [.5, .2, .16], [[0, .04, 0, .5, .08, .12], [-.2, -.06, 0, .12, .14, .14], [.2, -.06, 0, .12, .14, .14]], '#c8743a', false, {}, 'metal')], attaches: {} }; });
   piece('ch-planche', 'Planche à repasser', 'porte la chaussette', function () { return { objets: [obj('plateau', 'mp-ch-planche', 'planche à repasser', [0, -.07, 0], [2.3, .12, .5], [[0, 0, 0, 2.3, .1, .5], [0, .06, 0, 2.2, .03, .46]], '#6f8fae', false), obj('pieds', 'mp-ch-pieds', 'pieds de la planche', [0, -.75, -.1], [1.2, 1.3, .08], [[0, 0, 0, .08, 1.5, .08, 'boite', 38], [0, 0, 0, .08, 1.5, .08, 'boite', -38]], '#8a5a2c', false)], attaches: {} }; });
@@ -129,7 +129,7 @@
   MP.mecanisme('chtir', function (m, o, dt, s) { var u = o.mp.pousse || 0; if (u === s.x) return; s.x = u; var g = o.mp.org, p = o.mp.piece; place(m, o, g[0] + .62 * u, g[1], -.1 - .2 * u, 0); for (var i = 0; i < 5; i++) { var v = get(m, p + '.vieille' + i); if (v) place(m, v, g[0] - .3 + i * .15 + .62 * u, g[1] - .02 + (i % 2) * .05, -.1 - .2 * u); } });
 
   /* ───────── le fer : bielle et manivelle (ou excentrique et ressort), prises à l'embrayage ───────── */
-  var Q = .42, B = 3.25, HAUT = .12, BAS = -.62;
+  var Q = .42, B = 3.25, HAUT = .25, BAS = -.25;
   function fer() { return obj('fer', 'mp-ch-fer', 'fer à repasser', [B - Q, HAUT, .06], [.7, .5, .36], [[0, -.17, 0, .7, .13, .36], [-.04, -.07, 0, .54, .1, .34], [.27, -.17, 0, .22, .13, .24, 'boite', 0], [-.24, .09, 0, .07, .24, .1], [.16, .09, 0, .07, .24, .1], [-.04, .22, 0, .5, .08, .12]], '#5d6b7c', true, { chfer: { t: 0, a: PI, etat: 0, tours: 0 } }, 'metal'); }
   piece('ch-bielle', 'Bielle et manivelle', 'le volant tourne, le fer va et vient : quatre fois', function () {
     return { objets: [obj('manivelle', 'mp-ch-manivelle', 'manivelle', [0, 0, .02], [1.05, 1.05, .08], [disque(0, 0, 0, .34, .07), [-.2, 0, 0, .5, .14, .06], disque(-Q, 0, .03, .18, .08)], '#c99a3b', true, {}, 'metal'), obj('tige', 'mp-ch-tige', 'bielle', [-Q + B / 2, HAUT / 2, .1], [B, .1, .05], [[0, 0, 0, B, .09, .05], disque(-B / 2, 0, 0, .15, .07), disque(B / 2, 0, 0, .15, .07)], '#b9c2cc', true, {}, 'metal'), fer()], attaches: {} }; });
@@ -169,10 +169,10 @@
       regulateur,
       P('embrayage', 'ch-embrayage', .75, 3.35),
       bielle,
-      P('chaussette', 'ch-chaussette', 1.45, 5.15, { dx: 1.55, dy: -.45, chute: 3.04 }),
+      P('chaussette', 'ch-chaussette', 1.45, 5.15, { dx: 1.55, dy: -.45, chute: 2.965 }),
       P('buse', 'ch-buse', 3, 2.65),
       P('planche', 'ch-planche', 2.75, 1.6),
-      P('volets', 'ch-volets', 3, 1.66),
+      P('volets', 'ch-volets', 3, 1.59),
       P('palette', 'ch-palette', 2.2, 1.63),
       P('tiroir', 'ch-tiroir', 4.95, .75)
     ],
@@ -187,7 +187,7 @@
       { objet: 'turbine.roue', evenement: 'declenche', avant: 4, nom: 'La turbine' },
       { objet: 'volant.roue', evenement: 'declenche', avant: 4, nom: 'Le grand volant' },
       { objet: 'regulateur.regulateur', evenement: 'declenche', avant: 10, plan: 'moyen', nom: 'Le régulateur' },
-      { objet: 'chaussette.t2', evenement: 'declenche', avant: 3, nom: 'La chaussette arrive' },
+      { objet: 'chaussette.t2', evenement: 'declenche', avant: 14, nom: 'La chaussette arrive' },
       { objet: 'chaussette.t1', evenement: 'declenche', avant: 5, suit: 'chaussette.t2', nom: 'La pince s’ouvre' },
       { objet: 'bielle.fer', evenement: 'declenche', avant: 5, plan: 'moyen', nom: 'Le fer se pose' },
       { objet: 'bielle.manivelle', evenement: 'declenche', avant: 9, suit: 'bielle.fer', nom: 'Quatre allers-retours' },
@@ -198,7 +198,7 @@
     but: [{ type: 'etat', objet: 'tiroir.tiroir', champ: 'range', min: 1, texte: 'La chaussette est rangée' }],
     reparer: { manquent: ['regulateur', 'bielle', 'tuyau'], reserve: { 'ch-regulateur': 1, 'ch-bielle': 1, 'ch-tuyau': 2, 'ch-excentrique': 1, sablier: 1 }, solutions: [
       { nom: 'À l’identique', poses: [regulateur, bielle, tuyau, { ficelle: fil }] },
-      { nom: 'Sans régulateur : un sablier compte à sa place', poses: [bielle, tuyau, { id: 'sablier', piece: 'sablier', x: .2, y: 3.95, duree: 13, chute: .9, ecart: .7 }, { ficelle: { id: 'embraye', de: 'sablier.poids', vers: 'embrayage.levier', par: [[1.05, 5.7, .05]], mou: .25 } }] },
+      { nom: 'Sans régulateur : un sablier compte à sa place', poses: [bielle, tuyau, { id: 'sablier', piece: 'sablier', x: .2, y: 3.95, duree: 11, chute: .9, ecart: .7 }, { ficelle: { id: 'debouche', de: 'soupape.tige', vers: 'sablier.bouchon', par: [[-4.25, 3.85, .05], [-1.9, 5.7, .05], [.2, 5.7, .05]], mou: .05 } }, { ficelle: { id: 'embraye', de: 'sablier.poids', vers: 'embrayage.levier', par: [[1.05, 5.7, .05]], mou: .25 } }] },
       { nom: 'Sans bielle : un excentrique et un ressort', poses: [regulateur, tuyau, { id: 'excentrique', piece: 'ch-excentrique', x: VX, y: VY }, { ficelle: fil }] }
     ] },
     saboter: [

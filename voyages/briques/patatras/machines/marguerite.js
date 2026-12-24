@@ -17,19 +17,19 @@
       { id: 'chariot', piece: 'chariot-voile', x: -.65, y: 0, z: -1.3, course: 2.4 },
       { id: 'butoir', piece: 'butoir', x: 2.6, y: 0, z: -1.3 },
       { id: 'cerf', piece: 'cerf-volant', x: 3.3, y: 2.3, z: -1.1, course: 2.7 },
-      { id: 'nid', piece: 'nid', x: .45, y: 5.3, z: .2, chute: 4.74, lenteur: 1.9 },
-      { id: 'balance', piece: 'balance', x: 1.85, y: 0, z: .35 },
-      { id: 'poids', piece: 'poids', x: 5.95, y: 1.9, z: -.2, masse: 10, course: 1.1, douceur: 3 },
-      { id: 'epouvantail', piece: 'epouvantail', x: 5.0, y: 0, z: .4, bras: 1.55, hauteur: 2.75 },
-      { id: 'fleur', piece: 'marguerite', x: 2.95, y: 0, z: .4 },
-      { id: 'riflard', piece: 'pare-pluie', x: 6.5, y: 1.6, z: 1.3 }
+      { id: 'nid', piece: 'nid', x: .05, y: 5.3, z: .2, chute: 4.74, lenteur: 1.9 },
+      { id: 'balance', piece: 'balance', x: 1.45, y: 0, z: .35 },
+      { id: 'poids', piece: 'poids', x: 6.15, y: 1.9, z: -.2, masse: 10, course: 1.1, douceur: 3 },
+      { id: 'epouvantail', piece: 'epouvantail', x: 5.3, y: 0, z: .4, bras: 1.55, hauteur: 2.75 },
+      { id: 'fleur', piece: 'marguerite', x: 3.2, y: 0, z: .4 },
+      { id: 'riflard', piece: 'pare-pluie', x: 6.75, y: 1.6, z: 1.3 }
     ],
     ficelles: [
       { id: 'pince', de: 'm5.axe', vers: 'drap.pince', par: [[-1.55, 4.95, .9], [-2.75, 5.35, -.2]], treuil: { objet: 'm5.moulin', rayon: .035, sens: -1 }, mou: .3 },
       { id: 'bobine', de: 'butoir.levier', vers: 'cerf.queue', par: [[2.45, 1.65, -1.25]] },
-      { id: 'secoue', de: 'cerf.bride', vers: 'nid.nid', par: [[2.6, 1.55, -1.1], [-.9, 1.55, -1.0], [-.9, 5.3, -.1]], mou: 1.5 },
-      { id: 'aiguille', de: 'balance.droite', vers: 'poids.dessous', par: [[2.9, .12, .1], [5.95, .12, -.2]], mou: .02 },
-      { id: 'jupe', de: 'poids.anneau', vers: 'epouvantail.jupe', par: [[5.95, 3.3, -.1], [5.55, 3.3, .2]], mou: .1 }
+      { id: 'secoue', de: 'cerf.bride', vers: 'nid.nid', par: [[2.6, 1.55, -1.1], [-1.3, 1.55, -1.0], [-1.3, 5.3, -.1]], mou: 1.5 },
+      { id: 'aiguille', de: 'balance.droite', vers: 'poids.dessous', par: [[2.5, .12, .1], [6.15, .12, -.2]], mou: .02 },
+      { id: 'jupe', de: 'poids.anneau', vers: 'epouvantail.jupe', par: [[6.15, 3.3, -.1], [5.75, 3.3, .2]], mou: .1 }
     ],
     depart: { objet: 'forge.brique', geste: 'presse' },
     etapes: [

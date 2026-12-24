@@ -34,7 +34,7 @@ BF.accroche = function (S, id) {
   return { id, element: null, elements: [], x, y: m[1] === 'toit' ? S.boite.y1 : .5, z: 0, etage: m[1] === 'toit' ? 99 : 0, travee: -9, genre: m[1], classe: null };
 };
 /* bruit d'une dissipation d'énergie (J) en 0,3 s, échelle 0..10 où doubler ajoute 1 ; 8 = un immeuble de 8 niveaux d'un coup */
-const E0 = 1.6e5, bruitDe = (E) => E > E0 ? Math.log2(E / E0) : 0;
+const E0 = 1e5, bruitDe = (E) => E > E0 ? Math.log2(E / E0) : 0;
 
 /* tournage par tranches : const T = BF.tournage(o); while (T.avancer(12)) … ; T.film */
 BF.tournage = function (o) {
@@ -66,7 +66,7 @@ BF.tournage = function (o) {
     c.dire = (quoi) => w.ev('dit', c.x, c.y, c.z, .5, { charge: A.type, ordre: A.k, quoi });
     c.refuser = (raison) => { A.refus = raison; w.ev('refus', c.x, c.y, c.z, .5, { charge: A.type, ordre: A.k, raison }); };
     c.finir = (raison) => { A.fait = true; c.dire(raison); };
-    c.bruit = (b) => cris.push({ t: w.t, b, x: c.x }); c.silence = (d, db, r) => silences.push({ t0: w.t, t1: w.t + d, db });
+    c.bruit = (b) => cris.push({ t: w.t, b, x: c.x }); c.silence = (d, db, r) => { const z = { t0: w.t, t1: w.t + d + .06, db }; silences.push(z); A.silence = z; };
     c.enseveli = () => { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.abs(w.P[i * 3] - c.x) < 2 && w.P[i * 3 + 1] > c.y && w.P[i * 3 + 1] < c.y + 3) return true; return false; };
     c.commander = () => { for (const q of A.ordres || []) { const B = actes.find((z) => z.k === q.k); if (B && !B.debut) { B.t = w.t + (q.dt || 0) / 1000; B.commande = true; } } trierActes(); };
     /* givre : compression intacte ; traction, flexion et choc au dixième ; rupture nette */
@@ -159,6 +159,14 @@ BF.tournage = function (o) {
 /* ---------- travailleur ----------
    BF.travail(o, { tranche(film), fin(film), erreur(e) }) → { film, arreter() }. Le film se remplit pendant qu'on le lit.
    Les sources sont reprises des fonctions elles-mêmes (page autonome comprise) ; sans Worker, on avance par tranches de 10 ms. */
+const SUITE = ';self.onmessage=function(e){try{if(e.data.echauffe){BF.echauffer();return;}var T=BF.tournage(e.data),b=T.S.boite,d=true;while(d){d=T.avancer(120);var r=T.tranche();r.boite=b;self.postMessage(r,r.images.map(function(x){return x.buffer}));}}catch(x){self.postMessage({erreur:String(x&&x.stack||x)});}};';
+let enReserve = null, nbSources = 0;
+const creer = () => { nbSources = BF.sources.length; return new Worker(URL.createObjectURL(new Blob(['var BF={};self.BF=BF;' + BF.sources.map((f) => '(' + f + ')(self);').join('\n') + SUITE], { type: 'text/javascript' }))); };
+const prendre = () => { const f = enReserve && nbSources === BF.sources.length ? enReserve : creer(); enReserve = null; return f; };
+/* une petite démolition à blanc : le moteur du navigateur compile tout avant le vrai tir (un cinquième de temps gagné) */
+BF.echauffer = () => { BF.simuler({ structure: { id: 'immeuble', params: { etages: 3, tx: 3, tz: 1, noyau: 1 } }, charges: [['A0', 'timide'], ['B0', 'costaude'], ['C0', 'timide'], ['D0', 'timide']].map(([accroche, type]) => ({ accroche, type, t: 0 })), voisins: [{ id: 'v', x: 10, l: 3, h: 3, p: 4 }], duree: 5 }); };
+/* à appeler en entrant dans la préparation : le prochain BF.travail prendra ce travailleur déjà chaud */
+BF.prechauffer = () => { if (enReserve || typeof Worker === 'undefined' || !BF.sources) return; try { enReserve = creer(); enReserve.postMessage({ echauffe: true }); } catch (e) { enReserve = null; } };
 BF.travail = function (o, sur) {
   sur = sur || {}; const film = { pas: PAS, n: 0, nb: 0, images: [], morceaux: [], evenements: [], charges: [], bruits: [], duree: 0, fini: false, boite: null, voisins: (o.voisins || []).slice(), zone: o.zone || null, bilan: null };
   let fil = null, stop = false;
@@ -166,8 +174,7 @@ BF.travail = function (o, sur) {
   const ici = () => { const T = BF.tournage(o); film.boite = T.S.boite; const f = () => { if (stop) return; T.avancer(10); recevoir(T.tranche()); if (!T.film.fini) setTimeout(f, 4); }; f(); };
   try {
     if (typeof Worker === 'undefined' || !BF.sources || o.sansFil) throw 0;
-    const url = URL.createObjectURL(new Blob(['var BF={};self.BF=BF;' + BF.sources.map((f) => '(' + f + ')(self);').join('\n') + ';self.onmessage=function(e){try{var T=BF.tournage(e.data),b=T.S.boite,d=true;while(d){d=T.avancer(120);var r=T.tranche();r.boite=b;self.postMessage(r,r.images.map(function(x){return x.buffer}));}}catch(x){self.postMessage({erreur:String(x&&x.stack||x)});}};'], { type: 'text/javascript' }));
-    fil = new Worker(url); fil.onmessage = (e) => { if (e.data.erreur) { if (sur.erreur) sur.erreur(e.data.erreur); return; } recevoir(e.data); }; fil.onerror = (e) => { if (film.nb || stop) return; fil.terminate(); fil = null; ici(); }; fil.postMessage(o);
+    fil = prendre(); fil.onmessage = (e) => { if (e.data.erreur) { if (sur.erreur) sur.erreur(e.data.erreur); return; } recevoir(e.data); }; fil.onerror = (e) => { if (film.nb || stop) return; fil.terminate(); fil = null; ici(); }; fil.postMessage(o);
   } catch (e) { ici(); }
   return { film, arreter() { stop = true; if (fil) fil.terminate(); } };
 };

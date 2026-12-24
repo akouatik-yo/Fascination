@@ -36,8 +36,8 @@
   piece('promenade-lest', 'Contrepoids', function () { return { objets: [ob('lest', 'mp-ferblanc', [0, 0, 0], [cyl(0, 0, 0, .34, .24, .34), [0, .17, 0, .08, .12, .08]], '#4b4f5c')] }; });
   piece('promenade-lampe', 'Lampe', function () { return { objets: [{ id: 'lampe', type: 'mp-bougie', c: [0, .2, 0], fixe: true, feu: 0, couleur: '#f3e3bd' }, deco('pied', 'mp-laiton', [0, -.24, 0], [cyl(0, .2, 0, .62, .08, .62), cyl(0, -.02, 0, .12, .4, .12), cyl(0, -.2, 0, .7, .08, .7)], '#b98a2e')] }; });
   /* l'écran : un fer-blanc sur son axe ; à plat il cache la flamme, debout il la laisse respirer. Il porte l'axe à gauche de la flamme. */
-  piece('promenade-ecran', 'Écran de fer-blanc', function () { return { objets: [ob('ecran', 'mp-ferblanc', [0, 0, 0], [[0, 0, 0, .8, .07, .7], boule(0, .06, 0, .2, .1, .2)], '#9fb4c4', { ecran: { a: 0 } }), deco('axe', 'mp-laiton', [-.55, -.45, -.3], [cyl(0, -.1, 0, .08, 1.1, .08), [0, .45, 0, .12, .1, .5]], '#b98a2e')], attaches: { bord: { o: 'ecran', en: [.3, 0, 0] } } }; });
-  MP.mecanisme('ecran', function (m, o, dt, e) { var p = o.mp.p0, u = e.a, a = 78 * (1 - u); pose(m, o, p[0] - .45 + .45 * Math.cos(a * RAD), p[1] + .45 * Math.sin(a * RAD), p[2], qz(a)); });
+  piece('promenade-ecran', 'Écran de fer-blanc', function () { var f = { objets: [ob('ecran', 'mp-ferblanc', [-.356, .44, 0], [[0, 0, 0, .8, .07, .7], boule(0, .06, 0, .2, .1, .2)], '#9fb4c4', { ecran: { a: 0 } }), deco('axe', 'mp-laiton', [-.55, -.45, -.3], [cyl(0, -.1, 0, .08, 1.1, .08), [0, .45, 0, .12, .1, .5]], '#b98a2e')], attaches: { bord: { o: 'ecran', en: [-.294, .733, 0] } } }; f.objets[0].rz = 78; return f; });
+  MP.mecanisme('ecran', function (m, o, dt, e) { var p = [o.mp.p0[0] + .356, o.mp.p0[1] - .44, o.mp.p0[2]], u = e.a, a = 78 * (1 - u); pose(m, o, p[0] - .45 + .45 * Math.cos(a * RAD), p[1] + .45 * Math.sin(a * RAD), p[2], qz(a)); });
   piece('promenade-tringle', 'Tringle', function () { return { objets: [deco('tringle', 'mp-laiton', [0, 0, 0], [[0, 0, 0, .9, .07, .1], boule(-.45, 0, 0, .14, .14, .14), boule(.45, 0, 0, .14, .14, .14)], '#d9a62c')] }; });
 
   /* le volet de la lucarne : la ficelle l'entrouvre aux vingt derniers centimètres */
@@ -84,23 +84,23 @@
   /* ───── la machine qui respire ───── états : 0 elle chauffe et monte, 1 elle expire et redescend, 2 en bas, l'écran est rouvert au retour du manège */
   MP.mecanisme('souffle', function (m, o, dt, s) {
     var P = function (id) { return m.parId.get(id); }, lampe = P('lampe.lampe'), ec = P('ecran.ecran'), haut = P('tringle-haut.tringle'), bas = P('tringle-bas.tringle'), lest = P('lest.lest'), ax = P('manege.axe'), croix = P('croix.croix'), ch = P('chapeau.chapeau'), volet = P('volet.volet'), p = o.mp.p0, E = ec && ec.mp.ecran;
-    if (s.y === undefined) { s.y = C0; s.v = 0; s.ferme = 0; s.tourne = -1; s.tours = 0; s.pose = 0; s.pique = 0; s.haut = 0; s.vol = 0; s.ciel = 0; }
+    var y0 = o.mp.org[1]; if (s.y === undefined) { s.y = C0; s.v = 0; s.ferme = 0; s.tourne = -1; s.tours = 0; s.pose = 0; s.pique = 0; s.haut = 0; s.vol = 0; s.ciel = 0; }
     if (m.e.mp.lance && !s.parti) { s.parti = 1; s.T = 62; }
     var feu = lampe && lampe.feu > .3, couvre = E && ec.mp.p0 && Math.abs(ec.mp.p0[0] - lampe.mp.p0[0]) < .5 && E.a > .5, avantT = s.T;
     if (feu && !couvre) s.T += (150 - s.T) * dt / 6; else s.T += (T0 - s.T) * dt / 4.5;
     /* sous le contrepoids la toile redescend ; sans lui, l'air de la pièce suffit à la porter */
     var seuil = lest ? 75 : 12, v = borne((s.T - seuil) / 55, -.36, .34);
     s.v += (v - s.v) * Math.min(1, dt * 2.2); var y = s.y + s.v * dt;
-    var plafond = haut ? haut.mp.p0[1] - 1.05 : C1 + .12, plancher = bas ? bas.mp.p0[1] + 1.3 : C0 - .1;
+    var plafond = haut ? haut.mp.p0[1] - y0 - 1.05 : C1 + .12, plancher = bas ? bas.mp.p0[1] - y0 + 1.3 : C0 - .1;
     if (!s.vol && y >= plafond) { y = plafond; s.v = Math.min(0, s.v); } if (y <= plancher) { y = plancher; s.v = Math.max(0, s.v); }
     if (s.pique && y < s.y) { y = s.y; s.v = 0; } // le chapeau est resté accroché : c'est le manège qui vient
     /* sabotage : plus d'écran au-dessus de la flamme, la toile force sur la tringle, puis s'en va par le toit */
     if (haut && y >= plafond - .001 && s.T > 118 && feu && E && !(Math.abs(ec.mp.p0[0] - lampe.mp.p0[0]) < .5)) { s.force = (s.force || 0) + dt; if (s.force > 1.6 && !s.vol) { s.vol = 1; var l = m.liens.find(function (x) { return x.id === 'suspente'; }); if (l) m._couper(l, 'casse'); m._ev('casse', o.x, o.y + 1, o.z, 1, { id: o.id, matiere: 'bois' }); } }
     if (s.vol) { s.v = Math.min(2.6, s.v + dt * 1.6); y = Math.min(10, s.y + s.v * dt); s.ciel = y - s.y > 0 ? s.ciel + (y - s.y) : s.ciel; }
-    s.y = y; pose(m, o, p[0], y, p[2]);
+    s.y = y; pose(m, o, p[0], y + y0, p[2]);
     var t = m.e.mp.lance, mont = y - C0;
     /* l'écran : à deux positions, il bascule quand la toile touche une tringle (ou quand la longue ficelle se tend) */
-    var tire = m.liens.some(function (x) { return x.id === 'tire-ecran' && !x.coupe; }), enHaut = haut && y >= haut.mp.p0[1] - 1.05 - .004 || tire && y >= C1 - .04;
+    var tire = m.liens.some(function (x) { return x.id === 'tire-ecran' && !x.coupe; }), enHaut = haut && y >= haut.mp.p0[1] - y0 - 1.05 - .004 || tire && y >= C1 - .04;
     if (t && s.etat === 0 && enHaut && !s.vol) { s.tt += dt; if (s.tt > .5 && E && Math.abs(ec.mp.p0[0] - lampe.mp.p0[0]) < .5) { s.etat = 1; s.tt = 0; s.ferme = 1; dire(m, 'ecran.ecran', ec.x, ec.y, ec.z); m._ev('sonne', ec.x, ec.y, ec.z, .5, { id: ec.id, piece: 'ecran' }); } }
     if (t && s.etat === 2 && s.tourne < 0 && s.tours > (s.vus || 0)) { s.tt += dt; if (s.tt > .7) { s.etat = 0; s.tt = 0; s.ferme = 0; s.vus = s.tours; dire(m, 'ecran.axe', ec.x, ec.y, ec.z); m._ev('sonne', ec.x, ec.y, ec.z, .5, { id: ec.id, piece: 'ecran' }); } }
     if (E) E.a += borne(s.ferme - E.a, -dt * 5, dt * 5);
@@ -112,7 +112,7 @@
       if (!s.vol && !s.pose && mont > C1 - C0 - .1) { s.pose = 1; dire(m, 'chapeau.chapeau', c[0], hy, c[2]); m._ev('choc', c[0], hy, c[2], .2, { id: ch.id, matiere: 'tissu' }); if (ax && ax.mp.axe.cactus && ((-s.tours % 6) + 6) % 6 === 5) s.pique = 1; }
       if (s.pose && s.etat === 1 && mont < C1 - C0 - .32 && !s.pique) { s.pose = 0; dire(m, 'chapeau.ruban', c[0], hy, c[2]); } }
     /* le contrepoids suit la nacelle */
-    if (lest) pose(m, lest, p[0], y - 1.56, p[2]);
+    if (lest) pose(m, lest, p[0], y + y0 - 1.56, p[2]);
     /* le manège : un sixième de tour quand le chapeau est reparti assez haut ; entre deux, la croix le verrouille */
     if (t && s.etat === 1 && s.tourne < 0 && s.tours === (s.vus || 0) && mont < .75 && croix && ax && Math.abs(croix.mp.p0[0] - ax.mp.p0[0] + .95) < .25 && !s.pique) { s.tourne = 0; s.note = 0; }
     if (s.tourne >= 0 && ax) { s.tourne += dt / (croix && croix.mp.roue.sec ? 1.6 : 3); var u = borne(s.tourne, 0, 1), k = u * u * (3 - 2 * u); ax.mp.axe.a = 60 * ((s.tours % 6) + k); if (u * 6 >= s.note) { s.note++; var b = P('boite.cylindre'); if (b) m._ev('sonne', b.x, b.y, b.z, .35, { id: b.id, piece: 'boite' }); }
@@ -154,7 +154,7 @@
     reparer: { manquent: ['tringle-haut', 'croix', 'lest'], reserve: { 'promenade-tringle': 1, 'promenade-cliquet': 1, 'promenade-croix': 1, 'promenade-lest': 1, ficelle: 1 }, solutions: [
       { nom: 'À l’identique', poses: [{ id: 'tringle-haut', piece: 'promenade-tringle', x: X, y: C1 + 1.05 }, { id: 'croix', piece: 'promenade-croix', x: H - .95, y: .4, z: 1.5 }, { id: 'lest', piece: 'promenade-lest', x: X, y: C0 - 1.56 }] },
       { nom: 'Une roue à cliquet', poses: [{ id: 'tringle-haut', piece: 'promenade-tringle', x: X, y: C1 + 1.05 }, { id: 'croix', piece: 'promenade-cliquet', x: H - .95, y: .4, z: 1.5 }, { id: 'lest', piece: 'promenade-lest', x: X, y: C0 - 1.56 }] },
-      { nom: 'Sans tringle : deux mètres de ficelle', poses: [{ ficelle: { id: 'tire-ecran', de: 'toile.nacelle', vers: 'ecran.bord', par: [], mou: 1.5, incoupable: true } }, { id: 'croix', piece: 'promenade-croix', x: H - .95, y: .4, z: 1.5 }, { id: 'lest', piece: 'promenade-lest', x: X, y: C0 - 1.56 }] }
+      { nom: 'Sans tringle : deux mètres de ficelle', poses: [{ ficelle: { id: 'tire-ecran', de: 'toile.nacelle', vers: 'ecran.bord', par: [], mou: 1, incoupable: true } }, { id: 'croix', piece: 'promenade-croix', x: H - .95, y: .4, z: 1.5 }, { id: 'lest', piece: 'promenade-lest', x: X, y: C0 - 1.56 }] }
     ] },
     saboter: [
       { deplacer: 'ecran', vers: { x: X + 1.6 }, promesse: 'Sans écran, elle ira plus haut.' },

@@ -63,7 +63,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   function dessinerPalette() {
     const types = Object.keys(m.stock).filter((k) => m.stock[k] > 0 && BF.charges[k]);
     if (!items.size) { palette.classList.toggle('bf-deux', types.length > 4); for (const type of types) { const d = el('button', 'bf-charge', `<img alt="" draggable="false" src="${J.vignette(type)}"><i></i><b>${J.nom(type)}</b>`, palette); d.type = 'button'; d.setAttribute('aria-label', BF.charges[type].nom); items.set(type, d); d.addEventListener('pointerdown', (e) => prendre(e, type, -1, d)); } }
-    for (const [type, d] of items) { const r = reste(type); d.querySelector('i').textContent = r > 50 ? '∞' : r; d.classList.toggle('bf-vide', r <= 0); d.classList.toggle('bf-arme', arme === type); }
+    for (const [type, d] of items) { const r = reste(type); d.querySelector('i').textContent = r > 50 ? '∞' : r; d.classList.toggle('bf-vide', r <= 0); d.classList.toggle('bf-arme', arme === type); const im = d.querySelector('img'), u = arme === type ? J.etat(type, 'depart') : J.vignette(type); if (im.src !== u) im.src = u; }
   }
   /* ─── les cibles sur la coupe ─── */
   let cibles = [];
@@ -110,9 +110,9 @@ BF.ecrans.prepa = function (racine, a, jet) {
     noeud.setPointerCapture(e.pointerId); oterMain();
     const mv = (ev) => {
       if (!bouge && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 9) return;
-      if (!bouge) { bouge = true; fantome.src = J.vignette(type); fantome.style.display = 'block'; fermerMenu(); if (index >= 0) cibles[index].style.opacity = 0; }
+      if (!bouge) { bouge = true; fantome.src = J.etat(type, 'depart'); fantome.style.display = 'block'; fermerMenu(); if (index >= 0) cibles[index].style.opacity = 0; }
       fantome.style.transform = `translate(${ev.clientX}px, ${ev.clientY - lever}px)`;
-      cible = viser(ev.clientX, ev.clientY - lever, type); montrerPortee(cible, type);
+      cible = viser(ev.clientX, ev.clientY - lever, type); montrerPortee(cible, type); const sourd = cible && BF.charges[type].classe && cible.classe && !BF.coupe(type, cible.classe), u = J.etat(type, sourd ? 'contrariee' : 'depart'); if (fantome.src !== u) fantome.src = u;
     };
     const fin = (ev) => {
       noeud.removeEventListener('pointermove', mv); noeud.removeEventListener('pointerup', fin); noeud.removeEventListener('pointercancel', fin);
@@ -129,7 +129,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const d = BF.charges[type], deja = charges.findIndex((c) => c.accroche === acc.id), t = deja >= 0 ? charges[deja].t : 0;
     if (deja >= 0) charges.splice(deja, 1);
     const c = { accroche: acc.id, type, t }; if (d.fleche) c.sens = acc.x < (S.boite.x0 + S.boite.x1) / 2 ? 'gauche' : 'droite';
-    charges.push(c); oterMain(); J.son('pose'); J.garder('appris', true);
+    charges.push(c); oterMain(); J.son('pose'); if (J.sonne()) BF.son.voix(type); J.garder('appris', true);
     choisi = d.fleche || d.double ? charges.length - 1 : -1; if (reste(type) <= 0) arme = null;
     if (!J.lire('dit:' + type, false)) { J.garder('dit:' + type, true); J.bulle('« ' + d.pose.replace(/^« |»$/g, '') + ' »', { duree: 2600 }); }
     noter();
@@ -279,8 +279,8 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const p = J.petit(), rp = palette.getBoundingClientRect(), rl = poste.getBoundingClientRect(), rt = temps.getBoundingClientRect();
     const r = { x0: rp.right + (p ? 2 : 8), y0: p ? 70 : 108, x1: rl.left - (p ? 2 : 8), y1: rt.top + (p ? 0 : -2) };
     /* une bâtisse étroite monte entre la fiche et les boutons, jusqu'en haut */
-    const b = S.boite, h = b.y1 + 3, l = b.x1 - b.x0, rond = S.trame && S.trame.rond, gauche = fiche.getBoundingClientRect().left + (p ? fiche.querySelector('b').offsetWidth + 26 : fiche.offsetWidth) + 4, droite = outils.getBoundingClientRect().left - 8, ye = p ? 4 : 12, mil = (r.x0 + r.x1) / 2, demi = (l + (rond ? 2 : .6)) * Math.min((r.y1 - ye) / h, (r.x1 - r.x0) / (l + 15)) / 2;
-    if (mil - demi > gauche && mil + demi < droite) r.y0 = ye;
+    const b = S.boite, h = b.y1 + 3, l = b.x1 - b.x0, rond = S.trame && S.trame.rond, gauche = fiche.getBoundingClientRect().left + (p ? fiche.querySelector('b').offsetWidth + 26 : fiche.offsetWidth) + 4, droite = outils.getBoundingClientRect().left - 8, ye = p ? 4 : 12, sx = Math.max(r.x0, innerWidth - r.x1), mil = innerWidth / 2, demi = (l + (rond ? 2 : .6)) * Math.min((r.y1 - ye) / h, (innerWidth - 2 * sx) / (l + 15)) / 2;
+    if (mil - demi > gauche && mil + demi < droite) { r.y0 = ye; r.x0 = sx; r.x1 = innerWidth - sx; }
     libre0 = r; vue.z = 1; vue.x = vue.y = 0; appliquer();
   }
   (async () => {

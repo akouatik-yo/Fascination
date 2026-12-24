@@ -107,6 +107,8 @@ J.vignette = function (type) {
   const u = c.toDataURL(); vignettes.set(type, u); return u;
 };
 J.nom = (type) => BF.charges[type].nom.replace(/^La /, '');
+/* la même, qui part (ravie) ou contrariée (planche des états) ; à défaut, la vignette */
+J.etat = (type, quoi) => J.image('etat-' + type + '-' + quoi) || J.vignette(type);
 
 /* ─── l'écran titre ─── */
 E.titre = function (racine) {
@@ -152,7 +154,7 @@ J.tirs = function (charges) {
 };
 /* les objets qui ne sont pas des maisons (la noix, la voie) : de petits maillages à nous */
 J.accessoires = function (s, m, S) {
-  if (s.gAccessoires) { s.scene3D.remove(s.gAccessoires); s.gAccessoires = null; }
+  if (s.gAccessoires) { s.scene3D.remove(s.gAccessoires); s.gAccessoires.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); s.gAccessoires = null; }
   const T = g.THREE, mat = BF.encre; if (!T || !mat || !m) return; const gr = new T.Group();
   /* BF.fondre cuit la couleur dans les sommets : sans lui la pièce sort blanche */
   const cuit = (geo, coul, matiere, x, y, z, ry) => { const n = new T.Mesh(geo, mat(coul, matiere)); n.position.set(x, y, z); n.rotation.y = ry || 0; const h = new T.Group(); h.add(n); return BF.fondre(h); };
@@ -182,7 +184,7 @@ E.tir = function (racine, a, jet) {
   plus(() => { pret = true; passer(); }, 3 * d + 100);
   (async () => {
     await J.peint(); if (!J.vivant(jet)) return;
-    travail = BF.travail({ structure: S, charges: J.tirs(charges), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: 0, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3 }, {
+    travail = BF.travail({ structure: S, charges: J.tirs(charges), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: 0, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3, maxVivants: (navigator.deviceMemory || 8) <= 4 ? 450 : undefined }, {
       tranche: (f) => { if (J.vivant(jet) && pret) { film = f; passer(); } if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
     film = travail.film;
     await new Promise((r) => setTimeout(r, 0)); if (!J.vivant(jet)) return;
@@ -229,7 +231,7 @@ E.spectacle = function (racine, a, jet) {
   glisse.addEventListener('pointerup', () => { if (prise && !prise.barre) { if (!prise.bouge) joue = !joue && t < s.duree; else joue = false; } prise = null; maj(); });
   function director() {
     if (cam !== 'auto') return cam; const t1 = s.eclairs && s.eclairs.length ? s.eclairs[0].t : 0, tv = s.tVoisin;
-    if (t < t1 + .9) return 'large'; if (t < t1 + 3.3 && S.boite.y1 > 14) return 'pied'; if (tv < 1e8 && t > tv - .6 && t < tv + 2.2 && s.ville.voisins.some((q) => q.v.x > 0)) return 'voisin'; const f = film.bilan ? film.bilan.duree : 1e9; if (t > f - 1.2 && t < f + 1.6 && f > 6) return 'ciel'; return 'large';
+    if (t < t1 + .9) return 'large'; if (t < t1 + 3.3 && S.boite.y1 > 14) return 'pied'; if (tv < 1e8 && t > tv - .6 && t < tv + 2.2 && s.ville.voisins.length) return 'voisin'; const f = film.bilan ? film.bilan.duree : 1e9; if (t > f - 1.2 && t < f + 1.6 && f > 6) return 'ciel'; return 'large';
   }
   function montrerDevis() { if (!film.bilan) return; joue = t < s.duree; maj(); racine.classList.add('bf-au-devis'); if (!racine.querySelector('.bf-devis')) { devisMontre = true; J.devis(racine, a, () => { devisMontre = true; rembobiner(); joue = true; maj(); }); } }
   (async () => {
@@ -273,7 +275,8 @@ J.devis = function (racine, a, revoir) {
   }
   el('p', 'bf-client', (m.client || 'Client : toi') + ' · ' + m.nom, f);
   const t = el('table', null, null, f), compte = new Map(); for (const c of a.charges) compte.set(c.type, (compte.get(c.type) || 0) + 1);
-  for (const [type, n] of compte) el('tr', null, `<td>${n} × ${BF.charges[type].nom}</td><td>${n * BF.charges[type].prix} F</td>`, t);
+  const REFUS = { cache: 's’est cachée', 'trop-gros': 'trop gros pour elle', 'plus-rien': 'arrivée trop tard', brique: 'pas assez cuit', seule: 'toute seule' };
+  for (const [type, n] of compte) { const r = (b.refus || []).find((q) => q.type === type); el('tr', null, `<td><img class="bf-face" alt="" src="${J.etat(type, r || !v.reussi ? 'contrariee' : 'depart')}">${n} × ${BF.charges[type].nom}${r && REFUS[r.raison] ? ` <em>(${REFUS[r.raison]})</em>` : ''}</td><td>${n * BF.charges[type].prix} F</td>`, t); }
   for (const q of J.voisins(m, a.S).filter((q) => q.modele === 'odette')) { const et = (b.voisins.find((x) => x.id === q.id) || {}).coup || 0; el('tr', null, `<td>Voisine, ${q.d} m</td><td>${et <= 0 ? 'pas une miette' : et < BF.SEUIL_VOISIN ? 'poudrée' : 'à rembourser'}</td>`, t); }
   if (m.bruitMax != null) el('tr', null, `<td>Bruit (${m.bruitMax} au plus)</td><td>${b.bruit.toFixed(1)}</td>`, t);
   if (m.zone) el('tr', null, `<td>Arrivé dans le trou</td><td>${Math.round((b.dansZone || 0) * 100)} %</td>`, t);

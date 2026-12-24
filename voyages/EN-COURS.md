@@ -15,6 +15,8 @@ Demande, choix, règles, briefs : scratchpad `train/` (DEMANDE, CHOIX, COMMUN, B
 - Ensuite : **C** matériel roulant et maisons (Sonnet) dès l'inventaire et `gr-forme.js` ; **E** page et outils (Sonnet) vers 17 h, dès que A et B ont une base ; puis vague 2 (cartes, petit peuple, chat, défis, banc, carnet, sons).
 - Version de ce soir : tracer, rouler, sculpter, construire sur la table et au sol, une dizaine de trains, crashs ; la lui faire essayer sur la tablette.
 
+- **Après la première version, dans cet ordre (idées acceptées à 15 h 48, scratchpad `train/IDEES.md`)** : LE GRENIER DANS LE GRENIER (zoom sans fin dans une maquette du grenier, sa préférée), le réseau qui vit sans toi, la gare de correspondance vers la boutique.
+
 ### 2. Scintillement : RÉGLÉ (commit `ddc770b`)
 Essai du commanditaire sur la tablette, HTML corrigés, 15 h 31 (très bref) : plus de scintillement dans Patatras ni Badaboum, beaucoup moins de crénelage, « c'est parfait ». La v9 installée contient toujours l'ancien code : la prochaine version le corrigera. Fracas a reçu la même correction, non réessayé.
 

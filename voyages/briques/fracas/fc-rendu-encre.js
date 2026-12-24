@@ -69,6 +69,17 @@ const U = FC.U = {
   uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, -50, 0, 0)) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Color(0, 0, 0)) },
   uEncre: { value: new T.Color(0.045, 0.025, 0.06) }, uFroid: { value: 0 },
 };
+/* ─── diagnostic sur l'appareil (adresse terminée par ?diag ou #diag) ───
+   de gros boutons coupent une chose à la fois ; celui qui fait cesser un défaut d'affichage le désigne. Sans « diag » dans l'adresse, rien n'est créé. */
+FC.diag = {};
+FC.ouvrirDiag = function () {
+  const d = document, r = d.createElement('div'), D = FC.diag; r.id = 'fc-diag'; r.style.cssText = 'position:fixed;left:50%;top:26px;translate:-50% 0;z-index:99999;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:86vw;pointer-events:none;font:700 15px system-ui';
+  const garde = { omb: null }, bouton = (nom, faire) => { const b = d.createElement('button'); b.type = 'button'; b.textContent = nom; b.style.cssText = 'pointer-events:auto;min-height:48px;padding:6px 14px;border-radius:12px;border:2px solid #111;background:#fff;color:#111;font:inherit;opacity:.92'; b.onclick = (e) => { e.stopPropagation(); const v = faire(); b.style.background = v ? '#ffcf3a' : '#fff'; }; r.append(b); return b; };
+  for (const [nom, k] of [['Ombres figées', 'fige'], ['Sans contours', 'traits'], ['Sans lueurs', 'lueurs'], ['Sans poussière', 'fumee'], ['Sans lissage', 'lisse'], ['Points simples', 'points']]) { if (k === 'fumee' && !R.BF || k === 'lueurs' && R.BF) continue; bouton(nom, () => { D[k] = !D[k]; if (k === 'points') D.neuf = 1; return D[k]; }); }
+  bouton('Sans ombres', () => { if (garde.omb) { U.uOmb.value = garde.omb; garde.omb = null; return false; } garde.omb = U.uOmb.value; U.uOmb.value = vide; return true; });
+  const p = d.createElement('button'); p.type = 'button'; p.textContent = 'Replier'; p.style.cssText = 'pointer-events:auto;min-height:48px;padding:6px 14px;border-radius:12px;border:2px solid #111;background:#333;color:#fff;font:inherit'; p.onclick = (e) => { e.stopPropagation(); const v = r.dataset.plie = r.dataset.plie ? '' : '1'; for (const b of r.children) if (b !== p) b.style.display = v ? 'none' : ''; p.textContent = v ? 'Essais' : 'Replier'; }; r.append(p); d.body.append(r); return r;
+};
+if (typeof document !== 'undefined' && (R.VOYAGES_DIAG || /[?#&]diag\b/.test(location.search + location.hash))) addEventListener('load', FC.ouvrirDiag);
 FC.preparerEncre = function () { if (!U.uTrame.value) { U.uTrame.value = trames(); U.uBruit.value = bruit(); } };
 
 /* ─── 3. GLSL commun ─── */
@@ -180,7 +191,7 @@ void main(){
   if (gloss > 0.3) { vec3 r = reflect(-V, N); float b = smoothstep(0.50, 0.56, r.y + dec * 0.12) * (1.0 - smoothstep(0.66, 0.72, r.y + dec * 0.12)) * smoothstep(-0.7, -0.5, r.x) * (1.0 - smoothstep(-0.05, 0.1, r.x)); col = mix(col, vec3(1.0), b * gloss * 0.38); }
   col += base * smoothstep(0.35, 0.6, liser + dec * 0.2) * (uCiel * 0.35 + lu * 0.9) * (0.4 + gloss);
   if (eau > 0.01) { float go = texture2D(uBruit, vec2((vL.x + vL.z) * 2.4, vL.y * 0.42 + uT * 0.05)).a, k = smoothstep(0.77, 0.80, go) * eau * (1.0 - abs(N.y)); col = mix(col, vec3(0.70, 0.90, 1.0), k * 0.42); col = mix(col, uEncre, smoothstep(0.75, 0.77, go) * (1.0 - smoothstep(0.77, 0.79, go)) * eau * 0.4 * (1.0 - abs(N.y))); }
-  if (charge > 0.01) { float a = abs(texture2D(uBruit, vH * 1.3 + vec2(floor(uT * 14.0) * 0.37, floor(uT * 14.0) * 0.61)).b - 0.5), f = smoothstep(0.022, 0.006, a); col += vec3(0.15, 0.45, 1.0) * (liser * 1.6 + smoothstep(0.08, 0.0, a) * 0.6) * charge + vec3(0.85, 0.97, 1.0) * f * charge; }
+  if (charge > 0.01) { float a = abs(texture2D(uBruit, vH * 1.3 + vec2(floor(uT * 5.0) * 0.37, floor(uT * 5.0) * 0.61)).b - 0.5), f = smoothstep(0.022, 0.006, a); col += vec3(0.15, 0.45, 1.0) * (liser * 1.6 + smoothstep(0.08, 0.0, a) * 0.6) * charge + vec3(0.85, 0.97, 1.0) * f * charge; }
   col = mix(col, vC.rgb * uTeinte * 1.08, vC.a); col += braise;
   id = mix(id, 0.12 + 0.8 * fract(uE2.z * 7.3), min(1.0, uE2.w * 1.05)); gl_FragColor = vec4(clamp(col, 0.0, 1.0), id);
 }`;
@@ -245,13 +256,14 @@ void main(){
   float hi = max(m, max(max(n, s), max(e, o))), lo = min(m, min(min(n, s), min(e, o))), d = hi - lo; if (d < max(0.06, hi * 0.14)) { gl_FragColor = vec4(c, 1.0); return; }
   float ne = L(vU + uT1), so = L(vU - uT1), no = L(vU + vec2(-uT1.x, uT1.y)), se = L(vU + vec2(uT1.x, -uT1.y));
   float ev, eh = abs(no + so - 2.0 * o) + 2.0 * abs(n + s - 2.0 * m) + abs(ne + se - 2.0 * e); ev = abs(no + ne - 2.0 * n) + 2.0 * abs(o + e - 2.0 * m) + abs(so + se - 2.0 * s);
-  bool h = eh >= ev; float a = h ? s : o, b = h ? n : e, ga = abs(a - m), gb = abs(b - m), pas = h ? uT1.y : uT1.x, moy; bool versA = ga >= gb; float g = 0.25 * max(ga, gb); if (versA) { pas = -pas; moy = 0.5 * (a + m); } else moy = 0.5 * (b + m);
+  bool h = eh >= ev; float a = h ? s : o, b = h ? n : e, ga = abs(a - m), gb = abs(b - m), pas = h ? uT1.y : uT1.x, moy; bool versA = ga >= gb; float g = 0.46 * max(ga, gb); if (versA) { pas = -pas; moy = 0.5 * (a + m); } else moy = 0.5 * (b + m);
   vec2 u = vU, q = h ? vec2(uT1.x, 0.0) : vec2(0.0, uT1.y); if (h) u.y += pas * 0.5; else u.x += pas * 0.5;
   vec2 p1 = u - q, p2 = u + q; float d1 = L(p1) - moy, d2 = L(p2) - moy; bool f1 = abs(d1) >= g, f2 = abs(d2) >= g; float k = 1.5;
   for (int i = 0; i < 6; i++) { if (f1 && f2) break; if (!f1) { p1 -= q * k; d1 = L(p1) - moy; f1 = abs(d1) >= g; } if (!f2) { p2 += q * k; d2 = L(p2) - moy; f2 = abs(d2) >= g; } k = i < 2 ? 2.0 : i < 4 ? 3.0 : 6.0; }
-  float l1 = h ? vU.x - p1.x : vU.y - p1.y, l2 = h ? p2.x - vU.x : p2.y - vU.y, lon = l1 + l2; bool pres1 = l1 < l2; float gl = -min(l1, l2) / lon + 0.5; bool bon = ((pres1 ? d1 : d2) < 0.0) != (m < moy); gl = bon ? gl : 0.0;
+  float l1 = h ? vU.x - p1.x : vU.y - p1.y, l2 = h ? p2.x - vU.x : p2.y - vU.y, lon = l1 + l2; bool pres1 = l1 < l2; float gl = -min(l1, l2) / lon + 0.5; bool bon = ((pres1 ? d1 : d2) < 0.0) != (m < moy); gl = bon && (f1 || f2) ? gl : 0.0;
   /* point isolé (escalier d'une ligne fine) : un quart de glissement, pas plus */
-  float x9 = (2.0 * (n + s + e + o) + ne + no + se + so) / 12.0, sp = clamp(abs(x9 - m) / d, 0.0, 1.0); sp = smoothstep(0.0, 1.0, sp); gl = max(gl, sp * sp * 0.40);
+  float x9 = (2.0 * (n + s + e + o) + ne + no + se + so) / 12.0, sp = clamp(abs(x9 - m) / d, 0.0, 1.0); sp = smoothstep(0.0, 1.0, sp); gl = max(gl, sp * sp * 0.40) * smoothstep(1.2, 3.2, d / max(0.06, hi * 0.14)); /* fondu à l'entrée : sinon un bord juste au seuil devient un pointillé */
+  if ((a - m) * (b - m) > 0.0 && min(ga, gb) > 0.4 * max(ga, gb)) gl *= 0.25; /* trait d'un seul point : on le laisse */
   vec2 w = vU; if (h) w.y += gl * pas; else w.x += gl * pas; gl_FragColor = vec4(textureLod(uI, w, 0.0).rgb, 1.0); }`;
 FC.lissage = function (rendu, camQ) {
   let R0 = null; const u = { uI: { value: null }, uT1: { value: new T.Vector2() } }, geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));

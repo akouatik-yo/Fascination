@@ -218,7 +218,7 @@ const CAMERAS = [['auto', 'Au choix du chef'], ['large', 'De loin'], ['pied', 'A
 E.spectacle = function (racine, a, jet) {
   const m = a.mission, s = J.scene(), S = a.S, film = a.film; J.toile(true); s.libre = null; /* la scène existe déjà : le tir l'a montée */
   if (a.souffle) { film.charges = []; film.evenements = film.evenements.filter((e) => e.type !== 'charge'); }
-  let repos = 0, attendait = false, annonce = false, t = 0, joue = false, lent = false, cam = 'auto', pret = false, ie = 0, devisMontre = false, plan = '', dernierChoc = -9, grondé = false;
+  let repos = 0, attendait = false, retient = false, attendu = 0, annonce = false, t = 0, joue = false, lent = false, cam = 'auto', pret = false, ie = 0, devisMontre = false, plan = '', dernierChoc = -9, grondé = false;
   const attente = J.attente('La poussière se prépare…'); racine.classList.add('bf-attend');
   const haut = el('div', 'bf-haut', null, racine);
   J.bouton(haut, 'bf-rond', J.icones.retour, () => J.retourPrepa(a), 'Retour');
@@ -266,8 +266,9 @@ E.spectacle = function (racine, a, jet) {
     quitter() { J._lecture = null; if (!film.fini && a.travail) a.travail.arreter(); J.liberer(); },
     image(dt) {
       if (!pret) return; const av = t, complet = s.avancer(6) >= 1 && film.fini !== false, limite = complet ? s.duree : Math.max(0, Math.min(s.duree, s.disponible - .05));
-      const rattrape = joue && !complet && t + dt > limite; if (rattrape !== attendait) { attendait = rattrape; pigeon.style.display = rattrape ? '' : 'none'; }
-      if (joue) { t = Math.max(t, Math.min(limite, t + dt * (lent ? .25 : 1))); if (t >= s.duree) { joue = false; maj(); }
+      /* le calcul est en retard : on s'arrête franchement jusqu'à avoir huit dixièmes d'avance (sinon le film avance d'une image, s'arrête, repart, et le mot d'attente s'allume et s'éteint plusieurs fois par seconde) ; le mot ne vient qu'après une demi-seconde */
+      if (!joue || complet) retient = false; else if (t + dt > limite) retient = true; else if (retient && limite - t > .8) retient = false; attendu = retient ? attendu + dt : 0; const rattrape = attendu > .5; if (rattrape !== attendait) { attendait = rattrape; pigeon.style.display = rattrape ? '' : 'none'; }
+      if (joue && !retient) { t = Math.max(t, Math.min(limite, t + dt * (lent ? .25 : 1))); if (t >= s.duree) { joue = false; maj(); }
         /* le devis arrive quand tout est tombé ; la poussière retombe derrière */
         const fin = film.bilan ? Math.min(s.duree, film.bilan.duree + 3) : 1e9; if (t >= fin && !annonce) { annonce = true; if (a.regarder != null) setTimeout(() => { if (J.vivant(jet)) J.regarder(a.regarder + 1); }, 2500); else repos = performance.now(); } }
       const p = director(); if (p !== plan) { plan = p; s.plan(p, false); }

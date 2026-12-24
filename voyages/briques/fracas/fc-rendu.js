@@ -7,15 +7,15 @@ const FC = R.FC = R.FC || {}, T = R.THREE; if (!T) return;
 const U = FC.U, GL = FC.GLSL, clamp = (x, a, b) => x < a ? a : x > b ? b : x, vers = (a, b, v, dt) => a + (b - a) * (1 - Math.exp(-v * dt));
 
 /* ce que voient les transparents : l'image opaque, sa profondeur et le champ */
-const UE = FC.UE = { uImg: { value: null }, uProf: { value: null }, uCh: { value: null }, uCh2: { value: null }, uZ: { value: new T.Vector2(0.1, 60) }, uVP: { value: new T.Matrix4() }, uFl: { value: null }, uFl2: { value: null }, uFlZ: { value: new T.Vector4(-7, -4, 14, 9) }, uVoile: { value: 0 }, uNuit: { value: 0 }, uAvant: { value: 0 }, uFeuN: { value: new T.Vector3(0.5, 0.5, 0) }, uDeux: { value: 0 } };
+const UE = FC.UE = { uImg: { value: null }, uProf: { value: null }, uCh: { value: null }, uCh2: { value: null }, uZ: { value: new T.Vector2(0.1, 60) }, uVP: { value: new T.Matrix4() }, uFl: { value: null }, uFl2: { value: null }, uFlZ: { value: new T.Vector4(-7, -4, 14, 9) }, uVoile: { value: 0 }, uNuit: { value: 0 }, uAvant: { value: 0 }, uTraits: { value: 1 }, uFeuN: { value: new T.Vector3(0.5, 0.5, 0) }, uDeux: { value: 0 } };
 GL.ecran = `
-uniform sampler2D uImg, uProf, uCh, uCh2; uniform vec2 uZ; uniform float uAvant; uniform mat4 uVP;
+uniform sampler2D uImg, uProf, uCh, uCh2; uniform vec2 uZ; uniform float uAvant, uTraits; uniform mat4 uVP;
 float zLin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uZ.x * uZ.y / (uZ.y + uZ.x - z * (uZ.y - uZ.x)); }
 float prof(vec2 u){ return zLin(texture2D(uProf, u).r); }
 vec3 encree(vec2 u){
   vec2 w = (texture2D(uBruit, u * 3.1).rg - 0.5) * 1.3; vec2 t = (0.72 * uPx) / uRes; u += w / uRes; vec4 c = texture2D(uImg, u);
   float e = max(abs(texture2D(uImg, u + vec2(t.x, 0.0)).a - texture2D(uImg, u - vec2(t.x, 0.0)).a), abs(texture2D(uImg, u + vec2(0.0, t.y)).a - texture2D(uImg, u - vec2(0.0, t.y)).a));
-  float k = smoothstep(0.018, 0.06, e) * (0.45 + 0.75 * texture2D(uBruit, u * 5.3 + 0.4).b); return mix(c.rgb, uEncre + c.rgb * 0.12, min(1.0, k));
+  float k = smoothstep(0.018, 0.06, e) * (0.45 + 0.75 * texture2D(uBruit, u * 5.3 + 0.4).b) * uTraits; return mix(c.rgb, uEncre + c.rgb * 0.12, min(1.0, k));
 }
 vec4 feuBD(float g, vec2 u){
   if (g < 0.10) return vec4(0.0); g = 1.42 * (1.0 - exp(-g * 0.80)); g += (texture2D(uBruit, u * vec2(6.0, 3.0) - vec2(0.0, uT * 0.5)).r - 0.5) * 0.10; float f = max(fwidth(g), 0.004) * 0.9;
@@ -67,7 +67,7 @@ void main(){
     float fr = 0.32 + 0.45 * pow(1.0 - max(dot(-V, N), 0.0), 3.0); vec3 dess = encree(u + N.xz * 0.02) * (gras ? vec3(0.20, 0.17, 0.20) : vec3(0.55, 0.92, 0.98)); vec3 w = mix(dess, refl, fr);
     if (!gras) { w = mix(w, vec3(0.16, 0.76, 0.84), 0.52); float cs = abs(o1 - o2); w = mix(w, vec3(0.70, 0.96, 1.0), smoothstep(0.035, 0.012, cs) * 0.42 * (1.0 - uGelF)); } else { float ph = nn * 0.55 + o1 * 0.10 + vP.x * 0.16 + vP.z * 0.05; vec3 ir = 0.5 + 0.5 * cos(6.28 * (ph + vec3(0.0, 0.33, 0.67))); w = vec3(0.075, 0.055, 0.105); w = mix(w, ir * vec3(0.72, 0.60, 0.90), 0.30 * smoothstep(0.10, 0.0, abs(fract(ph * 2.0) - 0.5) - 0.02)); float bd = abs(fract(vP.x * 0.55 + vP.z * 0.22 + o1 * 0.10) - 0.5); w = mix(w, vec3(0.62, 0.60, 0.80), smoothstep(0.030, 0.018, bd) * 0.55); w = mix(w, vec3(0.62, 0.60, 0.80), smoothstep(0.012, 0.006, abs(bd - 0.055)) * 0.45); }
     if (uGelF > 0.01) { float cr = texture2D(uBruit, vP.xz * 0.8).b; vec3 glc = mix(vec3(0.66, 0.88, 0.98), vec3(0.95, 1.0, 1.0), smoothstep(0.4, 0.62, cr)); glc = mix(glc, vec3(0.25, 0.50, 0.72), smoothstep(0.022, 0.0, abs(fract(cr * 5.0) - 0.5) * 0.4) * 0.8); w = mix(w, mix(glc, refl, 0.28), uGelF * 0.85); }
-    if (q2.b > 0.02) { float z = floor(uT * 16.0); float ar = abs(texture2D(uBruit, vP.xz * 0.55 + vec2(z * 0.37, z * 0.61)).b - 0.5); w = mix(w, vec3(0.20, 0.50, 1.0), 0.35 * q2.b); w = mix(w, vec3(0.92, 0.99, 1.0), smoothstep(0.035, 0.010, ar) * q2.b); }
+    if (q2.b > 0.02) { float z = floor(uT * 5.0); float ar = abs(texture2D(uBruit, vP.xz * 0.55 + vec2(z * 0.37, z * 0.61)).b - 0.5); w = mix(w, vec3(0.20, 0.50, 1.0), 0.35 * q2.b); w = mix(w, vec3(0.92, 0.99, 1.0), smoothstep(0.035, 0.010, ar) * q2.b); }
     float l1 = smoothstep(0.33 - f, 0.33 + f, e); w = mix(w, vec3(0.93, 1.0, 1.0), smoothstep(0.40 + f, 0.40, e) * step(0.5, n2 + 0.12) * (gras ? 0.35 : 0.9)); w = mix(uEncre, w, smoothstep(0.33, 0.345 + f, e)); c = mix(c, w, l1); a = max(a, l1); }
   if (col > 0.2) { float f = max(fwidth(col), 0.008), k = smoothstep(0.32 - f, 0.32 + f, col); vec3 w = mix(vec3(0.42, 0.74, 0.10), vec3(0.78, 0.97, 0.30), smoothstep(0.55, 0.7, col + (h - 0.5) * 0.3)); w = mix(uEncre, w, smoothstep(0.34, 0.36 + f, col)); c = mix(c, w, k); a = max(a, k); }
   if (a < 0.01) discard; gl_FragColor = vec4(c, a);
@@ -94,10 +94,10 @@ FC.scene = function (canvas, o) {
   const flaque = new T.Mesh(new T.PlaneGeometry(14, 9).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: unif({}), vertexShader: 'varying vec3 vP; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: F_FLAQUE, transparent: true, depthWrite: false })); flaque.position.set(0, 0.012, 0.5); flaque.renderOrder = -5; vo.add(flaque); s.flaque = flaque;
 
   let palier = 0; const vPup = new T.Vector3();
-  s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1, 1.25, 2][s.qualite]); const pmax = [0.8e6, 1.3e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
+  s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1, o.points ? 1.5 : 1.25, 2][s.qualite]); const pmax = [0.8e6, o.points || 1.3e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
   function tailler() {
     s._neuf = false; U.uLeger.value = (palier || 0) > 1 ? 1 : 0; const kp = [1, 0.88, 0.80, 0.70][palier || 0]; W = Math.round(L * dpr * kp); h2 = Math.round(H * dpr * kp); rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
-    M = new T.WebGLRenderTarget(W, h2, { samples: s.qualite > 0 && (palier || 0) < 2 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
+    M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : s.qualite > 0 && (palier || 0) < 2 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
     const f = () => new T.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(h2 / 2), { depthBuffer: false, type: flottant ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); champ = f(); champ2 = f(); UE.uCh.value = champ.texture; UE.uCh2.value = champ2.texture;
     U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.5, W / L * Math.min(1.25, Math.max(0.5, Math.min(L / 1280, H / 700)))); s.pixels = [W, h2];
   }
@@ -131,7 +131,7 @@ FC.scene = function (canvas, o) {
   const lueurs = new Map(); s.lueurDe = (id) => lueurs.get(id); s.lueur = function (id, l) { if (!l) lueurs.delete(id); else lueurs.set(id, l); }; const cc = new T.Color();
   /* quatre places. Une lueur garde la sienne tant qu'aucune autre n'est nettement plus forte (sinon deux flammes voisines se la disputent à chaque image), le relais se fait en fondu ; et aucune ne retombe plus vite que de moitié en un tiers de seconde : ce qu'elle éclaire ne peut pas clignoter */
   const places = [0, 1, 2, 3].map(() => ({ id: null, k: 0, f: 0, e: null })); let eveil = 3;
-  function eclairer(dt) { eveil--; const n = U.uLeger.value > 0.5 ? 3 : 4, l = [...lueurs].filter(([, e]) => e.force > 0.02).sort((a, b) => b[1].force - a[1].force), pris = new Set(); for (const p of places) if (p.id != null) { const e = lueurs.get(p.id); if (e && e.force > 0.02) { p.e = e; pris.add(p.id); } else p.id = null; }
+  function eclairer(dt) { eveil--; const n = U.uLeger.value > 0.5 ? 3 : 4, l = [...lueurs].filter(([, e]) => e.force > 0.02 && !FC.diag.lueurs).sort((a, b) => b[1].force - a[1].force), pris = new Set(); for (const p of places) if (p.id != null) { const e = lueurs.get(p.id); if (e && e.force > 0.02 && !FC.diag.lueurs) { p.e = e; pris.add(p.id); } else p.id = null; }
     for (const [id, e] of l) { if (pris.has(id)) continue; let q = null; for (let i = 0; i < n; i++) { const p = places[i]; if (p.id == null && p.f < 0.03) { q = p; break; } } if (q) { q.id = id; q.e = e; q.k = eveil > 0 ? 1 : 0; q.f = 0; pris.add(id); continue; } let m = null; for (let i = 0; i < n; i++) { const p = places[i]; if (p.id != null && !p.part && (!m || p.e.force < m.e.force)) m = p; } if (m && e.force > m.e.force * 1.35 + 0.05) m.part = true; break; }
     places.forEach((p, i) => { const vif = p.id != null && !p.part && i < n, c = vif ? p.e.force : 0; p.k = vif ? Math.min(1, p.k + dt * 16) : p.k; const v = c * p.k, bas = p.f * Math.exp(-(vif ? 2.1 : p.part ? 14 : 7) * dt); p.f = v > p.f ? v : Math.max(v, bas); if (p.f < 0.02 && !vif) { p.f = 0; p.id = null; p.part = false; p.k = 0; }
       const e = p.e; if (e && p.f > 0) { U.uLp.value[i].set(e.x, e.y, e.z, p.f); if (e.couleur.isColor) U.uLc.value[i].copy(e.couleur); else { cc.set(e.couleur).convertLinearToSRGB(); U.uLc.value[i].copy(cc); } } else U.uLp.value[i].set(0, -50, 0, 0); }); }
@@ -153,7 +153,7 @@ FC.scene = function (canvas, o) {
 
   let ombreNeuve = true;  s.mesures = { appels: 0, triangles: 0, cpu: 0 };
   s.dessiner = function (alpha, dt) {
-    const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); if (s._neuf || !M) { if (!W) s.taille(); tailler(); }
+    const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); UE.uTraits.value = FC.diag.traits ? 0 : 1; if (FC.diag.neuf) { FC.diag.neuf = 0; s._neuf = true; } if (!M || s._neuf && !s.aveugle /* changer la taille efface la toile : jamais sans dessiner derrière */) { if (!W) s.taille(); tailler(); }
     if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
     if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer(dt);
     { if (!s.pupitre || !s.pupitre.parent) s.pupitre = sc.getObjectByName('machine-pupitre'); const p = s.pupitre; UE.uAvant.value = p && p.visible ? -vPup.setFromMatrixPosition(p.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * 1.10 : 0; }
@@ -161,13 +161,13 @@ FC.scene = function (canvas, o) {
     /* ombre */
     const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); oc.layers.set(0); cam.layers.enable(2);
     /* la matrice de lecture ne change QU'AVEC la carte : une page qui recadre l'ombre (La Maison Patatras) lisait sinon, une image sur deux en allégé, la carte d'hier avec un autre cadrage, et un tiers de l'image clignotait à 30 Hz */
-    if (palier < 2 || s.ombreChaque || (s.tour & 1) || ombreNeuve) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; }
+    if ((palier < 2 || s.ombreChaque || (s.tour & 1) || ombreNeuve) && !(FC.diag.fige && s.tour > 90)) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; }
     /* image opaque */
     rendu.setRenderTarget(M); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(sc, cam);
     /* champs */
     rendu.setClearColor(0, 0); rendu.setRenderTarget(champ); rendu.clear(); if (s.effets) s.effets.rendreChamp(rendu, cam, champ, champ2);
     /* écran */
-    const li = s.lissage ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
+    const li = s.lissage && !FC.diag.lisse ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
     /* lissage des bords, puis l'écran */
     if (li) { rendu.setRenderTarget(null); lissage.rendre(); }
     mesurerFin(mes); const i = rendu.info.render; s.mesures.gpu = gpuMs; s.mesures.palier = palier; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;

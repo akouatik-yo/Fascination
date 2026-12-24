@@ -9,3 +9,8 @@
 ## Missions
 - Données et jugement : `bf-bureau.js`. Une mission des chapitres 2 à 4 devient jouable dès que `BF.structures.<structure>` existe.
 - Après tout réglage du moteur : rejouer la solution `demo` (doit gagner) et l'essai évident (doit rater).
+
+## Scintillement et lissage (24/12)
+- Film en retard sur le calcul : on s'arrête jusqu'à 0,8 s d'avance, et le mot d'attente ne vient qu'après une demi-seconde (il pouvait s'allumer et s'éteindre à chaque image).
+- La dentelle des vitres et des bords arrachés s'efface quand elle devient plus fine que quatre points ; une seule lueur qui retombe pour les explosions rapprochées ; la mire de fin s'allume en fondu, neige à 6 images/s.
+- Lissage des bords : `FC.lissage` (Fracas). Essais sur l'appareil : adresse terminée par `?diag`.

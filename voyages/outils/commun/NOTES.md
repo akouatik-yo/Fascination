@@ -22,3 +22,9 @@ Relève toutes les `--pas` secondes (après une chauffe de 8 s) : tas JavaScript
 
 ## verif-doigt.cjs
 `node voyages/outils/commun/verif-doigt.cjs <chemin absolu d'un module autonome>` : éveille l'interface par un vrai toucher, puis vérifie que chaque bouton visible est bien sous le doigt à son centre, onglet par onglet, à deux tailles. Écrit après l'Aquarium (une poignée effacée couvrait les onglets, invisible aux tests qui cliquent par `.click()`). « COUVERTS » est normal pour une liste qui défile ou l'arrière d'une feuille ouverte.
+
+## verif-scintille.cjs
+`node voyages/outils/commun/verif-scintille.cjs [--sortie dossier] [--temps 1,4] [--paliers 0,2] patatras:cuisine badaboum:immeuble@pied fracas:canard jeu-patatras:cuisine lutherie:orage` : rejoue une scène à pas fixe de 1/60 s et cherche les points de l'image qui font A-B-A-B sur 24 images. Écrit le 24/12 après le scintillement de La Maison Patatras (en allégé, la matrice de l'ombre changeait une image sur deux sans sa carte : 29 % de l'image, invisible aux contrôles faits au palier 0). **Toujours l'exécuter aux paliers bas** : c'est là que tourne la tablette. « général » compte les va-et-vient de la lumière d'ensemble : 0 attendu. En marche, un détail fin qui défile donne quelques points isolés ; ce sont les plages qui comptent.
+
+## verif-clignote.cjs
+`node voyages/outils/commun/verif-clignote.cjs --frein 5 --duree 40 module/index.html "Juste regarder"` : même question pour les éléments de la page (affichés puis cachés plus de 3 fois en une seconde), processeur bridé.

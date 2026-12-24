@@ -4,3 +4,7 @@
 - `node essais-atelier.mjs` : leçons, idées prêtes à poser et « Continue », sans écran.
 - `images/jeu-p-*.webp` : vignettes du bac ; les unes découpées dans les planches peintes, les autres photographiées sur les modèles 3D du jeu (pièce seule, fond uni détouré). Une pièce sans image prend un dessin à l'encre (`DESSINS` dans `mp-atelier.js`), sinon la roue « trouvaille ».
 - Les sources des images peintes (titre, maison, planches) sont hors du dépôt ; les webp de `images/` font foi.
+
+## Ombres et lissage (24/12)
+- Au palier « léger » et plus bas, Fracas ne refait l'ombre qu'une image sur deux ; `U.uOmbM` (la matrice de lecture) ne doit changer QU'AVEC la carte. Elle changeait à chaque image alors que `mp-rendu.js` recadre l'ombre : une image sur deux, la carte était lue avec un autre cadrage, et un tiers de l'image clignotait à 30 Hz. Corrigé dans `fc-rendu.js` ; ici `s.ombreChaque` la refait à chaque image (les pièces fixes y sont gardées).
+- Le juge commun de qualité (`qualite.js`) est chargé : clé `voyages-patatras`. Lissage des bords : `FC.lissage`. Essais sur l'appareil : adresse terminée par `?diag`.

@@ -254,5 +254,5 @@ Les trois : 200/200, tremblement x6 40/40, 3 réparations 20/20 chacune, sabotag
 
 ### P3, 6 h 07 — salles suivantes prêtes, fin de la machine 13
 - `s.chauffer(m)` : l'état de la scène est relu à chaque tour (l'ancienne salle ne revient plus) ; il décode aussi le décor de la salle (`MP.decodeDecor`, les trois derniers gardés) et ses attitudes d'oie (`MP.preparerBetes(id)`). À attendre avant le premier `s.monde` d'une machine aussi : sinon l'oie arrive un instant après le décor.
-- `FINS` (mp-rendu.js) : fin en plan large qui tient même si un autre fichier réécrit `MP.mises`. Pour l'entrée, le jardin peint (`decor-jardin`) est posé derrière la porte.
+- `FINS` (mp-rendu.js) : fin (`large`, ou `{l, dx, dy, seul}`) qui tient même si un autre fichier réécrit `MP.mises`. Pour l'entrée, le jardin peint (`decor-jardin`) est posé derrière la porte.
 - Machines sans fin : un tour de près, deux tours d'ensemble, puis de près à nouveau.

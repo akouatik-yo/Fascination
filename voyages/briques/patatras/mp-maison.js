@@ -88,10 +88,10 @@ J.ecrans.maison = function (racine, arg) {
   /* ── la machine 13 : par la porte d'entrée, quand on en a vu six ; la cave s'allume alors ── */
   const vues = Object.keys(U.lire('vues', {})).filter((id) => MP.machines.some((q) => q.id === id)).length, grande = (MP.grandes || [])[0];
   if (grande) {
-    const ouverteP = vues >= 6, porte = el('button', 'mp-zone mp-porte' + (ouverteP ? ' mp-porte-ouverte' : ''), zones); porte.type = 'button'; pose(porte, [86, 540, 72, 140]); porte.setAttribute('aria-label', 'La porte d’entrée');
-    el('span', 'mp-sonnette', porte, ouverteP ? 'SONNE !' : vues + ' / 6');
+    const ouverteP = vues >= 3, porte = el('button', 'mp-zone mp-porte' + (ouverteP ? ' mp-porte-ouverte' : ''), zones); porte.type = 'button'; pose(porte, [86, 540, 72, 140]); porte.setAttribute('aria-label', 'La porte d’entrée');
+    el('span', 'mp-sonnette', porte, ouverteP ? 'SONNE !' : vues + ' / 3');
     if (ouverteP) { zones.querySelectorAll('.mp-eteinte').forEach((z) => z.classList.remove('mp-eteinte')); }
-    porte.addEventListener('click', (ev) => { ev.stopPropagation(); U.son('prise'); if (!ouverteP) { annoncer('La porte d’entrée', 'Elle s’ouvrira quand tu auras vu six machines (' + vues + ' sur 6).', 3.2); return; } ouvrirGrande(); });
+    porte.addEventListener('click', (ev) => { ev.stopPropagation(); U.son('prise'); if (!ouverteP) { annoncer('La porte d’entrée', 'Elle s’ouvrira quand tu auras vu trois machines (' + vues + ' sur 3).', 3.2); return; } ouvrirGrande(); });
   }
   const affiche = el('div', 'mp-affiche', racine); affiche.hidden = true; let tAffiche = 0;
   function annoncer(titre, texte, d) { affiche.innerHTML = ''; el('b', null, affiche, titre); if (texte) el('span', null, affiche, texte); affiche.hidden = false; affiche.style.animation = 'none'; void affiche.offsetWidth; affiche.style.animation = ''; tAffiche = d || 3; }

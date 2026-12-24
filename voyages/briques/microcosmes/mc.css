@@ -184,3 +184,15 @@ dialog#fiche .atl h4{ margin:14px 0 2px; font:600 12.5px var(--ui); letter-spaci
   .mc-voyage .voy-barre{left:var(--col);right:max(10px,env(safe-area-inset-right))}
   .mc-voyage .voy-titre{left:var(--col);right:0;bottom:calc(50% - 30px)}
 }
+/* grands écrans (ordinateur) : le cabinet centré et agrandi */
+@media (min-width:1500px) and (min-height:850px){
+  #salle{display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:20px;padding:40px}
+  #salle>*{flex:none;width:min(1760px,100%);margin:0}
+  #salle h1{font-size:52px;text-align:center}#salle .sous{font-size:20px;text-align:center}
+  #salle .portes .porte{min-height:76px;font-size:23px}#salle .porte small{font-size:16px}
+  #salle .etagere{grid-template-columns:repeat(6,minmax(0,1fr));gap:20px}
+  #salle .carte{height:460px}
+  #salle .carte .vitrine img{max-height:250px;width:100%}#salle .carte .vitrine svg{width:150px;height:150px}
+  #salle .carte .nom{font-size:23px}#salle .carte .epoque{font-size:16px}
+  #salle .atlas-salle{min-height:60px;font-size:19px}
+}

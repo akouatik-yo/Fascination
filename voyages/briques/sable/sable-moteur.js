@@ -592,7 +592,9 @@
     let dpr = 1, cssW = 1, cssH = 1;
     function taille() {
       cssW = Math.max(1, hote.clientWidth || innerWidth); cssH = Math.max(1, hote.clientHeight || innerHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 1.6) * qualite;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+      if (!window.VoyagesAndroid && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) dpr = Math.min(dpr, Math.sqrt(2073600 / (cssW * cssH))); // ordinateur : 1920×1080 de rendu au plus
+      dpr *= qualite;
       const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     }

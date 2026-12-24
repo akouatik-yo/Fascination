@@ -366,5 +366,5 @@
   }
   /** étapes de préparation (facultatives) : à appeler une par image avant creer, pour ne jamais figer */
   const preparer = [() => A.ciel('foret'), (rendu) => rendu && A.environnement(rendu, 'foret'), () => A.formes.sculpte('arbre'), () => A.formes.sculpte('mousse'), () => { for (const n of ['nacre', 'paume', 'phalange', 'bout']) A.formes.sculpte(n); }];
-  LU.instruments.push({ maquette, preparer, id: 'arche', nom: 'L’Arche invisible', geste: 'Balaie les cordes. Dans le vide, pose deux doigts : une corde se tend entre eux.', capteurs: ['mouvement', 'micro'], creer });
+  LU.instruments.push({ maquette, preparer, id: 'arche', nom: 'L’Arche invisible', geste: typeof window !== 'undefined' && !window.VoyagesAndroid && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Balaie les cordes. Dans le vide, clique, puis clique ailleurs : une corde se tend entre les deux.' : 'Balaie les cordes. Dans le vide, pose deux doigts : une corde se tend entre eux.', capteurs: ['mouvement', 'micro'], creer });
 })();

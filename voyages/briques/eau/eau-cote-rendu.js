@@ -567,8 +567,10 @@
     }
 
     resize() {
-      const dprCap = (this.quality === 'eco' ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.75)) * (this.echelle || 1);
       const rect = this._rect = this.canvas.getBoundingClientRect();   // une seule lecture par image : elle force la mise en page
+      let dprCap = (this.quality === 'eco' ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.75));
+      if (!window.VoyagesAndroid && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) dprCap = Math.min(dprCap, Math.sqrt(2073600 / Math.max(1, rect.width * rect.height))); // ordinateur : 1920×1080 de rendu au plus
+      dprCap *= (this.echelle || 1);
       const w = Math.max(2, Math.floor(rect.width * dprCap));
       const h = Math.max(2, Math.floor(rect.height * dprCap));
       if (this.canvas.width !== w || this.canvas.height !== h) {

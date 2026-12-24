@@ -1316,7 +1316,9 @@ function cadrerCamera(){
 }
 function resize(){
   cadrerCamera();
-  const dpr=Math.min(devicePixelRatio||1, isCoarse?1.8:2) * perfScale;
+  let base=Math.min(devicePixelRatio||1, isCoarse?1.8:2);
+  if(!isCoarse && !window.VoyagesAndroid) base=Math.min(base, Math.sqrt(2073600/(innerWidth*innerHeight))); // ordinateur : 1920×1080 de rendu au plus
+  const dpr=base * perfScale;
   const w=Math.floor(innerWidth*dpr), h=Math.floor(innerHeight*dpr);
   if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
 }

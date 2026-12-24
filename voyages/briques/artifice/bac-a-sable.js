@@ -429,7 +429,12 @@
       const a = axe(o), t = opt.projeter(o.x + a[0] * o.h, o.y + a[1] * o.h, o.z + a[2] * o.h);
       return { o, x: t.x, y: t.y - 34 };
     }
-    hote.addEventListener('wheel', (e) => { if (!B.actif || !opt.surPince) return; e.preventDefault(); opt.surPince(Math.exp(-e.deltaY * 0.0012), local(e).x); }, { passive: false }); // souris
+    hote.addEventListener('wheel', (e) => { // souris : la molette approche ; avec Maj, elle tourne ce qui est choisi (comme deux doigts)
+      if (!B.actif) return; e.preventDefault();
+      const d = e.deltaY || e.deltaX; // avec Maj, le navigateur peut donner le mouvement à l'horizontale
+      if (e.shiftKey && B.sel.size) { if (d) B.pivoter(d > 0 ? -7.5 : 7.5); }
+      else if (opt.surPince) opt.surPince(Math.exp(-d * 0.0012), local(e).x);
+    }, { passive: false });
     hote.addEventListener('pointerdown', (e) => {
       if (!B.actif) return;
       const p = local(e); doigts.set(e.pointerId, p);

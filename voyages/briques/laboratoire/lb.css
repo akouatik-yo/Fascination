@@ -96,3 +96,12 @@ dialog#atlas .atl h4{ margin:12px 0 2px; color:var(--accent); }
   #tiroir .grille{padding:2px 6px 8px}
   #guide,#guide.replie{left:6px;right:auto;top:50px;width:38%;max-height:calc(100% - 58px)}
 }
+/* grands écrans (ordinateur) : l'accueil centré et agrandi */
+@media (min-width:1500px) and (min-height:850px){
+  #accueil{justify-content:safe center;align-items:center;gap:26px;padding:40px}
+  #accueil>*{flex:none;width:min(1680px,100%);margin:0;text-align:center}
+  #accueil h1{font-size:54px}#accueil p.sous,#accueil p.sous[style]{font-size:20px !important}
+  #accueil .cartes{gap:28px}
+  #accueil .carte{height:520px}
+  #accueil .carte .txt{padding:28px;font-size:20px}#accueil .carte b{font-size:32px}
+}

@@ -6,7 +6,7 @@
 
   /* les dix, dans l'ordre de l'atelier (fond puis établi). Une déclaration lu-i-*.js du même id prend la place. */
   const DIX = [
-    { id: 'arche', nom: 'L’Arche invisible', geste: 'Deux doigts tendent une corde. Pince, penche, souffle.', modele: 'corde' },
+    { id: 'arche', nom: 'L’Arche invisible', geste: !window.VoyagesAndroid && matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Clique dans le vide, puis ailleurs : une corde se tend. Pince-la en glissant.' : 'Deux doigts tendent une corde. Pince, penche, souffle.', modele: 'corde' },
     { id: 'galets', nom: 'La Chorale de cailloux', geste: 'Fredonne. Ils vont reprendre. À leur façon.', modele: 'formants' },
     { id: 'ombres', nom: 'Le Chœur des ombres', geste: 'Passe ta main devant la lumière : une voix s’ouvre.', modele: 'formants' },
     { id: 'verres', nom: 'Les Verres mouillés', geste: 'Frotte le bord. Penche : l’eau voyage et la note avec.', modele: 'verre' },

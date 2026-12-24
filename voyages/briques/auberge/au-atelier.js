@@ -302,7 +302,7 @@
       }
       function titres() {
         if (mode === 'creer') return ['Fabrique : ' + F().nom.toLowerCase(), 'Glisse sur la planche, ou ouvre les réglages.'];
-        if (mode === 'passer') return ['Passe la tablette', 'La personne qui juge touche la planche quand elle est prête.'];
+        if (mode === 'passer') return [!window.VoyagesAndroid && matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Laisse la place' : 'Passe la tablette', 'La personne qui juge touche la planche quand elle est prête.'];
         if (mode === 'juger') return [F().question, 'Regarde bien, puis réponds. Aucune hâte.'];
         const juste = vote === F().verite(p);
         return [preuve ? F().dit(p) : 'Choisis ta preuve', preuve ? (juste ? 'Ton œil disait vrai.' : 'Ton œil disait autre chose : c’est tout l’intérêt.') : 'Ta réponse : « ' + F().votes[vote] + ' ».'];

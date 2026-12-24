@@ -291,7 +291,8 @@
     /* ───────── ressources GPU ───────── */
     function initGL(qk) {
       const Q = QUAL[qk];
-      const cs = Math.min(dpr(), Q.comp);
+      let cs = Math.min(dpr(), Q.comp);
+      if (!window.VoyagesAndroid && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) cs = Math.min(cs, Math.sqrt(2073600 / (W * H))); // ordinateur : 1920×1080 de rendu au plus
       const cw = Math.max(2, Math.round(W * cs)), ch = Math.max(2, Math.round(H * cs));
       canvas.width = cw; canvas.height = ch;
       const K = kit(canvas, G.VS), gl = K.gl;

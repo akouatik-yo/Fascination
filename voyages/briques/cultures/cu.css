@@ -115,3 +115,14 @@ dialog#fiche .atl .petit{ font-size:12.5px; color:var(--etiq); }
   #station .cub .leg{min-height:18px;font-size:12px}
   #station .cuc.vue .pan,#station .cub.vue .pan{align-self:stretch;min-height:0}
 }
+/* grands écrans (ordinateur) : l'accueil centré et agrandi */
+@media (min-width:1500px) and (min-height:850px){
+  #accueil{display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:22px;padding:40px}
+  #accueil>*{flex:none}
+  #accueil h1{font-size:54px;margin:0}#accueil .sous{font-size:21px;margin:0}
+  #accueil .etagere{width:min(1400px,100%);grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+  #accueil .carte{height:520px}
+  #accueil .carte .vitrine img{max-height:none}
+  #accueil .carte .nom{font-size:28px;padding:16px 20px 4px}#accueil .carte .epoque{font-size:18px;padding:0 20px 20px}
+  #accueil .atlas-accueil{width:min(1400px,100%);min-height:60px;font-size:19px}
+}

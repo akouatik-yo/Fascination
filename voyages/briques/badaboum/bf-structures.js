@@ -120,6 +120,7 @@ BF.structures.cheminee = {
 /* les bâtiments des missions : des réglages de l'immeuble et de la cheminée */
 const deriver = (base, nom, p) => ({ nom, batir: (o) => BF.structures[base].batir(Object.assign({ nom }, p, o || {})) });
 BF.structures.mimosas = deriver('immeuble', 'Les Mimosas', { etages: 4, tx: 3, tz: 2, noyau: null, enseigne: false, raideur: 1.34, nappe: 1.1, porte: .29 });
+{ const b = BF.structures.mimosas.batir; BF.structures.mimosas.batir = (o) => { const S = b(o), T = S.trame, F = []; for (let e = 0; e < T.etages; e++) F.push([...Array(T.tx + 1).keys()].map((i) => (S.accroches.find((a) => a.id === 'ABCDEFGHIJ'[i] + e) || { elements: [] }).elements)); S.regles = [{ type: 'deuxfiles', files: F, delai: .9 }]; return S; }; }
 BF.structures.pluvier = deriver('immeuble', 'La Tour Pluvier', { etages: 8, tx: 2, tz: 2, noyau: null, enseigne: false });
 BF.structures.hotel = deriver('immeuble', 'Le Grand Hôtel Moderne', { etages: 8, tx: 4, tz: 2, noyau: 2 });
 BF.structures.noix = deriver('cheminee', 'La cheminée du Casse-Noix', { hauteur: 40 });

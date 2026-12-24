@@ -2,7 +2,7 @@
    Les cinq lois de MISSIONS.md, les missions 3 et 5 (premier essai évident et solutions), stabilité, déterminisme, hasard, durée. */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-for (const f of ['bf-moteur', 'bf-charges', 'bf-structures', 'bf-travail']) require(`./${f}.js`);
+for (const f of ['bf-moteur', 'bf-charges', 'bf-structures', 'bf-travail', 'bf-regles']) require(`./${f}.js`);
 const BF = globalThis.BF, motif = (process.argv[2] || '').startsWith('--') ? '' : process.argv[2] || '', long = process.argv.includes('--long');
 export const plan = (s) => s.split(';').flatMap((p) => { const m = p.trim().match(/^(.*?)\s+([A-Z][a-zé]+)(?:\s*\((gauche|droite)\))?\s+([\d.,]+|choc)$/); return m[1].split(/\s+/).map((accroche) => ({ accroche, type: m[2].toLowerCase(), sens: m[3], t: m[4] === 'choc' ? 'choc' : Math.round(parseFloat(m[4].replace(',', '.')) * 1000) })); });
 const V = {

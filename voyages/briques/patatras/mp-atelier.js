@@ -707,7 +707,7 @@ J.ecrans.atelier = function (racine, arg) {
     const sab = mode === 'saboter';
     el('h2', null, c, sab ? (ok ? 'RATÉ !' : 'CATASTROPHE !') : ok ? 'ÇA MARCHE !' : e.panne ? 'PANNE !' : 'ET PUIS… RIEN.');
     const panne = e.panne ? '« ' + e.panne + ' » n’est pas arrivé.' : null;
-    if (salle != null && ok) { el('p', null, c, 'La salle remarche. La réserve est pour toute la maison.'); const r0 = el('div', 'mp-rangee', c); bouton(r0, { icone: 'lecture', texte: 'Reprendre la maison', classe: 'mp-plaque mp-grande mp-vert', clic: () => rejouer() }); U.son('gagne'); return; }
+    if (salle != null && ok) { c.classList.add('mp-carte-basse'); el('p', null, c, 'La salle remarche. La réserve est pour toute la maison.'); const r0 = el('div', 'mp-rangee', c); bouton(r0, { icone: 'lecture', texte: 'Reprendre la maison', classe: 'mp-plaque mp-grande mp-vert', clic: () => rejouer() }); U.son('gagne'); return; }
     el('p', null, c, sab ? (ok ? 'Elle marche encore. Vexant.' : 'Beau travail. L’oie prend des notes.') : ok ? (lecon ? lecon.question : mode === 'reparer' ? (doc.base.bravo || 'Réparée.') : 'Un geste de deux secondes, remplacé par une œuvre.') : panne || (lecon ? lecon.indices[1] : 'Regarde la croix : il manque de la route après.'));
     const r = el('div', 'mp-rangee', c);
     bouton(r, { icone: 'marteau', texte: ok && !sab ? 'Revenir' : 'Corriger', classe: 'mp-plaque' + (ok ? '' : ' mp-vert'), clic: () => finEssai() });

@@ -236,7 +236,7 @@ J.ecrans.spectacle = function (racine, arg) {
       if (g && vueSalle && s.m !== g.m) { s.m = vueSalle[0]; s.niveau = vueSalle[1]; s.plat = vueSalle[2]; s.nBille = vueSalle[3]; }
       if (m.lance && !pause) { duree += dt; if (def.sansFin && duree > 40) noter(); if (tournee && !fini && (def.sansFin ? duree > 45 : duree > 100 || (m.panne && duree > 6))) suivante(); }
       { /* la carte de panne tient le bas, celle de fin le haut : la caméra cadre ce qui reste */
-        const c = couche.firstChild, h = c && !tournee ? c.offsetHeight : 0, vb = h && panneVue != null ? h + 8 : 0, vh = h && fini ? h * 0.7 : 0, u = Math.min(1, dt * 5);
+        const c = couche.firstChild, h = c && !tournee ? c.offsetHeight : 0, vb = h && panneVue != null ? h + 8 : 0, vh = h && fini ? h + 8 : 0, u = Math.min(1, dt * 5);
         if (Math.abs(vb - margeB) > 0.5 || Math.abs(vh - margeH) > 0.5) { margeB += (vb - margeB) * u; margeH += (vh - margeH) * u; s.marge({ haut: margeH, bas: margeB }); }
       }
       if (!libre) s.suivre(m, pause ? 0.0001 : dt); else { s.ralenti = 1; s.camera({ x: libre.x, y: libre.y, z: libre.z, l: libre.l, h: libre.l * innerHeight / innerWidth, tangage: libre.t, coupe: true }); }

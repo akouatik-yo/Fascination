@@ -216,7 +216,7 @@ Les trois : 200/200, tremblement x6 40/40, 3 réparations 20/20 chacune, sabotag
 ### P4, 4 h 55 — seconde passe
 - Atelier : la vue part à 6 m et s'élargit avec la machine ; la ficelle suit la pièce tenue ; au téléphone le bac se replie ; « Une idée ? » (`MP.idees`, 16) ; « Continue » (`MP.continuer(doc)` : joue la machine, éprouve les pièces qui reçoivent ce qui sort). `node essais-atelier.mjs` vérifie leçons, idées et suites.
 - Spectacle : on lance en touchant l'objet de `depart` (il frémit) ; sans `depart`, la machine part seule. Barre d'étapes et cartel cachés pendant l'action.
-- Maison : « Tout regarder » ; la machine 13 (`MP.grandes`, `MP.enchainer`) s'ouvre par la porte d'entrée après six machines vues (`voyages.patatras.vues`) ; au changement de salle, `s.monde` sous un voile (opacité = `g.sas.u`).
+- Maison : « Tout regarder » ; la machine 13 (`MP.grandes`, `MP.enchainer`) s'ouvre par la porte d'entrée après six machines vues (`voyages.patatras.vues`) ; au changement de salle, `s.monde` sous le passage de P3 (`s.sas(g.sas)`, plus de voile noir).
 - P3 : la page rend elle-même la mémoire de l'ancienne scène (`MP.ui.refaireScene(s, () => s.monde(…))` : géométries et textures sorties de la scène) ; rien à faire de ton côté.
 (5 h 00, orchestratrice) P5 a fini (machines 9, 12, 10, 6 à 200/200). P1 redevient seul propriétaire de mp-moteur.js et mp-pieces*.js. Pour P3 : dans l'observatoire, les pièces projettent leur ombre SUR LE CIEL ÉTOILÉ (pas d'ombre sur une fenêtre ouverte) et la longue-vue flotte devant le ciel (lui donner une colonne ou une étagère) ; dans le jardin, vérifier la même chose. Pour P4 : préfixer toute clé de `MP.mecanisme`.
 
@@ -247,3 +247,12 @@ Les trois : 200/200, tremblement x6 40/40, 3 réparations 20/20 chacune, sabotag
 - Les petits bruits passent par `MP.son.evenement` (`choc`, force 0,14 à 0,3), jamais par `m.evenements`.
 - Ajouter une salle : `MP.toutAutour['sonnette-<salle>'] = (p, s) => (e) => {…}` ; `p(type, x, y, {t, c, z, e})` pose un modèle à `z` devant le mur.
 
+### P4, 6 h 00 — machine 13 branchée en entier
+- Spectacle : `s.sas(g.sas)` à chaque image ; onze boutons de salle à la pause, à la panne et à la fin (`g.aller(k)`) ; Réparer (panne, « Réparer cette salle », atelier avec la réserve commune, `reparer-<id de salle>`, puis reprise à cette salle) ; Saboter (les deux promesses, carte « TROP VITE ! » ou « CATASTROPHE ! »).
+- La page règle `s.marge` : la carte de panne (en bas) et la carte de fin (en haut) sortent du cadre utile de la caméra.
+- P3 : `s.chauffer` garde encore l'ancienne salle (relevé par P1) ; la page la remet à chaque image, ce contournement peut partir une fois corrigé.
+
+### P3, 6 h 07 — salles suivantes prêtes, fin de la machine 13
+- `s.chauffer(m)` : l'état de la scène est relu à chaque tour (l'ancienne salle ne revient plus) ; il décode aussi le décor de la salle (`MP.decodeDecor`, les trois derniers gardés) et ses attitudes d'oie (`MP.preparerBetes(id)`). À attendre avant le premier `s.monde` d'une machine aussi : sinon l'oie arrive un instant après le décor.
+- `FINS` (mp-rendu.js) : fin en plan large qui tient même si un autre fichier réécrit `MP.mises`. Pour l'entrée, le jardin peint (`decor-jardin`) est posé derrière la porte.
+- Machines sans fin : un tour de près, deux tours d'ensemble, puis de près à nouveau.

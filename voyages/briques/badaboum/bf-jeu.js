@@ -229,7 +229,8 @@ E.spectacle = function (racine, a, jet) {
   glisse.addEventListener('pointerup', () => { if (prise && !prise.barre) { if (!prise.bouge) joue = !joue && t < s.duree; else joue = false; } prise = null; maj(); });
   function director() {
     if (cam !== 'auto') return cam; const t1 = s.eclairs && s.eclairs.length ? s.eclairs[0].t : 0, tv = s.tVoisin;
-    if (t < t1 + .9) return 'large'; if (t < t1 + 3.3 && S.boite.y1 > 14) return 'pied'; if (tv < 1e8 && t > tv - .6 && t < tv + 2.2 && s.ville.voisins.length) return 'voisin'; const f = film.bilan ? film.bilan.duree : 1e9; if (t > f - 1.2 && t < f + 1.6 && f > 6) return 'ciel'; return 'large';
+    if (t < t1 + .9) return 'large'; if (t < t1 + 3.3 && S.boite.y1 > 14) return 'pied'; /* chez la voisine : un coup d'œil, pas pendant les dominos, et jamais pour un grand ouvrage (elle est loin) */
+    const va = Math.max(tv, (film.bilan ? film.bilan.duree : 12) * .4); if (tv < 1e8 && S.boite.x1 - S.boite.x0 < 45 && !(S.trame && S.trame.silos) && t > va - .4 && t < va + 1.7 && s.ville.voisins.length) return 'voisin'; const f = film.bilan ? film.bilan.duree : 1e9; if (t > f - 1.2 && t < f + 1.6 && f > 6) return 'ciel'; return 'large';
   }
   function montrerDevis() { if (!film.bilan) return; joue = t < s.duree; maj(); racine.classList.add('bf-au-devis'); if (!racine.querySelector('.bf-devis')) { devisMontre = true; J.devis(racine, a, () => { devisMontre = true; rembobiner(); joue = true; maj(); }); } }
   (async () => {

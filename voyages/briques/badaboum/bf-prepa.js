@@ -150,9 +150,9 @@ BF.ecrans.prepa = function (racine, a, jet) {
     if (arme) { const acc = viser(e.clientX, e.clientY, arme); if (acc && reste(arme) > 0) poser(arme, acc); else { arme = null; dessinerPalette(); } }
   }
   /* zoom : la coupe est cadrée par s.marge dans la place libre ; on agrandit cette place autour des doigts */
-  const vue = { z: 1, x: 0, y: 0 }, doigts = new Map(); let libre0 = null, geste = null, dernier = null;
+  const zMax = borne((S.boite.x1 - S.boite.x0) / 30, 4, 8), vue = { z: 1, x: 0, y: 0 }, doigts = new Map(); let libre0 = null, geste = null, dernier = null;
   function appliquer() {
-    const R2 = libre0; if (!R2) return; vue.z = borne(vue.z, 1, 4);
+    const R2 = libre0; if (!R2) return; vue.z = borne(vue.z, 1, zMax);
     vue.x = borne(vue.x, R2.x1 * (1 - vue.z), R2.x0 * (1 - vue.z)); vue.y = borne(vue.y, R2.y1 * (1 - vue.z), R2.y0 * (1 - vue.z));
     const m2 = { gauche: R2.x0 * vue.z + vue.x, haut: R2.y0 * vue.z + vue.y, droite: innerWidth - (R2.x1 * vue.z + vue.x), bas: innerHeight - (R2.y1 * vue.z + vue.y) };
     s.libre = null; s.marge(m2); s.plan('coupe'); J.marge = m2;
@@ -169,7 +169,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     if (!pret) return; const q = doigts.get(e.pointerId);
     if (!q) { if (arme && e.pointerType === 'mouse') montrerPortee(viser(e.clientX, e.clientY, arme), arme); return; }
     q.x = e.clientX; q.y = e.clientY; const d = [...doigts.values()]; if (!geste) return;
-    if (geste.pince && d.length >= 2) { const l = Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y), mx = (d[0].x + d[1].x) / 2, my = (d[0].y + d[1].y) / 2, z = borne(geste.z * l / geste.d, 1, 4); vue.z = z; vue.x = mx - (geste.mx - geste.vx) * z / geste.z; vue.y = my - (geste.my - geste.vy) * z / geste.z; appliquer(); }
+    if (geste.pince && d.length >= 2) { const l = Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y), mx = (d[0].x + d[1].x) / 2, my = (d[0].y + d[1].y) / 2, z = borne(geste.z * l / geste.d, 1, zMax); vue.z = z; vue.x = mx - (geste.mx - geste.vx) * z / geste.z; vue.y = my - (geste.my - geste.vy) * z / geste.z; appliquer(); }
     else if (!geste.pince) { if (!geste.bouge && Math.hypot(e.clientX - geste.x, e.clientY - geste.y) < 12) return; geste.bouge = true; if (vue.z > 1.01) { vue.x = geste.vx + e.clientX - geste.x; vue.y = geste.vy + e.clientY - geste.y; appliquer(); } }
   });
   const leve = (e) => {

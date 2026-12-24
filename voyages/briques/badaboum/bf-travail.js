@@ -109,9 +109,12 @@ BF.tournage = function (o) {
     for (const p of partis) if (t - p.t < .3) q += 2 ** p.bruit; for (const p of cris) if (t - p.t < .3) q += 2 ** p.b;
     let r = q > 1 ? Math.log2(q) : 0; for (const z of silences) if (t >= z.t0 && t < z.t1) r = Math.max(0, r - z.db); if (r > bruitMax) bruitMax = r; return r;
   }
-  noter(); film.bruits.push(0); let pas = 0;
+  noter(); film.bruits.push(0); let pas = 0, fixe = 0;
   const secoue = (A) => { if (RC && A.a.groupe && RC.frappe[A.a.groupe] != null) return true; const L = file(A.a); if (!A.a.elements.length) { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.hypot(w.P[i * 3] - A.a.x, w.P[i * 3 + 1] - A.a.y) < 1.2) return true; return false; } if (L.length < A.a.elements.length) return true; for (const i of L) { const s = i * 12; if (w.gen[i] || w.Jc[i] > 6e5 || w.S[s] ** 2 + w.S[s + 1] ** 2 + w.S[s + 2] ** 2 > .36) return true; } return false; };
   let agite = false;
+  /* un poteau encore debout au milieu d'un tas ne le reste pas : quand un bâtiment est descendu sous les deux cinquièmes, ses derniers poteaux cèdent un à un */
+  const Y0 = new Map(); for (let i = k0; i < w.n; i++) if (w.infos[i].genre === 'poteau' || w.infos[i].genre === 'dalle') { const g = w.gi[i], q = Y0.get(g) || { m: 0, y: 0, p: 0 }; q.m += w.masse[i]; q.y += w.masse[i] * w.P[i * 3 + 1]; if (w.infos[i].genre === 'poteau') q.p++; Y0.set(g, q); } for (const [g, q] of Y0) if (!q.p || w.GR[g].id === 'rue3') Y0.delete(g); else q.y /= q.m;
+  function tasser() { for (const [g, q] of Y0) { let m = 0, y = 0, b = -1, h = 1.6, f = -1, hf = 2.6; for (let i = k0; i < w.n; i++) { if (!w.viv[i] || w.gi[i] !== g) continue; if (w.infos[i].genre === 'facade' && w.IM[i] + w.fige[i] && w.P[i * 3 + 1] > hf && Math.abs(w.R[i * 9 + 4]) > .55 && w.H[i * 3 + 1] > .9) { hf = w.P[i * 3 + 1]; f = i; } if ((w.infos[i].genre !== 'poteau' && w.infos[i].genre !== 'dalle')) continue; m += w.masse[i]; y += w.masse[i] * w.P[i * 3 + 1]; if (w.infos[i].genre === 'poteau' && w.gen[i] < 2 && w.IM[i] + w.fige[i] && Math.abs(w.R[i * 9 + 4]) > .7 && w.P[i * 3 + 1] > h && !w.dort[i]) { h = w.P[i * 3 + 1]; b = i; } } if (m && y / m < .4 * q.y) { if (b >= 0) { w.reveiller(b); w.broyer(b); } if (f >= 0) { w.reveiller(f); if (!w.fendre(f, 1, .5, false)) for (const l of w.liensDe(f)) w.couperLien(l); } } } }
   function unPas() {
     const t = w.t;
     for (const A of actes.slice()) {
@@ -126,11 +129,11 @@ BF.tournage = function (o) {
     }
     if (suspens >= 0) { const q = (t - suspens) / SUSP; w.gravite = q < 1 ? .06 + .94 * Math.max(0, (q - .7) / .3) ** 2 : 1; }
     if (agite && RC) { RC.pas(regles, actes); }
-    if (!agite) { w.t += w.DT; w.ip++; } else w.pas();
+    if (!agite) { w.t += w.DT; w.ip++; } else { if (Y0.size && pas % 8 === 7) tasser(); w.pas(); }
     const reste = actes.some((A) => !A.fait && A.t < 1e8 && !(A.debut && (A.type === 'glaciale' || A.type === 'moelleuse'))); w.sommeil = agite;
     trier(); const b = ecouter(); pas++; if (pas % 2 === 0) { noter(); film.bruits.push(+b.toFixed(2)); }
     /* fin : plus rien ne bouge depuis une seconde et demie */
-    if (!reste && agite && pas % 6 === 0) { let nb = 0; for (let i = k0; i < w.n; i++) if (w.viv[i] && w.IM[i]) { const s = i * 12, v = Math.abs(w.S[s]) + Math.abs(w.S[s + 1]) + Math.abs(w.S[s + 2]); if (v > .35) nb++; else if (v > (w.ip - (w.dernierDegat || 0) > 100 ? .16 : .03) && w.taille[w.comp[i]] > 6) nb += 3; } if (RC && RC.occupe) nb += 3; calme = nb < 3 && w.ip - (w.dernierDegat || 0) > 45 ? calme + 6 : 0; }
+    if (!reste && agite && pas % 6 === 0) { let nb = 0; for (let i = k0; i < w.n; i++) if (w.viv[i] && w.IM[i]) { const s = i * 12, v = Math.abs(w.S[s]) + Math.abs(w.S[s + 1]) + Math.abs(w.S[s + 2]); if (v > .35) nb++; else if (v > (fixe > 60 || w.ip - (w.dernierDegat || 0) > 100 ? .16 : .05) && w.taille[w.comp[i]] > 6) nb += 3; } if (RC && RC.occupe) nb += 3; fixe = nb < 3 ? fixe + 6 : 0; calme = nb < 3 && w.ip - (w.dernierDegat || 0) > 45 ? calme + 6 : 0; if (fixe > (S.maxVivants ? 150 : 480)) calme = 91; }
     return !(calme > 90 || w.t >= duree || (!agite && !reste));
   }
   const demi = (i) => { const r = i * 9, H = w.H, k = i * 3; return [0, 3, 6].map((q) => Math.abs(w.R[r + q]) * H[k] + Math.abs(w.R[r + q + 1]) * H[k + 1] + Math.abs(w.R[r + q + 2]) * H[k + 2]); };

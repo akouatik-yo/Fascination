@@ -2,16 +2,20 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`.
 
-maj : 24/12/2026 16:15 (Paris)
+maj : 24/12/2026 18:05 (Paris)
 
-## 0. EN CE MOMENT (24/12, 16 h 15)
-Sept agents au travail (identifiants : scratchpad `INDEX.md`, dernières lignes). Ils finissent seuls et préviennent : ne rien relancer, juger CHAQUE planche, committer, livrer.
+## 0. EN CE MOMENT (24/12/2026 18:05)
+Aucun agent au travail. **La Compagnie du Grenier et Le Blob sont TERMINÉS** (HTML livrés), entrés dans la boutique, parcours de robot 19 et 20.
+- **APK v10 livré** (scratchpad `apk10/Voyages-v10.apk`, versionCode 508, même signature que la v9 ; sources au commit 3c67fa2 ; `apk10/assembler.sh` puis `construire-apk.mjs`).
+- **En ligne** : `voyages/en-ligne/` au commit ace5bab (sans journal), transmis à Ruth pour fascinations.legeekdesbois.fr. Attendre son retour, vérifier l'adresse, le dire au commanditaire. Pour une mise à jour : réassembler (`apk10/web`), recopier dans `en-ligne/`, CHANGER LE NOM des images modifiées (cache d'un jour), pousser, redonner le hash à Ruth.
 
-**AUTONOMIE (24/12, 16 h 15), le commanditaire se repose avant le réveillon.** Dès que le petit train est FINI (tout ce qu'il a choisi : page, conduite, crashs, cartes, habitants, chat, défis, banc, carnet, musique, à bord ; relu par un agent neuf puis par moi ; le « grenier dans le grenier » vient APRÈS), enchaîner sans attendre d'autre feu vert :
-1. **APK v10** : Le Blob, le petit train, Patatras, Badaboum et Fracas corrigés, boutique sans souffle continu (déjà fait), leurs écrans d'attente (prêts), leurs objets dans la boutique, parcours de robot 19 et 20.
-2. **Version en ligne, ce soir**, pour un essai sur ordinateur : même application assemblée SANS journal ni robot (`VOYAGES_JOURNAL` absent), environ 290 Mo, 1 500 fichiers. Contrôler à la souris (glisser, molette, clic droit) et au grand écran 1920×1080. **Ruth** (CTO) prend contact directement ; la recontacter au moment de publier. Rien de publié avant de s'être entendues sur l'endroit ; ne toucher ni à `main` ni aux workflows ; aucun secret dans les messages.
+**À recueillir** : essais du commanditaire sur la v10 (tablette) et sur l'ordinateur ; mesure 3 du grenier (`train/livr/grenier-mesure-3.html`, cible 50 images/s en mouvement) ; mesure du bourg du Blob ; sons à l'oreille.
 
-### 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : première version JOUABLE EN HTML CE SOIR
+**Petits défauts connus** : Lumière étirée au doigt (1,90 au lieu de 1,78 à 1280×800, corrigée à la souris seulement) ; le grenier : léger scintillement des traverses lointaines en suivant un train (0,4 % pour un seuil de 0,3), voies de défis tous sur la table, panneau de conduite haut au téléphone ; menu du Blob : pas de vrai blob à Saint-Flocon.
+
+**Ensuite, dans cet ordre** (scratchpad `train/IDEES.md`) : le grenier dans le grenier (sa préférée), le réseau qui vit sans toi, la gare de correspondance vers la boutique ; puis les modules restants du catalogue.
+
+## 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : première version JOUABLE EN HTML CE SOIR
 Tout est dans le scratchpad `train/` (DEMANDE, CHOIX, COMMUN, BRIEF-1, C, E, F, G, N, P, Q, IDEES) ; interfaces : `CONTRAT.md` (« Ajouts » compris) ; conception : `PAPIER.md`.
 - **Finis et validés** : papier, 99 véhicules, 172 pièces, réseau d'ouverture, rendu et relief, effets, sons (« parfaits »), annonce de gare (« on garde »), écran d'attente, six images du commanditaire (`images/`, `gr-images.js` en est fabriqué par `images-en-js.mjs`, non commité).
 - **Mesure sur sa tablette (16 h 02) : 24 à 38 images/s**, « je n'ai plus de mots ». Cible 45.

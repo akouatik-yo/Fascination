@@ -117,7 +117,9 @@
     "texte": "Il dort encore… Les lucioles font semblant d'être éteintes, mais l'une d'elles a cligné."
   },
   "futur:vagues": {
-    "texte": "Il dort encore… L'eau est calme, trop calme. Elle prépare quelque chose."
+    "titre": "L'Eau",
+    "ouvre": "eau",
+    "texte": "L'eau était calme, trop calme : elle se réveille. Sculpte une côte, lance une houle et regarde les vagues se lever, se croiser et casser."
   },
   "futur:bulles": {
     "texte": "Il dort encore… La machine ronronne tout bas. Bientôt, des bulles par milliers."
@@ -126,7 +128,9 @@
     "texte": "Il dort encore… Ne le réveille pas trop vite. Il est affamé."
   },
   "futur:cristallisation": {
-    "texte": "Il dort encore… Sous la cloche, un cristal tinte en grandissant, très lentement."
+    "titre": "Le Cristal",
+    "ouvre": "cristal",
+    "texte": "Sous la cloche, le cristal a fini de pousser. Il t'emmène dans une cabane sous la neige, où un flocon grandit, la vitre givre et des cailloux attendent qu'on les ouvre."
   },
   "futur:murmurations": {
     "texte": "Il dort encore… Les oiseaux de fer-blanc rêvent de voler tous ensemble."

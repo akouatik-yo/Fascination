@@ -6,8 +6,11 @@ maj : 24/12/2026 10:40 (Paris)
 
 ## 0. EN CE MOMENT (24/12, 10 h 50) : Le Blob (`briques/blob/`, globale `BL`)
 Le commanditaire fait ses essais de la v9 de son côté et veut qu'on avance sur les modules restants, plus modestes, en ménageant le quota. Choix, règles et briefs : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1) ; contrat : `briques/blob/CONTRAT.md`.
-- Vague 1 (preuve, rendu 12 h 30) : G gélatine (Opus), V corps et vrai blob (Opus), D conception de Saint-Flocon (Sonnet). Juger sur planches AVANT la suite.
-- Vague 2 : coquille et scène « à nourrir », labyrinthe et chemins de fer (train), bourg et jeu, bande-annonce, sons ; puis relecteur neuf, livraison HTML, boutique (`futur:blob`), parcours 19 du robot.
+- Vague 1 FAITE et validée sur images : bourg (`bl-bourg*`), gélatine (`bl-gel*`), corps vivant et vrai (`bl-corps*`, `bl-vrai*`), papier `SAINT-FLOCON.md`. Labyrinthe : départ « corps partout » (20/20 ; parti d'un flocon, 16/20).
+- Le commanditaire a deux pages d'essai (`blob-essai-table`, `-bocal`, bouton « Mesurer ») : ATTENDRE ses chiffres de tablette avant Saint-Flocon (vague 3).
+- Vague 2 en cours (12 h 30 à 15 h, scratchpad `blob/BRIEF-2.md`) : C coquille, vivarium, bascule, scène à nourrir (Opus) ; R labyrinthe, carte de France, autorail (Sonnet).
+- Vague 3 : jeu de Saint-Flocon, bande-annonce, sons, défauts de la gelée (bords qui grésillent, bocal agité, cicatrice) ; relire et rejouer les grains en Int16 ; passage de 1 cm sous une boîte.
+- Ensuite : relecteur neuf, livraison HTML, boutique (`futur:blob`), parcours 19 du robot.
 
 ## 1. Où on en est (24/12, 10 h 10) : tout est livré, on attend ses essais
 **Aucun agent en cours, rien à relancer.** Le commanditaire a dit merci à tous et fait son compactage. Ne rien commencer de lourd sans sa demande.

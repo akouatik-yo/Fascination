@@ -14,13 +14,17 @@ C.textes = () => GR.textes.carnet.map(t => ({ id: t[0], titre: t[1], texte: C.re
 C.etatNeuf = () => ({ d: {}, r: {}, n: {}, photos: [] });
 
 /* ───────── observer : débloquer en jouant ───────── */
-C.observer = function (M, R, etat, surTrouve, camera) {
-  const n = etat.n; let tic = 0; const roues = new Set(), arret = {};
-  const trouve = (id) => { if (etat.d[id]) return; etat.d[id] = 1; if (surTrouve) surTrouve(id); };
+C.observer = function (M, R, etat, surTrouve, camera, regarde) {
+  const n = etat.n; let tic = 0, age = 0, offertes = 0; const roues = new Set(), arret = {};
+  const vu = regarde || (() => true); /* (train, voie) : est-ce à moi, ou est-ce que je le regarde ? */
+  const trouve = (id) => { if (etat.d[id] || (age < 60 && offertes >= 3)) return; if (age < 60) offertes++; etat.d[id] = 1; if (surTrouve) surTrouve(id); };
   const compte = (k, q, seuil, id) => { n[k] = (n[k] || 0) + q; if (n[k] >= seuil) trouve(id); };
   const vehicules = (id) => M.trains[id] ? M.trains[id].vehicules : [];
   const assemblage = (v) => v.assemblage || (GR.catalogue.locomotives.find(l => l.id === String(v.modele || '').replace(/^l:/, '')) || {}).assemblage;
   R.ecouter(e => {
+    const i = e.ids || [];
+    if (e.genre === 'joint' && !vu(i[0])) return;
+    if ((e.genre === 'gare' || e.genre === 'aiguille') && !vu(i[1])) return;
     if (e.genre === 'joint') compte('joint', 1, 120, 'joints');
     else if (e.genre === 'deraille') { trouve('boudin'); n.paf = 1; if (e.pourquoi === 'courbe') trouve('versement'); }
     else if (e.genre === 'envol' || e.genre === 'choc') n.paf = 1;
@@ -31,11 +35,12 @@ C.observer = function (M, R, etat, surTrouve, camera) {
   });
   const e = {};
   function pas(dt) {
-    tic += dt; if (tic < .25) return; const d = tic; tic = 0;
+    age += dt; tic += dt; if (tic < .25) return; const d = tic; tic = 0;
     const ids = Object.keys(R.trains); let roulent = 0;
     for (const id of ids) {
       const t = R.trains[id]; if (!t || t.hors || !t.vehicules.length) continue; const v = Math.abs(t.v), veh = vehicules(id), a = veh[0] && assemblage(veh[0]), c = t.voie && GR.voies.courbe(M, t.voie);
       if (v > 3) roulent++;
+      if (!vu(id, t.voie)) continue;
       const k = c ? Math.abs(c.en(t.s, e).courbure) : 0, voie = M.voies[t.voie], genres = voie && voie.morceaux ? voie.morceaux.filter(m => t.s >= m.de - 4 && t.s <= m.a + 4).map(m => m.genre) : [];
       if (v > 5 && t.effort <= 0) compte('libre', v * d, 30, 'fer');
       if (k > .02 && v > 2 && v < 18) compte('lent', d, 1, 'coniques');
@@ -53,7 +58,7 @@ C.observer = function (M, R, etat, surTrouve, camera) {
         if (a.cabine === 'haute' && k > .02 && v > 12) compte('penche', d, .7, 'penduler');
       }
     }
-    if (roulent >= 2 && M.reglages.protege !== false) compte('deux', d, 20, 'cantons');
+    if (roulent >= 2 && M.reglages.protege !== false && ids.some(i => vu(i, R.trains[i] && R.trains[i].voie))) compte('deux', d, 20, 'cantons');
   }
   R.debrancheCarnet = M.ecouter(op => { if (op.op === 'voie+' && op.voie && !op.sansTrace && op.voie.pts && op.voie.pts.length > 12) { const c = GR.voies.courbe(M, op.voie); for (let s = 0; s < c.longueur; s += 6) if (Math.abs(c.en(s, e).courbure) > .012) { compte('courbes', 1, 1, 'clotho'); break; } } });
   return {
@@ -174,6 +179,7 @@ function gagner(P, id, phrase) {
   if (P.V.effets) P.V.effets.emettre('confettis', { x: 0, y: 100, z: 0, force: .6 });
 }
 const attente = [];
+C.surLaVoie = (id) => surLaVoie(GR.page, id);
 C.ouvrir = function (page) {
   if (C.vu) C.vu();
   const P = GR.page; let f = d.getElementById('cn'); if (f) f.remove(); f = el('div', '', '', d.body); f.id = 'cn'; const tete = el('header', '', '', f); el('b', '', GR.textes.carnet ? 'Le carnet' : '', tete);
@@ -218,7 +224,10 @@ const attendre = setInterval(() => {
   const vu = () => { attente.length = 0; btn.classList.remove('neuf'); dc.classList.remove('neuf'); };
   C.vu = vu;
   /* la découverte s'annonce par une pastille ; un message, rarement : jamais la première minute, jamais pendant qu'on fait autre chose, 90 s d'écart */
-  const O = C.observer(P.M, P.R, etat, (id) => { sauver(); attente.push(id); btn.classList.add('neuf'); dc.classList.add('neuf'); }, () => P.V.camera.mode);
+  /* ce qui compte : les trains qu'on suit ou qu'on conduit, et ce qu'on a posé soi-même */
+  const miens = new Set(); P.M.ecouter((op) => { if ((op.op === 'train+' || op.op === 'voie+') && op.id) miens.add(op.id); });
+  const regarde = (train, voie) => { const c = P.V.camera, a = GR.atelier && GR.atelier.etat && GR.atelier.etat(); return (!!train && (c.suivi === train || !!(a && a.conduit === train) || miens.has(train))) || (!!voie && miens.has(voie)); };
+  const O = C.observer(P.M, P.R, etat, (id) => { sauver(); attente.push(id); btn.classList.add('neuf'); dc.classList.add('neuf'); }, () => P.V.camera.mode, regarde);
   let dernierMot = -1e9, doigts = 0, lache = 0; const jeu0 = performance.now();
   d.addEventListener('pointerdown', () => doigts++, true); for (const q of ['pointerup', 'pointercancel']) d.addEventListener(q, () => { doigts = Math.max(0, doigts - 1); lache = performance.now(); }, true);
   const occupe = () => doigts > 0 || performance.now() - lache < 1500 || !!(GR.atelier && GR.atelier.occupe()) || !!d.querySelector('#cn, #bc, #cn-boite, #df-liste, #df-barre, #gc-panneau.vu, #dc-menu.vu, #toast.vu') || d.body.classList.contains('plein-ecran') || d.body.classList.contains('conduit') || !!(P.V.camera && P.V.camera.suivi);

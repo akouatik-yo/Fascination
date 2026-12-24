@@ -147,6 +147,9 @@ if (+(b || 20) === 20) {
   M.faire({ op: 'train+', train: { nom: 'a', vehicules: [{ modele: 'pipelette' }, { modele: 'voyageurs' }], voie: r.id, s: 60, consigne: .4, conduite: 'auto' } });
   for (let i = 0; i < 30 * 120; i++) { R.pas(1 / 30); O.pas(1 / 30); }
   O.banc('frein', a); O.banc('pente', a); O.banc('pente', Object.assign({}, a, { roues: 'grandes' }));
+  const e2 = C.etatNeuf(), R2 = GR.marche(M, { graine: 3 }), O2 = C.observer(M, R2, e2, null, null, () => false); for (let i = 0; i < 30 * 70; i++) { R2.pas(1 / 30); O2.pas(1 / 30); } verif(!Object.keys(e2.d).length, 'carnet : rien sans rien faire ni regarder');
+  const e3 = C.etatNeuf(), O3 = C.observer(M, GR.marche(M, { graine: 3 }), e3); for (const m of ['frein', 'courbe', 'pente']) O3.banc(m, a); O3.banc('pente', Object.assign({}, a, { roues: 'grandes' })); verif(Object.keys(e3.d).length === 3, 'carnet : trois pages au plus la première minute');
+  for (let i = 0; i < 300; i++) O.pas(.25);
   const n = Object.keys(etat.d); verif(n.length >= 8, 'carnet : ' + n.length + ' découvertes en deux minutes tranquilles (' + n.join(' ') + ')');
 }
 console.log(fautes ? fautes + ' FAUTE(S)' : 'Tout est bon.'); process.exit(fautes ? 1 : 0);

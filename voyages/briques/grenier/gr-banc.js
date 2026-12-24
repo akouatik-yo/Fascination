@@ -43,7 +43,9 @@ B.ouvrir = function (P) {
   if (P && P.M) for (const t of Object.values(P.M.trains)) for (const v of t.vehicules) if (v.assemblage && !vus.has(JSON.stringify(v.assemblage))) { vus.add(JSON.stringify(v.assemblage)); choix.push({ nom: t.nom, assemblage: v.assemblage, couleurs: v.couleurs, numero: v.numero }); }
   for (const l of C.locomotives) if (!vus.has(JSON.stringify(l.assemblage))) choix.push(l);
   let loco = choix[0], mesure = B.MESURES[0], lance = 30, essai = null, avant = {}, der = {}, image = null, raf = 0;
-  const vignette = () => { const cv = d.createElement('canvas'); cv.width = 360; cv.height = 170; if (P && P.peindre) try { P.peindre(cv, [{ modele: GR.vehicule({ assemblage: loco.assemblage, couleurs: loco.couleurs, numero: loco.numero }), couleurs: loco.couleurs }], { yaw: 0, pitch: .06, garder: false }); } catch (e) { console.warn('banc', e.message); } image = cv; };
+  /* la loco peinte puis rognée au plus juste : ses roues sont au bord du bas, donc posées sur le rail */
+  const rogner = (cv) => { try { const x = cv.getContext('2d'), D = x.getImageData(0, 0, cv.width, cv.height).data; let a = cv.width, b = 0, h = cv.height, bas = 0; for (let j = 0; j < cv.height; j++) for (let i = 0; i < cv.width; i++) if (D[(j * cv.width + i) * 4 + 3] > 40) { if (i < a) a = i; if (i > b) b = i; if (j < h) h = j; if (j > bas) bas = j; } if (b <= a) return cv; const c = d.createElement('canvas'); c.width = b - a + 1; c.height = bas - h + 1; c.getContext('2d').drawImage(cv, a, h, c.width, c.height, 0, 0, c.width, c.height); return c; } catch (e) { return cv; } };
+  const vignette = () => { let cv = d.createElement('canvas'); cv.width = 640; cv.height = 340; if (P && P.peindre) try { P.peindre(cv, [{ modele: GR.vehicule({ assemblage: loco.assemblage, couleurs: loco.couleurs, numero: loco.numero }), couleurs: loco.couleurs }], { yaw: 0, pitch: .06, garder: false }); } catch (e) { console.warn('banc', e.message); } image = rogner(cv); };
   choix.forEach((l, i) => { const b = el('button', i ? '' : 'actif', l.nom, liste); b.onclick = () => { loco = l; essai = null; for (const q of liste.children) q.classList.toggle('actif', q === b); vignette(); }; });
   const boutons = B.MESURES.map((m, i) => { const b = el('button', i ? '' : 'actif', m.nom, pied); b.onclick = () => { mesure = m; essai = null; vite.hidden = !m.petit; boutons.forEach(q => q.classList.toggle('actif', q === b)); }; return b; });
   const vite = el('button', '', 'Lancée à 30', pied); vite.hidden = true; vite.onclick = () => { lance = lance === 30 ? 60 : 30; vite.textContent = 'Lancée à ' + lance; essai = null; };
@@ -60,13 +62,25 @@ B.ouvrir = function (P) {
   const rond = (x, a, b, r, c, trait) => { x.beginPath(); x.arc(a, b, r, 0, 6.2832); x.fillStyle = c; x.fill(); if (trait !== 0) { x.lineWidth = trait || 2; x.strokeStyle = '#2a1c2e'; x.stroke(); } };
   const boite = (x, a, b, w, h, c, r) => { x.beginPath(); x.roundRect(a, b, Math.max(0, w), Math.max(0, h), r || 4); x.fillStyle = c; x.fill(); x.lineWidth = 2; x.strokeStyle = '#2a1c2e'; x.stroke(); };
   let roue = 0;
+  /* l'atelier : un mur à outils, une étagère, la lampe, l'établi et le plancher */
+  function atelier(x, w, h, sol) {
+    x.fillStyle = '#e9c48d'; x.fillRect(0, 0, w, h); x.fillStyle = '#c99a6b'; for (let i = 18; i < w; i += 26) for (let j = 40; j < sol - 14; j += 26) { x.beginPath(); x.arc(i, j, 2, 0, 7); x.fill(); }
+    x.lineCap = 'round'; const os = (a, b, c, e, l, col) => { x.strokeStyle = '#2a1c2e'; x.lineWidth = l + 3; x.beginPath(); x.moveTo(a, b); x.lineTo(c, e); x.stroke(); x.strokeStyle = col; x.lineWidth = l; x.stroke(); };
+    const u = Math.min(1.5, w / 420), y = 46;
+    os(30 * u, y + 8, 30 * u, y + 56 * u, 6, '#d99a5b'); boite(x, 30 * u - 14, y, 28, 13, '#9fb4c4', 3); os(66 * u, y + 2, 66 * u, y + 52 * u, 6, '#9fb4c4'); rond(x, 66 * u, y + 54 * u, 8, '#9fb4c4'); rond(x, 66 * u, y + 57 * u, 4, '#e9c48d', 1.5); os(96 * u, y, 96 * u, y + 24 * u, 8, '#e2463b'); os(96 * u, y + 24 * u, 96 * u, y + 52 * u, 3, '#cfd8e3');
+    const ex = w - 150 * u, ey = y + 34 * u; boite(x, ex, ey, 134 * u, 7, '#9a5f38', 2); ['#3f8fd8', '#77c857', '#f2c14e', '#e2463b'].forEach((c, i) => { boite(x, ex + 8 + i * 31 * u, ey - 24 * u, 21 * u, 24 * u, '#dff0fa', 5); x.fillStyle = c; x.fillRect(ex + 10 + i * 31 * u, ey - (8 + i * 3) * u, 21 * u - 4, (7 + i * 3) * u); boite(x, ex + 9 + i * 31 * u, ey - 29 * u, 19 * u, 6, '#9a5f38', 2); });
+    os(w * .5, 0, w * .5, 38, 3, '#33465a'); x.beginPath(); x.moveTo(w * .5 - 26, 54); x.quadraticCurveTo(w * .5, 24, w * .5 + 26, 54); x.closePath(); x.fillStyle = '#e2463b'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#2a1c2e'; x.stroke(); x.fillStyle = 'rgba(255,240,170,.22)'; x.beginPath(); x.moveTo(w * .5 - 24, 54); x.lineTo(w * .5 + 24, 54); x.lineTo(w * .5 + w * .28, sol); x.lineTo(w * .5 - w * .28, sol); x.fill();
+    x.fillStyle = '#b97c4c'; x.fillRect(0, sol + 8, w, h - sol - 8); x.strokeStyle = '#8a5432'; x.lineWidth = 2; for (let j = sol + 34; j < h; j += 26) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); }
+    x.fillStyle = 'rgba(255,244,218,.82)'; x.beginPath(); x.roundRect(w * .14, sol + 18, w * .72, h - sol - 22, 12); x.fill();
+  }
   function dessinerPiste(dt) {
-    const { x, w, h } = toile(piste), sol = h * .52, L = Math.min(150, w * .34), H = L * 170 / 360;
+    const { x, w, h } = toile(piste), sol = Math.round(h * .6), iw = image && image.width || 2, ih = image && image.height || 1, L = Math.min(w * .36, (h * .34) * iw / ih), H = L * ih / iw;
+    atelier(x, w, h, sol);
     const m = essai && essai.m || mesure.id, t = essai ? essai.t : 0, r = essai ? essai.r : null;
     let px = 10, py = sol, ang = 0, vit = 0, dit = mesure.question;
     if (essai) essai.t += dt;
     /* la planche dessinée ne sort jamais du cadre : au-delà, seul le chiffre monte */
-    const pente = m === 'pente' && r ? Math.atan(Math.min(r.valeur / 100, Math.max(.05, (sol - 34) / (w - 12)))) : 0;
+    const pente = m === 'pente' && r ? Math.atan(Math.min(r.valeur / 100, Math.max(.05, Math.min((sol - 24) / (w - 12), (sol - H - 40) / ((w - L - 20) * .7))))) : 0;
     if (essai) {
       const course = w - L - 20;
       if (m === 'vitesse') { const k = course / 120; px = 10 + Math.min(course, r.v * t * k); vit = px < 10 + course ? r.v : 0; dit = vit ? '…' : r.valeur + ' cm par seconde'; }
@@ -79,13 +93,14 @@ B.ouvrir = function (P) {
     x.save(); if (pente) { x.translate(10, sol); x.rotate(-pente); x.translate(-10, -sol); }
     boite(x, 4, sol + 2, w - 8, 10, '#d99a5b', 3); x.strokeStyle = '#2a1c2e'; x.lineWidth = 3; x.beginPath(); x.moveTo(6, sol); x.lineTo(w - 6, sol); x.stroke(); for (let a = 12; a < w - 10; a += 26) { x.fillStyle = '#7a4b33'; x.fillRect(a, sol + 3, 9, 4); } x.restore();
     roue += vit * dt / 6;
-    x.save(); x.translate(px, py); x.translate(L, 0); x.rotate(ang); x.translate(-L, 0); if (image) x.drawImage(image, 0, -H + 6, L, H);
-    for (const a of [L * .24, L * .76]) { x.strokeStyle = '#fff4da'; x.lineWidth = 1.6; x.beginPath(); for (let i = 0; i < 2; i++) { const g = roue + i * 1.57; x.moveTo(a - Math.cos(g) * 6, -6 - Math.sin(g) * 6); x.lineTo(a + Math.cos(g) * 6, -6 + Math.sin(g) * 6); } x.stroke(); }
-    if (vit) for (let i = 0; i < 4; i++) { const u = (roue * .25 + i / 4) % 1; x.globalAlpha = .7 * (1 - u); rond(x, L * .7 - u * 46, -H - 4 - u * 16, 4 + u * 9, '#fff', 1.5); } x.globalAlpha = 1; x.restore();
-    x.fillStyle = '#2a1c2e'; x.textAlign = 'center'; x.font = 'bold ' + Math.min(17, w / 24) + 'px sans-serif'; x.fillText(dit, w / 2, 20, w - 12);
+    /* en pente elle pivote sur l'essieu arrière, au virage elle se couche sur la roue de dehors ; le bas du dessin est toujours sur le rail */
+    const piv = m === 'courbe' ? L : 0;
+    x.save(); x.translate(px + piv, py); x.rotate(ang); x.translate(-piv, 0); if (image) x.drawImage(image, 0, -H, L, H);
+    if (vit) for (let i = 0; i < 4; i++) { const u = (roue * .25 + i / 4) % 1; x.globalAlpha = .7 * (1 - u); rond(x, L * .72 - u * L * .5, -H - 4 - u * H * .25, 4 + u * L * .08, '#fff', 1.5); } x.globalAlpha = 1; x.restore();
+    x.textAlign = 'center'; x.font = 'bold ' + Math.min(19, w / 24) + 'px sans-serif'; boite(x, w / 2 - Math.min(w - 12, x.measureText(dit).width + 24) / 2, 5, Math.min(w - 12, x.measureText(dit).width + 24), 26, '#fff4da', 12); x.fillStyle = '#2a1c2e'; x.fillText(dit, w / 2, 23, w - 30);
     /* les deux colonnes */
     const cols = [avant[mesure.id], der[mesure.id]], fini = !essai || essai.t > (mesure.id === 'courbe' ? 2.2 : 4);
-    const haut = h - sol - 46, max = Math.max(1, ...cols.map(c => c ? c.valeur : 0)), U = mesure.unite;
+    const haut = h - sol - 52, max = Math.max(1, ...cols.map(c => c ? c.valeur : 0)), U = mesure.unite;
     cols.forEach((c, i) => { const cx = w * (i ? .68 : .32), bas = h - 18; x.fillStyle = '#2a1c2e'; x.font = '12px sans-serif'; if (!c || (i === 1 && !fini)) { x.fillText(i ? 'cet essai' : 'l’essai d’avant', cx, bas + 13); return; } const hh = Math.max(3, haut * c.valeur / max); boite(x, cx - 28, bas - hh, 56, hh, i ? '#ff8a3c' : '#9fb4c4', 5); x.fillStyle = '#2a1c2e'; x.font = 'bold 14px sans-serif'; x.fillText(c.valeur + ' ' + U, cx, bas - hh - 5); x.font = '12px sans-serif'; x.fillText(c.nom, cx, bas + 13, w * .34); });
   }
   let phase = 0;
@@ -122,7 +137,7 @@ B.ouvrir = function (P) {
   }
   let t0 = performance.now(), dit = null;
   (function boucle(t) {
-    if (!f.isConnected) return; const dt = borne((t - t0) / 1000, 0, .1); t0 = t; dessinerPiste(dt); dessinerChaudiere(dt);
+    if (!f.isConnected) return; const dt = borne((t - t0) / 1000, 0, .3); t0 = t; /* l'essai dure le même temps même si l'image peine */ dessinerPiste(dt); dessinerChaudiere(dt);
     if (essai && essai !== dit && essai.t > 4) { dit = essai; if (B.apres) B.apres(essai.m, essai.ass, essai.r, essai.lance); }
     raf = requestAnimationFrame(boucle);
   })(t0);

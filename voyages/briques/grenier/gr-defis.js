@@ -151,6 +151,31 @@ GR.voiePres = function (M, x, z) { let m = null, id = null; const r = {}; for (c
 /* ───────── monter un plateau dans un monde vide ───────── */
 /* quelques plateaux à une autre heure ou une autre saison */
 DF.CIELS = { d02: [9, 'printemps'], d07: [10, 'printemps'], d08: [22.5, 'ete'], d11: [18.5, 'ete'], d13: [16.5, 'automne'], d16: [11, 'hiver'], d19: [13, 'printemps'], d20: [19, 'automne'] };
+/* décors : début */
+/* un thème et une blague par plateau ; places calculées à l'écart des voies de toutes les solutions essayées */
+DF.DECOR = {
+  d01: [['boulangerie',66,-48,0.12],['boulanger',58,-50,0.04],['hab-boulangere',74,-48,-0.04],['maison',74,-56,-0.2],['maison',74,-40,0.12],['cafe',84,-48,-0.04],['theiere',44,-36,-0.2],['chien',60,-54,0.12],['pigeons',84,34,-0.2],['pigeons',88,38,-0.2],['arbre-eponge',80,38,-0.04],['arbre-eponge',90,32,0.04],['arbre-eponge',78,32,-0.12],['fleurs',84,28,-0.12],['fleurs',94,38,-0.12],['reveil',84,44,-0.2]],
+  d02: [['chalet',-28,-54,-0.52],['pecheur',-20,-56,-0.52],['hab-pecheur',-28,-46,-0.36],['canard',-32,-46,-0.28],['canard',-28,-42,-0.28],['canard',-6,-48,-0.44],['hab-scaphandrier',-36,-50,-0.28],['saule',-42,-56,-0.28],['saule',-80,12,-0.36],['sapin',-80,42,-0.36],['sapin',-86,42,-0.44],['rocher',-72,42,-0.52],['rocher',-80,34,-0.52],['hab-explorateur',-82,46,-0.44],['bille-goutte',-100,42,-0.36]],
+  d03: [['chalet',104,12,-0.04],['hab-lectrice',102,34,0.04],['hab-alpiniste',102,38,0.12],['rocher',104,28,-0.12],['rocher',104,44,-0.2],['sapin',106,36,-0.2],['sapin',98,50,0.04],['sapin',-76,-46,-0.2],['bougie',-72,-44,-0.44],['domino',-86,-38,-0.44],['domino',-60,-46,-0.52],['domino',-68,-26,-0.36],['fleurs',-76,-52,-0.52],['chien',-72,-40,-0.36]],
+  d04: [['fanfare',-80,42,-0.36],['hab-magicien',-88,42,-0.2],['hab-ballons',-72,42,-0.52],['hab-jumeaux',-88,38,-0.28],['chef-gare',-88,46,-0.52],['tambour',-72,34,-0.28],['guirlande',-60,48,-0.44],['ventilateur',64,-48,-0.04],['confettis',72,-48,-0.2],['maison',54,-48,-0.04],['arbre-eponge',68,-54,-0.04],['arbre-eponge',68,-42,-0.2],['enfants',60,-54,0.12]],
+  d05: [['maison',-76,-46,-0.2],['phono',-66,-46,-0.2],['tambour',-86,-42,-0.52],['hab-ballons',-72,-40,-0.36],['enfants',-76,-38,-0.44],['enfants',-70,-52,-0.44],['photographe',-82,-50,-0.36],['feu-artifice',-20,-50,-0.2],['guirlande',-34,-46,-0.44],['sapin',-14,-50,-0.52],['sapin',-20,-56,-0.52],['hab-papillons',-16,-54,-0.36],['fleurs',-16,-44,-0.36]],
+  d06: [['clocher',64,-48,-0.04],['mairie',76,-48,0.12],['sablier',68,-54,-0.04],['reveil',56,-52,0.04],['reveil',60,-40,-0.2],['chef-gare',58,-46,0.12],['hab-chef-gare',66,-42,0.04],['hab-controleuse',90,42,0.04],['arbre-eponge',96,42,0.12],['arbre-eponge',84,46,0.04],['pommier',92,48,0.12],['fleurs',102,40,-0.04],['voyageurs',78,48,-0.2]],
+  d07: [['maison',-20,-50,-0.2],['maison',-30,-54,-0.28],['maison',-10,-54,-0.28],['ecole',-30,-40,-0.2],['hab-facteur',-14,-46,-0.44],['facteur',-20,-58,-0.36],['chien',-18,-42,-0.28],['hab-chien-imper',-80,42,-0.36],['pommier',-86,40,-0.28],['pommier',-74,40,-0.52],['fleurs',-80,48,-0.44],['fleurs',-80,34,-0.52],['oie',-86,48,-0.52]],
+  d08: [['maison',84,34,-0.2],['dormeur',92,34,0.04],['lampe-poche',72,34,0.04],['bougie',90,38,-0.04],['bougie',80,40,-0.2],['globe-neige',92,28,0.12],['hab-fantome',84,42,-0.04],['souris',-76,-46,-0.2],['souris',-72,-46,-0.28],['hab-souris-diplomate',-76,-42,-0.52],['sapin',-80,-44,-0.28],['sapin',-70,-42,-0.44],['sapin',-74,-50,-0.52]],
+  d09: [['hab-garde-barriere',-76,40,-0.28],['vache',-82,38,-0.2],['vache',-84,54,-0.44],['vache',-92,52,-0.52],['mouton',-76,58,-0.52],['mouton',-100,50,-0.2],['mouton',-108,42,-0.2],['champ-ble',100,-54,0.12],['champ-ble',8,-30,-0.36],['champ-ble',4,26,0.04],['pommier',68,-58,-0.12],['pommier',80,-56,-0.12],['cheminot',64,-42,-0.12]],
+  d10: [['cafe',-76,-46,-0.2],['theiere',-62,-46,-0.28],['verre',-68,-40,-0.44],['verre',-86,-46,-0.2],['hab-cuisinier',-84,-40,-0.52],['mouette-pain',-68,-52,-0.28],['poivrier',-76,-36,-0.2],['maison',-20,-50,-0.2],['maison',-30,-54,-0.28],['maire',-12,-50,-0.36],['pigeons',-28,-46,-0.36],['arbre-eponge',-14,-56,-0.44],['fleurs',-12,-44,-0.44]],
+  d11: [['gong',64,-48,-0.04],['xylo-do',72,-48,-0.2],['xylo-mi',56,-48,0.12],['xylo-sol',64,-56,-0.2],['triangle',64,-42,-0.12],['fanfare',72,-38,-0.2],['chef',60,-42,-0.04],['phono',84,12,-0.04],['hab-contrebassiste',84,34,-0.2],['boite-musique',92,34,0.04],['arbre-eponge',80,36,0.12],['arbre-eponge',82,30,-0.04],['enfants',76,32,0.12]],
+  d12: [['maire',-20,-50,-0.2],['hab-cycliste',-24,-50,-0.52],['chien',-16,-50,-0.28],['enfants',-20,-54,-0.28],['guirlande',-20,-22,-0.44],['confettis',-28,-54,-0.52],['appareil-photo',-10,-50,-0.2],['tambour',-80,42,-0.36],['voyageurs',-88,42,-0.2],['sapin',-72,42,-0.52],['sapin',-86,36,-0.36],['sapin',-86,48,-0.52],['hab-ballons',-74,38,-0.36]],
+  d13: [['photographe',84,34,-0.2],['appareil-photo',90,34,-0.12],['hab-mariee',84,38,-0.12],['hab-jumeaux',80,34,-0.12],['hab-dame-valises',80,38,-0.04],['maison',84,26,0.04],['maison',88,44,0.12],['mairie',-76,-46,-0.2],['pommier',-64,-46,-0.44],['pommier',-88,-46,-0.36],['arbre-eponge',-68,-38,-0.2],['chien',-84,-40,-0.52],['fleurs',-68,-54,-0.52]],
+  d14: [['theiere',-80,12,-0.36],['sablier',-80,42,-0.36],['tasse-tour',-90,12,-0.36],['poivrier',-84,40,-0.52],['hab-cuisinier',-76,42,-0.44],['hab-ramoneur',-84,44,-0.44],['potager',-78,34,-0.36],['potager',64,-48,-0.04],['potager',76,-48,0.12],['maison',52,-48,-0.2],['chat',70,-56,-0.12],['verre',70,-42,-0.04],['fleurs',58,-56,0.12]],
+  d15: [['moulin-eau',-76,-46,-0.2],['facteur',-68,-44,-0.52],['hab-fermiere-oie',-68,-48,-0.2],['oie',-70,-40,-0.2],['oie',-84,-44,-0.2],['oie',-74,-38,-0.28],['mare',-58,-46,-0.36],['champ-ble',-34,-54,-0.2],['champ-ble',-8,-32,-0.28],['champ-ble',-24,-28,-0.28],['vache',-22,-52,-0.2],['pommier',-14,-56,-0.44],['chien',-22,-58,-0.52]],
+  d16: [['chalet',64,-48,-0.04],['chalet',76,-48,0.12],['hab-bonhomme-neige',56,-48,0.12],['enfants',70,-54,0.12],['globe-neige',70,-40,-0.2],['sapin',60,-56,-0.12],['sapin',60,-40,-0.2],['sapin',84,34,-0.2],['sapin',88,38,-0.2],['sapin',80,38,-0.04],['sapin',90,32,0.04],['chien',78,32,-0.12],['hab-ecoliere',84,40,0.12]],
+  d17: [['potager',-20,-50,-0.2],['potager',-32,-50,-0.36],['potager',-8,-50,-0.44],['hab-cuisinier',-26,-56,-0.2],['theiere',-20,-38,-0.36],['poivrier',-26,-44,-0.36],['mairie',-34,-36,-0.44],['vache',-80,42,-0.36],['chien',-86,42,-0.44],['voyageurs',-74,42,-0.28],['pommier',-80,34,-0.52],['fleurs',-84,48,-0.36],['hab-jumeaux',-76,46,-0.36]],
+  d18: [['usine',84,-30,0.12],['scierie',84,34,-0.2],['mine',104,-28,-0.04],['silo',82,12,-0.2],['grue-chargement',70,12,0.04],['hab-mecanicien',96,34,-0.04],['cheminot',94,40,0.12],['quai-fret',-76,-46,-0.2],['chateau-eau',-60,-46,-0.52],['rocher',-62,-38,-0.52],['rocher',-90,-40,-0.2],['sapin',-90,-48,-0.36],['sapin',-64,-54,-0.2]],
+  d19: [['pommier',-80,42,-0.36],['pommier',-88,38,-0.28],['pommier',-72,38,-0.2],['banane',-86,44,-0.2],['hab-ecoliere',-74,44,-0.44],['enfants',-84,48,-0.36],['enfants',-76,48,-0.52],['fleurs',64,-50,0.12],['fleurs',72,-50,-0.04],['fleurs',56,-50,-0.12],['fleurs',68,-56,0.12],['mouton',78,-44,-0.04],['mouton',60,-58,0.04],['hab-peintre',76,-54,-0.2]],
+  d20: [['mairie',-76,-30,-0.28],['clocher',-76,-56,-0.2],['ecole',-94,-30,-0.52],['maire',-70,-52,-0.44],['fanfare',-84,-18,-0.28],['maison',-86,-56,-0.2],['maison',-64,-56,-0.44],['maison',-62,-34,-0.44],['boulangerie',-20,-56,-0.52],['arbre-eponge',-28,-52,-0.28],['arbre-eponge',-10,-54,-0.28],['arbre-eponge',-32,-56,-0.28],['pommier',-4,-58,-0.28],['hab-astronome',-28,-58,-0.2],['voyageurs',-36,-52,-0.52]]
+};
+/* décors : fin */
 DF.def = (id) => L.find(q => q.id === id);
 DF.monter = function (M, id, seulement) {
   const df = DF.def(id), D = { id, trains: {}, balises: {}, interdits: [], decors: [], objets: [], limite: 60, protege: df.protege !== false };
@@ -235,7 +260,7 @@ if (G.document) (function () {
   const lire = (k) => { try { return JSON.parse(localStorage.getItem(CLE + k)); } catch (e) { return null; } };
   const ecrire = (k, v) => { try { localStorage.setItem(CLE + k, JSON.stringify(v)); } catch (e) { /* */ } };
   DF.etoiles = () => lire('defis') || {};
-  const css = '#df-barre{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:7;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:5px 8px;display:flex;gap:8px;align-items:center;max-width:min(760px,96vw);font-size:14px}#df-barre p{flex:1;min-width:150px}#df-barre button{padding:0 12px;white-space:nowrap}#df-barre .va{background:#8fd66b}#df-liste{position:fixed;inset:0;z-index:12;background:#3a231cee;overflow:auto;padding:10px}#df-liste h2{color:#fff4da;margin:0 60px 8px 4px}#df-liste>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}#df-liste .c{flex-direction:column;min-height:76px;padding:6px}#df-liste i{font-style:normal;color:#e08a00;letter-spacing:2px}#df-fermer{position:fixed;right:12px;top:8px}.df-bal{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3;transition:opacity .5s;opacity:0}.df-bal.vu{opacity:1}.df-bal span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#fff4da;border:2px solid #2a1c2e;border-radius:9px;padding:0 7px;font-size:12px}.df-bal.non span{background:#ffd9d0}';
+  const css = '#df-barre{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:7;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:5px 8px;display:flex;gap:8px;align-items:center;max-width:min(760px,96vw);font-size:14px}#df-barre p{flex:1;min-width:150px}#df-barre button{padding:0 12px;white-space:nowrap}#df-barre .va{background:#8fd66b}#df-liste{position:fixed;inset:0;z-index:12;background:#3a231cee;overflow:auto;padding:10px}#df-liste h2{color:#fff4da;margin:0 60px 8px 4px}#df-liste>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:8px}#df-liste .c{flex-direction:column;min-height:76px;padding:6px;gap:2px}#df-liste canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:9px;background:#f2dcb0}#df-liste i{font-style:normal;color:#e08a00;letter-spacing:2px}#df-fermer{position:fixed;right:12px;top:8px}.df-bal{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3;transition:opacity .5s;opacity:0}.df-bal.vu{opacity:1}.df-bal span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#fff4da;border:2px solid #2a1c2e;border-radius:9px;padding:0 7px;font-size:12px}.df-bal.non span{background:#ffd9d0}';
   const el = (t, c, h, p) => { const e = d.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; if (p) p.appendChild(e); return e; };
   const etoile = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
   /* la page se recharge pour changer de plateau : sans repasser par l'écran d'attente */
@@ -243,15 +268,54 @@ if (G.document) (function () {
   DF.lancer = function (id) {
     const P = GR.page, m = GR.monde(), D = DF.monter(m, id); m.nom = 'Défi';
     const dn = m.enregistrer(); const courant = lire('courant'); if (courant !== 'defi') ecrire('avantDefi', courant);
-    P.sauver(); ecrire('r.defi', dn); ecrire('defiId', id); ecrire('defiTrains', D.trains); direct(); P.changerReseau('defi');
+    /* sauver d'abord, puis détacher le monde : sinon le changement de réseau réécrirait l'ancien plateau par-dessus le nouveau (un défi lancé depuis un défi) */
+    P.sauver(); P.M = null; ecrire('r.defi', dn); ecrire('defiId', id); ecrire('defiTrains', D.trains); direct(); P.changerReseau('defi');
   };
   DF.quitter = function () {
     const P = GR.page, av = lire('avantDefi'); ecrire('liste', P.reseaux().filter(q => q.id !== 'defi')); direct(); P.changerReseau(av || 'r' + Date.now().toString(36));
   };
+  /* la vignette : le plateau en petit, dessiné à plat d'après ses vrais objets ; une par image, puis gardée */
+  const faites = new Map(), CLE_VG = 'voyages.grenier.vg2.';
+  DF.vignette = function (cv, id) {
+    const x = cv.getContext('2d'), W = cv.width, H = cv.height, M = GR.monde(), D = DF.monter(M, id), k = W / 248, cp = Math.cos(.98), sp = Math.sin(.98);
+    const pt = (a, y, z) => [W / 2 + a * k, H * .52 + (z * sp - (y - Y) * cp) * k];
+    const forme = (pts, c, trait) => { x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fillStyle = c; x.fill(); if (trait) { x.lineWidth = trait; x.strokeStyle = '#2a1c2e'; x.stroke(); } };
+    const ciel = (DF.CIELS || {})[id] || [15, 'ete'], sol = { hiver: '#eef4fb', automne: '#c9a645', printemps: '#8fd45c', ete: '#7cc652' }[ciel[1]];
+    x.fillStyle = '#f2dcb0'; x.fillRect(0, 0, W, H);
+    forme([pt(-120, Y, 65), pt(120, Y, 65), pt(120, Y - 10, 65), pt(-120, Y - 10, 65)], '#9a5f38', 1.5); forme([pt(-120, Y, -65), pt(120, Y, -65), pt(120, Y, 65), pt(-120, Y, 65)], sol, 1.5);
+    const ligne = (pts, c, l) => { x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.lineJoin = x.lineCap = 'round'; x.lineWidth = l; x.strokeStyle = c; x.stroke(); };
+    if (id === 'd02') ligne([[-6, -62], [-7, -12], [-4, 12], [-7, 34], [-6, 64]].map(q => pt(q[0], Y, q[1])), '#4fc0ee', 17 * k);
+    if (id === 'd03') { x.beginPath(); const c = pt(78, Y, 20); x.ellipse(c[0], c[1], 40 * k, 27 * k, 0, 0, 7); x.fillStyle = '#a8693c'; x.fill(); }
+    for (const v in M.voies) { const c = GR.voies.courbe(M, v), pts = [], e = {}; for (let s = 0; s <= c.longueur; s += 4) { c.en(s, e); pts.push(pt(e.x, e.y, e.z)); } ligne(pts, '#2a1c2e', 5.5 * k); ligne(pts, '#d99a5b', 3.4 * k); ligne(pts, '#4a5668', 1.2 * k); }
+    const tris = [];
+    const poser = (s, m, coul) => {
+      if (!s) return; const g = s.geometrie, p = g.position, n = g.normale, col = g.couleur, I = g.index, N = p.length / 3, Q = new Float32Array(N * 3), L = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const a = p[i * 3], b = p[i * 3 + 1], c = p[i * 3 + 2], X = m[0] * a + m[1] * b + m[2] * c + m[3], Yy = m[4] * a + m[5] * b + m[6] * c + m[7], Z = m[8] * a + m[9] * b + m[10] * c + m[11], q = pt(X, Yy, Z); Q[i * 3] = q[0]; Q[i * 3 + 1] = q[1]; Q[i * 3 + 2] = Z * cp + (Yy - Y) * sp; L[i] = (m[4] * n[i * 4] + m[5] * n[i * 4 + 1] + m[6] * n[i * 4 + 2]) / 127 / Math.hypot(m[4], m[5], m[6]); }
+      for (let i = 0; i < I.length; i += 3) {
+        const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; if ((Q[b] - Q[a]) * (Q[c + 1] - Q[a + 1]) - (Q[b + 1] - Q[a + 1]) * (Q[c] - Q[a]) >= 0) continue;
+        const j = I[i], f = L[j] > .4 ? 1.06 : L[j] > -.1 ? .9 : .76, t = col[j * 4 + 3]; let r = col[j * 4], v = col[j * 4 + 1], bl = col[j * 4 + 2];
+        if (t) { const h = parseInt(((coul && coul[t - 1]) || ['#e2463b', '#33465a', '#f2c14e'][t - 1]).slice(1), 16), u = r / 128; r = (h >> 16 & 255) * u; v = (h >> 8 & 255) * u; bl = (h & 255) * u; }
+        tris.push([Q[a + 2] + Q[b + 2] + Q[c + 2], Q[a], Q[a + 1], Q[b], Q[b + 1], Q[c], Q[c + 1], 'rgb(' + Math.min(255, r * f | 0) + ',' + Math.min(255, v * f | 0) + ',' + Math.min(255, bl * f | 0) + ')']);
+      }
+    };
+    for (const o of Object.values(M.objets)) { const md = GR.modeles[o.modele]; if (md) try { poser(GR.solide(o.modele), GR.matrice({ x: o.x, y: o.y, z: o.z, ry: o.ry || 0, ech: (o.ech || 1) * (o.modele === 'df-halo' ? 1 : /^df-(bol|saladier|porte|paillasson)$/.test(o.modele) ? 1.2 : 1.75) }), md.couleurs); } catch (e) { /* un objet de moins sur la vignette */ } }
+    for (const cle in D.trains) { const T = D.trains[cle], vo = M.voies[T.voie] ? T.voie : GR.voiePres(M, -90, 0), c = GR.voies.courbe(M, vo); let s = T.s || 60; for (const nom of [T.loco].concat(T.wagons || [])) { try { const md = GR.vehicule(nom), e = c.en(Math.max(2, s - 7), {}); poser(GR.page.solide(md), GR.matrice({ x: e.x, y: e.y, z: e.z, ry: Math.atan2(-e.tz, e.tx), ech: 1.6 }), md.couleurs); } catch (e) { /* */ } s -= 21; } }
+    tris.sort((a, b) => a[0] - b[0]); x.lineWidth = .5; for (const t of tris) { x.beginPath(); x.moveTo(t[1], t[2]); x.lineTo(t[3], t[4]); x.lineTo(t[5], t[6]); x.closePath(); x.fillStyle = x.strokeStyle = t[7]; x.fill(); x.stroke(); }
+    if (ciel[0] >= 20 || ciel[0] < 6) { x.fillStyle = 'rgba(30,40,110,.38)'; x.fillRect(0, 0, W, H); } else if (ciel[0] >= 18) { x.fillStyle = 'rgba(255,120,40,.16)'; x.fillRect(0, 0, W, H); }
+  };
+  function peindreVignette(cv, id) {
+    const deja = faites.get(id) || (() => { try { return localStorage.getItem(CLE_VG + id); } catch (e) { return null; } })();
+    if (deja) { const i = new Image(); i.onload = () => cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); i.src = deja; faites.set(id, deja); return false; }
+    try { DF.vignette(cv, id); const u = cv.toDataURL('image/jpeg', .82); faites.set(id, u); try { localStorage.setItem(CLE_VG + id, u); } catch (e) { /* mémoire pleine : on repeindra */ } } catch (e) { console.warn('vignette', id, e.message); }
+    return true;
+  }
   DF.ouvrirListe = function () {
     const f = el('div', '', '', d.body); f.id = 'df-liste'; el('h2', '', 'Les défis', f); const g = el('div', '', '', f), s = DF.etoiles();
     const x = el('button', 'rond', '✕', f); x.id = 'df-fermer'; x.onclick = () => f.remove();
-    L.forEach((q, i) => { const b = el('button', 'c', '<b>' + (i + 1) + '. ' + q.nom + '</b><i>' + etoile(s[q.id] || 0) + '</i>', g); b.onclick = () => DF.lancer(q.id); });
+    const file = [];
+    L.forEach((q, i) => { const b = el('button', 'c', '', g), cv = el('canvas', '', '', b); cv.width = 320; cv.height = 180; el('b', '', (i + 1) + '. ' + q.nom, b); el('i', '', etoile(s[q.id] || 0), b); b.onclick = () => DF.lancer(q.id); file.push([cv, q.id]); });
+    /* une à une, et seulement celles qu'on voit : l'ouverture de la liste ne traîne pas */
+    (function suite() { if (!f.isConnected) return; const h = f.clientHeight + 120, i = file.findIndex(v => v[0].getBoundingClientRect().top < h); if (i >= 0) { const [cv, id] = file.splice(i, 1)[0]; peindreVignette(cv, id); } if (file.length) setTimeout(suite, i >= 0 ? 30 : 200); })();
   };
   function jouer() {
     const P = GR.page, M = P.M, R = P.R, id = lire('defiId'), df = DF.def(id); if (!df) return DF.quitter();
@@ -270,7 +334,8 @@ if (G.document) (function () {
     const marques = []; const marque = (x, y, z, r, cl, nom) => { if (nom) marques.push({ x, y, z, r, jusqua: performance.now() + 3000, e: el('div', 'df-bal ' + cl, '<span>' + nom + '</span>', d.body) }); };
     /* les noms : trois secondes au premier regard, puis quand on touche l'objet */
     d.addEventListener('pointerup', (ev) => { for (const m of marques) if (m.ecran && Math.hypot(ev.clientX - m.ecran.x, ev.clientY - m.ecran.y) < 70) m.jusqua = performance.now() + 3000; }, true);
-    if (P.V.camera.vue) P.V.camera.vue('table', 0);
+    /* tout le plateau d'un coup d'œil, vu d'assez haut */
+    if (P.V.camera.viser) P.V.camera.viser({ x: 0, y: Y, z: 8, dist: innerWidth < 1000 ? 285 : 265, az: 0, el: .82, champ: 38 }, 0);
     const NOMS = { gare: 'Gare', rive: 'Arrivée', haut: 'Gare perchée', fin: 'Arrivée', gA: 'Quai 1', gB: 'Quai 2', rouge: '1. Rouge', bleue: '2. Bleue', verte: '3. Verte', cloche: 'Cloche', toi: 'Ton arrivée', lui: 'Arrivée du jaune', q1: 'Quai 1', q2: 'Quai 2', tour: 'La tour', lettre: 'La lettre', maison: 'La maison', paillasson: 'Paillasson', table: 'À table', g1: 'Goûter', g2: 'Goûter', g3: 'Goûter' };
     const INTERDITS = { d01: 'Bol de lait', d02: 'Rivière', d08: 'Queue du chat', d17: 'Saladier' };
     for (const b in D.balises) { const B = D.balises[b]; marque(B.x, B.y + 1, B.z, B.r, '', NOMS[b]); }

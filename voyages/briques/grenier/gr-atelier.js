@@ -355,6 +355,14 @@ function depot(t) {
     P.enFile(() => P.peindre(b.firstChild, lotTrain({ assemblage: l.assemblage, couleurs: l.couleurs, numero: l.numero, wagons: [] })), b.firstChild);
     b.onclick = () => { const w = choix.wagons, r = choix.remplace; choix = defaut(l.id); choix.wagons = w; choix.remplace = r; for (const q of L.children) q.classList.toggle('actif', q === b); majDepot(); };
   }
+  /* les raretés trouvées dans le grenier ou gagnées aux défis */
+  const trouvees = GR.carnet && GR.carnet.trouve ? (CAT().raretes || []).filter(q => GR.carnet.trouve(q.id)) : [];
+  if (trouvees.length) el('h4', 'trouvailles', 'Trouvailles', L);
+  for (const r of trouvees) {
+    const b = el('button', 'loco trouvee', '<canvas width="160" height="92"></canvas><span>' + r.nom + '</span>', L);
+    P.enFile(() => { const md = GR.vehicule(r.id); P.peindre(b.firstChild, [{ modele: md, couleurs: md.couleurs }]); }, b.firstChild);
+    b.onclick = () => { if (r.genre === 'loco') { fermerDepot(); GR.carnet.surLaVoie(r.id); } else { choix.wagons.push(r.id); onglet = 'wagons'; majDepot(); P.toast(r.nom + ' est accroché au train.'); } };
+  }
   majDepot();
 }
 function fermerDepot() { $('depot').classList.remove('vu'); d.body.classList.remove('plein-ecran'); if (A.outil === 'train') { A.outil = 'main'; marquer(); } }
@@ -374,7 +382,7 @@ function majDepot() {
   } else if (onglet === 'wagons') {
     el('h4', '', 'Ton train (touche pour décrocher)', C); const g = el('div', 'rang', '', C);
     if (!choix.wagons.length) el('em', '', 'La loco toute seule.', g);
-    choix.wagons.forEach((w, i) => { const c = CAT().wagons.find(q => q.id === w); el('button', 'puce', (c ? c.nom : w) + ' ×', g).onclick = () => { choix.wagons.splice(i, 1); majDepot(); }; });
+    choix.wagons.forEach((w, i) => { const c = CAT().wagons.find(q => q.id === w) || (CAT().raretes || []).find(q => q.id === w); el('button', 'puce', (c ? c.nom : w) + ' ×', g).onclick = () => { choix.wagons.splice(i, 1); majDepot(); }; });
     el('h4', '', 'Accrocher', C); const L = el('div', 'grille', '', C);
     for (const w of CAT().wagons) { if (w.rare || (w.priorite > 1 && !modeleWagon(w.id))) continue; const b = el('button', 'opt', '<canvas width="128" height="80"></canvas><span>' + w.nom + '</span>', L); const md = modeleWagon(w.id); P.enFile(() => P.peindre(b.firstChild, [md ? { modele: md } : { solide: bouchon('wagon') }]), b.firstChild); b.onclick = () => { if (choix.wagons.length >= 8) return P.toast('Huit wagons, c’est déjà une belle queue !'); choix.wagons.push(w.id); majDepot(); }; }
   } else {

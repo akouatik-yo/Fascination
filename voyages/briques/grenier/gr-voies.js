@@ -175,6 +175,8 @@ function greffe(Q, g, part) { // on rejoint le trait là où le détour est le p
 const DROLE = {
   meuble: q => 'Il y a un meuble en travers' + (q ? ' (' + q + ')' : '') + '. Il ne bougera pas : contourne-le.',
   place: 'Pas la place ici : il y a un meuble, ou un mur.',
+  fond: 'On toucherait le fond de la table : passe plutôt dessus.',
+  bois: 'On ne creuse pas dans le bois : passe plutôt dessus, ou surélève l’autre voie.',
   court: 'Trop court, même pour une souris : continue ton trait.',
   serre: 'Ça tourne trop sec : la locomotive se mordrait la queue. Ouvre un peu.',
   raide: q => 'Trop raide : il manque ' + (q >= 100 ? (q / 100).toFixed(1).replace('.', ',') + ' m' : Math.ceil(q / 10) * 10 + ' cm') + ' d’élan. Une hélice ferait l’affaire !',
@@ -237,7 +239,7 @@ V.tracer = function (M, trait, o) {
   const dsr = c0.longueur / nv, ep = []; if (A) ep.push({ i: 0, y: A.y }); if (B) ep.push({ i: Y.length - 1, y: B.y });
   // croisements avec l'existant
   if (soi) { const i = Math.round(soi.s / dsr); ep.push({ i, y: Y[i] }, { i: Y.length - 1, y: Y[i] }); soi.y = Y[i]; }
-  const X = croisements(M, c0, Y, dsr, soi ? Object.assign({ soi: soi.s }, o) : o, A, B), croix = []; for (const x of X) { if (x.niveau) { if (x.angle < .35) { if (x.bout) continue; return non(DROLE.biais); } ep.push({ i: Math.min(Y.length - 1, Math.round(x.s / dsr)), y: x.y }); croix.push(x); } else if (x.force !== undefined) ep.push({ i: Math.round(x.s / dsr), y: x.force }); }
+  const X = croisements(M, c0, Y, dsr, soi ? Object.assign({ soi: soi.s }, o) : o, A, B), croix = []; for (const x of X) { if (x.niveau) { if (x.angle < .35) { if (x.bout) continue; return non(DROLE.biais); } ep.push({ i: Math.min(Y.length - 1, Math.round(x.s / dsr)), y: x.y }); croix.push(x); } else if (x.force !== undefined && x.sous && seul && x.force < seul.y + POSE - (seul.relief ? -seul.relief.min - .6 : .4)) return non(seul && seul.relief ? DROLE.fond : DROLE.bois); else if (x.force !== undefined) ep.push({ i: Math.round(x.s / dsr), y: x.force }); }
   const pm = o.pente || (o.style === 'cremaillere' ? .28 : PENTE), H = profil(Y, dsr, ferme, ep, pm * .93, sup.some(q => q !== sup[0]) ? dur : null);
   if (!H) { let man = 0; for (const u of ep) for (const w of ep) man = Math.max(man, Math.abs(u.y - w.y) / pm - Math.abs(u.i - w.i) * dsr); return non(DROLE.raide(Math.max(10, man)), { suggestion: 'helice' }); }
   // supports trop différents pour la longueur : la pente a mangé le dénivelé, les bouts flottent
@@ -265,7 +267,7 @@ function croisements(M, c, Y, dsr, o, A, B) {
     for (let j = 1; j < Q.length; j++) for (let i = 1; i < P.length; i++) { if (Math.abs(P[i][0] - Q[j][0]) > 7 || Math.abs(P[i][1] - Q[j][1]) > 7) continue; const x = coupe(P[i - 1], P[i], Q[j - 1], Q[j]); if (!x) continue;
       const s = P[i - 1][2] + (P[i][2] - P[i - 1][2]) * x.p, sq = Q[j - 1][2] + (Q[j][2] - Q[j - 1][2]) * x.q, y = q.en(sq, {}).y, d = ys(s) - y;
       const bout = A && A.voie === id && s < 14 || B && B.voie === id && s > c.longueur - 14; if (bout) continue;
-      if (o.passage === 'dessus') { R.push({ s, voie: id, sv: sq, force: y + GABARIT + .5 }); continue; } if (o.passage === 'dessous') { R.push({ s, voie: id, sv: sq, force: y - GABARIT - .5 }); continue; }
+      if (o.passage === 'dessus' && d < GABARIT) { R.push({ s, voie: id, sv: sq, force: y + GABARIT + .5 }); continue; } if (o.passage === 'dessous' && d > -GABARIT) { R.push({ s, voie: id, sv: sq, force: y - GABARIT - .5, sous: true }); continue; }
       if (Math.abs(d) >= GABARIT) continue; R.push({ s, voie: id, sv: sq, y, angle: x.angle, niveau: true, bout: !!(A && A.voie === id && s < 50 || B && B.voie === id && s > c.longueur - 50) }); } }
   for (let i = 1; i < P.length; i++) for (let j = i + 4; j < P.length; j++) { if (Math.abs(P[i][0] - P[j][0]) > 7 || Math.abs(P[i][1] - P[j][1]) > 7) continue; const x = coupe(P[i - 1], P[i], P[j - 1], P[j]); if (!x) continue; const s = P[i - 1][2] + (P[i][2] - P[i - 1][2]) * x.p, t = P[j - 1][2] + (P[j][2] - P[j - 1][2]) * x.q; if (s < .5 && t > c.longueur - .5 || o.soi !== undefined && t > c.longueur - 50 && Math.abs(s - o.soi) < 50 && x.angle < .6) continue; const ya = ys(s), yb = ys(t);
       if (o.passage === 'dessus') { R.push({ s, soi: true, force: ya }); R.push({ s: t, soi: true, force: ya + GABARIT + .5 }); } else if (Math.abs(ya - yb) < GABARIT) { const y = (ya + yb) / 2; R.push({ s, sv: t, voie: null, soi: true, y, angle: x.angle, niveau: true }); R.push({ s: t, sv: s, voie: null, soi: true, double: true, y, angle: x.angle, niveau: true }); } }

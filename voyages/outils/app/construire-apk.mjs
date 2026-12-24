@@ -4,7 +4,7 @@
      aapt2 et la table de ressources du système : dans apktool (org.apktool:apktool-cli) ;
      dx (com.jakewharton.android.repackaged:dalvik-dx) pour le code Dalvik ;
      android.jar de l'API 16 (com.google.android:android), pour compiler seulement : les API plus récentes passent par la
-       réflexion ou par deux classes « stubs » de compilation (android/stubs), sans entrer dans l'APK ;
+       réflexion ou par des classes « stubs » de compilation (android/stubs), sans entrer dans l'APK ;
      apksig (com.android.tools.build:apksig) pour signer (schéma v2) et vérifier.
    Il faut Java (javac), node, python3, unzip et zip.
    Usage :
@@ -108,7 +108,8 @@ const ESSAIS = process.env.VOYAGES_JOURNAL === '1', SRC = path.join(W, 'src'), a
 if (ESSAIS !== aJournal) console.warn(ESSAIS ? '  ! VOYAGES_JOURNAL=1, mais le dossier web a été assemblé sans le journal' : '  ! le dossier web contient le journal, mais VOYAGES_JOURNAL n’est pas à 1 : les essais tourneront sans le pont natif');
 fs.cpSync(path.join(AND, 'src'), SRC, { recursive: true });
 if (ESSAIS) { fs.cpSync(path.join(AND, 'essais'), SRC, { recursive: true }); for (const f of listJava(SRC)) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\/\/ESSAIS /g, '')); log('pont des essais automatiques inclus'); }
-run('javac', ['-nowarn', '--release', '8', '-cp', jar.android + ':' + STUB, '-d', CLS, ...listJava(SRC)]);
+// les stubs d'abord : WebChromeClient y porte le choix de fichier, absent de l'android.jar de l'API 16
+run('javac', ['-nowarn', '--release', '8', '-cp', STUB + ':' + jar.android, '-d', CLS, ...listJava(SRC)]);
 const DEX = path.join(W, 'dex'); fs.mkdirSync(DEX);
 run('java', ['-cp', jar.dx, 'com.android.dx.command.Main', '--dex', '--min-sdk-version=' + MIN_SDK, '--output=' + path.join(DEX, 'classes.dex'), CLS]);
 run('zip', ['-q', '-j', UNSIGNED, path.join(DEX, 'classes.dex')]);

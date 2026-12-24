@@ -29,8 +29,25 @@
   const MENUS = (q) => ({ t: 'choix', q: q || 'Sur cet écran, les menus te gênent-ils ?', r: ['Non, tout va bien', 'Trop petits à lire', 'Ils cachent la scène', 'Mal placés'], plusieurs: true });
 
   window.VOYAGES_QUESTIONS = {
+    fracas: {
+      titre: [BEAU('Cette affiche donne-t-elle envie de tirer ?')],
+      tir1: [{ t: 'etoiles', q: 'La molette, la bande et le bouton du canon : agréables sous le doigt ?', gauche: 'pénibles', droite: 'un régal' }],
+      tir3: [BEAU('Ce qui vient de se passer à l’écran était-il beau ?')],
+      tir8: [{ t: 'choix', q: 'La difficulté des pièces que tu as vues ?', r: ['Trop facile', 'Juste ce qu’il faut', 'Trop difficile', 'Je ne vois pas quoi faire'] }],
+      tirarma: [{ t: 'etoiles', q: 'Fracas te fait-il rire ?', gauche: 'pas du tout', droite: 'beaucoup' }],
+    },
+    cherche: {
+      tableau: [{ t: 'etoiles', q: 'Chercher dans ce tableau est-il un plaisir ?', gauche: 'pas du tout', droite: 'beaucoup' }],
+      indice: [{ t: 'choix', q: 'La devinette et son indice ?', r: ['Trop facile', 'Juste ce qu’il faut', 'Trop difficile'] }],
+    },
     maladroits: {
       fratrie: [ACCROCS], atelier: [MENUS()], cinema: [VITESSE('Le rythme du petit cinéma ?')],
+    },
+    lutherie: {
+      son: [VOLUME, SON('Le son de cet instrument est-il agréable ?')],
+      arche: [{ t: 'action', q: 'Pince quelques cordes, lentement puis vite.', duree: 14, puis: { t: 'choix', q: 'Entre ton doigt et la note, sens-tu un retard ?', r: ['Non, c’est immédiat', 'Un tout petit peu', 'Oui, ça gêne pour jouer'] } }],
+      ombres: [{ t: 'choix', q: 'La caméra peut lire tes ombres, ta main ou ton visage, sans rien garder. L’utiliserais-tu ?', r: ['Oui, avec plaisir', 'Une fois, pour rire', 'Non, je préfère les doigts', 'Déjà essayé : ça marche mal'] }],
+      concert: [{ t: 'choix', q: 'Lequel reprendrais-tu demain ?', r: ['L’Arche', 'Les cailloux', 'Les ombres', 'Les verres', 'Le carillon', 'Le Grognon', 'Le manège', 'La rouleuse', 'L’orage', 'La boîte à musique', 'La Grimace'], plusieurs: true }],
     },
     boutique: {
       son: [VOLUME, GRESILLE, SON('L’ambiance sonore de la boutique te plaît-elle ?')],

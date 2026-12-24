@@ -128,6 +128,61 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .fc-carte span { flex: 1 0 auto; }
 .fc-vite { position: absolute; left: calc((100% - var(--pupitre)) / 2); bottom: 24px; transform: translateX(-50%); display: none; background: #7fd6cc; }
 .fc-vite.fc-vu { display: block; } .fc-vite.fc-fort { background: #ffd23c; }
-.fc-collee { width: 220px; }
+.fc-collee { width: 200px; } .fc-collee canvas, .fc-collee canvas.fc-peint { max-width: 118px; } .fc-collee p { font-size: 12px; } .fc-collee b { font-size: 19px; }
 @media (max-height: 500px) { .fc-collee { width: 156px; bottom: 6px; left: 24px; padding: 8px 6px 5px; } .fc-collee canvas, .fc-collee canvas.fc-peint { max-width: 92px; } .fc-collee b { font-size: 15px; } .fc-collee p { font-size: 10px; } .fc-vite { font-size: 15px; } }
 .fc-vite { left: calc((100% - var(--pupitre)) / 2 + 80px); white-space: nowrap; }
+
+/* ───── l'écran titre ───── */
+.fc-accueil { position: fixed; inset: 0; z-index: 5; background: #16506e; }
+body.fc-a-l-affiche .fc-ui { visibility: hidden; }
+.fc-affiche { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 12% 30%; }
+.fc-entrees { position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 12px; width: min(360px, 40vw); animation: fc-entrees .4s ease-out both; }
+@keyframes fc-entrees { from { opacity: 0; translate: -30px 0; } to { opacity: 1; translate: 0 0; } }
+.fc-entree { display: flex; flex-direction: column; justify-content: center; text-align: left; min-height: 62px; padding: 5px 16px 6px; border-width: 4px; border-radius: 16px; line-height: 1.05; }
+.fc-entree b { font: 400 29px/1 "Bangers", "Arial Black", sans-serif; letter-spacing: .8px; }
+.fc-entree span { font-size: 14px; margin-top: 2px; }
+.fc-e-maison { background: #ffd23c; rotate: -1.2deg; } .fc-e-armageddon { background: #d5231c; color: #fff3d0; rotate: .8deg; }
+.fc-e-atelier { background: #7fd6cc; rotate: -.6deg; } .fc-e-cinema { background: #fff3d0; rotate: 1deg; }
+.fc-huile { position: absolute; left: 24px; bottom: 24px; margin: 0; background: #fff3d0; border: 4px solid #241a22; border-radius: 16px; padding: 10px 22px; font: 400 30px "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; }
+@media (max-height: 500px) {
+  .fc-affiche { object-position: 12% 40%; }
+  .fc-entrees { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 10px; width: min(470px, 58vw); bottom: 24px; }
+  .fc-entree { min-height: 56px; padding: 4px 10px 5px; border-width: 3px; }
+  .fc-entree b { font-size: 19px; white-space: nowrap; letter-spacing: .3px; } .fc-entree span { font-size: 11px; }
+}
+
+/* ───── le plan de la maison ───── */
+.fc-plan { width: min(1080px, 94vw); height: min(720px, 94vh); display: flex; flex-direction: column; }
+.fc-plan header { display: flex; align-items: center; gap: 12px; color: #fff3d0; padding: 0 2px 6px; }
+.fc-plan h2 { flex: 1; margin: 0; font: 400 34px/1 "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; white-space: nowrap; }
+.fc-plan header span { font-size: 22px; color: #ffd23c; }
+.fc-plan-voile { background: rgba(20, 12, 22, .95); }
+.fc-toit { flex: .34 1 0; min-height: 0; background: #b0392c repeating-linear-gradient(0deg, #0000 0 11px, rgba(36, 26, 34, .35) 11px 14px); clip-path: polygon(50% 0, 100% 100%, 0 100%); margin: 0 -6px; }
+.fc-etage { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 6px 10px; background: #e8c98a; border: 4px solid #241a22; border-bottom-width: 0; min-height: 0; }
+.fc-etage.fc-grenier { grid-template-columns: repeat(3, 1fr); padding-left: 9%; padding-right: 9%; background: #a8552f; border-radius: 10px 10px 0 0; }
+.fc-plan > .fc-etage { flex: 1 1 0; }
+.fc-plan > .fc-etage:last-child { border-bottom-width: 7px; border-radius: 0 0 10px 10px; }
+.fc-piece { position: relative; overflow: hidden; min-width: 0; min-height: 0; height: 100%; padding: 0; border-radius: 8px; background: #7c5a86; box-shadow: 2px 3px 0 rgba(20, 10, 20, .45); }
+.fc-piece canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fc-piece b { position: absolute; left: 0; top: 0; background: #241a22; color: #ffd23c; font: 400 22px/1 "Bangers", "Arial Black", sans-serif; padding: 3px 9px 2px; border-radius: 0 0 9px 0; }
+.fc-piece em { position: absolute; right: 4px; top: 2px; font-style: normal; font-size: 16px; color: #fff; -webkit-text-stroke: 3px #241a22; paint-order: stroke fill; letter-spacing: 1px; }
+.fc-piece em.fc-or { color: #ffc61a; }
+.fc-piece span { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255, 243, 208, .94); border-top: 2px solid #241a22; font-size: 14px; line-height: 1.1; padding: 3px 4px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-piece.fc-suivante { border-color: #fff3d0; box-shadow: 0 0 0 3px #d5231c; animation: fc-respire 1.6s ease-in-out infinite; }
+.fc-piece.fc-ici span { background: #ffd23c; }
+@keyframes fc-respire { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
+@media (max-height: 500px) {
+  .fc-plan { height: 96vh; }
+  .fc-plan header { gap: 8px; padding-bottom: 3px; } .fc-plan h2 { font-size: 22px; } .fc-plan header span { font-size: 16px; }
+  .fc-etage { gap: 6px; padding: 3px 6px; border-width: 3px; border-bottom-width: 0; }
+  .fc-piece b { font-size: 15px; padding: 2px 6px 1px; } .fc-piece em { font-size: 12px; } .fc-piece span { font-size: 11px; padding: 1px 3px 2px; }
+  .fc-toit { flex: .25 1 0; } .fc-etage.fc-grenier { padding-left: 9%; padding-right: 9%; }
+}
+
+/* ───── la main dessinée de la première fois ───── */
+.fc-main { position: fixed; width: 58px; height: 72px; margin: -4px 0 0 -22px; pointer-events: none; z-index: 3; filter: drop-shadow(3px 4px 0 rgba(20, 10, 20, .45)); animation: fc-glisse 2.6s ease-in-out both; }
+.fc-main svg { width: 100%; height: 100%; }
+@keyframes fc-glisse { 0% { opacity: 0; translate: 0 30px; } 14% { opacity: 1; translate: 0 0; } 24% { translate: 0 0; } 46% { translate: calc(0px - var(--course)) 0; } 72% { translate: var(--course) 0; opacity: 1; } 86% { translate: 0 0; opacity: 1; } 100% { opacity: 0; translate: 0 26px; } }
+@media (max-height: 500px) { .fc-main { width: 44px; height: 55px; margin-left: -17px; } }
+/* au téléphone aussi, la phrase du niveau se lit avant de se replier */
+@media (max-height: 500px) { .fc-titre small { display: block; font-size: 11px; line-height: 1.15; margin-top: 1px; } .fc-titre { max-width: 250px; } }

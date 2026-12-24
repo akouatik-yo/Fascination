@@ -91,6 +91,7 @@
       const r = file.shift();
       page = feuille(r, racine, 'fc-collee');
       el('small', null, 'Nouvelle page du carnet', page);
+      if (o.surPage) o.surPage(page);
       const p = page;
       const partir = () => { if (page !== p) return; clearTimeout(minuterie); p.classList.add('fc-part'); page = null; setTimeout(() => { p.remove(); suivante(); }, 380); };
       p.addEventListener('pointerdown', partir);

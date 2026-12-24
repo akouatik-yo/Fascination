@@ -322,11 +322,73 @@
     J.s.camera(Object.assign({ coupe: true, atelier: true }, PLAN));
     setTimeout(cadrer, 80);
   }
+  /* repli sans dessin 3D : une silhouette */
   function puce(type) {
     const t = FC.types[type] || {}, c = ((FC.couleurMatiere || {})[t.matiere] || ['#c9a06a'])[0];
     const f = t.forme === 'boule' ? '<circle cx="14" cy="14" r="11"/>' : t.forme === 'cylindre' ? '<path d="M6 7c0-5 16-5 16 0v14c0 5-16 5-16 0z"/><path d="M6 7c0 5 16 5 16 0" fill="none"/>' : t.forme === 'cone' ? '<path d="M14 3l11 22H3z"/>' : t.forme === 'bac' ? '<path d="M3 6h4v16h14V6h4v20H3z"/>' : t.forme === 'compose' ? '<path d="M3 8h22v5H3zM6 13h3v12H6zM19 13h3v12h-3z"/>' : '<path d="M4 9l5-4h15v14l-5 4H4z"/><path d="M4 9h15v14M19 9l5-4" fill="none"/>';
     return '<svg viewBox="0 0 28 28" aria-hidden="true" style="fill:' + c + '">' + f + '</svg>';
   }
+  /* les vraies vignettes : chaque modèle est photographié une fois par le rendu du jeu, hors écran, puis gardé en mémoire.
+     Une par image au plus : la palette s'ouvre tout de suite et les photos arrivent une à une. */
+  const PHOTO = { l: 192, h: 128, fond: 0xfff6dd }, photos = new Map(), attente = [];
+  let pellicule = null, enCours = false;
+  function photographier(type) {
+    const T = g.THREE, s = J.s, R = s && s.rendu, U = FC.U; if (!T || !R || !FC.modele || !U) return null;
+    const def = FC.types[type] || {};
+    const mod = FC.modele(type, { taille: def.taille, matiere: def.matiere, forme: def.forme });
+    if (!pellicule) pellicule = { rt: new T.WebGLRenderTarget(PHOTO.l, PHOTO.h, { samples: 4, depthBuffer: true }), sc: new T.Scene(), cam: new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100), px: new Uint8Array(PHOTO.l * PHOTO.h * 4) };
+    const { rt, sc, cam, px } = pellicule;
+    // le verre du jeu regarde à travers le décor : pour la photo, un verre teinté tout simple et son trait
+    const verre = FC.formeVerre && FC.formeVerre(type, (def.taille || [0.5, 0.5, 0.5]).slice());
+    if (verre) {
+      const teinte = new T.Color(verre[1]).convertLinearToSRGB();
+      mod.add(new T.Mesh(verre[0], new T.MeshBasicMaterial({ color: teinte.clone().multiplyScalar(0.86), transparent: true, opacity: 0.6, depthWrite: false })));
+      const bord = new T.Mesh(verre[0], new T.MeshBasicMaterial({ color: 0x241a22, side: T.BackSide })); bord.scale.setScalar(1.05); mod.add(bord);
+    }
+    sc.add(mod); mod.updateMatrixWorld(true);
+    const boite = new T.Box3().setFromObject(mod), c = boite.getCenter(new T.Vector3());
+    cam.position.set(0.45, 0.42, 1).normalize().multiplyScalar(30).add(c); cam.up.set(0, 1, 0); cam.lookAt(c); cam.updateMatrixWorld(true); cam.layers.enableAll();
+    let x = 0, y = 0; const v = new T.Vector3();
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? boite.max.x : boite.min.x, i & 2 ? boite.max.y : boite.min.y, i & 4 ? boite.max.z : boite.min.z).applyMatrix4(cam.matrixWorldInverse); x = Math.max(x, Math.abs(v.x)); y = Math.max(y, Math.abs(v.y)); }
+    const demi = Math.max(y, x * PHOTO.h / PHOTO.l, 0.05) * 1.07;
+    cam.left = -demi * PHOTO.l / PHOTO.h; cam.right = -cam.left; cam.top = demi; cam.bottom = -demi; cam.updateProjectionMatrix();
+    // le trait d'encre se règle sur la taille de la photo, l'ombre portée et les lueurs de la scène ne comptent pas
+    const avant = { res: U.uRes.value.clone(), px: U.uPx.value, cam: U.uCam.value.clone(), omb: U.uOmbOn && U.uOmbOn.value, lp: U.uLp && U.uLp.value.map((q) => q.w), cible: R.getRenderTarget(), coul: R.getClearColor(new T.Color()), a: R.getClearAlpha() };
+    U.uRes.value.set(PHOTO.l, PHOTO.h); U.uPx.value = 1; U.uCam.value.copy(cam.position);
+    if (U.uOmbOn) U.uOmbOn.value = 0; if (U.uLp) for (const q of U.uLp.value) q.w = 0;
+    R.setRenderTarget(rt); R.setClearColor(new T.Color(PHOTO.fond).convertLinearToSRGB(), 1); R.clear(); R.render(sc, cam);
+    R.readRenderTargetPixels(rt, 0, 0, PHOTO.l, PHOTO.h, px);
+    R.setRenderTarget(avant.cible); R.setClearColor(avant.coul, avant.a);
+    U.uRes.value.copy(avant.res); U.uPx.value = avant.px; U.uCam.value.copy(avant.cam); if (U.uOmbOn) U.uOmbOn.value = avant.omb; if (U.uLp) U.uLp.value.forEach((q, i) => { q.w = avant.lp[i]; });
+    sc.remove(mod);
+    // le fond de la photo devient transparent (la carte peut être crème ou jaune)
+    const f0 = px[0], f1 = px[1], f2 = px[2], toile = document.createElement('canvas'); toile.width = PHOTO.l; toile.height = PHOTO.h;
+    const ctx = toile.getContext('2d'), im = ctx.createImageData(PHOTO.l, PHOTO.h); let pleins = 0;
+    for (let j = 0; j < PHOTO.h; j++) for (let i = 0; i < PHOTO.l; i++) {
+      const k = ((PHOTO.h - 1 - j) * PHOTO.l + i) * 4, q = (j * PHOTO.l + i) * 4, fond = Math.abs(px[k] - f0) + Math.abs(px[k + 1] - f1) + Math.abs(px[k + 2] - f2) < 4;
+      im.data[q] = px[k]; im.data[q + 1] = px[k + 1]; im.data[q + 2] = px[k + 2]; im.data[q + 3] = fond ? 0 : 255; if (!fond) pleins++;
+    }
+    if (pleins < 40) return null;               // rien de visible : la silhouette fera l'affaire
+    ctx.putImageData(im, 0, 0);
+    return toile;
+  }
+  function developper() {
+    if (enCours) return; enCours = true;
+    const suite = () => {
+      const t = attente.shift(); if (!t) { enCours = false; return; }
+      if (!photos.has(t.type)) { let p = null; try { p = photographier(t.type); } catch (e) { console.warn('Fracas, vignette « ' + t.type + ' » : ' + e.message); } photos.set(t.type, p); }
+      if (t.b.isConnected) montrerPhoto(t.b, t.type);
+      requestAnimationFrame(suite);
+    };
+    requestAnimationFrame(suite);
+  }
+  function montrerPhoto(b, type) {
+    const p = photos.get(type), ancien = b.querySelector('svg'); if (!p || !ancien) return;
+    const c = document.createElement('canvas'); c.width = p.width; c.height = p.height; c.getContext('2d').drawImage(p, 0, 0); c.setAttribute('aria-hidden', 'true');
+    ancien.replaceWith(c);
+  }
+  function vignetter(b, type) { if (photos.has(type)) montrerPhoto(b, type); else { attente.push({ b, type }); developper(); } }
+  FC.atelierVignette = (type) => { if (!photos.has(type)) photos.set(type, photographier(type)); return photos.get(type); };
   function palette() {
     const p = etat.pan; p.textContent = '';
     const tete = el('div', 'fc-at-fam', null, p);
@@ -338,6 +400,7 @@
       if (!FC.types[type]) continue;
       const b = bouton(gr, etat.pose === type ? 'fc-ici' : '', '', () => { etat.pose = etat.pose === type ? null : type; etat.lien = null; for (const x of gr.children) x.classList.remove('fc-ici'); if (etat.pose) { b.classList.add('fc-ici'); choisir(null); dire('Touche la scène pour poser, ou glisse l’objet depuis ici.'); } });
       b.innerHTML = puce(type) + '<span></span>'; b.lastChild.textContent = nomDe(type);
+      vignetter(b, type);
       // glisser depuis la palette
       b.addEventListener('pointerdown', (e) => { etat.tire = { type, x: e.clientX, y: e.clientY, parti: false }; });
     }
@@ -421,6 +484,8 @@
     if (!sur || !sur.classList.contains('fc-at-surface')) return;
     const p = surPlan(e.clientX, e.clientY, etat.z); etat.pose = null; poser(t.type, p.x, etat.z, p.y); palette();
   });
+  // un doigt parti faire défiler la palette ne pose rien
+  addEventListener('pointercancel', () => { if (etat) etat.tire = null; });
   addEventListener('resize', () => { if (etat) setTimeout(marges, 60); });
 
   let retourHud = null;

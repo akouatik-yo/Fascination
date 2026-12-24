@@ -1,6 +1,6 @@
 /* Armageddon 7 · Les tours infernales (reçu n° 79) */
 FC.sinistre({ id: 'arm-tours', nom: 'Les tours infernales', decor: 'grenier', phrase: 'Trois tours, beaucoup de poudre et un architecte injoignable.',
-  munitions: { boule: 4, braise: 3, bombe: 2, scie: 3, enclume: 2, rafale: 2 } }, function (o) {
+  munitions: { boule: 4, braise: 3, bombe: 2, scie: 3, enclume: 2, rafale: 2 }, etoile3: { part: .97, tirs: 2 } }, function (o) {
   [-3.5, 0, 3.5].forEach(function (x, i) {
     var z = i === 1 ? -2.4 : -1.4, y = 0, k, etages = 3;
     for (k = 0; k < etages; k++) {

@@ -94,6 +94,44 @@
       { m: 'sable', titre: 'Le sable', son: { s: '#iSon', avant: [{ s: '#bReglages' }] }, sonGestes: ['lent'], scenes: [ { s: '[data-v=dunes]', nom: 'les dunes', cle: 'dunes', g: 'tout' }, { s: '[data-v=archipel]', nom: 'l’archipel', cle: 'archipel' } ] },
       { m: 'graveur', titre: 'Le Graveur à deux mains', son: { rang: 'Son', avant: [{ s: '[data-id=reglages]' }] }, scenes: [ { t: 'Pendules', s: '.e-onglet', cle: 'pendules', g: 'tout' }, { t: 'Compas', s: '.e-onglet', cle: 'compas' }, { t: 'Fils', s: '.e-onglet', bonus: true }, { t: 'Cuivre', s: '.e-onglet', cle: 'cuivre' }, { t: 'Machine', s: '.e-onglet', cle: 'machine', bonus: true } ] },
       { m: 'sillage', titre: 'Sillage', son: { t: 'Lancer l’écoute' }, scenes: [ { ici: true, nom: 'première vue', cle: 'vue', g: 'leger', repos: 8 }, { t: 'Vue suivante', nom: 'vue suivante' }, { t: 'Vue suivante', nom: 'troisième vue', bonus: true } ] } ] },
+    { titre: 'L’Orchestre impossible', modules: [
+      { m: 'lutherie', titre: 'L’Orchestre impossible', sonApres: true, son: { t: 'Écoute-le' }, sonGestes: [], scenes: [
+        { s: '.lu-objet[aria-label="L’Arche invisible"]', nom: 'L’Arche invisible', cle: 'arche', g: 'tout', qualites: true },
+        { s: '.lu-objet[aria-label="Le Grognon"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'Le Grognon', cle: 'grognon' },
+        { s: '.lu-objet[aria-label="La Chorale de cailloux"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'La Chorale de cailloux', cle: 'galets' },
+        { s: '.lu-objet[aria-label="La Rouleuse de billes"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'La Rouleuse de billes', cle: 'rouleuse', g: 'tout' },
+        { s: '.lu-objet[aria-label="La Boîte à musique à percer"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'La Boîte à musique à percer', cle: 'boite' },
+        { s: '.lu-objet[aria-label="Les Verres mouillés"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'Les Verres mouillés', cle: 'verres' },
+        { s: '.lu-objet[aria-label="Le Carillon des vents"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'Le Carillon des vents', cle: 'carillon' },
+        { s: '.lu-objet[aria-label="Le Chœur des ombres"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'Le Chœur des ombres', cle: 'ombres' },
+        { s: '.lu-objet[aria-label="La Dompteuse d’orage"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'La Dompteuse d’orage', cle: 'orage' },
+        { s: '.lu-objet[aria-label="Le Manège des illusions"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'Le Manège des illusions', cle: 'manege' },
+        { s: '.lu-objet[aria-label="La Grimace"]', avant: [{ s: '.lu-retour', vite: true }], nom: 'La Grimace', cle: 'grimace' },
+        { cible: { s: '.lu-morceau' }, avant: [{ s: '.lu-retour', vite: true }, { t: 'Petit concert' }], nom: 'le petit concert', cle: 'concert', g: 'rien', repos: 40 } ] } ] },
+    { titre: 'Fracas', modules: [
+      { m: 'fracas', titre: 'Fracas !', scenes: [
+        { ici: true, nom: 'l’écran titre', cle: 'titre', g: 'rien' },
+        { s: '.fc-piece[data-niveau="1"]', avant: [{ s: '.fc-e-maison' }, { s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 1', cle: 'n1' },
+        { xy: [0.935, 0.855], nom: 'un tir au niveau 1', cle: 'tir1', g: 'rien', repos: 10 },
+        { s: '.fc-piece[data-niveau="3"]', avant: [{ s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 3', cle: 'n3' },
+        { xy: [0.935, 0.855], nom: 'un tir au niveau 3', cle: 'tir3', g: 'rien', repos: 10 },
+        { s: '.fc-piece[data-niveau="8"]', avant: [{ s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 8', cle: 'n8' },
+        { xy: [0.935, 0.855], nom: 'un tir au niveau 8', cle: 'tir8', g: 'rien', repos: 10 },
+        { s: '.fc-piece[data-niveau="10"]', avant: [{ s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 10', cle: 'n10' },
+        { xy: [0.935, 0.855], nom: 'un tir au niveau 10', cle: 'tir10', g: 'rien', repos: 10 },
+        { s: '.fc-salles .fc-carte', i: 0, avant: [{ s: '.fc-b-niveaux' }, { s: '.fc-vers-titre' }, { s: '.fc-e-armageddon' }], toujours: true, nom: 'Armageddon', cle: 'armageddon' },
+        { xy: [0.935, 0.855], nom: 'un tir d’Armageddon', cle: 'tirarma', g: 'rien', repos: 10 },
+        { s: '.fc-e-atelier', avant: [{ s: '.fc-b-niveaux' }, { s: '.fc-vers-titre' }], toujours: true, nom: 'l’atelier', cle: 'atelier', g: 'tout' },
+        { s: '.fc-seance .fc-actions button', avant: [{ t: 'Quitter l’atelier' }, { s: '.fc-b-niveaux' }, { s: '.fc-vers-titre' }, { s: '.fc-e-cinema' }], toujours: true, nom: 'le cinéma', cle: 'cinema', g: 'rien', repos: 20 } ] } ] },
+    { titre: 'Cherche et trouve', modules: [
+      { m: 'cherche', titre: 'Le grand livre des trouvailles', scenes: [
+        { ici: true, nom: 'le livre', cle: 'livre', g: 'leger', repos: 8 },
+        { t: 'Sommaire', s: '.signet', nom: 'le sommaire', cle: 'sommaire' },
+        { s: '.sommaire .mini', i: 0, nom: 'une planche', cle: 'planche', g: 'rien' },
+        { s: '.planche .ouvrir', nom: 'un tableau', cle: 'tableau', g: 'tout', qualites: true },
+        { s: '#tableau .indice', nom: 'un indice', cle: 'indice', g: 'rien' },
+        { t: 'Les six grands', s: '.signet', avant: [{ s: '#b-livre' }], nom: 'les six grands', cle: 'grands' },
+        { s: '.tuile', i: 0, nom: 'un grand tableau', cle: 'grand', g: 'tout' } ] } ] },
   ];
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
   /* Mesures du téléphone avec la version 7 (23/12), pour la comparaison du rapport : « module|étape » → [images par seconde au repos,

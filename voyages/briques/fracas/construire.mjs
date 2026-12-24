@@ -20,7 +20,7 @@ const RENDU = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', 'fc-ren
 const JEU = ['../son/moteur-son.js', 'fc-images-jeu.js', 'fc-son.js', 'fc-carnet.js', 'fc-machine.js', 'fc-jeu.js'];
 const fichiers = fs.readdirSync(ICI).filter((f) => /^fc-.*\.js$/.test(f)).sort();
 // les modes (Armageddon, atelier, cinéma) : après le jeu, avant son démarrage ; absents tant qu'ils ne sont pas écrits
-const APRES = ['fc-armageddon.js', 'fc-atelier.js', 'fc-cinema.js'];
+const APRES = ['fc-armageddon.js', 'fc-atelier.js', 'fc-cinema.js', 'fc-accueil.js'];
 const connus = new Set([...MOTEUR, ...RENDU, ...JEU, ...APRES]);
 // ce que les autres ajoutent : un autre fc-moteur*, un autre fichier de rendu
 const moteurPlus = fichiers.filter((f) => f.startsWith('fc-moteur') && !connus.has(f));

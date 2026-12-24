@@ -24,7 +24,8 @@ import android.webkit.RenderProcessGoneDetail;
    Compilé contre l'android.jar de l'API 16 (celui que l'outil de construction sait récupérer) : les appels plus
    récents passent par la réflexion, et les deux classes de WebKit plus récentes sont copiées en « stubs » de compilation. */
 public class MainActivity extends Activity {
-    private static final int DEMANDE_CAPTEURS = 7;
+    private static final int DEMANDE_CAPTEURS = 7, DEMANDE_FICHIER = 8;
+    private ValueCallback<Uri[]> choixFichier;   // la page attend le fichier choisi
     private WebView web;
     private PermissionRequest enAttente;
     private PontExport pont;
@@ -52,7 +53,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
-        s.setAllowContentAccess(false);
+        s.setAllowContentAccess(true);                       // un document choisi par <input type=file> est une adresse content://
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setSaveFormData(false);
@@ -79,6 +80,10 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() { public void run() { capteurs(r); } });
             }
             public void onPermissionRequestCanceled(PermissionRequest r) { if (enAttente == r) enAttente = null; }
+            // <input type="file"> (ouvrir un montage, une musique) : le sélecteur de documents d'Android, sans permission de stockage
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> retour, WebChromeClient.FileChooserParams p) {
+                return choisirFichier(retour, p.getAcceptTypes(), p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+            }
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -97,6 +102,43 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+    }
+
+    /* La page n'aura que ce que la personne choisit. Un type média (image, son, vidéo) filtre la liste ; pour le reste (un
+       montage .json, que certains rangements disent « application/octet-stream ») on montre tout : la page vérifie le contenu. */
+    private boolean choisirFichier(ValueCallback<Uri[]> retour, String[] acceptes, boolean plusieurs) {
+        rendreFichiers(null);                                 // une demande restée ouverte est close
+        choixFichier = retour;
+        java.util.List<String> types = new java.util.ArrayList<String>();
+        boolean tout = acceptes == null || acceptes.length == 0;
+        if (!tout) for (String a : acceptes) for (String t : a.split(",")) {
+            t = t.trim();
+            if (t.startsWith("image/") || t.startsWith("audio/") || t.startsWith("video/")) types.add(t); else if (t.length() > 0) tout = true;
+        }
+        Intent i = new Intent("android.intent.action.OPEN_DOCUMENT");   // API 19
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(!tout && types.size() == 1 ? types.get(0) : "*/*");
+        if (!tout && types.size() > 1) i.putExtra("android.intent.extra.MIME_TYPES", types.toArray(new String[0]));
+        if (plusieurs) i.putExtra("android.intent.extra.ALLOW_MULTIPLE", true);
+        try { startActivityForResult(i, DEMANDE_FICHIER); } catch (Exception e) { rendreFichiers(null); }
+        return true;
+    }
+
+    private void rendreFichiers(Uri[] adresses) {
+        ValueCallback<Uri[]> r = choixFichier; choixFichier = null;
+        if (r != null) r.onReceiveValue(adresses);
+    }
+
+    @Override
+    protected void onActivityResult(int code, int resultat, Intent donnees) {
+        if (code != DEMANDE_FICHIER) { super.onActivityResult(code, resultat, donnees); return; }
+        Uri[] adresses = null;                                // abandon : la page reçoit « rien » et peut redemander
+        if (resultat == RESULT_OK && donnees != null) {
+            android.content.ClipData lot = donnees.getClipData();
+            if (lot != null && lot.getItemCount() > 0) { adresses = new Uri[lot.getItemCount()]; for (int k = 0; k < adresses.length; k++) adresses[k] = lot.getItemAt(k).getUri(); }
+            else if (donnees.getData() != null) adresses = new Uri[] { donnees.getData() };
+        }
+        rendreFichiers(adresses);
     }
 
     private void telechargement(String url, String cd, String mime) {
@@ -122,6 +164,7 @@ public class MainActivity extends Activity {
     }
 
     private void recreer() {
+        choixFichier = null;
         if (web != null) { web.destroy(); web = null; }
         creerWeb();
         immersif();

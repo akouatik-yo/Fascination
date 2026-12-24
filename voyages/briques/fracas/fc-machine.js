@@ -219,7 +219,7 @@
     const monde = new TH.Group(); monde.name = 'machine-monde'; scene.add(monde);
     const pupitre = new TH.Group(); pupitre.name = 'machine-pupitre'; pupitre.visible = false; scene.add(pupitre);
     // une petite lampe propre au pupitre : lisible même dans un niveau sombre
-    let niv = null, mo = null, stock = {}, ordre = [], annulable = false, pretTir = true, ralenti = false, indice = false, poidsVisibles = false, feutre = false;
+    let niv = null, mo = null, stock = {}, ordre = [], annulable = false, pretTir = true, ralenti = false, indice = false, poidsVisibles = false, feutre = false, invite = false;
     let W = 1280, H = 800, k = 1.4, D = { w: 300, h: 380 }, sale = true;
     const son = (n, p) => { if (M.surSon) M.surSon(n, p); };
     const bruit = () => { if (M.surChange) M.surChange(M.valeurs); };
@@ -968,6 +968,8 @@
       return M;
     };
     M.indiceCreuset = function (b) { indice = !!b; return M; };
+    // la première fois : la molette frémit et BIM respire (aucun texte)
+    M.invite = function (b) { invite = !!b; return M; };
     // le joueur tient-il une commande de la machine ? (les minuteurs ralentissent)
     M.tenu = () => { for (const d of doigts.values()) if (d.nom && d.nom !== 'rien' && d.nom !== 'scene') return true; else if (d.nom === 'scene' && d.vise) return true; return false; };
     M.annulable = function (b) { annulable = !!b; if (P.retour && P.retour.args[0] !== annulable) P.retour.refaire(annulable); return M; };
@@ -1094,7 +1096,8 @@
       P.curseur.position.y = P.curseurY[0] + (P.curseurY[1] - P.curseurY[0]) * (v.inclinaison - ia) / (ib - ia);
       const [fa, fb] = M.bornes.puissance, fu = (v.puissance - fa) / (fb - fa);
       P.pot.rotation.z = Math.PI * 0.75 - Math.PI * 1.5 * fu + Math.sin(temps * 31) * 0.012 * fu * fu;
-      const am = v.plateau * 0.09;
+      let am = v.plateau * 0.09;
+      if (invite && !v.plateau) { const q = temps % 2.8; if (q < 0.7) am += Math.sin(q * 38) * 0.16 * (1 - q / 0.7); }
       P.tambour.rotation.y = am;
       const [G1, G2, G3, phi1, phi2] = P.trainDef;
       const t1 = v.plateau * 0.11 + (P.recul || 0) * 2;
@@ -1105,6 +1108,7 @@
       P.enfonce = Math.max(0, (P.enfonce || 0) - dt * 4);
       const tenu = [...doigts.values()].some((d) => d.nom === 'bim');
       P.bim.position.z = 18 - (tenu ? 11 : P.enfonce * 9);
+      P.bim.scale.setScalar(invite && !tenu ? 1 + 0.09 * Math.max(0, Math.sin(temps * 3.6)) : 1);
       const pr = pretTir && M.charge && dispo(M.charge) > 0;
       P.lampe.material.uniforms.c.value.setHex(pr ? (Math.sin(temps * 5) > -0.4 ? 0x55ff6a : 0x2f9a3c) : 0xd5231c).convertLinearToSRGB();
       P.mano.rotation.z = 1.9 - 3.8 * fu + Math.sin(temps * 17) * 0.05 + (P.recul || 0) * Math.sin(temps * 60);

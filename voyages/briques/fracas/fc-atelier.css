@@ -109,6 +109,7 @@ body.fc-atelier .fc-ui { display: none; }
 .fc-at-objets { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 7px; padding: 0 4px 4px 0; touch-action: pan-y; }
 .fc-at-objets .fc-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px; min-height: 66px; font-size: 12px; line-height: 1.1; }
 .fc-at-objets svg { width: 32px; height: 32px; stroke: #241a22; stroke-width: 2; stroke-linejoin: round; }
+.fc-at-objets canvas { width: 100%; max-width: 96px; height: 50px; object-fit: contain; pointer-events: none; }
 .fc-at-sel { position: absolute; left: 24px; bottom: 12px; right: 308px; display: none; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fc-at-sel b { background: #241a22; color: #ffd23c; border-radius: 8px; padding: 4px 10px; font-weight: 400; font-size: 15px; }
 .fc-at-sel .fc-btn { font-size: 14px; padding: 0 7px; min-width: 44px; }
@@ -150,3 +151,5 @@ body.fc-atelier .fc-ui { display: none; }
   .fc-fichiers { padding: 6px 12px 10px; gap: 6px; }
   .fc-fichiers .fc-large { font-size: 15px; padding: 0 9px; }
 }
+
+@media (max-height: 500px) { .fc-at-objets canvas { height: 40px; max-width: 78px; } .fc-at-objets .fc-btn { min-height: 62px; font-size: 11px; padding: 3px 1px; } .fc-at-objets { gap: 6px; } }

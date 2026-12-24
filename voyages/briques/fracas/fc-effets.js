@@ -85,11 +85,26 @@ FC.effets = function (s) {
   for (let i = 0; i < 7; i++) { const gr = new T.Group(), ep = [], et = new T.Mesh(ETO[i % 3], new T.ShaderMaterial({ uniforms: { c1: { value: new T.Color() }, c2: { value: new T.Color() }, o: { value: 1 } }, vertexShader: V_ET, fragmentShader: F_ET, transparent: true, depthWrite: false, depthTest: false })); et.renderOrder = 20 + i * 10; gr.add(et); for (let k = 0; k < 6; k++) { const m = new T.Mesh(GM, mM()); m.renderOrder = 21 + i * 10 + k; m.material.uniforms.d.value = k < 5 ? 1 : 0; gr.add(m); ep.push(m); } gr.visible = false; devant.add(gr); mots.push({ gr, et, ep, t: 9, d: 1 }); } let mi = 0; const dernier = {};
   const STY = { feu: ['#ff8a12', '#d8240c', '#fff1a8', '#ffb01e'], eau: ['#35c4ea', '#0b5fae', '#ffffff', '#a6ecff'], choc: ['#ffd21e', '#e8541a', '#ffffff', '#ffe27a'], verre: ['#a6f1ff', '#2a86c8', '#ffffff', '#d4f7ff'], mou: ['#a6e23a', '#3f8a1c', '#fbffe0', '#d8f58a'], elec: ['#8fd0ff', '#5a2be0', '#ffffff', '#c9b8ff'], bois: ['#ffb45a', '#a34a14', '#fff6e0', '#ffd9a0'], froid: ['#d8f6ff', '#3f8fd0', '#ffffff', '#bfe9ff'], or: ['#ffe25a', '#d88a0c', '#ffffff', '#fff0a0'] };
 
+  /* deux mots ne se recouvrent pas : le nouveau se pousse à côté ou au-dessus ; le même mot, au même endroit, n'est pas redit */
+  const PLACES = [[0, 0], [0, 1], [1, .35], [-1, .35], [0, 2], [1, 1.4], [-1, 1.4], [1.9, 0], [-1.9, 0]];
+  function sePlacer(texte, x, y, e, q) {
+    const hw = e * q * 0.56, hh = e * 0.55, vivants = mots.filter((w) => w.gr.visible && w.t < w.d * 0.8);
+    const deja = vivants.find((w) => w.texte === texte && Math.abs(w.x - x) < hw * 1.6 && Math.abs(w.y - y) < hh * 3);
+    if (deja) return { deja };
+    let mieux = null, pire = 1e9;
+    for (const [i, j] of PLACES) {
+      const px = x + i * hw * 1.6, py = y + j * hh * 2.1; let gene = 0;
+      for (const w of vivants) { const dx = (w.hw + hw) - Math.abs(w.x + w.vx * w.t - px), dy = (w.hh + hh) - Math.abs(w.y + w.vy * Math.max(0, w.t) * 0.5 - py); if (dx > 0 && dy > 0) gene += dx * dy; }
+      if (gene < pire) { pire = gene; mieux = { x: px, y: py, hw, hh }; }
+      if (!gene) break;
+    }
+    return mieux;
+  }
   const F = { champ, devant, scChamp: scC, P, B, bacs: [],
     ajouter(k, x, y, z, o) { const p = P[pi = (pi + 1) % P.length]; Object.assign(p, { k, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.2, dr: 0, d: 1, t: 0, vie: 1, g: 0, fr: 0, gr: alea(), asp: 1, b: 0, sol: 0 }, o); return p; },
     brin(k, x, y, z, o) { const p = B[bi = (bi + 1) % B.length], c = o && o.c; Object.assign(p, { k, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.04, dr: 0, d: 1, t: 0, vie: 1, g: 9.8, fr: 0.4, gr: alea(), a: alea() * 6.28, va: entre(-6, 6), f: alea() * 6.28, vf: entre(-8, 8), l: 1, sol: 1, op: 1 }, o); if (!p.c || !p.c.isColor || p.c === c) p.c = new T.Color(); p.c.set(c || '#ffffff').convertLinearToSRGB(); return p; },
     arc(a, b, o) { if (vifs.length < 14) vifs.push(Object.assign({ a, b, t: 0, vie: 0.35, w: 1 }, o)); },
-    mot(texte, x, y, z, o) { o = o || {}; const m = mots[mi = (mi + 1) % mots.length], st = STY[o.style || 'choc'], im = toile(texte, st[0], st[1]); m.ep.forEach((e, k) => { e.material.uniforms.m.value = im.im; e.scale.set(im.q, 1, 1); e.position.set((5 - k) * 0.020, -(5 - k) * 0.026, k * 0.012); }); m.et.visible = o.etoile !== false; m.et.material.uniforms.c1.value.set(st[2]).convertLinearToSRGB(); m.et.material.uniforms.c2.value.set(st[3]).convertLinearToSRGB(); m.et.scale.set(im.q * 0.62, 0.95, 1); m.t = -(o.retard || 0); m.d = o.duree || 1.15; m.e = o.taille || 0.6; m.x = x; m.y = y; m.z = z; m.rot = o.rot == null ? entre(-0.22, 0.22) : o.rot; m.vx = o.vx || 0; m.vy = o.vy == null ? 0.5 : o.vy; m.gr.visible = true; return m; },
+    mot(texte, x, y, z, o) { o = o || {}; const st = STY[o.style || 'choc'], im = toile(texte, st[0], st[1]), place = sePlacer(texte, x, y, o.taille || 0.6, im.q); if (place.deja) return place.deja; x = place.x; y = place.y; const m = mots[mi = (mi + 1) % mots.length]; m.texte = texte; m.hw = place.hw; m.hh = place.hh; m.ep.forEach((e, k) => { e.material.uniforms.m.value = im.im; e.scale.set(im.q, 1, 1); e.position.set((5 - k) * 0.020, -(5 - k) * 0.026, k * 0.012); }); m.et.visible = o.etoile !== false; m.et.material.uniforms.c1.value.set(st[2]).convertLinearToSRGB(); m.et.material.uniforms.c2.value.set(st[3]).convertLinearToSRGB(); m.et.scale.set(im.q * 0.62, 0.95, 1); m.t = -(o.retard || 0); m.d = o.duree || 1.15; m.e = o.taille || 0.6; m.x = x; m.y = y; m.z = z; m.rot = o.rot == null ? entre(-0.22, 0.22) : o.rot; m.vx = o.vx || 0; m.vy = o.vy == null ? 0.5 : o.vy; m.gr.visible = true; return m; },
     motRare(cle, delai, ...a) { if (s.temps - (dernier[cle] || -9) < delai) return; dernier[cle] = s.temps; F.mot(...a); },
     vider() { for (const p of P) p.vie = 0; for (const p of B) p.vie = 0; for (const m of mots) { m.t = 99; m.gr.visible = false; } vifs.length = 0; },
     /* gerbes toutes faites */

@@ -150,8 +150,10 @@
     return { lignes, frais, total: Math.round(sous * 1.12), part, casses, objets: releve.filter((a) => !a.temoin).length };
   };
   F.MENTIONS = [[.9, 'ARMAGEDDON CERTIFIÉ'], [.72, 'CATASTROPHE HOMOLOGUÉE'], [.5, 'BEAU SINISTRE'], [.3, 'DÉGÂTS DES EAUX'], [0, 'PETIT ACCROC']];
-  // une étoile à la moitié, deux aux quatre cinquièmes, trois à 90 % en ne tirant que la moitié des boules
-  F.etoiles = (part, tirs, munitions) => (part >= .5 ? 1 : 0) + (part >= .8 ? 1 : 0) + (part >= .9 && tirs <= Math.ceil(Object.values(munitions || {}).reduce((a, b) => a + b, 0) / 2) ? 1 : 0);
+  // une étoile à 55 %, deux à 85 %, trois à 93 % en ne tirant qu'un tiers des boules (mesuré : viser au petit bonheur y arrive rarement).
+  // Une salle trop fragile peut exiger mieux : etoile3 = { part, tirs }.
+  F.trois = (munitions, salle) => Object.assign({ part: .93, tirs: Math.ceil(Object.values(munitions || {}).reduce((a, b) => a + b, 0) / 3) }, salle && salle.etoile3);
+  F.etoiles = (part, tirs, munitions, salle) => { const t = F.trois(munitions, salle); return part >= t.part && tirs <= t.tirs ? 3 : part >= .85 ? 2 : part >= .55 ? 1 : 0; };
 
   /* ───────── 3. l'habillage (navigateur seulement) ───────── */
   if (typeof document === 'undefined') return;
@@ -274,7 +276,7 @@
   function montrerFacture() {
     if (!salle || panneau) return;
     const n = salle.n, f = F.calculer(J.m, salle.releve, salle.compte), reste = resteDe();
-    const etoiles = F.etoiles(f.part, J.m.tirs, n.munitions), mention = F.MENTIONS.find((x) => f.part >= x[0])[1];
+    const etoiles = F.etoiles(f.part, J.m.tirs, n.munitions, n), mention = F.MENTIONS.find((x) => f.part >= x[0])[1];
     const scores = lire('armageddon', {}), ancien = scores[n.id] || { total: 0, etoiles: 0 };
     const record = f.total > ancien.total;
     if (J.m.tirs) { scores[n.id] = { total: Math.max(f.total, ancien.total), etoiles: Math.max(etoiles, ancien.etoiles) }; garder('armageddon', scores); }
@@ -293,7 +295,7 @@
     const tot = el('div', 'fc-total', null, feuille); el('span', null, 'Total', tot); el('b', null, ecus(f.total), tot);
     el('div', 'fc-tampon', mention, feuille);
     el('p', 'fc-bilan', '★★★'.slice(0, etoiles) + '☆☆☆'.slice(0, 3 - etoiles) + '  ' + Math.round(f.part * 100) + ' % démoli' + (record && J.m.tirs && ancien.total ? ' · nouveau record !' : ''), feuille);
-    if (etoiles < 3) el('p', 'fc-astuce', '★★★ : 90 % démoli avec la moitié des boules.', feuille);
+    if (etoiles < 3) { const t = F.trois(n.munitions, n); el('p', 'fc-astuce', '★★★ : ' + Math.round(t.part * 100) + ' % démoli avec ' + t.tirs + ' boules au plus.', feuille); }
     const act = el('div', 'fc-actions', null, feuille);
     const fermer = () => { if (panneau) { panneau.remove(); panneau = null; } };
     if (reste) bouton(act, 'fc-large', 'Continuer à casser', fermer);

@@ -104,3 +104,8 @@ Ordre des scripts : `vendor/rapier3d.js, fc-matieres.js, fc-munitions.js, fc-reg
 - Engins `rafale`, `scie`, `vortex` : dans `FC.munitions` mais pas dans `FC.munitionsBase` (le creuset les refuse) ; leur travail est un `FC.mecanismes` (`engins`), compris dans photo/restaurer.
 - Modes au menu par `FC.modes` ; ce qui suit un chargement s'inscrit dans `FC.surCharge` (liste), branchée sur `FC.jeu.surCharge`.
 - Changer les objets d'une salle ou le moteur peut défaire les tirs filmés : `essais-atelier.mjs` le voit (moins de 60 % démolis).
+
+### F6 (finition)
+- `fc-accueil.js` (après les modes) : `FC.accueil.{titre(), maison(), pret(), couvert()}` ; `M.invite(bool)` (molette et BIM) ; `FC.carnet(…, {surPage})`.
+- `F.etoiles(part, tirs, munitions, salle)` et `F.trois(munitions, salle)` ; une salle peut donner `etoile3:{part, tirs}`.
+- `FC.formeVerre(type, taille)` et `FC.atelierVignette(type)` (vignettes de l'atelier).

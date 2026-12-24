@@ -42,7 +42,7 @@ for (const engin of ['rafale', 'scie', 'vortex']) {
   vrai(FC.fusion(engin, 'boule') === null && /creuset/.test(FC.fusionRatee(engin, 'boule')), engin + ' : refuse le creuset');
   m.liberer();
 }
-vrai(FC.facture.etoiles(.4, 3, { boule: 10 }) === 0 && FC.facture.etoiles(.85, 9, { boule: 10 }) === 2 && FC.facture.etoiles(.95, 5, { boule: 10 }) === 3, 'étoiles');
+vrai(FC.facture.etoiles(.4, 3, { boule: 10 }) === 0 && FC.facture.etoiles(.86, 9, { boule: 10 }) === 2 && FC.facture.etoiles(.95, 4, { boule: 10 }) === 3 && FC.facture.etoiles(.95, 5, { boule: 10 }) === 2, 'étoiles');
 
 console.log('Atelier');
 const A = FC.atelier;

@@ -210,3 +210,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 24/12/2026 15:29 CET | Six images générées par le commanditaire (Gemini) reçues et intégrées ; habitants du Grenier en figurines de carton découpé (choix de l'atelier). | commanditaire, atelier |
 | 24/12/2026 15:31 CET | Patatras et Badaboum corrigés : scintillement disparu et crénelage très réduit sur la tablette (essai bref du commanditaire). | commanditaire |
 | 24/12/2026 15:32 CET | APK v10 : à construire quand Le Blob ET la première version de La Compagnie du Grenier sont prêts (pas avant). | commanditaire |
+| 24/12/2026 15:33 CET | APK v10, précision : si le petit train n'est pas en version complète, attendre la validation du commanditaire avant de construire. | commanditaire |

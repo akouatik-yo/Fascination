@@ -7,7 +7,7 @@ maj : 24/12/2026 15:31 (Paris)
 ## 0. EN CE MOMENT (24/12, 15 h 20)
 Le commanditaire essaie la v9 de son côté. Quota d'images épuisé jusqu'au 26/12 à 23 h : tout se modèle par le code ; il peut faire générer lui-même jusqu'à DIX images (six demandes prêtes : scratchpad `train/images-a-generer.html`, dont les écrans d'attente du train et du Blob ; rien n'en dépend).
 
-**APK v10 demandé** : le construire dès que Le Blob ET la première version du petit train sont prêts et relus, avec Patatras, Badaboum et Fracas corrigés, leurs écrans d'attente, leurs objets dans la boutique et leurs parcours de robot (19 et 20).
+**APK v10** : NE PAS la construire tant que le petit train n'est pas en version COMPLÈTE, sauf validation explicite du commanditaire (précision de 15 h 33). Le moment venu : Le Blob, le petit train, Patatras, Badaboum et Fracas corrigés, écrans d'attente, objets dans la boutique, parcours de robot 19 et 20.
 
 ### 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : le petit train, PREMIÈRE VERSION JOUABLE CE SOIR
 Demande, choix, règles, briefs : scratchpad `train/` (DEMANDE, CHOIX, COMMUN, BRIEF-1). Interfaces : `briques/grenier/CONTRAT.md`. Lancé à 15 h 10 :

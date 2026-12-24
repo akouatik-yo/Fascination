@@ -222,3 +222,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 24/12/2026 18:13 CET | Version 10 en ligne : fascinations.legeekdesbois.fr (public, non indexé), servie par Ruth depuis le commit ace5bab. | Ruth, accord du commanditaire |
 | 24/12/2026 18:15 CET | L'APK de la version 10 sera téléchargeable publiquement sur le site ; Ruth choisit la voie de transfert (256 Mo, trop gros pour un fichier GitHub). | commanditaire |
 | 24/12/2026 18:18 CET | Mettre aussi sur le site les APK de chaque module, sans la boutique, en plus de l'APK global. | commanditaire |
+| 24/12/2026 18:19 CET | Branche publique temporaire apk-temporaire autorisée pour transférer les APK à Ruth ; à supprimer par l'atelier une fois les APK en ligne. | commanditaire |

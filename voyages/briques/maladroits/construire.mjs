@@ -64,7 +64,7 @@ fs.writeFileSync(chemin('index.html'), tete + feuilles.map((f) => `<link rel="st
 // dans le fichier unique, une image citée par une feuille de style doit voyager avec elle
 const css = feuilles.map((f) => lire(f).replace(/url\(\s*["']?(?!data:)([^"')]+)["']?\s*\)/g, (tout, u) => { const c = path.join(ICI, path.dirname(f), u); if (!fs.existsSync(c)) return tout; const ext = u.split('.').pop().toLowerCase(); return 'url(data:' + ({ webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml' }[ext] || 'application/octet-stream') + ';base64,' + fs.readFileSync(c).toString('base64') + ')'; })).join('\n');
 const js = scripts.map((f) => '<script>\n' + lire(f).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n');
-fs.writeFileSync(chemin('maladroits-autonome.html'), tete + '<style>\n' + css + '\n</style>\n</head>\n<body>\n' + js + '\n' + fin);
+fs.writeFileSync(chemin('maladroits-autonome.html'), tete + '<style data-ml>\n' + css + '\n</style>\n</head>\n<body>\n' + js + '\n' + fin);
 const page = lire('maladroits-autonome.html');
 console.log('index.html : ' + scripts.length + ' scripts' + (absentes.length ? ' ; vues absentes : ' + absentes.join(', ') : ' ; les cinq vues'));
 console.log('maladroits-autonome.html : ' + (page.length / 1024).toFixed(0) + ' Ko (' + (gzipSync(page).length / 1024).toFixed(0) + ' Ko compressés)');

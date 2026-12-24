@@ -509,7 +509,7 @@ BF.monde = function (opt) {
       if (w.sommeil && vif[i]) { const e = S[s] ** 2 + S[s + 1] ** 2 + S[s + 2] ** 2 + W2; if (e < .03 && taille[comp[i]] <= 6) { if (++repose[i] > 15) figer(i); } else repose[i] = 0; if (eveil[i] && (P[p] - FX[p]) ** 2 + (P[p + 1] - FX[p + 1]) ** 2 + (P[p + 2] - FX[p + 2]) ** 2 > .006) { eveil[i] = 0; reveillerAutour(i); } }
     }
     if (w.rentre && w.ip < w.rentreFin) for (let k = 0; k < na; k++) { /* les armatures tirent les murs vers le tas */
-      const i = act[k], x = P[i * 3], s = i * 12, c = x < w.pied[0] ? -1 : x > w.pied[1] ? 1 : 0; if (!c) continue; const d = c > 0 ? x - w.pied[1] : w.pied[0] - x; if (S[s] * c > 0) S[s] *= d > .35 ? 0 : .8; if (d > .5) { if (S[s] * c > -.9) S[s] = -.9 * c; } else if (P[i * 3 + 1] > .6) S[s] -= c * 6 * DT; }
+      const i = act[k], x = P[i * 3], s = i * 12, c = x < w.pied[0] ? -1 : x > w.pied[1] ? 1 : 0; if (!c) continue; const d = c > 0 ? x - w.pied[1] : w.pied[0] - x; if (S[s] * c > 0) S[s] *= d > .35 ? 0 : .8; if (d > .4) { if (S[s] * c > -1.3) S[s] = -1.3 * c; } else if (P[i * 3 + 1] > .6) S[s] -= c * 6 * DT; }
     if (w.fut) for (let k = 0; k < na; k++) { const i = act[k], s = i * 12; if (P[i * 3 + 1] < (w.telescope ? 3 : 1) && gen[i]) { S[s] *= .94; S[s + 2] *= .94; } else if (infos[i].tombe) S[s] *= .95; else if (gen[i] && S[s] * (w.sensFut || 0) < 0) S[s] *= .9; } /* la brique cassée ne roule pas */
     if (!calme) { abimer(); briser(); if (w.ip % 2 === 0) assises(); }
     w.t += DT; w.ip++;

@@ -128,7 +128,7 @@ E.titre = function (racine) {
 
 /* ─── « Juste regarder » : les chantiers passent tout seuls ─── */
 J.regarder = function (rang) {
-  const l = BF.missions.filter((m) => m.demo); if (!l.length) return J.aller('titre'); const m = l[((rang % l.length) + l.length) % l.length];
+  const l = BF.missions.filter((m) => m.demo && !m.bientot); if (!l.length) return J.aller('titre'); const m = l[((rang % l.length) + l.length) % l.length];
   J.aller('tir', { mission: m, charges: m.demo.map((c) => Object.assign({}, c)), regarder: rang });
 };
 

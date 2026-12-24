@@ -55,7 +55,7 @@
       { nom: 'Un seul grand moulin, qui souffle loin', poses: [{ id: 'm3', piece: 'moulin', x: -2.8, y: 0, z: 1, portee: 1.4 }, { id: 'chariot', piece: 'chariot-voile', x: -.65, y: 0, z: -1.3, course: 2.4 }] }
     ] },
     saboter: [
-      { deplacer: 'chariot', vers: { course: 7.5, z: -2.1 }, promesse: 'Plus de vent, plus loin.' },
+      { deplacer: 'chariot', vers: { course: 7.5, z: -2.6 }, promesse: 'Plus de vent, plus loin.' },
       { deplacer: 'helice', vers: { ry: 180, x: -5.2 }, promesse: 'Elle décoiffait tout le monde.' }
     ],
     bravo: 'La fleur a reçu trois gouttes. Le reste du jardin, quarante litres.', ratees: ['La fleur attend. Elle a l’habitude des ingénieurs.']

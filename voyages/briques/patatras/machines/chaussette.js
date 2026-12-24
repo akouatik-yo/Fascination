@@ -27,16 +27,16 @@
       obj('gueule', 'mp-ch-gueule', 'gueule du foyer', [0, .62, -.3], [1.3, 1.1, .06], [[0, .5, 0, 1.3, .12, .06], [-.6, -.05, 0, .12, 1.0, .06], [.6, -.05, 0, .12, 1.0, .06]], '#8a4a2a', false, { chfoyer: { allume: 0 } }, 'metal'),
       obj('fond', 'mp-ch-fond', 'fond du foyer', [0, .6, -.36], [1.1, .95, .02], [[0, 0, 0, 1.1, .95, .02]], '#2a1208', false)];
     N['mp-ch-grille'] = N['mp-ch-grille'] || { nom: 'grille', matiere: 'metal', forme: 'boite', taille: [1.1, .1, .4], fixe: true, solidite: INF, ignifuge: true, aimante: 0, rebond: 0, frottement: .9 };
-    K.push({ id: 'grille', type: 'mp-ch-grille', c: [0, .12, 0] }, { id: 'g1', type: 'mp-ch-grille', c: [-.6, .42, 0], taille: [.1, .6, .4] }, { id: 'g2', type: 'mp-ch-grille', c: [.6, .3, 0], taille: [.1, .34, .4] });
+    K.push({ id: 'grille', type: 'mp-ch-grille', c: [0, .12, 0] }, { id: 'g1', type: 'mp-ch-grille', c: [-.6, .42, 0], taille: [.1, .6, .4] }, { id: 'g2', type: 'mp-ch-grille', c: [.6, 1.05, 0], taille: [.1, 1.8, .4] });
     [-.3, 0, .3].forEach(function (x, i) { K.push({ id: 'flamme' + (i + 1), type: 'mp-bougie', c: [x, .32, -.2], fixe: true, fantome: true, feu: 0 }); });
     return { objets: K, attaches: {} }; });
   MP.mecanisme('chfoyer', function (m, o, dt, s) {
     var g = o.mp.org, i, a, p = o.mp.piece; if (!m.e.mp.lance) return;
-    if (!s.allume) { for (i = 0; i < m.objets.length; i++) { a = m.objets[i]; if (a.type !== 'mp-ch-buche') continue; if (Math.abs(a.x - g[0]) < .5 && a.y < g[1] + .75) { s.allume = 1; s.t = 0; ev(m, 'declenche', o, g[0], g[1] + .5); for (i = 1; i <= 3; i++) { var f = get(m, p + '.flamme' + i); if (f) { f.feu = 1; f.temp = 500; ev(m, 'feu', f); } } } } return; }
+    if (!s.allume) { for (i = 0; i < m.objets.length; i++) { a = m.objets[i]; if (a.type !== 'mp-ch-buche') continue; if (Math.abs(a.x - g[0]) < .5 && a.y < g[1] + .75) { s.allume = 1; s.t = 0; ev(m, 'declenche', o, g[0], g[1] + .5); for (i = 1; i <= 3; i++) { var f = get(m, p + '.flamme' + i); if (f) { f.feu = 1; f.temp = 500; ev(m, 'feu', f); } } return; } } return; }
     s.t += dt; });
   piece('ch-buche', 'Bûche', 'lâchée, elle roule', function () {
-    N['mp-ch-buche'] = N['mp-ch-buche'] || { nom: 'bûche', matiere: 'bois', forme: 'boule', taille: [.46, .46, .46], masse: 3, frottement: .7, rebond: .02, solidite: INF, ignifuge: true };
-    return { objets: [{ id: 'buche', type: 'mp-ch-buche', c: [0, .23, 0], couleur: '#8a5128', ccd: true, parts: parts([.46, .46, .46], [disque(0, 0, 0, .46, .4), disque(0, 0, .21, .3, .02), disque(0, 0, .22, .14, .02)]), mp: { tenu: 1 } }], attaches: {} }; });
+    N['mp-ch-buche'] = N['mp-ch-buche'] || { nom: 'bûche', matiere: 'bois', forme: 'boule', taille: [.36, .36, .36], masse: 3, frottement: .7, rebond: .02, solidite: INF, ignifuge: true };
+    return { objets: [{ id: 'buche', type: 'mp-ch-buche', c: [0, .18, 0], couleur: '#8a5128', ccd: true, parts: parts([.36, .36, .36], [disque(0, 0, 0, .36, .34), disque(0, 0, .175, .23, .02), disque(0, 0, .185, .11, .02)]), mp: { tenu: 1 } }], attaches: {} }; });
 
   /* ───────── le manomètre, la soupape, le tuyau, les trois sifflets ───────── */
   piece('ch-manometre', 'Manomètre', 'l’aiguille grimpe jusqu’au rouge', function () {
@@ -98,7 +98,7 @@
     var chute = r.chute || 2.95, dx = r.dx || 1.6, dy = r.dy || -.45, lg = Math.hypot(dx, dy), K = [obj('fil', 'mp-ch-fil', 'fil', [dx / 2, dy / 2 + .14, -.1], [lg, .03, .02], [[0, 0, 0, lg, .025, .02]], '#3a2416', false), obj('pince', 'mp-ch-pince', 'pince à linge', [0, .08, 0], [.16, .2, .14], [[-.04, 0, 0, .06, .2, .1, 'boite', -8], [.04, 0, 0, .06, .2, .1, 'boite', 8]], '#e0a01c', true, {})];
     var col = ['#c8402c', '#f2ead8', '#c8402c'], i; K[0].rz = Math.atan2(dy, dx) / RAD;
     for (i = 0; i < 3; i++) { var L = [[0, 0, 0, TIERS, HC, .3]]; if (i === 0) L.push([-.11, -.13, 0, .14, .24, .26]); if (i === 2) L.push([.13, 0, 0, .1, HC + .03, .32]); L.push([.02, 0, .16, .06, HC + .02, .02]); if (i === 1) L.push([0, 0, .17, .1, .09, .02, 'boule']); K.push(obj('t' + (i + 1), 'mp-ch-tiers' + i, 'chaussette', [(i - 1) * TIERS, -.1, 0], [TIERS, HC, .3], L, col[i], true, {}, 'tissu')); }
-    K[1].mp.chsock = { etat: 0, t: 0, dx: dx, dy: dy, chute: chute }; return { objets: K, attaches: {} }; });
+    K[3].mp.chsock = { etat: 0, t: 0, dx: dx, dy: dy, chute: chute }; return { objets: K, attaches: {} }; });
   /* écrire la pose de la chaussette : milieu (x, y), pliage de la gauche et de la droite 0..1 */
   function pose(m, p, x, y, a, g, d, z) { [-1, 0, 1].forEach(function (k, i) { var o = get(m, p + '.t' + (i + 1)); if (!o) return; var X = x, Y = y, A = a, u = k < 0 ? g : d;
       if (!k) { place(m, o, x, y, z || 0, a); return; } var th = k * 180 * u * RAD * -1, px = k * TIERS / 2, py = HC * .55 * (k < 0 ? 1 : 2), rx = k * TIERS / 2, ry = -HC * .55 * (k < 0 ? 1 : 2);
@@ -152,15 +152,15 @@
   var P = function (id, piece_, x, y, plus) { var p = { id: id, piece: piece_, x: x, y: y }; for (var k in plus || {}) p[k] = plus[k]; return p; };
   var VX = -.7, VY = 2.35;
   var regulateur = P('regulateur', 'ch-regulateur', VX, 3.72), bielle = P('bielle', 'ch-bielle', VX, VY), tuyau = P('tuyau', 'ch-tuyau', -3.9, 4.62, { longueur: 1.3 });
-  var fil = { id: 'embraye', de: 'regulateur.bague', vers: 'embrayage.levier', par: [[-.3, 4.9, .05], [.5, 4.9, .05]], mou: .06 };
+  var fil = { id: 'embraye', de: 'regulateur.bague', vers: 'embrayage.levier', par: [[VX, 3.25, .05], [.3, 3.25, .05]], mou: .06 };
 
   MP.machines.push({
     id: 'chaussette', nom: 'La Chaussette', piece: 'cave', montage: 'porte', decor: 'armoire', tache: 'Repasser une chaussette.',
     mot: 'Douze chevaux-vapeur. Une chaussette. On ne lésine pas sur l’élégance.',
     pieces: [
       P('chaudiere', 'ch-chaudiere', -4.75, 0),
-      P('rampe', 'gouttiere', -5.95, 2.75, { longueur: 1.25, pente: 27, butee: 1 }),
-      P('buche', 'ch-buche', -5.68, 2.61),
+      P('rampe', 'gouttiere', -5.98, 2.6, { longueur: .85, pente: 22, butee: 1 }),
+      P('buche', 'ch-buche', -5.75, 2.52),
       P('manometre', 'ch-manometre', -4.75, 2.75),
       P('soupape', 'ch-soupape', -4.75, 4.32), tuyau,
       P('sifflets', 'ch-sifflets', -3.15, 4.55),
@@ -198,7 +198,7 @@
     but: [{ type: 'etat', objet: 'tiroir.tiroir', champ: 'range', min: 1, texte: 'La chaussette est rangée' }],
     reparer: { manquent: ['regulateur', 'bielle', 'tuyau'], reserve: { 'ch-regulateur': 1, 'ch-bielle': 1, 'ch-tuyau': 2, 'ch-excentrique': 1, sablier: 1 }, solutions: [
       { nom: 'À l’identique', poses: [regulateur, bielle, tuyau, { ficelle: fil }] },
-      { nom: 'Sans régulateur : un sablier compte à sa place', poses: [bielle, tuyau, { id: 'sablier', piece: 'sablier', x: .2, y: 3.95, duree: 13, chute: .9, ecart: .7 }, { ficelle: { id: 'embraye', de: 'sablier.poids', vers: 'embrayage.levier', par: [[.9, 4.0, .05]], mou: .25 } }] },
+      { nom: 'Sans régulateur : un sablier compte à sa place', poses: [bielle, tuyau, { id: 'sablier', piece: 'sablier', x: .2, y: 3.95, duree: 13, chute: .9, ecart: .7 }, { ficelle: { id: 'embraye', de: 'sablier.poids', vers: 'embrayage.levier', par: [[1.05, 5.7, .05]], mou: .25 } }] },
       { nom: 'Sans bielle : un excentrique et un ressort', poses: [regulateur, tuyau, { id: 'excentrique', piece: 'ch-excentrique', x: VX, y: VY }, { ficelle: fil }] }
     ] },
     saboter: [

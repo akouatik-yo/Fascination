@@ -13,7 +13,7 @@ const FAMILLES = [
   { id: 'peser', nom: 'Peser', vu: 'bascule', p: ['bascule', 'poids', 'seau', 'sablier', 'colonne-sable', 'cage', 'godet', 'roue-poches', 'plateau', 'equerre', 'ciseaux', 'ecran'] },
   { id: 'aimants', nom: 'Aimants', vu: 'grue-aimant', p: ['grue-aimant', 'fleau-aimant', 'aimant-cache', 'electroaimant', 'boussole', 'outil', 'interrupteur-couteau'] },
   { id: 'souffler', nom: 'Couler, souffler', vu: 'ventilateur', p: ['robinet', 'cuve-siphon', 'roue-aubes', 'moulinet', 'soufflet', 'ventilateur', 'voilier', 'ballon', 'montgolfiere', 'parapluie', 'bougie', 'eteignoir', 'bouilloire'] },
-  { id: 'tourner', nom: 'Tourner', vu: 'engrenages', p: ['engrenages', 'ascenseur', 'bielle', 'regulateur', 'roue-crans', 'croix'] },
+  { id: 'tourner', nom: 'Roues', vu: 'engrenages', p: ['engrenages', 'ascenseur', 'bielle', 'regulateur', 'roue-crans', 'croix'] },
   { id: 'sonner', nom: 'Sonner', vu: 'cloche', p: ['cloche', 'cloche-note', 'oreille', 'coucou', 'metronome', 'phonographe', 'verre', 'carillon', 'reveils', 'cymbale', 'grosse-caisse', 'corne', 'sonometre', 'edredon', 'dormeur'] },
   { id: 'tenir', nom: 'Tenir, cuisiner', vu: 'etagere', p: ['etagere', 'cale', 'table', 'grille-pain', 'beurrage'] }
 ];
@@ -83,7 +83,7 @@ const vignette = (p) => p === 'dormeur' ? '<img src="' + MP.imagesJeu['oie-dort'
 
 /* ═══ ce que l'atelier sait de chaque pièce ═══ */
 /* le geste qui la fait partir : [partie, geste, élan] */
-const DEPARTS = { bille: ['bille', 'pousser', 0.8], dominos: ['1', 'pousser', 1], boule: ['boule', 'pousser', 0.8], perchoir: ['taquet', 'armer'], balancier: ['bras', 'lacher'], marteau: ['marteau', 'pousser', 1.2], wagonnet: ['wagonnet', 'pousser', 1.6], chariot: ['chariot', 'lacher'], trappe: ['volet', 'lacher'], botte: ['botte', 'armer'], catapulte: ['cuillere', 'armer'], 'boite-ressort': ['tete', 'armer'], arbalete: ['tete', 'armer'], poids: ['poids', 'lacher'], seau: ['seau', 'lacher'], cage: ['cage', 'lacher'], eteignoir: ['eteignoir', 'lacher'], reveil: ['reveil', 'sonner'], robinet: ['robinet', 'marche'], ventilateur: ['ventilateur', 'marche'] };
+const DEPARTS = { bille: ['bille', 'pousser', 0.8], dominos: ['1', 'pousser', 1], boule: ['boule', 'pousser', 0.8], perchoir: ['taquet', 'armer'], balancier: ['bras', 'lacher'], marteau: ['marteau', 'pousser', 1.2], wagonnet: ['wagonnet', 'pousser', 1.6], chariot: ['chariot', 'lacher'], trappe: ['volet', 'lacher'], botte: ['botte', 'armer'], catapulte: ['cuillere', 'armer'], 'boite-ressort': ['tete', 'armer'], arbalete: ['tete', 'armer'], poids: ['poids', 'lacher'], seau: ['seau', 'lacher'], cage: ['cage', 'lacher'], eteignoir: ['eteignoir', 'lacher'], reveil: ['reveil', 'sonner'], 'colonne-sable': ['bonde', 'tirer'], bielle: ['volant', 'tourne'], robinet: ['robinet', 'marche'], ventilateur: ['ventilateur', 'marche'] };
 const APPUI = { dominos: 1, quilles: 1, catapulte: 1, botte: 1, marteau: 1, panier: 1, reveil: 1, bougie: 1, soufflet: 1, 'grille-pain': 1, perchoir: 1, boule: 1, ventilateur: 1, bascule: 1, 'boite-ressort': 1 };
 const reglagesDe = (p) => { const f = MP.pieces[p.piece], r = {}; for (const g of f.reglages || []) r[g.id] = p[g.id] !== undefined ? p[g.id] : g.val; return r; };
 const sens = (p) => Math.cos((p.ry || 0) * RAD) < 0 ? -1 : 1;
@@ -561,7 +561,7 @@ J.ecrans.atelier = function (racine, arg) {
     taille() { if (s) { s.taille(innerWidth, innerHeight); camera(); } },
     quitter() { mort = true; J.attente(false); brouillon(); oublier(); toile.removeEventListener('pointerdown', down); toile.removeEventListener('pointermove', move); toile.removeEventListener('pointerup', up); toile.removeEventListener('pointercancel', up); toile.removeEventListener('wheel', molette); removeEventListener('keydown', touches); if (fantome) fantome.w.liberer(); if (m) m.liberer(); m = null; fantome = null; if (s) { s.sansFiger = false; s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); } U.sonMachine('taire'); },
     /* pour les essais */
-    A: { get doc() { return doc; }, get m() { return m; }, get essai() { return essai; }, get pret() { return pret; }, poser, essayer, finEssai, annuler, retablir, ecran: (v) => ec(v), nouer: (a, b) => { const f = nouer(a, b); if (f) change(); return f; }, choisir: (id) => { sel = id; majPanneau(); }, ajouter: (p) => { doc.pieces.push(p); change(); }, change }
+    A: { get doc() { return doc; }, get m() { return m; }, get essai() { return essai; }, get pret() { return pret; }, poser, essayer, finEssai, annuler, retablir, ecran: (v) => ec(v), nouer: (a, b) => { const f = nouer(a, b); if (f) change(); return f; }, choisir: (id) => { sel = id; selF = null; majPanneau(); }, ajouter: (p) => { doc.pieces.push(p); change(); }, change }
   };
 };
 MP.atelierOutils = { DEPARTS, FAMILLES, vignette, importer, ports };

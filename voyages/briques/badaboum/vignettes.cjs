@@ -5,7 +5,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
   const p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); p.on('pageerror', (e) => console.log(e.message));
   await p.goto('file://' + path.join(__dirname, 'index.html'));
-  const ids = process.argv.slice(2), liste = await p.evaluate(() => BF.missions.filter((m) => !m.bientot).map((m) => m.id));
+  const ids = process.argv.slice(2), liste = await p.evaluate(() => BF.missions.filter((m) => !m.bientot && !m.essai).map((m) => m.id));
   for (const id of liste.filter((i) => !ids.length || ids.includes(i))) {
     const u = await p.evaluate(async (id) => {
       const J = BF.jeu, m = BF.missions.find((q) => q.id === id), S = J.structure(m), L = 360, H = 420;

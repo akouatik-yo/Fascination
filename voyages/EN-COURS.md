@@ -9,6 +9,9 @@ Le commanditaire dort : AUCUNE question avant son réveil. Ses choix : scratchpa
 **Vague 1, la preuve (rendu 4 h 10 à 4 h 30), six agents** : P1 moteur et machine cuisine ; P2 machines sur papier (`MACHINES.md`) ; P3 rendu, oie, souris, caméra ; B1 moteur d'effondrement (film calculé d'avance dans un travailleur) ; B2 rendu et poussière ; B3 missions sur papier (`MISSIONS.md`).
 **Ensuite** : juger sur images et films, relire les deux conceptions, puis vague 2 : construire les machines et les missions, atelier et constructeur, maison-menu, bureau-menu, sons, décor de boutique et entrée (objets à créer), attente (`at-patatras`, `at-badaboum`), parcours du robot, livraison HTML. Sept agents au plus après 8 h.
 
+**Images** : quota de la semaine épuisé le 24/12 à 4 h 18, retour le 26/12 à 23 h (la connexion ferme le 27 à minuit) ; reste à faire la planche `temoins-missions` et les deux objets de boutique (en attendant : découpes des images `titre.webp`).
+**État à 4 h 20** : `badaboum` jouable (5 missions sur 16), rendu et sons faits ; `patatras` : moteur et 2 machines à 200/200, 9 autres en réglage, page et atelier en cours. Fracas et L'Orchestre impossible sont TERMINÉS, commités et livrés en HTML.
+
 ## 1 bis. EN COURS (deux agents de finition, ne pas les relancer)
 - **F6** (`a8ec5958461d09e7a`), Fracas, rendu vers 5 h : essais au doigt, écran titre, plan de la maison, vignettes, sélecteur de fichier Android, parcours du robot `fracas` et `cherche`. **L9** (`a495ee88110fe4a51`), L'Orchestre impossible (`briques/lutherie/`), rendu vers 4 h : petit concert, parcours complet, fluidité, parcours du robot.
 - À leur retour : relire les planches, commiter, **livrer en HTML** `fracas-autonome.html` et `orchestre-impossible.html` (caméra : seulement dans l'APK).

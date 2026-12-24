@@ -22,22 +22,59 @@ const LOCALES = [
     etoiles: [{ t: 'Tombé, voisins entiers' }, { t: '1 000 F au plus', ok: (b, c, p) => p <= 1000 }, { t: 'Gravats près du pied', ok: (b) => Math.max(b.debord.gauche, b.debord.droite) <= 5 }],
     bravo: '« Odette n’a pas renversé une goutte. Elle a remis un sucre. »', rates: ['« L’ascenseur est toujours là. Il attend quelqu’un. »', '« Il en reste un bon morceau. »'] },
   { id: 'acacias', num: 4, chapitre: 1, nom: 'La barre des Acacias', client: 'La crèche', phrase: '« Bébé vient de s’endormir. On ne vous dira pas combien de temps ça a pris. »', structure: 'immeuble', params: { nom: 'La barre des Acacias', etages: 5, tx: 10, tz: 1, noyau: null, enseigne: false }, style: 'logements', decor: 'banlieue', vignette: { e: 5, tx: 10 }, prix: 1160,
-    voisins: [{ id: 'creche', modele: 'boulangerie', cote: 1, d: 8, nom: 'La crèche' }, odette(-1, 7)], stock: { timide: 8, grignoteuse: 1, ronfleuse: 1, diva: 1 }, tas: 6.1, bruitMax: 5.5, demo: T('F0 ronfleuse 0,A0 timide 0.3,B0 timide 0.3,D0 timide 0.3,E0 timide 0.3,G0 timide 0.3,H0 timide 0.3,J0 timide 0.3,K0 timide 0.3'),
-    etoiles: [{ t: 'Tombé sans réveiller Bébé' }, { t: '900 F au plus', ok: (b, c, p) => p <= 900 }, { t: 'Bruit 5 au plus', ok: (b) => b.bruit <= 5 }],
+    voisins: [{ id: 'creche', modele: 'boulangerie', cote: 1, d: 8, nom: 'La crèche' }, odette(-1, 7)], stock: { timide: 8, grignoteuse: 1, ronfleuse: 1, diva: 1 }, tas: 6.1, bruitMax: 6, seuil: .15, demo: T('F0 ronfleuse 0,A0 timide 0.3,B0 timide 0.3,D0 timide 0.3,E0 timide 0.3,G0 timide 0.3,H0 timide 0.3,J0 timide 0.3,K0 timide 0.3'),
+    etoiles: [{ t: 'Tombé sans réveiller Bébé' }, { t: '900 F au plus', ok: (b, c, p) => p <= 900 }, { t: 'Bruit 5,6 au plus', ok: (b) => b.bruit <= 5.6 }],
     bravo: '« Bébé a souri. C’était peut-être un gaz. »', rates: ['« La barre est toujours là. Bébé aussi. »', '« Un bout debout. On y met la crèche ? »'] },
   { id: 'noix', num: 5, chapitre: 2, nom: 'La noix', client: 'Confrérie du Casse-Noix', phrase: '« Elle fait trois mètres. Nous avons essayé avec les dents. »', structure: 'noix', style: 'bureaux', decor: 'usine', vignette: { fut: 1 }, prix: 410,
     voisins: [odette(1, 25), { id: 'noix', chose: 'noix', cote: 1, d: 15.5, l: 3, h: 3, p: 3, fragile: .3, nom: 'La noix' }, { id: 'voie', chose: 'voie', cote: -1, d: 6, l: 2, h: .6, p: 14, nom: 'La voie' }], stock: { costaude: 1, retardataire: 1, glaciale: 1, timide: 1 }, tas: 9, ouvrir: 'noix', demo: T('h20d costaude 0 droite,h0d retardataire 5'),
     etoiles: [{ t: 'La noix ouverte, voisins entiers' }, { t: 'Odette à peine poudrée', ok: (b) => coup(b, 'odette') < .12 }, { t: 'La voie à peine rayée', ok: (b) => coup(b, 'voie') < .1 }],
     bravo: '« Elle était vide. La Confrérie l’a très bien pris. Un membre pleure. »', rates: ['« La noix va très bien. »', '« Le train de 8 h 12 passera par la cheminée. »'] },
 ];
-const BIENTOT = [
-  [6, 2, 'Le champignon', 'Mlle Tournesol', 'chateau'], [7, 2, 'Le grand oui', 'Les mariés', 'refroidir'], [8, 2, 'Les trois silos', 'M. Picore', 'silos'],
-  [9, 3, 'Le viaduc aux chèvres', 'Mme Tomme', 'viaduc'], [10, 3, 'Le ponton', 'Les Baigneurs frileux', 'pont'], [11, 3, 'Les clés', 'Le capitaine du port', 'grue'], [12, 3, 'Concerto pour pont et grue', 'Le chef d’orchestre', 'dominos'],
-  [13, 4, 'Le canard part', 'La directrice du casino', 'canard'], [14, 4, 'M. le Maire se montre', 'La nouvelle maire', 'statue'], [15, 4, 'La roue libre', 'Le directeur du parc', 'roue'], [16, 4, 'La rue des Soupirs', 'Client anonyme', 'rue'],
-].map(([num, chapitre, nom, client, forme]) => ({ id: forme, num, chapitre, nom, client, bientot: true, vignette: { forme } }));
+/* chapitres 2 à 4, d'après MISSIONS.md : jouables dès que BF.structures.<structure> existe.
+   Rien n'est encore réglé sur le moteur : seuils, distances et « pistes » (solutions sur le papier) sont à éprouver.
+   « tombé » : bilan.tombe tant que la mission n'a pas son propre « tas ». */
+const F = (num, chapitre, structure, nom, client, phrase, o) => Object.assign({ id: structure, structure, num, chapitre, nom, client, phrase, style: 'bureaux', decor: 'ville', voisins: [], stock: {}, essai: true, vignette: { forme: structure }, prix: 0,
+  etoiles: [{ t: o.contrat }, { t: o.e2 }, { t: o.e3 }] }, o);
+const vois = (id, cote, d, nom, plus) => Object.assign({ id, cote, d, nom }, plus || {});
+const SUITE = [
+  F(6, 2, 'chateau', 'Le champignon', 'Mlle Tournesol', '« Ils ont soif. Vous avez vingt minutes, ils commencent à se tourner vers la mairie. »', { decor: 'banlieue', prix: 870, contrat: 'L’eau dans le champ, serre et linge au sec', e2: 'Presque toute l’eau au champ', e3: 'Le linge sans une goutte',
+    voisins: [odette(-1, 4), vois('serre', 1, 22, 'La serre', { modele: 'boulangerie' })], stock: { costaude: 1, retardataire: 3, timide: 2, moelleuse: 1, glaciale: 1 }, piste: T('h10d costaude 0 droite,h0d retardataire 4'),
+    bravo: '« Les tournesols se sont tournés vers nous. Tous. C’est un peu gênant. »', rates: ['« Linge : deuxième rinçage. »', '« Tomates : à l’eau. »'] }),
+  F(7, 2, 'refroidissement', 'Le grand oui', 'Les mariés', '« On a réservé la prairie. Personne ne nous a parlé de la tour. »', { decor: 'usine', prix: 940, contrat: 'Tombée, la noce à peine poudrée', e2: 'Des confettis sur la mariée', e3: 'En moins de 8 secondes', poussiereMax: 3, temoin: 'noce',
+    voisins: [vois('noce', -1, 30, 'La noce', { modele: 'boulangerie' }), odette(-1, 40)], stock: { timide: 6, glaciale: 2, farceuse: 1 }, piste: T('D0 timide 0,E0 timide 0,F0 timide 0,sol-24 farceuse 0.5'),
+    bravo: '« Elle a dit oui. On a dû lui faire répéter. »', rates: ['« La mariée est en beige. Elle dit que c’est voulu. »', '« Une tour plus courte. De sept mètres. C’est un début. »'] }),
+  F(8, 2, 'silos', 'Les trois silos', 'M. Picore', '« Trois silos, 480 poules. Elles ont payé leur place. »', { decor: 'banlieue', prix: 300, budget: 300, contrat: 'Les trois par terre, 300 F au plus', e2: 'Une seule charge à 120 F', e3: 'Le maïs au premier rang',
+    voisins: [odette(-1, 3), vois('poules', 1, 26, 'Le gradin des poules', { modele: 'boulangerie' })], stock: { timide: 2, gonflable: 1, retardataire: 2, glaciale: 1 }, piste: T('h0d timide 0'),
+    bravo: '« Les poules ont applaudi. Enfin, elles ont mangé. »', rates: ['« Il en reste un. Les poules réclament. »', '« Odette a du maïs jusqu’au premier. »'] }),
+  F(9, 3, 'viaduc', 'Le viaduc aux chèvres', 'Mme Tomme', '« Gardez-moi les trois dernières arches. J’y ai une fromagerie. Et des chèvres. Surtout des chèvres. »', { decor: 'montagne', prix: 500, budget: 500, contrat: 'Cinq arches tombées, trois debout', e2: 'Une seule pierre retirée', e3: 'Toutes les chèvres sur leur toit',
+    voisins: [odette(1, 4)], stock: { costaude: 1, timide: 2, retardataire: 1, glaciale: 1 }, piste: T('c5 timide 0'),
+    bravo: '« Le fromage a pris un petit goût de pierre. Ça se vend plus cher. »', rates: ['« Fondue. »', '« Les chèvres sont saines, sauves et procédurières. »'] }),
+  F(10, 3, 'ponton', 'Le ponton', 'Les Baigneurs frileux', '« Le tablier, entier, à plat, sur l’eau. On y mettra des serviettes. »', { decor: 'port', prix: 930, contrat: 'Un grand morceau de tablier à flot', e2: 'Les 90 mètres entiers', e3: 'Pas une vague chez la voisine',
+    voisins: [odette(-1, 50)], stock: { timide: 4, grignoteuse: 1, costaude: 2 }, piste: T('S1 timide 0,S9 timide 0,S2 timide 0.8,S8 timide 0.8,K5 grignoteuse 2'),
+    bravo: '« L’eau est à onze degrés. Ils disent qu’elle est bonne. »', rates: ['« Deux toboggans. Interdits aux moins de six ans. »', '« Il est à plat. Au fond. »'] }),
+  F(11, 3, 'grue', 'Les clés', 'Le capitaine du port', '« Les clés du conteneur sont dans le conteneur. Oui. Je sais. »', { decor: 'port', prix: 120, contrat: 'Conteneur ouvert, théières entières', e2: 'Une seule charge', e3: 'Pas une théière fêlée', ouvrir: 'conteneur',
+    voisins: [odette(-1, 15), vois('theieres', 1, 24, 'Les théières', { l: 5, h: 2.6, p: 4 }), vois('conteneur', 1, 30, 'Le conteneur', { l: 6, h: 5.2, p: 4 })], stock: { timide: 1, jumelle: 1, grignoteuse: 1, glaciale: 1 }, piste: T('tirant timide 0'),
+    bravo: '« C’étaient les clés d’un autre conteneur. »', rates: ['« Quatre mille théières. Zéro théière. »', '« Elle hésite encore. »'] }),
+  F(12, 3, 'concerto', 'Concerto pour pont et grue', 'Le chef d’orchestre', '« Huit notes, régulières. Et à la fin, un grave. Un très grave. »', { decor: 'fjord', prix: 600, contrat: 'Huit ploufs en mesure, puis la grue', e2: 'Huit ploufs parfaits', e3: 'Moins de 600 F',
+    voisins: [odette(-1, 3)], stock: { patronne: 2, retardataire: 8, grignoteuse: 1, costaude: 1, timide: 3 }, piste: T('P1 grignoteuse 0,grue costaude 9.8 gauche'),
+    bravo: '« Rappel. Il n’y a plus de pont, mais ils insistent. »', rates: ['« C’était contemporain. »', '« Le grave est venu. Le public était parti. »'] }),
+  F(13, 4, 'casino', 'Le canard part', 'La directrice du casino', '« Le casino a fait faillite. Le canard, non. »', { decor: 'casino', prix: 1500, contrat: 'Casino tombé, canard à flot', e2: 'Le canard sans une bosse', e3: 'Il s’arrête face à Odette',
+    voisins: [odette(-1, 6)], stock: { timide: 7, glaciale: 1, gonflable: 1, moelleuse: 1, diva: 1 }, piste: T('toit glaciale 0,G0 timide 4,G1 timide 4,F0 timide 4,E0 timide 4.4'),
+    bravo: '« Il a pris vers le large. On n’a rien signé pour le retour. »', rates: ['« Il flotte à l’envers. On va dire qu’il cherche quelque chose. »', '« Il couve. »'] }),
+  F(14, 4, 'statue', 'M. le Maire se montre', 'La nouvelle maire', '« Mon prédécesseur s’est fait faire en béton, trente-cinq mètres, se montrant du doigt. J’aimerais qu’il s’excuse. »', { decor: 'ville', prix: 420, contrat: 'À genoux, sans toucher la mairie', e2: 'Il baisse la tête', e3: 'Le doigt montre le sol',
+    voisins: [odette(-1, 4), vois('mairie', 1, 22, 'La mairie', { modele: 'boulangerie' })], stock: { retardataire: 2, timide: 2, costaude: 1, moelleuse: 1, grignoteuse: 1 }, piste: T('trappe timide 0,T-av retardataire 3,T-ar retardataire 3'),
+    bravo: '« Il s’est excusé. Personne ne l’avait jamais vu faire. On le garde comme ça, finalement. »', rates: ['« Il est couché. Il fera sa sieste sur le budget. »', '« Quarante mille maires. C’est quarante mille de trop. »'] }),
+  F(15, 4, 'roue', 'La roue libre', 'Le directeur du parc', '« Le stade est à soixante mètres. La roue est à moi. Le stade aussi. Vous me suivez ? »', { decor: 'fete', prix: 600, budget: 600, contrat: 'Roue et stade par terre, 600 F au plus', e2: 'La roue traverse le stade', e3: 'Aucune nacelle perdue',
+    voisins: [odette(-1, 3)], stock: { jumelle: 1, costaude: 1, gonflable: 1, timide: 2, glaciale: 1 }, piste: T('moyeu timide 0,A-g gonflable 0'),
+    bravo: '« Match nul. »', rates: ['« Elle s’est arrêtée devant l’entrée. Elle n’avait pas de billet. »', '« Odette demande un deuxième tour. »'] }),
+  F(16, 4, 'rue', 'La rue des Soupirs', 'Client anonyme', '« Toute la rue. Une seule touche. Sauf la petite maison au milieu. Elle est très bien, la petite maison. »', { decor: 'ville', prix: 2310, contrat: 'Huit tombés, la petite maison debout', e2: 'Moins de 2 200 F', e3: 'Le linge propre et sec',
+    stock: { patronne: 2, timide: 6, retardataire: 5, costaude: 1, jumelle: 1, glaciale: 1 },
+    bravo: 'Odette sort. Regarde. S’assoit. « Voilà. »', rates: ['« Sept sur huit. Le huitième a demandé ce qui se passait. »', '« La petite maison était très bien. »'] }),
+];
+for (const m of SUITE) m.bientot = !(BF.structures && BF.structures[m.structure]);
 BF.CHAPITRES = ['Tout doit descendre', 'Tout ce qui dépasse', 'L’un après l’autre', 'Folies'];
 /* des fichiers missions/*.js, s'il en vient, remplacent les nôtres par identifiant */
-const venues = BF.missions || [], par = new Map(LOCALES.concat(BIENTOT).map((m) => [m.id, m]));
+const venues = BF.missions || [], par = new Map(LOCALES.concat(SUITE).map((m) => [m.id, m]));
 for (const m of venues) if (m && m.id) par.set(m.id, Object.assign({}, par.get(m.id), m));
 BF.missions = [...par.values()].sort((a, b) => a.num - b.num);
 
@@ -46,11 +83,12 @@ BF.prix = (charges) => charges.reduce((s, c) => s + ((BF.charges[c.type] || {}).
 BF.juger = function (m, b, charges) {
   const prix = BF.prix(charges);
   if (!m || !m.rates) return { reussi: b.demolie > .5, etoiles: [], prix, blague: b.demolie < .02 ? 'Rien coupé, rien tombé. C’est cohérent.' : b.demolie > .9 ? '« C’est droit. » (Rien n’est jamais droit.)' : 'Il en reste. C’est une façon de voir.' };
-  const tombe = b.hauteurTas <= m.tas && b.demolie > .6;
-  const touches = m.voisins.filter((v) => v.id !== m.ouvrir && coup(b, v.id) >= BF.SEUIL_VOISIN);
+  const tombe = (m.tas != null ? b.hauteurTas <= m.tas : !!b.tombe) && b.demolie > .6;
+  const touches = m.voisins.filter((v) => v.id !== m.ouvrir && coup(b, v.id) >= (m.seuil || BF.SEUIL_VOISIN));
   const ouvert = !m.ouvrir || coup(b, m.ouvrir) > .02, dedans = !m.zone || b.dansZone >= m.zoneMin, calme = m.bruitMax == null || b.bruit <= m.bruitMax;
   const honte = !tombe && b.sens === 'penche';
-  const reussi = tombe && !touches.length && ouvert && dedans && calme;
+  const cher = m.budget != null && prix > m.budget, t2 = m.temoin && (b.voisins || []).find((v) => v.id === m.temoin), poudre = m.poussiereMax != null && !!t2 && t2.poussiere > m.poussiereMax;
+  const reussi = tombe && !touches.length && ouvert && dedans && calme && !cher && !poudre;
   let blague;
   if (reussi) blague = m.bravo;
   else if (honte) blague = 'Elle penche. Un car de touristes se gare. « C’est droit. »';
@@ -58,7 +96,9 @@ BF.juger = function (m, b, charges) {
   else if (!tombe) blague = m.rates[b.demolie > .6 ? 1 : 0];
   else if (touches.length) blague = touches[0].id === 'odette' ? 'Odette est dans l’encadrement de la fenêtre, avec sa tasse. Voici la facture.' : touches[0].id === 'voie' ? '« Le train de 8 h 12 passera par la cheminée. »' : `${touches[0].nom} a une nouvelle porte. Par le toit.`;
   else if (!calme) blague = `L’immeuble : ${Math.round(b.bruit)}. Bébé : 9. Bébé gagne.`;
-  else if (!ouvert) blague = '« La noix va très bien. »';
+  else if (!ouvert) blague = m.rates[0];
+  else if (cher) blague = 'Placide a fait le total. Il s’est assis.';
+  else if (poudre) blague = m.rates[0];
   else blague = '« Le trou va bien, merci. »';
   const etoiles = m.etoiles.map((q, i) => reussi && (i === 0 || (q.ok ? !!q.ok(b, charges, prix) : false)));
   return { reussi, etoiles, honte, tombe, blague, prix, touches: touches.map((v) => v.id), dedans, calme, ouvert };
@@ -110,8 +150,8 @@ BF.ecrans.bureau = function (racine, chapitre) {
     BF.CHAPITRES.forEach((nom, i) => { const n = i + 1, got = BF.missions.filter((m) => m.chapitre === n).reduce((s, m) => s + (p[m.id] || []).filter(Boolean).length, 0); J.bouton(onglets, 'bf-onglet' + (n === ch ? ' bf-actif' : ''), `<b>${n}</b><span>${nom}</span>${got ? `<i>★ ${got}</i>` : ''}`, () => { ch = n; J.garder('chapitre', n); remplir(); }, nom); });
     BF.missions.filter((m) => m.chapitre === ch).forEach((m, i) => {
       const et = p[m.id] || [];
-      const c = J.bouton(liege, 'bf-fiche' + (m.bientot ? ' bf-bientot' : ''), `<u></u><em>n° ${m.num}</em><figure>${croquis(m.vignette || { e: 4, tx: 3 })}</figure><b>${m.nom}</b><span class="bf-qui">${m.client}</span><span class="bf-bas">${m.bientot ? 'En chantier' : `<i class="bf-st">${[0, 1, 2].map((k) => `<s class="${et[k] ? 'bf-oui' : ''}">★</s>`).join('')}</i><i class="bf-px">${m.prix} F</i>`}</span>`, () => {
-        if (m.bientot) J.bulle('« Le camion n’est pas encore arrivé là-bas. »', { qui: 'placide', pose: 'panique' }); else J.aller('prepa', { mission: m });
+      const vue = J.image('vue-' + m.id), c = J.bouton(liege, 'bf-fiche' + (m.bientot ? ' bf-bientot' : ''), `<u></u><em>n° ${m.num}</em><figure>${vue ? `<img alt="" draggable="false" src="${vue}">` : croquis(m.vignette || { e: 4, tx: 3 })}</figure><b>${m.nom}</b><span class="bf-qui">${m.client}</span>${m.bientot ? `<span class="bf-demande">${m.phrase}</span>` : ''}<span class="bf-bas">${m.bientot ? 'En chantier' : `<i class="bf-st">${[0, 1, 2].map((k) => `<s class="${et[k] ? 'bf-oui' : ''}">★</s>`).join('')}</i><i class="bf-px">${m.prix} F</i>`}</span>`, () => {
+        if (m.bientot) J.bulle(`<b>${m.client}</b><br>${m.phrase}`, { qui: 'placide', pose: 'regarde', duree: 7000, cls: 'bf-grande' }); else J.aller('prepa', { mission: m });
       }, m.nom);
       c.style.setProperty('--r', [-2.2, 1.4, -1, 2][i % 4] + 'deg'); c.style.animationDelay = i * 60 + 'ms';
     });

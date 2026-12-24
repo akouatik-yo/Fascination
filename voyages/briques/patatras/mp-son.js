@@ -116,6 +116,8 @@
     'mp-i-accordeon': R(2.0, (d, t) => { const f = Hz(67); let lp = 0; for (let n = 0; n < d.length; n++) { const s = n / t, x = ((s * f * 0.997) % 1) - ((s * f * 1.004) % 1) * -1 - 1; lp += 0.16 * (x - lp); d[n] = lp * Math.min(1, s / 0.18) * Math.min(1, (2 - s) / 0.35); } }, 0.24),
     'mp-i-tremolo': R(3.0, (d, t) => { for (let n = 0; n < d.length; n++) { const s = n / t; d[n] = (Math.sin(TAU * Hz(50) * s) + 0.5 * Math.sin(TAU * Hz(57) * s) + 0.2 * Math.sin(TAU * Hz(62) * s)) * (0.6 + 0.4 * Math.sin(TAU * 7.5 * s)); } }, 0.2, 1, { boucle: 0.4 }),
   };
+  // calculées moins finement là où l'oreille n'y perd rien : sur tablette, aucune ne doit figer l'image
+  for (const n in RECETTES) if (/oie|tremolo|clarinette|accordeon|tuba|basse|vent|souffle|poum|mou|feu/.test(n)) RECETTES[n].taux = 22050; else if (/sable|sifflet|vapeur|eau|robinet|deferle|cloche|reveil|roule-bois/.test(n)) RECETTES[n].taux = 32000;
   function roule(d, t, o, mod, hz, clarte) {
     let s = 0; while (s < d.length / t - 0.03) { const a = o.ra(0.25, 1); modes(d, t, mod.map(([f, tau, k]) => [f * o.ra(0.92, 1.08), tau, k * a, s]), 0.002); s += o.ra(0.5, 1.5) / (hz * 3.2); }
     grain(d, t, o, 0, 0.6 * (clarte / 3000), 0.001, 9, clarte * 0.4, 100);

@@ -81,7 +81,7 @@
     'bf-ronfle': R(2.4, (d, t, o) => { voix(d, t, o, 0.02, 1.0, () => 58, F('o'), 0.9, 0.2, 0.35); voix(d, t, o, 1.25, 0.9, (u) => 330 - 90 * u, F('ou'), 0.35, 0.4, 0.05); }, 0.45, 1, { boucle: 0.2 }),
     /* une voix brève par charge, sans un mot */
     'bf-voix-timide': R(0.6, syllabes([[0, 0.12, 430, 470, 'i', 'e', 0.6, 0.15], [0.17, 0.28, 400, 320, 'e', 'i', 0.5, 0.2]]), 0.34),
-    'bf-voix-diva': R(1.9, syllabes([[0, 1.85, 988, 1047, 'o', 'a', 1, 0.01, 0.01, 26]]), 0.42),
+    'bf-voix-diva': R(1.35, syllabes([[0, 1.3, 988, 1047, 'o', 'a', 1, 0.01, 0.01, 26]]), 0.42),
     'bf-voix-costaude': R(0.6, syllabes([[0, 0.16, 105, 120, 'un', 'o', 1, 0.08, 0.2], [0.2, 0.3, 135, 85, 'a', 'o', 1, 0.08, 0.15]]), 0.55),
     'bf-voix-retardataire': R(0.7, syllabes([[0, 0.13, 250, 240, 'ou', 'i', 0.7, 0.05], [0.16, 0.13, 250, 240, 'ou', 'i', 0.7, 0.05], [0.36, 0.3, 230, 390, 'e', 'i', 0.8, 0.1]]), 0.42),
     'bf-voix-grignoteuse': R(0.75, (d, t, o) => { syllabes([[0, 0.14, 330, 260, 'a', 'un', 0.8], [0.2, 0.14, 310, 240, 'a', 'un', 0.8], [0.44, 0.28, 300, 380, 'un', 'i', 0.6]])(d, t, o); for (const s of [0.12, 0.33]) for (let j = 0; j < 8; j++) grain(d, t, o, s + o.ra(0, 0.05), 0.5, 0.0003, 0.004, 5000, 900); }, 0.45),
@@ -104,6 +104,9 @@
     'bf-rate': R(1.2, syllabes([[0, 0.3, 190, 180, 'ou', 'un', 0.8, 0.05], [0.34, 0.75, 170, 100, 'ou', 'o', 0.8, 0.08]]), 0.4),
     'bf-bravo': R(1.5, (d, t) => { [523, 659, 784, 1047].forEach((f, k) => modes(d, t, [[f, 0.3, 1, k * 0.13], [f * 2.76, 0.06, 0.2, k * 0.13]], 0.0006)); modes(d, t, [[1047, 0.4, 0.6, 0.62], [784, 0.4, 0.5, 0.62], [262, 0.3, 0.6, 0.62]], 0.001); }, 0.5),
   };
+
+  // calculées moins finement là où l'oreille n'y perd rien : sur tablette, aucune ne doit figer l'image
+  for (const n in RECETTES) if (/voix|ronfle|gronde|rate|gonfle|pouet|masse|boum/.test(n)) RECETTES[n].taux = 22050; else if (/poussiere|gravats|brique|sifflet|bravo/.test(n)) RECETTES[n].taux = 32000;
 
   /* ═══ le direct ═══ */
   let moteur = null, prets = false, voulu = true, boucles = {}, dernier = {};

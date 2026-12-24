@@ -15,13 +15,31 @@
   const M = (BT.modules = { courant: null, catalogue: new Map(), racine: '../briques/' });
   let conteneur, bouton, racineScene;
 
+  /* sur ordinateur (hors de l'application, à la souris) : pas de bouton retour du système. Échap fait la même chose que lui, même quand le
+     clavier est dans la page du module, et la languette dit son nom. Au doigt et dans l'application Android, rien ne change. */
+  const bureau = () => !window.VoyagesAndroid && !!window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const echap = (e) => {
+    if (e.key !== 'Escape' || !M.courant) return;
+    e.preventDefault(); e.stopImmediatePropagation(); // en capture : le module est interrogé une seule fois, par voyagesBack
+    if (e.repeat) return;
+    const t = e.target; if (t && t.matches && t.matches('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])')) { t.blur(); return; } // d'abord sortir du champ
+    M.retourAndroid();
+  };
+
+  // dans la page du module : Échap, et pas de menu du navigateur au clic droit (sauf dans un champ de saisie)
+  const surOrdinateur = (w) => {
+    w.addEventListener('keydown', echap, true);
+    w.addEventListener('contextmenu', (e) => { const t = e.target; if (!(t && t.closest && t.closest('input,textarea,[contenteditable]'))) e.preventDefault(); });
+  };
+
   M.init = (liste) => {
     for (const m of liste || []) M.catalogue.set(m.id, m);
     const meta = document.querySelector('meta[name="bt-modules"]'); if (meta) M.racine = meta.content;
     conteneur = $('#module'); racineScene = $('#scene');
     bouton = $('#module-retour'); bouton.addEventListener('click', () => M.retourModule());
     window.addEventListener('message', (e) => { if (e.data && e.data.voyages === 'ouvrir') M.passer(e.data, e.source); else if (e.data === 'voyages:retour' || (e.data && e.data.voyages === 'retour')) M.fermer(); });
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && M.courant) M.fermer(); });
+    window.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !M.courant) return; if (bureau()) echap(e); else M.fermer(); });
+    if (bureau()) { document.body.classList.add('bureau'); bouton.title = 'Retour à la boutique (Échap)'; el('span', 'retour-nom', bouton, 'Retour à la boutique · Échap'); }
   };
   // le crochet d'un objet : un crochet sur mesure enregistré, sinon les étapes de la conception, sinon l'entrée du catalogue, sinon « zoom »
   M.crochet = (m, pt) => {
@@ -46,7 +64,7 @@
     const iframe = el('iframe', 'module-cadre'); iframe.title = m.nom; iframe.setAttribute('allow', 'autoplay *; fullscreen *; accelerometer *; gyroscope *; magnetometer *; microphone *; camera *; midi *; screen-wake-lock *');
     iframe.setAttribute('allowfullscreen', '');
     let fini; const pret = new Promise((r) => (fini = r));
-    iframe.addEventListener('load', () => { try { iframe.contentWindow.focus(); } catch (e) { /* */ } fini(true); });
+    iframe.addEventListener('load', () => { try { iframe.contentWindow.focus(); if (bureau()) surOrdinateur(iframe.contentWindow); } catch (e) { /* */ } fini(true); });
     const ctx = M.courant = {
       entree: m, pt, iframe, pret: null, conteneur, vue: BT.vue,
       camAvant: opts.camAvant || { x: BT.vue.cam.x, y: BT.vue.cam.y, s: BT.vue.cam.s }, camZoom: opts.camAvant ? { x: BT.vue.cam.x, y: BT.vue.cam.y, s: BT.vue.cam.s } : null,

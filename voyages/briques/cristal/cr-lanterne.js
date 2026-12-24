@@ -251,6 +251,12 @@
         else if (dernierToucher && e.timeStamp - dernierToucher.t < 420 && Math.hypot(d.x - dernierToucher.x, d.y - dernierToucher.y) < 40) { approcher(E.vue !== 'mur'); dernierToucher = null; }
         else dernierToucher = { t: e.timeStamp, x: d.x, y: d.y };
       };
+      toile.addEventListener('wheel', (e) => { // souris : la molette approche, comme le pincement
+        e.preventDefault(); if (!R) return;
+        const k = Math.exp(-e.deltaY * 0.0012);
+        if (E.vue === 'mur') { E.zoom = borne(E.zoom * k, 0.6, 3.2); R.decorSale = R.murSale = true; }
+        else { E.recul = borne(E.recul / k, 0.72, 1.3); poser(); vite = 8; }
+      }, { passive: false });
       toile.addEventListener('pointerdown', poserDoigt);
       toile.addEventListener('pointermove', bougerDoigt);
       toile.addEventListener('pointerup', leverDoigt);

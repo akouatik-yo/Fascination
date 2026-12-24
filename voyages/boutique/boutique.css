@@ -80,6 +80,16 @@ body.plonge #scene{filter:blur(3px) saturate(.8);transition:filter 1s}
 #module-retour.bas-centre{left:50%;margin-left:-26px;bottom:var(--s-bas);top:auto;transform:scaleY(-1)}
 #module-retour.haut-gauche{left:calc(var(--s-gauche) + 14px);top:var(--s-haut)}
 #module-retour.haut-droite{right:calc(var(--s-droite) + 14px);top:var(--s-haut)}
+/* ordinateur (body.bureau, posé par bt-modules.js) : la languette se voit mieux et dit son nom à l'ouverture et au survol */
+.retour-nom{display:none}
+body.bureau #module-retour::before{opacity:.8}
+body.bureau #module-retour.vif::before,body.bureau #module-retour:hover::before{opacity:1}
+body.bureau #module-retour::after{opacity:1}
+body.bureau .retour-nom{display:block;position:absolute;left:28px;top:50%;transform:translateY(-50%);padding:6px 12px;border-radius:14px;background:rgba(14,10,24,.86);border:1px solid var(--bord);color:var(--creme);font:14px/1.2 Georgia,'Palatino Linotype',serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .4s}
+body.bureau #module-retour.vif .retour-nom,body.bureau #module-retour:hover .retour-nom,body.bureau #module-retour:focus-visible .retour-nom{opacity:1}
+body.bureau #module-retour[class*='droite'] .retour-nom{left:auto;right:28px}
+body.bureau #module-retour.haut-centre .retour-nom,body.bureau #module-retour.haut-gauche .retour-nom,body.bureau #module-retour.haut-droite .retour-nom{left:0;top:30px;transform:none}
+body.bureau #module-retour.haut-droite .retour-nom{left:auto;right:0}
 /* plan et carte */
 #plan,#carte{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,4,10,.78);z-index:30;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s}
 #plan.visible,#carte.visible{display:grid;opacity:1}

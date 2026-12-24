@@ -206,6 +206,7 @@
       else if (geste.type === 'orbite') { orb.az = borne(geste.o.az - (p[0] - geste.p[0]) * .16, -46, 46); orb.el = borne(geste.o.el + (p[1] - geste.p[1]) * .10, -34, 26); }
     }
     function haut(e) { if (!doigts.delete(e.pointerId)) return; dPos = null; if (geste && geste.type === 'leve' && pousse > .72) pousse = 1; if (geste && geste.type === 'page') cb = cb > .5 ? 1 : 0; geste = null; if (etape === 'essuyer') outil = null; }
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); if (!kam) return; zoom = borne(zoom * Math.exp(-e.deltaY * 0.0012), 1, 9); if (zoom < 1.02) pan = [0, 0]; dire('etat'); }, { passive: false }); // souris
     cv.addEventListener('pointerdown', bas); cv.addEventListener('pointermove', bouge); cv.addEventListener('pointerup', haut); cv.addEventListener('pointercancel', haut);
 
     /* ───────── image ───────── */

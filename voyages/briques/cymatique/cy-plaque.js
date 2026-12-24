@@ -275,6 +275,7 @@ void main(){ vec4 s = texture(uS, vUv); float a = clamp(s.a, 0., 1.); vec3 c = p
       if (d.role === 'trait' && trace && trace.phase === 'trait') { if (e.type === 'pointerup') finirTrait(); else { trace.pts = []; tracer(''); } }
       if (d.role === 'source') { if (e.type === 'pointerup' && Math.hypot(d.s[0] - d.s0[0], d.s[1] - d.s0[1]) < 6) regler('onduler', !R.onduler); else noyau.emettre('resonances', { banc: 'plaque' }); }   // un toucher sur le bouton rouge : on voit la plaque onduler
     };
+    ec.wheel = (e) => { e.preventDefault(); but.zoom = borne(but.zoom * Math.exp(-e.deltaY * 0.0012), .8, 4); };   // souris : la molette approche
     for (const k in ec) hote.addEventListener(k, ec[k]);
 
     /* ── contrat ── */

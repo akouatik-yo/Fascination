@@ -210,6 +210,11 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
       if (t > 0.01) reperes.push({ i, x: r * Math.cos(a), y: r * Math.sin(a), r: 0.050, vie: 6 });
       ctx.expliquer(t < 0.01 ? 'Le sirop est à sa place de départ. Tourne la manivelle : près du centre il suivra, au bord il ne bougera presque pas.' : 'Ce point du sirop a fait ' + fr(t, 2) + (t >= 2 ? ' tours' : ' tour') + '. Le grand cercle montre d’où il vient. Ici, une tache a été étirée ' + (et < 2 ? 'un peu' : 'environ ' + Math.round(Math.sqrt(1 + et * et)) + ' fois') + ' : elle n’a pas disparu, elle est devenue trop fine.', e.clientX, e.clientY); vif = true;
     }
+    function molette(e) { // souris : le point du sirop sous le pointeur y reste, comme entre deux doigts
+      e.preventDefault(); const p = local(e), z = borne(S.zoom * Math.exp(-e.deltaY * 0.0012), 1, 8), f = v.cam.f / S.zoom, o = v.milieu, bx = duo && v.paysage ? 2.4 : 1.1, by = duo && !v.paysage ? 2.4 : 1.1;
+      const X = S.cx + (p[0] - o[0]) / (f * S.zoom), Y = S.cy - (p[1] - o[1]) / (f * S.zoom);
+      S.cx = borne(X - (p[0] - o[0]) / (f * z), -bx, bx); S.cy = borne(Y + (p[1] - o[1]) / (f * z), -by, by); S.zoom = z; if (z < 1.02) { S.cx *= 0.5; S.cy *= 0.5; } cadrer();
+    }
     function bouge(e) {
       if (!doigts.has(e.pointerId)) return; const p = local(e); doigts.set(e.pointerId, p);
       if (pince && doigts.size >= 2) {
@@ -247,7 +252,7 @@ void main(){ o = vUv.x < uX ? texture(uA, vUv) : texture(uB, vUv); }`;
       if (prise && prise.id === e.pointerId) { if (!prise.loupe && !prise.volet && (annule || e.timeStamp - prise.t > 90)) cuves.forEach((c) => { c.elan = 0; }); prise = null; }
       if (trait && trait.id === e.pointerId) finTrait(annule);
     }
-    cv.addEventListener('pointerdown', bas); cv.addEventListener('pointermove', bouge); cv.addEventListener('pointerup', haut); cv.addEventListener('pointercancel', haut);
+    cv.addEventListener('pointerdown', bas); cv.addEventListener('pointermove', bouge); cv.addEventListener('pointerup', haut); cv.addEventListener('pointercancel', haut); cv.addEventListener('wheel', molette, { passive: false });
 
     function coupler(oui) {
       S.couple = !!oui; if (oui && duo) { const d = (cuves[1].m.phi - cuves[0].m.phi) / TAU, n = Math.round(d), e = Math.abs(d - n); if (e > 0.004) cale = { t: 0, duree: 0.5 + e * 3, de: cuves[1].m.phi, n }; else cuves[1].m.phi = cuves[1].cible = cuves[0].m.phi + n * TAU; cuves.forEach((c) => { c.elan = 0; }); }

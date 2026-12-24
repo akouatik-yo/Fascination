@@ -237,6 +237,12 @@
         if (!doigts.size) geste = null;
       };
       cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+      cv.addEventListener('wheel', (e) => { // souris : la molette approche, vers le pointeur
+        e.preventDefault(); if (!M) return;
+        const z = clamp(vue.z * Math.exp(-e.deltaY * 0.0012), 1, 3); if (z === vue.z) return;
+        const p = local(e); if (z > vue.z) vue.x = clamp(p[0] / V.l, 0, 1) * 0.3 + vue.x * 0.7;
+        vue.z = z; zoomer();
+      }, { passive: false });
 
       const inst = {
         taille(l, h, dpr) { const t = T.tailler(l, h, dpr, ctx.qualite.niveau === 'eco' ? 0.75 : 1); W = t.w; H = t.h; k = t.k; cadrer(); refaire(); },

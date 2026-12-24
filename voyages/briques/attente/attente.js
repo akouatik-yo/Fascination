@@ -308,6 +308,7 @@
     if (!e.isTrusted) return;                                                   // les clics que le module se donne à lui-même passent
     const chemin = e.composedPath ? e.composedPath() : [];
     if (chemin.some((n) => n && n.id === 'vj-hote')) return;                    // la pastille du journal d'essai reste à portée
+    if (e.key === 'Escape' && !window.VoyagesAndroid) return;                    // sur ordinateur, Échap ramène à la boutique même pendant l'attente
     e.stopImmediatePropagation();
     if (e.type === 'wheel' || e.type === 'contextmenu') e.preventDefault();
     if (!A.couvre) return;

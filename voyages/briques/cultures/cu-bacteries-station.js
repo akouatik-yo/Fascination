@@ -117,6 +117,7 @@
           } else if (etat.outil === 'goutte') { if (dansBoite(m)) { var k = P.goutte(m[0], m[1], etat.dil, etat.sp); if (!k && P.refus) { ctx.toast(P.refus, 4200); P.refus = null; } else { ctx.son.bulle(); demarrer(); if (!k) ctx.toast('Trop dilué : aucune bactérie dans la goutte.', 2500); } etat.sale = true; } }
           else if (etat.outil === 'disque') { if (!P.lawns.length) { ctx.toast('Étale d\'abord une bactérie en nappe.', 3000); return; } if (P.disque(m[0], m[1], etat.ab)) { ctx.son.tic(); etat.sale = true; } else ctx.toast('Pas ici : trop près du bord ou d\'un autre disque (7 au plus).', 2600); }
         }
+        cnv.addEventListener('wheel', function (e) { e.preventDefault(); vue.z = clamp(vue.z * Math.exp(-e.deltaY * 0.0012), 1, 8); borner(); etat.sale = true; }, { passive: false }); // souris
         cnv.addEventListener('pointerup', fin); cnv.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; depl = null; pinch = null; trace = null; });
         function borner() { var l = Math.max(0, B.RP * (1 - 1 / vue.z)); var d = Math.hypot(vue.cx, vue.cy); if (d > l) { vue.cx *= l / d; vue.cy *= l / d; } }
         function choisir(m) {

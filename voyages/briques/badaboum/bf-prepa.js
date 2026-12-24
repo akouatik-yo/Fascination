@@ -171,6 +171,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     else if (d.length === 2) { geste = { pince: true, bouge: true, d: Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y) || 1, mx: (d[0].x + d[1].x) / 2, my: (d[0].y + d[1].y) / 2, z: vue.z, vx: vue.x, vy: vue.y }; montrerPortee(null); }
   }
   zone.addEventListener('pointerdown', poserDoigt);
+  zone.addEventListener('wheel', (e) => { if (!pret) return; e.preventDefault(); zoomer(borne(vue.z * Math.exp(-e.deltaY * 0.0012), 1, zMax), e.clientX, e.clientY); }, { passive: false }); // souris
   zone.addEventListener('pointermove', (e) => {
     if (!pret) return; const q = doigts.get(e.pointerId);
     if (!q) { if (arme && e.pointerType === 'mouse') montrerPortee(viser(e.clientX, e.clientY, arme), arme); return; }
@@ -337,7 +338,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     pret = true; if (fiche.classList.contains('bf-ouverte')) repli = setTimeout(() => fiche.classList.remove('bf-ouverte'), 6000); J.analyser(cs, S).then((r) => { if (!J.vivant(jet)) return; an = r; s.analyse(r); }); dessinerPalette(); cadre(); tout(); s.dessiner(0); suivre(); attente.fin(); if (carte) montrerOuvrage(ouvrage); montrerMain();
     if (main) J.bulle('Glisse la charge sur un poteau.', { duree: 6000, cls: 'bf-aide' });
     else if (carte && !J.lire('dit:carte', false)) { J.garder('dit:carte', true); J.bulle('La carte, en haut, saute d’un ouvrage à l’autre.', { duree: 5000 }); }
-    else if (!carte && S.boite.x1 - S.boite.x0 > 150 && !J.lire('dit:zoom', false)) { J.garder('dit:zoom', true); J.bulle('Tout petit ? Écarte deux doigts sur le dessin.', { duree: 5000 }); }
+    else if (!carte && S.boite.x1 - S.boite.x0 > 150 && !J.lire('dit:zoom', false)) { J.garder('dit:zoom', true); J.bulle(matchMedia('(pointer: fine)').matches ? 'Tout petit ? Tourne la molette sur le dessin.' : 'Tout petit ? Écarte deux doigts sur le dessin.', { duree: 5000 }); }
     /* le fils souffle la réponse après cinq échecs */
     const ech = libre ? 0 : J.lire('echecs:' + m.id, 0);
     if (ech >= 5 && m.demo && !charges.length) { poser(m.demo[0].type, BF.accroche(S, m.demo[0].accroche)); J.bulle('« Pardon. » La première est posée.', { qui: 'placide', pose: 'regarde' }); }

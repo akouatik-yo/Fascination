@@ -429,6 +429,7 @@
       const a = axe(o), t = opt.projeter(o.x + a[0] * o.h, o.y + a[1] * o.h, o.z + a[2] * o.h);
       return { o, x: t.x, y: t.y - 34 };
     }
+    hote.addEventListener('wheel', (e) => { if (!B.actif || !opt.surPince) return; e.preventDefault(); opt.surPince(Math.exp(-e.deltaY * 0.0012), local(e).x); }, { passive: false }); // souris
     hote.addEventListener('pointerdown', (e) => {
       if (!B.actif) return;
       const p = local(e); doigts.set(e.pointerId, p);

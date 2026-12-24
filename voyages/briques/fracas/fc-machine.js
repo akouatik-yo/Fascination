@@ -823,8 +823,10 @@
       elCible = el;
       el.addEventListener('pointerdown', bas); el.addEventListener('pointermove', bouge);
       el.addEventListener('pointerup', haut); el.addEventListener('pointercancel', haut);
+      el.addEventListener('wheel', molette, { passive: false }); // souris : la molette cadre, comme les deux doigts
       addEventListener('keydown', touche);
     }
+    function molette(e) { if (!pupitre.visible || !M.surPlan) return; e.preventDefault(); M.surPlan(Math.exp(-e.deltaY * 0.0012), 0, 0); }
     const pos = (e) => { const r = elCible.getBoundingClientRect(); return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) }; };
     function bas(e) {
       const p = pos(e), t = zoneSous(p.x, p.y);

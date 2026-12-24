@@ -1,0 +1,4 @@
+/* La Maison Patatras · met images/decor-*.webp en base64 dans mp-images.js (un file:// ne peut pas servir de texture autrement). node images-en-js.mjs */
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const ICI = path.dirname(fileURLToPath(import.meta.url)), l = fs.readdirSync(path.join(ICI, 'images')).filter((f) => /^decor-.*\.webp$/.test(f)).sort();
+fs.writeFileSync(path.join(ICI, 'mp-images.js'), '/* fabriqué par images-en-js.mjs : ne pas modifier */\n(function(R){var MP=R.MP=R.MP||{};MP.images=MP.images||{};\n' + l.map((f) => 'MP.images[' + JSON.stringify(f.replace('.webp', '')) + ']="data:image/webp;base64,' + fs.readFileSync(path.join(ICI, 'images', f)).toString('base64') + '";').join('\n') + '\n})(typeof window!=="undefined"?window:globalThis);\n'); console.log(l.length + ' images');

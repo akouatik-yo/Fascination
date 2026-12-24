@@ -4,7 +4,10 @@
  *   S.muet(false)        depuis un toucher (muet tant qu'on ne l'a pas appelé) ; S.muet() dit l'état
  *   S.volume             0..1
  *   S.sifflet(idTrain)   · S.objet(idObjet) (toucher, carte « musique ») · S.jouer('pose'|'clic'|'cloche'|'choc'|'sifflet')
+ *   S.indicatif(fichier|null) → promesse(bool) : « Ton indicatif » (10 s, gardé sur l'appareil) ; null = revenir au nôtre
+ *   S.surAnnonce(({ texte, duree }) => sous-titre)   (aussi : évènement window « grenier:annonce », e.detail)
  *   S.detruire()
+ * L'annonce de gare vient toute seule : 15 min de jeu au moins, une fois par heure au plus.
  * Tout est calculé d'avance (moteur commun) ; en direct : de la lecture. 17 voix + 7 nappes = 24 au plus.
  * Tout ce qui chante est dans la même gamme (DO RÉ MI SOL LA) : sifflets, lames, verres, cloches ne sont jamais faux ensemble. */
 (function (G) {
@@ -131,6 +134,103 @@
   const SPECIAUX = { theiere: 'theiere', tortillard: 'theiere', bouillotte: 'theiere', soupiere: 'theiere', 'piano-queue': 'piano', piano: 'piano', escargot: 'trompe', 'sous-marin': 'trompe', crocodile: 'trompe', citrouille: 'orgue', fantome: 'orgue', lune: 'orgue', 'horloge-loco': 'cloche', souriciere: 'couic', chaussure: 'couic', baignoire: 'bulle', gaufre: 'clairon', canape: 'trompe', 'grille-pain': 'cloche' };
   const MOTIFS = [[[0, 0.75]], [[0, 0.22], [0.3, 0.7]], [[0, 0.3], [0.38, 0.3]], [[0, 0.16], [0.21, 0.16], [0.42, 0.55]]];   // [départ, durée]
 
+  /* ═════════ l'annonce de gare ═════════
+     Indicatif ORIGINAL (LA4 DO5 SOL4 MI5 RÉ5, chœur « dou dou da dou dou ») : il n'imite celui d'aucune compagnie réelle. */
+  const INDICATIF = [[-3, 0, 0.2, 'ou'], [0, 0.24, 0.2, 'ou'], [-5, 0.48, 0.5, 'a'], [4, 1.14, 0.22, 'ou'], [2, 1.42, 0.85, 'ou']];   // [demi-tons depuis DO5, départ, durée, voyelle]
+  const VOYELLES = { ou: [[320, 90, 1], [800, 120, 0.35], [2300, 300, 0.04]], a: [[760, 120, 1], [1200, 140, 0.6], [2700, 300, 0.12]], o: [[480, 90, 1], [900, 120, 0.5], [2500, 300, 0.06]], e: [[450, 90, 1], [1800, 200, 0.4], [2600, 300, 0.1]], i: [[300, 80, 1], [2200, 250, 0.3], [3000, 350, 0.1]] };
+  // une voix : harmoniques pesées par les formants de la voyelle (fv(t) donne les formants)
+  function chante(d, tx, t0, dur, f0, fv, a, att, fin) {
+    const n0 = Math.round(t0 * tx), n = Math.min(d.length - n0, Math.round(dur * tx)); let ph = 0, amp = [], nh = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / tx, f = f0(t);
+      if (i % 128 === 0) { const F = fv(t); nh = Math.min(40, Math.floor(3600 / f)); amp = []; for (let h = 1; h <= nh; h++) { let g = 0; for (const [fc, l, k] of F) { const x = (h * f - fc) / l; g += k / (1 + x * x); } amp.push(g / Math.sqrt(h)); } }
+      ph += TAU * f / tx; const c = 2 * Math.cos(ph); let s0 = 0, s1 = Math.sin(ph), v = 0;
+      for (let h = 0; h < nh; h++) { v += amp[h] * s1; const s2 = c * s1 - s0; s0 = s1; s1 = s2; }
+      d[n0 + i] += v * a * Math.min(1, t / att) * Math.min(1, (n - i) / (fin * tx));
+    }
+  }
+  function indicatif(d, tx) {
+    for (const [dt, t0, du, v] of INDICATIF) for (const [des, ret, a] of [[1, 0, 1], [1.006, 0.012, 0.6], [0.994, 0.022, 0.6], [0.5, 0.008, 0.4]]) {
+      const f = REF * Math.pow(2, dt / 12) * des;
+      chante(d, tx, t0 + ret, du + 0.05, (t) => f * (1 - 0.03 * Math.exp(-t / 0.035)) * (1 + 0.007 * Math.sin(TAU * 5.3 * t + des * 40) * Math.min(1, t / 0.2)), () => VOYELLES[v], a, 0.035, du > 0.4 ? 0.3 : 0.07);
+    }
+  }
+  // le haut-parleur : des syllabes nasales qui ne veulent rien dire, un grésillement, et le larsen
+  function parleur(d, tx, o) {
+    const V_ = ['a', 'a', 'o', 'e', 'ou', 'i']; let t = 0.15, phrase = 0;
+    while (t < 3.9) {
+      const du = o.ra(0.11, 0.23), v = VOYELLES[V_[o.alea() * V_.length | 0]], f = 185 * Math.pow(2, o.ra(-3, 3) / 12) * (1 - 0.035 * phrase), glisse_ = o.ra(-0.12, 0.14);
+      chante(d, tx, t, du, (u) => f * (1 + glisse_ * u / du), (u) => { const k = Math.min(1, u / (du * 0.45)), m = VOYELLES.ou; return [[260 + (v[0][0] - 260) * k, 110, 1], [m[1][0] + (v[1][0] - m[1][0]) * k, 160, v[1][2]], [1150, 90, 0.5 * (1.3 - k)], [2500, 200, 0.18]]; }, o.ra(0.7, 1), 0.02, 0.03);
+      t += du + o.ra(0, 0.025); phrase++;
+      if (phrase > 5 && o.alea() < 0.25) { t += o.ra(0.2, 0.35); phrase = 0; }
+    }
+    norme(d, 1);
+    let y = 0, z = 0;      // le pavillon : ni graves ni aigus, un peu saturé
+    for (let i = 0; i < d.length; i++) { y += 0.45 * (Math.tanh(d[i] * 2.2) - y); z += 0.07 * (y - z); d[i] = y - z; }
+    for (let j = 0; j < 260; j++) grain(d, tx, o, o.ra(0, 4.2), o.ra(0.02, 0.16), 0.0003, 0.0015, 6000, 1500);
+    grain(d, tx, o, 0, 0.018, 0.05, 1e9, 4000, 1200);
+    for (let i = Math.round(4.1 * tx); i < d.length; i++) { const u = i / tx - 4.1; d[i] += 0.3 * Math.sin(TAU * (2150 * u + 90 * u * u)) * Math.min(1, u / 0.45) ** 2 * Math.min(1, (0.85 - u) / 0.12); }
+    for (let i = 0; i < Math.round(0.01 * tx); i++) d[d.length - 1 - i] *= i / (0.01 * tx);
+  }
+  const RA = {
+    'gr-indicatif': { duree: 2.5, variantes: 1, taux: 24000, calcul(T, tx) { indicatif(T[0], tx); norme(T[0], 0.5); } },
+    'gr-parleur': { duree: 4.95, variantes: 2, taux: 16000, calcul(T, tx, i, o) { parleur(T[0], tx, o); norme(T[0], 0.45); } }
+  };
+  GR.sons_annonce = RA;
+  const ANNONCES = [
+    'Le train de 15 h 12 partira quand le chat le voudra bien.',
+    'En raison d\'une sieste sur les voies, le trafic est ronronnant.',
+    'Le wagon-restaurant informe qu\'il ne reste qu\'une miette.',
+    'Les voyageurs pour la malle sont priés de soulever le couvercle.',
+    'Attention à la marche : elle est en carton.',
+    'Le train en provenance de sous le lit arrive avec de la poussière.',
+    'La Compagnie rappelle qu\'il est interdit de chatouiller la locomotive.',
+    'Un parapluie a été oublié au quai 1. Il mesure huit millimètres.',
+    'Correspondance pour l\'étagère du haut assurée par ascenseur, ou par miracle.',
+    'Le conducteur cherche sa casquette. Départ retardé d\'une casquette.',
+    'En raison de la neige dans le globe, prévoir des moufles.',
+    'Le train de marchandises de biscuits est arrivé vide. Une enquête est ouverte.',
+    'Messieurs les pigeons sont priés de descendre du signal.',
+    'Le passage à niveau reste fermé le temps qu\'une coccinelle traverse.',
+    'La vache du pré est priée de ne pas monter en première classe.',
+    'Ce train dessert toutes les chaussettes, sauf la gauche.',
+    'Objet trouvé : un géant. Merci de ne pas le réveiller.',
+    'Le tunnel est temporairement occupé par une pantoufle.',
+    'La tasse à café roule avec un sucre de retard.',
+    'Les passagers en parachute sont priés de composter à l\'atterrissage.',
+    'Le service vous remercie de votre patience et ne la rendra pas.',
+    'Prochain arrêt : la table. Tout le monde à table.',
+    'Le chef de gare a avalé son sifflet. Veuillez imaginer le signal.',
+    'Mesdames, messieurs, mwa mwa mwa. Merci de votre compréhension.'
+  ];
+  GR.annonces = ANNONCES;
+
+  /* la règle : pas avant un quart d'heure de jeu réel dans CETTE séance, et une fois par heure au plus, même après fermeture */
+  const CLE = 'voyages.grenier.annonce', ATTENDRE = 900, HEURE = 3600e3;
+  GR.regleAnnonce = function (stock, horloge) {
+    const maintenant = horloge || (() => Date.now()); let e = { jeu: 0, dernier: 0 };
+    try { const q = JSON.parse(stock.getItem(CLE)); if (q) e.dernier = +q.dernier || 0; } catch (x) { /* rien de gardé */ }
+    const garder = () => { try { stock.setItem(CLE, JSON.stringify({ dernier: e.dernier })); } catch (x) { /* stockage refusé */ } };
+    if (e.dernier > maintenant() + HEURE) { e.dernier = maintenant(); garder(); }      // horloge reculée
+    return {
+      jouer(dt) { if (dt > 0) e.jeu += dt; },
+      due: () => e.jeu >= ATTENDRE && (!e.dernier || maintenant() - e.dernier >= HEURE),
+      faite() { e.dernier = maintenant(); garder(); }, garder, etat: () => ({ jeu: e.jeu, dernier: e.dernier })
+    };
+  };
+
+  /* « Ton indicatif » : dix secondes d'un fichier de l'appareil, gardées sur l'appareil, jamais envoyées */
+  function base(mode, f) {
+    return new Promise((ok) => {
+      try {
+        const q = G.indexedDB.open('voyages.grenier.sons', 1);
+        q.onupgradeneeded = () => q.result.createObjectStore('sons');
+        q.onerror = () => ok(null);
+        q.onsuccess = () => { try { const tr = q.result.transaction('sons', mode), rq = f(tr.objectStore('sons')); tr.oncomplete = () => { q.result.close(); ok(rq.result === undefined ? true : rq.result); }; tr.onerror = tr.onabort = () => { q.result.close(); ok(null); }; } catch (x) { ok(null); } };
+      } catch (x) { ok(null); }
+    });
+  }
+
   const K = 3.8;      // niveau général, réglé sur les mesures hors ligne
 
   GR.sons = function (Rm, M, V, opt) {
@@ -141,6 +241,52 @@
     let muet = true, vol = 0.8, fabrique = null, t = 0;
     const attente = {}, T = new Map(), nappes = {};
     const libre = (cle, s) => { if (t < (attente[cle] || 0)) return false; attente[cle] = t + s; return true; };
+
+    /* ── l'annonce ── */
+    const regle = horsLigne ? null : GR.regleAnnonce((() => { try { return G.localStorage; } catch (x) { return null; } })());
+    const ecouteursAnnonce = [];
+    let pretes = null, perso = null, nPerso = 0, bruitA = -99, enAnnonce = -99, dernierTexte = -1, verif = 0;
+    const preparerAnnonce = () => pretes || (pretes = m.fabriquer(RA));
+    function poserPerso(q) {      // q = { taux, pcm: Float32Array }
+      const nom = 'gr-perso-' + (++nPerso), pcm = q.pcm;
+      return m.fabriquer({ [nom]: { duree: pcm.length / q.taux, taux: q.taux, calcul(T) { T[0].set(pcm.subarray(0, T[0].length)); } } }).then(() => { perso = { nom, duree: pcm.length / q.taux }; return true; });
+    }
+    if (!horsLigne) base('readonly', (s) => s.get('indicatif')).then((q) => { if (q && q.pcm && !perso) poserPerso(q); });
+    async function choisirIndicatif(fichier) {
+      if (!fichier) { perso = null; await base('readwrite', (s) => s.delete('indicatif')); return true; }
+      try {
+        if (fichier.size > 30e6) return false;
+        const c = m.contexte(); if (!c) return false;
+        const b = await c.decodeAudioData(await fichier.arrayBuffer());
+        const n = Math.min(b.length, Math.floor(10 * b.sampleRate)); if (n < 100) return false;
+        const pcm = new Float32Array(n); for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k); for (let i = 0; i < n; i++) pcm[i] += d[i] / b.numberOfChannels; }
+        norme(pcm, 0.45); const nf = Math.min(n >> 1, Math.round(0.15 * b.sampleRate)); for (let i = 0; i < nf; i++) pcm[n - 1 - i] *= i / nf;
+        const q = { taux: b.sampleRate, pcm }; await poserPerso(q); await base('readwrite', (s) => s.put(q, 'indicatif')); return true;
+      } catch (x) { return false; }
+    }
+    function lancerAnnonce() {
+      if (muet || !m.pret('gr-parleur') || (!perso && !m.pret('gr-indicatif'))) return null;
+      let i = Math.random() * ANNONCES.length | 0; if (i === dernierTexte) i = (i + 1) % ANNONCES.length;
+      const ind = perso || { nom: 'gr-indicatif', duree: 2.4 }, apres = ind.duree + 0.3, texte = ANNONCES[i];
+      if (!m.jouer(ind.nom, { gain: 1.4, bus: 'moyen', priorite: 3, groupe: 0 })) return null;
+      m.jouer('gr-parleur', { gain: 1.05, bus: 'moyen', delai: apres, priorite: 3, groupe: 0 });
+      dernierTexte = i; enAnnonce = t + apres + 5;
+      const detail = { texte, duree: apres + 5, voixApres: apres };
+      for (const f of ecouteursAnnonce) try { f(detail); } catch (x) { /* la page */ }
+      try { G.dispatchEvent(new G.CustomEvent('grenier:annonce', { detail })); } catch (x) { /* hors navigateur */ }
+      return texte;
+    }
+    const GARES = /^(gare|grande-gare|halte)$/;
+    function veillerAnnonce(dt) {
+      if (!regle || (G.document && G.document.hidden)) return;
+      regle.jouer(dt); if ((verif -= dt) > 0) return; verif = 2;
+      if (!regle.due() || t < enAnnonce) return;
+      if (M.reglages.protege === false || t - bruitA < 12 || (Rm.debris && Rm.debris.length)) return;
+      if (!Object.values(Rm.trains).some((q) => !q.hors && !q.pleine)) return;
+      if (!Object.values(M.objets).some((o) => GARES.test(o.modele)) && !Object.values(M.voies).some((v) => v.genre === 'gare')) return;
+      if (!m.pret('gr-parleur') || (!perso && !m.pret('gr-indicatif'))) { preparerAnnonce(); return; }
+      if (lancerAnnonce()) regle.faite();
+    }
 
     /* ── l'oreille : la caméra ── */
     const O = { x: 0, y: 160, z: 200, rx: 1, rz: 0, fx: 0, fy: 80, fz: 0, bord: null };
@@ -190,7 +336,7 @@
     }
 
     function sifflet(id, o) {
-      o = o || {}; const e = train(id), etat = Rm.trains[id]; if (!e || !etat || !etat.vehicules[0]) return;
+      o = o || {}; const e = train(id), etat = Rm.trains[id]; if (!e || !etat || !etat.vehicules[0] || (!o.force && t < enAnnonce)) return;
       if (!o.force && (!libre('sif', 1.6) || !libre('sif:' + id, o.repos || 9))) return;
       const w = etat.vehicules[0], L = lieu(w.x, w.y, w.z), f = e.f, g = (o.gain || 0.5) * (O.bord === id ? 1.1 : 1), bus = e.tunnel > t ? 'loin' : null, p = { bus, priorite: 1.3, groupe: 0 };
       if (O.bord === id) { L.g = 0.8; L.pan = 0; L.bus = 'pres'; }
@@ -241,6 +387,7 @@
     function evenement(ev) {
       if (muet) return;
       const g = ev.genre, L = lieu(ev.x, ev.y, ev.z), f = ev.force == null ? 0.5 : ev.force, ids = ev.ids || [];
+      if (/^(deraille|choc|plouf|envol|atterrit|sifflet|grue|decroche|parachute)$/.test(g)) bruitA = t;
       if (g === 'joint') {
         // un seul véhicule par train donne le « ta-dam » : un rythme, pas une grêle
         const e = T.get(ids[0]); if (!e || !e.rythme) return; const etat = Rm.trains[ids[0]]; if (!etat) return;
@@ -362,11 +509,14 @@
       nappe('loin', 'gr-roul', Math.min(0.14, roulLoin * 0.1), panLoin, 0.7, 'loin');
       // la cloche du passage à niveau
       if (barriere) { if (t > barriere.fin) barriere = null; else if (t >= barriere.t) { barriere.t = t + 0.5; const L = lieu(barriere.x, barriere.y, barriere.z); joue('gr-cloche', L, 0.085 * (1 - barriere.n * 0.08), { vitesse: vit(barriere.n++ % 2 ? 7 : 8), duree: 0.7, chute: 0.3, groupe: 0 }); } }
-      paysage();
+      paysage(); veillerAnnonce(dt);
     }
 
     const DIRECTS = { pose: ['gr-pose', 0.5], clic: ['gr-clic', 0.5], cloche: ['gr-cloche', 0.3], choc: ['gr-bonk', 0.4], joint: ['gr-joint', 0.2] };
     const S = {
+      indicatif: choisirIndicatif,
+      surAnnonce(f) { ecouteursAnnonce.push(f); return () => { const i = ecouteursAnnonce.indexOf(f); if (i >= 0) ecouteursAnnonce.splice(i, 1); }; },
+      annonce: lancerAnnonce, preparerAnnonce,      // pour le banc : sans la règle
       moteur: m, pas, sifflet: (id) => sifflet(id, { force: true, gain: 0.6 }), objet: (id) => objet(id),
       jouer(quoi) { if (muet) return; if (quoi === 'sifflet') { const id = O.bord || Object.keys(Rm.trains)[0]; if (id) sifflet(id, { gain: 0.45, repos: 1 }); return; } const q = DIRECTS[quoi] || [R[quoi] ? quoi : 'gr-clic', 0.4]; m.jouer(q[0], { gain: K * q[1], priorite: 1.5 }); },
       muet(b) {
@@ -377,7 +527,7 @@
       },
       get volume() { return vol; }, set volume(v) { if (v === v) { vol = borne(+v, 0, 1); m.volume(vol); } },
       preparer() { if (!fabrique) fabrique = m.fabriquer(R); return fabrique; },
-      detruire() { if (debrancher) debrancher(); for (const k in nappes) { nappes[k].h.arreter(0.05); delete nappes[k]; } m.taire(); }
+      detruire() { if (regle) regle.garder(); if (debrancher) debrancher(); for (const k in nappes) { nappes[k].h.arreter(0.05); delete nappes[k]; } m.taire(); }
     };
     return S;
   };

@@ -38,7 +38,13 @@
     const trains = Object.values(R.trains).filter((t) => !t.pleine).length;
     return { gauche: b.getChannelData(0), droite: b.getChannelData(1), mesures: { trains, voixEtNappesMax: voixMax, jouees: q.jouees, volees: q.volees, refusees: q.refusees, memoireMo: q.memoireMo, coutParImageMs: +(coutMs / images).toFixed(3), evenements: ev, sons: compte } };
   }
-  window.BANC = { monde, rendre };
+  async function annonce() {
+    const c = new OfflineAudioContext(2, 44100 * 9, 44100), { M, R, V } = monde(1), S = window.GR.sons(R, M, V, { contexte: c });
+    await S.preparer(); S.muet(false); await S.preparerAnnonce(); const texte = S.annonce();
+    for (let k = 1; k < 80; k++) c.suspend(k * 0.1).then(() => { S.moteur._essai.servir(); c.resume(); });
+    const b = await c.startRendering(); return { gauche: b.getChannelData(0), droite: b.getChannelData(1), mesures: { texte, jouees: S.moteur.mesures().jouees } };
+  }
+  window.BANC = { monde, rendre, annonce };
 
   let direct = null;
   for (const b of document.querySelectorAll('button[data-n]')) b.onclick = async () => {
@@ -51,6 +57,10 @@
     bouton('Sifflet', () => S.sifflet(Object.keys(R.trains)[0]));
     bouton('Monter à bord', () => { V.camera.suivi = V.camera.suivi ? null : Object.keys(R.trains)[0]; V.camera.mode = 'cabine'; });
     bouton('N\'importe quoi', () => { M.faire({ op: 'reglage', champs: { protege: false } }); for (const id in R.trains) R.conduire(id, { manette: 1 }); });
+    bouton('L\'annonce', () => S.preparerAnnonce().then(() => S.annonce()));
+    S.surAnnonce((a) => { document.getElementById('sous-titre').textContent = a.texte; });
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'audio/*'; f.title = 'Ton indicatif'; f.onchange = () => S.indicatif(f.files[0]).then((ok) => { document.getElementById('sous-titre').textContent = ok ? 'Indicatif gardé sur cet appareil.' : 'Fichier illisible.'; }); A.appendChild(f);
+    bouton('Notre indicatif', () => S.indicatif(null));
     bouton('La grue', () => { M.faire({ op: 'reglage', champs: { protege: true } }); R.remettre(); for (const id in R.trains) R.conduire(id, { auto: true }); });
   };
 })();

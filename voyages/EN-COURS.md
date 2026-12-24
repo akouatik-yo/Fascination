@@ -2,20 +2,12 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`.
 
-maj : 24/12/2026 02:19 (Paris)
+maj : 24/12/2026 02:29 (Paris)
 
-## 1. PROCHAINE ÉTAPE, dès la reprise (demande du 24/12/2026 02:19)
-**Le commanditaire va dormir juste après avoir répondu à mes questions : les poser TOUT DE SUITE après le compactage (AskUserQuestion, deux ou trois groupes de quatre, avec recommandation), puis lancer les deux modules pour la nuit, sans autre question.** Dix agents au plus jusqu'au 24/12 à 8 h, sept ensuite.
-### A. Module « réactions en chaîne » (nom à trouver)
-Son idée d'origine en créant Fracas. Inspirations : les machineries de Wallace dans Wallace et Gromit, et le jeu de société de son enfance où l'on construit un système de réactions en cascade pour attraper une souris (s'inspirer de l'esprit, aucun nom, personnage ni pièce copiés). « Complètement libre de la manière » ; il veut : pouvoir CRÉER SES PROPRES MACHINES ; des machines LIBRES DANS UN DÉCOR, mais aussi des INSTALLATIONS À PLAT, CONTRE UN MUR ou DERRIÈRE UNE PORTE. Spectaculaire et fascinant à regarder.
-Réemploi : moteur de Fracas (Rapier, matières, règles universelles, liens corde/charnière/tuyau/fil/glissière/poulie, eau, sable, vapeur, photo/restaurer, `fc-mecanismes.js`), rendu BD (`fc-rendu*`, `fc-objets*`), atelier (`fc-atelier.js`), cinéma ; Rouleuse de billes ; prompts du carnet : scratchpad `duels/prompts/` (chaine-1, chaine-2 ; duels sans rien de bon). Objet de boutique à créer.
-### B. Module « démolition d'immeubles », « Fracas 2 »
-Même style esthétique que Fracas. Simulateur de démolition : différents types d'EXPLOSIFS à disposer JUDICIEUSEMENT, différents immeubles et structures, avec CONTRAINTES et OBJECTIFS à respecter. « Une des choses que je trouve fascinantes à regarder, et que le petit garçon en moi rêverait de pouvoir faire. » Fascinant à regarder d'abord : poussière, planchers qui s'empilent, bascule, ralenti, plusieurs caméras.
-Points à traiter : fracture et charge réelles de grandes structures sur une tablette modeste (nombre de corps), séquence de mise à feu en millisecondes, voisins à épargner, sens de chute, nuage. Jeu cartoon : charges fantaisistes, aucune recette ni quantité réelle. Objet de boutique à créer.
-### Questions à poser (préparées)
-A : style (BD de Fracas ou bois, laiton et papier peint à la Wallace) ; but des machines (chacune a une tâche absurde : beurrer une tartine, attraper une souris…) ; mode (regarder, réparer une machine à qui il manque des pièces, construire librement) ; à qui sont les machines (un inventeur et sa maison, une pièce par machine). B : rapport avec Fracas (module à part ou second chapitre, tante Odette ?) ; vue (en coupe pour poser les charges, puis en volume pour la chute) ; ton des contraintes ; bâtiments préférés ; ordre et ampleur pour la nuit.
-### Méthode qui a marché cette nuit (à refaire)
-Questions courtes, images de conception aussitôt (scratchpad `codex/images/duo*/`), CHOIX + CONTRAT + BRIEF, puis agents par rôle (moteur, rendu, commandes, contenus conçus SUR PAPIER d'abord et relus par moi, son), preuve sur une scène, essais automatiques (solutions rejouées, hasard qui doit perdre), relecture de chaque planche, finition par un agent neuf. Règles communes : scratchpad `essai-duo/REGLES.md`. Modèles : `fracas/{CHOIX,BRIEF}.md`, `briques/fracas/{CONTRAT,NIVEAUX}.md`.
+## 1. EN COURS : La Maison Patatras et Badaboum & Fils (nuit du 24/12, lancés à 2 h 35)
+Le commanditaire dort : AUCUNE question avant son réveil. Ses choix : scratchpad `nuit2/patatras/CHOIX.md`, `nuit2/badaboum/CHOIX.md` et `decisions.md`. Règles : `nuit2/COMMUN.md`. Contrats : `briques/patatras/CONTRAT.md` (globale `MP`), `briques/badaboum/CONTRAT.md` (globale `BF`). Images : scratchpad `codex/images/nuit2/` (40, `run.log` ; relancer `lancer.py` si arrêté), originaux dans `images/patatras`, `images/badaboum`.
+**Vague 1, la preuve (rendu 4 h 10 à 4 h 30), six agents** : P1 moteur et machine cuisine ; P2 machines sur papier (`MACHINES.md`) ; P3 rendu, oie, souris, caméra ; B1 moteur d'effondrement (film calculé d'avance dans un travailleur) ; B2 rendu et poussière ; B3 missions sur papier (`MISSIONS.md`).
+**Ensuite** : juger sur images et films, relire les deux conceptions, puis vague 2 : construire les machines et les missions, atelier et constructeur, maison-menu, bureau-menu, sons, décor de boutique et entrée (objets à créer), attente (`at-patatras`, `at-badaboum`), parcours du robot, livraison HTML. Sept agents au plus après 8 h.
 
 ## 1 bis. EN COURS (deux agents de finition, ne pas les relancer)
 - **F6** (`a8ec5958461d09e7a`), Fracas, rendu vers 5 h : essais au doigt, écran titre, plan de la maison, vignettes, sélecteur de fichier Android, parcours du robot `fracas` et `cherche`. **L9** (`a495ee88110fe4a51`), L'Orchestre impossible (`briques/lutherie/`), rendu vers 4 h : petit concert, parcours complet, fluidité, parcours du robot.

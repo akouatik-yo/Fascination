@@ -107,9 +107,9 @@ Produit par `node essais-niveaux.mjs tout --ecrire`. « Décalée » : la même 
 - Retour à l’envoyeur : réussie, 3 étoile(s), 2.3 s ; décalée 20/20
 - Le Kangourou : réussie, 3 étoile(s), 1.1 s ; décalée 20/20
 - Le grand froid : réussie, 2 étoile(s), 2.5 s ; décalée 20/20
-- viser le but : GAGNE (à corriger)
-- tout au centre : GAGNE (à corriger)
+- viser le but : perd
+- tout au centre : perd
 - ne rien faire : perd
-- au hasard : 1/150 (1 %)
-- au hasard, en visant des objets : 10/60 (17 %)
-- pas moyen 0.06 ms, 10 corps
+- au hasard : 0/150 (0 %)
+- au hasard, en visant des objets : 1/60 (2 %)
+- pas moyen 0.15 ms, 9 corps

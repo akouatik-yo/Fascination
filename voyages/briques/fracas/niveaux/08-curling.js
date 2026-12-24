@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'curling', numero: 8, nom: 'Curling de salon', decor: 'buanderie',
+  id: 'curling', numero: 8, nom: 'Curling de salon', decor: 'buanderie', vue: { tangage: .42, z: -.3 },
   phrase: 'Le nain a mis sa pierre dans la maison. Il en est insupportable.',
   munitions: { boule: 1, neige: 1, enclume: 1, bombe: 1 },
   creux: [{ x0: -.75, x1: .75, z0: -3.25, z1: 2.5 }], maison: { x: 0, z: -1.8, r: 1.2 },

@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'accident', numero: 2, nom: 'Un accident', decor: 'salon', mur: true,
+  id: 'accident', numero: 2, nom: 'Un accident', decor: 'salon', vue: { tangage: .2 }, mur: true,
   phrase: 'Ce vase est affreux. Il faut qu’il tombe. Mais il faut que ça ait l’air d’un accident.',
   munitions: { boule: 2, mousse: 1 },
   objets: [

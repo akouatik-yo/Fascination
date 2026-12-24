@@ -1,5 +1,5 @@
 """L'Orchestre impossible · le cheval de nacre du Manège, sculpté hors ligne.
-   PYTHONPATH=<dossier de fast_simplification> python3 outils/cheval.py  →  lu-sculptures-cheval.js (LU.modeles.cheval, chevalSelle, chevalOr)
+   PYTHONPATH=<dossier de fast_simplification> python3 outils/cheval.py  →  lu-sculptures-cheval.js (LU.modeles.cheval, chevalSelle, chevalOr, chevalOmbre)
    Mêmes outils que modeler.py (champs de distance → surface → simplification), repris tels quels. Le cheval regarde vers +x ; le mât passe en x = z = 0."""
 import os, json
 ICI = os.path.dirname(os.path.abspath(__file__)); src = open(os.path.join(ICI, 'modeler.py')).read()
@@ -58,6 +58,11 @@ def or_(x, y, z):
     m = sq((np.minimum(b, ell(x, y, z, (.5, .345, 0), (.10, .10, .078))) - .008) ** 2 + ((y - .215) * .982 - (x - .12) * .190) ** 2 * .9) - .0085; m = np.maximum(m, np.maximum(.10 - x, x - .58)); d = np.minimum(d, m)      # les rênes, posées sur l'encolure
     for s in (-1, 1): d = np.minimum(d, boule(x, y, z, (.583, .308, s * .060), .015))
     return d
-ajoute('chevalOr', grille(or_, (-.24, -.24, -.22), (.68, .46, .22), .0056, 1150))
+ajoute('chevalOr', grille(or_, (-.24, -.24, -.22), (.68, .46, .22), .0074, 900))
+def ombre(x, y, z):   # celui qu'on ne voit pas : il ne fait que l'ombre
+    d = smin(tronc(x, y, z), chaine(x, y, z, [((.445, .405, 0), .08), ((.65, .25, 0), .045)]), .03); d = smin(d, chaine(x, y, z, [((-.40, .13, 0), .05), ((-.58, .12, 0), .075), ((-.78, .0, 0), .03)]), .02); d = smin(d, chaine(x, y, z, [((.42, .45, 0), .05), ((.22, .30, 0), .06)]), .02)
+    for P in [[((.25, -.07, .08), .08), ((.43, -.155, .085), .045), ((.45, -.37, .085), .034)], [((.25, -.06, -.08), .08), ((.485, -.075, -.085), .045), ((.65, -.225, -.085), .034)], [((-.28, -.02, .085), .10), ((-.33, -.205, .092), .055), ((-.63, -.41, .092), .034)], [((-.27, -.02, -.085), .10), ((-.215, -.215, -.092), .055), ((-.47, -.48, -.092), .034)]]: d = smin(d, chaine(x, y, z, P, .02), .03)
+    return d
+ajoute('chevalOmbre', grille(ombre, (-1.0, -.60, -.21), (.76, .60, .21), .028, 500))
 js = "/* Fabriqué par outils/cheval.py : le cheval de nacre du Manège (ne pas modifier à la main). */\nwindow.LU = window.LU || {};\nLU.modeles = Object.assign(LU.modeles || {}, " + json.dumps(MODELES, separators=(',', ':')) + ");\n"
 open(os.path.join(ICI, '..', 'lu-sculptures-cheval.js'), 'w').write(js); print('écrit', len(js) // 1024, 'Ko')

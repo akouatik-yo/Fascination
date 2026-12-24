@@ -177,7 +177,9 @@
     const NB = 64, cible = new T3.WebGLRenderTarget(640, Math.round(640 * HP / LP), { type: T3.HalfFloatType, generateMipmaps: true, minFilter: T3.LinearMipmapLinearFilter }), camP = new T3.OrthographicCamera(-LP / 2, LP / 2, HP / 2, -HP / 2, .1, 4); camP.position.set(CX, CY, 3.2); O.add(camP);
     const uB = { uCiel: { value: A.ciel(CIEL) }, uPan: { value: cible.texture }, uInv: { value: new T3.Matrix4() }, uBord: { value: new T3.Vector4(X0, YB, LP, HP) } }, gB = new T3.SphereGeometry(R, 32, 22), aT = new T3.InstancedBufferAttribute(new Float32Array(NB * 4), 4); gB.setAttribute('aT', aT);
     const billes = res(gB, new T3.ShaderMaterial({ uniforms: uB, vertexShader: 'attribute vec4 aT;varying vec3 vP,vN;varying vec4 vT;void main(){vT=aT;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: 'varying vec3 vP,vN;varying vec4 vT;uniform sampler2D uPan;uniform mat4 uInv;uniform vec4 uBord;' + A.glsl.ciel + `void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vP),Rf=reflect(-V,N);float nv=clamp(dot(N,V),0.,1.);vec3 e=min(ciel(Rf)*1.7,vec3(8.));e+=vec3(.95,.80,.62)*smoothstep(.15,.75,Rf.y)*(.55+.45*smoothstep(-.2,.2,Rf.x*-1.));e+=vec3(.20,.17,.15);e*=mix(1.,.45,smoothstep(.15,-.6,Rf.y));
+      fragmentShader: 'varying vec3 vP,vN;varying vec4 vT;uniform sampler2D uPan;uniform mat4 uInv;uniform vec4 uBord;' + A.glsl.ciel + `void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vP),Rf=reflect(-V,N);float nv=clamp(dot(N,V),0.,1.);vec3 e=min(ciel(Rf)*1.15,vec3(6.))+vec3(.05,.045,.05);
+        vec2 bx=smoothstep(vec2(.30,.24),vec2(.24,.18),abs(vec2(Rf.x+.50,Rf.y-.56)));e+=vec3(3.6,3.0,2.2)*bx.x*bx.y*step(-.3,Rf.z);e+=vec3(2.2,1.4,.7)*smoothstep(.10,.05,length(vec2(Rf.x-.62,Rf.y-.34)))*step(0.,Rf.z);   /* fenêtre et bougies de l'atelier, derrière le joueur */
+        e+=vec3(.42,.24,.12)*smoothstep(-.05,-.35,Rf.y)*smoothstep(-.95,-.3,Rf.y);e*=1.-.75*smoothstep(.10,.0,abs(Rf.y-.02))*step(-.1,Rf.z);
         float lune=smoothstep(.62,.30,length(Rf-normalize(vec3(.05,.42,-1.))));e+=vec3(.10,.24,.75)*lune*1.3+vec3(1.4,1.7,2.4)*smoothstep(.16,.10,length(Rf-normalize(vec3(.22,.55,-1.))))*2.;   /* la lune dans la fenêtre ronde */
         vec3 c=e,L=(uInv*vec4(vP,1.)).xyz,D=(uInv*vec4(Rf,0.)).xyz;if(D.z<-.02){float t=(.10-L.z)/D.z;vec2 q=(L.xy+D.xy*t-uBord.xy)/uBord.zw;vec2 b=smoothstep(vec2(0.),vec2(.03),q)*smoothstep(vec2(1.),vec2(.97),q);vec3 p=textureLod(uPan,clamp(q,0.,1.),clamp(log2(1.+max(t,0.)*3.),0.,4.)).rgb;c=mix(e*.7,p*2.4+vec3(.035,.05,.10),b.x*b.y*.9);}
         c*=mix(vec3(.90,.92,.95),vec3(1.),pow(1.-nv,4.));c*=vT.rgb;vec3 Hh=normalize(V+normalize(vec3(-3.4,6.6,6.4)));c+=pow(max(dot(N,Hh),0.),500.)*22.*vT.rgb+pow(max(dot(N,Hh),0.),40.)*.12;c*=.55+.45*smoothstep(-1.,.2,N.y);c+=vT.rgb*vT.a;gl_FragColor=vec4(min(c,vec3(9.)),1.);
@@ -251,7 +253,7 @@
     /* ================================================================ jouer : le seul chemin */
     function jouer(e) {
       const ch = e.chaise || 0;
-      if (e.type === 'monde') { oublier(ch); S.mondes.set(ch, ouvrirMonde(ch, e.etat, (e.quand == null ? horloge() : e.quand) + S.av)); S.sale = true; return; }
+      if (e.type === 'monde') { oublier(ch); S.mondes.set(ch, ouvrirMonde(ch, e.etat, (e.quand == null ? horloge() : e.quand) + (e.a || S.av))); S.sale = true; ceder(ch); return; }
       if (e.type === 'relacher') { if (ch) { S.mondes.delete(ch); oublier(ch); S.sale = true; } else { S.pen.x = S.pen.y = 0; if (S.W) { S.W.M.px = S.W.M.py = 0; } } return; }
       if (e.type === 'note') { noteConcert(e); return; }
       const W = ch ? S.mondes.get(ch) : direct(); if (!W) return; if (ch && e.k != null && e.k > W.M.k) { W.file.push(e); return; } appliquer(W, e);
@@ -259,8 +261,10 @@
     function emettre(e) {
       if (S.demo) arreterDemo(); const W = S.W; photoSiArmee(); e.k = W.M.k; if (ctx.noter) ctx.noter(e); jouer(e);
     }
+    /** une chaise reprend la machine : la tienne s'arrête, pour ne pas jouer deux fois la même chose ; la roue la relance */
+    const vues = new Map(); function ceder(ch) { const neuve = !vues.has(ch) || S.t - vues.get(ch) > 1; vues.set(ch, S.t); const M0 = S.W.M; if (!neuve || !ctx.enMain() || !M0.marche) return; M0.marche = 0; for (const b of M0.billes) if (b.m === 0) { b.fant = 4000; } ctx.annoncer('La chaise fait tourner sa machine. Touche la roue pour ajouter la tienne.'); }
     /** une chaise attend : elle reçoit d'abord toute la machine, telle qu'elle est à cet instant */
-    function photoSiArmee() { const o = LU.orchestre; if (o && o.chaises && ctx.noter && !S.demo && o.chaises.some((c) => c.etat === 'arme' && c.id === ID)) { ctx.noter({ type: 'monde', etat: S.W.M.photo() }); return true; } return false; }
+    function photoSiArmee() { const o = LU.orchestre; if (o && o.chaises && ctx.noter && !S.demo && o.chaises.some((c) => c.etat === 'arme' && c.id === ID)) { ctx.noter({ type: 'monde', etat: S.W.M.photo(), a: S.av }); return true; } return false; }
     /** le concert écrit : la note choisit la pièce la plus proche, une bille de passage la frappe */
     const passantes = [];
     function noteConcert(e) {
@@ -270,7 +274,7 @@
 
     /* ================================================================ faire avancer les mondes */
     function avancer(W, maxi) {
-      const h = horloge(); if (h < W.dern - .4 || h > W.dern + (W.ch ? 30 : .5)) recaler(W, h); W.dern = h; const fin = h + S.av; let n = 0;
+      const h = horloge(); if (h < W.dern - .4 || h > W.dern + (W.ch ? 30 : .5)) recaler(W, h); W.dern = h; const fin = h + (W.ch > 0 ? Math.min(S.av, .09) : S.av); let n = 0;
       while (tempsDe(W, W.M.k + 1) <= fin && n < maxi) {
         n++; if (W.file.length) for (let i = 0; i < W.file.length; i++) if (W.file[i].k <= W.M.k) { const e = W.file.splice(i--, 1)[0]; delete e.quand; appliquer(W, e); }
         W.M.pas(); const k = W.M.k, t = tempsDe(W, k); if (W.M.chocs.length) { for (const c of W.M.chocs) { if (t > h - .05) sonner(W, c, t); W.effets.push({ t, c }); if (W === S.W && c.t === 'p' && !S.demo) photoSiArmee(); } W.M.chocs.length = 0; }
@@ -344,10 +348,11 @@
 
     /* ================================================================ image */
     const o = {};
+    const jumelle = (W, p) => W.M.pieces.find((z) => z.t === p.t && Math.abs(z.x - p.x) + Math.abs(z.y - p.y) < .02);
     function dessinerPieces(W) {
-      const n = { ac: 0, bo: 0, em: 0, cl: 0, ti: 0, cb: 0, ch: 0, ta: 0, ra: 0, tr: 0, co: 0 }, L = W.M.pieces.concat(VITRINE); if (S.neuf && !S.neuf.bille) L.push(S.neuf);
-      for (const p of L) {
-        const z = ZB + (p === S.neuf ? .25 : 0), v = W.vib.get(p.id), age = v ? S.t - v.t : p.vib ? S.t - p.vib : 9, fo = v ? v.f : .5, f = age < 1.6 ? fo * Math.exp(-age * 4.5) : 0, dy = f * .035 * Math.sin(age * 95), x = p.x - p.s * dy, y = p.y + p.c * dy, T = TEINTES[((p.n % 7) + 7) % 7];
+      const n = { ac: 0, bo: 0, em: 0, cl: 0, ti: 0, cb: 0, ch: 0, ta: 0, ra: 0, tr: 0, co: 0 }, L = W.M.pieces.concat(VITRINE); if (S.neuf && !S.neuf.bille) L.push(S.neuf); const nb = L.length, F0 = []; if (W === S.W && L.length < NM) for (const w of S.mondes.values()) for (const p of w.M.pieces) if (L.length < NM && !jumelle(W, p)) { L.push(p); F0.push(w); }   // les pièces d'une chaise qui ne sont plus au panneau : enfoncées dans l'émail
+      for (let i = 0; i < L.length; i++) {
+        const p = L[i], z = i >= nb ? .10 : ZB + (p === S.neuf ? .25 : 0), v = (i >= nb ? F0[i - nb] : W).vib.get(p.id), age = v ? S.t - v.t : p.vib ? S.t - p.vib : 9, fo = v ? v.f : .5, f = age < 1.6 ? fo * Math.exp(-age * 4.5) : 0, dy = f * .035 * Math.sin(age * 95), x = p.x - p.s * dy, y = p.y + p.c * dy, T = TEINTES[((p.n % 7) + 7) % 7];
         if (p.t === 'acier' || p.t === 'bois') { const q = p.t === 'acier' ? bAc : bBo, k = p.t === 'acier' ? n.ac++ : n.bo++; mettre(q, k, x, y, z, p.a, p.L, 1, 1); mettre(bEm, n.em, x, y, z + .172, p.a, p.L * .86, 1 + f * .4, 1); col.setHex(T).multiplyScalar(1 + f * 5); bEm.setColorAt(n.em++, col); for (const s of [-.29, .29]) { const w = s * p.L; mettre(clous, n.cl++, x + p.c * w - p.s * .035, y + p.s * w + p.c * .035, z, p.a); mettre(tiges, n.ti++, p.x + p.c * w + p.s * .054, p.y + p.s * w - p.c * .054, 0, p.a); } }
         else if (p.t === 'cloche') { const r = p.L * .965, b = f * .10 * Math.sin(age * 60); mettre(bCl, n.cb, x + b * .1, y + b * .15, z - .17, b, r, r, r * .92); mettre(ecrou, n.cb, x + b * .1, y + b * .15, z - .17 + r * .60, b); col.setHex(T).multiplyScalar(1 + f * 5); ecrou.setColorAt(n.cb++, col); }
         else if (p.t === 'corde') { const h = p.L / 2; mettre(cordes, n.co, p.x, p.y, z, p.a, p.L, 1, 1); aVib.setXY(n.co++, f * .11 + (age < 4 ? fo * .02 * Math.exp(-age) : 0), age * 71); for (const s of [-1, 1]) mettre(chev, n.ch++, p.x + p.c * h * s, p.y + p.s * h * s, z - ZB); }
@@ -369,8 +374,8 @@
     function dessiner(dt) {
       dt = born(dt || 0, 0, .35); S.t += dt; S.av = mel(S.av, born(dt * 1.7 + .02, .055, .19), .1); const la = ctx.enMain(); if (la && !etaitLa) { S.gele = false; recaler(S.W, horloge()); } etaitLa = la; const enConcert = S.t - S.concert < 2.5 && S.concert > 0;
       const premier = S.mondes.values().next().value, avant = S.montre; S.montre = S.demo || (la || !premier ? S.W : premier); if (S.montre !== avant) { S.sale = true; }
-      if (S.demo) conduireDemo(); if (S.demo) avancer(S.demo, 200); else if (la && !S.gele && !enConcert) { penchant(dt); avancer(S.W, 200); } else { recaler(S.W, horloge()); S.W.dern = horloge(); } for (const W of S.mondes.values()) avancer(W, 1200); rouler(S.demo || (la && !S.gele && !enConcert ? S.W : S.mondes.values().next().value));
-      const h = horloge(), W = S.montre; for (const w of [W, ...S.mondes.values()]) { let j = 0; for (const e of w.effets) { if (e.t > h) { w.effets[j++] = e; continue; } const c = e.c; if (c.t === 'p') { const p = w.M.piece(c.id); if (p) { let q = p.id; if (w !== W) { const r = W.M.pieces.find((z) => z.t === p.t && Math.abs(z.x - p.x) + Math.abs(z.y - p.y) < .02); q = r ? r.id : null; } if (q != null) W.vib.set(q, { f: c.f || .5, t: S.t }); eclat(c.x, c.y, p.t === 'rail' || p.t === 'peau' ? 0xffd9a0 : TEINTES[p.n % 7], (c.f || .5) * (p.t === 'rail' ? .5 : 1)); } } else if (c.t === 'bb') eclat(c.x, c.y, 0xe8f0ff, .5); else if (c.t === 'bec' && w === W) S.becV = c.dir * 5; } w.effets.length = j; }
+      if (S.demo) conduireDemo(); if (S.demo) avancer(S.demo, 200); else if (la && !S.gele && !enConcert) { penchant(dt); avancer(S.W, 200); } else { recaler(S.W, horloge()); S.W.dern = horloge(); } for (const W of S.mondes.values()) { avancer(W, 1200); vues.set(W.ch, S.t); } rouler(S.demo || (la && !S.gele && !enConcert ? S.W : S.mondes.values().next().value));
+      const h = horloge(), W = S.montre; for (const w of [W, ...S.mondes.values()]) { let j = 0; for (const e of w.effets) { if (e.t > h) { w.effets[j++] = e; continue; } const c = e.c; if (c.t === 'p') { const p = w.M.piece(c.id); if (p) { let q = p.id; if (w !== W) { const r = jumelle(W, p); q = r ? r.id : null; } (q == null ? w : W).vib.set(q == null ? p.id : q, { f: c.f || .5, t: S.t }); eclat(c.x, c.y, p.t === 'rail' || p.t === 'peau' ? 0xffd9a0 : TEINTES[p.n % 7], (c.f || .5) * (p.t === 'rail' ? .5 : 1)); } } else if (c.t === 'bb') eclat(c.x, c.y, 0xe8f0ff, .5); else if (c.t === 'bec' && w === W) S.becV = c.dir * 5; } w.effets.length = j; }
       for (const e of etin) { if (e.v > .02) { e.v *= Math.exp(-dt * 6); e.s.visible = true; e.s.material.opacity = e.v * .8; e.s.scale.setScalar(.35 + .55 * e.v); } else e.s.visible = false; }
       /* le panneau pivote vraiment */
       const a = -W.M.px * .30, a0 = pivot.rotation.z; pivot.rotation.z = mel(a0, a, 1 - Math.exp(-dt * 14)); pivot.rotation.x = mel(pivot.rotation.x, W.M.py * .10, 1 - Math.exp(-dt * 14)); if (Math.abs(pivot.rotation.z - a0) > .0015) { S.ombre = Math.max(S.ombre, 1); } O.updateWorldMatrix(true, true);
@@ -388,7 +393,7 @@
     function cadre() { const t = taille(), petit = t.h < 520; S.vue = A.cadrer(cam, t, [XC - .62 - OX, OY - (petit ? .72 : .95), X1 + .34 - OX, YH + OY + .42], { haut: petit ? 52 : 66, bas: petit ? 4 : 22, gauche: petit ? 88 : 22, droite: petit ? 84 : 92 }, { incline: .20, ancreX: .5 }); cam.updateMatrixWorld(true); }
 
     /* ---- un seul bouton : le parcours suivant ; le tien n'est jamais perdu */
-    let bouton = null; if (ctx.racine) { bouton = document.createElement('button'); bouton.type = 'button'; bouton.className = 'lu-petit'; bouton.style.cssText = 'position:absolute;right:98px;bottom:14px;min-height:44px'; ctx.racine.appendChild(bouton);
+    let bouton = null; if (ctx.racine) { bouton = document.createElement('button'); bouton.type = 'button'; bouton.className = 'lu-petit'; bouton.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:6px;min-height:44px'; ctx.racine.appendChild(bouton);
       bouton.addEventListener('click', () => { arreterDemo(); const Mo = S.W.M, base = S.rang < PARCOURS.length ? JSON.stringify(charger(S.rang).pieces.map((p) => [p.t, r3(p.x), r3(p.y), p.n])) : null; if (base !== JSON.stringify(Mo.pieces.map((p) => [p.t, r3(p.x), r3(p.y), p.n]))) { S.mien = Mo.photo(); S.mien.nom = 'Ma machine'; S.mien.billes = null; S.mien.nb = Mo.billes.length; } S.rang = (S.rang + 1) % (PARCOURS.length + (S.mien ? 1 : 0)); const e = S.rang < PARCOURS.length ? charger(S.rang) : JSON.parse(JSON.stringify(S.mien)); e.nom = e.nom || 'Ma machine'; S.choix = null; S.gele = false; emettre({ type: 'parcours', etat: e }); ctx.annoncer((PARCOURS[S.rang] || {}).dit || 'Ta machine, comme tu l’avais laissée.'); titre(); }); }
     const titre = () => { if (bouton) bouton.textContent = 'Parcours : ' + (S.W.M.nom || 'Ma machine'); };
     S.W = S.montre = ouvrirMonde(0, charger(0), horloge()); S.W.M.k = TPS * 4 - 100; recaler(S.W, horloge()); titre(); cadre(); if (LU.gamme.surChangement) LU.gamme.surChangement(() => { S.sale = true; });

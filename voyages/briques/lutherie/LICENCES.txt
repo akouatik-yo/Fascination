@@ -16,3 +16,5 @@ statistiques d'usage et les adresses de téléchargement sont retirés (outils/v
 compressés puis écrits en base64. Aucune requête ne part. Filtre « 1 euro » : Casiez, Roussel et Vogel, 2012, réécrit ici.
 Airs du guide : « Frère Jacques » (traditionnel) et le refrain de « Vive le vent » (J. Pierpont, 1857), domaine public.
 Têtes, théâtre des grimaces, suivi et calibration : écrits pour ce module (GPL-3.0).
+
+Airs : « Douce nuit » (F. X. Gruber, 1818), « Les anges dans nos campagnes » (traditionnel français) et le canon « Frère Jacques » (traditionnel) sont du domaine public ; arrangements, « La valse du poinçon », « La promenade » et « La pluie » écrits pour le module. Physique des billes et lecteur de rouleaux : code maison, sans bibliothèque.

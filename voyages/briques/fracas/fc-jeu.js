@@ -49,8 +49,12 @@
     bouton(barre, 'fc-b-niveaux', 'Les niveaux', ICONES.niveaux, choisirNiveau);
     bouton(barre, 'fc-b-carnet', 'Le carnet', ICONES.carnet, () => J.C.ouvrir());
     ui.son = bouton(barre, 'fc-b-son', 'Le son', ICONES.son, () => { const v = !FC.son.voulu(); FC.son.allumer(v); garder('son', v); ui.son.innerHTML = v ? ICONES.son : ICONES.coupe; });
-    bouton(barre, 'fc-b-refaire', 'Recommencer', ICONES.refaire, () => charger(J.index));
+    bouton(barre, 'fc-b-refaire', 'Recommencer', ICONES.refaire, () => refaire());
     ui.message = el('div', 'fc-message', null, u);
+    ui.vite = el('button', 'fc-btn fc-large fc-vite', 'Maintiens : avance rapide ▶▶', u); ui.vite.type = 'button';
+    const tenirVite = (v) => { vite = v; ui.vite.classList.toggle('fc-fort', v); };
+    ui.vite.addEventListener('pointerdown', (e) => { e.preventDefault(); allumerSon(); tenirVite(true); try { ui.vite.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.vite.addEventListener(t, () => tenirVite(false));
     ui.u = u;
     const portrait = el('div', 'fc-portrait', null, racine); el('div', 'fc-tourne', '⟲', portrait); el('p', null, 'Tourne l’écran : le canon a besoin de place.', portrait);
   }
@@ -59,6 +63,14 @@
 
   // après quelques secondes, le titre et les buts se replient en deux petites pastilles (un toucher les rouvre)
   let repli = 0, faits = -1;
+  let vite = false, immobile = 0;
+  function majVite(dt) {
+    const m = J.m, attend = m.minuteur > 0 && m.tirs > 0 && !enFin && !J.M.tenu();
+    if (!attend || !m.calme) { immobile = 0; vite = false; } else immobile += dt;
+    const montrer = vite || immobile > 3;
+    if (ui.vite.classList.contains('fc-vu') !== montrer) ui.vite.classList.toggle('fc-vu', montrer);
+    if (!vite) ui.vite.classList.remove('fc-fort');
+  }
   function deplier(duree) {
     ui.titre.classList.remove('fc-replie'); ui.buts.classList.remove('fc-replie'); clearTimeout(repli);
     repli = setTimeout(() => { ui.titre.classList.add('fc-replie'); ui.buts.classList.add('fc-replie'); }, duree);
@@ -91,9 +103,14 @@
     const fermer = () => { v.remove(); ui.choix = null; };
     x.onclick = fermer; v.addEventListener('pointerdown', (e) => { if (e.target === v) fermer(); });
     const gr = el('div', 'fc-niveaux', null, b);
+    for (const mode of FC.modes || []) {
+      const c = el('button', 'fc-carte fc-mode', null, gr); c.type = 'button';
+      el('b', null, mode.nom, c); el('span', null, mode.phrase || '', c);
+      c.onclick = () => { fermer(); allumerSon(); mode.ouvrir(); };
+    }
     niveaux().forEach((n, i) => {
       const c = el('button', 'fc-carte' + (i === J.index ? ' fc-ici' : ''), null, gr); c.type = 'button';
-      el('b', null, String(i + 1).padStart(2, '0'), c); el('span', null, n.nom || n.id, c);
+      el('b', null, String(n.numero != null ? n.numero : i + 1).padStart(2, '0'), c); el('span', null, n.nom || n.id, c);
       el('em', null, '★★★'.slice(0, progres.etoiles[n.id] || 0) + '☆☆☆'.slice(0, 3 - (progres.etoiles[n.id] || 0)), c);
       c.onclick = () => { fermer(); charger(i); };
     });
@@ -107,6 +124,7 @@
   function panneau(gagne) {
     fermerFin();
     const n = J.niveau;
+    if (n.fin) { try { if (n.fin(gagne, J) === true) return; } catch (e) { console.error(e); } }
     fin = el('div', 'fc-fin ' + (gagne ? 'fc-gagne' : 'fc-rate'), null, racine);
     el('h2', null, gagne ? 'GAGNÉ !' : 'RATÉ !', fin);
     const rangee = el('div', 'fc-rangee', null, fin);
@@ -118,16 +136,16 @@
       const t = textesEtoiles(n).filter(Boolean);
       el('p', 'fc-blague', n.bravo || hasard(GAGNES), fin);
       if (t.length) el('p', 'fc-petit', 'Étoiles : ' + t.join(' · '), fin);
-      if (nb > (progres.etoiles[n.id] || 0)) { progres.etoiles[n.id] = nb; garder('progression', progres); }
-      act('↻ Rejouer', '', () => charger(J.index));
-      if (J.index + 1 < niveaux().length) act('Suivant ▶', 'fc-fort', () => charger(J.index + 1));
+      if (J.index >= 0 && nb > (progres.etoiles[n.id] || 0)) { progres.etoiles[n.id] = nb; garder('progression', progres); }
+      act('↻ Rejouer', '', () => refaire());
+      if (J.index >= 0 && J.index + 1 < niveaux().length) act('Suivant ▶', 'fc-fort', () => charger(J.index + 1));
       else act('Niveaux', 'fc-fort', () => { fermerFin(); choisirNiveau(); });
       FC.son.commande('gagne');
     } else {
       rangee.remove();
       el('p', 'fc-blague', blague(n, J.m.but), fin);
       if (pile.length) act('↶ Annuler le dernier tir', 'fc-fort', annuler);
-      act('↻ Recommencer', pile.length ? '' : 'fc-fort', () => charger(J.index));
+      act('↻ Recommencer', pile.length ? '' : 'fc-fort', () => refaire());
       FC.son.commande('perdu');
     }
     fin.appendChild(actions);
@@ -189,33 +207,70 @@
   const melangeUtile = (n) => !!(n.indiceFusion || n.fusionUtile || (n.solutions || []).some((so) => (so.tirs || []).some((t) => String(t.munition).includes('+'))));
 
   /* pendant le vol et la chaîne : la machine s'efface un peu et la caméra suit doucement l'action */
-  let spectacle = null, base = null, suivi = 0;
+  let spectacle = null, base = null;
+  function collerPages() {
+    // la page attend la fin de la chaîne : elle ne couvre pas l'action
+    if (spectacle || !J.m.tirs || !attentes.length || (!J.m.calme && temps - dernierTir < 14)) return;
+    const l = attentes; attentes = [];
+    for (const id of l) if (J.C.decouvre(id)) FC.son.commande('page');
+  }
+  // ce que l'on regarde : le cadrage du niveau, plus ce que les doigts ont approché ou glissé
+  const libre = { x: 0, y: 0, z: 1 };
+  const planDeBase = () => ({ x: base.x + libre.x, y: base.y + libre.y, zoom: libre.z });
+  function approcher(k, dx, dy) {
+    if (!base || !J.s.camera) return;
+    const c = J.s.camera3D, mpp = c ? 2 * (J.s.distance || 14) * Math.tan(c.fov * Math.PI / 360) / innerHeight : 0.01;
+    libre.z = borne(libre.z * k, 1, 3);
+    const jeu = 1 - 1 / libre.z;
+    libre.x = borne(libre.x - dx * mpp, -base.l * jeu / 2 - 0.6, base.l * jeu / 2 + 0.6);
+    libre.y = borne(libre.y + dy * mpp, -base.h * jeu / 2 - 0.4, base.h * jeu / 2 + 0.4);
+    J.s.camera(planDeBase());
+  }
+  function recadrer() { libre.x = libre.y = 0; libre.z = 1; if (base) J.s.camera(planDeBase()); }
   function suivre(dt) {
-    if (spectacle && (J.M.tenu() || enFin || temps - spectacle > 11 || (temps - spectacle > 1.6 && J.m.calme))) spectacle = null;
-    J.M.retrait(spectacle && !J.M.tenu() ? 1 : 0);
-    if (!base || (suivi += dt) < 0.2) return;
-    suivi = 0;
-    if (!spectacle) { J.s.camera({ x: base.x, y: base.y, l: base.l, h: base.h }); return; }
-    let p = 0, x = 0, y = 0;
-    for (const o of J.m.objets) {
-      if (o.temoin || o.fixe || Math.abs(o.x) > 6.5 || o.y > 8 || o.y < -1) continue;
-      const v = Math.hypot(o.vx || 0, o.vy || 0, o.vz || 0) + (o.feu > 0.2 ? 0.4 : 0);
-      if (v < 0.35) continue;
-      const q = v * Math.min(4, 0.4 + (o.masse || 1)); p += q; x += o.x * q; y += o.y * q;
+    const sp = spectacle;
+    if (sp && (J.M.tenu() || enFin || temps - sp.t > 11 || (temps - sp.t > 1.6 && J.m.calme))) {
+      spectacle = null; if (sp.bouge && base) J.s.camera(planDeBase());          // on recule pour voir le résultat
     }
-    if (!p) return;
-    const cx = borne(x / p, base.x - 2.6, base.x + 2.6), cy = borne(y / p, 0.6, base.y + 1.2);
-    J.s.camera({ x: base.x + (cx - base.x) * 0.3, y: base.y + Math.min(0.25, (cy - base.y) * 0.25), l: base.l * 0.95, h: base.h * 0.95 });
+    J.M.retrait(spectacle && !J.M.tenu() ? 1 : 0);
+    collerPages();
+    // un seul rapproché par chaîne, sur le premier maillon qui réagit, puis le recul
+    if (spectacle && spectacle.cible && !spectacle.bouge && base && temps - spectacle.t > 0.5) {
+      spectacle.bouge = true; const c = spectacle.cible;
+      J.s.camera({ x: base.x + borne(c.x - base.x, -base.l / 2, base.l / 2) * 0.55, y: base.y + borne(c.y - base.y, -base.h / 2, base.h / 2) * 0.45, zoom: 1.25 });
+    }
+  }
+  const MAILLONS = { casse: 1, explose: 1, feu: 1, eteint: 1, fuite: 1, affaisse: 1, declenche: 1, coupe: 1, eclate: 1, gel: 1, vapeur: 1, court: 1, ouvre: 1, fonte: 1, reveille: 1 };
+
+  /* le montage (objets, cibles, contrepoids, attaches ; ni témoins ni décor) doit remplir environ les trois quarts de la zone libre.
+     niveau.vue ne fait que corriger : lacet, tangage, zoom (facteur), dx, dy (mètres). */
+  function cadrage(m, n) {
+    let x0 = -0.6, x1 = 0.6, y0 = 0, y1 = 1.6;                    // le canon reste dans l'axe
+    const prendre = (x, y, ex, ey) => { if (!(Math.abs(x) < 7.5 && y < 9 && y > -1.5)) return; x0 = Math.min(x0, x - ex); x1 = Math.max(x1, x + ex); y0 = Math.min(y0, Math.max(-0.8, y - ey)); y1 = Math.max(y1, y + ey); };
+    for (const o of m.objets || []) {
+      if (o.temoin || o.debris || o.projectile || o.decor) continue;
+      const t = o.taille || [1, 1, 1];
+      prendre(o.x, o.y, o.ex || t[0] / 2, o.ey || t[1] / 2);
+    }
+    for (const l of m.liens || []) { if (l.ax != null) prendre(l.ax, l.ay, 0, 0); if (l.bx != null) prendre(l.bx, l.by, 0, 0); }
+    const bw = x1 - x0, bh = y1 - y0, c = n.vue || {}, z = c.zoom || 1;
+    const v = { x: (x0 + x1) / 2 + (c.dx || 0), y: y0 + bh / 2 + (c.dy || 0), l: Math.max(5.4, bw / 0.8) / z, h: Math.max(3.1, bh / 0.8) / z };
+    if (c.tangage != null) v.tangage = c.tangage;
+    if (c.lacet != null) v.lacet = c.lacet;
+    if (c.z != null) v.z = c.z;
+    return v;
   }
 
   /* ───── le niveau ───── */
   let chargement = 0;
   const prevenir = (fait, total) => { g.VOYAGES_PREPARE = fait == null ? null : { scene: 'fracas', fait, total }; };
   async function charger(quoi) {
-    const L = niveaux(); if (!L.length) return false;
-    let i = typeof quoi === 'number' ? quoi : L.findIndex((n) => n.id === quoi);
-    if (i < 0 || i >= L.length) i = 0;
-    const n = L[i], rang = ++chargement;
+    const L = niveaux(); const libre = !!quoi && typeof quoi === 'object';
+    if (!libre && !L.length) return false;
+    let i = libre ? L.indexOf(quoi) : typeof quoi === 'number' ? quoi : L.findIndex((n) => n.id === quoi);
+    if (i < 0 && !libre) i = 0;
+    if (i >= L.length) i = 0;
+    const n = libre ? quoi : L[i], rang = ++chargement;
     // les modèles du niveau sont fabriqués un par un, en rendant la main : la première image ne se fige pas
     const neuf = n !== J.niveau, voile = neuf && J.niveau ? el('div', 'fc-attente', 'Tante Odette range…', racine) : null;
     if (J.s.prechauffer && neuf) {
@@ -225,18 +280,19 @@
     }
     fermerFin(); pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
     if (J.m && J.m.liberer) J.m.liberer();
-    J.index = i; J.niveau = n; progres.courant = n.id; garder('progression', progres);
+    J.index = i; J.niveau = n; if (i >= 0) { progres.courant = n.id; garder('progression', progres); }
     J.m = FC.monde(n, n.graine || 1);
     J.m.strict = true;
-    J.s.monde(J.m, n);
-    base = null;
+    const vue = cadrage(J.m, n);
+    J.s.monde(J.m, Object.assign({}, n, { vue }));
+    base = Object.assign({}, J.s.vueBase || vue); libre.x = libre.y = 0; libre.z = 1;
     J.M.niveau(n, J.m);
     majStock(true);
-    ui.num.textContent = String(i + 1).padStart(2, '0'); ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
+    ui.num.textContent = n.numero != null || i >= 0 ? String(n.numero != null ? n.numero : i + 1).padStart(2, '0') : '★'; ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
     J.M.annulable(false); J.M.pret(true);
     J.M.indiceCreuset(!!n.creuset || (melangeUtile(n) && !lire('fondu', false)));
     preparerHorloge(n);
-    faits = -1; spectacle = null; attentes = []; J.M.retrait(0);
+    faits = -1; spectacle = null; attentes = []; vite = false; immobile = 0; ui.vite.classList.remove('fc-vu'); J.M.retrait(0);
     deplier(innerHeight < 500 ? 3000 : 5500);
     traiter(); majButs(); majHorloge();
     FC.son.taire();
@@ -244,8 +300,11 @@
     if (neuf && J.s.fondDecor && J.s.fondDecor.pret) await Promise.race([J.s.fondDecor.pret, new Promise((f) => setTimeout(f, 3000))]);
     if (voile) voile.remove();
     avant = performance.now();
+    if (J.surCharge) { try { J.surCharge(n); } catch (e) { console.error(e); } }
     return true;
   }
+  // le niveau en cours, de nouveau (qu'il soit ou non dans la liste)
+  const refaire = () => charger(J.index >= 0 ? J.index : J.niveau);
   // le moteur tient le stock ; la machine le montre
   function majStock(neuf) {
     const st = J.m.stock || (J.m.stock = Object.assign({}, J.niveau.munitions));
@@ -268,8 +327,8 @@
     if (o === null) { FC.son.commande('non'); if (plusDeTirs()) dire('C’était le seul tir. « Retour » le rend.', 3200); return false; }
     empiler(p);
     fermerFin(); finDepuis = 0; calmeDepuis = 0; dernierTir = temps; enFin = null;
-    J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; spectacle = temps;
-    if (attentes.length) { const l = attentes; attentes = []; setTimeout(() => { for (const id of l) if (J.C.decouvre(id)) FC.son.commande('page'); }, 1800); }
+    J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; spectacle = { t: temps, cible: null, bouge: false };
+    if (libre.z !== 1 || libre.x || libre.y) recadrer();
     traiter(); majStock(false);
     return true;
   }
@@ -277,7 +336,7 @@
   const plusDeTirs = () => !!(J.niveau.tirs && J.m.tirs >= J.niveau.tirs);
   function annuler() {
     const p = pile.pop(); if (!p) return false;
-    fermerFin(); J.m.restaurer(p.photo); spectacle = null;
+    fermerFin(); J.m.restaurer(p.photo); spectacle = null; vite = false; immobile = 0;
     const st = J.m.stock; for (const k of Object.keys(st)) if (p.stock[k] == null) delete st[k]; Object.assign(st, p.stock);
     if (J.m.evenements) J.m.evenements.length = 0;
     if (J.s.effets && J.s.effets.vider) J.s.effets.vider();
@@ -313,7 +372,8 @@
       FC.son.evenement(e, m);
       if (e.type === 'tic' && e.reste <= 10) FC.son.commande('cran', { nom: 'tic', v: 0 });
       // rien n'est montré avant que le joueur ait fait quelque chose : une découverte du décor attend le premier tir
-      if (e.type === 'decouverte') { if (!m.tirs) attentes.push(e.regle || e.id); else if (J.C.decouvre(e.regle || e.id)) FC.son.commande('page'); }
+      if (e.type === 'decouverte') attentes.push(e.regle || e.id);
+      if (spectacle && !spectacle.cible && MAILLONS[e.type] && e.z < 4.5) spectacle.cible = { x: e.x, y: e.y };
       else if (e.type === 'humeur') parler(e);
     }
     ev.length = 0;
@@ -335,7 +395,7 @@
   }
 
   function juger() {
-    const m = J.m, b = m.but; if (!b || enFin) return;
+    const m = J.m, b = m.but; if (!b || enFin || J.niveau.sansJuge) return;
     if (b.gagne) {
       if (!gagneVu) { gagneVu = true; finDepuis = temps; }
       if (temps - finDepuis > 3.6 || (temps - finDepuis > 1.5 && m.calme)) { enFin = 'gagne'; panneau(true); }
@@ -356,11 +416,11 @@
     const dt = Math.min(0.25, Math.max(0, (t - avant) / 1000)); avant = t;
     if (!J.m || document.hidden) return;
     // à minuteur : tant qu'on tient une commande, le monde avance au quart (l'horloge aussi)
-    const vit = pause ? 0 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
+    const vit = pause ? 0 : vite ? 8 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
     acc += dt * vit; temps += dt;
     const t0 = performance.now();
     let n = 0;
-    while (acc >= PAS && n < 16) {
+    while (acc >= PAS && n < (vite ? 48 : 16)) {
       J.m.pas(); acc -= PAS; n++;
       traiter();
       if (performance.now() - t0 > 24) break;
@@ -370,12 +430,11 @@
     suivre(dt);
     let fait = false;
     J.s.avantRendu = () => { fait = true; J.M.maj(dt * (ralenti ? 0.35 : 1), temps); };
-    J.s.dessiner(borne(acc / PAS, 0, 1), dt * vit);
+    J.s.dessiner(borne(acc / PAS, 0, 1), dt * Math.min(1, vit));
     if (!fait) J.M.maj(dt * (ralenti ? 0.35 : 1), temps);
-    if (!base && J.s.camera) { const v = J.s.camera(); base = { x: v.x, y: v.y, l: v.l, h: v.h }; suivi = 0; }
     FC.son.image(J.m, dt);
     placerBulle();
-    majHorloge();
+    majHorloge(); majVite(dt);
     if ((vuMonde += dt) > 0.15) { vuMonde = 0; majButs(); juger(); }
   }
 
@@ -415,6 +474,7 @@
       J.M.surAnnuler = annuler;
       J.M.surChoisir = () => {};
       J.M.surFusion = fusionner;
+      J.M.surPlan = approcher; J.M.surRecadrer = recadrer;
       J.M.surRalenti = (b) => { ralenti = b; dire(b ? 'Tortue : tout au ralenti.' : 'Lièvre : à vitesse normale.', 1400); };
       tailler();
       prep(2); await souffler();

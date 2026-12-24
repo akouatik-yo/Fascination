@@ -127,6 +127,8 @@
         case 'colle': rare('fc-colle', 180, { gain: 0.55, pan: p }); break;
         case 'decolle': rare('fc-colle', 180, { gain: 0.3, pan: p, vitesse: 1.6 }); break;
         case 'declenche': j('fc-clunk', 0.55); break;
+        case 'reveille': rare('fc-oh', 600, { gain: 0.6, pan: p, vitesse: 0.5 }); break;
+        case 'tic': break;
         case 'coupe': j('fc-tac', 0.7, { vitesse: 0.8 }); break;
         case 'affaisse': rare('fc-froisse', 500, { gain: 0.5, pan: p, vitesse: 0.6 }); break;
         case 'tombe': rare('fc-mou', 150, { gain: 0.2, pan: p, vitesse: 0.6 }); break;

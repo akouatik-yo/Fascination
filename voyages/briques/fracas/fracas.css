@@ -121,3 +121,12 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 }
 .fc-z { align-items: flex-end; gap: 3px; background: rgba(36, 26, 34, .9); border: 2px solid #120c12; border-radius: 10px; padding: 1px 10px 3px; line-height: 1.1; -webkit-text-stroke: 0; }
 .fc-z i { color: #7b7598; } .fc-z i.fc-allume { color: #ffd23c; } .fc-z i.fc-trop { color: #ff6a48; }
+.fc-carte.fc-mode { grid-column: span 2; background: #d5231c; color: #fff3d0; }
+.fc-carte.fc-mode b { font-size: 30px; } .fc-carte.fc-mode span { font-size: 15px; }
+.fc-niveaux, .fc-pages { grid-auto-rows: max-content; min-height: 0; }
+.fc-carte { height: auto; min-height: 104px; }
+.fc-carte span { flex: 1 0 auto; }
+.fc-vite { position: absolute; left: calc((100% - var(--pupitre)) / 2); bottom: 24px; transform: translateX(-50%); display: none; background: #7fd6cc; }
+.fc-vite.fc-vu { display: block; } .fc-vite.fc-fort { background: #ffd23c; }
+.fc-collee { width: 220px; }
+@media (max-height: 500px) { .fc-collee { width: 156px; bottom: 6px; left: 24px; padding: 8px 6px 5px; } .fc-collee canvas, .fc-collee canvas.fc-peint { max-width: 92px; } .fc-collee b { font-size: 15px; } .fc-collee p { font-size: 10px; } .fc-vite { font-size: 15px; } }

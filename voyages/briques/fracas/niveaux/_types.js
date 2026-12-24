@@ -88,6 +88,27 @@
   type('gros-reveil', 'gros réveil', 'metal', 'cylindre', [.62, .7, .62], { masse: 3, solidite: 60, reveil: true, silence: .3 });
   type('eponge-pendue', 'éponge au bout d’une corde', 'eponge', 'boite', [1.1, .4, .9], { masse: .5, boitKg: 6, calmant: 2.5 });
   type('panier-linge', 'panier à linge', 'tissu', 'bac', [2.3, 1, 1.9], { moelleux: 1, rond: false, paroi: .1, fixe: true, solidite: Infinity, silence: .95 });
+
+  /* 9 · Le 8 h 47 */
+  type('viaduc', 'viaduc', 'pierre', 'boite', [6.4, .6, 1.5], { fixe: true, solidite: Infinity, frottement: .3 });
+  type('loco', 'locomotive', 'metal', 'boite', [1.7, 1.15, 1], { rails: true, roule: true, masse: 6, solidite: Infinity, aimante: 0, loco: { entonnoir: [-.35, .95, 0], porte: [-.35, -.05, .5], r: .72, force: 36, vitesse: 2.6 } });
+  type('wagon', 'wagon au parapluie', 'bois', 'bac', [1.5, .6, 1], { rails: true, roule: true, paroi: .08, masse: 3, solidite: Infinity, etanche: true, voile: { y: 1.1, force: 45 } });
+  type('pont-levis', 'pont-levis', 'bois', 'boite', [1.74, .12, 1.3], { masse: 6, calmant: 1.5, solidite: Infinity, frottement: .3 });
+  type('vache-bois', 'vache de bois', 'bois', 'boite', [.9, .75, .5], { rails: true, roule: true, masse: 3, solidite: Infinity });
+  type('butoir', 'butoir', 'bois', 'boite', [.25, .8, 1.3], { fixe: true, solidite: Infinity });
+  type('vieux-ventilateur', 'ventilateur', 'metal', 'boite', [.5, 1.2, 1.1], { role: 'ventilateur', fixe: true, souffle: 15, portee: 6, solidite: Infinity });
+  type('pied-ventilo', 'pied', 'bois', 'boite', [.3, 1.3, .3], { fixe: true, solidite: Infinity });
+  type('plouf', 'bassine pleine', 'metal', 'bac', [1.6, .36, 1.4], { fixe: true, paroi: .06, solidite: Infinity, contenu: { eau: .8 }, litres: 90, masseContenu: 26 });
+  type('bordures', 'bordures du quai', 'pierre', 'compose', [1, .4, 1.5], { fixe: true, ajouree: true, solidite: Infinity, frottement: .9, rebond: 0, parts: [B(0, 0, .46, 1, 1, .08), B(0, 0, -.46, 1, 1, .08)] });
+
+  /* 13 · La sieste du pharaon */
+  type('caisse-sable', 'caisse de sable des bâtisseurs', 'pierre', 'compose', [3.4, 2.5, 1.3], { fixe: true, solidite: Infinity, tas: { x0: -1.55, x1: 1.55, fond: .15, haut: 1.9, trous: [] }, parts: [B(0, -.47, 0, 1, .06, 1), B(-.48, 0, 0, .04, 1, 1), B(.48, 0, 0, .04, 1, 1), B(0, -.09, .48, 1, .82, .04), B(0, -.09, -.48, 1, .82, .04)] });
+  type('sarcophage', 'sarcophage', 'or', 'boite', [2.4, .9, 1], { fixe: true, ouvre: [0, 0, 0], masse: 60, solidite: 400, aimante: 0 });
+  type('pied-pierre', 'pied de pierre', 'pierre', 'boite', [.35, 1.25, 1.1], { fixe: true, solidite: Infinity });
+  type('bonde', 'bonde de bois', 'bois', 'cylindre', [.42, .22, .42], { fixe: true, debout: true, solidite: 40, visse: true, ignifuge: true });
+  type('bouchon-cire', 'bouchon de cire', 'cire', 'cylindre', [.5, .4, .5], { fixe: true, solidite: Infinity });
+  type('lampe-tombeau', 'lampe du veilleur', 'bois', 'cylindre', [.7, .6, .7], { role: 'foyer', fixe: true, feu: 0, ardeur: 1, combustible: Infinity, solidite: Infinity, aimante: 0 });
+  type('canope', 'vase canope', 'ceramique', 'cylindre', [.4, .75, .4], { solidite: 5 });
 })();
 /* réglages de munitions demandés par les niveaux (à reprendre dans fc-munitions.js) */
 (function () { var m = globalThis.FC.munitions && globalThis.FC.munitions['braise+souffle']; if (m && m.vent) { m.vent.elan = 50; } })();

@@ -1,0 +1,75 @@
+/* Fracas — Armageddon, atelier, cinéma et choix du décor : même encre et même papier que le reste */
+
+.fc-sous { margin: 8px 16px 4px; font-size: 16px; }
+.fc-salles .fc-niveaux { grid-template-columns: repeat(4, 1fr); padding-top: 6px; padding-bottom: 6px; }
+.fc-salles .fc-carte { min-height: 96px; }
+.fc-salles .fc-carte small { font-size: 12px; color: #7a5b3a; }
+.fc-mien .fc-livre { overflow: auto; }
+
+/* la bande des décors */
+.fc-decors { display: flex; gap: 10px; overflow-x: auto; padding: 4px 16px 14px; flex: none; position: relative; touch-action: pan-x; }
+.fc-decor { flex: none; width: 112px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
+.fc-decor canvas, .fc-decor i { width: 100px; height: 56px; border: 2px solid #241a22; border-radius: 7px; display: block; }
+.fc-decor i { font: normal 30px/52px sans-serif; background: #e9d39a; }
+.fc-decor.fc-ici { background: #ffd23c; }
+
+/* le compteur de dégâts */
+body.fc-arma .fc-buts, body.fc-arma .fc-z { display: none; }
+.fc-degats { position: fixed; left: 24px; top: 98px; z-index: 3; width: 216px; box-sizing: border-box; background: #241a22; color: #fff3d0; border: 3px solid #120c12; border-radius: 14px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 6px 10px 10px; transform: rotate(-1deg); }
+.fc-degats small { font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: #ffd23c; }
+.fc-degats b { display: block; font: 400 32px/1.05 "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-jauge { position: relative; height: 18px; border: 2px solid #fff3d0; border-radius: 9px; overflow: hidden; margin: 4px 0 8px; }
+.fc-jauge i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(-45deg, #ff7a2a 0 7px, #d5231c 7px 14px); transition: width .25s; }
+.fc-jauge em { position: relative; display: block; text-align: center; font: normal 13px/18px sans-serif; font-weight: 700; text-shadow: 0 0 3px #120c12, 0 0 3px #120c12; }
+.fc-degats .fc-btn { width: 100%; }
+
+/* la facture du vautour */
+.fc-voile-facture { z-index: 8; align-items: flex-end; gap: 0; }
+.fc-facture { display: flex; align-items: flex-end; gap: 8px; max-height: 100vh; padding: 0 24px 24px; box-sizing: border-box; animation: fc-monte .45s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes fc-monte { from { transform: translateY(60vh) rotate(3deg); } to { transform: none; } }
+.fc-oiseau { width: 250px; flex: none; }
+.fc-oiseau svg { width: 100%; display: block; }
+.fc-parole { position: relative; margin: 0 0 14px; background: #fff; border: 3px solid #241a22; border-radius: 16px; padding: 8px 12px; font-size: 16px; line-height: 1.2; order: -1; }
+.fc-oiseau { display: flex; flex-direction: column; }
+.fc-parole::after { content: ""; position: absolute; left: 56%; bottom: -12px; width: 18px; height: 18px; background: #fff; border-right: 3px solid #241a22; border-bottom: 3px solid #241a22; transform: rotate(45deg); }
+.fc-feuille { position: relative; width: min(520px, 60vw); max-height: calc(100vh - 48px); display: flex; flex-direction: column; background: #fffaf0; border: 4px solid #241a22; border-radius: 6px; box-shadow: 8px 10px 0 rgba(0, 0, 0, .45); padding: 10px 22px 14px; transform: rotate(.8deg); box-sizing: border-box; }
+.fc-feuille h2 { margin: 0; font: 400 46px/1 "Bangers", "Arial Black", sans-serif; letter-spacing: 3px; color: #d5231c; }
+.fc-entete { margin: 0 0 6px; font-size: 13px; color: #6b5560; border-bottom: 3px double #241a22; padding-bottom: 6px; }
+.fc-lignes { overflow: auto; min-height: 70px; flex: 1 1 auto; touch-action: pan-y; }
+.fc-lignes div { display: flex; align-items: baseline; gap: 6px; font-size: 16px; line-height: 1.45; animation: fc-ligne .2s both; }
+.fc-lignes div i { flex: 1; border-bottom: 2px dotted #b7a48c; }
+.fc-lignes div b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-lignes .fc-frais { color: #7a3a8a; }
+@keyframes fc-ligne { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+.fc-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 3px solid #241a22; margin-top: 6px; font: 400 32px/1.3 "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; }
+.fc-tampon { position: absolute; right: 14px; top: 12px; max-width: 46%; text-align: center; font: 400 21px/1.05 "Bangers", "Arial Black", sans-serif; letter-spacing: 2px; color: #d5231c; border: 4px double #d5231c; border-radius: 9px; padding: 5px 9px 3px; transform: rotate(8deg); opacity: .9; background: rgba(255, 250, 240, .8); animation: fc-coup .3s .7s both; }
+@keyframes fc-coup { from { opacity: 0; transform: scale(2.4) rotate(-10deg); } to { opacity: .9; transform: rotate(8deg); } }
+.fc-bilan { margin: 0; font-size: 17px; font-weight: 700; color: #8a5a00; }
+.fc-astuce { margin: 0; font-size: 12px; color: #6b5560; }
+.fc-feuille .fc-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+
+@media (max-height: 500px) {
+  .fc-salles.fc-livre { max-height: 96vh; }
+  .fc-salles .fc-niveaux { gap: 8px; }
+  .fc-salles .fc-carte { min-height: 76px; padding: 4px 8px; }
+  .fc-salles .fc-carte small { display: none; }
+  .fc-sous { margin: 4px 16px 2px; font-size: 13px; }
+  .fc-decor canvas, .fc-decor i { width: 72px; height: 40px; }
+  .fc-decor i { line-height: 36px; } .fc-decor { width: 84px; font-size: 11px; }
+  .fc-degats { top: 76px; width: 160px; padding: 3px 8px 8px; }
+  .fc-degats small { display: none; }
+  .fc-degats b { font-size: 23px; }
+  .fc-jauge { margin: 2px 0 6px; }
+  .fc-facture { padding: 0 24px 8px; }
+  .fc-oiseau { width: 160px; }
+  .fc-parole { font-size: 13px; padding: 5px 8px; margin-bottom: 10px; }
+  .fc-feuille { width: min(540px, 66vw); max-height: calc(100vh - 16px); padding: 4px 16px 8px; }
+  .fc-feuille h2 { font-size: 28px; }
+  .fc-entete { font-size: 11px; margin-bottom: 2px; padding-bottom: 2px; }
+  .fc-lignes div { font-size: 13px; line-height: 1.3; }
+  .fc-total { font-size: 22px; margin-top: 2px; }
+  .fc-tampon { font-size: 15px; top: 6px; }
+  .fc-bilan { font-size: 13px; } .fc-astuce { display: none; }
+  .fc-feuille .fc-actions { margin-top: 4px; }
+  .fc-feuille .fc-btn { min-height: 44px; font-size: 14px; padding: 0 10px; }
+}

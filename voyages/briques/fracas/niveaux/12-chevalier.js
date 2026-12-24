@@ -1,6 +1,6 @@
 FC.niveaux.push({
-  id: 'chevalier', numero: 12, nom: 'Le chevalier de mauvaise foi', decor: 'chateau', mur: true,
-  phrase: 'Il ne se bat que de face. Et derrière un bouclier.',
+  id: 'chevalier', numero: 12, nom: 'Le chevalier de mauvaise foi', decor: 'chateau', vue: { tangage: .2, lacet: .12 }, mur: true, tirs: 2,
+  phrase: 'Il ne se bat que de face. Derrière un bouclier. En deux passes.',
   munitions: { boule: 1, braise: 1, enclume: 1, rebond: 1, neige: 1 },
   objets: [
     { id: 'chevalier', type: 'chevalier', x: 0, z: -.1, tient: 'bouclier' },

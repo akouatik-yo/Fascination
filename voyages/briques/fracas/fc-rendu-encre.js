@@ -152,7 +152,7 @@ void main(){
   /* états qui changent la surface */
   float eau = 0.0;
   if (mouille > 0.01) { float bord = smoothstep(0.0, 0.25, mouille * 1.25 - (0.55 - 0.45 * vQ.y) * 0.45 + (sale - 0.5) * 0.35); eau = bord * min(1.0, mouille * 1.6); float aur = bord * (1.0 - smoothstep(0.25, 0.75, bord)) * 1.6; base *= mix(vec3(1.0), mat > 1.5 && mat < 2.5 ? vec3(0.50, 0.44, 0.44) : vec3(0.60, 0.60, 0.68), eau * 0.95); base *= 1.0 - 0.35 * aur; gloss = mix(gloss, mat > 1.5 && mat < 2.5 ? 0.34 : 0.95, eau * 0.8); encre *= 1.0 + eau * 0.6; }
-  if (huile > 0.01) { float k = smoothstep(0.35, 0.6, sale + huile * 0.6 - 0.3) * huile; vec3 ir = 0.5 + 0.5 * cos(6.28 * (dot(N, V) * 1.6 + sale + vec3(0.0, 0.33, 0.67))); base = mix(base, mix(vec3(0.10, 0.08, 0.10), ir, 0.32), k * 0.85); gloss = max(gloss, k); }
+  if (huile > 0.01) { float so = br3(vL * 0.8), k = smoothstep(0.30, 0.42, so + huile * 0.7 - 0.35) * min(1.0, huile * 1.5); vec3 ir = 0.5 + 0.5 * cos(6.28 * (dot(N, V) * 1.1 + so * 0.8 + vec3(0.0, 0.33, 0.67))); base = mix(base, mix(vec3(0.10, 0.08, 0.12), ir, 0.20), k * 0.85); gloss = max(gloss, k); }
   float char_ = clamp(max(brule, feu * 0.75), 0.0, 1.0); vec3 braise = vec3(0.0);
   if (char_ > 0.01) { float k = smoothstep(0.0, 0.3, char_ * 1.35 - sale * 0.9 + max(0.0, -vQ.y) * 0.15); base = mix(base, vec3(0.10, 0.065, 0.06), k * 0.92); gloss *= 1.0 - k; float f = abs(texture2D(uBruit, vH * 1.6 + vec2(0.0, uT * 0.015)).b - 0.5); braise = mix(vec3(1.0, 0.30, 0.04), vec3(1.0, 0.85, 0.3), smoothstep(0.02, 0.0, f)) * smoothstep(0.055, 0.03, f) * k * min(1.0, feu * 2.0 + 0.0) * (0.7 + 0.3 * sin(uT * 5.0 + sale * 30.0)); }
   /* lumière */
@@ -192,7 +192,7 @@ void main(){
   vec3 a = uAttr > 0.5 ? aN : normal; vec3 n = mat3(modelMatrix) * a; vec2 d = (projectionMatrix * viewMatrix * vec4(n, 0.0)).xy; d.x *= uRes.x / uRes.y; float l = length(d); d = l > 1e-5 ? d / l : vec2(0.0);
   /* un trait vivant : la plume appuie du côté de l'ombre, et respire le long du contour */
   float plume = 0.62 + 0.75 * textureLod(uBruit, q.xy * 0.9 + q.z * 0.7 + uGraine, 0.0).r; float ombre = 0.80 + 0.45 * smoothstep(0.2, -0.7, dot(normalize(n), uSol));
-  float w = uGras * plume * ombre * uPx * clamp(9.0 / p.w, 0.45, 1.7);
+  float w = uGras * plume * ombre * uPx * clamp(9.0 / p.w, 0.45, 1.15);
   p.xy += d * w * 2.0 / uRes * p.w; p.z += 0.0006 * p.w; vG = 1.0; gl_Position = p;
 }`;
 const FRAG_TRAIT = `uniform vec3 uEncre; uniform vec4 uE1; varying float vG; void main(){ gl_FragColor = vec4(mix(uEncre, vec3(0.05, 0.10, 0.28), uE1.z * 0.8 + uE1.w * 0.6), 0.02); }`;

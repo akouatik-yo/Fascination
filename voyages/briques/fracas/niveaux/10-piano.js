@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'piano', numero: 10, nom: 'Le piano de Damoclès', decor: 'labo',
+  id: 'piano', numero: 10, nom: 'Le piano de Damoclès', decor: 'labo', vue: { tangage: .2 },
   phrase: 'L’aimant tient le piano. L’auge tient le courant. L’auge fuit.',
   munitions: { enclume: 1, boule: 1, colle: 1, aimant: 1, neige: 1 }, minuteur: 90, tenirJusquau: true,
   objets: [
@@ -32,7 +32,7 @@ FC.niveaux.push({
     { id: 'glisse', type: 'glissiere', a: 'aimant', axe: 'z', min: -2.9, max: .1 },
     { id: 'prise', type: 'soudure', a: 'piano', b: 'aimant', pa: [0, .525, 0], resistance: 1e9, tantQue: 'aimant' }
   ],
-  buts: [{ type: 'tenirJusquAuBout', danger: 'piano', texte: 'Qu’il n’arrive rien' }],
+  buts: [{ type: 'tenirJusquAuBout', danger: 'piano', cuve: 'auge', pont: ['k1', 'k2'], texte: 'Qu’il n’arrive rien' }],
   epargner: [{ objets: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'], faut: 9 }, { objet: 'piano', de: ['casse', 'feu'] }],
   temoins: ['canard', 'nain', 'vautour'],
   etoiles: [{ tirs: 1, texte: 'En un seul tir' }, { intacts: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'], texte: 'Les dix coupes sont debout' }],

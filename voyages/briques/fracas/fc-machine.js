@@ -536,7 +536,10 @@
         const A = (v) => Math.PI * (0.75 + 1.5 * v);
         const arc = (a, b, coul) => { x.strokeStyle = coul; x.lineWidth = 15; x.beginPath(); x.arc(c, c, c - 34, A(a), A(b)); x.stroke(); };
         arc(0, 0.45, '#3f9a5a'); arc(0.45, 0.78, '#f0a21c'); arc(0.78, 1, '#d5231c');
-        if (feutre) { const [fa, fb] = M.bornes.puissance, u = borne((0.35 - fa) / (fb - fa), 0, 1); arc(0, u, '#8d86a8'); }
+        if (feutre) {                                   // niveau du silence : au-delà de 34 %, le canon réveille — zone grisée et hachurée
+          const [fa, fb] = M.bornes.puissance, u = borne((0.34 - fa) / (fb - fa), 0, 1); arc(u, 1, '#77728f');
+          x.strokeStyle = '#241a22'; x.lineWidth = 3; for (let v = u + 0.012; v < 1; v += 0.028) { const a = A(v); x.beginPath(); x.moveTo(c + Math.cos(a - 0.05) * (c - 42), c + Math.sin(a - 0.05) * (c - 42)); x.lineTo(c + Math.cos(a + 0.05) * (c - 26), c + Math.sin(a + 0.05) * (c - 26)); x.stroke(); }
+        }
         x.strokeStyle = '#2a1a10';
         for (let i = 0; i <= 20; i++) { const a = A(i / 20), gros = i % 5 === 0; x.lineWidth = gros ? 7 : 3; x.beginPath(); x.moveTo(c + Math.cos(a) * (c - 8), c + Math.sin(a) * (c - 8)); x.lineTo(c + Math.cos(a) * (c - (gros ? 30 : 22)), c + Math.sin(a) * (c - (gros ? 30 : 22))); x.stroke(); }
         ecrire(x, P.force != null ? Math.round(P.force * 100) + ' %' : 'FORCE', c, c + 90, 40, '#2a1a10');
@@ -751,7 +754,8 @@
     }
     function marges() {
       const bord = 22;
-      const m = { haut: H < 500 ? 34 : 66, bas: Math.round(H * (H < 500 ? 0.3 : 0.27) * (1 - 0.3 * ret)), gauche: 0, droite: Math.round(D.w * k + bord) };
+      // peu de marge en bas : le montage d'abord, le canon peut dépasser un peu (sa bouche et la trajectoire restent)
+      const m = { haut: H < 500 ? 40 : 66, bas: Math.round(H * (H < 500 ? 0.13 : 0.15)), gauche: 0, droite: Math.round(D.w * k + bord) };
       M._marges = m;
       if (s && s.marge) { try { s.marge(m); } catch (e) { /* le rendu garde son cadrage */ } }
       return m;
@@ -813,6 +817,7 @@
       bruit();
     }
     const doigts = new Map();
+    let pince = null, toucher = { t: 0, x: 0, y: 0 };
     let elCible = null;
     function brancher(el) {
       elCible = el;
@@ -830,7 +835,14 @@
         if (d.nom === 'bim') { P.enfonce = 1; }
         if (d.nom === 'case') { P.prise = d.id; }
       } else if (dansPupitre(p.x, p.y)) d.nom = 'rien';
-      else d.nom = 'scene';
+      else {
+        d.nom = 'scene';
+        const autre = [...doigts.values()].find((q) => q.nom === 'scene' || q.nom === 'pince');
+        if (autre) {      // un second doigt : on ne vise plus, on cadre ; la visée d'avant est rendue
+          if (autre.vise) { regler('plateau', autre.p0); regler('inclinaison', autre.i0); autre.vise = false; }
+          autre.nom = d.nom = 'pince'; pince = null;
+        }
+      }
       doigts.set(e.pointerId, d);
       try { elCible.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
       e.preventDefault();
@@ -841,7 +853,14 @@
       const d = doigts.get(e.pointerId); if (!d) return;
       const p = pos(e), dx = p.x - d.x, dy = p.y - d.y, dt = e.timeStamp - d.t, g2 = allure(Math.hypot(dx, dy), dt);
       d.x = p.x; d.y = p.y; d.t = e.timeStamp;
-      if (d.nom === 'plateau') { d.val = borne(d.val + dx / k * 0.32 * g2, ...M.bornes.plateau); regler('plateau', d.val); }
+      if (d.nom === 'pince') {
+        const deux = [...doigts.values()].filter((q) => q.nom === 'pince');
+        if (deux.length === 2) {
+          const [a, b] = deux, e2 = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+          if (pince && M.surPlan) M.surPlan(e2 / pince.e, cx - pince.cx, cy - pince.cy);
+          pince = { e: e2, cx, cy };
+        }
+      } else if (d.nom === 'plateau') { d.val = borne(d.val + dx / k * 0.32 * g2, ...M.bornes.plateau); regler('plateau', d.val); }
       else if (d.nom === 'inclinaison') { d.val = borne(d.val - dy / k * 0.5 * g2, ...M.bornes.inclinaison); regler('inclinaison', d.val); }
       else if (d.nom === 'puissance') {
         // tourner autour du bouton, ou glisser en hauteur
@@ -852,7 +871,7 @@
         const radialement = Math.abs(dy) > Math.abs(da) * Math.hypot(p.x - d.c.x, p.y - d.c.y) * 1.2;
         d.val = borne(d.val + (radialement || !loin ? tire : tourne * (0.5 + 0.5 * g2)), ...M.bornes.puissance); regler('puissance', d.val);
       } else if (d.nom === 'scene') {
-        if (!d.vise && Math.hypot(p.x - d.x0, p.y - d.y0) > 9) { d.vise = true; d.vp = M.valeurs.plateau; d.vi = M.valeurs.inclinaison; }
+        if (!d.vise && Math.hypot(p.x - d.x0, p.y - d.y0) > 9) { d.vise = true; d.p0 = d.vp = M.valeurs.plateau; d.i0 = d.vi = M.valeurs.inclinaison; }
         if (d.vise) {
           d.vp = borne(d.vp + dx * 0.11 * g2 * (1280 / Math.max(844, W)), ...M.bornes.plateau); d.vi = borne(d.vi - dy * 0.13 * g2 * (800 / Math.max(390, H)), ...M.bornes.inclinaison);
           regler('plateau', d.vp); regler('inclinaison', d.vi);
@@ -871,6 +890,11 @@
       if (!pupitre.visible) return;
       const p = pos(e), t = zoneSous(p.x, p.y), sur = t && t.z.nom, petit = Math.hypot(p.x - d.x0, p.y - d.y0) < 14;
       if (e.type === 'pointercancel') { P.tenue.visible = false; return; }
+      if (d.nom === 'pince') { pince = null; return; }
+      if (d.nom === 'scene' && !d.vise && petit) {
+        if (e.timeStamp - toucher.t < 350 && Math.hypot(p.x - toucher.x, p.y - toucher.y) < 40) { toucher.t = 0; if (M.surRecadrer) M.surRecadrer(); }
+        else toucher = { t: e.timeStamp, x: p.x, y: p.y };
+      }
       if (d.nom === 'bim') { if (sur === 'bim') declencher(); }
       else if (d.nom === 'retour') { if (sur === 'retour') annuler(); }
       else if (d.nom === 'ralenti') { if (sur === 'ralenti') basculerRalenti(); }

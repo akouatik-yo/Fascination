@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'chut', numero: 7, nom: 'Chut !', decor: 'chambre', bruit: true, minuteur: 120,
+  id: 'chut', numero: 7, nom: 'Chut !', decor: 'chambre', vue: { tangage: .2 }, bruit: true, minuteur: 120,
   phrase: 'L’ours dort. Le réveil sonne à midi. Il est midi moins deux.',
   munitions: { eau: 1, mousse: 1, boule: 1 },
   objets: [

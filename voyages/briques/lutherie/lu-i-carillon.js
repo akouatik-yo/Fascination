@@ -290,7 +290,7 @@
       // la barre qui les rassemble, puis s'efface
       barre.visible = court && h - v.t0 < .4; if (barre.visible) { if (h < v.t0) { const q = pendule(v, 0, ecart(v, 0, h)), k = (.62) / q.L; barre.position.set(0, YV - (YV - q.y) * k, q.z * k - .05); } else barre.position.y -= dt * 4.2, barre.position.z -= dt * 1.5; }
     }
-    const kV = [[0, .42], [1.12, .30], [0, 1.28]];
+    const kV = [[0, .42], [1.12, .30], [0, .88]];
     let lt = null;
     function cadre() { const t = taille(), petit = t.h < 520, m = S.fm; lt = { l: t.l, h: t.h };
       const a = A.cadrer(cam, t, petit ? [-3.5, -.02, 3.5, 3.95] : [-3.6, -.22, 3.6, 4.25], { haut: petit ? 50 : 66, bas: petit ? 14 : 34, gauche: petit ? 12 : 20, droite: petit ? 76 : 92 }, { incline: .16 }), pA = cam.position.clone(), tA = new T3.Vector3(a.cx, a.cy, 0); S.px = a.px; S.d = a.d; let tB = tA, pB = pA, pxB = a.px;
@@ -329,7 +329,7 @@
     function regle(N, T) { S.N = born(N, 8, 24); S.T = T; emettre({ type: 'lache', N: S.N, T: S.T, c: S.sect }); }
     function basculer(m) { S.mode = m; S.vit = 0; S.joue = true; for (const e of E) e.actif = -9; if (m) { emettre({ type: 'lache', N: S.N, T: S.T, c: S.sect }); if (!S.ditV && ctx.annoncer) { S.ditV = 1; ctx.annoncer('Touche une perle : elle attend. Retouche-la : elle repart avec les autres.'); } } else emettre({ type: 'arrete' }); }
     function menu() { if (!barreB) return; const m = !!S.mode, capt = S.source !== 'doigt' || S.verrou, petit = taille().l < 900; const voir = (n, o) => { const d = o ? '' : 'none'; if (B[n].style.display !== d) B[n].style.display = d; }, dire = (n, x) => { if (B[n].textContent !== x) B[n].textContent = x; };
-      voir('ici', !m && capt); voir('verrou', !m && capt); dire('verrou', S.verrou ? 'Suivre la boussole' : 'Tenir le cap'); for (const n of ['nombre', 'cycle', 'vue', 'lache']) voir(n, m); voir('moins', m && !petit); voir('plus', m && !petit); dire('nombre', S.N + ' perles'); dire('cycle', S.T + ' s'); dire('vue', ['De face', 'De côté', 'Du dessus'][S.vue]); dire('lache', petit ? 'Lâcher' : 'Lâcher ensemble'); dire('mode', m ? 'La couronne' : 'La vague'); dire('ici', S.source === 'boussole' ? 'Boussole : la porcelaine ici' : 'Relatif : la porcelaine ici'); }
+      voir('ici', !m && capt); voir('verrou', !m && capt); dire('verrou', S.verrou ? 'Suivre la boussole' : 'Tenir le cap'); for (const n of ['nombre', 'cycle', 'vue', 'lache']) voir(n, m); voir('moins', m && !petit); voir('plus', m && !petit); dire('nombre', S.N + ' perles'); dire('cycle', S.T + ' s'); dire('vue', ['De face', 'De côté', 'De haut'][S.vue]); dire('lache', petit ? 'Lâcher' : 'Lâcher ensemble'); dire('mode', m ? 'La couronne' : 'La vague'); dire('ici', S.source === 'boussole' ? 'Boussole : la porcelaine ici' : 'Relatif : la porcelaine ici'); }
     cadre(); menu(); dessinerCouronne(0);
 
     return {

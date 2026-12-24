@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'balance', numero: 6, nom: 'La balance ment', decor: 'bazar', poids: true, calage: 60,
+  id: 'balance', numero: 6, nom: 'La balance ment', decor: 'bazar', vue: { tangage: .2 }, poids: true, calage: 60,
   phrase: 'Le marchand jure que l’oie d’or pèse exactement le reste. Prouve qu’il a raison, quitte à tricher.',
   munitions: { enclume: 2, eau: 1, braise: 1 },
   objets: [

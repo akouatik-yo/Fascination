@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'anniversaire', numero: 1, nom: 'Joyeux anniversaire, Anatole', decor: 'fete',
+  id: 'anniversaire', numero: 1, nom: 'Joyeux anniversaire, Anatole', decor: 'fete', vue: { tangage: .2 },
   phrase: 'L’oncle Anatole a cent deux ans et plus beaucoup de souffle. Aide-le.',
   munitions: { boule: 1, souffle: 2 },
   objets: [

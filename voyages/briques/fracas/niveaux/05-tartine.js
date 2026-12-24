@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'tartine', numero: 5, nom: 'La tartine', decor: 'cuisine', tirs: 1,
+  id: 'tartine', numero: 5, nom: 'La tartine', decor: 'cuisine', vue: { tangage: .26 }, tirs: 1,
   phrase: 'Un seul tir. Sept candidates. Le petit déjeuner est à ce prix.',
   munitions: { boule: 1, plume: 1, rebond: 1, neige: 1, eau: 1, sable: 1, retard: 1 },
   objets: [

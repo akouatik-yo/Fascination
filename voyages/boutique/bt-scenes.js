@@ -28,16 +28,15 @@
   function ambianceSon(note) {
     note = (note || '').toLowerCase(); const c = [{ type: 'bourdon', freq: 52, niveau: 0.04, lent: 0.05 }];
     const a = (re, def) => { if (re.test(note)) c.push(def); };
-    a(/pluie|averse/, { type: 'bruit', couleur: 'blanc', filtre: 2600, passe: 'bandpass', q: 0.35, niveau: 0.03, souffle: 0.1 });
-    a(/vent|souffle|brise|bourrasque/, { type: 'bruit', couleur: 'brun', filtre: 420, souffle: 0.09, niveau: 0.09 });
-    a(/mer|vague|marée|ressac/, { type: 'bruit', couleur: 'brun', filtre: 300, souffle: 0.06, niveau: 0.12 });
+    // aucun souffle continu (pluie, vent, mer, air) : jugé désagréable à la longue ; seulement des bruits espacés
+    a(/pluie|averse/, { type: 'hasard', son: 'goutte', cadence: 0.12, niveauSon: 0.16, niveau: 0.4 });
     a(/tic-tac|horloge|pendule|balancier|métronome/, { type: 'hasard', son: 'tictac', cadence: 0.1, niveauSon: 0.22, niveau: 0.5 });
     a(/crépitement|braise|feu|cheminée/, { type: 'hasard', son: 'crepitement', cadence: 0.22, niveauSon: 0.3, niveau: 0.5 });
     a(/goutte|goutter|goutte|eau qui|bulles|ruisselle/, { type: 'hasard', son: 'goutte', cadence: 0.3, niveauSon: 0.35, niveau: 0.5 });
     a(/grincement|grince|chaînes|poutre|bois/, { type: 'hasard', son: 'grincement', cadence: 0.04, niveauSon: 0.18, niveau: 0.5 });
     a(/carillon|cloche|clochette|pampille|boîte à musique|coucou/, { type: 'hasard', son: 'tintement', cadence: 0.06, niveauSon: 0.2, niveau: 0.5 });
     a(/gaz|chuchot|souffle de|ronfl|respir/, { type: 'hasard', son: 'ronfle', cadence: 0.04, niveauSon: 0.15, niveau: 0.5 });
-    if (c.length === 1) c.push({ type: 'bruit', couleur: 'brun', filtre: 360, souffle: 0.07, niveau: 0.07 });
+    if (c.length === 1) c.push({ type: 'hasard', son: 'grincement', cadence: 0.03, niveauSon: 0.14, niveau: 0.5 });
     return { couches: c };
   }
 

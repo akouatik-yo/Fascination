@@ -44,11 +44,7 @@
 
   /* couches d'ambiance : chacune rend { sortie, arreter() } ; certaines planifient des évènements au hasard */
   const COUCHES = {
-    bruit(c, p) { // vent, pluie lointaine, souffle de la boutique
-      const b = boucle(c, p.couleur === 'brun' ? bruitBrun : bruitBlanc, p.filtre || 400, p.q, p.passe);
-      if (p.souffle) { const l = c.createOscillator(), g = c.createGain(); l.frequency.value = p.souffle; g.gain.value = (p.filtre || 400) * 0.35; l.connect(g); g.connect(b.filtre.frequency); l.start(); b.lfo = l; }
-      return { sortie: b.sortie, arreter() { try { b.src.stop(); if (b.lfo) b.lfo.stop(); } catch (e) { /* */ } } };
-    },
+    // pas de couche « bruit » (pluie, vent, mer, souffle continus) : retirée à la demande du commanditaire ; une donnée qui la demande est ignorée
     bourdon(c, p) { // un fond grave et vivant
       const g = c.createGain(), o = [], f = p.freq || 55;
       for (const d of [-0.4, 0, 0.5]) { const x = c.createOscillator(); x.type = p.onde || 'sine'; x.frequency.value = f; x.detune.value = d * 9; x.connect(g); x.start(); o.push(x); }

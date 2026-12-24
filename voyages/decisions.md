@@ -212,3 +212,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 24/12/2026 15:32 CET | APK v10 : à construire quand Le Blob ET la première version de La Compagnie du Grenier sont prêts (pas avant). | commanditaire |
 | 24/12/2026 15:33 CET | APK v10, précision : si le petit train n'est pas en version complète, attendre la validation du commanditaire avant de construire. | commanditaire |
 | 24/12/2026 15:49 CET | La Compagnie du Grenier, trois idées de l'atelier acceptées pour après la première version : le grenier dans le grenier (poupée russe, sa préférée), le réseau qui vit sans toi, la gare de correspondance vers la boutique. | commanditaire |
+| 24/12/2026 15:55 CET | Bruitages du petit train jugés « parfaits » (écoute du MP3). Boutique : supprimer le bruit blanc continu (pluie), désagréable à la longue. | commanditaire |

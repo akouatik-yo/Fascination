@@ -1,0 +1,3 @@
+/* node images-en-js.mjs : images/*.webp → gr-images.js (données embarquées : la page marche en file://, sans texture refusée) */
+import fs from 'node:fs'; const I = new URL('./images/', import.meta.url), d = JSON.parse(fs.readFileSync(new URL('gr-images.json', I), 'utf8')); for (const k in d) d[k].source = 'data:image/webp;base64,' + fs.readFileSync(new URL(d[k].fichier.replace('images/', ''), I)).toString('base64');
+fs.writeFileSync(new URL('./gr-images.js', import.meta.url), '/* La Compagnie du Grenier · images du commanditaire, embarquées par images-en-js.mjs. Ne pas modifier. */\n(globalThis.GR = globalThis.GR || {}).IMAGES = ' + JSON.stringify(d) + ';\n'); console.log((fs.statSync(new URL('./gr-images.js', import.meta.url)).size / 1024).toFixed(0) + ' Ko');

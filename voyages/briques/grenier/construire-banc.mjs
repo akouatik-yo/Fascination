@@ -1,0 +1,2 @@
+/* node construire-banc.mjs : banc-rendu-autonome.html (un seul fichier, pour mesurer sur la tablette) */
+import fs from 'node:fs'; const I = new URL('./', import.meta.url), l = (f) => fs.readFileSync(new URL(f, I), 'utf8'); let h = l('banc-rendu.html'); h = h.replace(/<script src="([^"]+)"><\/script>/g, (m, f) => (fs.existsSync(new URL(f, I)) ? '<script>\n' + l(f).replace(/<\/script/gi, '<\\/script') + '\n</script>' : '')); fs.writeFileSync(new URL('banc-rendu-autonome.html', I), h); console.log((h.length / 1024).toFixed(0) + ' Ko');

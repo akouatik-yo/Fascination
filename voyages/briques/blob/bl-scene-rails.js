@@ -21,7 +21,7 @@
       const T3 = g.THREE, s = { v: null, boutons: [] };
       let ferme = false, gen = 0, w = null, tG = 0, ray = 1.2, pret = false, vite = false, reve = false, compare = false, mode = null, depart = null, voyage = false, suivre = false, train = null, tRoule = 0, tMot = 8, repos = 0, auto = false, maison = false, tArr = -1, servies = 1, primeur = true, tRails = 0, tHaut = 0;
       const dirCam = [1, 0], camP = [0, 0, 0], camV = [0, 0, 0]; let camNeuve = true;
-      const hud = document.createElement('div'); hud.className = 'bl-mot la'; hud.style.cssText = 'top:24px;bottom:auto;padding:5px 14px;font-size:13px;max-width:calc(100vw - 440px)'; (H.toile.parentNode || document.body).append(hud);
+      const hud = document.createElement('div'); hud.className = 'bl-mot la'; hud.style.cssText = 'top:24px;bottom:auto;padding:5px 14px;font-size:13px;max-width:calc(100vw - 440px)'; (H.toile.parentNode || document.body).append(hud); if (H.toile.clientHeight < 480) hud.style.left = '33%'; /* petit écran : Lille reste lisible */
       const gares = () => C.villes.concat(reve ? [C.reve] : []);
 
       /* ── le volume : train, rails, vrai réseau, collines d'avoine, anneaux ── */
@@ -178,7 +178,7 @@
           const l = gares().filter((c) => w.proche(c.x, c.z, 0.75) >= 0); if (l.length > 3) { const a = l[Math.random() * l.length | 0], loin = l.filter((c) => Math.hypot(c.x - a.x, c.z - a.z) > 6), b = reve && l.includes(C.reve) && a !== C.reve && Math.random() < 0.4 ? C.reve : loin[Math.random() * loin.length | 0]; if (b) { auto = true; suivre = false; if (partir(a, b)) { setTimeout(() => { if (auto && voyage && !ferme) { suivre = true; camNeuve = true; H.actualiser(); } }, 3500); } } } tMot = 4;
         }
         if (auto && repos < 1 && voyage) { auto = false; }
-        const tot = gares().length; hud.textContent = servies + ' villes sur ' + tot + ' reliées à Paris' + (voyage && train ? ' · ' + Math.round(train.km * C.km / 10) * 10 + ' km au compteur' : ''); };
+        const tot = gares().length; hud.textContent = servies + (servies > 1 ? ' villes' : ' ville') + ' sur ' + tot + (servies > 1 ? ' reliées' : ' reliée') + ' à Paris' + (voyage && train ? ' · ' + Math.round(train.km * C.km / 10) * 10 + ' km au compteur' : ''); };
       s.dessiner = () => (s.v ? s.v.dessiner() : false);
       s.fermer = () => { ferme = true; gen++; hud.remove(); noms.remove(); ras.traverse((m) => { if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } }); if (s.v) { s.v.vrai.sansMurs = false; s.v.liberer(); } s.v = null; groupe.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); };
       s.train = () => train;   // pour les essais

@@ -1,7 +1,7 @@
 /* La Compagnie du Grenier · essais des défis, sans écran : un robot joue chaque solution, et « l'idée évidente qui rate ».
    node essais-defis.mjs            tout (découper : node essais-defis.mjs 1 7 & node essais-defis.mjs 8 14 & node essais-defis.mjs 15 20) */
 import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const ICI = path.dirname(fileURLToPath(import.meta.url)); for (const f of ['../fracas/vendor/rapier3d', 'gr-forme', 'gr-piece', 'gr-catalogue', 'gr-textes', 'gr-materiel', 'gr-monde', 'gr-relief', 'gr-voies', 'gr-pieces-voie', 'gr-trains', 'gr-crash', 'gr-defis', 'gr-banc', 'gr-carnet']) { const p = path.join(ICI, f + '.js'); let src = fs.readFileSync(p, 'utf8'); if (f === 'gr-voies') { const v = 'r.d = Math.sqrt(Math.max(0, md - u * u)); return r;'; if (src.includes(v)) { console.log('ATTENTION : gr-voies.js pas encore corrigé (voir CONTRAT, G) : correctif appliqué en mémoire pour ces essais.'); src = src.replace(v, 'const dq = mi * this.ds + u - r.s; r.d = Math.sqrt(Math.max(0, md - u * u) + dq * dq); return r;'); } } vm.runInThisContext(src, { filename: p }); }
+const ICI = path.dirname(fileURLToPath(import.meta.url)); for (const f of ['../fracas/vendor/rapier3d', 'gr-forme', 'gr-piece', 'gr-catalogue', 'gr-textes', 'gr-materiel', 'gr-monde', 'gr-relief', 'gr-voies', 'gr-pieces-voie', 'gr-trains', 'gr-crash', 'gr-defis', 'gr-banc', 'gr-carnet']) { const p = path.join(ICI, f + '.js'); vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p }); }
 const GR = globalThis.GR, DF = GR.defis; await GR.crashPret;
 const { trait, rond } = DF, W = DF.outils;
 

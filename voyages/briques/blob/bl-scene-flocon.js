@@ -48,7 +48,7 @@ const CSS = `
 .bl .fl-passer{position:absolute;right:24px;bottom:24px;min-height:44px;padding:0 18px;border-radius:22px;background:#1f100acc;box-shadow:inset 0 0 0 1px #d58f5e77}
 .fl-fin{position:absolute;inset:0;pointer-events:none}
 .fl-fin svg{position:absolute;width:34px;height:74px;transition:translate 2.2s cubic-bezier(.2,.7,.3,1),opacity .8s;opacity:0}
-.bl .fl-fin button{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);min-height:48px;padding:0 24px;border-radius:24px;background:var(--gel);pointer-events:auto}
+.bl .fl-fin button{position:absolute;right:24px;bottom:24px;min-height:48px;padding:0 24px;border-radius:24px;background:var(--gel);pointer-events:auto}
 @media (max-height:480px){.bl .fl-outils button{min-height:44px}.fl-but{font-size:16px;padding:5px 14px}.fl-jauge{min-width:152px;padding:5px 10px 7px}.fl-jauge b{font-size:13px}.fl-jauge span{font-size:11px}.fl-bulle{font-size:14px}.fl-bulle.recit{font-size:15px}.fl-outils{top:88px}}
 `;
 

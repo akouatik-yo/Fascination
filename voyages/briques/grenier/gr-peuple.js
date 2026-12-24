@@ -88,6 +88,7 @@ GR.peuple = (M, R, V, opt) => {
     if (nuit() && hasard() < .8 && q.qui !== 'fantome' && q.qui !== 'astronome') return aller(q, q.maison, 'dedans');
     if (q.qui === 'scaphandrier' || q.envie === 'eau') { const e = lieux.filter((a) => /mare|lac|fontaine|moulin/.test(a.m) && a.sup === q.sup); if (e.length && hasard() < .8) { const a = choix(e); return aller(q, { x: a.x, z: a.z }); } }
     if (q.qui === 'souris-diplomate' && P.chat && P.chat.surTable && P.chat.surTable()) { const c = P.chat.position; return aller(q, { x: c.x + entre(12, 18), z: c.z + entre(8, 14) }, 'nego'); }
+    q.glisse = M.reglages && M.reglages.saison === 'hiver' && hasard() < .3 ? entre(.5, 1.1) : 0;
     const r = hasard(); if (r < (q.qui === 'dame-valises' || q.qui === 'fantome' ? .75 : .34) && versQuai(q)) return; aller(q, unLieu(q.sup)); };
 
   const nuit = () => { const h = M.reglages && M.reglages.heure != null ? M.reglages.heure : 15; return h >= 21 || h < 6; };
@@ -96,6 +97,8 @@ GR.peuple = (M, R, V, opt) => {
   /* ── un pas de carton : on n'avance que pendant le bond ── */
   const BOND = .36, AIR = .7;
   const bondir = (q, dt, presse) => { const b = q.route[q.ir]; if (!b) return true; const dx = b.x - q.x, dz = b.z - q.z, d = hyp(dx, dz);
+    /* l'hiver, on prend parfois son élan pour une glissade */
+    if (q.glisse > 0 && M.reglages && M.reglages.saison === 'hiver') { q.glisse -= dt; const v = q.allure * 2.2 * dt; q.dy = 0; q.rz = .3; if (d <= v) { q.x = b.x; q.z = b.z; q.ir++; return q.ir >= q.route.length; } q.x += dx / d * v; q.z += dz / d * v; return false; }
     const uAv = q.u; q.u = (q.u + dt / (BOND * (presse ? .7 : 1))) % 1; if (q.u < uAv) q.pied = !q.pied;
     if (q.u < AIR) { const v = q.allure * (presse ? 1.9 : 1) / AIR * dt; q.dy = sin(PI * q.u / AIR) * (presse ? 1.3 : .8); q.rz = (q.pied ? .13 : -.13) * sin(PI * q.u / AIR);
       if (d <= v) { q.x = b.x; q.z = b.z; q.ir++; return q.ir >= q.route.length; } q.x += dx / d * v; q.z += dz / d * v; } else { q.dy = 0; q.rz = 0; }

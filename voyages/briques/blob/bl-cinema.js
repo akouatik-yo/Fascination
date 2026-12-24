@@ -42,6 +42,7 @@ const CSS = `
 .bl .cn button{font:inherit;color:#fbeddc;border:0;cursor:pointer;min-height:48px;padding:0 22px;border-radius:24px;background:#1f100ae8;box-shadow:inset 0 0 0 1px #d58f5eaa,0 3px 10px #0009;pointer-events:auto;touch-action:manipulation}
 .cn-boutons{display:flex;gap:10px;align-items:flex-end;justify-content:center;padding:0 24px 24px;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 .cn-boutons.la{opacity:1;visibility:visible}
+.cn:has(.cn-boutons.la) .cn-mot,.cn:has(.cn-boutons.la) .cn-generique{padding-bottom:88px}
 .cn>div.cn-affiche{display:none;pointer-events:auto;background:#120810f4;align-items:center;justify-content:center;gap:28px;padding:24px}
 .cn>div.cn-affiche.la{display:flex}
 .cn-affiche canvas{height:100%;width:auto;max-width:62%;object-fit:contain;box-shadow:0 8px 40px #000}

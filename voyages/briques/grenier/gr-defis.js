@@ -14,8 +14,8 @@ const outils = DF.outils = {
   objet(M, modele, x, z, ry) { return M.faire({ op: 'objet+', objet: { modele, support: 'table', x, y: GR.hauteurSol(M, 'table', x, z), z, ry: ry || 0, ech: 1 } }); },
   train(M, D, cle, o) {
     const t = Object.assign({}, D.trains[cle], o), loco = [t.loco].concat(t.locos2 || []), veh = loco.concat(t.wagons || []).map(m => typeof m === 'string' ? { modele: m } : m);
-    if (D.trains[cle] && D.trains[cle].id && M.trains[D.trains[cle].id]) M.faire({ op: 'train-', id: D.trains[cle].id });
-    const r = M.faire({ op: 'train+', train: { nom: t.nom || 'Le train', vehicules: veh, voie: t.voie, s: t.s, sens: t.sens || 1, consigne: 0, conduite: 'auto' } });
+    if (D.trains[cle] && D.trains[cle].id && M.trains[D.trains[cle].id]) M.faire({ op: 'train-', id: D.trains[cle].id, sansTrace: true });
+    const r = M.faire({ op: 'train+', sansTrace: true, train: { nom: t.nom || 'Le train', vehicules: veh, voie: t.voie, s: t.s, sens: t.sens || 1, consigne: 0, conduite: 'auto' } });
     t.id = r.id; D.trains[cle] = t; return r;
   }
 };
@@ -240,7 +240,7 @@ if (G.document) (function () {
     ecrire('liste', P.reseaux().filter(q => q.id !== 'defi'));
     const D = DF.monter(M, id, true), T = lire('defiTrains') || {}; D.trains = T;
     M.faire({ op: 'reglage', champs: { protege: D.protege }, sansTrace: true });
-    for (const k in T) { if (M.trains[T[k].id]) M.faire({ op: 'train-', id: T[k].id }); T[k].id = null; outils.train(M, D, k); }
+    for (const k in T) { if (M.trains[T[k].id]) M.faire({ op: 'train-', id: T[k].id, sansTrace: true }); T[k].id = null; outils.train(M, D, k); }
     const J = DF.courant = DF.arbitre(M, R, D);
     const barre = el('div', '', '', d.body); barre.id = 'df-barre'; const txt = el('p', '', '', barre);
     const va = el('button', 'va', 'Partir !', barre), encore = el('button', '', 'Au départ', barre), aide = el('button', 'rond', '?', barre), sort = el('button', '', 'Quitter', barre);

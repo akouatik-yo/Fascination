@@ -301,7 +301,7 @@ GR.cartes = function (M, R, opt) {
   function veiller() {
     const n = estNuit(); if (n !== nuit || premier && n) lever(n ? 'nuit' : 'jour', null); nuit = n;
     const h = h24(M.reglages.heure); if (h !== heure) { lever('heure', null, { avant: C.horloge, apres: h }); C.horloge = h; heure = h; }
-    else { const av = C.horloge; C.horloge = h24(av + TIC / 60); if (Math.floor(av * 4) !== Math.floor(C.horloge * 4)) lever('heure', null, { avant: Math.floor(av * 4) / 4 - .01 < 0 ? 0 : Math.floor(av * 4) / 4, apres: Math.floor(C.horloge * 4) / 4 }); }
+    else if (!M.reglages.temps) { const av = C.horloge; C.horloge = h24(av + TIC / 60); /* sans gr-temps (essais) : l'horloge des cartes va seule */ if (Math.floor(av * 4) !== Math.floor(C.horloge * 4)) lever('heure', null, { avant: Math.floor(av * 4) / 4 - .01 < 0 ? 0 : Math.floor(av * 4) / 4, apres: Math.floor(C.horloge * 4) / 4 }); }
     if (M.reglages.saison !== saison) { saison = M.reglages.saison; lever('saison', null, { v: saison }); }
     if (!!M.reglages.pluie !== pluie) { pluie = !!M.reglages.pluie; if (pluie) lever('pluie', null); }
     if (nTic % 6 === 0) {

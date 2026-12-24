@@ -436,8 +436,10 @@ DEF('telepherique', { couleurs: [K.rouge, K.metal, K.nuit], montee: 4.5, tenue: 
   ancrages: { plateau: [0, 1, 0], gabarit: { long: 19, large: 7.2, haut: 14 }, course: [20, 13, 0] },
   parties: { benne: part((f) => { /* pivot : le dessus des rails */ f.boite(19, .6, 7.8, { y: -1, couleur: '$1' }); for (const z of [-1.2, 1.2]) f.boite(19, .4, .35, { y: -.4, z, couleur: '$2', trait: false });
       for (const x of [-9.2, 9.2]) for (const z of [-3.75, 3.75]) f.boite(.4, 15, .4, { x, y: -.6, z, couleur: '$1' }); for (const z of [-3.75, 3.75]) f.boite(18.8, .5, .4, { y: 14.4, z, couleur: '$1' }); for (const x of [-9.2, 9.2]) f.boite(.5, .5, 7.9, { x, y: 14.4, couleur: '$1' });
-      for (const x of [-9.2, 9.2]) for (const z of [-3.75, 3.75]) f.barre([x, 14.6, z], [0, 24, 0], .14, { couleur: '$3', cotes: 4 }); f.cylindre(1.2, 1.2, .8, { y: 24.6, axe: 'z', cotes: 10, couleur: '$2' }); }, [{ y: 1 }]) },
-  anime: (e) => { const c = courseTel(e.a); return { benne: { x: c[0], y: c[1] - 1 } }; }, plateau: courseTel,
+      for (const x of [-9.2, 9.2]) for (const z of [-3.75, 3.75]) f.barre([x, 14.6, z], [0, 24, 0], .14, { couleur: '$3', cotes: 4 }); f.cylindre(1.2, 1.2, .8, { y: 24.6, axe: 'z', cotes: 10, couleur: '$2' }); }, [{ y: 1 }]),
+    /* le chariot qui roule sur le câble, au bout d'une tige qui s'allonge */
+    tige: part((f) => f.boite(.35, 1, .35, { couleur: '$3', trait: false }), [{ y: 25.6 }]), chariot: part((f) => { for (const x of [-.9, .9]) f.cylindre(.75, .75, .6, { x, axe: 'z', cotes: 9, couleur: '$2' }); f.boite(2.6, .5, .9, { y: -.9, couleur: '$1' }); }, [{ y: 30.3 }]) },
+  anime: (e) => { const c = courseTel(e.a), h = 26.6 + (c[0] + 12.5) * 13 / 46.5, bas = c[1] + 24.6; return { benne: { x: c[0], y: c[1] - 1 }, tige: { x: c[0], y: bas - 25.6, ech: [1, Math.max(.2, h - bas), 1] }, chariot: { x: c[0], y: h + .9 - 30.3 } }; }, plateau: courseTel,
   fabrique(f) { /* deux mâts de part et d'autre du câble, en arrière du plateau */ for (const x of [-12.5, 34]) { const h = x < 0 ? 25.6 : 38.6; f.boite(5, 1, 10, { x, couleur: K.pierre }); for (const z of [-4.4, 4.4]) f.barre([x, 1, z], [x, h + 1.5, z * .25], .55, { couleur: '$2', cotes: 5 }); f.boite(1.6, 1.4, 3.4, { x, y: h + .8, couleur: '$1' }); }
     f.barre([-12.5, 26.6, 0], [34, 39.6, 0], .2, { couleur: '$3', cotes: 4 }); } });
 DEF('huile', { couleurs: [K.nuit, K.jaune, K.teal], duree: 1.5, son: 'fiiiu',

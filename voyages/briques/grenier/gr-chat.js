@@ -106,7 +106,7 @@ GR.chat = (M, R, V, opt) => {
 
   const un = (dt) => {
     C.t += dt;
-    if (C.ou === 'panier' && !script.length) { poser(forcee > 0 ? 'ronron' : 'boule', forcee > 0 ? 3 : 1); regard = forcee > 0 ? 'oeil' : null; if ((prochaine -= dt) <= 0) { if (GR.atelier && GR.atelier.occupe && GR.atelier.occupe() && prochaine > -60) { /* jamais au milieu d'un tracé : il attend */ } else lancer(opt.gestes ? opt.gestes[C.stats.visites % opt.gestes.length] : null); } }
+    if (C.ou === 'panier' && !script.length) { poser(forcee > 0 ? 'ronron' : 'boule', forcee > 0 ? 3 : 1); regard = forcee > 0 ? 'oeil' : null; if ((prochaine -= M.reglages.saison === 'hiver' ? dt * .4 /* il neige : la chaufferette d'abord */ : dt) <= 0) { if (GR.atelier && GR.atelier.occupe && GR.atelier.occupe() && prochaine > -60) { /* jamais au milieu d'un tracé : il attend */ } else lancer(opt.gestes ? opt.gestes[C.stats.visites % opt.gestes.length] : null); } }
     if (script.length) { if (!etape) etape = script[0]; if (etape(dt)) { script.shift(); etape = null; } }
     if (forcee > 0) forcee -= dt;
     if (C.ou === 'table' && M.reglages.protege !== false && (pose.h[1] < 11 || C.geste === 'viaduc')) retenir();

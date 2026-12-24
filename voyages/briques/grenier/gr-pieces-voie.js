@@ -30,7 +30,7 @@ P.tremplin = { nom: 'Tremplin', elan: 140, reglages: { atterrissage: true }, pts
 
 /* la voie pendue : du dessus de la poutre, on s'enroule autour, on roule dessous la tête en bas, on remonte de l'autre côté */
 P.plafond = { nom: 'Voie pendue', elan: 78, reglages: { longueur: 60 }, pts(o) {
-  const U = Math.max(20, o.longueur || 60), E = 62, X = [], rond = a => 10 + 3.4 * Math.pow(Math.sin(2 * a), 2), pose = (x, a) => X.push([x, -10 + rond(a) * Math.cos(a), rond(a) * Math.sin(a), 0, Math.cos(a), Math.sin(a)]);
+  const U = Math.max(20, o.longueur || 60), E = 64, X = [], fin = 16 + 2 * E + U, pose = (x, a) => { const r = 10 + 3.5 * doux(Math.min(x - 2, fin - 2 - x) / 25); X.push([x, -10 + r * Math.cos(a), r * Math.sin(a), 0, Math.cos(a), Math.sin(a)]); };
   for (let i = 0; i < 4; i++) pose(i * 2.7, 0); const n = 26, S1 = u => u - Math.sin(2 * PI * u) / (2 * PI); for (let i = 0; i <= n; i++) pose(8 + E * i / n, PI * S1(i / n)); const m = Math.round(U / 3); for (let i = 1; i < m; i++) pose(8 + E + U * i / m, PI); for (let i = 0; i <= n; i++) pose(8 + E + U + E * i / n, PI + PI * S1(i / n)); for (let i = 1; i <= 3; i++) pose(8 + 2 * E + U + i * 2.7, 0); return X; } };
 
 P.ascenseur = { nom: 'Ascenseur', reglages: { haut: 40, longueur: 42 }, pts(o) { const L = o.longueur || 42, X = []; for (let i = 0; i <= 12; i++) X.push([L * i / 12, 0, 0, 0, 1, 0]); return X; }, sansN: true };

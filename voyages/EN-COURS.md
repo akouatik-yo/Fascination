@@ -2,21 +2,17 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`.
 
-maj : 24/12/2026 00:27 (Paris)
+maj : 24/12/2026 02:05 (Paris)
 
 ## 1. EN COURS (nuit du 23 au 24/12) : trois chantiers, dix agents
 **23/12/2026 23:43** : lancés : écrans d'attente et module « cherche et trouve » (`briques/attente/`, `briques/cherche/`), La Lutherie impossible (`briques/lutherie/`), Fracas (`briques/fracas/`). Règles, choix, briefs : scratchpad `essai-duo/REGLES.md`, `fracas/{CHOIX,BRIEF}.md`, `lutherie/{CHOIX,BRIEF}.md`, `cherche/BRIEF.md` ; contrats dans chaque module.
 - **Dix agents jusqu'au 24/12 à 8 h**, sept ensuite. **Connexion aux images ouverte jusqu'au dimanche 27/12 à minuit**, puis `codex logout`.
-- Fracas : F1 moteur, F2 rendu, F3 machine et jeu, F4 niveaux (d'abord le dossier `NIVEAUX.md`, à RELIRE avant la construction). Première étape : la preuve, « L'aquarium de tante Odette ». Puis 15 niveaux, puis atelier, décors, cinéma, Armageddon.
-- Lutherie : L1 son, L2 Arche et Verres, L3 capteurs, coquille, orchestre. Première étape : la preuve sur deux instruments ; puis les huit autres. L'APK aura besoin de la permission caméra.
-- **NOM : le module des instruments est « L'Orchestre impossible »** (dossier `lutherie`, globale `LU`).
-- **Autorisations** : brique commune `briques/autorisations/` (agent L3) : une demande à la fois, à la première utilisation, avec sa raison. À BRANCHER ENSUITE dans Feu, Sable, Aquarêve, Résonance, Sillage, La Note, `capteurs`. Le micro marche déjà sur appareil réel (il a soufflé sur le Feu après avoir accordé l'accès) : il manque l'explication, pas la demande.
-- **La Grimace**, 11e instrument (idée du commanditaire, 24/12) : joué avec le visage ; faisabilité prouvée (scratchpad `lutherie/visage/`, détails en fin de `lutherie/CHOIX.md`). Prioritaire dès qu'une place d'agent se libère : livrée avec Voyages, pas d'APK à part.
-- Attente : W1 brique et branchement EN COURS. **Cherche et trouve FINI et livré en HTML** (0 h 35) : `briques/cherche/`, 43 tableaux, 386 devinettes. RESTE : ligne à ajouter dans `outils/app/assembler-app.mjs` (garder `attente/images/at-*.webp`), entrée `cherche` dans `boutique/scenes/modules.json` + `notes.json` + point dans la salle des jouets (`SCENES.json`, zone [0.045,0.775,0.12,0.15]), objet peint en cours (scratchpad `images/objets/livre-instruments.png`), parcours du robot.
-- F1 (moteur) FINI ; ensuite Armageddon à porter. L4 = Grimace, L5 = billes et boîte à musique, L6 = cailloux et Grognon ; restent sans agent : Chœur des ombres, Carillon, Manège, Méduses.
-- Fichiers fabriqués non commités : `fracas/fc-images*.js`, `lutherie/lu-modeles.js`, `lutherie/vendor/visage` (décider au moment de l'APK : ignorés + refaits par `faire.sh`, ou commités).
-- Images : scratchpad `codex/images/duo/` puis `duo2/` (31 images), sorties dans `images/{fracas,lutherie,cherche,attente2}/`.
-- Le commanditaire dort : livrer en HTML au matin, pas d'APK sans demande. Il teste la v8 le 24/12.
+- **État à 02:05.** Fracas : 15 niveaux prouvés, 8 Armageddon, atelier, cinéma, machine : tout est écrit et commité ; agent F6 en FINITION (essais au doigt, écran titre, vignettes, sélecteur de fichier Android, parcours du robot pour `fracas` et `cherche`). L'Orchestre impossible (`lutherie`) : onze instruments finis ; agent L9 en FINITION (petit concert, parcours complet, fluidité, parcours du robot).
+- **Livrés en HTML** : cherche et trouve. **À livrer dès la fin de F6 et L9** : `fracas-autonome.html`, `orchestre-impossible.html` (la caméra n'y marche que dans l'APK).
+- **Écrans d'attente** : branchés partout (34 décors). **Autorisations** : branchées dans tous les modules à micro ou caméra. Boutique : `cherche`, `lutherie`, `fracas`, Le Cristal (cloche du labo) ouvrent.
+- **Avant l'APK v9 (seulement sur demande)** : compléter scratchpad `apk8/faire.sh` (reconstruire `fracas` et `lutherie` dans la copie propre : `fc-images*.js` et `lu-images.js` ne sont pas commités), commiter tous les `*-autonome.html` une seule fois, ouvrir chaque page assemblée, vérifier que `vendor/visage` est embarqué, permission caméra.
+- Défaut signalé par le commanditaire : aucun. Il a écouté les extraits sonores et vu les captures : « tout est vraiment génial ».
+- Images : tout est généré (scratchpad `images/`), connexion ouverte jusqu'au 27/12 minuit.
 
 ### Essais de la v8 sur tablette (attendus le 24/12)
 **APK v8 livré le 23/12 vers 23 h 20** (versionCode 391, commit 6a0d25b, 152 Mo, même clé que la v7 : s'installe par-dessus), 33 modules dont Les maladroits, paysage forcé, journal et robot v2. Les quatre vagues de corrections sont finies (constats et contenu : `PLAN-TELEPHONE.md` ; comptes rendus et planches : scratchpad `plan-tel/<1A…5>/`). RIEN n'est encore vérifié sur appareil réel.

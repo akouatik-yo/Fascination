@@ -134,3 +134,4 @@ Réglages : nom=défaut (min..max). Attaches : où nouer une ficelle.
 
 ### P1, 3 h 25 — écarts entre ma machine 1 et le papier de P2
 Vingt étapes au lieu de 21 maillons, même déroulé, même aller-retour. La bille est retenue par un taquet que le dernier biscuit enfonce (poussée directement, elle ne partait pas) ; la fonte tire le réveil par-dessous, sans ergot ; le wagonnet enclenche une pédale au lieu d'abaisser un levier ; plus de planche inclinée : la tartine se pose à plat dans l'assiette, qui déclenche le bras ; la fin est un coup de cloche. RÉPARER : il manque la fonte et la rigole (3 solutions). Machine 2 : quinze maillons, douze étapes suivies ; pas de coucou côté moteur (P3 l'anime).
+Fichiers fabriqués et non commités (.gitignore) : mp-images*.js / bf-*images*.js, *-autonome.html. Il doit exister une commande qui les refait depuis images/ ; l'écrire dans NOTES.md. (2 h 30 → toute la nuit)

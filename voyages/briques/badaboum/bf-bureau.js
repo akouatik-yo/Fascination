@@ -1,0 +1,131 @@
+/* Badaboum & Fils · les missions (réglées sur le moteur, d'après MISSIONS.md), le jugement, et le bureau.
+   Les données et BF.juger tournent aussi dans Node (essais) ; l'écran seulement dans la page.
+   Distances des voisins depuis la façade, en mètres ; « tas » = hauteur maximale de ce qui reste. */
+(function (g) {
+'use strict';
+const BF = g.BF = g.BF || {};
+BF.SEUIL_VOISIN = .45;
+const T = (l) => l.split(',').map((q) => { const [accroche, type, t, sens] = q.trim().split(/\s+/); return { accroche, type, t: +t, sens }; });
+const odette = (cote, d) => ({ id: 'odette', cote, d, nom: 'Odette' });
+
+const LOCALES = [
+  { id: 'mimosas', num: 1, chapitre: 1, nom: 'Les Mimosas', client: 'M. Tournevelle', phrase: '« Je veux me garer. J’ai une trottinette. »', structure: 'mimosas', style: 'logements', decor: 'banlieue', vignette: { e: 4, tx: 3 }, prix: 240,
+    voisins: [odette(1, 12)], stock: { timide: 4 }, tas: 5.6, demo: T('A0 timide 0,B0 timide 0'),
+    etoiles: [{ t: 'Tout par terre' }, { t: '2 charges seulement', ok: (b, c) => c.length <= 2 }, { t: 'Gravats près du pied', ok: (b) => Math.max(b.debord.gauche, b.debord.droite) <= 3.6 }],
+    bravo: '« La trottinette tient. De justesse : il l’a garée en travers. »', rates: ['« Il en reste. Beaucoup, même. »', 'Rien coupé, rien tombé. C’est cohérent.'] },
+  { id: 'pluvier', num: 2, chapitre: 1, nom: 'La Tour Pluvier', client: 'Mme Pluvier', phrase: '« J’ai hérité d’une tour et d’un trou. Mettez l’une dans l’autre. »', structure: 'pluvier', style: 'bureaux', decor: 'ville', vignette: { e: 8, tx: 2 }, prix: 520,
+    voisins: [odette(-1, 5)], stock: { timide: 4, diva: 1 }, tas: 8.6, zone: [0, 28], zoneMin: .7, demo: T('C0 timide 0,A0 diva 1.2'),
+    etoiles: [{ t: 'La tour dans le trou' }, { t: '2 charges seulement', ok: (b, c) => c.length <= 2 }, { t: '8 morceaux sur 10 dedans', ok: (b) => b.dansZone >= .8 }],
+    bravo: '« Un trou, une tour : il n’y a plus ni l’un ni l’autre. Madame s’ennuie un peu. »', rates: ['« Elle penche. On va dire que c’était le projet. »', '« Le trou va bien, merci. »'] },
+  { id: 'hotel', num: 3, chapitre: 1, nom: 'Grand Hôtel Moderne', client: 'M. Moderne', phrase: '« La boulangerie à gauche, la dame à droite. Vous avez ce qu’il y a entre. »', structure: 'hotel', style: 'hotel', decor: 'ville', vignette: { e: 8, tx: 4, noyau: 2 }, prix: 1010,
+    voisins: [{ id: 'mie', modele: 'boulangerie', cote: -1, d: 5, nom: 'La boulangerie' }, odette(1, 6)], stock: { timide: 5, costaude: 1, retardataire: 2 }, tas: 6.5, demo: T('C0 timide 0,D0 timide 0,N0 costaude 0.3 gauche,B0 timide 0.6,A0 timide 1.1,E0 timide 1.1'),
+    etoiles: [{ t: 'Tombé, voisins entiers' }, { t: '1 000 F au plus', ok: (b, c, p) => p <= 1000 }, { t: 'Gravats près du pied', ok: (b) => Math.max(b.debord.gauche, b.debord.droite) <= 5 }],
+    bravo: '« Odette n’a pas renversé une goutte. Elle a remis un sucre. »', rates: ['« L’ascenseur est toujours là. Il attend quelqu’un. »', '« Il en reste un bon morceau. »'] },
+  { id: 'acacias', num: 4, chapitre: 1, nom: 'La barre des Acacias', client: 'La crèche', phrase: '« Bébé vient de s’endormir. On ne vous dira pas combien de temps ça a pris. »', structure: 'immeuble', params: { nom: 'La barre des Acacias', etages: 5, tx: 10, tz: 1, noyau: null, enseigne: false }, style: 'logements', decor: 'banlieue', vignette: { e: 5, tx: 10 }, prix: 1160,
+    voisins: [{ id: 'creche', modele: 'boulangerie', cote: 1, d: 8, nom: 'La crèche' }, odette(-1, 7)], stock: { timide: 8, grignoteuse: 1, ronfleuse: 1, diva: 1 }, tas: 5.4, bruitMax: 5.5, demo: T('F0 ronfleuse 0,A0 timide 0.3,B0 timide 0.3,D0 timide 0.3,E0 timide 0.3,G0 timide 0.3,H0 timide 0.3,J0 timide 0.3,K0 timide 0.3'),
+    etoiles: [{ t: 'Tombé sans réveiller Bébé' }, { t: '900 F au plus', ok: (b, c, p) => p <= 900 }, { t: 'Bruit 5 au plus', ok: (b) => b.bruit <= 5 }],
+    bravo: '« Bébé a souri. C’était peut-être un gaz. »', rates: ['« La barre est toujours là. Bébé aussi. »', '« Un bout debout. On y met la crèche ? »'] },
+  { id: 'noix', num: 5, chapitre: 2, nom: 'La noix', client: 'Confrérie du Casse-Noix', phrase: '« Elle fait trois mètres. Nous avons essayé avec les dents. »', structure: 'noix', style: 'bureaux', decor: 'usine', vignette: { fut: 1 }, prix: 410,
+    voisins: [odette(1, 25), { id: 'noix', chose: 'noix', cote: 1, d: 15.5, l: 3, h: 3, p: 3, fragile: .3, nom: 'La noix' }, { id: 'voie', chose: 'voie', cote: -1, d: 6, l: 2, h: .6, p: 14, nom: 'La voie' }], stock: { costaude: 1, retardataire: 1, glaciale: 1, timide: 1 }, tas: 9, ouvrir: 'noix', demo: T('h20d costaude 0 droite,h0d retardataire 5'),
+    etoiles: [{ t: 'La noix ouverte, voisins entiers' }, { t: 'Odette sans une miette', ok: (b) => coup(b, 'odette') < .05 }, { t: 'Pas une brique sur la voie', ok: (b) => coup(b, 'voie') <= 0 }],
+    bravo: '« Elle était vide. La Confrérie l’a très bien pris. Un membre pleure. »', rates: ['« La noix va très bien. »', '« Le train de 8 h 12 passera par la cheminée. »'] },
+];
+const BIENTOT = [
+  [6, 2, 'Le champignon', 'Mlle Tournesol', 'chateau'], [7, 2, 'Le grand oui', 'Les mariés', 'refroidir'], [8, 2, 'Les trois silos', 'M. Picore', 'silos'],
+  [9, 3, 'Le viaduc aux chèvres', 'Mme Tomme', 'viaduc'], [10, 3, 'Le ponton', 'Les Baigneurs frileux', 'pont'], [11, 3, 'Les clés', 'Le capitaine du port', 'grue'], [12, 3, 'Concerto pour pont et grue', 'Le chef d’orchestre', 'dominos'],
+  [13, 4, 'Le canard part', 'La directrice du casino', 'canard'], [14, 4, 'M. le Maire se montre', 'La nouvelle maire', 'statue'], [15, 4, 'La roue libre', 'Le directeur du parc', 'roue'], [16, 4, 'La rue des Soupirs', 'Client anonyme', 'rue'],
+].map(([num, chapitre, nom, client, forme]) => ({ id: forme, num, chapitre, nom, client, bientot: true, vignette: { forme } }));
+BF.CHAPITRES = ['Tout doit descendre', 'Tout ce qui dépasse', 'L’un après l’autre', 'Folies'];
+/* des fichiers missions/*.js, s'il en vient, remplacent les nôtres par identifiant */
+const venues = BF.missions || [], par = new Map(LOCALES.concat(BIENTOT).map((m) => [m.id, m]));
+for (const m of venues) if (m && m.id) par.set(m.id, Object.assign({}, par.get(m.id), m));
+BF.missions = [...par.values()].sort((a, b) => a.num - b.num);
+
+function coup(b, id) { const v = (b.voisins || []).find((q) => q.id === id); return v ? v.coup : 0; }
+BF.prix = (charges) => charges.reduce((s, c) => s + ((BF.charges[c.type] || {}).prix || 0), 0);
+BF.juger = function (m, b, charges) {
+  const prix = BF.prix(charges);
+  if (!m || !m.rates) return { reussi: b.demolie > .5, etoiles: [], prix, blague: b.demolie < .02 ? 'Rien coupé, rien tombé. C’est cohérent.' : b.demolie > .9 ? '« C’est droit. » (Rien n’est jamais droit.)' : 'Il en reste. C’est une façon de voir.' };
+  const tombe = b.hauteurTas <= m.tas && b.demolie > .6;
+  const touches = m.voisins.filter((v) => v.id !== m.ouvrir && coup(b, v.id) >= BF.SEUIL_VOISIN);
+  const ouvert = !m.ouvrir || coup(b, m.ouvrir) > .02, dedans = !m.zone || b.dansZone >= m.zoneMin, calme = m.bruitMax == null || b.bruit <= m.bruitMax;
+  const honte = !tombe && b.sens === 'penche';
+  const reussi = tombe && !touches.length && ouvert && dedans && calme;
+  let blague;
+  if (reussi) blague = m.bravo;
+  else if (honte) blague = 'Elle penche. Un car de touristes se gare. « C’est droit. »';
+  else if (b.demolie < .03) blague = 'Ça craque. Ça tient. Aplomb consulte sa montre.';
+  else if (!tombe) blague = m.rates[b.demolie > .6 ? 1 : 0];
+  else if (touches.length) blague = touches[0].id === 'odette' ? 'Odette est dans l’encadrement de la fenêtre, avec sa tasse. Voici la facture.' : touches[0].id === 'voie' ? '« Le train de 8 h 12 passera par la cheminée. »' : `${touches[0].nom} a une nouvelle porte. Par le toit.`;
+  else if (!calme) blague = `L’immeuble : ${Math.round(b.bruit)}. Bébé : 9. Bébé gagne.`;
+  else if (!ouvert) blague = '« La noix va très bien. »';
+  else blague = '« Le trou va bien, merci. »';
+  const etoiles = m.etoiles.map((q, i) => reussi && (i === 0 || (q.ok ? !!q.ok(b, charges, prix) : false)));
+  return { reussi, etoiles, honte, tombe, blague, prix, touches: touches.map((v) => v.id), dedans, calme, ouvert };
+};
+
+if (typeof document === 'undefined') return;
+const J = BF.jeu, { el } = J;
+
+/* ─── les croquis des fiches ─── */
+const croquis = (v) => {
+  const E = '#241a22', sol = '<path d="M4 76h92" stroke="#241a22" stroke-width="3" stroke-linecap="round"/>';
+  const s = (d) => `<svg viewBox="0 0 100 82" aria-hidden="true"><g stroke="${E}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${d}</g>${sol}</svg>`;
+  if (v.e) {
+    const h = Math.min(8.4, 66 / v.e), l = Math.min(13, 80 / v.tx), w = l * v.tx, x = 50 - w / 2, y = 75 - h * v.e, coul = v.tx > 6 ? '#f2c879' : v.noyau != null ? '#e9a56a' : v.tx < 3 ? '#9fc3cc' : '#f4dc7a';
+    let d = `<rect x="${x}" y="${y}" width="${w}" height="${h * v.e}" fill="${coul}"/>`;
+    for (let e = 0; e < v.e; e++) for (let i = 0; i < v.tx; i++) d += `<rect x="${x + i * l + l * .22}" y="${y + e * h + h * .22}" width="${l * .56}" height="${h * .55}" fill="#38566b" stroke-width="1.2"/>`;
+    if (v.noyau != null) d += `<rect x="${x + (v.noyau + .28) * l}" y="${y - 5}" width="${l * .44}" height="5" fill="#d8ccb4"/>`;
+    return s(d + `<rect x="${x - 2}" y="${y - 2}" width="${w + 4}" height="3" fill="#fff3d0"/>`);
+  }
+  if (v.fut) return s('<path d="M40 76 44 12h12l4 64z" fill="#c85a32"/><path d="M42 30h16M41 46h18M40 62h20" fill="none" stroke-width="1.4"/><path d="M43 12h14v-5H43z" fill="#8a3a24"/><circle cx="78" cy="69" r="7" fill="#b5793c"/><path d="M78 62c-3 4-3 10 0 14" fill="none" stroke-width="1.4"/><path d="M52 6c6-8 14 0 20-5" fill="none" stroke="#9a92a8"/>');
+  const F = {
+    chateau: '<path d="M43 76l3-38h8l3 38z" fill="#d8ccb4"/><path d="M20 18h60L66 40H34z" fill="#8fb8c8"/><ellipse cx="50" cy="18" rx="30" ry="6" fill="#c8dde4"/>',
+    refroidir: '<path d="M24 76c14-24 14-40 8-62h36c-6 22-6 38 8 62z" fill="#d8ccb4"/><path d="M30 76l8-10 8 10 8-10 8 10 8-10" fill="none"/>',
+    silos: '<path d="M10 76V52a8 6 0 0 1 16 0v24zM34 76V38a10 7 0 0 1 20 0v38zM62 76V20a13 9 0 0 1 26 0v56z" fill="#b8c4c8"/>',
+    viaduc: '<path d="M4 30h92v46H86V54a9 9 0 0 0-18 0v22H58V54a9 9 0 0 0-18 0v22H30V54a9 9 0 0 0-18 0v22H4z" fill="#d8b47a"/>',
+    pont: '<path d="M22 76V14h7v62zM71 76V14h7v62z" fill="#c8622e"/><path d="M4 56c10-6 18-28 21-42 8 44 42 44 50 0 3 14 11 36 21 42" fill="none"/><path d="M4 58h92" fill="none" stroke-width="5"/>',
+    grue: '<path d="M34 76V14h9v62z" fill="#f2b52a"/><path d="M18 14h76v7H18z" fill="#f2b52a"/><path d="M82 21v24" fill="none"/><path d="M74 45h16v12H74z" fill="#3f9e7c"/><path d="M18 21h10v10H18z" fill="#8a8078"/>',
+    dominos: '<path d="M6 46h66v7H6z" fill="#c8622e"/><path d="M12 53v23M26 53v23M40 53v23M54 53v23M68 53v23" fill="none"/><path d="M80 76V12h7v64zM58 14l29-2v7l-29 2z" fill="#f2b52a"/>',
+    canard: '<path d="M14 76V46h72v30z" fill="#a05ab8"/><path d="M26 46c-4-14 8-20 24-18 2-10 8-16 16-14 7 2 9 8 8 12l10 3-11 5c4 6 2 10-2 12z" fill="#ffd23c"/><circle cx="64" cy="21" r="1.8" fill="#241a22"/>',
+    statue: '<path d="M38 76l6-28-4-20c4-6 16-6 20 0l-4 20 6 28h-9l-3-20-3 20z" fill="#c8bfae"/><circle cx="50" cy="17" r="8" fill="#c8bfae"/><path d="M58 32l22-12" fill="none" stroke-width="5"/>',
+    roue: '<circle cx="50" cy="40" r="32" fill="#ffe7b0"/><path d="M50 8v64M18 40h64M27 17l46 46M73 17 27 63" fill="none" stroke-width="1.4"/><path d="M36 76l14-36 14 36" fill="none" stroke-width="4"/>',
+    rue: '<path d="M4 76V34h14v42zM22 76V14h6v62zM32 76V50h18v26zM74 76V28h12v48z" fill="#d8ccb4"/><path d="M54 76V64l7-7 7 7v12z" fill="#e2553c"/>',
+  };
+  return s(F[v.forme] || '');
+};
+
+BF.ecrans.bureau = function (racine, chapitre) {
+  let ch = chapitre || J.lire('chapitre', 1);
+  const fond = el('div', 'bf-fond bf-fond-bureau', null, racine); fond.style.backgroundImage = 'url(' + J.image('bureau') + ')';
+  const liege = el('div', 'bf-liege', null, racine), onglets = el('div', 'bf-onglets', null, racine);
+  J.bouton(racine, 'bf-rond bf-coin-g', J.icones.retour, () => J.aller('titre'), 'Accueil');
+  J.boutonSon(racine).classList.add('bf-coin');
+  const libre = J.bouton(racine, 'bf-etiquette bf-turquoise', 'Chantier libre', () => J.aller('constructeur'));
+  const voir = J.bouton(racine, 'bf-etiquette bf-creme', 'Juste regarder', () => J.regarder(0));
+  const prog = () => J.lire('etoiles', {});
+  function remplir() {
+    liege.textContent = ''; onglets.textContent = ''; const p = prog();
+    BF.CHAPITRES.forEach((nom, i) => { const n = i + 1, got = BF.missions.filter((m) => m.chapitre === n).reduce((s, m) => s + (p[m.id] || []).filter(Boolean).length, 0); J.bouton(onglets, 'bf-onglet' + (n === ch ? ' bf-actif' : ''), `<b>${n}</b><span>${nom}</span>${got ? `<i>★ ${got}</i>` : ''}`, () => { ch = n; J.garder('chapitre', n); remplir(); }, nom); });
+    BF.missions.filter((m) => m.chapitre === ch).forEach((m, i) => {
+      const et = p[m.id] || [];
+      const c = J.bouton(liege, 'bf-fiche' + (m.bientot ? ' bf-bientot' : ''), `<u></u><em>n° ${m.num}</em><figure>${croquis(m.vignette || { e: 4, tx: 3 })}</figure><b>${m.nom}</b><span class="bf-qui">${m.client}</span><span class="bf-bas">${m.bientot ? 'En chantier' : `<i class="bf-st">${[0, 1, 2].map((k) => `<s class="${et[k] ? 'bf-oui' : ''}">★</s>`).join('')}</i><i class="bf-px">${m.prix} F</i>`}</span>`, () => {
+        if (m.bientot) J.bulle('« Le camion n’est pas encore arrivé là-bas. »', { qui: 'placide', pose: 'panique' }); else J.aller('prepa', { mission: m });
+      }, m.nom);
+      c.style.setProperty('--r', [-2.2, 1.4, -1, 2][i % 4] + 'deg'); c.style.animationDelay = i * 60 + 'ms';
+    });
+    placer();
+  }
+  /* le liège et les onglets suivent l'image peinte (1600 × 900, remplit l'écran) */
+  function placer() {
+    const W = innerWidth, H = innerHeight, k = Math.max(W / 1600, H / 900), ox = (W - 1600 * k) / 2, oy = (H - 900 * k) / 2;
+    const pose = (n, x0, y0, x1, y1) => Object.assign(n.style, { left: ox + x0 * k + 'px', top: oy + y0 * k + 'px', width: (x1 - x0) * k + 'px', height: (y1 - y0) * k + 'px' });
+    pose(liege, 292, 122, 1302, 626);
+    onglets.style.left = Math.max(24, ox + 292 * k) + 'px'; onglets.style.width = Math.min(W - 48, 1010 * k) + 'px'; onglets.style.top = Math.min(H - 70, oy + 668 * k) + 'px';
+    libre.style.left = Math.max(24, ox + 40 * k) + 'px'; libre.style.top = Math.min(H - 70, oy + 790 * k) + 'px';
+    voir.style.right = Math.max(24, ox + 70 * k) + 'px'; voir.style.top = Math.min(H - 70, oy + 790 * k) + 'px';
+  }
+  remplir();
+  return { taille: placer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -2,7 +2,12 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`.
 
-maj : 24/12/2026 10:08 (Paris)
+maj : 24/12/2026 10:40 (Paris)
+
+## 0. EN CE MOMENT (24/12, 10 h 50) : Le Blob (`briques/blob/`, globale `BL`)
+Le commanditaire fait ses essais de la v9 de son côté et veut qu'on avance sur les modules restants, plus modestes, en ménageant le quota. Choix, règles et briefs : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1) ; contrat : `briques/blob/CONTRAT.md`.
+- Vague 1 (preuve, rendu 12 h 30) : G gélatine (Opus), V corps et vrai blob (Opus), D conception de Saint-Flocon (Sonnet). Juger sur planches AVANT la suite.
+- Vague 2 : coquille et scène « à nourrir », labyrinthe et chemins de fer (train), bourg et jeu, bande-annonce, sons ; puis relecteur neuf, livraison HTML, boutique (`futur:blob`), parcours 19 du robot.
 
 ## 1. Où on en est (24/12, 10 h 10) : tout est livré, on attend ses essais
 **Aucun agent en cours, rien à relancer.** Le commanditaire a dit merci à tous et fait son compactage. Ne rien commencer de lourd sans sa demande.

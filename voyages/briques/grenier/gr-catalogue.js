@@ -461,31 +461,56 @@ C.raretes = [
 
 /* 4. RÉSEAU D'OUVERTURE — table 240 × 130, repère du centre du plateau :
    x −120…120 (droite), z −65…65 (vers le spectateur), y au-dessus du plateau.
-   E ajoute M.supports.table.x / z / y. Traits bruts à passer à GR.voies.tracer (dernier point = premier : boucle).
-   Ordre : voies sur le plateau plat, PUIS relief (la montagne fait alors le tunnel, la rivière passe sous les ponts). */
+   Ordre : `reliefAvant` (le plateau que la voie GRIMPE), puis les voies (traits passés à GR.voies.tracer, dernier point = premier),
+   puis `relief` (montagne percée, gorge, rivière, buttes), puis objets et trains. `style` d'une voie = style de ses ponts.
+   Au fond la grande gare sur sa butte, à droite la place du village et son tortillard, à gauche le plateau, la montagne,
+   le viaduc et le coin calme ; les `hab-…` sont les petites scènes à découvrir. */
 C.ouverture = {
- /* format B : M.faire({ op:'relief', support:'table', ...coup }) ; force 0..1, à ajuster à l'œil (hauteur visée en note) */
- relief: [
-  { genre:'herbe', trait:[[-110,-40],[110,-40],[110,0],[-110,0],[-110,40],[110,40]], rayon:45, force:1 },
-  { genre:'monter', trait:[[-86,-36],[-78,-32]], rayon:32, force:1, note:'montagne du tunnel, environ 17 de haut' },
-  { genre:'monter', trait:[[-62,-52]], rayon:18, force:0.5, note:'contrefort, environ 9' },
-  { genre:'riviere', trait:[[-20,-65],[-14,-50],[-23,-28],[-10,-6],[-19,14],[-9,38],[-13,65]], rayon:5, force:1, note:'coule vers +z, cascade au bord' },
-  { genre:'lac', trait:[[-22,14]], rayon:14, force:1 },
-  { genre:'paves', trait:[[48,0],[62,0]], rayon:14, force:1 },
-  { genre:'champ', trait:[[-68,14],[-56,14]], rayon:11, force:1 }
+ reliefAvant: [
+  { genre:'monter', trait:[[-104,16],[-102,-20]], rayon:40, force:0.6, note:'le plateau de gauche : la voie y grimpe' },
+  { genre:'monter', trait:[[-78,-44],[-56,-44]], rayon:24, force:0.5, note:'la culée du viaduc' }
  ],
  voies: [
-  { id:'grand-tour', pts:[[-95,0],[-92,-28],[-74,-45],[-45,-50],[-14,-49],[20,-48],[55,-50],[87,-42],[103,-16],[104,20],[89,42],[50,49],[20,48],[-10,48],[-45,50],[-74,44],[-94,26],[-95,0]] },
-  { id:'tortillard', pts:[[26,0],[34,-19],[55,-27],[76,-19],[86,0],[76,19],[55,26],[34,19],[26,0]] }
+  { id:'grand-tour', pts:[[-98,2],[-94,-24],[-78,-40],[-55,-43],[-30,-41],[8,-40],[40,-42],[70,-44],[94,-36],[104,-14],[104,14],[92,38],[64,47],[30,48],[0,46],[-30,48],[-62,47],[-88,38],[-98,20],[-98,2]] },
+  { id:'tortillard', style:'regle', pts:[[28,-2],[36,-21],[58,-28],[80,-21],[88,-2],[80,17],[58,24],[36,17],[28,-2]] }
+ ],
+ relief: [
+  { genre:'herbe', trait:[[-110,-40],[110,-40],[110,0],[-110,0],[-110,40],[110,40]], rayon:45, force:1 },
+  { genre:'monter', trait:[[-92,-55],[-80,-58]], rayon:30, force:1, note:'la montagne du fond' },
+  { genre:'monter', trait:[[-108,-38]], rayon:22, force:0.9 },
+  { genre:'riviere', trait:[[-50,-65],[-48,-48],[-52,-30],[-40,-12],[-30,8],[-36,28],[-30,48],[-32,65]], rayon:6, force:1, note:'coule vers +z, sous le viaduc puis sous l arche' },
+  { genre:'creuser', trait:[[-50,-50],[-50,-36]], rayon:11, force:1, note:'la gorge du viaduc' },
+  { genre:'monter', trait:[[-96,-30],[-101,-10]], rayon:19, force:0.95, note:'la voie passe sous la montagne' },
+  { genre:'monter', trait:[[-4,-48],[24,-48]], rayon:22, force:0.25, note:'la butte de la grande gare' },
+  { genre:'lac', trait:[[-58,16]], rayon:6, force:0.6 },
+  { genre:'creuser', trait:[[38,13],[44,29]], rayon:8, force:1, note:'le ruisseau sous la règle, devant le village' },
+  { genre:'lac', trait:[[41,21]], rayon:8, force:0.6 },
+  { genre:'creuser', trait:[[-99,30],[-99,6]], rayon:10, force:0.8, note:'la tranchée avant le tunnel' },
+  { genre:'paves', trait:[[48,0],[68,0]], rayon:15, force:1 },
+  { genre:'paves', trait:[[58,0],[58,12]], rayon:9, force:1 },
+  { genre:'champ', trait:[[-78,-4],[-62,-4]], rayon:12, force:1 }
  ],
  objets: [
-  ['gare',45,49,0], ['grande-gare',45,36,0], ['voyageurs',38,43,0], ['chef-gare',60,43,0], ['chateau-eau',78,37,0],
-  ['maison',46,-6,0], ['maison',62,-8,1.6], ['maison',66,8,3.1], ['chalet',40,9,-1.6], ['clocher',55,-2,0], ['boulangerie',57,15,3.1], ['fleurs',52,4,0],
-  ['passage',104,0,1.6], ['vache',95,30,2], ['treteau',-14,-49,0], ['arche',-10,48,0], ['tunnel-portail',-93,-20,0.3], ['tunnel-portail',-66,-49,1.2],
-  ['assiette-lac',-22,14,0], ['pecheur',-37,20,1.6], ['moulin-eau',-30,-18,0], ['botte',-55,8,0.5], ['souris',-49,8,0],
-  ['sapin',-100,-45,0], ['sapin',-64,-58,0], ['sapin',-88,-10,0], ['arbre-eponge',10,-25,0], ['arbre-eponge',14,22,0],
-  ['arbre-eponge',106,45,0], ['saule',-2,-20,0], ['pommier',-66,26,0], ['champ-ble',-62,14,0], ['mare',5,10,0],
-  ['crayon-poteau',30,40,0], ['crayon-poteau',65,40,0], ['xylo-do',-75,44,0], ['xylo-mi',-66,47,0], ['xylo-sol',-57,49,0]
+  /* la grande gare sur sa butte, au fond : de l'air, un quai, un parvis */
+  ['grande-gare',10,-55,0], ['gare',10,-41,0], ['crayon-poteau',-16,-52,0], ['chateau-eau',42,-55,0],
+  ['palissade',62,-57,0], ['palissade',84,-52,-0.35],
+  /* le village : une petite place ouverte vers nous */
+  ['clocher',58,-13,0], ['maison',43,-9,0.55], ['boulangerie',73,-8,-0.5], 
+  ['fleurs',60,0,0], ['dormeur',71,8,-0.6], ['voyageurs',52,8,0.3], ['maire',62,8,0], ['hab-mariee',55,-3,0], ['confettis',53,-4,0],
+  /* le bord droit */
+  ['tunnel-botte',103.6,14,1.72], ['passage',104,-14,1.5708], ['hab-chien-imper',96,-13,0],
+  ['vache',83,30,2.4], ['hab-contrebassiste',88,29,0], ['photographe',80,35,0.2],
+  /* devant : bas et dégagé */
+  ['xylo-do',57,24,0.03], ['xylo-mi',64,23,-0.13], ['xylo-sol',70,21,-0.3], ['assiette-lac',-2,22,0], ['pecheur',17,24,-1.6],
+  ['hab-dame-valises',34,-33,0], ['hab-fantome',-12,-48,0],
+  /* le coin calme : mare, botte des souris, blé */
+  ['champ-ble',-70,-4,0], ['botte',-74,22,0.6], ['hab-souris-diplomate',-66,29,0], ['mare',-52,30,0], ['hab-scaphandrier',-58,16,0],
+  ['enfants',-70,8,0], ['chat',-26,36,0.3], ['moulin-eau',-24,-12,0],
+  /* la montagne et la nature */
+  ['hab-astronome',-84,-56,0], ['hab-alpiniste',-97,-48,0],
+  ['sapin',-106,-56,0], ['sapin',-72,-58,0], ['sapin',-78,-24,0], ['sapin',-70,-28,0], ['sapin',-66,-57,0], ['sapin',-80,-14,0],
+  ['arbre-eponge',-20,-28,0], ['arbre-eponge',24,-26,0], ['arbre-eponge',94,-52,0], ['saule',-20,6,0], ['pommier',-84,6,0],
+  ['buisson',14,-24,0], ['arbre-eponge',108,44,0], ['sapin',112,36,0]
  ],
  trains: [
   { voie:'grand-tour', loco:'pipelette', wagons:['voyageurs','voyageurs','bonbons','queue'], s:0, consigne:0.55, conduite:'auto' },
@@ -493,9 +518,9 @@ C.ouverture = {
  ],
  cartes: ['bonsoir'],
  secrets: [
-  { id:'boite-rouillee', x:-22, z:14, comment:'le pêcheur la remonte après trois tours du grand tour', donne:'escargot' },
-  { id:'dragon-qui-dort', x:-82, z:-34, comment:'toucher le sommet : un souffle de fumée rose, puis un bâillement', donne:null },
-  { id:'gamme', comment:'les trois lames DO MI SOL au premier plan jouent quand le train passe', donne:null }
+  { id:'boite-rouillee', x:-2, z:22, comment:'le pêcheur la remonte du lac-assiette après trois tours du grand tour', donne:'escargot' },
+  { id:'dragon-qui-dort', x:-90, z:-55, comment:'toucher le sommet : un souffle de fumée rose, puis un bâillement', donne:null },
+  { id:'gamme', comment:'les trois lames DO MI SOL sur le tortillard jouent quand il passe', donne:null }
  ]
 };
 

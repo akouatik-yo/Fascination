@@ -178,5 +178,13 @@ DEF('chat', { dims: [9, 7, 6], couleurs: ['#f2943c', K.blanc, '#7b5bb5'], vit: t
   anime: (e, t) => ({ queue: { ry: sin(t * (e.d < 4 ? 5 : .7)) * (e.d < 4 ? .5 : .15) }, tete: { rz: sin(t * .9) * .03, y: sin(t * 1.4) * .08 }, oeil: { vu: e.d < 4 || (t % 11) < 1.4 } }),
   fabrique(f) { f.sphere(4.3, { y: .7, ex: 1.05, ey: .28, ez: .85, cotes: 12, etages: 5, couleur: '$3' }); f.sphere(2.3, { x: -.4, y: 2.7, ex: 1.4, cotes: 11, etages: 6, couleur: '$1' }); [2.05, 2.29, 2.24].forEach((r, i) => f.tore(r, .1, { x: -1.9 + i * 1.1, y: 2.7, axe: 'x', arc: [PI * .55, PI * 1.45], cotes: 10, tube: 3, couleur: '$1*0.72', trait: false, menu: true })); for (const s of [-.9, .9]) f.sphere(.65, { x: 2.6, y: 1.8, z: 1.4 + s, ex: 1.4, ey: .7, cotes: 7, etages: 4, couleur: '$2' }); } });
 
+/* les figurines seules, pour composer des petites scènes : 'hab-<nom de gr-images.json>' (pas dans la caisse) */
+for (const qui of ['chef-gare', 'controleuse', 'mecanicien', 'garde-barriere', 'dame-valises', 'explorateur', 'contrebassiste', 'pecheur', 'boulangere', 'facteur', 'astronome', 'mariee', 'scaphandrier', 'fermiere-oie', 'jumeaux', 'magicien', 'peintre', 'cycliste', 'papillons', 'ecoliere', 'cuisinier', 'sculptrice', 'ramoneur', 'ballons', 'lectrice', 'alpiniste', 'bonhomme-neige', 'chien-imper', 'souris-diplomate', 'fantome']) {
+  const valises = qui === 'dame-valises';
+  DEF('hab-' + qui, { dims: [3, 3, 4], couleurs: [K.rouge, K.teal, K.brun], vit: true, duree: 3,
+    ancrages: { habitants: [{ x: 0, y: 0, z: 0, h: 4.4, qui }] },
+    peuple: qui === 'fantome' ? (e, t) => [{ y: .6 + sin(t * 1.3) * .5 }] : valises ? (e, t) => [{ y: abs(sin(t * 5)) * .5, rz: sin(t * 5) * .08 }] : (e, t) => [{ y: e.d < 3 ? abs(sin(t * 8)) * .6 : 0, rz: sin(t * .8) * .025 }],
+    fabrique(f) { if (!valises) { f.boite(.3, .2, .3, { y: -.6, couleur: '$3', trait: false }); return; } for (const [x, z, c, ry] of [[-2.6, .6, '$1', .3], [-4.6, -.4, '$2', 1.1], [-7, .9, '$3', -.5]]) { f.boite(1.5, 1, .7, { x, z, ry, couleur: c }); f.boite(.6, .3, .2, { x, y: 1, z, ry, couleur: K.nuit, menu: true }); } } }); }
+
 if (typeof module !== 'undefined') module.exports = GR;
 })(typeof window !== 'undefined' ? window : globalThis);

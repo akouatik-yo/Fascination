@@ -148,7 +148,7 @@ GR.peuple = (M, R, V, opt) => {
     if (q.etat === 'repos' || q.etat === 'marche' || q.etat === 'quai' || q.etat === 'rate' || q.etat === 'scene' || q.etat === 'bravo') {
       const quai = q.quai && hyp(q.x - q.quai.x, q.z - q.quai.z) < 5; q.y = quai ? q.quai.y : sol(q.sup, q.x, q.z);
       for (const v of veh) { const dx = q.x - v.x, dz = q.z - v.z; if (abs(dx) > 26 || abs(dz) > 26 || abs(q.y - v.y) > 7) continue; const a = dx * v.ux + dz * v.uz, l = dx * -v.uz + dz * v.ux;
-        if (abs(a) < v.d + 3 + v.v * .2 && abs(l) < (v.v < 1 ? 2.3 : 4.1)) { const s = l < 0 ? -1 : 1; const e = v.v < 1 ? 3 : 4.5; q.x += -v.uz * (s * e - l); q.z += v.ux * (s * e - l); q.saute = .5; q.dy = 1.6; P.stats.sauts++; if (P.diag) { const c = q.qui + ' ' + q.etat + (v.v < 1 ? ' arret' : ''); P.diag[c] = (P.diag[c] || 0) + 1; } }
+        if (abs(a) < v.d + 3 + v.v * .2 && abs(l) < (v.v < 1 ? 2.3 : 4.1)) { const s = l < 0 ? -1 : 1; const e = v.v < 1 ? 3 : 4.5; q.x += -v.uz * (s * e - l); q.z += v.ux * (s * e - l); q.saute = .5; q.dy = 1.6; P.stats.sauts++; }
         if (v.v > 30 && hyp(dx, dz) < 11 && !(q.decoiffe > P.t)) { q.decoiffe = P.t + 50; q.saute = .8; P.stats.chapeaux++; if (chapeaux.length < 3) chapeaux.push({ q, x: q.x, y: q.y + q.h, z: q.z, vx: v.ux * 6 + entre(-3, 3), vy: 14, vz: v.uz * 6 + entre(-3, 3), t: 0 }); } } }
     if (q.qui === 'bonhomme-neige' && q.etat !== 'para' && q.etat !== 'abord') { let chaud = null; if (!(q.fui > P.t)) for (const v of veh) if (v.v > 1 && v.rang === 0 && hyp(v.x - q.x, v.z - q.z) < 18) chaud = v; if (chaud && q.etat !== 'marche') { const p = G.place(q.sup, q.x * 2 - chaud.x, q.z * 2 - chaud.z, 3); if (p) { q.presse = true; q.fui = P.t + 20; aller(q, p); } } }
   };

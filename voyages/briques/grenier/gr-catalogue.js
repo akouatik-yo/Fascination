@@ -73,7 +73,7 @@ P.ponts = [
  ['suspendu','Pont suspendu de ficelle',[50,8,20],'Se balance : le train tangue, les voyageurs aussi.',2,2,['passe'],[]],
  ['tournant','Pont tournant',[30,30,8],'Pivote pour laisser passer les bateaux.',2,3,['passe'],['tourner']],
  ['tunnel-portail','Portail de tunnel',[10,4,12],'Habille l\'entrée du tunnel ; fumée qui sort au passage.',1,1,['passe'],['fumee']],
- ['tunnel-botte','Tunnel dans une botte',[14,8,14],'Le train entre par le talon et sort par la jambe.',1,1,['passe'],[]],
+ ['tunnel-botte','Tunnel dans une botte',[25,13,27],'Le train entre par le talon et ressort par le trou de souris, au bout du pied.',1,1,['passe'],[]],
  ['tunnel-manche','Manche de pull',[30,10,10],'Tunnel tout mou ; ça sent la lavande.',1,2,['passe'],[]],
  ['tunnel-livre','Tunnel de livres',[18,14,12],'Trois romans ouverts en toit ; bruit de pages.',1,1,['passe'],[]],
  ['tunnel-cactus','Tunnel à chaussette trouée',[16,9,10],'On voit le train par le trou du gros orteil.',1,3,['passe'],[]],
@@ -498,14 +498,14 @@ C.ouverture = {
   ['clocher',58,-13,0], ['maison',43,-9,0.55], ['boulangerie',73,-8,-0.5], 
   ['fleurs',60,0,0], ['dormeur',71,8,-0.6], ['voyageurs',52,8,0.3], ['maire',62,8,0], ['hab-mariee',55,-3,0], ['confettis',53,-4,0],
   /* le bord droit */
-  ['tunnel-botte',103.6,14,1.72], ['passage',104,-14,1.5708], ['hab-chien-imper',96,-13,0],
+  ['tunnel-botte',99.75,21.5,-1.93], ['passage',104,-14,1.5708], ['hab-chien-imper',96,-13,0],
   ['vache',83,30,2.4], ['hab-contrebassiste',88,29,0], ['photographe',80,35,0.2],
   /* devant : bas et dégagé */
   ['xylo-do',57,24,0.03], ['xylo-mi',64,23,-0.13], ['xylo-sol',70,21,-0.3], ['assiette-lac',-2,22,0], ['pecheur',17,24,-1.6],
   ['hab-dame-valises',34,-33,0], ['hab-fantome',-12,-48,0],
   /* le coin calme : mare, botte des souris, blé */
   ['champ-ble',-70,-4,0], ['botte',-74,22,0.6], ['hab-souris-diplomate',-66,29,0], ['mare',-52,30,0], ['hab-scaphandrier',-58,16,0],
-  ['enfants',-70,8,0], ['chat',-26,36,0.3], ['moulin-eau',-24,-12,0],
+  ['enfants',-70,8,0], ['moulin-eau',-24,-12,0],
   /* la montagne et la nature */
   ['hab-astronome',-84,-56,0], ['hab-alpiniste',-97,-48,0],
   ['sapin',-106,-56,0], ['sapin',-72,-58,0], ['sapin',-78,-24,0], ['sapin',-70,-28,0], ['sapin',-66,-57,0], ['sapin',-80,-14,0],

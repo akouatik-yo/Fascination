@@ -177,6 +177,7 @@ function etapesOuverture(M) {
   for (const v of O.voies) etapes.push(() => { const r = GR.voies.tracer(M, v.pts.map(p => ({ x: T.x + p[0], z: T.z + p[1], y: T.y, support: 'table' })), { ferme: true }); if (r.ok) { const q = muet({ op: 'voie+', trace: r, style: v.style }); ids[v.id] = q.id; } else console.warn('ouverture', v.id, r.raison); });
   for (const c of O.relief) etapes.push(coup(c));
   etapes.push(() => { for (const o of O.objets) { if (/^(tunnel-portail|treteau|arche)$/.test(o[0])) continue; /* le rendu les pose tout seul le long des voies */ const x = T.x + o[1], z = T.z + o[2]; muet({ op: 'objet+', objet: { modele: o[0], support: 'table', x, y: GR.hauteurSol(M, 'table', x, z), z, ry: o[3] || 0, ech: 1 } }); } });
+  etapes.push(() => { for (const id of O.cartes || []) { const ex = GR.catalogue.cartesExemples.find(c => c.id === id); if (ex && GR.cartes) muet({ op: 'carte+', carte: GR.cartes.depuis(ex, {}) }); } });
   etapes.push(() => { for (const t of O.trains) { const voie = ids[t.voie]; if (!voie) continue; const loco = GR.catalogue.locomotives.find(l => l.id === t.loco); muet({ op: 'train+', train: { nom: loco.nom, vehicules: [P.vehiculeLoco(loco)].concat(t.wagons.map(P.vehiculeWagon)), voie, s: P.longueurTrain(t.wagons.length) + 4, sens: 1, consigne: t.consigne, conduite: 'auto' } }); } });
   return etapes;
 }
@@ -244,7 +245,7 @@ function brancher() {
     if (SOCLE.effacer) SOCLE.effacer({ cible: d.body, delai: 14, classe: 'repos', garder: () => !!(GR.atelier && GR.atelier.occupe()) });
   }
   haut();
-  let essais = 0; const ranger = () => { const b = $('df-btn'); if (!b) return false; const large = innerWidth >= 1000, H = $('haut'); if (large && b.parentNode !== H) H.insertBefore(b, $('annuler')); else if (!large && b.parentNode === H) d.body.appendChild(b); return true; };
+  let essais = 0; const ranger = () => { const b = $('dc-btn'); if (!b) return false; const large = innerWidth >= 1000, H = $('haut'); if (large && b.parentNode !== H) H.insertBefore(b, $('annuler')); else if (!large && b.parentNode === H) d.body.appendChild(b); return true; };
   const guette = setInterval(() => { if (ranger() || ++essais > 30) clearInterval(guette); }, 300);
   G.addEventListener('resize', ranger);
 }

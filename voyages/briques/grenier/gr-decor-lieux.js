@@ -434,16 +434,41 @@ DEF('tunnel-portail', { couleurs: [K.pierre, '#e8ddc8', K.vert], duree: 3,
 /* profil en fer à cheval : un tube creux dont l'axe suit x, ouverture de demi-largeur l, hauteur des piédroits hp */
 const voute = D.voute = (l, hp, e, n) => { const P = [[-l - e, 0], [-l, 0], [-l, hp]]; for (let i = 1; i < n; i++) { const a = PI - i / n * PI; P.push([cos(a) * l, hp + sin(a) * l]); } P.push([l, hp], [l, 0], [l + e, 0], [l + e, hp]); for (let i = 1; i < n; i++) { const a = i / n * PI; P.push([cos(a) * (l + e), hp + sin(a) * (l + e)]); } P.push([-l - e, hp]); return P; };
 
-DEF('tunnel-botte', { couleurs: ['#a5673f', K.jaune, K.nuit], duree: 1.5,
-  parties: { lacet: part((f) => { f.tube([[0, 0, 0], [.6, -1.5, .6], [.2, -3.2, .5], [.9, -4.4, 1]], .25, { couleur: '$2' }); f.tube([[0, 0, 0], [-.8, -1.2, .5], [-.6, -2.6, .9]], .25, { couleur: '$2' }); }, [{ x: -.6, y: 11.4, z: 4.2 }]) },
-  anime: (e, t) => ({ lacet: { rz: secousse(e.d, 9, 1.5) * .6 + sin(t * 1.1) * .04 } }), vit: true,
-  fabrique(f) { /* la tige de la botte est couchée sur la voie : talon à gauche, bout rond à droite */
-    f.prisme(voute(3.5, 3.6, 1.1, 8), 8.4, { axe: 'x', x: -2.6, couleur: '$1' });
-    f.prisme([[-3, 8.4], [3, 8.4], [2.7, 13], [-2.7, 13]], 7.4, { x: -3.2, couleur: '$1' }); f.tore(2.9, .65, { x: -3.2, y: 13.2, cotes: 12, tube: 5, couleur: '$1*1.15' });
-    for (const z of [-4.3, 4.3]) f.sphere(2.4, { x: 4, y: 2.2, z: z * .9, ex: 1.8, ey: 1.15, ez: .55, cotes: 9, etages: 6, couleur: '$1' }); f.sphere(3.6, { x: 4.2, y: 8, ex: 1.3, ey: .55, ez: 1.15, cotes: 10, etages: 6, couleur: '$1*1.08' });
-    for (const z of [-4.4, 4.4]) { f.boite(14.4, .9, 1.4, { z, x: -.2, couleur: '$3' }); } f.boite(2.6, 1.8, 8.6, { x: -6.6, y: 7.6, couleur: '$3' });
-    for (let i = 0; i < 3; i++) { for (const s of [-1, 1]) f.boite(.35, 2.6, .25, { x: -3.2 + s * .7, y: 8.6 + i * 1.2, z: 3.8, rz: s * .9, couleur: '$2', trait: false }); f.sphere(.3, { x: -4.6, y: 9.4 + i * 1.2, z: 3.7, cotes: 6, etages: 4, couleur: K.metal, menu: true }); f.sphere(.3, { x: -1.8, y: 9.4 + i * 1.2, z: 3.7, cotes: 6, etages: 4, couleur: K.metal, menu: true }); }
-    f.boite(2, 2, .2, { x: 2.4, y: 8.4, z: 4, rz: .15, couleur: K.teal }); } });
+/* la botte de caoutchouc, debout à cheval sur la voie (selon x) : on entre par le bas de la tige (talon, -x), on sort par le trou de souris de la pointe (+x).
+ * Gabarit : passage de 8,4 de large et 11 de haut depuis le sol (soit 10 au-dessus du rail). Les deux flancs portent la silhouette, la peau passe de l'un à l'autre. */
+DEF('tunnel-botte', { couleurs: ['#ffc81e', '#3d3150', '#fff1c4'], vit: true, duree: 2.5, son: 'couic',
+  parties: { souris: part((f) => D.souris(f, { ech: 1.5 }), [{ x: -5.6, y: 24.4, z: .6, ry: -.35 }]) },
+  anime: (e, t) => ({ souris: { y: e.d < 2.5 ? D.bosse(e.d, 2.5) * 2.2 : 0, ry: sin(t * .6) * .35 } }),
+  fabrique(f) {
+    /* le contour, du talon à la pointe en passant par le bord de la tige */
+    const O = [[-10.6, 1.6], [-11, 7], [-10.2, 12], [-10.4, 18], [-11, 24], [-.6, 24], [-1, 19], [-.8, 15], [.8, 13.4], [4, 12.8], [8, 12.6], [10.8, 11.2], [12, 8], [12, 1.6]];
+    for (const z of [-4.95, 4.95]) f.prisme(O, 1.3, { z, couleur: '$1' });
+    const peau = (a, b, c) => f.face([[a[0], a[1], 4.3], [b[0], b[1], 4.3], [b[0], b[1], -4.3], [a[0], a[1], -4.3]], { couleur: c || '$1' });
+    for (let k = 2; k < 11; k++) if (k !== 4) peau(O[k], O[k + 1]); peau(O[11], O[12]);
+    /* les deux bouts percés */
+    const arche = () => { const P = []; P.push([-4.3, 0], [-4.15, 0], [-4.15, 6.8]); for (let i = 1; i < 8; i++) { const a = PI - i / 8 * PI; P.push([cos(a) * 4.15, 6.8 + sin(a) * 4.2]); } P.push([4.15, 6.8], [4.15, 0], [4.3, 0], [4.3, 12.1], [-4.3, 12.1]); return P; };
+    f.prisme(arche(), 1, { axe: 'x', x: -10.15, couleur: '$1' });
+    /* à la pointe, le trou est rongé : des dents tout autour */
+    const R = [[-4.3, 0], [-4.1, 0], [-4.1, 2.4], [-3.5, 3], [-4.15, 4.4], [-3.6, 6], [-4, 7.6], [-3, 8.2], [-3.1, 9.6], [-1.6, 9.7], [-.8, 11], [.4, 10.2], [1.6, 11], [2.3, 9.6], [3.6, 9.4], [3.3, 7.8], [4.1, 6.6], [3.5, 5], [4.15, 3.6], [3.6, 2], [4.1, 0], [4.3, 0], [4.3, 12.1], [-4.3, 12.1]];
+    f.prisme(R, .8, { axe: 'x', x: 11.6, couleur: '$1' }); peau([10.8, 11.2], [12, 11.2]);
+    /* un liseré clair souligne les deux trous */
+    for (let i = 0; i < 10; i++) { const a = i / 10 * PI, b = (i + 1) / 10 * PI; f.barre([-10.7, 6.8 + sin(a) * 4.4, cos(a) * 4.35], [-10.7, 6.8 + sin(b) * 4.4, cos(b) * 4.35], .42, { couleur: '$3', cotes: 4 }); }
+    for (const z of [-4.35, 4.35]) f.barre([-10.7, 0, z], [-10.7, 6.8, z], .42, { couleur: '$3', cotes: 4 });
+    f.face([[-9.6, 11.6, -4.3], [11.2, 11.6, -4.3], [11.2, 11.6, 4.3], [-9.6, 11.6, 4.3]], { couleur: '$2', trait: false });
+    /* le revers retourné : un bourrelet à pans coupés, la doublure, et l'ouverture sombre */
+    const oct = (dx, dz, c) => [[-5.8 - dx + c, -dz], [-5.8 + dx - c, -dz], [-5.8 + dx, -dz + c], [-5.8 + dx, dz - c], [-5.8 + dx - c, dz], [-5.8 - dx + c, dz], [-5.8 - dx, dz - c], [-5.8 - dx, -dz + c]];
+    f.prisme(oct(6.3, 6.5, 2), 2.8, { axe: 'y', y: 21.6, couleur: '$3' }); f.prisme(oct(6.6, 6.8, 2.1), .7, { axe: 'y', y: 24.2, couleur: '$1' });
+    f.prisme(oct(5.2, 5.4, 1.8), .16, { axe: 'y', y: 24.9, couleur: '$2', trait: false });
+    /* la languette pour l'enfiler */
+    f.tore(1.7, .55, { x: -11.4, y: 26.4, axe: 'z', arc: [PI * .45, PI * 1.55], cotes: 9, tube: 5, couleur: '$2' }); for (const x of [-13.1, -9.7]) f.boite(.9, 3.4, 1.1, { x, y: 23.2, couleur: '$2' });
+    /* semelle crantée et talon, en deux bandes : la voie passe au milieu */
+    for (const z of [-5.2, 5.2]) { f.boite(6.8, 2.6, 1.9, { x: -8, y: .5, z, couleur: '$2' }); f.boite(14.2, 1.5, 1.9, { x: 5.4, y: .5, z, couleur: '$2' }); f.boite(3.4, .5, 1.7, { x: -3, y: 1.7, z, couleur: '$2' });
+      for (const x of [-10.4, -8, -5.6, -.4, 2, 4.4, 6.8, 9.2, 11.4]) f.boite(1.3, .6, 1.95, { x, z, couleur: '$2' });
+      f.boite(23.4, .35, .5, { x: .5, y: 2.05 + 0, z: z * 1.06, couleur: '$3', trait: false }); }
+    /* le pare-pierres du bout et le contrefort du talon */
+    for (const z of [-5.65, 5.65]) { f.prisme([[8.6, 1.6], [12.15, 1.6], [12.15, 6.2], [11, 4.2]], .3, { z, couleur: '$2' }); f.prisme([[-10.7, 1.6], [-7.4, 1.6], [-9.4, 4.4], [-10.75, 7]], .3, { z, couleur: '$2' }); }
+    /* deux reflets francs de caoutchouc */
+    for (const s of [-1, 1]) { f.tole([[-8.8, 14], [-7.6, 14], [-7.9, 20], [-9, 20]], .12, { z: s * 5.7, couleur: '$3', trait: false }); f.tole([[4.6, 10.4], [8.6, 10], [10, 8.4], [8.4, 8.8], [4.6, 9.3]], .12, { z: s * 5.7, couleur: '$3', trait: false }); } } });
 
 /* un livre ouvert posé en toit, pente ±a */
 D.livre = (f, o, c) => { f.groupe(o, () => { for (const s of [-1, 1]) f.groupe({ rx: s * .6 }, () => { f.boite(5.6, .5, 8.2, { z: s * 4, y: -.3, couleur: c }); f.boite(5.2, .5, 7.6, { z: s * 3.9, y: .2, couleur: K.blanc }); for (let i = 0; i < 3; i++) f.boite(3.6, .06, .35, { z: s * (2.4 + i * 1.6), y: .7, couleur: K.gris, trait: false, menu: true }); }); f.cylindre(.45, .45, 5.6, { y: .2, axe: 'x', cotes: 6, couleur: c }); }); };

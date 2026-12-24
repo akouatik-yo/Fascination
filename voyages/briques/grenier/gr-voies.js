@@ -191,7 +191,7 @@ function accroche(M, p, dir, arrive, o) { // cherche où s'aimanter ; dir : dire
   const ab = o.aimant || 6, af = o.aimantFlanc || 4; let m = null;
   for (const b of boutsLibres(M)) { if (o.sauf && o.sauf === b.voie + b.bout) continue; const q = V.bout(M, b.voie, b.bout), d = hyp(q.x - p.x, q.z - p.z); if (d < ab && Math.abs(q.y - p.y) < 12 && q.tx * dir[0] + q.tz * dir[1] > -.5 && (!m || d < m.d)) m = { genre: 'bout', voie: b.voie, bout: b.bout, d, x: q.x, y: q.y, z: q.z, tx: q.tx, ty: q.ty, tz: q.tz, k: q.courbure }; }
   if (m) return m;
-  for (const id in M.voies) { const v = M.voies[id]; if (v.sansAccroche || v.n) continue; const c = V.courbe(M, id), q = c.proche(p.x, p.y, p.z), g = c.en(q.s, {}), d = hyp(g.x - p.x, g.z - p.z); if (d > af || Math.abs(g.y - p.y) > 12 || m && m.d <= d) continue; m = { genre: 'flanc', voie: id, s: q.s, d }; }
+  for (const id in M.voies) { const v = M.voies[id]; if (v.sansAccroche || v.n || v.genre === 'canon') continue; const c = V.courbe(M, id), q = c.proche(p.x, p.y, p.z), g = c.en(q.s, {}), d = hyp(g.x - p.x, g.z - p.z); if (d > af || Math.abs(g.y - p.y) > 12 || m && m.d <= d) continue; m = { genre: 'flanc', voie: id, s: q.s, d }; }
   if (!m) return null; const s0 = m.s, premiere = flanc(M, m, s0, dir, 1, 1.25); if (premiere.refus) return premiere; premiere.autres = [flanc(M, m, s0, dir, 1, 2), flanc(M, m, s0, dir, -1, 1.25), flanc(M, m, s0, dir, 1, .5)].filter(q => !q.refus); return premiere;
 }
 function flanc(M, m0, s0, dir, k, elan) { // quitter une voie par le côté : dans le sens du trait (k = 1) ou à contresens, plus ou moins tôt
@@ -218,6 +218,7 @@ V.tracer = function (M, trait, o) {
   const seul = sup.every(s => s && s === sup[0]) && M.supports[sup[0]] || null; let dedans = null;
   if (seul && o.libre !== true) { const S = seul, c = Math.cos(S.ry || 0), s = Math.sin(S.ry || 0), mg = 4; dedans = (x, z) => { const dx = x - S.x, dz = z - S.z, u = c * dx - s * dz, w = s * dx + c * dz, U = borne(u, -S.l / 2 + mg, S.l / 2 - mg), W = borne(w, -S.p / 2 + mg, S.p / 2 - mg); return U === u && W === w ? null : [S.x + c * U + s * W, S.z - s * U + c * W]; }; }
   // les petits obstacles (pieds de table, livres) se contournent : la courbe est poussée du côté où elle déborde déjà
+  if (seul && seul.envers) return non('Pour rouler au plafond, pends une voie sous une poutre.');
   if (o.traverse !== true && GR.PIECE && GR.PIECE.solides) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); y0 = Math.min(y0, p[2]); y1 = Math.max(y1, p[2]); } const G0 = 4.2, S = GR.PIECE.solides.filter(d => !d.trou && !d.mou && d.x1 - d.x0 < 40 && d.z1 - d.z0 < 40 && d.x1 > x0 - 9 && d.x0 < x1 + 9 && d.z1 > z0 - 9 && d.z0 < z1 + 9 && d.y1 > y0 + 1.6 && d.y0 < y1 + 7);
     if (S.length) { const bord = dedans; dedans = (x, z) => { const r = bord && bord(x, z); for (const d of S) if (x > d.x0 - G0 && x < d.x1 + G0 && z > d.z0 - G0 && z < d.z1 + G0) { const a = x - d.x0 + G0, b = d.x1 + G0 - x, c = z - d.z0 + G0, e = d.z1 + G0 - z, m = Math.min(a, b, c, e); return m === a ? [x - a - .6, z, 22] : m === b ? [x + b + .6, z, 22] : m === c ? [x, z - c - .6, 22] : [x, z + e + .6, 22]; } return r || null; }; } }
   const Q0 = P.map(p => [p[0], p[1]]), doux = A || B ? adoucir(reechantillonner(Q0, 1.5, false, 8), Math.min(4, L / 12), false) : Q0;
@@ -251,7 +252,7 @@ V.tracer = function (M, trait, o) {
   const ob = o.traverse ? null : V.obstacle(c); if (ob) return non(DROLE.meuble(ob.qui), { obstacle: ob }); R.morceaux = V.morceaux(M, R); return R;
 };
 /* un meuble en travers ? (le gabarit d'un wagon, tous les 4 cm) */
-V.obstacle = function (c) { const P = GR.PIECE; if (!P || !P.libre) return null; const e = {}; for (let s = 0; s <= c.longueur; s += 4) { c.en(s, e); const d = P.libre(e.x - 1.9, e.x + 1.9, e.y + .6, e.y + 6, e.z - 1.9, e.z + 1.9); if (d && !d.mou) return { qui: d.qui, x: e.x, y: e.y, z: e.z }; } return null; };
+V.obstacle = function (c, marge) { const P = GR.PIECE; if (!P || !P.libre) return null; const e = {}; const m = marge || 0, b = (p, n, r) => { const a = Math.min(n * .6, n * 6), z = Math.max(n * .6, n * 6), w = r * (1 - Math.abs(n)); return [p + a - w, p + z + w]; }; for (let s = 0; s <= c.longueur; s += 4) { c.en(s, e); const X = b(e.x, e.nx, 1.9 + m), Y = b(e.y, e.ny, 1.9), Z = b(e.z, e.nz, 1.9 + m), d = P.libre(X[0], X[1], Y[0], Y[1], Z[0], Z[1]); if (d && !d.mou) return { qui: d.qui, x: e.x, y: e.y, z: e.z }; } return null; };
 const nu = g => { if (!g) return null; const r = Object.assign({}, g); delete r.autres; return r; };
 const arr = v => Math.round(v * 1e4) / 1e4;
 function plusLoin(c, p, s0) { let ms = s0, md = 1e18; const a = Math.floor(s0 / c.ds), b = Math.min(c.m - 1, a + 14); for (let i = a; i <= b; i++) { const e = i * NC, u = c.T[e] - p[0], w = c.T[e + 2] - p[2], d = u * u + w * w; if (d < md) { md = d; ms = i * c.ds + (p[0] - c.T[e]) * c.T[e + 3] + (p[2] - c.T[e + 2]) * c.T[e + 5]; } } return ms; }
@@ -273,6 +274,7 @@ function croisements(M, c, Y, dsr, o, A, B) {
 /* longue marche côte à côte à moins de 4,4 cm : refus */
 V.pieds = function (M, c, A, B) { for (const id in M.voies) { const q = V.courbe(M, id), r = {}, e = {}, f = {}; let l = 0; for (let s = 0; s < c.longueur; s += 4) { c.en(s, e); q.proche(e.x, e.y, e.z, r); q.en(r.s, f); if (r.d < 4.4 && Math.abs(e.tx * f.tx + e.tz * f.tz) > .85) { l += 4; const pres = A && A.voie === id && s < 40 || B && B.voie === id && s > c.longueur - 40; if (l > (pres ? 60 : 26)) return true; } else l = 0; } } return false; };
 V.morceaux = function (M, v) { // sol | remblai | tranchee | pont | tunnel
+  if (v.genre === 'canon') return [{ genre: 'sol', de: 0, a: v.cache || 14 }]; if (v.genre === 'plafond') return [{ genre: 'sol', de: 0, a: V.courbe(M, v).longueur }]; if (v.saut && v.saut.suspendu) return [{ genre: 'sol', de: 0, a: v.saut.de }]; if (v.genre === 'vol' && v.saut) return [{ genre: 'pont', de: v.saut.a, a: V.courbe(M, v).longueur }];
   const c = v.T ? v : V.table(v), R = [], e = {}, S = v.support; let g0 = null, a = 0; const pas = 2, n = Math.max(1, Math.round(c.longueur / pas)), L = [];
   for (let i = 0; i <= n; i++) { c.en(i * c.longueur / n, e); let h; const st = S && M.supports[S], sous = GR.supportSous(M, e.x, e.y, e.z, 8); let id = st && GR.dansSupport(st, e.x, e.z) && Math.abs(st.y - e.y) < 60 && (!sous || sous.y <= st.y + .1) ? S : sous && sous.id; h = id ? GR.hauteurSol(M, id, e.x, e.z) : -1e3; const d = e.y - POSE - h, eau = id && M._relief && M._relief.eau ? M._relief.eau(id, e.x, e.z) : null; L.push(eau !== null && eau < e.y ? 'pont' : d > 3 ? 'pont' : d > .5 ? 'remblai' : d > -.5 ? 'sol' : d > -6 ? 'tranchee' : 'tunnel'); }
   for (let i = 1; i < L.length - 1; i++) if (L[i] !== L[i - 1] && L[i] !== L[i + 1]) L[i] = L[i - 1];
@@ -316,7 +318,7 @@ V.deplier = function (M, op) { // appelée par M.faire pour les commandes riches
   } catch (e) { if (e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError) throw e; return { ok: false, id: null, raison: e.message }; }
 };
 function poser(M, t, op) {
-  const id = op.id || M.neuf('voie'), v = { id, genre: t.genre || 'libre', support: t.support || null, pts: t.pts, td: t.td, tf: t.tf, debut: null, fin: null, style: op.style || t.style || null, vitesseMax: op.vitesseMax || t.vitesseMax || null, morceaux: t.morceaux }; for (const k of ['n', 'saut', 'elan', 'sansAccroche', 'reglages', 'leve', 'etat', 'ferme']) if (t[k] !== undefined) v[k] = GR.copie(t[k]);
+  const id = op.id || M.neuf('voie'), v = { id, genre: t.genre || 'libre', support: t.support || null, pts: t.pts, td: t.td, tf: t.tf, debut: null, fin: null, style: op.style || t.style || null, vitesseMax: op.vitesseMax || t.vitesseMax || null, morceaux: t.morceaux }; for (const k of ['n', 'saut', 'elan', 'tracte', 'cable', 'cache', 'tir', 'sansAccroche', 'reglages', 'leve', 'etat', 'ferme']) if (t[k] !== undefined) v[k] = GR.copie(t[k]);
   faire(M, { op: 'voie+', voie: v }); const A = t.accroches && t.accroches.debut, B = t.accroches && t.accroches.fin, decal = {};
   if (t.ferme) { const n = joindre(M, [{ id, bout: 1 }, { id, bout: 0 }], t.pts[0].slice()); attacher(M, id, 0, n); attacher(M, id, 1, n); }
   if (A) brancher(M, A, id, 0, decal); if (B && B.voie === 'soi') { const c = V.courbe(M, id), q = c.proche(B.x, B.y, B.z); brancher(M, Object.assign({}, B, { voie: id, s: Math.abs(q.s - B.s) < 6 ? q.s : B.s, x: B.x }), id, 1, decal); } else if (B) brancher(M, B, id, 1, decal);
@@ -326,12 +328,13 @@ function poser(M, t, op) {
 function detacher(M, idN, idV, bout) { const n = M.noeuds[idN]; if (!n) return; const reste = n.voies.filter(q => !(q.id === idV && (bout === undefined || q.bout === bout))), tronc = n.voies[0].id === idV && (bout === undefined || n.voies[0].bout === bout);
   if (n.genre === 'aiguille' && !tronc && reste.length >= 2) { faire(M, { op: 'noeud=', id: idN, champs: { voies: reste, genre: reste.length > 2 ? 'aiguille' : 'joint', etat: 1 } }); return; }
   for (const q of reste) if (M.voies[q.id] && q.id !== idV) attacher(M, q.id, q.bout, null); faire(M, { op: 'noeud-', id: idN }); }
-function retirer(M, id) { for (const n of Object.values(M.noeuds)) if (n.genre === 'croix' && n.voies.some(q => q.id === id)) faire(M, { op: 'noeud-', id: n.id }); const v = M.voies[id]; if (v.debut) detacher(M, v.debut, id, v.debut === v.fin ? undefined : 0); if (v.fin && M.noeuds[v.fin]) detacher(M, v.fin, id, v.debut === v.fin ? undefined : 1); for (const o of Object.values(M.objets)) if (o.voie === id) faire(M, { op: 'objet-', id: o.id }); faire(M, { op: 'voie-', id }); }
+function retirer(M, id) { for (const n of Object.values(M.noeuds)) if (n.genre === 'croix' && n.voies.some(q => q.id === id)) faire(M, { op: 'noeud-', id: n.id }); const v = M.voies[id]; if (v.debut) detacher(M, v.debut, id, v.debut === v.fin ? undefined : 0); if (v.fin && M.noeuds[v.fin]) detacher(M, v.fin, id, v.debut === v.fin ? undefined : 1); for (const o of Object.values(M.objets)) if (o.voie === id) faire(M, { op: 'objet-', id: o.id }); faire(M, { op: 'voie-', id }); if (v.paire && M.voies[v.paire]) retirer(M, v.paire); }
 
 /* la suite au bout d'une voie. sens +1 : on sort par la fin. choix : rang de branche voulu (1, 2…) */
 V.suivante = function (M, id, sens, choix) {
   const v = M.voies[id]; if (!v) return null; const nid = sens > 0 ? v.fin : v.debut, n = nid && M.noeuds[nid]; if (!n || n.genre === 'butoir') return null; const bout = sens > 0 ? 1 : 0; let i = -1; for (let k = 0; k < n.voies.length; k++) if (n.voies[k].id === id && n.voies[k].bout === bout) { i = k; break; } if (i < 0) return null;
   let q; if (n.voies.length < 2) return null; if (n.voies.length === 2) q = n.voies[1 - i]; else if (i > 0) q = n.voies[0]; else q = n.voies[choix || n.etat || 1] || n.voies[1];
+  if (v.genre === 'vol' && sens < 0 || M.voies[q.id] && M.voies[q.id].genre === 'vol' && q.bout) return null; // le vol est à sens unique
   return { voie: q.id, sens: q.bout ? -1 : 1, noeud: nid, branche: n.voies.length > 2 && i === 0 ? (choix || n.etat || 1) : 0, venant: n.voies.length > 2 && i > 0 ? i : 0 };
 };
 V.longueurTotale = M => { let l = 0; for (const id in M.voies) l += V.courbe(M, id).longueur; return l; };

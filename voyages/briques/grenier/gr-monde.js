@@ -93,6 +93,7 @@ GR.monde = function (donnees) {
     try {
       if (op.op === 'lot') { r = { ok: true, id: null, ids: [] }; for (const o of op.ops) { const q = M.faire(o); if (!q.ok) { r = q; break; } r.ids.push(q.id); if (r.id === null) r.id = q.id; } if (r.ok && op.id) r.id = op.id; }
       else if (!op.brut && GR.voies && GR.voies.deplier && (op.op === 'voie+' || op.op === 'voie-')) { const e = GR.voies.deplier(M, op); r = e.ok === false ? e : e.brut ? simple(e.brut) : M.faire({ op: 'lot', ops: e.ops, id: e.id }); }
+      else if (!op.brut && op.op === 'objet-' && M.objets[op.id] && M.objets[op.id].lie && M.voies[M.objets[op.id].lie]) r = M.faire({ op: 'voie-', id: M.objets[op.id].lie }); // le canon, un pylône : la pièce entière s'en va
       else if (op.trait && (op.op === 'relief' || op.op === 'eau' || op.op === 'zone')) { r = GR.relief ? GR.relief(M).coup(op) : { ok: false, raison: 'Pas d’outil de sculpture.' }; r = Object.assign({ id: op.support || 'table' }, r); }
       else r = simple(op);
     } finally { profondeur--; }

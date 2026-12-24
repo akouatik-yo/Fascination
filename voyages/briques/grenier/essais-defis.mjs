@@ -30,6 +30,8 @@ function jouer(id, gestes) {
 const reprendre = (x, z) => (M) => { const q = GR.voies.boutsLibres(M).map(l => GR.voies.bout(M, l.voie, l.bout)).filter(q => q.x > -60).sort((a, b) => b.x - a.x)[0]; ok(W.voie(M, trait([[q.x, q.z], [x, z]])), 'suite depuis ' + q.x.toFixed(0)); };
 const butte = (pts, rayon, haut) => (M) => { const T = M._relief || (M._relief = GR.relief(M)); for (let i = 0; i < 60 && GR.hauteurSol(M, 'table', pts[2][0], pts[2][1]) < 76 + haut; i++) T.coup({ support: 'table', genre: 'monter', trait: pts, rayon, force: 1 }); };
 /* pour chaque défi : [l'idée évidente qui rate (ou null), solution 1, 2, 3] */
+/* chaque défi a une phrase à lire (et non une fonction) */
+{ const mal = DF.liste.filter(q => typeof q.dit !== 'string' || typeof q.but !== 'function'); if (mal.length) { console.log('NON énoncés : ' + mal.map(q => q.id).join()); process.exit(1); } }
 const liste = {
   d01: [[voie([-40, 0], [105, 0])],
     [voie([-40, 0], [-15, -8], [20, -36], [55, -8], [105, 0])],

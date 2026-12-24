@@ -163,7 +163,12 @@ const OUTILS = {
       }
       if (a.train) { conduire(a.train.id); return; }
       if (!a.h) return;
-      const q = V.peuple && V.peuple.toucher && V.peuple.toucher(a.h.x, a.h.y, a.h.z); if (q && q.texte) { P.bulle(x, y, q.texte, 3200); return; }
+      const vie = V.vie || V.peuple, q = vie && vie.toucher && vie.toucher(a.h.x, a.h.y, a.h.z);
+      if (q && q.texte) {
+        P.bulle(x, y, q.texte, 3200);
+        if (q.qui === 'chat' && V.chat && V.chat.distraire) P.toast('Lui changer les idées ?', [['Un fil', () => V.chat.distraire('fil')], ['Une sardine', () => V.chat.distraire('sardine')], ['Un carton', () => V.chat.distraire('carton')]], 6000);
+        return;
+      }
       const n = aiguillePres(a.h);
       if (n) { const nb = n.voies.length - 1; M.faire({ op: 'noeud=', id: n.id, champs: { etat: (((R.aiguilles && R.aiguilles[n.id]) || n.etat || 1) % nb) + 1, fixe: true }, sansTrace: true }); P.jouer('pose'); P.bulle(x, y, 'Aiguille changée !'); return; }
       if (a.objet) { choisir(a.objet); P.jouer('pose'); if (GR.decor && GR.decor.declencher) GR.decor.declencher(a.objet); if (P.S && P.S.objet) P.S.objet(a.objet); return; }

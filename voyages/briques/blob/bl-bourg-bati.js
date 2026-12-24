@@ -5,7 +5,9 @@ const BL = R.BL, T = R.THREE, K = BL.bourgKit, P = BL.bourgPeindre, PI = Math.PI
 const KRAFT = '#c9a56c', CREME = '#f4e8cc';
 
 BL.bourgBati = (S) => {
-  const { A, B, E, D, al } = S, C = A.cases;
+  const { A, A2, B, E, E2, D, al } = S, C = A.cases;
+  /* le couvercle : la façade du Palace se bâtit à part pour pouvoir basculer */
+  S.couvercle = (oui) => { for (const X of [B, E, E2]) X.calque(oui ? 'couvercle' : ''); };
   const boite = (x, y, z, l, h, p, c, r, o) => B.boite(x, y, z, l, h, p, r || C.blanc, c, Object.assign({ al }, o));
   const barre = (p, q, e, c) => B.barre(p, q, e, C.blanc, c);
   const solide = (x0, x1, y0, y1, z0, z1, qui) => S.solides.push({ genre: 'boite', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, l: x1 - x0, h: y1 - y0, p: z1 - z0, qui });
@@ -14,7 +16,7 @@ BL.bourgBati = (S) => {
   /* une face de bâtiment : repère local, z vers l'extérieur */
   const surFace = (b, f, fn) => { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, F = { f: [cx, b.z1, 0, b.x1 - b.x0], a: [cx, b.z0, PI, b.x1 - b.x0], g: [b.x0, cz, -PI / 2, b.z1 - b.z0], d: [b.x1, cz, PI / 2, b.z1 - b.z0] }[f];
     const m = new T.Matrix4().makeRotationY(F[2]).setPosition(F[0], 0, F[1]), monde = (u, y, z) => new T.Vector3(u, y, z).applyMatrix4(m);
-    for (const X of [B, E, D]) X.pousser(F[0], 0, F[1], F[2]); fn(F[3], monde, m); for (const X of [B, E, D]) X.tirer(); };
+    const lid = b.couvercle && f === 'f'; if (lid) S.couvercle(true); for (const X of [B, E, E2, D]) X.pousser(F[0], 0, F[1], F[2]); fn(F[3], monde, m); for (const X of [B, E, E2, D]) X.tirer(); if (lid) S.couvercle(false); };
   const volet = (b, m, u, y, l, h) => S.volets.push({ id: b.id, m: m.clone().multiply(new T.Matrix4().compose(new T.Vector3(u, y + h / 2, .38), new T.Quaternion(), new T.Vector3(l, h, 1))) });
 
   /* lumière sur le pavé devant une ouverture : flaque + traînée du vernis */
@@ -38,13 +40,14 @@ BL.bourgBati = (S) => {
     const bc = v.bois || '#6e3f28'; boite(u, y - .4, .28, v.l + .7, .4, .6, bc); boite(u, y + v.h, .22, v.l + .7, .3, .46, bc); for (const s of [-1, 1]) boite(u + s * (v.l / 2 + .16), y, .18, .32, v.h, .38, bc);
     if (v.auvent) { const s_ = v.saillie; if (s_) for (const X of [B]) X.pousser(0, 0, 0); auvent(u, y + v.h + (s_ ? .62 : .55), v.l + .8, s_ ? .75 : 1.25, v.auvent[0], v.auvent[1] || CREME, s_ ? .35 : .75); if (s_) B.tirer(); }
     B.pousser(u, 0, 0); E.pousser(u, 0, 0); D.pousser(u, 0, 0); flaque(v.l, y, v.couleur || '#ffa04a', v.force || 1, v.long || Math.min(9, 4 + v.l * .5)); B.tirer(); E.tirer(); D.tirer();
-    D.quad([u - v.l * .75, y - 1.2, .5], [u + v.l * .75, y - 1.2, .5], [u + v.l * .75, y + v.h + 1.2, .5], [u - v.l * .75, y + v.h + 1.2, .5], C.halo, '#3a1c08');
+    if (!b.couvercle) D.quad([u - v.l * .75, y - 1.2, .5], [u + v.l * .75, y - 1.2, .5], [u + v.l * .75, y + v.h + 1.2, .5], [u - v.l * .75, y + v.h + 1.2, .5], C.halo, '#3a1c08');
     if (sa) for (const X of [B, E, D]) X.tirer();
     const w = monde(u, y + v.h / 2, .7 + sa), col = new T.Color(v.couleur || '#ffb45c'); S.vitrines.push({ x: w.x, y: w.y, z: w.z, couleur: [col.r, col.g, col.b], force: (v.force || 1) * v.l / 6, l: v.l, h: v.h, qui: b.id });
     volet(b, sa ? m.clone().multiply(new T.Matrix4().makeTranslation(0, 0, sa)) : m, u, y, v.l, v.h); };
 
-  const enseigne = S.enseigne = (nom, l, h, lignes, fond, encre, o) => { P.enseigne(A, nom, l, h, lignes, fond, encre, al, o); return C[nom]; };
-  const panneau = S.panneau = (r, x, y, z, l, h, c) => { boite(x, y, z, l + .3, h + .3, .4, c || KRAFT); E.quad([x - l / 2, y + .15, z + .23], [x + l / 2, y + .15, z + .23], [x + l / 2, y + .15 + h, z + .23], [x - l / 2, y + .15 + h, z + .23], r, '#e2d2bc'); };
+  const enseigne = S.enseigne = (nom, l, h, lignes, fond, encre, o) => { P.enseigne(A2, nom, l, h, lignes, fond, encre, al, o); return A2.cases[nom]; };
+  /* panneau peint ; penché vers la caméra (incl) pour que ses lettres se lisent d'en haut */
+  const panneau = S.panneau = (r, x, y, z, l, h, c, incl, bt) => { bt = bt || E2; incl = incl == null ? .72 : incl; const dz = Math.sin(incl) * h / 2; for (const X of [B, bt]) X.pousser(x, y, z + dz, 0, -incl); boite(0, 0, 0, l + .35, h + .35, .4, c || KRAFT); bt.quad([-l / 2, .17, .23], [l / 2, .17, .23], [l / 2, .17 + h, .23], [-l / 2, .17 + h, .23], r, '#f4e8d6'); for (const X of [B, bt]) X.tirer(); };
 
   /* ── murs : carton peint, tranches visibles aux angles ── */
   const murs = (b) => { const w = b.x1 - b.x0, d = b.z1 - b.z0;

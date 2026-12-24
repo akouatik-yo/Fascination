@@ -11,11 +11,11 @@ const sc = new THREE.Scene(); sc.background = new THREE.Color('#171022'); sc.add
 let cam;
 /* vues de contrôle : ?vue=place|palace|biscuiterie|gare|rails */
 const VUES = { general: null, place: [13, 3, 6, 3], palace: [13, 9, -17, 3], biscuiterie: [45, 6, -17, 3.2], gare: [-44, 5, -22, 3], devant: [-4, 4, 27, 2.6], est: [46, 4, 6, 2.6], ouest: [-40, 4, 8, 2.6] };
-function viser(v) { if (v === 'rails') { cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 1, 600); cam.position.set(-12, 5.5, -33); cam.lookAt(-50, 5, -31); return; } const q = VUES[v]; cam = b.camera(innerWidth, innerHeight, q && { x: q[0], y: q[1], z: q[2] }, q && q[3]); }
+function viser(v) { if (v && v.startsWith('plan:')) { const n = v.slice(5), p = b.plan(n); b.regler({ facade: n === 'salle' ? 1 : 0 }); cam = new THREE.PerspectiveCamera(p.champ, innerWidth / innerHeight, 1, 600); cam.position.copy(p.position); cam.lookAt(p.visee); return; } b.regler({ facade: 0 }); if (v === 'rails') return viser('plan:rails'); const q = VUES[v]; cam = b.camera(innerWidth, innerHeight, q && { x: q[0], y: q[1], z: q[2] }, q && q[3]); }
 viser(P.get('vue') || 'general');
 let avant = performance.now();
 function image(t) { const dt = Math.min(.05, (t - avant) / 1000); avant = t; if (dt > 0) b.pas(dt); r.render(sc, cam); window.VOYAGES_PREPARE = null; requestAnimationFrame(image); }
 requestAnimationFrame(image);
 addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); viser(P.get('vue') || 'general'); });
-window.BANC = { b, r, sc, viser, mesures() { b.lumieres.soleil.shadow.needsUpdate = true; r.render(sc, cam); const a = { appels: r.info.render.calls, triangles: r.info.render.triangles }; r.render(sc, cam); return { avecOmbres: a, repos: { appels: r.info.render.calls, triangles: r.info.render.triangles }, construction_ms: b.construction, atlasLibre: b.atlasLibre, solides: b.solides.length, objets: b.objets.length, vitrines: b.vitrines.length }; } };
+window.BANC = { b, r, sc, viser, mesures() { b.lumieres.soleil.shadow.needsUpdate = true; r.render(sc, cam); const a = { appels: r.info.render.calls, triangles: r.info.render.triangles }; r.render(sc, cam); return { avecOmbres: a, repos: { appels: r.info.render.calls, triangles: r.info.render.triangles }, construction_ms: b.construction, atlasLibre: b.atlasLibre, atlasLibre2: b.atlasLibre2, solides: b.solides.length, objets: b.objets.length, vitrines: b.vitrines.length }; } };
 </script>

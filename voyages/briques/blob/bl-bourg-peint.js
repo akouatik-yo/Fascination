@@ -54,10 +54,10 @@ BL.bourgPeindre.enseigne = (A, nom, l, h, lignes, fond, encre, al, o) => {
   o = o || {}; const p = o.p || 26;
   return A.prendre(nom, l * p, h * p, (x, w, H) => {
     peint(x, -2, -2, w + 4, H + 4, fond, al, { angle: 0, force: .2 });
-    x.strokeStyle = o.filet || encre; x.lineWidth = 3.5; x.strokeRect(5, 5, w - 10, H - 10); 
-    const n = lignes.length; lignes.forEach((t, i) => { const grand = i === 0, hl = n === 1 ? H * .6 : grand ? H * .42 : H * .24, y = n === 1 ? H / 2 : grand ? H * .36 : H * .76; lettres(x, t, w / 2, y, hl, encre, { max: w - 34, ombre: o.ombre }); });
+    x.strokeStyle = o.filet || encre; x.lineWidth = 3; x.strokeRect(4, 4, w - 8, H - 8); 
+    const n = lignes.length, sombre = parseInt(encre.slice(1, 3), 16) + parseInt(encre.slice(3, 5), 16) < 270; lignes.forEach((t, i) => { const hl = n === 1 ? H * .62 : i ? H * .31 : H * .4, y = n === 1 ? H * .52 : i ? H * .74 : H * .31; lettres(x, t, w / 2, y, hl, encre, { max: w - 30, ombre: sombre ? null : o.ombre, reflet: null }); });
     
-    for (let i = 0; i < 60; i++) rect(x, al() < .5 ? 'rgba(255,240,210,.35)' : 'rgba(60,35,15,.3)', al() * w, al() * H, 1 + al() * 3, 1 + al() * 2);
+    for (let i = 0; i < 25; i++) rect(x, al() < .5 ? 'rgba(255,240,210,.35)' : 'rgba(60,35,15,.3)', al() * w, al() * H, 1 + al() * 3, 1 + al() * 2);
   });
 };
 

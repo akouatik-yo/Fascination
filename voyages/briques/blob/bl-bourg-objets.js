@@ -4,7 +4,7 @@
 'use strict';
 const BL = R.BL, PI = Math.PI;
 BL.bourgObjets = (G) => {
-  const { A, C, al, K, T, groupe, inst, piece, mMur, mLum, mUni, mOmbre, cad, disque, aiguille } = G, P = BL.bourgPeindre, ton = K.ton;
+  const { A, A2, mLum2, mUni2, mFeu, C, al, K, T, groupe, inst, piece, mMur, mLum, mUni, mOmbre, cad, disque, aiguille } = G, P = BL.bourgPeindre, ton = K.ton;
   const objets = [], familles = {}, compte = {};
   const objet = (genre, t, poids, seuil, x, y, z, ry, extra) => { const o = new T.Group(); o.position.set(x, y, z); o.rotation.y = ry || 0; groupe.add(o); const n = (compte[genre] = (compte[genre] || 0) + 1); const ob = Object.assign({ id: genre + n, genre, groupe: o, taille: t, poids, seuil, x, y, z }, extra); o.userData.objet = ob; objets.push(ob); return ob; };
   /* famille instanciée : géométries partagées (la première peut être teintée par exemplaire) */
@@ -37,45 +37,65 @@ BL.bourgObjets = (G) => {
     const trim = (b) => { for (const x of [-2, 2]) for (const s of [-1, 1]) { b.pousser(x, -.6, s * 1.55, 0, PI / 2); b.tour(0, -.3, 0, [[0, 0], [.75, 0], [.8, .3], [.75, .6], [0, .6]], 10, W, '#1c1a20'); b.tirer(); boule(b, x, -.6, s * 1.9, .32, '#d8dce4', 6); }
       for (const s of [-1, 1]) { for (const [a, c] of [[-1.5, -.25], [.05, 1.0]]) b.quad([a, .55, s * 1.27], [c, .55, s * 1.27], [c - .25, 1.3, s * 1.27], [a + .3, 1.3, s * 1.27], C.fenN, '#cfe0ff'), b.quad([c, .55, s * 1.27], [a, .55, s * 1.27], [a + .3, 1.3, s * 1.27], [c - .25, 1.3, s * 1.27], C.fenN, '#cfe0ff'); boule(b, 2.9, -.1, s * .85, .34, '#fff0b0', 6); boule(b, -2.95, -.1, s * .9, .24, '#d8342c', 6); } boite(b, 3.05, -.6, 0, .25, .25, 2.7, '#d8dce4'); boite(b, -3.05, -.6, 0, .25, .25, 2.7, '#d8dce4'); b.quad([1.3, .5, 1.2], [1.3, .5, -1.2], [.55, 1.42, -1.2], [.55, 1.42, 1.2], C.fenN, '#e0ecff'); };
     famille('voiture', [[-40.5, 6, PI / 2 + .04], [22, 17.5, PI + .03], [43, -10, .02], [-5, 27, -PI / 2]].map(([x, z, ry]) => objet('voiture', [6, 2.8, 3], 4, 600, x, 1.55, z, ry, { pousse: 150 })), [[caisse], [trim]], ['#e86448', '#5cb4a4', '#f0c450', '#8c9cd8']); }
-  /* l'enseigne Gruau, sur sa façade */
-  { const ob = objet('enseigne', [8, 2, .5], 3, 600, 45, 10.4, -15.55, 0), g = G.S.gruau; const m = piece((b) => boite(b, 0, -1.15, -.1, 8.3, 2.3, .35, '#8c5c30')), f = piece((b) => b.quad([-4, -1, .1], [4, -1, .1], [4, 1, .1], [-4, 1, .1], g, '#f0e0c8'), mLum); ob.groupe.add(m, f); }
+  /* l'enseigne Gruau, sur sa façade, penchée pour se lire */
+  { const ob = objet('enseigne', [11, 4, .5], 3, 600, 43.8, 10.6, -14.1, 0), g = G.S.gruau; ob.groupe.rotation.order = 'YXZ'; ob.groupe.rotation.x = -.72; const m = piece((b) => boite(b, 0, -2.15, -.15, 11.35, 4.3, .35, '#8c5c30')), f = piece((b) => b.quad([-5.5, -2, .1], [5.5, -2, .1], [5.5, 2, .1], [-5.5, 2, .1], g, '#f4e8d6'), mLum2); ob.groupe.add(m, f); }
 
   /* ── les habitants : silhouettes de carton découpé, peintes, sur un socle ── */
   const habitants = [];
   const GENS = [ ['falot', 'M. Falot', 2, '#2c3c6c', '#2c3458', 'casquette', -48.5, -14.6], ['anatole', 'le garde Anatole', 2, '#2c5c48', '#384458', 'kepi', -31.5, -9.5], ['pichon', 'Mme Pichon', 2, '#8c3c6c', '#8c3c6c', 'chignon', -33, 14], ['lachaume', 'le professeur Lachaume', 3, '#e8e4d8', '#6c5c48', 'chauve', 8, -9], ['maire', 'M. le maire', 1, '#2c2830', '#2c2830', 'haut', -13, -11.5], ['dame', 'la dame qui marche', 5, '#c83c48', '#c83c48', 'voile', 19, 12], ['lait', 'le laitier', 3, '#f4f4ee', '#4c6c9c', 'calot', 36, 20], ['mitron', 'le mitron', 4, '#f4ead8', '#b86c48', 'toque', 40, -11] ];
   GENS.forEach(([id, nom, dignite, haut, basc, coiffe, x, z], i) => {
     const robe = id === 'pichon' || id === 'dame', leve = dignite === 1;
-    const cell = A.prendre('hab' + i, 96, 150, (c, w, h) => { c.clearRect(-2, -2, w + 4, h + 4);
-      const forme = (ep, col) => { const bord = ep > 0; const F = (k) => col || k;
-        const t = (a, b) => P.trait(c, a, b, [[0, 0]]);
-        if (bord) { c.save(); c.shadowColor = '#f4ead0'; for (const [dx, dy] of [[-4, 0], [4, 0], [0, -4], [0, 4], [3, 3], [-3, -3], [3, -3], [-3, 3]]) { c.save(); c.translate(dx, dy); forme(0, '#f4ead0'); c.restore(); } c.restore(); return; }
-        P.trait(c, F('#3c2c30'), 9, [[38, 118], [36, 143]]); P.trait(c, F('#3c2c30'), 9, [[58, 118], [61, 143]]); P.ell(c, F('#2c1c20'), 33, 144, 10, 5); P.ell(c, F('#2c1c20'), 65, 144, 10, 5);
-        if (robe) P.poly(c, F(basc), [[32, 70], [64, 70], [82, 126], [14, 126]]); else { P.poly(c, F(basc), [[30, 86], [66, 86], [64, 122], [51, 122], [48, 102], [45, 122], [32, 122]]); }
-        P.poly(c, F(haut), [[33, 56], [63, 56], [70, 96], [26, 96]]);
-        if (leve) { P.trait(c, F(haut), 11, [[34, 62], [18, 42], [16, 18]]); P.trait(c, F(haut), 11, [[62, 62], [78, 42], [80, 18]]); P.rond(c, F('#f0c0a0'), 16, 15, 7); P.rond(c, F('#f0c0a0'), 80, 15, 7); } else { P.trait(c, F(haut), 10, [[34, 62], [20, 84], [24, 100]]); P.trait(c, F(haut), 10, [[62, 62], [77, 80], [72, 98]]); P.rond(c, F('#f0c0a0'), 24, 102, 6); P.rond(c, F('#f0c0a0'), 72, 100, 6); }
-        P.rond(c, F('#f0c0a0'), 48, 40, 18);
-        if (coiffe === 'casquette' || coiffe === 'kepi') { P.rect(c, F(coiffe === 'kepi' ? '#2c3458' : '#b8342c'), 31, 14, 34, 15); P.rect(c, F('#1c1820'), 27, 27, 42, 5); P.rond(c, F('#f0c850'), 48, 21, 3.5); }
-        else if (coiffe === 'chignon') { P.rond(c, F('#b8b0b8'), 48, 20, 11); P.ell(c, F('#b8b0b8'), 48, 28, 20, 9); } else if (coiffe === 'haut') { P.rect(c, F('#1c1820'), 34, 0, 28, 26); P.rect(c, F('#1c1820'), 26, 24, 44, 5); P.rect(c, F('#c83c48'), 34, 18, 28, 4); }
-        else if (coiffe === 'voile') { P.ell(c, F('#2c2448'), 48, 23, 27, 9); P.ell(c, F('#2c2448'), 48, 17, 14, 10); P.rond(c, F('#f0c850'), 62, 18, 4); } else if (coiffe === 'calot') { P.ell(c, F('#f4f4ee'), 48, 23, 19, 9); } else if (coiffe === 'toque') { P.rect(c, F('#fbf8f0'), 36, 4, 24, 22); P.ell(c, F('#fbf8f0'), 48, 6, 18, 9); } else { P.ell(c, F('#d8d4d0'), 32, 36, 6, 10); P.ell(c, F('#d8d4d0'), 64, 36, 6, 10); }
-        if (col) return;
-        P.rond(c, '#241820', 42, 38, 2.6); P.rond(c, '#241820', 55, 38, 2.6); P.rond(c, 'rgba(220,90,90,.5)', 37, 46, 4); P.rond(c, 'rgba(220,90,90,.5)', 60, 46, 4);
-        if (leve) P.ell(c, '#6c2430', 48, 50, 4.5, 6); else P.trait(c, '#6c2430', 2.5, [[43, 50], [48, 52], [53, 49]]);
-        if (id === 'maire') { P.trait(c, '#2c4ea0', 6, [[34, 60], [62, 94]]); P.trait(c, '#f4efe2', 4, [[38, 58], [66, 92]]); P.trait(c, '#c23a30', 5, [[42, 57], [68, 89]]); }
-        if (id === 'lachaume') { c.strokeStyle = '#3c2c30'; c.lineWidth = 2; for (const X of [41, 55]) { c.beginPath(); c.arc(X, 38, 7, 0, 7); c.stroke(); } P.poly(c, '#d8d4d0', [[40, 50], [56, 50], [48, 70]]); }
-        if (id === 'falot' || id === 'anatole') for (const Y of [66, 76, 86]) P.rond(c, '#f0c850', 48, Y, 3);
-        if (id === 'pichon') P.trait(c, '#c89058', 5, [[76, 30], [72, 98]]), P.ell(c, '#d8a868', 77, 28, 8, 11);
+    const cell = A2.prendre('hab' + i, 128, 184, (c, w, h) => { c.clearRect(-2, -2, w + 4, h + 4);
+      const peau = '#f6c9a0', noir = '#241820', R_ = P.rond, E_ = P.ell, T_ = P.trait, Q = P.poly, B_ = P.rect;
+      const forme = (F) => { const k = (x) => F || x;
+        T_(c, k('#3c2c30'), 11, [[54, 150], [52, 174]]); T_(c, k('#3c2c30'), 11, [[74, 150], [77, 174]]); E_(c, k(noir), 46, 176, 13, 6); E_(c, k(noir), 84, 176, 13, 6);
+        if (id === 'dame') Q(c, k(basc), [[50, 92], [78, 92], [90, 164], [38, 164]]); else if (robe) Q(c, k(basc), [[46, 92], [82, 92], [108, 158], [20, 158]]); else Q(c, k(basc), [[44, 118], [84, 118], [84, 154], [68, 154], [64, 132], [60, 154], [44, 154]]);
+        Q(c, k(haut), [[46, 86], [82, 86], [92, 130], [36, 130]]);
+        if (id === 'maire') { T_(c, k(haut), 13, [[46, 94], [22, 74], [16, 44]]); T_(c, k(haut), 13, [[82, 94], [106, 74], [112, 44]]); R_(c, k(peau), 16, 40, 9); R_(c, k(peau), 112, 40, 9); }
+        else if (id !== 'dame') { T_(c, k(haut), 12, [[46, 94], [30, 114], [32, 128]]); T_(c, k(haut), 12, [[82, 94], [99, 110], [96, 124]]); R_(c, k(peau), 32, 131, 8); R_(c, k(peau), 96, 127, 8); }
+        R_(c, k(peau), 64, 60, 30);
+        if (id === 'falot') { B_(c, k('#e8342c'), 36, 14, 56, 24); B_(c, k('#1c2448'), 36, 32, 56, 8); E_(c, k(noir), 64, 41, 36, 6); R_(c, k('#f8d050'), 64, 24, 6); T_(c, k('#d8dce4'), 8, [[96, 127], [108, 114]]); R_(c, k('#d8dce4'), 110, 112, 8); }
+        else if (id === 'anatole') { Q(c, k('#1c2c54'), [[36, 38], [40, 8], [88, 8], [92, 38]]); B_(c, k('#c8302c'), 38, 26, 52, 8); E_(c, k(noir), 64, 39, 38, 6); R_(c, k('#f8d050'), 64, 18, 6); }
+        else if (id === 'pichon') { R_(c, k('#b4a8bc'), 64, 20, 18); E_(c, k('#b4a8bc'), 64, 38, 33, 14); T_(c, k('#c8302c'), 4, [[46, 10], [82, 30]]); T_(c, k('#e4e8f4'), 7, [[96, 128], [108, 44]]); E_(c, k('#e4e8f4'), 110, 32, 13, 19); }
+        else if (id === 'maire') { B_(c, k(noir), 44, 0, 40, 36); B_(c, k(noir), 32, 34, 64, 8); B_(c, k('#d83a44'), 44, 24, 40, 7); }
+        else if (id === 'lachaume') { for (const [X, Y] of [[34, 38], [30, 52], [94, 38], [98, 52], [42, 30], [86, 30]]) R_(c, k('#e8e6ee'), X, Y, 11); }
+        else if (id === 'dame') { E_(c, k('#2c2048'), 64, 36, 40, 10); B_(c, k('#2c2048'), 46, 8, 36, 28); T_(c, k('#f4c040'), 7, [[80, 24], [104, 2]]); E_(c, k('#3ca0a8'), 105, 4, 8, 5); }
+        else if (id === 'lait') { E_(c, k('#f8f8f2'), 64, 32, 30, 14); B_(c, k('#c4ccd8'), 90, 122, 22, 34); B_(c, k('#8c94a4'), 94, 112, 14, 12); }
+        else { B_(c, k('#fbf8f0'), 46, 14, 36, 22); E_(c, k('#fbf8f0'), 64, 14, 28, 13); }
+        if (F) return;
+        if (id === 'dame') { T_(c, noir, 3.5, [[47, 56], [52, 59], [58, 56]]); T_(c, noir, 3.5, [[70, 56], [76, 59], [81, 56]]); E_(c, '#e89878', 64, 66, 6, 8); T_(c, '#b4243c', 4, [[58, 80], [70, 80]]); }
+        else { R_(c, noir, 52, 56, 4); R_(c, noir, 76, 56, 4); E_(c, '#e89878', 64, 68, 9, 7); R_(c, 'rgba(230,90,90,.4)', 43, 70, 6); R_(c, 'rgba(230,90,90,.4)', 85, 70, 6); }
+        if (id === 'falot' || id === 'anatole') { const m_ = id === 'falot' ? '#3c2418' : '#8c5424'; E_(c, m_, 52, 77, 14, 6, .35); E_(c, m_, 76, 77, 14, 6, -.35); for (const Y of [98, 110, 122]) R_(c, '#f8d050', 64, Y, 4); }
+        else if (id === 'maire') { E_(c, '#6c2430', 64, 80, 6, 8); T_(c, '#2c4ea0', 9, [[46, 90], [78, 128]]); T_(c, '#f8f4ea', 9, [[54, 88], [84, 124]]); T_(c, '#d8342c', 9, [[62, 87], [89, 119]]); }
+        else if (id === 'lachaume') { Q(c, '#f0eef4', [[42, 72], [86, 72], [78, 108], [64, 122], [50, 108]]); E_(c, '#e89878', 64, 68, 9, 7); T_(c, '#a8a4b0', 3, [[64, 82], [64, 106]]); T_(c, '#7c7884', 2.5, [[46, 130], [44, 98]]); T_(c, '#7c7884', 2.5, [[82, 130], [84, 98]]); }
+        else if (id !== 'dame') T_(c, '#7c2c30', 3.5, [[57, 80], [64, 83], [71, 80]]);
+        if (id === 'pichon') { c.strokeStyle = '#f8f0f4'; c.lineWidth = 6; c.beginPath(); c.moveTo(50, 96); c.lineTo(64, 112); c.lineTo(78, 96); c.stroke(); }
       };
-      c.translate(0, 2); forme(1); forme(0); });
+      c.translate(0, 1); for (const [dx, dy] of [[-4, 0], [4, 0], [0, -4], [0, 4], [3, 3], [-3, -3], [3, -3], [-3, 3]]) { c.save(); c.translate(dx, dy); forme('#f8f0dc'); c.restore(); } forme(null); });
     const ob = objet('habitant', [2.8, 4.2, 1.2], 2, 250, x, 2.1, z, 0, { id: id, nom, dignite });
-    const m = piece((b) => { b.pousser(0, -2.1, 0); b.tour(0, 0, 0, [[0, 0], [1.1, 0], [1, .35], [0, .36]], 10, C.bois, '#c89058'); b.pousser(0, .3, 0, 0, -.42); b.quad([-1.5, 0, 0], [1.5, 0, 0], [1.5, 4.7, 0], [-1.5, 4.7, 0], cell); b.tirer(); b.tirer(); }, mUni); ob.groupe.add(m); habitants.push(ob); ob.phase = al() * 6; ob.x0 = x; });
+    const m = piece((b) => { b.pousser(0, -2.1, 0); b.tour(0, 0, 0, [[0, 0], [1.2, 0], [1.1, .35], [0, .36]], 10, A2.cases.bois, '#c89058'); b.pousser(0, .3, 0, 0, -.42); b.quad([-1.7, 0, 0], [1.7, 0, 0], [1.7, 4.9, 0], [-1.7, 4.9, 0], cell); b.tirer(); b.tirer(); }, mUni2); ob.groupe.add(m); habitants.push(ob); ob.phase = al() * 6; ob.x0 = x; });
 
   /* ── l'autorail rouge et crème (z = −34, un passage par minute) ── */
   const trainObj = objet('wagonnet', [16, 4, 3], 5, 600, -52, 2.7, -34, 0);
-  { const cell = A.prendre('train', 640, 150, (x, w, h) => { K.peinture(x, -2, -2, w + 4, h + 4, '#f2e4bc', al, { angle: 0 }); P.rect(x, '#b82c24', -2, h * .6, w + 4, h); P.rect(x, '#e8c050', 0, h * .58, w, 6); for (let i = 0; i < 7; i++) { const X = 40 + i * 82; P.rect(x, '#5c2c20', X - 4, 18, 66, 66); P.rect(x, '#ffd880', X, 22, 58, 58); if (i % 2 === 0) { P.rond(x, '#6c3c30', X + 30, 50, 13); P.rect(x, '#f8f4e4', X + 8, 56, 44, 24); for (let k = 0; k < 3; k++) P.rect(x, '#8c8478', X + 13, 61 + k * 6, 34, 2); } else { P.rond(x, '#8c4c38', X + 28, 56, 11); P.rect(x, '#4c5c8c', X + 16, 66, 24, 14); } } K.lettres(x, 'SAINT-FLOCON - LE PÉRIGORD', w / 2, h * .8, 24, '#f8e8b8', {}); });
-    const corps = piece((b) => { for (const s of [-1, 1]) { const r = { u0: cell.u0, u1: cell.u1, v0: cell.v0, v1: cell.v1 }; if (s > 0) b.quad([-7, -1.4, 1.5], [7, -1.4, 1.5], [7, 1.4, 1.5], [-7, 1.4, 1.5], r); else b.quad([7, -1.4, -1.5], [-7, -1.4, -1.5], [-7, 1.4, -1.5], [7, 1.4, -1.5], r); }
-      for (const s of [-1, 1]) { const x0 = s * 7, x1 = s * 8.1; for (const [y0, y1, c, x_] of [[-1.4, -.25, '#b82c24', x1], [-.25, 1.4, '#f2e4bc', s * 7.7]]) { boite(b, (x0 + x_) / 2, y0, 0, Math.abs(x_ - x0), y1 - y0, 2.5, c); } boite(b, s * 7.72, .05, 0, .06, 1, 2, '#ffd880'); for (const z of [-.8, .8]) boule(b, s * 8.15, -.6, z, .28, '#fff4c0', 6); }
-      b.prisme(-7.6, 7.6, [[-1.65, 1.35], [-1.2, 1.9], [0, 2.1], [1.2, 1.9], [1.65, 1.35]], W, '#9c342c', { pignons: W }); for (const x of [-4, 0, 4]) boite(b, x, 1.95, 0, 1.6, .35, 1.2, '#c8c4b8'); boite(b, 0, -1.9, 0, 13, .55, 2.2, '#2c2830'); for (const x of [-5.6, -3.6, 3.6, 5.6]) for (const z of [-1.35, 1.35]) { b.pousser(x, -1.75, z, 0, PI / 2); b.tour(0, -.18, 0, [[0, 0], [.6, 0], [.6, .36], [0, .36]], 10, W, '#4c4854'); b.tirer(); } });
-    corps.castShadow = false; trainObj.groupe.add(corps); }
+  { const cote = A2.prendre('train', 896, 176, (x, w, h) => { K.peinture(x, -2, -2, w + 4, h + 4, '#f6e6b8', al, { angle: 0 }); P.rect(x, '#b41e18', -2, h * .66, w + 4, h); P.rect(x, '#f0c040', 0, h * .63, w, 7); P.rect(x, '#b41e18', -2, -2, w + 4, 10);
+      for (let i = 0; i < 6; i++) { const X = 26 + i * 146; P.rect(x, '#6c2418', X - 7, 14, 118, 98); const g = x.createLinearGradient(0, 20, 0, 106); g.addColorStop(0, '#fff0b0'); g.addColorStop(1, '#f4a440'); P.rect(x, g, X, 20, 104, 86);
+        const tete = X + 52 + (i % 2 ? 10 : -10); P.ell(x, ['#3c5c8c', '#8c3454', '#3c6c4c'][i % 3], tete, 108, 34, 30); P.rond(x, '#f0bc90', tete, 54, 19); if (i % 3 === 1) { P.rond(x, '#8c4c2c', tete, 36, 11); P.ell(x, '#8c4c2c', tete, 42, 20, 8); } else { P.rect(x, '#3c2c30', tete - 20, 30, 40, 9); P.rect(x, '#3c2c30', tete - 13, 20, 26, 14); }
+        if (i % 3 !== 2) { x.save(); x.translate(tete, 80); x.rotate((i % 2 ? .05 : -.06)); P.rect(x, '#fbf8ea', -40, -20, 80, 44); P.rect(x, '#2c2830', -34, -15, 68, 7); for (let k = 0; k < 4; k++) { P.rect(x, '#8c8478', -34, -3 + k * 6, 31, 2.5); P.rect(x, '#8c8478', 3, -3 + k * 6, 31, 2.5); } P.rect(x, '#b8b0a0', -1, -20, 2, 44); x.restore(); P.rond(x, '#f0bc90', tete - 40, 86, 7); P.rond(x, '#f0bc90', tete + 40, 86, 7); } else { P.rond(x, '#241820', tete - 6, 52, 3); P.rond(x, '#241820', tete + 8, 52, 3); }
+        P.trait(x, 'rgba(255,255,255,.5)', 6, [[X + 8, 66], [X + 34, 26]]); }
+      K.lettres(x, 'SAINT-FLOCON - LE PÉRIGORD', w / 2, h * .83, 28, '#fbeab4', { max: w - 40 }); });
+    const nez = A2.prendre('nez', 224, 240, (x, w, h) => { K.peinture(x, -2, -2, w + 4, h + 4, '#f6e6b8', al, { angle: 0 }); P.rect(x, '#b41e18', -2, h * .58, w + 4, h); P.rect(x, '#f0c040', 0, h * .55, w, 8); P.rect(x, '#b41e18', -2, -2, w + 4, 16);
+      for (const X of [14, 118]) { P.rect(x, '#5c241c', X - 6, 24, 104, 96); const g = x.createLinearGradient(0, 30, 0, 114); g.addColorStop(0, '#fff0b0'); g.addColorStop(1, '#f4a440'); P.rect(x, g, X, 30, 92, 84); P.trait(x, 'rgba(255,255,255,.55)', 6, [[X + 10, 70], [X + 34, 36]]); }
+      P.ell(x, '#2c3c6c', 62, 114, 30, 26); P.rond(x, '#f0bc90', 62, 74, 17); P.rect(x, '#1c2448', 42, 50, 40, 13); P.rect(x, '#e8342c', 46, 42, 32, 10); P.rond(x, '#241820', 56, 74, 3); P.rond(x, '#241820', 69, 74, 3); P.trait(x, '#3c2418', 6, [[52, 84], [72, 84]]);
+      P.rect(x, '#fbf8ea', 140, 74, 50, 36); P.rect(x, '#2c2830', 144, 79, 42, 5); for (let k = 0; k < 3; k++) P.rect(x, '#8c8478', 144, 89 + k * 6, 42, 2.5); P.rond(x, '#f0bc90', 165, 62, 14);
+      K.lettres(x, 'PÉRIGORD', w / 2, h * .66, 22, '#fbeab4', { max: w - 40 }); });
+    const corps = piece((b) => { b.quad([-7, -1.4, 1.5], [7, -1.4, 1.5], [7, 1.4, 1.5], [-7, 1.4, 1.5], cote); b.quad([7, -1.4, -1.5], [-7, -1.4, -1.5], [-7, 1.4, -1.5], [7, 1.4, -1.5], cote);
+      for (const s of [-1, 1]) { const x = s * 7.9; if (s > 0) b.quad([x, -1.4, 1.35], [x, -1.4, -1.35], [x, 1.4, -1.35], [x, 1.4, 1.35], nez); else b.quad([x, -1.4, -1.35], [x, -1.4, 1.35], [x, 1.4, 1.35], [x, 1.4, -1.35], nez);
+        for (const z of [-1, 1]) { const a = [[s * 7, -1.4, z * 1.5], [s * 7.9, -1.4, z * 1.35], [s * 7.9, 1.4, z * 1.35], [s * 7, 1.4, z * 1.5]]; if (s * z > 0) b.quad(a[0], a[1], a[2], a[3], A2.cases.blanc, '#c8342c'); else b.quad(a[1], a[0], a[3], a[2], A2.cases.blanc, '#c8342c'); } } }, mLum2);
+    const fer = piece((b) => { b.prisme(-8.05, 8.05, [[-1.65, 1.35], [-1.2, 1.9], [0, 2.1], [1.2, 1.9], [1.65, 1.35]], W, '#a8261c', { pignons: W }); for (const x of [-4, 0, 4]) boite(b, x, 1.95, 0, 1.6, .35, 1.2, '#d8d4c4'); boite(b, 0, -1.9, 0, 15.6, .55, 2.5, '#2c2830');
+      for (const s of [-1, 1]) { boite(b, s * 8.15, -1.95, 0, .35, .55, 3.1, '#3c3844'); for (const z of [-1.05, 1.05]) { barre(b, [s * 8.2, -1.7, z], [s * 8.75, -1.7, z], .28, '#8c909c'); b.pousser(s * 8.82, -1.7, z, 0, 0, PI / 2); b.tour(0, -.1, 0, [[0, 0], [.42, 0], [.42, .2], [0, .2]], 10, W, '#c4c8d4'); b.tirer(); boule(b, s * 7.98, -1.02, z * 1.02, .3, '#fff8d0', 8); } boule(b, s * 7.75, 2.05, 0, .26, '#fff8d0', 8); }
+      for (const x of [-5.6, -3.6, 3.6, 5.6]) for (const z of [-1.35, 1.35]) { b.pousser(x, -1.75, z, 0, PI / 2); b.tour(0, -.18, 0, [[0, 0], [.6, 0], [.6, .36], [0, .36]], 10, W, '#4c4854'); b.tirer(); } });
+    const feux = piece((b) => { for (const s of [-1, 1]) for (const z of [-1, 1]) { const x = s * 8.3; b.pousser(x, -1.02, z * 1.02, s * PI / 2); b.quad([-1.3, -1.3, 0], [1.3, -1.3, 0], [1.3, 1.3, 0], [-1.3, 1.3, 0], C.halo, '#c89040'); b.tirer(); } }, mFeu);
+    trainObj.groupe.add(corps, fer, feux); }
   const train = { objet: trainObj, x: -52, visible: true, etat: 'gare', auto: true };
 
   /* ── ombres de contact des choses qui bougent ── */

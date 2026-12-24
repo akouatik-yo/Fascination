@@ -7,16 +7,17 @@ function* faire(opt) {
   opt = opt || {}; const bas = opt.qualite === 'basse', t0 = performance.now();
   const al = K.hasard(opt.graine || 1962), A = K.atlas(2048), C = A.cases;
   P.matieres(A, al); yield 1;
-  const B = K.batisseur(), E = K.batisseur(), D = K.batisseur();
+  const B = K.batisseur(), E = K.batisseur(), E2 = K.batisseur(), D = K.batisseur();
+  const A2 = K.atlas(2048); /* second atlas : enseignes, habitants, autorail */ A2.prendre('blanc', 24, 24, (x, w, h) => P.rect(x, '#fff', -2, -2, w + 4, h + 4)); A2.prendre('bois', 128, 96, (x, w, h) => K.peinture(x, -2, -2, w + 4, h + 4, '#e8e0d4', al, { angle: 0 }));
   const groupe = new T.Group();
-  const S = { A, B, E, D, al, solides: [], vitrines: [], volets: [], pieds: [], fumees: [], ampoules: [], eaux: [], cadrans: [] };
+  const S = { A, A2, B, E, E2, D, al, solides: [], vitrines: [], volets: [], pieds: [], fumees: [], ampoules: [], eaux: [], cadrans: [] };
   S.boule = (x, y, z, r, c) => B.tour(x, y, z, [[0, -r], [r * .75, -r * .65], [r, 0], [r * .75, r * .65], [0, r]], 6, C.blanc, c);
 
   /* matières : l'atlas unique, et la découpe des façades qui cachent le blob */
   const tex = new T.CanvasTexture(A.c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
   const trous = { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)) };
   const ajoure = (m) => { m.onBeforeCompile = (s) => { s.uniforms.uTrou = trous;
-    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vMonde;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vMonde;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvMonde = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec4 uTrou[8]; varying vec3 vMonde;\nvoid main() {
       float bord = 0.0; if (vMonde.y > 0.3) { vec3 d = vMonde - cameraPosition; float lf = length(d); d /= lf; float m = 9.0; for (int i = 0; i < 8; i++) { vec4 t = uTrou[i]; if (t.w <= 0.0) continue; vec3 q = t.xyz - cameraPosition; float lt = dot(q, d); if (lt < lf + t.w * 0.6) continue; m = min(m, length(q - d * lt) / t.w); }
         if (m < 1.0 && mod(gl_FragCoord.x + gl_FragCoord.y * 2.0, 5.0) > 0.9) discard; if (m >= 1.0 && m < 1.12) bord = 1.0; }`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (bord > 0.5) gl_FragColor.rgb = vec3(0.8, 0.62, 0.35);'); };
@@ -24,6 +25,8 @@ function* faire(opt) {
   const mMur = ajoure(new T.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: .5 }));
   const mLum = ajoure(new T.MeshBasicMaterial({ map: tex, vertexColors: true }));
   const mFeu = new T.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const tex2 = new T.CanvasTexture(A2.c); tex2.colorSpace = T.SRGBColorSpace; tex2.anisotropy = 8;
+  const mLum2 = ajoure(new T.MeshBasicMaterial({ map: tex2, vertexColors: true })), mUni2 = new T.MeshLambertMaterial({ map: tex2, vertexColors: true, alphaTest: .5, side: T.DoubleSide, emissive: 0x241a18 });
   const mOmbre = new T.MeshBasicMaterial({ map: tex, color: 0x140818, transparent: true, opacity: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const mUni = new T.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: .5, side: T.DoubleSide });
   const mesh = (g, m, ombre, recoit) => { const o = new T.Mesh(g, m); o.castShadow = !!ombre; o.receiveShadow = recoit !== false; groupe.add(o); return o; };
@@ -50,7 +53,7 @@ function* faire(opt) {
   B.tour(2, 0, -3, [[1, 0], [.8, .5], [.3, .9], [.24, 5.2], [.55, 5.6], [0, 5.8]], 9, C.blanc, '#2c4a44'); S.solides.push({ genre: 'cylindre', x: 2, y: 2.9, z: -3, r: .4, h: 5.8, qui: 'horloge' });
   /* le grand panneau derrière la voie */
   { const g = A.prendre('e_pub', 350, 280, (x) => { x.scale(.7, .7); const w = 500, H = 400; P.rect(x, '#f2ddA0'.toLowerCase(), -2, -2, w + 4, H + 4); K.peinture(x, 0, 0, w, H, '#f2dda0', al, { angle: .2 }); P.rect(x, '#c0342a', 0, 0, w, 108); K.lettres(x, 'GRUAU', w / 2, 56, 76, '#fff4d0', {}); P.ell(x, '#3c5c9c', w * .34, 270, 108, 40); P.poly(x, '#3c5c9c', [[w * .34 - 108, 268], [w * .34 + 108, 268], [w * .34 + 70, 330], [w * .34 - 70, 330]]); P.ell(x, '#f8ecc8', w * .34, 266, 94, 30); for (let i = 0; i < 40; i++) P.ell(x, '#d8b468', w * .34 + (al() - .5) * 150, 262 + (al() - .5) * 34, 9, 5, al() * 3); P.trait(x, '#c8ccd4', 18, [[w * .42, 260], [w * .62, 150]]); P.ell(x, '#c8ccd4', w * .4, 262, 30, 18, -.5); K.lettres(x, "L'AVOINE", w * .76, 180, 40, '#2c3c6c', { max: w * .4 }); K.lettres(x, 'QUI VOUS', w * .76, 240, 34, '#2c3c6c', { max: w * .4 }); K.lettres(x, 'VEUT DU', w * .76, 292, 34, '#2c3c6c', { max: w * .4 }); K.lettres(x, 'BIEN', w * .76, 354, 52, '#c0342a', { max: w * .4 }); x.strokeStyle = '#2c3c6c'; x.lineWidth = 9; x.strokeRect(5, 5, w - 10, H - 10); });
-    for (const x of [-41.5, -34.5]) barre([x, 0, -36.8], [x, 3, -36.8], .5, '#6c4830'); panneau(g, -38, 2.4, -36.5, 10, 8, '#e8d8b0'); }
+    for (const x of [-41.5, -34.5]) barre([x, 0, -36.8], [x, 3, -36.8], .5, '#6c4830'); panneau(g, -38, 2.4, -36.5, 10, 8, '#e8d8b0', 0, E); }
   /* réverbères */
   const lampes = [[-45.3, -4.6], [-36, 12.8], [-17.6, -4.6], [-.5, 12.6], [27.2, -4.8], [36, 12.8], [-10, 23 - .9], [51.5, -5]];
   for (const [x, z] of lampes) { B.tour(x, 0, z, [[.55, 0], [.4, .6], [.18, .9], [.13, 6.4]], 7, C.blanc, '#263c40'); barre([x - .7, 6, z], [x + .7, 6, z], .14, '#263c40'); B.tour(x, 7.45, z, [[.75, 0], [.2, .55], [0, .8]], 6, C.blanc, '#263c40'); E.tour(x, 6.4, z, [[.3, 0], [.55, 1.05]], 6, C.blanc, '#ffe4a0');
@@ -66,7 +69,7 @@ function* faire(opt) {
 
   /* arbres d'éponge, haies, bancs, linge : les recoins */
   const arbre = (x, z, h, c) => { barre([x, 0, z], [x + al() * .3 - .15, h * .5, z], h * .09, '#6c4430'); c = c || ['#4c7c3c', '#6c8c34', '#8c8c2c', '#c87c2c', '#3c6c44'][al() * 5 | 0]; for (let i = 0; i < (bas ? 7 : 12); i++) { const a = i * 2.4, r = Math.sqrt(i / 12) * h * .3; S.boule(x + Math.cos(a) * r, h * (.52 + .36 * (1 - i / 14)) + (al() - .5) * h * .1, z + Math.sin(a) * r, h * (.12 + al() * .06), ton(c, al() * .3 - .12)); } for (let i = 0; i < (bas ? 30 : 44); i++) { const a = al() * 7, e = Math.acos(al() * 1.6 - .6), r = h * (.33 + al() * .06), X = x + Math.sin(e) * Math.cos(a) * r, Y = h * .72 + Math.cos(e) * r * .8, Z = z + Math.sin(e) * Math.sin(a) * r, d = h * (.035 + al() * .03), u = [C.blanc.u0 + .002, C.blanc.v0 + .002], co = ton(c, al() * .7 - .25); B.tri([[X - d, Y, Z + d], [X + d, Y, Z + d], [X, Y + d * 1.3, Z - d * .4]], [u, u, u], co); B.tri([[X + d, Y - d * .5, Z], [X - d * .3, Y + d, Z + d], [X - d, Y - d * .4, Z - d]], [u, u, u], co); }  S.pieds.push([x - .6, x + .6, z - .6, z + .6]); };
-  for (const [x, z, h] of [[-58.6, -30, 4], [27, -20, 8], [26.6, -25, 7], [-4.9, -35.8, 3.5], [58.3, -11, 6], [58, 16, 5], [-58, 18, 5.5], [-58.5, 36, 4.5], [-32, 36, 4], [-40.5, 36, 0], [-17, 19, 0], [56.5, -35.8, 4], [20, -36, 3.5], [2, -36.2, 4], [-14, -36, 3.5], [34, -36, 4], [44, -36.2, 3.2], [-55.5, -15.3, 0], [-33, -12, 0], [26.3, 0, 5], [26.3, 9, 4.5], [0.3, -12.5, 0]]) if (h && z > -40) arbre(x, z, h);
+  for (const [x, z, h] of [[-58.6, -30, 4], [27.6, -20, 5.5], [27.4, -25, 5], [-4.9, -35.8, 3.5], [58.3, -11, 6], [58, 16, 5], [-58, 18, 5.5], [-58.5, 36, 4.5], [-32, 36, 4], [-40.5, 36, 0], [-17, 19, 0], [56.5, -35.8, 4], [20, -36, 3.5], [2, -36.2, 4], [-14, -36, 3.5], [34, -36, 4], [44, -36.2, 3.2], [-55.5, -15.3, 0], [-33, -12, 0], [26.3, 0, 5], [26.3, 9, 4.5], [0.3, -12.5, 0]]) if (h && z > -40) arbre(x, z, h);
   for (const [x, z, l] of [[-13.5, -5, 6], [-13.5, 13, 6], [-53, 36.3, 8], [6, 36.3, 10], [45, 36.3, 8], [-13, 36.3, 6]]) if (l) for (let i = 0; i < l; i++) { const X = x - l / 2 + i + .5, u = [C.blanc.u0 + .002, C.blanc.v0 + .002]; S.boule(X, .45, z, .5 + al() * .15, ton('#3c6430', al() * .2 - .1)); for (let k = 0; k < 22; k++) { const a = al() * 7, r = .35 + al() * .4, px = X + Math.cos(a) * r, py = .3 + al() * .9, pz = z + Math.sin(a) * r * .8, d = .16 + al() * .14; B.tri([[px - d, py, pz + d], [px + d, py, pz + d * .6], [px, py + d * 1.4, pz - d]], [u, u, u], ton(['#5c8c38', '#48742c', '#7c9c40'][k % 3], al() * .3 - .1)); } }
   for (const [x, z] of [[4, 11.5], [22, -3], [-52, 20.6]]) { boite(x, .9, z, 3.6, .25, 1.1, '#3c6c5c', C.bois); boite(x, 1.5, z - .6, 3.6, .9, .2, '#3c6c5c', C.bois); for (const s of [-1.6, 1.6]) boite(x + s, 0, z, .25, .9, 1, '#2c2c34'); }
   /* boîte aux lettres, charrette de fleurs, colonne d'affiches, fanions de la première */
@@ -91,6 +94,11 @@ function* faire(opt) {
   B.tour(56, -16, 48, [[2.6, 0], [3, 7], [2.6, 7], [2.4, 1]], 12, C.blanc, '#e8e0d0'); disque_(B, 56, -10, 48, 2.7, '#4c2c1c'); B.tour(12, -16, 50, [[7, 0], [7, 1.6], [0, 1.7]], 20, C.blanc, '#8c909c'); for (let i = 0; i < 5; i++) disque_(B, 12 + Math.cos(i * 1.256) * 4, -14.2, 50 + Math.sin(i * 1.256) * 4, 1.6, '#24202a'); barre([17, -14.6, 50], [30, -15.6, 53], 1, '#3c2c28');
   /* les murs de l'atelier, loin dans l'ombre : briques, étagères, pots, une verrière bleue */
   for (const [x, z, ry] of [[-150, 0, PI / 2], [150, 0, -PI / 2], [0, -110, 0]]) { B.pousser(x, -16, z, ry); B.quad([-190, 0, 0], [190, 0, 0], [190, 110, 0], [-190, 110, 0], C.brique, '#3c2c38'); for (const y of [20, 38]) { boite(0, y, 2, 180, 1.4, 4, '#5c4030', C.bois); for (let u = -80; u < 82; u += 9 + al() * 9) boite(u, y + 1.4, 2, 3 + al() * 5, 3 + al() * 7, 3, ['#6c4c5c', '#4c5c6c', '#7c6448', '#5c6450'][al() * 4 | 0]); } for (const u of [-55, 55]) { E.pousser(x, -16, z, ry); E.quad([u - 16, 52, .4], [u + 16, 52, .4], [u + 16, 82, .4], [u - 16, 82, .4], C.fenN, '#8090c8'); E.tirer(); } B.tirer(); }
+  /* derrière le bout de la voie : étagères garnies, pots, échelle, lampe d'accessoiriste */
+  { B.pousser(-92, -16, -30, PI / 2); for (const s of [-19, 0, 19]) boite(s, 0, 0, 1.2, 44, 4, '#7c5034', C.bois); for (const y of [11, 21, 31, 41]) { boite(0, y, 0, 40, .9, 5, '#a87448', C.bois); if (y < 40) for (let u = -17; u < 17; u += 3.4 + al() * 2) { const h = 2 + al() * 4.5, c = ['#c8483c', '#3c74a8', '#e0b044', '#5c9464', '#d8d0c0', '#8c5c9c'][al() * 6 | 0]; if (Math.abs(u) > 1.5) { B.cyl(u, y + .9, al() - .5, 1 + al() * .7, h, C.blanc, c, 9); B.cyl(u, y + .9 + h * .25, al() - .5, 1.1, h * .35, C.blanc, '#f0e4c8', 9); } } } B.tirer();
+    for (const z of [-41, -37]) barre([-72, -16, z - 2], [-84, 30, z], .9, '#c89058'); for (let i = 1; i < 11; i++) { const k = i / 11.5; barre([-72 - 12 * k, -16 + 46 * k, -43 + 2 * k], [-72 - 12 * k, -16 + 46 * k, -39 + 2 * k], .6, '#c89058'); }
+    barre([-74, -16, -25], [-74, 9, -25], .7, '#2c2830'); B.tour(-74, 8, -25, [[3.4, 0], [1.2, 3], [0, 3.2]], 12, C.blanc, '#3c6c5c'); S.boule(-74, 8.2, -25, 1.1, '#fff4c0'); E.tour(-74, 7.2, -25, [[0, 0], [1.3, .8], [0, 1.6]], 8, C.blanc, '#fff4c0'); D.pousser(-72, 7.5, -25, PI / 2); D.quad([-11, -11, 0], [11, -11, 0], [11, 11, 0], [-11, 11, 0], C.halo, '#8c5c24'); D.tirer();
+    for (const [x, z, c] of [[-70, -30, '#c8342c'], [-72, -44, '#3c6cb0']]) { B.tour(x, -16, z, [[2.6, 0], [2.6, 6]], 12, C.blanc, '#b8bcc4'); disque_(B, x, -10.2, z, 2.6, c); boite(x, -16, z, 6, .2, 6, '#5c3828', C.bois); } }
   /* la tringle du nuage, sur son pied */
   barre([-64, -16, -40], [-64, 44, -40], 1.2, '#4c3424'); barre([-64, 43.5, -40], [-24, 43.5, -20], .8, '#6c4830');
 
@@ -121,6 +129,7 @@ function* faire(opt) {
   const appoint = new T.DirectionalLight(0x6a80e8, .7); appoint.position.set(60, 30, 50); groupe.add(appoint);
 
   /* ═══ ce qui bouge ═══ */
+  const couvercle = new T.Group(); couvercle.position.set(13, 17, -16); groupe.add(couvercle);
   const anim = [];
   const inst = (geo, mat, n, ombre) => { const o = new T.InstancedMesh(geo, mat, n); o.castShadow = !!ombre; o.receiveShadow = true; o.frustumCulled = false; groupe.add(o); return o; };
   const m4 = new T.Matrix4(), q = new T.Quaternion(), v1 = new T.Vector3(), v2 = new T.Vector3(), coul = new T.Color();
@@ -131,8 +140,8 @@ function* faire(opt) {
   /* fumées en coton */
   { const n = S.fumees.length * 5, mc = new T.MeshLambertMaterial({ map: tex, vertexColors: true, transparent: true, opacity: .72, depthWrite: false, emissive: 0x2c2030 }), g0 = boulette('#efe4e6'); { const p = g0.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .35 * Math.sin(x * 7 + y * 5) * Math.sin(z * 6 - y * 4); p.setXYZ(i, x * k, y * k, z * k); } } const o = inst(g0, mc, n); anim.push((t) => { S.fumees.forEach(([x, y, z], k) => { for (let j = 0; j < 5; j++) { const u = (t * .09 + j / 5 + k * .37) % 1, s = (.35 + u * .95) * Math.min(1, u * 6) * Math.min(1, (1 - u) * 4); poser(o, k * 5 + j, x + u * 4.5 + Math.sin(u * 7 + k) * .5, y + u * 7, z - u * 1.2, s, s * .85, s); } }); o.instanceMatrix.needsUpdate = true; }); }
   /* ampoules du Palace */
-  { const o = inst(boulette('#ffffff'), new T.MeshBasicMaterial({ vertexColors: true }), S.ampoules.length); S.ampoules.forEach(([x, y, z], i) => { poser(o, i, x, y, z, .23); o.setColorAt(i, coul.set('#fff0b0')); }); let dernier = -1; anim.push((t) => { const k = Math.floor(t * 4); if (k === dernier) return; dernier = k; for (let i = 0; i < S.ampoules.length; i++) o.setColorAt(i, coul.set((i + k) % 3 ? '#fff4c0' : '#c87830')); o.instanceColor.needsUpdate = true; });
-    const h = K.batisseur(); for (const [x, y, z] of S.ampoules) { h.pousser(x, y, z + .15, 0, -1.012); h.quad([-.85, -.85, 0], [.85, -.85, 0], [.85, .85, 0], [-.85, .85, 0], C.halo, '#2a1a06'); h.tirer(); } mesh(h.geo(), mFeu, false, false); }
+  { const o = inst(boulette('#ffffff'), new T.MeshBasicMaterial({ vertexColors: true }), S.ampoules.length); couvercle.add(o); o.position.set(-13, -17, 16); S.ampoules.forEach(([x, y, z], i) => { poser(o, i, x, y, z, .23); o.setColorAt(i, coul.set('#fff0b0')); }); let dernier = -1; anim.push((t) => { const k = Math.floor(t * 4); if (k === dernier) return; dernier = k; for (let i = 0; i < S.ampoules.length; i++) o.setColorAt(i, coul.set((i + k) % 3 ? '#fff4c0' : '#c87830')); o.instanceColor.needsUpdate = true; });
+    const h = K.batisseur(); for (const [x, y, z] of S.ampoules) { h.pousser(x, y, z + .15, 0, -1.012); h.quad([-.85, -.85, 0], [.85, -.85, 0], [.85, .85, 0], [-.85, .85, 0], C.halo, '#2a1a06'); h.tirer(); } const hg = h.geo(); hg.translate(-13, -17, 16); couvercle.add(new T.Mesh(hg, mFeu)); }
   /* croix de pharmacie */
   { const o = piece((b) => { b.boite(0, -1.3, 0, .95, 2.6, .5, C.blanc, '#40f088', { entier: true }); b.boite(0, -.48, 0, 2.6, .95, .48, C.blanc, '#40f088', { entier: true }); }, mLum.clone()); ajoure(o.material); o.position.set(...S.croix); groupe.add(o); anim.push((t) => o.material.color.setScalar((t % 1.6) < 1.1 ? 1 : .35)); }
   /* roue du garage et girouette */
@@ -160,13 +169,27 @@ function* faire(opt) {
   anim.push((t) => { const x = -24 + Math.sin(t * .23) * 1.6, y = 25 + Math.sin(t * .61) * .5, z = -20; nuage.position.set(x, y, z); nuage.rotation.z = Math.sin(t * .37) * .04; fil.position.set(x, y + 2, z); fil.scale.y = 43.5 - y - 2; });
 
   yield 8;
+  /* ═══ le Palace : sa façade est un couvercle ; derrière, la salle ═══ */
+  S.couvercle(true); for (const [bt, m, o] of [[B, mMur, true], [E, mLum, false], [E2, mLum2, false]]) { const g = bt.geo(); g.translate(-13, -17, 16); const x = new T.Mesh(g, m); x.castShadow = o; x.receiveShadow = m === mMur; couvercle.add(x); } S.couvercle(false);
+  const salle = new T.Group(); salle.visible = false; groupe.add(salle);
+  const ecran = (() => { const [c, x] = K.toile(640, 400); const g = x.createRadialGradient(320, 200, 20, 320, 200, 380); g.addColorStop(0, '#f8f4e0'); g.addColorStop(1, '#8c8ca8'); x.fillStyle = g; x.fillRect(0, 0, 640, 400); K.lettres(x, 'FIN ?', 320, 200, 90, '#2c2430', { ombre: null, reflet: null }); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const o = new T.Mesh(new T.PlaneGeometry(15, 9.4), new T.MeshBasicMaterial({ map: t })); o.position.set(13, 8.4, -27.4); salle.add(o); return o; })();
+  { const s = K.batisseur(), l = K.batisseur(), W_ = C.blanc, bo = (b, x, y, z, lx, h, p, c, r) => b.boite(x, y, z, lx, h, p, r || W_, c, { entier: true });
+    s.quad([1.4, .12, -16.2], [24.6, .12, -16.2], [24.6, .12, -27.8], [1.4, .12, -27.8], W_, '#5c1c2c');
+    s.quad([1.4, 0, -27.8], [24.6, 0, -27.8], [24.6, 16.8, -27.8], [1.4, 16.8, -27.8], W_, '#2c1024'); s.quad([1.4, 0, -16.2], [1.4, 0, -27.8], [1.4, 16.8, -27.8], [1.4, 16.8, -16.2], W_, '#7c2434'); s.quad([24.6, 0, -27.8], [24.6, 0, -16.2], [24.6, 16.8, -16.2], [24.6, 16.8, -27.8], W_, '#7c2434');
+    bo(l, 13, 3.3, -27.65, 16, .4, .2, '#f0c860'); bo(l, 13, 13.1, -27.65, 16, .4, .2, '#f0c860'); for (const x of [5.2, 20.8]) bo(l, x, 3.3, -27.65, .4, 10.2, .2, '#f0c860'); bo(s, 13, .1, -26.8, 19, 1.6, 2, '#6c3c24', C.bois);
+    for (const [x0, sg] of [[1.6, 1], [24.4, -1]]) for (let i = 0; i < 7; i++) { const x = x0 + sg * i * .5, z = -26.9 + (i % 2) * .7, x2 = x + sg * .5, z2 = -26.9 + ((i + 1) % 2) * .7, q = sg > 0 ? [[x, z], [x2, z2]] : [[x2, z2], [x, z]]; s.quad([q[0][0], .2, q[0][1]], [q[1][0], .2, q[1][1]], [q[1][0], 15, q[1][1]], [q[0][0], 15, q[0][1]], W_, i % 2 ? '#c81c30' : '#8c1020'); }
+    for (let i = 0; i < 23; i++) { const x = 1.6 + i * 1.0, u = [W_.u0 + .002, W_.v0 + .002]; s.tri([[x, 15, -26.2], [x + .5, 13.6, -26.1], [x + 1, 15, -26.2]], [u, u, u], '#d82c3c'); } bo(s, 13, 14.9, -26.4, 23.2, 1.7, .6, '#a81428'); bo(l, 13, 14.9, -26.05, 23.2, .25, .1, '#f0c860');
+    for (const z of [-19, -23]) for (const [x, sg] of [[1.6, 1], [24.4, -1]]) { bo(s, x, 0, z - 1.6, .6, 16.8, .7, '#c89848'); bo(l, x + sg * .2, 7.4, z, .3, 1.1, .7, '#ffe0a0'); l.pousser(x + sg * .5, 8, z, sg * PI / 2); l.quad([-2.4, -2.4, 0], [2.4, -2.4, 0], [2.4, 2.4, 0], [-2.4, 2.4, 0], C.halo, '#6c4420'); l.tirer(); }
+    for (let r = 0; r < 6; r++) { const z = -24.2 + r * 1.42, y = r * .28; bo(s, 13, 0, z + .2, 22.8, y + .12, 1.42, '#4c1824'); for (let k = 0; k < 14; k++) { if (k === 7) continue; const x = 2.9 + k * 1.55 + (k > 7 ? .1 : 0); bo(s, x, y + .6, z, 1.2, .35, .9, '#a8202c'); bo(s, x, y + .7, z + .5, 1.2, 1.35, .3, k % 3 ? '#c82434' : '#b81e30'); bo(s, x, y + 2.05, z + .5, .9, .2, .32, '#e04450'); bo(s, x - .72, y + .1, z + .2, .14, 1.05, .9, '#8c5c30'); } }
+    const sm = new T.Mesh(s.geo(), new T.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x200810 })); salle.add(sm, new T.Mesh(l.geo(), mFeu)); }
+
   /* ═══ objets et habitants ═══ */
-  const O_ = BL.bourgObjets({ A, C, al, K, T, groupe, inst, piece, mMur, mLum, mUni, mOmbre, mesh, cad, disque, aiguille, S, pont });
+  const O_ = BL.bourgObjets({ A, A2, mLum2, mUni2, mFeu, C, al, K, T, groupe, inst, piece, mMur, mLum, mUni, mOmbre, mesh, cad, disque, aiguille, S, pont });
   anim.push(O_.pas);
   groupe.add(O_.ombres);
 
   /* les grandes pièces fixes */
-  mesh(B.geo(), mMur, true); mesh(E.geo(), mLum, false, false); mesh(D.geo(), mFeu, false, false).renderOrder = 2;
+  mesh(B.geo(), mMur, true); mesh(E.geo(), mLum, false, false); mesh(E2.geo(), mLum2, false, false); mesh(D.geo(), mFeu, false, false).renderOrder = 2;
 
   let temps = 0;
   const b = { groupe, solides: S.solides, objets: O_.objets, habitants: O_.habitants, vitrines: S.vitrines, lampes: lampes.map(([x, z]) => ({ x, y: 7, z })), train: O_.train,
@@ -184,7 +207,12 @@ function* faire(opt) {
       if ('pont' in o) { etat.pont = Math.max(0, Math.min(1, +o.pont)); pont.position.y = etat.pont * 9; for (const c of cables) { c.position.y = pont.position.y; c.scale.y = 11.2 - pont.position.y; } solidePont.y = -.3 + pont.position.y; this._ombre = true; this.version++; }
       if ('projecteur' in o) { etat.proj = o.projecteur ? { x: o.projecteur.x, z: o.projecteur.z } : null; faisceau.visible = tache.visible = !!etat.proj; if (etat.proj) tache.position.set(etat.proj.x, .12, etat.proj.z); else tete.rotation.set(.55, 0, .5); }
       if ('heure' in o) etat.heure = o.heure;
+      if ('facade' in o) { const k = Math.max(0, Math.min(1, +o.facade)); couvercle.rotation.x = -1.8 * k; salle.visible = k > .001; this._ombre = true; }
     },
+    /* l'écran du Palace : la texture de la bande-annonce (16:10) */
+    ecran(texture) { ecran.material.map = texture; ecran.material.needsUpdate = true; },
+    /* plans nommés de la bande-annonce : { position, visee, champ } ; cible {x,y,z} remplace la visée et emporte la caméra avec elle */
+    plan(nom, cible) { const V = { rails: [[-32, 3.6, -32.7], [-52, 3.2, -34], 36], palace: [[13, 40, 30], [13, 10, -18], 32], 'place-dessus': [[13, 74, 16], [13, 0, 4], 30], gare: [[-38, 30, 14], [-49, 6, -22], 30], biscuiterie: [[34, 36, 20], [46, 7, -20], 30], riviere: [[-24, 7, 34], [-24, 3, -10], 36], facade: [[13, 6, 22], [13, 10, -16], 38], salle: [[13, 14, 1], [13, 5.6, -27], 32] }[nom]; if (!V) return null; const v = new T.Vector3(...V[1]), p = new T.Vector3(...V[0]); if (cible) { const d = new T.Vector3(cible.x, cible.y, cible.z).sub(v); v.add(d); p.add(d); } return { position: p, visee: v, champ: V[2] }; },
     ajourer(points) { const u = trous.value; for (let i = 0; i < 8; i++) { const p = points && points[i]; if (p) u[i].set(p.x, p.y, p.z, p.r || 3); else u[i].w = 0; } },
     camera(l, h, cible, zoom) { const c = new T.PerspectiveCamera(30, l / h, 20, 600), d = (l / h > 1.9 ? 160 : 178) / (zoom || 1), a = 58 * PI / 180, v = cible || { x: 0, y: 3, z: 1.5 }; c.position.set(v.x, v.y + Math.sin(a) * d, v.z + Math.cos(a) * d); c.lookAt(v.x, v.y, v.z); c.updateMatrixWorld(); return c; },
     preparer(renderer) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; soleil.shadow.needsUpdate = true; },
@@ -192,7 +220,7 @@ function* faire(opt) {
   };
   const etat = { pont: 0, proj: null, heure: .787 };
   b.regler({ pont: 0, projecteur: null, volets: false }); b.version = 0; b.pas(0);
-  b.construction = Math.round(performance.now() - t0); b.atlasLibre = A.reste();
+  b.construction = Math.round(performance.now() - t0); b.atlasLibre = A.reste(); b.atlasLibre2 = A2.reste();
   return b;
 }
 /* d'un seul coup (bancs), ou par tranches sans figer l'image : BL.bourgParTranches(opt) → Promise<b> */

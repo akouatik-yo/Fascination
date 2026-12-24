@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banc · le bourg</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#140f1c}canvas{display:block}</style><body>
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="bl-bourg-outils.js"></script><script src="bl-bourg-peint.js"></script><script src="bl-bourg-bati.js"></script><script src="bl-bourg-plan.js"></script><script src="bl-bourg-objets.js"></script><script src="bl-bourg.js"></script>
+<script>
+const P = new URLSearchParams(location.search);
+window.VOYAGES_PREPARE = { scene: 'bourg', fait: 0, total: 1 };
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const b = BL.bourg({ qualite: P.get('q') || 'haute' }); b.preparer(r);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#171022'); sc.add(b.groupe);
+let cam;
+/* vues de contrôle : ?vue=place|palace|biscuiterie|gare|rails */
+const VUES = { general: null, place: [13, 3, 6, 3], palace: [13, 9, -17, 3], biscuiterie: [45, 6, -17, 3.2], gare: [-44, 5, -22, 3], devant: [-4, 4, 27, 2.6], est: [46, 4, 6, 2.6], ouest: [-40, 4, 8, 2.6] };
+function viser(v) { if (v === 'rails') { cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 1, 600); cam.position.set(-12, 5.5, -33); cam.lookAt(-50, 5, -31); return; } const q = VUES[v]; cam = b.camera(innerWidth, innerHeight, q && { x: q[0], y: q[1], z: q[2] }, q && q[3]); }
+viser(P.get('vue') || 'general');
+let avant = performance.now();
+function image(t) { const dt = Math.min(.05, (t - avant) / 1000); avant = t; if (dt > 0) b.pas(dt); r.render(sc, cam); window.VOYAGES_PREPARE = null; requestAnimationFrame(image); }
+requestAnimationFrame(image);
+addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); viser(P.get('vue') || 'general'); });
+window.BANC = { b, r, sc, viser, mesures() { b.lumieres.soleil.shadow.needsUpdate = true; r.render(sc, cam); const a = { appels: r.info.render.calls, triangles: r.info.render.triangles }; r.render(sc, cam); return { avecOmbres: a, repos: { appels: r.info.render.calls, triangles: r.info.render.triangles }, construction_ms: b.construction, atlasLibre: b.atlasLibre, solides: b.solides.length, objets: b.objets.length, vitrines: b.vitrines.length }; } };
+</script>

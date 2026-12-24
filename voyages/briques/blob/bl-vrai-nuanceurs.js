@@ -17,7 +17,7 @@ float bl(vec2 p){ return bq(p).x; }
 
   /* Le sol : couleur + relief (mm). Repeint seulement quand la vue, les flocons ou le sel changent. */
   const SOL = COMMUN + `
-uniform sampler2D uChamp2; uniform vec4 uFl[24]; uniform vec4 uFl2[24]; uniform int uNbFl; out vec4 sortie;
+uniform sampler2D uChamp2, uPlanche, uPlancheH; uniform vec4 uPl; uniform float uPlRelief; uniform vec4 uFl[24]; uniform vec4 uFl2[24]; uniform int uNbFl; out vec4 sortie;
 // bruit dont la finesse suit le grossissement : toujours du détail à l'échelle du pixel, jamais de fourmillement
 float fin(vec2 p, float f0, vec2 et){ float s = 0.0, a = 0.5, f = f0; for(int i = 0; i < 8; i++){ float vis = 1.0 - smoothstep(0.12, 0.42, f * 8.0 * uPx * max(et.x, et.y)); if(vis <= 0.0) break; s += (bl(p * et * f + float(i) * 0.37) - 0.5) * a * vis; a *= 0.62; f *= 2.03; } return s; }
 float flocon(vec2 p, vec4 f, vec4 g, out vec2 loc, out float bord){
@@ -26,19 +26,24 @@ float flocon(vec2 p, vec4 f, vec4 g, out vec2 loc, out float bord){
   float entaille = 0.13 * exp(-pow(abs(a) * 5.0, 2.0)); bord = 0.93 + 0.42 * n + 0.1 * n2 - entaille; return length(d) - bord; }
 void main(){
   vec2 p = plateau(vec2(gl_FragCoord.x, uTaille.y - gl_FragCoord.y));
+  float h = 0.0, grain = fin(p + 3.0, 0.5, vec2(1.0)); vec3 col = vec3(0.0); float pla = 0.0, dc = 0.0; if(uPl.x > 0.5){ dc = length(p - uPl.zw) + (br(p * 0.03 + 0.4).x - 0.5) * 7.0 + (br(p * 0.15).y - 0.5) * 1.6; pla = smoothstep(-0.5, 0.5, dc - uPl.y); }
+  if(pla < 1.0){
   // bois : fibres couchées, qui ondulent autour de deux nœuds
   vec2 q = p; q.y += 0.9 * (br(p * 0.011 + 0.3).x - 0.5) * 4.0 + 0.35 * (br(p * vec2(0.03, 0.05)).y - 0.5) * 2.0;
   vec2 nd = p - vec2(-9.6, 5.2); float no = exp(-dot(nd, nd) * 0.16); q.y += no * 2.1 * nd.y / (abs(nd.y) + 0.8) * exp(-abs(nd.y) * 0.4);
-  float fibre = fin(q, 0.09, vec2(0.13, 1.6)), fin2 = fin(q + 7.0, 0.35, vec2(0.1, 1.0)), grain = fin(p + 3.0, 0.5, vec2(1.0));
+  float fibre = fin(q, 0.09, vec2(0.13, 1.6)), fin2 = fin(q + 7.0, 0.35, vec2(0.1, 1.0));
   float cerne = br(vec2(q.x * 0.006, q.y * 0.055)).z;
   float fente = br(vec2(q.x * 0.021 + 0.5, q.y * 0.30)).w; fente = smoothstep(0.70, 0.86, fente + fibre * 0.22);
-  float h = fibre * 0.95 + fin2 * 0.4 + grain * 0.28 - fente * 0.75;
-  vec3 col = mix(vec3(0.026, 0.015, 0.010), vec3(0.135, 0.075, 0.040), clamp(0.42 + fibre * 1.6 + (cerne - 0.5) * 1.3 + fin2 * 0.7, 0.0, 1.0));
+  h = fibre * 0.95 + fin2 * 0.4 + grain * 0.28 - fente * 0.75;
+  col = mix(vec3(0.026, 0.015, 0.010), vec3(0.135, 0.075, 0.040), clamp(0.42 + fibre * 1.6 + (cerne - 0.5) * 1.3 + fin2 * 0.7, 0.0, 1.0));
   col = mix(col, vec3(0.070, 0.050, 0.036), clamp((br(p * 0.017 + 0.11).y - 0.45) * 1.6, 0.0, 0.55)); col *= 1.0 - 0.80 * fente; col *= 0.86 + grain * 0.95;
   float lich = smoothstep(0.60, 0.74, br(p * 0.031 + 0.63).z + grain * 0.35) * smoothstep(0.45, 0.62, br(p * 0.009 + 0.2).w);
   col = mix(col, vec3(0.040, 0.047, 0.018) * (0.7 + 1.6 * grain + 0.6), lich * 0.75); h += lich * (0.18 + grain * 0.8);
+  }
+  // une autre planche (émail, carte…) à la place du bois ; le front du vrai part de la bête et la gagne : uPl = (présente, rayon du front, centre)
+  if(pla > 0.0){ vec2 up = p / uMonde + 0.5; vec3 cp = textureLod(uPlanche, up, max(0.0, log2(uPx / uMonde.x * float(textureSize(uPlanche, 0).x)) - 0.3)).rgb; float lis = 1.0 - smoothstep(0.0, 1.0, abs(dc - uPl.y) * 0.9); cp *= 1.0 - 0.75 * lis * step(0.01, uPl.y); col = mix(col, cp, pla); h = mix(h, uPlRelief > 0.0 ? textureLod(uPlancheH, up, 0.0).r * uPlRelief + grain * 0.1 : grain * 0.02, pla); }
   // petits minéraux
-  vec2 cg = floor(p * 2.6), fg = fract(p * 2.6) - 0.5; vec4 hz = br((cg + 0.5) / 256.0 * 7.31); if(hz.x > 0.755){ float rr = 0.05 + 0.16 * fract(hz.y * 17.0); vec2 dd = fg - (hz.zw - 0.5) * 1.2; float a = atan(dd.y, dd.x), dm = length(dd) - rr * (0.86 + 0.5 * (br(vec2(cos(a), sin(a)) * 0.04 + hz.x).y - 0.5)); float k = smoothstep(uPx * 3.0, -uPx * 3.0, dm); h = mix(h, 0.5 + sqrt(max(0.0, -dm)) * 1.7, k); col = mix(col, mix(vec3(0.10, 0.075, 0.05), vec3(0.21, 0.18, 0.14), fract(hz.z * 9.0)) * (0.75 + grain * 1.1), k); }
+  vec2 cg = floor(p * 2.6), fg = fract(p * 2.6) - 0.5; vec4 hz = br((cg + 0.5) / 256.0 * 7.31); if(hz.x > 0.755 && pla < 0.5){ float rr = 0.05 + 0.16 * fract(hz.y * 17.0); vec2 dd = fg - (hz.zw - 0.5) * 1.2; float a = atan(dd.y, dd.x), dm = length(dd) - rr * (0.86 + 0.5 * (br(vec2(cos(a), sin(a)) * 0.04 + hz.x).y - 0.5)); float k = smoothstep(uPx * 3.0, -uPx * 3.0, dm); h = mix(h, 0.5 + sqrt(max(0.0, -dm)) * 1.7, k); col = mix(col, mix(vec3(0.10, 0.075, 0.05), vec3(0.21, 0.18, 0.14), fract(hz.z * 9.0)) * (0.75 + grain * 1.1), k); }
   vec4 c2 = texture(uChamp2, p / uMonde + 0.5);
   // murs du labyrinthe : lames d'ardoise posées à plat
   float mu = smoothstep(0.36, 0.62, c2.x + grain * 0.12); if(mu > 0.0){ float t = clamp((c2.x - 0.4) * 2.6, 0.0, 1.0); h = mix(h, 1.3 * sqrt(t) + grain * 0.35, mu); col = mix(col, vec3(0.050, 0.050, 0.052) * (0.8 + grain * 1.5 + fin(p, 0.2, vec2(0.4, 1.0)) * 0.9), mu); }
@@ -109,7 +114,7 @@ void main(){ ivec2 s = textureSize(uT, 0); vec2 uv = gl_FragCoord.xy * uPas.xy;
 
   /* L'image : bois mouillé vu au travers d'une matière jaune qui diffuse, reflets étroits, ombre de contact. */
   const IMAGE = COMMUN + `
-uniform sampler2D uSol, uMat, uDoux, uDoux2, uChamp, uChamp2; uniform float uTemps, uEch, uOpacite, uDeDessous, uMucus; out vec4 sortie;
+uniform sampler2D uSol, uMat, uDoux, uDoux2, uChamp, uChamp2; uniform float uTemps, uEch, uOpacite, uDeDessous, uMucus, uLin; out vec4 sortie;
 const vec3 LUM = vec3(-0.62, -0.46, 0.60);
 
 float conge;   // les creux des carrefours se comblent, seulement de près
@@ -135,7 +140,7 @@ void main(){
   vec3 sol = S.rgb * (Lum * max(0.0, dot(ns, Ls)) * (1.0 - ombre) + amb * (1.0 - 0.5 * ombre)); sol *= 1.0 - 0.20 * mu; sol += mu * vec3(0.030, 0.029, 0.018) * (0.4 + moire);
   vec3 vue = vec3(0.0, 0.0, 1.0), rs = reflect(-vue, ns); float mouille = 0.35 + 0.65 * smoothstep(0.45, 0.62, br(p * 0.05 + 0.7).y); vec3 hv = normalize(Ls + vue);
   sol += Lum * (1.0 - ombre) * (pow(max(0.0, dot(ns, hv)), 90.0) * 0.20 * mouille / (1.0 + dot(gs, gs) * 1.2) * (1.0 - 0.75 * smoothstep(90.0, 500.0, uEch)) + mu * pow(max(0.0, dot(normalize(ns + vec3(0.0, 0.0, 1.5)), hv)), 60.0) * 0.05);
-  if(H < 0.002){ sol += vec3(0.10, 0.066, 0.010) * D1.x * 0.30; float vg = 1.0 - 0.34 * dot(uv - 0.5, uv - 0.5) * 2.0; vec3 o = sol * vg; o = o * (2.51 * o + 0.03) / (o * (2.43 * o + 0.59) + 0.14); sortie = vec4(pow(o, vec3(0.4545)), 1.0) ; return; }
+  if(H < 0.002){ sol += vec3(0.10, 0.066, 0.010) * D1.x * 0.30; float vg = 1.0 - 0.34 * dot(uv - 0.5, uv - 0.5) * 2.0; vec3 o = sol * vg; if(uLin > 0.5){ sortie = vec4(sol, 1.0); return; } o = o * (2.51 * o + 0.03) / (o * (2.43 * o + 0.59) + 0.14); sortie = vec4(pow(o, vec3(0.4545)), 1.0) ; return; }
   // --- la matière : relief fin (granulation et plis, à l'échelle du grossissement)
   float zoom = clamp(log2(uEch / 40.0) / 4.0, 0.0, 1.0); vec2 pf = p; float voile = smoothstep(0.0, 0.05, M.x);
   float g1 = br(pf * 0.42).y, g2 = bq(pf * 1.3 + 0.2).z, g3 = br(pf * 4.1 + 0.6).x, res = 1.0 - abs(br(pf * 0.24 + 0.05).w * 2.0 - 1.0); res = pow(clamp(res, 0.0, 1.0), 5.0);
@@ -164,7 +169,7 @@ void main(){
   float spec = pow(max(0.0, dot(N, hv)), 260.0) * 1.1 + pow(max(0.0, dot(N, hv)), 38.0) * 0.045; float net = smoothstep(0.004, 0.06, H);
   float veine = smoothstep(0.02, 0.35, tb); col += (rf * (fr * 5.0 + 0.10) * (0.45 + 0.55 * veine) + Lum * spec * 0.42) * net * (1.0 - 0.6 * omb2);
   col = mix(sol, col, uOpacite * smoothstep(0.0, 0.012, H));
-  float vg = 1.0 - 0.34 * dot(uv - 0.5, uv - 0.5) * 2.0; vec3 o = col * vg; o = o * (2.51 * o + 0.03) / (o * (2.43 * o + 0.59) + 0.14); sortie = vec4(pow(clamp(o, 0.0, 1.0), vec3(0.4545)), 1.0);
+  float vg = 1.0 - 0.34 * dot(uv - 0.5, uv - 0.5) * 2.0; vec3 o = col * vg; if(uLin > 0.5){ sortie = vec4(max(col, 0.0), 1.0); return; } o = o * (2.51 * o + 0.03) / (o * (2.43 * o + 0.59) + 0.14); sortie = vec4(pow(clamp(o, 0.0, 1.0), vec3(0.4545)), 1.0);
 }`;
   BL.VRAI_GLSL = { PLEIN, SOL, VOILE, RUBAN_V, RUBAN_F, GRAIN_V, GRAIN_F, FLOU, IMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

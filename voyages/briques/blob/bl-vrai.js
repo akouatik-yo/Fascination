@@ -7,15 +7,17 @@
   const borne = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* Bruit de valeur à quatre canaux, répété tous les 256 : une seule petite texture pour tout le décor. */
-  function texBruit(gl) {
-    const n = 256, d = new Float32Array(n * n * 4), h = BL.hasard(4242);
-    for (let k = 0; k < 4; k++) {
+  /* un canal à la fois : la page peut le préparer par tranches (BL.bruitVrai() rend true quand tout est là) */
+  let bruitD = null, bruitH = null, bruitK = 0; BL.bruitVrai = function () {
+    const n = 256, d = bruitD || (bruitD = new Float32Array(n * n * 4)), h = bruitH || (bruitH = BL.hasard(4242));
+    if (bruitK < 4) { const k = bruitK++;
       const s = new Float32Array(n * n); let amp = 1, tot = 0;
       for (let per = 16; per <= 128; per *= 2) { const g = new Float32Array(per * per); for (let i = 0; i < g.length; i++) g[i] = h.f(); tot += amp;
         for (let y = 0; y < n; y++) { const v = y * per / n, y0 = v | 0, fy = v - y0, wy = fy * fy * fy * (fy * (fy * 6 - 15) + 10), y1 = (y0 + 1) % per; for (let x = 0; x < n; x++) { const u = x * per / n, x0 = u | 0, fx = u - x0, wx = fx * fx * fx * (fx * (fx * 6 - 15) + 10), x1 = (x0 + 1) % per; s[y * n + x] += amp * ((g[y0 * per + x0] * (1 - wx) + g[y0 * per + x1] * wx) * (1 - wy) + (g[y1 * per + x0] * (1 - wx) + g[y1 * per + x1] * wx) * wy); } }
         amp *= 0.5; }
       let mi = 9, ma = 0; for (const v of s) { if (v < mi) mi = v; if (v > ma) ma = v; } for (let i = 0; i < s.length; i++) d[i * 4 + k] = (s[i] - mi) / (ma - mi);
-    }
+    } return bruitK > 3; };
+  function texBruit(gl) { const n = 256; while (!BL.bruitVrai()); const d = bruitD;
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, n, n, 0, gl.RGBA, gl.FLOAT, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); return t;
   }
@@ -36,10 +38,14 @@
     const bruit = texBruit(gl), vide = gl.createVertexArray();
     const tex = (filtre) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, filtre], [gl.TEXTURE_MAG_FILTER, filtre], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
     const ch1 = tex(gl.LINEAR), ch2 = tex(gl.LINEAR); let gx = 0, gz = 0, tam1, tam2;
-    let L = 0, H = 0; const cib = {};
+    let L = 0, H = 0, matVide = false; const cib = {};
     function cible(nom, w, h, filtre) { const c = cib[nom] || (cib[nom] = { t: tex(filtre), f: gl.createFramebuffer() }); c.w = w; c.h = h; gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.t, 0); }
-    function tailler(w, h) { if (w === L && h === H) return; L = w; H = h; cible('sol', w, h, gl.NEAREST); cible('mat', w, h, gl.LINEAR); const a = Math.max(1, w >> 2), b = Math.max(1, h >> 2), a2 = Math.max(1, w >> 4), b2 = Math.max(1, h >> 4); cible('d1', a, b, gl.LINEAR); cible('d2', a, b, gl.LINEAR); cible('e1', a2, b2, gl.LINEAR); cible('e2', a2, b2, gl.LINEAR); cleSol = ''; }
+    function tailler(w, h) { if (w === L && h === H) return; L = w; H = h; cible('sol', w, h, gl.NEAREST); cible('mat', w, h, gl.LINEAR); const a = Math.max(1, w >> 2), b = Math.max(1, h >> 2), a2 = Math.max(1, w >> 4), b2 = Math.max(1, h >> 4); cible('d1', a, b, gl.LINEAR); cible('d2', a, b, gl.LINEAR); cible('e1', a2, b2, gl.LINEAR); cible('e2', a2, b2, gl.LINEAR); cleSol = ''; matVide = false; }
 
+    /* une image peinte (carte, émail) couvre le bois : {image: canvas, hauteurs?: canvas (rouge), relief: mm} ; front : rayon du bois découvert autour de centre */
+    let pl = null; const uni = (px) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px)); return t; }, blanc = uni([255, 255, 255, 255]);
+    const deposer = (img, fmt) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, fmt, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+    const planche = (q) => { if (pl) { gl.deleteTexture(pl.t); if (pl.h) gl.deleteTexture(pl.h); } pl = q ? { t: deposer(q.image, gl.SRGB8_ALPHA8), h: q.hauteurs ? deposer(q.hauteurs, gl.RGBA8) : null, relief: q.hauteurs ? q.relief || 1 : 0 } : null; version++; };
     // rubans et granules
     const bufR = gl.createBuffer(), vaoR = gl.createVertexArray(); gl.bindVertexArray(vaoR); gl.bindBuffer(gl.ARRAY_BUFFER, bufR); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(i, 1); }
     const NG = o.granules || 7000, bufG = gl.createBuffer(), vaoG = gl.createVertexArray(), dG = new Float32Array(NG * 4); gl.bindVertexArray(vaoG); gl.bindBuffer(gl.ARRAY_BUFFER, bufG); gl.bufferData(gl.ARRAY_BUFFER, dG.byteLength, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
@@ -52,8 +58,8 @@
       const N = c.nx * c.nz; if (c.nx !== gx || c.nz !== gz) { gx = c.nx; gz = c.nz; tam1 = new Float32Array(N * 4); tam2 = new Uint8Array(N * 4); }
       for (let i = 0, k = 0; i < N; i++, k += 4) { tam1[k] = c.voile[i]; tam1[k + 1] = c.trace[i]; tam1[k + 3] = c.lumiere[i]; }
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D, ch1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, gx, gz, 0, gl.RGBA, gl.FLOAT, tam1);
-      let s = 0; for (let i = 0; i < N; i += 7) s += c.sel[i] * (i % 97 + 1) + c.interdit[i] * (i % 89 + 1); const cle = s.toFixed(3);
-      if (cle !== fam1) { fam1 = cle; for (let i = 0, k = 0; i < N; i++, k += 4) { tam2[k] = c.interdit[i] * 255; tam2[k + 1] = c.sel[i] * 255; } gl.bindTexture(gl.TEXTURE_2D, ch2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gx, gz, 0, gl.RGBA, gl.UNSIGNED_BYTE, tam2); version++; }
+      let s = 0; for (let i = 0; i < N; i += 7) s += c.sel[i] * (i % 97 + 1) + c.interdit[i] * (i % 89 + 1); const cle = s.toFixed(3) + (v.sansMurs ? 'n' : '');
+      if (cle !== fam1) { fam1 = cle; for (let i = 0, k = 0; i < N; i++, k += 4) { tam2[k] = v.sansMurs ? 0 : c.interdit[i] * 255; tam2[k + 1] = c.sel[i] * 255; } gl.bindTexture(gl.TEXTURE_2D, ch2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gx, gz, 0, gl.RGBA, gl.UNSIGNED_BYTE, tam2); version++; }
       flo = c.flocons.slice(0, 24).map((f) => ({ x: f.x, z: f.z, r: f.r, reste: f.reste, num: f.num || 1 }));
       const t = typeof c.tubes === 'function' ? c.tubes() : c.tubes; T = t.donnees; liens = t.liens; nbT = t.nb; const npt = c.maille ? c.maille.n : c.points, nar = c.maille ? c.maille.ne : c.aretes;
       if (!ligneDe || ligneDe.length !== nar) { ligneDe = new Int32Array(nar); debN = new Int32Array(npt + 2); voisN = new Int32Array(nar * 2); } nbPts = npt;
@@ -103,19 +109,21 @@
       const vers = (c) => { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.viewport(0, 0, c.w, c.h); };
       const plein = () => { gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); v.compte.passes++; };
       v.compte.passes = 0; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST);
-      const cle = [W, Ht, ...M.pe.map((x) => x.toFixed(4)), version, flo.map((f) => f.x.toFixed(2) + f.z.toFixed(2) + f.r + Math.round(f.reste * 24)).join()].join();
-      if (cle !== cleSol) { cleSol = cle; va('sol'); vers(cib.sol); lier(1, ch2, 'uChamp2'); const a = new Float32Array(96), b = new Float32Array(96); flo.forEach((f, i) => { a.set([f.x, f.z, f.r, 0], i * 4); b.set([f.num * 2.39, (f.num * 0.377) % 1, f.reste, 0], i * 4); }); gl.uniform4fv(P.u.uFl, a); gl.uniform4fv(P.u.uFl2, b); gl.uniform1i(P.u.uNbFl, flo.length); plein(); v.compte.sol++; }
+      const cle = [W, Ht, ...M.pe.map((x) => x.toFixed(4)), version, flo.map((f) => f.x.toFixed(2) + f.z.toFixed(2) + f.r + Math.round(f.reste * 24)).join(), pl ? (d.front || 0).toFixed(2) : ''].join(); v.change = cle !== cleSol;
+      if (cle !== cleSol) { cleSol = cle; va('sol'); vers(cib.sol); lier(1, ch2, 'uChamp2'); const a = new Float32Array(96), b = new Float32Array(96); flo.forEach((f, i) => { a.set([f.x, f.z, f.r, 0], i * 4); b.set([f.num * 2.39, (f.num * 0.377) % 1, f.reste, 0], i * 4); }); gl.uniform4fv(P.u.uFl, a); gl.uniform4fv(P.u.uFl2, b); gl.uniform1i(P.u.uNbFl, flo.length); lier(2, pl ? pl.t : blanc, 'uPlanche'); lier(3, pl && pl.h ? pl.h : blanc, 'uPlancheH'); const ct = d.centre || [0, 0]; gl.uniform4f(P.u.uPl, pl ? 1 : 0, d.front || 0, ct[0], ct[1]); gl.uniform1f(P.u.uPlRelief, pl ? pl.relief : 0); plein(); v.compte.sol++; }
+      /* rien que le sol (la gélatine est devant) : ni voile, ni veines, ni flou */
+      const rien = d.opacite === 0; if (rien) { if (!matVide) { gl.clearColor(0, 0, 0, 0); for (const k of ['mat', 'd1', 'e1']) { vers(cib[k]); gl.clear(gl.COLOR_BUFFER_BIT); } matVide = true; } } else { matVide = false;
       va('voile'); vers(cib.mat); lier(1, ch1, 'uChamp'); gl.uniform2f(P.u.uGrille, gx, gz); plein();
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquationSeparate(gl.FUNC_ADD, gl.MAX); va('ruban'); gl.bindVertexArray(vaoR); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 18, nbT);
       const c1 = v.versPlateau(d.camera, W, Ht, 0, 0), c2 = v.versPlateau(d.camera, W, Ht, W, 0), c3 = v.versPlateau(d.camera, W, Ht, W, Ht), c4 = v.versPlateau(d.camera, W, Ht, 0, Ht), vue = [Math.min(c1[0], c2[0], c3[0], c4[0]), Math.min(c1[1], c2[1], c3[1], c4[1]), Math.max(c1[0], c2[0], c3[0], c4[0]), Math.max(c1[1], c2[1], c3[1], c4[1])];
       const t0 = performance.now(), ng = granules(d.dt == null ? 1 / 60 : d.dt, vue, ech); v.compte.msGranules = performance.now() - t0; if (ng) { va('grain'); gl.bindVertexArray(vaoG); gl.drawArrays(gl.POINTS, 0, ng); } gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); v.compte.tubes = nbT; v.compte.granules = ng;
       const flou = (src, but, mode) => { va('flou'); vers(but); lier(1, src.t, 'uT'); gl.uniform2f(P.u.uPas, 1 / but.w, 1 / but.h); gl.uniform1i(P.u.uMode, mode); plein(); };
-      flou(cib.mat, cib.d1, 0); flou(cib.d1, cib.d2, 1); flou(cib.d2, cib.d1, 2); flou(cib.d1, cib.e1, 1); flou(cib.e1, cib.e2, 1); flou(cib.e2, cib.e1, 2);
+      flou(cib.mat, cib.d1, 0); flou(cib.d1, cib.d2, 1); flou(cib.d2, cib.d1, 2); flou(cib.d1, cib.e1, 1); flou(cib.e1, cib.e2, 1); flou(cib.e2, cib.e1, 2); }
       va('image'); gl.bindFramebuffer(gl.FRAMEBUFFER, d.cible || null); gl.viewport(0, 0, W, Ht); lier(1, cib.sol.t, 'uSol'); lier(2, cib.mat.t, 'uMat'); lier(3, cib.d1.t, 'uDoux'); lier(4, cib.e1.t, 'uDoux2'); lier(5, ch1, 'uChamp'); lier(6, ch2, 'uChamp2');
-      gl.uniform1f(P.u.uOpacite, d.opacite == null ? 1 : d.opacite); gl.uniform1f(P.u.uDeDessous, d.dessous || 0); gl.uniform1f(P.u.uMucus, d.mucus == null ? 1 : d.mucus); if (P.u.uTemps) gl.uniform1f(P.u.uTemps, d.temps || 0); plein(); gl.bindVertexArray(null); return true;
+      gl.uniform1f(P.u.uOpacite, d.opacite == null ? 1 : d.opacite); gl.uniform1f(P.u.uDeDessous, d.dessous || 0); gl.uniform1f(P.u.uLin, d.lineaire ? 1 : 0); gl.uniform1f(P.u.uMucus, d.mucus == null ? 1 : d.mucus); if (P.u.uTemps) gl.uniform1f(P.u.uTemps, d.temps || 0); plein(); gl.bindVertexArray(null); return true;
     };
-    v.recevoir = recevoir; v.pret = pret; v.matrices = matrices; v.sol = () => cib.sol && cib.sol.t;
-    v.detruire = () => { for (const k in cib) { gl.deleteTexture(cib[k].t); gl.deleteFramebuffer(cib[k].f); } for (const k in prog) gl.deleteProgram(prog[k].P); gl.deleteTexture(bruit); gl.deleteTexture(ch1); gl.deleteTexture(ch2); gl.deleteBuffer(bufR); gl.deleteBuffer(bufG); };
+    v.planche = planche; v.recevoir = recevoir; v.pret = pret; v.matrices = matrices; v.sol = () => cib.sol && cib.sol.t;
+    v.detruire = () => { for (const k in cib) { gl.deleteTexture(cib[k].t); gl.deleteFramebuffer(cib[k].f); } for (const k in prog) gl.deleteProgram(prog[k].P); gl.deleteTexture(bruit); planche(null); gl.deleteTexture(blanc); gl.deleteTexture(ch1); gl.deleteTexture(ch2); gl.deleteBuffer(bufR); gl.deleteBuffer(bufG); };
     return v;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

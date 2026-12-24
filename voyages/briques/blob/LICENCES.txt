@@ -1,0 +1,11 @@
+Le Blob : licences et sources
+
+Rendu : three.js (MIT), partagé avec le module du refuge, texte dans ../refuge/vendor/LICENCE-three-MIT.txt.
+Corps, gélatine, dessin, textures, objets : écrits ou calculés pour ce module.
+Sons : entièrement synthétisés (moteur commun ../son/moteur-son.js).
+
+Le Blob · données et références (carte de la scène « Les chemins de fer »)
+- Côtes, frontières, fleuves : Natural Earth 1:10m, domaine public, https://www.naturalearthdata.com (fichiers GeoJSON de github.com/nvkelso/natural-earth-vector), fortement simplifiés.
+- Relief : Terrain Tiles (tuiles « terrarium », zoom 6), AWS Open Data, https://registry.opendata.aws/terrain-tiles ; dérivé notamment de SRTM, GMTED2010 et ETOPO1 ; attributions : https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+- Schéma ferroviaire : tracé à la main (grandes lignes voyageurs, état 2026), traits droits entre villes ; ce n'est pas un jeu de données.
+- Travaux dont on s'inspire (simulation originale, aucun code repris) : Nakagaki, Yamada, Tóth, « Maze-solving by an amoeboid organism », Nature 407 (2000) ; Tero et al., « Rules for biologically inspired adaptive network design », Science 327 (2010).

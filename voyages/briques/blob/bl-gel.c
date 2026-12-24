@@ -177,6 +177,10 @@ static void conduite(float dt) {
         const int c = a + GX * b;
         const float g = phi[a ? c - 1 : c], d = phi[a < GX - 1 ? c + 1 : c], t = phi[b ? c - GX : c], u = phi[b < GZ - 1 ? c + GX : c];
         phi[c] = 0.9993f * 0.25f * (g + d + t + u) + 0.25f * (avoir[c] - vouloir[c]) * 300; }
+    /* ce qui a été tiré loin de la forme voulue y revient par le plus court : distance à la forme, en mailles */
+    static float loin[GX * GZ]; if (cible) { const float seu = 0.18f / (GX * GZ); for (int c = 0; c < GX * GZ; c++) loin[c] = vouloir[c] > seu ? 0 : 99;
+        for (int b = 0; b < GZ; b++) for (int a = 0; a < GX; a++) { float d = loin[a + GX * b]; if (a) d = mn(d, loin[a - 1 + GX * b] + 1); if (b) { d = mn(d, loin[a + GX * (b - 1)] + 1); if (a) d = mn(d, loin[a - 1 + GX * (b - 1)] + 1.414f); if (a < GX - 1) d = mn(d, loin[a + 1 + GX * (b - 1)] + 1.414f); } loin[a + GX * b] = d; }
+        for (int b = GZ - 1; b >= 0; b--) for (int a = GX - 1; a >= 0; a--) { float d = loin[a + GX * b]; if (a < GX - 1) d = mn(d, loin[a + 1 + GX * b] + 1); if (b < GZ - 1) { d = mn(d, loin[a + GX * (b + 1)] + 1); if (a) d = mn(d, loin[a - 1 + GX * (b + 1)] + 1.414f); if (a < GX - 1) d = mn(d, loin[a + 1 + GX * (b + 1)] + 1.414f); } loin[a + GX * b] = d; } }
     float ecart = 0; for (int c = 0; c < GX * GZ; c++) ecart += 0.5f * ab(avoir[c] - vouloir[c]);
     /* posée et d'un seul morceau, rien ne la pousse : elle ne fait que trembler ; éparpillée, elle se rassemble */
     static float porte; const float but_ = cible ? 1 : bor((ecart - 0.30f) * 5, 0, 1); porte += (but_ - porte) * mn(1, dt * 1.5f); stats[8] = ecart; stats[9] = porte;
@@ -189,6 +193,7 @@ static void conduite(float dt) {
         float fx = -gx * sat, fz = -gz * sat;
         /* le bas adhère, le haut avance et déborde : le front gonfle et roule */
         const float ha = bor(y[i] / (3 * e), 0.35f, 1.3f); { const float t = bor((1.55f - serre_[i]) * 3, 0, 1); fx *= ha * t; fz *= ha * t; } /* déjà serrée : on n'écrase pas */
+        if (cible && loin[c] > 1.5f) { const float lx = loin[c + 1] - loin[c - 1], lz = loin[c + GX] - loin[c - GX], q = gain * mn(1, (loin[c] - 1.5f) * 0.5f) / (rac(lx * lx + lz * lz) + 0.3f); fx = fx * 0.3f - lx * q; fz = fz * 0.3f - lz * q; }
         const float f = rac(fx * fx + fz * fz);
         if (f > 0.12f * gain && (proche[i][0] | proche[i][1])) { /* un mur devant : la matière s'épaissit contre lui, monte, passe par-dessus */
             float N[3]; const float k = 4.5f * e / f;
@@ -365,12 +370,17 @@ static void sousPas(float dt, int serre) {
 }
 
 /* viscosité courte portée, une fois par trame : elle éteint le grain à grain, pas le tremblement d'ensemble */
+static float agite; /* agitation moyenne de grain à grain ; au-delà de 1, on calme aussi au milieu de la trame */
 static void calmer(void) {
     for (int i = 0; i < n; i++) dx_[i] = dy_[i] = dz_[i] = rhn[i] = 0;
     const float ih = 1 / h;
     for (int k = 0; k < np_; k++) { const int a = Pa[k], b = Pb[k]; const float dx = x[b] - x[a], dy = y[b] - y[a], dz = z[b] - z[a], d2 = dx * dx + dy * dy + dz * dz; if (d2 > h * h) continue; const float w = 1 - rac(d2) * ih, ux = w * (vx[b] - vx[a]), uy = w * (vy[b] - vy[a]), uz = w * (vz[b] - vz[a]);
         dx_[a] += ux; dy_[a] += uy; dz_[a] += uz; dx_[b] -= ux; dy_[b] -= uy; dz_[b] -= uz; rhn[a] += w; rhn[b] += w; }
-    for (int i = 0; i < n; i++) { const float k = R[VISC] / (rhn[i] + 1); vx[i] += k * dx_[i]; vy[i] += k * dy_[i]; vz[i] += k * dz_[i]; } }
+    /* un grain qui s'agite contre ses voisins est calmé d'autant plus fort : sinon une masse malmenée finit par bouillir toute seule */
+    const float cal = 0.42f / (2.2f * e); float som = 0; for (int i = 0; i < n; i++) { const float m = 1 / (rhn[i] + 1), rel = rac(dx_[i] * dx_[i] + dy_[i] * dy_[i] + dz_[i] * dz_[i]) * m;
+        /* bouillir : bouger surtout contre ses voisins ; trembler : bouger avec eux (intact) */
+        const float seul = bor(4 * rel / (rac(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]) + 1e-3f) - 1.4f, 0, 1), ag = rel * cal * (0.75 + (1 - 0.75) * seul), k = (R[VISC] + (0.95f - R[VISC]) * bor(ag - 1, 0, 1)) * m;
+        som += ag; vx[i] += k * dx_[i]; vy[i] += k * dy_[i]; vz[i] += k * dz_[i]; } agite = som / mx(n, 1); }
 
 static void bulles(float dt) {
     for (int b = 0; b < nb_; b++) { float *q = B + 4 * b, *v = BV + 4 * b; float sw = 0, ux = 0, uy = 0, uz = 0; const float p2 = 2.6f * e * e;
@@ -385,7 +395,7 @@ X_(trame) void trame(float dt, int sous) {
     static int tour; tour++; trier(); paires(); liens(dt); if (T < 0.1f || tour % 4 == 0) morceaux(); conduite(dt);
     if (Co[7] > 0) { Co[7] -= dt; const float f = Co[7] > 1.4f ? 480 : 0; if (f > 0) for (int i = 0; i < n; i++) { const float d = cote(i), a = ab(d), X = x[i] - Co[0], Z = z[i] - Co[2]; if (a > 7 * e || X * X + Z * Z > Co[6] * Co[6]) continue; const float k = (d < 0 ? -f : f) * (1 - a / (7 * e)); ax[i] += k * Co[3] - 6 * vx[i]; az[i] += k * Co[5] - 6 * vz[i]; } }
     for (int i = 0; i < n; i++) if (seche[i] > 0) seche[i] -= dt;
-    for (int s = 0; s < sous; s++) { sousPas(dt / sous, s & 1); T += dt / sous; }
+    for (int s = 0; s < sous; s++) { sousPas(dt / sous, s & 1); T += dt / sous; if (agite > 0.9f && s % 2 == 1 && s < sous - 1) calmer(); }
     calmer(); objets(dt); if (tour & 1) bulles(2 * dt);
 }
 /* densité de repos : mesurée sur un réseau cubique centré d'écart e */

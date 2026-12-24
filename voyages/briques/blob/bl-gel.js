@@ -16,6 +16,7 @@
       flocon: { r: 1, p: [[1, 0, 0, 0, 1, 0.26, 0]] },
       boite: { r: 1.2, p: [[2, 0, 0, 0, 0.7, 0.7, 0.7]] },
       bille: { r: 1, p: [[0, 0, 0, 0, 1, 0, 0]] },
+      cle: { r: 1, p: [[3, 0.2, 0, 0, 0.09, 0.66, 0], [1, -0.66, 0, 0, 0.3, 0.09, 0]] },
       voiture: { r: 1, p: [[2, 0, 0, 0, 0.95, 0.3, 0.4]] },
     };
     const TYPES = { boite: 0, cylindre: 1 };
@@ -52,9 +53,19 @@
         f.p.forEach((p, k) => { OP.set([p[0], ...p.slice(1).map((v) => v * t), 0].slice(0, 8), (i * 4 + k) * 8); });
         g.objets.push(Object.assign({}, q, { id: q.id || "o" + i, taille: t, q: qq, avale: 0 })); W.poser(3, g.objets.length); return i; };
       g.deplacer = (i, X, Y, Z) => { O.set([X, Y, Z, 0, 0, 0], i * 20); O[i * 20 + 14] = 0; };
+      /* recraché : il part en l'air, et la bête n'en veut plus pendant deux secondes */
+      const boude = {}; g.lancer = (i, U, V, Z) => { if (i < g.objets.length) boude[i] = { t: 0, v: [U, V, Z] }; }; const cracher = () => { for (const i in boude) { const b = boude[i], q = i * 20; b.t += TR; if (b.t > 2) { delete boude[i]; continue; } O[q + 14] = 0; if (!b.sorti) { O.set(b.v, q + 3); if (O[q + 1] > stats[7] + 1 || b.t > 0.7) b.sorti = true; } } };
       g.retirer = (i) => { O[i * 20 + 15] = 0; };
       g.cible = (champ, nx, nz) => { if (!champ) { W.poser(4, 0); return; } let s = 0; for (let b = 0; b < 40; b++) for (let a = 0; a < 64; a++) { const v = Math.max(0, champ[Math.min(nx - 1, (a + 0.5) / 64 * nx | 0) + nx * Math.min(nz - 1, (b + 0.5) / 40 * nz | 0)]); V[a + 64 * b] = v; s += v; } if (s > 0) for (let i = 0; i < 2560; i++) V[i] /= s; W.poser(4, s > 0 ? 1 : 0); };
       g.verser = (X, Y, Z, vol, v = [0, -20, 0]) => { let n = Math.round(vol / (e * e * e)); const r = Math.cbrt(vol / 4.19) * 1.05, a = 1.2599 * e; let c = 0; for (let k = 0, Yy = -r; Yy <= r; Yy += a / 2, k ^= 1) for (let Xx = -r + k * a / 2; Xx <= r; Xx += a) for (let Zz = -r + k * a / 2; Zz <= r; Zz += a) if (Xx * Xx + Yy * Yy + Zz * Zz < r * r && n-- > 0 && W.ajouter(X + Xx, Y + Yy, Z + Zz, ...v) >= 0) c++; return c; };
+      /* range toute la matière d'un coup sous la forme donnée (à faire quand elle ne se voit pas : ouverture, retour du vrai) */
+      g.semer = (champ, nx, nz) => { let s = 0; const H = new Float32Array(2560); for (let b = 0; b < 40; b++) for (let a = 0; a < 64; a++) { const v = Math.max(0, champ[Math.min(nx - 1, (a + 0.5) / 64 * nx | 0) + nx * Math.min(nz - 1, (b + 0.5) / 40 * nz | 0)]); H[a + 64 * b] = v; s += v; } if (!(s > 0)) return 0;
+        const N = W.lire(0), L = regl.demiL, Pz = regl.demiP, cx = 2 * L / 64, cz = 2 * Pz / 40, a = 1.2599 * e, k0 = N * e * e * e / (s * cx * cz); let pts = [], f = 1;
+        const haut = (X, Z) => { const u = Math.max(0, Math.min(62.99, (X + L) / cx - 0.5)), w = Math.max(0, Math.min(38.99, (Z + Pz) / cz - 0.5)), i = u | 0, j = w | 0, p = u - i, q = w - j; return ((H[i + 64 * j] * (1 - p) + H[i + 1 + 64 * j] * p) * (1 - q) + (H[i + 64 * j + 64] * (1 - p) + H[i + 65 + 64 * j] * p) * q) * k0; };
+        const dans = (X, Y, Z) => g.solidesListe.some((o) => { const c = Math.cos(o.angle || 0), n = Math.sin(o.angle || 0), dx = X - o.x, dz = Z - o.z, m = 0.4 * e; return Math.abs(Y - o.y) < o.h / 2 + m && (o.type === "cylindre" ? Math.hypot(dx, dz) < o.r + m : Math.abs(c * dx + n * dz) < o.l / 2 + m && Math.abs(-n * dx + c * dz) < o.p / 2 + m); });
+        for (let t = 0; t < 12; t++) { pts = []; for (let k = 0, Y = 0.5 * e; Y < 7; Y += a / 2, k ^= 1) for (let U = -L - Pz + k * a / 2; U < L + Pz; U += a) for (let V = -L - Pz + k * a / 2; V < L + Pz; V += a) { /* réseau tourné et brouillé : aucun rang ne se voit */ const X = 0.8829 * U - 0.4695 * V + (alea() - 0.5) * 0.5 * e, Z = 0.4695 * U + 0.8829 * V + (alea() - 0.5) * 0.5 * e; if (Math.abs(X) > L - 0.5 * e || Math.abs(Z) > Pz - 0.5 * e) continue; const d = haut(X, Z) * f - Y; if (d > 0 && !dans(X, Y, Z)) pts.push([X, Y, Z, d]); } if (pts.length >= N) break; f *= Math.min(1.6, 1.02 + 0.8 * (N / Math.max(1, pts.length) - 1)); }
+        pts.sort((p, q) => q[3] - p[3]); pts.length = Math.min(pts.length, N); const c = 1.96 * e, cl = (p) => Math.floor(p[2] / c + 500) * 1e6 + Math.floor(p[1] / c + 500) * 1e3 + Math.floor(p[0] / c + 500); pts.sort((p, q) => cl(p) - cl(q));
+        for (const id of Object.keys(doigts)) g.doigt(id, null); while (bras.length) W.lacher(bras.pop().k); W.poser(10, 0); for (const p of pts) W.ajouter(p[0] + (alea() - 0.5) * 0.12 * e, p[1] + (alea() - 0.5) * 0.12 * e, p[2] + (alea() - 0.5) * 0.12 * e, 0, 0, 0); g.cible(champ, nx, nz); for (let i = 0; i < 8; i++) g.trame(); return pts.length; };
       g.couper = (p) => W.couper(...p.point, ...p.normale, p.rayon || 1e3);
       g.secouer = (a, b, c) => W.secouer(a, b, c);
 
@@ -83,7 +94,7 @@
 
       /* pas fixe de 1/60 s (rattrapé, borné) : la gelée tremble pareil à 16, 33 ou 120 ms par image */
       let reste = 0; const TR = 1 / 60; g.sous = o.sous || 6; g.temps = 0; g.trames = 0;
-      g.trame = () => { vivre(); bougerBras(TR); bougerDoigts(TR); W.trame(TR, g.sous); g.temps += TR; g.trames++; };
+      g.trame = () => { vivre(); bougerBras(TR); bougerDoigts(TR); cracher(); W.trame(TR, g.sous); g.temps += TR; g.trames++; };
       g.pas = (dt, budget = 6) => { reste = Math.min(reste + dt, budget * TR); let k = 0; while (reste >= TR - 1e-6 && k < budget) { g.trame(); reste -= TR; k++; } return k; };
       g.etat = () => { W.montrer(); const n = W.lire(0), nf = W.lire(2), nb = W.lire(5); const ob = new Float32Array(g.objets.length * 9);
         for (let i = 0; i < g.objets.length; i++) { const q = i * 20; ob.set([O[q], O[q + 1], O[q + 2], O[q + 6], O[q + 7], O[q + 8], O[q + 9], O[q + 14], O[q + 15]], i * 9); const c = g.objets[i]; c.x = O[q]; c.y = O[q + 1]; c.z = O[q + 2]; c.q = [O[q + 6], O[q + 7], O[q + 8], O[q + 9]]; c.avale = O[q + 14]; }
@@ -98,7 +109,7 @@
       let g = null, marche = true, dernier = 0, cout = 0, minuterie = 0; const now = horloge || (() => performance.now());
       const tour = () => { minuterie = setTimeout(tour, 4); if (!g || !marche) { dernier = now(); return; } const t0 = now(), dt = Math.min(0.1, (t0 - dernier) / 1000); 
         const k = g.pas(dt, 3); dernier = t0; if (!k) return; const t1 = now(); cout += ((t1 - t0) / k - cout) * 0.08; const s = g.etat(); s.cout = cout; envoyer({ type: "etat", etat: s }, [s.points.buffer, s.fils.buffer, s.bulles.buffer, s.objets.buffer]); };
-      return { recevoir(m) { if (m.type === "creer") { const o = m.options, faire = (n) => { g = BL.gel(Object.assign({}, o, { n }), m.module); (o.objets || []).forEach(g.objet); if (o.solides) g.solides(o.solides); const s = o.poser === undefined ? 1.5 : o.poser, t0 = now(); g.poser(s); return s ? (now() - t0) / (s * 60) : 0; };
+      return { recevoir(m) { if (m.type === "creer") { const o = m.options, faire = (n) => { g = BL.gel(Object.assign({}, o, { n }), m.module); (o.objets || []).forEach(g.objet); if (o.solides) g.solides(o.solides); if (o.champ) g.semer(o.champ, o.champNx, o.champNz); const s = o.poser === undefined ? 1.5 : o.poser, t0 = now(); g.poser(s); return s ? (now() - t0) / (s * 60) : 0; };
           /* l'appareil peine ? la même masse, avec moins de grains, avant de la montrer (jamais en cours de route) */
           const n = o.n || 3500, c = faire(n), plafond = o.plafond || 11; if (c > plafond && n > 1800) faire(Math.max(1800, Math.round(n * plafond / c))); dernier = now(); clearTimeout(minuterie); tour(); }
         else if (m.type === "marche") marche = m.valeur; else if (m.type === "ordre" && g) g[m.nom](...m.args); }, fin() { clearTimeout(minuterie); } };
@@ -114,7 +125,7 @@
       WebAssembly.compile(t).then((module) => { if (fini) return; boucle = BL.gelBoucle((m) => recu(m)); boucle.recevoir({ type: "creer", options, module }); attente.forEach((m) => boucle.recevoir(m)); }); };
     try { const src = "self.BL_GEL_WASM=" + JSON.stringify(G.BL_GEL_WASM) + ";(" + FABRIQUE + ")(self);const B=self.BL.gelBoucle((m,t)=>postMessage(m,t));onmessage=(e)=>B.recevoir(e.data);";
       w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" }))); w.onmessage = (e) => recu(e.data); w.onerror = repli; w.postMessage({ type: "creer", options }); setTimeout(repli, 9000); } catch (err) { w = null; repli(); }
-    for (const nom of ["doigt", "cible", "solides", "objet", "deplacer", "retirer", "verser", "couper", "secouer", "regler", "bras"]) p[nom] = (...args) => poster({ type: "ordre", nom, args });
+    for (const nom of ["doigt", "cible", "solides", "objet", "deplacer", "retirer", "verser", "couper", "secouer", "regler", "bras", "semer", "lancer"]) p[nom] = (...args) => poster({ type: "ordre", nom, args });
     p.marche = (valeur) => poster({ type: "marche", valeur }); p.detruire = () => { fini = true; if (w) w.terminate(); if (boucle) boucle.fin(); };
     return p;
   };

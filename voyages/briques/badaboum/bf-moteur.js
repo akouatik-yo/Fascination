@@ -53,7 +53,11 @@ BF.monde = function (opt) {
   /* contacts */
   let nc = 0, nm = 0;
   const C = new Float64Array(NC * SC), M = new Float64Array(NM * SM), MA = new Int32Array(NM), MB = new Int32Array(NM), MP = new Int32Array(NM), MN = new Int32Array(NM);
-  let cache = new Map(), cacheP = new Float64Array(NC * 4), cacheF = new Float64Array(NC * 2);
+  const HK = new Int32Array(16384), HV = new Int32Array(16384), HT = new Int32Array(16384); let hT = 1; /* table des contacts du pas précédent */
+  const hTrouve = (k) => { let h2 = Math.imul(k, 0x9E3779B1) >>> 18; while (HT[h2] === hT) { if (HK[h2] === k) return HV[h2]; h2 = (h2 + 1) & 16383; } return -1; };
+  const hPose = (k, v) => { let h2 = Math.imul(k, 0x9E3779B1) >>> 18; while (HT[h2] === hT) h2 = (h2 + 1) & 16383; HT[h2] = hT; HK[h2] = k; HV[h2] = v; };
+  const nbl = new Uint16Array(NB); /* nombre de liens par corps */
+  let cacheP = new Float64Array(NC * 4), cacheF = new Float64Array(NC * 2);
   const w = { t: 0, ip: 0, evenements: [], bruit: 0, topo: true, stats: { contacts: 0, paires: 0 } };
   let vivants = 0;
 
@@ -102,14 +106,14 @@ BF.monde = function (opt) {
     J[o + 52] = m.fb * d.b1 * d.b2 * d.b2 / 6 * f; J[o + 53] = m.fb * d.b2 * d.b1 * d.b1 / 6 * f; J[o + 54] = Math.min(J[o + 52], J[o + 53]) * 1.5;
     if (d.fM) { J[o + 52] *= d.fM; J[o + 53] *= d.fM; J[o + 54] *= d.fM; }
     J[o + 55] = d.degat || 0; J[o + 56] = d.dl || m.dl; J[o + 57] = d.da || m.da; J[o + 58] = 1;
-    const c = cle(a, b); lies.set(c, (lies.get(c) || 0) + 1); w.topo = true; return k;
+    const c = cle(a, b); lies.set(c, (lies.get(c) || 0) + 1); nbl[a]++; nbl[b]++; w.topo = true; return k;
   }
   function repos(k) { /* rotation de repos = conj(qa)·qb */
     const a = JA[k] * 4, b = JB[k] * 4, o = k * SJ + 6, ax = -Q[a], ay = -Q[a + 1], az = -Q[a + 2], aw = Q[a + 3], bx = Q[b], by = Q[b + 1], bz = Q[b + 2], bw = Q[b + 3];
     J[o] = aw * bx + ax * bw + ay * bz - az * by; J[o + 1] = aw * by - ax * bz + ay * bw + az * bx; J[o + 2] = aw * bz + ax * by - ay * bx + az * bw; J[o + 3] = aw * bw - ax * bx - ay * by - az * bz;
   }
   function couperLien(k) {
-    if (!JV[k]) return; reveiller(JA[k]); reveiller(JB[k]); JV[k] = 0; const a = JA[k], b = JB[k], c = cle(a, b), v = (lies.get(c) || 1) - 1; if (v) lies.set(c, v); else lies.delete(c);
+    if (!JV[k]) return; reveiller(JA[k]); reveiller(JB[k]); JV[k] = 0; const a = JA[k], b = JB[k], c = cle(a, b), v = (lies.get(c) || 1) - 1; if (v) lies.set(c, v); else lies.delete(c); nbl[a]--; nbl[b]--;
     vif[a] = 1; vif[b] = 1; w.topo = true;
   }
   const liensDe = (i) => { const r = []; for (let k = 0; k < nj; k++) if (JV[k] && (JA[k] === i || JB[k] === i)) r.push(k); return r; };
@@ -150,9 +154,10 @@ BF.monde = function (opt) {
   }
   function X9(X, ra, u, v, z) { JX[X] = R[ra] * u + R[ra + 1] * v + R[ra + 2] * z; JX[X + 1] = R[ra + 3] * u + R[ra + 4] * v + R[ra + 5] * z; JX[X + 2] = R[ra + 6] * u + R[ra + 7] * v + R[ra + 8] * z; }
   function amorcerLiens() {
-    for (let k = 0; k < nj; k++) { if (!JV[k] || (IM[JA[k]] === 0 && IM[JB[k]] === 0)) continue; const o = k * SJ; appliquer(k, o, J[o + 43], J[o + 44], J[o + 45], J[o + 46], J[o + 47], J[o + 48]); }
+    for (let k = 0; k < nj; k++) { if (!JV[k] || (IM[JA[k]] === 0 && IM[JB[k]] === 0)) continue; const o = k * SJ; appliquer(k, o); }
   }
-  function appliquer(k, o, px, py, pz, lx, ly, lz) {
+  function appliquer(k, o) {
+    const px = J[o + 43], py = J[o + 44], pz = J[o + 45], lx = J[o + 46], ly = J[o + 47], lz = J[o + 48];
     const a = JA[k], b = JB[k], sa = a * 12, sb = b * 12, ia = a * 6, ib = b * 6, ma = IM[a], mb = IM[b];
     const ax = J[o + 19], ay = J[o + 20], az = J[o + 21], bx = J[o + 22], by = J[o + 23], bz = J[o + 24];
     if (ma) {
@@ -222,7 +227,7 @@ BF.monde = function (opt) {
 
   /* ---------- contacts ---------- */
   const Cx = new Float64Array(NC * 3), pts = new Float64Array(64), pt2 = new Float64Array(64), cc = new Float64Array(9), ca = new Float64Array(9), cv = new Float64Array(48);
-  let np = 0, nX = 0, nY = 0, nZ = 0;
+  let np = 0; const NV = new Float64Array(3); /* normale du contact courant (tableau : une variable partagée serait emballée à chaque écriture) */
   function boites(i, j, marge) { /* remplit pts (x,y,z,sep) et n (i vers j) */
     const a = i * 9, b = j * 9, dx = P[j * 3] - P[i * 3], dy = P[j * 3 + 1] - P[i * 3 + 1], dz = P[j * 3 + 2] - P[i * 3 + 2];
     const h0 = H[i * 3], h1 = H[i * 3 + 1], h2 = H[i * 3 + 2], k0 = H[j * 3], k1 = H[j * 3 + 1], k2 = H[j * 3 + 2];
@@ -245,10 +250,10 @@ BF.monde = function (opt) {
     const bf = best > bestB ? best : bestB;
     if (eb > bf + .02 && eb > bf * .9) { /* arête contre arête */
       const ux = R[a + ei], uy = R[a + 3 + ei], uz = R[a + 6 + ei], vx = R[b + ej], vy = R[b + 3 + ej], vz = R[b + 6 + ej];
-      nX = uy * vz - uz * vy; nY = uz * vx - ux * vz; nZ = ux * vy - uy * vx; const l = 1 / Math.sqrt(nX * nX + nY * nY + nZ * nZ); nX *= l; nY *= l; nZ *= l;
-      if (nX * dx + nY * dy + nZ * dz < 0) { nX = -nX; nY = -nY; nZ = -nZ; }
+      NV[0] = uy * vz - uz * vy; NV[1] = uz * vx - ux * vz; NV[2] = ux * vy - uy * vx; const l = 1 / Math.sqrt(NV[0] * NV[0] + NV[1] * NV[1] + NV[2] * NV[2]); NV[0] *= l; NV[1] *= l; NV[2] *= l;
+      if (NV[0] * dx + NV[1] * dy + NV[2] * dz < 0) { NV[0] = -NV[0]; NV[1] = -NV[1]; NV[2] = -NV[2]; }
       let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], X = P[j * 3], Y = P[j * 3 + 1], Z = P[j * 3 + 2];
-      for (let u = 0; u < 3; u++) { if (u !== ei) { const gx = R[a + u], gy = R[a + 3 + u], gz = R[a + 6 + u], q = (gx * nX + gy * nY + gz * nZ) > 0 ? H[i * 3 + u] : -H[i * 3 + u]; x += gx * q; y += gy * q; z += gz * q; } if (u !== ej) { const gx = R[b + u], gy = R[b + 3 + u], gz = R[b + 6 + u], q = (gx * nX + gy * nY + gz * nZ) < 0 ? H[j * 3 + u] : -H[j * 3 + u]; X += gx * q; Y += gy * q; Z += gz * q; } }
+      for (let u = 0; u < 3; u++) { if (u !== ei) { const gx = R[a + u], gy = R[a + 3 + u], gz = R[a + 6 + u], q = (gx * NV[0] + gy * NV[1] + gz * NV[2]) > 0 ? H[i * 3 + u] : -H[i * 3 + u]; x += gx * q; y += gy * q; z += gz * q; } if (u !== ej) { const gx = R[b + u], gy = R[b + 3 + u], gz = R[b + 6 + u], q = (gx * NV[0] + gy * NV[1] + gz * NV[2]) < 0 ? H[j * 3 + u] : -H[j * 3 + u]; X += gx * q; Y += gy * q; Z += gz * q; } }
       const wx = x - X, wy = y - Y, wz = z - Z, bbb = ux * vx + uy * vy + uz * vz, d = ux * wx + uy * wy + uz * wz, e = vx * wx + vy * wy + vz * wz, D = 1 - bbb * bbb;
       let sc = (bbb * e - d) / D, tc = (e - bbb * d) / D; const hi = H[i * 3 + ei], hj = H[j * 3 + ej]; sc = sc > hi ? hi : sc < -hi ? -hi : sc; tc = tc > hj ? hj : tc < -hj ? -hj : tc;
       pts[0] = (x + ux * sc + X + vx * tc) / 2; pts[1] = (y + uy * sc + Y + vy * tc) / 2; pts[2] = (z + uz * sc + Z + vz * tc) / 2; pts[3] = eb; np = 1; return 1;
@@ -292,14 +297,14 @@ BF.monde = function (opt) {
       const g = (e === 0 ? g0 : e === 1 ? g1 : e === 2 ? g2 : g3) * 3, U = A[g], V = A[g + 1], sp = A[g + 2], hh = hr + sp * .5;
       pts[e * 4] = P[r * 3] + ux * U + vx * V + nx * hh; pts[e * 4 + 1] = P[r * 3 + 1] + uy * U + vy * V + ny * hh; pts[e * 4 + 2] = P[r * 3 + 2] + uz * U + vz * V + nz * hh; pts[e * 4 + 3] = sp;
     }
-    np = nk; if (inv) { nX = -nx; nY = -ny; nZ = -nz; } else { nX = nx; nY = ny; nZ = nz; }
+    np = nk; if (inv) { NV[0] = -nx; NV[1] = -ny; NV[2] = -nz; } else { NV[0] = nx; NV[1] = ny; NV[2] = nz; }
     return np;
   }
   const K2 = new Float64Array(6);
   function effortMax(i, etale) { /* plafond de ce que la pièce encaisse par contact */
     if ((!IM[i] && !fige[i]) || gen[i] >= 3) return 1e12;
-    if (mince[i]) { const t = i * 9 + mince[i] - 1; if (Math.abs(nX * R[t] + nY * R[t + 3] + nZ * R[t + 6]) < .6) return RG.facade; } /* façade prise par la tranche : elle flambe, elle ne porte rien */
-    const a = i * 9 + axeL[i], c = Math.abs(nX * R[a] + nY * R[a + 3] + nZ * R[a + 6]);
+    if (mince[i]) { const t = i * 9 + mince[i] - 1; if (Math.abs(NV[0] * R[t] + NV[1] * R[t + 3] + NV[2] * R[t + 6]) < .6) return RG.facade; } /* façade prise par la tranche : elle flambe, elle ne porte rien */
+    const a = i * 9 + axeL[i], c = Math.abs(NV[0] * R[a] + NV[1] * R[a + 3] + NV[2] * R[a + 6]);
     if (c > .8) return Fcp[i] * fragil[i] * vig[i];
     const L = 2 * H[i * 3 + axeL[i]], q = etale / L; return Ffl[i] * fragil[i] * vig[i] * (1.6 + 40 * q * q);
   }
@@ -313,19 +318,19 @@ BF.monde = function (opt) {
     const cap = Math.min(effortMax(i, et), effortMax(j, et)) * h / np;
     M[o + 24] = cap * np / h; M[o + 25] = mx; M[o + 26] = my; M[o + 27] = mz; M[o + 28] = 0;
     /* tangentes */
-    let tx, ty, tz; if (Math.abs(nX) < .7) { tx = 0; ty = nZ; tz = -nY; } else { tx = -nZ; ty = 0; tz = nX; } const l = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz); tx *= l; ty *= l; tz *= l;
-    M[o] = tx; M[o + 1] = ty; M[o + 2] = tz; M[o + 3] = nY * tz - nZ * ty; M[o + 4] = nZ * tx - nX * tz; M[o + 5] = nX * ty - nY * tx;
+    let tx, ty, tz; if (Math.abs(NV[0]) < .7) { tx = 0; ty = NV[2]; tz = -NV[1]; } else { tx = -NV[2]; ty = 0; tz = NV[0]; } const l = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz); tx *= l; ty *= l; tz *= l;
+    M[o] = tx; M[o + 1] = ty; M[o + 2] = tz; M[o + 3] = NV[1] * tz - NV[2] * ty; M[o + 4] = NV[2] * tx - NV[0] * tz; M[o + 5] = NV[0] * ty - NV[1] * tx;
     const ax = mx - P[i * 3], ay = my - P[i * 3 + 1], az = mz - P[i * 3 + 2], bx = mx - P[j * 3], by = my - P[j * 3 + 1], bz = mz - P[j * 3 + 2];
     M[o + 6] = ax; M[o + 7] = ay; M[o + 8] = az; M[o + 9] = bx; M[o + 10] = by; M[o + 11] = bz;
     K2[0] = K2[1] = K2[2] = K2[3] = K2[4] = K2[5] = 0; kPoint(i, ax, ay, az, K2); kPoint(j, bx, by, bz, K2);
     for (let q = 0; q < 2; q++) { const x = M[o + q * 3], y = M[o + q * 3 + 1], z = M[o + q * 3 + 2]; M[o + 12 + q] = 1 / (K2[0] * x * x + K2[3] * y * y + K2[5] * z * z + 2 * (K2[1] * x * y + K2[2] * x * z + K2[4] * y * z)); }
-    M[o + 14] = M[o + 15] = 0; M[o + 16] = Math.sqrt(mu[i] * mu[j]); M[o + 17] = nX; M[o + 18] = nY; M[o + 19] = nZ;
-    const k = cle(i, j), old = cache.get(k); let on = 0, od = 0;
-    if (old !== undefined) { od = old >> 3; on = old & 7; M[o + 14] = cacheF[od * 2]; M[o + 15] = cacheF[od * 2 + 1]; }
+    M[o + 14] = M[o + 15] = 0; M[o + 16] = Math.sqrt(mu[i] * mu[j]); M[o + 17] = NV[0]; M[o + 18] = NV[1]; M[o + 19] = NV[2];
+    const k = cle(i, j), old = hTrouve(k); let on = 0, od = 0;
+    if (old >= 0) { od = old >> 3; on = old & 7; M[o + 14] = cacheF[od * 2]; M[o + 15] = cacheF[od * 2 + 1]; }
     for (let e = 0; e < np; e++) {
       const c = (nc + e) * SC, x = pts[e * 4], y = pts[e * 4 + 1], z = pts[e * 4 + 2], qx = x - P[i * 3], qy = y - P[i * 3 + 1], qz = z - P[i * 3 + 2], rx = x - P[j * 3], ry = y - P[j * 3 + 1], rz = z - P[j * 3 + 2];
-      const u0 = qy * nZ - qz * nY, u1 = qz * nX - qx * nZ, u2 = qx * nY - qy * nX, v0 = ry * nZ - rz * nY, v1 = rz * nX - rx * nZ, v2 = rx * nY - ry * nX, ia = i * 6, ib = j * 6;
-      C[c] = nX; C[c + 1] = nY; C[c + 2] = nZ; C[c + 3] = u0; C[c + 4] = u1; C[c + 5] = u2; C[c + 6] = v0; C[c + 7] = v1; C[c + 8] = v2;
+      const u0 = qy * NV[2] - qz * NV[1], u1 = qz * NV[0] - qx * NV[2], u2 = qx * NV[1] - qy * NV[0], v0 = ry * NV[2] - rz * NV[1], v1 = rz * NV[0] - rx * NV[2], v2 = rx * NV[1] - ry * NV[0], ia = i * 6, ib = j * 6;
+      C[c] = NV[0]; C[c + 1] = NV[1]; C[c + 2] = NV[2]; C[c + 3] = u0; C[c + 4] = u1; C[c + 5] = u2; C[c + 6] = v0; C[c + 7] = v1; C[c + 8] = v2;
       const p0 = C[c + 9] = IW[ia] * u0 + IW[ia + 1] * u1 + IW[ia + 2] * u2, p1 = C[c + 10] = IW[ia + 1] * u0 + IW[ia + 3] * u1 + IW[ia + 4] * u2, p2 = C[c + 11] = IW[ia + 2] * u0 + IW[ia + 4] * u1 + IW[ia + 5] * u2;
       const q0 = C[c + 12] = IW[ib] * v0 + IW[ib + 1] * v1 + IW[ib + 2] * v2, q1 = C[c + 13] = IW[ib + 1] * v0 + IW[ib + 3] * v1 + IW[ib + 4] * v2, q2 = C[c + 14] = IW[ib + 2] * v0 + IW[ib + 4] * v1 + IW[ib + 5] * v2;
       C[c + 15] = 1 / (IM[i] + IM[j] + u0 * p0 + u1 * p1 + u2 * p2 + v0 * q0 + v1 * q1 + v2 * q2); C[c + 16] = pts[e * 4 + 3]; C[c + 18] = cap; C[c + 19] = 0;
@@ -344,10 +349,12 @@ BF.monde = function (opt) {
         S[sa] -= ma * x; S[sa + 1] -= ma * y; S[sa + 2] -= ma * z; S[sa + 3] -= C[c + 9] * l; S[sa + 4] -= C[c + 10] * l; S[sa + 5] -= C[c + 11] * l;
         S[sb] += mb * x; S[sb + 1] += mb * y; S[sb + 2] += mb * z; S[sb + 3] += C[c + 12] * l; S[sb + 4] += C[c + 13] * l; S[sb + 5] += C[c + 14] * l;
       }
-      const o = m * SM, f1 = M[o + 14], f2 = M[o + 15]; if (f1 || f2) frotter(m, o, a, b, f1 * M[o] + f2 * M[o + 3], f1 * M[o + 1] + f2 * M[o + 4], f1 * M[o + 2] + f2 * M[o + 5]);
+      const o = m * SM, f1 = M[o + 14], f2 = M[o + 15]; if (f1 || f2) { FR[0] = f1; FR[1] = f2; frotter(o, a, b); }
     }
   }
-  function frotter(m, o, a, b, x, y, z) {
+  const FR = new Float64Array(2);
+  function frotter(o, a, b) {
+    const x = FR[0] * M[o] + FR[1] * M[o + 3], y = FR[0] * M[o + 1] + FR[1] * M[o + 4], z = FR[0] * M[o + 2] + FR[1] * M[o + 5];
     const sa = a * 12, sb = b * 12, ia = a * 6, ib = b * 6, ax = M[o + 6], ay = M[o + 7], az = M[o + 8], bx = M[o + 9], by = M[o + 10], bz = M[o + 11], ma = IM[a], mb = IM[b];
     if (ma) { S[sa] -= ma * x; S[sa + 1] -= ma * y; S[sa + 2] -= ma * z; const u = ay * z - az * y, v = az * x - ax * z, q = ax * y - ay * x; S[sa + 3] -= IW[ia] * u + IW[ia + 1] * v + IW[ia + 2] * q; S[sa + 4] -= IW[ia + 1] * u + IW[ia + 3] * v + IW[ia + 4] * q; S[sa + 5] -= IW[ia + 2] * u + IW[ia + 4] * v + IW[ia + 5] * q; }
     if (mb) { S[sb] += mb * x; S[sb + 1] += mb * y; S[sb + 2] += mb * z; const u = by * z - bz * y, v = bz * x - bx * z, q = bx * y - by * x; S[sb + 3] += IW[ib] * u + IW[ib + 1] * v + IW[ib + 2] * q; S[sb + 4] += IW[ib + 1] * u + IW[ib + 3] * v + IW[ib + 4] * q; S[sb + 5] += IW[ib + 2] * u + IW[ib + 4] * v + IW[ib + 5] * q; }
@@ -374,7 +381,7 @@ BF.monde = function (opt) {
       let g1 = f1 - M[o + 12] * (vx * M[o] + vy * M[o + 1] + vz * M[o + 2]), g2 = f2 - M[o + 13] * (vx * M[o + 3] + vy * M[o + 4] + vz * M[o + 5]);
       const lim = M[o + 16] * tot, q = g1 * g1 + g2 * g2; if (q > lim * lim) { const s = lim / Math.sqrt(q); g1 *= s; g2 *= s; }
       M[o + 14] = g1; M[o + 15] = g2; const d1 = g1 - f1, d2 = g2 - f2;
-      frotter(m, o, a, b, d1 * M[o] + d2 * M[o + 3], d1 * M[o + 1] + d2 * M[o + 4], d1 * M[o + 2] + d2 * M[o + 5]);
+      FR[0] = d1; FR[1] = d2; frotter(o, a, b);
     }
   }
   /* composantes liées */
@@ -386,7 +393,7 @@ BF.monde = function (opt) {
     taille.fill(0, 0, n); for (let i = 0; i < n; i++) { comp[i] = rac(i); if (viv[i]) taille[comp[i]]++; }
     w.topo = false;
   }
-  let ordre = [], npa = 0;
+  let ordre = new Int32Array(0); const BX0 = new Float64Array(NB), BY0 = new Float64Array(NB), BZ0 = new Float64Array(NB), BY1 = new Float64Array(NB), BZ1 = new Float64Array(NB);
   /* loi 3, réglage de théâtre : un gros bloc qui penche garde sa carrure (il pivote comme un arbre). Tant que son poids reste
      au-dessus de ses appuis il se rassoit, penché ; s'il les dépasse il bascule, et ne se brise qu'à l'arrivée. */
   const gros = new Map();
@@ -395,7 +402,7 @@ BF.monde = function (opt) {
   function juger(g, c) {
     let xm = 0, ym = 0, m = 0, xa = 1e9, xb = -1e9, y1 = 0; const L = [];
     for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (f.gen || f.x0 == null || f.coupe) continue; /* toute la structure, moins ce que les charges ont ôté */ m += masse[i]; xm += masse[i] * f.x0; ym += masse[i] * f.y0; y1 = Math.max(y1, f.y0); if (f.genre === 'poteau' || f.genre === 'brique') { L.push(i); xa = Math.min(xa, f.x0); xb = Math.max(xb, f.x0); } }
-    if (!L.length || !m) return 'large'; xm /= m; ym /= m; const l = xb - xa, s = g.a > 0 ? 1 : -1; if (y1 / l < 1) return 'plat'; if (y1 / l < 1.6) return 'large';
+    if (!L.length || !m) return 'large'; if (infos[L[0]].genre === 'brique') return 'plat'; /* un fût de brique se débrouille seul */ xm /= m; ym /= m; const l = xb - xa, s = g.a > 0 ? 1 : -1; if (y1 / l < 1) return 'plat'; if (y1 / l < 1.6) return 'large';
     const bas = (x) => { let b = 1e9; for (const i of L) if (Math.abs(infos[i].x0 - x) < .12 * l + .3) b = Math.min(b, infos[i].y0 - infos[i].taille[1] / 2); return b; };
     const coin = s > 0 ? xb : xa, hb = bas(coin), hp = bas(s > 0 ? xa : xb), libre = Math.atan2(hb - hp, l) * 57.3, passe = Math.atan2(Math.abs(coin - xm), ym - hb) * 57.3; w.jugement = { libre, passe, sens: s };
     return hb - hp < .5 ? 'plat' : libre + 6 < passe ? 'assis' : 'bascule';
@@ -410,10 +417,13 @@ BF.monde = function (opt) {
     if (w.rentre == null) for (const g of gros.values()) if (g.vy / g.m < -1.5) { /* loi 4 : si le milieu est parti avant les bords, les murs rentrent */
       let xa = 1e9, xb = -1e9, yb = 1e9, dedans = false, bord = false; for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (f.genre === 'poteau' && !f.gen) { yb = Math.min(yb, f.y0); xa = Math.min(xa, f.x0); xb = Math.max(xb, f.x0); } }
       for (let i = fixes + 1; i < n; i++) { const f = infos[i]; if (f.gen || !f.coupe || (f.genre !== 'poteau' && f.genre !== 'noyau') || f.y0 > yb + 4) continue; if (f.x0 < xa + .5 || f.x0 > xb - .5) bord = true; else dedans = true; }
-      w.rentre = dedans && !bord ? 1 : 0; w.pied = [xa - .5, xb + .5]; break; }
+      w.rentre = dedans && !bord ? 1 : 0; w.pied = [xa - .5, xb + .5]; w.rentreFin = w.ip + 360; break; }
     for (const g of gros.values()) { g.a = Math.atan2(g.ux, g.uy) * 57.3; g.x /= g.m; g.y /= g.m; g.vy /= g.m; g.z /= g.m; g.vz /= g.m; const a = Math.abs(g.a); const entier = g.n > RG.partAssis * w.nInitial; if (!w.verdict && entier && a > .5) w.verdict = juger(g, g.c);
+      if (w.verdict === 'assis' && g.n > .55 * w.nInitial) { if (Math.abs(g.a - (w.angleVu == null ? 99 : w.angleVu)) > .12) { w.angleVu = g.a; w.angleIp = w.ip; } else if (a > w.jugement.libre * .6 && w.ip - w.angleIp > 100) { for (let i = fixes + 1; i < n; i++) if (viv[i] && IM[i] && comp[i] === g.c) figer(i); w.angleIp = 1e9; } } /* assis pour de bon : le bloc devient un monument */
       const v = w.verdict || 'large'; g.assis = v === 'assis' && g.n > .55 * w.nInitial && a > .4; g.pose = g.assis && a > w.jugement.libre - 5;
-      g.v = v === 'plat' || a > 48 ? 1 : g.assis ? RG.assis : v === 'bascule' ? (a > .4 && g.n > RG.partBascule * w.nInitial ? RG.bascule : 1) : a < 4 || g.n < RG.partBascule * w.nInitial ? 1 : Math.min(RG.bascule, 1 + (a - 4)); g.elan = v === 'bascule' && a > 8 && a < 48 && g.n > .4 * w.nInitial ? -.006 * w.jugement.sens : 0; w.blocs.push(g); }
+      g.v = v === 'plat' || a > 48 ? 1 : g.assis ? RG.assis : v === 'bascule' ? (a > .4 && g.n > RG.partBascule * w.nInitial ? RG.bascule : 1) : a < 4 || g.n < RG.partBascule * w.nInitial ? 1 : Math.min(RG.bascule, 1 + (a - 4)); g.elan = v === 'bascule' && a > 8 && a < 48 && g.n > .4 * w.nInitial ? -.006 * w.jugement.sens : g.assis && a > .8 && a < w.jugement.libre * .62 ? -.005 * w.jugement.sens : 0; w.blocs.push(g);
+      /* un tronçon de fût cassé en l'air, qui arrive presque debout, se télescope en touchant le sol */
+      if (w.fut && !entier && a < 32 && g.vy < -6) for (let i = fixes + 1; i < n; i++) if (viv[i] && comp[i] === g.c && !infos[i].tombe) { infos[i].tombe = 1; w.telescope = true; fragil[i] *= .1; for (let k = 0; k < nj; k++) if (JV[k] && JA[k] === i) J[k * SJ + 58] *= .1; } }
     /* la scène se joue de profil : un gros bloc ne tombe ni sur la caméra ni sur le décor (rails invisibles en profondeur) */
     for (let i = fixes + 1; i < n; i++) if (viv[i] && IM[i]) { const g = gros.get(comp[i]); if (!g) continue; const y = P[i * 3 + 1] - g.y, z = P[i * 3 + 2] - g.z, s = i * 12; g.Lx += masse[i] * ((S[s + 2] - g.vz) * y - (S[s + 1] - g.vy) * z); g.Ix += masse[i] * (y * y + z * z); }
     for (const g of gros.values()) { const p = Math.atan2(g.uz, Math.hypot(g.ux, g.uy)); g.dw = g.Ix && Math.abs(g.a) < 75 ? .5 * (-1.2 * p - g.Lx / g.Ix) : 0; if (!g.dw) g.vz = 0; }
@@ -422,7 +432,7 @@ BF.monde = function (opt) {
   }
   function detecter() {
     nc = 0; nm = 0; let paires = 0;
-    if (ordre.length !== vivants + fixes || w.refaire) { ordre = []; for (let i = 1; i < n; i++) if (viv[i]) ordre.push(i); w.refaire = false; }
+    if (ordre.length !== vivants + fixes || w.refaire) { const L = [], vu = new Uint8Array(n); for (let g = 0; g < ordre.length; g++) if (viv[ordre[g]]) { L.push(ordre[g]); vu[ordre[g]] = 1; } for (let i = 1; i < n; i++) if (viv[i] && !vu[i]) L.push(i); ordre = Int32Array.from(L); w.refaire = false; }
     for (let g = 0; g < ordre.length; g++) {
       const i = ordre[g], a = i * 9, s = i * 12, o = i * 6, v = IM[i] ? Math.sqrt(S[s] * S[s] + S[s + 1] * S[s + 1] + S[s + 2] * S[s + 2]) * DT : 0, m = .03 + (v < .5 ? v : .5) * .6;
       const h0 = H[i * 3], h1 = H[i * 3 + 1], h2 = H[i * 3 + 2];
@@ -436,15 +446,15 @@ BF.monde = function (opt) {
       const a = i * 9, h0 = H[i * 3], h1 = H[i * 3 + 1], h2 = H[i * 3 + 2], r3 = R[a + 3], r4 = R[a + 4], r5 = R[a + 5], marge = .02 + Math.max(0, -S[i * 12 + 1]) * DT * 1.2; np = 0; let q = 0;
       for (let c = 0; c < 8; c++) { const x = c & 1 ? h0 : -h0, y = c & 2 ? h1 : -h1, z = c & 4 ? h2 : -h2, yy = P[i * 3 + 1] + r3 * x + r4 * y + r5 * z; if (yy < marge) { cv[q * 4] = P[i * 3] + R[a] * x + R[a + 1] * y + R[a + 2] * z; cv[q * 4 + 1] = 0; cv[q * 4 + 2] = P[i * 3 + 2] + R[a + 6] * x + R[a + 7] * y + R[a + 8] * z; cv[q * 4 + 3] = yy; q++; } }
       if (!q) continue; while (q > 4) { let hx = 0; for (let e = 1; e < q; e++) if (cv[e * 4 + 3] > cv[hx * 4 + 3]) hx = e; q--; for (let e = 0; e < 4; e++) cv[hx * 4 + e] = cv[q * 4 + e]; }
-      for (let e = 0; e < q * 4; e++) pts[e] = cv[e]; np = q; nX = 0; nY = 1; nZ = 0; ajouterContact(0, i);
+      for (let e = 0; e < q * 4; e++) pts[e] = cv[e]; np = q; NV[0] = 0; NV[1] = 1; NV[2] = 0; ajouterContact(0, i);
     }
-    for (let g = 0; g < ordre.length; g++) {
-      const i = ordre[g], o = i * 6, x1 = bb[o + 3], y0 = bb[o + 1], y1 = bb[o + 4], z0 = bb[o + 2], z1 = bb[o + 5], fi = IM[i] === 0;
-      for (let k = g + 1; k < ordre.length; k++) {
-        const j = ordre[k], p = j * 6; if (bb[p] > x1) break;
-        if (bb[p + 1] > y1 || bb[p + 4] < y0 || bb[p + 2] > z1 || bb[p + 5] < z0) continue;
+    const no = ordre.length; for (let g = 0; g < no; g++) { const o = ordre[g] * 6; BX0[g] = bb[o]; BY0[g] = bb[o + 1]; BZ0[g] = bb[o + 2]; BY1[g] = bb[o + 4]; BZ1[g] = bb[o + 5]; }
+    for (let g = 0; g < no; g++) {
+      const i = ordre[g], x1 = bb[i * 6 + 3], y0 = BY0[g], y1 = BY1[g], z0 = BZ0[g], z1 = BZ1[g], fi = IM[i] === 0;
+      for (let k = g + 1; k < no && BX0[k] <= x1; k++) {
+        if (BY0[k] > y1 || BY1[k] < y0 || BZ0[k] > z1 || BZ1[k] < z0) continue; const j = ordre[k];
         if (fi && IM[j] === 0) continue; if (!vif[i] && !vif[j] && comp[i] === comp[j]) continue;
-        const a = i < j ? i : j, b = i < j ? j : i; if (lies.has(a * 4096 + b)) continue; paires++;
+        const a = i < j ? i : j, b = i < j ? j : i; if (nbl[a] && nbl[b] && lies.has(a * 4096 + b)) continue; paires++;
         const s = i * 12, t = j * 12, rv = Math.sqrt((S[s] - S[t]) ** 2 + (S[s + 1] - S[t + 1]) ** 2 + (S[s + 2] - S[t + 2]) ** 2) * DT;
         if (boites(a, b, .02 + (rv < .5 ? rv : .5))) ajouterContact(a, b);
       }
@@ -453,10 +463,10 @@ BF.monde = function (opt) {
   }
   let fixes = 0;
   function memoriser() {
-    cache.clear();
+    hT++;
     for (let m = 0; m < nm; m++) {
       let v = 0; for (let e = MP[m]; e < MP[m] + MN[m]; e++) { const c = e * SC; cacheP[e * 4 + 3] = C[c + 17]; v += C[c + 17]; cacheP[e * 4] = ptx(m, e, 0); cacheP[e * 4 + 1] = ptx(m, e, 1); cacheP[e * 4 + 2] = ptx(m, e, 2); }
-      if (v) { cache.set(cle(MA[m], MB[m]), MP[m] * 8 + MN[m]); cacheF[MP[m] * 2] = M[m * SM + 14]; cacheF[MP[m] * 2 + 1] = M[m * SM + 15]; }
+      if (v) { hPose(cle(MA[m], MB[m]), MP[m] * 8 + MN[m]); cacheF[MP[m] * 2] = M[m * SM + 14]; cacheF[MP[m] * 2 + 1] = M[m * SM + 15]; }
     }
   }
   const ptx = (m, e, q) => Cx[e * 3 + q] + S[(IM[MB[m]] ? MB[m] : MA[m]) * 12 + 6 + q];
@@ -496,10 +506,11 @@ BF.monde = function (opt) {
       let X = a + x * d + y * c - z * b, Y = b + y * d + z * a - x * c, Z = c + z * d + x * b - y * a, W = d - x * a - y * b - z * c; const l = 1 / Math.sqrt(X * X + Y * Y + Z * Z + W * W); Q[q] = X * l; Q[q + 1] = Y * l; Q[q + 2] = Z * l; Q[q + 3] = W * l;
       const v2 = S[s] ** 2 + S[s + 1] ** 2 + S[s + 2] ** 2, f = v2 > 784 ? 28 / Math.sqrt(v2) : am, u = am * (repose[i] ? .97 : .996); S[s] *= f; S[s + 1] *= f; S[s + 2] *= f; S[s + 3] *= u; S[s + 4] *= u; S[s + 5] *= u;
       const W2 = S[s + 3] ** 2 + S[s + 4] ** 2 + S[s + 5] ** 2; if (W2 > 100) { const k = 10 / Math.sqrt(W2); S[s + 3] *= k; S[s + 4] *= k; S[s + 5] *= k; }
-      if (w.sommeil && vif[i]) { const e = S[s] ** 2 + S[s + 1] ** 2 + S[s + 2] ** 2 + W2; if (e < .02 && taille[comp[i]] <= 6) { if (++repose[i] > 20) figer(i); } else repose[i] = 0; if (eveil[i] && (P[p] - FX[p]) ** 2 + (P[p + 1] - FX[p + 1]) ** 2 + (P[p + 2] - FX[p + 2]) ** 2 > .006) { eveil[i] = 0; reveillerAutour(i); } }
+      if (w.sommeil && vif[i]) { const e = S[s] ** 2 + S[s + 1] ** 2 + S[s + 2] ** 2 + W2; if (e < .03 && taille[comp[i]] <= 6) { if (++repose[i] > 15) figer(i); } else repose[i] = 0; if (eveil[i] && (P[p] - FX[p]) ** 2 + (P[p + 1] - FX[p + 1]) ** 2 + (P[p + 2] - FX[p + 2]) ** 2 > .006) { eveil[i] = 0; reveillerAutour(i); } }
     }
-    if (w.rentre) for (let k = 0; k < na; k++) { /* les armatures tirent les murs vers le tas */
-      const i = act[k], x = P[i * 3], s = i * 12, c = x < w.pied[0] ? -1 : x > w.pied[1] ? 1 : 0; if (!c) continue; const d = c > 0 ? x - w.pied[1] : w.pied[0] - x; if (S[s] * c > 0) S[s] *= d > .35 ? 0 : .8; if (P[i * 3 + 1] > .6 || d > .5) S[s] -= c * (d > .5 ? 14 : 6) * DT; }
+    if (w.rentre && w.ip < w.rentreFin) for (let k = 0; k < na; k++) { /* les armatures tirent les murs vers le tas */
+      const i = act[k], x = P[i * 3], s = i * 12, c = x < w.pied[0] ? -1 : x > w.pied[1] ? 1 : 0; if (!c) continue; const d = c > 0 ? x - w.pied[1] : w.pied[0] - x; if (S[s] * c > 0) S[s] *= d > .35 ? 0 : .8; if (d > .5) { if (S[s] * c > -.9) S[s] = -.9 * c; } else if (P[i * 3 + 1] > .6) S[s] -= c * 6 * DT; }
+    if (w.fut) for (let k = 0; k < na; k++) { const i = act[k], s = i * 12; if (P[i * 3 + 1] < (w.telescope ? 3 : 1) && gen[i]) { S[s] *= .94; S[s + 2] *= .94; } else if (infos[i].tombe) S[s] *= .95; else if (gen[i] && S[s] * (w.sensFut || 0) < 0) S[s] *= .9; } /* la brique cassée ne roule pas */
     if (!calme) { abimer(); briser(); if (w.ip % 2 === 0) assises(); }
     w.t += DT; w.ip++;
   }
@@ -551,8 +562,8 @@ BF.monde = function (opt) {
     for (let m = 0; m < nm; m++) {
       const o = m * SM, F = M[o + 28] / DT; if (F <= 0) continue; const a = MA[m], b = MB[m], sat = F > .9 * M[o + 24];
       const v = Math.abs((S[b * 12] - S[a * 12]) * M[o + 17] + (S[b * 12 + 1] - S[a * 12 + 1]) * M[o + 18] + (S[b * 12 + 2] - S[a * 12 + 2]) * M[o + 19]);
-      if (w.surContact) w.surContact(a, b, F, M[o + 25], M[o + 26], M[o + 27]);
-      for (let q = 0; q < 2; q++) { const i = q ? b : a; if (!IM[i] && !fige[i]) continue; if (F > Jc[i]) { Jc[i] = F; JcP[i * 3] = M[o + 25]; JcP[i * 3 + 1] = M[o + 26]; JcP[i * 3 + 2] = M[o + 27]; } if (sat && gen[i] < 3 && viv[i]) { nX = M[o + 17]; nY = M[o + 18]; nZ = M[o + 19]; let et = 0; for (let e = MP[m]; e < MP[m] + MN[m]; e++) { const d = Math.hypot(Cx[e * 3] - M[o + 25], Cx[e * 3 + 1] - M[o + 26], Cx[e * 3 + 2] - M[o + 27]) * 2; if (d > et) et = d; } if (effortMax(i, et) <= M[o + 24] * 1.001 && !(mince[i] && gen[i] && Math.abs(nX * R[i * 9 + mince[i] - 1] + nY * R[i * 9 + 2 + mince[i]] + nZ * R[i * 9 + 5 + mince[i]]) < .6)) w.aBriser.push(i); } }
+      if (a > 0 && a <= fixes && w.surContact) w.surContact(a, b, F, M[o + 25], M[o + 26], M[o + 27]);
+      for (let q = 0; q < 2; q++) { const i = q ? b : a; if (!IM[i] && !fige[i]) continue; if (F > Jc[i]) { Jc[i] = F; JcP[i * 3] = M[o + 25]; JcP[i * 3 + 1] = M[o + 26]; JcP[i * 3 + 2] = M[o + 27]; } if (sat && gen[i] < 3 && viv[i]) { NV[0] = M[o + 17]; NV[1] = M[o + 18]; NV[2] = M[o + 19]; let et = 0; for (let e = MP[m]; e < MP[m] + MN[m]; e++) { const d = Math.hypot(Cx[e * 3] - M[o + 25], Cx[e * 3 + 1] - M[o + 26], Cx[e * 3 + 2] - M[o + 27]) * 2; if (d > et) et = d; } if (effortMax(i, et) <= M[o + 24] * 1.001 && !(mince[i] && gen[i] && Math.abs(NV[0] * R[i * 9 + mince[i] - 1] + NV[1] * R[i * 9 + 2 + mince[i]] + NV[2] * R[i * 9 + 5 + mince[i]]) < .6)) w.aBriser.push(i); } }
       if (F > 1.2e6 && (Jp.get(b) || 0) < w.ip - 6) { Jp.set(b, w.ip); ev('choc', M[o + 25], M[o + 26], M[o + 27], Math.min(1, F / 2.5e7), {}); }
     }
     for (const i of w.aBriser) if (viv[i]) { if (infos[i].genre === 'poteau' && gen[i] < 2) broyer(i); else if (w.ip - pasNe[i] > 2) fendre(i, null, null, true); }
@@ -563,7 +574,7 @@ BF.monde = function (opt) {
     const f = infos[i], L = 2 * H[i * 3 + ax], mid = ((c0 + c1) / 2 - .5) * L, len = (c1 - c0) * L * (serre || 1), t = [2 * H[i * 3], 2 * H[i * 3 + 1], 2 * H[i * 3 + 2]], a = i * 9 + ax; t[ax] = len;
     const ox = R[a] * mid, oy = R[a + 3] * mid, oz = R[a + 6] * mid, r = f.region.slice(), r0 = r[ax * 2], r1 = r[ax * 2 + 1]; const ce = (c0 + c1) / 2, de = (c1 - c0) / 2 * (serre || 1); r[ax * 2] = r0 + (r1 - r0) * (ce - de); r[ax * 2 + 1] = r0 + (r1 - r0) * (ce + de);
     let cas = f.cassures | 0; if (c0 > 0 || serre) cas |= 1 << (ax * 2); if (c1 < 1 || serre) cas |= 1 << (ax * 2 + 1);
-    const k = corps({ x: P[i * 3] + ox, y: P[i * 3 + 1] + oy, z: P[i * 3 + 2] + oz, q: [Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]], taille: t, matiere: f.matiere, genre: f.genre, element: f.element, forme: f.forme, plein: f.plein, force: f.force, classe: f.classe, region: r, cassures: cas, gen: gen[i] + 1, vif: true, fragil: fragil[i], parent: i, ne: w.t, etage: f.etage, travee: f.travee });
+    const k = corps({ x: P[i * 3] + ox, y: P[i * 3 + 1] + oy, z: P[i * 3 + 2] + oz, q: [Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]], taille: t, matiere: f.matiere, genre: f.genre, element: f.element, forme: f.forme, plein: f.plein, force: f.force, classe: f.classe, tombe: f.tombe, region: r, cassures: cas, gen: gen[i] + 1, vif: true, fragil: fragil[i], parent: i, ne: w.t, etage: f.etage, travee: f.travee });
     if (k < 0) return k; const s = i * 12, d = k * 12; S[d] = S[s] + S[s + 4] * oz - S[s + 5] * oy; S[d + 1] = S[s + 1] + S[s + 5] * ox - S[s + 3] * oz; S[d + 2] = S[s + 2] + S[s + 3] * oy - S[s + 4] * ox; S[d + 3] = S[s + 3]; S[d + 4] = S[s + 4]; S[d + 5] = S[s + 5];
     return k;
   }
@@ -572,7 +583,7 @@ BF.monde = function (opt) {
     for (let k = 0; k < nj; k++) {
       if (!JV[k] || (JA[k] !== i && JB[k] !== i)) continue;
       const o = k * SJ, cote = JA[k] === i ? 0 : 3, v = J[o + cote + ax], d = v < coupe ? k1 : k2; const autre = cote ? JA[k] : JB[k], c = cle(i, autre), nb = (lies.get(c) || 1) - 1; if (nb) lies.set(c, nb); else lies.delete(c);
-      if (d < 0) { JV[k] = 0; vif[autre] = 1; continue; }
+      if (d < 0) { JV[k] = 0; vif[autre] = 1; nbl[autre]--; continue; } nbl[d]++;
       const m0 = (P[d * 3] - P[i * 3]) * R[i * 9 + ax] + (P[d * 3 + 1] - P[i * 3 + 1]) * R[i * 9 + 3 + ax] + (P[d * 3 + 2] - P[i * 3 + 2]) * R[i * 9 + 6 + ax]; J[o + cote + ax] = v - m0; if (cote) JB[k] = d; else JA[k] = d; const e = cle(d, autre); lies.set(e, (lies.get(e) || 0) + 1);
     }
   }
@@ -594,7 +605,7 @@ BF.monde = function (opt) {
     if (mode === 'charge') infos[i].coupe = true; reveiller(i); if (!viv[i] || !IM[i]) return null; const ax = 1, L = 2 * H[i * 3 + 1];
     if (L < .8 || vivants >= VIVANTS) { gen[i] = 3; return null; }
     for (const k of liensDe(i)) couperLien(k);
-    const f = .42 + .16 * rnd(), s = gen[i] ? .62 : .7, k1 = enfant(i, ax, 0, f, s), k2 = enfant(i, ax, f, 1, s), an = rnd() * 6.283, e = elan || 1.6, ux = Math.cos(an), uz = Math.sin(an);
+    const f = .42 + .16 * rnd(), s = gen[i] ? .62 : .7, k1 = enfant(i, ax, 0, f, s), k2 = enfant(i, ax, f, 1, s), an = rnd() * 6.283, e = elan || (infos[i].matiere === 'brique' ? .5 : 1.6), ux = Math.cos(an), uz = Math.sin(an);
     for (const [k, sg] of [[k1, 1], [k2, -1]]) if (k >= 0) { const d = k * 12; S[d] += ux * e * .5; S[d + 2] += uz * e * .5; S[d + 3] += sg * uz * e; S[d + 5] -= sg * ux * e; S[d + 4] += (rnd() - .5) * 2; }
     miettes(i, 1.2); retirer(i); return [k1, k2];
   }

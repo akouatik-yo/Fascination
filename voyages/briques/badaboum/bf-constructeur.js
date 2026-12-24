@@ -22,19 +22,21 @@ const EXEMPLES = [
   ['La Galette', { etages: 3, tx: 9, tz: 1, noyau: null, style: 'hotel', enseigne: false, boulangerie: 6 }],
   ['La Cheminée', { genre: 'cheminee', hauteur: 35, style: 'bureaux', odette: 30 }],
 ];
+/* la cage ne tient que dans une travée du milieu d'un bâtiment épais (les façades de côté s'accrochent aux dalles des bouts) */
+const noyau = (e) => e.noyau == null || e.tz < 2 || e.tx < 3 ? null : borne(e.noyau, 1, e.tx - 2);
 K.etat = () => Object.assign({}, DEFAUT, J.lire('batiment', {}));
 K.mission = function (e) {
   e = e || K.etat(); const rond = e.genre === 'cheminee';
   const voisins = []; if (e.odette) voisins.push({ id: 'odette', cote: 1, d: e.odette, nom: 'Odette' }); if (e.boulangerie) voisins.push({ id: 'mie', modele: 'boulangerie', cote: -1, d: e.boulangerie, nom: 'La boulangerie' });
   const stock = {}; for (const k of BF.atlasCharges || Object.keys(BF.charges)) stock[k] = 99;
-  return { id: 'libre', nom: e.nom || 'Chantier libre', client: 'Client : toi', phrase: '', structure: rond ? 'cheminee' : 'immeuble', params: rond ? { hauteur: e.hauteur } : { nom: e.nom, etages: e.etages, tx: e.tx, tz: e.tz, noyau: e.noyau == null ? null : borne(e.noyau, 0, e.tx - 1), enseigne: e.enseigne }, trous: rond ? [] : e.trous, style: e.style, decor: rond ? 'usine' : e.style === 'logements' ? 'banlieue' : 'ville', voisins, stock, prix: 1500, etoiles: [] };
+  return { id: 'libre', nom: e.nom || 'Chantier libre', client: 'Client : toi', phrase: '', structure: rond ? 'cheminee' : 'immeuble', params: rond ? { hauteur: e.hauteur } : { nom: e.nom, etages: e.etages, tx: e.tx, tz: e.tz, noyau: noyau(e), enseigne: e.enseigne }, trous: rond ? [] : e.trous, style: e.style, decor: rond ? 'usine' : e.style === 'logements' ? 'banlieue' : 'ville', voisins, stock, prix: 1500, etoiles: [] };
 };
 
 if (typeof document === 'undefined') return;
 const J = BF.jeu, { el } = J;
 BF.ecrans.constructeur = function (racine, a, jet) {
   let e = K.etat(); const s = J.scene(); J.toile(true);
-  let S = null, S0 = null, pret = false, max = 0;
+  let S = null, S0 = null, pret = false, retard = 0;
   const hist = [JSON.stringify(e)]; let ih = 0;
   const attente = J.attente('Le camion démarre…');
   const zone = el('div', 'bf-zone', null, racine), calque = el('div', 'bf-calque', null, racine);
@@ -51,7 +53,7 @@ BF.ecrans.constructeur = function (racine, a, jet) {
   J.bouton(actions, 'bf-gros bf-jaune', 'Poser les charges', () => J.aller('prepa', { libre: true }));
   /* les + et les − collés à la bâtisse */
   const plusH = el('div', 'bf-pm bf-pm-h', null, racine), plusL = el('div', 'bf-pm bf-pm-l', null, racine);
-  const changer = (q) => { e = Object.assign({}, e, q); if (e.noyau != null) e.noyau = borne(e.noyau, 0, e.tx - 1); hist.length = ih + 1; hist.push(JSON.stringify(e)); ih++; noter(); };
+  const changer = (q) => { const n = Object.assign({}, e, q); if (n.genre !== 'cheminee' && n.etages * n.tx * n.tz > 96) { J.bulle('« Il n’y a plus de ciment. »', { qui: 'placide', pose: 'regarde' }); return; } e = n; hist.length = ih + 1; hist.push(JSON.stringify(e)); ih++; noter(); };
   const noter = () => { J.garder('batiment', e); J.garder('prep:libre', J.lire('prep:libre', [])); batir(); };
   const remonter = (d) => { const n = ih + d; if (n < 0 || n >= hist.length) return; ih = n; e = JSON.parse(hist[n]); noter(); };
   const haut1 = () => e.genre === 'cheminee' ? changer({ hauteur: borne(e.hauteur + 5, 15, 45) }) : changer({ etages: borne(e.etages + 1, 1, 14), trous: e.trous });
@@ -65,7 +67,7 @@ BF.ecrans.constructeur = function (racine, a, jet) {
     const b = (texte, actif, f, cls) => J.bouton(panneau, 'bf-choix' + (actif ? ' bf-actif' : '') + (cls ? ' ' + cls : ''), texte, f);
     if (!rond) {
       b(e.tz > 1 ? 'Épais' : 'Mince', false, () => changer({ tz: e.tz > 1 ? 1 : 2, tx: Math.min(e.tx, e.tz > 1 ? 12 : 7), trous: [] }));
-      b(e.noyau == null ? 'Sans noyau' : 'Noyau ' + String.fromCharCode(65 + e.noyau) + String.fromCharCode(66 + e.noyau), e.noyau != null, () => changer({ noyau: e.noyau == null ? 0 : e.noyau + 1 >= e.tx ? null : e.noyau + 1, trous: [] }));
+      const n = noyau(e); if (e.tz > 1 && e.tx > 2) b(n == null ? 'Sans noyau' : 'Noyau ' + String.fromCharCode(65 + n) + String.fromCharCode(66 + n), n != null, () => changer({ noyau: n == null ? 1 : n + 1 > e.tx - 2 ? null : n + 1, trous: [] }));
       b('Enseigne', e.enseigne, () => changer({ enseigne: !e.enseigne }));
       const f = el('div', 'bf-peintures', null, panneau); for (const [st, c] of [['logements', '#f2c879'], ['bureaux', '#dfd6c4'], ['hotel', '#e9a56a']]) { const q = J.bouton(f, 'bf-rond' + (e.style === st ? ' bf-actif' : ''), '', () => changer({ style: st }), 'Façade ' + st); q.style.background = c; }
     }
@@ -84,25 +86,26 @@ BF.ecrans.constructeur = function (racine, a, jet) {
   function suivre() {
     const z = S.boite.z1 + .5; for (const c of croix) { const p = s.ecran(c.acc.x, c.acc.y, z); c.n.style.transform = `translate(${p.x}px, ${p.y}px)`; }
     const toit = s.ecran((S0.boite.x0 + S0.boite.x1) / 2, S0.boite.y1, z), cote = s.ecran(S0.boite.x1, S0.boite.y1 * .45, z);
-    plusH.style.left = borne(toit.x, 80, innerWidth - 80) + 'px'; plusH.style.top = borne(toit.y - (J.petit() ? 50 : 62), J.petit() ? 56 : 90, innerHeight - 120) + 'px';
+    plusH.style.left = borne(toit.x, 80, innerWidth - 80) + 'px'; plusH.style.top = borne(toit.y - (J.petit() ? 50 : 62), J.petit() ? 72 : 90, innerHeight - 120) + 'px';
     plusL.style.left = borne(cote.x + 14, 8, panneau.getBoundingClientRect().left - 60) + 'px'; plusL.style.top = cote.y + 'px'; plusL.style.display = e.genre === 'cheminee' ? 'none' : '';
   }
   function cadre() {
     const p = J.petit(), rp = panneau.getBoundingClientRect(), ra = actions.getBoundingClientRect();
-    J.cadrer(s, S0, null, { x0: p ? 30 : 60, y0: p ? 104 : 168, x1: rp.left - (p ? 66 : 80), y1: ra.top - (p ? 4 : 12) });
+    J.cadrer(s, S0, null, { x0: p ? 30 : 60, y0: p ? 116 : 168, x1: rp.left - (p ? 66 : 80), y1: ra.top - (p ? 4 : 12) });
   }
   function batir() {
     const m = K.mission(e); S = J.structure(m); S0 = J.structure(Object.assign({}, m, { trous: [] }));
     if (!S.elements.some((x) => x.genre === 'poteau' || x.genre === 'brique')) { S = S0; e.trous = []; }
-    s.coupe(S, [], null, J.decor(m, S0)); J.accessoires(s, m, S0);
-    const an = BF.analyse(S); s.analyse(an); max = an.max;
-    fiche.innerHTML = `<b>${e.nom || 'Chantier libre'}</b><span>${e.genre === 'cheminee' ? e.hauteur + ' m de brique' : e.etages + (e.etages > 1 ? ' étages' : ' étage') + ' · ' + e.tx + (e.tx > 1 ? ' travées' : ' travée')}</span><i class="${max > 1 ? 'bf-alerte' : ''}">${max > 1 ? 'Ça craque déjà.' : max > .72 ? 'Ça porte beaucoup.' : 'Ça tient.'}</i>`;
+    s.coupe(S, [], null, J.decorNeuf(s, m, S0)); J.accessoires(s, m, S0);
+    const titre = `<b>${e.nom || 'Chantier libre'}</b><span>${e.genre === 'cheminee' ? e.hauteur + ' m de brique' : e.etages + (e.etages > 1 ? ' étages' : ' étage') + ' · ' + e.tx + (e.tx > 1 ? ' travées' : ' travée')}</span>`, ici = S;
+    fiche.innerHTML = titre + '<i>Aplomb regarde…</i>';
+    J.analyser('libre:' + JSON.stringify([m.structure, m.params, m.trous]), S).then((an) => { if (!J.vivant(jet) || ici !== S) return; s.analyse(an); const max = an.max; fiche.innerHTML = titre + `<i class="${max > .95 ? 'bf-alerte' : ''}">${max > .95 ? 'Ça craque déjà.' : max > .72 ? 'Ça porte beaucoup.' : 'Ça tient.'}</i>`; });
     dessinerPanneau(); dessinerCalque(); cadre(); s.dessiner(0); suivre(); bd.disabled = ih <= 0; br.disabled = ih >= hist.length - 1;
     /* les charges posées sur une bâtisse qui a changé : on garde celles qui ont encore leur pièce */
     J.garder('prep:libre', J.lire('prep:libre', []).filter((c) => BF.accroche(S, c.accroche)));
   }
   (async () => { await J.preparerScene(); if (!J.vivant(jet)) return; dessinerPanneau(); pret = true; batir(); attente.fin(); })().catch((err) => { console.error(err); g.erreurBF = err.stack || String(err); attente.texte('Le camion a calé.'); });
-  s && (s.avantRendu = null);
-  return { image(dt) { if (pret) { s.dessiner(dt); suivre(); } }, taille() { if (pret) { cadre(); s.dessiner(0); } } };
+  s && (s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; });
+  return { image(dt) { if (!pret) return; retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); }, taille() { if (pret) { cadre(); s.dessiner(0); } } };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

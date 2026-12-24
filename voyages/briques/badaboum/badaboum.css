@@ -33,7 +33,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 @keyframes bf-epingle { from { opacity: 0; scale: 1.18; } to { opacity: 1; scale: 1; } }
 .bf-fiche u { position: absolute; left: calc(50% - 9px); top: -7px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a86, #c22e28 60%); border: 2.500px solid #241a22; box-shadow: 2px 3px 0 rgba(20, 10, 20, .35); }
 .bf-fiche em { position: absolute; left: 7px; top: 5px; font: 400 15px/1 "Bangers", sans-serif; color: #c22e28; font-style: normal; }
-.bf-fiche figure { margin: 0; flex: 1 1 0; min-height: 0; width: 100%; display: flex; } .bf-fiche figure svg { width: 100%; height: 100%; }
+.bf-fiche figure { margin: 0; flex: 1 1 0; min-height: 0; width: 100%; box-sizing: border-box; display: flex; background: linear-gradient(#8fd0f4, #d8f0f8 75%); border: 3px solid #241a22; border-radius: 4px 7px 3px 6px; overflow: hidden; } .bf-fiche figure svg { overflow: hidden; } .bf-fiche figure svg { width: 100%; height: 100%; }
 .bf-fiche b { font: 400 25px/1 "Bangers", "Arial Black", sans-serif; letter-spacing: .5px; margin-top: 4px; }
 .bf-fiche .bf-qui { font-size: 13px; opacity: .75; margin-top: 2px; line-height: 1.1; }
 .bf-fiche .bf-bas { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; width: 100%; margin-top: 4px; gap: 2px; }
@@ -62,9 +62,10 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 
 /* ─── la palette des charges ─── */
 .bf-palette { position: absolute; left: 24px; top: 112px; bottom: 132px; width: 92px; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px; }
-.bf-palette.bf-deux { width: 190px; }
-.bf-charge { position: relative; width: 88px; height: 86px; padding: 0; font: inherit; color: #241a22; background: #fff3d0; border: 3px solid #241a22; border-radius: 16px 11px 18px 12px / 12px 17px 11px 16px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .5); cursor: grab; touch-action: none; }
-.bf-charge img { position: absolute; left: 7px; top: -1px; width: 70px; height: 70px; }
+.bf-palette.bf-deux { width: 172px; }
+.bf-palette.bf-deux .bf-charge { width: 80px; height: 80px; } .bf-palette.bf-deux .bf-charge img { left: 10px; top: 2px; width: 54px; height: 54px; }
+.bf-charge { position: relative; width: 88px; height: 90px; padding: 0; font: inherit; color: #241a22; background: #fff3d0; border: 3px solid #241a22; border-radius: 16px 11px 18px 12px / 12px 17px 11px 16px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .5); cursor: grab; touch-action: none; }
+.bf-charge img { position: absolute; left: 10px; top: 2px; width: 62px; height: 62px; }
 .bf-charge b { position: absolute; left: -2px; right: -2px; bottom: 1px; font: 400 14px/1.1 "Bangers", sans-serif; letter-spacing: .4px; white-space: nowrap; }
 .bf-charge i { position: absolute; right: -7px; top: -8px; min-width: 24px; height: 24px; border-radius: 12px; background: #241a22; color: #ffd23c; font-style: normal; font-size: 15px; line-height: 24px; }
 .bf-charge.bf-vide { filter: grayscale(1); opacity: .5; }
@@ -155,6 +156,8 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .bf-devis-btn { font: 400 23px/1 "Bangers", sans-serif; letter-spacing: 1px; padding: 4px 20px 2px; visibility: hidden; } .bf-devis-btn.bf-vu { visibility: visible; }
 
 /* ─── le devis ─── */
+.bf-au-devis > .bf-magneto, .bf-au-devis > .bf-cameras { visibility: hidden; } .bf-au-devis .bf-devis-btn { visibility: hidden; }
+.bf-attend > .bf-magneto, .bf-attend > .bf-cameras { visibility: hidden; }
 .bf-devis { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 26px; background: rgba(36, 24, 40, .34); }
 .bf-feuille { position: relative; width: 430px; max-height: calc(100vh - 48px); overflow: auto; background: #fdf4da; border: 4px solid #241a22; border-radius: 6px 10px 5px 9px; box-shadow: 10px 12px 0 rgba(20, 10, 20, .5); padding: 14px 24px 16px; rotate: -1.200deg; animation: bf-tombe .4s cubic-bezier(.3, 1.4, .5, 1) both; box-sizing: border-box; }
 @keyframes bf-tombe { from { translate: 0 -70vh; rotate: 7deg; } }
@@ -165,13 +168,14 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .bf-etoiles { list-style: none; margin: 4px 0 0; padding: 0; max-width: 62%; } .bf-etoiles li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #8a7a78; }
 .bf-etoiles b { font-size: 27px; line-height: 1.05; color: #d8ccb0; -webkit-text-stroke: 2.500px #241a22; paint-order: stroke fill; }
 .bf-etoiles li.bf-oui { color: #241a22; } .bf-etoiles li.bf-oui b { color: #ffc61a; animation: bf-pan .5s .7s ease-out both; } .bf-etoiles li.bf-deja b { color: #f0dca0; }
-.bf-tampon { position: absolute; right: 16px; top: 52%; border: 5px solid; border-radius: 14px 9px 16px 11px; padding: 2px 14px 0; font: 400 40px/1 "Bangers", sans-serif; letter-spacing: 2px; text-transform: uppercase; text-align: center; rotate: -13deg; opacity: .9; mix-blend-mode: multiply; animation: bf-coup .3s .45s cubic-bezier(.4, 1.6, .5, 1) both; }
+.bf-tampon { position: absolute; right: 14px; top: 64%; border: 5px solid; border-radius: 14px 9px 16px 11px; padding: 2px 14px 0; font: 400 40px/1 "Bangers", sans-serif; letter-spacing: 2px; text-transform: uppercase; text-align: center; rotate: -13deg; opacity: .9; mix-blend-mode: multiply; animation: bf-coup .3s .45s cubic-bezier(.4, 1.6, .5, 1) both; }
 .bf-tampon small { display: block; font-size: 17px; }
+.bf-tampon.bf-seul { position: static; width: max-content; max-width: 90%; margin: 14px auto 4px; }
 @keyframes bf-coup { from { scale: 2.600; opacity: 0; } }
 .bf-ok { color: #2f8a4a; } .bf-ko { color: #c22e28; }
 .bf-blague { margin: 10px 0 0; font-size: 17px; line-height: 1.25; }
 .bf-feuille .bf-boutons { margin-top: 12px; flex-direction: row; flex-wrap: wrap; width: auto; }
-.bf-boutons { display: flex; flex-direction: column; gap: 12px; width: 230px; } .bf-boutons .bf-btn { font: 400 23px/1.05 "Bangers", sans-serif; letter-spacing: .8px; min-height: 52px; padding: 6px 14px 4px; } .bf-boutons .bf-encore { font-size: 27px; min-height: 76px; }
+.bf-boutons { display: flex; flex-direction: column; gap: 12px; width: 260px; } .bf-boutons .bf-btn { font: 400 23px/1.05 "Bangers", sans-serif; letter-spacing: .8px; min-height: 52px; padding: 6px 14px 4px; } .bf-boutons .bf-encore { font-size: 26px; min-height: 72px; }
 .bf-temoins { position: absolute; right: 24px; bottom: 12px; display: flex; align-items: flex-end; pointer-events: none; }
 .bf-temoins img { height: 160px; margin-left: -14px; } .bf-temoins img:nth-child(2) { height: 186px; } .bf-temoins img:nth-child(3) { height: 118px; }
 .bf-temoins img.bf-penche { rotate: 14deg; }
@@ -193,8 +197,8 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 
 /* ─── téléphone couché (390 de haut) ─── */
 @media (max-height: 500px) {
-  .bf-coin { top: 14px; right: 24px; } .bf-coin-g { top: 14px; }
-  .bf-enseigne { top: 14px; left: 24px; }
+  .bf-coin { top: 22px; right: 24px; } .bf-coin-g { top: 22px; }
+  .bf-enseigne { top: 22px; left: 24px; }
   .bf-enseigne h1 { font-size: 56px; -webkit-text-stroke-width: 6px; filter: drop-shadow(4px 5px 0 #c22e28); }
   .bf-slogan { font-size: 15px; margin: 6px 0 9px 8px; padding: 2px 12px 3px; }
   .bf-portes { gap: 8px; }
@@ -208,51 +212,53 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .bf-onglets { gap: 6px; }
   .bf-onglet { min-height: 46px; padding: 0 8px 0 5px; gap: 5px; } .bf-onglet b { width: 27px; height: 27px; line-height: 29px; font-size: 20px; } .bf-onglet span { font-size: 11px; max-width: 88px; } .bf-onglet i { font-size: 10px; display: none; }
   .bf-etiquette { font-size: 16px; min-height: 44px; padding: 2px 9px; }
-  .bf-haut { top: 10px; left: 24px; right: 24px; gap: 8px; }
+  .bf-haut { top: 22px; left: 24px; right: 24px; gap: 8px; }
   .bf-haut .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .bf-outils { gap: 6px; }
   .bf-contrat { padding: 1px 10px 3px; max-width: 250px; } .bf-contrat b { font-size: 18px; } .bf-contrat span, .bf-contrat i { display: none; } .bf-contrat.bf-ouverte span { display: block; font-size: 11px; } .bf-contrat.bf-ouverte i { display: block; font-size: 11px; }
   .bf-e-constructeur .bf-contrat i { display: block; font-size: 10px; }
-  .bf-palette { left: 24px; top: 62px; bottom: 96px; width: 60px; gap: 6px; }
-  .bf-palette.bf-deux { width: 172px; top: 60px; gap: 5px; }
+  .bf-palette { left: 24px; top: 74px; bottom: 96px; width: 60px; gap: 6px; }
+  .bf-palette.bf-deux { width: 172px; top: 72px; bottom: 94px; gap: 4px; }
+  .bf-palette.bf-deux .bf-charge { width: 54px; height: 52px; } .bf-palette.bf-deux .bf-charge img { left: 3px; top: 0; width: 46px; height: 46px; }
   .bf-charge { width: 56px; height: 52px; border-width: 2.500px; } .bf-charge img { left: 4px; top: 0; width: 47px; height: 47px; } .bf-charge b { display: none; } .bf-charge i { min-width: 18px; height: 18px; line-height: 18px; font-size: 12px; right: -5px; top: -5px; }
-  .bf-temps { left: 24px; right: 132px; bottom: 10px; height: 76px; gap: 6px; }
+  .bf-temps { left: 24px; right: 138px; bottom: 20px; height: 70px; gap: 6px; }
   .bf-ligne { margin: 0 18px 0 20px; }
   .bf-regle i { bottom: 16px; } .bf-regle i span { top: 11px; font-size: 11px; } .bf-regle i.bf-entier { height: 11px; }
   .bf-ligne::after { bottom: 21px; }
   .bf-bandes i { top: 5px; bottom: 22px; }
   .bf-pastille { bottom: calc(14px + var(--rang) * 17px); }
   .bf-curseur { bottom: 18px; }
-  .bf-poste { right: 18px; top: 60px; bottom: 8px; width: 110px; gap: 4px; }
+  .bf-poste { right: 24px; top: 70px; bottom: 20px; width: 104px; gap: 3px; }
   .bf-cadrans { gap: 3px; }
   .bf-cadran { width: 92px; display: grid; grid-template-columns: 46px 1fr; align-items: center; border-radius: 9px; padding: 1px 3px; }
   .bf-cadran svg { width: 44px; height: 29px; grid-row: span 2; } .bf-cadran b { font-size: 14px; } .bf-cadran small { font-size: 9px; }
   .bf-levier { width: 96px; height: 136px; } .bf-levier span { font-size: 18px; top: -6px; }
   .bf-loupe { width: 170px; } .bf-loupe b { font-size: 26px; }
-  .bf-bulle { font-size: 14px; padding: 5px 14px; top: 10px; } .bf-e-prepa .bf-bulle { top: 62px; } .bf-bulle .bf-bulle-tete { height: 48px; margin: -8px 0 -4px -6px; }
+  .bf-bulle { font-size: 14px; padding: 5px 14px; top: 22px; } .bf-e-prepa .bf-bulle { top: 74px; } .bf-bulle .bf-bulle-tete { height: 48px; margin: -8px 0 -4px -6px; }
   .bf-compte { top: 6%; } .bf-compte b { font-size: 90px; min-height: 90px; -webkit-text-stroke-width: 7px; } .bf-compte b.bf-mot { font-size: 54px; } .bf-compte span { font-size: 14px; }
   .bf-titre-chantier { font-size: 18px; padding: 4px 10px 2px; }
-  .bf-cameras { right: 18px; top: 62px; translate: 0 0; display: grid; grid-template-columns: 44px; gap: 3px; }
+  .bf-cameras { right: 24px; top: 72px; translate: 0 0; display: grid; grid-template-columns: 44px; gap: 3px; }
   .bf-cameras .bf-rond { width: 44px; height: 42px; min-width: 44px; min-height: 42px; }
   .bf-cameras .bf-rond svg { width: 23px; height: 23px; }
-  .bf-magneto { bottom: 10px; gap: 8px; right: 74px; }
+  .bf-magneto { bottom: 22px; gap: 8px; right: 80px; }
   .bf-magneto .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .bf-devis-btn { font-size: 17px; padding: 2px 10px; min-height: 44px; }
   .bf-devis { gap: 14px; justify-content: flex-start; padding-left: 24px; }
-  .bf-feuille { width: 380px; max-height: 372px; padding: 6px 16px 8px; rotate: -.6deg; }
+  .bf-feuille { width: 380px; max-height: 350px; padding: 6px 16px 8px; rotate: -.6deg; }
   .bf-feuille header b { font-size: 22px; } .bf-feuille header i { display: none; }
   .bf-client { margin: 3px 0 2px; font-size: 12px; }
   .bf-feuille table { font-size: 12px; } .bf-feuille td { padding: 0; } .bf-feuille tr.bf-petit { display: none; } .bf-feuille tr.bf-total td { font-size: 18px; }
   .bf-etoiles li { font-size: 12px; } .bf-etoiles b { font-size: 19px; }
-  .bf-tampon { font-size: 28px; border-width: 4px; top: 50%; }
+  .bf-tampon { font-size: 26px; border-width: 4px; top: 61%; }
   .bf-blague { font-size: 13px; margin-top: 4px; }
-  .bf-boutons { width: 180px; gap: 9px; } .bf-boutons .bf-btn { font-size: 18px; min-height: 46px; } .bf-boutons .bf-encore { font-size: 20px; min-height: 60px; }
-  .bf-temoins { right: 18px; } .bf-temoins img { height: 88px; margin-left: -10px; } .bf-temoins img:nth-child(2) { height: 100px; } .bf-temoins img:nth-child(3) { height: 66px; }
-  .bf-panneau { right: 18px; top: 60px; bottom: 8px; width: 148px; gap: 4px; }
-  .bf-choix { font-size: 12px; min-height: 44px; padding: 0 4px; }
+  .bf-boutons { width: 200px; gap: 9px; } .bf-boutons .bf-btn { font-size: 18px; min-height: 46px; } .bf-boutons .bf-encore { font-size: 20px; min-height: 60px; }
+  .bf-temoins { right: 24px; } .bf-temoins img { height: 88px; margin-left: -10px; } .bf-temoins img:nth-child(2) { height: 100px; } .bf-temoins img:nth-child(3) { height: 66px; }
+  .bf-panneau { right: 24px; top: 72px; bottom: 76px; width: 164px; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 6px; }
+  .bf-peintures { grid-column: span 2; }
+  .bf-choix { font-size: 11px; line-height: 1.15; min-height: 46px; padding: 0 3px; }
   .bf-panneau .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
-  .bf-exemples { bottom: 8px; gap: 5px; } .bf-exemple { font-size: 11px; min-height: 44px; padding: 0 7px; }
-  .bf-actions { left: 150px; right: 176px; bottom: 8px; gap: 8px; } .bf-actions .bf-gros { font-size: 19px; min-height: 46px; padding: 3px 10px 2px; border-width: 3px; }
+  .bf-exemples { bottom: 22px; gap: 5px; } .bf-exemple { font-size: 11px; min-height: 44px; padding: 0 7px; }
+  .bf-actions { left: 150px; right: 24px; bottom: 22px; gap: 8px; justify-content: flex-end; } .bf-actions .bf-gros { font-size: 19px; min-height: 46px; padding: 3px 10px 2px; border-width: 3px; }
   .bf-pm { gap: 5px; } .bf-pm .bf-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 26px; }
   .bf-main { width: 40px; height: 50px; }
 }

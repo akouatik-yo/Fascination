@@ -10,6 +10,7 @@ const Q = new URLSearchParams(location.search), mode = location.hash.slice(1) ||
 const charger = (u, bin) => new Promise((ok, ko) => { const x = new XMLHttpRequest(); x.open('GET', u); if (bin) x.responseType = 'arraybuffer'; x.onload = () => ok(bin ? x.response : JSON.parse(x.responseText)); x.onerror = ko; x.send(); });
 const TOUR = [['C0', 'timide', .3], ['D0', 'timide', .35], ['N0', 'costaude', .6], ['B0', 'retardataire', .9], ['A0', 'glaciale', 1.4], ['E0', 'timide', 1.4], ['C3', 'diva', 1.8], ['B2', 'gonflable', 2]], PLANS = { cheminee: [['h0d', 'costaude', .3]], noix: [['h0d', 'costaude', .3]] };
 (async () => {
+  if (Q.has('sansimages')) BF.images = {};
   const c = document.getElementById('c'); S = window.S = BF.scene(c, { qualite: +(Q.get('q') || 1), garder: Q.has('fige') }); S.taille(innerWidth, innerHeight); addEventListener('resize', () => S.taille(innerWidth, innerHeight));
   let film = null, id = Q.get('structure') || 'immeuble', par = {}; if (Q.get('film')) { const j = await charger(Q.get('film') + '.json'); film = BF.deballer(j, await charger(Q.get('film') + '.bin', true)); id = j.structure.id; par = j.structure.params || {}; }
   const st = BF.structures[id].batir(par); st.style = Q.get('style') || (id === 'mimosas' ? 'logements' : 'bureaux'); const im = !(st.trame && st.trame.rond), vx = im ? 10.43 : 2.6;

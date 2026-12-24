@@ -6,8 +6,6 @@ const BF = g.BF = g.BF || {};
 if (typeof document === 'undefined') return;
 const J = BF.jeu, { el, borne } = J;
 const s1 = (t) => t.toFixed(1).replace('.', ',') + ' s';
-const analyses = new Map();
-const analyser = (cle, S) => { if (!analyses.has(cle)) analyses.set(cle, BF.analyse(S)); return analyses.get(cle); };
 /* bruit des charges seules : deux bruits égaux dans les mêmes 0,3 s font +1 */
 BF.bruitPrevu = (ch) => ch.reduce((m, c) => { let q = 0; for (const d of ch) if (Math.abs(d.t - c.t) < .3) { const b = BF.charges[d.type].bruit; if (b) q += 2 ** b; } return Math.max(m, q > 1 ? Math.log2(q) : 0); }, 0);
 
@@ -29,7 +27,9 @@ BF.ecrans.prepa = function (racine, a, jet) {
   const haut = el('div', 'bf-haut', null, racine);
   J.bouton(haut, 'bf-rond', J.icones.retour, () => libre ? J.aller('constructeur') : J.aller('bureau', m.chapitre), 'Retour');
   const fiche = el('div', 'bf-contrat', `<b>${m.nom}</b><span>${m.phrase || ''}</span><i>${libre ? 'Tout est permis.' : m.etoiles[0].t}</i>`, haut);
-  fiche.addEventListener('click', () => fiche.classList.toggle('bf-ouverte'));
+  fiche.addEventListener('click', () => { clearTimeout(repli); fiche.classList.toggle('bf-ouverte'); });
+  /* au téléphone, la demande se lit d'abord en entier, puis se replie */
+  let repli = 0; if (J.petit() && !libre) fiche.classList.add('bf-ouverte');
   const outils = el('div', 'bf-outils', null, haut);
   const bd = J.bouton(outils, 'bf-rond', J.icones.defaire, () => remonter(-1), 'Annuler');
   const br = J.bouton(outils, 'bf-rond', J.icones.refaire, () => remonter(1), 'Refaire');
@@ -125,7 +125,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const d = BF.charges[type], deja = charges.findIndex((c) => c.accroche === acc.id), t = deja >= 0 ? charges[deja].t : 0;
     if (deja >= 0) charges.splice(deja, 1);
     const c = { accroche: acc.id, type, t }; if (d.fleche) c.sens = acc.x < (S.boite.x0 + S.boite.x1) / 2 ? 'gauche' : 'droite';
-    charges.push(c); J.son('pose'); J.garder('appris', true);
+    charges.push(c); oterMain(); J.son('pose'); J.garder('appris', true);
     choisi = d.fleche || d.double ? charges.length - 1 : -1; if (reste(type) <= 0) arme = null;
     if (!J.lire('dit:' + type, false)) { J.garder('dit:' + type, true); J.bulle('« ' + d.pose.replace(/^« |»$/g, '') + ' »', { duree: 2600 }); }
     noter();
@@ -204,11 +204,13 @@ BF.ecrans.prepa = function (racine, a, jet) {
   levier.addEventListener('pointermove', (e) => { if (!tire) return; tire.k = borne((e.clientY - tire.y) / (J.petit() ? 46 : 70), 0, 1); poignee.style.transform = `translateY(${tire.k * 46}px)`; });
   const lacher = () => {
     if (!tire) return; const k = tire.k; tire = null; levier.classList.remove('bf-tenu');
-    if (k >= .92) { if (!charges.length) J.bulle('« Il n’y a rien à faire descendre. »', { qui: 'solange', pose: 'regarde' }); else if (charges.some((c) => c.attendVers)) J.bulle('« La Jumelle cherche sa moitié. »', { qui: 'placide' }); else { J.aller('tir', { mission: m, charges: charges.map((c) => Object.assign({}, c)), libre }); return; } } else if (k < .15) { levier.classList.remove('bf-montre'); void levier.offsetWidth; levier.classList.add('bf-montre'); }
+    if (k >= .92) { if (!charges.length) J.bulle('« Il n’y a rien à faire descendre. »', { qui: 'solange', pose: 'regarde' }); else if (charges.some((c) => c.attendVers)) J.bulle('« La Jumelle cherche sa moitié. »', { qui: 'placide' }); else { J.aller('tir', { mission: m, S, charges: charges.map((c) => Object.assign({}, c)), libre }); return; } } else if (k < .15) { levier.classList.remove('bf-montre'); void levier.offsetWidth; levier.classList.add('bf-montre'); }
     poignee.style.transform = '';
   };
   levier.addEventListener('pointerup', lacher); levier.addEventListener('pointercancel', lacher);
 
+  /* ─── un toucher à côté ferme le menu ─── */
+  racine.addEventListener('pointerdown', (e) => { if (choisi < 0 || !menu.classList.contains('bf-vu') || menu.contains(e.target) || e.target === zone || e.target.closest('.bf-cible, .bf-pastille')) return; choisi = -1; fermerMenu(); dessinerCalque(); dessinerTemps(); }, true);
   /* ─── la main de la première fois ─── */
   let main = null;
   const oterMain = () => { if (main) { main.remove(); main = null; } };
@@ -220,24 +222,27 @@ BF.ecrans.prepa = function (racine, a, jet) {
   /* ─── mise en place ─── */
   function cadre() {
     const p = J.petit(), rp = palette.getBoundingClientRect(), rl = poste.getBoundingClientRect(), rt = temps.getBoundingClientRect();
-    J.cadrer(s, S, m, { x0: rp.right + (p ? 6 : 14), y0: p ? 74 : 112, x1: rl.left - (p ? 6 : 14), y1: rt.top - (p ? 2 : 8) });
+    const r = { x0: rp.right + (p ? 4 : 14), y0: p ? 72 : 112, x1: rl.left - (p ? 4 : 14), y1: rt.top + (p ? 2 : -8) };
+    /* une bâtisse étroite monte entre la fiche et les boutons, jusqu'en haut */
+    const b = S.boite, h = b.y1 + 2.2, rond = S.trame && S.trame.rond, l = b.x1 - b.x0 + (rond ? 4 : 2), gauche = fiche.getBoundingClientRect().right + 8, droite = outils.getBoundingClientRect().left - 8, ye = p ? 20 : 24, mil = (r.x0 + r.x1) / 2, demi = l * (r.y1 - ye) / h / 2;
+    if (mil - demi > gauche && mil + demi < droite) r.y0 = ye;
+    J.cadrer(s, S, m, r);
   }
   (async () => {
     await J.preparerScene(); await J.chargerPlanche(); if (!J.vivant(jet)) return;
     const cs = libre ? 'libre:' + JSON.stringify([m.structure, m.params, m.trous]) : m.id;
-    s.coupe(S, [], null, J.decor(m, S)); J.accessoires(s, m, S);
-    an = analyser(cs, S); s.analyse(an);
-    pret = true; dessinerPalette(); cadre(); tout(); s.dessiner(0); suivre(); attente.fin(); montrerMain();
+    s.coupe(S, [], null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
+    pret = true; if (fiche.classList.contains('bf-ouverte')) repli = setTimeout(() => fiche.classList.remove('bf-ouverte'), 6000); J.analyser(cs, S).then((r) => { if (!J.vivant(jet)) return; an = r; s.analyse(r); }); dessinerPalette(); cadre(); tout(); s.dessiner(0); suivre(); attente.fin(); montrerMain();
     /* le fils souffle la réponse après cinq échecs */
     const ech = libre ? 0 : J.lire('echecs:' + m.id, 0);
     if (ech >= 5 && m.demo && !charges.length) { poser(m.demo[0].type, BF.accroche(S, m.demo[0].accroche)); J.bulle('« Pardon. » La première est posée.', { qui: 'placide', pose: 'regarde' }); }
     else if (ech >= 3) J.bulle('« Maman, page 212. »', { qui: 'placide', pose: 'panique' });
   })().catch((e) => { console.error(e); g.erreurBF = e.stack || String(e); attente.texte('Le camion a calé.'); });
 
-  s && (s.avantRendu = () => { const mpp = 1 / (s._echelle || 10), px = J.petit() ? 34 : 56, k = px * mpp / 2.55; for (const q of s.posees || []) { q.m.scale.setScalar(k); q.m.position.z = q.z + .6; } });
+  s && (s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; const mpp = 1 / (s._echelle || 10), px = J.petit() ? 31 : 54, k = px * mpp / 2.55; for (const q of s.posees || []) { q.m.scale.setScalar(k); q.m.position.z = q.z + .6; } });
   J._prepa = { get charges() { return charges; }, ecran: (id) => ou(BF.accroche(S, id)), poser: (type, id, t) => { poser(type, BF.accroche(S, id)); if (t != null) { charges[charges.length - 1].t = t; noter(); } }, pret: () => pret };
   return {
-    quitter() { J._prepa = null; finEcoute(); },
+    quitter() { J._prepa = null; clearTimeout(repli); finEcoute(); },
     image(dt) { if (!pret) return; if (ecoute) battre(dt); retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); },
     taille() { if (!pret) return; cadre(); oterMain(); s.dessiner(0); tout(); },
   };

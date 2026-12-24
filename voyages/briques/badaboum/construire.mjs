@@ -25,7 +25,7 @@ const APRES = ['bf-bureau.js', 'bf-prepa.js', 'bf-constructeur.js'];
 const connus = new Set([...MOTEUR, ...RENDU, 'bf-rendu.js', ...JEU, ...APRES]);
 const autres = fs.readdirSync(ICI).filter((f) => /^bf-.*\.js$/.test(f) && !connus.has(f)).sort();
 const missions = existe('missions') ? fs.readdirSync(chemin('missions')).filter((f) => f.endsWith('.js')).sort().map((f) => 'missions/' + f) : [];
-const scripts = ['../refuge/vendor/three.min.js', '../fracas/fc-rendu-encre.js', '../son/moteur-son.js',
+const scripts = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', '../fracas/fc-rendu-encre.js', '../son/moteur-son.js',
   ...MOTEUR, ...autres.filter((f) => !/rendu/.test(f)), ...RENDU, ...autres.filter((f) => /rendu/.test(f)), 'bf-rendu.js', ...JEU, ...missions, ...APRES];
 
 /* 2. les contrôles (les mots interdits sont écrits en morceaux, pour que ce fichier ne se déclare pas lui-même) */

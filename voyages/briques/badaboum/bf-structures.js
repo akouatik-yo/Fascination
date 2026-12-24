@@ -45,6 +45,7 @@ BF.structures.immeuble = {
         m(`ng${e}`, N.x - LN / 2 + .1, N.z, .2, lz - .5); m(`nd${e}`, N.x + LN / 2 - .1, N.z, .2, lz - .5); m(`nf${e}`, N.x, N.z - lz / 2 + .36, LN - .44, .2);
       }
     }
+    const dq = (e, i, k, s) => dal(e, i, k) + (o.noyau === i && k === nq ? s : ''); /* dalle, ou sa bande côté g ou d près du noyau */
     /* noeuds */
     const dalles = (e, i, k) => { /* dalles qui touchent le poteau (i,k) */
       const r = []; for (const [a, b] of [[i - 1, k - 1], [i, k - 1], [i - 1, k], [i, k]]) if (a >= 0 && b >= 0 && a < tx && b < tz) r.push(o.noyau === a && b === nq ? dal(e, a, b) + (a < i ? 'd' : 'g') : dal(e, a, b)); return r; };
@@ -70,15 +71,15 @@ BF.structures.immeuble = {
         S.no(`ng${e}`, `nf${e}`, N.x - LN / 2 + .22, y + he / 2, N.z - lz / 2 + .36, X, Y, he, .2, .5); S.no(`nf${e}`, `nd${e}`, N.x + LN / 2 - .22, y + he / 2, N.z - lz / 2 + .36, X, Y, he, .2, .5);
       }
       const fa = (id, d, x, z, n, t, l) => { S.no(d(e), id, x, y + he - ep / 2, z, n, t, l * .7, .12, .1, { fM: 2.4, dl: .3, da: 1.1 }); S.no(e ? d(e - 1) : 'sol', id, x, y + .02, z, n, t, l * .7, .12, .025, { fM: 6, dl: .3, da: 1.1 }); };
-      for (let i = 0; i < tx; i++) { const x = x0 + (i + .5) * lx; fa(`fa${e}-${i}`, (q) => dal(q, i, tz - 1), x, z0 + tz * lz + .1, Z, X, lx); fa(`fr${e}-${i}`, (q) => o.noyau === i ? dal(q, i, 0) + 'g' : dal(q, i, 0), x, z0 - .1, [0, 0, -1], X, lx); }
-      for (let k = 0; k < tz; k++) { const z = z0 + (k + .5) * lz; fa(`fg${e}-${k}`, (q) => dal(q, 0, k), x0 - .1, z, [-1, 0, 0], Z, lz); fa(`fd${e}-${k}`, (q) => dal(q, tx - 1, k), x0 + tx * lx + .1, z, X, Z, lz); }
+      for (let i = 0; i < tx; i++) { const x = x0 + (i + .5) * lx; fa(`fa${e}-${i}`, (q) => dq(q, i, tz - 1, 'g'), x, z0 + tz * lz + .1, Z, X, lx); fa(`fr${e}-${i}`, (q) => dq(q, i, 0, 'g'), x, z0 - .1, [0, 0, -1], X, lx); }
+      for (let k = 0; k < tz; k++) { const z = z0 + (k + .5) * lz; fa(`fg${e}-${k}`, (q) => dq(q, 0, k, 'g'), x0 - .1, z, [-1, 0, 0], Z, lz); fa(`fd${e}-${k}`, (q) => dq(q, tx - 1, k, 'd'), x0 + tx * lx + .1, z, X, Z, lz); }
     }
     const H = E * he;
     if (o.enseigne) {
       const l = Math.min(tx * lx * .55, 11), d1 = Math.floor((tx - 1) / 2), dz = z0 + tz * lz - .5;
       S.el({ id: 'enseigne', genre: 'enseigne', x: x0 + (d1 + 1) * lx, y: H + 1.7, z: dz, l, h: 2.6, p: .3, matiere: 'acier', plein: .12, etage: E, travee: d1, porteur: false });
-      for (const q of [d1, d1 + 1]) if (q < tx) S.no(dal(E - 1, q, tz - 1), 'enseigne', x0 + (d1 + 1) * lx + (q === d1 ? -1 : 1) * l * .3, H + .2, dz, Y, X, .3, .3, .25);
-      const q = o.noyau != null ? Math.max(0, o.noyau - 2) : 0; S.el({ id: 'citerne', genre: 'citerne', x: x0 + (q + .5) * lx, y: H + 1.35, z: z0 + .5 * lz, l: 2.6, h: 2.6, p: 2.6, matiere: 'bois', plein: .7, etage: E, travee: q, porteur: false, forme: 'cylindre' }); S.no(dal(E - 1, q, 0), 'citerne', x0 + (q + .5) * lx, H, z0 + .5 * lz, Y, X, 1.6, 1.6, .05);
+      for (const q of [d1, d1 + 1]) if (q < tx) S.no(dq(E - 1, q, tz - 1, q === d1 ? 'd' : 'g'), 'enseigne', x0 + (d1 + 1) * lx + (q === d1 ? -1 : 1) * l * .3, H + .2, dz, Y, X, .3, .3, .25);
+      const q = o.noyau != null && o.noyau < 2 && tx > 1 ? Math.min(tx - 1, o.noyau + 1) : 0; S.el({ id: 'citerne', genre: 'citerne', x: x0 + (q + .5) * lx, y: H + 1.35, z: z0 + .5 * lz, l: 2.6, h: 2.6, p: 2.6, matiere: 'bois', plein: .7, etage: E, travee: q, porteur: false, forme: 'cylindre' }); S.no(dq(E - 1, q, 0, 'g'), 'citerne', x0 + (q + .5) * lx, H, z0 + .5 * lz, Y, X, 1.6, 1.6, .05);
       if (o.noyau != null) { const N = S.trame.noyau; S.el({ id: 'edicule', genre: 'edicule', x: N.x, y: H + 1.15, z: N.z, l: LN, h: 2.2, p: lz - .5, matiere: 'beton', plein: .45, etage: E, travee: o.noyau, porteur: false }); S.no(`ng${E - 1}`, 'edicule', N.x - LN / 2 + .1, H, N.z, Y, Z, 3, .2, .4); S.no(`nd${E - 1}`, 'edicule', N.x + LN / 2 - .1, H, N.z, Y, Z, 3, .2, .4); }
     }
     /* accroches : C0 (file C au rez), N0 (noyau), BC3 (poutre entre B et C au plafond du niveau 3) */
@@ -118,7 +119,7 @@ BF.structures.cheminee = {
 };
 /* les bâtiments des missions : des réglages de l'immeuble et de la cheminée */
 const deriver = (base, nom, p) => ({ nom, batir: (o) => BF.structures[base].batir(Object.assign({ nom }, p, o || {})) });
-BF.structures.mimosas = deriver('immeuble', 'Les Mimosas', { etages: 4, tx: 3, tz: 2, noyau: null, enseigne: false });
+BF.structures.mimosas = deriver('immeuble', 'Les Mimosas', { etages: 4, tx: 3, tz: 2, noyau: null, enseigne: false, raideur: 1.42, nappe: 1.15, porte: .315 });
 BF.structures.pluvier = deriver('immeuble', 'La Tour Pluvier', { etages: 8, tx: 2, tz: 2, noyau: null, enseigne: false });
 BF.structures.hotel = deriver('immeuble', 'Le Grand Hôtel Moderne', { etages: 8, tx: 4, tz: 2, noyau: 2 });
 BF.structures.noix = deriver('cheminee', 'La cheminée du Casse-Noix', { hauteur: 40 });

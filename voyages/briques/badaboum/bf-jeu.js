@@ -72,7 +72,20 @@ J.scene = function () {
 };
 J.toile = (v) => { if (toile) toile.style.display = v ? 'block' : 'none'; return toile; };
 /* attend les images, compile sans figer */
-J.preparerScene = async () => { const s = J.scene(); if (!s) throw new Error('pas de dessin possible'); await s.imagesPretes(); await s.preparer(); };
+J.preparerScene = async () => { const s = J.scene(); if (!s) throw new Error('pas de dessin possible'); g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: 0, total: 3 }; try { await s.imagesPretes(); await s.preparer((n) => { g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: n, total: 3 }; }); } finally { g.VOYAGES_PREPARE = null; } };
+/* qui porte quoi : le calcul se fait à côté, l'écran ne se fige pas */
+const analyses = new Map();
+J.analyser = function (cle, S) {
+  if (analyses.has(cle)) return analyses.get(cle);
+  const p = new Promise((ok) => {
+    const ici = () => setTimeout(() => ok(BF.analyse(S)), 30);
+    try {
+      const url = URL.createObjectURL(new Blob(['var BF={};self.BF=BF;' + BF.sources.map((f) => '(' + f + ')(self);').join('\n') + ';self.onmessage=function(e){self.postMessage(BF.analyse(e.data));};'], { type: 'text/javascript' }));
+      const w = new Worker(url), fin = () => { w.terminate(); URL.revokeObjectURL(url); }; w.onmessage = (e) => { fin(); ok(e.data); }; w.onerror = () => { fin(); ici(); }; w.postMessage(S);
+    } catch (e) { ici(); }
+  });
+  analyses.set(cle, p); if (analyses.size > 40) analyses.delete(analyses.keys().next().value); return p;
+};
 
 /* ─── les écrans ─── */
 let courant = null, nomCourant = '', jeton = 0;
@@ -118,7 +131,11 @@ E.titre = function (racine) {
   J.bouton(p, 'bf-gros bf-turquoise', 'Chantier libre', () => J.aller('constructeur'));
   J.bouton(p, 'bf-gros bf-creme', 'Juste regarder', () => J.regarder(0));
   J.boutonSon(racine).classList.add('bf-coin');
-  return {};
+  /* personne ne touche à rien : les chantiers passent tout seuls */
+  let veille = 0;
+  const attendre = () => { clearTimeout(veille); veille = setTimeout(() => { if (!document.hidden) J.regarder(0); else attendre(); }, 22000); };
+  racine.addEventListener('pointerdown', attendre); attendre();
+  return { quitter() { clearTimeout(veille); } };
 };
 
 /* ─── « Juste regarder » : les chantiers passent tout seuls ─── */
@@ -138,20 +155,25 @@ J.voisins = function (m, S) {
   const b = S.boite; return (m.voisins || []).map((v) => { const l = v.l || 7, h = v.h || 6, p = v.p || 7; return { id: v.id, modele: v.modele || (v.id === 'odette' ? 'odette' : null), x: v.cote > 0 ? b.x1 + v.d + l / 2 : b.x0 - v.d - l / 2, z: 0, l, h, p, fragile: v.fragile == null ? .6 : v.fragile, d: v.d, cote: v.cote, nom: v.nom, chose: v.chose }; });
 };
 J.decor = (m, S) => ({ decor: m.decor || 'ville', voisins: J.voisins(m, S).filter((v) => v.modele).map((v) => ({ id: v.id, modele: v.modele, x: v.x, z: 0 })) });
+/* le même décor ne se rebâtit pas deux fois */
+J.decorNeuf = (s, m, S) => { const d = J.decor(m, S), k = JSON.stringify([d, S.boite]); if (s.ville && s._cleDecor === k) return undefined; s._cleDecor = k; return d; };
 J.zone = (m, S) => m.zone ? { x0: S.boite.x0 + m.zone[0] * (S.boite.x1 - S.boite.x0), x1: S.boite.x1 + m.zone[1] } : null;
 /* la demande au moteur : temps en ms ; la Patronne commande tout ce qui est prévu après elle */
 J.tirs = function (charges) {
   return charges.map((c) => { const q = { accroche: c.accroche, type: c.type, t: Math.round(c.t * 1000), sens: c.sens, vers: c.vers }; if (c.type === 'patronne') q.ordres = charges.map((d, k) => ({ d, k })).filter((x) => x.d.type !== 'patronne' && x.d.t >= c.t).slice(0, 8).map((x) => ({ k: x.k, dt: Math.round((x.d.t - c.t) * 1000) })); return q; });
 };
 /* les objets qui ne sont pas des maisons (la noix, la voie) : de petits maillages à nous */
-J.accessoires = function (s, m, S, film) {
+J.accessoires = function (s, m, S) {
   if (s.gAccessoires) { s.scene3D.remove(s.gAccessoires); s.gAccessoires = null; }
   const T = g.THREE, mat = BF.encre; if (!T || !mat || !m) return; const gr = new T.Group();
+  /* BF.fondre cuit la couleur dans les sommets : sans lui la pièce sort blanche */
+  const cuit = (geo, coul, matiere, x, y, z, ry) => { const n = new T.Mesh(geo, mat(coul, matiere)); n.position.set(x, y, z); n.rotation.y = ry || 0; const h = new T.Group(); h.add(n); return BF.fondre(h); };
   for (const v of J.voisins(m, S)) {
-    const coup = film && film.bilan ? ((film.bilan.voisins.find((q) => q.id === v.id) || {}).coup || 0) : 0;
-    if (v.chose === 'noix') { const q = new T.Group(); q.position.set(v.x, 0, v.z); const c = new T.Mesh(new T.BoxGeometry(3.4, .8, 3.4), mat('#b81f3a', 5)); c.position.y = .4; q.add(c); const moities = [-1, 1].map((sg) => { const n = new T.Mesh(new T.SphereGeometry(1.45, 18, 14, sg < 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI), mat('#b5793c', 1, .2)); n.position.set(0, 2.15, 0); n.rotation.y = Math.PI / 2; q.add(n); return n; }); q.userData.ouvrir = (k) => moities.forEach((n, i) => { const sg = i ? 1 : -1; n.position.x = sg * k * 1.1; n.position.y = 2.15 - k * .5; n.rotation.z = -sg * k * 1.1; }); q.userData.coup = coup; gr.add(q); }
-    if (v.chose === 'voie') { for (const dx of [-.6, .6]) { const r = new T.Mesh(new T.BoxGeometry(.16, .22, 16), mat('#5b6a78', 0, .5)); r.position.set(v.x + dx, .25, v.z); gr.add(r); } for (let z = -7.5; z <= 7.5; z += 1.2) { const t = new T.Mesh(new T.BoxGeometry(2, .16, .4), mat('#7a5232', 1)); t.position.set(v.x, .08, v.z + z); gr.add(t); } }
+    if (v.chose === 'noix') { const q = new T.Group(); q.position.set(v.x, 0, v.z); q.add(cuit(new T.BoxGeometry(3.4, .8, 3.4), '#b81f3a', 5, 0, .4, 0)); const moities = [-1, 1].map((sg) => { const n = new T.Group(); n.add(cuit(new T.SphereGeometry(1.45, 18, 14, sg < 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI), '#b5793c', 1, 0, 0, 0), cuit(new T.TorusGeometry(1.44, .09, 8, 30), '#8a5528', 1, 0, 0, 0, Math.PI / 2)); n.position.y = 2.15; q.add(n); return n; }); q.userData.ouvrir = (k) => moities.forEach((n, i) => { const sg = i ? 1 : -1; n.position.x = sg * k * 1.2; n.position.y = 2.15 - k * .5; n.rotation.z = -sg * k * 1.1; }); gr.add(q); }
+    if (v.chose === 'voie') { for (const dx of [-.6, .6]) gr.add(cuit(new T.BoxGeometry(.16, .22, 16), '#5b6a78', 0, v.x + dx, .25, v.z)); for (let z = -7.5; z <= 7.5; z += 1.2) gr.add(cuit(new T.BoxGeometry(2, .16, .4), '#7a5232', 1, v.x, .08, v.z + z)); }
   }
+  /* le trou où la bâtisse doit finir : creusé au sol, bordé de rubalise et de deux fanions */
+  const z = J.zone(m, S); if (z) { const x0 = Math.max(z.x0, S.boite.x1 + .6), x1 = z.x1, l = x1 - x0, pz = Math.max(5, S.boite.z1 + 1); gr.add(cuit(new T.BoxGeometry(l, .08, pz * 2), '#6a4630', 1, x0 + l / 2, .04, 0)); for (const zz of [-pz, pz]) for (let i = 0; i < l / 1.6; i++) gr.add(cuit(new T.BoxGeometry(Math.min(1.6, l - i * 1.6), .16, .5), i % 2 ? '#2a2028' : '#f2c21c', 0, x0 + i * 1.6 + Math.min(.8, (l - i * 1.6) / 2), .1, zz)); for (const x of [x0 + .2, x1 - .2]) { gr.add(cuit(new T.BoxGeometry(.18, 3.2, .18), '#3a4450', 0, x, 1.6, pz)); gr.add(cuit(new T.BoxGeometry(1.5, .9, .08), '#e2352c', 0, x + .8, 2.7, pz)); } }
   s.gAccessoires = gr; s.scene3D.add(gr);
 };
 
@@ -161,12 +183,13 @@ E.tir = function (racine, a, jet) {
   const voile = el('div', 'bf-compte', null, racine), chiffre = el('b', null, '', voile), sous = el('span', null, 'Aplomb vérifie que c’est vide.', voile), oiseau = J.tete('pigeon', 'regarde', 'bf-vol', racine);
   let travail = null, film = null, pret = false, fini = false; const minut = [];
   const plus = (f, ms) => minut.push(setTimeout(() => { if (J.vivant(jet)) f(); }, ms));
-  const passer = () => { if (fini || !pret || !film || !film.fini) return; fini = true; J.aller('spectacle', { mission: m, S, film, charges, regarder: a.regarder, libre: a.libre, souffle: a.souffle }); };
+  /* le spectacle commence dès que le film a de l'avance : la suite se calcule pendant qu'on regarde */
+  const passer = () => { if (fini || !pret || !film || !(film.fini || (!a.souffle && a.regarder == null && film.duree >= 2.5))) return; fini = true; J.aller('spectacle', { mission: m, S, film, travail, charges, regarder: a.regarder, libre: a.libre, souffle: a.souffle }); };
   (async () => {
     await J.preparerScene(); if (!J.vivant(jet)) return;
-    s.coupe(S, charges.filter((c) => c.type !== 'souffle'), a.libre ? null : BF.analyse(S), J.decor(m, S)); J.accessoires(s, m, S); J.cadrer(s, S, m, { x0: 40, y0: 40, x1: innerWidth - 40, y1: innerHeight - 40 });
+    s.coupe(S, charges.filter((c) => c.type !== 'souffle'), null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S); J.cadrer(s, S, m, { x0: 40, y0: 40, x1: innerWidth - 40, y1: innerHeight - 40 });
     travail = BF.travail({ structure: S, charges: J.tirs(charges), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: 0, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3 }, {
-      tranche: (f) => { if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
+      tranche: (f) => { if (J.vivant(jet) && pret) { film = f; passer(); } if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
     film = travail.film;
     const court = a.regarder != null || a.souffle, d = court ? 250 : 640; J.son('levier');
     ['3', '2', '1'].forEach((n, i) => plus(() => { chiffre.textContent = n; chiffre.classList.remove('bf-pan'); void chiffre.offsetWidth; chiffre.classList.add('bf-pan'); J.son(court ? 'tic' : 'sifflet'); }, i * d));
@@ -180,7 +203,7 @@ J.retourPrepa = (a) => { if (a.regarder != null) J.aller('titre'); else if (a.so
 /* cadre la vue en coupe dans le rectangle libre (px) : une caméra droite, longue focale */
 J.cadrer = function (s, S, m, r) {
   if (!s) return; const L = innerWidth, H = innerHeight, b = S.boite, fov = 20, t = Math.tan(fov * Math.PI / 360);
-  const rond = S.trame && S.trame.rond, x0 = b.x0 - (rond ? 9 : 2.5), x1 = b.x1 + (rond ? 9 : 2.5), y0 = -1.2, y1 = b.y1 + 1;
+  const rond = S.trame && S.trame.rond, x0 = b.x0 - (rond ? 9 : 2.5), x1 = b.x1 + (m && m.zone ? 14 : rond ? 9 : 2.5), y0 = -1.2, y1 = b.y1 + 1;
   const k = Math.min((r.x1 - r.x0) / (x1 - x0), (r.y1 - r.y0) / (y1 - y0)), d = H / (2 * t * k);
   const cx = (x0 + x1) / 2 - ((r.x0 + r.x1) / 2 - L / 2) / k, cy = (y0 + y1) / 2 + ((r.y0 + r.y1) / 2 - H / 2) / k;
   s.libre = { pos: [cx, cy + d * .035, b.z1 + d], but: [cx, cy, b.z1], fov }; s.plan('coupe'); s._echelle = k;
@@ -191,8 +214,8 @@ const CAMERAS = [['auto', 'Au choix du chef'], ['large', 'De loin'], ['pied', 'A
 E.spectacle = function (racine, a, jet) {
   const m = a.mission, s = J.scene(), S = a.S, film = a.film; J.toile(true); s.libre = null;
   if (a.souffle) { film.charges = []; film.evenements = film.evenements.filter((e) => e.type !== 'charge'); }
-  let t = 0, joue = false, lent = false, cam = 'auto', pret = false, ie = 0, devisMontre = false, plan = '', dernierChoc = -9, grondé = false;
-  const attente = J.attente('La poussière se prépare…');
+  let annonce = false, t = 0, joue = false, lent = false, cam = 'auto', pret = false, ie = 0, devisMontre = false, plan = '', dernierChoc = -9, grondé = false;
+  const attente = J.attente('La poussière se prépare…'); racine.classList.add('bf-attend');
   const haut = el('div', 'bf-haut', null, racine);
   J.bouton(haut, 'bf-rond', J.icones.retour, () => J.retourPrepa(a), 'Retour');
   el('div', 'bf-titre-chantier', m.nom, haut);
@@ -206,7 +229,7 @@ E.spectacle = function (racine, a, jet) {
   const barre = el('div', 'bf-barre', null, bas), piste = el('div', 'bf-piste', null, barre), jauge = el('i', null, null, piste), curseur = el('em', null, null, piste);
   const bd = J.bouton(bas, 'bf-devis-btn bf-jaune', a.regarder != null ? 'Chantier suivant' : a.souffle ? 'Verdict' : 'Le devis', () => { if (a.regarder != null) J.regarder(a.regarder + 1); else montrerDevis(); });
   const maj = () => { bj.innerHTML = joue ? J.icones.pause : J.icones.jouer; };
-  const rembobiner = () => { t = 0; ie = 0; grondé = false; dernierChoc = -9; const q = racine.querySelector('.bf-devis'); if (q) q.remove(); };
+  const rembobiner = () => { t = 0; ie = 0; grondé = false; dernierChoc = -9; racine.classList.remove('bf-au-devis'); const q = racine.querySelector('.bf-devis'); if (q) q.remove(); };
   const placer = (nt) => { const av = t; t = borne(nt, 0, s.duree); if (t < av) { ie = 0; const ev = film.evenements; while (ie < ev.length && ev[ie].t <= t) ie++; grondé = false; dernierChoc = t - 1; } };
   /* le doigt : la barre, ou n'importe où sur le spectacle (vers la droite : on avance) */
   let prise = null;
@@ -226,25 +249,27 @@ E.spectacle = function (racine, a, jet) {
   }
   function director() {
     if (cam !== 'auto') return cam; const t1 = s.eclairs && s.eclairs.length ? s.eclairs[0].t : 0, tv = s.tVoisin;
-    if (t < t1 + .9) return 'large'; if (t < t1 + 3.3 && S.boite.y1 > 14) return 'pied'; if (tv < 1e8 && t > tv - .6 && t < tv + 2.2 && s.ville.voisins.length) return 'voisin'; if (t > s.duree - 2.6 && s.duree > 6) return 'ciel'; return 'large';
+    if (t < t1 + .9) return 'large'; if (t < t1 + 3.3 && S.boite.y1 > 14) return 'pied'; if (tv < 1e8 && t > tv - .6 && t < tv + 2.2 && s.ville.voisins.some((q) => q.v.x > 0)) return 'voisin'; const f = film.bilan ? film.bilan.duree : 1e9; if (t > f - 1.2 && t < f + 1.6 && f > 6) return 'ciel'; return 'large';
   }
-  function montrerDevis() { joue = false; maj(); if (!racine.querySelector('.bf-devis')) { devisMontre = true; J.devis(racine, a, () => { rembobiner(); joue = true; maj(); }); } }
+  function montrerDevis() { if (!film.bilan) return; joue = t < s.duree; maj(); racine.classList.add('bf-au-devis'); if (!racine.querySelector('.bf-devis')) { devisMontre = true; J.devis(racine, a, () => { devisMontre = true; rembobiner(); joue = true; maj(); }); } }
   (async () => {
     await J.preparerScene(); if (!J.vivant(jet)) return;
-    film.structure = S; s.film(film, J.decor(m, S)); J.accessoires(s, m, S, film);
-    while (s.avancer(14) < 1) { await new Promise((r) => requestAnimationFrame(r)); if (!J.vivant(jet)) return; }
-    s.avancer(1); await s.imagesPretes(); await s.preparer(); if (!J.vivant(jet)) return;
-    attente.fin(); s.plan('large'); pret = true; joue = true; maj();
+    film.structure = S; s.film(film, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
+    while (s.avancer(14) < 1 && s.disponible < 3) { await new Promise((r) => requestAnimationFrame(r)); if (!J.vivant(jet)) return; }
+    await s.imagesPretes(); await s.preparer(); if (!J.vivant(jet)) return;
+    attente.fin(); racine.classList.remove('bf-attend'); s.plan('large'); pret = true; joue = true; maj();
   })().catch((e) => { console.error(e); attente.texte('Le projecteur a calé.'); });
   J._lecture = () => ({ t, duree: s.duree, pret, joue, voir(x) { joue = false; placer(x); maj(); }, camera(c) { cam = c; }, devis: montrerDevis });
   return {
-    quitter() { J._lecture = null; },
+    quitter() { J._lecture = null; if (!film.fini && a.travail) a.travail.arreter(); },
     image(dt) {
-      if (!pret) return; const av = t;
-      if (joue) { t = Math.min(s.duree, t + dt * (lent ? .25 : 1)); bruiter(av, t); if (t >= s.duree) { joue = false; maj(); if (a.regarder != null) setTimeout(() => { if (J.vivant(jet)) J.regarder(a.regarder + 1); }, 2200); else if (!devisMontre) setTimeout(() => { if (J.vivant(jet) && !devisMontre) montrerDevis(); }, 900); } }
+      if (!pret) return; const av = t, complet = s.avancer(6) >= 1 && film.fini !== false, limite = complet ? s.duree : Math.max(0, Math.min(s.duree, s.disponible - .05));
+      if (joue) { t = Math.max(t, Math.min(limite, t + dt * (lent ? .25 : 1))); bruiter(av, t); if (t >= s.duree) { joue = false; maj(); }
+        /* le devis arrive quand tout est tombé ; la poussière retombe derrière */
+        const fin = film.bilan ? Math.min(s.duree, film.bilan.duree + 3) : 1e9; if (t >= fin && !annonce) { annonce = true; if (a.regarder != null) setTimeout(() => { if (J.vivant(jet)) J.regarder(a.regarder + 1); }, 2500); else if (!devisMontre) { devisMontre = true; if (!racine.querySelector('.bf-devis')) { racine.classList.add('bf-au-devis'); J.devis(racine, a, () => { rembobiner(); joue = true; maj(); }); } } } }
       const p = director(); if (p !== plan) { plan = p; s.plan(p, false); }
-      if (s.gAccessoires) for (const q of s.gAccessoires.children) if (q.userData.ouvrir && q.userData.coup > .02) { if (q.userData.tc == null) { const e = film.evenements.find((e) => e.type === 'touche-voisin' && e.voisin === 'noix'); q.userData.tc = e ? e.t : 1e9; } q.userData.ouvrir(borne((t - q.userData.tc) / .35, 0, 1)); }
-      s.a(t); s.dessiner(dt); const k = s.duree ? t / s.duree : 0; jauge.style.width = k * 100 + '%'; curseur.style.left = k * 100 + '%';
+      if (s.gAccessoires) for (const q of s.gAccessoires.children) if (q.userData.ouvrir) { if (q.userData.tc == null || q.userData.tc >= 1e9) { const e = film.evenements.find((e) => e.type === 'touche-voisin' && e.voisin === 'noix' && e.force > .03); q.userData.tc = e ? e.t : 1e9; } q.userData.ouvrir(borne((t - q.userData.tc) / .35, 0, 1)); }
+      s.a(t); s.dessiner(dt); if (p === 'ciel') for (const q of s.ville.equipe) q.visible = false; const k = s.duree ? t / s.duree : 0; jauge.style.width = k * 100 + '%'; curseur.style.left = k * 100 + '%';
       bd.classList.toggle('bf-vu', t > Math.min(s.duree - .2, 5));
     },
     taille() {},
@@ -256,10 +281,12 @@ const RESERVES = ['Balayage : non compris. Vraiment non compris.', 'Émotion du 
 J.devis = function (racine, a, revoir) {
   const m = a.mission, film = a.film, b = film.bilan, v = BF.juger(m, b, a.charges);
   const voile = el('div', 'bf-devis', null, racine), f = el('div', 'bf-feuille', null, voile);
+  /* un toucher à côté range le devis (le bouton le ressort) */
+  voile.addEventListener('pointerdown', (e) => { if (e.target !== voile) return; voile.remove(); racine.classList.remove('bf-au-devis'); });
   el('header', null, '<b>Badaboum &amp; Fils</b><i>Tout doit descendre</i>', f);
   if (a.souffle) {
     el('p', 'bf-client', m.nom, f);
-    const tient = b.demolie < .05; el('div', 'bf-tampon ' + (tient ? 'bf-ok' : 'bf-ko'), tient ? 'Tient<small>pour l’instant</small>' : 'Ne tient pas', f);
+    const tient = b.demolie < .05; el('div', 'bf-tampon bf-seul ' + (tient ? 'bf-ok' : 'bf-ko'), tient ? 'Tient<small>pour l’instant</small>' : 'Ne tient pas', f);
     el('p', 'bf-blague', tient ? '« On peut poser les charges. » Aplomb tamponne.' : '« C’était gratuit. » Aplomb note que le vent suffit.', f);
     const bs = el('div', 'bf-boutons', null, f); if (tient) J.bouton(bs, 'bf-jaune', 'Poser les charges', () => J.aller('prepa', { libre: true })); J.bouton(bs, 'bf-turquoise', 'Rebâtir', () => J.aller('constructeur')); J.bouton(bs, 'bf-creme', 'Revoir', () => { voile.remove(); revoir(); });
     J.son('tampon'); return;

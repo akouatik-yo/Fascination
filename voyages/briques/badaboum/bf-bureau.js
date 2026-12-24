@@ -18,16 +18,16 @@ const LOCALES = [
     etoiles: [{ t: 'La tour dans le trou' }, { t: '2 charges seulement', ok: (b, c) => c.length <= 2 }, { t: '8 morceaux sur 10 dedans', ok: (b) => b.dansZone >= .8 }],
     bravo: '« Un trou, une tour : il n’y a plus ni l’un ni l’autre. Madame s’ennuie un peu. »', rates: ['« Elle penche. On va dire que c’était le projet. »', '« Le trou va bien, merci. »'] },
   { id: 'hotel', num: 3, chapitre: 1, nom: 'Grand Hôtel Moderne', client: 'M. Moderne', phrase: '« La boulangerie à gauche, la dame à droite. Vous avez ce qu’il y a entre. »', structure: 'hotel', style: 'hotel', decor: 'ville', vignette: { e: 8, tx: 4, noyau: 2 }, prix: 1010,
-    voisins: [{ id: 'mie', modele: 'boulangerie', cote: -1, d: 5, nom: 'La boulangerie' }, odette(1, 6)], stock: { timide: 5, costaude: 1, retardataire: 2 }, tas: 6.5, demo: T('C0 timide 0,D0 timide 0,N0 costaude 0.3 gauche,B0 timide 0.6,A0 timide 1.1,E0 timide 1.1'),
+    voisins: [{ id: 'mie', modele: 'boulangerie', cote: -1, d: 5, nom: 'La boulangerie' }, odette(1, 6)], stock: { timide: 5, costaude: 1, retardataire: 2 }, tas: 7.6, demo: T('C0 timide 0,D0 timide 0,N0 costaude 0.3 gauche,B0 timide 0.6,A0 timide 1.1,E0 timide 1.1'),
     etoiles: [{ t: 'Tombé, voisins entiers' }, { t: '1 000 F au plus', ok: (b, c, p) => p <= 1000 }, { t: 'Gravats près du pied', ok: (b) => Math.max(b.debord.gauche, b.debord.droite) <= 5 }],
     bravo: '« Odette n’a pas renversé une goutte. Elle a remis un sucre. »', rates: ['« L’ascenseur est toujours là. Il attend quelqu’un. »', '« Il en reste un bon morceau. »'] },
   { id: 'acacias', num: 4, chapitre: 1, nom: 'La barre des Acacias', client: 'La crèche', phrase: '« Bébé vient de s’endormir. On ne vous dira pas combien de temps ça a pris. »', structure: 'immeuble', params: { nom: 'La barre des Acacias', etages: 5, tx: 10, tz: 1, noyau: null, enseigne: false }, style: 'logements', decor: 'banlieue', vignette: { e: 5, tx: 10 }, prix: 1160,
-    voisins: [{ id: 'creche', modele: 'boulangerie', cote: 1, d: 8, nom: 'La crèche' }, odette(-1, 7)], stock: { timide: 8, grignoteuse: 1, ronfleuse: 1, diva: 1 }, tas: 5.4, bruitMax: 5.5, demo: T('F0 ronfleuse 0,A0 timide 0.3,B0 timide 0.3,D0 timide 0.3,E0 timide 0.3,G0 timide 0.3,H0 timide 0.3,J0 timide 0.3,K0 timide 0.3'),
+    voisins: [{ id: 'creche', modele: 'boulangerie', cote: 1, d: 8, nom: 'La crèche' }, odette(-1, 7)], stock: { timide: 8, grignoteuse: 1, ronfleuse: 1, diva: 1 }, tas: 6.1, bruitMax: 5.5, demo: T('F0 ronfleuse 0,A0 timide 0.3,B0 timide 0.3,D0 timide 0.3,E0 timide 0.3,G0 timide 0.3,H0 timide 0.3,J0 timide 0.3,K0 timide 0.3'),
     etoiles: [{ t: 'Tombé sans réveiller Bébé' }, { t: '900 F au plus', ok: (b, c, p) => p <= 900 }, { t: 'Bruit 5 au plus', ok: (b) => b.bruit <= 5 }],
     bravo: '« Bébé a souri. C’était peut-être un gaz. »', rates: ['« La barre est toujours là. Bébé aussi. »', '« Un bout debout. On y met la crèche ? »'] },
   { id: 'noix', num: 5, chapitre: 2, nom: 'La noix', client: 'Confrérie du Casse-Noix', phrase: '« Elle fait trois mètres. Nous avons essayé avec les dents. »', structure: 'noix', style: 'bureaux', decor: 'usine', vignette: { fut: 1 }, prix: 410,
     voisins: [odette(1, 25), { id: 'noix', chose: 'noix', cote: 1, d: 15.5, l: 3, h: 3, p: 3, fragile: .3, nom: 'La noix' }, { id: 'voie', chose: 'voie', cote: -1, d: 6, l: 2, h: .6, p: 14, nom: 'La voie' }], stock: { costaude: 1, retardataire: 1, glaciale: 1, timide: 1 }, tas: 9, ouvrir: 'noix', demo: T('h20d costaude 0 droite,h0d retardataire 5'),
-    etoiles: [{ t: 'La noix ouverte, voisins entiers' }, { t: 'Odette sans une miette', ok: (b) => coup(b, 'odette') < .05 }, { t: 'Pas une brique sur la voie', ok: (b) => coup(b, 'voie') <= 0 }],
+    etoiles: [{ t: 'La noix ouverte, voisins entiers' }, { t: 'Odette à peine poudrée', ok: (b) => coup(b, 'odette') < .12 }, { t: 'La voie à peine rayée', ok: (b) => coup(b, 'voie') < .1 }],
     bravo: '« Elle était vide. La Confrérie l’a très bien pris. Un membre pleure. »', rates: ['« La noix va très bien. »', '« Le train de 8 h 12 passera par la cheminée. »'] },
 ];
 const BIENTOT = [
@@ -70,7 +70,8 @@ const J = BF.jeu, { el } = J;
 /* ─── les croquis des fiches ─── */
 const croquis = (v) => {
   const E = '#241a22', sol = '<path d="M4 76h92" stroke="#241a22" stroke-width="3" stroke-linecap="round"/>';
-  const s = (d) => `<svg viewBox="0 0 100 82" aria-hidden="true"><g stroke="${E}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${d}</g>${sol}</svg>`;
+  const larg = v.e ? Math.max(48, Math.min(13, 80 / v.tx) * v.tx + 12) : v.fut ? 76 : 100;
+  const s = (d) => `<svg viewBox="${50 - larg / 2 + (v.fut ? 6 : 0)} 0 ${larg} 82" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><circle cx="84" cy="14" r="8" fill="#ffd23c"/><path d="M-20 70q20-9 38-1 22-12 44-1 26-10 58 2v20h-140z" fill="#a9c566"/><g stroke="${E}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${d}</g>${sol}</svg>`;
   if (v.e) {
     const h = Math.min(8.4, 66 / v.e), l = Math.min(13, 80 / v.tx), w = l * v.tx, x = 50 - w / 2, y = 75 - h * v.e, coul = v.tx > 6 ? '#f2c879' : v.noyau != null ? '#e9a56a' : v.tx < 3 ? '#9fc3cc' : '#f4dc7a';
     let d = `<rect x="${x}" y="${y}" width="${w}" height="${h * v.e}" fill="${coul}"/>`;

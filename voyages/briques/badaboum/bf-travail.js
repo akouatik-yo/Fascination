@@ -12,7 +12,7 @@ function monter(S, o) {
   w.k0 = w.n;
   for (const e of S.elements) ix.set(e.id, w.corps({ x: e.x, y: e.y, z: e.z, q: q4(e.ry), taille: [e.l, e.h, e.p], matiere: e.matiere, genre: e.genre, element: e.id, forme: e.forme, plein: e.plein, force: e.force, classe: e.classe, region: [0, 1, 0, 1, 0, 1], cassures: 0, etage: e.etage, travee: e.travee, ne: 0, y0: e.y, x0: e.x }));
   for (const d of S.noeuds) { const a = ix.get(d.a), b = ix.get(d.b); if (a == null || b == null) throw new Error('noeud sans élément : ' + d.a + ' ' + d.b); const m = w.infos[d.a === 'sol' ? b : a].matiere, mb = w.infos[b].matiere, mat = BF.matieres[m === 'acier' || mb === 'acier' ? 'acier' : m]; w.lien(a, b, { x: d.x, y: d.y, z: d.z, n: d.n, t: d.t, b1: d.b1, b2: d.b2, mat, matiere: m, force: d.force, fM: d.fM, dl: d.dl, da: d.da }); }
-  w.voisins = voisins; w.nInitial = S.elements.filter((e) => e.genre !== 'facade').length;
+  w.voisins = voisins; w.fut = !!(S.trame && S.trame.rond); w.nInitial = S.elements.filter((e) => e.genre !== 'facade').length;
   return { w, ix };
 }
 /* mise en charge douce : le poids s'installe, rien ne casse */
@@ -21,7 +21,7 @@ function charger(w) { for (let k = 0; k < 70; k++) { w.gravite = Math.min(1, (k 
 BF.analyse = function (S) {
   const { w, ix } = monter(S, {}); charger(w); const r = {}, inv = new Map([...ix].map(([a, b]) => [b, a]));
   for (const e of S.elements) r[e.id] = 0;
-  for (let k = 0; k < w.nj; k++) { const u = w.usure(k), m = Math.max(u.N, u.V * .8, u.M * .8); for (const i of [w.JA[k], w.JB[k]]) { const id = inv.get(i); if (id && id !== 'sol' && m > r[id]) r[id] = m; } }
+  for (let k = 0; k < w.nj; k++) { const u = w.usure(k); for (const i of [w.JA[k], w.JB[k]]) { const id = inv.get(i); if (!id || id === 'sol') continue; const g = w.infos[i].genre, m = g === 'poteau' || g === 'noyau' || g === 'brique' ? (u.comp ? u.N : 0) : g === 'dalle' ? .5 * Math.min(1, u.M) : .05; if (m > r[id]) r[id] = m; } } /* un poteau : ce qu'il porte ; un plancher : comme il plie ; une façade ne porte rien */
   for (const k in r) r[k] = Math.min(1, +r[k].toFixed(3));
   return { charge: r, max: Math.max(...Object.values(r)) };
 };
@@ -49,6 +49,7 @@ BF.tournage = function (o) {
     const g = c.sens === 'gauche' ? -1 : c.sens === 'droite' ? 1 : c.sens; return { k, d, a, t, demande, type: c.type, vers: c.vers, ordres: c.ordres, sens: g || a.sens || (a.x >= milieu ? 1 : -1), etat: {}, fait: false, debut: false };
   });
   const trierActes = () => actes.sort((a, b) => a.t - b.t || a.k - b.k); trierActes();
+  { const q = actes.find((A) => A.a.genre === 'brique' && BF.charges[A.type].classe); w.sensFut = q ? q.sens : 0; }
   const corpsDe = (id) => { const r = []; for (let i = k0; i < w.n; i++) if (w.viv[i] && w.infos[i].element === id) r.push(i); return r; };
   const file = (a) => { const r = []; for (const id of a.elements) for (const i of corpsDe(id)) if (w.gen[i] < 2) r.push(i); return r; };
   function contexte(A) {
@@ -68,9 +69,9 @@ BF.tournage = function (o) {
     c.bruit = (b) => cris.push({ t: w.t, b, x: c.x }); c.silence = (d, db, r) => silences.push({ t0: w.t, t1: w.t + d, db });
     c.enseveli = () => { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.abs(w.P[i * 3] - c.x) < 2 && w.P[i * 3 + 1] > c.y && w.P[i * 3 + 1] < c.y + 3) return true; return false; };
     c.commander = () => { for (const q of A.ordres || []) { const B = actes.find((z) => z.k === q.k); if (B && !B.debut) { B.t = w.t + (q.dt || 0) / 1000; B.commande = true; } } trierActes(); };
-    /* givre : compression intacte ; traction, flexion et choc au quart ; rupture nette */
+    /* givre : compression intacte ; traction, flexion et choc au dixième ; rupture nette */
     c.givrer = () => { const L = { b: [], k: [] }; for (const i of c.i) { L.b.push([i, w.fragil[i]]); w.infos[i].givre = w.t; for (const k of w.liensDe(i)) if (!L.k.some((q) => q[0] === k)) { const q = k * 64; L.k.push([k, w.J[q + 50], w.J[q + 52], w.J[q + 53], w.J[q + 54], w.J[q + 56], w.J[q + 57]]); } } return L; };
-    c.regler = (L, g) => { const f = 1 - .75 * g, d = 1 - .8 * g; for (const [i, b] of L.b) w.fragil[i] = b * f; for (const q of L.k) { const z = q[0] * 64; w.J[z + 50] = q[1] * f; w.J[z + 52] = q[2] * f; w.J[z + 53] = q[3] * f; w.J[z + 54] = q[4] * f; w.J[z + 56] = q[5] * d; w.J[z + 57] = q[6] * d; } };
+    c.regler = (L, g) => { const f = 1 - .92 * g, d = 1 - .8 * g; for (const [i, b] of L.b) w.fragil[i] = b * f; for (const q of L.k) { const z = q[0] * 64; w.J[z + 50] = q[1] * f; w.J[z + 52] = q[2] * f; w.J[z + 53] = q[3] * f; w.J[z + 54] = q[4] * f; w.J[z + 56] = q[5] * d; w.J[z + 57] = q[6] * d; } };
     return c;
   }
   let calme = 0, bruitMax = 0, poudreC = 0, dortOk = false; const x0 = [], y0 = [];
@@ -124,23 +125,24 @@ BF.tournage = function (o) {
   const demi = (i) => { const r = i * 9, H = w.H, k = i * 3; return [0, 3, 6].map((q) => Math.abs(w.R[r + q]) * H[k] + Math.abs(w.R[r + q + 1]) * H[k + 1] + Math.abs(w.R[r + q + 2]) * H[k + 2]); };
   function finir() {
     noter(); film.bruits.push(0);
-    let mt = 0, md = 0, hors = 0, haut = 0, dx = 0; const z = o.zone, B = S.boite, deb = { gauche: 0, droite: 0, avant: 0, arriere: 0 }, larg = { gauche: [], droite: [], avant: [], arriere: [] }, parComp = new Map();
+    let mt = 0, md = 0, hors = 0, haut = 0, cime = 0, dx = 0; const z = o.zone, B = S.boite, deb = { gauche: 0, droite: 0, avant: 0, arriere: 0 }, hauts = [], larg = { gauche: [], droite: [], avant: [], arriere: [] }, parComp = new Map();
     for (let i = k0; i < w.n; i++) if (w.viv[i]) {
       let r = i; while (w.infos[r].parent != null) r = w.infos[r].parent; const m = w.masse[i], x = w.P[i * 3], y = w.P[i * 3 + 1], zz = w.P[i * 3 + 2], d = demi(i); mt += m; if (Math.hypot(x - x0[r], y - y0[r]) > 1.2 || w.gen[i]) md += m; dx += m * (x - x0[r]);
-      if (y + d[1] > haut) haut = y + d[1]; larg.gauche.push([B.x0 - (x - d[0]), m]); larg.droite.push([x + d[0] - B.x1, m]); larg.avant.push([zz + d[2] - B.z1, m]); larg.arriere.push([B.z0 - (zz - d[2]), m]);
+      if (y + d[1] > cime) cime = y + d[1]; hauts.push([y + d[1], m]); larg.gauche.push([B.x0 - (x - d[0]), m]); larg.droite.push([x + d[0] - B.x1, m]); larg.avant.push([zz + d[2] - B.z1, m]); larg.arriere.push([B.z0 - (zz - d[2]), m]);
       if (z && (x < z.x0 || x > z.x1 || (z.z0 != null && (zz < z.z0 || zz > z.z1)))) hors += m;
       const c = w.comp[i]; let q = parComp.get(c); if (!q) parComp.set(c, q = { n: 0, ux: 0, uy: 0 }); q.n++; if (['poteau', 'noyau', 'brique', 'facade'].includes(w.infos[i].genre)) { q.ux += w.R[i * 9 + 1]; q.uy += w.R[i * 9 + 4]; }
     }
+    { let q = 0; for (const [y, m] of hauts.sort((a, b) => b[0] - a[0])) { q += m; if (q > .012 * mt) { haut = y; break; } } } /* un panneau resté dressé ne compte pas */
     /* débord : là où s'arrête le tas, éclats isolés (1 % de la masse) mis à part */
     for (const k in larg) { const L = larg[k].sort((a, b) => b[0] - a[0]); let q = 0; for (const [v, m] of L) { q += m; if (q > .01 * mt) { deb[k] = Math.max(0, v); break; } } }
     let g = null; for (const q of parComp.values()) if (!g || q.n > g.n) g = q; const angle = g && g.n > 12 ? Math.atan2(g.ux, g.uy) * 180 / Math.PI : 0;
-    dx /= mt; const demolie = md / mt, tombe = haut <= .25 * H0 + .01, debout = haut > .5 * H0;
+    dx /= mt; const demolie = md / mt, tombe = haut <= .42 * H0, debout = haut > .5 * H0;
     const sens = debout ? (Math.abs(angle) > 2.5 || demolie > .3 ? 'penche' : 'debout') : Math.abs(dx) < .09 * H0 ? 'droit' : dx < 0 ? 'gauche' : 'droite', f2 = (v) => +v.toFixed(2);
     /* poussière à la fenêtre : 6 pour un immeuble de 1 300 t tombé droit, +1 devant et −2 derrière s'il se couche, −1 tous les 20 m */
     const P0 = demolie < .02 ? 0 : 6 + .7 * Math.log2(Math.max(.03, mt * demolie / 1.3e6)), pa = (x) => { const c = Math.max(-1, Math.min(1, dx / (.35 * H0))) * Math.sign(x - milieu), k = c > 0 ? c : 2 * c; return Math.max(0, Math.min(10, P0 + k + poudreC - Math.max(0, Math.abs(x - milieu) - (B.x1 - B.x0) / 2 - 3) / 20)); };
     film.charges = resume();
-    film.bilan = { tombe, demolie: +demolie.toFixed(3), sens, angle: +angle.toFixed(1), derive: f2(dx), hauteurTas: f2(haut), debord: Object.fromEntries(Object.entries(deb).map(([k, v]) => [k, f2(v)])), horsZone: +(hors / mt).toFixed(3), dansZone: z ? +(1 - hors / mt).toFixed(3) : null, bruit: +bruitMax.toFixed(1), poussiere: +Math.max(0, Math.min(10, P0 + poudreC)).toFixed(1), duree: f2(w.t), prix: actes.reduce((s, A) => s + A.d.prix, 0), pieces: w.vivants,
-      refus: actes.filter((A) => A.refus).map((A) => ({ ordre: A.k, type: A.type, raison: A.refus })), voisins: w.voisins.map((v) => ({ id: v.id, coup: +Math.min(1, v.coup).toFixed(3), poussiere: +pa(v.x).toFixed(1), etat: v.coup > .5 ? 'casse' : v.coup > .05 ? 'cabosse' : v.coup > 0 ? 'effleure' : 'intact' })) };
+    film.bilan = { tombe, demolie: +demolie.toFixed(3), sens, angle: +angle.toFixed(1), derive: f2(dx), hauteurTas: f2(haut), cime: f2(cime), debord: Object.fromEntries(Object.entries(deb).map(([k, v]) => [k, f2(v)])), horsZone: +(hors / mt).toFixed(3), dansZone: z ? +(1 - hors / mt).toFixed(3) : null, bruit: +bruitMax.toFixed(1), poussiere: +Math.max(0, Math.min(10, P0 + poudreC)).toFixed(1), duree: f2(w.t), prix: actes.reduce((s, A) => s + A.d.prix, 0), pieces: w.vivants,
+      refus: actes.filter((A) => A.refus).map((A) => ({ ordre: A.k, type: A.type, raison: A.refus })), voisins: w.voisins.map((v) => ({ id: v.id, coup: +Math.min(1, v.coup).toFixed(3), poussiere: +pa(v.x).toFixed(1), etat: v.coup > .5 ? 'casse' : v.coup > .2 ? 'cabosse' : v.coup > 0 ? 'effleure' : 'intact' })) };
     film.evenements.push({ t: +w.t.toFixed(3), type: 'calme', x: 0, y: 0, z: 0, force: 0 }); film.fini = true;
   }
   const resume = () => actes.slice().sort((a, b) => a.k - b.k).map((a) => ({ ordre: a.k, accroche: a.a.id, type: a.type, demande: a.demande > 1e8 ? 'choc' : a.demande, t: a.parti == null ? (a.t > 1e8 ? null : +a.t.toFixed(3)) : +a.parti.toFixed(3), x: a.a.x, y: a.a.y, z: a.a.z, sens: a.sens, refus: a.refus || null }));

@@ -87,6 +87,8 @@
 
   Object.keys(N).forEach(function (k) { if (k.indexOf('mp-') === 0 && N[k].matiere === 'metal' && k !== 'mp-bille') N[k].aimante = 0; }); // l'aimant ne prend que les billes d'acier
 
+  MP._P = { T: T, parts: parts, f: f, ob: ob, R: R, piece: piece, tourne: tourne, pedale: pedale, sin: sin, cos: cos, N: N, V: V }; // pour mp-pieces-suite.js et les pièces propres à une machine
+
   /* ───────── ça tombe, ça roule ───────── */
   piece('bille', 'Bille d’acier', 'roule', 'elle roule où ça penche', 'posée', [], function (r) { return { objets: [ob('bille', 'mp-bille', [0, .15, 0], { libre: 1, ccd: true, mp: r.tenue ? { tenu: 1, detentes: [{ quand: 'tire', goupille: 1, fait: [['lache']] }] } : {} })], attaches: { bille: { o: 'bille', en: [0, .15, 0] } } }; });
   piece('boule', 'Boule de quilles', 'roule', 'lourde : elle enfonce, renverse, écrase', 'posée', [], function (r) { return { objets: [ob('boule', 'mp-boule', [0, .28, 0], { libre: 1, ccd: true, mp: r.tenue ? { tenu: 1, detentes: [{ quand: 'tire', goupille: 1, fait: [['lache']] }, { quand: 'coupee', fait: [['lache']] }] } : {} })], attaches: { boule: { o: 'boule', en: [0, .28, 0] } } }; });

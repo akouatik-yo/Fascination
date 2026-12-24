@@ -22,9 +22,10 @@ const PIECES = [
   { id: 'entree', nom: 'L’entrée', r: [62, 500, 345, 194], vide: 'Refermer la porte. Elle résiste.' },
   { id: 'cuisine', nom: 'La cuisine', r: [412, 500, 390, 194], vide: 'Beurrer une tartine.' },
   { id: 'salon', nom: 'Le salon', r: [806, 500, 354, 194], vide: 'Donner du fromage à une souris. Presque.' },
-  { id: 'cave', nom: 'La cave', r: [62, 728, 560, 190], vide: 'Repasser une chaussette. Douze chevaux-vapeur.' },
-  { id: 'chaufferie', nom: 'La chaufferie', r: [630, 728, 530, 190], vide: 'La chaudière tousse. N’insiste pas.' },
-  { id: 'jardin', nom: 'La cabane', r: [1494, 488, 160, 186], atelier: 1 }
+  { id: 'cave', nom: 'La cave', r: [62, 728, 560, 190], haut: 1, vide: 'Repasser une chaussette. Douze chevaux-vapeur.' },
+  { id: 'chaufferie', nom: 'La chaufferie', r: [630, 728, 530, 190], haut: 1, vide: 'La chaudière tousse. N’insiste pas.' },
+  { id: 'jardin', nom: 'La serre', r: [1190, 290, 255, 398], clip: '0% 30%, 50% 0%, 100% 40%, 100% 100%, 0% 100%', dehors: 1, vide: 'Arroser une fleur. La fleur patiente.' },
+  { id: 'atelier', nom: 'La cabane', r: [1494, 488, 160, 186], atelier: 1 }
 ];
 /* les fenêtres de l'oie : [x, y, l, h] ; la première est celle où le peintre l'a mise */
 const FENETRES = [null, [97, 322, 70, 112], [426, 508, 82, 88], [1064, 526, 46, 108], [1590, 546, 46, 62], [1286, 552, 78, 108]];
@@ -39,10 +40,10 @@ J.ecrans.maison = function (racine, arg) {
   const machines = (p) => MP.machines.filter((m) => m.piece === p.id);
   const faites = U.lire('faites', {});
   for (const p of PIECES) {
-    const L = machines(p), z = el('button', 'mp-zone' + (p.atelier ? ' mp-atelier-z' : L.length ? ' mp-allumee' : ' mp-eteinte'), zones); z.type = 'button'; pose(z, p.r); if (p.clip) z.style.clipPath = 'polygon(' + p.clip + ')'; z.setAttribute('aria-label', p.nom);
+    const L = machines(p), z = el('button', 'mp-zone' + (p.atelier ? ' mp-atelier-z' : L.length ? ' mp-allumee' : p.dehors ? '' : ' mp-eteinte'), zones); z.type = 'button'; pose(z, p.r); if (p.clip) z.style.clipPath = 'polygon(' + p.clip + ')'; z.setAttribute('aria-label', p.nom);
     if (p.atelier) el('span', 'mp-ecriteau mp-ecriteau-a', z, 'L’ATELIER');
-    else if (L.length) { el('span', 'mp-ecriteau', z, L[0].nom); if (faites[L[0].id]) el('i', 'mp-ruban', z, '★'); }
-    z.addEventListener('click', (ev) => { ev.stopPropagation(); U.son('prise'); if (p.atelier) J.aller('accueilAtelier'); else ouvrir(p); });
+    else if (L.length) { el('span', 'mp-ecriteau' + (p.haut ? ' mp-ecriteau-h' : ''), z, L[0].nom + (L.length > 1 ? '  +' + (L.length - 1) : '')); if (L.some((d) => faites[d.id])) el('i', 'mp-ruban', z, '★'); }
+    z.addEventListener('click', (ev) => { ev.stopPropagation(); U.son('prise'); if (p.atelier && !L.length) J.aller('accueilAtelier'); else ouvrir(p); });
   }
   if (k === 0) { const o = el('img', 'mp-oie0', cadre); o.src = MP.imagesJeu.oie0; o.alt = ''; pose(o, [110, 150, 150, 125]); }
   else { const fen = el('div', 'mp-fenetre', cadre); pose(fen, FENETRES[k]); const o = el('img', null, fen); o.src = MP.imagesJeu[k % 2 ? 'oie-the' : 'oie-face']; o.alt = ''; }
@@ -63,7 +64,7 @@ J.ecrans.maison = function (racine, arg) {
     if (!ouverte) { cadre.style.transform = 'none'; return; }
     const W = innerWidth, H = innerHeight, r = ouverte.r, sc = base.l / IW, libre = W * 0.6, k = borne(Math.min(libre * 0.94 / (r[2] * sc), H * 0.86 / (r[3] * sc)), 1.3, 3.4);
     let tx = libre / 2 - (base.x + (r[0] + r[2] / 2) * sc * k), ty = H / 2 - (base.y + (r[1] + r[3] / 2) * sc * k);
-    tx = borne(tx, W - base.x - base.l * k, -base.x); ty = borne(ty, H - base.y - base.h * k, -base.y);
+    tx = borne(tx, libre - base.x - base.l * k, -base.x); /* au bord droit, la fiche couvre ce que l'image ne remplit pas */ ty = borne(ty, H - base.y - base.h * k, -base.y);
     cadre.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + k + ')';
   }
   function fermer() { if (!ouverte) return; ouverte = null; fiche.hidden = true; racine.classList.remove('mp-dedans'); zoomer(); }
@@ -71,7 +72,8 @@ J.ecrans.maison = function (racine, arg) {
     ouverte = p; racine.classList.add('mp-dedans'); zoomer(); fiche.innerHTML = ''; fiche.hidden = false; fiche.style.animation = 'none'; void fiche.offsetWidth; fiche.style.animation = '';
     bouton(fiche, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond mp-fermer', clic: fermer });
     el('small', null, fiche, p.nom); const L = machines(p);
-    if (!L.length) { el('p', 'mp-tache', fiche, p.vide); el('p', 'mp-mot', fiche, '« Pas fini. Ne touchez à rien. » ☕'); bouton(fiche, { icone: 'marteau', texte: 'La construire moi-même', classe: 'mp-plaque mp-vert', clic: () => J.aller('accueilAtelier') }); return; }
+    const construire = () => bouton(fiche, { icone: 'marteau', texte: 'Construire la mienne', classe: 'mp-plaque mp-vert', clic: () => J.aller('accueilAtelier') });
+    if (!L.length) { el('p', 'mp-tache', fiche, p.vide); el('p', 'mp-mot', fiche, '« Pas fini. Ne touchez à rien. » ☕'); construire(); return; }
     let def = L[0];
     if (L.length > 1) { const o = el('div', 'mp-onglets', fiche); L.forEach((d, i) => bouton(o, { texte: d.nom, classe: 'mp-onglet' + (i ? '' : ' mp-actif'), clic: (e, b) => { def = d; o.querySelectorAll('.mp-b').forEach((x) => x.classList.remove('mp-actif')); b.classList.add('mp-actif'); titre.textContent = d.nom; tache.textContent = d.tache; mot.textContent = '« ' + d.mot + ' »'; } })); }
     const titre = el('h2', null, fiche, def.nom), tache = el('p', 'mp-tache', fiche, def.tache), mot = el('p', 'mp-mot', fiche, '« ' + def.mot + ' »');
@@ -80,11 +82,20 @@ J.ecrans.maison = function (racine, arg) {
     if (def.reparer) bouton(r, { icone: 'marteau', texte: 'Réparer', classe: 'mp-plaque', clic: () => J.aller('atelier', { mode: 'reparer', def }) });
     if (def.saboter) bouton(r, { icone: 'main', texte: 'Saboter', classe: 'mp-plaque mp-rouge', clic: () => J.aller('atelier', { mode: 'saboter', def }) });
     bouton(r, { icone: 'doubler', texte: 'Copier', nom: 'Copier dans l’atelier', classe: 'mp-plaque', clic: () => J.aller('atelier', { mode: 'copie', def }) });
+    if (p.atelier) construire();
+  }
+  /* la maison vit : la vapeur des cheminées, et la souris qui file d'un bout à l'autre d'un étage */
+  for (const [x, y, t] of [[150, 44, 0], [805, 22, 2.1]]) for (let i = 0; i < 3; i++) { const v = el('i', 'mp-vapeur', cadre); pose(v, [x - 16, y - 16, 32, 32]); v.style.animationDelay = (t + i * 1.3) + 's'; }
+  let tSouris = 2.5;
+  function souris() {
+    if (ouverte || !cadre.isConnected) return; const sens = Math.random() < 0.5 ? 1 : -1, y = [462, 690, 916][Math.floor(Math.random() * 3)], o = el('img', 'mp-souris', cadre); o.src = MP.imagesJeu[Math.random() < 0.7 ? 'souris-court' : 'souris-fromage']; o.alt = ''; pose(o, [0, y - 48, 90, 48]);
+    const a = sens > 0 ? 66 : 1070, b = sens > 0 ? 1070 : 66, pas = []; for (let i = 0; i <= 10; i++) pas.push({ left: ((a + (b - a) * i / 10) / IW * 100) + '%', transform: 'scaleX(' + sens + ') translateY(' + (i % 2 ? -3 : 0) + 'px)' });
+    const an = o.animate(pas, { duration: 4200, easing: 'linear' }); an.onfinish = () => o.remove();
   }
   racine.addEventListener('click', fermer); fiche.addEventListener('click', (e) => e.stopPropagation()); barre.addEventListener('click', (e) => e.stopPropagation());
   cadre.style.transition = 'none'; placer(); void cadre.offsetWidth; cadre.style.transition = '';
   if (arg.piece) { const p = PIECES.find((q) => q.id === arg.piece); if (p) setTimeout(() => ouvrir(p), 30); }
-  return { taille: placer };
+  return { taille: placer, image(dt) { tSouris -= dt; if (tSouris <= 0) { tSouris = 6 + Math.random() * 6; souris(); } } };
 };
 MP.PIECES_MAISON = PIECES;
 })();

@@ -46,9 +46,12 @@ const garder = (k, v) => { try { localStorage.setItem(CLE + k, JSON.stringify(v)
 
 /* ═══ son : muet tant que rien n'est touché ═══ */
 let sonVoulu = lire('son', true), touche = false;
-function son(nom, p) { if (touche && FC && FC.son) try { FC.son.commande(nom, p); } catch (e) { /* sans son */ } }
-function sonEvenement(e) { if (touche && FC && FC.son) try { FC.son.evenement(e); } catch (e2) { /* sans son */ } }
-function allumerSon() { if (FC && FC.son) try { FC.son.allumer(sonVoulu); } catch (e) { /* sans son */ } }
+/* mp-son.js s'il est là, sinon les bruits de Fracas */
+const boite = () => MP.son || (FC && FC.son);
+function son(nom, p) { if (touche && boite()) try { boite().commande(nom, p); } catch (e) { /* sans son */ } }
+function sonEvenement(e, m) { if (touche && boite()) try { boite().evenement(e, m); } catch (e2) { /* sans son */ } }
+function sonMachine(quoi, a, b, c) { const S = boite(); if (touche && S && S[quoi]) try { S[quoi](a, b, c); } catch (e) { /* sans son */ } }
+function allumerSon() { if (boite()) try { boite().allumer(sonVoulu); } catch (e) { /* sans son */ } }
 function premierToucher() { if (touche) return; touche = true; allumerSon(); }
 function boutonSon(parent) { return bouton(parent, { icone: sonVoulu ? 'son' : 'muet', nom: 'Son', classe: 'mp-rond', clic: (e, b) => { sonVoulu = !sonVoulu; garder('son', sonVoulu); premierToucher(); allumerSon(); b.innerHTML = icone(sonVoulu ? 'son' : 'muet'); } }); }
 
@@ -92,7 +95,7 @@ J.ecrans.spectacle = function (racine, arg) {
   E.forEach(() => el('i', null, perles)); if (!E.length) perles.hidden = true;
   const cartel = el('div', 'mp-cartel', racine); el('b', null, cartel, def.nom || 'Ma machine'); if (def.tache) el('span', null, cartel, def.tache);
   bouton(bas, { icone: 'maison', nom: 'Retour', classe: 'mp-rond', clic: () => retour() });
-  const bPause = bouton(bas, { icone: 'pause', nom: 'Pause', classe: 'mp-rond mp-gros', clic: () => { pause = !pause; bPause.innerHTML = icone(pause ? 'lecture' : 'pause'); if (pause && FC.son) FC.son.taire(); } });
+  const bPause = bouton(bas, { icone: 'pause', nom: 'Pause', classe: 'mp-rond mp-gros', clic: () => { pause = !pause; bPause.innerHTML = icone(pause ? 'lecture' : 'pause'); if (MP.son) sonMachine('pause', pause); else if (pause) sonMachine('taire'); } });
   const bLent = bouton(bas, { icone: 'tortue', nom: 'Ralenti', classe: 'mp-rond', clic: () => { lent = !lent; bLent.classList.toggle('mp-actif', lent); } });
   bouton(bas, { icone: 'encore', nom: 'Recommencer', classe: 'mp-rond', clic: () => recommencer() });
   const bAuto = bouton(bas, { icone: 'oeil', texte: 'Suivre', nom: 'Caméra qui suit', classe: 'mp-plaque mp-suivre', clic: () => { libre = null; bAuto.hidden = true; } }); bAuto.hidden = true;
@@ -101,14 +104,14 @@ J.ecrans.spectacle = function (racine, arg) {
 
   async function monter() {
     pret = false; const neuf = MP.monter(def, graine, { bruit: graine === 1 ? 0 : 1 }); if (m) m.liberer(); m = neuf; J.m = m;
-    s = await J.charger3D(def, m); if (mort) return; s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); toile.style.visibility = 'visible';
+    s = await J.charger3D(def, m); if (mort) return; s.sansFiger = false; sonMachine('taire'); s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); toile.style.visibility = 'visible';
     reste = 0; finT = 0; fini = false; calme = 0; panneVue = null; libre = null; bAuto.hidden = true; couche.innerHTML = ''; attenteDepart = 1.3; pret = true; pause = false; bPause.innerHTML = icone('pause');
   }
   function recommencer() { graine = graine % 97 + 1; pichenettes = 0; marque.hidden = true; monter(); }
 
   /* ── panne ── */
   function panne() {
-    panneVue = m.panne.etape; couche.innerHTML = ''; const p = el('div', 'mp-panne', couche); el('h2', null, p, 'PANNE !'); el('p', null, p, m.panne.indice || 'Quelque chose boude.');
+    panneVue = m.panne.etape; couche.innerHTML = ''; const p = el('div', 'mp-panne', couche); el('h2', null, p, 'PANNE !'); el('p', null, p, m.panne.indice ? '« ' + m.panne.indice + ' » n’est pas arrivé.' : 'Quelque chose boude.');
     const r = el('div', 'mp-rangee', p);
     bouton(r, { icone: 'encore', texte: 'Du début', classe: 'mp-plaque mp-grande', clic: () => recommencer() });
     bouton(r, { icone: 'annuler', texte: 'Juste avant', classe: 'mp-plaque mp-grande mp-vert', clic: () => { const k = Math.max(0, panneVue - 1); m.revenir(k); panneVue = null; couche.innerHTML = ''; calme = 0; } });
@@ -150,12 +153,12 @@ J.ecrans.spectacle = function (racine, arg) {
   return {
     image(dt) {
       if (!pret) return;
-      if (attenteDepart > 0) { attenteDepart -= dt; if (attenteDepart <= 0) m.lancer(); }
+      if (attenteDepart > 0) { attenteDepart -= dt; if (attenteDepart <= 0) { m.lancer(); sonMachine('lancer', m); } }
       const k = pause ? 0 : (lent ? 0.28 : 1) * (libre ? 1 : s.ralenti || 1);
       reste += Math.min(dt, 0.1) * k; let n = 0;
-      while (reste >= H && n++ < 8) { m.pas(); for (const e of m.evenements) { s.evenement(e); sonEvenement(e); } reste -= H; } if (reste >= H) reste = 0;
+      while (reste >= H && n++ < 8) { m.pas(); for (const e of m.evenements) { s.evenement(e); sonEvenement(e, m); } reste -= H; } if (reste >= H) reste = 0;
       if (!libre) s.suivre(m, pause ? 0.0001 : dt); else { s.ralenti = 1; s.camera({ x: libre.x, y: libre.y, z: libre.z, l: libre.l, h: libre.l * innerHeight / innerWidth, tangage: libre.t, coupe: true }); }
-      s.dessiner(borne(reste / H, 0, 1), pause ? 0.0001 : dt * (lent ? 0.3 : 1));
+      s.dessiner(borne(reste / H, 0, 1), pause ? 0.0001 : dt * (lent ? 0.3 : 1)); if (m.lance && !pause) sonMachine('image', m, dt, lent ? 0.3 : s.ralenti || 1);
       if (E.length) { const p = perles.children; for (let i = 0; i < p.length; i++) p[i].className = i < m.etape ? 'mp-fait' : i === m.etape && m.lance ? 'mp-ici' : ''; }
       if (!m.lance || pause || fini) return;
       if (m.panne && panneVue == null && !m.reussi) panne(); else if (!m.panne && panneVue != null) { couche.innerHTML = ''; panneVue = null; }
@@ -164,7 +167,7 @@ J.ecrans.spectacle = function (racine, arg) {
       else if (!E.length && m.but.total) { calme = m._agite() ? 0 : calme + dt; if (calme > 3) fin(false); }
     },
     taille() { if (s) s.taille(innerWidth, innerHeight); },
-    quitter() { mort = true; attente(false); toile.removeEventListener('pointerdown', bas_); toile.removeEventListener('pointermove', bouge_); toile.removeEventListener('pointerup', haut_); toile.removeEventListener('pointercancel', haut_); toile.removeEventListener('wheel', molette); if (m) m.liberer(); m = null; if (FC.son) FC.son.taire(); }
+    quitter() { mort = true; attente(false); toile.removeEventListener('pointerdown', bas_); toile.removeEventListener('pointermove', bouge_); toile.removeEventListener('pointerup', haut_); toile.removeEventListener('pointercancel', haut_); toile.removeEventListener('wheel', molette); if (m) m.liberer(); m = null; sonMachine('taire'); }
   };
 };
 
@@ -184,5 +187,5 @@ J.demarrer = async function () {
   requestAnimationFrame(boucle);
 };
 
-MP.ui = { el, icone, bouton, boutonSon, lire, garder, son, sonEvenement, borne };
+MP.ui = { el, icone, bouton, boutonSon, lire, garder, son, sonEvenement, sonMachine, borne };
 })(typeof window !== 'undefined' ? window : globalThis);

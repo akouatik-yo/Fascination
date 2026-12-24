@@ -70,7 +70,7 @@ BF.tournage = function (o) {
     c.enseveli = () => { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.abs(w.P[i * 3] - c.x) < 2 && w.P[i * 3 + 1] > c.y && w.P[i * 3 + 1] < c.y + 3) return true; return false; };
     c.commander = () => { for (const q of A.ordres || []) { const B = actes.find((z) => z.k === q.k); if (B && !B.debut) { B.t = w.t + (q.dt || 0) / 1000; B.commande = true; } } trierActes(); };
     /* givre : compression intacte ; traction, flexion et choc au dixième ; rupture nette */
-    c.givrer = () => { const L = { b: [], k: [] }; for (const i of c.i) { L.b.push([i, w.fragil[i]]); w.infos[i].givre = w.t; for (const k of w.liensDe(i)) if (!L.k.some((q) => q[0] === k)) { const q = k * 64; L.k.push([k, w.J[q + 50], w.J[q + 52], w.J[q + 53], w.J[q + 54], w.J[q + 56], w.J[q + 57]]); } } return L; };
+    c.givrer = () => { w.gele = true; const L = { b: [], k: [] }; for (const i of c.i) { L.b.push([i, w.fragil[i]]); w.infos[i].givre = w.t; for (const k of w.liensDe(i)) if (!L.k.some((q) => q[0] === k)) { const q = k * 64; L.k.push([k, w.J[q + 50], w.J[q + 52], w.J[q + 53], w.J[q + 54], w.J[q + 56], w.J[q + 57]]); } } return L; };
     c.regler = (L, g) => { const f = 1 - .92 * g, d = 1 - .8 * g; for (const [i, b] of L.b) w.fragil[i] = b * f; for (const q of L.k) { const z = q[0] * 64; w.J[z + 50] = q[1] * f; w.J[z + 52] = q[2] * f; w.J[z + 53] = q[3] * f; w.J[z + 54] = q[4] * f; w.J[z + 56] = q[5] * d; w.J[z + 57] = q[6] * d; } };
     return c;
   }

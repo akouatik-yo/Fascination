@@ -8,13 +8,22 @@ const copie = (o) => JSON.parse(JSON.stringify(o)), arr = (v, p) => Math.round(v
 
 /* ═══ le bac ═══ */
 const FAMILLES = [
-  { id: 'rouler', nom: 'Rouler', vu: 'dominos', p: ['bille', 'dominos', 'gouttiere', 'boule', 'quilles', 'entonnoir', 'zigzag', 'spirale', 'wagonnet', 'chariot', 'tapis', 'panier'] },
+  { id: 'rouler', nom: 'Rouler', vu: 'dominos', p: ['bille', 'dominos', 'gouttiere', 'boule', 'quilles', 'entonnoir', 'zigzag', 'spirale', 'wagonnet', 'chariot', 'tapis', 'panier', 'boulon'] },
   { id: 'frapper', nom: 'Frapper', vu: 'botte', p: ['botte', 'perchoir', 'trappe', 'catapulte', 'boite-ressort', 'tremplin', 'arbalete', 'reveil', 'marteau', 'balancier'] },
-  { id: 'peser', nom: 'Peser', vu: 'bascule', p: ['bascule', 'poids', 'seau', 'sablier', 'cage', 'godet', 'roue-poches', 'plateau', 'equerre', 'ascenseur', 'grue-aimant', 'ciseaux'] },
-  { id: 'souffler', nom: 'Couler, souffler', vu: 'ventilateur', p: ['robinet', 'cuve-siphon', 'roue-aubes', 'moulinet', 'soufflet', 'ventilateur', 'voilier', 'ballon', 'parapluie', 'bougie', 'eteignoir', 'bouilloire', 'engrenages'] },
-  { id: 'tenir', nom: 'Tenir, finir', vu: 'cloche', p: ['etagere', 'cale', 'table', 'cloche', 'grille-pain', 'beurrage'] }
+  { id: 'peser', nom: 'Peser', vu: 'bascule', p: ['bascule', 'poids', 'seau', 'sablier', 'colonne-sable', 'cage', 'godet', 'roue-poches', 'plateau', 'equerre', 'ciseaux', 'ecran'] },
+  { id: 'aimants', nom: 'Aimants', vu: 'grue-aimant', p: ['grue-aimant', 'fleau-aimant', 'aimant-cache', 'electroaimant', 'boussole', 'outil', 'interrupteur-couteau'] },
+  { id: 'souffler', nom: 'Couler, souffler', vu: 'ventilateur', p: ['robinet', 'cuve-siphon', 'roue-aubes', 'moulinet', 'soufflet', 'ventilateur', 'voilier', 'ballon', 'montgolfiere', 'parapluie', 'bougie', 'eteignoir', 'bouilloire'] },
+  { id: 'tourner', nom: 'Tourner', vu: 'engrenages', p: ['engrenages', 'ascenseur', 'bielle', 'regulateur', 'roue-crans', 'croix'] },
+  { id: 'sonner', nom: 'Sonner', vu: 'cloche', p: ['cloche', 'cloche-note', 'oreille', 'coucou', 'metronome', 'phonographe', 'verre', 'carillon', 'reveils', 'cymbale', 'grosse-caisse', 'corne', 'sonometre', 'edredon', 'dormeur'] },
+  { id: 'tenir', nom: 'Tenir, cuisiner', vu: 'etagere', p: ['etagere', 'cale', 'table', 'grille-pain', 'beurrage'] }
 ];
-const NOMS = { bille: 'Bille', boule: 'Boule', dominos: 'Dominos', perchoir: 'Perchoir', spirale: 'Toboggan', 'roue-poches': 'Roue à poches', beurrage: 'Beurrage', 'grue-aimant': 'Aimant', 'cuve-siphon': 'Siphon', voilier: 'Voilier', chariot: 'Chariot', godet: 'Godet', seau: 'Seau', sablier: 'Sac de sable', arbalete: 'Ventouse', poids: 'Poids', gouttiere: 'Gouttière', etagere: 'Étagère', cale: 'Cale', table: 'Table', 'boite-ressort': 'Boîte à ressort', botte: 'Botte', moulinet: 'Moulinet', ascenseur: 'Ascenseur', wagonnet: 'Wagonnet', tapis: 'Tapis' };
+/* les pièces faites sur mesure pour une machine ne vont pas dans le bac */
+const SUR_MESURE = /^(sur-mesure|machine)$/;
+const NOMS = { 'colonne-sable': 'Colonne', 'fleau-aimant': 'Fléau', 'aimant-cache': 'Aimant caché', electroaimant: 'Électro', 'interrupteur-couteau': 'Couteau élec.', regulateur: 'Régulateur', 'roue-crans': 'Compteur', croix: 'Croix', 'cloche-note': 'Do ré mi', oreille: 'Oreille', verre: 'Verre', carillon: 'Carillon', reveils: 'Réveils', 'grosse-caisse': 'Caisse', corne: 'Corne', sonometre: 'Sonomètre', dormeur: 'Dormeur', montgolfiere: 'Ballon chaud', ecran: 'Écran', bielle: 'Bielle', outil: 'Outil',  bille: 'Bille', boule: 'Boule', dominos: 'Dominos', perchoir: 'Perchoir', spirale: 'Toboggan', 'roue-poches': 'Roue à poches', beurrage: 'Beurrage', 'grue-aimant': 'Aimant', 'cuve-siphon': 'Siphon', voilier: 'Voilier', chariot: 'Chariot', godet: 'Godet', seau: 'Seau', sablier: 'Sac de sable', arbalete: 'Ventouse', poids: 'Poids', gouttiere: 'Gouttière', etagere: 'Étagère', cale: 'Cale', table: 'Table', 'boite-ressort': 'Boîte à ressort', botte: 'Botte', moulinet: 'Moulinet', ascenseur: 'Ascenseur', wagonnet: 'Wagonnet', tapis: 'Tapis' };
+/* les pièces que le moteur ajoute après coup se rangent toutes seules */
+const rangees = () => { const vu = new Set(FAMILLES.flatMap((f) => f.p)), plus = Object.keys(MP.pieces).filter((p) => !vu.has(p) && !SUR_MESURE.test(MP.pieces[p].famille)), L = FAMILLES.filter((f) => f.p.some((p) => MP.pieces[p])); return plus.length ? L.concat([{ id: 'plus', nom: 'Trouvailles', vu: 'trouvaille', p: plus }]) : L; };
+const PIECES_LIEU = { 'mur-papier': 'Papier peint', 'mur-atelier': 'Établi', cuisine: 'Cuisine', salon: 'Salon', entree: 'Entrée', chambre: 'Chambre', bain: 'Salle de bains', bibliotheque: 'Bibliothèque', grenier: 'Grenier', cave: 'Cave', jardin: 'Jardin', observatoire: 'Observatoire', porte: 'Le placard' };
+const lieuxPour = (montage) => Object.keys(PIECES_LIEU).filter((d) => montage === 'porte' ? d === 'porte' : d !== 'porte' && (montage === 'mur' || !d.startsWith('mur')) && (d === 'mur-papier' || MP.decors[d]));
 const nomDe = (p) => NOMS[p] || (MP.pieces[p] && MP.pieces[p].nom) || p;
 const REG = { longueur: 'longueur', pente: 'pente', n: 'nombre', courbe: 'virage', croissance: 'grossit', etages: 'paliers', largeur: 'largeur', tours: 'tours', rayon: 'rayon', penche: 'bascule', masse: 'poids', seuil: 'plein à', course: 'descente', douceur: 'lenteur', gouttes: 'contenance', duree: 'durée', ecart: 'écart', chute: 'chute', angle: 'armé à', billes: 'billes', bras: 'bras', force: 'force', px: 'pédale', py: 'pédale haut', arret: 'arrêt', ressort: 'rebond', allure: 'allure', hesite: 'hésite', dose: 'dose', debit: 'débit', jet: 'jet', souffle: 'souffle', ix: 'bouton', iy: 'bouton haut', vitesse: 'vitesse', sortie: 'sortie', hauteur: 'hauteur', portee: 'portée', sens: 'sens', l: 'largeur', h: 'hauteur', p: 'épaisseur', profondeur: 'profondeur', lache: 'lâche', rebours: 'retour', lenteur: 'lenteur' };
 
@@ -39,9 +48,38 @@ const DESSINS = {
   cloche: `<path d="M32 8c-14 0-12 20-18 34h36c-6-14-4-34-18-34z" ${lait}/><path d="M10 42h44v7H10z" ${lait}/><circle cx="32" cy="55" r="6" ${fer}/><path d="M7 24l-4-4M57 24l4-4M8 34H2M56 34h6" ${trait}/>`,
   table: `<path d="M4 22h56v9H4z" ${bois}/><path d="M10 31h7l-2 27h-7zM47 31h7l2 27h-7z" ${bois}/>`,
   etagere: `<path d="M4 24h56v9H4z" ${bois}/><path d="M12 33v18l14-18M52 33v18L38 33" ${lait}/>`,
-  cale: `<path d="M10 50l44-24v24z" ${bois}/><path d="M22 47l18-10M30 49l20-8" ${trait} stroke-width="2"/>`
+  cale: `<path d="M10 50l44-24v24z" ${bois}/><path d="M22 47l18-10M30 49l20-8" ${trait} stroke-width="2"/>`,
+  trouvaille: `<path d="M27 8h10l1 8 7 3 7-5 7 7-5 7 3 7 1 0v10l-8 1-3 7 5 7-7 7-7-5-7 3-1 8H20l-1-8-7-3" fill="none" stroke="none"/><circle cx="32" cy="32" r="18" ${lait}/><path d="M32 6v10M32 48v10M6 32h10M48 32h10M14 14l7 7M43 43l7 7M50 14l-7 7M21 43l-7 7" ${trait} stroke-width="6"/><circle cx="32" cy="32" r="7" ${bois}/>`
 };
-const vignette = (p) => MP.imagesJeu['p-' + p] ? '<img src="' + MP.imagesJeu['p-' + p] + '" alt="" draggable="false">' : '<svg viewBox="0 0 64 64">' + (DESSINS[p] || DESSINS.cale) + '</svg>';
+const cuivre = 'fill="#c8743a" ' + I, creme = 'fill="#f6ecd2" ' + I;
+Object.assign(DESSINS, {
+  boulon: `<path d="M18 14h28v14H18z" ${fer}/><path d="M24 28h16v28H24z" ${fer}/><path d="M24 36l16 4M24 44l16 4" ${trait}/>`,
+  boussole: `<circle cx="32" cy="32" r="24" ${lait}/><circle cx="32" cy="32" r="18" ${creme}/><path d="M32 16l6 16H26z" ${rouge}/><path d="M32 48l-6-16h12z" ${fer}/>`,
+  'interrupteur-couteau': `<path d="M8 44h48v10H8z" ${bois}/><path d="M16 44V32h8v12M40 44V32h8v12" ${lait}/><path d="M20 36L46 14" ${trait} stroke-width="7"/><circle cx="47" cy="13" r="7" ${rouge}/>`,
+  electroaimant: `<path d="M18 8h28v12H18z" ${fer}/><path d="M16 20h32v24H16z" ${cuivre}/><path d="M16 28h32M16 36h32" ${trait}/><path d="M22 44h20v8H22z" ${fer}/><path d="M26 58v4M38 58v4M32 57v6" ${trait}/>`,
+  'aimant-cache': `<path d="M6 50h52" ${trait}/><path d="M18 14v18c0 18 28 18 28 0V14H36v18c0 6-8 6-8 0V14z" ${rouge}/><path d="M18 14h10v8H18zM36 14h10v8H36z" ${fer}/>`,
+  outil: `<path d="M14 20c-8 8-2 20 9 18l20 20 8-8-20-20c2-11-10-17-18-9l9 9-8 8z" ${fer}/>`,
+  regulateur: `<path d="M32 10v46M20 56h24" ${trait} stroke-width="6"/><path d="M32 14L14 34M32 14l18 20" ${trait}/><circle cx="13" cy="36" r="9" ${lait}/><circle cx="51" cy="36" r="9" ${lait}/>`,
+  'roue-crans': `<circle cx="32" cy="32" r="20" ${lait}/><path d="M32 4l5 9H27zM32 60l-5-9h10zM4 32l9-5v10zM60 32l-9 5V27z" ${lait}/><text x="32" y="40" text-anchor="middle" font-size="22" font-family="Bangers" fill="#241611">4</text>`,
+  croix: `<path d="M24 6h16v18h18v16H40v18H24V40H6V24h18z" ${lait}/><circle cx="32" cy="32" r="7" ${bois}/>`,
+  bielle: `<circle cx="18" cy="40" r="14" ${lait}/><path d="M22 34L52 20" ${trait} stroke-width="7"/><path d="M46 10h14v22H46z" ${fer}/><circle cx="22" cy="34" r="4" fill="#241611"/>`,
+  montgolfiere: `<path d="M32 4C16 4 8 16 12 28c3 10 14 14 16 20h8c2-6 13-10 16-20C56 16 48 4 32 4z" ${rouge}/><path d="M32 4c-10 10-10 30-4 44M32 4c10 10 10 30 4 44" ${trait}/><path d="M26 52h12v10H26z" ${bois}/>`,
+  ecran: `<path d="M14 10l30 8v34L14 44z" ${creme}/><path d="M44 18v40M36 58h18" ${trait}/>`,
+  'cloche-note': `<path d="M26 8c-11 0-10 17-15 30h30c-5-13-4-30-15-30z" ${lait}/><circle cx="26" cy="46" r="5" ${fer}/><path d="M48 50V22l12 4" ${trait}/><circle cx="43" cy="50" r="6" fill="#241611"/>`,
+  oreille: `<path d="M40 56c-10 4-12-6-14-12-4-6-12-10-10-24C20 4 48 4 48 24c0 10-8 12-8 20 0 6 4 8 0 12z" ${lait}/><path d="M26 22c2-10 16-8 14 2-2 6-8 6-8 14" ${trait}/>`,
+  coucou: `<path d="M8 28L32 6l24 22" ${vert}/><path d="M14 26h36v32H14z" ${bois}/><circle cx="32" cy="38" r="9" ${creme}/><path d="M32 32v6h5" ${trait}/>`,
+  metronome: `<path d="M20 58l6-50h12l6 50z" ${bois}/><path d="M32 46L44 12" ${trait}/><path d="M37 22h9v9h-9z" ${lait}/>`,
+  phonographe: `<path d="M10 40h34v18H10z" ${bois}/><path d="M26 40c0-14 10-16 16-30l18 18c-14 4-16 10-26 16z" ${lait}/>`,
+  verre: `<path d="M16 8h32c0 20-6 28-16 28S16 28 16 8z" fill="#cfe9ee" ${I}/><path d="M32 36v18M20 56h24" ${trait}/><path d="M18 18h28" ${trait}/>`,
+  carillon: `<path d="M6 16l52 26" ${trait}/><path d="M14 22c-7 0-6 10-9 16h18c-3-6-2-16-9-16zM32 31c-7 0-6 10-9 16h18c-3-6-2-16-9-16zM50 40c-7 0-6 10-9 16h18c-3-6-2-16-9-16z" ${lait}/>`,
+  cymbale: `<ellipse cx="22" cy="26" rx="10" ry="22" ${lait}/><ellipse cx="42" cy="26" rx="10" ry="22" ${lait}/><path d="M22 48v12M42 48v12" ${trait}/>`,
+  'grosse-caisse': `<circle cx="30" cy="34" r="24" ${rouge}/><circle cx="30" cy="34" r="17" ${creme}/><path d="M44 10l14 8" ${trait}/><circle cx="59" cy="19" r="5" ${lait}/>`,
+  corne: `<path d="M8 28h14l30-18v44L22 36H8z" ${cuivre}/><path d="M14 36v16" ${trait}/>`,
+  sonometre: `<path d="M8 18h48v34H8z" ${bois}/><path d="M14 42a18 18 0 0 1 36 0z" ${creme}/><path d="M32 42l12-14" ${rouge}/>`,
+  edredon: `<path d="M6 26c8-8 16 2 26-3s20-4 26 2l-2 24c-16 6-32 6-48 0z" ${rouge}/><path d="M22 24l2 29M42 23l-2 31M7 38c16 5 34 5 50 0" ${trait} stroke-width="2"/>`
+});
+const ALIAS_V = { 'colonne-sable': 'sablier', 'fleau-aimant': 'grue-aimant', reveils: 'reveil', 'ballon-chaud': 'ballon' };
+const vignette = (p) => p === 'dormeur' ? '<img src="' + MP.imagesJeu['oie-dort'] + '" alt="" draggable="false">' : (p = ALIAS_V[p] || p, MP.imagesJeu['p-' + p]) ? '<img src="' + MP.imagesJeu['p-' + p] + '" alt="" draggable="false">' : '<svg viewBox="0 0 64 64">' + (DESSINS[p] || DESSINS.trouvaille) + '</svg>';
 
 /* ═══ ce que l'atelier sait de chaque pièce ═══ */
 /* le geste qui la fait partir : [partie, geste, élan] */
@@ -125,9 +163,12 @@ J.ecrans.atelier = function (racine, arg) {
   else if (mode === 'libre') { const l = LIEUX.find((q) => q.montage === (arg.montage || 'mur')), d = U.lire('brouillon-' + l.montage, null); doc = d || { cle: null, nom: 'Ma machine', montage: l.montage, decor: l.decor, pieces: [], ficelles: [], depart: null, but: null }; if (d && d.baseId) doc.base = MP.machines.find((x) => x.id === d.baseId) || null; }
   else if (mode === 'lecon') { doc = { cle: null, nom: lecon.nom, montage: lecon.montage, decor: 'mur-papier', pieces: copie(lecon.pieces), ficelles: copie(lecon.ficelles || []), depart: lecon.depart, but: lecon.but }; doc.pieces.forEach((p) => vis.add(p.id)); doc.ficelles.forEach((f) => vis.add(f.id)); stock = Object.assign({}, lecon.stock); }
   else { const def = mode === 'reparer' ? MP.aReparer(arg.def) : MP.copie(arg.def); doc = { cle: null, nom: arg.def.nom + (mode === 'copie' ? ' (copie)' : ''), montage: def.montage || 'libre', decor: def.decor, base: arg.def, pieces: copie(def.pieces), ficelles: copie(def.ficelles || []), depart: null, but: null };
-    if (mode === 'reparer') { doc.pieces.forEach((p) => vis.add(p.id)); doc.ficelles.forEach((f) => vis.add(f.id)); stock = Object.assign({}, arg.def.reparer.reserve); } }
+    if (mode === 'reparer') { doc.pieces.forEach((p) => vis.add(p.id)); doc.ficelles.forEach((f) => vis.add(f.id)); stock = Object.assign({}, arg.def.reparer.reserve); const d = U.lire('reparer-' + arg.def.id, null); if (d && d.pieces) { doc.pieces = doc.pieces.concat(d.pieces.filter((p) => MP.pieces[p.piece] && !vis.has(p.id))); doc.ficelles = doc.ficelles.concat(d.ficelles.filter((f) => !vis.has(f.id))); } } }
+  /* les traces dans la poussière : ce qui a été ôté. Posée près de sa trace, une pièce s'y remet toute seule (les autres places restent libres). */
+  const manques = mode === 'reparer' ? arg.def.pieces.filter((p) => arg.def.reparer.manquent.indexOf(p.id) >= 0) : [];
   const plat = doc.montage !== 'libre', enPiste = mode === 'libre' && !doc.base;
 
+  let reprise = null; /* le monde de la dernière panne : on corrige, puis on repart juste avant */
   let s = null, m = null, pret = false, mort = false, sel = null, selF = null, outil = null, famille = 0, essai = null, fantome = null, fantomeDans = 0.5, trace = [], croix = null, snap = null, nouveau = 1, sale = false;
   const annules = [], refaits = [], cam = { x: 0, y: 2.6, l: 11.6 };
   let vueDef = null;
@@ -135,7 +176,7 @@ J.ecrans.atelier = function (racine, arg) {
   /* ── le monde d'après le document ── */
   const existe = (nom) => doc.pieces.some((p) => p.id === String(nom).split('.')[0]);
   function departDe() {
-    if (doc.base && doc.base.depart && existe(doc.base.depart.objet)) return doc.base.depart;
+    if (doc.base) { const d = doc.base.depart; if (!d) return null; if (existe(d.objet) || (doc.base.objets || []).some((o) => o.id === d.objet)) return d; }
     let p = doc.depart && doc.pieces.find((q) => q.id === doc.depart && DEPARTS[q.piece]);
     if (!p) for (const k of Object.keys(DEPARTS)) { p = doc.pieces.find((q) => q.piece === k); if (p) break; }
     if (!p) return null; const d = DEPARTS[p.piece], a = (p.ry || 0) * RAD; return { objet: p.id + '.' + d[0], geste: d[1], dx: Math.cos(a) * (d[2] || 1), dy: 0, dz: -Math.sin(a) * (d[2] || 1), force: 1, piece: p.id };
@@ -149,22 +190,22 @@ J.ecrans.atelier = function (racine, arg) {
   }
   function refaire() {
     let neuf;
-    try { neuf = MP.monter(construire(), 1, { photos: false }); } catch (e) { console.warn(e.message); dire('Celle-là ne veut pas aller là.'); if (annules.length > 1) { annules.pop(); reprendre(annules[annules.length - 1]); neuf = MP.monter(construire(), 1, { photos: false }); } else return; }
+    try { neuf = MP.monter(construire(), 1, { photos: !!(essai && essai.film) }); } catch (e) { console.warn(e.message); dire('Celle-là ne veut pas aller là.'); if (annules.length > 1) { annules.pop(); reprendre(annules[annules.length - 1]); neuf = MP.monter(construire(), 1, { photos: false }); } else return; }
     const v = m; m = neuf; J.m = m; monde3D(neuf); if (v) v.liberer(); camera();
   }
   /* le décor peint ne change pas d'un geste à l'autre : on le garde (le refaire coûte plus que tout le reste) */
   let decorVu = null;
-  function monde3D(w) { const garde = s.decor, cle = w.machine.decor + '|' + w.machine.montage; if (decorVu === cle && s.fondDecor) s.decor = () => {}; try { s.monde(w, w.machine); } finally { s.decor = garde; } decorVu = cle; }
+  function monde3D(w) { if (s.pattes) s.pattes.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); /* les supports sont refaits à neuf : on rend leur mémoire */ const garde = s.decor, cle = w.machine.decor + '|' + w.machine.montage; if (decorVu === cle && s.fondDecor) s.decor = () => {}; try { s.monde(w, w.machine); } finally { s.decor = garde; } decorVu = cle; }
   const etat = () => JSON.stringify({ pieces: doc.pieces, ficelles: doc.ficelles, depart: doc.depart, but: doc.but, stock });
   function reprendre(t) { const o = JSON.parse(t); doc.pieces = o.pieces; doc.ficelles = o.ficelles; doc.depart = o.depart; doc.but = o.but; stock = o.stock; }
   function noter() { const t = etat(); if (annules[annules.length - 1] === t) return; annules.push(t); if (annules.length > 80) annules.shift(); refaits.length = 0; majBarre(); }
-  function brouillon() { if (mode === 'libre') { const d = copie(Object.assign({}, doc, { base: null, baseId: doc.base ? doc.base.id : null })); U.garder('brouillon-' + doc.montage, d); if (doc.cle) sauver(doc); } }
+  function brouillon() { if (mode === 'libre') { const d = copie(Object.assign({}, doc, { base: null, baseId: doc.base ? doc.base.id : null })); U.garder('brouillon-' + doc.montage, d); if (doc.cle) sauver(doc); } else if (mode === 'copie' && annules.length > 1) sauver(doc); else if (mode === 'reparer') U.garder('reparer-' + arg.def.id, { pieces: doc.pieces.filter((p) => !vis.has(p.id)), ficelles: doc.ficelles.filter((f) => !vis.has(f.id)) }); } /* une copie se garde toute seule dès le premier changement */
   function change() { noter(); refaire(); brouillon(); majBac(); majPanneau(); fantome = null; fantomeDans = 0.45; trace = []; croix = null; }
   function annuler() { if (annules.length < 2) return; refaits.push(annules.pop()); reprendre(annules[annules.length - 1]); sel = selF = null; refaire(); brouillon(); majBac(); majPanneau(); majBarre(); fantome = null; fantomeDans = 0.4; }
   function retablir() { if (!refaits.length) return; const t = refaits.pop(); annules.push(t); reprendre(t); sel = selF = null; refaire(); brouillon(); majBac(); majPanneau(); majBarre(); fantome = null; fantomeDans = 0.4; }
 
   /* ── caméra ── */
-  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: 0, bas: 0 } : { gauche: petit ? 176 : 232, droite: 0, haut: petit ? 56 : 78, bas: 0 }; };
+  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: 0, bas: 0 } : { gauche: petit ? 176 : 232, droite: 0, haut: petit ? 56 : 78, bas: petit ? 8 : 96 }; };
   function camera() { const g = marges(), lu = innerWidth - g.gauche - g.droite, hu = innerHeight - g.haut - g.bas; s.marge(g); s.camera({ x: cam.x, y: cam.y, z: 0, l: cam.l, h: cam.l * hu / lu, lacet: 0, tangage: plat ? 0.012 : 0.1, zoom: 1, coupe: true }); }
   /* écran → monde, sur un plan z = c (ou y = c) */
   function sur(px, py, z) { const r = s.rayon(px, py), t = (z - r.o.z) / (r.d.z || -1e-6); return [r.o.x + r.d.x * t, r.o.y + r.d.y * t, z]; }
@@ -173,7 +214,10 @@ J.ecrans.atelier = function (racine, arg) {
 
   /* ── aimantation douce ── */
   function aimanter(p) {
-    snap = null; p.x = arr(p.x); p.y = arr(p.y); const autres = doc.pieces.filter((q) => q.id !== p.id && q.sous !== p.id);
+    snap = null;
+    const trou = manques.find((q) => q.piece === p.piece && (q.id === p.id || !doc.pieces.some((x) => x !== p && x.id === q.id)) && Math.hypot(p.x - q.x, p.y - q.y) < 0.6);
+    if (trou) { if (p.id !== trou.id && !doc.pieces.some((x) => x !== p && x.id === trou.id)) { if (sel === p.id) sel = trou.id; p.id = trou.id; } Object.assign(p, copie(trou), { id: p.id }); snap = [p.x, p.y, p.z || 0]; return; }
+    p.x = arr(p.x); p.y = arr(p.y); const autres = doc.pieces.filter((q) => q.id !== p.id && q.sous !== p.id);
     if (p.piece === 'bille' || p.piece === 'boule') { for (const q of autres) if (q.piece === 'gouttiere') { const r = reglagesDe(q), d = (p.x - q.x) * sens(q), L = r.longueur * Math.cos(r.pente * RAD); if (d > -0.1 && d < L) { const y = q.y - d * Math.tan(r.pente * RAD) + 0.02; if (Math.abs(p.y - y) < 0.55) { p.y = net(y); p.z = q.z || 0; if (d < 0.2) p.x = net(q.x + 0.2 * sens(q)); snap = [p.x, p.y, p.z || 0]; return; } } } }
     const moi = ports(p, doc.montage);
     if (moi) for (const q of autres) { const lui = ports(q, doc.montage); if (!lui) continue; for (const [a, b, dy] of [[moi.entree, lui.sortie, -0.14], [moi.sortie, lui.entree, 0.14]]) { const ex = a[0] - b[0], ey = a[1] - (b[1] + dy); if (Math.hypot(ex, ey) < 0.32) { p.x = net(p.x - ex); p.y = net(p.y - ey); p.z = q.z || 0; snap = [b[0], b[1], b[2]]; return; } } }
@@ -192,7 +236,7 @@ J.ecrans.atelier = function (racine, arg) {
   }
 
   /* ── poser ── */
-  const libreId = (nom) => { let i = 1; const b = nom.replace(/[^a-z]/g, ''); while (doc.pieces.some((p) => p.id === b + i)) i++; return b + i; };
+  const libreId = (nom) => { const q = manques.find((x) => x.piece === nom && !doc.pieces.some((p) => p.id === x.id)); if (q) return q.id; let i = 1; const b = nom.replace(/[^a-z]/g, ''); while (doc.pieces.some((p) => p.id === b + i)) i++; return b + i; };
   const reste = (nom) => stock ? (stock[nom] || 0) - doc.pieces.filter((p) => !vis.has(p.id) && !p.sous && p.piece === nom).length : Infinity;
   function posable(nom) { const f = MP.pieces[nom]; return f && !(plat && f.montage === 'libre'); }
   function creer(nom, px, py) {
@@ -246,7 +290,8 @@ J.ecrans.atelier = function (racine, arg) {
     const L = attaches(), A = L.find((x) => x.nom === de), B = L.find((x) => x.nom === vers); if (!A || !B) return null;
     const bas = /dessous|fond/.test(de), h = bas ? Math.max(0.12, Math.min(A.v[1], B.v[1]) - 0.3) : Math.min(6.4, Math.max(A.v[1], B.v[1]) + 1.1);
     const par = Math.abs(A.v[0] - B.v[0]) < 0.4 ? [[net(A.v[0]), net(h), net(A.v[2])]] : [[net(A.v[0]), net(h), net(A.v[2])], [net(B.v[0]), net(h), net(B.v[2])]];
-    let i = 1; while (doc.ficelles.some((f) => f.id === 'f' + i)) i++; const f = { id: 'f' + i, de, vers, par, mou: 0.04 }; doc.ficelles.push(f); return f;
+    const o = mode === 'reparer' && (arg.def.ficelles || []).find((x) => x.de === de && x.vers === vers && !doc.ficelles.some((y) => y.id === x.id));
+    let i = 1; while (doc.ficelles.some((f) => f.id === 'f' + i)) i++; const f = o ? copie(o) : { id: 'f' + i, de, vers, par, mou: 0.04 }; doc.ficelles.push(f); return f;
   }
 
   /* ═══ l'habillage ═══ */
@@ -257,18 +302,22 @@ J.ecrans.atelier = function (racine, arg) {
   const retour = () => J.aller(mode === 'lecon' ? 'accueilAtelier' : mode === 'libre' ? 'accueilAtelier' : 'maison', mode === 'lecon' || mode === 'libre' ? undefined : { piece: arg.def.piece });
   bouton(barre, { icone: 'maison', nom: 'Retour', classe: 'mp-rond', clic: retour });
   const bAn = bouton(barre, { icone: 'annuler', nom: 'Annuler', classe: 'mp-rond', clic: annuler }), bRe = bouton(barre, { icone: 'refaire', nom: 'Refaire', classe: 'mp-rond', clic: retablir });
-  const bFic = bouton(barre, { icone: 'ficelle', texte: 'Ficelle', classe: 'mp-plaque', clic: () => { outil = outil && outil.t === 'ficelle' ? null : { t: 'ficelle', de: null }; sel = selF = null; majPanneau(); majOutil(); } });
+  const bFic = bouton(barre, { icone: 'ficelle', texte: 'Ficelle', classe: 'mp-plaque', clic: () => { outil = outil && outil.t === 'ficelle' ? null : { t: 'ficelle', de: null }; sel = selF = null; majPanneau(); majOutil(); if (outil && attaches().length < 2) dire('Pose d’abord deux choses à relier : un seau, un poids, une trappe, une cloche…', 6); } });
+  if (mode === 'libre' && !doc.base && doc.montage !== 'porte') bouton(barre, { icone: 'ouvrir', texte: 'Le lieu', classe: 'mp-plaque', clic: () => menuLieu() });
   let bBut = null, bSauve = null; if (mode !== 'lecon') { if (!doc.base) bBut = bouton(barre, { icone: 'cible', texte: 'Le but', classe: 'mp-plaque', clic: () => menuBut() }); bSauve = bouton(barre, { icone: 'carnet', texte: 'Garder', classe: 'mp-plaque', clic: () => menuGarder() }); }
-  const bVider = mode === 'libre' ? bouton(barre, { icone: 'poubelle', nom: 'Tout enlever', classe: 'mp-rond mp-vider', clic: () => { if (!doc.pieces.length) return; doc.pieces = []; doc.ficelles = []; doc.depart = null; doc.but = null; doc.base = null; sel = selF = null; change(); dire('Table rase. La flèche « annuler » la rend.'); } }) : null;
+  const bVider = mode === 'libre' ? bouton(barre, { icone: 'poubelle', nom: 'Tout enlever', classe: 'mp-rond mp-vider', clic: () => { if (!doc.pieces.length) return; doc.pieces = []; doc.ficelles = []; doc.depart = null; doc.but = null; doc.base = null; doc.cle = null; doc.nom = 'Ma machine'; sel = selF = null; change(); dire('Table rase. La flèche « annuler » la rend.'); } }) : null;
+  if (mode === 'reparer') bouton(barre, { icone: 'poubelle', nom: 'Reprendre à zéro', classe: 'mp-rond mp-vider', clic: () => { doc.pieces = doc.pieces.filter((p) => vis.has(p.id)); doc.ficelles = doc.ficelles.filter((f) => vis.has(f.id)); sel = selF = null; change(); } });
   const bEssai = bouton(bas, { icone: 'lecture', texte: mode === 'saboter' ? 'La catastrophe' : 'Essayer', classe: 'mp-plaque mp-grande mp-vert mp-essayer', clic: () => essayer() });
+  const bReprise = bouton(bas, { icone: 'annuler', texte: 'Juste avant', nom: 'Reprendre juste avant la panne', classe: 'mp-plaque mp-grande mp-reprise', clic: () => essayer(true) }); bReprise.hidden = true;
+  const oublier = () => { if (reprise) { reprise.w.liberer(); reprise = null; } bReprise.hidden = true; };
   function majBarre() { bAn.disabled = annules.length < 2; bRe.disabled = !refaits.length; }
   function majOutil() { bFic.classList.toggle('mp-actif', !!outil && outil.t === 'ficelle'); bac.querySelectorAll('.mp-item').forEach((b) => b.classList.toggle('mp-actif', !!outil && outil.t === 'pose' && b.dataset.p === outil.p)); if (outil && outil.t === 'ficelle') dire('Ce qui tire d’abord. Ce qui est tiré ensuite.', 9); else if (outil && outil.t === 'pose') dire(outil.p === 'dominos' ? 'Trace la file avec ton doigt.' : 'Touche la scène pour la poser.', 6); }
 
   /* ── le bac ── */
   const onglets = el('div', 'mp-familles', bac), grille = el('div', 'mp-items', bac);
-  const familles = () => stock ? [{ nom: 'La réserve', vu: 'cale', p: Object.keys(stock) }] : FAMILLES;
+  const familles = () => stock ? [{ nom: 'La réserve', vu: 'cale', p: Object.keys(stock) }] : rangees();
   function majBac() {
-    const F = familles(); famille = Math.min(famille, F.length - 1);
+    const F = familles(); famille = Math.min(famille, F.length - 1); onglets.style.gridTemplateColumns = 'repeat(' + Math.min(5, F.length > 5 ? Math.ceil(F.length / 2) : F.length) + ', 1fr)';
     onglets.innerHTML = ''; if (!stock) F.forEach((f, i) => { const b = el('button', 'mp-famille' + (i === famille ? ' mp-actif' : ''), onglets); b.type = 'button'; b.innerHTML = vignette(f.vu); b.title = f.nom; b.setAttribute('aria-label', f.nom); b.addEventListener('click', () => { famille = i; grille.scrollTop = 0; majBac(); U.son('page'); }); });
     const haut = grille.scrollTop; grille.innerHTML = ''; el('b', 'mp-famille-nom', grille, F[famille].nom);
     if (stock && !F[0].p.length) el('p', 'mp-vide', grille, mode === 'lecon' && lecon.montre === 'ficelle' ? 'Ici, il ne manque qu’une ficelle.' : 'Rien à poser. Règle ce qui est là.');
@@ -308,7 +357,7 @@ J.ecrans.atelier = function (racine, arg) {
   /* ── le doigt sur la scène ── */
   const doigts = new Map(); let g = null;
   function down(e) {
-    if (!pret) return; U.son && null; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { toile.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
+    if (!pret) return; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { toile.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
     if (doigts.size > 1) { if (drag) lacherDrag(); g = { t: 'pince' }; return; }
     const px = e.clientX, py = e.clientY; g = { t: 'vue', x: px, y: py, bouge: false };
     if (essai) return;
@@ -344,7 +393,7 @@ J.ecrans.atelier = function (racine, arg) {
     else if (q.t === 'file') { sale = false; outil = null; majOutil(); if (q.p.n <= 2 && !q.pts.length) q.p.n = 6; appuyer(q.p); U.son('pose'); change(); }
     else if (q.t === 'poignee') { sale = false; if (q.bouge) { appuyer(q.p); change(); } }
     else if (q.t === 'poulie') { sale = false; if (q.bouge) change(); }
-    else if (q.t === 'piece') { if (drag) lacherDrag(); else { sel = q.p.id; selF = null; if (DEPARTS[q.p.piece] === undefined) { /* rien */ } U.son('cran', { v: 0.5 }); majPanneau(); if (vis.has(sel) && !(lecon && lecon.regle === sel)) dire(nomDe(q.p.piece) + ' : vissée. ' + (MP.pieces[q.p.piece].sens || '')); } }
+    else if (q.t === 'piece') { if (drag && px < bac.getBoundingClientRect().right && !stock) { const p = drag.p; drag = null; snap = null; enlever(p); change(); dire('Rangée dans le bac.'); } else if (drag) lacherDrag(); else { sel = q.p.id; selF = null; if (DEPARTS[q.p.piece] === undefined) { /* rien */ } U.son('cran', { v: 0.5 }); majPanneau(); if (vis.has(sel) && !(lecon && lecon.regle === sel)) dire(nomDe(q.p.piece) + ' : vissée. ' + (MP.pieces[q.p.piece].sens || '')); } }
     else if (q.t === 'fil') { if (!q.bouge) { selF = q.f.id; sel = null; majPanneau(); } }
     else if (q.t === 'vue' && !q.bouge) { sel = selF = null; if (outil && outil.t === 'ficelle') { outil = null; majOutil(); bulle.hidden = true; } majPanneau(); }
   }
@@ -358,7 +407,7 @@ J.ecrans.atelier = function (racine, arg) {
     if (essai || (!p && !f) || (p && vis.has(p.id) && !(lecon && lecon.regle === p.id))) { panneau.hidden = true; return; } panneau.hidden = false;
     if (f) { el('b', null, panneau, 'Ficelle'); const r = el('div', 'mp-outils', panneau); if (!vis.has(f.id)) bouton(r, { icone: 'poubelle', nom: 'Défaire', classe: 'mp-rond mp-rouge', clic: () => { doc.ficelles = doc.ficelles.filter((x) => x !== f); selF = null; change(); } }); bouton(r, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond', clic: () => { selF = null; majPanneau(); } }); return; }
     el('b', null, panneau, nomDe(p.piece));
-    const regs = (MP.pieces[p.piece].reglages || []).filter((x) => x.id !== 'px' && x.id !== 'py' && x.id !== 'sens' && x.id !== 'sortie' && (!vis.has(p.id) || x.id === 'seuil')).slice(0, innerHeight < 520 ? 2 : 3);
+    const regs = (MP.pieces[p.piece].reglages || []).filter((x) => x.id !== 'px' && x.id !== 'py' && x.id !== 'sens' && x.id !== 'sortie' && x.id !== 'croissance' && !(plat && x.id === 'courbe') && (!vis.has(p.id) || x.id === 'seuil')).slice(0, 2);
     for (const d of regs) { const l = el('div', 'mp-reglage', panneau); el('span', null, l, REG[d.id] || d.nom); const change1 = (k) => { const v = reglagesDe(p)[d.id]; const n = net(borne(Math.round((v + k * d.pas) / d.pas) * d.pas, d.min, d.max)); if (n === v) return; p[d.id] = n; appuyer(p); change(); }; bouton(l, { icone: 'moins', nom: (REG[d.id] || d.nom) + ' moins', classe: 'mp-mini', clic: () => change1(-1) }); const v = reglagesDe(p)[d.id]; el('i', null, l, d.id === 'seuil' && d.max <= 1 ? Math.round(v * 100) + ' %' : String(+v.toFixed(2)).replace('.', ',')); bouton(l, { icone: 'plus', nom: (REG[d.id] || d.nom) + ' plus', classe: 'mp-mini', clic: () => change1(1) }); }
     if (vis.has(p.id)) return;
     const r = el('div', 'mp-outils', panneau);
@@ -376,6 +425,10 @@ J.ecrans.atelier = function (racine, arg) {
     const c = menu('Le but de ta machine'), r = el('div', 'mp-buts', c);
     for (const [k, nom, v] of BUTS) { const b = el('button', 'mp-item' + ((doc.but || '') === k ? ' mp-actif' : ''), r); b.type = 'button'; b.innerHTML = vignette(v); el('span', null, b, nom); b.addEventListener('click', () => { couche.innerHTML = ''; const a = piece('fin'); if (a) enlever(a); doc.but = k || null; if (k) { const p = { id: 'fin', piece: k, x: net(borne(cam.x + cam.l * 0.3, -5, 5.5)), y: k === 'cloche' ? 1 : 0, z: 0 }; if (k === 'quilles') p.n = 2; aimanter(p); doc.pieces.push(p); appuyer(p); sel = 'fin'; } change(); dire(k ? 'Pose le but où tu veux. Amène quelque chose jusqu’à lui.' : 'Pas de but. L’art pour l’art.'); }); }
   }
+  function menuLieu() {
+    const c = menu('Dans quelle pièce ?'), r = el('div', 'mp-pieces-lieu', c);
+    for (const d of lieuxPour(doc.montage)) { const b = el('button', 'mp-onglet mp-b' + (doc.decor === d ? ' mp-actif' : ''), r, PIECES_LIEU[d]); b.type = 'button'; b.addEventListener('click', async () => { couche.innerHTML = ''; if (doc.decor === d) return; doc.decor = d; pret = false; J.attente(true, 'On déménage…', 0.5); await new Promise((q) => setTimeout(q, 40)); if (mort) return; refaire(); if (s.fondDecor && s.fondDecor.pret) await s.fondDecor.pret; J.attente(false); pret = true; brouillon(); }); }
+  }
   function menuGarder() {
     const c = menu('Garder la machine'), i = el('input', null, c); i.type = 'text'; i.maxLength = 30; i.value = doc.nom === 'Ma machine' ? '' : doc.nom; i.placeholder = 'Son petit nom'; i.setAttribute('aria-label', 'Nom de la machine');
     const r = el('div', 'mp-rangee', c);
@@ -384,18 +437,21 @@ J.ecrans.atelier = function (racine, arg) {
   }
 
   /* ═══ essayer ═══ */
-  function essayer() {
-    if (!pret || essai) return; const d = departDe(); if (!d) { dire('Il faut quelque chose qui démarre : une bille, des dominos…', 4); famille = 0; majBac(); bac.classList.remove('mp-secoue'); void bac.offsetWidth; bac.classList.add('mp-secoue'); return; }
+  function essayer(juste) {
+    if (!pret || essai) return; if (!juste) oublier(); const d = departDe(); if (!d && !(doc.base && !doc.base.depart)) { dire('Il faut quelque chose qui démarre : une bille, des dominos…', 4); famille = 0; majBac(); bac.classList.remove('mp-secoue'); void bac.offsetWidth; bac.classList.add('mp-secoue'); return; }
     sel = selF = null; outil = null; majOutil(); majPanneau(); couche.innerHTML = ''; bulle.hidden = true;
     essai = { t: 0, lance: false, calme: 0, dernier: null, fini: false, film: !!(doc.base && doc.base.etapes), traces: new Map(), acc: 0, n: 0, sauf: { x: cam.x, y: cam.y, l: cam.l }, reussi: false };
     racine.classList.add('mp-essai'); fantome = null; trace = []; croix = null;
-    if (!essai.film) { const L = MP.largeur(construire(), m); const x0 = Math.min(L.x0, -1) - 0.4, x1 = Math.max(L.x1, 1) + 0.4; cam.x = (x0 + x1) / 2; cam.l = borne(Math.max(x1 - x0, (L.y1 + 0.8) * innerWidth / innerHeight), 6, 15); cam.y = Math.max(1.6, (L.y1 + 0.2) / 2); }
-    refaire(); U.son('levier');
+    if (!essai.film) { let x0 = 9, x1 = -9, y1 = 1.6; for (const o of m.objets) { if (!o.mp || !o.mp.piece) continue; const t = o.taille || [0.5, 0.5, 0.5], r = Math.max(t[0], t[2]) / 2; x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); y1 = Math.max(y1, o.y + t[1] / 2); }
+      x0 -= 0.7; x1 += 0.7; cam.x = (x0 + x1) / 2; cam.l = borne(Math.max(x1 - x0, (y1 + 1.1) * innerWidth / innerHeight), 5.5, 15); cam.y = Math.max(cam.l * innerHeight / innerWidth / 2 - 0.55, (y1 - 0.3) / 2); }
+    let suite = null; if (juste && reprise) try { suite = MP.reprendre(construire(), reprise.w, reprise.etape); } catch (x) { console.warn(x.message); }
+    if (suite) { const v = m; m = suite; J.m = m; monde3D(m); if (v) v.liberer(); camera(); oublier(); essai.lance = true; essai.t = 0.6; } else { oublier(); refaire(); }
+    U.son('levier');
     const bar = el('div', 'mp-bas mp-bas-essai', couche); bouton(bar, { icone: 'marteau', texte: 'Corriger', classe: 'mp-plaque mp-grande', clic: () => finEssai() }); bouton(bar, { icone: 'encore', texte: 'Encore', classe: 'mp-plaque mp-grande', clic: () => { finEssai(true); essayer(); } });
     bouton(bar, { icone: 'tortue', nom: 'Ralenti', classe: 'mp-rond', clic: (e, b) => { if (essai) { essai.lent = !essai.lent; b.classList.toggle('mp-actif', essai.lent); } } });
   }
   function finEssai(silence) {
-    if (!essai) return; const e = essai; essai = null; couche.innerHTML = ''; racine.classList.remove('mp-essai'); cam.x = e.sauf.x; cam.y = e.sauf.y; cam.l = e.sauf.l;
+    if (!essai) return; U.sonMachine('taire'); const e = essai; essai = null; if (!silence && e.film && e.etapePanne > 0 && !(doc.base && doc.base.sansFin)) { reprise = { w: m, etape: e.etapePanne - 1 }; m = null; bReprise.hidden = false; } couche.innerHTML = ''; racine.classList.remove('mp-essai'); cam.x = e.sauf.x; cam.y = e.sauf.y; cam.l = e.sauf.l;
     trace = [...e.traces.values()].filter((t) => t.long > 0.4); if (!e.reussi && e.dernier) croix = e.dernier; refaire(); majPanneau(); if (!silence && croix) dire('La croix : c’est là que ça s’est arrêté.', 5);
   }
   /* ce qui bouge laisse des points ; le dernier à bouger dit où ça s'arrête */
@@ -413,10 +469,11 @@ J.ecrans.atelier = function (racine, arg) {
     return false;
   };
   function verdict(ok) {
-    const e = essai; e.fini = true; e.reussi = ok; const c = el('div', 'mp-carte mp-fin mp-verdict' + (ok ? '' : ' mp-rate'), couche);
+    const e = essai; e.fini = true; e.reussi = ok; const b0 = couche.querySelector('.mp-bas-essai'); if (b0) b0.hidden = true; const c = el('div', 'mp-carte mp-fin mp-verdict' + (ok ? '' : ' mp-rate'), couche);
     const sab = mode === 'saboter';
     el('h2', null, c, sab ? (ok ? 'RATÉ !' : 'CATASTROPHE !') : ok ? 'ÇA MARCHE !' : e.panne ? 'PANNE !' : 'ET PUIS… RIEN.');
-    el('p', null, c, sab ? (ok ? 'Elle marche encore. Vexant.' : 'Beau travail. L’oie prend des notes.') : ok ? (lecon ? lecon.question : mode === 'reparer' ? (doc.base.bravo || 'Réparée.') : 'Un geste de deux secondes, remplacé par une œuvre.') : e.panne || (lecon ? lecon.indices[1] : 'Regarde la croix : il manque de la route après.'));
+    const panne = e.panne ? '« ' + e.panne + ' » n’est pas arrivé.' : null;
+    el('p', null, c, sab ? (ok ? 'Elle marche encore. Vexant.' : 'Beau travail. L’oie prend des notes.') : ok ? (lecon ? lecon.question : mode === 'reparer' ? (doc.base.bravo || 'Réparée.') : 'Un geste de deux secondes, remplacé par une œuvre.') : panne || (lecon ? lecon.indices[1] : 'Regarde la croix : il manque de la route après.'));
     const r = el('div', 'mp-rangee', c);
     bouton(r, { icone: 'marteau', texte: ok && !sab ? 'Continuer' : 'Corriger', classe: 'mp-plaque' + (ok ? '' : ' mp-vert'), clic: () => finEssai() });
     if (ok && mode === 'libre') bouton(r, { icone: 'carnet', texte: 'Garder', classe: 'mp-plaque mp-vert', clic: () => { finEssai(true); menuGarder(); } });
@@ -457,11 +514,11 @@ J.ecrans.atelier = function (racine, arg) {
   /* ═══ départ ═══ */
   (async function () {
     await FC.pret; if (mort) return;
-    if (doc.base && doc.base.pieces) { const w = MP.monter(MP.copie(doc.base), 1, { photos: false }), L = MP.largeur(doc.base, w); w.liberer(); cam.x = (L.x0 + L.x1) / 2; cam.l = borne(Math.max(L.x1 - L.x0 + 0.8, (L.y1 + 1) * (innerWidth - marges().gauche) / (innerHeight - marges().haut)), 8, 17); cam.y = L.y1 / 2; }
-    else { const petit = innerHeight < 520; cam.x = 0; cam.y = plat ? 2.6 : 2.2; cam.l = petit ? 13 : 11.6; }
+    if (doc.base && doc.base.pieces) { const w = MP.monter(MP.copie(doc.base), 1, { photos: false }), L = MP.largeur(doc.base, w); w.liberer(); cam.x = (L.x0 + L.x1) / 2; cam.l = borne(Math.max(L.x1 - L.x0 + 1.4, (L.y1 + 1) * (innerWidth - marges().gauche) / (innerHeight - marges().haut)), 8, 17); cam.y = L.y1 / 2; }
+    else { const petit = innerHeight < 520; cam.x = 0; cam.y = plat ? 2.5 : 1.9; cam.l = petit ? 13 : 11.2; }
     vueDef = { x: cam.x, y: cam.y, z: 0, l: cam.l, h: cam.l * (innerHeight) / innerWidth, lacet: 0, tangage: plat ? 0.012 : 0.1 };
     MP.roles['atelier-libre'] = { oie: { x: -7.4, y: 0, z: 0.4, ry: 40, taille: 0.85, siege: 1, table: [-1.18, 0.34], fond: 'the' } }; MP.roles['atelier-mur'] = { oie: null }; MP.roles['atelier-porte'] = { oie: { x: 7.6, y: -0.6, z: 1, ry: -38, taille: 0.9, fond: 'debout' } };
-    s = J.scene(); s.marge(marges());
+    s = J.scene(); s.sansFiger = true; s.marge(marges());
     const w = MP.monter(construire(), 1, { photos: false }); await J.charger3D(w.machine, w); if (mort) { w.liberer(); return; }
     m = w; J.m = m; camera(); toile.style.visibility = 'visible'; pret = true; noter(); majBac(); majBarre(); fantomeDans = 0.6;
     if (lecon) dire(lecon.indices[0], 12);
@@ -471,7 +528,7 @@ J.ecrans.atelier = function (racine, arg) {
     if (arg.essai) essayer();
   })();
   function menuSabotage() {
-    const c = menu('Saboter : une seule petite chose'), r = el('div', 'mp-promesses', c);
+    const c = menu('Saboter'); el('p', null, c, 'Une seule petite chose.'); const r = el('div', 'mp-promesses', c);
     (arg.def.saboter || []).forEach((q, i) => { const b = el('button', 'mp-promesse', r, '« ' + q.promesse + ' »'); b.type = 'button'; b.addEventListener('click', () => { couche.innerHTML = ''; const v = MP.sabotee(arg.def, i); doc.pieces = copie(v.pieces); sel = q.deplacer; change(); dire('C’est fait. Lance la catastrophe.', 8); }); });
     bouton(c, { icone: 'main', texte: 'Je déplace moi-même', classe: 'mp-plaque', clic: () => { couche.innerHTML = ''; dire('Déplace ce que tu veux, puis lance.', 7); } });
   }
@@ -482,15 +539,17 @@ J.ecrans.atelier = function (racine, arg) {
       if (tBulle > 0) { tBulle -= dt; if (tBulle <= 0) bulle.hidden = true; }
       if (sale) { const q = sale; sale = false; const garderSel = sel; refaire(); sel = garderSel; if (q.sale) q.sale = false; fantome = null; fantomeDans = 0.5; trace = []; if (q.t === 'poignee') majPanneau(); }
       if (essai) {
-        const e = essai; e.t += dt; if (!e.lance && e.t > 0.5) { m.lancer(); e.lance = true; }
+        const e = essai; e.t += dt; if (!e.lance && e.t > 0.5) { m.lancer(); e.lance = true; U.sonMachine('lancer', m); }
         e.acc += Math.min(dt, 0.1) * (e.lent ? 0.28 : e.film ? s.ralenti || 1 : 1); let n = 0, ok = false;
-        while (e.acc >= H && n++ < 8) { m.pas(); for (const ev of m.evenements) { s.evenement(ev); U.sonEvenement && U.sonEvenement(ev); } if (e.lance) { e.n++; if (e.n % 3 === 0) { const o = suivreTraces(m, e.traces); if (o) e.dernier = [o.x, o.y, o.z]; } if (!e.fini && reussite(m)) ok = true; } e.acc -= H; } if (e.acc >= H) e.acc = 0;
+        while (e.acc >= H && n++ < 8) { m.pas(); for (const ev of m.evenements) { s.evenement(ev); U.sonEvenement(ev, m); } if (e.lance) { e.n++; if (e.n % 3 === 0) { const o = suivreTraces(m, e.traces); if (o) e.dernier = [o.x, o.y, o.z]; } if (!e.fini && reussite(m)) ok = true; } e.acc -= H; } if (e.acc >= H) e.acc = 0;
         if (e.film) s.suivre(m, dt); else { s.ralenti = 1; camera(); }
+        if (e.lance) U.sonMachine('image', m, dt, e.lent ? 0.3 : e.film ? s.ralenti || 1 : 1);
         s.dessiner(borne(e.acc / H, 0, 1), dt * (e.lent ? 0.3 : 1));
         if (e.lance && !e.fini) {
-          if (ok) { e.gagne = e.gagne || 0.001; }
-          if (e.gagne) { e.gagne += dt; if (e.gagne > (e.film ? 4.5 : 1.6)) verdict(true); }
-          else if (m.panne && e.film) { e.calme += dt; if (e.calme > 2.2) { e.panne = m.panne.indice; e.dernier = [m.panne.x, m.panne.y, m.panne.z]; verdict(false); } }
+          if (ok) e.gagne = e.gagne || 0.001;
+          if (!e.gagne && e.t > (e.film ? 120 : 30)) verdict(false); /* une bille peut rouler sans fin : on tranche */
+          else if (e.gagne) { e.gagne += dt; if (e.gagne > (e.film ? 4.5 : 1.6)) verdict(true); }
+          else if (m.panne && e.film) { e.calme += dt; if (e.calme > 2.2) { e.panne = m.panne.indice; e.etapePanne = m.panne.etape; e.dernier = [m.panne.x, m.panne.y, m.panne.z]; verdict(false); } }
           else if (e.t > 1.6) { e.calme = m._agite() ? 0 : e.calme + dt; if (e.calme > (e.film ? 8 : 1.8)) { if (doc.but || doc.base) verdict(false); else { e.fini = true; croix = null; e.reussi = true; dire('Terminé. Ajoute-lui un but, ou rallonge-la.', 5); } } }
         }
       } else {
@@ -500,7 +559,7 @@ J.ecrans.atelier = function (racine, arg) {
       dessinerCalque(dt);
     },
     taille() { if (s) { s.taille(innerWidth, innerHeight); camera(); } },
-    quitter() { mort = true; J.attente(false); brouillon(); toile.removeEventListener('pointerdown', down); toile.removeEventListener('pointermove', move); toile.removeEventListener('pointerup', up); toile.removeEventListener('pointercancel', up); toile.removeEventListener('wheel', molette); removeEventListener('keydown', touches); if (fantome) fantome.w.liberer(); if (m) m.liberer(); m = null; fantome = null; if (s) s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); if (FC.son) FC.son.taire(); },
+    quitter() { mort = true; J.attente(false); brouillon(); oublier(); toile.removeEventListener('pointerdown', down); toile.removeEventListener('pointermove', move); toile.removeEventListener('pointerup', up); toile.removeEventListener('pointercancel', up); toile.removeEventListener('wheel', molette); removeEventListener('keydown', touches); if (fantome) fantome.w.liberer(); if (m) m.liberer(); m = null; fantome = null; if (s) { s.sansFiger = false; s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); } U.sonMachine('taire'); },
     /* pour les essais */
     A: { get doc() { return doc; }, get m() { return m; }, get essai() { return essai; }, get pret() { return pret; }, poser, essayer, finEssai, annuler, retablir, ecran: (v) => ec(v), nouer: (a, b) => { const f = nouer(a, b); if (f) change(); return f; }, choisir: (id) => { sel = id; majPanneau(); }, ajouter: (p) => { doc.pieces.push(p); change(); }, change }
   };

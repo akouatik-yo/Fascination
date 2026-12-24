@@ -22,8 +22,7 @@ const EXEMPLES = [
   ['La Galette', { etages: 3, tx: 9, tz: 1, noyau: null, style: 'hotel', enseigne: false, boulangerie: 6 }],
   ['La Cheminée', { genre: 'cheminee', hauteur: 35, style: 'bureaux', odette: 30 }],
 ];
-/* la cage ne tient que dans une travée du milieu d'un bâtiment épais (les façades de côté s'accrochent aux dalles des bouts) */
-const noyau = (e) => e.noyau == null || e.tz < 2 || e.tx < 3 ? null : borne(e.noyau, 1, e.tx - 2);
+const noyau = (e) => e.noyau == null ? null : borne(e.noyau, 0, e.tx - 1);
 K.etat = () => Object.assign({}, DEFAUT, J.lire('batiment', {}));
 K.mission = function (e) {
   e = e || K.etat(); const rond = e.genre === 'cheminee';
@@ -35,7 +34,7 @@ K.mission = function (e) {
 if (typeof document === 'undefined') return;
 const J = BF.jeu, { el } = J;
 BF.ecrans.constructeur = function (racine, a, jet) {
-  let e = K.etat(); const s = J.scene(); J.toile(true);
+  let e = K.etat(), s = null;
   let S = null, S0 = null, pret = false, retard = 0;
   const hist = [JSON.stringify(e)]; let ih = 0;
   const attente = J.attente('Le camion démarre…');
@@ -67,7 +66,7 @@ BF.ecrans.constructeur = function (racine, a, jet) {
     const b = (texte, actif, f, cls) => J.bouton(panneau, 'bf-choix' + (actif ? ' bf-actif' : '') + (cls ? ' ' + cls : ''), texte, f);
     if (!rond) {
       b(e.tz > 1 ? 'Épais' : 'Mince', false, () => changer({ tz: e.tz > 1 ? 1 : 2, tx: Math.min(e.tx, e.tz > 1 ? 12 : 7), trous: [] }));
-      const n = noyau(e); if (e.tz > 1 && e.tx > 2) b(n == null ? 'Sans noyau' : 'Noyau ' + String.fromCharCode(65 + n) + String.fromCharCode(66 + n), n != null, () => changer({ noyau: n == null ? 1 : n + 1 > e.tx - 2 ? null : n + 1, trous: [] }));
+      const n = noyau(e); b(n == null ? 'Sans noyau' : 'Noyau ' + String.fromCharCode(65 + n) + String.fromCharCode(66 + n), n != null, () => changer({ noyau: n == null ? 0 : n + 1 >= e.tx ? null : n + 1, trous: [] }));
       b('Enseigne', e.enseigne, () => changer({ enseigne: !e.enseigne }));
       const f = el('div', 'bf-peintures', null, panneau); for (const [st, c] of [['logements', '#f2c879'], ['bureaux', '#dfd6c4'], ['hotel', '#e9a56a']]) { const q = J.bouton(f, 'bf-rond' + (e.style === st ? ' bf-actif' : ''), '', () => changer({ style: st }), 'Façade ' + st); q.style.background = c; }
     }
@@ -91,7 +90,7 @@ BF.ecrans.constructeur = function (racine, a, jet) {
   }
   function cadre() {
     const p = J.petit(), rp = panneau.getBoundingClientRect(), ra = actions.getBoundingClientRect();
-    J.cadrer(s, S0, null, { x0: p ? 30 : 60, y0: p ? 116 : 168, x1: rp.left - (p ? 66 : 80), y1: ra.top - (p ? 4 : 12) });
+    s.libre = null; s.marge({ gauche: p ? 30 : 60, haut: p ? 112 : 160, droite: innerWidth - rp.left + (p ? 58 : 74), bas: innerHeight - ra.top + (p ? 2 : 10) }); s.plan('coupe');
   }
   function batir() {
     const m = K.mission(e); S = J.structure(m); S0 = J.structure(Object.assign({}, m, { trous: [] }));
@@ -104,8 +103,7 @@ BF.ecrans.constructeur = function (racine, a, jet) {
     /* les charges posées sur une bâtisse qui a changé : on garde celles qui ont encore leur pièce */
     J.garder('prep:libre', J.lire('prep:libre', []).filter((c) => BF.accroche(S, c.accroche)));
   }
-  (async () => { await J.preparerScene(); if (!J.vivant(jet)) return; dessinerPanneau(); pret = true; batir(); attente.fin(); })().catch((err) => { console.error(err); g.erreurBF = err.stack || String(err); attente.texte('Le camion a calé.'); });
-  s && (s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; });
+  (async () => { await J.peint(); if (!J.vivant(jet)) return; s = J.scene(); J.toile(true); s.libre = null; s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; }; await J.preparerScene(); if (!J.vivant(jet)) return; dessinerPanneau(); pret = true; batir(); attente.fin(); })().catch((err) => { console.error(err); g.erreurBF = err.stack || String(err); attente.texte('Le camion a calé.'); });
   return { image(dt) { if (!pret) return; retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); }, taille() { if (pret) { cadre(); s.dessiner(0); } } };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

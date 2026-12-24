@@ -23,9 +23,10 @@ const machines = fs.readdirSync(chemin('machines')).filter((f) => f.endsWith('.j
 const RENDU = ['../refuge/vendor/three.min.js', F + 'fc-rendu-encre.js', F + 'fc-rendu.js', F + 'fc-rendu-decor.js', F + 'fc-rendu-monde.js', F + 'fc-objets.js', F + 'fc-objets-suite.js', F + 'fc-effets.js', 'mp-objets.js', 'mp-images.js', 'mp-decor.js', 'mp-betes.js', 'mp-rendu.js'];
 const SON = ['../son/moteur-son.js', F + 'fc-son.js'];
 const JEU = ['mp-images-jeu.js', 'mp-jeu.js', 'mp-maison.js', 'mp-atelier.js'];
-const connus = new Set([...MOTEUR, ...RENDU, ...SON, ...JEU, 'mp-moteur.js', 'mp-pieces.js']);
+const PIECES = [...new Set(['mp-moteur.js', 'mp-pieces.js', 'mp-pieces-suite.js', ...fs.readdirSync(ICI).filter((f) => /^mp-pieces-.*\.js$/.test(f)).sort()])]; // les pièces ajoutées : avant les machines
+const connus = new Set([...MOTEUR, ...RENDU, ...SON, ...JEU, ...PIECES]);
 const autres = fs.readdirSync(ICI).filter((f) => /^mp-.*\.js$/.test(f) && !connus.has(f)).sort(); // un fichier ajouté par un autre rôle : avant le jeu
-const scripts = [...MOTEUR, 'mp-moteur.js', 'mp-pieces.js', ...machines, ...RENDU, ...SON, ...autres, ...JEU];
+const scripts = [...MOTEUR, ...PIECES, ...machines, ...RENDU, ...SON, ...autres, ...JEU];
 
 /* 3. les contrôles (les mots interdits sont écrits en morceaux, pour que ce fichier ne se déclare pas lui-même) */
 const INTERDITS = new RegExp('\\b(' + ['cla' + 'ude', 'anthro' + 'pic', 'op' + 'us', 'son' + 'net', 'hai' + 'ku', 'g' + 'pt', 'chatg' + 'pt', 'open' + 'ai', 'co' + 'dex', 'gem' + 'ini', 'co' + 'pilot', 'mid' + 'journey', 'dall-e', 'yo' + 'ann', 'ku' + 'rt'].join('|') + ')\\b', 'i');

@@ -15,7 +15,7 @@ const LEVIER = '<svg viewBox="0 0 110 160" aria-hidden="true"><g stroke="#241a22
 
 BF.ecrans.prepa = function (racine, a, jet) {
   const libre = !!a.libre, m = libre ? BF.constructeur.mission() : a.mission, cle = 'prep:' + m.id;
-  const S = J.structure(m), s = J.scene(); J.toile(true);
+  const S = J.structure(m); let s = null;
   let charges = (J.lire(cle, []) || []).filter((c) => BF.charges[c.type] && BF.accroche(S, c.accroche) && (m.stock[c.type] || 0) > 0);
   let retard = 0, pret = false, an = null, choisi = -1, arme = null, ecoute = null, portee = null, R = 4;
   const hist = [JSON.stringify(charges)]; let ih = 0;
@@ -38,7 +38,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   const palette = el('div', 'bf-palette', null, racine);
   const temps = el('div', 'bf-temps', null, racine);
   const bEc = J.bouton(temps, 'bf-rond bf-turquoise', J.icones.oreille, () => ecouter(), 'Écouter le rythme');
-  const ligne = el('div', 'bf-ligne', null, temps), regle = el('div', 'bf-regle', null, ligne), bandes = el('div', 'bf-bandes', null, ligne), pastilles = el('div', 'bf-pastilles', null, ligne), curseur = el('i', 'bf-curseur', null, ligne), loupe = el('div', 'bf-loupe', null, racine);
+  const ligne = el('div', 'bf-ligne', null, temps), regle = el('div', 'bf-regle', null, ligne), bandes = el('div', 'bf-bandes', null, ligne), pastilles = el('div', 'bf-pastilles', null, ligne), curseur = el('i', 'bf-curseur', null, ligne), loupe = el('div', 'bf-loupe', null, racine), fan = el('div', 'bf-eventail', null, racine);
   const poste = el('div', 'bf-poste', null, racine), cadrans = el('div', 'bf-cadrans', null, poste);
   const cPrix = el('div', 'bf-cadran', cadran('devis'), cadrans), cBruit = el('div', 'bf-cadran', cadran('bruit'), cadrans), cPous = el('div', 'bf-cadran', cadran('poussière'), cadrans);
   const levier = el('div', 'bf-levier', LEVIER + '<span>Tire !</span>', poste), poignee = levier.querySelector('.bf-poignee');
@@ -73,10 +73,12 @@ BF.ecrans.prepa = function (racine, a, jet) {
     suivre();
   }
   const ou = (acc) => s.ecran(acc.x, acc.y, S.boite.z1 + .5);
+  /* le rendu range ses charges par heure et écarte les voisines : on lit leur place chez lui */
+  function place(i) { const ordre = charges.map((c, k) => ({ c, k })).sort((p, q) => p.c.t - q.c.t), r = ordre.findIndex((o) => o.k === i), q = s.posees && s.posees.length === charges.length ? s.posees[r] : null; return q ? s.ecran(q.m.position.x, q.m.position.y, q.m.position.z) : ou(BF.accroche(S, charges[i].accroche)); }
   function suivre() {
-    charges.forEach((c, i) => { const q = cibles[i]; if (!q) return; const p = ou(BF.accroche(S, c.accroche)); q.style.transform = `translate(${p.x}px, ${p.y}px)`; });
+    charges.forEach((c, i) => { const q = cibles[i]; if (!q) return; const p = place(i); q.style.transform = `translate(${p.x}px, ${p.y}px)`; });
     if (indice.style.display === 'block') { const p = ou(BF.accroche(S, m.demo[0].accroche)); indice.style.transform = `translate(${p.x}px, ${p.y}px)`; }
-    if (choisi >= 0 && charges[choisi] && menu.classList.contains('bf-vu')) { const p = ou(BF.accroche(S, charges[choisi].accroche)); const w = menu.offsetWidth || 120; menu.style.left = borne(p.x - w / 2, 8, innerWidth - w - 8) + 'px'; menu.style.top = (p.y > 150 ? p.y - 96 : p.y + 40) + 'px'; }
+    if (choisi >= 0 && charges[choisi] && menu.classList.contains('bf-vu')) { const p = place(choisi); const w = menu.offsetWidth || 120; menu.style.left = borne(p.x - w / 2, 8, innerWidth - w - 8) + 'px'; menu.style.top = (p.y > 150 ? p.y - 96 : p.y + 40) + 'px'; }
   }
   /* la pièce la plus proche du doigt ; pour les charges qui ne coupent pas, aussi le toit et le sol */
   function viser(px, py, type) {
@@ -101,6 +103,8 @@ BF.ecrans.prepa = function (racine, a, jet) {
   /* ─── prendre et poser ─── */
   function prendre(e, type, index, noeud) {
     e.preventDefault(); e.stopPropagation(); if (!pret) return; finEcoute();
+    /* un second doigt posé sur une charge sert au zoom */
+    if (index >= 0 && doigts.size) return poserDoigt(e);
     if (index < 0 && reste(type) <= 0) { J.bulle('« Il n’en reste plus. »', { qui: 'placide', pose: 'regarde' }); return; }
     const x0 = e.clientX, y0 = e.clientY, lever = e.pointerType === 'mouse' ? 0 : J.petit() ? 40 : 56; let bouge = false, cible = null;
     noeud.setPointerCapture(e.pointerId); oterMain();
@@ -130,12 +134,40 @@ BF.ecrans.prepa = function (racine, a, jet) {
     if (!J.lire('dit:' + type, false)) { J.garder('dit:' + type, true); J.bulle('« ' + d.pose.replace(/^« |»$/g, '') + ' »', { duree: 2600 }); }
     noter();
   }
-  zone.addEventListener('pointerup', (e) => {
-    if (!pret) return;
+  function toucher(e) {
     if (choisi >= 0) { if (charges[choisi] && charges[choisi].attendVers) { const acc = viser(e.clientX, e.clientY, charges[choisi].type); if (acc) { charges[choisi].vers = acc.id; delete charges[choisi].attendVers; choisi = -1; noter(); return; } } choisi = -1; fermerMenu(); dessinerCalque(); dessinerTemps(); return; }
     if (arme) { const acc = viser(e.clientX, e.clientY, arme); if (acc && reste(arme) > 0) poser(arme, acc); else { arme = null; dessinerPalette(); } }
+  }
+  /* zoom : la coupe est cadrée par s.marge dans la place libre ; on agrandit cette place autour des doigts */
+  const vue = { z: 1, x: 0, y: 0 }, doigts = new Map(); let libre0 = null, geste = null, dernier = null;
+  function appliquer() {
+    const R2 = libre0; if (!R2) return; vue.z = borne(vue.z, 1, 4);
+    vue.x = borne(vue.x, R2.x1 * (1 - vue.z), R2.x0 * (1 - vue.z)); vue.y = borne(vue.y, R2.y1 * (1 - vue.z), R2.y0 * (1 - vue.z));
+    const m2 = { gauche: R2.x0 * vue.z + vue.x, haut: R2.y0 * vue.z + vue.y, droite: innerWidth - (R2.x1 * vue.z + vue.x), bas: innerHeight - (R2.y1 * vue.z + vue.y) };
+    s.libre = null; s.marge(m2); s.plan('coupe'); J.marge = m2;
+  }
+  const zoomer = (z, x, y) => { vue.x = x - (x - vue.x) * z / vue.z; vue.y = y - (y - vue.y) * z / vue.z; vue.z = z; appliquer(); };
+  function poserDoigt(e) {
+    if (!pret) return; zone.setPointerCapture(e.pointerId); doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); oterMain();
+    const d = [...doigts.values()];
+    if (d.length === 1) geste = { x: e.clientX, y: e.clientY, vx: vue.x, vy: vue.y, bouge: false };
+    else if (d.length === 2) { geste = { pince: true, bouge: true, d: Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y) || 1, mx: (d[0].x + d[1].x) / 2, my: (d[0].y + d[1].y) / 2, z: vue.z, vx: vue.x, vy: vue.y }; montrerPortee(null); }
+  }
+  zone.addEventListener('pointerdown', poserDoigt);
+  zone.addEventListener('pointermove', (e) => {
+    if (!pret) return; const q = doigts.get(e.pointerId);
+    if (!q) { if (arme && e.pointerType === 'mouse') montrerPortee(viser(e.clientX, e.clientY, arme), arme); return; }
+    q.x = e.clientX; q.y = e.clientY; const d = [...doigts.values()]; if (!geste) return;
+    if (geste.pince && d.length >= 2) { const l = Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y), mx = (d[0].x + d[1].x) / 2, my = (d[0].y + d[1].y) / 2, z = borne(geste.z * l / geste.d, 1, 4); vue.z = z; vue.x = mx - (geste.mx - geste.vx) * z / geste.z; vue.y = my - (geste.my - geste.vy) * z / geste.z; appliquer(); }
+    else if (!geste.pince) { if (!geste.bouge && Math.hypot(e.clientX - geste.x, e.clientY - geste.y) < 12) return; geste.bouge = true; if (vue.z > 1.01) { vue.x = geste.vx + e.clientX - geste.x; vue.y = geste.vy + e.clientY - geste.y; appliquer(); } }
   });
-  zone.addEventListener('pointermove', (e) => { if (pret && arme && e.pointerType === 'mouse') montrerPortee(viser(e.clientX, e.clientY, arme), arme); });
+  const leve = (e) => {
+    if (!doigts.delete(e.pointerId)) return; const g2 = geste; if (doigts.size) return; geste = null; if (!g2 || g2.bouge || e.type !== 'pointerup') { montrerPortee(null); return; }
+    const t = performance.now(), double = dernier && t - dernier.t < 340 && Math.hypot(e.clientX - dernier.x, e.clientY - dernier.y) < 36;
+    dernier = double ? null : { t, x: e.clientX, y: e.clientY };
+    if (double && !arme && choisi < 0) zoomer(vue.z > 1.05 ? 1 : 2.3, e.clientX, e.clientY); else toucher(e);
+  };
+  zone.addEventListener('pointerup', leve); zone.addEventListener('pointercancel', leve);
   zone.addEventListener('pointerleave', () => montrerPortee(null));
   function fermerMenu() { menu.classList.remove('bf-vu'); }
   function dessinerMenu() {
@@ -150,24 +182,44 @@ BF.ecrans.prepa = function (racine, a, jet) {
   /* ─── la ligne de temps ─── */
   const borneR = () => Math.max(4, Math.ceil(charges.reduce((q, c) => Math.max(q, c.t + (BF.charges[c.type].retard ? BF.charges[c.type].retard[1] : 0)), 0) + .9));
   const X = (t) => t / R * 100;
+  let eventail = null;
+  function pastille(c, i, parent, cls) {
+    const d = BF.charges[c.type], p = el('button', 'bf-pastille' + (i === choisi ? ' bf-choisie' : '') + (cls || ''), `<img alt="" draggable="false" src="${J.vignette(c.type)}">`, parent);
+    p.type = 'button'; p.setAttribute('aria-label', d.nom + ' à ' + s1(c.t)); p.style.setProperty('--c', d.couleur); p.dataset.i = i; return p;
+  }
   function dessinerTemps(garde) {
     if (!garde) R = borneR();
     regle.textContent = ''; for (let i = 0; i <= R * 2; i++) { const t = i / 2, k = el('i', i % 2 ? '' : 'bf-entier', !(i % 2) && (R <= 12 || !(t % 2)) ? `<span>${t}</span>` : null, regle); k.style.left = X(t) + '%'; }
-    bandes.textContent = ''; pastilles.textContent = '';
-    const larg = ligne.clientWidth || 600, rangs = J.petit() ? 2 : 3, fin = [];
-    charges.map((c, i) => ({ c, i })).sort((p, q) => p.c.t - q.c.t || p.i - q.i).forEach(({ c, i }) => {
-      const d = BF.charges[c.type], x = c.t / R * larg; let r = 0; while (r < rangs - 1 && fin[r] != null && x - fin[r] < 34) r++; let dec = 0; if (fin[r] != null && x - fin[r] < 16) dec = fin[r] + 16 - x; fin[r] = x + dec;
-      if (d.retard) { const b = el('i', 'bf-bande', null, bandes); b.style.left = X(c.t + d.retard[0]) + '%'; b.style.width = X(d.retard[1] - d.retard[0]) + '%'; }
-      const p = el('button', 'bf-pastille' + (i === choisi ? ' bf-choisie' : ''), `<img alt="" draggable="false" src="${J.vignette(c.type)}">`, pastilles); p.type = 'button'; p.setAttribute('aria-label', d.nom + ' à ' + s1(c.t));
-      p.style.left = `calc(${X(c.t)}% + ${dec}px)`; p.style.setProperty('--rang', r); p.style.setProperty('--c', d.couleur); p.dataset.i = i;
-      p.addEventListener('pointerdown', (e) => glisser(e, i, p));
+    dessinerBandes(); pastilles.textContent = ''; fan.textContent = ''; fan.classList.remove('bf-vu');
+    const larg = ligne.clientWidth || 600, groupes = [];
+    charges.map((c, i) => ({ c, i })).sort((p, q) => p.c.t - q.c.t || p.i - q.i).forEach((o) => { const x = o.c.t / R * larg, g2 = groupes[groupes.length - 1]; if (g2 && x - g2.x < 34) g2.l.push(o); else groupes.push({ x, l: [o] }); });
+    groupes.forEach((g2, n) => {
+      const { c, i } = g2.l[0];
+      if (g2.l.length === 1) { const p = pastille(c, i, pastilles); p.style.left = X(c.t) + '%'; p.addEventListener('pointerdown', (e) => glisser(e, i, p)); return; }
+      const ids = g2.l.map((o) => o.i), p = el('button', 'bf-pastille bf-groupe' + (ids.includes(choisi) ? ' bf-choisie' : ''), `<img alt="" draggable="false" src="${J.vignette(c.type)}"><b>${g2.l.length}</b>`, pastilles);
+      p.type = 'button'; p.setAttribute('aria-label', g2.l.length + ' charges à ' + s1(c.t)); p.style.left = X(c.t) + '%'; p.dataset.groupe = ids.join(' ');
+      p.addEventListener('pointerdown', (e) => glisserGroupe(e, ids, p, n));
+      if (eventail && ids.some((k) => eventail.includes(k))) ouvrirEventail(ids, p);
     });
   }
+  /* l'éventail : chaque charge du paquet, à part ; on la tire pour changer son heure, on la touche pour la choisir */
+  function ouvrirEventail(ids, p) {
+    eventail = ids.slice(); fan.textContent = ''; fan.classList.add('bf-vu');
+    for (const i of ids) { const c = charges[i], q = el('div', 'bf-brin', null, fan), b = pastille(c, i, q); el('span', null, s1(c.t), q); b.addEventListener('pointerdown', (e) => glisser(e, i, b)); }
+    const r = p.getBoundingClientRect(), w = fan.offsetWidth; fan.style.left = borne(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px'; fan.style.bottom = (innerHeight - temps.getBoundingClientRect().top + 6) + 'px';
+  }
+  function glisserGroupe(e, ids, p) {
+    e.preventDefault(); e.stopPropagation(); finEcoute(); const x0 = e.clientX, t0 = ids.map((i) => charges[i].t), r = ligne.getBoundingClientRect(), bas = Math.min(...t0); let bouge = false;
+    p.setPointerCapture(e.pointerId);
+    const mv = (ev) => { if (!bouge && Math.abs(ev.clientX - x0) < 10) return; bouge = true; const dt = Math.max(-bas, Math.round((ev.clientX - x0) / r.width * R * 10) / 10); ids.forEach((i, k) => { charges[i].t = Math.round((t0[k] + dt) * 10) / 10; }); p.style.left = X(Math.min(R, charges[ids[0]].t)) + '%'; dessinerBandes(); montrerLoupe(ids[0], ev.clientX); dessinerCadrans(); };
+    const fin = (ev) => { p.removeEventListener('pointermove', mv); p.removeEventListener('pointerup', fin); p.removeEventListener('pointercancel', fin); loupe.classList.remove('bf-vu'); if (bouge) { eventail = null; noter(); } else if (ev.type === 'pointerup') { J.son('clic'); if (fan.classList.contains('bf-vu') && eventail && eventail.includes(ids[0])) { eventail = null; fan.classList.remove('bf-vu'); } else ouvrirEventail(ids, p); } };
+    p.addEventListener('pointermove', mv); p.addEventListener('pointerup', fin); p.addEventListener('pointercancel', fin);
+  }
   function glisser(e, i, p) {
-    e.preventDefault(); e.stopPropagation(); finEcoute(); const c = charges[i]; if (!c) return; const x0 = e.clientX, t0 = c.t, r = ligne.getBoundingClientRect(); let dernier = c.t;
+    e.preventDefault(); e.stopPropagation(); finEcoute(); const c = charges[i]; if (!c) return; const enFan = fan.contains(p); const x0 = e.clientX, t0 = c.t, r = ligne.getBoundingClientRect(); let dernier = c.t;
     p.setPointerCapture(e.pointerId); p.classList.add('bf-prise'); montrerLoupe(i, e.clientX);
-    const mv = (ev) => { const nt = Math.round(borne(t0 + (ev.clientX - x0) / r.width * R, 0, 20) * 10) / 10; c.t = nt; if (nt !== dernier) { dernier = nt; J.son('tic', { gain: .25, vitesse: 2 }); } p.style.left = X(Math.min(nt, R)) + '%'; const b = BF.charges[c.type].retard; if (b) dessinerBandes(); montrerLoupe(i, ev.clientX); dessinerCadrans(); };
-    const fin = () => { p.removeEventListener('pointermove', mv); p.removeEventListener('pointerup', fin); p.removeEventListener('pointercancel', fin); loupe.classList.remove('bf-vu'); if (c.t !== t0) noter(); else { choisi = choisi === i ? -1 : i; dessinerCalque(); dessinerMenu(); dessinerTemps(); } };
+    const mv = (ev) => { const nt = Math.round(borne(t0 + (ev.clientX - x0) / r.width * R, 0, 20) * 10) / 10; c.t = nt; if (nt !== dernier) { dernier = nt; J.son('tic', { gain: .25, vitesse: 2 }); } if (!enFan) p.style.left = X(Math.min(nt, R)) + '%'; else p.nextSibling.textContent = s1(nt); if (BF.charges[c.type].retard) dessinerBandes(); montrerLoupe(i, ev.clientX); dessinerCadrans(); };
+    const fin = () => { p.removeEventListener('pointermove', mv); p.removeEventListener('pointerup', fin); p.removeEventListener('pointercancel', fin); loupe.classList.remove('bf-vu'); if (c.t !== t0) { eventail = null; noter(); } else { choisi = choisi === i ? -1 : i; dessinerCalque(); dessinerMenu(); dessinerTemps(); } };
     p.addEventListener('pointermove', mv); p.addEventListener('pointerup', fin); p.addEventListener('pointercancel', fin);
   }
   function dessinerBandes() { bandes.textContent = ''; for (const c of charges) { const d = BF.charges[c.type]; if (!d.retard) continue; const b = el('i', 'bf-bande', null, bandes); b.style.left = X(c.t + d.retard[0]) + '%'; b.style.width = X(d.retard[1] - d.retard[0]) + '%'; } }
@@ -184,7 +236,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   function finEcoute() { if (!ecoute) return; ecoute = null; bEc.classList.remove('bf-actif'); curseur.style.display = 'none'; }
   function battre(dt) {
     const e = ecoute; e.t += dt; curseur.style.display = 'block'; curseur.style.left = X(borne(e.t, 0, R)) + '%';
-    while (e.n < e.liste.length && e.liste[e.n].t <= e.t) { const q = e.liste[e.n++], b = BF.charges[q.type].bruit; J.son(q.type === 'diva' ? 'diva' : b >= 5 ? 'boum' : 'petit', { gain: .35 + b / 14 }); for (const n of [cibles[q.i], pastilles.querySelector(`[data-i="${q.i}"]`)]) if (n) { n.classList.remove('bf-bat'); void n.offsetWidth; n.classList.add('bf-bat'); } }
+    while (e.n < e.liste.length && e.liste[e.n].t <= e.t) { const q = e.liste[e.n++], b = BF.charges[q.type].bruit; if (BF.son && !J.muet()) { BF.son.voix(q.type); BF.son.bruit(b); } for (const n of [cibles[q.i], pastilles.querySelector(`[data-i="${q.i}"]`) || [...pastilles.querySelectorAll('[data-groupe]')].find((n) => n.dataset.groupe.split(' ').includes(String(q.i)))]) if (n) { n.classList.remove('bf-bat'); void n.offsetWidth; n.classList.add('bf-bat'); } }
     if (e.n >= e.liste.length && e.t > e.liste[e.liste.length - 1].t + .9) finEcoute();
   }
   /* ─── cadrans ─── */
@@ -198,6 +250,8 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const b = BF.bruitPrevu(charges); regler(cBruit, b / 10, b.toFixed(0), m.bruitMax != null ? m.bruitMax / 10 : null); cBruit.classList.toggle('bf-trop', m.bruitMax != null && b > m.bruitMax);
     const p = charges.length ? borne(5 + charges.reduce((q, c) => q + BF.charges[c.type].poussiere, 0), 0, 10) : 0; regler(cPous, p / 10, p.toFixed(0));
   }
+  /* toucher le cadran du bruit le fait entendre */
+  cBruit.addEventListener('click', () => { if (BF.son && !J.muet()) BF.son.bruit(BF.bruitPrevu(charges)); });
   /* ─── le levier : on le tire pour de vrai ─── */
   let tire = null;
   levier.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!pret) return; finEcoute(); fermerMenu(); tire = { y: e.clientY, k: 0 }; levier.setPointerCapture(e.pointerId); levier.classList.add('bf-tenu'); J.son('clic'); });
@@ -210,6 +264,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   levier.addEventListener('pointerup', lacher); levier.addEventListener('pointercancel', lacher);
 
   /* ─── un toucher à côté ferme le menu ─── */
+  racine.addEventListener('pointerdown', (e) => { if (eventail && !fan.contains(e.target) && !e.target.closest('.bf-groupe, .bf-menu')) { eventail = null; fan.classList.remove('bf-vu'); } }, true);
   racine.addEventListener('pointerdown', (e) => { if (choisi < 0 || !menu.classList.contains('bf-vu') || menu.contains(e.target) || e.target === zone || e.target.closest('.bf-cible, .bf-pastille')) return; choisi = -1; fermerMenu(); dessinerCalque(); dessinerTemps(); }, true);
   /* ─── la main de la première fois ─── */
   let main = null;
@@ -222,13 +277,15 @@ BF.ecrans.prepa = function (racine, a, jet) {
   /* ─── mise en place ─── */
   function cadre() {
     const p = J.petit(), rp = palette.getBoundingClientRect(), rl = poste.getBoundingClientRect(), rt = temps.getBoundingClientRect();
-    const r = { x0: rp.right + (p ? 4 : 14), y0: p ? 72 : 112, x1: rl.left - (p ? 4 : 14), y1: rt.top + (p ? 2 : -8) };
+    const r = { x0: rp.right + (p ? 2 : 8), y0: p ? 70 : 108, x1: rl.left - (p ? 2 : 8), y1: rt.top + (p ? 0 : -2) };
     /* une bâtisse étroite monte entre la fiche et les boutons, jusqu'en haut */
-    const b = S.boite, h = b.y1 + 2.2, rond = S.trame && S.trame.rond, l = b.x1 - b.x0 + (rond ? 4 : 2), gauche = fiche.getBoundingClientRect().right + 8, droite = outils.getBoundingClientRect().left - 8, ye = p ? 20 : 24, mil = (r.x0 + r.x1) / 2, demi = l * (r.y1 - ye) / h / 2;
+    const b = S.boite, h = b.y1 + 3, l = b.x1 - b.x0, rond = S.trame && S.trame.rond, gauche = fiche.getBoundingClientRect().left + (p ? fiche.querySelector('b').offsetWidth + 26 : fiche.offsetWidth) + 4, droite = outils.getBoundingClientRect().left - 8, ye = p ? 4 : 12, mil = (r.x0 + r.x1) / 2, demi = (l + (rond ? 2 : .6)) * Math.min((r.y1 - ye) / h, (r.x1 - r.x0) / (l + 15)) / 2;
     if (mil - demi > gauche && mil + demi < droite) r.y0 = ye;
-    J.cadrer(s, S, m, r);
+    libre0 = r; vue.z = 1; vue.x = vue.y = 0; appliquer();
   }
   (async () => {
+    /* l'attente se peint d'abord ; la scène (longue la première fois) se monte derrière elle */
+    await J.peint(); if (!J.vivant(jet)) return; s = J.scene(); J.toile(true); s.libre = null; s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; };
     await J.preparerScene(); await J.chargerPlanche(); if (!J.vivant(jet)) return;
     const cs = libre ? 'libre:' + JSON.stringify([m.structure, m.params, m.trous]) : m.id;
     s.coupe(S, [], null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
@@ -239,8 +296,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     else if (ech >= 3) J.bulle('« Maman, page 212. »', { qui: 'placide', pose: 'panique' });
   })().catch((e) => { console.error(e); g.erreurBF = e.stack || String(e); attente.texte('Le camion a calé.'); });
 
-  s && (s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; const mpp = 1 / (s._echelle || 10), px = J.petit() ? 31 : 54, k = px * mpp / 2.55; for (const q of s.posees || []) { q.m.scale.setScalar(k); q.m.position.z = q.z + .6; } });
-  J._prepa = { get charges() { return charges; }, ecran: (id) => ou(BF.accroche(S, id)), poser: (type, id, t) => { poser(type, BF.accroche(S, id)); if (t != null) { charges[charges.length - 1].t = t; noter(); } }, pret: () => pret };
+  J._prepa = { get charges() { return charges; }, get vue() { return vue; }, ecran: (id) => ou(BF.accroche(S, id)), poser: (type, id, t) => { poser(type, BF.accroche(S, id)); if (t != null) { charges[charges.length - 1].t = t; noter(); } }, pret: () => pret };
   return {
     quitter() { J._prepa = null; clearTimeout(repli); finEcoute(); },
     image(dt) { if (!pret) return; if (ecoute) battre(dt); retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); },

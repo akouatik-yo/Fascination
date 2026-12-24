@@ -36,29 +36,15 @@ J.icones = {
 J.lire = (k, d) => { try { const v = localStorage.getItem('badaboum:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 J.garder = (k, v) => { try { localStorage.setItem('badaboum:' + k, JSON.stringify(v)); } catch (e) { /* stockage refusé : on joue quand même */ } };
 
-/* ─── les sons : muets tant que rien n'est touché ─── */
-let moteur = null, muet = J.lire('muet', false);
-const RECETTES = {
-  'bf-clic': { duree: .09, variantes: 3, faire(c, s, i, o) { o.ton(0, .06, 'triangle', 640 + i * 60, 300, .5, .002, s); o.bruit(o.blanc, 0, .03, 'bandpass', 2600, 1800, 2, .4, .001, s); } },
-  'bf-pose': { duree: .28, variantes: 3, faire(c, s, i, o) { o.ton(0, .2, 'sine', 300 + i * 40, 120, .7, .002, s); o.bruit(o.blanc, .02, .08, 'bandpass', 1600, 900, 3, .5, .002, s); } },
-  'bf-tic': { duree: .2, variantes: 1, faire(c, s, i, o) { o.ton(0, .16, 'square', 520, 510, .25, .002, s); } },
-  'bf-sifflet': { duree: .34, variantes: 2, faire(c, s, i, o) { const q = o.ton(0, .3, 'sine', 2350 + i * 30, 2420, .5, .015, s); o.lfo(q.source.frequency, 34, 130, 0, .3); o.bruit(o.blanc, 0, .3, 'bandpass', 2400, 2500, 9, .25, .02, s); } },
-  'bf-levier': { duree: .4, variantes: 1, faire(c, s, i, o) { o.bruit(o.blanc, 0, .12, 'bandpass', 900, 2400, 4, .6, .005, s); o.ton(.1, .28, 'sine', 160, 55, .9, .003, s); } },
-  'bf-boum': { duree: 1.4, variantes: 3, faire(c, s, i, o) { o.ton(0, .55, 'sine', 130 - i * 14, 34, .9, .004, s); o.bruit(o.brun, 0, 1.3, 'lowpass', 1600, 130, .6, 1, .004, s); o.bruit(o.blanc, 0, .12, 'bandpass', 2400, 900, .7, .4, .002, s); } },
-  'bf-petit': { duree: .4, variantes: 3, faire(c, s, i, o) { o.ton(0, .14, 'triangle', 420 + i * 50, 120, .6, .002, s); o.bruit(o.blanc, 0, .25, 'bandpass', 3200, 800, 1.2, .5, .002, s); } },
-  'bf-choc': { duree: .8, variantes: 4, faire(c, s, i, o) { o.ton(0, .28, 'sine', 90 - i * 8, 38, .8, .004, s); o.bruit(o.brun, 0, .7, 'lowpass', 900 + i * 200, 100, .7, .9, .005, s); } },
-  'bf-gronde': { duree: 3.2, variantes: 2, faire(c, s, i, o) { o.bruit(o.brun, 0, 3.1, 'lowpass', 420, 90, .8, 1, .5, s); o.bruit(o.rose, .1, 2.6, 'bandpass', 700, 250, .7, .35, .6, s); } },
-  'bf-verre': { duree: .7, variantes: 3, faire(c, s, i, o) { for (let k = 0; k < 9; k++) { const t = o.alea() * .35; o.ton(t, .12, 'sine', 2400 + o.alea() * 4200, null, .12, .001, s); } } },
-  'bf-tampon': { duree: .3, variantes: 1, faire(c, s, i, o) { o.ton(0, .2, 'sine', 150, 60, 1, .002, s); o.bruit(o.blanc, 0, .07, 'lowpass', 2000, 500, .7, .6, .001, s); } },
-  'bf-diva': { duree: 1.1, variantes: 2, faire(c, s, i, o) { const q = o.ton(0, 1, 'sine', 880, 990, .45, .08, s); o.lfo(q.source.frequency, 6, 28, 0, 1); o.ton(0, .9, 'triangle', 1320, 1485, .12, .1, s); } },
-  'bf-rate': { duree: .9, variantes: 1, faire(c, s, i, o) { o.ton(0, .3, 'sawtooth', 220, 205, .25, .02, s); o.ton(.32, .55, 'sawtooth', 185, 130, .25, .02, s); } },
-  'bf-bravo': { duree: 1.2, variantes: 1, faire(c, s, i, o) { [523, 659, 784, 1046].forEach((f, k) => o.ton(k * .13, .5, 'triangle', f, f, .35, .01, s)); } },
-};
-J.son = function (nom, p) {
-  if (muet) return; if (!moteur) { if (!g.MOTEUR_SON || !(navigator.userActivation ? navigator.userActivation.hasBeenActive : true)) return; try { moteur = g.MOTEUR_SON.page({ voix: 14, latence: .08 }); moteur.allumer(true); moteur.fabriquer(RECETTES).catch(() => {}); } catch (e) { return; } }
-  moteur.jouer('bf-' + nom, p);
-};
-J.muet = (v) => { if (v != null) { muet = v; J.garder('muet', v); if (moteur) moteur.allumer(!v); } return muet; };
+/* ─── les sons (bf-son.js) : muets tant que rien n'est touché ─── */
+let muet = J.lire('muet', false);
+const son = () => !muet && BF.son;
+/* le contexte ne naît qu'avec un vrai toucher (au doigt : quand il se lève) ; tant qu'il n'est pas là, on se tait */
+J.sonne = () => !!(son() && BF.son.actif());
+J.son = (nom, p) => { if (J.sonne()) BF.son.commande(nom, p); };
+const reveil = () => { if (son() && !BF.son.actif()) { try { BF.son.allumer(true); } catch (e) { console.error(e); } } };
+addEventListener('pointerup', reveil, true); addEventListener('click', reveil, true); addEventListener('keydown', reveil, true);
+J.muet = (v) => { if (v != null) { muet = v; J.garder('muet', v); if (BF.son && (BF.son.actif() || !v)) BF.son.allumer(!v); } return muet; };
 J.boutonSon = (parent) => { const b = J.bouton(parent, 'bf-rond', muet ? J.icones.muet : J.icones.son, () => { J.muet(!muet); b.innerHTML = muet ? J.icones.muet : J.icones.son; if (!muet) J.son('clic'); }, 'Son'); return b; };
 
 /* ─── la scène partagée ─── */
@@ -71,6 +57,8 @@ J.scene = function () {
   scene.taille(innerWidth, innerHeight); return scene;
 };
 J.toile = (v) => { if (toile) toile.style.display = v ? 'block' : 'none'; return toile; };
+/* deux images peintes avant le gros travail : l'attente est à l'écran et le compositeur l'anime */
+J.peint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 /* attend les images, compile sans figer */
 J.preparerScene = async () => { const s = J.scene(); if (!s) throw new Error('pas de dessin possible'); g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: 0, total: 3 }; try { await s.imagesPretes(); await s.preparer((n) => { g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: n, total: 3 }; }); } finally { g.VOYAGES_PREPARE = null; } };
 /* qui porte quoi : le calcul se fait à côté, l'écran ne se fige pas */
@@ -178,41 +166,39 @@ J.accessoires = function (s, m, S) {
 };
 
 E.tir = function (racine, a, jet) {
-  const m = a.mission, s = J.scene(); J.toile(true);
+  const m = a.mission; let s = null;
   const S = a.S || J.structure(m), charges = a.charges;
-  const voile = el('div', 'bf-compte', null, racine), chiffre = el('b', null, '', voile), sous = el('span', null, 'Aplomb vérifie que c’est vide.', voile), oiseau = J.tete('pigeon', 'regarde', 'bf-vol', racine);
-  let travail = null, film = null, pret = false, fini = false; const minut = [];
+  /* le compte à rebours est tout en CSS (transform et opacité) : il tourne pendant que la page travaille */
+  const court = a.regarder != null || !!a.souffle, d = court ? 260 : 660;
+  const voile = el('div', 'bf-compte', null, racine); voile.style.setProperty('--d', d + 'ms');
+  el('b', null, ['3', '2', '1', a.souffle ? 'Pfff…' : 'On descend.'].map((t, i) => `<i style="--i:${i}"${i === 3 ? ' class="bf-mot"' : ''}>${t}</i>`).join(''), voile);
+  const sous = el('span', null, 'Aplomb vérifie que c’est vide.', voile), oiseau = J.tete('pigeon', 'regarde', 'bf-vol', racine);
+  let travail = null, film = null, pret = false, fini = false, monte = false; const minut = [];
   const plus = (f, ms) => minut.push(setTimeout(() => { if (J.vivant(jet)) f(); }, ms));
   /* le spectacle commence dès que le film a de l'avance : la suite se calcule pendant qu'on regarde */
-  const passer = () => { if (fini || !pret || !film || !(film.fini || (!a.souffle && a.regarder == null && film.duree >= 2.5))) return; fini = true; J.aller('spectacle', { mission: m, S, film, travail, charges, regarder: a.regarder, libre: a.libre, souffle: a.souffle }); };
+  const passer = () => { if (fini || !pret || !monte || !film || !(film.fini || (!a.souffle && a.regarder == null && film.duree >= 2.5))) return; fini = true; J.aller('spectacle', { mission: m, S, film, travail, charges, regarder: a.regarder, libre: a.libre, souffle: a.souffle }); };
+  const compter = (n) => { if (!J.sonne()) return; if (court) BF.son.commande('tic'); else BF.son.compte(n); };
+  [3, 2, 1, 0].forEach((n, i) => plus(() => compter(n), i * d));
+  plus(() => { pret = true; passer(); }, 3 * d + 100);
   (async () => {
-    await J.preparerScene(); if (!J.vivant(jet)) return;
-    s.coupe(S, charges.filter((c) => c.type !== 'souffle'), null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S); J.cadrer(s, S, m, { x0: 40, y0: 40, x1: innerWidth - 40, y1: innerHeight - 40 });
+    await J.peint(); if (!J.vivant(jet)) return;
     travail = BF.travail({ structure: S, charges: J.tirs(charges), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: 0, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3 }, {
       tranche: (f) => { if (J.vivant(jet) && pret) { film = f; passer(); } if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
     film = travail.film;
-    const court = a.regarder != null || a.souffle, d = court ? 250 : 640; J.son('levier');
-    ['3', '2', '1'].forEach((n, i) => plus(() => { chiffre.textContent = n; chiffre.classList.remove('bf-pan'); void chiffre.offsetWidth; chiffre.classList.add('bf-pan'); J.son(court ? 'tic' : 'sifflet'); }, i * d));
-    plus(() => { pret = true; chiffre.textContent = a.souffle ? 'Pfff…' : 'On descend.'; chiffre.classList.add('bf-mot'); passer(); }, 3 * d + 100);
+    await new Promise((r) => setTimeout(r, 0)); if (!J.vivant(jet)) return;
+    s = J.scene(); J.toile(true); await J.preparerScene(); if (!J.vivant(jet)) return;
+    /* même cadrage qu'en préparation : rien ne saute au moment de tirer */
+    s.libre = null; s.marge(J.marge || { haut: 40, bas: 40, gauche: 40, droite: 40 }); s.coupe(S, charges.filter((c) => c.type !== 'souffle'), null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S); s.plan('coupe'); monte = true; passer();
   })().catch((e) => { console.error(e); sous.textContent = 'Le camion a calé.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); });
   J.bouton(racine, 'bf-rond bf-coin-g', J.icones.retour, () => J.retourPrepa(a), 'Retour');
-  return { quitter() { minut.forEach(clearTimeout); if (!fini && travail) travail.arreter(); oiseau.remove(); }, image(dt) { if (s && s.S === S && !s.leFilm) s.dessiner(dt); }, taille() { J.cadrer(s, S, m, { x0: 40, y0: 40, x1: innerWidth - 40, y1: innerHeight - 40 }); } };
+  return { quitter() { minut.forEach(clearTimeout); if (!fini && travail) travail.arreter(); oiseau.remove(); }, image(dt) { if (monte && s.S === S && !s.leFilm) s.dessiner(dt); } };
 };
 J.retourPrepa = (a) => { if (a.regarder != null) J.aller('titre'); else if (a.souffle) J.aller('constructeur'); else J.aller('prepa', a.libre ? { libre: true } : { mission: a.mission }); };
-
-/* cadre la vue en coupe dans le rectangle libre (px) : une caméra droite, longue focale */
-J.cadrer = function (s, S, m, r) {
-  if (!s) return; const L = innerWidth, H = innerHeight, b = S.boite, fov = 20, t = Math.tan(fov * Math.PI / 360);
-  const rond = S.trame && S.trame.rond, x0 = b.x0 - (rond ? 9 : 2.5), x1 = b.x1 + (m && m.zone ? 14 : rond ? 9 : 2.5), y0 = -1.2, y1 = b.y1 + 1;
-  const k = Math.min((r.x1 - r.x0) / (x1 - x0), (r.y1 - r.y0) / (y1 - y0)), d = H / (2 * t * k);
-  const cx = (x0 + x1) / 2 - ((r.x0 + r.x1) / 2 - L / 2) / k, cy = (y0 + y1) / 2 + ((r.y0 + r.y1) / 2 - H / 2) / k;
-  s.libre = { pos: [cx, cy + d * .035, b.z1 + d], but: [cx, cy, b.z1], fov }; s.plan('coupe'); s._echelle = k;
-};
 
 /* ─── le spectacle : cinq caméras, ralenti, avant et arrière au doigt ─── */
 const CAMERAS = [['auto', 'Au choix du chef'], ['large', 'De loin'], ['pied', 'Au pied'], ['voisin', 'Chez la voisine'], ['ciel', 'Du ciel'], ['dedans', 'Dedans']];
 E.spectacle = function (racine, a, jet) {
-  const m = a.mission, s = J.scene(), S = a.S, film = a.film; J.toile(true); s.libre = null;
+  const m = a.mission, s = J.scene(), S = a.S, film = a.film; J.toile(true); s.libre = null; /* la scène existe déjà : le tir l'a montée */
   if (a.souffle) { film.charges = []; film.evenements = film.evenements.filter((e) => e.type !== 'charge'); }
   let annonce = false, t = 0, joue = false, lent = false, cam = 'auto', pret = false, ie = 0, devisMontre = false, plan = '', dernierChoc = -9, grondé = false;
   const attente = J.attente('La poussière se prépare…'); racine.classList.add('bf-attend');
@@ -241,12 +227,6 @@ E.spectacle = function (racine, a, jet) {
   glisse.addEventListener('pointerdown', (e) => { prise = { x: e.clientX, t, joue, bouge: false }; glisse.setPointerCapture(e.pointerId); });
   glisse.addEventListener('pointermove', (e) => { if (!prise || prise.barre) return; const dx = e.clientX - prise.x; if (!prise.bouge && Math.abs(dx) < 14) return; prise.bouge = true; joue = false; placer(prise.t + dx / innerWidth * Math.max(6, s.duree * .9)); maj(); });
   glisse.addEventListener('pointerup', () => { if (prise && !prise.barre) { if (!prise.bouge) joue = !joue && t < s.duree; else joue = false; } prise = null; maj(); });
-  const SONS = { glaciale: 'petit', timide: 'petit', grignoteuse: 'petit', diva: 'diva', costaude: 'boum', retardataire: 'boum' };
-  function bruiter(de, a2) {
-    const ev = film.evenements; let n = 0;
-    while (ie < ev.length && ev[ie].t <= a2) { const e = ev[ie++]; if (e.t < de - .1 || n > 4) continue;
-      if (e.type === 'charge') { J.son(SONS[e.charge] || 'petit', { gain: .9 }); if (e.charge === 'diva') J.son('boum'); n++; } else if (e.type === 'choc' && e.force > .25 && e.t - dernierChoc > .16) { dernierChoc = e.t; J.son('choc', { gain: borne(e.force, .25, 1), vitesse: lent ? .6 : 1 }); n++; if (e.force > .5) J.son('verre', { gain: e.force * .5 }); if (!grondé) { grondé = true; J.son('gronde', { gain: .8 }); } } else if (e.type === 'touche-voisin') { J.son('verre', { gain: .8 }); n++; } }
-  }
   function director() {
     if (cam !== 'auto') return cam; const t1 = s.eclairs && s.eclairs.length ? s.eclairs[0].t : 0, tv = s.tVoisin;
     if (t < t1 + .9) return 'large'; if (t < t1 + 3.3 && S.boite.y1 > 14) return 'pied'; if (tv < 1e8 && t > tv - .6 && t < tv + 2.2 && s.ville.voisins.some((q) => q.v.x > 0)) return 'voisin'; const f = film.bilan ? film.bilan.duree : 1e9; if (t > f - 1.2 && t < f + 1.6 && f > 6) return 'ciel'; return 'large';
@@ -257,19 +237,19 @@ E.spectacle = function (racine, a, jet) {
     film.structure = S; s.film(film, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
     while (s.avancer(14) < 1 && s.disponible < 3) { await new Promise((r) => requestAnimationFrame(r)); if (!J.vivant(jet)) return; }
     await s.imagesPretes(); await s.preparer(); if (!J.vivant(jet)) return;
-    attente.fin(); racine.classList.remove('bf-attend'); s.plan('large'); pret = true; joue = true; maj();
+    attente.fin(); racine.classList.remove('bf-attend'); s.plan('large'); if (BF.son) BF.son.film(film, { bruit: BF.bruitPrevu ? BF.bruitPrevu(a.charges.map((c) => Object.assign({ t: 0 }, c)).filter((c) => BF.charges[c.type])) : undefined }); pret = true; joue = true; maj();
   })().catch((e) => { console.error(e); attente.texte('Le projecteur a calé.'); });
   J._lecture = () => ({ t, duree: s.duree, pret, joue, voir(x) { joue = false; placer(x); maj(); }, camera(c) { cam = c; }, devis: montrerDevis });
   return {
-    quitter() { J._lecture = null; if (!film.fini && a.travail) a.travail.arreter(); },
+    quitter() { J._lecture = null; if (BF.son) { BF.son.taire(); BF.son.film(null); } if (!film.fini && a.travail) a.travail.arreter(); },
     image(dt) {
       if (!pret) return; const av = t, complet = s.avancer(6) >= 1 && film.fini !== false, limite = complet ? s.duree : Math.max(0, Math.min(s.duree, s.disponible - .05));
-      if (joue) { t = Math.max(t, Math.min(limite, t + dt * (lent ? .25 : 1))); bruiter(av, t); if (t >= s.duree) { joue = false; maj(); }
+      if (joue) { t = Math.max(t, Math.min(limite, t + dt * (lent ? .25 : 1))); if (t >= s.duree) { joue = false; maj(); }
         /* le devis arrive quand tout est tombé ; la poussière retombe derrière */
         const fin = film.bilan ? Math.min(s.duree, film.bilan.duree + 3) : 1e9; if (t >= fin && !annonce) { annonce = true; if (a.regarder != null) setTimeout(() => { if (J.vivant(jet)) J.regarder(a.regarder + 1); }, 2500); else if (!devisMontre) { devisMontre = true; if (!racine.querySelector('.bf-devis')) { racine.classList.add('bf-au-devis'); J.devis(racine, a, () => { rembobiner(); joue = true; maj(); }); } } } }
       const p = director(); if (p !== plan) { plan = p; s.plan(p, false); }
       if (s.gAccessoires) for (const q of s.gAccessoires.children) if (q.userData.ouvrir) { if (q.userData.tc == null || q.userData.tc >= 1e9) { const e = film.evenements.find((e) => e.type === 'touche-voisin' && e.voisin === 'noix' && e.force > .03); q.userData.tc = e ? e.t : 1e9; } q.userData.ouvrir(borne((t - q.userData.tc) / .35, 0, 1)); }
-      s.a(t); s.dessiner(dt); if (p === 'ciel') for (const q of s.ville.equipe) q.visible = false; const k = s.duree ? t / s.duree : 0; jauge.style.width = k * 100 + '%'; curseur.style.left = k * 100 + '%';
+      s.a(t); if (J.sonne()) BF.son.image(t, joue ? (lent ? .25 : 1) : prise ? undefined : 0); s.dessiner(dt); if (p === 'ciel') for (const q of s.ville.equipe) q.visible = false; const k = s.duree ? t / s.duree : 0; jauge.style.width = k * 100 + '%'; curseur.style.left = k * 100 + '%';
       bd.classList.toggle('bf-vu', t > Math.min(s.duree - .2, 5));
     },
     taille() {},
@@ -311,7 +291,8 @@ J.devis = function (racine, a, revoir) {
   J.bouton(bs, 'bf-creme', 'Revoir', () => { voile.remove(); revoir(); });
   if (a.libre) J.bouton(bs, 'bf-turquoise', 'Rebâtir', () => J.aller('constructeur'));
   else { const l = BF.missions.filter((q) => !q.bientot), i = l.indexOf(m), suiv = l[i + 1]; if (v.reussi && suiv) J.bouton(bs, 'bf-turquoise', 'Chantier suivant', () => J.aller('prepa', { mission: suiv })); else J.bouton(bs, 'bf-turquoise', 'Le bureau', () => J.aller('bureau', m.chapitre)); }
-  const qui = el('div', 'bf-temoins', null, voile); J.tete('solange', v.reussi ? 'joie' : v.honte ? 'regarde' : b.poussiere > 7 ? 'poussiere' : 'panique', null, qui); J.tete('placide', v.reussi ? 'joie' : 'panique', null, qui); J.tete('pigeon', v.reussi ? 'fiere' : 'regarde', v.honte ? 'bf-penche' : '', qui);
+  /* après un gros nuage, ils sont plâtrés des pieds au casque (la patronne garde sa joie quand c'est réussi) */
+  const platre = b.poussiere >= 6 && !v.honte && b.demolie > .5, qui = el('div', 'bf-temoins', null, voile); J.tete('solange', v.reussi ? 'joie' : v.honte ? 'regarde' : platre ? 'poussiere' : 'panique', null, qui); J.tete('placide', platre ? 'poussiere' : v.reussi ? 'joie' : 'panique', null, qui); J.tete('pigeon', platre ? 'poussiere' : v.reussi ? 'fiere' : 'regarde', v.honte ? 'bf-penche' : '', qui);
   J.son('tampon'); setTimeout(() => J.son(v.reussi ? 'bravo' : 'rate'), 350);
 };
 

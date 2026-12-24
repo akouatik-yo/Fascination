@@ -315,7 +315,7 @@ BF.monde = function (opt) {
     const m = nm++, o = m * SM; MA[m] = i; MB[m] = j; MP[m] = nc; MN[m] = np;
     let mx = 0, my = 0, mz = 0; for (let e = 0; e < np; e++) { mx += pts[e * 4]; my += pts[e * 4 + 1]; mz += pts[e * 4 + 2]; } mx /= np; my /= np; mz /= np;
     let et = 0; for (let e = 0; e < np; e++) { const d = Math.hypot(pts[e * 4] - mx, pts[e * 4 + 1] - my, pts[e * 4 + 2] - mz); if (d > et) et = d; } et *= 2;
-    const cap = Math.min(effortMax(i, et), effortMax(j, et)) * h / np;
+    const cap = (i === 0 && mince[j] && gen[j] ? 1e12 : Math.min(effortMax(i, et), effortMax(j, et))) * h / np; /* un panneau déjà plié ne s'enfonce pas dans le sol */
     M[o + 24] = cap * np / h; M[o + 25] = mx; M[o + 26] = my; M[o + 27] = mz; M[o + 28] = 0;
     /* tangentes */
     let tx, ty, tz; if (Math.abs(NV[0]) < .7) { tx = 0; ty = NV[2]; tz = -NV[1]; } else { tx = -NV[2]; ty = 0; tz = NV[0]; } const l = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz); tx *= l; ty *= l; tz *= l;
@@ -422,8 +422,8 @@ BF.monde = function (opt) {
       if (w.verdict === 'assis' && g.n > .55 * w.nInitial) { if (Math.abs(g.a - (w.angleVu == null ? 99 : w.angleVu)) > .12) { w.angleVu = g.a; w.angleIp = w.ip; } else if (a > w.jugement.libre * .6 && w.ip - w.angleIp > 100) { for (let i = fixes + 1; i < n; i++) if (viv[i] && IM[i] && comp[i] === g.c) figer(i); w.angleIp = 1e9; } } /* assis pour de bon : le bloc devient un monument */
       const v = w.verdict || 'large'; g.assis = v === 'assis' && g.n > .55 * w.nInitial && a > .4; g.pose = g.assis && a > w.jugement.libre - 5;
       g.v = v === 'plat' || a > 48 ? 1 : g.assis ? RG.assis : v === 'bascule' ? (a > .4 && g.n > RG.partBascule * w.nInitial ? RG.bascule : 1) : a < 4 || g.n < RG.partBascule * w.nInitial ? 1 : Math.min(RG.bascule, 1 + (a - 4)); g.elan = v === 'bascule' && a > 8 && a < 48 && g.n > .4 * w.nInitial ? -.006 * w.jugement.sens : g.assis && a > .8 && a < w.jugement.libre * .62 ? -.005 * w.jugement.sens : 0; w.blocs.push(g);
-      /* un tronçon de fût cassé en l'air, qui arrive presque debout, se télescope en touchant le sol */
-      if (w.fut && !entier && a < 32 && g.vy < -6) for (let i = fixes + 1; i < n; i++) if (viv[i] && comp[i] === g.c && !infos[i].tombe) { infos[i].tombe = 1; w.telescope = true; fragil[i] *= .1; for (let k = 0; k < nj; k++) if (JV[k] && JA[k] === i) J[k * SJ + 58] *= .1; } }
+      /* un tronçon de fût cassé en l'air, qui arrive presque debout, se télescope en touchant le sol (la brique givrée seulement) */
+      if (w.fut && w.gele && !entier && a < 32 && g.vy < -6) for (let i = fixes + 1; i < n; i++) if (viv[i] && comp[i] === g.c && !infos[i].tombe) { infos[i].tombe = 1; w.telescope = true; fragil[i] *= .1; for (let k = 0; k < nj; k++) if (JV[k] && JA[k] === i) J[k * SJ + 58] *= .1; } }
     /* la scène se joue de profil : un gros bloc ne tombe ni sur la caméra ni sur le décor (rails invisibles en profondeur) */
     for (let i = fixes + 1; i < n; i++) if (viv[i] && IM[i]) { const g = gros.get(comp[i]); if (!g) continue; const y = P[i * 3 + 1] - g.y, z = P[i * 3 + 2] - g.z, s = i * 12; g.Lx += masse[i] * ((S[s + 2] - g.vz) * y - (S[s + 1] - g.vy) * z); g.Ix += masse[i] * (y * y + z * z); }
     for (const g of gros.values()) { const p = Math.atan2(g.uz, Math.hypot(g.ux, g.uy)); g.dw = g.Ix && Math.abs(g.a) < 75 ? .5 * (-1.2 * p - g.Lx / g.Ix) : 0; if (!g.dw) g.vz = 0; }

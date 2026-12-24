@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><!--voyages-attente--><script>window.AT_FICHE={"module":"artifice","petit":"../attente/images/petit/at-artifice.webp","image":"../attente/images/at-artifice.webp","co":{"src":"../attente/images/co/artifice.webp","w":123,"h":85},"h":96,"mode":"vole","scenes":false,"piste":[[20,718,792],[200,728,795],[400,742,796],[600,722,792],[800,732,792],[1000,746,796],[1200,730,792],[1400,740,788],[1480,735,785]],"fin":1465,"arrivee":[1560,600],"sol":0.7,"vie":[["lueur",245,800,44,"#ffd27a"],["lueur",1070,830,50,"#ffd27a"],["lueur",120,330,34,"#ffd27a"],["lueur",380,330,28,"#ffd27a"],["lueur",1335,70,44,"#fff6d8"],["pluie","lucioles",12,0,420,1672,900],["feux",[[1210,30],[1345,62],[1100,55],[1590,40]]]],"css":"\n*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}\n.at{position:absolute;inset:0;overflow:hidden;cursor:pointer;font-family:Georgia,'Voyages Serif',serif;touch-action:none}\n.at-scene{position:absolute;inset:0}\n.at-plan{position:absolute;left:0;top:0;width:1672px;height:941px;transform-origin:0 0}\n.at-plan i{display:block;position:absolute;pointer-events:none;font-style:normal}\n.at-vie{position:absolute;left:0;top:0;width:1672px;height:941px;pointer-events:none}\n.at-image{position:absolute;left:0;top:0;width:1672px;height:941px;display:block;pointer-events:none}\n.at-coureur{position:absolute;left:0;top:0;transform-origin:50% 100%;will-change:transform}\n.at-corps{position:absolute;inset:0;transform-origin:50% 100%}\n.at-fenetre{overflow:hidden;filter:drop-shadow(0 0 2px rgba(255,248,230,.95)) drop-shadow(0 5px 7px rgba(30,12,8,.5))}\n.at-bande{display:block;max-width:none;will-change:transform}\n.at-coureur .at-ombre{left:15%;bottom:-6px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(25,10,5,.45),transparent)}\n.at-coureur .at-ombre.haut{bottom:-34%;opacity:.5}\n.at-baille{position:absolute;left:66%;top:-26px;font:italic 30px Georgia,serif;color:#4a2d1c;background:#fff6dfee;border-radius:18px;padding:0 12px;opacity:0;white-space:nowrap}\n.at-bulle{position:absolute;bottom:100%;left:50%;width:max-content;opacity:0;pointer-events:none;transform-origin:50% 100%;translate:-50% -10px;\n  font:600 17px/1.25 Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;border-radius:18px;padding:9px 16px;box-shadow:0 5px 14px rgba(20,8,4,.4);white-space:nowrap}\n.at-bulle.vue{opacity:1}\n.at-bulle.droite{translate:-90% -10px;transform-origin:90% 100%}\n.at-bulle.gauche{translate:-12% -10px;transform-origin:12% 100%}\n.at-invite{position:absolute;left:50%;top:max(28px,calc(env(safe-area-inset-top,0px) + 24px));translate:-50% 0;min-height:44px;display:flex;align-items:center;white-space:nowrap;padding:8px 28px;border-radius:30px;\n  font:700 21px Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;box-shadow:0 0 0 5px rgba(255,246,223,.35),0 8px 22px rgba(20,8,4,.5);opacity:0;pointer-events:none}\n.at-invite.vue{opacity:1;animation:at-appel 1.7s ease-in-out infinite}\n@keyframes at-appel{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}\n.at-nappe{position:absolute;overflow:hidden;pointer-events:none}\n.at-plan .at-rides{background-repeat:repeat;will-change:transform}\n.at-plan .at-lueur{border-radius:50%;will-change:transform,opacity}\n.at-plan .at-respire{transform-origin:50% 90%;will-change:transform;-webkit-mask:radial-gradient(closest-side,#000 72%,transparent);mask:radial-gradient(closest-side,#000 72%,transparent)}\n.at-plan .at-grain{will-change:transform,opacity;line-height:1;text-shadow:0 0 8px #ff70e0;opacity:0}\n.at-plan .at-fume{border-radius:50%;background:radial-gradient(closest-side,rgba(255,252,244,.85),rgba(255,252,244,0));opacity:0}\n.at-plan .at-eclair{background:radial-gradient(closest-side,#fff,rgba(190,215,255,.6) 40%,transparent);opacity:0;border-radius:50%}\n.at-plan .at-feu{border-radius:50%;opacity:0;background:repeating-conic-gradient(currentColor 0 3deg,transparent 3deg 20deg);-webkit-mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent);mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent)}\n.at-plan .at-reflet{width:16px;height:16px;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,200,255,0));transform-origin:8px 8px;opacity:0}\n.at-plan .at-projecteur{width:90px;height:300px;transform-origin:50% 0;opacity:.28;background:linear-gradient(#bff6ff,rgba(191,246,255,0));clip-path:polygon(44% 0,56% 0,100% 100%,0 100%)}\n.at-plan .at-confetti{width:11px;height:15px;border-radius:3px;opacity:0}\n"};</script><script src="../attente/attente.js"></script><link rel="preload" as="script" href="../socle/retour.js"><link rel="preload" as="script" href="../socle/exporter.js"><link rel="preload" as="script" href="../_communs/astronomy.min.js"><link rel="preload" as="script" href="../_communs/lune-carte.js"><link rel="preload" as="script" href="ciel-reel.js"><link rel="preload" as="script" href="artifice-couleurs.js"><link rel="preload" as="script" href="artifice-glsl.js"><link rel="preload" as="script" href="artifice-sim.js"><link rel="preload" as="script" href="artifice-pieces.js"><link rel="preload" as="script" href="artifice-magasin.js"><link rel="preload" as="script" href="artifice-spectacle.js"><link rel="preload" as="script" href="../son/moteur-son.js"><link rel="preload" as="script" href="artifice-son.js"><link rel="preload" as="script" href="artifice-images.js"><link rel="preload" as="script" href="artifice-moteur.js"><link rel="preload" as="script" href="bac-a-sable.js"><link rel="preload" as="script" href="artifice-bac.js"><link rel="preload" as="script" href="../regie/etats.js"><link rel="preload" as="script" href="../regie/regie.js"><link rel="preload" as="script" href="../son/analyse-son.js"><link rel="preload" as="script" href="../son/musiques.js"><link rel="preload" as="script" href="../son/sortie.js"><link rel="preload" as="script" href="compositeur.js"><link rel="preload" as="script" href="artifice-compo-exemples.js"><link rel="preload" as="script" href="artifice-compo.js"><link rel="preload" as="script" href="artifice-regie.js"><link rel="preload" as="script" href="artifice-page.js"><!--/voyages-attente-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03050b">
+<title>Feu d’artifice</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+  :root {
+    --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .66); --pale: rgba(243, 238, 230, .42); --verre: rgba(9, 12, 22, .66); --verre2: rgba(8, 10, 18, .9);
+    --bord: rgba(243, 238, 230, .14); --accent: #ffc46b; --accent2: rgba(255, 196, 107, .16);
+    --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Voyages Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --haut: max(10px, env(safe-area-inset-top)); --bas: max(10px, env(safe-area-inset-bottom));
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre); font-family: var(--sans); overflow: hidden; }
+  body { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  #scene { position: fixed; inset: 0; background: #03050b; touch-action: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  button:disabled { cursor: default; }
+  svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none !important; }
+  .verre { background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .fondu { transition: opacity .7s; }
+  body.calme .fondu { opacity: 0; pointer-events: none; }
+
+  /* ── en-tête ── */
+  .titre { position: fixed; top: calc(var(--haut) + 4px); left: 16px; max-width: calc(100vw - 246px); pointer-events: none; text-shadow: 0 1px 10px #000; }
+  .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
+  .titre span { display: block; font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
+  .outils-haut { position: fixed; top: var(--haut); right: 10px; display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
+  .rond { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+  .rond svg { width: 22px; height: 22px; }
+  .rond[aria-pressed="true"], .rond[aria-expanded="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
+  button:focus-visible { outline: 1px solid var(--doux); outline-offset: -3px; }
+
+  /* ── la navigation entre les espaces ── */
+  .nav { position: fixed; left: 50%; bottom: var(--bas); transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 20px; z-index: 5; }
+  .nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 76px; height: 52px; padding: 0 10px; border-radius: 16px; color: var(--doux); font-size: 12px; letter-spacing: .02em; }
+  .nav button svg { width: 22px; height: 22px; }
+  .nav button[aria-current="page"] { background: rgba(255, 255, 255, .13); color: var(--encre); }
+  .nav button[aria-current="page"] svg { color: var(--accent); }
+
+  /* ── spectacle ── */
+  .zone-bas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 68px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 16px); }
+  .aide { font-size: 12.5px; color: var(--doux); text-align: center; padding: 0 10px; text-shadow: 0 1px 6px #000; min-height: 15px; max-width: 100%; }
+  .puce { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px 0 5px; border-radius: 999px; font-size: 15px; }
+  .puce > canvas, .puce > svg:first-child { width: 40px; height: 40px; border-radius: 50%; background: #05070e; flex: none; }
+  .puce .chev { width: 18px; height: 18px; color: var(--doux); }
+
+  /* ── les panneaux (magasin, réglages, informations, compositeur) ── */
+  .feuille { position: fixed; z-index: 6; display: flex; flex-direction: column; overflow: hidden; background: var(--verre2); border: 1px solid var(--bord); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .feuille header { display: flex; align-items: center; gap: 6px; padding: 12px 10px 6px 16px; flex: none; }
+  .feuille h2 { font: 400 20px var(--serif); margin: 0; flex: 1; }
+  .feuille .rond { width: 40px; height: 40px; }
+  /* en paysage : une colonne à droite, le ciel reste visible pour les essais ; en portrait : une feuille en bas */
+  .magasin { right: 10px; top: calc(var(--haut) + 58px); bottom: calc(var(--bas) + 66px); width: min(440px, calc(100vw - 20px)); border-radius: 22px; }
+  @media (orientation: portrait), (max-width: 700px) {
+    .magasin { left: 6px; right: 6px; width: auto; top: auto; height: min(52vh, 560px); bottom: calc(var(--bas) + 64px); border-radius: 22px; }
+  }
+  .familles { display: flex; gap: 6px; padding: 4px 12px 10px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .familles::-webkit-scrollbar { display: none; }
+  .familles button { flex: none; padding: 9px 13px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13px; color: var(--doux); }
+  .familles button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); border-color: transparent; }
+  .defile { overflow-y: auto; overscroll-behavior: contain; flex: 1; padding: 0 12px 14px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+  .carte { position: relative; display: flex; flex-direction: column; text-align: left; border-radius: 16px; border: 1px solid transparent; background: rgba(255, 255, 255, .045); overflow: hidden; }
+  .carte canvas { display: block; width: 100%; aspect-ratio: 1 / 1; background: #020308; }
+  .carte .txt { padding: 7px 9px 9px; }
+  .carte b { display: block; font-weight: 500; font-size: 13.5px; line-height: 1.2; }
+  .carte span { display: block; font-size: 12px; color: var(--pale); margin-top: 2px; }
+  .carte[aria-pressed="true"] { border-color: rgba(255, 196, 107, .7); background: var(--accent2); }
+  .carte .coche { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .7); background: rgba(0, 0, 0, .4); display: grid; place-items: center; }
+  .carte .coche svg { width: 14px; height: 14px; stroke-width: 2.4; opacity: 0; }
+  .carte[aria-pressed="true"] .coche { background: var(--accent); border-color: var(--accent); color: #1a1208; }
+  .carte[aria-pressed="true"] .coche svg { opacity: 1; }
+  .barre-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--bord); flex: none; }
+  .barre-choix .compte { flex: 1; font-size: 13px; color: var(--doux); min-width: 90px; }
+  .btn { padding: 10px 14px; border-radius: 999px; border: 1px solid var(--bord); font-size: 13.5px; min-height: 42px; display: inline-flex; align-items: center; gap: 7px; }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.plein { background: var(--accent); color: #1a1208; border-color: var(--accent); font-weight: 600; }
+  .btn.fort { background: rgba(255, 110, 60, .2); border-color: rgba(255, 140, 90, .55); }
+  .btn:disabled { opacity: .4; }
+  /* fiche d'une pièce */
+  .fiche { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .fiche .apercu { position: relative; border-radius: 16px; overflow: hidden; background: #020308; aspect-ratio: 16 / 10; }
+  .fiche .apercu canvas { width: 100%; height: 100%; display: block; }
+  .fiche h3 { font: 400 22px var(--serif); margin: 0; }
+  .fiche p { margin: 0; font-size: 13.5px; color: var(--doux); line-height: 1.45; }
+  .tech { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tech span { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--doux); }
+  .reglage h4 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 4px 0 7px; }
+  .teintes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .teintes button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); position: relative; }
+  .teintes button[aria-pressed="true"] { border-color: var(--encre); }
+  .teintes button.mot { width: auto; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--encre); background: rgba(255, 255, 255, .08); }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
+  .seg button { padding: 9px 11px; font-size: 13px; min-height: 40px; color: var(--doux); }
+  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
+  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
+  .ligne label { color: var(--doux); flex: none; font-size: 14px; }
+  .ligne output { font-size: 12px; color: var(--doux); min-width: 64px; text-align: right; }
+  input[type="range"] { flex: 1; min-width: 90px; accent-color: var(--accent); height: 28px; }
+  input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* réglages et informations : une colonne à droite */
+  .panneau { right: 10px; top: calc(var(--haut) + 58px); width: min(360px, calc(100vw - 20px)); max-height: calc(100vh - 150px); border-radius: 20px; }
+  .panneau .defile { padding-top: 4px; font-size: 14px; }
+  .panneau h3 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 16px 0 6px; }
+  .note { font-size: 12.5px; color: var(--doux); line-height: 1.5; margin: 8px 0 0; }
+  .note a { color: var(--accent); }
+  /* le compositeur : la frise en bas, la scène en aperçu au-dessus (la scène est raccourcie, voir artifice-compo.js) */
+  .compo { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(var(--bas) + 62px); height: min(54vh, 480px); background: rgba(6, 8, 15, .93); border-top: 1px solid var(--bord); border-radius: 18px 18px 0 0; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
+  @media (orientation: landscape) and (min-width: 701px) { .compo { left: 8px; right: 8px; height: clamp(280px, 42vh, 400px); border: 1px solid var(--bord); border-bottom: 0; } }
+  /* téléphone couché : la frise à droite, la scène à gauche */
+  @media (orientation: landscape) and (max-height: 520px) { .compo { left: auto; right: 0; top: 0; bottom: 0; height: auto; width: 60vw; border-radius: 14px 0 0 14px; border: 1px solid var(--bord); }
+    body.compo-ouvert .nav { left: 20vw; transform: translateX(-50%) scale(.82); transform-origin: bottom center; } }
+  /* la régie : la même place que le compositeur ; les pads de la brique régie */
+  .regie-feux { display: flex; flex-direction: column; }
+  @media (orientation: landscape) and (max-height: 520px) { body.regie-ouverte .nav { left: 20vw; transform: translateX(-50%) scale(.82); transform-origin: bottom center; } }
+  .regie-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px 2px; flex: none; }
+  .regie-barre .btn { min-height: 38px; padding: 7px 12px; }
+  .regie-barre .btn[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  .regie-barre .btn.plein { background: var(--accent); color: #1a1208; }
+  .regie-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 10px; }
+  .compo-cote { padding: 10px 12px 16px; font-size: 13.5px; }
+  .compo-cote .ci-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .compo-cote h3 { flex: 1; margin: 0; font: 400 19px var(--serif); }
+  .compo-cote h4 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 12px 0 6px; }
+  .compo .compo-cote .ci-fermer { display: none; }
+  .compo .cp-etroit .compo-cote .ci-fermer { display: inline-flex; }
+  .compo-cote .ci-piece { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .compo-cote .ci-piece canvas { width: 56px; height: 56px; border-radius: 12px; background: #020308; flex: none; }
+  .compo-cote .ci-piece div { flex: 1; min-width: 0; }
+  .compo-cote .ci-piece b { display: block; font-weight: 500; font-size: 13px; }
+  .compo-cote .ci-piece span { display: block; font-size: 12px; color: var(--doux); margin-top: 2px; line-height: 1.35; }
+  .compo-cote .ci-instant { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .compo-cote .ci-instant h4 { width: 100%; }
+  .compo-cote .ci-instant output { min-width: 82px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .compo-cote .ci-instant .cp-btn { min-width: 44px; justify-content: center; font-size: 18px; padding: 4px 10px; }
+  .compo-cote .ci-plan { display: block; width: 100%; max-width: 420px; aspect-ratio: 560 / 230; border-radius: 12px; margin: 8px 0 2px; border: 1px solid var(--bord); }
+  .compo-cote .ci-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .compo-cote .teintes button { width: 30px; height: 30px; }
+  .compo-cote .ligne label { font-size: 13px; min-width: 92px; }
+  .compo-cote .note { margin-top: 6px; }
+  .compo-mini { position: fixed; z-index: 8; left: 50%; bottom: calc(var(--bas) + 8px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 16px; border-radius: 999px; max-width: calc(100vw - 16px); transition: opacity .8s; }
+  .compo-mini.efface { opacity: 0; pointer-events: none; }
+  .compo-mini .cm-txt { min-width: 0; margin-right: 6px; }
+  .compo-mini b { display: block; font: 400 16px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .compo-mini span { display: block; font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  body.compo-plein .nav, body.compo-plein .outils-haut, body.compo-plein .titre { opacity: 0; pointer-events: none; }
+
+  /* ── bac à sable : la barre d'outils, les actions ── */
+  .bac-bas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 68px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(760px, calc(100vw - 12px)); z-index: 4; }
+  .outils { display: flex; gap: 2px; padding: 4px; border-radius: 18px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .outils::-webkit-scrollbar { display: none; }
+  .outil { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 58px; height: 52px; padding: 0 6px; border-radius: 14px; color: var(--doux); font-size: 12px; }
+  .outil svg { width: 22px; height: 22px; }
+  .outil[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
+  .outil[aria-pressed="true"] svg { color: var(--accent); }
+  .outil canvas { width: 26px; height: 26px; border-radius: 50%; }
+  .actions-bac { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
+  .actions-bac .btn { background: var(--verre); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); min-height: 40px; padding: 8px 12px; }
+  .actions-bac .btn.plein { background: var(--accent); color: #1a1208; }
+  .actions-bac .btn.fort { background: rgba(120, 40, 20, .55); }
+  .menu-flottant { position: fixed; z-index: 7; padding: 8px; border-radius: 16px; display: flex; flex-wrap: wrap; gap: 6px; max-width: min(420px, calc(100vw - 16px)); }
+  .menu-flottant .btn { min-height: 40px; }
+  .vue-bac { position: fixed; right: 10px; top: calc(var(--haut) + 58px); display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 24px; z-index: 4; }
+
+  .bulle { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%); max-width: min(380px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 12px; background: rgba(6, 8, 14, .88); border: 1px solid var(--bord); font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; transition: opacity .4s; z-index: 9; }
+  #vignettes { position: fixed; left: -4000px; top: 0; width: 160px; height: 160px; overflow: hidden; }
+  @media (max-width: 460px) {
+    .titre b { font-size: 19px; } .titre span { font-size: 12px; letter-spacing: .1em; }
+    .titre { max-width: calc(100vw - 210px); }
+    .rond { width: 42px; height: 42px; }
+    .nav button { min-width: 0; flex: 1; padding: 0 2px; font-size: 12px; white-space: nowrap; letter-spacing: -.01em; }
+    .nav { width: calc(100vw - 12px); }
+    .grille { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .carte .txt { padding: 5px 7px 7px; } .carte b { font-size: 12px; } .carte span { display: none; }
+    .outil { min-width: 52px; font-size: 12px; }
+  }
+  /* cibles tactiles d'au moins 40 px (le libellé d'une case à cocher en fait partie) */
+  .seg button, .boutons button, .ligne > button.seg { min-height: 40px; min-width: 40px; }
+  .ligne label { min-height: 40px; display: inline-flex; align-items: center; flex: 1 1 auto; }
+  input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
+</style>
+</head>
+<body>
+<div id="scene" role="img" aria-label="Un feu d’artifice de nuit sur un étang"></div>
+<div class="titre fondu"><b id="tTitre">L’étang</b><span id="tSous">Ouverture</span></div>
+
+<div class="outils-haut verre fondu">
+  <button class="rond" id="bSon" title="Son (S)" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+  <button class="rond" id="bPhoto" title="Photo : enregistrer la scène seule, sans les commandes (P)" aria-label="Photographier la scène"><svg viewBox="0 0 24 24"><path d="M3.5 8.5h3.4l1.6-2.5h7l1.6 2.5h3.4v10.5h-17z"/><circle cx="12" cy="13.5" r="3.4"/></svg></button>
+  <button class="rond" id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  <button class="rond" id="bInfos" title="Informations" aria-label="Informations" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg></button>
+</div>
+
+<nav class="nav verre fondu" aria-label="Espaces">
+  <button data-espace="spectacle" aria-current="page" title="Spectacle (1)"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2"/></svg>Spectacle</button>
+  <button data-espace="magasin" title="Magasin (2)"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/></svg>Magasin</button>
+  <button data-espace="bac" title="Bac à sable (3)"><svg viewBox="0 0 24 24"><path d="M3 19.5h18"/><path d="M5 19.5c1-3 3-4.5 7-4.5s6 1.5 7 4.5"/><path d="M14.5 15V5.5l3-2"/><path d="M9 15l-1.5-4h3z"/></svg>Bac à sable</button>
+  <button data-espace="compositeur" title="Compositeur (4)"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6" fill="currentColor"/><circle cx="14" cy="12" r="1.6" fill="currentColor"/><circle cx="11" cy="17" r="1.6" fill="currentColor"/></svg>Compositeur</button>
+  <button data-espace="regie" title="Régie : joue ton feu au doigt (5)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="7" height="6" rx="1.5"/><rect x="13.5" y="5" width="7" height="6" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="6" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="6" rx="1.5" fill="currentColor"/></svg>Régie</button>
+</nav>
+
+<!-- Spectacle -->
+<div class="zone-bas fondu" id="zSpectacle">
+  <div class="aide" id="aide" aria-live="polite"></div>
+  <button class="puce verre" id="bPiece" title="Choisir la pièce dans le magasin"></button>
+</div>
+
+<!-- Magasin -->
+<section class="feuille magasin" id="magasin" hidden aria-label="Le magasin">
+  <header><h2 id="magTitre">Le magasin</h2>
+    <button class="rond" id="bChoixMulti" title="Choisir plusieurs pièces" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M14.5 16.5l1.8 1.8 3.2-3.6"/></svg></button>
+    <button class="rond" id="bFermerMag" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="familles" id="familles"></div>
+  <div class="defile" id="magDefile"><div class="grille" id="grille"></div><div class="fiche" id="fiche" hidden></div></div>
+  <div class="barre-choix" id="barreChoix" hidden>
+    <span class="compte" id="compteChoix">Aucune pièce choisie</span>
+    <button class="btn plein" id="bEnsemble">Tirer ensemble</button>
+    <button class="btn" id="bEnchainer">Enchaîner</button>
+    <button class="btn" id="bVersBac">Poser au bac</button>
+  </div>
+</section>
+
+<!-- Bac à sable -->
+<div class="bac-bas fondu" id="zBac" hidden>
+  <div class="actions-bac" id="actionsBac"></div>
+  <div class="outils verre" id="outilsBac" role="toolbar" aria-label="Outils du bac à sable"></div>
+</div>
+<div class="vue-bac verre fondu" id="vueBac" hidden>
+  <button class="rond" id="bZoomPlus" title="Rapprocher" aria-label="Rapprocher"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5M11 8.5v5"/></svg></button>
+  <button class="rond" id="bZoomMoins" title="Voir plus large (pour les bombes)" aria-label="Voir plus large"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5"/></svg></button>
+</div>
+<div class="menu-flottant verre" id="menuFlottant" hidden></div>
+
+<!-- Réglages -->
+<section class="feuille panneau" id="panneau" hidden aria-label="Réglages">
+  <header><h2>Réglages</h2><button class="rond" data-fermer="panneau" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="defile">
+    <div class="ligne"><label for="iSpect">Spectacle automatique</label><input type="checkbox" id="iSpect" checked></div>
+    <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
+    <div class="ligne"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="1" step="0.02" value="0.8"></div>
+    <h3>Image</h3>
+    <div class="ligne"><label>Décor</label><div class="seg" id="segDecor"><button data-v="etang">l’étang</button><button data-v="baie">la baie</button></div></div>
+    <div class="ligne"><label for="iNuit">Nuit</label><input type="range" id="iNuit" min="0.2" max="0.9" step="0.02" value="0.42"><output id="oNuit"></output></div>
+    <div class="ligne"><label>La Lune et les planètes</label><div class="seg" id="segLune"><button data-v="reelle">réelle</button><button data-v="origine">d’origine</button></div></div>
+    <p class="note" id="nLune"></p>
+    <div class="ligne"><label for="iTrainee">Traînées</label><input type="range" id="iTrainee" min="0.4" max="2" step="0.05" value="1"><output id="oTrainee"></output></div>
+    <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
+    <div class="ligne"><label for="iFumee">Fumée</label><input type="range" id="iFumee" min="0" max="1.6" step="0.05" value="1"><output id="oFumee"></output></div>
+    <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="fine">fin</button></div></div>
+    <h3>Spectacle</h3>
+    <div class="actions"><button class="btn" id="bFinal">Aller au final</button><button class="btn" id="bAutre">Autre programme</button><button class="btn" id="bPause">Pause</button><button class="btn" id="bPlein">Plein écran</button></div>
+    <p class="note">Touche le ciel pour tirer la pièce choisie ; garde le doigt pour une salve. Touches : 1, 2, 3 les espaces, espace pause, N final, S son, F plein écran.</p>
+  </div>
+</section>
+
+<!-- Informations -->
+<section class="feuille panneau" id="infos" hidden aria-label="Informations">
+  <header><h2>À propos</h2><button class="rond" data-fermer="infos" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="defile">
+    <p class="note">Un feu d’artifice calculé sur l’appareil, sans réseau : chaque étoile suit sa trajectoire en mètres, sa couleur vient des raies d’émission des sels (strontium, baryum, cuivre, sodium, calcium) ou du charbon qui luit comme un corps noir ; le bruit arrive avec le retard de la distance.</p>
+    <h3>Le décor</h3>
+    <p class="note">La photographie de l’étang (forêt, barques, ponton et sa lanterne) est une <b>image générée par IA lors d’un duel sur la plateforme arena.ai</b> — crédit : <b>arena.ai</b>. Ses étoiles ont été remplacées par un ciel animé ; des masques tirés de l’image disent où sont le ciel, les arbres, l’eau et le premier plan, pour que les feux passent derrière la forêt, se reflètent dans l’eau et éclairent la scène.</p>
+    <p class="note">La baie (une petite ville de l’autre côté de l’eau, dans Réglages, « Décor ») et le sable de la plage du bac à sable sont des <b>images générées par l’outil de génération d’images d’OpenAI</b> (décembre 2026), étalonnées pour la nuit ; la baie a les mêmes masques (ciel, eau) : les bombes montent de derrière les collines, la ville et ses lumières se reflètent dans la baie.</p>
+    <h3>Les cinq espaces</h3>
+    <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : pose les pièces sur la plage, relie-les par des mèches, allume-les ; les étincelles et les souffles allument les voisines. <b>Compositeur</b> : écris ton spectacle sur une frise du temps — chaque pièce à sa place sur l’étang, calée sur son allumage ou sur son éclat ; salves, sections, tempo, musique de l’appareil ; enregistre, exporte, rejoue en plein écran ; ou laisse-le te proposer un feu sur une musique de ton appareil, et envoie-le comme un seul fichier qui se rejoue (« Copie HTML avec mon programme »). <b>Régie</b> : des pads qui tirent des pièces ou des salves, au doigt, au clavier ou avec un contrôleur MIDI ; « Prise » note ce que tu joues et le donne au compositeur : joue ton feu au doigt, puis retouche-le.</p>
+    <h3>Crédits</h3>
+    <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Une seule bibliothèque tierce, pour le Soleil, la Lune et les planètes : <b>Astronomy Engine 2.1.19</b> (© 2019-2023 Don Cross, licence MIT ; texte dans <code>LICENCE-astronomy-engine-MIT.txt</code> et en tête de <code>astronomy.min.js</code>). Carte de la Lune : Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ (réduite à 512 × 256 px et passée en niveaux de gris). Le calcul se fait sur l’appareil, pour un lieu par défaut (centre de la France), sans jamais demander la position. Détail : <code>voyages/CREDITS.md</code>.</p>
+  </div>
+</section>
+
+<!-- Compositeur : la frise (compositeur.js) et les réglages de la pièce (artifice-compo.js) -->
+<section class="compo" id="compo" hidden aria-label="Le compositeur"></section>
+<!-- Régie : des pads qui tirent des pièces ou des salves (regie/regie.js, liée aux feux par artifice-regie.js) -->
+<section class="compo regie-feux" id="regieFeux" hidden aria-label="La régie"></section>
+
+<div class="bulle" id="bulle" style="opacity:0"></div>
+<div id="vignettes" aria-hidden="true"></div>
+
+<script type="voyages/apres" data-src="../socle/retour.js" data-poids="1558"></script>
+<script type="voyages/apres" data-src="../socle/exporter.js" data-poids="4939"></script>
+<script type="voyages/apres" data-src="../_communs/astronomy.min.js" data-poids="116424"></script>
+<script type="voyages/apres" data-src="../_communs/lune-carte.js" data-poids="46936"></script>
+<script type="voyages/apres" data-src="ciel-reel.js" data-poids="7362"></script>
+<script type="voyages/apres" data-src="artifice-couleurs.js" data-poids="10959"></script>
+<script type="voyages/apres" data-src="artifice-glsl.js" data-poids="41178"></script>
+<script type="voyages/apres" data-src="artifice-sim.js" data-poids="33423"></script>
+<script type="voyages/apres" data-src="artifice-pieces.js" data-poids="65042"></script>
+<script type="voyages/apres" data-src="artifice-magasin.js" data-poids="44562"></script>
+<script type="voyages/apres" data-src="artifice-spectacle.js" data-poids="11893"></script>
+<script type="voyages/apres" data-src="../son/moteur-son.js" data-poids="29793"></script>
+<script type="voyages/apres" data-src="artifice-son.js" data-poids="10187"></script>
+<script type="voyages/apres" data-src="artifice-images.js" data-poids="483026"></script>
+<script type="voyages/apres" data-src="artifice-moteur.js" data-poids="58689"></script>
+<script type="voyages/apres" data-src="bac-a-sable.js" data-poids="43712"></script>
+<script type="voyages/apres" data-src="artifice-bac.js" data-poids="12158"></script>
+<script type="voyages/apres" data-src="../regie/etats.js" data-poids="16785"></script>
+<script type="voyages/apres" data-src="../regie/regie.js" data-poids="42757"></script>
+<script type="voyages/apres" data-src="../son/analyse-son.js" data-poids="69462"></script>
+<script type="voyages/apres" data-src="../son/musiques.js" data-poids="47960"></script>
+<script type="voyages/apres" data-src="../son/sortie.js" data-poids="19769"></script>
+<script type="voyages/apres" data-src="compositeur.js" data-poids="148733"></script>
+<script type="voyages/apres" data-src="artifice-compo-exemples.js" data-poids="38388"></script>
+<script type="voyages/apres" data-src="artifice-compo.js" data-poids="54875"></script>
+<script type="voyages/apres" data-src="artifice-regie.js" data-poids="13131"></script>
+<script type="voyages/apres" data-src="artifice-page.js" data-poids="55268"></script>
+</body>
+</html>

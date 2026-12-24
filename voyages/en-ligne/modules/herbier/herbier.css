@@ -1,0 +1,107 @@
+/* L'Herbier de l'infini : interface qui s'efface, ateliers, livre. */
+:root { --encre: #f3ecdc; --pale: #f3ecdc99; --verre: rgba(9, 11, 20, .72); --bord: rgba(243, 236, 220, .16); --or: #e6c272; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05060c; color: var(--encre); overscroll-behavior: none;
+  font-family: var(--v-sans, system-ui, sans-serif); font-size: 15px; line-height: 1.45; user-select: none; -webkit-user-select: none; }
+#fr-toile, #fr-scenes, #fr-scenes canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#fr-toile { touch-action: none; }
+#fr-scenes, #fr-scenes canvas { pointer-events: none; }
+#hb-interface { position: fixed; inset: 0; pointer-events: none; }
+button { font: inherit; color: inherit; background: var(--verre); border: 1px solid var(--bord); border-radius: 22px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+button:active { background: rgba(230, 194, 114, .25); }
+button.actif { border-color: var(--or); color: var(--or); }
+h2, h3, h4 { font-family: var(--v-serif, Georgia, serif); font-weight: 400; margin: 0 0 8px; }
+h3 { margin-top: 18px; font-size: 17px; color: var(--or); }
+p { margin: 0 0 10px; }
+.petit { font-size: 13px; color: var(--pale); }
+
+/* habillage du voyage et de l'exploration */
+.habit { transition: opacity .9s; }
+body.repos .habit { opacity: 0; }
+body.repos .habit * { pointer-events: none !important; }
+.tete { position: absolute; left: 0; right: 0; top: 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 26px; background: linear-gradient(rgba(3, 4, 10, .6), transparent); }
+.tete h1 { margin: 0; font: italic 400 19px var(--v-serif, Georgia, serif); }
+.tete .chapitre { font-size: 12.5px; color: var(--pale); letter-spacing: .04em; min-height: 1.4em; }
+.barre { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); overflow-x: auto; justify-content: safe center; pointer-events: auto; scrollbar-width: none; }
+.barre::-webkit-scrollbar { display: none; }
+.barre button { flex: 0 0 auto; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.fil { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--or); opacity: .55; width: 0; }
+
+.toast { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 40; max-width: 88vw; padding: 9px 16px; border-radius: 16px; background: rgba(8, 9, 16, .92); border: 1px solid var(--bord); text-align: center; font-size: 14px; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.toast.on { opacity: 1; }
+
+/* feuille de réglages */
+.feuille-bas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 68%; display: flex; flex-direction: column; background: rgba(11, 13, 22, .95); border-top: 1px solid var(--bord); border-radius: 20px 20px 0 0; transform: translateY(105%); transition: transform .3s, visibility .3s; visibility: hidden; pointer-events: auto; }
+.feuille-bas.on { transform: none; visibility: visible; }
+.feuille-bas header { display: flex; align-items: center; gap: 10px; padding: 10px 12px 6px 18px; }
+.feuille-bas header h2 { flex: 1; margin: 0; font-size: 19px; }
+.feuille-bas header button { width: 44px; padding: 0; font-size: 20px; }
+.feuille-bas .contenu { overflow-y: auto; padding: 6px 18px calc(18px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; touch-action: pan-y; }
+.rang { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; justify-content: flex-start; }
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cartes button { border-radius: 14px; padding: 10px 12px; text-align: left; line-height: 1.3; }
+.cartes small { display: block; color: var(--pale); font-size: 12px; }
+.segments { display: flex; flex-wrap: wrap; gap: 6px; }
+label.ligne, label.curseur { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+label.curseur { flex-direction: column; align-items: stretch; gap: 0; font-size: 14px; }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--or); }
+input[type=text], input[type=number], input[type=date], select { font: inherit; color: inherit; background: #0004; border: 1px solid var(--bord); border-radius: 10px; min-height: 40px; padding: 0 10px; min-width: 0; max-width: 60%; }
+select option { background: #11131f; }
+input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--or); flex: 0 0 auto; }
+.cache { display: none; }
+details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--or); }
+.coefs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; align-items: end; }
+.coefs label { font-size: 12px; color: var(--pale); }
+.coefs input[type=number] { width: 100%; max-width: 100%; padding: 0 4px; }
+.regle { border-top: 1px solid var(--bord); padding-top: 8px; }
+.vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.vignette { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 12px; font-size: 12px; line-height: 1.2; }
+.vignette canvas { width: 100%; height: auto; border-radius: 6px; }
+
+/* ateliers */
+.atelier { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #06070d; pointer-events: auto; }
+.atelier[hidden] { display: none; }
+.atelier > header { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 6px; }
+.atelier > header .retour { flex: 0 0 auto; }
+.onglets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.onglets::-webkit-scrollbar { display: none; }
+.onglets button { flex: 0 0 auto; }
+.scene { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.scene .plein { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scene .passant { pointer-events: none; }
+.scene .fondu { opacity: 0; }
+.scene.table { display: flex; align-items: center; justify-content: center; background: radial-gradient(120% 90% at 50% 30%, #2a211a, #0b0908 80%); }
+.note { min-height: 2.9em; padding: 4px 14px 0; font-size: 13px; line-height: 1.35; color: var(--pale); text-align: center; }
+.atelier .barre { position: static; flex: 0 0 auto; }
+canvas.feuille { display: block; box-shadow: 0 14px 40px #000a; touch-action: none; }
+
+/* le livre */
+.livre { max-height: 100%; }
+.feuillet { background: #e9e1cc; color: #2b2418; padding: 10px 10px 6px; border-radius: 4px 12px 12px 4px; box-shadow: -6px 0 0 -2px #cfc4a8, 0 16px 40px #000b; max-width: calc(100vw - 16px); transform-origin: left center; }
+.feuillet canvas { display: block; height: auto; }
+.legende { padding: 6px 4px 0; font-family: var(--v-serif, Georgia, serif); }
+.legende b { font-weight: 400; font-size: 17px; }
+.legende span { float: right; font-size: 12px; opacity: .65; }
+.legende p { margin: 0; font-size: 13px; font-style: italic; max-width: 40ch; }
+.entre-droite { animation: tourne .55s ease-out; }
+.entre-gauche { animation: tourne-inverse .55s ease-out; }
+@keyframes tourne { from { transform: perspective(1400px) rotateY(55deg); opacity: .2; } }
+@keyframes tourne-inverse { from { transform: perspective(1400px) rotateY(-55deg); opacity: .2; } }
+.vide { max-width: 30ch; text-align: center; }
+
+/* les jeux */
+.jeu { width: 100%; height: 100%; overflow-y: auto; touch-action: pan-y; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.jeu .rang { justify-content: center; margin: 0; }
+.jeu canvas { display: block; border-radius: 8px; flex: 0 0 auto; }
+.duo { display: flex; gap: 6px; }
+.duo figure { margin: 0; text-align: center; font-size: 12px; color: var(--pale); }
+.verdict { text-align: center; max-width: 42ch; margin: 0; }
+
+/* carte de Julia et épingles */
+.carte-c { display: block; margin: 0 auto; border-radius: 12px; touch-action: none; }
+
+@media (orientation: landscape) and (min-width: 700px) {
+  .feuille-bas { left: auto; top: 0; width: 380px; max-height: none; border-radius: 20px 0 0 20px; transform: translateX(105%); }
+  .feuille-bas.on { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .entre-droite, .entre-gauche { animation: none; } }

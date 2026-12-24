@@ -1,0 +1,65 @@
+/* Les maladroits — la coquille : un petit théâtre, des boutons qui se font oublier. */
+html, body.ml { margin: 0; height: 100%; overflow: hidden; background: #140a05; overscroll-behavior: none; }
+body.ml { font: 15px/1.35 Georgia, "Times New Roman", serif; color: #f6e8d2; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.ml-racine { position: fixed; inset: 0; }
+canvas.ml-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.ml-hotes, .ml-hote { position: absolute; inset: 0; pointer-events: none; }
+.ml-hote > * { pointer-events: auto; }
+.ml-hote[hidden], .ml-menu[hidden], .ml-vues[hidden] { display: none !important; }
+.ml button { font: inherit; color: inherit; cursor: pointer; }
+
+.ml-titre { position: absolute; left: 16px; top: 14px; font-size: clamp(20px, 4.6vw, 30px); font-style: italic; letter-spacing: .02em; text-shadow: 0 2px 10px #000c; pointer-events: none; transition: opacity 1.6s; }
+.ml-titre.parti { opacity: 0; }
+
+.ml-haut { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; z-index: 5; transition: opacity .7s; }
+.ml-rond { min-width: 46px; min-height: 46px; padding: 0 12px; border-radius: 23px; border: 1px solid #d9b98a55; background: #1d0f07b8; display: flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 2px 10px #0007; }
+.ml-son[aria-pressed="true"] { background: #8a4a22d8; border-color: #f0cf9a; }
+.ml-plus { font-size: 22px; padding: 0; }
+.ml-efface .ml-haut { opacity: .42; }
+
+.ml-menu { position: absolute; right: 10px; top: 64px; z-index: 6; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 16px; background: #24130af2; border: 1px solid #d9b98a55; box-shadow: 0 10px 30px #000a; max-width: min(320px, calc(100vw - 20px)); }
+.ml-menu button { min-height: 46px; padding: 6px 14px; text-align: left; border: 0; border-radius: 10px; background: transparent; }
+.ml-menu button:active { background: #ffffff18; }
+.ml-menu button.coche::before { content: "○  "; }
+.ml-menu button.coche.oui::before { content: "●  "; }
+
+.ml-message { position: absolute; left: 50%; top: 64px; transform: translate(-50%, -6px); width: max-content; max-width: min(560px, calc(100vw - 28px)); text-align: center; padding: 8px 16px; border-radius: 16px; background: #1d0f07cc; border: 1px solid #d9b98a3a; opacity: 0; transition: opacity .5s, transform .5s; pointer-events: none; z-index: 4; }
+.ml-message.la { opacity: 1; transform: translate(-50%, 0); }
+.ml-message:empty { display: none; }
+
+.ml-bas { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0 6px calc(8px + env(safe-area-inset-bottom, 0px)); pointer-events: none; z-index: 3; transition: opacity .7s, transform .7s; }
+.ml-bas > * { pointer-events: auto; }
+.ml-efface .ml-bas { opacity: 0; transform: translateY(14px); }
+.ml-efface .ml-bas > *, .ml-efface .ml-bas button { pointer-events: none; }
+.ml-actions, .ml-vues { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.ml-actions button { min-height: 46px; padding: 6px 15px; border-radius: 23px; border: 1px solid #d9b98a66; background: #2a160bd0; box-shadow: 0 3px 12px #0008; }
+.ml-actions button.actif { background: #9a5126ee; border-color: #ffdcaa; }
+.ml-actions button:disabled { opacity: .45; }
+.ml-vues { flex-wrap: nowrap; gap: 0; background: #170b04e0; border: 1px solid #d9b98a33; border-radius: 22px; padding: 3px; }
+.ml-vues button { min-height: 44px; padding: 4px 13px; border: 0; border-radius: 19px; background: transparent; color: #d9c3a0; white-space: nowrap; }
+.ml-vues button.ici { background: #6b3a1cf0; color: #fff3df; }
+@media (max-width: 560px) {
+  body.ml { font-size: 14px; }
+  .ml-vues button { padding: 4px 7px; font-size: 12.5px; }
+  .ml-actions button { padding: 5px 11px; min-height: 44px; }
+  .ml-son span { display: none; }
+}
+
+/* ——— la table ——— */
+.ml-ligne { position: absolute; left: 10px; top: 14px; box-sizing: border-box; max-width: calc(100vw - 180px); padding: 7px 13px; border-radius: 16px; border: 1px solid #d9b98a55; background: #1d0f07c4; font-size: 15px; color: #f6e8d2; pointer-events: none !important; }
+.ml-ligne:empty { display: none; }
+.ml-etiquettes { position: absolute; inset: 0; overflow: hidden; pointer-events: none !important; }
+.ml .ml-etiq { position: absolute; left: 0; top: 0; pointer-events: auto; min-height: 26px; padding: 2px 9px; border-radius: 13px; border: 1px solid #d9b98a55; background: #1d0f07b4; font-size: 13px; white-space: nowrap; transition: background .2s, border-color .2s; }
+.ml .ml-etiq[hidden] { display: none; }
+.ml .ml-etiq.doue { border-color: #ffd98f; color: #ffe9b8; }
+.ml .ml-etiq.choisi { background: #a4572aee; border-color: #fff0d0; color: #fff; }
+.ml .ml-etiq.choisi::before { content: "parent · "; }
+.ml-tiroir { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100vw - 20px)); max-height: calc(100% - 190px); overflow: auto; box-sizing: border-box; padding: 12px; border-radius: 18px; background: #24130af4; border: 1px solid #d9b98a55; box-shadow: 0 16px 50px #000c; z-index: 8; text-align: center; }
+.ml-tiroir[hidden] { display: none; }
+.ml-tiroir h2 { margin: 2px 0 10px; font-weight: normal; font-style: italic; font-size: 19px; }
+.ml-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+.ml-grille button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 14px; border: 1px solid #d9b98a2a; background: #3a2012aa; font-size: 13px; }
+.ml-grille button.ici { border-color: #ffd98f; }
+.ml-grille canvas { max-width: 100%; }
+.ml .ml-fermer { margin-top: 10px; min-height: 44px; padding: 4px 22px; border-radius: 22px; border: 1px solid #d9b98a66; background: transparent; }
+@media (max-width: 560px) { .ml-ligne { top: 62px; left: 8px; max-width: calc(100vw - 16px); font-size: 12.5px; padding: 5px 10px; } .ml-message { top: 108px; } .ml .ml-etiq { font-size: 11.5px; padding: 1px 6px; min-height: 22px; } }

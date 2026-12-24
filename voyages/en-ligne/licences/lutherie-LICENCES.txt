@@ -1,0 +1,27 @@
+L'Orchestre impossible : licences et sources
+
+Rendu : three.js 0.187 (MIT), partagé avec le module du refuge, texte dans ../refuge/vendor/LICENCE-three-MIT.txt.
+Inclinaison : brique commune ../inclinaison/ (écrite pour Voyages, GPL-3.0).
+Capteurs, orchestre, coquille, miniatures : écrits pour ce module (GPL-3.0). La hauteur de la voix suit la méthode de
+McLeod et Wyvill (« A smarter way to find pitch », 2005), réécrite sans bibliothèque ; le cap se calcule avec les angles
+de la spécification W3C DeviceOrientation.
+Décors (images/decor-*.webp : forêt, grotte, atelier de nuit, théâtre, toits, rivière) : composés pour ce module.
+Son : `lu-processeur.js` et `lu-son.js` sont écrits pour ce module (GPL-3.0), sans bibliothèque ni échantillon. Méthodes suivies : guides
+d'onde numériques (J. O. Smith), frottement d'archet résolu exactement (Friedlander, Keller), source glottique polynomiale (Klatt et Klatt,
+1990), bulles (Minnaert), verre rempli (A. P. French, 1983), sons de Shepard et de Risset.
+
+La Grimace (lecture du visage) : MediaPipe Tasks Vision 1.5.0 et modèle Face Landmarker (float16), Google, licence Apache-2.0
+(vendor/visage/LICENCE-mediapipe.txt ; avis des composants dans vendor/visage/NOTICE-mediapipe.txt.gz). MODIFIÉ : l'envoi de
+statistiques d'usage et les adresses de téléchargement sont retirés (outils/visage-vendor.mjs dit exactement quoi) ; fichiers
+compressés puis écrits en base64. Aucune requête ne part. Filtre « 1 euro » : Casiez, Roussel et Vogel, 2012, réécrit ici.
+Airs du guide : « Frère Jacques » (traditionnel) et le refrain de « Vive le vent » (J. Pierpont, 1857), domaine public.
+Têtes, théâtre des grimaces, suivi et calibration : écrits pour ce module (GPL-3.0).
+
+Petit concert : « Le Bal des impossibles », composé pour ce module (GPL-3.0) ; « Mon beau sapin » (O Tannenbaum, air traditionnel allemand, XVIe–XIXe siècle), domaine
+public, arrangement écrit pour ce module.
+
+Qualité d'image et autorisations : briques communes ../qualite/ et ../autorisations/ (écrites pour Voyages, GPL-3.0).
+Peaux des galets, textures des matières, formes sculptées (arbre, mains, Grognon, chevaux) : fabriquées par outils/*.py, écrits pour ce module (GPL-3.0).
+Outils de fabrication non distribués : NumPy et SciPy (BSD-3-Clause), Pillow (MIT-CMU), fast_simplification (MIT).
+
+Airs : « Douce nuit » (F. X. Gruber, 1818), « Les anges dans nos campagnes » (traditionnel français) et le canon « Frère Jacques » (traditionnel) sont du domaine public ; arrangements, « La valse du poinçon », « La promenade » et « La pluie » écrits pour le module. Physique des billes et lecteur de rouleaux : code maison, sans bibliothèque.

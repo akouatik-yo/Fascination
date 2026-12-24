@@ -1,0 +1,9 @@
+/* Voyages · coffre — liste « Mes créations » (dans une feuille de l'écrin). */
+.coffre-actions{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
+.coffre-liste ul{ list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.coffre-liste li{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px; border:1px solid var(--e-bord,rgba(255,255,255,.18)); border-radius:14px; background:rgba(0,0,0,.22); }
+.coffre-btns{ display:flex; gap:8px; flex-wrap:wrap; width:100%; }
+.coffre-liste img,.coffre-sans{ width:64px; height:48px; border-radius:8px; object-fit:cover; background:rgba(255,255,255,.08); display:block; flex:none; }
+.coffre-nom{ min-width:0; flex:1 1 0; } .coffre-nom b{ display:block; font:700 15px/1.2 var(--e-serif,Georgia,serif); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .coffre-nom small{ color:var(--e-doux,#c9c2b2); font-size:12.5px; }
+.coffre-vide{ display:block!important; color:var(--e-doux,#c9c2b2); text-align:center; }
+.coffre-liste li .e-bouton{ min-height:40px; padding:0 14px; font-size:12.5px; }

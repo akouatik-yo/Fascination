@@ -1,0 +1,176 @@
+/* Le Graveur à deux mains · l'atelier : noyer, laiton, papier, lumière de fin de jour. Les outils vivent au bord. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1a100a; }
+body { font-family: var(--v-sans, system-ui, sans-serif); color: #f3e6cc; }
+.gv-scene { position: fixed; inset: 0; touch-action: none;
+  background: radial-gradient(120% 90% at 8% 0%, rgba(255, 186, 96, .34), rgba(255, 160, 70, .08) 34%, transparent 62%),
+    repeating-linear-gradient(93deg, rgba(0, 0, 0, .09) 0 2px, transparent 2px 9px, rgba(255, 200, 140, .025) 9px 11px, transparent 11px 23px),
+    linear-gradient(160deg, #47291a, #24140b 55%, #140b06); }
+.gv-hote { position: absolute; inset: 0; display: none; touch-action: none; }
+.gv-hote.actif { display: block; }
+.gv-bouchon { width: 100%; height: 100%; display: block; }
+
+/* ── l'écrin aux couleurs de l'atelier ── */
+.ecrin.gv { --e-encre: #f3e6cc; --e-doux: #cbb793; --e-accent: #e0b061; --e-accent-encre: #241407; --e-verre: rgba(42, 25, 14, .84); --e-verre2: rgba(36, 22, 12, .965);
+  --e-bord: rgba(208, 162, 92, .42); --e-rayon: 13px; --e-flou: 6px; }
+.gv .e-medaillon { background: linear-gradient(180deg, rgba(74, 46, 25, .92), rgba(38, 23, 13, .92)); }
+.gv .e-medaillon b { font-size: 15px; }
+@media (max-width: 420px) { .gv .e-medaillon { padding-right: 10px; } .gv .e-medaillon b { font-size: 14px; letter-spacing: 0; } .gv .e-tete { left: 8px; right: 8px; gap: 6px; } }
+@media (max-width: 480px) { .gv .e-medaillon { padding-left: 14px; } .gv .e-medaillon .e-sceau { display: none; } .gv .e-outils { gap: 4px; } }
+.gv .e-dock { max-width: 600px; gap: 0; }
+.gv .e-onglet { flex: 1 1 auto; min-width: 0; padding: 3px 3px; letter-spacing: -.1px; }
+.gv .e-onglet[aria-selected=true] { font-weight: 400; }
+.gv .e-dock { left: 6px; right: 6px; padding: 4px; }
+.gv .e-tiroir { z-index: 2; max-height: 46vh; padding: 12px 14px; }
+.gv .e-toast { border-radius: 18px; }
+.ecrin.gv.gv-paysage .e-toast { top: calc(var(--e-haut) + 2px); max-width: min(46%, 460px); }
+
+/* ── les gestes : une seule rangée de trois, au-dessus du dock ── */
+.gv-gestes { position: absolute; left: 8px; right: 8px; bottom: calc(var(--e-bas) + 66px); display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+.gv-geste { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7px; flex: 0 1 auto; min-width: 0; min-height: 46px; padding: 4px 14px; border: 1px solid var(--e-bord); background: var(--e-verre); border-radius: 999px; box-shadow: 0 5px 16px rgba(0, 0, 0, .4); }
+.ecrin .gv-geste span { font-size: 12.5px; line-height: 1.12; text-align: center; }
+.gv-geste svg, .gv-pastilles svg, .gv-reveil svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.gv-geste[data-id=enregistrer] svg, .gv-geste[data-id=rejouer] svg { color: #ff8a5c; }
+.ecrin .gv-geste[aria-pressed=true], .ecrin .gv-geste.principal { background: var(--e-accent); color: var(--e-accent-encre); border-color: transparent; }
+.ecrin .gv-geste[aria-pressed=true] svg { color: inherit; }
+.gv-gestes[hidden] { display: none; }
+.ecrin.gv.voyage .gv-gestes, .ecrin.gv.voyage .gv-reveil { display: none; }
+
+/* ── au repos : l'image, et un seul bouton discret ── */
+.ecrin.gv .gv-reveil { position: absolute; right: 12px; bottom: var(--e-bas); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 1px solid rgba(208, 162, 92, .35); background: rgba(34, 20, 11, .55); color: #e9d3a8; opacity: 0; pointer-events: none; transition: opacity .8s; }
+.ecrin.gv.repos .gv-reveil { opacity: .7; pointer-events: auto; }
+
+/* ── encres et papiers (dans le panneau) ── */
+.gv-encres { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.gv-encre { width: 46px; height: 46px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; }
+.gv-encre i { width: 34px; height: 34px; border-radius: 50%; background: var(--fond); border: 2px solid rgba(208, 162, 92, .65); box-shadow: 0 3px 9px rgba(0, 0, 0, .5); position: relative; overflow: hidden; }
+.gv-encre i::after { content: ''; position: absolute; left: 5px; top: 10px; width: 19px; height: 11px; border-radius: 50%; border: 1.5px solid var(--trait); transform: rotate(-32deg); }
+.gv-encre[aria-pressed=true] i { border-color: #ffe0a0; box-shadow: 0 0 0 3px var(--e-accent), 0 3px 9px rgba(0, 0, 0, .5); }
+.ecrin.gv.gv-paysage .e-tiroir { left: auto; right: 10px; width: min(420px, 48vw); margin: 0; top: calc(var(--e-haut) + 52px); max-height: none; }
+.ecrin.gv.gv-tiroir .gv-gestes { visibility: hidden; }
+.ecrin.gv.gv-tiroir.gv-paysage .gv-gestes { visibility: visible; right: min(440px, 50vw); }
+
+/* ── le tiroir des dessins ── */
+.gv-panneau h3 { margin: 10px 0 8px; font-size: 15px; }
+.gv-panneau > h3:first-child { margin-top: 2px; }
+.gv-panneau h3 + .gv-grille { margin-bottom: 14px; }
+.gv-panneau h4 { margin: 10px 0 2px; font-size: var(--e-petit); color: var(--e-doux); font-weight: 700; }
+.gv-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.gv-carte { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: rgba(0, 0, 0, .22); border: 1px solid var(--e-bord); border-radius: 12px; text-align: center; min-width: 0; }
+.gv-carte img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; background: #efe6d0; }
+.ecrin .gv-carte b { font-size: 12.5px; font-weight: 400; line-height: 1.2; }
+.gv-reglage { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; margin-bottom: 8px; }
+.gv-reglage > b { font-variant-numeric: tabular-nums; color: var(--e-accent); }
+.gv-reglage > small { width: 100%; font-size: var(--e-petit); color: var(--e-doux); }
+.gv-pastilles { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
+.gv-pastilles button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--e-bord); background: rgba(0, 0, 0, .25); font-size: var(--e-petit); }
+.gv-pastilles button.large { background: linear-gradient(90deg, rgba(224, 176, 97, .28), rgba(224, 176, 97, .1)); }
+.ecrin .gv-pastilles button[aria-pressed=true] { background: var(--e-accent); color: var(--e-accent-encre); font-weight: 700; }
+.gv-molette { display: flex; align-items: center; gap: 8px; width: 100%; }
+.gv-molette input { flex: 1; min-width: 0; height: 42px; accent-color: #e0b061; touch-action: pan-y; }
+.gv-cran { width: 42px; height: 42px; flex: none; border-radius: 50%; border: 1px solid var(--e-bord); background: rgba(0, 0, 0, .25); display: grid; place-items: center; padding: 0; }
+.gv-cran svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; }
+
+/* ── le carnet ── */
+.gv-carnet { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: auto; z-index: 3; padding: var(--e-haut) 10px var(--e-bas);
+  background: radial-gradient(90% 70% at 15% 0%, rgba(255, 186, 96, .28), transparent 60%), linear-gradient(160deg, #3d2316, #170d07); }
+.gv-carnet[hidden] { display: none; }
+.gv-carnet > header { display: flex; align-items: center; gap: 8px; min-height: 46px; }
+.gv-carnet > header h2 { flex: 1; margin: 0 0 0 4px; font: 700 19px/1.2 var(--e-serif); }
+.gv-carnet .e-bouton { background: var(--e-verre); }
+.ecrin.gv .gv-carnet .e-bouton.principal { background: var(--e-accent); color: var(--e-accent-encre); }
+.gv-carnet > footer { display: flex; align-items: center; justify-content: center; gap: 18px; padding-top: 8px; font-variant-numeric: tabular-nums; }
+.gv-livre { position: relative; flex: 1; min-height: 0; margin: 8px auto 0; width: min(100%, 1180px); perspective: 1600px; touch-action: pan-y; }
+.gv-page { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: auto; border-radius: 6px 14px 14px 6px; color: #2c1d10; transform-origin: left center; touch-action: pan-y;
+  background: linear-gradient(90deg, rgba(80, 45, 15, .28), transparent 26px), radial-gradient(120% 90% at 30% 10%, #f4ecd9, #e4d6b7);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .55), 4px 0 0 -1px #d8c8a4, 7px 0 0 -3px #c9b78f; }
+.gv-planche { flex: none; display: grid; place-items: center; padding: 14px 14px 4px; }
+.gv-planche canvas, .gv-planche img { width: min(100%, 38vh); height: auto; aspect-ratio: 1; box-shadow: 0 6px 18px rgba(60, 35, 10, .35); }
+.gv-notice { padding: 6px 18px 16px; }
+.gv-titre { display: block; width: 100%; margin: 4px 0 0; padding: 0; border: 0; border-bottom: 1px dashed transparent; background: transparent; color: #2c1d10; font: 700 23px/1.25 var(--e-serif); }
+input.gv-titre { border-bottom-color: rgba(90, 60, 25, .35); }
+.gv-origine { margin: 2px 0 8px; font-size: var(--e-petit); color: #7a5a34; }
+.gv-phrase { margin: 0 0 10px; font-family: var(--e-serif); font-style: italic; }
+.gv-notice dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0 0 14px; font-size: 14px; }
+.gv-notice dt { color: #7a5a34; } .gv-notice dd { margin: 0; }
+.gv-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.ecrin.gv .gv-notice .e-bouton { background: rgba(120, 80, 35, .12); border-color: rgba(110, 75, 30, .4); color: #2c1d10; }
+.ecrin.gv .gv-notice .e-bouton.principal { background: #6e4318; color: #fbefd6; }
+.ecrin.gv .gv-notice .e-bouton.discret { border-style: dashed; }
+.gv-actions.sorties > span { font-size: var(--e-petit); color: #7a5a34; }
+.gv-page.vient-droite { animation: gv-droite .5s cubic-bezier(.2, .75, .25, 1) both; }
+.gv-page.vient-gauche { animation: gv-gauche .5s cubic-bezier(.2, .75, .25, 1) both; }
+.gv-page.part { animation: gv-part .5s ease both; }
+@keyframes gv-droite { from { transform: translateX(62%) rotateY(-38deg); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
+@keyframes gv-gauche { from { transform: rotateY(-88deg); opacity: .2; } to { transform: none; } }
+@keyframes gv-part { to { transform: translateX(-4%) scale(.97); filter: brightness(.6); } }
+.gv-paysage .gv-page { flex-direction: row; overflow: hidden; }
+.gv-paysage .gv-planche { flex: 1 1 56%; padding: 16px; min-width: 0; }
+.gv-paysage .gv-planche canvas, .gv-paysage .gv-planche img { width: auto; height: auto; max-width: 100%; max-height: 100%; }
+.gv-paysage .gv-planche { container-type: size; }
+.gv-paysage .gv-planche canvas, .gv-paysage .gv-planche img { width: min(100cqw, 100cqh); }
+.gv-paysage .gv-notice { flex: 1 1 44%; overflow: auto; padding: 18px 22px; border-left: 1px solid rgba(110, 75, 30, .25); }
+
+@media (max-height: 520px) {
+  .gv .e-onglet span { display: none; }
+  .gv-gestes { bottom: calc(var(--e-bas) + 60px); }
+  .gv-geste { min-height: 42px; }
+}
+/* téléphone couché : une seule ligne en bas (onglets à gauche, gestes à droite), panneau au tiers */
+@media (orientation: landscape) and (max-height: 480px) {
+  .gv .e-dock { left: 6px; right: auto; width: 392px; margin: 0; }
+  .gv-gestes { left: 404px; right: 6px; bottom: calc(var(--e-bas) + 5px); gap: 6px; }
+  .gv-geste { padding: 4px 10px; }
+  .ecrin.gv.gv-paysage .e-tiroir { width: min(320px, 34vw); }
+  .ecrin.gv.gv-tiroir.gv-paysage .gv-gestes { visibility: hidden; }
+  .gv-prise { bottom: calc(var(--e-bas) + 60px); }
+  .ecrin .voy-titre { bottom: calc(var(--e-bas) + 70px); }
+}
+@media (prefers-reduced-motion: reduce) { .gv-page.vient-droite, .gv-page.vient-gauche, .gv-page.part { animation: none; } }
+
+/* ── la main enregistrée ── */
+.gv-prise { position: absolute; left: 8px; right: 8px; margin: 0 auto; max-width: 560px; bottom: calc(var(--e-bas) + 118px); padding: 8px 10px; background: var(--e-verre2); border: 1px solid var(--e-bord); border-radius: 16px; box-shadow: var(--e-ombre); pointer-events: auto; }
+.gv-prise[hidden] { display: none; }
+.gv-prise-info { font-size: var(--e-petit); color: var(--e-doux); margin: 0 2px 4px; }
+.gv-frise { display: block; width: 100%; height: 46px; border-radius: 8px; background: rgba(0, 0, 0, .35); touch-action: none; }
+.gv-prise-rang { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; font-size: var(--e-petit); }
+.gv-prise-rang button { min-height: 40px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--e-bord); background: rgba(0, 0, 0, .25); font-size: var(--e-petit); }
+.ecrin .gv-prise-rang button[aria-pressed=true] { background: var(--e-accent); color: var(--e-accent-encre); font-weight: 700; }
+.gv-prise-rang .gv-vitesse { margin-left: auto; font-variant-numeric: tabular-nums; min-width: 52px; }
+.ecrin.gv.gv-tiroir .gv-prise, .ecrin.voyage .gv-prise { display: none; }
+.gv-explique { margin: 0 0 8px; font-size: var(--e-petit); color: var(--e-doux); }
+
+/* ── comparer deux feuilles ── */
+.gv-compare { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: 6px; padding: var(--e-haut) 10px var(--e-bas); pointer-events: auto; background: radial-gradient(90% 70% at 15% 0%, rgba(255, 186, 96, .28), transparent 60%), linear-gradient(160deg, #3d2316, #170d07); }
+.gv-compare[hidden] { display: none; }
+.gv-compare > header { display: flex; align-items: center; gap: 8px; }
+.gv-compare > header h2 { flex: 1; margin: 0 0 0 4px; font: 700 19px/1.2 var(--e-serif); }
+.gv-deuxfeuilles { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 6px; }
+.gv-paysage .gv-deuxfeuilles { grid-template-rows: 1fr; grid-template-columns: 1fr 1fr; gap: 14px; }
+.gv-deuxfeuilles figure { margin: 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.gv-deuxfeuilles canvas { box-shadow: 0 10px 26px rgba(0, 0, 0, .55); }
+.gv-deuxfeuilles figcaption { font-size: var(--e-petit); color: var(--e-doux); text-align: center; line-height: 1.2; }
+.gv-deuxfeuilles figcaption b { color: var(--e-encre); }
+.gv-compare > footer { display: flex; flex-direction: column; gap: 6px; max-width: 640px; width: 100%; margin: 0 auto; }
+.gv-compare > footer .gv-pastilles { justify-content: center; }
+.gv-compare-mol { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.gv-compare-mol b { min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; color: var(--e-accent); }
+.gv-paysage .gv-compare > footer { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: none; gap: 12px; }
+.gv-paysage .gv-compare > footer .gv-pastilles { width: auto; }
+
+/* ── le bal des machines ── */
+.gv-fantome { position: absolute; opacity: 0; pointer-events: none; }
+.ecrin .voy-voile { display: none; }
+.ecrin .voy-titre { bottom: calc(var(--e-bas) + 100px); }
+.ecrin.gv .voy-barre { grid-template-columns: 1fr; }
+.ecrin.gv .voy-boutons { grid-column: 1; grid-row: 3; justify-content: center; flex-wrap: wrap; }
+.ecrin.gv .voy-boutons button { padding: 0 12px; }
+.gv-bal-scene { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(80% 60% at 50% 45%, #171019, #050307 80%); }
+.gv-bal-scene canvas { box-shadow: 0 20px 60px rgba(0, 0, 0, .8), 0 0 0 1px rgba(208, 162, 92, .25); }
+.gv-bal-legende { text-align: center; opacity: 0; transition: opacity 2.5s; padding: 0 20px; min-height: 48px; }
+.gv-bal-legende.visible { opacity: 1; }
+.gv-bal-legende b { display: block; font: 700 20px/1.2 var(--v-serif, Georgia, serif); color: #f0d9a8; }
+.gv-bal-legende small { font: italic 14px var(--v-serif, Georgia, serif); color: #cbb793; }
+.ecrin .voy-titre { text-shadow: 0 0 14px rgba(0, 0, 0, .95), 0 1px 3px #000; }
+.ecrin.gv.gv-paysage .voy-titre { left: 16px; right: auto; bottom: auto; top: 42%; max-width: 24vw; padding: 0; text-align: left; }
+.gv .e-onglet[aria-busy=true] { animation: gv-attend .8s ease-in-out infinite alternate; }
+@keyframes gv-attend { from { opacity: .35; } to { opacity: 1; } }

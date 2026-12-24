@@ -1,0 +1,10 @@
+Cherche et trouve : bibliothèques et ressources ajoutées
+
+Aucune bibliothèque tierce.
+
+Police Gelasio (Eben Sorkin), SIL Open Font License 1.1.
+Fichiers partagés avec la brique « socle » : ../socle/polices/ (licence : ../socle/polices/LICENCE-Gelasio-OFL.txt).
+Dans cherche-autonome.html la police est incorporée ; la licence OFL l'autorise.
+
+Sons : fabriqués par le moteur commun ../son/moteur-son.js, à partir de formules écrites pour ce module.
+Images : celles des écrans d'attente (../attente/images/) et les grands tableaux (images/gt-*.webp), produites pour l'application.

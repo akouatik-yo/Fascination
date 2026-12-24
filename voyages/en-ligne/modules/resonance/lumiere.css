@@ -1,0 +1,4262 @@
+/* Lumière — feuille de style de l'espace Éclairer.
+ *
+ * 1. Couches Tailwind 4.1 compilées (theme, base = remise à zéro, utilities) : seules les quelques classes utilitaires employées subsistent.
+ *    Attention : la remise à zéro (@layer base) est globale, comme dans l'original.
+ * 2. Les feuilles d'origine (index, panels, responsive, studio), inchangées sauf les images.
+ * 3. Identité de Résonance (celle de Sillage : sombre, doré, empattements) avec le rose néon comme accent de l'espace Éclairer.
+ *
+ * Toute la feuille est circonscrite sous .lumiere-racine (posée par Lumiere.monter sur son conteneur) : elle peut rester
+ * chargée en permanence sans toucher au reste de la page (outil : resonance-cadrer.mjs).
+ *
+ * Les décors des vignettes viennent de deux variables CSS posées par Lumiere.monter() sur son conteneur :
+ * --lumiere-concert et --lumiere-club (une seule copie des images, dans lumiere-images.js).
+ */
+@layer theme, base, components, utilities;
+
+/* ===== Tailwind : thème ===== */
+@layer theme {
+  .lumiere-racine,
+.lumiere-racine {
+    --font-sans:ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji";
+    --font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+    --spacing:.25rem;
+    --default-transition-duration:.15s;
+    --default-transition-timing-function:cubic-bezier(.4,0,.2,1);
+    --default-font-family:var(--font-sans);
+    --default-mono-font-family:var(--font-mono);
+  }
+}
+
+/* ===== Tailwind : remise à zéro ===== */
+@layer base {
+  .lumiere-racine *,
+.lumiere-racine :after,
+.lumiere-racine :before,
+.lumiere-racine ::backdrop {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  .lumiere-racine ::file-selector-button {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  .lumiere-racine,
+.lumiere-racine {
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    line-height: 1.5;
+    font-family: var(--default-font-family,ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji");
+    font-feature-settings: var(--default-font-feature-settings,normal);
+    font-variation-settings: var(--default-font-variation-settings,normal);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lumiere-racine hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  .lumiere-racine abbr:where([title]) {
+    -webkit-text-decoration: underline dotted;
+    text-decoration: underline dotted;
+  }
+  .lumiere-racine h1,
+.lumiere-racine h2,
+.lumiere-racine h3,
+.lumiere-racine h4,
+.lumiere-racine h5,
+.lumiere-racine h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .lumiere-racine a {
+    color: inherit;
+    -webkit-text-decoration: inherit;
+    text-decoration: inherit;
+  }
+  .lumiere-racine b,
+.lumiere-racine strong {
+    font-weight: bolder;
+  }
+  .lumiere-racine code,
+.lumiere-racine kbd,
+.lumiere-racine samp,
+.lumiere-racine pre {
+    font-family: var(--default-mono-font-family,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace);
+    font-feature-settings: var(--default-mono-font-feature-settings,normal);
+    font-variation-settings: var(--default-mono-font-variation-settings,normal);
+    font-size: 1em;
+  }
+  .lumiere-racine small {
+    font-size: 80%;
+  }
+  .lumiere-racine sub,
+.lumiere-racine sup {
+    vertical-align: baseline;
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+  }
+  .lumiere-racine sub {
+    bottom: -.25em;
+  }
+  .lumiere-racine sup {
+    top: -.5em;
+  }
+  .lumiere-racine table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+  .lumiere-racine :-moz-focusring {
+    outline: auto;
+  }
+  .lumiere-racine progress {
+    vertical-align: baseline;
+  }
+  .lumiere-racine summary {
+    display: list-item;
+  }
+  .lumiere-racine ol,
+.lumiere-racine ul,
+.lumiere-racine menu {
+    list-style: none;
+  }
+  .lumiere-racine img,
+.lumiere-racine svg,
+.lumiere-racine video,
+.lumiere-racine canvas,
+.lumiere-racine audio,
+.lumiere-racine iframe,
+.lumiere-racine embed,
+.lumiere-racine object {
+    vertical-align: middle;
+    display: block;
+  }
+  .lumiere-racine img,
+.lumiere-racine video {
+    max-width: 100%;
+    height: auto;
+  }
+  .lumiere-racine button,
+.lumiere-racine input,
+.lumiere-racine select,
+.lumiere-racine optgroup,
+.lumiere-racine textarea {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+  .lumiere-racine ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+  .lumiere-racine :where(select:is([multiple], [size])) optgroup {
+    font-weight: bolder;
+  }
+  .lumiere-racine :where(select:is([multiple], [size])) optgroup option {
+    padding-inline-start: 20px;
+  }
+  .lumiere-racine ::file-selector-button {
+    margin-inline-end: 4px;
+  }
+  .lumiere-racine ::placeholder {
+    opacity: 1;
+  }
+  @supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px) {
+    .lumiere-racine ::placeholder {
+      color: currentColor;
+    }
+    @supports (color:color-mix(in lab, red, red)) {
+      .lumiere-racine ::placeholder {
+        color: color-mix(in oklab, currentcolor 50%, transparent);
+      }
+    }
+  }
+  .lumiere-racine textarea {
+    resize: vertical;
+  }
+  .lumiere-racine ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+  .lumiere-racine ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+  .lumiere-racine ::-webkit-datetime-edit {
+    display: inline-flex;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-year-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-month-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-day-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-hour-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-minute-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-second-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-millisecond-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-datetime-edit-meridiem-field {
+    padding-block: 0;
+  }
+  .lumiere-racine ::-webkit-calendar-picker-indicator {
+    line-height: 1;
+  }
+  .lumiere-racine :-moz-ui-invalid {
+    box-shadow: none;
+  }
+  .lumiere-racine button,
+.lumiere-racine input:where([type=button], [type=reset], [type=submit]) {
+    appearance: button;
+  }
+  .lumiere-racine ::file-selector-button {
+    appearance: button;
+  }
+  .lumiere-racine ::-webkit-inner-spin-button {
+    height: auto;
+  }
+  .lumiere-racine ::-webkit-outer-spin-button {
+    height: auto;
+  }
+  .lumiere-racine [hidden]:where(:not([hidden=until-found])) {
+    display: none !important;
+  }
+}
+
+/* ===== Tailwind : utilitaires employés ===== */
+@layer utilities {
+  .lumiere-racine .mr-auto {
+    margin-right: auto;
+  }
+  .lumiere-racine .ml-auto {
+    margin-left: auto;
+  }
+  .lumiere-racine .block {
+    display: block;
+  }
+  .lumiere-racine .flex {
+    display: flex;
+  }
+  .lumiere-racine .hidden {
+    display: none;
+  }
+  .lumiere-racine .inline {
+    display: inline;
+  }
+  .lumiere-racine .size-full {
+    width: 100%;
+    height: 100%;
+  }
+  .lumiere-racine .transform {
+    transform: var(--tw-rotate-x,)var(--tw-rotate-y,)var(--tw-rotate-z,)var(--tw-skew-x,)var(--tw-skew-y,);
+  }
+  .lumiere-racine .flex-wrap {
+    flex-wrap: wrap;
+  }
+  .lumiere-racine .items-center {
+    align-items: center;
+  }
+  .lumiere-racine .justify-between {
+    justify-content: space-between;
+  }
+  .lumiere-racine .justify-end {
+    justify-content: flex-end;
+  }
+  .lumiere-racine .gap-1 {
+    gap: calc(var(--spacing)*1);
+  }
+  .lumiere-racine .gap-2 {
+    gap: calc(var(--spacing)*2);
+  }
+  .lumiere-racine .gap-3 {
+    gap: calc(var(--spacing)*3);
+  }
+  .lumiere-racine .gap-4 {
+    gap: calc(var(--spacing)*4);
+  }
+  .lumiere-racine .underline {
+    text-decoration-line: underline;
+  }
+  .lumiere-racine .filter {
+    filter: var(--tw-blur,)var(--tw-brightness,)var(--tw-contrast,)var(--tw-grayscale,)var(--tw-hue-rotate,)var(--tw-invert,)var(--tw-saturate,)var(--tw-sepia,)var(--tw-drop-shadow,);
+  }
+  .lumiere-racine .transition {
+    transition-property:
+      color,
+      background-color,
+      border-color,
+      outline-color,
+      text-decoration-color,
+      fill,
+      stroke,
+      --tw-gradient-from,
+      --tw-gradient-via,
+      --tw-gradient-to,
+      opacity,
+      box-shadow,
+      transform,
+      translate,
+      scale,
+      rotate,
+      filter,
+      -webkit-backdrop-filter,
+      backdrop-filter,
+      display,
+      content-visibility,
+      overlay,
+      pointer-events;
+    transition-timing-function: var(--tw-ease,var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration,var(--default-transition-duration));
+  }
+}
+
+/* ====================================================================
+   index.css (variables, gabarit, en-tête, composants)
+   ==================================================================== */
+.lumiere-racine {
+  font-family: Inter, system-ui, sans-serif;
+  color: #f6f5fc;
+  background: #0c0c10;
+  color-scheme: dark;
+  --ink: #0e0e13;
+  --surface: #141419;
+  --rise: #1d1d25;
+  --edge: #2b2b34;
+  --sub: #acabbc;
+  --dim: #868695;
+  --accent: #ff4f9e;
+  --hot: #ff2f86;
+  --tint: rgba(255, 50, 142, 0.12);
+  --space: clamp(17px, 1.6vw, 27px);
+  --inspector: clamp(298px, 24.5vw, 390px);
+  --header: clamp(64px, 7.72dvh, 78px);
+  --bar: clamp(55px, 7.6dvh, 73px);
+  --bank: clamp(150px, 20.8dvh, 203px);
+  --gap: clamp(15px, 2.16dvh, 26px);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior: none;
+}
+.lumiere-racine * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #3c3c49 transparent;
+}
+.lumiere-racine,
+.lumiere-racine,
+.lumiere-racine #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.lumiere-racine {
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.lumiere-racine h1,
+.lumiere-racine h2,
+.lumiere-racine h3,
+.lumiere-racine p {
+  margin: 0;
+}
+.lumiere-racine h2 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.lumiere-racine h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.lumiere-racine button,
+.lumiere-racine select,
+.lumiere-racine a,
+.lumiere-racine label:has(input[type='range']) {
+  user-select: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lumiere-racine button,
+.lumiere-racine a,
+.lumiere-racine select,
+.lumiere-racine input,
+.lumiere-racine textarea {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.lumiere-racine button,
+.lumiere-racine a {
+  transition:
+    color 0.17s ease,
+    background 0.17s ease,
+    border-color 0.17s ease,
+    opacity 0.17s ease,
+    transform 0.17s ease;
+}
+.lumiere-racine button {
+  border: 0;
+  background: none;
+  padding: 0;
+  flex-shrink: 0;
+}
+.lumiere-racine button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+.lumiere-racine button:not(:disabled):active,
+.lumiere-racine a.btn:active {
+  transform: scale(0.975);
+}
+.lumiere-racine button:focus-visible,
+.lumiere-racine a:focus-visible,
+.lumiere-racine input:focus-visible,
+.lumiere-racine select:focus-visible,
+.lumiere-racine textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.lumiere-racine svg.lucide {
+  stroke-width: 1.8;
+  flex-shrink: 0;
+}
+.lumiere-racine input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.lumiere-racine select {
+  appearance: none;
+  background: none;
+  outline: none;
+  border: 0;
+  cursor: pointer;
+}
+.lumiere-racine option {
+  color: white;
+  background-color: #202026;
+}
+.lumiere-racine input[type='color'] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.lumiere-racine .studio {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+  background: var(--ink);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.lumiere-racine .app-header,
+.lumiere-racine .header-actions,
+.lumiere-racine .app-header nav,
+.lumiere-racine .app-header nav button,
+.lumiere-racine .wordmark,
+.lumiere-racine .editor-bar,
+.lumiere-racine .btn,
+.lumiere-racine .icon-btn,
+.lumiere-racine .subtle,
+.lumiere-racine .stage-controls,
+.lumiere-racine .scene-btn,
+.lumiere-racine .kind-btn,
+.lumiere-racine .inline-range,
+.lumiere-racine .view-btn,
+.lumiere-racine .range-name,
+.lumiere-racine .bank-bar,
+.lumiere-racine .inspector-head,
+.lumiere-racine .inspector-foot,
+.lumiere-racine .fold-btn,
+.lumiere-racine .modal-head,
+.lumiere-racine .row-item,
+.lumiere-racine .row-main,
+.lumiere-racine .stage-tip,
+.lumiere-racine .rig-title,
+.lumiere-racine .segments,
+.lumiere-racine .segments button,
+.lumiere-racine .swatches,
+.lumiere-racine .field-label,
+.lumiere-racine .range > span,
+.lumiere-racine .param-select,
+.lumiere-racine .search,
+.lumiere-racine .library-tools {
+  display: flex;
+  align-items: center;
+}
+.lumiere-racine .app-header {
+  background: #101015;
+  border-bottom: 1px solid var(--edge);
+  padding: 0 var(--space);
+  height: var(--header);
+  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 24px;
+  z-index: 2;
+}
+.lumiere-racine .wordmark {
+  font-family: Space, Inter, sans-serif;
+  font-size: clamp(17px, 1.53vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  gap: 9px;
+  color: #fff;
+}
+.lumiere-racine .wordmark svg {
+  width: 1.84em;
+  height: 1.8em;
+  color: var(--accent);
+  transform: skewX(-8deg);
+}
+.lumiere-racine .app-header nav {
+  height: 100%;
+  gap: clamp(12px, 2.36vw, 43px);
+}
+.lumiere-racine .app-header nav button {
+  height: 100%;
+  gap: 9px;
+  position: relative;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 520;
+  color: var(--sub);
+}
+.lumiere-racine .app-header nav button > svg {
+  width: 19px;
+  height: 19px;
+}
+.lumiere-racine .app-header nav button[aria-current] {
+  color: var(--accent);
+  font-weight: 630;
+}
+.lumiere-racine .app-header nav button[aria-current]:after {
+  content: '';
+  position: absolute;
+  height: 2px;
+  border-radius: 2px;
+  left: -5px;
+  right: -5px;
+  bottom: 0;
+  background: var(--accent);
+  box-shadow: 0 -1px 13px #f6288840;
+  animation: active 0.25s ease-out;
+}
+.lumiere-racine .app-header nav button:not([aria-current]):hover {
+  color: #fff;
+}
+.lumiere-racine .header-actions {
+  gap: 4px;
+  justify-content: flex-end;
+}
+.lumiere-racine .icon-btn {
+  width: 38px;
+  height: 38px;
+  color: #c8c7d2;
+  justify-content: center;
+  border-radius: 8px;
+  position: relative;
+}
+.lumiere-racine .icon-btn svg,
+.lumiere-racine .subtle svg,
+.lumiere-racine .view-btn svg,
+.lumiere-racine .kind-btn svg,
+.lumiere-racine .range-name svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.lumiere-racine .icon-btn:hover:not(:disabled),
+.lumiere-racine .view-btn:hover,
+.lumiere-racine .subtle:hover,
+.lumiere-racine .kind-btn:hover {
+  color: white;
+  background: #ffffff0f;
+}
+.lumiere-racine .icon-btn.active,
+.lumiere-racine .highlighted {
+  color: var(--accent) !important;
+  background: var(--tint) !important;
+}
+.lumiere-racine .danger:hover:not(:disabled),
+.lumiere-racine .danger-active,
+.lumiere-racine .danger.solid {
+  color: #ff7286 !important;
+  background: #ff4d6d14 !important;
+}
+.lumiere-racine .header-actions svg {
+  width: 20px;
+  height: 20px;
+}
+.lumiere-racine .separator {
+  height: 21px;
+  width: 1px;
+  background: var(--edge);
+  margin: 0 10px;
+  flex-shrink: 0;
+}
+.lumiere-racine .accent,
+.lumiere-racine .text-action {
+  color: var(--accent);
+}
+.lumiere-racine .text-action {
+  font-weight: 560;
+  font-size: 13px;
+}
+.lumiere-racine .spacer {
+  flex: 1 1 0%;
+}
+.lumiere-racine .workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--inspector);
+  overflow: hidden;
+}
+.lumiere-racine .stage-column,
+.lumiere-racine .inspector {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  position: relative;
+}
+.lumiere-racine .stage-column {
+  background: #07070a;
+}
+.lumiere-racine .editor-bar {
+  padding: 0 var(--space);
+  height: var(--bar);
+  flex-shrink: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--edge);
+  gap: 3px;
+}
+.lumiere-racine .editor-bar > .separator {
+  margin: 0 14px;
+}
+.lumiere-racine .editor-bar > .icon-btn {
+  color: #e7e6f0;
+}
+.lumiere-racine .editor-bar > .new-scene-btn {
+  color: var(--sub);
+  margin: 0 -8px 0 3px;
+}
+.lumiere-racine .new-scene-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.lumiere-racine .scene-btn {
+  gap: 11px;
+  min-width: 0;
+  flex-shrink: 1;
+  font-weight: 635;
+  font-size: clamp(16px, 1.23vw, 19px);
+  letter-spacing: -0.026em;
+  height: 42px;
+}
+.lumiere-racine .scene-btn span,
+.lumiere-racine .device-tile span,
+.lumiere-racine .rig-title span,
+.lumiere-racine .row-main span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lumiere-racine .scene-btn:hover {
+  color: #ff96c4;
+}
+.lumiere-racine .scene-btn > svg:first-child {
+  color: #dad9e6;
+  width: 19px;
+  height: 19px;
+}
+.lumiere-racine .scene-btn > svg:last-child,
+.lumiere-racine .rig-title svg {
+  color: var(--sub);
+}
+.lumiere-racine .scene-btn i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+.lumiere-racine .kind-btn,
+.lumiere-racine .subtle,
+.lumiere-racine .view-btn {
+  font-size: 13px;
+  font-weight: 500;
+  color: #ceced9;
+  gap: 8px;
+  height: 38px;
+  border-radius: 7px;
+  padding: 0 8px;
+}
+.lumiere-racine .btn {
+  font-weight: 560;
+  font-size: 13px;
+  min-height: 38px;
+  line-height: 1.2;
+  border-radius: 8px;
+  padding: 0 15px;
+  gap: 8px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.lumiere-racine .btn svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+.lumiere-racine .primary {
+  background: var(--hot);
+  color: #fff;
+  border: 1px solid #ff479e;
+  box-shadow: inset 0 1px 0 #ffffff12;
+}
+.lumiere-racine .primary:hover:not(:disabled) {
+  background: #ff51a2;
+}
+.lumiere-racine .outlined,
+.lumiere-racine .btn.plain {
+  background: #ffffff05;
+  color: #ededf6;
+  border: 1px solid #393941;
+}
+.lumiere-racine .plain:hover:not(:disabled),
+.lumiere-racine .outlined:hover {
+  border-color: #676773;
+  background: #ffffff0a;
+}
+.lumiere-racine .full {
+  width: 100%;
+}
+.lumiere-racine .viewport {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #040405;
+  --tilt: -0.00025;
+}
+.lumiere-racine .screen,
+.lumiere-racine .plane,
+.lumiere-racine .screen canvas,
+.lumiere-racine .guides,
+.lumiere-racine .guides svg:not(.lucide) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.lumiere-racine .screen {
+  display: grid;
+  place-items: center;
+}
+.lumiere-racine .screen.editable,
+.lumiere-racine .screen.placing {
+  touch-action: none;
+  cursor: crosshair;
+}
+.lumiere-racine .plane {
+  pointer-events: none;
+  transition: transform 0.55s cubic-bezier(0.2, 0.67, 0.3, 1);
+  transform-origin: center;
+  overflow: hidden;
+}
+.lumiere-racine .plane.angled {
+  transform: matrix3d(1, 0, 0, var(--tilt), 0, 1.16, 0, 0, 0, 0, 1, 0, var(--perspective-shift, 0), 0, 0, 1);
+}
+.lumiere-racine .selected-focus {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 2px solid #fffbfd;
+  box-shadow:
+    0 0 0 1px #fb398f,
+    0 0 15px #0004;
+  animation: pinpoint 1.45s ease-out both;
+  transform: translate(-50%, -50%);
+}
+@keyframes pinpoint {
+  from {
+    scale: 1.25;
+    opacity: 0.3;
+  }
+  15%,
+  70% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+.lumiere-racine .screen canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.lumiere-racine .paint {
+  position: absolute;
+  inset: 0;
+  background-color: #000;
+  background-size: 100% 100%;
+}
+.lumiere-racine .paint.concert {
+  background-image: var(--lumiere-concert);
+}
+.lumiere-racine .paint.club {
+  background-image: var(--lumiere-club);
+}
+.lumiere-racine .blackout-frame .screen {
+  visibility: hidden;
+}
+.lumiere-racine .viewport.blackout-frame {
+  background: black;
+}
+.lumiere-racine .guides span,
+.lumiere-racine .guides i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #17122199;
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 3px #17171a75;
+  backdrop-filter: blur(3px);
+}
+.lumiere-racine .guides i {
+  width: 16px;
+  height: 16px;
+  background: #11111877;
+  border-color: #ffffffe0;
+}
+.lumiere-racine .stage-tip {
+  position: absolute;
+  font-size: 13px;
+  top: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #101019e6;
+  border: 1px solid #ffffff20;
+  box-shadow: 0 4px 12px #0007;
+  backdrop-filter: blur(9px);
+  border-radius: 10px;
+  white-space: nowrap;
+  gap: 8px;
+  padding: 4px 6px 4px 14px;
+  color: #fdf8ff;
+}
+.lumiere-racine .stage-tip button {
+  padding: 6px;
+  color: var(--accent);
+}
+.lumiere-racine .stage-controls {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 38px var(--space) max(12px, 1.7dvh);
+  gap: 12px;
+  background: linear-gradient(0deg, #040407e5 2%, #04040786 53%, transparent);
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+.lumiere-racine .stage-controls > * {
+  pointer-events: auto;
+}
+.lumiere-racine .stage-controls > *:not(:disabled) {
+  color: #fff;
+}
+.lumiere-racine .stage-controls .play {
+  border-radius: 50%;
+  border: 1px solid #ffffff4d;
+  background: #151520bf;
+  width: 38px;
+  height: 38px;
+}
+.lumiere-racine .stage-controls .play svg {
+  width: 15px;
+  stroke-width: 2;
+}
+.lumiere-racine .view-btn svg:last-child {
+  width: 14px;
+}
+.lumiere-racine .inline-range {
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 clamp(2px, 0.55vw, 12px);
+}
+.lumiere-racine .range-name {
+  gap: 7px;
+  white-space: nowrap;
+}
+.lumiere-racine .stage-controls .inline-range input {
+  width: clamp(65px, 6.3vw, 113px);
+  --track: #ffffff45;
+}
+.lumiere-racine .screen-btn {
+  margin-right: -7px;
+}
+.lumiere-racine .screen-btn svg {
+  width: 20px;
+  height: 20px;
+}
+.lumiere-racine input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  cursor: pointer;
+  background: transparent;
+  --track: #383843;
+  --fill: var(--accent);
+  margin: 0;
+  touch-action: pan-y;
+}
+.lumiere-racine input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--fill) 0%,
+    var(--fill) var(--pos),
+    var(--track) var(--pos),
+    var(--track)
+  );
+  border-radius: 4px;
+}
+.lumiere-racine input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--fill);
+  margin-top: -4.5px;
+  box-shadow: 0 1px 5px #0005;
+  transition: transform 0.15s;
+}
+.lumiere-racine input[type='range']::-moz-range-track {
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--fill) 0%,
+    var(--fill) var(--pos),
+    var(--track) var(--pos),
+    var(--track)
+  );
+  border-radius: 4px;
+}
+.lumiere-racine input[type='range']::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+}
+.lumiere-racine input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+.lumiere-racine .bank {
+  height: var(--bank);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: #131318;
+  border-top: 1px solid var(--edge);
+  padding-bottom: clamp(14px, 2dvh, 22px);
+}
+.lumiere-racine .bank-bar {
+  height: 38%;
+  padding: 0 var(--space);
+  gap: 12px;
+  min-height: 53px;
+}
+.lumiere-racine .bank-tab {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 560;
+  height: 39px;
+  margin-right: 12px;
+}
+.lumiere-racine .bank-tab.chosen {
+  color: #fff;
+  font-weight: 640;
+}
+.lumiere-racine .bank-tab small,
+.lumiere-racine .group-tile small {
+  font-size: 12px;
+  color: #ababba;
+  font-weight: 550;
+  line-height: 20px;
+  min-width: 21px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #27272f;
+  font-variant-numeric: tabular-nums;
+}
+.lumiere-racine .bank-tab:hover {
+  color: white;
+}
+.lumiere-racine .add-btn {
+  display: block;
+  min-height: 35px;
+  letter-spacing: -0.01em;
+}
+.lumiere-racine .add-btn svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+  margin-top: -1px;
+  width: 17px;
+  height: 17px;
+}
+.lumiere-racine .filmstrip {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.lumiere-racine .bank-list {
+  display: flex;
+  align-items: stretch;
+  gap: 11px;
+  height: 100%;
+  padding: 1px var(--space);
+  overflow: auto hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding: var(--space);
+}
+.lumiere-racine .bank-list::-webkit-scrollbar {
+  display: none;
+}
+.lumiere-racine .device-tile,
+.lumiere-racine .add-tile,
+.lumiere-racine .group-tile {
+  position: relative;
+  height: 100%;
+  background: var(--rise);
+  border-radius: 10px;
+  width: clamp(96px, 8.2vw, 134px);
+  border: 1px solid #30303a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 6px 9px;
+  gap: 6px;
+  scroll-snap-align: start;
+  overflow: hidden;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.lumiere-racine .device-tile {
+  font-size: 12px;
+  font-weight: 520;
+  color: #dddde8;
+  line-height: 1.2;
+}
+.lumiere-racine .device-tile > span {
+  max-width: 100%;
+  flex-shrink: 0;
+}
+.lumiere-racine .gear {
+  width: 77px;
+  height: 65px;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  max-width: 100%;
+  display: block;
+  user-select: none;
+  flex-shrink: 1;
+  min-height: 0;
+}
+.lumiere-racine .device-tile .gear {
+  flex: 1;
+  width: 84%;
+  height: 65%;
+  transition: transform 0.24s ease;
+}
+.lumiere-racine .gear.tube {
+  transform: rotate(-60deg) scale(0.78);
+}
+.lumiere-racine .device-tile > i {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 8px #fff1;
+  border-radius: 50%;
+}
+.lumiere-racine .device-tile:hover,
+.lumiere-racine .add-tile:hover {
+  background: #23232d;
+  border-color: #535362;
+  color: white;
+}
+.lumiere-racine .device-tile:hover .gear {
+  transform: scale(1.064);
+}
+.lumiere-racine .device-tile[aria-current='true'] {
+  border-color: var(--accent);
+  background: linear-gradient(0deg, #3a1c2d, #211923);
+  box-shadow: inset 0 0 0 0.5px var(--accent);
+  color: white;
+}
+.lumiere-racine .add-tile {
+  border: 1px dashed #454550;
+  color: #9292a1;
+  background: transparent;
+}
+.lumiere-racine .group-tile {
+  align-items: stretch;
+  width: 202px;
+  padding: 11px 14px;
+  gap: 0;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.lumiere-racine .group-tile button:first-child {
+  font-weight: 600;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 1;
+}
+.lumiere-racine .group-tile .range {
+  gap: 0;
+  font-size: 12px;
+  margin: 0;
+}
+.lumiere-racine .group-tile .range output {
+  font-size: 12px;
+}
+.lumiere-racine .group-tile input {
+  height: 17px;
+}
+.lumiere-racine .filmstrip > .icon-btn {
+  position: absolute;
+  top: calc(50% - 16px);
+  z-index: 2;
+  background: #30303afa;
+  border: 1px solid #51515b;
+  box-shadow: 0 2px 10px #0008;
+  color: white;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+.lumiere-racine .filmstrip > .icon-btn:hover {
+  background: #393944;
+}
+.lumiere-racine .strip-next {
+  right: 11px;
+}
+.lumiere-racine .strip-prev {
+  left: 11px;
+}
+.lumiere-racine .inspector {
+  background: var(--surface);
+  border-left: 1px solid var(--edge);
+  font-size: 13px;
+}
+.lumiere-racine .inspector.empty {
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  padding: var(--space);
+}
+.lumiere-racine .inspector.empty p,
+.lumiere-racine .inspector.empty svg:not(.btn svg) {
+  color: var(--sub);
+}
+.lumiere-racine .inspector-head {
+  min-height: var(--bar);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 var(--space);
+  border-bottom: 1px solid var(--edge);
+}
+.lumiere-racine .rig-title {
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 1;
+  letter-spacing: -0.035em;
+  font-size: 18px;
+  font-weight: 640;
+}
+.lumiere-racine .rig-title:hover svg {
+  color: var(--accent);
+}
+.lumiere-racine .toggle {
+  width: 37px;
+  height: 21px;
+  background: #42424f;
+  border-radius: 16px;
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+.lumiere-racine .toggle:before {
+  content: '';
+  position: absolute;
+  inset: -10px -2px;
+}
+.lumiere-racine .toggle i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.21s ease;
+}
+.lumiere-racine .toggle[aria-checked='true'] {
+  background: var(--hot);
+}
+.lumiere-racine .toggle[aria-checked='true'] i {
+  transform: translateX(16px);
+}
+.lumiere-racine .inspector-scroll {
+  min-height: 0;
+  overflow: hidden auto;
+  flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  animation: fade-in 0.24s ease;
+}
+.lumiere-racine .inspector-scroll::-webkit-scrollbar {
+  display: none;
+}
+.lumiere-racine .inspector-block,
+.lumiere-racine .fold-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--space);
+}
+.lumiere-racine .primary-controls {
+  padding-bottom: calc(var(--space) - 3px);
+}
+.lumiere-racine .segments {
+  padding: 4px;
+  background: var(--ink);
+  border-radius: 9px;
+  gap: 3px;
+  flex-shrink: 0;
+  border: 1px solid #272731;
+}
+.lumiere-racine .segments button {
+  flex: 1;
+  height: 33px;
+  border-radius: 6px;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--sub);
+  padding: 0 5px;
+  white-space: nowrap;
+}
+.lumiere-racine .segments button:hover {
+  color: white;
+}
+.lumiere-racine .segments button[aria-pressed='true'] {
+  background: #31202e;
+  color: var(--accent);
+  box-shadow: 0 0 0 1px #ff489115;
+}
+.lumiere-racine .field-label,
+.lumiere-racine .range > span,
+.lumiere-racine .param-select {
+  color: #ebeaf1;
+  font-weight: 510;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.lumiere-racine .field-label {
+  margin-bottom: 10px;
+}
+.lumiere-racine .range {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: -7px;
+  width: 100%;
+  font-size: 13px;
+}
+.lumiere-racine .range output {
+  color: #c6c6d2;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.015em;
+}
+.lumiere-racine .textarea-wrap,
+.lumiere-racine .hex {
+  position: relative;
+}
+.lumiere-racine .hex {
+  color: #aaa9b7;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+}
+.lumiere-racine .textarea-wrap textarea,
+.lumiere-racine .input,
+.lumiere-racine .search,
+.lumiere-racine .select select,
+.lumiere-racine .number-input {
+  background-color: var(--ink);
+  border: 1px solid #33333e;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  outline: 0;
+  width: 100%;
+  min-width: 0;
+  height: 41px;
+  transition: border-color 0.2s ease;
+}
+.lumiere-racine .textarea-wrap textarea {
+  height: clamp(68px, 9.2dvh, 97px);
+  display: block;
+  padding: 12px 39px 10px 13px;
+  font-size: 15px;
+  letter-spacing: 0.015em;
+  resize: none;
+  line-height: 1.5;
+}
+.lumiere-racine .textarea-wrap textarea:focus,
+.lumiere-racine .input:focus,
+.lumiere-racine .select select:focus,
+.lumiere-racine .search:focus-within {
+  border-color: var(--accent);
+  outline: none;
+}
+.lumiere-racine .textarea-wrap .icon-btn {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  color: var(--sub);
+}
+.lumiere-racine .textarea-wrap .icon-btn:hover {
+  color: var(--accent);
+}
+.lumiere-racine .swatches {
+  justify-content: space-between;
+  gap: 2px;
+  margin: 0 -3px;
+}
+.lumiere-racine .swatches button,
+.lumiere-racine .custom-swatch {
+  display: grid;
+  position: relative;
+  place-items: center;
+  cursor: pointer;
+  flex: 1;
+  aspect-ratio: 1;
+  max-width: 32px;
+}
+.lumiere-racine .swatches i {
+  width: 80%;
+  height: 80%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: transform 0.16s ease;
+}
+.lumiere-racine .swatches button[aria-pressed='true'] i,
+.lumiere-racine .custom-swatch.chosen i {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px white;
+}
+.lumiere-racine .swatches button:hover i,
+.lumiere-racine .custom-swatch:hover i {
+  transform: scale(1.1);
+}
+.lumiere-racine .custom-swatch i {
+  background: conic-gradient(#f74177, #ffdc32, #27f267, #31cdff, #721cfa, #ff00b3, #f74177);
+}
+.lumiere-racine .select {
+  display: block;
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+.lumiere-racine .select select {
+  color: #e9e9f2;
+  padding-right: 32px;
+  font-size: 13px;
+  font-weight: 480;
+  text-overflow: ellipsis;
+}
+.lumiere-racine .select > svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #b8b7c6;
+  pointer-events: none;
+}
+.lumiere-racine .with-icon svg:first-child {
+  right: auto;
+  left: 12px;
+}
+.lumiere-racine .with-icon select {
+  padding-left: 38px;
+}
+.lumiere-racine .param-select {
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.lumiere-racine .fold {
+  border-top: 1px solid var(--edge);
+}
+.lumiere-racine .fold-btn {
+  width: 100%;
+  justify-content: space-between;
+  height: clamp(46px, 6.12dvh, 58px);
+  font-weight: 560;
+  padding: 0 var(--space);
+}
+.lumiere-racine .fold-btn:hover {
+  background: #ffffff03;
+}
+.lumiere-racine .fold-btn svg {
+  color: var(--sub);
+  transition: transform 0.2s;
+}
+.lumiere-racine .fold-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.lumiere-racine .fold-content {
+  padding-top: 3px;
+  animation: fade-in 0.19s ease;
+}
+.lumiere-racine .pixel-grid {
+  display: grid;
+  gap: 5px;
+}
+.lumiere-racine .pixel-grid button {
+  height: 34px;
+  border-radius: 4px;
+  color: #09090e;
+  text-shadow: 0 0 5px white;
+  font-weight: 600;
+}
+.lumiere-racine .pixel-grid button[aria-pressed='false'] {
+  color: var(--sub);
+  text-shadow: none;
+}
+.lumiere-racine .mount-block {
+  border-top: 1px solid var(--edge);
+}
+.lumiere-racine .mount-block > .field-label {
+  margin-bottom: calc(9px - var(--gap));
+}
+.lumiere-racine .inspector-foot {
+  border-top: 1px solid var(--edge);
+  justify-content: space-between;
+  padding: 0 calc(var(--space) - 8px);
+  height: var(--bar);
+  flex-shrink: 0;
+  gap: 4px;
+}
+.lumiere-racine .toast,
+.lumiere-racine .storage-alert {
+  position: fixed;
+  z-index: 9;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 17px;
+  border: 1px solid #494954;
+  box-shadow: 0 8px 32px #0008;
+  border-radius: 9px;
+  background: #24242dee;
+  font-size: 13px;
+  animation: toast 0.23s ease-out;
+}
+.lumiere-racine .toast {
+  pointer-events: none;
+}
+.lumiere-racine .storage-alert {
+  color: #ffda93;
+  bottom: 10px;
+}
+.lumiere-racine .studio.immersive .app-header,
+.lumiere-racine .immersive .workspace > .inspector,
+.lumiere-racine .immersive .stage-column > *:not(.viewport) {
+  display: none !important;
+}
+.lumiere-racine .studio.immersive .workspace {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+.lumiere-racine .immersion-surface {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.lumiere-racine .stage-controls.hide {
+  opacity: 0;
+}
+.lumiere-racine .stage-controls.hide > * {
+  pointer-events: none;
+}
+.lumiere-racine .muted,
+.lumiere-racine .hint {
+  color: var(--sub);
+}
+.lumiere-racine .hint {
+  font-size: 12px;
+  line-height: 1.65;
+}
+.lumiere-racine .warning {
+  font-size: 13px;
+  color: #ffce8a;
+  line-height: 1.5;
+}
+.lumiere-racine hr {
+  border: none;
+  border-top: 1px solid var(--edge);
+  margin: 0;
+}
+.lumiere-racine dialog {
+  margin: auto;
+  padding: 0;
+  background: #19191f;
+  color: #fff;
+  border: 1px solid #373740;
+  box-shadow: 0 26px 80px #000b;
+  border-radius: 17px;
+  overflow: hidden;
+  max-height: none;
+  width: min(calc(100% - 34px), 490px);
+  max-width: none;
+  animation: rise 0.23s cubic-bezier(0.17, 0.73, 0.33, 1);
+}
+.lumiere-racine dialog::backdrop {
+  background: #06050add;
+  backdrop-filter: blur(6px);
+  animation: fade-in 0.22s ease;
+}
+.lumiere-racine dialog.wide {
+  width: min(calc(100% - 50px), 935px);
+}
+.lumiere-racine dialog.small {
+  width: min(calc(100% - 34px), 390px);
+}
+.lumiere-racine .modal-body {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+.lumiere-racine .modal-head {
+  padding: 13px 15px 13px 23px;
+  border-bottom: 1px solid #303039;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.lumiere-racine .dialog-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  overflow: auto;
+  min-height: 0;
+  padding: 22px 23px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lumiere-racine .dialog-stack > * {
+  flex-shrink: 0;
+}
+.lumiere-racine .dialog-stack > .btn,
+.lumiere-racine .dialog-stack .btn {
+  min-height: 42px;
+}
+.lumiere-racine .dialog-stack label:not(.range, .row-item, .search) {
+  font-weight: 520;
+  color: #e2e2ec;
+  font-size: 13px;
+}
+.lumiere-racine .dialog-stack label > .input {
+  margin-top: 9px;
+}
+.lumiere-racine .row-item {
+  gap: 13px;
+  min-height: 52px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  flex-shrink: 0;
+}
+.lumiere-racine .row-item:hover {
+  background: #ffffff08;
+}
+.lumiere-racine .row-main {
+  gap: 15px;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  font-weight: 590;
+}
+.lumiere-racine .row-item .gear {
+  width: 46px;
+  height: 41px;
+  flex-shrink: 0;
+}
+.lumiere-racine .row-main > span {
+  flex: 1 1 auto;
+}
+.lumiere-racine .row-item small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 450;
+}
+.lumiere-racine .row-main > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--sub);
+}
+.lumiere-racine .scene-list,
+.lumiere-racine .member-list {
+  max-height: 45dvh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 50px;
+}
+.lumiere-racine .room-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: -18px;
+}
+.lumiere-racine .room-choices button {
+  background-size: cover;
+  border: 1px solid #41414c;
+  border-radius: 10px;
+  aspect-ratio: 1.66;
+  background-color: #24202b;
+  text-shadow: 0 2px 6px black;
+  font-weight: 600;
+  padding-top: 20%;
+}
+.lumiere-racine .room-choices .concert {
+  background-image: linear-gradient(#3a196c40, #4d154568), var(--lumiere-concert);
+}
+.lumiere-racine .room-choices .club {
+  background-image: linear-gradient(#1673b545, #21123775), var(--lumiere-club);
+}
+.lumiere-racine .room-choices [aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.lumiere-racine .search {
+  gap: 9px;
+  color: var(--sub);
+  font-weight: 400;
+  min-height: 41px;
+}
+.lumiere-racine .search input {
+  background: none;
+  width: 100%;
+  height: 100%;
+  font-size: 13px;
+  outline: none;
+  color: #fff;
+}
+.lumiere-racine .emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.lumiere-racine .emoji-grid button {
+  padding: 6px;
+  aspect-ratio: 1;
+}
+.lumiere-racine .emoji-grid button:hover {
+  background: #ffffff12;
+  border-radius: 8px;
+}
+.lumiere-racine .library-tools {
+  gap: 16px;
+  padding: 18px var(--space);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lumiere-racine .library-tools .search {
+  flex: 1;
+  max-width: 400px;
+}
+.lumiere-racine .library-tools .segments button {
+  padding: 0 14px;
+}
+.lumiere-racine .device-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(174px, 1fr));
+  overflow: auto;
+  gap: 12px;
+  padding: 1px var(--space) 22px;
+  min-height: 0;
+  align-content: start;
+}
+.lumiere-racine .library-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 16px 10px;
+  background: #1e1e27;
+  border: 1px solid #33333e;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.35;
+}
+.lumiere-racine .library-item .gear {
+  width: 110px;
+  height: 86px;
+  margin-bottom: 6px;
+}
+.lumiere-racine .library-item small {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 450;
+  margin-top: auto;
+}
+.lumiere-racine .library-item:hover {
+  border-color: var(--accent);
+  background: #28232e;
+}
+.lumiere-racine .dialog-stack > .gear {
+  height: 128px;
+  width: 100%;
+  margin: 12px auto;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes active {
+  from {
+    transform: scaleX(0.55);
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* ====================================================================
+   panels.css (panneaux, fenêtres, console, conduite)
+   ==================================================================== *//* Preview surfaces share the same stage, rig controls and scene toolbar. */
+.lumiere-racine .section-name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 620;
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lumiere-racine .section-name > svg,
+.lumiere-racine .editor-bar .section-name svg {
+  width: 18px;
+  height: 18px;
+  color: #e2e1ed;
+  flex-shrink: 0;
+}
+.lumiere-racine .section-name small,
+.lumiere-racine .inspector-head small,
+.lumiere-racine .patterns h3 small {
+  font-size: 12px;
+  background: #282830;
+  border-radius: 6px;
+  padding: 3px 7px;
+  color: #bcbac8;
+  font-weight: 520;
+  letter-spacing: 0;
+}
+.lumiere-racine .select.short-select {
+  flex: 0 1 168px;
+  width: auto;
+  margin-right: 7px;
+  min-width: 116px;
+}
+.lumiere-racine .short-select select {
+  height: 36px;
+  font-size: 12.5px;
+}
+.lumiere-racine .inspector-foot.actions {
+  padding: 0 var(--space);
+  gap: 7px;
+}
+.lumiere-racine .inspector-foot.actions .btn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+.lumiere-racine .catalog-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #101015;
+}
+.lumiere-racine .catalog-page .device-library {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(176px, 15.45vw, 260px), 1fr));
+  gap: 16px;
+  flex: 1;
+}
+.lumiere-racine .catalog-page .library-item {
+  background: #18181f;
+  padding: 20px 12px;
+  gap: 10px;
+}
+.lumiere-racine .catalog-page .library-item:hover {
+  background: #221e29;
+}
+.lumiere-racine .catalog-page .gear {
+  height: clamp(85px, 13.6dvh, 135px);
+  width: 90%;
+  margin-bottom: 8px;
+  transition: transform 0.28s ease;
+}
+.lumiere-racine .catalog-page .library-item:hover .gear {
+  transform: scale(1.055);
+}
+.lumiere-racine .catalog-page .library-tools {
+  padding-block: var(--space);
+}
+.lumiere-racine .preview-bottom,
+.lumiere-racine .patterns,
+.lumiere-racine .demo-info {
+  padding: calc(var(--space) * 0.82) var(--space);
+  background: var(--surface);
+  border-top: 1px solid var(--edge);
+  flex-shrink: 0;
+}
+.lumiere-racine .compare-choice,
+.lumiere-racine .facts {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  line-height: 1.45;
+}
+.lumiere-racine .facts {
+  margin-top: 19px;
+}
+.lumiere-racine .facts h3 {
+  font-size: 14px;
+}
+.lumiere-racine .facts p,
+.lumiere-racine .facts small,
+.lumiere-racine .compare-choice > span:first-child {
+  font-size: 13px;
+  color: var(--sub);
+}
+.lumiere-racine .facts .gear {
+  flex-shrink: 0;
+}
+.lumiere-racine .facts small {
+  color: #aaaabb;
+  font-size: 12px;
+  margin-top: 4px;
+  display: block;
+}
+.lumiere-racine .preview-bottom .segments {
+  flex: 1;
+  max-width: 510px;
+}
+.lumiere-racine .compare-choice .select {
+  max-width: 420px;
+}
+.lumiere-racine .patterns {
+  height: clamp(194px, 27dvh, 300px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.lumiere-racine .patterns .bank-bar {
+  height: 60px;
+  gap: 7px;
+}
+.lumiere-racine .patterns h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 14px;
+}
+.lumiere-racine .pattern-grid {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(114px, 1fr));
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 var(--space) 16px;
+  flex: 1;
+  align-content: start;
+}
+.lumiere-racine .pattern-grid button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--ink);
+  border: 1px solid #30303a;
+  border-radius: 8px;
+  color: #c0bfcf;
+  position: relative;
+  padding: 7px;
+  height: 100px;
+  overflow: hidden;
+}
+.lumiere-racine .pattern-grid button[aria-current='true'],
+.lumiere-racine .pattern-grid button:hover {
+  border-color: var(--accent);
+  background: #261720;
+  color: white;
+}
+.lumiere-racine .pattern-grid svg {
+  color: #ff72b9;
+  filter: drop-shadow(0 0 4px #ff1a88ab);
+  width: 65px;
+  max-height: 58px;
+  flex: 1;
+}
+.lumiere-racine .symbols textarea:not(:focus) {
+  color: transparent;
+}
+.lumiere-racine .message-print {
+  color: #fff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--ink);
+  position: absolute;
+  inset: 2px;
+  border-radius: 7px;
+  pointer-events: none;
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 11px 39px 9px 12px;
+  overflow: hidden;
+  letter-spacing: 0.015em;
+}
+.lumiere-racine .message-print svg {
+  width: 1.13em;
+  height: 1.13em;
+  display: inline;
+  vertical-align: middle;
+}
+.lumiere-racine .symbols textarea:focus + .message-print {
+  display: none;
+}
+.lumiere-racine .pattern-grid span {
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+.lumiere-racine .pattern-grid small {
+  color: #9898a6;
+  font-size: 12px;
+  position: absolute;
+  top: 6px;
+  left: 7px;
+}
+.lumiere-racine .demo-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 21px;
+  padding-bottom: 24px;
+}
+.lumiere-racine .demo-info h2 {
+  font-size: 21px;
+}
+.lumiere-racine .demo-info p {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.lumiere-racine .cue-label {
+  font-size: 13px;
+  color: var(--sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.lumiere-racine .time-code {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lumiere-racine .time-code span {
+  color: var(--dim);
+}
+.lumiere-racine .progress-track {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #ffffff18;
+  overflow: hidden;
+}
+.lumiere-racine .progress-track i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+.lumiere-racine .demo-list {
+  padding: 0 calc(var(--space) * 0.64) var(--space);
+}
+.lumiere-racine .demo-list h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 23px 8px 12px;
+  font-size: 14px;
+}
+.lumiere-racine .demo-list h3 svg {
+  width: 16px;
+  height: 16px;
+  color: var(--sub);
+}
+.lumiere-racine .demo-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 9px;
+  font-weight: 580;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  line-height: 1.55;
+}
+.lumiere-racine .demo-list button[aria-current='true'] {
+  background: #ff4f9e10;
+  border-color: #ff4f9e75;
+  color: #ff68b4;
+}
+.lumiere-racine .demo-list button:hover {
+  background: #ffffff06;
+}
+.lumiere-racine .demo-list small {
+  display: block;
+  font-weight: 440;
+  color: var(--sub);
+  font-size: 12px;
+}
+.lumiere-racine .mini-room {
+  width: clamp(65px, 5.5vw, 92px);
+  aspect-ratio: 1.47;
+  background-size: cover;
+  background-position: center;
+  flex-shrink: 0;
+  background-blend-mode: luminosity;
+  box-shadow: inset 0 0 0 1px #ffffff16;
+  border-radius: 6px;
+}
+.lumiere-racine .mini-room.concert {
+  background-image: var(--lumiere-concert);
+}
+.lumiere-racine .mini-room.club {
+  background-image: var(--lumiere-club);
+}
+
+.lumiere-racine .console {
+  --inspector: clamp(345px, 26.5vw, 440px);
+}
+.lumiere-racine .editor-bar .inline-range {
+  width: auto;
+}
+.lumiere-racine .editor-bar .inline-range input {
+  width: clamp(70px, 9vw, 165px);
+}
+.lumiere-racine .editor-bar .inline-range output {
+  font-size: 12px;
+  width: 40px;
+  text-align: right;
+  color: var(--sub);
+}
+.lumiere-racine .blackout {
+  background: #181017;
+  border: 1px solid #ff6f9070;
+  color: #ff8496;
+}
+.lumiere-racine .blackout:hover {
+  background: #481f2a;
+}
+.lumiere-racine .blackout.resume {
+  background: #e62f67;
+  color: white;
+}
+.lumiere-racine .black-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex-direction: column;
+  font-size: 18px;
+  font-weight: 560;
+  background: black;
+  pointer-events: none;
+}
+.lumiere-racine .black-note span {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 420;
+}
+.lumiere-racine .immersive-transport,
+.lumiere-racine .mix-head,
+.lumiere-racine .channel-head,
+.lumiere-racine .channel-colors,
+.lumiere-racine .channel-head button,
+.lumiere-racine .run-top > div,
+.lumiere-racine .transport-title,
+.lumiere-racine .cue-row,
+.lumiere-racine .cue-run,
+.lumiere-racine .cue-run small,
+.lumiere-racine .capture-info,
+.lumiere-racine .mixer h3,
+.lumiere-racine .run-top h3 {
+  display: flex;
+  align-items: center;
+}
+.lumiere-racine .immersive-transport {
+  gap: 10px;
+}
+.lumiere-racine .mixer {
+  padding-bottom: 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--edge);
+}
+.lumiere-racine .mix-head {
+  height: 54px;
+  padding: 0 var(--space);
+  justify-content: space-between;
+}
+.lumiere-racine .mix-head .subtle {
+  margin-right: -7px;
+}
+.lumiere-racine .mixer h3,
+.lumiere-racine .run-top h3 {
+  gap: 8px;
+  font-size: 14px;
+}
+.lumiere-racine .mix-head small,
+.lumiere-racine .run-top small {
+  font-size: 12px;
+  font-weight: 520;
+  background: #282832;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: var(--sub);
+}
+.lumiere-racine .strips {
+  display: flex;
+  overflow-x: auto;
+  gap: 11px;
+  padding: 0 var(--space) 4px;
+  min-height: 112px;
+  scroll-snap-type: x mandatory;
+  scroll-padding: var(--space);
+}
+.lumiere-racine .channel {
+  background: #1c1c24;
+  border: 1px solid #343441;
+  border-radius: 11px;
+  flex: 1 0 168px;
+  max-width: 342px;
+  min-width: 0;
+  transition:
+    border-color 0.2s ease,
+    opacity 0.2s ease;
+  position: relative;
+  padding: 12px 14px 9px;
+  scroll-snap-align: start;
+}
+.lumiere-racine .channel.opened {
+  border-color: var(--accent);
+  background: #251d27;
+}
+.lumiere-racine .channel-head {
+  justify-content: space-between;
+  gap: 6px;
+}
+.lumiere-racine .channel-head button:first-child {
+  font-size: 13px;
+  font-weight: 610;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  gap: 8px;
+  flex-shrink: 1;
+  min-width: 0;
+  display: block;
+  text-align: left;
+}
+.lumiere-racine .channel-head button:hover {
+  color: var(--accent);
+}
+.lumiere-racine .channel-head svg {
+  width: 15px;
+  height: 15px;
+  color: var(--sub);
+  margin-right: 6px;
+  display: inline-block;
+}
+.lumiere-racine .channel-colors {
+  gap: 4px;
+  padding: 7px 0 9px;
+  font-size: 12px;
+  color: var(--sub);
+  height: 32px;
+  width: 100%;
+}
+.lumiere-racine .channel-colors i {
+  width: 10px;
+  height: 10px;
+  border-radius: 100%;
+}
+.lumiere-racine .channel-colors small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.lumiere-racine .channel.cut .channel-colors,
+.lumiere-racine .channel.cut .range,
+.lumiere-racine .channel.cut .channel-head button:first-child {
+  opacity: 0.42;
+}
+.lumiere-racine .channel .range {
+  gap: 0;
+  margin-bottom: -4px;
+}
+.lumiere-racine .channel .range-name {
+  font-size: 0;
+}
+.lumiere-racine .channel .range-name:after {
+  content: 'Intensité';
+  font-size: 12px;
+  color: var(--sub);
+}
+.lumiere-racine .channel .range output {
+  font-size: 12px;
+}
+.lumiere-racine .capture-info {
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.lumiere-racine .capture-info small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.lumiere-racine .capture-info .mini-room {
+  background-color: #b85fdf;
+}
+.lumiere-racine .conductor .scene-btn {
+  font-size: 16px;
+}
+.lumiere-racine .run-top {
+  padding: 12px var(--space) 4px;
+}
+.lumiere-racine .run-top > div {
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.lumiere-racine .run-list {
+  padding: 13px calc(var(--space) * 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lumiere-racine .cue-row {
+  background: #1f1f28;
+  border-radius: 10px;
+  position: relative;
+  border: 1px solid #32323c;
+  overflow: hidden;
+  padding: 4px 6px 4px 12px;
+  flex-shrink: 0;
+}
+.lumiere-racine .cue-row.active {
+  background: #2e1e2d;
+  border-color: #ff4f9eac;
+}
+.lumiere-racine .cue-run {
+  gap: 13px;
+  flex: 1;
+  min-width: 0;
+  min-height: 58px;
+  text-align: left;
+  font-weight: 600;
+}
+.lumiere-racine .cue-run b {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.lumiere-racine .cue-row.active .cue-run b,
+.lumiere-racine .cue-row.active .cue-run span {
+  color: var(--accent);
+}
+.lumiere-racine .cue-run span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  min-width: 0;
+  line-height: 1.8;
+}
+.lumiere-racine .cue-run small {
+  font-size: 12px;
+  gap: 5px;
+  color: var(--sub);
+  font-weight: 450;
+}
+.lumiere-racine .cue-run small i {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.lumiere-racine .cue-run small svg {
+  width: 12px;
+  height: 12px;
+}
+.lumiere-racine .move-cue {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  margin-right: 2px;
+}
+.lumiere-racine .cue-row .icon-btn {
+  width: 32px;
+  height: 32px;
+  color: var(--sub);
+}
+.lumiere-racine .move-cue .icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.lumiere-racine .cue-row .progress-track {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  background: none;
+}
+.lumiere-racine .cue-row .progress-track i {
+  transition: width 0.1s linear;
+}
+.lumiere-racine .transport {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px var(--space) var(--space);
+  border-top: 1px solid var(--edge);
+  background: #16161e;
+}
+.lumiere-racine .transport-title {
+  justify-content: space-between;
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lumiere-racine .transport .auto-btn {
+  flex: 1;
+  margin-left: 10px;
+}
+.lumiere-racine .transport .next-btn {
+  height: 43px;
+}
+.lumiere-racine .mix-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.lumiere-racine .mix-panel .inspector-head {
+  color: var(--sub);
+}
+.lumiere-racine .mix-panel .inspector-head .subtle {
+  padding-left: 0;
+  color: white;
+}
+.lumiere-racine .mix-panel h2 {
+  overflow-wrap: anywhere;
+}
+.lumiere-racine .notice p {
+  color: #c6c6d2;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.lumiere-racine .notice h3 {
+  font-size: 15px;
+  margin-bottom: -9px;
+}
+.lumiere-racine .notice h3:not(:first-child) {
+  margin-top: 6px;
+}
+.lumiere-racine .notice pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #dddde7;
+  word-break: break-word;
+}
+.lumiere-racine .source-row {
+  border-top: 1px solid #35353f;
+  padding-top: 13px;
+}
+.lumiere-racine .source-row a {
+  color: var(--accent);
+  font-weight: 570;
+}
+.lumiere-racine .source-row a:hover {
+  text-decoration: underline;
+}
+.lumiere-racine .source-row p {
+  margin-top: 4px;
+}
+.lumiere-racine .source-row small {
+  color: var(--sub);
+  margin-left: 12px;
+}
+
+/* ====================================================================
+   responsive.css (adaptation tablette et téléphone)
+   ==================================================================== */
+@media (min-width: 1550px) and (min-height: 930px) {
+  .lumiere-racine .app-header nav button,
+.lumiere-racine .bank-tab {
+    font-size: 15px;
+  }
+  .lumiere-racine .btn,
+.lumiere-racine .field-label,
+.lumiere-racine .range > span,
+.lumiere-racine .param-select,
+.lumiere-racine .inspector,
+.lumiere-racine .segments button,
+.lumiere-racine .inline-range,
+.lumiere-racine .view-btn,
+.lumiere-racine .subtle {
+    font-size: 14px;
+  }
+  .lumiere-racine .swatches {
+    margin: 0;
+  }
+  .lumiere-racine .device-tile {
+    font-size: 13px;
+  }
+}
+@media (max-width: 1160px) {
+  .lumiere-racine {
+    --inspector: 282px;
+    --space: 17px;
+    --gap: 16px;
+    --header: 60px;
+    --bar: 55px;
+  }
+  .lumiere-racine .app-header {
+    gap: 13px;
+  }
+  .lumiere-racine .app-header nav {
+    gap: clamp(8px, 1.4vw, 16px);
+  }
+  .lumiere-racine .app-header nav button {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .lumiere-racine .app-header nav button > svg {
+    width: 17px;
+    height: 17px;
+  }
+  .lumiere-racine .header-actions {
+    gap: 0;
+  }
+  .lumiere-racine .header-actions .separator {
+    margin: 0 4px;
+  }
+  .lumiere-racine .editor-bar > .separator {
+    margin: 0 9px;
+  }
+  .lumiere-racine .stage-controls {
+    gap: 9px;
+  }
+  .lumiere-racine .stage-controls .inline-range {
+    padding: 0 3px;
+    gap: 9px;
+    font-size: 12px;
+  }
+  .lumiere-racine .stage-controls .inline-range input {
+    width: 63px;
+  }
+  .lumiere-racine .device-tile,
+.lumiere-racine .add-tile {
+    width: 98px;
+  }
+  .lumiere-racine .bank-bar {
+    gap: 8px;
+  }
+  .lumiere-racine .bank-tab {
+    margin-right: 8px;
+  }
+  .lumiere-racine .console {
+    --inspector: 307px;
+  }
+  .lumiere-racine .cue-run {
+    gap: 8px;
+  }
+  .lumiere-racine .cue-row {
+    padding-left: 9px;
+  }
+  .lumiere-racine .mixer {
+    padding-bottom: 8px;
+  }
+  .lumiere-racine .strips {
+    gap: 8px;
+  }
+  .lumiere-racine .channel {
+    flex-basis: 151px;
+    padding: 11px 10px 7px;
+  }
+  .lumiere-racine .channel-head button:first-child {
+    font-size: 12px;
+  }
+  .lumiere-racine .mix-head {
+    height: 47px;
+  }
+  .lumiere-racine .library-tools {
+    gap: 9px;
+  }
+  .lumiere-racine .library-tools .search {
+    max-width: none;
+  }
+  .lumiere-racine .library-tools .segments button {
+    padding: 0 9px;
+  }
+  .lumiere-racine .preview-bottom .subtle {
+    display: none;
+  }
+  .lumiere-racine .pattern-grid {
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  }
+}
+@media (max-width: 985px) {
+  .lumiere-racine {
+    --space: 14px;
+    --inspector: 260px;
+    --gap: 15px;
+    --bar: 51px;
+    --header: 56px;
+  }
+  .lumiere-racine .wordmark {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .lumiere-racine .wordmark svg {
+    width: 30px;
+  }
+  .lumiere-racine .app-header {
+    gap: 10px;
+  }
+  .lumiere-racine .app-header nav button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .lumiere-racine .app-header nav {
+    gap: 9px;
+  }
+  .lumiere-racine .app-header .icon-btn {
+    width: 34px;
+  }
+  .lumiere-racine .header-actions .separator {
+    display: none;
+  }
+  .lumiere-racine .editor-bar {
+    gap: 0;
+  }
+  .lumiere-racine .editor-bar .scene-btn {
+    gap: 7px;
+    font-size: 15px;
+  }
+  .lumiere-racine .kind-btn {
+    padding: 0 4px;
+  }
+  .lumiere-racine .btn {
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .lumiere-racine .console {
+    --inspector: 294px;
+  }
+  .lumiere-racine .cue-row .icon-btn {
+    width: 28px;
+  }
+  .lumiere-racine .stage-controls {
+    gap: 8px;
+    padding-bottom: 9px;
+  }
+  .lumiere-racine .stage-controls .range-name {
+    font-size: 0;
+    gap: 0;
+  }
+  .lumiere-racine .stage-controls .inline-range input {
+    width: 70px;
+  }
+  .lumiere-racine .stage-controls .view-btn {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .lumiere-racine .stage-controls .view-btn svg:last-child {
+    display: none;
+  }
+  .lumiere-racine .editor-bar .inline-range {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .lumiere-racine .editor-bar .inline-range output {
+    display: none;
+  }
+  .lumiere-racine .rig-title,
+.lumiere-racine .section-name {
+    font-size: 16px;
+  }
+  .lumiere-racine .range > span,
+.lumiere-racine .field-label,
+.lumiere-racine .fold-btn,
+.lumiere-racine .param-select {
+    font-size: 12px;
+  }
+  .lumiere-racine .segments button {
+    padding: 0 5px;
+  }
+  .lumiere-racine .swatches button,
+.lumiere-racine .custom-swatch {
+    min-height: 29px;
+  }
+  .lumiere-racine .swatches i {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .lumiere-racine .catalog-preview .section-name,
+.lumiere-racine .laser-studio .section-name {
+    font-size: 14px;
+  }
+  .lumiere-racine .catalog-preview .section-name {
+    display: none;
+  }
+  .lumiere-racine .compare-choice {
+    gap: 10px;
+  }
+  .lumiere-racine .compare-choice .select {
+    min-width: 0;
+  }
+  .lumiere-racine .facts p {
+    font-size: 12px;
+  }
+  .lumiere-racine .facts small {
+    display: none;
+  }
+  .lumiere-racine .demo-list button {
+    gap: 9px;
+  }
+  .lumiere-racine .demo-list small {
+    font-size: 12px;
+  }
+  .lumiere-racine .pattern-grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+  .lumiere-racine .patterns .bank-bar {
+    gap: 3px;
+  }
+  .lumiere-racine .patterns h3 {
+    margin-right: 5px;
+  }
+  .lumiere-racine .demo-info {
+    padding-block: 14px;
+  }
+  .lumiere-racine .demo-info p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 870px) and (orientation: landscape) {
+  .lumiere-racine {
+    --inspector: 248px;
+  }
+  .lumiere-racine .app-header nav button {
+    padding: 0 2px;
+  }
+  .lumiere-racine .app-header nav button svg {
+    display: none;
+  }
+  .lumiere-racine .app-header nav {
+    gap: 16px;
+  }
+  .lumiere-racine .header-actions .icon-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+  .lumiere-racine .editor-bar .save-btn span,
+.lumiere-racine .kind-btn,
+.lumiere-racine .editor-bar > .separator:first-of-type,
+.lumiere-racine .bank-bar .add-btn span,
+.lumiere-racine .bank-tab small,
+.lumiere-racine .scene-btn > svg:first-child {
+    display: none;
+  }
+  .lumiere-racine .stage-controls {
+    gap: 5px;
+  }
+  .lumiere-racine .stage-controls .inline-range input {
+    width: 55px;
+  }
+  .lumiere-racine .stage-controls .play {
+    width: 31px;
+    height: 31px;
+  }
+  .lumiere-racine .stage-controls .icon-btn:not(.play) {
+    width: 32px;
+  }
+  .lumiere-racine .stage-tip {
+    font-size: 12px;
+    max-width: 95%;
+    white-space: normal;
+  }
+  .lumiere-racine .editor-bar .inline-range {
+    padding: 0;
+    margin: 0 4px;
+  }
+  .lumiere-racine .editor-bar .inline-range input {
+    width: 55px;
+  }
+  .lumiere-racine .console {
+    --inspector: 266px;
+  }
+  .lumiere-racine .console .cue-run small {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .lumiere-racine .console .move-cue {
+    margin: 0;
+  }
+  .lumiere-racine .editor-bar .blackout {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .lumiere-racine .channel {
+    flex-basis: 145px;
+  }
+  .lumiere-racine .facts .gear {
+    display: none;
+  }
+  .lumiere-racine .inspector-head h2 {
+    font-size: 16px;
+  }
+}
+@media (max-height: 760px) {
+  .lumiere-racine {
+    --bank: 140px;
+    --gap: 15px;
+    --header: 57px;
+    --bar: 52px;
+  }
+  .lumiere-racine .bank {
+    padding-bottom: 12px;
+  }
+  .lumiere-racine .bank-bar {
+    min-height: 50px;
+  }
+  .lumiere-racine .inspector-block {
+    padding-top: 15px;
+  }
+  .lumiere-racine .bank-bar .btn {
+    min-height: 32px;
+  }
+  .lumiere-racine .stage-controls {
+    padding-bottom: 10px;
+  }
+  .lumiere-racine .device-tile {
+    padding-block: 6px 7px;
+  }
+  .lumiere-racine .fold-btn {
+    height: 44px;
+  }
+  .lumiere-racine .run-top {
+    padding-top: 5px;
+  }
+  .lumiere-racine .run-list {
+    gap: 7px;
+    padding-top: 10px;
+  }
+  .lumiere-racine .mix-head {
+    height: 46px;
+  }
+  .lumiere-racine .mixer {
+    padding-bottom: 9px;
+  }
+  .lumiere-racine .transport {
+    padding-block: 12px;
+    gap: 8px;
+  }
+  .lumiere-racine .patterns {
+    height: 176px;
+  }
+  .lumiere-racine .pattern-grid button {
+    height: 92px;
+  }
+  .lumiere-racine .preview-bottom {
+    padding-block: 12px;
+  }
+  .lumiere-racine .facts {
+    margin-top: 9px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .lumiere-racine {
+    --header: 46px;
+    --bar: 45px;
+    --bank: 110px;
+    --space: 13px;
+    --gap: 12px;
+  }
+  .lumiere-racine .bank-bar {
+    min-height: 41px;
+  }
+  .lumiere-racine .bank {
+    padding-bottom: 7px;
+  }
+  .lumiere-racine .device-tile,
+.lumiere-racine .add-tile {
+    width: 79px;
+    font-size: 12px;
+    gap: 4px;
+    padding: 3px 5px 5px;
+  }
+  .lumiere-racine .device-tile > i {
+    top: 5px;
+    left: 6px;
+    width: 5px;
+    height: 5px;
+  }
+  .lumiere-racine .bank-tab {
+    font-size: 12px;
+  }
+  .lumiere-racine .app-header nav button {
+    font-size: 12px;
+  }
+  .lumiere-racine .stage-controls {
+    padding-top: 10px;
+    padding-bottom: 4px;
+    background: linear-gradient(0deg, #040407e5, transparent);
+  }
+  .lumiere-racine .primary-controls {
+    padding-top: 11px;
+  }
+  .lumiere-racine .field-label {
+    margin-bottom: 6px;
+  }
+  .lumiere-racine .btn {
+    min-height: 32px;
+  }
+  .lumiere-racine .fold-btn {
+    height: 39px;
+  }
+  .lumiere-racine .range {
+    gap: 0;
+  }
+  .lumiere-racine .run-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .lumiere-racine .run-top > div {
+    margin: 0;
+  }
+  .lumiere-racine .run-top .btn {
+    font-size: 12px;
+    width: auto;
+    padding: 0 7px;
+    gap: 3px;
+  }
+  .lumiere-racine .run-top h3 {
+    font-size: 0;
+    gap: 0;
+  }
+  .lumiere-racine .run-top small {
+    display: none;
+  }
+  .lumiere-racine .transport {
+    display: flex;
+    flex-direction: row;
+    padding: 6px;
+    align-items: center;
+    gap: 5px;
+  }
+  .lumiere-racine .transport .auto-btn {
+    margin: 0;
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .lumiere-racine .transport-title {
+    display: none;
+  }
+  .lumiere-racine .transport .next-btn {
+    height: 34px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .lumiere-racine .transport .icon-btn {
+    width: 30px;
+  }
+  .lumiere-racine .mix-head {
+    height: 34px;
+  }
+  .lumiere-racine .mixer {
+    padding-bottom: 4px;
+  }
+  .lumiere-racine .strips {
+    min-height: 77px;
+  }
+  .lumiere-racine .channel {
+    padding-block: 7px 1px;
+  }
+  .lumiere-racine .channel-colors {
+    display: none;
+  }
+  .lumiere-racine .channel .range {
+    margin: 3px 0 0;
+  }
+  .lumiere-racine .demo-info {
+    padding: 7px var(--space);
+  }
+  .lumiere-racine .demo-info p {
+    display: none;
+  }
+  .lumiere-racine .demo-info h2 {
+    font-size: 14px;
+  }
+  .lumiere-racine .patterns {
+    height: 124px;
+  }
+  .lumiere-racine .pattern-grid button {
+    height: 70px;
+    font-size: 12px;
+  }
+  .lumiere-racine .pattern-grid span {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lumiere-racine .patterns .bank-bar {
+    height: 45px;
+  }
+  .lumiere-racine .pattern-grid {
+    padding-bottom: 4px;
+  }
+  .lumiere-racine .preview-bottom {
+    padding-block: 7px;
+  }
+  .lumiere-racine .facts {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 6/5) and (min-height: 630px), (orientation: portrait) {
+  .lumiere-racine {
+    --header: 59px;
+    --bar: 52px;
+    --bank: 137px;
+    --gap: 15px;
+    --space: 17px;
+  }
+  .lumiere-racine .studio:not(.immersive) .workspace {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .lumiere-racine .studio:not(.immersive) .viewport {
+    flex: none;
+    height: clamp(188px, 53vw, 39dvh);
+  }
+  .lumiere-racine .stage-column {
+    min-height: 0;
+  }
+  .lumiere-racine .bank {
+    padding-bottom: 10px;
+  }
+  .lumiere-racine .bank-bar {
+    min-height: 50px;
+  }
+  .lumiere-racine .bank-bar .btn {
+    min-height: 34px;
+  }
+  .lumiere-racine .device-tile,
+.lumiere-racine .add-tile {
+    width: 91px;
+    font-size: 12px;
+    padding-block: 5px;
+  }
+  .lumiere-racine .inspector {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+  }
+  .lumiere-racine .inspector-head {
+    min-height: 47px;
+  }
+  .lumiere-racine .inspector.empty {
+    gap: 8px;
+  }
+  .lumiere-racine .inspector-foot {
+    height: 48px;
+  }
+  .lumiere-racine .inspector-foot .btn {
+    min-height: 35px;
+  }
+  .lumiere-racine .inspector .dialog-stack > .gear {
+    width: 110px;
+    height: 72px;
+    object-fit: contain;
+    margin: 0 auto;
+  }
+  .lumiere-racine .inspector .dialog-stack {
+    gap: 10px;
+    padding-block: 12px;
+  }
+  .lumiere-racine .inspector .dialog-stack .btn {
+    min-height: 34px;
+  }
+  .lumiere-racine .inspector .dialog-stack p {
+    font-size: 12px;
+  }
+  .lumiere-racine .primary-controls,
+.lumiere-racine .fold-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--gap) 5vw;
+    padding-block: 15px;
+  }
+  .lumiere-racine .primary-controls .segments {
+    grid-area: 1/1;
+  }
+  .lumiere-racine .primary-controls .message-field,
+.lumiere-racine .primary-controls .segments + .param-select {
+    grid-area: 2/1;
+  }
+  .lumiere-racine .primary-controls:has(.segments) .color-set {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .lumiere-racine .primary-controls:has(.segments) .range {
+    grid-column: 2;
+    align-self: center;
+    grid-row: auto;
+  }
+  .lumiere-racine .primary-controls:has(.segments) {
+    grid-auto-flow: column;
+    grid-template-rows: auto auto auto;
+  }
+  .lumiere-racine .primary-controls:not(:has(.segments)) {
+    grid-auto-flow: row;
+  }
+  .lumiere-racine .swatches {
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .lumiere-racine .textarea-wrap textarea {
+    height: 58px;
+    padding-top: 9px;
+  }
+  .lumiere-racine .field-label {
+    margin-bottom: 7px;
+  }
+  .lumiere-racine .range {
+    gap: 4px;
+    margin-bottom: 0;
+  }
+  .lumiere-racine .inspector-scroll .fold-btn {
+    height: 45px;
+  }
+  .lumiere-racine .mount-block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 7px 4vw;
+  }
+  .lumiere-racine .mount-block .member-select {
+    grid-row: 1/3;
+  }
+  .lumiere-racine .mount-block > .field-label {
+    margin: 0;
+  }
+  .lumiere-racine .mount-block button.full {
+    margin-top: 6px;
+  }
+  .lumiere-racine .demo-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 10px;
+  }
+  .lumiere-racine .demo-list h3 {
+    margin-top: 15px;
+  }
+  .lumiere-racine .demo-list button {
+    padding-block: 7px;
+    font-size: 12px;
+    gap: 10px;
+  }
+  .lumiere-racine .patterns {
+    height: clamp(135px, 17dvh, 202px);
+  }
+  .lumiere-racine .patterns .bank-bar {
+    height: 47px;
+  }
+  .lumiere-racine .pattern-grid button {
+    height: 81px;
+  }
+  .lumiere-racine .pattern-grid span {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .lumiere-racine .run-top {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 6px;
+    align-items: center;
+    gap: 12px;
+  }
+  .lumiere-racine .run-top > div {
+    gap: 12px;
+    margin: 0;
+  }
+  .lumiere-racine .run-top .btn {
+    width: auto;
+    min-height: 32px;
+  }
+  .lumiere-racine .run-list {
+    padding-block: 3px 12px;
+    gap: 7px;
+  }
+  .lumiere-racine .move-cue {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .lumiere-racine .cue-row .icon-btn {
+    height: 40px;
+    width: 40px;
+  }
+  .lumiere-racine .cue-run {
+    min-height: 47px;
+  }
+  .lumiere-racine .conductor .transport {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 9px var(--space);
+  }
+  .lumiere-racine .transport-title {
+    gap: 12px;
+    margin-right: auto;
+  }
+  .lumiere-racine .transport .next-btn {
+    height: 39px;
+    min-width: 150px;
+  }
+  .lumiere-racine .mixer {
+    padding-bottom: 7px;
+  }
+  .lumiere-racine .strips {
+    min-height: 85px;
+  }
+  .lumiere-racine .mix-head {
+    height: 39px;
+  }
+  .lumiere-racine .channel {
+    padding-block: 9px 6px;
+  }
+  .lumiere-racine .channel-colors {
+    height: 23px;
+    padding: 4px 0;
+  }
+  .lumiere-racine .channel .range input {
+    height: 23px;
+  }
+  .lumiere-racine .studio.immersive .viewport {
+    display: flex;
+    align-items: center;
+    background-color: #000;
+  }
+  .lumiere-racine .studio.immersive .screen {
+    height: 67vw;
+    top: auto;
+    bottom: auto;
+  }
+}
+@media (max-width: 820px) {
+  .lumiere-racine .app-header {
+    gap: 8px;
+  }
+  .lumiere-racine .app-header nav {
+    gap: 16px;
+  }
+  .lumiere-racine .app-header nav button {
+    padding: 0 2px;
+    gap: 5px;
+  }
+  .lumiere-racine .header-actions .icon-btn {
+    width: 31px;
+  }
+  .lumiere-racine .header-actions .icon-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+  .lumiere-racine .wordmark {
+    gap: 3px;
+    font-size: 14px;
+  }
+  .lumiere-racine .wordmark svg {
+    width: 26px;
+  }
+  .lumiere-racine .app-header nav button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .lumiere-racine .app-header nav button {
+    font-size: 12px;
+  }
+  .lumiere-racine .inline-range input {
+    width: 80px;
+  }
+}
+@media (max-width: 760px) {
+  .lumiere-racine .app-header nav {
+    gap: 13px;
+  }
+  .lumiere-racine .app-header nav button svg {
+    display: none;
+  }
+  .lumiere-racine .library-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lumiere-racine .library-tools .search {
+    max-width: none;
+  }
+  .lumiere-racine .stage-controls .inline-range {
+    padding: 0;
+    gap: 4px;
+  }
+  .lumiere-racine .stage-controls .inline-range input {
+    width: 51px;
+  }
+  .lumiere-racine .stage-controls .range-name svg {
+    width: 16px;
+    height: 16px;
+  }
+  .lumiere-racine .compare-choice > span:first-child {
+    display: none;
+  }
+  .lumiere-racine .editor-bar .section-name small {
+    display: none;
+  }
+  .lumiere-racine .stage-controls .play,
+.lumiere-racine .stage-controls .icon-btn {
+    width: 31px;
+    height: 31px;
+  }
+  .lumiere-racine .view-btn {
+    padding: 0;
+    font-size: 0 !important;
+    gap: 0;
+  }
+  .lumiere-racine .immersive-transport {
+    gap: 5px;
+  }
+  .lumiere-racine .immersive-transport .btn {
+    padding: 0 5px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 660px) {
+  .lumiere-racine {
+    --space: 13px;
+    --header: 91px;
+    --bar: 46px;
+    --gap: 13px;
+    --bank: 116px;
+  }
+  .lumiere-racine .app-header {
+    display: grid;
+    grid-template-rows: 43px 1fr;
+    grid-template-columns: 1fr auto;
+    justify-items: start;
+    gap: 0;
+  }
+  .lumiere-racine .header-actions {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 4px;
+  }
+  .lumiere-racine .wordmark {
+    font-size: 16px;
+  }
+  .lumiere-racine .app-header nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    gap: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .lumiere-racine .app-header nav button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    justify-content: center;
+    font-size: 12px;
+    line-height: 1.4;
+    min-width: 15%;
+    padding-bottom: 4px;
+  }
+  .lumiere-racine .app-header nav button > svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+  .lumiere-racine .app-header nav button[aria-current]:after {
+    left: 0;
+    right: 0;
+  }
+  .lumiere-racine .editor-bar .save-btn span,
+.lumiere-racine .kind-btn,
+.lumiere-racine .editor-bar > .separator,
+.lumiere-racine .bank-bar .add-btn span,
+.lumiere-racine .bank-tab small,
+.lumiere-racine .section-name > svg:first-child,
+.lumiere-racine .scene-btn > svg:first-child {
+    display: none;
+  }
+  .lumiere-racine .editor-bar .new-scene-btn {
+    margin: 0;
+  }
+  .lumiere-racine .editor-bar .save-btn {
+    padding: 0 9px;
+    min-height: 33px;
+    margin-left: 6px;
+  }
+  .lumiere-racine .editor-bar .icon-btn {
+    width: 32px;
+    height: 34px;
+  }
+  .lumiere-racine .stage-controls {
+    padding: 18px 10px 5px;
+  }
+  .lumiere-racine .stage-controls .view-btn {
+    justify-content: center;
+    width: 27px;
+  }
+  .lumiere-racine .stage-tip {
+    max-width: calc(100% - 24px);
+    font-size: 12px;
+    white-space: normal;
+    top: 7px;
+    line-height: 1.35;
+    padding: 2px 5px 2px 9px;
+  }
+  .lumiere-racine .bank-bar {
+    min-height: 42px;
+    gap: 3px;
+  }
+  .lumiere-racine .bank-bar .btn {
+    min-height: 29px;
+  }
+  .lumiere-racine .bank-tab {
+    font-size: 12px;
+  }
+  .lumiere-racine .bank-list {
+    gap: 7px;
+  }
+  .lumiere-racine .filmstrip > .icon-btn {
+    width: 27px;
+    height: 27px;
+    top: calc(50% - 13px);
+    right: 6px;
+  }
+  .lumiere-racine .device-tile,
+.lumiere-racine .add-tile {
+    width: 76px;
+    border-radius: 7px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .lumiere-racine .device-tile i {
+    width: 5px;
+    height: 5px;
+    top: 6px;
+    left: 6px;
+  }
+  .lumiere-racine .group-tile {
+    padding: 6px 10px;
+    gap: 1px;
+    border-radius: 7px;
+    width: 159px;
+    font-size: 12px;
+  }
+  .lumiere-racine .group-tile .toggle,
+.lumiere-racine .channel .toggle {
+    transform: scale(0.9);
+  }
+  .lumiere-racine .group-tile .range > span {
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .lumiere-racine .group-tile input {
+    height: 15px;
+  }
+  .lumiere-racine .inspector-head {
+    min-height: 42px;
+  }
+  .lumiere-racine .inspector-foot {
+    height: 44px;
+  }
+  .lumiere-racine .inspector .dialog-stack .gear {
+    display: none;
+  }
+  .lumiere-racine .inspector.empty {
+    padding: 6px;
+  }
+  .lumiere-racine .inspector.empty p {
+    font-size: 12px;
+  }
+  .lumiere-racine .inspector.empty svg:not(.btn svg) {
+    display: none;
+  }
+  .lumiere-racine .inspector h2,
+.lumiere-racine .inspector-head h2,
+.lumiere-racine .section-name {
+    font-size: 14px;
+  }
+  .lumiere-racine .primary-controls,
+.lumiere-racine .fold-content {
+    gap: 12px 4vw;
+    padding-block: 13px;
+  }
+  .lumiere-racine .primary-controls:has(.segments) {
+    grid-template-rows: auto auto auto;
+    grid-auto-flow: row;
+  }
+  .lumiere-racine .primary-controls:has(.segments) .color-set {
+    grid-column: 1/-1;
+    grid-row: 4;
+  }
+  .lumiere-racine .primary-controls:has(.segments) .range {
+    grid-column: 2;
+  }
+  .lumiere-racine .primary-controls:has(.segments) .message-field,
+.lumiere-racine .primary-controls .segments + .param-select {
+    grid-row: 2/4;
+  }
+  .lumiere-racine .primary-controls .range {
+    gap: 0;
+    align-self: center;
+  }
+  .lumiere-racine .primary-controls .segments {
+    padding: 2px;
+  }
+  .lumiere-racine .segments button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .lumiere-racine .primary-controls .segments button svg {
+    width: 14px;
+  }
+  .lumiere-racine .textarea-wrap textarea {
+    height: 77px;
+  }
+  .lumiere-racine .primary-controls:not(:has(.segments)) .color-set {
+    grid-column: 1/-1;
+  }
+  .lumiere-racine .swatches {
+    gap: 2px;
+    justify-content: space-between;
+  }
+  .lumiere-racine .swatches i {
+    max-width: 22px;
+  }
+  .lumiere-racine .range output {
+    font-size: 12px;
+  }
+  .lumiere-racine .subtle {
+    font-size: 12px;
+  }
+  .lumiere-racine .primary-controls .range > span,
+.lumiere-racine .field-label,
+.lumiere-racine .param-select {
+    font-size: 12px;
+  }
+  .lumiere-racine .inspector-scroll .fold-btn {
+    height: 41px;
+  }
+  .lumiere-racine .mount-block {
+    display: flex;
+  }
+  .lumiere-racine .mount-block .field-label {
+    margin: 7px 0;
+  }
+  .lumiere-racine .editor-bar .section-name {
+    font-size: 13px;
+  }
+  .lumiere-racine .catalog-page .editor-bar .btn {
+    padding-inline: 7px;
+  }
+  .lumiere-racine .catalog-page .editor-bar .btn svg {
+    display: none;
+  }
+  .lumiere-racine .editor-bar .short-select {
+    flex: 0 1 117px;
+    margin: 0 3px;
+  }
+  .lumiere-racine .short-select select {
+    height: 33px;
+    font-size: 12px;
+  }
+  .lumiere-racine .catalog-preview .short-select {
+    flex: 1;
+  }
+  .lumiere-racine .catalog-page .device-library,
+.lumiere-racine .device-library {
+    gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 12px;
+  }
+  .lumiere-racine .library-item,
+.lumiere-racine .catalog-page .library-item {
+    padding: 10px 5px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .lumiere-racine .library-item .gear,
+.lumiere-racine .catalog-page .gear {
+    height: 75px;
+  }
+  .lumiere-racine .facts .gear,
+.lumiere-racine .facts small,
+.lumiere-racine .patterns h3 small {
+    display: none;
+  }
+  .lumiere-racine .facts {
+    margin-top: 8px;
+  }
+  .lumiere-racine .facts h3 {
+    font-size: 13px;
+  }
+  .lumiere-racine .facts p {
+    font-size: 12px;
+  }
+  .lumiere-racine .preview-bottom .segments {
+    width: auto;
+    max-width: none;
+  }
+  .lumiere-racine .preview-bottom .segments button {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .lumiere-racine .wrap-row {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .lumiere-racine .preview-bottom .btn {
+    font-size: 12px;
+    min-height: 30px;
+  }
+  .lumiere-racine .patterns {
+    height: 132px;
+  }
+  .lumiere-racine .patterns .bank-bar {
+    height: 43px;
+    min-height: 43px;
+  }
+  .lumiere-racine .patterns .icon-btn {
+    width: 29px;
+  }
+  .lumiere-racine .patterns h3 {
+    font-size: 12px;
+  }
+  .lumiere-racine .pattern-grid {
+    gap: 5px;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    padding-bottom: 4px;
+  }
+  .lumiere-racine .pattern-grid button {
+    height: 69px;
+  }
+  .lumiere-racine .pattern-grid svg {
+    max-height: 39px;
+  }
+  .lumiere-racine .pattern-grid span {
+    font-size: 12px;
+  }
+  .lumiere-racine .demo-list {
+    grid-template-columns: 1fr;
+  }
+  .lumiere-racine .demo-info {
+    padding-block: 9px;
+    gap: 1px;
+  }
+  .lumiere-racine .demo-info h2 {
+    font-size: 16px;
+  }
+  .lumiere-racine .demo-info p {
+    font-size: 12px;
+  }
+  .lumiere-racine .cue-label {
+    display: none;
+  }
+  .lumiere-racine .editor-bar .blackout {
+    gap: 4px;
+    font-size: 12px;
+    padding-inline: 8px;
+    min-height: 31px;
+  }
+  .lumiere-racine .editor-bar .inline-range {
+    font-size: 0;
+    gap: 0;
+    padding: 0 9px;
+  }
+  .lumiere-racine .editor-bar .inline-range input {
+    width: 59px;
+  }
+  .lumiere-racine .strips {
+    min-height: 82px;
+    gap: 7px;
+  }
+  .lumiere-racine .channel {
+    flex-basis: 142px;
+    padding: 7px 9px 5px;
+  }
+  .lumiere-racine .channel-colors {
+    height: 21px;
+  }
+  .lumiere-racine .channel .range input {
+    height: 16px;
+  }
+  .lumiere-racine .mix-head {
+    height: 34px;
+  }
+  .lumiere-racine .mixer h3 {
+    font-size: 13px;
+  }
+  .lumiere-racine .mixer {
+    padding-bottom: 4px;
+  }
+  .lumiere-racine .run-top {
+    padding-block: 2px;
+  }
+  .lumiere-racine .run-top h3 {
+    font-size: 13px;
+  }
+  .lumiere-racine .conductor .transport {
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .lumiere-racine .transport .auto-btn {
+    margin: 0;
+  }
+  .lumiere-racine .transport-title {
+    display: none;
+  }
+  .lumiere-racine .transport .next-btn {
+    flex: 1;
+    min-width: 0;
+    height: 35px;
+  }
+  .lumiere-racine .transport .btn {
+    min-height: 34px;
+  }
+  .lumiere-racine .conductor .cue-row {
+    padding: 3px 4px 3px 9px;
+  }
+  .lumiere-racine .move-cue {
+    gap: 2px;
+  }
+  .lumiere-racine .cue-row .icon-btn {
+    width: 33px;
+    height: 34px;
+  }
+  .lumiere-racine .cue-run {
+    min-height: 40px;
+  }
+  .lumiere-racine .cue-run span {
+    font-size: 12px;
+  }
+  .lumiere-racine .cue-run small {
+    font-size: 12px;
+  }
+  .lumiere-racine dialog.wide {
+    width: calc(100% - 18px);
+  }
+  .lumiere-racine .modal-body {
+    max-height: 95dvh;
+  }
+  .lumiere-racine .modal-head {
+    padding: 7px 10px 7px 16px;
+  }
+  .lumiere-racine .dialog-stack {
+    padding: 16px;
+    gap: 14px;
+  }
+  .lumiere-racine .dialog-stack h3 {
+    overflow-wrap: anywhere;
+  }
+  .lumiere-racine .emoji-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .lumiere-racine .emoji-grid button {
+    padding: 4px;
+  }
+  .lumiere-racine .immersive .stage-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  .lumiere-racine .immersive .spacer {
+    display: none;
+  }
+  .lumiere-racine .immersive-transport {
+    order: -1;
+    width: 100%;
+    justify-content: center;
+    padding-bottom: 6px;
+  }
+  .lumiere-racine .immersive-transport .btn {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 660px) and (orientation: landscape) {
+  .lumiere-racine {
+    --header: 42px;
+    --inspector: 224px;
+    --bank: 91px;
+    --bar: 39px;
+  }
+  .lumiere-racine .app-header {
+    display: flex;
+  }
+  .lumiere-racine .app-header nav button > svg {
+    display: none;
+  }
+  .lumiere-racine .app-header nav button {
+    padding-bottom: 0;
+  }
+  .lumiere-racine .app-header nav {
+    width: 64%;
+  }
+  .lumiere-racine .app-header .wordmark span {
+    display: none;
+  }
+  .lumiere-racine .header-actions .icon-btn {
+    width: 27px;
+  }
+  .lumiere-racine .console {
+    --inspector: 243px;
+  }
+  .lumiere-racine .primary-controls {
+    display: flex !important;
+  }
+  .lumiere-racine .primary-controls .range {
+    width: 100%;
+  }
+  .lumiere-racine .transport .icon-btn {
+    width: 26px;
+  }
+  .lumiere-racine .transport .btn {
+    font-size: 12px;
+    gap: 2px;
+    padding: 0 4px;
+  }
+  .lumiere-racine .transport .btn svg {
+    width: 13px;
+  }
+  .lumiere-racine .stage-controls {
+    gap: 5px;
+  }
+  .lumiere-racine .stage-controls .inline-range input {
+    width: 43px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumiere-racine * {
+    transition: none !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/* ====================================================================
+   studio.css
+   ==================================================================== */
+.lumiere-racine .chip,
+.lumiere-racine .opt,
+.lumiere-racine .padpanel select,
+.lumiere-racine .padpanel input:not([type=range]) {
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ffffff20;background:#22222b;font-size:12px;line-height:1.28;font-weight:550;min-height:36px;border-radius:10px;padding:7px 10px;color:#edecf6;min-width:0
+}
+.lumiere-racine .chip:hover,
+.lumiere-racine .chip[aria-pressed=true] {color:#ff83b7;border-color:#ff529773;background:#3c1b2e}
+.lumiere-racine .chip.hot {background:linear-gradient(115deg,#fc247c,#e83296);color:white}
+.lumiere-racine .chip svg {width:16px;height:16px;flex-shrink:0}
+.lumiere-racine .chip:disabled {opacity:.36}
+.lumiere-racine .opt {max-width:38%;text-overflow:ellipsis}
+.lumiere-racine .line {display:flex;align-items:center;gap:6px;min-width:0}
+.lumiere-racine .padpanel,
+.lumiere-racine .padpanel>section {display:flex;flex-direction:column;gap:12px}
+.lumiere-racine .padpanel {padding:16px var(--space) 32px}
+.lumiere-racine .padpanel>* {flex-shrink:0}
+.lumiere-racine .padpanel>section {border-block:1px solid #ffffff20;padding:14px 0}
+.lumiere-racine .padpanel h3 {font:650 15px Space,sans-serif}
+.lumiere-racine .padpanel label:not(.chip) {display:flex;flex-direction:column;gap:5px;font-size:12px;color:#c1becd;flex:1;min-width:0}
+.lumiere-racine .padpanel .line>* {min-width:0;flex:1}
+.lumiere-racine .padpanel .line .chip {flex:0 1 auto;padding:7px;font-size:12px}
+.lumiere-racine .padpanel .line h3 {flex:auto}
+.lumiere-racine .padpanel small,
+.lumiere-racine .timeline small,
+.lumiere-racine .timeline em,
+.lumiere-racine .pads small,
+.lumiere-racine .pads em {font-size:12px;color:#b5b4c6;font-style:normal}
+.lumiere-racine .padpanel input[type=range],
+.lumiere-racine .timeline input,
+.lumiere-racine .pads input {width:100%;min-width:0;accent-color:#f94e99;height:20px;touch-action:pan-y}
+.lumiere-racine .timeline {padding:10px var(--space) 14px;background:#13131a;flex:none;border-top:1px solid var(--edge)}
+.lumiere-racine .timeline .line b {font:600 13px Space;white-space:nowrap;color:#ffe0ef}
+.lumiere-racine .timeline .line small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lumiere-racine .reel,
+.lumiere-racine .launchpad {display:flex;gap:6px;overflow:auto;padding:3px 0;scroll-snap-type:x proximity}
+.lumiere-racine .reel button,
+.lumiere-racine .launchpad button {display:flex;position:relative;flex-shrink:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:12px 9px 6px;border-radius:9px;overflow:hidden;border:1px solid #ffffff12;background:#22212d;scroll-snap-align:start}
+.lumiere-racine .reel button i,
+.lumiere-racine .launchpad button i {position:absolute;inset:0 0 auto;height:6px}
+.lumiere-racine .reel b,
+.lumiere-racine .launchpad b {font-size:12px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:100%}
+.lumiere-racine .reel button[aria-pressed=true],
+.lumiere-racine .launchpad button[aria-pressed=true] {border-color:#ff549c;background:#482338}
+.lumiere-racine .reel u {position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 8px white}
+.lumiere-racine .pads {padding:0 var(--space);display:grid;gap:6px}
+.lumiere-racine .pads .opt {width:32%}
+.lumiere-racine .launchpad button {width:120px}
+.lumiere-racine .mixer .mix-head {gap:5px}
+.lumiere-racine .mixer .mix-head .chip,
+.lumiere-racine .pads .chip,
+.lumiere-racine .mixer .opt {min-height:32px;padding:5px 8px;font-size:12px;white-space:nowrap}
+.lumiere-racine .bank-bar .arrange {margin-right:8px}
+.lumiere-racine .padpanel input[hidden] {display:none}
+@media(min-width:821px) and (max-width:1260px){.lumiere-racine .app-header nav button {font-size:12px;padding:0 7px}.lumiere-racine .app-header nav {gap:2px}.lumiere-racine .app-header nav button svg {width:15px}.lumiere-racine .app-header .wordmark {font-size:17px}}
+@media(max-width:1040px){.lumiere-racine .app-header nav button svg {display:none}.lumiere-racine .chip,
+.lumiere-racine .opt {font-size:12px;padding:6px}.lumiere-racine .bank-bar .arrange {margin:0}.lumiere-racine .bank-tab small {display:none}}
+@media(max-width:820px){.lumiere-racine .app-header nav {gap:2px}.lumiere-racine .app-header nav button {padding-inline:3px;font-size:12px}.lumiere-racine .wordmark span {display:none}}
+@media(max-height:680px){.lumiere-racine .timeline {padding-block:4px}.lumiere-racine .timeline .chip,
+.lumiere-racine .mix-head .chip {min-height:28px}.lumiere-racine .reel button,
+.lumiere-racine .launchpad button {padding-block:8px 3px}.lumiere-racine .mixer:has(.pads) {padding-bottom:4px}.lumiere-racine .pads {gap:2px}.lumiere-racine .mixer:has(.pads) .mix-head {height:36px}}
+@media(max-width:660px){.lumiere-racine .wordmark span {display:inline}.lumiere-racine .app-header nav button {font-size:12px;min-width:auto}.lumiere-racine .app-header nav button svg {display:block}.lumiere-racine .timeline {padding:4px 8px}.lumiere-racine .timeline .line small {display:none}.lumiere-racine .score .editor-bar {padding:0 5px}.lumiere-racine .bank-bar {gap:3px}.lumiere-racine .bank-bar .chip {font-size:12px;padding:4px;min-height:30px}.lumiere-racine .bank-tab {font-size:12px;padding:4px}.lumiere-racine .mix-head .chip,
+.lumiere-racine .mixer .opt {padding-inline:4px!important}.lumiere-racine .padpanel {padding:12px}.lumiere-racine .studio:not(.immersive) .score .viewport {height:min(48vw,31dvh)}}
+.lumiere-racine .demos .editor-bar .chip {flex-shrink:0;margin-inline:3px}
+@media(max-width:1020px){.lumiere-racine .demos .cue-label {display:none}.lumiere-racine .demos .editor-bar .section-name {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lumiere-racine .demos .editor-bar .chip {padding:5px}}
+@media(max-width:490px){.lumiere-racine .demos .editor-bar .section-name svg,
+.lumiere-racine .demos .editor-bar .separator {display:none}.lumiere-racine .demos .editor-bar {padding:2px;gap:0}.lumiere-racine .app-header nav button {min-width:0}}
+
+/* ====================================================================
+   Identité de Résonance (typographie de Sillage, fonds sombres verdis, rose néon d'Éclairer)
+   ==================================================================== */
+.lumiere-racine {
+  font-family: "Voyages Sans", "Helvetica Neue", "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  color: #f1eee2;
+  background: #060807;
+  --ink: #080b09;
+  --surface: #0c100d;
+  --rise: #141913;
+  --edge: #ffffff1c;
+  --sub: #cdcabb;
+  --dim: #8f9187;
+  --accent: #ff4f9e;
+  --hot: #ff2f86;
+  --tint: rgba(255, 79, 158, 0.12);
+  --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  /* variables lues par la régie générique (briques/regie) */
+  --encre: #f1eee2;
+  --doux: rgba(241, 238, 226, 0.64);
+  --bord: rgba(241, 238, 226, 0.14);
+}
+/* la régie dans la Console : pads en grille de trois sous le pouce en portrait */
+.lumiere-racine .regie-console {
+  padding: 4px 0 10px;
+}
+/* les pads d'abord (sous le pouce), les réglages ensuite */
+.lumiere-racine .regie-console .rg {
+  display: flex;
+  flex-direction: column;
+}
+.lumiere-racine .regie-console .rg > .rg-pads {
+  order: -2;
+}
+.lumiere-racine .regie-console .rg > .rg-titre:nth-child(4) {
+  order: -3;
+}
+@media (max-width: 760px) {
+  .lumiere-racine .regie-console .rg-pads {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.lumiere-racine .wordmark,
+.lumiere-racine h2,
+.lumiere-racine .inspector-head h2,
+.lumiere-racine .show-title,
+.lumiere-racine .demo-info h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* ====================================================================
+   Dans Résonance (classe .integre) : le studio remplit l'espace Éclairer sous l'en-tête commun ;
+   sa propre barre devient une rangée d'onglets (sans la marque).
+   ==================================================================== */
+.lumiere-racine.integre {
+  height: 100%;
+}
+.lumiere-racine.integre .studio {
+  height: 100%;
+  padding-top: 0;
+}
+.lumiere-racine.integre .app-header {
+  height: 50px;
+  gap: 10px;
+  border-bottom: 1px solid var(--edge);
+  background: linear-gradient(#0a0d0b, #080a09);
+}
+.lumiere-racine.integre .app-header nav button {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.lumiere-racine.integre .menu-actions {
+  position: relative;
+}
+.lumiere-racine.integre .menu-actions-liste {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 230px;
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #0c100df5;
+  box-shadow: 0 18px 40px #000a;
+}
+.lumiere-racine.integre .menu-actions-liste button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--sub);
+  text-align: left;
+}
+.lumiere-racine.integre .menu-actions-liste button:hover {
+  color: #fff;
+  background: #ffffff0d;
+}
+.lumiere-racine.integre .menu-actions-liste svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 760px) {
+  .lumiere-racine.integre {
+    --header: 52px;
+  }
+  .lumiere-racine.integre .app-header {
+    display: flex;
+    height: 52px;
+    padding: 0 6px 0 4px;
+    gap: 2px;
+  }
+  .lumiere-racine.integre .app-header nav {
+    flex: 1;
+    width: auto;
+    height: 100%;
+    gap: 0;
+    justify-content: space-between;
+  }
+  .lumiere-racine.integre .app-header nav button {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 0 4px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .lumiere-racine.integre .app-header nav button > svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+  .lumiere-racine.integre .app-header nav button[aria-current]:after {
+    left: 8%;
+    right: 8%;
+  }
+  .lumiere-racine.integre .header-actions {
+    flex: none;
+  }
+}
+/* la Conduite : le compositeur générique sous la scène (frise ou liste) */
+.lumiere-racine .conduite-compo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--edge);
+  --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+/* ====================================================================
+   Portrait sur tablette ou téléphone (dans Résonance) : la scène en grand, les commandes en feuille glissante.
+   L'espace défile d'un seul tenant ; la scène reste collée en haut et les panneaux montent par-dessus, comme une
+   feuille qu'on tire du bas (la poignée le signale). Sans script : rien ne se perd d'un espace à l'autre.
+   ==================================================================== */
+@media (orientation: portrait) and (max-width: 1100px) {
+  .lumiere-racine.integre .studio:not(.immersive) .workspace {
+    display: block;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .stage-column {
+    display: block;
+    overflow: visible;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .viewport {
+    position: sticky;
+    top: 0;
+    z-index: 0;
+    height: max(300px, calc(100dvh - 58px - var(--header) - 50px - 150px));
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .stage-column > :not(.viewport):not(.editor-bar),
+  .lumiere-racine.integre .studio:not(.immersive) .workspace > .inspector {
+    position: relative;
+    z-index: 2;
+    background: var(--ink);
+  }
+  /* le premier panneau sous la scène porte la poignée de la feuille */
+  .lumiere-racine.integre .studio:not(.immersive) .viewport + * {
+    padding-top: 20px;
+    border-radius: 22px 22px 0 0;
+    border-top: 1px solid var(--edge);
+    box-shadow: 0 -16px 34px #000a;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .viewport + *::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 44px;
+    height: 5px;
+    margin-left: -22px;
+    border-radius: 9px;
+    background: #ffffff38;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .workspace > .inspector {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  .lumiere-racine.integre .studio:not(.immersive) .inspector-scroll {
+    overflow: visible;
+    max-height: none;
+  }
+  .lumiere-racine.integre .conduite-compo {
+    flex: none;
+    overflow: visible;
+  }
+}
+/* plein écran en portrait : la scène portrait (décors portrait) remplit l'écran au lieu d'un bandeau 16:9 */
+@media (orientation: portrait) {
+  .lumiere-racine .studio.immersive .screen {
+    height: 100%;
+    top: 0;
+    bottom: 0;
+  }
+}
+/* paysage : la régie de la Console défile dans sa bande, la scène garde sa place au-dessus */
+@media not ((orientation: portrait) and (max-width: 1100px)) {
+  .lumiere-racine .studio:not(.immersive) .console .mixer {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    max-height: min(46%, 400px);
+    min-height: 0;
+  }
+  .lumiere-racine .studio:not(.immersive) .console .regie-console {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 4px var(--space) 10px;
+  }
+}
+
+/* vignettes des sept lieux (variables posées par Lumiere.monter) */
+.lumiere-racine .room-choices .theatre {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-theatre);
+}
+.lumiere-racine .mini-room.theatre {
+  background-image: var(--lumiere-theatre);
+}
+.lumiere-racine .room-choices .pleinair {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-pleinair);
+}
+.lumiere-racine .mini-room.pleinair {
+  background-image: var(--lumiere-pleinair);
+}
+.lumiere-racine .room-choices .cathedrale {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-cathedrale);
+}
+.lumiere-racine .mini-room.cathedrale {
+  background-image: var(--lumiere-cathedrale);
+}
+.lumiere-racine .room-choices .etang {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-etang);
+}
+.lumiere-racine .mini-room.etang {
+  background-image: var(--lumiere-etang);
+}
+.lumiere-racine .room-choices .dome {
+  background-image: linear-gradient(#0003, #0006), var(--lumiere-dome);
+}
+.lumiere-racine .mini-room.dome {
+  background-image: var(--lumiere-dome);
+}
+.lumiere-racine .room-choices {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+.lumiere-racine .kind-btn.lieu-choix select {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* le choix du lieu reste visible sur un écran étroit (l'icône s'efface) */
+@media (max-width: 760px) {
+  .lumiere-racine .editor-bar .kind-btn.lieu-choix {
+    display: inline-flex !important;
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .lumiere-racine .editor-bar .kind-btn.lieu-choix svg {
+    display: none;
+  }
+}

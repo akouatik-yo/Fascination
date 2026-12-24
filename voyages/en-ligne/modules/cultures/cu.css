@@ -1,0 +1,128 @@
+/* Cultures — cu.css : la coquille et la station des moisissures. Portrait 390×844 d'abord, paysage ensuite. */
+:root{--ui:'Voyages Sans',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ecrit:"Segoe Print","Bradley Hand","Comic Sans MS","Marker Felt",cursive;
+  --fond:#14110d;--panneau:#221b13;--panneau2:#17120c;--accent:#e2b65a;--texte:#f1e8d6;--etiq:#c9b78e;--trait:#5b4a2e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0a08;color:var(--texte);font:15px/1.35 var(--ui);overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+#cu{position:fixed;inset:0}
+#accueil{position:absolute;inset:0;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 28px;background:radial-gradient(ellipse at 50% -10%,#3a2c1b,#17120c 60%,#0b0a08)}
+#accueil h1{margin:6px 0 2px;font:600 30px/1.05 'Voyages Serif',Georgia,"Times New Roman",serif;color:#f3e3b8}
+#accueil .sous{margin:0 0 16px;color:var(--etiq);font-size:14px}
+#accueil .etagere{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.carte{position:relative;display:flex;flex-direction:column;text-align:left;border:1px solid #ffffff1c;border-radius:16px;padding:0;overflow:hidden;min-height:196px;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:0 8px 24px #0008;transition:transform .15s}
+.carte:active{transform:scale(.97)}
+.carte .vitrine{flex:1;display:grid;place-items:center;min-height:112px;background:radial-gradient(circle at 50% 40%,#ffffff22,transparent 68%);overflow:hidden}
+.carte .vitrine img{width:100%;height:100%;object-fit:cover;max-height:140px}
+.carte .nom{padding:8px 12px 3px;font:600 17px 'Voyages Serif',Georgia,serif;color:var(--t)}
+.carte .epoque{padding:0 12px 11px;font-size:12.5px;color:var(--t);opacity:.78}
+#station{position:absolute;inset:0;display:grid;grid-template-rows:48px minmax(0,1fr);background:var(--fond);padding-bottom:env(safe-area-inset-bottom)}
+.barre{display:flex;align-items:center;gap:8px;padding:0 8px;padding-top:env(safe-area-inset-top);background:linear-gradient(#0000004d,#0000)}
+.barre .titre{flex:1;min-width:0;font:600 17px 'Voyages Serif',Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barre .titre small{display:block;font:12px var(--ui);opacity:.65}
+.cu-hote{position:relative;overflow:hidden;min-height:0;background:var(--fond)}
+.cu-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#f1e8d6;min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--trait);border-radius:12px;background:#ffffff0d;font-weight:600;font-size:14px}
+.cu-btn:active{background:#ffffff22}.cu-btn.on{border-color:var(--accent);color:var(--accent);background:#ffffff14}
+.cu-btn.rond{padding:0;border-radius:50%;width:44px}.cu-btn.coupe,#b-son.coupe{opacity:.45}
+.cu-ic{flex:none}
+.cu-rang{display:flex;gap:6px;flex-wrap:nowrap}.cu-rang .seg{flex:1;padding:0 8px;min-width:0}
+.cu-curseur{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--etiq)}.cu-curseur input{flex:1;accent-color:var(--accent)}
+.cu-feuille{position:absolute;left:0;right:0;bottom:0;z-index:20;max-height:70%;overflow:auto;background:var(--panneau);border-top:1px solid var(--trait);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px #000a;padding:8px 12px 14px}
+.cu-feuille .tete{display:flex;align-items:center;justify-content:space-between;font:600 16px 'Voyages Serif',Georgia,serif}
+/* régie */
+.cu-regie{display:flex;flex-direction:column;gap:4px;padding:4px 10px}
+.cu-regie .rang{display:flex;align-items:center;gap:8px}.cu-regie .lab{flex:1;text-align:right;font:600 15px ui-monospace,Menlo,monospace;color:var(--accent);white-space:nowrap}
+.cu-regie .frise{width:100%;accent-color:var(--accent);height:26px;margin:0}
+/* fiche, toast, flash */
+/* l'atlas (fiches) : couleurs de l'atelier sur la feuille de la brique atlas */
+dialog#fiche{ --e-encre:var(--texte); --e-doux:var(--etiq); --e-accent:var(--accent); --e-bord:#ffffff2e; --e-fond:var(--panneau); --e-accent-encre:#2a1c06; --v-sans:var(--ui); --e-serif:'Voyages Serif',Georgia,serif; }
+dialog#fiche .atl h4{ margin:14px 0 2px; font:600 12.5px var(--ui); letter-spacing:1.2px; text-transform:uppercase; color:var(--accent); }
+dialog#fiche .atl .petit{ font-size:12.5px; color:var(--etiq); }
+#toast{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:50;max-width:88vw;background:#000c;border:1px solid var(--trait);border-radius:14px;padding:10px 16px;opacity:0;pointer-events:none;transition:.25s;text-align:center;font-size:14px}
+#toast.vu{opacity:1;transform:translate(-50%,0)}
+.cu-flash{position:absolute;inset:0;background:#fff;z-index:60;animation:fl .38s ease-out forwards;pointer-events:none}@keyframes fl{from{opacity:.85}to{opacity:0}}
+/* ---------- station moisissures ---------- */
+.mo{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.mo .vue{position:relative;width:min(100vw,52dvh);aspect-ratio:1;margin:0 auto;touch-action:none;background:#0b0a08;box-shadow:0 0 0 1px #000,0 10px 30px #000c;overflow:hidden}
+.mo .vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mo .vue .coin{position:absolute;z-index:4}
+.mo .vue .hg{left:8px;top:8px}.mo .vue .hd{right:8px;top:8px}.mo .vue .bg{left:8px;bottom:8px}.mo .vue .bd{right:8px;bottom:8px}
+.mo .vue .cu-btn{background:#000a;backdrop-filter:blur(3px)}
+.mo .echelle{position:absolute;right:12px;bottom:12px;text-align:right;z-index:3;font:600 12px ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+.mo .echelle i{display:block;margin-left:auto;height:4px;border:2px solid #fff;border-top:0;margin-bottom:2px;box-shadow:0 1px 2px #000}
+.mo .carte-id{position:absolute;z-index:5;left:50%;top:50%;width:min(86%,300px);transform:translate(-50%,-50%);padding:12px 14px;border-radius:14px;background:#14110df0;border:1px solid var(--trait);box-shadow:0 10px 30px #000c}
+.mo .carte-id h3{margin:0 0 4px;font:600 18px 'Voyages Serif',Georgia,serif;color:#f3e3b8}.mo .carte-id p{margin:0 0 8px;font-size:13.5px}.mo .carte-id .cu-rang{margin-top:6px}
+.mo .bas{overflow:auto;padding:6px 10px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.mo .groupe{display:flex;flex-direction:column;gap:6px}.mo .groupe>.lib{font:600 12px var(--ui);letter-spacing:.4px;text-transform:uppercase;color:var(--etiq)}
+.mo .cond{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mo .cond .cu-rang .seg{font-size:12.5px;flex-direction:column;gap:0;padding:2px 2px;min-height:48px}
+.mo .rail{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.mo .rail .pastille{flex:none;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:3px;width:74px;padding:6px 4px;border:1px solid var(--trait);border-radius:12px;background:#ffffff0a;font-size:12px;text-align:center;line-height:1.15}
+.mo .rail .pastille.on{border-color:var(--accent);background:#ffffff18}
+.mo .rail .pastille .pt{width:44px;height:44px;border-radius:10px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px #0008}
+.mo .rail .pastille .pt.rond{border-radius:50%}
+.mo .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mo .note{font:15px/1.25 var(--ecrit);color:#f3e3b8;opacity:.9}
+@media (orientation:landscape) and (min-width:760px){
+  .mo{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .mo .gauche{display:flex;flex-direction:column;justify-content:center;width:min(100dvh - 140px,56vw)}
+  .mo .vue{width:min(100dvh - 140px,56vw)}
+  .mo .bas{padding-top:10px}
+}
+
+/* ---- socle : cibles tactiles d'au moins 40 px, plein écran ---- */
+.cu-btn:not(#_),.carte:not(#_),.mo button,.mo .pastille:not(#_),.mo select{min-height:40px}
+.mo input[type=range]{height:40px}
+#b-plein.actif{border-color:var(--accent);color:var(--accent)}
+#station .barre{gap:4px}
+#station .barre .cu-btn{min-width:42px;padding:0 10px}
+#station .barre .cu-btn.rond{width:42px;min-width:42px;padding:0}
+.atlas-accueil{margin:18px 0 0;width:100%}
+.mo .repli{display:none}
+/* ---------- téléphone couché : la scène en grand, les listes d'un seul coup d'œil (tablette et portrait inchangés) ---------- */
+@media (max-height:480px) and (orientation:landscape){
+  #accueil{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:8px 12px;align-items:center;padding:max(8px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  #accueil h1{margin:0;font-size:22px}#accueil .sous{margin:0;font-size:12.5px;line-height:1.25}
+  #accueil .atlas-accueil{grid-column:3;grid-row:1;width:auto;margin:0;min-height:44px}
+  #accueil .etagere{grid-column:1/-1;grid-row:2;align-self:stretch;min-height:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);grid-template-rows:minmax(0,1fr);overflow-x:auto;overflow-y:hidden}
+  #accueil .carte{min-height:0}
+  #accueil .carte .vitrine{flex:1 1 0;min-height:0;position:relative}
+  #accueil .carte .vitrine img{position:absolute;inset:0;max-height:none}
+  #station{grid-template-rows:44px minmax(0,1fr)}
+  /* moisissures : le pain sur toute la hauteur ; à droite la régie puis les réglages */
+  #station .mo{grid-template-columns:calc(100dvh - 52px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:4px}
+  #station .mo .gauche{display:contents}
+  #station .mo .vue{grid-column:1;grid-row:1/3;width:calc(100dvh - 52px);align-self:center;margin:0 0 0 max(4px,env(safe-area-inset-left))}
+  #station .mo .gauche>[data-z="regie"]{grid-column:2;grid-row:1;min-width:0;padding-right:20px}
+  #station .mo .bas{grid-column:2;grid-row:2;min-height:0;gap:6px;padding:2px 22px 10px 10px}
+  #station .mo .note{font-size:13.5px;line-height:1.2}
+  #station .mo .repli{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--trait);border-radius:12px;background:#ffffff0d;color:var(--etiq);font:600 13px var(--ui);text-align:left}
+  #station .mo .repli::after{content:'\25BE';margin-left:auto}#station .mo .repli[aria-expanded=true]::after{content:'\25B4'}
+  #station .mo .groupe:has(>.repli)>.lib{display:none}
+  #station .mo .groupe:has(>.repli):not(.ouvert)>.cond{display:none}
+  #station .mo .groupe>.lib{line-height:1}
+  /* incubateur et boîtes : cinq vignettes entières sur une rangée */
+  #station .cuc:not(.vue),#station .cub:not(.vue){gap:6px;padding:4px 22px 8px 10px}
+  #station .cuc:not(.vue) .ban,#station .cub:not(.vue) .ban{min-height:0;height:76px}
+  #station .cuc:not(.vue) .grille,#station .cub:not(.vue) .grille{flex:1 1 auto;min-height:172px;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:6px}
+  #station .cuc:not(.vue) .cc .im,#station .cub:not(.vue) .cc .im{height:auto;flex:1 1 0;min-height:56px}
+  #station .cuc:not(.vue) .cc b,#station .cub:not(.vue) .cc b{font-size:14px;padding:4px 7px 0}
+  #station .cuc:not(.vue) .cc span,#station .cub:not(.vue) .cc span{font-size:12px;padding:0 7px 6px;line-height:1.2}
+  /* une culture : le champ sur toute la hauteur, les commandes à côté */
+  #station .cuc.vue,#station .cub.vue{padding:4px 22px 4px 6px}
+  #station .cuc.vue .champ{max-height:100%}
+  #station .cub.vue .boite{max-width:calc(100dvh - 82px)}
+  #station .cub .leg{min-height:18px;font-size:12px}
+  #station .cuc.vue .pan,#station .cub.vue .pan{align-self:stretch;min-height:0}
+}
+/* grands écrans (ordinateur) : l'accueil centré et agrandi */
+@media (min-width:1500px) and (min-height:850px){
+  #accueil{display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:22px;padding:40px}
+  #accueil>*{flex:none}
+  #accueil h1{font-size:54px;margin:0}#accueil .sous{font-size:21px;margin:0}
+  #accueil .etagere{width:min(1400px,100%);grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+  #accueil .carte{height:520px}
+  #accueil .carte .vitrine img{max-height:none}
+  #accueil .carte .nom{font-size:28px;padding:16px 20px 4px}#accueil .carte .epoque{font-size:18px;padding:0 20px 20px}
+  #accueil .atlas-accueil{width:min(1400px,100%);min-height:60px;font-size:19px}
+}

@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><!--voyages-attente--><script>window.AT_FICHE={"module":"ferrofluide","petit":"../attente/images/petit/at-ferrofluide.webp","image":"../attente/images/at-ferrofluide.webp","co":{"src":"../attente/images/co/ferrofluide.webp","w":156,"h":104},"h":100,"mode":"court","scenes":false,"piste":[[20,668,778],[200,673,773],[400,678,783],[600,683,813],[800,713,828],[1000,718,833],[1200,693,803],[1400,683,783],[1520,685,775]],"fin":1500,"arrivee":[1560,690],"sol":0.66,"anim":"verre","vie":[["lueur",912,590,60,"#c8b0ff"],["pluie","eclats",14,0,60,1672,620],["eclair",870,520,90,110]],"css":"\n*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}\n.at{position:absolute;inset:0;overflow:hidden;cursor:pointer;font-family:Georgia,'Voyages Serif',serif;touch-action:none}\n.at-scene{position:absolute;inset:0}\n.at-plan{position:absolute;left:0;top:0;width:1672px;height:941px;transform-origin:0 0}\n.at-plan i{display:block;position:absolute;pointer-events:none;font-style:normal}\n.at-vie{position:absolute;left:0;top:0;width:1672px;height:941px;pointer-events:none}\n.at-image{position:absolute;left:0;top:0;width:1672px;height:941px;display:block;pointer-events:none}\n.at-coureur{position:absolute;left:0;top:0;transform-origin:50% 100%;will-change:transform}\n.at-corps{position:absolute;inset:0;transform-origin:50% 100%}\n.at-fenetre{overflow:hidden;filter:drop-shadow(0 0 2px rgba(255,248,230,.95)) drop-shadow(0 5px 7px rgba(30,12,8,.5))}\n.at-bande{display:block;max-width:none;will-change:transform}\n.at-coureur .at-ombre{left:15%;bottom:-6px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(25,10,5,.45),transparent)}\n.at-coureur .at-ombre.haut{bottom:-34%;opacity:.5}\n.at-baille{position:absolute;left:66%;top:-26px;font:italic 30px Georgia,serif;color:#4a2d1c;background:#fff6dfee;border-radius:18px;padding:0 12px;opacity:0;white-space:nowrap}\n.at-bulle{position:absolute;bottom:100%;left:50%;width:max-content;opacity:0;pointer-events:none;transform-origin:50% 100%;translate:-50% -10px;\n  font:600 17px/1.25 Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;border-radius:18px;padding:9px 16px;box-shadow:0 5px 14px rgba(20,8,4,.4);white-space:nowrap}\n.at-bulle.vue{opacity:1}\n.at-bulle.droite{translate:-90% -10px;transform-origin:90% 100%}\n.at-bulle.gauche{translate:-12% -10px;transform-origin:12% 100%}\n.at-invite{position:absolute;left:50%;top:max(28px,calc(env(safe-area-inset-top,0px) + 24px));translate:-50% 0;min-height:44px;display:flex;align-items:center;white-space:nowrap;padding:8px 28px;border-radius:30px;\n  font:700 21px Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;box-shadow:0 0 0 5px rgba(255,246,223,.35),0 8px 22px rgba(20,8,4,.5);opacity:0;pointer-events:none}\n.at-invite.vue{opacity:1;animation:at-appel 1.7s ease-in-out infinite}\n@keyframes at-appel{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}\n.at-nappe{position:absolute;overflow:hidden;pointer-events:none}\n.at-plan .at-rides{background-repeat:repeat;will-change:transform}\n.at-plan .at-lueur{border-radius:50%;will-change:transform,opacity}\n.at-plan .at-respire{transform-origin:50% 90%;will-change:transform;-webkit-mask:radial-gradient(closest-side,#000 72%,transparent);mask:radial-gradient(closest-side,#000 72%,transparent)}\n.at-plan .at-grain{will-change:transform,opacity;line-height:1;text-shadow:0 0 8px #ff70e0;opacity:0}\n.at-plan .at-fume{border-radius:50%;background:radial-gradient(closest-side,rgba(255,252,244,.85),rgba(255,252,244,0));opacity:0}\n.at-plan .at-eclair{background:radial-gradient(closest-side,#fff,rgba(190,215,255,.6) 40%,transparent);opacity:0;border-radius:50%}\n.at-plan .at-feu{border-radius:50%;opacity:0;background:repeating-conic-gradient(currentColor 0 3deg,transparent 3deg 20deg);-webkit-mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent);mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent)}\n.at-plan .at-reflet{width:16px;height:16px;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,200,255,0));transform-origin:8px 8px;opacity:0}\n.at-plan .at-projecteur{width:90px;height:300px;transform-origin:50% 0;opacity:.28;background:linear-gradient(#bff6ff,rgba(191,246,255,0));clip-path:polygon(44% 0,56% 0,100% 100%,0 100%)}\n.at-plan .at-confetti{width:11px;height:15px;border-radius:3px;opacity:0}\n"};</script><script src="../attente/attente.js"></script><link rel="preload" as="script" href="../socle/garde-gl.js"><link rel="preload" as="script" href="../socle/veille.js"><link rel="preload" as="script" href="../socle/retour.js"><link rel="preload" as="script" href="../socle/exporter.js"><link rel="preload" as="script" href="../son/sortie.js"><!--/voyages-attente-->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#060708">
+<title>Le Hérisson liquide — Simulateur de ferrofluide</title>
+<!--
+  ═══════════════════════════════════════════════════════════════════════════
+  LE HÉRISSON LIQUIDE — simulateur interactif de ferrofluide
+  ═══════════════════════════════════════════════════════════════════════════
+  Fichier HTML unique, autonome, utilisable hors ligne (aucune ressource
+  externe, aucune bibliothèque tierce : WebGL2 natif uniquement).
+
+  Architecture en trois couches :
+    1. SIMULATION GPU (ping-pong de textures flottantes, idée popularisée par
+       le GPUComputationRenderer de Three.js, ici réécrite en WebGL2 brut) :
+       équation d'onde amortie + forçage magnétique + instabilité de
+       Rosensweig (réseau hexagonal de pointes au-delà d'un champ critique).
+    2. RENDU : nappe liquide en grille déplacée par la texture de hauteur,
+       normales par pixel, environnement lumineux procédural (softboxes),
+       Fresnel, occlusion approchée entre pointes, ménisque de bord.
+    3. INTERACTION : multitouch (chaque doigt = un aimant), aimants épinglés
+       (double tap / appui long), polarités, caméra orbitale, chorégraphies.
+
+  Physique : modèle hybride assumé (le bilan honnête est dans les notes de conception)
+  des approximations. Références : Cowley & Rosensweig (1967),
+  Rosensweig, « Ferrohydrodynamics » (1985), Shao et al., « A Current Loop
+  Model for the Fast Simulation of Ferrofluids », IEEE TVCG (2022).
+  ═══════════════════════════════════════════════════════════════════════════
+-->
+<link rel="stylesheet" href="../socle/polices.css">
+<style>
+  :root{
+    --bg:#060708; --panel:rgba(13,15,18,.72); --panel-border:rgba(255,255,255,.09);
+    --text:#eef1f4; --dim:#9aa4ae; --faint:#626c76;
+    --accent:#7fd8ff; --accent2:#ffb35c; --danger:#ff7d6b;
+    --radius:18px; --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);
+    font-family:"Voyages Sans","Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
+    color:var(--text); overscroll-behavior:none}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+
+  /* voile photographique : vignette + grain très léger, au-dessus du WebGL */
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:3;
+    background:radial-gradient(ellipse 120% 90% at 50% 42%, transparent 55%, rgba(0,0,0,.42) 100%)}
+
+  /* ── barre supérieure ─────────────────────────────── */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:flex-start;
+    justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;pointer-events:none;
+    transition:opacity .45s ease, transform .45s ease}
+  #brand{pointer-events:auto}
+  #brand h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+  #brand h1 .thin{font-weight:300;color:var(--dim)}
+  #brand p{margin:3px 0 0;font-size:12px;color:var(--dim);letter-spacing:.05em}
+  #statusPill{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px;border-radius:99px;
+    background:var(--panel);border:1px solid var(--panel-border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    font-size:12px;color:var(--text)}
+  #statusPill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 8px var(--accent);animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  #topButtons{pointer-events:auto;display:flex;gap:8px}
+  .iconBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--panel-border);
+    background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    color:var(--text);font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .iconBtn:active{transform:scale(.93)}
+  .iconBtn.active{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+
+  /* ── modes ────────────────────────────────────────── */
+  #panelHead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+  #modeBar{display:flex;border-radius:99px;overflow:hidden;border:1px solid var(--panel-border);background:rgba(255,255,255,.03)}
+  #modeBar button{border:0;background:transparent;color:var(--dim);padding:10px 16px;font-size:13.5px;
+    font-family:inherit;cursor:pointer;letter-spacing:.03em;min-height:44px}
+  #tabs{display:flex;gap:4px}
+  #tabs button{border:0;background:transparent;color:var(--dim);padding:10px 12px;font-size:13px;font-family:inherit;
+    cursor:pointer;min-height:44px;border-radius:12px;letter-spacing:.02em}
+  #tabs button.active{color:var(--text);background:rgba(255,255,255,.08)}
+  body.panel-ferme #tabs button.active{background:transparent;color:var(--dim)}
+  .tabPage{display:none!important}
+  #panel .tabPage.on{display:flex!important;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
+  body.panel-ferme #panel .tabPage.on{display:none!important}
+  body:not([data-mode="ballet"]) #choreoRow.on{display:none!important}
+  body.embarque #btnFull, body.embarque #brand{display:none}   /* dans l'application : la boutique a déjà nommé le module, le bouton retour est en haut à gauche */
+  #modeBar button.active{background:rgba(127,216,255,.16);color:var(--text)}
+  #modeBar button:active{transform:scale(.97)}
+
+  /* ── panneau de contrôle ──────────────────────────── */
+  #panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--safe-b));z-index:10;
+    width:min(1060px,calc(100vw - 20px));background:var(--panel);border:1px solid var(--panel-border);
+    border-radius:var(--radius);backdrop-filter:blur(20px) saturate(1.25);-webkit-backdrop-filter:blur(20px) saturate(1.25);
+    padding:13px 16px 12px;transition:opacity .45s ease, transform .45s ease;max-height:46vh;overflow-y:auto}
+  .row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+  .row + .row{margin-top:11px;padding-top:11px;border-top:1px solid rgba(255,255,255,.06)}
+  .ctl{display:flex;flex-direction:column;gap:4px;min-width:128px;flex:1 1 128px;max-width:210px}
+  .ctl label{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);
+    display:flex;justify-content:space-between}
+  .ctl label output{color:var(--text);letter-spacing:0;text-transform:none;font-size:12px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent),rgba(255,255,255,.18))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;
+    background:#fff;border:2px solid rgba(0,0,0,.35);margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.35)}
+  .groupLabel{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);width:100%;margin-bottom:-3px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--dim);
+    border-radius:99px;padding:9px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:40px}
+  .chip.active{color:#06121a;background:var(--accent);border-color:var(--accent);font-weight:600}
+  .chip.warn.active{background:var(--danger);border-color:var(--danger)}
+  .chip:active{transform:scale(.96)}
+  .tgl{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;min-height:44px;padding:4px 2px}
+  .tgl .sw{width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.13);position:relative;transition:background .2s;flex:none}
+  .tgl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+  .tgl.on .sw{background:var(--accent)}
+  .tgl.on .sw::after{left:23px}
+  .tgl span{font-size:13px;color:var(--text)}
+  .smallBtn{border:1px solid var(--panel-border);background:rgba(255,255,255,.05);color:var(--text);
+    border-radius:12px;padding:10px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:44px}
+  .smallBtn:active{transform:scale(.96)}
+  #showPanel{position:fixed;right:14px;bottom:calc(14px + var(--safe-b));z-index:11;display:none}
+  body.ui-hidden #topbar, body.ui-hidden #panel{opacity:0;pointer-events:none}
+  body.ui-hidden #topbar{transform:translateY(-8px)}
+  body.ui-hidden #panel{transform:translate(-50%,12px)}
+  body.ui-hidden #showPanel{display:flex}
+
+  /* ── divers ───────────────────────────────────────── */
+  #hint{position:fixed;left:50%;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);z-index:9;
+    background:rgba(8,10,12,.66);border:1px solid var(--panel-border);color:var(--text);
+    padding:9px 16px;border-radius:99px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .5s;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap;max-width:92vw;text-overflow:ellipsis;overflow:hidden}
+  #hint.show{opacity:1}
+  .pinMarker{position:fixed;top:0;left:0;z-index:5;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
+    border:1.5px solid rgba(127,216,255,.85);pointer-events:none;display:flex;align-items:center;justify-content:center;
+    color:var(--accent);font-size:13px;text-shadow:0 0 6px #000;transition:opacity .3s}
+  .pinMarker::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1px dashed rgba(127,216,255,.5);
+    animation:spin 7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .pinMarker.neg{border-color:rgba(255,125,107,.9);color:var(--danger)}
+  .pinMarker.neg::before{border-color:rgba(255,125,107,.5)}
+
+  #help{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
+    background:rgba(3,4,5,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:18px}
+  #help.open{display:flex}
+  #helpCard{background:#101317;border:1px solid var(--panel-border);border-radius:22px;max-width:640px;width:100%;
+    max-height:86vh;overflow-y:auto;padding:26px 28px;line-height:1.55;font-size:14px}
+  #helpCard h2{margin:0 0 4px;font-size:20px;letter-spacing:.06em}
+  #helpCard h3{margin:20px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
+  #helpCard p,#helpCard li{color:#c7cfd8}
+  #helpCard ul{margin:6px 0;padding-left:19px}
+  #helpCard .closeRow{display:flex;justify-content:flex-end;margin-top:18px}
+  #fatal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;text-align:center;
+    background:#0a0c0e;color:var(--text);padding:30px;font-size:15px;line-height:1.6}
+  @media (max-width:420px){ #btnFull{display:none} }
+  @media (max-width:760px){
+    #brand h1{font-size:15px} #brand p{display:none}
+    #panel{max-height:44vh;padding:9px 10px}
+    #panelHead{justify-content:center}
+    #tabs button{padding:10px 9px}
+    #statusPill{display:none}
+    .iconBtn{width:42px;height:42px}
+    #topButtons{gap:6px}
+    .ctl{min-width:44vw}
+    #hint{bottom:auto;top:calc(86px + env(safe-area-inset-top,0px))}
+  }
+  /* téléphone couché : les commandes passent sur le côté droit (replié : une colonne étroite ; ouvert : un tiers de l'écran), la coupelle prend toute la hauteur */
+  @media (max-height:480px) and (orientation:landscape){
+    #panel{left:auto;transform:none;right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + var(--safe-b));
+      width:clamp(264px,33vw,340px);max-height:calc(100vh - 68px - var(--safe-b));padding:8px 10px}
+    body.ui-hidden #panel{transform:translateY(12px)}
+    body.panel-ferme #panel{width:108px;padding:6px}
+    #panelHead{justify-content:center;gap:4px}
+    #modeBar button{padding:8px 11px;font-size:12.5px}
+    #tabs{gap:2px}
+    #tabs button{padding:8px 7px;font-size:12.5px}
+    body.panel-ferme #panelHead,body.panel-ferme #modeBar,body.panel-ferme #tabs{flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+    body.panel-ferme #modeBar{border-radius:16px}
+    .ctl{min-width:100%;max-width:none}
+    #hint{bottom:calc(14px + var(--safe-b));max-width:56vw}
+  }
+</style>
+</head>
+<body data-mode="table">
+
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<div id="markers"></div>
+
+<header id="topbar">
+  <div id="brand">
+    <h1>Le Hérisson <span class="thin">liquide</span></h1>
+    <p>Un liquide noir qui obéit aux aimants</p>
+    <div id="statusPill"><span class="dot"></span><span id="statusText">La Table</span></div>
+  </div>
+  <div id="topButtons">
+    <button class="iconBtn" id="btnSon" title="Son" aria-label="Son" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="ondes" style="display:none" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="croix" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg></button>
+    <button class="iconBtn" id="btnPhoto" title="Photographier la flaque (PNG)" aria-label="Photographier la flaque"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke-linecap="round"/></svg></button>
+    <button class="iconBtn" id="btnCam" title="Mode caméra (orbite / zoom)" aria-label="Mode caméra"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+    <button class="iconBtn" id="btnHelp" title="Aide" aria-label="Aide">?</button>
+    <button class="iconBtn" id="btnFull" title="Plein écran" aria-label="Plein écran"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="iconBtn" id="btnHide" title="Masquer l'interface (H)" aria-label="Masquer l'interface">—</button>
+  </div>
+</header>
+
+<div id="hint"></div>
+
+<section id="panel" aria-label="Panneau de contrôle">
+  <div id="panelHead">
+    <nav id="modeBar" aria-label="Mode d'expérience">
+      <button id="modeTable" class="active">La Table</button>
+      <button id="modeBallet">Le Ballet</button>
+    </nav>
+    <div id="tabs" role="tablist">
+      <button data-tab="champ" class="active">Champ</button>
+      <button data-tab="scenes">Scènes</button>
+      <button data-tab="lumiere">Lumière</button>
+      <button data-tab="options">Options</button>
+    </div>
+  </div>
+  <div class="row tabPage" data-page="champ" id="slidersRow">
+    <div class="ctl"><label>Intensité du champ <output id="oIntensity">100 %</output></label>
+      <input type="range" id="sIntensity" min="0" max="160" value="100"></div>
+    <div class="ctl"><label>Distance des aimants <output id="oDepth">moyenne</output></label>
+      <input type="range" id="sDepth" min="0" max="100" value="38"></div>
+    <div class="ctl"><label>Volume de liquide <output id="oVolume">100 %</output></label>
+      <input type="range" id="sVolume" min="55" max="150" value="100"></div>
+    <div class="ctl"><label>Espacement des pointes <output id="oSpacing">moyen</output></label>
+      <input type="range" id="sSpacing" min="0" max="100" value="46"></div>
+    <div class="ctl"><label>Viscosité <output id="oVisc">fluide</output></label>
+      <input type="range" id="sVisc" min="0" max="100" value="42"></div>
+  </div>
+
+  <div class="row tabPage" data-page="scenes" id="sceneRow">
+    <div class="groupLabel">Scènes toutes prêtes</div>
+    <div class="chips" id="sceneChips"></div>
+  </div>
+
+  <div class="row tabPage" data-page="scenes" id="choreoRow">
+    <div class="groupLabel">Chorégraphies du Ballet</div>
+    <div class="chips" id="choreoChips"></div>
+  </div>
+
+  <div class="row tabPage" data-page="lumiere">
+    <div class="groupLabel">Éclairage</div>
+    <div class="chips" id="lightChips">
+      <button class="chip active" data-light="4">Le labo, la nuit</button>
+      <button class="chip" data-light="5">Le labo, au matin</button>
+      <button class="chip" data-light="0">Studio noir</button>
+      <button class="chip" data-light="1">Néon irisé</button>
+      <button class="chip" data-light="2">Atelier doré</button>
+      <button class="chip" data-light="3">Aube polaire</button>
+    </div>
+  </div>
+
+  <div class="row tabPage" data-page="options">
+    <div class="tgl" id="tField"><div class="sw"></div><span>Voir le champ</span></div>
+    <div class="tgl" id="tSound"><div class="sw"></div><span>Son du liquide</span></div>
+    <div class="tgl" id="tPolarity"><div class="sw"></div><span>Polarité inverse</span></div>
+    <div class="tgl" id="tTilt"><div class="sw"></div><span>Inclinaison (capteur)</span></div>
+    <div class="chips" id="qualityChips" title="Qualité graphique">
+      <button class="chip" data-q="eco">Éco</button>
+      <button class="chip active" data-q="auto">Qualité auto</button>
+      <button class="chip" data-q="ultra">Ultra</button>
+    </div>
+    <button class="smallBtn" id="btnCalm">Apaiser la surface</button>
+    <button class="smallBtn" id="btnUnpin">Retirer les épingles</button>
+  </div>
+</section>
+
+<button class="iconBtn" id="showPanel" title="Afficher l'interface" aria-label="Afficher l'interface">☰</button>
+
+<div id="help" role="dialog" aria-modal="true" aria-label="Aide">
+  <div id="helpCard">
+    <h2>Le Hérisson liquide</h2>
+    <p>Une flaque de ferrofluide (une huile chargée de grains de magnétite si fins
+       qu'ils restent en suspension) dort dans une coupelle, sur l'établi du labo caché
+       de la boutique. Tes doigts déplacent des aimants invisibles sous la coupelle :
+       quand le champ dépasse un seuil, la surface plate devient instable et se hérisse
+       de pointes rangées en hexagones. C'est l'<strong>instabilité de Rosensweig</strong>
+       (1967), celle qui vaut son surnom au hérisson.</p>
+    <h3>La Table</h3>
+    <ul>
+      <li><strong>Un doigt</strong> = un aimant. Jusqu'à 12 aimants à la fois (doigts, épingles, chorégraphie).</li>
+      <li><strong>Double tape</strong> ou <strong>appui long</strong> : tu épingles un aimant ; touche une épingle pour la retirer.</li>
+      <li><strong>Fouette</strong> la surface d'un geste vif : des gouttes jaillissent.</li>
+      <li>Si tu ne touches rien, un aimant fantôme se promène tout seul sous la coupelle.</li>
+    </ul>
+    <h3>Le Ballet</h3>
+    <p>Huit chorégraphies d'aimants s'enchaînent : Respiration, Floraison, Cathédrale,
+       Créature, Onde voyageuse, Mandala, Spirale d'or et Pluie de pointes.
+       Touche la nappe pour improviser ; quand tu lâches, le spectacle reprend.</p>
+    <h3>Les onglets</h3>
+    <ul>
+      <li><strong>Champ</strong> : la force des aimants, leur distance, la quantité de liquide, l'écart entre les pointes, l'épaisseur de l'huile.</li>
+      <li><strong>Scènes</strong> : des réglages tout prêts, en un geste.</li>
+      <li><strong>Lumière</strong> : le labo la nuit ou au matin, ou trois éclairages de studio photo.</li>
+      <li><strong>Options</strong> : voir le champ magnétique, le son, la polarité inverse (les aimants repoussent et creusent des cratères), l'inclinaison de la tablette, la qualité.</li>
+      <li>Touche l'onglet ouvert pour replier le panneau.</li>
+      <li><strong>Caméra</strong> (bouton en haut) : glisse pour tourner autour, pince pour plonger entre les pointes.</li>
+    </ul>
+    <h3>La physique, en deux mots</h3>
+    <p>L'aimant attire le liquide, qui se soulève en dôme. Au-delà d'un champ critique,
+       la tension de surface et la pesanteur ne suffisent plus à garder la surface plane :
+       des pointes naissent, espacées d'une distance fixée par la tension, la pesanteur et la
+       densité de l'huile. Les pointes voisines se disputent le liquide, d'où les creux entre elles.
+       Ici, le modèle simplifie (pas de vrai calcul magnétique en 3D) pour rester fluide sur tablette.</p>
+    <h3>Crédits</h3>
+    <p>Module né de duels sur arena.ai, repris et enrichi par l'atelier de Voyages. Décor (labo de nuit, labo au matin, plateau de l'établi) généré par IA.
+       Références scientifiques : Cowley et Rosensweig (1967) ; Rosensweig, <em>Ferrohydrodynamics</em> (1985).</p>
+    <div class="closeRow"><button class="smallBtn" id="btnCloseHelp">Fermer</button></div>
+  </div>
+</div>
+
+<div id="fatal"><div><strong>Ton appareil ne peut pas afficher le Hérisson liquide.</strong><br>
+Il lui faut un affichage graphique récent pour simuler le ferrofluide.<br>
+Essaie un navigateur récent (Chrome, Edge ou Firefox à jour).</div></div>
+
+<script type="voyages/apres" data-src="../socle/garde-gl.js" data-poids="4250"></script>
+<script type="voyages/apres" data-src="../socle/veille.js" data-poids="5832"></script>
+<script type="voyages/apres" data-src="../socle/retour.js" data-poids="1558"></script>
+<script type="voyages/apres" data-src="../socle/exporter.js" data-poids="4939"></script>
+<script type="voyages/apres" data-src="../son/sortie.js" data-poids="19769"></script>
+<script type="voyages/apres" data-poids="61898">
+"use strict";
+/* ════════════════════════════════════════════════════════════════════════
+   0. UTILITAIRES
+════════════════════════════════════════════════════════════════════════ */
+const $ = s => document.querySelector(s);
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v), lerp=(a,b,t)=>a+(b-a)*t;
+const isCoarse = matchMedia("(pointer:coarse)").matches;
+function mat4Perspective(fov,asp,n,f){const t=1/Math.tan(fov/2),o=new Float32Array(16);
+  o[0]=t/asp;o[5]=t;o[10]=(f+n)/(n-f);o[11]=-1;o[14]=2*f*n/(n-f);return o;}
+function mat4LookAt(e,c,up){const z=norm3(sub3(e,c)),x=norm3(cross3(up,z)),y=cross3(z,x),o=new Float32Array(16);
+  o[0]=x[0];o[1]=y[0];o[2]=z[0];o[4]=x[1];o[5]=y[1];o[6]=z[1];o[8]=x[2];o[9]=y[2];o[10]=z[2];
+  o[12]=-dot3(x,e);o[13]=-dot3(y,e);o[14]=-dot3(z,e);o[15]=1;return o;}
+function mat4Mul(a,b){const o=new Float32Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+  let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;}
+const sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const norm3=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];};
+
+/* ════════════════════════════════════════════════════════════════════════
+   1. ÉTAT GLOBAL / PARAMÈTRES
+════════════════════════════════════════════════════════════════════════ */
+const P = {                       // paramètres pilotés par l'interface
+  intensity:1.0,                  // multiplicateur global du champ
+  depth:0.34,                     // distance aimant→liquide (0 proche … 1 loin) → converti
+  volume:1.0,                     // quantité de liquide (hauteur)
+  spacing:0.135,                  // espacement des pointes (unités monde)
+  viscosity:0.42,                 // 0 huile fine … 1 miel
+  polarity:-1*-1,                 // polarité des doigts : +1 attire, −1 repousse
+  preset:4,                       // éclairage (4 = le labo la nuit, 5 = au matin, 0-3 = studios)
+  showField:false, sound:false, camera:false,
+  mode:"table",                   // "table" | "ballet"
+  choreo:"auto",                  // chorégraphie choisie ou "auto"
+};
+P.polarity = 1;
+const PLANE = 2.24;               // côté du carré liquide (unités monde), rayon utile ≈1.02
+const MAXM = 12;                  // aimants simultanés max (uniforms shaders)
+
+/* ════════════════════════════════════════════════════════════════════════
+   2. WEBGL2 — INITIALISATION
+════════════════════════════════════════════════════════════════════════ */
+const canvas = $("#gl");
+const gl = canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance",
+  depth:true,stencil:false,preserveDrawingBuffer:false});
+if(!gl){ $("#fatal").style.display="flex"; throw new Error("WebGL2 indisponible"); }
+const extFloat = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
+gl.getExtension("OES_texture_float_linear");
+/* Les programmes partent tous d'un coup, sans rien leur demander (la première lecture attendrait la fin de la compilation et
+   gèlerait l'écran). Une clôture posée derrière eux dit, sans bloquer, quand la carte y est passée : voir attendreGL(). */
+let pretGL=false; const enCompil=[];
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}
+function program(vs,fs){const p=gl.createProgram(), v=compile(gl.VERTEX_SHADER,vs), f=compile(gl.FRAGMENT_SHADER,fs);
+  gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
+  const o={p,u:{},v,f}; enCompil.push(o); return o;}
+function attendreGL(){
+  const clot=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0), t0=performance.now(); gl.flush();
+  const voir=()=>{
+    if(gl.isContextLost()) return;
+    if(clot && performance.now()-t0<15000 && gl.getSyncParameter(clot,gl.SYNC_STATUS)!==gl.SIGNALED) return void setTimeout(voir,16);
+    if(clot) gl.deleteSync(clot);
+    for(const o of enCompil){
+      if(!gl.getProgramParameter(o.p,gl.LINK_STATUS)){console.error(gl.getShaderInfoLog(o.v)||gl.getShaderInfoLog(o.f)||gl.getProgramInfoLog(o.p));$("#fatal").style.display="flex";return;}
+      const n=gl.getProgramParameter(o.p,gl.ACTIVE_UNIFORMS);
+      for(let i=0;i<n;i++){const inf=gl.getActiveUniform(o.p,i);o.u[inf.name.replace(/\[0\]$/,"")]=gl.getUniformLocation(o.p,inf.name);}
+    }
+    pretGL=true;
+  };
+  setTimeout(voir,16);
+}
+const QUAD_VS = `#version 300 es
+void main(){vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+gl_Position=vec4(q*2.0-1.0,0.0,1.0);}`;
+/* Le fragment de simulation n'a pas besoin de varying : gl_FragCoord suffit. */
+
+/* ════════════════════════════════════════════════════════════════════════
+   3. SIMULATION GPU — onde amortie + Rosensweig
+   État par texel : R = hauteur h · G = vitesse v · B = champ lissé (debug)
+   Accélération = tension·laplacien  (ondes, tension superficielle)
+                + rappel vers la hauteur cible magnétique (gradient de B)
+                + amortissement exponentiel (viscosité)
+   Hauteur cible : dôme d'attraction + réseau hexagonal de pointes si
+   B > B_critique, amplitude ∝ √(B−B_c) (bifurcation supercritique),
+   dépression inter-pointes = conservation approchée du volume.
+════════════════════════════════════════════════════════════════════════ */
+const SIM_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_state;
+uniform vec2  u_texel;
+uniform float u_time,u_dt,u_damping,u_diffusion,u_spacing,u_volumeAmp,u_spikeAmp;
+uniform vec2 u_tilt;                     // inclinaison de la coupelle (capteur)
+uniform int   u_count;
+uniform vec4  u_magnets[${MAXM}];      // xy=position monde, z=intensité signée, w=profondeur
+out vec4 outState;
+float hexPeak(vec2 p){
+  // réseau hexagonal : somme de 3 ondes à 60° → pics sur réseau triangulaire
+  vec2 q = p + 0.10*vec2(sin(p.y*2.1+u_time*0.13), cos(p.x*1.9-u_time*0.11)); // gauchissement vivant
+  float w = ( cos(dot(q,vec2(1.0,0.0))*6.28318)
+            + cos(dot(q,vec2(0.5,0.86603))*6.28318)
+            + cos(dot(q,vec2(-0.5,0.86603))*6.28318) )/3.0;      // ∈ [−0.5 … 1]
+  float t = clamp((w-0.02)/0.98, 0.0, 1.0);
+  float peak = pow(t, 2.15);                                      // pointes coniques aiguisées
+  peak *= 0.85 + 0.30*sin(dot(p,vec2(3.1,2.3))+u_time*0.21);      // compétition / respiration du réseau
+  return peak;
+}
+void main(){
+  vec2 uv = gl_FragCoord.xy * u_texel;
+  vec2 world = (uv-0.5)*${PLANE.toFixed(3)};
+  vec3 s  = texture(u_state, uv).rgb;
+  float h = s.r, v = s.g;
+  float hl= texture(u_state, uv-vec2(u_texel.x,0.0)).r;
+  float hr= texture(u_state, uv+vec2(u_texel.x,0.0)).r;
+  float hd= texture(u_state, uv-vec2(0.0,u_texel.y)).r;
+  float hu= texture(u_state, uv+vec2(0.0,u_texel.y)).r;
+  float lap = hl+hr+hd+hu - 4.0*h;
+  float avg = (hl+hr+hd+hu)*0.25;
+
+  float peak = hexPeak(world/max(u_spacing,0.05));
+  float target = 0.0, field = 0.0, influence = 0.0;
+  for(int i=0;i<${MAXM};i++){
+    if(i>=u_count) break;
+    vec4 m = u_magnets[i];
+    float d = distance(world, m.xy);
+    float depth = m.w;                                   // 0.16 proche … 0.62 loin
+    float sigma = 0.15 + depth*0.52;                     // étalement du champ
+    float env = exp(-(d*d)/(sigma*sigma));
+    float B = m.z * env * (1.38 - depth*0.95);           // champ dipolaire approché (∝1/r³ adouci)
+    field += B;                                          // superposition physique des champs
+  }
+  // la hauteur cible ne dépend que du champ TOTAL : deux groupes de pointes
+  // qui se rapprochent fusionnent comme sous de vrais aimants qui s'additionnent
+  influence = clamp(abs(field),0.0,1.0);
+  if(field > 0.0){
+    float Bc = 0.42;                                     // seuil critique de Rosensweig
+    float amp = u_spikeAmp * 0.40 * sqrt(max(field-Bc,0.0)) * u_volumeAmp;
+    float dome = 0.17 * min(field,1.25);                 // soulèvement global vers le champ
+    target = dome + amp*peak - amp*0.34*(1.0-peak);      // pointes + creux compensateurs (volume)
+  } else {
+    target = 0.30 * field;                               // polarité nette négative : cratère
+  }
+  target += -(world.x*u_tilt.x + world.y*u_tilt.y) * 0.13;   // le liquide cherche le bas de pente
+  target = clamp(target, -0.30, 0.80);
+
+  float r = length(world)/1.03;
+  float mask = 1.0 - smoothstep(0.93, 1.0, r);            // la flaque s'arrête au bord de la coupelle
+  target *= mask;
+
+  float acc = lap * 34.0                                  // ondes capillaires-gravitaires
+            + (target-h) * (16.0 + 26.0*influence);       // rappel magnétique / retour au repos
+  v += acc * u_dt;
+  v *= exp(-u_damping*u_dt);                              // viscosité
+  h += v * u_dt;
+  h = mix(h, avg, u_diffusion);                           // diffusion visqueuse
+  if(r>1.0){ h = mix(h, 0.0, 0.35); v = 0.0; }
+  h = clamp(h, -0.34, 0.85); v = clamp(v, -3.0, 3.0);
+  outState = vec4(h, v, field, 1.0);
+}`;
+const simProg = program(QUAD_VS, SIM_FS);
+
+const SIM_RES = isCoarse ? 320 : 512;
+let simA, simB;
+function makeSimTarget(){
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  // RGBA16F si possible (rendu flottant), repli RGBA8 (hauteurs encodées, qualité réduite)
+  let ok = false;
+  if(extFloat){
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,SIM_RES,SIM_RES,0,gl.RGBA,gl.HALF_FLOAT,null);
+  } else {
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,SIM_RES,SIM_RES,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  }
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if(!ok) console.warn("FBO flottant incomplet — rendu dégradé possible");
+  return {tex, fbo};
+}
+simA = makeSimTarget(); simB = makeSimTarget();
+function resetFluid(){
+  for(const t of [simA,simB]){ gl.bindFramebuffer(gl.FRAMEBUFFER,t.fbo);
+    gl.viewport(0,0,SIM_RES,SIM_RES); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   4. ENVIRONNEMENT LUMINEUX PROCÉDURAL (partagé liquide / coupelle)
+   De grandes « softboxes » rectangulaires dont les reflets voyagent sur
+   la surface — le secret des photos de ferrofluide réussies.
+════════════════════════════════════════════════════════════════════════ */
+const ENV_GLSL = /* glsl */`
+uniform int u_preset;
+uniform sampler2D u_env;                  // panorama du labo (nuit ou matin), raccordable gauche-droite
+vec3 envPhoto(vec3 R, float rough){
+  float u = atan(R.x, -R.z)*0.15915 + 0.5;
+  float v = clamp(0.5 - asin(clamp(R.y,-1.0,1.0))*0.4244, 0.02, 0.98);   // l'image couvre environ ±67° de hauteur
+  vec3 c = pow(textureLod(u_env, vec2(u,v), rough*7.0).rgb, vec3(2.2));
+  float l = dot(c, vec3(0.30,0.59,0.11));
+  return c*(0.85 + 7.0*smoothstep(0.50,1.0,l));                          // pseudo-HDR : lampes et fenêtre brillent dans le noir
+}
+vec3 softbox(vec3 R, vec3 center, vec2 halfSize, vec3 col, float intensity){
+  vec3 up = abs(center.y)>0.9 ? vec3(1.0,0.0,0.0) : vec3(0.0,1.0,0.0);
+  vec3 u = normalize(cross(up,center)); vec3 v = cross(center,u);
+  float a = dot(R,u), b = dot(R,v);
+  float bx = 1.0 - smoothstep(halfSize.x*0.40, halfSize.x, abs(a));
+  float by = 1.0 - smoothstep(halfSize.y*0.40, halfSize.y, abs(b));
+  return col*intensity*bx*by*smoothstep(-0.05,0.30,dot(R,center));
+}
+vec3 environment(vec3 R, float rough){
+  float up = clamp(R.y*0.5+0.5, 0.0, 1.0);
+  vec3 col; float fade = 1.0-rough*0.55;
+  if(u_preset==0){            // ── Studio noir : fond quasi noir, bandes blanches
+    col = mix(vec3(0.004,0.005,0.006), vec3(0.015,0.018,0.024), up);
+    col += softbox(R, normalize(vec3(-0.30,0.88, 0.30)), vec2(0.50,0.15), vec3(1.0,0.99,0.97), 3.0*fade);
+    col += softbox(R, normalize(vec3( 0.88,0.22,-0.35)), vec2(0.10,0.58), vec3(0.92,0.96,1.0), 2.6*fade);
+    col += softbox(R, normalize(vec3(-0.75,0.06, 0.62)), vec2(0.46,0.09), vec3(1.0,0.93,0.82), 1.15*fade);
+    col += vec3(0.55,0.62,0.75)*pow(max(dot(R,normalize(vec3(0.2,0.4,-0.9))),0.0),24.0)*0.7*fade;
+  } else if(u_preset==1){     // ── Néon irisé : cyan / magenta / orange sur violet profond
+    col = mix(vec3(0.012,0.004,0.030), vec3(0.045,0.012,0.075), up);
+    col += softbox(R, normalize(vec3(-0.55,0.75, 0.30)), vec2(0.55,0.15), vec3(0.10,0.85,1.0), 3.2*fade);
+    col += softbox(R, normalize(vec3( 0.85,0.30,-0.30)), vec2(0.11,0.55), vec3(1.0,0.15,0.75), 3.0*fade);
+    col += softbox(R, normalize(vec3( 0.05,0.25, 0.95)), vec2(0.38,0.10), vec3(1.0,0.45,0.10), 1.7*fade);
+    col += vec3(0.45,0.20,1.0)*pow(max(dot(R,normalize(vec3(-0.4,0.1,-0.9))),0.0),10.0)*0.8*fade;
+  } else if(u_preset==2){     // ── Atelier doré : chaleur tungstène, fond brun-noir
+    col = mix(vec3(0.014,0.008,0.004), vec3(0.052,0.034,0.016), up);
+    col += softbox(R, normalize(vec3(-0.25,0.90, 0.20)), vec2(0.58,0.17), vec3(1.0,0.80,0.52), 3.3*fade);
+    col += softbox(R, normalize(vec3( 0.90,0.18, 0.35)), vec2(0.10,0.52), vec3(1.0,0.62,0.28), 2.2*fade);
+    col += softbox(R, normalize(vec3(-0.85,0.35,-0.40)), vec2(0.30,0.12), vec3(0.95,0.85,0.70), 1.0*fade);
+  } else if(u_preset>=4){     // ── Le labo de la boutique (photo) + une lampe nette pour les arêtes
+    bool nuit = u_preset==4;
+    if(nuit) col = envPhoto(R, rough) * 1.25;
+    else {                     // au matin : une lumière douce et tiède, sans le miroir dur des fenêtres
+      vec3 c = envPhoto(R, 0.15 + 0.7*rough); c /= 1.0 + 0.45*c;
+      col = mix(vec3(0.070,0.058,0.048), c*vec3(1.08,1.0,0.90), 0.86);
+    }
+    col += softbox(R, normalize(vec3(-0.30,0.88, 0.30)), vec2(0.42,0.12), nuit ? vec3(1.0,0.82,0.58) : vec3(1.0,0.93,0.84), (nuit?1.6:1.4)*fade);
+  } else {                    // ── Aube polaire : gris-bleu clair, reflets pastel
+    col = mix(vec3(0.030,0.038,0.052), vec3(0.105,0.125,0.155), up);
+    col += softbox(R, normalize(vec3(-0.35,0.85, 0.35)), vec2(0.64,0.18), vec3(0.95,0.99,1.05), 2.9*fade);
+    col += softbox(R, normalize(vec3( 0.85,0.25,-0.35)), vec2(0.11,0.56), vec3(0.65,0.85,1.0), 2.0*fade);
+    col += softbox(R, normalize(vec3(-0.70,0.10, 0.68)), vec2(0.44,0.09), vec3(1.0,0.78,0.80), 1.25*fade);
+  }
+  return col;
+}
+float fieldAt(vec2 world){
+  float f=0.0;
+  for(int i=0;i<${MAXM};i++){ if(i>=u_count) break; vec4 m=u_magnets[i];
+    float d=distance(world,m.xy); float sigma=0.15+m.w*0.52;
+    f += m.z*exp(-(d*d)/(sigma*sigma))*(1.38-m.w*0.95); }
+  return f;
+}`;
+
+/* ════════════════════════════════════════════════════════════════════════
+   5. RENDU DU LIQUIDE — grille déplacée + normales par pixel
+════════════════════════════════════════════════════════════════════════ */
+const FLUID_VS = `#version 300 es
+layout(location=0) in vec3 a_pos;   // xz = plan, y ignoré
+layout(location=1) in vec2 a_uv;
+uniform sampler2D u_height;
+uniform mat4 u_vp;
+uniform float u_heightScale, u_time;
+out vec2 vUv; out vec3 vWorld; out float vH;
+void main(){
+  vUv = a_uv;
+  float h = textureLod(u_height, a_uv, 0.0).r;
+  vec3 p = a_pos;
+  float r = length(a_pos.xz);
+  float meniscus = pow(smoothstep(0.70,1.02,r),3.0)*0.018;   // bourrelet de bord
+  p.y = h*u_heightScale + meniscus;
+  vH = h; vWorld = p;
+  gl_Position = u_vp * vec4(p,1.0);
+}`;
+const FLUID_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_height;
+uniform vec2  u_texel;
+uniform vec3  u_cam;
+uniform float u_time,u_heightScale,u_showField,u_normalStep;
+uniform int   u_count;
+uniform vec4  u_magnets[${MAXM}];
+in vec2 vUv; in vec3 vWorld; in float vH;
+out vec4 frag;
+${ENV_GLSL}
+float sampleH(vec2 uv){ return texture(u_height, clamp(uv,0.001,0.999)).r; }
+void main(){
+  float r = length(vWorld.xz);
+  if(r>1.022) discard;
+  float e = u_texel.x*u_normalStep;
+  float hL=sampleH(vUv-vec2(e,0.0)), hR=sampleH(vUv+vec2(e,0.0));
+  float hD=sampleH(vUv-vec2(0.0,e)), hU=sampleH(vUv+vec2(0.0,e));
+  float ws = ${PLANE.toFixed(3)}*e;                        // pas monde entre échantillons
+  vec3 N = normalize(vec3(-(hR-hL)*u_heightScale/ws, 1.0, -(hU-hD)*u_heightScale/ws));
+  // ménisque : la normale bascule vers l'extérieur au bord de la flaque
+  float edge = smoothstep(0.90,1.015,r);
+  if(r>0.001) N = normalize(N + vec3(vWorld.x/r,0.35,vWorld.z/r)*edge*0.85);
+  // occlusion ambiante approchée : les vallées entre pointes s'assombrissent
+  float e2 = e*4.0;
+  float avgFar = (sampleH(vUv-vec2(e2,0.0))+sampleH(vUv+vec2(e2,0.0))
+                + sampleH(vUv-vec2(0.0,e2))+sampleH(vUv+vec2(0.0,e2)))*0.25;
+  float ao = 1.0 - clamp((avgFar-vH)*2.6, 0.0, 0.62);
+  // ombre portée approchée le long de la lumière principale (softbox zénithale)
+  vec2 luv = vec2(-0.30,0.30)*0.030;
+  float hToward = sampleH(vUv+luv);
+  float shadow = clamp(1.0 - max(hToward-vH-0.015,0.0)*5.0, 0.38, 1.0);
+
+  vec3 V = normalize(u_cam - vWorld);
+  vec3 R = reflect(-V,N);
+  R.y = abs(R.y)*0.92+0.04;                                // évite de refléter sous la table
+  float ndv = max(dot(N,V),0.0);
+  float fres = 0.055 + 0.945*pow(1.0-ndv,5.0);             // Fresnel (magnétite semi-métallique)
+  vec3 env = environment(R, 0.04);
+  vec3 col = env * (0.10 + 0.92*fres) ;                    // réflexions : le noir se lit par ses reflets
+  // spéculaires directs des deux lumières clés (haute lumière qui « voyage »)
+  vec3 L1 = normalize(vec3(-0.30,0.88,0.30)), L2 = normalize(vec3(0.85,0.25,-0.35));
+  vec3 H1 = normalize(L1+V), H2 = normalize(L2+V);
+  col += vec3(1.0,0.99,0.96)*pow(max(dot(N,H1),0.0),190.0)*2.3;
+  col += vec3(0.90,0.95,1.0)*pow(max(dot(N,H2),0.0),120.0)*1.1;
+  col += vec3(0.012,0.013,0.016) * max(dot(N,L1),0.0);     // infime diffusion : noir profond, jamais bouché
+  col *= ao*shadow;
+  col = mix(col, col*vec3(0.55,0.58,0.66), edge*0.55);      // bord légèrement bleuté et sombre
+  // visualisation du champ : lignes d'iso-intensité animées
+  if(u_showField>0.5){
+    float B = fieldAt(vWorld.xz);
+    float contour = pow(abs(0.5+0.5*sin(B*34.0 - u_time*2.2)), 6.0);
+    float glow = smoothstep(0.04,0.45,abs(B));
+    col += vec3(0.25,0.75,1.0)*contour*glow*0.40;
+    col += vec3(1.0,0.45,0.30)*pow(abs(0.5+0.5*sin(B*34.0+3.14159-u_time*2.2)),6.0)*smoothstep(0.04,0.4,max(-B,0.0))*0.25;
+  }
+  // tonemapping doux + gamma
+  col = col/(1.0+col*0.55);
+  col = pow(max(col,0.0), vec3(0.4545));
+  frag = vec4(col,1.0);
+}`;
+const fluidProg = program(FLUID_VS, FLUID_FS);
+
+function gridGeometry(seg){
+  const pos=[],uv=[],idx=[];
+  for(let j=0;j<=seg;j++)for(let i=0;i<=seg;i++){
+    const x=-PLANE/2+PLANE*i/seg, z=-PLANE/2+PLANE*j/seg;
+    pos.push(x,0,z); uv.push(i/seg,j/seg);
+  }
+  for(let j=0;j<seg;j++)for(let i=0;i<seg;i++){
+    const a=j*(seg+1)+i,b=a+1,c=a+seg+1,d=c+1; idx.push(a,c,b,b,c,d);
+  }
+  const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  const mk=(data,loc,sz)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,0,0);};
+  mk(pos,0,3); mk(uv,1,2);
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(idx),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return {vao,count:idx.length};
+}
+const fluidGeo = gridGeometry(isCoarse?200:288);
+
+/* ════════════════════════════════════════════════════════════════════════
+   6. COUPELLE + TABLE — géométrie simple, même environnement lumineux
+════════════════════════════════════════════════════════════════════════ */
+const DISH_VS = `#version 300 es
+layout(location=0) in vec3 a_pos;
+layout(location=1) in vec3 a_nrm;
+layout(location=2) in float a_mat;    // 0 table · 1 céramique · 2 bord poli
+uniform mat4 u_vp;
+out vec3 vWorld; out vec3 vN; out float vMat;
+void main(){ vWorld=a_pos; vN=a_nrm; vMat=a_mat; gl_Position=u_vp*vec4(a_pos,1.0); }`;
+const DISH_FS = `#version 300 es
+precision highp float;
+uniform vec3 u_cam; uniform float u_time,u_showField;
+uniform int u_count; uniform vec4 u_magnets[${MAXM}];
+uniform sampler2D u_wood;                 // plateau de l'établi
+in vec3 vWorld; in vec3 vN; in float vMat;
+out vec4 frag;
+${ENV_GLSL}
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(u_cam-vWorld);
+  vec3 R = reflect(-V,N); R.y=abs(R.y);
+  float ndv = max(dot(N,V),0.0);
+  float fres = 0.06+0.94*pow(1.0-ndv,5.0);
+  vec3 base; float rough; float refl;
+  if(vMat<0.5){
+    vec3 alb = pow(texture(u_wood, vWorld.xz*0.21+vec2(0.37,0.11)).rgb, vec3(2.2));
+    vec3 amb = environment(normalize(vec3(0.0,0.55,-0.83)),1.0)*0.55 + environment(vec3(0.0,1.0,0.0),1.0)*0.25 + 0.015;
+    vec3 lampe = environment(vec3(0.0,1.0,0.0),1.0);                       // couleur de la lumière qui tombe sur l'établi
+    float rr0 = length(vWorld.xz);
+    base = alb*(amb*3.2 + 0.05) + alb*lampe*0.55*exp(-rr0*rr0/7.0); rough=0.75; refl=0.16; }
+  else if(vMat<1.5){ base=vec3(0.020,0.022,0.027); rough=0.38; refl=0.75; }
+  else { base=vec3(0.010,0.010,0.012); rough=0.15; refl=1.0; }
+  vec3 col = base*0.6 + environment(R,rough)*fres*refl;
+  float rr = length(vWorld.xz);
+  if(vMat<0.5){ // ombre douce de la coupelle sur la table + chute radiale (profondeur de champ feinte)
+    col *= 0.55+0.45*smoothstep(1.05,1.9,rr);
+    col *= 0.45+0.55*(1.0-smoothstep(2.5,9.0,rr));
+  }
+  if(vMat>0.5 && vMat<1.5) col *= 0.55+0.45*(1.0-smoothstep(1.02,1.30,rr)); // intérieur plus sombre
+  if(u_showField>0.5 && vMat>0.5){
+    float B = fieldAt(vWorld.xz);
+    float contour = pow(abs(0.5+0.5*sin(B*30.0-u_time*2.2)),6.0);
+    col += vec3(0.20,0.65,1.0)*contour*smoothstep(0.03,0.4,abs(B))*0.5;
+  }
+  col = col/(1.0+col*0.55);
+  col = pow(max(col,0.0),vec3(0.4545));
+  frag = vec4(col,1.0);
+}`;
+const dishProg = program(DISH_VS, DISH_FS);
+
+function dishGeometry(){
+  const P=[],N=[],M=[],I=[];
+  function vert(x,y,z,nx,ny,nz,m){P.push(x,y,z);N.push(nx,ny,nz);M.push(m);return P.length/3-1;}
+  function tri(a,b,c){I.push(a,b,c);}
+  function disc(r,y,m,up=true,seg=96){
+    const c=vert(0,y,0,0,up?1:-1,0,m); let prev=null,first=null;
+    for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;
+      const v=vert(Math.cos(a)*r,y,Math.sin(a)*r,0,up?1:-1,0,m);
+      if(prev!==null) up?tri(c,prev,v):tri(c,v,prev);
+      if(first===null)first=v; prev=v;}
+  }
+  function ring(r,y0,y1,m,seg=96){ // paroi cylindrique
+    let prevTop=null,prevBot=null;
+    for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);
+      const b=vert(ca*r,y0,sa*r,ca,0,sa,m), t=vert(ca*r,y1,sa*r,ca,0,sa,m);
+      if(prevTop!==null){tri(prevBot,b,prevTop); tri(prevTop,b,t);}
+      prevTop=t;prevBot=b;}
+  }
+  function torus(Rc,tube,y,m,segT=128,segS=20){
+    let prev=[];
+    for(let i=0;i<=segT;i++){const a=i/segT*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);const row=[];
+      for(let j=0;j<=segS;j++){const b=j/segS*Math.PI*2,cb=Math.cos(b),sb=Math.sin(b);
+        const x=(Rc+tube*cb)*ca, z=(Rc+tube*cb)*sa, yy=y+tube*sb;
+        row.push(vert(x,yy,z, cb*ca,sb,cb*sa, m));}
+      if(prev.length){for(let j=0;j<segS;j++){const a0=prev[j],b0=prev[j+1],c0=row[j],d0=row[j+1];
+        tri(a0,c0,b0); tri(b0,c0,d0);}}
+      prev=row;}
+  }
+  // table (grand plan)
+  { const s=14,y=-0.085;
+    const a=vert(-s,y,-s,0,1,0,0),b=vert(s,y,-s,0,1,0,0),c=vert(-s,y,s,0,1,0,0),d=vert(s,y,s,0,1,0,0);
+    tri(a,c,b); tri(b,c,d); }
+  disc(1.34,-0.052,1);            // fond extérieur de la coupelle
+  ring(1.34,-0.052,0.004,1);      // paroi externe
+  torus(1.175,0.052,-0.006,2);    // bord poli
+  disc(1.13,-0.026,1);            // fond intérieur (sous le liquide)
+  const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  const mk=(data,loc,sz)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,0,0);};
+  mk(P,0,3);mk(N,1,3);mk(M,2,1);
+  const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(I),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return {vao,count:I.length};
+}
+const dishGeo = dishGeometry();
+
+/* — Décor : panoramas du labo (reflets) et plateau de l'établi. Les chemins sont remplacés par des data: URI dans l'autonome. — */
+const IMAGES = { nuit:"images/ff-salle-nuit.webp", matin:"images/ff-salle-matin.webp", plateau:"images/ff-plateau.webp" };
+function chargerTex(url, unit, pixel){
+  const t=gl.createTexture(); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixel));
+  const img=new Image();
+  img.onload=()=>{ gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,unit===1||unit===3?gl.CLAMP_TO_EDGE:gl.REPEAT);
+    const ani=gl.getExtension("EXT_texture_filter_anisotropic"); if(ani&&unit===2) gl.texParameterf(gl.TEXTURE_2D,ani.TEXTURE_MAX_ANISOTROPY_EXT,8);
+    gl.activeTexture(gl.TEXTURE0); };
+  img.src=url; return t;
+}
+const texNuit=chargerTex(IMAGES.nuit,1,[20,14,10,255]), texPlateau=chargerTex(IMAGES.plateau,2,[22,16,12,255]), texMatin=chargerTex(IMAGES.matin,3,[60,62,66,255]);
+gl.activeTexture(gl.TEXTURE0);
+
+/* ════════════════════════════════════════════════════════════════════════
+   6B. GOUTTELETTES ÉJECTÉES — quand un doigt fouette la surface, de
+   petites gouttes de ferrofluide jaillissent, retombent et disparaissent.
+   Rendu : sphères instanciées, même ciel lumineux que la nappe.
+════════════════════════════════════════════════════════════════════════ */
+const DROP_VS = `#version 300 es
+layout(location=0) in vec3 a_pos;
+layout(location=1) in vec3 a_nrm;
+layout(location=2) in vec4 i_posScale;   // xyz position, w échelle
+uniform mat4 u_vp;
+out vec3 vWorld; out vec3 vN;
+void main(){ vec3 p=i_posScale.xyz + a_pos*i_posScale.w;
+  vWorld=p; vN=a_nrm; gl_Position=u_vp*vec4(p,1.0); }`;
+const DROP_FS = `#version 300 es
+precision highp float;
+uniform vec3 u_cam; uniform float u_time;
+in vec3 vWorld; in vec3 vN; out vec4 frag;
+${ENV_GLSL.split("float fieldAt")[0]}
+void main(){
+  vec3 N=normalize(vN); vec3 V=normalize(u_cam-vWorld);
+  vec3 R=reflect(-V,N); R.y=abs(R.y)*0.92+0.04;
+  float fres=0.055+0.945*pow(1.0-max(dot(N,V),0.0),5.0);
+  vec3 col=environment(R,0.05)*(0.10+0.92*fres);
+  col += vec3(1.0)*pow(max(dot(N,normalize(normalize(vec3(-0.30,0.88,0.30))+V)),0.0),160.0)*2.0;
+  col=col/(1.0+col*0.55); col=pow(max(col,0.0),vec3(0.4545));
+  frag=vec4(col,1.0);
+}`;
+const dropProg = program(DROP_VS, DROP_FS);
+const MAXD=220;
+const droplets=[]; const dropData=new Float32Array(MAXD*4);
+const dropGeo=(()=>{
+  const seg=12,rings=9,pos=[],nrm=[],idx=[];
+  for(let j=0;j<=rings;j++){ const phi=j/rings*Math.PI, sp=Math.sin(phi), cp=Math.cos(phi);
+    for(let i=0;i<=seg;i++){ const th=i/seg*Math.PI*2, x=sp*Math.cos(th), z=sp*Math.sin(th);
+      pos.push(x,cp,z); nrm.push(x,cp,z); } }
+  for(let j=0;j<rings;j++)for(let i=0;i<seg;i++){ const a=j*(seg+1)+i,b=a+1,c=a+seg+1,d=c+1; idx.push(a,c,b,b,c,d); }
+  const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  const mk=(data,loc,sz,div,usage)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,data,usage||gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,0,0);
+    if(div)gl.vertexAttribDivisor(loc,1); return b;};
+  mk(new Float32Array(pos),0,3,0); mk(new Float32Array(nrm),1,3,0);
+  const inst=mk(dropData,2,4,1,gl.DYNAMIC_DRAW);
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(idx),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return {vao,count:idx.length,inst};
+})();
+function spawnDroplets(x,z,power=1,n=6){
+  for(let i=0;i<n && droplets.length<MAXD;i++){
+    droplets.push({ x:x+(Math.random()-0.5)*0.06, y:0.16, z:z+(Math.random()-0.5)*0.06,
+      vx:(Math.random()-0.5)*0.9*power, vy:(1.05+Math.random()*1.25)*power, vz:(Math.random()-0.5)*0.9*power,
+      life:0, max:0.55+Math.random()*0.35, s:(0.016+Math.random()*0.026)*(0.8+power*0.3) });
+  }
+}
+function updateDroplets(dt){
+  for(let i=droplets.length-1;i>=0;i--){ const d=droplets[i];
+    d.life+=dt; d.vy-=3.4*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.z+=d.vz*dt;
+    if((d.y<0.03&&d.vy<0)||d.life>d.max) droplets.splice(i,1); }
+  for(let i=0;i<droplets.length;i++){ const d=droplets[i], f=d.life/d.max;
+    dropData[i*4]=d.x; dropData[i*4+1]=d.y; dropData[i*4+2]=d.z;
+    dropData[i*4+3]=d.s*(f>0.8? Math.max(0,1-(f-0.8)*3.5):1); }
+}
+function drawDroplets(vp,eye){
+  if(!droplets.length) return;
+  gl.useProgram(dropProg.p);
+  if(dropProg.u.u_env) gl.uniform1i(dropProg.u.u_env,1);
+  gl.uniformMatrix4fv(dropProg.u.u_vp,false,vp);
+  gl.uniform3f(dropProg.u.u_cam,eye[0],eye[1],eye[2]);
+  gl.uniform1i(dropProg.u.u_preset,P.preset);
+  gl.bindVertexArray(dropGeo.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,dropGeo.inst);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,dropData.subarray(0,droplets.length*4));
+  gl.drawElementsInstanced(gl.TRIANGLES,dropGeo.count,gl.UNSIGNED_INT,0,droplets.length);
+  gl.bindVertexArray(null);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   7. CAMÉRA ORBITALE
+════════════════════════════════════════════════════════════════════════ */
+const cam = { az:0.65, pol:0.88, dist:3.35, tx:0, ty:0.02, tz:0, autoSpin:0 };
+function cameraEye(){
+  const sp=Math.sin(cam.pol), y=Math.cos(cam.pol);
+  return [cam.tx+cam.dist*sp*Math.sin(cam.az), cam.ty+cam.dist*y, cam.tz+cam.dist*sp*Math.cos(cam.az)];
+}
+function viewProj(asp){
+  const eye=cameraEye();
+  const v=mat4LookAt(eye,[cam.tx,cam.ty,cam.tz],[0,1,0]);
+  const p=mat4Perspective(0.72,asp,0.05,60);
+  return {vp:mat4Mul(p,v),eye};
+}
+function pointerRay(cx,cy){
+  const rect=canvas.getBoundingClientRect();
+  const nx=((cx-rect.left)/rect.width)*2-1, ny=1-((cy-rect.top)/rect.height)*2;
+  const eye=cameraEye();
+  const fwd=norm3(sub3([cam.tx,cam.ty,cam.tz],eye));
+  const right=norm3(cross3(fwd,[0,1,0])), up=cross3(right,fwd);
+  const t=Math.tan(0.36), asp=rect.width/rect.height;
+  const dir=norm3([ fwd[0]+right[0]*nx*t*asp+up[0]*ny*t,
+                    fwd[1]+right[1]*nx*t*asp+up[1]*ny*t,
+                    fwd[2]+right[2]*nx*t*asp+up[2]*ny*t ]);
+  if(dir[1]>-0.02) return null;
+  const s=-eye[1]/dir[1];
+  const x=eye[0]+dir[0]*s, z=eye[2]+dir[2]*s;
+  if(Math.abs(x)>PLANE/2||Math.abs(z)>PLANE/2) return null;
+  return {x,z};
+}
+function worldToScreen(x,y,z){
+  const {vp}=viewProj(canvas.clientWidth/Math.max(canvas.clientHeight,1));
+  const w=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];
+  const nx=(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w, ny=(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w;
+  return {x:(nx*0.5+0.5)*canvas.clientWidth, y:(0.5-ny*0.5)*canvas.clientHeight, behind:w<0};
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   8. AIMANTS — doigts, épingles, chorégraphies, veille
+════════════════════════════════════════════════════════════════════════ */
+const touchMagnets = new Map();   // pointerId → aimant doigt
+const pinned = [];                // aimants épinglés {x,z,polarity}
+let hoverMagnet = null;           // souris sans clic : aimant doux
+let lastUserAction = performance.now();
+let balletTouchUntil = 0;         // reprise différée du ballet après toucher
+
+function sliderDepth(){ return lerp(0.16,0.62, $("#sDepth").value/100 ); }
+
+const CHOREOS = [
+ { id:"resp",  name:"Respiration", fn(t){ const b=0.5+0.5*Math.sin(t*0.55);
+    return [{x:0,z:0,s:0.25+1.05*b,d:lerp(0.55,0.20,b)},
+            {x:0.001,z:0.001,s:0.0,d:0.4}].slice(0,1+ (b>0.03?1:0)).map((m,i)=>i?{x:Math.cos(t*0.22)*0.001,z:0,s:0,d:.4}:m)
+            .concat( ringMagnets(6, 0.52, t*0.1, 0.35+0.5*b, 0.42) ); } },
+ { id:"flor",  name:"Floraison", fn(t){ const open=0.5+0.5*Math.sin(t*0.42);
+    return [{x:0,z:0,s:0.9-0.55*open,d:0.3}].concat(ringMagnets(6, lerp(0.12,0.68,open), t*0.16, 0.35+0.85*open, 0.34)); } },
+ { id:"cath",  name:"Cathédrale", fn(t){ const out=[];
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const ph=Math.sin(t*1.5-(i+j)*1.15)*0.5+0.5;
+      out.push({x:i*0.52,z:j*0.52,s:0.25+1.05*ph*ph,d:0.30}); } return out; } },
+ { id:"crea",  name:"Créature", fn(t){ const out=[];
+    for(let k=0;k<6;k++){ const tt=t-k*0.34, p=creaturePath(tt);
+      out.push({x:p.x,z:p.z,s:(1.25-k*0.17)* (0.75+0.25*Math.sin(t*2.1-k)),d:0.26+k*0.03}); } return out; } },
+ { id:"onde",  name:"Onde voyageuse", fn(t){ const out=[];
+    for(let k=0;k<7;k++){ const x=-0.78+k*0.26;
+      out.push({x, z:0.38*Math.sin(t*1.35 - k*0.85), s:0.30+1.0*Math.pow(0.5+0.5*Math.sin(t*1.35-k*0.85),2), d:0.30}); } return out; } },
+ { id:"mand",  name:"Mandala", fn(t){ const cyc=(t%26); const rupture=cyc>19 ? clamp((cyc-19)/3,0,1):0;
+    const a=ringMagnets(6, lerp(0.42,0.78,rupture), t*0.30, 1.05*(1-rupture*0.5), 0.28);
+    const b=ringMagnets(3, 0.20, -t*0.45, 0.8, 0.34);
+    return a.concat(b).concat([{x:0,z:0,s:rupture*-1.1,d:0.3}]); } },
+ { id:"spir",  name:"Spirale d'or", fn(t){ const out=[];
+    for(let k=0;k<7;k++){ const a=t*0.85+k*0.85, r=(0.13+0.082*k)*(0.78+0.22*Math.sin(t*0.45));
+      out.push({x:Math.cos(a)*r, z:Math.sin(a)*r, s:1.02-0.07*k, d:0.30}); } return out; } },
+ { id:"pluie", name:"Pluie de pointes", fn(t){ const out=[]; const h=n=>{const s=Math.sin(n*127.1)*43758.545;return s-Math.floor(s);};
+    const step=Math.floor(t*1.35);
+    for(let k=0;k<7;k++){ const seed=step*13+k*7, ph=t*1.35-step;
+      out.push({x:(h(seed)-0.5)*1.35, z:(h(seed+40)-0.5)*1.35, s:1.25*Math.exp(-ph*2.0), d:0.27}); } return out; } },
+];
+function ringMagnets(n,r,rot,s,d){ const o=[]; for(let i=0;i<n;i++){const a=rot+i/n*Math.PI*2;
+  o.push({x:Math.cos(a)*r,z:Math.sin(a)*r,s,d});} return o; }
+function creaturePath(t){ return { x:0.52*Math.sin(t*0.50)+0.24*Math.sin(t*0.93+1.7),
+                                   z:0.50*Math.sin(t*0.63+0.6)+0.20*Math.cos(t*1.07) }; }
+let choreoIndex = 0, choreoStart = performance.now()/1000, choreoFade = 1;
+function choreoMagnets(now){
+  const t = now - choreoStart;
+  let list = CHOREOS[choreoIndex].fn(t).map(m=>({...m}));
+  // fondu d'entrée/sortie de chaque composition (rupture → recomposition)
+  const fadeIn = clamp(t/2.2,0,1);
+  const auto = P.choreo==="auto";
+  const remain = auto ? (30 - t) : 1e9;
+  const fadeOut = auto ? clamp(remain/2.2,0,1) : 1;
+  const f = Math.min(fadeIn,fadeOut)*choreoFade;
+  for(const m of list) m.s*=f;
+  if(auto && t>30){ choreoIndex=(choreoIndex+1)%CHOREOS.length; choreoStart=now;
+    showHint("Ballet — "+CHOREOS[choreoIndex].name); updateStatus(); }
+  return list;
+}
+
+/* Construit la liste finale (≤ MAXM) envoyée aux shaders */
+const magnetData = new Float32Array(MAXM*4);
+function buildMagnets(now){
+  const out=[];
+  const depth = sliderDepth();
+  if(P.mode==="ballet"){
+    const userActive = touchMagnets.size>0 || now*1000 < balletTouchUntil;
+    const dim = userActive?0.30:1.0;
+    choreoFade = lerp(choreoFade, dim, 0.06);
+    for(const m of choreoMagnets(now)) out.push(m);
+  } else {
+    choreoFade = 1;
+    // veille contemplative : un aimant fantôme erre doucement après 9 s d'inactivité
+    const idle = (performance.now()-lastUserAction)/1000;
+    if(touchMagnets.size===0 && pinned.length===0 && idle>2.5){
+      const t=now*0.16, a=clamp((idle-2.5)/3,0,1)*0.95;
+      out.push({x:Math.sin(t*1.3)*0.42, z:Math.cos(t*0.9)*0.40, s:a*(0.8+0.3*Math.sin(now*0.7)), d:0.36});
+    }
+  }
+  for(const p of pinned) out.push({x:p.x,z:p.z,s:p.polarity*1.05*P.intensity,d:depth});
+  for(const m of touchMagnets.values()){
+    m.ramp = Math.min(1,(m.ramp||0)+0.045);               // émergence progressive des pointes
+    const ease = 1-Math.pow(1-m.ramp,3);
+    out.push({x:m.x,z:m.z,s:m.polarity*P.intensity*ease*(m.pressure||1),d:depth});
+  }
+  if(hoverMagnet && P.mode==="table") out.push({x:hoverMagnet.x,z:hoverMagnet.z,s:P.polarity*0.5*P.intensity,d:depth});
+  const list = out.slice(0,MAXM);
+  magnetData.fill(0);
+  list.forEach((m,i)=>{ magnetData[i*4]=m.x; magnetData[i*4+1]=m.z;
+    magnetData[i*4+2]=m.s; magnetData[i*4+3]=m.d; });
+  return list.length;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   9. SON PROCÉDURAL (WebAudio, facultatif, désactivé par défaut)
+   Nappe grave + bruit filtré dont le souffle suit l'énergie de surface.
+════════════════════════════════════════════════════════════════════════ */
+const Sound = {
+  ctx:null, on:false, noiseGain:null, filter:null, oscGain:null,
+  init(){ if(this.ctx) return;
+    const C = window.AudioContext||window.webkitAudioContext; if(!C) return;
+    const ctx=this.ctx=new C({ latencyHint: 0.1 });
+    this.master=ctx.createGain(); this.master.gain.value=0; this.master.connect(window.SORTIE_AUDIO ? SORTIE_AUDIO.creer(ctx, { reglages: { ajustement: -0.85 } }).entree : ctx.destination);
+    const o1=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();
+    o1.type="sine";o1.frequency.value=46; o2.type="triangle";o2.frequency.value=92.7;
+    g.gain.value=0.16; o1.connect(g);o2.connect(g); g.connect(this.master); o1.start();o2.start();
+    this.oscGain=g; this.osc=[o1,o2];
+    const len=ctx.sampleRate*2, buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    const src=ctx.createBufferSource(); src.buffer=buf; src.loop=true;
+    this.filter=ctx.createBiquadFilter(); this.filter.type="bandpass"; this.filter.frequency.value=420; this.filter.Q.value=1.1;
+    this.noiseGain=ctx.createGain(); this.noiseGain.gain.value=0;
+    src.connect(this.filter); this.filter.connect(this.noiseGain); this.noiseGain.connect(this.master);
+    src.start();
+  },
+  toggle(on){ this.on=on; if(on){ this.init(); if(!this.ctx)return;
+      this.ctx.resume(); this.master.gain.setTargetAtTime(0.14,this.ctx.currentTime,0.6); }
+    else if(this.ctx){ this.master.gain.setTargetAtTime(0,this.ctx.currentTime,0.25); } },
+  droplet(strength){ if(!this.on||!this.ctx)return; const ctx=this.ctx,t=ctx.currentTime;
+    const o=ctx.createOscillator(),g=ctx.createGain(); o.type="sine";
+    o.frequency.setValueAtTime(620+Math.random()*260,t); o.frequency.exponentialRampToValueAtTime(210,t+0.16);
+    g.gain.setValueAtTime(0.05*Math.min(strength,1.4),t); g.gain.exponentialRampToValueAtTime(0.0004,t+0.22);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t+0.25); },
+  update(energy,now){ if(!this.on||!this.ctx)return; const t=this.ctx.currentTime;
+    this.filter.frequency.setTargetAtTime(280+energy*1500,t,0.25);
+    this.noiseGain.gain.setTargetAtTime(0.015+energy*0.11,t,0.3);
+    this.osc[0].frequency.setTargetAtTime(44+energy*14,t,0.4);
+    this.osc[1].frequency.setTargetAtTime(88+energy*30+Math.sin(now*0.7)*1.5,t,0.4);
+    this.oscGain.gain.setTargetAtTime(0.12+energy*0.10,t,0.4); }
+};
+
+/* ════════════════════════════════════════════════════════════════════════
+   10. INTERFACE
+════════════════════════════════════════════════════════════════════════ */
+let hintTimer=null;
+function showHint(msg,ms=2600){ const h=$("#hint"); h.textContent=msg; h.classList.add("show");
+  clearTimeout(hintTimer); hintTimer=setTimeout(()=>h.classList.remove("show"),ms); }
+function updateStatus(){
+  const s=$("#statusText");
+  s.textContent = P.mode==="ballet"
+    ? "Ballet — "+(P.choreo==="auto"?"Auto · "+CHOREOS[choreoIndex].name:CHOREOS.find(c=>c.id===P.choreo)?.name||"")
+    : "La Table"+(pinned.length? " · "+pinned.length+" épingle"+(pinned.length>1?"s":""):"");
+}
+function bindSlider(id,out,fmt,apply){
+  const el=$(id);
+  const upd=()=>{ $(out).textContent=fmt(+el.value); apply(+el.value); };
+  el.addEventListener("input",upd); upd();
+}
+bindSlider("#sIntensity","#oIntensity",v=>v+" %",v=>P.intensity=v/100);
+bindSlider("#sDepth","#oDepth",v=>v<33?"proche":v<66?"moyenne":"lointaine",()=>{});
+bindSlider("#sVolume","#oVolume",v=>v+" %",v=>P.volume=v/100);
+bindSlider("#sSpacing","#oSpacing",v=>v<33?"fin":v<66?"moyen":"large",
+  v=>P.spacing=lerp(0.085,0.21,v/100));
+bindSlider("#sVisc","#oVisc",v=>v<33?"très fluide":v<66?"fluide":"épais",v=>P.viscosity=v/100);
+
+/* — Onglets du panneau : un seul ouvert ; toucher l'onglet ouvert replie le panneau — */
+const EMBARQUE = (()=>{ try{ return window.top!==window; }catch(e){ return true; } })();
+if(EMBARQUE) document.body.classList.add("embarque");
+function ouvrirOnglet(nom){
+  const deja = document.querySelector('#tabs button.active')?.dataset.tab===nom && !document.body.classList.contains("panel-ferme");
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle("active",b.dataset.tab===nom));
+  document.querySelectorAll('.tabPage').forEach(pg=>pg.classList.toggle("on",pg.dataset.page===nom));
+  document.body.classList.toggle("panel-ferme", deja);
+}
+$("#tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-tab]"); if(b) ouvrirOnglet(b.dataset.tab); });
+ouvrirOnglet("champ");
+if(innerWidth<760 || innerHeight>innerWidth) document.body.classList.add("panel-ferme");
+function setMode(m){ P.mode=m; document.body.dataset.mode=m;
+  $("#modeTable").classList.toggle("active",m==="table");
+  $("#modeBallet").classList.toggle("active",m==="ballet");
+  if(m==="ballet"){ choreoStart=performance.now()/1000;
+    if(P.choreo!=="auto"){ choreoIndex=CHOREOS.findIndex(c=>c.id===P.choreo); }
+    showHint("Le Ballet commence : touche pour improviser"); }
+  lastUserAction=performance.now(); updateStatus(); }
+$("#modeTable").onclick=()=>setMode("table");
+$("#modeBallet").onclick=()=>setMode("ballet");
+
+const choreoChips=$("#choreoChips");
+function addChip(label,id){ const b=document.createElement("button"); b.className="chip"+(P.choreo===id?" active":"");
+  b.textContent=label; b.onclick=()=>{ P.choreo=id;
+    choreoChips.querySelectorAll(".chip").forEach(c=>c.classList.remove("active")); b.classList.add("active");
+    if(id!=="auto"){ choreoIndex=CHOREOS.findIndex(c=>c.id===id); }
+    choreoStart=performance.now()/1000; setMode("ballet"); };
+  choreoChips.appendChild(b); }
+addChip("✦ Auto (enchaînement)","auto");
+for(const c of CHOREOS) addChip(c.name,c.id);
+
+/* — Scènes de laboratoire : configurations toutes faites — */
+function setSlider(id,v){ const el=$(id); el.value=v; el.dispatchEvent(new Event("input")); }
+const SCENES=[
+ ["Mer calme", ()=>{ setMode("table"); pinned.length=0; syncPinMarkers();
+   setSlider("#sIntensity",65); setSlider("#sDepth",72); setSlider("#sVisc",62); resetFluid(); }],
+ ["Première pointe", ()=>{ setMode("table"); pinned.length=0; pinned.push({x:0.05,z:-0.02,polarity:1}); syncPinMarkers();
+   setSlider("#sIntensity",95); setSlider("#sDepth",35); setSlider("#sSpacing",46); updateStatus(); }],
+ ["Forêt de pointes", ()=>{ setMode("table"); pinned.length=0;
+   for(const [x,z] of [[0,0],[-0.38,-0.28],[0.38,-0.28],[-0.38,0.30],[0.38,0.30]]) pinned.push({x,z,polarity:1});
+   syncPinMarkers(); setSlider("#sIntensity",135); setSlider("#sDepth",24); setSlider("#sSpacing",28); setSlider("#sVolume",112); updateStatus(); }],
+ ["Dipôle + / −", ()=>{ setMode("table"); pinned.length=0;
+   pinned.push({x:-0.42,z:0,polarity:1},{x:0.42,z:0,polarity:-1}); syncPinMarkers();
+   setSlider("#sIntensity",120); if(!P.showField) $("#tField").click(); updateStatus(); }],
+ ["Couronne", ()=>{ setMode("table"); pinned.length=0;
+   for(const m of ringMagnets(7,0.55,0.3,1,0)) pinned.push({x:m.x,z:m.z,polarity:1});
+   syncPinMarkers(); setSlider("#sIntensity",118); setSlider("#sDepth",22); setSlider("#sSpacing",30); updateStatus(); }],
+ ["Hérisson géant", ()=>{ setMode("table"); pinned.length=0; pinned.push({x:0,z:0,polarity:1}); syncPinMarkers();
+   setSlider("#sIntensity",160); setSlider("#sDepth",96); setSlider("#sSpacing",62); setSlider("#sVolume",128); updateStatus(); }],
+ ["Damier + / −", ()=>{ setMode("table"); pinned.length=0;
+   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++) pinned.push({x:i*0.46,z:j*0.46,polarity:(i+j)%2===0?1:-1});
+   syncPinMarkers(); setSlider("#sIntensity",130); setSlider("#sDepth",26); setSlider("#sSpacing",34); updateStatus(); }],
+ ["Tempête (ballet)", ()=>{ P.choreo="cath";
+   choreoChips.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c.textContent==="Cathédrale"));
+   setSlider("#sIntensity",150); setMode("ballet"); }],
+];
+const sceneChips=$("#sceneChips");
+for(const [label,fn] of SCENES){ const b=document.createElement("button"); b.className="chip"; b.textContent=label;
+  b.onclick=()=>{ fn(); showHint("Scène : "+label); }; sceneChips.appendChild(b); }
+
+/* — Photo : capture PNG du rendu courant — */
+let capturePending=false;
+$("#btnPhoto").onclick=()=>{ capturePending=true; };
+
+/* — Inclinaison par le capteur de la tablette — */
+const tiltVec={x:0,z:0}; let tiltSeen=false;
+function onTilt(e){ if(e.beta==null && e.gamma==null) return; tiltSeen=true;
+  let gx=clamp((e.gamma||0)/28,-1,1), gz=clamp(((e.beta||0)-32)/28,-1,1);
+  if(innerWidth>innerHeight){ const t=gx; gx=clamp(((e.beta||0)-32)/28,-1,1); gz=-t; }
+  tiltVec.x=gx; tiltVec.z=gz; }
+bindToggle("#tTilt",false,async on=>{
+  if(on){
+    if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission==="function"){
+      try{ await DeviceOrientationEvent.requestPermission(); }catch(err){} }
+    addEventListener("deviceorientation",onTilt); tiltSeen=false;
+    setTimeout(()=>showHint(tiltSeen?"Incline la tablette : le liquide cherche le bas de la pente":"Pas de capteur d'inclinaison ici"),1300);
+  } else { removeEventListener("deviceorientation",onTilt); tiltVec.x=0; tiltVec.z=0; }
+});
+
+/* — Qualité graphique — */
+let qualityMode="auto";
+$("#qualityChips").addEventListener("click",e=>{ const b=e.target.closest("[data-q]"); if(!b) return;
+  qualityMode=b.dataset.q;
+  $("#qualityChips").querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c===b));
+  if(qualityMode==="eco") perfScale=0.55; else perfScale=1;
+  resize(); showHint("Qualité : "+b.textContent); });
+
+$("#lightChips").addEventListener("click",e=>{ const b=e.target.closest("[data-light]"); if(!b)return;
+  P.preset=+b.dataset.light;
+  $("#lightChips").querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c===b)); });
+
+function bindToggle(id,initial,fn){ const el=$(id); el.classList.toggle("on",initial);
+  el.addEventListener("click",()=>{ const on=!el.classList.contains("on");
+    el.classList.toggle("on",on); fn(on); }); }
+bindToggle("#tField",false,on=>{P.showField=on; showHint(on?"Champ magnétique visible":"Champ masqué");});
+bindToggle("#tSound",false,on=>{P.sound=on; Sound.toggle(on); majSon(on);});
+function majSon(on){ const b=$("#btnSon"); b.setAttribute("aria-pressed",on); b.style.color=on?"#ffd9a0":""; b.style.borderColor=on?"#ffd9a0":"";
+  b.querySelector(".ondes").style.display=on?"":"none"; b.querySelector(".croix").style.display=on?"none":""; }
+$("#btnSon").onclick=()=>{ $("#tSound").click(); showHint(P.sound?"Son activé":"Son coupé"); };
+bindToggle("#tPolarity",false,on=>{P.polarity=on?-1:1;
+  showHint(on?"Polarité inverse : le liquide fuit tes doigts":"Les aimants attirent de nouveau");});
+
+$("#btnCalm").onclick=()=>{ resetFluid(); showHint("Surface apaisée"); };
+$("#btnUnpin").onclick=()=>{ pinned.length=0; syncPinMarkers(); updateStatus(); };
+$("#btnHide").onclick=()=>document.body.classList.add("ui-hidden");
+$("#showPanel").onclick=()=>document.body.classList.remove("ui-hidden");
+$("#btnFull").onclick=()=>{ const el=document.documentElement;
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  else if(el.requestFullscreen) el.requestFullscreen().catch(()=>showHint("Plein écran refusé par le navigateur")); };
+$("#btnHelp").onclick=()=>$("#help").classList.add("open");
+$("#btnCloseHelp").onclick=()=>$("#help").classList.remove("open");
+$("#help").addEventListener("click",e=>{ if(e.target.id==="help") $("#help").classList.remove("open"); });
+const btnCam=$("#btnCam");
+function setCameraMode(on){ P.camera=on; if(on) P.cameraUsed=true; if(on) hoverMagnet=null; btnCam.classList.toggle("active",on);
+  canvas.style.cursor=on?"grab":"crosshair";
+  if(on) showHint("Caméra : glisse pour tourner, pince pour zoomer"); }
+btnCam.onclick=()=>setCameraMode(!P.camera);
+
+addEventListener("keydown",e=>{
+  if(e.key==="h"||e.key==="H") document.body.classList.toggle("ui-hidden");
+  else if(e.key==="t"||e.key==="T") setMode("table");
+  else if(e.key==="b"||e.key==="B") setMode("ballet");
+  else if(e.key==="c"||e.key==="C") setCameraMode(!P.camera);
+  else if(e.key==="f"||e.key==="F") $("#tField").click();
+  else if(e.key==="r"||e.key==="R") resetFluid();
+});
+
+/* marqueurs HTML des épingles (projetés chaque frame) */
+const markersEl=$("#markers");
+function syncPinMarkers(){
+  markersEl.innerHTML="";
+  pinned.forEach((p,i)=>{ const d=document.createElement("div");
+    d.className="pinMarker"+(p.polarity<0?" neg":""); d.textContent="✦"; d.dataset.i=i;
+    markersEl.appendChild(d); });
+}
+function updatePinMarkers(){
+  const kids=markersEl.children;
+  for(let i=0;i<pinned.length && i<kids.length;i++){
+    const s=worldToScreen(pinned[i].x,0.06,pinned[i].z);
+    kids[i].style.transform=`translate(${s.x}px,${s.y}px)`;
+    kids[i].style.opacity=s.behind?0:1;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   11. ENTRÉES TACTILES / SOURIS
+   · doigt posé = aimant (multitouch, pression exploitée si disponible)
+   · double tap / appui long = épingler · tap sur épingle = la retirer
+   · mode caméra : orbite + pincement · molette = zoom dans tous les modes
+════════════════════════════════════════════════════════════════════════ */
+const camPointers=new Map(); let pinchDist=0;
+let lastTap={t:0,x:0,z:0};
+function togglePin(x,z){
+  const i=pinned.findIndex(p=>Math.hypot(p.x-x,p.z-z)<0.17);
+  if(i>=0){ pinned.splice(i,1); showHint("Épingle retirée"); }
+  else if(pinned.length<6){ pinned.push({x,z,polarity:P.polarity}); showHint("Aimant épinglé ✦ — touche-le pour le retirer");
+    Sound.droplet(1); if(navigator.vibrate) navigator.vibrate(12); }
+  else showHint("Maximum 6 épingles");
+  syncPinMarkers(); updateStatus();
+}
+canvas.addEventListener("contextmenu",e=>e.preventDefault());
+canvas.addEventListener("pointerdown",e=>{
+  canvas.setPointerCapture(e.pointerId);
+  lastUserAction=performance.now();
+  const camGesture = P.camera || e.button===2 || e.shiftKey;
+  if(camGesture){ camPointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); 
+    if(camPointers.size===2){ const a=[...camPointers.values()];
+      pinchDist=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); }
+    return; }
+  const w=pointerRay(e.clientX,e.clientY); if(!w) return;
+  const now=performance.now();
+  // tap sur une épingle existante → retrait (et pas d'aimant fantôme)
+  const nearPin = pinned.some(p=>Math.hypot(p.x-w.x,p.z-w.z)<0.13);
+  const isDouble = now-lastTap.t<380 && Math.hypot(w.x-lastTap.x,w.z-lastTap.z)<0.20;
+  lastTap={t:now,x:w.x,z:w.z};
+  if(nearPin || isDouble){ togglePin(w.x,w.z);
+    touchMagnets.set(e.pointerId,{x:w.x,z:w.z,polarity:P.polarity,ramp:1,suppressed:true});
+    return; }
+  const m={x:w.x,z:w.z,polarity:P.polarity,ramp:0,pressure:1,
+           px:w.x,pz:w.z,speed:0,born:now,
+           longTimer:setTimeout(()=>{ if(touchMagnets.get(e.pointerId)===m && m.speed<0.35){
+             togglePin(m.x,m.z); m.suppressed=true; } },650)};
+  touchMagnets.set(e.pointerId,m);
+  spawnDroplets(w.x,w.z,0.7,4);
+  Sound.droplet(P.intensity);
+  if(P.mode==="ballet") balletTouchUntil=now+2600;
+});
+canvas.addEventListener("pointermove",e=>{
+  lastUserAction=performance.now();
+  if(camPointers.has(e.pointerId)){
+    const prev=camPointers.get(e.pointerId);
+    const dx=e.clientX-prev.x, dy=e.clientY-prev.y;
+    camPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(camPointers.size===1){ cam.az-=dx*0.0052; cam.pol=clamp(cam.pol-dy*0.0042,0.14,1.45); }
+    else if(camPointers.size===2){ const a=[...camPointers.values()];
+      const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+      if(pinchDist>0) cam.dist=clamp(cam.dist*pinchDist/Math.max(d,1),1.15,6.5);
+      pinchDist=d; }
+    return;
+  }
+  const w=pointerRay(e.clientX,e.clientY);
+  if(e.pointerType==="mouse" && !touchMagnets.has(e.pointerId)){
+    hoverMagnet = (!P.camera && w)? w : null; return; }
+  const m=touchMagnets.get(e.pointerId); if(!m||!w) return;
+  const vx=(w.x-m.x), vz=(w.z-m.z);
+  m.speed = lerp(m.speed, Math.hypot(vx,vz)*26, 0.35);
+  m.x=w.x; m.z=w.z;
+  const nowMs=performance.now();
+  if(m.speed>1.6 && nowMs-(m.dropT||0)>95){ m.dropT=nowMs;
+    spawnDroplets(m.x,m.z, clamp(m.speed/3,0.6,1.6), 5); }
+  if(e.pressure>0) m.pressure=0.55+e.pressure*0.75;
+  if(P.mode==="ballet") balletTouchUntil=performance.now()+2600;
+});
+function endPointer(e){
+  camPointers.delete(e.pointerId);
+  const m=touchMagnets.get(e.pointerId);
+  if(m){ clearTimeout(m.longTimer); touchMagnets.delete(e.pointerId); }
+  if(camPointers.size<2) pinchDist=0;
+  lastUserAction=performance.now();
+}
+canvas.addEventListener("pointerup",endPointer);
+canvas.addEventListener("pointercancel",endPointer);
+canvas.addEventListener("pointerleave",e=>{ if(e.pointerType==="mouse") hoverMagnet=null; });
+canvas.addEventListener("wheel",e=>{ e.preventDefault();
+  cam.dist=clamp(cam.dist*(1+Math.sign(e.deltaY)*0.09),1.15,6.5);
+  lastUserAction=performance.now(); },{passive:false});
+
+/* filtrage des aimants supprimés (épinglés) */
+function activeTouchList(){ const o=[];
+  for(const m of touchMagnets.values()) if(!m.suppressed) o.push(m); return o; }
+// buildMagnets doit ignorer les aimants « suppressed » :
+const _buildMagnets = buildMagnets;
+
+/* ════════════════════════════════════════════════════════════════════════
+   12. BOUCLE PRINCIPALE
+════════════════════════════════════════════════════════════════════════ */
+function cadrerCamera(){
+  if(P.cameraUsed) return;
+  const asp=innerWidth/Math.max(innerHeight,1);
+  if(asp<0.8){ cam.pol=0.56; cam.dist=lerp(5.7,4.0,clamp((asp-0.45)/0.35,0,1)); cam.ty=-0.16;
+    cam.dist=Math.max(cam.dist, 1.27/(0.3764*asp)); }                 // la coupelle entière tient dans la largeur
+  else { cam.pol=0.88; cam.dist=3.35; cam.ty=0.02;
+    if(innerHeight<=480){ cam.dist=3.6; cam.ty=-0.04; } }          // téléphone couché : la coupelle entière, sous le titre
+}
+function resize(){
+  cadrerCamera();
+  let base=Math.min(devicePixelRatio||1, isCoarse?1.8:2);
+  if(!isCoarse && !window.VoyagesAndroid) base=Math.min(base, Math.sqrt(2073600/(innerWidth*innerHeight))); // ordinateur : 1920×1080 de rendu au plus
+  const dpr=base * perfScale;
+  const w=Math.floor(innerWidth*dpr), h=Math.floor(innerHeight*dpr);
+  if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
+}
+let perfScale=1, baisseA=-99, fpsAcc=0, fpsN=0, fpsTimer=0;
+addEventListener("resize",resize); resize();
+
+let prevT=performance.now()/1000;
+function frame(){
+  requestAnimationFrame(frame);
+  const now=performance.now()/1000;
+  let dtF=now-prevT; prevT=now;
+  if(!pretGL) return;                       // les programmes finissent de compiler : ni dessin, ni jugement de qualité
+  dtF=Math.min(dtF,0.05);
+  const tNow=now;
+
+  /* — aimants → uniforms — */
+  // (on reconstruit la liste en ignorant les doigts « suppresssed » d'épinglage)
+  const saved=[]; for(const [k,m] of touchMagnets) if(m.suppressed){ saved.push(k); }
+  const stash=new Map(); for(const k of saved){ stash.set(k,touchMagnets.get(k)); touchMagnets.delete(k); }
+  const count=buildMagnets(tNow);
+  for(const [k,m] of stash) touchMagnets.set(k,m);
+
+  /* — simulation : 2 sous-pas stables — */
+  const visc=P.viscosity;
+  gl.useProgram(simProg.p);
+  gl.uniform1i(simProg.u.u_count,count);
+  gl.uniform4fv(simProg.u.u_magnets,magnetData);
+  gl.uniform2f(simProg.u.u_texel,1/SIM_RES,1/SIM_RES);
+  gl.uniform1f(simProg.u.u_spacing,P.spacing);
+  gl.uniform1f(simProg.u.u_volumeAmp,0.75+P.volume*0.45);
+  gl.uniform1f(simProg.u.u_spikeAmp,1);
+  gl.uniform2f(simProg.u.u_tilt,tiltVec.x,tiltVec.z);
+  gl.uniform1f(simProg.u.u_damping,lerp(1.1,4.6,visc));
+  gl.uniform1f(simProg.u.u_diffusion,lerp(0.012,0.11,visc));
+  const SUB=2, sdt=Math.min(dtF,1/30)/SUB;
+  for(let s=0;s<SUB;s++){
+    gl.uniform1f(simProg.u.u_time,tNow+s*sdt);
+    gl.uniform1f(simProg.u.u_dt,sdt);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,simA.tex);
+    gl.uniform1i(simProg.u.u_state,0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,simB.fbo);
+    gl.viewport(0,0,SIM_RES,SIM_RES);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    const tmp=simA; simA=simB; simB=tmp;
+  }
+
+  /* — rendu scène — */
+  const asp=canvas.width/Math.max(canvas.height,1);
+  const {vp,eye}=viewProj(asp);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clearColor(0.012,0.014,0.018,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, P.preset===5?texMatin:texNuit);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texPlateau);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.useProgram(dishProg.p);
+  if(dishProg.u.u_env) gl.uniform1i(dishProg.u.u_env,1);
+  if(dishProg.u.u_wood) gl.uniform1i(dishProg.u.u_wood,2);
+  gl.uniformMatrix4fv(dishProg.u.u_vp,false,vp);
+  gl.uniform3f(dishProg.u.u_cam,eye[0],eye[1],eye[2]);
+  gl.uniform1i(dishProg.u.u_preset,P.preset);
+  gl.uniform1f(dishProg.u.u_time,tNow);
+  gl.uniform1f(dishProg.u.u_showField,P.showField?1:0);
+  gl.uniform1i(dishProg.u.u_count,count);
+  gl.uniform4fv(dishProg.u.u_magnets,magnetData);
+  gl.bindVertexArray(dishGeo.vao);
+  gl.drawElements(gl.TRIANGLES,dishGeo.count,gl.UNSIGNED_INT,0);
+
+  if(P.mode==="ballet" && touchMagnets.size===0) cam.az += dtF*0.021;  // lente dérive cinématographique
+  gl.useProgram(fluidProg.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,simA.tex);
+  gl.uniform1i(fluidProg.u.u_height,0);
+  if(fluidProg.u.u_env) gl.uniform1i(fluidProg.u.u_env,1);
+  gl.uniformMatrix4fv(fluidProg.u.u_vp,false,vp);
+  gl.uniform3f(fluidProg.u.u_cam,eye[0],eye[1],eye[2]);
+  gl.uniform2f(fluidProg.u.u_texel,1/SIM_RES,1/SIM_RES);
+  gl.uniform1f(fluidProg.u.u_time,tNow);
+  gl.uniform1f(fluidProg.u.u_heightScale,0.58+P.volume*0.38);
+  gl.uniform1f(fluidProg.u.u_showField,P.showField?1:0);
+  gl.uniform1f(fluidProg.u.u_normalStep, cam.dist>2.6?2.0:1.4);
+  gl.uniform1i(fluidProg.u.u_preset,P.preset);
+  gl.uniform1i(fluidProg.u.u_count,count);
+  gl.uniform4fv(fluidProg.u.u_magnets,magnetData);
+  gl.bindVertexArray(fluidGeo.vao);
+  gl.drawElements(gl.TRIANGLES,fluidGeo.count,gl.UNSIGNED_INT,0);
+  gl.bindVertexArray(null);
+
+  updateDroplets(dtF);
+  drawDroplets(vp,eye);
+
+  if(capturePending){ capturePending=false;
+    canvas.toBlob(b=>{ if(!b) return;
+      const nom="herisson-liquide-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")+".png";
+      if(window.SOCLE&&SOCLE.exporter){ SOCLE.exporter(b,nom,"image/png").then(()=>showHint("Photo enregistrée")); return; }
+      const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=nom;
+      a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+      showHint("Photo enregistrée dans tes téléchargements"); },"image/png"); }
+
+  updatePinMarkers();
+
+  /* — son : énergie ≈ champ moyen + agitation des doigts — */
+  let energy=0; for(let i=0;i<count;i++) energy+=Math.abs(magnetData[i*4+2]);
+  energy=clamp(energy/Math.max(count,1)*0.8,0,1.2);
+  Sound.update(energy,tNow);
+
+  /* — adaptation qualité : si le GPU peine, on baisse la résolution d'affichage — */
+  fpsAcc+=dtF; fpsN++; fpsTimer+=dtF;
+  if(fpsTimer>2.5){ const avg=fpsAcc/Math.max(fpsN,1);
+    /* seuil sous 30 images/s : un écran bridé à 30 n'est pas une surcharge. La taille change entre deux images, sinon le canevas effacé fait un éclair noir. */
+    if(qualityMode==="auto"){
+      const vise=avg>1/27?Math.max(0.55,perfScale-0.18):avg<1/52?Math.min(1,perfScale+0.09):perfScale;
+      if(vise<perfScale) baisseA=now;
+      if(vise!==perfScale && (vise<perfScale || now-baisseA>20)){ perfScale=vise; setTimeout(resize,0); }
+    }
+    fpsAcc=0;fpsN=0;fpsTimer=0; }
+}
+/* — socle commun : écran gardé allumé, retour, contexte WebGL — */
+if(window.SOCLE){
+  SOCLE.veille.garder();
+  /* l'interface s'efface au bout de 30 s sans geste (panneau replié, aide fermée) ; un toucher la ramène */
+  SOCLE.effacer({ cible:document.body, classe:"ui-hidden", delai:30, garder:()=>$("#help").classList.contains("open")||!document.body.classList.contains("panel-ferme") });
+  SOCLE.retour.ajouter(()=>{
+    const aide=$("#help"); if(aide.classList.contains("open")){ aide.classList.remove("open"); return true; }
+    if(document.body.classList.contains("ui-hidden")){ document.body.classList.remove("ui-hidden"); return true; }
+    if(!document.body.classList.contains("panel-ferme")){ document.body.classList.add("panel-ferme"); return true; }
+    return false; });
+  /* tout vit dans un seul script : au retour du contexte, on repart d'une page neuve plutôt que de refaire chaque ressource */
+  SOCLE.gardeGL(canvas,{ perdu(){}, restaure(){ location.reload(); } });
+}
+attendreGL();
+requestAnimationFrame(frame);
+setTimeout(()=>showHint("Touche la flaque : tes doigts sont des aimants",4200),700);
+updateStatus();
+</script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+/* La Fourmilière — feuille de style unique de la coquille et de l'interface (accueil, médaillon, dock, tiroirs, feuilles,
+   atlas sur papier de carnet, réglages, voyage). Tactile d'abord, cibles ≥ 40 px, lisible en 390 × 844 portrait et en paysage.
+   Les variables --encre, --doux, --accent, --bord, --sans reprises par la brique régie sont définies ici. */
+:root{
+  --fond:#120c07; --verre:#1c130ae6; --verre2:#241810f2; --encre:#fff4dc; --doux:#c9d6cc; --accent:#f0b458; --accent2:#ffd58f;
+  --bord:#ffffff2a; --sans:'Voyages Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --serif:'Voyages Serif',Georgia,'Times New Roman',serif;
+  --papier-c:#f0e4cb; --papier-e:#3a2c1e; --papier-d:#6b5640; --fo-papier:none;
+  --haut:max(10px,env(safe-area-inset-top)); --bas:max(10px,env(safe-area-inset-bottom));
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fond);color:var(--encre);font:14px/1.45 var(--sans);overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;background:var(--verre);border:1px solid var(--bord);border-radius:22px;min-height:40px;padding:8px 14px}
+button:hover,button:focus-visible{border-color:var(--accent);color:var(--accent2)}
+button.on{border-color:var(--accent);color:var(--accent2);background:#3a2a14e8}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fo-cache{display:none!important}
+svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ─── Scène ─── */
+#fo-scene{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#fo-voile{position:fixed;inset:0;background:#050302;opacity:0;pointer-events:none;z-index:5;transition:opacity .12s linear}
+#fo-voile.boot{opacity:1;transition:opacity 1.6s ease}
+
+/* ─── Interface au-dessus de la scène ─── */
+#fo-ui{position:fixed;inset:0;pointer-events:none;z-index:10;transition:opacity .6s}
+#fo-ui>*{pointer-events:auto}
+#fo-ui.discret{opacity:0}
+#fo-ui.discret.reveil{opacity:1}
+#fo-medaillon{position:absolute;top:var(--haut);left:10px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 170px);padding:4px 14px 4px 4px;border-radius:30px;text-align:left;background:#150e08e6;box-shadow:0 4px 18px #0004}
+#fo-medaillon .fo-vignette{display:block;width:38px;height:38px;border-radius:50%;background:#3a2a14 center/cover;flex:none;box-shadow:inset 0 0 0 1px #ffffff30}
+#fo-medaillon small{display:block;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:#f0cf94;white-space:nowrap}
+#fo-medaillon b{display:block;font:17px/1.15 var(--serif);font-weight:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fo-medaillon i{display:block;font-size:12px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fo-medaillon>span{min-width:0}
+#fo-haut{position:absolute;top:var(--haut);right:10px;display:flex;gap:6px}
+.rond{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:#150e08d9}
+#fo-dock{position:absolute;left:50%;bottom:var(--bas);transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:30px;background:#140d07eb;border:1px solid var(--bord);max-width:calc(100% - 16px);box-shadow:0 6px 24px #0005}
+#fo-dock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px;padding:6px 8px 5px;border:1px solid transparent;border-radius:24px;background:transparent;font-size:12px;line-height:1.1}
+#fo-dock button.on{background:#3a2a14;border-color:#f0b45888}
+#fo-tiroir{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bas) + 66px);width:min(640px,calc(100% - 16px));max-height:44dvh;overflow:auto;padding:10px 12px;border-radius:20px;background:var(--verre);border:1px solid var(--bord);box-shadow:0 8px 28px #0006;scrollbfo-width:thin}
+#fo-tiroir:empty{display:none}
+#fo-tiroir .rang{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#fo-tiroir .rang+.rang{margin-top:8px}
+#fo-tiroir button{min-height:38px;padding:6px 12px;font-size:13px}
+#fo-tiroir .vit{min-width:46px;padding:4px 8px}
+#fo-tiroir .rond{width:40px;height:40px;min-height:40px}
+#fo-tiroir .petit{min-height:34px;padding:4px 12px;font-size:12.5px}
+#fo-tiroir small{color:var(--doux);font-size:12px}
+#fo-tiroir label{display:flex;align-items:center;gap:6px;font-size:13px}
+.fo-frise{position:relative;height:30px;margin:2px 0 6px;border-radius:15px;background:#ffffff10;touch-action:none;cursor:pointer}
+.fo-frise i{position:absolute;left:0;top:0;bottom:0;border-radius:15px;background:linefo-gradient(90deg,#f0b45833,#f0b458aa);pointer-events:none}
+.fo-frise b{position:absolute;top:6px;bottom:6px;width:1px;background:#fff6;pointer-events:none}
+.fo-etape-nom{font:italic 15px var(--serif);color:var(--accent2);background:none;border:none;padding:4px 2px;min-height:34px;text-decoration:underline dotted #f0b45888;text-underline-offset:4px}
+#fo-legende{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bas) + 70px);max-width:min(560px,calc(100% - 32px));text-align:center;font:italic 15px/1.35 var(--serif);color:#fff8e8;text-shadow:0 1px 3px #000,0 0 12px #0008;pointer-events:none;opacity:0;transition:opacity .9s}
+#fo-legende.visible{opacity:.95}
+#fo-ui.tiroir-ouvert #fo-legende{bottom:calc(var(--bas) + 70px + var(--h-tiroir,0px))}
+#fo-toast{position:absolute;left:50%;top:calc(var(--haut) + 56px);transform:translate(-50%,-8px);max-width:calc(100% - 24px);padding:9px 16px;border-radius:20px;background:#241810f2;border:1px solid #f0b45855;font-size:13px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;text-align:center}
+#fo-toast.visible{opacity:1;transform:translate(-50%,0)}
+
+/* ─── Accueil (menu unique) ─── */
+#fo-accueil{position:fixed;inset:0;z-index:30;overflow:auto;padding:calc(var(--haut) + 8px) 16px calc(var(--bas) + 20px);background:radial-gradient(ellipse at 50% 0,#4a3016e6,#120c07f2 70%);backdrop-filter:blur(3px);opacity:1;transition:opacity .5s}
+#fo-accueil.ferme{opacity:0;pointer-events:none}
+#fo-accueil .tete{max-width:980px;margin:0 auto 14px;display:flex;align-items:flex-start;gap:12px}
+#fo-accueil h1{font:normal clamp(34px,8vw,58px)/1 var(--serif);margin:6px 0 4px;letter-spacing:.5px}
+#fo-accueil .sous{color:#f0cf94;font-size:12px;letter-spacing:2.4px;text-transform:uppercase}
+#fo-accueil .intro{color:var(--doux);max-width:640px;margin:6px 0 0;font-size:14px}
+#fo-accueil .fermer{margin-left:auto}
+#fo-accueil .actions{max-width:980px;margin:0 auto 16px;display:flex;flex-wrap:wrap;gap:8px}
+#fo-accueil .actions button{display:flex;align-items:center;gap:8px}
+#fo-accueil .actions .fo-cta{background:#4a3515;border-color:var(--accent);color:var(--accent2)}
+#fo-accueil h2{max-width:980px;margin:18px auto 8px;font:normal 20px var(--serif);color:#f0cf94}
+.fo-cartes{max-width:980px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.fo-cartes button{padding:0;border-radius:16px;overflow:hidden;text-align:left;background:#150e08;display:flex;flex-direction:column;min-height:0}
+.fo-cartes span.vig{margin:0;display:block;width:100%;aspect-ratio:4/3;background:#3a2a14 center/cover;position:relative}
+.fo-cartes .vig::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0000 55%,#150e0899)}
+.fo-cartes b{font:normal 17px/1.15 var(--serif);margin:8px 10px 2px}
+.fo-cartes i{font-size:12px;color:#d9c79c;margin:0 10px}
+.fo-cartes span{font-size:12px;color:var(--doux);margin:3px 10px 10px;line-height:1.35}
+.fo-cartes .nuit .vig{filter:brightness(.8) saturate(.85) hue-rotate(185deg)}
+.fo-cartes .bientot{opacity:.55}
+@media (max-width:520px){.fo-cartes{grid-template-columns:1fr 1fr;gap:8px}.fo-cartes b{font-size:15px}.fo-cartes span{display:none}}
+
+/* ─── Feuilles (atlas, fiches, réglages, à propos) ─── */
+.fo-feuille{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:88dvh;display:flex;flex-direction:column;border-radius:22px 22px 0 0;background:var(--papier-c) var(--fo-papier) center/512px repeat;color:var(--papier-e);box-shadow:0 -10px 40px #0008;transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--bas)}
+.fo-feuille.ouverte{transform:none}
+.fo-feuille.sombre{background:var(--verre2);color:var(--encre)}
+.fo-feuille-tete{display:flex;align-items:center;gap:8px;padding:12px 12px 6px 18px}
+.fo-feuille-tete h2{flex:1;margin:0;font:normal 22px/1.15 var(--serif)}
+.fo-feuille-tete button{flex:none}
+.fo-feuille:not(.sombre) button{background:#fffaf0aa;border-color:#3a2c1e33;color:var(--papier-e)}
+.fo-feuille:not(.sombre) button:hover,.fo-feuille:not(.sombre) button:focus-visible{border-color:#8a5a2b;color:#5a3a1a}
+.fo-feuille:not(.sombre) button.on{background:#3a2c1e;color:#f6ecd6;border-color:#3a2c1e}
+.fo-feuille-corps{overflow:auto;padding:4px 18px 22px;overscroll-behavior:contain;scrollbfo-width:thin}
+.fo-feuille-corps p{margin:8px 0;line-height:1.55}
+#fo-cache-feuille{position:fixed;inset:0;z-index:39;background:#0006;opacity:0;pointer-events:none;transition:opacity .3s}
+#fo-cache-feuille.visible{opacity:1;pointer-events:auto}
+@media (orientation:landscape) and (min-width:700px){
+  .fo-feuille{left:auto;top:0;width:min(440px,46vw);max-height:none;border-radius:22px 0 0 22px;transform:translateX(105%);padding-top:var(--haut)}
+  .fo-feuille.ouverte{transform:none}
+}
+/* atlas */
+#fo-cherche{width:100%;min-height:42px;padding:8px 14px;border-radius:21px;border:1px solid #3a2c1e44;background:#fffaf0cc;color:var(--papier-e)}
+.fo-onglets{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbfo-width:none}
+.fo-onglets button{flex:none;min-height:34px;padding:4px 12px;font-size:12.5px}
+.fo-compte{display:block;color:var(--papier-d);margin:2px 0 6px;font-size:12px}
+.fo-grille{display:grid;grid-template-columns:1fr;gap:6px}
+@media (min-width:600px){.fo-grille{grid-template-columns:1fr 1fr}}
+.fo-carte{display:flex;align-items:center;gap:10px;text-align:left;padding:5px 10px 5px 5px!important;border-radius:14px!important;position:relative}
+.fo-carte canvas{width:96px;height:72px;border-radius:10px;flex:none;background:#fffaf060}
+.fo-carte b{display:block;font:normal 16px/1.2 var(--serif)}
+.fo-carte small{display:block;font-size:12px;color:var(--papier-d);font-style:italic}
+.fo-carte.notion small{font-style:normal}
+.fo-carte .fo-preuve{position:absolute;right:8px;top:6px}
+.fo-preuve{display:inline-block;font:12px var(--sans);letter-spacing:.6px;text-transform:uppercase;padding:2px 8px;border-radius:10px;border:1px solid currentColor;color:#3f6b3a;margin:4px 0;cursor:help}
+.fo-preuve.int{color:#8a5a12}.fo-preuve.ima{color:#6a3f9a}
+.fo-planche{margin:2px 0 6px;border-radius:12px;overflow:hidden;background:#fffaf04d;box-shadow:inset 0 0 0 1px #3a2c1e1f}
+.fo-planche canvas{display:block;width:100%}
+.fo-latin{margin:6px 0 2px!important;color:var(--papier-d)}
+.fo-meta{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0;font-size:13px}
+.fo-meta dt{color:var(--papier-d);font-style:italic}.fo-meta dd{margin:0}
+.fo-texte{font-size:15px}
+.fo-plus,.fo-refs{margin:10px 0;border-top:1px solid #3a2c1e26;padding-top:8px}
+.fo-plus summary,.fo-refs summary{cursor:pointer;color:#7a4a1e;font-style:italic;min-height:30px}
+.fo-refs ol{padding-left:20px;font-size:12px;color:var(--papier-d)}
+.fo-etapes{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.fo-etapes button{text-align:left}
+.fo-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.fo-cta{background:#3a2c1e!important;color:#f6ecd6!important;border-color:#3a2c1e!important}
+/* réglages (feuille sombre) */
+.fo-reglage{margin:10px 0 14px}
+.fo-reglage label{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.fo-reglage small{color:var(--doux)}
+.fo-reglage input[type=range]{width:100%;accent-color:var(--accent);min-height:30px}
+.fo-reglage .rang{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.fo-reglage .rang button{min-height:36px;padding:5px 12px;font-size:13px}
+.fo-bascule{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-top:1px solid var(--bord);padding:4px 0}
+.fo-bascule input{width:22px;height:22px;accent-color:var(--accent)}
+.fo-apropos h3{font:normal 17px var(--serif);color:#f0cf94;margin:16px 0 4px}
+.fo-apropos pre{white-space:pre-wrap;font-size:12px;color:var(--doux)}
+.fo-apropos details{margin:8px 0;border-top:1px solid var(--bord);padding-top:6px}
+.fo-apropos summary{cursor:pointer;color:#f0cf94;min-height:30px}
+
+/* ─── Voyage ─── */
+#fo-voyage{position:fixed;z-index:20;left:50%;top:calc(var(--haut) + 56px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 4px 4px 14px;border-radius:24px;background:#150e08d0;border:1px solid var(--bord);font-size:12px;color:var(--doux);white-space:nowrap}
+#fo-voyage button{min-height:34px;padding:4px 12px;font-size:12px}
+#fo-titre-voyage{position:fixed;z-index:20;left:0;right:0;bottom:calc(var(--bas) + 86px);text-align:center;pointer-events:none;opacity:0;transition:opacity 1.6s;padding:0 18px}
+#fo-titre-voyage.visible{opacity:1}
+#fo-titre-voyage b{display:block;font:normal clamp(24px,6vw,36px)/1.1 var(--serif);text-shadow:0 2px 8px #000}
+#fo-titre-voyage i{display:block;color:#f0cf94;margin-top:2px;text-shadow:0 1px 4px #000}
+#fo-titre-voyage span{display:block;max-width:520px;margin:8px auto 0;font:italic 15px/1.4 var(--serif);color:#fff6e4;text-shadow:0 1px 4px #000}
+body.voyage #fo-dock,body.voyage #fo-tiroir{opacity:0;pointer-events:none;transition:opacity .6s}
+body.voyage.reveil #fo-dock{opacity:1;pointer-events:auto}
+
+/* ─── Régie (brique générique) en feuille ─── */
+#fo-regie{position:fixed;z-index:35;left:0;right:0;bottom:0;max-height:58dvh;overflow:auto;background:var(--verre2);border-radius:20px 20px 0 0;border-top:1px solid var(--bord);padding:8px 10px calc(var(--bas) + 6px)}
+@media (orientation:landscape) and (min-width:700px){#fo-regie{left:auto;top:0;width:min(420px,44vw);max-height:none;border-radius:20px 0 0 20px}}
+
+@media (max-width:400px){
+  #fo-dock button{min-width:52px;padding:6px 5px 5px;font-size:12px}
+  #fo-medaillon b{font-size:15px}
+  #fo-medaillon{max-width:calc(100% - 160px)}
+}
+@media (max-height:460px){
+  #fo-dock button{flex-direction:row;gap:5px;min-height:40px;padding:4px 10px}
+  #fo-tiroir{max-height:52dvh;bottom:calc(var(--bas) + 54px)}
+  #fo-legende{bottom:calc(var(--bas) + 56px)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ─── Spécifique à la Fourmilière ─── */
+#fo-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#fo-scene canvas.fo-sur{pointer-events:none}
+#fo-horloge{position:absolute;top:calc(var(--haut) + 62px);left:14px;font:italic 12.5px/1.2 var(--serif);color:#fff2d6;text-shadow:0 1px 3px #000,0 0 10px #000a;pointer-events:none;max-width:60%}
+#fo-horloge b{font-weight:normal;color:var(--accent2)}
+.fo-cartes .tag{display:inline-block;margin:0 10px;font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--accent)}
+.fo-cartes .tag.imag{color:#c9a0ff}
+#fo-accueil .groupe-intro{max-width:980px;margin:-2px auto 10px;color:var(--doux);font-size:13px}
+#fo-fourmi{position:absolute;left:50%;top:calc(var(--haut) + 74px);transform:translateX(-50%);width:min(380px,calc(100% - 20px));padding:10px 12px;border-radius:18px;background:var(--verre2);border:1px solid #f0b45855;box-shadow:0 6px 24px #0007}
+#fo-fourmi b{font:normal 17px/1.2 var(--serif);display:block}
+#fo-fourmi i{display:block;color:var(--accent2);font-size:12.5px;margin:1px 0 4px}
+#fo-fourmi p{margin:2px 0 8px;font-size:13px;color:var(--doux)}
+#fo-fourmi .rang{display:flex;gap:6px;flex-wrap:wrap}
+#fo-fourmi button{min-height:34px;padding:4px 12px;font-size:12.5px}
+.fo-outils{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;width:100%}
+#fo-tiroir .fo-outils button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:6px 4px;font-size:12px;line-height:1.15;border-radius:16px}
+.fo-aide{margin:8px 2px 2px;font:italic 14px/1.35 var(--serif);color:var(--accent2);width:100%}
+.fo-exps{display:flex;flex-direction:column;gap:6px;width:100%}
+#fo-tiroir .fo-exps button{text-align:left;border-radius:16px;min-height:0;padding:8px 12px}
+.fo-exps b{display:block;font:normal 15.5px/1.2 var(--serif)}
+.fo-exps small{display:block;color:var(--doux);font-size:12px;margin-top:2px}
+.fo-pas{width:100%}
+.fo-pas h3{margin:0 0 2px;font:normal 17px/1.2 var(--serif);color:var(--accent2)}
+.fo-pas p{margin:4px 0 8px;font-size:13.5px;line-height:1.45}
+.fo-pas .nb{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent)}
+.fo-jauge{position:relative;height:22px;border-radius:11px;background:#ffffff14;overflow:hidden;margin:6px 0}
+.fo-jauge i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#f0b45866,#f0b458cc)}
+.fo-jauge i.b{left:auto;right:0;background:linear-gradient(270deg,#7fc8ff55,#7fc8ffb0)}
+.fo-jauge span{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 10px;font-size:12px;text-shadow:0 1px 2px #000}
+.fo-journal{list-style:none;margin:0;padding:0}
+.fo-journal li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--bord);font-size:14px;line-height:1.35}
+.fo-journal li:first-child{border-top:0}
+.fo-journal time{flex:none;width:52px;color:var(--accent);font-size:12px;font-variant-numeric:tabular-nums;padding-top:1px}
+.fo-journal li.fort{font-family:var(--serif);color:var(--accent2)}
+/* atlas : cartes à vignette image */
+.fo-carte .vig{width:96px;height:72px;border-radius:10px;flex:none;background:#3a2a14 center/cover;box-shadow:inset 0 0 0 1px #0002}
+.fo-carte canvas{width:96px;height:72px;border-radius:10px;flex:none;background:#fffaf060}
+.fo-planche{margin:2px 0 6px;border-radius:12px;overflow:hidden;background:#fffaf04d;box-shadow:inset 0 0 0 1px #3a2c1e1f}
+.fo-planche canvas{display:block;width:100%}
+.fo-cible{display:inline-block;margin:2px 6px 2px 0}
+.fo-lien{background:none!important;border:none!important;padding:0!important;min-height:0!important;color:#7a4a1e!important;text-decoration:underline dotted;text-underline-offset:3px;font:inherit;border-radius:0!important}
+@media (max-width:400px){#fo-horloge{font-size:12px}}
+@media (max-height:460px){#fo-fourmi{top:calc(var(--haut) + 56px)}}
+.fo-bascule>span{display:block}.fo-bascule small{display:block;color:var(--doux);font-size:12px}
+body.voyage #fo-horloge{opacity:0;transition:opacity .6s}body.voyage.reveil #fo-horloge{opacity:1}
+
+/* ---- socle : cibles tactiles d'au moins 40 px (le dessin ne change presque pas, la zone d'appui grandit) ---- */
+button:not(#_){min-height:40px}
+.fo-reglage small,.fo-reglage [id$=V]{font-size:12px}
+button.rond{min-width:40px;flex:none}
+input[type=range]{height:40px}
+.vit,.petit{min-width:40px}
+#fo-tiroir .petit:not(#_),#fo-tiroir button:not(#_){min-height:40px}
+summary:not(#_){padding-block:10px}
+small:not(#_){font-size:12px}
+#fo-regie :is(button,select):not(#_){min-height:40px}
+#fo-regie input[type=range]:not(#_){height:40px}
+
+/* ---- téléphone couché : la scène d'abord ; panneaux sur le côté gauche (la languette de retour est à droite) ---- */
+@media (orientation:landscape) and (max-height:480px){
+  #fo-medaillon{left:max(10px,env(safe-area-inset-left));top:6px;padding:2px 12px 2px 3px;gap:8px}
+  #fo-medaillon small,#fo-medaillon i{display:none}
+  #fo-medaillon .fo-vignette{width:36px;height:36px}
+  #fo-medaillon b{font-size:15px}
+  #fo-horloge{top:54px;left:max(14px,env(safe-area-inset-left))}
+  #fo-haut{top:6px}
+  #fo-tiroir{left:max(8px,env(safe-area-inset-left));transform:none;width:min(300px,33vw);top:74px;bottom:auto;max-height:calc(100% - 74px - var(--bas) - 4px);padding:8px}
+  #fo-tiroir .rang{gap:5px}
+  #fo-tiroir .rang+.rang{margin-top:5px}
+  #fo-tiroir button:not(#_){padding:4px 10px}
+  #fo-ui.tiroir-ouvert #fo-dock{left:calc(50% + min(150px,16.5vw))}
+  #fo-ui.replie #fo-tiroir{display:none}
+  #fo-ui.replie.tiroir-ouvert #fo-dock{left:50%}
+  #fo-legende,#fo-ui.tiroir-ouvert #fo-legende{bottom:calc(var(--bas) + 54px)}
+  #fo-ui.tiroir-ouvert:not(.replie) #fo-legende{left:calc(50% + min(150px,16.5vw));max-width:min(560px,60vw)}
+  #fo-fourmi{left:max(8px,env(safe-area-inset-left));top:74px;transform:none;width:min(300px,33vw);max-height:calc(100% - 80px);overflow:auto}
+
+  #fo-accueil{padding:6px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left))}
+  #fo-accueil .tete{margin-bottom:6px;align-items:center}
+  #fo-accueil .tete>div{display:flex;align-items:center;gap:16px;min-width:0}
+  #fo-accueil .sous{display:none}
+  #fo-accueil h1{font-size:26px;margin:0;white-space:nowrap}
+  #fo-accueil .intro{margin:0;font-size:12.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #fo-accueil .actions{margin-bottom:3px;padding:3px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #fo-accueil .actions button{flex:none;padding:6px 14px}
+  #fo-accueil h2{margin:8px auto 6px;font-size:16px}
+  #fo-accueil .groupe-intro{display:none}
+  .fo-cartes{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px}
+  .fo-cartes button{flex:0 0 172px}
+  .fo-cartes span.vig{aspect-ratio:16/9;margin:0}
+  .fo-cartes b{font-size:15px;margin-top:6px}
+  .fo-cartes span{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+}

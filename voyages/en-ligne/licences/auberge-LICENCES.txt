@@ -1,0 +1,16 @@
+L'Auberge des témoins incompatibles
+Code et dessins du module : originaux. Aucune bibliothèque tierce.
+Briques communes du dépôt : socle (polices Gelasio et Atkinson Hyperlegible, SIL OFL 1.1), ecrin.
+Carte de la Lune (images/au-lune.webp, d'après la brique ciel) : Solar System Scope, CC BY 4.0,
+https://www.solarsystemscope.com/textures/ ; réduite et passée en niveaux de gris.
+Images : textures, cadres, décors et objets générés pour le projet (images/), découpés par détourage du fond.
+
+Phénomènes (principes repris, aucun dessin copié)
+- Dérive périphérique : A. Kitaoka et H. Ashida, « Phenomenal characteristics of the peripheral drift illusion », Vision, 2003.
+- Échiquier sous l'ombre : E. H. Adelson, 1995.
+- Mur du café : R. L. Gregory et P. Heard, Perception, 1979.
+- Tailles relatives : H. Ebbinghaus, vers 1890. Flèches : F. C. Müller-Lyer, 1889. Perspective : M. Ponzo, 1911.
+- M. White, Perception, 1979. T. Cornsweet, Visual Perception, 1970. G. Kanizsa, 1955. M.-E. Chevreul, 1839.
+- Pinna et Brelstaff, 2000. S. Anstis, 2003. H. Wallach, 1935. M. Shiffrar et M. Pavel, 1991. H. Munker, 1970.
+- J. Poggendorff, 1860. E. Hering, 1861. J. Zöllner, 1860. H. Ouchi, 1977. I. Troxler, 1804. R. Addams, 1834. L. A. Necker, 1832.
+- D. Purves et R. B. Lotto (contexte d'éclairage et effet de Cornsweet). G. Johansson, 1973 (points de mouvement). R. Rensink (cécité au changement).

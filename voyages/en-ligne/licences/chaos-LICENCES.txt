@@ -1,0 +1,14 @@
+Le Tisserand du chaos : ce qui est employé
+
+Aucune bibliothèque extérieure. Code du module écrit pour ce projet, à partir des équations publiées.
+Briques communes du projet : socle, gl, tirage, qualite, ecrin, coffre, son/sortie, regie, voyage (voyages/briques/).
+Polices : Gelasio (The Gelasio Project Authors) et Atkinson Hyperlegible (Braille Institute of America), SIL OFL 1.1 ;
+textes dans voyages/briques/socle/polices/.
+
+Références (méthodes et équations, aucun code repris)
+- P. Gray et S. K. Scott, « Autocatalytic reactions in the isothermal, continuous stirred tank reactor », Chemical Engineering Science, 1983 et 1984.
+- J. E. Pearson, « Complex patterns in a simple system », Science 261, 1993.
+- K. Sims, « Reaction-diffusion tutorial » (laplacien à neuf points).
+- J. Schnakenberg, « Simple chemical reaction systems with limit cycle behaviour », J. Theoretical Biology 81, 1979.
+- A. M. Turing, « The chemical basis of morphogenesis », Phil. Trans. R. Soc. B 237, 1952 ; J. D. Murray, « Mathematical Biology ».
+- H. Poincaré, « Les méthodes nouvelles de la mécanique céleste » (sections).

@@ -1,0 +1,25 @@
+La Lettre dans le sirop : crédits et licences (à compléter par chaque auteur de fichiers)
+
+Code du module : écrit pour l'atelier, sans bibliothèque extérieure.
+Briques communes reprises : socle, gl, ecrin, coffre, son/sortie (dossiers voisins de voyages/briques).
+Sons : fabriqués à la volée par Web Audio, aucun enregistrement.
+
+Polices : Gelasio (The Gelasio Project Authors) et Atkinson Hyperlegible (Braille Institute of America, Inc.),
+SIL Open Font License 1.1 ; textes des licences dans voyages/briques/socle/polices/.
+
+Calligraphies (si-plume.js, si-plume-lettres.js) : contours de la police Ballet, version 1.100, convertis en tracés.
+Copyright 2020 The Ballet Project Authors (https://github.com/Omnibus-Type/Ballet), SIL Open Font License 1.1
+(https://scripts.sil.org/OFL). Le texte complet de la licence est dans LICENCE-Ballet-OFL.txt, et en tête de la page autonome.
+
+Images du dossier images/ (noyer, chêne, papier, laiton, toile de reliure) : textures générées pour l'atelier,
+converties en WebP.
+
+Presse : la façon de soulever la feuille (surface développable, une ligne de contact avance, le papier suit un profil
+intégré depuis son angle) vient de la presse du module Graveur de l'atelier, réécrite ici.
+
+Références scientifiques (aucun code ni dessin repris) :
+- G. I. Taylor, film « Low Reynolds Number Flows », National Committee for Fluid Mechanics Films, 1967.
+- E. M. Purcell, « Life at low Reynolds number », American Journal of Physics, 1977.
+- Th. von Kármán, allée de tourbillons, 1911 ; H. Lamb, Hydrodynamics (rangée infinie de tourbillons), pour le champ
+  d'essai de la presse (si-essai.js).
+- Loi de Beer-Lambert pour l'absorbance des encres.

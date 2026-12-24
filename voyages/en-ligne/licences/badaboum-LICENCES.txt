@@ -1,0 +1,6 @@
+Badaboum & Fils : licences des briques
+
+Polices Bangers (© The Bangers Project Authors) et Lilita One (© Juan Montoreano), licence SIL Open Font License 1.1,
+reprises à la construction de ../fracas/fracas.css.
+three.js : ../refuge/vendor/ (licence MIT).
+Dessins (images/ et bf-rendu-images.js) : images fabriquées pour le projet.

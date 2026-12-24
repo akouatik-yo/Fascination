@@ -1,0 +1,1658 @@
+/* Résonance — feuille de style (toutes les classes propres au lecteur portent le préfixe rs- : Lumière et Sillage
+   partagent la page et ont des classes de même nom) (assemblée à partir du CSS compilé de la version reçue, élagué).
+   - La couche `base` est le reset habituel (le même que celui de Lumière et de Sillage) ; elle reste dans une couche
+     pour ne jamais l'emporter sur les styles des ateliers montés dans la page.
+   - Les règles propres à Résonance sont limitées à `.rs-player` et `.rs-work` (`:where` garde la même spécificité qu'avant)
+     afin de ne pas déborder sur Lumière et Sillage, qui vivent maintenant dans la même page.
+   - Les variables --accent, --fog et --line ne sont définies que sous .rs-player et sur le bouton de retour des ateliers (pas dans les ateliers eux-mêmes). */
+@layer base {
+  *,
+  :after,
+  :before,
+  ::backdrop {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  ::file-selector-button {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  html,
+  :host {
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    line-height: 1.5;
+    font-family: var(
+      --default-font-family,
+      ui-sans-serif,
+      system-ui,
+      sans-serif,
+      "Apple Color Emoji",
+      "Segoe UI Emoji",
+      "Segoe UI Symbol",
+      "Noto Color Emoji"
+    );
+    font-feature-settings: var(--default-font-feature-settings, normal);
+    font-variation-settings: var(--default-font-variation-settings, normal);
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  a {
+    color: inherit;
+    -webkit-text-decoration: inherit;
+    text-decoration: inherit;
+  }
+  b,
+  strong {
+    font-weight: bolder;
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(
+      --default-mono-font-family,
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Monaco,
+      Consolas,
+      "Liberation Mono",
+      "Courier New",
+      monospace
+    );
+    font-feature-settings: var(--default-mono-font-feature-settings, normal);
+    font-variation-settings: var(
+      --default-mono-font-variation-settings,
+      normal
+    );
+    font-size: 1em;
+  }
+  small {
+    font-size: 80%;
+  }
+  sub,
+  sup {
+    vertical-align: baseline;
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+  }
+  sub {
+    bottom: -0.25em;
+  }
+  sup {
+    top: -0.5em;
+  }
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+  :-moz-focusring {
+    outline: auto;
+  }
+  progress {
+    vertical-align: baseline;
+  }
+  summary {
+    display: list-item;
+  }
+  ol,
+  ul,
+  menu {
+    list-style: none;
+  }
+  img,
+  svg,
+  video,
+  canvas,
+  audio,
+  iframe,
+  embed,
+  object {
+    vertical-align: middle;
+    display: block;
+  }
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+  button,
+  input,
+  select,
+  optgroup,
+  textarea {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+  ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+  :where(select:is([multiple], [size])) optgroup {
+    font-weight: bolder;
+  }
+  :where(select:is([multiple], [size])) optgroup option {
+    padding-inline-start: 20px;
+  }
+  ::file-selector-button {
+    margin-inline-end: 4px;
+  }
+  ::placeholder {
+    opacity: 1;
+  }
+  @supports (not ((-webkit-appearance: -apple-pay-button))) or
+    (contain-intrinsic-size: 1px) {
+    ::placeholder {
+      color: currentColor;
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      ::placeholder {
+        color: color-mix(in oklab, currentcolor 50%, transparent);
+      }
+    }
+  }
+  textarea {
+    resize: vertical;
+  }
+  ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+  button,
+  input:where([type="button"], [type="reset"], [type="submit"]) {
+    appearance: button;
+  }
+  ::file-selector-button {
+    appearance: button;
+  }
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  :before,
+  :after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+:where(.rs-player) .rs-switches {
+  color: #d4dbd9;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  font: 500 13px system-ui;
+  display: flex;
+}
+:where(.rs-player) .rs-switches button,
+:where(.rs-player) .rs-switches select {
+  background: #0c0f0d;
+  border: 1px solid #ffffff19;
+  border-radius: 13px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-width: 40px;
+  min-height: 42px;
+  padding: 0 12px;
+  transition: all 0.18s;
+  display: flex;
+}
+:where(.rs-player) .rs-switches button:hover {
+  border-color: #e8d6b3a1;
+}
+:where(.rs-player) .rs-switches button[aria-pressed="true"] {
+  color: #ffbd8b;
+  background: #271c17;
+  border-color: #ffc29b66;
+}
+:where(.rs-player) .rs-pianobox {
+  flex-shrink: 0;
+}
+:where(.rs-player) .rs-switches {
+  justify-content: center;
+  margin-bottom: 6px;
+}
+:where(.rs-player) .rs-switches button,
+:where(.rs-player) .rs-switches select {
+  min-height: 33px;
+  padding: 0 9px;
+}
+:where(.rs-player) .rs-rack {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  height: clamp(72px, 12vh, 135px);
+  position: relative;
+}
+:where(.rs-player) .rs-rack > div {
+  color: #445452;
+  text-align: center;
+  background: linear-gradient(#a7b3b0, #f6f2e7);
+  border: 1px solid #071111;
+  border-radius: 5px 5px 9px 9px;
+  align-content: end;
+  width: 6.667%;
+  height: 100%;
+  padding-bottom: 8px;
+  font-size: 12px;
+  position: absolute;
+  box-shadow: inset 0 -5px #9ea6a2;
+}
+:where(.rs-player) .rs-rack .rs-black {
+  z-index: 1;
+  background: linear-gradient(#010201, #151a14);
+  width: 4.13%;
+  height: 62%;
+  box-shadow: inset 0 -5px #030403;
+}
+:where(.rs-player) .rs-rack [data-on] {
+  background: linear-gradient(#8a7346, #ffe3a8);
+  box-shadow: 0 0 15px #f0c77e77;
+}
+@media (max-width: 510px) {
+  :where(.rs-player) .rs-switches {
+    gap: 3px;
+    font-size: 12px;
+  }
+  :where(.rs-player) .rs-switches button,
+  :where(.rs-player) .rs-switches select {
+    min-width: 22px;
+    max-width: 28vw;
+    padding: 0 4px;
+  }
+}
+@media (max-height: 570px) {
+  :where(.rs-player) .rs-rack {
+    height: 56px;
+  }
+}
+.rs-player,
+.rs-work > button {
+  --accent: #f0c77e;
+  --fog: #a9ab9f;
+  --line: #ffffff16;
+}
+body {
+  overflow: hidden;
+  background: #060807;
+}
+.rs-player,
+.rs-work {
+  height: 100vh;
+  height: 100dvh;
+  background: #060807;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+/* couleur et police du lecteur et du bouton de retour ; elles ne descendent pas dans les ateliers (qui ont les leurs) */
+.rs-player,
+.rs-work > button {
+  color: #f1eee2;
+  font:
+    400 14px/1.45 "Helvetica Neue", "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+}
+.rs-player
+  :is(
+    header,
+    nav,
+    .rs-deck,
+    .rs-transport,
+    .rs-now,
+    .rs-sound,
+    .rs-timeline,
+    .rs-brand,
+    .rs-head,
+    .rs-row,
+    .rs-song,
+    .rs-modes,
+    .rs-marker,
+    .rs-hud
+  ),
+.rs-work > button {
+  display: flex;
+  align-items: center;
+}
+.rs-player :is(header, footer) {
+  background: linear-gradient(112deg, #0a0d0b, #090c0a 60%, #080a09);
+  padding: 0 3vw;
+  z-index: 3;
+  flex: none;
+}
+.rs-player header {
+  height: 68px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+:where(.rs-player) .rs-brand {
+  font-size: clamp(13px, 1.35vw, 22px);
+  font-weight: 770;
+  letter-spacing: 0.21em;
+  gap: 12px;
+}
+.rs-player svg,
+.rs-work > button svg {
+  height: 20px;
+  width: 20px;
+  flex-shrink: 0;
+  stroke-width: 1.75;
+}
+:where(.rs-player) .rs-brand svg {
+  height: 37px;
+  width: 37px;
+  color: var(--accent);
+  filter: drop-shadow(0 0 9px #0000);
+  stroke-width: 2.3;
+}
+.rs-player button,
+.rs-work > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 10px;
+  color: #cdcdbf;
+  transition:
+    background 0.18s,
+    color 0.18s;
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+.rs-player button:hover,
+.rs-work > button:hover {
+  background: #ffffff10;
+  color: #fff;
+}
+.rs-player button.rs-on,
+.rs-player .rs-selected {
+  color: var(--accent);
+  background: #f0c77e14;
+}
+.rs-player button.rs-on .lucide-heart,
+.rs-player .rs-play svg {
+  fill: currentColor;
+}
+.rs-player nav {
+  gap: 1vw;
+}
+.rs-player .rs-import,
+.rs-player .rs-play {
+  color: #1b1406;
+  background: var(--accent);
+  font-weight: 650;
+  padding: 0 16px;
+}
+.rs-player .rs-import:hover,
+.rs-player .rs-play:hover {
+  color: #1b1406;
+  background: #ffe3a8;
+}
+:where(.rs-player) .rs-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #030504;
+  overflow: hidden;
+  isolation: isolate;
+}
+:where(.rs-player) .rs-screen #rs-visions,
+:where(.rs-player) .rs-lighting {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+:where(.rs-player) .rs-lighting canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:where(.rs-player) .rs-Lumière #rs-visions {
+  visibility: hidden;
+}
+:where(.rs-player) .rs-Fusion #rs-visions {
+  mix-blend-mode: screen;
+  inset: 4% 12% 13%;
+  -webkit-mask-image: radial-gradient(
+    ellipse 52% 52% at 50% 50%,
+    black 32%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 52% 52% at 50% 50%,
+    black 32%,
+    transparent 100%
+  );
+  opacity: 0.92;
+}
+:where(.rs-player) .rs-hud {
+  position: absolute;
+  left: 2.8vw;
+  right: 2.8vw;
+  bottom: 15px;
+  justify-content: space-between;
+  gap: 5px;
+  pointer-events: none;
+}
+:where(.rs-player) .rs-hud > * {
+  background: #080b09c9;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid #ffffff20;
+  border-radius: 15px;
+  pointer-events: auto;
+}
+:where(.rs-player) .rs-hud .rs-cue {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  padding: 0 14px;
+  color: #f3f0e4;
+}
+:where(.rs-player) .rs-cue i {
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 12px #f0c77e;
+}
+:where(.rs-player) .rs-cue em {
+  opacity: 0.42;
+}
+:where(.rs-player) .rs-modes {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%);
+  padding: 4px;
+}
+:where(.rs-player) .rs-modes button {
+  min-height: 33px;
+  padding: 0 17px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+:where(.rs-player) .rs-modes button.rs-on {
+  background: #f6e6c3;
+  color: #14110a;
+}
+.rs-player footer {
+  border-top: 1px solid var(--line);
+  padding-block: 10px 19px;
+}
+:where(.rs-player) .rs-timeline {
+  gap: 16px;
+  font:
+    12px ui-monospace,
+    monospace;
+  color: #c9c8ba;
+}
+:where(.rs-player) .rs-wave {
+  flex: 1;
+  height: 42px;
+  position: relative;
+  color: #4d5048;
+}
+:where(.rs-player) .rs-wave svg,
+:where(.rs-player) .rs-played,
+:where(.rs-player) .rs-wave input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+:where(.rs-player) .rs-wave i {
+  position: absolute;
+  height: 2px;
+  bottom: 0;
+  opacity: 0.8;
+  border-right: 2px solid #080a09;
+}
+:where(.rs-player) .rs-wave u {
+  position: absolute;
+  top: 3px;
+  color: #fff;
+}
+:where(.rs-player) .rs-played {
+  color: var(--accent);
+}
+:where(.rs-player) .rs-wave input {
+  opacity: 0;
+  cursor: pointer;
+}
+:where(.rs-player) .rs-deck {
+  margin-top: 13px;
+  justify-content: space-between;
+  gap: 10px;
+}
+:where(.rs-player) .rs-now,
+:where(.rs-player) .rs-sound {
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+}
+:where(.rs-player) .rs-cover {
+  height: 53px;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px #ffffff20;
+  background:
+    repeating-radial-gradient(
+      ellipse 62% 70% at 72% 70%,
+      transparent 4%,
+      #fff3 5%,
+      transparent 6%
+    ),
+    conic-gradient(
+      from 25deg,
+      #1a1f19,
+      hsl(var(--h) 73% 70%),
+      #8a7346,
+      #0d110e,
+      #1a1f19
+    );
+  background-size: cover;
+}
+:where(.rs-player) .rs-cover svg {
+  width: 54%;
+  height: 54%;
+  filter: drop-shadow(0 1px 5px #000);
+}
+.rs-player :is(.rs-now, .rs-song) .rs-cover + button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.rs-player strong,
+.rs-player small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-player strong {
+  font-size: 16px;
+  color: #fff;
+  font-weight: 650;
+}
+.rs-player small {
+  font-size: 12px;
+  color: var(--fog);
+}
+:where(.rs-player) .rs-transport {
+  gap: clamp(2px, 1.25vw, 24px);
+}
+:where(.rs-player) .rs-transport .rs-play {
+  border-radius: 50%;
+  width: 58px;
+  height: 58px;
+  box-shadow: 0 0 25px #f0c77e26;
+}
+:where(.rs-player) .rs-play svg {
+  width: 25px;
+  height: 25px;
+}
+:where(.rs-player) .rs-sound {
+  justify-content: flex-end;
+}
+.rs-player input[type="range"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+:where(.rs-player) .rs-sound input {
+  width: min(10vw, 155px);
+}
+:where(.rs-player) .rs-drawer {
+  position: absolute;
+  z-index: 8;
+  top: 68px;
+  right: 0;
+  width: min(450px, 100%);
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0b0e0cfa;
+  border-left: 1px solid var(--line);
+  box-shadow: -15px 20px 70px #0007;
+  animation: resonance-ouvrir 0.23s ease-out;
+}
+@keyframes resonance-ouvrir {
+  0% {
+    transform: translate(60px);
+    opacity: 0;
+  }
+}
+:where(.rs-player) .rs-head {
+  justify-content: space-between;
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--line);
+}
+:where(.rs-player) .rs-head h2 {
+  font-size: 23px;
+  font-weight: 650;
+}
+:where(.rs-player) .rs-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 40px;
+  scrollbar-width: thin;
+}
+:where(.rs-player) .rs-drawer :is(select, input:not([type="range"])),
+:where(.rs-player) .rs-drawer .rs-row button,
+:where(.rs-player) .rs-scroll > button {
+  padding: 9px 11px;
+  background: #161a15;
+  color: #ebe7da;
+  border: 1px solid #ffffff14;
+  border-radius: 10px;
+  margin: 4px 0;
+  min-width: 0;
+  max-width: 100%;
+}
+:where(.rs-player) .rs-scroll > :is(input, select, button) {
+  width: 100%;
+}
+:where(.rs-player) .rs-row {
+  gap: 6px;
+}
+:where(.rs-player) .rs-row > * {
+  flex: auto;
+}
+:where(.rs-player) .rs-row :is(input, select) {
+  flex: 1;
+}
+:where(.rs-player) .rs-wrap {
+  flex-wrap: wrap;
+}
+:where(.rs-player) .rs-drawer .rs-row button.rs-on {
+  border-color: #f0c77e4a;
+  color: var(--accent);
+  background: #3a2e18;
+}
+:where(.rs-player) .rs-drawer h3 {
+  margin: 21px 0 9px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 12px;
+}
+:where(.rs-player) .rs-drawer p,
+:where(.rs-player) .rs-drawer pre {
+  line-height: 1.6;
+  color: #b8b8aa;
+  margin: 11px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+:where(.rs-player) .rs-song {
+  border-radius: 10px;
+  padding: 5px;
+  border-bottom: 1px solid #ffffff0f;
+}
+:where(.rs-player) .rs-song .rs-cover {
+  height: 36px;
+  border-radius: 7px;
+}
+:where(.rs-player) .rs-song .rs-cover + button {
+  flex: 1;
+}
+:where(.rs-player) .rs-song button {
+  padding: 0 6px;
+  min-width: 31px;
+}
+:where(.rs-player) .rs-song strong {
+  font-size: 14px;
+}
+:where(.rs-player) .rs-song svg {
+  width: 17px;
+}
+:where(.rs-player) .rs-bands {
+  display: flex;
+  justify-content: space-between;
+  margin: 16px 0;
+  background: #070908;
+  border-radius: 14px;
+  padding: 14px 8px;
+}
+:where(.rs-player) .rs-bands label {
+  font-size: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+:where(.rs-player) .rs-bands input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 124px;
+  width: 23px;
+}
+:where(.rs-player) .rs-slider {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 104px 1fr 54px;
+  font-size: 13px;
+  gap: 9px;
+  min-height: 39px;
+}
+:where(.rs-player) .rs-slider input {
+  width: 100%;
+  min-width: 0;
+}
+:where(.rs-player) .rs-slider b {
+  font: 12px monospace;
+  text-align: right;
+}
+:where(.rs-player) .rs-marker {
+  font-size: 12px;
+  margin: 4px 0;
+  gap: 3px;
+}
+:where(.rs-player) .rs-marker button {
+  width: 39%;
+  padding: 0 3px;
+}
+:where(.rs-player) .rs-drawer .rs-marker select {
+  flex: 1;
+  padding: 7px 2px;
+}
+.rs-player .rs-pianobox {
+  padding: 6px 3vw;
+}
+.rs-work > button {
+  color: var(--accent);
+}
+:where(.rs-player) .rs-toast {
+  position: absolute;
+  bottom: 24%;
+  left: 50%;
+  transform: translate(-50%);
+  z-index: 15;
+  border-radius: 14px;
+  background: #141a13;
+  padding: 14px 19px;
+  box-shadow: 0 5px 50px #000a;
+}
+:where(.rs-player).rs-full header {
+  display: none;
+}
+:where(.rs-player).rs-full .rs-drawer {
+  top: 0;
+}
+:where(.rs-player).rs-full footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #070908cc;
+}
+:where(.rs-player).rs-full .rs-hud {
+  bottom: 165px;
+}
+:where(.rs-player).rs-full .rs-pianobox {
+  position: absolute;
+  bottom: 145px;
+  width: 100%;
+}
+:where(.rs-player).rs-full.rs-quiet :is(.rs-hud, footer) {
+  opacity: 0;
+  visibility: hidden;
+  transition: 0.45s;
+}
+@media (max-width: 950px) {
+  .rs-player nav {
+    gap: 2px;
+  }
+  .rs-player header {
+    padding: 0 15px;
+  }
+  .rs-player nav button {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 12px;
+  }
+  :where(.rs-player) .rs-transport {
+    gap: 2px;
+  }
+  :where(.rs-player) .rs-hud .rs-cue {
+    max-width: 30%;
+    font-size: 12px;
+  }
+  :where(.rs-player) .rs-brand {
+    gap: 5px;
+  }
+  :where(.rs-player) .rs-sound {
+    gap: 0;
+  }
+  :where(.rs-player) .rs-sound input {
+    width: 7vw;
+  }
+  :where(.rs-player) .rs-deck {
+    gap: 2px;
+  }
+  :where(.rs-player) .rs-cover {
+    height: 43px;
+  }
+  :where(.rs-player) .rs-now {
+    gap: 0;
+  }
+}
+@media (max-width: 730px) {
+  .rs-player .rs-brand {
+    font-size: 0;
+  }
+  .rs-player .rs-import span {
+    display: none;
+  }
+  .rs-player header {
+    height: 57px;
+    padding: 0 8px;
+  }
+  :where(.rs-player) .rs-drawer {
+    top: 57px;
+  }
+  .rs-player .rs-import {
+    padding: 0 8px;
+  }
+  .rs-player nav button {
+    padding: 0 6px;
+  }
+  :where(.rs-player) .rs-deck {
+    flex-wrap: wrap;
+  }
+  :where(.rs-player) .rs-now {
+    flex: 1;
+  }
+  :where(.rs-player) .rs-sound {
+    flex: 0;
+  }
+  :where(.rs-player) .rs-transport {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 4vw;
+  }
+  :where(.rs-player) .rs-sound input {
+    display: none;
+  }
+  .rs-player footer {
+    padding: 5px 12px 10px;
+  }
+  :where(.rs-player) .rs-deck {
+    margin-top: 5px;
+  }
+  :where(.rs-player) .rs-transport .rs-play {
+    width: 46px;
+    height: 46px;
+  }
+  :where(.rs-player) .rs-wave {
+    height: 32px;
+  }
+  :where(.rs-player) .rs-hud .rs-cue {
+    display: none;
+  }
+  :where(.rs-player) .rs-hud {
+    justify-content: flex-end;
+    bottom: 8px;
+  }
+  :where(.rs-player) .rs-modes {
+    left: 0;
+    transform: none;
+  }
+  :where(.rs-player) .rs-modes button {
+    padding: 0 12px;
+  }
+  :where(.rs-player).rs-full .rs-hud {
+    bottom: 159px;
+  }
+  .rs-player .rs-switches {
+    flex-wrap: wrap;
+  }
+  :where(.rs-player) .rs-scroll {
+    padding: 12px;
+  }
+  :where(.rs-player) .rs-now strong {
+    font-size: 14px;
+  }
+  :where(.rs-player) .rs-Fusion #rs-visions {
+    inset: 6% 0 9%;
+  }
+  :where(.rs-player) .rs-lighting canvas {
+    object-fit: contain;
+  }
+  :where(.rs-player) .rs-screen {
+    background: radial-gradient(ellipse, #17140c, #040504 76%);
+  }
+}
+@media (max-height: 540px) {
+  .rs-player header {
+    height: 46px;
+  }
+  :where(.rs-player) .rs-drawer {
+    top: 46px;
+  }
+  .rs-player nav button {
+    flex-direction: row;
+    gap: 5px;
+  }
+  .rs-player footer {
+    padding: 2px 12px 6px;
+  }
+  :where(.rs-player) .rs-deck {
+    margin: 0;
+    flex-wrap: nowrap;
+  }
+  :where(.rs-player) .rs-transport {
+    order: 0;
+    flex-basis: auto;
+    gap: 0;
+  }
+  :where(.rs-player) .rs-transport .rs-play {
+    width: 42px;
+    height: 42px;
+  }
+  :where(.rs-player) .rs-sound {
+    flex: 1;
+  }
+  :where(.rs-player) .rs-wave {
+    height: 28px;
+  }
+  :where(.rs-player) .rs-hud {
+    bottom: 6px;
+  }
+  :where(.rs-player).rs-full .rs-hud {
+    bottom: 88px;
+  }
+  .rs-player .rs-cover {
+    height: 34px;
+  }
+  .rs-player .rs-sound input {
+    display: none;
+  }
+  .rs-player .rs-now strong {
+    font-size: 13px;
+  }
+  :where(.rs-player) .rs-lighting canvas {
+    object-fit: contain;
+  }
+}
+:where(.rs-player) .rs-marker {
+  flex-wrap: wrap;
+}
+:where(.rs-player) .rs-marker select:last-child {
+  flex-basis: 100%;
+  margin: 0 6px 6px;
+}
+:where(.rs-player) .rs-drawer .rs-row input[hidden] {
+  display: none;
+}
+@media (min-width: 950px) {
+  .rs-player:not(.rs-full):has(.rs-drawer) .rs-screen {
+    margin-right: min(450px, 38vw);
+  }
+  .rs-player:not(.rs-full) .rs-drawer {
+    width: min(450px, 38vw);
+    bottom: 143px;
+  }
+  .rs-player:not(.rs-full):has(.rs-drawer) .rs-cue {
+    display: none;
+  }
+  .rs-player:not(.rs-full):has(.rs-drawer) .rs-hud {
+    justify-content: flex-end;
+  }
+  .rs-player:not(.rs-full):has(.rs-drawer) .rs-lighting canvas {
+    object-fit: contain;
+  }
+}
+@media (max-width: 730px) {
+  .rs-player .rs-drawer {
+    bottom: 0;
+  }
+  :where(.rs-player).rs-full .rs-drawer {
+    top: 0;
+  }
+}
+/* Hôte d'un atelier (Lumière ou Sillage monté dans la page) : il remplit la place sous le bouton de retour. */
+.rs-work > .rs-atelier-hote {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rs-work > .rs-atelier-hote > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+/* Visions de Sillage : le canevas remplit la scène ; les quelques classes utilitaires de la vue MilkDrop (écrite pour
+   Tailwind dans Sillage) sont reprises ici, limitées à la scène. */
+#rs-visions canvas,
+#rs-visions .absolute {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#rs-visions .overflow-hidden {
+  overflow: hidden;
+}
+#rs-visions .flex {
+  display: flex;
+}
+#rs-visions .items-center {
+  align-items: center;
+}
+#rs-visions .justify-center {
+  justify-content: center;
+}
+#rs-visions .h-full {
+  height: 100%;
+}
+#rs-visions .w-full {
+  width: 100%;
+}
+
+/* =====================================================================================================================
+   Identité commune (celle de Sillage : sombre, doré, empattements, retenue) et les trois espaces.
+   Une couleur d'accent par espace : doré pour Écouter, rose néon pour Éclairer, menthe pour Jouer.
+   ===================================================================================================================== */
+:root {
+  --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: "Voyages Sans", "Helvetica Neue", "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+}
+body {
+  background: #060807;
+}
+.rs-app {
+  --accent: #f0c77e;
+  --encre: #f1eee2;
+  --doux: rgba(241, 238, 226, 0.64);
+  --bord: rgba(241, 238, 226, 0.14);
+  --line: #ffffff14;
+  --c-ecouter: #f0c77e;
+  --c-eclairer: #ff4f9e;
+  --c-jouer: #a8eacd;
+}
+.rs-app[data-espace="eclairer"] {
+  --accent: var(--c-eclairer);
+}
+.rs-app[data-espace="jouer"] {
+  --accent: var(--c-jouer);
+}
+.rs-app:not(.rs-player) {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  color: var(--encre);
+  font: 400 14px/1.45 var(--sans);
+  background:
+    radial-gradient(1100px 560px at 82% -18%, #7b9e8011, #0000 70%),
+    radial-gradient(900px 600px at -14% 35%, #a667490b, #0000 72%),
+    linear-gradient(#080b09, #060807 58%, #050706);
+}
+.rs-app button {
+  touch-action: manipulation;
+}
+.rs-app:not(.rs-player) svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke-width: 1.75;
+}
+
+/* ----- en-tête commun ----- */
+.rs-app .rs-tete,
+.rs-player header.rs-tete {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  height: 58px;
+  padding: 0 max(12px, 2.2vw);
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(#0b0e0c, #080a09);
+  flex: none;
+  z-index: 4;
+}
+.rs-app .rs-marque {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  min-width: 0;
+  min-height: 40px;
+  color: var(--encre);
+  background: none;
+}
+.rs-app .rs-marque:hover {
+  background: none;
+}
+.rs-app .rs-marque img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px #f0c77e33, 0 0 22px #f0c77e22;
+}
+.rs-app .rs-marque span {
+  font-family: var(--serif);
+  font-size: 24px;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+.rs-app .rs-espaces {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff05;
+}
+.rs-app .rs-espaces button {
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 15px;
+  border-radius: 999px;
+  font: 500 12px/1 var(--sans);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #dfe4d7a6;
+  background: none;
+}
+.rs-app .rs-espaces button:hover {
+  color: var(--encre);
+  background: #ffffff0a;
+}
+.rs-app .rs-espaces button[aria-current] {
+  color: #120f08;
+  background: var(--c-ecouter);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c-ecouter) 30%, transparent);
+}
+.rs-app .rs-espaces button[data-espace="eclairer"][aria-current] {
+  background: var(--c-eclairer);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c-eclairer) 40%, transparent);
+}
+.rs-app .rs-espaces button[data-espace="jouer"][aria-current] {
+  background: var(--c-jouer);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c-jouer) 30%, transparent);
+}
+.rs-app .rs-tete-fin {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rs-player .rs-tiroirs {
+  display: flex;
+  gap: 2px;
+}
+.rs-player .rs-tiroirs button,
+.rs-player .rs-outils button {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #dfe4d7a0;
+}
+.rs-player .rs-tiroirs button svg {
+  width: 17px;
+  height: 17px;
+}
+.rs-player .rs-import {
+  border-radius: 999px;
+  color: #17130a;
+  background: #f1eee2;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.rs-player .rs-import:hover {
+  background: #fffaf0;
+  color: #17130a;
+}
+.rs-player .rs-outils {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .rs-player .rs-tiroirs span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .rs-player .rs-tiroirs,
+  .rs-player .rs-import span {
+    display: none;
+  }
+  .rs-player .rs-import {
+    padding: 0;
+    width: 40px;
+  }
+  .rs-player .rs-outils {
+    display: flex;
+    justify-content: space-between;
+    gap: 2px;
+    margin: 0 -2vw;
+    padding: 2px 0 calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+  .rs-player .rs-outils button {
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 48px;
+    padding: 4px 2px;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+  .rs-player .rs-outils svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-width: 560px) {
+  .rs-app .rs-marque span {
+    display: none;
+  }
+  .rs-app .rs-tete {
+    gap: 8px;
+  }
+  .rs-app .rs-espaces button {
+    padding: 0 11px;
+    letter-spacing: 0.11em;
+  }
+}
+
+/* ----- Écouter : typographie de Sillage sur le lecteur ----- */
+.rs-player .rs-now strong,
+.rs-player .rs-drawer h2,
+.rs-player .rs-cue {
+  font-family: var(--serif);
+  font-weight: 400;
+}
+.rs-player .rs-now strong {
+  font-size: 17px;
+}
+.rs-player .rs-drawer h2 {
+  font-size: 26px;
+}
+.rs-player .rs-drawer h3 {
+  font: 500 12px/1.3 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.rs-player .rs-modes button {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.rs-player .rs-play {
+  color: #17130a;
+  background: #f1eee2;
+  border-radius: 999px;
+}
+.rs-player .rs-play:hover {
+  background: #fffaf0;
+}
+.rs-player .rs-onglets button {
+  flex: 1;
+}
+.rs-player .rs-auto {
+  justify-content: flex-start;
+}
+.rs-player .rs-galerie {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+.rs-player .rs-galerie button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #ffffff05;
+}
+.rs-player .rs-galerie button strong {
+  font: 400 16px/1.2 var(--serif);
+  color: var(--encre);
+}
+.rs-player .rs-galerie button small {
+  font-size: 12px;
+}
+.rs-player .rs-galerie button.rs-on {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* ----- Éclairer : le studio Lumière monté dans la page ----- */
+.rs-eclairer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ----- Jouer : les expériences ----- */
+.rs-jouer {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(18px, 4vh, 44px) max(16px, 5vw) 40px;
+}
+.rs-jouer-tete {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.rs-surtitre {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.rs-jouer h1 {
+  margin: 8px 0 clamp(16px, 3vh, 30px);
+  font: 400 clamp(27px, 4vw, 46px) / 1.12 var(--serif);
+  color: var(--encre);
+  text-wrap: balance;
+}
+.rs-cartes {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+}
+.rs-carte {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: var(--encre);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #0b0e0cd9;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
+}
+.rs-carte:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translateY(-2px);
+}
+.rs-carte-image {
+  display: block;
+  aspect-ratio: 16 / 8;
+  background: #0d100e center / cover no-repeat;
+}
+.rs-carte-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px 18px;
+}
+.rs-carte strong {
+  font: 400 23px/1.15 var(--serif);
+}
+.rs-carte small {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--doux);
+}
+@media (max-width: 640px) {
+  .rs-cartes {
+    gap: 10px;
+  }
+  .rs-carte {
+    flex-direction: row;
+    align-items: stretch;
+    border-radius: 16px;
+  }
+  .rs-carte-image {
+    flex: none;
+    width: 92px;
+    aspect-ratio: auto;
+  }
+  .rs-carte-texte {
+    padding: 11px 14px 13px;
+    gap: 4px;
+  }
+  .rs-carte strong {
+    font-size: 19px;
+  }
+  .rs-carte small {
+    font-size: 12.5px;
+    line-height: 1.42;
+  }
+}
+
+/* ----- boutons de retour (expériences, atelier d'écoute) ----- */
+.rs-app .rs-retour {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px 0 8px;
+  border-radius: 999px;
+  color: var(--encre);
+  border: 1px solid var(--bord);
+  background: #080a09b8;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.rs-atelier {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.rs-atelier > .rs-retour {
+  align-self: flex-start;
+  margin: 8px 10px;
+  flex: none;
+}
+.rs-atelier-hote {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* ----- la régie plein écran : scène en grand, régie en feuille sous le pouce ----- */
+.rs-regie {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+  --accent: var(--c-eclairer);
+}
+.rs-regie-scene {
+  position: absolute;
+  inset: 0;
+}
+.rs-regie-scene canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rs-regie-barre {
+  position: absolute;
+  z-index: 3;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rs-regie-barre select,
+.rs-regie-barre > button:not(.rs-retour) {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--encre);
+  border: 1px solid var(--bord);
+  background: #080a09b8;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 12.5px;
+}
+.rs-regie-barre > button.rs-on {
+  color: #1a0710;
+  background: var(--accent);
+  border-color: transparent;
+}
+.rs-feuille {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 64%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--bord);
+  border-radius: 22px 22px 0 0;
+  background: linear-gradient(#0b0e0cf0, #070908f8);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 -18px 40px #0008;
+  transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rs-replie .rs-feuille {
+  transform: translateY(calc(100% - 34px));
+}
+.rs-poignee {
+  flex: none;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: none;
+}
+.rs-poignee i {
+  width: 44px;
+  height: 5px;
+  border-radius: 9px;
+  background: #ffffff38;
+}
+.rs-regie-panneau {
+  overflow: auto;
+  padding: 0 max(12px, 2vw) calc(14px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+/* les pads d'abord, en grille de trois sous le pouce ; les réglages ensuite */
+.rs-regie-panneau .rg {
+  display: flex;
+  flex-direction: column;
+}
+.rs-regie-panneau .rg > .rg-pads {
+  order: -2;
+  grid-template-columns: repeat(3, 1fr);
+}
+.rs-regie-panneau .rg > .rg-titre:nth-child(4) {
+  order: -3;
+}
+@media (max-width: 899px) {
+  .rs-regie-scene {
+    bottom: 40%;
+  }
+  .rs-replie .rs-regie-scene {
+    bottom: 0;
+  }
+  .rs-regie-scene canvas {
+    object-position: 50% 70%;
+  }
+}
+.rs-regie-panneau .rg .rg-pad {
+  min-height: 74px;
+}
+@media (min-width: 900px) {
+  .rs-feuille {
+    left: auto;
+    top: 64px;
+    width: 420px;
+    max-height: none;
+    border-radius: 22px 0 0 0;
+    border-left: 1px solid var(--bord);
+  }
+  .rs-replie .rs-feuille {
+    transform: translateX(calc(100% - 34px));
+  }
+  .rs-poignee {
+    display: none;
+  }
+}
+
+/* ----- Fusion : choix écran / voile (la vision sur l'écran LED est dessinée par le rendu de la scène) ----- */
+.rs-player .rs-modes .rs-fusion-choix {
+  margin-left: 4px;
+  border-left: 1px solid var(--line);
+  border-radius: 0 999px 999px 0;
+  font-size: 12px;
+  color: #dfe4d7a0;
+}
+@media (max-width: 640px) {
+  .rs-player .rs-modes .rs-fusion-choix {
+    display: none;
+  }
+}
+/* plein écran de Lumière (Tout jouer, immersion) : l'en-tête commun s'efface aussi */
+.rs-app:has(.lumiere-racine .studio.immersive) > .rs-tete {
+  display: none;
+}
+
+/* cibles tactiles d'au moins 40 px */
+.rs-app .rs-espaces button, :where(.rs-player) .rs-modes button, .rs-app .rs-marque { min-height: 40px; min-width: 40px; }
+
+/* le témoin « micro ouvert » (briques/autorisations) sous les en-têtes, pour ne couvrir aucun bouton */
+body .au-temoins { top: 118px; }
+@media (max-height: 430px) { body .au-temoin small { display: none; } }

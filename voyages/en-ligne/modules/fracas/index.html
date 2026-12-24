@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><!--voyages-attente--><script>window.AT_FICHE={"module":"fracas","petit":"../attente/images/petit/at-fracas.webp","image":"../attente/images/at-fracas.webp","co":{"src":"../attente/images/co/fracas.webp","w":133,"h":142},"h":122,"mode":"court","scenes":false,"piste":[[20,766,808],[200,746,788],[400,741,783],[600,761,803],[800,761,803],[1000,741,783],[1200,721,763],[1400,716,758],[1520,712,752]],"fin":1470,"arrivee":[1545,660],"sol":0.86,"vie":[["pluie","poussiere",16,350,520,900,720],["fume",470,700,30],["fume",660,700,30],["lueur",1548,670,44,"#ffd0a0"]],"css":"\n*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}\n.at{position:absolute;inset:0;overflow:hidden;cursor:pointer;font-family:Georgia,'Voyages Serif',serif;touch-action:none}\n.at-scene{position:absolute;inset:0}\n.at-plan{position:absolute;left:0;top:0;width:1672px;height:941px;transform-origin:0 0}\n.at-plan i{display:block;position:absolute;pointer-events:none;font-style:normal}\n.at-vie{position:absolute;left:0;top:0;width:1672px;height:941px;pointer-events:none}\n.at-image{position:absolute;left:0;top:0;width:1672px;height:941px;display:block;pointer-events:none}\n.at-coureur{position:absolute;left:0;top:0;transform-origin:50% 100%;will-change:transform}\n.at-corps{position:absolute;inset:0;transform-origin:50% 100%}\n.at-fenetre{overflow:hidden;filter:drop-shadow(0 0 2px rgba(255,248,230,.95)) drop-shadow(0 5px 7px rgba(30,12,8,.5))}\n.at-bande{display:block;max-width:none;will-change:transform}\n.at-coureur .at-ombre{left:15%;bottom:-6px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(25,10,5,.45),transparent)}\n.at-coureur .at-ombre.haut{bottom:-34%;opacity:.5}\n.at-baille{position:absolute;left:66%;top:-26px;font:italic 30px Georgia,serif;color:#4a2d1c;background:#fff6dfee;border-radius:18px;padding:0 12px;opacity:0;white-space:nowrap}\n.at-bulle{position:absolute;bottom:100%;left:50%;width:max-content;opacity:0;pointer-events:none;transform-origin:50% 100%;translate:-50% -10px;\n  font:600 17px/1.25 Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;border-radius:18px;padding:9px 16px;box-shadow:0 5px 14px rgba(20,8,4,.4);white-space:nowrap}\n.at-bulle.vue{opacity:1}\n.at-bulle.droite{translate:-90% -10px;transform-origin:90% 100%}\n.at-bulle.gauche{translate:-12% -10px;transform-origin:12% 100%}\n.at-invite{position:absolute;left:50%;top:max(28px,calc(env(safe-area-inset-top,0px) + 24px));translate:-50% 0;min-height:44px;display:flex;align-items:center;white-space:nowrap;padding:8px 28px;border-radius:30px;\n  font:700 21px Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;box-shadow:0 0 0 5px rgba(255,246,223,.35),0 8px 22px rgba(20,8,4,.5);opacity:0;pointer-events:none}\n.at-invite.vue{opacity:1;animation:at-appel 1.7s ease-in-out infinite}\n@keyframes at-appel{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}\n.at-nappe{position:absolute;overflow:hidden;pointer-events:none}\n.at-plan .at-rides{background-repeat:repeat;will-change:transform}\n.at-plan .at-lueur{border-radius:50%;will-change:transform,opacity}\n.at-plan .at-respire{transform-origin:50% 90%;will-change:transform;-webkit-mask:radial-gradient(closest-side,#000 72%,transparent);mask:radial-gradient(closest-side,#000 72%,transparent)}\n.at-plan .at-grain{will-change:transform,opacity;line-height:1;text-shadow:0 0 8px #ff70e0;opacity:0}\n.at-plan .at-fume{border-radius:50%;background:radial-gradient(closest-side,rgba(255,252,244,.85),rgba(255,252,244,0));opacity:0}\n.at-plan .at-eclair{background:radial-gradient(closest-side,#fff,rgba(190,215,255,.6) 40%,transparent);opacity:0;border-radius:50%}\n.at-plan .at-feu{border-radius:50%;opacity:0;background:repeating-conic-gradient(currentColor 0 3deg,transparent 3deg 20deg);-webkit-mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent);mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent)}\n.at-plan .at-reflet{width:16px;height:16px;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,200,255,0));transform-origin:8px 8px;opacity:0}\n.at-plan .at-projecteur{width:90px;height:300px;transform-origin:50% 0;opacity:.28;background:linear-gradient(#bff6ff,rgba(191,246,255,0));clip-path:polygon(44% 0,56% 0,100% 100%,0 100%)}\n.at-plan .at-confetti{width:11px;height:15px;border-radius:3px;opacity:0}\n"};</script><script src="../attente/attente.js"></script><link rel="preload" as="script" href="vendor/rapier3d.js"><link rel="preload" as="script" href="fc-matieres.js"><link rel="preload" as="script" href="fc-munitions.js"><link rel="preload" as="script" href="fc-regles.js"><link rel="preload" as="script" href="fc-moteur-outils.js"><link rel="preload" as="script" href="fc-moteur-physique.js"><link rel="preload" as="script" href="fc-moteur-reactions.js"><link rel="preload" as="script" href="fc-moteur-buts.js"><link rel="preload" as="script" href="fc-moteur.js"><link rel="preload" as="script" href="fc-mecanismes.js"><link rel="preload" as="script" href="niveaux/_types.js"><link rel="preload" as="script" href="niveaux/01-anniversaire.js"><link rel="preload" as="script" href="niveaux/02-accident.js"><link rel="preload" as="script" href="niveaux/03-aquarium.js"><link rel="preload" as="script" href="niveaux/04-canard.js"><link rel="preload" as="script" href="niveaux/05-tartine.js"><link rel="preload" as="script" href="niveaux/06-balance.js"><link rel="preload" as="script" href="niveaux/07-chut.js"><link rel="preload" as="script" href="niveaux/08-curling.js"><link rel="preload" as="script" href="niveaux/09-train.js"><link rel="preload" as="script" href="niveaux/10-piano.js"><link rel="preload" as="script" href="niveaux/11-corneille.js"><link rel="preload" as="script" href="niveaux/12-chevalier.js"><link rel="preload" as="script" href="niveaux/13-pharaon.js"><link rel="preload" as="script" href="niveaux/14-lune.js"><link rel="preload" as="script" href="niveaux/15-odette.js"><link rel="preload" as="script" href="niveaux-armageddon/_outils.js"><link rel="preload" as="script" href="niveaux-armageddon/1-banquet.js"><link rel="preload" as="script" href="niveaux-armageddon/2-docks.js"><link rel="preload" as="script" href="niveaux-armageddon/3-radio.js"><link rel="preload" as="script" href="niveaux-armageddon/4-glaces.js"><link rel="preload" as="script" href="niveaux-armageddon/5-conserverie.js"><link rel="preload" as="script" href="niveaux-armageddon/6-cyclone.js"><link rel="preload" as="script" href="niveaux-armageddon/7-tours.js"><link rel="preload" as="script" href="niveaux-armageddon/8-inventaire.js"><link rel="preload" as="script" href="../_communs/three.min.js"><link rel="preload" as="script" href="../qualite/qualite.js"><link rel="preload" as="script" href="fc-rendu-encre.js"><link rel="preload" as="script" href="fc-rendu.js"><link rel="preload" as="script" href="fc-rendu-decor.js"><link rel="preload" as="script" href="fc-rendu-monde.js"><link rel="preload" as="script" href="fc-objets.js"><link rel="preload" as="script" href="fc-objets-suite.js"><link rel="preload" as="script" href="fc-effets.js"><link rel="preload" as="script" href="fc-images.js"><link rel="preload" as="script" href="../son/moteur-son.js"><link rel="preload" as="script" href="fc-images-jeu.js"><link rel="preload" as="script" href="fc-son.js"><link rel="preload" as="script" href="fc-carnet.js"><link rel="preload" as="script" href="fc-machine.js"><link rel="preload" as="script" href="fc-jeu.js"><link rel="preload" as="script" href="fc-armageddon.js"><link rel="preload" as="script" href="fc-atelier.js"><link rel="preload" as="script" href="fc-cinema.js"><link rel="preload" as="script" href="fc-accueil.js"><!--/voyages-attente-->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1a1420">
+<title>Fracas</title>
+<link rel="stylesheet" href="fracas.css">
+<link rel="stylesheet" href="fc-atelier.css">
+</head>
+<body>
+<canvas id="fc-toile"></canvas>
+<script type="voyages/apres" data-src="vendor/rapier3d.js" data-poids="2241350"></script>
+<script type="voyages/apres" data-src="fc-matieres.js" data-poids="24289"></script>
+<script type="voyages/apres" data-src="fc-munitions.js" data-poids="23623"></script>
+<script type="voyages/apres" data-src="fc-regles.js" data-poids="9485"></script>
+<script type="voyages/apres" data-src="fc-moteur-outils.js" data-poids="5227"></script>
+<script type="voyages/apres" data-src="fc-moteur-physique.js" data-poids="46847"></script>
+<script type="voyages/apres" data-src="fc-moteur-reactions.js" data-poids="71581"></script>
+<script type="voyages/apres" data-src="fc-moteur-buts.js" data-poids="8038"></script>
+<script type="voyages/apres" data-src="fc-moteur.js" data-poids="17108"></script>
+<script type="voyages/apres" data-src="fc-mecanismes.js" data-poids="80025"></script>
+<script type="voyages/apres" data-src="niveaux/_types.js" data-poids="18862"></script>
+<script type="voyages/apres" data-src="niveaux/01-anniversaire.js" data-poids="1938"></script>
+<script type="voyages/apres" data-src="niveaux/02-accident.js" data-poids="2761"></script>
+<script type="voyages/apres" data-src="niveaux/03-aquarium.js" data-poids="2568"></script>
+<script type="voyages/apres" data-src="niveaux/04-canard.js" data-poids="1687"></script>
+<script type="voyages/apres" data-src="niveaux/05-tartine.js" data-poids="1888"></script>
+<script type="voyages/apres" data-src="niveaux/06-balance.js" data-poids="2104"></script>
+<script type="voyages/apres" data-src="niveaux/07-chut.js" data-poids="2015"></script>
+<script type="voyages/apres" data-src="niveaux/08-curling.js" data-poids="2145"></script>
+<script type="voyages/apres" data-src="niveaux/09-train.js" data-poids="2841"></script>
+<script type="voyages/apres" data-src="niveaux/10-piano.js" data-poids="3199"></script>
+<script type="voyages/apres" data-src="niveaux/11-corneille.js" data-poids="2641"></script>
+<script type="voyages/apres" data-src="niveaux/12-chevalier.js" data-poids="1712"></script>
+<script type="voyages/apres" data-src="niveaux/13-pharaon.js" data-poids="2677"></script>
+<script type="voyages/apres" data-src="niveaux/14-lune.js" data-poids="2570"></script>
+<script type="voyages/apres" data-src="niveaux/15-odette.js" data-poids="3119"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/_outils.js" data-poids="2242"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/1-banquet.js" data-poids="1151"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/2-docks.js" data-poids="1135"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/3-radio.js" data-poids="1228"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/4-glaces.js" data-poids="1331"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/5-conserverie.js" data-poids="1133"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/6-cyclone.js" data-poids="1431"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/7-tours.js" data-poids="1287"></script>
+<script type="voyages/apres" data-src="niveaux-armageddon/8-inventaire.js" data-poids="1459"></script>
+<script type="voyages/apres" data-src="../_communs/three.min.js" data-poids="749970"></script>
+<script type="voyages/apres" data-src="../qualite/qualite.js" data-poids="8883"></script>
+<script type="voyages/apres" data-src="fc-rendu-encre.js" data-poids="53129"></script>
+<script type="voyages/apres" data-src="fc-rendu.js" data-poids="32932"></script>
+<script type="voyages/apres" data-src="fc-rendu-decor.js" data-poids="30296"></script>
+<script type="voyages/apres" data-src="fc-rendu-monde.js" data-poids="69750"></script>
+<script type="voyages/apres" data-src="fc-objets.js" data-poids="38256"></script>
+<script type="voyages/apres" data-src="fc-objets-suite.js" data-poids="175699"></script>
+<script type="voyages/apres" data-src="fc-effets.js" data-poids="38484"></script>
+<script type="voyages/apres" data-src="fc-images.js" data-poids="4585412"></script>
+<script type="voyages/apres" data-src="../son/moteur-son.js" data-poids="29793"></script>
+<script type="voyages/apres" data-src="fc-images-jeu.js" data-poids="621765"></script>
+<script type="voyages/apres" data-src="fc-son.js" data-poids="14573"></script>
+<script type="voyages/apres" data-src="fc-carnet.js" data-poids="13415"></script>
+<script type="voyages/apres" data-src="fc-machine.js" data-poids="81411"></script>
+<script type="voyages/apres" data-src="fc-jeu.js" data-poids="39288"></script>
+<script type="voyages/apres" data-src="fc-armageddon.js" data-poids="26817"></script>
+<script type="voyages/apres" data-src="fc-atelier.js" data-poids="38179"></script>
+<script type="voyages/apres" data-src="fc-cinema.js" data-poids="13708"></script>
+<script type="voyages/apres" data-src="fc-accueil.js" data-poids="7093"></script>
+<script type="voyages/apres" data-poids="32">'use strict'; FC.jeu.demarrer();</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+(function () { 'use strict'; function go() { LB.accueil(); var h = location.hash.replace('#', ''); if (h === 'reprise' && LB.echange && LB.echange.reprendre && LB.echange.reprendre()) return; if (/^(serieux|fou|maison)$/.test(h)) LB.ouvrir(h); } if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })();

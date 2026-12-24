@@ -1,0 +1,20 @@
+Fracas : licences des briques ajoutées
+
+vendor/rapier3d.js
+  Rapier 3D 0.19.3 (paquet @dimforge/rapier3d-compat), moteur physique.
+  Droits : Dimforge EURL. Licence Apache-2.0, texte entier : vendor/RAPIER-LICENSE.txt
+  Seul changement : enveloppe en script classique, une globale RAPIER.
+
+fracas.css (polices embarquées)
+  Bangers (© The Bangers Project Authors) et Lilita One (© Juan Montoreano), licence SIL Open Font License 1.1.
+fc-images-jeu.js
+  Têtes des boules et croquis du carnet : images fabriquées pour le projet.
+
+images/*.webp (décors peints, portrait, affiche « Fracas! » de l'écran titre), reprises dans fc-images.js
+  Images fabriquées pour le projet ; l'affiche titre.webp vient de la version antérieure du jeu remise avec la demande.
+
+Partagé avec les autres modules (hors de ce dossier)
+  three.js (briques/refuge/vendor/three.min.js), © three.js authors, licence MIT.
+  briques/son/moteur-son.js et briques/qualite/qualite.js : code du projet.
+
+Tous les sons sont fabriqués par le code (fc-son.js) : aucun enregistrement.

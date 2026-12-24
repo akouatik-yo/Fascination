@@ -1,0 +1,69 @@
+/* Les maladroits — ml-atelier.css : le tiroir de bois, le carton des yeux, la petite étiquette. */
+.ml-hote-atelier { --ml-barre: 116px; }
+.ml-hote-atelier > .ml-at-calque { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ml-hote-atelier > .ml-at-crayon { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+.ml-at-crayon[hidden], .ml-at-note[hidden], .ml-at-note button[hidden] { display: none !important; }
+.ml-at-annule { position: absolute; left: 12px; top: 64px; min-height: 46px; padding: 6px 16px; border-radius: 23px; border: 1px solid #d9b98a66; background: #2a160be6; }
+
+.ml-at-tiroir { position: absolute; left: 6px; right: 6px; bottom: var(--ml-barre); display: flex; align-items: stretch; gap: 8px; padding: 8px; border-radius: 14px 14px 10px 10px;
+  background: linear-gradient(#0000 0 6px, #0e060266 6px), var(--ml-bois, none) center / 420px, #4a2a16;
+  box-shadow: 0 -2px 0 #d9a86a55 inset, 0 2px 0 #00000080 inset, 0 8px 24px #000b; transition: transform .45s, opacity .35s; box-sizing: border-box; }
+.ml-at-tiroir * { box-sizing: border-box; }
+.ml-at-tiroir.parti { transform: translateY(calc(100% + var(--ml-barre))); opacity: 0; pointer-events: none; }
+.ml-at-tiroir.range { box-shadow: 0 0 0 3px #ffe9bd inset, 0 8px 24px #000b; }
+
+.ml-at-yeux { flex: none; display: flex; align-items: center; justify-content: center; gap: 0; padding: 0 4px; border-radius: 10px; background: linear-gradient(160deg, #d9c49a, #c3a876); box-shadow: 0 2px 6px #0009, 0 0 0 1px #fff5 inset; }
+.ml-at-yeux.appelle { animation: ml-at-appel 1.6s ease-in-out infinite; }
+@keyframes ml-at-appel { 0%, 100% { box-shadow: 0 2px 6px #0009, 0 0 0 1px #fff5 inset, 0 0 0 0 #ffe2a000; } 50% { box-shadow: 0 2px 6px #0009, 0 0 0 1px #fff5 inset, 0 0 0 4px #ffe2a0cc, 0 0 22px 6px #ffd27a88; } }
+.ml .ml-at-oeil { border: 0; background: transparent; padding: 0; min-width: 46px; min-height: 64px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.ml .ml-at-oeil canvas { display: block; }
+
+.ml-at-pattes { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.ml-at-ligne { display: flex; gap: 3px; align-items: center; }
+.ml-at-ligne em { flex: none; width: 46px; font-size: 13px; color: #f1dcb4; text-shadow: 0 1px 3px #000; }
+.ml .ml-at-puce { flex: none; min-width: 48px; min-height: 46px; padding: 1px 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; border-radius: 10px; border: 1px solid #0000; background: #1d0f07a8; }
+.ml .ml-at-puce span { font-size: 11px; line-height: 1.05; white-space: nowrap; color: #e9d5ae; }
+.ml .ml-at-puce svg { height: 25px; }
+.ml .ml-at-puce.ici { background: #9a5126f0; border-color: #ffdcaa; }
+
+.ml-at-bande { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center; overflow-x: auto; overflow-y: hidden; touch-action: none; overscroll-behavior: contain; scrollbar-width: none; border-radius: 10px; background: #100702b0; box-shadow: 0 3px 8px #000a inset; padding: 4px 8px; }
+.ml-at-bande::-webkit-scrollbar { display: none; }
+.ml .ml-at-objet { flex: none; width: 78px; height: 74px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: radial-gradient(ellipse at 50% 70%, #ffe2ac26, #0000 68%); touch-action: none; }
+.ml .ml-at-objet:active { background: #ffe2ac40; }
+.ml .ml-at-objet img { max-width: 70px; max-height: 64px; pointer-events: none; filter: drop-shadow(0 4px 3px #000a); }
+.ml .ml-at-objet img:not([src]) { visibility: hidden; }
+.ml .ml-at-dessin svg { pointer-events: none; }
+.ml .ml-at-dessin span { font-size: 12px; color: #f1dcb4; }
+.ml .ml-at-dessin.ici { background: #9a5126f0; }
+
+.ml-at-note { position: absolute; left: 50%; top: 112px; transform: translateX(-50%) rotate(-.6deg); width: max-content; max-width: min(520px, calc(100vw - 24px)); display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 16px; border-radius: 6px; background: #efe2c4; color: #3a2414; box-shadow: 0 6px 16px #0009; font-size: 14px; }
+.ml-at-note span { padding: 3px 6px 3px 0; }
+.ml .ml-at-note button { flex: none; min-height: 44px; padding: 4px 14px; border-radius: 22px; border: 1px solid #6b3a1c88; background: #6b3a1c; color: #fff3df; }
+.ml-at-note::before { content: ""; position: absolute; left: 6px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: #6b3a1c88; }
+
+/* tablette debout et téléphone : les pattes sur une rangée qui glisse, les yeux et les objets dessous */
+@media (max-width: 1000px) {
+  .ml-at-tiroir { flex-wrap: wrap; gap: 6px; padding: 6px; }
+  .ml-at-pattes { order: -1; flex: 0 0 100%; flex-direction: row; justify-content: flex-start; gap: 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; }
+  .ml-at-pattes::-webkit-scrollbar { display: none; }
+  .ml .ml-at-puce { touch-action: pan-x; }
+  .ml-at-ligne em { width: auto; margin-right: 2px; }
+}
+@media (max-width: 560px) {
+  .ml .ml-at-oeil { min-width: 64px; min-height: 52px; }
+  .ml .ml-at-oeil:nth-child(1) canvas { width: 30px !important; height: 30px !important; }
+  .ml .ml-at-oeil:nth-child(2) canvas { width: 38px !important; height: 38px !important; }
+  .ml .ml-at-oeil:nth-child(3) canvas { width: 46px !important; height: 46px !important; }
+  /* le carton des yeux sur sa rangée, les objets sur toute la largeur */
+  .ml-at-yeux { flex: 1 0 100%; padding: 0 4px; justify-content: space-evenly; }
+  .ml-at-bande { flex: 1 0 100%; }
+  .ml .ml-at-objet { width: 66px; height: 66px; }
+  .ml .ml-at-objet img { max-width: 58px; max-height: 54px; }
+  .ml-at-note { top: 118px; font-size: 13px; }
+}
+/* écran bas (téléphone couché) */
+@media (max-height: 520px) and (min-width: 561px) {
+  .ml-at-tiroir { flex-wrap: nowrap; }
+  .ml-at-pattes { order: 0; flex: 0 1 260px; flex-direction: column; overflow: auto; max-height: 100px; }
+  .ml-at-note { top: 60px; }
+}

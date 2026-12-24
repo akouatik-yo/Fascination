@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<!--
+MIT License
+
+Copyright (c) 2021 Stephen Ruiz Ltd (perfect-freehand)
+Copyright (c) 2021 Stefan Gustavson and Ian McEwan (psrdnoise2)
+Wet Edge · lambentLogic · MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+<meta charset="utf-8"><!--voyages-attente--><script>window.AT_FICHE={"module":"aquareve","petit":"../attente/images/petit/at-aquareve.webp","image":"../attente/images/at-aquareve.webp","co":{"src":"../attente/images/co/aquareve.webp","w":161,"h":130},"h":134,"mode":"nage","scenes":false,"piste":[[20,697,806],[200,695,806],[400,696,812],[600,697,815],[800,700,815],[1000,699,812],[1200,697,810],[1400,696,806],[1540,696,800]],"fin":1540,"arrivee":[1595,700],"sol":0.62,"anim":"eau","vie":[["pluie","petales",10,0,0,1672,660],["fume",490,100,22]],"css":"\n*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}\n.at{position:absolute;inset:0;overflow:hidden;cursor:pointer;font-family:Georgia,'Voyages Serif',serif;touch-action:none}\n.at-scene{position:absolute;inset:0}\n.at-plan{position:absolute;left:0;top:0;width:1672px;height:941px;transform-origin:0 0}\n.at-plan i{display:block;position:absolute;pointer-events:none;font-style:normal}\n.at-vie{position:absolute;left:0;top:0;width:1672px;height:941px;pointer-events:none}\n.at-image{position:absolute;left:0;top:0;width:1672px;height:941px;display:block;pointer-events:none}\n.at-coureur{position:absolute;left:0;top:0;transform-origin:50% 100%;will-change:transform}\n.at-corps{position:absolute;inset:0;transform-origin:50% 100%}\n.at-fenetre{overflow:hidden;filter:drop-shadow(0 0 2px rgba(255,248,230,.95)) drop-shadow(0 5px 7px rgba(30,12,8,.5))}\n.at-bande{display:block;max-width:none;will-change:transform}\n.at-coureur .at-ombre{left:15%;bottom:-6px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(25,10,5,.45),transparent)}\n.at-coureur .at-ombre.haut{bottom:-34%;opacity:.5}\n.at-baille{position:absolute;left:66%;top:-26px;font:italic 30px Georgia,serif;color:#4a2d1c;background:#fff6dfee;border-radius:18px;padding:0 12px;opacity:0;white-space:nowrap}\n.at-bulle{position:absolute;bottom:100%;left:50%;width:max-content;opacity:0;pointer-events:none;transform-origin:50% 100%;translate:-50% -10px;\n  font:600 17px/1.25 Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;border-radius:18px;padding:9px 16px;box-shadow:0 5px 14px rgba(20,8,4,.4);white-space:nowrap}\n.at-bulle.vue{opacity:1}\n.at-bulle.droite{translate:-90% -10px;transform-origin:90% 100%}\n.at-bulle.gauche{translate:-12% -10px;transform-origin:12% 100%}\n.at-invite{position:absolute;left:50%;top:max(28px,calc(env(safe-area-inset-top,0px) + 24px));translate:-50% 0;min-height:44px;display:flex;align-items:center;white-space:nowrap;padding:8px 28px;border-radius:30px;\n  font:700 21px Georgia,serif;color:#3a2216;background:#fff6df;border:2px solid #7a4a2a;box-shadow:0 0 0 5px rgba(255,246,223,.35),0 8px 22px rgba(20,8,4,.5);opacity:0;pointer-events:none}\n.at-invite.vue{opacity:1;animation:at-appel 1.7s ease-in-out infinite}\n@keyframes at-appel{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}\n.at-nappe{position:absolute;overflow:hidden;pointer-events:none}\n.at-plan .at-rides{background-repeat:repeat;will-change:transform}\n.at-plan .at-lueur{border-radius:50%;will-change:transform,opacity}\n.at-plan .at-respire{transform-origin:50% 90%;will-change:transform;-webkit-mask:radial-gradient(closest-side,#000 72%,transparent);mask:radial-gradient(closest-side,#000 72%,transparent)}\n.at-plan .at-grain{will-change:transform,opacity;line-height:1;text-shadow:0 0 8px #ff70e0;opacity:0}\n.at-plan .at-fume{border-radius:50%;background:radial-gradient(closest-side,rgba(255,252,244,.85),rgba(255,252,244,0));opacity:0}\n.at-plan .at-eclair{background:radial-gradient(closest-side,#fff,rgba(190,215,255,.6) 40%,transparent);opacity:0;border-radius:50%}\n.at-plan .at-feu{border-radius:50%;opacity:0;background:repeating-conic-gradient(currentColor 0 3deg,transparent 3deg 20deg);-webkit-mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent);mask:radial-gradient(closest-side,transparent 22%,#000 45%,#000 70%,transparent)}\n.at-plan .at-reflet{width:16px;height:16px;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,200,255,0));transform-origin:8px 8px;opacity:0}\n.at-plan .at-projecteur{width:90px;height:300px;transform-origin:50% 0;opacity:.28;background:linear-gradient(#bff6ff,rgba(191,246,255,0));clip-path:polygon(44% 0,56% 0,100% 100%,0 100%)}\n.at-plan .at-confetti{width:11px;height:15px;border-radius:3px;opacity:0}\n"};</script><script src="../attente/attente.js"></script><link rel="preload" as="script" href="../socle/garde-gl.js"><link rel="preload" as="script" href="../socle/retour.js"><link rel="preload" as="script" href="../autorisations/autorisations.js"><link rel="preload" as="script" href="../socle/exporter.js"><link rel="preload" as="script" href="aq-simplify.js"><link rel="preload" as="script" href="aq-images.js"><link rel="preload" as="script" href="../aquarelle/aquarelle.js"><link rel="preload" as="script" href="aq-nuanceurs.js"><link rel="preload" as="script" href="aq-pigments.js"><link rel="preload" as="script" href="../artifice/compositeur.js"><link rel="preload" as="script" href="../son/sortie.js"><link rel="preload" as="script" href="../son/nappe.js"><link rel="preload" as="script" href="../son/analyse-son.js"><link rel="preload" as="script" href="../son/musiques.js"><link rel="preload" as="script" href="../regie/etats.js"><link rel="preload" as="script" href="../regie/regie.js"><link rel="preload" as="script" href="../inclinaison/inclinaison.js"><link rel="preload" as="script" href="aq-son.js"><link rel="preload" as="script" href="aq-moteur.js"><link rel="preload" as="script" href="aq-atelier.js"><link rel="preload" as="script" href="aq-etudes.js"><link rel="preload" as="script" href="aq-gestes.js"><link rel="preload" as="script" href="aq-chutes.js"><link rel="preload" as="script" href="aq-carnet.js"><link rel="preload" as="script" href="aq-prisme.js"><link rel="preload" as="script" href="aq-boucle.js"><link rel="preload" as="script" href="aq-etudes-donnees.js"><link rel="preload" as="script" href="aq-scenes.js"><link rel="preload" as="script" href="aq-accueil.js"><link rel="preload" as="script" href="aq-seance.js"><link rel="preload" as="script" href="aq-demarrage.js"><!--/voyages-attente-->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#e9e2d5">
+<title>Aquarêve</title>
+<link rel="stylesheet" href="../socle/polices.css">
+<link rel="stylesheet" href="aquareve-images.css">
+<link rel="stylesheet" href="aquareve.css">
+<link rel="stylesheet" href="../autorisations/autorisations.css">
+</head>
+<body>
+<canvas id="sheet" aria-label="Feuille de papier coton, aquarelle"></canvas>
+<canvas id="compare-canvas" aria-hidden="true"></canvas>
+<div id="c-split"></div>
+<div id="c-compare-ui" class="glass"><button class="c-btn" id="comparePause" onclick="document.getElementById('btn-pause').click();this.textContent=this.textContent==='Pause'?'Reprendre':'Pause'">Pause</button><button class="c-btn" id="dropB">Goutte B</button><input aria-label="Zoom commun" id="zoomAB" type="range" min="1" max="4" step=".1" value="1">
+  <button class="c-btn" id="cmp-a">Version A</button>
+  <button class="c-btn" id="cmp-b">Version B</button>
+  <button class="c-btn" id="cmp-tilt-l">A à gauche</button>
+  <button class="c-btn" id="cmp-tilt-r">A à droite</button>
+  <button class="c-btn primary" id="cmp-quit">Fermer sur A</button>
+  <span class="slider">séparateur <input id="cmp-split" type="range" min="6" max="94" value="50" aria-label="Séparateur de comparaison"></span>
+</div>
+
+<div id="c-cover">
+<div id="book">
+<section id="frontispiece"><div class="plate"><div class="eyebrow">Périgord　 ·　 Les eaux vives</div><h1>Aquarêve</h1></div>
+<div class="begin"><button id="c-contemplate" data-icon="play">Contempler en boucle</button>
+<button id="c-open-blank" data-icon="brush">Peindre librement</button></div></section>
+<section id="contents"><div class="foliohead"><div><div class="eyebrow">Le carnet du printemps</div><h2 id="chapter">Au fil de l’Isle</h2></div><button class="helpLink" data-icon="help">Guide</button></div>
+<nav id="tabs"><button>Printemps</button><button>Études</button><button>Prisme</button><button>Motifs</button></nav>
+<p id="intro"></p><div id="list"></div>
+<footer><button id="c-close-cover" data-icon="back" hidden>Ma feuille</button><button id="demo" data-icon="spark">Essais guidés</button><button id="importHome" data-icon="folder">Ouvrir .aqm</button><button id="c-open-psy" hidden></button></footer></section>
+</div><button id="countdown" title="Suspendre le départ automatique">Lecture automatique dans 5 s　·　Suspendre</button></div>
+<dialog id="guide"><header><b>Le petit guide</b><button id="guideClose" aria-label="Fermer">×</button></header><nav id="chapters"></nav><div id="explain"></div></dialog>
+<dialog id="confirmPage"><h2>Quitter cette feuille ?</h2><p>Ta peinture est encore sur la feuille. Enregistre-la pour retrouver l’eau, les couleurs et les mélanges plus tard.</p><div><button id="noPage">Rester</button><button id="savePage">Enregistrer .aqm</button><button id="yesPage">Quitter sans enregistrer</button></div></dialog>
+<div id="ui">
+  <header id="topbar" class="chrome">
+<div class="navA"><button id="btn-carnet"><i></i>Carnet</button><button id="btn-studies" data-icon="book">Études</button><button id="btn-psy" data-icon="prism">Prisme</button></div>
+<div class="navB"><button id="versions" data-icon="split">A / B</button><button id="btn-atelier" data-icon="tune">Atelier</button><button id="btn-sound" data-icon="sound" aria-label="Son des outils"></button><button class="helpLink" data-icon="help" aria-label="Guide"></button><button id="btn-hide" data-icon="hide" aria-label="Photo sans les commandes (H)"></button></div>
+<button id="brand" hidden><span id="brand-sub"></span></button></header>
+<div id="mission" class="chrome" hidden><div id="instructions" role="status"></div><button id="nextStep">Suite</button><button id="byeStep" aria-label="Fermer l’essai">×</button></div>
+  <aside id="atelier" class="menu hidden" role="menu" aria-label="Atelier">
+    <div class="barTitle">Atelier<button id="closeAt" aria-label="Fermer">×</button></div><nav id="settings"><button>Fichiers</button><button>Papier</button><button>Confort</button></nav>
+    
+    <div class="m">
+      <div class="mlabel">Travail</div>
+      <button class="mact primary" id="act-save"><span>Enregistrer le travail</span><span class="h">.aqm</span></button>
+      <button class="mact" id="act-open"><span>Rouvrir un travail</span><span class="h">.aqm</span></button>
+      <button class="mact" id="showPrint"><span>Image avec effets</span><span class="h">Prisme · PNG</span></button>
+      <button class="mact" id="act-png"><span>Exporter l’image</span><span class="h">PNG propre</span></button>
+      <button class="mact" id="act-tableau"><span>Mon tableau</span><span class="h">ta séance, à rejouer</span></button>
+      <input id="file-work" type="file" accept=".aqm,application/octet-stream" hidden>
+    </div>
+    <div class="m">
+      <div class="mlabel">Papier de la prochaine feuille</div>
+      <div class="seg" id="seg-paper">
+        <button data-v="satin">Satiné</button><button data-v="fin" class="on">Grain fin</button><button data-v="torchon">Torchon</button>
+      </div>
+    </div>
+    <div class="m">
+      <div class="mlabel">Finesse de la grille</div>
+      <div class="seg" id="seg-qual">
+        <button data-v="low">Fluide</button><button data-v="mid" class="on">Équilibré</button><button data-v="high">Fin</button>
+      </div>
+    </div>
+    <div class="m">
+      <div class="mlabel">Confort & gestes</div>
+      <button class="mact" id="act-lefty"><span>Boîte à droite (gaucher)</span><span class="h" id="h-lefty">non</span></button>
+      <button class="mact" id="act-offset"><span>Décaler la pointe au doigt</span><span class="h" id="h-offset">oui</span></button>
+      <button class="mact" id="act-wake"><span>Humecter les douze godets</span><span class="h">une goutte</span></button>
+    </div>
+    <div class="m">
+      <button class="mact" id="act-chutes"><span>Trois chutes de papier</span><span class="h">essai côte à côte</span></button>
+      <div id="recent" hidden><select style="width:100%;height:34px;background:#fff9ed;color:#324541;border:1px solid #bcad94" id="album" aria-label="Dernières pages terminées"></select><button class="mact" id="memo">Reprendre cette page</button></div><button class="mact" id="nature">Ambiance · non</button><button class="mact" id="act-parole"><span>Le peintre parle</span><span class="h" id="h-parole">oui</span></button><button class="mact" id="act-view"><span>Recentrer la vue</span><span class="h">feuille entière</span></button>
+      <button class="mact" id="act-notes"><span>Notes, crédits & diagnostic</span><span class="h">—</span></button>
+      <button class="mact" id="act-full"><span>Plein écran</span><span class="h">tablette</span></button>
+    </div>
+  </aside>
+
+  <div id="caption" aria-live="polite"></div>
+  <div id="parole" aria-live="polite"></div>
+  <button id="motif-ref" hidden aria-label="Voir l’image de référence du motif"><img alt=""><span>Le motif</span></button>
+
+  <section id="boite" class="chrome" aria-label="La boîte en fer">
+    <div id="drawer" hidden><div id="drawerTitle"><strong></strong><button id="fold" aria-label="Replier">×</button></div>
+    <div id="toolPage"></div><div id="mixPage"></div><div id="tunePage"></div><div id="hintLine" role="status"></div></div>
+    <div id="ribbon"><button data-open="toolPage" id="toolPick"><i class="sprite"></i><span></span></button><button data-open="mixPage" id="mixPick" data-icon="mix">Mélanges</button><button data-open="tunePage" id="tunePick" data-icon="tune">Dosage</button><button id="shrink" data-icon="down" aria-label="Réduire la boîte"></button></div>
+    <div class="row">
+      <div class="wells" id="wells" aria-label="Préparations du couvercle"></div>
+      <button id="btn-prep" title="Préparer une teinte dans le couvercle">Préparer</button>
+      <button id="btn-rinse" class="mini" style="height:28px;padding:0 10px;font-size:12px" title="Rincer le pinceau : eau claire, pointe propre">Rincer</button>
+      <span class="hint">un godet = une part · l’eau dilue</span>
+    </div>
+    <div class="row">
+      <div id="pans" aria-label="Douze godets et l’eau"></div>
+    </div>
+    <div class="row">
+      <div class="grp" id="brush-group">
+        <button class="tool brush on" data-kind="0" title="Petit-gris : réserve généreuse, lavis, retrouve sa pointe">Petit-gris</button>
+        <button class="tool brush" data-kind="1" title="Plat : lave une large bande, tranche net, travaille sur la tranche">Plat</button>
+        <button class="tool brush" data-kind="2" title="Fin : une branche qui se termine par un cheveu">Fin</button>
+        <button class="tool brush" data-kind="3" title="Brosse sèche : saute les creux et se sépare en mèches">Sec</button>
+      </div>
+      <span class="sep"></span>
+      <div class="grp" id="tool-group">
+        <button class="tool" data-tool="pipette" title="Pipette : une goutte d’eau ou de couleur">Pipette</button>
+        <button class="tool" data-tool="thirsty" title="Pinceau essoré : boit l’excès d’eau et la couleur libre">Assoiffé</button>
+        <button class="tool" data-tool="finger" title="Doigt : réserve une trace claire dans un lavis humide">Doigt</button>
+        <button class="tool" data-tool="blot" title="Papier absorbant : presse brièvement pour retrouver la lumière">Absorbant</button>
+        <button class="tool" data-tool="salt" title="Sel : sur un lavis humide, chaque grain boit l’eau et laisse une fleur claire en séchant">Sel</button>
+        <button class="tool" data-tool="spray" title="Vaporisateur : une pluie de fines gouttes d’eau claire">Vaporisateur</button>
+        <button class="tool" data-tool="gum" title="Gomme de réserve : pose un masque sur le papier sec ; frotte-le quand tout est sec">Gomme</button>
+        <button class="tool" data-tool="sponge" title="Éponge : soulève la couleur encore humide sur une large zone">Éponge</button>
+      </div>
+      <span class="sep"></span>
+      <div class="grp">
+        <button class="tool" id="btn-undo" disabled title="Annuler le dernier geste, eau comprise">Annuler</button>
+        <button class="tool" id="btn-pause" title="Suspendre le temps">Pause</button>
+        <button class="tool dry" id="btn-dry" title="Accélérer le séchage">Sécher</button>
+      </div>
+    </div>
+    <div class="row" id="sliders">
+      <label class="sl">Eau <input id="rg-water" type="range" min="0" max="100" value="56"><span class="v" id="v-water">56</span></label>
+      <label class="sl">Charge <input id="rg-pig" class="pig" type="range" min="5" max="100" value="82"><span class="v" id="v-pig">82</span></label>
+      <label class="sl">Taille <input id="rg-size" type="range" min="10" max="100" value="46"><span class="v" id="v-size">46</span></label>
+      <span class="hint" id="load-hint">Godet sec — appui long pour une goutte</span>
+    </div>
+  </section>
+
+  <div id="c-banner" class="glass chrome"><div id="namework"></div>
+    <span class="dot" id="c-dot"></span>
+    <span class="c-t" id="c-status"><b>Le peintre travaille</b> · le ciel d’averse</span>
+    <span class="c-prog"><i id="c-progress"></i></span>
+    <button class="c-act" id="c-pause-painter">Le peintre attend</button>
+    <button class="c-act" id="c-take-hand">À moi</button>
+    <button class="c-act" id="c-protect" title="Protéger mes ajouts des prochains coups de pinceau">Protéger</button>
+  </div>
+
+  <aside id="c-panel" aria-label="Carnet des possibles">
+    <div>
+      <h3>Carnet des possibles</h3>
+      <div class="sub">Garde ta feuille en A, puis compare-la à sa copie B. L’eau coulera en sens inverse. Tu peux aussi préparer B en inclinant A pendant quatre secondes.</div>
+    </div>
+    <div class="crow">
+      <button class="cbtn" id="c-save-wet">1 · Garder en A</button>
+      <button class="cbtn" id="c-version-l">Incliner à gauche</button>
+      <button class="cbtn" id="c-version-r">Incliner à droite</button>
+      <button class="cbtn warn" id="c-compare">2 · Comparer A / B</button>
+      <button class="cbtn" id="c-resume-a">Reprendre A</button>
+      <button class="cbtn" id="c-resume-b">Reprendre B</button>
+      <button class="cbtn" id="saveA">Fichier A</button><button class="cbtn" id="saveB">Fichier B</button><button class="cbtn" id="c-export-oeuvre">Exporter l’œuvre</button>
+      <button class="cbtn" id="c-close-panel">Fermer</button>
+    </div>
+    <p class="dec" id="c-decisions"><b>Décisions du peintre</b> — en attente.</p>
+    <div class="sub" id="c-version-info">Aucune version conservée.</div>
+  </aside>
+
+  <aside id="psy-panel" aria-label="Prisme">
+    <div class="psy-tete"><h3>Prisme</h3><button id="psy-fold" class="psy-fold" aria-label="Replier le panneau"></button></div>
+    <nav id="psy-tabs"><button data-vol="lumiere" class="chosen">Lumière</button><button data-vol="regie">Régie</button><button data-vol="musique">Musique</button></nav>
+    <div class="psy-vol" data-vol="lumiere">
+    <div class="pgroup psy-conduite">
+      <button class="pbtn" data-psy="show">Spectacle</button>
+      <button class="pbtn" data-psy="atelier">Atelier libre</button>
+      <button class="pbtn" data-psy="pause">Pause</button>
+      <button class="pbtn" data-psy="prev">Précédent</button>
+      <button class="pbtn" data-psy="next">Suivant</button>
+    </div>
+    <div class="sub">Charges · pose-les du bout du doigt</div>
+    <div class="pgroup" id="psy-charges">
+      <button class="pbtn charge" data-charge="iris" style="background:#5a3b8c">Iris</button>
+      <button class="pbtn charge" data-charge="neon" style="background:#2f7f6e">Néon</button>
+      <button class="pbtn charge" data-charge="spectre" style="background:#1d4f8a">Spectre</button>
+      <button class="pbtn charge" data-charge="orchidee" style="background:#a33d72">Orchidée</button>
+      <button class="pbtn charge" data-charge="abysse" style="background:#243a56">Abysse</button>
+      <button class="pbtn charge" data-charge="aurore" style="background:#a56a3a">Aurore</button>
+      <button class="pbtn charge" data-charge="cristal" style="background:#3f7f96">Cristal</button>
+      <button class="pbtn charge" data-charge="braise" style="background:#a83f2e">Braise</button>
+      <button class="pbtn charge iridescent" data-charge="iridescent" style="background:linear-gradient(100deg,#5a3b8c,#1d4f8a,#2f7f6e,#c9a227,#a83f2e)">Iridescent</button>
+    </div>
+    <div class="sub">Effets de lumière</div>
+    <div class="pgroup" id="psy-fx">
+      <button class="pbtn" data-fx="kaleido">Kaléidoscope</button>
+      <button class="pbtn" data-fx="mirror">Miroir</button>
+      <button class="pbtn" data-fx="flow">Flux</button>
+      <button class="pbtn" data-fx="chroma">Franges</button>
+      <button class="pbtn" data-fx="pulse">Pulsation</button>
+      <button class="pbtn" data-fx="halo">Halo</button>
+    </div>
+    <label class="plabel">Intensité <input id="psy-amount" type="range" min="0" max="100" value="60"><span class="pv" id="psy-amount-v">60</span></label>
+    <label class="plabel">Vitesse <input id="psy-speed" type="range" min="10" max="200" value="60"><span class="pv" id="psy-speed-v">60</span></label>
+    <label class="plabel">Côtés <input id="psy-sides" type="range" min="3" max="12" value="6"><span class="pv" id="psy-sides-v">6</span></label>
+    <div class="psy-note" id="psy-note">Le spectacle alterne trois tableaux et adapte ses gestes à l’eau. Touche la feuille pour prendre le pinceau : le spectacle se met en pause, l’eau continue.</div>
+    </div>
+    <div class="psy-vol" data-vol="regie" hidden><p class="sub">Joue la lumière en direct : un pad appelle un éclairage en fondu, un pad en pointillé fait tomber la couleur. Appui long : scène B. Clavier 1–9, A–Z, espace, B = noir.</p><div id="psy-regie"></div></div>
+    <div class="psy-vol" data-vol="musique" hidden>
+      <p class="sub">La lumière pulse sur les temps de la musique ; les temps forts font tomber des gouttes de cristal.</p>
+      <div class="pgroup" id="psy-sources">
+        <button class="pbtn" data-src="appareil">Musique de l’appareil</button>
+        <button class="pbtn" data-src="fichier">Un fichier…</button>
+        <button class="pbtn" data-src="micro">Micro</button>
+        <button class="pbtn" data-src="aucune">Silence</button>
+      </div>
+      <div class="pgroup" id="psy-styles"></div>
+      <label class="plabel">Réaction <input id="psy-react" type="range" min="0" max="100" value="70"><span class="pv" id="psy-react-v">70</span></label>
+      <label class="plabel psy-gouttes"><input id="psy-drops" type="checkbox" checked> Gouttes sur les temps forts</label>
+      <div class="psy-meter"><i id="psy-beat"></i><span id="psy-tempo">—</span></div>
+      <input id="psy-file" type="file" accept="audio/*" hidden>
+    </div>
+    <button class="pclose" id="psy-close">Fermer</button>
+  </aside>
+  <div id="psy-noir" aria-hidden="true"></div>
+  <div id="psy-status" class="glass"><span class="pdot"></span><span class="pt" id="psy-status-text"><b>Psychédélique</b> · le nœud de lumière</span></div>
+
+  <div id="tilt" class="chrome"><button id="slope" data-icon="tilt">Pente</button>
+    <div id="tilt-disc" role="slider" aria-label="Inclinaison de la feuille" title="Glisser pour incliner · double-tap : à plat">
+      <span class="ring"></span><span class="ch"></span><span class="cv"></span><span id="tilt-bead"></span>
+    </div>
+    <div class="tilt-btns">
+      <button id="btn-flat" class="mini">À plat</button>
+      <button id="btn-sensor" class="mini" title="Activer et calibrer le capteur d’inclinaison">Capteur</button>
+    </div>
+  </div>
+</div>
+
+<button id="reveal" aria-label="Montrer les outils" data-icon="brush">Outils</button>
+
+<section id="mon-tableau" hidden aria-label="Mon tableau : ta séance sur la frise">
+  <header><div><b>Mon tableau</b><span>Tes gestes, à leur heure. Déplace-les, étire-les, puis rejoue la séance sur une feuille neuve.</span></div>
+  <button id="mt-rejouer" class="mt-btn primary">Rejouer</button><button id="mt-vider" class="mt-btn">Oublier</button><button id="mt-fermer" class="mt-x" aria-label="Fermer">×</button></header>
+  <div id="mt-compo"></div>
+</section>
+<div id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-ok" class="tb" hidden>Oui</button><button id="toast-no" class="tc" hidden>Non</button></div>
+
+<div id="notes-bg" class="modal-bg hidden" role="dialog" aria-modal="true" aria-label="Notes, crédits et diagnostic">
+  <div class="modal">
+    <div class="modal-head"><div><h2>Notes de l’atelier</h2><div class="kicker" style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#93887a">douze godets · trois papiers · trois couches</div></div><button class="xbtn" id="notes-x" aria-label="Fermer">×</button></div>
+    <h3>Diagnostic en direct</h3>
+    <div class="diag" id="diag">
+      <div><span>Moteur</span><strong id="d-gpu">—</strong></div>
+      <div><span>Grille &amp; format</span><strong id="d-grid">—</strong></div>
+      <div><span>Pas fixe</span><strong id="d-step">—</strong></div>
+      <div><span>Inclinaison</span><strong id="d-tilt">—</strong></div>
+      <div><span>Eau mobile / absorbée</span><strong id="d-water">—</strong></div>
+      <div><span>Pigment total (unités)</span><strong id="d-pig">—</strong></div>
+    </div>
+
+    <h3>Les douze godets</h3>
+    <p>Transparence (courbe de diffusion S), mobilité (diffusion et Marangoni), granulation (creux du papier), pouvoir colorant (K ajusté), facilité de retrait (teinte). Les teintes de masse et de lavis sont des estimations de fabrication, non mesurées au spectromètre.</p>
+    <table><thead><tr><th></th><th>Godet</th><th>Transp.</th><th>Mobilité</th><th>Grain</th><th>Retrait</th></tr></thead><tbody id="pig-table"></tbody></table>
+
+    <h3>Matière, lumière, glacis</h3>
+    <ul>
+      <li><strong>Trois couches par pigment :</strong> mobile (dans l’eau), déposée fraîche (Dn), déposée liée (Do). Le pigment qui sèche passe de Dn à Do ; un coup de pinceau mouillé lève Dn, et Do seulement en partie. Les trois couches sont rendues séparément en Kubelka-Munk : un glacis bleu sur un jaune sec n’est pas la même lumière qu’un bleu et un jaune mêlés dans l’eau.</li>
+      <li><strong>Douze pigments distincts</strong> sur la feuille : chaque pigment a sa densité, sa granulation, sa mobilité, sa floculation et sa résistance au retrait.</li>
+      <li>Les coefficients d’absorption et de diffusion sont préparés par pigment pour les trois canaux de couleur. Ce modèle réduit limite le coût du mélange. Il peut s’écarter de la couleur d’un véritable glacis.</li>
+    </ul>
+
+    <h3>Papiers, pinceaux, gestes</h3>
+    <ul>
+      <li><strong>Papiers :</strong> <em>satiné</em> (peu de relief, encollage fort, absorption lente, les bords se pincent beaucoup), <em>grain fin</em> (coton cold-press équilibré), <em>torchon</em> (relief fort, moins d’encollage, grain de pigment et saut de brosse sèche marqués).</li>
+      <li><strong>Quatre pinceaux :</strong> petit-gris (réserve, pointe qui revient), plat (bande large, bords carrés, tranche nette), fin (branche terminée par un cheveu), brosse sèche (saute les creux, se sépare en mèches). La forme du dépôt, la façon dont l’eau est déposée et la répartition des poils changent réellement dans le calcul de chaque pinceau.</li>
+      <li><strong>Outils d’intervention :</strong> pipette, pinceau essoré (boit l’excès), doigt (réserve claire), papier absorbant (retrouve la lumière). Leur efficacité dépend de l’eau encore présente : trop tôt, la peinture referme la trace ; trop tard, elle n’a plus prise.</li>
+      <li><strong>Technique à découvrir — la réserve au doigt :</strong> sur un lavis encore brillant, le doigt ouvre une rigole qui se referme et se borde d’un liseré sombre ; au stade satiné, la trace reste nette et claire ; sur le papier presque sec, elle ne fait presque rien. L’étude « La réserve au doigt » exécute les trois moments.</li>
+      <li><strong>Clavier :</strong> <code>1–9, 0, -, =</code> godets, <code>E</code> eau, <code>B</code> petit-gris, <code>L</code> plat, <code>F</code> fin, <code>S</code> sec, <code>P</code> pipette, <code>D</code> sécher, <code>R</code> à plat, <code>H</code> cacher, <code>Ctrl+Z</code> annuler, <code>Espace</code> pause.</li>
+    </ul>
+
+    <h3>Sauvegarde, reprise, limites</h3>
+    <ul>
+      <li><strong>Fichier .aqm :</strong> ton tableau encore humide (papier, grille, cadrage, godets, réglages, eau et pigments), compressé, que tu peux rouvrir plus tard. <strong>Image PNG :</strong> la feuille entière, à plat, sans les commandes.</li>
+      <li><strong>Ouverture :</strong> le travail enregistré garde l’humidité : rouvre-le, incline la feuille, le pigment mobile repart et le dépôt lié reste.</li>
+      <li><strong>Limites :</strong> le papier de la grille est résolu à environ 0,6 mm par cellule ; le détail fin du grain est ajouté au rendu et dérivé de la même hauteur ; la fixation Dn→Do est un taux unique par cellule (elle ne distingue pas les pigments) ; l’absorption et le détachement sont approchés ; il faut un navigateur récent, capable de calculs d’image en haute précision.</li>
+    </ul>
+
+  <h3>Aquarêve · Périgord</h3>
+<p>Les miniatures sont des essais accélérés du moteur. Chaque nouvelle page se peint en direct. Ce module et ses images sont issus de duels arena.ai.</p>
+<p>Les arbres et leurs reflets, la mousse, le chêne et le héron se construisent par passages successifs. Les formes vectorielles guident le dépôt des pigments. Un masque suit les gestes du visiteur et protège leur emplacement des coups suivants. L’eau reste libre de le traverser. Le peintre échantillonne le dernier geste ou des points de la composition selon la page.</p>
+<p><strong>A / B</strong> conserve les versions en mémoire jusqu’à la fermeture de la page. « 1 · Garder en A » remplace A et vide B. « Comparer » fait couler les deux feuilles en sens opposés. Le premier curseur règle leur zoom commun. Une goutte peut tomber sur B. Choisis la feuille à reprendre, puis utilise les boutons Fichier A et Fichier B pour exporter les deux états. Le format humide ne contient ni la partition du peintre ni la projection lumineuse.</p>
+<p>Le mode Fluide limite la grille à 240 cellules de côté et réduit la résolution d’affichage. Les autres grilles montent à 336 et 464 sur mobile, 448 et 608 ailleurs. Un changement de grille ou de papier prend effet sur une nouvelle feuille. La vitesse d’évolution peut ralentir si le processeur graphique sature. Les effets de Prisme changent la perception des teintes à l’écran. Le PNG de l’atelier restitue le papier seul.</p>
+<h3>Sources complémentaires</h3>
+<p><a href="https://github.com/mourner/simplify-js" target="_blank" rel="noopener">Simplify.js 1.2.4</a> de Vladimir Agafonkin, BSD à deux clauses. La réduction des polylignes longues ménage le nombre de passages graphiques des spirales. <a href="https://github.com/steveruizok/perfect-freehand" target="_blank" rel="noopener">Perfect Freehand</a>, Stephen Ruiz Ltd, MIT. Le port du filtrage des points complète le filtre 1 € sur les gestes tactiles. Les notices sont intégrées au code. <a target="_blank" rel="noopener" href="https://grail.cs.washington.edu/wp-content/uploads/2015/08/curtis-1997-cgw.pdf">Article de Curtis et coll.</a></p>
+<h3>Crédits &amp; licences</h3>
+    <ul>
+      <li><strong>psrdnoise2.glsl</strong> — Stefan Gustavson &amp; Ian McEwan, 2021, licence MIT, notice dans le code. <a href="https://github.com/stegu/psrdnoise" target="_blank" rel="noopener">github.com/stegu/psrdnoise</a>. Bruit simplex à dérivées pour le papier et les fibres.</li>
+      <li><strong>Wet Edge</strong> — lambentLogic, licence MIT. <a href="https://github.com/lambentLogic/wet-edge" target="_blank" rel="noopener">github.com/lambentLogic/wet-edge</a>. Méthode adaptée : grille MAC, <em>jamming</em> conservatif, succion méniscale, traînée en 1/h², floculation, champs de papier.</li>
+      <li><strong>Computer-Generated Watercolor</strong> — C. J. Curtis, S. E. Anderson, J. E. Seims, K. W. Fleischer, D. H. Salesin, SIGGRAPH 1997. Modèle à couches, dépôt/désorption, Kubelka-Munk.</li>
+      <li><strong>1€ Filter</strong> — G. Casiez, N. Roussel, D. Vogel, CHI 2012 (implémentations de référence BSD). Lissage du tracé.</li>
+      <li><strong>arena.ai</strong> — origine du module et de ses images, issus de duels.</li>
+      <li><strong>Fonctions du navigateur utilisées :</strong> dessin en trois dimensions, son, toucher, inclinaison, écran allumé, vibration et plein écran. Le martin-pêcheur et les huit outils sont des illustrations générées par IA, issues des duels arena.ai. Les vignettes proviennent de la simulation. Les pictogrammes sont dessinés en SVG. Tout est intégré au fichier.</li>
+    </ul>
+    <div class="foot"><button class="mact" id="notes-save">Enregistrer ce HTML autonome</button><button class="mact primary" id="notes-ok">Revenir à la feuille</button></div>
+  </div>
+</div>
+
+<div id="chutes-bg" class="modal-bg hidden" role="dialog" aria-modal="true" aria-label="Trois chutes de papier">
+  <div class="chutes">
+    <div class="chutes-head">
+      <div><h2>Trois chutes, un seul geste</h2><p>Ton tableau reste intact derrière cette fenêtre. Peins dans n’importe quelle chute : le même tracé, avec la même couleur et le même pinceau, se répète sur les trois papiers.</p></div>
+      <button class="mact" id="chutes-close" style="width:auto"><span>Revenir au tableau</span></button>
+    </div>
+    <div class="chutes-lab"><div><b>Satiné</b>peu de relief, encollé</div><div><b>Grain fin</b>coton équilibré</div><div><b>Torchon</b>relief fort, avide</div></div>
+    <canvas id="chutes-canvas" aria-label="Trois chutes de papier côte à côte"></canvas>
+    <div class="chutes-foot">
+      <span class="hint" id="chutes-hint">Touche la chute de ton choix et dessine.</span>
+      <label class="sl">Eau <input id="ch-water" type="range" min="10" max="100" value="52"></label>
+      <label class="sl">Charge <input id="ch-pig" class="pig" type="range" min="10" max="100" value="80"></label>
+      <span class="grp" id="ch-colors"><button class="tool" data-c="0">Outremer</button><button class="tool" data-c="3">Citron</button><button class="tool" data-c="6">Sienne</button><button class="tool" data-c="1">Phtalo</button></span>
+    </div>
+  </div>
+</div>
+
+<div id="fallback"><div><h1>Aquarêve</h1><p id="fallback-msg">Ce navigateur ne sait pas faire les calculs d’image dont l’aquarelle a besoin. Essaie avec une version récente de Chrome, Firefox ou Safari.</p></div></div>
+
+<script type="voyages/apres" data-src="../socle/garde-gl.js" data-poids="4250"></script>
+<script type="voyages/apres" data-src="../socle/retour.js" data-poids="1558"></script>
+<script type="voyages/apres" data-src="../autorisations/autorisations.js" data-poids="11374"></script>
+<script type="voyages/apres" data-src="../socle/exporter.js" data-poids="4939"></script>
+<script type="voyages/apres" data-src="aq-simplify.js" data-poids="4661"></script>
+<script type="voyages/apres" data-src="aq-images.js" data-poids="501082"></script>
+<script type="voyages/apres" data-src="../aquarelle/aquarelle.js" data-poids="95883"></script>
+<script type="voyages/apres" data-src="aq-nuanceurs.js" data-poids="2947"></script>
+<script type="voyages/apres" data-src="aq-pigments.js" data-poids="3994"></script>
+<script type="voyages/apres" data-src="../artifice/compositeur.js" data-poids="148733"></script>
+<script type="voyages/apres" data-src="../son/sortie.js" data-poids="19769"></script>
+<script type="voyages/apres" data-src="../son/nappe.js" data-poids="7051"></script>
+<script type="voyages/apres" data-src="../son/analyse-son.js" data-poids="69462"></script>
+<script type="voyages/apres" data-src="../son/musiques.js" data-poids="47960"></script>
+<script type="voyages/apres" data-src="../regie/etats.js" data-poids="16785"></script>
+<script type="voyages/apres" data-src="../regie/regie.js" data-poids="42757"></script>
+<script type="voyages/apres" data-src="../inclinaison/inclinaison.js" data-poids="7587"></script>
+<script type="voyages/apres" data-src="aq-son.js" data-poids="14992"></script>
+<script type="voyages/apres" data-src="aq-moteur.js" data-poids="5417"></script>
+<script type="voyages/apres" data-src="aq-atelier.js" data-poids="31446"></script>
+<script type="voyages/apres" data-src="aq-etudes.js" data-poids="14434"></script>
+<script type="voyages/apres" data-src="aq-gestes.js" data-poids="20098"></script>
+<script type="voyages/apres" data-src="aq-chutes.js" data-poids="3840"></script>
+<script type="voyages/apres" data-src="aq-carnet.js" data-poids="18110"></script>
+<script type="voyages/apres" data-src="aq-prisme.js" data-poids="33198"></script>
+<script type="voyages/apres" data-src="aq-boucle.js" data-poids="8824"></script>
+<script type="voyages/apres" data-src="aq-etudes-donnees.js" data-poids="7208"></script>
+<script type="voyages/apres" data-src="aq-scenes.js" data-poids="89245"></script>
+<script type="voyages/apres" data-src="aq-accueil.js" data-poids="33299"></script>
+<script type="voyages/apres" data-src="aq-seance.js" data-poids="7791"></script>
+<script type="voyages/apres" data-src="aq-demarrage.js" data-poids="378"></script>
+</body>
+</html>

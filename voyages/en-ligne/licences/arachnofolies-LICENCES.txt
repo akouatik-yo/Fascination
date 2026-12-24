@@ -1,0 +1,41 @@
+Arachnofolies : sources ouvertes dont des idées ou des morceaux de code sont repris. Les notices sont aussi dans le code (ar-outils.js,
+ar-gl.js, ar-physique.js, ar-harpe.js) et dans « À propos » de l'interface. Le reste du module est écrit pour Voyages (GPL-3.0).
+
+== verlet-js (Sub Protocol et contributeurs, 2013, MIT) ==
+Concepts de particules et de contraintes, réécrits en 3D (réseau de fils XPBD-Verlet, ar-physique.js).
+
+== psrdnoise (Stefan Gustavson et Ian McEwan, 2021, MIT) ==
+Bruit des nuanceurs de fond (ar-gl.js). https://github.com/stegu/psrdnoise/
+
+== goertzeljs (Benjamin Titcomb, 2014, MIT) ==
+Bandes de fréquence par patte (ar-physique.js, ar-ecoute.js).
+
+== string-pluck-js (Craig Johnson, MIT) ==
+Profil de pincement triangulaire de la corde (ar-harpe.js).
+
+Texte de la licence MIT, valable pour les quatre éléments ci-dessus :
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files
+  (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge,
+  publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+  subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or
+  substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+  FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+  WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+== One Euro Filter (Géry Casiez, Nicolas Roussel, Daniel Vogel ; Inria, 2012-2019, BSD-3-Clause) ==
+Lissage des gestes (ar-outils.js). Redistribution et usage, avec ou sans modification, sont permis sous réserve de conserver la notice de
+copyright, la liste des conditions et l'avis de non-garantie ; le nom des titulaires ne peut servir à promouvoir un produit dérivé sans accord.
+
+== STK : DelayL et Plucked (Perry R. Cook et Gary P. Scavone, licence STK, permissive) ==
+Idée du délai fractionnaire et de la corde pincée (ar-harpe.js). Aucun code copié tel quel.
+
+== Briques de Voyages employées ==
+regie/etats.js et regie/regie.js (voyage et régie des scènes), son/sortie.js (sortie audio commune), son/nappe.js (eau de la mare).
+Aucune bibliothèque tierce n'est embarquée en plus de ce qui précède. Aucune police : les textes utilisent les polices du système.
+
+== Images ==
+Le module est issu de duels arena.ai. Décors des scènes, planche des glandes et papier de carnet : images générées pour le module (NOTES.md).
+Aucune image du module d'origine n'est embarquée. Papier de secours : images/papier-secours.py (bruit raccordable), sans source extérieure.

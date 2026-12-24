@@ -1,0 +1,115 @@
+/* Le Cristal : la nuit bleue d'une cabane, la matière partout, une coquille presque absente. */
+:root {
+  --cr-nuit: #070b18;
+  --cr-encre: #e9eef7;
+  --cr-doux: #a9b4cc;
+  --cr-poele: #ffc58a;
+  --cr-aube: #8fb4e0;
+  --cr-verre: rgba(10, 15, 34, .66);
+  --cr-bord: rgba(170, 196, 240, .22);
+  --cr-sans: var(--v-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --cr-serif: var(--v-serif, Georgia, serif);
+}
+html, body { margin: 0; height: 100%; background: var(--cr-nuit); color: var(--cr-encre); overflow: hidden; overscroll-behavior: none; }
+body.cr-page { font: 15px/1.45 var(--cr-sans); }
+.cr-hote { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.cr-toile { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.cr-etiquette { position: absolute; left: 0; top: 0; pointer-events: none; font: 12.5px/1.2 var(--cr-sans); color: var(--cr-encre); text-shadow: 0 1px 3px #000, 0 0 8px #000; white-space: nowrap; transition: opacity .8s; }
+body.cr-repos .cr-etiquette { opacity: 0; }
+.cr-rebord-noms { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cr-rebord-nom { padding: 2px 8px; border-radius: 999px; background: rgba(6, 9, 20, .5); text-shadow: none; font-size: 12px; }
+
+/* boutons communs */
+.cr-puce { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; min-width: 42px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--cr-bord); background: var(--cr-verre); color: var(--cr-encre); font: 13.5px/1.1 var(--cr-sans); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; white-space: nowrap; flex: none; }
+.cr-puce[aria-pressed="true"] { background: var(--cr-poele); border-color: transparent; color: #1d1206; font-weight: 700; }
+.cr-puce svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.cr-puce:disabled { opacity: .38; }
+
+/* réglages et départs (dans une feuille) */
+.cr-reglages { display: grid; gap: 14px; }
+.cr-reglages h3, .cr-tiroir h3 { margin: 6px 0 0; font: 700 16px var(--cr-serif); color: var(--cr-poele); }
+.cr-reglage { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.cr-reglage-nom { font-size: 14px; }
+.cr-reglage output { font-variant-numeric: tabular-nums; color: var(--cr-poele); font-size: 14px; }
+.cr-reglage input[type=range] { grid-column: 1 / -1; width: 100%; height: 40px; margin: 0; accent-color: var(--cr-poele); background: transparent; touch-action: pan-y; }
+.cr-reglage > button { justify-self: end; }
+.cr-choix { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-departs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cr-depart { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 16px; border: 1px solid var(--cr-bord); background: rgba(0, 0, 0, .3); color: var(--cr-encre); text-align: left; font: 14px/1.35 var(--cr-sans); cursor: pointer; }
+.cr-depart img, .cr-depart canvas { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; }
+.cr-depart b { display: block; font-family: var(--cr-serif); }
+.cr-depart small { display: block; color: var(--cr-doux); font-size: 12.5px; }
+.cr-tiroir { display: grid; gap: 14px; }
+.cr-tiroir-rang { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* page d'un banc seul */
+.cr-barre-seul { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 6px; padding: 0 8px; overflow-x: auto; z-index: 5; align-items: center; }
+.cr-feuille-seul { position: fixed; left: 0; right: 0; bottom: 0; max-height: 72%; overflow: auto; z-index: 8; padding: 12px 14px 18px; background: #0b1024f4; border-top: 1px solid var(--cr-bord); border-radius: 20px 20px 0 0; }
+.cr-feuille-seul header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.cr-toast-seul { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 40; padding: 9px 16px; border-radius: 999px; background: var(--cr-verre); border: 1px solid var(--cr-bord); font: 13.5px var(--cr-sans); pointer-events: none; white-space: nowrap; }
+
+/* ── la coquille ── */
+.ecrin.cr-ecrin { --e-encre: var(--cr-encre); --e-doux: var(--cr-doux); --e-accent: var(--cr-poele); --e-accent-encre: #1d1206; --e-verre: var(--cr-verre); --e-verre2: rgba(11, 16, 36, .96); --e-bord: var(--cr-bord); }
+.cr-scene { position: fixed; inset: 0; }
+.cr-scene > .cr-hote { position: absolute; }
+.cr-scene > .cr-hote[hidden] { display: none; }
+/* le passage d'un lieu à l'autre : l'image quittée, posée par-dessus, s'efface en se rapprochant */
+.cr-hote.cr-quitte { z-index: 1; pointer-events: none; }
+.cr-hote.cr-quitte.cr-part { opacity: 0; transform: scale(1.08); transition: opacity .7s ease, transform .9s ease; }
+body.cr-doux .cr-hote.cr-quitte.cr-part { transform: none; transition: opacity .25s; }
+.cr-attend { animation: cr-attend .9s ease-in-out infinite alternate; }
+@keyframes cr-attend { from { opacity: .45; } to { opacity: 1; } }
+/* l'attente : une étoile de givre pousse au-dessus de l'onglet demandé */
+.cr-givre { position: fixed; z-index: 30; width: 46px; height: 46px; margin: -54px 0 0 -23px; pointer-events: none; opacity: 0; transition: opacity .35s; filter: drop-shadow(0 0 6px rgba(150, 205, 255, .8)); }
+.cr-givre.cr-la { opacity: .95; }
+.cr-givre svg { width: 100%; height: 100%; overflow: visible; } .cr-givre.cr-la svg { animation: cr-tourne 14s linear infinite; }
+.cr-givre path { fill: none; stroke: #e6f4ff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.cr-givre.cr-la path { animation: cr-pousse 2.6s ease-in-out infinite alternate; } .cr-givre.cr-la path:nth-child(2) { animation-delay: .35s; } .cr-givre.cr-la path:nth-child(3) { animation-delay: .7s; }
+body.cr-spectacle .cr-givre { display: none; }
+@keyframes cr-pousse { from { stroke-dashoffset: 1; } 70%, to { stroke-dashoffset: 0; } }
+@keyframes cr-tourne { to { transform: rotate(360deg); } }
+body.cr-doux .cr-givre.cr-la svg { animation: none; }
+/* sept onglets sur un petit écran */
+.ecrin.cr-ecrin .e-dock { left: 6px; right: 6px; gap: 1px; padding: 4px 3px; }
+.ecrin.cr-ecrin .e-onglet { min-width: 0; padding: 3px 0; font-size: 12px; letter-spacing: -.01em; }
+.cr-bas { position: absolute; left: 0; right: 0; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; padding: 0 6px; transition: opacity .8s, visibility .8s; }
+.cr-rang { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px; max-width: 100%; }
+.cr-rang .cr-puce { pointer-events: auto; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 0 11px; font-size: 13px; }
+.cr-rang .cr-puce.cr-ronde { padding: 0; width: 42px; }
+.cr-choix-outil .cr-puce { flex-direction: column; gap: 1px; min-height: 50px; padding: 3px 9px; font-size: 12px; border-radius: 16px; }
+.cr-legende { max-width: min(430px, 100%); padding: 8px 16px; border-radius: 16px; background: var(--cr-verre); text-align: center; pointer-events: none; opacity: 0; transition: opacity .8s; }
+.cr-legende[hidden] { display: none; }
+.cr-legende.cr-visible { opacity: 1; }
+.cr-legende b { display: block; font: 700 17px var(--cr-serif); }
+.cr-legende span { display: block; font: 13px/1.35 var(--cr-sans); }
+/* dans la cabane, la phrase se pose en haut : le rebord reste libre */
+.cr-legende.cr-en-haut { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(430px, calc(100% - 20px)); }
+.ecrin.cr-ecrin .e-tete { justify-content: flex-end; }
+/* au repos, plus rien sous le doigt */
+.ecrin.repos .cr-bas { opacity: 0; visibility: hidden; }
+.ecrin.repos .cr-bas button { pointer-events: none; }
+
+/* le cabinet : une planche de velours */
+.cr-cabinet { display: grid; gap: 12px; }
+.cr-cabinet-note { margin: 0; color: var(--cr-doux); font-size: 13.5px; }
+.cr-velours { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; padding: 12px; border-radius: 18px; border: 6px solid #3a2616; box-shadow: inset 0 0 26px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 197, 138, .35); background: repeating-linear-gradient(115deg, rgba(120, 150, 255, .035) 0 2px, transparent 2px 5px), radial-gradient(120% 90% at 30% 10%, #1d2a58, #070b1e 75%); }
+.cr-piece { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 4px; background: none; border: 0; color: var(--cr-encre); font: 13px/1.3 var(--cr-sans); cursor: pointer; }
+.cr-piece canvas { width: 100%; height: auto; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .6)); }
+.cr-piece b { display: block; font-family: var(--cr-serif); }
+.cr-piece small { display: block; color: var(--cr-doux); font-size: 12px; }
+.cr-velours-une { display: block; }
+.cr-velours-une canvas { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto; }
+.cr-cabinet-nom { min-height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--cr-bord); background: rgba(0, 0, 0, .3); color: var(--cr-encre); font: 700 16px var(--cr-serif); text-align: center; }
+.cr-cabinet-rang { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.cr-cabinet > .cr-puce { justify-self: start; }
+/* l'atlas */
+.cr-atlas article { padding: 4px 0 8px; border-bottom: 1px solid var(--cr-bord); }
+.cr-atlas h3 { margin: 8px 0 4px; font: 700 16px var(--cr-serif); color: var(--cr-poele); }
+.cr-atlas p { margin: 0 0 6px; }
+
+/* bouchon d'un banc pas encore là */
+.cr-bouchon { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px; text-align: center; background: radial-gradient(90% 60% at 50% 42%, #17245c, #05081a 70%); }
+.cr-bouchon i { width: 130px; height: 150px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: conic-gradient(from 20deg, #ffffff22, #9fc4ff55, #ffffff0c, #ffd3a844, #ffffff22); animation: cr-pouls 4.5s ease-in-out infinite; }
+.cr-bouchon b { font: 700 21px var(--cr-serif); }
+.cr-bouchon p { margin: 0; max-width: 300px; color: var(--cr-doux); }
+@keyframes cr-pouls { 0%, 100% { opacity: .65; transform: scale(.96) rotate(0); } 50% { opacity: 1; transform: scale(1.04) rotate(4deg); } }

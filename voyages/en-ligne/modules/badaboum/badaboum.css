@@ -1,0 +1,311 @@
+/* Badaboum & Fils · l'habillage : papier crème, encre épaisse, ombres franches, coins de travers (dessinés à la main). */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2230; overscroll-behavior: none; }
+body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#bf-toile { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
+.bf-ecran { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.bf-ecran > * { pointer-events: auto; }
+.bf-calque, .bf-ecran > .bf-poste, .bf-ecran > .bf-haut, .bf-ecran > .bf-cameras, .bf-ecran > .bf-actions { pointer-events: none; }
+.bf-fond { position: absolute; inset: 0; background: #4aa8fa center / cover no-repeat; }
+.bf-e-titre .bf-fond { background-position: 72% 100%; }
+
+/* ─── boutons ─── */
+.bf-btn { font: inherit; color: #241a22; background: #fff3d0; border: 3px solid #241a22; border-radius: 15px 9px 17px 10px / 10px 16px 9px 14px; min-width: 46px; min-height: 46px; padding: 2px 10px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .55), inset 0 -4px 0 rgba(120, 70, 30, .18); cursor: pointer; pointer-events: auto; touch-action: none; }
+.bf-btn:active { translate: 2px 3px; box-shadow: 1px 1px 0 rgba(20, 10, 20, .55); }
+.bf-btn:disabled { opacity: .45; }
+.bf-btn svg { width: 27px; height: 27px; display: block; margin: auto; fill: #241a22; stroke: #241a22; stroke-linecap: round; stroke-linejoin: round; }
+.bf-rond { width: 48px; height: 48px; padding: 0; border-radius: 50% 46% 52% 48% / 47% 52% 46% 50%; font-size: 20px; }
+.bf-jaune { background: #ffd23c; } .bf-turquoise { background: #7fd6cc; } .bf-creme { background: #fff3d0; }
+.bf-actif { background: #ffd23c; box-shadow: 0 0 0 3px #d5231c, 3px 4px 0 rgba(20, 10, 20, .55); }
+.bf-gros { font: 400 30px/1 "Bangers", "Arial Black", sans-serif; letter-spacing: 1.200px; min-height: 58px; padding: 6px 24px 4px; border-width: 4px; }
+.bf-coin { position: absolute; right: 24px; top: 24px; } .bf-coin-g { position: absolute; left: 24px; top: 24px; }
+
+/* ─── le titre ─── */
+.bf-enseigne { position: absolute; left: max(24px, 4vw); top: max(24px, 5vh); }
+.bf-enseigne h1 { margin: 0; font: 400 clamp(58px, 9.6vw, 138px)/.9 "Bangers", "Arial Black", sans-serif; letter-spacing: 3px; color: #ffd23c; -webkit-text-stroke: 8px #241a22; paint-order: stroke fill; rotate: -4deg; filter: drop-shadow(6px 8px 0 #c22e28); }
+.bf-enseigne h1 span { display: block; } .bf-enseigne h1 span + span { margin-left: 1.1em; color: #fff3d0; }
+.bf-slogan { display: inline-block; margin: 2.400vh 0 2.400vh 10px; padding: 4px 18px 5px; background: #fff3d0; border: 3px solid #241a22; border-radius: 6px 12px 5px 10px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); rotate: -2deg; font-size: 20px; }
+.bf-portes { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-left: 14px; }
+.bf-portes .bf-gros { min-width: 270px; text-align: left; } .bf-portes .bf-gros:nth-child(1) { rotate: -1.600deg; font-size: 40px; } .bf-portes .bf-gros:nth-child(2) { rotate: 1deg; } .bf-portes .bf-gros:nth-child(3) { rotate: -.6deg; }
+
+/* ─── le bureau ─── */
+.bf-liege { position: absolute; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.400%; padding: 1.800% 2.400% 1.200%; box-sizing: border-box; }
+.bf-liege .bf-fiche { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; padding: 20px 8px 7px; border-radius: 4px 6px 3px 5px; background: #fdf4da repeating-linear-gradient(0deg, transparent 0 21px, rgba(80, 130, 170, .18) 21px 22px); rotate: var(--r); box-shadow: 4px 7px 0 rgba(50, 20, 10, .45); animation: bf-epingle .34s ease-out both; }
+@keyframes bf-epingle { from { opacity: 0; scale: 1.18; } to { opacity: 1; scale: 1; } }
+.bf-fiche u { position: absolute; left: calc(50% - 9px); top: -7px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a86, #c22e28 60%); border: 2.500px solid #241a22; box-shadow: 2px 3px 0 rgba(20, 10, 20, .35); }
+.bf-fiche em { position: absolute; left: 7px; top: 5px; font: 400 15px/1 "Bangers", sans-serif; color: #c22e28; font-style: normal; }
+.bf-fiche figure { margin: 0; flex: 1 1 0; min-height: 0; width: 100%; box-sizing: border-box; display: flex; background: linear-gradient(#8fd0f4, #d8f0f8 75%); border: 3px solid #241a22; border-radius: 4px 7px 3px 6px; overflow: hidden; } .bf-fiche figure svg { overflow: hidden; } .bf-fiche figure svg { width: 100%; height: 100%; } .bf-fiche figure img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; display: block; pointer-events: none; }
+.bf-fiche b { font: 400 25px/1 "Bangers", "Arial Black", sans-serif; letter-spacing: .5px; margin-top: 4px; }
+.bf-fiche .bf-qui { font-size: 13px; opacity: .75; margin-top: 2px; line-height: 1.1; }
+.bf-fiche .bf-bas { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; width: 100%; margin-top: 4px; gap: 2px; }
+.bf-st { font-style: normal; font-size: 25px; letter-spacing: 1px; } .bf-st s { text-decoration: none; color: #d8ccb0; -webkit-text-stroke: 2px #241a22; paint-order: stroke fill; } .bf-st s.bf-oui { color: #ffc61a; }
+.bf-px { font-style: normal; font-size: 15px; background: #ffd23c; border: 2px solid #241a22; border-radius: 3px 9px 4px 8px; padding: 1px 7px; rotate: -3deg; }
+.bf-liege .bf-bientot { background: #eadfc2; color: #3a2e38; } .bf-bientot figure { filter: saturate(.85); }
+.bf-fiche .bf-demande { font-size: 13px; line-height: 1.15; margin-top: 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.bf-bientot .bf-bas { justify-content: center; font: 400 17px/1.3 "Bangers", sans-serif; letter-spacing: 1px; background: repeating-linear-gradient(135deg, #f2c21c 0 9px, #3a3038 9px 18px); }
+.bf-bientot .bf-bas::first-line { color: #241a22; } .bf-bientot .bf-bas { color: #fff3d0; -webkit-text-stroke: 3.500px #241a22; paint-order: stroke fill; }
+.bf-onglets { position: absolute; display: flex; gap: 10px; justify-content: center; }
+.bf-onglet { display: flex; align-items: center; gap: 8px; background: #c98a48; min-height: 50px; padding: 2px 14px 2px 8px; }
+.bf-onglet b { font: 400 27px/1 "Bangers", sans-serif; width: 34px; height: 34px; line-height: 36px; border-radius: 50%; background: #241a22; color: #ffd23c; }
+.bf-onglet span { font-size: 15px; line-height: 1.05; text-align: left; } .bf-onglet i { font-style: normal; font-size: 13px; }
+.bf-onglet.bf-actif { background: #ffd23c; }
+.bf-etiquette { position: absolute; font: 400 22px/1 "Bangers", sans-serif; letter-spacing: 1px; padding: 6px 16px 4px; rotate: -3deg; }
+
+/* ─── commun aux chantiers ─── */
+.bf-zone { position: absolute; inset: 0; touch-action: none; }
+.bf-calque { position: absolute; inset: 0; }
+.bf-haut { position: absolute; left: 24px; right: 24px; top: 24px; display: flex; align-items: flex-start; gap: 12px; }
+.bf-haut > * { pointer-events: auto; }
+.bf-outils { display: flex; gap: 8px; margin-left: auto; }
+.bf-contrat { display: flex; flex-direction: column; max-width: 262px; background: #fff3d0; border: 3px solid #241a22; border-radius: 8px 14px 7px 12px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 3px 14px 5px; rotate: -.8deg; }
+.bf-contrat b { align-self: flex-start; white-space: nowrap; font: 400 26px/1.05 "Bangers", sans-serif; letter-spacing: .6px; } .bf-contrat span { font-size: 13px; line-height: 1.2; }
+.bf-contrat i { font-style: normal; font-size: 13px; color: #fff3d0; background: #241a22; border-radius: 6px; padding: 1px 8px; margin-top: 3px; align-self: flex-start; }
+.bf-contrat i.bf-alerte { background: #c22e28; }
+
+/* ─── la palette des charges ─── */
+.bf-palette { position: absolute; left: 24px; top: 112px; bottom: 132px; width: 92px; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px; }
+.bf-palette.bf-deux { width: 172px; }
+.bf-palette.bf-deux .bf-charge { width: 80px; height: 80px; } .bf-palette.bf-deux .bf-charge img { left: 10px; top: 2px; width: 54px; height: 54px; }
+.bf-charge { position: relative; width: 88px; height: 90px; padding: 0; font: inherit; color: #241a22; background: #fff3d0; border: 3px solid #241a22; border-radius: 16px 11px 18px 12px / 12px 17px 11px 16px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .5); cursor: grab; touch-action: none; }
+.bf-charge img { position: absolute; left: 10px; top: 2px; width: 62px; height: 62px; }
+.bf-charge b { position: absolute; left: -2px; right: -2px; bottom: 1px; font: 400 14px/1.1 "Bangers", sans-serif; letter-spacing: .4px; white-space: nowrap; }
+.bf-charge i { position: absolute; right: -7px; top: -8px; min-width: 24px; height: 24px; border-radius: 12px; background: #241a22; color: #ffd23c; font-style: normal; font-size: 15px; line-height: 24px; }
+.bf-charge.bf-vide { filter: grayscale(1); opacity: .5; }
+.bf-charge.bf-arme { background: #ffd23c; box-shadow: 0 0 0 3px #d5231c, 3px 4px 0 rgba(20, 10, 20, .5); translate: 8px 0; }
+.bf-fantome { position: fixed; left: 0; top: 0; width: 76px; height: 76px; margin: -38px 0 0 -38px; display: none; pointer-events: none; z-index: 6; filter: drop-shadow(4px 8px 3px rgba(20, 10, 20, .45)); }
+.bf-cible { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; cursor: grab; touch-action: none; }
+.bf-cible.bf-choisie { box-shadow: 0 0 0 4px #ffd23c, 0 0 0 7px #241a22; }
+.bf-cible i { position: absolute; top: -12px; left: 50%; translate: -50% 0; font-style: normal; font-size: 15px; color: #ffd23c; -webkit-text-stroke: 3px #241a22; paint-order: stroke fill; }
+.bf-cible.bf-bat { animation: bf-bat .4s ease-out; }
+@keyframes bf-bat { 0% { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #ffd23c; scale: 1.25; } 100% { box-shadow: 0 0 0 26px rgba(255, 255, 255, 0), 0 0 0 34px rgba(255, 210, 60, 0); scale: 1; } }
+.bf-anneau { position: absolute; left: -26px; top: -26px; width: 44px; height: 44px; border: 4px dashed #fff; border-radius: 50%; outline: 3px solid #241a22; display: none; pointer-events: none; }
+.bf-anneau.bf-non { border-color: #ff6a48; }
+.bf-trou { position: absolute; left: 0; top: 0; pointer-events: none; height: 7px; background: repeating-linear-gradient(115deg, #f2c21c 0 9px, #2a2028 9px 18px); border: 2px solid #241a22; border-radius: 4px; }
+.bf-trou span { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; white-space: nowrap; background: #fff3d0; border: 2px solid #241a22; border-radius: 8px; padding: 0 8px; font: 400 16px/1.2 "Bangers", sans-serif; letter-spacing: .6px; }
+.bf-carte-rue { position: absolute; left: 50%; top: 22px; translate: -50% 0; display: flex; align-items: flex-end; gap: 2px; z-index: 3; }
+.bf-carte-rue button { width: 44px; height: 46px; padding: 0 0 2px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; background: #fff3d0; border: 2.500px solid #241a22; border-radius: 8px; font: 400 14px/1 "Bangers", sans-serif; color: #241a22; }
+.bf-carte-rue button i { display: block; width: 16px; background: #241a22; border-radius: 2px 2px 0 0; margin-bottom: 1px; }
+.bf-carte-rue button.bf-actif { background: #ffd23c; box-shadow: 0 0 0 3px #d5231c; }
+.bf-carte-rue u { align-self: flex-end; width: 9px; height: 9px; margin-bottom: 4px; background: #d5231c; clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%); }
+.bf-ecran:has(.bf-contrat.bf-ouverte) .bf-carte-rue { visibility: hidden; }
+.bf-indice { border-color: #ffd23c; animation: bf-luit 1s ease-in-out infinite alternate; }
+@keyframes bf-luit { from { opacity: .35; } to { opacity: 1; } }
+.bf-portee { position: absolute; left: 0; top: 0; display: none; pointer-events: none; z-index: 5; background: #fff3d0; border: 3px solid #241a22; border-radius: 12px 8px 14px 9px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .5); padding: 3px 10px 5px; white-space: nowrap; font-size: 14px; }
+.bf-portee b { font: 400 26px/1 "Bangers", sans-serif; margin-right: 8px; vertical-align: -3px; }
+.bf-portee u { display: block; width: 96px; height: 8px; border: 2px solid #241a22; border-radius: 5px; background: #fff; overflow: hidden; margin-top: 2px; } .bf-portee u s { display: block; height: 100%; }
+.bf-portee em { display: block; font-style: normal; color: #c22e28; }
+.bf-menu { position: fixed; z-index: 5; display: none; background: #fff3d0; border: 3px solid #241a22; border-radius: 14px 9px 15px 10px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 4px 8px 8px; text-align: center; }
+.bf-menu.bf-vu { display: block; } .bf-menu b { display: block; font: 400 19px/1.2 "Bangers", sans-serif; letter-spacing: .5px; } .bf-menu div { display: flex; gap: 8px; justify-content: center; }
+
+/* ─── la ligne de temps ─── */
+.bf-temps { position: absolute; left: 24px; right: 214px; bottom: 18px; height: 84px; display: flex; align-items: flex-end; gap: 10px; }
+.bf-ligne { position: relative; flex: 1; height: 100%; margin: 0 18px 0 12px; touch-action: none; }
+.bf-ligne::before { content: ""; position: absolute; left: -20px; right: -20px; bottom: 0; top: 0; background: #fff3d0; border: 3px solid #241a22; border-radius: 14px 9px 16px 10px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .45); }
+.bf-regle i { position: absolute; bottom: 20px; width: 2px; height: 7px; margin-left: -1px; background: #241a22; opacity: .6; } .bf-regle i.bf-entier { height: 14px; opacity: 1; }
+.bf-regle i span { position: absolute; left: 50%; top: 14px; translate: -50% 0; font-style: normal; font-size: 13px; }
+.bf-ligne::after { content: ""; position: absolute; left: 0; right: 0; bottom: 27px; height: 3px; background: #241a22; border-radius: 2px; }
+.bf-bandes i { position: absolute; top: 8px; bottom: 28px; background: repeating-linear-gradient(135deg, rgba(90, 80, 100, .42) 0 6px, rgba(90, 80, 100, .22) 6px 12px); border-radius: 6px; }
+.bf-pastilles .bf-pastille { position: absolute; bottom: 24px; width: 44px; height: 44px; margin-left: -22px; padding: 0; background: radial-gradient(circle, #fff 55%, var(--c) 58%); border: 3px solid #241a22; border-radius: 50%; cursor: ew-resize; touch-action: none; }
+.bf-pastille img { width: 48px; height: 48px; margin: -5px 0 0 -5px; display: block; pointer-events: none; }
+.bf-pastille { width: 44px; height: 44px; padding: 0; background: radial-gradient(circle, #fff 55%, var(--c) 58%); border: 3px solid #241a22; border-radius: 50%; touch-action: none; cursor: ew-resize; }
+.bf-pastille.bf-choisie { box-shadow: 0 0 0 4px #ffd23c, 0 0 0 6px #241a22; z-index: 4; }
+.bf-pastille.bf-prise { z-index: 5; scale: 1.12; } .bf-pastille.bf-bat { animation: bf-bat .4s ease-out; }
+.bf-curseur { display: none; position: absolute; top: 3px; bottom: 22px; width: 4px; margin-left: -2px; background: #d5231c; border-radius: 2px; }
+.bf-loupe { position: fixed; z-index: 6; display: none; width: 210px; background: #fff; border: 4px solid #241a22; border-radius: 22px 16px 24px 18px; box-shadow: 5px 7px 0 rgba(20, 10, 20, .45); text-align: center; padding: 3px 0 6px; pointer-events: none; }
+.bf-loupe.bf-vu { display: block; } .bf-loupe b { font-weight: 400; font-size: 32px; line-height: 1.15; }
+.bf-loupe div { position: relative; height: 24px; overflow: hidden; }
+.bf-loupe i { position: absolute; bottom: 0; width: 2px; height: 9px; background: #241a22; opacity: .55; } .bf-loupe i.bf-fort { height: 15px; opacity: 1; } .bf-loupe i.bf-ici { width: 4px; margin-left: -1px; height: 24px; background: #d5231c; opacity: 1; }
+.bf-loupe s { position: absolute; top: 0; width: 10px; height: 10px; margin-left: -4px; border: 2px solid #241a22; border-radius: 50%; }
+
+/* un paquet de charges à la même heure : le nombre, et l'éventail au toucher */
+.bf-pastille.bf-groupe { box-shadow: 6px -4px 0 -3px #fff3d0, 6px -4px 0 0 #241a22; }
+.bf-groupe b { position: absolute; right: -10px; top: -10px; min-width: 22px; height: 22px; border-radius: 11px; background: #c22e28; color: #fff; border: 2px solid #241a22; font: 400 17px/22px "Bangers", sans-serif; }
+.bf-eventail { position: fixed; z-index: 5; display: none; gap: 6px; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; background: #fff3d0; border: 3px solid #241a22; border-radius: 16px 11px 18px 12px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 6px 8px 3px; }
+.bf-eventail.bf-vu { display: flex; }
+.bf-signal { position: relative; flex: none; width: 62px; height: 100%; min-height: 44px; padding: 0; font: inherit; color: #241a22; background: #ffd23c; border: 3px solid #241a22; border-radius: 12px 8px 14px 9px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .45); touch-action: none; }
+.bf-signal img { width: 40px; height: 40px; display: block; margin: -2px auto 0; } .bf-signal span { display: block; font: 400 14px/1 "Bangers", sans-serif; letter-spacing: .5px; }
+.bf-signal b { position: absolute; right: -8px; top: -9px; min-width: 22px; height: 22px; border-radius: 11px; background: #c22e28; color: #fff; border: 2px solid #241a22; font: 400 17px/22px "Bangers", sans-serif; }
+.bf-cible u { position: absolute; right: 2px; bottom: 0; width: 14px; height: 18px; background: #ffd23c; clip-path: polygon(62% 0, 8% 58%, 44% 58%, 30% 100%, 94% 36%, 58% 36%); filter: drop-shadow(0 0 2px #241a22) drop-shadow(1px 1px 0 #241a22); pointer-events: none; }
+.bf-cible.bf-liee { box-shadow: 0 0 0 4px #7fd6cc, 0 0 0 7px #241a22; }
+.bf-brin { display: flex; flex-direction: column; align-items: center; } .bf-brin .bf-pastille { width: 50px; height: 50px; } .bf-brin .bf-pastille img { width: 54px; height: 54px; }
+.bf-brin span { font-size: 14px; line-height: 1.4; }
+
+/* ─── cadrans et levier ─── */
+.bf-poste { position: absolute; right: 24px; bottom: 18px; top: 84px; width: 176px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; }
+.bf-cadrans { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.bf-cadran { position: relative; width: 100px; background: #fff3d0; border: 3px solid #241a22; border-radius: 40% 40% 10px 10px / 55% 55% 10px 10px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .45); text-align: center; padding: 4px 0 2px; }
+.bf-cadran svg { width: 76px; height: 49px; display: block; margin: auto; } .bf-cadran b { display: block; font: 400 18px/1 "Bangers", sans-serif; letter-spacing: .5px; } .bf-cadran small { display: block; font-size: 11px; line-height: 1.1; }
+.bf-cadran.bf-trop { background: #ffb8a8; }
+.bf-aiguille { transition: transform .2s; }
+.bf-levier { position: relative; width: 150px; height: 214px; pointer-events: auto; cursor: grab; touch-action: none; filter: drop-shadow(5px 6px 0 rgba(20, 10, 20, .45)); }
+.bf-levier svg { width: 100%; height: 100%; overflow: visible; }
+.bf-levier span { position: absolute; left: 0; right: 0; top: -12px; text-align: center; font: 400 24px/1 "Bangers", sans-serif; letter-spacing: 1px; color: #ffd23c; -webkit-text-stroke: 4px #241a22; paint-order: stroke fill; opacity: 0; }
+.bf-levier.bf-pret span { opacity: 1; animation: bf-monte 1s ease-in-out infinite alternate; }
+@keyframes bf-monte { to { translate: 0 6px; } }
+@keyframes bf-flotte { to { transform: translateY(9px); } }
+.bf-levier:not(.bf-tenu) .bf-poignee { transition: transform .25s; }
+.bf-levier.bf-montre .bf-poignee { animation: bf-essaie .9s ease-in-out; }
+@keyframes bf-essaie { 25% { transform: translateY(34px); } 50% { transform: translateY(0); } 75% { transform: translateY(40px); } }
+.bf-main { position: fixed; left: 0; top: 0; width: 50px; height: 62px; margin: -2px 0 0 -17px; pointer-events: none; z-index: 6; filter: drop-shadow(3px 5px 0 rgba(20, 10, 20, .4)); animation: bf-main 2.600s ease-in-out infinite; }
+.bf-main svg { width: 100%; height: 100%; }
+@keyframes bf-main { 0% { translate: var(--x0) var(--y0); opacity: 0; scale: 1; } 12% { opacity: 1; } 22% { translate: var(--x0) var(--y0); scale: .86; } 68% { translate: var(--x1) var(--y1); scale: .86; } 82% { translate: var(--x1) var(--y1); scale: 1; opacity: 1; } 100% { translate: var(--x1) var(--y1); opacity: 0; } }
+
+/* ─── bulles, attente ─── */
+.bf-bulle.bf-grande { font-size: 20px; padding: 12px 24px; max-width: min(620px, 74vw); }
+.bf-bulle { position: fixed; left: 50%; top: 24px; translate: -50% 0; z-index: 7; display: flex; align-items: center; gap: 10px; max-width: min(520px, 62vw); width: max-content; background: #fff; border: 3px solid #241a22; border-radius: 34px 28px 36px 30px; box-shadow: 4px 6px 0 rgba(20, 10, 20, .45); padding: 8px 20px; font-size: 17px; line-height: 1.2; animation: bf-epingle .25s ease-out both; }
+.bf-e-prepa .bf-bulle { top: 108px; }
+.bf-bulle .bf-bulle-tete { height: 66px; margin: -12px 0 -6px -8px; }
+.bf-tete { display: block; pointer-events: none; }
+.bf-attente { position: fixed; left: 50%; top: 50%; translate: -50% -50%; z-index: 8; display: flex; flex-direction: column; align-items: center; background: #fff3d0; border: 4px solid #241a22; border-radius: 24px 18px 26px 20px; box-shadow: 7px 9px 0 rgba(20, 10, 20, .5); padding: 14px 28px 12px; }
+.bf-attente-tete { height: 100px; will-change: transform; animation: bf-flotte .5s ease-in-out infinite alternate; }
+.bf-attente b { font: 400 26px/1.2 "Bangers", sans-serif; letter-spacing: 1px; white-space: nowrap; }
+
+/* ─── le compte à rebours ─── */
+.bf-compte { position: absolute; left: 0; right: 0; top: 16%; text-align: center; pointer-events: none !important; }
+.bf-compte b { display: block; position: relative; height: 160px; font: 400 150px/1.06 "Bangers", sans-serif; color: #ffd23c; -webkit-text-stroke: 10px #241a22; paint-order: stroke fill; text-shadow: 7px 9px 0 #c22e28; }
+.bf-compte i { position: absolute; left: 0; right: 0; top: 0; font-style: normal; opacity: 0; will-change: transform, opacity; animation: bf-chiffre var(--d) calc(var(--i) * var(--d)) ease-out both; }
+.bf-compte i.bf-mot { font-size: 86px; line-height: 160px; animation-name: bf-mot; }
+@keyframes bf-chiffre { 0% { opacity: 0; transform: scale(1.8) rotate(-8deg); } 18% { opacity: 1; transform: scale(1) rotate(0deg); } 86% { opacity: 1; transform: scale(.94); } 100% { opacity: 0; transform: scale(.7); } }
+@keyframes bf-mot { 0% { opacity: 0; transform: scale(1.8) rotate(-8deg); } 40%, 100% { opacity: 1; transform: scale(1) rotate(-3deg); } }
+.bf-compte span { display: inline-block; background: #fff3d0; border: 3px solid #241a22; border-radius: 10px 14px 9px 12px; padding: 4px 16px; font-size: 18px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); }
+.bf-compte .bf-btn { pointer-events: auto; }
+.bf-vol { position: absolute; bottom: 8%; left: -18vw; height: 34vh; will-change: transform; animation: bf-vol 2.300s linear both; pointer-events: none; }
+@keyframes bf-vol { 0% { transform: translate(0, 0); } 20% { transform: translate(30vw, -5vh); } 40% { transform: translate(42vw, 0); } 75% { transform: translate(50vw, -2vh); } 100% { transform: translate(125vw, -8vh); } }
+
+/* ─── le spectacle ─── */
+.bf-glisse { position: absolute; inset: 0; touch-action: none; }
+.bf-titre-chantier { background: #fff3d0; border: 3px solid #241a22; border-radius: 8px 14px 7px 12px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 6px 16px 4px; font: 400 25px/1.1 "Bangers", sans-serif; letter-spacing: .8px; rotate: -.8deg; margin-right: auto; }
+.bf-cameras { position: absolute; right: 24px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 9px; }
+.bf-magneto { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; align-items: center; gap: 12px; }
+.bf-barre { flex: 1; height: 48px; display: flex; align-items: center; touch-action: none; cursor: pointer; padding: 0 14px; }
+.bf-piste { position: relative; width: 100%; height: 16px; background: #fff3d0; border: 3px solid #241a22; border-radius: 10px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .5); }
+.bf-piste i { position: absolute; left: 0; top: 0; bottom: 0; background: #d8762c; border-radius: 7px; }
+.bf-piste em { position: absolute; top: 50%; width: 30px; height: 30px; translate: -50% -50%; background: #ffd23c; border: 3px solid #241a22; border-radius: 50%; }
+.bf-patience { position: absolute; left: 50%; top: 40%; translate: -50% 0; pointer-events: none !important; background: #fff3d0; border: 3px solid #241a22; border-radius: 14px 10px 16px 11px; box-shadow: 4px 5px 0 rgba(20, 10, 20, .5); padding: 6px 18px; font: 400 24px/1.2 "Bangers", sans-serif; letter-spacing: 1px; white-space: nowrap; }
+.bf-devis-btn { font: 400 23px/1 "Bangers", sans-serif; letter-spacing: 1px; padding: 4px 20px 2px; visibility: hidden; } .bf-devis-btn.bf-vu { visibility: visible; }
+.bf-devis-btn.bf-bat-devis { animation: bf-appel .9s ease-in-out infinite; } @keyframes bf-appel { 0%, 100% { scale: 1; box-shadow: 0 0 0 0 rgba(255, 210, 60, .9); } 45% { scale: 1.13; box-shadow: 0 0 0 9px rgba(255, 210, 60, 0); } }
+.bf-au-devis .bf-haut > [aria-label="Son"] { position: relative; z-index: 6; }
+.bf-conseil { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; padding: 4px 8px; background: #d9f0ea; border: 2px solid #241a22; border-radius: 10px; font-size: 15px; line-height: 1.2; } .bf-conseil img { height: 42px; flex: none; }
+
+/* ─── le devis ─── */
+.bf-au-devis > .bf-magneto, .bf-au-devis > .bf-cameras { visibility: hidden; } .bf-au-devis .bf-devis-btn { visibility: hidden; }
+.bf-attend > .bf-magneto, .bf-attend > .bf-cameras { visibility: hidden; }
+.bf-devis { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: flex-start; gap: 26px; padding-left: 5vw; background: rgba(36, 24, 40, .34); }
+.bf-feuille { position: relative; width: 430px; max-height: calc(100vh - 48px); overflow: auto; background: #fdf4da; border: 4px solid #241a22; border-radius: 6px 10px 5px 9px; box-shadow: 10px 12px 0 rgba(20, 10, 20, .5); padding: 14px 24px 16px; rotate: -1.200deg; animation: bf-tombe .4s cubic-bezier(.3, 1.4, .5, 1) both; box-sizing: border-box; }
+@keyframes bf-tombe { from { translate: 0 -70vh; rotate: 7deg; } }
+.bf-feuille header { text-align: center; border-bottom: 3px double #241a22; padding-bottom: 6px; } .bf-feuille header b { display: block; font: 400 34px/1 "Bangers", sans-serif; letter-spacing: 1.500px; color: #c22e28; } .bf-feuille header i { font-style: normal; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+.bf-client { margin: 7px 0 4px; font-size: 14px; opacity: .75; }
+.bf-feuille table { width: 100%; border-collapse: collapse; font-size: 15px; } .bf-feuille td { padding: 2px 0; border-bottom: 2px dotted rgba(36, 26, 34, .3); } .bf-feuille td + td { text-align: right; white-space: nowrap; padding-left: 10px; }
+.bf-face { width: 30px; height: 30px; vertical-align: -9px; margin-right: 5px; } .bf-feuille em { font-style: normal; color: #c22e28; }
+.bf-feuille tr.bf-petit td { font-size: 12px; opacity: .65; } .bf-feuille tr.bf-total td { font: 400 24px/1.3 "Bangers", sans-serif; border-bottom: 0; }
+.bf-etoiles { list-style: none; margin: 4px 0 0; padding: 0; max-width: 62%; } .bf-etoiles li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #8a7a78; }
+.bf-etoiles b { font-size: 27px; line-height: 1.05; color: #d8ccb0; -webkit-text-stroke: 2.500px #241a22; paint-order: stroke fill; }
+.bf-etoiles li.bf-oui { color: #241a22; } .bf-etoiles li.bf-oui b { color: #ffc61a; animation: bf-pan .5s .7s ease-out both; } .bf-etoiles li.bf-deja b { color: #f0dca0; }
+.bf-tampon { position: absolute; right: 14px; bottom: 64px; border: 5px solid; border-radius: 14px 9px 16px 11px; padding: 2px 14px 0; font: 400 40px/1 "Bangers", sans-serif; letter-spacing: 2px; text-transform: uppercase; text-align: center; rotate: -13deg; opacity: .9; mix-blend-mode: multiply; animation: bf-coup .3s .45s cubic-bezier(.4, 1.6, .5, 1) both; }
+.bf-tampon small { display: block; font-size: 17px; }
+.bf-tampon.bf-seul { position: static; width: max-content; max-width: 90%; margin: 14px auto 4px; }
+@keyframes bf-coup { from { scale: 2.600; opacity: 0; } }
+.bf-ok { color: #2f8a4a; } .bf-ko { color: #c22e28; }
+.bf-blague { margin: 10px 0 0; font-size: 17px; line-height: 1.25; }
+.bf-feuille .bf-boutons { margin-top: 12px; flex-direction: row; flex-wrap: wrap; width: auto; }
+.bf-boutons { display: flex; flex-direction: column; gap: 12px; width: 260px; } .bf-boutons .bf-btn { font: 400 23px/1.05 "Bangers", sans-serif; letter-spacing: .8px; min-height: 52px; padding: 6px 14px 4px; } .bf-boutons .bf-encore { font-size: 26px; min-height: 72px; }
+.bf-temoins { position: absolute; right: 24px; bottom: 12px; display: flex; align-items: flex-end; pointer-events: none; }
+.bf-temoins img { height: 260px; margin-left: -20px; } .bf-temoins img:nth-child(2) { height: 300px; } .bf-temoins img:nth-child(3) { height: 180px; }
+.bf-temoins img.bf-penche { rotate: 14deg; }
+
+/* ─── le constructeur ─── */
+.bf-panneau { position: absolute; right: 24px; top: 92px; bottom: 100px; width: 176px; display: flex; flex-direction: column; justify-content: center; gap: 9px; }
+.bf-choix { font-size: 15px; min-height: 46px; }
+.bf-peintures { display: flex; justify-content: space-between; }
+.bf-exemples { position: absolute; left: 24px; bottom: 22px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.bf-exemple { font-size: 14px; min-height: 44px; background: #cfe4ee; }
+.bf-exemple.bf-actif { background: #ffd23c; }
+.bf-actions { position: absolute; left: 190px; right: 24px; bottom: 22px; display: flex; justify-content: center; gap: 18px; }
+.bf-actions .bf-btn { pointer-events: auto; }
+.bf-pm { position: absolute; display: flex; gap: 8px; } .bf-pm-h { translate: -50% 0; } .bf-pm-l { flex-direction: column; translate: 0 -50%; }
+.bf-pm .bf-btn { font-size: 30px; line-height: 1; }
+.bf-visee { position: absolute; pointer-events: auto; touch-action: none; }
+.bf-viseur { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: none; box-sizing: border-box; border: 4px solid #241a22; border-radius: 50%; background: rgba(255, 210, 60, .55); box-shadow: 0 0 0 3px #fff; pointer-events: none; z-index: 5; }
+.bf-viseur span { position: absolute; left: 50%; bottom: 48px; translate: -50% 0; white-space: nowrap; background: #fff3d0; border: 3px solid #241a22; border-radius: 10px; padding: 2px 10px; font: 400 20px/1.1 "Bangers", sans-serif; letter-spacing: .6px; }
+.bf-viseur.bf-vide { background: rgba(111, 176, 74, .6); }
+.bf-poteau { position: absolute; left: -16px; top: -22px; width: 32px; height: 44px; padding: 0; background: transparent; border: 3px solid transparent; border-radius: 8px; pointer-events: none; cursor: pointer; font: 400 24px/1 "Bangers", sans-serif; }
+.bf-poteau::after { content: ""; position: absolute; left: 10px; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: #fff; border: 2px solid #241a22; }
+.bf-poteau.bf-vide { border: 3px dashed #c22e28; background: rgba(255, 243, 208, .5); } .bf-poteau.bf-vide::after { display: none; }
+
+/* ─── téléphone couché (390 de haut) ─── */
+@media (max-height: 500px) {
+  .bf-coin { top: 22px; right: 24px; } .bf-coin-g { top: 22px; }
+  .bf-enseigne { top: 22px; left: 24px; }
+  .bf-enseigne h1 { font-size: 56px; -webkit-text-stroke-width: 6px; filter: drop-shadow(4px 5px 0 #c22e28); }
+  .bf-slogan { font-size: 15px; margin: 6px 0 9px 8px; padding: 2px 12px 3px; }
+  .bf-portes { gap: 8px; }
+  .bf-portes .bf-gros { min-width: 210px; min-height: 48px; font-size: 24px; padding: 3px 16px 2px; } .bf-portes .bf-gros:nth-child(1) { font-size: 29px; }
+  .bf-e-titre .bf-fond { background-position: 100% 100%; }
+  .bf-liege { gap: 2%; padding: 8px 8px 6px; }
+  .bf-liege .bf-fiche { padding: 15px 4px 4px; }
+  .bf-fiche b { font-size: 16px; margin-top: 2px; } .bf-fiche .bf-qui { font-size: 10px; } .bf-fiche em { font-size: 12px; }
+  .bf-st { font-size: 17px; } .bf-px { font-size: 11px; padding: 0 4px; }
+  .bf-bientot .bf-bas { font-size: 12px; line-height: 1.1; margin-top: 2px; }
+  .bf-fiche .bf-demande { font-size: 10px; line-height: 1.12; -webkit-line-clamp: 3; margin-top: 2px; } .bf-bientot .bf-qui { display: none; }
+  .bf-bulle.bf-grande { font-size: 15px; top: 60px; }
+  .bf-onglets { gap: 6px; }
+  .bf-onglet { min-height: 46px; padding: 0 8px 0 5px; gap: 5px; } .bf-onglet b { width: 27px; height: 27px; line-height: 29px; font-size: 20px; } .bf-onglet span { font-size: 11px; max-width: 88px; } .bf-onglet i { font-size: 10px; display: none; }
+  .bf-etiquette { font-size: 16px; min-height: 44px; padding: 2px 9px; }
+  .bf-haut { top: 22px; left: 24px; right: 24px; gap: 8px; }
+  .bf-haut .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .bf-outils { gap: 6px; }
+  .bf-contrat { padding: 1px 10px 3px; max-width: 246px; } .bf-contrat b { font-size: 18px; } .bf-contrat span, .bf-contrat i { display: none; } .bf-contrat.bf-ouverte span { display: block; font-size: 12.500px; } .bf-contrat.bf-ouverte i { display: block; font-size: 12px; }
+  .bf-e-constructeur .bf-contrat i { display: block; font-size: 10px; }
+  .bf-palette { left: 24px; top: 74px; bottom: 66px; width: 60px; gap: 6px; }
+  .bf-palette.bf-deux { width: 172px; top: 72px; bottom: 64px; gap: 4px; }
+  .bf-palette.bf-deux .bf-charge { width: 54px; height: 52px; } .bf-palette.bf-deux .bf-charge img { left: 3px; top: 0; width: 46px; height: 46px; }
+  .bf-charge { width: 56px; height: 52px; border-width: 2.500px; } .bf-charge img { left: 4px; top: 0; width: 47px; height: 47px; } .bf-charge b { display: none; } .bf-charge i { min-width: 18px; height: 18px; line-height: 18px; font-size: 12px; right: -5px; top: -5px; }
+  .bf-temps { left: 24px; right: 138px; bottom: 16px; height: 44px; gap: 6px; }
+  .bf-temps > .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .bf-ligne { margin: 0 18px 0 20px; }
+  .bf-ligne::before { border-radius: 10px 7px 12px 8px; box-shadow: 3px 3px 0 rgba(20, 10, 20, .45); }
+  .bf-regle i { bottom: 1px; height: 6px; } .bf-regle i span { top: auto; bottom: 6px; font-size: 11px; } .bf-regle i.bf-entier { height: 9px; }
+  .bf-ligne::after { bottom: 6px; height: 2px; }
+  .bf-bandes i { top: 3px; bottom: 8px; }
+  .bf-pastilles .bf-pastille { bottom: 0; }
+  .bf-pastille img { width: 46px; height: 46px; margin: -5px 0 0 -4px; }
+  .bf-brin .bf-pastille img { width: 52px; height: 52px; margin: -5px 0 0 -4px; }
+  .bf-curseur { top: 2px; bottom: 4px; }
+  .bf-signal { width: 54px; } .bf-signal img { width: 24px; height: 24px; margin-top: -1px; } .bf-signal span { font-size: 11px; }
+  .bf-poste { right: 24px; top: 70px; bottom: 20px; width: 104px; gap: 3px; }
+  .bf-cadrans { gap: 3px; }
+  .bf-cadran { width: 102px; display: grid; grid-template-columns: 38px 1fr; align-items: center; border-radius: 9px; padding: 1px 3px; }
+  .bf-cadran svg { width: 38px; height: 25px; grid-row: span 2; } .bf-cadran b { font-size: 16px; } .bf-cadran small { font-size: 11px; }
+  .bf-levier { width: 96px; height: 136px; } .bf-levier span { font-size: 18px; top: -6px; }
+  .bf-loupe { width: 170px; } .bf-loupe b { font-size: 23px; }
+  .bf-bulle { font-size: 14px; padding: 5px 14px; top: 22px; } .bf-e-prepa .bf-bulle { top: 74px; } .bf-e-prepa .bf-bulle.bf-aide { left: 59%; } .bf-bulle .bf-bulle-tete { height: 48px; margin: -8px 0 -4px -6px; }
+  .bf-compte { top: 6%; } .bf-compte b { font-size: 90px; height: 96px; -webkit-text-stroke-width: 7px; } .bf-compte i.bf-mot { font-size: 54px; line-height: 96px; } .bf-compte span { font-size: 14px; }
+  .bf-titre-chantier { font-size: 18px; padding: 4px 10px 2px; }
+  .bf-cameras { right: 24px; top: 72px; translate: 0 0; display: grid; grid-template-columns: 44px; gap: 2px; }
+  .bf-cameras .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .bf-cameras .bf-rond svg { width: 23px; height: 23px; }
+  .bf-magneto { bottom: 22px; gap: 8px; right: 80px; }
+  .bf-magneto .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .bf-devis-btn { font-size: 17px; padding: 2px 10px; min-height: 44px; }
+  .bf-devis { display: grid; grid-template-columns: 424px 1fr; grid-template-rows: auto 1fr; column-gap: 16px; row-gap: 6px; padding: 22px 24px 8px; box-sizing: border-box; align-items: center; }
+  .bf-feuille { grid-column: 1; grid-row: 1 / span 2; width: 424px; max-height: 352px; padding: 6px 16px 8px; rotate: -.5deg; }
+  .bf-feuille header b { font-size: 24px; } .bf-feuille header i { display: none; }
+  .bf-client { margin: 3px 0 2px; font-size: 13px; }
+  .bf-feuille table { font-size: 14px; line-height: 1.2; } .bf-feuille td { padding: 0; } .bf-feuille tr.bf-petit { display: none; } .bf-feuille tr.bf-total td { font-size: 21px; line-height: 1.15; }
+  .bf-etoiles { margin-top: 2px; } .bf-face { width: 24px; height: 24px; vertical-align: -7px; margin-right: 4px; } .bf-etoiles li { font-size: 13px; } .bf-etoiles b { font-size: 21px; line-height: 1; }
+  .bf-tampon { font-size: 26px; border-width: 4px; bottom: 46px; } .bf-tampon small { font-size: 14px; }
+  .bf-blague { font-size: 14px; margin-top: 4px; line-height: 1.2; }
+  .bf-feuille .bf-boutons { margin-top: 8px; }
+  .bf-conseil { font-size: 13px; margin-top: 4px; padding: 2px 6px; } .bf-conseil img { height: 32px; }
+  .bf-devis > .bf-boutons { margin-right: 52px; grid-column: 2; grid-row: 1; flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; gap: 8px; }
+  .bf-boutons .bf-btn { font-size: 18px; min-height: 46px; padding: 4px 12px 2px; } .bf-boutons .bf-encore { font-size: 21px; min-height: 52px; flex: 1 0 100%; }
+  .bf-temoins { position: static; grid-column: 2; grid-row: 2; align-self: end; justify-content: center; min-height: 0; }
+  .bf-temoins img { height: 182px; margin-left: -14px; } .bf-temoins img:nth-child(2) { height: 214px; } .bf-temoins img:nth-child(3) { height: 128px; }
+  .bf-panneau { right: 24px; top: 72px; bottom: 76px; width: 164px; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 6px; }
+  .bf-peintures { grid-column: span 2; }
+  .bf-choix { font-size: 11px; line-height: 1.15; min-height: 46px; padding: 0 3px; }
+  .bf-panneau .bf-rond { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .bf-exemples { bottom: 22px; gap: 5px; } .bf-exemple { font-size: 11px; min-height: 44px; padding: 0 7px; }
+  .bf-actions { left: 150px; right: 24px; bottom: 22px; gap: 8px; justify-content: flex-end; } .bf-actions .bf-gros { font-size: 19px; min-height: 46px; padding: 3px 10px 2px; border-width: 3px; }
+  .bf-pm { gap: 5px; } .bf-pm .bf-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 26px; }
+  .bf-main { width: 40px; height: 50px; }
+}

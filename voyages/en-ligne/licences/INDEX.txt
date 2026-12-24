@@ -1,0 +1,39 @@
+Licences des bibliothèques et ressources embarquées (un exemplaire de chaque texte).
+
+LICENCE-lava-MIT.txt — lave
+LICENCE-lueur-MIT.txt — lave
+LICENCE-psrdnoise-MIT.txt — feu
+LICENCE-astronomy-engine-MIT.txt — artifice, asteria, ciel, resonance
+LICENCE-helios-MIT.txt — asteria
+LICENCE-lucide-ISC.txt — asteria, resonance
+LICENCE-simplex-noise-MIT.txt — asteria, resonance
+LICENCE-three-MIT.txt — asteria
+LICENCE-butterchurn-MIT.txt — resonance
+LICENCE-jsmediatags-BSD3.txt — resonance
+LICENCE-preact-MIT.txt — resonance
+LICENCE-polices-OFL.txt — abysses
+abysses-LICENCE-psrdnoise-MIT.txt — abysses, eau
+LICENCES.txt — aquareve
+arachnofolies-LICENCES.txt — arachnofolies
+refuge-LICENCES.txt — refuge
+kaleidoscope-LICENCES.txt — kaleidoscope
+herbier-LICENCES.txt — herbier
+graveur-LICENCES.txt — graveur
+cymatique-LICENCES.txt — cymatique
+lois-LICENCES.txt — lois
+chaos-LICENCES.txt — chaos
+auberge-LICENCES.txt — auberge
+iles-LICENCES.txt — iles
+LICENCE-Ballet-OFL.txt — sirop
+sirop-LICENCES.txt — sirop
+cristal-LICENCES.txt — cristal
+cherche-LICENCES.txt — cherche
+patatras-LICENCES.txt — patatras
+badaboum-LICENCES.txt — badaboum
+blob-LICENCES.txt — blob
+fracas-LICENCES.txt — fracas
+lutherie-LICENCES.txt — lutherie
+maladroits-LICENCES.txt — maladroits
+LICENCE-PatrickHand-OFL.txt — boutique
+LICENCE-Atkinson-OFL.txt — socle
+LICENCE-Gelasio-OFL.txt — socle

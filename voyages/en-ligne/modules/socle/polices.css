@@ -1,0 +1,10 @@
+/* Voyages · socle · polices libres (SIL OFL 1.1), sous-ensemble latin (accents français, œ, guillemets, tirets compris), embarquées une fois.
+   « Voyages Serif » = Gelasio (empattement proche de Georgia, le ton d'Arachnofolies) ; « Voyages Sans » = Atkinson Hyperlegible (très lisible à 12 px).
+   Usage : <link rel="stylesheet" href="../socle/polices.css"> puis font-family:var(--v-serif) ou var(--v-sans).
+   Dans une page autonome : voyages/briques/socle/polices-inline.css (mêmes règles, polices en data URI ; fabriqué par fabriquer-inline.mjs). */
+@font-face{font-family:'Voyages Serif';font-style:normal;font-weight:400;font-display:swap;src:url(polices/gelasio-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Voyages Serif';font-style:italic;font-weight:400;font-display:swap;src:url(polices/gelasio-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Voyages Serif';font-style:normal;font-weight:700;font-display:swap;src:url(polices/gelasio-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Voyages Sans';font-style:normal;font-weight:400;font-display:swap;src:url(polices/atkinson-hyperlegible-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Voyages Sans';font-style:normal;font-weight:700;font-display:swap;src:url(polices/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2')}
+:root{--v-serif:'Voyages Serif',Georgia,'Times New Roman',serif;--v-sans:'Voyages Sans','Segoe UI',system-ui,Roboto,sans-serif}

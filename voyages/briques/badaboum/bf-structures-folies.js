@@ -73,7 +73,7 @@ BF.structures.roue = {
 BF.structures.rue = {
   nom: 'La rue des Soupirs',
   batir() {
-    const S = BF.chantier('La rue des Soupirs'), I = BF.structures.immeuble; S.groupes = {}; for (const g of '12345678') S.groupes['rue' + g] = { dort: true, fut: g === '2' || g === '6' }; S.duree = 34; S.suspens = 0; S.maxVivants = 1000; S.filins = []; S.regles = []; S.fixes = []; S.accroches = []; S.trame = { rue: true }; S.eau = [{ x0: 124, x1: 260, y: .12 }];
+    const S = BF.chantier('La rue des Soupirs'), I = BF.structures.immeuble; S.groupes = {}; for (const g of '12345678') S.groupes['rue' + g] = { dort: true, fut: g === '2' || g === '6' }; S.duree = 28; S.suspens = 0; S.maxVivants = 1000; S.filins = []; S.regles = []; S.fixes = []; S.accroches = []; S.trame = { rue: true }; S.eau = [{ x0: 124, x1: 260, y: .12 }];
     const G9 = (g) => 'rue' + g, poser = (n, T, dx, garde, el) => BR.placer(S, T, { dx, pre: n + ':', nom: n + '-', g: G9(n), sauf: (a) => !garde(a), el }), els = (n, ...ids) => ids.flatMap((id) => S.accroches.find((a) => a.id === n + '-' + id).elements);
     const immeuble = (n, x, o, c) => { poser(n, I.batir(Object.assign({ tz: 1, lz: 8, noyau: null, enseigne: false }, o)), x, (a) => a.genre === 'poteau' && (a.etage < 3 || a.etage === 5), (e) => e.genre === 'facade' ? { couleur: c } : null); };
     immeuble('1', -107, { etages: 8, tx: 2 }, [.86, .72, .52]); poser('2', BF.structures.cheminee.batir({ hauteur: 40, ha: 40 / 12 }), -88, (a) => /^h(0|20)/.test(a.id));

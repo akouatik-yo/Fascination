@@ -18,8 +18,8 @@ C.timide = { nom: 'La Timide', caractere: "S'excuse avant, pendant et après.", 
 C.diva = { nom: 'La Diva', caractere: 'Entre en scène. Toujours par le bas.', role: 'Soulève tout à quatre mètres autour.', defaut: 'Boude (moitié de force) si une autre est partie dans la seconde d’avant.',
   classe: 'S', bruit: 8, poussiere: 2, prix: 400, duree: .1, rayon: 4, couleur: '#d42a3a', pose: 'Où est la lumière ?', part: '♪', boude: 'On m’a coupée.',
   agir(c, premier) {
-    if (premier) { c.etat.f = !c.A.commande && c.partis.some((p) => p.t < c.t - .004 && p.t > c.t - 1) ? .3 : 1; if (c.etat.f < 1) c.dire('boude');
-      for (const i of c.autour(4)) { const f = c.w.infos[i]; if (f.genre === 'facade') { c.lacher(i); c.souffler(i, 3.5); } else if (f.genre === 'poteau' && c.tranche(i, 'S') && c.w.gen[i] < 2 && Math.abs(c.w.P[i * 3 + 1] - c.y) < 1.6) c.couper(i, 4); } }
+    if (premier) { c.etat.f = !c.A.commande && c.partis.some((p) => p.t < c.t - .004 && p.t > c.t - .88) ? .3 : 1; if (c.etat.f < 1) c.dire('boude');
+      for (const i of c.autour(4)) { const f = c.w.infos[i]; if (f.genre === 'facade') { c.lacher(i); c.souffler(i, 3.5); } else if (c.etat.f === 1 && f.genre === 'poteau' && c.tranche(i, 'S') && c.w.gen[i] < 2 && Math.abs(c.w.P[i * 3 + 1] - c.y) < 1.6) c.couper(i, 4); } }
     /* un étage monte d'un mètre ; pris par le bord, l'immeuble prend dix degrés d'élan */
     if (!premier) return; const k = c.etat.f, w = c.w, L = c.dessus(24); let M = 0, X = 0; for (const i of L) { M += w.masse[i]; X += w.masse[i] * w.P[i * 3]; } X /= M || 1;
     const bord = Math.max(-1, Math.min(1, (X - c.x) / 4)), om = -.62 * (k < 1 ? .12 : 1) * bord; for (const i of L) { const x = w.P[i * 3] - X, y = w.P[i * 3 + 1] - c.y, p = Math.abs(w.P[i * 3] - c.x) < 9 ? 1 : .4; w.pousser(i, -om * y, om * x + 3.2 * k * p * (1 - .5 * Math.abs(bord)), 0); w.S[i * 12 + 5] += om; } } };

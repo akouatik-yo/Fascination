@@ -89,7 +89,7 @@ BF.structures.immeuble = {
       if (o.noyau != null) { const N = S.trame.noyau; S.accroches.push({ id: `N${e}`, element: `nd${e}`, elements: [`ng${e}`, `nd${e}`, `nf${e}`], x: N.x, y: e * he + 1.3, z: N.z + lz / 2, etage: e, travee: o.noyau + .5, genre: 'noyau', classe: 'M' }); }
       for (let i = 0; i < tx; i++) { const L = []; for (let k = tz - 1; k >= 0; k--) if (o.noyau === i && k === nq) L.push(dal(e, i, k) + 'g', dal(e, i, k) + 'd'); else L.push(dal(e, i, k)); S.accroches.push({ id: AXE(i) + AXE(i + 1) + e, element: L[0], elements: L, x: x0 + (i + .5) * lx, y: (e + 1) * he - ep - .3, z: z0 + tz * lz, etage: e, travee: i + .5, genre: 'dalle', classe: 'S' }); }
     }
-    if (tx >= 8) S.duree = 22, S.sourdine = .5, S.regles = [{ type: 'barre', n: tx, lx, x0, files: [...Array(tx + 1).keys()].map((i) => [...Array(tz + 1).keys()].map((k) => col(0, i, k))) }];
+    if (tx >= 8) S.duree = 22, S.sourdine = .6, S.regles = [{ type: 'barre', n: tx, lx, x0, files: [...Array(tx + 1).keys()].map((i) => [...Array(tz + 1).keys()].map((k) => col(0, i, k))) }];
     return S.fin();
   }
 };
@@ -123,6 +123,7 @@ const deriver = (base, nom, p) => ({ nom, batir: (o) => BF.structures[base].bati
 BF.structures.mimosas = deriver('immeuble', 'Les Mimosas', { etages: 4, tx: 3, tz: 2, noyau: null, enseigne: false, raideur: 1.34, nappe: 1.1, porte: .29 });
 { const b = BF.structures.mimosas.batir; BF.structures.mimosas.batir = (o) => { const S = b(o), T = S.trame, F = []; for (let e = 0; e < T.etages; e++) F.push([...Array(T.tx + 1).keys()].map((i) => (S.accroches.find((a) => a.id === 'ABCDEFGHIJ'[i] + e) || { elements: [] }).elements)); S.regles = [{ type: 'deuxfiles', files: F, delai: .9 }]; return S; }; }
 BF.structures.pluvier = deriver('immeuble', 'La Tour Pluvier', { etages: 8, tx: 2, tz: 2, noyau: null, enseigne: false });
+{ /* le grand écart : trois niveaux d'entaille, la tour part sans attendre */ const b = BF.structures.pluvier.batir; BF.structures.pluvier.batir = (o) => { const S = b(o), L = (...ids) => ids.flatMap((id) => (S.accroches.find((a) => a.id === id) || { elements: [] }).elements); S.regles = [['C', 1], ['A', -1]].map(([c, sens]) => ({ type: 'entaille', groupe: 'bat', elements: L(c + '0', c + '1', c + '2', 'B0'), faut: 12, sens, droit: 8, delai: .3, o: { acc: .35, wmax: .8, jusque: 48 } })); return S; }; }
 BF.structures.hotel = deriver('immeuble', 'Le Grand Hôtel Moderne', { etages: 8, tx: 4, tz: 2, noyau: 2 });
 BF.structures.noix = deriver('cheminee', 'La cheminée du Casse-Noix', { hauteur: 40 });
 (BF.sources = BF.sources || []).push(bfFichier);

@@ -215,18 +215,18 @@
     for (const id of l) if (J.C.decouvre(id)) FC.son.commande('page');
   }
   // ce que l'on regarde : le cadrage du niveau, plus ce que les doigts ont approché ou glissé
-  const libre = { x: 0, y: 0, z: 1 };
-  const planDeBase = () => ({ x: base.x + libre.x, y: base.y + libre.y, zoom: libre.z });
+  const coup = { x: 0, y: 0, z: 1 };      // l'écart au cadrage, fait par les doigts
+  const planDeBase = () => ({ x: base.x + coup.x, y: base.y + coup.y, zoom: coup.z });
   function approcher(k, dx, dy) {
     if (!base || !J.s.camera) return;
     const c = J.s.camera3D, mpp = c ? 2 * (J.s.distance || 14) * Math.tan(c.fov * Math.PI / 360) / innerHeight : 0.01;
-    libre.z = borne(libre.z * k, 1, 3);
-    const jeu = 1 - 1 / libre.z;
-    libre.x = borne(libre.x - dx * mpp, -base.l * jeu / 2 - 0.6, base.l * jeu / 2 + 0.6);
-    libre.y = borne(libre.y + dy * mpp, -base.h * jeu / 2 - 0.4, base.h * jeu / 2 + 0.4);
+    coup.z = borne(coup.z * k, 1, 3);
+    const jeu = 1 - 1 / coup.z;
+    coup.x = borne(coup.x - dx * mpp, -base.l * jeu / 2 - 0.6, base.l * jeu / 2 + 0.6);
+    coup.y = borne(coup.y + dy * mpp, -base.h * jeu / 2 - 0.4, base.h * jeu / 2 + 0.4);
     J.s.camera(planDeBase());
   }
-  function recadrer() { libre.x = libre.y = 0; libre.z = 1; if (base) J.s.camera(planDeBase()); }
+  function recadrer() { coup.x = coup.y = 0; coup.z = 1; if (base) J.s.camera(planDeBase()); }
   function suivre(dt) {
     const sp = spectacle;
     if (sp && (J.M.tenu() || enFin || temps - sp.t > 11 || (temps - sp.t > 1.6 && J.m.calme))) {
@@ -258,6 +258,24 @@
     if (c.tangage != null) v.tangage = c.tangage;
     if (c.lacet != null) v.lacet = c.lacet;
     if (c.z != null) v.z = c.z;
+    return voirLaBouche(m, v, y1);
+  }
+  // la bouche du canon reste dans l'image : on baisse d'abord le regard tant que le haut a de la place, puis on recule
+  function voirLaBouche(m, v, haut) {
+    const T = g.THREE; if (!T || !J.s.camera3D || !m.canon) return v;
+    const L = innerWidth, H = innerHeight, mg = J.M.marges(), cam = new T.PerspectiveCamera(J.s.camera3D.fov, L / H, 0.5, 90);
+    const b = m.canon(0, 20), lu = Math.max(80, L - mg.gauche - mg.droite), hu = Math.max(80, H - mg.haut - mg.bas), tv = Math.tan(cam.fov * Math.PI / 360);
+    const ecranY = (x, y, z) => {
+      const d = Math.max(v.h * H / hu, v.l * (L / lu) / (L / H)) / 2 / tv, ta = v.tangage != null ? v.tangage : 0.105, la = v.lacet || 0;
+      cam.position.set(v.x + Math.sin(la) * Math.cos(ta) * d, v.y + Math.sin(ta) * d, (v.z || 0) + Math.cos(la) * Math.cos(ta) * d); cam.lookAt(v.x, v.y, v.z || 0); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
+      cam.projectionMatrix.elements[9] = -(mg.bas - mg.haut) / H; cam.projectionMatrix.elements[8] = -(mg.gauche - mg.droite) / L;
+      return (1 - new T.Vector3(x, y, z).project(cam).y) / 2 * H;
+    };
+    const bas = H - (H < 500 ? 34 : 90);
+    for (let i = 0; i < 24 && ecranY(b.x, b.y, b.z) > bas; i++) {
+      if (ecranY(v.x, haut, 0) > mg.haut + 24) v.y -= 0.1;
+      else { v.h *= 1.05; v.l *= 1.05; v.y -= 0.04; }
+    }
     return v;
   }
 
@@ -285,7 +303,7 @@
     J.m.strict = true;
     const vue = cadrage(J.m, n);
     J.s.monde(J.m, Object.assign({}, n, { vue }));
-    base = Object.assign({}, J.s.vueBase || vue); libre.x = libre.y = 0; libre.z = 1;
+    base = Object.assign({}, J.s.vueBase || vue); coup.x = coup.y = 0; coup.z = 1;
     J.M.niveau(n, J.m);
     majStock(true);
     ui.num.textContent = n.numero != null || i >= 0 ? String(n.numero != null ? n.numero : i + 1).padStart(2, '0') : '★'; ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
@@ -328,7 +346,7 @@
     empiler(p);
     fermerFin(); finDepuis = 0; calmeDepuis = 0; dernierTir = temps; enFin = null;
     J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; spectacle = { t: temps, cible: null, bouge: false };
-    if (libre.z !== 1 || libre.x || libre.y) recadrer();
+    if (coup.z !== 1 || coup.x || coup.y) recadrer();
     traiter(); majStock(false);
     return true;
   }

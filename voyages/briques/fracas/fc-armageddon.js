@@ -136,7 +136,7 @@
       l.n++; l.somme += a.prix[2] * d;
     }
     const part = plein ? total / plein : 0;
-    let lignes = [...groupes.values()].map((l) => ({ n: l.n, texte: (l.n > 1 ? l.prix[1] : l.prix[0]) + (l.entier ? '' : l.n > 1 ? ' (abîmés)' : ' (abîmé)'), montant: Math.round(l.somme) })).sort((a, b) => b.montant - a.montant);
+    let lignes = [...groupes.values()].map((l) => ({ n: l.n, texte: (l.n > 1 ? l.prix[1] : l.prix[0]) + (l.entier ? '' : ', à réparer'), montant: Math.round(l.somme) })).sort((a, b) => b.montant - a.montant);
     if (lignes.length > 9) { const reste = lignes.slice(8); lignes = lignes.slice(0, 8); lignes.push({ n: reste.reduce((s, l) => s + l.n, 0), texte: 'bricoles diverses', montant: reste.reduce((s, l) => s + l.montant, 0) }); }
     const frais = [], c = compte || {};
     if (c.explosions) frais.push({ texte: 'Tapage : ' + c.explosions + ' explosion' + (c.explosions > 1 ? 's' : ''), montant: c.explosions * 35 });

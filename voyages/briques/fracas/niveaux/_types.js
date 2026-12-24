@@ -109,6 +109,37 @@
   type('bouchon-cire', 'bouchon de cire', 'cire', 'cylindre', [.5, .4, .5], { fixe: true, solidite: Infinity });
   type('lampe-tombeau', 'lampe du veilleur', 'bois', 'cylindre', [.7, .6, .7], { role: 'foyer', fixe: true, feu: 0, ardeur: 1, combustible: Infinity, solidite: Infinity, aimante: 0 });
   type('canope', 'vase canope', 'ceramique', 'cylindre', [.4, .75, .4], { solidite: 5 });
+
+  /* 15 · Elle arrive ! */
+  type('porte-vitree', 'porte vitrée', 'bois', 'boite', [1.7, 3.1, .16], { fixe: true, solidite: Infinity, entree: { pousse: 340, oeil: [0, .45, .4], ferrures: ['ferrure'] } });
+  type('ferrure', 'ferrure', 'metal', 'boite', [.75, .5, .12], { fixe: true, solidite: Infinity });
+  type('corbeille', 'corbeille à papier en feu', 'bois', 'cylindre', [.85, .75, .85], { role: 'foyer', fixe: true, feu: 1, ardeur: 1.6, combustible: Infinity, solidite: Infinity });
+  type('portrait-penche', 'portrait de tante Odette', 'bois', 'boite', [1.6, 2, .12], { temoin: true, masse: 3, solidite: Infinity, calmant: 3, oeil: [0, .15, .5] });
+  type('chapeau-perdu', 'chapeau oublié', 'tissu', 'boite', [.6, .4, .45], { masse: 1.6, calmant: 1 });
+  type('eclat-vase', 'éclat du vase', 'ceramique', 'boite', [.26, .12, .22], { masse: .35, solidite: Infinity, frottement: .7 });
+  type('canape', 'canapé', 'tissu', 'compose', [2.9, 1.35, 1.5], { fixe: true, solidite: Infinity, parts: [B(0, -.03, 0, 1, .28, 1), B(0, 0, -.45, 1, 1, .1), B(-.46, .1, 0, .08, .5, 1), B(.46, .1, 0, .08, .5, 1)] });
+  type('rideau', 'grand rideau', 'tissu', 'boite', [2.5, 3.2, .1], { fixe: true, role: 'ascenseur', ouvre: [0, -3.2, 0], duree: .8, solidite: Infinity });
+  type('taquet', 'taquet du rideau', 'bois', 'boite', [.45, .5, .4], { role: 'levier', fixe: true, solidite: Infinity });
+  type('lustre', 'lampadaire', 'metal', 'cylindre', [.5, 2.6, .5], { fixe: true, solidite: Infinity, aimante: 0, eclaire: 'multiprise' });
+
+  /* 11 · La corneille et la cruche */
+  type('tubes-musee', 'les vases communicants', 'verre', 'compose', [2.5, 2.8, .8], { fixe: true, solidite: 7, etanche: true,
+    vases: { x: -.9, z: 0, haut: 2.8, r: .95, depart: 1.3, bec: 1.75, xc: .9, saut: .55, jet: [1.42, 8.4], feu: 'rechaud', pluie: .6, monte: { enclume: .12, retard: .08, boule: .05, sable: .09, braise: .03 } },
+    parts: [B(-.36, -.09, 0, .28, .82, .8), B(0, -.43, 0, 1, .14, .8), B(.36, -.18, 0, .26, .64, .7), B(-.36, .41, 0, .7, .16, 1.9)] });
+  type('rechaud', 'réchaud', 'bois', 'cylindre', [1, .5, 1], { role: 'foyer', fixe: true, feu: 0, ardeur: 1, combustible: Infinity, solidite: Infinity });
+  type('trepied', 'trépied', 'metal', 'compose', [2.6, .62, .8], { fixe: true, solidite: Infinity, ajouree: true, aimante: 0, parts: [B(-.46, 0, 0, .06, 1, 1), B(.46, 0, 0, .06, 1, 1)] });
+  type('tonneau-pluie', 'tonneau de pluie', 'bois', 'cylindre', [1.5, 1.5, 1.5], { fixe: true, solidite: Infinity, contenu: { eau: 1 }, litres: 0, bonde: 'bonde', vidage: 9 });
+  type('bonde-tonneau', 'bonde du tonneau', 'bois', 'cylindre', [.5, .3, .5], { fixe: true, debout: true, solidite: 6 });
+  type('mat-tonneau', 'mât', 'bois', 'boite', [.4, 3.1, .4], { fixe: true, solidite: Infinity });
+  type('gouttiere', 'gouttière', 'metal', 'boite', [3, .16, .36], { masse: 1.6, solidite: Infinity, aimante: 0, calmant: .5, gouttiereDe: 'tonneau' });
+  type('toboggan', 'toboggan', 'plastique', 'compose', [1, 1, 1], { fixe: true, solidite: Infinity, frottement: .05, parts: [B(0, 0, 0, 1, .1, 1), B(0, .5, .46, 1, 1, .06), B(0, .5, -.46, 1, 1, .06)] });
+
+  /* 14 · Le canard et la lune */
+  type('aerostat', 'ballon de papier', 'papier', 'compose', [2.4, 4, 2.4], { masse: 4, solidite: 30, droit: true, aerostat: { bruleur: [0, -.72, 0], r: .62, porte: 100, porteMax: 145, vmax: 1.3 },
+    parts: [{ f: 'boule', x: 0, y: .2, z: 0, t: [.96, .58, .96] }, B(0, -.48, 0, .42, .03, .36), B(-.2, -.42, 0, .025, .13, .36), B(.2, -.42, 0, .025, .13, .36), B(0, -.42, .17, .42, .13, .025), B(0, -.42, -.17, .42, .09, .025)] });
+  type('lest', 'sac de lest', 'tissu', 'boite', [.62, .55, .6], { masse: 4, solidite: 2.5 });
+  type('lune-filet', 'lune de carton et son filet', 'carton', 'boite', [1.4, 1.2, .22], { masse: 5, solidite: Infinity, etanche: true, droit: true, calmant: 2.5, ignifuge: true, filet: { x: 0, y: -.1, z: .62, r: 1.05 } });
+  type('sac-contrepoids', 'sac de contrepoids', 'tissu', 'cylindre', [.95, 1, .95], { masse: 1.5, contenu: { sable: 1 }, litres: 44, masseContenu: 9, solidite: 9, droit: true });
 })();
 /* réglages de munitions demandés par les niveaux (à reprendre dans fc-munitions.js) */
 (function () { var m = globalThis.FC.munitions && globalThis.FC.munitions['braise+souffle']; if (m && m.vent) { m.vent.elan = 50; } })();

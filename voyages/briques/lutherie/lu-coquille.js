@@ -494,7 +494,7 @@
     let replie = lire('replie', null);
     const tiroir = bouton('lu-b lu-tiroir', bas, '', () => { replie = !plie(); ecrire('replie', replie); if (plie()) { redresse(); air.cible = 0; } majCapteurs(); });
     /* replié d'office seulement s'il y a le disque : un bouton « Micro » seul ne gêne personne et doit se voir */
-    const aDisque = () => { const d = fiche(vue); return !!(d && d.def && (d.def.capteurs || []).includes('mouvement')); };
+    const aDisque = () => { const d = fiche(vue); return !!(d && d.def && d.def.disque !== false && (d.def.capteurs || []).includes('mouvement')); }; /* disque: false = l'instrument se penche déjà au doigt */
     const plie = () => aDisque() && (replie == null ? window.innerHeight < 520 : replie);
     const barre = el('div', 'lu-capteurs', bas);
     const boutonsC = {};
@@ -557,12 +557,12 @@
       }
       /* la poire n'a de sens que pour les instruments qui écoutent le souffle */
       const aSouffle = liste.includes('micro') && (['arche', 'verres', 'grognon'].includes(vue) || !!(d && d.def && d.def.souffle));
-      tiroir.hidden = !liste.includes('mouvement');
+      tiroir.hidden = !aDisque();
       bas.classList.toggle('lu-en-haut', !liste.includes('mouvement')); /* sans disque : sous le titre, loin du plateau */
       tiroir.textContent = plie() ? liste.map((k) => NOM_C[k] || k).join(' · ') : 'Ranger';
       tiroir.setAttribute('aria-expanded', String(!plie()));
       barre.hidden = plie();
-      const sansDisque = plie() || !liste.includes('mouvement') || LU.capteurs.etat.mouvement === 'actif';
+      const sansDisque = !aDisque() || plie() || LU.capteurs.etat.mouvement === 'actif';
       if (sansDisque && !disque.hidden) redresse();
       disque.hidden = sansDisque;
       poire.hidden = plie() || !aSouffle || LU.capteurs.etat.micro === 'actif';

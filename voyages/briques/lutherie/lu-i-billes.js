@@ -262,7 +262,7 @@
       if (S.demo) arreterDemo(); const W = S.W; photoSiArmee(); e.k = W.M.k; if (ctx.noter) ctx.noter(e); jouer(e);
     }
     /** une chaise reprend la machine : la tienne s'arrête, pour ne pas jouer deux fois la même chose ; la roue la relance */
-    const vues = new Map(); function ceder(ch) { const neuve = !vues.has(ch) || S.t - vues.get(ch) > 1; vues.set(ch, S.t); const M0 = S.W.M; if (!neuve || !ctx.enMain() || !M0.marche) return; M0.marche = 0; for (const b of M0.billes) if (b.m === 0) { b.fant = 4000; } ctx.annoncer('La chaise fait tourner sa machine. Touche la roue pour ajouter la tienne.'); }
+    const vues = new Map(); function ceder(ch) { const neuve = !vues.has(ch) || S.t - vues.get(ch) > 1; vues.set(ch, S.t); const M0 = S.W.M; if (!neuve || !ctx.enMain() || !M0.marche) return; M0.marche = 0; S.cede = 1; for (const b of M0.billes) if (b.m === 0) { b.fant = 4000; } ctx.annoncer('La chaise fait tourner sa machine. Touche la roue pour ajouter la tienne.'); }
     /** une chaise attend : elle reçoit d'abord toute la machine, telle qu'elle est à cet instant */
     function photoSiArmee() { const o = LU.orchestre; if (o && o.chaises && ctx.noter && !S.demo && o.chaises.some((c) => c.etat === 'arme' && c.id === ID)) { ctx.noter({ type: 'monde', etat: S.W.M.photo(), a: S.av }); return true; } return false; }
     /** le concert écrit : la note choisit la pièce la plus proche, une bille de passage la frappe */
@@ -298,7 +298,7 @@
     function doigt(type, id, x, y, t) {
       if (type === 'bas') {
         if (S.demo) { arreterDemo(); } if (S.gele) { S.gele = false; recaler(S.W, horloge()); } const q = lieu(x, y), d = { id, k: id % 10, x0: x, y0: y, x, y, t, t0: t, q0: q, mode: 'vide', b: 0, tr: [] }; doigts.set(id, d); const px = S.vue.px, Mo = S.W.M;
-        const ch = S.choix && Mo.piece(S.choix); if (ch) { const B = bouts(ch); let i = -1, dm = 32 / px; B.forEach((b, k) => { const e = Math.hypot(b[0] - q.x, b[1] - q.y); if (e < dm) { dm = e; i = k; } }); if (i >= 0) { d.mode = 'bout'; d.p = ch.id; d.i = i; return; } }
+        const ch = S.choix && Mo.piece(S.choix); if (ch) { const B = bouts(ch); let i = -1, dm = 32 / px; B.forEach((b, k) => { const e = Math.hypot(b[0] - q.x, b[1] - q.y); if (e < dm) { dm = e; i = k; } }); if (i >= 0 && !(dist(ch, q.x, q.y) <= .03 && dm > 14 / px)) { d.mode = 'bout'; d.p = ch.id; d.i = i; return; } }
         let ib = -1, db = Math.max(.17, 21 / px); const kv = S.W.k0 + (horloge() - S.W.t0) * HZ, o = {}; Mo.billes.forEach((b, i) => { if (b.m > 1 || i >= NB) return; vueBille(S.W, i, kv, o); const e = Math.hypot(o.x - q.x, o.y - q.y); if (e < db) { db = e; ib = i; } });
         const p = pieceSous(q.x, q.y); if (ib >= 0 && (!p || db < .11)) { d.mode = 'bille'; emettre({ type: 'prend', b: ib, d: d.k, x: r3(q.x), y: r3(q.y) }); vibre(10); dire('jongle', 'Attrapée au vol ! Lance-la où tu veux.'); return; }
         if (p) { d.mode = 'piece'; d.p = p.id; d.dx = p.x - q.x; d.dy = p.y - q.y; return; }
@@ -372,7 +372,7 @@
     }
     let lt = null, etaitLa = false, aRefleter = 0;
     function dessiner(dt) {
-      dt = born(dt || 0, 0, .35); S.t += dt; S.av = mel(S.av, born(dt * 1.7 + .02, .055, .19), .1); const la = ctx.enMain(); if (la && !etaitLa) { S.gele = false; recaler(S.W, horloge()); } etaitLa = la; const enConcert = S.t - S.concert < 2.5 && S.concert > 0;
+      dt = born(dt || 0, 0, .35); S.t += dt; S.av = mel(S.av, born(dt * 1.7 + .02, .055, .19), .1); const la = ctx.enMain(); if (la && !etaitLa) { S.gele = false; if (S.cede && !S.mondes.size) { S.W.M.marche = 1; S.cede = 0; } recaler(S.W, horloge()); } etaitLa = la; const enConcert = S.t - S.concert < 2.5 && S.concert > 0;
       const premier = S.mondes.values().next().value, avant = S.montre; S.montre = S.demo || (la || !premier ? S.W : premier); if (S.montre !== avant) { S.sale = true; }
       if (S.demo) conduireDemo(); if (S.demo) avancer(S.demo, 200); else if (la && !S.gele && !enConcert) { penchant(dt); avancer(S.W, 200); } else { recaler(S.W, horloge()); S.W.dern = horloge(); } for (const W of S.mondes.values()) { avancer(W, 1200); vues.set(W.ch, S.t); } rouler(S.demo || (la && !S.gele && !enConcert ? S.W : S.mondes.values().next().value));
       const h = horloge(), W = S.montre; for (const w of [W, ...S.mondes.values()]) { let j = 0; for (const e of w.effets) { if (e.t > h) { w.effets[j++] = e; continue; } const c = e.c; if (c.t === 'p') { const p = w.M.piece(c.id); if (p) { let q = p.id; if (w !== W) { const r = jumelle(W, p); q = r ? r.id : null; } (q == null ? w : W).vib.set(q == null ? p.id : q, { f: c.f || .5, t: S.t }); eclat(c.x, c.y, p.t === 'rail' || p.t === 'peau' ? 0xffd9a0 : TEINTES[p.n % 7], (c.f || .5) * (p.t === 'rail' ? .5 : 1)); } } else if (c.t === 'bb') eclat(c.x, c.y, 0xe8f0ff, .5); else if (c.t === 'bec' && w === W) S.becV = c.dir * 5; } w.effets.length = j; }
@@ -390,7 +390,7 @@
       if (aRefleter > 0) { aRefleter--; const c = rendu.getRenderTarget(), v = [billes, ombres, decor.mesh, pous.points, vis], bg = scene.background; v.forEach((m) => { m.visible = false; }); scene.background = null; rendu.setRenderTarget(cible); rendu.clear(); camP.updateMatrixWorld(true); rendu.render(scene, camP); rendu.setRenderTarget(c); scene.background = bg; v.forEach((m) => { m.visible = true; }); }
       uB.uInv.value.copy(O.matrixWorld).invert(); rendu.render(scene, camera);
     }
-    function cadre() { const t = taille(), petit = t.h < 520; S.vue = A.cadrer(cam, t, [XC - .62 - OX, OY - (petit ? .72 : .95), X1 + .34 - OX, YH + OY + .42], { haut: petit ? 52 : 66, bas: petit ? 4 : 22, gauche: petit ? 88 : 22, droite: petit ? 84 : 92 }, { incline: .20, ancreX: .5 }); cam.updateMatrixWorld(true); }
+    function cadre() { const t = taille(), petit = t.h < 520; S.vue = A.cadrer(cam, t, [XC - .62 - OX, OY - (petit ? .52 : .95), X1 + .34 - OX, YH + OY + .42], { haut: petit ? 52 : 66, bas: petit ? 4 : 22, gauche: petit ? 88 : 22, droite: petit ? 14 : 92 }, { incline: .20, ancreX: .5 }); cam.updateMatrixWorld(true); }
 
     /* ---- un seul bouton : le parcours suivant ; le tien n'est jamais perdu */
     let bouton = null; if (ctx.racine) { bouton = document.createElement('button'); bouton.type = 'button'; bouton.className = 'lu-petit'; bouton.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:6px;min-height:44px'; ctx.racine.appendChild(bouton);
@@ -400,7 +400,7 @@
 
     return {
       doigt, jouer, demo, dessiner, rendre, taille: cadre,
-      etat() { const e = S.W.M.photo(); e.billes = null; e.nb = S.W.M.billes.length; e.px = e.py = 0; return { v: 1, m: e, rang: S.rang, mien: S.mien }; },
+      etat() { const e = S.W.M.photo(); e.billes = null; e.nb = S.W.M.billes.length; e.px = e.py = 0; e.marche = 1; return { v: 1, m: e, rang: S.rang, mien: S.mien }; },
       poser(e) { if (!e || !e.m || !Array.isArray(e.m.pieces)) return; e.m.k = Math.floor((e.m.k || 0) / (TPS * 8)) * TPS * 8 + TPS * 4 - 100; S.W = S.montre = ouvrirMonde(0, e.m, horloge()); S.rang = e.rang || 0; S.mien = e.mien || null; S.choix = null; S.sale = true; titre(); },
       quitter() { arreterDemo(); doigts.clear(); S.doigtP = null; S.neuf = null; S.choix = null; cap.x = cap.y = 0; S.W.M.px = S.W.M.py = 0; for (const b of S.W.M.billes) if (b.m === 6) { b.m = 0; b.d = null; } S.gele = true; oublier(0); rouler(null); },
       debug: { S, ecran, lieu, bouts, doigts, MOTEUR, voix, hauteur },
@@ -414,5 +414,5 @@
     la.push(F.pose(new T.CylinderGeometry(.24, .24, 4.4, 10), [VIS_X, 2.3, .2]), F.pose(new T.TorusGeometry(2.0, .03, 5, 40), [0, 2.35, .02]), F.pose(new T.TorusGeometry(1.0, .03, 5, 32), [0, 2.35, .02])); o(F.fusion(la), m.laiton()); o(F.fusion([[.6, 3.2], [-1.4, 2.9], [1.9, 2.0], [-2.4, .5], [1.0, .45]].map((q) => F.pose(new T.SphereGeometry(.13, 12, 8), [q[0], q[1], .3]))), m.acier()); return g;
   }
   const preparer = [() => A.ciel(CIEL), (rendu) => rendu && A.environnement(rendu, CIEL)];
-  LU.instruments.push({ maquette, preparer, id: ID, nom: 'La Rouleuse de billes', geste: 'Pousse le panneau pour le pencher. Prends une pièce dans le casier, pose-la sous les billes.', capteurs: ['mouvement'], creer });
+  LU.instruments.push({ maquette, preparer, id: ID, nom: 'La Rouleuse de billes', geste: 'Pose une pièce sous les billes. Pousse le panneau pour le pencher.', capteurs: ['mouvement'], disque: false, creer });
 })();

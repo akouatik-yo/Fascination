@@ -154,7 +154,9 @@
       const ok = gel.dessiner({ camera: { vue: cam.matrixWorldInverse.elements, proj: cam.projectionMatrix.elements }, fond: decor.couleur, profondeur: decor.profondeur, lissage: decor.lissage, bouge, decor: decor.version, octetsFond: 4, largeur: W, hauteur: H, couleur: m.couleur, sol: 0, ton: 2, exposition: 1, clarte: 0.42, caches, part: 0.7, echelle: ech, etendue: Bx.r, centreLumiere: [Bx.x, Math.max(1, s.stats[5]), Bx.z], lumieres: { dir: LUM, couleur: [3.4, 2.5, 1.9], ambiance: 2.1, fenetre: 0.62 - 0.36 * borne((s.volume - 300) / 900, 0, 1), lampes: vitrines(s) }, melange: o.manuel || rejoue ? 1 : undefined }); R.resetState(); if (ok) m.pret = true; return ok; };
     m.etat = m.etatGelee = () => etat; m.gelRendu = gel; m.gelee = () => g; m.stopper = (non) => g.marche(!non);
     /* égouts, glissades : un morceau (0 : le plus gros) reparaît ailleurs, d'un coup */ m.teleporter = (id, x, z, y = 0) => { g.placer(x, z, y, id || 0); return true; };
-    m.liberer = () => { vivant = false; b.regler = regler0; for (const [n, f] of ecouter) toile.removeEventListener(n, f); if (g.detruire) g.detruire(); decor.detruire(); S.remove(b.groupe); b.groupe.traverse((q) => q.isMesh && q.layers.set(0)); R.resetState(); };
+    m.liberer = () => { vivant = false; b.regler = regler0; for (const [n, f] of ecouter) toile.removeEventListener(n, f); if (g.detruire) g.detruire(); decor.detruire(); S.remove(b.groupe);
+      /* le bourg est rebâti à chaque partie : on rend à la carte graphique tout ce qu'il occupait */
+      b.groupe.traverse((q) => { if (q.isMesh) q.layers.set(0); if (q.geometry) q.geometry.dispose(); for (const x of [].concat(q.material || [])) { for (const k in x) if (x[k] && x[k].isTexture) x[k].dispose(); x.dispose(); } if (q.isInstancedMesh) q.dispose(); if (q.isLight && q.shadow && q.shadow.map) { q.shadow.map.dispose(); q.shadow.map = null; } }); R.resetState(); };
     return m;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -3,7 +3,7 @@
 À relire à chaque reprise et après chaque compactage. Tenir sous 12 Ko. Version longue d'avant le 23/12 au soir : `archives/maniere-jusqu-au-23-12.md` (par grep).
 Dépôt public : ni secret ni donnée personnelle ; le commanditaire est désigné par sa fonction.
 
-maj : 24/12/2026 14:18 (Paris)
+maj : 24/12/2026 16:09 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle). Donneurs d'ordres : le commanditaire (directement) et Kurt Iosité, chef de projet Fascinations.
@@ -35,6 +35,7 @@ maj : 24/12/2026 14:18 (Paris)
 - Nuit du 24/12 (Fracas, L'Orchestre impossible) : images de conception AVANT le code (elles donnent la cible à tous), contenus conçus sur papier et relus avant d'être construits, essais automatiques qui jouent, puis un agent NEUF pour la finition au doigt. Lui montrer les planches et les sons au fil de l'eau.
 - Même nuit, deux modules entiers en cinq heures (La Maison Patatras, Badaboum & Fils), la meilleure méthode à ce jour : questions groupées AVANT qu'il dorme ; trois rôles par module dès le départ (moteur, rendu, conception sur papier), la page une demi-heure après ; le papier validé fait foi sur les règles, le moteur sur les nombres ; critère chiffré de fiabilité (200 essais sur 200, l'idée évidente qui rate, le hasard qui perd) ; retours sur CHAQUE planche ; rappeler le même agent par message plutôt qu'en créer un ; à la fin, un relecteur neuf qui joue comme un visiteur, puis une seconde passe. Images de personnages peintes : souvent plus drôles que la 3D.
 - Le Blob (24/12) : sans image générée, un plan coté au centimètre et un style où la main se voit (maquette de carton) donnent un très beau décor en une passe, en Sonnet. Preuves essayées TÔT sur sa tablette : page autonome avec un bouton « Mesurer » (résultats gardés dans localStorage, essais courts, une seule capture à faire).
+- Le Grenier (24/12 après-midi) : questions en trois vagues, contrat unique aux interfaces écrites d'avance, papier en premier, puis un agent par FICHIER (moteur, rendu, objets, sons, effets…) : trains, 172 pièces et décor en 50 minutes, en Sonnet. L'inventaire du réemploi lancé pendant les questions. Lui demander quelques images quand elles changent tout, demandes prêtes à copier.
 - Si un rendu ne converge pas après deux ou trois points, montrer l'état au commanditaire plutôt que d'enchaîner les passes.
 - Module minifié ou React : découpage à rendu identique d'abord.
 - Fichier autonome : hors ligne, `</script` échappé, ouvrable en file:// ; hors du dépôt (.gitignore), livré en pièce jointe.

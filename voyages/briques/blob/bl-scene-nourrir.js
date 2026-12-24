@@ -57,7 +57,7 @@
 <p><b>Ce qui est vrai.</b> Le blob s’appelle <i>Physarum polycephalum</i>. C’est une seule cellule, avec des milliers de noyaux, et parfois grande comme une assiette. Ni plante, ni animal, ni champignon.</p>
 <p>Il n’a pas de cerveau, mais il explore, relie ses repas par de bons chemins et abandonne les autres. La trace qu’il laisse lui sert de mémoire : « ici, je suis déjà passé ».</p>
 <p>Dans ses veines, le courant change de sens toutes les une à deux minutes. Coupe-le : il cicatrise. Deux morceaux qui se retrouvent n’en font plus qu’un. Le sel et la lumière lui déplaisent.</p>
-<p>Il avance d’environ un centimètre à l’heure. Ici, tout va à peu près trois cents fois plus vite, sinon tu serais encore là demain.</p>
+<p>Il avance d’environ un centimètre à l’heure. Ici, tout va des centaines de fois plus vite, sinon tu serais encore là demain.</p>
 <p><b>Ce qui est inventé.</b> La gélatine. Le vrai fait un millimètre d’épaisseur, il est jaune, et il ne mange pas les réveils. Mais c’est bien la même bête sous la gelée : ses flocons, ses routes et ses oublis.</p>`);
   S.carnet = carnet; BL.scenes = BL.scenes || []; BL.scenes.push(S); BL.sceneNourrir = S;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -23,6 +23,7 @@ BL.cinemaChoix = function (j) {
 
 const CSS = `
 .fl.cine>:not(.cn){display:none!important}
+.bl:has(.cn)>.bl-droite,.bl:has(.cn)>.bl-scenes{visibility:hidden}
 .bl.seance>.bl-outils,.bl.seance>.bl-droite,.bl.seance>.bl-scenes,.bl.seance>.bl-titre,.bl.seance>.bl-mot{visibility:hidden}
 .cn{position:absolute;inset:0;pointer-events:auto;overflow:hidden;z-index:9;touch-action:none}
 .cn>div{position:absolute;inset:0;pointer-events:none}
@@ -324,7 +325,7 @@ function seance(m, j, b, hote, bilan, rendre) {
   }
   const rejouerSeance = () => BL.cinema({ m, j, bourg: b, hote, bilan, fini: () => {} });
   /* si plus rien ne se dessine (scène fermée, erreur), on rend la main quand même */
-  garde = setInterval(() => { if (!cn.isConnected || (!document.hidden && performance.now() - vivantA > 15000)) terminer(); }, 1000);
+  let battu = performance.now(); garde = setInterval(() => { const n = performance.now(); if (document.hidden || n - battu > 3000) vivantA = n; /* page cachée ou endormie : ce temps-là ne compte pas */ battu = n; if (!cn.isConnected || n - vivantA > 15000) terminer(); }, 1000);
 
   fl.querySelectorAll('.cn,.cn-revoir').forEach((e) => e.remove()); fl.append(cn); fl.classList.add('cine'); bl.classList.add('seance'); entrer(0);
   BL.seance = { get t() { return t - debut[2]; }, get plan() { return sq.nom; }, sequences: S.map((s, i) => [s.nom, +(debut[i] - debut[2]).toFixed(1), s.duree, s.carton || '', s.ex ? 'extrait' : 'direct']), aller(s) { t = debut[2] + s; let i = 0; while (i < S.length - 1 && t >= debut[i] + S[i].duree) i++; dernier = performance.now(); if (i !== is) entrer(i); }, figer(v) { rythme = v ? 0 : 1; }, finir: terminer, get affiche() { return affiche; }, get cadrage() { return Math.round(cadrage); }, get fini() { return finie; }, choix: choix.map((c) => c.type), get lieux() { return S.filter((s) => s.lieu).map((s) => s.nom + ':' + s.lieu + ':' + s.taille + ':' + Math.round((s.best.v || 0) * 100)); } };

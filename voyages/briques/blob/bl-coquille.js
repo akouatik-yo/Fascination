@@ -21,7 +21,7 @@
     carnet: ico('<path d="M6 3.5h11.5v17H6zM9 3.5v17M11.5 8h3.5M11.5 11.5h3.5M4.5 7H7M4.5 12H7M4.5 17H7"/>'),
     pause: ico('<path d="M8 5.5h3v13H8zM13.5 5.5h3v13h-3z"/>', true), lecture: ico('<path d="M8 5l11 7-11 7z"/>', true),
     lent: ico('<path d="M4 17.5h13.5c1.7 0 2.5-1.3 2.5-3v-3M6 17.5c-1-6 1.5-9.5 5.3-9.5 3.2 0 5 2.6 5 5.2 0 2-1.4 3.3-3.1 3.3-1.5 0-2.5-1-2.5-2.3 0-1.1.8-1.8 1.7-1.8M20 11.5V8M20 11.5l-1.7-3"/>'),
-    normal: ico('<path d="M8 6l8 6-8 6z"/>'), vif: ico('<path d="M4.5 6.5 11 12l-6.5 5.5zM12.5 6.5 19 12l-6.5 5.5z"/>'),
+    normal: ico('<path d="M4 17a8 8 0 1 1 16 0M12 17V9.5M6.5 17h11"/>'), vif: ico('<path d="M4.5 6.5 11 12l-6.5 5.5zM12.5 6.5 19 12l-6.5 5.5z"/>'),
     vue: ico('<path d="M4 9V4.5h4.5M20 9V4.5h-4.5M4 15v4.5h4.5M20 15v4.5h-4.5"/>'),
     son: ico('<path d="M4.5 9.5h3.2L12 5.5v13l-4.3-4H4.5zM15 9c1.5 1.7 1.5 4.3 0 6M17.5 6.7c2.8 3 2.8 7.6 0 10.6"/>'), muet: ico('<path d="M4.5 9.5h3.2L12 5.5v13l-4.3-4H4.5zM15.5 9.5l5 5M20.5 9.5l-5 5"/>'),
     recommencer: ico('<path d="M5 12a7 7 0 1 1 2.2 5.1M5 18.5v-4.2h4.2"/>'), fermer: ico('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
@@ -63,8 +63,8 @@
       for (const b of (s && s.boutons) || []) { if (b.si && !b.si()) continue; const q = bouton(b.nom, b.icone, b.f); if (b.oui && b.oui()) q.classList.add('oui'); pile.append(q); }
       if (w) { if (w.aspect() !== 'vrai') pile.append(bouton('La couleur de la gelée', 'couleur', couleurs, 'goutte')); pile.append(bouton('Vitesse : ' + VIT[iv][2].toLowerCase(), VIT[iv][1], () => { iv = (iv + 1) % 3; w.vitesse = VIT[iv][0]; H.message(['Au ralenti : on voit tout.', 'À son allure… accélérée quand même.', 'Pressé : il a senti l’avoine.'][iv]); actualiser(); }), bouton(w.pause ? 'Reprendre' : 'Pause', w.pause ? 'lecture' : 'pause', () => { w.pause = !w.pause; if (w.gelee() && w.aspect() !== 'vrai') w.gelee().marche(!w.pause); actualiser(); })); }
       pile.append(bouton(son.actif() ? 'Couper le son' : 'Mettre le son', son.actif() ? 'son' : 'muet', () => { son.allumer(!son.actif()).then(actualiser); actualiser(); })); };
-    const couleurs = () => { const d = el('div', 'bl-couleurs'); for (const [k, q] of Object.entries(BL.GELS)) { const b = el('button', k === reg.couleur ? 'oui' : ''); b.type = 'button'; b.style.setProperty('--c', q.pastille); b.innerHTML = '<i></i>' + q.nom; b.onclick = () => { reg.couleur = k; garder(); if (v()) v().couleur = k; son.jouer('bloup'); H.panneau(null); actualiser(); }; d.append(b); } H.panneau(d); };
-    basc.onclick = () => { const w = v(); if (!w) return; const n = w.aspect() === 'vrai' ? 'gelatine' : 'vrai'; w.aspect(n); reg.aspect = n; son.jouer(n === 'vrai' ? 'splosh' : 'leve', { gain: 0.8 }); H.message(n === 'vrai' ? 'Le vrai : un millimètre d’épaisseur, zéro cinéma.' : 'La gélatine : comme on l’imagine, et comme il se rêve.'); actualiser(); choisir(outil); };
+    const couleurs = () => { const d = el('div', 'bl-couleurs'); for (const [k, q] of Object.entries(BL.GELS)) { const b = el('button', k === reg.couleur ? 'oui' : ''); b.type = 'button'; b.style.setProperty('--c', q.pastille); b.innerHTML = '<i></i>' + q.nom.replace(/ (\S)$/, '\u00a0$1'); b.onclick = () => { reg.couleur = k; garder(); if (v()) v().couleur = k; son.jouer('bloup'); H.panneau(null); actualiser(); }; d.append(b); } H.panneau(d); };
+    basc.onclick = () => { const w = v(); if (!w) return; H.panneau(null); const n = w.aspect() === 'vrai' ? 'gelatine' : 'vrai'; w.aspect(n); reg.aspect = n; son.jouer(n === 'vrai' ? 'splosh' : 'leve', { gain: 0.8 }); H.message(n === 'vrai' ? 'Le vrai : un millimètre d’épaisseur, zéro cinéma.' : 'La gélatine : comme on l’imagine, et comme il se rêve.'); actualiser(); choisir(outil); };
 
     /* scènes */
     const ordre = ['nourrir', 'labyrinthe', 'rails', 'saint-flocon'], liste = () => BL.scenes.slice().sort((a, b) => ordre.indexOf(a.id) - ordre.indexOf(b.id));

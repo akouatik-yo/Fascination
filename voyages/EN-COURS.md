@@ -1,50 +1,39 @@
 # En cours — atelier des briques de Voyages
 
-À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`.
+À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`.
 
-maj : 24/12/2026 15:31 (Paris)
+maj : 24/12/2026 16:09 (Paris)
 
-## 0. EN CE MOMENT (24/12, 15 h 20)
-Le commanditaire essaie la v9 de son côté. Quota d'images épuisé jusqu'au 26/12 à 23 h : tout se modèle par le code ; il peut faire générer lui-même jusqu'à DIX images (six demandes prêtes : scratchpad `train/images-a-generer.html`, dont les écrans d'attente du train et du Blob ; rien n'en dépend).
+## 0. EN CE MOMENT (24/12, 16 h 15)
+Sept agents au travail (identifiants : scratchpad `INDEX.md`, dernières lignes). Ils finissent seuls et préviennent : ne rien relancer, juger CHAQUE planche, committer, livrer.
 
-**APK v10** : NE PAS la construire tant que le petit train n'est pas en version COMPLÈTE, sauf validation explicite du commanditaire (précision de 15 h 33). Le moment venu : Le Blob, le petit train, Patatras, Badaboum et Fracas corrigés, écrans d'attente, objets dans la boutique, parcours de robot 19 et 20.
+**APK v10** : NE PAS la construire tant que le petit train n'est pas en version COMPLÈTE, sauf validation explicite du commanditaire. Le moment venu : Le Blob, le petit train, Patatras, Badaboum et Fracas corrigés, boutique sans souffle continu (déjà fait), leurs écrans d'attente (prêts), leurs objets dans la boutique, parcours de robot 19 et 20.
 
-### 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : le petit train, PREMIÈRE VERSION JOUABLE CE SOIR
-Demande, choix, règles, briefs : scratchpad `train/` (DEMANDE, CHOIX, COMMUN, BRIEF-1). Interfaces : `briques/grenier/CONTRAT.md`. Lancé à 15 h 10 :
-- FINIS et validés : papier (`PAPIER.md`), 99 véhicules (`gr-materiel.js`), 172 pièces (`gr-decor-*.js`), réseau d'ouverture, rendu et relief, effets, sons (jugés « parfaits »), annonce de gare (gardée), écran d'attente, six images du commanditaire (`images/`).
-- **Première mesure sur sa tablette (16 h 02) : 24 à 38 images/s**, 31 ms à l'ouverture ; « je n'ai plus de mots ». Cible 45. Tableau : scratchpad `journal/recus/tab-grenier/`.
-- EN COURS : **A** moteur (Opus, 17 h 20) ; **B** fluidité (Opus, 17 h 10) ; **E** page et outils (18 h 15) ; **Q** cartes « Quand… alors… » ; **P** habitants et chat ; **G** défis, banc d'essai, carnet, cachettes. Identifiants : scratchpad `INDEX.md`.
-- À faire ensuite : reprendre `tunnel-botte` (ressemble à un chapeau) ; assemblage, relecteur neuf, livraison HTML de la première version CE SOIR.
-- L'indicatif de la SNCF n'est PAS repris (protégé, dépôt public) : indicatif original et « Ton indicatif » (fichier de l'appareil).
-- **Après la première version, dans cet ordre (idées acceptées à 15 h 48, scratchpad `train/IDEES.md`)** : LE GRENIER DANS LE GRENIER (zoom sans fin dans une maquette du grenier, sa préférée), le réseau qui vit sans toi, la gare de correspondance vers la boutique.
+### 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : première version JOUABLE EN HTML CE SOIR
+Tout est dans le scratchpad `train/` (DEMANDE, CHOIX, COMMUN, BRIEF-1, C, E, F, G, N, P, Q, IDEES) ; interfaces : `CONTRAT.md` (« Ajouts » compris) ; conception : `PAPIER.md`.
+- **Finis et validés** : papier, 99 véhicules, 172 pièces, réseau d'ouverture, rendu et relief, effets, sons (« parfaits »), annonce de gare (« on garde »), écran d'attente, six images du commanditaire (`images/`, `gr-images.js` en est fabriqué par `images-en-js.mjs`, non commité).
+- **Mesure sur sa tablette (16 h 02) : 24 à 38 images/s**, « je n'ai plus de mots ». Cible 45.
+- **En cours** : A moteur, voies, trains, crashs (Opus, 17 h 20) ; B fluidité et nouvelle page de mesure (Opus, 17 h 10) ; E page et outils (Sonnet, 18 h 15) ; Q cartes « Quand… alors… » (vers 17 h) ; P habitants et chat (vers 17 h) ; G défis, banc d'essai, carnet, cachettes (vers 17 h 15).
+- **Ensuite** : livrer la page de mesure de B (une capture à lui demander) ; reprendre `tunnel-botte` (ressemble à un chapeau) ; assembler (`construire.mjs`, puis `node ../attente/autonomes.mjs grenier`) ; relecteur neuf au doigt ; HTML ce soir. Dire ce qui manque.
+- **Après, dans cet ordre (`train/IDEES.md`)** : LE GRENIER DANS LE GRENIER (zoom sans fin dans une maquette du grenier, sa préférée), le réseau qui vit sans toi, la gare de correspondance vers la boutique.
+- L'indicatif de la SNCF n'est PAS repris (protégé, dépôt public) : indicatif original, et « Ton indicatif » (fichier de l'appareil, réglage à mettre dans le menu par E).
 
-### 2. Scintillement : RÉGLÉ (commit `ddc770b`)
-Essai du commanditaire sur la tablette, HTML corrigés, 15 h 31 (très bref) : plus de scintillement dans Patatras ni Badaboum, beaucoup moins de crénelage, « c'est parfait ». La v9 installée contient toujours l'ancien code : la prochaine version le corrigera. Fracas a reçu la même correction, non réessayé.
+### 2. Le Blob (`briques/blob/`, globale `BL`) : relecture en cours
+- Tout est fait : à nourrir, labyrinthe, trains (gélatine et vrai blob), Panique à Saint-Flocon (partie, « Au secours ! », bande-annonce, affiche, sons), écran d'attente. 160 parties automatiques sur 160 (`essais-jeu.mjs --profil= --debut=`).
+- **Z (Sonnet, 16 h 50)** : relecteur neuf (scratchpad `blob/BRIEF-RELECTURE.md`) : parcours au doigt, rythme de la partie (6 à 10 min), éclat de l'affiche, écran d'attente posé.
+- **Ensuite** : le regarder moi-même, livrer le HTML complet, boutique (`futur:blob` dans `boutique/scenes/notes.json`, puis `empaqueter.mjs`), parcours 19, `BRIQUES.md`.
+- À dire à la livraison : pas de bascule « vrai blob » à Saint-Flocon ; sons jamais écoutés ; bourg jamais mesuré sur sa tablette (`blob-mesure-bourg.html` livré à 14 h 35, sans réponse). Consistance de la gélatine VALIDÉE : ne plus y toucher.
 
-### 3. Le Blob : deux agents finissent
-- **O (Opus), 16 h 15** : gros monstre au bourg (une masse bombée, pas une crêpe ; un seul contour de découpe par bâtiment). **K (Sonnet), 16 h 30** : bande-annonce, affiche, sons (scratchpad `blob/BRIEF-4.md`).
-- J a fini : partie jouable de bout en bout (160 parties automatiques, `essais-jeu.mjs`, à lancer par morceaux : `--profil=`, `--debut=`). Écart signalé au commanditaire : pas de bascule « vrai blob » à Saint-Flocon.
-
-### Le Blob (`briques/blob/`, globale `BL`)
-Choix, règles, briefs, défauts : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1 à 3, DEFAUTS). Interfaces : `briques/blob/CONTRAT.md` ; papier : `SAINT-FLOCON.md` (validé ; missions et séance automatique coupées).
-- **Finis et livrés en HTML provisoire à 14 h 15** : à nourrir, labyrinthe, trains, chacun en gélatine ou en vrai blob, avec bascule. Le bourg (maquette 1962) est fini et adoré.
-- Consistance de la gélatine VALIDÉE sur la tablette : ne plus y toucher.
-- Reste après O et K : `construire.mjs`, relecteur neuf au doigt ; livraison HTML ; écran d'attente ; boutique (`futur:blob` dans `boutique/scenes/notes.json`, puis `empaqueter.mjs`) ; parcours 19 du robot ; `BRIQUES.md`, `CREDITS.md`.
-- Non vérifié : labyrinthe, trains et bascule sur la tablette ; tous les sons.
+### 3. Réglé cet après-midi
+- **Scintillement** de Patatras et Badaboum : confirmé réglé sur sa tablette (HTML de 15 h 15). La v9 installée garde l'ancien code.
+- Boutique : bruit continu (pluie, vent, mer, souffle) retiré du moteur (`bt-son.js`) ; il reste un bourdon grave très discret.
+- Images : il peut en faire générer lui-même (Gemini, six déjà reçues, quatre encore proposées) ; Codex épuisé jusqu'au 26/12 à 23 h. Si besoin : les deux écrans d'attente en plus grand (reçus en 1344 × 756).
 
 ## 1. La v9 (livrée le 24/12 à 10 h 05) : on attend ses essais complets
-Premier essai rapide des modules de la nuit (13 h 40) : très enthousiaste (« presque du cel shading ») ; journal rangé dans le scratchpad `journal/recus/tab-v9/journal-1350.html`.
-- **APK v9 livré le 24/12 à 10 h 05** (versionCode 445, 251 Mo, même clé que les précédents : s'installe par-dessus). 38 modules, journal et robot. Les 38 pages s'ouvrent sans erreur dans l'application assemblée, la lecture du visage marche avec une caméra factice, parcours 14 à 18 joués à blanc. **RIEN n'est vérifié sur appareil réel, aucun son n'a été écouté par nous.**
-- **Nouveaux depuis la v8** (tous finis, aussi livrés en HTML) : **Le grand livre des trouvailles** (`cherche`, 43 tableaux, 386 devinettes) ; **L'Orchestre impossible** (`lutherie`, onze instruments dont la Grimace jouée avec le visage, deux concerts) ; **Fracas** (`fracas`, 15 niveaux, Armageddon, atelier, cinéma) ; **La Maison Patatras** (`patatras`, 13 machines dont deux sans fin et la grande chaîne de onze salles, à 200 essais sur 200 ; réparer, saboter, atelier ; la grande chaîne s'ouvre après trois machines vues) ; **Badaboum & Fils** (`badaboum`, 16 missions ouvertes, 12 charges, chantier libre, constructeur, indices du pigeon). Conceptions : `MACHINES.md`, `MISSIONS.md`, `NIVEAUX.md` ; notes et contrats dans chaque dossier.
-- Aussi neufs : écrans d'attente dans tous les modules (on touche pour entrer), autorisations expliquées une par une, sélecteur de fichiers Android, caméra de la boutique qui ne recule plus pendant la lecture d'une note.
-
-### Quand ses retours arrivent
-1. Rapports du robot : ranger dans le scratchpad `journal/recus/tab-v9/`, puis `texte.py` et `table.py`. Ils REMPLACENT ceux de la v8. Regarder d'abord : « avec ou sans flou » (hypothèse : le `backdrop-filter` des menus coûte cher), « ce que le journal coûte », « attente », puis la comparaison au téléphone v7. Parcours : 1 Îles et Herbier, 2 Cristal et Sirop, 3 Auberge Tisserand Lois, 4 Kaléidoscope Eau Ruche, 5 Maladroits, 6 boutique et Refuge, 7 Feu et Artifice, 8 Abysses Astéria Nimbus, 9 Résonance et La Note, 10 bêtes et Aquarêve, 11 Microcosmes Laboratoire Cultures, 12 Mycélium Hérisson Lumière, 13 Lave Sable Graveur Sillage, 14 L'Orchestre impossible, 15 Fracas, 16 Cherche et trouve, 17 La Maison Patatras, 18 Badaboum & Fils.
-2. À surveiller sur les nouveaux : Patatras, « Debout ! » (293 000 triangles) et la grande chaîne ; Badaboum, la rue (415 000 triangles, 27 Mo de poses) et l'attente avant la chute ; demande de caméra (Grimace) ; sons des cinq.
-3. Regrouper les corrections par MODULE, en vagues, comme pour le téléphone (`PLAN-TELEPHONE.md`).
-### En réserve
-- Images : quota épuisé jusqu'au 26/12 à 23 h ; connexion ouverte jusqu'au dimanche 27/12 à minuit, puis `codex logout`.
-- Non faits : dix devinettes pour chacun des deux derniers tableaux (`briques/cherche/a-venir/`) ; planche `temoins-missions` de Badaboum (facultative) ; alléger les écrans d'attente (54 Mo) seulement s'il le demande.
+APK v9 : versionCode 445, 251 Mo, 38 modules, journal et robot (18 parcours). Détail des nouveautés et des points à surveiller : `archives/en-cours-24-12-16h.md`. Premier essai très enthousiaste ; journal rangé dans le scratchpad `journal/recus/tab-v9/`. Rien d'autre n'est vérifié sur appareil réel.
+- Quand les rapports du robot arrivent : les ranger là, puis `texte.py` et `table.py` ; ils REMPLACENT ceux de la v8. Regarder d'abord « avec ou sans flou », « ce que le journal coûte », « attente ». Regrouper les corrections par MODULE, en vagues.
+- Parcours : 1 Îles et Herbier, 2 Cristal et Sirop, 3 Auberge Tisserand Lois, 4 Kaléidoscope Eau Ruche, 5 Maladroits, 6 boutique et Refuge, 7 Feu et Artifice, 8 Abysses Astéria Nimbus, 9 Résonance et La Note, 10 bêtes et Aquarêve, 11 Microcosmes Laboratoire Cultures, 12 Mycélium Hérisson Lumière, 13 Lave Sable Graveur Sillage, 14 Orchestre, 15 Fracas, 16 Cherche et trouve, 17 Patatras, 18 Badaboum.
+- En réserve : dix devinettes pour chacun des deux derniers tableaux (`briques/cherche/a-venir/`) ; connexion Codex ouverte jusqu'au dimanche 27/12 à minuit, puis `codex logout`.
 
 ## 2. À corriger (connu)
 3. **Attentes longues** : Refuge, villages (4 à 6 s estimées, première fois), Pierres et Jardin du Cristal. Acceptées par le commanditaire si l'écran d'attente est beau.

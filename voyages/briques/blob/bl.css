@@ -46,6 +46,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140a06; ove
 .bl-choses button { padding: 10px 4px 8px !important; border-radius: 16px; background: #ffffff10 !important; }
 .bl-choses button:active { background: #ffffff2a !important; }
 .bl-choses svg { width: 56px; height: 56px; margin: 0 auto 4px; }
+/* au-dessus de la couche des scènes (z 2) : on peut toujours mettre en pause ou changer de partie */
+.bl-droite, .bl-scenes { z-index: 3; }
 /* le rideau : une vague de gelée entre deux scènes */
 .bl-rideau { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .bl-rideau i { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax; border-radius: 46% 54% 52% 48% / 53% 46% 54% 47%; background: radial-gradient(circle at 42% 38%, #ff7ba6, var(--ac) 34%, #8f0f42 78%); transform: scale(0) rotate(40deg); transition: transform .52s cubic-bezier(.5, 0, .7, 1); }

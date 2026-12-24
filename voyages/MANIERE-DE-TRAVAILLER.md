@@ -3,7 +3,7 @@
 À relire à chaque reprise et après chaque compactage. Tenir sous 12 Ko. Version longue d'avant le 23/12 au soir : `archives/maniere-jusqu-au-23-12.md` (par grep).
 Dépôt public : ni secret ni donnée personnelle ; le commanditaire est désigné par sa fonction.
 
-maj : 24/12/2026 02:19 (Paris)
+maj : 24/12/2026 10:08 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle). Donneurs d'ordres : le commanditaire (directement) et Kurt Iosité, chef de projet Fascinations.
@@ -33,12 +33,13 @@ maj : 24/12/2026 02:19 (Paris)
 5. Apports croisés : réalisés, pas seulement listés ; dire à la livraison lesquels sont faits.
 6. Livraison : assembler, parcourir moi-même toutes les vues au toucher simulé, contrôles communs, commit, HTML en pièce jointe, crédits, `BRIQUES.md`, entrée de boutique, parcours du robot (`briques/journal/essais-parcours.js`).
 - Nuit du 24/12 (Fracas, L'Orchestre impossible) : images de conception AVANT le code (elles donnent la cible à tous), contenus conçus sur papier et relus avant d'être construits, essais automatiques qui jouent, puis un agent NEUF pour la finition au doigt. Lui montrer les planches et les sons au fil de l'eau.
+- Même nuit, deux modules entiers en cinq heures (La Maison Patatras, Badaboum & Fils), la meilleure méthode à ce jour : questions groupées AVANT qu'il dorme ; trois rôles par module dès le départ (moteur, rendu, conception sur papier), la page une demi-heure après ; le papier validé fait foi sur les règles, le moteur sur les nombres ; critère chiffré de fiabilité (200 essais sur 200, l'idée évidente qui rate, le hasard qui perd) ; retours sur CHAQUE planche ; rappeler le même agent par message plutôt qu'en créer un ; à la fin, un relecteur neuf qui joue comme un visiteur, puis une seconde passe. Images de personnages peintes : souvent plus drôles que la 3D.
 - Si un rendu ne converge pas après deux ou trois points, montrer l'état au commanditaire plutôt que d'enchaîner les passes.
 - Module minifié ou React : découpage à rendu identique d'abord.
 - Fichier autonome : hors ligne, `</script` échappé, ouvrable en file:// ; hors du dépôt (.gitignore), livré en pièce jointe.
 
 ## 4. Agents et quota
-- **Sept agents au plus en même temps** (dix jusqu'au 24/12 à 8 h) ; Sonnet par défaut (effort moyen pour des corrections, élevé pour une partie entière), Opus pour les rendus et simulations difficiles seulement. C'est le modèle et l'effort qui vident le quota. Le hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.
+- **Sept agents au plus en même temps** ; Sonnet par défaut (effort moyen pour des corrections, élevé pour une partie entière), Opus pour les rendus et simulations difficiles seulement. C'est le modèle et l'effort qui vident le quota. Le hebdomadaire doit tenir jusqu'au dimanche 27/12 après-midi.
 - Lots courts avec heure de rendu. Jamais deux agents sur le même fichier. Commits par chemins explicites pendant qu'ils travaillent.
 - Ils ne font ni commit, ni APK, ni send_message, ni codex login/logout, et ne lisent pas le profil du commanditaire.
 - Quatre cœurs : trois navigateurs à la fois (`decembre/pw.sh`), les miens par `pwk.sh` ; contrôles d'une minute environ. Mesurer un coût machine calme, avant et après en alternance.

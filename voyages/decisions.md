@@ -220,3 +220,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 24/12/2026 16:51 CET | Le Blob : l'affiche dessine toujours le monstre (masse large à grande gueule), jamais la silhouette de la partie ; dans le bourg et le film, aucune forme en colonne. | Atelier |
 | 24/12/2026 18:04 CET | Version 10 construite (commit 3c67fa2 des sources) et dossier `voyages/en-ligne/` publié dans le dépôt pour la mise en ligne par Ruth (1 630 fichiers, environ 300 Mo, sans journal ni robot). | Atelier, accord du commanditaire |
 | 24/12/2026 18:13 CET | Version 10 en ligne : fascinations.legeekdesbois.fr (public, non indexé), servie par Ruth depuis le commit ace5bab. | Ruth, accord du commanditaire |
+| 24/12/2026 18:15 CET | L'APK de la version 10 sera téléchargeable publiquement sur le site ; Ruth choisit la voie de transfert (256 Mo, trop gros pour un fichier GitHub). | commanditaire |

@@ -14,7 +14,9 @@ let selection = null, armee = null, conduit = null, aPoser = null;
 /* ───────── repères ───────── */
 /* le doigt dans le grenier ; null sur un meuble où l'on ne construit pas */
 const toucher = (x, y, o) => { const r = toile.getBoundingClientRect(), h = V.toucher(x - r.left, y - r.top, o); return h && (h.support || h.vehicule || h.objet) ? h : null; };
-const solDe = (x, y, sauf) => { const h = toucher(x, y, sauf ? { sauf } : undefined); return h && h.support ? h : null; };
+const solDe = (x, y, sauf) => { const h = toucher(x, y, sauf ? { sauf } : undefined); if (h && h.support) return h; if (armee !== 'plafond' && !(action && action.plafond)) return null; return poutreSous(x, y); };
+/* vue de dessous, la poutre est un meuble plein : pour la voie pendue, c'est elle qu'on vise */
+const poutreSous = (x, y) => { const r = toile.getBoundingClientRect(), q = V.toucher(x - r.left, y - r.top); return q && q.meuble === 'poutre' ? { support: q.z < 0 ? 'poutre1' : 'poutre2', x: q.x, y: 250, z: q.z < 0 ? -140 : 150 } : null; };
 /* un trait commencé sur un meuble y reste quand le doigt déborde un peu : sans cela, un écart d'un millimètre envoie la voie au fond du grenier */
 const colle = (x, y, sid) => {
   const h = solDe(x, y), S = sid && M.supports[sid]; if (!S || !V.rayon || (h && (h.support === sid || h.y > S.y + 6))) return h;
@@ -50,7 +52,7 @@ let parId = null;
 const piece = (id) => { if (!parId) { parId = {}; for (const p of GR.catalogue.pieces) parId[p.id] = p; } return parId[id]; };
 const SUR_VOIE = /^(gare|halte|grande-gare|passage|pedale|pedale-vite|xylo-|banane|frein|elan|huile|joint|treteau|arche|regle|tunnel-|cremaillere|cloche-gare$)/;
 /* pièces qui portent des rails : proposées quand le moteur sait les fabriquer ; aiguillages et croisements naissent du tracé */
-const RAILS = ['boucle', 'helice', 'tremplin', 'vrille', 'plafond', 'butoir', 'ascenseur'], NEES = ['aiguille', 'croix'];
+const RAILS = ['boucle', 'helice', 'tremplin', 'vrille', 'plafond', 'butoir', 'ascenseur', 'canon', 'telepherique'], AU_BOUT = ['helice', 'ascenseur', 'tremplin', 'canon', 'telepherique'], NEES = ['aiguille', 'croix'];
 const generateur = (id) => !!(GR.voies.piece && GR.voies.pieces && GR.voies.pieces[id]);
 function disponibles(fam) {
   const modeles = Object.keys(GR.modeles || {}).some(k => piece(k));
@@ -60,6 +62,7 @@ function disponibles(fam) {
 function pose(h, modele, ry, ign) {
   if (!h) return null;
   const c = piece(modele), o = { modele, support: h.support, x: h.x, y: h.y, z: h.z, ry: ry || 0 };
+  if (AU_BOUT.indexOf(modele) >= 0 && generateur(modele)) { const b = boutPres(h.x, h.y + 1, h.z, 18); if (b) return Object.assign(o, { voie: b.voie, bout: b.bout, x: b.p.x, y: b.p.y, z: b.p.z, ry: Math.atan2(-b.p.tz, b.p.tx) }); }
   if (SUR_VOIE.test(modele) || generateur(modele)) {
     const v = voieProche(h.x, h.y + 1, h.z, c ? Math.max(9, c.taille[1] * .8) : 9);
     if (v) { const p = v.p; Object.assign(o, { voie: v.id, s: v.s, x: p.x, y: p.y, z: p.z, ry: modele === 'tunnel-portail' ? Math.atan2(p.tx, p.tz) : Math.atan2(-p.tz, p.tx) }); }
@@ -68,7 +71,11 @@ function pose(h, modele, ry, ign) {
 }
 function poserPiece(o) {
   if (!o) return null;
-  if (generateur(o.modele)) { const r = M.faire({ op: 'voie+', voie: Object.assign({ genre: o.modele }, o.voie ? { sur: { voie: o.voie, s: o.s } } : { x: o.x, z: o.z, ry: o.ry, support: o.support }) }); if (!r.ok) P.toast(r.raison); else P.jouer('pose'); return null; }
+  if (generateur(o.modele)) {
+    const dep = Object.assign({ genre: o.modele }, o.voie ? { sur: o.bout !== undefined ? { voie: o.voie, bout: o.bout } : { voie: o.voie, s: o.s } } : { x: o.x, z: o.z, ry: o.ry, support: o.support });
+    if (GR.voies.pieces[o.modele].deuxPoints) { attendreArrivee(o, dep); return null; }
+    const r = M.faire({ op: 'voie+', voie: dep }); if (!r.ok) P.toast(r.raison, null, 4500); else { P.jouer('pose'); effet('poussiere', o, .5); if (o.modele === 'plafond') V.camera.vue('poutre1', 1.4); } return null;
+  }
   const r = M.faire({ op: 'objet+', objet: Object.assign({ ech: 1 }, o) });
   if (!r.ok) { P.toast(r.raison); return null; }
   P.jouer('pose'); choisir(r.id); effet('poussiere', o, .5); return r.id;
@@ -83,7 +90,7 @@ function barreSelection() {
   const b = (id, dessin, f) => { $(id).innerHTML = P.dessin(dessin); $(id).onclick = f; };
   b('sel-tourner', 'tourner', () => { const o = M.objets[selection]; if (o) M.faire({ op: 'objet=', id: selection, champs: { ry: (o.ry + Math.PI / 4) % (Math.PI * 2) } }); });
   b('sel-copier', 'copier', () => { const o = M.objets[selection]; if (!o) return; const c = piece(o.modele), k = GR.copie(o), pas = (c ? c.taille[0] : 10) + 2; delete k.id; delete k.voie; delete k.s; k.x += pas * Math.cos(o.ry); k.z -= pas * Math.sin(o.ry); k.y = GR.hauteurSol(M, k.support, k.x, k.z); const r = M.faire({ op: 'objet+', objet: k }); if (r.ok) choisir(r.id); });
-  b('sel-ranger', 'ranger', () => { if (selection) M.faire({ op: 'objet-', id: selection }); choisir(null); });
+  b('sel-ranger', 'ranger', () => { if (selection) oterObjet(selection); choisir(null); });
   b('sel-ok', 'fermer', () => choisir(null));
 }
 let famille = 'voies';
@@ -110,7 +117,7 @@ function glisser(b, p) {
     if (!dep) return; const vers = basse.matches ? dep.x - e.clientX : dep.y - e.clientY, long = Math.abs(basse.matches ? dep.y - e.clientY : dep.x - e.clientX), r = $('caisse').getBoundingClientRect();
     const hors = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     /* vers le grenier : on sort la pièce ; le long de la caisse : on la fait défiler */
-    if (!tire && (hors || !defile && vers > 12 && vers > long * .4)) { tire = true; armee = p.id; $('caisse').classList.add('glisse'); }
+    if (!tire && (hors || !defile && vers > 12 && vers > long * .4)) { tire = true; armee = p.id; $('caisse').classList.add('glisse'); if (p.id === 'plafond') V.camera.vue('poutre1', 1.2); }
     if (!tire && (defile || long > 10)) { defile = true; const L = $('pieces'); if (basse.matches) L.scrollTop -= e.clientY - dep.py; else L.scrollLeft -= e.clientX - dep.px; }
     dep.px = e.clientX; dep.py = e.clientY;
     if (tire) { const o = pose(solDe(e.clientX, e.clientY), p.id); fantomeObjet(o); fantome(e.clientX, e.clientY, p); }
@@ -118,8 +125,9 @@ function glisser(b, p) {
   const fin = (e) => {
     if (!dep) return; const t = tire, bouge = defile ? 99 : hyp(e.clientX - dep.x, e.clientY - dep.y); dep = null; tire = false; fantome(); $('caisse').classList.remove('glisse'); V.apercu(null);
     if (e.type === 'pointercancel') { if (t) armee = null; return; }
-    if (t) { armee = null; const r = $('caisse').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) poserPiece(pose(solDe(e.clientX, e.clientY), p.id)); remplirCaisse(); }
-    else if (bouge < 12) { armee = armee === p.id ? null : p.id; for (const q of $('pieces').children) q.classList.toggle('actif', q === b && !!armee); if (armee) P.toast(p.nom + ' : touche l’endroit où la poser. ' + p.fait); }
+    if (t && p.id === 'plafond') V.camera.vue('poutre1', 1.2);
+    if (t) { const r = $('caisse').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) poserPiece(pose(solDe(e.clientX, e.clientY), p.id)); armee = null; if (!arrivee) remplirCaisse(); }
+    else if (bouge < 12) { armee = armee === p.id ? null : p.id; for (const q of $('pieces').children) q.classList.toggle('actif', q === b && !!armee); if (armee) P.toast(p.nom + ' : touche l’endroit où la poser. ' + p.fait); if (armee === 'plafond') { V.camera.vue('poutre1', 1.2); P.toast('Touche une poutre : la voie s’y pend toute seule.', null, 4500); } }
   };
   b.addEventListener('pointerup', fin); b.addEventListener('pointercancel', fin);
 }
@@ -127,6 +135,41 @@ function fantome(x, y, p) {
   const f = $('fantome'); if (x == null) { f.style.display = 'none'; return; }
   f.style.display = 'block'; f.style.left = x + 'px'; f.style.top = y + 'px';
   if (f.dataset.id !== p.id) { f.dataset.id = p.id; P.peindre(f, [{ id: p.id }]); }
+}
+
+/* ───────── rails spéciaux ───────── */
+function boutPres(x, y, z, max) { let m = null; for (const l of (GR.voies.boutsLibres ? GR.voies.boutsLibres(M) : [])) { const p = GR.voies.bout(M, l.voie, l.bout), di = hyp(p.x - x, p.y - y, p.z - z); if (di < max && (!m || di < m.d)) m = { voie: l.voie, bout: l.bout, p, d: di }; } return m; }
+/* ranger un canon ou un pylône, c'est ranger sa voie (et les trains qui y sont) */
+function oterObjet(id, g) {
+  const o = M.objets[id]; if (!o) return { ok: false };
+  if (!o.lie || !M.voies[o.lie]) return M.faire({ op: 'objet-', id, geste: g });
+  const g2 = g || geste(), v = M.voies[o.lie]; for (const k in M.trains) { const t = R.trains[k], w = (t && t.voie) || M.trains[k].voie; if (w === o.lie || w === v.paire) M.faire({ op: 'train-', id: k, geste: g2 }); }
+  return M.faire({ op: 'voie-', id: o.lie, geste: g2 });
+}
+let arrivee = null;
+function attendreArrivee(o, dep) {
+  const essai = GR.voies.piece(M, o.modele, dep), p = essai.ok ? null : essai.raison;
+  if (p && /bout d’une voie/.test(p)) { P.toast(p, null, 4500); return; }
+  arrivee = { modele: o.modele, dep, depart: { x: o.x, y: o.y, z: o.z } }; armee = null; $('caisse').classList.remove('vu');
+  P.toast('Touche où ' + (o.modele === 'canon' ? 'le train doit retomber.' : 'le câble doit arriver.'), [['Annuler', finArrivee]], 60000);
+  dessinerVisee(essai.ok ? essai : null, true); P.jouer('pose');
+}
+function finArrivee() { if (!arrivee) return; arrivee = null; P.fermerToast(); $('visee').innerHTML = ''; if (A.outil === 'poser') $('caisse').classList.add('vu'); }
+const versDe = (h) => { const b = boutPres(h.x, h.y + 1, h.z, 16), dep = arrivee.dep.sur; return b && !(dep && dep.voie === b.voie && dep.bout === b.bout) ? { voie: b.voie, bout: b.bout } : { x: h.x, z: h.z, support: h.support }; };
+function viserArrivee(h) {
+  if (!h || !arrivee) return; const t = performance.now(); arrivee.h = h; if (t - (arrivee.calc || 0) < 90) return; arrivee.calc = t;
+  const r = GR.voies.piece(M, arrivee.modele, Object.assign({}, arrivee.dep, { vers: versDe(h) }));
+  dessinerVisee(r.ok ? r : null, r.ok, h);
+}
+/* l'arc du canon ou le câble, en pointillé par-dessus le grenier */
+function dessinerVisee(r, bon, h) { arrivee.visee = { r, bon, h }; tracerVisee(); }
+function tracerVisee() {
+  if (!arrivee || !arrivee.visee) return; const { r, bon, h } = arrivee.visee, S = $('visee'), c = toile.getBoundingClientRect();
+  const pts = r ? (r.cable || r.pts) : h ? [[arrivee.depart.x, arrivee.depart.y + 6, arrivee.depart.z], [h.x, h.y + 2, h.z]] : [];
+  const L = pts.map((p) => V.projeter(p[0], p[1], p[2])).filter(Boolean).map((q) => (q.x + c.left).toFixed(0) + ',' + (q.y + c.top).toFixed(0)).join(' ');
+  const d0 = V.projeter(arrivee.depart.x, arrivee.depart.y + 1, arrivee.depart.z), fin = pts.length && V.projeter(...pts[pts.length - 1]);
+  const rond = (q, coul) => q ? '<circle cx="' + (q.x + c.left) + '" cy="' + (q.y + c.top) + '" r="11" fill="none" stroke="#2a1c2e" stroke-width="7"/><circle cx="' + (q.x + c.left) + '" cy="' + (q.y + c.top) + '" r="11" fill="none" stroke="' + coul + '" stroke-width="3.5"/>' : '';
+  S.innerHTML = (L ? '<polyline points="' + L + '" fill="none" stroke="#2a1c2e" stroke-width="7" stroke-dasharray="10 10" stroke-linecap="round"/><polyline points="' + L + '" fill="none" stroke="' + (bon ? '#ffe36b' : '#ff6a5a') + '" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round"/>' : '') + rond(d0, '#8fd66b') + (r || h ? rond(fin, bon ? '#ffe36b' : '#ff6a5a') : '');
 }
 
 /* ───────── le pinceau ───────── */
@@ -146,13 +189,24 @@ const creusable = (h) => h && M.supports[h.support] && M.supports[h.support].rel
 
 /* ───────── les six outils : début, mouvement, fin, abandon ───────── */
 const OUTILS = {
+  /* deuxième temps du canon et du téléphérique : où doit-il arriver ? */
+  arrivee: {
+    bouge(a, x, y) { viserArrivee(solDe(x, y)); },
+    fin(a, x, y) {
+      const h = solDe(x, y); if (!h || !arrivee) return;
+      const vers = versDe(h), r = M.faire({ op: 'voie+', voie: Object.assign({}, arrivee.dep, { vers }) });
+      if (!r.ok) { viserArrivee(h); P.bulle(x, y, r.raison, 3600); return; }
+      const m = arrivee.modele; finArrivee(); P.jouer('pose'); effet('poussiere', h, .6); P.toast(m === 'canon' ? 'Le canon est prêt. Envoie-lui un train !' : 'Le téléphérique est en service.', null, 3200);
+    },
+    abandon() { /* le second doigt déplace la vue : on garde le départ */ }
+  },
   main: {
     debut(a) {
       a.h = toucher(a.x0, a.y0); a.train = trainPres(a.h); if (!a.train) { const o = objetDe(a.h); if (o) a.objet = o; }
     },
     bouge(a, x, y, dx, dy) {
       if (a.train) return;
-      if (a.objet) { const o = M.objets[a.objet], h = solDe(x, y, a.objet); if (o && h) { a.pose = pose(h, o.modele, o.ry); fantomeObjet(a.pose); } return; }
+      if (a.objet && !M.objets[a.objet].lie) { const o = M.objets[a.objet], h = solDe(x, y, a.objet); if (o && h) { a.pose = pose(h, o.modele, o.ry); fantomeObjet(a.pose); } return; }
       pousserVue(dx, dy);
     },
     fin(a, x, y) {
@@ -171,6 +225,7 @@ const OUTILS = {
       }
       const n = aiguillePres(a.h);
       if (n) { const nb = n.voies.length - 1; M.faire({ op: 'noeud=', id: n.id, champs: { etat: (((R.aiguilles && R.aiguilles[n.id]) || n.etat || 1) % nb) + 1, fixe: true }, sansTrace: true }); P.jouer('pose'); P.bulle(x, y, 'Aiguille changée !'); return; }
+      if (a.objet && M.objets[a.objet].modele === 'canon' && R.tirer && R.tirer(a.objet)) return;
       if (a.objet) { choisir(a.objet); P.jouer('pose'); if (GR.decor && GR.decor.declencher) GR.decor.declencher(a.objet); if (P.S && P.S.objet) P.S.objet(a.objet); return; }
       choisir(null); if (conduit) conduire(null);
     },
@@ -230,7 +285,7 @@ const OUTILS = {
     effacer(a, x, y) {
       const h = toucher(x, y); if (!h) return; const t = trainPres(h); let r = null;
       if (t) r = M.faire({ op: 'train-', id: t.id, geste: a.geste });
-      else { const o = objetDe(h); if (o) r = M.faire({ op: 'objet-', id: o, geste: a.geste });
+      else { const o = objetDe(h); if (o) r = oterObjet(o, a.geste);
         else { const v = h.voie && M.voies[h.voie] ? h.voie : (voieProche(h.x, h.y + 1, h.z, 4) || {}).id; if (v) { for (const k in M.trains) if (M.trains[k].voie === v) M.faire({ op: 'train-', id: k, geste: a.geste }); r = M.faire({ op: 'voie-', id: v, geste: a.geste }); } } }
       if (r && r.ok) { P.jouer('pose'); a.efface = true; if (conduit && !M.trains[conduit]) conduire(null); if (selection && !M.objets[selection]) choisir(null); }
     },
@@ -253,7 +308,7 @@ function bas(e) {
   P.fermerToast(); $('bulle').classList.remove('vu');
   if (e.pointerType === 'mouse' && e.button !== 0) { camera = { souris: e.shiftKey || e.button === 1 ? 'deplacer' : 'tourner' }; return; }
   if (doigts.size === 2) { abandonner(); camera = moyenne(); attendre = true; liberer(); return; }
-  if (doigts.size === 1 && !attendre) action = { outil: A.outil, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, bouge: false, parti: false, t0: performance.now() };
+  if (doigts.size === 1 && !attendre) action = { outil: arrivee ? 'arrivee' : A.outil, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, bouge: false, parti: false, t0: performance.now() };
   if (action && action.outil === 'terrain') { const h = solDe(action.x0, action.y0); if (creusable(h)) rond({ support: h.support, x: h.x, z: h.z, rayon: rayonBrosse(), genre: brosse }); }
 }
 /* le geste ne commence qu'au premier vrai mouvement (ou au lever) : le second doigt a le temps d'arriver */
@@ -282,6 +337,7 @@ function liberer() { if (vue) { vue = null; V.camera.libre(); majVues(); } }
 
 /* ───────── choix de l'outil ───────── */
 A.choisirOutil = function (o) {
+  finArrivee();
   if (o === 'train') { A.outil = 'train'; marquer(); depot(); return; }
   abandonner(); A.outil = o; armee = null; aPoser = null; V.apercu(null); if (o !== 'main') conduire(null); if (o !== 'poser' && o !== 'main') choisir(null); marquer();
   $('caisse').classList.toggle('vu', o === 'poser'); $('brosses').classList.toggle('vu', o === 'terrain');
@@ -484,6 +540,7 @@ A.ouvrirFeuille = (titre, remplir) => { const f = $('feuille-corps'); f.innerHTM
 A.fermerFeuille = () => $('feuille').classList.remove('vu');
 A.occupe = () => !!(action || camera || conduit || $('depot').classList.contains('vu') || $('feuille').classList.contains('vu') || A.outil !== 'main');
 A.retour = () => {
+  if (arrivee) { finArrivee(); return true; }
   if ($('feuille').classList.contains('vu')) { A.fermerFeuille(); return true; }
   if ($('depot').classList.contains('vu')) { fermerDepot(); return true; }
   if (conduit) { conduire(null); return true; }
@@ -494,6 +551,7 @@ A.retour = () => {
 let tPlateau = 0;
 A.image = function (dt) {
   const t = performance.now();
+  if (arrivee && t - (arrivee.peint || 0) > 60) { arrivee.peint = t; tracerVisee(); }
   if (action) { if (!action.parti && action.outil === 'terrain' && t - action.t0 > 130) partir(action); const o = OUTILS[action.outil]; if (action.parti && o.image) o.image(action, t); }
   if (choix && $('depot').classList.contains('vu') && t - tPlateau > Math.max(50, coutPlateau * 3) && (pris || !P.enAttente() || t - tPlateau > 600)) { tPlateau = t; tournerPlateau(t); }
   if (conduit) { if (!M.trains[conduit]) conduire(null); else { const rt = R.trains[conduit]; if (rt) $('cond-vitesse').textContent = Math.round(Math.abs(rt.v || 0)) + ' cm/s'; } }

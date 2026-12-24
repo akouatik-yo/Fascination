@@ -230,7 +230,7 @@ GR.cartes = function (M, R, opt) {
         }
         return true;
       }
-      case 'tirer': { for (const k of l) { bouger(k); const p = ou3(k); effet('explosion', p, { force: .35 }); effet('confettis', p); if (!prot && p) for (const id of idsTrains()) { const q = ou3(id); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 22) R.pousser(id + ':0', [9000, 14000, 0]); } else if (p) for (const id of trainsVises(a, ev)) consigne(id, 1.6, 3); } son('choc'); return true; }
+      case 'tirer': { for (const k of l) { bouger(k); if (R.tirer && R.tirer(k)) continue; /* un vrai canon, chargé */ const p = ou3(k); effet('explosion', p, { force: .35 }); effet('confettis', p); if (!prot && p) for (const id of idsTrains()) { const q = ou3(id); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 22) R.pousser(id + ':0', [9000, 14000, 0]); } else if (p) for (const id of trainsVises(a, ev)) consigne(id, 1.6, 3); } son('choc'); return true; }
       case 'lache': case 'tomber': for (const k of l) { bouger(k); effet('poussiere', ou3(k)); const o = M.objets[k]; if (o && /bille/.test(o.modele)) minuteries['bille:' + k] = { at: R.t + 1.2, fn: () => lever('bille', k) }; } son('pose'); return true;
       case 'eau': for (const k of l) { bouger(k); activer(k, true); effet('gouttes', ou3(k)); effet('embrun', ou3(k)); } return true;
       case 'neige': for (const k of l) { bouger(k); for (let i = 0; i < 4; i++) effet('neige', ou3(k)); } return true;

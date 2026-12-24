@@ -30,7 +30,7 @@ B.mesurer = function (a, mesure, wagons, lance) {
 if (!G.document) return;
 const d = G.document;
 const el = (t, c, h, p) => { const e = d.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; if (p) p.appendChild(e); return e; };
-const css = '#bc{position:fixed;inset:0;z-index:12;background:#f7dfae;display:grid;grid-template-columns:150px 1fr 230px;grid-template-rows:auto 1fr auto;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}#bc header{grid-column:1/4;display:flex;gap:8px;align-items:center}#bc header b{flex:1;font-size:18px}#bc-locos{overflow:auto;display:flex;flex-direction:column;gap:5px;min-height:0}#bc-locos button{flex:0 0 auto;min-height:44px;font-size:13px;padding:2px}#bc canvas{width:100%;height:100%;display:block;min-height:0}#bc-piste{background:#fff4da;border:2.5px solid #2a1c2e;border-radius:16px;min-height:0;overflow:hidden}#bc-chaudiere{background:#fff4da;border:2.5px solid #2a1c2e;border-radius:16px;min-height:0;overflow:hidden}#bc footer{grid-column:1/4;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}#bc footer button{padding:0 12px}#bc footer .va{background:#8fd66b}';
+const css = '#bc{position:fixed;inset:0;z-index:12;background:#f7dfae;display:grid;grid-template-columns:150px 1fr 230px;grid-template-rows:auto 1fr auto;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}@media(min-width:1000px){#bc{grid-template-columns:150px 1fr 320px}}#bc header{grid-column:1/4;display:flex;gap:8px;align-items:center}#bc header b{flex:1;font-size:18px}#bc-locos{overflow:auto;display:flex;flex-direction:column;gap:5px;min-height:0}#bc-locos button{flex:0 0 auto;min-height:44px;font-size:13px;padding:2px}#bc canvas{width:100%;height:100%;display:block;min-height:0}#bc-piste{background:#fff4da;border:2.5px solid #2a1c2e;border-radius:16px;min-height:0;overflow:hidden}#bc-chaudiere{background:#fff4da;border:2.5px solid #2a1c2e;border-radius:16px;min-height:0;overflow:hidden}#bc footer{grid-column:1/4;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}#bc footer button{padding:0 12px}#bc footer .va{background:#8fd66b}';
 
 B.ouvrir = function (P) {
   if (d.getElementById('bc')) return; if (!d.getElementById('bc-css')) el('style', '', css, d.head).id = 'bc-css';
@@ -74,13 +74,13 @@ B.ouvrir = function (P) {
     x.fillStyle = 'rgba(255,244,218,.82)'; x.beginPath(); x.roundRect(w * .14, sol + 18, w * .72, h - sol - 22, 12); x.fill();
   }
   function dessinerPiste(dt) {
-    const { x, w, h } = toile(piste), sol = Math.round(h * .6), iw = image && image.width || 2, ih = image && image.height || 1, L = Math.min(w * .36, (h * .34) * iw / ih), H = L * ih / iw;
+    const { x, w, h } = toile(piste), sol = Math.round(h * .6), iw = image && image.width || 2, ih = image && image.height || 1, L = Math.min(w * .36, (h * .3) * iw / ih), H = L * ih / iw;
     atelier(x, w, h, sol);
     const m = essai && essai.m || mesure.id, t = essai ? essai.t : 0, r = essai ? essai.r : null;
     let px = 10, py = sol, ang = 0, vit = 0, dit = mesure.question;
     if (essai) essai.t += dt;
     /* la planche dessinée ne sort jamais du cadre : au-delà, seul le chiffre monte */
-    const pente = m === 'pente' && r ? Math.atan(Math.min(r.valeur / 100, Math.max(.05, Math.min((sol - 24) / (w - 12), (sol - H - 40) / ((w - L - 20) * .7))))) : 0;
+    const pente = m === 'pente' && r ? Math.atan(Math.min(r.valeur / 100, Math.max(.05, Math.min((sol - 24) / (w - 12), (sol - H - 44) / ((w - L - 20) * .7 + L))))) : 0;
     if (essai) {
       const course = w - L - 20;
       if (m === 'vitesse') { const k = course / 120; px = 10 + Math.min(course, r.v * t * k); vit = px < 10 + course ? r.v : 0; dit = vit ? '…' : r.valeur + ' cm par seconde'; }

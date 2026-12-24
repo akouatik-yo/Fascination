@@ -108,6 +108,7 @@ body.conduit #bas,body.conduit #lieux{display:none}
 .teinte{width:44px;height:44px;border-radius:50%}
 .teinte.actif{outline:4px solid #2a1c2e;outline-offset:1px}
 .puce{font-size:12px;padding:0 9px}
+#visee{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;stroke-linejoin:round}
 #toast{position:fixed;left:50%;top:66px;transform:translate(-50%,-10px);z-index:12;background:#fff4da;border:2.5px solid #2a1c2e;border-radius:16px;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;width:max-content;max-width:min(680px,92vw);opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;text-align:center}
 #toast.vu{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #bulle{position:fixed;z-index:13;background:#fff;border:2.5px solid #2a1c2e;border-radius:14px;padding:7px 12px;max-width:290px;pointer-events:none;opacity:0;transition:opacity .25s;left:0;top:0;font-size:14px}
@@ -199,6 +200,7 @@ body.plein-ecran #haut,body.plein-ecran #bas,body.plein-ecran #lieux{display:non
   <div id="droite"><div class="rangee" id="droite-tete"><button id="poser-train" class="gros">Sur la voie</button><button id="depot-fermer" class="rond" aria-label="Fermer"></button></div><div id="onglets"></div><div id="choix"></div></div>
 </div>
 <div id="feuille"><div><header><b id="feuille-titre"></b><button class="rond" id="feuille-fermer" aria-label="Fermer"></button></header><div id="feuille-corps"></div></div></div>
+<svg id="visee" aria-hidden="true"></svg>
 <div id="onos"></div>
 <div id="toast" role="status"></div>
 <div id="bulle"></div>

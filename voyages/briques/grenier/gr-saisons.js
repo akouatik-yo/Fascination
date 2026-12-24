@@ -78,7 +78,7 @@ const tapisDe = (M, saison) => { const T = M.supports.table, al = GR.hasard(sais
 /* ── le branchement ── */
 const hacher = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
 X.brancher = (V, M) => {
-  let saison = 'ete', vagues = [], t0 = 0; const horloge = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, poses = [null, null];
+  let saison = 'ete', aSemer = 0, vagues = [], t0 = 0; const horloge = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, poses = [null, null];
   /* échange le solide d'une pièce posée (lots fixes et parties mobiles), sans rien déplacer */
   const changer = (id, s) => { const o = M.objets[id], d = o && GR.modeles[o.modele]; if (!d) return; const g = hacher(id);
     for (const lot of V.lots.values()) { const E = lot.contenu.get(id); if (!E) continue; const n = X.solide(o.modele, null, s, g) || GR.solide(o.modele, null, o.options); if (E.solide !== n) { E.solide = n; lot.sale = true; } break; }
@@ -87,9 +87,11 @@ X.brancher = (V, M) => {
   const aller = (s, dEmblee) => { saison = s; const ids = Object.keys(M.objets).filter((id) => /arbre|pommier|saule|sapin|buisson|fleurs|champ|potager|mare|assiette/.test(M.objets[id].modele) || TOITS.test(M.objets[id].modele));
     if (dEmblee) { vagues = []; for (const id of ids) changer(id, s); sol(s); return; }
     vagues = [[], [], [], [], []]; for (const id of ids) vagues[hacher(id) % 5].push(() => changer(id, s)); vagues[2].push(() => sol(s)); t0 = horloge(); let k = 0; vagues = vagues.map((l) => ({ a: .8 + 1.35 * k++, l })); };
-  V.chaqueImage.push(() => { if (V.saison !== saison) aller(V.saison, !V.pret); while (vagues.length && horloge() - t0 >= vagues[0].a) for (const f of vagues.shift().l) f(); });
+  V.chaqueImage.push(() => { if (V.saison !== saison) aller(V.saison, !V.pret); if (aSemer && horloge() > aSemer) { aSemer = 0; sol(saison); } while (vagues.length && horloge() - t0 >= vagues[0].a) for (const f of vagues.shift().l) f(); });
   /* une pièce posée ou changée en cours d'année arrive habillée */
   V.suiveurs.push((op) => { if ((op.op === 'objet+' || op.op === 'objet=') && saison !== 'ete') changer(op.id, saison); });
+  /* une voie, un coup de relief : les fleurs et les feuilles se rangent quand le geste est fini */
+  V.suiveurs.push((op) => { if (/^(voie|relief|eau|objet)/.test(op.op) && (saison === 'printemps' || saison === 'automne')) aSemer = horloge() + 1.5; });
   if (V.saison !== saison) aller(V.saison, true);
   X.etat = () => ({ saison, reste: vagues.length });
 };

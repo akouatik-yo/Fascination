@@ -1,0 +1,415 @@
+/* Voyages — briques/blob · la matière de la gélatine en WebAssembly.
+ * Particules à liens viscoélastiques qui cèdent, cassent et se reforment (Clavet, Beaudoin et Poulin 2005,
+ * « Particle-based Viscoelastic Fluid Simulation ») + relaxation de double densité (même article), écrits ici.
+ * Unités : cm, s. `e` = écart moyen entre deux particules ; toute l'échelle en découle.
+ * Construction : construire-gel.sh (clang --target=wasm32, aucune bibliothèque). */
+#include <wasm_simd128.h>
+#define NMAX 8192
+#define LMAX (NMAX * 11)
+#define PMAX (NMAX * 30)
+#define DEG 16
+#define CMAX 160000
+#define SMAX 128
+#define OMAX 24
+#define BMAX 96
+#define GX 64
+#define GZ 40
+#define DOIGTS 10
+typedef unsigned char u8; typedef unsigned long long u64;
+#define X_(n) __attribute__((export_name(#n)))
+void *memset(void *d, int c, unsigned long n) { u8 *p = d; while (n--) *p++ = (u8)c; return d; }
+void *memcpy(void *d, const void *s, unsigned long n) { u8 *p = d; const u8 *q = s; while (n--) *p++ = *q++; return d; }
+static inline float rac(float a) { return __builtin_sqrtf(a); }
+static inline float mn(float a, float b) { return a < b ? a : b; }
+static inline float mx(float a, float b) { return a > b ? a : b; }
+static inline float ab(float a) { return a < 0 ? -a : a; }
+static inline float bor(float a, float b, float c) { return a < b ? b : a > c ? c : a; }
+static unsigned gr = 12345;
+static float alea(void) { gr = gr * 1664525u + 1013904223u; return (float)(gr >> 8) / 16777216.0f; }
+static float sinus(float a) { /* période 2π, précision de quelques millièmes */
+    a *= 0.15915494f; a -= __builtin_floorf(a); a = a * 2 - 1; float y = -4 * a * (1 - ab(a)); return y * (0.775f + 0.225f * ab(y)); }
+
+static float cubique(float v) { float r = v > 1 ? v * 0.1f + 1 : 1; for (int k = 0; k < 24; k++) r = (2 * r + v / (r * r)) / 3; return r; }
+static inline float sdf(int s, float X, float Y, float Z, float *N);
+/* ---- état ---- */
+static float x[NMAX], y[NMAX], z[NMAX], vx[NMAX], vy[NMAX], vz[NMAX], px[NMAX], py[NMAX], pz[NMAX];
+static float ax[NMAX], ay[NMAX], az[NMAX], rho[NMAX], rhn[NMAX], dx_[NMAX], dy_[NMAX], dz_[NMAX];
+static float mur[NMAX * 3]; static u8 touche[NMAX]; static float seche[NMAX]; static signed char tenu[NMAX]; static float dec[NMAX * 3], tenir[NMAX];
+static int La[LMAX], Lb[LMAX]; static float LL[LMAX]; static int nl;
+static int voi[NMAX * DEG]; static u8 deg[NMAX];
+static int Pa[PMAX], Pb[PMAX]; static int np_;
+static int deb[CMAX + 2], ordre[NMAX], cel[NMAX], tmp[NMAX];
+static u64 proche[NMAX][2];
+static float sortie[NMAX * 4]; static int fils[4096 * 2]; static int nf;
+static int n; static float e = 0.42f, h, RHO0, T;
+static float serre_[NMAX], frais[NMAX]; /* frais : plaie ou soudure récente, elle s'arrondit et s'efface en quelques secondes */ static int comp[NMAX], tailleC[NMAX];
+
+/* réglages, lus et écrits par le JS (ordre : voir bl-gel.js) */
+static float R[40];
+enum { G_, RAID, AMORT, SEUIL, FLUAGE, BULK, NEAR, COH, FROT, COLLE, CASSE, FILMAX, LIER, DEGMAX, CONDUITE, GRIMPE, VIE, FAIM, AIR, DEMIL, DEMIP, RAPPEL, VISC, TENUE };
+/* solides : type, cx, cy, cz, a, b, c, cos, sin, id … ; 0 boîte (demi-tailles), 1 cylindre debout (r, demi-h), 2 bocal (profil) */
+static float S[SMAX * 12]; static int ns; static float profil[34]; static float py0, py1; static float bx, bz; static int bocal;
+/* objets : 0-2 pos, 3-5 vit, 6-9 q, 10-12 rot, 13 densité rel., 14 avalé, 15 actif, 16 nprim, 17 rayon, 18 tenu, 19 profondeur voulue ; prims 4×8 */
+static float O[OMAX * 20], OP[OMAX * 4 * 8]; static int no_;
+/* doigts : 0 actif, 1-3 centre, 4 rayon, 5 prises */
+static float D[DOIGTS * 8];
+/* bulles : x y z r + vitesse */
+static float B[BMAX * 4], BV[BMAX * 4]; static int nb_;
+static float vouloir[GX * GZ], avoir[GX * GZ], lisse[GX * GZ], phi[GX * GZ]; static int cible;
+static float stats[24];
+
+X_(adr) void *adr(int k) {
+    void *t[] = { x, y, z, vx, vy, vz, R, S, O, OP, D, B, vouloir, sortie, fils, stats, profil, deg, La, Lb, comp, phi, tenu, LL };
+    return t[k]; }
+X_(poser) void poser(int k, float v) {
+    if (k == 0) { e = v; h = 1.85f * e; } if (k == 1) gr = (unsigned)v * 2654435761u + 7; if (k == 2) ns = (int)v; if (k == 3) no_ = (int)v;
+    if (k == 4) cible = (int)v; if (k == 5) bocal = (int)v; if (k == 6) py0 = v; if (k == 7) py1 = v; if (k == 8) bx = v; if (k == 9) bz = v; if (k == 10) { n = (int)v; nl = 0; } if (k == 11) nb_ = (int)v; }
+X_(lire) float lire(int k) { return k == 0 ? n : k == 1 ? nl : k == 2 ? nf : k == 3 ? np_ : k == 4 ? RHO0 : k == 5 ? nb_ : k == 6 ? T : 0; }
+
+/* ---- paires (grille dense sur la boîte englobante) ---- */
+static void paires(void) {
+    float x0 = 1e9f, y0 = 1e9f, z0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z1 = -1e9f;
+    for (int i = 0; i < n; i++) { x0 = mn(x0, x[i]); x1 = mx(x1, x[i]); y0 = mn(y0, y[i]); y1 = mx(y1, y[i]); z0 = mn(z0, z[i]); z1 = mx(z1, z[i]); }
+    const float m = h * 1.06f, im = 1 / m, m2 = m * m;
+    int nx = (int)((x1 - x0) * im) + 1, ny = (int)((y1 - y0) * im) + 1, nz = (int)((z1 - z0) * im) + 1;
+    if (nx > 90) nx = 90; if (ny > 40) ny = 40; if (nz > 60) nz = 60; if (nx * ny * nz > CMAX) ny = CMAX / (nx * nz);
+    const int nc = nx * ny * nz;
+    for (int c = 0; c <= nc; c++) deb[c] = 0;
+    for (int i = 0; i < n; i++) {
+        int a = (int)((x[i] - x0) * im), b = (int)((y[i] - y0) * im), c = (int)((z[i] - z0) * im);
+        if (a >= nx) a = nx - 1; if (b >= ny) b = ny - 1; if (c >= nz) c = nz - 1;
+        cel[i] = a + nx * (b + ny * c); deb[cel[i] + 1]++; }
+    for (int c = 0; c < nc; c++) deb[c + 1] += deb[c];
+    for (int i = n - 1; i >= 0; i--) tmp[i] = 0;
+    static int plein[CMAX + 1]; for (int c = 0; c < nc; c++) plein[c] = deb[c];
+    for (int i = 0; i < n; i++) ordre[plein[cel[i]]++] = i;
+    int q = 0;
+    for (int c = 0; c < nz; c++) for (int b = 0; b < ny; b++) for (int a = 0; a < nx; a++) {
+        const int k = a + nx * (b + ny * c); if (deb[k] == deb[k + 1]) continue;
+        int s[10], ms = 0; const int a0 = a > 0 ? a - 1 : 0, a1 = a < nx - 1 ? a + 1 : a;
+        s[ms++] = -1; s[ms++] = deb[k + (a < nx - 1 ? 2 : 1)];
+        if (b < ny - 1) { int r = nx * (b + 1 + ny * c); s[ms++] = deb[r + a0]; s[ms++] = deb[r + a1 + 1]; }
+        if (c < nz - 1) for (int bb = b > 0 ? b - 1 : 0; bb <= b + 1 && bb < ny; bb++) { int r = nx * (bb + ny * (c + 1)); s[ms++] = deb[r + a0]; s[ms++] = deb[r + a1 + 1]; }
+        for (int u = deb[k]; u < deb[k + 1]; u++) {
+            const int i = ordre[u]; const float xi = x[i], yi = y[i], zi = z[i];
+            for (int r = 0; r < ms; r += 2) for (int w = r ? s[r] : u + 1; w < s[r + 1]; w++) {
+                const int j = ordre[w]; const float dx = x[j] - xi, dy = y[j] - yi, dz = z[j] - zi;
+                if (dx * dx + dy * dy + dz * dz < m2 && q < PMAX) { Pa[q] = i; Pb[q] = j; q++; } } } }
+    np_ = q;
+}
+
+/* une coupe récente : point, normale, rayon, temps restant */
+static float Co[8];
+static inline float cote(int i) { return (x[i] - Co[0]) * Co[3] + (y[i] - Co[1]) * Co[4] + (z[i] - Co[2]) * Co[5]; }
+/* ---- liens : casser, compter, reformer ---- */
+static void liens(float dt) {
+    for (int i = 0; i < n; i++) { tmp[i] = deg[i]; deg[i] = 0; }
+    const float filmax = R[FILMAX] * e, casse = R[CASSE] * e, seuil = R[SEUIL];
+    int m = 0;
+    for (int l = 0; l < nl; l++) {
+        const int a = La[l], b = Lb[l]; const float dx = x[b] - x[a], dy = y[b] - y[a], dz = z[b] - z[a], r = rac(dx * dx + dy * dy + dz * dz);
+        const int maigre = tmp[a] < 7 || tmp[b] < 7;
+        /* dans la masse un lien trop long glisse ; dans un fil il tient bien plus loin, s'use, puis casse net */
+        if (r > (maigre ? filmax : casse)) continue;
+        if (maigre && r > 0.62f * filmax && alea() < dt * 5.0f * (r / filmax)) continue;
+        float L = LL[l]; const float s = r / L - 1;
+        const float pousse = mn(3, rac(ax[a] * ax[a] + az[a] * az[a]) / (R[CONDUITE] + 1));
+        const float su = seuil / (1 + 3 * pousse);
+        if (s > su) L += (r - L * (1 + su)) * mn(1, R[FLUAGE] * (1 + 2 * pousse) * dt);
+        else if (s < -su) L += (r - L * (1 - su)) * mn(1, R[FLUAGE] * (1 + 2 * pousse) * dt);
+        { const float fr_ = mx(frais[a], frais[b]); if (fr_ > 0.02f) L += (1.02f * e - L) * mn(1, 0.9f * fr_ * dt); }
+        L = bor(L, 0.94f * e, filmax); /* on peut l.étirer pour de bon, pas la tasser */
+        if (deg[a] >= DEG || deg[b] >= DEG) continue;
+        voi[a * DEG + deg[a]++] = b; voi[b * DEG + deg[b]++] = a;
+        La[m] = a; Lb[m] = b; LL[m] = L; m++; }
+    const float pres = R[LIER] * e, p2 = pres * pres; const int dm = (int)R[DEGMAX];
+    for (int k = 0; k < np_ && m < LMAX; k++) {
+        const int a = Pa[k], b = Pb[k]; if (deg[a] >= dm || deg[b] >= dm) continue;
+        const float dx = x[b] - x[a], dy = y[b] - y[a], dz = z[b] - z[a], d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > p2 || seche[a] > 0 || seche[b] > 0) continue;
+        if (Co[7] > 0 && cote(a) * cote(b) < 0) continue;
+        int deja = 0; for (int q = 0; q < deg[a]; q++) if (voi[a * DEG + q] == b) { deja = 1; break; }
+        if (deja || (T > 0.3f && alea() > dt * 20)) continue;
+        voi[a * DEG + deg[a]++] = b; voi[b * DEG + deg[b]++] = a;
+        La[m] = a; Lb[m] = b; LL[m] = mx(rac(d2), 0.94f * e); m++; if (T > 1) { frais[a] = mn(1, frais[a] + 0.25f); frais[b] = mn(1, frais[b] + 0.25f); } }
+    nl = m; for (int i = 0; i < n; i++) frais[i] *= 1 - 0.14f * dt;
+}
+
+/* ---- morceaux : composantes connexes des liens (union-find) ---- */
+static int rac_(int i) { while (comp[i] != i) { comp[i] = comp[comp[i]]; i = comp[i]; } return i; }
+static void morceaux(void) {
+    for (int i = 0; i < n; i++) { comp[i] = i; tailleC[i] = 0; }
+    for (int l = 0; l < nl; l++) { int a = rac_(La[l]), b = rac_(Lb[l]); if (a != b) comp[a] = b; }
+    int nc = 0, gros = 0, qui = 0; for (int i = 0; i < n; i++) { int r = rac_(i); comp[i] = r; if (!tailleC[r]++) nc++; if (tailleC[r] > gros) { gros = tailleC[r]; qui = r; } }
+    int nn = 0; for (int i = 0; i < n; i++) if (tailleC[i] > n / 40) nn++;
+    stats[0] = nc; stats[1] = gros; stats[2] = nn; stats[3] = qui;
+    float sx = 0, sy = 0, sz = 0, ymax = 0; for (int i = 0; i < n; i++) if (comp[i] == qui) { sx += x[i]; sy += y[i]; sz += z[i]; ymax = mx(ymax, y[i]); }
+    if (gros) { stats[4] = sx / gros; stats[5] = sy / gros; stats[6] = sz / gros; stats[7] = ymax; }
+}
+
+/* ---- conduite : la masse par colonne doit rejoindre la forme voulue ; potentiel de Poisson, force = -grad ---- */
+static float maille(float *X0, float *Z0) { *X0 = -R[DEMIL]; *Z0 = -R[DEMIP]; return 2 * R[DEMIL] / GX; }
+static void conduite(float dt) {
+    for (int i = 0; i < n; i++) ax[i] = ay[i] = az[i] = 0;
+    if (bocal && !cible) return;
+    float X0, Z0; maille(&X0, &Z0); const float cx = 2 * R[DEMIL] / GX, cz = 2 * R[DEMIP] / GZ;
+    for (int c = 0; c < GX * GZ; c++) avoir[c] = 0;
+    const float un = 1.0f / n;
+    for (int i = 0; i < n; i++) {
+        const float u = bor((x[i] - X0) / cx - 0.5f, 0, GX - 1.001f), w = bor((z[i] - Z0) / cz - 0.5f, 0, GZ - 1.001f);
+        const int a = (int)u, b = (int)w; const float fu = u - a, fw = w - b;
+        avoir[a + GX * b] += un * (1 - fu) * (1 - fw); avoir[a + 1 + GX * b] += un * fu * (1 - fw); avoir[a + GX * (b + 1)] += un * (1 - fu) * fw; avoir[a + 1 + GX * (b + 1)] += un * fu * fw; }
+    for (int c = 0; c < GX * GZ; c++) { lisse[c] += (avoir[c] - lisse[c]) * (T < 0.05f ? 1 : mn(1, dt * (cible ? 6 : 1.6f))); avoir[c] = lisse[c]; }
+    if (!cible) { /* au repos : un dôme là où est le gros de la masse, avec un lobe qui hésite */
+        float gx = stats[4], gz = stats[6];
+        static float hx, hz; if (T < 0.1f) { hx = gx; hz = gz; }
+        hx += (gx - hx) * mn(1, dt * 0.4f); hz += (gz - hz) * mn(1, dt * 0.4f);
+        hx = bor(hx, -R[DEMIL] * 0.6f, R[DEMIL] * 0.6f); hz = bor(hz, -R[DEMIP] * 0.45f, R[DEMIP] * 0.45f);
+        const float v = n * e * e * e, ray = 0.93f * cubique(v); float tot = 0;
+        const float an = T * 0.23f, lob = mx(0, sinus(T * 0.71f)) * mx(0, sinus(T * 0.19f + 1)) * R[VIE];
+        const float lx = hx + sinus(an + 1.5708f) * ray * 0.95f, lz = hz + sinus(an) * ray * 0.95f;
+        for (int b = 0; b < GZ; b++) for (int a = 0; a < GX; a++) {
+            const float dx = X0 + (a + 0.5f) * cx - hx, dz = Z0 + (b + 0.5f) * cz - hz, d2 = (dx * dx + dz * dz) / (ray * ray);
+            const float ex = X0 + (a + 0.5f) * cx - lx, ez = Z0 + (b + 0.5f) * cz - lz, f2 = (ex * ex + ez * ez) / (ray * ray * 0.16f);
+            float q = d2 < 1 ? rac(1 - d2) : 0; if (f2 < 1) q += 0.55f * lob * (1 - f2); vouloir[a + GX * b] = q; tot += q; }
+        if (tot > 0) for (int c = 0; c < GX * GZ; c++) vouloir[c] /= tot; }
+    for (int it = 0; it < 14; it++) for (int b = 0; b < GZ; b++) for (int a = 0; a < GX; a++) {
+        const int c = a + GX * b;
+        const float g = phi[a ? c - 1 : c], d = phi[a < GX - 1 ? c + 1 : c], t = phi[b ? c - GX : c], u = phi[b < GZ - 1 ? c + GX : c];
+        phi[c] = 0.9993f * 0.25f * (g + d + t + u) + 0.25f * (avoir[c] - vouloir[c]) * 300; }
+    float ecart = 0; for (int c = 0; c < GX * GZ; c++) ecart += 0.5f * ab(avoir[c] - vouloir[c]);
+    /* posée et d'un seul morceau, rien ne la pousse : elle ne fait que trembler ; éparpillée, elle se rassemble */
+    static float porte; const float but_ = cible ? 1 : bor((ecart - 0.30f) * 5, 0, 1); porte += (but_ - porte) * mn(1, dt * 1.5f); stats[8] = ecart; stats[9] = porte;
+    const float gain = R[CONDUITE] * porte + 1e-3f, an2 = T * 0.31f, li = R[VIE] * (cible ? 0 : 26 * (0.6f + 0.4f * sinus(T * 0.53f))), lxv = sinus(an2 + 1.5708f) * li, lzv = sinus(an2 * 1.3f) * li * 0.7f, ih_ = 1 / mx(stats[7], e);
+    for (int i = 0; i < n; i++) {
+        const float u = bor((x[i] - X0) / cx - 0.5f, 1, GX - 2.001f), w = bor((z[i] - Z0) / cz - 0.5f, 1, GZ - 2.001f);
+        const int a = (int)u, b = (int)w, c = a + GX * b; const float fu = u - a, fw = w - b;
+        float gx = (phi[c + 1] - phi[c]) * (1 - fw) + (phi[c + 1 + GX] - phi[c + GX]) * fw, gz = (phi[c + GX] - phi[c]) * (1 - fu) + (phi[c + GX + 1] - phi[c + 1]) * fu;
+        const float g = rac(gx * gx + gz * gz) + 1e-9f, sat = gain * g / (0.35f + g) / g; /* sature : une bête lente, pas un aimant */
+        float fx = -gx * sat, fz = -gz * sat;
+        /* le bas adhère, le haut avance et déborde : le front gonfle et roule */
+        const float ha = bor(y[i] / (3 * e), 0.35f, 1.3f); { const float t = bor((1.55f - serre_[i]) * 3, 0, 1); fx *= ha * t; fz *= ha * t; } /* déjà serrée : on n'écrase pas */
+        const float f = rac(fx * fx + fz * fz);
+        if (f > 0.12f * gain && (proche[i][0] | proche[i][1])) { /* un mur devant : la matière s'épaissit contre lui, monte, passe par-dessus */
+            float N[3]; const float k = 4.5f * e / f;
+            for (int m = 0; m < 2; m++) { u64 q = proche[i][m]; while (q) { const int s = __builtin_ctzll(q) + 64 * m; q &= q - 1; const float d0 = sdf(s, x[i] + fx * k, y[i], z[i] + fz * k, N); if (d0 < 0.3f * e) { sdf(s, x[i], y[i], z[i], N); const float ob = -(fx * N[0] + fz * N[2]) / f; if (ob > 0.2f && N[1] < 0.7f) { ay[i] = mx(ay[i], R[G_] * R[GRIMPE] * mn(1, 1.5f * f / gain) * ob); fx *= 0.5f; fz *= 0.5f; } } } } }
+        { /* une bête lente : la poussée s'éteint à l'approche de sa vitesse de marche, elle ne se lance jamais */
+            const float vit = 11 * e / 0.42f, f1 = rac(fx * fx + fz * fz), k = f1 / vit; fx -= k * vx[i]; fz -= k * vz[i]; if (ay[i] > 0) ay[i] *= bor(1.2f - vy[i] / vit, 0, 1); }
+        { const float s = y[i] * ih_; fx += lxv * s * s; fz += lzv * s * s; }
+        ax[i] = fx; az[i] = fz; }
+}
+
+/* ---- solides ---- */
+static inline float sdf(int s, float X, float Y, float Z, float *N) {
+    const float *q = S + s * 12; float dx = X - q[1], dy = Y - q[2], dz = Z - q[3];
+    if (q[0] == 0) { const float c = q[7], si = q[8], lx = c * dx + si * dz, lz = -si * dx + c * dz;
+        const float qx = ab(lx) - q[4], qy = ab(dy) - q[5], qz = ab(lz) - q[6]; float nx = 0, ny = 0, nz = 0, d;
+        const float ux = mx(qx, 0), uy = mx(qy, 0), uz = mx(qz, 0), l2 = ux * ux + uy * uy + uz * uz;
+        if (l2 > 0) { d = rac(l2); nx = ux / d * (lx < 0 ? -1 : 1); ny = uy / d * (dy < 0 ? -1 : 1); nz = uz / d * (lz < 0 ? -1 : 1); }
+        else if (qy > qx && qy > qz) { d = qy; ny = dy < 0 ? -1 : 1; } else if (qx > qz) { d = qx; nx = lx < 0 ? -1 : 1; } else { d = qz; nz = lz < 0 ? -1 : 1; }
+        N[0] = c * nx - si * nz; N[1] = ny; N[2] = si * nx + c * nz; return d; }
+    const float r = rac(dx * dx + dz * dz) + 1e-6f, qr = r - q[4], qy = ab(dy) - q[5];
+    const float sg = dy < 0 ? -1.f : 1.f;
+    if (qr > 0 && qy > 0) { const float d = rac(qr * qr + qy * qy); N[0] = dx / r * qr / d; N[2] = dz / r * qr / d; N[1] = sg * qy / d; return d; }
+    if (qr > qy) { N[0] = dx / r; N[1] = 0; N[2] = dz / r; return qr; } N[0] = N[2] = 0; N[1] = sg; return qy; }
+static float rayonBocal(float Y) { float u = bor((Y - py0) / (py1 - py0) * 32, 0, 31.999f); int k = (int)u; return profil[k] + (profil[k + 1] - profil[k]) * (u - k); }
+static void trier(void) { /* solides proches, une fois par trame */
+    const float m = 5.5f * e; for (int i = 0; i < n; i++) proche[i][0] = proche[i][1] = 0;
+    for (int s = 0; s < ns; s++) { const float *q = S + s * 12; const float rx = q[0] == 0 ? ab(q[7]) * q[4] + ab(q[8]) * q[6] : q[4], rz = q[0] == 0 ? ab(q[8]) * q[4] + ab(q[7]) * q[6] : q[4];
+        const float a = q[1] - rx - m, b = q[1] + rx + m, c = q[3] - rz - m, d = q[3] + rz + m, y1 = q[2] + q[5] + m, y0 = q[2] - q[5] - m;
+        for (int i = 0; i < n; i++) if (x[i] > a && x[i] < b && z[i] > c && z[i] < d && y[i] < y1 && y[i] > y0) proche[i][s >> 6] |= 1ull << (s & 63); }
+}
+/* repousser sans catapulter : la position est corrigée, la vitesse gagnée en sortant est bornée */
+static inline void pousser(int i, float nx, float ny, float nz, float pen, float lim) {
+    x[i] += nx * pen; y[i] += ny * pen; z[i] += nz * pen; const float dn = (x[i] - px[i]) * nx + (y[i] - py[i]) * ny + (z[i] - pz[i]) * nz - lim; if (dn > 0) { px[i] += nx * dn; py[i] += ny * dn; pz[i] += nz * dn; } }
+static inline void contact(int i, float nx, float ny, float nz, float pen, float dt, float frot) {
+    pousser(i, nx, ny, nz, pen, 4 * dt);
+    /* adhérence : le glissement est freiné comme par un film de sirop, le décollement aussi */
+    float dx = x[i] - px[i], dy = y[i] - py[i], dz = z[i] - pz[i]; const float dn = dx * nx + dy * ny + dz * nz;
+    const float k = mn(1, frot * dt); dx -= dn * nx; dy -= dn * ny; dz -= dn * nz; x[i] -= dx * k; y[i] -= dy * k; z[i] -= dz * k;
+    touche[i] = 1; mur[3 * i] = nx; mur[3 * i + 1] = ny; mur[3 * i + 2] = nz; }
+
+/* ---- objets ---- */
+static inline void tourner(const float *q, float X, float Y, float Z, float *o, int inv) {
+    const float s = inv ? -1 : 1, a = q[0] * s, b = q[1] * s, c = q[2] * s, w = q[3];
+    const float tx = 2 * (b * Z - c * Y), ty = 2 * (c * X - a * Z), tz = 2 * (a * Y - b * X);
+    o[0] = X + w * tx + b * tz - c * ty; o[1] = Y + w * ty + c * tx - a * tz; o[2] = Z + w * tz + a * ty - b * tx; }
+/* primitives : type (0 sphère r ; 1 disque r, demi-h, axe y ; 2 boîte ; 3 capsule r, demi-l selon x), cx cy cz, a b c */
+static float sdfObjet(int o, float X, float Y, float Z, float *N) {
+    const float *q = O + o * 20; float l[3], best = 1e9f, m[3] = { 0, 1, 0 }; tourner(q + 6, X - q[0], Y - q[1], Z - q[2], l, 1);
+    for (int k = 0; k < (int)q[16]; k++) { const float *p = OP + (o * 4 + k) * 8; const float a = l[0] - p[1], b = l[1] - p[2], c = l[2] - p[3]; float d, u = 0, v = 0, w = 0;
+        if (p[0] == 0) { d = rac(a * a + b * b + c * c) + 1e-6f; u = a / d; v = b / d; w = c / d; d -= p[4]; }
+        else if (p[0] == 1) { const float r = rac(a * a + c * c) + 1e-6f, qr = r - p[4], qy = ab(b) - p[5], sg = b < 0 ? -1.f : 1.f;
+            if (qr > 0 && qy > 0) { d = rac(qr * qr + qy * qy); u = a / r * qr / d; w = c / r * qr / d; v = sg * qy / d; } else if (qr > qy) { d = qr; u = a / r; w = c / r; } else { d = qy; v = sg; } }
+        else if (p[0] == 2) { const float A = ab(a) - p[4], C = ab(b) - p[5], E = ab(c) - p[6]; if (A > C && A > E) { d = A; u = a < 0 ? -1 : 1; } else if (C > E) { d = C; v = b < 0 ? -1 : 1; } else { d = E; w = c < 0 ? -1 : 1; } }
+        else { const float t = bor(a, -p[5], p[5]), da = a - t; d = rac(da * da + b * b + c * c) + 1e-6f; u = da / d; v = b / d; w = c / d; d -= p[4]; }
+        if (d < best) { best = d; m[0] = u; m[1] = v; m[2] = w; } }
+    tourner(q + 6, m[0], m[1], m[2], N, 0); return best; }
+static float appui(int o, const float *d) { const float *q = O + o * 20; float l[3], best = 0; tourner(q + 6, d[0], d[1], d[2], l, 1);
+    for (int k = 0; k < (int)q[16]; k++) { const float *p = OP + (o * 4 + k) * 8; float s = l[0] * p[1] + l[1] * p[2] + l[2] * p[3];
+        if (p[0] == 0) s += p[4]; else if (p[0] == 1) s += p[4] * rac(mx(0, 1 - l[1] * l[1])) + p[5] * ab(l[1]); else if (p[0] == 2) s += p[4] * ab(l[0]) + p[5] * ab(l[1]) + p[6] * ab(l[2]); else s += p[4] + p[5] * ab(l[0]); best = mx(best, s); } return best; }
+static float couvert(int o) { static const float C[9][3] = { { 0, 1, 0 }, { 0.8f, 0.6f, 0 }, { -0.8f, 0.6f, 0 }, { 0, 0.6f, 0.8f }, { 0, 0.6f, -0.8f }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }; const float *q = O + o * 20; float P[9][3]; int vu = 0;
+    for (int k = 0; k < 9; k++) { const float s = appui(o, C[k]) + 0.6f * e; for (int c = 0; c < 3; c++) P[k][c] = q[c] + C[k][c] * s; }
+    const float p2 = 1.1f * e * e, por = q[17] + 2.5f * e, q2 = por * por;
+    for (int i = 0; i < n && vu != 511; i++) { const float a = x[i] - q[0], b = y[i] - q[1], c = z[i] - q[2]; if (a * a + b * b + c * c > q2) continue; for (int k = 0; k < 9; k++) if (!((vu >> k) & 1)) { const float u = x[i] - P[k][0], v = y[i] - P[k][1], w = z[i] - P[k][2]; if (u * u + v * v + w * w < p2) vu |= 1 << k; } }
+    return __builtin_popcount(vu) / 9.0f; }
+static void objets(float dt) {
+    for (int o = 0; o < no_; o++) { float *q = O + o * 20; if (!q[15]) continue; const float ray = q[17];
+        /* ce qui l'entoure : vitesse et rotation moyennes, octants couverts */
+        float sw = 0, ux = 0, uy = 0, uz = 0, cx = 0, cy = 0, cz = 0, wx = 0, wy = 0, wz = 0, in = 0; const float por = ray + 1.6f * e, p2 = por * por;
+        for (int i = 0; i < n; i++) { const float dx = x[i] - q[0], dy = y[i] - q[1], dz = z[i] - q[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > p2) continue;
+            const float w = 1 - d2 / p2; sw += w; ux += w * vx[i]; uy += w * vy[i]; uz += w * vz[i]; cx += w * dx; cy += w * dy; cz += w * dz;
+            const float a = vx[i] - q[3], b = vy[i] - q[4], c = vz[i] - q[5]; wx += w * (dy * c - dz * b); wy += w * (dz * a - dx * c); wz += w * (dx * b - dy * a); in += w * d2;
+            }
+        const float attendu = 0.22f * 4.19f * por * por * por / (e * e * e);
+        { const float c = couvert(o); q[14] += (c * c - q[14]) * mn(1, dt * 1.8f); }
+        const float av = q[14], prise = mn(1, sw / attendu) * mn(1, 0.15f + 1.2f * av);
+        q[4] -= R[G_] * dt * (1 - mn(1, mx(prise * 1.05f, 1.7f * av)));
+        if (sw > 0.5f) { const float i_ = 1 / sw, k = mn(1, dt * 14 * prise); q[3] += (ux * i_ - q[3]) * k; q[4] += (uy * i_ - q[4]) * k; q[5] += (uz * i_ - q[5]) * k;
+            const float kw = mn(1, dt * 8 * prise) / (in + 1e-6f); q[10] += (wx * kw - q[10] * mn(1, dt * 8 * prise)); q[11] += (wy * kw - q[11] * mn(1, dt * 8 * prise)); q[12] += (wz * kw - q[12] * mn(1, dt * 8 * prise));
+            /* la bouche : attiré vers l'épaisseur, lentement ; à l'intérieur, il flotte à sa hauteur */
+            const float f = R[FAIM] * prise * (1 - 0.8f * av), d = rac(cx * cx + cy * cy + cz * cz) + 1e-6f; q[3] += cx / d * f * dt; q[4] += cy / d * f * dt * 0.7f; q[5] += cz / d * f * dt;
+            q[4] += av * ((q[19] - q[1]) * 34 - q[4] * 2.0f) * dt; if (av > 0.5f) { q[3] += bor(stats[4] - q[0], -4, 4) * 9 * dt; q[5] += bor(stats[6] - q[2], -4, 4) * 9 * dt; } }
+        const float v = rac(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]), vm = 40 * e / 0.42f; if (v > vm) { q[3] *= vm / v; q[4] *= vm / v; q[5] *= vm / v; }
+        /* posé, il frotte : au-dessous d'une certaine poussée il ne bouge pas, et la gelée doit lui passer dessus */
+        if (q[18] && q[14] < 0.6f && q[3] * q[3] + q[5] * q[5] < 1600 * e * e) q[3] = q[5] = q[11] = 0;
+        q[0] += q[3] * dt; q[1] += q[4] * dt; q[2] += q[5] * dt;
+        /* rotation */
+        const float a = q[10] * dt * 0.5f, b = q[11] * dt * 0.5f, c = q[12] * dt * 0.5f, X = q[6], Y = q[7], Z = q[8], W = q[9];
+        q[6] += a * W + b * Z - c * Y; q[7] += b * W + c * X - a * Z; q[8] += c * W + a * Y - b * X; q[9] -= a * X + b * Y + c * Z;
+        int pose = 0;
+        /* contacts : points d'appui des primitives contre le sol et les solides */
+        for (int k = 0; k < (int)q[16]; k++) { const float *p = OP + (o * 4 + k) * 8; const int np = p[0] == 0 ? 1 : p[0] == 3 ? 2 : 8;
+            for (int t = 0; t < np; t++) { float l[3] = { p[1], p[2], p[3] }, mrg = 0, w[3];
+                if (p[0] == 0) mrg = p[4]; else if (p[0] == 3) { l[0] += t ? p[5] : -p[5]; mrg = p[4]; }
+                else if (p[0] == 1) { static const float C[4] = { 1, 0, -1, 0 }; l[0] += p[4] * C[t & 3]; l[2] += p[4] * C[(t + 1) & 3]; l[1] += t & 4 ? p[5] : -p[5]; }
+                else { l[0] += t & 1 ? p[4] : -p[4]; l[1] += t & 2 ? p[5] : -p[5]; l[2] += t & 4 ? p[6] : -p[6]; }
+                tourner(q + 6, l[0], l[1], l[2], w, 0); const float X_ = w[0] + q[0], Y_ = w[1] + q[1], Z_ = w[2] + q[2];
+                float N[3] = { 0, 1, 0 }, pen = mrg - Y_;
+                for (int pass = 0; pass <= ns + (bocal ? 1 : 0); pass++) {
+                    if (pass == ns + 1) { const float dx = X_ - bx, dz = Z_ - bz, r = rac(dx * dx + dz * dz) + 1e-6f; pen = r + mrg - rayonBocal(Y_); N[0] = -dx / r; N[1] = 0; N[2] = -dz / r; }
+                    else if (pass) pen = mrg - sdf(pass - 1, X_, Y_, Z_, N);
+                    if (pen <= 0) continue; pose = 1; pen = mn(pen, 0.5f * e);
+                    const float I = 0.4f * ray * ray + 1e-3f, cxn = w[1] * N[2] - w[2] * N[1], cyn = w[2] * N[0] - w[0] * N[2], czn = w[0] * N[1] - w[1] * N[0], den = 1 + (cxn * cxn + cyn * cyn + czn * czn) / I;
+                    q[0] += N[0] * pen * 0.6f; q[1] += N[1] * pen * 0.6f; q[2] += N[2] * pen * 0.6f;
+                    const float vxp = q[3] + q[11] * w[2] - q[12] * w[1], vyp = q[4] + q[12] * w[0] - q[10] * w[2], vzp = q[5] + q[10] * w[1] - q[11] * w[0], vn = vxp * N[0] + vyp * N[1] + vzp * N[2];
+                    if (vn < 0) { const float j = -1.15f * vn / den; q[3] += j * N[0]; q[4] += j * N[1]; q[5] += j * N[2]; q[10] += cxn * j / I; q[11] += cyn * j / I; q[12] += czn * j / I;
+                        const float f = 0.3f; q[3] -= f * (vxp - vn * N[0]); q[4] -= f * (vyp - vn * N[1]); q[5] -= f * (vzp - vn * N[2]); q[10] *= 0.96f; q[11] *= 0.96f; q[12] *= 0.96f; } } } }
+        q[18] = pose; if (pose) { const float a = 1 - 0.25f * (1 - 0.8f * q[14]); q[3] *= a; q[5] *= a; q[10] *= a; q[11] *= a; q[12] *= a; }
+        const float im = 1 / rac(q[6] * q[6] + q[7] * q[7] + q[8] * q[8] + q[9] * q[9]); q[6] *= im; q[7] *= im; q[8] *= im; q[9] *= im;
+        const float am = 1 - dt * 0.4f; q[10] *= am; q[11] *= am; q[12] *= am;
+        const float wm = rac(q[10] * q[10] + q[11] * q[11] + q[12] * q[12]); if (wm > 14) { q[10] *= 14 / wm; q[11] *= 14 / wm; q[12] *= 14 / wm; } }
+}
+
+/* ---- un sous-pas ---- */
+static v128_t X4[NMAX], V4[NMAX], F4[NMAX];
+static inline float pt3(v128_t a, v128_t b) { const v128_t m = wasm_f32x4_mul(a, b); return wasm_f32x4_extract_lane(m, 0) + wasm_f32x4_extract_lane(m, 1) + wasm_f32x4_extract_lane(m, 2); }
+static void sousPas(float dt, int serre) {
+    const v128_t zero = wasm_f32x4_splat(0); const float K = R[RAID] / e, am = R[AMORT], g = R[G_];
+    /* positions, vitesses et forces groupées par quatre : un lien se calcule en quelques instructions SIMD */
+    for (int i = 0; i < n; i++) { X4[i] = wasm_f32x4_make(x[i], y[i], z[i], 0); V4[i] = wasm_f32x4_make(vx[i], vy[i], vz[i], 0); F4[i] = zero; }
+    { const v128_t AM = wasm_f32x4_splat(am);
+      for (int l = 0; l < nl;) { const int a = La[l]; const v128_t xa = X4[a], va = V4[a]; v128_t fa = F4[a];
+        for (; l < nl && La[l] == a; l++) { const int b = Lb[l]; const v128_t d = wasm_f32x4_sub(X4[b], xa); const float r = rac(pt3(d, d)) + 1e-9f;
+            const v128_t f = wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_splat(K * (r - LL[l]) / r), d), wasm_f32x4_mul(AM, wasm_f32x4_sub(V4[b], va)));
+            fa = wasm_f32x4_add(fa, f); F4[b] = wasm_f32x4_sub(F4[b], f); }
+        F4[a] = fa; } }
+    for (int i = 0; i < n; i++) { dx_[i] = wasm_f32x4_extract_lane(F4[i], 0); dy_[i] = wasm_f32x4_extract_lane(F4[i], 1); dz_[i] = wasm_f32x4_extract_lane(F4[i], 2); }
+    const float air = 1 - R[AIR] * dt, vm = 140 * e / 0.42f, faim = R[FAIM];
+    const float resp = 1 + 0.02f * R[VIE] * sinus(T * 1.25f);
+    for (int i = 0; i < n; i++) {
+        vx[i] = (vx[i] + (dx_[i] + ax[i]) * dt) * air; vy[i] = (vy[i] + (dy_[i] + ay[i] - g) * dt) * air; vz[i] = (vz[i] + (dz_[i] + az[i]) * dt) * air;
+        if (tenu[i]) { const float *d = D + (tenu[i] - 1) * 8, k = mn(1, R[TENUE] * dt * tenir[i]); vx[i] += ((d[1] + dec[3 * i] - x[i]) * 24 - vx[i]) * k; vy[i] += ((d[2] + dec[3 * i + 1] - y[i]) * 24 - vy[i]) * k; vz[i] += ((d[3] + dec[3 * i + 2] - z[i]) * 24 - vz[i]) * k; }
+        const float v2 = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]; if (v2 > vm * vm) { const float k = vm / rac(v2); vx[i] *= k; vy[i] *= k; vz[i] *= k; }
+        px[i] = x[i]; py[i] = y[i]; pz[i] = z[i]; x[i] += vx[i] * dt; y[i] += vy[i] * dt; z[i] += vz[i] * dt; }
+    /* double densité */
+    for (int i = 0; i < n; i++) rho[i] = rhn[i] = 0;
+    static float Q[PMAX], IR[PMAX]; if (serre) {
+    const float ih = 1 / h, h2 = h * h; for (int i = 0; i < n; i++) { X4[i] = wasm_f32x4_make(x[i], y[i], z[i], 0); F4[i] = zero; }
+    for (int k = 0; k < np_;) { const int a = Pa[k]; const v128_t xa = X4[a]; float ra = rho[a], rn = rhn[a];
+        for (; k < np_ && Pa[k] == a; k++) { const int b = Pb[k]; const v128_t D_ = wasm_f32x4_sub(X4[b], xa); const float d2 = pt3(D_, D_);
+            if (d2 >= h2) { Q[k] = 0; continue; } const float d = rac(d2) + 1e-7f, q = 1 - d * ih, q2 = q * q, q3 = q2 * q; Q[k] = q; IR[k] = 1 / d; ra += q2; rho[b] += q2; rn += q3; rhn[b] += q3; }
+        rho[a] = ra; rhn[a] = rn; }
+    const float kb = 2 * R[BULK] * dt * dt, kn = 2 * R[NEAR] * dt * dt, r0 = RHO0 * resp, co = R[COH];
+    for (int i = 0; i < n; i++) { float p = rho[i] - r0; const float dens = rho[i]; if (p < 0) p = mx(p * co, -0.5f * co * r0); { const float c = r0 / mx(dens, r0); serre_[i] = dens / r0; rho[i] = kb * p * c; rhn[i] *= kn * c; } dx_[i] = dy_[i] = dz_[i] = 0; }
+    for (int k = 0; k < np_;) { const int a = Pa[k]; const v128_t xa = X4[a]; v128_t fa = F4[a]; const float ra = rho[a], rn = rhn[a];
+        for (; k < np_ && Pa[k] == a; k++) { const float q = Q[k]; if (q <= 0) continue; const int b = Pb[k];
+            float f = 0.5f * ((ra + rho[b]) * q + (rn + rhn[b]) * q * q); f = bor(f, -0.015f * e, 0.08f * e) * IR[k];
+            const v128_t F = wasm_f32x4_mul(wasm_f32x4_splat(f), wasm_f32x4_sub(X4[b], xa)); fa = wasm_f32x4_sub(fa, F); F4[b] = wasm_f32x4_add(F4[b], F); }
+        F4[a] = fa; }
+    for (int i = 0; i < n; i++) { dx_[i] = wasm_f32x4_extract_lane(F4[i], 0); dy_[i] = wasm_f32x4_extract_lane(F4[i], 1); dz_[i] = wasm_f32x4_extract_lane(F4[i], 2); }
+    } else for (int i = 0; i < n; i++) dx_[i] = dy_[i] = dz_[i] = 0;
+    const float iC = 2.8f / (R[CONDUITE] + 1);
+    const float lx = R[DEMIL] - 0.4f * e, lz = R[DEMIP] - 0.4f * e, rp = 0.45f * e, col = R[COLLE] * dt * dt;
+    for (int i = 0; i < n; i++) {
+        x[i] += dx_[i]; y[i] += dy_[i]; z[i] += dz_[i]; touche[i] = 0;
+        /* au repos la base est collée (aucune perte : elle tremble longtemps) ; poussée, elle glisse comme sur du sirop */
+        const float ap = bor(rac(ax[i] * ax[i] + az[i] * az[i]) * iC - 0.2f, 0, 1), fr = 1 / (1 / (R[FROT] * mx(0, 1 - ap) * mx(0, 1 - ap) + 1) * 1 + 1e-4f) + 12;
+        if (y[i] < rp) contact(i, 0, 1, 0, rp - y[i], dt, fr); else if (y[i] < 1.3f * e) y[i] -= 4 * col; /* la ventouse : secouée, elle s'étire mais ne décolle pas d'un bloc */
+        if (x[i] > lx) contact(i, -1, 0, 0, x[i] - lx, dt, 3); if (x[i] < -lx) contact(i, 1, 0, 0, -lx - x[i], dt, 3);
+        if (z[i] > lz) contact(i, 0, 0, -1, z[i] - lz, dt, 3); if (z[i] < -lz) contact(i, 0, 0, 1, -lz - z[i], dt, 3);
+        float N[3];
+        for (int m = 0; m < 2; m++) { u64 b = proche[i][m]; while (b) { const int s = __builtin_ctzll(b) + 64 * m; b &= b - 1; const float d = sdf(s, x[i], y[i], z[i], N); if (d < rp) contact(i, N[0], N[1], N[2], mn(rp - d, e), dt, fr); else if (d < 1.2f * e) { x[i] -= N[0] * col; y[i] -= N[1] * col; z[i] -= N[2] * col; } } }
+        if (bocal) { const float dx = x[i] - bx, dz = z[i] - bz, r = rac(dx * dx + dz * dz) + 1e-6f, rb = rayonBocal(y[i]) - rp, pe = (rayonBocal(y[i] + 0.1f) - rayonBocal(y[i] - 0.1f)) * 5, m = 1 / rac(1 + pe * pe);
+            if (r > rb) contact(i, -dx / r * m, pe * m, -dz / r * m, (r - rb) * m, dt, fr); else if (r > rb - 0.8f * e) { x[i] += dx / r * col; z[i] += dz / r * col; }
+            if (y[i] > py1 - rp) contact(i, 0, -1, 0, y[i] - py1 + rp, dt, fr); } }
+    for (int k = 0; k < DOIGTS; k++) { const float *d = D + 8 * k; if (d[0] <= 0 || d[4] <= 0) continue; const float r = d[4], r2 = r * r;
+        for (int i = 0; i < n; i++) { const float a = x[i] - d[5], b = y[i] - d[6], c = z[i] - d[7], q = a * a + b * b + c * c; if (q < r2) { const float l = rac(q) + 1e-6f, p = mn(r - l, 0.25f * e); pousser(i, a / l, b / l, c / l, p, 30 * dt); } } }
+    /* objets : la matière les contourne, les pousse, et se referme dessus */
+    for (int o = 0; o < no_; o++) { float *q = O + o * 20; if (!q[15]) continue; const float por = q[17] + 2.2f * e, p2 = por * por, mi = 0.006f / (0.3f + q[13]) * (0.42f / e) * (0.42f / e); const float marge = 0.30f * e; float ix = 0, iy = 0, iz = 0;
+        for (int i = 0; i < n; i++) { const float dx = x[i] - q[0], dy = y[i] - q[1], dz = z[i] - q[2]; if (dx * dx + dy * dy + dz * dz > p2) continue; float N[3]; const float d = sdfObjet(o, x[i], y[i], z[i], N);
+            if (d < marge) { const float p = mn(marge - d, 0.15f * e); pousser(i, N[0], N[1], N[2], p, 8 * dt); ix -= N[0] * p; iy -= N[1] * p; iz -= N[2] * p; }
+            else if (q[14] < 0.95f) if (d < 1.9f * e) { const float f = faim * dt * dt * (1 - 0.8f * q[14]); x[i] -= N[0] * f; y[i] -= N[1] * f; z[i] -= N[2] * f; if (N[1] < 0.75f && dy < q[17] && vy[i] < 14 * e) y[i] += R[G_] * 2.0f * dt * dt * (1 - q[14]) * (1.9f - d / e) * 0.7f; } }
+        const float k = mi / dt * (1 - 0.7f * q[14]), b = 0.5f * e; q[3] += bor(ix * k, -b, b); q[4] += bor(iy * k, -b, b); q[5] += bor(iz * k, -b, b); }
+    const float id = 1 / dt; for (int i = 0; i < n; i++) { vx[i] = (x[i] - px[i]) * id; vy[i] = (y[i] - py[i]) * id; vz[i] = (z[i] - pz[i]) * id; }
+}
+
+/* viscosité courte portée, une fois par trame : elle éteint le grain à grain, pas le tremblement d'ensemble */
+static void calmer(void) {
+    for (int i = 0; i < n; i++) dx_[i] = dy_[i] = dz_[i] = rhn[i] = 0;
+    const float ih = 1 / h;
+    for (int k = 0; k < np_; k++) { const int a = Pa[k], b = Pb[k]; const float dx = x[b] - x[a], dy = y[b] - y[a], dz = z[b] - z[a], d2 = dx * dx + dy * dy + dz * dz; if (d2 > h * h) continue; const float w = 1 - rac(d2) * ih, ux = w * (vx[b] - vx[a]), uy = w * (vy[b] - vy[a]), uz = w * (vz[b] - vz[a]);
+        dx_[a] += ux; dy_[a] += uy; dz_[a] += uz; dx_[b] -= ux; dy_[b] -= uy; dz_[b] -= uz; rhn[a] += w; rhn[b] += w; }
+    for (int i = 0; i < n; i++) { const float k = R[VISC] / (rhn[i] + 1); vx[i] += k * dx_[i]; vy[i] += k * dy_[i]; vz[i] += k * dz_[i]; } }
+
+static void bulles(float dt) {
+    for (int b = 0; b < nb_; b++) { float *q = B + 4 * b, *v = BV + 4 * b; float sw = 0, ux = 0, uy = 0, uz = 0; const float p2 = 2.6f * e * e;
+        for (int i = 0; i < n; i++) { const float dx = x[i] - q[0], dy = y[i] - q[1], dz = z[i] - q[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > p2) continue; const float w = (1 - d2 / p2); sw += w; ux += w * vx[i]; uy += w * vy[i]; uz += w * vz[i]; }
+        v[3] += dt;
+        if (sw < 1.6f || v[3] > 60) { /* crevée à la surface : elle renaît au fond */ const int i = (int)(alea() * n) % n; if (deg[i] < 9 || y[i] > stats[5]) { if (sw < 1.6f) q[3] = 0; continue; } q[0] = x[i]; q[1] = y[i]; q[2] = z[i]; { const float a = alea(); q[3] = e * (0.11f + 0.40f * a * a * a); } v[0] = v[1] = v[2] = 0; v[3] = 0; v[1] = 0; continue; }
+        const float k = 1 / sw, mont = 9.0f * q[3] * (0.4f + 0.6f * sinus(T * 0.7f + b * 2.4f)) * R[VIE] * (b % 3 == 0 ? 1.0f : 0.12f);
+        q[0] += ux * k * dt; q[1] += (uy * k + mx(0, mont)) * dt; q[2] += uz * k * dt; }
+}
+
+X_(trame) void trame(float dt, int sous) {
+    static int tour; tour++; trier(); paires(); liens(dt); if (T < 0.1f || tour % 4 == 0) morceaux(); conduite(dt);
+    if (Co[7] > 0) { Co[7] -= dt; const float f = Co[7] > 1.4f ? 480 : 0; if (f > 0) for (int i = 0; i < n; i++) { const float d = cote(i), a = ab(d), X = x[i] - Co[0], Z = z[i] - Co[2]; if (a > 7 * e || X * X + Z * Z > Co[6] * Co[6]) continue; const float k = (d < 0 ? -f : f) * (1 - a / (7 * e)); ax[i] += k * Co[3] - 6 * vx[i]; az[i] += k * Co[5] - 6 * vz[i]; } }
+    for (int i = 0; i < n; i++) if (seche[i] > 0) seche[i] -= dt;
+    for (int s = 0; s < sous; s++) { sousPas(dt / sous, s & 1); T += dt / sous; }
+    calmer(); objets(dt); if (tour & 1) bulles(2 * dt);
+}
+/* densité de repos : mesurée sur un réseau cubique centré d'écart e */
+X_(caler) void caler(void) { float s = 0; const float a = 1.2599f * e; /* cc : 2 particules par maille a³ */
+    for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) for (int k = -3; k <= 3; k++) for (int m = 0; m < 2; m++) { const float X = (i + m * 0.5f) * a, Y = (j + m * 0.5f) * a, Z = (k + m * 0.5f) * a, d = rac(X * X + Y * Y + Z * Z); if (d > 1e-4f && d < h) { const float q = 1 - d / h; s += q * q; } }
+    RHO0 = s; T = 0; for (int c = 0; c < GX * GZ; c++) phi[c] = 0; }
+X_(ajouter) int ajouter(float X, float Y, float Z, float U, float V, float W) { if (n >= NMAX) return -1; x[n] = px[n] = X; y[n] = py[n] = Y; z[n] = pz[n] = Z; vx[n] = U; vy[n] = V; vz[n] = W; deg[n] = 0; tenu[n] = 0; seche[n] = 0; return n++; }
+
+/* rayon du regard : première matière rencontrée ; renvoie la distance, ou -1 */
+X_(viser) float viser(float ox, float oy, float oz, float dx, float dy, float dz) { float best = 1e9f; const float r = 0.95f * e, r2 = r * r;
+    for (int i = 0; i < n; i++) { const float a = x[i] - ox, b = y[i] - oy, c = z[i] - oz, t = a * dx + b * dy + c * dz, p2 = a * a + b * b + c * c - t * t; if (p2 < r2) { const float s = t - rac(r2 - p2); if (s < best) best = s; } } return best < 1e8f ? best : -1; }
+X_(prendre) int prendre(int d, float X, float Y, float Z, float r) { float *q = D + d * 8; q[0] = 1; q[1] = X; q[2] = Y; q[3] = Z; q[4] = 0; int c = 0;
+    for (int i = 0; i < n; i++) { const float a = x[i] - X, b = y[i] - Y, g = z[i] - Z; if (a * a + b * b + g * g < r * r && !tenu[i]) { tenu[i] = (signed char)(d + 1); dec[3 * i] = a; dec[3 * i + 1] = b; dec[3 * i + 2] = g; { const float q2 = 1 - (a * a + b * b + g * g) / (r * r); tenir[i] = q2; } c++; } } return c; }
+X_(lacher) void lacher(int d) { D[d * 8] = 0; for (int i = 0; i < n; i++) if (tenu[i] == d + 1) tenu[i] = 0; }
+/* coupe : plan (point, normale) limité à un rayon ; les deux lèvres s'écartent et ne se recollent pas tout de suite */
+X_(couper) int couper(float X, float Y, float Z, float nx, float ny, float nz, float ray) { int m = 0, c = 0; Co[0] = X; Co[1] = Y; Co[2] = Z; Co[3] = nx; Co[4] = ny; Co[5] = nz; Co[6] = ray; Co[7] = 2.4f;
+    for (int l = 0; l < nl; l++) { const int a = La[l], b = Lb[l]; const float da = (x[a] - X) * nx + (y[a] - Y) * ny + (z[a] - Z) * nz, db = (x[b] - X) * nx + (y[b] - Y) * ny + (z[b] - Z) * nz;
+        const float mx_ = x[a] - X, my_ = y[a] - Y, mz_ = z[a] - Z; if (da * db < 0 && mx_ * mx_ + my_ * my_ + mz_ * mz_ < ray * ray) { c++; frais[a] = frais[b] = 1; seche[a] = seche[b] = 2.6f; continue; } La[m] = a; Lb[m] = b; LL[m] = LL[l]; m++; } nl = m;
+    for (int i = 0; i < n; i++) { const float d = (x[i] - X) * nx + (y[i] - Y) * ny + (z[i] - Z) * nz, a = ab(d); if (a < 2.5f * e) { const float s = (d < 0 ? -1 : 1) * 44 * (1 - a / (2.5f * e)) * e / 0.42f; vx[i] += s * nx; vy[i] += s * ny; vz[i] += s * nz; } } return c; }
+X_(secouer) void secouer(float a, float b, float c) { for (int i = 0; i < n; i++) { const float k = mn(1.5f, y[i] / (6 * e)); vx[i] += a * k; vy[i] += b * k; vz[i] += c * k; } }
+
+/* ce que le dessin reçoit : position lissée + rayon d'une goutte, et les liens étirés à dessiner en fils */
+X_(montrer) void montrer(void) {
+    nf = 0;
+    for (int i = 0; i < n; i++) { sortie[4 * i] = x[i]; sortie[4 * i + 1] = y[i]; sortie[4 * i + 2] = z[i]; sortie[4 * i + 3] = deg[i]; }
+    for (int l = 0; l < nl && nf < 4096; l++) { const int a = La[l], b = Lb[l]; const int dd = deg[a] < deg[b] ? deg[a] : deg[b]; if (dd > 7) continue; const float dx = x[b] - x[a], dy = y[b] - y[a], dz = z[b] - z[a], r2 = dx * dx + dy * dy + dz * dz; if (r2 > (dd < 6 ? 1.2f : 2.2f) * e * e) { fils[2 * nf] = a; fils[2 * nf + 1] = b; nf++; } }
+}

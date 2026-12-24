@@ -20,6 +20,10 @@ svg{width:30px;height:30px;stroke:#2a1c2e;stroke-width:3;stroke-linejoin:round;s
 #haut>*{pointer-events:auto}
 #haut .pousse{flex:1;pointer-events:none}
 #haut>button{width:46px;height:46px}
+#haut>#df-btn{position:static;width:auto;padding:0 12px}
+body.repos>#df-btn{opacity:0;pointer-events:none}
+body.plein-ecran>#df-btn{display:none}
+body.plein-ecran #toast{top:2px;padding:4px 10px}
 #etages{display:flex;background:#fff4dacc;border:2.5px solid #2a1c2e;border-radius:16px;padding:2px;gap:2px}
 .cran{border:0;box-shadow:none;background:none;border-radius:12px;padding:0 11px;flex-direction:column;gap:0;min-height:44px;font-size:14px;white-space:nowrap}
 .cran i{font-size:10px;font-style:normal;opacity:.75}
@@ -81,7 +85,7 @@ body.conduit #bas,body.conduit #lieux{display:none}
 .loco.rare span{font-size:20px}
 #centre{display:flex;flex-direction:column;min-width:0;min-height:0;gap:4px}
 #depot-nom{font-size:19px;text-align:center}
-#plateau{flex:1;min-height:0;width:100%;background:radial-gradient(ellipse at 50% 72%,#c99a6b 0 30%,#e9c48d 31% 44%,transparent 45%),#fff4da;border:2.5px solid #2a1c2e;border-radius:18px}
+#plateau{flex:1;min-height:0;width:100%;background:#fff4da;border:2.5px solid #2a1c2e;border-radius:18px;touch-action:none}
 #dit{font-size:12px;text-align:center;min-height:30px}
 #barres div{display:flex;align-items:center;gap:8px;font-size:12px}
 #barres span{width:62px}

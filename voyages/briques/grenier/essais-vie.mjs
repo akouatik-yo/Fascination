@@ -28,4 +28,3 @@ for (let min_ = 0; min_ < minutes; min_++) { for (let i = 0; i < 60 * 30; i++) {
 const etats = {}; for (const q of P.gens) etats[q.etat] = (etats[q.etat] || 0) + 1;
 console.log({ habitants: P.gens.length, trains: Object.keys(R.trains).length, stade: P.stade, etats, stats: P.stats, chat: C.stats, gestes: [...gestes].join(' ') });
 console.log({ habitantsTraverses: sous, trainsDansChatCouche: sousChat, imagesParGeste: JSON.stringify(parGeste), coordonneesFolles: horsSol, immobilePire_s: pire.immobile.toFixed(0) + ' ' + pire.qui, msPeupleParImage: (tPeuple / n).toFixed(3), msChatParImage: (tChat / n).toFixed(3) });
-console.log('trains ' + Object.values(R.trains).map(t=>t.v.toFixed(0)+' '+t.arret).join(' | '))

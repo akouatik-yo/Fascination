@@ -142,7 +142,7 @@ function etapeQuand(id) {
   for (const t of visible('declencheurs', quandDe(id))) choix(r, t, info('declencheurs', t).nom, () => { pose.quand = { t, ou: id }; if (t === 'compte') pose.quand.v = 3; if (t === 'heure') pose.quand.v = 18; etapeCible(); });
 }
 function etapeCible() {
-  pose.etape = 'cible'; occuper('3. Touche ce qui va obéir', () => etapeDeclencheur());
+  pose.etape = 'cible'; const ajout = pose.ajout; occuper('3. Touche ce qui va obéir', () => ajout ? ouvrirCarte(ajout) : etapeDeclencheur());
   const r = rang(); el('span', '', 'ou bien :', r);
   choix(r, 'arrive', 'le train', () => etapeAction('train')); choix(r, 'lumiere', 'les fenêtres', () => etapeAction('rue'));
   choix(r, 'nuit', 'le ciel', () => etapeAction('ciel'));

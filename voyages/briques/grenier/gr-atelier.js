@@ -135,9 +135,11 @@ let brosse = 'monter', taille = 1;
 const rayonBrosse = () => [6, 12, 22][taille] * (brosse === 'riviere' ? .5 : 1);
 function peindre(a, p) {
   const T = M._relief, x = p.x, z = p.z, av = a.dernier && a.dernier.support === p.support ? a.dernier : null;
-  const force = brosse === 'monter' || brosse === 'creuser' ? .85 : .8;
+  const force = brosse === 'monter' || brosse === 'creuser' ? .85 : .8, h0 = T ? T.hauteur(p.support, x, z) : 0;
   if (T && T.pinceau) T.pinceau({ support: p.support, x, z, x0: av ? av.x : x, z0: av ? av.z : z, rayon: rayonBrosse(), force, genre: brosse, geste: a.geste });
   else { const immobile = av && hyp(av.x - x, av.z - z) < rayonBrosse() * .25; if (immobile && (brosse !== 'monter' && brosse !== 'creuser' || performance.now() - a.quand < 140)) return; M.faire({ op: 'relief', support: p.support, genre: brosse, trait: av && !immobile ? [[av.x, av.z], [x, z]] : [[x, z]], rayon: rayonBrosse(), force: force * (immobile ? .25 : .7), geste: a.geste }); }
+  /* un geste court doit se voir : au premier contact, on monte (ou creuse) tout de suite d'au moins 1,5 cm */
+  if (!av && T && T.pinceau && (brosse === 'monter' || brosse === 'creuser')) { const sens = brosse === 'monter' ? 1 : -1; for (let i = 0; i < 12 && sens * (T.hauteur(p.support, x, z) - h0) < 1.6; i++) T.pinceau({ support: p.support, x, z, x0: x, z0: z, rayon: rayonBrosse(), force: 1, genre: brosse, geste: a.geste }); }
   a.dernier = { x, z, support: p.support }; a.quand = performance.now(); a.peint = true;
 }
 const creusable = (h) => h && M.supports[h.support] && M.supports[h.support].relief;
@@ -247,6 +249,7 @@ function bas(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) { camera = { souris: e.shiftKey || e.button === 1 ? 'deplacer' : 'tourner' }; return; }
   if (doigts.size === 2) { abandonner(); camera = moyenne(); attendre = true; liberer(); return; }
   if (doigts.size === 1 && !attendre) action = { outil: A.outil, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, bouge: false, parti: false, t0: performance.now() };
+  if (action && action.outil === 'terrain') { const h = solDe(action.x0, action.y0); if (creusable(h)) rond({ support: h.support, x: h.x, z: h.z, rayon: rayonBrosse(), genre: brosse }); }
 }
 /* le geste ne commence qu'au premier vrai mouvement (ou au lever) : le second doigt a le temps d'arriver */
 function partir(a) { if (a.parti) return; a.parti = true; const o = OUTILS[a.outil]; if (o.debut) o.debut(a); }
@@ -333,7 +336,7 @@ function mettreTrain(t, voie, s) {
 function plusLongue() { let m = null; const occ = new Set(Object.values(M.trains).map(t => t.voie)); for (const id in M.voies) { const c = GR.voies.courbe(M, id), l = c.longueur - (occ.has(id) ? 1000 : 0); if (!m || l > m.l) m = { id, l }; } return m && m.id; }
 
 /* ───────── le dépôt ───────── */
-let choix = null, onglet = 'chassis', angle = .7;
+let choix = null, onglet = 'chassis', angle = .35;
 const COULEURS = ['#d9483b', '#f08a2e', '#f2c14e', '#8ac43f', '#2f6d5b', '#3fb8b0', '#2f74d0', '#33465a', '#7a58c9', '#e66aa8', '#f4ead2', '#8d5a3b'];
 const ONGLETS = [['chassis', 'Châssis'], ['chaudiere', 'Chaudière'], ['moteur', 'Moteur'], ['cabine', 'Cabine'], ['cheminee', 'Cheminée'], ['roues', 'Roues'], ['tampons', 'Tampons'], ['attelage', 'Attelage'], ['couleurs', 'Couleurs'], ['wagons', 'Wagons']];
 function depot(t) {
@@ -381,13 +384,53 @@ function majDepot() {
   }
   $('dit').textContent = dit || choix.truc || ''; plateau(true);
 }
-let lotPlateau = null, coutPlateau = 0;
+let lotPlateau = null, coutPlateau = 0, anime = 0, peintA = null, pris = null;
+const LACET = .35, PENTE_VUE = .38;
 function plateau(refaire) {
-  if (refaire) lotPlateau = lotTrain(choix);
-  const cv = $('plateau'), w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round(cv.clientHeight * Math.min(2, devicePixelRatio || 1));
-  if (!w || !h) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  let long = 24; for (const q of lotPlateau) long = Math.max(long, Math.abs(q.x || 0) * 2 + 18);
-  const t0 = performance.now(); P.peindre(cv, lotPlateau, { yaw: angle, pitch: .38, ech: Math.min(w / (long * 1.04), h / 17), marge: 2, garder: false }); coutPlateau = performance.now() - t0;
+  if (refaire) { lotPlateau = lotTrain(choix); anime = performance.now(); peintA = null; }
+  const cv = $('plateau'), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (!w || !h) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; peintA = null; }
+  if (peintA !== null && Math.abs(peintA - angle) < .004) return; /* rien n'a bougé */
+  /* la longueur vraie du train, de tampon à tampon */
+  let x0 = 0, x1 = 0; for (const q of lotPlateau) { const b = q.modele ? P.solide(q.modele, null, q.o).boite : q.solide.boite; x0 = Math.min(x0, q.x + b.min[0]); x1 = Math.max(x1, q.x + b.max[0]); }
+  { const m = (x0 + x1) / 2; if (Math.abs(m) > .01) { for (const q of lotPlateau) q.x -= m; x0 -= m; x1 -= m; } } /* le train au milieu du disque */
+  const long = Math.max(16, x1 - x0), R0 = long / 2 + 2, cp = Math.cos(PENTE_VUE), sp = Math.sin(PENTE_VUE);
+  const haut = 11 * cp + 2, bas = R0 * sp + 4.5 * cp;
+  const k = Math.min(w * .82 / (long * Math.cos(LACET) + 4.5 * Math.sin(LACET)), w * .485 / R0, h * .94 / (haut + bas));
+  const oy = h / 2 + k * (haut - bas) / 2, t0 = performance.now();
+  P.peindre(cv, lotPlateau, { yaw: angle, pitch: PENTE_VUE, ech: k, centre: true, oy, trait: 1.6 * Math.min(1.25, dpr), garder: false, fond: (c, k, dx, dy) => socle(c, k, dx, dy, R0, long) });
+  coutPlateau = performance.now() - t0; peintA = angle;
+}
+/* le plateau tournant : un disque de bois posé à plat, son rail, l'ombre du train ; vu de la même caméra que lui */
+function socle(c, k, dx, dy, R0, long) {
+  const cy = Math.cos(angle), sy = Math.sin(angle), cp = Math.cos(PENTE_VUE), sp = Math.sin(PENTE_VUE);
+  const pt = (x, y, z) => [dx + (x * cy - z * sy) * k, dy + ((x * sy + z * cy) * sp - y * cp) * k];
+  const trace = (L) => { c.beginPath(); L.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); };
+  const ovale = (y, r, couleur, trait) => { c.beginPath(); c.ellipse(dx, dy - y * cp * k, r * k, r * sp * k, 0, 0, Math.PI * 2); c.fillStyle = couleur; c.fill(); if (trait) { c.lineWidth = trait; c.strokeStyle = '#2a1c2e'; c.stroke(); } };
+  const barre = (x0, x1, z0, z1, y, couleur) => { trace([pt(x0, y, z0), pt(x1, y, z0), pt(x1, y, z1), pt(x0, y, z1)]); c.fillStyle = couleur; c.fill(); };
+  c.lineJoin = 'round';
+  ovale(-4.4, R0 * 1.03, 'rgba(70,40,20,.22)');
+  ovale(-3.6, R0, '#8a5432', 2);
+  c.fillStyle = '#8a5432'; c.fillRect(dx - R0 * k, dy + 1.2 * cp * k, 2 * R0 * k, 2.4 * cp * k);
+  ovale(-1.2, R0, '#d99a5b', 2); ovale(-1.2, R0 * .93, '#e8b577');
+  for (const q of [-.62, -.22, .22, .62]) barre(-R0 * .9 * Math.sqrt(1 - q * q), R0 * .9 * Math.sqrt(1 - q * q), q * R0 - .12, q * R0 + .12, -1.2, '#c98f55');
+  const L = R0 * .93; for (let x = -L + 1; x < L - 1.6; x += 3) barre(x, x + 1.5, -2.5, 2.5, -1.15, '#7a4a2c');
+  for (const z of [-1.2, 1.2]) { barre(-L, L, z - .35, z + .35, -.45, '#4a5668'); barre(-L, L, z - .15, z + .15, -.1, '#dbe4ee'); }
+  c.save(); c.translate(dx, dy + .3 * cp * k); c.transform(cy, sy * sp, -sy, cy * sp, 0, 0); c.scale(k, k);
+  for (const [l, a] of [[1.08, .12], [1, .2]]) { c.beginPath(); c.ellipse(0, 0, long * .5 * l, 3.1 * l, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(45,22,10,' + a + ')'; c.fill(); }
+  c.restore();
+}
+/* il se balance de trois quarts un moment puis se pose ; le doigt le fait tourner */
+function tournerPlateau(t) {
+  if (pris) return plateau(false);
+  const age = (t - anime) / 1000; if (age < 14) angle = LACET + .22 * Math.sin(age * .45) * (age < 11 ? 1 : (14 - age) / 3);
+  plateau(false);
+}
+function prisePlateau() {
+  const cv = $('plateau');
+  cv.addEventListener('pointerdown', (e) => { pris = { x: e.clientX }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* */ } });
+  cv.addEventListener('pointermove', (e) => { if (!pris) return; angle += (e.clientX - pris.x) * .012; pris.x = e.clientX; });
+  const fin = () => { if (pris) { pris = null; anime = -1e9; } }; cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
 }
 function sortirTrain() {
   const t = choix; t.truc = t.truc || ''; fermerDepot();
@@ -439,13 +482,13 @@ let tPlateau = 0;
 A.image = function (dt) {
   const t = performance.now();
   if (action) { if (!action.parti && action.outil === 'terrain' && t - action.t0 > 130) partir(action); const o = OUTILS[action.outil]; if (action.parti && o.image) o.image(action, t); }
-  if (choix && $('depot').classList.contains('vu') && t - tPlateau > Math.max(66, coutPlateau * 4) && (!P.enAttente() || t - tPlateau > 600)) { angle += Math.min(.2, (t - tPlateau) / 1000) * .5; tPlateau = t; plateau(false); }
+  if (choix && $('depot').classList.contains('vu') && t - tPlateau > Math.max(50, coutPlateau * 3) && (pris || !P.enAttente() || t - tPlateau > 600)) { tPlateau = t; tournerPlateau(t); }
   if (conduit) { if (!M.trains[conduit]) conduire(null); else { const rt = R.trains[conduit]; if (rt) $('cond-vitesse').textContent = Math.round(Math.abs(rt.v || 0)) + ' cm/s'; } }
   if (selection && !M.objets[selection]) choisir(null);
 };
 A.brancher = function () {
   M = P.M; R = P.R; V = P.V; toile = $('gr-toile');
-  barre(); commandes();
+  barre(); commandes(); prisePlateau();
   toile.addEventListener('pointerdown', bas); toile.addEventListener('pointermove', bouge); toile.addEventListener('pointerup', haut); toile.addEventListener('pointercancel', haut);
   toile.addEventListener('contextmenu', (e) => e.preventDefault());
   toile.addEventListener('wheel', (e) => { e.preventDefault(); liberer(); V.camera.pincer(Math.exp(-borne(e.deltaY, -300, 300) * .0015), e.clientX, e.clientY); }, { passive: false });

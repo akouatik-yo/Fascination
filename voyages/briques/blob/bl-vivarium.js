@@ -227,7 +227,7 @@
     /* grosse veine à suivre à la loupe */
     let suivie = -1; v.veine = () => { const im = c.image; if (!im) return null; const Q = im.tubes; let k = -1, m = 0; for (let i = 0; i < Q.nb; i++) { const r = Math.abs(Q.donnees[i * 12 + 8]) + (Q.liens[i * 3 + 2] === suivie ? 0.06 : 0); if (r > m) { m = r; k = i; } } if (k < 0) return null; suivie = Q.liens[k * 3 + 2]; const j = k * 12, d = Q.donnees; return { x: (d[j] + d[j + 2]) / 2, z: (d[j + 1] + d[j + 3]) / 2, r: Math.abs(d[j + 8]), debit: d[j + 10] }; };
     v.qualite = (q) => { X.maxLargeur = q.largeur || 1440; X.definition = q.definition || 1; gel.qualite = q.finesse === undefined ? 1 : q.finesse; };
-    v.liberer = () => { vivant = false; for (const [n, f] of ecouter) toile.removeEventListener(n, f); c.detruire(); if (g && g.detruire) g.detruire(); g = null; for (const q of jetables) q.dispose(); for (const q of objets) q.m.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); fondA.dispose(); decor.detruire(); soleil.shadow.map && soleil.shadow.map.dispose(); vrai.planche(null); R.resetState(); racine.VOYAGES_PREPARE = null; };
+    v.liberer = () => { vivant = false; for (const [n, f] of ecouter) toile.removeEventListener(n, f); c.detruire(); if (g && g.detruire) g.detruire(); g = null; for (const q of jetables) q.dispose(); for (const q of objets) q.m.traverse((m) => { if (m.geometry) m.geometry.dispose(); for (const x of [].concat(m.material || [])) { if (x.map) x.map.dispose(); x.dispose(); } }); fondA.dispose(); decor.detruire(); soleil.shadow.map && soleil.shadow.map.dispose(); vrai.planche(null); R.resetState(); racine.VOYAGES_PREPARE = null; };
     return v;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

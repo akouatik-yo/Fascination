@@ -196,6 +196,12 @@ function photo(P) {
 const attendre = setInterval(() => {
   const P = GR.page; if (!P || !P.ouvert) return; clearInterval(attendre);
   el('style', '', css, d.head);
+  /* bouton retour d'Android : la boîte, puis le banc, puis le carnet, un seul à la fois */
+  if (G.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => {
+    const boite = d.getElementById('cn-boite'); if (boite) { boite.remove(); return true; }
+    const x = d.querySelector('#bc header button') || d.querySelector('#cn header button.rond'); if (x) { x.click(); return true; }
+    return false;
+  });
   const btn = el('button', 'gros', 'Carnet', d.body); btn.id = 'cn-btn'; btn.onclick = () => { btn.classList.remove('neuf'); C.ouvrir(); };
   let banc = null; if (GR.banc) { banc = el('button', 'gros', 'Banc', d.body); banc.id = 'banc-btn'; banc.onclick = () => GR.banc.ouvrir(P); }
   const O = C.observer(P.M, P.R, etat, (id) => { sauver(); btn.classList.add('neuf'); const t = C.textes().find(q => q.id === id); if (t && !d.getElementById('bc')) P.toast('Au carnet : ' + t.titre, [['Voir', () => C.ouvrir()]], 3500); }, () => P.V.camera.mode);

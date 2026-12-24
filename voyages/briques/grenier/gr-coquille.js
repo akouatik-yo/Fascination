@@ -50,7 +50,7 @@ const D = {
 P.dessin = (n) => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (D[n] || '') + '</svg>';
 
 /* ───────── vignettes : les vrais modèles, peints en aplats sur une toile 2D ───────── */
-const temp = d.createElement('canvas'), gardes = new Map();
+const temp = d.createElement('canvas'), temp2 = d.createElement('canvas'), gardes = new Map();
 /* lot : [{ id | solide, couleurs, x, y, z, ry, o }] */
 P.peindre = function (cv, lot, o) {
   o = o || {};
@@ -86,12 +86,16 @@ P.peindre = function (cv, lot, o) {
   }
   const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, W, H); if (!tris.length) return false;
   tris.sort((a, b) => a[0] - b[0]);
-  const m = o.marge == null ? 5 : o.marge, k = o.ech || Math.min((W - 2 * m) / (x1 - x0 || 1), (H - 2 * m) / (y1 - y0 || 1)), dx = W / 2 - k * (o.centre ? 0 : (x0 + x1) / 2), dy = (H / 2) - k * (y0 + y1) / 2;
+  const m = o.marge == null ? 5 : o.marge, k = o.ech || Math.min((W - 2 * m) / (x1 - x0 || 1), (H - 2 * m) / (y1 - y0 || 1)), dx = W / 2 - k * (o.centre ? 0 : (x0 + x1) / 2), dy = o.oy != null ? o.oy : (H / 2) - k * (y0 + y1) / 2;
   temp.width = W; temp.height = H; const t = temp.getContext('2d'); t.lineJoin = 'round'; t.lineWidth = .9;
   for (const q of tris) { if (Math.abs((q[3] - q[1]) * (q[6] - q[2]) - (q[4] - q[2]) * (q[5] - q[1])) * k * k < .25) continue; t.fillStyle = t.strokeStyle = q[7]; t.beginPath(); t.moveTo(q[1] * k + dx, q[2] * k + dy); t.lineTo(q[3] * k + dx, q[4] * k + dy); t.lineTo(q[5] * k + dx, q[6] * k + dy); t.closePath(); t.fill(); t.stroke(); }
-  /* trait : la silhouette sombre décalée tout autour */
-  const tr = Math.max(1, W / 110);
-  ctx.save(); for (const [a, b] of [[tr, 0], [-tr, 0], [0, tr], [0, -tr]]) ctx.drawImage(temp, a, b); ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = '#2a1c2e'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.drawImage(temp, 0, 0);
+  /* trait : la silhouette sombre décalée tout autour (1,6 px au plus), composée à part pour ne pas teindre le fond */
+  const tr = o.trait || borne(W / 110, 1, 1.7);
+  temp2.width = W; temp2.height = H; const u = temp2.getContext('2d');
+  for (let i = 0; i < 8; i++) u.drawImage(temp, tr * Math.cos(i * Math.PI / 4), tr * Math.sin(i * Math.PI / 4));
+  u.globalCompositeOperation = 'source-in'; u.fillStyle = '#2a1c2e'; u.fillRect(0, 0, W, H); u.globalCompositeOperation = 'source-over'; u.drawImage(temp, 0, 0);
+  if (o.fond) o.fond(ctx, k, dx, dy);
+  ctx.drawImage(temp2, 0, 0);
   if (cle) { const c = d.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(cv, 0, 0); gardes.set(cle, c); if (gardes.size > 260) gardes.delete(gardes.keys().next().value); }
   return true;
 };
@@ -240,6 +244,9 @@ function brancher() {
     if (SOCLE.effacer) SOCLE.effacer({ cible: d.body, delai: 14, classe: 'repos', garder: () => !!(GR.atelier && GR.atelier.occupe()) });
   }
   haut();
+  let essais = 0; const ranger = () => { const b = $('df-btn'); if (!b) return false; const large = innerWidth >= 1000, H = $('haut'); if (large && b.parentNode !== H) H.insertBefore(b, $('annuler')); else if (!large && b.parentNode === H) d.body.appendChild(b); return true; };
+  const guette = setInterval(() => { if (ranger() || ++essais > 30) clearInterval(guette); }, 300);
+  G.addEventListener('resize', ranger);
 }
 
 /* ───────── barre du haut ───────── */

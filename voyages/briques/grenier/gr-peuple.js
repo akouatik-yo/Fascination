@@ -40,8 +40,8 @@ vie.grille = (M) => {
   return { type, place, chemin, prendre, salir: () => { sale = true; } };
 };
 /* petits accessoires : peu de facettes (le budget est partagé) */
-vie.sobre = (f) => { const cap = (v, m, d) => Math.min(v || d, m), s = f.sphere, c = f.cylindre, t = f.tore;
-  f.sphere = (r, o) => s(r, Object.assign({}, o, { cotes: cap(o && o.cotes, 6, 6), etages: cap(o && o.etages, 3, 3) })); f.cylindre = (a, b, h, o) => c(a, b, h, Object.assign({}, o, { cotes: cap(o && o.cotes, 6, 6) })); f.tore = (R_, r, o) => t(R_, r, Object.assign({}, o, { cotes: cap(o && o.cotes, 8, 8), tube: 3 })); return f; };
+vie.sobre = (f) => { const cap = (v, m) => Math.min(v || m, m), O = (o, x) => Object.assign({}, o, { trait: false }, x), s = f.sphere, c = f.cylindre, t = f.tore, b = f.boite, fa = f.face;
+  f.sphere = (r, o) => s(r, O(o, { cotes: cap(o && o.cotes, 5), etages: cap(o && o.etages, 3) })); f.cylindre = (x, y, h, o) => c(x, y, h, O(o, { cotes: cap(o && o.cotes, 6) })); f.tore = (R_, r, o) => t(R_, r, O(o, { cotes: cap(o && o.cotes, 7), tube: 3 })); f.boite = (l, h, p, o) => b(l, h, p, O(o, { biseau: 0 })); f.face = (P, o) => fa(P, O(o)); return f; };
 /* les véhicules du moment : position, avant (ux,uz), demi-longueur, vitesse */
 const longs = new WeakMap();
 const demiL = (fiche) => { if (!fiche) return 8; let l = longs.get(fiche); if (l) return l; l = 8; try { const m = GR.vehicule && GR.vehicule(fiche), an = m && (typeof m === 'string' ? GR.modeles[m] : m).ancrages; if (an && an.attelageAv) { const av = an.attelageAv, ar = an.attelageAr; l = abs((av[0] != null ? av[0] : av) - (ar[0] != null ? ar[0] : ar)) / 2 || 8; } } catch (e) { /* */ } longs.set(fiche, l); return l; };
@@ -106,7 +106,7 @@ GR.peuple = (M, R, V, opt) => {
     const b = q.route[q.ir];
     if (b && G.type(q.sup, b.x, b.z) === RAIL && G.type(q.sup, q.x, q.z) !== RAIL) { let libre = true; for (let j = q.ir; j < q.route.length && j < q.ir + 5 && libre; j++) { const c = q.route[j]; if (G.type(q.sup, c.x, c.z) !== RAIL) break; if (danger(c.x, c.z, q.y, 6)) libre = false; }
       if (!libre) { q.bloque += dt; q.dy = 0; q.rz = 0; P.stats.attentesMax = max(P.stats.attentesMax, q.bloque); if (q.bloque > 18) { q.bloque = 0; q.presse = false; q.etat = 'repos'; q.attend = entre(1, 4); } return false; } }
-    if (b && q.puis !== 'quai') for (const v of veh) { if (v.v >= 1 || abs(q.y - v.y) > 7) continue; const d = hyp(b.x - q.x, b.z - q.z) || 1, k = min(1, 1.6 / d), dx = q.x + (b.x - q.x) * k - v.x, dz = q.z + (b.z - q.z) * k - v.z; if (abs(dx * v.ux + dz * v.uz) < v.d + 3.2 && abs(dz * v.ux - dx * v.uz) < 2.6 && abs(dz * v.ux - dx * v.uz) < abs((q.z - v.z) * v.ux - (q.x - v.x) * v.uz)) { q.dy = 0; q.rz = 0; if ((q.bloque += dt) > 8) { q.bloque = 0; q.presse = false; q.etat = 'repos'; q.attend = entre(1, 4); } return false; } }
+    if (b) for (const v of veh) { if (v.v >= 1 || abs(q.y - v.y) > 7) continue; const d = hyp(b.x - q.x, b.z - q.z) || 1, k = min(1, 1.6 / d), dx = q.x + (b.x - q.x) * k - v.x, dz = q.z + (b.z - q.z) * k - v.z; if (abs(dx * v.ux + dz * v.uz) < v.d + 3.2 && abs(dz * v.ux - dx * v.uz) < 2.6 && abs(dz * v.ux - dx * v.uz) < abs((q.z - v.z) * v.ux - (q.x - v.x) * v.uz)) { q.dy = 0; q.rz = 0; if ((q.bloque += dt) > 8) { q.bloque = 0; q.presse = false; q.etat = 'repos'; q.attend = entre(1, 4); } return false; } }
     q.bloque = 0;
     return bondir(q, dt, presse); };
 

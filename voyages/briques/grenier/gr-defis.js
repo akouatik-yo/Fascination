@@ -266,6 +266,12 @@ if (G.document) (function () {
   const attendre = setInterval(() => {
     const P = GR.page; if (!P || !P.ouvert) return; clearInterval(attendre);
     el('style', '', css, d.head);
+    /* bouton retour d'Android : un niveau à la fois ; dans un défi, les panneaux de l'atelier d'abord, puis on rentre chez soi */
+    if (G.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => {
+      const f = d.getElementById('df-liste'); if (f) { f.remove(); return true; }
+      if (lire('courant') === 'defi') { if (!(GR.atelier && GR.atelier.retour())) DF.quitter(); return true; }
+      return false;
+    });
     if (lire('courant') === 'defi') jouer(); else { const b = el('button', 'gros', 'Défis', d.body); b.id = 'df-btn'; b.onclick = DF.ouvrirListe; }
   }, 300);
 })();

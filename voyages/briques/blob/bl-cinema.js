@@ -88,74 +88,103 @@ function seance(m, j, b, hote, bilan, rendre) {
   const vu = (t) => j.evenements.some((e) => e.type === t), a = (id) => j.dedans && j.dedans.has(id);
   const gag = a('cuillere1') || vu('cuillere_1') ? ['C’EST UNE CUILLÈRE.', '', 'cuillere1'] : vu('cuillere_2') ? ['« FRAMBOISE. »', 'Mme Pichon'] : vu('chapeau') || a('chapeau1') ? ['IL A GARDÉ LE PIRE.', 'à propos du chapeau'] : vu('maire') ? ['« MES CHERS CONCITOYENS. »', 'le morceau oublié'] : ['IL SE TROUVE BIEN.', ''];
 
-  /* ── les caméras ── */
+  /* ── les caméras : la bête entière, des repères à côté, jamais deux fois de suite au même endroit ── */
   const asp = () => toile.clientWidth / Math.max(1, toile.clientHeight);
-  /* la bête dans une image d'extrait, ou en direct : centre, demi-largeur, hauteur */
+  const CHAMP = 50, TG = Math.tan(CHAMP * Math.PI / 360);
+  /* la bête dans une image d'extrait (ou en direct) : centre, rayon, hauteur, tout compris */
   const bete = (x) => {
-    if (x) { const im = x.images[x.images.length >> 1], P = im.P, pts = [], cases = new Map(); for (let i = 0; i < im.n; i += 4) { const p = [P[i * 3] / 500, P[i * 3 + 1] / 500, P[i * 3 + 2] / 500]; pts.push(p); const k = Math.floor(p[0] / 4) + ',' + Math.floor(p[2] / 4); cases.set(k, (cases.get(k) || 0) + 1); }
-      /* là où il y en a le plus (ses voisines comprises) */
-      let best = null, bn = 0; for (const k of cases.keys()) { const [a, c] = k.split(',').map(Number); let n = 0; for (let u = -1; u <= 1; u++) for (let w = -1; w <= 1; w++) n += cases.get((a + u) + ',' + (c + w)) || 0; if (n > bn) { bn = n; best = [a * 4 + 2, c * 4 + 2]; } }
-      const coeur = pts.filter((p) => Math.hypot(p[0] - best[0], p[2] - best[1]) < 10), l = coeur.length || 1, cx = coeur.reduce((v, p) => v + p[0], 0) / l, cz = coeur.reduce((v, p) => v + p[2], 0) / l, D = coeur.map((p) => Math.hypot(p[0] - cx, p[2] - cz)).sort((u, v) => u - v), Y = coeur.map((p) => p[1]).sort((u, v) => u - v);
-      return { x: cx, z: cz, bas: Y[Math.floor(l * .03)] || 0, haut: (Y[Math.floor((l - 1) * .98)] || 4) + .5, r: borne(D[Math.floor(l * .7)] || 3, 2.4, 8), pts }; }
-    const r = m.rayon || rayon(m.volume); return { x: m.centre.x, z: m.centre.z, bas: 0, haut: Math.max(2.5, m.sommet || r), r };
+    if (x && x.images) { const im = x.images[x.images.length >> 1], P = im.P, pts = [], X = [], Y = [], Z = []; for (let i = 0; i < im.n; i += 3) { const p = [P[i * 3] / 500, P[i * 3 + 1] / 500, P[i * 3 + 2] / 500]; pts.push(p); X.push(p[0]); Y.push(p[1]); Z.push(p[2]); }
+      const tri = (l) => l.sort((u, v) => u - v), at = (l, u) => l[Math.floor(u * (l.length - 1))]; tri(X); tri(Y); tri(Z); const cx = at(X, .5), cz = at(Z, .5), D = tri(pts.map((p) => Math.hypot(p[0] - cx, p[2] - cz)));
+      return { x: cx, z: cz, bas: Math.max(-1, at(Y, .02)), haut: at(Y, .995) + .6, r: borne(at(D, .9), 2.4, 14), pts }; }
+    const r = m.rayon || rayon(m.volume); return { x: m.centre.x, z: m.centre.z, bas: 0, haut: Math.max(2.5, m.sommet || r), r, pts: null };
   };
-  const objetDans = (x, id) => { const i = b.objets.findIndex((w) => w.id === id); if (i < 0 || !x) return null; const im = x.images[x.images.length >> 1], O = im.O; if (!O[i * 8 + 7]) return null; const q = { x: O[i * 8] / 250, y: O[i * 8 + 1] / 250, z: O[i * 8 + 2] / 250 }, c = bete(x); return Math.hypot(q.x - c.x, q.z - c.z) < c.r * 2.5 ? { x: q.x, z: q.z, bas: Math.max(0, q.y - 3), haut: q.y + 3, r: 4.5, pts: c.pts } : null; };
-  /* la vue : quelle part de la bête voit-on d'ici ? (les murs, et ce qui stationne devant) */
-  const gene = () => b.objets.concat(b.habitants).filter((w) => w.groupe.visible && w.taille && w.taille[1] > 1.5 && !(m.contient && m.contient(w.id))).map((w) => ({ x: w.groupe.position.x, z: w.groupe.position.z, r: Math.max(w.taille[0], w.taille[2]) * .5, h: w.groupe.position.y + w.taille[1] / 2 })).concat(j.camion ? [{ x: j.camion.x, z: j.camion.z, r: 3.5, h: 4.5 }] : []);
+  /* le même morceau de film, joué ailleurs dans le bourg : la bête et ce qu'elle a dans le ventre */
+  const deplacer = (x, q, dx, dz) => Object.assign({}, x, { images: x.images.map((im) => {
+    const P = Int16Array.from(im.P), O = Int16Array.from(im.O), st = Float32Array.from(im.stats);
+    for (let i = 0; i < im.n; i++) { P[i * 3] = borne(P[i * 3] + dx * 500, -32000, 32000); P[i * 3 + 2] = borne(P[i * 3 + 2] + dz * 500, -32000, 32000); }
+    for (let k = 0; k < b.objets.length; k++) if (Math.hypot(O[k * 8] / 250 - q.x, O[k * 8 + 2] / 250 - q.z) < q.r + 1) { O[k * 8] += dx * 250; O[k * 8 + 2] += dz * 250; }
+    st[4] += dx; st[6] += dz; return Object.assign({}, im, { P, O, stats: st, centre: [im.centre[0] + dx, im.centre[1], im.centre[2] + dz] }); }) });
   const mur = (x, z) => (m.hauteur && Math.abs(x) < 60 && Math.abs(z) < 37.5 ? m.hauteur(x, z) : 0);
-  const vue = (px, py, pz, q, an, obstacles) => {
-    for (const [dx, dz] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { const h = mur(px + dx, pz + dz); if (h > .3 && py < h + 1.5) return 0; }
-    let n = 0;
-    for (const k of [-.75, 0, .75]) for (const hh of [.18, .55, .9]) {
-      const tx = q.x + Math.cos(an) * k * q.r, ty = q.bas + (q.haut - q.bas) * hh, tz = q.z - Math.sin(an) * k * q.r, d = Math.hypot(tx - px, tz - pz), pas = Math.min(.04, .8 / (d || 1));
-      let ok = true;
-      for (let u = .02; u < 1 && ok; u += pas) { if (d * (1 - u) < q.r * .45) break; const X = px + (tx - px) * u, Y = py + (ty - py) * u, Z = pz + (tz - pz) * u, h = mur(X, Z); if (h > .3 && Y < h + .5) ok = false; else for (const w of obstacles) if (Y < w.h && Math.hypot(X - w.x, Z - w.z) < w.r && Math.hypot(w.x - q.x, w.z - q.z) > q.r * .8) { ok = false; break; } }
-      if (ok) n++;
-    }
-    return n / 9;
-  };
-  const FRONT = [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.57, -1.57, 2, -2, 2.4, -2.4, 2.8, -2.8, 3.14];
   const rc = new T.Raycaster(), v0 = new T.Vector3(), v1 = new T.Vector3(); rc.layers.enableAll();
   let decors = null;
-  const vraie = (px, py, pz, q, an, ks = [-.7, 0, .7], hs = [.3, .85]) => {
+  /* quelle part de la silhouette voit-on d'ici ? des rayons sur le vrai décor, enseignes et arbres compris */
+  const vue = (p, q, an) => {
     if (!decors) { decors = []; b.groupe.updateMatrixWorld(true); b.groupe.traverse((w) => { if (w.isMesh && w.material && !w.material.transparent && w.material.blending === T.NormalBlending) { let v = w; while (v && v.visible) v = v.parent; if (!v) decors.push(w); } }); }
     for (const w of decors) if (w.isInstancedMesh) w.boundingSphere = null;
     let n = 0;
-    for (const k of ks) for (const hh of hs) {
-      v0.set(px, py, pz); v1.set(q.x + Math.cos(an) * k * q.r, q.bas + (q.haut - q.bas) * hh, q.z - Math.sin(an) * k * q.r).sub(v0); const d = v1.length(); rc.set(v0, v1.divideScalar(d)); rc.near = .5; rc.far = Math.max(1, d - q.r * .9);
+    for (const k of [-.8, -.4, 0, .4, .8]) for (const hh of [.25, .6, .92]) {
+      const l = q.r * (hh > .9 ? .35 : 1) * k; v0.set(p.x, p.y, p.z); v1.set(q.x + Math.cos(an) * l, q.bas + (q.haut - q.bas) * hh, q.z - Math.sin(an) * l).sub(v0); const d = v1.length(); rc.set(v0, v1.divideScalar(d)); rc.near = .5; rc.far = Math.max(1, d - q.r);
       if (!rc.intersectObjects(decors, false).length) n++;
     }
-    return n / (ks.length * hs.length);
+    return n / 15;
   };
-  const dedans = (x, y, z, q) => !!q.pts && q.pts.some((p) => Math.hypot(p[0] - x, p[1] - y, p[2] - z) < 2.5);
-  /* le plus bas possible, et de face si la rue le permet : on ne monte que pour voir */
-  const chercher = (q, d, angles, ...fin) => {
-    const grille = fin.length ? fin : [[-.7, -.25, .25, .7], [.3, .6, .85]];
-    const ob = gene(), ys = [1.4, 2 + (q.haut - q.bas) * .45, q.haut + 2, q.haut + 7, q.haut + 13, q.haut + 22], c = [];
-    for (let i = 0; i < ys.length; i++) for (const k of [1, .8, 1.25]) for (let a = 0; a < angles.length; a++) {
-      const an = angles[a], D = d * k, x = q.x + Math.sin(an) * D, z = q.z + Math.cos(an) * D; if (dedans(x, ys[i], z, q)) continue;
-      const v = vue(x, ys[i], z, q, an, ob); if (v > .3) c.push({ a: an, y: ys[i], d: D, n: v - i * .09 - a * .006 - Math.abs(k - 1) * .2 });
+  const FRONT = [0, .45, -.45, .9, -.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3, 3.14];
+  const dedansGelee = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + 3;
+  /* la meilleure place de l'œil autour de la bête en q, parmi ces hauteurs */
+  const oeil = (q, d, angles, ys) => {
+    const c = [];
+    ys.forEach((y, i) => [1, .82, 1.2].forEach((k) => angles.forEach((an, a) => {
+      const p = { x: q.x + Math.sin(an) * d * k, y, z: q.z + Math.cos(an) * d * k };
+      if (dedansGelee(p, q) || [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([u, v]) => { const h = mur(p.x + u, p.z + v); return h > .3 && y < h + 1.5; })) return;
+      /* tri grossier sur les murs, avant les rayons */
+      let libre = 1; for (let u = .08; u < 1; u += .04) { if (d * k * (1 - u) < q.r) break; const X = p.x + (q.x - p.x) * u, Z = p.z + (q.z - p.z) * u, h = mur(X, Z); if (h > .3 && y + (q.bas + (q.haut - q.bas) * .5 - y) * u < h) libre -= .2; }
+      c.push({ an, p, d: d * k, n: libre - i * .1 - a * .012 - Math.abs(k - 1) * .2 });
+    })));
+    return c.sort((u, v) => v.n - u.n).slice(0, 5);
+  };
+  /* les scènes dégagées du bourg */
+  const SCENES_ = { place: [13, 7], rue: [-6, -10], quai: [-38, -29], ouest: [-41, 8], sud: [-10, 19], usine: [40, -9], lavoir: [42, 17], mairie: [-7, 4] };
+  const TAILLE = { large: .45, moyen: .66, gros: 1.15 };
+  let prec = null;
+
+  /* les figurants : des habitants de carton posés là pour qu'on voie comme il est gros */
+  const figurants = ['maire', 'anatole', 'pichon'].map((id) => { const h = b.habitants.find((w) => w.id === id), g = new T.Group(); if (h) h.groupe.traverse((c) => { if (c.isMesh) { const k = new T.Mesh(c.geometry, c.material); k.position.copy(c.position); g.add(k); } }); g.visible = false; b.groupe.add(g); return g; });
+  const ranger = () => figurants.forEach((g) => { g.visible = false; });
+
+  /* choisir le plan d'une séquence : un petit pas par appel (les places possibles d'un lieu, puis un essai de vue à la fois) ;
+     on s'arrête au premier lieu où il tient entier, vu d'en bas. force : finir tout de suite avec ce qu'on a */
+  const preparer = (w, force) => {
+    if (w.fn) return w.fn; const t0 = performance.now(), fini = () => { cadrage = Math.max(cadrage, performance.now() - t0); };
+    if (w.camera) return (w.fn = w.camera);
+    if (!w.src) { w.fn = () => ({ position: { x: 13, y: 40, z: 55 }, visee: { x: 0, y: 3, z: -6 }, champ: 36 }); return w.fn; }
+    if (!w.file) { const q = bete(w.src); w.q0 = q; const ici = { nom: 'ici', x: q.x, z: q.z }, loin = (s) => !prec || Math.hypot(s.x - prec.x, s.z - prec.z) > 13;
+      w.file = (w.lieux || []).map((n) => ({ nom: n, x: SCENES_[n][0], z: SCENES_[n][1] })); w.file.splice(w.iciDabord ? 0 : 1, 0, ici); w.file = w.file.filter(loin); w.best = null; }
+    const q0 = w.q0, poserEssai = (e) => { m.rejouer(e.ex, e.ex.duree * .5); b.pas(0); }, rendreEssai = () => { m.rejouer(null); b.pas(0); };
+    if (!w.st && w.file.length && !(force && w.best)) {
+      const s = w.file.shift(), ex = s.nom === 'ici' ? w.src : deplacer(w.src, q0, s.x - q0.x, s.z - q0.z), q = s.nom === 'ici' ? q0 : Object.assign({}, q0, { x: s.x, z: s.z, pts: null });
+      const H = Math.max(3, q.haut - q.bas), f = TAILLE[w.taille], d = w.taille === 'gros' ? H / f / (2 * TG) + q.r * 1.1 : Math.min(46, Math.max(H / f, q.r * 2 / (f * 1.35 * asp())) / (2 * TG) + q.r * .55);
+      const c = oeil(q, d, FRONT.map((a) => a + w.tour), [2.2, 4.5, 7.5, 11]);
+      if (c.length) w.st = { s, ex, q, H, c, i: 0 };
+      if (!force) { fini(); return null; }
     }
-    c.sort((u, v) => v.n - u.n);
-    let best = c[0] || { a: angles[0], y: q.haut + 22, d }, bn = -1e9;
-    for (const w of c.slice(0, 16)) { const v = vraie(q.x + Math.sin(w.a) * w.d, w.y, q.z + Math.cos(w.a) * w.d, q, w.a, ...grille), n = v + w.n * .25; if (n > bn) { bn = n; best = w; } if (v > (fin.length ? .93 : .85)) return w; }
-    return best;
+    if (w.st && !force) {
+      const st = w.st, o = st.c[st.i++]; poserEssai(st); const v = vue(o.p, st.q, o.an); rendreEssai(); const n = v + o.n * .08;
+      if (!w.best || n > w.best.n) w.best = { n, v, o, ex: st.ex, q: st.q, s: st.s, H: st.H };
+      if (v > .9 || st.i >= st.c.length) w.st = null;
+      if (!(w.best.v > .9) && (w.st || w.file.length)) { fini(); return null; }
+    }
+    if (!w.best && w.st) { const st = w.st; w.best = { o: st.c[0], ex: st.ex, q: st.q, s: st.s, H: st.H }; }
+    if (!w.best) { const q = q0, H = Math.max(3, q.haut - q.bas), d = H / .5 / (2 * TG) + q.r; w.best = { o: { an: w.tour, p: { x: q.x + Math.sin(w.tour) * d, y: q.haut + 14, z: q.z + Math.cos(w.tour) * d }, d }, ex: w.src, q, s: { nom: 'ici', x: q.x, z: q.z }, H }; }
+    /* aucune vue honnête : on reprend celle d'un autre plan réussi, ailleurs que le plan d'avant */
+    if (!((w.best.v || 0) > .6)) { const bon = S.filter((s) => s !== w && s.best && s.best.v > .85 && s.best.s !== prec && (!prec || Math.hypot(s.best.s.x - prec.x, s.best.s.z - prec.z) > 8)).sort((u, v) => v.best.v - u.best.v)[0]; if (bon) w.best = Object.assign({}, bon.best); }
+    const { o, ex, q, H } = w.best; prec = w.best.s; w.ex = ex; w.q = q; w.an = o.an; w.oeil = o.p; w.lieu = w.best.s.nom;
+    const vy = q.bas + H * (w.taille === 'gros' ? .55 : .5), mouv = (u) => ({ x: q.x + (o.p.x - q.x) * (1.07 - .13 * u), y: o.p.y, z: q.z + (o.p.z - q.z) * (1.07 - .13 * u) });
+    w.fn = (u) => {
+      let p = mouv(u), ch = CHAMP;
+      if (w.genre === 'monte') p.y = o.p.y + u * u * 5;
+      if (w.genre === 'vertige') { const k = 1 + doux(u) * .28; p = { x: q.x + (o.p.x - q.x) * k * .93, y: o.p.y, z: q.z + (o.p.z - q.z) * k * .93 }; ch = 2 * Math.atan(TG / k * 1.05) * 180 / Math.PI; }
+      return { position: p, visee: { x: q.x, y: vy, z: q.z }, champ: ch };
+    };
+    fini(); return w.fn;
   };
-  /* prépare un plan : on choisit l'angle une fois, la caméra glisse ensuite ; grand angle et de près : il est énorme */
-  const cadrer = (genre, q, tour = 0) => {
-    const h = Math.max(2.5, q.haut - q.bas), champ = 46, tg = Math.tan(champ * Math.PI / 360);
-    const dist = (part) => Math.max(h / part, q.r * 2 / (part * 1.2 * asp())) / (2 * tg) + q.r * .8;
-    const cam = (an, d, y, vy, ch = champ, dx = 0) => ({ position: { x: q.x + Math.sin(an) * d + Math.cos(an) * dx, y, z: q.z + Math.cos(an) * d - Math.sin(an) * dx }, visee: { x: q.x + Math.cos(an) * dx, y: vy, z: q.z - Math.sin(an) * dx }, champ: ch });
-    if (genre === 'dessus') return (u) => cam(0, q.r * 1.1 + 5, q.haut + q.r * 2.6 + 14 - u * 5, 0, 38);
-    if (genre === 'survol') return (u) => ({ position: { x: -34 + u * 30, y: 17 - u * 4, z: 46 }, visee: { x: -14 + u * 18, y: 4, z: -8 }, champ: 36 });
-    const part = { gros: .8, macro: .8, bas: .72, rails: .75, ras: .75, face: .75, chute: .7, monte: .7, vertige: .75, passe: .7 }[genre] || .75;
-    const s = chercher(q, dist(part), genre === 'rails' ? [1.2, -1.2, 1.57, -1.57, .8, -.8, .4, -.4, 0] : FRONT.map((a) => a + tour));
-    const d = s.d, y = s.y, an = s.a, vy = q.bas + h * .55;
-    if (genre === 'monte') return (u) => cam(an, d * (1.08 - .12 * u), y + u * u * 6, vy - h * .15 + u * h * .3);
-    if (genre === 'vertige') return (u) => { const k = 1 + doux(u) * .35; return cam(an, d * k, y + doux(u), vy, 2 * Math.atan(tg / k * 1.02) * 180 / Math.PI); };
-    if (genre === 'passe') return (u) => cam(an, d, y, vy, champ, (u - .5) * q.r);
-    if (genre === 'rails') return (u) => cam(an + (u - .5) * .2, d * (1.1 - .18 * u), y, vy);
-    return (u) => cam(an + (u - .5) * .18, d * (1.12 - .2 * u), y, vy);
+
+  /* après le rejeu, avant que le bourg se redessine : ce qu'on met devant, ce qu'il a dans le ventre */
+  const habillerPlateau = (w) => {
+    ranger(); if (!w.q) return; const q = w.q, P = w.oeil, H = q.haut - q.bas, dx = P.x - q.x, dz = P.z - q.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+    /* rien entre l'œil et lui que nos figurants */
+    for (const h of b.habitants.concat(b.objets.filter((o) => o.genre === 'voiture'))) { const g = h.groupe.position, u = (g.x - q.x) * ux + (g.z - q.z) * uz, e = Math.abs((g.x - q.x) * uz - (g.z - q.z) * ux); if (u > q.r * .5 && u < L && e < 4 + (L - u) * .25 && !(m.contient && m.contient(h.id))) h.groupe.visible = false; }
+    if (w.taille !== 'gros') { let n = 0; for (const [cote, av] of [[1, .55], [-1, .8], [1, 1.1], [-1, .3], [1, .15], [-1, 1.25]]) { if (n >= (w.taille === 'large' ? 3 : 2)) break; const x = q.x + uz * cote * (q.r + 2.2) + ux * q.r * av, z = q.z - ux * cote * (q.r + 2.2) + uz * q.r * av; if (mur(x, z) > .3 || Math.abs(x) > 58 || Math.abs(z) > 36 || (x > -30 && x < -18)) continue; const g = figurants[(n + w.rang) % 3]; g.visible = true; g.position.set(x, 2.1, z); g.rotation.y = Math.atan2(P.x - x, P.z - z); n++; } }
+    if (w.sur) { const o = obj(w.sur); if (o) { const g = o.groupe; g.visible = true; g.position.set(q.x + ux * q.r * .95, q.bas + H * .5, q.z + uz * q.r * .95); g.rotation.set(0, Math.atan2(ux, uz), w.sur === 'cuillere1' ? .5 : 0); g.scale.setScalar(w.sur === 'cuillere1' ? 2.1 : 1.6); } }
   };
 
   /* ── la séance : des séquences bout à bout ── */
@@ -169,10 +198,15 @@ function seance(m, j, b, hote, bilan, rendre) {
   seq('salle', 3.6, { salle: true });
   seq('caisse', 3, { son: 'bg-film-caisse', carton: 'IL EST ARRIVÉ PAR LE TRAIN.', quand: .7, camera: (u) => ({ position: { x: -32 - u * 3, y: 7.5 - u * 2, z: -18 - u * 4 }, visee: { x: -40, y: 1.5, z: -30.5 }, champ: 34 }) });
   seq('annonce', 2, { son: 'bg-film-annonce', noir: 1, carton: annonce, quand: .1, milieu: true });
-  plans.forEach((p, i) => seq('plan' + (i + 1), 3.5, { son: 'bg-film-plan' + (i + 1), carton: p.carton, quand: .8, ex: p.ex, genre: p.genre, ralenti: p.genre === 'chute', tour: [0, .8, -.8, 1.5][i], sur: p.type === 'horloge_sonne' ? 'horloge1' : null }));
-  seq('gag', 3.5, { ex: choix.length ? choix[choix.length - 1].x : null, tour: -1.2, son: 'bg-film-gag', quandSon: 1.2, carton: gag[0], sous: gag[1], quand: 1.3, gag: gag[2] || true });
-  seq('titre', 2.5, { son: 'bg-film-titre', carton: 'PANIQUE À\nSAINT-FLOCON-SUR-LAIT', sous: degats, quand: .1, geant: true, genre: 'bas', ex: meilleur && meilleur.x, tour: .4 });
-  seq('generique', 7, { generique: true, noir: .78 });
+  const LIEUX = [['rue', 'quai', 'ouest', 'place'], ['place', 'sud', 'lavoir', 'rue'], ['usine', 'mairie', 'place', 'ouest'], ['sud', 'place', 'rue', 'quai'], ['place', 'lavoir', 'mairie', 'sud', 'rue', 'ouest'], ['place', 'mairie', 'rue', 'sud']];
+  const TYPE_LIEU = { train_avale: 'quai', enseigne_cassee: 'usine', enseigne_entiere: 'usine', silo: 'usine', sur_toit: 'place', escalade: 'place' };
+  const lieux = (i, type) => [...new Set([TYPE_LIEU[type], ...LIEUX[i]].filter(Boolean))];
+  /* un large, un moyen, un seul très gros plan */
+  const TOURS = [.5, -.6, .1, .9, -.35, 0], FORMATS = ['moyen', 'large', 'gros', 'moyen'];
+  plans.forEach((p, i) => seq('plan' + (i + 1), 3.5, { son: 'bg-film-plan' + (i + 1), carton: p.carton, quand: .8, src: p.ex, genre: p.genre, ralenti: p.genre === 'chute', rang: i, taille: FORMATS[i], tour: TOURS[i], lieux: lieux(i, p.type), iciDabord: !!TYPE_LIEU[p.type], sur: p.type === 'horloge_sonne' ? 'horloge1' : null }));
+  seq('gag', 3.5, { src: choix.length ? choix[choix.length - 1].x : null, rang: 4, taille: 'moyen', tour: TOURS[4], lieux: lieux(4), sur: gag[2] || null, son: 'bg-film-gag', quandSon: 1.2, carton: gag[0], sous: gag[1], quand: 1.3 });
+  seq('titre', 2.5, { son: 'bg-film-titre', carton: 'PANIQUE À\nSAINT-FLOCON-SUR-LAIT', sous: degats, quand: .1, geant: true, src: meilleur && meilleur.x, rang: 5, taille: 'large', tour: TOURS[5], lieux: lieux(5) });
+  seq('generique', 7, { generique: true, noir: .93 });
   seq('retour', 6, { salle: true, retour: true });
   const debut = []; let total = 0; for (const s of S) { debut.push(total); total += s.duree; }
   for (const t of ['Le Blob : lui-même', 'La cuillère : une cuillère', 'Aucun habitant n’a été digéré', 'Sel fourni par Au Bon Cornichon']) { const p = el('div', '', gen); const i = t.indexOf(':'); if (i > 0) { el('b', '', p, t.slice(0, i)); p.append(t.slice(i - 1)); } else p.textContent = t; }
@@ -183,11 +217,10 @@ function seance(m, j, b, hote, bilan, rendre) {
   const toileNormale = () => { toile.style.width = toile.style.height = ''; };
   /* entrer dans une séquence */
   const entrer = (i) => {
-    is = i; sq = S[i]; joue = false; camFn = null;
-    if (sq.pose) { noir.style.opacity = 1; b.regler({ facade: 0 }); /* la toile à la taille de l'affiche, derrière le noir */ toile.style.width = '900px'; toile.style.height = '1280px';
-      if (meilleur) m.rejouer(meilleur.x, meilleur.x.duree * .45); else m.rejouer(null); return; }
+    is = i; sq = S[i]; joue = false; camFn = null; ranger(); if (!sq.pose) montrerBourg();
+    if (sq.pose) { noir.style.opacity = 1; b.regler({ facade: 0 }); toile.style.width = '1000px'; toile.style.height = '800px'; if (!sujet) m.rejouer(null); return; }
     toileNormale();
-    if (!sq.ex) m.rejouer(null);
+    if (!sq.ex && !sq.src) m.rejouer(null);
     b.regler({ facade: sq.salle ? 1 : 0 });
     if (sq.salle) { m.rejouer(null); asseoir(); b.ecran(texture); if (sq.retour) ecranTitre(); else amorce(0); }
     noir.style.opacity = sq.noir || 0;
@@ -196,25 +229,42 @@ function seance(m, j, b, hote, bilan, rendre) {
     if (sq.retour) montrer(99);
   };
 
-  const preparer = (w) => {
-    if (w.fn) return w.fn; const t0 = performance.now(), id = typeof w.gag === 'string' ? w.gag : w.sur, o1 = id && w.ex ? objetDans(w.ex, id) : null;
-    /* le décor dans l'état de l'extrait, le temps de choisir */
-    if (w.ex) { m.rejouer(w.ex, w.ex.duree * .5); b.pas(0); }
-    w.fn = w.camera || (o1 ? cadrer('macro', o1, w.tour) : cadrer(w.gag ? 'face' : w.genre, bete(w.ex), w.tour)); if (w.ex) { m.rejouer(null); b.pas(0); } cadrage = Math.max(cadrage, performance.now() - t0); return w.fn;
+  /* l'affiche : on cache le bourg, on garde la bête et l'horloge dans son ventre, puis on détoure */
+  let caches = null, sujet = null;
+  { let bn = -1; for (const t of Object.keys(j.extraits || {})) { const x = j.extraits[t].x; if (!x || !x.images || x.images.length < 2) continue; const q = bete(x), tout = q.pts.filter((p) => Math.hypot(p[0] - q.x, p[2] - q.z) < q.r * 1.1).length / q.pts.length, n = Math.min(1.2, (q.haut - q.bas) / q.r) * tout * tout * Math.cbrt(x.images[x.images.length >> 1].volume || 1); if (n > bn) { bn = n; sujet = x; } } }
+  /* de quel côté est-il le plus large ? */
+  let azimut = 0; if (sujet) { const q = bete(sujet); let large = 0; for (let a = 0; a < 3.14; a += .39) { const l = q.pts.map((p) => (p[0] - q.x) * Math.cos(a) - (p[2] - q.z) * Math.sin(a)).sort((u, v) => u - v), w = l[Math.floor(l.length * .97)] - l[Math.floor(l.length * .03)]; if (w > large) { large = w; azimut = a; } } }
+  const entier = (x) => { if (!x) return false; const q = bete(x); return q.bas < 2 && q.pts.filter((p) => Math.hypot(p[0] - q.x, p[2] - q.z) < q.r * 1.1).length / q.pts.length > .8; };
+  for (const w of S) if (w.src && sujet && (w.nom === 'titre' || !entier(w.src))) w.src = sujet;
+  const montrerBourg = () => { if (!caches) return; for (const w of caches) w.visible = true; caches = null; if (m.salir) m.salir(); };
+  const poser = () => {
+    if (sujet) m.rejouer(sujet, sujet.duree * .5);
+    const q = bete(sujet), H = Math.max(3, q.haut - q.bas), tg = Math.tan(20 * Math.PI / 180), h = obj('horloge1');
+    cacher();
+    if (h) { const g = h.groupe; g.visible = true; g.position.set(q.x + Math.sin(azimut) * q.r * .62, q.bas + H * .42, q.z + Math.cos(azimut) * q.r * .62); g.rotation.set(0, azimut, -.2); g.scale.setScalar(Math.max(1.3, H / 9)); }
+    if (m.salir) m.salir();
+    const d = Math.max(H / .74, q.r * 2 / (.86 * 1.25)) / (2 * tg) + q.r;
+    m.vue({ position: { x: q.x + Math.sin(azimut) * d, y: q.bas + H * .16, z: q.z + Math.cos(azimut) * d }, visee: { x: q.x, y: q.bas + H * .5, z: q.z }, champ: 40 }, 0);
+  };
+  const cacher = () => { const h = obj('horloge1'); if (!caches) caches = []; for (const w of b.groupe.children) if (!w.isLight && w.visible && !(h && w === h.groupe)) { w.visible = false; caches.push(w); } };
+  const detourer = () => {
+    const c = document.createElement('canvas'); c.width = toile.width; c.height = toile.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(toile, 0, 0);
+    const im = x.getImageData(0, 0, c.width, c.height), d = im.data, f = [d[0], d[1], d[2]]; let x0 = c.width, x1 = 0, y0 = c.height, y1 = 0;
+    for (let i = 0; i < d.length; i += 4) { const e = Math.abs(d[i] - f[0]) + Math.abs(d[i + 1] - f[1]) + Math.abs(d[i + 2] - f[2]), a = borne((e - 14) / 40, 0, 1); d[i + 3] = a * 255; if (a > .5) { const px = (i / 4) % c.width, py = (i / 4 / c.width) | 0; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; } }
+    if (x1 - x0 < 40 || y1 - y0 < 40) return null;
+    x.putImageData(im, 0, 0); const r = document.createElement('canvas'); r.width = x1 - x0 + 1; r.height = y1 - y0 + 1; r.getContext('2d').drawImage(c, -x0, -y0); return r;
   };
   /* avant que le monstre avance : où en est le film, que rejoue-t-on, d'où regarde-t-on */
   const tourner = () => {
     const u = borne((t - debut[is]) / sq.duree, 0, 1), dt = t - debut[is];
-    if (sq.pose) { if (!camFn) { if (meilleur) { m.rejouer(meilleur.x, meilleur.x.duree * .45); b.pas(0); } const q = bete(meilleur && meilleur.x), h = Math.max(3, q.haut - q.bas), tg = Math.tan(24 * Math.PI / 180), s = chercher(q, q.r * 2 / (.95 * .703 * 2 * tg) + q.r * .6, FRONT, [-.8, -.4, 0, .4, .8], [.25, .55, .9]);
-        camFn = () => ({ position: { x: q.x + Math.sin(s.a) * s.d, y: s.y, z: q.z + Math.cos(s.a) * s.d }, visee: { x: q.x, y: q.bas + h * .55 + s.d * tg * .3, z: q.z }, champ: 48 }); }
-      if (meilleur) m.rejouer(meilleur.x, meilleur.x.duree * .45); const c = camFn(); m.vue(c, 0);
-      /* sur l'affiche, personne ne pose devant lui */
-      const q = c.visee, P = c.position, D = Math.hypot(q.x - P.x, q.z - P.z); for (const w of b.habitants.concat(b.objets.filter((w) => w.genre === 'voiture'))) { const g = w.groupe.position, dx = g.x - P.x, dz = g.z - P.z, u = (dx * (q.x - P.x) + dz * (q.z - P.z)) / D, e = Math.abs(dx * (q.z - P.z) - dz * (q.x - P.x)) / D; if (u > 0 && u < D - 2 && e < 3 + u * .35 && !(m.contient && m.contient(w.id))) w.groupe.visible = false; } return; }
-    if (!camFn && !sq.salle && !sq.generique && sq.nom !== 'annonce' && !sq.pose) camFn = preparer(sq);
-    if (sq.ex) m.rejouer(sq.ex, sq.ex.duree * (sq.ralenti ? .15 + u * .7 : u));
+    if (sq.pose) { poser(); return; }
+    const plan = !sq.salle && !sq.generique && sq.nom !== 'annonce';
+    if (plan && !camFn) camFn = sq.camera || preparer(sq, true);
+    if ((sq.nom === 'salle' && dt > .25) || sq.nom === 'caisse' || sq.nom === 'annonce') { const w = S.find((w) => w.src && !w.fn); if (w) preparer(w); }
+    if (sq.ex) { m.rejouer(sq.ex, sq.ex.duree * (sq.ralenti ? .15 + u * .7 : u)); habillerPlateau(sq); }
     if (sq.salle) {
       const p = SALLE;
-      if (!sq.retour) { const w = S.find((w) => w.ex && !w.fn); if (w && dt > .3) preparer(w); amorce(dt); const k = doux((dt - 2.2) / 1.35), mix = (v, w) => v + (w - v) * k; /* on entre dans l'écran */ m.vue({ position: { x: 13, y: p.position.y + (8.4 - p.position.y) * k * k * k, z: mix(p.position.z, -12) }, visee: { x: 13, y: mix(p.visee.y, 8.4), z: mix(p.visee.z, -27.4) }, champ: p.champ }, 0); }
+      if (!sq.retour) { ranger(); amorce(dt); const k = doux((dt - 2.2) / 1.35), mix = (v, w) => v + (w - v) * k; /* on entre dans l'écran */ m.vue({ position: { x: 13, y: p.position.y + (8.4 - p.position.y) * k * k * k, z: mix(p.position.z, -12) }, visee: { x: 13, y: mix(p.visee.y, 8.4), z: mix(p.visee.z, -27.4) }, champ: p.champ }, 0); }
       else { const k = doux(u); m.vue({ position: { x: 13 + 3 * k, y: p.position.y - k, z: p.position.z + 1 - 2 * k }, visee: p.visee, champ: p.champ }, 0); }
       return;
     }
@@ -225,7 +275,7 @@ function seance(m, j, b, hote, bilan, rendre) {
   /* après le dessin : cartons, musique, pellicule */
   const habiller = () => {
     const dt = t - debut[is];
-    if (sq.pose) { if (dt > .7 && !photo && m.pret !== false) { photo = document.createElement('canvas'); photo.width = toile.width; photo.height = toile.height; photo.getContext('2d').drawImage(toile, 0, 0); affiche = faireAffiche(); } return; }
+    if (sq.pose) { if (dt > .7 && !photo && m.pret !== false) { photo = detourer(); affiche = faireAffiche(); } return; }
     if (sq.son && !joue && dt >= (sq.quandSon || 0)) { joue = true; son(sq.son); }
     if (sq.carton && !mot.classList.contains('la') && dt >= sq.quand && dt < sq.duree - .05) { mot.textContent = ''; el('b', '', mot, sq.carton); if (sq.sous) el('i', '', mot, sq.sous); mot.className = 'cn-mot la' + (sq.milieu ? ' milieu' : '') + (sq.geant ? ' geant' : ''); }
     const k = PELLICULES[pellicule][1], n = Math.floor(t * 12);
@@ -237,12 +287,11 @@ function seance(m, j, b, hote, bilan, rendre) {
   };
 
   /* ── on se glisse dans la boucle de la scène ── */
-  const ajourer0 = b.ajourer; b.ajourer = () => ajourer0.call(b, null); b.ajourer(); if (m.salir) m.salir();
   const pas0 = m.pas, dessiner0 = m.dessiner;
   const avancer = () => { const n = performance.now(), d = Math.min(.25, (n - dernier) / 1000); dernier = n; vivantA = n; if (!eAff.classList.contains('la')) t += d * rythme; if (t >= total) { terminer(); return; } let i = is; while (i < S.length - 1 && t >= debut[i] + S[i].duree) i++; while (i > 0 && t < debut[i]) i--; if (i !== is) entrer(i); tourner(); };
   const casse = (e) => { console.error(e); terminer(); };
   m.pas = function (dt) { if (!finie) { try { avancer(); } catch (e) { casse(e); } } return pas0.apply(this, arguments); };
-  m.dessiner = function () { const r = dessiner0.apply(this, arguments); if (!finie) { try { habiller(); if (montre && performance.now() > montre) { montre = 0; boutons.classList.remove('la'); } } catch (e) { casse(e); } } return r; };
+  m.dessiner = function () { if (!finie && sq && sq.pose) cacher(); const r = dessiner0.apply(this, arguments); if (!finie) { try { habiller(); if (montre && performance.now() > montre) { montre = 0; boutons.classList.remove('la'); } } catch (e) { casse(e); } } return r; };
 
   /* ── les commandes : invisibles, un toucher les montre ── */
   const montrer = (s) => { boutons.classList.add('la'); montre = performance.now() + s * 1000; };
@@ -265,7 +314,7 @@ function seance(m, j, b, hote, bilan, rendre) {
   function terminer() {
     if (finie) return; finie = true; clearInterval(garde);
     const essaie = (f) => { try { f(); } catch (e) { console.error(e); } };
-    m.pas = pas0; m.dessiner = dessiner0; b.ajourer = ajourer0;
+    m.pas = pas0; m.dessiner = dessiner0; essaie(() => { montrerBourg(); ranger(); for (const g of figurants) b.groupe.remove(g); });
     essaie(() => { toileNormale(); toile.style.translate = ''; }); essaie(() => m.rejouer(null));
     essaie(() => { if (!affiche) affiche = faireAffiche(); b.regler({ facade: 1 }); b.ecran(texture); ecranTitre(); asseoir(); m.vue(SALLE, 1.2); });
     cn.remove(); fl.classList.remove('cine'); bl.classList.remove('seance');
@@ -278,6 +327,6 @@ function seance(m, j, b, hote, bilan, rendre) {
   garde = setInterval(() => { if (!cn.isConnected || (!document.hidden && performance.now() - vivantA > 15000)) terminer(); }, 1000);
 
   fl.querySelectorAll('.cn,.cn-revoir').forEach((e) => e.remove()); fl.append(cn); fl.classList.add('cine'); bl.classList.add('seance'); entrer(0);
-  BL.seance = { get t() { return t - debut[2]; }, get plan() { return sq.nom; }, sequences: S.map((s, i) => [s.nom, +(debut[i] - debut[2]).toFixed(1), s.duree, s.carton || '', s.ex ? 'extrait' : 'direct']), aller(s) { t = debut[2] + s; let i = 0; while (i < S.length - 1 && t >= debut[i] + S[i].duree) i++; dernier = performance.now(); if (i !== is) entrer(i); }, figer(v) { rythme = v ? 0 : 1; }, finir: terminer, get affiche() { return affiche; }, get cadrage() { return Math.round(cadrage); }, get fini() { return finie; }, choix: choix.map((c) => c.type) };
+  BL.seance = { get t() { return t - debut[2]; }, get plan() { return sq.nom; }, sequences: S.map((s, i) => [s.nom, +(debut[i] - debut[2]).toFixed(1), s.duree, s.carton || '', s.ex ? 'extrait' : 'direct']), aller(s) { t = debut[2] + s; let i = 0; while (i < S.length - 1 && t >= debut[i] + S[i].duree) i++; dernier = performance.now(); if (i !== is) entrer(i); }, figer(v) { rythme = v ? 0 : 1; }, finir: terminer, get affiche() { return affiche; }, get cadrage() { return Math.round(cadrage); }, get fini() { return finie; }, choix: choix.map((c) => c.type), get lieux() { return S.filter((s) => s.lieu).map((s) => s.nom + ':' + s.lieu + ':' + s.taille + ':' + Math.round((s.best.v || 0) * 100)); } };
 }
 })(typeof window !== 'undefined' ? window : globalThis);

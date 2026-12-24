@@ -5,11 +5,12 @@ import vm from 'node:vm';
 const memoire = new Map();
 const stock = { getItem: (k) => memoire.get(k) ?? null, setItem: (k, v) => memoire.set(k, v) };
 const ctx = { console, performance }; ctx.window = ctx; vm.createContext(ctx);
-vm.runInContext(readFileSync(new URL('./lu-orchestre.js', import.meta.url), 'utf8'), ctx);
+for (const f of ['./lu-orchestre.js', './lu-partition.js']) vm.runInContext(readFileSync(new URL(f, import.meta.url), 'utf8'), ctx);
 const LU = ctx.LU;
 let t = 100, rates = 0;
 const journal = [], poses = [];
-const neuf = () => LU.creerOrchestre({ horloge: () => t, stock, jouer: (id, e) => { journal.push({ ...e, inst: id, t }); return true; }, etat: (id) => ({ niveau: id.length }), poser: (id, e) => poses.push([id, e.niveau]), instruments: () => ['arche', 'verres'] });
+let doigts = true; const places = [], TOUS = ['arche', 'verres', 'galets', 'grognon', 'boite', 'ombres', 'orage', 'carillon', 'rouleuse', 'manege', 'grimace'];
+const neuf = () => LU.creerOrchestre({ joueur: () => doigts, place: (id, prise) => places.push([id, prise]), horloge: () => t, stock, jouer: (id, e) => { journal.push({ ...e, inst: id, t }); return true; }, etat: (id) => ({ niveau: id.length }), poser: (id, e) => poses.push([id, e.niveau]), instruments: () => TOUS });
 const juge = (nom, ok, d) => { if (!ok) rates++; console.log((ok ? 'ok   ' : 'RATÉ ') + nom + (d ? ' : ' + d : '')); };
 /* avance l'horloge par pas irréguliers, comme une minuterie chargée */
 let g = 3; const hasard = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
@@ -58,22 +59,24 @@ o.vider(1); juge('vider', o.chaises[0].etat === 'vide'); juge('puis annuler', o.
 /* le contexte audio recréé : l'horloge repart de zéro */
 t = 1000; o.vider(2); o.rejouer(1); avancer(o, D); journal.length = 0; t = 0.01; avancer(o, D * 3);
 juge('horloge audio repartie de zéro : la boucle continue', journal.filter((e) => e.type === 'pincer' && e.f === 1).length >= 2 && journal.length <= 14, `${journal.length} événements en trois tours`);
-/* concert */
-journal.length = 0;
-const avant = JSON.stringify(o.chaises.map((c) => c.id));
-juge('concert lancé', o.jouerConcert() && o.concert && o.chaises.filter((c) => c.etat === 'joue').length === 3 && o.chaises[3].etat === 'vide', o.concert && o.concert.duree.toFixed(1) + ' s');
-const dc = o.concert.duree; o.noter('arche', { type: 'x' });
-avancer(o, dc + 3);
-const notes = journal.filter((e) => e.type === 'note');
-juge('concert joué une fois puis fini', !o.concert && notes.length === LU.concertEcrit(['arche', 'verres']).parties.reduce((s, p) => s + p.evts.length, 0), `${notes.length} notes`);
-juge('tes chaises sont revenues', JSON.stringify(o.chaises.map((c) => c.id)) === avant && o.chaises.every((c) => c.etat !== 'joue'));
-o.vider(4); o.jouerConcert(); avancer(o, 5);
-juge('pendant le concert on prend la quatrième chaise', o.toucher(4, 'arche') === 'arme' && !!o.concert && o.chaises.filter((c) => c.etat === 'joue').length === 3);
-o.noter('arche', { type: 'pincer', f: 7 }); avancer(o, 2); o.toucher(4, 'arche'); o.toucher(2, null); avancer(o, 3);
-juge('faire taire un interprète sans arrêter les autres', !!o.concert && o.chaises[1].etat === 'tue' && o.chaises[0].etat === 'joue' && o.chaises[3].etat === 'joue');
-avancer(o, dc);
-juge('après le concert ta partie reste et continue', !o.concert && o.chaises.some((c) => c.etat === 'joue' && c.evts.some((e) => e.e.f === 7)), o.chaises.map((c) => c.etat).join(' '));
-juge('concert sans instrument écrit', LU.concertEcrit(['grognon']) === null);
+/* le petit concert : des musiciens à part, tes chaises restent à toi */
+journal.length = 0; o.rejouer(1);
+const avant = JSON.stringify(o.chaises.map((c) => c.id)), P = LU.partition('bal', TOUS);
+juge('concert lancé, tes chaises se taisent', o.jouerConcert(P) && !!o.concert && o.chaises.every((c) => c.etat !== 'joue'), P.titre + ', ' + P.duree.toFixed(0) + ' s, ' + P.musiciens.length + ' musiciens');
+journal.length = 0; avancer(o, P.duree + 2);
+juge('concert joué une fois, en entier, puis fini', !o.concert && journal.length === P.musiciens.reduce((s, m) => s + m.evts.length, 0) && journal.every((e) => e.chaise === 5), `${journal.length} gestes`);
+juge('tes chaises sont intactes', JSON.stringify(o.chaises.map((c) => c.id)) === avant);
+o.vider(4); o.jouerConcert(P); avancer(o, 12);
+juge('pendant le concert on enregistre sur une chaise', o.toucher(4, 'verres') === 'arme' && !!o.concert);
+doigts = false; o.noter('arche', { type: 'pincer', f: 6 }); juge('un son sans doigt ne prend la place de personne', places.length === 0);
+doigts = true; o.noter('arche', { type: 'pincer', f: 7 }); journal.length = 0; avancer(o, 5);
+juge('jouer de l’arche : son musicien te laisse la place', places.length === 1 && places[0][1] && !journal.some((e) => e.inst === 'arche' && e.type === 'note'));
+avancer(o, 12); juge('tu t’arrêtes : il reprend, sans rafale', places.length === 2 && !places[1][1] && journal.some((e) => e.inst === 'arche' && e.type === 'note') && journal.every((e) => Math.abs(e.t - e.quand) < 0.1));
+o.noter('verres', { type: 'frotter', f: 7 }); avancer(o, 2); o.toucher(4, 'verres'); avancer(o, P.duree);
+juge('après le concert ta partie reste et continue', !o.concert && o.chaises[3].etat === 'joue' && o.chaises[3].evts.some((e) => e.e.f === 7), o.chaises.map((c) => c.etat).join(' '));
+o.jouerConcert(P); avancer(o, 20); journal.length = 0; o.arreterConcert(); juge('arrêté : tout le monde lâche', !o.concert && journal.filter((e) => e.type === 'relacher' && e.chaise === 5).length === P.musiciens.length);
+juge('trop peu de musiciens : pas de concert', LU.partition('bal', ['grognon']) === null);
+for (const q of LU.partitions) { const w = LU.partition(q.cle); juge('partition « ' + q.titre + ' » saine', w.musiciens.every((m) => m.evts.every((e, i) => e.t >= 0 && e.t < w.duree && (!i || e.t >= m.evts[i - 1].t))) && w.vues.every((v, i) => !i || v.t > w.vues[i - 1].t), w.vues.length + ' plans, ' + w.duree.toFixed(0) + ' s'); }
 /* noter pendant qu'on rejoue : jamais de rejeu enregistré */
 o.toucher(3, 'arche'); o.noter('arche', { type: 'pincer', chaise: 1 }); o.noter('arche', { type: 'note', degre: 1 });
 juge('une relecture ne s’enregistre pas', o.chaises[2].etat === 'arme');

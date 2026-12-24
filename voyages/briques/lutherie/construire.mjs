@@ -31,7 +31,7 @@ const ajouter = (f) => {
   scripts.push(f);
 };
 const instruments = fs.readdirSync(ICI).filter((f) => /^lu-i-[\w-]+\.js$/.test(f)).sort();
-const SOCLE = ['../refuge/vendor/three.min.js', 'lu-images.js', '../inclinaison/inclinaison.js', '../autorisations/autorisations.js', 'lu-processeur.js', 'lu-son.js', 'lu-capteurs.js', 'lu-atelier.js', 'lu-maquettes.js'];
+const SOCLE = ['../refuge/vendor/three.min.js', 'lu-images.js', '../inclinaison/inclinaison.js', '../autorisations/autorisations.js', '../qualite/qualite.js', 'lu-processeur.js', 'lu-son.js', 'lu-capteurs.js', 'lu-atelier.js', 'lu-maquettes.js'];
 const FIN = ['lu-orchestre.js', 'lu-coquille.js'];
 /* tout autre lu-*.js (modèles, formes…) passe avant les instruments */
 const autres = fs.readdirSync(ICI).filter((f) => /^lu-[\w-]+\.js$/.test(f) && !f.startsWith('lu-i-') && !SOCLE.includes(f) && !FIN.includes(f)).sort();

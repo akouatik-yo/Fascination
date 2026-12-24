@@ -17,4 +17,11 @@ compressés puis écrits en base64. Aucune requête ne part. Filtre « 1 euro »
 Airs du guide : « Frère Jacques » (traditionnel) et le refrain de « Vive le vent » (J. Pierpont, 1857), domaine public.
 Têtes, théâtre des grimaces, suivi et calibration : écrits pour ce module (GPL-3.0).
 
+Petit concert : « Le Bal des impossibles », composé pour ce module (GPL-3.0) ; « Mon beau sapin » (O Tannenbaum, air traditionnel allemand, XVIe–XIXe siècle), domaine
+public, arrangement écrit pour ce module.
+
+Qualité d'image et autorisations : briques communes ../qualite/ et ../autorisations/ (écrites pour Voyages, GPL-3.0).
+Peaux des galets, textures des matières, formes sculptées (arbre, mains, Grognon, chevaux) : fabriquées par outils/*.py, écrits pour ce module (GPL-3.0).
+Outils de fabrication non distribués : NumPy et SciPy (BSD-3-Clause), Pillow (MIT-CMU), fast_simplification (MIT).
+
 Airs : « Douce nuit » (F. X. Gruber, 1818), « Les anges dans nos campagnes » (traditionnel français) et le canon « Frère Jacques » (traditionnel) sont du domaine public ; arrangements, « La valse du poinçon », « La promenade » et « La pluie » écrits pour le module. Physique des billes et lecteur de rouleaux : code maison, sans bibliothèque.

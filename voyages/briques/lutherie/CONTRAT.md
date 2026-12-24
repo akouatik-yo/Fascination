@@ -129,7 +129,6 @@ Canaux : `LU.visage.CANAUX` ; 0..1 (un peu plus si on force), sauf `penche`, `to
   Événements : `ombre {d, b: bête, x, y, v}`, `voile {w: fenêtre, o: épaisseur, h: hauteur 0..5, v, m}`, `oiseau {x, y, e: écart, v}` ; `fin: 1` termine. x, y en unités du théâtre.
 - **Orage** (`orage`) : la hauteur d'une méduse dans le globe EST sa note (treize degrés dès 110 Hz) ; le doigt ou la main mène la plus proche, les autres se rangent autour à deux degrés d'écart ; pulsations synchronisées de proche en proche ; notes accordées et proches = éclair et tintement. Petit coup = une pulsation ; geste vif = dispersion, tonnerre. Caché : tracer des cercles = la ronde, l'éclair passe de l'une à l'autre à ton tempo.
   Événements : `attire {d, x, y, p: présence, v}`, `pique {x, y, f}`, `disperse {f, x, y}`, `ronde {w: tours/s, r, a}` ; x, y de −1 à 1 dans le globe. `I.rendre` : la couche 1 est rendue d'abord dans une petite toile (halo, reflets, nuages).
-- Décor ajouté : `decor-etabli.webp` (établi de nuit).
 - **Disque** : `disque: false` dans la déclaration si ton instrument se penche déjà au doigt ; la coquille garde le bouton « Pencher » (vrai capteur) et ne montre ni le disque ni le repli.
 
 ### Le Carillon et le Manège (L7) : gestes et événements
@@ -138,3 +137,8 @@ Canaux : `LU.visage.CANAUX` ; 0..1 (un peu plus si on force), sauf `penche`, `to
 - **Manège** (`manege`) : manivelle ou carrousel poussé du doigt (lancé, il tient son allure ; touché, il s'arrête) ; huit touches de nacre ; cinq médaillons = cinq illusions ; tirer un cheval vers le bas (fantôme) ; rapprocher les roues (battement) ; « Le truc » démonte, « Pourquoi ? » explique. Caché : dans l'escalier, une seconde main qui frotte le carrousel fait descendre un second escalier, spectral, à contresens.
   Événements (tous portent `k` = 0..4, l'illusion) : `illusion {k}`, `manivelle {v: tours/s, miroir?}`, `gliss {on}`, `marche {s: ±1, f}`, `touche {n: 0..7, on, f}`, `tirette {h: 0..9, v}`, `melange {v}`, `ecart {v: Hz}`, `paire {p}`, `joue {q: 0|1}`, `deux`, `truc {on}`. Un canal de son et de mécanique par chaise.
 - `lu-sculptures-cheval.js` vient de `outils/cheval.py` (`cheval`, `chevalSelle`, `chevalOr`, `chevalOmbre` : ce dernier ne fait que l'ombre portée).
+
+### Finition (L9)
+- `evt.chaise` va de 1 à 5 : le 5 est le musicien du petit concert. Événements ajoutés : `dit {n:[[début, durée, degré, force, lèvres, grain, sourdine, fin]…], colere?, humeur?}` (Grognon), `acte {g, act, v}` et `note {g?, dit?: [consonne, voyelle]}` (cailloux).
+- Facultatifs : `I.qualite('eco'|'normal'|'beau')` ; `LU.qualite` se lit à tout moment. `F.piece(nom, r, seg)`.
+- Modèle qui ne fait que l'ombre : `colorWrite` et `depthWrite` à faux, `setDrawRange(0, 0)` dans `onBeforeRender`, rétabli dans `onBeforeShadow` (l'Arche : 186 000 triangles, ombres comprises).

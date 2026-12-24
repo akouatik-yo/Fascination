@@ -28,7 +28,7 @@
   function creer(ctx) {
     const sc = ctx.scene, cam = ctx.camera, M = A.matieres, F = A.formes;
     const lum = A.lumieres(ctx, 'atelier', { ombre: 4.4, cible: [0, 1.6, 0], carte: 1536 }); lum.cle.intensity = 2.0; lum.cle.color.set(0xffe2c4); lum.cle.position.set(1.6, 7.5, 5.2); lum.contre.intensity = 1.5; lum.contre.color.set(0x86a8ff); lum.contre.position.set(-2.5, 6.5, -4); sc.environmentIntensity = 1.0; lum.cle.shadow.autoUpdate = false; lum.cle.shadow.needsUpdate = true;
-    const decor = A.decor(ctx, 'etabli', { zoom: 1.05, x: .5, y: .5, flou: 2.2, lumiere: .40, ombre: .55 }), poudre = A.poussiere(34, [-3.6, .4, .8, 3.6, 4.2, 2.6], 0xffc070, 46); sc.add(poudre.points);
+    const decor = A.decor(ctx, 'atelier', { zoom: 1.05, x: .5, y: .5, flou: 2.2, lumiere: .40, ombre: .55 }), poudre = A.poussiere(34, [-3.6, .4, .8, 3.6, 4.2, 2.6], 0xffc070, 46); sc.add(poudre.points);
     const O = new T3.Group(); sc.add(O); const ombrer = (m) => { m.castShadow = m.receiveShadow = true; O.add(m); return m; };
 
     /* ================================================================ la lumière des fenêtres tombe sur le bois et le laiton */
@@ -297,5 +297,5 @@
     const N = []; POSTES.forEach((q, i) => { const D = CONTOURS[q.c], v = []; for (let k = 0; k < D.p.length / 2; k += 3) v.push([cxF(i) + D.p[k * 2] / 2000 * D.sens * q.m * LF, Y0 + D.p[k * 2 + 1] / 2000 * LF]); const s = new T3.ShapeGeometry(new T3.Shape(v.map((a) => new T3.Vector2(a[0], a[1])))); N.push(F.pose(s, [0, 0, .38])); }); const n = new T3.Mesh(F.fusion(N), new T3.MeshBasicMaterial({ color: 0x140a06, side: T3.DoubleSide })); d.add(n); return g;
   }
   const preparer = [() => A.ciel('atelier'), (rendu) => rendu && A.environnement(rendu, 'atelier')];
-  LU.instruments.push({ maquette, preparer, id: 'ombres', nom: 'Le Chœur des ombres', geste: 'Promène ton doigt devant une fenêtre : son ombre fait chanter. Plus haut, plus aigu.', capteurs: ['camera'], raisons: { camera: { titre: 'L’ombre de ta main', raison: 'Pour que ta main fasse chanter les quatre fenêtres sans toucher l’écran, je dois voir où son ombre passe. J’en garde seulement seize cases claires ou sombres de large, jamais l’image.', sans: 'Sans caméra, tes doigts deviennent des bêtes d’ombre et font chanter tout pareil.' } }, creer });
+  LU.instruments.push({ maquette, preparer, id: 'ombres', nom: 'Le Chœur des ombres', geste: 'Promène un doigt devant une fenêtre : son ombre la fait chanter.', capteurs: ['camera'], raisons: { camera: { titre: 'L’ombre de ta main', raison: 'Pour que ta main fasse chanter les quatre fenêtres sans toucher l’écran, je dois voir où son ombre passe. J’en garde seulement seize cases claires ou sombres de large, jamais l’image.', sans: 'Sans caméra, tes doigts deviennent des bêtes d’ombre et font chanter tout pareil.' } }, creer });
 })();

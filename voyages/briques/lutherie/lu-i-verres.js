@@ -303,5 +303,5 @@
     const v = new T3.Mesh(F.fusion(G), new T3.MeshStandardMaterial({ color: 0xdff6ff, transparent: true, opacity: .26, roughness: .04, metalness: .2, side: T3.DoubleSide, depthWrite: false })); v.renderOrder = 5; d.add(v); return g;
   }
   const preparer = [() => A.ciel('grotte'), (rendu) => rendu && A.environnement(rendu, 'grotte')];
-  LU.instruments.push({ maquette, preparer, id: 'verres', nom: 'Les Verres mouillés', geste: 'Fais tourner ton doigt sur le bord d’un verre. Penche le socle : l’eau voyage, les notes aussi.', capteurs: ['mouvement', 'micro'], creer });
+  LU.instruments.push({ maquette, preparer, id: 'verres', nom: 'Les Verres mouillés', geste: 'Tourne ton doigt sur le bord d’un verre. Penche le socle : l’eau voyage.', capteurs: ['mouvement', 'micro'], creer });
 })();

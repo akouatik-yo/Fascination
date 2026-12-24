@@ -12,7 +12,7 @@
   const COTES = [
     { nom: 'La porcelaine', decor: 'toits', ciel: 'atelier', modele: 'porcelaine', degre: 9, jour: 0xffd8b0, brume: 0x8a5a62, gain: 1 },
     { nom: 'Le bois', decor: 'foret', ciel: 'foret', modele: 'lame', o: { matiere: 'bois' }, degre: 1, jour: 0xffe6a0, brume: 0x34401c, gain: .75 },
-    { nom: 'Le cuivre', decor: 'etabli', ciel: 'scene', modele: 'tube', degre: 3, jour: 0xffc68c, brume: 0x3a2416, gain: .85 },
+    { nom: 'Le cuivre', decor: 'atelier', ciel: 'scene', modele: 'tube', degre: 3, jour: 0xffc68c, brume: 0x3a2416, gain: .85 },
     { nom: 'Les coquillages', decor: 'grotte', ciel: 'grotte', modele: 'coquillage', degre: 9, jour: 0xe4f4ff, brume: 0x1e4a52, gain: 1 },
   ];
   const NC = 7, NE = 28, PASA = 10.4 * PI / 180, RC = 2.86, GRAV = 16, INCL = .20, YC = 3.12;
@@ -355,5 +355,5 @@
     o(F.fusion(L), at.matieres.laiton({})); o(F.fusion(Bo), at.matieres.noyer({ fil: 'y', ech: 3, teinte: 0xf0b48c })); o(F.fusion(Cu), at.matieres.cuivre({ patine: .15 })); o(F.fusion(Po), new T3.MeshStandardMaterial({ color: 0xf0eee6, roughness: .15, side: T3.DoubleSide })); o(F.fusion(Sh), new T3.MeshStandardMaterial({ color: 0xf0c0a8, roughness: .35 })); return g;
   }
   const preparer = [() => porcelaineTexture(), (rendu) => rendu && environnement(rendu)];
-  LU.instruments.push({ maquette, preparer, id: 'carillon', nom: 'Le Carillon des vents', geste: 'Tourne sur toi : chaque côté de la pièce a son timbre. Touche, souffle, lance la couronne.', capteurs: ['mouvement', 'micro'], raisons: { micro: { titre: 'Souffler sur le carillon', raison: 'Le micro sent ton souffle, et le vent fait balancer les battants.', sans: 'Sans lui, balaie les cloches du doigt : la main fait du vent aussi.' } }, creer });
+  LU.instruments.push({ maquette, preparer, id: 'carillon', nom: 'Le Carillon des vents', geste: 'Chaque côté de la pièce a son timbre. Touche, souffle, lance la couronne.', capteurs: ['mouvement', 'micro'], raisons: { micro: { titre: 'Souffler sur le carillon', raison: 'Le micro sent ton souffle, et le vent fait balancer les battants.', sans: 'Sans lui, balaie les cloches du doigt : la main fait du vent aussi.' } }, creer });
 })();

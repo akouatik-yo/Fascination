@@ -12,7 +12,7 @@
   /* ================================================================ les mains : une paume et cinq doigts articulés */
   function lesMains(mat, mat2, sc) {
     const F = A.formes, base = LU.modeles.paume.bases, mats = [], M4 = new T3.Matrix4(), SYM = new T3.Matrix4().makeScale(-1, 1, 1);
-    const char = F.tour([[0, -.5], [.66, -.5], [.80, -.44], [.84, -.34], [1, -.30], [1, .30], [.84, .34], [.80, .44], [.66, .5], [0, .5]], { seg: 18 });
+    const char = F.tour([[0, -.5], [.66, -.5], [.80, -.44], [.84, -.34], [1, -.30], [1, .30], [.84, .34], [.80, .44], [.66, .5], [0, .5]], { seg: 11 });
     // pouce, index, majeur, annulaire, auriculaire : [base, écart, longueurs, grosseur, pli]
     const D = [[4, .92, [.250, .235, .235], .108, .26], [0, .37, [.330, .225, .195], .097, .44], [1, .09, [.355, .245, .205], .100, .34], [2, -.19, [.335, .235, .200], .096, .30], [3, -.47, [.285, .200, .180], .087, .24]];
     const parts = { phalange: [], bout: [], char: [] };
@@ -31,7 +31,7 @@
       const m = new T3.Mesh(F.tour([[.05, -.20], [.098, -.20], [.108, -.185], [.108, -.15], [.095, -.135], [.092, -.06], [.104, -.045], [.112, -.02], [.104, .005], [.06, .01]], { seg: 28 }), mat2); m.castShadow = true; g.add(m);
       return { groupe: ext, doigts, plier(dt) { for (const d of doigts) { d.vit += (d.tire * 26 - d.vit * 9 - d.val * 160) * dt; d.val = born(d.val + d.vit * dt, -.25, .3); const q = d.pli + d.val; d.os[0].rotation.x = q * .5; d.os[1].rotation.x = q * 1.1; d.os[2].rotation.x = q * .9; } } };
     };
-    const mains = [faire(true), faire(false)], inst = Object.entries(parts).map(([n, L]) => { const m = new T3.InstancedMesh(n === 'char' ? char : F.sculpte(n), n === 'char' ? mat2 : mat, L.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; sc.add(m); return [m, L]; });
+    const mains = [faire(true), faire(false)], inst = Object.entries(parts).map(([n, L]) => { const m = new T3.InstancedMesh(n === 'char' ? char : F.sculpte(n), n === 'char' ? mat2 : mat, L.length); m.castShadow = n !== 'char'; m.receiveShadow = true; m.frustumCulled = false; sc.add(m); return [m, L]; });
     // une main est le miroir de l'autre ; les os étant symétriques, on les retourne pour garder leurs faces du bon côté
     mains.poser = () => { for (const [m, L] of inst) { L.forEach((o, i) => { M4.copy(o.matrixWorld); if (M4.determinant() < 0) M4.multiply(SYM); m.setMatrixAt(i, M4); }); m.instanceMatrix.needsUpdate = true; } };
     return mains;
@@ -45,8 +45,10 @@
 
     /* ---- l'arbre */
     const arbre = new T3.Group(); sc.add(arbre);
-    const tronc = new T3.Mesh(F.sculpte('arbre'), M.racine({ vertex: flexion, uniformes: { uFlex }, id: 'flex' })); tronc.castShadow = tronc.receiveShadow = true; arbre.add(tronc);
-    const mousse = new T3.Mesh(F.sculpte('mousse'), M.mousse({ cle: true })); mousse.castShadow = mousse.receiveShadow = true; arbre.add(mousse);
+    const tronc = new T3.Mesh(F.sculpte('arbre'), M.racine({ vertex: flexion, uniformes: { uFlex }, id: 'flex' })); tronc.receiveShadow = true; arbre.add(tronc);
+    /* l'ombre du tronc vient d'une silhouette bien plus légère, invisible à l'écran */
+    const troncOmbre = new T3.Mesh(F.sculpte('arbreOmbre'), new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); troncOmbre.castShadow = true; troncOmbre.onBeforeShadow = () => { troncOmbre.geometry.setDrawRange(0, Infinity); }; troncOmbre.onBeforeRender = () => { troncOmbre.geometry.setDrawRange(0, 0); }; arbre.add(troncOmbre);
+    const mousse = new T3.Mesh(F.sculpte('mousse'), M.mousse({ cle: true })); mousse.receiveShadow = true; arbre.add(mousse);
     const laiton = M.laiton({ cle: true, patine: .55 }), laitonSimple = M.laiton({ patine: .35 });
     const flexNacre = { dec: 'uniform vec3 uFlex;', pos: '\n{float q=clamp((position.y-1.2)/3.6*.42+max(0.,position.x+2.6)/3.7*.58,0.,1.);transformed+=uFlex*q*q;}\n' };
     const nacre = new T3.Mesh(F.sculpte('nacre'), M.nacre({ vertex: flexNacre, uniformes: { uFlex }, id: 'flexn', iris: .5 })); nacre.receiveShadow = true; nacre.material.side = T3.DoubleSide; arbre.add(nacre);
@@ -79,9 +81,9 @@
     XS.forEach((x, i) => corde(i, [x, interp(mod.sous, x) - .055, .02], [x + .035, interp(mod.sur, x + .035) + .075, .03], { rang: PREMIER + i, ray: .0165 - i * .0012, fv: 5.2 + i * .55, tl: tl(x), timbre: i < 2 ? 'grave' : 'soie' }));
     for (let i = 0; i < 5; i++) corde(6 + i, [0, 0, 0], [0, 0, 0], { rang: PREMIER + 6 + i, ray: .0098 - i * .0007, fv: 8.6 + i * .7, doigt: i, timbre: 'soie' });
     // les attaches et les perles (chevalets mobiles)
-    const attache = F.fusion([F.pose(F.piece('clou', .05), [0, 0, 0]), F.pose(F.tour([[.010, -.03], [.022, -.02], [.022, .02], [.010, .03]], { seg: 14 }), [0, .035, 0])]);
-    const clous = new T3.InstancedMesh(attache, laitonSimple, XS.length * 2); clous.castShadow = true; clous.frustumCulled = false; sc.add(clous);
-    const perles = new T3.InstancedMesh(F.fusion([new T3.SphereGeometry(.062, 24, 16), F.pose(F.piece('bague', .034), [0, .058, 0], null, [1, .8, 1]), F.pose(F.piece('bague', .034), [0, -.058, 0], null, [1, .8, 1])]), M.nacre({ ech: 2.4, iris: .55, rugosite: .14 }), XS.length + LIBRES); perles.castShadow = true; perles.frustumCulled = false; sc.add(perles);
+    const attache = F.fusion([F.pose(F.piece('clou', .05, 18), [0, 0, 0]), F.pose(F.tour([[.010, -.03], [.022, -.02], [.022, .02], [.010, .03]], { seg: 14 }), [0, .035, 0])]);
+    const clous = new T3.InstancedMesh(attache, laitonSimple, XS.length * 2); clous.frustumCulled = false; sc.add(clous);
+    const perles = new T3.InstancedMesh(F.fusion([new T3.SphereGeometry(.062, 20, 13), F.pose(F.piece('bague', .034, 12), [0, .058, 0], null, [1, .8, 1]), F.pose(F.piece('bague', .034, 12), [0, -.058, 0], null, [1, .8, 1])]), M.nacre({ ech: 2.4, iris: .55, rugosite: .14 }), XS.length + LIBRES); perles.frustumCulled = false; sc.add(perles);
     const PARK = .055, posPerle = (c) => (c.chev == null ? 1 - PARK : c.chev);
 
     /* ---- dessin : un ruban qui porte un cylindre éclairé, et un voile lumineux là où la corde passe */
@@ -104,7 +106,7 @@
       fragmentShader: 'varying vec4 vU;void main(){float s=abs(vU.x),q=s/max(vU.y,.001);float ruban=q<1.?.30/sqrt(max(1.04-q*q,.06))*smoothstep(1.,.86,q):0.;float halo=exp(-s*s*5.5)*(1.-s*s);vec3 c=mix(vec3(1.,.50,.14),vec3(1.,.70,.30),ruban)*(ruban*.30+halo*.26)*vU.z;gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
     const rubans = new T3.Mesh(gC, mCorde), voiles = new T3.Mesh(gV, mVoile); rubans.frustumCulled = voiles.frustumCulled = false; rubans.renderOrder = 20; voiles.renderOrder = 19; sc.add(rubans, voiles);
     const halos = []; for (let i = 0; i < LIBRES * 2 + 14; i++) { const h = A.lueur(0xffc46a, .5, 0); sc.add(h); halos.push(h); }
-    const perlesOr = new T3.InstancedMesh(new T3.SphereGeometry(.036, 16, 12), M.or({ patine: 0 }), LIBRES * 2 + 2); perlesOr.frustumCulled = false; sc.add(perlesOr);
+    const perlesOr = new T3.InstancedMesh(new T3.SphereGeometry(.036, 12, 9), M.or({ patine: 0 }), LIBRES * 2 + 2); perlesOr.frustumCulled = false; sc.add(perlesOr);
     const eclats = []; for (let i = 0; i < 14; i++) { const h = A.lueur(0xffe2a8, .2, 0); sc.add(h); eclats.push({ s: h, v: 0, vy: 0, vx: 0 }); } let nE = 0;
     const eclat = (x, y, f, n) => { for (let i = 0; i < (n || 1); i++) { const e = eclats[nE++ % eclats.length]; e.s.position.set(x, y, .12); e.v = 1; e.t = .16 + .3 * f; e.vx = Math.sin(nE * 2.4) * .5 * f; e.vy = Math.cos(nE * 1.7) * .4 * f + .15; } };
 

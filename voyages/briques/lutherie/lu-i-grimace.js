@@ -509,5 +509,6 @@
     m(new THREE.SphereGeometry(.045, 12, 10), noyer, 0, .56, .25); const c = m(F.tour([[0, 0], [.27, 0], [.27, .02], [.17, .025], [.16, .2], [.18, .27], [0, .27]], { seg: 28 }), noir, .02, .93, -.02); c.rotation.z = -.16; m(F.tour([[.186, .028], [.180, .085]], { seg: 24 }), rouge, .02, .93, -.02).rotation.z = -.16; const G = new THREE.Group(); g.scale.setScalar(1.12); G.add(g); return G;
   }
 
-  LU.instruments.push({ id: 'grimace', nom: 'La Grimace', geste: 'Bouche, sourcils, joues, clins d’œil : ta tête est l’instrument.', capteurs: [], modele: 'formants', creer, maquette });
+  const preparer = [() => A.ciel('scene'), (rendu) => rendu && A.environnement(rendu, 'scene')];
+  LU.instruments.push({ preparer, id: 'grimace', nom: 'La Grimace', geste: 'Bouche, sourcils, joues, clins d’œil : ta tête est l’instrument.', capteurs: [], modele: 'formants', creer, maquette });
 })();

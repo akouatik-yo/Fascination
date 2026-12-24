@@ -13,6 +13,8 @@ const scenes = path.join(BRIQ, '..', 'boutique', 'scenes'), json = (f) => { try 
 const vivants = [...new Set([...(json('modules.json') || []).filter((m) => !m.futur).map((m) => m.chemin), ...Object.values(json('notes.json') || {}).filter((n) => n && n.ouvre).map((n) => String(n.ouvre).split('#')[0])])];
 const noms = args.filter((a) => !a.startsWith('--'));
 const PY = 'import sys,io\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert("RGB").resize((1672,941),Image.LANCZOS)\nb=io.BytesIO();im.save(b,"WEBP",quality=68,method=5);sys.stdout.buffer.write(b.getvalue())';
+/* un module dont le fichier autonome porte un autre nom que <nom>-autonome.html */
+const AUTREMENT = { lutherie: 'orchestre-impossible.html' };
 const cache = new Map();
 const uri = (rel) => {
   if (!cache.has(rel)) {
@@ -25,7 +27,7 @@ const uri = (rel) => {
 const code = fs.readFileSync(path.join(ICI, 'attente.js'), 'utf8');
 for (const m of noms.length ? noms : vivants) {
   const d = path.join(BRIQ, m); if (!fs.existsSync(d)) continue;
-  for (const n of fs.readdirSync(d).filter((x) => /-autonome\.html$/.test(x) && !/banc|demo|essai/.test(x))) {
+  for (const n of fs.readdirSync(d).filter((x) => x === AUTREMENT[m] || (/-autonome\.html$/.test(x) && !/banc|demo|essai/.test(x)))) {
     const f = path.join(d, n), avant = fs.readFileSync(f, 'utf8');
     if (!oter && !choix(m)) continue;
     const apres = oter ? retirer(avant) : inserer(avant, fiche(m, uri), { code });

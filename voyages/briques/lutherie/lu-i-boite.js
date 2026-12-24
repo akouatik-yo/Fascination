@@ -244,7 +244,8 @@
       if (L.bout && !W.ditBout && la && !W.ch) { W.ditBout = 1; ctx.annoncer(L.bout > 0 ? 'Bout du papier. Touche la manivelle pour recommencer, ou colle le rouleau en anneau.' : 'Début du papier.'); if (L.mode === 2) L.mode = 0; } if (!L.bout && Math.abs(L.v) > .1) W.ditBout = 0;
       /* le papier, les roues, la manivelle */
       const pos = posVue(); uP.uPos.value = pos; uP.uTemps.value = S.t % 1000; if (S.ret > 0) { const a = S.ret; S.ret = Math.max(0, S.ret - dt * 1.9); if (a > .5 && S.ret <= .5) peindre(); uP.uRet.value = S.ret > .5 ? 1 - S.ret : -S.ret; S.ombre = 2; }
-      const an = -pos / TOUR * 2 * PI; mani.rotation.z = an; rH.rotation.x = pos * CRAN / RT; rB.rotation.x = pos * CRAN / RB; for (const [g, r] of roues) g.rotation.x = r > 0 ? pos * CRAN / RT : -pos * CRAN / RB * -1;
+      if (concert !== !!S.enConcert) { S.enConcert = concert; cartouche(concert ? 'Petit concert' : L.nom || 'Mon rouleau'); } if (concert) S.tourConcert = (S.tourConcert || 0) + dt * 5.2;   // au concert, quelqu'un tourne la manivelle
+      const an = -pos / TOUR * 2 * PI - (S.tourConcert || 0); mani.rotation.z = an; rH.rotation.x = pos * CRAN / RT; rB.rotation.x = pos * CRAN / RB; for (const [g, r] of roues) g.rotation.x = r > 0 ? pos * CRAN / RT : -pos * CRAN / RB * -1;
       const vr = born(Math.abs(L.v) / 14, 0, 1) * (W.ch ? 0 : 1); if (la && vr > .02 && !vRoue) vRoue = son().voix('bille', { surface: 'bois', taille: .2, gain: .10, piece: .1 }); if (vRoue && Math.abs(vr - (vRoue.d || 0)) > .02) { vRoue.d = vr; vRoue.regler({ roule: r3(vr < .03 ? 0 : .15 + vr * .6) }); }
       /* les dents : soulevées par le trou qui arrive, puis lâchées */
       const sens = L.v >= 0 ? 1 : -1; S.etV = mel(S.etV, S.etouffe, 1 - Math.exp(-dt * 16)); feutre.position.y = YB - .15 + S.etV * .095;
@@ -267,7 +268,7 @@
       const P = (la && LU.capteurs && LU.capteurs.pente) || { x: 0, y: 0 }; decor.maj(dt, P.x, P.y); pous.maj(dt, sf); S.t1 = (S.t1 || 0) + dt; if (S.t1 > .9 && S.t1 < 5) { S.t1 = 9; S.ombre = 2; } cs += dt; if (S.ombre > 0 && cs > .05) { cs = 0; S.ombre--; lum.cle.shadow.needsUpdate = true; } else if (Math.abs(L.v) > .1 && cs > .25) { cs = 0; lum.cle.shadow.needsUpdate = true; }
       const T = taille(); if (!lt || lt.l !== T.l || lt.h !== T.h) { lt = { l: T.l, h: T.h }; cadre(); }
     }
-    const boutons = []; function cadre() { const t = taille(), petit = t.h < 520; S.vue = A.cadrer(cam, t, [-LB - .72, petit ? -.34 : -.66, XM + .80, petit ? 4.62 : 4.86], { haut: petit ? 52 : 66, bas: petit ? 2 : 20, gauche: petit ? 88 : 20, droite: petit ? 14 : 94 }, { incline: .34, ancreX: .5 }); cam.updateMatrixWorld(true); boutons.forEach((b, i) => { b.style.right = petit ? (i ? 154 : 14) + 'px' : '98px'; b.style.bottom = petit || !i ? '8px' : '58px'; }); }
+    const boutons = []; function cadre() { const t = taille(), petit = t.h < 520; S.vue = A.cadrer(cam, t, [-LB - .72, petit ? -.34 : -.66, XM + .80, petit ? 4.62 : 4.86], { haut: petit ? 52 : 66, bas: petit ? 2 : 20, gauche: petit ? 88 : 20, droite: petit ? 14 : 94 }, { incline: .34, ancreX: .5 }); cam.updateMatrixWorld(true); boutons.forEach((b, i) => { b.style.right = petit ? (i ? 154 : 14) + 'px' : '98px'; b.style.bottom = petit || !i ? '24px' : '76px'; }); }
 
     /* ---- deux boutons : changer de rouleau, coller ou décoller l'anneau ; un rouleau modifié est gardé */
     let bR = null, bA = null; const majBoutons = () => { if (bA) bA.textContent = S.W.L.anneau ? 'Décoller l’anneau' : 'Coller en anneau'; if (bR) bR.textContent = 'Rouleau suivant'; };

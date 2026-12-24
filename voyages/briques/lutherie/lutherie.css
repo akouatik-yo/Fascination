@@ -100,3 +100,13 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 /* le témoin du micro et de la caméra : sous le titre, à gauche, loin de l'instrument */
 .au-temoins { left: 108px; top: 64px; bottom: auto; transform: none; }
 @media (max-height: 520px) { .au-temoin { padding: 0 12px; } .au-temoin span, .au-temoin small { display: none; } }
+
+.lu-voile.lu-bref { transition-duration: .12s; }
+.lu-morceau { display: block; width: min(380px, 100%); margin: 8px auto 0; padding: 7px 18px; border-radius: 18px; line-height: 1.2; }
+.lu-morceau b { display: block; font-size: 16px; }
+.lu-morceau small { font-size: 12.5px; font-style: italic; opacity: .85; }
+
+/* pendant le petit concert, tant que personne ne touche rien : la scène d'abord */
+.lu-bas, .lu-calque, .lu-haut > .lu-b { transition: opacity .3s; }
+.lu-spectacle .lu-bas, .lu-spectacle .lu-calque, .lu-spectacle .lu-haut > .lu-b:not(.lu-choisi):not(.lu-silence):not(.lu-retour) { opacity: 0; pointer-events: none; }
+.lu-spectacle .lu-bas > *, .lu-spectacle .lu-calque button { pointer-events: none; }

@@ -7,19 +7,27 @@
 | `lu-coquille.js`, `lutherie.css` | l'atelier (accueil en 3D, un objet par instrument), le passage vers un instrument, chaises, capteurs, réglages, retour d'Android |
 | `lu-maquettes.js` | les miniatures de rechange (un maillage par matière) ; un instrument fournit la sienne |
 | `lu-capteurs.js` | micro (hauteur, souffle), caméra (ombres, main), mouvement (pente, rotation, secousse, boussole) |
-| `lu-orchestre.js` | quatre chaises qui rejouent des gestes, petit concert écrit |
+| `lu-orchestre.js` | quatre chaises qui rejouent des gestes ; les musiciens du petit concert |
+| `lu-partition.js` | les deux morceaux du petit concert |
 | `construire.mjs` | `lu-images.js`, `index.html`, `orchestre-impossible.html` |
 | `essais-capteurs.mjs`, `essais-orchestre.mjs` | essais sous Node, sans navigateur |
+| `essais-concert.mjs` | les deux morceaux joués sous Node par les onze vrais instruments (`--wav dossier`, `--solo id`) |
+| `outils/alleger.py` | allège les formes de `lu-modeles.js` (après `modeler.py`) |
 
 ### Jouer
 - Atelier : toucher un objet. Ceux qui ne sont pas encore construits montrent leur carte et tintent.
 - Chaise : un toucher l'arme, le premier geste lance l'enregistrement, un second toucher referme la boucle qui joue ;
   ensuite toucher = se taire ou reprendre (en phase) ; appui long = vider (« Annuler » pendant six secondes).
   Quitter l'instrument referme la boucle. Les chaises sont gardées (`voyages.lutherie.chaises`), muettes au retour.
-- Petit concert : trois chaises écrites (environ 50 s), la quatrième libre ; on peut faire taire un interprète et
-  jouer pendant le concert, la partie jouée reste ensuite.
+- Petit concert : deux morceaux, « Le Bal des impossibles » (original, 2 min, onze musiciens) et « Mon beau sapin »
+  (traditionnel, 1 min). La vue passe d'un musicien à l'autre ; quatorze secondes après ton dernier toucher, elle repart.
+  Jouer d'un instrument prend la place de son musicien, qui revient sept secondes après ton dernier geste.
+  Les quatre chaises restent à toi (muettes au début, enregistrables pendant).
 - Sur les écrans de moins de 520 px de haut, les chaises sont derrière le bouton « Chaises » du bandeau (il dit
   « ● Finir » pendant qu'une chaise retient, et la referme d'un toucher) ; le concert se lance depuis l'atelier.
+- Image : Auto (brique `qualite`, qui baisse et remonte), Légère, Normale, Belle, dans les Réglages : 0,72 / 1,15 / 1,6 million de
+  pixels ; en « Légère », les ombres se refont une image sur deux. Un instrument peut fournir `I.qualite(niveau)`.
+- Ouverture : pendant qu'un instrument se construit, l'orchestre écrit 0,7 s d'avance (`prevoir`) : une boucle qui tourne ne trébuche pas.
 - Préparation : les étapes `preparer` d'un instrument passent une par image ; au repos dans l'atelier, le dernier joué
   (à défaut le premier) est préparé d'avance.
 - Autorisations : `briques/autorisations/` (carte qui explique, « Jouer sans », témoin à couper). La colonne des capteurs
@@ -90,3 +98,39 @@ Réglages de chaque modèle : CONTRAT.md, « Ajouts ».
 - Rouleuse : physique maison à pas fixe (1/240 s), sans page (`LU.rouleuse.Monde`). Les parcours de départ ont été calculés par ce moteur : chaque pièce est posée là où la bille passe au bon temps. Changer `G`, `R`, `TPS`, un rebond ou une longueur de lame les fausse : relancer `node essais-machines.mjs`.
 - Les deux calculent un peu en avance (55 à 190 ms selon la cadence) : le son est daté, l'image attend l'instant du son.
 - Une chaise armée reçoit une photo complète du monde au premier choc ou au premier geste ; quand elle rejoue, la machine du direct s'arrête (la roue ou la manivelle la relance).
+
+## Le petit concert (`lu-partition.js`)
+- Degrés de la gamme majeure ; la gamme commune est changée pendant le morceau, puis rendue. Chaque musicien joue sur le « siège » 5 de son
+  instrument (1 à 4 : les chaises, 0 : toi). Tout passe par `I.jouer` : `note`, plus les gestes propres (`dit` et `caresse` du Grognon,
+  `acte` des cailloux : regarder, sursauter).
+- Un nouveau morceau : une fonction de plus, `node essais-concert.mjs <clé> --wav dossier`, puis regarder les niveaux par section.
+  L'équilibre se juge au-dessus de 300 Hz (petit haut-parleur) : le chant vers -23 dB, l'accompagnement 5 à 12 dB dessous.
+- Mesuré : crête -1,7 dB, 30 voix au plus dans le « tous », deux volées. Justesse vérifiée note à note sur chaque musicien rendu seul.
+  **Personne ne l'a écouté.**
+
+## Comment on joue de chacun
+| Instrument | Gestes |
+|---|---|
+| L'Arche invisible | balayer, tirer une corde, la suivre dans sa longueur (archet), poser un doigt (étouffer, harmoniques), deux doigts dans le vide (corde neuve), perle de nacre (chevalet), main d'or ; pencher, souffler |
+| La Chorale de cailloux | fredonner, tracer un air ou taper les clous : ils répondent ; petit coup, appui long (voyelle), déplacer (duo), chiquenaude (face au mur) |
+| Le Chœur des ombres | un doigt devant une fenêtre ; haut = aigu, centre = voyelle ouverte ; caméra : l'ombre de la main |
+| Les Verres mouillés | tourner sur un bord, petit coup, verser d'un verre à l'autre, pousser le socle ; pencher, souffler |
+| Le Carillon des vents | tourner la couronne, toucher, égrener, étouffer ; « La vague » ; boussole, pencher, souffler |
+| Le Grognon | coulisse, soufflet, pistons, main dans le pavillon, caresses, embouchure (il répète) ; souffler, chanter, secouer |
+| Le Manège des illusions | manivelle, touches de nacre, cinq médaillons ; « Le truc » et « Pourquoi ? » |
+| La Rouleuse de billes | poser, tourner, allonger les pièces ; pousser le panneau ; roue du bas : arrêt et débit |
+| La Dompteuse d'orage | un doigt mène les méduses, hauteur = note ; petit coup, geste vif ; caméra : la main |
+| La Boîte à musique | manivelle, percer et reboucher le papier, tirer le papier, balayer le peigne ; souffler les confettis |
+| La Grimace | la tête (caméra) ou les doigts sur la marionnette ; « À imiter » ; une à quatre têtes |
+
+## Gestes cachés (ne pas les dire à qui joue)
+- Arche : cinq doigts dans le vide = un filet de cordes ; un doigt sur un nœud, un autre pince.
+- Cailloux : les empiler ; à trois, le cairn chante d'une seule voix.
+- Ombres : deux doigts rapprochés = l'oiseau, repris en canon.
+- Verres : tourner très vite = l'octave, l'eau danse.
+- Carillon : lancer la couronne très fort = la toupie des quatre timbres.
+- Grognon : plus de sept secondes sans trou, en regonflant au vol = le souffle continu.
+- Manège : dans l'escalier, une seconde main frotte le carrousel = l'escalier spectral.
+- Rouleuse : attraper une bille au vol et la relancer.
+- Orage : tracer des cercles = la ronde.
+- Boîte : balayer vite le papier en travers = il se retourne.
